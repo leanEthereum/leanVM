@@ -170,7 +170,7 @@ theorem got_mine (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) {
     unfold InRange
     rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
     exact hi'
-  exact hgs.2 b hpb.1 "malloc" hm i hi hin
+  exact hgs.2.1 b hpb.1 "malloc" hm i hi hin
 
 end
 

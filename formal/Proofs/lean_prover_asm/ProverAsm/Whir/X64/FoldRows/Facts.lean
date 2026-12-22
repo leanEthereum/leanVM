@@ -65,11 +65,13 @@ theorem pre_parts (hpre : FoldRowsPre rt S σ0 rows w r m0) :
       (reg m0 .rdx).toNat = rows.length ∧ (reg m0 .rcx).toNat = w ∧ 0 < w ∧ 2 * w < 2 ^ 64 ∧
       EAt m0.dmem (reg m0 .r8) r ∧
       Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)] ∧
-      GotAt m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)] ["malloc"] ∧
+      GotAt m0 S ([(reg m0 .rdi, 24), (reg m0 .rsi, 24 * rows.length), (reg m0 .r8, 24)].filter
+        fun r => 0 < r.2) ["malloc"] ∧
       ∀ i < 8, ¬ σ0.own (off (gotAddr "malloc") i) := by
-  obtain ⟨h1, h2, h3, ⟨⟨hb, hbuf, -⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11, hgot, hgown⟩ := hpre
+  obtain ⟨h1, h2, h3, ⟨⟨hb, hbuf, -⟩, h16, hap, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11⟩ := hpre
+  obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.gotAt_of_regions h1 h11 (syms := ["malloc"]) (by decide)
   refine ⟨h1, h2, h3, ⟨hb, hbuf, h16, ?_, hown⟩, h5, h6, h7, h8, h9, hw, h10, h11, hgot,
-    hgown "malloc" (by simp [foldRowsGot])⟩
+    hgown "malloc" (List.mem_singleton_self _)⟩
   exact hap _ (List.mem_singleton_self _)
 
 theorem pre_rt (hpre : FoldRowsPre rt S σ0 rows w r m0) : RtPre rt S σ0 m0 := (pre_parts hpre).1

@@ -96,13 +96,13 @@ theorem start_inner (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) (hh :
     rcases (by omega : r = 5 ∨ r = 6) with rfl | rfl
     · rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      obtain ⟨-, hga, hno⟩ := Col.blk_ok hB.1 (by omega) hlive5 hnb5
+      obtain ⟨-, hga, hno⟩ := Term.blk_ok hB.1 (by omega) hlive5 hnb5
       rw [h25]
       exact ⟨by decide, fun l hl t ht hin => hga l hl t ht (inRange_sub (o := 0) (by simpa using hin)
         (by omega) (by omega)), fun i hi => hno i (by omega)⟩
     · rw [hb6, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact Col.blk_ok hB.1 (by norm_num) hlive6 hnb6
+      exact Term.blk_ok hB.1 (by norm_num) hlive6 hnb6
   -- the leaf's writes: the entry's memory, the node's block, the clone's parent link
   have hcases : ∀ q, InLim (ib.envAt k g st.data) lim q →
       ((m0.dmem.get? q).isSome ∧ ¬σ0.own q) ∨ InRange (g 29) 640 q ∨
@@ -208,7 +208,7 @@ theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   obtain ⟨hl11, hlen⟩ := nodeAt_len hsrc
   obtain ⟨hel, -⟩ := nodeAt_child hsrc hh
   have hload : (ib.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 (keysOf n).length :=
-    load_word (by decide) (by rw [Env.base_eq (src_region hA hpre h4)]; exact hlen) (by omega)
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre h4)]; exact hlen) (by omega)
   have hb1 : (ib.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hstd (by decide), ← (base0 hA hstd).2.1]; rfl
   have hb5 : (ib.envAt k g st.data).regions[5]? = some (g 25, 544) := rfl

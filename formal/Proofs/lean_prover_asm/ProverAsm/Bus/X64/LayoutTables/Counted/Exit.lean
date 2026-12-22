@@ -319,9 +319,8 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
       rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
       exact hj) (lim := []) (by decide +kernel) e4
   refine .done _ (.inl ⟨e1, e2, σf, sh, ⟨e3, rt.inv_frame σf _ _ hrtA.1 fun a _ => hdd a,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrtA.2.2 (W := fun _ => False) (fun a _ => hdd a)
-      fun _ _ _ _ h => h⟩,
+    LibcWitness.LiveApart.kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
+    LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,
     (df_leaf hm).trans hdf⟩)
   · rcases ha with ha | ha | ha | ha | ha

@@ -20,7 +20,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 /-- At a `div`: the runtime at the entry, and for the 32-bit one, `n` and `2w` below `2^32`. -/
-def PD (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
+def PD [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (c32 = true → n < 2 ^ 32 ∧ 2 * w < 2 ^ 32)
 
@@ -64,8 +64,8 @@ theorem apart_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {
     Apart b n (rspOf m0 - BitVec.ofNat 64 176) 184 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold Apart at h ⊢
-  rw [rsp_sub hS0] at h
-  rw [rsp_sub (by omega)]
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
   omega
 
 /-- **The entry's environment is well formed.** -/
@@ -81,7 +81,7 @@ theorem entry_wf (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) :
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true] at hpw
   have hRC : Apart (reg m0 .rdi) 24 (reg m0 .r8) 24 := hpw.1.2
-  have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   have hfr : NoWrap (rspOf m0 - BitVec.ofNat 64 176) 184 := by unfold NoWrap; rw [hlo]; omega
   have hmapC : Mapped m0.dmem (reg m0 .r8) 24 := fun i hi => by
     rw [hr i (by rw [E_toBytes_length]; omega)]; rfl
@@ -90,7 +90,7 @@ theorem entry_wf (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) :
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 176 + i) =
       rspOf m0 - BitVec.ofNat 64 176 + BitVec.ofNat 64 i by
         apply BitVec.eq_of_toNat_eq
-        rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+        rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
           toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
         omega] at this
   have hFR := apart_frame hpre hS hapR
@@ -164,7 +164,7 @@ theorem entry_at (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) :
   · have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
     rw [entry_regions] at hr'
     obtain ⟨hS0, hS1⟩ := stack_facts hpre
-    have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+    have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
     match r, hr' with
     | 0, hr =>
       cases hr
@@ -215,7 +215,7 @@ theorem entry_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
   obtain ⟨hrt0, -, hdf, -, -, -, hlen, hw, -, hw2, -⟩ := pre_parts hpre
-  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, hrt0.2.2.1, fun a h => .inl h⟩
+  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
   have h2 : g0 m0 2 = reg m0 .rcx := by
     rw [g0, entryG_low (by decide)]; exact fixedG_reg m0 176 .rcx
   have h3 : g0 m0 3 = reg m0 .rdx := by

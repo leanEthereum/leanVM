@@ -139,7 +139,7 @@ theorem src_loads (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {c : Cu
   obtain ⟨hl11, hlen⟩ := nodeAt_len hsrc
   rw [off_off, show 8 + 24 * i + 8 = 16 + 24 * i by omega] at u8
   rw [off_off, show 8 + 24 * i + 16 = 24 + 24 * i by omega] at u16
-  refine ⟨?_, src_word hA hpre h4 u16, load_word (by decide)
+  refine ⟨?_, src_word hA hpre h4 u16, ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide)
     (by rw [Env.base_eq (src_region hA hpre h4)]; exact hlen) (by omega), hl11, hle, h63⟩
   rw [src_word hA hpre h4 u8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -258,7 +258,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   obtain ⟨hlive5, hnb5⟩ := built_live hB (List.mem_append_right _ (node_block t))
   have hrt1 : RtOk rt σ0 m0 σ st'.data := rtOk_leaf hC0 hA hstd hm hw2 wk2 hB.1 fun r hr b sz hb => by
     obtain ⟨-, rfl, rfl⟩ := hreg5 r hr b sz hb
-    exact Col.blk_ok hB.1 (by have := size_le (edgesOf t); omega) hlive5 hnb5
+    exact Term.blk_ok hB.1 (by have := size_le (edgesOf t); omega) hlive5 hnb5
   have hB1 : Built rt σ0 m0 σ st'.data K.ht t [] :=
     hB.frame hrt1 hk1' (hm.sameOutside_within hA.wf hw2) fun q hq hin =>
       not_built hB (lim_not_built hpre hS hA hc hl2 hq).1 (lim_not_built hpre hS hA hc hl2 hq).2
@@ -331,7 +331,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; rfl)
+    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) (8 * (keysOf n)[i].2.1.length) :=
@@ -341,7 +341,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
       hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
     rw [gb]
     have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR
-      (ns := [(reg st2.data .rax, 8 * (keysOf n)[i].2.1.length)]) hl
+      (ns := [(reg st2.data .rax, 8 * (keysOf n)[i].2.1.length)]) (List.Perm.of_eq hl)
       (fun b hb => by simp only [List.mem_singleton] at hb; subst hb; exact hnew)
     simpa using this
 
@@ -370,7 +370,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hQ _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
   · have h0 : g K.b ≠ 0 := fun h => by
-      have := (Col.zero_test K.b hc.1).mpr h
+      have := (zero_test (.var K.b) hc.1).mpr h
       cases this
     obtain ⟨-, h8, hK⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -431,7 +431,7 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
   obtain ⟨hlive5, hnb5⟩ := built_live hB (List.mem_append_right _ (node_block t))
   have hrt1 : RtOk rt σ0 m0 σ st1.data := rtOk_leaf hC hA hstd hm hw0 wk hB.1 fun r hr b sz hb => by
     obtain ⟨-, rfl, rfl⟩ := hreg5 r hr b sz hb
-    exact Col.blk_ok hB.1 (by have := size_le (edgesOf t); omega) hlive5 hnb5
+    exact Term.blk_ok hB.1 (by have := size_le (edgesOf t); omega) hlive5 hnb5
   have hB1 : Built rt σ0 m0 σ st1.data K.ht t [(g K.b, 8 * L)] :=
     hB.frame hrt1 hk1' (hm.sameOutside_within hA.wf hw0) fun q hq hin =>
       not_built hB (lim_not_built hpre hS hA hc hl hq).1 (lim_not_built hpre hS hA hc hl hq).2
@@ -453,10 +453,10 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
     refine ⟨?_, callee_stackOk hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨callee_stackOk hC (by omega) hrsp hk1, hnew1.1, fun j hj => by rw [hsrc1 j hj]; exact (hsb j hj).1,
-      hnew1.2.1, hsnw, Col.apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by omega)
+      hnew1.2.1, hsnw, apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by omega)
         fun j hj => ⟨(hsb j hj).1, (hsb j hj).2.1⟩, ?_⟩
     rw [hrsp]
-    exact Col.apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by decide) fun j hj =>
+    exact apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by decide) fun j hj =>
       ⟨(frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).1,
         (frame_ok hC (frame_in hC (j := j) (by omega)).1 (frame_in hC (j := j) (by omega)).2).2.1⟩
   -- the copy's blocks and the new buffer are apart
@@ -497,7 +497,7 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
         exact (hnew1.2.2 j hj).2 ho)
     (fun l hl t ht hr => hr.elim
       (fun hs => hC.pre.2.2.2.2.2 l hl t ht (callee_out hC hSr hrsp hs).2.2)
-      fun hr => (Col.blk_ok hrt1 (by omega) hlive hnew1).2.1 l hl t ht hr)
+      fun hr => (Term.blk_ok hrt1 (by omega) hlive hnew1).2.1 l hl t ht hr)
   refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha),
       fun a ha => ha.elim (fun h => .inl (callee_out hC hSr hrsp h).1)
         fun h => (new_byte hnew1 h).elim (fun h => .inl (.inl h)) .inr,

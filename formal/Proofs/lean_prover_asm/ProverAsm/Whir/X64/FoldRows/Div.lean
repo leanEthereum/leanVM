@@ -16,7 +16,7 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- After the `div`: RAX and RDX (ghosts 20, 21) the quotient and the remainder of `n` by `2w`. -/
-def PQ (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
+def PQ [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (g 20).toNat = n / (2 * w) ∧
     (g 21).toNat = n % (2 * w) ∧ (c32 = true → n < 2 ^ 32)
@@ -94,8 +94,8 @@ theorem div_step {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl)
       (by rw [List.append_nil]; exact hcov) h)) .inr) ⟨hm'.df.trans hdf, ?_, ?_, ?_,
         fun h => (hA.p.2.2 h).1⟩⟩
-  · exact hrt.frame (hm'.sameOutside_within hA'.wf (lim := []) rfl) fun a ha =>
-      (not_inLim_nil ha).elim
+  · exact hrt.frame (hm'.sameOutside_within hA'.wf (lim := []) rfl) (hm'.kept_ro hA'.wf)
+      (fun a ha => (not_inLim_nil ha).elim) fun _ _ _ _ ha => (not_inLim_nil ha).elim
   · show (g' 20).toNat = _
     rw [show g' 20 = BitVec.ofNat 64 (rows.length / (2 * w)) from rfl, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hnlt)

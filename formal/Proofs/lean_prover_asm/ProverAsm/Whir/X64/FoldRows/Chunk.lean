@@ -22,7 +22,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -51,7 +51,7 @@ def σO : List (Nat × Sym) :=
 ghost 47), the row index `t` (41) and its offset `16 + 24t` (40); the second half (42) and its rows
 (44); the outputs (43); the rows left after the chunk (45), the next chunk (46); the `Vec` of the
 first `wc + t` outputs. -/
-def PIh (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧

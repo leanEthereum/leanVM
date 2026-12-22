@@ -18,7 +18,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_word)
 open ProverX64V3Clmul.Verifier.FieldEGlobal
-open ProverAsm.Bus.X64.LayoutTables.Col (zero_test)
 
 set_option Elab.async false
 
@@ -167,8 +166,8 @@ theorem built_leaf (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {A : C
     have hnw : NoWrap b'.1 b'.2 := hnb.2.1
     unfold NoWrap at hnw
     have h0 : b'.1.toNat ≠ 0 := fun h0 =>
-      (hB.1.1.2.1.2.2 b' hlive).2.2 (BitVec.eq_of_toNat_eq (by simpa using h0))
-    obtain ⟨-, hga, hno⟩ := Col.blk_ok hB.1 (by omega) hlive hnb
+      (hB.1.1.2.1.2.2 b' hlive).2.2.1 (BitVec.eq_of_toNat_eq (by simpa using h0))
+    obtain ⟨-, hga, hno⟩ := Term.blk_ok hB.1 (by omega) hlive hnb
     exact ⟨by omega, fun l hl t ht hin => hga l hl t ht (inRange_sub (o := 0) (by simpa using hin)
       (by omega) (by omega)), fun i hi => hno i (by omega)⟩
   exact hB.frame hrt1 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun q hq hin =>
@@ -320,7 +319,7 @@ theorem iv_gen (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneSt
   rw [hkk] at hval
   have hv : ∀ j : Fin 3, (srcVal i j.val).eval ((iv i).envAt k g st.data) =
       BitVec.ofNat 64 (key.2.2.limb j).lane.toNat := fun j => by
-    have hlimb := Col.esAt_limb hval j
+    have hlimb := esAt_limb hval j
     rw [← off, off_off] at hlimb
     exact src_word hA hpre h4 hlimb
   have hbufR : ∀ {R : BitVec 64 → Prop}, (∀ q, R q → ¬InRegions (xs ++ t.blocks) q) →
@@ -335,13 +334,13 @@ theorem iv_gen (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneSt
     have hnw : NoWrap b'.1 b'.2 := hnb.2.1
     unfold NoWrap at hnw
     have h0' : b'.1.toNat ≠ 0 := fun h0' =>
-      (hB.1.1.2.1.2.2 b' hlive).2.2 (BitVec.eq_of_toNat_eq (by simpa using h0'))
-    obtain ⟨-, hga, -⟩ := Col.blk_ok hB.1 (by omega) hlive hnb
+      (hB.1.1.2.1.2.2 b' hlive).2.2.1 (BitVec.eq_of_toNat_eq (by simpa using h0'))
+    obtain ⟨-, hga, -⟩ := Term.blk_ok hB.1 (by omega) hlive hnb
     exact ⟨by omega, fun l hl t ht hin => hga l hl t ht (inRange_sub (o := 0) (by simpa using hin)
       (by omega) (by omega)), fun j hj => hnb.2.2 j (by omega)⟩
   have hsl : ∀ b ∈ σ0.live, b ∈ σ.live := fun b hb => by
     obtain ⟨-, -, bs0, -, hl0, -⟩ := hB
-    rw [hl0]; exact List.mem_append_right _ hb
+    exact hl0.symm.subset (List.mem_append_right _ hb)
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hB1 := built_leaf hpre hS hA hc h4 hB hblk hm hw0 hl wk
@@ -413,10 +412,10 @@ theorem ir2_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   have htm : (t.addr, Node.size (edgesOf t)) ∈ (((⟨key.2.1.length, g 32⟩ : Buf).block 8 ++ c.blocks) ++
       t.blocks) := List.mem_append_right _ (node_block t)
   obtain ⟨hlive, hnb⟩ := built_live hB hcm
-  have hc0 : c.addr ≠ 0 := (hB.1.1.2.1.2.2 _ hlive).2.2
+  have hc0 : c.addr ≠ 0 := (hB.1.1.2.1.2.2 _ hlive).2.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact absurd ((zero_test 33 hcd.1).mp rfl) (show g 33 ≠ 0 by rw [h33]; exact hc0)
+  · exact absurd ((zero_test (.var 33) hcd.1).mp rfl) (show g 33 ≠ 0 by rw [h33]; exact hc0)
   · have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
       (hm.sameOutside_within hA.wf hw1) a fun ⟨q, hq, _⟩ => by cases hq
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
@@ -494,10 +493,10 @@ theorem push_inner (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {i : N
     rcases (by omega : r = 5 ∨ r = 6) with rfl | rfl
     · rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      exact Col.blk_ok hB.1 (by norm_num) hlive5 hnb5
+      exact Term.blk_ok hB.1 (by norm_num) hlive5 hnb5
     · rw [hb6, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
-      obtain ⟨-, hga, hno⟩ := Col.blk_ok hB.1 (by omega) hlive6 hnb6
+      obtain ⟨-, hga, hno⟩ := Term.blk_ok hB.1 (by omega) hlive6 hnb6
       rw [h33]
       unfold NoWrap at hnwc
       exact ⟨by decide, fun l hl t ht hin => hga l hl t ht (inRange_sub (o := 0) (by simpa using hin)

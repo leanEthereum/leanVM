@@ -8,7 +8,7 @@ public import ProverAsm.Model.Whir.Induce.Lanes
 # `fold_rows`' contract, a local copy
 
 `ProverAsm.Contract.Whir.FoldRowsPre`, `FoldRowsPost` and `FoldRowsSpec` (`Contract/Whir/X64.lean`) as
-this branch states them, with the clauses this proof adds (`FoldRowsTable`, `FoldRowsGot`), until
+this branch states them, with the clause this proof adds (`FoldRowsTable`), until
 the opening's statement (`Bridge/ProverAsm/Statement/Whir/X64.lean`) builds on the current runtime
 and `Contract/Whir/X64.lean` with it. The definitions are the same text; on that merge this file
 goes and the proof opens `ProverAsm.Contract.Whir`.
@@ -30,17 +30,6 @@ def EAt (d : DataMem) (a : BitVec 64) (x : E) : Prop := BytesAt d a x.toBytes
 /-- `.LCPI693_0`'s 16 bytes: `spill` of each nibble (`ProverAsm.Field.Lanes.spill`). -/
 def shuffleA : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
 
-/-- The C function `fold_rows` calls through its GOT slot: `malloc` (`free` only on the unwinding
-path, which no entry state reaches). -/
-def foldRowsGot : List Label := ["malloc"]
-
-/-- The loader's GOT slot of `malloc` holds its address, apart from the stack, the result, the rows
-and the challenge, none of it the runtime's. (To go once the runtime's contracts state the
-slots.) -/
-def FoldRowsGot [Kraken.Labels] (σ : RtState) (S : Nat) (rows : List E) (m : MachineData) : Prop :=
-  GotAt m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)] foldRowsGot ∧
-    ∀ l ∈ foldRowsGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
-
 /-- `fold_rows`' read-only data, the byte shuffle `.LCPI693_0` (`.rodata.cst16`, `.p2align 4`): at its
 label, apart from the stack and from the result it writes, `16`-aligned (its aligned load, `vmovdqa`),
 none of the runtime's, which its allocation may write. (`Statement.tableAlign` does not list the label
@@ -59,16 +48,15 @@ def FoldRowsWidth (width : Nat) : Prop := 2 * width < 2 ^ 64
 /-- `fold_rows`'s entry state, with `S` bytes of stack: the runtime at `σ`, RSP `8` mod `16` (the
 call's alignment), the direction flag clear; its read-only data (`FoldRowsTable`); the result's 24
 bytes at RDI; the rows at RSI, RDX; `width > 0` in RCX, its double in 64 bits (`FoldRowsWidth`); the
-challenge at R8. The regions are apart, off the stack, none of the runtime's; the loader's GOT slot of
-`malloc` (`FoldRowsGot`). -/
+challenge at R8. The regions are apart, off the stack, none of the runtime's. The GOT slot of `malloc`
+it calls through is the runtime's (`RtPre`'s `GotSlots`). -/
 def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat)
     (r : E) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ FoldRowsTable σ S m ∧
     Mapped m.dmem (reg m .rdi) 24 ∧
     EsAt m.dmem (reg m .rsi) rows ∧ (reg m .rdx).toNat = rows.length ∧ (reg m .rcx).toNat = width ∧
     0 < width ∧ FoldRowsWidth width ∧ EAt m.dmem (reg m .r8) r ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)] ∧
-    FoldRowsGot σ S rows m
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)]
 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's
 `foldRows`; memory changes only in the result, the runtime's memory and the stack. -/

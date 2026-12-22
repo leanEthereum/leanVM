@@ -18,7 +18,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
 
 set_option Elab.async false
 
@@ -28,26 +28,27 @@ set_option Elab.async false
 
 /-- A byte that was data memory at the entry and not the runtime's: the frame's, the result's or
 one the function only reads, never the block's. -/
-def Wr (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  (m0.dmem.get? a).isSome ∧ ¬σ0.own a
+def Wr [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i
 
 section
 variable {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {rows : List E} {w : Nat} {r : E}
 
-theorem Wr.not_blk {a : BitVec 64} (h : Wr σ0 m0 a) : ¬(σ0.own a ∨ Unm m0 a) := fun h' =>
-  h'.elim h.2 fun hu => by
+theorem Wr.not_blk [Kraken.Labels] {a : BitVec 64} (h : Wr σ0 m0 a) : ¬(σ0.own a ∨ Unm m0 a) := fun h' =>
+  h'.elim h.2.1 fun hu => by
     have := h.1
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
 
 /-- **The `Vec` across writes** to bytes that were data memory and not the runtime's. -/
-theorem VInv.frame {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
+theorem VInv.frame [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
     (hv : VInv rt σ0 m0 rows w r cap p len d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Wr σ0 m0 a) :
     VInv rt σ0 m0 rows w r cap p len d' := by
   obtain ⟨σ, hrt, hkl, h0, h8, hle, ⟨hnw, hby⟩, hblk⟩ := hv
-  refine ⟨σ, hrt.frame hs fun a ha ho => (hR a ha).not_blk (hrt.2.2 a ho), hkl, h0, h8, hle,
+  refine ⟨σ, hrt.frame hs hk (fun a ha ho => (hR a ha).not_blk (hrt.2.2 a ho))
+      (fun l hl i hi h => (hR _ h).2.2 l hl i hi rfl), hkl, h0, h8, hle,
     ⟨hnw, fun i hi => ?_⟩, fun hc => ⟨(hblk hc).1, (hblk hc).2.kept hk⟩⟩
   rw [hs _ fun ha => ?_]
   · exact hby i hi
@@ -107,7 +108,7 @@ theorem chal_load (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
 
 /-- The ranges of `lim` lie on the regions every cut has, each within its region. -/
 def OnStd (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q => decide (q.1 < 5) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
+  lim.all fun q => decide (q.1 < 2) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
 
 /-- **A byte of the regions every cut has** was data memory at the entry and not the runtime's. -/
 theorem wr_of_lim (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
@@ -122,13 +123,24 @@ theorem wr_of_lim (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
   rw [sizeAt_of hb'] at hqs
   have hnw := hA.wf.noWrap q.1 b sz hb
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-  rcases reg0_cases hpre hA hc hq5 hb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hm⟩
-  · have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  rcases reg0_cases hpre hA hc (by omega) hb with ⟨-, rfl, rfl⟩ | ⟨hpos, -, -, hm⟩
+  · have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
     have hfr : (rspOf m0 - BitVec.ofNat 64 176 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 176 + i := by
       rw [toNat_add_ofNat _ _ (by omega), hlo]
     obtain ⟨h1, h2, -⟩ := frame_ok hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)
-    exact ⟨h1, h2⟩
-  · exact ⟨(hm i hi).1, (hm i hi).2.1⟩
+    refine ⟨h1, h2, fun l hl j hj he => (pre_rt hpre).2.2.2.2.2 l hl j hj ?_⟩
+    rw [← he]
+    exact frame_stack hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)
+  · refine ⟨(hm i hi).1, (hm i hi).2.1, fun l hl j hj he => ?_⟩
+    have hq1 : q.1 = 1 := by omega
+    rw [hq1, region_get hc (by decide)] at hb
+    simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨hb1, hb2⟩ := hb
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
+    refine (hall (reg m0 .rdi, 24) (by simp)).2.2 l hl j hj ?_
+    rw [← he, ← hb1, (base0 hA hc).2.1]
+    exact ProverAsm.Commit.X64.inRange_add _ (by omega)
 
 /-! ## The chunks' loop head -/
 
@@ -137,7 +149,7 @@ end
 /-- **At the chunks' loop head**, `c` chunks of `2w` rows done, some rows left: the rows left (ghost
 28), the chunk (29), the length `wc` (26); the capacity (24), the challenge's limbs (30, 31, 34);
 the `Vec` of the first `wc` outputs. -/
-def POh (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def POh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧
@@ -170,7 +182,7 @@ theorem out_scratch (hpre : FoldRowsPre rt S σ0 rows w r m0) {a : BitVec 64} (h
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
@@ -184,7 +196,7 @@ theorem exit_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
       InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨h17, h5, -⟩ := base0 hA hc
-  have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   refine h.mono fun a h => ?_
   rcases h with h | h | h | h
   · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -199,7 +211,7 @@ theorem exit_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
       rw [h17, hlo] at h1 h2
       refine .inr (.inl ?_)
       unfold scratch
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
       omega
     · rw [hq1, region_get hc (by decide)] at hb
       simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
@@ -235,7 +247,7 @@ theorem post_of (hpre : FoldRowsPre rt S σ0 rows w r m0) {m' : MachineData} {p 
   have hout : (outOf rows w r).take (capOf rows.length w) = outOf rows w r := by
     rw [List.take_of_length_le (by rw [hlen])]
   rw [hout] at hes
-  refine ⟨σ, p, capOf rows.length w, ⟨hsv, hrt.1, hrt.2.1, hso, fun a h => ?_⟩, hkl, hdf,
+  refine ⟨σ, p, capOf rows.length w, ⟨hsv, hrt.1, hrt.2.1.1, hso, fun a h => ?_, hrt.2.1.2⟩, hkl, hdf,
     ⟨⟨capOf rows.length w, hc, hpw, by rw [hlen]; exact hl, by rw [hlen], by unfold lmax at hlt; omega,
       h0, h8⟩, hes⟩, hc, fun hc0 => ?_⟩
   · rcases hrt.2.2 a h with h | h
@@ -251,7 +263,7 @@ theorem post_of (hpre : FoldRowsPre rt S σ0 rows w r m0) {m' : MachineData} {p 
       rcases (hnb.2.2 i hi).1 with h | h
       · exact ho h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-    · have hd := hrt.2.1.2
+    · have hd := hrt.2.1.1.2.1
       unfold LiveDisjoint at hd
       rw [hlive, List.pairwise_cons] at hd
       have hap := hd.1 _ hmem

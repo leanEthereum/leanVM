@@ -22,7 +22,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
 open ProverX64V3Clmul.Verifier.FieldEGlobal
-open ProverAsm.Bus.X64.LayoutTables.Col (zero_test apart_of_new)
 
 set_option Elab.async false
 
@@ -220,7 +219,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     rtOk_leaf hC hA hstdc hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) hB.1
       fun r hr b sz hb => by
         obtain ⟨-, rfl, rfl⟩ := hreg5 r hr b sz hb
-        obtain ⟨-, hga, hno⟩ := Col.blk_ok hB.1 (by omega) hlive hnb
+        obtain ⟨-, hga, hno⟩ := Term.blk_ok hB.1 (by omega) hlive hnb
         exact ⟨by decide, fun l hl t ht hin => hga l hl t ht (inRange_sub (o := 0) (by simpa using hin)
           (by omega) (by omega)), fun i hi => hno i (by omega)⟩
   have hB1 : Built rt σ0 m0 σ st1.data (h - 1) c [] :=
@@ -271,7 +270,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
   · refine .inl ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; rfl)
+    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) 640 :=
@@ -280,7 +279,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     refine .inr ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
     show Built rt σ0 m0 σ1 st2.data (h - 1) c [(reg st2.data .rax, 640)]
     have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR
-      (ns := [(reg st2.data .rax, 640)]) hl
+      (ns := [(reg st2.data .rax, 640)]) (List.Perm.of_eq hl)
       (fun b hb => by simp only [List.mem_singleton] at hb; subst hb; exact hnew)
     simpa using this
 
@@ -293,7 +292,7 @@ theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 29 ≠ 0 := fun h => by
-      have := (zero_test 29 hc.1).mpr h
+      have := (zero_test (.var 29) hc.1).mpr h
       cases this
     obtain ⟨-, hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p.resolve_left fun h => h0 h.1
     have hstd : Std0 im = true := by decide +kernel

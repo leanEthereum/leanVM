@@ -19,7 +19,7 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -80,19 +80,19 @@ theorem foldRows_length (rows : List E) (w : Nat) (r : E) :
 
 /-- At the capacity's computation: the quotient in R12 (ghost 23), the remainder (21); for the 32-bit
 `div`, `n` below `2^32`. -/
-def PCp (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
+def PCp [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (g 23).toNat = n / (2 * w) ∧
     (g 21).toNat = n % (2 * w)
 
 /-- The capacity (ghost 24) below `lmax`. -/
-def PC5 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
+def PC5 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (g 24).toNat = capOf n w ∧ capOf n w < lmax
 
 /-- After `malloc(24 · cap)`: RAX (ghost 25) null with the live blocks as they were, or a new live
 block of `24 · cap` bytes. -/
-def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
+def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf n w ∧ 0 < capOf n w ∧ capOf n w < lmax ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live) ∨
@@ -106,14 +106,14 @@ abbrev outOf (rows : List E) (w : Nat) (r : E) : List E :=
 /-- **The `Vec` so far**, at `p`, capacity `cap`, the first `len` outputs: the runtime at some `σ`
 that keeps the entry's live blocks, and when `cap` is not zero, its block, one the runtime handed
 out during the call, live with the entry's. -/
-def VInv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
+def VInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E)
     (cap : Nat) (p : BitVec 64) (len : Nat) (d : MachineData) : Prop :=
   ∃ σ, RtAt rt σ0 m0 σ d ∧ KeepsLive σ0 σ ∧ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ len ≤ cap ∧
     EsAt d.dmem p ((outOf rows w r).take len) ∧
     (0 < cap → σ.live = (p, 24 * cap) :: σ0.live ∧ NewBlk σ0 m0 σ d p (24 * cap))
 
 /-- The `Vec` about to be stored: capacity (ghost 24), pointer (25), empty. -/
-def PVs (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PVs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     VInv rt σ0 m0 rows w r (capOf rows.length w) (g 25) 0 d

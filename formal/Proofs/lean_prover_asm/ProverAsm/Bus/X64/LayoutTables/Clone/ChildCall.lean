@@ -69,7 +69,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
         (st1.data.dmem.get? p).isNone) →
       (∀ p, σ'.own p → σ.own p ∨ (st1.data.dmem.get? p).isNone) →
       NodeAt st2.data.dmem (h - 1) none c → c.entries = (edgesOf n)[j].entries →
-      bs.Perm c.blocks → (∀ b ∈ bs, NewBlk σ0 m0 σ' st2.data b.1 b.2) → σ'.live = bs ++ σ.live →
+      bs.Perm c.blocks → (∀ b ∈ bs, NewBlk σ0 m0 σ' st2.data b.1 b.2) → σ'.live.Perm (bs ++ σ.live) →
       gC σc [] (resC o rj) (A.envAt k g st.data) st2.data rj = c.addr →
       (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data (rj + 1)).toNat = h - 1 →
       (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data (rj + 2)).toNat = count (edgesOf n)[j] →
@@ -179,7 +179,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
       (fun ha => .inr (.inl ha)),
     hP' st2 σ' c bs hrtc hpost.1.2 (hpost.2.2.2.1.mono fun a ha => ha.imp_right (Or.imp_right
       (Or.imp_left fun h => lim_not_built hpre hS hA hc (lim := [(0, o, o + 24)])
-        (by simp [LimFR]; omega) (hG a h)))) hown' hnode hent hperm hnew (by rw [hl']) hw0 hw8 hw16 hdf2⟩
+        (by simp [LimFR]; omega) (hG a h)))) hown' hnode hent hperm hnew hl' hw0 hw8 hw16 hdf2⟩
   · rcases ha with ha | ha | ha | ha
     · exact .inr (.inl (.inl ha))
     · exact .inr (.inl (.inr (.inl ha)))

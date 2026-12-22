@@ -290,7 +290,7 @@ theorem push_words {env : Env} {Sy : SState} {m : MachineData} (hm : Match env S
     refine ⟨⟨w0, ?_, ?_, le_refl _, hL, hp0, hp8⟩, hbuf⟩
     · rw [off_off, show 8 + 24 * i + 8 = 16 + 24 * i by omega]; exact w8
     · rw [off_off, show 8 + 24 * i + 16 = 24 + 24 * i by omega]; exact w16
-  · refine Col.esAt_of_limbs ?_ fun j => ?_
+  · refine esAt_of_limbs ?_ fun j => ?_
     · unfold NoWrap at hnw ⊢
       rw [off, toNat_add_ofNat _ _ (by omega)]; omega
     · have hw' := hwr (272 + 24 * i + 8 * j.val, v j.val) (by
@@ -361,7 +361,7 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     obtain rfl : r = 5 := by omega
     rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact Col.blk_ok hrt (by norm_num) hlive5 hnb5
+    exact Term.blk_ok hrt (by norm_num) hlive5 hnb5
   -- the source's key `i` and value at the cut
   obtain ⟨a, keys, es⟩ := n
   have hsrc := src_at hpre hS hA hc
@@ -374,7 +374,7 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
   rw [hkk] at hval
   obtain ⟨hlen', hkey', hv⟩ := push_words hm hb5 le_rfl hnw5 hi hpush hcap hlen hptr hp0 hp8 hL hbuf
     fun j => by
-      have hlimb := Col.esAt_limb hval j
+      have hlimb := esAt_limb hval j
       rw [← off, off_off] at hlimb
       exact src_word hA hpre h4 hlimb
   refine built_push hB hi ⟨fun _ => rfl, fun h => absurd h (by decide)⟩ hrt' hk

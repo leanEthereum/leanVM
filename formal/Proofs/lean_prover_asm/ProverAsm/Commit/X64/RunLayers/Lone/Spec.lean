@@ -137,8 +137,6 @@ theorem lone_spec [Host] {k S Sm : Nat} (hp : Placed code k) {lone : Label}
 
 end
 
-/-- info: 'ProverAsm.Commit.X64.RunLayers.Lone.lone_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms lone_spec
+#guard_axioms lone_spec
 
 end ProverAsm.Commit.X64.RunLayers.Lone
