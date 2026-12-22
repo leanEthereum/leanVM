@@ -5,7 +5,7 @@ import LeanVM.Arithmetization.Completeness.KeccakRow
 import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Arithmetization.Soundness.KeccakRow
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Parameters.MulN
+import Common.Generator.MulN
 import LeanVM.GetElemDecide
 
 /-!

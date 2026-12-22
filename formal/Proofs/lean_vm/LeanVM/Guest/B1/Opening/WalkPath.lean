@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Opening.QueriesPath
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Value.Bits
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases

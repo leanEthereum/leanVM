@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Prover.ExecuteCompleteMem
 public import LeanVM.Prover.ExecuteCompleteLog
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
 

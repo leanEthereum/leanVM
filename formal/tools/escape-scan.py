@@ -187,14 +187,18 @@ ALLOWED = {
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` and `sym_part` expand to an `#eval` from their own quotations",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
         "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
         "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "#eval"):
+        "`sym_walk` expands to an `#eval` of `addWalkThm`, from its own quotation",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "runParserCategory"):
+        "parses `sym_walk`'s own term, reprinted, as a term: never a command or an option",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "addDecl"):
+        "adds safe literal definitions of the walk's states and a theorem by `Eq.refl`, checked by the kernel",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):

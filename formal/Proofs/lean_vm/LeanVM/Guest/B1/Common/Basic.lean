@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.Bits
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # B1: shared vocabulary

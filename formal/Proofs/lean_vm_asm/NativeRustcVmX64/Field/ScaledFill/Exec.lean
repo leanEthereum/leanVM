@@ -14,7 +14,7 @@ its three table descriptors start at 184. The table block writes one cubic windo
 namespace NativeRustcVmX64.Field.ScaledFill
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ScaledFill NativeRustcVmX64.Field
-  NativeRustcVmX64.Field.Lin NativeRustcVmX64.Field.LinS NativeRustcVmX64.Arrays
+  NativeRustcX64.Sym.Lin NativeRustcVmX64.Field.LinS NativeRustcVmX64.Arrays
 
 @[expose] public section
 

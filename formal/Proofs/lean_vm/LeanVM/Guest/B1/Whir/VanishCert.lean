@@ -6,7 +6,7 @@
 
 module
 
-import LeanVM.Parameters.MulN
+import Common.Generator.MulN
 public import Spec.Field
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases

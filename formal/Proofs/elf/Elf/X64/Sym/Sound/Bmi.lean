@@ -208,6 +208,133 @@ theorem ok_lzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.lzcnt dst src) :=
   exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
     ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).clz == 0, st.sf, st.of⟩)).setR hS hv)
 
+theorem ok_tzcnt (dst : Reg w) (src : RegOrMem w) : OpOk env (.tzcnt dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.count .ctz dst src S = some (S', x) at h
+  simp only [Step.count, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  have hv : (mkUn .ctz w a).eval env = ext w (low w (a.eval env)).ctz := by rw [eval_mkUn]; rfl
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_unknown
+    ⟨low w (a.eval env) == 0, st.pf, st.af, (low w (a.eval env)).ctz == 0, st.sf, st.of⟩)).setR hS hv)
+
+theorem bsr_ok_32 {r : Reg64} {src : RegOrMem Width.W32}
+    {S S' : SState} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (p : Std.Rco Int64)
+    (h : Step.bsr (.low r Width.W32) src S = some (S', Exit.fall)) :
+    (Operation.bsr (.low r Width.W32) src |>.interp p m (fun m' => .done ⟨m', p.upper⟩)
+      (fun a m' => .done ⟨m', a⟩)).All (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
+  simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, old, hold, S₁, hS1, hfall⟩ := h
+  simp only [fall, Option.some.injEq, Prod.mk.injEq, and_true] at hfall
+  subst hfall
+  simp only [SState.setR] at hS1
+  cases hS1
+  have hold' : S.reg r = some old := by simpa [SState.getR] using hold
+  have hr := hm.regs r old hold'
+  unfold Operation.interp
+  refine hm.readRM hwf ha p fun st => ?_
+  refine ⟨?_, rfl⟩
+  have hcz : (mkCmp .eq Width.W32 a (.lit 0)).eval env = (low Width.W32 (a.eval env) == 0) := by
+    rw [eval_mkCmp]
+    simp only [CmpOp.apply, Sym.eval, low_zero]
+    rfl
+  have hf : FlagsOk env ⟨none, some (mkCmp .eq Width.W32 a (.lit 0)), none, none⟩
+      { st with zf := low Width.W32 (a.eval env) == 0 } :=
+    ⟨nofun, fun b hb => by cases hb; exact hcz.symm, nofun, nofun⟩
+  have hm1 := (hm.setFlags _ hf).set64 r (v := some (mkIte (mkCmp .eq Width.W32 a (.lit 0)) old (mkUn .bsr Width.W32 a)))
+    (x := if (low Width.W32 (a.eval env) == 0) = true then m.regs.get64 r else
+      ext Width.W32 (BitVec.ofNat Width.W32.bits (Width.W32.bits - 1) - (low Width.W32 (a.eval env)).clz)) (fun u hu => by
+    cases hu
+    rw [eval_mkIte, hcz, eval_mkUn, ← hr]
+    split <;> rfl)
+  refine Eq.mp (congrArg (fun x => Match env _ x) ?_) hm1
+  by_cases hz : low Width.W32 (a.eval env) = 0
+  · simp [hz, set64_get64_self]
+  · simp only [MachineData.setReg, Reg64s.set, ext, beq_iff_eq, hz, ↓reduceIte]
+
+theorem bsr_ok_64 {r : Reg64} {src : RegOrMem Width.W64}
+    {S S' : SState} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (p : Std.Rco Int64)
+    (h : Step.bsr (.low r Width.W64) src S = some (S', Exit.fall)) :
+    (Operation.bsr (.low r Width.W64) src |>.interp p m (fun m' => .done ⟨m', p.upper⟩)
+      (fun a m' => .done ⟨m', a⟩)).All (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
+  simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, old, hold, S₁, hS1, hfall⟩ := h
+  simp only [fall, Option.some.injEq, Prod.mk.injEq, and_true] at hfall
+  subst hfall
+  simp only [SState.setR] at hS1
+  cases hS1
+  have hold' : S.reg r = some old := by simpa [SState.getR] using hold
+  have hr := hm.regs r old hold'
+  unfold Operation.interp
+  refine hm.readRM hwf ha p fun st => ?_
+  refine ⟨?_, rfl⟩
+  have hcz : (mkCmp .eq Width.W64 a (.lit 0)).eval env = (low Width.W64 (a.eval env) == 0) := by
+    rw [eval_mkCmp]
+    simp only [CmpOp.apply, Sym.eval, low_zero]
+    rfl
+  have hf : FlagsOk env ⟨none, some (mkCmp .eq Width.W64 a (.lit 0)), none, none⟩
+      { st with zf := low Width.W64 (a.eval env) == 0 } :=
+    ⟨nofun, fun b hb => by cases hb; exact hcz.symm, nofun, nofun⟩
+  have hm1 := (hm.setFlags _ hf).set64 r (v := some (mkIte (mkCmp .eq Width.W64 a (.lit 0)) old (mkUn .bsr Width.W64 a)))
+    (x := if (low Width.W64 (a.eval env) == 0) = true then m.regs.get64 r else
+      ext Width.W64 (BitVec.ofNat Width.W64.bits (Width.W64.bits - 1) - (low Width.W64 (a.eval env)).clz)) (fun u hu => by
+    cases hu
+    rw [eval_mkIte, hcz, eval_mkUn, ← hr]
+    split <;> rfl)
+  refine Eq.mp (congrArg (fun x => Match env _ x) ?_) hm1
+  by_cases hz : low Width.W64 (a.eval env) = 0
+  · simp [hz, set64_get64_self]
+  · simp only [MachineData.setReg, Reg64s.set, ext, beq_iff_eq, hz, ↓reduceIte]
+    simp
+
+theorem ok_bsr (dst : Reg w) (src : RegOrMem w) : OpOk env (.bsr dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.bsr dst src S = some (S', x) at h
+  cases dst with
+  | low r _ =>
+    cases w with
+    | W8 => cases h
+    | W16 => cases h
+    | W32 =>
+      have hx : x = Exit.fall := by
+        simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+          Prod.mk.injEq] at h
+        obtain ⟨_, _, _, _, _, _, _, rfl⟩ := h
+        rfl
+      subst hx
+      exact bsr_ok_32 hwf hm p h
+    | W64 =>
+      have hx : x = Exit.fall := by
+        simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+          Prod.mk.injEq] at h
+        obtain ⟨_, _, _, _, _, _, _, rfl⟩ := h
+        rfl
+      subst hx
+      exact bsr_ok_64 hwf hm p h
+  | _ => cases h
+
+theorem eval_eq_zero (a : Sym) : (mkCmp .eq w a (.lit 0)).eval env = (low w (a.eval env) == 0) := by
+  rw [eval_mkCmp]
+  simp only [CmpOp.apply, Sym.eval, low_zero]
+  rfl
+
+theorem ok_blsr (dst : Reg w) (src : RegOrMem w) : OpOk env (.blsr dst src) := by
+  intro S S' x m p hwf hm h _
+  change Step.blsr dst src S = some (S', x) at h
+  simp only [Step.blsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, h⟩ := h
+  obtain ⟨hS, rfl⟩ := step_write h
+  have hr : (mkBin .and w a (mkBin .sub w a (.lit 1))).eval env =
+      ext w (low w (a.eval env) &&& (low w (a.eval env) - 1)) := by
+    rw [eval_mkBin, eval_mkBin]
+    simp only [BinOp.apply, Sym.eval, low_ext, low_one]
+    rfl
+  unfold Operation.interp
+  refine hm.readRM hwf ha p ?_
+  exact fun st => done_fall ((hm.setFlags _ (flagsOk_bmi hr (eval_eq_zero a).symm st)).setR hS hr)
+
 end
 
 end NativeRustcX64.Sym

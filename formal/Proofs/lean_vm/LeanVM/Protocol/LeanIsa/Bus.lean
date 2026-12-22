@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.LeanIsa
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The leanISA bus as one bus

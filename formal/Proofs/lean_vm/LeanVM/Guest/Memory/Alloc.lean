@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Guest.Memory.Eval
 public import LeanVM.Guest.Memory.Image
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # Placing a call tree

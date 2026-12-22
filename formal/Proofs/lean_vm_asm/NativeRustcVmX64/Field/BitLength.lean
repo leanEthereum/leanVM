@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmX64.Field.BitLength.Exec
 public import NativeRustcVmX64.Field.Leaf
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 public import NativeRustcVm.Field.BitLength
 public import Bridge.NativeRustcVmX64.Code.Vm.BitLength.Names
 
