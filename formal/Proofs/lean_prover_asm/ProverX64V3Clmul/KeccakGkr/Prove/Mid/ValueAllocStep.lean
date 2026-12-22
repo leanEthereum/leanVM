@@ -50,6 +50,9 @@ structure PPm (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rem : g 124 = 0#64
   T : g 127 = BitVec.ofNat 64 c.X.T
   T57 : c.X.T < 2 ^ 57
+  T1 : 1 ≤ c.X.T
+  /-- `TOPOLOGY`'s two counts, RBX (`128`) and code `40` (`129`). -/
+  cnt : g 128 + g 129 = BitVec.ofNat 64 c.X.T
   run : ((g 130).setWidth 32 = 0 ∧ (g 131).toNat % 128 = 0 ∧
       MidRun c ((g 131, 128 * c.X.T) :: blk1239 c g) d) ∨
     ((g 130).setWidth 32 ≠ 0 ∧ MidRun c (blk1239 c g) d)
@@ -89,31 +92,31 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- **A cut with `topoCut`'s regions and labels**: the entry's regions, then `TOPOLOGY`'s and
-`posix_memalign`'s GOT slot. -/
-theorem topoRegions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+/-- **A cut with `topoCut`'s regions and labels** (and maybe more regions `ex`): its first ten
+regions are the entry's, `TOPOLOGY`'s and `posix_memalign`'s GOT slot. -/
+theorem topoRegs {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ topoRs)
-    (hlab : A.labels = entryC.labels ++ topoLabs) :
-    (A.envAt k g st.data).regions = entryC.regions (gE c) ++
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)}
+    (hrs : A.rs = rs0 ++ topoRs ++ ex) (hlab : A.labels = entryC.labels ++ topoLabs) :
+    (rs0 ++ topoRs).map (fun p ↦ (g p.1, p.2)) = entryC.regions (gE c) ++
       [(addrOf topologyLabel, topoBytes), (gotAddr "posix_memalign", 8)] := by
   have hlabE : ∀ l r, (entryC.labels ++ topoLabs).lookup l = some r →
       (A.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec := fun l r h ↦
     hA.m.labels l r (by show A.labels.lookup l = _; rw [hlab]; exact h)
   have hreg : (A.envAt k g st.data).regions = A.regions g := rfl
-  have hb : ∀ r j n, (rs0 ++ topoRs)[r]? = some (j, n) → (A.envAt k g st.data).base r = g j :=
-    fun r j n h ↦ by
-      rw [Env.base_eq (b := g j) (n := n)]
-      rw [hreg, Cut.regions_get, hrs, h]
-      rfl
-  have h18 := (hb 5 18 8 rfl).symm.trans (hlabE (gotLabel "malloc") 5 (by decide))
-  have h19 := (hb 6 19 8 rfl).symm.trans (hlabE (gotLabel "memcpy") 6 (by decide))
-  have h20 := (hb 7 20 8 rfl).symm.trans (hlabE (gotLabel "free") 7 (by decide))
-  have h125 := (hb 8 125 topoBytes rfl).symm.trans (hlabE topologyLabel 8 (by decide))
-  have h126 := (hb 9 126 8 rfl).symm.trans (hlabE pmGot 9 (by decide))
-  rw [hreg]
-  show (A.rs.map fun p ↦ (g p.1, p.2)) = _
-  rw [hrs, rs0_eq, entry_regions]
+  have hL : (rs0 ++ topoRs).length = 10 := rfl
+  have hb : ∀ r j n, r < 10 → (rs0 ++ topoRs)[r]? = some (j, n) →
+      (A.envAt k g st.data).base r = g j := fun r j n hr h ↦ by
+    rw [Env.base_eq (b := g j) (n := n)]
+    rw [hreg, Cut.regions_get, hrs, List.getElem?_append_left (by rw [hL]; exact hr), h]
+    rfl
+  have h18 := (hb 5 18 8 (by decide) rfl).symm.trans (hlabE (gotLabel "malloc") 5 (by decide))
+  have h19 := (hb 6 19 8 (by decide) rfl).symm.trans (hlabE (gotLabel "memcpy") 6 (by decide))
+  have h20 := (hb 7 20 8 (by decide) rfl).symm.trans (hlabE (gotLabel "free") 7 (by decide))
+  have h125 := (hb 8 125 topoBytes (by decide) rfl).symm.trans
+    (hlabE topologyLabel 8 (by decide))
+  have h126 := (hb 9 126 8 (by decide) rfl).symm.trans (hlabE pmGot 9 (by decide))
+  rw [rs0_eq, entry_regions]
   simp only [topoRs, List.cons_append, List.nil_append, List.map_cons, List.map_nil,
     List.cons.injEq, Prod.mk.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -128,6 +131,54 @@ theorem topoRegions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   · rw [h125]; rfl
   · rw [h126]; rfl
 
+/-- **A cut with `topoCut`'s regions and labels**: the entry's regions, then `TOPOLOGY`'s and
+`posix_memalign`'s GOT slot. -/
+theorem topoRegions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ topoRs)
+    (hlab : A.labels = entryC.labels ++ topoLabs) :
+    (A.envAt k g st.data).regions = entryC.regions (gE c) ++
+      [(addrOf topologyLabel, topoBytes), (gotAddr "posix_memalign", 8)] := by
+  rw [← topoRegs hA (ex := []) (by rw [hrs, List.append_nil]) hlab]
+  show A.rs.map _ = _
+  rw [hrs]
+
+omit [Host] in
+/-- The first ten regions of `topoCut`'s cuts read the ghosts below `127` only. -/
+theorem topo_map_congr {g g' : Nat → BitVec 64} (e : ∀ i < 127, g' i = g i) :
+    (rs0 ++ topoRs).map (fun p ↦ (g' p.1, p.2)) = (rs0 ++ topoRs).map (fun p ↦ (g p.1, p.2)) := by
+  have hb : ∀ p ∈ rs0 ++ topoRs, p.1 < 127 := by decide
+  exact List.map_congr_left fun p hp ↦ by rw [e p.1 (hb p hp)]
+
+/-- **The bytes of `topoCut`'s regions are clean**: of positive size, no outer memory, data memory
+at the entry. -/
+theorem topoRegs_clean (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hr : (entryC.regions (gE c) ++ [(addrOf topologyLabel, topoBytes),
+      (gotAddr "posix_memalign", 8)])[r]? = some (b, n)) :
+    0 < n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
+  have hlen : (entryC.regions (gE c)).length = 8 := rfl
+  rcases Nat.lt_or_ge r 8 with h8 | h8
+  · rw [List.getElem?_append_left (by omega)] at hr
+    obtain ⟨-, hmap, hno⟩ := he.regions_clean hr
+    have hpos : 0 < n := by
+      rw [entry_regions] at hr
+      have := List.mem_of_getElem? hr
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
+      rcases this with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ |
+        ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide
+    exact ⟨hpos, fun i hi ↦ ⟨hno i hi, hmap i hi⟩⟩
+  · rw [List.getElem?_append_right (by omega), hlen] at hr
+    match r - 8, hr with
+    | 0, hr =>
+      cases hr
+      exact ⟨by decide, fun i hi ↦ ⟨topo_notOut he hi,
+        he.disp.mapped _ (topo_shared c.X c.lines c.m0.dmem hi)⟩⟩
+    | 1, hr =>
+      cases hr
+      have hpmc := he.got_clean (l := "posix_memalign") (by simp [runtimeSyms])
+      exact ⟨by decide, fun i hi ↦ ⟨hpmc.2.2 i hi, hpmc.2.1 i hi⟩⟩
+    | j + 2, hr => simp at hr
+
 /-- **A byte of a `topoCut` cut's regions** is no outer memory and was data memory at the entry. -/
 theorem topo_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -137,22 +188,7 @@ theorem topo_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → P
   obtain ⟨r, b, n, hr, hin⟩ := hp
   rw [topoRegions hA hrs hlab] at hr
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hin
-  have hlen : (entryC.regions (gE c)).length = 8 := rfl
-  rcases Nat.lt_or_ge r 8 with h8 | h8
-  · rw [List.getElem?_append_left (by omega)] at hr
-    obtain ⟨-, hmap, hno⟩ := he.regions_clean hr
-    exact ⟨hno i hi, hmap i hi⟩
-  · rw [List.getElem?_append_right (by omega), hlen] at hr
-    match r - 8, hr with
-    | 0, hr =>
-      cases hr
-      have hs := topo_shared c.X c.lines c.m0.dmem hi
-      exact ⟨topo_notOut he hi, he.disp.mapped _ hs⟩
-    | 1, hr =>
-      cases hr
-      have hpmc := he.got_clean (l := "posix_memalign") (by simp [runtimeSyms])
-      exact ⟨hpmc.2.2 i hi, hpmc.2.1 i hi⟩
-    | j + 2, hr => simp at hr
+  exact (topoRegs_clean he hr).2 i hi
 
 end
 
@@ -275,6 +311,12 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     rw [← htopo]
     simp [hg', gC, σPm, sv, List.lookup]
   have hg130 : g' 130 = reg st2.data .rax := by simp [hg', gC]
+  have hcnt : g' 128 + g' 129 = BitVec.ofNat 64 c.X.T := by
+    have e1 : g' 128 = (Sym.load 8 8 8).eval env := by simp [hg', gC, σPm, sv, List.lookup]
+    have e2 : g' 129 = (Sym.load 8 0 8).eval env := by simp [hg', gC, σPm, sv, List.lookup]
+    rw [e1, e2, ← htopo, BitVec.add_comm]
+    show _ = BinOp.apply .add .W64 ((Sym.load 8 0 8).eval env) ((Sym.load 8 8 8).eval env)
+    simp only [BinOp.apply, low_W64, ext_W64]
   have hg131 : g' 131 = word st2.data.dmem out := by
     have : g' 131 = word st2.data.dmem (env.base 0 + BitVec.ofNat 64 1048) := by simp [hg', gC]
     rw [this, Env.base_eq hb0]
@@ -359,7 +401,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     rw [hlow 17 (by decide), hA.fixed.base_eq]
   refine ⟨hk', hai', by rw [hlow 112 (by decide), hlow 113 (by decide)]; exact hP1.p.tls,
     (hlow 122 (by decide)).trans hP1.chunk, (hlow 123 (by decide)).trans hP1.tasks,
-    (hlow 124 (by decide)).trans hP1.rem, hg127, hT57, ?_⟩
+    (hlow 124 (by decide)).trans hP1.rem, hg127, hT57, hT1, hcnt, ?_⟩
   rw [hblk, hg130]
   rcases hcase with ⟨hax, q, hpost, hng, hword, hh, hal, hl⟩ | ⟨hax, hpost, hl⟩
   · -- the buffer, a new block of the run
