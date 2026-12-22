@@ -23,7 +23,7 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 * `loopArgs`, `LoopOut`: the loop's arguments and results at an iteration: nothing returned, no
   layout, its demand the records from its own on (they hold addresses inside its block).
 * `iterLoads`: the words an iteration's own statements load.
-* The boundaries, as named hypotheses: `LeafPlacedHyp` (the leaves' placed lemma, P14b's text),
+* The boundaries, as named hypotheses: `LeafPlacedHyp` (the leaves' placed lemma),
   `PathPlacedHyp` (`pcs_path`'s), `IterHonest` (the iteration's honest valuation, on the relation).
 * `CompleteAtDem.monoN`, `CompleteAtLRDem.monoN`: a weaker predicate on the valid trees of the
   function.
@@ -122,7 +122,7 @@ def iterLoads (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Loads :=
 
 /-! ## The boundaries -/
 
-/-- **The leaves' placed lemma** (the leaves' package's, in its text): on the eq table's row and
+/-- **The leaves' placed lemma**, as a hypothesis: on the eq table's row and
 the query's fold cell, which it writes, `pcs_leaf` returns the address `fp + off` of the run of its
 frame that holds the leaf's node, `leafRun row`, by a tree that pops the row's cells and is exact,
 within its frame. -/

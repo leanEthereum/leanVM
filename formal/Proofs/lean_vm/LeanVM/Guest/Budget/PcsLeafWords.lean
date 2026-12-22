@@ -20,7 +20,7 @@ of its frames and `HeapBuf`s. The node above it sums its callees' bounds to its 
 (`Budget.Shp.eval`), where a leaf is its words certificate's bound. `leafWordsOf fs` lists the
 leaves' exact counts over the frame sizes `fs`, each a constant and a slope in one argument's
 exponent (`Budget.LeafWords`). The kernel compares the list with the certificates once
-(`leafWords_ok`), and `leafWords_le` gives each entry its bound: a package whose leaf has outputs
+(`leafWords_ok`), and `leafWords_le` gives each entry its bound: a proof whose leaf has outputs
 adds its entry to the list and reads that.
 
 The entries: `pcs_fold_rounds__L{bits}` (`foldEntry`, with `foldRounds_words_le` in the form of

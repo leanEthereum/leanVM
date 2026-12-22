@@ -18,10 +18,10 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The roles of the leanPCS verifier
 
-`verify_lean_pcs_statement` (`lean_ethereum.py`) is some forty functions. Their bodies are not
-final, their roles are. This module states what each role establishes, as a proposition its
-package proves from the functions that play it, in the terms of the groundwork
-(`LeanVM/Guest/Pcs`, `LeanVM/Protocol/Pcs`) and of the records (`Records.lean`). A meaning that
+`verify_lean_pcs_statement` (`lean_ethereum.py`) is some forty functions, each playing a role.
+This module states what each role establishes, as a proposition proved from the functions that
+play it, in the terms of the groundwork (`LeanVM/Guest/Pcs`, `LeanVM/Protocol/Pcs`) and of the
+records (`Records.lean`). A meaning that
 names a function's words is `Meaning…`, on its arguments and returns, in the order of the guest at
 this tree's data. The theorems here are the joints between the roles, each proved.
 

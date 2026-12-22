@@ -42,7 +42,7 @@ The converse of `Level.lean`, at the relation.
 * **`pcs_level_complete`**: for level `i` of `2^n` words, a level before the final one, on the
   level's start and shape, the four words at the cursor, the out-of-domain point in its buffer,
   the record's last cells and the next record's start, and the relations of `pcs_fold_rounds`,
-  `level_positions` and `pcs_tree` at these words, whose converses are their packages',
+  `level_positions` and `pcs_tree` at these words, whose converses those functions' modules prove,
   `pcs_level` returns.
 -/
 

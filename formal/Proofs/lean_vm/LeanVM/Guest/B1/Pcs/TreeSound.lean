@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 a call of `pcs_tree` on the level's shape opens the phase the witness reads off its frame
 (`pcsPhaseOf`).
 
-* `QueriesSoundW`: what this module takes of `pcs_queries`, the paths' package: its meaning for
+* `QueriesSoundW`: what this module takes of `pcs_queries`: its meaning for
   the walked paths the witness reads off the frames (`pcsWalkOf`), on a memory image, query records
   that `decode_query_windows` wrote and the split tables;
 * **`treeSoundW`**: `TreeSoundW` from it, for a size and a level of leanPCS: the body unfolded

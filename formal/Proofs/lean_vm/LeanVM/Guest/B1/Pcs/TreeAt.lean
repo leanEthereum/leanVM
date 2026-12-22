@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Main.FramesP
 # What a level asks of its tree
 
 * `MeaningPcsTreeAt n i rd phase`: what a level asks of its tree's call, the phase it opens given:
-  the witness reads that phase off the call's frame (`pcsPhaseOf`), so the tree's package proves
+  the witness reads that phase off the call's frame (`pcsPhaseOf`), so `pcs_tree`'s soundness proves
   it of that phase and the level's `d.phase` is the witness's.
 * `TreeSoundW rd C V n i`: every call of level `i`'s tree under `C` meets it at the phase the
   witness reads off its frame.

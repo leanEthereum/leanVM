@@ -337,8 +337,8 @@ theorem lvlOf_node (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBas
   exact prefix_of_getD (by simp [digestOdd, leafRunW]) fun j hj ↦
     leafRunW_node hrow (by simpa [digestOdd] using hj)
 
-/-- **The leaves' placed lemma at the honest walk**: the leaves' package's, on the eq table of the
-level's challenges and each row's fold. -/
+/-- **The leaves' placed lemma at the honest walk**, on the eq table of the level's challenges and
+each row's fold. -/
 theorem lvlOf_leafHyp (hal : alphas.length = levelFolds i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i)) :
     LeafPlacedHyp (lvlOf i w cd openings alphas) (eqKernel alphas) (leafRunW i)

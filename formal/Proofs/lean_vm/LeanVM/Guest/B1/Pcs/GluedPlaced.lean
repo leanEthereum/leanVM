@@ -145,7 +145,7 @@ noncomputable abbrev gluedKids (m Q : ℕ) (Lin : Layout) (b queriesE ptsE pts1E
 /-! ## The shape and the words -/
 
 /-- **`pcs_glued`'s callees as leaves**, at a level of `m + 6` variables and `Q` queries: what
-`Budget.gluedShp` lists, by this package's lists of names. -/
+`Budget.gluedShp` lists, by this module's lists of names. -/
 def gluedKidShps (m Q : ℕ) : List Shp :=
   [.leaf (vanishInvsNames.getD m 0) [],
     .leaf fn_idx% «pcs_basis_row» [(4, m + 6)],

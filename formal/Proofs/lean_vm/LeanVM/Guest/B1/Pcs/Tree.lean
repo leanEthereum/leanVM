@@ -45,8 +45,8 @@ three cells.
   level's tree against the cap's root, by the openings rebuilt from the walked paths;
   **`treeOpens_of_cap_queries_marks`**: with each query's path the one its mark names, the phase
   the witness reads;
-* `PcsQueriesSound`: what this module takes of `pcs_queries`, the paths' package, under that
-  package's precondition `Pre` on the query records and the tables;
+* `PcsQueriesSound`: what this module takes of `pcs_queries`, under a precondition `Pre` on the
+  query records and the tables;
 * `MeaningPcsTreeP`, **`pcs_tree_sound`**: the function's meaning, from a call of it;
 * `treeFn_mem`, `levelFolds_eq`, `rowLen_level`, `pcsQueriesFns_getElem`: a level's
   specializations are deployed ones, at its base, folds and windows.
@@ -311,11 +311,11 @@ theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs
 
 /-! ## The function -/
 
-/-- **What this module takes of `pcs_queries`**, the paths' package, at a base and `folds` fold
-rounds: under a call relation below the program's that unfolds at a frame map, a call of the
-specialization at `j + 1` windows on `n_g = g^n`, for a cap of `cd` levels and `n` below the order
-of `g`, under that package's precondition `Pre` on the query records and the tables, has
-`pcs_queries`' meaning for some walked paths. -/
+/-- **What this module takes of `pcs_queries`**, at a base and `folds` fold rounds: under a call
+relation below the program's that unfolds at a frame map, a call of the specialization at `j + 1`
+windows on `n_g = g^n`, for a cap of `cd` levels and `n` below the order of `g`, under the
+precondition `Pre` on the query records and the tables, has `pcs_queries`' meaning for some walked
+paths. -/
 def PcsQueriesSound (base folds : ℕ) (Pre : Reader → E → E → ℕ → ℕ → ℕ → Prop) : Prop :=
   ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsVP coreProgram rd C V →
     CallRel.Le C (coreProgram.Rel rd) →
@@ -327,7 +327,7 @@ def PcsQueriesSound (base folds : ℕ) (Pre : Reader → E → E → ℕ → ℕ
         [leaves, reached, eqw, queries, tabs, gen ^ n] rets
 
 /-- **`pcs_tree(queries, alphas, tabs, n_g, capsel, wsel)`** of a level of base `base` and
-`folds` fold rounds, under the precondition `Pre` of the paths' package: for `n_g = g^n`, `n` below
+`folds` fold rounds, under `pcs_queries`' precondition `Pre`: for `n_g = g^n`, `n` below
 the order of `g`, a cap of `cd` levels (`capsel = g^(cd - PCS_CAP_MIN)`), `w` windows below it
 (`wsel = g^(w - 1)`), the `folds` fold challenges `as` at `alphas` and the positions `positions` of
 the `n` query records at `queries`, each below `2^64`, the three returned words are a root's node

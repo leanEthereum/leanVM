@@ -29,10 +29,10 @@ within `B w` words, returning `pcsRets w`, by a tree that
 * pops exactly the raw statement's honest hints `hints st w`, stream by stream (`SameStreams`);
 * is exact at every node (`ExactAt`).
 
-The three parameters are other packages': `hints` is the statement's honest pushes
-(`Spec/Guest/Prover.lean`'s `pcsStatementHints` once it reads the openings), `T` and `B` the
-budget's count family and bound as functions of the openings. `main` reads the statement at the
-deployed `fs` and `cert`.
+The three parameters come from other modules: `hints` is the statement's honest pushes
+(`Spec/Guest/Prover.lean`'s `pcsStatementHints` on the openings), `T` and `B` the budget's count
+family and bound as functions of the openings. `main` reads the statement at the deployed `fs` and
+`cert`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

@@ -35,7 +35,7 @@ their flags.
 * **`pcs_cap_hints_placed`**: on a walk's openings, at every frame pointer the call is complete
   within its frame, its two buffers and `pcs_cap`'s words, by a tree of that shape that pops the
   two entries and is exact at every node;
-* `capHintsArms_eq`: the count's arms are this package's.
+* `capHintsArms_eq`: the count's arms are the functions of `capHintsNames`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -405,7 +405,7 @@ theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {heigh
               (flagsBuf height d ops).length
             omega⟩⟩
 
-/-- The count's arms of the cap hints are this package's. -/
+/-- The count's arms of the cap hints are the functions of `capHintsNames`. -/
 theorem capHintsArms_eq : pcsCapHintsArms = capHintsNames.map (·.1) := by decide
 
 end

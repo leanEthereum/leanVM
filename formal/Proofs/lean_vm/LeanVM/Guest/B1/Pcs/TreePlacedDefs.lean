@@ -18,7 +18,7 @@ content: the cap's leaves, their flags and the eq table's last row. Everything e
 or writes is the level's (the tables, the query records), a layout `Lq` that `pcs_tree` passes
 through with the two words it got.
 
-* `QueriesPlacedW`: `pcs_queries`' placed lemma in that form, the paths' package's to prove.
+* `QueriesPlacedW`: `pcs_queries`' placed lemma in that form.
 * `TreePlacedW`: `pcs_tree`'s placed lemma on the same `Lq` and the level's fold challenges, what
   a level's placed lemma takes of its tree (`pcs_tree_placedW` proves it from `QueriesPlacedW`).
 -/
