@@ -96,7 +96,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   -- the regions' bytes are data memory
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
-  obtain ⟨h8, hnw, hmap, -, htnw, -, hapT, hapG⟩ := hF
+  obtain ⟨h8, hnw, hmap, -, ⟨htnw, -⟩, -, hapT, hapG⟩ := hF
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
   have hnw : NoWrap (rspOf m) 2888 := hnw

@@ -9,8 +9,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # `commit_keeping`'s walks between its cuts (`ProverAsm.Commit.X64.Keep.Cuts`)
 
-One walk from each cut, and from each division the executor stops at (`stuck`), one from the directive after
-it in the state `divS` gives (the quotient and the remainder fresh variables, as `step_div` leaves them):
+One walk from each cut but the stop calls' (`stopSites`, `Keep.Stops`), and from each division the executor
+stops at (`stuck`), one from the directive after it in the state `divS` gives (the quotient and the remainder
+fresh variables, as `step_div` leaves them):
 
 - `w0` from `c0`: panics, or `new`;
 - `wN` from `cN`: `standard`;
@@ -24,7 +25,7 @@ it in the state `divS` gives (the quotient and the remainder fresh variables, as
 - `wM` from `cM`: `handle_error` (a null block), or the window's division (3530 `S3`, 3525 `S4`); `wM3d`, `wM4d`
   to `cL`;
 - `wL` from `cL`: `transform`;
-- `wT` from `cT`: back to `cL`, `free`, or `memcpy`;
+- `wT` from `cT`: back to `cL`, `free`'s call (`cFr`), or `memcpy`; `wFr` from `cFr`: `free`;
 - `wF` from `cF`: `memcpy`; `wC`, `wC2` from `cC`, `cC2`: `finish`;
 - `wX`, `wX2` from `cX`, `cX2`: a panic (no root), or the stop (3673).
 -/
@@ -57,6 +58,7 @@ sym_walk wM3d := run code jt cuts 3531 (divS wM.S3 50)
 sym_walk wM4d := run code jt cuts 3526 (divS wM.S4 50)
 sym_walk wL := run code jt cuts cL.i cL.S
 sym_walk wT := run code jt cuts cT.i cT.S
+sym_walk wFr := run code jt cuts cFr.i cFr.S
 sym_walk wF := run code jt cuts cF.i cF.S
 sym_walk wC := run code jt cuts cC.i cC.S
 sym_walk wC2 := run code jt cuts cC2.i cC2.S

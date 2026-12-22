@@ -28,8 +28,9 @@ builder's address. `TOPOLOGY`'s `Once` word (`+16`) is `0` (`TopologyAt`), so th
 `_1283`, `_1284`) and `handle_error` (`.LBB325_541`, after a failed `malloc` at `_1286`).
 
 The cuts: `c0` the start (3267); `cN` after `new`; `cS` after `standard`; `cM` after `malloc`; `cL` the loop's
-head; `cT` after `transform`; `cF` after `free`; `cC` after `memcpy`; `cX` after `finish`; `cE` the stop
-(3673).
+head; `cT` after `transform`; `cFr` at `free`'s call (3614), whose return is not `memcpy`'s; `cF` after `free`;
+`cC` after `memcpy`; `cX` after `finish`; `cE` the stop (3673). A walk's calls return to its cut's `ret`, so the
+calls of stop entries are cuts too (`stopSites`), each run on its own (`Keep.Stops`).
 
 The regions: 0 the enclosing frame, from the callees' return slot 8 bytes below RSP to `2888` above it (the slots
 the fragment reads and writes, up to `ProverData`'s `row_words` at `2880`), so that frame slot `o(%rsp)` is offset
@@ -111,8 +112,12 @@ def jt : List (Nat × Nat) :=
    (9041, 9016), (9044, 9038), (9047, 9038), (9053, 9056), (9058, 9065), (9061, 9065), (9072, 9082), (9081, 9076),
    (9085, 9088), (9091, 9094), (9106, 9062), (9107, 9065)]
 
+/-- The calls of stop entries: `panic_fmt` (7024, 6873), `assert_failed` (7014, 7032, 7219), `panic` (7211),
+`expect_failed` (7851), `handle_error` (3487), `panic_bounds_check` (7856). -/
+def stopSites : List Nat := [3487, 6873, 7014, 7024, 7032, 7211, 7219, 7851, 7856]
+
 /-- The cuts' directives. -/
-def cuts : List Nat := [3314, 3317, 3337, 3374, 3469, 3497, 3539, 3568, 3615, 3631, 3634, 3673]
+def cuts : List Nat := [3314, 3317, 3337, 3374, 3469, 3497, 3539, 3568, 3614, 3615, 3631, 3634, 3673] ++ stopSites
 
 /-- The regions of the cuts up to `cM`: the frame, `TOPOLOGY`, the GOT slots. -/
 def rsF : List (Nat × Nat) := [(17, 2896), (18, 20), (19, 8), (20, 8), (21, 8)]
@@ -278,7 +283,7 @@ def cL : Cut2 where
   ro := [1, 2, 3]
   ret := 3568
 
-/-- **After `transform`** (3568), R15 the windows left after this one. -/
+/-- **After `transform`** (3568), R15 the windows left after this one; `memcpy` returns to 3631. -/
 def cT : Cut2 where
   i := 3568
   rs := rsL
@@ -287,7 +292,7 @@ def cT : Cut2 where
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
-  ret := 3615
+  ret := 3631
 
 /-- The plan `transform` returned, five words at `320 + 8` (`336` in the frame, ghosts 52 to 56): the
 codeword's `log_d`, `num_ntts`, `start`, `deep_start`, `max_g`. -/
@@ -306,6 +311,18 @@ def nothingW : List Write := ⟨0, 328, 8, .lit 2⟩ :: planW ++ [⟨0, 376, 8, 
 R15 `row_words`, R12 the codeword (`320`). -/
 def doneR : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.rbp, .var 28), (.r12, .ptr 0 328), (.r13, .var 22), (.r14, .var 24), (.r15, .var 33)]
+
+/-- **At `free`'s call** of the window (3614), its buffer (ghost 42) in RDI, the plan keeping nothing; `free`
+returns to 3615. -/
+def cFr : Cut2 where
+  i := 3614
+  rs := rsL
+  regs := doneR ++ [(.rbx, .ptr 0 304), (.rdi, .var 42)]
+  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  dirty := dirtyF
+  labels := labsL
+  ro := [1, 2, 3]
+  ret := 3615
 
 /-- **After `free`** of the window (3615), the plan keeping nothing. -/
 def cF : Cut2 where
