@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverX64V3ClmulMle",
   "ProverX64V3ClmulField",
 ]
 
@@ -462,3 +463,10 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proofs of `primitives::multilinear`'s `eq_eval` and `fill_eq_doubling` and of
+# `bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against their models (`ProverAsm.Mle`).
+[[lean_lib]]
+name = "ProverX64V3ClmulMle"
+roots = []
+globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
