@@ -26,6 +26,7 @@ defaultTargets = [
   "ProverAsmCommitKeepX64",
   "ProverAsmLayoutFragX64",
   "ProverAsmLayoutBuildX64",
+  "ProverAsmLayoutFillJob",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -300,6 +301,13 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 name = "ProverAsmLayoutBuildX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Build.+"]
+
+# The fills' jobs (`Contract.Layout.FillJobSpec`): the five `FillCtx::runs` trampolines on the machine, and their
+# admissibility for the pool's linearizable route (`ProverAsm/Layout/FillJob/`).
+[[lean_lib]]
+name = "ProverAsmLayoutFillJob"
+roots = []
+globs = ["ProverAsm.Layout.FillJob.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
