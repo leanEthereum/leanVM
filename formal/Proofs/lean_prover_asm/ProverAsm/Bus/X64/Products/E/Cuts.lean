@@ -22,7 +22,8 @@ Ghosts (beyond `Cuts`'): 26 `D`; 28, 38, 39 the clones' blocks (`8` when empty);
 128-byte loop 29 the runs it copies, 30 the turn's offset plus 64, 31 the runs left; in its
 16-byte loop 34, 35 the source and destination, 36 the runs left, 37 the source's end; 32 to 35
 also the regions' bases; 40 `__tls_get_addr`'s result; at `bl` 41 the tree `t`, 42 `96 t`, 43 the
-tree's `Leaves`.
+tree's `Leaves`; 420 to 422 the `ones`' lengths, 423 the values' length, 424 to 426 the `ones`'
+addresses (loaded from the `Leaves`; a cut's values hold no load).
 
 The local area's words (region 8, offsets of `(%rsp)`): `ps` at 64, the values' length at 328,
 `D` at 120, the `Leaves` at 32, the result at 2912; the clones' lengths and blocks at 1208 and 1720,
@@ -36,17 +37,17 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- A cut from `f` on: the frame, the `Leaves`, the GOT slots, the local area and the return slot
-(`f`'s), then the regions `rs` (from 10). -/
+(`f`'s), then the regions `rs` (from 10), then the constants (`constRs`). -/
 def cut2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 where
   i := i
-  rs := baseRs ++ rs
+  rs := baseRs ++ rs ++ constRs
   regs := (.rsp, .ptr 8 0) :: (.rbp, .ptr 0 40) :: regs
   words := pushW ++ gotW ++ words
-  labels := labs
+  labels := labs ++ constLabs (10 + rs.length)
   aliases := (.ptr 8 (-8), 9, 0) :: al
-  bounds := alignB
-  ro := roRs ++ ro
+  bounds := alignB ++ constAl (10 + rs.length)
+  ro := roRs ++ ro ++ constRo (10 + rs.length)
   born := [8, 9] ++ born
   dirty := [(0, 0, 48)]
 
@@ -57,17 +58,25 @@ def dS : Sym := .ite (.not (.cmp .ult .W64 (.load 1 16 8) (.lit 2)))
   (.bin .sub .W64 (.lit 64) (.un .clz .W64 (.bin .add .W64 (.load 1 16 8) (.lit 18446744073709551615))))
   (.lit 0)
 
-/-- The `ones`' lengths. -/
-def n0 : Sym := .load 1 88 8
-def n1 : Sym := .load 1 184 8
-def n2 : Sym := .load 1 280 8
+/-- Tree `t`'s `ones`: its length and its address, as `Leaves` holds them (the edges' values of
+ghosts 420 to 422 and 424 to 426: a cut cannot hold a load, `tsub`). -/
+def onesLen (t : Nat) : Sym := .load 1 (88 + 96 * t) 8
+def onesPtr (t : Nat) : Sym := .load 1 (80 + 96 * t) 8
+
+/-- The values' length (the edges' value of ghost 423). -/
+def valsLen : Sym := .load 1 16 8
+
+/-- The `ones`' lengths: ghosts 420 to 422. -/
+def n0 : Sym := .var 420
+def n1 : Sym := .var 421
+def n2 : Sym := .var 422
 
 def shl4 (x : Sym) : Sym := .bin .shl .W64 x (.lit 4)
 
 /-- The words from `f` on: `ps`, the values' length, `D`, the `Leaves`, the second clone's block
 `b1` (`8` until it is allocated). -/
 def locW (b1 : Sym) : List Write :=
-  [⟨8, 64, 8, .var 3⟩, ⟨8, 328, 8, .load 1 16 8⟩, ⟨8, 120, 8, .var 26⟩, ⟨8, 32, 8, .ptr 1 0⟩,
+  [⟨8, 64, 8, .var 3⟩, ⟨8, 328, 8, .var 423⟩, ⟨8, 120, 8, .var 26⟩, ⟨8, 32, 8, .ptr 1 0⟩,
     ⟨8, 480, 8, b1⟩]
 
 /-- The first clone's length. -/
@@ -130,15 +139,15 @@ def Clone.bC (c : Clone) : Cut2 :=
     c.after (rs := [(34, 16), (35, 16)]) (ro := [10]) (born := [11])
 
 /-- The first tree's `ones`. -/
-def c0 : Clone := ⟨49, 81, n0, .load 1 80 8, .r15, 28, [(.r12, .var 5), (.r13, .ptr 1 0)],
+def c0 : Clone := ⟨49, 81, n0, .var 424, .r15, 28, [(.r12, .var 5), (.r13, .ptr 1 0)],
   locW (.lit 8) ++ wC0, locW (.lit 8) ++ wC0, true⟩
 
 /-- The second's. -/
-def c1 : Clone := ⟨126, 158, n1, .load 1 176 8, .r12, 38, [(.r15, .var 28), (.r13, .ptr 1 0)],
+def c1 : Clone := ⟨126, 158, n1, .var 425, .r12, 38, [(.r15, .var 28), (.r13, .ptr 1 0)],
   locW (.lit 8) ++ wC0 ++ wV0, locW (.var 38) ++ wC0 ++ wV0, false⟩
 
 /-- The third's. -/
-def c2 : Clone := ⟨204, 240, n2, .load 1 272 8, .r15, 39, [(.r12, n1), (.r13, .ptr 1 0)],
+def c2 : Clone := ⟨204, 240, n2, .var 426, .r15, 39, [(.r12, n1), (.r13, .ptr 1 0)],
   locW (.var 38) ++ wC0 ++ wV0 ++ wV1, wC2, false⟩
 
 /-- After the first clone (`.LBB384_13`): RAX its length, R15 its block. -/
