@@ -303,6 +303,22 @@ section Climb
 variable {H} {root : Digest320} {depth height : ℕ} {cap : ℕ → ℕ → Digest320}
   {flag : ℕ → ℕ → Prop}
 
+/-- A path of `t` siblings, then one more, then another path's above level `t`, a level at a
+time. -/
+theorem getD_splice {l l' : List Digest320} {x : Digest320} {t : ℕ} (hl : l.length = t) (k : ℕ) :
+    (l ++ x :: l'.drop (t + 1)).getD k default =
+      if k < t then l.getD k default else if k = t then x else l'.getD k default := by
+  rw [List.getD_eq_getElem?_getD]
+  split
+  · next h => rw [List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD]
+  · next h =>
+    rw [List.getElem?_append_right (by omega), hl]
+    split
+    · next e => rw [e, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+    · next e =>
+      rw [show k - t = k - t - 1 + 1 by omega, List.getElem?_cons_succ, List.getElem?_drop,
+        show t + 1 + (k - t - 1) = k by omega, ← List.getD_eq_getElem?_getD]
+
 /-- An opening's node at level `k` is read off its leaf and its first `k` siblings. -/
 theorem ownAt_congr {o o' : Opening} (hi : o.leafIndex = o'.leafIndex) (hl : o.leaf = o'.leaf) :
     ∀ k, (∀ i < k, o.path.getD i default = o'.path.getD i default) → ownAt H o k = ownAt H o' k
@@ -440,17 +456,13 @@ private theorem rebuilt_level (hd : depth ≤ height) {j t : ℕ} {w o : Walked}
   have hlen : w.siblings.length = t := hok.siblings.trans hh
   have hlow : ∀ k < t, (w.siblings ++ o.nodes.getD t default :: fo.path.drop (t + 1)).getD k
       default = w.siblings.getD k default := fun k hk ↦ by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-      ← List.getD_eq_getElem?_getD]
+    rw [getD_splice hlen, ite_eq_left hk]
   have hat : (w.siblings ++ o.nodes.getD t default :: fo.path.drop (t + 1)).getD t default =
       o.nodes.getD t default := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hlen, Nat.sub_self,
-      List.getElem?_cons_zero, Option.getD_some]
+    rw [getD_splice hlen, ite_eq_right (Nat.lt_irrefl t), ite_eq_left rfl]
   have habove : ∀ k, t < k → (w.siblings ++ o.nodes.getD t default :: fo.path.drop (t + 1)).getD k
       default = fo.path.getD k default := fun k hk ↦ by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hlen,
-      show k - t = k - t - 1 + 1 by omega, List.getElem?_cons_succ, List.getElem?_drop,
-      show t + 1 + (k - t - 1) = k by omega, ← List.getD_eq_getElem?_getD]
+    rw [getD_splice hlen, ite_eq_right (Nat.lt_asymm hk), ite_eq_right (Nat.ne_of_gt hk)]
   have hown : ∀ k ≤ t, ownAt H
       ⟨w.leafIndex, w.leaf, w.siblings ++ o.nodes.getD t default :: fo.path.drop (t + 1)⟩ k =
         w.nodes.getD k default := fun k hk ↦ by
