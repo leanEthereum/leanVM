@@ -17,7 +17,7 @@ PART_ARMS = fnrules.guest_const('PCS_PART_ARMS')
 # Whether the semantic part is on: the merges' exempt runs, the families' residuals and, in `fn/pcs_queries.py`, the
 # folds' exempt run. It needs the registry's `sems`, `semFns`, `vgLoops` and `fams` of `CoreMode/Fn/pcs_path/` and
 # `Fn/pcs_queries/`. Off, the merges, `pcs_queries` and their loops are off the route, and the ties `c <= 2` stay on it.
-SEMANTIC = False
+SEMANTIC = True
 
 # the frame cells of `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
 LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS, RET = range(2, 11)

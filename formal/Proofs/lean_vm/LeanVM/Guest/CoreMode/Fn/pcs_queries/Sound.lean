@@ -1,0 +1,137 @@
+/-
+  LeanVM.Guest.CoreMode.Fn.pcs_queries.Sound
+
+  `pcs_queries`' own families and semantic contracts, sound (`CoreMode/FnReg.lean`), from the level at the honest
+  instances (`PqQAll`).
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.Data
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.Fam
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemLoop
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemMain
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.ResTie
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqAt
+import LeanVM.Guest.CoreMode.Fn.pcs_path.Data
+import LeanVM.Guest.CoreMode.Fam.SemReg
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqCallers
+
+namespace LeanVM.Guest.CoreMode.Own.pcs_queries
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Guest.B1.Pcs
+open LeanVM.Protocol.Verifier (gen)
+
+public section
+
+/-- A row's function and loop are those of its base and window count. -/
+theorem rows_spec : ∀ p ∈ rows, p.2.2.1 ≤ 1 ∧ 1 ≤ p.2.2.2 ∧ p.2.2.2 ≤ 4 ∧ p.1 = pqName p.2.2.1 p.2.2.2 ∧
+    p.2.1 = pqLoopName p.2.2.1 p.2.2.2 := by
+  decide +kernel
+
+/-- A row's contracts in the registry: the specialisation's, the loop's. -/
+theorem sems_main {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
+    FnReg.semOf p.1 = some pqSem ∧ FnReg.semOf p.2.1 = some (pqLoopSem p.2.2.2) :=
+  ⟨semOf_of_mem (FnReg.sems_of_pcs_queries _ (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩))),
+    semOf_of_mem (FnReg.sems_of_pcs_queries _ (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))⟩
+
+/-- A loop's paths are `pcs_path`'s specialisations of its window count. -/
+theorem path_rows : ∀ v < 4, ∀ g ∈ pqPathNames (v + 1), ∃ p ∈ Own.pcs_path.rows, p.1 = g ∧ p.2.2 = v + 1 := by
+  decide +kernel
+
+/-- A loop's paths' contracts in the registry. -/
+theorem sems_paths {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) : ∀ g ∈ pqPathNames w, FnReg.semOf g = some (pcsPathSem w) := by
+  intro g hg
+  obtain ⟨v, rfl⟩ : ∃ v, w = v + 1 := ⟨w - 1, by omega⟩
+  obtain ⟨p, hp, rfl, hpw⟩ := path_rows v (by omega) g hg
+  refine semOf_of_mem (FnReg.sems_of_pcs_path _ ?_)
+  rw [← hpw]
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
+
+/-- The leaves have no contract. -/
+theorem sems_leaf : ∀ base ≤ 1, FnReg.semOf (pqLeafName base) = none := by
+  decide +kernel
+
+/-- **Its families**: under a tie other than the first's, a loop's counter is past `1` (`pq_tied`); the count of a
+level's queries and the last query's word, in a loop and in the function (`pq_loop_count`, `pq_main_count`). -/
+theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
+  intro c hc r hr I hI σ bufs kids ht fn hf x hx
+  rcases List.mem_append.mp hc with hc | hc
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨hb, hw1, hw4, -, hl⟩ := rows_spec p hp
+    obtain ⟨-, fl, hfl, -, hbl⟩ := pcsQueries_shape hb hw1 hw4
+    change I.t = .node p.2.1 σ bufs kids at ht
+    change coreProgram.find? p.2.1 = some fn at hf
+    rw [hl] at ht hf
+    obtain rfl : fn = fl := Option.some.inj (hf.symm.trans hfl)
+    have hid : fn.id = pqLoopName p.2.2.1 p.2.2.2 := Program.id_of_find? hf
+    change (tieFam fn x || countFam pqBound.idx pqNLast.idx x) = true at hx
+    rcases Bool.or_eq_true_iff.mp hx with hx | hx
+    · exact tieFam_holds (by rw [hid]; exact hbl) (pq_tied hr hI (hQ hr I hI) hb hw1 hw4 ht) hx
+    · obtain ⟨n, hn1, hn, hN, hnl⟩ := pq_loop_count (hQ hr I hI) hb hw1 hw4 ht
+      exact countFam_holds hn1 hn hN hnl hx
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨hb, hw1, hw4, hm, -⟩ := rows_spec p hp
+    change I.t = .node p.1 σ bufs kids at ht
+    rw [hm] at ht
+    obtain ⟨n, hn1, hn, hN, hnl⟩ := pq_main_count hr hI (hQ hr I hI) hb hw1 hw4 ht
+    exact countFam_holds hn1 hn hN hnl hx
+
+/-- **Its semantic contracts' obligations** (`pqMain_semF`, `pqLoop_semF`). -/
+theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
+  intro c hc
+  simp only [semFns, List.mem_append, List.mem_map] at hc
+  rcases hc with ⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩
+  all_goals
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+    obtain ⟨hb, hw1, hw4, hm, hl⟩ := rows_spec p hp
+    obtain ⟨⟨fm, hfm, hpm, hbm⟩, fl, hfl, hpl, hbl⟩ := pcsQueries_shape hb hw1 hw4
+    have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)
+    obtain ⟨es0, vs0, -, hw0, -⟩ := hB.path
+  · change I.t = .node p.1 σ bufs kids at hIt
+    change coreProgram.find? p.1 = some Cf.fn at hfind
+    rw [hm] at hIt hfind
+    obtain rfl : fm = Cf.fn := Option.some.inj (hfm.symm.trans hfind)
+    have hid : Cf.fn.id = p.1 := (Program.id_of_find? hfind).trans hm.symm
+    obtain ⟨n, cd, -, hNv, hrecs, -, hcov⟩ := (hQ hr I hI _ σ bufs kids hIt _ hw1 hw4).1 _ hb rfl
+    have hne : p.2.1 ≠ p.1 := fun h ↦ by
+      have h1 := (sems_main hp).1
+      rw [← h, (sems_main hp).2, Option.some.injEq] at h1
+      exact absurd (congrArg SemC.np h1) (by simp [pqLoopSem, pqSem])
+    refine pqMain_semF (rd := r.img.read) (w := p.2.2.2) (loop := p.2.1) (by rw [hl]; exact hbm) hpm
+      (by rw [hsm, hid]; exact (sems_main hp).1) (by rw [hsm]; exact (sems_main hp).2) (by rw [hid]; exact hne)
+      hxpre' (fun q hq ↦ beq_iff_eq.mp (hxpost q hq)) hB.holds (n := n) (lt_trans hrecs.1 (by decide))
+      ((hag _ (by decide)).trans hNv) ?_
+    rw [hag _ (by decide)]
+    exact hcov
+  · change I.t = .node p.2.1 σ bufs kids at hIt
+    change coreProgram.find? p.2.1 = some Cf.fn at hfind
+    rw [hl] at hIt hfind
+    obtain rfl : fl = Cf.fn := Option.some.inj (hfl.symm.trans hfind)
+    have hid : Cf.fn.id = pqLoopName p.2.2.1 p.2.2.2 := Program.id_of_find? hfind
+    obtain ⟨n, hn, hn1, hnl, hR⟩ := pq_loop_at hr hI (hQ hr I hI) hb hw1 hw4 hIt
+    have hxpost' : Cf.xpost = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)
+    have hXi : σ' pqXi = σ pqXi := hag _ (by decide)
+    have hQs : σ' pqQueries = σ pqQueries := hag _ (by decide)
+    have hQy : σ' pqQuery = σ pqQuery := hag _ (by decide)
+    refine pqLoop_semF r.img (rd := r.img.read) rfl
+      (le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)) (base := p.2.2.1) (w := p.2.2.2)
+      (by rw [hid]; exact hbl) hpl (by rw [hsm, hid, ← hl]; exact (sems_main hp).2)
+      (fun g hg ↦ by rw [hsm]; exact sems_paths hw1 hw4 g hg) (by rw [hsm]; exact sems_leaf _ hb) hxpre' hxpost'
+      ⟨es0, vs0, hw0⟩ hB.holds hn hn1 ((hag _ (by decide)).trans hnl) fun i hx j hj k hik hmk ↦ ?_
+    rw [hQs] at hmk
+    rw [hQy, hQs]
+    exact hR i (hXi.symm.trans hx) j hj k hik hmk
+
+/-- **Its families hold** at every honest instance (`fams_ok_of`, `pqQ_honest`). -/
+theorem fams_ok : ∀ c ∈ fams, OwnOk c := fams_ok_of pqQ_honest
+
+/-- **Its semantic contracts' obligations hold** (`semFns_ok_of`, `pqQ_honest`). -/
+theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := semFns_ok_of pqQ_honest
+
+end
+
+end LeanVM.Guest.CoreMode.Own.pcs_queries
