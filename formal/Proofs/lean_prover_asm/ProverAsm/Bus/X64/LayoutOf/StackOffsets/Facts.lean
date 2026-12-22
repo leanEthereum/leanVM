@@ -253,6 +253,114 @@ theorem mine_kept (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
   · exact ha.not_out hpre h
   · exact ha.not_unm h
 
+/-! ## The runtime along the function -/
+
+omit [Host] in
+/-- The runtime owns no byte the function only reads. -/
+theorem mine_not_own {σ : RtState} {d : MachineData} (hrt : Coarsen.RtAt rt σ0 m0 σ d) {a : BitVec 64}
+    (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
+  (hrt.2.2 a ho).elim h.2.1 h.not_unm
+
+/-- The runtime owns no frame byte. -/
+theorem frame_not_own (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {σ : RtState}
+    {d : MachineData} (hrt : Coarsen.RtAt rt σ0 m0 σ d) {a : BitVec 64}
+    (h1 : (rspOf m0).toNat - 80 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a :=
+  fun ho => by
+    obtain ⟨hm, hn, -⟩ := frame_ok hpre hS h1 h2
+    rcases hrt.2.2 a ho with h | h
+    · exact hn h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- The ranges of a leaf's writes in the frame: region 0, within its 88 bytes. -/
+def FrOnly (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 88)
+
+/-- **A byte of a frame range.** -/
+theorem inLim_frame (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    {lim : List (Nat × Nat × Nat)} (hl : FrOnly lim = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) lim a) :
+    (rspOf m0).toNat - 80 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+  simp only [FrOnly, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hl
+  obtain ⟨hq0, hq88⟩ := hl q hq
+  rw [hq0, Cut.regions_get, hrs0] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  have hS80 : 80 ≤ (rspOf m0).toNat := by omega
+  rw [base17 hA, Coarsen.rsp_sub hS80] at h1 h2
+  exact ⟨by omega, by omega⟩
+
+/-- **The runtime across a leaf** that writes the frame only. -/
+theorem rtAt_leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
+    {σ : RtState} (hrt : Coarsen.RtAt rt σ0 m0 σ st.data) : Coarsen.RtAt rt σ0 m0 σ st'.data :=
+  hrt.frame (hm.sameOutside_within hA.wf hw) fun a ha => by
+    obtain ⟨h1, h2⟩ := inLim_frame hpre hS hA hrs0 hl ha
+    exact frame_not_own hpre hS hrt h1 h2
+
+/-! ## The stack of a callee -/
+
+variable {Sr : Nat}
+
+/-- A callee's stack, entered 80 bytes below the entry's RSP with `Sr` bytes, is the function's. -/
+theorem callee_stack (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {a : BitVec 64} (ha : scratchRet d Sr a) :
+    scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 72 := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  unfold scratchRet at ha ⊢
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 80 - Sr :=
+    by rw [Coarsen.rsp_sub (by omega), h80]
+  rw [inRange_iff (by omega), h3] at ha
+  rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+  omega
+
+/-- A callee's scratch stack: below the frame, the function's outer memory. -/
+theorem callee_scratch (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {a : BitVec 64} (ha : scratch d Sr a) :
+    Out σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - 80 ∧ scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  unfold scratch at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 80 - Sr :=
+    by rw [Coarsen.rsp_sub (by omega), h80]
+  rw [inRange_iff (by omega), h3] at ha
+  refine ⟨.inr ?_, by omega, ?_⟩
+  · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    omega
+  · unfold scratchRet
+    rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0]
+    omega
+
+/-- **A callee's runtime precondition**, entered 80 bytes below the entry's RSP. -/
+theorem callee_rtPre (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 ≤ S) {σ : RtState}
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) (hk : Kept m0.dmem d.dmem)
+    (hrt : Coarsen.RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h80 := Coarsen.rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
+    fun a ha ho => ?_⟩
+  · have := hk _ ((pre_rt hpre).1.2.2 (S - 80 - Sr + i) (by omega))
+    have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) =
+        rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+      apply BitVec.eq_of_toNat_eq
+      rw [hd, toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0,
+        toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega), h80]; omega),
+        Coarsen.rsp_sub (by omega), h80]
+      omega
+    rwa [he] at this
+  · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
+    obtain ⟨hm, hn⟩ := stack_ok hpre hs
+    rcases hrt.2.2 a ho with h | h
+    · exact hn h
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
 end
 
 end

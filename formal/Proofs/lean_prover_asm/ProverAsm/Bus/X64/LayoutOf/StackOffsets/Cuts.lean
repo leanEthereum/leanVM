@@ -91,11 +91,11 @@ def pushW : List Write :=
 def words0 : List Write := pushW ++ gotW ++ poolW
 
 /-- The closure in the locals: `sizes`' pointer and length, the locals' address. -/
-def closW : List Write := [⟨0, 8, 8, .var 4⟩, ⟨0, 16, 8, .var 14⟩, ⟨0, 24, 8, .ptr 0 8⟩]
+def closW : List Write := [⟨0, 8, 8, .var 4⟩, ⟨0, 16, 8, .var 3⟩, ⟨0, 24, 8, .ptr 0 8⟩]
 
 /-- The registers every cut after the entry's `malloc` keeps: the result, `sizes`, `n`, `8 n`. -/
 def keep : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r13, .var 4), (.r14, .var 14), (.r12, .var 27)]
+  [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r13, .var 4), (.r14, .var 3), (.r12, .var 27)]
 
 /-- After `malloc`: RAX its result (ghost 26). -/
 def pm : Cut2 where
@@ -218,12 +218,12 @@ def gq : Cut2 where
     (.bin .add .W64 (.var 32) (.bin .mul .W64 (.var 36) (.lit 8)), 11, 0)]
   ret := 137
 
-/-- After `free`: R12 the log-size (37), RBP the offsets' buffer. -/
+/-- After `free` (and for no sizes, from the entry): R12 the log-size (37), RBP the offsets'
+buffer. -/
 def x : Cut2 where
   i := 137
   rs := rs0
-  regs := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r13, .var 4), (.r14, .var 14), (.rbx, .var 26),
-    (.rbp, .var 32), (.r12, .var 37)]
+  regs := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0), (.r14, .var 3), (.rbp, .var 32), (.r12, .var 37)]
   words := words0
   dirty := [(0, 0, 80)]
   labels := labels0
