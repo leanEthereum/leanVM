@@ -540,29 +540,36 @@ theorem rodataSafeE (rs : List (BitVec 64 × Nat))
     exact absurd this (by decide)
 
 /-- **The pool's memory and the statics are safe** at `m` (memory `dmE`, `S` bytes of stack) from the scratch
-and the regions `rs`: they are below `0x6500`, the runtime's GOT slots from `0x91000`, the stack and the
-regions above `0x6500`. -/
+and the regions `rs`: the bytes a dispatch reads are below `0x6500` and outside `[0x3900, 0x4000)` (the round
+constants' page), the runtime's GOT slots from `0x91000`, the stack above `0x6500`, the regions above `0x6500` or in
+that page. -/
 theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List (BitVec 64 × Nat))
     (hst : 0x6500 ≤ (rspOf m - BitVec.ofNat 64 S).toNat ∧
       (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64)
-    (hrs : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
+    (hrs : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      (0x6500 ≤ r.1.toNat ∨ (0x3900 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x4000)))) :
     SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m := by
   rw [SharedApart, hd]
+  have hpc : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
   have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by
     rintro q (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
     · exact .inl hq
     · exact .inr hq
     · obtain rfl : j = 0 := by omega
       exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  have hlt : ∀ q, DispatchShared 0x4000 0x5000 1 0x6000 dmE q → q.toNat < 0x6500 := by
-    rintro q (hq | hq)
+  have hlt : ∀ q, DispatchReads 0x4000 0x5000 1 0x6000 dmE q →
+      q.toNat < 0x6500 ∧ (q.toNat < 0x3900 ∨ 0x4000 ≤ q.toNat) := by
+    rintro q (hq | hq | hq | hq | hq)
     · rcases hpool q hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
-    · rw [DispatchStatics, addrE_topology, addrE_pool] at hq
-      rcases hq with hq | hq | hq <;> simp only [InRange] at hq <;> bv_omega
-  refine ⟨fun q hq hs => ?_, fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
-  · rw [DispatchStatics, addrE_topology, addrE_pool] at hs
-    rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs <;> simp only [InRange] at hq hs <;>
-      bv_omega
+    · rw [addrE_topology] at hq; simp only [InRange, topoBytes] at hq; bv_omega
+    · rw [addrE_pool] at hq; simp only [InRange, poolStaticBytes] at hq; bv_omega
+    · simp only [InRange] at hq; bv_omega
+    · rw [hpc] at hq; simp only [InRange] at hq; bv_omega
+  refine ⟨fun q hq hs => ?_, by rw [addrE_topology]; exact noWrap_of (by decide),
+    by rw [addrE_pool]; exact noWrap_of (by decide), fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
+  · rw [addrE_topology, addrE_pool, hpc] at hs
+    rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs | hs <;>
+      simp only [InRange, topoBytes, poolStaticBytes] at hq hs <;> bv_omega
   · have := hlt q hq
     unfold scratchRet InRange at h
     rw [BitVec.toNat_sub] at h

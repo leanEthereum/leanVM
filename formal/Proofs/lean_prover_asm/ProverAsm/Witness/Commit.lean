@@ -678,13 +678,13 @@ theorem rcAt_dm : TranscriptTier.RcAt dm := by
   rw [ha, ← rcW_eq]
   exact hold 106 (by decide)
 
-/-- `GLOBAL_PANIC_COUNT`, at `0`, is data memory. -/
+/-- `GLOBAL_PANIC_COUNT`, at `0x6008`, is data memory. -/
 theorem mapped_panic : ∀ r ∈ [(TranscriptTier.panicCountAddr, 8)], Mapped dm r.1 r.2 := by
   intro r hr
   rw [List.mem_singleton] at hr
   subst hr
-  rw [show TranscriptTier.panicCountAddr = (0 : BitVec 64) by decide]
-  exact mapped_of (hold 69 (by decide)) 8 (by decide)
+  rw [show TranscriptTier.panicCountAddr = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
+  exact mapped_at (hold 7 (by decide)) 8 8 (by decide)
 
 /-- `GLOBAL_PANIC_COUNT` and the round constants are data memory. -/
 theorem mapped_panicRc :
