@@ -8,6 +8,7 @@ public import ProverAsm.Model.Segments.Sim.Store
 public import ProverAsm.Model.Segments.Sim.Bump
 public import ProverAsm.Model.Segments.Sim.Link
 public import ProverAsm.Model.Segments.Sim.GPow
+public import ProverAsm.Model.Segments.Sim.Hist
 
 /-!
 # The segment's machine is simulated by the serial memory (C8)
@@ -41,6 +42,12 @@ theorem segSimulates (ctx : SegCtx T) : SegSimulates ctx where
   gGrowPow _ _ k h := sim_gGrowPow (ctx := ctx) (h := h) k
   gLogBelow _ _ x _ hb h := sim_gLogBelow (ctx := ctx) (h := h) x hb
   abandoned _ _ _ := rfl
+
+/-- Under the lockstep relation and where the serial links come from, the serial memory
+simulates the segment's machine. -/
+theorem segSimulatesHist (ctx : SegCtx T) :
+    Execute.Simulates (SegEsc ctx) (fun u y ↦ SegSim ctx u y ∧ SegHist ctx u y) :=
+  (segSimulates ctx).and (segHist_keeps ctx)
 
 end
 
