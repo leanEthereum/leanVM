@@ -78,6 +78,18 @@ private theorem slotWeights_go (sh : Shape) (claim : KeccakClaim) (first : ℕ) 
       · rw [if_pos' h, if_pos' ⟨h.1, by omega⟩]
       · rw [if_neg' h, if_neg' fun h' ↦ by omega]
 
+/-- **`slot_weights` entry by entry**: entry `idx` below the length is `eq[idx / 1600 - first]`
+times `weights[idx % 1600]` for `idx` among the `count` segments' entries from `1600 first`, else
+`0`. -/
+theorem slotWeights_getD_flat (sh : Shape) (claim : KeccakClaim) (first count : ℕ) {idx : ℕ}
+    (hidx : idx < 64 * 2 ^ sh.slotLog) :
+    (slotWeights sh claim first count).getD idx 0 =
+      if 1600 * first ≤ idx ∧ idx < 1600 * (first + count) then
+        (eqTable (claim.point.drop sh.packVars)).getD (idx / 1600 - first) 0 *
+          claim.weights.getD (idx % 1600) 0
+      else 0 :=
+  (slotWeights_go sh claim first count idx hidx).2
+
 theorem size_slotWeights (sh : Shape) (claim : KeccakClaim) (first count : ℕ) :
     (slotWeights sh claim first count).size = 64 * 2 ^ sh.slotLog :=
   (slotWeights_go sh claim first count 0 (by have := Nat.two_pow_pos sh.slotLog; omega)).1

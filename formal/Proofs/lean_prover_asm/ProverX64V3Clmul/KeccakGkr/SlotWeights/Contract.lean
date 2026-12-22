@@ -71,14 +71,15 @@ structure ClaimAt (d : DataMem) (a pp wp : BitVec 64) (c : KeccakClaim) : Prop w
 /-! ## `eq_table` at the call -/
 
 /-- **`eq_table`'s call** from `slot_weights` entered at `m0`: RDI the `Vec`'s 24 bytes in the frame
-(`32` above RSP), RSI and RDX the point `r`, the runtime's precondition with `S` bytes, the
-direction flag clear, RSP `0` modulo `16`, memory as at the entry outside the frame. -/
+(`40` above the callee's RSP), RSI and RDX the point `r`, the runtime's precondition with `S`
+bytes, the direction flag clear, RSP `8` modulo `16` (System V, at the callee's entry), memory as
+at the entry outside the frame. -/
 structure EqCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
     (m0 : MachineData) (r : List E) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : m.df = false
-  rsp16 : (rspOf m).toNat % 16 = 0
-  rdi : reg m .rdi = rspOf m + 32#64
+  rsp16 : (rspOf m).toNat % 16 = 8
+  rdi : reg m .rdi = rspOf m + 40#64
   rdx : reg m .rdx = BitVec.ofNat 64 r.length
   len : r.length < 59
   rAt : EsAt m.dmem (reg m .rsi) r
@@ -120,6 +121,8 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : Bit
   depth : reg m .rdx = BitVec.ofNat 64 sh.depth
   depth0 : 0 < sh.depth
   depthLt : sh.depth < 2 ^ 64
+  nLogLt : sh.nLog < 2 ^ 64
+  eqLen : c.point.length - sh.packVars < 59
   firstR : reg m .r8 = BitVec.ofNat 64 first
   countR : reg m .r9 = BitVec.ofNat 64 count
   small : first + count < 2 ^ 40

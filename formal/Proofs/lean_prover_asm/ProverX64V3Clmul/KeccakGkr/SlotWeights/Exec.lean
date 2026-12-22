@@ -113,6 +113,7 @@ def bufWords : List Write := [⟨0, 16, 8, .var 25⟩] ++ argWords ++ eqWords ++
 def zC : Cut2 where
   i := 51
   rs := baseRs ++ [(26, 384)]
+  born := [6]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 6 0), (.rcx, .var 27), (.rsi, lenS), (.r12, .var 8),
     (.r13, .ptr 2 0)]
   vregs := [(.mm0, [])]
@@ -147,6 +148,7 @@ def iRegs (r14 : Sym) : List (Reg64 × Sym) :=
 def iC : Cut2 where
   i := 115
   rs := baseRs ++ [(33, 24), (36, 24), (37, 24)]
+  born := [6, 8]
   regs := iRegs (.var 34)
   vregs := [(.mm0, tableV)]
   bounds := [alignFact 5 16]
@@ -301,6 +303,22 @@ theorem ok_wB_seg : edgeOkF 18 σO bC oC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true :
 theorem ok_wB_out : edgeOkF 18 [] bC xC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true := by heavy_decide
 
 theorem ok_wX_ret : exitOk 128 xC.toCut wX.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true := by heavy_decide
+
+/-- The division as one step: the cut before it, RAX and the flags forgotten, is the cut after it. -/
+theorem ok_div : edgeOkF 18 [] d0C d1C 6 ((d0C.S.setReg .rax none).setFlags unknownFlags) lim0 = true := by
+  heavy_decide
+
+/-- The calls' arguments: `eq_table`'s `Vec` in the frame, `malloc`'s size. -/
+theorem ok_args : wEntry.S1.reg .rdi = some (.ptr 0 40) ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
+    wE.S1.reg .rdi = some (.lit 1536) ∧ wE.S1.reg .rsp = some (.ptr 0 0) ∧
+    wD.S0.reg .rsp = some (.ptr 0 0) := by heavy_decide
+
+/-- The tail jump to `free`: RSP at the return address, the callee-saved registers the caller's,
+RDI `eq`'s buffer, the `Vec` at `out`. -/
+theorem ok_wX_free : wX.S1.reg .rsp = some (.ptr 0 128) ∧ wX.S1.reg .rdi = some (.var 22) ∧
+    [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q ↦ wX.S1.reg q == some (.var q.idx)) = true ∧
+    writesWithin wX.S1 (lim0 ++ [(1, 0, 24)]) = true ∧
+    wX.S1.mem = [⟨1, 16, 8, lenS⟩, ⟨1, 8, 8, .var 25⟩, ⟨1, 0, 8, lenS⟩] := by heavy_decide
 
 end
 
