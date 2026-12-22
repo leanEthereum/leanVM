@@ -393,6 +393,57 @@ end
 section
 variable [Kraken.Labels]
 
+/-! ## The preconditions survive a change of memory -/
+
+/-- **The dispatching thread's facts survive** a change of memory that keeps its bytes, for a runtime
+that does not own `IN_TASK`. -/
+theorem PubPre.of_agree {T : Nat} {it cell : BitVec 64} {w0 : Nat} {σ σ' : RtState} {d d' : DataMem}
+    (h : PubPre T it cell w0 σ d) (hag : ∀ q, PubBytes it cell q → d'.get? q = d.get? q)
+    (hown : ¬ σ'.own it) : PubPre T it cell w0 σ' d' :=
+  { h with
+    topo := TopologyAt.of_agree h.topo fun i hi ↦ hag _ (.inl (.inl (inRange_add (by decide) hi)))
+    inTask := h.inTask.of_agree fun i hi ↦ hag _ (.inr (.inl (inRange_add (by decide) hi)))
+    cellW := h.cellW.of_agree fun i hi ↦ hag _ (.inr (.inr (inRange_add (by decide) hi)))
+    itOwn := hown }
+
+/-- **The pool's facts survive** a change of memory that keeps the pool's memory and the statics,
+for a runtime that does not own the pool's memory. -/
+theorem PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
+    {d d' : DataMem} (h : PoolPre p wp T it cell σ d)
+    (hag : ∀ q, PoolMem p wp T d q ∨ Statics q → d'.get? q = d.get? q)
+    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦ hag q (.inl (.inr (.inl hq)))
+  have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h.pool
+  have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (p + BitVec.ofNat 64 o) n v →
+      WordAt d' (p + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hag _ (.inl (.inl (inRange_add (by unfold poolBytes at *; omega) (by omega))))
+  have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, Statics (a + BitVec.ofNat 64 i)) → WordAt d a n v →
+      WordAt d' a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ hag _ (.inr (ha i hi))
+  have hpool : PoolAt p wp T d' := by
+    refine ⟨hS (fun i hi ↦ .inr (.inl (inRange_add (by decide) (by unfold poolStaticBytes; omega)))) h1,
+      hS (fun i hi ↦ .inr (.inl (by
+        rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+        exact inRange_add (by decide) (by unfold poolStaticBytes; omega)))) h2,
+      fun i hi ↦ by rw [hag _ (.inl (.inl (inRange_add (by decide) hi)))]; exact h3 i hi, h4,
+      hP (by decide) h5, hP (by decide) h6, hP (by decide) h7, hP (by decide) h8, hP (by decide) h9,
+      fun i hi ↦ by
+        rw [harr _ (by
+          unfold InRange
+          rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat,
+            Nat.mod_eq_of_lt (by unfold NoWrap at h11; omega)]
+          exact hi)]
+        exact h10 i hi,
+      h11, fun q hq ↦ by rw [hag q (.inl ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
+      hS (fun i hi ↦ .inr (.inr (inRange_add (by decide) hi))) h13⟩
+  exact ⟨hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
+    fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
+    fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
+      rw [parkerOf_congr hi harr]
+      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
+
+
 /-- **The runtime's state survives a dispatch's writes**: memory kept mapped, and changed only at
 bytes `W` that are neither the runtime's nor a GOT slot's. -/
 theorem RtAt.of_same {rt : Runtime} {σ : RtState} {d d' : DataMem} {W : BitVec 64 → Prop}

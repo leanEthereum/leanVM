@@ -137,9 +137,6 @@ public section
 
 /-! ## What the phase keeps -/
 
-/-- `q` is in a live heap block. -/
-def InLive (σ : RtState) (q : BitVec 64) : Prop := ∃ b ∈ σ.live, InRange b.1 b.2 q
-
 /-- The table's chunks' `Vec`'s header at `hb` (in the `RowSet`, at the table's `Tab.H`): capacity,
 pointer, length. -/
 def hdr (hb : BitVec 64) : BitVec 64 → Prop := InRange hb 24
@@ -149,19 +146,6 @@ def centry (p : BitVec 64) (c : Nat) : BitVec 64 := p + BitVec.ofNat 64 (24 * c)
 
 /-- The chunks `end` rows fill: `end.div_ceil(2^14)`. -/
 def chunksOf (E : Nat) : Nat := (E + 16383) / 16384
-
-/-- A live block's bytes are not the runtime's. -/
-theorem InLive.not_own {σ : RtState} {d : DataMem} (hl : LiveApart σ d) {q : BitVec 64}
-    (h : InLive σ q) : ¬ σ.own q := by
-  obtain ⟨b, hb, hin⟩ := h
-  exact not_own_of_live hl hb hin
-
-/-- A live block's bytes are data memory. -/
-theorem InLive.mapped {σ : RtState} {d : DataMem} (hl : LiveApart σ d) {q : BitVec 64}
-    (h : InLive σ q) : (d.get? q).isSome := by
-  obtain ⟨b, hb, hin⟩ := h
-  rw [addr_of_sub b.1 q]
-  exact (hl.2.2 b hb).1 _ hin
 
 variable [Kraken.Labels]
 
@@ -569,12 +553,6 @@ theorem AState.of_low {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     exact centry_inBlock (by omega) (by omega) hcap
   · obtain ⟨h3, h4, h5⟩ := hs.fixed q h1 h2
     exact ⟨h3, h4, (hnl q h3).trans h5⟩
-
-omit [Kraken.Labels] in
-theorem InLive.mono {σ σ' : RtState} (h : ∀ b ∈ σ.live, b ∈ σ'.live) {q : BitVec 64}
-    (hq : InLive σ q) : InLive σ' q := by
-  obtain ⟨b, hb, hin⟩ := hq
-  exact ⟨b, h b hb, hin⟩
 
 /-- **The state after `malloc`** at the return slot `F - 8` (or any call allocating as `malloc`):
 the same at the runtime's new state, and a block handed out live and apart from what the state
@@ -1433,18 +1411,6 @@ theorem get?_moved {d d' : DataMem} {p p' : BitVec 64} {n j : Nat} (hb : BytesAt
   cases e : d.get? (p + BitVec.ofNat 64 j) with
   | none => rw [e] at hm; cases hm
   | some x => rfl
-
-theorem mem_of_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
-    ∀ {bs l : List α}, b ∈ bs.foldl List.erase l → b ∈ l
-  | [], _, h => h
-  | _ :: _, _, h => List.mem_of_mem_erase (mem_of_foldl_erase h)
-
-theorem mem_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
-    ∀ {bs l : List α}, b ∈ l → b ∉ bs → b ∈ bs.foldl List.erase l
-  | [], _, h, _ => h
-  | b' :: bs, l, h, hn => mem_foldl_erase (bs := bs) (l := l.erase b')
-      ((List.mem_erase_of_ne fun e ↦ hn (by rw [e]; exact List.mem_cons_self)).mpr h)
-      fun h' ↦ hn (List.mem_cons_of_mem _ h')
 
 theorem mem_block24 {h : VecHdr} {b : BitVec 64 × Nat} (hb : b ∈ h.block 24) :
     b = (h.ptr, 24 * h.cap.toNat) := by

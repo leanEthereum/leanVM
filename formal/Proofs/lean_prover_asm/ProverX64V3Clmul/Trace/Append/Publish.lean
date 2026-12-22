@@ -1382,6 +1382,111 @@ theorem pub_spec {k kw : Nat} (hp : Placed pubSeg k) (hpw : Placed wakeSeg kw) {
 
 end
 
+/-! ## From the chunks' pointers -/
+
+section
+variable [Kraken.Labels]
+
+/-- What the publication takes at the dispatch's entry `m0`, with the bytes `K` that the dispatch
+keeps: `F` 16-byte aligned, the futex wake's and `drain`'s stacks within `S`, `num_threads()` a word;
+the dispatching thread (`PubPre`) and, for two threads or more, the pool (`PoolPre`), their bytes
+kept; the vtable's `call` slot holding the trampoline, kept, apart from `IN_TASK` and the pool. -/
+structure PubEntry (S Sw Sd : Nat) (F it cell : BitVec 64) (T w0 : Nat) (σ0 : RtState)
+    (K : BitVec 64 → Prop) (d : DataMem) : Prop where
+  align : F.toNat % 16 = 0
+  sw : Sw ≤ S
+  sd : Sd + drainFrame ≤ S
+  tlt : T < 2 ^ 64
+  pub : PubPre T it cell w0 σ0 d
+  pubK : ∀ q, PubBytes it cell q → K q
+  vt : WordAt d (setVt + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! RowKind.srow.trampoline).toBitVec.toNat
+  vtNw : NoWrap setVt (vtableCall + 8)
+  vtK : ∀ i < 8, K (setVt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  vtIt : ∀ i < 8, ¬ InRange it 1 (setVt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+  pool : 2 ≤ T → ∃ p wp, PoolPre p wp T it cell σ0 d ∧ (∀ q, PoolMem p wp T d q → K q) ∧
+    ∀ i < 8, ¬ PoolMem p wp T d (setVt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
+
+/-- **The publication's hypotheses at the copy's end**, from the entry's and what the resize kept. -/
+theorem PubEntry.phyp {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {F it cell hb : BitVec 64}
+    {T w0 : Nat} {σ0 σ : RtState} {K : BitVec 64 → Prop} {d : DataMem}
+    (he : PubEntry S Sw Sd F it cell T w0 σ0 K m0.dmem) (hy : RHyp S F K hb) (hr : RsRt rt S m0 F K hb σ d) :
+    PHyp rt S Sw Sd F it cell T w0 σ d ∧ (2 ≤ T → ∃ p wp, PPool S F it cell p wp T σ d) := by
+  have hit : InRange it 1 it := by simp [InRange]
+  refine ⟨⟨hy.frame, he.align, he.sw, he.sd, fun q hq ↦ ⟨(hr.lowOk q hq).1, (hr.lowOk q hq).2.1⟩, hy.got,
+    hr.rt, he.pub.of_agree (fun q hq ↦ (hr.keep q (he.pubK q hq)).1)
+      (hr.keep it (he.pubK it (.inr (.inl hit)))).2.2.1, he.tlt,
+    fun q hl hq ↦ hy.keepLow q (he.pubK q hq) hl,
+    he.vt.of_agree fun i hi ↦ (hr.keep _ (he.vtK i hi)).1, he.vtNw,
+    fun i hi ↦ ⟨fun hl ↦ hy.keepLow _ (he.vtK i hi) hl, he.vtIt i hi⟩⟩, fun hT ↦ ?_⟩
+  obtain ⟨p, wp, hpre, hpK, hvt⟩ := he.pool hT
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d.get? q = m0.dmem.get? q := fun q hq ↦
+    (hr.keep q (hpK q (.inr (.inl hq)))).1
+  have hpm : ∀ q, PoolMem p wp T d q ↔ PoolMem p wp T m0.dmem q := poolMem_congr harr
+  refine ⟨p, wp, hpre.of_agree (fun q hq ↦ (hr.keep q (hq.elim (hpK q) fun hs ↦ he.pubK q (.inl hs))).1)
+    (fun q hq ↦ (hr.keep q (hpK q hq)).2.2.1), fun q hq hl ↦ hy.keepLow q (hpK q ((hpm q).mp hq)) hl,
+    fun i hi hq ↦ hvt i hi ((hpm _).mp hq)⟩
+
+end
+
+section
+variable [Host]
+
+/-- **The `SET` job published, from the chunks' pointers** (`CDone`, `dst` at `p`): `drain(p')`
+called with its precondition (`PCall`) or the inline path (`PInline`), from the copy's state `CState`
+(its memory `d`, which the publication changes only in `pubW`). -/
+theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pubSeg kp)
+    (hpw : Placed wakeSeg kw) {rt : Runtime} {S Sw Sd : Nat} {m0 : MachineData} {K : BitVec 64 → Prop}
+    {X : RCtx} {cell : BitVec 64} {T w0 n : Nat} (hy : RHyp S X.F K X.hb)
+    (he : PubEntry S Sw Sd X.F X.tls cell T w0 X.σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
+    (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone k rt S m0 K X p st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
+      ((∃ p' wp, PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
+        PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
+  obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
+  obtain ⟨hy', hpool⟩ := he.phyp hy hcs.ast.rs
+  have hC : chunksOf X.E < 2 ^ 64 := by have := hc.cap.isLt; have := hcs.ast.capC; omega
+  have hpc' : st.pc = Host.addrOf (kp + 0) :=
+    hpc.trans ((hps.label (j := 203) rfl).symm.trans (hpp.label (j := 0) rfl))
+  exact Eventually.mono (pub_spec hpp hpw hy' hpool hwake
+    ⟨hpc', hrsp, hdf, hr12, hr13, hC, hrax, rfl, hcs.ast.word hy.frame (by omega) hn⟩)
+    fun st' h' ↦ ⟨σ, hc, cp, hcs, h'⟩
+
+end
+
+section
+variable [Host]
+
+/-- **`drain`'s call for the `SET` job** (`append_site_env`): under the pool's contract and the
+trampoline's, from `drain`'s call (`PCall`) with the job's layout `L` (its environment at `F + 96`,
+its `n` tasks) and its invariant in memory, the machine returns to directive 68 with the table's
+rows written (`AppendPost`), or stops. -/
+theorem set_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt Sd cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat} {F it : BitVec 64} {n C : Nat} {dp p wp : BitVec 64} {T w0 Sw : Nat}
+    {d0 : DataMem} {L : AppendLayout} (hc : Consecutive L.pos L.len)
+    (hr : RowsApart .srow L.chunkPtr (L.pos L.n) cell)
+    (hjob : JobSpec rt Sd T tbs off (appendJob .srow L.data setVt L.n) cell (AppendInv .srow L) (L.J .srow)
+      (fun _ _ ↦ True) (appendEff .srow L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []))
+    (hL : L.data = slot F 96) (hLn : L.n = n) {st : MachineState}
+    (h : PCall kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hinv : AppendInv .srow L st.data.dmem)
+    (htls : TlsScratch σ T tbs off lines st.data.dmem)
+    (hoff : ∀ q, L.J .srow q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J .srow q) :
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
+      AppendPost .srow L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data) ∨ AtStop st') st := by
+  obtain ⟨hpc, hret, hrsp, -, hpre, hrt, -⟩ := h
+  rw [← hL, ← hLn] at hpre
+  have hs := append_site_env hd (σ := σ) (lines := lines) (w0 := w0) hc hr hjob st.data
+    ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  refine hs.mono fun st' h' ↦ h'.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1.trans hret, ?_, h3⟩
+  show rspOf st'.data = F
+  rw [h2, show rspOf d = F - 8#64 from hrsp, BitVec.sub_add_cancel]
+
+end
+
 end
 
 end
