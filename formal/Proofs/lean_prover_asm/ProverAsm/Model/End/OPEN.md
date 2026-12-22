@@ -38,6 +38,30 @@
 
 Merging `proveBytes_spec` into the shim's `ProveSpec` (`ProverAsm/Model/Shim/Output.lean`, branch `prover-fv/b-shim`) waits on the Kraken pin: `b-shim`'s end statement (`Bridge/ProverAsm/Statement`) needs `Kraken.X64.WP`, which `b-orch`'s pin lacks, until `prover-fv/main` takes Bridge's port.
 
+## B2.8
+
+B2.8 proves B1.9's statement, `ProverAsm.Statement.ProveCorrect` (`formal/Bridge/ProverAsm/Statement/Prove.lean`), and joins it with `lean_vm`'s completeness. The composition runs in `formal/Proofs/prover_end`, the package that requires both `lean_prover_asm` and `lean_vm`. Its draft, `ProverEnd.specSide` (`Proofs/prover_end/ProverEnd/End.lean`), gives, for every execution `Exec.execute` returns to a program of fewer than `2^30` instructions, the inputs `lean_vm` owns: `ReplayFacts`, `ReplayKeccaks`, the witness's existence exactly at a stack that fits (`witness?_isSome_iff`), and the WHIR opening's guard `Accepts` at the leanISA instance (`accepts_opening_leanIsa`). The end theorem itself is not stated there yet: its statement loads Kraken, which cannot be imported beside `lean_vm` (first row below).
+
+What the composition still takes, by owner:
+
+| Input | Statement | Owner | Status |
+|---|---|---|---|
+| Kraken beside `lean_vm` | Kraken's root-level `Operation` (`Kraken.X64.Syntax`) clashes with Clean's (`Clean.Circuit.Operations`, which `LeanVM.Prover.Witness` reaches): no module imports the end statement and `lean_vm` together | lane A (Kraken pin) | open |
+| The executor's model beside `lean_vm` | `ProverAsm/Model/Execute/SpecMem.lean` declares `LeanVM.Prover.Exec.Mem.WF` and its lemmas, which `lean_vm`'s `LeanVM.Prover.ExecuteMem` declares too: they move under `ProverAsm` | lane B, after `Segments/` lands | open |
+| `ExecutesAs` | `execute_with` is `execute_once`'s serial run (the open-work table above) | lane B, Machine / ExecModel | open |
+| `ModelsA`, `LayoutFits`, `RunARest`, `KeccakBuildA` | lane A's models and run facts (the open-work table above); `LayoutFits` holds of every transcript the model makes (`prove_ok_fits`) | lane A, OrchGlueA | open |
+| `ProgramIsStart` | the `program` of `ExecutesAs` is the one the model `start` returns for the input ("The shim's program") | lane B, HintsModel | open |
+| `hScript` | `proveBytes_spec`'s transcript equation at a witness: `modelProve_eq_specProve_all`'s second conclusion, on the rows above | composition | follows from the rows above |
+| `hReplay` | `ReplayFacts prog input t` | `lean_vm` | discharged: `ProverEnd.replayFactsOf` |
+| `hkec` | `ReplayKeccaks prog input adv t` | `lean_vm` | discharged: `ProverEnd.replayKeccaks_of_execute` |
+| `hMu` | `MuIsStackLog`: `prove_execution`'s `mu` is `placementsOf`'s stack log-size at the execution's sizes | lane A, `layoutOf_eq` on the run's sizes | open |
+| C10's `Accepts` guard | the WHIR opening's bytes are the specification's where the verifier's ring switching and stacked opening accept along the executable opening | `lean_vm` | discharged at the leanISA instance: `ProverEnd.accepts_opening_leanIsa`, on the next three rows |
+| `Accepts`, `openingProgram`, `openingScript` | the copies in `ProverAsm/Model/End/Accepts.lean` are lane A's definitions (`ProverAsm.Statement.Whir.*`), an `rfl` once lane A moves them to a Kraken-free Bridge module | lane A | open |
+| `TreesAgree [stackCommit μ ρ q] ts` | the opening's trees (`stackTree`, of `Commit.X64.committedWord`) have the height and the word of `lean_vm`'s `stackWord μ ρ q` | lane A (commit, C8) | open |
+| `OpeningInputs prog s q point slices cols z` | the deployed run's Keccak point and slices are true slices of `q_keccak`, its column claims are true and on no virtual column, its out-of-domain point has `μ` coordinates, and the claims count at most `maxStackedClaims`; `lean_vm` derives each for its honest phases (`follows_verifyExecution`, `leanVmPhases_honest`), so what remains is that the model's phases before the opening are those phases. The deployed opening receives `restClaims` with `cols := (b.claims ++ tableColumnClaims ev ++ publicClaimsAt W.layout publicInput r).filter (·.column ∉ keccakVirtualColumns)` (`ProverAsm.Model.Orch.tail_eq`, `ProverAsm/Model/Orch/Equiv.lean`, which is `honestScript`'s, `Spec/Prover/Prove.lean`), once `W.layout = verifierLayout prog s` (from `lean_vm`'s witness build) and its out-of-domain value `mleK W.stack z` is `oodValue q z` (`ProverEnd.restClaims_eq`, from `mleK_stack`, at `W.stack = q.values.toArray` and `z` of `μ` coordinates); `claims` and `count` are owed for that `cols` | lane A (phase models), lane B (composition) | open |
+| The machine code refines the model | `ProveCorrect`'s run of `leanvm_prover_prove` returns the model's status and bytes (`Shim.ProveSpec`, `ProverAsm/Model/Shim/Output.lean` on `prover-fv/b-shim`), under the runtime's contracts, `placed` and `stackSize` | lanes A and B (the assembly's contracts), the runtime | open |
+| Completeness of the shipped tier | `x.proof` verifies: `LeanVM.Prover.prove_eq_honestComp` (`Proofs/lean_vm/LeanVM/Prover/EndChild.lean`) at `execute_sound`'s valid execution and a committed size at most `2^30` (the witness's existence above), with `Security.Theorems.leanVmCompleteness` | `lean_vm` | proved there; to be joined in `prover_end` with the end statement |
+
 ## Preconditions of a valid input
 
 These are hypotheses of `Execute.executeOnce_spec` (`ProverAsm/Model/Execute/Arms.lean:46`). They are not open work; they state what a valid call is.
@@ -69,3 +93,4 @@ These are not hypotheses of the end theorem:
 - `KeccakWitnessEnds`, its `WrittenBy` part included: `keccakWitnessEnds_of`.
 - `LayerEnds`: `layerEnds_of`.
 - The lanes' count `KeccakBuildEnds.size`: `lanes_length_of`, from `Execute.executeOnce_keccaks` (`execute_once`'s `keccak_steps` has `execKeccaks` lane states) and `ReplayKeccaks`.
+- B2.8's specification side: `ProverEnd.specSide` (`Proofs/prover_end/ProverEnd/End.lean`).

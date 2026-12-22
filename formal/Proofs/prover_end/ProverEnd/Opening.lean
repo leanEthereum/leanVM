@@ -243,6 +243,17 @@ noncomputable def restClaims (prog : LeanIsaProgram) (s : Sizes) (q : Column (le
     (cols : List Verifier.ColumnClaim) (z : List E) : List ClaimDesc :=
   cols.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood z (oodValue q z)]
 
+/-- **The deployed opening's claims are `restClaims`**: the opening receives the column claims,
+then the out-of-domain claim at `z` with the stack's extension off its array as its value
+(`ProverAsm.Model.Orch.tail_eq`, `honestScript`'s), which is `oodValue q z` at `z` of the stack's
+`μ` coordinates (`mleK_stack`). -/
+theorem restClaims_eq (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
+    (cols : List Verifier.ColumnClaim) {z : List E} (hz : z.length = leanIsaμ prog s) :
+    cols.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood z (mleK q.values.toArray z)] =
+      restClaims prog s q cols z := by
+  rw [mleK_stack q z hz]
+  rfl
+
 attribute [local irreducible] Follows ringSwitch verifyStackedOpening honestOpening openingFast ringFast in
 /-- **The opening's guard at the leanISA instance**: at admissible sizes and a valid rate, on trees
 that agree with the stack's honest commitment, the verifier's opening accepts along the executable
