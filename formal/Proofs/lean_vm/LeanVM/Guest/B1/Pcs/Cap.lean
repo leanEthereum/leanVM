@@ -28,7 +28,8 @@ leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 * `pcs_cap_loop_iff`, `pcs_cap_iff`: the loop's body and the function, from their core IR;
 * `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
   (`pcs_cap_node`), and an unflagged one has its children's flags zero;
-* **`pcs_cap_sound`**: every node below `nodes` passes `CapStep`, and the root is flagged;
+* **`pcs_cap_sound`**, `pcs_cap_complete`, **`pcs_cap_holds`**: the function's relation is that
+  every node below `nodes` passes `CapStep` and the root's flag is `1`;
 * `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: the
   cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
   so `CapHeap.capOk` gives `LeanPcs.CapOk` of them.
@@ -158,12 +159,14 @@ private theorem gen_pow_sixth (x : ℕ) :
 
 private theorem gen_pow_sq (x : ℕ) : gen ^ x * gen ^ x = gen ^ (2 * x) := by ring
 
-/-- The loop's body at the counter `g^x` is the check of the node `x`. -/
-theorem capStep_iff (rd : Reader) (cap flags : E) (x : ℕ) :
+/-- The loop's body at the counter `g^x` is the check of the node `x`, `pcs_cap_node`'s call read
+through a relation `R` that is its meaning. -/
+theorem capStep_iff {rd : Reader} {R : List E → List E → Prop}
+    (hR : ∀ args rets, R args rets ↔ MeaningPcsCapNode rd args rets) (cap flags : E) (x : ℕ) :
     (∃ f, LoadHolds rd (flags * gen ^ x) 0 f ∧ IsInK f ∧
         (f = 0 → LoadHolds rd (flags * (gen ^ x * gen ^ x)) 0 0 ∧
           LoadHolds rd (flags * (gen ^ x * gen ^ x)) 1 0) ∧
-        (f ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_cap_node» [cap * (gen ^ x * gen ^ x * gen ^ x),
+        (f ≠ 0 → R [cap * (gen ^ x * gen ^ x * gen ^ x),
           cap * (gen ^ x * gen ^ x * (gen ^ x * gen ^ x) * (gen ^ x * gen ^ x))] [])) ↔
       CapStep rd cap flags x := by
   have hkid : cap * gen ^ (3 * (2 * x)) * gen ^ 3 = cap * gen ^ (3 * (2 * x + 1)) := by ring
@@ -171,7 +174,7 @@ theorem capStep_iff (rd : Reader) (cap flags : E) (x : ℕ) :
   refine exists_congr fun f ↦ and_congr (loadHolds_mul_gen_pow rd flags x 0 f)
     (and_congr Iff.rfl (and_congr (imp_congr Iff.rfl (and_congr
       (loadHolds_mul_gen_pow rd flags (2 * x) 0 0) (loadHolds_mul_gen_pow rd flags (2 * x) 1 0)))
-      (imp_congr Iff.rfl ((pcs_cap_node_holds rd _ _).trans ?_))))
+      (imp_congr Iff.rfl ((hR _ _).trans ?_))))
   rw [MeaningPcsCapNode, hkid]
   exact ⟨fun h ↦ h.2, fun h ↦ ⟨rfl, h⟩⟩
 
@@ -204,7 +207,48 @@ theorem pcs_cap_sound {rd : Reader} {cap flags nodesG : E} {rets : List E} {node
     by_contra hge
     have := gen_pow_inj (a := m) (b := nodes) (by unfold ordG at hn; omega) hn (hNm ▸ hN)
     omega
-  exact (capStep_iff rd cap flags x).mp (hall x hx1 hxm)
+  exact (capStep_iff (pcs_cap_node_holds rd) cap flags x).mp (hall x hx1 hxm)
+
+/-! ## Completeness of the relation -/
+
+/-- The loop from the node `j` on, where every node from `j` below `nodes` passes `CapStep`: a
+relation of the depth the remaining iterations need. -/
+theorem pcs_cap_loop_complete {rd : Reader} {cap flags : E} {nodes : ℕ}
+    (hs : ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x) :
+    ∀ (t j : ℕ), 1 ≤ j → j + t + 1 = nodes →
+      coreProgram.relN rd (t + 2) fn_idx% «pcs_cap_loop0» [gen ^ j, gen ^ nodes, flags, cap] []
+  | t, j, hj, hN => by
+    refine (pcs_cap_loop_iff rd (t + 1) _ _ flags cap []).mpr ⟨rfl,
+      (capStep_iff (pcs_cap_node_relN rd t) cap flags j).mpr (hs j hj (by omega)),
+      isInK_add (isInK_mul (gen_pow_isInK j) (by simpa using gen_pow_isInK 1)) (gen_pow_isInK _),
+      fun hne ↦ ?_⟩
+    cases t with
+    | zero =>
+      exact absurd ((gen_pow_add_eq_zero_iff j).mpr (by rw [show nodes = j + 1 by omega])) hne
+    | succ t =>
+      rw [gen_pow_mul_gen]
+      exact pcs_cap_loop_complete hs t (j + 1) (by omega) (by omega)
+
+/-- **`pcs_cap` holds where the root's flag is `1` and every node below `nodes` passes
+`CapStep`**, for `nodes_g = g^nodes`. -/
+theorem pcs_cap_complete {rd : Reader} {cap flags : E} {nodes : ℕ} (hn : 1 ≤ nodes)
+    (h1 : LoadHolds rd flags 1 1) (hs : ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x) :
+    coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ nodes] [] := by
+  refine (pcs_cap_iff rd cap flags _ []).mpr ⟨rfl, h1,
+    isInK_add (by simpa using gen_pow_isInK 1) (gen_pow_isInK _), fun hne ↦ ?_⟩
+  rcases Nat.eq_or_lt_of_le hn with rfl | hlt
+  · exact absurd (by rw [pow_one, e_add_self]) hne
+  · have := pcs_cap_loop_complete hs (nodes - 2) 1 le_rfl (by omega)
+    rw [pow_one] at this
+    exact ⟨_, this⟩
+
+/-- **`pcs_cap`'s relation is its checks**, for `nodes_g = g^nodes`, `nodes` below the order of
+`g`: it returns nothing, the root's flag is `1` and every node below `nodes` passes `CapStep`. -/
+theorem pcs_cap_holds {rd : Reader} {cap flags : E} {rets : List E} {nodes : ℕ} (hn1 : 1 ≤ nodes)
+    (hn : nodes < ordG) :
+    coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ nodes] rets ↔
+      rets = [] ∧ LoadHolds rd flags 1 1 ∧ ∀ x, 1 ≤ x → x < nodes → CapStep rd cap flags x :=
+  ⟨pcs_cap_sound hn rfl, fun ⟨hr, h1, hs⟩ ↦ hr ▸ pcs_cap_complete hn1 h1 hs⟩
 
 /-! ## The cap's nodes and flags, read off memory -/
 

@@ -25,7 +25,9 @@ cell, their two low limbs'.
 * `LeanXmssClaim.cells_ofCells`, `LeanSphincsClaim.cells_ofCells`: a claim's cells are the cells of
   the claim read from them;
 * `pcsStatementOfCells`, `pcsStatementOfCells_cells`: a leanPCS statement is the first `40` bytes of
-  its three cells (`pcsStatementCells`), so its cells read back give the statement.
+  its three cells (`pcsStatementCells`), so its cells read back give the statement;
+* `pcsStatementCells_pad`, `pcsStatementBytes_ofCells`: the padding lane of a statement's cells is
+  zero, and three cells whose padding lane is zero hold the bytes of the statement read from them.
 -/
 
 namespace LeanVM.Node
@@ -95,6 +97,42 @@ theorem pcsStatementOfCells_cells (s : LeanPcs.Statement) :
   rw [pcsStatementOfCells, cellsBytesRange, LeanVM.Guest.Prover.pcsStatementCells,
     cellsBytes_cellsOfBytes48 (length_pcsStatementBytes s), List.drop_zero, pcsStatementBytes,
     List.take_left' (by simp), bytesVector_toList]
+
+/-- The bytes of a zero lane. -/
+theorem toBytes_zero : K.toBytes (0 : K) = List.replicate 8 0 := rfl
+
+/-- **The padding lane of a statement's cells is zero**: the second lane of the last cell, the `8`
+zero bytes after the statement's `40`. -/
+theorem pcsStatementCells_pad (s : LeanPcs.Statement) :
+    ((LeanVM.Guest.Prover.pcsStatementCells s).getD 2 0).limb 1 = 0 := by
+  have hl := length_pcsStatementBytes s
+  have e : (LeanVM.Guest.Prover.pcsStatementCells s).getD 2 0 =
+      LeanVM.Guest.Prover.cellOfBytes ((pcsStatementBytes s).drop 32) := by
+    simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ]
+  have e2 : ((pcsStatementBytes s).drop 32).drop (8 * 1) = List.replicate 8 0 := by
+    rw [List.drop_drop, pcsStatementBytes]
+    exact List.drop_left' (by simp)
+  rw [e]
+  show K.ofLane (littleEndianLane ((pcsStatementBytes s).drop 32) 1) = 0
+  rw [leLane_eq_bytesLane, e2]
+  rfl
+
+/-- **Three cells hold the `48` bytes of the statement read from them** when the last cell's second
+lane is zero: a statement in a list is its `40` bytes, then `8` zero bytes. -/
+theorem pcsStatementBytes_ofCells {a b c : E} (hc : c.limb 1 = 0) :
+    pcsStatementBytes (pcsStatementOfCells [a, b, c]) =
+      [a, b, c].flatMap fun x ↦ K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) := by
+  have hlen : ∀ k : K, (K.toBytes k).length = 8 := fun k ↦ by simp [K.toBytes, wordBytes]
+  have e : ([a, b, c].flatMap fun x ↦ K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)) =
+      (K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++ K.toBytes (b.limb 0) ++ K.toBytes (b.limb 1) ++
+        K.toBytes (c.limb 0)) ++ List.replicate 8 0 := by
+    rw [← toBytes_zero, ← hc]
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
+  have hl : (K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++ K.toBytes (b.limb 0) ++
+      K.toBytes (b.limb 1) ++ K.toBytes (c.limb 0)).length = 40 := by
+    simp only [List.length_append, hlen]
+  rw [pcsStatementBytes, pcsStatementOfCells, cellsBytesRange, e, List.drop_zero, Nat.sub_zero,
+    List.take_left' hl, toList_bytesVector (by rw [hl]), List.take_of_length_le (by rw [hl])]
 
 /-- A leanPCS statement's cells determine it. -/
 theorem pcsStatementCells_injective :

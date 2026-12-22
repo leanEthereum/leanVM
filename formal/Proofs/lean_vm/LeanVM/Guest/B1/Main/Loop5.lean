@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.main_loop7
 
 /-!
@@ -38,10 +39,10 @@ def l6Ok (fn : Fn) : Bool :=
   monoIs A (.n (val% «main_loop7» "s1#9")) (.n (val% «main_loop7» "child_fresh")) (.n (val% «main_loop7» "xc")) 24 &&
   hasCall P fn_idx% «verify_sub» [.n (val% «main_loop7» "s1#1"), .n (val% «main_loop7» "s1#3"), .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"), .n (val% «main_loop7» "s1#9")] []
 
-theorem l6_ok : l6Ok (coreProgram.getD idx% «main_loop7» default) = true := by decide +kernel
+theorem l6_ok : l6Ok fn% «main_loop7» = true := by decide +kernel
 
-theorem l6_idx : coreProgram.find? fn_idx% «main_loop7» = some (coreProgram.getD idx% «main_loop7» default) :=
-  find_of_idx
+theorem l6_idx : coreProgram.find? fn_idx% «main_loop7» = some fn% «main_loop7» :=
+  find% «main_loop7»
 
 end
 end LeanVM.Guest.B1.Main
