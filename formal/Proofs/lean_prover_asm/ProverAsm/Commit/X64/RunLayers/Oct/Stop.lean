@@ -28,5 +28,8 @@ sym_walk wP3018 := run code (jumpTable code) [] 3018 (pcut 3018 3021).S
 sym_walk wP3021 := run code (jumpTable code) [] 3021 (pcut 3021 3025).S
 sym_walk wP3025 := run code (jumpTable code) [] 3025 (pcut 3025 3030).S
 sym_walk wP3030 := run code (jumpTable code) [] 3030 (pcut 3030 3035).S
+sym_walk wP2988 := run code (jumpTable code) [] 2988 (pcut 2988 2991).S
+sym_walk wP3013 := run code (jumpTable code) [] 3013 (pcut 3013 3018).S
+sym_walk wP174 := run code (jumpTable code) [] 174 (pcut 174 178).S
 
 end ProverAsm.Commit.X64.RunLayers.Oct

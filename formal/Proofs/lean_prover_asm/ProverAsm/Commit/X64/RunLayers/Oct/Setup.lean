@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Oct.Radix
 public import ProverAsm.Commit.X64.RunLayers.Div
+public import ProverAsm.Commit.X64.RunLayers.Oct.Stop
 public meta import ProverAsm.Commit.X64.RunLayers.Oct.Cuts
 public meta import ProverAsm.Commit.X64.RunLayers.Div
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
@@ -119,22 +120,27 @@ theorem G11_of {g g' : Nat → BitVec 64} (hG : G11 a m0 g) (hlow : ∀ j < 30, 
     (hlow 28 (by omega)).trans g28⟩, (hlow 23 (by omega)).trans g23, (hlow 24 (by omega)).trans g24,
     (hlow 29 (by omega)).trans g29⟩
 
-/-- The setup's facts with the ghosts changed only from `53` to `56` and memory changed only where
-`OctBase` allows. -/
-theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 g d)
-    (hg : ∀ x, (x < 53 ∨ 56 < x) → g' x = g x) (hd : OctBase S a m0 d') : PS S a m0 g' d' := by
-  obtain ⟨⟨⟨⟨⟨⟨-, hG⟩, h40, h33, h34, ⟨r35, r36, r37, r38, r39⟩, h30⟩, h31⟩, h32⟩,
-    ⟨h41, h42, h43, h44, h45⟩⟩, h46, h47, h48, h49, ⟨h50, h51, h52⟩, hpos⟩ := h
-  have k : ∀ x, x < 53 → g' x = g x := fun x hx => hg x (.inl hx)
-  exact ⟨⟨⟨⟨⟨⟨hd, G11_of hG fun j hj => k j (by omega)⟩, (k 40 (by omega)).trans h40,
+/-- `P98`'s facts with the ghosts below `46` kept and memory changed only where `OctBase` allows. -/
+theorem P98_of {g g' : Nat → BitVec 64} {d d' : MachineData} (h : P98 S a m0 g d)
+    (k : ∀ x < 46, g' x = g x) (hd : OctBase S a m0 d') : P98 S a m0 g' d' := by
+  obtain ⟨⟨⟨⟨⟨-, hG⟩, h40, h33, h34, ⟨r35, r36, r37, r38, r39⟩, h30⟩, h31⟩, h32⟩,
+    ⟨h41, h42, h43, h44, h45⟩⟩ := h
+  exact ⟨⟨⟨⟨⟨hd, G11_of hG fun j hj => k j (by omega)⟩, (k 40 (by omega)).trans h40,
     (k 33 (by omega)).trans h33, (k 34 (by omega)).trans h34,
     ⟨(k 35 (by omega)).trans r35, (k 36 (by omega)).trans r36, (k 37 (by omega)).trans r37,
       (k 38 (by omega)).trans r38, (k 39 (by omega)).trans r39⟩, (k 30 (by omega)).trans h30⟩,
     (k 31 (by omega)).trans h31⟩, (k 32 (by omega)).trans h32⟩,
     ⟨(k 41 (by omega)).trans h41, (k 42 (by omega)).trans h42, (k 43 (by omega)).trans h43,
-      (k 44 (by omega)).trans h44, (k 45 (by omega)).trans h45⟩⟩,
-    (k 46 (by omega)).trans h46, (k 47 (by omega)).trans h47, (k 48 (by omega)).trans h48,
-    (k 49 (by omega)).trans h49,
+      (k 44 (by omega)).trans h44, (k 45 (by omega)).trans h45⟩⟩
+
+/-- The setup's facts with the ghosts changed only from `53` to `56` and memory changed only where
+`OctBase` allows. -/
+theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 g d)
+    (hg : ∀ x, (x < 53 ∨ 56 < x) → g' x = g x) (hd : OctBase S a m0 d') : PS S a m0 g' d' := by
+  obtain ⟨h98, h46, h47, h48, h49, ⟨h50, h51, h52⟩, hpos⟩ := h
+  have k : ∀ x, x < 53 → g' x = g x := fun x hx => hg x (.inl hx)
+  exact ⟨P98_of h98 (fun x hx => k x (by omega)) hd, (k 46 (by omega)).trans h46,
+    (k 47 (by omega)).trans h47, (k 48 (by omega)).trans h48, (k 49 (by omega)).trans h49,
     ⟨(k 50 (by omega)).trans h50, (k 51 (by omega)).trans h51, (k 52 (by omega)).trans h52⟩, hpos⟩
 
 /-- The closure's numbers: `block_elems = 8 · eighth · num_ntts`, the block in the buffer. -/
@@ -262,6 +268,295 @@ theorem c181_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
     (by decide)
     (fun g' hg' => ⟨hA.p.1.congr (pij_low (lo := 53) (hi := 56) (by omega) (by omega) hg') hb0, h32⟩)
     fun g' d' hd hg' => hA.p.1.congr (pij_low (lo := 53) (hi := 56) (by omega) (by omega) hg') hd
+
+
+/-! ## From `c98` to the first division -/
+
+/-- **A leaf into a setup cut** `B` (`R14`'s regions, the captures' aliases) from a cut whose
+regions `0` and `4` are the frames: the leaf writes only the frames. -/
+theorem to_su (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
+    {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out 1384 S m0) NoH A P g st)
+    (h0 : (A.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
+    (h4 : (A.regions g)[4]? = some (fBase 1384 m0, 1384))
+    (hb : OctBase S a m0 st.data) (hG : G11 a m0 g) {Sy : SState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOkF 18 σ A B 14 Sy lim = true)
+    (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 48) ∨ (q.1 = 4 ∧ q.2.2 ≤ 1384))
+    (hcov : (A.dirty ++ lim).all (covered σ [] A B) = true) (hBrs : B.rs = rs14)
+    (hBal : B.aliases = cellAl) (hBbd : B.bounds = bnds)
+    (hlow : ∀ j < 30, gOf σ (A.envAt k g st.data) j = g j)
+    (hQ : OctBase S a m0 st'.data → Q (gOf σ (A.envAt k g st.data)) st'.data) :
+    ∃ g', At2 k m0 48 (Out 1384 S m0) NoH B Q g' st' := by
+  have hw : writesWithin Sy lim = true := by
+    simp only [edgeOkF, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  have hb' := base_step hb rfl rfl hA.wf hm hw fun x hx => .inr (scr_of_inLim h hS h0 (.inl h4) hl hx)
+  have hR' : B.regions (gOf σ (A.envAt k g st.data)) = R14 a m0 := su_R h hBrs hA.fixed hG hlow
+  exact ⟨_, hA.nextF hm hpc hok (fresh2_none (by rw [hBrs]; decide))
+    (by rw [hBal]; exact cellAl_ok h hR' hb'.2)
+    (by rw [hBbd]; exact bnds_ok h hS (base_of hR' 4) (base_of hR' 3))
+    (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx))
+      fun hx => hx.elim)
+    (hQ hb')⟩
+
+/-- **A leaf at a panic block** of a cut whose region `4` is the frame, RSP 8 into it. -/
+theorem su_stop (hp : Placed code k) {Out' : BitVec 64 → Prop}
+    {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 Out' H' A P g st) (hR : (A.regions g)[4]? = some (fBase 1384 m0, 1384))
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat}
+    {cs : List (SBool × Bool)} {S' : SState} {l : Label}
+    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
+    (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
+    (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually (step1 Host.exe) AtStop st' :=
+  At2.stop hA hm hp hw hl hpc hrsp hR (by decide) (by decide)
+
+/-- No source when its pointer is zero. -/
+theorem src_none (h : OctPre S a m0) (hw : (a.src.map (·.1)).getD 0 = 0) : a.src = none := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hs⟩ := h
+  revert hs hw
+  cases a.src with
+  | none => intros; rfl
+  | some q => intro hw hs; exact absurd hw hs.1
+
+/-- A word of the table's evaluations, `o` words in, as at the entry. -/
+theorem ev_word (h : OctPre S a m0) {d : MachineData} (hb : OctBase S a m0 d) {o : Nat}
+    (ho : o + 1 ≤ (nttEvals a.N).length) :
+    BitVec.ofNat 64 (wordOf d.dmem (evP a m0 + BitVec.ofNat 64 (8 * o)) 8) = evW a m0 o := by
+  obtain ⟨hS0, -⟩ := stack_facts h
+  have hok := ev_sub h (o := 8 * o) (n := 8) (by omega) (by omega)
+  unfold evW
+  rw [wordOf_congr fun i hi => hok.same hS0 (blk_nw h) hb hi]
+
+/-- The cuts `c98`'s walk reaches. -/
+def After98 (k S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  AtStop st ∨ (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c135 (PS S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c167 (P167 S a m0) g st)
+
+set_option maxHeartbeats 1000000 in
+/-- **From `c98`**: `radix8`'s words, the buffer and the source's block, to the first division. -/
+theorem c98_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) :
+    Eventually (step1 Host.exe) (After98 k S a m0) st := by
+  have hP := hA.p
+  obtain ⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, ⟨h41, h42, h43, -, h45⟩⟩ := hA.p
+  obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
+  obtain ⟨hN, hlN, -⟩ := pre_nums h
+  obtain ⟨hbe, hbl, h8l, hbw⟩ := nums h
+  have hR := rs16_R (B := c98.toCut) rfl hA.fixed.base_eq ((hA.fixed.regs .rdi).trans hrdi) hG h41 h42
+  have hen : a.e * a.n < 2 ^ 61 := by omega
+  let E := c98.envAt k g st.data
+  have h0 : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x => by simp
+  have V9 : (Sym.load 9 0 8).eval E = BitVec.ofNat 64 a.e :=
+    load_cell h hR hb0 (x := (a.pE, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [OctArgs.cells])
+  have V10 : (Sym.load 10 0 8).eval E = BitVec.ofNat 64 a.n :=
+    load_cell h hR hb0 (x := (a.pN, 8)) (by simp [offs]) rfl (by omega) (by rw [h0]; simp [OctArgs.cells])
+  have V8 : (Sym.load 8 0 8).eval E = (a.src.map (·.1)).getD 0 :=
+    load_cell h hR hb0 (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
+      (by rw [h0]; simp [OctArgs.cells])
+  have V32 : (Sym.load 1 32 8).eval E = a.bufPtr :=
+    load_cell h hR hb0 (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [OctArgs.cells])
+  obtain ⟨fit1, fit2⟩ := row_fit a.N (by omega) a.layer (by omega) (by omega)
+  rw [← length_nttEvals] at fit1 fit2
+  set x1 := evP a m0 + BitVec.ofNat 64 (8 * (rowOff a.N (a.N - a.layer - 2) + 1)) with hx1
+  set x2 := evP a m0 + BitVec.ofNat 64 (8 * (rowOff a.N (a.N - a.layer - 3) + 1)) with hx2
+  have b14 : E.base 14 = x1 := by
+    rw [show E.base 14 = _ from base_of hR 14, List.getElem?_append_right (by simp [R14, R10])]
+    simp [R14, R10]
+  have b15 : E.base 15 = x2 := by
+    rw [show E.base 15 = _ from base_of hR 15, List.getElem?_append_right (by simp [R14, R10])]
+    simp [R14, R10]
+  have W50 : (Sym.load 14 0 8).eval E = evW a m0 (rowOff a.N (a.N - a.layer - 2) + 1) := by
+    show E.load 14 0 8 = _
+    rw [load_eq, b14, BitVec.add_zero]
+    exact ev_word h hb0 (by omega)
+  have W51 : (Sym.load 15 0 8).eval E = evW a m0 (rowOff a.N (a.N - a.layer - 3) + 1) := by
+    show E.load 15 0 8 = _
+    rw [load_eq, b15, BitVec.add_zero]
+    exact ev_word h hb0 (by omega)
+  have W52 : (Sym.load 15 8 8).eval E = evW a m0 (rowOff a.N (a.N - a.layer - 3) + 2) := by
+    show E.load 15 8 8 = _
+    rw [load_eq, b15, hx2, BitVec.add_assoc, ← BitVec.ofNat_add,
+      show 8 * (rowOff a.N (a.N - a.layer - 3) + 1) + 8 = 8 * (rowOff a.N (a.N - a.layer - 3) + 2) by
+        omega]
+    exact ev_word h hb0 (by omega)
+  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
+      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
+      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
+      Eventually (step1 Host.exe) (After98 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
+  have eslab : BinOp.apply .mul .W64 ((Sym.load 10 0 8).eval E) ((Sym.load 9 0 8).eval E) =
+      BitVec.ofNat 64 (a.e * a.n) := by
+    rw [mul64, V10, V9, ← BitVec.ofNat_mul, Nat.mul_comm]
+  have hpos : CmpOp.apply .eq .W64 (BinOp.apply .and .W64
+      (BinOp.apply .mul .W64 ((Sym.load 10 0 8).eval E) ((Sym.load 9 0 8).eval E))
+      (BinOp.apply .mul .W64 ((Sym.load 10 0 8).eval E) ((Sym.load 9 0 8).eval E)))
+      (BitVec.ofNat 64 0) = false → 0 < a.e * a.n := fun hc => by
+    rw [eslab, eq64, and64, BitVec.and_self] at hc
+    exact pos_of_ne hc
+  have h32 : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (g 45)
+      (BinOp.apply .mul .W64 ((Sym.load 10 0 8).eval E) ((Sym.load 9 0 8).eval E)))
+      (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true → a.e * a.n < 2 ^ 32 := fun hc => by
+    rw [eslab] at hc
+    exact lt32 (by omega) hc
+  have hsrc0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 8 0 8).eval E)
+      ((Sym.load 8 0 8).eval E)) (BitVec.ofNat 64 0) = true → a.src = none := fun hc => by
+    rw [eq64, and64, V8, BitVec.and_self] at hc
+    exact src_none h (beq_iff_eq.mp hc)
+  have hsrc1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 8 0 8).eval E)
+      ((Sym.load 8 0 8).eval E)) (BitVec.ofNat 64 0) = false → srcS.eval E = srcB a := fun hc => by
+    rw [eq64, and64, V8, BitVec.and_self] at hc
+    obtain ⟨p, len, hs⟩ : ∃ p len, a.src = some (p, len) := by
+      cases hq : a.src with
+      | none => rw [hq] at hc; exact absurd hc (by decide)
+      | some q => exact ⟨q.1, q.2, rfl⟩
+    show BinOp.apply .add .W64 ((Sym.load 8 0 8).eval E) (BinOp.apply .mul .W64 (g 43)
+      (BitVec.ofNat 64 8)) = _
+    rw [add64, mul64, V8, h43, srcB, hs, ← BitVec.ofNat_mul, Nat.mul_comm]
+    rfl
+  have hPS : ∀ (s : Sym) (d' : MachineData), OctBase S a m0 d' → s.eval E = srcB a → 0 < a.e * a.n →
+      PS S a m0 (gOf (σ98s s) E) d' := fun s d' hb' hs hpn =>
+    ⟨P98_of hP (fun x hx => gOf_below hx (by simp [σ98s])) hb', hs, V10, V9, V32, ⟨W50, W51, W52⟩,
+      hpn⟩
+  have hlow : ∀ s : Sym, ∀ j < 30, gOf (σ98s s) E j = g j := fun s j hj =>
+    gOf_below hj (by simp [σ98s])
+  have h0R : (c98.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by rw [hR]; rfl
+  have h4R : (c98.regions g)[4]? = some (fBase 1384 m0, 1384) := by rw [hR]; rfl
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w98
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3013 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, _, hpc⟩ => hstop wP3018 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP3013 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- no source, 32 bits
+    obtain ⟨c0, c1, c2, -⟩ := hc
+    have hs := hsrc0 c2
+    exact .done _ (.inr (.inr (to_su h hS hA h0R h4R hb0 hG hm hpc e98_167n (by decide) c98_167n rfl
+      rfl rfl (hlow _) fun hb' => ⟨hPS _ _ hb' (by rw [srcB, hs]; rfl) (hpos c1), h32 c0⟩)))
+  · -- no source, 64 bits
+    obtain ⟨-, c1, c2, -⟩ := hc
+    have hs := hsrc0 c2
+    exact .done _ (.inr (.inl (to_su h hS hA h0R h4R hb0 hG hm hpc e98_135n (by decide) c98_135n rfl
+      rfl rfl (hlow _) fun hb' => hPS _ _ hb' (by rw [srcB, hs]; rfl) (hpos c1))))
+  · -- a source, 32 bits
+    obtain ⟨c0, c1, -, c3, -⟩ := hc
+    exact .done _ (.inr (.inr (to_su h hS hA h0R h4R hb0 hG hm hpc e98_167s (by decide) c98_167s rfl
+      rfl rfl (hlow _) fun hb' => ⟨hPS _ _ hb' (hsrc1 c3) (hpos c1), h32 c0⟩)))
+  · -- a source, 64 bits
+    obtain ⟨-, c1, -, c3, -⟩ := hc
+    exact .done _ (.inr (.inl (to_su h hS hA h0R h4R hb0 hG hm hpc e98_135s (by decide) c98_135s rfl
+      rfl rfl (hlow _) fun hb' => hPS _ _ hb' (hsrc1 c3) (hpos c1))))
+
+
+/-! ## From the first division to the second -/
+
+/-- The cuts `c136`'s and `c168`'s walks reach. -/
+def After136 (k S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  AtStop st ∨ (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c162 (PS S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c181 (P181 S a m0) g st)
+
+omit [Host] in
+/-- `num_ntts` below `2 ^ 32`, from the code's test of it and a slab's words. -/
+theorem n32 {g : Nat → BitVec 64} (h47 : g 47 = BitVec.ofNat 64 a.n) (hnw : a.n < 2 ^ 64)
+    (hc : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64
+      (BinOp.apply .mul .W64 (g 47) (g 48)) (g 47)) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true) :
+    a.n < 2 ^ 32 := by
+  rw [h47] at hc
+  exact lt32 hnw hc
+
+/-- **After the first division**, from `A` (`c136` or `c168`): to the second, the panics' leaves
+given. -/
+theorem after_div (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2}
+    (hAR : A.rs = rs14) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out 1384 S m0) NoH A (PS S a m0) g st) {Sy : SState} {st' : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st'.data) {B : Cut2} (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hok : edgeOkF 18 [] A B 14 Sy [] = true) (hcov : (A.dirty ++ []).all (covered [] [] A B) = true)
+    (hB : B.rs = rs14 ∧ B.aliases = cellAl ∧ B.bounds = bnds) {Q : (Nat → BitVec 64) → MachineData → Prop}
+    (hQ : ∀ d', OctBase S a m0 d' → PS S a m0 g d' → Q g d') :
+    ∃ g', At2 k m0 48 (Out 1384 S m0) NoH B Q g' st' := by
+  obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hA.p
+  have hR := su_R h (B := A.toCut) hAR hA.fixed hG (g' := g) fun _ _ => rfl
+  exact to_su h hS hA (by rw [hR]; rfl) (by rw [hR]; rfl) hb0 hG hm hpc hok (by decide) hcov hB.1 hB.2.1
+    hB.2.2 (fun _ _ => rfl) fun hb' => hQ _ hb' (hA.p.congr (fun _ _ => rfl) hb')
+
+set_option maxHeartbeats 1000000 in
+/-- **After the first division, 64-bit**: to the second. -/
+theorem c136_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c136 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (After136 k S a m0) st := by
+  obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, -⟩ := hA.p
+  have hR := su_R h (B := c136.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
+  have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
+  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
+      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c136.envAt k g st.data) Sy st'.data →
+      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
+      Eventually (step1 Host.exe) (After136 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w136
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+      trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP174 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · obtain ⟨c0, -⟩ := hc
+    exact .done _ (.inr (.inr (after_div h hS rfl hA hm (B := c181) hpc e136_181 (by decide) ⟨rfl, rfl, rfl⟩
+      fun _ _ hP => ⟨hP, n32 h47 hnw c0⟩)))
+  · exact .done _ (.inr (.inl (after_div h hS rfl hA hm (B := c162) hpc e136_162 (by decide) ⟨rfl, rfl, rfl⟩
+      fun _ _ hP => hP)))
+
+set_option maxHeartbeats 1000000 in
+/-- **After the first division, 32-bit**: to the second. -/
+theorem c168_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c168 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (After136 k S a m0) st := by
+  obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, -⟩ := hA.p
+  have hR := su_R h (B := c168.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
+  have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
+  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
+      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c168.envAt k g st.data) Sy st'.data →
+      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
+      Eventually (step1 Host.exe) (After136 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
+    (su_stop hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).mono fun _ h => .inl h
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w168
+    ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+      trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_,
+    fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
+    fun st' ⟨hm, _, hpc⟩ => hstop wP174 (by simp [stopEntries]) hm hpc (by decide), trivial⟩
+  · obtain ⟨c0, -⟩ := hc
+    exact .done _ (.inr (.inr (after_div h hS rfl hA hm (B := c181) hpc e168_181 (by decide) ⟨rfl, rfl, rfl⟩
+      fun _ _ hP => ⟨hP, n32 h47 hnw c0⟩)))
+  · exact .done _ (.inr (.inl (after_div h hS rfl hA hm (B := c162) hpc e168_162 (by decide) ⟨rfl, rfl, rfl⟩
+      fun _ _ hP => hP)))
+
+/-- **After the second division, 64-bit**: on to `c182`. -/
+theorem c163_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c163 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st) st := by
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w163 ⟨trivial, trivial⟩ ?_
+  exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (after_div h hS rfl hA hm (B := c182) hpc e163_182 (by decide)
+    ⟨rfl, rfl, rfl⟩ fun _ _ hP => hP), trivial⟩
 
 end
 
