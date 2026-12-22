@@ -1,21 +1,25 @@
 module
 
-public import ProverAsm.Model.Execute.Rel
+public import ProverAsm.Model.Execute.SimE
 public import ProverAsm.Model.Execute.HintArith
 import Mathlib.Tactic.SplitIfs
 
 /-!
 # The executor's model against the statement: the hints
 
-`runHint_sim`: a hint of the model (`runHint`, `execute.rs:1004-1211`) against the statement's
+`runHint_simE`: a hint of the model (`runHint`, `execute.rs:1004-1211`) against the statement's
 (`Exec.runHint`), every arm but `print`, which has no statement counterpart. Under `StRelG`, the
-two fail together, or both succeed in related states.
+two fail alike, with faults of the same code (`SimE`), or both succeed in related states;
+`runHint_sim'` and `runHint_sim` forget the faults.
 
 The arms agree step by step: the cell and run checks are the same comparisons (`cellAt_sim`,
 `runAt_sim`), the logarithms are `dlogBelow` on both sides (`gLogOr_sim`), the writes are the
-same `put`s (`MemFacts.put`, `putFold_sim`), the stream pops are the same entries
+same `put`s (`put_simE`, `putFold_sim`), the stream pops are the same entries
 (`popStream_sim`), and the values written are equal by `ProverAsm.Model.Execute.HintArith`'s
 arithmetic (`wordBit_eq`, `window_eq`).
+
+`runHint_frame`: a hint keeps the `pc`, the frame, the step count and the unwritten reads, and
+does not lower `next_free`.
 -/
 
 namespace ProverAsm.Model.Execute
@@ -104,31 +108,31 @@ end Sim
 
 /-- The run checks agree. -/
 theorem runAt_sim {b b' : Nat} (hb : b = b') (o len : Nat) :
-    Sim' Eq (runAt b o len) (Exec.runAt b' o len) := by
+    SimE' Eq (runAt b o len) (Exec.runAt b' o len) := by
   subst hb
   unfold runAt Exec.runAt maxCells Exec.maxCells
   split_ifs
-  · exact sim_pure rfl
-  · exact sim_throw _ _
+  · exact simG_pure rfl
+  · exact simE_throw rfl
 
 /-- The cell checks agree, and the cell lies below `maxCells`. -/
 theorem cellAt_sim {b b' : Nat} (hb : b = b') (o : Nat) :
-    Sim' (fun c c' ↦ c = c' ∧ c < maxCells) (cellAt b o) (Exec.cellAt b' o) := by
+    SimE' (fun c c' ↦ c = c' ∧ c < maxCells) (cellAt b o) (Exec.cellAt b' o) := by
   subst hb
   unfold cellAt runAt Exec.cellAt maxCells Exec.maxCells
   split_ifs with h h' h'
-  · exact sim_pure ⟨rfl, by omega⟩
+  · exact simG_pure ⟨rfl, by omega⟩
   · omega
   · omega
-  · exact sim_throw _ _
+  · exact simE_throw rfl
 
 /-- The checks that a word lies in `K` agree. -/
-theorem inK_sim (what : String) (v : E) : Sim' Eq (inK v) (Exec.inK what v) := by
+theorem inK_sim (what : String) (v : E) : SimE' Eq (inK v) (Exec.inK what v) := by
   unfold inK Exec.inK IsInK
   simp only [E.limb, Fin.isValue, Fin.reduceEq, ↓reduceIte]
   split_ifs
-  · exact sim_pure rfl
-  · exact sim_throw _ _
+  · exact simG_pure rfl
+  · exact simE_throw rfl
 
 /-- `windows_exp`'s run, of `pos + count` cells saturated at `2^32 - 1`, starts where one of
 `pos + count` does: past `maxCells`, both fail. -/
@@ -150,18 +154,18 @@ variable {names : Array String} {C : Exec.Ctx}
 /-- The writes from a list, one `put` per element, fail together or keep `MemRel`. -/
 theorem putFold_sim {ι : Type} (H : MemFacts T) (p : ι → Nat) (q : ι → E) :
     ∀ (l : List ι) {m : Mem T} {sm : Exec.Mem}, MemRel m sm →
-      Sim' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g)
+      SimE' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g)
         (l.foldlM (fun m x ↦ m.put (p x) (q x)) m) (l.foldlM (fun sm x ↦ sm.put (p x) (q x)) sm)
-  | [], _, _, h => sim_pure ⟨h, rfl⟩
+  | [], _, _, h => simG_pure ⟨h, rfl⟩
   | x :: l, m, sm, h => by
     simp only [List.foldlM_cons]
-    refine sim_bind (H.put h) fun m' sm' ⟨h', hg⟩ ↦ ?_
+    refine simG_bind' (put_simE H h) fun m' sm' ⟨h', hg⟩ ↦ ?_
     exact (putFold_sim H p q l h').mono (fun _ h ↦ h) fun _ _ ⟨h, hg'⟩ ↦ ⟨h, hg' ▸ hg ▸ rfl⟩
 
 /-- A run of writes (`putRun`). -/
 theorem putRun_sim (H : MemFacts T) {m : Mem T} {sm : Exec.Mem} (h : MemRel m sm) (b : Nat)
     (vs : List E) :
-    Sim' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) (putRun m b vs) (Exec.putRun b vs sm) := by
+    SimE' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) (putRun m b vs) (Exec.putRun b vs sm) := by
   unfold putRun Exec.putRun
   exact putFold_sim H (fun x : E × Nat ↦ b + x.2) (fun x ↦ x.1) vs.zipIdx h
 
@@ -169,7 +173,7 @@ theorem putRun_sim (H : MemFacts T) {m : Mem T} {sm : Exec.Mem} (h : MemRel m sm
 words. -/
 theorem putEach_sim (H : MemFacts T) {m : Mem T} {sm : Exec.Mem} (h : MemRel m sm) (b n : Nat)
     (f : Nat → E) :
-    Sim' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) (putEach m b n f)
+    SimE' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) (putEach m b n f)
       (Exec.putRun b ((List.range n).map f) sm) := by
   have hz : ((List.range n).map f).zipIdx = (List.range n).map fun j ↦ (f j, j) := by
     apply List.ext_getElem <;> simp
@@ -194,10 +198,10 @@ theorem exec_maxCells_le : Exec.maxCells ≤ 2 ^ 30 := Nat.pow_le_pow_right (by 
 /-- A change of the memory alone (`St.withMem`), by writes that keep the table. -/
 theorem withMem_sim (h : StRelG names C m r s) {re : Except Fault (Mem T)}
     {f : Exec.Mem → Except Exec.Fault Exec.Mem}
-    (hm : Sim' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) re (f s.mem)) :
-    Sim' (fun x s' ↦ StRelG names C x.1 x.2 s') (do let m' ← re; pure (m', r)) (s.withMem f) := by
+    (hm : SimE' (fun m' sm' ↦ MemRel m' sm' ∧ m'.g = m.g) re (f s.mem)) :
+    SimE' (fun x s' ↦ StRelG names C x.1 x.2 s') (do let m' ← re; pure (m', r)) (s.withMem f) := by
   unfold Exec.St.withMem
-  exact sim_bind hm fun m' sm' ⟨hm', hg⟩ ↦ sim_pure ⟨{ h.1 with mem := hm' }, hg ▸ h.2⟩
+  exact simG_bind' hm fun m' sm' ⟨hm', hg⟩ ↦ simG_pure ⟨{ h.1 with mem := hm' }, hg ▸ h.2⟩
 
 /-- A change of the tables alone. -/
 theorem StRelG.setTables (h : StRelG names C m r s) {d : Exec.Dlog} (hd : Dlog.Good d) {t : T}
@@ -206,8 +210,9 @@ theorem StRelG.setTables (h : StRelG names C m r s) {d : Exec.Dlog} (hd : Dlog.G
     h.1.nextFreeLe⟩, ht⟩
 
 /-- The logarithms below `maxCells` agree: both are `dlogBelow`. -/
-theorem gLogOr_sim (hg : GInj) (h : StRelG names C m r s) (x : K) (f : Fault) (f' : Exec.Fault) :
-    Sim' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
+theorem gLogOr_sim (hg : GInj) (h : StRelG names C m r s) (x : K) (f : Fault) (f' : Exec.Fault)
+    (hf : specCode f' = some f.code) :
+    SimE' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
       (m.gLogOr x maxCells f) (s.logOr x Exec.maxCells f') := by
   have e : (m.gLogBelow x maxCells).1 = (s.log x Exec.maxCells).1 := by
     rw [Mem.gLogBelow_fst h.2 maxCells_le_maxIndex, St.log_fst hg h.1.dl exec_maxCells_le]
@@ -224,43 +229,43 @@ theorem gLogOr_sim (hg : GInj) (h : StRelG names C m r s) (x : K) (f : Fault) (f
   obtain ⟨k', s'⟩ := q
   rintro (rfl : k = k') hr
   cases k
-  · exact sim_throw _ _
-  · exact sim_pure ⟨rfl, hr⟩
+  · exact simE_throw hf
+  · exact simG_pure ⟨rfl, hr⟩
 
 /-- A heap run's base: the logarithm of the same pointer. -/
 theorem heapBase_sim (hg : GInj) (H : MemFacts T) (h : StRelG names C m r s) (c : Nat)
     (what : String) :
-    Sim' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
+    SimE' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
       (heapBase m c) (Exec.heapBase s c what) := by
   unfold heapBase Exec.heapBase
   rw [H.word h.1.mem]
-  exact sim_bind_eq (inK_sim _ _) fun p ↦ gLogOr_sim hg h p _ _
+  exact simG_bind_eq (inK_sim _ _) fun p ↦ gLogOr_sim hg h p _ _ rfl
 
 /-- Where a hint's run starts. -/
 theorem bitsBase_sim (hg : GInj) (H : MemFacts T) (h : StRelG names C m r s) (d : Exec.BitsDest)
     (len : Nat) (what : String) :
-    Sim' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
+    SimE' (fun (a : Nat × Mem T) (b : Nat × Exec.St) ↦ a.1 = b.1 ∧ StRelG names C a.2 r b.2)
       (bitsBase m r.fp d len) (Exec.bitsBase s d len what) := by
   unfold bitsBase Exec.bitsBase
   rw [h.1.fp]
   cases d with
-  | stack base => exact sim_bind_eq (runAt_sim rfl _ _) fun b ↦ sim_pure ⟨rfl, h⟩
+  | stack base => exact simG_bind_eq (runAt_sim rfl _ _) fun b ↦ simG_pure ⟨rfl, h⟩
   | heap ptr =>
-    refine sim_bind (cellAt_sim rfl _) ?_
+    refine simG_bind' (cellAt_sim rfl _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind (heapBase_sim hg H h c what) ?_
+    refine simG_bind' (heapBase_sim hg H h c what) ?_
     rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
-    exact sim_bind_eq (runAt_sim rfl _ _) fun x ↦ sim_pure ⟨rfl, h'⟩
+    exact simG_bind_eq (runAt_sim rfl _ _) fun x ↦ simG_pure ⟨rfl, h'⟩
 
 /-- An allocation. -/
 theorem allocate_sim (H : MemFacts T) (h : StRelG names C m r s) (ptr size : Nat) :
-    Sim' (fun x s' ↦ StRelG names C x.1 x.2 s') (allocate m r ptr size) (Exec.allocate s ptr size) := by
+    SimE' (fun x s' ↦ StRelG names C x.1 x.2 s') (allocate m r ptr size) (Exec.allocate s ptr size) := by
   obtain ⟨pc, fp, nf, steps, streams, bc⟩ := r
   obtain ⟨sm, dl, spc, sfp, snf, cur, ssteps⟩ := s
   obtain ⟨⟨hm, hdl, rfl, rfl, rfl, rfl, hstr, hfp, hnf⟩, hinv⟩ := h
   unfold allocate Exec.allocate
   dsimp only
-  refine sim_bind (cellAt_sim rfl _) ?_
+  refine simG_bind' (cellAt_sim rfl _) ?_
   rintro cell _ ⟨rfl, -⟩
   by_cases hle : nf + size ≤ maxCells
   · have hrun : runAt nf size 0 = pure (nf + size) := by simp [runAt, hle]
@@ -286,12 +291,12 @@ theorem allocate_sim (H : MemFacts T) (h : StRelG names C m r s) (ptr size : Nat
     rw [Mem.gPow, hMg, hpow]
     unfold Exec.St.withMem
     simp only [bind_assoc, pure_bind]
-    refine sim_bind (H.put hM) fun m' sm' ⟨hm', hg'⟩ ↦ sim_pure ⟨⟨hm', ?_, rfl, rfl, rfl, rfl, hstr, hfp, hle⟩, hg' ▸ hMg ▸ hinv'⟩
+    refine simG_bind' (put_simE H hM) fun m' sm' ⟨hm', hg'⟩ ↦ simG_pure ⟨⟨hm', ?_, rfl, rfl, rfl, rfl, hstr, hfp, hle⟩, hg' ▸ hMg ▸ hinv'⟩
     exact Dlog.good_note (Dlog.good_grow hdl (by unfold maxCells at hle; omega)) (by unfold maxCells at hle; omega)
   · have hrun : runAt nf size 0 = throw .outOfMemory := by simp [runAt, hle]
     have hlt : Exec.maxCells < nf + size := by unfold Exec.maxCells; unfold maxCells at hle; omega
     simp only [hrun, hlt, ↓reduceIte]
-    exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
+    exact simG_error ⟨_, rfl, .inr rfl⟩
 
 /-- Distinct streams have distinct names. -/
 theorem names_inj (hn : names.toList.Nodup) {i j : Nat} {n : String} (hi : names[i]? = some n)
@@ -304,23 +309,23 @@ theorem names_inj (hn : names.toList.Nodup) {i j : Nat} {n : String} (hi : names
 /-- A stream's pop: the same entry, the cursor advanced on both sides. -/
 theorem popStream_sim (hn : names.toList.Nodup) (h : StRelG names C m r s) {sid : Nat}
     {n : String} (hname : names[sid]? = some n) (len : Nat) :
-    Sim' (fun (a : List E × Array Stream) (b : List E × Exec.St) ↦
+    SimE' (fun (a : List E × Array Stream) (b : List E × Exec.St) ↦
         a.1 = b.1 ∧ StRelG names C m { r with streams := a.2 } b.2)
       (popStream r.streams sid len) (Exec.pop C s n len) := by
   unfold popStream Exec.pop Stream.pop
   rw [h.1.streams sid n hname]
   dsimp only
   cases hc : C.streams[n]? with
-  | none => exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
+  | none => exact simG_error ⟨_, rfl, .inr rfl⟩
   | some entries =>
     dsimp only
     cases he : entries[s.cursor.getD n 0]? with
-    | none => exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
+    | none => exact simG_error ⟨_, rfl, .inr rfl⟩
     | some e =>
       dsimp only
       by_cases hl : e.length = len
       · simp only [hl, ne_eq, not_true_eq_false, ↓reduceIte, pure_bind]
-        refine sim_pure ⟨rfl, { h.1 with streams := ?_ }, h.2⟩
+        refine simG_pure ⟨rfl, { h.1 with streams := ?_ }, h.2⟩
         have hlt : sid < r.streams.size := (Array.getElem?_eq_some_iff.1 (h.1.streams sid n hname)).1
         intro sid' n' hn'
         by_cases hs : sid' = sid
@@ -330,7 +335,7 @@ theorem popStream_sim (hn : names.toList.Nodup) (h : StRelG names C m r s) {sid 
         · have hne : n ≠ n' := fun e ↦ hs (names_inj hn hn' (e ▸ hname))
           simp [Array.set!_eq_setIfInBounds, Std.HashMap.getD_insert, hne, Ne.symm hs, h.1.streams sid' n' hn']
       · simp only [hl, ne_eq, not_false_eq_true, ↓reduceIte]
-        exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
+        exact simG_error ⟨_, rfl, .inr rfl⟩
 
 /-! ## The hints -/
 
@@ -353,172 +358,180 @@ theorem bitsBase_min (fp : Nat) (d : Exec.BitsDest) (n : Nat) :
   unfold bitsBase
   cases d <;> simp only [runAt_min]
 
-/-- A hint of the model against the statement's, failing together. -/
-theorem runHint_sim' (hg : GInj) (H : MemFacts T) (hn : names.toList.Nodup) {h : RHint}
+/-- A hint of the model against the statement's, failing alike. -/
+theorem runHint_simE (hg : GInj) (H : MemFacts T) (hn : names.toList.Nodup) {h : RHint}
     {sid : Nat} {h' : Exec.Hint} (hh : HintRel names h sid h') (hs : StRelG names C m r s) :
-    Sim' (fun x s' ↦ StRelG names C x.1 x.2 s') (runHint m r h sid) (Exec.runHint C s h') := by
+    SimE' (fun x s' ↦ StRelG names C x.1 x.2 s') (runHint m r h sid) (Exec.runHint C s h') := by
   have hfp : r.fp = s.fp := hs.1.fp
   have hword : ∀ c, m.word c = s.mem.peek c := fun c ↦ H.word hs.1.mem
   cases hh with
   | frameAddress o =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, hc⟩
     have hc' : c < maxIndex := Nat.lt_of_lt_of_le hc maxCells_le_maxIndex
-    exact sim_pure (hs.setTables
+    exact simG_pure (hs.setTables
       (Dlog.good_note hs.1.dl (Nat.lt_of_lt_of_le hc' (Nat.pow_le_pow_right (by decide) (by decide))))
       (LawfulGPowTable.inv_note hs.2 hc'))
   | allocFrames ptr size stop si tail =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
     rw [hword]
-    refine sim_bind_eq (inK_sim _ _) fun x ↦ ?_
+    refine simG_bind_eq (inK_sim _ _) fun x ↦ ?_
     split_ifs with h0
-    · exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
-    refine sim_bind (gLogOr_sim hg hs _ _ _) ?_
+    · exact simG_error ⟨_, rfl, .inr rfl⟩
+    refine simG_bind' (gLogOr_sim hg hs _ _ _ rfl) ?_
     rintro ⟨k, m'⟩ ⟨k', s'⟩ ⟨(rfl : k = k'), h'⟩
     dsimp only
     split_ifs with hb
     · exact allocate_sim H h' ptr _
     -- Past `2^32` cells, the statement's allocation runs past `maxCells`.
     have hover : Exec.maxCells < s'.nextFree + (size * k + tail) := by unfold Exec.maxCells; omega
-    refine sim_of_error ⟨_, rfl⟩ ?_
-    unfold Exec.allocate
-    cases Exec.cellAt s'.fp ptr with
-    | error e => exact ⟨e, rfl⟩
-    | ok cell => exact ⟨.outOfMemory, by simp only [hover, ↓reduceIte]; rfl⟩
+    have hS : Exec.allocate s' ptr (size * k + tail) = .error .outOfMemory := by
+      unfold Exec.allocate Exec.cellAt
+      split
+      · simp only [hover, ↓reduceIte]; rfl
+      · rfl
+    rw [hS]
+    exact simG_error ⟨_, rfl, .inr rfl⟩
   | alloc ptr size => exact allocate_sim H hs ptr size
   | allocDyn ptr size =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
     rw [hword]
-    refine sim_bind_eq (inK_sim _ _) fun x ↦ sim_bind (gLogOr_sim hg hs x _ _) ?_
+    refine simG_bind_eq (inK_sim _ _) fun x ↦ simG_bind' (gLogOr_sim hg hs x _ _ rfl) ?_
     rintro ⟨k, m'⟩ ⟨k', s'⟩ ⟨(rfl : k = k'), h'⟩
     exact allocate_sim H h' ptr k
   | allocArm ptr sel sizes =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
     rw [hword]
-    refine sim_bind_eq (inK_sim _ _) fun x ↦ sim_bind (gLogOr_sim hg hs x _ _) ?_
+    refine simG_bind_eq (inK_sim _ _) fun x ↦ simG_bind' (gLogOr_sim hg hs x _ _ rfl) ?_
     rintro ⟨k, m'⟩ ⟨k', s'⟩ ⟨(rfl : k = k'), h'⟩
     dsimp only
     cases sizes[k]? with
-    | none => exact sim_throw _ _
+    | none => exact simE_throw rfl
     | some n => exact allocate_sim H h' ptr n
   | cellAddress ptr cell =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, hc⟩
     have hc' : c < maxIndex := Nat.lt_of_lt_of_le hc maxCells_le_maxIndex
     have hs' : StRelG names C (m.gGrow c) r s :=
       ⟨{ hs.1 with mem := hs.1.mem.setG _ }, LawfulGPowTable.inv_growTo hs.2 hc'⟩
     rw [Mem.gPow, show (m.gGrow c).g = GPowTable.growTo m.g c from rfl,
       LawfulGPowTable.pow_growTo hs.2 hc']
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro p _ ⟨rfl, -⟩
-    exact withMem_sim hs' (H.put hs'.1.mem)
+    exact withMem_sim hs' (put_simE H hs'.1.mem)
   | witnessStack n base len _ hname =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind_eq (runAt_sim hfp _ _) fun b ↦ sim_bind (popStream_sim hn hs hname len) ?_
+    refine simG_bind_eq (runAt_sim hfp _ _) fun b ↦ simG_bind' (popStream_sim hn hs hname len) ?_
     rintro ⟨vs, st⟩ ⟨vs', s'⟩ ⟨(rfl : vs = vs'), h'⟩
     exact withMem_sim h' (putRun_sim H h'.1.mem b vs)
   | witnessHeap n ptr lo len _ hname =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind (heapBase_sim hg H hs c _) ?_
+    refine simG_bind' (heapBase_sim hg H hs c _) ?_
     rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
-    refine sim_bind_eq (runAt_sim rfl _ _) fun b ↦ sim_bind (popStream_sim hn h' hname len) ?_
+    refine simG_bind_eq (runAt_sim rfl _ _) fun b ↦ simG_bind' (popStream_sim hn h' hname len) ?_
     rintro ⟨vs, st⟩ ⟨vs', s''⟩ ⟨(rfl : vs = vs'), h''⟩
     exact withMem_sim h'' (putRun_sim H h''.1.mem b vs)
   | log2Ceil bits dst nbits floor =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (bitsBase_sim hg H hs bits nbits _) ?_
+    refine simG_bind' (bitsBase_sim hg H hs bits nbits _) ?_
     rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
     have hword' : ∀ c, m'.word c = s'.mem.peek c := fun c ↦ H.word h'.1.mem
     dsimp only
     simp only [hword', orFold_eq_addFold]
-    refine sim_bind (cellAt_sim h'.1.fp _) ?_
+    refine simG_bind' (cellAt_sim h'.1.fp _) ?_
     rintro d _ ⟨rfl, -⟩
-    exact withMem_sim h' (H.put h'.1.mem)
+    exact withMem_sim h' (put_simE H h'.1.mem)
   | bitDecompose value bits nbits =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind (bitsBase_sim hg H hs bits nbits _) ?_
+    refine simG_bind' (bitsBase_sim hg H hs bits nbits _) ?_
     rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
     simp only [hword, wordOf_wordBit]
     exact withMem_sim h' (putEach_sim H h'.1.mem _ _ _)
   | bitDecomposeExp value bits nbits =>
     simp only [runHint, Exec.runHint, expOf_bind]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
     rw [hword]
-    refine sim_bind_eq (inK_sim _ _) fun x ↦ ?_
+    refine simG_bind_eq (inK_sim _ _) fun x ↦ ?_
     cases Exec.boundedDlog x nbits with
-    | none => exact sim_throw _ _
+    | none => exact simE_throw rfl
     | some n =>
-      refine sim_bind (bitsBase_sim hg H hs bits nbits _) ?_
+      refine simG_bind' (bitsBase_sim hg H hs bits nbits _) ?_
       rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
       simp only [wordOf_and_one]
       exact withMem_sim h' (putEach_sim H h'.1.mem _ _ _)
   | digitDecomposeExp value dst nbits ndigits digitBits start startCell =>
     simp only [runHint, Exec.runHint, expOf_bind]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
     rw [hword]
-    refine sim_bind_eq (inK_sim _ _) fun x ↦ ?_
+    refine simG_bind_eq (inK_sim _ _) fun x ↦ ?_
     cases Exec.boundedDlog x nbits with
-    | none => exact sim_throw _ _
+    | none => exact simE_throw rfl
     | some n =>
       -- The digits' start: `start`, or the exponent of the word at `startCell`.
       cases startCell with
       | none =>
         simp only [pure_bind]
-        refine sim_bind (bitsBase_sim hg H hs dst ndigits _) ?_
+        refine simG_bind' (bitsBase_sim hg H hs dst ndigits _) ?_
         rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
         simp only [and_mask]
         exact withMem_sim h' (putEach_sim H h'.1.mem _ _ _)
       | some c =>
-        refine sim_bind (cellAt_sim hfp _) ?_
+        refine simG_bind' (cellAt_sim hfp _) ?_
         rintro c _ ⟨rfl, -⟩
         rw [hword]
-        refine sim_bind_eq (inK_sim _ _) fun y ↦ ?_
+        refine simG_bind_eq (inK_sim _ _) fun y ↦ ?_
         cases Exec.boundedDlog y 7 with
-        | none => exact sim_of_error ⟨_, rfl⟩ ⟨_, rfl⟩
+        | none => exact simG_error ⟨_, rfl, .inr rfl⟩
         | some st =>
           dsimp only
           simp only [pure_bind]
-          refine sim_bind (bitsBase_sim hg H hs dst ndigits _) ?_
+          refine simG_bind' (bitsBase_sim hg H hs dst ndigits _) ?_
           rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
           simp only [and_mask]
           exact withMem_sim h' (putEach_sim H h'.1.mem _ _ _)
   | windowsExp value dest pos start width count =>
     simp only [runHint, Exec.runHint, bitsBase_min]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind (bitsBase_sim hg H hs dest _ _) ?_
+    refine simG_bind' (bitsBase_sim hg H hs dest _ _) ?_
     rintro ⟨b, m'⟩ ⟨b', s'⟩ ⟨(rfl : b = b'), h'⟩
     simp only [hword, window_eq]
     exact withMem_sim h' (putEach_sim H h'.1.mem _ _ _)
   | fieldLimbs value base len =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind_eq (runAt_sim hfp _ _) fun b ↦ ?_
+    refine simG_bind_eq (runAt_sim hfp _ _) fun b ↦ ?_
     simp only [hword]
     exact withMem_sim hs (putEach_sim H hs.1.mem _ _ _)
   | inverse value dst =>
     simp only [runHint, Exec.runHint]
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro c _ ⟨rfl, -⟩
-    refine sim_bind (cellAt_sim hfp _) ?_
+    refine simG_bind' (cellAt_sim hfp _) ?_
     rintro d _ ⟨rfl, -⟩
     rw [hword]
-    exact withMem_sim hs (H.put hs.1.mem)
+    exact withMem_sim hs (put_simE H hs.1.mem)
+
+/-- A hint of the model against the statement's, failing together. -/
+theorem runHint_sim' (hg : GInj) (H : MemFacts T) (hn : names.toList.Nodup) {h : RHint}
+    {sid : Nat} {h' : Exec.Hint} (hh : HintRel names h sid h') (hs : StRelG names C m r s) :
+    Sim' (fun x s' ↦ StRelG names C x.1 x.2 s') (runHint m r h sid) (Exec.runHint C s h') :=
+  (runHint_simE hg H hn hh hs).sim
 
 /-- A hint of the model against the statement's (`print` aside, which `HintRel` excludes): the
 statement's success is the model's, in related states; its failure is the model's. -/
@@ -527,6 +540,145 @@ theorem runHint_sim (hg : GInj) (H : MemFacts T) (hn : names.toList.Nodup) {h : 
     Sim (fun x ↦ Mem.Bad x.1) (fun x s' ↦ StRelG names C x.1 x.2 s') (runHint m r h sid)
       (Exec.runHint C s h') :=
   (runHint_sim' hg H hn hh hs).mono (fun _ h ↦ h.elim) fun _ _ h ↦ h
+
+
+/-! ## The model's frame -/
+
+section OkP
+
+variable {ε α β : Type}
+
+/-- Every success of `e` satisfies `P`. -/
+def OkP (P : α → Prop) (e : Except ε α) : Prop := ∀ a, e = .ok a → P a
+
+theorem okP_pure {P : α → Prop} {a : α} (h : P a) : OkP P (pure a : Except ε α) := by
+  rintro b ⟨⟩; exact h
+
+theorem okP_throw {P : α → Prop} (e : ε) : OkP P (throw e : Except ε α) := by
+  rintro b ⟨⟩
+
+theorem okP_any (e : Except ε α) : OkP (fun _ ↦ True) e := fun _ _ ↦ trivial
+
+theorem okP_bind {P : β → Prop} {Q : α → Prop} {x : Except ε α} {f : α → Except ε β}
+    (h : OkP Q x) (hf : ∀ a, Q a → OkP P (f a)) : OkP P (x >>= f) := by
+  intro b hb
+  cases x with
+  | error e => cases hb
+  | ok a => exact hf a (h a rfl) b hb
+
+theorem OkP.mono {P Q : α → Prop} {e : Except ε α} (h : OkP P e) (hPQ : ∀ a, P a → Q a) :
+    OkP Q e := fun a ha ↦ hPQ a (h a ha)
+
+end OkP
+
+section Frame
+
+variable {T : Type} [GPowTable T]
+
+@[simp] theorem Mem.reads_gNote (m : Mem T) (k : Nat) : (m.gNote k).unwrittenReads = m.unwrittenReads :=
+  rfl
+
+@[simp] theorem Mem.reads_gGrow (m : Mem T) (k : Nat) : (m.gGrow k).unwrittenReads = m.unwrittenReads :=
+  rfl
+
+omit [GPowTable T] in
+theorem okP_put (m : Mem T) (c : Nat) (v : E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (m.put c v) :=
+  fun _ h ↦ Mem.reads_put h
+
+omit [GPowTable T] in
+theorem okP_putFold {ι : Type} (p : ι → Nat) (q : ι → E) :
+    ∀ (l : List ι) (m : Mem T), OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads)
+      (l.foldlM (fun m x ↦ m.put (p x) (q x)) m)
+  | [], _ => okP_pure rfl
+  | x :: l, m => by
+    simp only [List.foldlM_cons]
+    exact okP_bind (okP_put m _ _) fun m' h ↦ (okP_putFold p q l m').mono fun _ h' ↦ h'.trans h
+
+omit [GPowTable T] in
+theorem okP_putRun (m : Mem T) (b : Nat) (vs : List E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (putRun m b vs) := by
+  unfold putRun
+  exact okP_putFold (fun x : E × Nat ↦ b + x.2) (fun x ↦ x.1) _ m
+
+omit [GPowTable T] in
+theorem okP_putEach (m : Mem T) (b n : Nat) (f : Nat → E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (putEach m b n f) := by
+  unfold putEach
+  exact okP_putFold (fun j ↦ b + j) f _ m
+
+theorem okP_gLogOr (m : Mem T) (x : K) (b : Nat) (f : Fault) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (m.gLogOr x b f) := by
+  unfold Mem.gLogOr Mem.gLogBelow
+  generalize GPowTable.logBelow m.g x b = q
+  obtain ⟨k, t⟩ := q
+  cases k
+  · exact okP_throw _
+  · exact okP_pure rfl
+
+theorem okP_heapBase (m : Mem T) (c : Nat) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (heapBase m c) := by
+  unfold heapBase
+  exact okP_bind (okP_any _) fun _ _ ↦ okP_gLogOr m _ _ _
+
+theorem okP_bitsBase (m : Mem T) (fp : Nat) (d : Exec.BitsDest) (len : Nat) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (bitsBase m fp d len) := by
+  unfold bitsBase
+  cases d with
+  | stack base => exact okP_bind (okP_any _) fun _ _ ↦ okP_pure rfl
+  | heap ptr =>
+    refine okP_bind (okP_any _) fun c _ ↦ okP_bind (okP_heapBase m c) ?_
+    rintro ⟨b, m'⟩ h
+    exact okP_bind (okP_any _) fun _ _ ↦ okP_pure h
+
+theorem okP_allocate (m : Mem T) (r : Run) (ptr size : Nat) :
+    OkP (fun y : Mem T × Run ↦ y.2.pc = r.pc ∧ y.2.fp = r.fp ∧ y.2.steps = r.steps ∧
+      r.nextFree ≤ y.2.nextFree ∧ y.1.unwrittenReads = m.unwrittenReads) (allocate m r ptr size) := by
+  unfold allocate
+  refine okP_bind (okP_any _) fun c _ ↦ ?_
+  intro y hy
+  unfold runAt at hy
+  dsimp only at hy
+  split at hy
+  · simp only [pure_bind] at hy
+    revert hy
+    generalize hp : Mem.put _ c _ = e
+    cases e with
+    | error => rintro ⟨⟩
+    | ok m' =>
+      rintro ⟨⟩
+      refine ⟨rfl, rfl, rfl, by simp, ?_⟩
+      rw [Mem.reads_put hp]
+      split <;> simp
+  · cases hy
+
+/-- A hint keeps the `pc`, the frame, the step count and the unwritten reads, and does not lower
+`next_free`. -/
+theorem runHint_frame {m : Mem T} {r : Run} {h : RHint} {sid : Nat} {m' : Mem T} {r' : Run}
+    (hr : runHint m r h sid = .ok (m', r')) :
+    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ r.nextFree ≤ r'.nextFree ∧
+      m'.unwrittenReads = m.unwrittenReads := by
+  revert hr
+  suffices OkP (fun y : Mem T × Run ↦ y.2.pc = r.pc ∧ y.2.fp = r.fp ∧ y.2.steps = r.steps ∧
+      r.nextFree ≤ y.2.nextFree ∧ y.1.unwrittenReads = m.unwrittenReads) (runHint m r h sid) from
+    this (m', r')
+  cases h <;> simp only [runHint] <;>
+    repeat' (first
+      | exact okP_throw _
+      | exact (okP_allocate _ _ _ _).mono fun y ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4, by simp_all⟩
+      | refine okP_bind (okP_put _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_putRun _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_putEach _ _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_gLogOr _ _ _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_heapBase _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_bitsBase _ _ _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_any _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_any _) fun _ _ ↦ ?_
+      | (refine okP_pure ?_; simp_all)
+      | split)
+
+end Frame
+
 
 end
 
