@@ -155,7 +155,7 @@ private theorem spill_claim (hp : Placed code k) (c : Ctx a s level ba b w round
   have hm : Match E zeroS st.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA T.fr.frame, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       have hb := c.got_bytes T.fr "memset" (by simp) i hi
       have ho := c.got.byte (by simp : "memset" ∈ _) hi

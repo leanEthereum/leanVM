@@ -124,8 +124,8 @@ theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec
   · show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
     bv_omega
-  · simp [Sym.eval, Env.base, gotAddr]
-  · simp [Sym.eval, Env.base, gotAddr]
+  · simp [Sym.eval, Env.base, gotAddr, gotLabel]
+  · simp [Sym.eval, Env.base, gotAddr, gotLabel]
 
 /-- The frame's pointer `o` in `envIn`. -/
 theorem eval_in {m : MachineData} {ret : BitVec 64} (o : Nat) :

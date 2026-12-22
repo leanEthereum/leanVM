@@ -241,7 +241,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.V
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec) entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using hg.byte (by simp : "memset" ∈ ["memset"]) hi
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 nofun hm0

@@ -66,7 +66,6 @@ theorem eval_sumLeaves [Kraken.Labels] (env : Env) (f : Nat → Nat) :
   | .var _, _, h, _ => by simp [sumLeaves] at h
   | .ptr _ _, _, h, _ => by simp [sumLeaves] at h
   | .label _, _, h, _ => by simp [sumLeaves] at h
-  | .gotSlot _, _, h, _ => by simp [sumLeaves] at h
   | .load _ _ _, _, h, _ => by simp [sumLeaves] at h
   | .loadx _ _ _ _, _, h, _ => by simp [sumLeaves] at h
   | .retAddr, _, h, _ => by simp [sumLeaves] at h

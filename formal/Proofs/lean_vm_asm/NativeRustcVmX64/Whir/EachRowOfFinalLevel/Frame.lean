@@ -66,13 +66,13 @@ structure Fr (m0 : MachineData) (F N : Nat) (slots : List (Nat × Reg64))
 
 /-- The ordinary frame plus a read-only loader slot. -/
 def gotFrameS (F A : Nat) (l : Label) : SState :=
-  (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 /-- The frame without the arguments, a read-only loader slot (region 1) and an input of `n`
 bytes (region 2) at `rx`. -/
 def gotInS (F n : Nat) (rx : Reg64) (l : Label) : SState :=
-  (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.label (gotLabel l), 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 end
@@ -285,7 +285,7 @@ theorem Fr.got_env [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 
       exact ⟨fun i hi => h.kept _ (hg.mapped hlmem i hi), hg0.2.1⟩)
       (List.pairwise_pair.mpr hap), ?_⟩
   have hm : Match (envE m0 m F A [(gotAddr l, 8)] (fun _ => 0) ret)
-      (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot l, 1, 0)]) m :=
+      (init [F + 8 + A, 8] [(.rsp, .ptr 0 8)] [] [] [(.label (gotLabel l), 1, 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.match_rsp, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes
@@ -325,7 +325,7 @@ theorem Fr.got_in [Kraken.Labels] {slots : List (Nat × Reg64)} {outs : BitVec 6
         · exact hap
         · exact hx0, List.pairwise_pair.mpr hxg⟩), ?_⟩
   have hm : Match (envE m0 m F 0 [(gotAddr l, 8), (x, n)] (fun _ => 0) ret)
-      (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.gotSlot l, 1, 0)]) m :=
+      (init [F + 8, 8, n] [(.rsp, .ptr 0 8), (rx, .ptr 2 0)] [] [] [(.label (gotLabel l), 1, 0)]) m :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
       ⟨h.match_rsp, by
         show m.regs.get64 rx = x + BitVec.ofInt 64 0

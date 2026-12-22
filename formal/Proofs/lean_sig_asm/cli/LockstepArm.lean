@@ -104,17 +104,17 @@ def storeArr (d : DataMem) (base : UInt64) (bs : ByteArray) : DataMem := Id.run 
     m := m.insert (base.toBitVec + BitVec.ofNat 64 i) bs[i]!
   return m
 
-@[instance_reducible]
-def arm4Layout (startAddr : Int64) : Layout :=
-  { start := startAddr, instrSize := fun _ => 4, instrSize_pos := fun _ => by decide }
+/-- The sizes of the flat program's directives: four bytes an instruction, as `ArmElfLayout.flatLayout`. -/
+def arm4Layout (startAddr : Int64) : Sizes :=
+  { start := startAddr, instrSize := fun _ => 4, instrSize_pos := fun _ => by decide, alignSize := fun _ => 0 }
 
 def countArmInstrs : Program → Nat
   | [] => 0
   | .instr _ :: ds => 1 + countArmInstrs ds
   | _ :: ds => countArmInstrs ds
 
-def accessInsideAny (addr : BitVec 64) (w : MemWidth) (regions : List (UInt64 × Nat)) : Bool :=
-  regions.any fun (base, len) => base.toNat ≤ addr.toNat && addr.toNat + w.bytes ≤ base.toNat + len
+def accessInsideAny (span : Std.Rco Kraken.AddressBound) (regions : List (UInt64 × Nat)) : Bool :=
+  regions.any fun (base, len) => base.toNat ≤ span.lower.val && span.upper.val ≤ base.toNat + len
 
 def handleStepEffects (es : Effects) (readRegions writeRegions : List (UInt64 × Nat)) :
     Except String MachineState :=
@@ -124,16 +124,20 @@ where
     | .done st => .ok st
     | .unimplemented msg => .error s!"unimplemented: {msg}"
     | .unaligned_sp sp => .error s!"unaligned SP: {sp}"
+    | .gp_unaligned addr w => .error s!"unaligned access {addr} width {w}"
+    | .divide_error => .error "divide error"
+    | .invalid_opcode => .error "invalid opcode"
+    | .nonmem_rmw _ addr _ _ _ => .error s!"nonmem_rmw at {addr}"
     | .nonmem_load _ addr _ _ => .error s!"nonmem_load at {addr}"
     | .nonmem_store _ addr _ _ => .error s!"nonmem_store at {addr}"
-    | .require_read_access addr w ok =>
-      if accessInsideAny addr w readRegions then go (ok ())
-      else .error s!"read access {addr} ({w.bytes} B) outside the inputs, tables and frame"
-    | .require_write_access addr w ok =>
-      if accessInsideAny addr w writeRegions then go (ok ())
-      else .error s!"write access {addr} ({w.bytes} B) outside the frame"
+    | .require_read_access span ok =>
+      if accessInsideAny span readRegions then go (ok ())
+      else .error s!"read access [{span.lower.val}, {span.upper.val}) outside the inputs, tables and frame"
+    | .require_write_access span ok =>
+      if accessInsideAny span writeRegions then go (ok ())
+      else .error s!"write access [{span.lower.val}, {span.upper.val}) outside the frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash 0))
+    | @Kraken.Effects.undefined _ _ t cont => go (cont (t.from_hash 0))
 
 def pushU64 (out : ByteArray) (v : UInt64) : ByteArray := Id.run do
   let mut o := out
@@ -165,7 +169,7 @@ def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected
     secs := secs ++ [{ vaddr := v, prog := [.label lbl, .byteArray ⟨bytes.toArray⟩], dirSizes := [], byteLen := bytes.length }]
     tables := tables ++ [(UInt64.ofNat v, lbl, bytes)]
   let sorted := sortByVaddr secs
-  let exe : Executable := Kraken.Layout.apply (arm4Layout (flatStartAddr sorted)) (flattenProg (.int64 0) sorted)
+  let exe : Executable := (arm4Layout (flatStartAddr sorted)).apply (flattenProg (.int64 0) sorted)
   let mut pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)) := {}
   let mut labelMap : Std.HashMap Kraken.Label Int64 := {}
   let mut cur := exe.startAddr
@@ -178,10 +182,10 @@ def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected
       pcMap := pcMap.insert cur pend.toList
       cur := cur + Int64.ofNat sd.size
       pend := #[]
-  let labels : Labels := { label := fun l => labelMap.getD l (-1) }
-  let slowLabels := Executable.labels exe
+  let labels : Kraken.Labels := { label? := labelMap.get? }
+  let slowLabels := Kraken.Executable.labels exe
   for l in scheme.fns.map (·.1) ++ scheme.tables.map (·.2.1) do
-    if labels.label l != slowLabels.label l then
+    if labels.label? l != slowLabels.label? l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
 
@@ -208,7 +212,7 @@ def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected
     X19 := calleeSaved 0, X20 := calleeSaved 1, X21 := calleeSaved 2, X22 := calleeSaved 3
     X23 := calleeSaved 4, X24 := calleeSaved 5, X25 := calleeSaved 6, X26 := calleeSaved 7
     X27 := calleeSaved 8, X28 := calleeSaved 9, X29 := calleeSaved 10 }
-  let entry : MachineState := ⟨{ regs := regs, dmem := d }, labels.label scheme.entry⟩
+  let entry : MachineState := ⟨{ regs := regs, dmem := d }, @Kraken.label! labels scheme.entry⟩
   let out ← IO.getStdout
   let mut st := entry
   out.write (record st)

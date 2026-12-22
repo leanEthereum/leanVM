@@ -55,7 +55,7 @@ private theorem load_local {m0 m : MachineData} {o : Nat} {w : UInt64}
     (Env.ofMachine m [(base m0 frameBytes, frameBytes)]).load 0 o 8 = w.toBitVec :=
   Sumcheck.load_word h
 
-private theorem keep_local_block {L : Labels} {m0 m m' : MachineData} {S : SState}
+private theorem keep_local_block {L : Kraken.Labels} {m0 m m' : MachineData} {S : SState}
     {a : Region} {s : TState} {c : KeccakClaimW} (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     (hm : Match (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) S m')
     {lo hi o : Nat} (hlo : lo < hi) (hhi : hi ≤ frameBytes)
@@ -79,7 +79,7 @@ private abbrev limbs (v : EW) (i : Fin 3) : UInt64 := if i.val = 0 then v.c0 els
 private abbrev elemLoad (o : Nat) (i : Fin 3) : Sym := .load 0 (o + 8 * i.val) 8
 private abbrev sumTerm (u v : Sym) : Sym := .bin .eor .W64 u v
 
-private theorem elemLoad_eval {L : Labels} {m0 m : MachineData} {o : Nat} {v : EW}
+private theorem elemLoad_eval {L : Kraken.Labels} {m0 m : MachineData} {o : Nat} {v : EW}
     (hx : EWAt m.dmem (loc m0 o) v) (i : Fin 3) :
     (elemLoad o i).eval (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) = (limbs v i).toBitVec := by
   rw [NativeRustcVm.ewAt_iff] at hx
@@ -90,7 +90,7 @@ private theorem elemLoad_eval {L : Labels} {m0 m : MachineData} {o : Nat} {v : E
   · change (Env.ofMachine m [(base m0 frameBytes, frameBytes)]).load 0 (o + 16) 8 = v.c2.toBitVec
     exact load_local (by simpa only [loc, NativeRustcVm.addr_add_add] using hx.2.2)
 
-private theorem elemWrite {L : Labels} {m0 m m' : MachineData} {S : SState}
+private theorem elemWrite {L : Kraken.Labels} {m0 m m' : MachineData} {S : SState}
     {addr : Nat} {v : EW} {e : Fin 3 → Sym}
     (hm : Match (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) S m')
     (hle : addr + 24 ≤ frameBytes)
@@ -110,7 +110,7 @@ private theorem elemWrite {L : Labels} {m0 m m' : MachineData} {S : SState}
   · have hh : WordAt m'.dmem (loc m0 (addr + 16)) v.c2 := hw' 2
     simpa only [loc, NativeRustcVm.addr_add_add] using hh
 
-private theorem sumTerm_eval {L : Labels} (env : Env) {x y : EW} {i : Fin 3} {u v : Sym}
+private theorem sumTerm_eval {L : Kraken.Labels} (env : Env) {x y : EW} {i : Fin 3} {u v : Sym}
     (hu : u.eval env = (limbs x i).toBitVec) (hv : v.eval env = (limbs y i).toBitVec) :
     (sumTerm u v).eval env = (limbs (x + y) i).toBitVec := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext, hu, hv]
@@ -129,7 +129,7 @@ private theorem CheckFrame.trans {m0 m m' m'' : MachineData}
     (h : CheckFrame m0 m m') (h' : CheckFrame m0 m' m'') : CheckFrame m0 m m'' :=
   ⟨NativeRustcVm.SameOutside.trans' h.same h'.same, fun p hp ↦ h'.kept p (h.kept p hp)⟩
 
-private theorem check_frame_block {L : Labels} {m0 m m' : MachineData} {S : SState}
+private theorem check_frame_block {L : Kraken.Labels} {m0 m m' : MachineData} {S : SState}
     {a : Region} {s : TState} {c : KeccakClaimW} (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     (hm : Match (localEnv m0 m) S m')
     (hw : (S.mem.all fun w ↦ w.r == 0 && decide (3592 ≤ w.off) && decide (w.off + w.n ≤ 3808)) = true) :
@@ -138,7 +138,7 @@ private theorem check_frame_block {L : Labels} {m0 m m' : MachineData} {S : SSta
       (Bus.same_of_writes_in hm (wf_fr h hb) (r := 0) rfl (Bus.frame_mapped h.1 bounds_frame).2
         (by decide) (by decide) hw) (fun _ hw' ↦ .inr hw'), hm.kept (wf_fr h hb)⟩
 
-private theorem check_frame_call {L : Labels} {m0 m m' : MachineData} {o : Nat}
+private theorem check_frame_call {L : Kraken.Labels} {m0 m m' : MachineData} {o : Nat}
     {a : Region} {s : TState} {c : KeccakClaimW} (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     (ho : 3592 ≤ o) (hi : o + 24 ≤ localBytes) (hk : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem
@@ -153,7 +153,7 @@ private theorem check_frame_call {L : Labels} {m0 m m' : MachineData} {o : Nat}
     exact .inr (range_sub ((ctx h).noWrap_frame (show 3592 + 216 ≤ frameBytes by decide))
       (by change o + 24 ≤ 3808 at hi; omega) hw)
 
-private theorem CheckFrame.as_call {L : Labels} {m0 m m' : MachineData}
+private theorem CheckFrame.as_call {L : Kraken.Labels} {m0 m m' : MachineData}
     {a : Region} {s : TState} {c : KeccakClaimW} (hf : CheckFrame m0 m m') (h : VerifyLayerPre a s c m0)
     (hb : Body m0 m) : SameOutside m.dmem m'.dmem
       (fun q ↦ InRange (stackBelow m ewMulStack) ewMulStack q ∨ InRange (loc m0 3592) 216 q) := by
@@ -174,7 +174,7 @@ private theorem CheckFrame.transcript {H : Host} {m0 m m' : MachineData}
     (hb : Body m0 m) (ht : TStateAt m.dmem (tA m0) a s') : TStateAt m'.dmem (tA m0) a s' :=
   keep_ts_local h hb (by decide) (by decide) hf.kept (hf.as_call h hb) ht
 
-private theorem CheckFrame.scratch {L : Labels} {m0 m m' : MachineData} {o : Nat} {bs : List UInt8}
+private theorem CheckFrame.scratch {L : Kraken.Labels} {m0 m m' : MachineData} {o : Nat} {bs : List UInt8}
     {a : Region} {s : TState} {c : KeccakClaimW} (hf : CheckFrame m0 m m') (h : VerifyLayerPre a s c m0)
     (hb : Body m0 m) (ho : o + bs.length ≤ scratchBytes)
     (hbs : NativeRustcVm.BytesAt m.dmem (off (sA m0) o) bs) :
@@ -238,7 +238,7 @@ private theorem evalsAt.keep {m m' : MachineData} {v w : EW} (he : evalsAt m v w
   ⟨fun i ↦ (h _ (by fin_cases i <;> rfl)).trans (he.1 i),
    fun i ↦ (h _ (by fin_cases i <;> rfl)).trans (he.2 i)⟩
 
-private theorem keep_regs {L : Labels} {m0 m m' : MachineData} {S : SState} {r : XReg}
+private theorem keep_regs {L : Kraken.Labels} {m0 m m' : MachineData} {S : SState} {r : XReg}
     (hm : Match (localEnv m0 m) S m') (hr : S.reg r = some (.reg r)) :
     m'.regs.getXReg r = m.regs.getXReg r := Bus.Gkr.reg_of hm hr
 

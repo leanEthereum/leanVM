@@ -45,7 +45,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hmz : Match ez entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       rw [Nat.zero_add]
       change m0.dmem.get? (gotAddr "memset" + BitVec.ofNat 64 i) = _

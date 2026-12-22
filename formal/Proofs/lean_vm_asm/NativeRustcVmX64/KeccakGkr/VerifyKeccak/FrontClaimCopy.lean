@@ -179,7 +179,7 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
   have hm : Match E memcpyS d := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.fr.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       have g : CallGeometry (s := s) m d a inst values 0 bodyOff := geom hpre h.frame (by decide) (by decide)
       simpa [E, Sym.eval, Env.base, frameEnv, off] using (g.got [] (by simp)).byte (by simp : "memcpy" ∈ _) hi

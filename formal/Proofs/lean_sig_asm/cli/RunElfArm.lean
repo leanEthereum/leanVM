@@ -154,11 +154,9 @@ def storeZeroRange (d : DataMem) (base : BitVec 64) (n : Nat) : DataMem := Id.ru
     m := m.insert (base + BitVec.ofNat 64 i) 0
   return m
 
-@[instance_reducible]
-def arm4Layout (startAddr : Int64) : Layout :=
-  { start := startAddr
-    instrSize := fun _ => 4
-    instrSize_pos := fun _ => by decide }
+/-- The sizes of the flat program's directives: four bytes an instruction, as `ArmElfLayout.flatLayout`. -/
+def arm4Layout (startAddr : Int64) : Sizes :=
+  { start := startAddr, instrSize := fun _ => 4, instrSize_pos := fun _ => by decide, alignSize := fun _ => 0 }
 
 def countArmInstrs : Program → Nat
   | [] => 0
@@ -174,11 +172,8 @@ def mnemonicOf (d : Directive) : Option String :=
     some tok
   | _ => none
 
-def accessInsideAny (addr : BitVec 64) (w : MemWidth) (regions : List (UInt64 × Nat)) : Bool :=
-  let start := addr.toNat
-  let stop := start + w.bytes
-  regions.any fun (base, len) =>
-    base.toNat ≤ start && stop ≤ base.toNat + len
+def accessInsideAny (span : Std.Rco Kraken.AddressBound) (regions : List (UInt64 × Nat)) : Bool :=
+  regions.any fun (base, len) => base.toNat ≤ span.lower.val && span.upper.val ≤ base.toNat + len
 
 def fmtHex (x : UInt64) : String :=
   "0x" ++ String.ofList (Nat.toDigits 16 x.toNat)
@@ -219,20 +214,24 @@ where
     | .done st => .ok st
     | .unimplemented msg => .error s!"unimplemented: {msg}"
     | .unaligned_sp sp => .error s!"unaligned SP: {sp}"
+    | .gp_unaligned addr w => .error s!"unaligned access {addr} width {w}"
+    | .divide_error => .error "divide error"
+    | .invalid_opcode => .error "invalid opcode"
+    | .nonmem_rmw _ addr _ _ _ => .error s!"nonmem_rmw at {addr}"
     | .nonmem_load _ addr _ _ => .error s!"nonmem_load at {fmtHex (UInt64.ofBitVec addr)}"
     | .nonmem_store _ addr _ _ => .error s!"nonmem_store at {fmtHex (UInt64.ofBitVec addr)}"
-    | .require_read_access addr w ok =>
-      if accessInsideAny addr w readRegions then go (ok ())
-      else .error s!"read access {fmtHex (UInt64.ofBitVec addr)} ({w.bytes} B) outside allowedRegions"
-    | .require_write_access addr w ok =>
-      if accessInsideAny addr w writeRegions then go (ok ())
-      else .error s!"write access {fmtHex (UInt64.ofBitVec addr)} ({w.bytes} B) outside stack frame"
+    | .require_read_access span ok =>
+      if accessInsideAny span readRegions then go (ok ())
+      else .error s!"read access [{span.lower.val}, {span.upper.val}) outside allowedRegions"
+    | .require_write_access span ok =>
+      if accessInsideAny span writeRegions then go (ok ())
+      else .error s!"write access [{span.lower.val}, {span.upper.val}) outside stack frame"
     | .require_exec_access _ ok => go (ok ())
-    | @Kraken.Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
+    | @Kraken.Effects.undefined _ _ t cont => go (cont (t.from_hash undefSeed))
 
 def runOne (scheme : Scheme) (exe : Executable)
     (pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)))
-    (labels : Labels) (tables : List (UInt64 × List UInt8))
+    (labels : Kraken.Labels) (tables : List (UInt64 × List UInt8))
     (pkBytes msgBytes sigBytes : Array UInt8) (expected : Bool)
     (verifiedPcs : Std.HashSet Int64) (seenOps : Std.HashSet String) :
     IO (Except String (Nat × Std.HashSet Int64 × Std.HashSet String)) := do
@@ -266,7 +265,7 @@ def runOne (scheme : Scheme) (exe : Executable)
     X25 := 0x2525252525252525, X26 := 0x2626262626262626, X27 := 0x2727272727272727,
     X28 := 0x2828282828282828, X29 := 0x2929292929292929
   }
-  let entryPc := labels.label scheme.entry
+  let entryPc := @Kraken.label! labels scheme.entry
   let mut state : MachineState := ⟨{ regs := entryRegs, dmem := dmem }, entryPc⟩
   let mut vPcs := verifiedPcs
   let mut sOps := seenOps
@@ -329,12 +328,12 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
     tables := tables ++ [(vaddr, bytes)]
   let sorted := sortByVaddr rawSecs
   let flatProg := flattenProg (.int64 0) sorted
-  let exe : Executable := Kraken.Layout.apply (arm4Layout (flatStartAddr sorted)) flatProg
+  let exe : Executable := (arm4Layout (flatStartAddr sorted)).apply flatProg
   let (pcMap, labelMap, staticOps) := buildPcTable exe
-  let labels : Labels := { label := fun l => labelMap.getD l (-1) }
-  let slowLabels := Executable.labels exe
+  let labels : Kraken.Labels := { label? := labelMap.get? }
+  let slowLabels := Kraken.Executable.labels exe
   for l in scheme.fns.map (·.1) ++ scheme.tables.map (·.2.1) do
-    if labels.label l != slowLabels.label l then
+    if labels.label? l != slowLabels.label? l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
 

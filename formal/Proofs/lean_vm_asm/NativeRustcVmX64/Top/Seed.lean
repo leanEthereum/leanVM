@@ -187,7 +187,7 @@ theorem seed_spec (hp : Placed code k)
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
         ⟨match_rsp, known_ptr (i := 1) rfl rfl, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using hgot.byte (by simp : "memset" ∈ _) hi
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 (fun _ _ ↦ rfl)

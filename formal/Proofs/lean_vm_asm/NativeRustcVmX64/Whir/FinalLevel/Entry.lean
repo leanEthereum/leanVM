@@ -88,7 +88,7 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
   have hm : Match E entryS m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rspA, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [E, argEnv, Sym.eval, Env.base] using c.got.byte (by simp : "memset" ∈ _) hi
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) runPro hwf

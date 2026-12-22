@@ -554,7 +554,8 @@ theorem start_level (hp : Placed code k)
     fun z hz hpz ↦ ?_
   rw [x7] at hpz
   simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hpz
-  refine exec_at (S' := (counted i).1) (x := (counted i).2) hb8 h8 he2 (by rw [x8]; nofun)
+  refine exec_at (S' := (counted i).1) (x := (counted i).2) hb8
+    (h8.trans (congrArg some Prod.mk.eta.symm)) he2 (by rw [x8]; nofun)
     (by rw [hpz, Nat.add_assoc, b7_next]) hz fun t hm3 hp3 ↦ ?_
   rw [x8] at hp3
   simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hp3

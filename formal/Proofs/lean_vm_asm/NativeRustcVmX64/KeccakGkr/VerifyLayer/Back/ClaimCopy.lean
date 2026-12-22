@@ -49,7 +49,7 @@ theorem claim_copy (hp : Placed code k) (h : VerifyLayerPre a s c m)
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨live.body.rsp, trivial⟩ trivial trivial
         ⟨by change E.load 0 128 8 = cA m + BitVec.ofInt 64 0; rw [hC]; simp,
-          by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+          by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi'
       have hB := ((live.body.got_bytes h (fun _ h ↦ h) "memcpy" (by simp) i hi').trans
         (hgot.byte (by simp) hi'))

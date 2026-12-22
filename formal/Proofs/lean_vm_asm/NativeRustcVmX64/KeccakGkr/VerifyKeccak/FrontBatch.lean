@@ -184,7 +184,7 @@ theorem prepare_batch (hp : Placed code k) (hpre : VerifyKeccakPre a s inst valu
   have hm : Match E memsetS d := by
     apply Match.withKnownBytes
     · refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial ?_
-      refine ⟨?_, ?_, by simp [rs, Sym.eval, Env.base, gotAddr], trivial⟩
+      refine ⟨?_, ?_, by simp [rs, Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
       · change off (frontBase m) 3816 = rspOf m + 8#64 + 0#64
         rw [BitVec.add_zero]
         exact frame_add (m0 := m) 3808 8

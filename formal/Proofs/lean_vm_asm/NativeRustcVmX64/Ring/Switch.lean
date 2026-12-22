@@ -414,7 +414,7 @@ theorem ringSwitch_spec (hp : Placed code k)
   have hm₀ : Match E₀ entryS m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [E₀, Sym.eval, Env.base, frameEnv] using h.got.byte (by simp : "memset" ∈ _) hi
   rw [hp.label NativeRustcVmX64.Vm.RingSwitch.entry_at]

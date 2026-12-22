@@ -90,7 +90,7 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   have hm : Match env entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [env, Sym.eval, Env.base, frameEnv] using
         g.got.byte (by simp : "memset" ∈ ["memcpy", "memset"]) hi

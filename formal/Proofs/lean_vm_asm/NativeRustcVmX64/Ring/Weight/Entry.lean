@@ -38,7 +38,7 @@ private theorem entry_match (h : RingWeightPre m) (ret : BitVec 64) :
     exact ⟨hg.mapped (by simp), (hg.1 "memset" (by simp)).2.1⟩
   · apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using hg.byte (by simp : "memset" ∈ _) hi
 
