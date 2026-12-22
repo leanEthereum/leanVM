@@ -44,16 +44,13 @@ def v (j : Nat) : Sym := .var j
 R13. -/
 def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut2 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born
+  cut3 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born
 
-/-- `IN_TASK`'s address at 72, as `E` leaves it (ghost 40 plus its `@DTPOFF`). -/
-def wTask : Write := ⟨8, 72, 8, .bin .add .W64 (v 40) (.label E.dtp)⟩
-
-/-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, `IN_TASK`'s
-address, the layers' `Vec`s' copy. -/
+/-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, the layers'
+`Vec`s' copy (`IN_TASK`'s address is `cut3`'s). -/
 def wLoop : List Write :=
   [⟨8, 64, 8, v 3⟩, ⟨8, 600, 8, .bin .add .W64 (v 3) (.lit 8)⟩,
-    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩, wTask] ++ wCp
+    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ wCp
 
 /-- In the binary layer: the point's cap and pointer, the layer below. -/
 def wBin : List Write := wLoop ++ [⟨8, 80, 8, v 150⟩, ⟨8, 32, 8, v 151⟩]
@@ -175,7 +172,7 @@ open BIN in
 /-- **`BIN`'s entry** (`.LBB384_176`, directive 1401), `LH`'s exit: RDX `ps`. -/
 def bin : Cut2 :=
   cutB 1401 [(.rdx, v 3)] ([⟨8, 64, 8, v 3⟩, ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩,
-    ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩, wTask] ++ R.wCp) (rs := R.psR) (al := R.psA)
+    ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ R.wCp) (rs := R.psR) (al := R.psA)
 
 /-- **The layers' loop's head** (`.LBB384_177`, directive 1435), `CH`'s exit. -/
 def lp : Cut2 := BIN.lpC

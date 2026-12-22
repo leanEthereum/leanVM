@@ -42,7 +42,7 @@ end
 
 /-- `f` is a standard cut. -/
 theorem f_std : Std f :=
-  ⟨⟨[], (List.append_nil _).symm⟩, rfl, ⟨[], rfl⟩, ⟨[], (List.append_nil _).symm⟩, rfl⟩
+  ⟨⟨[], (List.append_nil _).symm⟩, rfl, ⟨[], rfl⟩, ⟨[], (List.append_nil _).symm⟩, ⟨[], rfl⟩⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -175,7 +175,7 @@ theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
     rw [show (420 + (0 : Fin 3).val) = 420 from rfl, e, hz] at hlen
     exact List.length_eq_zero_iff.mp (by rw [← hlen]; rfl)
   refine ⟨_, (pstep hpre hS f_std cut2_std hA' hm hpc okFJ0 (by decide)
-    (fun q hq => by simp only [List.mem_singleton] at hq; subst hq; exact .inl rfl)
+    (fun q hq => by simp only [show f.dirty.tail = [] from rfl, List.nil_append, List.mem_singleton] at hq; subst hq; exact .inl rfl)
     (fresh2_none (by show (baseRs ++ constRs ++ []).length ≤ 24; rw [List.append_nil, baseRs_constRs_length]))
     (fun q hq => by simp [cut2] at hq)
     (fun q hq => absurd hq (by
@@ -299,7 +299,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     ⟨callee_rtPre hpre hSr hpf.base.loc hr hk0 hrt1, hm.df.trans hpf.base.df⟩
     (σ := σL ++ [(26, dS)]) (res := [(.rax, 28)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
     okFPm0 (by decide) (by decide)
-    (fun q hq => by simp only [List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
+    (fun q hq => by simp only [show f.dirty.tail = [] from rfl, List.nil_append, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
                     rcases hq with rfl | rfl <;> exact .inl rfl)
     (Rc := RtFoot σ0 Sr st1.data) (Q' := PPm rt σ0 m0 a 0) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
