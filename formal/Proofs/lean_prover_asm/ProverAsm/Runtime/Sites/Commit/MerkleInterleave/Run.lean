@@ -312,17 +312,42 @@ theorem Run.restart {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
 /-- The state a dispatch starts from: a run with no step taken yet. -/
 def Pre (x : Conf) : Prop := ∃ B0 φ, cx.Run x B0 (fun _ ↦ 0) B0 φ
 
-/-- **Any two orders of the same steps end with the same builder**, from a dispatch's start, when
-each task takes no step or at least `129`. -/
-theorem runLabels_perm {x : Conf} (hx : cx.Pre x) {ℓ ℓ' : List Nat} (hp : ℓ.Perm ℓ')
-    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : (cx.runLabels ℓ x).1 = (cx.runLabels ℓ' x).1 := by
+/-- **Without holders, each task's place is fixed by the blocks begun**: done once begun or past
+the blocks, else at its first step. -/
+theorem Run.pcs_eq {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hq : Quiescent φ) (t : Nat) :
+    x.2 t = if B t = true ∨ cx.G0 ≤ t then .done else .start (t * 2 ^ cx.sh.b) (cx.rows t) := by
+  by_cases hB : B t = true
+  · rw [ite_eq_left (.inl hB)]
+    rcases hR.inv.done t rfl hB with ⟨s, g, hh⟩ | hd
+    · exact absurd hh (hq s g t)
+    · exact hd
+  · by_cases hl : cx.G0 ≤ t
+    · rw [ite_eq_left (.inr hl)]; exact hR.outside t hl
+    · rw [ite_eq_right (fun h ↦ h.elim hB hl)]
+      exact hR.fresh t (by omega) (by simpa using hB)
+
+/-- **Any two orders of the same steps end in the same configuration**, builder and places, from a
+dispatch's start, when each task takes no step or at least `129`. -/
+theorem runLabels_perm_conf {x : Conf} (hx : cx.Pre x) {ℓ ℓ' : List Nat} (hp : ℓ.Perm ℓ')
+    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : cx.runLabels ℓ x = cx.runLabels ℓ' x := by
   obtain ⟨B0, φ0, hR⟩ := hx
   obtain ⟨B1, φ1, h1⟩ := Run.steps ℓ hR
   obtain ⟨B2, φ2, h2⟩ := Run.steps ℓ' hR
   have e : (fun t ↦ 0 + ℓ'.count t) = fun t ↦ 0 + ℓ.count t := by
     funext t; rw [hp.count_eq]
   rw [e] at h2
-  exact h1.builder_unique h2 (fun t ↦ by simpa using hc t)
+  have hC : ∀ t, 0 + ℓ.count t = 0 ∨ 129 ≤ 0 + ℓ.count t := fun t ↦ by simpa using hc t
+  have hB : B1 = B2 := funext fun t ↦ (h1.bdef t).trans (h2.bdef t).symm
+  subst hB
+  refine Prod.ext (h1.builder_unique h2 hC) (funext fun t ↦ ?_)
+  rw [h1.pcs_eq (h1.quiescent hC), h2.pcs_eq (h2.quiescent hC)]
+
+/-- **Any two orders of the same steps end with the same builder**, from a dispatch's start, when
+each task takes no step or at least `129`. -/
+theorem runLabels_perm {x : Conf} (hx : cx.Pre x) {ℓ ℓ' : List Nat} (hp : ℓ.Perm ℓ')
+    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : (cx.runLabels ℓ x).1 = (cx.runLabels ℓ' x).1 :=
+  congrArg Prod.fst (runLabels_perm_conf hx hp hc)
 
 /-- A dispatch's end, without holders, is the next dispatch's start. -/
 theorem Pre.runLabels {x : Conf} (hx : cx.Pre x) (ℓ : List Nat)
