@@ -14,7 +14,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 
 The walk from `cX` (`wX`): the flag swapped to `1`, a panic if it was set (`wXP303`), else to `cS`. The walk
 from `cS` (`wS`): an uncut tree hashes the rows into the tree (`LeafHasher::hash`, to `cU`); a cut tree
-divides the rows' bytes by the chunk's, 64-bit (`wD116`, to `c28`) or 32-bit (its state at `c28` itself).
+divides the rows' bytes by the chunk's, 64-bit (`wD116`, to `c28`) or 32-bit (its state at `c28` itself), or
+panics on a zero chunk (`wSP313`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -30,6 +31,7 @@ sym_walk wX := run code (jumpTable code) cuts cX.i cX.S
 sym_walk wXP303 := run code (jumpTable code) cuts 303 wX.S0
 sym_walk wS := run code (jumpTable code) cuts cS.i cS.S
 sym_walk wD116 := run code (jumpTable code) cuts 117 (afterDiv wS.S3)
+sym_walk wSP313 := run code (jumpTable code) cuts 313 wS.S1
 
 theorem wX_noRet : stFree none wX.S0 = true := by decide +kernel
 
@@ -52,6 +54,30 @@ theorem wS_call_regs : wS.S0.reg .rdi = some (.ptr 1 0) ∧ wS.S0.reg .rsi = som
 theorem eU_ww : writesWithin wS.S0 limF = true := by decide +kernel
 theorem eU_ok : callOk2 [] [] [] cS cU 3 wS.S0 limF [] [] = true := by decide +kernel
 theorem eU_cov : (cS.dirty ++ limF ++ []).all (covered [] (exOf [] []) cS cU) = true := by decide +kernel
+
+/-- The panic of a zero chunk does not read the return address. -/
+theorem wS_noRet : stFree none wS.S1 = true := by decide +kernel
+
+/-- The divisions of the rows' bytes by the chunk's: RAX the rows' bytes (32-bit or 64-bit), RDX zero, R13 the
+chunk's bytes (the row's bytes times the chunk). -/
+theorem wS_div_regs : wS.S2.reg .rax = some (.un .trunc .W32 (.var 21)) ∧ wS.S2.reg .rdx = some (.lit 0) ∧
+    wS.S3.reg .rax = some (.var 21) ∧ wS.S3.reg .rdx = some (.lit 0) ∧
+    wS.S2.reg .r13 = some (.bin .mul .W64 (.load 1 8 8) (.var 23)) ∧
+    wS.S3.reg .r13 = some (.bin .mul .W64 (.load 1 8 8) (.var 23)) := by decide +kernel
+theorem code155 : code[155]? = some (divDir .W32 .r13) := by decide +kernel
+theorem code116 : code[116]? = some (divDir .W64 .r13) := by decide +kernel
+theorem cS_free40 : stFree (some 40) cS.S = true := by decide +kernel
+theorem cS_free41 : stFree (some 41) cS.S = true := by decide +kernel
+
+/-- The ghosts at `c28`: the cut's low six bits (30), the chunk's bytes (31), the cut (32). -/
+def σ28 : List (Nat × Sym) :=
+  [(30, .bin .and .W32 (.un .trunc .W32 (.load 1 320 8)) (.lit 63)), (31, .bin .mul .W64 (.load 1 8 8) (.var 23)),
+    (32, .load 1 320 8)]
+theorem e155_ok : edgeOkF 18 σ28 cS c28 3 (afterDiv wS.S2) limF = true := by decide +kernel
+theorem e155_ww : writesWithin (afterDiv wS.S2) limF = true := by decide +kernel
+theorem e116_ok : edgeOkF 18 σ28 cS c28 3 wD116.S0 limF = true := by decide +kernel
+theorem e116_ww : writesWithin wD116.S0 limF = true := by decide +kernel
+theorem e28_cov : (cS.dirty ++ limF).all (covered σ28 [] cS c28) = true := by decide +kernel
 
 end
 
