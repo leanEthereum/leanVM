@@ -113,10 +113,12 @@ def cO : Cut2 where
 def c13 : Cut2 := { cO with i := 83 }
 
 /-- The swap of the block's flag (region 3, ghost 29, at RAX + RDI: the flags' buffer, ghost 26, and the
-block's index, 27); CL `1` (ghost 28). -/
+block's index, 27); CL `1` (ghost 28). The flag is born: a byte of the builder's flags' buffer, outer memory,
+or of the one `OnceLock::initialize` allocated. -/
 def cX : Cut2 where
   i := 96
   rs := rs3 ++ [(29, 1)]
+  born := [3]
   regs := [(.rsp, .ptr 0 8), (.r9, .ptr 1 0), (.rax, .var 26), (.rdi, .var 27), (.rcx, .var 28),
     (.r8, .var 4), (.rbx, .var 24), (.r14, .var 25), (.r13, .var 3), (.r12, .var 21), (.rbp, .var 20)]
   words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]

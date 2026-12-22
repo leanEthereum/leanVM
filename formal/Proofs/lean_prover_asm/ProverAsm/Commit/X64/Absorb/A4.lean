@@ -37,9 +37,9 @@ def P8 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop
 theorem P4_setG {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop} {st : Builder}
     {xs : List K} {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {x : BitVec 64} (hj : 22 < j)
     (h : P4 rt σ0 m0 X st xs g d) : P4 rt σ0 m0 X st xs (setG g j x) d := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨h1, h2, by rw [setG_ne (by omega)]; exact h3, by rw [setG_ne (by omega)]; exact h4,
-    by rw [setG_ne (by omega)]; exact h5⟩
+    by rw [setG_ne (by omega)]; exact h5, h6⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
@@ -55,7 +55,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       s0 := by
   have hrt := apre_rt h
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
-  obtain ⟨hdf, hσ, h22, h21, h20⟩ := hA0.p
+  obtain ⟨hdf, hσ, h22, h21, h20, hxk⟩ := hA0.p
   have hL := apre_lenB h
   have hb0 : 0 < st.leaves.rowBytes := (apre_leaf h).1
   have hcut8 : st.cut ≤ 8 := (apre_flags h).1
@@ -130,7 +130,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       rw [min256_toNat, e20]
     have g20 : gOf σ8 (c4.envAt k g1 s0.data) 20 = g 20 := e20
     refine ⟨⟨(df_leaf (st := s0) hm).trans hdf, rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) hσ,
-      ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+      ?_, ?_, ?_, xa_leaf h hS hA rfl hm hw hxk⟩, ?_, ?_, ?_⟩
     · show (g1 22).toNat = _; rw [e22]; exact h22
     · show (g1 21).toNat = _; rw [e21]; exact h21
     · rw [g20]; exact h20

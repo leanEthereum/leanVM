@@ -25,11 +25,17 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- At `c4`: the rows' count `n` (ghost 20), their bytes (21), the row's (22). -/
+/-- At `c4`: the rows' count `n` (ghost 20), their bytes (21), the row's (22); the outer memory's part
+`X` (the builder's buffers) as at the entry. -/
 def P4 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 X σ0 d ∧ (g 22).toNat = st.leaves.rowBytes ∧
-    (g 21).toNat = 8 * xs.length ∧ (g 20).toNat = 8 * xs.length / st.leaves.rowBytes
+    (g 21).toNat = 8 * xs.length ∧ (g 20).toNat = 8 * xs.length / st.leaves.rowBytes ∧
+    ∀ a, X a → d.dmem.get? a = m0.dmem.get? a
+
+theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) :
+    scratchRet m S a := by
+  unfold scratch at h; unfold scratchRet InRange at *; omega
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
@@ -136,6 +142,16 @@ theorem ag1_low {a b j : Nat} (hj : j < 18) : ag1 m0 a b j = ag0 m0 j := by
   unfold ag1
   rw [setG_ne (by omega), setG_ne (by omega)]
 
+/-- **The builder's buffers across a leaf** that writes only the frame below its return address. -/
+theorem xa_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState} {Sy : SState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs[0]? = some (17, fsz + 8))
+    (hm : Match (c.envAt k g s.data) Sy s'.data) (hw : writesWithin Sy limF = true)
+    (hx : ∀ a, Xa m0 st np up ups fp a → s.data.dmem.get? a = m0.dmem.get? a) :
+    ∀ a, Xa m0 st np up ups fp a → s'.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
+  (hm.sameOutside_within hA.wf hw a fun hl => xa_off h ha (scratchRet_of_scratch
+    (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
+
 /-- **From the entry to `c4`**, or a panic. -/
 theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
@@ -197,7 +213,7 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
         (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0)) s.data :=
     fun hm hw h22 h21 h20 => ⟨(df_leaf (st := ⟨m0, Host.addrOf k⟩) hm).trans (apre_df h),
       rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) ⟨hrt.2.1, hrt.2.2.1, fun a h => .inl h⟩,
-      h22, h21, h20⟩
+      h22, h21, h20, xa_leaf h hS hA rfl hm hw fun _ _ => rfl⟩
   have g22 : ∀ σ : List (Nat × Sym), sv σ 22 = .load 1 8 8 →
       (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 22).toNat =
         st.leaves.rowBytes := fun σ hσ => by

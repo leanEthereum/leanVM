@@ -42,21 +42,23 @@ def Block (st : Builder) (first : Nat) (g : Nat → BitVec 64) : Prop :=
     first + (g 20).toNat ≤ st.numLeaves ∧ (g 24).toNat = st.numLeaves >>> (g 25).toNat
 
 /-- The runtime at `σ`, which keeps what was live and owns only what it owned or what was not data memory
-at the entry; the builder's `OnceLock` holding the flags `fp'`: if there were none, `g 24` clear flags in a
-fresh heap block, else `fp`'s. -/
-def OnceAt (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (fp : Option (BitVec 64 × Nat))
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
+memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
+byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
+def OnceAt (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
+    (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ KeepsLive σ0 σ ∧
-    OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧
-    (fp = none → fp'.2 = (g 24).toNat ∧ (∀ i < fp'.2, d.dmem.get? (off fp'.1 i) = some 0) ∧
-      Fresh S σ0 σ m0 d fp'.1 fp'.2) ∧
+    OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧ NoWrap fp'.1 fp'.2 ∧
+    (∀ i < fp'.2, (σ0.own (off fp'.1 i) ∨ Unm m0 (off fp'.1 i) ∨ X (off fp'.1 i)) ∧ ¬σ.own (off fp'.1 i) ∧
+      ¬scratchRet m0 S (off fp'.1 i) ∧ d.dmem.get? (off fp'.1 i) = some (if done i then 1 else 0)) ∧
+    (fp = none → fp'.2 = (g 24).toNat ∧ Fresh S σ0 σ m0 d fp'.1 fp'.2) ∧
     ∀ f, fp = some f → fp' = f
 
 /-- At `cO` and `c13`: the shape, the block, the flags. -/
-def PO (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : Builder)
-    (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (g : Nat → BitVec 64) (d : MachineData) :
-    Prop :=
-  d.df = false ∧ Shape st xs g ∧ Block st first g ∧ OnceAt rt S σ0 m0 fp g d
+def PO (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+    (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  d.df = false ∧ Shape st xs g ∧ Block st first g ∧ OnceAt rt S σ0 m0 X fp done g d
 
 /-- `σO` keeps ghosts 20 to 23. -/
 theorem gO_low [Kraken.Labels] {E : Env} {j : Nat} (h20 : 20 ≤ j) (h23 : j ≤ 23) : gOf σO E j = E.vars j := by
@@ -73,6 +75,37 @@ theorem Shape.of_eq {st : Builder} {xs : List K} {g g' : Nat → BitVec 64} (h :
   have e23 := he 23 (by decide) (by decide)
   refine ⟨by rw [e22]; exact h22, by rw [e21]; exact h21, by rw [e20]; exact h20, by rw [e23, e20]; exact h23,
     by rw [e20]; exact hmul, by rw [e20, e23]; exact hcut⟩
+
+/-- The block survives an edge that keeps ghosts 20, 24 and 25. -/
+theorem Block.of_eq {st : Builder} {first : Nat} {g g' : Nat → BitVec 64} (h : Block st first g)
+    (e20 : g' 20 = g 20) (e24 : g' 24 = g 24) (e25 : g' 25 = g 25) : Block st first g' := by
+  unfold Block; rw [e20, e24, e25]; exact h
+
+/-- The `OnceLock`'s flags in memory that agrees on its 24 bytes and keeps what was data memory. -/
+theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : OnceLockAt d q (some (f, n)))
+    (he : ∀ i < 24, d'.get? (q + BitVec.ofNat 64 i) = d.get? (q + BitVec.ofNat 64 i)) (hk : Kept d d') :
+    OnceLockAt d' q (some (f, n)) := by
+  obtain ⟨w, u0, u8, hm⟩ := h
+  refine ⟨WordAt.of_agree w fun i hi => ?_, ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u0 fun i hi => he i (by omega),
+    ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u8 fun i hi => ?_, fun i hi => hk _ (hm i hi)⟩
+  · simp only [off]; rw [addr_add]; exact he _ (by omega)
+  · simp only [off]; rw [addr_add]; exact he _ (by omega)
+
+/-- **The flags across a change of memory** off the stack, keeping what was data memory, with the
+`OnceLock`'s bytes off the stack. -/
+theorem OnceAt.of_same {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+    {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d)
+    (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem)
+    (hp : ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i)) (h24 : g' 24 = g 24) :
+    OnceAt rt S σ0 m0 X fp done g' d' := by
+  obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
+  refine ⟨σ, (f, n), hσ.frame hs fun a ha => hσ.not_stack hrt (fun _ h => h.elim) ha, hkl,
+    onceLockAt_of_agree hol (fun i hi => hs _ (hp i hi)) hk, hnw, fun i hi => ?_, fun h0 => ?_, hsome⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := hfl i hi
+    exact ⟨h1, h2, h3, (hs _ h3).trans h4⟩
+  · obtain ⟨hc, hfr⟩ := hnone h0
+    exact ⟨by rw [h24]; exact hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
 
 /-- A 64-bit logical right shift by a count below 64. -/
 theorem shr_toNat (x c : BitVec 64) (hc : c.toNat < 64) :
@@ -141,12 +174,12 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 st fp first xs) g' s ∨
-        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 st fp first xs) g' s) s0 := by
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s ∨
+        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
-  obtain ⟨⟨hdf, hσ, h22, h21, h20⟩, h23, hmul, hcut⟩ := hA.p
+  obtain ⟨⟨hdf, hσ, h22, h21, h20, hxk⟩, h23, hmul, hcut⟩ := hA.p
   have hshape : Shape st xs g := ⟨h22, h21, h20, h23, hmul, hcut⟩
   have hL := apre_lenB h
   have hb0 : 0 < st.leaves.rowBytes := (apre_leaf h).1
@@ -260,7 +293,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       exact ⟨(1, 288, 312), List.mem_singleton_self _, _, _, hb1, by dsimp only; omega, by dsimp only; omega⟩
     refine Eventually.mono (At2.callS hA hm hpc (honce σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none) hPre
       rfl (σ := σO) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [(1, 288, 312)]) (cp := [])
-      (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 st none first xs)
+      (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
     rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -⟩
@@ -291,17 +324,20 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     · -- after the call
       have hg : ∀ j, gC σO [] [] (c8.envAt k g s0.data) s2.data j = (sv σO j).eval (c8.envAt k g s0.data) :=
         fun _ => rfl
+      obtain ⟨h2, hclear, hfr⟩ := hfresh rfl
+      have hfe := fresh_entry hrt hk0 hfr
+      rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, σ', fp', ⟨hpost.2.1, hpost.2.2.1, fun a ha => ?_⟩, hkl,
-        by rw [← hrdi]; exact hol, fun _ => ?_, (fun f hf => by cases hf)⟩
+        by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩
       · rcases hpost.2.2.2.2 a ha with h' | h' | h'
         · exact .inl h'
         · exact .inr (.inl (unm_of_kept hk0 h'))
         · exact absurd ha (hno a h')
-      · obtain ⟨h2, hclear, hfr⟩ := hfresh rfl
-        refine ⟨h2, fun i hi => hclear i (by rw [← h2]; exact hi), ?_⟩
-        rw [h2]
-        exact fresh_entry hrt hk0 hfr
+      · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
+        refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
+        rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2.1 i]
+        rfl
   · -- the `Once` word `0`: the flags `fp`, to `c13`
     obtain ⟨f, nf, rfl⟩ : ∃ f nf, fp = some (f, nf) := by
       rcases fp with _ | ⟨f, nf⟩
@@ -311,6 +347,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         revert this; decide
       · exact ⟨f, nf, rfl⟩
     obtain ⟨w0, u288, u296, hmapf⟩ := hlast
+    obtain ⟨hoff, hown⟩ := aRs_off h (r := (f, nf)) (by simp [aRs, builderRegions])
     have hk : Kept m0.dmem s.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hpl : ∀ i < 328, s.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
         m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
@@ -325,12 +362,20 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       · show UsizeAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 8) nf
         rw [addr_add]
         exact ProverAsm.Bus.X64.Coarsen.UsizeAt.of_eq u296 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
-    exact .done _ (.inr ⟨_, .inr (hA.nextF (B := c13) hm hpc (k0 := 18) (σ := σO) (p := 3) (lim := limF)
+    refine .done _ (.inr ⟨_, .inr (hA.nextF (B := c13) hm hpc (k0 := 18) (σ := σO) (p := 3) (lim := limF)
       e13_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, fun a ha => .inl ha⟩,
-        fun _ h => h, hol, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩)⟩)
+        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩)⟩)
+    have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
+      ⟨(f, nf), by simp [builderRegions], by
+        unfold InRange; rw [show off f i - f = BitVec.ofNat 64 i by simp [off]]
+        rw [BitVec.toNat_ofNat]; omega⟩
+    obtain ⟨-, b, -, -, hv, -⟩ := apre_flags h
+    refine ⟨.inr (.inr hXf), hown i hi, xa_off h hXf, ?_⟩
+    rw [xa_leaf h hS hA rfl hm e13_ww hxk _ hXf]
+    exact hv i hi
 
 end
 
