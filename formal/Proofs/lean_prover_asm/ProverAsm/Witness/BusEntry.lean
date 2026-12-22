@@ -45,7 +45,7 @@ def labelTab : List (Label × Int64) :=
     (Keccak.rcLabel, 0x3900),
     (".LCPI384_0", 0x80000), (".LCPI384_1", 0x80040), (".LCPI384_2", 0x80080), (".LCPI384_3", 0x800C0),
     (".LCPI384_4", 0x80100), (".LCPI384_5", 0x80140), (".LCPI384_6", 0x80180), (".LCPI384_7", 0x801C0),
-    (".LCPI384_8", 0x80200), (oneLabel, 0x82000),
+    (".LCPI384_8", 0x80200), (oneLabel, 0x82000), (".Lanon.fa7bb112913a791c48da4d7d7df50f96.153", 0x82040),
     (".LCPI308_0", 0x83000), (".LCPI311_0", 0x83040), (".LCPI394_0", 0x83080), (".LCPI396_0", 0x830C0),
     (".LCPI398_0", 0x83100), (".LCPI398_1", 0x83140), (".LCPI398_2", 0x83180), (".LCPI398_3", 0x831C0),
     (".LCPI400_0", 0x83200), (".LCPI400_1", 0x83240), (".LCPI402_0", 0x83280), (".LCPI404_0", 0x832C0),
@@ -208,7 +208,9 @@ def balConsts : List Ent := [
   (0x840A0, 16, reduceNibbles), (0x840B0, 16, reduceNibbles), (0x840C0, 16, reduceNibbles),
   (0x840D0, 16, reduceNibbles), (0x840E0, 16, reduceNibbles), (0x840F0, 16, reduceNibbles),
   (0x84100, 4, [1, 0, 0, 0]), (0x84120, 32, wordsLE [0, 1, 2, 3]), (0x84140, 8, wordsLE [4]),
-  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16])]
+  (0x84148, 8, wordsLE [8]), (0x84150, 8, wordsLE [12]), (0x84158, 8, wordsLE [16]),
+  -- `QuaternaryLayerState`'s fold's four `F192::ONE`s, which `prove_products_with` reads too.
+  (0x82040, 96, wordsLE [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0])]
 
 /-- `prove_balance`'s stack and result. -/
 def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
