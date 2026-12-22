@@ -12,6 +12,7 @@ public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
 public import LeanVM.Guest.Word
+public meta import Spec.LeanIsa
 
 /-!
 # Reference functions

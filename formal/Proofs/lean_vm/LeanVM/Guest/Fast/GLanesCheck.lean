@@ -4,6 +4,9 @@ public import LeanVM.Guest.Fast.GLanes
 public import LeanVM.Guest.Word
 import LeanVM.Parameters.MulN
 import LeanVM.Parameters.Field
+public meta import LeanVM.Guest.Fast.GLanes
+public meta import LeanVM.Guest.Word
+public meta import LeanVM.Parameters.MulNBits
 
 /-!
 # `gLanes` and `gHiLanes`, checked
