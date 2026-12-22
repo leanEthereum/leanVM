@@ -140,6 +140,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
   have e27 : gOf σB (blk.envAt k g st.data) 27 = BitVec.ofNat 64 4 := rfl
   have hrt' : RtAt rt σ0 m0 σ1 st'.data := by
     refine hrt.frame (hm.sameOutside_within hA.wf (lim := [(0, 0, 96), (2, 0, 64)]) (by decide +kernel))
+<<<<<<< HEAD
       hk (fun a ha => ?_) fun l hl i' hi' ha => ?_
     swap
     · have hg := (got_mine hpre hl hi').1
@@ -157,6 +158,32 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
           (by simp only at h2; omega)
         rw [he] at hg
         exact (hnb.2.2 i hi).1.elim hg.2.1 hg.not_unm
+||||||| merged common ancestors
+      fun a ha => ?_
+=======
+      hk (fun a ha => ?_) fun l hl' i hi ha => ?_
+    rotate_left
+    · -- no GOT slot byte in the frame or the new block
+      obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · have hb' : (some (g 17, 104) : Option (BitVec 64 × Nat)) = some (b, sz) := hb
+        simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        rw [base17 hA, h96] at h1 h2
+        have hS1 := (stack_facts hpre).2
+        refine (pre_rt hpre).2.2.2.2.2 l hl' i hi ?_
+        unfold scratchRet
+        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+        simp only at h1 h2
+        omega
+      · rw [hb2, Option.some.injEq, Prod.mk.injEq] at hb
+        obtain ⟨rfl, rfl⟩ := hb
+        refine hrt.2.2.1.2.1 (g 22, 64) (by rw [hl]; exact List.mem_cons_self) l hl' i hi ?_
+        rw [inRange_iff hnb.2.1]
+        simp only at h1 h2
+        omega
+>>>>>>> cody/prover-fv/a-merkle-int
     obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl

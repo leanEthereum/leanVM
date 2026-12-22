@@ -171,6 +171,26 @@ def complete : Nat → Builder → Nat → Nat → Nat → Builder
       let st := { st with units := fun l u ↦ if l = level ∧ u = first / unit then count else st.units l u }
       if count = unit then complete fuel st level (first - first % unit) unit else st
 
+/-- **`complete(level, first, n)` is safe**: every group it climbs is written (the Rust's `assume_init` of the
+children, `complete`'s safety contract; the machine code hashes each parent from its children's bytes whether or
+not the model has them), and the counts it adds into stay below `2^64` (`Progress::arrive`'s `fetch_add` does not
+wrap), for the group and, on the unit's last arrival, for the unit's own `complete`. -/
+def CompleteOk : Nat → Builder → Nat → Nat → Nat → Prop
+  | 0, _, _, _, _ => True
+  | fuel + 1, st, level, first, n =>
+    (∀ i, first ≤ i → i < first + n → (st.nodes level i).isSome) ∧
+    if n = st.width level then True
+    else
+      let height := Nat.log2 (max (n / st.lanes) 1)
+      let st := st.climb π level first n height
+      let level := level + height
+      let first := first >>> height
+      let n := n >>> height
+      let unit := min unitNodes (st.width level)
+      let count := st.units level (first / unit) + n
+      let st := { st with units := fun l u ↦ if l = level ∧ u = first / unit then count else st.units l u }
+      count < 2 ^ 64 ∧ (count = unit → CompleteOk fuel st level (first - first % unit) unit)
+
 /-- The leaves `first ..` of the rows, hashed. -/
 def hashLeaves (st : Builder) (first : Nat) (rows : List (List UInt8)) : Builder :=
   (List.range rows.length).foldl
