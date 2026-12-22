@@ -145,9 +145,10 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 
 /-! ## The labels, the runtime, the sponge -/
 
-/-- The labels' addresses: `TOPOLOGY`, `POOL`, and the read-only tables from `0x80000`. -/
+/-- The labels' addresses: `TOPOLOGY`, `POOL`, `FROBENIUS` at `0x81000`, and the other read-only tables from
+`0x80000`. -/
 def commitLabelTab : List (Label × Int64) :=
-  [(topologyLabel, 0x2000), (poolLabel, 0x3000),
+  [(topologyLabel, 0x2000), (poolLabel, 0x3000), (frobeniusLabel, 0x81000),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -230,12 +231,22 @@ abbrev scr : Scratches := ⟨fun _ ↦ sc, 0, fun _ ↦ (0x40, 0)⟩
 
 /-- The stacks: one per entry state. -/
 abbrev rspTw : BitVec 64 := 0x740000
-abbrev rspRl : BitVec 64 := 0x710000
-abbrev rspTr : BitVec 64 := 0x720000
-abbrev rspRo : BitVec 64 := 0x730000
-abbrev rspC : BitVec 64 := 0x750000
-abbrev rspO : BitVec 64 := 0x760000
-abbrev rspSt : BitVec 64 := 0x770000
+abbrev rspRl : BitVec 64 := 0x710008
+abbrev rspTr : BitVec 64 := 0x720008
+abbrev rspRo : BitVec 64 := 0x730008
+abbrev rspC : BitVec 64 := 0x750008
+abbrev rspO : BitVec 64 := 0x760008
+abbrev rspSt : BitVec 64 := 0x770008
+
+/-- `FROBENIUS`'s bytes, irreducible: the deciders on the memory's regions would otherwise compute its 768 words. -/
+@[irreducible] def frobW : List UInt8 := frobeniusBytes
+
+theorem frobW_eq : frobW = frobeniusBytes := by unfold frobW; rfl
+
+theorem length_frobW : frobW.length = 6144 := by
+  simp only [frobW_eq, frobeniusBytes, frobeniusTable, List.flatMap_cons, List.flatMap_nil, List.length_append,
+    List.length_flatMap, NativeRustc.length_wordBytes, List.map_const', List.length_map, List.length_range,
+    List.sum_replicate, List.length_nil, smul_eq_mul]
 
 /-- The regions. -/
 def ents : List Ent := [
@@ -303,7 +314,9 @@ def ents : List Ent := [
   -- `standard`: its stack and result.
   (rspSt, 8, w 0), (0x56000, 48, z 48),
   -- The proof's live buffer.
-  (0x61000, 8, z 8)]
+  (0x61000, 8, z 8),
+  -- `FROBENIUS`.
+  (0x81000, 6144, frobW)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -328,7 +341,7 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
-  (rspSt, 8), (0x56000, 48), (0x61000, 8)]
+  (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
 
@@ -337,7 +350,7 @@ theorem layOk : LayOk lay := by decide +kernel
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
-    length_spongeBytes, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
+    length_spongeBytes, length_frobW, nibbleReduceBytes, layersShuffleBytes, reduceShuffleBytes, List.length_append,
     List.length_replicate,
     List.length_cons, List.length_nil]
   simp only [and_true]
@@ -509,6 +522,21 @@ theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (L
   rw [TableAt, BufAt, hm]
   exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hs.1, hs.2⟩, hal⟩
 
+theorem tablesAt_append [Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
+    (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
+  fun t ht ↦ (List.mem_append.mp ht).elim (h t) (h' t)
+
+/-- `FROBENIUS` at `0x81000`, its bytes the stored ones by definition (`hold`), not decided. -/
+theorem frobeniusAt (m : MachineData) (hm : m.dmem = dm) (n : Nat) (hs : OffStackD m n 0x81000 6144) :
+    TablesAt m n frobeniusTables := by
+  intro t ht
+  obtain rfl := List.mem_singleton.mp ht
+  have hh : HoldsAt dm 0x81000 frobeniusBytes := frobW_eq ▸ hold 105 (by decide)
+  have ha : (label frobeniusLabel).toBitVec = 0x81000 := by decide
+  have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
+  rw [TableAt, BufAt, hm, ha, hl]
+  exact ⟨hh, ⟨mapped_of hh _ hl.ge, hs.1, hs.2⟩, by decide⟩
+
 /-! ## `twiddle` -/
 
 def sTw : MachineData :=
@@ -535,7 +563,7 @@ def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
 /-- **`run_layers`' preconditions hold.** -/
 theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
-  refine ⟨stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
+  refine ⟨rfl, by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
     by unfold ApartTables Apart; decide,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
     rfl, ⟨noWrap_of (by decide), hold 23 (by decide)⟩, by unfold OffStack NoWrap Apart; decide, rfl,
@@ -622,7 +650,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
     TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
-  refine ⟨rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
+  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide), nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
@@ -672,7 +700,7 @@ theorem rowsRegions_ro : rowsRegions sRo (zs 1).length [0].length nttEv nttTb 1 
 
 /-- **`rows`' preconditions hold**, on a codeword kept as nothing, at position `0`. -/
 theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1) [0] sRo := by
-  refine ⟨rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)), poolReady, nttEv, nttTb,
+  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)), poolReady, nttEv, nttTb,
     nttAt_dm, codewordAt_ro, rfl, ⟨noWrap_of (by decide), hold 47 (by decide)⟩,
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
@@ -695,8 +723,9 @@ def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
-  refine ⟨rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
-    tablesAt_of sC rfl _ _ (by decide),
+  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
+    tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
+      (tablesAt_of sC rfl _ _ (by decide)),
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide)⟩
@@ -725,7 +754,7 @@ def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
-  refine ⟨rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
+  refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     tablesAt_of sO rfl _ _ (by decide), ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
       usizeAt_of (hold 60 (by decide)) (by decide), by decide, by decide, by decide, noWrap_of (by decide),
@@ -743,8 +772,10 @@ def sSt : MachineData := { regs := { rsp := UInt64.ofBitVec rspSt, rdi := 0x5600
 
 /-- **`standard(1)`'s preconditions hold**: the result at `0x56000`, the tables in place. -/
 theorem standard_pre : StandardPre rt 0 σ 1 sSt :=
-  ⟨rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sSt 102 (by decide) rfl rfl (by decide) (by decide)),
-    mapped_of (hold 103 (by decide)) 48 (by decide), tablesAt_of sSt rfl _ _ (by decide),
+  ⟨rfl, by decide,
+    rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sSt 102 (by decide) rfl rfl (by decide) (by decide)),
+    mapped_of (hold 103 (by decide)) 48 (by decide),
+    tablesAt_append (tablesAt_of sSt rfl _ _ (by decide)) (frobeniusAt sSt rfl _ (by decide)),
     regions_of _ _ _ (by decide) (by decide) (by decide), rfl, le_refl _, by decide⟩
 
 end ProverAsm.Witness.Commit
