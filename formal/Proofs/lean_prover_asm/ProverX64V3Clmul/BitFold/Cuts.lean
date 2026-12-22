@@ -102,6 +102,32 @@ def zeroed : Cut2 where
   dirty := [(0, 0, 6560)]
   ret := 78
 
+/-- The stack table's entry `v` (ghost 40) at `.LBB744_9`: RCX is its last word's address. -/
+def tabPtr : Sym := .bin .add .W64 (.ptr 0 200) (.bin .mul .W64 (.var 40) (.lit 24))
+
+/-- `tzcnt v`, the weight entry `v` adds. -/
+def tzSym : Sym := .un .ctz .W64 (.var 40)
+
+/-- `blsr v`, the entry `v` adds to. -/
+def lowSym : Sym := .bin .and .W64 (.var 40) (.bin .sub .W64 (.var 40) (.lit 1))
+
+/-- `3 x`, as `leaq (%x,%x,2)` computes it: a weight's or an entry's index in words. -/
+def x3 (x : Sym) : Sym := .bin .add .W64 x (.bin .mul .W64 x (.lit 2))
+
+/-- `.LBB744_9`, entry `v` (ghost 40) of the subset-sum loop: RAX `v`, RCX `tabPtr`; region 6 the
+chunk's table in the tables' block (born, base ghost 25), `memcpy`'s destination. -/
+def tab : Cut2 where
+  i := 58
+  rs := baseRs ++ [(24, 192), (25, 6216)]
+  regs := (.rax, .var 40) :: (.rcx, tabPtr) :: (.rbx, .ptr 5 0) :: tabRegs
+  words := frameWords ++ gotWs ++ tabWords
+  bounds := [alignRsp, (.var 40, 256), (x3 tzSym, 22), (x3 lowSym, 763)]
+  labels := gotLs
+  ro := [2, 3, 4, 5]
+  born := [6]
+  dirty := [(0, 0, 6560), (6, 0, 6216)]
+  ret := 78
+
 /-- After `memcpy`: table `j` in the tables' block. -/
 def copied : Cut2 where
   i := 78
