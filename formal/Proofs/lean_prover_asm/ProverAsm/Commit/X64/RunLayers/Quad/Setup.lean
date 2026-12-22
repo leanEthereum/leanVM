@@ -100,8 +100,6 @@ theorem dir102 : RunLayersClosure3.code[102]? = some (divDir .W32 .rcx) := by de
 theorem dir97 : RunLayersClosure3.code[97]? = some (divDir .W64 .r14) := by decide
 theorem dir116 : RunLayersClosure3.code[116]? = some (divDir .W32 .r14) := by decide
 
-end
-
 theorem e78 : edgeOkF 18 [] c78 c79 13 (divS c78 36 37) [] = true := by heavy_decide
 theorem e102 : edgeOkF 18 [] c102 c103 13 (divS c102 36 37) [] = true := by heavy_decide
 theorem e97 : edgeOkF 18 [] c97 c98 13 (divS c97 38 39) [] = true := by heavy_decide
@@ -138,9 +136,9 @@ theorem G11_of {g g' : Nat → BitVec 64} (hG : G11 a m0 g) (hlow : ∀ j < 29, 
     (hlow 25 (by omega)).trans g25, (hlow 26 (by omega)).trans g26, (hlow 27 (by omega)).trans g27,
     (hlow 28 (by omega)).trans g28⟩, (hlow 23 (by omega)).trans g23, (hlow 24 (by omega)).trans g24⟩
 
-/-- The aliases of the captures' words, at a cut with `R13`'s regions. -/
+/-- The aliases of the captures' words, at a cut whose first regions are `R13`'s. -/
 theorem cellAl_ok (h : QuadPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : MachineData}
-    {ret : BitVec 64} (hR : B.regions g = R13 a m0)
+    {ret : BitVec 64} {X : List (BitVec 64 × Nat)} (hR : B.regions g = R13 a m0 ++ X)
     (hb : SameOutside m0.dmem d.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m0 S p)) :
     ∀ q ∈ cellAl, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -182,7 +180,7 @@ theorem to_su (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2}
     rs13_R hBrs ((hlow 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'
   exact ⟨_, hA.nextF hm hpc hok (fresh2_none (by rw [hBrs]; decide))
-    (by rw [hBal]; exact cellAl_ok h hR' hb'.2)
+    (by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR', List.append_nil]) hb'.2)
     (by rw [hBbd]; exact bnds_ok h hS (base_of hR' 4) (base_of hR' 3))
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx))
       fun hx => hx.elim)
@@ -375,7 +373,7 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
     exact rs13_R hBR ((hlow 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans hrdi)) (G11_of hG hlow)
   exact cut_div hp h hS hwd hA hb rfl rfl hR'
-    (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (hR' g' hg') hso) hBbd (by rw [hBR]; decide)
+    (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) hso) hBbd (by rw [hBR]; decide)
     hdir (by omega) hfree hbase hBi hedge hrdx hr hcov hPv hQ
 
 /-- A slab's words and `num_ntts`, at a setup cut: RCX and R14. -/
@@ -698,6 +696,8 @@ theorem setup_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g
   · exact .done _ (.inl (.inr hs))
   · exact (c78_step hp h hS hA1).bind fun _ ⟨_, hA2⟩ => (c79_step hp h hS hA2).bind fun _ h' => h79 h'
   · exact (c102_step hp h hS hA1).bind fun _ ⟨_, hA2⟩ => (c103_step hp h hS hA2).bind fun _ h' => h79 h'
+
+end
 
 end
 

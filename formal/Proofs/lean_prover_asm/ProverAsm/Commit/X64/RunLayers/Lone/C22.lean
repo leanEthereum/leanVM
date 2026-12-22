@@ -274,13 +274,6 @@ theorem src_none (h : LonePre S a m0) (hw : (a.src.map (·.1)).getD 0 = 0) : a.s
   | none => intros; rfl
   | some q => intro hw hs; exact absurd hw hs.1
 
-omit [Host] in
-/-- A word is zero, in numbers. -/
-theorem ofNat_eq_zero {x : Nat} (hx : x < 2 ^ 64) (h : (BitVec.ofNat 64 x == 0#64) = true) : x = 0 := by
-  have := congrArg BitVec.toNat (beq_iff_eq.mp h)
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx] at this
-  exact this
-
 /-- At `c45`, after the source's block is copied: the twiddle (`29`), the block's first word (`34`)
 and the buffer's length (`35`); the block the input. -/
 def P45 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :

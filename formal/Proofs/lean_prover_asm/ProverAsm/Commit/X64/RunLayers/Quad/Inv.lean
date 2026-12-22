@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.Calls
 public import ProverAsm.Commit.X64.RunLayers.Lone.Inv
+public import ProverAsm.Commit.X64.RunLayers.Memcpy
 
 /-!
 # The radix-4 closure: the block's invariant and the loop's facts
@@ -112,11 +113,11 @@ section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- The outer memory from the loop on: the stack below the frame and the block. -/
-def OutB (S : Nat) (a : QuadArgs) (m0 : MachineData) (x : BitVec 64) : Prop :=
-  Out 680 S m0 x ∨ InRange a.blk (8 * a.be) x
+abbrev OutB (S : Nat) (a : QuadArgs) (m0 : MachineData) : BitVec 64 → Prop :=
+  OutBlk 680 S a.blk (8 * a.be) m0
 
 /-- The heap from the loop on: the block. -/
-abbrev HB (a : QuadArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ x => InRange a.blk (8 * a.be) x
+abbrev HB (a : QuadArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.blk (8 * a.be)
 
 /-- The closure's ends: the return with `QuadPost`, or a stop entry. -/
 def Fin (S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=

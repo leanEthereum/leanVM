@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Lone.Inv
 public import ProverAsm.Commit.X64.RunLayers.Lone.Twiddle
 public import ProverAsm.Commit.X64.RunLayers.Lone.Stop
+public import ProverAsm.Commit.X64.RunLayers.Memcpy
 
 /-!
 # The lone-layer closure: from the twiddle to the loops
@@ -31,11 +32,11 @@ set_option Elab.async false
 /-! ## The block as outer memory -/
 
 /-- The outer memory from `c22` on: the stack below the frame and the block. -/
-def OutB (S : Nat) (a : LoneArgs) (m0 : MachineData) (x : BitVec 64) : Prop :=
-  Out 296 S m0 x ∨ InRange a.blk (8 * a.be) x
+abbrev OutB (S : Nat) (a : LoneArgs) (m0 : MachineData) : BitVec 64 → Prop :=
+  OutBlk 296 S a.blk (8 * a.be) m0
 
 /-- The heap from `c22` on: the block. -/
-abbrev HB (a : LoneArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ x => InRange a.blk (8 * a.be) x
+abbrev HB (a : LoneArgs) : (Nat → BitVec 64) → BitVec 64 → Prop := HBlk a.blk (8 * a.be)
 
 /-- The closure's ends: the return with `LonePost`, or a stop entry. -/
 def Fin [Host] (S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : Prop :=
