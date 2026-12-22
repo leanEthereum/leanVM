@@ -68,7 +68,7 @@ theorem body_of (hU : UnfoldsV rd C V) {f : FnId} {ps : List Core.V} {body : Lis
   exact ⟨hps ▸ hargs, hbody ▸ hb⟩
 
 /-- The bound of `assert log(x) < n` is `g^(n - 1)`. -/
-theorem rcBound_eq {n : ℕ} (hn : n - 1 < 2 ^ 20) : rcBound n = gen ^ (n - 1) := by
+theorem rcBound_eq_gen_pow {n : ℕ} (hn : n - 1 < 2 ^ 20) : rcBound n = gen ^ (n - 1) := by
   rw [rcBound, word_eOfNat, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM hn, ← ofK_eq_ofLimbs,
     gen_pow_eq_ofK]
 
@@ -79,7 +79,7 @@ theorem rcT_sound {σ : Val} (hm : MemOk rd) {x b n : ℕ} (hn1 : 1 ≤ n) (hn :
   simp only [rcT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨hc, hr, hnext⟩ := h
   obtain ⟨e, he, hx⟩ := rc_const hm (c := n - 1) (by omega)
-    (by rw [hc, rcBound_eq (by omega)]) hr
+    (by rw [hc, rcBound_eq_gen_pow (by omega)]) hr
   exact ⟨⟨e, by omega, hx⟩, hnext⟩
 
 /-- A memory image a grind can run on is a memory image. -/

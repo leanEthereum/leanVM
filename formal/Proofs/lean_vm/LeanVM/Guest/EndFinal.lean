@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Bits.Tables
 import LeanVM.Guest.B1.VerifySub.Sound
 import LeanVM.Guest.B1.VerifySub.KnownAll
 import LeanVM.Guest.VsTabs
+import LeanVM.Guest.MainTabs
 import LeanVM.Guest.WalkKnownAll
 public import LeanVM.Guest.EndLoc
 import LeanVM.Guest.Binding
@@ -64,6 +65,7 @@ below).
 * `vsKnown_proved`: `verify_sub`'s `kappa_base` entries below `vsKbBound`, the arms
   `check_opening_terminal` dispatches on (B1-d's `VerifySub.vsKnown_holds`), and the window table
   it hands `open_stacked` (`vsTabsKnown_proved`, `VsTabs.lean`).
+* `mainTabsKnown_proved` (`MainTabs.lean`): the window table `main` hands its raw leanPCS loop.
 * `EndPending`, `endPending_proved`: the walks' cut obligations (`WalkKnown`; `walkKnown_proved`,
   `WalkKnownAll.lean`: the paths' window dispatches (`winsP_of_run`) through the
   certificates' cells, and the GKR layers' parities); `verify_sub`'s statement is
@@ -122,7 +124,7 @@ theorem endPending_proved : EndPending := ⟨walkKnown_proved⟩
 /-- **B2, proved**, given `verify_sub`'s `dims_g` and `kappa_base` bounds and the walks'
 obligations. -/
 theorem b2SoundL_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) : B2SoundL :=
-  ⟨b2_step fun _ h2 hj ↦ cutsKnown_of hvd hvs hwalk h2 hj, b2_mainL expTablesSound⟩
+  ⟨b2_step fun _ h2 hj ↦ cutsKnown_of hvd hvs hwalk h2 hj, b2_mainL expTablesSound mainTabsKnown_proved⟩
 
 /-- **B2, proved**, given `verify_sub`'s obligations. -/
 theorem b2SoundL (h : EndPending) : B2SoundL := b2SoundL_of vsDimsKnown_proved vsKnown_proved h.walk

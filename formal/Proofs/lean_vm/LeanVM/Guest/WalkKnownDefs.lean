@@ -1,9 +1,10 @@
 /-
   LeanVM.Guest.WalkKnownDefs
 
-  The decided check of the walks' certificates (`qwOk`): the cut obligations of
-  `opening_queries`' specializations and loops, of `opening_first` and of `level_queries` follow
-  from the records' windows they assume and the statements before the cut.
+  The decided checks of the walks' certificates: the cut obligations of `opening_queries`'
+  specializations and loops, of `opening_first` and of `level_queries` follow from the records'
+  windows they assume and the statements before the cut (`qwOk`); those of a function that passes
+  the window table on are tuples it assumes itself (`passOk`).
 -/
 
 module
@@ -29,6 +30,10 @@ on:
 * a window bound `(o, i, n)`: the word at `fp[o]·g^i`, if read, is `g^e`, `e < n`. The statements
   before the cut load the pointer in cell `o` from a record `q` at `qWins`, `q` the product of
   `queries` and a slot range checked against `n_last` (`qwTripOk`), and run in order (`flatD`).
+
+A function of the leanPCS opening, from `main`'s raw loop down to `pcs_level` and `pcs_final`,
+assumes the window table of its parameter `tabs` (`tagTabs`) and passes that parameter to its
+callees, down to `level_positions`. Its cuts hand on that tuple alone (`passOk`).
 -/
 
 namespace LeanVM.Guest.End
@@ -105,6 +110,36 @@ def qwCutOk (C : Cert) (body : List Stmt) (pd : ℕ) (c : Cut) : Bool :=
 `pd`**: every cut a `qwCutOk`. -/
 noncomputable def qwOk (j pd : ℕ) : Bool :=
   (certOf j).cuts.all (qwCutOk (certOf j) (coreOf j).body pd)
+
+/-! ## A function that passes its tuples on -/
+
+/-- Two lists of cells are equal, by `Nat.beq`. -/
+def cellsEqb : List ℕ → List ℕ → Bool
+  | [], [] => true
+  | a :: as, b :: bs => Nat.beq a b && cellsEqb as bs
+  | _, _ => false
+
+theorem cellsEqb_eq : ∀ {a b : List ℕ}, cellsEqb a b = true → a = b
+  | [], [], _ => rfl
+  | a :: as, b :: bs, h => by
+    simp only [cellsEqb, Bool.and_eq_true, Nat.beq_eq] at h
+    rw [h.1, cellsEqb_eq h.2]
+  | [], _ :: _, h => by simp [cellsEqb] at h
+  | _ :: _, [], h => by simp [cellsEqb] at h
+
+/-- The tuple `t` is one of the certificate's precondition's: the same tag on the same cells. -/
+def semHas (C : Cert) (t : ℕ × List ℕ) : Bool :=
+  C.sem.any fun u ↦ Nat.beq u.1 t.1 && cellsEqb u.2 t.2
+
+/-- **A cut of a function that passes its tuples on**: no bound, and each tuple one of its
+precondition's. -/
+def passCutOk (C : Cert) (c : Cut) : Bool :=
+  c.known.isEmpty && c.knownIf.isEmpty && c.sems.all (semHas C)
+
+/-- **The certificate of function `j`, a function that hands its callees only what it assumes
+itself** (the window table, `tagTabs`, on its own `tabs`): every cut a `passCutOk`. -/
+noncomputable def passOk (j : ℕ) : Bool :=
+  (certOf j).cuts.all (passCutOk (certOf j))
 
 end
 end LeanVM.Guest.End

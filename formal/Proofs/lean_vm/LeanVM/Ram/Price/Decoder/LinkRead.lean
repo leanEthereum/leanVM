@@ -7,6 +7,8 @@ import LeanVM.Ram.Price.Extractor.LinkTransforms
 public import LeanVM.Ram.Price.Decoder.CellTabs
 public import LeanVM.Ram.Decoder.CompiledEntry
 import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # The decoder compiled: the readers' reads
@@ -223,9 +225,10 @@ theorem mwList_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
 /-- **The IV**: two of `main`'s words. -/
 theorem decIvR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) :
     decIvRC.price T d L ≤ 2 * cW + 4000 := by
-  have h1 := mw_le h hT (k := 26) (by omega)
-  have h2 := mw_le h hT (k := 27) (by omega)
-  have h3 := digestOfCells_le (mw T d L 26) (mw T d L 27)
+  have h1 := mw_le h hT (k := val% «main» "fiat_shamir_iv[0]") (by omega)
+  have h2 := mw_le h hT (k := val% «main» "fiat_shamir_iv[1]") (by omega)
+  have h3 := digestOfCells_le (mw T d L (val% «main» "fiat_shamir_iv[0]"))
+    (mw T d L (val% «main» "fiat_shamir_iv[1]"))
   rw [decIvRC.price_eq]
   link_norm
   link_omega

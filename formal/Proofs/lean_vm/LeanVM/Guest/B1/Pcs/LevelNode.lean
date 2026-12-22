@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.Pcs.FlatGRBK
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
+public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 
 /-!
@@ -23,6 +24,10 @@ exactness.
 
 * `levelPre`: the body before its `ret`; `levelBody_pre`, `levelPre_flat`, `levelPre_calls`: it
   is flat and sets up six frames.
+* `levelPre_allocs`, `levelPre_addrs`, `levelPre_runs`: its two `HeapBuf`s and its three frame
+  runs; `levelBody_pins`: its computed hints but the inline grind's window hints are pinned.
+* `foldArms_eq`, `oodArms_eq`, `levelArms_apart`: the dispatches' arms are the shape's, and the
+  functions a level can call are distinct across its calls.
 * `levelKidNames`, `levelKidShps`, `levelKidPops`: the callees' functions, shapes and pops;
   `LevelKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops.
 * **`levelNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
@@ -85,6 +90,30 @@ theorem levelPre_calls (folds : ℕ) (tree : FnId) (σ : Val) :
 theorem levelPre_taken (folds : ℕ) (tree : FnId) (σ : Val) :
     (flatCalls (levelPre folds tree) σ).map (·.taken) = List.replicate 6 true := rfl
 
+/-- The body's two `HeapBuf`s: the out-of-domain point's and the query records'. -/
+theorem levelPre_allocs (folds : ℕ) (tree : FnId) :
+    (levelPre folds tree).filterMap Main.Stmt.allocSz =
+      [(.n 13, .inl (pcsMuMin + pcsMus)), (.n 14, .inl (4 * guest_const% LIG_POS_CAP))] := rfl
+
+/-- The body's three frame pointers: to the runs of the next root's permutation, the query
+grind's and `λ`'s. -/
+theorem levelPre_addrs (folds : ℕ) (tree : FnId) :
+    (levelPre folds tree).filterMap Main.Stmt.addrS =
+      [(.n 77, .n 61), (.n 171, .n 102), (.n 214, .n 180)] := rfl
+
+set_option maxRecDepth 100000 in
+/-- The body's frame runs, thirteen cells each. -/
+theorem levelPre_runs (folds : ℕ) (tree : FnId) (σ : Val) :
+    runs ((levelPre folds tree).flatMap (flEvs σ)) = [(.n 61, 13), (.n 102, 13), (.n 180, 13)] :=
+  rfl
+
+/-- **The body's computed hints but the inline grind's window hints are pinned**, at both
+specializations, one kernel check. -/
+theorem levelBody_pins : levelTable.all (fun e ↦
+    Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll [] (levelBody e.2.1 e.2.2.2)) =
+      true := by
+  decide +kernel
+
 /-! ## The callees -/
 
 /-- **The callees' functions** at level `i` of `2^n` words, in call order. -/
@@ -110,6 +139,26 @@ pops. -/
 def LevelKidT (H : LevelHonest) (n i : ℕ) (rd : Reader) (t : Tree) : Prop :=
   ∃ j < 6, t.name = (levelKidNames n i).getD j 0 ∧
     PlacedT ((levelKidShps n i).getD j (.skip 0)) ((levelKidPops H i).getD j []) rd t
+
+/-- The fold rounds' dispatch's arms are the shape's. -/
+theorem foldArms_eq : pcsFoldArms = foldArms := by decide +kernel
+
+/-- The out-of-domain point's dispatch's arms are the shape's. -/
+theorem oodArms_eq : pcsSqueezeArms = oodArms := by decide +kernel
+
+/-- The functions a level calls outside its dispatches. -/
+def levelLeafFns : List FnId :=
+  [fn_idx% «is_zero», fn_idx% «pcs_tree__L1_L6», fn_idx% «pcs_tree__L0_L5», fn_idx% «pcs_power»]
+
+/-- **The functions a level can call are distinct across its six calls**: the three dispatches'
+arms, `is_zero`, the two trees and `pcs_power`, one kernel check. -/
+theorem levelArms_apart :
+    ((foldArms.all fun a ↦ !(oodArms.contains a) && !(positionsArms.contains a) &&
+        !(levelLeafFns.contains a)) &&
+      (oodArms.all fun a ↦ !(positionsArms.contains a) && !(levelLeafFns.contains a)) &&
+      (positionsArms.all fun a ↦ !(levelLeafFns.contains a)) &&
+      decide levelLeafFns.Nodup) = true := by
+  decide +kernel
 
 theorem LevelKidT.exact {H : LevelHonest} {n i : ℕ} {rd : Reader} {t : Tree}
     (h : LevelKidT H n i rd t) : exT rd t :=
