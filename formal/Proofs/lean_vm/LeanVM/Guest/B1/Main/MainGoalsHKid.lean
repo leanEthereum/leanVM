@@ -52,14 +52,14 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
 variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
-theorem mem_hLmain {i : ℕ} (hi : i < 9) :
+theorem mem_hLmain {i : ℕ} (hi : i < 11) :
     ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
       hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
 theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
-    (hi : i < 9) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+    (hi : i < 11) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn iv s w).getD i []) :=
   B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 
@@ -81,7 +81,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children, placed
 
-`KidH`: a child's honest data (its counts, its base `written[c]`, its two claim lists' digests, its
+`KidH`: a child's honest data (its three counts, its base `written[c]`, its three claim lists' digests, its
 DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
 `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
 digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop6`'s body, a straight
@@ -108,9 +108,11 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtL completeAtL_tail Returns Kid OutsO
 structure KidH where
   ex : ℕ
   es : ℕ
+  ep : ℕ
   base : E
   cx : E × E
   cs : E × E
+  cp : E × E
   da : E × E
   defer : List E
 
@@ -119,7 +121,7 @@ namespace KidH
 /-- The child's statement's digest. -/
 def pi (k : KidH) (s0 s1 : E) : E × E :=
   digestHalves (keccak256
-    (stmtBytes [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2] k.defer))
+    (stmtBytes [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.cp.1, k.cp.2, k.da.1, k.da.2] k.defer))
 
 end KidH
 
@@ -130,10 +132,11 @@ stores and `main_loop7` reads back), the deferred cells at `g^(Cr + 24c)`, and t
 structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : KidH) : Prop where
   ex_lt : k.ex < 2 ^ 23
   es_lt : k.es < 2 ^ 23
+  ep_lt : k.ep < 2 ^ 23
   defer_len : k.defer.length = 24
   mem : ∀ rd, MemL rd Lin →
     LoadHolds rd (gen ^ W) c k.base ∧
-    LoadHolds rd (gen ^ W) (c + 1) (k.base * (gen ^ k.ex * gen ^ k.es)) ∧
+    LoadHolds rd (gen ^ W) (c + 1) (k.base * (gen ^ k.ex * gen ^ k.es * gen ^ k.ep)) ∧
     LoadHolds rd (gen ^ D) (2 * c) k.da.1 ∧
     LoadHolds rd (gen ^ D) (2 * c + 1) k.da.2 ∧
     LoadHolds rd (gen ^ Pi) (2 * c) (k.pi s0 s1).1 ∧
@@ -142,7 +145,7 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : Kid
   reg : RegionL Lin (W + c) ∧ RegionL Lin (W + c + 1) ∧ RegionL Lin (D + 2 * c) ∧
     RegionL Lin (D + 2 * c + 1) ∧ RegionL Lin (Pi + 2 * c) ∧ RegionL Lin (Pi + 2 * c + 1)
   /-- The statement header's cells are `KECCAK` cells (digest halves). -/
-  tops : ∀ x ∈ [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2], x.limb 2 = 0
+  tops : ∀ x ∈ [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.cp.1, k.cp.2, k.da.1, k.da.2], x.limb 2 = 0
 
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
 
@@ -169,8 +172,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # The honest children
 
-`kid_segOf_sum`: the children's claim `base + j` is child `c`'s claim `j`. `hKid c`: child `c`'s
-`KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
+`kid_segOf_sum`: the children's claim `base + j` is child `c`'s claim `j`, for any of the three lists. `hKid c`:
+child `c`'s `KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -230,12 +233,15 @@ variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 def hKid (c : ℕ) : KidH where
   ex := hEx w c
   es := hEs w c
+  ep := hEp w c
   base := gen ^ hW s w c
   cx := (w.children.map fun ch =>
     digestHalves (claimListDigest LeanXmssClaim.bytes ch.statement.claims.xmss)).getD c (0, 0)
   cs := (w.children.map fun ch =>
     digestHalves (claimListDigest LeanSphincsClaim.bytes ch.statement.claims.sphincs)).getD c
     (0, 0)
+  cp := (w.children.map fun ch =>
+    digestHalves (claimListDigest pcsStatementBytes ch.statement.claims.pcs)).getD c (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
 
@@ -251,6 +257,9 @@ theorem hKid_ex {c : ℕ} (hc : c < w.children.length) :
 theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).es = w.children[c].statement.claims.sphincs.length := getD_map_lt _ _ _ hc
 
+theorem hKid_ep {c : ℕ} (hc : c < w.children.length) :
+    (hKid s w c).ep = w.children[c].statement.claims.pcs.length := getD_map_lt _ _ _ hc
+
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cx =
       digestHalves (claimListDigest LeanXmssClaim.bytes w.children[c].statement.claims.xmss) :=
@@ -259,6 +268,11 @@ theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cs = digestHalves
       (claimListDigest LeanSphincsClaim.bytes w.children[c].statement.claims.sphincs) :=
+  getD_map_lt _ _ _ hc
+
+theorem hKid_cp {c : ℕ} (hc : c < w.children.length) :
+    (hKid s w c).cp =
+      digestHalves (claimListDigest pcsStatementBytes w.children[c].statement.claims.pcs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :
@@ -272,9 +286,9 @@ theorem hKid_pi {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2 =
       digestHalves (statementDigest iv w.children[c].statement) := by
   unfold KidH.pi
-  rw [hKid_cx hc, hKid_cs hc, hKid_da hc, hKid_defer hc,
+  rw [hKid_cx hc, hKid_cs hc, hKid_cp hc, hKid_da hc, hKid_defer hc,
     statementDigest_of_parts (digestBytes_eq_cells iv) (digestBytes_eq_cells _)
-      (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl]
+      (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl]
 
 end
 end LeanVM.Guest.B1.Main
