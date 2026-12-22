@@ -25,8 +25,8 @@ On the sponge the guest carries, a round reads `c0`, `c2` and, when the level gr
 * `foldRun bits rounds S claim`: the rounds in order, the claim `c0 + r (claim + (1 + r) c2)` a
   round: the challenges, the final claim, the state left;
 * **`foldRounds_runsTo`**: a `foldRun` that returns is a run of `LeanPcs.foldRounds`;
-  **`closing_runsTo`**: at zero bits it is also a run of `sumcheck _ 3` over plain rounds, the
-  closing sumcheck of the final level.
+  `foldRounds_zero`, **`closing_runsTo`**: at zero bits `foldRounds` is `sumcheck _ 3` over plain
+  rounds, the closing sumcheck of the final level, so the run is one of it too.
 -/
 
 @[expose] public section
@@ -36,6 +36,7 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (VerifierProgram dsObserve powOk challengeOf)
+open LeanVM.Guest.Core (Reader)
 
 /-- A fold round's words: `c0`, `c2`, then its nonce when the level grinds. -/
 def roundWords (bits : ℕ) (r : E × E × E) : List E :=
@@ -130,6 +131,26 @@ theorem length_foldRun {bits : ℕ} :
     obtain ⟨c, S', t, -, ht, rfl⟩ := foldRun_cons_eq_some h
     simp [length_foldRun ht]
 
+/-! ## `plain_round` on an honest memory -/
+
+variable {rd : Reader}
+
+/-- `plain_round`'s meaning on an honest memory: the two words at the cursor, the capacity of `S`
+at `fs0` and a run of the state after the squeeze at `p`. -/
+theorem meaningPlainRound_of {fs0 cur claim p c0 c2 : E} {S : KeccakState}
+    (hcur : ReadsAt rd cur [c0, c2]) (hfs : PtrAt rd fs0 S)
+    (hp : StateAt rd p ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state) :
+    MeaningPlainRound rd [fs0, cur, claim]
+      [p, cur * gen ^ 2,
+        c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
+          (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2),
+        ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1] := by
+  have e := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
+  refine ⟨c0, c2, hcur, capOf S, hfs.capAt, ?_⟩
+  dsimp only
+  rw [e]
+  exact ⟨p, hp, rfl⟩
+
 /-! ## The verifier's programs -/
 
 /-- A fold round's part of the program before the rounds after it: its polynomial, its grind, its
@@ -222,29 +243,24 @@ theorem foldRounds_runsTo {bits : ℕ} {rounds : List (E × E × E)} {S : Keccak
       (out.1, out.2.1) ⟨out.2.2, []⟩ :=
   RunsTo.of_b1 (spongeOnly_foldRounds bits _ _) (foldRounds_runsTo_b1 bits rounds S claim h)
 
-/-- A run at zero bits is a run of plain sumcheck rounds, in leanVM's typed run. -/
-theorem closing_runsTo_b1 :
-    ∀ (rounds : List (E × E × E)) (S : KeccakState) (claim : E)
-      {out : List E × E × KeccakState}, foldRun 0 rounds S claim = some out →
-      B1.RunsTo (sumcheck claim 3 (List.replicate rounds.length none)) ⟨S, []⟩
-        (foldWords 0 rounds) (out.1, out.2.1) ⟨out.2.2, []⟩
-  | [], S, claim, _, h => by
-    obtain rfl := Option.some.inj h
-    exact runsTo_sumcheck_nil _ _ _
-  | r :: rest, S, claim, _, h => by
-    obtain ⟨c, S', t, hstep, ht, rfl⟩ := foldRun_cons_eq_some h
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hstep)
-    have ih := closing_runsTo_b1 rest _ _ ht
-    rw [plain_eval] at ih
-    exact runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim r.1 [r.2.1] 3 rfl) ih
+/-- **At zero bits the fold rounds are plain sumcheck rounds**: the verifier's `foldRounds` is
+`sumcheck _ 3` over as many rounds without an equality factor. -/
+theorem foldRounds_zero : ∀ (rounds : ℕ) (claim : E),
+    LeanPcs.foldRounds 0 rounds claim = sumcheck claim 3 (List.replicate rounds none)
+  | 0, _ => rfl
+  | rounds + 1, claim => by
+    rw [LeanPcs.foldRounds, List.replicate_succ, sumcheck]
+    simp only [foldRounds_zero rounds]
+    rfl
 
 /-- **A run at zero bits is a run of the closing sumcheck**: `sumcheck _ 3` over as many plain
 rounds. -/
 theorem closing_runsTo {rounds : List (E × E × E)} {S : KeccakState} {claim : E}
     {out : List E × E × KeccakState} (h : foldRun 0 rounds S claim = some out) :
     RunsTo (sumcheck claim 3 (List.replicate rounds.length none)) ⟨S, []⟩ (foldWords 0 rounds)
-      (out.1, out.2.1) ⟨out.2.2, []⟩ :=
-  RunsTo.of_b1 (spongeOnly_sumcheck 3 _ _) (closing_runsTo_b1 rounds S claim h)
+      (out.1, out.2.1) ⟨out.2.2, []⟩ := by
+  rw [← foldRounds_zero]
+  exact foldRounds_runsTo h
 
 end LeanVM.Guest.B1.Pcs
 

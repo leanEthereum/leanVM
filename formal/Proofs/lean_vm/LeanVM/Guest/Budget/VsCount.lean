@@ -95,14 +95,14 @@ theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
 theorem vsTab_parts (op : Opcode) :
     (∀ i < 17, (kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&
       kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0) = true) ∧
-    (∀ k < 17, (kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&
+    (∀ k < 34, (kvOkB op (cclJ.getD k 0) (cclNames.getD k 0) &&
       kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0) = true) ∧
-    (∀ k < 17, (kvOkB op (ccmJ.getD k 0) (B1.Digest.mlNames.getD k 0) &&
+    (∀ k < 34, (kvOkB op (ccmJ.getD k 0) (ccmNames.getD k 0) &&
       kvSBJ op (ccmJ.getD k 0) == (kcCcmT op).getD k 0) = true) ∧
     (kvOkB op lsJ fn_idx% «list_split» && kvSBJ op lsJ == kcLs op) = true ∧
-    (∀ i < 4, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
+    (∀ i < 8, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
       kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0) = true) ∧
-    (∀ i < 6, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
+    (∀ i < 9, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
       (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (omT op).getD i 0) := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -120,15 +120,16 @@ theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 17) :
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).1 i hi)
 
-/-- **`child_claim_list_last__L{k}`**, at `k`. -/
-theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.cclNames.getD k 0)
+/-- **`child_claim_list_last`'s specializations** (`cclNames`: each entry size's seventeen, by the entries left). -/
+theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 34) :
+    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (cclNames.getD k 0)
       fun _ => (kcCclT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.1 k hk)
 
-/-- **`child_claim_list_mono_last__L{k}`**, at `k`. -/
-theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.mlNames.getD k 0)
+/-- **`child_claim_list_mono_last`'s specializations** (`ccmNames`: each entry size's seventeen, by the entries
+left). -/
+theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 34) :
+    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (ccmNames.getD k 0)
       fun _ => (kcCcmT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.2.1 k hk)
 
@@ -137,15 +138,15 @@ theorem ls_weightLe (op : Opcode) :
     WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
   weightLe_tab (vsTab_parts op).2.2.2.1
 
-/-- **The claim lists' loops, per iteration** (`ccLpNames`: `child_claim_list_any`'s and
+/-- **The claim lists' loops, per iteration** (`ccLpNames`: each entry size's `child_claim_list_any`'s and
 `child_claim_list_mono`'s). -/
-theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 4) :
+theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 8) :
     LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (ccLpNames.getD i 0) ((kcCcLpT op).getD i 0) :=
   loopWeightLe_tab ((vsTab_parts op).2.2.2.2.1 i hi)
 
-/-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop6`,
-`child_claim_list_any`, `child_claim_list_mono`, `main_loop7`. -/
-theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
+/-- **The frame weights** of `omNames`: `verify_sub`, `main_loop6`, `main_loop7`, and at each entry size
+`child_claim_list_digest`, `child_claim_list_any` and `child_claim_list_mono` (at `ccOmAt`, `anyOmAt`, `monoOmAt`). -/
+theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 9) :
     B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
