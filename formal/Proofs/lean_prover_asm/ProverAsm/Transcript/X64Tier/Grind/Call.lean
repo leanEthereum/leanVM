@@ -82,7 +82,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   tlsNw : NoWrap c.tlsIndex 16
   tlsOff : WordAt c.m0.dmem (c.tlsIndex + 8#64) 8 0
   inTask : WordAt c.m0.dmem c.it 1 0
-  itTopo : ¬InRange (addrOf topologyLabel) topoBytes c.it
+  itReads : ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem c.it
   w0 : ∃ w0, WordAt c.m0.dmem c.cell 8 w0 ∧ w0 < c.T
   vtPool : ∀ i < 48, ¬PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q →

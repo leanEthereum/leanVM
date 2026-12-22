@@ -822,6 +822,26 @@ theorem poolPre_w {e : UInt64} (he : e.toNat ≤ 1) :
     all_goals refine ⟨by unfold NoWrap; decide, fun j hj ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
     all_goals simp only [InRange, poolA, wpA, poolBytes, workerBytes, threadParker] at h; bv_omega
 
+/-- `IN_TASK` is none of the bytes the pool's readiness reads. -/
+theorem itReads_w {e : UInt64} (he : e.toNat ≤ 1) :
+    ¬ PoolReads (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (BitVec.ofNat 64 cellA)
+      scW.tbs scW.off (dmT e) (BitVec.ofNat 64 tbA + 0) := by
+  have hit : InRegions [(BitVec.ofNat 64 tbA + 0, 1)] (BitVec.ofNat 64 tbA + 0) :=
+    ⟨_, List.mem_singleton_self _, by simp [InRange]⟩
+  rintro (h | h | h | h | h | ⟨i, hi, h⟩)
+  · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange]) poolRegs (by decide +kernel)
+      (poolMem_of he h)
+  · rw [topo_eq] at h
+    exact not_inRegions_of (0x1600#64, topoBytes) h _ (by decide +kernel) hit
+  · rw [pool_eq] at h
+    exact not_inRegions_of (0x1780#64, 12) h _ (by decide +kernel) hit
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) h _ (by decide +kernel) hit
+  · rw [gpc_eq] at h
+    exact not_inRegions_of (0x1700#64, 8) h _ (by decide +kernel) hit
+  · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · exact not_inRegions_of (scratchCell (scW.tbs 0) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
+    · exact not_inRegions_of (scratchCell (scW.tbs 1) scW.off, scratchCellBytes) h _ (by decide +kernel) hit
+
 /-- `grind`'s precondition on the memory with `1 + e` workers. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
@@ -838,7 +858,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
     ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, by unfold NoWrap; decide, wordIdx 24 rfl rfl,
-    wordAt1 (holdsIdx 25 rfl), by rw [topo_eq]; unfold InRange topoBytes; decide,
+    wordAt1 (holdsIdx 25 rfl), itReads_w he,
     ⟨0, wordIdx 26 rfl rfl, by omega⟩,
     vtable_off_pool he, fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
   rw [hforb] at hf
