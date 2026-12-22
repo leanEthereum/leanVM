@@ -32,7 +32,7 @@ of the claims' hashes, runs its loop over the claims (`pcs_claim_opening` on `hl
 counter `xc`), hashes the hashes into the slot (`pcs_statement`) and returns `g^k` for its `k`
 claims. On claims whose openings the verifier accepts, its honest memory is a layout holding the
 exponent table and the statement's three cells; its own buffer holds the hashes' lanes
-(`hashLanes`).
+(`hlWords`).
 
 * `PcsStatementPlaced`: what it takes of `pcs_statement`, in the form of `Placed.lean`;
 * `stmtLoopPre`, `stmtLoopTail`, `stmtLoopσ`: the loop's body and honest valuation;
@@ -42,8 +42,8 @@ exponent table and the statement's three cells; its own buffer holds the hashes'
 * `stmtPre`, `stmtVal`, `stmtKids`: `verify_lean_pcs_statement`'s body, honest valuation and two
   callees; **`verify_lean_pcs_statement_placed`**: `PlacedAt` at the shape `statementShp`, popping
   `Prover.pcsStatementHints`;
-* **`pcsCompleteW`**: `PcsCompleteW` at the deployed frame sizes and certificates, from the placed
-  lemmas of `pcs_claim`, `pcs_open` and `pcs_statement`.
+* **`pcsCompleteW_of_callees`**: `PcsCompleteW` at the deployed frame sizes and certificates, from
+  the placed lemmas of `pcs_claim`, `pcs_open` and `pcs_statement`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -83,31 +83,31 @@ def claimHashes (w : List (Bytes × Proof)) : List Bytes := (w.map (·.1)).map (
 
 /-- **The words of `verify_lean_pcs_statement`'s buffer `hl`**: the five lanes of each claim's
 hash, in order. -/
-def hashLanes (w : List (Bytes × Proof)) : List E :=
+def hlWords (w : List (Bytes × Proof)) : List E :=
   (claimHashes w).flatMap fun x ↦ digestLanes (digestOfBytes x)
 
-theorem hashLanes_cons (o : Bytes × Proof) (w : List (Bytes × Proof)) :
-    hashLanes (o :: w) = digestLanes (digestOfBytes (h40 claimTag o.1)) ++ hashLanes w := by
-  rw [hashLanes, claimHashes, List.map_cons, List.map_cons, List.flatMap_cons]
+theorem hlWords_cons (o : Bytes × Proof) (w : List (Bytes × Proof)) :
+    hlWords (o :: w) = digestLanes (digestOfBytes (h40 claimTag o.1)) ++ hlWords w := by
+  rw [hlWords, claimHashes, List.map_cons, List.map_cons, List.flatMap_cons]
   rfl
 
-theorem length_hashLanes : ∀ w : List (Bytes × Proof), (hashLanes w).length = 5 * w.length
+theorem length_hlWords : ∀ w : List (Bytes × Proof), (hlWords w).length = 5 * w.length
   | [] => rfl
   | o :: w => by
-    rw [hashLanes_cons, List.length_append, length_digestLanes, length_hashLanes w,
+    rw [hlWords_cons, List.length_append, length_digestLanes, length_hlWords w,
       List.length_cons]
     omega
 
 /-- Claim `c`'s hash's lanes lie five cells a claim in the buffer. -/
-theorem readsAt_hashLanes {rd : Reader} : ∀ {w : List (Bytes × Proof)} {p : E},
-    ReadsAt rd p (hashLanes w) → ∀ c (hc : c < w.length),
+theorem readsAt_hlWords {rd : Reader} : ∀ {w : List (Bytes × Proof)} {p : E},
+    ReadsAt rd p (hlWords w) → ∀ c (hc : c < w.length),
       ReadsAt rd (p * gen ^ (5 * c)) (digestLanes (digestOfBytes (h40 claimTag w[c].1)))
   | [], _, _, c, hc => absurd hc (by simp)
   | o :: w, p, h, c, hc => by
-    rw [hashLanes_cons, readsAt_append, length_digestLanes] at h
+    rw [hlWords_cons, readsAt_append, length_digestLanes] at h
     rcases c with _ | c
     · simpa using h.1
-    · have := readsAt_hashLanes h.2 c (by simpa using hc)
+    · have := readsAt_hlWords h.2 c (by simpa using hc)
       rw [mul_assoc, ← pow_add, show 5 + 5 * c = 5 * (c + 1) by omega] at this
       simpa using this
 
@@ -380,7 +380,7 @@ remaining claims' hints, exact at every node. -/
 theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
     {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hhl : (hlE, hashLanes w) ∈ Lin) : ∀ t c, c + 1 + t = w.length →
+    (hhl : (hlE, hlWords w) ∈ Lin) : ∀ t c, c + 1 + t = w.length →
     ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf B2C.fs = some v ∧
       CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
         (stmtLoopArgs c w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
@@ -409,7 +409,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
       (List.mem_map.mpr ⟨w[c], hmem, rfl⟩)
     have hvo := openingShp_words h16 h32
     -- the claim's opening, on the caller's words
-    have hlen := length_hashLanes w
+    have hlen := length_hlWords w
     have hll := length_digestLanes (digestOfBytes (h40 claimTag w[c].1))
     have hPT : CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_opening» Lin
         [ptr (hlE + 5 * c), ptr sqE * gen ^ winTabAt] (Returns [])
@@ -424,7 +424,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl
         · exact hM _ hsq
-        · have := readsAt_hashLanes (hM _ hhl) c hc
+        · have := readsAt_hlWords (hM _ hhl) c hc
           rw [ofK_addr_mul_gen_pow] at this
           exact this
       · obtain ⟨q, hq, h1, h2⟩ := hi
@@ -465,7 +465,7 @@ claim's hints, exact at every node. -/
 theorem stmtLoop_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
     {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (h1 : 1 ≤ w.length)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hhl : (hlE, hashLanes w) ∈ Lin) :
+    (hhl : (hlE, hlWords w) ∈ Lin) :
     PlacedAt fn_idx% «verify_lean_pcs_statement_loop0» Lin
       (stmtLoopArgs 0 w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
       (claimsShp (pcsSizes w))
@@ -540,7 +540,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
   have e16 : pcsMaxClaims = 16 := rfl
   have hlh : (claimHashes w).length = w.length := by
     rw [claimHashes, List.length_map, List.length_map]
-  have hlen := length_hashLanes w
+  have hlen := length_hlWords w
   rw [pcsStatementCells_eq hst] at hslot
   -- the shape's words: the frame, the buffer, the loop's and the hash's
   have hbounds := pcsSizes_bounds hv
@@ -565,10 +565,10 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
     exact gen_pow_add_ne (by omega) (by omega) (by omega)
   refine ((Digest.completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) hf (by decide +kernel)
     16 Lin (pcsCallArgs slotE sqE) (pcsRets w) (pre := stmtPre) (vs := [.n 13])
-    rfl rfl [5 * pcsMaxClaims] (fun _ ↦ [hashLanes w])
+    rfl rfl [5 * pcsMaxClaims] (fun _ ↦ [hlWords w])
     (fun _ ↦ .cons (by rw [hlen]; omega) .nil)
     (fun fp ↦ stmtKids w.length slotE sqE (fp + B2C.fs fn_idx% «verify_lean_pcs_statement»)
-      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hashLanes w]
+      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
         ++ Lin))
     (fun _ σ ↦ σ (.n 2) = gen ^ (w.length - 1) ∧ σ (.n 11) ≠ 0)
     (fun rd ↦ [PlacedT (claimsShp (pcsSizes w))
@@ -589,7 +589,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
         exact length_h40 _ _)
       (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») slotE
-      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hashLanes w]
+      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
         ++ Lin)
       (List.mem_append_left _ (mem_bufL_head _ _ _ _ _)) (List.mem_append_right _ hslot)).at hvs
     rw [hlh] at h
@@ -612,7 +612,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
     have hcm : CallsMatch σ (flatCalls stmtPre σ)
         (stmtKids w.length slotE sqE (fp + B2C.fs fn_idx% «verify_lean_pcs_statement»)
           (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims]
-            [hashLanes w] ++ Lin)) [o0, o1] := by
+            [hlWords w] ++ Lin)) [o0, o1] := by
       rw [stmt_calls]
       exact ⟨rfl, decide_eq_true hne, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, rfl, rfl,
         fun _ ↦ ⟨rfl, (h1' rfl).1.symm⟩, trivial⟩
@@ -659,7 +659,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
 deployed frame sizes and certificates, by a tree of the statement's shape, popping its honest
 hints, exact at every node, within its shape's words: from the placed lemmas of `pcs_claim`,
 `pcs_open` and `pcs_statement`. -/
-theorem pcsCompleteW (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
+theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
     (hstmt : PcsStatementPlaced) : PcsCompleteW B2C.fs B2C.cert pcsHints pcsT pcsB :=
   pcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen hstmt)
 
