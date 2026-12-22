@@ -18,7 +18,7 @@ namespace ProverAsm.Model.Segments
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Model.Execute (WalkState Plan Run Mem Cell CellState GPowTable LawfulGPowTable
-  MemRel Preserves walkStepM_pres)
+  MemRel Preserves walkStepM_pres Arms)
 
 @[expose] public section
 
@@ -588,6 +588,168 @@ omit [GPowTable T] [SharedGPowTable T] in
 theorem segInit_trace (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (c : Nat) :
     (toSegMem (segInit s p bs c)).Trace :=
   .inr ⟨fun _ h ↦ (by cases h), fun _ _ h ↦ (by cases h)⟩
+
+/-! ## The cells a segment reaches -/
+
+omit [SharedGPowTable T] in
+/-- A predicted cell is written or unwritten, never linked: the arguments are written. -/
+theorem predCell_state {plan : Plan} {threads : Nat} {s v : WalkState T} {p : Prediction Arg}
+    {n : Nat} (hq : prep (execDriver plan) threads s (.ready p n v)) (b k : Nat) :
+    (predCell p b k).state = .written ∨ (predCell p b k).state = .unwritten := by
+  unfold predCell
+  generalize hf : List.find? _ (predArgs p b) = f
+  rcases f with _ | x
+  · exact .inr rfl
+  · left
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.1 (List.mem_of_find?_eq_some hf)
+    exact (prep_args hq a ha).2
+
+section Reach
+
+variable [LawfulGPowTable T] {plan : Plan} {threads : Nat} {s v si si' : WalkState T}
+  {p : Prediction Arg} {n c : Nat} {g : SegOut}
+
+omit [LawfulGPowTable T] in
+/-- What a segment that walked to its stop without giving up reached: its own ranges are
+segment `c`'s, its next frame and `parLo` are its start's, and it has the trace. -/
+theorem segEnd_facts
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
+    (hab : g.2.1.abandoned = false) :
+    g.2.1.own = segOwn p (bounds n (segmentCount n threads)) c ∧
+      g.2.1.next = (segInit si p (bounds n (segmentCount n threads)) c).2.2.1.next ∧
+      g.2.1.parLo = parLo p (bounds n (segmentCount n threads)) ∧
+      (∀ k, (g.2.1.overlay k).isSome → (toSegMem (si', g)).foreign k = false) ∧
+      ∀ a b, Event.link a b ∈ g.2.1.events.toList →
+        (toSegMem (si', g)).LinkEnd a ∧ (toSegMem (si', g)).LinkEnd b := by
+  have hk := segWalk_frame hw
+  have hf := segWalk_fixed hw
+  have hp := segWalk_pres (SegMem.parLo_preserves _) hw rfl
+  have ht := segWalk_trace hw (segInit_trace _ _ _ _)
+  refine ⟨hk.1, congrArg Prod.snd hf, hp, ?_⟩
+  rcases ht with h | h
+  · simp only [toSegMem] at h; rw [hab] at h; cases h
+  · exact h
+
+variable (hq : prep (execDriver plan) threads s (.ready p n v))
+include hq
+
+omit [SharedGPowTable T] [LawfulGPowTable T] in
+/-- A later segment's cell lies at or above `low` and `parLo`, and is no cell of segment `c`'s. -/
+theorem later_facts {k : Nat} (h : Later p (bounds n (segmentCount n threads)) (c + 1) k) :
+    low ≤ k ∧ parLo p (bounds n (segmentCount n threads)) ≤ k ∧ c + 1 < segmentCount n threads := by
+  obtain ⟨j, hj, hj', hk⟩ := h
+  rw [bounds_length] at hj'
+  have hown := segCells_owns hq (by omega) hk
+  exact ⟨owns_low hown, parLo_le (by omega) hown, by omega⟩
+
+omit [SharedGPowTable T] in
+/-- Segment `c`'s own cell is no later segment's. -/
+theorem own_not_later (Ar : Arms T) (hc : c < segmentCount n threads) {k : Nat}
+    (ho : ownIn (segOwn p (bounds n (segmentCount n threads)) c) k = true) :
+    ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k := by
+  rintro ⟨j, hj, hj', hk⟩
+  rw [bounds_length] at hj'
+  have h1 := (ownIn_segOwn hc).1 ho
+  have h2 := segCells_owns hq (by omega) hk
+  have := owns_unique Ar hq hc (by omega) h1 h2
+  omega
+
+omit [LawfulGPowTable T] in
+/-- **`hovG`**: a cell the segment entered is no later segment's, or the next segment's first
+frame, which the merge skips. -/
+theorem overlay_not_later
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
+    (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {k : Nat}
+    (hk : (g.2.1.overlay k).isSome) :
+    ¬ Later p (bounds n (segmentCount n threads)) (c + 1) k ∨
+      mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) k = true := by
+  obtain ⟨-, hnext, hpar, hfor, -⟩ := segEnd_facts hw hab
+  have hf := hfor k hk
+  have hpar' : (toSegMem (si', g)).seg.parLo = parLo p (bounds n (segmentCount n threads)) := hpar
+  unfold SegMem.foreign at hf
+  rw [hpar'] at hf
+  by_cases hL : Later p (bounds n (segmentCount n threads)) (c + 1) k
+  · obtain ⟨hl, hp, hc1⟩ := later_facts hq hL
+    have hb1 : Nat.ble low k = true := Nat.ble_eq.mpr hl
+    have hb2 : Nat.ble (parLo p (bounds n (segmentCount n threads))) k = true := Nat.ble_eq.mpr hp
+    rw [hb1, hb2, Bool.and_true, Bool.and_true, Bool.not_eq_false'] at hf
+    right
+    have hlast : Nat.beq (c + 1) (segmentCount n threads) = false := by
+      cases h : Nat.beq (c + 1) (segmentCount n threads)
+      · rfl
+      · exact absurd (Nat.eq_of_beq_eq_true h) (by omega)
+    simp only [mergeSkip, hlast, Bool.false_eq_true, ↓reduceIte]
+    exact hf
+  · exact .inl hL
+
+/-- **`hlinkG`**: an end of a `link` event is no later segment's cell, or a cell of the next
+segment's first frame predicted written. -/
+theorem linkEnd_not_later (Ar : Arms T)
+    (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) c) (.ok (true, (si', g))))
+    (hab : g.2.1.abandoned = false) (hc : c < segmentCount n threads) {m m' : WalkState T}
+    (hm : segMerge m g p ((bounds n (segmentCount n threads)).getD (c + 1) 0)
+      (Nat.beq (c + 1) (segmentCount n threads)) = some m') {a b : Nat}
+    (he : Event.link a b ∈ g.2.1.events.toList) :
+    ∀ e ∈ [a, b], ¬ Later p (bounds n (segmentCount n threads)) (c + 1) e ∨
+      (mergeSkip g.2.1 (Nat.beq (c + 1) (segmentCount n threads)) e = true ∧
+        (predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) e).state = .written) := by
+  obtain ⟨hown, hnext, hpar, hfor, hlk⟩ := segEnd_facts hw hab
+  obtain ⟨-, -, -, -, -, hnx, -, -⟩ := segMerge_some hm
+  intro e hmem
+  have hend : (toSegMem (si', g)).LinkEnd e := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+    rcases hmem with rfl | rfl
+    · exact (hlk e b he).1
+    · exact (hlk a e he).2
+  rcases hend with ho | ⟨hk, hv⟩
+  · left
+    refine own_not_later hq Ar hc ?_
+    have : ownIn g.2.1.own e = true := ho
+    rwa [hown] at this
+  · rcases overlay_not_later hq hw hab hc hk with h | h
+    · exact .inl h
+    · right
+      refine ⟨h, ?_⟩
+      have hlast : Nat.beq (c + 1) (segmentCount n threads) = false := by
+        cases hl : Nat.beq (c + 1) (segmentCount n threads)
+        · rfl
+        · simp only [mergeSkip, hl, ↓reduceIte, inRange] at h
+          rw [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
+          omega
+      have hin : inRange g.2.1.next e = true := by
+        simpa [mergeSkip, hlast] using h
+      have hcr : e ∈ cellRange g.2.1.next.1 g.2.1.next.2 := by
+        simp only [inRange, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hin
+        simp only [cellRange, List.mem_range']
+        exact ⟨e - g.2.1.next.1, by omega, by omega⟩
+      have hpe := hnx hlast e hcr
+      have hno : (toSegMem (si', g)).own e = false := by
+        have hin' : p.InNext (bound n (segmentCount n threads) (c + 1)) e := by
+          rw [hnext] at hin
+          simp only [segInit] at hin
+          rw [bounds_getD (Nat.succ_le_of_lt hc)] at hin
+          simpa [inRange, Prediction.InNext] using hin
+        cases hoe : (toSegMem (si', g)).own e
+        · rfl
+        · have : ownIn g.2.1.own e = true := hoe
+          rw [hown] at this
+          exact (next_not_owns Ar hq hc le_rfl hin' ((ownIn_segOwn hc).1 this)).elim
+      obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 hk
+      replace ho : g.2.1.overlay e = some o := ho
+      have hvo : (toSegMem (si', g)).view e = o.cell := by
+        simp only [SegMem.view, hno, Bool.false_eq_true, ↓reduceIte]
+        show ((g.2.1.overlay e).map (·.cell)).getD _ = _
+        rw [ho]; rfl
+      rw [ho] at hpe
+      have hpc : predCell p ((bounds n (segmentCount n threads)).getD (c + 1) 0) e = o.cell := hpe.symm
+      rcases predCell_state hq ((bounds n (segmentCount n threads)).getD (c + 1) 0) e with h1 | h1
+      · exact h1
+      · rw [hpc, ← hvo] at h1; exact absurd h1 hv
+
+end Reach
 
 end
 
