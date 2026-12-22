@@ -33,6 +33,7 @@ open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf rsp_sub)
 open ProverAsm.Statement (BufAt stackOf)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open ProverAsm.Statement.Keccak (chunk spongeFrom)
 
 set_option Elab.async false
 
@@ -146,6 +147,33 @@ def PL (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : 
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d ∧
     LevelAt d.dmem (cutSt st first xs (g 23).toNat k) 0 (first + k * (g 23).toNat) (g 23).toNat (frameAt m0 96)
+
+/-- **A level climbed in memory**: `hash_many_from_state_uninit` of level `j`'s `m` nodes from `f` (`m`, `f`
+even) at `X`, 64 bytes each from the zero state, into `Y` is the model's `climbLevel` of level `j + 1`. -/
+theorem level_hashMany {d d' : DataMem} {s : Builder} {j f m : Nat} {X Y : BitVec 64} (hL : LevelAt d s j f m X)
+    (hm : m % 2 = 0) (hf : f % 2 = 0)
+    (hout : BytesAt d' Y (ProverAsm.Statement.Keccak.hashMany (NativeRustcX64.bytesOf d X (32 * m)) 64
+      (Vector.replicate 25 0) (m / 2))) :
+    LevelAt d' (s.climbLevel keccakF1600 j f m) (j + 1) (f / 2) (m / 2) Y := by
+  intro i hi
+  obtain ⟨l, hl, hbl⟩ := hL (2 * i) (by omega)
+  obtain ⟨r, hr, hbr⟩ := hL (2 * i + 1) (by omega)
+  refine ⟨hashPair keccakF1600 l r, ?_, ?_⟩
+  · rw [climbLevel_nodes, ite_eq_left ⟨rfl, by omega, by omega⟩, parentOf,
+      show 2 * (f / 2 + i) = f + 2 * i by omega, show f + 2 * i + 1 = f + (2 * i + 1) by omega, hl, hr]
+    rfl
+  · have hd := bytesAt_digest_get (fun t => spongeFrom (Vector.replicate 25 0)
+      (chunk (NativeRustcX64.bytesOf d X (32 * m)) 64 t)) hi hout
+    have hc : chunk (NativeRustcX64.bytesOf d X (32 * m)) 64 i = digestBytes l ++ digestBytes r := by
+      rw [chunk_bytesOf _ _ (by omega), show NativeRustcX64.bytesOf d (X + BitVec.ofNat 64 (i * 64)) 64 =
+        NativeRustcX64.bytesOf d (X + BitVec.ofNat 64 (i * 64)) (32 + 32) from rfl, bytesOf_split, addr_add,
+        show i * (32 + 32) = 32 * (2 * i) by omega, show 32 * (2 * i) + 32 = 32 * (2 * i + 1) by omega]
+      have e1 := bytesOf_of_bytesAt hbl
+      have e2 := bytesOf_of_bytesAt hbr
+      rw [length_digestBytes] at e1 e2
+      rw [e1, e2]
+    simp only [hc, spongeFrom_pair] at hd
+    exact hd
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}

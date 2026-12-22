@@ -43,6 +43,7 @@ bytes), the scratch's first half (RCX), the chunk (R8). -/
 theorem wH_call_regs : wH.S0.reg .rdi = some (.ptr 1 0) ∧ wH.S0.reg .rsi = some (.var 34) ∧
     wH.S0.reg .rdx = some (.var 31) ∧ wH.S0.reg .rcx = some (.ptr 0 96) ∧ wH.S0.reg .r8 = some (.var 23) ∧
     wH.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
+theorem eL_ww : writesWithin wH.S0 limF = true := by decide +kernel
 theorem eL_ok : callOk2 [] [] [] cH cL 3 wH.S0 limF climS [] = true := by decide +kernel
 theorem eL_cov : (cH.dirty ++ limF ++ climS).all (covered [] (exOf [] []) cH cL) = true := by decide +kernel
 
@@ -68,6 +69,7 @@ theorem wI_call_regs : wI.S0.reg .rdi = some (.var 38) ∧
 /-- The ghosts after a level: the next level's count (42) and bytes (44). -/
 def σK : List (Nat × Sym) :=
   [(42, .bin .shr .W64 (.var 42) (.lit 1)), (44, .bin .shl .W64 (.bin .shr .W64 (.var 42) (.lit 1)) (.lit 5))]
+theorem eK_ww : writesWithin wI.S0 limF = true := by decide +kernel
 theorem eK_ok : callOk2 σK [] [] cI cK 3 wI.S0 limF climS [] = true := by decide +kernel
 theorem eK_cov : (cI.dirty ++ limF ++ climS).all (covered σK (exOf [] []) cI cK) = true := by decide +kernel
 
@@ -99,6 +101,7 @@ theorem wK_call_regs : wK.S1.reg .rdi = some topsSym ∧ wK.S1.reg .rsi = some (
 def σM : List (Nat × Sym) :=
   [(45, .bin .sub .W64 (.var 35) (.var 31)), (46, .bin .add .W64 (.var 33) (.lit 1)),
     (47, .bin .add .W64 (.var 31) (.var 34))]
+theorem eM_ww : writesWithin wK.S1 limF = true := by decide +kernel
 theorem eM_ok : callOk2 σM [] [] cK cM 3 wK.S1 limF [] [] = true := by decide +kernel
 theorem eM_cov : (cK.dirty ++ limF ++ []).all (covered σM (exOf [] []) cK cM) = true := by decide +kernel
 
