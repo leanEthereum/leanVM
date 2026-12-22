@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Layout.FillJob.Pieces
 public import Bridge.ProverX64V3Clmul.Code.Witness.Closure0Closure2
 
 /-!
@@ -16,10 +16,10 @@ probes `32 + 49152 + 2304` bytes; the frame below the aligned base, from RSP (`0
 - `2912` `clmul`'s mask `0x8888888888888888`, four times (32 bytes); `16392` the block's buffer, `137 · 32` words.
 
 Per task: the padding block copied into the buffer (`memcpy` of `35072` bytes); the block closure
-(`FillBlockSpec`, directives `keccakHd` to `keccakTl`: the guard `32 t < nRows`, the block's input lanes gathered
-and permuted (`keccak_f_many`: four states at a time, then `keccak_f` on the rest), each row written); each window
-of the height streamed. RBX (`t`), R12 (the height), R13 (`32`) and R14 (the block's row count) are live across the
-piece's end: the guard's branch reaches it with them, the rows' end reloads them.
+(`FillBlockSpec`, directives `FillPieces.keccakHd` to `FillPieces.keccakTl`: the guard `32 t < nRows`, the block's
+input lanes gathered and permuted (`keccak_f_many`: four states at a time, then `keccak_f` on the rest), each row
+written); each window of the height streamed. RBX (`t`), R12 (the height), R13 (`32`) and R14 (the block's row
+count) are live across the piece's end: the guard's branch reaches it with them, the rows' end reloads them.
 -/
 
 namespace ProverAsm.Contract.Layout.FillJobKeccak
@@ -33,11 +33,6 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
 /-- The trampoline's code. -/
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure0Closure2.code
-
-/-- The block closure's piece: from the guard's `subq %r15, %rcx` after `664(%rsp)` is stored (`82`) to
-`.LBB420_229`, the streaming's head (`2481`). -/
-def keccakHd : Nat := 82
-def keccakTl : Nat := 2481
 
 /-- The frame's size from RSP to the aligned base, and the buffer's offset. -/
 def frameSize : Nat := 51488
@@ -67,7 +62,8 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
 
 /-- **`KECCAK`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece. -/
 def KeccakBlockSpec [Host] [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed code k → FillBlockSpec rt S .keccak k keccakHd keccakTl frameSize bufOff keep regs FrameAt
+  ∀ k, Placed code k →
+    FillBlockSpec rt S .keccak k FillPieces.keccakHd FillPieces.keccakTl frameSize bufOff keep regs FrameAt
 
 end
 

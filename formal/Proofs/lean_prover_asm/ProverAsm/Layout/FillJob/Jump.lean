@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Layout.FillJob.Pieces
 public import Bridge.ProverX64V3Clmul.Code.Witness.Closure2Closure2
 
 /-!
@@ -18,10 +18,10 @@ modulo `16`):
   bytes); `344` the block's buffer, `14 · 32` words.
 
 Per task: the padding block copied into the buffer (`memcpy` of `3584` bytes); the block closure
-(`FillBlockSpec`, directives `jumpHd` to `jumpTl`: the guard `32 t < nRows`, the rows with the running product of the
-conditions in column `W`, `F64::inv` of the product and the backward pass); each window of the height streamed
-(`memcpy` of the unaligned head, `vmovntdq` of the aligned middle, `memcpy` of the tail), the windows' array read
-through RBX, which the piece keeps.
+(`FillBlockSpec`, directives `FillPieces.jumpHd` to `FillPieces.jumpTl`: the guard `32 t < nRows`, the rows with the
+running product of the conditions in column `W`, `F64::inv` of the product and the backward pass); each window of
+the height streamed (`memcpy` of the unaligned head, `vmovntdq` of the aligned middle, `memcpy` of the tail), the
+windows' array read through RBX, which the piece keeps.
 -/
 
 namespace ProverAsm.Contract.Layout.FillJobJump
@@ -36,11 +36,6 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 /-- The trampoline's code. -/
 abbrev code : List Directive := ProverX64V3Clmul.Witness.Closure2Closure2.code
 
-/-- The block closure's piece: from the guard's `subq %r14, %rcx` after `208(%rsp)` is stored (`69`) to
-`.LBB426_115`, the streaming's head (`804`). -/
-def jumpHd : Nat := 69
-def jumpTl : Nat := 804
-
 /-- The frame's size from RSP, and the buffer's offset. -/
 def frameSize : Nat := 3976
 def bufOff : Nat := 344
@@ -53,11 +48,11 @@ def keep : List (Nat × Nat) :=
 /-- The registers live across the piece's end: RBX, the windows' array, which the streaming reads. -/
 def regs : List Reg64 := [.rbx]
 
-/-- **The frame at the block closure's piece**, for task `t`: RSP `0` modulo `16`; RBX the windows' array, R14
+/-- **The frame at the block closure's piece**, for task `t`: RBX the windows' array, R14
 `32 t`, RCX and RDX the trace rows' count; the height (`16`), `-32 t` (`24`), the block's row count (`32`), `32 t`
 (`104`, `208`), the windows' array (`136`), the closure (`152`), the reduction's constant (`240`). -/
 def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
-  (rspOf m).toNat % 16 = 0 ∧ reg m .rbx = y.wo ∧ (reg m .r14).toNat = runRows * t ∧ reg m .rdx = reg m .rcx ∧
+  reg m .rbx = y.wo ∧ (reg m .r14).toNat = runRows * t ∧ reg m .rdx = reg m .rcx ∧
     (reg m .rcx).toNat = fillRows .jump a.trace ∧ slotAt m 16 a.height ∧
     slotAt m 24 ((2 ^ 64 - runRows * t) % 2 ^ 64) ∧ slotAt m 32 (min runRows (a.height - runRows * t)) ∧
     slotAt m 104 (runRows * t) ∧ slotAt m 208 (runRows * t) ∧ slotAt m 136 y.wo.toNat ∧
@@ -65,7 +60,8 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
 
 /-- **`JUMP`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece. -/
 def JumpBlockSpec [Host] [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed code k → FillBlockSpec rt S .jump k jumpHd jumpTl frameSize bufOff keep regs FrameAt
+  ∀ k, Placed code k →
+    FillBlockSpec rt S .jump k FillPieces.jumpHd FillPieces.jumpTl frameSize bufOff keep regs FrameAt
 
 end
 
