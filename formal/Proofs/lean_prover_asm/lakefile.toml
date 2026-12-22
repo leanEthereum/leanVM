@@ -23,6 +23,7 @@ defaultTargets = [
   "ProverAsmModelTable",
   "ProverAsmContractCommit",
   "ProverAsmContractWhir",
+  "ProverAsmContractBus",
 ]
 
 [leanOptions]
@@ -198,6 +199,11 @@ globs = ["ProverAsm.Contract.Commit.+"]
 name = "ProverAsmContractWhir"
 roots = []
 globs = ["ProverAsm.Contract.Whir.+"]
+
+[[lean_lib]]
+name = "ProverAsmContractBus"
+roots = []
+globs = ["ProverAsm.Contract.Bus.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
