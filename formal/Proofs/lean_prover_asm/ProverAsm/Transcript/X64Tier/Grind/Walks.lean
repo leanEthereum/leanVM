@@ -11,7 +11,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 # `grind`'s walks the later steps take
 
 The walks from the cuts after the copy's `duplex` (`Cuts`). Each moves to the module whose proof
-evaluates its states when that step is proved; `Entry` holds the entry's, `Head` the head's.
+evaluates its states when that step is proved; `Entry` holds the entry's, `Head` the head's, `Window` the window head's.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -21,7 +21,6 @@ open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 set_option Elab.async false
 
-sym_walk wWin := run code (jumpTable code) cuts win.i win.S
 sym_walk wScan := run code (jumpTable code) cuts scan.i scan.S
 sym_walk wAfterScan := run code (jumpTable code) cuts afterScan.i afterScan.S
 sym_walk wJoinW := run code (jumpTable code) cuts joinW.i joinW.S
