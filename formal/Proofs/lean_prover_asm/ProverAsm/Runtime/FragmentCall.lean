@@ -19,6 +19,7 @@ precondition gives: `FragmentFrame`, `RtPre` and `Regions`.
 - `RtF`: the runtime along the fragment; `rtF_start` at the start, `RtF.walk` across a walk that writes only
   frame bytes, `RtF.post` after a call that gives it nothing.
 - `FreshF`, `freshF_of_handed`, `freshF_of_fresh`, `FreshF.post`: a block a callee hands out.
+- `poolReads_off`: the bytes the pool reads at the start are off a callee's footprint and the frame's regions.
 - `callee_off`, `FreshF.callee_off`, `call_eff`: a call entered at the frame's base with `Sr + 8 ≤ S` bytes of
   stack misses `R` and the blocks handed out along the fragment, and its `RtPost` is a `CallEff` with the outer
   memory `OutF`.
@@ -234,6 +235,36 @@ omit [Kraken.Labels] in
 theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutF S σ0 pool wp T sc m0 R p :=
   ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (hoff p hk).2.2 hp⟩
+
+/-- **The bytes the pool reads at the start (`PoolReads`) are off a callee's footprint**: none of the runtime's,
+of the start's stack and return address, or of the regions `rs` the frame names (`FragmentFrame`); from
+`SharedApart`, `PanicFree` (its regions holding `rs`), `RodataSafe` (holding `GLOBAL_PANIC_COUNT`), the
+scratches (`PoolReady`, `FragmentFrame`) and `ScratchPre`. -/
+theorem poolReads_off {cell : BitVec 64} {rs rs' ro : List (BitVec 64 × Nat)} {size : Nat}
+    (hF : FragmentFrame σ0 pool wp cell T sc S size rs m0) (hstk : StackOk m0 S)
+    (hready : PoolReady σ0 T pool wp cell sc m0.dmem) (hpf : PanicFree S rs' m0)
+    (hrs : ∀ p, InRegions rs p → InRegions rs' p) (hro : ProverAsm.Statement.RodataSafe σ0 pool wp T m0.dmem ro)
+    (hpc : (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) ∈ ro) (hsp : ScratchPre T sc rs)
+    {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) :
+    ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := by
+  have shared : DispatchShared pool wp T cell m0.dmem q →
+      ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRegions rs q := fun hs => by
+    obtain ⟨hsr, ho, -, hin⟩ := hF.2.2.2.2.2.1.2 q hs
+    exact ⟨ho, hsr, fun ⟨r, hr, h⟩ => hin ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), h⟩⟩
+  rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+  · exact shared (.inl h)
+  · exact shared (.inr (.inl (by unfold InRange at h ⊢; unfold topoBytes at h; omega)))
+  · exact shared (.inr (.inr (.inl (by unfold InRange at h ⊢; omega))))
+  · exact shared (.inr (.inr (.inr h)))
+  · change InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q at h
+    obtain ⟨⟨hnw, hap⟩, hra⟩ := hpf
+    obtain ⟨j, hj, rfl⟩ := off_of_inRange hnw h
+    refine ⟨(hro _ hpc j hj).1, fun hs => ?_, fun hr => hra _ ⟨_, List.mem_singleton_self _, h⟩ (hrs _ hr)⟩
+    have hsub := sub_toNat hstk.1
+    exact not_apart hnw (by unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega) h hs hap
+  · have hsc : InRegions (sc.regions T) q :=
+      ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
+    exact ⟨(hready.2.2.2 i hi).2.2.2 q h, fun hs => hF.stackScratch hs hsc, hsp q hsc⟩
 
 /-- **A block handed out along the fragment is off a callee's footprint**: live at `σ` (whose live blocks are
 apart from its memory), and not the callee's stack, which was data memory and none of the runtime's at the

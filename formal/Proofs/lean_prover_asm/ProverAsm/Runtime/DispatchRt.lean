@@ -232,6 +232,12 @@ theorem PoolAt.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (h : PoolA
       rw [hag q (.inl ((hpm q).mp hq)) (h12 q ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
     hS (fun i hi ↦ .inr (inRange_add (by decide) hi)) h13⟩
 
+/-- The bytes the pool reads in memory that agrees on the workers' array are those it reads before. -/
+theorem PoolReads.congr {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
+    {d d' : DataMem} (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) {q : BitVec 64}
+    (hq : PoolReads p wp T cell tbs off d' q) : PoolReads p wp T cell tbs off d q :=
+  hq.imp_left (poolMem_congr h q).mp
+
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
 (`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live and owns no
 byte of a `SCRATCH` cell it did not own or that was unmapped. -/

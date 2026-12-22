@@ -41,6 +41,15 @@ theorem heap0_blocks (buf : BitVec 64) {cap0 : Nat} (hc : cap0 < 2 ^ 63) (hc0 : 
   simp only [heap0, PsHeap.blocks, VecHdr.block, hne, ↓reduceIte, List.flatMap_nil, List.append_nil,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show cap0 < 2 ^ 64 by omega), Nat.one_mul]
 
+/-- A block of the heap: the proof's. -/
+theorem mem_heap0_blocks (buf : BitVec 64) {cap0 : Nat} (hc : cap0 < 2 ^ 63) (p : Nat) {b : Region}
+    (hb : b ∈ (heap0 buf cap0 p).blocks) : b = (buf, cap0) := by
+  by_cases h0 : cap0 = 0
+  · subst h0
+    simp [heap0, PsHeap.blocks, VecHdr.block] at hb
+  · rw [heap0_blocks buf hc (Nat.pos_of_ne_zero h0)] at hb
+    exact List.mem_singleton.mp hb
+
 section
 variable [Kraken.Labels]
 

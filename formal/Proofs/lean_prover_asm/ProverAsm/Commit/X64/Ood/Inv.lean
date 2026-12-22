@@ -61,6 +61,80 @@ omit [Kraken.Labels] in
 /-- The outer memory holds no byte of the frame. -/
 theorem outO_not {a : BitVec 64} (h : OutO S σ0 pool wp T sc buf cap0 m0 a) : ¬ InRegions (oodRegions m0) a := h.2
 
+/-! ## The arguments' regions and the frame's slots -/
+
+/-- The round constants' region. -/
+abbrev rcR : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
+
+/-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the round constants. -/
+abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
+  proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ [rcR]
+
+/-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
+theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length) {a : BitVec 64}
+    (ha : InRange r.1 r.2 a) : ¬ InRange (Fragment.fragBase m0) 8 a := fun hb => by
+  have hoff := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r hr).1
+  have hstk := h.2.2.2.1.1
+  have hsub := Fragment.sub_toNat hstk.1
+  have hfb := Fragment.fragBase_toNat h.2.2.1.1
+  have hl := (rspOf m0).isLt
+  have hS := hstk.1
+  have h8 := h.2.2.1.1
+  rw [inRange_iff (by rw [hfb]; omega), hfb] at hb
+  rw [inRange_iff hoff.1] at ha
+  have hap := hoff.2
+  unfold Apart at hap
+  rw [hsub] at hap
+  omega
+
+/-- The frame's slots the fragment writes, `(offset from RSP, bytes)`: `proveOodLoc`'s `frame`, the
+`ProverState` and the claim. -/
+def slotsO : List (Nat × Nat) :=
+  [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16), (960, 288), (2360, 56)]
+
+omit [Kraken.Labels] in
+theorem slots_eq (m : MachineData) : proveOodLoc.frame m ++
+    [(proveOodLoc.ps m, 288), (proveOodLoc.claim m, stackClaimBytes)] = slotsO.map fun s => (frameAt m s.1, s.2) :=
+  rfl
+
+/-- Every byte of `lim`'s ranges is region 0's (the frame, `fsz = 8`) and in the callees' return slot or one of
+`slotsO`. -/
+def InSlots (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => q.1 == 0 && (List.range' q.2.1 (q.2.2 - q.2.1)).all fun j =>
+    decide (j < 8) || slotsO.any fun s => decide (s.1 + 8 ≤ j) && decide (j < s.1 + 8 + s.2)
+
+/-- What the fragment may write of the frame: the callees' return slot and `slotsO`. -/
+def SlotW (m0 : MachineData) (a : BitVec 64) : Prop :=
+  InRange (Fragment.fragBase m0) 8 a ∨ InRegions (slotsO.map fun s => (frameAt m0 s.1, s.2)) a
+
+omit [Kraken.Labels] in
+/-- **A byte of ranges `InSlots` checks** is one the fragment may write. -/
+theorem slotW_of_inLim (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888) {env : Env}
+    (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {lim : List (Nat × Nat × Nat)}
+    (hl : InSlots lim = true) {a : BitVec 64} (h : InLim env lim a) : SlotW m0 a := by
+  simp only [InSlots, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, decide_eq_true_eq,
+    List.any_eq_true] at hl
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨hq0, hq'⟩ := hl q hq
+  rw [hq0, h0, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  have hfb := Fragment.fragBase_toNat h8
+  unfold NoWrap at hnw
+  rw [hfb] at h1 h2
+  rcases hq' (a.toNat - ((rspOf m0).toNat - 8)) (List.mem_range'_1.mpr (by omega)) with hlo | ⟨s, hs, hs1, hs2⟩
+  · left
+    rw [inRange_iff (by rw [hfb]; omega), hfb]
+    omega
+  · right
+    have hall : ∀ s ∈ slotsO, s.1 + s.2 ≤ 2888 := by decide
+    have hsl := hall s hs
+    have hfa : (frameAt m0 s.1).toNat = (rspOf m0).toNat + s.1 := toNat_add_ofNat _ _ (by omega)
+    refine ⟨(frameAt m0 s.1, s.2), List.mem_map.mpr ⟨s, hs, rfl⟩, ?_⟩
+    show InRange (frameAt m0 s.1) s.2 a
+    rw [inRange_iff (by rw [hfa]; omega), hfa]
+    omega
+
 end
 
 section
