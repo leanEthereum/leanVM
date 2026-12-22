@@ -9,7 +9,7 @@ public import XmssAsm.Witness.Mem
 # The transcript contracts' preconditions can hold
 
 Checks of `formal-statements`' section 3 on `ProverAsm.Statement.TranscriptTier`, on one concrete
-memory `dm` (`segs`: a stack, the round constants and `first_nonce`'s tables, the closure's vtable,
+memory `dmT e` (`segsT e`: a stack, the round constants and `first_nonce`'s tables, the closure's vtable,
 `TOPOLOGY` and `GLOBAL_PANIC_COUNT`, a `ProverState` with an empty proof and no openings, buffers for
 the arguments, a `tls_index`, `IN_TASK`, `WORKER_ID` and the grind closure's environment) under the
 labels `labels`, with a runtime that owns nothing (`σ1`):
@@ -17,7 +17,8 @@ labels `labels`, with a runtime that owns nothing (`σ1`):
 - `duplex_pre`, `observe_pre`, `add_scalar_pre`, `add_root_pre`, `into_proof_pre`: each function's
   precondition holds of an entry state;
 - `grind_claim_pre`: the grind closure's, on a nonempty range of tasks;
-- `grind_pre`: `grind`'s, on one thread (`TOPOLOGY` of one worker);
+- `grind_pre`, `grind_pre_two`: `grind`'s, on one thread and on two (`poolAt`: the pool between two
+  dispatches, two started workers);
 - `observePost_rejects`: `ObservePost` rejects an `observe` that leaves the state as it was.
 
 The contracts themselves (`Spec`) need a host whose code meets them: the union pin's machine
@@ -123,7 +124,7 @@ def labelAddr (l : Label) : Int64 :=
 instance labels : Labels := ⟨labelAddr, fun _ ↦ 0⟩
 
 /-- RSP at entry, and the stack below it. -/
-abbrev rsp0 : Nat := 0x70000000
+abbrev rsp0 : Nat := 0x6FFFFFF8
 abbrev stackBytes : Nat := 4096
 
 /-- The `ProverState`. -/
@@ -166,15 +167,26 @@ theorem length_stateV : stateV.length = 240 :=
 /-- The zero template. -/
 def template0 : KeccakState := Vector.replicate 25 0
 
-/-- The memory's segments. -/
-def segs : List (BitVec 64 × List UInt8) :=
+/-- The pool's 640 bytes: free locks, no job, no panic payload, the workers' array at `wpA`, two
+workers. -/
+def poolV : List UInt8 :=
+  List.replicate 576 0 ++ wordBytes (UInt64.ofNat wpA) ++ wordBytes 2 ++ List.replicate 48 0
+
+/-- The workers' array: two started workers (their `Once` words `0`), their threads' handles at
+`0x30000000` and `0x30001000`, neither parked. -/
+def workersV : List UInt8 :=
+  wordBytes 0x30000000 ++ wordBytes 0 ++ wordBytes 0 ++ wordBytes 0x30001000 ++ wordBytes 0 ++
+    wordBytes 0
+
+/-- The memory's segments, with `e` efficiency workers in `TOPOLOGY` (one performance worker). -/
+def segsT (e : UInt64) : List (BitVec 64 × List UInt8) :=
   [ (BitVec.ofNat 64 (rsp0 - stackBytes), List.replicate stackBytes 0),
     (BitVec.ofNat 64 rsp0, wordBytes 0x12345678),
     (0x1000#64, rcBytes),
     (0x1100#64, wordsBytes [0, 1, 2, 3]), (0x1200#64, rot8Shuffle), (0x1300#64, rot56Shuffle),
     (0x1400#64, wordsBytes [keccakRC.getD 22 0]),
     (0x1500#64, List.replicate 40 0), (0x1528#64, wordBytes 0x1800),
-    (0x1600#64, wordBytes 1), (0x1608#64, wordBytes 0), (0x1610#64, wordBytes 0),
+    (0x1600#64, wordBytes 1), (0x1608#64, wordBytes e), (0x1610#64, wordBytes 0),
     (0x1700#64, wordBytes 0),
     (BitVec.ofNat 64 psA, stateV),
     (BitVec.ofNat 64 (psA + 240), wordBytes 0), (BitVec.ofNat 64 (psA + 248), wordBytes 1),
@@ -198,14 +210,20 @@ def segs : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 laneA, wordBytes 0),
     (BitVec.ofNat 64 bitsA, [17]),
     (BitVec.ofNat 64 bestA, wordBytes 0),
-    (BitVec.ofNat 64 wpA, wordBytes 0x30000000) ]
+    (BitVec.ofNat 64 wpA, workersV),
+    (0x1780#64, wordBytes (UInt64.ofNat poolA)), (0x1788#64, wordBytes 0),
+    (BitVec.ofNat 64 poolA, poolV),
+    (0x30000028#64, wordBytes 0), (0x30001028#64, wordBytes 0) ]
 
-/-- The memory. Irreducible: unifying `m.dmem` with `dm` otherwise unfolds `storeAll` (seconds per
-unification); `holds` is the one place that opens it. -/
-@[irreducible] def dm : DataMem := storeAll ∅ segs
+/-- The memory. Irreducible: unifying `m.dmem` with `dmT e` otherwise unfolds `storeAll` (seconds
+per unification); `holds` is the one place that opens it. -/
+@[irreducible] def dmT (e : UInt64) : DataMem := storeAll ∅ (segsT e)
+
+/-- The memory with one worker. -/
+abbrev dm : DataMem := dmT 0
 
 set_option maxRecDepth 100000 in
-theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
+theorem segs_lengths (e : UInt64) : (segsT e).map (fun s ↦ (s.1.toNat, s.2.length)) =
     [ (rsp0 - stackBytes, stackBytes), (rsp0, 8), (0x1000, 192),
       (0x1100, 32), (0x1200, 32), (0x1300, 32), (0x1400, 8), (0x1500, 40), (0x1528, 8),
       (0x1600, 8), (0x1608, 8), (0x1610, 8), (0x1700, 8),
@@ -213,33 +231,35 @@ theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
       (psA + 280, 8), (outA, 24), (xA, 24), (rootA, 32), (tlsA, 8), (tlsA + 8, 8), (tbA, 1), (cellA, 8),
       (dataA, 8), (dataA + 8, 8), (ctxA, 8), (ctxA + 8, 8), (innerA, 8), (innerA + 8, 8),
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
-      (wpA, 8) ] := by
-  simp only [segs, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
+      (wpA, 48), (0x1780, 8), (0x1788, 8), (poolA, 640), (0x30000028, 8), (0x30001028, 8) ] := by
+  simp only [segsT, poolV, workersV, List.length_append, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
     NativeProver.Transcript.length_digestBytes, NativeProver.Transcript.length_lanesBytes,
     List.length_cons, List.length_nil, BitVec.toNat_ofNat]
   decide
 
 set_option maxRecDepth 100000 in
-theorem segs_ok : segsOk (segs.map fun s ↦ (s.1.toNat, s.2.length)) = true := by
+theorem segs_ok (e : UInt64) : segsOk ((segsT e).map fun s ↦ (s.1.toNat, s.2.length)) = true := by
   rw [segs_lengths]; decide
 
 /-- Every segment is in `dm`. -/
-theorem holds {a : BitVec 64} {bs : List UInt8} (h : (a, bs) ∈ segs) : HoldsAt dm a bs :=
-  by unfold dm; exact holdsAt_storeAll ∅ segs segs_ok _ h
+theorem holds {e : UInt64} {a : BitVec 64} {bs : List UInt8} (h : (a, bs) ∈ segsT e) :
+    HoldsAt (dmT e) a bs :=
+  by unfold dmT; exact holdsAt_storeAll ∅ (segsT e) (segs_ok e) _ h
 
 /-- Segment `k` is in `dm`. -/
-theorem seg (k : Nat) (hk : k < segs.length) : HoldsAt dm segs[k].1 segs[k].2 :=
+theorem seg {e : UInt64} (k : Nat) (hk : k < (segsT e).length) :
+    HoldsAt (dmT e) (segsT e)[k].1 (segsT e)[k].2 :=
   holds (List.getElem_mem hk)
 
 /-- The segment at index `k`. -/
-theorem holdsIdx (k : Nat) {a : BitVec 64} {bs : List UInt8} (h : segs[k]? = some (a, bs)) :
-    HoldsAt dm a bs :=
+theorem holdsIdx {e : UInt64} (k : Nat) {a : BitVec 64} {bs : List UInt8}
+    (h : (segsT e)[k]? = some (a, bs)) : HoldsAt (dmT e) a bs :=
   holds (List.mem_of_getElem? h)
 
 /-- The word of the segment at index `k`. -/
-theorem wordIdx (k : Nat) {a : BitVec 64} {w : UInt64} {v : Nat}
-    (h : segs[k]? = some (a, wordBytes w)) (hv : w.toNat = v) : WordAt dm a 8 v :=
+theorem wordIdx {e : UInt64} (k : Nat) {a : BitVec 64} {w : UInt64} {v : Nat}
+    (h : (segsT e)[k]? = some (a, wordBytes w)) (hv : w.toNat = v) : WordAt (dmT e) a 8 v :=
   hv ▸ wordAt8 (holdsIdx k h)
 
 theorem mapped_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d a bs) {n : Nat}
@@ -271,25 +291,25 @@ def σ1 : RtState := ⟨fun _ ↦ False, []⟩
 /-- The `ProverState`'s heap: an empty proof and no openings, capacity `0` (dangling pointers). -/
 def h0 : PsHeap := ⟨⟨0, 1⟩, ⟨0, 8⟩, []⟩
 
-theorem stackOk_dm (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
+theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : StackOk m n := by
-  have hs : HoldsAt dm (BitVec.ofNat 64 (rsp0 - stackBytes)) (List.replicate stackBytes 0) :=
+  have hs : HoldsAt (dmT e) (BitVec.ofNat 64 (rsp0 - stackBytes)) (List.replicate stackBytes 0) :=
     holdsIdx 0 rfl
-  have hret : HoldsAt dm (BitVec.ofNat 64 rsp0) (wordBytes 0x12345678) := holdsIdx 1 rfl
+  have hret : HoldsAt (dmT e) (BitVec.ofNat 64 rsp0) (wordBytes 0x12345678) := holdsIdx 1 rfl
   have hn' : n ≤ 4096 := hn
-  refine ⟨by rw [hr]; show n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi ↦ ?_⟩
+  refine ⟨by rw [hr]; show n ≤ 0x6FFFFFF8; omega, by rw [hr]; decide, fun i hi ↦ ?_⟩
   rw [hd, hr]
   by_cases hlt : i < n
-  · have e : 0x70000000#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
+  · have e : 0x6FFFFFF8#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
         BitVec.ofNat 64 (rsp0 - stackBytes) + BitVec.ofNat 64 (stackBytes - n + i) := by
       simp only [rsp0, stackBytes]; bv_omega
     rw [e, hs _ (by rw [List.length_replicate]; omega)]; rfl
-  · have e : 0x70000000#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
+  · have e : 0x6FFFFFF8#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
         BitVec.ofNat 64 rsp0 + BitVec.ofNat 64 (i - n) := by
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
-theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
+theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
   ⟨stackOk_dm m hd hr hn, trivial, (fun _ hb ↦ by simp [σ1] at hb), fun _ _ h ↦ h⟩
 
@@ -297,23 +317,23 @@ theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by
   intro b hb; simp [VecHdr.block, hc] at hb
 
-theorem fsAt : FsAt dm (BitVec.ofNat 64 psA) sponge0 := ⟨stateV, stateV_stateBytes, holdsIdx 13 rfl⟩
+theorem fsAt {e : UInt64} : FsAt (dmT e) (BitVec.ofNat 64 psA) sponge0 := ⟨stateV, stateV_stateBytes, holdsIdx 13 rfl⟩
 
 /-- `duplex`'s entry: the state at RSI, 24 bytes at RDI. -/
-def mD : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
+def mD : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
 /-- `observe`'s and `add_scalar`'s entry: the state at RDI, the scalar at RSI. -/
-def mO : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10000000, rsi := 0x10002000 }, dmem := dm }
+def mO : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002000 }, dmem := dm }
 /-- `add_root`'s entry: the state at RDI, the root at RSI. -/
-def mR : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10000000, rsi := 0x10002100 }, dmem := dm }
+def mR : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000, rsi := 0x10002100 }, dmem := dm }
 /-- `into_proof`'s entry: the result at RDI, the state at RSI. -/
-def mI : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
+def mI : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10001000, rsi := 0x10000000 }, dmem := dm }
 /-- The grind closure's entry: its environment at RDI, the tasks `0 .. 1`. -/
-def mC : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10006000, rsi := 0, rdx := 1 }, dmem := dm }
+def mC : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10006000, rsi := 0, rdx := 1 }, dmem := dm }
 
-theorem mD_rsp : rspOf mD = 0x70000000#64 := rfl
-theorem mO_rsp : rspOf mO = 0x70000000#64 := rfl
-theorem mR_rsp : rspOf mR = 0x70000000#64 := rfl
-theorem mI_rsp : rspOf mI = 0x70000000#64 := rfl
+theorem mD_rsp : rspOf mD = 0x6FFFFFF8#64 := rfl
+theorem mO_rsp : rspOf mO = 0x6FFFFFF8#64 := rfl
+theorem mR_rsp : rspOf mR = 0x6FFFFFF8#64 := rfl
+theorem mI_rsp : rspOf mI = 0x6FFFFFF8#64 := rfl
 theorem mD_rdi : reg mD .rdi = 0x10001000#64 := rfl
 theorem mD_rsi : reg mD .rsi = 0x10000000#64 := rfl
 theorem mO_rdi : reg mO .rdi = 0x10000000#64 := rfl
@@ -325,11 +345,11 @@ theorem mI_rsi : reg mI .rsi = 0x10000000#64 := rfl
 
 theorem rcAddr_eq : rcAddr = 0x1000#64 := by decide +kernel
 
-/-- `grind`'s entry: the state at RDI. -/
-def mG : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10000000 }, dmem := dm }
+/-- `grind`'s entry, on the memory with `e` efficiency workers: the state at RDI. -/
+def mG (e : UInt64) : MachineData := { regs := { rsp := 0x6FFFFFF8, rdi := 0x10000000 }, dmem := dmT e }
 
-theorem mG_rsp : rspOf mG = 0x70000000#64 := rfl
-theorem mG_rdi : reg mG .rdi = 0x10000000#64 := rfl
+theorem mG_rsp {e : UInt64} : rspOf (mG e) = 0x6FFFFFF8#64 := rfl
+theorem mG_rdi {e : UInt64} : reg (mG e) .rdi = 0x10000000#64 := rfl
 
 /-- Disjoint regions by evaluation. -/
 macro "disj" : tactic => `(tactic| (
@@ -338,14 +358,14 @@ macro "disj" : tactic => `(tactic| (
   exact disjoint_of _ (by decide +kernel)))
 
 
-theorem rcAt : RcAt dm := by
+theorem rcAt {e : UInt64} : RcAt (dmT e) := by
   unfold RcAt; rw [rcAddr_eq]; exact holdsIdx 2 rfl
 
 theorem outMapped : Mapped dm (BitVec.ofNat 64 outA) 24 :=
   mapped_of (holdsIdx 20 rfl) (by rw [List.length_replicate])
 
 /-- The `ProverState` at `psA` holds `sponge0`, an empty proof and no openings. -/
-theorem proverStateAt : ProverStateAt σ1 dm (BitVec.ofNat 64 psA) sponge0 [] [] h0 :=
+theorem proverStateAt {e : UInt64} : ProverStateAt σ1 (dmT e) (BitVec.ofNat 64 psA) sponge0 [] [] h0 :=
   ⟨fsAt, ⟨⟨wordIdx 14 rfl rfl, wordIdx 15 rfl rfl, wordIdx 16 rfl rfl, by decide⟩,
     blocks_nil _ rfl _ _, fun _ h ↦ absurd h (by simp)⟩,
     ⟨wordIdx 17 rfl rfl, wordIdx 18 rfl rfl, wordIdx 19 rfl rfl, by decide⟩, blocks_nil _ rfl _ _,
@@ -360,16 +380,16 @@ theorem observe_pre : ObservePre sponge0 0 mO :=
   ⟨rfl, stackOk_dm _ rfl rfl (by decide), rcAt, fsAt, rfl, holdsIdx 21 rfl, by disj⟩
 
 theorem add_scalar_pre : AddScalarPre trivialRuntime 16 σ1 sponge0 [] [] h0 0 mO :=
-  ⟨⟨rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
+  ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
     holdsIdx 21 rfl⟩
 
 theorem add_root_pre :
     AddRootPre trivialRuntime 16 σ1 sponge0 [] [] h0 (Vector.replicate 4 0) mR :=
-  ⟨⟨rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
+  ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
     holdsIdx 22 rfl⟩
 
 theorem into_proof_pre : IntoProofPre trivialRuntime 16 σ1 sponge0 [] [] h0 mI :=
-  ⟨⟨rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, outMapped⟩
+  ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, outMapped⟩
 
 /-- The grind closure's environment in `dm`. -/
 def env0 : GrindEnv :=
@@ -377,25 +397,25 @@ def env0 : GrindEnv :=
     BitVec.ofNat 64 templateA, BitVec.ofNat 64 laneA, BitVec.ofNat 64 bitsA⟩
 
 theorem mC_rdi : reg mC .rdi = BitVec.ofNat 64 dataA := rfl
-theorem mC_rsp : rspOf mC = 0x70000000#64 := rfl
+theorem mC_rsp : rspOf mC = 0x6FFFFFF8#64 := rfl
 
 /-- A table at its address `a` in `labels`, segment `k` of `dm`, on an entry with RSP at
-`0x70000000`. -/
-theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
+`0x6FFFFFF8`. -/
+theorem tableAt_of {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) {t : Label × List UInt8} {a : BitVec 64}
-    (k : Nat) (hseg : segs[k]? = some (a, t.2)) (ha : (label t.1).toBitVec = a)
+    (k : Nat) (hseg : (segsT e)[k]? = some (a, t.2)) (ha : (label t.1).toBitVec = a)
     (hno : a.toNat + t.2.length ≤ 2 ^ 64)
-    (hap : a.toNat + t.2.length ≤ 0x70000000 - stackBytes) (hal : a.toNat % tableAlign t.1 = 0) :
+    (hap : a.toNat + t.2.length ≤ 0x6FFFFFF8 - stackBytes) (hal : a.toNat % tableAlign t.1 = 0) :
     TableAt m n t := by
   have hn' : n ≤ 4096 := hn
-  have hst : (stackOf m n).toNat = 0x70000000 - n := by
+  have hst : (stackOf m n).toNat = 0x6FFFFFF8 - n := by
     unfold stackOf; rw [hr]; bv_omega
   rw [TableAt, BufAt, ha, hd]
   exact ⟨holdsIdx k hseg, ⟨mapped_of (holdsIdx k hseg) (Nat.le_refl _), hno,
     Or.inl (by rw [hst]; simp only [stackBytes] at hap; omega)⟩, hal⟩
 
 /-- `first_nonce`'s tables, at their addresses in `labels`. -/
-theorem tablesAt {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
+theorem tablesAt {e : UInt64} {m : MachineData} (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : TablesAt m n firstNonceTables := by
   intro t ht
   simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -448,9 +468,9 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   have e12 : WordAt dm (BitVec.ofNat 64 bestA) 8 0 := wordIdx 38 rfl rfl
   have hj : ∀ p, scratch mC grindClaimStack p → ¬ GrindJ env0 (BitVec.ofNat 64 dataA) p := by
     intro p hp
-    have hp' : InRange (0x70000000#64 - BitVec.ofNat 64 grindClaimStack) grindClaimStack p := by
+    have hp' : InRange (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack) grindClaimStack p := by
       unfold scratch at hp; rwa [mC_rsp] at hp
-    exact not_inRegions_of (0x70000000#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack) hp' _
+    exact not_inRegions_of (0x6FFFFFF8#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack) hp' _
       (by decide +kernel)
   have h : ((env0.reads (BitVec.ofNat 64 dataA) ++ tableRegions firstNonceTables).all fun r ↦
       segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by decide +kernel
@@ -460,9 +480,9 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
 
 /-! ## `grind` -/
 
-theorem tlsMapped : Mapped dm (BitVec.ofNat 64 tlsA) 16 := by
-  have h0 : HoldsAt dm (BitVec.ofNat 64 tlsA) (wordBytes 0) := holdsIdx 23 rfl
-  have h1 : HoldsAt dm (BitVec.ofNat 64 (tlsA + 8)) (wordBytes 0) := holdsIdx 24 rfl
+theorem tlsMapped {e : UInt64} : Mapped (dmT e) (BitVec.ofNat 64 tlsA) 16 := by
+  have h0 : HoldsAt (dmT e) (BitVec.ofNat 64 tlsA) (wordBytes 0) := holdsIdx 23 rfl
+  have h1 : HoldsAt (dmT e) (BitVec.ofNat 64 (tlsA + 8)) (wordBytes 0) := holdsIdx 24 rfl
   have l := NativeRustc.length_wordBytes 0
   intro i hi
   by_cases hlt : i < 8
@@ -477,31 +497,105 @@ theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by decide +kernel
 theorem pool_eq : addrOf poolLabel = 0x1780#64 := by decide +kernel
 theorem claim_eq : (label grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
 
-theorem topologyAt : TopologyAt 1 dm := by
+theorem topologyAt (e : UInt64) : TopologyAt (1 + e.toNat) (dmT e) := by
   unfold TopologyAt; rw [topo_eq]
-  have h2 := wordAt_of_holdsAt (holdsIdx 11 (a := 0x1610#64) (bs := wordBytes 0) rfl)
+  have h2 := wordAt_of_holdsAt (holdsIdx (e := e) 11 (a := 0x1610#64) (bs := wordBytes 0) rfl)
     (n := 4) (by decide)
-  exact ⟨1, 0, wordIdx 9 rfl rfl, wordIdx 10 rfl rfl, by simpa using h2, rfl, by decide⟩
+  exact ⟨1, e.toNat, wordIdx 9 rfl rfl, wordIdx 10 rfl rfl, by simpa using h2, rfl, by omega⟩
 
 /-- The stack, the tables and the `ProverState` of `grind`'s call. -/
 abbrev grindForb : List Region :=
-  (0x70000000#64 - BitVec.ofNat 64 (grindStack 16), grindStack 16 + 8) ::
+  (0x6FFFFFF8#64 - BitVec.ofNat 64 (grindStack 16), grindStack 16 + 8) ::
     tableRegions firstNonceTables ++ [(BitVec.ofNat 64 psA, psSize)]
 
-/-- **`grind`'s precondition holds** on one thread, with the thread's block at `tbA`, `IN_TASK`
-at its offset `0`, and the pool's parameters unused. -/
-theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
-    (BitVec.ofNat 64 tlsA) 0 σ1 1 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) sponge0 [] [] h0
-    mG := by
-  have hw : wordOf mG.dmem (BitVec.ofNat 64 wpA + BitVec.ofNat 64 (workerBytes * 0)) 8 = 0x30000000 :=
-    (wordIdx 39 (a := BitVec.ofNat 64 wpA + BitVec.ofNat 64 (workerBytes * 0))
-      (w := 0x30000000) rfl rfl).2
-  have hforb : stackRegion mG (grindStack 16) :: tableRegions firstNonceTables ++
-      (reg mG .rdi, psSize) :: h0.blocks = grindForb := by
+/-- Byte `q` of a region whose bytes are data memory is data memory. -/
+theorem isSome_of_mapped {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a n)
+    (hq : InRange a n q) : (d.get? q).isSome := by
+  have := h (q - a).toNat hq
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, show a + (q - a) = q by bv_omega] at this
+
+/-- A prefix of a held list is held. -/
+theorem holdsAt_prefix {d : DataMem} {a : BitVec 64} {l₁ l₂ : List UInt8} (h : HoldsAt d a (l₁ ++ l₂)) :
+    HoldsAt d a l₁ := fun i hi ↦ by
+  have := h i (by rw [List.length_append]; omega)
+  rwa [List.getElem_append_left hi] at this
+
+/-- Bytes `k .. k + n` of a held list are held from `a + k`. -/
+theorem holdsAt_slice {d : DataMem} {a : BitVec 64} {l : List UInt8} (h : HoldsAt d a l) (k n : Nat)
+    (hk : k + n ≤ l.length) : HoldsAt d (a + BitVec.ofNat 64 k) ((l.drop k).take n) := by
+  intro i hi
+  simp only [List.length_take, List.length_drop] at hi
+  have e : a + BitVec.ofNat 64 k + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (k + i) := by
+    rw [BitVec.add_assoc, BitVec.ofNat_add]
+  rw [e, h (k + i) (by omega), List.getElem_take, List.getElem_drop]
+
+/-- The `n` zero bytes at `a` are the word `0`. -/
+theorem wordAt_zeros {d : DataMem} {a : BitVec 64} {n : Nat} (h : HoldsAt d a (List.replicate n 0)) :
+    WordAt d a n 0 := by
+  refine ⟨fun i hi ↦ by rw [h i (by simpa using hi)]; rfl, ?_⟩
+  unfold wordOf
+  rw [List.map_congr_left (g := fun _ ↦ 0) (fun i hi ↦ by
+    rw [h i (by simpa using List.mem_range.mp hi)]; simp)]
+  simp
+
+theorem poolHeld {e : UInt64} : HoldsAt (dmT e) (BitVec.ofNat 64 poolA) poolV := holdsIdx 42 rfl
+theorem workersHeld {e : UInt64} : HoldsAt (dmT e) (BitVec.ofNat 64 wpA) workersV := holdsIdx 39 rfl
+
+/-- The word `w` at bytes `k .. k + 8` of a held list. -/
+theorem wordAt_slice {d : DataMem} {a : BitVec 64} {l : List UInt8} (h : HoldsAt d a l) (k : Nat)
+    {w : UInt64} (hk : k + 8 ≤ l.length) (hw : (l.drop k).take 8 = wordBytes w) :
+    WordAt d (a + BitVec.ofNat 64 k) 8 w.toNat :=
+  wordAt8 (hw ▸ holdsAt_slice h k 8 hk)
+
+/-- The handle of worker `i`'s thread. -/
+theorem worker_handle {e : UInt64} (i : Nat) (hi : i < 2) :
+    wordOf (dmT e) (BitVec.ofNat 64 wpA + BitVec.ofNat 64 (workerBytes * i)) 8 =
+      0x30000000 + 0x1000 * i := by
+  obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+  · exact (wordAt_slice workersHeld 0 (w := 0x30000000) (by decide) (by decide +kernel)).2
+  · exact (wordAt_slice workersHeld 24 (w := 0x30001000) (by decide) (by decide +kernel)).2
+
+/-- **The pool between two dispatches**, with two started workers. -/
+theorem poolAt : PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) 2 (dmT 1) := by
+  have hp := poolHeld (e := 1)
+  have hl : poolV.length = 640 := by decide +kernel
+  have z (k n : Nat) (hk : k + n ≤ 576) : WordAt (dmT 1) (BitVec.ofNat 64 poolA + BitVec.ofNat 64 k) n 0 := by
+    have h0 : HoldsAt (dmT 1) (BitVec.ofNat 64 poolA) (List.replicate 576 0) :=
+      holdsAt_prefix (holdsAt_prefix (holdsAt_prefix hp))
+    have hs := holdsAt_slice h0 k n (by rw [List.length_replicate]; omega)
+    have e : ((List.replicate 576 (0 : UInt8)).drop k).take n = List.replicate n 0 := by
+      rw [List.drop_replicate, List.take_replicate, show min n (576 - k) = n by omega]
+    rw [e] at hs
+    exact wordAt_zeros hs
+  unfold PoolAt
+  rw [pool_eq]
+  refine ⟨wordIdx 40 rfl rfl, by simpa using wordAt_of_holdsAt (holdsIdx (e := 1) 41 rfl) (n := 4) (by decide),
+    mapped_of hp (by rw [hl]; decide), by unfold NoWrap; decide, z 536 5 (by decide), z 544 5 (by decide),
+    z 552 8 (by decide), wordAt_slice hp 576 (w := UInt64.ofNat wpA) (by omega) (by decide +kernel),
+    wordAt_slice hp 584 (w := 2) (by omega) (by decide +kernel),
+    mapped_of workersHeld (by decide +kernel), by unfold NoWrap; decide, fun q hq ↦ ?_⟩
+  rcases hq with hq | hq | ⟨i, hi, -, hq⟩
+  · exact isSome_of_mapped (mapped_of hp (by rw [hl]; decide)) hq
+  · exact isSome_of_mapped (mapped_of workersHeld (by decide +kernel)) hq
+  · rw [worker_handle i hi] at hq
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 43 rfl) (by decide)) hq
+    · exact isSome_of_mapped (n := 4) (mapped_of (holdsIdx (e := 1) 44 rfl) (by decide)) hq
+
+/-- `grind`'s precondition on the memory with `1 + e` workers, given the pool's when there are two
+or more. -/
+theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
+    (hpool : 1 + e.toNat < 2 ∨
+      PoolAt (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e)) :
+    GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
+      (BitVec.ofNat 64 tlsA) 0 σ1 (1 + e.toNat) (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA)
+      sponge0 [] [] h0 (mG e) := by
+  have hforb : stackRegion (mG e) (grindStack 16) :: tableRegions firstNonceTables ++
+      (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
-  refine ⟨⟨rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt,
-    tablesAt rfl mG_rsp (by decide), rfl,
-    ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt, Or.inl (by decide),
+  refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
+    fun _ _ h ↦ h⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
+    ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
     by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
     fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
@@ -510,11 +604,16 @@ theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofN
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
   rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
-  · exact not_inRegions_of (BitVec.ofNat 64 wpA, workerBytes * 1) hq _ (by decide +kernel)
-  · obtain rfl : i = 0 := by omega
-    rw [hw] at hq
-    exact not_inRegions_of (BitVec.ofNat 64 0x30000000 + BitVec.ofNat 64 threadParker, 4) hq _
-      (by decide +kernel)
+  · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
+      unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
+    exact not_inRegions_of (BitVec.ofNat 64 wpA, 48) hq' _ (by decide +kernel)
+  · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 q at hq
+    rw [worker_handle i (by omega)] at hq
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    · exact not_inRegions_of (BitVec.ofNat 64 0x30000000 + BitVec.ofNat 64 threadParker, 4) hq _
+        (by decide +kernel)
+    · exact not_inRegions_of (BitVec.ofNat 64 0x30001000 + BitVec.ofNat 64 threadParker, 4) hq _
+        (by decide +kernel)
   · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
@@ -522,6 +621,20 @@ theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofN
   · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
+
+/-- **`grind`'s precondition holds on one thread**, with the thread's block at `tbA`, `IN_TASK`
+at its offset `0`, and the pool's parameters unused. -/
+theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
+    (BitVec.ofNat 64 tlsA) 0 σ1 1 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) sponge0 [] [] h0
+    (mG 0) :=
+  grind_pre_of (e := 0) (by decide) (Or.inl (by decide))
+
+/-- **`grind`'s precondition holds on two threads**, the pool between two dispatches with two
+started workers, whose parker words are data memory apart from the call's memory. -/
+theorem grind_pre_two : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
+    (BitVec.ofNat 64 tlsA) 0 σ1 2 (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) sponge0 [] [] h0
+    (mG 1) :=
+  grind_pre_of (e := 1) (by decide) (Or.inr poolAt)
 
 /-! ## A postcondition rejects -/
 
@@ -542,7 +655,7 @@ theorem observePost_rejects : ¬ ObservePost sponge0 0 mO mO := by
   rintro ⟨⟨bytes, hs, hb⟩, -⟩
   have hl : bytes.length = 240 := NativeProver.Transcript.length_stateBytes hs
   have e1 := hb 232 (by omega)
-  have e2 := holdsIdx (a := BitVec.ofNat 64 psA) (bs := stateV) 13 rfl 232 (by rw [length_stateV]; decide)
+  have e2 := holdsIdx (e := 0) (a := BitVec.ofNat 64 psA) (bs := stateV) 13 rfl 232 (by rw [length_stateV]; decide)
   rw [mO_rdi] at e1
   change dm.get? (BitVec.ofNat 64 psA + BitVec.ofNat 64 232) = _ at e1
   rw [e1] at e2

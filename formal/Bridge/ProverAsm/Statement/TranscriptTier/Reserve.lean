@@ -31,7 +31,7 @@ def ReservePre (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : Lis
     (m : MachineData) : Prop :=
   let a := reg m .rdi
   m.df = false ∧ RtPre rt S σ m ∧ BytesVecAt σ m.dmem a h bytes ∧ (reg m .rsi).toNat = bytes.length ∧
-    Disjoint [(a, vecSize), stackRegion m S] ∧ NotOwned σ [(a, vecSize)]
+    Disjoint ((a, vecSize) :: stackRegion m S :: h.block 1) ∧ NotOwned σ [(a, vecSize)]
 
 /-- `do_reserve_and_handle`'s postcondition: the runtime goes to some `σ'`, memory changes only in
 the `Vec`'s capacity and pointer and its old block (`RtPost`), and the `Vec` holds the same bytes

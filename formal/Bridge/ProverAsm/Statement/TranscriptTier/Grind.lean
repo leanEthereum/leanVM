@@ -42,7 +42,9 @@ count zero, so `is_zero_slow_path` is not called), the topology set up, and with
 more the pool set up between two dispatches (`PoolAt`: its locks free, so `lock_contended` is not
 called). The thread-local `IN_TASK` byte is reached by a local-dynamic TLS access
 (`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`): the contract takes the `tls_index` the access
-names (`tlsIndex`) and the byte's offset in the thread's block (`dtpoff`) as parameters of the host.
+names (`tlsIndex`) and the byte's offset in the thread's block (`dtpoff`) as parameters. Kraken's
+pin does not ingest `grind` (no `GrindCorrect` yet): the machine proof, once the union pin ingests
+the code, takes them from the host's relocations of `IN_TASK@TLSLD` and `IN_TASK@DTPOFF`.
 -/
 
 @[expose] public section
@@ -239,23 +241,17 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 
     (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sponge proof openings h)
     (GrindPost rt S tb dtpoff σ T p wp sponge proof openings h)
 
-/-! ## The machine code meets the contracts -/
+/-! ## The callees -/
 
-/-- The closure's code, on a host that `placed` holds of, meets its contract given
-`first_nonce`'s. -/
-def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (_hFirstNonce : FirstNonceSpec), GrindClaimSpec
-
-/-- `grind`'s code, on a host that `placed` holds of and whose `IN_TASK` access goes through
-`tlsIndex` and `dtpoff`, meets its contract given its callees' contracts: `duplex`, `first_nonce`,
-the closure (whose stack fits the runtime's budget `S`), `__tls_get_addr`, the futex wake,
-`drain`, and `do_reserve_and_handle`. -/
-def GrindCorrect (placed : ∀ [Host], Prop) (tlsIndex dtpoff : ∀ [Host], BitVec 64) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
-    (_hStack : grindClaimStack ≤ S) (_hDuplex : DuplexSpec) (_hFirstNonce : FirstNonceSpec)
-    (_hClaim : GrindClaimSpec) (_hTls : TlsGetAddrSpec rt S tb) (_hWake : FutexWakeSpec S)
-    (_hDrain : DrainSpec S cell) (_hReserve : ReserveSpec rt S),
-    GrindSpec rt S tb cell tlsIndex dtpoff
+/-- **The contracts `grind` calls**, with the thread's block at `tb` and its `WORKER_ID` at `cell`:
+`duplex`, `first_nonce`, the closure (whose stack fits the runtime's budget `S`),
+`__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` for linearizable jobs: the
+claims of a window synchronize through `best`'s atomic minimum, one step per task (load `best`,
+test the batch, `fetch_min`), each claim's local state a flag that it has stopped. The machine
+proofs of `grind` and the closure come when the union pin ingests their code. -/
+def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) : Prop :=
+  grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
+    FutexWakeSpec S ∧ DrainSpecLinearizable S cell ∧ ReserveSpec rt S
 
 end ProverAsm.Statement.TranscriptTier
 
