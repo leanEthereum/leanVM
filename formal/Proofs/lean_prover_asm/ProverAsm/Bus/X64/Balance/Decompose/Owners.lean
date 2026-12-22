@@ -99,7 +99,8 @@ theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS 
   have hlo : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   have hloS : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
   have h8 : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
-  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) (by unfold NoWrap; rw [hlo]; omega) fun p hp hf => ?_
+  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) (by unfold NoWrap; rw [hlo]; omega)
+    fun p hp hf => ?_
   obtain ⟨i, hi, rfl⟩ := owners_byte hp
   have hreg := input_regions h (owners_inputs h hi)
   have hsc := (input_facts h (owners_inputs h hi)).2.1
@@ -148,7 +149,8 @@ theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
   rw [h28]
-  refine ⟨fun i hi => ?_, owners_nowrap h, fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => input_not_out h (owners_inputs h hi),
+  refine ⟨fun i hi => ?_, owners_nowrap h, fun r2 b2 n2 hne hb2 hro => ?_,
+    fun _ i hi => input_not_out h (owners_inputs h hi),
     fun hb7 => by rw [cO_born] at hb7; cases hb7⟩
   · rw [hin _ (owners_inputs h hi)]
     exact (input_facts h (owners_inputs h hi)).2.2
@@ -192,7 +194,8 @@ theorem alignD_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   omega
 
 /-- **From the sides loop's head to `cO s`**: the label, then the owners as region 7; the facts kept. -/
-theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
+theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64}
+    {st st' : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
     (hm : Match ((cD s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cO s).i))
     (hok : cDChk s Sy = true) :
@@ -226,7 +229,8 @@ theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     · exact .inr hx
 
 /-- **From the sides loop's head at side `s` to `cO s`**, its walk. -/
-theorem cO_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
+theorem cO_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
+    (hs : s < 3)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) :
     Eventually (step1 Host.exe)

@@ -12,8 +12,8 @@ After the three sides (5321): the push block with a `Public` coordinate (the sca
 last slot sent, the `BusProof` moved to the result (5935) and the drops, the return (5980).
 
 The cuts keep `cD 3`'s regions and words but the slots this part changes (`56`, `208`, `728`); the side's
-literals are `224 = 192` and `1088 = 3`. Region 7 is `.LCPI332_6` (as in the blocks loop) where a product is
-reduced; the elements a loop reads are regions from 7 or 8 on. Ghosts from 150.
+literals are `224 = 192` and `1088 = 3`. Region 7 is `.LCPI332_6` (as in the blocks loop, at its label) where a
+product is reduced; the elements a loop reads are regions from 7 or 8 on. Ghosts from 150.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -46,9 +46,6 @@ def zCut (i : Nat) (extra : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (wor
     labels := (cD 3).labels ++ labels
     bounds := (cD 3).bounds ++ bd
     vregs := vregs }
-
-/-- `.LCPI332_6` as region 7. -/
-def nibL : List (Label × Nat) := [(".LCPI332_6", 7)]
 
 /-- The push side's block's words, region `r`: its coordinates' buffer and count, `κ`. -/
 def pBlkW (r : Nat) : List Write := [⟨r, 8, 8, .var 152⟩, ⟨r, 16, 8, .var 153⟩, ⟨r, 24, 8, .var 154⟩]
@@ -126,8 +123,9 @@ R13 + RAX − 16 and the slots' + RAX − 16; RAX the offset (ghost 169); the su
 to 172). -/
 def zT : Cut2 :=
   zCut 5493 [(140, 16), (173, 24), (174, 24)] [(.r13, .var 168), (.rax, .var 169), (.rbx, .var 172)]
-    (nibW ++ zSW ++ [slotW 208 (.var 170), slotW 216 (.var 171)]) [7, 8, 9]
-    [(addS (.var 168) (.var 169), 8, 16), (addS (.var 158) (.var 169), 9, 16)] [] nibL [alignFact 7 16]
+    (zSW ++ [slotW 208 (.var 170), slotW 216 (.var 171)]) [7, 8, 9]
+    (nibA :: [(addS (.var 168) (.var 169), 8, 16), (addS (.var 158) (.var 169), 9, 16)]) [] []
+    [alignFact 7 16]
 
 /-- The share at `208` and in RBX. -/
 def zSumW : List Write := [slotW 208 (.var 170), slotW 216 (.var 171)]
@@ -162,8 +160,9 @@ at R15 + RDX − 16 and RBX + RDX − 16; RDX the offset (ghost 185), RSI the pa
 (187 to 189). -/
 def zP0 : Cut2 :=
   zCut 5589 [(140, 16), (190, 48), (191, 48)]
-    (zPR ++ [(.rdx, .var 185), (.rsi, .var 186), (.rax, .var 189)]) (nibW ++ zHW) [7, 8, 9]
-    [(addS (.var 178) (.var 185), 8, 16), (addS (.var 179) (.var 185), 9, 16)] [] nibL [alignFact 7 16]
+    (zPR ++ [(.rdx, .var 185), (.rsi, .var 186), (.rax, .var 189)]) (zHW) [7, 8, 9]
+    (nibA :: [(addS (.var 178) (.var 185), 8, 16), (addS (.var 179) (.var 185), 9, 16)]) [] []
+    [alignFact 7 16]
     [(.mm0, [.var 187, .var 188])]
 
 /-- **A pair of the second sum** (5646): the pairs at R15 + R8 − 40 and RBX + R8 − 40; R8 the offset (ghost
@@ -171,8 +170,9 @@ def zP0 : Cut2 :=
 def zP1 : Cut2 :=
   zCut 5646 [(140, 16), (190, 48), (191, 48)]
     (zPR ++ [(.r8, .var 185), (.r9, .var 186), (.rax, .var 189), (.rdx, .var 192), (.rsi, .var 193),
-      (.rdi, .var 194)]) (nibW ++ zHW) [7, 8, 9]
-    [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)] [] nibL [alignFact 7 16]
+      (.rdi, .var 194)]) (zHW) [7, 8, 9]
+    (nibA :: [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)]) [] []
+    [alignFact 7 16]
     [(.mm0, [.var 187, .var 188])]
 
 /-- **A pair of the third sum** (5713): the pairs at R15 + R9 − 40 and RBX + R9 − 40; R9 the offset (ghost 185),
@@ -180,8 +180,9 @@ R12 the pairs left (186); the sums so far in XMM0, XMM1 and RAX, RDX, RSI, RDI, 
 def zP2 : Cut2 :=
   zCut 5713 [(140, 16), (190, 48), (191, 48)]
     ([(.r15, .var 178), (.rbx, .var 179), (.r9, .var 185), (.r12, .var 186), (.rax, .var 189),
-      (.rdx, .var 192), (.rsi, .var 193), (.rdi, .var 194), (.r8, .var 197)]) (nibW ++ zHW) [7, 8, 9]
-    [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)] [] nibL [alignFact 7 16]
+      (.rdx, .var 192), (.rsi, .var 193), (.rdi, .var 194), (.r8, .var 197)]) (zHW) [7, 8, 9]
+    (nibA :: [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)]) [] []
+    [alignFact 7 16]
     [(.mm0, [.var 187, .var 188]), (.mm1, [.var 195, .var 196])]
 
 /-- The round's coefficients at `272` to `336` (ghosts 198 to 205). -/

@@ -5,13 +5,17 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
 import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks of the owned blocks
 
 The walks from the blocks loop's cuts through an owned block (`Decompose.Block`), one per side, and their leaves'
-checks: the head's walk (`w_cD s`) is its label, an edge to `cO s` that writes nothing (`w_cD_ok`).
+checks: the head's walk (`w_cD s`) is its label, an edge to `cO s` that writes nothing (`w_cD_ok`); `cO s`'s
+(`w_cO_ok`) panics when `ζ`'s length is not the layout's `μ` or `owners[s]` is empty, ends the side when it has no
+blocks (an edge to `cS s`), and reaches the first block (an edge to `cBk0 s` under `σO s`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -29,6 +33,9 @@ sym_walk w_cD1 := run code jumpTargets cutsB (cD 1).i (cD 1).S
 
 sym_walk w_cD2 := run code jumpTargets cutsB (cD 2).i (cD 2).S
 
+/-- The writes of a leaf from `cO s`: the frame below the pushes. -/
+def limO : List (Nat × Nat × Nat) := [(0, 0, 2416)]
+
 /-- The head's walk to `cO s`: an edge that writes nothing, `cO s`'s new region from 7 on. -/
 def cDChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 [] (cD s) (cO s) 7 S [] && ((cD s).dirty ++ []).all (covered [] [] (cD s) (cO s)) && S.mem.isEmpty
@@ -44,6 +51,24 @@ sym_walk w_cO0 := run code jumpTargets cutsB (cO 0).i (cO 0).S
 sym_walk w_cO1 := run code jumpTargets cutsB (cO 1).i (cO 1).S
 
 sym_walk w_cO2 := run code jumpTargets cutsB (cO 2).i (cO 2).S
+
+/-- The ghosts at the first block: the side's first block (85), index 0 (81), the jobs empty (82 to 84), `owners[s]`'
+buffer and length (88, 89), the owner entry (90), `.LCPI332_6` (140). -/
+def σO (s : Nat) : List (Nat × Sym) :=
+  [(85, sv s 57), (81, .lit 0), (82, .lit 8), (83, .lit 0), (84, .lit 0), (88, .load 7 (24 * s + 8) 8),
+    (89, .load 7 (24 * s + 16) 8), (90, .load 7 (24 * s + 8) 8), (140, .label ".LCPI332_6")]
+
+/-- `cO s`'s walk: two panics (`S0`, `S2`), the side's end (`S1`), the first block (`S3`). -/
+def cOChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
+  Forms.stopChk S0 && Forms.stopChk S2 &&
+  edgeOk2 [] (cO s) (cS s) 7 S1 limO && ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) &&
+  edgeOk2 (σO s) (cO s) (cBk0 s) 7 S3 limO && ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s))
+
+theorem w_cO0_ok : cOChk 0 w_cO0.S0 w_cO0.S1 w_cO0.S2 w_cO0.S3 = true := by heavy_decide
+
+theorem w_cO1_ok : cOChk 1 w_cO1.S0 w_cO1.S1 w_cO1.S2 w_cO1.S3 = true := by heavy_decide
+
+theorem w_cO2_ok : cOChk 2 w_cO2.S0 w_cO2.S1 w_cO2.S2 w_cO2.S3 = true := by heavy_decide
 
 sym_walk w_cH0 := run code jumpTargets cutsB (cH 0).i (cH 0).S
 
