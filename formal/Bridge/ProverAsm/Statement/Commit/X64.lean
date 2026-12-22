@@ -761,12 +761,19 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
-`max_g`); the defer flag at `40`, set only if the deep pass runs and is deferred (`0 < deep_start < N`); the
+`max_g`); the defer flag at `40`, set only if the deep pass runs and is deferred (`0 < deep_start < N`), and
+always set on a window of half the domain (`windowRows < 2^N`); the
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
 what code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
-dispatch (`DispatchPost`'s `DispatchRt`: `commit_keeping` calls `transform` once a window). -/
+dispatch (`DispatchPost`'s `DispatchRt`: `commit_keeping` calls `transform` once a window).
+
+On a window of half the domain, `commit_keeping` keeps nothing, and it needs the flag set there: a `transform`
+that did not defer would leave it keeping `Codeword::Whole` over half a domain. The Rust always defers on such a
+window. The window rebuilds from the lanes (`TransformPre`), so the plan fuses rows; a lane-major source is
+`Replicas` once the gathered passes (`take`) or the transpose and `replicate` have run; and `defer_deep` is
+`true`. -/
 def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
@@ -778,7 +785,7 @@ def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
     UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
-    (deferred = true → 0 < deep ∧ deep < a.N) ∧
+    (deferred = true → 0 < deep ∧ deep < a.N) ∧ (a.windowRows < 2 ^ a.N → deferred = true) ∧
     ∀ r < a.windowRows, ∀ l < a.numNtts,
       BytesAt m'.dmem (off a.w (8 * (r * a.numNtts + l)))
         (if deferred = true then beforeDeepAt a.N a.start deep a.lane (a.firstRow + r) l
