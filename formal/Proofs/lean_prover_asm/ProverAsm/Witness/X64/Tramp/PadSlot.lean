@@ -93,7 +93,7 @@ public structure PadOk (x : PadCtx) : Prop where
   padN : x.pad.toNat + 8 * x.padLen ≤ 2 ^ 64
   colPad : Apart x.col (8 * (x.slots * x.n)) x.pad (8 * x.padLen)
   colStk : Apart x.col (8 * (x.slots * x.n)) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
-  padStk : Apart x.pad (8 * x.padLen) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
+  padStk : 0 < x.padLen → Apart x.pad (8 * x.padLen) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
   gotN : NoWrap (gotAddr "memcpy") 8
   gotStk : Apart (gotAddr "memcpy") 8 (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
   gotCol : Apart (gotAddr "memcpy") 8 x.col (8 * (x.slots * x.n))
@@ -233,6 +233,7 @@ structure SlotNums (x : PadCtx) (s : Nat) : Prop where
   hB : x.h s + x.B s + (4096 - x.h s) % 64 = 4096
   Bpos : 0 < x.B s
   hmod : ((x.D s).toNat + x.h s) % 64 = 0
+  padPos : 0 < x.padLen
 
 theorem slotNums (hx : PadOk x) {s : Nat} (hs : s < x.slots) (hp : 512 * (s + 1) ≤ x.padLen) :
     SlotNums x s := by
@@ -245,7 +246,7 @@ theorem slotNums (hx : PadOk x) {s : Nat} (hs : s < x.slots) (hp : 512 * (s + 1)
   have hp' : (x.P s).toNat = x.pad.toNat + 4096 * s := by
     unfold PadCtx.P; rw [toNat_add_ofNat_of (by omega)]
   have hh : x.h s < 64 := by unfold PadCtx.h; omega
-  refine ⟨hd, by omega, by omega, hp', by omega, hh, ?_, ?_, ?_, ?_⟩
+  refine ⟨hd, by omega, by omega, hp', by omega, hh, ?_, ?_, ?_, ?_, by omega⟩
   · unfold PadCtx.B; omega
   · unfold PadCtx.B; omega
   · unfold PadCtx.B; omega
@@ -407,14 +408,6 @@ theorem notCol (hx : PadOk x) {X : BitVec 64} {len : Nat} (h1 : x.col.toNat ≤ 
   unfold Apart at *; unfold InStk at ha
   exact not_inRange (by omega) (by omega)
 
-/-- A part of the padding misses the stack. -/
-theorem notPad (hx : PadOk x) {X : BitVec 64} {len : Nat} (h1 : x.pad.toNat ≤ X.toNat)
-    (h2 : X.toNat + len ≤ x.pad.toNat + 8 * x.padLen) {a : BitVec 64} (ha : InStk x a) :
-    ¬ InRange X len a := by
-  have := hx.padStk; have := hx.padN; have := stk_toNat hx; have := hx.fS
-  unfold Apart at *; unfold InStk at ha
-  exact not_inRange (by omega) (by omega)
-
 theorem frame_toNat (hx : PadOk x) {o : Nat} (ho : o < 1320) :
     (x.F + BitVec.ofNat 64 o).toNat = x.F.toNat + o := by
   have := F_toNat hx; have := hx.fN; have := hx.fS
@@ -505,7 +498,7 @@ theorem slot_checks (hp : Placed code k) (hx : PadOk x) {s : Nat} {d : MachineDa
     (h : SlotHead x s d) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ (st.pc = Host.addrOf (k + 792) ∧
       SlotHead x s st.data ∧ reg st.data .rdi = BitVec.ofNat 64 (512 * s) ∧
-      reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen))
+      reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem))
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
   have hwf := rGot_wf (t := hT) (vars := hVars x s) (ret := (Host.addrOf (k + 890)).toBitVec) hx h.stk h.got rfl
   refine walk_then hp wH hwf ⟨rfl, rfl, trivial, trivial⟩ rfl (head_match h)
@@ -523,7 +516,7 @@ theorem slot_checks (hp : Placed code k) (hx : PadOk x) {s : Nat} {d : MachineDa
     intro he
     rw [he] at hc1
     simp at hc1
-  refine .done _ (.inr ⟨hpc, ?_, ?_, ?_, ?_⟩)
+  refine .done _ (.inr ⟨hpc, ?_, ?_, ?_, ?_, hmem⟩)
   · refine ⟨?_, ?_, ?_, ?_, ?_, fun w hw ↦ hmem ▸ h.words w hw, h.slot, h.padOk, hmem ▸ h.stk,
       hmem ▸ h.colMap, hmem ▸ h.padMap, hmem ▸ h.got⟩
     · exact (hm.regs .rsp _ hS1).trans (by rw [rsp_eval, F_add_8])
@@ -671,7 +664,7 @@ theorem slot_scratch (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
       ¬ InRange (x.F - BitVec.ofNat 64 x.S) x.S (x.P s + BitVec.ofNat 64 i) := by
   intro i hi
   have := N.dB; have := N.dC; have := N.pB; have := N.pN; have := N.hB
-  have hcs := hx.colStk; have hps := hx.padStk; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hsk := stk_toNat hx; have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS
   unfold Apart at hcs hps
   have e1 : (x.D s + BitVec.ofNat 64 i).toNat = (x.D s).toNat + i := toNat_add_ofNat_of (by omega)
@@ -685,7 +678,7 @@ theorem slot_src_frame (hx : PadOk x) {s : Nat} (N : SlotNums x s) {n' : Nat} (h
       x.F.toNat + 168 ≤ (x.P s + BitVec.ofNat 64 i).toNat ∧
       (x.P s + BitVec.ofNat 64 i).toNat < x.F.toNat + 240) := by
   intro i hi
-  have := N.pB; have := N.pN; have hps := hx.padStk; have := hx.padN
+  have := N.pB; have := N.pN; have hps := hx.padStk N.padPos; have := hx.padN
   have hsk := stk_toNat hx; have hF := F_toNat hx; have := hx.fS
   unfold Apart at hps
   have e2 : (x.P s + BitVec.ofNat 64 i).toNat = (x.P s).toNat + i := toNat_add_ofNat_of (by omega)
@@ -766,7 +759,7 @@ theorem slot_Fr (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
     ∀ i < 4096, ¬ x.Fr (x.D s + BitVec.ofNat 64 i) ∧ ¬ x.Fr (x.P s + BitVec.ofNat 64 i) := by
   intro i hi
   have := N.dB; have := N.dC; have := N.pB; have := N.pN
-  have hcs := hx.colStk; have hps := hx.padStk; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hsk := stk_toNat hx; have hF := F_toNat hx; have := hx.fS
   unfold Apart at hcs hps
   have e1 : (x.D s + BitVec.ofNat 64 i).toNat = (x.D s).toNat + i := toNat_add_ofNat_of (by omega)
@@ -838,7 +831,7 @@ theorem tail_geo (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
       (∀ p, InRange D' (x.tl s) p → InRange (x.D s) 4096 p) := by
   intro D' P'
   have := N.dB; have := N.dC; have := N.pB; have := N.pN; have hab := tl_add N
-  have hcs := hx.colStk; have hps := hx.padStk; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hcp := hx.colPad
   have hsk := stk_toNat hx; have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS
   have := hx.fN
@@ -1318,6 +1311,29 @@ theorem slot_tail (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s 
     have heq : s + 1 = x.slots := by
       simpa only [Bool.not_eq_false', decide_eq_true_eq] using hc1
     exact .done _ ⟨hstep, .inr ⟨heq, hpc7⟩⟩
+
+/-- **A slot**: from the slot loop's head for slot `s`, slot `s`'s block copied, then the head for
+`s + 1` or the task's end, or a stop entry. -/
+public theorem slot_step (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s : Nat}
+    {d : MachineData} (h : SlotHead x s d) :
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ (SlotStep x s d st.data ∧
+      ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
+        (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd)))))
+      ⟨d, Host.addrOf (k + slotAt)⟩ := by
+  refine (slot_checks hp hx h).bind fun st1 h1 ↦ ?_
+  rcases h1 with hs | ⟨hpc1, h1, hrdi, hrbp, hpad, hmem⟩
+  · exact .done _ (.inl hs)
+  obtain ⟨d1, pc1⟩ := st1
+  simp only at hpc1
+  subst hpc1
+  refine (slot_copy1 hp hmc hx h1 hrdi hpad).bind fun st4 ⟨hpc4, M⟩ ↦ ?_
+  obtain ⟨d4, pc4⟩ := st4
+  simp only at hpc4
+  subst hpc4
+  refine (slot_tail hp hmc hx h1 hpad M).mono fun st ⟨hst, hnext⟩ ↦ .inr ⟨?_, hnext⟩
+  simp only at hmem
+  exact ⟨hmem ▸ hst.copied, hmem ▸ hst.same, hmem ▸ hst.kept, hst.rsp, hst.rbp.trans hrbp, hst.df,
+    hst.padOk⟩
 
 end
 
