@@ -22,6 +22,8 @@ stack lemmas do not cover them; `FragmentFrame` does.
 - `FragmentFrame.call_apart`: a callee entered at `fragBase m` with `Sr + 8 ≤ S` bytes of stack writes
   no frame byte through the runtime, its stack or a gift in `X`; `callee_scratch` puts its stack below
   the frame.
+- `callee_scratchRet`, `callee_rtPre`: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes runs on the
+  start's stack, and its `RtPre` follows from the start's.
 - `dirty_inFrag`: a cut whose region 0 is the frame and whose dirty ranges lie in it (`DirtyFrag`) dirties
   only frame bytes.
 -/
@@ -185,6 +187,58 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.call_apart
     rw [h.inFrag_iff] at ha
     omega
   · exact hX a (hG a hg) ha
+
+omit [Kraken.Labels] in
+/-- **A callee's own stack** (its `Sr` bytes and return address), entered at the frame's base with
+`Sr + 8 ≤ S`, is the start's. -/
+theorem callee_scratchRet {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S) {d : MachineData}
+    (hd : rspOf d = fragBase m) {a : BitVec 64} (ha : scratchRet d Sr a) : scratchRet m S a := by
+  have hS0 := hstk.1
+  have hl := (rspOf m).isLt
+  have hb := fragBase_toNat (m := m) (by omega)
+  have hsub := sub_toNat hS0
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, sub_toNat (by rw [hb]; omega), hb]
+  unfold scratchRet at ha ⊢
+  rw [inRange_iff (by rw [hsub']; omega), hsub'] at ha
+  rw [inRange_iff (by rw [hsub]; have := hstk.2.1; omega), hsub]
+  omega
+
+/-- **A callee's runtime precondition**, entered at the frame's base with `Sr + 8 ≤ S` bytes of stack, the
+start's memory kept, at a runtime state `σ` that owns only what `σ0` owned at the start or what was not data
+memory then. -/
+theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
+    {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
+    (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem) (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m a) :
+    RtPre rt Sr σ d := by
+  have hstk := hrt0.1
+  have hS0 := hstk.1
+  have hl := (rspOf m).isLt
+  have hb := fragBase_toNat (m := m) (by omega)
+  have hsub := sub_toNat hS0
+  have hsub' : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m).toNat - 8 - Sr := by
+    rw [hd, sub_toNat (by rw [hb]; omega), hb]
+  -- a byte of the callee's stack is one of the start's, mapped then
+  have hmap : ∀ a, scratchRet d Sr a → (m.dmem.get? a).isSome := fun a ha => by
+    have hs := callee_scratchRet hstk hSr hd ha
+    unfold scratchRet at hs
+    rw [inRange_iff (by rw [hsub]; have := hstk.2.1; omega), hsub] at hs
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m - BitVec.ofNat 64 S) (a := a) (n := S + 8) (by rw [hsub]; omega)
+      (by rw [hsub]; omega)
+    exact hstk.2.2 i hi
+  refine ⟨⟨by rw [hd, hb]; omega, by rw [hd, hb]; omega, fun i hi => ?_⟩, hinv, hla, fun a ha ho => ?_, hgot,
+    fun l hl i hi hs => hrt0.2.2.2.2.2 l hl i hi (callee_scratchRet hstk hSr hd hs)⟩
+  · have ha : scratchRet d Sr (rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i) := by
+      unfold scratchRet InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      exact hi
+    exact hk _ (hmap _ ha)
+  · rcases hown a ho with h | h
+    · exact hrt0.2.2.2.1 a (callee_scratchRet hstk hSr hd ha) h
+    · have := hmap a ha
+      unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
 
 end
 

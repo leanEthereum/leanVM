@@ -13,7 +13,8 @@ runtime's memory, not a list of ranges (`ProverAsm.Runtime.RtPre`, `RtPost`, `Ha
   `σ.own`, the scratch stack, the caller's gift `G` and the bytes that were not data memory. The
   function's outer memory `Out` holds the runtime's memory at the entry, the scratch stack and the
   gift; what the runtime owns later is in it or was not data memory at the entry (the last clause
-  of `RtPost`), which is the proof's own invariant.
+  of `RtPost`), which is the proof's own invariant. `CallEff.of_rtpost_in`: the same with the gift in the
+  callee's ranges of the caller's regions (a result in the caller's frame).
 - `fresh2_handed`: the block a call handed out (`Handed`) as the new born region of the cut after
   the call.
 - `stop_call`: a call of a stop entry (a panic) whose return address is not its cut's is a cut of
@@ -62,6 +63,50 @@ theorem CallEff.of_rtpost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtS
     · exact happ r b n hr i hi (.inl h)
     · exact happ r b n hr i hi (.inr (.inl h))
     · exact happ r b n hr i hi (.inr (.inr h))
+    · have := hmapped r b n hr i hi
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  kept := hpost.1.2
+  saved := hpost.1.1
+
+/-- **A call into the runtime that writes the caller's regions** is a `CallEff`: as `CallEff.of_rtpost`, but
+the gift `G` lies in the callee's ranges `clim` of the caller's regions (a result the callee writes in the
+caller's frame), so the footprint is the runtime's memory, the scratch stack and the bytes that were not data
+memory. -/
+theorem CallEff.of_rtpost_in [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
+    {d1 d2 m0 : MachineData} {E : Env} {Out : BitVec 64 → Prop} {B : Cut2}
+    {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
+    (hpost : RtPost rt S σ σ' G d1 d2) (hk0 : Kept m0.dmem d1.dmem)
+    (hown : ∀ a, σ.own a → Out a ∨ Unm m0 a) (hscr : ∀ a, scratch d1 S a → Out a ∨ Unm m0 a)
+    (hG : ∀ a, G a → InLim E clim a)
+    (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
+    (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
+      ∀ i < n, ¬(σ.own (b + BitVec.ofNat 64 i) ∨ scratch d1 S (b + BitVec.ofNat 64 i))) :
+    CallEff E Out m0 B g' p clim
+      (fun a => σ.own a ∨ scratch d1 S a ∨ (d1.dmem.get? a).isNone) d1 d2 where
+  frame := hpost.2.2.2.1.mono fun a h => by
+    rcases h with h | h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inl (.inr (.inl h)))
+    · exact .inl (hG a h)
+    · exact .inr (.inl (.inr (.inr h)))
+  rc a h := by
+    rcases h with h | h | h
+    · exact hown a h
+    · exact hscr a h
+    · refine .inr ?_
+      unfold Unm
+      cases h0 : m0.dmem.get? a with
+      | none => rfl
+      | some _ =>
+        have := hk0 a (by rw [h0]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+  apart r b n hr i hi h := by
+    rcases h with h | h | h
+    · exact happ r b n hr i hi (.inl h)
+    · exact happ r b n hr i hi (.inr h)
     · have := hmapped r b n hr i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
