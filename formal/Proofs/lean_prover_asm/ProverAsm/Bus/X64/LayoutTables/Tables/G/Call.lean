@@ -292,11 +292,6 @@ theorem newBlk_live {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d)
     NewBlk σ0 m0 σ d x.1 x.2 :=
   ⟨(hrt.1.2.1.2.2 x hx).1, (hrt.1.2.1.2.2 x hx).2.1, fun i hi => ⟨h0 i hi, hrt.1.2.1.1 x hx i hi⟩⟩
 
-/-- A range of a cut's list (`dirty`, a leaf's or a call's) that `B` keeps (`covered`), or one in a region from `p`
-on, which `B` drops. -/
-def coveredP (σs : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (p : Nat) (q : Nat × Nat × Nat) : Bool :=
-  (decide (p ≤ q.1) && decide (q.2.2 ≤ (A.rs.getD q.1 (0, 0)).2)) || covered σs ex A B q
-
 /-- **After a runtime call from a cut `A` of G to `B`**, the callee entered at the frame's base and writing the
 caller's bytes `G` within `clim`; `B` has `A`'s first `p` regions, the others (born, in the blocks `L`) dropped:
 the call's effect on `A`'s regions and `B`'s facts but its own. -/

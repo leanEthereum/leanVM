@@ -121,8 +121,8 @@ omit [Host] in
 theorem inLim_blk {o hi : Nat} {b : BitVec 64} {sz : Nat} (hnw : NoWrap b sz) {a : BitVec 64} (h1 : b.toNat + o ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) (hhi : hi ≤ sz) :
     InRange b sz a := (inRange_iff hnw).mpr ⟨by omega, by omega⟩
 
-/-- The first `prod`'s key: `[min(b, v_pc), max(b, v_pc)] = [6, 13]` (ghosts 50, 51). -/
-def Key1 (g : Nat → BitVec 64) : Prop := g 50 = 6 ∧ g 51 = 13
+/-- A two-column key `[x, y]` in the ghosts 50, 51. -/
+def Key2 (x y : Nat) (g : Nat → BitVec 64) : Prop := g 50 = BitVec.ofNat 64 x ∧ g 51 = BitVec.ofNat 64 y
 
 /-- **The key and `malloc(544)`**, from `gB1` to `gM2`: the key `[min(b, v_pc), max(b, v_pc)]` in region 10 (ghosts
 50, 51), the leaf null or a new block. -/
@@ -131,19 +131,19 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (hA : AtT k S σ0 m0 gB1 (GFacts rt σ0 m0 14 rJ [(g 48, 16)]) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM2
-        (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key1 g) g' st') st := by
+        (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key2 6 13 g) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have h37 : g 37 = 6 := hA.p.1.2.1.2 6 (by omega)
   have h39 : g 39 = 13 := hA.p.1.2.1.2 8 (by omega)
-  have hk : ∀ d2, Key1 (gC [(50, minS), (51, maxS)] [(.rax, 49)] [] (gB1.envAt k g st.data) d2) := fun d2 => by
+  have hk : ∀ d2, Key2 6 13 (gC [(50, minV 37 39), (51, maxV 37 39)] [(.rax, 49)] [] (gB1.envAt k g st.data) d2) := fun d2 => by
     have e37 : (gB1.envAt k g st.data).vars 37 = 6 := h37
     have e39 : (gB1.envAt k g st.data).vars 39 = 13 := h39
     refine ⟨?_, ?_⟩
-    · show minS.eval (gB1.envAt k g st.data) = 6
-      simp only [minS, Sym.eval, SBool.eval, e37, e39]
+    · show (minV 37 39).eval (gB1.envAt k g st.data) = 6
+      simp only [minV, Sym.eval, SBool.eval, e37, e39]
       decide
-    · show maxS.eval (gB1.envAt k g st.data) = 13
-      simp only [maxS, Sym.eval, SBool.eval, e37, e39]
+    · show (maxV 37 39).eval (gB1.envAt k g st.data) = 13
+      simp only [maxV, Sym.eval, SBool.eval, e37, e39]
       decide
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := gB1_regs
@@ -164,7 +164,7 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (by decide) hA hm hpc hF (fun s _ j hj b sz hb i hi => ?_) gB1_call (by decide) hr1 hr2 (by omega) (by decide)
     (by decide)
     (fun _ j' h => by rcases h with rfl | rfl | rfl | ⟨h1, h2⟩ <;> [rfl; rfl; rfl; (interval_cases j' <;> rfl)])
-    (fun _ => rfl) (fun _ => rfl) (Q := Key1) hk
+    (fun _ => rfl) (fun _ => rfl) (Q := Key2 6 13) hk
   have hj : j = 6 ∨ j = 10 := by simpa [gB1, cutG] using hj
   rcases hj with rfl | rfl
   · rw [show (gB1.regions g)[6]? = some (g 22, 624) from rfl, Option.some.injEq, Prod.mk.injEq] at hb
@@ -177,10 +177,10 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `gM2` to `gB2`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem gM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : AtT k S σ0 m0 gM2 (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key1 g) g st) :
+    (hA : AtT k S σ0 m0 gM2 (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key2 6 13 g) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB2
-        (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key1 g) g' st') st := by
+        (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM2 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
@@ -189,7 +189,7 @@ theorem gM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     cases this
   have h := g_blk (A := gM2) (B := gB2) (n := 14) (r := rJ) (pad := [(g 48, 16)]) (j := 49) (sz := 544) hpre hS
     (by decide) (by decide) rfl rfl (by decide) rfl (by decide) rfl rfl (by decide) (by decide) (by decide)
-    (hA.reP (P' := fun g' d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g' d ∧ Key1 g') hA.p) hnz (fun s _ j hj b sz hb i hi => ?_) hm hpc gM2_edge gM2_within
+    (hA.reP (P' := fun g' d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g' d ∧ Key2 6 13 g') hA.p) hnz (fun s _ j hj b sz hb i hi => ?_) hm hpc gM2_edge gM2_within
   · rw [show gOf [] (gM2.envAt k g st.data) = g from funext fun _ => rfl] at h
     exact h.reP h.p
   have hj : j = 6 ∨ j = 10 := by simpa [gM2, cutG] using hj

@@ -42,17 +42,17 @@ theorem push_new {r : GRecs} {d : DataMem} {s : GShape} (h : GAt r d (fr0 m0) s)
   exact ⟨_, h1, by rw [h2]; exact List.perm_append_comm⟩
 
 omit [Host] in
-/-- `prod(b, v_pc, 0)` as the inline leaf holds it: the key `[6, 13]`, `E::ONE`. -/
-theorem prodBd_eq : FormRs.term [6, 13] (eNew 1 0 0) = prod 13 6 0 := by
-  show _ = FormRs.term [min 13 6, max 13 6] (gpowRs 0)
-  rw [← Term.one_eq_gpow0]
-  decide
+/-- A one-term form as an inline leaf holds it: the key `[a, b]`, `a ≤ b`, the value `E::ONE`, is `prod(b, a, 0)`. -/
+theorem prod_term {a b : Nat} (h : a ≤ b) : FormRs.term [a, b] (eNew 1 0 0) = prod b a 0 := by
+  show _ = FormRs.term [min b a, max b a] (gpowRs 0)
+  rw [← Term.one_eq_gpow0, Nat.min_eq_right h, Nat.max_eq_left h]
+  rfl
 
 /-- **`prod(b, pc, 1)`**, from `gB2` to `gP`: `prod(b, v_pc, 0)`, built inline, a record at the frame's 200, then
 the call's result at the frame's 408. -/
 theorem gB2_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 gB2 (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key1 g) g st) :
+    (hA : AtT k S σ0 m0 gB2 (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 13 g) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gP
       (GFacts rt σ0 m0 14 rP []) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -85,7 +85,7 @@ theorem gB2_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
     show [(g 50).toNat, (g 51).toNat] = [6, 13]
     rw [hA.p.2.1, hA.p.2.2]
     rfl
-  rw [hks, prodBd_eq] at hform
+  rw [hks, prod_term (a := 6) (b := 13) (by decide)] at hform
   have hform' : FormAt st1.data.dmem (off (fr0 m0) 200) (prod 13 6 0)
       (some (.mk (g 49) [(⟨2, g 48⟩, [6, 13], eNew 1 0 0)] [])) := by rw [off]; exact hform
   have hfb : formBlocks (some (Node.mk (g 49) [(⟨2, g 48⟩, [6, 13], eNew 1 0 0)] [])) =

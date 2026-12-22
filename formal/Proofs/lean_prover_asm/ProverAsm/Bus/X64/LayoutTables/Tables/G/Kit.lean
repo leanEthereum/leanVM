@@ -1,0 +1,145 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutTables.Tables.G.Inline
+
+/-!
+# `tables`' phase G: the blocks of a cut, and dropping them
+
+A cut `cutG … bl` has the blocks `bl` the code is filling as its born regions from 10 on: they lie in those blocks
+and the result's buffer (`cutG_born`), and a leaf that writes the frame and them writes nothing else (`cutG_lim`).
+Once a one-term form built inline in them is a record, an edge to a cut without them drops them (`g_drop`).
+-/
+
+namespace ProverAsm.Bus.X64.LayoutTables.Tables
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Model.Layout.Verifier
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The blocks `bl` (base ghost, bytes) at the ghosts `g`. -/
+def blksAt (bl : List (Nat × Nat)) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := bl.map fun q => (g q.1, q.2)
+
+/-- A cut of G's regions from 10 on are its blocks. -/
+theorem cutG_region {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
+    {g : Nat → BitVec 64} {j : Nat} (hj : 10 ≤ j) {b : BitVec 64} {sz : Nat}
+    (hb : ((cutG i regs words bl ret).regions g)[j]? = some (b, sz)) : (b, sz) ∈ blksAt bl g := by
+  have hb' : ((rsG ++ bl)[j]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+    (Cut.regions_get (cutG i regs words bl ret).toCut g j).symm.trans hb
+  have hl10 : rsG.length = 10 := rfl
+  rw [List.getElem?_append_right (by omega), hl10] at hb'
+  obtain ⟨p, hp, hpe⟩ := Option.map_eq_some_iff.mp hb'
+  rw [← hpe]
+  exact List.mem_map.mpr ⟨p, List.mem_of_getElem? hp, rfl⟩
+
+/-- **A cut of G's born regions**: the result's buffer and its blocks. -/
+theorem cutG_born {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
+    {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} (h22 : (g 22, 624) ∈ L) (hbl : ∀ x ∈ blksAt bl g, x ∈ L) :
+    ∀ j ∈ (cutG i regs words bl ret).born, ∀ b sz, ((cutG i regs words bl ret).regions g)[j]? = some (b, sz) →
+      ∀ i' < sz, InRegions L (b + BitVec.ofNat 64 i') := by
+  intro j hj b sz hb i' hi
+  refine ⟨(b, sz), ?_, inRange_add hi⟩
+  simp only [cutG, List.mem_cons, List.mem_map] at hj
+  rcases hj with rfl | ⟨⟨q, j'⟩, -, rfl⟩
+  · have hb' : ((rsG ++ bl)[6]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+      (Cut.regions_get (cutG i regs words bl ret).toCut g 6).symm.trans hb
+    rw [List.getElem?_append_left (by decide), show rsG[6]? = some (22, 624) from rfl, Option.map_some,
+      Option.some.injEq] at hb'
+    rw [← hb']
+    exact h22
+  · exact hbl _ (cutG_region (by omega) hb)
+
+/-- The ranges a leaf from a cut of G with the blocks `bl` may write: the frame's, or within a block. -/
+def limG (bl : List (Nat × Nat)) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => q == (0, 0, 2064) ||
+    (decide (10 ≤ q.1) && decide (q.1 < 10 + bl.length) && decide (q.2.2 ≤ (bl.getD (q.1 - 10) (0, 0)).2))
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
+
+/-- **A leaf from a cut of G writes the frame and its blocks**: `GFacts.leaf`'s `hlim`. -/
+theorem cutG_lim {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl : List (Nat × Nat)} {ret : Nat}
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 (cutG i regs words bl ret) P0 g st) {lim : List (Nat × Nat × Nat)}
+    (hl : limG bl lim = true) {a : BitVec 64} (h : InLim ((cutG i regs words bl ret).envAt k g st.data) lim a) :
+    InLim ((cutG i regs words bl ret).envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions (blksAt bl g) a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  have hc := List.all_eq_true.mp hl q hq
+  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at hc
+  rcases hc with rfl | ⟨⟨h10, hlt⟩, hle⟩
+  · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
+  · have hb' : ((rsG ++ bl)[q.1]?).map (fun p => (g p.1, p.2)) = some (b, sz) :=
+      (Cut.regions_get (cutG i regs words bl ret).toCut g q.1).symm.trans hb
+    have hl10 : rsG.length = 10 := rfl
+    rw [List.getElem?_append_right (by omega), hl10] at hb'
+    obtain ⟨p, hp, hpe⟩ := Option.map_eq_some_iff.mp hb'
+    simp only [Prod.mk.injEq] at hpe
+    obtain ⟨rfl, rfl⟩ := hpe
+    have hgd : bl.getD (q.1 - 10) (0, 0) = p := by simp [List.getD_eq_getElem?_getD, hp]
+    rw [hgd] at hle
+    exact .inr ⟨(g p.1, p.2), List.mem_map.mpr ⟨p, List.mem_of_getElem? hp, rfl⟩,
+      inLim_blk (hA.wf.noWrap q.1 _ _ hb) h1 h2 hle⟩
+
+/-- **An edge from a cut `A` of G to `B` that drops `A`'s regions from `p` on**, the blocks the code was filling
+(`pad`, born): `B`'s facts `P` at the next state. -/
+theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
+    (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
+    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 A P0 g st) {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)}
+    (hF : GFacts rt σ0 m0 n r pad g st.data)
+    (hbl : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+      ∀ i < sz, InRegions (pad ++ [(g 22, 624)]) (b + BitVec.ofNat 64 i))
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A B p Sy lim = true)
+    (hcv : (A.dirty ++ lim).all (coveredP [] [] A B p) = true)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data) : AtT k S σ0 m0 B P g st' := by
+  have hnew : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
+      σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i) := by
+    obtain ⟨⟨-, -, σ, s, -, -, hnb, -⟩, -⟩ := hF
+    intro j hj b sz hb i hi
+    obtain ⟨x, hx, hxa⟩ := hbl j hj b sz hb i hi
+    refine (newBlk_byte (S := S) hnb ⟨x, ?_, hxa⟩).1
+    rcases List.mem_append.mp hx with hx | hx
+    · exact List.mem_append_left _ hx
+    · rw [List.mem_singleton.mp hx]
+      exact List.mem_append_right _ List.mem_cons_self
+  have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ => rfl
+  have hbd := alignedG_ok (k := k) (d := st'.data) (g := g) hpre hS hB0
+    (by rw [hBr, List.take_take, Nat.min_eq_left hp10]; exact hAr) (base0 hA hA0).1 (g46_label hA hAl hAr)
+  have h := hA.next hm hpc hok (fresh2_none (by rw [hBr]; exact List.length_take_le _ _))
+    (by rw [hBal]; exact fun q hq => by cases hq) (by rw [hg, hBb]; exact hbd) (fun a h => ?_) (H' := Hp σ0 m0) (P' := P)
+    (by rw [hg]; exact hP)
+  · rw [hg] at h
+    exact h
+  rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
+  · have hcq := List.all_eq_true.mp hcv q hq
+    simp only [coveredP, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcq
+    rcases hcq with ⟨hpq, hsz⟩ | hcq
+    · have hb' : (A.regions g)[q.1]? = some (b, sz) := hb
+      have hlt := regions_lt (B := A.toCut) hb'
+      have hsz' : sz = (A.rs.getD q.1 (0, 0)).2 := by
+        rw [Cut.regions_get] at hb'
+        obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp hb'
+        cases hxe
+        simp [List.getD_eq_getElem?_getD, hx]
+      have hborn : q.1 ∈ A.born := by
+        have := List.all_eq_true.mp hbn q.1 (List.mem_range.mpr hlt)
+        simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, List.contains_eq_mem] at this
+        rcases this with (h | h) | ⟨-, h⟩
+        · exact h
+        · omega
+        · omega
+      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+      exact .inr (hnew q.1 hborn b sz hb' i hi)
+    · exact .inl (covered_spec (fun _ _ => rfl) hcq ⟨q, List.mem_singleton_self _, b, sz, hb, h1, h2⟩)
+  · exact .inr h
+
+end
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables.Tables

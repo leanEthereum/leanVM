@@ -39,8 +39,8 @@ abbrev eightLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106"
 
 /-- Phase G's cut directives: each call's return, each `malloc`'s null test's other side, and `dPair`. -/
 def cutsG : List Nat :=
-  [2848, 2853, 2885, 2919, 2938, 2940, 2951, 2953, 2969, 2973, 2977, 2981, 2983, 2985, 2996, 2998, 3011, 3013, 3023,
-    3025, 3041, 3043, 3045, 3049, 3051, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3101, 3103, 3108, 3110, 3123,
+  [2848, 2853, 2885, 2919, 2938, 2940, 2951, 2953, 2969, 2973, 2977, 2981, 2983, 2985, 2996, 2998, 3009, 3011, 3013, 3023,
+    3025, 3037, 3041, 3043, 3045, 3049, 3051, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3101, 3103, 3108, 3110, 3123,
     3125, 3130, 3132, 3145, 3147, 3159, 3161, 3196, 3199, 3201, 3210, 3212, 3231, 3234, 3236, 3246, 3248, 3267, 3270,
     3272, 3282, 3284, 3303, 3306, 3308, 3311, 3313, 3317, 3319, 3332, 3334, 3345, 3347, 3362, 3364, 3366, 3375, 3377,
     3390, 3392, 3396, 3398, 3413, 3426, 3428, 3441, 3443, 3450, 3465, 3467, 3470, 3472, 3493, 3495, 3497, 3500, 3502,
@@ -59,6 +59,11 @@ def labWG : List Write :=
 
 /-- RSP 8 into the frame 16-aligned, `.LCPI1172_22` 32-aligned. -/
 def alignedG : List (Sym × Nat) := alignedH ++ [alignFactAt 8 0 32]
+
+/-- A range of a cut's list (`dirty`, a leaf's or a call's) that `B` keeps (`covered`), or one in a region from `p`
+on, which `B` drops. -/
+def coveredP (σs : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (p : Nat) (q : Nat × Nat × Nat) : Bool :=
+  (decide (p ≤ q.1) && decide (q.2.2 ≤ (A.rs.getD q.1 (0, 0)).2)) || covered σs ex A B q
 
 /-- A cut of phase G at `i`, with the registers `regs` besides RSP, the words `words` besides phase H's and the
 label regions', the blocks `blks` (base ghost, bytes; regions from 10 on, born); its walk's call returns to
@@ -157,6 +162,49 @@ def gL1 : Cut2 := cutG 2977 regs9 jumpW (ret := 2981)
 
 /-- After `<Form as Add>::add` into the frame's 56: `state_derived`'s next `pc`; `malloc(16)` returns to 2983. -/
 def gA2 : Cut2 := cutG 2981 regs9 jumpW (ret := 2983)
+
+/-! ## `prod(b, v_fp, 0) + prod(b, fp, 0)`, both inline
+
+Each inline form reuses the ghosts 48 to 51 (its key's buffer, its leaf, its key) and the regions 10 and 11: once
+its form is written, an edge to a cut without them makes it a record (`gD1`, `gD2`). -/
+
+/-- After `malloc(16)` for `prod(b, v_fp, 0)`'s key; `handle_alloc_error` returns to 4080. -/
+def gM3 : Cut2 := cutG 2983 (regs9 ++ [(.rax, .var 48)]) jumpW (ret := 4080)
+
+/-- The key's buffer (region 10); `malloc` returns to 2996. -/
+def gB3 : Cut2 := cutG 2985 (regs9 ++ [(.rax, .ptr 10 0)]) jumpW [(48, 16)] (ret := 2996)
+
+/-- After `malloc(544)` for the leaf, the key `[min(b, v_fp), max(b, v_fp)]` (ghosts 50, 51) in its buffer;
+`handle_alloc_error` returns to 4085. -/
+def gM4 : Cut2 := cutG 2996 (regs9 ++ [(.r15, .ptr 10 0), (.rax, .var 49)]) (jumpW ++ keyBdW) [(48, 16)] (ret := 4085)
+
+/-- The leaf (region 11). -/
+def gB4 : Cut2 := cutG 2998 (regs9 ++ [(.r15, .ptr 10 0), (.rax, .ptr 11 0)]) (jumpW ++ keyBdW) [(48, 16), (49, 544)]
+
+/-- `prod(b, v_fp, 0)` a record at the frame's 200; `malloc(16)` returns to 3011. -/
+def gD1 : Cut2 := cutG 3009 regs9 jumpW (ret := 3011)
+
+/-- After `malloc(16)` for `prod(b, fp, 0)`'s key; `handle_alloc_error` returns to 4090. -/
+def gM5 : Cut2 := cutG 3011 (regs9 ++ [(.rax, .var 48)]) jumpW (ret := 4090)
+
+/-- The key's buffer (region 10); `malloc` returns to 3023. -/
+def gB5 : Cut2 := cutG 3013 (regs9 ++ [(.rax, .ptr 10 0)]) jumpW [(48, 16)] (ret := 3023)
+
+/-- After `malloc(544)`, the key `[min(b, fp), max(b, fp)]` in its buffer; `handle_alloc_error` returns to 4095. -/
+def gM6 : Cut2 := cutG 3023 (regs9 ++ [(.r15, .ptr 10 0), (.rax, .var 49)]) (jumpW ++ keyBdW) [(48, 16)] (ret := 4095)
+
+/-- The leaf (region 11). -/
+def gB6 : Cut2 := cutG 3025 (regs9 ++ [(.r15, .ptr 10 0), (.rax, .ptr 11 0)]) (jumpW ++ keyBdW) [(48, 16), (49, 544)]
+
+/-- `pc` kept at the frame's 336, `state_derived`'s argument. -/
+def pcW : List Write := [⟨0, 336, 8, .var 31⟩]
+
+/-- `prod(b, fp, 0)` a record at the frame's 408; `<Form as Add>::add` returns to 3041. -/
+def gD2 : Cut2 := cutG 3037 regs9 (jumpW ++ pcW) (ret := 3041)
+
+/-- After `<Form as Add>::add` into the frame's 24: `prod(b, v_fp, 0) + prod(b, fp, 0)`; `malloc(8)` returns to
+3043. -/
+def gA3 : Cut2 := cutG 3041 regs9 (jumpW ++ pcW) (ret := 3043)
 
 end
 

@@ -135,19 +135,19 @@ theorem gM1_edge : edgeOk2 [] gM1 gB1 10 wGM1.S1 [] = true := by decide +kernel
 
 theorem gM1_within : writesWithin wGM1.S1 [] = true := by decide +kernel
 
-/-- The key's columns, sorted: `min(v_pc, b)` and `max(v_pc, b)` as the code's `cmov`s compute them. -/
-def minS : Sym := .ite (.cmp .ult .W64 (.var 37) (.var 39)) (.var 37) (.var 39)
+/-- A two-column key's columns, sorted: `min(x, y)` and `max(x, y)` of the ghosts `x`, `y`, as the code's `cmov`s
+compute them. -/
+def minV (x y : Nat) : Sym := .ite (.cmp .ult .W64 (.var x) (.var y)) (.var x) (.var y)
 
-def maxS : Sym :=
-  .ite (.and (.not (.cmp .ult .W64 (.var 37) (.var 39))) (.not (.cmp .eq .W64 (.var 37) (.var 39)))) (.var 37)
-    (.var 39)
+def maxV (x y : Nat) : Sym :=
+  .ite (.and (.not (.cmp .ult .W64 (.var x) (.var y))) (.not (.cmp .eq .W64 (.var x) (.var y)))) (.var x) (.var y)
 
 /-- `malloc(544)` for the leaf. -/
 theorem gB1_regs : wGB1.S0.reg .rsp = some (.ptr 0 0) ∧ wGB1.S0.reg .rdi = some (.lit 544) := by decide +kernel
 
 /-- **`malloc(544)`**, from `gB1` to `gM2`: the key's words the ghosts 50, 51. -/
 theorem gB1_call :
-    callOk2 [(50, minS), (51, maxS)] [(.rax, 49)] [] gB1 gM2 11 wGB1.S0 [(0, 0, 2064), (10, 0, 16)] [] [] = true := by
+    callOk2 [(50, minV 37 39), (51, maxV 37 39)] [(.rax, 49)] [] gB1 gM2 11 wGB1.S0 [(0, 0, 2064), (10, 0, 16)] [] [] = true := by
   decide +kernel
 
 theorem gB1_writes : ((recsT ++ [(872, 24), (280, 48)]).all fun q => untouched wGB1.S0 0 q.1 q.2) = true := by
