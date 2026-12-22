@@ -210,6 +210,52 @@ def twiddleTables : List (Label × List UInt8) :=
   [(".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes), (".LCPI638_1", wordBytes 4), (".LCPI638_2", wordBytes 8),
     (".LCPI638_3", wordBytes 12), (".LCPI638_4", wordBytes 63), (".LCPI638_5", wordBytes 16)]
 
+/-- The sixteen bytes `standard` and `F64::inv` read with an aligned 16-byte move (`vmovdqa`): the carry-less
+products of the nibbles `0` to `15` by `0x1b`, the reduction of `x^64 + x^4 + x^3 + x + 1`. -/
+def nibbleReduceBytes : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
+
+/-- The 32 bytes the closures of `run_layers` read with `vmovdqa`: a byte shuffle table of the same reduction, in
+both lanes. -/
+def layersShuffleBytes : List UInt8 :=
+  let half : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+  half ++ half
+
+/-- `standard(dim)`'s read-only data, assembly lines 243153 to 243258 and 310878: the powers `2^0` to `2^47` four
+a table (`.LCPI615_0` to `.LCPI615_11`) and the lane indices `[0, 1, 2, 3]` (`.LCPI615_12`), 32-byte aligned
+(`vmovaps`, `vmovdqa`); the words `1`, `4`, `8`, `12`, `63`, `16` (`.LCPI615_13`, `.LCPI615_14`, `.LCPI615_16` to
+`.LCPI615_19`, `vpbroadcastq`); `nibbleReduceBytes` at `.LCPI615_15` and at `F64::inv`'s `.LCPI747_0`, 16-byte
+aligned. -/
+def standardTables : List (Label × List UInt8) :=
+  [(".LCPI615_0", [1, 2, 4, 8].flatMap wordBytes), (".LCPI615_1", [16, 32, 64, 128].flatMap wordBytes),
+    (".LCPI615_2", [256, 512, 1024, 2048].flatMap wordBytes),
+    (".LCPI615_3", [4096, 8192, 16384, 32768].flatMap wordBytes),
+    (".LCPI615_4", [65536, 131072, 262144, 524288].flatMap wordBytes),
+    (".LCPI615_5", [1048576, 2097152, 4194304, 8388608].flatMap wordBytes),
+    (".LCPI615_6", [16777216, 33554432, 67108864, 134217728].flatMap wordBytes),
+    (".LCPI615_7", [268435456, 536870912, 1073741824, 2147483648].flatMap wordBytes),
+    (".LCPI615_8", [4294967296, 8589934592, 17179869184, 34359738368].flatMap wordBytes),
+    (".LCPI615_9", [68719476736, 137438953472, 274877906944, 549755813888].flatMap wordBytes),
+    (".LCPI615_10", [1099511627776, 2199023255552, 4398046511104, 8796093022208].flatMap wordBytes),
+    (".LCPI615_11", [17592186044416, 35184372088832, 70368744177664, 140737488355328].flatMap wordBytes),
+    (".LCPI615_12", [0, 1, 2, 3].flatMap wordBytes), (".LCPI615_13", wordBytes 1), (".LCPI615_14", wordBytes 4),
+    (".LCPI615_16", wordBytes 8), (".LCPI615_17", wordBytes 12), (".LCPI615_18", wordBytes 63),
+    (".LCPI615_19", wordBytes 16), (".LCPI615_15", nibbleReduceBytes), (".LCPI747_0", nibbleReduceBytes)]
+
+/-- The read-only data of `run_layers` and the code that calls it: `twiddle`'s, and the shuffle table each of
+`run_layers`' three closures reads (`.LCPI635_0`, `.LCPI636_0`, `.LCPI637_0`, 32-byte aligned; assembly lines
+251663, 254753, 256316). -/
+def runLayersTables : List (Label × List UInt8) :=
+  twiddleTables ++ [(".LCPI635_0", layersShuffleBytes), (".LCPI636_0", layersShuffleBytes),
+    (".LCPI637_0", layersShuffleBytes)]
+
+/-- `transform`'s read-only data: `run_layers`', and the eight zero bytes whose address it takes
+(`.Lanon.8452a034753561ef8dfe2924a1481160.106`, assembly line 454101). -/
+def transformTables : List (Label × List UInt8) :=
+  runLayersTables ++ [(".Lanon.8452a034753561ef8dfe2924a1481160.106", List.replicate 8 0)]
+
+/-- `commit_keeping`'s read-only data: `standard`'s and `transform`'s. -/
+def commitTables : List (Label × List UInt8) := standardTables ++ transformTables
+
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
 stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
 def TwiddlePre [Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
@@ -230,9 +276,11 @@ def TwiddleSpec [Host] : Prop :=
 /-! ## `AdditiveNttF64::standard` -/
 
 /-- `standard(dim)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the result's 48 bytes at RDI
-mapped, off the stack and not the runtime's, `1 ≤ dim ≤ 63` in RSI. -/
-def StandardPre (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ Regions σ m S [(reg m .rdi, nttBytes)] ∧
+mapped, `1 ≤ dim ≤ 63` in RSI; its read-only data at its labels (`standardTables`). The result and the tables are
+apart, off the stack and not the runtime's. -/
+def StandardPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ TablesAt m S standardTables ∧
+    Regions σ m S ((reg m .rdi, nttBytes) :: tableRegions standardTables) ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
@@ -275,7 +323,7 @@ The table, the buffer, the source and the live rows are apart and off the stack;
 buffer. -/
 def RunLayersPre [Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  StackOk m S ∧ TablesAt m S twiddleTables ∧ ApartTables a.bufPtr (8 * a.buf.length) twiddleTables ∧
+  StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
     ∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
@@ -495,7 +543,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ j.Ready a.firstRow a.windowRows m.dmem ∧
   (∀ p, scratchRet m S p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
-  TablesAt m S twiddleTables ∧
+  TablesAt m S transformTables ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
     reg m .rdx = a.win ∧ WindowAt m.dmem a.win a.w (a.windowRows * a.numNtts) a.numNtts a.firstRow ∧
     (reg m .rcx).toNat = a.start ∧ 1 ≤ a.start ∧ a.start ≤ a.N ∧ a.N ≤ 63 ∧
@@ -510,13 +558,13 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     stackArg m 1 = a.sink.vtable.toNat ∧
     ProverAsm.Runtime.WordAt m.dmem (off a.sink.vtable vtableCall) 8 a.sink.entry.toBitVec.toNat ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
-    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
+    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
+    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
     SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
-      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables ++ sc.regions T)
+      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -574,10 +622,10 @@ def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
     stackArg m 1 = positions.length ∧ 0 < positions.length ∧
     (∀ i (h : i < positions.length), UsizeAt m.dmem (off (reg m .r9) (8 * i)) positions[i]) ∧
     positions.Pairwise (· ≤ ·) ∧ (∀ q ∈ positions, q < 2 ^ N) ∧ 0 < numNtts ∧ N ≤ 63 ∧
-    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S twiddleTables ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables) ∧
-    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables) ∧
-    ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables)
+    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S runLayersTables ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables) ∧
+    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
+    ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables)
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
@@ -660,14 +708,14 @@ off the stack, none of the runtime's. -/
 def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
-  let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions twiddleTables
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S twiddleTables ∧
+  let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)])
+    RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++ [(TranscriptTier.panicCountAddr, 8)])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of

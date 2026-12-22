@@ -143,13 +143,34 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 
 /-! ## The labels, the runtime, the sponge -/
 
-/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `twiddle`'s tables from `0x80000`. -/
+/-- The labels' addresses: `TOPOLOGY`, `POOL`, and the read-only tables from `0x80000`. -/
+def commitLabelTab : List (Label × Int64) :=
+  [(topologyLabel, 0x2000), (poolLabel, 0x3000),
+    (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
+    (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
+    (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
+    (".LCPI615_4", 0x800E0), (".LCPI615_5", 0x80100), (".LCPI615_6", 0x80120), (".LCPI615_7", 0x80140),
+    (".LCPI615_8", 0x80160), (".LCPI615_9", 0x80180), (".LCPI615_10", 0x801A0), (".LCPI615_11", 0x801C0),
+    (".LCPI615_12", 0x801E0), (".LCPI615_13", 0x80200), (".LCPI615_14", 0x80208), (".LCPI615_16", 0x80210),
+    (".LCPI615_17", 0x80218), (".LCPI615_18", 0x80220), (".LCPI615_19", 0x80228), (".LCPI615_15", 0x80230),
+    (".LCPI747_0", 0x80240), (".LCPI635_0", 0x80260), (".LCPI636_0", 0x80280), (".LCPI637_0", 0x802A0),
+    (".Lanon.8452a034753561ef8dfe2924a1481160.106", 0x802C0)]
+
+/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the rest
+at `0`. -/
 instance labels : Labels where
-  label l := if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
-    else if l = ".LCPI638_0" then 0x80000 else if l = ".LCPI638_1" then 0x80020
-    else if l = ".LCPI638_2" then 0x80028 else if l = ".LCPI638_3" then 0x80030
-    else if l = ".LCPI638_4" then 0x80038 else if l = ".LCPI638_5" then 0x80040 else 0
+  label l := (commitLabelTab.lookup l).getD 0
   gotSlot _ := 0
+
+/-- Each table's region in the memory (`ents`). -/
+def tabIdx (l : Label) : Nat :=
+  ((([".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5"].zip
+      (List.range' 63 6)) ++
+    ([".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6",
+      ".LCPI615_7", ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13",
+      ".LCPI615_14", ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI747_0",
+      ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".Lanon.8452a034753561ef8dfe2924a1481160.106"].zip
+      (List.range' 70 25))).lookup l).getD 0
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -252,7 +273,22 @@ def ents : List Ent := [
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
   -- `GLOBAL_PANIC_COUNT`: no thread has panicked.
-  (0, 8, w 0)]
+  (0, 8, w 0),
+  -- `standard`'s tables, `F64::inv`'s, `run_layers`' closures' and the zero word `transform` takes.
+  (0x80060, 32, w 1 ++ w 2 ++ w 4 ++ w 8), (0x80080, 32, w 16 ++ w 32 ++ w 64 ++ w 128),
+  (0x800A0, 32, w 256 ++ w 512 ++ w 1024 ++ w 2048), (0x800C0, 32, w 4096 ++ w 8192 ++ w 16384 ++ w 32768),
+  (0x800E0, 32, w 65536 ++ w 131072 ++ w 262144 ++ w 524288),
+  (0x80100, 32, w 1048576 ++ w 2097152 ++ w 4194304 ++ w 8388608),
+  (0x80120, 32, w 16777216 ++ w 33554432 ++ w 67108864 ++ w 134217728),
+  (0x80140, 32, w 268435456 ++ w 536870912 ++ w 1073741824 ++ w 2147483648),
+  (0x80160, 32, w 4294967296 ++ w 8589934592 ++ w 17179869184 ++ w 34359738368),
+  (0x80180, 32, w 68719476736 ++ w 137438953472 ++ w 274877906944 ++ w 549755813888),
+  (0x801A0, 32, w 1099511627776 ++ w 2199023255552 ++ w 4398046511104 ++ w 8796093022208),
+  (0x801C0, 32, w 17592186044416 ++ w 35184372088832 ++ w 70368744177664 ++ w 140737488355328),
+  (0x801E0, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80200, 8, w 1), (0x80208, 8, w 4), (0x80210, 8, w 8),
+  (0x80218, 8, w 12), (0x80220, 8, w 63), (0x80228, 8, w 16), (0x80230, 16, nibbleReduceBytes),
+  (0x80240, 16, nibbleReduceBytes), (0x80260, 32, layersShuffleBytes), (0x80280, 32, layersShuffleBytes),
+  (0x802A0, 32, layersShuffleBytes), (0x802C0, 8, z 8)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -271,7 +307,11 @@ def lay : List (BitVec 64 × Nat) := [
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 8), (0x60000, 240), (off 0x60000 240, 8), (off 0x60000 248, 8), (off 0x60000 256, 8),
   (0x62000, 8), (0x63000, 56),
-  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 8)]
+  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 8),
+  (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
+  (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 32), (0x80200, 8),
+  (0x80208, 8), (0x80210, 8), (0x80218, 8), (0x80220, 8), (0x80228, 8), (0x80230, 16), (0x80240, 16),
+  (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
 
@@ -280,7 +320,8 @@ theorem layOk : LayOk lay := by decide +kernel
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
-    length_spongeBytes, List.length_append, List.length_replicate, List.length_cons, List.length_nil]
+    length_spongeBytes, nibbleReduceBytes, layersShuffleBytes, List.length_append, List.length_replicate,
+    List.length_cons, List.length_nil]
   simp only [and_true]
 
 /-- The memory. -/
@@ -403,42 +444,20 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
       (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scr rs :=
   regionsApart_of _ _ h
 
-/-! ## `twiddle`'s tables -/
+/-! ## The read-only tables -/
 
-/-- Where `twiddle`'s tables are: regions `63` to `68`. -/
-def tabLay : List (BitVec 64 × Nat) :=
-  [(0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8)]
-
-theorem tableRegions_eq : tableRegions twiddleTables = tabLay := by decide
-
-/-- Table `t` is region `i`, at `a`, off the `n` bytes of stack of `m`. -/
-theorem tableAt_of (m : MachineData) (hm : m.dmem = dm) (n i : Nat) (hi : i < ents.length)
-    (t : Label × List UInt8) (a : BitVec 64) (ha : (label t.1).toBitVec = a) (hea : ents[i].1 = a)
-    (hb : ents[i].2.2 = t.2) (hal : a.toNat % tableAlign t.1 = 0) (hs : OffStackD m n a t.2.length) :
-    TableAt m n t := by
-  have h := hold i hi
-  rw [hea, hb] at h
-  rw [TableAt, BufAt, ha, hm]
-  exact ⟨h, ⟨mapped_of h _ (le_refl _), hs.1, hs.2⟩, hal⟩
-
-/-- `twiddle`'s tables hold, off the `n` bytes of stack of `m`. -/
-theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (hs : ∀ r ∈ tabLay, OffStackD m n r.1 r.2) :
-    TablesAt m n twiddleTables := by
+/-- The tables `ts` hold, each the region `tabIdx` gives, off the `n` bytes of stack of `m`. -/
+theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (Label × List UInt8))
+    (h : ∀ t ∈ ts, ∃ hi : tabIdx t.1 < ents.length, ents[tabIdx t.1].1 = (label t.1).toBitVec ∧
+      ents[tabIdx t.1].2.2 = t.2 ∧ (label t.1).toBitVec.toNat % tableAlign t.1 = 0 ∧
+      OffStackD m n (label t.1).toBitVec t.2.length) :
+    TablesAt m n ts := by
   intro t ht
-  simp only [twiddleTables, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact tableAt_of m hm n 63 (by decide) _ 0x80000 (by decide) rfl rfl (by decide)
-      (hs (0x80000, 32) (by decide))
-  · exact tableAt_of m hm n 64 (by decide) _ 0x80020 (by decide) rfl rfl (by decide)
-      (hs (0x80020, 8) (by decide))
-  · exact tableAt_of m hm n 65 (by decide) _ 0x80028 (by decide) rfl rfl (by decide)
-      (hs (0x80028, 8) (by decide))
-  · exact tableAt_of m hm n 66 (by decide) _ 0x80030 (by decide) rfl rfl (by decide)
-      (hs (0x80030, 8) (by decide))
-  · exact tableAt_of m hm n 67 (by decide) _ 0x80038 (by decide) rfl rfl (by decide)
-      (hs (0x80038, 8) (by decide))
-  · exact tableAt_of m hm n 68 (by decide) _ 0x80040 (by decide) rfl rfl (by decide)
-      (hs (0x80040, 8) (by decide))
+  obtain ⟨hi, ha, hb, hal, hs⟩ := h t ht
+  have hh := hold (tabIdx t.1) hi
+  rw [ha, hb] at hh
+  rw [TableAt, BufAt, hm]
+  exact ⟨hh, ⟨mapped_of hh _ (le_refl _), hs.1, hs.2⟩, hal⟩
 
 /-! ## `twiddle` -/
 
@@ -448,7 +467,7 @@ def sTw : MachineData :=
 /-- **`twiddle(0, 0)` of `standard(1)`'s preconditions hold.** -/
 theorem twiddle_pre : TwiddlePre 1 0 0 sTw := by
   refine ⟨⟨by decide, by decide, mapped_of (hold 21 (by decide)) 32 (by decide)⟩,
-    tablesAt_of sTw rfl _ (by decide),
+    tablesAt_of sTw rfl _ _ (by decide),
     ⟨nttEv, nttTb, nttAt_dm, ?_⟩, by decide, rfl, by decide, rfl, by decide⟩
   rw [show reg sTw .rdi = nttP from rfl, nttRegions_eq]
   exact fun r hr ↦ (show ∀ r ∈ [(nttP, 48), (nttEv, 8), (nttTb, 6144)], OffStackD sTw twiddleStack r.1 r.2 by
@@ -466,7 +485,8 @@ def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
 /-- **`run_layers`' preconditions hold.** -/
 theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
-  refine ⟨stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ (by decide), ?_,
+  refine ⟨stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
+    by unfold ApartTables Apart; decide,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
     rfl, ⟨noWrap_of (by decide), hold 23 (by decide)⟩, by unfold OffStack NoWrap Apart; decide, rfl,
     by decide, rfl, rfl,
@@ -476,9 +496,6 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
     (word 22 (by decide) (8 * 4) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 5) 8 (by decide)).trans (by decide),
     mapped_at (hold 22 (by decide)) 8 48 (by decide), by decide, by decide, by decide, by decide⟩
-  · intro t ht
-    simp only [twiddleTables, List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;> (simp only [Apart]; decide)
   all_goals
     rw [show reg sRl .rdi = nttP from rfl, show aRl.N = 1 from rfl, nttRegions_eq]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
@@ -552,7 +569,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 theorem transform_pre :
     TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
   refine ⟨rtPre _ (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ (by decide), nttEv,
+    ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ _ (by decide), nttEv,
     nttTb, nttAt_dm, rfl,
     ⟨usizeAt_of (hold 26 (by decide)) (by decide), usizeAt_of (hold 27 (by decide)) (by decide),
       usizeAt_of (hold 28 (by decide)) (by decide), usizeAt_of (hold 29 (by decide)) (by decide),
@@ -567,8 +584,8 @@ theorem transform_pre :
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide), fun _ _ h ↦ h,
     sinkAdmissible 1 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _⟩
-  · rw [aTr_regions, tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
-  · rw [aTr_regions, tableRegions_eq]; exact scratchPre _ (by decide)
+  · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide)
+  · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
 
@@ -605,13 +622,13 @@ theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1
     nttAt_dm, codewordAt_ro, rfl, ⟨noWrap_of (by decide), hold 47 (by decide)⟩,
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
     by decide, by decide, by decide, mapped_of (hold 39 (by decide)) 24 (by decide),
-    mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ (by decide),
+    mapped_at (hold 38 (by decide)) 8 8 (by decide), tablesAt_of sRo rfl _ _ (by decide),
     rodataSafe _ (by decide), ?_, ?_⟩
   · intro i hi
     obtain rfl : i = 0 := by simpa using hi
     exact usizeAt_of (hold 48 (by decide)) (by simp)
-  · rw [rowsRegions_ro, tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
-  · rw [rowsRegions_ro, tableRegions_eq]; exact scratchPre _ (by decide)
+  · rw [rowsRegions_ro]; exact regions_of _ _ _ (by decide) (by decide)
+  · rw [rowsRegions_ro]; exact scratchPre _ (by decide)
 
 /-! ## `commit_keeping` -/
 
@@ -625,16 +642,15 @@ def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
   refine ⟨rtPre _ (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
-    tablesAt_of sC rfl _ (by decide),
+    tablesAt_of sC rfl _ _ (by decide),
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide)⟩
-  · rw [tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
+  · exact regions_of _ _ _ (by decide) (by decide)
   swap
-  · rw [tableRegions_eq]; exact scratchPre _ (by decide)
+  · exact scratchPre _ (by decide)
   swap
-  · rw [tableRegions_eq]
-    exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+  · exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   intro r hr
   simp only [CommitLoc.results, locC, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl
