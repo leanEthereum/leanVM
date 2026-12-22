@@ -2,6 +2,7 @@ import Bridge.ProverAsm.Statement.Keccak.Contracts
 import Bridge.ProverAsm.Statement.Commit.X64
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
+import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
 # `dump-tables`
@@ -43,4 +44,7 @@ def main : IO UInt32 := do
   dump "tableRodata" Bus.tableRodata
   dump "balanceRodata" Bus.balanceRodata
   dump "productsIntoRodata" Bus.productsIntoRodata
+  dump "buildTables" Build.X64.buildTables
+  dump "blockLanesTables" Build.X64.blockLanesTables
+  dump "runRodata" Build.X64.runRodata
   return 0

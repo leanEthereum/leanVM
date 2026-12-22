@@ -33,6 +33,8 @@ opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus
 `.LCPI336_5` and the other 16-byte constants of its lists, and the opening's `.LCPI656_0` and its callees'
 (`Whir.X64.recCalleeTables`, `foldRowsTables`) at 32 or 16 as the assembly places them; `keccak_gkr`'s `open`'s
 `.LCPI256_0` to `.LCPI256_7` at 32 and `.LCPI223_0`, `.LCPI227_0`, `.LCPI253_0`, `.LCPI254_0`, `.LCPI259_0` at 16;
+the transpose masks of `keccak_gkr`'s `block` closures (`.LCPI207_4`, `.LCPI209_4`, `.LCPI213_4`, `.LCPI214_4`) at 32
+and the witness build's `.LCPI325_0` at 16;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -49,7 +51,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI664_8", ".LCPI668_0", ".LCPI669_0", ".LCPI685_0", ".LCPI688_0", ".LCPI688_6", ".LCPI690_0",
       ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0",
       ".LCPI256_0", ".LCPI256_1", ".LCPI256_2", ".LCPI256_3", ".LCPI256_4", ".LCPI256_5", ".LCPI256_6",
-      ".LCPI256_7"] then 32
+      ".LCPI256_7", ".LCPI207_4", ".LCPI209_4", ".LCPI213_4", ".LCPI214_4"] then 32
   else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
       ".LCPI336_5",
       ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
@@ -58,7 +60,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI114_0", ".LCPI656_0", ".LCPI664_0", ".LCPI667_0", ".LCPI668_1", ".LCPI670_0", ".LCPI672_0",
       ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
       ".LCPI723_1", ".LCPI764_1",
-      ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0"] then 16 else 1
+      ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
