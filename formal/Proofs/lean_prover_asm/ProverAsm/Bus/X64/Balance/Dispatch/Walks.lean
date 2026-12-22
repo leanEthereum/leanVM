@@ -71,15 +71,15 @@ sym_walk w4253 := run code jumpTargets cutsB c4253.i c4253.S
 
 theorem w2281_ok : (run code jumpTargets cutsB c2281.i c2281.S).all (walkB c2281
     [.edge c2458 7, .edge c2339 7, .edge c2339 7,
-    .edge c2339 7, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
-    .stop, .edge c2344 7, .edge c2339 7,
+    .edge c2339 7, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
+    .stop, .noTasks, .edge c2339 7,
     .stop]) = true := by
   rw [w2281]; heavy_decide
 
@@ -133,7 +133,7 @@ theorem w2476_ok : (run code jumpTargets cutsB c2476.i c2476.S).all (walkB c2476
   rw [w2476]; heavy_decide
 
 theorem w2478_ok : (run code jumpTargets cutsB c2478.i c2478.S).all (walkB c2478
-    [.edge c4184 7, .edge c2488 12, .edge c4179 12]) = true := by
+    [.panicked 11, .edge c2488 12, .edge c4179 12]) = true := by
   rw [w2478]; heavy_decide
 
 theorem w2488_ok : (run code jumpTargets cutsB c2488.i c2488.S).all (walkB c2488
@@ -157,12 +157,12 @@ theorem w2514_ok : (run code jumpTargets cutsB c2514.i c2514.S).all (walkB c2514
   rw [w2514]; heavy_decide
 
 theorem w2517_ok : (run code jumpTargets cutsB c2517.i c2517.S).all (walkB c2517
-    [.edge c4220 7, .edge c2542 12, .edge c4215 12,
+    [.panicked 11, .edge c2542 12, .edge c4215 12,
     .edge c2527 12, .edge c2517 12]) = true := by
   rw [w2517]; heavy_decide
 
 theorem w2527_ok : (run code jumpTargets cutsB c2527.i c2527.S).all (walkB c2527
-    [.edge c2527 12, .edge c4220 7, .edge c2542 12,
+    [.edge c2527 12, .panicked 11, .edge c2542 12,
     .edge c4215 12]) = true := by
   rw [w2527]; heavy_decide
 
@@ -171,7 +171,7 @@ theorem w2542_ok : (run code jumpTargets cutsB c2542.i c2542.S).all (walkB c2542
   rw [w2542]; heavy_decide
 
 theorem w2547_ok : (run code jumpTargets cutsB c2547.i c2547.S).all (walkB c2547
-    [.edge c2557 12, .edge c4322 7, .edge c2557 12]) = true := by
+    [.edge c2557 12, .panicked 11, .edge c2557 12]) = true := by
   rw [w2547]; heavy_decide
 
 theorem w2557_ok : (run code jumpTargets cutsB c2557.i c2557.S).all (walkB c2557
@@ -179,7 +179,7 @@ theorem w2557_ok : (run code jumpTargets cutsB c2557.i c2557.S).all (walkB c2557
   rw [w2557]; heavy_decide
 
 theorem w2564_ok : (run code jumpTargets cutsB c2564.i c2564.S).all (walkB c2564
-    [.edge c4328 7, .edge c2569 12]) = true := by
+    [.panicked 11, .edge c2569 12]) = true := by
   rw [w2564]; heavy_decide
 
 theorem w2569_ok : (run code jumpTargets cutsB c2569.i c2569.S).all (walkB c2569
@@ -231,7 +231,7 @@ theorem w4179_ok : (run code jumpTargets cutsB c4179.i c4179.S).all (walkB c4179
   rw [w4179]; heavy_decide
 
 theorem w4180_ok : (run code jumpTargets cutsB c4180.i c4180.S).all (walkB c4180
-    [.edge c2488 12, .edge c4184 7]) = true := by
+    [.edge c2488 12, .panicked 11]) = true := by
   rw [w4180]; heavy_decide
 
 theorem w4215_ok : (run code jumpTargets cutsB c4215.i c4215.S).all (walkB c4215
@@ -239,7 +239,7 @@ theorem w4215_ok : (run code jumpTargets cutsB c4215.i c4215.S).all (walkB c4215
   rw [w4215]; heavy_decide
 
 theorem w4216_ok : (run code jumpTargets cutsB c4216.i c4216.S).all (walkB c4216
-    [.edge c2542 12, .edge c4220 7]) = true := by
+    [.edge c2542 12, .panicked 11]) = true := by
   rw [w4216]; heavy_decide
 
 theorem w4242_ok : (run code jumpTargets cutsB c4242.i c4242.S).all (walkB c4242

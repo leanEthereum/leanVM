@@ -19,8 +19,9 @@ The dispatch's regions, from 7: the thread's `IN_TASK` byte (the block `__tls_ge
 must hold for their writes to be dropped where the regions end. In the wake loop a worker's two entries (48 bytes,
 3511) and its thread's parker (3520) are regions too.
 
-Infeasible stops, cuts whose walks are not run: 2344 (the tasks' `Vec` of no bytes: at least four tasks) and the
-paths where `GLOBAL_PANIC_COUNT` is not `0` (4184, 4220, 4322, 4328: `is_zero_slow_path`).
+Infeasible stops, where the walks stop (they are in `cutsB`) but no cut is: 2344 (the tasks' `Vec` of no bytes: at
+least four tasks) and the paths where `GLOBAL_PANIC_COUNT` is not `0` (4184, 4220, 4322, 4328: `is_zero_slow_path`).
+A leaf there has contradictory conditions (`Infeasible`).
 
 At the serial pass's start (2586) the four constants it reads are regions too, from 11 (`Serial.Cuts`).
 -/
@@ -92,16 +93,6 @@ def c2340 : Cut2 where
   labels := labsF
   ro := roF
   born := [7]
-  bounds := alignF
-
-def c2344 : Cut2 where
-  i := 2344
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8)]
-  words := baseW ++ frameW slotsD0 ++ keepW
-  dirty := dirtyF
-  labels := labsF
-  ro := roF
   bounds := alignF
 
 def c2372 : Cut2 where
@@ -521,16 +512,6 @@ def c4180 : Cut2 where
   bounds := alignF
   aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 9, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 10, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 11, 0)]
 
-def c4184 : Cut2 where
-  i := 4184
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8)]
-  words := baseW ++ frameW [] ++ keepW
-  dirty := dirtyF
-  labels := labsF
-  ro := roF
-  bounds := alignF
-
 def c4215 : Cut2 where
   i := 4215
   rs := rsF ++ [(132, 1), (133, 640), (134, 20), (135, 12), (136, 8)]
@@ -555,16 +536,6 @@ def c4216 : Cut2 where
   born := [7, 8]
   bounds := alignF
   aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 9, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 10, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 11, 0)]
-
-def c4220 : Cut2 where
-  i := 4220
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8)]
-  words := baseW ++ frameW [] ++ keepW
-  dirty := dirtyF
-  labels := labsF
-  ro := roF
-  bounds := alignF
 
 def c4242 : Cut2 where
   i := 4242
@@ -615,26 +586,6 @@ def c4253 : Cut2 where
   born := [7, 8]
   bounds := alignF
   aliases := [((mkAdd64 (.var 45) (.label "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF")), 7, 0), (.label "_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", 9, 0), (.label "_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL", 10, 0), (.label "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT", 11, 0)]
-
-def c4322 : Cut2 where
-  i := 4322
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8)]
-  words := baseW ++ frameW [] ++ keepW
-  dirty := dirtyF
-  labels := labsF
-  ro := roF
-  bounds := alignF
-
-def c4328 : Cut2 where
-  i := 4328
-  rs := rsF
-  regs := [(.rsp, .ptr 0 8)]
-  words := baseW ++ frameW [] ++ keepW
-  dirty := dirtyF
-  labels := labsF
-  ro := roF
-  bounds := alignF
 
 end
 
