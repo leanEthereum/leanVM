@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Sort.Merge
 public import ProverAsm.Model.Sort.Insert
 public import ProverAsm.Bus.X64.Sort.Sort8K.Model
+public import ProverAsm.Bus.X64.Sort.Triple
 
 /-!
 # `small_sort_general<(usize, Placement)>`, on lists
@@ -21,12 +22,6 @@ sorted permutation of `L` (`out_perm`, `out_sorted`).
 namespace ProverAsm.Bus.X64.Sort.SmallP
 
 open ProverAsm.Model.Sort
-
-/-- An element: `(usize, (variables, index))`. -/
-abbrev T := Nat × Nat × Nat
-
-/-- The order: by `index`. -/
-abbrev Le (x y : T) : Prop := x.2.2 ≤ y.2.2
 
 /-- The order, decided. -/
 def leB (x y : T) : Bool := decide (x.2.2 ≤ y.2.2)

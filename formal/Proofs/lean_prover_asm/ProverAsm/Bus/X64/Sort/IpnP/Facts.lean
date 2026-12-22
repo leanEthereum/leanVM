@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Sort.Tail
 public import ProverAsm.Bus.X64.Sort.Move
 public import ProverAsm.Contract.Sort.Unstable
 public import ProverAsm.Model.Sort.Run
+public import ProverAsm.Bus.X64.Sort.Triple
 
 /-!
 # `ipnsort<(usize, Placement)>`: the facts its cuts carry
@@ -26,15 +27,6 @@ open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 set_option Elab.async false
 
 @[expose] public section
-
-/-- An element: `(usize, (variables, index))`. -/
-abbrev T := Nat × Nat × Nat
-
-/-- Element `i`'s key. -/
-def kw (xs : List T) (i : Nat) : Nat := (xs.getD i (0, 0, 0)).2.2
-
-/-- Element `i`'s key, as the code reads it. -/
-def kb (xs : List T) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (kw xs i)
 
 /-- A strictly descending run. -/
 def Desc (xs : List T) (i : Nat) : Prop := Adj (fun a b : T => b.2.2 < a.2.2) xs i
@@ -73,36 +65,6 @@ def PRv (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-! ## Keys -/
-
-theorem kw_eq {xs : List T} {i : Nat} (hi : i < xs.length) : kw xs i = xs[i].2.2 := by
-  rw [kw, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
-
-/-- A key is a `usize`. -/
-theorem kw_lt {d : DataMem} {v : BitVec 64} {xs : List T} (hv : ElemsAt TripleAt 24 d v xs) {i : Nat}
-    (hi : i < xs.length) : kw xs i < 2 ^ 64 := by
-  rw [kw_eq hi]; exact (hv i hi).2.2.1
-
-theorem kb_toNat {d : DataMem} {v : BitVec 64} {xs : List T} (hv : ElemsAt TripleAt 24 d v xs) {i : Nat}
-    (hi : i < xs.length) : (kb xs i).toNat = kw xs i := by
-  rw [kb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (kw_lt hv hi)]
-
-/-- **A key's load**: from a region at it, the slice in the environment's memory. -/
-theorem load_key [Kraken.Labels] {env : Env} {r nr o : Nat} {b v : BitVec 64} {xs : List T}
-    (hb : env.regions[r]? = some (b, nr)) (hv : ElemsAt TripleAt 24 env.mem0 v xs) {i : Nat}
-    (hi : i < xs.length) (ho : b + BitVec.ofNat 64 o = v + BitVec.ofNat 64 (24 * i + 16)) :
-    env.load r o 8 = kb xs i := by
-  rw [kb, kw_eq hi]
-  refine Coarsen.load_usize hb ?_
-  rw [ho]
-  have := (hv i hi).2.2
-  simp only [off, addr_add] at this
-  exact this
-
-/-- The slice's bytes are data memory. -/
-theorem elems_mapped {d : DataMem} {v : BitVec 64} {xs : List T} (hv : ElemsAt TripleAt 24 d v xs) :
-    Mapped d v (24 * xs.length) := ElemsAt.mapped tripleAt_mapped hv
-
 /-! ## The code's arithmetic -/
 
 theorem and_m8 (a : Nat) (h : a < 2 ^ 64) : a &&& (2 ^ 64 - 8) = 8 * (a / 8) := by
@@ -122,25 +84,6 @@ theorem and_m8 (a : Nat) (h : a < 2 ^ 64) : a &&& (2 ^ 64 - 8) = 8 * (a / 8) := 
 
 section
 variable [Kraken.Labels] {E : Env}
-
-theorem ev_ult (a b : Sym) :
-    (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
-  show CmpOp.apply .ult .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64, BitVec.ult]
-
-theorem ev_eq (a b : Sym) : (SBool.cmp .eq .W64 a b).eval E = decide (a.eval E = b.eval E) := by
-  show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64]
-  by_cases h : a.eval E = b.eval E <;> simp [h]
-
-@[simp] theorem ev_not (b : SBool) : (SBool.not b).eval E = !b.eval E := rfl
-@[simp] theorem ev_load (r o n : Nat) : (Sym.load r o n).eval E = E.load r o n := rfl
-@[simp] theorem ev_var (j : Nat) : (Sym.var j).eval E = E.vars j := rfl
-@[simp] theorem ev_lit (n : Nat) : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
-
-theorem ev_add (a b : Sym) : (Sym.bin .add .W64 a b).eval E = a.eval E + b.eval E := by
-  show BinOp.apply .add .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- The reverse's end offset. -/
 theorem ev_endS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : 24 * n < 2 ^ 64) :

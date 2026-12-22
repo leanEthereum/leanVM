@@ -20,9 +20,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The order. -/
-abbrev Le (x y : T) : Prop := x.2.2 ≤ y.2.2
-
 theorem lim_small : ∀ j < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32 (BitVec.ofNat 64 j) (BitVec.ofNat 64 j))
     (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 127 := by decide
 
