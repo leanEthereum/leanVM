@@ -350,6 +350,26 @@ def c267 : Cut2 :=
 /-- A register of a leaf, `0` if unknown. -/
 def regOf (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 
+/-- `24 / x` for `x` a divisor of `24`, the quotient each of the code's divisions `24 / depth`
+computes: the executor has no division, so an edge that reaches a division gives its quotient a
+ghost by this. -/
+def quotS (x : Sym) : Sym :=
+  .ite (.cmp .eq .W64 x (.lit 1)) (.lit 24) <| .ite (.cmp .eq .W64 x (.lit 2)) (.lit 12) <|
+  .ite (.cmp .eq .W64 x (.lit 3)) (.lit 8) <| .ite (.cmp .eq .W64 x (.lit 4)) (.lit 6) <|
+  .ite (.cmp .eq .W64 x (.lit 6)) (.lit 4) <| .ite (.cmp .eq .W64 x (.lit 8)) (.lit 3) <|
+  .ite (.cmp .eq .W64 x (.lit 12)) (.lit 2) (.lit 1)
+
+/-- A value whose low byte the code set to `24` and then zero-extended (`movb $24, %al;
+movzbl %al, %eax`): `24`. -/
+def isZ24 : Sym → Bool
+  | .un (.zext .W8) .W32 (.bin .merge .W8 _ (.lit 24)) => true
+  | _ => false
+
+/-- The state after `divb`: RAX the ghost `j`, which the edge into the division made its value
+(`step_divb` leaves RAX unknown), the flags unknown. -/
+def afterDivb (S : SState) (j : Nat) : SState :=
+  ((S.setReg .rax none).setFlags unknownFlags).setReg .rax (some (.var j))
+
 /-- The frame's whole range: what the walks may write. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 0, 2008)]
 

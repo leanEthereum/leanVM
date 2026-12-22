@@ -40,12 +40,13 @@ end
 
 @[expose] public section
 
-/-- `depth`, `n_log`, AX before the first division. -/
+/-- `depth`, `n_log`, AX before the first division and its quotient `24 / depth`. -/
 def σ32 : List (Nat × Sym) :=
-  [(30, .load 2 72 8), (31, .load 2 64 8), (57, regOf wEntry.S2 .rax)]
+  [(30, .load 2 72 8), (31, .load 2 64 8), (57, regOf wEntry.S2 .rax),
+    (32, quotS (.load 2 72 8))]
 
-/-- AX before the second division. -/
-def σ54 : List (Nat × Sym) := [(58, regOf w33.S1 .rax)]
+/-- AX before the second division and its quotient. -/
+def σ54 : List (Nat × Sym) := [(58, regOf w33.S1 .rax), (34, quotS (.var 30))]
 
 end
 
@@ -53,6 +54,24 @@ public section
 
 theorem e32 : edgeOkF 18 σ32 entryC c32 8 wEntry.S2 lim0 = true := by heavy_decide
 theorem e32_cov : (entryC.dirty ++ lim0).all (covered σ32 [] entryC c32) = true := by heavy_decide
+/-- The entry walk's leaves: RSP at the stops, the writes in the frame, AX `24` at the first
+division. -/
+theorem wEntry_ok :
+    wEntry.S0.reg .rsp = some (.ptr 0 16) ∧ wEntry.S1.reg .rsp = some (.ptr 0 16) ∧
+    wEntry.S3.reg .rsp = some (.ptr 0 16) ∧ writesWithin wEntry.S2 lim0 = true ∧
+    isZ24 (regOf wEntry.S2 .rax) = true := by
+  heavy_decide
+/-- The first division's edge: RAX its result (ghost `32`). -/
+theorem e33 : edgeOkF 18 [] c32 c33 8 (afterDivb c32.S 32) [] = true := by heavy_decide
+theorem e33_cov : (c32.dirty ++ []).all (covered [] [] c32 c33) = true := by heavy_decide
+/-- `w33`'s leaves: RSP at the stop, the writes in the frame, AX `24` at the second division. -/
+theorem w33_ok :
+    w33.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w33.S1 lim0 = true ∧
+    isZ24 (regOf w33.S1 .rax) = true := by
+  heavy_decide
+/-- The second division's edge: RAX its result (ghost `34`). -/
+theorem e55 : edgeOkF 18 [] c54 c55 8 (afterDivb c54.S 34) [] = true := by heavy_decide
+theorem e55_cov : (c54.dirty ++ []).all (covered [] [] c54 c55) = true := by heavy_decide
 theorem e54 : edgeOkF 18 σ54 c33 c54 8 w33.S1 lim0 = true := by heavy_decide
 theorem e54_cov : (c33.dirty ++ lim0).all (covered σ54 [] c33 c54) = true := by heavy_decide
 theorem e64a : callOk2 [] [] segRes c33 c64 8 w33.S2 lim0 segClim [] = true := by heavy_decide
