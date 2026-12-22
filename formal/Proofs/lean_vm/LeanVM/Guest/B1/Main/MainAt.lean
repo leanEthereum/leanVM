@@ -113,28 +113,6 @@ theorem taken_eq {σ : Val} {c : V} {a : ℕ} (ha : a < 2 ^ 64 - 1) (h : σ c = 
     decide (σ c ≠ 0) = decide (a ≠ 0) := by
   rw [h]; exact decide_eq_decide.mpr (one_add_ne_iff ha)
 
-/-- `main`'s frames, in call order. -/
-def mCalls (σ : Val) (m : MainIn) : List Call :=
-  (⟨fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")], true⟩ : Call) ::
-    ([(⟨fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")], true⟩ : Call),
-      ⟨fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
-      ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop3», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], [],
-          decide (σ (.n (val% «main» "s43#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop4», [.n (val% «main» "s44#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")], [],
-        decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩] ++
-    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "s47.t.s0#4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
-      else []) ++
-    [(⟨fn_idx% «main_loop6», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
-      .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ : Call),
-      ⟨fn_idx% «main_loop7», [.n (val% «main» "s55#2"), .n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"),
-        .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s55#1")) ≠ 0)⟩] ++
-    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [],
-      true⟩ : Call)]) ++
-    [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
-      [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩ : Call)])
-
 set_option maxRecDepth 40000 in
 /-- **`main` at `fp`**: its honest valuation on a memory holding its buffers `own`,
 `exponent_tables`' tables, its callees' layouts and its header holds by a tree placed at `fp`,
