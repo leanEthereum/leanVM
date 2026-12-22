@@ -83,9 +83,6 @@ abbrev rowsLen : Nat := (reg c.m0 .rdx).toNat
 abbrev out : BitVec 64 := reg c.m0 .rcx
 /-- The digests' count. -/
 abbrev count : Nat := (reg c.m0 .r8).toNat
-/-- The entry's RSP. -/
-abbrev rsp : BitVec 64 := rspOf c.m0
-
 /-- The outer memory: the stack below the frame, and the digests' bytes. -/
 def Out (a : BitVec 64) : Prop :=
   InRange (stackOf c.m0 c.n) (c.n - fsz) a ∨ InRange c.out (32 * c.count) a
