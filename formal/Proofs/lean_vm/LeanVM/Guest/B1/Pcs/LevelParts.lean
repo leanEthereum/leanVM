@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelBody
 public import LeanVM.Guest.B1.Pcs.Roles
-public import LeanVM.Guest.B1.Pcs.Witness
+public import LeanVM.Guest.B1.Pcs.TreeAt
 public import LeanVM.Guest.B1.Whir.LpSound
 public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.B1.Whir.TableKeysLp
@@ -34,9 +34,6 @@ root their tree returns to the one in the level's record.
 * `levelQueries_pos`: every level has a query, one kernel check of the ladder.
 * `root_pin`: a root's node, pinned to the record's two scalars, is the record's root;
   `rootScalars_rootOfScalars`: two scalars read as a root are its scalars.
-* `MeaningPcsTreeAt n i rd phase`: what a level asks of its tree's call, the phase it opens given:
-  the witness reads that phase off the call's frame (`pcsPhaseOf`), so the tree's package proves
-  it of that phase and the level's `d.phase` is the witness's.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -187,30 +184,6 @@ theorem rootScalars_rootOfScalars (x0 x1 : E) (h : x1.c2 = 0) :
   refine Prod.ext rfl ?_
   show E.ofLimbs x1.c0 x1.c1 0 = x1
   rw [← h]
-
-/-! ## The tree's call -/
-
-/-- **What a level asks of its tree's call**, level `i` of `2^n` words, the phase `phase` it opens
-given: on the level's counts as the shape record holds them (`treeShapeArgs`), a memory image and
-the tables, for the level's fold challenges at `alphas` and query records at `queries` that hold
-the positions `positions`, each below the tree's leaves with its windows behind its pointer, the
-three returned words are a root's node and `phase` opens the tree against it at the positions
-(`TreeOpens`). -/
-def MeaningPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening) :
-    List E → List E → Prop
-  | queries :: alphas :: tabs :: rest, rets =>
-      rest = treeShapeArgs n i → GrindImage rd → WinTabs rd tabs → SplitTabs rd tabs →
-        ∀ (as : List E) (positions : List ℕ), as.length = levelFold i → ReadsAt rd alphas as →
-          positions.length = levelQueries n i →
-          (∀ j (hj : j < positions.length),
-            LoadHolds rd queries j (eOfNat positions[j]) ∧ positions[j] < 2 ^ levelDepth n i ∧
-              ∃ bp, LoadHolds rd queries (qWins + j) bp ∧
-                FrameRun rd bp (qwN (levelDepth n i) (levelCapDepth n i)) fun k ↦
-                  gen ^ qwVal (levelDepth n i) (levelCapDepth n i) positions[j] k) →
-          ∃ root : Digest320, rets = digestOdd root ∧
-            TreeOpens rd queries (levelBase i) as root (levelDepth n i) (levelWidth i) positions
-              phase
-  | _, _ => False
 
 end
 end LeanVM.Guest.B1.Pcs
