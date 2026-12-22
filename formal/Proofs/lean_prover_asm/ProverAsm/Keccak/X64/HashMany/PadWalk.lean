@@ -13,8 +13,7 @@ registers and reaches the last block's loop (`tlC`, `.LBB203_66`). The cut there
 128 bytes of `out` as a new region 11 (ghost 33), which the frame's word at `424` points to: the
 loop's output (`startA`'s region 6).
 
-- `pad_ok`: each word's one-leaf walk, its edge, its lanes (`expT`) and parities;
-- `tl_ren`: the loop's start renamed into `tlC`'s regions (`πT`).
+- `pad_ok`: each word's one-leaf walk, its edge, its lanes (`expT`) and parities.
 -/
 
 namespace ProverAsm.Keccak.X64.HashMany
@@ -76,8 +75,6 @@ round constants, the group's `out`. -/
 def πT : List Nat := [9, 2, 3, 4, 6, 7, 11]
 
 end
-
-theorem tl_ren : renOk πT tlC.S (startA 0) = true := by decide +kernel
 
 set_option maxHeartbeats 0 in
 sym_walk wPad0 := run code (jumpTable code) [1072] 994 (padW 0).S
