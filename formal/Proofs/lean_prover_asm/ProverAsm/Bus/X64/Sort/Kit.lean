@@ -3,6 +3,8 @@ module
 public import ProverAsm.Contract.Sort.Specs
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
+public import ProverAsm.Bus.X64.Coarsen.Exit
+public import ProverAsm.Bus.X64.Coarsen.Vec
 
 /-!
 # What the sorts' cut proofs share
@@ -16,7 +18,10 @@ slice meets `SortPost` at its return (`post_of`) when the slice then holds a sor
 - `fresh`: a cut's regions beyond the frame, each inside an area of `areas` (off the stack, data memory at the entry),
   are new at an edge.
 - `leaf_fr`: across a leaf that writes only the frame, the runtime's invariant and the slice are kept.
+- `leaf_elem`: across a leaf that writes one element of the slice, the runtime's invariant and the other elements kept
+  (`ElemsAt.set`).
 - `ElemAt.of_eq`: an element whose bytes agree is the same element; `PairAt`, `TripleAt` and `UsizeAt` are such.
+- `end_cond`: the outer loop's test of the next element's address against the slice's end.
 -/
 
 namespace ProverAsm.Bus.X64.Sort
@@ -62,6 +67,63 @@ theorem ElemsAt.of_eq {α : Type} {At : DataMem → BitVec 64 → α → Prop} {
     rw [off, addr_add]
     exact he _ (by have := Nat.mul_le_mul_left sz (show i + 1 ≤ xs.length by omega); rw [Nat.mul_succ] at this; omega)
 
+/-- **An element stored**, the other elements' bytes kept. -/
+theorem ElemsAt.set {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (hl : Local At sz)
+    {d d' : DataMem} {v : BitVec 64} {xs : List α} {i : Nat} {x : α} (h : ElemsAt At sz d v xs)
+    (hw : At d' (off v (sz * i)) x)
+    (he : ∀ t < sz * xs.length, (t < sz * i ∨ sz * i + sz ≤ t) →
+      d'.get? (v + BitVec.ofNat 64 t) = d.get? (v + BitVec.ofNat 64 t)) :
+    ElemsAt At sz d' v (xs.set i x) := by
+  intro j hj
+  rw [List.length_set] at hj
+  by_cases hji : j = i
+  · subst hji
+    rw [List.getElem_set_self]
+    exact hw
+  · rw [List.getElem_set_ne (fun h => hji h.symm)]
+    have hjl : sz * j + sz ≤ sz * xs.length := by
+      rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left sz hj
+    refine hl _ _ _ _ (h j hj) fun t ht => ?_
+    rw [off, addr_add]
+    refine he _ (by omega) ?_
+    rcases Nat.lt_or_gt_of_ne hji with hlt | hgt
+    · have : sz * j + sz ≤ sz * i := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left sz hlt
+      exact .inl (by omega)
+    · have : sz * i + sz ≤ sz * j := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left sz hgt
+      exact .inr (by omega)
+
+/-! ## Words -/
+
+/-- A `usize`'s value as a word. -/
+theorem ofNat_toNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x = BitVec.ofNat 64 v) :
+    x.toNat = v := by
+  rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
+theorem eq_ofNat_of {x : BitVec 64} {v : Nat} (h : v < 2 ^ 64) (hx : x.toNat = v) : x = BitVec.ofNat 64 v :=
+  BitVec.eq_of_toNat_eq (by rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h])
+
+/-- A block's address, `32` below its `offset`'s. -/
+theorem off32_back (x : BitVec 64) : x = off x 32 + BitVec.ofInt 64 (-32) := by
+  rw [off, BitVec.add_assoc, show BitVec.ofNat 64 32 + BitVec.ofInt 64 (-32) = 0#64 by decide, BitVec.add_zero]
+
+/-- **The outer loop's end test**: `v + sz i + sz` (ghost `a`) against the slice's end `v + sz n` (ghost `e`). -/
+theorem end_cond [Kraken.Labels] {env : Env} {v : BitVec 64} {sz i n a e : Nat}
+    (ha : env.vars a = v + BitVec.ofNat 64 (sz * i)) (he : env.vars e = v + BitVec.ofNat 64 (sz * n))
+    (hn : sz * n < 2 ^ 64) (hi : i < n) (hsz : 0 < sz) :
+    (SBool.cmp .eq .W64 (.bin .add .W64 (.var a) (.lit sz)) (.var e)).eval env = decide (i + 1 = n) := by
+  simp only [SBool.eval, Sym.eval, Coarsen.eq64, Coarsen.add64]
+  rw [ha, he, addr_add, show sz * i + sz = sz * (i + 1) by rw [Nat.mul_succ]]
+  have hle : sz * (i + 1) ≤ sz * n := Nat.mul_le_mul_left sz hi
+  by_cases h : i + 1 = n
+  · subst h
+    simp
+  · rw [decide_eq_false h]
+    simp only [beq_eq_false_iff_ne, ne_eq, BitVec.add_right_inj]
+    intro hb
+    have := congrArg BitVec.toNat hb
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
+    exact h (Nat.eq_of_mul_eq_mul_left hsz this)
+
 /-! ## The frame and the outer memory -/
 
 /-- The outer memory: the stack below the frame of `F` bytes. -/
@@ -76,6 +138,10 @@ def Hs (m0 : MachineData) (sz n : Nat) : (Nat → BitVec 64) → BitVec 64 → P
 def Fr (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F + 8)
 
+/-- A cut's dirty ranges: region 0, the frame's `F` bytes below the return address. -/
+def FrD (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F)
+
 /-- Where a run ends: the return with `SortPost`, or a stop entry. -/
 def Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
     (Sorted : List α → Prop) (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -88,7 +154,7 @@ variable [Host] {α : Type} {rt : Runtime} {S F sz n0 : Nat} {σ : RtState} {At 
 /-- The precondition, unpacked. -/
 theorem pre_parts (hpre : SortPre rt S σ At sz n0 xs m0) :
     RtPre rt S σ m0 ∧ ElemsAt At sz m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
-      n0 ≤ xs.length ∧ (reg m0 .rdi).toNat + sz * xs.length < 2 ^ 64 ∧
+      n0 ≤ xs.length ∧ (reg m0 .rdi).toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧
       Regions σ m0 S [(reg m0 .rdi, sz * xs.length)] ∧ m0.df = false :=
   hpre
 
@@ -100,7 +166,7 @@ theorem stack_bounds (hpre : SortPre rt S σ At sz n0 xs m0) :
 /-- The slice: off the stack, none of it the runtime's. -/
 theorem slice_facts (hpre : SortPre rt S σ At sz n0 xs m0) :
     OffStack m0 S (reg m0 .rdi) (sz * xs.length) ∧ ∀ i < sz * xs.length, ¬σ.own (off (reg m0 .rdi) i) :=
-  let h := (hpre.2.2.2.2.2.1.1 _ List.mem_cons_self); ⟨h.1, h.2.1⟩
+  let h := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self); ⟨h.1, h.2.1⟩
 
 /-- A slice byte is not the runtime's. -/
 theorem slice_not_own (hpre : SortPre rt S σ At sz n0 xs m0) {i : Nat} (hi : i < sz * xs.length) :
@@ -115,6 +181,16 @@ theorem slice_end (hpre : SortPre rt S σ At sz n0 xs m0) : (reg m0 .rdi).toNat 
 theorem slice_addr (hpre : SortPre rt S σ At sz n0 xs m0) {i : Nat} (hi : i ≤ sz * xs.length) :
     (reg m0 .rdi + BitVec.ofNat 64 i).toNat = (reg m0 .rdi).toNat + i :=
   toNat_add_ofNat _ _ (by have := slice_end hpre; omega)
+
+/-- Bytes of the slice are the heap part. -/
+theorem slice_heap (hpre : SortPre rt S σ At sz n0 xs m0) {o n : Nat} (h : o + n ≤ sz * xs.length)
+    (g' : Nat → BitVec 64) :
+    ∀ j < n, Hs m0 sz xs.length g' (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
+  intro j hj
+  have hend := slice_end hpre
+  show InRange (reg m0 .rdi) (sz * xs.length) _
+  rw [inRange_iff (by omega), addr_add, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 /-- A frame byte: on the stack, not the runtime's. -/
 theorem frame_not_own (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) {a : BitVec 64}
@@ -186,11 +262,35 @@ theorem leaf_fr (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) (hloc : L
   obtain ⟨h1, h2⟩ := inLim_fr hpre hS hA hrs0 hl ha
   exact frame_not_own hpre hS h1 h2 ho
 
-/-- **The return's postcondition**, from a cut whose only dirty range is the frame's and an exit that writes only the
+/-- **An element stored in the slice** by a leaf whose writes `lim` are element `p`'s bytes: the runtime's invariant and
+the other elements kept. -/
+theorem leaf_elem (hpre : SortPre rt S σ At sz n0 xs m0) (hloc : Local At sz)
+    (hA : At2 k m0 F (Out S F m0) (Hs m0 sz xs.length) c P g st) {p : Nat} {L : List α} (hp : p < L.length)
+    (hL : L.length = xs.length) {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hin : ∀ a, InLim (c.envAt k g st.data) lim a → ∃ t < sz, a = reg m0 .rdi + BitVec.ofNat 64 (sz * p + t))
+    (hinv : rt.Inv σ st.data.dmem) (hv : ElemsAt At sz st.data.dmem (reg m0 .rdi) L) {x : α}
+    (hx : At st'.data.dmem (off (reg m0 .rdi) (sz * p)) x) :
+    rt.Inv σ st'.data.dmem ∧ ElemsAt At sz st'.data.dmem (reg m0 .rdi) (L.set p x) := by
+  have hend := slice_end hpre
+  have hpl : sz * p + sz ≤ sz * xs.length := by
+    rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left sz (by omega)
+  have hso := hm.sameOutside_within hA.wf hw
+  refine ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun ha => ?_, ElemsAt.set hloc hv hx fun t ht hout =>
+    hso _ fun ha => ?_⟩
+  · obtain ⟨t, ht, rfl⟩ := hin a ha
+    exact slice_not_own hpre (by omega) ho
+  · obtain ⟨t', ht', he⟩ := hin _ ha
+    rw [hL] at ht
+    have := congrArg BitVec.toNat he
+    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
+    omega
+
+/-- **The return's postcondition**, from a cut whose dirty ranges are the frame's (`FrD`) and an exit that writes only the
 slice besides: the slice holds `L`, a permutation of `xs` with `Sorted L`. -/
 theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S)
     (hA : At2 k m0 F (Out S F m0) (Hs m0 sz xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, F + 8))
-    (hd : c.dirty = [(0, 0, F)]) {lim : List (Nat × Nat × Nat)}
+    (hd : FrD F c.dirty = true) {lim : List (Nat × Nat × Nat)}
     (hlim : ∀ a, InLim (c.envAt k g st.data) lim a → InRange (reg m0 .rdi) (sz * xs.length) a)
     {d : MachineData} (hsv : Saved m0 d) (hdf : d.df = false) (hk : Kept m0.dmem d.dmem)
     (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
@@ -202,22 +302,20 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
   have hsame : SameOutside m0.dmem d.dmem (fun p ↦ σ.own p ∨ scratch m0 S p ∨
       InRange (reg m0 .rdi) (sz * xs.length) p ∨ (m0.dmem.get? p).isNone) := hso.mono fun a h => by
     rcases h with h | h | h | h
-    · rw [hd] at h
-      rcases inLim_append.mp h with h | h
+    · rcases inLim_append.mp h with h | h
       swap
       · exact .inr (.inr (.inl (hlim a h)))
       obtain ⟨q, hq, b, n, hb, h1, h2⟩ := h
-      rw [List.mem_singleton] at hq
-      subst hq
-      have hb' : (c.regions g)[0]? = some (b, n) := hb
-      rw [Cut.regions_get, hrs0] at hb'
+      simp only [FrD, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hd
+      obtain ⟨hq0, hqF⟩ := hd q hq
+      have hb' : (c.regions g)[q.1]? = some (b, n) := hb
+      rw [hq0, Cut.regions_get, hrs0] at hb'
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       rw [base17 hA, rsp_sub (by omega)] at h1 h2
       refine .inr (.inl ?_)
       unfold scratch
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      simp only at h1 h2
       omega
     · exact .inr (.inr (.inl h))
     · refine .inr (.inl ?_)
@@ -226,7 +324,7 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h ⊢
       omega
     · exact .inr (.inr (.inr h))
-  have hgot := (hpre.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
+  have hgot := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
   refine ⟨σ, L, ⟨hsv, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
     gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1⟩, rfl,
     fun a ha ho => ?_, hv, hperm, hsort, hdf⟩
@@ -289,7 +387,7 @@ theorem entry_at (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) :
   have hfr : ∀ i < F + 8, (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - F + i :=
     fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hF]
   refine At2.entry2 (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
-    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2
+    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2.2
   · rw [hrs, List.mem_singleton] at hx
     subst hx
     unfold NoWrap; rw [hF]; omega
