@@ -38,7 +38,7 @@ def maskR8 : Nat := 576460752303423484
 region 2 the table's 16 bytes. -/
 def tailS (h : Nat) : SState :=
   ({ init [160, 48 * h, 16] [(.rsp, .ptr 0 0), (.rdx, .ptr 1 0), (.r14, .lit h), (.rsi, .lit h),
-      (.r8, .lit maskR8)] [(spill16, 2)] [alignFact 2 16] with roRegions := [2] } : SState).setVReg
+      (.r8, .lit maskR8)] [(spill16, 2)] [alignFact 2 16] with roRegions := [0, 2] } : SState).setVReg
     .mm1 spill4
 
 /-- The general registers the tail keeps, besides RSP, RDX and R8 (known). -/
