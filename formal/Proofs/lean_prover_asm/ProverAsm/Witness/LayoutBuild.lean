@@ -557,9 +557,9 @@ theorem gPowInitB : GPowInitVtableAt dmB := by
 
 /-- `g_pow`'s `TABLES` at `0x7000`, not built. -/
 theorem gPowTablesB : GPowTablesAt σB dmB := by
-  unfold GPowTablesAt
+  unfold GPowTablesAt GPowTablesMem
   rw [addr_gpt]
-  exact ⟨mapped_of h_gpt 56 (by decide), noWrap_of (by decide), fun _ _ h ↦ h,
+  exact ⟨fun _ _ h ↦ h, mapped_of h_gpt 56 (by decide), noWrap_of (by decide), by decide,
     Or.inl ⟨mapped_at h_gpt 48 4 (by decide), (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)⟩⟩
 
 theorem tableVtablesAtB : TableVtablesAt dmB := by
