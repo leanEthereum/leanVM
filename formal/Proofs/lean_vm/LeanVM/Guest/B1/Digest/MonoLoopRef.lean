@@ -89,6 +89,16 @@ def mlClaim (nc : ℕ) (j : ℕ) : List (Cmd MlName) :=
 /-- The `n` claim cells. -/
 def mlMsg (n : ℕ) : List (Tm MlName) := (List.range n).map fun i => .v (.cell i)
 
+/-- A big frame's entry step, `g^(nc · CLAIM_BIG)`, as the word the compiler folds, at the compiled sizes. -/
+def eBig : ℕ → E
+  | 3 => word 370832123625472 0
+  | _ => word 91273758758513335 0
+
+/-- A group frame's entry step, `g^(nc · CLAIM_GROUP)`, as the word the compiler folds, at the compiled sizes. -/
+def eGroup : ℕ → E
+  | 3 => word 2251799813685248 0
+  | _ => word 56623104 0
+
 /-- The next counter, `x · g`. -/
 def mlNext : Tm MlName := .mul (.v .x) (.const (word 2 0))
 

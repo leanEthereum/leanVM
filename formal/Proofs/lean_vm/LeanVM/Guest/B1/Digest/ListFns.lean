@@ -160,6 +160,12 @@ def listFns3 : ListFns where
 /-- The compiled entry sizes. -/
 def listFnsAll : List ListFns := [listFns5, listFns3]
 
+/-- Signature claims' size is compiled. -/
+theorem listFns5_mem : listFns5 ∈ listFnsAll := List.mem_cons_self
+
+/-- leanPCS statements' size is compiled. -/
+theorem listFns3_mem : listFns3 ∈ listFnsAll := List.mem_cons_of_mem _ List.mem_cons_self
+
 /-- A fact of both compiled sizes holds at each. -/
 theorem forall_listFnsAll {p : ListFns → Prop} (h5 : p listFns5) (h3 : p listFns3) : ∀ W ∈ listFnsAll, p W := by
   intro W hW

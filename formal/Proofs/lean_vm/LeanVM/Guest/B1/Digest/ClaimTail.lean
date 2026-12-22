@@ -15,10 +15,10 @@ import LeanVM.KernelRfl
 /-!
 # `claim_list_tail(state, blk, rest)`, linked
 
-`tailRef` is `claim_list_tail` of `guests/lean_ethereum.py`: a `match` on `log(rest)` whose arm `k`
+`tailRef W` is `claim_list_tail` of `guests/lean_ethereum.py`: a `match` on `log(rest)` whose arm `k`
 calls `claim_list_last(state, blk, k)`, a call whose relation is that specialization's meaning
-`ClaimLastM k` (`cl_iff`). The link check (`tail_linked`, calls included) makes its core relation
-`ClaimTailM` (`claim_list_tail_iff`).
+`ClaimLastM W.cells nc k` (`cl_iff`). The link check (`tail_linked`, calls included) makes its core relation
+`ClaimTailM W.cells` (`claim_list_tail_iff`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -26,6 +26,8 @@ namespace LeanVM.Guest.B1.Digest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
 @[expose] public section
+
+variable {nc : ℕ} {W : ListFns}
 
 /-- The names of `claim_list_tail`. -/
 inductive TlName where
@@ -41,25 +43,25 @@ instance : Coded TlName where
     | .d1 => 4
 
 /-- Arm `k` of the dispatch: the call of `claim_list_last__L{k}`. -/
-def tailArm (k : ℕ) : List (Cmd TlName) :=
-  [.call (clNames.getD k 0) (ClaimLastM k) [.v .st, .v .blk] [.v .d0, .v .d1]]
+def tailArm (W : ListFns) (k : ℕ) : List (Cmd TlName) :=
+  [.call (W.last.getD k 0) (ClaimLastM W.cells k) [.v .st, .v .blk] [.v .d0, .v .d1]]
 
 /-- **`claim_list_tail(state, blk, rest)`.** -/
-def tailRef : Func TlName where
+def tailRef (W : ListFns) : Func TlName where
   params := [.st, .blk, .rest]
-  body := [.match_ (.v .rest) ((List.range claimGroup).map tailArm)]
+  body := [.match_ (.v .rest) ((List.range claimGroup).map (tailArm W))]
   rets := [.v .d0, .v .d1]
 
 /-- **`claim_list_tail(state, blk, rest)`'s meaning**: `rest = g^k` for a `k < 17`, and the digest
 is `claim_list_last`'s at `k` (`ClaimLastM`). -/
-def ClaimTailM (rd : Reader) : List E → List E → Prop
+def ClaimTailM (nc : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk, rest], [d0, d1] => ∃ k < claimGroup, rest = ofK (addressOfIndex k) ∧
-      ClaimLastM k rd [st, blk] [d0, d1]
+      ClaimLastM nc k rd [st, blk] [d0, d1]
   | _, _ => False
 
 /-- **`tailRef` is its meaning.** -/
 theorem tailRef_sem (rd : Reader) (args rets : List E) :
-    tailRef.Sem rd args rets ↔ ClaimTailM rd args rets := by
+    (tailRef W).Sem rd args rets ↔ ClaimTailM W.cells rd args rets := by
   constructor
   · rintro ⟨ρ, rfl, hb, rfl⟩
     simp only [tailRef, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval,
@@ -85,8 +87,12 @@ theorem tailRef_sem (rd : Reader) (args rets : List E) :
       and_true, Cmd.Sat, List.map, Tm.eval]
     exact hl
 
-/-- **`claim_list_tail`'s core function is linked to `tailRef`**, calls included. -/
-theorem tail_linked : LinkedC Fn.«claim_list_tail».core tailRef = true := by
+/-- **`claim_list_tail__L5`'s core function is linked to `tailRef`**, calls included. -/
+theorem tail_linked5 : LinkedC Fn.«claim_list_tail__L5».core (tailRef listFns5) = true := by
+  decide +kernel
+
+/-- **`claim_list_tail__L3`'s core function is linked to `tailRef`**, calls included. -/
+theorem tail_linked3 : LinkedC Fn.«claim_list_tail__L3».core (tailRef listFns3) = true := by
   decide +kernel
 
 private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (Cmd TlName)) :
@@ -94,14 +100,21 @@ private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (C
   | [], _ => trivial
   | x :: l, h => ⟨h x (by simp), callsOkArms_map f l fun y hy => h y (by simp [hy])⟩
 
-/-- **`claim_list_tail`'s core IR is its meaning.** -/
-theorem claim_list_tail_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd fn_idx% «claim_list_tail» args rets ↔ ClaimTailM rd args rets :=
-  (rel_iff_sem (coreProgram_find?_nth (j := idx% «claim_list_tail») (f := fn% «claim_list_tail»)
-    (by kernel_rfl)) _ _).trans <|
-    (Map.checkC_sem_iff tail_linked _ _
-      ⟨callsOkArms_map _ _ fun k hk => ⟨cl_iff rd k (List.mem_range.mp hk), trivial⟩, trivial⟩).trans
+/-- **A core function linked to `tailRef W` has `ClaimTailM W.cells` as its relation.** -/
+theorem claimTail_iff_of_linked (hW : W ∈ listFnsAll) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (h : LinkedC fn (tailRef W) = true) (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd f args rets ↔ ClaimTailM W.cells rd args rets :=
+  (rel_iff_sem hf _ _).trans <|
+    (Map.checkC_sem_iff h _ _
+      ⟨callsOkArms_map _ _ fun k hk => ⟨cl_iff hW rd k (List.mem_range.mp hk), trivial⟩, trivial⟩).trans
       (tailRef_sem rd _ _)
+
+/-- **`claim_list_tail`'s core IR is its meaning**, at a compiled size. -/
+theorem claim_list_tail_iff (hW : W ∈ listFnsAll) (rd : Reader) (args rets : List E) :
+    coreProgram.Rel rd W.tail args rets ↔ ClaimTailM W.cells rd args rets :=
+  forall_listFnsAll (p := fun W => ∀ args rets, coreProgram.Rel rd W.tail args rets ↔ ClaimTailM W.cells rd args rets)
+    (claimTail_iff_of_linked listFns5_mem find% «claim_list_tail__L5» tail_linked5 rd)
+    (claimTail_iff_of_linked listFns3_mem find% «claim_list_tail__L3» tail_linked3 rd) W hW args rets
 
 end
 end LeanVM.Guest.B1.Digest
