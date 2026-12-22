@@ -59,11 +59,11 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
   for a gap-walked list, else by mark, `kidStmt`; its fresh claim at `child_fresh · g^(24c)`; its
   proof `wV` at its `verify_sub` call's words, `decKid`); the witness, `decWit` (`Decoders.lean`).
 
-**The statement** (`Final.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
+**The statement** (`SoundVX.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
 (decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The run also
-caps the decoded witness's raw leanPCS openings, `RawPcsCapped PCS_MAX_OPENINGS (decWit …)`, a
-statement of its own beside `NodeRelation`.
+caps the decoded witness's raw leanPCS openings, `RawPcsCapped pcsMaxOpenings (decWit …)`
+(`main_rawPcsCapped_C`), a statement of its own beside `NodeRelation`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -267,6 +267,29 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
     daDigestAt rd σ c⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩
 
+/-- The slots of child `c`'s leanPCS list, as `kidStmt` reads them off the coverage table. -/
+noncomputable def kidPcsSlots (rd : Reader) (σ : Val) (c : ℕ) : List ℕ :=
+  let a := countOf rd σ c
+  let b := countOf rd σ (c + 1)
+  let nx := segCount rd σ 0 (lxSlots σ) a b
+  let ns := segCount rd σ (lxSlots σ) (lsSlots σ) (a + nx) b
+  kidSlots rd σ (lxSlots σ + lsSlots σ) (pcSlots σ) (a + nx + ns) b
+
+/-- **The padding lane of slot `s` of the leanPCS table at `p` is zero**: the second lane of the
+slot's last cell, the `8` bytes after a statement's `40` in the `48` bytes its list hashes. -/
+def PcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
+  (cellAt rd p (Digest.pcsCells * s + 2)).limb 1 = 0
+
+/-- **The leanPCS entries the lists hash have zero padding lanes**: the slots of the declared list
+and of every child's list. A list's hash absorbs a slot's `48` bytes as the memory holds them, and
+a slot is read as its first `40` (`pcsAt`), so the two agree only on a zero padding lane. `main`'s
+soundness takes it as a hypothesis: a slot a raw check wrote has it (`Pcs.PcsStatementOut`), and a
+slot a child's list reads has it once `child_claim_list_digest` checks that entry's last cell
+(`SoundVX.lean`'s `pcsPadZero_of_children` derives the declared slots' from the children's). -/
+def PcsPadZero (rd : Reader) (σ : Val) : Prop :=
+  ∀ s, (s < gLog (σ (.n (val% «main» "meta[6]"))) ∨ ∃ c < nKids σ, s ∈ kidPcsSlots rd σ c) →
+    PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
+
 /-- The words of child `c`'s `verify_sub` call. -/
 noncomputable def subArgs (rd : Reader) (σ : Val) (c : ℕ) : List E :=
   [cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c), cellAt rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")),
@@ -329,15 +352,14 @@ leanPCS table, `pc_table · g^(3 slot)`, and the window table. -/
 noncomputable def pcsArgs (rd : Reader) (σ : Val) (j : ℕ) : List E :=
   [σ (.n (val% «main» "pc_table")) * gen ^ (Digest.pcsCells * rawPcsSlot rd σ j), tabsW σ]
 
+/-- `PCS_MAX_OPENINGS`: the most claims of a node's raw leanPCS statements together. -/
+abbrev pcsMaxOpenings : ℕ := guest_const% PCS_MAX_OPENINGS
+
 /-- **`main`'s chain of the raw leanPCS statements' claims**, the pointer `pcs_opened`: its cell
 `j` holds `g^(the claims of the raw statements before the j-th)`, each `verify_lean_pcs_statement`
 call's returned word multiplied in, and `main` asserts its last cell's log at most
-`PCS_MAX_OPENINGS`.
-
-PLACEHOLDER: the guest this tree's data is generated from has no `pcs_opened` yet, so no value of
-`main` can be named here. With that guest this becomes `σ (.n (val% «main» "pcs_opened"))`, the one
-edit. -/
-noncomputable def pcsOpened (_σ : Val) : E := 0
+`PCS_MAX_OPENINGS`. -/
+def pcsOpened (σ : Val) : E := σ (.n (val% «main» "pcs_opened"))
 
 /-- **What the raw leanPCS statement `j`'s call returns**: the word `main` multiplies into its
 chain, the quotient of the chain's cells `j + 1` and `j` (`Pcs.pcsRets`: `g^k` for its `k`
@@ -346,9 +368,9 @@ noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
   [cellAt rd (pcsOpened σ) (j + 1) * (cellAt rd (pcsOpened σ) j)⁻¹]
 
 /-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
-together. `main` establishes it of the decoded witness at `cap = PCS_MAX_OPENINGS`, by its chain
-`pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop. The decoder's budget
-reads it. -/
+together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its chain
+`pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop (`SoundVX.lean`'s
+`main_rawPcsCapped_C`). The decoder's budget reads it. -/
 def RawPcsCapped (cap : ℕ) (w : NodeWitness) : Prop :=
   (w.pcsStatements.map (·.2.length)).sum ≤ cap
 
