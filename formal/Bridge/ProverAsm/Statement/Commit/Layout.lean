@@ -128,11 +128,15 @@ abbrev lineBytes : Nat := 64
 bytes of `SCRATCH` (`.tdata`, the pinned assembly's `…with_scratch7SCRATCH…VAL`, 40 bytes, read at `@DTPOFF` and
 `@DTPOFF+8`, its state byte at `@DTPOFF+32`) hold the `RefCell`'s borrow flag `0` (not borrowed: no pass holds
 it between calls), its `Vec<Line>`'s capacity at `8`, buffer at `16` and length at `24`, at most the capacity,
-and the thread-local's state byte at `32`. The buffer is 64-byte aligned and does not wrap around; with capacity
-`0` it is the dangling `0x40` and holds nothing. -/
+and the thread-local's state byte at `32`, `0` (alive) or `1` (initial, as `.tdata` holds it: `with_scratch`
+then registers the thread's destructor, `std::sys::thread_local::destructors::linux_like::register`, which
+calls `__cxa_thread_atexit_impl`, and sets it to `0`; assembly lines 247883 to 247886 and 249572 to 249580;
+the destroyed state `2` panics). The buffer is 64-byte aligned and does not wrap around; with capacity `0` it is
+the dangling `0x40` and holds nothing. -/
 def ScratchAt (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
   UsizeAt d cell 0 ∧ UsizeAt d (off cell 8) line.2 ∧ UsizeAt d (off cell 16) line.1.toNat ∧
-    (∃ len, UsizeAt d (off cell 24) len ∧ len ≤ line.2) ∧ Mapped d (off cell 32) 1 ∧
+    (∃ len, UsizeAt d (off cell 24) len ∧ len ≤ line.2) ∧
+    (∃ s : UInt8, BytesAt d (off cell 32) [s] ∧ (s = 0 ∨ s = 1)) ∧
     line.1.toNat % lineBytes = 0 ∧ NoWrap line.1 (lineBytes * line.2) ∧ Mapped d line.1 (lineBytes * line.2)
 
 /-- The bytes the scratch at `cell` with the lines `line` occupies: the cell and the lines' buffer. -/

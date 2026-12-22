@@ -1,0 +1,60 @@
+module
+
+public import Bridge.Elf.X64.Spec.Mem
+
+/-!
+# The read-only data the prover's entry points read
+
+A contract of an entry point whose code reads read-only data (the constant pools `.LCPI<n>_<k>`, tables
+`.Lanon…`) takes it as a hypothesis: each table, a label and its bytes, holds them at the label's address,
+apart from the stack and aligned as the code's loads need (`TableAt`, `TablesAt`). The Keccak contracts
+(`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Statement
+
+open NativeRustcX64
+
+/-- The alignment a table's address needs: `32` for the tables the code reads with an aligned 32-byte move
+(`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the machine), which the assembly
+places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_2`, `.LCPI203_0`,
+`.LCPI203_1`, and `twiddle`'s `.LCPI638_0`; `1` for the others. -/
+def tableAlign (l : Label) : Nat :=
+  if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0"] then 32 else 1
+
+/-- The lowest address of the `n` bytes below RSP. -/
+def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
+
+section
+variable [Labels]
+
+/-- The `len` bytes from `a` are data memory, do not wrap around, and are apart from the `n` bytes
+of stack below RSP and the return address. -/
+def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
+  Mapped m.dmem a len ∧ NoWrap a len ∧ Apart a len (stackOf m n) (n + 8)
+
+/-- The table `t` holds its bytes at its label, apart from the stack, aligned to
+`tableAlign t.1`. -/
+def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
+  BytesAt m.dmem (label t.1).toBitVec t.2 ∧ BufAt m n (label t.1).toBitVec t.2.length ∧
+    (label t.1).toBitVec.toNat % tableAlign t.1 = 0
+
+/-- Each table of `ts` holds its bytes at its label, apart from the stack. -/
+def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
+  ∀ t ∈ ts, TableAt m n t
+
+/-- The tables' regions: each label's address and its byte count. -/
+def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
+  ts.map fun t ↦ ((label t.1).toBitVec, t.2.length)
+
+/-- The `len` bytes from `a`, written, are apart from each of the tables. -/
+def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
+  ∀ t ∈ ts, Apart a len (label t.1).toBitVec t.2.length
+
+end
+
+end ProverAsm.Statement
+
+end
