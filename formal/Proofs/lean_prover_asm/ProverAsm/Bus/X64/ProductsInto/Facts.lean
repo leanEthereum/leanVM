@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.ProductsInto.Defs
 public import ProverAsm.Bus.X64.ProductsInto.Cuts
-public import ProverAsm.Bus.X64.Coarsen.Kit
+public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Model.Gkr.Products.Levels
 
 /-!
@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen LeanVM.Prover
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 LeanVM.Prover
 
 set_option Elab.async false
 
@@ -262,7 +262,7 @@ section
 variable [Host] {S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The entry state, unpacked. -/
-theorem pre_parts (hpre : PIPre S cur m0) :
+theorem pre_parts (hpre : ProductsIntoPre S cur m0) :
     m0.df = false ∧ StackOk m0 S ∧
       RodataPre S productsIntoRodata
         [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] m0 ∧
@@ -272,35 +272,36 @@ theorem pre_parts (hpre : PIPre S cur m0) :
       OffStack m0 S (reg m0 .rdx) (24 * (cur.length / 4)) ∧
       Apart (reg m0 .rdi) (24 * cur.length) (reg m0 .rdx) (24 * (cur.length / 4)) ∧
       GotAt m0 S [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] ["memcpy"] := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩, h11, -⟩ := hpre
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := hpre
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 /-- The input slice's bytes are below `2 ^ 63`. -/
-theorem len_bound (hpre : PIPre S cur m0) : 24 * cur.length < 2 ^ 63 := hpre.2.2
+theorem len_bound (hpre : ProductsIntoPre S cur m0) : 24 * cur.length < 2 ^ 63 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2
 
-theorem stack_facts (hpre : PIPre S cur m0) :
+theorem stack_facts (hpre : ProductsIntoPre S cur m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨(pre_parts hpre).2.1.1, (pre_parts hpre).2.1.2.1⟩
 
-theorem rsp_sub_toNat (hpre : PIPre S cur m0) {n : Nat} (hn : n ≤ S) :
+theorem rsp_sub_toNat (hpre : ProductsIntoPre S cur m0) {n : Nat} (hn : n ≤ S) :
     (rspOf m0 - BitVec.ofNat 64 n).toNat = (rspOf m0).toNat - n :=
-  rsp_sub (by have := (stack_facts hpre).1; omega)
+  ProverAsm.Commit.X64.toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)
 
-theorem scratch_iff (hpre : PIPre S cur m0) {a : BitVec 64} :
+theorem scratch_iff (hpre : ProductsIntoPre S cur m0) {a : BitVec 64} :
     scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
   have := stack_facts hpre
   unfold scratch
   rw [inRange_iff (by rw [rsp_sub_toNat hpre le_rfl]; omega), rsp_sub_toNat hpre le_rfl]
   omega
 
-theorem out_iff (hpre : PIPre S cur m0) {a : BitVec 64} :
+theorem out_iff (hpre : ProductsIntoPre S cur m0) {a : BitVec 64} :
     outR cur m0 a ↔ (reg m0 .rdx).toNat ≤ a.toNat ∧
       a.toNat < (reg m0 .rdx).toNat + 24 * (cur.length / 4) := by
   have := (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
   unfold NoWrap at this
   exact inRange_iff this
 
-theorem Out_iff (hpre : PIPre S cur m0) (hS : 48 ≤ S) {a : BitVec 64} :
+theorem Out_iff (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) {a : BitVec 64} :
     Out S m0 a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 48 := by
   have := stack_facts hpre
   unfold Out
@@ -308,7 +309,7 @@ theorem Out_iff (hpre : PIPre S cur m0) (hS : 48 ≤ S) {a : BitVec 64} :
   omega
 
 /-- The stack and the output slice are apart. -/
-theorem out_not_scratch (hpre : PIPre S cur m0) {a : BitVec 64} (h : outR cur m0 a) :
+theorem out_not_scratch (hpre : ProductsIntoPre S cur m0) {a : BitVec 64} (h : outR cur m0 a) :
     ¬scratchRet m0 S a := by
   obtain ⟨hnw, hap⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.1
   have := stack_facts hpre
@@ -320,19 +321,19 @@ theorem out_not_scratch (hpre : PIPre S cur m0) {a : BitVec 64} (h : outR cur m0
   omega
 
 /-- A range of the stack below the frame is scratch. -/
-theorem rangeIn_scratch0 (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
+theorem rangeIn_scratch0 (hpre : ProductsIntoPre S cur m0) {b : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat) :
     RangeIn b n (scratch m0 S) :=
   fun _ ha1 ha2 => (scratch_iff hpre).mpr ⟨by omega, by omega⟩
 
 /-- A range of the stack below the frame is `W`. -/
-theorem rangeIn_scratch (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
+theorem rangeIn_scratch (hpre : ProductsIntoPre S cur m0) {b : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat) :
     RangeIn b n (W S cur m0) :=
   fun a ha1 ha2 => .inl (rangeIn_scratch0 hpre h1 h2 a ha1 ha2)
 
 /-- The output slice is not scratch. -/
-theorem out_not_scratch0 (hpre : PIPre S cur m0) {a : BitVec 64} (h : outR cur m0 a) :
+theorem out_not_scratch0 (hpre : ProductsIntoPre S cur m0) {a : BitVec 64} (h : outR cur m0 a) :
     ¬scratch m0 S a := by
   obtain ⟨hnw, hap⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.1
   have := stack_facts hpre
@@ -366,7 +367,7 @@ theorem inLim_of {env : Env} {lim : List (Nat × Nat × Nat)} {R : BitVec 64 →
 
 /-- The rows written so far, across writes apart from the output slice. -/
 theorem RowsOk.frame {R : Nat → Prop} {d d' : DataMem} (h : RowsOk cur m0 R d) {X : BitVec 64 → Prop}
-    (hs : SameOutside d d' X) (hx : ∀ a, X a → ¬outR cur m0 a) (hpre : PIPre S cur m0) :
+    (hs : SameOutside d d' X) (hx : ∀ a, X a → ¬outR cur m0 a) (hpre : ProductsIntoPre S cur m0) :
     RowsOk cur m0 R d' := by
   intro j hj hR q hq
   rw [hs _ fun h' => hx _ h' ?_]
@@ -386,7 +387,7 @@ section
 variable [Host] {S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- A range apart from the stack is not outer memory nor scratch. -/
-theorem apart_stack (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
+theorem apart_stack (hpre : ProductsIntoPre S cur m0) {b : BitVec 64} {n : Nat}
     (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) (hnw : NoWrap b n) {i : Nat}
     (hi : i < n) : ¬Out S m0 (b + BitVec.ofNat 64 i) ∧ ¬scratch m0 S (b + BitVec.ofNat 64 i) := by
   have := stack_facts hpre
@@ -400,7 +401,7 @@ theorem apart_stack (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
   omega
 
 /-- A range of the stack: data memory at the entry. -/
-theorem stack_mapped (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
+theorem stack_mapped (hpre : ProductsIntoPre S cur m0) {b : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat + 8) :
     Mapped m0.dmem b n := by
   have hs := (pre_parts hpre).2.1
@@ -415,17 +416,17 @@ theorem stack_mapped (hpre : PIPre S cur m0) {b : BitVec 64} {n : Nat}
   exact hs.2.2 _ (by omega)
 
 /-- The stack of a callee entered at `d`, its `n` bytes below the frame's local area. -/
-theorem stackOk_below (hpre : PIPre S cur m0) {d : MachineData} (hk : Kept m0.dmem d.dmem) {n : Nat}
+theorem stackOk_below (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hk : Kept m0.dmem d.dmem) {n : Nat}
     (h1 : (rspOf m0).toNat - S + n ≤ (rspOf d).toNat) (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) :
     StackOk d n := by
   have := stack_facts hpre
-  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := rsp_sub (by omega)
+  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   exact ⟨by omega, by omega, fun i hi => hk _
     (stack_mapped hpre (b := rspOf d - BitVec.ofNat 64 n) (n := n + 8) (by rw [e]; omega)
       (by rw [e]; omega) i hi)⟩
 
 /-- The got slot: apart from the stack and the slices. -/
-theorem got_facts (hpre : PIPre S cur m0) :
+theorem got_facts (hpre : ProductsIntoPre S cur m0) :
     NoWrap (gotAddr "memcpy") 8 ∧ Apart (gotAddr "memcpy") 8 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Apart (gotAddr "memcpy") 8 (reg m0 .rdi) (24 * cur.length) ∧
       Apart (gotAddr "memcpy") 8 (reg m0 .rdx) (24 * (cur.length / 4)) := by
@@ -433,7 +434,7 @@ theorem got_facts (hpre : PIPre S cur m0) :
   exact ⟨hnw, hap, har (reg m0 .rdi, _) (by simp), har (reg m0 .rdx, _) (by simp)⟩
 
 /-- The table: its bytes, 32-aligned, apart from the stack and the slices. -/
-theorem tbl_facts (hpre : PIPre S cur m0) :
+theorem tbl_facts (hpre : ProductsIntoPre S cur m0) :
     TableAt m0 S (".LCPI308_0", reduceNibbles ++ reduceNibbles) ∧
       RegionsApart [(tblAddr, 32)]
         [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
@@ -444,7 +445,7 @@ theorem tbl_facts (hpre : PIPre S cur m0) :
     reduceNibbles], h⟩
 
 /-- The kernel's table: its bytes, 32-aligned, apart from the stack and the slices. -/
-theorem ktbl_facts (hpre : PIPre S cur m0) :
+theorem ktbl_facts (hpre : ProductsIntoPre S cur m0) :
     TableAt m0 S kernelTable ∧
       RegionsApart [(ktblAddr, 32)]
         [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] := by
@@ -455,7 +456,7 @@ theorem ktbl_facts (hpre : PIPre S cur m0) :
     reduceNibbles, ktblAddr, kernelTable], h⟩
 
 /-- The kernel's table's facts, unpacked. -/
-theorem ktbl_parts (hpre : PIPre S cur m0) :
+theorem ktbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap ktblAddr 32 ∧ Apart ktblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem ktblAddr 32 ∧ ktblAddr.toNat % 32 = 0 := by
   obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := ktbl_facts hpre
@@ -463,7 +464,7 @@ theorem ktbl_parts (hpre : PIPre S cur m0) :
   exact ⟨hnw, hap, hm, by simpa [tableAlign, kernelTable, ktblAddr] using hal⟩
 
 /-- The kernel's table is not memory the function may change. -/
-theorem ktbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
+theorem ktbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :
     ¬W S cur m0 (ktblAddr + BitVec.ofNat 64 i) := by
   obtain ⟨htn, hta, -, -⟩ := ktbl_parts hpre
   have hsf := stack_facts hpre
@@ -477,14 +478,14 @@ theorem ktbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
       ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, hw⟩
 
 /-- The kernel's table at a callee's entry `d` with `Sk` bytes of stack below the frame's. -/
-theorem ktbl_at (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
+theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
     (hk : Kept m0.dmem d.dmem) {Sk : Nat} (h1 : (rspOf m0).toNat - S + Sk ≤ (rspOf d).toNat)
     (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) : TableAt d Sk kernelTable := by
   obtain ⟨⟨hb, -, hal⟩, -⟩ := ktbl_facts hpre
   obtain ⟨htn, hta, htm, -⟩ := ktbl_parts hpre
   have hsf := stack_facts hpre
   have hlen : (kernelTable.2).length = 32 := by simp [kernelTable, reduceNibbles]
-  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := rsp_sub (by omega)
+  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   unfold NoWrap at htn
   unfold Apart at hta
   rw [rsp_sub_toNat hpre le_rfl] at hta
@@ -496,7 +497,7 @@ theorem ktbl_at (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
   · rw [hlen]; change Apart ktblAddr 32 (stackOf d Sk) (Sk + 8); unfold Apart; rw [e]; omega
 
 /-- The table is apart from the output slice, when that is not empty. -/
-theorem tbl_apart_out (hpre : PIPre S cur m0) (h0 : 0 < cur.length / 4) :
+theorem tbl_apart_out (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length / 4) :
     Apart tblAddr 32 (reg m0 .rdx) (24 * (cur.length / 4)) := by
   have htn : NoWrap tblAddr 32 := by
     obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
@@ -509,7 +510,7 @@ theorem tbl_apart_out (hpre : PIPre S cur m0) (h0 : 0 < cur.length / 4) :
     ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, (inRange_iff hnw).mpr ha2⟩
 
 /-- The table is apart from the input slice, when that is not empty. -/
-theorem tbl_apart_in (hpre : PIPre S cur m0) (h0 : 0 < cur.length) :
+theorem tbl_apart_in (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length) :
     Apart tblAddr 32 (reg m0 .rdi) (24 * cur.length) := by
   have htn : NoWrap tblAddr 32 := by
     obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
@@ -527,7 +528,7 @@ def Done (S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Prop 
     AtStop st
 
 /-- **The return's contract**, from the memory, the registers and every row written. -/
-theorem post_of (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) (hdf : d.df = false)
+theorem post_of (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) (hdf : d.df = false)
     (hrax : reg d .rax = reg m0 .rdx) (hrdx : (reg d .rdx).toNat = cur.length / 4)
     (hrows : RowsOk cur m0 (fun _ => True) d.dmem) (hs : Saved m0 d) :
     ProductsIntoPost S cur m0 d := by
@@ -552,7 +553,7 @@ theorem post_of (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) 
     exact e1.symm
 
 /-- The table's facts, unpacked. -/
-theorem tbl_parts (hpre : PIPre S cur m0) :
+theorem tbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
   obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := tbl_facts hpre
@@ -560,7 +561,7 @@ theorem tbl_parts (hpre : PIPre S cur m0) :
   exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
 
 /-- The table is not memory the function may change. -/
-theorem tbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
+theorem tbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :
     ¬W S cur m0 (tblAddr + BitVec.ofNat 64 i) := by
   obtain ⟨htn, hta, -, -⟩ := tbl_parts hpre
   have hsf := stack_facts hpre
@@ -574,7 +575,7 @@ theorem tbl_not_W (hpre : PIPre S cur m0) {i : Nat} (hi : i < 32) :
       ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, hw⟩
 
 /-- A walk's load of the table's word `i` is the entry's. -/
-theorem load_tbl (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) {env : Sym.Env}
+theorem load_tbl (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) {env : Sym.Env}
     (h0 : env.mem0 = d.dmem) (hb : env.base 2 = tblAddr) {i : Nat} (hi : i < 4) :
     env.load 2 (8 * i) 8 = tblWord m0 i := by
   unfold Sym.Env.load tblWord
@@ -692,7 +693,7 @@ section
 variable [Host] {S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The realigned RSP is a local area's base. -/
-theorem locOk_realign (hpre : PIPre S cur m0) (hS : 3704 ≤ S) :
+theorem locOk_realign (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) :
     LocOk m0 (((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -
       BitVec.ofNat 64 3584) := by
   have := stack_facts hpre
@@ -701,37 +702,37 @@ theorem locOk_realign (hpre : PIPre S cur m0) (hS : 3704 ≤ S) :
   rw [h48] at ha
   have hl : (((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -
       BitVec.ofNat 64 3584).toNat = (rspOf m0).toNat - 48 - ((rspOf m0).toNat - 48) % 64 - 3584 := by
-    rw [rsp_sub (by rw [ha]; omega), ha]
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [ha]; omega), ha]
   unfold LocOk
   rw [hl]
   omega
 
 /-- The local area and the return slot: on the stack below the frame, apart from the GOT slot,
 the table and the slices. -/
-theorem loc_range (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) :
+theorem loc_range (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) :
     (rspOf m0).toNat - S ≤ l.toNat - 8 ∧ l.toNat + 3584 ≤ (rspOf m0).toNat - 48 ∧ 8 ≤ l.toNat := by
   have := stack_facts hpre
   obtain ⟨_, h2, h3⟩ := hl
   omega
 
 /-- A callee's scratch stack, entered from the local area: the stack below the frame. -/
-theorem below_loc (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {Sm : Nat} (hSm : Sm + 3704 ≤ S)
+theorem below_loc (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {Sm : Nat} (hSm : Sm + 3704 ≤ S)
     {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hrsp : rspOf d = l - BitVec.ofNat 64 8)
     {a : BitVec 64} (h : scratch d Sm a) : (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < l.toNat - 8 := by
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
   obtain ⟨-, -, hl3⟩ := id hl
   have hsf := stack_facts hpre
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   unfold scratch at h
   rw [hrsp] at h
   have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
-    rw [rsp_sub (by rw [l8]; omega), l8]
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [l8]; omega), l8]
   rw [inRange_iff (by rw [e]; omega), e] at h
   omega
 
 /-- A range of the stack below the frame: data memory, apart from the frame, the GOT slot and the
 table, outer memory. -/
-theorem stack_fresh (hpre : PIPre S cur m0) (hS : 48 ≤ S) {d : MachineData}
+theorem stack_fresh (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) {b : BitVec 64} {n : Nat} (h1 : (rspOf m0).toNat - S ≤ b.toNat)
     (h2 : b.toNat + n ≤ (rspOf m0).toNat - 48) :
     Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
@@ -875,7 +876,7 @@ theorem regions_base {c : Cut2} (hc : c.rs.take 5 = baseRs) (g : Nat → BitVec 
   exact ⟨e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide), e 4 (by decide)⟩
 
 /-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are scratch. -/
-theorem scratch_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+theorem scratch_dirty (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
     (h21 : g 21 = g 20 - BitVec.ofNat 64 8) {d : MachineData} {a : BitVec 64}
     (h : InLim (c.envAt k g d) dirtyB a) : scratch m0 S a := by
@@ -884,7 +885,7 @@ theorem scratch_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc :
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   refine inLim_of (fun q hq b sz hb => ?_) (fun q hq b sz hb => ?_) h
   · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢
@@ -904,14 +905,14 @@ theorem scratch_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc :
     · rw [h4] at hb; cases hb; rw [h21, l8]; omega
 
 /-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
-theorem W_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+theorem W_dirty (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
     (h21 : g 21 = g 20 - BitVec.ofNat 64 8) {d : MachineData} {a : BitVec 64}
     (h : InLim (c.envAt k g d) dirtyB a) : W S cur m0 a :=
   .inl (scratch_dirty hpre hS hc hf hl h21 h)
 
 /-- A leaf of a walk from a cut from `f` on keeps `Base`'s memory. -/
-theorem mem_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+theorem mem_dirty (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) c P g st) (hB : Base S cur m0 g st.data)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
@@ -919,7 +920,7 @@ theorem mem_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.r
   mem_leaf hB.mem rfl hm hA.wf hlim fun _ h => W_dirty hpre hS hc hA.fixed hB.loc hB.ret h
 
 /-- A leaf of a walk from a cut from `f` on changes only scratch memory. -/
-theorem same_dirty (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
+theorem same_dirty (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs.take 5 = baseRs)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) c P g st) (hB : Base S cur m0 g st.data)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
@@ -980,7 +981,7 @@ section
 variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- A range apart from the stack is apart from a range of it. -/
-theorem apart_of_stack (hpre : PIPre S cur m0) {b b2 : BitVec 64} {n n2 : Nat}
+theorem apart_of_stack (hpre : ProductsIntoPre S cur m0) {b b2 : BitVec 64} {n n2 : Nat}
     (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) (h1 : (rspOf m0).toNat - S ≤ b2.toNat)
     (h2 : b2.toNat + n2 ≤ (rspOf m0).toNat + 8) : Apart b n b2 n2 := by
   unfold Apart at hap ⊢
@@ -988,13 +989,13 @@ theorem apart_of_stack (hpre : PIPre S cur m0) {b b2 : BitVec 64} {n n2 : Nat}
   omega
 
 /-- A block's offset in the output, `384 B`, does not wrap. -/
-theorem blk_bound (hpre : PIPre S cur m0) {B : Nat} (h : B < cur.length / 64) : 384 * B < 2 ^ 64 := by
+theorem blk_bound (hpre : ProductsIntoPre S cur m0) {B : Nat} (h : B < cur.length / 64) : 384 * B < 2 ^ 64 := by
   have := (pre_parts hpre).2.2.2.2.1.1
   unfold NoWrap at this
   omega
 
 /-- A part of the input: data memory, not wrapping, apart from the stack, not `W`. -/
-theorem input_part (hpre : PIPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
+theorem input_part (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
     (h : o + n ≤ 24 * cur.length) :
     Mapped m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) n ∧ NoWrap (reg m0 .rdi + BitVec.ofNat 64 o) n ∧
       Apart (reg m0 .rdi + BitVec.ofNat 64 o) n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
@@ -1020,7 +1021,7 @@ theorem input_part (hpre : PIPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 <
   · rw [Out_iff hpre hS, toNat_add_ofNat _ _ (by omega), ho] at hout; omega
 
 /-- A part of the output: data memory, not wrapping, apart from the stack and the input, `W`. -/
-theorem output_part (hpre : PIPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
+theorem output_part (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) {o n : Nat} (hn : 0 < n)
     (h : o + n ≤ 24 * (cur.length / 4)) :
     Mapped m0.dmem (reg m0 .rdx + BitVec.ofNat 64 o) n ∧ NoWrap (reg m0 .rdx + BitVec.ofNat 64 o) n ∧
       Apart (reg m0 .rdx + BitVec.ofNat 64 o) n (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧

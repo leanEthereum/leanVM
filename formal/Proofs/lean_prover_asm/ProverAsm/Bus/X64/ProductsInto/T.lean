@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -53,7 +53,7 @@ theorem add_ofNat_inj {a : BitVec 64} {i n : Nat} (hi : i ≤ n) (hn : a.toNat +
   omega
 
 /-- The tail's last-row test. -/
-theorem out_end_beq (hpre : PIPre S cur m0) {i : Nat} (hi : i ≤ cur.length / 4) :
+theorem out_end_beq (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i ≤ cur.length / 4) :
     (reg m0 .rdx + BitVec.ofNat 64 (24 * i) == reg m0 .rdx + BitVec.ofNat 64 (24 * (cur.length / 4))) =
       decide (i = cur.length / 4) := by
   obtain ⟨hnw, hap⟩ := (pre_parts hpre).2.2.2.2.2.2.2.2.1
@@ -69,7 +69,7 @@ theorem out_end_beq (hpre : PIPre S cur m0) {i : Nat} (hi : i ≤ cur.length / 4
       omega)
 
 /-- **The tail's head**: the return, or the row's body. -/
-theorem t_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem t_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st' ∧ g' 27 = g 27) ∨

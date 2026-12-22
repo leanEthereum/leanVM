@@ -19,7 +19,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -87,7 +87,7 @@ section
 variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The block's outputs' address. -/
-theorem outAt_eval (hpre : PIPre S cur m0) {env : Env} (h3 : env.vars 3 = reg m0 .rdx)
+theorem outAt_eval (hpre : ProductsIntoPre S cur m0) {env : Env} (h3 : env.vars 3 = reg m0 .rdx)
     (hB : (env.vars 22).toNat < cur.length / 64) :
     outAt.eval env = reg m0 .rdx + BitVec.ofNat 64 (384 * (env.vars 22).toNat) := by
   show BinOp.apply .add .W64 (env.vars 3) (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (env.vars 22)
@@ -95,7 +95,7 @@ theorem outAt_eval (hpre : PIPre S cur m0) {env : Env} (h3 : env.vars 3 = reg m0
   rw [bmul, badd, bshl _ (by decide), badd, shl7_m3 _ (blk_bound hpre hB), h3]
 
 /-- The rows the blocks wrote. -/
-theorem doneS_eval (hpre : PIPre S cur m0) {env : Env}
+theorem doneS_eval (hpre : ProductsIntoPre S cur m0) {env : Env}
     (h2 : env.vars 2 = BitVec.ofNat 64 (cur.length / 4)) :
     doneS.eval env = BitVec.ofNat 64 (16 * (cur.length / 64)) := by
   have hnw := len_bound hpre
@@ -105,7 +105,7 @@ theorem doneS_eval (hpre : PIPre S cur m0) {env : Env}
   omega
 
 /-- The rows. -/
-theorem rowsS_eval (hpre : PIPre S cur m0) {env : Env}
+theorem rowsS_eval (hpre : ProductsIntoPre S cur m0) {env : Env}
     (h2 : env.vars 2 = BitVec.ofNat 64 (cur.length / 4)) :
     rowsS.eval env = BitVec.ofNat 64 (cur.length / 4) := by
   have hnw := (pre_parts hpre).2.2.2.2.1.1
@@ -117,7 +117,7 @@ theorem rowsS_eval (hpre : PIPre S cur m0) {env : Env}
     mul_inv3 _ (by omega)]
 
 /-- **The store-back**: the block's sixteen rows written, the others kept. -/
-theorem store_rows (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem store_rows (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st)
     {Sy : SState} (hm : Match (k2.envAt k g st.data) Sy st'.data) (hw : StoreOk Sy = true)
     (hlim : writesWithin Sy limK2 = true) :
@@ -213,7 +213,7 @@ theorem m3x8 (x : Nat) (h : 24 * x < 2 ^ 64) :
   congr 1; omega
 
 /-- A range that misses the stack, the GOT slot and the table misses a cut's first five regions. -/
-theorem apart_low (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {B : Cut2} (hBrs : B.rs.take 5 = baseRs)
+theorem apart_low (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {B : Cut2} (hBrs : B.rs.take 5 = baseRs)
     {g' : Nat → BitVec 64} (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48)
     (h18 : g' 18 = gotAddr "memcpy") (h19 : g' 19 = tblAddr) (hl : LocOk m0 (g' 20))
     (h21 : g' 21 = g' 20 - BitVec.ofNat 64 8) {b : BitVec 64} {n : Nat}
@@ -224,7 +224,7 @@ theorem apart_low (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {B : Cut2} (hBrs : B
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g' 20 - BitVec.ofNat 64 8).toNat = (g' 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g' 20 - BitVec.ofNat 64 8).toNat = (g' 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   unfold Apart at hst ⊢
   rw [rsp_sub_toNat hpre le_rfl] at hst
   have hr' : ∀ x, (B.envAt 0 g' m0).regions[r2]? = some x → (b2, n2) = x := fun x hx => by
@@ -239,7 +239,7 @@ theorem apart_low (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {B : Cut2} (hBrs : B
 
 /-- A walk from `k2` keeps `Base`'s memory: its writes are the scratch stack's and the block's
 outputs'. -/
-theorem mem_k2 (hpre : PIPre S cur m0) {g : Nat → BitVec 64} {st : MachineState}
+theorem mem_k2 (hpre : ProductsIntoPre S cur m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st)
     (h5 : (k2.envAt k g st.data).base 5 = reg m0 .rdx + BitVec.ofNat 64 (384 * (g 22).toNat))
     {a : BitVec 64} (ha : InLim (k2.envAt k g st.data) [(5, 0, 384)] a) : outR cur m0 a := by
@@ -253,7 +253,7 @@ theorem mem_k2 (hpre : PIPre S cur m0) {g : Nat → BitVec 64} {st : MachineStat
   rw [← Env.base_eq hb, h5, toNat_add_ofNat _ _ (by omega)] at h1 h2
   exact (out_iff hpre).mpr (by simp only at h1 h2; omega)
 
-theorem g29_eq {env : Env} (hpre : PIPre S cur m0) (h3 : env.vars 3 = reg m0 .rdx)
+theorem g29_eq {env : Env} (hpre : ProductsIntoPre S cur m0) (h3 : env.vars 3 = reg m0 .rdx)
     (h2 : env.vars 2 = BitVec.ofNat 64 (cur.length / 4)) :
     gOf σB env 29 = reg m0 .rdx + BitVec.ofNat 64 (24 * (cur.length / 4)) := by
   have hnw := (pre_parts hpre).2.2.2.2.1.1
@@ -263,7 +263,7 @@ theorem g29_eq {env : Env} (hpre : PIPre S cur m0) (h3 : env.vars 3 = reg m0 .rd
 
 /-- **After the kernel's second call**: the store-back, then the next block, the tail's first row
 or the return. -/
-theorem k2_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem k2_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g' st' ∧

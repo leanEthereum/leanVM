@@ -9,7 +9,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProductsInto
 /-!
 # `gkr::products_into`: the entry
 
-The entry cut from `PIPre` (`entry_at`), and its walk through the prologue to the realignment
+The entry cut from `ProductsIntoPre` (`entry_at`), and its walk through the prologue to the realignment
 (`entry_step`): the local area, new at the edge, its base the realigned RSP.
 -/
 
@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -60,7 +60,7 @@ theorem entry_regions {d : MachineData} :
 
 /-- Each region of the entry: not wrapping, data memory, not outer memory; the frame apart from
 the others. -/
-theorem entry_wf (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
+theorem entry_wf (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre hS
@@ -92,7 +92,7 @@ theorem entry_wf (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
     | 2, _, _, _ => simp at hro'
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : PIPre S cur m0) (hS : 48 ≤ S) :
+theorem entry_at (hpre : ProductsIntoPre S cur m0) (hS : 48 ≤ S) :
     At2 k m0 48 (Out S m0) (Hout cur m0) entry (fun _ d => d.df = false ∧ Mem S cur m0 d) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hsf := stack_facts hpre
@@ -127,7 +127,7 @@ def rspF : Sym :=
 def σF : List (Nat × Sym) := [(20, rspF), (21, .bin .sub .W64 rspF (.lit 8))]
 
 /-- **From the entry to the realignment.** -/
-theorem entry_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) :
+theorem entry_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -159,7 +159,7 @@ theorem entry_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hreg : ∀ g' : Nat → BitVec 64, (f.regions g') =
       [(g' 17, 56), (g' 18, 8), (g' 19, 32), (g' 20, 3584), (g' 21, 8)] := fun _ => rfl
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := rsp_sub (by omega)
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 3) (lim := [(0, 0, 48)])
     (by decide +kernel) ?_ ?_ ?_ ?_ ⟨?_, (hm.df).trans (pre_parts hpre).1, g20 ▸ hlok, by rw [g20, g21]⟩⟩
   · -- the local area and the return slot are new

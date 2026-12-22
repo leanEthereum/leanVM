@@ -269,15 +269,19 @@ def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Na
 /-! ## `gkr::products_into` -/
 
 /-- `products_into(current, out)`'s entry state, with `S` bytes of stack: the level `cur` at RDI, RSI; at RDX, RCX
-the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the constant in place; the direction flag
-clear. -/
+the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the constant in place; the loader's GOT slot
+holding `memcpy`'s address, apart from the stack and both slices (`GotAt`); the level's bytes below `2 ^ 63`, as
+Rust bounds a slice by `isize::MAX` bytes (the code's tail starts at `|cur| / 4` masked to 57 bits); the direction
+flag clear. -/
 def ProductsIntoPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
     (reg m .rcx).toNat = cur.length / 4 ∧ Mapped m.dmem (reg m .rdx) (24 * (cur.length / 4)) ∧
     OffStack m S (reg m .rdi) (24 * cur.length) ∧ OffStack m S (reg m .rdx) (24 * (cur.length / 4)) ∧
-    Apart (reg m .rdi) (24 * cur.length) (reg m .rdx) (24 * (cur.length / 4))
+    Apart (reg m .rdi) (24 * cur.length) (reg m .rdx) (24 * (cur.length / 4)) ∧
+    GotAt m S [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] ["memcpy"] ∧
+    24 * cur.length < 2 ^ 63
 
 /-- `products_into`'s return: the output slice in RAX, RDX, holding the products of the level's four-tuples, the
 level two above it (`mulPairsA` twice); memory changed only in the output and the stack; the direction flag

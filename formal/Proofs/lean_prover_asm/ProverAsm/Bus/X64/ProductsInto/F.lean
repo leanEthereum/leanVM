@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -55,7 +55,7 @@ theorem ofNat_shr (n j : Nat) (hn : n < 2 ^ 64) :
     Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn)]
 
 /-- The entry's lengths as the cuts' ghosts. -/
-theorem lens_of (hpre : PIPre S cur m0) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) :
+theorem lens_of (hpre : ProductsIntoPre S cur m0) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) :
     g 4 = BitVec.ofNat 64 cur.length ∧ g 2 = BitVec.ofNat 64 (cur.length / 4) ∧
       g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi ∧ 24 * cur.length ≤ 2 ^ 64 := by
   obtain ⟨-, -, -, hl, ⟨hnw, -⟩, hc, -⟩ := pre_parts hpre
@@ -149,7 +149,7 @@ def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Pro
     (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) p18 (fun _ _ => True) g st)
 
 /-- **After the realignment.** -/
-theorem f_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem f_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :
     Eventually (step1 Host.exe) (FOut k S cur m0) st := by
   have hB := hA.p
@@ -249,7 +249,7 @@ theorem f_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g
         obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
         have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
         have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
-        have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+        have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
         match r2, hb2 with
         | 0, hb2 =>
           rw [show (o.envAt k (gOf σO env) st'.data).regions = o.regions (gOf σO env) from rfl] at h0'

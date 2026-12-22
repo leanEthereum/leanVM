@@ -66,6 +66,7 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusProductsInto",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",

@@ -21,7 +21,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -103,7 +103,7 @@ section
 variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The table's words at the entry are `tblConst`'s. -/
-theorem tblWord_eq (hpre : PIPre S cur m0) {i : Nat} (hi : i < 4) : tblWord m0 i = tblConst i := by
+theorem tblWord_eq (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 4) : tblWord m0 i = tblConst i := by
   obtain ⟨⟨hb, -, -⟩, -⟩ := tbl_facts hpre
   unfold tblWord tblConst
   congr 2
@@ -115,7 +115,7 @@ theorem tblWord_eq (hpre : PIPre S cur m0) {i : Nat} (hi : i < 4) : tblWord m0 i
     Option.getD_some]
 
 /-- **The tail's body**: row `i` stored, then the tail's head at row `i + 1`. -/
-theorem b_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hmul : TailMulEq)
+theorem b_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hmul : TailMulEq)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g st) :
     Eventually (step1 Host.exe) (fun st' =>

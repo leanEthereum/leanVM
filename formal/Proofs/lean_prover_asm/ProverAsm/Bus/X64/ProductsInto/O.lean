@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -37,7 +37,7 @@ section
 variable [Host] {k S Sm : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The transpose's bytes at the call. -/
-theorem tr_at (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
+theorem tr_at (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st)
     (hm : Match (o.envAt k g st.data) wO.S0 st1.data) :
     BytesAt st1.data.dmem (g 20 + BitVec.ofNat 64 448) (trBytes cur (g 22).toNat) := by
@@ -65,7 +65,7 @@ theorem tr_at (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} 
   rfl
 
 /-- **The vertical loop's head**: the transpose, then `memcpy`, to `mc`. -/
-theorem o_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec Sm)
+theorem o_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec Sm)
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) :
     Eventually (step1 Host.exe)
@@ -83,7 +83,7 @@ theorem o_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (h
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
   obtain ⟨-, -, hl3⟩ := id hB.loc
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have h19 := g19_of hA rfl rfl
   have htal := (tbl_parts hpre).2.2.2
   -- the call's registers

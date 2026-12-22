@@ -9,14 +9,16 @@ public import ProverAsm.Bus.X64.ProductsInto.T
 public import ProverAsm.Bus.X64.ProductsInto.B
 public import ProverAsm.Bus.X64.ProductsInto.P
 public import ProverAsm.Bus.X64.ProductsInto.TailMul
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Spec
+public import ProverAsm.Heavy
 
 /-!
 # `gkr::products_into`'s contract
 
-`products_into_spec`: the ingested code placed on the host meets `PISpec` (`ProductsIntoSpec` with
-`memcpy`'s GOT slot and the input slice's `isize` bound, `PIPre`), given `memcpy`'s contract with
-`Sm` bytes of stack, the kernel's (`VerticalProductsSpec`) with `Sk`, and `Sm + 3704`, `Sk + 3704`
-bytes for `products_into`; the tail's product is `tailMulEq`. The cuts as a table (`node`,
+`products_into_spec`: the ingested code and its kernel's placed on the host meet `ProductsIntoSpec`,
+given `memcpy`'s contract with `Sm` bytes of stack and `Sm + 3704`, `4096` bytes for `products_into`;
+the kernel meets `VerticalProductsSpec` with `392` (`Kernel.vertical_products_spec`), the tail's
+product is `tailMulEq`. The cuts as a table (`node`,
 `fact`), each step strictly decreasing `μ`: five per block left, two per tail row left.
 -/
 
@@ -36,7 +38,7 @@ def node : Nat → Cut2
   | _ => p19
 
 section
-variable [Host] {k S Sm Sk : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k kk S Sm Sk : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The cuts' facts. -/
 def fact (S : Nat) (cur : List E) (m0 : MachineData) : Nat → (Nat → BitVec 64) → MachineData → Prop
@@ -53,7 +55,7 @@ def μ (cur : List E) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat 
 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProductsSpec Sk)
-    (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) (hpre : PIPre S cur m0)
+    (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) (hpre : ProductsIntoPre S cur m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) ((fun _ => Hout cur m0) j) (node j) (fact S cur m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Done S cur m0 st' ∨ ∃ j' g',
@@ -101,10 +103,12 @@ theorem cut_step (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProdu
   | j + 10, hA => exact Eventually.mono (p19_step hp hA) fun _ h => .inl (.inr h)
 
 /-- **`gkr::products_into` meets its contract**, with `memcpy`'s contract for `Sm` bytes of stack,
-the kernel's for `Sk`, and `Sm + 3704`, `Sk + 3704` bytes for `products_into`. -/
-theorem products_into_spec (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProductsSpec Sk)
-    (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) : PISpec S := by
+its kernel placed at `kk`, and `Sm + 3704`, `4096` bytes for `products_into`. -/
+theorem products_into_spec (hp : Placed code k)
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec Sm)
+    (hSm : Sm + 3704 ≤ S) (hSk : 4096 ≤ S) : ProductsIntoSpec S := by
   intro cur m0 hpre
+  have hk := Kernel.vertical_products_spec hpk (Sk := 392) (by decide)
   have hS : 3704 ≤ S := by omega
   have hl : Kraken.label! productsIntoLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -115,5 +119,7 @@ theorem products_into_spec (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : Ver
 end
 
 end
+
+#guard_axioms products_into_spec
 
 end ProverAsm.Bus.X64.ProductsInto

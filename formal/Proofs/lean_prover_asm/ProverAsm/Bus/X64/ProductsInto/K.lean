@@ -20,7 +20,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Coarsen
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -110,7 +110,7 @@ theorem g18_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
 
 /-- A callee's scratch stack, entered from the local area, misses the regions of a cut from `f`
 on. -/
-theorem below_apart (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs = baseRs)
+theorem below_apart (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs = baseRs)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
     (h21 : g 21 = g 20 - BitVec.ofNat 64 8) (h18 : g 18 = gotAddr "memcpy") (h19 : g 19 = tblAddr)
     {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat} (hr : (c.envAt k g d).regions[r]? = some (b, n))
@@ -121,7 +121,7 @@ theorem below_apart (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have hr5 : r < 5 := by
     have := regions_lt (B := c.toCut) (g' := g) hr
     rw [hc] at this; simpa [baseRs] using this
@@ -147,7 +147,7 @@ theorem below_apart (hpre : PIPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c
 
 /-- **A call of the kernel** from a cut from `f` on to `B`: operands at local 448, 640, 832 and
 1024, the result at `ro`. -/
-theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSpec Sk)
+theorem kcall (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSpec Sk)
     (hSk : Sk + 3704 ≤ S) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState} {i : Nat}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) A P g st) (hB : Base S cur m0 g st.data)
@@ -190,7 +190,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
   obtain ⟨hl1, -, hl3⟩ := id hB.loc
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have h18 := g18_of hA (by rw [hc]; rfl) hlab
   have h19 := g19_of hA (by rw [hc]; rfl) hlab2
   have htal := (tbl_parts hpre).2.2.2
@@ -206,7 +206,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
       (g 20 + BitVec.ofNat 64 o).toNat % 32 = 0 ∧ OffStack st1.data Sk (g 20 + BitVec.ofNat 64 o) 192 :=
     fun o h1 h2 h3 => by
       have e : (rspOf st1.data - BitVec.ofNat 64 Sk).toNat = (g 20).toNat - 8 - Sk := by
-        rw [hrsp, rsp_sub (by rw [l8]; omega), l8]
+        rw [hrsp, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [l8]; omega), l8]
       refine ⟨by omega, ?_, ?_⟩
       · unfold NoWrap; rw [eo o (by omega)]; omega
       · unfold Apart; rw [eo o (by omega), e]; omega
@@ -275,7 +275,7 @@ theorem kcall (hpre : PIPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSp
     · exact .inr (.inl h)
 
 /-- **After `memcpy`**: groups 0 to 3 to the operands, the kernel's first call, to `k1`. -/
-theorem mc_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
+theorem mc_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g st) :
     Eventually (step1 Host.exe)
@@ -323,7 +323,7 @@ theorem mc_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
 
 /-- **After the kernel's first call**: groups 4 to 7 to the operands, the kernel's second call, to
 `k2`. -/
-theorem k1_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
+theorem k1_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g st) :
     Eventually (step1 Host.exe)
@@ -354,7 +354,7 @@ theorem k1_step (hp : Placed code k) (hpre : PIPre S cur m0) (hS : 3704 ≤ S)
     rw [bmul, badd, bshl _ (by decide), badd, shl7_m3 _ (blk_bound hpre hblk), h3r]
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hP.loc
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := rsp_sub (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hA.fixed.base_eq
   have h18 := g18_of hA rfl rfl
