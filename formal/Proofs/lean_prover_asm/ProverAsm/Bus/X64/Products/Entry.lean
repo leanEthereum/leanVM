@@ -352,18 +352,19 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     unfold Apart at hst ⊢
     rw [rsp_sub_toNat hs le_rfl] at hst
     omega
-  /- the runtime: the leaf writes only the frame -/
-  have hrtF : RtAt rt σ0 m0 σ0 st'.data :=
-    rtAt_stack hpre (rtAt_entry hpre) (hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)) hk
-      fun x ⟨q, hq, b, sz, hb, h1, h2⟩ => by
-        rw [List.mem_singleton] at hq
-        subst hq
-        rw [show (entry.envAt k (g0 m0) m0).regions = _ from entry_regions] at hb
-        simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-        obtain ⟨rfl, rfl⟩ := hb
-        simp only at h1 h2
-        rw [h48] at h1 h2
-        exact (scratchRet_iff hs).mpr ⟨by omega, by omega⟩
+  /- the runtime and the `Leaves`: the leaf writes only the frame -/
+  have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+  have hfr : ∀ x, InLim env [(0, 0, 48)] x → scratchRet m0 S x := fun x ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [show (entry.envAt k (g0 m0) m0).regions = _ from entry_regions] at hb
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    simp only at h1 h2
+    rw [h48] at h1 h2
+    exact (scratchRet_iff hs).mpr ⟨by omega, by omega⟩
+  have hrtF : RtAt rt σ0 m0 σ0 st'.data := rtAt_stack hpre (rtAt_entry hpre) hso hk hfr
+  have hlv : LeavesIn a m0 st'.data.dmem := LeavesIn.stack hpre (fun t => (hpre.2.2.2.2.2.1 t).1) hso hfr
   /- the `Leaves`' ghosts, loaded at the entry -/
   have hr1 : env.regions[1]? = some (reg m0 .rsi, 288) := by
     show (entry.envAt k (g0 m0) m0).regions[1]? = _
@@ -390,7 +391,7 @@ theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     · exact List.mem_append_right _ (List.mem_map.mpr ⟨r2 - 10, List.mem_range.mpr (by omega), by omega⟩)
   refine .done _ ⟨_, hA.next (B := f) hm hpc (σ := σF) (p := 8) (lim := [(0, 0, 48)])
     (by decide +kernel) ?_ ?_ ?_ ?_ ⟨⟨(hm.df).trans (pre_df hpre), g24 ▸ ⟨hl64, hl1, hl2⟩,
-      by rw [g24, g25]⟩, hrtF, hones⟩⟩
+      by rw [g24, g25]⟩, hrtF, hones, hlv⟩⟩
   · -- the local area and the return slot are new; the constants new at the edge
     intro r hr b n hb
     have fresh : ∀ (b : BitVec 64) (n : Nat), (rspOf m0).toNat - S ≤ b.toNat →

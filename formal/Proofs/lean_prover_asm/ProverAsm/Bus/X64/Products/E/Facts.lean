@@ -62,12 +62,13 @@ def CloneOk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d
   (ones = [] ∧ b = 8#64) ∨
     (ones ≠ [] ∧ (b, 16 * ones.length) ∈ σ.live ∧ NewBlk σ0 m0 σ d b (16 * ones.length) ∧ RangesAt d.dmem b ones)
 
-/-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts, `D` at ghost
-26, the runtime at some `σ` that keeps the entry's live blocks. -/
+/-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
+`Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks. -/
 structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
+  leaves : LeavesIn a m0 d.dmem
   D : (g 26).toNat = a.D
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧
     ∀ t : Fin 3, t.val < n → CloneOk σ0 m0 σ d (g (blkG t)) (a.leaves t).ones
