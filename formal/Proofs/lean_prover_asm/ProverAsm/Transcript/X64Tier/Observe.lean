@@ -103,13 +103,13 @@ def X (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
 
 /-- After `duplex`: the state of the `duplexed` sponge, the scalar. -/
 def Pd (sponge : Sponge) (x : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FsAt d.dmem (g 5) (duplexed sponge) ∧ BytesAt d.dmem (g 4) x.toBytes
+  FsAt d.dmem (g 5) (duplexed sponge) ∧ BytesAt d.dmem (g 4) x.toBytes ∧ d.df = false
 
 /-- At `join`: the state of a sponge whose `observe` is `sponge`'s, with `c < 4` scalars waiting
 (ghost 18), and the scalar. -/
 def Pj (sponge : Sponge) (x : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ s, FsAt d.dmem (g 5) s ∧ s.pending.length = (g 18).toNat ∧ observed s x = observed sponge x) ∧
-    (g 18).toNat < 4 ∧ BytesAt d.dmem (g 4) x.toBytes
+    (g 18).toNat < 4 ∧ BytesAt d.dmem (g 4) x.toBytes ∧ d.df = false
 
 /-- `observe` returned from the entry `m0`, as `ObserveSpec` says. -/
 def Done (sponge : Sponge) (x : E) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -129,7 +129,7 @@ theorem done_of_store {sponge : Sponge} {x : E} {m0 : MachineData} {g : Nat → 
         c j) :
     Done sponge x m0 st' := by
   obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc hok
-  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, hx⟩ := hA.p
+  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, hx, hdf⟩ := hA.p
   rw [hc] at hlen hc4
   have hwf := hA.wf
   have hfs5 : (g 5) = reg m0 .rdi := hA.fixed.regs .rdi
@@ -141,7 +141,7 @@ theorem done_of_store {sponge : Sponge} {x : E} {m0 : MachineData} {g : Nat → 
   refine ⟨hpc', hrsp, hfs5 ▸ hobs ▸ fsAt_stored hm hwf rfl (le_refl _) hfs hlen hc4 hfw
     (fun t ht => (byteOf_load_bytes (o := 0) hxE ht (by omega)).trans (by rw [Nat.zero_add]))
     (fun t ht => byteOf_load_bytes (o := 8) hxE ht (by omega))
-    (fun t ht => byteOf_load_bytes (o := 16) hxE ht (by omega)), ?_, hsaved⟩
+    (fun t ht => byteOf_load_bytes (o := 16) hxE ht (by omega)), ?_, hsaved, hm.df.trans hdf⟩
   refine hsame.mono fun a h => ?_
   rw [← hfs5]
   rcases h with (h | h) | h
@@ -202,7 +202,7 @@ theorem afterDuplex_spec (hp : Placed code k) {sponge : Sponge} {x : E} {m0 : Ma
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k m0 observeStack afterDuplex X (Pd sponge x) g st) (h4 : sponge.pending.length = 4) :
     Eventually (step1 Host.exe) (Done sponge x m0) st := by
-  obtain ⟨hfs, hx⟩ := hA.p
+  obtain ⟨hfs, hx, hdf⟩ := hA.p
   refine At.walk hp hA wDuplex (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
   have hcount : (afterDuplex.envAt k g st.data).load 1 232 8 = BitVec.ofNat 64 0 :=
@@ -210,7 +210,7 @@ theorem afterDuplex_spec (hp : Placed code k) {sponge : Sponge} {x : E} {m0 : Ma
   refine join_spec hp (hA.next (B := join) hm hpc (σ := [(18, .load 1 232 8)]) (p := 3) (lim := [])
     (by decide +kernel) (fresh_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim id fun h => (not_inLim_nil h).elim) ⟨⟨duplexed sponge, ?_, ?_,
-      observed_duplexed h4 x⟩, ?_, ?_⟩)
+      observed_duplexed h4 x⟩, ?_, ?_, hm.df.trans hdf⟩)
   · exact FsAt.keep hfs hsame fun _ _ => not_inLim_nil
   · show 0 = ((afterDuplex.envAt k g st.data).load 1 232 8).toNat
     rw [hcount]
@@ -231,7 +231,7 @@ theorem frame_mapped {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData
 /-- **`observe` meets its contract** given `duplex`'s. -/
 theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
   intro sponge x m0 hpre
-  obtain ⟨hstack, hrc, hfs, hg, hx, hdisj⟩ := hpre
+  obtain ⟨hdf0, hstack, hrc, hfs, hg, hx, hdisj⟩ := hpre
   have hl : Kraken.label! observeSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   let g := fixedG m0 observeStack
@@ -302,7 +302,8 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
       (lim := [(0, 0, observeStack)]) (by decide +kernel) (fresh_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => .inr (lim0 (le_refl _) h))
-      ⟨⟨sponge, keepFs hfs hsame, ?_, rfl⟩, ?_, keepX (by decide +kernel) hx hsame⟩)
+      ⟨⟨sponge, keepFs hfs hsame, ?_, rfl⟩, ?_, keepX (by decide +kernel) hx hsame,
+        hm.df.trans hdf0⟩)
     · show _ = ((entry.envAt k g m0).load 1 232 8).toNat
       rw [hcount, hcN]
     · show ((entry.envAt k g m0).load 1 232 8).toNat < 4
@@ -330,7 +331,7 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
     have hQ : ∀ d2, DuplexPost sponge st1.data d2 →
         SameOutside st1.data.dmem d2.dmem
           (InLim (entry.envAt k g m0) [(0, 0, 328), (1, 0, stateSize)]) ∧ Saved st1.data d2 := by
-      intro d2 ⟨_, _, hso, hsv⟩
+      intro d2 ⟨_, _, hso, hsv, _⟩
       refine ⟨hso.mono fun a h => ?_, hsv⟩
       rw [hrsi1, hrdi1] at h
       rcases h with h | h | h
@@ -347,7 +348,7 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
         (fun q hq => by cases hq), fun a h => ?_, ?_⟩) fun st2 hA2 => afterDuplex_spec hp hA2 h4
     case pre =>
       have hfs1 := keepFs hfs hs1
-      refine ⟨⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, hrdi1 ▸ frame_mapped hwf hk1 (by decide), ?_⟩
+      refine ⟨hm.df.trans hdf0, ⟨?_, ?_, ?_⟩, ?_, hrsi1 ▸ hfs1, hrdi1 ▸ frame_mapped hwf hk1 (by decide), ?_⟩
       · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
         omega
       · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
@@ -372,10 +373,10 @@ theorem observe_spec (hp : Placed code k) (hD : DuplexSpec) : ObserveSpec := by
       · rcases inLim_cons h with h | h
         · exact .inr (lim0 (by decide) h)
         · exact .inl (lim1 h)
-    · obtain ⟨_, hfs2, hso, _⟩ := hq
+    · obtain ⟨hc2, hfs2, hso, hsv2, hdf2⟩ := hq
       exact ⟨show FsAt st2.data.dmem (g 5) (duplexed sponge) from hrsi1 ▸ hfs2,
         keepX (lim := [(0, 0, 328), (1, 0, stateSize)]) (by decide +kernel)
-        (keepX (by decide +kernel) hx hs1) (hQ _ ⟨‹_›, hfs2, hso, ‹_›⟩).1⟩
+        (keepX (by decide +kernel) hx hs1) (hQ _ ⟨hc2, hfs2, hso, hsv2, hdf2⟩).1, hdf2⟩
 
 omit [Host] in
 /-- **`observe`'s ingested code, placed, meets its contract given `duplex`'s.** -/
