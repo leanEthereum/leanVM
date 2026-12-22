@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanStepsG
 public import NativeRustcX64.Hasher.Bytes
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanWitness
 
 /-!
 # `Witness::prove`'s groups: a group pushed (x86-64)
@@ -10,7 +11,6 @@ At a push's cut (`c605`, `c673`, `PGp`) the walk writes the group's entry (regio
 groups' buffer): the table, the slice's pointer (ghost `72`) and length (`73`), then the groups'
 length `102 + 1`.
 
-- `usizesAt_slice`: a slice of `usize`s;
 - `GrpDone.push`: the group pushed, in the model and in memory; `GrpDone.switch`: table `0`'s
   groups done, table `1`'s next;
 - `grp_apart`: the groups' buffer apart from the other blocks of the scans;
@@ -26,23 +26,6 @@ open ProverAsm.Statement.Commit (UsizeAt)
 open ProverAsm.Model.KeccakGkr (grpSize grpSize_le grpSize_pos)
 
 public section
-
-/-- **A slice of `usize`s**: `n` of them from entry `o`. -/
-theorem usizesAt_slice {d : DataMem} {a : BitVec 64} {xs : List Nat} (h : UsizesAt d a xs)
-    {o n : Nat} (hon : o + n ≤ xs.length) :
-    UsizesAt d (a + BitVec.ofNat 64 (8 * o)) ((xs.drop o).take n) := by
-  by_cases hn : n = 0
-  · subst hn
-    exact usizesAt_nil
-  have h1 := h.1
-  have ha : (a + BitVec.ofNat 64 (8 * o)).toNat = a.toNat + 8 * o :=
-    toNat_add_ofNat _ _ (by omega)
-  have hl : ((xs.drop o).take n).length = n := by simp; omega
-  refine ⟨by rw [ha, hl]; omega, fun i hi ↦ ?_⟩
-  rw [hl] at hi
-  have hx := h.2 (o + i) (by omega)
-  simp only [List.getElem_take, List.getElem_drop]
-  rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * o + 8 * i = 8 * (o + i) by ring]
 
 variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 

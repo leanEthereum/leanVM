@@ -669,7 +669,7 @@ theorem scan_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → P
     (hbase : g 65 = wBuf g t + BitVec.ofNat 64 (1536 * s)) (hs : s < nSlots c t)
     {ex : List Region} {d : MachineData} (hsk : ScanK c ex g d) {p : BitVec 64}
     (hp : InRegs (A.envAt k g st.data) p) :
-    (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨ ∃ b ∈ scanBl c g ex, InRange b.1 b.2 p := by
+    (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨ InRange (g 61) (24 * (g 60).toNat) p := by
   rcases regByte_split he hA hrs hlab hp with h | ⟨r, b, n, hr8, hb, hin⟩
   · exact .inl h
   have hb' : (A.regions g)[r]? = some (b, n) := hb
@@ -688,7 +688,7 @@ theorem scan_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → P
     rw [hbase] at hin
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
     rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl
-    · exact .inr ⟨_, cw_scanBl, slot0_inBlock hsk hs hj⟩
+    · exact .inr (slot0_inBlock hsk hs hj)
     · obtain ⟨hrd, hm⟩ := slot1_rd hsk hs hj
       exact .inl ⟨he.notOut_of (he.rd _ hrd).2.1 (he.rd _ hrd).1 (he.rdX _ hrd).1, hm⟩
   · rw [List.getElem?_eq_none (by simp [rs0_eq]; omega)] at hb'
@@ -833,7 +833,8 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     rfl
   refine (malloc_stepX (B := B) he hmal hA hA0 hP.sk.pv segBl_scanBl
-    (fun p hp ↦ scan_regByte he hA hArs hAlab h76 (by omega) hP.base hP.lt hP.sk hp) hm hpc hW
+    (fun p hp ↦ (scan_regByte he hA hArs hAlab h76 (by omega) hP.base hP.lt hP.sk hp).imp_right
+      fun h ↦ ⟨_, cw_scanBl, h⟩) hm hpc hW
     hrsp hok hcv (by rw [hBrs]; rfl) (by rw [hBrs, rs0_eq]; decide)
     (fun st2 ↦ reAlias_at (g' := gC [] [(.rax, 69)] [] env st2.data) hBrs
       (by rw [gC_res (by decide)]; exact h76) hBal fun _ h ↦ by cases h) hBbd (by decide)
