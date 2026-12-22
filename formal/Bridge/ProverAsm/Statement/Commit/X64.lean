@@ -208,12 +208,14 @@ def DispatchKeepsPool [Kraken.Labels] (pool wp cell : BitVec 64) (T : Nat) (m m'
 
 /-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime after it
 (`DispatchRt`, the scratches holding `lines'`), the pool ready for the next dispatch (`DispatchKeepsPool`), the
-callee-saved registers and the mapped memory kept, and memory `d` up to `DispatchMem` and `W`, but for the heap
+callee-saved registers and the mapped memory kept, the direction flag clear (the caller's next callees, `free` and
+`memcpy` after `transform`, ask it), and memory `d` up to `DispatchMem` and `W`, but for the heap
 blocks handed out during the call and still live, no scratch line (`NewLive`, as the pool's `DrainPost`): their
 bytes are `d`'s, so that the blocks a claim allocates and keeps hold what `d` (its effect) says. -/
 def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
   ∃ lines', DispatchRt rt σ σ' T sc lines' m'.dmem ∧ DispatchKeepsPool pool wp cell T m m' ∧ Saved m m' ∧
+    m'.df = false ∧
     SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
@@ -425,12 +427,13 @@ def StandardPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : N
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
-memory changed only in the result, the runtime's memory, what was unmapped and the stack; the runtime owns only
-what it owned and what was unmapped (`RtPost` alone would let it own the result, which `standard` only writes: an
-inlining fragment's frame holds the result, and must stay none of the runtime's). -/
+memory changed only in the result, the runtime's memory, what was unmapped and the stack; the call gives the
+runtime nothing (`NoGift`: `RtPost` alone would let it own the result, which `standard` only writes, and an
+inlining fragment's frame holds the result, which must stay none of the runtime's); the direction flag clear (the
+caller's next callee, `malloc` in `commit_keeping`, asks it). -/
 def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ KeepsLive σ σ' ∧
-    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+  ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ NoGift σ σ' m ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
     Fresh S σ σ' m m' tb (tableBytes * dim)
 
