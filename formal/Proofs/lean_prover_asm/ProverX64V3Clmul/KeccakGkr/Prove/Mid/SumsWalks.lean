@@ -49,11 +49,15 @@ end
 
 /-! ## The leaves' checks -/
 
-public section
+@[expose] public section
 
 /-- The frame below the first claim's `mu`, and the last entry. -/
 def limL : List (Nat × Nat × Nat) := [(0, 8, 2008), (8, 0, 48)]
 def limMuL : List (Nat × Nat × Nat) := [(0, 8, 1576), (8, 0, 48)]
+
+end
+
+public section
 
 /-- `w883`: the overflow's stop, `malloc`'s call. -/
 theorem w883_stop : w883.S2.reg .rsp = some (.ptr 0 16) := by heavy_decide

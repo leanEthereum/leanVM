@@ -48,9 +48,8 @@ theorem tasks_val (x : BitVec 64) :
     BinOp.apply .sub .W64 (BinOp.apply .sub .W64 x (BitVec.ofNat 64 18446744073709551615))
       (BitVec.ofNat 64 1) = x := by
   simp only [BinOp.apply, low_W64, ext_W64]
-  rw [BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc,
-    show -BitVec.ofNat 64 18446744073709551615 + -BitVec.ofNat 64 1 = 0#64 from by decide,
-    BitVec.add_zero]
+  rw [BitVec.sub_sub, show BitVec.ofNat 64 18446744073709551615 + BitVec.ofNat 64 1 = 0#64 from by
+    decide, BitVec.sub_zero]
 
 variable [Kraken.Labels]
 
@@ -80,6 +79,7 @@ theorem tasksOf_eval {env : Env} {q : Sym} (h124 : env.vars 124 = 0#64) :
     rw [h124]; decide]
   exact tasks_val _
 
+omit [Kraken.Labels] in
 /-- A byte in the `48` bytes from region `8`'s base, `InLim`'s form. -/
 theorem inRange_of_inLim8 {env : Env} {b : BitVec 64} {p : BitVec 64}
     (hb : env.regions[8]? = some (b, 48)) (hnw : b.toNat + 48 ≤ 2 ^ 64)
@@ -193,8 +193,9 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       · exact mu_off he hb0 i hi h
       · obtain ⟨e, hlt'⟩ := mu_addr he hi
         rw [e] at h
-        exact he.block_not_stack hr hbuf (hlast _ h) (he.frame_stack hlt')
-    refine ⟨PSum.keepF hp883 hnle hne hf hagF hr1 hmu (hm.df.trans hp883.k.df), fun i hi ↦ ?_⟩
+        exact he.block_not_stack hr hbuf (hlast _ h) (he.frame_stack (by omega))
+    refine ⟨PSum.keepF hp883 hnle hne hf hagF ⟨⟨lines, σc, hr1⟩, hpos, hdj⟩ hmu (hm.df.trans hp883.k.df),
+      fun i hi ↦ ?_⟩
     by_cases hi' : i < 48 * nM c - 48
     · -- written before: not by the walk
       rw [hs1 _ fun hx ↦ ?_]
@@ -219,6 +220,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hq : g' 123 = BitVec.ofNat 64 (nM c / 512) := by
     show BinOp.apply .shr .W64 (nS.eval env) (BitVec.ofNat 64 9) = _
     rw [hn, shr_val (by omega) (by decide)]
+    rfl
   -- The edge, by the walk's writes in the frame and the last entry.
   have edge : ∀ {S : SState} {st1 : MachineState} {B : Cut2}, Match env S st1.data →
       st1.pc = Host.addrOf (k + B.i) → edgeOkF 18 σDiv2 c970 B 8 S limL = true →
@@ -246,7 +248,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       · exact ha.elim
   have hPD : ∀ {st1 : MachineState}, PZ kAll c g st1.data → PDiv2 c g' st1.data := fun h ↦
     ⟨h.congr hlow, hch, hq, rfl⟩
-  refine At2.walk hp hA w970 ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
+  refine At2.walk hp hA w970 ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · -- `n = 0`: infeasible
     rintro st' ⟨-, hc, -⟩
     have hz0 : (SBool.cmp .eq .W64 (.bin .and .W64 nS nS) (.lit 0)).eval env = true := hc.1
@@ -256,10 +258,11 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   · -- `divl`
     rintro st1 ⟨hm, hc, hpc⟩
     have h32 := lt32_of_shr hn (by omega) hc.1
-    exact .done _ (.inr ⟨g', edge hm hpc e1006 e1006_cov rfl rfl rfl
-      ⟨hPD (post hm wl1 wm1 z1), h32⟩⟩)
+    exact .done _ (.inr ⟨g', edge (S := w970.S1) (B := c1006) hm hpc e1006 e1006_cov rfl rfl rfl
+      ⟨hPD (post (S := w970.S1) hm wl1 wm1 z1), h32⟩⟩)
   · rintro st1 ⟨hm, -, hpc⟩
-    exact .done _ (.inl ⟨g', edge hm hpc e1000 e1000_cov rfl rfl rfl (hPD (post hm wl2 wm2 z2))⟩)
+    exact .done _ (.inl ⟨g', edge (S := w970.S2) (B := c1000) hm hpc e1000 e1000_cov rfl rfl rfl
+      (hPD (post (S := w970.S2) hm wl2 wm2 z2))⟩)
 
 /-- **`divq %rcx`** (`c1000`): RAX the quotient `n / 512`, at `c1001`. -/
 theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
@@ -324,8 +327,9 @@ theorem quot_edge (he : Entry c) {A : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
     (hok : edgeOkF 18 [(125, tasksOf q)] A c1018 8 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered [(125, tasksOf q)] [] A c1018) = true) :
     At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) (gOf [(125, tasksOf q)] (A.envAt k g st.data)) st1 :=
-  edge_step he hA hA0 hm hpc hW hok hcv (fun q hq ↦ by
-      simp only [List.mem_singleton] at hq; subst hq; decide) rfl (by decide) rfl rfl
+  edge_step he hA hA0 hm hpc hW hok hcv (fun r hr ↦ by
+      simp only [List.mem_singleton] at hr; subst hr; show (125 : Nat) ≠ 17; decide) rfl (by decide)
+      rfl rfl
     fun hk hs hdf ↦ by
       have hlow : ∀ i < 125, gOf [(125, tasksOf q)] (A.envAt k g st.data) i = g i := fun i hi ↦
         gOf_keep fun r hr ↦ by simp only [List.mem_singleton] at hr; subst hr; dsimp; omega
@@ -341,7 +345,7 @@ theorem c1001_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st')
       st :=
   At2.walk hp hA w1001 ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
-    quot_edge he hA.p hA rfl hm hpc hA.p.quot w1001_ok.1 w1001_ok.2 e1018q e1018q_cov⟩, trivial⟩
+    quot_edge he hA.p hA rfl hm hpc (q := .var 123) hA.p.quot w1001_ok.1 w1001_ok.2 e1018q e1018q_cov⟩, trivial⟩
 
 /-- **After `divl`** (`c1007`). -/
 theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
