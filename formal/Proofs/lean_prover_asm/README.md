@@ -140,6 +140,7 @@ From `formal/Proofs/lean_prover_asm`:
 ```sh
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
+run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
 run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, shared, aligns, kat, statement)
 run/empirical-check.sh                   # the pinned assembly, linked with run/replay-kat.c, reproduces the known answers (--strict: no run skipped)
 scripts/transcript-kat.sh --check        # scripts/transcript_kat.txt is what crates/fiat_shamir_prover prints

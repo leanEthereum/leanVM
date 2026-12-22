@@ -354,4 +354,6 @@ jobs:
     with:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.prover_asm != 'false' }}
+      # Empty, so the full build, unless every change is to a model library (`.github/scripts/affected.py`).
+      targets: ${{ needs.changes.outputs.prover_asm_targets }}
       replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}

@@ -214,23 +214,21 @@ build() {
 }
 
 # Check the listed declarations in the workspace that built them, or in lean_vm's workspace
-# after `together`. A first argument `--allow-native` also allows `native_decide`'s auxiliary axioms (`lean_prover_asm` in
-# development mode, `tools/AxiomFootprint.lean`).
+# after `together`.
 axioms_in=""
-axioms() {
+axioms_test() {
   if once test:axiom-footprint; then
     step "axiom footprint: its planted axioms"
     bash tools/test-axiom-footprint.sh >&2 || fail "the axiom footprint check misses a planted axiom"
   fi
-  local dir=$1
-  [ "$1" = --allow-native ] && dir=$2
-  bg "$dir: axiom footprint" axioms_of "$@"
+}
+axioms() {
+  axioms_test
+  bg "$1: axiom footprint" axioms_of "$@"
 }
 axioms_of() {
-  local native=()
-  if [ "$1" = --allow-native ]; then native=(--allow-native); shift; fi
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
-  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "${native[@]}" "$dir" "$modules" "$@")
+  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
 # Each executable of project $1 reaches none of the statement's slow definitions, and each module below its source
@@ -524,18 +522,13 @@ lean_prover_asm() {
     fail "lean_prover_asm: the known answers or an end theorem's axioms"
   step "lean_prover_asm: the pinned assembly runs to the known answers (empirical-check.sh)"
   Proofs/lean_prover_asm/run/empirical-check.sh >&2 || fail "lean_prover_asm: the pinned assembly on the known answers"
-  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm) $(modules_in . Arm Bridge/NativeRustcProverX64 Bridge/ProverAsm)" \
-    'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
-  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
-    'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
-  # The models: development mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
-  axioms --allow-native Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm NONE ProverAsm/Model) ProverAsm.HeavyTest" \
-    ProverAsm.Model.Transcript.proveFrom_new ProverAsm.Model.Transcript.proveFrom_intoProof \
-    ProverAsm.Model.Transcript.holds_grind ProverAsm.Model.Keccak.permute_vec \
-    ProverAsm.Model.Keccak.permuteFirstRow_vec ProverAsm.Model.Keccak.keccakFMany_eq \
-    ProverAsm.Model.Ntt.twiddle_eq ProverAsm.Model.Ntt.radix8_eq ProverAsm.Model.Ntt.runLayers_col \
-    ProverAsm.Model.Ntt.stackCodes_eq ProverAsm.Model.Merkle.leafHash_eq ProverAsm.Model.Merkle.Builder.good_absorb \
-    ProverAsm.Model.Merkle.Builder.finish_root ProverAsm.Model.Merkle.Builder.finish_levels heavy_decide_sum heavy_decide_ne
+  # The package's declaration lists, which CI checks too (`run/axioms.sh`): a run per architecture, and the models in
+  # development mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
+  axioms_test
+  local run
+  for run in x64 arm models; do
+    bg "Proofs/lean_prover_asm: axiom footprint ($run)" capped Proofs/lean_prover_asm/run/axioms.sh "$run"
+  done
   fast_check Proofs/lean_prover_asm
   if wants lean_sig_asm || wants lean_vm_asm; then replay Proofs/lean_prover_asm; else replay Bridge Proofs/lean_prover_asm; fi
 }
