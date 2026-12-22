@@ -70,7 +70,7 @@ private theorem e_eq_zero_iff (w : E) : w = 0 ↔ w.limb 0 = 0 ∧ w.limb 1 = 0 
 /-- **`is_zero`'s core IR is its meaning.** -/
 theorem is_zero_iff (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd fn_idx% «is_zero» args rets ↔ MeaningIsZero args rets := by
-  rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «is_zero») rfl)]
+  rw [rel_iff_fnSem find% «is_zero»]
   rcases args with _ | ⟨w, _ | ⟨_, _⟩⟩ <;> vc [word_y_inv, word_one, word_zero] <;> simp only [MeaningIsZero]
   have hz : IsInK (0 : E) := by simpa using ofK_isInK 0
   constructor
