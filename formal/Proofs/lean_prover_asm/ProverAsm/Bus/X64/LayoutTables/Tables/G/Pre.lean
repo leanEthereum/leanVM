@@ -126,6 +126,22 @@ theorem newBlk_apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {d :
     rw [he, addr_add]
     exact frame_mine hpre hS (by omega))
 
+omit [Host] in
+/-- A new block is apart from bytes that were data memory at the entry and none of them the entry runtime's. -/
+theorem newBlk_apart_entry {d : MachineData} {b : BitVec 64} {n : Nat} (hb : NewBlk σ0 m0 σ d b n) (hn : 0 < n)
+    {a : BitVec 64} {l : Nat} (hl : 0 < l) (hmap : Mapped m0.dmem a l) (hown : ∀ i < l, ¬σ0.own (off a i)) :
+    Apart a l b n :=
+  apart_of_pt hl hn fun i hi j hj he => by
+    rcases (hb.2.2 j hj).1 with h | h
+    · exact hown i hi (by rw [off, he]; exact h)
+    · unfold Unm at h
+      have := hmap i hi
+      rw [he, Option.isNone_iff_eq_none.mp h] at this
+      cases this
+
+omit [Host] in
+theorem rodata_pos : ∀ t ∈ clmulRodata ++ squareRodata, 0 < t.2.length := by decide
+
 /-- **The regions of a callee entered at the frame's base are disjoint**: the frame's ranges `ws` (from 8 on,
 pairwise apart), the callee's stack and the new blocks `bl` (pairwise apart). -/
 theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrsp : rspOf d1 = fr0 m0)
@@ -168,7 +184,7 @@ theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (
 
 /-- **`<Form as Add>::add`'s precondition** at a callee entered at the frame's base: the result and the two forms
 the frame's 24 bytes at `od`, `os` and `ox`, the first form sorted, the forms' trees' blocks new, live and pairwise
-apart. -/
+apart (and so apart from the entry's constants). -/
 theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {od os ox : Nat}
@@ -203,7 +219,7 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
   rw [hrdi, hrsi, hrdx]
   refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hf, hfs, hg,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
-    fun c hc' => hc c (by simp only [List.mem_singleton] at hc'; simp [hc']), fun ts hts => ?_⟩
+    fun c hc' => ?_, fun ts hts => ?_⟩
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr
     refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
     rw [addr_add]
@@ -211,15 +227,28 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr
     obtain ⟨h1, h2⟩ := frame_res hpre hS ho hp
     exact (frame_byte hpre hS (by omega) (by omega)).1.not_own hrt
+  · have hc0 : c ∈ [(oneLabel, eNew 1 0 0), (genLabel, eGen)] := by
+      simp only [List.mem_singleton] at hc'
+      simp [hc']
+    obtain ⟨h1, h2, h3, h4⟩ := hc c hc0
+    obtain ⟨hes, -, -, hown⟩ := hpre.2.2.2.2.2.2.1 c hc0
+    refine ⟨h1, h2, fun r hr => ?_, h4⟩
+    rcases List.mem_append.mp hr with hr | hr
+    · exact h3 r hr
+    · exact newBlk_apart_entry (hbl r hr).2 ((List.mem_append.mp hr).elim formBlocks_pos formBlocks_pos)
+        (l := 24) (by decide) (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
   · have hsub : ∀ t ∈ ts, t ∈ clmulRodata ++ squareRodata := fun t ht => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hts
       rcases hts with rfl | rfl
       · exact List.mem_append_left _ ht
       · exact List.mem_append_right _ ht
     refine ⟨fun t ht => hT t (hsub t ht), fun b hb t ht => ?_, fun t ht => hTo t (hsub t ht)⟩
-    obtain ⟨o, h8, ho, rfl⟩ := harea b hb
-    obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := hT0 t (hsub t ht)
-    exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
+    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT0 t (hsub t ht)
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨o, h8, ho, rfl⟩ := harea b hb
+      exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
+    · exact apart_symm (newBlk_apart_entry (hbl b hb).2 ((List.mem_append.mp hb).elim formBlocks_pos formBlocks_pos)
+        (rodata_pos t (hsub t ht)) hmap (hpre.2.2.2.2.2.2.2.2.1 t (hsub t ht)))
 
 end
 
