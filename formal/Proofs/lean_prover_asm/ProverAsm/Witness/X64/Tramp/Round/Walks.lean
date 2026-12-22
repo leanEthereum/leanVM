@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Tpl
-public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
@@ -216,7 +215,7 @@ theorem wB_facts : wB.S0.reg .rax = some (.var 24) ∧
 
 /-- **The lane loop's head**, for every lane. -/
 theorem headWalk_ok : ∀ L < 25, headOk L (run code (jumpTable code) [chiInner] chiAt (hT L).S) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
