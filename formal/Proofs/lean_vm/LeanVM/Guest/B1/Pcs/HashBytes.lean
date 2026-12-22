@@ -189,12 +189,6 @@ theorem limb0_byteCell {pos : ℕ} (v : ℕ) (h : 8 ≤ pos % 16) : (byteCell po
   rw [byteCell, ite_neg' (by omega)]
   rfl
 
-/-- The bytes of the first `k` blocks of two absorptions agree when their first `136 k` bytes
-do. -/
-theorem absorbChunks_congr (n : ℕ) (S : KeccakState) {bs cs : List UInt8}
-    (h : bs.take (rate * n) = cs.take (rate * n)) : absorbChunks n S bs = absorbChunks n S cs := by
-  rw [← absorbChunks_take n S bs, h, absorbChunks_take]
-
 /-- One block absorbed. -/
 theorem absorbChunks_one (S : KeccakState) (bs : List UInt8) :
     absorbChunks 1 S bs = absorbBlock S bs := absorbBlock_take S bs

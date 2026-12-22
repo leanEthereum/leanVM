@@ -206,28 +206,10 @@ def rNat (x : E) : ℕ := leNat (((elementDigits x).drop 14).take 8)
 /-- The number of an element's bytes `22` and `23`, its piece `S`. -/
 def sNat (x : E) : ℕ := leNat ((elementDigits x).drop 22)
 
-theorem pNat_lt (x : E) : pNat x < 2 ^ 48 := by
-  have h := leNat_lt (bs := (elementDigits x).take 6)
-    fun d hd ↦ elementDigits_lt x d (List.mem_of_mem_take hd)
-  rw [List.length_take, length_elementDigits] at h
-  exact lt_of_lt_of_le h (by norm_num)
-
 theorem sNat_lt (x : E) : sNat x < 2 ^ 16 := by
   have h := leNat_lt (bs := (elementDigits x).drop 22)
     fun d hd ↦ elementDigits_lt x d (List.mem_of_mem_drop hd)
   rw [List.length_drop, length_elementDigits] at h
-  exact lt_of_lt_of_le h (by norm_num)
-
-theorem qNat_lt (x : E) : qNat x < 2 ^ 64 := by
-  have h := leNat_lt (bs := ((elementDigits x).drop 6).take 8)
-    fun d hd ↦ elementDigits_lt x d (List.mem_of_mem_drop (List.mem_of_mem_take hd))
-  rw [List.length_take, List.length_drop, length_elementDigits] at h
-  exact lt_of_lt_of_le h (by norm_num)
-
-theorem rNat_lt (x : E) : rNat x < 2 ^ 64 := by
-  have h := leNat_lt (bs := ((elementDigits x).drop 14).take 8)
-    fun d hd ↦ elementDigits_lt x d (List.mem_of_mem_drop (List.mem_of_mem_take hd))
-  rw [List.length_take, List.length_drop, length_elementDigits] at h
   exact lt_of_lt_of_le h (by norm_num)
 
 /-- **An element's four pieces, as words of numbers.** -/

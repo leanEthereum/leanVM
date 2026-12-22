@@ -24,8 +24,6 @@ open LeanPcs
 
 @[expose] public section
 
-theorem sibOfCells_eq (c0 c1 c2 : E) : sibOfCells c0 c1 c2 = sibOf c0 c1 c2 := rfl
-
 /-- The witness's siblings of a frame are the walk's. -/
 theorem frameSibs_eq (k levels : ℕ) (σ : Val) : frameSibs k levels σ = shakeSibs k levels σ := rfl
 

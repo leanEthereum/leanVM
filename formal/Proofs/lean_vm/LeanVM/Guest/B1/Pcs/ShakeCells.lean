@@ -77,12 +77,6 @@ theorem digestSib_sibOf {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
   conv_rhs => rw [e0, e1, e2]
   rfl
 
-/-- A digest's cells in the odd layout have zero top limbs. -/
-theorem digestOdd_top (d : Digest320) {j : ℕ} : ((digestOdd d).getD j 0).limb 2 = 0 :=
-  limb2_getD (fun c hc ↦ by
-    simp only [digestOdd, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl <;> rfl) j
-
 /-! ## The block of a node -/
 
 /-- The thirteen cells of a node's block, the node's left child `l` as it lies in the odd layout,

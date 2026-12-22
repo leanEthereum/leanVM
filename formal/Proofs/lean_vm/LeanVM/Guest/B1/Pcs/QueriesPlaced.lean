@@ -273,20 +273,6 @@ theorem SubL.region {N M : Main.Layout} (h : SubL N M) {i : ℕ} (hi : RegionL N
   obtain ⟨q, hq, h1, h2⟩ := hi
   exact (h q hq).region' h1 h2
 
-theorem subL_nil {M : Main.Layout} : SubL [] M := fun _ h ↦ absurd h List.not_mem_nil
-
-theorem subL_cons {e : ℕ} {ws : List E} {N M : Main.Layout} (h1 : SubRun M e ws) (h2 : SubL N M) :
-    SubL ((e, ws) :: N) M := fun q hq ↦ by
-  rcases List.mem_cons.mp hq with rfl | hq
-  · exact h1
-  · exact h2 q hq
-
-theorem subL_append {N N' M : Main.Layout} (h1 : SubL N M) (h2 : SubL N' M) : SubL (N ++ N') M :=
-  fun q hq ↦ (List.mem_append.mp hq).elim (h1 q) (h2 q)
-
-theorem subL_of_mem {N M : Main.Layout} (h : ∀ q ∈ N, q ∈ M) : SubL N M :=
-  fun q hq ↦ SubRun.of_mem (h q hq)
-
 /-- A load of word `k` of words that lie in a layout, through any pointer and offset to its
 address: it holds on a memory that holds the layout, in the layout's region. -/
 theorem SubRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E} (h : SubRun M a ws) {rd : Reader}

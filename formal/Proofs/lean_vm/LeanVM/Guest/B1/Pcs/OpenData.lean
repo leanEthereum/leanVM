@@ -83,12 +83,6 @@ theorem sliceAt_self (W : List E) : SliceAt W 0 W := fun j hj ↦ by
 theorem SliceAt.lt_length (h : SliceAt W k ys) (hj : j < ys.length) : k + j < W.length :=
   (List.getElem?_eq_some_iff.mp (h j hj)).1
 
-/-- A slice that is not empty ends inside the list. -/
-theorem SliceAt.le_length (h : SliceAt W k ys) (h0 : ys ≠ []) : k + ys.length ≤ W.length := by
-  have hp : 0 < ys.length := List.length_pos_iff.mpr h0
-  have := h.lt_length (j := ys.length - 1) (by omega)
-  omega
-
 /-- A slice's cell, by the cell of its words. -/
 theorem SliceAt.get (h : SliceAt W k ys) (hy : ys[j]? = some y) : W[k + j]? = some y := by
   obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hy
@@ -262,10 +256,6 @@ theorem levelOk (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) : 
   have := (h.at_level k hk).2.1
   rwa [Nat.zero_add] at this
 
-/-- The second scalar of the root a level reads has two limbs. -/
-theorem x1_c2 (h : ChainC n i S g root Hs F) {k : ℕ} (hk : k < Hs.length) : Hs[k].x1.c2 = 0 :=
-  (h.at_level k hk).2.2.1
-
 /-- **A chain's first level starts from the chain's sponge, claim and root.** -/
 theorem first (h : ChainC n i S g root Hs F) (h0 : 0 < Hs.length) :
     Hs[0].S = S ∧ Hs[0].claim = g ∧ Hs[0].root = root := by
@@ -303,8 +293,6 @@ end ChainC
 
 /-- Where level `k`'s scalars start in the stream: after the levels' before it. -/
 def curOff (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
-
-theorem curOff_zero (n : ℕ) : curOff n 0 = 0 := rfl
 
 /-- A level's cursor ends where the next level's starts. -/
 theorem curOff_succ (n k : ℕ) : curOff n (k + 1) = curOff n k + levelWordsLen n k := by
@@ -463,11 +451,6 @@ theorem pt_tail (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
   have e := sliceAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (pcsFold0 + pcsFold * k)
   rwa [h.pt_tail_eq hk] at e
 
-theorem pt1_tail (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
-    SliceAt ((tailPoint (chainData n 0 Hs) (F.data n)).map (1 + ·)) (pcsFold0 + pcsFold * k)
-      ((tailPoint ((chainData n 0 Hs).drop (k + 1)) (F.data n)).map (1 + ·)) :=
-  (h.pt_tail hk).map _
-
 end ChainC
 
 /-! ## The running weights -/
@@ -598,15 +581,6 @@ theorem acc_level {k : ℕ} (hk : k < Hs.length) :
 
 end Acc
 
-/-- `acc` fits its buffer. -/
-theorem ChainC.length_accW_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
-    {root : Digest320} {Hs : List LevelHonest} {F : FinalHonest}
-    (h : ChainC n 0 S g root Hs F) : (accW n Hs F).length ≤ 2 * pcsMaxLevels := by
-  have hl := h.length
-  have hm := (sizeTables h16 h32).2.1
-  rw [length_accW]
-  omega
-
 /-! ## The eq chains -/
 
 /-- Cell `j` of a prefix chain. -/
@@ -707,19 +681,6 @@ theorem eqcW_chain3 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (ep
   rw [length_eqcHalf h32 hp,
     show 2 * (pcsMaxVars + 1) + (pcsMaxVars + 1) = 3 * (pcsMaxVars + 1) by omega] at e
   exact e
-
-/-- **The lengths `eq_prefix_chain` takes** of a point of `n` coordinates and the closing point:
-the first chain runs over `n - PCS_FOLD_0` coordinates, the second over `PCS_FOLD_0`. -/
-theorem eqc_lengths (h16 : 16 ≤ n) (h32 : n ≤ 32) (hp : p.length = n) (hP : P.length = n) :
-    (p.take (n - pcsFold0)).length = n - pcsFold0 ∧
-      ((P.map (1 + ·)).drop pcsFold0).length = (p.take (n - pcsFold0)).length ∧
-      (p.take (n - pcsFold0)).length ≤ 40 ∧
-      (p.drop (n - pcsFold0)).length = pcsFold0 ∧
-      ((P.map (1 + ·)).take pcsFold0).length = (p.drop (n - pcsFold0)).length ∧
-      (p.drop (n - pcsFold0)).length ≤ 40 := by
-  have h6 : pcsFold0 = 6 := rfl
-  simp only [List.length_take, List.length_drop, List.length_map, hp, hP]
-  omega
 
 /-- **A point's two eq chains end at its eq weight at the closing point rotated left by level
 `0`'s folds**, times the first chain's seed. -/

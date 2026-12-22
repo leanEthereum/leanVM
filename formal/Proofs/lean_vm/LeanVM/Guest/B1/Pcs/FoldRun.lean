@@ -75,8 +75,6 @@ def foldRun (bits : ℕ) : List (E × E × E) → KeccakState → E → Option (
       (foldRun bits rest q.2 (r.1 + q.1 * (claim + (1 + q.1) * r.2.1))).map fun t ↦
         (q.1 :: t.1, t.2)
 
-theorem foldWords_nil (bits : ℕ) : foldWords bits [] = [] := rfl
-
 theorem foldWords_cons (bits : ℕ) (r : E × E × E) (rest : List (E × E × E)) :
     foldWords bits (r :: rest) = roundWords bits r ++ foldWords bits rest := rfl
 

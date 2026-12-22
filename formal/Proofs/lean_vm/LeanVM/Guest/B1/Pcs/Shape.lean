@@ -108,9 +108,6 @@ def levelSqueezes (n i : ℕ) : ℕ :=
 /-- Entry `i` of a constant array, its low limb, read by the recursors for the kernel. -/
 def pcsTab (a : List (ℕ × ℕ × ℕ)) (i : ℕ) : ℕ := (elemR a i (0, 0, 0)).1
 
-theorem pcsTab_eq (a : List (ℕ × ℕ × ℕ)) (i : ℕ) : pcsTab a i = (a.getD i (0, 0, 0)).1 := by
-  rw [pcsTab, elemR_getD]
-
 /-- The row of level `i` of `2^n` words in the per-level tables. -/
 def pcsRow (n i : ℕ) : ℕ := (n - pcsMinVars) * pcsMaxLevels + i
 

@@ -266,8 +266,6 @@ theorem pcsLeaf0A_atoms : AllAtoms pcsLeaf0A := by
 theorem leafRow_zero (σ : Val) :
     leafRow 0 σ = (List.range 64).map fun t ↦ (σ (.n (2 + t))).limb 0 := rfl
 
-theorem leafRow_succ (i : ℕ) (σ : Val) : leafRow (i + 1) σ = oqRow pl1Oq 2 σ := rfl
-
 theorem getD_leafRow_zero (σ : Val) {j : ℕ} (hj : j < 64) :
     (leafRow 0 σ).getD j 0 = (σ (.n (2 + j))).limb 0 := by
   simp [leafRow_zero, List.getD_eq_getElem?_getD, hj]

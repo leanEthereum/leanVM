@@ -67,10 +67,6 @@ and `pqmT`, which follow the parameters. -/
 
 theorem pqT_eq : pqT = 9 := rfl
 
-theorem pqSlot_eq : pqSlot = pqT + 4 := rfl
-
-theorem pqW_eq : pqW = pqT + 11 := rfl
-
 theorem pqmT_eq : pqmT = 6 := rfl
 
 /-- A value set by `setl`, by its place in the list. -/
@@ -222,13 +218,6 @@ theorem pqIterVal_query :
 
 theorem pqIterVal_leaf : pqIterVal rd w n links queries eqw tabs cap flags j d pqLeaf = d.leaf :=
   pqIterVal_at (c := 10) (by decide)
-
-theorem pqIterVal_wins :
-    pqIterVal rd w n links queries eqw tabs cap flags j d (.n pqW) = d.wins :=
-  pqIterVal_at (c := 11) (by decide)
-
-theorem pqIterVal_fold : pqIterVal rd w n links queries eqw tabs cap flags j d pqFold = d.fold :=
-  pqIterVal_at (c := 12) (by decide)
 
 /-- The path's record. -/
 theorem pqIterVal_rec :
@@ -630,15 +619,6 @@ theorem pqMainA_atoms : AllAtoms pqMainA :=
 /-- The loads of the function's statements: pointer and offset. -/
 theorem pqMainPre_loadS (loop : FnId) :
     (pqMainPre loop).filterMap Stmt.loadS = [(pqmLinks, recWins)] := rfl
-
-/-- **Every load of the function is one of `pqMainLoads`**, at its frame. -/
-theorem pqMainPre_loads (loop : FnId) :
-    ∀ q ∈ (pqMainPre loop).filterMap Stmt.loadS, ∃ v,
-      (pqMainVal n cap flags eqw queries tabs links q.1, q.2, v) ∈ pqMainLoads links := by
-  intro q hq
-  rw [pqMainPre_loadS] at hq
-  obtain rfl := List.mem_singleton.mp hq
-  exact ⟨0, by rw [pqMainVal_links]; simp [pqMainLoads]⟩
 
 /-- **The function's body holds at its frame**, returning `0`: for `n ≥ 1` queries, on a memory
 holding the function's load, and for any call relation holding the loop's call from the first

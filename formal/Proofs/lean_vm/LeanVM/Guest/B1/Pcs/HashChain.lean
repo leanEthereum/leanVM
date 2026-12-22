@@ -99,10 +99,6 @@ theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (
     rw [chainFlags_place, ho, hwc]
     exact fun c _ => getD_ofFn13 _ c
 
-/-- The record of a state holds its cells. -/
-theorem RecState.recAt {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) :
-    RecAt rd p (stateCells S) := h
-
 /-- A record of thirteen words holding a state is that state's record. -/
 theorem RecAt.recState {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : RecAt rd p ws)
     (hS : InitR ws S) : RecState rd p S := by

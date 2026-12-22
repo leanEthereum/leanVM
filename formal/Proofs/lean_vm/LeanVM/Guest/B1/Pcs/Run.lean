@@ -75,15 +75,6 @@ theorem spongeOnly_sumcheckRoundPoly (count : ℕ) (claim : E) :
       (spongeOnly_readScalars (count - 2)).bind fun t ↦ .ret (c :: (claim + sumE t) :: t)
   | some e => (spongeOnly_readScalars (count - 1)).bind fun t ↦ .ret ((claim + e * sumE t) :: t)
 
-theorem spongeOnly_sumcheck (count : ℕ) :
-    ∀ (eqs : List (Option E)) (claim : E), SpongeOnly (sumcheck claim count eqs)
-  | [], claim => .ret ([], claim)
-  | eq :: eqs, claim => (spongeOnly_sumcheckRoundPoly count claim eq).bind fun msg ↦
-      spongeOnly_sampleChallenge.bind fun c ↦
-        (spongeOnly_sumcheck count eqs (polyEval msg c)).bind fun r ↦ by
-          obtain ⟨point, final⟩ := r
-          exact .ret (c :: point, final)
-
 theorem spongeOnly_foldRounds (bits : ℕ) :
     ∀ (rounds : ℕ) (claim : E), SpongeOnly (LeanPcs.foldRounds bits rounds claim)
   | 0, claim => .ret ([], claim)

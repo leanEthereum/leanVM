@@ -261,14 +261,6 @@ theorem OpenKidT.at {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {ops : List (Lis
 
 /-! ## The Merkle hints, by level -/
 
-theorem pcsMerkleHints_append (a b : List (List LeanPcs.Opening)) :
-    Prover.pcsMerkleHints false (a ++ b) =
-      Prover.pcsMerkleHints false a ++ Prover.pcsMerkleHints false b := by
-  induction a with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.cons_append, Prover.pcsMerkleHints, Prover.pcsMerkleHints, ih, List.append_assoc]
-
 /-- The levels after the first: the levels before the last, then the last. -/
 theorem pcsMerkleHints_last : ∀ (rest : List (List LeanPcs.Opening)) (d : List LeanPcs.Opening),
     rest ≠ [] → Prover.pcsMerkleHints false rest =

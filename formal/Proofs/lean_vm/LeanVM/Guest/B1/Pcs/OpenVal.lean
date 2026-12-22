@@ -285,13 +285,8 @@ theorem openVal_bufs : [V.n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11].map (openVa
 
 theorem openVal_sel : openVal I (.n 0) = I.nsel := rfl
 
-theorem openVal_fs : openVal I (.n 54) = I.fs := rfl
-
 /-- The condition of the loop over the levels after the first. -/
 theorem openVal_83 : openVal I (.n 83) = word 2 0 + I.last := rfl
-
-/-- The condition of the loop over the glued weights. -/
-theorem openVal_111 : openVal I (.n 111) = word 1 0 + I.last := rfl
 
 /-- The seed's permutation's run holds its state's cells. -/
 theorem openVal_run1 (k : ℕ) (hk : k < 13) :

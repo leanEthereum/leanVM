@@ -146,15 +146,6 @@ theorem loop_words_le {f : FnId} {a e : ℕ}
 
 /-! ## Callees and their results -/
 
-theorem outsOk_cons {k : Kid} {ks : List Kid} : ∀ {outs : List (List E × Layout)},
-    OutsOk (k :: ks) outs → ∃ o os, outs = o :: os ∧ (k.taken = true → k.Out o.1 o.2) ∧ OutsOk ks os
-  | [], h => False.elim h
-  | o :: os, h => ⟨o, os, rfl, h⟩
-
-theorem outsOk_nil : ∀ {outs : List (List E × Layout)}, OutsOk [] outs → outs = []
-  | [], _ => rfl
-  | _ :: _, h => False.elim h
-
 /-- **The entered callees' trees give their relations.** -/
 theorem kidsFromInT_rel {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val}
     {R : ℕ → Prop} : ∀ {cs : List Call} {Dacc : ℕ → Prop} {Ts : List (Tree → Prop)} {b n : ℕ}

@@ -102,10 +102,6 @@ noncomputable def idxLog (x : E) : ℕ := if Main.gLog x < 512 then Main.gLog x 
 theorem idxLog_eq_gLog {x : E} (h : Main.gLog x < 512) : idxLog x = Main.gLog x := by
   simp [idxLog, h]
 
-theorem idxLog_lt (x : E) : idxLog x < 512 := by
-  unfold idxLog
-  split <;> omega
-
 /-! ## The specializations -/
 
 /-- `pcs_level`'s specialization of level `i`. -/
@@ -149,17 +145,6 @@ theorem witnessFns_canon :
 /-- A hinted sibling off its three cells in a window's run (`digestSib`). -/
 def sibOfCells (c0 c1 c2 : E) : Digest320 :=
   #v[c0.c0.lane, c0.c1.lane, c2.c0.lane, c2.c1.lane, c1.c0.lane]
-
-theorem sibOfCells_digestSib (d : Digest320) :
-    sibOfCells ((digestSib d).getD 0 0) ((digestSib d).getD 1 0) ((digestSib d).getD 2 0) = d := by
-  refine Vector.ext fun i hi ↦ ?_
-  rcases i with _ | _ | _ | _ | _ | i
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · omega
 
 /-- A node off its three cells at `p·g^off` (`digestOdd`). -/
 def nodeAtOff (rd : Reader) (p : E) (off : ℕ) : Digest320 :=

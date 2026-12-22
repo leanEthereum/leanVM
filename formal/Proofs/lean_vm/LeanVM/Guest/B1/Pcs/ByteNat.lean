@@ -282,15 +282,6 @@ theorem elementOfBytes_reverse (a b c : K) :
 def lanePieces (r : ℕ) : List E :=
   [word r 0, word (r % 2 ^ 24) 0, word (r / 2 ^ 24) 0, word (r % 2 ^ 48) 0, word (r / 2 ^ 48) 0]
 
-/-- The pieces of a lane as numbers of its digits. -/
-theorem lane_digits (r : ℕ) :
-    r % 2 ^ 24 = leNat ((digits8 r).take 3) ∧ r % 2 ^ 48 = leNat ((digits8 r).take 6) ∧
-      (r < 2 ^ 64 → r / 2 ^ 24 = leNat ((digits8 r).drop 3) ∧
-        r / 2 ^ 48 = leNat ((digits8 r).drop 6)) := by
-  rw [digits8_eq]
-  simp only [List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, leNat]
-  refine ⟨by omega, by omega, fun h ↦ ⟨by omega, by omega⟩⟩
-
 /-! ## An element's bytes -/
 
 /-- The `24` big-endian bytes of an element, as numbers. -/

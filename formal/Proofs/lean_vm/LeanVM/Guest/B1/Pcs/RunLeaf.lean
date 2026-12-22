@@ -80,8 +80,6 @@ theorem atomsOf_append (xs ys : List Stmt) : atomsOf (xs ++ ys) = atomsOf xs ++ 
 def popsOf (rd : Reader) (σ : Val) (ss : List Stmt) : List Pop :=
   (atomsOf ss).flatMap (Atom.pops rd σ)
 
-theorem popsOf_nil (rd : Reader) (σ : Val) : popsOf rd σ [] = [] := rfl
-
 theorem popsOf_append (rd : Reader) (σ : Val) (xs ys : List Stmt) :
     popsOf rd σ (xs ++ ys) = popsOf rd σ xs ++ popsOf rd σ ys := by
   rw [popsOf, atomsOf_append, List.flatMap_append]
