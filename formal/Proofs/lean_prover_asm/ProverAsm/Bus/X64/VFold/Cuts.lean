@@ -100,14 +100,15 @@ def onesW (o : Nat) : List Write :=
 /-- A cut of the loop: `loopRs` and `rs` (regions 15 on, read-only), RSP, RBP, R13 and R15 into the
 local area and `regs`, `loopW` and `ws`, the return `ret`. -/
 def mk (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write := [])
-    (al : List (Sym × Nat × Int) := []) (ret : Nat := 0) (ro : Bool := true) : Cut2 where
+    (al : List (Sym × Nat × Int) := []) (ret : Nat := 0) (ro : Bool := true)
+    (bs : List (Sym × Nat) := []) : Cut2 where
   i := i
   rs := loopRs ++ rs
   regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.r13, .ptr 8 7200), (.r15, .ptr 8 5664)] ++ regs
   words := loopW ++ ws
   labels := labs
   aliases := (.ptr 8 (-8), 9, 0) :: al
-  bounds := alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)]
+  bounds := alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)] ++ bs
   ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14] ++ (if ro then (List.range rs.length).map (15 + ·) else [])
   born := [8, 9]
   dirty := [(0, 0, 48), (8, 0, 8768)]
@@ -223,7 +224,102 @@ def fl : Cut2 := mk 1055 [] [(.r14, .var 33), (.rbx, .var 48), (.r12, .var 31)] 
 /-- The message's block current (directive 1057): RBX the shift (48), RAX the `SplitEq`. -/
 def mq : Cut2 := mk 1057 [] [(.rbx, .var 48), (.r12, .var 31), (.rax, .ptr 10 0)] (grpW ++ outW) [] 0
 
-def cuts : List Nat := [9, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 2863, 3016, 3057, 3065, 3070, 3076]
+/-- `lo8`'s entry `idx` (directive 1065): RAX `lo8`'s buffer, RCX `192 idx` (ghost 52), RDI `idx`
+(53), RSI `lo8`'s length; the entry (region 15, ghost 50, 192 bytes, 32-aligned). -/
+def lo : Cut2 :=
+  mk 1065 [(50, 192)] [(.rbx, .var 48), (.r12, .var 31), (.rax, .load 10 56 8), (.rcx, .var 52),
+    (.rdi, .var 53), (.rsi, .load 10 64 8)] (grpW ++ outW)
+    [(.bin .add .W64 (.load 10 56 8) (.var 52), 15, 0)] 0 true [alignFact 15 32]
+
+/-- Where the folded group's 48 vectors wait for their streamed stores (directive 2863), in the
+order of the stores. -/
+def stOffs : List Nat :=
+  [1184, 1088, 1120, 672, 1792, 1824, 1632, 1888, 1920, 1952, 1984, 2016, 1568, 2080, 2112, 2144, 2176,
+    2208, 1600, 2272, 2304, 2336, 2368, 2400, 1152, 2464, 2496, 2528, 2560, 2592, 736, 2656, 2688, 2720,
+    2752, 2784, 640, 2848, 2880, 2912, 2944, 2976, 704, 3040, 3072, 3104, 3136, 3168]
+
+/-- The folded group's words at 2863: vector `k`'s word `j` is ghost `200 + 4 k + j`. -/
+def stW : List Write :=
+  stOffs.zipIdx.flatMap fun (o, k) => (List.range 4).map fun j => ⟨8, o + 8 * j, 8, .var (200 + 4 * k + j)⟩
+
+/-- Group `g`'s 1536 bytes of output `t`, as the code addresses them: `dst t + 1536 g`. -/
+def dstG : Sym :=
+  .bin .add .W64 (.loadx 12 0 (.bin .mul .W64 (.var 30) (.lit 8)) 8)
+    (.bin .shl .W64 (.bin .add .W64 (.var 31) (.bin .mul .W64 (.var 31) (.lit 2))) (.lit 9))
+
+/-- The message added (directive 2863): R12 the group; its output (region 15, ghost 50, 1536
+bytes, 32-aligned, written). -/
+def ms : Cut2 :=
+  mk 2863 [(50, 1536)] [(.r12, .var 31)] (grpW ++ stW) [(dstG, 15, 0), (.bin .add .W64 (.lit 32) dstG, 15, 32)] 0 false [alignFact 15 32]
+
+/-! ## The exit -/
+
+/-- The exit's regions: `baseRs` and the `SplitEq`'s header (region 10, ghost 25). -/
+def exitRs : List (Nat × Nat) := baseRs ++ [(25, 80)]
+
+/-- The words the exit knows: `3 t` at 776 (ghost 36), the result's address at 784, the message
+(`msgW`), its block (ghost 33) and its `SplitEq`. -/
+def exitW : List Write :=
+  pushW ++ gotW ++ [⟨8, 776, 8, .var 36⟩, ⟨8, 784, 8, .ptr 1 0⟩, ⟨8, 3712, 8, .var 33⟩,
+    ⟨8, 3720, 8, .ptr 10 0⟩] ++ msgW
+
+/-- An exit's cut: the result (region 1) written from here on. -/
+def mkX (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat) : Cut2 where
+  i := i
+  rs := exitRs
+  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40)] ++ regs
+  words := ws
+  labels := labs
+  aliases := [(.ptr 8 (-8), 9, 0)]
+  bounds := alignB
+  ro := [2, 3, 4, 5, 6, 7, 10]
+  born := [8, 9]
+  dirty := [(0, 0, 48), (8, 0, 8768), (1, 0, 288)]
+  ret := ret
+
+/-- The exit (directive 3016), to the message's copy (`memcpy`). -/
+def x0 : Cut2 := mkX 3016 [] exitW 3034
+
+/-- The message's copy at 1664 (ghosts 100 to 159, its block 33): 64 words. -/
+def copyW : List Write :=
+  (List.range 60).map (fun j => ⟨8, 1664 + 8 * j, 8, .var (100 + j)⟩) ++
+    [⟨8, 2144, 8, .var 33⟩, ⟨8, 2152, 8, .ptr 10 0⟩]
+
+/-- After the copy (directive 3034): R14 the copy, RBX the result; to `flush`. -/
+def x1 : Cut2 :=
+  mkX 3034 [(.r14, .ptr 8 1664), (.rbx, .ptr 1 0)] (pushW ++ gotW ++ [⟨8, 776, 8, .var 36⟩] ++ copyW) 3036
+
+/-- After `flush` (directive 3036): the message's total at 2048 (ghosts 148 to 159), RBX the
+result. -/
+def x2 : Cut2 :=
+  { mkX 3036 [(.rbx, .ptr 1 0)]
+      (pushW ++ gotW ++ [⟨8, 776, 8, .var 36⟩] ++
+        (List.range 12).map fun j => ⟨8, 2048 + 8 * j, 8, .var (148 + j)⟩) 0 with
+    bounds := alignB ++ [(.var 36, 7)] }
+
+/-! ## The panics -/
+
+/-- A panic's block at directive `i`, its call returning at `r` (one return per walk). -/
+def pnc (i r : Nat) : Cut2 where
+  i := i
+  rs := baseRs
+  regs := [(.rsp, .ptr 8 0)]
+  words := []
+  labels := labs
+  aliases := [(.ptr 8 (-8), 9, 0)]
+  ro := [2, 3, 4, 5, 6, 7]
+  born := [8, 9]
+  dirty := [(0, 0, 48), (8, 0, 8768)]
+  ret := r
+
+/-- `slice_index_fail` (`.LBB400_54`), `panic_bounds_check` from `.LBB400_37`, `.LBB400_64` and
+`.LBB400_12`. -/
+def p54 : Cut2 := pnc 3057 3064
+def p37 : Cut2 := pnc 3065 3069
+def p64 : Cut2 := pnc 3070 3076
+def p12 : Cut2 := pnc 3076 3081
+
+def cuts : List Nat := [9, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
 
 end
 
