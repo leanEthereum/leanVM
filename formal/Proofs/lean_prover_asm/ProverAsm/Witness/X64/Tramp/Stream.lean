@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Frame
+public import Bridge.ProverAsm.Statement.Runtime.Basic
 
 /-!
 # A stream copy
@@ -13,8 +14,9 @@ free of the code:
 
 - `Copied d d' dst src n`: the `n` bytes at `dst` in `d'` are those at `src` in `d`
   (`Copied.of_bytesAt` from `memcpy`'s postcondition);
-- `Copied.join`: a copy of `a` bytes, then of the next `b`, from memory that the first did not
-  write, is a copy of `a + b` bytes;
+- `Copied.join`, `Copied.joinW`: a copy of `a` bytes, then of the next `b`, from memory that the
+  first did not write, is a copy of `a + b` bytes; `Copied.post`, `Copied.pre`: a copy survives
+  changes of memory that miss it;
 - `ntLoop`: a loop of 64-byte copies, from a contract of one iteration (`iter`), copies the bytes from
   its offset to its bound.
 -/
@@ -52,6 +54,40 @@ theorem toNat_add_ofNat_of {x : BitVec 64} {i : Nat} (hx : x.toNat + i < 2 ^ 64)
     (x + BitVec.ofNat 64 i).toNat = x.toNat + i := by
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt hx]
 
+/-- **Two copies in a row**, each also writing `W`: `a` bytes, then the next `b` bytes from memory
+the first did not write, are a copy of `a + b` bytes, which writes only the destination's `a + b`
+bytes and `W`, when `W` misses the destination's and the source's bytes. -/
+theorem Copied.joinW {d0 d1 d2 : DataMem} {X Y : BitVec 64} {a b : Nat} {W : BitVec 64 → Prop}
+    (h1 : Copied d0 d1 X Y a) (s1 : SameOutside d0 d1 (fun p ↦ InRange X a p ∨ W p))
+    (h2 : Copied d1 d2 (X + BitVec.ofNat 64 a) (Y + BitVec.ofNat 64 a) b)
+    (s2 : SameOutside d1 d2 (fun p ↦ InRange (X + BitVec.ofNat 64 a) b p ∨ W p))
+    (hX : NoWrap X (a + b)) (hY : NoWrap Y (a + b)) (hap : Apart X (a + b) Y (a + b))
+    (hW : ∀ i < a + b, ¬ W (X + BitVec.ofNat 64 i) ∧ ¬ W (Y + BitVec.ofNat 64 i)) :
+    Copied d0 d2 X Y (a + b) ∧ SameOutside d0 d2 (fun p ↦ InRange X (a + b) p ∨ W p) := by
+  unfold NoWrap at hX hY
+  unfold Apart at hap
+  by_cases hb : b = 0
+  · subst hb
+    have s2' : ∀ i < a, d2.get? (X + BitVec.ofNat 64 i) = d1.get? (X + BitVec.ofNat 64 i) :=
+      fun i hi ↦ s2 _ fun h ↦ h.elim (fun h ↦ by unfold InRange at h; omega) (hW i hi).1
+    refine ⟨fun i hi ↦ (s2' i hi).trans (h1 i hi), fun p hp ↦ ?_⟩
+    rw [s2 p fun h ↦ hp (h.elim (fun h ↦ by unfold InRange at h; omega) .inr), s1 p hp]
+  have hxa : (X + BitVec.ofNat 64 a).toNat = X.toNat + a := toNat_add_ofNat_of (by omega)
+  have hX' : (X + BitVec.ofNat 64 a).toNat + b ≤ 2 ^ 64 := by omega
+  refine ⟨fun i hi ↦ ?_, fun p hp ↦ ?_⟩
+  · have hxi : (X + BitVec.ofNat 64 i).toNat = X.toNat + i := toNat_add_ofNat_of (by omega)
+    have hyi : (Y + BitVec.ofNat 64 i).toNat = Y.toNat + i := toNat_add_ofNat_of (by omega)
+    by_cases hia : i < a
+    · rw [s2 _ fun h ↦ h.elim (fun h ↦ by rw [inRange_iff hX', hxa, hxi] at h; omega) (hW i hi).1]
+      exact h1 i hia
+    · have e : ∀ Z : BitVec 64, Z + BitVec.ofNat 64 i = Z + BitVec.ofNat 64 a + BitVec.ofNat 64 (i - a) :=
+        fun Z ↦ by rw [add_ofNat_add, Nat.add_sub_cancel' (by omega)]
+      rw [e X, h2 (i - a) (by omega), ← e Y, s1 _ fun h ↦ h.elim (fun h ↦ by
+        rw [inRange_iff (by omega), hyi] at h; omega) (hW i hi).2]
+  · rw [s2 p fun h ↦ hp (h.elim (fun h ↦ .inl ?_) .inr), s1 p fun h ↦ hp (h.elim (fun h ↦ .inl ?_) .inr)]
+    · rw [inRange_iff (by omega)] at h ⊢; omega
+    · rw [inRange_iff hX', hxa] at h; rw [inRange_iff hX]; omega
+
 /-- **Two copies in a row**: `a` bytes, then the next `b` bytes from memory the first did not
 write, are a copy of `a + b` bytes, which writes only the destination's `a + b` bytes. -/
 theorem Copied.join {d0 d1 d2 : DataMem} {X Y : BitVec 64} {a b : Nat}
@@ -60,27 +96,35 @@ theorem Copied.join {d0 d1 d2 : DataMem} {X Y : BitVec 64} {a b : Nat}
     (s2 : SameOutside d1 d2 (InRange (X + BitVec.ofNat 64 a) b))
     (hX : NoWrap X (a + b)) (hY : NoWrap Y (a + b)) (hap : Apart X (a + b) Y (a + b)) :
     Copied d0 d2 X Y (a + b) ∧ SameOutside d0 d2 (InRange X (a + b)) := by
-  unfold NoWrap at hX hY
-  unfold Apart at hap
-  by_cases hb : b = 0
-  · subst hb
-    have s2' : ∀ p, d2.get? p = d1.get? p := fun p ↦ s2 p fun h ↦ by unfold InRange at h; omega
-    exact ⟨fun i hi ↦ (s2' _).trans (h1 i hi), fun p hp ↦ (s2' p).trans (s1 p hp)⟩
-  have hxa : (X + BitVec.ofNat 64 a).toNat = X.toNat + a := toNat_add_ofNat_of (by omega)
-  have hX' : (X + BitVec.ofNat 64 a).toNat + b ≤ 2 ^ 64 := by omega
-  refine ⟨fun i hi ↦ ?_, fun p hp ↦ ?_⟩
-  · have hxi : (X + BitVec.ofNat 64 i).toNat = X.toNat + i := toNat_add_ofNat_of (by omega)
-    have hyi : (Y + BitVec.ofNat 64 i).toNat = Y.toNat + i := toNat_add_ofNat_of (by omega)
-    by_cases hia : i < a
-    · rw [s2 _ fun h ↦ by rw [inRange_iff hX', hxa, hxi] at h; omega]
-      exact h1 i hia
-    · have e : ∀ Z : BitVec 64, Z + BitVec.ofNat 64 i = Z + BitVec.ofNat 64 a + BitVec.ofNat 64 (i - a) :=
-        fun Z ↦ by rw [add_ofNat_add, Nat.add_sub_cancel' (by omega)]
-      rw [e X, h2 (i - a) (by omega), ← e Y, s1 _ fun h ↦ by
-        rw [inRange_iff (by omega), hyi] at h; omega]
-  · rw [s2 p fun h ↦ hp ?_, s1 p fun h ↦ hp ?_]
-    · rw [inRange_iff (by omega)] at h ⊢; omega
-    · rw [inRange_iff hX', hxa] at h; rw [inRange_iff hX]; omega
+  obtain ⟨h, s⟩ := Copied.joinW (W := fun _ ↦ False) h1 (s1.mono fun _ h ↦ .inl h) h2
+    (s2.mono fun _ h ↦ .inl h) hX hY hap fun _ _ ↦ ⟨id, id⟩
+  exact ⟨h, s.mono fun _ h ↦ h.elim id False.elim⟩
+
+/-- A copy survives a later change of memory that misses its destination. -/
+theorem Copied.post {d0 d1 d2 : DataMem} {X Y : BitVec 64} {n : Nat} {W : BitVec 64 → Prop}
+    (h : Copied d0 d1 X Y n) (s : SameOutside d1 d2 W) (hW : ∀ i < n, ¬ W (X + BitVec.ofNat 64 i)) :
+    Copied d0 d2 X Y n :=
+  fun i hi ↦ (s _ (hW i hi)).trans (h i hi)
+
+/-- A copy from memory that an earlier change missed is a copy from before the change. -/
+theorem Copied.pre {d0 d1 d2 : DataMem} {X Y : BitVec 64} {n : Nat} {W : BitVec 64 → Prop}
+    (s : SameOutside d0 d1 W) (h : Copied d1 d2 X Y n) (hW : ∀ i < n, ¬ W (Y + BitVec.ofNat 64 i)) :
+    Copied d0 d2 X Y n :=
+  fun i hi ↦ (h i hi).trans (s _ (hW i hi))
+
+/-- **`memcpy`'s copy** with its scratch stack (`UpToScratch S MemcpyPost`), from a mapped source
+to a destination off the scratch: the `n` bytes copied, memory written only there and in the
+scratch, kept mapped, and the callee-saved registers kept. -/
+theorem Copied.of_memcpy {S : Nat} {m m' : MachineData} (h : ProverAsm.Runtime.UpToScratch S MemcpyPost m m')
+    (hsrc : Mapped m.dmem (reg m .rsi) (reg m .rdx).toNat)
+    (hsc : ∀ i < (reg m .rdx).toNat, ¬ ProverAsm.Runtime.scratch m S (reg m .rdi + BitVec.ofNat 64 i)) :
+    Copied m.dmem m'.dmem (reg m .rdi) (reg m .rsi) (reg m .rdx).toNat ∧
+      SameOutside m.dmem m'.dmem
+        (fun p ↦ InRange (reg m .rdi) (reg m .rdx).toNat p ∨ ProverAsm.Runtime.scratch m S p) ∧
+      Kept m.dmem m'.dmem ∧ ∀ r, calleeSaved r = true → reg m' r = reg m r := by
+  obtain ⟨⟨dd, ⟨-, hb, hs, hsv⟩, hsc'⟩, hk⟩ := h
+  have hc := Copied.of_bytesAt hb hsrc
+  exact ⟨hc.post hsc' hsc, (hs.trans hsc').mono fun _ h ↦ h, hk, hsv.1⟩
 
 section
 variable [Host]

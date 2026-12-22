@@ -91,14 +91,14 @@ def LanesDsts (col : BitVec 64) (n g mm : Nat) (p : BitVec 64) : Prop :=
   ∃ l < 25, ∃ w < 8, InRange (lanesDst col n g mm l w 0) 512 p
 
 /-- **`run`'s closure's precondition**: the arguments; the column's words and `n`, the block index
-`g`; the state (1600 positions of 8 words) and the column's `25·(mm + 1)` slots mapped; `memcpy`'s
-GOT slot and the constants; the destination runs apart from the state, the column's and the block
-index's words, the constants and the stack, which is apart from all of them; RSP `8` modulo `16`, as
-at a call; the direction flag clear. -/
+`g`, neither wrapping around; the state (1600 positions of 8 words) and the column's `25·(mm + 1)`
+slots mapped; `memcpy`'s GOT slot and the constants; the destination runs apart from the state, the
+column's and the block index's words, the constants and the stack, which is apart from all of them;
+RSP `8` modulo `16`, as at a call; the direction flag clear. -/
 def LanesPre (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) : Prop :=
   reg m .rdi = cp ∧ reg m .rsi = gp ∧ (reg m .rdx).toNat = mm ∧ reg m .rcx = st ∧
     WordAt m.dmem cp 8 col.toNat ∧ WordAt m.dmem (cp + 8#64) 8 n ∧ WordAt m.dmem gp 8 g ∧
-    Mapped m.dmem st 102400 ∧ NoWrap st 102400 ∧
+    NoWrap cp 16 ∧ NoWrap gp 8 ∧ Mapped m.dmem st 102400 ∧ NoWrap st 102400 ∧
     Mapped m.dmem col (8 * (25 * (mm + 1) * n)) ∧ NoWrap col (8 * (25 * (mm + 1) * n)) ∧
     512 * (g + 1) ≤ n ∧
     GotAt m S [(st, 102400), (cp, 16), (gp, 8), (col, 8 * (25 * (mm + 1) * n))] ["memcpy"] ∧

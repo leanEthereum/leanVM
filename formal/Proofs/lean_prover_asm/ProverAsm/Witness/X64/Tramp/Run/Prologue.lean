@@ -31,12 +31,13 @@ abbrev g0 [Kraken.Labels] (x : Ctx) : Nat → BitVec 64 := entryG x.m0 48 (gotLa
 
 /-- At `c10`: the frame's ghosts, the runtime as at the entry. -/
 def P10 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FrameG x g ∧ RtNow x [] d.dmem
+  FrameG x g ∧ RtNow x [] d.dmem ∧ d.df = false
 
 /-- At the head: the ghosts, the runtime as at the entry, the column's blocks of the claim's tasks
 before the current one. -/
 def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ TaskG x g ∧ RtNow x [] d.dmem ∧ ColDone x x.start (g 25).toNat d.dmem
+  BaseG x g ∧ TaskG x g ∧ RtNow x [] d.dmem ∧ ColDone x x.start (g 25).toNat d.dmem ∧
+    d.df = false
 
 /-- The heap part at the head: the column's blocks of the claim's tasks before the current one. -/
 def Hh (x : Ctx) (g : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start (g 25).toNat
@@ -325,7 +326,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       show (BitVec.ofNat 64 31).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     have := hx.fr_toNat.1
     omega
-  · refine ⟨⟨e20, e21⟩, ?_⟩
+  · refine ⟨⟨e20, e21⟩, ?_, hm.df.trans hx.df⟩
     have h0 : RtNow x [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h⟩
     refine h0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
@@ -382,7 +383,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st') st := by
-  obtain ⟨⟨f20, f21⟩, hrt⟩ := hA.p
+  obtain ⟨⟨f20, f21⟩, hrt, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
     simp only [Ctx.rsp0] at *
@@ -543,7 +544,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       · have t0 : (gOf σH env 25).toNat = x.start := by rw [e25, g4]; exact hx.rsi
         refine ⟨⟨⟨e20, e21⟩, e26, e22, e23, e24, ?_⟩, ⟨Nat.le_of_eq t0.symm, by rw [t0]; exact hx.claim,
           by rw [e29, e25], by rw [e30, e25], by rw [e31, e25]⟩, hrt.frame (hm.kept_ro hA.wf) hW
-          fun a h ↦ hx.stackOff (hWs a h), fun t h1 h2 ↦ by rw [t0] at h2; omega⟩
+          fun a h ↦ hx.stackOff (hWs a h), fun t h1 h2 ↦ by rw [t0] at h2; omega,
+          hm.df.trans hdf⟩
         rw [e28, g3, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · intro q hq
       simp only [head0, head, base, headAliases, List.mem_cons, List.not_mem_nil, or_false] at hq

@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.At2
+public import ProverAsm.Witness.X64.Tramp.Run.Range
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 
 /-!
@@ -48,6 +49,43 @@ theorem At2.reshape (hA : At2 k m0 fsz Out H A P g st) {ws : List Write}
       known := fun w hw i hi ↦ hk w hw i hi
       aliases := fun x r o h ↦ ha (x, r, o) (lookup_mem h) },
     hA.kept, hA.frame, hA.outer, hA.born, hP⟩
+
+variable {B : Cut2} {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {st' : MachineState}
+
+/-- **A piece between two cuts of the same regions and ghosts**: `B`'s words are `A`'s, of the same
+values, and the piece leaves their bytes (it writes only `W`); `B`'s registers, aliases and bounds
+hold after it. -/
+theorem At2.ofPiece (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born)
+    (hdirty : ∀ q ∈ A.dirty, q ∈ B.dirty) (hH : ∀ a, H g a → H' g a)
+    (hkept : Kept st.data.dmem st'.data.dmem) {W : BitVec 64 → Prop}
+    (hframe : SameOutside st.data.dmem st'.data.dmem W)
+    (hW : ∀ a, W a → InLim (B.envAt k g st'.data) B.dirty a ∨ H' g a ∨ Out a ∨ Unm m0 a)
+    (hregs : ∀ p ∈ B.regs, st'.data.regs.get64 p.1 = p.2.eval (B.envAt k g st'.data))
+    (hwords : ∀ w ∈ B.words, w ∈ A.words ∧
+      w.v.eval (B.envAt k g st'.data) = w.v.eval (A.envAt k g st.data) ∧
+      ∀ i < w.n, ¬ W ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
+    (hl : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
+      (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
+    (hv : B.vregs = []) (hP : P' g st'.data) :
+    At2 k m0 fsz Out H' B P' g st' := by
+  have hreg : B.regions g = A.regions g := regions_same hrs fun _ _ ↦ rfl
+  have hb : ∀ r, (B.envAt k g st'.data).base r = (A.envAt k g st.data).base r := fun r ↦ by
+    show (((B.regions g)[r]?).map (·.1)).getD 0 = (((A.regions g)[r]?).map (·.1)).getD 0
+    rw [hreg]
+  refine hA.ofRange hpc hrs hro hborn (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) hdirty hH hkept hframe hW
+    (Cut2.match_of hregs (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_) hal
+      (fun p hp ↦ by rw [hv] at hp; cases hp) hbd) hP
+  · obtain ⟨hwA, hval, hnot⟩ := hwords w hw
+    show st'.data.dmem.get? ((B.envAt k g st'.data).base w.r + _) =
+      some (byteOf (w.v.eval (B.envAt k g st'.data)) i)
+    rw [hb, hframe _ (hnot i hi), hval]
+    exact hA.m.known w hwA i hi
+  · show (B.envAt k g st'.data).base p.2 = _
+    rw [hb]
+    exact hA.m.labels p.1 p.2 (hl p hp)
 
 end
 
