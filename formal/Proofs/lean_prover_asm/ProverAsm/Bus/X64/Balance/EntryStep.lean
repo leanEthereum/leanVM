@@ -29,11 +29,12 @@ set_option Elab.async false
 /-- At the start: the direction flag clear. -/
 def P0 : (Nat → BitVec 64) → MachineData → Prop := fun _ d => d.df = false
 
-/-- **At `c46`**: the remainder (ghost 35) zero, the block's bytes (36) `256`; RAX (ghost 33) null with the live
+/-- **At `c46`**: the stack arguments' ghosts the start's (`ArgsG`); the remainder (ghost 35) zero, the block's
+bytes (36) `256`; RAX (ghost 33) null with the live
 blocks as at the entry, or a new live block of 256 bytes, 16-aligned. -/
 def P46 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ g 35 = 0 ∧ (g 36).toNat = 256 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
+  d.df = false ∧ ArgsG g m0 ∧ g 35 = 0 ∧ (g 36).toNat = 256 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
     ((g 33 = 0 ∧ σ1.live = σ0.live) ∨
       (g 33 ≠ 0 ∧ σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256 ∧ (g 33).toNat % 16 = 0))
 
@@ -102,14 +103,14 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
   have hcall : ∀ {σ : List (Nat × Sym)} {Sy : SState} {st1 : MachineState},
       callOk2 σ [(.rax, 33)] [] c0 c46 7 Sy limE [] [] = true →
       (c0.dirty ++ limE).all (covered σ (exOf [(.rax, 33)] []) c0 c46) = true →
-      writesWithin Sy limE = true → Sy.reg .rdi = some (.bin .shl .W64 (.var 31) (.lit 4)) →
+      writesWithin Sy limE = true → (∀ j < 8, sv σ (23 + j) = .var (23 + j)) → Sy.reg .rdi = some (.bin .shl .W64 (.var 31) (.lit 4)) →
       Sy.reg .rsp = some (.ptr 0 0) → (sv σ 35).eval (c0.envAt k (g1 m0) m0) = 0 →
       ((sv σ 36).eval (c0.envAt k (g1 m0) m0)).toNat = 256 →
       Match (c0.envAt k (g1 m0) m0) Sy st1.data →
       Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) →
       Eventually (step1 Host.exe) (fun st => AtStop st ∨
         ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) st1 := by
-    intro σ Sy st1 hok hcov hw hrdiS hrspS h35 h36 hm hpc
+    intro σ Sy st1 hok hcov hw hσa hrdiS hrspS h35 h36 hm hpc
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA1.wf
     have hrsp := call_rsp hA1 rfl hm hrspS
     have hrt1 := rtAt_leaf h hS hA1 rfl hm hw (rtAt_entry h)
@@ -131,7 +132,18 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
         (by rw [List.append_nil]; exact hcov) h)) (fun h => .inr (.inl h)), ?_⟩
     · exact rt_call_eff h hSr hA1 rfl hrsp hk1 hrt1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
         (fun r b n hr => start_regions_ok h hS r b n (c0_regions_g1 ▸ hr))
-    refine ⟨hdf2, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+    refine ⟨hdf2, fun j hj => ?_, h35, h36, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+    · -- the arguments' ghosts: neither the result's nor rebound
+      show gC σ [(.rax, 33)] [] (c0.envAt k (g1 m0) m0) st2.data (23 + j) = _
+      have hf : ([(Reg64.rax, 33)] : List (Reg64 × Nat)).find? (fun q => q.2 == 23 + j) = none := by
+        simp only [List.find?_cons, List.find?_nil]
+        rw [show (33 == 23 + j) = false from beq_false_of_ne (by omega)]
+      unfold gC
+      rw [hf, List.find?_nil]
+      show (sv σ (23 + j)).eval _ = _
+      rw [hσa j hj]
+      show setG (setG (startG m0) 31 (BitVec.ofNat 64 16)) 32 (BitVec.ofNat 64 0) (23 + j) = _
+      rw [setG_ne (by omega), setG_ne (by omega)]
     · rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
@@ -169,7 +181,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
     refine walk_then hp wD33 hA1.wf ⟨trivial, rfl, trivial⟩ (by rw [hps]) hms
       ⟨fun st1 ⟨hm1, _, hpc1⟩ => (stop_leaf hp hA1 rfl hm1 w_panic_rsp.2.2 (by decide) hpc1).mono fun _ h => .inl h,
         fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact hcall e33_ok.1 e33_ok.2.1 e33_ok.2.2 wD_malloc_rdi.2.1 wD_malloc_rdi.2.2.2
+    exact hcall e33_ok.1 e33_ok.2.1 e33_ok.2.2 (by decide) wD_malloc_rdi.2.1 wD_malloc_rdi.2.2.2
       (by show UnOp.apply .trunc .W32 ((c0.envAt k (g1 m0) m0).vars 32) = 0; rw [e32]; rfl)
       (by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
           rw [e31]; decide) hm1 hpc1
@@ -191,7 +203,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_,
         fun st1 ⟨hm1, _, hpc1⟩ => (stop_leaf hp hA1 rfl hm1 w_panic_rsp.2.1 (by decide) hpc1).mono fun _ h => .inl h,
         trivial⟩
-    exact hcall e23_ok.1 e23_ok.2.1 e23_ok.2.2 wD_malloc_rdi.1 wD_malloc_rdi.2.2.1 e32
+    exact hcall e23_ok.1 e23_ok.2.1 e23_ok.2.2 (by decide) wD_malloc_rdi.1 wD_malloc_rdi.2.2.1 e32
       (by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
           rw [e31]; decide) hm1 hpc1
 
