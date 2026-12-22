@@ -277,6 +277,51 @@ theorem wMd_ok : edgeOk2 σL cM cL 4 wM3d.S1 limM = true ∧ (cM.dirty ++ limM).
     edgeOk2 σL cM cL 4 wM4d.S1 limM = true := by
   decide +kernel
 
+/-! ### `transform`'s call: `cL` to `cT` -/
+
+/-- `wL`'s one leaf, `transform`'s call: the result at `480` (RDI), the table at `1712` (RSI), the window at `320`
+(RDX), `log_inv_rate` (RCX, ghost 22), the source at `240` (R8), the sink's environment at `296` (R9), RSP the
+callees' return slot. -/
+theorem wL_regs : wL.S0.reg .rdi = some (.ptr 0 488) ∧ wL.S0.reg .rsi = some (.ptr 0 1720) ∧
+    wL.S0.reg .rdx = some (.ptr 0 328) ∧ wL.S0.reg .rcx = some (.var 22) ∧ wL.S0.reg .r8 = some (.ptr 0 248) ∧
+    wL.S0.reg .r9 = some (.ptr 0 304) ∧ wL.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- The closure's vtable, `transform`'s stack argument. -/
+def closureVtable : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.188"
+
+/-- **The words `wL` writes**: the closure's vtable at `0` (`8` in the frame); the source at `240` (tag `3`, the
+message's buffer and length, `n_lanes`); the window at `320` (the buffer, its words, `row_words`, the first row
+`a window's rows · (windows left − 1)`, and the byte of `on_rows`). -/
+theorem wL_words :
+    (∀ i ∈ List.range 8, findWrite 0 (8 + i) wL.S0.mem = some (.label closureVtable, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (248 + i) wL.S0.mem = some (.lit 3, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (256 + i) wL.S0.mem = some (.var 23, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (264 + i) wL.S0.mem = some (.var 24, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (272 + i) wL.S0.mem = some (.var 32, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (328 + i) wL.S0.mem = some (.var 42, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (336 + i) wL.S0.mem = some (.var 43, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (344 + i) wL.S0.mem = some (.var 33, i)) ∧
+    (∀ i ∈ List.range 8, findWrite 0 (352 + i) wL.S0.mem =
+      some (.bin .mul .W64 (.var 47) (.bin .sub .W64 (.var 48) (.lit 1)), i)) ∧
+    findWrite 0 360 wL.S0.mem = some (.un .trunc .W8 (.var 46), 0) := by
+  decide +kernel
+
+/-- `cT`'s ghost from `cL`: the windows left after this one (48). -/
+def σT : List (Nat × Sym) := [(48, .bin .sub .W64 (.var 48) (.lit 1))]
+
+/-- The writes of `wL`: the callees' return slot, the stack argument, the source and the window. -/
+def limL : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 8, 16), (0, 248, 280), (0, 328, 361)]
+
+/-- What `transform` writes of the frame: its result at `480` (`488`) and, through the sink, the builder at
+`1344` (`1352`). -/
+def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 1352, 1680)]
+
+/-- **`transform`'s call to `cT`**: no register or memory result, R15 one window fewer. -/
+theorem wL_ok : callOk2 σT [] [] cL cT 4 wL.S0 limL climL [] = true ∧
+    (cL.dirty ++ limL ++ climL).all (covered σT [] cL cT) = true ∧ writesWithin wL.S0 limL = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep
