@@ -59,6 +59,22 @@ theorem eAt_of_f192At {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {x 
     (h : ProverAsm.Statement.F192At R d a x) : EAt d a x :=
   ⟨wordAt_of_natAt h.1, wordAt_of_natAt h.2.1, wordAt_of_natAt h.2.2⟩
 
+/-- **A word as a layout's number**: a `WordAt` below `256^n` is `NatAt`'s little-endian bytes. -/
+theorem natAt_of_wordAt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
+    (hv : v < 256 ^ n) : ProverAsm.Statement.NatAt (fun _ ↦ True) d a n v := by
+  refine ⟨hv, fun i hi ↦ ?_, fun _ _ ↦ trivial⟩
+  have hi' : i < n := by simpa [ProverAsm.Statement.leBytes] using hi
+  rw [h.byte hi']
+  simp only [ProverAsm.Statement.leBytes, List.getElem_map, List.getElem_range, Option.some.injEq]
+  apply UInt8.toNat_inj.mp
+  simp only [UInt8.toNat_ofNat', Nat.mod_mod]
+
+/-- **The runtime's `EAt` is the statement's `F192At`.** -/
+theorem f192At_of_eAt {d : DataMem} {a : BitVec 64} {x : LeanVM.Parameters.E} (h : EAt d a x) :
+    ProverAsm.Statement.F192At (fun _ ↦ True) d a x :=
+  ⟨natAt_of_wordAt h.1 (UInt64.toNat_lt _), natAt_of_wordAt h.2.1 (UInt64.toNat_lt _),
+    natAt_of_wordAt h.2.2 (UInt64.toNat_lt _)⟩
+
 /-- **`memcpy`'s effect**, with its scratch stack: memory changed only in the destination and the
 stack, a destination byte off the stack holding the source's, the callee-saved registers kept. -/
 theorem memcpy_post {S : Nat} {m m' : MachineData} (h : UpToScratch S MemcpyPost m m') :
