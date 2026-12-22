@@ -184,6 +184,25 @@ theorem prove_eq (P : ℕ) (hP : 5 ≤ P) (w : Witness.WitnessM) (hw : w.shape =
   exact open_eq P hP committed claim _ (by rw [size_eqTable, hinst]) _ _ committedW _
     (fun x hx ↦ (hsums x hx).1) (fun x hx ↦ (hsums x hx).2) hcw hbw
 
+/-! ## What the opening returns -/
+
+/-- **A value `open::open` can return**: its point is the step sumcheck's `P + 4` challenges then
+the slot sumcheck's `6`, and its slices are the values it sends, one per pair of the slot
+sumcheck's last state. With `open_eq_ret`, this is what `open::open` returns. -/
+theorem returns_openProveRet (col : ℕ → K) (P : ℕ) (claim : KeccakClaim)
+    (eq committedSums : Array E) (committedW blockW : ℕ → ℕ → E) (gamma : E) {o : Opening}
+    (h : Script.Returns (openProveRet col P claim eq committedSums committedW blockW gamma) o) :
+    ∃ (stepPoint slotPoint : List E) (st : OpenState), stepPoint.length = P + 4 ∧
+      slotPoint.length = 6 ∧ o = ⟨stepPoint ++ slotPoint, st.pairs.map fun p ↦ p.2.getD 0 0⟩ := by
+  simp only [openProveRet] at h
+  obtain ⟨y, hy, h⟩ := Script.returns_bind h
+  obtain ⟨x, hx, h⟩ := Script.returns_bind h
+  obtain ⟨_, -, h⟩ := Script.returns_bind h
+  cases h
+  refine ⟨y.1, x.1, x.2, ?_, ?_, rfl⟩
+  · rw [returns_sumcheckBy _ _ _ _ hy, List.length_replicate]
+  · rw [returns_sumcheckBy _ _ _ _ hx, List.length_replicate, qkeccakSlotBits_eq]
+
 end
 
 end ProverAsm.Model.KeccakGkr
