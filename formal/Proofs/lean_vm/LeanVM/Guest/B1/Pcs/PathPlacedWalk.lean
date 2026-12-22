@@ -19,7 +19,7 @@ A tie of `pcs_path` that hashes calls `shake_window` once a window. Each call re
 the window before in that call's run, and leaves a run that the path returns. The placed framework
 (`completeAt_flatDemO`) takes the calls as a list; here they are read by their index.
 
-* `atAllO_range`, `outsOk_at`, `takenOuts_at`, `regionsOk_at`, `callsMatch_at`, `outRegion_at`,
+* `atAllO_range`, `outsOk_atR`, `takenOuts_at`, `regionsOk_at`, `callsMatch_at`, `outRegion_atR`,
   `memL_lins_at`, `kidsDemO_map`, `kidsOBound_map`: what the framework asks of the calls
   `(List.range m).map kid`, call by call;
 * `kidsValid_range`, `popsKids_map`: a valid node's callees and their pops, call by call;
@@ -221,14 +221,14 @@ section Placed
 variable (kid : ℕ → KidO)
 
 /-- Call `v` of the calls placed at `fps`, with the results `outs` and the demands `dems`. -/
-def kidAt (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout) (v : ℕ) : Kid :=
+def kidAtR (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout) (v : ℕ) : Kid :=
   (kid v).at (fps.take v) (outs.take v) (dems.take v) (fps.getD v 0) (dems.getD v [])
 
 variable {m : ℕ} {fps : List ℕ} {outs : List (List E × Layout)} {dems : List Layout}
 
 theorem atAllO_range (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m) :
     atAllO [] [] [] ((List.range m).map kid) fps outs dems =
-      (List.range' 0 m).map (kidAt kid fps outs dems) := by
+      (List.range' 0 m).map (kidAtR kid fps outs dems) := by
   rw [List.range_eq_range']
   exact atAllO_range' kid m 0 [] [] [] fps outs dems rfl rfl rfl h4 h5 h6
 
@@ -239,12 +239,12 @@ theorem outs_range (h5 : outs.length = m) :
   exact h
 
 /-- The results of an entered call satisfy its `Out`. -/
-theorem outsOk_at (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m)
+theorem outsOk_atR (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m)
     (hok : OutsOk (atAllO [] [] [] ((List.range m).map kid) fps outs dems) outs) {v : ℕ}
     (hv : v < m) (ht : (kid v).taken = true) :
     (kid v).Out (fps.take v ++ [fps.getD v 0]) (outs.getD v ([], [])).1 (outs.getD v ([], [])).2
       (dems.getD v []) := by
-  have h : OutsOk ((List.range' 0 m).map (kidAt kid fps outs dems))
+  have h : OutsOk ((List.range' 0 m).map (kidAtR kid fps outs dems))
       ((List.range' 0 m).map fun v ↦ outs.getD v ([], [])) := by
     rw [← outs_range h5, ← atAllO_range kid h4 h5 h6]
     exact hok
@@ -254,7 +254,7 @@ theorem outsOk_at (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length
 theorem takenOuts_at (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m) :
     takenOuts (atAllO [] [] [] ((List.range m).map kid) fps outs dems) outs =
       (List.range m).flatMap fun v ↦ if (kid v).taken then (outs.getD v ([], [])).2 else [] := by
-  have h := takenOuts_range' (kidAt kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
+  have h := takenOuts_range' (kidAtR kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
   rw [← outs_range h5, ← atAllO_range kid h4 h5 h6] at h
   rw [h, List.range_eq_range']
   rfl
@@ -267,7 +267,7 @@ theorem regionsOk_at {R Dacc : ℕ → Prop} (h4 : fps.length = m) (h5 : outs.le
         dems.getD v []) i →
       R i ∨ Dacc i ∨ ∃ u < v, (kid u).taken = true ∧ RegionL (outs.getD u ([], [])).2 i) :
     RegionsOk R Dacc (atAllO [] [] [] ((List.range m).map kid) fps outs dems) outs := by
-  have h' := regionsOk_range' (R := R) (kidAt kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
+  have h' := regionsOk_range' (R := R) (kidAtR kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
     Dacc fun v _ h2 ht i hi ↦ by
       rcases h v (by omega) ht i hi with a | a | ⟨u, hu, b⟩
       · exact Or.inl a
@@ -284,16 +284,16 @@ theorem callsMatch_at {σ : Val} (C : ℕ → Call) (h4 : fps.length = m) (h5 : 
         (C v).rets.map σ = (outs.getD v ([], [])).1)) :
     CallsMatch σ ((List.range' 0 m).map C)
       (atAllO [] [] [] ((List.range m).map kid) fps outs dems) outs := by
-  have h' := callsMatch_range' (σ := σ) (kidAt kid fps outs dems) (fun v ↦ outs.getD v ([], [])) C
+  have h' := callsMatch_range' (σ := σ) (kidAtR kid fps outs dems) (fun v ↦ outs.getD v ([], [])) C
     m 0 fun v _ h2 ↦ h v (by omega)
   rw [← outs_range h5, ← atAllO_range kid h4 h5 h6] at h'
   exact h'
 
 /-- An entered call's returned layout is in the calls' out region. -/
-theorem outRegion_at {i : ℕ} (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m)
+theorem outRegion_atR {i : ℕ} (h4 : fps.length = m) (h5 : outs.length = m) (h6 : dems.length = m)
     {v : ℕ} (hv : v < m) (ht : (kid v).taken = true) (hi : RegionL (outs.getD v ([], [])).2 i) :
     outRegion (atAllO [] [] [] ((List.range m).map kid) fps outs dems) outs i := by
-  have h' := outRegion_range' (i := i) (kidAt kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
+  have h' := outRegion_range' (i := i) (kidAtR kid fps outs dems) (fun v ↦ outs.getD v ([], [])) m 0
     v (Nat.zero_le _) (by omega) ht hi
   rw [← outs_range h5, ← atAllO_range kid h4 h5 h6] at h'
   exact h'
@@ -339,11 +339,6 @@ theorem popsKids_map {P : Core.Program} {rd : Reader} (t : ℕ → Tree) : ∀ l
     Tree.popsKids P rd (l.map t) = l.map fun v ↦ (t v).pops P rd
   | [] => by simp [Tree.popsKids]
   | v :: l => by simp [Tree.popsKids, popsKids_map t l]
-
-theorem length_popsKids {P : Core.Program} {rd : Reader} : ∀ ks : List Tree,
-    (Tree.popsKids P rd ks).length = ks.length
-  | [] => by simp [Tree.popsKids]
-  | k :: ks => by simp [Tree.popsKids, length_popsKids ks]
 
 end
 end LeanVM.Guest.B1
