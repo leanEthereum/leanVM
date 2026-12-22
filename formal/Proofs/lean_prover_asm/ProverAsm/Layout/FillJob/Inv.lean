@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Kit
 public import ProverAsm.Bus.X64.Coarsen.Kit
+public import NativeRustc.Bytes
 
 /-!
 # The fills' jobs' invariant and `Same`, framed
@@ -28,7 +29,6 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 
 variable {d d' : DataMem}
 
-omit [Kraken.Labels] in
 theorem off_add_inRange (b : BitVec 64) {o i n : Nat} (h : o + i < n) :
     InRange b n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -42,8 +42,8 @@ theorem wordAt_agree {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
     (hag : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' a n v :=
   ⟨fun i hi ↦ by rw [hag i hi]; exact h.1 i hi, (wordOf_congr hag).trans h.2⟩
 
-theorem length_wordBytes8 (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
-  simp [LeanVM.Protocol.KeccakHash.wordBytes]
+theorem length_wordBytes8 (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 :=
+  NativeRustc.length_wordBytes w
 
 theorem usizeAt_agree {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     (hag : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : UsizeAt d' a n :=
@@ -66,10 +66,9 @@ theorem wordOf_usizeAt {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : wordOf d 
     rw [ProverAsm.Bus.X64.Coarsen.bytes_of_usizeAt h i hi]
     simp only [byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
-omit [Kraken.Labels] in
 /-- A byte of the `n` bytes from `b` is `b` plus its offset. -/
 theorem eq_add_sub (b p : BitVec 64) : p = b + BitVec.ofNat 64 (p - b).toNat := by
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_sub_cancel_left]
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 /-! ## `TABLES` -/
 
@@ -163,89 +162,95 @@ end
 section
 variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs}
 
+omit [Kraken.Labels] in
 theorem envReg {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {o i : Nat} (h : o + i < r.2)
     {P : BitVec 64 → Prop} (hag : ∀ p, InRegions (fillEnvRegions kind y) p → P p) :
     P (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
   hag _ ⟨r, hr, off_add_inRange _ h⟩
 
+omit [Kraken.Labels] in
 theorem envReg0 {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {i : Nat} (h : i < r.2)
     {P : BitVec 64 → Prop} (hag : ∀ p, InRegions (fillEnvRegions kind y) p → P p) :
     P (r.1 + BitVec.ofNat 64 i) :=
   hag _ ⟨r, hr, inRange_off _ h⟩
 
-/-- **`FillEnvAt` reads its environment's bytes** (`fillEnvRegions`). -/
+/-- The context's bytes the environment states: `ctx`'s fields up to the height's word. -/
+def ctxRegion (y : FillEnv) : BitVec 64 × Nat := (y.ctx, 88)
+
+/-- **The closure reads its bytes and the context's.** -/
+theorem fillClosureAt_agree (h : FillClosureAt d kind y)
+    (hag : ∀ p, InRegions (fillClosureRegions kind y) p → d'.get? p = d.get? p)
+    (hctx : ∀ o < 88, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
+    FillClosureAt d' kind y := by
+  have hc0 : ∀ r ∈ fillClosureRegions kind y, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
+      d.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ hag _ ⟨r, hr, inRange_off _ hi⟩
+  have hco : ∀ r ∈ fillClosureRegions kind y, ∀ o i, o + i < r.2 →
+      d'.get? (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun r hr o i hi ↦ hag _ ⟨r, hr, off_add_inRange _ hi⟩
+  cases kind with
+  | jump =>
+    obtain ⟨c1, c2, c3, c4, c5, c6⟩ := h
+    have hr1 : (y.clo, 32) ∈ fillClosureRegions .jump y := List.mem_cons_self
+    have hr2 : (y.cs, 16) ∈ fillClosureRegions .jump y := List.mem_cons_of_mem _ List.mem_cons_self
+    have hr3 : (y.ms, 8) ∈ fillClosureRegions .jump y :=
+      List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    refine ⟨wordAt_agree c1 fun i hi ↦ hc0 _ hr1 i (by simp only; omega),
+      wordAt_agree c2 fun i hi ↦ hco _ hr1 8 i (by simp only; omega),
+      wordAt_agree c3 fun i hi ↦ hco _ hr1 16 i (by simp only; omega),
+      wordAt_agree c4 fun i hi ↦ hco _ hr1 24 i (by simp only; omega), fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    · rw [show off y.cs i = y.cs + BitVec.ofNat 64 i from rfl, hc0 _ hr2 i (by simp only; omega),
+        show off y.ctx (56 + i) = y.ctx + BitVec.ofNat 64 (56 + i) from rfl, hctx _ (by omega)]
+      exact c5 i hi
+    · rw [show off y.ms i = y.ms + BitVec.ofNat 64 i from rfl, hc0 _ hr3 i (by simp only; omega),
+        show off y.ctx (32 + i) = y.ctx + BitVec.ofNat 64 (32 + i) from rfl, hctx _ (by omega)]
+      exact c6 i hi
+  | keccak => exact wordAt_agree h fun i hi ↦ hc0 _ List.mem_cons_self i (by simp only; omega)
+  | arith _ | set | deref =>
+    obtain ⟨c1, c2, c3⟩ := h
+    exact ⟨wordAt_agree c1 fun i hi ↦ hc0 _ List.mem_cons_self i (by simp only; omega),
+      wordAt_agree c2 fun i hi ↦ hc0 _ (List.mem_cons_of_mem _ List.mem_cons_self) i (by simp only; omega),
+      wordAt_agree c3 fun i hi ↦ hco _ List.mem_cons_self 8 i (by simp only; omega)⟩
+
+/-- **`FillEnvAt` reads its environment's bytes** (`fillEnvRegions`) and the context's (`ctxRegion`). -/
 theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = kind.nCommittedColumns)
-    (hag : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p) : FillEnvAt d' kind y a := by
-  have hm : ∀ r, r ∈ [(y.data, 40), (y.hp, 8), (y.pad, 8 * runRows * kind.nCommittedColumns), (y.np, 8),
-      (y.wo, 16 * kind.nCommittedColumns), (y.ctx, 88)] → r ∈ fillEnvRegions kind y := fun r hr ↦ by
-    simp only [fillEnvRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
-    omega
-  have hcl : ∀ r ∈ fillClosureRegions kind y, r ∈ fillEnvRegions kind y := fun r hr ↦ by
-    simp only [fillEnvRegions, List.mem_append]; exact .inr hr
+    (hag : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p)
+    (hctx : ∀ o < 88, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
+    FillEnvAt d' kind y a := by
+  have hm : ∀ {r}, r ∈ [(y.data, 40), (y.hp, 8), (y.pad, 8 * runRows * kind.nCommittedColumns), (y.np, 8),
+      (y.wo, 16 * kind.nCommittedColumns)] → r ∈ fillEnvRegions kind y := fun hr ↦ List.mem_append_left _ hr
+  have hdata : (y.data, 40) ∈ fillEnvRegions kind y := hm List.mem_cons_self
+  have hhp : (y.hp, 8) ∈ fillEnvRegions kind y := hm (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hpad : (y.pad, 8 * runRows * kind.nCommittedColumns) ∈ fillEnvRegions kind y :=
+    hm (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hnp : (y.np, 8) ∈ fillEnvRegions kind y :=
+    hm (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+  have hwo : (y.wo, 16 * kind.nCommittedColumns) ∈ fillEnvRegions kind y :=
+    hm (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      List.mem_cons_self))))
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
   have hd : ∀ o, o + 8 ≤ 40 → ∀ i < 8, d'.get? (y.data + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
       d.get? (y.data + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    fun o ho i hi ↦ envReg (hm _ (by simp)) (by simp only; omega) hag
-  refine ⟨wordAt_agree h1 fun i hi ↦ envReg0 (hm _ (by simp)) (by simp only; omega) hag,
+    fun o ho i hi ↦ envReg hdata (by simp only; omega) hag
+  refine ⟨wordAt_agree h1 fun i hi ↦ envReg0 hdata (by simp only; omega) hag,
     wordAt_agree h2 (hd 8 (by omega)), wordAt_agree h3 (hd 16 (by omega)), wordAt_agree h4 (hd 24 (by omega)),
-    wordAt_agree h5 (hd 32 (by omega)), usizeAt_agree h6 fun i hi ↦ envReg0 (hm _ (by simp)) (by simp only; omega) hag,
-    usizeAt_agree h7 fun i hi ↦ envReg0 (hm _ (by simp)) (by simp only; omega) hag,
-    usizeAt_agree h8 fun i hi ↦ envReg (hm _ (by simp)) (by simp only; omega) hag, ?_, fun c hc ↦ ?_, fun i hi ↦ ?_⟩
-  · -- the closure
-    have hc0 : ∀ r ∈ fillClosureRegions kind y, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
-        d.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ envReg0 (hcl r hr) hi hag
-    have hco : ∀ r ∈ fillClosureRegions kind y, ∀ o i, o + i < r.2 →
-        d'.get? (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-      fun r hr o i hi ↦ envReg (hcl r hr) hi hag
-    have hctx : ∀ o, o < 88 → d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o) :=
-      fun o ho ↦ envReg0 (hm _ (by simp)) (by simp only; omega) hag
-    cases kind with
-    | jump =>
-      obtain ⟨c1, c2, c3, c4, c5, c6⟩ := h9
-      have hr1 : (y.clo, 32) ∈ fillClosureRegions .jump y := by simp [fillClosureRegions]
-      have hr2 : (y.cs, 16) ∈ fillClosureRegions .jump y := by simp [fillClosureRegions]
-      have hr3 : (y.ms, 8) ∈ fillClosureRegions .jump y := by simp [fillClosureRegions]
-      refine ⟨wordAt_agree c1 fun i hi ↦ hc0 _ hr1 i (by simp only; omega),
-        wordAt_agree c2 fun i hi ↦ hco _ hr1 8 i (by simp only; omega),
-        wordAt_agree c3 fun i hi ↦ hco _ hr1 16 i (by simp only; omega),
-        wordAt_agree c4 fun i hi ↦ hco _ hr1 24 i (by simp only; omega), fun i hi ↦ ?_, fun i hi ↦ ?_⟩
-      · rw [show off y.cs i = y.cs + BitVec.ofNat 64 i from rfl, hc0 _ hr2 i (by simp only; omega),
-          show off y.ctx (56 + i) = y.ctx + BitVec.ofNat 64 (56 + i) from rfl, hctx _ (by omega)]
-        exact c5 i hi
-      · rw [show off y.ms i = y.ms + BitVec.ofNat 64 i from rfl, hc0 _ hr3 i (by simp only; omega),
-          show off y.ctx (32 + i) = y.ctx + BitVec.ofNat 64 (32 + i) from rfl, hctx _ (by omega)]
-        exact c6 i hi
-    | keccak =>
-      exact wordAt_agree h9 fun i hi ↦ hc0 _ (by simp [fillClosureRegions]) i (by simp only; omega)
-    | arith isXor =>
-      obtain ⟨c1, c2, c3⟩ := h9
-      have hr1 : (y.clo, 16) ∈ fillClosureRegions (.arith isXor) y := by simp [fillClosureRegions]
-      exact ⟨wordAt_agree c1 fun i hi ↦ hc0 _ hr1 i (by simp only; omega),
-        wordAt_agree c2 fun i hi ↦ hc0 _ (by simp [fillClosureRegions]) i (by simp only; omega),
-        wordAt_agree c3 fun i hi ↦ hco _ hr1 8 i (by simp only; omega)⟩
-    | set =>
-      obtain ⟨c1, c2, c3⟩ := h9
-      have hr1 : (y.clo, 16) ∈ fillClosureRegions .set y := by simp [fillClosureRegions]
-      exact ⟨wordAt_agree c1 fun i hi ↦ hc0 _ hr1 i (by simp only; omega),
-        wordAt_agree c2 fun i hi ↦ hc0 _ (by simp [fillClosureRegions]) i (by simp only; omega),
-        wordAt_agree c3 fun i hi ↦ hco _ hr1 8 i (by simp only; omega)⟩
-    | deref =>
-      obtain ⟨c1, c2, c3⟩ := h9
-      have hr1 : (y.clo, 16) ∈ fillClosureRegions .deref y := by simp [fillClosureRegions]
-      exact ⟨wordAt_agree c1 fun i hi ↦ hc0 _ hr1 i (by simp only; omega),
-        wordAt_agree c2 fun i hi ↦ hc0 _ (by simp [fillClosureRegions]) i (by simp only; omega),
-        wordAt_agree c3 fun i hi ↦ hco _ hr1 8 i (by simp only; omega)⟩
-  · -- the padding block
-    refine ksAt_agree (h10 c hc) fun i hi ↦ envReg (hm _ (by simp)) ?_ hag
-    simp only [List.length_replicate, runRows] at hi ⊢
-    have : 8 * 32 * c + 8 * 32 ≤ 8 * 32 * kind.nCommittedColumns := by
+    wordAt_agree h5 (hd 32 (by omega)), usizeAt_agree h6 fun i hi ↦ envReg0 hhp (by simp only; omega) hag,
+    usizeAt_agree h7 fun i hi ↦ envReg0 hnp (by simp only; omega) hag,
+    usizeAt_agree h8 fun i hi ↦ by
+      rw [show off y.ctx 24 + BitVec.ofNat 64 i = y.ctx + BitVec.ofNat 64 (24 + i) by
+        rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]]
+      exact hctx _ (by omega),
+    fillClosureAt_agree h9 (fun p ⟨r, hr, hin⟩ ↦ hag p ⟨r, List.mem_append_right _ hr, hin⟩) hctx,
+    fun c hc ↦ ksAt_agree (h10 c hc) fun i hi ↦ envReg hpad ?_ hag, fun i hi ↦ ?_⟩
+  · simp only [List.length_replicate] at hi ⊢
+    have : runRows * c + runRows ≤ runRows * kind.nCommittedColumns := by
       rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hc
+    have hr : runRows = 32 := rfl
+    rw [hr] at hi this ⊢
     omega
-  · -- the windows' array
-    have hi' : i < kind.nCommittedColumns := hlen ▸ hi
+  · have hi' : i < kind.nCommittedColumns := hlen ▸ hi
     obtain ⟨w1, w2⟩ := h11 i hi
-    refine ⟨wordAt_agree w1 fun j hj ↦ envReg (hm _ (by simp)) (by simp only; omega) hag,
-      fun hne ↦ usizeAt_agree (w2 hne) fun j hj ↦ envReg (hm _ (by simp)) (by simp only; omega) hag⟩
+    exact ⟨wordAt_agree w1 fun j hj ↦ envReg hwo (by simp only; omega) hag,
+      fun hne ↦ usizeAt_agree (w2 hne) fun j hj ↦ envReg hwo (by simp only; omega) hag⟩
 
 omit [Kraken.Labels] in
 theorem length_rcBytes : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
@@ -278,7 +283,8 @@ variable {d0 : DataMem}
 
 /-- **`FillInv` holds of a memory of the dispatch** (`FillRel`) that agrees with an invariant memory on what the
 claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
-theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
+theorem fillInv_transfer (hctxR : ∀ o < 88, InRegions (fillEnvRegions kind y) (y.ctx + BitVec.ofNat 64 o))
+    (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
     (hag : ∀ p, ¬ T56 p → FillReads kind y a p → d'.get? p = d.get? p)
     (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a d0 d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast⟩ := h
@@ -293,7 +299,7 @@ theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0
     hreg p (.inl ⟨r, List.mem_append_right _ hr, hin⟩)
   have hrd : ∀ p, a.reads p → d'.get? p = d.get? p := fun p hp ↦ hreg p (.inr hp)
   obtain ⟨ht', hrc', hv'⟩ := rodata_agree hroR ht hrc hv
-  refine ⟨fillEnvAt_agree henv hlen henvR, hdet d' hrd, fun d'' h'' ↦ hdet d'' fun p hp ↦ (h'' p hp).trans
+  refine ⟨fillEnvAt_agree henv hlen henvR fun o ho ↦ henvR _ (hctxR o ho), hdet d' hrd, fun d'' h'' ↦ hdet d'' fun p hp ↦ (h'' p hp).trans
     (hrd p hp), hlen, hwins, ht', hrc', hv', hrel, hnw, fun p hp ↦ ?_, hT, ?_, hlast⟩
   · by_cases h56 : T56 p
     · rw [eq_add_sub (addrOf gPowTablesLabel) p]; exact hrel.1.1 _ h56
@@ -304,6 +310,8 @@ theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0
     simp only [List.mem_map] at hc ⊢
     obtain ⟨x, hx, rfl⟩ := hc
     exact ⟨x, hx, rfl⟩
+
+end
 
 end
 
