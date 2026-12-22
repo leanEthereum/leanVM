@@ -16,6 +16,9 @@ The arms agree step by step: the cell and run checks are the same comparisons (`
 same `put`s (`MemFacts.put`, `putFold_sim`), the stream pops are the same entries
 (`popStream_sim`), and the values written are equal by `ProverAsm.Model.Execute.HintArith`'s
 arithmetic (`wordBit_eq`, `window_eq`).
+
+`runHint_frame`: a hint keeps the `pc`, the frame, the step count and the unwritten reads, and
+does not lower `next_free`.
 -/
 
 namespace ProverAsm.Model.Execute
@@ -527,6 +530,145 @@ theorem runHint_sim (hg : GInj) (H : MemFacts T) (hn : names.toList.Nodup) {h : 
     Sim (fun x ↦ Mem.Bad x.1) (fun x s' ↦ StRelG names C x.1 x.2 s') (runHint m r h sid)
       (Exec.runHint C s h') :=
   (runHint_sim' hg H hn hh hs).mono (fun _ h ↦ h.elim) fun _ _ h ↦ h
+
+
+/-! ## The model's frame -/
+
+section OkP
+
+variable {ε α β : Type}
+
+/-- Every success of `e` satisfies `P`. -/
+def OkP (P : α → Prop) (e : Except ε α) : Prop := ∀ a, e = .ok a → P a
+
+theorem okP_pure {P : α → Prop} {a : α} (h : P a) : OkP P (pure a : Except ε α) := by
+  rintro b ⟨⟩; exact h
+
+theorem okP_throw {P : α → Prop} (e : ε) : OkP P (throw e : Except ε α) := by
+  rintro b ⟨⟩
+
+theorem okP_any (e : Except ε α) : OkP (fun _ ↦ True) e := fun _ _ ↦ trivial
+
+theorem okP_bind {P : β → Prop} {Q : α → Prop} {x : Except ε α} {f : α → Except ε β}
+    (h : OkP Q x) (hf : ∀ a, Q a → OkP P (f a)) : OkP P (x >>= f) := by
+  intro b hb
+  cases x with
+  | error e => cases hb
+  | ok a => exact hf a (h a rfl) b hb
+
+theorem OkP.mono {P Q : α → Prop} {e : Except ε α} (h : OkP P e) (hPQ : ∀ a, P a → Q a) :
+    OkP Q e := fun a ha ↦ hPQ a (h a ha)
+
+end OkP
+
+section Frame
+
+variable {T : Type} [GPowTable T]
+
+@[simp] theorem Mem.reads_gNote (m : Mem T) (k : Nat) : (m.gNote k).unwrittenReads = m.unwrittenReads :=
+  rfl
+
+@[simp] theorem Mem.reads_gGrow (m : Mem T) (k : Nat) : (m.gGrow k).unwrittenReads = m.unwrittenReads :=
+  rfl
+
+omit [GPowTable T] in
+theorem okP_put (m : Mem T) (c : Nat) (v : E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (m.put c v) :=
+  fun _ h ↦ Mem.reads_put h
+
+omit [GPowTable T] in
+theorem okP_putFold {ι : Type} (p : ι → Nat) (q : ι → E) :
+    ∀ (l : List ι) (m : Mem T), OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads)
+      (l.foldlM (fun m x ↦ m.put (p x) (q x)) m)
+  | [], _ => okP_pure rfl
+  | x :: l, m => by
+    simp only [List.foldlM_cons]
+    exact okP_bind (okP_put m _ _) fun m' h ↦ (okP_putFold p q l m').mono fun _ h' ↦ h'.trans h
+
+omit [GPowTable T] in
+theorem okP_putRun (m : Mem T) (b : Nat) (vs : List E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (putRun m b vs) := by
+  unfold putRun
+  exact okP_putFold (fun x : E × Nat ↦ b + x.2) (fun x ↦ x.1) _ m
+
+omit [GPowTable T] in
+theorem okP_putEach (m : Mem T) (b n : Nat) (f : Nat → E) :
+    OkP (fun m' : Mem T ↦ m'.unwrittenReads = m.unwrittenReads) (putEach m b n f) := by
+  unfold putEach
+  exact okP_putFold (fun j ↦ b + j) f _ m
+
+theorem okP_gLogOr (m : Mem T) (x : K) (b : Nat) (f : Fault) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (m.gLogOr x b f) := by
+  unfold Mem.gLogOr Mem.gLogBelow
+  generalize GPowTable.logBelow m.g x b = q
+  obtain ⟨k, t⟩ := q
+  cases k
+  · exact okP_throw _
+  · exact okP_pure rfl
+
+theorem okP_heapBase (m : Mem T) (c : Nat) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (heapBase m c) := by
+  unfold heapBase
+  exact okP_bind (okP_any _) fun _ _ ↦ okP_gLogOr m _ _ _
+
+theorem okP_bitsBase (m : Mem T) (fp : Nat) (d : Exec.BitsDest) (len : Nat) :
+    OkP (fun y : Nat × Mem T ↦ y.2.unwrittenReads = m.unwrittenReads) (bitsBase m fp d len) := by
+  unfold bitsBase
+  cases d with
+  | stack base => exact okP_bind (okP_any _) fun _ _ ↦ okP_pure rfl
+  | heap ptr =>
+    refine okP_bind (okP_any _) fun c _ ↦ okP_bind (okP_heapBase m c) ?_
+    rintro ⟨b, m'⟩ h
+    exact okP_bind (okP_any _) fun _ _ ↦ okP_pure h
+
+theorem okP_allocate (m : Mem T) (r : Run) (ptr size : Nat) :
+    OkP (fun y : Mem T × Run ↦ y.2.pc = r.pc ∧ y.2.fp = r.fp ∧ y.2.steps = r.steps ∧
+      r.nextFree ≤ y.2.nextFree ∧ y.1.unwrittenReads = m.unwrittenReads) (allocate m r ptr size) := by
+  unfold allocate
+  refine okP_bind (okP_any _) fun c _ ↦ ?_
+  intro y hy
+  unfold runAt at hy
+  dsimp only at hy
+  split at hy
+  · simp only [pure_bind] at hy
+    revert hy
+    generalize hp : Mem.put _ c _ = e
+    cases e with
+    | error => rintro ⟨⟩
+    | ok m' =>
+      rintro ⟨⟩
+      refine ⟨rfl, rfl, rfl, by simp, ?_⟩
+      rw [Mem.reads_put hp]
+      split <;> simp
+  · cases hy
+
+/-- A hint keeps the `pc`, the frame, the step count and the unwritten reads, and does not lower
+`next_free`. -/
+theorem runHint_frame {m : Mem T} {r : Run} {h : RHint} {sid : Nat} {m' : Mem T} {r' : Run}
+    (hr : runHint m r h sid = .ok (m', r')) :
+    r'.pc = r.pc ∧ r'.fp = r.fp ∧ r'.steps = r.steps ∧ r.nextFree ≤ r'.nextFree ∧
+      m'.unwrittenReads = m.unwrittenReads := by
+  revert hr
+  suffices OkP (fun y : Mem T × Run ↦ y.2.pc = r.pc ∧ y.2.fp = r.fp ∧ y.2.steps = r.steps ∧
+      r.nextFree ≤ y.2.nextFree ∧ y.1.unwrittenReads = m.unwrittenReads) (runHint m r h sid) from
+    this (m', r')
+  cases h <;> simp only [runHint] <;>
+    repeat' (first
+      | exact okP_throw _
+      | exact (okP_allocate _ _ _ _).mono fun y ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4, by simp_all⟩
+      | refine okP_bind (okP_put _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_putRun _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_putEach _ _ _ _) fun _ _ ↦ ?_
+      | refine okP_bind (okP_gLogOr _ _ _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_heapBase _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_bitsBase _ _ _ _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_any _) fun ⟨_, _⟩ _ ↦ ?_
+      | refine okP_bind (okP_any _) fun _ _ ↦ ?_
+      | (refine okP_pure ?_; simp_all)
+      | split)
+
+end Frame
+
 
 end
 
