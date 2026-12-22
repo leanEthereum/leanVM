@@ -301,8 +301,9 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
       · exact levelQueries_lt h16 h32 hl
       · omega
       · omega
-      · rw [K.words hJt hfm (k := 3) (by rw [hpm]; rfl) hq',
-          show qw * (j + 1) + levelCapDepth n l = levelDepth n l by rw [← hdepth, hjw]; omega]
+      · have hj1 : j + 1 = levelWindows n l := by omega
+        rw [K.words hJt hfm (k := 3) (by rw [hpm]; rfl) hq',
+          show qw * (j + 1) + levelCapDepth n l = levelDepth n l by rw [hj1, ← hdepth, Nat.add_comm]]
         exact hrecs
       · rw [K.words hJt hfm (k := 4) (by rw [hpm]; rfl) ht']
         exact hsplit
