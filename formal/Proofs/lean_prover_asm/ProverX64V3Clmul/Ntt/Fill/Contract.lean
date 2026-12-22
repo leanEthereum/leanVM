@@ -27,7 +27,10 @@ them, so the panics are not reached and the contract is a `Spec`. They are calle
 - `n_lanes ≤ row_words`: the data lanes are within a row;
 - `log_step < 64`: the shift by it is exact;
 - `0 < rows → t0 + (rows - 1) · 2^log_step + 8 ≤ msg_rows`: the residues' rows are within a lane block;
-- `n_lanes · msg_rows ≤ msg.len()`: the lane blocks are within the message.
+- `n_lanes · msg_rows ≤ msg.len()`: the lane blocks are within the message;
+- `8 · len < 2^63`: the stage is below `2^63` bytes (a slice's bound, `isize::MAX`, which the code's
+  check of `len = 64 · rows` assumes: it masks the length's top four bits too). Not one of `FillArgs`:
+  `transform` shows it from the stage's live block (`LiveMapped`).
 
 It uses `fillStack` bytes of stack
 (six pushes and 136 bytes of locals), reads the 48 bytes of `Stage` and the message's words, and writes
@@ -88,13 +91,14 @@ def FillArgs (st : Stage) (len t0 octet : Nat) : Prop :=
 
 /-- **`Stage::fill`'s entry**: its stack (any alignment: it makes no aligned access); `Stage` at RDI;
 its message's first `n_lanes · msg_rows` words `msg`; the stage of RDX words at RSI; `t0` in RCX, `octet`
-in R8, as `FillArgs`; the stack, `Stage`, the message and the stage not wrapping around and pairwise apart. -/
+in R8, as `FillArgs`; the stage below `2^63` bytes (a slice's bound, `isize::MAX`, which the code's
+check of the lengths assumes); the stack, `Stage`, the message and the stage not wrapping around and pairwise apart. -/
 def FillPre (st : Stage) (msg : Nat → BitVec 64) (m : MachineData) : Prop :=
   let len := (reg m .rdx).toNat; let n := 8 * (st.nLanes * st.msgRows)
   StackOk m fillStack ∧ StageAt m.dmem (reg m .rdi) st ∧
     (∀ w < st.nLanes * st.msgRows, KeccakF.WordAt m.dmem (st.msg + BitVec.ofNat 64 (8 * w)) (msg w)) ∧
     FillArgs st len (reg m .rcx).toNat (reg m .r8).toNat ∧
-    Mapped m.dmem (reg m .rsi) (8 * len) ∧
+    Mapped m.dmem (reg m .rsi) (8 * len) ∧ 8 * len < 2 ^ 63 ∧
     NoWrap (reg m .rdi) 48 ∧ NoWrap st.msg n ∧ NoWrap (reg m .rsi) (8 * len) ∧
     List.Pairwise (fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)
       [(stackBelow m fillStack, fillStack + 8), (reg m .rdi, 48), (st.msg, n), (reg m .rsi, 8 * len)]
