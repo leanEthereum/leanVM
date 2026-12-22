@@ -409,7 +409,7 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
   have hout : ∀ v < X.w, outs.getD v ([], []) = ([winRunP (X.path j).leafIndex fps v],
       [(winRunE (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)]) ∧
       dems.getD v [] = [] := fun v hv ↦ by
-    obtain ⟨a, b, c'⟩ := winKid_out (outsOk_at (winKid (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
+    obtain ⟨a, b, c'⟩ := winKid_out (outsOk_atR (winKid (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
     exact ⟨Prod.ext a b, c'⟩
   have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid (X.path j) (P.leafE j))) fps
       outs dems) outs = (List.range X.w).map fun v ↦
@@ -510,7 +510,7 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
     rcases hr with h | h | ⟨a, b⟩
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
-    · refine Or.inr (Or.inr (Or.inr (Or.inr (outRegion_at _ h4 h5 h6 (v := X.w - 1) (by omega) rfl
+    · refine Or.inr (Or.inr (Or.inr (Or.inr (outRegion_atR _ h4 h5 h6 (v := X.w - 1) (by omega) rfl
         ?_))))
       rw [(hout (X.w - 1) (by omega)).1]
       have hl : (winRunW (X.path j) (X.w - 1)).length = 133 := length_shakeRunW
