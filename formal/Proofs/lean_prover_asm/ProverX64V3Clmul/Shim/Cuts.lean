@@ -114,28 +114,34 @@ the public input's at `368(%rsp)`. -/
 def callProve : Cut2 :=
   mk 67 [rspR, (.r13, .var 22), (.r9, .var 23)] (whdr ++ progW ++ wordsOf 376 60 6) [outA] (ret := 75)
 
+/-- `cpu::prove`'s result's first 13 words at `40(%rsp)` (ghosts `70` to `82`). -/
+def resW : List Write := wordsOf 48 70 13
+
+/-- The words of the cuts past `cpu::prove`, before the drop loops. -/
+def resW' : List Write := loopW ++ resW
+
 /-- After `cpu::prove`. -/
-def afterProve : Cut2 := mk 75 [rspR, (.r13, .var 22)] loopW [outA]
+def afterProve : Cut2 := mk 75 [rspR, (.r13, .var 22)] resW' [outA]
 
 /-- The status at `28(%rsp)`, in the second drop loop. -/
 def statusW : List Write := [⟨0, 36, 4, .un .trunc .W32 (.var 29)⟩]
 
 /-- After `free` of the proof's buffer when it is longer than the capacity: the status `3`. -/
-def afterFree105 : Cut2 := mk 105 [rspR, (.rbp, .lit 3)] loopW
+def afterFree105 : Cut2 := mk 105 [rspR, (.rbp, .lit 3)] resW'
 
 /-- `.LBB32_27`, the proof's bytes: the length written, the buffer's capacity checked; the call of
 `free` (a proof longer than the capacity) returns to directive 105. -/
-def okPath : Cut2 := mk 93 [rspR, (.r13, .var 22)] loopW [outA] (ret := 105)
+def okPath : Cut2 := mk 93 [rspR, (.r13, .var 22)] resW' [outA] (ret := 105)
 
-/-- `.LBB32_28`, the proof fits: RBX, R15 and RDX the proof's capacity, buffer and length (27, 28,
-52); the call of `memcpy` returns to directive 110. -/
+/-- `.LBB32_28`, the proof fits: RBX, R15 and RDX the proof's capacity, buffer and length (the
+result's words 1 to 3); the call of `memcpy` returns to directive 110. -/
 def fits : Cut2 :=
-  mk 106 [rspR, (.r13, .var 22), (.rbx, .var 27), (.r15, .var 28), (.rdx, .var 52)] loopW [outA]
+  mk 106 [rspR, (.r13, .var 22), (.rbx, .var 71), (.r15, .var 72), (.rdx, .var 73)] resW' [outA]
     (ret := 110)
 
 /-- After `memcpy`: RBX and R15 the proof's capacity and buffer; the call of `free` returns to
 directive 114. -/
-def afterMemcpy : Cut2 := mk 110 [rspR, (.rbx, .var 27), (.r15, .var 28)] loopW (ret := 114)
+def afterMemcpy : Cut2 := mk 110 [rspR, (.rbx, .var 71), (.r15, .var 72)] resW' (ret := 114)
 
 /-! ## The drop loops -/
 
@@ -206,38 +212,39 @@ def lColsFreed (L : LoopIdx) (st : Bool) : Cut2 := lCols L.colsFreed 0 st
 
 /-! ## The dispatch on `cpu::prove`'s error -/
 
-/-- At the jump: RAX the variant (ghost 47, below 5), R12 the result's first word (26), R15 it
+/-- At the jump: RAX the variant (ghost 47, below 5), R12 the result's first word (70), R15 it
 `xor` `2^63` (48). -/
 def dispatch : Cut2 :=
-  mk 83 [rspR, (.r13, .var 22), (.rax, .var 47), (.r12, .var 26), (.r15, .var 48)] loopW [outA]
+  mk 83 [rspR, (.r13, .var 22), (.rax, .var 47), (.r12, .var 70), (.r15, .var 48)] resW' [outA]
     (bounds := [(.var 47, 5)])
 
 /-- A variant's block. -/
 def target (i : Nat) : Cut2 :=
-  mk i [rspR, (.r13, .var 22), (.r12, .var 26), (.r15, .var 48)] loopW [outA] (ret := 188)
+  mk i [rspR, (.r13, .var 22), (.r12, .var 70), (.r15, .var 48)] resW' [outA] (ret := 188)
 
-/-- `.LBB32_53`, past `Execution`'s site: RBP the fault's variant (49), RBX the `Witness` fault's
-string's capacity (50), RCX its buffer (51); the call of `free` returns to directive 197. -/
+/-- `.LBB32_53`, past `Execution`'s site: RBP the fault's variant (49), RBX and RCX the `Witness`
+fault's string's capacity and buffer (the result's words 4 and 5); the call of `free` returns to
+directive 197. -/
 def faultStr : Cut2 :=
-  mk 189 [rspR, (.rbp, .var 49), (.rbx, .var 50), (.rcx, .var 51), (.r12, .var 26)] loopW
+  mk 189 [rspR, (.rbp, .var 49), (.rbx, .var 74), (.rcx, .var 75), (.r12, .var 70)] resW'
     (ret := 197)
 
 /-- `.LBB32_58`, an error with a heap: RBP the status (29); the call of `free` (a variant the
 result never holds) returns to directive 279. -/
-def errHeap : Cut2 := mk 272 [rspR, (.rbp, .var 29), (.r15, .var 48)] loopW (ret := 279)
+def errHeap : Cut2 := mk 272 [rspR, (.rbp, .var 29), (.r15, .var 48)] resW' (ret := 279)
 
 /-- `.LBB32_10`, the unconstrained reads; the call of `free` returns to directive 292. -/
-def reads : Cut2 := mk 285 [rspR, (.rbp, .var 29)] loopW (ret := 292)
+def reads : Cut2 := mk 285 [rspR, (.rbp, .var 29)] resW' (ret := 292)
 
 /-- After `free` of `Execution`'s site: R13 the `Witness` fault's string's buffer. -/
 def afterSite : Cut2 :=
-  mk 188 [rspR, (.rbp, .var 49), (.rbx, .var 50), (.r13, .var 51), (.r12, .var 26)] loopW
+  mk 188 [rspR, (.rbp, .var 49), (.rbx, .var 74), (.r13, .var 75), (.r12, .var 70)] resW'
 
 /-- After `free` of the `Witness` fault's string: the status 37. -/
-def afterWit : Cut2 := mk 197 [rspR, (.rbp, .lit 37), (.r12, .var 26)] loopW
+def afterWit : Cut2 := mk 197 [rspR, (.rbp, .lit 37), (.r12, .var 70)] resW'
 
 /-- After `free` of the unconstrained reads: the status 17. -/
-def afterReads : Cut2 := mk 292 [rspR, (.rbp, .var 29)] loopW
+def afterReads : Cut2 := mk 292 [rspR, (.rbp, .var 29)] resW'
 
 def lvs (c : Cut2) (cuts : List Nat) := run code (jumpTable code) cuts c.i c.S
 

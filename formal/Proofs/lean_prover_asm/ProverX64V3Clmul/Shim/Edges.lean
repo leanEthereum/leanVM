@@ -107,7 +107,7 @@ theorem head_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec 
     intro h
     rw [h] at hnd
     exact (List.nodup_cons.mp hnd).1 (List.mem_append_right _ (wblk_rest hr hi))
-  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp
+  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp (sg := [])
     (b := b) (by rw [htodo]; exact List.mem_cons_self) ?_ hok hcv ?_ (by simp [lName, lHead, mk])
     (fun d q hq ↦ by
       simp only [lName, mk, List.mem_singleton] at hq
@@ -297,7 +297,7 @@ theorem inner_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec
   have hwbm : r.wblk ∈ r.cols i (j + 1) ++ r.colsB i ++ r.rest i :=
     List.mem_append_right _ (wblk_rest hr hi)
   have hcbm : r.cblk i ∈ r.cols i (j + 1) ++ r.colsB i ++ r.rest i := by simp [hcb]
-  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp
+  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp (sg := [])
     (b := b) (by rw [htodo]; exact List.mem_cons_self) ?_ hok hcv ?_ (le_refl _)
     (fun d q hq ↦ ?_) (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt2 hdf hb ↦ ?_
   · exact (hm.regs .rdi _ hrdi).trans (col_load hr hrt hi hcol.lt hcbs rfl
@@ -325,7 +325,7 @@ theorem inner_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec
   · simp only [lInnerCol, lInner, mk, List.mem_cons, List.mem_nil_iff, or_false] at hq
     rcases hq with rfl | rfl
     · exact alias_elem rfl hp.lf.wptr hp.idx hp.elem
-    · exact alias_col rfl (by rw [hcol.field, hcol.addr])
+    · exact alias_col rfl (show g 45 = g 46 + 8#64 by rw [hcol.field, hcol.addr])
   · rw [htodo, List.erase_cons_head] at hrt2
     exact ⟨⟨hp.lf.mono hrt2 hdf hb fun _ _ ↦ rfl, hp.idx, hp.elem, hp.lt⟩, hcol⟩
 
@@ -498,7 +498,7 @@ theorem cols_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec 
   rw [htodo] at hnd
   have hnot := (List.nodup_cons.mp hnd).1
   have hwbm := wblk_rest hr hi
-  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp
+  refine free_call he hfree rfl rfl hA hrt hp.lf.df hm hpc rfl hw (by rfl) hrsp (sg := [])
     (b := r.cblk i) (by rw [htodo]; exact List.mem_cons_self) ?_ hok hcv ?_ (le_refl _)
     (fun d q hq ↦ ?_) (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt2 hdf hb ↦ ?_
   · exact (hm.regs .rdi _ hrdi).trans h43

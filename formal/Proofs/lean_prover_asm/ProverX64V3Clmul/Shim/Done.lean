@@ -84,7 +84,7 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       omega
     have hrdi : reg s1.data .rdi = (BitVec.ofNat 64 r.wptr, 48 * r.wcap).1 := by
       exact (hm.regs .rdi (.var 21) (by heavy_decide)).trans hp'.wptr
-    refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)])
+    refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)]) (sg := [])
       (by heavy_decide) (by rfl) (by heavy_decide) (by rw [hwb]; simp) hrdi (by heavy_decide)
       (by heavy_decide) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt hdf hb ↦ ?_).bind
@@ -137,7 +137,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       omega
     have hrdi : reg s1.data .rdi = (BitVec.ofNat 64 r.wptr, 48 * r.wcap).1 := by
       exact (hm.regs .rdi (.var 21) (by heavy_decide)).trans hp'.wptr
-    refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)])
+    refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)]) (sg := [])
       (by heavy_decide) (by rfl) (by heavy_decide) (by rw [hwb]; simp) hrdi (by heavy_decide)
       (by heavy_decide) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt hdf hb ↦ ?_).bind
