@@ -52,7 +52,7 @@ namespace ProverAsm.Contract.Layout
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
-open ProverAsm.Statement (TablesAt tableRegions vtableRegions RodataSafe)
+open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables RodataSafe)
 
 /-! ## The inputs in memory -/
 
@@ -344,16 +344,16 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
 def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(loc.exec m, 296), (loc.blocks m, 24)]
 
-/-- The vtables the fragment and its callees read after a call that allocates or dispatches, as read-only regions
-(`vtableRegions`' convention): the jobs' it and the tables' fills publish (`vtableRegions`, 48 bytes each), the
-five distinct `dyn Table` vtables of `tables()` (`Arith`'s serves `XOR` and `MUL`; 56 bytes each, the pinned
-assembly's `.size …, 56`, the `fill` slot at `48`), and `TABLES`' initializer's (40 bytes, `.size …, 40`, read by
-`Once::call`). -/
-def buildVtables [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  vtableRegions (buildJobVtables ++ tableFillVtables) ++
-    ([arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map
-      fun l ↦ (addrOf l, ProverAsm.Statement.Build.X64.tableFill + 8)) ++
-    [(addrOf gPowInitVtableLabel, 40)]
+/-- The vtables the fragment and its callees read after a call that allocates or dispatches, with their sizes
+(`vtableRegions`): the jobs' it and the tables' fills publish (`dispatchVtables`, 48 bytes each); the five distinct
+`dyn Table` vtables of `tables()` (`Arith`'s serves `XOR` and `MUL`), 56 bytes each (the pinned assembly's
+`.size .Lanon.fa7bb112913a791c48da4d7d7df50f96.256, 56`, line 450907, and the same for `.258` to `.261`; the `fill`
+slot at `48`); `TABLES`' initializer's, 40 bytes (`.size .Lanon.956c2138a7bb8df15f36d286a72196fe.0, 40`, line 447334;
+`Once::call` reads its `call_mut` slot at `32`). -/
+def buildVtables : List (Label × Nat) :=
+  dispatchVtables (buildJobVtables ++ tableFillVtables) ++
+    [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
+    [(gPowInitVtableLabel, 40)]
 
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
@@ -379,7 +379,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
     keccakPaddingTables
-  let vt := buildVtables
+  let vt := vtableRegions buildVtables
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]

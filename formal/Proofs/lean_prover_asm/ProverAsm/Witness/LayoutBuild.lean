@@ -203,7 +203,7 @@ instance (priority := high) labelsB : Kraken.Labels where
 /-- The read-only data `BuildPre` keeps apart: the tables, the jobs' vtables, the round constants, `g_powers`'
 constant, `GLOBAL_PANIC_COUNT` and `g_pow`'s `TABLES`. -/
 def roB : List (BitVec 64 × Nat) :=
-  tableRegions allTables ++ buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+  tableRegions allTables ++ vtableRegions buildVtables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
@@ -233,7 +233,7 @@ def vtB : List (BitVec 64 × Nat) :=
 
 /-- The vtables: the build's jobs' at `0x90000`, the tables' at `0x91000`, the fills' at `0x92000`, `0x40` apart;
 `TABLES`' initializer's at `0x93000`. -/
-theorem vt_B : buildVtables = vtB := by
+theorem vt_B : vtableRegions buildVtables = vtB := by
   heavy_decide
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
@@ -721,7 +721,7 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
 while it writes: the execution, the `Blocks`. -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB ++ buildVtables =
+    buildReads proveBuildLoc sB ++ vtableRegions buildVtables =
     [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] ++
       vtB := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
@@ -730,7 +730,7 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ buildVtables) sB := by
+      buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
