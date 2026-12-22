@@ -146,7 +146,7 @@ theorem topo_load (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have hF := h.2.2.1
   have hb1 : (A.envAt k g st.data).base 1 = addrOf topologyLabel :=
     hA.m.labels topologyLabel 1 (by show A.labels.lookup topologyLabel = some 1; rw [hl]; rfl)
-  have hnw : NoWrap (addrOf topologyLabel) 20 := hF.2.2.2.2.1
+  have hnw : NoWrap (addrOf topologyLabel) 20 := hF.sharedApart.2.1
   -- the bytes are the start's
   have hsame : ∀ i < 8, st.data.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) =
       m0.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 (o + i)) := by

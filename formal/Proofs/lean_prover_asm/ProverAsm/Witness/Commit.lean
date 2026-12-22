@@ -942,7 +942,7 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hss : RegionsApart [(rspOf m - BitVec.ofNat 64 0, 0 + 8)] (scr.regions 1)) :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
-      by rw [addr_topology]; unfold NoWrap; decide, sharedApart_of 0 m _ hd hst hrs,
+      sharedApart_of 0 m _ hd hst hrs,
       gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)),
       fun p hp ↦ hss p ⟨_, List.mem_singleton_self _, hp⟩⟩
   · rw [hd, hr]; exact mapped_of (hold i hi) size hl

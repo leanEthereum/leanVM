@@ -189,7 +189,7 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     have hin' : InRange (addrOf topologyLabel) 20 p := hin
     have hsh := hF.reads (.inr (.inl hin'))
     refine ⟨hsh.2.1, ?_, fun hb => hsh.1 (by unfold scratchRet InRange at *; omega)⟩
-    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.2.2.2.2.1 hin'
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hF.sharedApart.2.1 hin'
     exact TopologyAt.mapped hPool.1 i hi
   · exact got_off (l := "malloc") h (by simp [runtimeSyms]) hin
   · exact got_off (l := "free") h (by simp [runtimeSyms]) hin
