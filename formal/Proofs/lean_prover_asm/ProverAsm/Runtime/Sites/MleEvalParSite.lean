@@ -395,14 +395,15 @@ theorem slotVals_runClaims (ev : DataMem → Nat → BitVec 192) {y : MleLayout}
 
 /-! ## The site -/
 
-/-- The slots after the dispatch: no byte outside the slots changes, outside the scratch stack and
-the counter, and, when the slots are outside those, their values combine (XOR in worker order) to
+/-- The slots after the dispatch: no byte outside the slots changes, outside `drain`'s unstated
+bytes (`DrainFrame`), and, when the slots are outside those, their values combine (XOR in worker
+order) to
 their combine before `drain` XOR the values of the rows `0` to `rows`, read from `m`'s tables; the
 callee-saved registers are kept. -/
-def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (m m' : MachineData) :
-    Prop :=
-  (∀ p, ¬ DrainFrame S m p → ¬ y.Slots p → m'.dmem.get? p = m.dmem.get? p) ∧
-    ((∀ p, y.Slots p → ¬ DrainFrame S m p) →
+def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  (∀ p, ¬ DrainFrame S σ y.T lines m p → ¬ y.Slots p → m'.dmem.get? p = m.dmem.get? p) ∧
+    ((∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p) →
       combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
         combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m.dmem) ^^^
           fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem))) ∧
@@ -425,7 +426,7 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
         (∀ p, MleJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y p)
-      (MlePost ev y S) := by
+      (MlePost ev y S σ lines) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
   refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
@@ -446,13 +447,15 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       intro d' hc q hq
       rw [runClaims, ih _ (fun c' h ↦ hc c' (List.mem_cons_of_mem _ h)) q hq, get?_mleEff,
         ite_eq_right fun h ↦ hq (slot_in hok (hc c (List.mem_cons_self ..)).2.2 h.2)]
-  refine ⟨fun p hp hs ↦ by rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
+  refine ⟨fun p hp hs ↦ by
+    rw [hso p fun h ↦ hp (show DrainFrame S σ y.T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
   have hvals : slotVals y st.data.dmem = slotVals y (runClaims (mleEff ev y) cs m.dmem) := by
     funext w
     simp only [slotVals]
     split
     · refine slotVal_congr fun i hi ↦ hso _ (fun h ↦ hf _ (slot_in hok (by assumption) ?_)
-        (h.imp_right (·.resolve_right id)))
+        (show DrainFrame S σ y.T lines m _ from h.imp_right (·.imp_right (·.resolve_left id))))
       exact inRange_slot (by omega)
     · rfl
   rw [hvals, slotVals_runClaims ev hok hev m.dmem cs m.dmem hcs (fun _ _ ↦ rfl),
@@ -462,8 +465,9 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
 
 /-- **From empty slots**, the slots' values combine to the XOR of every row's value: the
 dispatcher clears every slot's tag before `drain`. -/
-theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S : Nat}
-    {m m' : MachineData} (h : MlePost ev y S m m') (hf : ∀ p, y.Slots p → ¬ DrainFrame S m p)
+theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S : Nat} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (h : MlePost ev y S σ lines m m')
+    (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
     (hempty : ∀ w < y.T, wordOf m.dmem (y.slot w) 8 % 2 = 0) :
     combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
       fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem)) := by
@@ -490,7 +494,7 @@ ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
 (`EvLocal` from `wordOf_congr` on the three tables), and the statement is
 
 ```text
-theorem mle_site_model … (h : MlePost ev y S m m') (hf : …) (hempty : …)
+theorem mle_site_model … (h : MlePost ev y S σ lines m m') (hf : …) (hempty : …)
     (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
       F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
     (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))

@@ -461,22 +461,32 @@ theorem gPowersHyps :
   simp only [InRange]
   bv_omega
 
-/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten. -/
-theorem gPowersPost_rejects (gw : Nat → BitVec 64) :
-    ¬ GPowersPost gw 0x10000#64 1 16 m0 m0 := by
+/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten: the word at
+`0x1000`, mapped and not the runtime's, holds `1` where the words `gw j = 0` were due. -/
+theorem gPowersPost_rejects :
+    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) m0 m0 := by
   intro ⟨h, _⟩
-  have hf : ¬ DrainFrame 16 m0 0x10000#64 := by
-    simp only [DrainFrame, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0]
-    decide
+  have hf : ¬ DrainFrame 16 σ0 1 (fun _ ↦ scratchEmpty) m0 0x1000#64 := by
+    simp only [DrainFrame, RtMem, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0,
+      σ0, lineBlock, scratchEmpty]
+    refine fun h ↦ ?_
+    rcases h with h | h | h | h | ⟨_, _, h⟩
+    · revert h; decide
+    · revert h; decide
+    · revert h; decide
+    · revert h
+      change ¬ (mem.get? 0x1000#64).isNone
+      rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+        get?_store_in (by decide) (by decide)]
+      decide
+    · revert h; decide
   have e := h _ hf
   rw [ite_eq_left (by simp only [InRange]; decide)] at e
   revert e
-  change ¬ (mem.get? 0x10000#64 = _)
+  change ¬ (mem.get? 0x1000#64 = _)
   rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
-    get?_store_out (by decide) (by decide), got, get?_store_out (by decide) (by decide),
-    Std.ExtHashMap.get?_eq_getElem?,
-    Std.ExtHashMap.getElem?_empty]
-  exact fun h ↦ nomatch h
+    get?_store_in (by decide) (by decide)]
+  decide
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
@@ -508,29 +518,45 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
   | nil => rfl
   | cons _ _ ih => exact ih d
 
+/-- The runtime state that owns nothing and has no live block. -/
+def σNone : RtState := ⟨fun _ ↦ False, []⟩
+
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
-environment), outside the stack and the counter. -/
+environment word, mapped and not the runtime's), outside the stack, the counter and the memory the
+runtime may change. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0 (fun _ ↦ 0x1800#64) 0
-      (fun _ ↦ scratchEmpty) m1
-      { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σNone
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1
+      { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
   subst hd
-  have e := hs 0x5000#64 (by
-    change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
-        16 + drainFrame ∨
-      (0x5000#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8 ∨ False)
-    decide)
+  have hm : (poolMem.get? 0x4200#64).isSome := drainPre.2.1 0 (by decide)
+  have e := hs 0x4200#64 (by
+    rintro (h | h | h | h | h | ⟨_, _, h⟩)
+    · revert h
+      change ¬ ((0x4200#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
+        16 + drainFrame)
+      decide
+    · revert h
+      change ¬ ((0x4200#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8)
+      decide
+    · exact h
+    · exact h
+    · change (poolMem.get? 0x4200#64).isNone at h
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at hm
+      cases hm
+    · revert h
+      simp only [lineBlock, scratchEmpty, InRange]
+      decide)
   rw [runClaims_id] at e
-  change (store poolMem 0x5000#64 7 1).get? 0x5000#64 = poolMem.get? 0x5000#64 at e
+  change (store poolMem 0x4200#64 7 1).get? 0x4200#64 = poolMem.get? 0x4200#64 at e
   rw [get?_store_in (by decide) (by decide)] at e
   unfold poolMem at e
-  rw [get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
-    get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out, scratchMem,
-    get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out, got,
-    get?_store_out, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty] at e
-  · exact absurd e (by decide)
-  all_goals decide
+  rw [get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), get?_store_in (by decide) (by decide)] at e
+  exact absurd e (by decide)
 
 end
 

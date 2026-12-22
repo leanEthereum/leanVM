@@ -52,6 +52,14 @@ theorem commute_of_raceFree {eff : Claim → DataMem → DataMem} {W R : Claim �
   exact commute_of_footprints eff W R hc.1 hc.2.1 (fun p h h' ↦ hr c c' hcc p h h')
     (fun p h h' ↦ hr c' c hcc' p h h') d
 
+/-- The bytes that `drain`'s postcondition leaves unstated: the scratch stack, the counter, and the
+memory the runtime may change (`RtMem`, with the runtime at `σ` and the workers' scratches holding
+`lines`). -/
+@[expose] def DrainFrame (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (m : MachineData) (q : BitVec 64) : Prop :=
+  scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
+    RtMem σ T lines m.dmem q
+
 end
 
 end ProverAsm.Runtime

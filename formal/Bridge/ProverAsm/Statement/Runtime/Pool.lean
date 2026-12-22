@@ -90,11 +90,24 @@ def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
     WordAt m.dmem cell 8 c.worker ∧
     Inv m.dmem ∧ Ready c m.dmem ∧ m.df = false
 
-/-- The trampoline's postcondition on a claim: memory is the claim's effect `eff c` up to `Same`, but
-for the scratch stack; the callee-saved registers are kept, and the direction flag is clear. -/
+/-- **The memory the runtime may change** under a call from `d`, with the runtime at `σ` and the
+workers' scratches holding `lines`: the runtime's memory, what is unmapped (which the runtime may
+map and take), and the scratches' lines (which a pass may hand back to the runtime when it regrows
+them). A claim that calls the runtime (`__tls_get_addr`, the allocator) changes these bytes in ways
+its effect cannot state; the job's bytes are never among them (`OffRt`). -/
+def RtMem (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) :
+    Prop :=
+  σ.own p ∨ (d.get? p).isNone ∨ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
+
+/-- The trampoline's postcondition on a claim from the runtime at `σ` with the workers' scratches
+holding `lines`: memory is the claim's effect `eff c` up to `Same`, but for the scratch stack and
+the memory the runtime may change (`RtMem`); the callee-saved registers are kept, and the direction
+flag is clear. -/
 def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (c : Claim) (m m' : MachineData) : Prop :=
-  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧ Saved m m' ∧
+    (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (c : Claim) (m m' : MachineData) :
+    Prop :=
+  (∃ d, Same d (eff c m.dmem) ∧
+    SameOutside d m'.dmem (fun p ↦ scratch m S p ∨ RtMem σ T lines m.dmem p)) ∧ Saved m m' ∧
     m'.df = false
 
 /-- The byte `p` is off the runtime's state: not the runtime's memory, no byte of its GOT slots,
@@ -127,7 +140,7 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ RtAt rt σ m.dmem ∧
       TlsScratch σ T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-    (fun m m' ↦ ClaimPost S eff Same c m m' ∧ DrainRt rt T tbs off σ lines m m')
+    (fun m m' ↦ ClaimPost S eff Same σ T lines c m m' ∧ DrainRt rt T tbs off σ lines m m')
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
@@ -270,9 +283,10 @@ structure FreeFrame (eff : Claim → DataMem → DataMem) (Inv : DataMem → Pro
 
 /-- `drain`'s postcondition: for some tiling of `c` to the job's task count among `T` workers and
 some order of its claims that keeps each worker's claims in index order, memory is the claims'
-effects in that order up to `Same`, but for the scratch stack, the pool's counter and `Free`; the
-callee-saved registers are kept, the direction flag is clear, and the runtime's state and the
-workers' scratches follow (`DrainRt`). -/
+effects in that order up to `Same`, but for the scratch stack, the pool's counter, `Free` and the
+memory the runtime may change (`RtMem` of `σ` and `lines`); the callee-saved registers are kept,
+the direction flag is clear, and the runtime's state and the workers' scratches follow
+(`DrainRt`). -/
 def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) :
@@ -280,7 +294,7 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
   let p := reg m .rdi
   (∃ cs π d, Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨ RtMem σ T lines m.dmem q)) ∧
     Saved m m' ∧ m'.df = false ∧ DrainRt rt T tbs off σ lines m m'
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
@@ -313,9 +327,9 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
 
 /-- `drain`'s postcondition for a linearizable job: for some tiling of `c` to the job's task count
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
-`Same`, but for the scratch stack, the pool's counter and `Free`; the callee-saved registers are
-kept, the direction flag is clear, and the runtime's state and the workers' scratches follow
-(`DrainRt`). -/
+`Same`, but for the scratch stack, the pool's counter, `Free` and `RtMem`; the callee-saved
+registers are kept, the direction flag is clear, and the runtime's state and the workers' scratches
+follow (`DrainRt`). -/
 def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) :
@@ -323,7 +337,7 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : C
   let p := reg m .rdi
   (∃ cs π d, Tiles T c job.tasks cs ∧ π.Perm cs ∧ Same d (runClaims eff π m.dmem) ∧
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
-      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨ RtMem σ T lines m.dmem q)) ∧
     Saved m m' ∧ m'.df = false ∧ DrainRt rt T tbs off σ lines m m'
 
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its

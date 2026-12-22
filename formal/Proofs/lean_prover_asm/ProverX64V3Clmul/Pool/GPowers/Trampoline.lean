@@ -364,7 +364,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
-      ⟨hpc, hrsp, ⟨⟨_, rfl, hso⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨hpc, hrsp, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
   have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
