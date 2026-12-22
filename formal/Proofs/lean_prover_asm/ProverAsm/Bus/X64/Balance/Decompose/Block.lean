@@ -14,7 +14,7 @@ block). Ghosts from 81 (78 to 80 are the sides' forms), by meaning, the same at 
 | 81 | its index | `672` |
 | 82, 83, 84 | the jobs `Vec`'s buffer, length, capacity | `8` and `744`, `32` and `752`, `736` |
 | 88, 89 | `owners[s]`' buffer and length | `184`, `136` |
-| 90 | the block's owner entry, `owners[s][b]` (24 bytes) | |
+| 90 | the block's owner entry, `owners[s][b]` (its tag's 8 bytes at a block, 24 at an owned one) | |
 
 The loop's constants: `w`'s length (`104`), its buffer past two words (`1080`), the layout's offsets (`1280`, `720`),
 `ζ`'s length (`48`, `896`), `forms[s]` (`1072`, `712`), the claims' length (`608`) and their bytes (`16`, `64`), the
@@ -88,17 +88,17 @@ def ownerW : List Write := [⟨9, 8, 8, .var 98⟩, ⟨9, 16, 8, .var 99⟩]
 /-- **The blocks loop's head** (4871) at side `s`. -/
 def cH (s : Nat) : Cut2 := bCut s 4871 (.var 85) [] [] []
 
-/-- **A block** (4882), its index checked against `owners[s]`' length: region 8 the block (40 bytes), 8 its owner
-entry (24 bytes), both read-only. -/
+/-- **A block** (4882), its index checked against `owners[s]`' length: region 8 the block (40 bytes), 9 its owner
+entry's tag (8 bytes; a `None`'s other 16 bytes need not be memory), both read-only. -/
 def cBk (s : Nat) : Cut2 :=
-  bCut s 4882 (.ptr 8 0) [(85, 40), (90, 24)] [] (blkW ++ ownerW) [8, 9] [(ownerAddr, 9, 0)]
+  bCut s 4882 (.ptr 8 0) [(85, 40), (90, 8)] [] blkW [8, 9] [(ownerAddr, 9, 0)]
 
-/-- `cBk s` as the edges from the sides loop's head and the blocks loop's reach it: without the block's and its
-owner entry's words (regions 8 and 9 are new there, their bytes the facts'). -/
+/-- `cBk s` as the edges from the sides loop's head and the blocks loop's reach it: without the block's
+words (regions 8 and 9 are new there, their bytes the facts'). -/
 def cBk0 (s : Nat) : Cut2 := { cBk s with words := (cD s).words ++ blockConstW s ++ blockVarW (.ptr 8 0) }
 
-/-- **An owned block** (4892), its index checked against the layout's offsets: region 10 its offset (8 bytes,
-read-only); RBP `κ`, RAX three times the index. -/
+/-- **An owned block** (4892), its index checked against the layout's offsets: region 9 the owner entry, all 24
+bytes (a `Some`), and region 10 the block's offset (8 bytes), both new at the edge from `cBk s` and read-only; RBP `κ`, RAX three times the index. -/
 def cOw (s : Nat) : Cut2 :=
   bCut s 4892 (.ptr 8 0) [(85, 40), (90, 24), (97, 8)]
     [(.rbp, .var 93), (.rax, addS (.var 81) (mulS (.var 81) (.lit 2)))] (blkW ++ ownerW) [8, 9, 10]

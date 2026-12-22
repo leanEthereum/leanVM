@@ -6,14 +6,16 @@ public import ProverAsm.Bus.X64.Balance.Decompose.Model
 /-!
 # `prove_balance`'s decomposition: the sides loop's facts
 
-`PDec s`, the facts at the sides loop's head at side `s` (`cD s`): the direction flag clear, the inputs kept, the
-owners' and the spans' addresses (ghosts 28, 29), the runtime at some `σ`, the entry's data memory kept; the
-model's `(w, β, ζ)` from the prefix (`DecModel`), the data the loop reads (`DecStatic`) and the blocks the drops
-free (`DecLive`); the sides loop's first `s` passes run on the
-transcript (`sidesRun`) to the forms `fs` and the claims `cs`, the `ProverState` holding the proof so far
-(`DecTranscript`); the claims at ghosts 34 to 36 (`ClaimsAt`); side `l < s`'s forms at ghost `78 + l`
-(`SideFormsAt`), side `l ≥ s`'s still `BusForm::new`'s (Part C1's `SideOk`) in blocks `L` handed out since the
-entry.
+`PSide s Q`, what every cut of side `s`'s pass has: the direction flag clear, the inputs kept, the stack
+arguments' ghosts (`ArgsG`), the runtime at some `σ`, the entry's data memory kept; the model's `(w, β, ζ)` from
+the prefix (`DecModel`), the data the loop reads (`DecStatic`) and the blocks the drops free (`DecLive`); the sides
+loop's first `s` passes run on the transcript (`sidesRun`) to the forms `fs` and the claims `cs`, the
+`ProverState` holding the proof so far (`DecTranscript`); the claims at ghosts 34 to 36 (`ClaimsAt`); the blocks
+`L` handed out since the entry, side `l < s`'s forms at ghost `78 + l` within them (`FormsIn`), side `l > s`'s
+still `BusForm::new`'s (Part C1's `SideOk`); and the cut's own facts `Q` on `(w, β, ζ)`, `cs` and `L`.
+
+`PDec s`, at the sides loop's head (`cD s`): side `s`'s forms still `BusForm::new`'s. `PBk s b`, at block `b` of
+side `s` (`cBk s`): the blocks loop's facts (`BlkFacts`), its first `b` passes (`blocksRun`) in memory.
 
 `pdec_init`: Part C1's `PD` (the claims empty) gives `PDec 0` when the facts `X` of the part before give `DecNeed`.
 `PDec.same`: the facts hold in any state with the same memory and direction flag.
@@ -23,7 +25,8 @@ namespace ProverAsm.Bus.X64.Balance.Decompose
 
 open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Balance ProverAsm.Model.Bus.Balance ProverAsm.Bus.X64
-open ProverAsm.Bus.X64.Balance.Forms LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+open ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -32,23 +35,65 @@ def ClaimsAt (d : DataMem) (g : Nat → BitVec 64) (cs : List ColumnClaim) : Pro
   (g 36).toNat = cs.length ∧ cs.length ≤ (g 34).toNat ∧
     ∀ i (h : i < cs.length), ColumnClaimAt d (off (g 35) (56 * i)) cs[i]
 
-/-- **A side's six forms** `fs` from `b`, 72 bytes each. -/
-def SideFormsAt (d : DataMem) (b : BitVec 64) (fs : Array BusForm) : Prop :=
-  fs.size = 6 ∧ ∀ t (h : t < fs.size), BusFormAt d (off b (72 * t)) fs[t]
+/-- **`n` bytes from `p` within a block of `L`**, or none. -/
+def InBlks (L : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop :=
+  n = 0 ∨ ∃ x ∈ L, x.1.toNat ≤ p.toNat ∧ p.toNat + n ≤ x.1.toNat + x.2
+
+/-- **The `BusForm` at `a`** is `f`, its coefficients' and its products' buffers within blocks of `L`. -/
+def FormIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (f : BusForm) : Prop :=
+  (∃ p, VecEAt d a p f.coeffs.toList ∧ InBlks L p (24 * f.coeffs.size)) ∧
+    (∃ p, VecAt d (off a 24) p f.prods.length ∧ ProdsAt d p f.prods ∧ InBlks L p (40 * f.prods.length)) ∧
+    BytesAt d (off a 48) f.constant.toBytes
+
+/-- **A side's six forms** `fs` in the block `(b, 432)` of `L`, 72 bytes each. -/
+def FormsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (b : BitVec 64) (fs : Array BusForm) : Prop :=
+  (b, 432) ∈ L ∧ fs.size = 6 ∧ ∀ t (h : t < fs.size), FormIn d L (off b (72 * t)) fs[t]
+
+theorem FormIn.busFormAt {d : DataMem} {L : List (BitVec 64 × Nat)} {a : BitVec 64} {f : BusForm}
+    (h : FormIn d L a f) : BusFormAt d a f :=
+  ⟨h.1.elim fun p hp => ⟨p, hp.1⟩, h.2.1.elim fun p hp => ⟨p, hp.1, hp.2.1⟩, h.2.2⟩
+
+/-- **The jobs** `js` in the `Vec` at ghosts 82 (buffer), 83 (length), 84 (capacity): dangling (`8`) at capacity
+`0`, else a block of `L`. -/
+def JobsAt (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (js : List (Nat × Nat)) : Prop :=
+  (g 83).toNat = js.length ∧ js.length ≤ (g 84).toNat ∧ PairsAt d (g 82) js ∧
+    (g 84 = 0 ∧ g 82 = BitVec.ofNat 64 8 ∨ (g 82, 16 * (g 84).toNat) ∈ L)
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **At the sides loop's head at side `s`** (`cD s`). -/
-def PDec (s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ Forms.ArgsG m0 g ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
+/-- **What every cut of side `s`'s pass has**, with its own facts `Q`. -/
+def PSide (s : Nat)
+    (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
     Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
         transcriptRun (sidesRun a (w, beta, zeta) s) sp = some ((fs, cs), sp', bytes') ∧
         DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d ∧ ClaimsAt d.dmem g cs ∧
-        (∀ l < s, SideFormsAt d.dmem (g (78 + l)) (fs.getD l #[])) ∧
-        ∃ L, Blocks σ0 m0 σ d L ∧ ∀ l, s ≤ l → l < 3 → SideOk d.dmem L (g (78 + l))
+        ∃ L, Blocks σ0 m0 σ d L ∧ (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
+          (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
+
+/-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms still `BusForm::new`'s. -/
+def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  PSide rt S σ0 m0 a s fun _ _ L g d => SideOk d.dmem L (g (78 + s))
+
+/-- **The blocks loop's facts at block `b` of side `s`**: `b` a block (ghost 81), its address (85) `b` blocks
+into the side's (57 + 7 s); `ζ`'s length the layout's `μ`; `owners[s]`' buffer and length (88, 89), its entries
+in every memory that keeps the inputs; the loop's first `b` passes (`blocksRun`) in memory: side `s`'s forms
+at ghost `78 + s`, the jobs at ghosts 82 to 84. -/
+def BlkFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  b < (sideBlks a s).length ∧ (g 81).toNat = b ∧ g 85 = off (g (57 + 7 * s)) (40 * b) ∧
+    r.2.2.length = (sideLay a s).mu ∧ (g 89).toNat = (sideOwners a s).length ∧
+    (∀ d', InputsKept a m0 d' → ∀ i (h : i < (sideOwners a s).length),
+      OptPairAt d' (off (g 88) (24 * i)) (sideOwners a s)[i]) ∧
+    FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs b).1 ∧ JobsAt d.dmem L g (blocksRun a r s cs b).2
+
+/-- **At block `b` of side `s`** (`cBk s`). -/
+def PBk (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+  PSide rt S σ0 m0 a s (BlkFacts m0 a s b)
 
 end
 
@@ -77,11 +122,12 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
     by rwa [List.append_nil], ⟨by rw [h36]; rfl, Nat.zero_le _, fun i h => absurd h (Nat.not_lt_zero _)⟩,
-    fun l hl => absurd hl (Nat.not_lt_zero _), Lo, hbl, fun l _ hl => hsd l hl⟩
+    Lo, hbl, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, hsd 0 (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PDec rt S σ0 m0 a s g d' := by
+  unfold PDec PSide at *
   obtain ⟨r, z, st, df, dm⟩ := d'
   simp only at hm hdf
   subst hm hdf

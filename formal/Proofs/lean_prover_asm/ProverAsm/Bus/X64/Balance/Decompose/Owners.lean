@@ -216,7 +216,7 @@ theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [Cut.regions_get, cO_rs, c0_rs]
     rfl
   refine hA.next (σ := []) (p := 7) (lim := []) hm hpc he
-    (cO_fresh h hS h17 h5 hP.2.2.1.1 (by rw [hdm]; exact hP.2.1)) (fun q hq => ?_) (fun q hq => ?_)
+    (cO_fresh h hS h17 h5 (args_ofNat h hP.2.2.1 (k := 5) (by decide)) (by rw [hdm]; exact hP.2.1)) (fun q hq => ?_) (fun q hq => ?_)
     (fun x hx => ?_) (hP.same hdm hm.df)
   · rw [cO_aliases, List.mem_singleton] at hq
     subst hq
