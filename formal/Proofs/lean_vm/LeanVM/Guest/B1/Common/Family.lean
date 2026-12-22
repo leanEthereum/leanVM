@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.KernelLit
@@ -80,18 +80,13 @@ elab:max "idxs% " s:ident lo:num hi:num : term => do
   mkListLit (mkConst ``Nat) js
 
 /-- `core_find «f₁» … «fₙ»`: for each stable name `f`, the theorem `find_f` (`f` with `__` read
-as `_`) that `coreProgram` finds `fn% f` at its index `fn_idx% f`, from the private `pos_f`,
-`coreProgram[idx% f]? = some fn% f`, which only the kernel checks (`kernel_rfl`). -/
+as `_`) that `coreProgram` finds `fn% f` at its index `fn_idx% f` (`find% f`). -/
 macro "core_find " fs:ident+ : command => do
-  let cmds ← fs.flatMapM fun f ↦ do
+  let cmds ← fs.mapM fun f ↦ do
     let f : Ident := ⟨f⟩
     let s := f.getId.toString (escape := false)
-    let base := s.replace "__" "_"
-    let thm := mkIdentFrom f (.mkSimple ("find_" ++ base))
-    let pos := mkIdentFrom f (.mkSimple ("pos_" ++ base))
-    return #[← `(command| private kernel_rfl $pos : coreProgram[idx% $f]? = some fn% $f),
-      ← `(command| theorem $thm : coreProgram.find? fn_idx% $f = some fn% $f :=
-        coreProgram_find?_at $pos)]
+    let thm := mkIdentFrom f (.mkSimple ("find_" ++ s.replace "__" "_"))
+    `(command| theorem $thm : coreProgram.find? fn_idx% $f = some fn% $f := find% $f)
   return ⟨mkNullNode cmds⟩
 
 end

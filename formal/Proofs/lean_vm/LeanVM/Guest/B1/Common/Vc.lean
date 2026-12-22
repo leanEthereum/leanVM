@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.Tower
 # Proofs by `vc`
 
 A function's statement `P.Rel rd name args rets ↔ Meaning` is proved by `rw [rel_iff_fnSem h]`
-(`h` its `find?`, at `coreProgram` `coreProgram_find?_at (j := idx% «name») rfl`), a case split
+(`h` its `find?`, at `coreProgram` `find% «name»`), a case split
 on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning to the condition.
 `scalarCells_eq` writes a waiting scalar's cells as `fs_pack` computes them,
 its top limb hinted honestly (`top_pin_iff` binds it).
