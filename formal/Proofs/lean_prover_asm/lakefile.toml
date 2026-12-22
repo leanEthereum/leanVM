@@ -73,6 +73,7 @@ defaultTargets = [
   "ProverAsmMerkleX64",
   "ProverAsmContractLayout",
   "ProverAsmContractSort",
+  "ProverAsmModelSort",
 ]
 
 [leanOptions]
@@ -641,6 +642,12 @@ globs = ["ProverAsm.Contract.Bus.+"]
 name = "ProverAsmContractLayout"
 roots = []
 globs = ["ProverAsm.Contract.Layout.+"]
+
+# The prover's slice sorts on lists (`ProverAsm/Model/Sort`): orders, stable sorts, the insertion step.
+[[lean_lib]]
+name = "ProverAsmModelSort"
+roots = []
+globs = ["ProverAsm.Model.Sort.+"]
 
 # The prover's slice sorts' contracts (`ProverAsm/Contract/Sort`): `prove_balance`'s and `split_stack`'s.
 [[lean_lib]]

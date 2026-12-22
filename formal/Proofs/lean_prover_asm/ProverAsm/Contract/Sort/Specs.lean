@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Model.Sort.Order
 
 /-!
 # The prover's slice sorts, by contract
@@ -23,7 +24,7 @@ The callers call `insertion_sort_shift_left` on `2` to `20` elements (`sort_by_k
 `21` elements on.
 
 An unstable sort's slice ends a permutation of itself sorted by its order (`Pairwise`); a stable sort's ends
-`stableSort`, `List.mergeSort` by the key, which keeps equal keys in their order. A `LeafBlock`'s `offset` is its word at
+`stableSort` (`Model.Sort`), `List.mergeSort` by the key, which keeps equal keys in their order. A `LeafBlock`'s `offset` is its word at
 `32` (`-Zprint-type-sizes`, `Contract.Bus.Callees`); the sort reads it through each pointer (`OffsetsAt`).
 
 The slice ends strictly below `2^64` (`v.toNat + sz * len < 2 ^ 64`): the compiled loops form the end pointer `v + sz
@@ -36,6 +37,7 @@ the live blocks as they were (`driftsort_main`'s buffer above `512` elements is 
 namespace ProverAsm.Contract.Sort
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Sort (LexLe stableSort)
 
 /-! ## Labels -/
 
@@ -77,13 +79,6 @@ def PairAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat) : Prop :=
 /-- A `(usize, Placement)`: the `usize` at `0`, `variables` at `8`, `index` at `16`. -/
 def TripleAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat × Nat) : Prop :=
   UsizeAt d a x.1 ∧ UsizeAt d (off a 8) x.2.1 ∧ UsizeAt d (off a 16) x.2.2
-
-/-- `(usize, usize)`'s order: lexicographic. -/
-def LexLe (x y : Nat × Nat) : Prop := x.1 < y.1 ∨ x.1 = y.1 ∧ x.2 ≤ y.2
-
-/-- A stable sort by `key`: `List.mergeSort`, which keeps the elements of equal keys in their order. -/
-def stableSort {α : Type} (key : α → Nat) (xs : List α) : List α :=
-  xs.mergeSort fun a b ↦ decide (key a ≤ key b)
 
 /-! ## The contracts' shape -/
 

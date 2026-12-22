@@ -1,0 +1,152 @@
+module
+
+/-!
+# `insertion_sort_shift_left`'s step, on lists
+
+Step `i` of the insertion sort takes `tmp = L[i]` out and shifts the elements before it that `tmp` is below one place
+right, a hole moving left (`holeAt L h i y`: `L` with the hole at `h` holding `y`, the elements `L[h..i)` one place
+right); it ends with `tmp` in the hole (`holeAt L q i L[i]`). The result is a permutation of `L` (`holeAt_perm`) whose
+first `i + 1` elements are sorted by a transitive `R` when the first `i` of `L` were, `L[h - 1]` is `R`-below `tmp`
+and `tmp` below `L[h..i)` (`holeAt_sorted`). Elements are read with `getD` and the type's `default`.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Model.Sort
+
+variable {α : Type}
+
+/-- `L` with a hole at `h` holding `y`, and `L[h..i)` one place right, up to `i`. -/
+def holeAt (L : List α) (h i : Nat) (y : α) : List α :=
+  L.take h ++ y :: ((L.drop h).take (i - h) ++ L.drop (i + 1))
+
+variable {L : List α} {h i : Nat} {y : α}
+
+theorem getD_eq [Inhabited α] {L : List α} {r : Nat} (h : r < L.length) : L.getD r default = L[r] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
+
+/-- `L` itself: the hole at `i` holding `L[i]`. -/
+theorem holeAt_self [Inhabited α] (hi : i < L.length) : holeAt L i i (L.getD i default) = L := by
+  unfold holeAt
+  rw [Nat.sub_self, List.take_zero, List.nil_append, getD_eq hi,
+    ← List.drop_eq_getElem_cons hi, List.take_append_drop]
+
+/-- The hole's length. -/
+theorem holeAt_length (hh : h ≤ i) (hi : i < L.length) : (holeAt L h i y).length = L.length := by
+  unfold holeAt
+  simp only [List.length_append, List.length_take, List.length_cons, List.length_drop]
+  omega
+
+/-- An element stored in the hole. -/
+theorem holeAt_set (hh : h ≤ i) (hi : i < L.length) (y' : α) :
+    (holeAt L h i y).set h y' = holeAt L h i y' := by
+  unfold holeAt
+  rw [List.set_append_right _ _ (by simp only [List.length_take]; omega)]
+  simp only [List.length_take, show min h L.length = h by omega, Nat.sub_self, List.set_cons_zero]
+
+/-- **The hole one place left**: `L[h - 1]` stored in it, the hole now at `h - 1`. -/
+theorem holeAt_shift [Inhabited α] (hh0 : 0 < h) (hh : h ≤ i) (hi : i < L.length) :
+    holeAt L h i (L.getD (h - 1) default) = holeAt L (h - 1) i (L.getD (h - 1) default) := by
+  unfold holeAt
+  obtain ⟨h, rfl⟩ : ∃ h', h = h' + 1 := ⟨h - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  rw [getD_eq (by omega), List.take_succ_eq_append_getElem (by omega),
+    List.append_assoc, List.singleton_append, show i - h = (i - (h + 1)) + 1 by omega,
+    List.drop_eq_getElem_cons (by omega : h < L.length), List.take_succ_cons, List.cons_append]
+
+/-- An element before the hole. -/
+theorem holeAt_get_lt [Inhabited α] {r : Nat} (hr : r < h) (hh : h ≤ i) (hi : i < L.length) :
+    (holeAt L h i y).getD r default = L.getD r default := by
+  unfold holeAt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp; omega),
+    List.getElem?_take_of_lt hr, ← List.getD_eq_getElem?_getD]
+
+/-- An element after the step's range. -/
+theorem holeAt_get_gt [Inhabited α] {r : Nat} (hr : i < r) (hh : h ≤ i) (hi : i < L.length) :
+    (holeAt L h i y).getD r default = L.getD r default := by
+  unfold holeAt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp; omega)]
+  simp only [List.length_take, show min h L.length = h by omega]
+  rw [show r - h = (r - h - 1) + 1 by omega, List.getElem?_cons_succ,
+    List.getElem?_append_right (by simp; omega)]
+  simp only [List.length_take, List.length_drop, show min (i - h) (L.length - h) = i - h by omega,
+    List.getElem?_drop, ← List.getD_eq_getElem?_getD]
+  congr 1
+  omega
+
+/-- The step's elements by position, up to `i`: before the hole `L`'s, the hole `y`, after it the shifted ones. -/
+theorem holeAt_get_le [Inhabited α] {r : Nat} (hr : r ≤ i) (hh : h ≤ i) (hi : i < L.length) :
+    (holeAt L h i y).getD r default =
+      if r < h then L.getD r default else if r = h then y else L.getD (r - 1) default := by
+  unfold holeAt
+  rw [List.getD_eq_getElem?_getD]
+  by_cases h1 : r < h
+  · simp only [h1, ↓reduceIte]
+    rw [List.getElem?_append_left (by simp; omega), List.getElem?_take_of_lt h1,
+      ← List.getD_eq_getElem?_getD]
+  · simp only [h1, ↓reduceIte]
+    rw [List.getElem?_append_right (by simp; omega)]
+    simp only [List.length_take, show min h L.length = h by omega]
+    by_cases h2 : r = h
+    · subst h2; simp only [↓reduceIte, Nat.sub_self]; rfl
+    · simp only [h2, ↓reduceIte]
+      rw [show r - h = (r - h - 1) + 1 by omega, List.getElem?_cons_succ,
+        List.getElem?_append_left (by simp; omega), List.getElem?_take_of_lt (by omega),
+        List.getElem?_drop, ← List.getD_eq_getElem?_getD]
+      congr 1; omega
+
+/-- **The step's result is a permutation.** -/
+theorem holeAt_perm [Inhabited α] (hh : h ≤ i) (hi : i < L.length) : (holeAt L h i (L.getD i default)).Perm L := by
+  have hd : (L.drop h).drop (i - h) = L.getD i default :: L.drop (i + 1) := by
+    rw [List.drop_drop, show h + (i - h) = i by omega, getD_eq hi, List.drop_eq_getElem_cons hi]
+  have hL : L = L.take h ++ ((L.drop h).take (i - h) ++ L.getD i default :: L.drop (i + 1)) :=
+    (List.take_append_drop h L).symm.trans
+      (congrArg (L.take h ++ ·) ((List.take_append_drop (i - h) (L.drop h)).symm.trans (by rw [hd])))
+  show List.Perm (L.take h ++ L.getD i default :: ((L.drop h).take (i - h) ++ L.drop (i + 1))) L
+  refine (List.Perm.append_left _ List.perm_middle.symm).trans ?_
+  rw [← hL]
+
+/-- **The step's result is sorted up to `i`**: `L[h - 1]` `R`-below `L[i]`, `L[i]` below `L[h..i)`. -/
+theorem holeAt_sorted [Inhabited α] {R : α → α → Prop} (htrans : ∀ {a b c}, R a b → R b c → R a c) (hh : h ≤ i)
+    (hi : i < L.length) (hs : (L.take i).Pairwise R)
+    (hlo : 0 < h → R (L.getD (h - 1) default) (L.getD i default))
+    (hhi : ∀ r, h ≤ r → r < i → R (L.getD i default) (L.getD r default)) :
+    ((holeAt L h i (L.getD i default)).take (i + 1)).Pairwise R := by
+  have hlen := holeAt_length (y := L.getD i default) hh hi
+  rw [List.pairwise_iff_getElem] at hs ⊢
+  intro a b ha hb hab
+  simp only [List.length_take] at ha hb hs
+  rw [List.getElem_take, List.getElem_take, ← getD_eq (by omega), ← getD_eq (by omega),
+    holeAt_get_le (by omega) hh hi, holeAt_get_le (by omega) hh hi]
+  have hL : ∀ r s, r < s → s < i → R (L.getD r default) (L.getD s default) := fun r s hrs hs' => by
+    have := hs r s (by omega) (by omega) hrs
+    rw [List.getElem_take, List.getElem_take] at this
+    rw [getD_eq (by omega : r < L.length), getD_eq (by omega : s < L.length)]
+    exact this
+  by_cases hb1 : b < h
+  · rw [ite_eq_left (by omega : a < h), ite_eq_left hb1]; exact hL a b hab (by omega)
+  by_cases hb2 : b = h
+  · -- before the hole, then `L[i]`
+    rw [ite_eq_left (by omega : a < h), ite_eq_right hb1, ite_eq_left hb2]
+    rcases Nat.lt_or_eq_of_le (show a ≤ h - 1 by omega) with h' | h'
+    · exact htrans (hL a (h - 1) h' (by omega)) (hlo (by omega))
+    · rw [h']; exact hlo (by omega)
+  rw [ite_eq_right hb1, ite_eq_right hb2]
+  by_cases ha1 : a < h
+  · -- before the hole, then a shifted element
+    rw [ite_eq_left ha1]; exact hL a (b - 1) (by omega) (by omega)
+  by_cases ha2 : a = h
+  · -- `L[i]`, then a shifted element
+    rw [ite_eq_right ha1, ite_eq_left ha2]; exact hhi (b - 1) (by omega) (by omega)
+  · -- two shifted elements
+    rw [ite_eq_right ha1, ite_eq_right ha2]; exact hL (a - 1) (b - 1) (by omega) (by omega)
+
+/-- The first element alone is sorted. -/
+theorem pairwise_take_one {R : α → α → Prop} (l : List α) : (l.take 1).Pairwise R := by
+  cases l with
+  | nil => exact .nil
+  | cons a l => simp
+
+end ProverAsm.Model.Sort
+
+end
