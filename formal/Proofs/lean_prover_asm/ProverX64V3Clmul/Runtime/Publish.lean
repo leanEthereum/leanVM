@@ -50,6 +50,12 @@ open NativeRustcX64 ProverAsm.Runtime
 section
 variable [Kraken.Labels]
 
+/-- The statics a dispatch reads: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
+`poolStaticBytes`, inside the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
+def Statics (q : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+    InRange (addrOf globalPanicCountLabel) 8 q
+
 /-- Worker `i`'s parked byte. -/
 def parkedAddr (wp : BitVec 64) (i : Nat) : BitVec 64 :=
   wp + BitVec.ofNat 64 (workerBytes * i + workerParked)
@@ -59,8 +65,8 @@ def Parkers (wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   ∃ i < T, WordAt d (onceAddr wp i) 4 0 ∧ InRange (parkerOf d wp i) 4 q
 
 /-- **A dispatch's thread**: `num_threads()` is `T`; the thread's `IN_TASK` byte at `it` is clear,
-its `WORKER_ID` at `cell` is `w0 < T`; the statics do not wrap around; `it` does not wrap around,
-is apart from the statics and the cell, and is neither the runtime's nor a GOT slot's. -/
+its `WORKER_ID` at `cell` is `w0 < T`; the statics do not wrap around; `it` is apart from the
+statics and the cell, and is neither the runtime's nor a GOT slot's. -/
 structure PubPre (T : Nat) (it cell : BitVec 64) (w0 : Nat) (σ : RtState) (d : DataMem) : Prop where
   topo : TopologyAt T d
   inTask : WordAt d it 1 0
@@ -69,7 +75,6 @@ structure PubPre (T : Nat) (it cell : BitVec 64) (w0 : Nat) (σ : RtState) (d : 
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
-  itNw : NoWrap it 1
   itStatics : ¬ Statics it
   itCell : ¬ InRange cell 8 it
   itOwn : ¬ σ.own it
@@ -276,6 +281,16 @@ structure WakeOk (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop where
   parker : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → NoWrap (parkerOf d wp i) 4 ∧
     ∀ j < 4, ¬ InRange p poolBytes (parkerOf d wp i + BitVec.ofNat 64 j) ∧
       ¬ InRange wp (workerBytes * T) (parkerOf d wp i + BitVec.ofNat 64 j)
+
+/-- The pool's memory is apart from the statics a dispatch reads. -/
+theorem _root_.ProverAsm.Runtime.PoolPre.not_statics {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64}
+    {σ : RtState} {d : DataMem} (h : PoolPre p wp T it cell σ d) {q : BitVec 64}
+    (hq : PoolMem p wp T d q) : ¬ Statics q := by
+  have ⟨hd, hg⟩ := h.statics q hq
+  rintro (h1 | h1 | h1)
+  · exact hd (.inl (Nat.lt_of_lt_of_le h1 (by decide)))
+  · exact hd (.inr (.inl (Nat.lt_of_lt_of_le h1 (by decide))))
+  · exact hg h1
 
 theorem _root_.ProverAsm.Runtime.PoolPre.wakeOk {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState} {d : DataMem}
     (h : PoolPre p wp T it cell σ d) : WakeOk p wp T d :=

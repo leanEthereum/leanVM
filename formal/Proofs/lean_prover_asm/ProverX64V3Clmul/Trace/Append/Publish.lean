@@ -312,7 +312,7 @@ theorem pub_head {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ by
         show (st.data.dmem.get? _).isSome = true; rw [hd0]; exact (hy.lowOk _ (hF.frame_low hi)).1,
         hF.noWrap⟩,
-      ⟨by show Mapped st.data.dmem _ 1; rw [hd0]; exact hpub.inTask.1, hpub.itNw⟩,
+      ⟨by show Mapped st.data.dmem _ 1; rw [hd0]; exact hpub.inTask.1, it.isLt⟩,
       ⟨by show Mapped st.data.dmem _ topoBytes; rw [hd0]; exact TopologyAt.mapped hpub.topo,
         hpub.topoNw⟩, trivial⟩ ?_
     intro r r' b b' m m' hr hne h1 h2
@@ -510,10 +510,10 @@ theorem pub_lock {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
       hF.apart (by decide) fun i hi hl ↦ hpp.lowPool _ (hP i hi) hl
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.statics _ (.inl hin) (hPS i hi)
+        hpp.pre.not_statics (.inl hin) (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-        hpp.pre.statics _ (.inl hin) (hGS i hi)
+        hpp.pre.not_statics (.inl hin) (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -1160,7 +1160,7 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
     fun q h1 h2 h3 hq ↦ (hWlow q hq).elim h1 fun h ↦ h.elim h2 h3
   have nWstat : ∀ q, Statics q → ¬ pubW F Sw it p wp T d0 q := fun q hq ↦
     nW q (fun hl ↦ hy.lowPub q hl (.inl hq)) (fun hi ↦ hpub.itStatics (eq_of_inRange_one hi ▸ hq))
-      (fun hm ↦ hpre.statics q hm hq)
+      (fun hm ↦ hpre.not_statics hm hq)
   have hrspm : rspOf d3 = F - 8#64 := (hm'.regs .rsp (.ptr 0 0) rfl).trans (add_ofInt_zero _)
   have hrdi : reg d3 .rdi = p := (hm'.regs .rdi _ rfl).trans hr13
   -- The `Pool`'s bytes are `m1`'s.
