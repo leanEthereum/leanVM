@@ -95,7 +95,8 @@ variable [Kraken.Labels]
 /-- The radix-8 closure's entry, with `S` bytes of stack: as `QuadPre`, with layers `layer` to
 `layer + 2` (`radix8` reads rows `N - layer - 2` and `N - layer - 3` of the table's evaluations,
 and calls `twiddle` for each of the three layers) and the shuffle table `.LCPI635_0`; the block, of
-eight slabs of `eighth` rows of `n` words, in the buffer. -/
+eight slabs of `eighth` rows of `n` words, in the buffer; the source, when there is one, a slice
+that does not wrap (the code tests its block's pointer for zero, not only `src`'s). -/
 def OctPre (S : Nat) (a : OctArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
   reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
@@ -112,7 +113,7 @@ def OctPre (S : Nat) (a : OctArgs) (m : MachineData) : Prop :=
   Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
   (match a.src with
     | none => True
-    | some (p, len) => p ≠ 0 ∧ len = a.bufLen ∧
+    | some (p, len) => p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
         Mapped m.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
         OffStackL m S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
         Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be))

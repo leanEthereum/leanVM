@@ -59,7 +59,7 @@ theorem evW_eq [Host] {S : Nat} {a : OctArgs} {m0 : MachineData} (h : OctPre S a
     rw [wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have ho : o < (nttEvals a.N).length := (List.getElem?_eq_some_iff.mp hx).1
   unfold evW
-  rw [hev, Lone.wordOf_byteOf (v := x.lane.toBitVec) fun t ht => ?_, BitVec.ofNat_toNat,
+  rw [hev, wordOf_byteOf (v := x.lane.toBitVec) fun t ht => ?_, BitVec.ofNat_toNat,
     BitVec.setWidth_eq]
   rw [addr_add, BytesAt.get? hby (by rw [length_flatMap_toBytes]; omega),
     flatMap_getElem?_uniform K.toBytes K.toBytes_length _ ht, hx, Option.bind_some,

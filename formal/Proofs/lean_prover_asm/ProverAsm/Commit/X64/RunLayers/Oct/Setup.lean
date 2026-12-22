@@ -33,6 +33,7 @@ sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S
 sym_walk w136 := run code (jumpTable code) cuts c136.i c136.S
 sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
 sym_walk w163 := run code (jumpTable code) cuts c163.i c163.S
+sym_walk w182 := run code (jumpTable code) cuts c182.i c182.S
 
 /-! ## The edges -/
 
@@ -71,6 +72,23 @@ theorem e136_162 : edgeOkF 18 [] c136 c162 14 w136.S10 [] = true := by heavy_dec
 theorem e168_181 : edgeOkF 18 [] c168 c181 14 w168.S8 [] = true := by heavy_decide
 theorem e168_162 : edgeOkF 18 [] c168 c162 14 w168.S9 [] = true := by heavy_decide
 theorem e163_182 : edgeOkF 18 [] c163 c182 14 w163.S0 [] = true := by heavy_decide
+
+/-- The edge into the loop's head: group `0`, its rows, the counters. -/
+def σ302 : List (Nat × Sym) :=
+  [(57, .lit 0), (58, cntS), (59, .var 46), (60, plusSlabs blkS 0), (61, plusSlabs blkS 1),
+    (62, plusSlabs blkS 2), (63, plusSlabs blkS 3), (64, plusSlabs blkS 4), (65, plusSlabs blkS 5),
+    (66, plusSlabs blkS 6), (67, plusSlabs blkS 7), (68, cntS), (69, cntS), (70, cntS), (71, cntS),
+    (72, cntS), (73, cntS), (74, cntS), (75, cntS)]
+
+theorem e182_2940n : edgeOkF 18 [] c182 c2940 14 w182.S0 [(4, 0, 1384)] = true := by heavy_decide
+theorem e182_302n : edgeOkF 18 σ302 c182 c302 14 w182.S1 [(4, 0, 1384)] = true := by heavy_decide
+theorem e182_302s : edgeOkF 18 σ302 c182 c302 14 w182.S2 [(4, 0, 1384)] = true := by heavy_decide
+theorem e182_2940s : edgeOkF 18 [] c182 c2940 14 w182.S3 [(4, 0, 1384)] = true := by heavy_decide
+theorem c182_302 : (c182.dirty ++ [(4, 0, 1384)]).all (covered σ302 [] c182 c302) = true := by decide
+theorem c182_2940 : (c182.dirty ++ [(4, 0, 1384)]).all (covered [] [] c182 c2940) = true := by decide
+/-- The source's rows the loop's head finds in the frame, written by `c182`'s leaf with a source. -/
+theorem w182_src : ∀ s, 1 ≤ s → s < 8 → ∀ u < 8,
+    findWrite 4 (832 + 8 * s + u) w182.S2.mem = some (plusSlabs (.var 46) s, u) := by decide
 
 theorem dir135 : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[135]? = some (divDir .W64 .rcx) := by decide
 theorem dir167 : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[167]? = some (divDir .W32 .rcx) := by decide
@@ -133,15 +151,19 @@ theorem P98_of {g g' : Nat → BitVec 64} {d d' : MachineData} (h : P98 S a m0 g
     ⟨(k 41 (by omega)).trans h41, (k 42 (by omega)).trans h42, (k 43 (by omega)).trans h43,
       (k 44 (by omega)).trans h44, (k 45 (by omega)).trans h45⟩⟩
 
-/-- The setup's facts with the ghosts changed only from `53` to `56` and memory changed only where
-`OctBase` allows. -/
-theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 g d)
-    (hg : ∀ x, (x < 53 ∨ 56 < x) → g' x = g x) (hd : OctBase S a m0 d') : PS S a m0 g' d' := by
+/-- The setup's facts with the ghosts below `53` kept and memory changed only where `OctBase`
+allows. -/
+theorem PS.of_low {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 g d)
+    (k : ∀ x, x < 53 → g' x = g x) (hd : OctBase S a m0 d') : PS S a m0 g' d' := by
   obtain ⟨h98, h46, h47, h48, h49, ⟨h50, h51, h52⟩, hpos⟩ := h
-  have k : ∀ x, x < 53 → g' x = g x := fun x hx => hg x (.inl hx)
   exact ⟨P98_of h98 (fun x hx => k x (by omega)) hd, (k 46 (by omega)).trans h46,
     (k 47 (by omega)).trans h47, (k 48 (by omega)).trans h48, (k 49 (by omega)).trans h49,
     ⟨(k 50 (by omega)).trans h50, (k 51 (by omega)).trans h51, (k 52 (by omega)).trans h52⟩, hpos⟩
+
+/-- The setup's facts with the ghosts changed only from `53` to `56`. -/
+theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 g d)
+    (hg : ∀ x, (x < 53 ∨ 56 < x) → g' x = g x) (hd : OctBase S a m0 d') : PS S a m0 g' d' :=
+  h.of_low (fun x hx => hg x (.inl hx)) hd
 
 /-- The closure's numbers: `block_elems = 8 · eighth · num_ntts`, the block in the buffer. -/
 theorem nums (h : OctPre S a m0) :
@@ -557,6 +579,169 @@ theorem c163_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w163 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (after_div h hS rfl hA hm (B := c182) hpc e163_182 (by decide)
     ⟨rfl, rfl, rfl⟩ fun _ _ hP => hP), trivial⟩
+
+
+/-! ## To the loop -/
+
+/-- Row `i` of slab `s` of the block. -/
+def orow (a : OctArgs) (s i : Nat) : BitVec 64 := a.blk + BitVec.ofNat 64 (8 * ((s * a.e + i) * a.n))
+
+/-- Row `i` of slab `s` of the source's block at `p`. -/
+def osrow (a : OctArgs) (p : BitVec 64) (s i : Nat) : BitVec 64 :=
+  p + BitVec.ofNat 64 (8 * (a.start + (s * a.e + i) * a.n))
+
+/-- Group `i`'s rows: the index (`57`), the block's eight rows (`60` to `67`), the source's row `0`
+(`59`) and, with a source, its rows `1` to `7` in the frame. -/
+def GrpG (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (i : Nat) : Prop :=
+  g 57 = BitVec.ofNat 64 i ∧ (∀ s < 8, g (60 + s) = orow a s i) ∧
+    match a.src with
+    | none => g 59 = 0
+    | some (p, _) => g 59 = osrow a p 0 i ∧ ∀ s, 1 ≤ s → s < 8 →
+        wordOf d.dmem (fBase 1384 m0 + BitVec.ofNat 64 (832 + 8 * s)) 8 = (osrow a p s i).toNat
+
+/-- At the loop's head from the setup: group `0` next. -/
+def P302S (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  PS S a m0 g d ∧ 0 < a.e ∧ GrpG a m0 g d 0
+
+/-- At the return's block from the setup: no group. -/
+def P2940S (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  P11 S a m0 g d ∧ a.e = 0
+
+/-- The source's facts, when there is one. -/
+theorem src_some (h : OctPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
+    p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
+      Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
+  rw [hs] at hm
+  exact hm
+
+/-- The source's block is not `0`. -/
+theorem srcB_ne (h : OctPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len))
+    (hen : 0 < a.e * a.n) : srcB a ≠ 0 := by
+  obtain ⟨hp0, hnw, hlen, -⟩ := src_some h hs
+  obtain ⟨hbe, hbl, h8l, -⟩ := nums h
+  unfold NoWrap at hnw
+  have hst : 8 * a.start + 8 ≤ 8 * len := by unfold OctArgs.start; omega
+  have hp' : 0 < p.toNat := by
+    rcases Nat.eq_zero_or_pos p.toNat with h0 | h0
+    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h0)) hp0
+    · exact h0
+  intro h0
+  have := congrArg BitVec.toNat h0
+  rw [srcB, hs] at this
+  simp only [Option.map_some, Option.getD_some] at this
+  rw [toNat_add_ofNat _ _ (by omega)] at this
+  simp at this
+  omega
+
+/-- `x` plus `s` slabs, in words. -/
+theorem eval_plus {E : Env} (hs8 : slab8.eval E = BitVec.ofNat 64 (8 * (a.e * a.n))) (x : Sym) :
+    ∀ s, (plusSlabs x s).eval E = x.eval E + BitVec.ofNat 64 (8 * (s * (a.e * a.n)))
+  | 0 => by simp [plusSlabs]
+  | s + 1 => by
+    show BinOp.apply .add .W64 ((plusSlabs x s).eval E) (slab8.eval E) = _
+    rw [add64, eval_plus hs8 x s, hs8, BitVec.add_assoc, ← BitVec.ofNat_add,
+      show 8 * (s * (a.e * a.n)) + 8 * (a.e * a.n) = 8 * ((s + 1) * (a.e * a.n)) by
+        rw [Nat.add_mul, Nat.one_mul]; omega]
+
+omit [Host] in
+theorem orow_zero (a : OctArgs) (s : Nat) :
+    orow a s 0 = a.blk + BitVec.ofNat 64 (8 * (s * (a.e * a.n))) := by
+  rw [orow, Nat.add_zero, Nat.mul_assoc]
+
+omit [Host] in
+theorem osrow_zero (a : OctArgs) (p : BitVec 64) (s : Nat) :
+    osrow a p s 0 = p + BitVec.ofNat 64 (8 * a.start) + BitVec.ofNat 64 (8 * (s * (a.e * a.n))) := by
+  rw [osrow, Nat.add_zero, Nat.mul_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
+
+/-- The cuts `c182`'s walk reaches. -/
+def After182 (k S : Nat) (a : OctArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c302 (P302S S a m0) g st) ∨
+    (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c2940 (P2940S S a m0) g st)
+
+set_option maxHeartbeats 1000000 in
+/-- **After the second division**: the rows of group `0`, to the loop's head, or with no group to
+the return's block. -/
+theorem c182_step (h : OctPre S a m0) (hS : 1600 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st) :
+    Eventually (step1 Host.exe) (After182 k S a m0) st := by
+  have hP := hA.p
+  obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, ⟨-, -, h43, -, -⟩⟩, h46, h47, h48, h49, -, hen⟩ := hA.p
+  have hR := su_R h (B := c182.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
+  have hew : a.e < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
+  let E := c182.envAt k g st.data
+  have hs8 : slab8.eval E = BitVec.ofNat 64 (8 * (a.e * a.n)) := by
+    show BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g 47) (g 48)) (BitVec.ofNat 64 8) = _
+    rw [mul64, mul64, h47, h48, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, Nat.mul_comm,
+      Nat.mul_comm a.n]
+  have eblk : blkS.eval E = a.blk := by
+    show BinOp.apply .add .W64 (g 49) (BinOp.apply .mul .W64 (g 43) (BitVec.ofNat 64 8)) = a.blk
+    rw [add64, mul64, h49, h43, ← BitVec.ofNat_mul, OctArgs.blk, Nat.mul_comm]
+  have hrows : ∀ s < 8, gOf σ302 E (60 + s) = orow a s 0 := fun s hs => by
+    rw [orow_zero, ← eblk, ← eval_plus hs8]
+    obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨
+      s = 5 ∨ s = 6 ∨ s = 7 := by omega
+    all_goals rfl
+  have hlow : ∀ j < 30, gOf σ302 E j = g j := fun j hj => gOf_below hj (by simp [σ302])
+  have hkeep : ∀ j < 57, gOf σ302 E j = g j := fun j hj => gOf_below hj (by simp [σ302])
+  have he0 : CmpOp.apply .eq .W64 (g 48) (BitVec.ofNat 64 0) = true → a.e = 0 := fun hc => by
+    rw [eq64, h48] at hc
+    exact ofNat_eq_zero hew hc
+  have he1 : CmpOp.apply .eq .W64 (g 48) (BitVec.ofNat 64 0) = false → 0 < a.e := fun hc => by
+    rw [eq64, h48] at hc
+    exact pos_of_ne hc
+  have h0R : (c182.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by rw [hR]; rfl
+  have h4R : (c182.regions g)[4]? = some (fBase 1384 m0, 1384) := by rw [hR]; rfl
+  have hPS : ∀ d', OctBase S a m0 d' → PS S a m0 (gOf σ302 E) d' := fun d' hd =>
+    hP.of_low (fun x hx => hkeep x (by omega)) hd
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w182
+    ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · obtain ⟨c0, -⟩ := hc
+    exact .done _ (.inr (to_su h hS hA h0R h4R hb0 hG hm hpc e182_2940n (by decide) c182_2940 rfl rfl
+      rfl (fun _ _ => rfl) fun hb' => ⟨⟨hb', hG⟩, he0 c0⟩))
+  · -- no source
+    obtain ⟨c0, c1, -⟩ := hc
+    have c1' : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 46) (g 46)) (BitVec.ofNat 64 0) = true := c1
+    rw [eq64, and64, BitVec.and_self, h46] at c1'
+    have hs : a.src = none := by
+      cases hq : a.src with
+      | none => rfl
+      | some q => exact absurd (beq_iff_eq.mp c1') (srcB_ne h hq hen)
+    refine .done _ (.inl (to_su h hS hA h0R h4R hb0 hG hm hpc e182_302n (by decide) c182_302 rfl rfl
+      rfl hlow fun hb' => ⟨hPS _ hb', he1 c0, rfl, hrows, ?_⟩))
+    rw [hs]
+    show g 46 = 0
+    rw [h46, srcB, hs]
+    rfl
+  · -- a source
+    obtain ⟨c0, c1, -⟩ := hc
+    have c0' : (!CmpOp.apply .eq .W64 (g 48) (BitVec.ofNat 64 0)) = true := c0
+    have c1' : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 46) (g 46)) (BitVec.ofNat 64 0) = false := c1
+    rw [eq64, and64, BitVec.and_self, h46] at c1'
+    obtain ⟨p, len, hs⟩ : ∃ p len, a.src = some (p, len) := by
+      cases hq : a.src with
+      | none => rw [srcB, hq] at c1'; simp at c1'
+      | some q => exact ⟨q.1, q.2, rfl⟩
+    have hsB : srcB a = p + BitVec.ofNat 64 (8 * a.start) := by rw [srcB, hs]; rfl
+    have hR4 : (c182.envAt k g st.data).regions[4]? = some (fBase 1384 m0, 1384) := h4R
+    refine .done _ (.inl (to_su h hS hA h0R h4R hb0 hG hm hpc e182_302s (by decide) c182_302 rfl rfl
+      rfl hlow fun hb' => ⟨hPS _ hb', he1 (by simpa using c0'), rfl, hrows, ?_⟩))
+    rw [hs]
+    refine ⟨?_, fun s h1 h8 => ?_⟩
+    · show g 46 = _
+      rw [h46, hsB, osrow, Nat.zero_mul, Nat.zero_add, Nat.zero_mul, Nat.add_zero]
+    · rw [word_write hm hR4 (o := 832 + 8 * s) (by omega) (w182_src s h1 h8), eval_plus hs8,
+        show (Sym.var 46).eval E = g 46 from rfl, h46, hsB, osrow_zero]
+  · obtain ⟨c0, -⟩ := hc
+    have c0' : (!CmpOp.apply .eq .W64 (g 48) (BitVec.ofNat 64 0)) = false := c0
+    exact .done _ (.inr (to_su h hS hA h0R h4R hb0 hG hm hpc e182_2940s (by decide) c182_2940 rfl rfl
+      rfl (fun _ _ => rfl) fun hb' => ⟨⟨hb', hG⟩, he0 (by simpa using c0')⟩))
 
 end
 

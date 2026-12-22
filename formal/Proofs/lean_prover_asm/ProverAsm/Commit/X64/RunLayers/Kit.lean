@@ -233,6 +233,28 @@ theorem wordOf_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
 theorem ofNat_word {v : BitVec 64} {w : Nat} (h : w = v.toNat) : BitVec.ofNat 64 w = v := by
   rw [h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-- A word whose eight bytes are a value's. -/
+theorem wordOf_byteOf {d : DataMem} {p v : BitVec 64}
+    (h : ∀ t < 8, d.get? (p + BitVec.ofNat 64 t) = some (byteOf v t)) : wordOf d p 8 = v.toNat := by
+  have hb : (List.range 8).map (fun i => (d.get? (p + BitVec.ofNat 64 i)).getD 0) =
+      (List.range 8).map fun i => byteOf v (0 + i) :=
+    List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi), Nat.zero_add]; rfl
+  have he := ofBytes_byteOf v 0 8
+  rw [← hb, ofBytes_natCast, ofBytes_range, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+    Nat.mod_eq_of_lt v.isLt] at he
+  exact Int.ofNat_inj.mp he
+
+/-- A word whose bytes a leaf writes as a value's. -/
+theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+    (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
+    {o : Nat} (hn : o + 8 ≤ n) {s : Sym} (hw : ∀ u < 8, findWrite r (o + u) Sy.mem = some (s, u)) :
+    wordOf d'.dmem (b + BitVec.ofNat 64 o) 8 = (s.eval env).toNat := by
+  have hby := hm.bytesAt_write hr (o := o) (n := 8) hn hw
+  exact wordOf_byteOf fun u hu => by
+    have := hby u (by simp; omega)
+    simp only [List.getElem_map, List.getElem_range] at this
+    exact this
+
 
 /-! ## The executor's arithmetic at 64 bits -/
 

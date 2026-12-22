@@ -24,7 +24,6 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
-open ProverAsm.Commit.X64.RunLayers.Lone (word_write)
 open ProverX64V3Clmul.Ntt ProverX64V3Clmul.Ntt.RunLayersClosure3
 
 set_option Elab.async false

@@ -259,6 +259,73 @@ def c181 : Cut2 := suCut 181 [(.rax, .un .trunc .W32 slabS), (.rdx, .lit 0)]
 def c163 : Cut2 := suCut 163 [(.rax, .var 55), (.rdx, .var 56)]
 def c182 : Cut2 := suCut 182 [(.rax, .var 55), (.rdx, .var 56)]
 
+/-! ## The loop over the groups of rows
+
+At the loop head `c302`, group `i` (RCX, ghost `57`) next: its eight rows in the block (ghosts `60`
+to `67`: `184(%rsp)` to `152(%rsp)`, R12, `144(%rsp)`, `136(%rsp)`), the source's row `0` or `0`
+(RBX, `59`; with a source the others at `832(%rsp)` to `880(%rsp)`, which the code writes only
+then, are not the template's), `chunks_exact`'s counters (RDX, `816(%rsp)`, `904(%rsp)` to
+`888(%rsp)`, `1064(%rsp)` to `1040(%rsp)`; ghosts `58`, `68` to `75`, whose checks end in panics),
+the seven twiddles broadcast at `1312(%rsp)` down to `1120(%rsp)`, `t0`, `a`, `c` in R15, R10, R11,
+`d` and `c` at `8(%rsp)` and `16(%rsp)`, `c + e0` at `920(%rsp)`, `8n` at `1072(%rsp)`. -/
+
+/-- A slab's bytes. -/
+def slab8 : Sym := .bin .mul .W64 slabS (.lit 8)
+
+/-- `x` plus `s` slabs. -/
+def plusSlabs (x : Sym) : Nat → Sym
+  | 0 => x
+  | s + 1 => .bin .add .W64 (plusSlabs x s) slab8
+
+/-- The block's first row, as the setup computes it. -/
+def blkS : Sym := .bin .add .W64 (.var 49) (.bin .mul .W64 (.var 43) (.lit 8))
+
+/-- `chunks_exact`'s counter, as the setup computes it. -/
+def cntS : Sym := .bin .sub .W64 slabS (.var 56)
+
+/-- The derived twiddles: `a + d`, `c + e0`, `c + e1`, `c + e0 + e1`. -/
+def adS : Sym := .bin .xor .W64 (.var 50) (.var 31)
+def ce0S : Sym := .bin .xor .W64 (.var 51) (.var 32)
+def ce1S : Sym := .bin .xor .W64 (.var 52) (.var 32)
+def ce01S : Sym := .bin .xor .W64 ce0S (.var 52)
+
+/-- The loop's fixed frame words: `d`, `c`, `8n`, `c + e0`. -/
+def fixW : List Write :=
+  [⟨4, 16, 8, .var 50⟩, ⟨4, 24, 8, .var 32⟩, ⟨4, 1080, 8, .bin .mul .W64 nnS (.lit 8)⟩,
+    ⟨4, 928, 8, ce0S⟩]
+
+/-- The seven twiddles, each broadcast. -/
+def bcW : List Write :=
+  (List.range 4).flatMap fun t =>
+    [⟨4, 1320 + 8 * t, 8, .var 30⟩, ⟨4, 1288 + 8 * t, 8, .var 31⟩, ⟨4, 1224 + 8 * t, 8, adS⟩,
+      ⟨4, 1256 + 8 * t, 8, .var 32⟩, ⟨4, 1192 + 8 * t, 8, ce0S⟩, ⟨4, 1160 + 8 * t, 8, ce1S⟩,
+      ⟨4, 1128 + 8 * t, 8, ce01S⟩]
+
+/-- The group's rows and the counters. -/
+def grpW : List Write :=
+  [⟨4, 192, 8, .var 60⟩, ⟨4, 184, 8, .var 61⟩, ⟨4, 176, 8, .var 62⟩, ⟨4, 168, 8, .var 63⟩,
+    ⟨4, 160, 8, .var 64⟩, ⟨4, 152, 8, .var 66⟩, ⟨4, 144, 8, .var 67⟩,
+    ⟨4, 824, 8, .var 68⟩, ⟨4, 912, 8, .var 69⟩, ⟨4, 904, 8, .var 70⟩, ⟨4, 896, 8, .var 71⟩,
+    ⟨4, 1072, 8, .var 72⟩, ⟨4, 1064, 8, .var 73⟩, ⟨4, 1056, 8, .var 74⟩, ⟨4, 1048, 8, .var 75⟩]
+
+/-- The loop's frame words. -/
+def loopW : List Write :=
+  pushW ++ gotW ++ tabW ++
+    [⟨4, 448, 8, .var 30⟩, ⟨4, 8, 8, .var 31⟩, ⟨4, 32, 8, .var 51⟩, ⟨4, 512, 8, .var 52⟩,
+      ⟨4, 832, 8, eS⟩] ++ fixW ++ bcW ++ grpW
+
+def c302 : Cut2 where
+  i := 302
+  rs := rs14
+  regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rcx, .var 57), (.rdx, .var 58), (.rbx, .var 59),
+    (.r12, .var 65), (.r14, nnS), (.r10, .var 31), (.r11, .var 32), (.r15, .var 30)]
+  words := loopW
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
 /-- The return's block (`.LBB635_346`). -/
 def c2940 : Cut2 where
   i := 2940
@@ -278,7 +345,7 @@ def panics : List Nat := [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 
 
 /-- The cuts the walks stop at. -/
 def cuts : List Nat :=
-  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 2940] ++ panics
+  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 302, 2940] ++ panics
 
 end
 
