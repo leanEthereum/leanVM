@@ -18,7 +18,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt unm_of_kept)
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 ult64 envAt_vars')
 open ProverAsm.Field.Lanes (lw0 lw1 lw2)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
@@ -134,7 +134,7 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
       BitVec.ofNat 64 (wordOf m0.dmem (P.slot c.worker + BitVec.ofNat 64 off) 8) := by
   have hr : (cu.envAt k g d).regions[9]? = some (P.slot c.worker, 32) := by
     show (cu.regions g)[9]? = _; rw [regions_eq hc h17 h5 h18 hb (by decide)]; rfl
-  have hm := (inv_slots hpre.2.2.2.2.2.2.1).2 _ hpre.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hm := (inv_slots hpre.2.2.2.2.2.2.1).2 _ hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine load_word hr (WordAt.of_agree ⟨fun j hj => ?_, rfl⟩ fun j hj => ?_)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm.2 _ (by omega)
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hd _ (by omega)

@@ -18,7 +18,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt unm_of_kept)
 open ProverAsm.Whir.X64.FoldRows (usize_leaf eAt_of_limbs E_toBytes_length EAt)
 open ProverAsm.Field.Lanes (lw0 lw1 lw2)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
@@ -126,7 +126,7 @@ theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
   have h18 := base18 hA hc
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlt := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hnw9 := slot_noWrap (inv_slots hpre.2.2.2.2.2.2.1).1 hwk
   set E0 := ex.envAt k g st.data with hE0
   have hb9 : E0.regions[9]? = some (P.slot c.worker, 32) := by
@@ -181,11 +181,11 @@ theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
         rw [regions_eq hc h17 h5 h18 hb (by decide)] at hbq
         simp only [regs0, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
         obtain ⟨rfl, rfl⟩ := hbq
-        rw [rsp_sub (by omega)] at h1 h2
+        rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
         refine .inl ?_
         unfold scratch
         simp only at h1 h2
-        rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+        rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
         omega
       all_goals
         change (ex.regions g)[9]? = some (b, sz) at hbq

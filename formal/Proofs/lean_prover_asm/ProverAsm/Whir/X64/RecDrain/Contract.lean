@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Whir.Layout
 public import ProverAsm.Whir.X64.FoldRows.Contract
 public import Bridge.Elf.X64.Spec.Got
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
 # `recursive_prover_with_prepared_basis`'s pool job, a local contract
@@ -15,19 +16,9 @@ rows. Its dispatch publishes the `drain_into_slots` closure; the closure's `call
 `WORKER_ID` (`__tls_get_addr`), takes the worker's `Option<F192>` and folds the claim's chunk sums
 into it (`slotSum`).
 
-This file states the trampoline's contract in the shape of `prover-fv/a`'s `JobSpec`
-(`Bridge/ProverAsm/Statement/Runtime/Pool.lean` there: `ClaimPre` with RSP's alignment, `ClaimPost`
-and `RtStep` over `RtFrame`), which this branch's runtime statement predates. The copies below
-(`ClaimPreA`, `RtMemA`, `NewLiveA`, `RtFrameA`, `ClaimPostA`, `InScratchA`, `ScratchAtA`, `TlsScratchA`, `OffRtA`,
-`RtStepA`, `JobSpecA`, `TlsGetAddrSpecA`) are that branch's text over this branch's `RtAt`
-(`rt.Inv`, `LiveApart`) and without the GOT clauses (the trampoline calls no GOT slot);
-`TlsScratchA` is `prover-fv/a`'s `TlsScratch`, whose last clause (no byte of a `SCRATCH` cell is the
-runtime's) this branch's lacks; `ScratchAtA` is `b-int`'s `ScratchAt` (46d500c929: the whole cell
-mapped); `PltJmpA` is `b-pltstub`'s `PltJmp` (9fc18c8faf); `TlsGotA` is the part of
-`prover-fv/a`'s precondition (`GotSlots` in `RtAt`, `GotApart` in `OffRt`) that the call to
-`__tls_get_addr@PLT` needs: its GOT slot holds it, off the runtime's memory and the stack; `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
-with `prover-fv/a` they go and the proof states `JobSpec`. The job's own definitions
-(`RecDrainInv`, `recDrainEff`, …) stay.
+The trampoline's contract is the runtime statement's `JobSpec` (`Bridge/ProverAsm/Statement/Runtime/Pool.lean`)
+over the job's own definitions (`RecDrainInv`, `recDrainEff`, …); the job keeps no heap block
+(`H = fun _ ↦ []`).
 -/
 
 namespace ProverAsm.Whir.X64.RecDrain
@@ -35,110 +26,6 @@ namespace ProverAsm.Whir.X64.RecDrain
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Whir
 
 @[expose] public section
-
-/-! ## `prover-fv/a`'s trampoline contract, copied -/
-
-/-- `prover-fv/a`'s `ClaimPre`: as this branch's, with RSP `8` modulo `16`. -/
-def ClaimPreA (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
-    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (c : Claim) (m : MachineData) : Prop :=
-  reg m .rdi = job.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧
-    StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ p, scratchRet m S p → ¬ J p) ∧
-    WordAt m.dmem cell 8 c.worker ∧ Inv m.dmem ∧ Ready c m.dmem ∧ m.df = false
-
-/-- The runtime's state in memory: its invariant, its live blocks apart (`prover-fv/a`'s `RtAt`
-without `GotSlots`). -/
-def RtAtA (rt : Runtime) (σ : RtState) (d : DataMem) : Prop := rt.Inv σ d ∧ LiveApart σ
-
-/-- `prover-fv/a`'s `RtMem`. -/
-def RtMemA (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) :
-    Prop :=
-  σ.own p ∨ (d.get? p).isNone ∨ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
-
-/-- `prover-fv/a`'s `NewLive`. -/
-def NewLiveA (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat) (p : BitVec 64) :
-    Prop :=
-  ∃ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) ∧
-    (∀ i < T, b ≠ lineBlock (lines' i)) ∧ InRange b.1 b.2 p
-
-/-- `prover-fv/a`'s `RtFrame`. -/
-def RtFrameA (S : Nat) (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
-    (m : MachineData) (p : BitVec 64) : Prop :=
-  scratch m S p ∨ (RtMemA σ T lines m.dmem p ∧ ¬ NewLiveA σ σ' T lines lines' p)
-
-/-- `prover-fv/a`'s `ClaimPost`. -/
-def ClaimPostA (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat) (c : Claim)
-    (m m' : MachineData) : Prop :=
-  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (RtFrameA S σ σ' T lines lines' m)) ∧
-    Saved m m' ∧ m'.df = false
-
-/-- `prover-fv/a`'s `InScratch`: `p` is in the scratch at `cell` with the lines `line`. -/
-def InScratchA (cell : BitVec 64) (line : BitVec 64 × Nat) (p : BitVec 64) : Prop :=
-  InRange cell scratchCellBytes p ∨ InRange (lineBlock line).1 (lineBlock line).2 p
-
-/-- `b-int`'s `ScratchAt`: as this branch's, and the cell's `scratchCellBytes` bytes data memory. -/
-def ScratchAtA (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
-  ScratchAt d cell line ∧ Mapped d cell scratchCellBytes
-
-/-- `prover-fv/a`'s `TlsScratch` over `ScratchAtA`: as this branch's, and no byte of a `SCRATCH`
-cell is the runtime's. -/
-def TlsScratchA (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
-  ∀ i < T, ScratchAtA d (scratchCell (tbs i) off) (lines i) ∧
-    (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
-    (∀ j < T, i ≠ j → ∀ p, InScratchA (scratchCell (tbs i) off) (lines i) p →
-      ¬ InScratchA (scratchCell (tbs j) off) (lines j) p) ∧
-    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p
-
-/-- `prover-fv/a`'s `OffRt` without `GotApart`. -/
-def OffRtA (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
-  ¬ σ.own p ∧ ∀ i < T, ¬ InScratchA (scratchCell (tbs i) off) (lines i) p
-
-/-- `prover-fv/a`'s `RtStep` over `RtAtA`. -/
-def RtStepA (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
-    (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat)
-    (m m' : MachineData) : Prop :=
-  RtAtA rt σ' m'.dmem ∧ TlsScratchA σ' T tbs off lines' m'.dmem ∧
-    (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-      RtMemA σ T lines m.dmem p) ∧
-    (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
-      ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
-
-/-- `__tls_get_addr`'s GOT slot holds its address and is neither the runtime's nor on the stack
-(`prover-fv/a`'s `GotSlots` and `GotApart`, for this slot). -/
-def TlsGotA [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
-  WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat ∧
-    ∀ i < 8, ¬ σ.own (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) ∧
-      ¬ scratchRet m S (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i)
-
-/-- `b-pltstub`'s `PltJmp`: `l@PLT` jumps through `l`'s GOT slot, from a state whose slot holds
-`l`'s address, to `l` in the same state. -/
-def PltJmpA [Host] (l : Label) : Prop :=
-  ∀ m : MachineData, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat →
-    Eventually (step1 Host.exe) (fun st ↦ st = ⟨m, Kraken.label! l⟩)
-      ⟨m, Kraken.label! (l ++ "@PLT")⟩
-
-/-- **`prover-fv/a`'s `JobSpec`**, over the copies above. -/
-def JobSpecA [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
-    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
-    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
-    (fun m ↦ ClaimPreA S job cell Inv J Ready c m ∧ RtAtA rt σ m.dmem ∧
-      TlsScratchA σ T tbs off lines m.dmem ∧
-      (∀ p, J p ∨ scratchRet m S p → OffRtA σ T tbs off lines p) ∧ TlsGotA σ S m)
-    (fun m m' ↦ ∃ σ' lines', ClaimPostA S eff Same σ σ' T lines lines' c m m' ∧
-      RtStepA rt T tbs off σ lines σ' lines' m m')
-
-/-- `b-int`'s `TlsGetAddrSpec` (`Runtime/Libc.lean` there, 93fba5fda6: the live blocks kept as they
-were), over this branch's `RtPre`/`RtPost`. -/
-def TlsGetAddrSpecA [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, Spec (Kraken.label! "__tls_get_addr")
-    (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
 
 /-! ## The job -/
 
@@ -255,12 +142,13 @@ def recDrainJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
 
 /-- **The trampoline's contract**, on a pool of `T` threads, `WORKER_ID` at `cell` (the dispatcher's
 block of thread-local storage `tb` plus `WORKER_ID`'s `@DTPOFF`), claims not allocating
-(`Same` is equality). -/
+(`Same` is equality), keeping no heap block. -/
 def RecDrainSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell data vt v rc mc pv ev base pp ep : BitVec 64) (p eq : List E) : Prop :=
-  JobSpecA rt S T tbs off (recDrainJob data vt p.length) cell
+  JobSpec rt S T tbs off (recDrainJob data vt p.length) cell
     (RecDrainInv T data v rc mc pv ev cell base pp ep p eq)
     (RecDrainJ T data v rc mc pv ev cell base pp ep p eq) (fun _ _ ↦ True) (recDrainEff base p eq) Eq
+    (fun _ ↦ [])
 
 end
 

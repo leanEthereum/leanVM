@@ -15,7 +15,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt unm_of_kept)
 
 set_option Elab.async false
 
@@ -40,7 +40,7 @@ theorem row_mine (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} {xs : List E}
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     refine mine_of hpre (hJ _ (by omega)) ?_
     rw [hes.2 (24 * i + j) (by rw [ProverAsm.Whir.X64.FoldRows.flatMap_toBytes_length]; omega)]; rfl
-  · refine slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2 ?_
+  · refine slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 ?_
     unfold Apart at hap ⊢
     omega
 

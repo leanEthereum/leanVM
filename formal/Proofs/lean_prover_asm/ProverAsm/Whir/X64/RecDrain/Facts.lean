@@ -7,7 +7,7 @@ public import ProverAsm.Runtime.Bytes
 /-!
 # The trampoline: its entry state and its memory
 
-`Pre` is what the trampoline's contract gives on a claim (`JobSpecA`'s precondition, with
+`Pre` is what the trampoline's contract gives on a claim (`JobSpec`'s precondition, with
 `ClaimOf`), over the job's parameters `Prm`. The function's outer memory `Out` is the runtime's
 memory at the entry and the stack below the frame. A byte the function reads (`Mine`: the
 environment's words, `WORKER_ID`, the table, the slot, the rows) is data memory at the entry, not
@@ -19,7 +19,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 
 set_option Elab.async false
 
@@ -87,7 +87,7 @@ theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d 
     congr 1
     apply UInt8.toNat_inj.mp
     rw [UInt8.toNat_ofNat', ← hd]
-  have := ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes (d := d) (a := a) (x := BitVec.ofNat 64 v)
+  have := ProverAsm.Bus.X64.usizeAt_of_bytes (d := d) (a := a) (x := BitVec.ofNat 64 v)
     fun i hi => by
       rw [hb i hi]
       congr 1
@@ -153,14 +153,16 @@ abbrev tlsA [Kraken.Labels] : BitVec 64 := (Kraken.label! tlsIdxLabel).toBitVec
 /-- The table's address. -/
 abbrev tabA [Kraken.Labels] : BitVec 64 := (Kraken.label! tabLabel).toBitVec
 
-/-- **The entry state of claim `c`**, from the runtime at `σ0`: `JobSpecA`'s precondition and
-`ClaimOf`. -/
+/-- **The entry state of claim `c`**, from the runtime at `σ0`: `JobSpec`'s precondition and
+`ClaimOf`; no byte of the job's or of the stack is a GOT slot's (`OffRt`'s `GotApart`). -/
 def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (P : Prm) (c : Claim) (σ0 : RtState) (m : MachineData) :
     Prop :=
   reg m .rdi = P.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧ StackOk m S ∧
     (∀ q, scratchRet m S q → ¬ P.J q) ∧ WordAt m.dmem P.cell 8 c.worker ∧ P.Inv m.dmem ∧
-    m.df = false ∧ rt.Inv σ0 m.dmem ∧ LiveApart σ0 ∧ (∀ q, P.J q ∨ scratchRet m S q → ¬ σ0.own q) ∧
-    c.start < c.stop ∧ c.stop ≤ P.tasks ∧ c.worker < P.T
+    m.df = false ∧ rt.Inv σ0 m.dmem ∧ (LiveApart σ0 m.dmem ∧ GotSlots σ0 m.dmem) ∧
+    (∀ q, P.J q ∨ scratchRet m S q → ¬ σ0.own q) ∧
+    c.start < c.stop ∧ c.stop ≤ P.tasks ∧ c.worker < P.T ∧
+    ∀ q, P.J q ∨ scratchRet m S q → GotApart q 1
 
 /-! ## Memory -/
 
@@ -183,11 +185,27 @@ theorem stack_facts (hpre : Pre rt S P c σ0 m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.2.2.2.1.1, hpre.2.2.2.1.2.1⟩
 
+/-- No byte of the job's or of the stack is a GOT slot's. -/
+theorem got_apart (hpre : Pre rt S P c σ0 m0) {q : BitVec 64} (h : P.J q ∨ scratchRet m0 S q)
+    {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : q ≠ gotAddr l + BitVec.ofNat 64 i :=
+  fun he => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2 q h l hl i hi (by
+    rw [← he]; show (q - q).toNat < 1; simp)
+
+/-- **`__tls_get_addr`'s GOT slot** holds its address and is neither the runtime's nor on the
+stack. -/
+theorem tls_got (hpre : Pre rt S P c σ0 m0) :
+    WordAt m0.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat ∧
+      ∀ i < 8, ¬ σ0.own (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet m0 S (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) := by
+  have hl : ("__tls_get_addr" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
+  obtain ⟨hw, -, ho⟩ := hpre.2.2.2.2.2.2.2.2.2.1.2.1 _ hl
+  exact ⟨hw, fun i hi => ⟨ho i hi, fun hs => got_apart hpre (.inr hs) hl hi rfl⟩⟩
+
 /-- The stack's bytes are data memory at the entry and not the runtime's. -/
 theorem stack_ok (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) hS0
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) hS0
   refine ⟨?_, hpre.2.2.2.2.2.2.2.2.2.2.1 a (.inr h)⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
@@ -201,7 +219,7 @@ theorem frame_stack (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 /-- A frame byte: data memory at the entry, not the runtime's, not outer memory. -/
@@ -211,7 +229,7 @@ theorem frame_ok (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hm, ho⟩ := stack_ok hpre (frame_stack hpre hS h1 h2)
   refine ⟨hm, ho, fun h => h.elim ho fun h => ?_⟩
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
@@ -220,7 +238,7 @@ theorem out_cases (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratchRet
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- The outer memory is the runtime's or the scratch stack. -/
@@ -229,7 +247,7 @@ theorem out_scratch (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S 
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
   unfold scratch
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at h ⊢
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
 /-- A byte the function reads is not outer memory. -/

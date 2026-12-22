@@ -20,7 +20,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt)
+open ProverAsm.Bus.X64 (RtAt)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
 set_option Elab.async false
@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 /-- At `pre`: the runtime at the entry, the bases placed. -/
-def PP (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
+def PP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ Bases P c g
 
@@ -63,7 +63,7 @@ theorem entry_regs0 (hpre : Pre rt S P c σ0 m0) {d : MachineData} {i : Nat} (hi
 theorem entry_wf (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlo := rsp_sub (x := rspOf m0) (n := 112) (by omega)
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   refine ⟨fun r b n hb => ?_, fun r b n hb => ?_, fun r r' b b' n n' hro hne hb hb' => ?_⟩
   · have hr : r < 3 := by have := regions_lt (B := entry.toCut) hb; simpa [entry, Cut2.entry, Cut.entry, labs] using this
     rw [entry_regs0 hpre hr] at hb
@@ -78,7 +78,7 @@ theorem entry_wf (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
       rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 + i) =
         rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i by
           apply BitVec.eq_of_toNat_eq
-          rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+          rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
             toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
           omega] at this
     · exact fun i hi => (h i hi).1
@@ -126,7 +126,7 @@ theorem entry_at (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
     obtain ⟨hS0, hS1⟩ := stack_facts hpre
     rcases regs0_cases hpre (by omega) hr' with ⟨-, rfl, rfl⟩ | ⟨-, -, hm⟩
     · have hfr : (rspOf m0 - BitVec.ofNat 64 112 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 112 + i := by
-        rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
+        rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
       exact (frame_ok hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)).2.2
     · exact (hm i hi).not_out hpre
 
@@ -155,7 +155,7 @@ theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → Bit
   simp only [Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
   dsimp only at h1 h2
-  rw [rsp_sub (by omega)] at h1 h2
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
   omega
 
 /-- **From the entry to `pre`.** -/

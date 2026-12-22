@@ -16,7 +16,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (RtAt)
+open ProverAsm.Bus.X64 (RtAt)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
 set_option Elab.async false
@@ -61,10 +61,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr T : Nat} {tbs : Nat → BitVec 64
   {cell data vt v rc mc pv ev base pp ep tb : BitVec 64} {p eq : List E}
 
 /-- **The trampoline `recDrainLabel` meets its contract**, with `__tls_get_addr`'s for `Sr` bytes of
-stack, reached through its procedure linkage table entry (`PltJmpA`), and `Sr + 112` bytes for the trampoline, `WORKER_ID` at `tb` plus its `@DTPOFF`. -/
+stack, reached through its procedure linkage table entry (`PltJmp`), and `Sr + 112` bytes for the trampoline, `WORKER_ID` at `tb` plus its `@DTPOFF`. -/
 theorem recDrainSpec (hp : Placed code k)
-    (hplt : PltJmpA "__tls_get_addr")
-    (htls : TlsGetAddrSpecA rt Sr tb) (hcell : cell = tb + dtpA) (hSr : Sr + 112 ≤ S) :
+    (hplt : PltJmp "__tls_get_addr")
+    (htls : TlsGetAddrSpec rt Sr tb) (hcell : cell = tb + dtpA) (hSr : Sr + 112 ≤ S) :
     RecDrainSpec rt S T tbs off cell data vt v rc mc pv ev base pp ep p eq := by
   intro c hcl σ lines m hm
   obtain ⟨hcp, hrta, hts, hoffr, hgot⟩ := hm
@@ -77,7 +77,7 @@ theorem recDrainSpec (hp : Placed code k)
   show Eventually (step1 Host.exe) _ ({ data := m, pc := Kraken.label! recDrainLabel } : MachineState)
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (pre_step hp hplt htls hgot hcell hSr hpre hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (pre_step hp hplt htls hcell hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (post_step hp hpre hS hA) fun st h => ?_
   rcases h with h | ⟨g, hA⟩
   · exact .done _ (.inr h)

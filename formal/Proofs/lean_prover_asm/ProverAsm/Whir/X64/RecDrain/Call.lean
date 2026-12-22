@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPrepared
 # The trampoline: `__tls_get_addr`
 
 `__tls_get_addr` (through its PLT entry) for `WORKER_ID`'s module (`pre_step`, by `At2.call` and
-`TlsGetAddrSpecA`): its result plus `WORKER_ID`'s `@DTPOFF` is `cell`, `WORKER_ID` of the running
+`TlsGetAddrSpec`): its result plus `WORKER_ID`'s `@DTPOFF` is `cell`, `WORKER_ID` of the running
 thread. The runtime's state after it (`σ1`) keeps the live blocks.
 -/
 
@@ -20,7 +20,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt unm_of_kept)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
 set_option Elab.async false
@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wPre := run code (jumpTable code) cuts pre.i pre.S
 
 /-- After `__tls_get_addr`: the runtime at some `σ1` with the entry's live blocks. -/
-def PC (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
+def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
 
@@ -49,13 +49,13 @@ theorem callee_stack (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : Ma
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 104 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h112 := rsp_sub (x := rspOf m0) (n := 112) (by omega)
+  have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 112 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 112 - Sr :=
-    by rw [rsp_sub (by omega), h112]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h112]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 /-- A callee's scratch stack: the function's outer memory, below the frame. -/
@@ -63,20 +63,20 @@ theorem callee_out (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : Mach
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - 112 ∧ scratchRet m0 S a ∧ scratch m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h112 := rsp_sub (x := rspOf m0) (n := 112) (by omega)
+  have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 112 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 112 - Sr :=
-    by rw [rsp_sub (by omega), h112]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h112]
   rw [inRange_iff (by omega), h3] at ha
   refine ⟨.inr ?_, by omega, ?_, ?_⟩
-  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   · unfold scratchRet
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   · unfold scratch
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
 
 /-- **A callee's runtime precondition**, entered 112 bytes below the entry's RSP. -/
@@ -84,15 +84,15 @@ theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : R
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h112 := rsp_sub (x := rspOf m0) (n := 112) (by omega)
+  have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   refine ⟨⟨by rw [hd, h112]; omega, by rw [hd, h112]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
     fun a ha ho => ?_⟩
   · have := hk _ (hpre.2.2.2.1.2.2 (S - 112 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
-      rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
-        toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h112]; omega), rsp_sub (by omega), h112]
+      rw [hd, toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
+        toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h112]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h112]
       omega
     rwa [he] at this
   · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
@@ -105,8 +105,8 @@ theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : R
 
 /-- `__tls_get_addr`'s contract at its procedure linkage table entry (`b-skipct`'s
 `TlsGetAddrSpec.plt`), its GOT slot holding it. -/
-theorem TlsGetAddrSpecA.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpecA rt Sr tb)
-    (hplt : PltJmpA "__tls_get_addr") (σ : RtState) :
+theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
     Spec (Kraken.label! "__tls_get_addr@PLT")
       (fun m ↦ (RtPre rt Sr σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
         m.df = false) ∧
@@ -119,8 +119,8 @@ theorem TlsGetAddrSpecA.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpecA 
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 and15_toNat) in
 /-- **`__tls_get_addr`**: `WORKER_ID` at its result plus `@DTPOFF`, the worker's slot. -/
 theorem pre_step (hp : Placed code k)
-    (hplt : PltJmpA "__tls_get_addr") {tb : BitVec 64}
-    (htls : TlsGetAddrSpecA rt Sr tb) (hgot : TlsGotA σ0 S m0) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
+    (hplt : PltJmp "__tls_get_addr") {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt Sr tb) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
     (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -137,7 +137,7 @@ theorem pre_step (hp : Placed code k)
   set E0 := pre.envAt k g st.data with hE0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have h112 := rsp_sub (x := rspOf m0) (n := 112) (by omega)
+  have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 112 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
     show E0.base 0 + BitVec.ofInt 64 0 = _
@@ -169,11 +169,12 @@ theorem pre_step (hp : Placed code k)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     refine mine_of hpre (.inr (.inl (inRange_self (by decide) (by omega)))) (htM _ (by omega))
   -- `__tls_get_addr`'s GOT slot, as at the entry
+  have hgot := tls_got hpre
   have hgw : WordAt st1.data.dmem (gotAddr "__tls_get_addr") 8
       (Kraken.label! "__tls_get_addr").toBitVec.toNat :=
     WordAt.of_agree hgot.1 fun j hj => hkm1 _
       ⟨hgot.1.1 j hj, (hgot.2 j hj).1, (hgot.2 j hj).2⟩
-  refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpecA.plt htls hplt σ0)
+  refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt σ0)
       ⟨⟨hPc, by rw [hrdi]; exact htM.of_kept hk0, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩,
         hgw⟩ rfl
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
@@ -210,7 +211,7 @@ theorem pre_step (hp : Placed code k)
       rw [regions_eq (by decide +kernel) e17 e5 e18 hb' hi, h])
   obtain ⟨-, -, hv0, hv8, -⟩ := hpre.2.2.2.2.2.2.1
   obtain ⟨hnwB, -⟩ := inv_slots hpre.2.2.2.2.2.2.1
-  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
