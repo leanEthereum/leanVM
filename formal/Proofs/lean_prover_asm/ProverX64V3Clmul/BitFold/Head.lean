@@ -68,7 +68,7 @@ theorem gotSyms_sub {l : Label} (hl : l ∈ gotSyms) : l ∈ runtimeSyms := by
 
 end
 
-section
+public section
 
 variable [Host] {k : Nat} {c : Call}
 
