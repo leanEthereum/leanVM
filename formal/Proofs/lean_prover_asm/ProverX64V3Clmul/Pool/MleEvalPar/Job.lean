@@ -1,14 +1,16 @@
 module
 
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
+public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # The trampoline's contract (x86-64)
 
-`mle_jobSpec`: `mle_eval_par`'s trampoline meets `JobSpec` for the job's effect `mleEff`, from the row
-evaluation's contract `EvalSpec`. A claim's run: the entry and `__tls_get_addr` (`entry_run`), the
-first row (`head_pre`, `head_set` or `head_clear`), the loop (`loop_run`), the epilogue (`epi_run`).
+`mle_jobSpec`: `mle_eval_par`'s trampoline meets `JobSpec` for the job's effect `mleEff`, with the
+row evaluation placed in the program, which meets its contract `EvalSpec` (`Eval.eval_spec`). A
+claim's run: the entry and `__tls_get_addr` (`entry_run`), the first row (`head_pre`, `head_set` or
+`head_clear`), the loop (`loop_run`), the epilogue (`epi_run`).
 Memory outside the slot is as at the claim's start but for the scratch stack and what
 `__tls_get_addr` changed (the runtime's memory, what was unmapped); `__tls_get_addr` keeps the live
 blocks, so no block is new (`NewLive`), and the workers' scratches are untouched.
@@ -25,16 +27,19 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 /-- **The trampoline's contract** (`mle_eval_par`'s `drain_into_slots` closure): under
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
-its label, and the row evaluation's contract with `S'` bytes of stack, `S' + 152 ≤ S`. -/
+its label, and the row evaluation placed at `kE`, with `S'` bytes of stack, `24 ≤ S'` and
+`S' + 152 ≤ S`. -/
 theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
     (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
-    (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S)
-    (hev : EvalSpec S') (hTT : T = y.T) :
+    (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
+    (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
+    (hTT : T = y.T) :
     JobSpec rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
       (mleEff (mleEv y) y) Eq := by
   subst hTT
+  have hev : EvalSpec S' := Eval.eval_spec hpE hS'
   rintro c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, hrt, hts, hoff⟩
   have hx : Ctx S S' y cell σ m c :=
     ⟨hS, hst, hal, hinv, hc, hcw, hcellNW, hcell, hJ, fun p hp ↦ (hoff p (.inl hp)).1, hrsi, hrdx, hdf⟩
