@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Contract
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverX64V3Clmul.Mle.EqTabSer.Proof
 
 /-!
 # The dispatch's shared memory across a change of memory
@@ -36,6 +38,40 @@ theorem Disp.shared_congr {X : Disp} {lines : Nat → BitVec 64 × Nat} {d d' : 
   unfold Disp.Shared
   rw [Disp.W_congr h q]
 
+/-- `Fixed` reads only the workers' array. -/
+theorem Disp.fixed_congr {X : Disp} {d d' : DataMem}
+    (h : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q)
+    (q : BitVec 64) : X.Fixed d' q ↔ X.Fixed d q := by
+  unfold Disp.Fixed
+  by_cases hT : 2 ≤ X.T
+  · rw [poolMem_congr (h hT) q]
+  · simp only [hT, false_and, false_or]
+
+/-- The shared bytes are the fixed ones and the scratches' lines. -/
+theorem Disp.shared_iff {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} :
+    X.Shared lines d q ↔ X.Fixed d q ∨
+      ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := by
+  unfold Disp.Shared Disp.W Disp.Fixed
+  constructor
+  · rintro ((h | h | h) | h | h | h | h | h)
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inr h
+    · exact .inl (.inr (.inr (.inl h)))
+    · exact .inl (.inr (.inr (.inr (.inl h))))
+    · exact .inl (.inr (.inr (.inr (.inr (.inl h)))))
+    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+    · exact .inl (.inr (.inr (.inr (.inr (.inr (.inr h))))))
+  · rintro ((h | h | h | h | h | h | h) | h)
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr (.inl h))))
+    · exact .inr (.inr (.inr (.inr (.inr h))))
+    · exact .inl (.inr (.inr h))
+
 /-- The workers' array, with two threads, is shared. -/
 theorem Disp.shared_of_array {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (hT : 2 ≤ X.T) {q : BitVec 64} (h : InRange X.wp (workerBytes * X.T) q) : X.Shared lines d q :=
@@ -60,7 +96,7 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
       (inRange_add (a := X.it) (n := 1) (i := 0) (by decide) (by decide) |> fun h ↦ by rwa [BitVec.add_zero] at h))))),
     fun hT ↦ (h.pool hT).of_agree (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl (.inl ⟨hT, h⟩))
       fun h ↦ hpb q (.inl h))) fun q hq ↦ hown q (.inl (.inl ⟨hT, hq⟩)),
-    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_⟩
+    fun i hi ↦ ?_, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_⟩
   · obtain ⟨hs, hl, hd, hc⟩ := h.tls i hi
     have hcell : ∀ q, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q → X.Shared lines d q :=
       fun q hq ↦ .inr (.inr (.inr (.inl ⟨i, hi, hq⟩)))
@@ -95,7 +131,101 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
     exact hk q (h.mapped q hq)
   · rw [hw] at hq
     exact h.apart q hq
+  · intro i hi q hq hf
+    exact h.linesApart i hi q hq ((Disp.fixed_congr harr q).mp hf)
   · exact h.constCell
+
+/-- A byte of a run apart from the GOT is apart from it. -/
+theorem gotApart_byte {a : BitVec 64} {n j : Nat} (h : GotApart a n) (hnw : NoWrap a n)
+    (hj : j < n) : GotApart (a + BitVec.ofNat 64 j) 1 := fun l hl i hi hin ↦
+  h l hl i hi (by rw [eq_of_inRange_one hin]; exact EqTabSer.inRange_add hnw hj)
+
+omit [Kraken.Labels] in
+theorem inRange_self (x : BitVec 64) : InRange x 1 x := by
+  unfold InRange
+  simp
+
+/-- **The dispatch's shared memory after a step of the runtime** that may regrow the scratches'
+lines: memory kept mapped and the fixed shared bytes kept, the runtime at `σ'` owning none of
+them, the scratches in place with lines `lines'` made of the memory the runtime could change
+(`RtMem`), live and apart from the runtime's memory and its GOT slots. -/
+theorem DispAt.of_step {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
+    {d d' : DataMem} (h : DispAt X σ lines d) (hk : Kept d d')
+    (hag : ∀ q, X.Fixed d q → d'.get? q = d.get? q)
+    (hown : ∀ q, X.Fixed d q → ¬ σ'.own q)
+    (htls : TlsScratch σ' X.T X.tbs X.off lines' d')
+    (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+      RtMem σ X.T lines d q)
+    (hla : LiveApart σ' d') (hgs : GotSlots σ' d') : DispAt X σ' lines' d' := by
+  have hfix : ∀ q, X.Fixed d q → X.Shared lines d q := fun q hq ↦ Disp.shared_iff.mpr (.inl hq)
+  have harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d'.get? q = d.get? q :=
+    fun hT q hq ↦ hag q (.inl ⟨hT, .inr (.inl hq)⟩)
+  have hfc : ∀ q, X.Fixed d' q ↔ X.Fixed d q := Disp.fixed_congr harr
+  -- A new line's byte is none of the fixed bytes.
+  have hnew : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+      ¬ X.Fixed d q := fun i hi q hq hf ↦ by
+    rcases hnl i hi q hq with h' | h' | ⟨j, hj, h'⟩
+    · exact (h.own q (hfix q hf)).1 h'
+    · exact KeccakGkr.not_isNone_of_isSome (h.mapped q (hfix q hf)) h'
+    · exact h.linesApart j hj q h' hf
+  -- A new line's byte is a live block's.
+  have hlive : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+      ¬ σ'.own q ∧ GotApart q 1 ∧ (d'.get? q).isSome := fun i hi q hq ↦ by
+    have hpos : 0 < (lines' i).2 := by
+      unfold InRange lineBlock lineBytes at hq; simp only at hq
+      rcases Nat.eq_zero_or_pos (lines' i).2 with h0 | h0
+      · rw [h0] at hq; omega
+      · exact h0
+    have hb := (htls i hi).2.1 hpos
+    obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq
+    exact ⟨hla.1 _ hb j hj, gotApart_byte (hgs.2.1 _ hb) (hla.2.2 _ hb).2.1 hj, (hla.2.2 _ hb).1 j hj⟩
+  have hpb : ∀ q, PubBytes X.it X.cell q → X.Fixed d q := fun q hq ↦ .inr (.inr (.inl hq))
+  refine ⟨h.pub.of_agree (fun q hq ↦ hag q (hpb q hq)) (hown _ (.inr (.inl (inRange_self _)))),
+    fun hT ↦ (h.pool hT).of_agree (fun q hq ↦ hag q (hq.elim (fun h ↦ .inl ⟨hT, h⟩)
+      fun h ↦ hpb q (.inl h))) fun q hq ↦ hown q (.inl ⟨hT, hq⟩),
+    htls, ?_, ?_, ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi q hq hf ↦ ?_, h.constCell⟩
+  · obtain ⟨h1, h2, h3⟩ := h.tlsIdx
+    refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
+    rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+    exact hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega))))))
+  · obtain ⟨⟨h0, h8, h16, h24, h32, h40⟩, hnw⟩ := h.vt
+    have hv : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 48 →
+        WordAt d (addrOf vtLabel + BitVec.ofNat 64 o) 8 v →
+        WordAt d' (addrOf vtLabel + BitVec.ofNat 64 o) 8 v := fun o _ ho hwd ↦
+      hwd.of_agree fun j hj ↦ by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+        exact hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega))))))))
+    refine ⟨⟨?_, hv 8 (by decide) h8, hv 16 (by decide) h16, hv 24 (by decide) h24,
+      hv 32 (by decide) h32, hv 40 (by decide) h40⟩, hnw⟩
+    have := hv 0 (by decide) (show WordAt d (addrOf vtLabel + BitVec.ofNat 64 0) 8 0 by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h0)
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  · obtain ⟨h1, h2, h3⟩ := h.const
+    exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inr
+      (inRange_add (by decide) hj))))))), h2, h3⟩
+  · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
+    · rw [hfc] at hf
+      exact ⟨hown q hf, (h.own q (hfix q hf)).2⟩
+    · exact ⟨(hlive i hi q hl).1, (hlive i hi q hl).2.1⟩
+  · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
+    · rw [hfc] at hf
+      exact hk q (h.mapped q (hfix q hf))
+    · exact (hlive i hi q hl).2.2
+  · -- What the dispatch writes is apart from the static bytes.
+    have hW : X.W lines' d' q → X.W lines d q ∨ ∃ i < X.T,
+        InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q := fun hq ↦ by
+      rcases hq with ⟨hT, hp⟩ | hi | hl
+      · exact .inl (.inl ⟨hT, (poolMem_congr (harr hT) q).mp hp⟩)
+      · exact .inl (.inr (.inl hi))
+      · exact .inr hl
+    rcases hW hq with hw | ⟨i, hi, hl⟩
+    · exact h.apart q hw
+    · have hnf := hnew i hi q hl
+      unfold Disp.Fixed at hnf
+      simp only [not_or] at hnf
+      exact ⟨fun hs ↦ hnf.2.2.1 (.inl hs), fun hc ↦ hnf.2.2.1 (.inr (.inr hc)), hnf.2.2.2.1,
+        fun j hj hc ↦ hnf.2.2.2.2.1 ⟨j, hj, hc⟩, hnf.2.2.2.2.2.1, hnf.2.2.2.2.2.2⟩
+  · exact hnew i hi q hq ((hfc q).mp hf)
 
 end
 

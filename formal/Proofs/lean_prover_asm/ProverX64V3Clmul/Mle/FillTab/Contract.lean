@@ -87,6 +87,14 @@ def Shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitV
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
     InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
 
+/-- **The dispatch's shared bytes but the scratches' lines**: the pool's memory, `IN_TASK`, the
+statics, `WORKER_ID`, the `tls_index`, the workers' `SCRATCH` cells, the vtable and the constant. -/
+def Fixed (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
+  (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) ∨ InRange X.it 1 q ∨ PubBytes X.it X.cell q ∨
+    InRange (addrOf inTaskTlsIndex) 16 q ∨
+    (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
+    InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
+
 end Disp
 
 /-- **The dispatch's shared memory** in `d`, the runtime at `σ`, the workers' scratches holding
@@ -110,6 +118,9 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
     ¬ InRange (addrOf inTaskTlsIndex) 16 q ∧
     (∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∧
     ¬ InRange (addrOf vtLabel) 48 q ∧ ¬ InRange (addrOf fillConst) 32 q
+  /-- The scratches' lines (heap blocks) are apart from the rest of the shared bytes. -/
+  linesApart : ∀ i < X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
+    ¬ X.Fixed d q
   /-- The trampoline's constant is in no worker's `SCRATCH` cell. -/
   constCell : ∀ i < X.T, ∀ j < 32,
     ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)

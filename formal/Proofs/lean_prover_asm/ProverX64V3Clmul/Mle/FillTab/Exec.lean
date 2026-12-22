@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Pool.Basic
 public import ProverX64V3Clmul.Pool.GPowers.Exec
 public import ProverAsm.Heavy
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.Sites.FillEqTableSite
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
@@ -305,6 +306,24 @@ public theorem taskFacts : ∀ S ∈ [wTask.S1, wTask.S2, wTask.S3], S.reg .rbx 
 /-- The task walk's leaves. -/
 public theorem taskLeaves : wTask.S0.reg .rsp = some (.ptr 0 8) := by
   heavy_decide
+
+/-! ## The inline path -/
+
+/-- The trampoline's call: RDI the environment (`F + 64`), RSI `0`, RDX the task count; the callee-saved
+registers kept. -/
+public theorem inlineFacts : wInline.S1.reg .rdi = some (.ptr 0 72) ∧ wInline.S1.reg .rsi = some (.lit 0) ∧
+    wInline.S1.reg .rdx = some (.reg .r15) ∧ wInline.S1.reg .rsp = some (.ptr 0 0) ∧
+    wInline.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    keepsAll wInline.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  heavy_decide
+
+/-- The walk calls the dispatch's trampoline. -/
+public theorem inlineLabel : run code (jumpTable code) cuts 271 frS = some
+    [⟨[(.cmp .eq .W64 (.bin .and .W64 (.reg .r15) (.reg .r15)) (.lit 0), true)], wInline.S0, .at 278⟩,
+     ⟨[(.cmp .eq .W64 (.bin .and .W64 (.reg .r15) (.reg .r15)) (.lit 0), false)], wInline.S1,
+      .call ProverAsm.Runtime.fillTrampoline 278⟩] := by
+  rw [wInline]
+  rfl
 
 /-! The blocks that call a stop entry, each walked to its call. -/
 

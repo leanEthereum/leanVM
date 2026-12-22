@@ -152,16 +152,6 @@ theorem FillTabPre.fb_mapped (h : FillTabPre rt S Sc σ X lines r m0) : Mapped m
   have : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
   exact Mapped.sub h.rt.1.2.2 (by rw [h5, h6]; omega) (by rw [h5, h6]; omega) (by rw [h6]; omega)
 
-/-- A byte of a run apart from the GOT is apart from it. -/
-theorem gotApart_byte {a : BitVec 64} {n j : Nat} (h : GotApart a n) (hnw : NoWrap a n)
-    (hj : j < n) : GotApart (a + BitVec.ofNat 64 j) 1 := fun l hl i hi hin ↦
-  h l hl i hi (by rw [eq_of_inRange_one hin]; exact EqTabSer.inRange_add hnw hj)
-
-omit [Kraken.Labels] in
-theorem inRange_self (x : BitVec 64) : InRange x 1 x := by
-  unfold InRange
-  simp
-
 /-- **A run that only writes bytes the runtime does not own, off its GOT** keeps the runtime's
 state: a `Frame` to the same `σ`. -/
 theorem frame_of_same {T : Nat} {m m' : MachineData} {W G : BitVec 64 → Prop} (h : RtPre rt T σ m)
