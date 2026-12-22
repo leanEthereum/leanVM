@@ -194,6 +194,20 @@ theorem xn_not_fp (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
   exact not_inRange_of_apart hnf (aRs_off h (mem_aRs_of_tail (xs := xs) (mem_tail_of_none hr))).1.1
     (apart_symm hap) hi hin
 
+/-- **A flag is none of the nodes and the counters** that were data memory: the flags are `fp`'s, or fresh. -/
+theorem xn_not_flag (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {σ : RtState} {d : MachineData}
+    {fl : BitVec 64 × Nat} (hnone : fp = none → Fresh S σ0 σ m0 d fl.1 fl.2) (hsome : ∀ f, fp = some f → fl = f)
+    {a : BitVec 64} (ha : Xn m0 st np up ups a) (hm0 : (m0.dmem.get? a).isSome) {i : Nat} (hi : i < fl.2) :
+    a ≠ off fl.1 i := by
+  rintro rfl
+  rcases hfp : fp with _ | ⟨f0, n0⟩
+  · rcases ((hnone hfp).1.2.2 _ hi).1 with h0 | h0 | h0
+    · exact xn_not_own h ha h0
+    · rw [Option.isNone_iff_eq_none.mp h0] at hm0; cases hm0
+    · exact h0
+  · obtain rfl := hsome _ hfp
+    exact xn_not_fp h hfp hi ha
+
 /-- A GOT slot of `absorbGot` is the function's to read. -/
 theorem got_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
     (hl : l ∈ absorbGot) {i : Nat} (hi : i < 8) :

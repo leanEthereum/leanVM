@@ -93,6 +93,38 @@ theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : On
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
 
+/-- **The flags across a change of memory** off the stack and in bytes `R`, data memory at the entry and
+none of the runtime's, keeping what was data memory, with the `OnceLock`'s bytes and the flags outside. -/
+theorem OnceAt.of_sameR {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+    {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem (fun a => scratchRet m0 S a ∨ R a)) (hk : Kept d.dmem d'.dmem)
+    (hp : ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i) ∧
+      ¬R (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i))
+    (hR : ∀ a, R a → ¬σ0.own a ∧ (m0.dmem.get? a).isSome)
+    (hf : ∀ (σ : RtState) (fp' : BitVec 64 × Nat), (fp = none → Fresh S σ0 σ m0 d fp'.1 fp'.2) →
+      (∀ f, fp = some f → fp' = f) → ∀ i < fp'.2, ¬R (off fp'.1 i))
+    (h24 : g' 24 = g 24) :
+    OnceAt rt S σ0 m0 X fp done g' d' := by
+  obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
+  have hfR := hf σ (f, n) (fun h0 => (hnone h0).2) hsome
+  refine ⟨σ, (f, n), hσ.frame hs fun a ha ho => ?_, hkl,
+    onceLockAt_of_agree hol (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2) hk, hnw,
+    fun i hi => ?_, fun h0 => ?_, hsome⟩
+  · rcases ha with ha | ha
+    · exact hσ.not_stack hrt (fun _ h => h.elim) ha ho
+    · rcases hσ.2.2 a ho with h' | h' | h'
+      · exact (hR a ha).1 h'
+      · have := (hR a ha).2
+        unfold Unm at h'
+        rw [Option.isNone_iff_eq_none.mp h'] at this
+        cases this
+      · exact h'
+  · obtain ⟨h1, h2, h3, h4⟩ := hfl i hi
+    exact ⟨h1, h2, h3, (hs _ fun h' => h'.elim h3 (hfR i hi)).trans h4⟩
+  · obtain ⟨hc, hfr⟩ := hnone h0
+    exact ⟨by rw [h24]; exact hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
+
 /-- **The flags across a change of memory** off the stack, keeping what was data memory, with the
 `OnceLock`'s bytes off the stack. -/
 theorem OnceAt.of_same {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
@@ -100,14 +132,9 @@ theorem OnceAt.of_same {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineDat
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d)
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem)
     (hp : ∀ i < 24, ¬scratchRet m0 S (off (reg m0 .rdi) 288 + BitVec.ofNat 64 i)) (h24 : g' 24 = g 24) :
-    OnceAt rt S σ0 m0 X fp done g' d' := by
-  obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
-  refine ⟨σ, (f, n), hσ.frame hs fun a ha => hσ.not_stack hrt (fun _ h => h.elim) ha, hkl,
-    onceLockAt_of_agree hol (fun i hi => hs _ (hp i hi)) hk, hnw, fun i hi => ?_, fun h0 => ?_, hsome⟩
-  · obtain ⟨h1, h2, h3, h4⟩ := hfl i hi
-    exact ⟨h1, h2, h3, (hs _ h3).trans h4⟩
-  · obtain ⟨hc, hfr⟩ := hnone h0
-    exact ⟨by rw [h24]; exact hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
+    OnceAt rt S σ0 m0 X fp done g' d' :=
+  h.of_sameR hrt (R := fun _ => False) (hs.mono fun _ h => .inl h) hk
+    (fun i hi => ⟨hp i hi, id⟩) (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h) h24
 
 /-- A 64-bit logical right shift by a count below 64. -/
 theorem shr_toNat (x c : BitVec 64) (hc : c.toNat < 64) :

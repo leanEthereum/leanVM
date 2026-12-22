@@ -148,16 +148,8 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [UInt8.toNat_ofNat]
     simpa using h8
   -- the flag is none of the nodes and the counters
-  have hxf : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome → a ≠ off f (g 27).toNat := by
-    rintro a ha hm0 rfl
-    rcases hfp : fp with _ | ⟨f0, n0⟩
-    · obtain ⟨-, hfr⟩ := hnone hfp
-      rcases (hfr.1.2.2 _ hidx).1 with h0 | h0 | h0
-      · exact xn_not_own h ha h0
-      · rw [Option.isNone_iff_eq_none.mp h0] at hm0; cases hm0
-      · exact h0
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hsome _ hfp)
-      exact xn_not_fp h hfp hidx ha
+  have hxf : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome → a ≠ off f (g 27).toNat :=
+    fun a ha hm0 => xn_not_flag h (fl := (f, nf)) (fun h0 => (hnone h0).2) hsome ha hm0 hidx
   -- the flags at `cS`
   have hon' : OnceAt rt S σ0 m0 (Xa m0 st np up ups fp) fp
       (fun i => done i || i == first >>> (g 25).toNat) g s.data := by
