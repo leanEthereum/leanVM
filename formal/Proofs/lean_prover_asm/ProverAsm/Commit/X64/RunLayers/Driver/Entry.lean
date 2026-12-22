@@ -45,7 +45,7 @@ variable [Host] {k S : Nat} {a : RunLayersArgs} {m0 : MachineData}
 theorem pre_mem (h : RunLayersPre S a m0) :
     m0.df = false ∧ StackOk m0 S ∧ GotAt m0 S ((a.bufPtr, bufLen a) ::
       (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧ OffStack m0 S a.bufPtr (bufLen a) ∧
-      Mapped m0.dmem (runLayersArgs m0).1 48 ∧ NoWrap (runLayersArgs m0).1 48 ∧
+      Mapped m0.dmem (runLayersArgs m0).1 48 ∧ NoWrap (rspOf m0) (8 + 48) ∧
       Apart (runLayersArgs m0).1 48 a.bufPtr (bufLen a) := by
   obtain ⟨hdf, -, hst, -, -, hgot, -, -, -, -, hob, -, -, -, -, -, -, -, -, -, hma, hnw, hap, -⟩ := h
   exact ⟨hdf, hst, hgot, hob, hma, hnw, hap⟩
@@ -97,11 +97,13 @@ theorem got_off (h : RunLayersPre S a m0) :
   rw [rsp_sub hS0] at hap
   exact ⟨hnw, by omega, hareas _ List.mem_cons_self⟩
 
-/-- The stack arguments, in numbers: not wrapping, apart from the buffer. -/
+/-- The stack arguments, in numbers: from the return address on, not wrapping, apart from the buffer. -/
 theorem args_off (h : RunLayersPre S a m0) :
-    (runLayersArgs m0).1.toNat + 48 ≤ 2 ^ 64 ∧ Apart (runLayersArgs m0).1 48 a.bufPtr (bufLen a) := by
+    (runLayersArgs m0).1.toNat = (rspOf m0).toNat + 8 ∧ (rspOf m0).toNat + 56 ≤ 2 ^ 64 ∧
+      Apart (runLayersArgs m0).1 48 a.bufPtr (bufLen a) := by
   obtain ⟨-, -, -, -, -, hnw, hap⟩ := pre_mem h
-  exact ⟨hnw, hap⟩
+  unfold NoWrap at hnw
+  exact ⟨show (rspOf m0 + BitVec.ofNat 64 8).toNat = _ from toNat_add_ofNat _ _ (by omega), hnw, hap⟩
 
 /-! ## The entry -/
 
