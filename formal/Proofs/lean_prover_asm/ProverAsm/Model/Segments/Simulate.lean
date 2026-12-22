@@ -75,6 +75,92 @@ structure Simulates [Machine M] [Machine N] (Esc : N → Prop) (R : M → N → 
   /-- The simulating machine never gives up. -/
   abandoned : ∀ m n, R m n → Machine.abandoned m = false
 
+/-- `H` is kept by every operation on machines related by `R` before and after it, unless the
+operation ends in `Esc`. -/
+structure KeepsWith [Machine M] [Machine N] (Esc : N → Prop) (R H : M → N → Prop) : Prop where
+  ensure : ∀ m n c, R m n → H m n → ¬ Esc (Machine.ensure n c) →
+    R (Machine.ensure m c) (Machine.ensure n c) → H (Machine.ensure m c) (Machine.ensure n c)
+  written : ∀ m n c, R m n → H m n → ¬ Esc (Machine.written n c).2 →
+    R (Machine.written m c).2 (Machine.written n c).2 →
+    H (Machine.written m c).2 (Machine.written n c).2
+  get : ∀ m n c, R m n → H m n → ¬ Esc (Machine.get n c).2 →
+    R (Machine.get m c).2 (Machine.get n c).2 → H (Machine.get m c).2 (Machine.get n c).2
+  read : ∀ m n c, R m n → H m n → ¬ Esc (Machine.read n c).2.2 →
+    R (Machine.read m c).2.2 (Machine.read n c).2.2 →
+    H (Machine.read m c).2.2 (Machine.read n c).2.2
+  put : ∀ m n c v m' n', R m n → H m n → Machine.put n c v = .ok n' →
+    Machine.put m c v = .ok m' → ¬ Esc n' → R m' n' → H m' n'
+  bump : ∀ m n c, R m n → H m n → ¬ Esc (Machine.bump n c).2 →
+    R (Machine.bump m c).2 (Machine.bump n c).2 → H (Machine.bump m c).2 (Machine.bump n c).2
+  derefCell : ∀ m n a b m' n', R m n → H m n → Machine.derefCell n a b = .ok n' →
+    Machine.derefCell m a b = .ok m' → ¬ Esc n' → R m' n' → H m' n'
+  row : ∀ m n t, R m n → H m n → ¬ Esc (Machine.row n t) →
+    R (Machine.row m t) (Machine.row n t) → H (Machine.row m t) (Machine.row n t)
+  gNote : ∀ m n k, R m n → H m n → ¬ Esc (Machine.gNote n k) →
+    R (Machine.gNote m k) (Machine.gNote n k) → H (Machine.gNote m k) (Machine.gNote n k)
+  gGrow : ∀ m n k, R m n → H m n → ¬ Esc (Machine.gGrow n k) →
+    R (Machine.gGrow m k) (Machine.gGrow n k) → H (Machine.gGrow m k) (Machine.gGrow n k)
+  gNotePow : ∀ m n k, R m n → H m n → ¬ Esc (Machine.gPow (Machine.gNote n k) k).2 →
+    R (Machine.gPow (Machine.gNote m k) k).2 (Machine.gPow (Machine.gNote n k) k).2 →
+    H (Machine.gPow (Machine.gNote m k) k).2 (Machine.gPow (Machine.gNote n k) k).2
+  gGrowPow : ∀ m n k, R m n → H m n → ¬ Esc (Machine.gPow (Machine.gGrow n k) k).2 →
+    R (Machine.gPow (Machine.gGrow m k) k).2 (Machine.gPow (Machine.gGrow n k) k).2 →
+    H (Machine.gPow (Machine.gGrow m k) k).2 (Machine.gPow (Machine.gGrow n k) k).2
+  gLogBelow : ∀ m n x b, b ≤ maxIndex → R m n → H m n → ¬ Esc (Machine.gLogBelow n x b).2 →
+    R (Machine.gLogBelow m x b).2 (Machine.gLogBelow n x b).2 →
+    H (Machine.gLogBelow m x b).2 (Machine.gLogBelow n x b).2
+
+/-- **A simulation extended by a relation it keeps.** -/
+theorem Simulates.and [Machine M] [Machine N] {Esc : N → Prop} {R H : M → N → Prop}
+    (hS : Simulates Esc R) (hH : KeepsWith Esc R H) :
+    Simulates Esc (fun m n ↦ R m n ∧ H m n) := by
+  have pure2 : ∀ {α : Type} {m : M} {n : N} {n' : N} {a a' : α} {m' : M} {P : Prop},
+      (Esc n' ∨ a = a' ∧ R m' n') → (R m n ∧ H m n) → (¬ Esc n' → R m' n' → H m' n') →
+      Esc n' ∨ a = a' ∧ (R m' n' ∧ H m' n') := by
+    intro _ _ _ n' _ _ _ _ h _ hk
+    by_cases he : Esc n'
+    · exact .inl he
+    · rcases h with h | ⟨h1, h2⟩
+      · exact absurd h he
+      · exact .inr ⟨h1, h2, hk he h2⟩
+  have pure1 : ∀ {m' : M} {n' : N}, (Esc n' ∨ R m' n') → (¬ Esc n' → R m' n' → H m' n') →
+      Esc n' ∨ (R m' n' ∧ H m' n') := by
+    intro _ n' h hk
+    by_cases he : Esc n'
+    · exact .inl he
+    · rcases h with h | h
+      · exact absurd h he
+      · exact .inr ⟨h, hk he h⟩
+  refine
+  { esc := hS.esc
+    ensure := fun m n c h ↦ pure1 (hS.ensure m n c h.1) (hH.ensure m n c h.1 h.2)
+    written := fun m n c h ↦ pure2 (P := True) (hS.written m n c h.1) h (hH.written m n c h.1 h.2)
+    get := fun m n c h ↦ pure2 (P := True) (hS.get m n c h.1) h (hH.get m n c h.1 h.2)
+    read := fun m n c h ↦ pure2 (P := True) (hS.read m n c h.1) h (hH.read m n c h.1 h.2)
+    put := fun m n c v n' h hy ↦ ?_
+    bump := fun m n c h ↦ pure1 (hS.bump m n c h.1) (hH.bump m n c h.1 h.2)
+    derefCell := fun m n a b n' h hy ↦ ?_
+    row := fun m n t h ↦ pure1 (hS.row m n t h.1) (hH.row m n t h.1 h.2)
+    gNote := fun m n k h ↦ pure1 (hS.gNote m n k h.1) (hH.gNote m n k h.1 h.2)
+    gGrow := fun m n k h ↦ pure1 (hS.gGrow m n k h.1) (hH.gGrow m n k h.1 h.2)
+    gNotePow := fun m n k h ↦ pure2 (P := True) (hS.gNotePow m n k h.1) h
+      (hH.gNotePow m n k h.1 h.2)
+    gGrowPow := fun m n k h ↦ pure2 (P := True) (hS.gGrowPow m n k h.1) h
+      (hH.gGrowPow m n k h.1 h.2)
+    gLogBelow := fun m n x b hb h ↦ pure2 (P := True) (hS.gLogBelow m n x b hb h.1) h
+      (hH.gLogBelow m n x b hb h.1 h.2)
+    abandoned := fun m n h ↦ hS.abandoned m n h.1 }
+  · rcases hS.put m n c v n' h.1 hy with he | ⟨m', hm', hr⟩
+    · exact .inl he
+    · by_cases he : Esc n'
+      · exact .inl he
+      · exact .inr ⟨m', hm', hr, hH.put m n c v m' n' h.1 h.2 hy hm' he hr⟩
+  · rcases hS.derefCell m n a b n' h.1 hy with he | ⟨m', hm', hr⟩
+    · exact .inl he
+    · by_cases he : Esc n'
+      · exact .inl he
+      · exact .inr ⟨m', hm', hr, hH.derefCell m n a b m' n' h.1 h.2 hy hm' he hr⟩
+
 /-- **`y` on `N` is simulated by `x` on `M`**, their results related by `Q`: `y` keeps `Esc`, and
 from related machines, where `y` succeeds and does not end in `Esc`, `x` succeeds with a related
 result and machine. -/
