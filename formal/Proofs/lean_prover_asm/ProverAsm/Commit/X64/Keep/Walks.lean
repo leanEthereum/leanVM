@@ -245,6 +245,38 @@ theorem wP_ok : callOk2 σM [(.rax, 42)] [] cP cM 5 wP.S4 limP [] [] = true ∧
     (cP.dirty ++ limP ++ []).all (covered σM [42] cP cM) = true ∧ writesWithin wP.S4 limP = true := by
   decide +kernel
 
+/-! ### The windows' loop: `cM` to `cL` -/
+
+/-- `wM`'s leaves: `handle_error` (3487) and the panics (7211, 7851) with RSP as at the start; the division of the
+window's words (ghost 43) by `row_words` (ghost 33, RDI), 32-bit (`S3`, RAX truncated) or 64-bit (`S4`), RDX zero;
+the panic (7219) after either with RSP as at the start. -/
+theorem wM_regs : wM.S0.reg .rsp = some (.ptr 0 8) ∧ wM.S1.reg .rsp = some (.ptr 0 8) ∧
+    wM.S2.reg .rsp = some (.ptr 0 8) ∧ wM.S3.reg .rax = some (.un .trunc .W32 (.var 43)) ∧
+    wM.S3.reg .rdx = some (.lit 0) ∧ wM.S3.reg .rdi = some (.var 33) ∧ wM.S4.reg .rax = some (.var 43) ∧
+    wM.S4.reg .rdx = some (.lit 0) ∧ wM.S4.reg .rdi = some (.var 33) ∧ wM3d.S0.reg .rsp = some (.ptr 0 8) ∧
+    wM4d.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- The divisions at 3530 (`divl %edi`) and 3525 (`divq %rdi`). -/
+theorem code_divM : code[3530]? = some (divDir .W32 .rdi) ∧ code[3525]? = some (divDir .W64 .rdi) := by
+  decide +kernel
+
+/-- `cM` reads neither ghost 50 nor 51, the division's results. -/
+theorem cM_free : stFree (some 50) cM.S = true ∧ stFree (some 51) cM.S = true := by
+  decide +kernel
+
+/-- `cL`'s ghosts from `cM`: RBP (46), a window's rows (47), the windows (48), the by-halves flag's byte (49). -/
+def σL : List (Nat × Sym) :=
+  [(46, onRowsS), (47, winRowsS), (48, winsS), (49, .un (.zext .W8) .W32 (.var 38))]
+
+/-- The writes from `cM`: the flag at `80`, the block at `96` (`+ 8`). -/
+def limM : List (Nat × Nat × Nat) := [(0, 88, 96), (0, 104, 112)]
+
+/-- **The edges from `cM` to `cL`** after either division, `TOPOLOGY` dropped. -/
+theorem wMd_ok : edgeOk2 σL cM cL 4 wM3d.S1 limM = true ∧ (cM.dirty ++ limM).all (covered σL [] cM cL) = true ∧
+    edgeOk2 σL cM cL 4 wM4d.S1 limM = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep

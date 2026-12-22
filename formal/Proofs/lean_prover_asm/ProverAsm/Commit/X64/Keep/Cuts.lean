@@ -268,6 +268,20 @@ def wordsS : Sym := .bin .mul .W64 (.bin .mul .W64 (.var 34) (.var 33)) heldS
 /-- The window's bytes, `malloc`'s size: `wordsS · 8`. -/
 def bytesS : Sym := .bin .mul .W64 wordsS (.lit 8)
 
+/-- RBP in the windows' loop: `n_rows` (ghost 34) with its low byte whether the window has `2^23` words or more
+(ghost 43), the byte `transform`'s window takes at `40`. -/
+def onRowsS : Sym :=
+  .bin .merge .W8 (.var 34) (.ite (.not (.cmp .ult .W64 (.var 43) (.lit 8388608))) (.lit 1) (.lit 0))
+
+/-- A window's rows, `heldS · n_rows`. -/
+def winRowsS : Sym := .bin .mul .W64 heldS (.var 34)
+
+/-- The windows, `2^ρ` over `heldS` rounded up: `(1 << rate63) >> (rate63 - b)`, plus one if `heldS - 1` has
+bit `rate63`. -/
+def winsS : Sym :=
+  .bin .add .W64 (.bin .shr .W64 (.bin .shl .W64 (.lit 1) rate63) (.bin .sub .W32 rate63 (.un (.zext .W8) .W32 (.var 38))))
+    (.ite (.cmp .bit .W64 (.bin .add .W64 heldS (.lit 18446744073709551615)) rate63) (.lit 1) (.lit 0))
+
 /-- **After `malloc`** of the window's words (3497): RAX the block (ghost 42), RBX `rate63`, RBP `n_rows`,
 R13 the windows of the domain's half or whole (`heldS`), R14 `1 << rate63`, R15 the by-halves flag; the
 window's word count at `104` (`112`, ghost 43). -/

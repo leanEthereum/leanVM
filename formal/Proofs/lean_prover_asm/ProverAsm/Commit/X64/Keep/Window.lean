@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
+open ProverAsm.Commit.X64.Absorb (shr_or_eq_zero div32_apply div64_apply trunc32_apply low32_ne ofNat_ne)
 
 set_option Elab.async false
 
@@ -79,6 +80,34 @@ def PM (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (
     ∃ σ, RtK rt σ0 T sc m0 σ d ∧ BuilderK σ0 lanes m0 σ d ∧ NttK σ0 m0 σ d ∧
       (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d)
 
+theorem PM.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
+    {g g' : Nat → BitVec 64} {d : MachineData} (h : PM rt σ0 T sc lanes m0 g d) (he : ∀ j, j < 44 → g' j = g j) :
+    PM rt σ0 T sc lanes m0 g' d := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨h1, h2.of_low fun j hj => he j (by omega), (he 34 (by omega)).trans h3, ?_, ?_, ?_⟩
+  · show g' 38 = _ ∨ g' 38 = _ ∧ _
+    rw [he 38 (by omega)]
+    exact h4
+  · rw [he 43 (by omega), he 38 (by omega)]
+    exact h5
+  · rw [he 42 (by omega), he 38 (by omega)]
+    exact h6
+
+/-- **The facts at `cL`**, the windows' loop head, `J` what the Merkle builder is after `w` windows: `PM`'s
+facts but the builder's, the buffer handed out (ghost 42), a window's rows `2^(N - b)` (47), the windows left
+`w` (48) from `1` to `2^b`, the flag's byte (49) the flag, RBP's low byte (46) whether the window has `2^23`
+words or more, and `J` after the `2^b - w` windows done. -/
+def PL (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+    (J : Nat → RtState → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  d.df = false ∧ GhostN m0 g ∧ g 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) ∧ FlagOk T m0 g ∧
+    g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
+    g 47 = BitVec.ofNat 64 (2 ^ (codeLogOf m0 - (g 38).toNat)) ∧ g 49 = g 38 ∧
+    g 46 = BinOp.apply .merge .W8 (BitVec.ofNat 64 (2 ^ logRowsOf m0))
+      (if winWords m0 (g 38).toNat < 8388608 then 0#64 else 1#64) ∧
+    0 < (g 48).toNat ∧ (g 48).toNat ≤ 2 ^ (g 38).toNat ∧
+    ∃ σ, RtK rt σ0 T sc m0 σ d ∧ NttK σ0 m0 σ d ∧ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
+      J (2 ^ (g 38).toNat - (g 48).toNat) σ d
+
 /-- `a > b` as `seta` reads it: neither below nor equal. -/
 def aboveB (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
 
@@ -93,15 +122,24 @@ def noBytesB : SBool := .cmp .eq .W64 (.bin .and .W64 bytesS bytesS) (.lit 0)
 
 /-! ## The window's size -/
 
+theorem rate_eval {env : Env} {ρ : Nat} (h22 : env.vars 22 = BitVec.ofNat 64 ρ) (hρ : ρ < 64) :
+    rate63.eval env = BitVec.ofNat 64 ρ := by
+  show BinOp.apply .and .W32 (env.vars 22) (BitVec.ofNat 64 63) = _
+  rw [h22, and63_nat hρ]
+
+/-- A window's rows over `n_rows`: `2^(ρ - b)`. -/
+theorem held_eval {env : Env} {ρ b : Nat} (h22 : env.vars 22 = BitVec.ofNat 64 ρ)
+    (h38 : env.vars 38 = BitVec.ofNat 64 b) (hρ : ρ < 64) (hb : b ≤ ρ) :
+    heldS.eval env = BitVec.ofNat 64 (2 ^ (ρ - b)) := by
+  show BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (rate63.eval env)) (env.vars 38) = _
+  rw [rate_eval h22 hρ, h38, shl1_nat hρ, shr_pow_nat hρ hb]
+
 /-- **The window's word count**: `2^L · row_words · 2^(ρ - b)`, from `n_rows = 2^L`, `row_words`, `ρ`, `b`. -/
 theorem words_eval {env : Env} {L ρ rw b : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
     (h33 : env.vars 33 = BitVec.ofNat 64 rw) (h22 : env.vars 22 = BitVec.ofNat 64 ρ)
     (h38 : env.vars 38 = BitVec.ofNat 64 b) (hρ : ρ < 64) (hb : b ≤ ρ) :
     wordsS.eval env = BitVec.ofNat 64 (2 ^ (L + ρ - b) * rw) := by
-  have hh : heldS.eval env = BitVec.ofNat 64 (2 ^ (ρ - b)) := by
-    show BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1)
-      (BinOp.apply .and .W32 (env.vars 22) (BitVec.ofNat 64 63))) (env.vars 38) = _
-    rw [h22, h38, and63_nat hρ, shl1_nat hρ, shr_pow_nat hρ hb]
+  have hh := held_eval h22 h38 hρ hb
   show BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (env.vars 34) (env.vars 33)) (heldS.eval env) = _
   rw [h34, h33, hh, mul_nat, mul_nat, Nat.mul_right_comm, ← Nat.pow_add, Nat.add_sub_assoc hb]
 
@@ -154,6 +192,67 @@ theorem bytes_ne {env : Env} {w : Nat} (hw : wordsS.eval env = BitVec.ofNat 64 w
   rw [eq_nat (by omega) (by decide)]
   simp only [decide_eq_false_iff_not]
   omega
+
+/-! ## The windows -/
+
+omit [Kraken.Labels] in
+theorem zext8_nat {b : Nat} (hb : b < 256) :
+    UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 8 by omega),
+    Nat.mod_eq_of_lt (show b < 2 ^ 32 by omega), Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega)]
+
+/-- A window's rows: `2^(L + ρ - b)`. -/
+theorem winRows_eval {env : Env} {L ρ b : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
+    (h22 : env.vars 22 = BitVec.ofNat 64 ρ) (h38 : env.vars 38 = BitVec.ofNat 64 b) (hρ : ρ < 64) (hb : b ≤ ρ) :
+    winRowsS.eval env = BitVec.ofNat 64 (2 ^ (L + ρ - b)) := by
+  show BinOp.apply .mul .W64 (heldS.eval env) (env.vars 34) = _
+  rw [held_eval h22 h38 hρ hb, h34, mul_nat, ← Nat.pow_add, Nat.add_comm, Nat.add_sub_assoc hb]
+
+/-- The windows: `2^b`. -/
+theorem wins_eval {env : Env} {ρ b : Nat} (h22 : env.vars 22 = BitVec.ofNat 64 ρ)
+    (h38 : env.vars 38 = BitVec.ofNat 64 b) (hρ : ρ < 64) (hb : b ≤ ρ) :
+    winsS.eval env = BitVec.ofNat 64 (2 ^ b) := by
+  have hr := rate_eval h22 hρ
+  have hz : UnOp.apply (.zext .W8) .W32 (env.vars 38) = BitVec.ofNat 64 b := by rw [h38]; exact zext8_nat (by omega)
+  have hsub : BinOp.apply .sub .W32 (BitVec.ofNat 64 ρ) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (ρ - b) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show ρ < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show b < 2 ^ 32 by omega), Nat.mod_eq_of_lt (show ρ < 2 ^ 32 by omega),
+      Nat.mod_eq_of_lt (show ρ - b < 2 ^ 64 by omega), show 2 ^ 32 - b + ρ = ρ - b + 2 ^ 32 by omega,
+      Nat.add_mod_right, Nat.mod_eq_of_lt (show ρ - b < 2 ^ 32 by omega), Nat.mod_eq_of_lt (by omega)]
+  have hm1 : BinOp.apply .add .W64 (BitVec.ofNat 64 (2 ^ (ρ - b))) (BitVec.ofNat 64 18446744073709551615) =
+      BitVec.ofNat 64 (2 ^ (ρ - b) - 1) := by
+    rw [add_nat]
+    apply BitVec.eq_of_toNat_eq
+    have := Nat.two_pow_pos (ρ - b)
+    simp only [BitVec.toNat_ofNat]
+    rw [show 2 ^ (ρ - b) + 18446744073709551615 = 2 ^ (ρ - b) - 1 + 2 ^ 64 by omega, Nat.add_mod_right]
+  have hbit : CmpOp.apply .bit .W64 (BitVec.ofNat 64 (2 ^ (ρ - b) - 1)) (BitVec.ofNat 64 ρ) = false := by
+    simp only [CmpOp.apply, low_W64, BitVec.getLsbD_ofNat, BitVec.toNat_ofNat, Width.bits]
+    rw [Nat.mod_eq_of_lt (show ρ < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show ρ < 64 by omega),
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (Nat.sub_lt (Nat.two_pow_pos _) Nat.one_pos)
+        (Nat.pow_le_pow_right (by decide) (Nat.sub_le ρ b)))]
+    simp
+  show BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (rate63.eval env))
+      (BinOp.apply .sub .W32 (rate63.eval env) (UnOp.apply (.zext .W8) .W32 (env.vars 38))))
+    (if CmpOp.apply .bit .W64 (BinOp.apply .add .W64 (heldS.eval env) (BitVec.ofNat 64 18446744073709551615))
+      (rate63.eval env) = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+  rw [hr, hz, hsub, shl1_nat hρ, shr_pow_nat hρ (Nat.sub_le ρ b), held_eval h22 h38 hρ hb, hm1, hbit]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  rw [show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, add_nat, Nat.add_zero, Nat.sub_sub_self hb]
+
+omit [Kraken.Labels] in
+/-- `x >> 32 == 0` on a value below `2^64`: below `2^32`. -/
+theorem shr32_eq_zero {n : Nat} (hn : n < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) =
+      decide (n < 2 ^ 32) := by
+  have := shr_or_eq_zero (n := n) (w := n) hn hn
+  rw [show BinOp.apply .or .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 n) = BitVec.ofNat 64 n by
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.or_self]] at this
+  simpa only [and_self] using this
 
 end
 
@@ -268,6 +367,162 @@ theorem cP_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       unfold Apart at this
       simp only at this
       omega
+
+/-- **From `cM` to the windows' loop** (`cL`): `handle_error` on a null block, the panics, or the division of the
+window's words by `row_words` (32- or 64-bit, exact) to `cL` with `PL`, no window done, `J 0` from the builder
+`new` left. -/
+theorem cM_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hS : 8 ≤ S) {J : Nat → RtState → MachineData → Prop}
+    (hJ : ∀ σ d, BuilderK σ0 lanes m0 σ d → J 0 σ d) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cM (PM rt σ0 T sc lanes m0) g st) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
+      (PL rt σ0 T sc m0 J) g' s) ∨ AtStop s) st := by
+  obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
+  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, hbk, hnk, hbuf⟩ := hA.p
+  have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2
+  have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
+  obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
+    hfl.elim (fun e => ⟨0, by omega, e⟩) fun e => ⟨1, Nat.le_refl _, e.1⟩
+  have hb38 : (g 38).toNat = b := by rw [v38, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rw [hb38] at v43 hbuf
+  have hW0 : 0 < winWords m0 b := Nat.mul_pos (Nat.two_pow_pos _) (by omega)
+  have hW63 : winWords m0 b ≤ 2 ^ 63 :=
+    Nat.le_trans (Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) (show codeLogOf m0 - b ≤ 57 by omega)) hrw64)
+      (by decide)
+  have hq : winWords m0 b / rwOf m0 = 2 ^ (codeLogOf m0 - b) := Nat.mul_div_cancel _ (by omega)
+  have hr : winWords m0 b % rwOf m0 = 0 := Nat.mul_mod_left _ _
+  -- the quotient and the remainder as ghosts 50 and 51
+  have hA1 := At2.update (j := 51) (x := BitVec.ofNat 64 0)
+    (At2.update (j := 50) (x := BitVec.ofNat 64 (2 ^ (codeLogOf m0 - b))) hA (by decide) (by decide) cM_free.1
+      (fun _ => Iff.rfl) (hA.p.of_low fun j hj => setG_ne (by omega))) (by decide) (by decide) cM_free.2
+      (fun _ => Iff.rfl) (hA.p.of_low fun j hj => by rw [setG_ne (by omega), setG_ne (by omega)])
+  generalize hg1 : setG (setG g 50 (BitVec.ofNat 64 (2 ^ (codeLogOf m0 - b)))) 51 (BitVec.ofNat 64 0) = g1 at hA1
+  have elow : ∀ j, j < 50 → g1 j = g j := fun j hj => by rw [← hg1, setG_ne (by omega), setG_ne (by omega)]
+  have e50 : g1 50 = BitVec.ofNat 64 (2 ^ (codeLogOf m0 - b)) := by rw [← hg1, setG_ne (by decide), setG_eq]
+  have e51 : g1 51 = BitVec.ofNat 64 0 := by rw [← hg1, setG_eq]
+  have e33 : g1 33 = BitVec.ofNat 64 (rwOf m0) := (elow 33 (by omega)).trans v33
+  have e43 : g1 43 = BitVec.ofNat 64 (winWords m0 b) := (elow 43 (by omega)).trans v43
+  have hrs : cM.rs[0]? = some (17, 2888 + 8) := rfl
+  have h0 := Fragment.region0 hA1 hrs st.data
+  obtain ⟨r0, r1, r2, rax3, rdx3, rdi3, rax4, rdx4, rdi4, r3d, r4d⟩ := wM_regs
+  obtain ⟨ok3, cov, ok4⟩ := wMd_ok
+  have env34 : (cM.envAt k g1 st.data).vars 34 = BitVec.ofNat 64 (2 ^ logRowsOf m0) := (elow 34 (by omega)).trans v34
+  have env22 : (cM.envAt k g1 st.data).vars 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) :=
+    (elow 22 (by omega)).trans v22
+  have env38 : (cM.envAt k g1 st.data).vars 38 = BitVec.ofNat 64 b := (elow 38 (by omega)).trans v38
+  -- the edge to `cL`, the buffer not null
+  have hnext : ∀ {Sy : SState} {s : MachineState}, g 42 ≠ 0#64 →
+      Match (cM.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cL.i) →
+      edgeOk2 σL cM cL 4 Sy limM = true → writesWithin Sy limM = true →
+      Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL
+        (PL rt σ0 T sc m0 J) g' s) ∨ AtStop s) s := by
+    intro Sy s h42 hm hpc hok hw
+    have hσL : ∀ j, j < 46 → ∀ q ∈ σL, j < q.1 := fun j hj q hq => by
+      simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl <;> simp only <;> omega
+    have look : ∀ j, j < 46 → gOf σL (cM.envAt k g1 st.data) j = g j := fun j hj => by
+      rw [gOf_lt (hσL j hj)]
+      exact elow j (by omega)
+    have l38 : (gOf σL (cM.envAt k g1 st.data) 38).toNat = b := by rw [look 38 (by omega), hb38]
+    have hk := hm.kept_ro hA1.wf
+    have hs1 := hm.sameOutside_within hA1.wf hw
+    have hfr : FreshK σ0 σ m0 (g 42, 8 * winWords m0 b) st.data := hbuf.resolve_left h42
+    refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
+      (fun q hq => by simp [cL] at hq)
+      (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov h)) fun h => h.elim) ?_⟩)
+    unfold PL
+    rw [l38]
+    refine ⟨hm.df.trans hdf, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34,
+      by show _ ∨ _; rw [look 38 (by omega)]; exact hfl, (look 43 (by omega)).trans v43,
+      ?_, ?_, ?_, ?_, ?_, σ, RtK.walk h hS hA1 hrs hrt hm (by decide) hw,
+      hnk.same h hS hrt hA1.kept hk (fun _ h => h) hs1 fun a ha => writes_lim h h0 (by decide) (by decide) ha,
+      by rw [look 42 (by omega)]; exact hfr.keep hfr.1 hk, ?_⟩
+    · show winRowsS.eval _ = _
+      rw [winRows_eval env34 env22 env38 (by omega) (by omega), hLρ]
+    · show UnOp.apply (.zext .W8) .W32 ((cM.envAt k g1 st.data).vars 38) = _
+      rw [look 38 (by omega), env38, v38]
+      exact zext8_nat (by omega)
+    · show onRowsS.eval _ = _
+      show BinOp.apply .merge .W8 ((cM.envAt k g1 st.data).vars 34)
+        (if (SBool.not (.cmp .ult .W64 (.var 43) (.lit 8388608))).eval (cM.envAt k g1 st.data) = true
+          then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+      have hu : (SBool.cmp .ult .W64 (.var 43) (.lit 8388608)).eval (cM.envAt k g1 st.data) =
+          decide (winWords m0 b < 8388608) := by
+        show CmpOp.apply .ult .W64 (g1 43) (BitVec.ofNat 64 8388608) = _
+        rw [e43, ult_nat (by omega) (by decide)]
+      have hn : (SBool.not (.cmp .ult .W64 (.var 43) (.lit 8388608))).eval (cM.envAt k g1 st.data) =
+          !decide (winWords m0 b < 8388608) := by
+        show (!(SBool.cmp .ult .W64 (.var 43) (.lit 8388608)).eval (cM.envAt k g1 st.data)) = _
+        rw [hu]
+      rw [env34, hn]
+      by_cases hc : winWords m0 b < 8388608 <;> simp [hc]
+    · show 0 < (winsS.eval _).toNat
+      rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))]
+      exact Nat.two_pow_pos _
+    · show (winsS.eval _).toNat ≤ _
+      rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))]
+    · show J (2 ^ b - (winsS.eval _).toNat) σ s.data
+      rw [wins_eval env22 env38 (by omega) (by omega), BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega)), Nat.sub_self]
+      exact hJ σ _ (hbk.same h hS hrt hA1.kept hk (fun _ h => h) hs1
+        fun a ha => writes_lim h h0 (by decide) (by decide) ha)
+  have hne : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 42) (.var 42)) (.lit 0)).eval
+      (cM.envAt k g1 st.data) = false → g 42 ≠ 0#64 := fun hc he => by
+    have h0 : (cM.envAt k g1 st.data).vars 42 = 0#64 := (elow 42 (by omega)).trans he
+    simp only [SBool.eval, Sym.eval, h0] at hc
+    exact absurd hc (by decide)
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wM ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    ⟨fun s hs => (stop_leaf hp hA1 rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
+      fun s hs => (stop_leaf hp hA1 rfl hs.1 r1 (by decide) hs.2.2).mono fun _ h => .inr h,
+      fun s hs => (stop_leaf hp hA1 rfl hs.1 r2 (by decide) hs.2.2).mono fun _ h => .inr h,
+      fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the 32-bit `div`
+    have h42 := hne hc.2.2.2.1
+    obtain ⟨d, pc⟩ := s
+    change pc = Host.addrOf (k + 3530) at hpc
+    subst hpc
+    have hc32 : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (g1 43) (BitVec.ofNat 64 32))
+        (BitVec.ofNat 64 0) = true := hc.1
+    rw [e43, shr32_eq_zero (by omega), decide_eq_true_iff] at hc32
+    obtain ⟨hq32, hr32⟩ := div32_apply (winWords m0 b) (rwOf m0) hc32 (by omega)
+    have hrax := hm.regs .rax _ rax3
+    have hrdx := hm.regs .rdx _ rdx3
+    have hrdi := hm.regs .rdi _ rdi3
+    change _ = UnOp.apply .trunc .W32 (g1 43) at hrax
+    change _ = g1 33 at hrdi
+    rw [e43] at hrax
+    rw [e33] at hrdi
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .rdi) (i := 50) (j := 51) (placed_infix hp code_divM.1) hm
+      (by rw [hrdx]; rfl) (by rw [hrdi]; exact low32_ne (by omega) (by omega))
+      (by rw [hrax, hrdi, hq32, hq]; exact e50) (by rw [hrax, hrdi, hr32, hr]; exact e51)) fun s' ⟨hps, hms⟩ => ?_
+    refine walk_then hp wM3d hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
+      ⟨fun s'' hs => (stop_leaf hp hA1 rfl hs.1 r3d (by decide) hs.2.2).mono fun _ h => .inr h,
+        fun s'' ⟨hm', _, hpc'⟩ => hnext h42 hm' hpc' ok3 ?_, trivial⟩
+    simp only [edgeOk2, Bool.and_eq_true] at ok3
+    exact ok3.1.1.2
+  · -- the 64-bit `div`
+    have h42 := hne hc.2.2.2.1
+    obtain ⟨d, pc⟩ := s
+    change pc = Host.addrOf (k + 3525) at hpc
+    subst hpc
+    obtain ⟨hq64, hr64⟩ := div64_apply (winWords m0 b) (rwOf m0) (by omega) (by omega)
+    have hrax := hm.regs .rax _ rax4
+    have hrdx := hm.regs .rdx _ rdx4
+    have hrdi := hm.regs .rdi _ rdi4
+    change _ = g1 43 at hrax
+    change _ = g1 33 at hrdi
+    rw [e43] at hrax
+    rw [e33] at hrdi
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .rdi) (i := 50) (j := 51) (placed_infix hp code_divM.2) hm
+      (by rw [hrdx]; rfl) (by rw [hrdi]; exact ofNat_ne (by omega) (by omega))
+      (by rw [hrax, hrdi, hq64, hq]; exact e50) (by rw [hrax, hrdi, hr64, hr]; exact e51)) fun s' ⟨hps, hms⟩ => ?_
+    refine walk_then hp wM4d hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
+      ⟨fun s'' hs => (stop_leaf hp hA1 rfl hs.1 r4d (by decide) hs.2.2).mono fun _ h => .inr h,
+        fun s'' ⟨hm', _, hpc'⟩ => hnext h42 hm' hpc' ok4 ?_, trivial⟩
+    simp only [edgeOk2, Bool.and_eq_true] at ok4
+    exact ok4.1.1.2
 
 end
 
