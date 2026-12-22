@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Tpl
-public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
