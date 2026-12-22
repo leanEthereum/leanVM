@@ -118,7 +118,8 @@ def cutS2 (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (o j : Boo
 /-! ## The cuts -/
 
 /-- **After `q`'s `malloc`** (534): RAX the block (ghost 95). -/
-def c534 : Cut2 := cutS2 534 [(.rax, .var 95), (.r14, .ptr 1 0)] (wS2 false false ++ [⟨0, 912, 8, .var 94⟩]) false false 0
+def c534 : Cut2 :=
+  cutS2 534 [(.rax, .var 95), (.r14, .ptr 1 0)] (wS2 false false ++ [⟨0, 912, 8, .var 94⟩]) false false 0
 
 /-- **`q` allocated** (`.LBB325_86`, 574): `malloc` of the output words' 864 bytes next. -/
 def c574 : Cut2 := cutS2 574 [(.r14, .ptr 1 0)] (wS2 false true) false false 578
