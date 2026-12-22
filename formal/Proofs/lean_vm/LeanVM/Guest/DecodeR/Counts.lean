@@ -104,11 +104,11 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   unfold LXS LSS LPS at hT
   obtain ⟨rx, rs, rp, hrx, hrs, hrp⟩ := raw_slots MF
   have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = LXS σ := by
-    rw [MF.lxs, gLog_gen_pow (by omega)]; rfl
+    rw [MF.lxs, gLog_gen_pow (by omega)]
   have hs : gLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) = LSS σ := by
-    rw [MF.lss, gLog_gen_pow (by omega)]; rfl
+    rw [MF.lss, gLog_gen_pow (by omega)]
   have hp : gLog (σ (.n (val% «main» "pc_slots_g"))) = LPS σ := by
-    rw [MF.pcs, gLog_gen_pow (by omega)]; rfl
+    rw [MF.pcs, gLog_gen_pow (by omega)]
   rw [← lg_eq_gLog] at h2 h5 h8
   rw [← lg_eq_gLog σ 2, ← lg_eq_gLog σ 5, ← lg_eq_gLog σ 8, hx, hs, hp]
   rw [hx, hs, hp] at h22
