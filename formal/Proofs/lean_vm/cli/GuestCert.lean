@@ -263,15 +263,18 @@ def jumpTable (f0 : CompiledFunction) : Std.HashMap ℕ ℕ :=
       | none => m
     | _ => m) {}
 
-/-- The table bases of every table jump `DEREF *(fp[x]·g^t) = fp[c]; JUMP .., fp[c], ..`, and the
-size of each table region, up to the next base. -/
+/-- A table jump `DEREF *(fp[x]·g^t) = fp[c]; JUMP .., fp[c], fp[f]`: its target the cell just read, its frame
+another cell. An `assert_in_k(v, v)` of a value just loaded is the same pair but for its frame, `v`'s cell again. -/
+def tableJump (o3 od of : ℕ) : Bool := o3 == od && od != of
+
+/-- The table bases of every table jump (`tableJump`), and the size of each table region, up to the next base. -/
 def tableRegions (fns : List CompiledFunction) (jtEnd : ℕ) : Std.HashMap ℕ ℕ := Id.run do
   let mut bases : Array ℕ := #[]
   for f in fns do
     let c := f.code.toArray
     for i in [1:c.size] do
       match c[i - 1]!, c[i]! with
-      | .deref _ t o3 .cell, .jump _ od _ => if o3 == od then bases := bases.push t
+      | .deref _ t o3 .cell, .jump _ od of => if tableJump o3 od of then bases := bases.push t
       | _, _ => pure ()
   let bs := (bases.toList.eraseDups.mergeSort)
   let mut m : Std.HashMap ℕ ℕ := {}
@@ -987,8 +990,8 @@ def factsOf (T : Tables) (f : CompiledFunction) (main : Bool) : GFacts := Id.run
   let mut arms : Std.HashMap ℕ (List ℕ) := {}
   for i in [1:n] do
     match c[i - 1]!, c[i]! with
-    | .deref _ t o3 .cell, .jump _ od _ =>
-      if o3 == od then
+    | .deref _ t o3 .cell, .jump _ od of =>
+      if tableJump o3 od of then
         let size := (T.regions.get? t).getD 0
         let tg := (List.range size).map fun s => (T.jt.get? (t + s)).getD 0
         if tg.all fun x => f.entryPc < x && x < f.entryPc + n then
