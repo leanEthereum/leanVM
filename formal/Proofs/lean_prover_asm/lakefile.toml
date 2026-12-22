@@ -68,6 +68,7 @@ defaultTargets = [
   "ProverAsmBusCoarsen",
   "ProverAsmBusProductsInto",
   "ProverAsmBusProducts",
+  "ProverAsmBusRms",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -289,6 +290,13 @@ globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 name = "ProverAsmBusProducts"
 roots = []
 globs = ["ProverAsm.Bus.X64.Products.+"]
+
+# `round_message_scalar`'s window's machine code against its contract (`ProverAsm/Bus/X64/Rms*`), through
+# the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusRms"
+roots = []
+globs = ["ProverAsm.Bus.X64.Rms.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.
