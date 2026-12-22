@@ -55,7 +55,7 @@ namespace ProverAsm.Statement.TranscriptTier
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Transcript ProverAsm.Statement.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Prover
-open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre DispatchMem)
+open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre DispatchMem DispatchRt PoolReady)
 
 /-! ## The search -/
 
@@ -177,33 +177,31 @@ abbrev grindStack (S : Nat) : Nat :=
   664 + 8 + max (max duplexStack firstNonceStack) (S + drainFrame)
 
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
-thread-local storage at `tb`: the pool (`PoolMem`), `TOPOLOGY`, `POOL`, `GLOBAL_PANIC_COUNT`, the
-closure's vtable, the `tls_index` at `tlsIndex`, the thread's `IN_TASK` byte at `tb + dtpoff` and
-its `WORKER_ID` at `cell`. -/
+thread-local storage at `tb`: a dispatch's (`DispatchShared`: the pool, `TOPOLOGY`, `POOL` and its
+`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT`, the closure's vtable, the `tls_index` at `tlsIndex`
+and the thread's `IN_TASK` byte at `tb + dtpoff`. -/
 def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex dtpoff : BitVec 64)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  PoolMem p wp T d q ∨ InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨
-    InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
-    InRange tlsIndex 16 q ∨ InRange (tb + dtpoff) 1 q ∨ InRange cell 8 q
+  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
+    InRange tlsIndex 16 q ∨ InRange (tb + dtpoff) 1 q
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
-reads too); no panics so far; the topology of `T` threads set
-up and, for `T ≥ 2`, the pool at `p` (workers at `wp`) between two dispatches; the `T` workers'
-scratches `sc` holding their lines (`TlsScratch`, which `drain` takes), apart from the stack, the
-tables, the state and its blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the
-`tls_index` at `tlsIndex` with offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff`
-clear and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory
-apart from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. -/
+reads too); no panics so far; the pool ready (`PoolReady`: the topology of `T` threads, the pool at
+`p`, workers at `wp`, between two dispatches, the `T` workers' scratches `sc` holding their lines,
+which `drain` takes), the scratches apart from the stack, the tables, the state and its blocks
+(`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex` with
+offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff` clear and its `WORKER_ID` at
+`cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart from the stack, the
+tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
+on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
   PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
-    sponge.ground = none ∧ NoPanics m.dmem ∧ TopologyAt T m.dmem ∧
-    (T < 2 ∨ PoolAt p wp T m.dmem) ∧
-    TlsScratch σ T sc.tbs sc.off sc.lines m.dmem ∧
+    sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell sc m.dmem ∧
     ScratchPre T sc (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) ∧
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
@@ -217,29 +215,27 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
 def grindFound (sponge : Sponge) : Option E :=
   Id.run (findNonceM (m := Id) keccakF1600 Whir.queryGrindingBits sponge)
 
-/-- `grind`'s postcondition. Memory changes only in the state, the proof's old block, `IN_TASK` and
-where code that dispatches may write (`DispatchMem`: the stack, the runtime's memory, what was
-unmapped, the pool, the workers' scratches); the runtime holds at `σ'` (`RtAt`), the scratches hold
-some lines (`TlsScratch`), the runtime owns only what it owned, what was unmapped, the proof's old
-block and the scratches' old lines, and every live block but those is still live, the proof's
-block too; `IN_TASK` is clear and, for `T ≥ 2`, the pool between two dispatches again.
+/-- `grind`'s postcondition. The runtime and the pool after a call that dispatches (`DispatchRt`,
+with the proof's old block among the blocks it may hand back: the runtime at `σ'`, the pool ready
+again with the scratches at `lines'`, every live block but the scratches' old lines and the proof's
+old block still live, the runtime owning only what it owned, the unmapped, those lines and that
+block); memory changes only in the state, the proof's old block, `IN_TASK` and where code that
+dispatches may write (`DispatchMem`: the stack, the runtime's memory, what was unmapped, the pool,
+the workers' scratches); the proof's block is live and `IN_TASK` clear.
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
 next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
 needs again holds: the runtime owns neither the state, nor the pool, nor `IN_TASK`, and the stack
 is apart from the state and its blocks. -/
-def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb dtpoff : BitVec 64) (σ : RtState)
+def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell dtpoff : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
-  ∃ σ' pv lines', RtAt rt σ' m'.dmem ∧ TlsScratch σ' T sc.tbs sc.off lines' m'.dmem ∧ Saved m m' ∧
+  ∃ σ' pv lines', DispatchRt rt σ σ' p wp cell T sc (h.proof.block 1) lines' m m' ∧ Saved m m' ∧
     SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem n σ p wp T sc m q ∨ InRange ps psSize q ∨
       InRegions (h.proof.block 1) q ∨ InRange (tb + dtpoff) 1 q) ∧
-    (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.proof.block 1) q ∨
-      InRegions (sc.blocks T) q) ∧
-    (∀ b ∈ σ.live, b ∉ h.proof.block 1 → b ∉ sc.blocks T → b ∈ σ'.live) ∧ (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧
-    Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
-    WordAt m'.dmem (tb + dtpoff) 1 0 ∧ (T < 2 ∨ PoolAt p wp T m'.dmem) ∧ m'.df = false ∧
+    (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
+    WordAt m'.dmem (tb + dtpoff) 1 0 ∧ m'.df = false ∧
     NotOwned σ' [(ps, psSize)] ∧
     (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + dtpoff) 1 q → ¬ σ'.own q) ∧
     Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧
@@ -259,7 +255,7 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
   ∀ σ T p wp (sc : Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! grindSym)
       (GrindPre rt S tb cell tlsIndex dtpoff σ T p wp sc sponge proof openings h)
-      (GrindPost rt S tb dtpoff σ T p wp sc sponge proof openings h)
+      (GrindPost rt S tb cell dtpoff σ T p wp sc sponge proof openings h)
 
 /-! ## The callees -/
 
