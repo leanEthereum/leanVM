@@ -229,7 +229,8 @@ builder of `leavesSt` with whatever flags its `OnceLock` holds. -/
 def PU (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  st.cut = 0 ∧ done (first >>> (g 25).toNat) = false ∧ d.df = false ∧ Shape st xs g ∧ Block st first g ∧
+  st.cut = 0 ∧ done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧
+    d.df = false ∧ Shape st xs g ∧ Block st first g ∧
     OnceAt rt S σ0 m0 X fp (fun i => done i || i == first >>> (g 25).toNat) g d ∧
     (∀ a, Y a → (m0.dmem.get? a).isSome → ¬InRange (np + BitVec.ofNat 64 (32 * first)) (32 * (g 20).toNat) a →
       d.dmem.get? a = m0.dmem.get? a) ∧
@@ -326,7 +327,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  obtain ⟨hd, hdf, hsh, hbl, hon, hkx⟩ := hA.p
+  obtain ⟨hd, h24f, hdf, hsh, hbl, hon, hkx⟩ := hA.p
   obtain ⟨h22, h21, h20, h23, hmul, -⟩ := id hsh
   obtain ⟨hpow, h25, hal, hfn, h24⟩ := id hbl
   obtain ⟨-, ⟨K, hK, hK62⟩, -, hleaf, -, u248, u256, u264, -, u320, -, -, -⟩ := apre_b h
@@ -431,7 +432,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
   have hnwB : NoWrap (reg m0 .rdi) builderBytes := hnwP
   have hnotB : ∀ i < 328, ¬InRange out (32 * (g 20).toNat) (reg m0 .rdi + BitVec.ofNat 64 i) :=
     fun i hi => not_inRange_of_apart hnwB hnwO (apart_symm hapO) hi
-  refine ⟨hcut, hd, hdf2, hsh, hbl, ?_, fun a ha hm0 hno => ?_, fun fp' hol' => ?_⟩
+  refine ⟨hcut, hd, h24f, hdf2, hsh, hbl, ?_, fun a ha hm0 hno => ?_, fun fp' hol' => ?_⟩
   · -- the flags
     refine (hon.of_same hrt hleafS hk1 (once_off h) rfl).of_sameR hrt (R := InRange out (32 * (g 20).toNat))
       (hfr.mono fun a ha => ha.elim .inr fun h' => .inl (callee_stack hrt hSl hrsp (scratchRet_of_scratch h')).1)
