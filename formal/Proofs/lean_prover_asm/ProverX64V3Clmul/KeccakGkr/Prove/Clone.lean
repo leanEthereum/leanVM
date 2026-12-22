@@ -379,6 +379,136 @@ theorem c163_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ⟨hG, h44, hV.write he (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb))
         hk hs (fun p hp ↦ hp) hdf⟩⟩
 
+
+/-- `P170` with other ghosts, the same at `30`, `31`, `35` to `41`, `43`, `44`. -/
+theorem P170.regh {g g' : Nat → BitVec 64} {d : MachineData} (h : P170 c g d)
+    (hk : ∀ i ∈ [30, 31, 35, 36, 37, 38, 39, 40, 41, 43, 44], g' i = g i) : P170 c g' d := by
+  obtain ⟨hG, h44, hV⟩ := h
+  have hcl : clBl c g' = clBl c g := by
+    unfold clBl wBl
+    rw [ptBl_regh fun i hi ↦ hk i (by simp at hi ⊢; omega), hk 43 (by simp)]
+  have hvs : vs170 c g' = vs170 c g := by
+    unfold vs170; rw [hk 38 (by simp), hk 43 (by simp)]
+  refine ⟨hG.regh fun i hi ↦ hk i (by simp at hi ⊢; omega), (hk 44 (by simp)).trans h44, ?_⟩
+  rw [hcl, hvs]
+  exact hV.regh fun i hi ↦ hk i (by simp at hi ⊢; omega)
+
+/-- The `mu` table's `malloc` from a cut with `P170`, the weights `1600`: at `c199`. -/
+theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
+    {PA : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hE : OnEntry A) (hP : P170 c g st.data) (hw : c.output.weights.length = 1600) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" 199))
+    (hW : writesWithin S lim0 = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
+    (hrdi : S.reg .rdi = some (.lit 384))
+    (hok : callOk2 [] [(.rax, 47)] [] A c199 8 S lim0 [cstk] [] = true)
+    (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) A c199) = true) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st1 := by
+  obtain ⟨hG, h44, hV⟩ := hP
+  have hn : (reg st1.data .rdi).toNat = 384 := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
+  refine (malloc_step (B := c199) he hmal hA hA0 hE hV
+      (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hm hpc hW hrsp hok hcv rfl
+      (by decide) rfl rfl (by decide) (by rw [hn]; omega) fun d _ hres ↦ ?_).mono
+    fun _ h ↦ ⟨_, h⟩
+  set g' := gC [] [(.rax, 47)] [] (A.envAt k g st.data) d
+  have hk' : ∀ i, i ≠ 47 → g' i = g i := fun i h1 ↦
+    gC_keep (fun q hq ↦ by cases hq) (fun q hq ↦ by
+      simp only [List.mem_singleton] at hq; subst hq; exact Ne.symm h1) fun q hq ↦ by cases hq
+  have hcl : clBl c g' = clBl c g := by
+    unfold clBl wBl
+    rw [ptBl_regh fun i hi ↦ hk' i (by simp at hi; omega), hk' 43 (by decide)]
+  have hvs : vs170 c g' = vs170 c g := by
+    unfold vs170; rw [hk' 38 (by decide), hk' 43 (by decide)]
+  refine ⟨hG.regh fun i hi ↦ hk' i (by simp at hi; omega), hw, ?_⟩
+  rw [hcl, hvs]
+  rw [hn] at hres
+  exact hres
+
+/-- **From `c170`**: the third division (`depth` at most `12`), the `mu` table's `malloc`, or a
+stop (an assertion of `first_claim`). -/
+theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g' st') ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
+  have hP := hA.p
+  obtain ⟨hG, h44, hV⟩ := hP
+  obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
+  have hw63 := (weights_vec he).choose_spec.2.2.2
+  obtain ⟨w0, r1, r2, r3, rd3, wW3⟩ := w170_ok
+  let env := c170.envAt k g st.data
+  have h30 : g 30 = BitVec.ofNat 64 c.w.shape.depth := hV.pk.g30
+  have hle : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
+      (.cmp .eq .W64 (.var 30) (.lit 12))).eval env = decide (c.w.shape.depth ≤ 12) :=
+    le_cond h30 (by omega) (by decide)
+  have h44e : (Sym.var 44).eval env = BitVec.ofNat 64 c.output.weights.length := h44
+  refine At2.walk hp hA w170 ⟨trivial, trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the third division
+    have h1 := hc.1
+    simp only at h1
+    rw [hle, decide_eq_true_eq] at h1
+    refine .done _ (.inr (.inl ⟨_, edge_step (B := c181) he hA rfl hm hpc w0 e181 e181_cov
+      (fun q hq ↦ by
+        simp only [σ181, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl <;> decide) rfl (by decide) rfl rfl fun hk hs hdf ↦ ?_⟩))
+    set g' := gOf (σ181 (regOf w170.S0 .rax)) env
+    have hk' : ∀ i, i ≠ 59 → i ≠ 46 → g' i = g i := fun i h1 h2 ↦ gOf_keep fun q hq ↦ by
+      simp only [σ181, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact Ne.symm h1
+      · exact Ne.symm h2
+    refine ⟨P170.regh ⟨hG, h44, hV.write he
+        (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hk hs (fun p hp ↦ hp)
+        hdf⟩ fun i hi ↦ hk' i (by simp at hi; omega) (by simp at hi; omega), h1,
+      quotS_eval h30 hdvd hd0, isZ24_eval w170_z⟩
+  · -- the `mu` table's `malloc`
+    have h1 := hc.1
+    simp only at h1
+    rw [ne1600_cond h44e (by omega)] at h1
+    simp only [Bool.not_eq_false', decide_eq_true_eq] at h1
+    exact (mu_malloc he hmal hA rfl ⟨rfl, rfl⟩ hA.p h1 hm hpc wW3 r3 rd3 e199a e199a_cov).mono
+      fun _ h ↦ .inr (.inr h)
+
+/-- **The third division**, to `c182`. -/
+theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st') st := by
+  obtain ⟨⟨hG, h44, hV⟩, -, h46, h59⟩ := hA.p
+  exact div_step (j := 46) (r := .rcx) hp he code_181 rfl rfl (Nat.le_refl _) rfl rfl rfl e182
+    e182_cov hA hV.pk.g30 h46 (by rw [hA.m.regs .rax (.var 59) rfl]; exact h59)
+    fun d hd hdf ↦ ⟨⟨hG, h44, hV.of_dmem he
+      (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hd hdf⟩, h46⟩
+
+/-- **From `c182`**: the `mu` table's `malloc`, or a stop. -/
+theorem c182_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
+  obtain ⟨hP, -⟩ := hA.p
+  have hw63 := (weights_vec he).choose_spec.2.2.2
+  obtain ⟨r0, r1, r2, rd2, wW2⟩ := w182_ok
+  have h44e : (Sym.var 44).eval (c182.envAt k g st.data) =
+      BitVec.ofNat 64 c.output.weights.length := hP.2.1
+  refine At2.walk hp hA w182 ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  have h1 := hc.1
+  simp only at h1
+  rw [ne1600_cond h44e (by omega)] at h1
+  simp only [Bool.not_eq_false', decide_eq_true_eq] at h1
+  exact (mu_malloc he hmal hA rfl ⟨rfl, rfl⟩ hP h1 hm hpc wW2 r2 rd2 e199b e199b_cov).mono
+    fun _ h ↦ .inr h
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
