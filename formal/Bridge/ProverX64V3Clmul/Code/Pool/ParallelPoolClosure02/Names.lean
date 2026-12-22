@@ -9,4 +9,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Pool" "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB1a_11get_or_initNCNvB1J_4pool0E0zE0E0B1J_" "ParallelPoolClosure02" "Names"
+ingest_x64_prover "Pool" "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB1a_11get_or_initNCNvB1J_4pool0E0zE0E0B1J_" "ParallelPoolClosure02" "ParallelPoolClosure02" "Names"

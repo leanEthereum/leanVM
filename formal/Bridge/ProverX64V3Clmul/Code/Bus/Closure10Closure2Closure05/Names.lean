@@ -9,4 +9,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Bus" "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable9quicksort9quicksortINtNtNtBa_3ops5range5RangejENCINvMB8_SB17_20sort_unstable_by_keyjNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf12build_leavess8_0s0_0E0EB2i_" "Closure10Closure2Closure05" "Names"
+ingest_x64_prover "Bus" "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable9quicksort9quicksortINtNtNtBa_3ops5range5RangejENCINvMB8_SB17_20sort_unstable_by_keyjNCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf12build_leavess8_0s0_0E0EB2i_" "Closure10Closure2Closure05" "Closure10Closure2Closure05" "Names"

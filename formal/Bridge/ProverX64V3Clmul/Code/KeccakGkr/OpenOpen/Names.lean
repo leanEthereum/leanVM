@@ -9,4 +9,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "KeccakGkr" "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open4open" "OpenOpen" "Names"
+ingest_x64_prover "KeccakGkr" "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open4open" "OpenOpen" "OpenOpen" "Names"

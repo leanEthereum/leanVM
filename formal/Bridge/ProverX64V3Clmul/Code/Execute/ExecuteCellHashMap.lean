@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Execute" "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtNtCs8ZKwes1zzDd_3std11collections4hash3map7HashMapmNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4CellINtNtB4_4hash18BuildHasherDefaultNtB1z_4FoldEEEB1D_" "ExecuteCellHashMap"
+ingest_x64_prover "Execute" "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtNtCs8ZKwes1zzDd_3std11collections4hash3map7HashMapmNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4CellINtNtB4_4hash18BuildHasherDefaultNtB1z_4FoldEEEB1D_" "ExecuteCellHashMap" "ExecuteCellHashMap"

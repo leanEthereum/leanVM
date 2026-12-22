@@ -12,4 +12,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Keccak" "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes27hash_many_from_state_uninit" "LanesHashManyFromStateUninit" "Part3"
+ingest_x64_prover "Keccak" "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes27hash_many_from_state_uninit" "LanesHashManyFromStateUninit" "LanesHashManyFromStateUninit" "Part3"
