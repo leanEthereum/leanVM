@@ -94,6 +94,9 @@ sym_walk wPostR := run code (jumpTable code) [] postR.i postR.S
 
 sym_walk wPostM := run code (jumpTable code) [] postM.i postM.S
 
+/-- The code jumps through no value, so its copies' walks follow its own (`run_relabel`). -/
+theorem noJmpVal_code : noJmpVal code = true := by heavy_decide
+
 /-! ## The leaves' conditions -/
 
 /-- The bound `2^63 - align` the size is tested against (RCX at the test). -/
@@ -879,7 +882,7 @@ theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt
   have hcap : ∀ {b : Bool}, (cZero (.var 4)).eval (entry.envAt k (g0 m0) m0) = b →
       b = decide (reg m0 .rsi = 0) := fun h => by rw [cZero_spec h]; rw [← hg4]; rfl
   refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code) wEntry rfl)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wEntry rfl)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- the dangling block of size 0
@@ -1004,7 +1007,7 @@ theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt S
   obtain ⟨hdf, hc0, hb, hinv0, hgs0⟩ := hA.p
   have hold := old_of_eq (size := size) hc0
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code) wMal rfl) ⟨rfl, trivial⟩ ?_
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st1 ⟨hm, hc, hpc⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
@@ -1095,7 +1098,7 @@ theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
   have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
@@ -1122,7 +1125,7 @@ theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
