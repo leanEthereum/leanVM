@@ -1,6 +1,9 @@
 module
 
-public import ProverAsm.Witness.X64.Tramp.Run.Facts
+public import Elf.X64.Sym.Cfg.Cut2
+public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # A trampoline's runtime, tracked through its run
@@ -10,7 +13,7 @@ contract can state at the return (`RtStep`): `RtNow` is that state at a point of
 runtime `σ0` with the workers' scratches holding `lines` at the entry `m0`, with the trampoline's
 live blocks `bs` on top of the entry's.
 
-- `RtNow.frame`: a write off the runtime keeps it;
+- `RtNow.frame`, `RtNow.frameBs`: a write off the runtime, or in the trampoline's blocks, keeps it;
 - `RtNow.of_rtPost`: a call into the runtime keeps it, with the live blocks the call leaves;
 - `RtNow.calloc`, `RtNow.free`: an allocation adds its block (if it does not fail), a `free` of the
   trampoline's newest block takes it off.
@@ -38,28 +41,18 @@ def RtNow (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
 variable {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **The runtime survives a write off it**: a change of memory, keeping mapped memory mapped, in
-bytes that are not the runtime's at the entry, were data memory then, are no GOT slot's and in no
-worker's scratch. -/
-theorem RtNow.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
-    (h : RtNow rt T tbs off lines σ0 m0 bs d) (hk : Kept d d') {W : BitVec 64 → Prop}
-    (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) :
-    RtNow rt T tbs off lines σ0 m0 bs d' := by
-  obtain ⟨σ, hrt, htls, hlive, hown, hborn⟩ := h
-  have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦ by
-    rcases hown p ho with h | h
-    · exact (hW p hp).1 h
-    · exact (hW p hp).2.1 h
-  refine ⟨σ, ⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun h ↦ notOwn p h hp,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi h ↦ (hW _ h).2.2.2.1 l hl i hi (Run.inRange_one.mpr rfl)⟩,
-    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ (hW _ h).2.2.2.2 i hi
-      (Or.inl (by
-        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-        simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown, hborn⟩
+omit [Kraken.Labels] in
+theorem inRange_one {a p : BitVec 64} : InRange a 1 p ↔ p = a := by
+  unfold InRange
+  constructor
+  · intro h
+    have h0 : (p - a).toNat = 0 := by omega
+    rw [BitVec.toNat_sub] at h0
+    have := p.isLt; have := a.isLt
+    apply BitVec.eq_of_toNat_eq
+    omega
+  · rintro rfl
+    simp
 
 omit [Kraken.Labels] in
 /-- A byte in a range is the range's base plus its offset. -/
@@ -79,6 +72,73 @@ theorem cell_off (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi 
   unfold Unm at hu
   rw [Option.isNone_iff_eq_none.mp hu] at this
   cases this
+
+/-- **The runtime survives a write off it**: a change of memory, keeping mapped memory mapped, in
+bytes that are not the runtime's at the entry, were data memory then, are no GOT slot's and in no
+worker's scratch. -/
+theorem RtNow.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNow rt T tbs off lines σ0 m0 bs d) (hk : Kept d d') {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) :
+    RtNow rt T tbs off lines σ0 m0 bs d' := by
+  obtain ⟨σ, hrt, htls, hlive, hown, hborn⟩ := h
+  have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦ by
+    rcases hown p ho with h | h
+    · exact (hW p hp).1 h
+    · exact (hW p hp).2.1 h
+  refine ⟨σ, ⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun h ↦ notOwn p h hp,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
+      fun l hl i hi h ↦ (hW _ h).2.2.2.1 l hl i hi (inRange_one.mpr rfl)⟩,
+    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ (hW _ h).2.2.2.2 i hi
+      (Or.inl (by
+        rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        simp only [scratchCellBytes] at hj ⊢
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown, hborn⟩
+
+/-- **The runtime survives a write to the trampoline's blocks** and off the runtime: a change of
+memory, keeping mapped memory mapped, in bytes each off the runtime (as `RtNow.frame`) or in one of
+the trampoline's live blocks. -/
+theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNow rt T tbs off lines σ0 m0 bs d) (htls0 : TlsScratch σ0 T tbs off lines m0.dmem)
+    (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → (¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) ∨
+      ∃ b ∈ bs, InRange b.1 b.2 p) :
+    RtNow rt T tbs off lines σ0 m0 bs d' := by
+  obtain ⟨σ, hrt, htls, hlive, hown, hborn⟩ := h
+  have inBs : ∀ p, (∃ b ∈ bs, InRange b.1 b.2 p) → ¬ σ.own p ∧ GotApart p 1 ∧
+      (σ0.own p ∨ Unm m0 p) := fun p ⟨b, hb, hp⟩ ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
+    have hbl : b ∈ σ.live := by rw [hlive]; exact List.mem_append_left _ hb
+    refine ⟨hrt.2.1.1 b hbl j hj, fun l hl i hi hin ↦ hrt.2.2.2.1 b hbl l hl i hi ?_,
+      hborn b hb j hj⟩
+    rw [inRange_one.mp hin, InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hj
+  have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp ho ↦ by
+    rcases hW p hp with h | h
+    · rcases hown p ho with h' | h'
+      · exact h.1 h'
+      · exact h.2.1 h'
+    · exact (inBs p h).1 ho
+  refine ⟨σ, ⟨rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun h ↦ notOwn p h hp,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
+      fun l hl i hi h ↦ ?_⟩,
+    fun i hi ↦ ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ h ↦ ?_,
+      (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown, hborn⟩
+  · rcases hW _ h with h | h
+    · exact h.2.2.2.1 l hl i hi (inRange_one.mpr rfl)
+    · exact (inBs _ h).2.1 l hl i hi (inRange_one.mpr rfl)
+  · have hin : InRange (scratchCell (tbs i) off) scratchCellBytes
+        (scratchCell (tbs i) off + BitVec.ofNat 64 j) := by
+      rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      simp only [scratchCellBytes] at hj ⊢
+      omega
+    rcases hW _ h with h | h
+    · exact h.2.2.2.2 i hi (Or.inl hin)
+    · rcases (inBs _ h).2.2 with h' | h'
+      · exact (cell_off htls0 hi hin).1 h'
+      · exact (cell_off htls0 hi hin).2 h'
 
 /-- **A call into the runtime keeps it**: from `σ` (the runtime now, with the trampoline's blocks)
 to `σ'` under `RtPost`, the caller giving `G` (bytes of the runtime's or unmapped at the entry),
