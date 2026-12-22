@@ -9,17 +9,24 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.B1.Pcs.PowerAt
+public import LeanVM.Guest.B1.Pcs.ClosingAt
+public import LeanVM.Guest.B2C.RunsFit
+import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.Budget.PcsLeafWords
 
 /-!
 # The rounds' functions, placed as leaves
 
-`pcs_power` is a leaf of `levelShp`. Its tree pops nothing and is exact at every node, and its words
-are within the leaf's bound, the words certificate's (`Shp.leaf_total_le`).
+`pcs_power` is a leaf of `levelShp`, `pcs_closing` an arm of `finalShp`'s closing dispatch. Their
+trees pop nothing and are exact at every node. `pcs_power`'s words are within its leaf's bound by
+the words certificate (`Shp.leaf_total_le`), `pcs_closing`'s exact words by the kernel's comparison
+with it (`Count.closing_words_le`).
 
 * `placedAt_of_leaf`: a leaf's `PlacedAt` from its completeness popping nothing, exact at every
   node, within words at most the leaf's bound;
-* `pcs_power_placed`: `pcs_power` at `[x, g^n]`, `n < 2^PCS_Q_BITS`, returns `x^n`.
+* `pcs_power_placed`: `pcs_power` at `[x, g^n]`, `n < 2^PCS_Q_BITS`, returns `x^n`;
+* `pcs_closing_placed`: the closing rounds of `i + 1` variables, on the rounds a `foldRun` at zero
+  bits accepts, return a pointer to the last sponge's run and the last claim.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -27,6 +34,7 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -52,6 +60,26 @@ theorem pcs_power_placed (x : E) {n : ℕ} (hn : n < 2 ^ pcsQBits) (Lin : Layout
     (pcs_power_completeAt 16 x hn Lin fun rd t args rets hn hvd hb ↦ ?_)
   exact Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked w_handOk hv hn hvd hb
     fun _ h ↦ absurd h List.not_mem_nil
+
+/-- The arm `i` of the closing dispatch is `closingTable`'s entry of `i + 1` variables. -/
+theorem closingArm_mem {i : ℕ} (hi : i < 5) :
+    (i + 1, pcsClosingArms.getD i 0) ∈ closingTable := by
+  interval_cases i <;> decide
+
+/-- **`pcs_closing`, placed**: the arm `i` of the closing dispatch, on `i + 1` rounds that
+`foldRun` accepts at zero bits from the sponge `S` and `claim`. The caller's words hold the sponge's
+cells at `fsE`, the rounds' words at `curE` and their challenges at `tlE`. -/
+theorem pcs_closing_placed {i : ℕ} (hi : i < 5) {rounds : List (E × E × E)} {S : KeccakState}
+    {claim : E} {out : List E × E × KeccakState} {fsE curE tlE : ℕ} {Lin : Layout}
+    (hlen : rounds.length = i + 1) (hrun : foldRun 0 rounds S claim = some out)
+    (hS : (fsE, cellsList S) ∈ Lin) (hcur : (curE, foldWords 0 rounds) ∈ Lin)
+    (htl : (tlE, out.1) ∈ Lin) :
+    PlacedAt (pcsClosingArms.getD i 0) Lin
+      [VerifySub.ptr fsE, VerifySub.ptr curE, claim, VerifySub.ptr tlE]
+      (RunOut out.2.2 [] [out.2.1]) (armShp pcsClosingArms i []) [] := by
+  obtain ⟨v, hv, hle⟩ := closing_words_le hi
+  exact placedAt_of_leaf hv hle (fun _ h ↦ absurd h List.not_mem_nil)
+    (pcs_closing_completeAt LeanVM.Guest.B2C.runsFit _ (closingArm_mem hi) 16 hlen hrun hS hcur htl)
 
 end
 end LeanVM.Guest.B1.Pcs
