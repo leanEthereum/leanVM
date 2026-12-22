@@ -392,7 +392,7 @@ elab_rules : tactic
 macro "field_close_x4" : tactic => `(tactic| (
   simp only [F192x4.mul, Mixed4.reduce, F192x4.mulUnreduced, FieldLanes.karatsuba, FieldLanes.fold,
     FieldLanes.clmul,
-    reduceHalves256, reduceLanes256]
+    reduceHalves, reduceLanes]
   funext k
   fin_cases k <;>
   simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Matrix.cons_val_zero, Matrix.cons_val_one,

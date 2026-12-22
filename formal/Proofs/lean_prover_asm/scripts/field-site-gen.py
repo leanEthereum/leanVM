@@ -1012,7 +1012,7 @@ def render(site, data, ns_prefix):
             hn.append(nm)
         for r in data["tab_regs"]:
             nm = f"hT{r}" if len(data["tab_regs"]) > 1 else "hT"
-            hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpill256)")
+            hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{r} ⸩) = gSpillTable .W256)")
             hn.append(nm)
     else:
         i = 0
@@ -1042,7 +1042,7 @@ def render(site, data, ns_prefix):
     for t, label in enumerate(data["rips"]):
         w = 32 if x4 else 16
         suf = "" if t == 0 else str(t + 1)
-        gname = "gSpill256" if x4 else "FieldE.gSpill"
+        gname = "(gSpillTable .W256)" if x4 else "FieldE.gSpill"
         if spill:
             frame = f"(Holds {w} (Kraken.label! \"{label}\").toBitVec {gname}.toInt ⋆ R)"
         else:

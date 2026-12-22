@@ -175,10 +175,8 @@ theorem modelProve_eq_specProve_start
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program
         program.decoded.witness (x.input.word0, x.input.word1) exec)
       (C₀.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).2 W steps)
-    (hcount : KeccakStepsCount G
-      (Execute.planNew (program.decoded.compiled σ) program.decoded.witness).1
-      program.decoded.witness (x.input.word0, x.input.word1) t)
-    (hagree : OpCountsAgree t) :
+    (hkec : ReplayKeccaks x.prog x.input
+      ((program.decoded.compiled σ).advice program.decoded.witness) t) :
     let C := withKeccakModels C₀ committed len freshW freshR
     let w := witnessOfRun C program program.decoded.witness (x.input.word0, x.input.word1) exec
     let S := proveScript C (C.logBytecode program) program w (x.input.word0, x.input.word1) ρ
@@ -202,7 +200,7 @@ theorem modelProve_eq_specProve_start
   obtain ⟨hP, hS', hmf⟩ := Execute.planNew_rel Execute.gInj hgood hencp hw hC
   rw [← hexe] at he
   exact modelProve_eq_specProve_shim C₀ hlogB hM F hv.1 hC hP hS' hmf hw hb hl hex he hW hρ hrun
-    hfit hR hB hcount hagree
+    hfit hR hB hkec
 
 
 end
