@@ -212,9 +212,10 @@ shared pages, which the segments' own cells are, and on its own state. -/
 structure SegMachine (S E A G : Type) where
   /-- `walk::<Segment>`. -/
   interp : Interp (S × G) E
-  /-- The seeds in place and the segment's start (`segments.rs:305`): segment `c`, which runs
-  iterations `a..b`. -/
-  init : S → Prediction A → Nat → Nat → Nat → S × G
+  /-- The seeds in place and the segment's start (`segments.rs:305`): segment `c` of those the
+  bounds delimit, which runs iterations `bs[c]..bs[c+1]`; the first and last bounds give where
+  the segments' own cells begin (`par_lo`, `segments.rs:296`). -/
+  init : S → Prediction A → List Nat → Nat → S × G
   /-- `Segment::abandoned`. -/
   abandoned : G → Bool
   /-- `merge` (`segments.rs:370`) of a segment that ran to iteration `b`, the last one or not. -/
@@ -234,13 +235,11 @@ inductive RunSegs (M : SegMachine S E A G) (p : Prediction A) (bs : List Nat) :
     Nat → S → Option (S × List G) → Prop
   | done {c : Nat} {s : S} : bs.length ≤ c + 1 → RunSegs M p bs c s (some (s, []))
   | failed {c : Nat} {s : S} {r : Except E (Bool × (S × G))} : c + 1 < bs.length →
-      Walk M.interp (p.stop (bs.getD (c + 1) 0)) (M.init s p c (bs.getD c 0) (bs.getD (c + 1) 0))
-        r →
+      Walk M.interp (p.stop (bs.getD (c + 1) 0)) (M.init s p bs c) r →
       segOut M r = none → RunSegs M p bs c s none
   | ran {c : Nat} {s s' : S} {g : G} {r : Except E (Bool × (S × G))}
       {rest : Option (S × List G)} : c + 1 < bs.length →
-      Walk M.interp (p.stop (bs.getD (c + 1) 0)) (M.init s p c (bs.getD c 0) (bs.getD (c + 1) 0))
-        r →
+      Walk M.interp (p.stop (bs.getD (c + 1) 0)) (M.init s p bs c) r →
       segOut M r = some (s', g) → RunSegs M p bs (c + 1) s' rest →
       RunSegs M p bs c s (rest.map fun x => (x.1, g :: x.2))
 
