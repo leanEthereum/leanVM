@@ -219,13 +219,14 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     show SliceAt 8 8 (KAt fun _ ↦ True) m (g 2).toNat c.committed.toList
     rw [h2]
     refine sliceK_copy hc fun i hi j hj ↦ ?_
-    have hb := (hc.2.2.2 i hi).2
-    have hj' : j < (ProverAsm.Statement.leBytes 8 _).length := by
+    obtain ⟨-, hby, hR⟩ := hc.2.2.2 i hi
+    have hj' : j < (ProverAsm.Statement.leBytes 8 (c.committed.toList[i].lane.toNat)).length := by
       simp [ProverAsm.Statement.leBytes]; exact hj
-    have hRd : c.Rd (BitVec.ofNat 64 (_ + 8 * i) + BitVec.ofNat 64 j) := hb.2 j hj'
-    have hmap : (c.m0.dmem.get? (BitVec.ofNat 64 (_ + 8 * i) + BitVec.ofNat 64 j)).isSome := by
-      rw [hb.1 j hj']; rfl
-    rw [rd_same he hr hk hRd hmap, hr.rd_get he hRd hmap]
+    have hRd := hR j hj'
+    have hmap : (c.m0.dmem.get? (ProverAsm.Statement.at'
+        (BitVec.ofNat 64 ((reg c.m0 .rcx).toNat + 8 * i)) j)).isSome := by
+      rw [hby j hj']; rfl
+    exact (rd_same he hr hk hRd hmap).trans (hr.rd_get he hRd hmap)
   case buf =>
     have hnw := hr.blockNw (List.mem_cons_self (a := sumsBl c g))
     refine ⟨fun i hi ↦ ?_, hnw⟩
