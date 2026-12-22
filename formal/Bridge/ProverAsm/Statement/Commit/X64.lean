@@ -43,6 +43,20 @@ absorb, complete, finish}`) state the builder's state, which the Rust-shaped mod
 
 The placement of the pinned functions on the host (`placed`) and the stack each entry uses are parameters, as
 in `ProverAsm.Statement.ProveCorrect`'s draft, until the entry points are ingested and a proof bounds the stack.
+
+The layouts' evidence, from the pinned assembly and from `offset_of!` built with the pinned toolchain (`1.99.1`):
+
+- `AdditiveNttF64`: `twiddle` reads the tables' buffer at `32` and their count at `40`, the evaluations' buffer at
+  `8` and length at `16`.
+- `Window`: `transform` reads the length at `8` and `num_ntts` at `16` of the window at RDX.
+- `Source::Lanes`: `transform` compares the tag at `0` of the source at R8 with `3` and reads the message's length
+  at `16` and `n_lanes` at `24`.
+- `Plan`: `offset_of!` gives `log_d`, `num_ntts`, `start`, `deep_start`, `max_g` at `0`, `8`, `16`, `24`, `32`, 40
+  bytes in all; `(Plan, bool)` is 48 bytes, the `bool` at `40`. `rows` reads the plan of the codeword at RDX from
+  `8` (`log_d` compared with the table's dimension, `num_ntts` at `16`, `deep_start` at `32`), its tag at `0`
+  (`0`, `1`, `2`) and its buffer at `48`; `Codeword` is 72 bytes.
+- `run_layers`: the stack words `num_ntts`, `first_layer`, `outer_log`, `sub_idx`, then `live`, read at entry RSP
+  plus `8`, `16`, `24`, `32`, `40`.
 -/
 
 namespace ProverAsm.Statement.Commit.X64
@@ -231,7 +245,8 @@ def RunLayersSpec [Host] (S : Nat) : Prop :=
 abbrev codewordBytes : Nat := 72
 
 /-- **The `Codeword` at `p`** of an encode on `2^N` positions from layer `start`, `numNtts` lanes a row, of the
-lanes' messages `lane`: its tag at `0`, its plan at `8` (`log_d`, `num_ntts`, `start`, `deep_start`, `max_g`),
+lanes' messages `lane`: its tag at `0`, its plan at `8` (`log_d`, `num_ntts`, `start`, `deep_start`, `max_g` at `8`,
+`16`, `24`, `32`, `40`),
 then at `48`
 
 - `Whole` (`0`): a `Vec<F64>` of the codeword's rows;
@@ -525,15 +540,16 @@ def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
     Regions σ m S rs ∧ ∀ p, tls p → ¬ InRegions rs p
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
-stack's multilinear at `z`; the sponge after drawing `z` and absorbing the value; the value's bytes appended to
-the proof, whose buffer stays live or is replaced by a fresh one; the claim `Point { low_point: z, offset: 0,
+multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table of
+another size is another polynomial); the sponge after drawing `z` and absorbing the value; the value's bytes
+appended to the proof, whose buffer stays live or is replaced by a fresh one; the claim `Point { low_point: z, offset: 0,
 value }`, its point in a fresh heap block. Memory changes only in the `ProverState`, the proof's buffer, the
 claim and what code that dispatches may write (`DispatchMem`), and RSP is as at the start. -/
 def OodPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (tls : BitVec 64 → Prop)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
     (m m' : MachineData) : Prop :=
   let z := (sampledN sponge (loc.logN m)).1
-  let value := mleK stack.toArray z
+  let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧
     rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Kept m.dmem m'.dmem ∧
     (∀ b ∈ σ.live, b ≠ (buf, cap0) → b ∈ σ'.live) ∧
