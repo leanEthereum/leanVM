@@ -94,9 +94,8 @@ theorem gotSlotsL : GotSlots σL dmL :=
 /-- The regions `layout_of`'s call reads and writes, the result and the words read, at `sL`. -/
 theorem regionsL_eq : [(proveLayoutOfLoc.layout sL, 208), (proveLayoutOfLoc.rowsArg sL, 48),
       (proveLayoutOfLoc.result sL, 16)] ++ proveLayoutOfLoc.reads sL =
-    [(0x100980, 208), (0x1001E0, 48), (0x220000, 16), (0x200010, 8), (0x210018, 8), (0x210050, 8),
-      (0x210070, 8), (0x210090, 8), (0x2100B0, 8), (0x2100D0, 8), (0x2100F0, 8)] := by
-  simp only [proveLayoutOfLoc, rowCountAt, execAt_sL, frameAt, off, rsp_sL]
+    [(0x100980, 208), (0x1001E0, 48), (0x220000, 16), (0x200010, 8), (0x210018, 224)] := by
+  simp only [proveLayoutOfLoc, execReads, execAt_sL, frameAt, off, rsp_sL]
   decide
 
 theorem frameL_eq : proveLayoutOfLoc.frame sL = [(0x100000, 144), (0x100098, 40), (0x1000C8, 2688)] := by
@@ -121,13 +120,10 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)
   · intro r hr
-    simp only [proveLayoutOfLoc, execAt_sL, List.mem_cons, List.mem_map, List.mem_range] at hr
-    rcases hr with rfl | rfl | ⟨t, ht, rfl⟩
+    simp only [proveLayoutOfLoc, execReads, execAt_sL, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
     · exact mapped_at (holdL 2 (by decide)) 16 8 (by decide)
-    · exact mapped_at h3 24 8 (by decide)
-    · simp only [rowCountAt, execAt_sL, off]
-      exact mapped_at h3 (80 + 32 * t) 8
-        (by simp only [List.length_append, List.length_replicate, NativeRustc.length_wordBytes]; omega)
+    · exact mapped_at h3 24 224 (by decide)
   · rw [regionsL_eq]
     exact regions_of sL 0 _ (by decide) (by decide) (by decide)
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
