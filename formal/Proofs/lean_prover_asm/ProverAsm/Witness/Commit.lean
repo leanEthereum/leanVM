@@ -23,7 +23,8 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
 - `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
   empty proof, RBP and R13 nonzero frame words;
-- `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar;
+- `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar, the `tls_index` at
+  `0x67000` and `IN_TASK` at `0x37100`;
 - `mleEval_pre`: `MleEvalPre` of the same table and point, `2 = 2^1` words, the path through `fold_low_k`;
 - `fragmentFrame_prove`: `FragmentFrame` at `proveCommitLoc`'s values, `prove_execution`'s `2888`-byte frame apart
   from the runtime's GOT slots (`commit_pre` takes an 8-byte frame; `ood_pre` is at `proveOodLoc`, its frame
@@ -417,7 +418,9 @@ def ents : List Ent := [
   -- `keccak_f`'s round constants.
   (0x82800, 192, rcW),
   -- `mle_eval_par`: its stack, result, table of two words, point of one scalar.
-  (rspM, 8, w 0), (0x64000, 24, z 24), (0x65000, 16, ks 2), (0x66000, 24, z 24)] ++
+  (rspM, 8, w 0), (0x64000, 24, z 24), (0x65000, 16, ks 2), (0x66000, 24, z 24),
+  -- `IN_TASK@TLSLD`'s `tls_index` (offset `0`) and the thread's `IN_TASK` at `sc + 0x100`, clear.
+  (0x67000, 16, z 16), (0x37100, 1, z 1)] ++
   -- The vtables' `call` slots.
   vtEnts 0x90000 vtC
 
@@ -444,7 +447,8 @@ def lay : List (BitVec 64 × Nat) := [
   (0x80260, 32), (0x80280, 32), (0x802A0, 32), (0x802C0, 8),
   (0x802D0, 16), (0x802E0, 16), (0x80300, 32), (0x80320, 16), (0x80340, 32), (0x80360, 16), (0x80370, 24),
   (rspSt, 8), (0x56000, 48), (0x61000, 8), (0x81000, 6144), (0x82800, 192),
-  (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24)] ++ vtLay 0x90000 vtC.length
+  (rspM, 8), (0x64000, 24), (0x65000, 16), (0x66000, 24), (0x67000, 16), (0x37100, 1)] ++
+    vtLay 0x90000 vtC.length
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := by
   rw [ents, List.map_append, vtEnts_lay]
@@ -1170,14 +1174,33 @@ open ProverAsm.Contract.Commit.MleEvalPar in
 theorem mleRegions_m : mleRegions sM (zs 2).length [(0 : E)].length =
     [(0x64000, 24), (0x65000, 16), (0x66000, 24)] := rfl
 
+/-- The worker's scratch is off `sM`'s stack and return address. -/
+theorem stackScratch_m : ∀ r ∈ scr.regions 1, OffStack sM 0 r.1 r.2 := by
+  unfold OffStack NoWrap Apart; decide
+
+/-- The `tls_index` at `0x67000`: mapped, its offset word `0`. -/
+theorem tlsIndex_m : Mapped dm 0x67000 16 ∧ WordAt dm (0x67000 + 8#64) 8 0 :=
+  ⟨mapped_of (hold 106 (by decide)) 16 (by decide),
+    mapped_at (hold 106 (by decide)) 8 8 (by decide), (word 106 (by decide) 8 8 (by decide)).trans (by decide)⟩
+
+/-- `IN_TASK` at `sc + 0x100` is clear. -/
+theorem inTask_m : WordAt dm (scr.tbs 0 + 0x100) 1 0 := by
+  rw [show scr.tbs 0 + (0x100 : BitVec 64) = (0x37100 : BitVec 64) by decide]
+  exact ⟨mapped_of (hold 107 (by decide)) 1 (by decide), (word0 107 (by decide) 1 (by decide)).trans (by decide)⟩
+
+/-- `WORKER_ID` at `0x6000` holds worker `0` of one. -/
+theorem workerId_m : ∃ w0, WordAt dm 0x6000 8 w0 ∧ w0 < 1 :=
+  ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide), (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, by decide⟩
+
 open ProverAsm.Contract.Commit.MleEvalPar in
-/-- **`mle_eval_par`'s preconditions hold**: a table of two words, a point of one scalar, `2 ≤ 2^1`. -/
-theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] sM := by
+/-- **`mle_eval_par`'s preconditions hold**: a table of two words, a point of one scalar, `2 ≤ 2^1`; the
+`tls_index` at `0x67000`, `IN_TASK` at `sc + 0x100`. -/
+theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 0x67000 0x100 scr (zs 2) [0] sM := by
   refine ⟨rfl, by decide,
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sM 102 (by decide) rfl rfl (by decide) (by decide)),
     poolReady, ⟨noWrap_of (by decide), hold 104 (by decide)⟩, by decide, ?_, by decide, by decide,
     mapped_of (hold 103 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide), vtablesAt_ood,
-    rodataSafe _ (by decide), ?_, ?_, ?_, ?_⟩
+    rodataSafe _ (by decide), ?_, ?_, ?_, ?_, stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerId_m⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
   · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
@@ -1189,12 +1212,13 @@ theorem mleEvalPar_pre : MleEvalParPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2)
 open ProverAsm.Contract.Commit.MleEvalPar in
 /-- **`mle_eval`'s preconditions hold**: `mle_eval_par`'s state, a table of `2 = 2^1` words at a point of one
 scalar. -/
-theorem mleEval_pre : MleEvalPre rt 0 σ 1 0x4000 0x5000 0x6000 scr (zs 2) [0] sM := by
+theorem mleEval_pre : MleEvalPre rt 0 σ 1 0x4000 0x5000 0x6000 0x67000 0x100 scr (zs 2) [0] sM := by
   refine ⟨rfl, by decide,
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sM 102 (by decide) rfl rfl (by decide) (by decide)),
     poolReady, ⟨noWrap_of (by decide), hold 104 (by decide)⟩, by decide, ?_, by decide, by decide,
     mapped_of (hold 103 (by decide)) 24 (by decide), tablesAt_of sM rfl _ _ (by decide),
-    fun v h ↦ vtablesAt_ood v (List.mem_append_right _ h), rodataSafe _ (by decide), ?_, ?_, ?_, ?_⟩
+    fun v h ↦ vtablesAt_ood v (List.mem_append_right _ h), rodataSafe _ (by decide), ?_, ?_, ?_, ?_,
+    stackScratch_m, tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerId_m⟩
   · have h : HoldsAt dm 0x66000 (z 24) := hold 105 (by decide)
     rwa [show z 24 = [(0 : E)].flatMap E.toBytes by decide] at h
   · rw [mleRegions_m]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
