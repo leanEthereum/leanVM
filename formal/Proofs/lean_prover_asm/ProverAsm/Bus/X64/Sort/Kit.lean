@@ -156,7 +156,12 @@ theorem pre_parts (hpre : SortPre rt S σ At sz n0 xs m0) :
     RtPre rt S σ m0 ∧ ElemsAt At sz m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
       n0 ≤ xs.length ∧ (reg m0 .rdi).toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧
       Regions σ m0 S [(reg m0 .rdi, sz * xs.length)] ∧ m0.df = false :=
-  hpre
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, _⟩ := hpre
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+
+/-- RSP at the entry is 8 past a multiple of 16. -/
+theorem pre_align (hpre : SortPre rt S σ At sz n0 xs m0) : (rspOf m0).toNat % 16 = 8 :=
+  hpre.2.2.2.2.2.2.2.2
 
 /-- The stack's bounds. -/
 theorem stack_bounds (hpre : SortPre rt S σ At sz n0 xs m0) :
@@ -387,7 +392,7 @@ theorem entry_at (hpre : SortPre rt S σ At sz n0 xs m0) (hS : F ≤ S) :
   have hfr : ∀ i < F + 8, (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - F + i :=
     fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hF]
   refine At2.entry2 (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
-    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2.2
+    (fun r b n hr i hi hout => ?_) hpre.2.2.2.2.2.2.2.1
   · rw [hrs, List.mem_singleton] at hx
     subst hx
     unfold NoWrap; rw [hF]; omega

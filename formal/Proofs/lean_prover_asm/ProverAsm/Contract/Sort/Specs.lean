@@ -85,12 +85,15 @@ def TripleAt (d : DataMem) (a : BitVec 64) (x : Nat × Nat × Nat) : Prop :=
 /-- A sort's entry: the runtime at `σ`, `S` bytes of stack; the `n ≥ n0` (RSI) elements `xs` at RDI, `sz` bytes each,
 ending below `2^64` and at most `isize::MAX` bytes long, as every Rust slice is (`sz n < 2^63`: the 16-byte `ipnsort`s
 compute the pair count as `(n >> 1) & 0x03FFFFFFFFFFFFFE`, asm 293 and 303, which drops bit 58, so they are wrong for
-`2^59 ≤ n < 2^60`); the slice off the stack, none of the runtime's (`Regions`); the direction flag clear. -/
+`2^59 ≤ n < 2^60`); the slice off the stack, none of the runtime's (`Regions`); the direction flag clear; RSP 8 past a
+multiple of 16, as the System V ABI has it at a function's entry (the unstable sorts spill elements below RSP with the
+aligned `vmovaps`, which faults otherwise). -/
 def SortPre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (xs : List α) (m : MachineData) : Prop :=
   let v := reg m .rdi
   RtPre rt S σ m ∧ ElemsAt At sz m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧ n0 ≤ xs.length ∧
-    v.toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧ Regions σ m S [(v, sz * xs.length)] ∧ m.df = false
+    v.toNat + sz * xs.length < 2 ^ 64 ∧ sz * xs.length < 2 ^ 63 ∧ Regions σ m S [(v, sz * xs.length)] ∧ m.df = false ∧
+    (rspOf m).toNat % 16 = 8
 
 /-- A sort's return: memory changed only in the slice (`RtPost`), which the runtime does not own after and which holds
 `ys`, a permutation of `xs` with `Sorted ys`; the live blocks as they were; the direction flag clear. -/
