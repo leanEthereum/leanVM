@@ -1,10 +1,12 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanCuts
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
@@ -20,6 +22,10 @@ The walks of `ScanCuts` from `slot_weights`' return (`c267`) through table `0`'s
 cut drops a born region (a block of the run the walk wrote) is checked without that region's range,
 which the step covers by the region's bytes being born. A leaf at a stop site, or at a cut its
 conditions contradict (a growth from capacity `0`, a count of `0` in phase `b`), has no check.
+
+The leaves' facts (`w…_ok`): a leaf at a cut writes the frame below the first claim's `mu`
+(`limMu`) and, from a push's or a first block's cut, region `9`; a call's leaf has RSP `8` into the
+frame, its arguments, and writes the frame below `mu`; a stop's leaf has RSP `16` into the frame.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -28,6 +34,16 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 set_option Elab.async false
+
+@[expose] public section
+
+/-- A growth's new capacity from the capacity `x` (`RawVec::grow_amortized` for `usize`s, `400`–`408`):
+`max (2 x) 4`, `1` for `x = 0`. -/
+def growCap (x : Sym) : Sym :=
+  let d : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)) (.lit 1) (.bin .add .W64 x x)
+  .ite (.not (.cmp .ult .W64 d (.lit 5))) d (.lit 4)
+
+end
 
 public section
 
@@ -41,6 +57,71 @@ sym_walk w361s := run code jt (scanIs ++ stopSites) c361.i c361.S
 sym_walk w337s := run code jt (scanIs ++ stopSites) c337.i c337.S
 sym_walk w414s := run code jt (scanIs ++ stopSites) c414.i c414.S
 sym_walk w398s := run code jt (scanIs ++ stopSites) c398.i c398.S
+
+end
+
+/-! ## The leaves' facts -/
+
+public section
+
+theorem w267_ok : writesWithin w267s.S0 limMu = true ∧ writesWithin w267s.S1 limMu = true ∧
+    writesWithin w267s.S2 limMu = true := by
+  heavy_decide
+
+theorem w289_ok : w289s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w289s.S1 limMu = true := by
+  heavy_decide
+
+/-- `malloc(32)` at `S0` and `S5`; cuts at `S1` to `S4`. -/
+theorem w298_ok : w298s.S0.reg .rsp = some (.ptr 0 8) ∧ w298s.S0.reg .rdi = some (.lit 32) ∧
+    writesWithin w298s.S0 lim0 = true ∧ writesWithin w298s.S0 limMu = true ∧
+    writesWithin w298s.S1 limMu = true ∧ writesWithin w298s.S2 limMu = true ∧
+    writesWithin w298s.S3 limMu = true ∧ writesWithin w298s.S4 limMu = true ∧
+    w298s.S5.reg .rsp = some (.ptr 0 8) ∧ w298s.S5.reg .rdi = some (.lit 32) ∧
+    writesWithin w298s.S5 lim0 = true ∧ writesWithin w298s.S5 limMu = true := by
+  heavy_decide
+
+theorem w317_ok : w317s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w317s.S1 limMu = true := by
+  heavy_decide
+
+/-- The first slot's push writes the block (region `9`). -/
+theorem w319_ok : writesWithin w319s.S0 (limMu ++ [(9, 0, 32)]) = true ∧
+    writesWithin w319s.S1 (limMu ++ [(9, 0, 32)]) = true ∧
+    writesWithin w319s.S2 (limMu ++ [(9, 0, 32)]) = true := by
+  heavy_decide
+
+theorem w347_ok : w347s.S0.reg .rsp = some (.ptr 0 16) ∧ w347s.S1.reg .rsp = some (.ptr 0 16) ∧
+    writesWithin w347s.S2 limMu = true := by
+  heavy_decide
+
+/-- `realloc(103, 8 · growCap 104)` through the GOT at `S3` and `S12`; stops at `S1`, `S10`; `S2`,
+`S7`, `S11` contradict phase `b` (capacity `0`, count `0`). -/
+theorem w361_ok : writesWithin w361s.S0 limMu = true ∧ w361s.S1.reg .rsp = some (.ptr 0 16) ∧
+    w361s.S3.reg .rsp = some (.ptr 0 8) ∧ w361s.S3.reg .rdi = some (.var 103) ∧
+    w361s.S3.reg .rcx = some (growCap (.var 104)) ∧
+    w361s.S3.reg .rsi = some (.bin .mul .W64 (growCap (.var 104)) (.lit 8)) ∧
+    writesWithin w361s.S3 lim0 = true ∧ writesWithin w361s.S3 limMu = true ∧
+    writesWithin w361s.S4 limMu = true ∧ writesWithin w361s.S5 limMu = true ∧
+    writesWithin w361s.S6 limMu = true ∧ writesWithin w361s.S8 limMu = true ∧
+    writesWithin w361s.S9 limMu = true ∧ w361s.S10.reg .rsp = some (.ptr 0 16) ∧
+    w361s.S12.reg .rsp = some (.ptr 0 8) ∧ w361s.S12.reg .rdi = some (.var 103) ∧
+    w361s.S12.reg .rcx = some (growCap (.var 104)) ∧
+    w361s.S12.reg .rsi = some (.bin .mul .W64 (growCap (.var 104)) (.lit 8)) ∧
+    writesWithin w361s.S12 lim0 = true ∧ writesWithin w361s.S12 limMu = true := by
+  heavy_decide
+
+/-- The push writes the entry (region `9`); `S1` contradicts the count's bound. -/
+theorem w337_ok : writesWithin w337s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
+    writesWithin w337s.S2 (limMu ++ [(9, 0, 8)]) = true ∧
+    writesWithin w337s.S3 (limMu ++ [(9, 0, 8)]) = true := by
+  heavy_decide
+
+theorem w414_ok : writesWithin w414s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
+    writesWithin w414s.S1 (limMu ++ [(9, 0, 8)]) = true ∧
+    writesWithin w414s.S3 (limMu ++ [(9, 0, 8)]) = true := by
+  heavy_decide
+
+theorem w398_ok : writesWithin w398s.S0 limMu = true ∧ w398s.S1.reg .rsp = some (.ptr 0 16) := by
+  heavy_decide
 
 end
 
