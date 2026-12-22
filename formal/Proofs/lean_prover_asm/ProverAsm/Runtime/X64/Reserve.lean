@@ -580,7 +580,7 @@ theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf si
   have hFg : FgPre rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, hr8, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, ⟨by omega, by omega, .inl hr8⟩, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
