@@ -272,7 +272,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       clHonest_weight (H op) (n := s.claims.xmss.length) (claims_lt hl).1 rd t args rets
         hn hv hb hT)
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (n := s.claims.sphincs.length) (claims_lt hl).2 rd t args
+      clHonest_weight (H op) (n := s.claims.sphincs.length) (claims_lt hl).2.1 rd t args
         rets hn hv hb hT)
     (fun _ _ _ hr _ hnd op rd t args rets hn hv hb hT =>
       dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT) h5 h6
