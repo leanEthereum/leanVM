@@ -12,4 +12,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Whir" "_RNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB6_5Terms7project0Ba_" "ProjectClosure0" "Part4"
+ingest_x64_prover "Whir" "_RNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB6_5Terms7project0Ba_" "ProjectClosure0" "ProjectClosure0" "Part4"

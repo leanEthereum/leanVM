@@ -11,4 +11,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Verifier" "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13memory_if_any" "FlushesMemoryIfAny"
+ingest_x64_prover "Verifier" "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13memory_if_any" "FlushesMemoryIfAny" "FlushesMemoryIfAny"

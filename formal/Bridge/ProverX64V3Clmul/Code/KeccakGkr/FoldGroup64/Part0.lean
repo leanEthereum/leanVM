@@ -12,4 +12,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "KeccakGkr" "_RINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open10fold_groupKj40_EB4_" "FoldGroup64" "Part0"
+ingest_x64_prover "KeccakGkr" "_RINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open10fold_groupKj40_EB4_" "FoldGroup64" "FoldGroup64" "Part0"

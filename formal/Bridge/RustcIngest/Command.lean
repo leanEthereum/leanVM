@@ -92,8 +92,8 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 directly into the current module: all its modules, or with `part` only the one named `part` of the function split
 into parts (`fnModules` with `split`): `Names`, `Part<p>`, or `short` for the function's module that joins them. -/
 def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (asm aligns ns dir fnSym short : String) (part : Option String := none) :
-    CommandElabM Unit := do
+    (base : Arch I C) (asm aligns ns dir fnSym short : String) (lbl : String := short)
+    (part : Option String := none) : CommandElabM Unit := do
   let assembly ← IO.FS.readFile (← packageFile asm)
   let zeros ← IO.FS.readFile (← packageFile aligns)
   let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
@@ -101,7 +101,7 @@ def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let some rawFn := fns.find? (fun f => f.name == fnSym)
     | throwError "{asm}: missing function {fnSym}"
   let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
-  let fn ← ingestFunction arch (← getEnv) names rawFn
+  let fn ← ingestFunction arch (← getEnv) names rawFn (some lbl)
   let (files, _) := fnModules arch dir fn (split := part.isSome)
   match part with
   | none => for (p, src) in files do elaborateSource p src

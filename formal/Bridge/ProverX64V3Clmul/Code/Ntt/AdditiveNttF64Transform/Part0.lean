@@ -12,4 +12,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Ntt" "_RNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6encodeNtNtB6_8twiddles14AdditiveNttF649transform" "AdditiveNttF64Transform" "Part0"
+ingest_x64_prover "Ntt" "_RNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6encodeNtNtB6_8twiddles14AdditiveNttF649transform" "AdditiveNttF64Transform" "AdditiveNttF64Transform" "Part0"

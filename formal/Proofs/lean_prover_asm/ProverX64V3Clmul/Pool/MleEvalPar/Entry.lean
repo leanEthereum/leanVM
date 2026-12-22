@@ -320,7 +320,7 @@ call of `__tls_get_addr` on `WORKER_ID`'s `tls_index`, which returns to `b1` wit
 block `tb`, some runtime state `σ'` in memory. -/
 theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S' tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (hS : S' + 152 ≤ S) {y : MleLayout} {σ : RtState} {m : MachineData}
     (hst : StackOk m S) (hrdi : reg m .rdi = y.data) (hinv : MleInv y m.dmem)
     (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
@@ -453,13 +453,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have htlsFr : ∀ i < 16, ¬ InRange (fb m) 152 (addrOf mleTlsIndex + BitVec.ofNat 64 i) :=
     fun i hi h ↦ (hJ _ (hframe _ h)).2 (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
   have hdf1 : st1.data.df = false := hm1.df.trans hdf
-  have hspec : Spec (Kraken.label! "__tls_get_addr@PLT")
-      (fun m ↦ RtPre rt S' σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false)
-      (fun m m' ↦ (∃ σ', RtPost rt S' σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false) := by
-    rw [hplt]
-    exact htls σ
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
     by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax⟩, hdf2⟩ ↦ ?_
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost

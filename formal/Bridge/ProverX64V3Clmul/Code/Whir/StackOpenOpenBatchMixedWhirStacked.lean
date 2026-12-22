@@ -23,4 +23,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Whir" "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open29open_batch_mixed_whir_stacked" "StackOpenOpenBatchMixedWhirStacked" "StackOpenOpenBatchMixedWhirStacked"
+ingest_x64_prover "Whir" "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open29open_batch_mixed_whir_stacked" "StackOpenOpenBatchMixedWhirStacked" "StackOpenOpenBatchMixedWhirStacked" "StackOpenOpenBatchMixedWhirStacked"

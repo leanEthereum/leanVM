@@ -12,4 +12,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Pool" "_RNvNtCsbEINLP2WzYj_8parallel8topology10perf_cores" "TopologyPerfCores" "Part6"
+ingest_x64_prover "Pool" "_RNvNtCsbEINLP2WzYj_8parallel8topology10perf_cores" "TopologyPerfCores" "TopologyPerfCores" "Part6"

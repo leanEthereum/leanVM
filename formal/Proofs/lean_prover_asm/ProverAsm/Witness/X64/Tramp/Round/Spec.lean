@@ -24,8 +24,8 @@ namespace ProverAsm.Witness.X64.Tramp.Round
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes
 open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
-open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables
-  linearSym positionsBytes rcBytes rcLabel TablesAt TableAt BufAt ApartTables FrameDf Frame stackOf tableAlign)
+open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables linearSym positionsBytes rcBytes rcLabel FrameDf Frame)
+open ProverAsm.Statement (TablesAt TableAt BufAt ApartTables stackOf tableAlign)
 open ProverAsm.Model.KeccakGkr.Witness (Buf linearB)
 open LeanVM.Parameters (keccakRC)
 

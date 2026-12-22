@@ -9,4 +9,4 @@ Written by `rustc_prover/ingest/wrappers.sh`. `ingest_x64_prover` elaborates `Pr
 assembly `rustc_prover/build.sh` writes. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_x64_prover "Prove" "leanvm_prover_execute" "LeanvmProverExecute" "Names"
+ingest_x64_prover "Prove" "leanvm_prover_execute" "LeanvmProverExecute" "LeanvmProverExecute" "Names"

@@ -84,14 +84,22 @@ RULES = [
     (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
     (rf"formal/{PROJECT}/.*", NONE, "project"),
-    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves. No crate selects
-    # `prover_asm`: no job runs `build-transcript.sh` or `transcript-kat.sh` (`formal/check-all.sh`,
-    # `lean_prover_asm`, says why).
-    (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves, and
+    # `formal/Bridge/rustc_prover/build.sh` `keccak256` into the prover pin's, whose hash and ingestion `prover_asm`
+    # checks. No job runs `build-transcript.sh` or `transcript-kat.sh` (`formal/check-all.sh`, `lean_prover_asm`, says
+    # why).
+    (r"crates/keccak256/src/.*", RUST_READERS | {"sig_asm", "prover_asm"}, None),
+    (r"crates/(lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    # What `formal/Bridge/rustc_prover/build.sh` compiles the prover pin from: the crates of `rustc_prover/Cargo.lock`
+    # (the `x86v3clmul` tier's copies and the sources they compile), the workspace's manifest, the lockfile whose
+    # crates `prover_asm` fetches, and the tier's compiler wrapper.
+    (r"crates/(isa|verifier|keccak256|prover/(primitives|fiat_shamir_prover|pcs|keccak_gkr|lean_vm_core|parallel)"
+     r"|tiers/x86v3clmul)/.*|Cargo\.(toml|lock)", RUST_READERS | {"prover_asm"}, None),
+    (r"(crates|guests)/.*|\.cargo/config\.toml", RUST_READERS, None),
+    (r"scripts/tier-rustc", RUST | {"prover_asm"}, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | LEAN, None),

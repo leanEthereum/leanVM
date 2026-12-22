@@ -120,6 +120,27 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
     r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
 
+/-- **A call through a procedure linkage table entry**: `l@PLT` jumps through `l`'s GOT slot
+(`PltJmp`), which the runtime's precondition holds (`GotSlots`, `l` among `runtimeSyms`), so `l`'s
+contract is the stub's. -/
+theorem Spec.plt [Host] {l : Label} (hplt : PltJmp l) (hl : l ∈ runtimeSyms) {rt : Runtime}
+    {S : Nat} {σ : RtState} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : Spec (Kraken.label! l) P Q) (hP : ∀ m, P m → RtPre rt S σ m) :
+    Spec (Kraken.label! (l ++ "@PLT")) P Q := fun m hm ↦
+  (hplt m ((hP m hm).2.2.2.2.1.1 l hl).1).bind fun _ e ↦ e ▸ h m hm
+
+/-- `__tls_get_addr`'s contract at its procedure linkage table entry, which the prover calls
+(`callq __tls_get_addr@PLT`). -/
+theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
+        m'.df = false) :=
+  Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
+
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
 theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}

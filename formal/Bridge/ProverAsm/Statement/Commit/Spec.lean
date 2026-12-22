@@ -64,6 +64,40 @@ def runLayersAt (N numNtts first outer sub : Nat) (buf : List K) (r l : Nat) : K
     if p.val / rows = sub then buf.getD ((p.val % rows) * numNtts + l) 0 else 0
   (stagesBetween N 0 (N - first) col).getD (sub * rows + r) 0
 
+/-! ## The encode's plan (`crates/prover/pcs/src/ntt/plan.rs`)
+
+`Plan::new(log_d = N, num_ntts, start)` on a pool of `T` threads (`parallel::num_threads()`), with the x86
+constants `L2_WORDS = 2^17`, `L3_WORDS = 2^18`, `LOG_SUBS_PER_WORKER = 0`: what the window `transform` takes and
+the block size it hands the sink depend on. -/
+
+/-- `fit(words, num_ntts)`: the log of the rows a cache budget of `words` holds, at least `1`. -/
+def planFit (words numNtts : Nat) : Nat := Nat.log2 (max (words / numNtts) 2)
+
+/-- `par_log(log_d)`: from `2^12` rows on, a deep pass cuts at least one sub-block a worker, of `2^8` rows or
+more. -/
+def planParLog (T N : Nat) : Nat := if 12 ≤ N then min (Nat.log2 T.nextPowerOfTwo) (N - 8) else 0
+
+/-- `deep_start(log_d, num_ntts, start)`: one L3 sub-block of layers if every layer fits one, else one L2
+sub-block. -/
+def planDeepStart (T N numNtts start : Nat) : Nat :=
+  let deep := if N - start ≤ planFit (2 ^ 18) numNtts then planFit (2 ^ 18) numNtts else planFit (2 ^ 17) numNtts
+  max (max (N - deep) (planParLog T N)) start
+
+/-- `Plan::rebuilds_from_lanes` (`reads_lanes` and `single_gathered_pass`, `max_g = fit(L2_WORDS, num_ntts)`):
+one gathered pass, from the lanes, of lane blocks of eight, leaving at least three layers. -/
+def RebuildsFromLanes (T N numNtts start : Nat) : Prop :=
+  let ds := planDeepStart T N numNtts start
+  let maxG := planFit (2 ^ 17) numNtts
+  start < ds ∧ numNtts % 8 = 0 ∧ 3 ≤ N - start - min (ds - start) maxG ∧ ds - start ≤ maxG
+
+/-- The log of the rows of a block `transform` hands the sink: `log_task` (`max(log_sub, min(max_g, log_d -
+par_log))`) if the deep pass hands rows over itself (`fuses_rows`: `0 < deep_start < log_d`), else
+`log_handover_rows` (`log_d - min(log2((4 T).next_power_of_two()), log_d)`). -/
+def chosenLog (T N numNtts start : Nat) : Nat :=
+  let ds := planDeepStart T N numNtts start
+  if 0 < ds ∧ ds < N then max (N - ds) (min (planFit (2 ^ 17) numNtts) (N - planParLog T N))
+  else N - min (Nat.log2 (4 * T).nextPowerOfTwo) N
+
 end
 
 end ProverAsm.Statement.Commit
