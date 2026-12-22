@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.FoldDefs
 public import LeanVM.Guest.B1.Pcs.Records
 
@@ -21,6 +22,7 @@ the functions that write the cells, of those that pass them on and of `pcs_glued
 * `ptrRun p n`: the cells `p·g^j`, `j < n`;
 * `GluedCells rd lv ls`: the cells behind a level's record `lv`, at the counts of its shape row `ls`;
 * `gluedEntry`: `pcs_glued`'s entry set; `gluedLoopPre`: `pcs_open_loop1`'s, the levels from its counter on;
+  `gluedSem`, `gluedLoopSem`: the two contracts with these entry sets;
 * `levelPost folds`: a level's return set, its record's cells and the `folds` challenges it writes;
   `levelLoopPost`: `pcs_open_loop0`'s, the levels from its counter on; `finalPost`: `pcs_final`'s, its challenges;
 * the writers' return sets: `positionsPost per` (`level_positions`), `pointPost n` (`squeeze_point_from`,
@@ -94,6 +96,14 @@ def pointPost (slot n : ℕ) (_ : Reader) (ws : List E) (y : K) : Prop := ptrRun
 rounds' challenges at `alphas`. -/
 def foldRoundsPost (_ : Reader) (ws : List E) (y : K) : Prop :=
   ∃ r < 2 ^ 32, ws.getD 5 0 = gen ^ r ∧ ptrRun (ws.getD 3 0) r y
+
+/-- **`pcs_glued`'s contract**, over `lv, ls, pts, pts1, acc`: at entry the cells it reads at loaded counts
+(`gluedEntry`). -/
+def gluedSem : SemC := ⟨5, 0, gluedEntry, fun _ _ _ ↦ False, none⟩
+
+/-- **`pcs_open_loop1`'s contract**, over `xl, last, chain, levels, pt, pt1, acc`: at entry `pcs_glued`'s set at
+each level from its counter to its bound (`gluedLoopPre`). -/
+def gluedLoopSem : SemC := ⟨7, 0, gluedLoopPre, fun _ _ _ ↦ False, none⟩
 
 end
 
