@@ -53,7 +53,6 @@ defaultTargets = [
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
   "ProverX64V3ClmulField",
-  "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
@@ -121,7 +120,6 @@ roots = ["ProverAsm.Transcript.X64", "ProverAsm.Transcript.Arm"]
 # Architecture-independent models and their facts, a block per directory.
 [[lean_lib]]
 name = "NativeProver"
-roots = []
 globs = ["NativeProver.+"]
 
 # The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
@@ -162,9 +160,9 @@ srcDir = "cli"
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
 [[lean_lib]]
 name = "ProverAsmWitness"
-roots = []
 globs = ["ProverAsm.Witness.+"]
 
+# `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
 name = "ProverAsmFast"
@@ -244,7 +242,6 @@ name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
 
-<<<<<<< HEAD
 [[lean_lib]]
 name = "ProverAsmContractWhir"
 roots = []
@@ -262,9 +259,6 @@ name = "ProverX64V3ClmulCalib"
 roots = []
 globs = ["ProverX64V3Clmul.Calib.+"]
 
-||||||| merged common ancestors
-# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
-# function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
@@ -273,266 +267,179 @@ globs = ["ProverX64V3Clmul.Calib.+"]
 name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
-  "ProverAsm.Runtime.Sites.Bus", "ProverAsm.Runtime.Sites.BusGkr", "ProverAsm.Runtime.Sites.BusTable",
-  "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
-  "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
-  "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
-  "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
+  "ProverAsm.Runtime.Sites.+"]
 
-# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, the
 # witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
 # sites (`ProverX64V3Clmul.Runtime`).
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
-  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.Witness",
-  "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
-  "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
-  "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
-  "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
-  "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite",
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.MerkleSite",
+  "ProverAsm.Runtime.FirstDispatch",
   "ProverX64V3Clmul.Runtime.+"]
 
-# `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
-# `gf2_64.rs` as `K`'s product.
 [[lean_lib]]
 name = "ProverAsmField"
 roots = []
 globs = ["ProverAsm.Field.+"]
 
-# Kraken's vector values lane by lane: values built from lanes, `xor`, shifts, `punpck{l,h}qdq`,
-# `pshufb`, and `pclmulqdq`/`vpclmulqdq` per immediate. Shared by the vector field libraries.
 [[lean_lib]]
 name = "ProverAsmLanes"
 roots = []
 globs = ["ProverAsm.Lanes.+"]
 
-# `F64`'s products in vector registers: Kraken's `vpclmulqdq` by immediate, and `x4.rs`'s
-# `F64x4::mul` with `gf2_64x3.rs`'s vector reduction as `K`'s product in each lane. The glob also takes
-# `ProverAsm/FieldLanes64/Sites/Gen/`, the modules `scripts/field-site-gen.py` writes (git ignores them): a build
-# after the script ran builds them, and a build before it finds no such directory.
 [[lean_lib]]
 name = "ProverAsmFieldLanes64"
 roots = []
 globs = ["ProverAsm.FieldLanes64.+"]
 
-# `F192`'s algebra: the x86 kernels of `gf2_64x3.rs` (the product, `mul_base`, the square, the
-# Frobenius, the inverse) as Lean models, each equal to the statement's `E` operation.
 [[lean_lib]]
 name = "ProverAsmFieldE"
 roots = []
 globs = ["ProverAsm.FieldE.+"]
 
-# The four-lane forms of `x4.rs` (AVX2 and VPCLMULQDQ): the registers' lanes, `vpclmulqdq`'s lane
-# form per immediate, and the lane-wise reference as `K`'s and `E`'s operations.
 [[lean_lib]]
 name = "ProverAsmFieldLanes"
 roots = []
 globs = ["ProverAsm.FieldLanes.+"]
 
-# The segment executor of `cpu/segments.rs`: a loop's iterations run as speculative segments and
-# merged, and the serial run they equal.
 [[lean_lib]]
 name = "ProverAsmModelSegments"
 roots = []
 globs = ["ProverAsm.Model.Segments.+"]
 
-# The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
-# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
 [[lean_lib]]
 name = "ProverAsmMle"
 roots = []
 globs = ["ProverAsm.Mle.+"]
 
-# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
-# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrWitness"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
 
-# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
-# layouts, and its equivalence to the statement's `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Layer.+"]
 
-# The ternary points of a group (`keccak_gkr/src/kernels.rs`'s `extend_group`): the values of
-# `extendGroup` as the group's extension to `{0, 1, ∞}^SKIP`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrTernary"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Ternary.+"]
 
-# Binary polynomials evaluated at the layer point `s` (`polyAt`): sums, carry-less products, the
-# embeddings of masks and `G`'s coefficients.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrEval"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
 
-# The orchestration's model (`cpu::prove`, `prove_execution`, `pcs`, `keccak`, `prover`): its stages
-# as scripts, and its composition as the honest script (`honestScript`).
 [[lean_lib]]
 name = "ProverAsmModelOrch"
 roots = []
 globs = ["ProverAsm.Model.Orch.+"]
 
-# The executor's trace rows (`crates/prover/lean_vm_core/src/cpu/trace.rs`): the chunked row buffer,
-# the rows a step records, and their expansion to the rows of `Spec/Prover/Witness.lean`.
 [[lean_lib]]
 name = "ProverAsmModelTrace"
 roots = []
 globs = ["ProverAsm.Model.Trace.+"]
 
-# The lemmas about the statement's prover scripts (`LeanVM.Prover.Script`) that the models share:
-# sequencing, what a script can return, and the verifier beside the prover.
 [[lean_lib]]
 name = "ProverAsmScript"
 roots = []
 globs = ["ProverAsm.Script.+"]
 
-# The Keccak GKR prover's opening (`open.rs`), its witness from the commitment and `Witness::prove`
-# (`witness.rs`, `lib.rs`): Rust-shaped models and their equivalence to `Spec/Prover/Keccak.lean`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrOpen"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
 
-# The Keccak GKR prover's carry-less kernels (`keccak_gkr::{clmul, skip_clmul, basis, protocol}`):
-# their models on `ymm` lanes, and the models' equivalence to `Spec/Prover/KeccakLayer.lean`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrClmul"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
 
-# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
-# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrStage"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
 
-# The executor's model (`cpu/execute.rs`, the serial path) and its equivalence to `Exec.execute`.
 [[lean_lib]]
 name = "ProverAsmModelExecute"
 roots = []
 globs = ["ProverAsm.Model.Execute.+"]
 
-# `keccak_gkr/src/power.rs` and `table_maps.rs`: the field in the power basis of the layer point
-# and the table's rows by byte maps, with their values in `E`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrPower"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
 
-# `cpu::hints`: the executor's g-power table and discrete logarithms, equal to `Spec/Prover/Execute.lean`'s
-# `Dlog.log` and `boundedDlog`, and the compiled program's hints as the statement's `Advice`.
 [[lean_lib]]
 name = "ProverAsmModelHints"
 roots = []
 globs = ["ProverAsm.Model.Hints.+"]
 
-# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
-# function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
-# The `x86v3clmul` prover pin's out-of-line `F64` functions (`gf2_64.rs`: `frobenius`, `F64::inv`) against
-# `ProverAsm.FieldE`'s models, with the symbolic executor.
 [[lean_lib]]
 name = "ProverX64V3ClmulField"
 roots = []
 globs = ["ProverX64V3Clmul.Field.+"]
 
-# The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
-# input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakVerifier"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Verifier.+"]
 
-# The Keccak GKR layer prover on words: its kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
-# `fold_row`, `quad_sums`) equal to the layer model's callees, and `prove_layer` on words is `layerProve`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrCallees"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Callees.+"]
 
-# The prover model's end theorem: the model of `cpu::prove` computes `LeanVM.Prover.prove`, its
-# hypotheses the open work, each a named statement.
 [[lean_lib]]
 name = "ProverAsmModelEnd"
 roots = []
 globs = ["ProverAsm.Model.End.+"]
 
-# The executor's model against the orchestration's: `cpu::prove`'s model, given `execute_once`'s
-# equivalence, runs `prove_execution` on the statement's execution, or fails where it fails.
 [[lean_lib]]
 name = "ProverAsmModelExecOrch"
 roots = []
 globs = ["ProverAsm.Model.ExecOrch.+"]
 
-# The orchestration's stage contracts on lane A's components (`Contracts`' fields), from their
-# models: the glue between the orchestration's types and the models', a module per field group.
 [[lean_lib]]
 name = "ProverAsmModelOrchA"
 roots = []
 globs = ["ProverAsm.Model.OrchA.+"]
 
-# The pinned shim's decoder (`formal/Bridge/rustc_prover/shim`): its model on the input's words, and
-# that an input spelling a valid statement input (`InputAt`, `ValidInput`) decodes to a program and
-# witness the executor's model takes (`Compiled.Good`, `Compiled.Encodes`).
 [[lean_lib]]
 name = "ProverAsmModelShim"
 roots = []
 globs = ["ProverAsm.Model.Shim.+"]
 
-# The machine proof of `g_powers`'s trampoline (the pool's `call` method of its dispatch closure) on the
-# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`).
 [[lean_lib]]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
 
-# The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
-# model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
-[[lean_lib]]
-name = "ProverX64V3ClmulBitFold"
-roots = []
-globs = ["ProverX64V3Clmul.BitFold.+"]
-
-# The machine proofs of the `Rows::append` trampolines (`Drow`'s, which `Xrow` and `Jrow` share,
-# `Srow`'s and `Krow`'s) on the `x86v3clmul` prover pin, against the runtime's `JobSpec`
-# (`ProverAsm.Runtime.TraceAppendSite`).
 [[lean_lib]]
 name = "ProverX64V3ClmulTrace"
 roots = []
 globs = ["ProverX64V3Clmul.Trace.+"]
 
-# The machine proofs of `primitives::multilinear`'s `eq_eval` and `fill_eq_doubling` and of
-# `bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against their models (`ProverAsm.Mle`).
 [[lean_lib]]
 name = "ProverX64V3ClmulMle"
 roots = []
 globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
 
-# The machine proofs of the Keccak GKR's carry-less kernels' out-of-line functions
-# (`keccak_gkr::{skip_clmul, basis}`) on the `x86v3clmul` prover pin.
 [[lean_lib]]
 name = "ProverX64V3ClmulKeccakGkr"
 roots = []
 globs = ["ProverX64V3Clmul.KeccakGkr.+"]
 
-# The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
-# executor's values for the witness's bit transposes, and the proofs of its `block` closures and
-# dispatch trampolines.
 [[lean_lib]]
 name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
 
-# The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
 name = "ProverX64V3ClmulShim"
 roots = []
