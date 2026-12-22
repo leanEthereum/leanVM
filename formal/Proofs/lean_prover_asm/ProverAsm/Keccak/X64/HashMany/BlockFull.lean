@@ -95,39 +95,34 @@ theorem block_region9 : (blockC.regions g)[9]? = some (g 40, 3136) := by
   rw [Cut.regions_get]
   simp [blockC, blockRs, frameC_rs, rsE]
 
-/-- **An input's word**, as the machine reads it at a cut: the eight bytes from `off` of a region
-`r` at offset `o` of input `j` of group `G`, the region read-only and not born, are the model's
-word at `o + off`. -/
-theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat}
-    (hG : G < outLenN m0 / 128) {r n j o off : Nat} {b0 : BitVec 64}
+/-- **Input `l`'s word**, as the machine reads it at a cut: the eight bytes from `off` of a region
+`r` at offset `o` of the input, the region read-only and not born, are the model's word at
+`o + off`. -/
+theorem inputL_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {l : Nat}
+    (hl : l < outLenN m0 / 32) {r n o off : Nat} {b0 : BitVec 64}
     (hr : (A.regions g)[r]? = some (b0, n)) (hborn : r ∉ A.born)
-    (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1) (hj : j < 4)
-    (hbase : b0 = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o))
+    (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1)
+    (hbase : b0 = reg m0 .rdi + BitVec.ofNat 64 (l * lenN m0 + o))
     (hn : off + 8 ≤ n) (hlen : o + off + 8 ≤ lenN m0) :
-    (A.envAt k g st.data).load r off 8 = (fromLeBytes (inputJ m0 G j) (o + off)).toBitVec := by
-  have ha := pre_arith hpre hG
-  obtain ⟨-, -, -, -, -, -, ⟨hmap, hnw, -⟩, -, ⟨-, hnwo, -⟩, hap, -⟩ := hpre
-  have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
-  have hoff : ∀ t < 8, (4 * G + j) * lenN m0 + (o + off + t) =
-      4 * lenN m0 * G + j * lenN m0 + o + (off + t) := by
-    intro t _
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm G, ← Nat.mul_assoc]
-    omega
+    (A.envAt k g st.data).load r off 8 =
+      (fromLeBytes (input (dataB m0) (lenN m0) l) (o + off)).toBitVec := by
+  obtain ⟨-, -, -, -, -, hdl, ⟨hmap, hnw, -⟩, -, ⟨-, hnwo, -⟩, hap, -⟩ := hpre
+  have hL : l * lenN m0 + lenN m0 ≤ (reg m0 .rsi).toNat := by
+    rw [hdl, show l * lenN m0 + lenN m0 = (l + 1) * lenN m0 by rw [Nat.succ_mul]]
+    exact Nat.mul_le_mul_right _ (by unfold outLenN at hl; omega)
   have key : UInt64.ofBitVec ((A.envAt k g st.data).load r off 8) =
-      fromLeBytes (inputJ m0 G j) (o + off) := by
+      fromLeBytes (input (dataB m0) (lenN m0) l) (o + off) := by
     unfold Env.load
     rw [laneOf_load, Env.base_eq (env := A.envAt k g st.data) hr]
     simp only [fromLeBytes]
     refine laneOf_congr fun t ht => ?_
-    have hidx : 4 * lenN m0 * G + j * lenN m0 + o + (off + t) < (reg m0 .rsi).toNat := by
-      omega
-    have haddr : b0 + BitVec.ofNat 64 (off + t) = reg m0 .rdi +
-        BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o + (off + t)) := by
-      rw [hbase, BitVec.add_assoc, ← BitVec.ofNat_add]
-    have hto : (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o +
-        (off + t))).toNat = (reg m0 .rdi).toNat + (4 * lenN m0 * G + j * lenN m0 + o +
-        (off + t)) := by
+    have hidx : l * lenN m0 + (o + off + t) < (reg m0 .rsi).toNat := by omega
+    have haddr : b0 + BitVec.ofNat 64 (off + t) =
+        reg m0 .rdi + BitVec.ofNat 64 (l * lenN m0 + (o + off + t)) := by
+      rw [hbase, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc, Nat.add_assoc]
+    have hto : (reg m0 .rdi + BitVec.ofNat 64 (l * lenN m0 + (o + off + t))).toNat =
+        (reg m0 .rdi).toNat + (l * lenN m0 + (o + off + t)) := by
       unfold NoWrap at hnw
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
@@ -143,11 +138,25 @@ theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     show ((st.data.dmem.get? (b0 + BitVec.ofNat 64 (off + t))).getD 0) = _
     rw [At2.get_eq hA hr hborn hdr (i := off + t) (by omega) hH
       (by rw [haddr]; exact hmap _ hidx), haddr]
-    unfold inputJ input dataB
-    rw [getD_take, getD_drop, hoff t ht]
+    unfold input dataB
+    rw [getD_take, getD_drop]
     simp [NativeRustcX64.bytesOf, List.getD_eq_getElem?_getD, hidx,
       show o + off + t < lenN m0 by omega]
   rw [← key]
+
+/-- **An input's word**, as the machine reads it at a cut: the eight bytes from `off` of a region
+`r` at offset `o` of input `j` of group `G`, the region read-only and not born, are the model's
+word at `o + off`. -/
+theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat}
+    (hG : G < outLenN m0 / 128) {r n j o off : Nat} {b0 : BitVec 64}
+    (hr : (A.regions g)[r]? = some (b0, n)) (hborn : r ∉ A.born)
+    (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1) (hj : j < 4)
+    (hbase : b0 = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o))
+    (hn : off + 8 ≤ n) (hlen : o + off + 8 ≤ lenN m0) :
+    (A.envAt k g st.data).load r off 8 = (fromLeBytes (inputJ m0 G j) (o + off)).toBitVec := by
+  refine inputL_word hpre hA (l := 4 * G + j) (by unfold outLenN at hG ⊢; omega) hr hborn hdr ?_ hn hlen
+  rw [hbase, Nat.add_mul, Nat.mul_assoc, Nat.mul_comm (lenN m0) G, Nat.mul_assoc]
 
 /-- **An input's word**, as the machine reads it at a block's head, is the model's. -/
 theorem block_word (hpre : HashManyPre S m0)

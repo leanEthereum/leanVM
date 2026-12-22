@@ -233,6 +233,20 @@ theorem scratch_bounds (hpre : HashManyPre S m0) {d : MachineData}
   rw [eS] at this
   omega
 
+/-- **A callee's stack** of up to `max keccakFStack S` bytes below the return address's slot under the
+aligned frame: data memory, in the entry's stack. -/
+theorem stack_ok (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) {T : Nat} (hT : T ≤ max keccakFStack S) :
+    StackOk d T := by
+  obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
+  have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  refine ⟨by rw [ersp, e8]; omega, by rw [ersp, e8]; omega, fun i hi => hk _ ?_⟩
+  have eT : (rspOf d - BitVec.ofNat 64 T).toNat = (alignedBase m0).toNat - 8 - T := by
+    rw [ersp, BitVec.toNat_sub, e8, BitVec.toNat_ofNat]; omega
+  exact stack_byte hpre (by rw [toNat_add_ofNat _ _ (by omega), eT]; omega)
+    (by rw [toNat_add_ofNat _ _ (by omega), eT]; omega)
+
 /-- **The partial word copied**: the frame's word at `1280` after `memcpy` (`dm` its result, `d2`
 the same above the scratch stack) is partial word `j`: its first `part` bytes the input's, read in
 `d1`, the rest zero in `d1`. -/
@@ -358,12 +372,7 @@ theorem pw_pre (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128)
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   have eD : (alignedBase m0 + BitVec.ofNat 64 1280).toNat = (alignedBase m0).toNat + 1280 :=
     toNat_add_ofNat _ _ (by omega)
-  have hstk : ∀ T ≤ S, StackOk d T := fun T hT => by
-    refine ⟨by rw [ersp, e8]; omega, by rw [ersp, e8]; omega, fun i hi => hk _ ?_⟩
-    have eT : (rspOf d - BitVec.ofNat 64 T).toNat = (alignedBase m0).toNat - 8 - T := by
-      rw [ersp, BitVec.toNat_sub, e8, BitVec.toNat_ofNat]; omega
-    exact stack_byte hpre (by rw [toNat_add_ofNat _ _ (by omega), eT]; omega)
-      (by rw [toNat_add_ofNat _ _ (by omega), eT]; omega)
+  have hstk : ∀ T ≤ S, StackOk d T := fun T hT => stack_ok hpre hk ersp (by omega)
   have hoff : 4 * lenN m0 * G + j * lenN m0 + (blkN m0 + 8 * wordsN m0) + partN m0 ≤
       (reg m0 .rsi).toNat := by omega
   have eS : 0 < partN m0 → (srcA m0 G j).toNat = (reg m0 .rdi).toNat +
@@ -524,17 +533,18 @@ theorem input_kept (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64)
     rw [hin] at h
     cases h
 
-/-- `memcpy`'s scratch stack is apart from the regions of a cut over the partial word's regions. -/
+/-- A callee's stack, below the return address's slot under the aligned frame, is apart from the
+regions of a cut over the partial word's regions. -/
 theorem scratch_apart (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
     (hlab : A.labels = frameC.labels) (h40 : g 40 = alignedBase m0)
-    (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) {d : MachineData}
-    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) :
+    (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) {R : BitVec 64 → Prop}
+    (hR : ∀ a, R a → (alignedBase m0).toNat - 8 - max keccakFStack S ≤ a.toNat ∧
+      a.toNat < (alignedBase m0).toNat - 8) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬ProverAsm.Runtime.scratch d S (b + BitVec.ofNat 64 i) := by
+      ∀ i < n, ¬R (b + BitVec.ofNat 64 i) := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hn := hashManyStack_eq S
-  have hKS : S ≤ max keccakFStack S := Nat.le_max_right _ _
   have hRn : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
       (rspOf m0).toNat - hashManyStack S := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
@@ -542,7 +552,7 @@ theorem scratch_apart (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   have hfg := frame_ghosts hA (pw_rsE hArs) hlab
   intro r b n hb i hi h
-  obtain ⟨x1, x2⟩ := scratch_bounds hpre ersp h
+  obtain ⟨x1, x2⟩ := hR _ h
   have hnw := hA.wf.noWrap r b n hb
   rw [toNat_add_ofNat _ _ (by omega)] at x1 x2
   obtain ⟨q, hq, rfl, rfl⟩ := region_of hb
@@ -745,7 +755,8 @@ theorem pw_call (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S
     simp [Sym.eval, byteOf]
   refine ⟨⟨fun a ha => hsoS a fun h => ha (h.elim (fun h => .inl ?_) fun h => .inr (.inl h)),
     fun a h => .inl ?_,
-    scratch_apart hpre hA hArs hlab h40 h64 ersp, hkd, fun q hq => hsvd.1 q hq⟩,
+    scratch_apart hpre hA hArs hlab h40 h64 fun a h =>
+      have := scratch_bounds hpre ersp h; ⟨by omega, this.2⟩, hkd, fun q hq => hsvd.1 q hq⟩,
     fun c (hc : c ∈ ([] : List (Nat × Nat × Nat))) => absurd hc List.not_mem_nil, fresh2_none (B := B) (p := 11) (by rw [hBrs, pwRs_eq]; decide),
     ?_, ?_, ?_, ?_⟩
   · obtain ⟨x1, x2⟩ := hdst a h
