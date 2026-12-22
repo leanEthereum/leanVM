@@ -63,13 +63,23 @@ def scratchCell (tb : BitVec 64) (off : Nat) : BitVec 64 := tb + BitVec.ofNat 64
 
 /-- **The workers' scratches**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
 dispatcher's, worker `0`, is the contracts' `tb`), its `SCRATCH` holds the lines `lines i`, a live
-heap block unless empty, and no byte is in the scratches of two workers. -/
+heap block unless empty, no byte is in the scratches of two workers, and no byte of a `SCRATCH`
+cell is the runtime's memory.
+
+The last clause is glibc's: a thread's block of thread-local storage is the loader's, but once it
+exists the runtime never writes the module's thread-local data in it while the thread lives. The
+pinned prover links its thread-locals into the executable's static TLS block, which `pthread_create`
+places with the thread's descriptor in the thread's own stack mapping and copies `.tdata` into; a
+module loaded by `dlopen` would instead get a block that `__tls_get_addr` allocates on the thread's
+first access, and that block too is handed out to the thread, as `malloc`'s blocks are, not kept by
+the runtime. -/
 def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
     (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
-    ∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
-      ¬ InScratch (scratchCell (tbs j) off) (lines j) p
+    (∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
+      ¬ InScratch (scratchCell (tbs j) off) (lines j) p) ∧
+    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p
 
 /-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
 memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/

@@ -144,7 +144,7 @@ theorem drainRt_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2⟩,
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 /-- The return address of states with the same RSP and the same bytes there. -/
