@@ -155,7 +155,8 @@ theorem edge_step (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → M
 
 /-- **A call of `malloc`** of `n ≥ 8` bytes from a leaf of a walk from a cut `A` over the entry's
 regions, with `PV`: at `B`, with the result in ghost `j`, null and `PV` as before, or a new block
-of the run, `8`-aligned, and `PV` with it. -/
+of the run, `8`-aligned, and `PV` with it. The run's blocks keep their bytes from `A`, and the
+call's stack (`scratchRet` of the entry) off the callee's keeps its bytes from the leaf. -/
 theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
@@ -172,6 +173,10 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     (hkeep : ∀ i ∈ [17, 30, 31, 35, 36, 37], i ≠ j ∧ ∀ q ∈ σ', q.1 ≠ i)
     (hn8 : 8 ≤ (reg st1.data .rdi).toNat)
     (hPB : ∀ d : MachineData, d.df = false →
+      (∀ b ∈ bl, ∀ i < b.2,
+        d.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)) →
+      (∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
+        d.dmem.get? p = st1.data.dmem.get? p) →
       ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
           PV c bl vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
         (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j ≠ 0 ∧
@@ -220,13 +225,40 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
       (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
+  have hf2 := Frame.of_post hpost
+  -- The stack off the callee's, from the leaf: neither the runtime's nor unmapped.
+  have hagS : ∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
+      st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hp hns ↦
+    hf2.2.2.2.1 p fun hx ↦ by
+      rcases hx with hx | hx | hx | hx
+      · rcases hrun1.frame.2.2.2.2.1 p hx with h | h | h
+        · exact he.rt.2.2.2.1 p hp h
+        · exact not_isNone_of_isSome (he.stack_mapped hp) h
+        · exact (he.oldLine_off h).1 hp
+      · exact hns hx
+      · exact hx
+      · exact not_isNone_of_isSome (hrun1.frame.1 _ (he.stack_mapped hp)) hx
+  -- The run's blocks: off the walk's writes (the stack) and the callee's frame.
+  have hagB : ∀ b ∈ bl, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
+      st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
+    have hin := inRange_of_lt b.1 hi
+    obtain ⟨hno, hmap⟩ := hrun1.block_off hb hin
+    rw [hf2.2.2.2.1 _ fun hx ↦ ?_]
+    · exact (hm.sameOutside_within hA.wf hW) _ fun hl ↦
+        he.block_not_stack hrun1 hb hin (lim0_stack he hb0 hl)
+    · rcases hx with hx | hx | hx | hx
+      · exact hno hx
+      · exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hx)
+      · exact hx
+      · exact not_isNone_of_isSome hmap hx
   refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1
       (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim)
       (fun p hp ↦ .inl (regByte he hA hE hp)) hpost.1.2
       hpost.2.2.2.1 hpost.1.1 _ _,
     fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ' [(.rax, j)] [] env st2.data) hcv
-      (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), hPB _ hdf2 ?_⟩
+      (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
+    hPB _ hdf2 hagB hagS ?_⟩
   · rw [hBbd, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
