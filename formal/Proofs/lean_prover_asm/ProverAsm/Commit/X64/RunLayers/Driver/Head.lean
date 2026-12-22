@@ -43,6 +43,9 @@ theorem e27 : edgeOkF 21 [(21, .var 2)] c27 c44 3 w27.S1 [(0, 0, 224)] = true :=
 /-- `w44`'s leaves, in order: radix 4 every block (`c261`); radix 4, no live row: the return, the head;
 radix 4 live (`c173`); a lone layer every block (`c275`); no live row: the return, the head; live
 (`c229`); radix 8 every block (`c250`); no live row: the return, the head; live (`c117`). -/
+theorem x44a : exitOk 224 c44.toCut w44.S1 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem x44b : exitOk 224 c44.toCut w44.S5 (.var 16) [(0, 0, 224)] = true := by heavy_decide
+theorem x44c : exitOk 224 c44.toCut w44.S9 (.var 16) [(0, 0, 224)] = true := by heavy_decide
 theorem e44a : edgeOkF 20 (σAll 2) c44 c261 3 w44.S0 [(0, 0, 224)] = true := by heavy_decide
 theorem e44b : edgeOkF 20 (σNext 2) c44 c44 3 w44.S2 [(0, 0, 224)] = true := by heavy_decide
 theorem e44c : edgeOkF 20 (σLive 2) c44 c173 3 w44.S3 [(0, 0, 224)] = true := by heavy_decide
@@ -52,6 +55,17 @@ theorem e44f : edgeOkF 20 (σLive 1) c44 c229 3 w44.S7 [(0, 0, 224)] = true := b
 theorem e44g : edgeOkF 20 (σAll 3) c44 c250 3 w44.S8 [(0, 0, 224)] = true := by heavy_decide
 theorem e44h : edgeOkF 20 (σNext 3) c44 c44 3 w44.S10 [(0, 0, 224)] = true := by heavy_decide
 theorem e44i : edgeOkF 20 (σLive 3) c44 c117 3 w44.S11 [(0, 0, 224)] = true := by heavy_decide
+
+/-- The edges' dirty ranges, covered. -/
+theorem v44a : (c44.dirty ++ [(0, 0, 224)]).all (covered (σAll 2) [] c44 c261) = true := by heavy_decide
+theorem v44b : (c44.dirty ++ [(0, 0, 224)]).all (covered (σNext 2) [] c44 c44) = true := by heavy_decide
+theorem v44c : (c44.dirty ++ [(0, 0, 224)]).all (covered (σLive 2) [] c44 c173) = true := by heavy_decide
+theorem v44d : (c44.dirty ++ [(0, 0, 224)]).all (covered (σAll 1) [] c44 c275) = true := by heavy_decide
+theorem v44e : (c44.dirty ++ [(0, 0, 224)]).all (covered (σNext 1) [] c44 c44) = true := by heavy_decide
+theorem v44f : (c44.dirty ++ [(0, 0, 224)]).all (covered (σLive 1) [] c44 c229) = true := by heavy_decide
+theorem v44g : (c44.dirty ++ [(0, 0, 224)]).all (covered (σAll 3) [] c44 c250) = true := by heavy_decide
+theorem v44h : (c44.dirty ++ [(0, 0, 224)]).all (covered (σNext 3) [] c44 c44) = true := by heavy_decide
+theorem v44i : (c44.dirty ++ [(0, 0, 224)]).all (covered (σLive 3) [] c44 c117) = true := by heavy_decide
 
 end
 

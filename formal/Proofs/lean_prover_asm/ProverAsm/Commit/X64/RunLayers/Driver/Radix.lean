@@ -53,6 +53,21 @@ theorem radSym_eval [Kraken.Labels] (env : Env) {x : Sym} {d : Nat} (hx : x.eval
   rw [radSym_eval_of, hx]
   exact radOf_small ⟨d, hd⟩
 
+/-! ## The sweep's shifts -/
+
+/-- The shift `log_d - layer`, as the code computes it (`shS`) from the difference. -/
+def shOf (x : BitVec 64) : BitVec 64 := BinOp.apply .and .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 63)
+
+/-- `num_blocks = 1 << (layer - outer_log)`, as the code computes it (`nbS`). -/
+def nbOf (x y : BitVec 64) : BitVec 64 :=
+  BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .sub .W32 (UnOp.apply .trunc .W32 x) y)
+
+theorem shOf_small : ∀ d : Fin 64, shOf (BitVec.ofNat 64 d.val) = BitVec.ofNat 64 d.val := by heavy_decide
+
+theorem nbOf_small : ∀ L o : Fin 64, o.val ≤ L.val →
+    nbOf (BitVec.ofNat 64 L.val) (BitVec.ofNat 64 o.val) = BitVec.ofNat 64 (2 ^ (L.val - o.val)) := by
+  heavy_decide
+
 end
 
 end ProverAsm.Commit.X64.RunLayers.Driver
