@@ -3,10 +3,12 @@ module
 public import ProverAsm.Bus.X64.Balance.Trees.Cuts
 public import ProverAsm.Bus.X64.Balance.LeafChk
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Balance.Forms.Cuts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Trees.Cuts
 public meta import ProverAsm.Bus.X64.Balance.LeafChk
+public meta import ProverAsm.Bus.X64.Balance.Forms.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 
 /-!
@@ -522,7 +524,8 @@ theorem w3462_ok : (run code jumpTargets cutsB c3462.i c3462.S).all (walkB c3462
   rw [w3462]; heavy_decide
 
 theorem w3466_ok : (run code jumpTargets cutsB c3466.i c3466.S).all (walkB c3466
-    [.call]) = true := by
+    [.callTo ⟨Forms.cS, 7, [], [(0, 1400, 54), (0, 1408, 55), (0, 1416, 56)],
+      [(0, 1400, 1496), (0, 280, 568)], []⟩]) = true := by
   rw [w3466]; heavy_decide
 
 theorem w4474_ok : (run code jumpTargets cutsB c4474.i c4474.S).all (walkB c4474

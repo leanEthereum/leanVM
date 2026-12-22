@@ -64,37 +64,37 @@ def cutsB : List Nat := cuts ++ extraB
 def slotsS0 : List Nat :=
   [56, 208, 240, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880, 888, 896,
   904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248,
-  1256, 1264, 1288, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
 
 /-- The frame's live slots from 1605 on. -/
 def slotsS1 : List Nat :=
   [56, 208, 240, 272, 280, 592, 600, 648, 656, 664, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880,
   888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096,
-  1104, 1248, 1256, 1264, 1288, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
 
 /-- The frame's live slots from 1654 on. -/
 def slotsS2 : List Nat :=
   [56, 112, 184, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800,
   872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032,
-  1040, 1096, 1104, 1248, 1256, 1264, 1288, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  1040, 1096, 1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
 
 /-- The frame's live slots from 1707 on. -/
 def slotsS3 : List Nat :=
   [56, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872, 880,
   888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096,
-  1104, 1248, 1256, 1264, 1288, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
 
 /-- The frame's live slots from 1720 on. -/
 def slotsS4 : List Nat :=
   [56, 112, 208, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752, 760, 768, 776, 784, 792, 800, 872,
   880, 888, 896, 904, 912, 920, 928, 936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040,
-  1096, 1104, 1248, 1256, 1264, 1288, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
+  1096, 1104, 1248, 1256, 1264, 1448, 1456, 1464, 1472, 1480, 1496, 1504, 1512, 1520, 1528]
 
 def c1584 : Cut2 where
   i := 1584
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.r12, .var 32), (.r13, .var 33)]
-  words := baseW ++ frameW slotsS0 ++ keepW
+  words := baseW ++ frameW slotsS0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -104,7 +104,7 @@ def c1587 : Cut2 where
   i := 1587
   rs := rsF ++ [(100, 88)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.r12, .ptr 7 0), (.r13, .var 32)]
-  words := baseW ++ frameW slotsS0 ++ keepW
+  words := baseW ++ frameW slotsS0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7]
@@ -115,7 +115,7 @@ def c1595 : Cut2 where
   i := 1595
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rdi, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35)]
-  words := baseW ++ frameW slotsS0 ++ keepW
+  words := baseW ++ frameW slotsS0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -126,7 +126,7 @@ def c1596 : Cut2 where
   i := 1596
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35)]
-  words := baseW ++ frameW slotsS0 ++ keepW
+  words := baseW ++ frameW slotsS0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -136,7 +136,7 @@ def c1598 : Cut2 where
   i := 1598
   rs := rsF ++ [(101, 64)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 7 0), (.rbx, .var 31), (.r12, .var 32), (.r13, .var 33), (.r14, .var 34)]
-  words := baseW ++ frameW slotsS0 ++ keepW
+  words := baseW ++ frameW slotsS0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(7, 0, 64)]
   labels := labsF
   ro := roF
@@ -147,7 +147,7 @@ def c1605 : Cut2 where
   i := 1605
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35)]
-  words := baseW ++ frameW slotsS1 ++ keepW
+  words := baseW ++ frameW slotsS1 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -157,7 +157,7 @@ def c1608 : Cut2 where
   i := 1608
   rs := rsF ++ [(100, 88)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.r12, .ptr 7 0), (.r13, .var 33), (.r14, .var 34)]
-  words := baseW ++ frameW slotsS1 ++ keepW
+  words := baseW ++ frameW slotsS1 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7]
@@ -168,7 +168,7 @@ def c1620 : Cut2 where
   i := 1620
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rdx, .var 33), (.rsi, .var 34), (.rdi, .var 35), (.rbp, .var 36), (.r8, .var 37), (.r12, .var 38), (.r13, .var 39), (.r14, .var 40), (.r15, .var 41)]
-  words := baseW ++ frameW slotsS1 ++ keepW
+  words := baseW ++ frameW slotsS1 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -179,7 +179,7 @@ def c1621 : Cut2 where
   i := 1621
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rbp, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35), (.r15, .var 36)]
-  words := baseW ++ frameW slotsS1 ++ keepW
+  words := baseW ++ frameW slotsS1 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -189,7 +189,7 @@ def c1625 : Cut2 where
   i := 1625
   rs := rsF ++ [(102, 16)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 40), (.rbx, .var 31), (.rcx, .var 41), (.rbp, .var 32), (.r12, .var 33), (.r13, .var 34), (.r14, .var 35), (.r15, .var 36)]
-  words := baseW ++ frameW slotsS1 ++ keepW
+  words := baseW ++ frameW slotsS1 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(7, 0, 16)]
   labels := labsF
   ro := roF
@@ -201,7 +201,7 @@ def c1654 : Cut2 where
   i := 1654
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.r15, .var 31)]
-  words := baseW ++ frameW slotsS2 ++ keepW
+  words := baseW ++ frameW slotsS2 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -211,7 +211,7 @@ def c1659 : Cut2 where
   i := 1659
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.r15, .var 34)]
-  words := baseW ++ frameW slotsS2 ++ keepW
+  words := baseW ++ frameW slotsS2 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -222,7 +222,7 @@ def c1660 : Cut2 where
   i := 1660
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.r15, .var 33)]
-  words := baseW ++ frameW slotsS2 ++ keepW
+  words := baseW ++ frameW slotsS2 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -232,7 +232,7 @@ def c1707 : Cut2 where
   i := 1707
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.r14, .var 34)]
-  words := baseW ++ frameW slotsS3 ++ keepW
+  words := baseW ++ frameW slotsS3 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -243,7 +243,7 @@ def c1708 : Cut2 where
   i := 1708
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.r14, .var 32)]
-  words := baseW ++ frameW slotsS3 ++ keepW
+  words := baseW ++ frameW slotsS3 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -253,7 +253,7 @@ def c1714 : Cut2 where
   i := 1714
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.rcx, .var 33), (.r14, .var 34)]
-  words := baseW ++ frameW slotsS3 ++ keepW
+  words := baseW ++ frameW slotsS3 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -263,7 +263,7 @@ def c1720 : Cut2 where
   i := 1720
   rs := rsF ++ [(103, 32)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 7 32), (.rbx, .var 31), (.r14, .var 32)]
-  words := baseW ++ frameW slotsS4 ++ keepW
+  words := baseW ++ frameW slotsS4 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7]
@@ -274,7 +274,7 @@ def c1732 : Cut2 where
   i := 1732
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rdx, .var 1084), (.r14, .var 32)]
-  words := baseW ++ frameW slotsS4 ++ keepW
+  words := baseW ++ frameW slotsS4 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -284,7 +284,7 @@ def c1739 : Cut2 where
   i := 1739
   rs := rsF ++ [(104, 16), (105, 32)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 7 0), (.rcx, .var 41), (.rdx, .var 1084), (.r14, .var 31)]
-  words := baseW ++ frameW slotsS4 ++ keepW
+  words := baseW ++ frameW slotsS4 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(8, 0, 32)]
   labels := labsF
   ro := roF ++ [7]
@@ -296,7 +296,7 @@ def c1776 : Cut2 where
   i := 1776
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.r14, .var 34)]
-  words := baseW ++ frameW slotsS3 ++ keepW
+  words := baseW ++ frameW slotsS3 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF
@@ -307,7 +307,7 @@ def c1777 : Cut2 where
   i := 1777
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.r14, .var 32)]
-  words := baseW ++ frameW slotsS3 ++ keepW
+  words := baseW ++ frameW slotsS3 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF

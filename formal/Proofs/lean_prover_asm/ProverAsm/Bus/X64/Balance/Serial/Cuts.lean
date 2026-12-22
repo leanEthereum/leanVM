@@ -40,34 +40,33 @@ def constB : List (Sym × Nat) := [alignFact 7 16, alignFact 8 16]
 def slotsP0 : List Nat :=
   [56, 64, 96, 112, 144, 160, 168, 208, 224, 232, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744, 752,
   760, 768, 776, 784, 792, 800, 816, 824, 832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944, 952,
-  960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288, 1392, 1400, 1408]
+  960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1392, 1400, 1408]
 
 /-- The frame's live slots from 2727 on. -/
 def slotsP1 : List Nat :=
   [8, 16, 56, 64, 96, 104, 112, 144, 160, 168, 192, 208, 224, 232, 240, 592, 600, 640, 648, 656, 664, 672, 728,
   736, 744, 752, 760, 768, 776, 784, 792, 800, 816, 824, 832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928,
-  936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288,
-  1392, 1400, 1408]
+  936, 944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1392,
+  1400, 1408]
 
 /-- The frame's live slots from 2911 on. -/
 def slotsP2 : List Nat :=
   [16, 56, 64, 96, 104, 112, 144, 160, 168, 208, 224, 232, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736,
   744, 752, 760, 768, 776, 784, 792, 800, 816, 824, 832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928, 936,
-  944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288, 1392,
-  1400, 1408]
+  944, 952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1392, 1400,
+  1408]
 
 /-- The frame's live slots from 2923 on. -/
 def slotsP3 : List Nat :=
   [16, 56, 64, 96, 112, 144, 160, 168, 208, 224, 232, 240, 592, 600, 640, 648, 656, 664, 672, 728, 736, 744,
   752, 760, 768, 776, 784, 792, 800, 816, 824, 832, 848, 856, 872, 880, 888, 896, 904, 912, 920, 928, 936, 944,
-  952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1288, 1392, 1400,
-  1408]
+  952, 960, 976, 984, 992, 1000, 1008, 1016, 1024, 1032, 1040, 1096, 1104, 1248, 1256, 1264, 1392, 1400, 1408]
 
 def c2608 (s : Nat) : Cut2 where
   i := 2608
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rbp, .lit s), (.r13, .var 32)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -78,7 +77,7 @@ def c2611 (s : Nat) : Cut2 where
   i := 2611
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rbp, .lit s), (.r13, .var 33)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -90,7 +89,7 @@ def c2615 (s : Nat) : Cut2 where
   i := 2615
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 11 0), (.rcx, .var 31), (.rbp, .lit s)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -103,7 +102,7 @@ def c2618 (s : Nat) : Cut2 where
   i := 2618
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 31), (.rbp, .lit s)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -114,7 +113,7 @@ def c2629 (s : Nat) : Cut2 where
   i := 2629
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 31), (.rbp, .lit s), (.r9, .var 32), (.r14, .var 33), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -125,7 +124,7 @@ def c2632 (s : Nat) : Cut2 where
   i := 2632
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 31), (.rbp, .lit s), (.r9, .var 32), (.r14, .var 33), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -136,7 +135,7 @@ def c2636 (s : Nat) : Cut2 where
   i := 2636
   rs := rsF ++ constRs ++ [(150, 88)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 11 0), (.rcx, .var 31), (.rbp, .lit s), (.r9, .var 32), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 88)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -148,7 +147,7 @@ def c2662 (s : Nat) : Cut2 where
   i := 2662
   rs := rsF ++ constRs ++ [(150, 88)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 11 0), (.rdx, .var 31), (.rsi, .var 32), (.rdi, .var 33), (.rbp, .lit s), (.r8, .var 34), (.r9, .var 35), (.r12, .var 36), (.r14, .var 37), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 88)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -161,7 +160,7 @@ def c2663 (s : Nat) : Cut2 where
   i := 2663
   rs := rsF ++ constRs ++ [(150, 88)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 11 0), (.rbp, .lit s), (.r12, .var 31), (.r14, .var 32), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 88)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -173,7 +172,7 @@ def c2679 (s : Nat) : Cut2 where
   i := 2679
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 11 0), (.rsi, .var 31), (.rbp, .lit s), (.r9, .var 32), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -185,7 +184,7 @@ def c2701 (s : Nat) : Cut2 where
   i := 2701
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rax, .var 31), (.rbx, .var 32), (.rcx, .var 33), (.rdx, .lit (3 * s)), (.rdi, .var 34), (.rbp, .lit s), (.r9, .var 35), (.r13, .var 36), (.r15, .lit (24 * s))]
-  words := baseW ++ frameW slotsP0 ++ keepW
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -196,7 +195,7 @@ def c2727 (s : Nat) : Cut2 where
   i := 2727
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rdx, .var 33), (.rsi, .var 34), (.rdi, .var 35), (.rbp, .lit s), (.r12, .var 36), (.r13, .var 37), (.r14, .var 38), (.r15, .var 39)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -208,7 +207,7 @@ def c2728 (s : Nat) : Cut2 where
   i := 2728
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rbp, .lit s), (.r12, .var 32), (.r13, .var 33), (.r14, .var 34), (.r15, .var 35)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -219,7 +218,7 @@ def c2735 (s : Nat) : Cut2 where
   i := 2735
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 11 0), (.rbx, .var 31), (.rbp, .lit s), (.r13, .var 32), (.r15, .var 33)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -231,7 +230,7 @@ def c2782 (s : Nat) : Cut2 where
   i := 2782
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 83), (.rbx, .var 31), (.rcx, .var 32), (.rbp, .lit s), (.r13, .var 33), (.r15, .var 34)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -244,7 +243,7 @@ def c2833 (s : Nat) : Cut2 where
   i := 2833
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 83), (.rcx, .var 31), (.rbp, .lit s), (.r13, .var 32), (.r15, .var 33)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -257,7 +256,7 @@ def c2890 (s : Nat) : Cut2 where
   i := 2890
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 11 0), (.rcx, .var 31), (.rbp, .lit s), (.r15, .var 32)]
-  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP1 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -270,7 +269,7 @@ def c2911 (s : Nat) : Cut2 where
   i := 2911
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 31), (.rdx, .lit (3 * s)), (.rdi, .var 32), (.rbp, .lit s), (.r13, .var 33), (.r14, .var 34), (.r15, .var 35)]
-  words := baseW ++ frameW slotsP2 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP2 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -281,7 +280,7 @@ def c2923 (s : Nat) : Cut2 where
   i := 2923
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rcx, .var 32), (.rdx, .var 33), (.rsi, .var 34), (.rdi, .var 35), (.rbp, .lit s), (.r12, .var 36), (.r13, .var 37), (.r14, .var 38), (.r15, .var 39)]
-  words := baseW ++ frameW slotsP3 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP3 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -293,7 +292,7 @@ def c2924 (s : Nat) : Cut2 where
   i := 2924
   rs := rsF ++ constRs
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 31), (.rbp, .lit s), (.r12, .var 32), (.r13, .var 33), (.r14, .var 34), (.r15, .var 35)]
-  words := baseW ++ frameW slotsP3 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP3 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -304,7 +303,7 @@ def c2932 (s : Nat) : Cut2 where
   i := 2932
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .ptr 11 0), (.rbx, .var 31), (.rbp, .lit s), (.r9, .var 32), (.r13, .var 33)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -316,7 +315,7 @@ def c2979 (s : Nat) : Cut2 where
   i := 2979
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 83), (.rbx, .var 31), (.rcx, .var 32), (.rbp, .lit s), (.r9, .var 33), (.r13, .var 34)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]
@@ -329,7 +328,7 @@ def c3031 (s : Nat) : Cut2 where
   i := 3031
   rs := rsF ++ constRs ++ [(150, 24)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 83), (.rbx, .var 31), (.rcx, .var 32), (.rbp, .lit s), (.r13, .var 33)]
-  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩]
+  words := baseW ++ frameW slotsP0 ++ keepW ++ [⟨0, 616, 8, .lit (24 * s)⟩, ⟨0, 1296, 8, .ptr 1 0⟩]
   dirty := dirtyF ++ [(11, 0, 24)]
   labels := labsF
   ro := roF ++ [7, 8, 9, 10]

@@ -20,7 +20,9 @@ each leaf `lv[i]` of the walk from `A` is (`es[i]`, `LeafB`), and checks it (`le
   the leaf's writes `limOf` and the callee's ranges `c.clim`, `c.B`'s regions from `c.p` on new (from the callee, or
   copies `c.cp`), and every range `A`, the leaf or the callee may have dirtied covered as for an edge;
 - `.noTasks`, `.panicked k`: at an infeasible stop, its conditions contradictory (`Infeasible`): the tasks' `Vec`
-  of no bytes (`tasksEmpty`, its length at least four), a nonzero `GLOBAL_PANIC_COUNT` (region `k`, `unpanicked` false).
+  of no bytes (`tasksEmpty`, its length at least four), a nonzero `GLOBAL_PANIC_COUNT` (region `k`, `unpanicked` false);
+- `.wordIs k o n v`: at a dispatch's slow path (`slowPaths`: a `Once` not done, a lock taken), a condition that the
+  `n`-byte word at `o` of region `k` decides (`wbool`) the other way when it is `v`.
 
 Each walk module states `walkB` of its walks, by `heavy_decide` on the walk's leaves.
 -/
@@ -50,6 +52,7 @@ inductive LeafB
   | callTo (c : CallB)
   | noTasks
   | panicked (k : Nat)
+  | wordIs (k o n v : Nat)
 
 /-- The tasks' `Vec`'s bytes, `24 · max(R, 4)`, for the tasks' count `R` (2319 to 2323). -/
 def tasksSize (R : Sym) : Sym :=
@@ -68,6 +71,35 @@ panicking guard has it false. -/
 def unpanicked (k : Nat) : SBool :=
   let x := Sym.bin .shl .W64 (.load k 0 8) (.lit 1)
   .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
+
+/-- The dispatch's slow paths that its state rules out: `TOPOLOGY`'s and `POOL`'s `Once`s not done (4107, 4174),
+the dispatch lock and the panic lock taken (`lock_contended`, 4179, 4215), the locks' wakes (4242, 4252). -/
+def slowPaths : List Nat := [4107, 4174, 4179, 4215, 4242, 4252]
+
+/-- A value that reads at most the `n`-byte word at `o` of region `k`, that word `v`. -/
+def wval (k o n : Nat) (v : BitVec 64) : Sym → Option (BitVec 64)
+  | .lit m => some (BitVec.ofNat 64 m)
+  | .load r o' n' => if r = k ∧ o' = o ∧ n' = n then some v else none
+  | .bin op w a b => match wval k o n v a, wval k o n v b with
+    | some x, some y => some (op.apply w x y)
+    | _, _ => none
+  | .un op w a => (wval k o n v a).map (op.apply w)
+  | _ => none
+
+/-- A condition that reads at most the `n`-byte word at `o` of region `k`, that word `v`. -/
+def wbool (k o n : Nat) (v : BitVec 64) : SBool → Option Bool
+  | .lit b => some b
+  | .not c => (wbool k o n v c).map (!·)
+  | .and a c => match wbool k o n v a, wbool k o n v c with
+    | some x, some y => some (x && y)
+    | _, _ => none
+  | .or a c => match wbool k o n v a, wbool k o n v c with
+    | some x, some y => some (x || y)
+    | _, _ => none
+  | .cmp op w a b => match wval k o n v a, wval k o n v b with
+    | some x, some y => some (op.apply w x y)
+    | _, _ => none
+  | _ => none
 
 /-- `A`'s range `q` is covered by `B`'s dirty ranges, or lies in a born region of `A`. -/
 def coveredB (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (q : Nat × Nat × Nat) : Bool :=
@@ -103,6 +135,8 @@ def leafOk (A : Cut2) : LeafB → Leaf → Bool
     | none => false
   | .panicked k, lf => [4184, 4220, 4322, 4328].any (lf.stop == .at ·) &&
       (lf.conds.contains (unpanicked k, false) || lf.conds.contains (.not (unpanicked k), true))
+  | .wordIs k o n v, lf => slowPaths.any (lf.stop == .at ·) &&
+      lf.conds.any fun q => wbool k o n (BitVec.ofNat 64 v) q.1 == some !q.2
 
 /-- **The leaves `lv` of a walk from `A`** are `es`, one by one. -/
 def walkB (A : Cut2) (es : List LeafB) (lv : List Leaf) : Bool :=
