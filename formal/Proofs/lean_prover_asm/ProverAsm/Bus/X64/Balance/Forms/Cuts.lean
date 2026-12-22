@@ -69,8 +69,11 @@ def ownSlots : List Nat := [248, 256, 264] ++ (List.range 9).map (1888 + 8 * ·)
 /-- `cD`'s words from before 3467: its loop words but the claims' and the forms'. -/
 def inW : List Write := loopW.filter fun w => !(ownSlots.map (· + 8)).contains w.off
 
-/-- The words every cut has: the GOT slots, the pushes, the stack arguments, `inW`. -/
-def fBaseW : List Write := gotWords 1 gotSyms ++ pushW ++ argsW ++ inW
+/-- The words every cut has: `baseW` (the GOT slots, the stack arguments, the pushes) and `inW`. -/
+def fBaseW : List Write := baseW ++ inW
+
+/-- Stack argument 7 as the spans' address: before `fBaseW`, so that a load of it reads the pointer. -/
+def spansP : Write := slotW 2512 (.ptr 7 0)
 
 /-- The claims' `Vec`: capacity `0`, buffer `8`, length `0`. -/
 def claimsW : List Write := [slotW 248 (.lit 0), slotW 256 (.lit 8), slotW 264 (.lit 0)]
@@ -99,7 +102,7 @@ def rsSp : List (Nat × Nat) := c0.rs ++ [(29, 96)]
 def rsBlk (s : Nat) : List (Nat × Nat) := rsSp ++ [(78 + s, 432)]
 
 /-- The frame below the pushes and the forms' block. -/
-def dirtyBlk : List (Nat × Nat × Nat) := dirtyD ++ [(8, 0, 432)]
+def dirtyBlk : List (Nat × Nat × Nat) := dirtyF ++ [(8, 0, 432)]
 
 /-- The return of table `t` of side `s`'s next call: the next table's `__rust_alloc`, the next side's `malloc`. -/
 def nextRet (s t : Nat) : Nat :=
@@ -111,8 +114,8 @@ def cS : Cut2 :=
   { c0 with
     i := 3467
     regs := [(.rsp, .ptr 0 8)]
-    words := fBaseW ++ [slotW 2512 (.var 29)]
-    dirty := dirtyD
+    words := fBaseW
+    dirty := dirtyF
     ret := 3472 }
 
 /-- **After side `s`'s `malloc(432)`**: RAX its result (ghost 201). From side 1 on the spans are region 7. -/
@@ -121,15 +124,14 @@ def cM (s : Nat) : Cut2 :=
     i := mallocRets.getD s 0
     rs := if s = 0 then c0.rs else rsSp
     regs := [(.rsp, .ptr 0 8), (.rax, .var 201)]
-    words := fBaseW ++ claimsW ++ doneW s ++
-      (if s = 0 then [slotW 2512 (.var 29)] else slotW 2512 (.ptr 7 0) :: spansW)
-    dirty := dirtyD
+    words := (if s = 0 then [] else spansP :: spansW) ++ fBaseW ++ claimsW ++ doneW s
+    dirty := dirtyF
     ro := if s = 0 then c0.ro else c0.ro ++ [7]
     ret := (allocRets.getD s []).getD 0 0 }
 
 /-- The words of the cuts with the spans and the forms' block: `tables` finished. -/
 def blkW (s t : Nat) : List Write :=
-  fBaseW ++ claimsW ++ doneW s ++ slotW 2512 (.ptr 7 0) :: spansW ++ blockW t
+  spansP :: spansW ++ fBaseW ++ claimsW ++ doneW s ++ blockW t
 
 /-- **Side `s`'s forms' block** (region 8, born, 432 bytes), RBX its address. -/
 def cB (s : Nat) : Cut2 :=
