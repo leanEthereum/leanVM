@@ -59,11 +59,12 @@ elab "ingest_x64_vm " ns:str path:str : command =>
     (some "rustc_vm/ingest/vm-names.txt") (zeroAlignsFile := some vmZeroAligns)
 
 /-- One function of the `x86v3clmul` prover pin (`rustc_prover/build.sh` writes the assembly, `rustc_prover/ingest/
-wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`. -/
-elab "ingest_x64_prover " dir:str fnSym:str short:str lbl:(str)? : command =>
+wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`: all its modules, or with a fifth string
+only that module of a split function (`Names`, `Part<p>`, or `<short>`). The fourth string is the prefix of its local
+labels' names (`short`, or the directory and `short` when another directory has a function named `short`). -/
+elab "ingest_x64_prover " dir:str fnSym:str short:str lbl:str part:(ppSpace str)? : command =>
   Ingest.elaborateFnFrom x64 "rustc_prover/shim/asm/prover-x86v3clmul.s" "rustc_prover/ingest/prover-x86_64.aligns"
-    "ProverX64V3Clmul" dir.getString fnSym.getString short.getString
-    (lbl.map (·.getString) |>.getD short.getString)
+    "ProverX64V3Clmul" dir.getString fnSym.getString short.getString lbl.getString (part.map (·.getString))
 
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

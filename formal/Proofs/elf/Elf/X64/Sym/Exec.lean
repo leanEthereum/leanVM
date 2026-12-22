@@ -902,6 +902,56 @@ def count (op : UnOp) (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SS
   let S' ← (S.setFlags unknownFlags).setR dst (mkUn op w a)
   fall S'
 
+/-- `LOCK INC`/`LOCK DEC` of `w` bits of memory at `a`: as `INC`/`DEC` of the word (the lock does not
+matter to one thread). -/
+def lockIncDec (w : Width) (inc : Bool) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v := mkBin (if inc then .add else .sub) w old (.lit 1)
+  let S' ← S.storeAt x w.bytes v
+  fall (S'.setFlags (resultFlags w v S.flags.cf (some (mkCmp (if inc then .incV else .decV) w old old))))
+
+/-- `LOCK CMPXCHG src, a` when RAX is, symbolically, the word at `a` (the exchange succeeds): `src`
+stored there, ZF set, the other flags unknown; none unless the word and RAX are the same value. -/
+def lockCmpxchgEq (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let acc ← S.getR (.low .rax w)
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  if acc = old then
+    let S' ← S.storeAt x w.bytes v
+    fall (S'.setFlags { cf := none, zf := some (.lit true), sf := none, of := none })
+  else none
+
+/-- `LOCK CMPXCHG src, a` in general: two states and the condition `c` that RAX is the word at `a`. Where
+`c` holds, `src` is stored there and ZF is set; where not, memory is as it was, RAX is the word
+(zero-extended at 32 bits) and ZF is clear. The other flags are unknown. -/
+def lockCmpxchgFork (src : Reg w) (a : AddrExpr) (S : SState) : Option (SState × SState × SBool) := do
+  let x ← S.addr a
+  let acc ← S.getR (.low .rax w)
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let St ← S.storeAt x w.bytes v
+  let Sf ← S.setR (.low .rax w) old
+  some (St.setFlags { cf := none, zf := some (.lit true), sf := none, of := none },
+    Sf.setFlags { cf := none, zf := some (.lit false), sf := none, of := none }, mkCmp .eq w acc old)
+
+/-- `XCHG src, (a)`: the word at `a` to `src`, `src` to the word (atomic without a lock prefix). -/
+def xchgMem (a : AddrExpr) (src : Reg w) (S : SState) : Option (SState × Exit) := do
+  let x ← S.addr a
+  let old ← S.loadAt x w.bytes
+  let v ← S.getR src
+  let S' ← S.storeAt x w.bytes v
+  let S'' ← S'.setR src old
+  fall S''
+
+/-- `BLSR dst, src`: `a & (a - 1)`; CF whether the source is zero, OF clear, ZF and SF of the result. -/
+def blsr (dst : Reg w) (src : RegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let a ← S.readRM src
+  let v := mkBin .and w a (mkBin .sub w a (.lit 1))
+  let S' ← (S.setFlags (resultFlags w v (some (mkCmp .eq w a (.lit 0))) (some (.lit false)))).setR dst v
+  fall S'
+
 /-- `CALL`: resolve the target before pushing the return address (`Sym.retAddr`). -/
 def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let l ← S.target t
@@ -965,6 +1015,11 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shld dst src c, S => Step.shiftD .shld dst src c S
   | _, .shrd dst src c, S => Step.shiftD .shrd dst src c S
   | _, .bswap dst, S => Step.bswap dst S
+  | w, .lock .inc a, S => Step.lockIncDec w true a S
+  | w, .lock .dec a, S => Step.lockIncDec w false a S
+  | _, .lock (.cmpxchg src) a, S => Step.lockCmpxchgEq src a S
+  | _, .xchg (.mem a) src, S => Step.xchgMem a src S
+  | _, .pause, S => fall S
   | _, .fence _, S => fall S
   | _, .shlx dst src cnt, S => Step.shiftX .shl dst src cnt S
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
@@ -977,6 +1032,8 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .mulx hi lo src, S => Step.mulx hi lo src S
   | _, .popcnt dst src, S => Step.count .popcnt dst src S
   | _, .lzcnt dst src, S => Step.count .clz dst src S
+  | _, .tzcnt dst src, S => Step.count .ctz dst src S
+  | _, .blsr dst src, S => Step.blsr dst src S
   | _, .jcc cc l, S => do
     let c ← condSym cc S.flags
     some (S, .cond c l)
@@ -1113,11 +1170,39 @@ def shufByteSym (a m : List Sym) (p : Nat) : Sym :=
   mkIte (mkCmp .ult .W64 mb (.lit 128))
     (pickByte (mkBin .and .W64 mb (.lit 15)) (fun t => laneByte a (16 * (p / 16) + t)) 16) (.lit 0)
 
-/-- Lane `j` of a byte shuffle by any mask lanes: its bytes put in place. -/
-def shufLaneSym (a m : List Sym) (j : Nat) : Sym :=
+/-- Lane `j` of a vector whose byte `p` is the value `f p` (zero-extended): its bytes put in place. -/
+def assembleLane (f : Nat → Sym) (j : Nat) : Sym :=
   (List.range 8).foldl
-    (fun acc t => mkBin .or .W64 acc (mkBin .shl .W64 (shufByteSym a m (8 * j + t)) (.lit (8 * t))))
+    (fun acc t => mkBin .or .W64 acc (mkBin .shl .W64 (f (8 * j + t)) (.lit (8 * t))))
     (.lit 0)
+
+/-- Byte `p` of `VPCMPEQB`'s result, zero-extended: `0xff` where the bytes `p` of `a` and `b` are
+equal, else zero. -/
+def cmpeqByteSym (a b : List Sym) (p : Nat) : Sym :=
+  mkIte (mkCmp .eq .W64 (laneByte a p) (laneByte b p)) (.lit 0xff) (.lit 0)
+
+/-- The lanes of `VPCMPEQB` of the lanes `a` and `b`. -/
+def cmpeqBLanes (k : Nat) (a b : List Sym) : List Sym :=
+  mkLanes k (assembleLane (cmpeqByteSym a b))
+
+/-- A qword lane of `VPCMPEQQ`: all ones where the qwords are equal. -/
+def cmpeqQ (x y : Sym) : Sym := mkIte (mkCmp .eq .W64 x y) (.lit 18446744073709551615) (.lit 0)
+
+/-- The byte `t` (zero-extended) in each of the eight bytes of a lane. -/
+def rep8 (t : Sym) : Sym :=
+  let u := mkBin .or .W64 t (mkBin .shl .W64 t (.lit 8))
+  let v := mkBin .or .W64 u (mkBin .shl .W64 u (.lit 16))
+  mkBin .or .W64 v (mkBin .shl .W64 v (.lit 32))
+
+/-- The mask of the top bits of the first `n` bytes of the lanes `ls` (`VPMOVMSKB`): bit `p` is the top
+bit of byte `p`. -/
+def movmskB (n : Nat) (ls : List Sym) : Sym :=
+  (List.range n).foldl
+    (fun acc p => mkBin .or .W64 acc (mkBin .shl .W64 (mkBin .shr .W64 (laneByte ls p) (.lit 7)) (.lit p)))
+    (.lit 0)
+
+/-- Lane `j` of a byte shuffle by any mask lanes: its bytes put in place. -/
+def shufLaneSym (a m : List Sym) (j : Nat) : Sym := assembleLane (shufByteSym a m) j
 
 /-- The lanes of a byte shuffle of `a` by the mask lanes `m`: the literal-mask lanes (`shufLane`)
 where the mask is literal, else `shufLaneSym`. -/
@@ -1214,6 +1299,14 @@ def readLow64 (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option Sym
     let x ← S.addr a
     S.loadAt x 8
 
+/-- The low byte of a vector register or memory operand (`AvxRegOrMem.interpLow .W8`): of a register
+its lane 0, of memory a load of 1 byte. -/
+def readLow8 (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option Sym
+  | .avx r => (S.vreg r.base).map (vlaneAt · 0)
+  | .mem a => do
+    let x ← S.addr a
+    S.loadAt x 1
+
 /-- The low 16 bits of a vector register or memory operand (`AvxRegOrMem.interpLow .W16`): of a
 register its lane 0, of memory a load of 2 bytes. -/
 def readLow16 (S : SState) {w : AvxWidth} : AvxRegOrMem w → Option Sym
@@ -1302,6 +1395,11 @@ def shiftLanes (left : Bool) (n : Width) (k c : Nat) (a : List Sym) : Option (Li
       mapL k (fun x => mkBin .and .W64 (mkBin .shl .W64 x (.lit c)) (.lit (wordMask c))) a
     else mkLanes k fun _ => .lit 0) else none
   | _ => none
+
+/-- The lanes of `VSHUFPS` (`BitVec.shufflePairs .W32`) of the lanes `a` and `b`: in each 128-bit block,
+the low two dwords from `a` and the high two from `b`, each picked by two bits of `imm`. -/
+def shufpsLanes (k : Nat) (imm : BitVec 8) (a b : List Sym) : List Sym :=
+  ofDwords k fun i => dword (if i % 4 < 2 then a else b) (4 * (i / 4) + (imm.toNat >>> (2 * i % 8)) % 4)
 
 /-- A lane-wise addition (`VPADD`, `PADD`) of qwords or dwords. -/
 def addLanes (n : Width) (k : Nat) (a b : List Sym) : Option (List Sym) :=
@@ -1495,6 +1593,28 @@ def bcastw (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SSt
   let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => rep16 (mkUn .trunc .W16 x))
   fall S'
 
+/-- `VPCMPEQB/W/D/Q dst, r, r` of one register with itself: every lane all ones, whatever the register
+holds (the all-ones idiom). -/
+def onesSelf (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) :=
+  match src1, src2 with
+  | .avx r1, .avx r2 => if r1 = r2 then do
+      let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => .lit 18446744073709551615)
+      fall S'
+    else none
+  | _, _ => none
+
+/-- `VPBROADCASTB dst, src`: the low byte of the source in every byte. -/
+def bcastb (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SState × Exit) := do
+  let x ← S.readLow8 src
+  let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => rep8 (mkUn .trunc .W8 x))
+  fall S'
+
+/-- `VPMOVMSKB dst, src`: the top bit of each byte of `src`, in the low bits of the 32-bit `dst`. -/
+def movmskb (dst : Reg .W32) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  let S' ← S.setR dst (movmskB (8 * vlanes w) ls)
+  fall S'
+
 /-- `VMOVSD dst, src1, src2` between registers: the low qword of `src2`, the rest of `src1`. -/
 def movsMerge (dst src1 src2 : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let l1 ← S.vreg src1.base
@@ -1535,7 +1655,9 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovq dst src, S => VStep.movq dst src S
   | _, .vpextr .W64 (dw := .W64) dst src imm, S => VStep.pextrq dst src imm S
   | _, .vzeroupper, S => fall S.zeroUpper
-  | w, .vpxor dst src1 src2, S => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
+  | w, .vpxor dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
+    | some r => some r
+    | none => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
   | w, .vxorp _ dst src1 src2, S => match VStep.xorSelf dst src1 src2 S with
     | some r => some r
     | none => VStep.vex2 (fun a b => some (zipL (vlanes w) (mkBin .xor .W64) a b)) dst src1 src2 S
@@ -1569,12 +1691,17 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       some (mkLanes (vlanes w) (clmulLane a b k))) dst src S
   | w, .vpunpckl n dst src1 src2, S => VStep.vex2 (unpackLanes false n (vlanes w)) dst src1 src2 S
   | w, .vpunpckh n dst src1 src2, S => VStep.vex2 (unpackLanes true n (vlanes w)) dst src1 src2 S
-  | w, .vpermq dst src imm, S => VStep.vex1 (fun a => withImm imm fun k =>
+  | w, .vpermq dst src imm, S | w, .vpermpd dst src imm, S => VStep.vex1 (fun a => withImm imm fun k =>
       some (mkLanes (vlanes w) (permqLane (vlanes w) a k))) dst src S
+  | w, .vshufp .W32 dst src1 src2 imm, S => VStep.vex2 (fun a b => withImm imm fun k =>
+      some (shufpsLanes (vlanes w) k a b)) dst src1 src2 S
   | w, .vpblend n dst src1 src2 imm, S => VStep.vex2 (fun a b => withImm imm fun k =>
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
   | _, .vpbroadcast .W16 dst src, S => VStep.bcastw dst src S
+  | _, .vpbroadcast .W8 dst src, S => VStep.bcastb dst src S
+  | .W128, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
+  | .W256, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
   | _, .vmovddup dst src, S => VStep.bcastq dst src S
   | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
@@ -1591,8 +1718,15 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vmovlhps dst src1 src2, S => VStep.vex2 (unpackLanes false .W64 2) dst src1 src2 S
   | _, .vmovsLoad n dst src, S => VStep.movIn n dst (.mem src) S
   | _, .vmovsStore n dst src, S => VStep.movOut n (.mem dst) src S
+  | _, .vmovlpsStore dst src, S => VStep.movOut .W64 (.mem dst) src S
   | _, .vmovsMerge .W64 dst src1 src2, S => VStep.movsMerge dst src1 src2 S
-  | w, .vpcmpeq .W32 dst src1 src2, S => VStep.vex2 (fun a b => some (zip32 (vlanes w) cmpeqDword a b)) dst src1 src2 S
+  | w, .vpcmpeq n dst src1 src2, S => match VStep.onesSelf dst src1 src2 S with
+    | some r => some r
+    | none => match n with
+      | .W8 => VStep.vex2 (fun a b => some (cmpeqBLanes (vlanes w) a b)) dst src1 src2 S
+      | .W32 => VStep.vex2 (fun a b => some (zip32 (vlanes w) cmpeqDword a b)) dst src1 src2 S
+      | .W64 => VStep.vex2 (fun a b => some (zipL (vlanes w) cmpeqQ a b)) dst src1 src2 S
+      | _ => none
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
 
@@ -1614,6 +1748,12 @@ def stepCallVal : Directive → SState → Option (SState × Sym)
 /-- A `jmp` through a symbolic target (a tail call `jmpq *40(%r8)`): the address it goes to. -/
 def stepJmpVal : Directive → SState → Option Sym
   | .instr (.regular .W64 _ (.jmp t)), S => Step.jmpVal t S
+  | _, _ => none
+
+/-- A `lock cmpxchg` whose exchange is not known to succeed (`stepD` follows only where RAX is, symbolically,
+the word): the state where RAX is the word, the state where it is not, and the condition that it is. -/
+def stepCmpxchg : Directive → SState → Option (SState × SState × SBool)
+  | .instr (.regular .W64 _ (.lock (.cmpxchg src) a)), S => Step.lockCmpxchgFork src a S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive
