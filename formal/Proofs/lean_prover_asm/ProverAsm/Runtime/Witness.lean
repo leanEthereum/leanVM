@@ -611,7 +611,7 @@ environment word, mapped and not the runtime's), outside the stack, the counter 
 runtime may change, with the runtime at `drainState`'s `σ0`. -/
 theorem drainPost_rejects :
     ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0
-      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) m1
       { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, _, _, hd, hs, _⟩, _⟩
   subst hd
