@@ -339,22 +339,28 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
   ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
+/-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes and the steps'
+`Blocks`' 24. -/
+def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
+  [(loc.exec m, 296), (loc.blocks m, 24)]
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
-what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
+what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
+writes: the execution's 296 bytes and the steps' `Blocks`); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
 thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at `tb + dtpoff` clear; the
 live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
 none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
-trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live, pairwise apart, off
-the stack, none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that
-at `stop` the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s
-`Regions` holds; the execution's 296 bytes and the steps' `Blocks`, which the fragment reads while it writes the
-frame, apart from the frame; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
+trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live; they, the execution's
+296 bytes and the steps' `Blocks` (`buildReads`) pairwise apart, off the stack,
+none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that at `stop`
+the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
+holds; `buildReads` apart from `IN_TASK`; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the
-stack and apart from the frame and the blocks; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
+stack and apart from the frame, `buildReads` and the blocks; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
 the counter none of the runtime's or the pool's. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
@@ -365,7 +371,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)]) m ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + dtpoff, 1)] ++ buildReads loc m) m ∧
     RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem tlsIndex 16 ∧ ProverAsm.Runtime.WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + dtpoff) 1 0 ∧
@@ -374,15 +380,16 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
       ¬ InRange (tb + dtpoff) 1 p) ∧
-    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S (a.taken ++ tbs) ∧
-    RegionsApart [(rspOf m, loc.frameBytes)] ((loc.exec m, 296) :: (loc.blocks m, 24) :: (a.taken ++ tbs)) ∧
-    ScratchPre T sc (a.taken ++ tbs) ∧
+    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S (buildReads loc m ++ a.taken ++ tbs) ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] (buildReads loc m ++ a.taken ++ tbs) ∧
+    RegionsApart [(tb + dtpoff, 1)] (buildReads loc m) ∧
+    ScratchPre T sc (buildReads loc m ++ a.taken ++ tbs) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧
     GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
-    RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: (a.taken ++ tbs)) ∧
+    RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: (buildReads loc m ++ a.taken ++ tbs)) ∧
     PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/

@@ -609,6 +609,8 @@ theorem exec_sB : proveBuildLoc.exec sB = ex := by
   rw [wordOf_ws (b := off rsp 192) h_fr1 24 ex.toNat (by decide) (by decide) (by decide) (by decide)]
   decide
 
+theorem blocks_sB : proveBuildLoc.blocks sB = bk := rfl
+
 /-- The arguments hold in a memory holding the input regions' bytes. -/
 theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsAt d ins (z 48))
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
@@ -705,15 +707,18 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
   mapped_append (mapped_append (mapped_of h_fr1 2432 (by rw [length_ws]; decide))
     (mapped_of h_lay 208 (by rw [length_ws]; decide))) (mapped_of h_fr2 248 (by simp))
 
-/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`. -/
-theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1)] := by
+/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
+while it writes: the execution, the `Blocks`. -/
+theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+    buildReads proveBuildLoc sB =
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24)] := by
   have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht]
+  rw [ht, buildReads, exec_sB, blocks_sB]
   decide
 
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
-    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)]) sB := by
+    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+      buildReads proveBuildLoc sB) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
@@ -786,6 +791,7 @@ theorem regionsB (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
 started thread. -/
 theorem build_pre :
     BuildPre rt 8 σB 1 0x4000 0x5000 0x6000 0x37000 0x38000 0x2000 scr proveBuildLoc argsB sB := by
+  have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
   refine ⟨rfl, by decide, frameB, rtPreB sB 8 rfl stackB (gotOffStackB sB 8 (by decide) (by decide)), poolReadyB,
     liveInB, mapped_of h_tls 16 (by decide), wordAt_z h_tls 8 8 (by decide) rfl, wordAt1 h_intask,
     at_of dmB h_pg h_ins h_ex h_bc h_bk h_lay,
@@ -795,15 +801,18 @@ theorem build_pre :
       (agreeB hd h_bc 8 (List.length_replicate ..) (by decide))
       (agreeB hd h_bk 24 (by rw [length_ws]; rfl) (by decide))
       (agreeB hd h_lay 208 (by rw [length_ws]; decide) (by decide)),
-    inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
+    inputsB, ?_, ?_, ?_, ?_, ?_, tablesRcB sB rfl 8 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
     by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB⟩
-  all_goals rw [show argsB.taken ++ traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) = [(bc, 4)] by
-    rw [traceBlocksB, show argsB.taken = [] by simp [BuildArgs.taken, argsB], List.nil_append]]
+  all_goals try rw [traceBlocksB]
+  all_goals try rw [ht]
+  all_goals try rw [buildReads]
+  all_goals try rw [exec_sB]
+  all_goals try rw [blocks_sB]
   · exact fun b hb ↦ hb
   · exact regionsB sB 8 _ (by decide) (by decide) (by decide)
-  · rw [exec_sB]
-    exact regionsApart_of _ _ (by decide)
+  · exact regionsApart_of _ _ (by decide)
+  · exact regionsApart_of _ _ (by decide)
   · exact scratchPre _ (by decide)
   · rw [addr_gpt]
     exact regionsApart_of _ _ (by decide)
