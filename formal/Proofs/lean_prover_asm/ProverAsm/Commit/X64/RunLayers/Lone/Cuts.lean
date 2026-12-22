@@ -285,7 +285,6 @@ def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311] ++ panics
 
 end
 
-sym_walk w45 := run code (jumpTable code) cuts c45.i c45.S
 sym_walk w109 := run code (jumpTable code) cuts c109.i c109.S
 sym_walk w125 := run code (jumpTable code) cuts c125.i c125.S
 sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
