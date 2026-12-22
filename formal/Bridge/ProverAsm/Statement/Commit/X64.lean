@@ -258,11 +258,13 @@ def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
-stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`.
-The table, the buffer, the source and the live rows are apart and off the stack. -/
-def RunLayersPre (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
+stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`).
+The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
+buffer. -/
+def RunLayersPre [Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  StackOk m S ∧ (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
+  StackOk m S ∧ TablesAt m S twiddleTables ∧ ApartTables a.bufPtr (8 * a.buf.length) twiddleTables ∧
+  (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
     ∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
   reg m .rsi = a.bufPtr ∧ (reg m .rdx).toNat = a.buf.length ∧ KsAt m.dmem a.bufPtr a.buf ∧
@@ -374,9 +376,9 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop 
   ∀ σ k first xs, Spec sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
-      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem)
+      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false)
     (fun m m' ↦ (∃ d, j.Same d (j.eff first xs m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧
-      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ') ∧ Saved m m')
+      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ') ∧ Saved m m' ∧ m'.df = false)
 
 /-! ### Admissible over blocks -/
 
@@ -387,16 +389,18 @@ def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : Data
 /-- **The sink's calls are admissible for the pool's contract** (`DrainSpec`'s inputs), with claims of blocks
 `be i`: up to `Same` a renaming of the blocks they allocate (`UpToBlocks`), confined to footprints
 (`Confined`) within the job's bytes `J` that write none of the regions `rs`, the sink's invariant `Inv`
-framed by them (`InvFrame`), and either race-free with commuting concurrent claims, or linearizable from `Pre`
-with claim-local state (`ProverAsm.Runtime.Linearizable`). -/
+framed by them (`InvFrame`), and either race-free with commuting concurrent claims, each claim's readiness
+`Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
+(`ProverAsm.Runtime.Linearizable`), each claim's readiness kept by the others' steps (`ReadySteps`). -/
 def SinkAdmissible (T : Nat) (cell : BitVec 64) (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) : Prop :=
+    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
+    (rs : List (BitVec 64 × Nat)) : Prop :=
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ Confined (claimEff be) W R cell ∧ InvFrame Inv W ∧
     (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
-    ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be)) ∨
+    ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧ ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
-        Linearizable Pre Same steps l0 (claimEff be) T)
+        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Ready steps)
 
 /-! ## `AdditiveNttF64::transform` -/
 
@@ -442,11 +446,14 @@ def TransformArgs.regions (a : TransformArgs) (res ntt ev tb : BitVec 64) : List
   [(res, 48), (a.win, windowBytes), (a.w, 8 * (a.windowRows * a.numNtts)), (a.src, 32),
     (a.msgPtr, 8 * a.msg.length)] ++ nttRegions ntt ev tb a.N
 
-/-- The block sizes `transform` may hand the sink, as logs: whole blocks of the window, and, on a domain of
-`2^12` rows or more from a layer `start < N` with rows of at most `64` words, at least `2^8` rows (the plan's
-`log_task`, for every thread count: `ProverAsm.Model.Merkle.Plan.plan_blocks`). -/
-def TransformArgs.BlockLog (a : TransformArgs) (k : Nat) : Prop :=
-  k ≤ a.N ∧ a.windowRows % 2 ^ k = 0 ∧ (12 ≤ a.N → a.start < a.N → a.numNtts ≤ 64 → 8 ≤ k)
+/-- The block size, as a log, `transform` hands the sink on a pool of `T` threads: the plan's (`chosenLog`). -/
+def TransformArgs.blockLog (a : TransformArgs) (T : Nat) : Nat := chosenLog T a.N a.numNtts a.start
+
+/-- A claim on blocks `start, …, stop - 1` of `2^k` rows of the window is ready for the sink: each block is not
+done and fits (the pool's per-claim `Ready`). -/
+def TransformArgs.claimReady (a : TransformArgs) (j : SinkJob) (k : Nat) (c : Claim) (d : DataMem) : Prop :=
+  ∀ i, c.start ≤ i → i < c.stop →
+    ¬ j.Done d (a.firstRow + i * 2 ^ k) ∧ j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) d
 
 /-- The sink's effect on block `i` of `2^k` rows of the window, handed its finished rows. -/
 def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataMem → DataMem :=
@@ -454,26 +461,32 @@ def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataM
 
 /-- `transform`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the thread's
 scratch at `sc`; the result's 48 bytes at RDI; the table of `standard(N)` at RSI; the window at RDX over
-`windowRows` rows, a power of two holding whole cosets, aligned, inside the domain; `start ≥ 1` in RCX; at R8
+`windowRows` rows, aligned, inside the domain: the whole domain, `2^N` rows, or half of it when the plan
+rebuilds from the lanes (`RebuildsFromLanes`, with the pool's `T` threads), as the callers pass it
+(`encode_interleaved_with` the whole domain; `encode_lane_major` the whole domain, or its halves when it keeps
+nothing and the plan rebuilds from the lanes); `start ≥ 1` in RCX; at R8
 the source `Lanes` (tag `3`) of the message, `0 < nLanes ≤ numNtts`, `2^(N - start)` words a lane; the sink's
-environment in R9 and its vtable in the first stack word, its `call` slot the trampoline. The sink's job is
-ready for the window (`SinkJob.Ready`), takes every block of every size `transform` may choose (`Fits`), its
-bytes `J` are apart from the stack, and its calls are admissible for every such size (`SinkAdmissible`, its
-writes apart from the arguments and the scratch). `defer_deep`, the second stack word in the Rust, is
-constant-folded to `true` (both callers, `encode_lane_major` and `encode_interleaved_with`, pass `true` where
-`REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and the code reads only entry RSP `+ 8`). The regions
-are apart, off the stack and none of the runtime's. -/
+environment in R9 and its vtable in the first stack word, its `call` slot the trampoline; `twiddle`'s tables
+(`run_layers`' closures call it). The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
+the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack, and its calls on blocks of that
+size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch).
+`defer_deep`, the second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major`
+and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
+the code reads only entry RSP `+ 8`). The regions, the tables among them, are apart, off the stack and none of
+the runtime's. -/
 def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
+  let k := a.blockLog T
   RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ j.Ready a.firstRow a.windowRows m.dmem ∧
-  (∀ p, scratch m S p → ¬ J p) ∧
-  (∀ k, a.BlockLog k → ∀ i < a.windowRows / 2 ^ k,
-    j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
+  (∀ p, scratchRet m S p → ¬ J p) ∧
+  (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
+  TablesAt m S twiddleTables ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
     reg m .rdx = a.win ∧ WindowAt m.dmem a.win a.w (a.windowRows * a.numNtts) a.numNtts a.firstRow ∧
     (reg m .rcx).toNat = a.start ∧ 1 ≤ a.start ∧ a.start ≤ a.N ∧ a.N ≤ 63 ∧
-    (∃ k, a.windowRows = 2 ^ k ∧ a.N - a.start ≤ k ∧ k ≤ a.N) ∧ a.firstRow % a.windowRows = 0 ∧
+    (a.windowRows = 2 ^ a.N ∨ a.windowRows = 2 ^ (a.N - 1) ∧ RebuildsFromLanes T a.N a.numNtts a.start) ∧
+    a.firstRow % a.windowRows = 0 ∧
     a.firstRow + a.windowRows ≤ 2 ^ a.N ∧
     reg m .r8 = a.src ∧ UsizeAt m.dmem a.src 3 ∧ UsizeAt m.dmem (off a.src 8) a.msgPtr.toNat ∧
     UsizeAt m.dmem (off a.src 16) a.msg.length ∧ UsizeAt m.dmem (off a.src 24) a.nLanes ∧
@@ -483,23 +496,24 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     stackArg m 1 = a.sink.vtable.toNat ∧
     ProverAsm.Runtime.WordAt m.dmem (off a.sink.vtable vtableCall) 8 a.sink.entry.toBitVec.toNat ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb) ∧
-    ScratchPre σ sc line (a.regions (reg m .rdi) (reg m .rsi) ev tb) m.dmem ∧
-    ∀ k, a.BlockLog k → SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J
-      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ scratchRegions sc line)
+    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
+    ScratchPre σ sc line (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) m.dmem ∧
+    SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
+      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables ++ scratchRegions sc line)
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
 `max_g`); the defer flag at `40`, set only if the deep pass runs and is deferred (`0 < deep_start < N`); the
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
-(`beforeDeepAt`); the sink called once on each block of some `2^k` finished rows of the codeword (`k` one of
-`BlockLog`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
+(`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
+`blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
 what code that dispatches may write. -/
 def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
   let res := reg m .rdi
-  ∃ σ', ∃ deferred : Bool, ∃ deep maxG k bs d, a.BlockLog k ∧ Blocks a.firstRow a.windowRows k bs ∧
+  let k := a.blockLog T
+  ∃ σ', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
     DispatchPost rt S σ σ' pool wp T sc line (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
     UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
@@ -530,7 +544,8 @@ def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : N
 /-- `rows`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the scratch at `sc`; the
 result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
-sorted positions, below `2^N` and at least one, at R9 and the first stack word. -/
+sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
+the regions. -/
 def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
@@ -541,9 +556,10 @@ def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
     stackArg m 1 = positions.length ∧ 0 < positions.length ∧
     (∀ i (h : i < positions.length), UsizeAt m.dmem (off (reg m .r9) (8 * i)) positions[i]) ∧
     positions.Pairwise (· ≤ ·) ∧ (∀ q ∈ positions, q < 2 ^ N) ∧ 0 < numNtts ∧ N ≤ 63 ∧
-    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧
-    Regions σ m S (rowsRegions m msg.length positions.length ev tb N) ∧
-    ScratchPre σ sc line (rowsRegions m msg.length positions.length ev tb N) m.dmem
+    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S twiddleTables ∧
+    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables) ∧
+    ScratchPre σ sc line (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables)
+      m.dmem
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
@@ -587,8 +603,10 @@ def SlotsAt (slots : List (BitVec 64 × Nat × Nat)) (d : DataMem) : Prop :=
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
 the message's address and word count, `log_n`, `log_inv_rate`, and the result's fields, the commitment's root
 and `ProverData`'s table, codeword, `row_words` and tree; the enclosing frame's slots the fragment clobbers
-(`frame`); the registers live at `stop` with their values (`regs`); and the frame's slots the fragment writes
-that the code after it reads, with their values (`slots`). `proveCommitLoc` is `prove_execution`'s. -/
+(`frame`); the registers live at `stop` with their values (`regs`); the frame's slots the fragment writes
+that the code after it reads, with their values (`slots`); and what the fragment reads of the state before it
+beyond its arguments (`liveIn`: registers and frame words the enclosing function set). `proveCommitLoc` is
+`prove_execution`'s. -/
 structure CommitLoc where
   msg : MachineData → BitVec 64
   msgLen : MachineData → Nat
@@ -602,6 +620,7 @@ structure CommitLoc where
   frame : MachineData → List (BitVec 64 × Nat)
   regs : LiveRegs
   slots : LiveSlots
+  liveIn : MachineData → Prop
 
 /-- The leaves' row width of a commitment of `nLanes` lanes: whole groups of eight lanes, at most `64`. -/
 def rowWordsOf (nLanes : Nat) : Nat := min ((nLanes + 7) / 8 * 8) 64
@@ -617,12 +636,13 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 /-- `commit_keeping`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the scratch at
 `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
-and the result's fields. The message and the fields are apart, off the stack, none of the runtime's. -/
+and the result's fields; the live-ins; `twiddle`'s tables. The message, the fields and the tables are apart,
+off the stack, none of the runtime's. -/
 def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
-  let rs := (loc.msg m, 8 * msg.length) :: loc.results m
-  RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧
+  let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions twiddleTables
+  RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ loc.liveIn m ∧ TablesAt m S twiddleTables ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
@@ -766,7 +786,11 @@ at line 104003 (`leaq 960(%rsp), %rdi`, before `add_root`):
   `1344..1672` (the builder), `1712..1760` (`standard`'s table);
 - live at `stop`: `%rbp` (`1696(%rsp)`, read at line 104098), `%r13` (`log_inv_rate`, line 104081), `%r14`
   (the stack's length, `144(%rsp)`, `mle_eval_par`'s length at line 104021); slots `120(%rsp)` (`log_n`,
-  `sample_vec`'s count at line 104011) and `160(%rsp)` (the stack's buffer, `mle_eval_par`'s at line 104020). -/
+  `sample_vec`'s count at line 104011) and `160(%rsp)` (the stack's buffer, `mle_eval_par`'s at line 104020);
+- live-ins: `%rbp` holds `2^61 - 1` (set at line 103563; the bound of a `Vec<F64>`'s length, read at line
+  103802 on the path through `.LBB325_527`), `920(%rsp)` holds `2^63 - 8` (set at line 100414; the bound of an
+  allocation's bytes, read at line 103804), and `2000(%rsp)` holds the number of lane blocks: line 103592 reads
+  it and the fragment panics unless the message's length is it times `2^(log_n - 6)`. -/
 def proveCommitLoc : CommitLoc where
   msg m := BitVec.ofNat 64 (frameWord m 1832)
   msgLen m := frameWord m 1840
@@ -782,21 +806,25 @@ def proveCommitLoc : CommitLoc where
   regs := [(.rbp, fun m ↦ BitVec.ofNat 64 (frameWord m 1696)), (.r13, fun m ↦ BitVec.ofNat 64 (frameWord m 136)),
     (.r14, fun m ↦ BitVec.ofNat 64 (frameWord m 1840))]
   slots m := [(frameAt m 120, 8, frameWord m 1992), (frameAt m 160, 8, frameWord m 1832)]
+  liveIn m := reg m .rbp = BitVec.ofNat 64 (2 ^ 61 - 1) ∧ frameWord m 920 = 2 ^ 63 - 8 ∧
+    frameWord m 1840 = frameWord m 2000 * 2 ^ (frameWord m 1992 - 6)
 
 /-- **`ood_sample` inlined into `cpu::prove_execution`**, from the instruction at line 104009 (`leaq
-320(%rsp), %rdi`, after `add_root`) to the one at line 104066 (`leaq 2720(%rsp), %rax`): the `ProverState` at
-`960(%rsp)`; the stack's buffer at `160(%rsp)` and its length in `%r14`, `log_n` at `120(%rsp)` (the slots and
-register `commit_keeping` leaves, `proveCommitLoc`); the claim at `2360(%rsp)`; clobbered slots `320..344`
-(`sample_vec`'s point), `480..520` (`duplex`'s challenge, and the words at `480` and `512` the fragment sets),
-`1344..1368` (`mle_eval_par`'s value); live at `stop`: `%rbp` and `%r13`, the words at `1696(%rsp)` and
-`136(%rsp)` (the proof's growth path, line 107701, reloads them from there). -/
+320(%rsp), %rdi`, after `add_root`) to the one at line 104083 (`movq 1912(%rsp), %rbx`, after the claim's
+`offset` is set to `0` at line 104082): the `ProverState` at `960(%rsp)`; the stack's buffer at `160(%rsp)` and
+its length in `%r14`, `log_n` at `120(%rsp)` (the slots and register `commit_keeping` leaves, `proveCommitLoc`);
+the claim at `2360(%rsp)`; clobbered slots `320..344` (`sample_vec`'s point), `480..520` (`duplex`'s challenge,
+and the words at `480` and `512` the fragment sets), `1344..1368` (`mle_eval_par`'s value), `2192..2360` (the
+copy of `ProverData`, lines 104071 to 104078), `2416..2432` (`log_n` and `%r13`, lines 104080, 104081); live at
+`stop`: `%rbp` and `%r13`, the words at `1696(%rsp)` and `136(%rsp)` (the proof's growth path, line 107701,
+reloads them from there). -/
 def proveOodLoc : OodLoc where
   ps m := frameAt m 960
   stack m := BitVec.ofNat 64 (frameWord m 160)
   stackLen m := (reg m .r14).toNat
   logN m := frameWord m 120
   claim m := frameAt m 2360
-  frame m := [(320, 24), (480, 40), (1344, 24)].map fun r ↦ (frameAt m r.1, r.2)
+  frame m := [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)].map fun r ↦ (frameAt m r.1, r.2)
   regs := [(.rbp, fun m ↦ BitVec.ofNat 64 (frameWord m 1696)), (.r13, fun m ↦ BitVec.ofNat 64 (frameWord m 136))]
 
 /-! ## The theorems -/

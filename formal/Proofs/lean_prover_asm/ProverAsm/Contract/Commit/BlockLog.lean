@@ -7,10 +7,11 @@ public import ProverAsm.Model.Merkle.Complete.Plan
 /-!
 # The blocks `transform` hands the sink satisfy `BlockLog`
 
-`TransformArgs.BlockLog` (`Statement/Commit/X64.lean`) bounds the block size `k` (a log) that `transform` may
-choose: `k ≤ N`, whole blocks of the window, and `8 ≤ k` on a domain of `2^12` rows or more from `start < N`
-with `numNtts ≤ 64`. Here it is proved of the size the NTT drivers' model chooses (`transform_eq`'s `k`: the
-plan's `log_task` when it fuses rows, else its `log_handover_rows`), for every thread count:
+`TransformPre` and `TransformPost` (`Statement/Commit/X64.lean`) hand the sink blocks of the plan's size,
+`TransformArgs.blockLog T` (`chosenLog`, `Statement/Commit/Spec.lean`). `BlockLog` bounds it: `k ≤ N`, whole
+blocks of the window, and `8 ≤ k` on a domain of `2^12` rows or more from `start < N` with `numNtts ≤ 64`. Here
+it is proved of the size the NTT drivers' model chooses (`transform_eq`'s `k`: the plan's `log_task` when it
+fuses rows, else its `log_handover_rows`; `blockLog_eq`: the statement's), for every thread count:
 
 * `k ≤ N`: `log_task ≤ log_d` (`Plan.logTask_le`), and `log_handover_rows ≤ log_d` by its definition;
 * whole blocks of the window: a window is the whole domain (`2^N` rows), or, for an encode that keeps nothing
@@ -21,19 +22,34 @@ plan's `log_task` when it fuses rows, else its `log_handover_rows`), for every t
 
 The window's hypothesis `hwin` is what the callers' windows are (`laneMajorPass`, `encodeInterleavedWith`),
 with `start ≥ 1` and `start ≤ N` (`TransformPre`), whatever `N`, `numNtts > 0` and the thread count.
+`TransformPre` states it (`RebuildsFromLanes` is the plan's `rebuildsFromLanes`: `rebuildsFromLanes_iff`), so
+`blockLog_of_pre` gives `BlockLog` of the plan's size from `TransformPre` alone.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Contract.Commit.BlockLog
 
-open ProverAsm.Statement.Commit.X64 ProverAsm.Model.Ntt
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Ntt
+
+/-- A block size, as a log, fit for the sink: at most `N`, whole blocks of the window, and, on a domain of
+`2^12` rows or more from a layer `start < N` with rows of at most `64` words, at least `2^8` rows. -/
+def BlockFits (a : TransformArgs) (k : Nat) : Prop :=
+  k ≤ a.N ∧ a.windowRows % 2 ^ k = 0 ∧ (12 ≤ a.N → a.start < a.N → a.numNtts ≤ 64 → 8 ≤ k)
 
 /-- The block size `transform_eq` gives the sink: `Plan::log_task` when the plan fuses rows, else
 `log_handover_rows`. -/
 def chosen (threads N numNtts start : Nat) : Nat :=
   let p := Plan.new threads N numNtts start
   if p.fusesRows then p.logTask threads else p.logHandoverRows threads
+
+/-- The statement's block size is the drivers' model's. -/
+theorem blockLog_eq (threads : Nat) (a : TransformArgs) :
+    a.blockLog threads = chosen threads a.N a.numNtts a.start := by
+  unfold TransformArgs.blockLog chosenLog chosen Plan.fusesRows Plan.logTask Plan.logSub Plan.logHandoverRows
+  simp only [Plan.new, planDeepStart, planFit, planParLog, ProverAsm.Model.Ntt.deepStart, fit, parLog, logNextPow,
+    l2Words, l3Words]
+  exact if_congr (by simp) rfl rfl
 
 /-- The drivers' `log_task` is the Merkle model's. -/
 theorem logTask_eq_merkle (threads N numNtts start : Nat) :
@@ -53,7 +69,7 @@ theorem blockLog_chosen (threads : Nat) (a : TransformArgs) (hn : 0 < a.numNtts)
     (hsN : a.start ≤ a.N)
     (hwin : a.windowRows = 2 ^ a.N ∨
       (a.windowRows = 2 ^ (a.N - 1) ∧ (Plan.new threads a.N a.numNtts a.start).rebuildsFromLanes = true)) :
-    a.BlockLog (chosen threads a.N a.numNtts a.start) := by
+    BlockFits a (chosen threads a.N a.numNtts a.start) := by
   have hds := Plan.deepStart_le threads a.N a.numNtts a.start hsN
   have hlt := Plan.logTask_le threads (Plan.new threads a.N a.numNtts a.start) hds
   refine ⟨?_, ?_, fun hd hss hn' ↦ ?_⟩
@@ -84,6 +100,27 @@ theorem blockLog_chosen (threads : Nat) (a : TransformArgs) (hn : 0 < a.numNtts)
     dsimp only
     simp only [(fusesRows_iff_merkle _ _ _ _).2 hf, ↓reduceIte]
     exact h8
+
+/-- The statement's `RebuildsFromLanes` is the drivers' plan's `rebuilds_from_lanes`. -/
+theorem rebuildsFromLanes_iff (T N numNtts start : Nat) :
+    (Plan.new T N numNtts start).rebuildsFromLanes = true ↔ RebuildsFromLanes T N numNtts start := by
+  unfold Plan.rebuildsFromLanes Plan.readsLanes Plan.singleGatheredPass RebuildsFromLanes
+  simp only [Plan.new, planDeepStart, planFit, planParLog, ProverAsm.Model.Ntt.deepStart, fit, parLog, logNextPow,
+    l2Words, l3Words]
+  simp only [Bool.and_eq_true, beq_iff_eq]
+  simp
+  tauto
+
+/-- **`transform`'s precondition gives `BlockLog` of the chosen block size**, on a pool of `T` threads. -/
+theorem blockLog_of_pre [Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat} {σ : ProverAsm.Runtime.RtState}
+    {T : Nat} {pool wp cell sc : BitVec 64} {line : BitVec 64 × Nat} {a : TransformArgs} {j : SinkJob}
+    {J : BitVec 64 → Prop} {m : MachineData}
+    (h : TransformPre rt S σ T pool wp cell sc line a j J m) :
+    BlockFits a (a.blockLog T) := by
+  obtain ⟨-, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
+  rw [blockLog_eq]
+  exact blockLog_chosen T a (by omega) hs hsN
+    (hwin.imp_right fun h ↦ ⟨h.1, (rebuildsFromLanes_iff _ _ _ _).2 h.2⟩)
 
 end ProverAsm.Contract.Commit.BlockLog
 
