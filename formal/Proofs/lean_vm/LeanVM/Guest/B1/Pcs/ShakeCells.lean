@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Frames
+public import LeanVM.Guest.B1.Pcs.ShakeFrame
 public import LeanVM.Guest.Pcs.ShakeChain
 public import LeanVM.Guest.Value.KeccakChain
 import LeanVM.Guest.Value.KeccakEval
@@ -26,7 +27,7 @@ cells of a `KECCAK` that reads no state, the padding as data:
 * a child on the right follows its sibling's cells in the even layout, its first lane beside the
   sibling's last (`pairEven`).
 
-`sibOf` reads a hinted sibling's digest off its three cells (`digestSib_sibOf`).
+`digestSib_sibOf`: a hinted sibling's cells are those of the digest read off them (`sibOf`).
 `keccak_pairOdd`, `keccak_pairEven`: such a `KECCAK`, writing its state in the odd layout, leaves
 the node's digest in its first three cells (`digestOdd`), every cell's top limb zero.
 `climbNode_succ`: a path's node one level up.
@@ -64,11 +65,6 @@ theorem word_closeLo : word (2 ^ 63) 0 = closeLo := rfl
 theorem word_closeHi : word 0 (2 ^ 63) = closeHi := rfl
 
 /-! ## A sibling's cells -/
-
-/-- The digest a hinted sibling's three cells hold: lanes `0, 1` in the first, `4` in the second,
-`2, 3` in the third. -/
-def sibOf (s0 s1 s2 : E) : Digest320 :=
-  #v[(s0.limb 0).lane, (s0.limb 1).lane, (s2.limb 0).lane, (s2.limb 1).lane, (s1.limb 0).lane]
 
 /-- **A hinted sibling's cells are its digest's** (`digestSib`), where the outer cells' top limbs
 are zero and the middle one is in `K`. -/
