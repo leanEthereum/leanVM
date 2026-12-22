@@ -54,14 +54,16 @@ depth `cd`, its row's fold `fold`: the windows of its position, its fold, its le
 levels it does not hash, and for each window it hashes a run from its node there along its
 siblings of that window. The leaf's node and the runs are what loads through their pointers read
 (`NodeIf`, `RunIf`): the pointers are addresses of frame runs. The runs cover exactly the levels
-the path hashes, so a level its `rest` says it hashed has its sibling in the window's run. -/
+the path hashes, and the path holds one sibling for each of them, so a level its `rest` says it
+hashed has its sibling in the window's run. -/
 def PathRecOf (rd : Reader) (w cd : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
   ∃ r : PathRec, PathRecAt rd rec r ∧ r.fold = fold ∧
     r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsRun rd r.wins p.leafIndex w cd ∧
     NodeIf rd r.leaf (p.nodes.getD 0 default) ∧
     r.runs.length * qw < p.tie.hashed (qw * w) + qw ∧ p.tie.hashed (qw * w) ≤ r.runs.length * qw ∧
-    ∀ i (hi : i < r.runs.length), RunIf rd r.runs[i] (p.nodes.getD (qw * i) default)
-      (pathWindow p.leafIndex i) ((p.siblings.drop (qw * i)).take qw)
+    (∀ i (hi : i < r.runs.length), RunIf rd r.runs[i] (p.nodes.getD (qw * i) default)
+      (pathWindow p.leafIndex i) ((p.siblings.drop (qw * i)).take qw)) ∧
+    p.siblings.length = p.tie.hashed (qw * w)
 
 /-- The records of the paths walked so far lie in `links`, each with its row's fold. -/
 def WalkRecs (rd : Reader) (w cd : ℕ) (links : E) (ws : List Walked) (folds : List E) : Prop :=
