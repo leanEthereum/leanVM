@@ -2,7 +2,8 @@
   LeanVM.Guest.B1.Main.ClaimParse
 
   A claim read back from its eight cells: the key and the message where `packedClaimCells` puts
-  them, so that a claim's cells are the cells of the claim read from them.
+  them, so that a claim's cells are the cells of the claim read from them. A leanPCS statement read
+  back from its three cells.
 -/
 
 module
@@ -22,12 +23,14 @@ cell, their two low limbs'.
 * `LeanXmssClaim.ofCells_cells`, `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give
   the claim;
 * `LeanXmssClaim.cells_ofCells`, `LeanSphincsClaim.cells_ofCells`: a claim's cells are the cells of
-  the claim read from them.
+  the claim read from them;
+* `pcsStatementOfCells`, `pcsStatementOfCells_cells`: a leanPCS statement is the first `40` bytes of
+  its three cells (`pcsStatementCells`), so its cells read back give the statement.
 -/
 
 namespace LeanVM.Node
 
-open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
 
 @[expose] public section
 
@@ -71,6 +74,32 @@ theorem LeanSphincsClaim.cells_ofCells {cells : List E}
     (h : ∃ c : LeanSphincsClaim, LeanVM.Guest.Prover.cellsOfBytes c.bytes = cells) :
     LeanVM.Guest.Prover.cellsOfBytes (LeanSphincsClaim.ofCells cells).bytes = cells := by
   obtain ⟨c, rfl⟩ := h; rw [LeanSphincsClaim.ofCells_cells]
+
+/-! ## leanPCS statements -/
+
+/-- **The leanPCS statement of cells**: their first `40` bytes. -/
+def pcsStatementOfCells (cells : List E) : LeanPcs.Statement :=
+  bytesVector 40 (cellsBytesRange cells 0 40)
+
+/-- The bytes of the three cells of `b`'s `48` bytes are `b`. -/
+theorem cellsBytes_cellsOfBytes48 {b : List UInt8} (h : b.length = 48) :
+    ((LeanVM.Guest.Prover.cellsOfBytes b).flatMap fun c ↦
+      K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) = b := by
+  refine Eq.trans ?_ (lanesBytes_ofFn_leLane b 6 h)
+  simp [LeanVM.Guest.Prover.cellsOfBytes, LeanVM.Guest.Prover.cellOfBytes, h, List.range_succ,
+    List.ofFn_succ, K.toBytes, lanesBytes, leLane_eq_bytesLane, List.drop_drop, E.limb]
+
+/-- **A leanPCS statement read back from its cells** is the statement. -/
+theorem pcsStatementOfCells_cells (s : LeanPcs.Statement) :
+    pcsStatementOfCells (LeanVM.Guest.Prover.pcsStatementCells s) = s := by
+  rw [pcsStatementOfCells, cellsBytesRange, LeanVM.Guest.Prover.pcsStatementCells,
+    cellsBytes_cellsOfBytes48 (length_pcsStatementBytes s), List.drop_zero, pcsStatementBytes,
+    List.take_left' (by simp), bytesVector_toList]
+
+/-- A leanPCS statement's cells determine it. -/
+theorem pcsStatementCells_injective :
+    Function.Injective LeanVM.Guest.Prover.pcsStatementCells := fun s s' h ↦ by
+  rw [← pcsStatementOfCells_cells s, h, pcsStatementOfCells_cells]
 
 end
 

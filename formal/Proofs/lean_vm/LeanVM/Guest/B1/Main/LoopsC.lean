@@ -106,6 +106,7 @@ theorem loop3Out_of_body {C : CallRel} {rd : Reader}
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
+    (wP : List E → List E → List (Bytes × Proof))
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the
@@ -115,6 +116,13 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   /-- A raw leanSPHINCS iteration (`main_loop4`, the leanSPHINCS check inline), likewise
   (`Loop3Out`). -/
   sphincs : ∀ args, C fn_idx% «main_loop4» args [] → Loop3Out C rd args (wS args).1 (wS args).2
+  /-- A raw leanPCS statement's check with the window table `bb0`, the tables at it
+  (`Pcs.PcsPre`): it returns `Pcs.pcsRets` of the claims and openings `wP [slot, bb0] rets`, the
+  three cells at `slot` hold their statement and every opening is accepted
+  (`Pcs.PcsStatementOut`). -/
+  pcs : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets →
+    Pcs.PcsPre rd [slot, bb0] →
+    rets = Pcs.pcsRets (wP [slot, bb0] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, bb0] rets)
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →

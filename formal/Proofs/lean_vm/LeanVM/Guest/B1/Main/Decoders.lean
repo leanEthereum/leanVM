@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.Decoders
 
   What `main` asks of its raw signature checks, and the witness decoder: the children, the raw
-  signatures with their claims read from each check's claim cells, the direct DA check's matrix,
-  the batching's hints.
+  signatures with their claims read from each check's claim cells, the raw leanPCS statements with
+  their claims and openings, the direct DA check's matrix, the batching's hints.
 -/
 
 module
@@ -29,6 +29,9 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 * `rawXmss`, `rawSphincs`: the claim and the signature of the raw check
   of mark `j`, by the witness functions `wX`, `wS` of the iteration's words: an entry of the
   witness's raw signatures.
+* `rawPcs`: the statement in the slot of the raw leanPCS check of mark `n_raw_x + n_raw_s + j`, with
+  the claims and openings `wP` names at the check's words (`Interface.lean`'s `pcsAt_of_out`: that
+  statement is the one the check wrote).
 * `decWit`: the witness.
 -/
 
@@ -100,20 +103,31 @@ def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature
     LeanSphincsClaim × Sphincs.Signature :=
   wS (gen ^ j :: l3Args σ)
 
-/-- **The witness**: the children, the raw checks by their marks as signatures, the matrix `da_verify` checks with the claim it returns, the
-batching's hints. -/
+/-- **The raw leanPCS statement of mark `n_raw_x + n_raw_s + j`**: the statement in its slot of
+the leanPCS table (`rawPcsSlot`, `pcsAt`), with the claims and openings `wP` names at its
+`verify_lean_pcs_statement` call's words (`pcsArgs`, `rawPcsRets`). -/
+noncomputable def rawPcs (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes × Proof))
+    (j : ℕ) : LeanPcs.Statement × List (Bytes × Proof) :=
+  (pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j),
+    wP (pcsArgs rd σ j) (rawPcsRets rd σ j))
+
+/-- **The witness**: the children, the raw checks by their marks as signatures, the raw leanPCS
+statements by their marks, the matrix `da_verify` checks with the claim it returns, the batching's
+hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
-    (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wS : List E → LeanSphincsClaim × Sphincs.Signature)
+    (wP : List E → List E → List (Bytes × Proof)) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   { children := (List.range (nKids σ)).map (decKid rd σ wV)
     xmssSignatures := (List.range (nRawX σ)).map (rawXmss σ wX)
     sphincsSignatures := (List.range (nRawS σ)).map (rawSphincs σ wS)
+    pcsStatements := (List.range (nRawP σ)).map (rawPcs rd σ wP)
     daMatrix := if nDirect σ = 1 then
       some (dvClaim σ, wD [tabsW σ]
         [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
       else none
-    batchingHints := wA [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")),
+    batchingHints := wA [σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "child_pi")),
       σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")),
       σ (.n (val% «main» "defer_stmt"))] }
 
