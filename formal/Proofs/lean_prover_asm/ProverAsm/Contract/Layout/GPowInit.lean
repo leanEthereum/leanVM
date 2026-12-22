@@ -81,9 +81,11 @@ def GPowInitPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop
     GPowInitVtableAt m.dmem ∧ NoWrap (addrOf gPowInitVtableLabel + 32#64) 8 ∧ TablesAt m S Bus.clmulRodata
 
 /-- The blocks a call leaves newly live, from `σ` to `σ'`, are `TABLES`' buffers in `m'` (`gPowBlocks`), each
-`Fresh`: handed out of the runtime's memory or unmapped memory at the call. -/
+`Fresh`: handed out of the runtime's memory or unmapped memory at the call; and when `TABLES` was not built at the
+call (its `Once` word not `0`), none of its buffers in `m'` was live then. -/
 def GPowNewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
-  ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks m'.dmem ∧ Fresh S σ σ' m m' b.1 b.2
+  (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks m'.dmem ∧ Fresh S σ σ' m m' b.1 b.2) ∧
+    (wordOf m.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0 → ∀ b ∈ gPowBlocks m'.dmem, b ∉ σ.live)
 
 /-- `OnceLock::initialize`'s return for `TABLES`: built (the `Once` word `0`, `GPowTablesAt`) with the runtime at
 some `σ'` that keeps every live block, the blocks newly live `TABLES`' fresh buffers (`GPowNewBlocks`); memory
