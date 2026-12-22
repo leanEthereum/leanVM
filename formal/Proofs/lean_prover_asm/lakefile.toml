@@ -312,8 +312,8 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
   "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
 
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
-# witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
-# sites (`ProverX64V3Clmul.Runtime`).
+# witnesses that the contracts' hypotheses hold together, calls that dispatch composed, and the contracts
+# applied at ingested call sites (`ProverX64V3Clmul.Runtime`).
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
@@ -324,7 +324,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtim
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
