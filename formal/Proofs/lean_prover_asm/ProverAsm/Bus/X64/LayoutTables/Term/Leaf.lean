@@ -141,7 +141,7 @@ runtime's. -/
 theorem blk_ok {σ : RtState} {d d' : MachineData} (hrt : RtOk rt σ0 m0 σ d) {b : BitVec 64} {n : Nat}
     (hn : n < 2 ^ 64) (hl : (b, n) ∈ σ.live) (hnb : NewBlk σ0 m0 σ d' b n) :
     n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) :=
-  ⟨hn, hrt.1.2.2.2 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
+  ⟨hn, hrt.1.2.2.2.1 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
 
 /-- A new block's byte is not on the stack. -/
 theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}

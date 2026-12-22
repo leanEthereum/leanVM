@@ -137,7 +137,7 @@ theorem Allocd.blk (hC : Ctx rt F S xs σ0 m0) (hreg : BlkRegs N bs c = true)
   obtain ⟨⟨bk, hbk, rfl, rfl⟩, -⟩ := blkRegs_get hreg hb hr
   have hlive : (g bk.1, bk.2) ∈ σ.live := by
     rw [hl]; exact List.mem_append_left _ (List.mem_map.mpr ⟨bk, hbk, rfl⟩)
-  refine ⟨by simpa using List.all_eq_true.mp hsz bk hbk, hrt.1.2.2.2 _ hlive, fun i hi =>
+  refine ⟨by simpa using List.all_eq_true.mp hsz bk hbk, hrt.1.2.2.2.1 _ hlive, fun i hi =>
     ⟨((hnb bk hbk).2.2 i hi).2, (NewBlk.facts hC (hnb bk hbk) hi).2, (NewBlk.facts hC (hnb bk hbk) hi).1⟩⟩
 
 omit [Host] in
