@@ -11,8 +11,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 # `run`'s trampoline: the walks between its cuts
 
 Each walk from a cut (`ProverAsm.Witness.X64.Tramp.Run.Cuts`) to the next cuts, calls and stops,
-checked by the kernel. The two divisions of a round's end (`div`, which the executor does not
-follow) are continued from the state `step_div` leaves (`wDiv64`, `wDiv32`).
+checked by the kernel. A round's end divides the round by `depth` (`div`, which the executor does
+not follow); both fit in 32 bits, so only the 32-bit division is reached, and the walk goes on from
+the state `step_div` leaves (`wDiv32`). The leaves where `depth` is `0` or the 64-bit division is
+taken are contradictions and have no checks.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -43,7 +45,6 @@ sym_walk w846 := run code (jumpTable code) cuts c846.i c846.S
 def afterDiv (S : SState) : SState :=
   ((S.setReg .rax (some (.var 40))).setReg .rdx (some (.var 41))).setFlags unknownFlags
 
-sym_walk wDiv64 := run code (jumpTable code) cuts 729 (afterDiv w718.S2)
 sym_walk wDiv32 := run code (jumpTable code) cuts 736 (afterDiv w718.S1)
 
 /-! ## The checks on the walks' leaves
@@ -88,6 +89,34 @@ theorem chk_34 : writesWithin w34.S0 [(4, 0, 1320)] = true ∧ edgeOk2 σ34 c34 
 
 theorem chk_846 : exitOk 48 c846.toCut w846.S0 (.var 16) [] = true ∧ writesWithin w846.S0 [] = true := by
   decide +kernel
+
+/-! ### The block's rounds -/
+
+/-- The first `lanes` call's leaf writes the return address and the last round (frame word `32`). -/
+def limL0 : List (Nat × Nat × Nat) := [(4, 0, 8), (4, 40, 48)]
+
+theorem chk_507 : writesWithin w507.S0 limL0 = true ∧ w507.S0.reg .rsp = some (.ptr 4 0) ∧
+    w507.S0.reg .rdi = some (.var 37) ∧ w507.S0.reg .rsi = some (.ptr 4 144) ∧
+    w507.S0.reg .rdx = some (.lit 0) ∧ w507.S0.reg .rcx = some (.var 32) ∧
+    callOk2 σ507 [] [] c507 c557 9 w507.S0 limL0 [] [] = true := by decide +kernel
+
+theorem chk_557 : writesWithin w557.S0 [] = true ∧ edgeOk2 [] c557 c26 9 w557.S0 [] = true ∧
+    writesWithin w557.S1 [(4, 0, 1320)] = true ∧
+    edgeOk2 σ586 c557 c586 9 w557.S1 [(4, 0, 1320)] = true := by decide +kernel
+
+theorem chk_718 : w718.S1.reg .rax = some (.un .trunc .W32 (.var 39)) ∧
+    w718.S1.reg .rcx = some (.var 35) ∧ w718.S1.reg .rdx = some (.lit 0) := by decide +kernel
+
+theorem chk_div32 : writesWithin wDiv32.S0 [(4, 0, 1320)] = true ∧
+    edgeOk2 σNext c718 c586 9 wDiv32.S0 [(4, 0, 1320)] = true ∧
+    writesWithin wDiv32.S1 [(4, 0, 8)] = true ∧ wDiv32.S1.reg .rsp = some (.ptr 4 0) ∧
+    wDiv32.S1.reg .rdi = some (.var 37) ∧ wDiv32.S1.reg .rsi = some (.ptr 4 144) ∧
+    wDiv32.S1.reg .rdx = some (.var 40) ∧ wDiv32.S1.reg .rcx = some (.var 32) ∧
+    callOk2 [] [] [] c718 c747 9 wDiv32.S1 [(4, 0, 8)] [] [] = true := by decide +kernel
+
+theorem chk_747 : writesWithin w747.S0 [(4, 0, 1320)] = true ∧
+    edgeOk2 [] c747 c26 9 w747.S0 [(4, 0, 1320)] = true ∧
+    edgeOk2 σNext c747 c586 9 w747.S0 [(4, 0, 1320)] = true := by decide +kernel
 
 end
 

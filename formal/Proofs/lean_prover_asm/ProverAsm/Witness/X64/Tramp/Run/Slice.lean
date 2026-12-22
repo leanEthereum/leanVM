@@ -133,20 +133,6 @@ theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (h
       have := hx.colMapped _ (eq_add_of_inRange hc).2
       rw [← (eq_add_of_inRange hc).1, Option.isNone_iff_eq_none.mp h] at this; cases this
 
-
-/-- A word's value that reads nothing of the machine: a ghost, a literal, a label. -/
-def isPure : Sym → Bool
-  | .var _ => true
-  | .lit _ => true
-  | .label _ => true
-  | _ => false
-
-theorem eval_pure {env env' : Env} (hv : env.vars = env'.vars) :
-    ∀ v : Sym, isPure v = true → v.eval env = v.eval env'
-  | .var j, _ => by simp only [Sym.eval, hv]
-  | .lit _, _ => rfl
-  | .label _, _ => rfl
-
 /-- RSP at a cut from the head on: the frame. -/
 theorem rsp_cut {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -319,7 +305,7 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st :
       · exact .inr (.inl h')
     · rw [e168] at h; exact .inr (.inr h)
   have hchk : ∀ w ∈ c98.words, w.off + w.n ≤ sizeAt c98.toCut w.r ∧
-      (w.r = 4 → w.off + w.n ≤ 168 ∨ 1320 ≤ w.off) ∧ isPure w.v = true := by decide
+      (w.r = 4 → w.off + w.n ≤ 168 ∨ 1320 ≤ w.off) ∧ symAvoids [] w.v = true := by decide
   -- `u` is not written
   have uNot : ∀ i < blockBytes, ¬ W (g 38 + BitVec.ofNat 64 i) := by
     rintro i hi (h | h)
@@ -336,7 +322,8 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st :
       exact hb.2.1 hs
   refine (At2.ofPiece (B := c507) (H' := Hh x) (P' := P507 x) (W := W) hA hpc rfl rfl rfl
     (by decide) (fun _ h ↦ h) hkept hso (fun a ha ↦ ?_) (fun p hp ↦ ?_)
-    (fun w hw ↦ ⟨hw, eval_pure (env := c507.envAt k g st'.data) (env' := c98.envAt k g st.data) rfl w.v (hchk w hw).2.2,
+    (fun w hw ↦ ⟨hw, eval_avoids (env := c507.envAt k g st'.data) (env' := c98.envAt k g st.data)
+      (fun _ _ ↦ rfl) w.v (hchk w hw).2.2,
       hx.wordsMiss hA rfl rfl rfl (by decide) hB (by decide) hWsub (hchk w hw).1 (hchk w hw).2.1⟩)
     (fun p hp ↦ by
       simp only [c507, base, labs, List.mem_cons, List.not_mem_nil, or_false] at hp

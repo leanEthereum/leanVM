@@ -23,7 +23,8 @@ cuts (`Cut2`), each a template at a directive. The regions, common to all from t
 
 The other ghosts: `25` the task, `28` the claim's end, `29`, `30`, `31` the task's frame words
 `4096·t + 63`, `-4096·t`, `102400·t`; `32` the state, `38` `u` (the two allocations); `33` the
-block's instances; `34` the inputs; `35` `depth`; `37` `&column`.
+block's instances; `34` the inputs; `35` `depth`; `37` `&column`; `39` the round, `42` the last
+round, `43` the state plus `32`; `40`, `41` the round's quotient and remainder by `depth`.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -204,6 +205,15 @@ def σ33 : Sym :=
 /-- The edge from the head to the first allocation's return. -/
 def σ88 : List (Nat × Sym) :=
   [(33, σ33), (34, .load 5 8 8), (35, .load 7 0 8), (37, .load 5 40 8)]
+
+/-- The edge to the first `lanes`' return: the last round, `24 − depth` (no extent). -/
+def σ507 : List (Nat × Sym) := [(42, .bin .sub .W64 (.lit 24) (.var 35))]
+
+/-- The edge into the round loop: round `1`, the state plus `32` in the frame. -/
+def σ586 : List (Nat × Sym) := [(39, .lit 1), (43, .bin .add .W64 (.lit 32) (.var 32))]
+
+/-- The edge to the next round. -/
+def σNext : List (Nat × Sym) := [(39, .bin .add .W64 (.var 39) (.lit 1))]
 
 end
 
