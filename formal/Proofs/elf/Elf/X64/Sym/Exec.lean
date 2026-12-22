@@ -1329,6 +1329,15 @@ def bcastq (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SSt
   let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => x)
   fall S'
 
+/-- `VPINSRQ dst, src1, src2, imm`: `src1` with the qword `src2` in lane `imm` modulo 2, the lanes
+above cleared. -/
+def pinsrq (dst src1 : AvxReg .W128) (src2 : RegOrMem .W64) (imm : ConstExpr) (S : SState) :
+    Option (SState × Exit) := do
+  let v ← S.readRM src2
+  let ls ← S.vreg src1.base
+  let k ← imm8 imm
+  fall (S.setVReg dst.base (mkLanes 2 fun j => if j == k.toNat % 2 then v else vlaneAt ls j))
+
 /-- `VINSERTI128 dst, src1, src2, imm`. -/
 def ins128 (dst : AvxDst w) (src1 : AvxRegOrMem w) (src2 : AvxRegOrMem .W128) (imm : ConstExpr)
     (S : SState) : Option (SState × Exit) := do
@@ -1399,6 +1408,8 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       blendLanes n (vlanes w) k a b) dst src1 src2 S
   | _, .vpbroadcast .W64 dst src, S => VStep.bcastq dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
+  | _, .vmovddup dst src, S => VStep.bcastq dst src S
+  | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
   | _, .vinserti128 dst src1 src2 imm, S => VStep.ins128 dst src1 src2 imm S
   | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
