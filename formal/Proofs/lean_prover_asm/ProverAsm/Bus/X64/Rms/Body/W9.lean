@@ -1,0 +1,29 @@
+module
+
+public import ProverAsm.Bus.X64.Rms.Body.Defs
+public import ProverAsm.Heavy
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.Rms.Body.Defs
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.RoundMessageScalarClosure1
+
+/-! # `round_message_scalar`'s window: the pair's body, walk 9, from `c474` to `h0` -/
+
+namespace ProverAsm.Bus.X64.Rms
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
+open ProverX64V3Clmul.Bus.RoundMessageScalarClosure1 (code)
+
+set_option Elab.async false
+
+sym_walk w9 := run code jt [h0.i, 715] c474.i c474.S
+
+public section
+
+theorem edge9 : edgeOk2 (σAt w9.S0 h0 60) c474 h0 5 w9.S0 dirtyB = true := by heavy_decide
+
+theorem facts9 : factsOk R0 (σAt w9.S0 h0 60) Fc474 Fh0 (accSpec R0) = true := by heavy_decide
+
+end
+
+end ProverAsm.Bus.X64.Rms

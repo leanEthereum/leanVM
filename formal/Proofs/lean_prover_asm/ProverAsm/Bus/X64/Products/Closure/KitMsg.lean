@@ -51,19 +51,31 @@ def xsD (v : D → BitVec 64) (l : List D) : BitVec 64 := l.foldr (fun d acc => 
 /-- The products of two operands' leaves. -/
 def prodsD (hi : Bool) (a b : List D) : List (TermD D) := a.flatMap fun x => b.map fun y => .prod hi x y
 
+/-- A 64-bit lane rebuilt from its two dwords (`vpshufd`, `vpblendd`, `vpinsrq` leave a lane so): the
+lane. -/
+def unJoin : Sym → Option Sym
+  | .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x' (.lit 32)) (.lit 32)) =>
+    if x == x' then some x else none
+  | _ => none
+
 /-- An operand's leaves: a XOR of values each of which `leaf` names as a XOR of leaves (a XOR whose
-operands do not split, such as a reduction, a leaf itself). -/
+operands do not split, such as a reduction, a leaf itself); a rebuilt lane is its lane's. -/
 def opsD (leaf : Sym → Option (List D)) : Sym → Option (List D)
   | .bin .xor .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (l ++ l')
     | _, _ => leaf (.bin .xor .W64 a b)
+  | s@(.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x' (.lit 32)) (.lit 32))) =>
+    if x == x' then opsD leaf x else leaf s
   | s => leaf s
 
-/-- A network's terms: XORs of leaves and of carry-less products of operands. -/
+/-- A network's terms: XORs of leaves and of carry-less products of operands; a rebuilt lane is its
+lane's. -/
 def termsD (leaf : Sym → Option (List D)) : Sym → Option (List (TermD D))
   | .bin .xor .W64 a b => match termsD leaf a, termsD leaf b with
     | some l, some l' => some (l ++ l')
     | _, _ => (leaf (.bin .xor .W64 a b)).map fun l => l.map .lin
+  | s@(.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x' (.lit 32)) (.lit 32))) =>
+    if x == x' then termsD leaf x else (leaf s).map fun l => l.map .lin
   | .bin .clmul .W64 a b => match opsD leaf a, opsD leaf b with
     | some l, some l' => some (prodsD false l l')
     | _, _ => none
@@ -155,73 +167,93 @@ theorem denD_map_lin (l : List D) : denD v (l.map TermD.lin) = xsD v l := by
 section
 variable [Kraken.Labels] {env : Env} {leaf : Sym → Option (List D)}
 
+/-- A rebuilt lane is the lane. -/
+theorem eval_rejoin (x : Sym) :
+    (Sym.bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))).eval env =
+      x.eval env := by
+  simp only [Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64]
+  rw [shiftCount_32, BitVec.ushiftRight_eq]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have h64 : i < 64 := hi
+  by_cases hl : i < 32
+  · simp [hl, h64, ext, low]
+  · simp [hl, ext, low, show 32 + (i - 32) = i by omega, hi]
+
+theorem unJoin_eval {s x : Sym} (h : unJoin s = some x) : s.eval env = x.eval env := by
+  unfold unJoin at h
+  split at h
+  · rename_i y y'
+    split at h
+    · rename_i he
+      cases h
+      rw [beq_iff_eq] at he
+      subst he
+      exact eval_rejoin _
+    · cases h
+  · cases h
+
 theorem opsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
     ∀ {s : Sym} {l : List D}, opsD leaf s = some l → s.eval env = xsD v l
-  | .bin op w a b, l, h => by
-    by_cases hx : op = .xor ∧ w = .W64
-    · obtain ⟨rfl, rfl⟩ := hx
-      simp only [opsD] at h
+  | s, l, h => by
+    unfold opsD at h
+    split at h
+    · rename_i a b
       split at h
       · rename_i la lb ha hb
         cases h
         simp only [Sym.eval, xor64, xsD_append, opsD_eval hl ha, opsD_eval hl hb]
       · exact hl _ _ h
-    · have h' : leaf (.bin op w a b) = some l := by
-        rcases op <;> rcases w <;> simp_all [opsD]
-      exact hl _ _ h'
-  | .lit _, l, h | .reg _, l, h | .var _, l, h | .ptr _ _, l, h | .label _, l, h | .load _ _ _, l, h
-  | .loadx _ _ _ _, l, h | .retAddr, l, h | .vreg _ _, l, h | .un _ _ _, l, h | .tern _ _ _ _ _, l, h
-  | .ite _ _ _, l, h => by
-    simp only [opsD] at h
-    exact hl _ _ h
+    · rename_i x x'
+      split at h
+      · rename_i hx
+        rw [beq_iff_eq] at hx
+        subst hx
+        rw [eval_rejoin]
+        exact opsD_eval hl h
+      · exact hl _ _ h
+    · exact hl _ _ h
+termination_by s => s
 
 /-- **A network's value is its terms'.** -/
 theorem termsD_eval (hl : ∀ s l, leaf s = some l → s.eval env = xsD v l) :
     ∀ {s : Sym} {l : List (TermD D)}, termsD leaf s = some l → s.eval env = denD v l
-  | .bin op w a b, l, h => by
-    by_cases hw : w = .W64
-    · subst hw
-      by_cases hx : op = .xor
-      · subst hx
-        simp only [termsD] at h
-        split at h
-        · rename_i la lb ha hb
-          cases h
-          simp only [Sym.eval, xor64, denD_append, termsD_eval hl ha, termsD_eval hl hb]
-        · obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
-          rw [denD_map_lin, hl _ _ hd]
-      · by_cases hc : op = .clmul
-        · subst hc
-          simp only [termsD] at h
-          split at h
-          · rename_i la lb ha hb
-            cases h
-            simp only [Sym.eval, clmul64, denD_prodsD, opsD_eval hl ha, opsD_eval hl hb]
-            rfl
-          · cases h
-        · by_cases hh : op = .clmulhi
-          · subst hh
-            simp only [termsD] at h
-            split at h
-            · rename_i la lb ha hb
-              cases h
-              simp only [Sym.eval, clmulhi64, denD_prodsD, opsD_eval hl ha, opsD_eval hl hb]
-              rfl
-            · cases h
-          · have h' : (leaf (.bin op .W64 a b)).map (fun l => l.map TermD.lin) = some l := by
-              rcases op <;> simp_all [termsD]
-            obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h'
-            rw [denD_map_lin, hl _ _ hd]
-    · have h' : (leaf (.bin op w a b)).map (fun l => l.map TermD.lin) = some l := by
-        rcases op <;> rcases w <;> simp_all [termsD]
-      obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h'
+  | s, l, h => by
+    unfold termsD at h
+    split at h
+    · rename_i a b
+      split at h
+      · rename_i la lb ha hb
+        cases h
+        simp only [Sym.eval, xor64, denD_append, termsD_eval hl ha, termsD_eval hl hb]
+      · obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
+        rw [denD_map_lin, hl _ _ hd]
+    · rename_i x x'
+      split at h
+      · rename_i hx
+        rw [beq_iff_eq] at hx
+        subst hx
+        rw [eval_rejoin]
+        exact termsD_eval hl h
+      · obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
+        rw [denD_map_lin, hl _ _ hd]
+    · rename_i a b
+      split at h
+      · rename_i la lb ha hb
+        cases h
+        simp only [Sym.eval, clmul64, denD_prodsD, opsD_eval hl ha, opsD_eval hl hb]
+        rfl
+      · cases h
+    · rename_i a b
+      split at h
+      · rename_i la lb ha hb
+        cases h
+        simp only [Sym.eval, clmulhi64, denD_prodsD, opsD_eval hl ha, opsD_eval hl hb]
+        rfl
+      · cases h
+    · obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h
       rw [denD_map_lin, hl _ _ hd]
-  | .lit _, l, h | .reg _, l, h | .var _, l, h | .ptr _ _, l, h | .label _, l, h | .load _ _ _, l, h
-  | .loadx _ _ _ _, l, h | .retAddr, l, h | .vreg _ _, l, h | .un _ _ _, l, h | .tern _ _ _ _ _, l, h
-  | .ite _ _ _, l, h => by
-    simp only [termsD, Option.map_eq_some_iff] at h
-    obtain ⟨d, hd, rfl⟩ := h
-    rw [denD_map_lin, hl _ _ hd]
+termination_by s => s
 
 end
 
