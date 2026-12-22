@@ -34,30 +34,32 @@ def wake0S (pR : Reg64) : SState :=
     1 0 8 (.label "syscall")
 
 /-- **The setup's one leaf**, at the loop's head: `R.ctr` `0`, `R.wp` the `Pool`'s word at `576`,
-`R.lim` the workers' bytes (`lim`) less `24`, no write, RSP and `kr` kept; with `sysR`, `R.sys`
+`R.lim` the workers' bytes (`lim`) less `24`, no write, RSP, the `Pool` `pR` and `kr` kept; with `sysR`, `R.sys`
 `syscall`'s address. -/
-def setupOk (R : WakeRegs) (lim : Reg64) (kr : List Reg64) (sysR : Bool) (head : Nat) :
+def setupOk (R : WakeRegs) (pR lim : Reg64) (kr : List Reg64) (sysR : Bool) (head : Nat) :
     List Leaf → Bool
   | [lf] => decide (lf.conds = []) && decide (lf.stop = .at head) &&
       decide (lf.S.reg R.ctr = some (.lit 0)) && decide (lf.S.reg R.wp = some (.load 0 576 8)) &&
       decide (lf.S.reg R.lim = some (.bin .add .W64 (.lit 18446744073709551592) (.reg lim))) &&
-      decide (lf.S.mem = []) && keepsAll lf.S (.rsp :: kr) &&
+      decide (lf.S.mem = []) && keepsAll lf.S (.rsp :: pR :: kr) &&
       (!sysR || decide (lf.S.reg R.sys = some (.label "syscall")))
   | _ => false
 
-/-- The registers `kr` are among those the loop keeps. -/
-def krOk (R : WakeRegs) (kr : List Reg64) : Bool := kr.all fun r ↦ R.keep.any fun x ↦ decide (x = r)
+/-- The `Pool` `pR` and the registers `kr` are among those the loop keeps. -/
+def krOk (R : WakeRegs) (pR : Reg64) (kr : List Reg64) : Bool :=
+  (pR :: kr).all fun r ↦ R.keep.any fun x ↦ decide (x = r)
 
 section
 variable [Host]
 
-/-- **At `drain`'s call** (`call`): RSP region `0`'s `16`, the direction flag clear, the registers
-`kr` at `v`; memory `PubMemK`. -/
-structure AtWokenK (K : DispSite) (k : Nat) (c : Call) (kr : List Reg64) (call n : Nat)
+/-- **At `drain`'s call** (`call`): RSP region `0`'s `16`, the direction flag clear, `pR` the
+`Pool`, the registers `kr` at `v`; memory `PubMemK`. -/
+structure AtWokenK (K : DispSite) (k : Nat) (c : Call) (pR : Reg64) (kr : List Reg64) (call n : Nat)
     (d0 : MachineData) (v : Reg64 → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + call)
   rsp : rspOf st.data = c.base + 16#64
   df : st.data.df = false
+  pool : reg st.data pR = c.X.p
   kept : ∀ r ∈ kr, reg st.data r = v r
   mem : PubMemK K c n d0 st.data.dmem
 
@@ -219,10 +221,10 @@ the workers' array, memory unchanged. -/
 theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g st0 W lines bl σc n sh)
     (hT : 2 ≤ c.X.T) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {sysR : Bool}
     {head : Nat} (hw : run code jt cuts wake0 (wake0S pR) = some lv)
-    (hok : setupOk R lim kr sysR head lv = true) {v : Reg64 → BitVec 64} {st : MachineState}
+    (hok : setupOk R pR lim kr sysR head lv = true) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + head) ∧
-      reg st'.data .rsp = c.base + 16#64 ∧ st'.data.df = false ∧
+      reg st'.data .rsp = c.base + 16#64 ∧ st'.data.df = false ∧ reg st'.data pR = c.X.p ∧
       reg st'.data R.ctr = BitVec.ofNat 64 (24 * 0) ∧
       reg st'.data R.lim = BitVec.ofNat 64 (24 * (c.X.T - 1)) ∧ reg st'.data R.wp = c.X.wp ∧
       (sysR = true → reg st'.data R.sys = (Kraken.label! "syscall").toBitVec) ∧
@@ -279,12 +281,13 @@ theorem setup_step (hp : Placed code k) (he : Entry c) (hh : AtHead K k c A P g 
   obtain ⟨hm', -, hpc'⟩ := h'
   rw [hstop] at hpc'
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
-  have kp : ∀ r ∈ Reg64.rsp :: kr, reg st'.data r = reg st.data r :=
+  have kp : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st'.data r = reg st.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
   have h24 : 24 * c.X.T < 2 ^ 64 := ProverX64V3Clmul.Runtime.mul24_lt (by
     have := (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)
-  refine .done _ ⟨hpc', (kp .rsp (by simp)).trans h.rsp, hm'.df.trans h.df, hm'.regs _ _ hctr,
-    ?_, ?_, fun hs ↦ ?_, fun r hr ↦ (kp r (List.mem_cons_of_mem _ hr)).trans (h.kept r hr), hd⟩
+  refine .done _ ⟨hpc', (kp .rsp (by simp)).trans h.rsp, hm'.df.trans h.df,
+    (kp pR (by simp)).trans h.pool, hm'.regs _ _ hctr, ?_, ?_, fun hs ↦ ?_,
+    fun r hr ↦ (kp r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans (h.kept r hr), hd⟩
   · refine (hm'.regs _ _ hlim).trans ?_
     show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551592) (reg st.data lim) = _
     rw [h.lim, ProverX64V3Clmul.Trace.add_apply]
@@ -307,26 +310,28 @@ theorem wake_stepG (hp : Placed code k) (he : Entry c)
     (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     (Wc : WakeCodeG code R) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts wake0 (wake0S pR) = some lv)
-    (hok : setupOk R lim kr false Wc.head lv = true) (hkr : krOk R kr = true) {Sw : Nat}
+    (hok : setupOk R pR lim kr false Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (step1 Host.exe) (AtWokenK K k c kr Wc.done n sh.data v) st := by
+    Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
   obtain ⟨hc, hg, -, -⟩ := wake_ctx he hh hT hSw h.mem
   refine Eventually.bind (setup_step hp he hh hT hw hok h) fun st1 h1 ↦ ?_
-  obtain ⟨hpc, hrsp, hdf, hctr, hlim, hwp, -, hkr1, hd1⟩ := h1
+  obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, -, hkr1, hd1⟩ := h1
   rw [← hd1] at hc hg
   have hhead : WHeadG k Wc (c.base + 16#64) c.X.wp (fun r ↦ reg st1.data r) c.X.T Sw 0
       st1.data.dmem st1 :=
     ⟨hpc, by omega, hrsp, hdf, hctr, hlim, hwp, fun _ _ ↦ rfl, Woken.refl _ _ _ _⟩
   refine Eventually.bind (wake_loopG hp Wc hc hg hwake _ 0 rfl _ hhead) fun st2 h2 ↦ .done _ ?_
   obtain ⟨hpc2, hrsp2, hdf2, hkeep2, hwk⟩ := h2
-  refine ⟨hpc2, hrsp2, hdf2, fun r hr ↦ ?_, ?_⟩
-  · obtain ⟨x, hx, hxr⟩ := List.any_eq_true.mp (List.all_eq_true.mp hkr r hr)
+  have hk : ∀ r ∈ pR :: kr, reg st2.data r = reg st1.data r := fun r hr ↦ by
+    obtain ⟨x, hx, hxr⟩ := List.any_eq_true.mp (List.all_eq_true.mp hkr r hr)
     rw [decide_eq_true_eq] at hxr
     subst hxr
-    exact (hkeep2 x (List.mem_cons_of_mem _ hx)).trans (hkr1 x hr)
-  · rw [hd1] at hwk
-    exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
+    exact hkeep2 x (List.mem_cons_of_mem _ hx)
+  refine ⟨hpc2, hrsp2, hdf2, (hk pR (by simp)).trans hpR,
+    fun r hr ↦ (hk r (List.mem_cons_of_mem _ hr)).trans (hkr1 r hr), ?_⟩
+  rw [hd1] at hwk
+  exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
 
 /-- **The wake loop through a register that holds `syscall`'s address**: from `AtLockK` to
 `drain`'s call. -/
@@ -334,26 +339,28 @@ theorem wake_stepR (hp : Placed code k) (he : Entry c)
     (hh : AtHead K k c A P g st0 W lines bl σc n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     (Wc : WakeCode code R) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts wake0 (wake0S pR) = some lv)
-    (hok : setupOk R lim kr true Wc.head lv = true) (hkr : krOk R kr = true) {Sw : Nat}
+    (hok : setupOk R pR lim kr true Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (step1 Host.exe) (AtWokenK K k c kr Wc.done n sh.data v) st := by
+    Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
   obtain ⟨hc, -, -, -⟩ := wake_ctx he hh hT hSw h.mem
   refine Eventually.bind (setup_step hp he hh hT hw hok h) fun st1 h1 ↦ ?_
-  obtain ⟨hpc, hrsp, hdf, hctr, hlim, hwp, hsys, hkr1, hd1⟩ := h1
+  obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, hsys, hkr1, hd1⟩ := h1
   rw [← hd1] at hc
   have hhead : WHead k Wc (c.base + 16#64) c.X.wp (fun r ↦ reg st1.data r) c.X.T Sw 0
       st1.data.dmem st1 :=
     ⟨hpc, by omega, hrsp, hdf, hctr, hlim, hwp, hsys rfl, fun _ _ ↦ rfl, Woken.refl _ _ _ _⟩
   refine Eventually.bind (wake_loop hp Wc hc hwake _ 0 rfl _ hhead) fun st2 h2 ↦ .done _ ?_
   obtain ⟨hpc2, hrsp2, hdf2, hkeep2, hwk⟩ := h2
-  refine ⟨hpc2, hrsp2, hdf2, fun r hr ↦ ?_, ?_⟩
-  · obtain ⟨x, hx, hxr⟩ := List.any_eq_true.mp (List.all_eq_true.mp hkr r hr)
+  have hk : ∀ r ∈ pR :: kr, reg st2.data r = reg st1.data r := fun r hr ↦ by
+    obtain ⟨x, hx, hxr⟩ := List.any_eq_true.mp (List.all_eq_true.mp hkr r hr)
     rw [decide_eq_true_eq] at hxr
     subst hxr
-    exact (hkeep2 x hx).trans (hkr1 x hr)
-  · rw [hd1] at hwk
-    exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
+    exact hkeep2 x hx
+  refine ⟨hpc2, hrsp2, hdf2, (hk pR (by simp)).trans hpR,
+    fun r hr ↦ (hk r (List.mem_cons_of_mem _ hr)).trans (hkr1 r hr), ?_⟩
+  rw [hd1] at hwk
+  exact h.mem.of_woken he hh.away.run hT hsl hSw hwk
 
 end
 
