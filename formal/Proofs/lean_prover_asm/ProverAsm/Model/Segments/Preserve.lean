@@ -5,19 +5,85 @@ public import ProverAsm.Model.Execute.Machine
 /-!
 # What the interpreter over a machine keeps
 
-`walkStepM` changes its machine only through the operations of `Machine`. So a property of the
-machine that every operation keeps, a successful one where it can fail, holds after a pass of the
-loop (`walkStepM_pres`), and after each of the interpreter's pieces on the way (`runHintM_pres`,
-`runOpM_pres`, `stepAtM_pres`). `Preserves P` lists what each operation has to keep.
+The interpreter (`ProverAsm.Model.Execute.Machine`) changes its machine only through the
+operations of `Machine`, composed in the state monad `MachineM`. So a property of the machine that
+every operation keeps, a successful one where it can fail (`Preserves`), is kept by every
+computation of the interpreter (`PresS`), which the tactic `pres` shows by the computation's
+structure; in particular by a pass of the loop (`walkStepM_pres`).
 -/
 
 namespace ProverAsm.Model.Execute
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover Machine
 
 @[expose] public section
 
-variable {M : Type} [Machine M]
+variable {M : Type}
+
+/-- The computation `x` keeps `P` where it succeeds. -/
+def PresS {α : Type} (P : M → Prop) (x : MachineM M α) : Prop :=
+  ∀ m a m', P m → x m = .ok (a, m') → P m'
+
+namespace PresS
+
+variable {P : M → Prop} {α β : Type}
+
+theorem pure (a : α) : PresS P (Pure.pure a : MachineM M α) := by
+  intro m _ m' hm h; cases h; exact hm
+
+theorem throw (e : Fault) : PresS P (MonadExcept.throw e : MachineM M α) := by
+  intro _ _ _ _ h; cases h
+
+theorem lift (x : Except Fault α) : PresS P (MonadLiftT.monadLift x : MachineM M α) := by
+  intro m a m' hm h
+  cases x with
+  | error => cases h
+  | ok => cases h; exact hm
+
+theorem bind {x : MachineM M α} {f : α → MachineM M β} (hx : PresS P x)
+    (hf : ∀ a, PresS P (f a)) : PresS P (x >>= f) := by
+  intro m b m' hm h
+  rw [MachineM.bind_apply] at h
+  cases hxm : x m with
+  | error => rw [hxm] at h; cases h
+  | ok p => rw [hxm] at h; exact hf p.1 p.2 b m' (hx m p.1 p.2 hm hxm) h
+
+theorem map {f : α → β} {x : MachineM M α} (hx : PresS P x) : PresS P (f <$> x) := by
+  intro m b m' hm h
+  rw [MachineM.map_apply] at h
+  cases hxm : x m with
+  | error => rw [hxm] at h; cases h
+  | ok p => rw [hxm] at h; cases h; exact hx m p.1 p.2 hm hxm
+
+theorem discard {x : MachineM M α} (hx : PresS P x) : PresS P (Functor.discard x) := by
+  intro m b m' hm h
+  rw [MachineM.discard_apply] at h
+  cases hxm : x m with
+  | error => rw [hxm] at h; cases h
+  | ok p => rw [hxm] at h; cases h; exact hx m p.1 p.2 hm hxm
+
+theorem forM {γ : Type} {f : γ → MachineM M PUnit} (hf : ∀ a, PresS P (f a)) :
+    ∀ l : List γ, PresS P (l.forM f)
+  | [] => pure _
+  | a :: l => bind (hf a) fun _ ↦ forM hf l
+
+theorem foldlM {γ : Type} {f : β → γ → MachineM M β} (hf : ∀ b a, PresS P (f b a)) :
+    ∀ (l : List γ) (b : β), PresS P (l.foldlM f b)
+  | [], b => pure b
+  | a :: l, b => bind (hf b a) fun b' ↦ foldlM hf l b'
+
+theorem mapM {γ : Type} {f : γ → MachineM M β} (hf : ∀ a, PresS P (f a)) :
+    ∀ l : List γ, PresS P (l.mapM f)
+  | [] => by
+    intro m a m' hm h
+    exact pure (P := P) ([] : List β) m a m' hm h
+  | a :: l => by
+    rw [List.mapM_cons]
+    exact bind (hf a) fun b ↦ bind (mapM hf l) fun bs ↦ pure _
+
+end PresS
+
+variable [Machine M]
 
 /-- `P` is kept by every operation of the machine, by a failing one where it succeeds. -/
 structure Preserves (P : M → Prop) : Prop where
@@ -34,227 +100,160 @@ structure Preserves (P : M → Prop) : Prop where
   gPow : ∀ m k, P m → P (Machine.gPow m k).2
   gLogBelow : ∀ m x b, P m → P (Machine.gLogBelow m x b).2
 
+namespace PresS
+
+variable {P : M → Prop}
+
+omit [Machine M] in
+/-- A primitive's step, as `Prod.snd` of its result. -/
+private theorem snd_eq {α : Type} {m' : M} {a : α} {p : α × M}
+    (h : (Except.ok p : Except Fault _) = .ok (a, m')) : m' = p.2 :=
+  (congrArg Prod.snd (Except.ok.inj h)).symm
+
+section Ops
+
+variable (hP : Preserves P)
+include hP
+
+theorem ensureS (c : Nat) : PresS P (ensureS c : MachineM M Unit) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.ensure m c hm
+theorem writtenS (c : Nat) : PresS P (writtenS c : MachineM M Bool) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.written m c hm
+theorem getS (c : Nat) : PresS P (getS c : MachineM M E) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.get m c hm
+theorem readS (c : Nat) : PresS P (readS c : MachineM M (E × Nat)) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.read m c hm
+theorem putS (c : Nat) (v : E) : PresS P (putS c v : MachineM M Unit) := by
+  intro m _ m' hm h
+  simp only [Machine.putS] at h
+  rcases hp : Machine.put m c v with _ | m1
+  · rw [hp] at h; cases h
+  · rw [hp] at h; rw [snd_eq h]; exact hP.put m c v m1 hm hp
+theorem bumpS (c : Nat) : PresS P (bumpS c : MachineM M Nat) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.bump m c hm
+theorem derefCellS (a b : Nat) : PresS P (derefCellS a b : MachineM M Unit) := by
+  intro m _ m' hm h
+  simp only [Machine.derefCellS] at h
+  rcases hp : Machine.derefCell m a b with _ | m1
+  · rw [hp] at h; cases h
+  · rw [hp] at h; rw [snd_eq h]; exact hP.derefCell m a b m1 hm hp
+theorem rowS (t : Nat) : PresS P (rowS t : MachineM M Unit) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.row m t hm
+theorem gNoteS (k : Nat) : PresS P (gNoteS k : MachineM M Unit) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gNote m k hm
+theorem gGrowS (k : Nat) : PresS P (gGrowS k : MachineM M Unit) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gGrow m k hm
+theorem gPowS (k : Nat) : PresS P (gPowS k : MachineM M K) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gPow m k hm
+theorem gLogBelowS (x : K) (b : Nat) : PresS P (gLogBelowS x b : MachineM M (Option Nat)) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gLogBelow m x b hm
+
+end Ops
+
+end PresS
+
 section Lemmas
 
 variable {P : M → Prop} (hP : Preserves P)
 include hP
 
-theorem Preserves.written_eq {m m' : M} {c : Nat} {b : Bool} (h : P m)
-    (he : Machine.written m c = (b, m')) : P m' := by
-  have := hP.written m c h; rw [he] at this; exact this
-theorem Preserves.get_eq {m m' : M} {c : Nat} {w : E} (h : P m)
-    (he : Machine.get m c = (w, m')) : P m' := by
-  have := hP.get m c h; rw [he] at this; exact this
-theorem Preserves.read_eq {m m' : M} {c n : Nat} {w : E} (h : P m)
-    (he : Machine.read m c = (w, n, m')) : P m' := by
-  have := hP.read m c h; rw [he] at this; exact this
-theorem Preserves.bump_eq {m m' : M} {c n : Nat} (h : P m)
-    (he : Machine.bump m c = (n, m')) : P m' := by
-  have := hP.bump m c h; rw [he] at this; exact this
-theorem Preserves.gPow_eq {m m' : M} {k : Nat} {x : K} (h : P m)
-    (he : Machine.gPow m k = (x, m')) : P m' := by
-  have := hP.gPow m k h; rw [he] at this; exact this
-theorem Preserves.gLogBelow_eq {m m' : M} {x : K} {b : Nat} {o : Option Nat} (h : P m)
-    (he : Machine.gLogBelow m x b = (o, m')) : P m' := by
-  have := hP.gLogBelow m x b h; rw [he] at this; exact this
-
-theorem gLogOr_pres {m : M} {x : K} {b : Nat} {f : Fault} {y : Nat × M} (h : P m)
-    (hy : Machine.gLogOr m x b f = .ok y) : P y.2 := by
-  unfold Machine.gLogOr at hy
-  have := hP.gLogBelow m x b h
-  revert hy this
-  rcases Machine.gLogBelow m x b with ⟨_ | k', m''⟩ <;> intro hy h1
-  · simp [throw, throwThe, MonadExceptOf.throw] at hy
-  · simp only [pure, Except.pure, Except.ok.injEq] at hy
-    subst hy
-    exact h1
-
-theorem putCounted_pres {m : M} {c : Nat} {v : E} {y : Nat × M} (h : P m)
-    (hy : Machine.putCounted m c v = .ok y) : P y.2 := by
-  unfold Machine.putCounted at hy
-  simp only [bind, Except.bind] at hy
-  split at hy
-  · cases hy
-  · rename_i m1 h1
-    simp only [pure, Except.pure, Except.ok.injEq] at hy
-    subst hy
-    exact hP.bump m1 c (hP.put m c v m1 h h1)
-
-/-- One step of `pres`. -/
+/-- One step of `pres`: a primitive, a combinator, or a split. -/
 local syntax "pres_step" : tactic
 
 set_option hygiene false in
 local macro_rules | `(tactic| pres_step) => `(tactic| first
-  | assumption
-  | apply hP.ensure | apply hP.written | apply hP.get | apply hP.read | apply hP.bump
-  | apply hP.row | apply hP.gNote | apply hP.gGrow | apply hP.gPow | apply hP.gLogBelow
-  | (refine hP.written_eq ?_ (by assumption)) | (refine hP.get_eq ?_ (by assumption))
-  | (refine hP.read_eq ?_ (by assumption)) | (refine hP.bump_eq ?_ (by assumption))
-  | (refine hP.gPow_eq ?_ (by assumption)) | (refine hP.gLogBelow_eq ?_ (by assumption))
-  | (refine hP.put _ _ _ _ ?_ (by assumption))
-  | (refine hP.derefCell _ _ _ _ ?_ (by assumption))
-  | (refine gLogOr_pres hP ?_ (by assumption))
-  | (refine putCounted_pres hP ?_ (by assumption))
-  | split)
+  | split
+  | dsimp only
+  | with_reducible exact PresS.pure _ | with_reducible exact PresS.throw _
+  | with_reducible exact PresS.lift _
+  | with_reducible exact PresS.ensureS hP _ | with_reducible exact PresS.writtenS hP _
+  | with_reducible exact PresS.getS hP _ | with_reducible exact PresS.readS hP _
+  | with_reducible exact PresS.putS hP _ _ | with_reducible exact PresS.bumpS hP _
+  | with_reducible exact PresS.derefCellS hP _ _ | with_reducible exact PresS.rowS hP _
+  | with_reducible exact PresS.gNoteS hP _ | with_reducible exact PresS.gGrowS hP _
+  | with_reducible exact PresS.gPowS hP _ | with_reducible exact PresS.gLogBelowS hP _ _
+  | with_reducible refine PresS.bind ?_ fun _ ↦ ?_ | with_reducible refine PresS.map ?_
+  | with_reducible refine PresS.discard ?_
+  | with_reducible refine PresS.forM (fun _ ↦ ?_) _
+  | with_reducible refine PresS.foldlM (fun _ _ ↦ ?_) _ _
+  | with_reducible refine PresS.mapM (fun _ ↦ ?_) _)
 
-/-- Close a goal `P _` by the operations that built its machine. -/
-local macro "pres" : tactic => `(tactic| (try dsimp only) <;> repeat' pres_step)
+/-- Close a goal `PresS P x` by `x`'s structure. -/
+local macro "pres" : tactic => `(tactic| repeat' pres_step)
 
-/-- Take a successful result apart. -/
-local macro "chase" h:ident : tactic => `(tactic| (repeat' (first
-  | (simp only [bind, Except.bind, pure, Except.pure, throw, throwThe, MonadExceptOf.throw,
-      Except.ok.injEq, reduceCtorEq] at $h:ident)
-  | (split at $h:ident)
-  | (subst $h:ident))))
+theorem putCountedS_pres (c : Nat) (v : E) : PresS P (putCountedS c v : MachineM M Nat) := by
+  unfold putCountedS; pres
 
-omit [Machine M] hP in
-theorem foldlM_pres {α : Type} {f : M → α → Except Fault M}
-    (hf : ∀ m a m', P m → f m a = .ok m' → P m') :
-    ∀ (l : List α) {m m' : M}, P m → l.foldlM f m = .ok m' → P m'
-  | [], m, m', h, hy => by cases hy; exact h
-  | a :: l, m, m', h, hy => by
-    rw [List.foldlM_cons] at hy
-    simp only [bind, Except.bind] at hy
-    split at hy
-    · cases hy
-    · rename_i m1 h1
-      exact foldlM_pres hf l (hf m a m1 h h1) hy
-
-theorem getsM_pres : ∀ (cs : List Nat) {m : M}, P m → P (getsM m cs).2
-  | [], _, h => h
-  | c :: cs, m, h => getsM_pres cs (hP.get m c h)
-
-theorem log2CeilWordM_pres {m : M} {b nbits : Nat} (h : P m) : P (log2CeilWordM m b nbits).2 := by
-  unfold log2CeilWordM
-  suffices ∀ (l : List Nat) (acc : Nat × M), P acc.2 → P (l.foldl (fun (w, m) j ↦
-      let (v, m) := Machine.get m (b + j)
-      (if v = 0 then w else w ||| 1 <<< j, m)) acc).2 from this _ _ h
-  intro l
-  induction l with
-  | nil => intro acc h; exact h
-  | cons j l ih => intro acc h; exact ih _ (hP.get acc.2 (b + j) h)
+theorem gLogOrS_pres (x : K) (b : Nat) (f : Fault) : PresS P (gLogOrS x b f : MachineM M Nat) := by
+  unfold gLogOrS; pres
 
 set_option hygiene false in
 local macro_rules | `(tactic| pres_step) => `(tactic| first
-  | apply getsM_pres hP | apply log2CeilWordM_pres hP)
+  | with_reducible exact putCountedS_pres hP _ _ | with_reducible exact gLogOrS_pres hP _ _ _)
 
-theorem heapBaseM_pres {m : M} {c : Nat} {y : Nat × M} (h : P m)
-    (hy : heapBaseM m c = .ok y) : P y.2 := by
-  unfold heapBaseM at hy; chase hy <;> pres
-
-set_option hygiene false in
-local macro_rules | `(tactic| pres_step) => `(tactic| (refine heapBaseM_pres hP ?_ (by assumption)))
-
-theorem bitsBaseM_pres {m : M} {fp len : Nat} {d : Exec.BitsDest} {y : Nat × M} (h : P m)
-    (hy : bitsBaseM m fp d len = .ok y) : P y.2 := by
-  unfold bitsBaseM at hy; chase hy <;> pres
+theorem heapBaseS_pres (c : Nat) : PresS P (heapBaseS c : MachineM M Nat) := by
+  unfold heapBaseS; pres
 
 set_option hygiene false in
-local macro_rules | `(tactic| pres_step) => `(tactic| first
-  | (refine bitsBaseM_pres hP ?_ (by assumption)))
+local macro_rules | `(tactic| pres_step) => `(tactic| with_reducible exact heapBaseS_pres hP _)
 
-theorem putRunM_pres {m m' : M} {b : Nat} {vs : List E} (h : P m)
-    (hy : putRunM m b vs = .ok m') : P m' :=
-  foldlM_pres (fun m _ m' hm h' ↦ hP.put m _ _ m' hm h') _ h hy
+theorem bitsBaseS_pres (fp : Nat) (d : Exec.BitsDest) (len : Nat) :
+    PresS P (bitsBaseS fp d len : MachineM M Nat) := by
+  unfold bitsBaseS; pres
 
-theorem putEachM_pres {m m' : M} {b n : Nat} {f : Nat → E} (h : P m)
-    (hy : putEachM m b n f = .ok m') : P m' :=
-  foldlM_pres (fun m _ m' hm h' ↦ hP.put m _ _ m' hm h') _ h hy
+theorem putRunS_pres (b : Nat) (vs : List E) : PresS P (putRunS b vs : MachineM M Unit) := by
+  unfold putRunS; pres
 
-set_option hygiene false in
-local macro_rules | `(tactic| pres_step) => `(tactic| first
-  | (refine putRunM_pres hP ?_ (by assumption))
-  | (refine putEachM_pres hP ?_ (by assumption)))
+theorem putEachS_pres (b n : Nat) (f : Nat → E) : PresS P (putEachS b n f : MachineM M Unit) := by
+  unfold putEachS; pres
 
-theorem allocateM_pres {m : M} {r : Run} {ptr size : Nat} {y : M × Run} (h : P m)
-    (hy : allocateM m r ptr size = .ok y) : P y.1 := by
-  unfold allocateM at hy; chase hy <;> pres
+theorem allocateS_pres (r : Run) (ptr size : Nat) :
+    PresS P (allocateS r ptr size : MachineM M Run) := by
+  unfold allocateS; pres
 
-set_option hygiene false in
-local macro_rules | `(tactic| pres_step) => `(tactic| (refine allocateM_pres hP ?_ (by assumption)))
-
-theorem runArithM_pres {isXor : Bool} {m : M} {r : Run} {a b c : Nat} {y : M × Run} (h : P m)
-    (hy : runArithM isXor m r a b c = .ok y) : P y.1 := by
-  unfold runArithM at hy; chase hy <;> pres
-
-theorem keccakReadsM_pres : ∀ (cs : List Nat) {m : M} {y : List (K × K) × M}, P m →
-    keccakReadsM m cs = .ok y → P y.2
-  | [], m, y, h, hy => by unfold keccakReadsM at hy; cases hy; exact h
-  | c :: cs, m, y, h, hy => by
-    unfold keccakReadsM at hy
-    chase hy
-    dsimp only
-    exact keccakReadsM_pres cs (hP.read m c h) ‹_›
-
-theorem keccakWriteM_pres {m m' : M} {base : Nat} {flags : KeccakFlags} {output : KeccakState}
-    (h : P m) (hy : keccakWriteM m base flags output = .ok m') : P m' := by
-  unfold keccakWriteM at hy
-  split at hy
-  · simp only [bind, Except.bind] at hy
-    split at hy
-    · cases hy
-    · refine foldlM_pres (fun m1 x m2 h1 h2 ↦ ?_) _ (getsM_pres hP _ h) hy
-      chase h2 <;> pres
-  · refine foldlM_pres (fun m1 x m2 h1 h2 ↦ ?_) _ h hy
-    chase h2 <;> pres
-
-theorem runHintM_pres {m : M} {r : Run} {h : RHint} {sid : Nat} {y : M × Run} (hm : P m)
-    (hy : runHintM m r h sid = .ok y) : P y.1 := by
-  unfold runHintM at hy
-  cases h <;> chase hy <;> pres
+theorem log2CeilWordS_pres (b nbits : Nat) : PresS P (log2CeilWordS b nbits : MachineM M Nat) := by
+  unfold log2CeilWordS; pres
 
 set_option hygiene false in
 local macro_rules | `(tactic| pres_step) => `(tactic| first
-  | (refine runArithM_pres hP ?_ (by assumption))
-  | (refine keccakReadsM_pres hP _ ?_ (by assumption))
-  | (refine keccakWriteM_pres hP ?_ (by assumption)))
+  | with_reducible exact bitsBaseS_pres hP _ _ _ | with_reducible exact putRunS_pres hP _ _
+  | with_reducible exact putEachS_pres hP _ _ _ | with_reducible exact allocateS_pres hP _ _ _
+  | with_reducible exact log2CeilWordS_pres hP _ _)
 
-theorem runOpM_pres {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run} {op : Op}
-    {y : M × Run × Array KeccakState} (hm : P m) (hy : runOpM plan ks m r op = .ok y) : P y.1 := by
-  unfold runOpM at hy
-  cases op with
-  | xor => chase hy <;> pres
-  | mul => chase hy <;> pres
-  | set => chase hy <;> pres
-  | deref => chase hy <;> pres
-  | jump => chase hy <;> pres
-  | keccak =>
-    simp only [bind, Except.bind] at hy
-    split at hy <;> try (simp only [reduceCtorEq] at hy; done)
-    split at hy <;> try (simp only [reduceCtorEq] at hy; done)
-    rename_i y1 h1
-    split at hy <;> try (simp only [throw, throwThe, MonadExceptOf.throw, reduceCtorEq] at hy; done)
-    split at hy <;> try (simp only [reduceCtorEq] at hy; done)
-    split at hy <;> try (simp only [reduceCtorEq] at hy; done)
-    rename_i m2 h2
-    simp only [pure, Except.pure, Except.ok.injEq] at hy
-    subst hy
-    exact hP.row _ _ (keccakWriteM_pres hP (keccakReadsM_pres hP _ hm h1) h2)
+theorem runHintS_pres (r : Run) (h : RHint) (sid : Nat) :
+    PresS P (runHintS r h sid : MachineM M Run) := by
+  unfold runHintS; cases h <;> pres
 
-theorem stepAtM_pres {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run}
-    {y : M × Run × Array KeccakState} (hm : P m) (hy : stepAtM plan ks m r = .ok y) : P y.1 := by
-  unfold stepAtM at hy
-  simp only [bind, Except.bind] at hy
-  split at hy
-  · cases hy
-  · rename_i z h1
-    refine runOpM_pres hP (hP.gGrow _ _ ?_) hy
-    suffices ∀ (l : List (RHint × Nat)) (acc z : M × Run), P acc.1 →
-        l.foldlM (fun (m, r) (h, sid) ↦ runHintM m r h sid) acc = .ok z → P z.1 from
-      this _ _ _ hm h1
-    intro l
-    induction l with
-    | nil => intro acc z h hz; cases hz; exact h
-    | cons x l ih =>
-      intro acc z h hz
-      obtain ⟨m0, r0⟩ := acc
-      obtain ⟨h0, s0⟩ := x
-      rw [List.foldlM_cons] at hz
-      simp only [bind, Except.bind] at hz
-      split at hz
-      · cases hz
-      · rename_i w hw
-        exact ih w z (runHintM_pres hP h hw) hz
+theorem runArithS_pres (isXor : Bool) (r : Run) (a b c : Nat) :
+    PresS P (runArithS isXor r a b c : MachineM M Run) := by
+  unfold runArithS; pres
+
+theorem keccakReadsS_pres : ∀ cs : List Nat, PresS P (keccakReadsS cs : MachineM M (List (K × K)))
+  | [] => PresS.pure _
+  | c :: cs => by
+    unfold keccakReadsS
+    have ih := keccakReadsS_pres cs
+    repeat' (first | with_reducible exact ih | pres_step)
+
+theorem keccakWriteS_pres (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
+    PresS P (keccakWriteS base flags output : MachineM M Unit) := by
+  unfold keccakWriteS; pres
+
+set_option hygiene false in
+local macro_rules | `(tactic| pres_step) => `(tactic| first
+  | with_reducible exact runHintS_pres hP _ _ _
+  | with_reducible exact runArithS_pres hP _ _ _ _ _
+  | with_reducible exact keccakReadsS_pres hP _ | with_reducible exact keccakWriteS_pres hP _ _ _)
+
+theorem runOpS_pres (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
+    PresS P (runOpS plan ks r op : MachineM M (Run × Array KeccakState)) := by
+  unfold runOpS; cases op <;> pres
+
+theorem stepAtS_pres (plan : Plan) (ks : Array KeccakState) (r : Run) :
+    PresS P (stepAtS plan ks r : MachineM M (Run × Array KeccakState)) := by
+  unfold stepAtS
+  refine PresS.bind (PresS.foldlM (fun _ _ ↦ runHintS_pres hP _ _ _) _ _) fun _ ↦ ?_
+  exact PresS.bind (PresS.gGrowS hP _) fun _ ↦ runOpS_pres hP _ _ _ _
 
 /-- **A pass of the loop keeps what every operation keeps.** -/
 theorem walkStepM_pres {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run}
@@ -265,10 +264,9 @@ theorem walkStepM_pres {plan : Plan} {ks : Array KeccakState} {m : M} {r : Run}
   · cases hy
   · split at hy
     · cases hy
-    · rename_i m1 r1 ks1 heq
+    · rename_i r' ks' m' heq
       cases hy
-      have := stepAtM_pres hP hm heq
-      exact this
+      exact stepAtS_pres hP plan ks r m _ m' hm heq
 
 end Lemmas
 
