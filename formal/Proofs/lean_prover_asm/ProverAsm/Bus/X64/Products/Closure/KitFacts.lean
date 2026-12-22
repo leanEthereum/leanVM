@@ -17,7 +17,9 @@ atom's lane `i`, and for a product atom its operands, each a XOR of atoms); a gh
 - `net P m i hi`: the low or high word of coefficient `m` of lane `i` of the product `P`, unreduced
   (`netD` of its operands' limbs);
 - `acc k c q`: word `q` of coefficient `c` of accumulator `k`, whose meaning the kernel states
-  apart (`accFor`).
+  apart (`accFor`);
+- `xs l`: the XOR of limbs of atoms' lanes, `(a, m, i)` limb `m` of lane `i` of `a` (a Karatsuba
+  operand, such as the sum of two limbs).
 
 An edge's `σ` gives each new ghost its value in the walk's leaf; `factsOk` checks each new fact
 against its value, over the leaves `leafOf`: a ghost with a `lim` fact, an input's load
@@ -66,11 +68,15 @@ inductive Fact (A : Type) where
   | lim (as : List A) (m i : Nat)
   | net (P : A) (m i : Nat) (hi : Bool)
   | acc (k c q : Nat)
+  | xs (l : List (A × Nat × Nat))
   deriving DecidableEq
 
 /-- The atoms `as`' limb `m` of lane `i`, as leaves. -/
 def lims {A : Type} (R : Arith A) (as : List A) (m i : Nat) : List (Lf A) :=
   as.map fun a => .at a m (R.lane a i)
+
+/-- The limbs `l` as leaves. -/
+def xsLf {A : Type} (l : List (A × Nat × Nat)) : List (Lf A) := l.map fun q => .at q.1 q.2.1 q.2.2
 
 /-- A product's unreduced word as leaves' terms: `netD` of its operands. -/
 def netOf {A : Type} (R : Arith A) (P : A) (m i : Nat) (hi : Bool) : Option (List (TermD (Lf A))) :=
@@ -82,22 +88,22 @@ def FactsHold {A : Type} (R : Arith A) (F : List (Nat × Fact A)) (g : Nat → B
     | .lim as m i => g q.1 = xsD (Lf.val R g) (lims R as m i)
     | .net P m i hi => ∃ l, netOf R P m i hi = some l ∧ g q.1 = denD (Lf.val R g) l
     | .acc _ _ _ => True
+    | .xs l => g q.1 = xsD (Lf.val R g) (xsLf l)
 
 variable {A : Type} [DecidableEq A]
 
 /-- The ghost with fact `f`. -/
 def ghostOf (F : List (Nat × Fact A)) (f : Fact A) : Option Nat := (F.find? (·.2 == f)).map (·.1)
 
-/-- The ghosts' `.var`s a reduction's value may start from: the leaves of its three XORs. -/
-def redVars : Sym → List Nat
-  | .bin .xor .W64 a b => (match a with
-      | .bin .xor .W64 c d => (match c with
-          | .bin .xor .W64 e f => [e, f]
-          | _ => []) ++ [c, d]
-      | _ => []) ++ [a, b] |>.filterMap fun s => match s with
-        | .var j => some j
-        | _ => none
-  | _ => []
+/-- The ghosts' `.var`s within `n` XORs of a value. -/
+def xorVars : Nat → Sym → List Nat
+  | n + 1, .bin .xor .W64 a b => xorVars n a ++ xorVars n b
+  | _, .var j => [j]
+  | _, _ => []
+
+/-- The ghosts' `.var`s a reduction's value may start from: the leaves of its three XORs, in either
+operand. -/
+def redVars (T : Sym) : List Nat := xorVars 3 T
 
 /-- `T` is the code's reduction (`redS`) of lane `i` of coefficient `m` of `P`, its low word the
 ghost `lo`, its high word the ghost of `net P m i true`, at any vector lane `j` (a reduced lane reads
@@ -120,6 +126,7 @@ def leafOf (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A
   | .var j => match F.lookup j with
     | some (.lim as m i) => some (lims R as m i)
     | some (.acc _ _ _) => some [.word j]
+    | some (.xs l) => some (xsLf l)
     | _ => none
   | .load r off 8 => (R.load r off).map fun q => [.at q.1 q.2.1 q.2.2]
   | T => redLeaf F T
@@ -137,6 +144,9 @@ def factOk (R : Arith A) (F : List (Nat × Fact A)) (accSpec : Nat → Nat → N
   | .acc k c q => match termsD (leafOf R F) T, ghostOf F (.acc k c q) with
     | some l, some j => isZeroD (l ++ .lin (.word j) :: accSpec k c q)
     | _, _ => false
+  | .xs l => match opsD (leafOf R F) T with
+    | some l' => isZeroD (l'.map .lin ++ (xsLf l).map .lin)
+    | none => false
 
 /-- The target's facts `F'`: a ghost `σ` gives is checked, the others kept. -/
 def factsOk (R : Arith A) (σ : List (Nat × Sym)) (F F' : List (Nat × Fact A))
@@ -172,6 +182,15 @@ theorem xsD_lims (R : Arith A) (g : Nat → BitVec 64) (as : List A) (m i : Nat)
     simp only [lims, List.map_cons, xsD, List.foldr_cons] at ih ⊢
     rw [ih]
     simp only [Arith.sum, List.map_cons, List.sum_cons, lwk_add, Lf.val, R.lane_val]
+
+/-- The limbs' XOR does not read the ghosts. -/
+theorem xsD_xsLf (R : Arith A) (g g' : Nat → BitVec 64) :
+    ∀ l : List (A × Nat × Nat), xsD (Lf.val R g) (xsLf l) = xsD (Lf.val R g') (xsLf l)
+  | [] => rfl
+  | q :: l => by
+    have ih := xsD_xsLf R g g' l
+    simp only [xsLf, xsD, List.map_cons, List.foldr_cons, Lf.val] at ih ⊢
+    rw [ih]
 
 /-- **A product's unreduced words, reduced**, are its limb. -/
 theorem red_netOf {R : Arith A} (hR : R.Ok) {g : Nat → BitVec 64} {P : A} {m i : Nat} (hm : m < 3)
@@ -261,6 +280,9 @@ theorem leafOf_eval (hR : R.Ok) (hF : FactsHold R F env.vars)
     · rename_i k c q hl
       cases h
       simp [xsD, Lf.val, Sym.eval]
+    · rename_i l' hl
+      cases h
+      exact hF _ (mem_of_lookup hl)
     · cases h
   | .load r off n, h =>
     by_cases hn : n = 8
@@ -312,6 +334,12 @@ theorem factsOk_inv (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact
         exact ⟨l', hl', by rw [termsD_eval hl hlT, eq_of_isZeroD h1, denD_netOf_congr hl']⟩
       · cases h1
     | acc k c q => trivial
+    | xs l =>
+      simp only at h1 ⊢
+      split at h1
+      · rename_i l' hlT
+        rw [opsD_eval hl hlT, ← denD_map_lin, eq_of_isZeroD h1, denD_map_lin, xsD_xsLf R env.vars]
+      · cases h1
   · rename_i hn
     have hm : (j, f) ∈ F := by simpa using h1
     have := hF _ hm
@@ -322,6 +350,7 @@ theorem factsOk_inv (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact
       obtain ⟨l, hl', hv⟩ := this
       exact ⟨l, hl', by rw [hv, denD_netOf_congr hl']⟩
     | acc k c q => trivial
+    | xs l => simp only at this ⊢; rw [this, xsD_xsLf R env.vars]
 
 end
 
