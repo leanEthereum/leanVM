@@ -201,6 +201,14 @@ def SpecExtendSpec (rt : Runtime) (Sr : Nat) : Prop :=
 
 end
 
+/-- The stack `counted`'s closure needs: its 144 bytes (the return address, three pushes, 112 bytes of locals) and
+`spec_extend`'s. -/
+def countedClosureStack (Sr H : Nat) : Nat := specExtendStack Sr H + 144
+
+/-- The `n` forms from `a`, 24 bytes each, each of height at most `H` (its word at offset `8`). -/
+def HeightsAt (d : DataMem) (a : BitVec 64) (n H : Nat) : Prop :=
+  ∀ i < n, ∃ h, UsizeAt d (off a (24 * i + 8)) h ∧ h ≤ H
+
 section
 variable [Kraken.Labels]
 
@@ -209,9 +217,10 @@ multiple of 16 (the ABI's; the code stores a vector to its frame aligned), the r
 RDI the 24 bytes of the result `Vec<Form>`; RSI the closure's 24 bytes, the captured `prefix: &[Form; 2]` at `p` and
 `suffix: &[Form]` at `s` with `suf.length` forms; the two prefix forms `pre` (trees `tp`) and the suffix forms `suf`
 (trees `ts`) there; RDX the 24 bytes of the form `counter` moved in, holding `fc`, its tree `tc`; every tree's blocks
-live; the result, the closure, the counter, the two slices, the stack and the trees' blocks pairwise apart, the first
-five none of the runtime's and the result apart from the runtime's GOT slots; the direction flag clear. -/
-def CountedClosurePre (rt : Runtime) (S : Nat) (σ : RtState) (p s : BitVec 64) (pre suf : List FormRs)
+live; each form's height (its word at offset `8`) at most `H`, which bounds the stack the clones take; the result,
+the closure, the counter, the two slices, the stack and the trees' blocks pairwise apart, the first five none of the
+runtime's and the result apart from the runtime's GOT slots; the direction flag clear. -/
+def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64) (pre suf : List FormRs)
     (tp ts : List (Option Node)) (fc : FormRs) (tc : Option Node) (m : MachineData) : Prop :=
   let c := reg m .rsi
   let rs := [(reg m .rdi, 24), (c, 24), (reg m .rdx, 24), (p, 48), (s, 24 * suf.length)]
@@ -219,7 +228,9 @@ def CountedClosurePre (rt : Runtime) (S : Nat) (σ : RtState) (p s : BitVec 64) 
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧
     Mapped m.dmem (reg m .rdi) 24 ∧ UsizeAt m.dmem c p.toNat ∧ UsizeAt m.dmem (off c 8) s.toNat ∧
     UsizeAt m.dmem (off c 16) suf.length ∧ pre.length = 2 ∧ FormSliceAt m.dmem p pre tp ∧
-    FormSliceAt m.dmem s suf ts ∧ FormAt m.dmem (reg m .rdx) fc tc ∧ BlocksLive σ m.dmem blocks ∧
+    FormSliceAt m.dmem s suf ts ∧ FormAt m.dmem (reg m .rdx) fc tc ∧
+    HeightsAt m.dmem p 2 H ∧ HeightsAt m.dmem s suf.length H ∧ HeightsAt m.dmem (reg m .rdx) 1 H ∧
+    BlocksLive σ m.dmem blocks ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧ NotOwned σ rs ∧ GotApart (reg m .rdi) 24
 
 /-- `counted`'s closure's postcondition: the runtime goes to some `σ'`, memory changes only in the result, the
@@ -239,11 +250,12 @@ end
 section
 variable [Host]
 
-/-- **`counted`'s closure's contract**: a capacity overflow or a failed allocation ends at `raw_vec::handle_error`,
-a stop entry. -/
-def CountedClosureSpec (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ p s pre suf tp ts fc tc, SpecOrStop (Kraken.label! countedClosureLabel)
-    (CountedClosurePre rt S σ p s pre suf tp ts fc tc) (CountedClosurePost rt S σ pre suf fc tc)
+/-- **`counted`'s closure's contract**, its callees needing `Sr` bytes of stack and the forms' trees of height at
+most `H`: a capacity overflow or a failed allocation ends at `raw_vec::handle_error`, a stop entry, as does
+`spec_extend`'s. -/
+def CountedClosureSpec (rt : Runtime) (Sr : Nat) : Prop :=
+  ∀ S H σ p s pre suf tp ts fc tc, countedClosureStack Sr H ≤ S → SpecOrStop (Kraken.label! countedClosureLabel)
+    (CountedClosurePre rt S H σ p s pre suf tp ts fc tc) (CountedClosurePost rt S σ pre suf fc tc)
 
 end
 

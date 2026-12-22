@@ -164,10 +164,10 @@ theorem dropForm_pre : DropFormPre rt 64 σ (constant sepStateRs) (some leaf) mD
 def mC : MachineData :=
   { regs := { rsp := 0x70008, rdi := 0x15000, rsi := 0x14000, rdx := 0x10000 }, dmem := dm }
 
-/-- **`counted`'s closure's precondition holds**, with 64 bytes of stack: two empty prefix forms, one empty
-suffix form, the counter `constant(SEP_STATE)`. -/
+/-- **`counted`'s closure's precondition holds**, with 64 bytes of stack and every tree at height `0`: two empty
+prefix forms, one empty suffix form, the counter `constant(SEP_STATE)`. -/
 theorem countedClosure_pre :
-    CountedClosurePre rt 64 σ pf sf [⟨[]⟩, ⟨[]⟩] [⟨[]⟩] [none, none] [none] (constant sepStateRs) (some leaf) mC := by
+    CountedClosurePre rt 64 0 σ pf sf [⟨[]⟩, ⟨[]⟩] [⟨[]⟩] [none, none] [none] (constant sepStateRs) (some leaf) mC := by
   have hcl : HoldsAt dm cl (w 0x12000 ++ w 0x13000 ++ w 1) := hold 6 (by decide)
   have hpf : HoldsAt dm pf (z 48) := hold 4 (by decide)
   have hsf : HoldsAt dm sf (z 24) := hold 5 (by decide)
@@ -180,13 +180,27 @@ theorem countedClosure_pre :
     show UsizeAt dm (off cl 8) (0x13000 : BitVec 64).toNat from
       usize hcl 8 (n := 0x13000) (by decide) (by decide) (by decide),
     show UsizeAt dm (off cl 16) 1 from usize hcl 16 (n := 1) (by decide) (by decide) (by decide), rfl,
-    ⟨rfl, fun i h _ ↦ ?_⟩, ⟨rfl, fun i h _ ↦ ?_⟩, formAt', ?_, ?_, fun _ _ h ↦ h,
+    ⟨rfl, fun i h _ ↦ ?_⟩, ⟨rfl, fun i h _ ↦ ?_⟩, formAt', fun i hi ↦ ⟨0, ?_, le_rfl⟩,
+    fun i hi ↦ ⟨0, ?_, le_rfl⟩, fun i hi ↦ ⟨0, ?_, le_rfl⟩, ?_, ?_, fun _ _ h ↦ h,
     gotApart_at (g := 0) (by decide +kernel) (by decide) (by decide) (by decide)⟩
   · match i, h with
     | 0, _ => show FormAt dm _ _ _; simpa using emptyAt hpf 0 (by decide) (by decide) (by decide)
     | 1, _ => show FormAt dm _ _ _; exact emptyAt hpf 24 (by decide) (by decide) (by decide)
   · match i, h with
     | 0, _ => show FormAt dm _ _ _; simpa using emptyAt hsf 0 (by decide) (by decide) (by decide)
+  · show UsizeAt dm (off pf (24 * i + 8)) 0
+    have hi : i < 2 := hi
+    interval_cases i
+    · exact usize hpf 8 (by decide) (by decide) (by decide)
+    · exact usize hpf 32 (by decide) (by decide) (by decide)
+  · show UsizeAt dm (off sf (24 * i + 8)) 0
+    have hi : i < 1 := hi
+    interval_cases i
+    exact usize hsf 8 (by decide) (by decide) (by decide)
+  · show UsizeAt dm (off fa (24 * i + 8)) 0
+    have hi : i < 1 := hi
+    interval_cases i
+    exact usize hForm 8 (by decide) (by decide) (by decide)
   · show BlocksLive σ dm ([none, none].flatMap formBlocks ++ [none].flatMap formBlocks ++ formBlocks (some leaf))
     rw [hblk]
     intro b hb
