@@ -97,7 +97,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 120 ∧ (rspOf m0).toNat + 72 ≤ 2 ^ 64 ∧
       Mapped m0.dmem (off (rspOf m0) 8) 64 ∧ Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
-        (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
+        (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
+          ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
   exact ⟨hdf, hrt, hmapR, h72, hmapA, hreg⟩
 
