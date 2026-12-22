@@ -282,10 +282,10 @@ def PcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
 
 /-- **The leanPCS entries the lists hash have zero padding lanes**: the slots of the declared list
 and of every child's list. A list's hash absorbs a slot's `48` bytes as the memory holds them, and
-a slot is read as its first `40` (`pcsAt`), so the two agree only on a zero padding lane. `main`'s
-soundness takes it as a hypothesis: a slot a raw check wrote has it (`Pcs.PcsStatementOut`), and a
-slot a child's list reads has it once `child_claim_list_digest` checks that entry's last cell
-(`SoundVX.lean`'s `pcsPadZero_of_children` derives the declared slots' from the children's). -/
+a slot is read as its first `40` (`pcsAt`), so the two agree only on a zero padding lane. A run
+of `main` has it (`Holders.lean`'s `pcsPadZero`): a slot a raw check wrote holds a statement's
+cells (`Pcs.PcsStatementOut`), and `child_claim_list_digest` checks the last cell of each entry a
+child's list reads. -/
 def PcsPadZero (rd : Reader) (σ : Val) : Prop :=
   ∀ s, (s < gLog (σ (.n (val% «main» "meta[6]"))) ∨ ∃ c < nKids σ, s ∈ kidPcsSlots rd σ c) →
     PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s

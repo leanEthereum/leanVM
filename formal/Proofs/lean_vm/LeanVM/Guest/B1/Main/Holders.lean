@@ -151,6 +151,16 @@ theorem pcs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold pcsCells
       keccak256 (cellsBytes cells) :=
   pcs_digest h hpad
 
+/-- **The slots of a child's leanPCS list have zero padding lanes**: the list's cells do
+(`KidList.pad`), and the slots hold them. -/
+theorem KidList.padAt {table region base limit d0 d1 : E} {n : ℕ} {mono : Bool} {o : ℕ → ℕ}
+    {cells : List E} (h : KidList pcsCells rd table region base limit n mono o cells d0 d1) :
+    ∀ j < n, PcsPadAt rd table (o j) := by
+  intro j hj
+  unfold PcsPadAt
+  rw [cellAt_eq_memAt, memAt_of_load ((h.entry j hj).2.2 2 (by decide))]
+  exact h.pad.limb1 j hj
+
 /-! ## DA digests -/
 
 /-- Two zero cells decode to the zero digest. -/
@@ -344,9 +354,9 @@ The chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_e
 raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
 A slot of the third region has its writer, a raw statement or an entry of a child's list
 (`pcs_writer`, `pcs_covered`). A list's hash absorbs a slot's `48` bytes, so the digests are the
-decoded statements' on zero padding lanes (`PcsPadZero`, a hypothesis of `own_digest` and
-`kid_digest`): a slot a raw check wrote has one, and the declared slots' follow from the
-children's lists' (`pcsPadZero_of_kids`).
+decoded statements' on zero padding lanes (`PcsPadZero`, which `own_digest` and `kid_digest`
+take): a slot of a child's list has one by `child_claim_list_digest`'s check, a slot a raw check
+wrote has one, and every declared slot is one or the other (`pcsPadZero`).
 
 `da_rel`: the DA digest at the slot `da_pick` is, with the direct DA check, the
 node's own slot, the digest of the claim `da_verify` returns (`CalleesWC.da` opens it); without it,
@@ -937,12 +947,20 @@ theorem pcs_held (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
     PcsStatementsHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
   ⟨pcs_raw_verify MF hW cw, pcs_covered MF hK hW⟩
 
-/-- **The declared leanPCS slots' padding lanes are zero when the children's lists' are**: a
-declared slot's writer (`pcs_writer`) is a raw statement's check, which wrote the statement's
-cells there (`Pcs.PcsStatementOut`, `pcsStatementCells_pad`), or an entry of a child's list. -/
-theorem pcsPadZero_of_kids (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
-    (hkids : ∀ c < nKids σ, ∀ s ∈ kidPcsSlots rd σ c,
-      PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s) : PcsPadZero rd σ := by
+/-- **The leanPCS entries the lists hash have zero padding lanes** (`PcsPadZero`). A slot of a
+child's list has one by `child_claim_list_digest`'s check of each entry's last cell
+(`KidList.padAt`). A declared slot's writer (`pcs_writer`) is a raw statement's check, which wrote
+the statement's cells there (`Pcs.PcsStatementOut`, `pcsStatementCells_pad`), or an entry of a
+child's list. -/
+theorem pcsPadZero (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    PcsPadZero rd σ := by
+  have hkids : ∀ c < nKids σ, ∀ s ∈ kidPcsSlots rd σ c,
+      PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s := by
+    intro c hc s hs
+    rw [nKids_eq] at hc
+    rw [kidPcsSlots_eq MF hK hW hc] at hs
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hs
+    exact (hK c hc).plist.padAt j (List.mem_range.mp hj)
   have hcl : ∀ st : LeanPcs.Statement, (LeanVM.Guest.Prover.pcsStatementCells st).length = 3 :=
     fun st => by
       simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
