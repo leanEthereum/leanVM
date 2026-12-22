@@ -170,17 +170,28 @@ theorem main_world (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (cor
   obtain ⟨rx, rs, rp, hrx, hrs, hrp⟩ := raw_slots MF
   exact ⟨MF, Kr, rx, rs, rp, hK, writers MF hK hrx hrs hrp⟩
 
+/-- **`DaDigestHeld` by the two cases of the witness's matrix**: with a matrix, its claim's digest
+and its opening; without, zero or a child's digest. Stated for any witness, so that the kernel
+splits a variable's matrix, not a decoded one. -/
+theorem daDigestHeld_of_cases {s : NodeStatement} {w : NodeWitness}
+    (h : (∀ c m, w.daMatrix = some (c, m) →
+        s.claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge) ∧
+      (w.daMatrix = none → s.claims.daDigest = zeroDigest ∨
+        ∃ c ∈ w.children, c.statement.claims.daDigest = s.claims.daDigest)) :
+    DaDigestHeld s w := by
+  obtain ⟨hsome, hnone⟩ := h
+  unfold DaDigestHeld
+  cases hd : w.daMatrix with
+  | none => exact hnone hd
+  | some p => exact hsome p.1 p.2 hd
+
 /-- **The decoded DA digest is held** (`DaDigestHeld`, from `da_rel`). -/
 theorem da_held {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
     {wP : List E → List E → List (Bytes × Proof)}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ) :
-    DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
-  obtain ⟨hsome, hnone⟩ := da_rel MF cw
-  unfold DaDigestHeld
-  cases hd : (decWit σ rd wX wS wP wD wV wA).daMatrix with
-  | none => exact hnone hd
-  | some p => exact hsome p.1 p.2 hd
+    DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
+  daDigestHeld_of_cases (da_rel MF cw)
 
 /-- **Every decoded child is proven** (`ChildrenProven`, from `kid_sub`). -/
 theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
