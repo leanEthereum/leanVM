@@ -47,7 +47,7 @@ def rcLit (i : Nat) : NF := .atom (.lit (keccakRC.getD i 0).toNat)
 /-- Round 22 of the model in the normal form, state `j`, from the parities in `parReg` (`nfOps`
 ignores the round constant's word). -/
 def model22 (j : Nat) : Vector NF 25 :=
-  (round (nfOps (rcLit 22)) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) (keccakRC.getD 22 0)).1
+  (round (nfOps (rcLit 22)) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) (keccakRC.getD 22 0)).1
 
 /-- The model's last two rounds in the normal form, state `j`: round 23 from round 22's output's
 parities. -/
@@ -76,7 +76,7 @@ variable [Kraken.Labels] (env : Env)
 /-- The last two rounds' value: round 22 of the 4-way model from the lanes and parities, round 23
 from its output's parities. -/
 @[expose] public def roundCV : Vector (Vector UInt64 4) 25 :=
-  let r := (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env) (keccakRC.getD 22 0)).1
+  let r := (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg) (keccakRC.getD 22 0)).1
   (round avx2Ops 5 r r (parities avx2Ops r) (keccakRC.getD 23 0)).1
 
 theorem rel_rcLit (i : Nat) : Rel env (rcLit i) (keccakRC.getD i 0) := by
@@ -90,7 +90,7 @@ public theorem lanesC (j : Fin 4) {i : Nat} (hi : i < 4) :
     (loadSym outC.mem 6 (32 * j + 8 * i) 8).eval env = ((roundCV env)[i][j]).toBitVec := by
   have h1 : ∀ i (h : i < 25),
       Rel env (model22 j)[i]
-        (proj j (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env)
+        (proj j (round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg)
           (keccakRC.getD 22 0)).1)[i] := by
     intro i h
     rw [proj_getElem, round_avx2_lane]

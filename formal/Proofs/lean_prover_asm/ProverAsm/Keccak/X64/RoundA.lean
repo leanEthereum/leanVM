@@ -94,13 +94,13 @@ public theorem chainA : ∀ k < 11,
 
 theorem nfA_beq : ∀ k < 11, ∀ j < 4, ∀ i (h : i < 25),
     NF.beq (toNF (outSym (outA k) j outLoc[i]))
-      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) 0).1[i] :=
+      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
   by heavy_decide
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfA (k : Nat) (hk : k < 11) (j : Nat) (hj : j < 4) (i : Nat) (h : i < 25) :
     toNF (outSym (outA k) j outLoc[i]) =
-      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN j) 0).1[i] :=
+      (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
   NF.eq_of_beq (nfA_beq k hk j hj i h)
 
 /-- **Each output lane is the 4-way model's round** of the input lanes and parities, with the
@@ -108,8 +108,8 @@ round constant at offset `16 * k`. -/
 public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 11) {rc : UInt64}
     (hrc : env.load 1 (16 * k) 8 = rc.toBitVec) (j : Fin 4) (i : Nat) (h : i < 25) :
     (outSym (outA k) j outLoc[i]).eval env =
-      ((round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env) rc).1[i][j]).toBitVec :=
-  lanes_of_nf env hrc j (c := parN) (fun x _ => by simp [Rel, parN, parV, proj, NF.eval]) h
+      ((round avx2Ops 5 (lanesV env inLoc) (lanesV env inLoc) (parV env parReg) rc).1[i][j]).toBitVec :=
+  lanes_of_nf env hrc j (c := parN parReg) (fun x _ => by simp [Rel, parN, parV, proj, NF.eval]) h
     (nfA k hk j j.isLt i h)
 
 /-- **The machine runs the first round** from any state `startA k` describes to the state the

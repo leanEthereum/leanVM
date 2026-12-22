@@ -143,8 +143,8 @@ def outSym (S : SState) (j : Nat) : Loc → Sym
 /-- The lanes at `L` in the normal form, state `j`. -/
 def lanesN (L : Vector Loc 25) (j : Nat) : Vector NF 25 := Vector.ofFn fun i => .atom (inSym j L[i])
 
-/-- The parities in `parReg` in the normal form, state `j`. -/
-def parN (j : Nat) : Vector NF 5 := Vector.ofFn fun x => .atom (.vreg parReg[x] j)
+/-- The parities in the registers `P` in the normal form, state `j`. -/
+def parN (P : Vector RegMm 5) (j : Nat) : Vector NF 5 := Vector.ofFn fun x => .atom (.vreg P[x] j)
 
 /-- The round constant at offset `o` of the table. -/
 def rcN (o : Nat) : NF := .atom (.load 1 o 8)
@@ -157,9 +157,9 @@ variable [Kraken.Labels] (env : Env)
 def lanesV (L : Vector Loc 25) : Vector (Vector UInt64 4) 25 :=
   Vector.ofFn fun i => Vector.ofFn fun j => UInt64.ofBitVec ((inSym j L[i]).eval env)
 
-/-- The four states' parities in `parReg`. -/
-def parV : Vector (Vector UInt64 4) 5 :=
-  Vector.ofFn fun x => Vector.ofFn fun j => UInt64.ofBitVec ((Sym.vreg parReg[x] j).eval env)
+/-- The four states' parities in the registers `P`. -/
+def parV (P : Vector RegMm 5) : Vector (Vector UInt64 4) 5 :=
+  Vector.ofFn fun x => Vector.ofFn fun j => UInt64.ofBitVec ((Sym.vreg P[x] j).eval env)
 
 omit [Kraken.Labels] in
 theorem round_nfOps_rc (r : NF) (a out : Vector NF 25) (c : Vector NF 5) (rc : UInt64) :
