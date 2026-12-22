@@ -60,6 +60,7 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmTranscriptX64Tier",
 ]
 
 [leanOptions]
