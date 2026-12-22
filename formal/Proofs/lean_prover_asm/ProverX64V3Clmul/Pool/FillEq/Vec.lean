@@ -44,6 +44,14 @@ theorem lane_pack2' (c : Fin 2 → BitVec 64) {j : Nat} (hj : j < 4) :
       if j = 0 then c 0 else if j = 2 then c 1 else 0#64 := by
   rw [ProverAsm.FieldE.pack2, ProverAsm.Lanes.lane_ofLanes .W256 .W64 _ _ j (by show j < 4; omega)]
 
+/-- `pack2` of a constant limb commutes with `xor`. -/
+theorem pack2_xor (u v : BitVec 64) : ProverAsm.FieldE.pack2 (fun _ ↦ u ^^^ v) =
+    ProverAsm.FieldE.pack2 (fun _ ↦ u) ^^^ ProverAsm.FieldE.pack2 (fun _ ↦ v) :=
+  ProverAsm.Lanes.eq_of_lane_eq 64 4 fun j hj ↦ by
+    simp only [← lane64_eq_lane, lane64_xor]
+    simp only [lane64_eq_lane, lane_pack2' _ hj]
+    interval_cases j <;> simp
+
 /-- Qword `j` of a word of `8 n` bytes is its `j`th 64-bit digit. -/
 theorem wordOf_qword (d : DataMem) :
     ∀ (j n : Nat) (a : BitVec 64), j < n →
@@ -180,19 +188,13 @@ theorem row_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept) : RowSpec
       fun r x v hr hv ↦ ymm_of_lanes fun j hj ↦ by
         rw [hm'.vregs r _ hr j (by show 64 * j < 512; omega), lane_pack2' _ hj]
         interval_cases j <;> simp [limbS, vlaneAt, hv, Sym.eval]
-    have hxor : ∀ (u v : BitVec 64), ProverAsm.FieldE.pack2 (fun _ ↦ u ^^^ v) =
-        ProverAsm.FieldE.pack2 (fun _ ↦ u) ^^^ ProverAsm.FieldE.pack2 (fun _ ↦ v) := fun u v ↦
-      ProverAsm.Lanes.eq_of_lane_eq 64 4 fun j hj ↦ by
-        simp only [← lane64_eq_lane, lane64_xor]
-        simp only [lane64_eq_lane, lane_pack2' _ hj]
-        interval_cases j <;> simp
     have hx : ∀ (x y : Sym) (u v : BitVec 64), x.eval env = u → y.eval env = v →
         (Sym.bin .xor .W64 x y).eval env = v ^^^ u := fun x y u v hu hv ↦ by
       simp [Sym.eval, BinOp.apply, hu, hv, BitVec.xor_comm]
     refine ⟨hl .mm1 _ _ hv1 h0, hl .mm2 _ _ hv2 h1, hl .mm3 _ _ hv3 h2,
-      (hl .mm4 _ _ hv4 (hx _ _ _ _ h1 h0)).trans (hxor _ _),
-      (hl .mm5 _ _ hv5 (hx _ _ _ _ h2 h0)).trans (hxor _ _),
-      (hl .mm6 _ _ hv6 (hx _ _ _ _ h2 h1)).trans (hxor _ _)⟩
+      (hl .mm4 _ _ hv4 (hx _ _ _ _ h1 h0)).trans (pack2_xor _ _),
+      (hl .mm5 _ _ hv5 (hx _ _ _ _ h2 h0)).trans (pack2_xor _ _),
+      (hl .mm6 _ _ hv6 (hx _ _ _ _ h2 h1)).trans (pack2_xor _ _)⟩
 
 /-! ## `b24`'s `vzeroupper` -/
 

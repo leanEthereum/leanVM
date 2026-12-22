@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.FillEq.Task
 public import ProverX64V3Clmul.Pool.FillEq.Ends
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
+public import ProverX64V3Clmul.Pool.FillEq.Group
 
 /-!
 # `fill_eq_table`'s trampoline (x86-64)
@@ -313,18 +314,20 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
 
 /-! ## The job's contract -/
 
-/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k`, its vector code as
-`VecSpecs` says, with a stack of `S ≥ 24` bytes (its three pushes), on every claim of the job its
-effect is the claim's tasks, the entries `fillByte fieldMul` (`fillEff fieldMul`). It needs no
-readiness of the claims: it holds for every `Ready`. It writes only the output and its stack, off
-the runtime's state (`OffRt`), so the runtime's state and the workers' scratches stay as they were
-(`RtStep` to `σ` and `lines`). -/
-theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k)
+/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k` in a host whose every
+step keeps the direction flag, so that its vector code meets `VecSpecs` (`const_spec`,
+`row_spec`, `group_spec`, `vz_spec`), with a stack of `S ≥ 24` bytes (its three pushes), on every
+claim of the job its effect is the claim's tasks, the entries `fillByte fieldMul`
+(`fillEff fieldMul`). It needs no readiness of the claims: it holds for every `Ready`. It writes
+only the output and its stack, off the runtime's state (`OffRt`), so the runtime's state and the
+workers' scratches stay as they were (`RtStep` to `σ` and `lines`). -/
+theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq := by
   intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+  have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
       ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩

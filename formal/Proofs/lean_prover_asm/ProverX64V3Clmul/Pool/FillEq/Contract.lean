@@ -9,8 +9,9 @@ public import ProverAsm.FieldE.Batch
 
 The scalar executor does not follow the trampoline's vector instructions: `b1`'s load of the
 constant, a row's six registers of `high[row]` (`b20`), a block's four products (`b21`) and the
-epilogue's `vzeroupper` (`b24`). Until they are proved, the trampoline's proof takes their
-behaviour as hypotheses, each a statement about the machine from a placed address:
+epilogue's `vzeroupper` (`b24`). The trampoline's proof states their behaviour as contracts, each a
+statement about the machine from a placed address, proved by the symbolic executor (`const_spec`,
+`row_spec`, `vz_spec` in `Vec.lean`, `group_spec` in `Group.lean`):
 
 - `ConstSpec k`: from `b1`'s `vmovdqa .LCPI759_0(%rip), %ymm0` with the constant (32-aligned, its
   32 bytes `G_SPILL_256`) in memory, the next directive with `G_SPILL_256` in YMM0, the general
