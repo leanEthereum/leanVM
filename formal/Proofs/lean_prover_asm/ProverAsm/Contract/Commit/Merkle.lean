@@ -221,25 +221,40 @@ calls the first time (`claim`'s `get_or_init`). -/
 def onceInitLabel : Label :=
   "_RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockINtNtCsgFX3jaOk65H_5alloc5boxed3BoxSINtNtNtCskADBYZwJmSU_4core4sync6atomic6AtomicbEEE10initializeNCINvB2_11get_or_initNCNvMs0_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2V_8Progress5claim0E0zEB2X_"
 
-/-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear; the `OnceLock`'s 24 bytes at RDI
-(the box's pointer and length, then the `Once` word at `16`), not initialized (`3`), off the stack and none of
-the runtime's; at RSI the closure's capture, the flags' count `n > 0`. -/
-def OnceInitPre (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 24 ∧
-    ProverAsm.Runtime.WordAt m.dmem (off (reg m .rdi) 16) 4 3 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
-    UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+/-- **The `OnceLock<Box<[AtomicBool]>>` at `q`** (the box's pointer and length, then the `Once` word at `16`):
+not initialized (`fp = none`, the word `3`) or holding the `n` flags at `f` (`fp = some (f, n)`, the word `0`).
+`BuilderAt`'s last clause, at the builder's `288`. -/
+def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : Prop :=
+  match fp with
+  | none => ProverAsm.Runtime.WordAt d (off q 16) 4 3
+  | some (f, n) => ProverAsm.Runtime.WordAt d (off q 16) 4 0 ∧ UsizeAt d q f.toNat ∧ UsizeAt d (off q 8) n ∧
+      Mapped d f n
 
-/-- `initialize`'s return: the `OnceLock` initialized (the `Once` word `0`) with `n` flags, all clear, in a
-fresh heap block; memory changed only in the `OnceLock`, the runtime's memory and the stack. -/
-def OnceInitPost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' f, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
-    ProverAsm.Runtime.WordAt m'.dmem (off (reg m .rdi) 16) 4 0 ∧ UsizeAt m'.dmem (reg m .rdi) f.toNat ∧
-    UsizeAt m'.dmem (off (reg m .rdi) 8) n ∧ Mapped m'.dmem f n ∧
-    (∀ g < n, m'.dmem.get? (off f g) = some 0) ∧ Fresh S σ σ' m m' f n
+/-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
+`OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`), off the stack and none of the runtime's; at RSI the
+closure's capture, the flags' count `n > 0`. The word is `3` or `0`, never `1` (running): the sequential view of
+std's `Once::call` (`OnceCallSpec` on lane B's runtime), whose calls on one `Once` linearize, so a claim racing
+another thread's finds the flags initialized by it. -/
+def OnceInitPre (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    OnceLockAt m.dmem (reg m .rdi) fp ∧ Regions σ m S [(reg m .rdi, 24)] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
 
-/-- **`initialize`'s contract** (`calloc` of the flags, the `Once` completed). A hypothesis of `absorb`'s proof. -/
+/-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
+flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
+runtime's memory and the stack. -/
+def OnceInitPost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+    (m m' : MachineData) : Prop :=
+  ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+    OnceLockAt m'.dmem (reg m .rdi) (some fp') ∧
+    (fp = none → fp'.2 = n ∧ (∀ g < n, m'.dmem.get? (off fp'.1 g) = some 0) ∧ Fresh S σ σ' m m' fp'.1 n) ∧
+    ∀ f, fp = some f → fp' = f
+
+/-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
+completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, to be derived from `OnceCallSpec` and
+the closure's contract. -/
 def OnceInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ n, SpecOrStop (Kraken.label! onceInitLabel) (OnceInitPre rt S σ n) (OnceInitPost rt S σ n)
+  ∀ σ n fp, SpecOrStop (Kraken.label! onceInitLabel) (OnceInitPre rt S σ n fp) (OnceInitPost rt S σ n fp)
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
 
