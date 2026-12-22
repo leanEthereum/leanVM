@@ -1,0 +1,123 @@
+module
+
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitPub
+
+/-!
+# The dispatch kit's walks: leaves by a check (x86-64)
+
+A site's walks through the pool's path fork on tests whose outcome the pool's state fixes (the
+lock free, no panic, no payload, …). The kit does not fix the order or the number of a walk's
+leaves: a walk passes `leavesOk good bad` when each of its leaves is at a cut and either passes
+the check `good` or carries a condition of the list `bad`. Under an environment where each
+condition of `bad` has the other outcome, every reached leaf passes `good` (`leaf_good`).
+
+The conditions are the ones the three dispatches' code tests, in the walks' regions: the lock's
+(`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`), the join's
+`CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `1`
+the `Pool`, `2` `GLOBAL_PANIC_COUNT`).
+-/
+
+namespace ProverX64V3Clmul.KeccakGkr.Prove
+
+open NativeRustcX64 NativeRustcX64.Sym
+
+@[expose] public section
+
+/-- The leaf is at a cut. -/
+def stopIsAt : Stop → Bool
+  | .at _ => true
+  | _ => false
+
+/-- **A walk's leaves, checked**: each at a cut, and passing `good` or carrying a condition of
+`bad`. -/
+def leavesOk (good : Leaf → Bool) (bad : List (SBool × Bool)) (lv : List Leaf) : Bool :=
+  lv.all fun lf ↦ stopIsAt lf.stop && (good lf || bad.any fun c ↦ decide (c ∈ lf.conds))
+
+/-- The workers' bytes, `24 T` (`T` the `Pool`'s workers' count at region `3`'s `584`). -/
+def wBytes : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3)) (.lit 2))
+
+/-- `POOL` not initialized (region `1`, its `Once` word at `8`). -/
+def cOnce : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 8 4)) (.lit 0)).not
+
+/-- The dispatch lock's `cmpxchg` succeeded (region `3` the `Pool`). -/
+def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 3 536 4)
+
+/-- A panic in progress (region `2` `GLOBAL_PANIC_COUNT`). -/
+def cGpc : SBool :=
+  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1))
+    (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0)).not
+
+/-- A lock poisoned: the byte at region `r`'s `o`. -/
+def cPoison (r o : Nat) : SBool :=
+  (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load r o 1))
+    (.un (.zext .W8) .W32 (.load r o 1))) (.lit 0)).not
+
+/-- No worker. -/
+def cLen0 : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 3 584 8) (.load 3 584 8)) (.lit 0)
+
+/-- More than one worker. -/
+def c24 : SBool := (SBool.cmp .eq .W64 wBytes (.lit 24)).not
+
+/-- The lock's slow paths: `POOL` not initialized, a panic, the lock poisoned, no worker, one
+worker, the lock taken. -/
+def lockBad : List (SBool × Bool) :=
+  [(cOnce, true), (cGpc, true), (cPoison 3 540, true), (cLen0, true), (c24, false), (cLock, false)]
+
+/-- `entry`'s `cmpxchg` succeeded: `entry` is still RAX (region `0` the `Pool`). -/
+def cCas : SBool := .cmp .eq .W64 (.reg .rax) (.load 0 256 8)
+
+/-- `exited` is the joined count: `entry` without `CLOSED` (RDX). -/
+def cExitJ : SBool := .cmp .eq .W64 (.load 0 384 8)
+  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.bin .or .W64 (.reg .rax) (.reg .rdx)) (.lit 63)))
+
+/-- The `CLOSED` loop's other ways: a failed `cmpxchg`, `exited` short of the joined count. -/
+def closeBad : List (SBool × Bool) := [(cCas, false), (cExitJ, false)]
+
+/-- The panic lock taken (region `1` the `Pool`). -/
+def cPl : SBool := .cmp .eq .W32 (.lit 0) (.load 1 544 4)
+
+/-- The dispatch lock contended. -/
+def cL2 : SBool := .cmp .eq .W32 (.load 1 536 4) (.lit 2)
+
+/-- No payload. -/
+def cNp : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 552 8) (.load 1 552 8)) (.lit 0)
+
+/-- The locks' release's slow paths: a panic, the panic lock poisoned or taken, the dispatch lock
+contended, a payload. -/
+def unlockBad : List (SBool × Bool) :=
+  [(cGpc, true), (cPoison 1 548, true), (cPl, false), (cL2, true), (cNp, false)]
+
+end
+
+public section
+
+variable [Host] {env : Env} {k : Nat}
+
+theorem retOk_of_stopIsAt {s : Stop} (h : stopIsAt s = true) : s.RetOk env k := by
+  cases s <;> trivial
+
+/-- Every leaf of a checked walk is at a cut. -/
+theorem leavesOk_retOk {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv : List Leaf}
+    (h : leavesOk good bad lv = true) : ∀ lf ∈ lv, lf.stop.RetOk env k := fun lf hlf ↦ by
+  have := List.all_eq_true.mp h lf hlf
+  simp only [Bool.and_eq_true] at this
+  exact retOk_of_stopIsAt this.1
+
+omit [Host] in
+/-- **A reached leaf passes `good`** when no condition of `bad` holds. -/
+theorem leaf_good [Kraken.Labels] {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv : List Leaf}
+    (h : leavesOk good bad lv = true) (hbad : ∀ c ∈ bad, c.1.eval env = !c.2) {lf : Leaf}
+    (hlf : lf ∈ lv) (hc : CondsOk env lf.conds) : good lf = true := by
+  have := List.all_eq_true.mp h lf hlf
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq] at this
+  rcases this.2 with hg | ⟨c, hc', hin⟩
+  · exact hg
+  · have h1 := mem_of_allOf hc hin
+    rw [hbad c hc'] at h1
+    cases hb : c.2 <;> rw [hb] at h1 <;> cases h1
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.Prove
