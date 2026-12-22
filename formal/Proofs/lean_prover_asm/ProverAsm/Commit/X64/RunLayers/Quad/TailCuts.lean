@@ -240,11 +240,13 @@ def minR : Sym := .ite (.cmp .ult .W64 rS (.lit 4)) rS (.lit 4)
 def r4S : Sym := .ite (.not (.cmp .ult .W64 (.var 56) a4)) (.bin .sub .W64 (.var 56) a4) (.lit 0)
 def minR4 : Sym := .ite (.cmp .ult .W64 r4S (.lit 4)) r4S (.lit 4)
 
-/-- **The edges from the tail's head**: its ghosts. -/
+/-- **The edges from the tail's head**: its ghosts, and the stores' `r` and `min(r, 4)` (`113`,
+`114`), which no cut before the stores holds. -/
 def σ229 : List (Nat × Sym) :=
   [(75, rS), (76, .bin .shl .W32 minR (.lit 3)), (77, r4S),
     (78, .un .trunc .W32 (.bin .mul .W64 minR4 (.lit 8))),
-    (79, .bin .add .W64 (.lit 4) (.bin .add .W64 (.var 58) minR4)), (112, .bin .add .W64 minR (.var 58))]
+    (79, .bin .add .W64 (.lit 4) (.bin .add .W64 (.var 58) minR4)), (112, .bin .add .W64 minR (.var 58)),
+    (113, rS), (114, minR)]
 
 /-- **Into the first whole load**: also the rows' first halves at lane `c`. -/
 def σ269 (s : Bool) : List (Nat × Sym) :=
@@ -301,7 +303,8 @@ def σ3 (mul : Bool) : List (Nat × Sym) :=
       (tg 4 3 0 t, if mul then mkBin .xor .W64 (top 0) (tgS 2 3 0 t) else mkBin .xor .W64 (tgS 2 3 0 t) (tgS 1 2 0 t)),
       (tg 4 3 1 t, if mul then mkBin .xor .W64 (top 1) (tgS 2 3 1 t) else mkBin .xor .W64 (tgS 2 3 1 t) (tgS 1 2 1 t))]
 
-/-- **Into the stores**: `r` and `min(r, 4)` as the code computes them, in R12 and RBX. -/
+/-- **Into the stores**: `r` and `min(r, 4)` as the code computes them, in R12 and RBX (the same
+values as `σ229`'s). -/
 def rS' : Sym := .ite (.not (.cmp .ult .W64 (.var 56) (.var 58))) rS (.lit 0)
 def σS : List (Nat × Sym) := [(113, rS'), (114, .ite (.cmp .ult .W64 rS' (.lit 4)) rS' (.lit 4))]
 

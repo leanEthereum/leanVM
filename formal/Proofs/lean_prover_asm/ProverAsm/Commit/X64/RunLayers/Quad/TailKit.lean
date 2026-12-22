@@ -68,6 +68,69 @@ theorem mem_or_not {r : Nat} (hr : r < 8) (R : List Nat) :
   · exact .inl h
   · exact .inr (List.mem_filter.mpr ⟨List.mem_range.mpr hr, by simpa using h⟩)
 
+/-- **A reached leaf's count**: in `R`, when its tests refute every other count below `8`. -/
+theorem live_of [Kraken.Labels] {E : Env} {s : Bool} {R : List Nat} {r c : Nat}
+    {cs : List (SBool × Bool)} {A : Bool → Nat → Nat → Option Aff}
+    (hd : ((List.range 8).filter (fun x => !R.contains x)).all
+      (fun r => Refutes (A s r) (nzOf s) cs) = true) (hr : r < 8)
+    (hv : Reads (A s r) c E.vars) (hnz : s = true → E.vars 46 ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64)
+    (hcs : CondsOk E cs) : r ∈ R :=
+  (mem_or_not hr R).resolve_right fun h => unreached hd h hv hnz hc hcs
+
+/-- **A word's value from its reading.** -/
+theorem aff_eval [Kraken.Labels] {E : Env} {A : Nat → Option Aff} {nz : List Nat} {c : Nat}
+    (hv : Reads A c E.vars) (hnz : ∀ j ∈ nz, E.vars j ≠ 0) (hc : c + 2 ^ 32 ≤ 2 ^ 64) {s : Sym}
+    {x : Aff} (h : affS A nz s = some x) : s.eval E = BitVec.ofNat 64 (x.val c) :=
+  (affS_sound (fun j y hy => hv j y hy) hnz hc s x h).2
+
+/-- The ghosts known nonzero are. -/
+theorem nzOf_ok [Kraken.Labels] {E : Env} {s : Bool} (hnz : s = true → E.vars 46 ≠ 0) :
+    ∀ j ∈ nzOf s, E.vars j ≠ 0 := fun j hj => by
+  cases s with
+  | false => simp [nzOf] at hj
+  | true =>
+    simp only [nzOf, ↓reduceIte, List.mem_singleton] at hj
+    subst hj
+    exact hnz rfl
+
+/-- **The readings `A'` after an edge `σ`** from the readings `A`: each ghost of `D` that `A'` reads,
+`σ`'s word for it read so. -/
+def readsOk (A A' : Nat → Option Aff) (nz : List Nat) (σ : List (Nat × Sym)) (D : List Nat) : Bool :=
+  D.all fun j => match A' j with
+    | none => true
+    | some x => affS A nz (sv σ j) == some x
+
+theorem reads_gOf [Kraken.Labels] {E : Env} {A A' : Nat → Option Aff} {nz : List Nat} {c : Nat}
+    {σ : List (Nat × Sym)} {D : List Nat} (hD : ∀ j x, A' j = some x → j ∈ D)
+    (hchk : readsOk A A' nz σ D = true) (hv : Reads A c E.vars) (hnz : ∀ j ∈ nz, E.vars j ≠ 0)
+    (hc : c + 2 ^ 32 ≤ 2 ^ 64) : Reads A' c (gOf σ E) := by
+  intro j x hx
+  have := List.all_eq_true.mp hchk j (hD j x hx)
+  rw [hx] at this
+  exact affS_sound (fun j y hy => hv j y hy) hnz hc (sv σ j) x (beq_iff_eq.mp this)
+
+/-- The ghosts the tail reads. -/
+def tD : List Nat := [46, 56, 58, 75, 76, 77, 78, 79, 112, 113, 114]
+
+theorem tB_dom {s : Bool} {r j : Nat} {x : Aff} (h : tB s r j = some x) : j ∈ tD := by
+  unfold tB at h
+  split at h <;> first | (simp [tD]; done) | cases h
+
+theorem tA_dom {s : Bool} {r j : Nat} {x : Aff} (h : tA s r j = some x) : j ∈ tD := by
+  unfold tA at h
+  split at h <;> first | (simp [tD]; done) | exact tB_dom h
+
+/-- **The readings kept** by an edge that sets none of the ghosts they read. -/
+theorem reads_keep [Kraken.Labels] {E : Env} {A : Nat → Option Aff} {c : Nat} {σ : List (Nat × Sym)}
+    (hD : ∀ j x, A j = some x → j ∈ tD) (hk : σ.all (fun q => !tD.contains q.1) = true)
+    (hv : Reads A c E.vars) : Reads A c (gOf σ E) := by
+  intro j x hx
+  rw [gOf_not_mem fun q hq h => by
+    have := List.all_eq_true.mp hk q hq
+    rw [h] at this
+    simp [hD j x hx] at this]
+  exact hv j x hx
+
 end
 
 end ProverAsm.Commit.X64.RunLayers.Quad
