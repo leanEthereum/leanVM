@@ -1,5 +1,6 @@
 import ProverAsm.Model.Ntt.Drivers.Rebuild
 import ProverAsm.Model.Ntt.Check
+import ProverAsm.Model.Ntt.HatFast
 
 /-!
 # The NTT drivers on concrete inputs
@@ -21,8 +22,7 @@ check compares the layers' codewords on `2^6` rows with `ntt` itself:
 
 Each check takes the codewords as an argument, so that they are computed once, on the copies of the
 specification (`ProverAsm.Fast`), of the NTT model (`ProverAsm.Model.Ntt.Check`) and of the drivers,
-compiled with the fields' fast forms. The `2^12` rows' codewords are not compared with `ntt`: its
-twiddles evaluate `hatTable` again at every `hatAt`.
+compiled with the fields' fast forms. The `2^12` rows' codewords are not compared with `ntt`.
 -/
 
 fast_copy_modules_complete ProverAsm.Model.Ntt.Drivers
@@ -58,7 +58,7 @@ def codeOf (t : AdditiveNtt) (logD R : Nat) (m : Array K) : Array K :=
 def codes6 (t : AdditiveNtt) : List (Array K) := (List.range 3).map fun l ↦ codeOf t 6 2 (lane l)
 
 /-- The same codewords from the specification's `ntt`: the only check of the layers against it. -/
-def codes6Spec : List (Array K) := (List.range 3).map fun l ↦ ntt (nttTwiddles 6 4) 4 2 (lane l)
+def codes6Spec : List (Array K) := (List.range 3).map fun l ↦ ntt (nttTwiddlesFast 6 4) 4 2 (lane l)
 
 def colList (N : Nat) (f : Buf) (l : Nat) : List K := (List.range (2 ^ N)).map fun p ↦ f p l
 
