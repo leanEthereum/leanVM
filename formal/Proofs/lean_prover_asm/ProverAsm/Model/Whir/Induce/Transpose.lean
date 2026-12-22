@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Model.Whir.Induce.Dense
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 
 /-!
 # The transposed NTT, step by step
@@ -150,6 +152,157 @@ def termT (s p : Nat) (qw : Nat × E) : E :=
 
 /-- The values after the steps below `s`, at position `p`. -/
 def partialT (L : List (Nat × E)) (s p : Nat) : E := (L.map (termT s p)).sum
+
+theorem ofK_add' (a b : K) : ofK (a + b) = ofK a + ofK b := by
+  simp only [← algebraMap_apply_eq_ofK, map_add]
+
+theorem ofK_one' : ofK 1 = 1 := by
+  simp only [← algebraMap_apply_eq_ofK, map_one]
+
+theorem novelK_succ (s u q : Nat) :
+    novelK (s + 1) u q = novelK s u q * if u.testBit s then hatAt s q else 1 := by
+  rw [novelK, prod_range_succ, novelK]
+
+theorem novelK_low (s u q : Nat) (hu : u < 2 ^ s) : novelK (s + 1) u q = novelK s u q := by
+  rw [novelK_succ, Nat.testBit_lt_two_pow hu]; simp
+
+theorem novelK_high (s u q : Nat) (hu : u < 2 ^ s) :
+    novelK (s + 1) (2 ^ s + u) q = novelK s u q * hatAt s q := by
+  have hsplit : 2 ^ s + u = 2 ^ s * 1 + u := by rw [Nat.mul_one]
+  have hb : ∀ c < s, (2 ^ s + u).testBit c = u.testBit c := fun c hc ↦ by
+    rw [hsplit, Nat.testBit_two_pow_mul_add _ hu, ite_of_pos hc]
+  have htop : (2 ^ s + u).testBit s = true := by
+    rw [hsplit, Nat.testBit_two_pow_mul_add _ hu, ite_of_neg (by omega), Nat.sub_self]
+    rfl
+  rw [novelK_succ, htop, ite_of_pos rfl, novelK, novelK]
+  congr 1
+  exact prod_congr rfl fun c hc ↦ by rw [hb c (mem_range.mp hc)]
+
+theorem sum_map_mul_left' {α : Type} (l : List α) (f : α → E) (c : E) :
+    (l.map fun x ↦ c * f x).sum = c * (l.map f).sum := by
+  induction l with
+  | nil => simp
+  | cons x l ih => simp [ih, mul_add]
+
+theorem div_mod_two_pow (a v s : Nat) (hv : v < 2 ^ s) :
+    (a * 2 ^ s + v) >>> s = a ∧ (a * 2 ^ s + v) % 2 ^ s = v := by
+  rw [Nat.shiftRight_eq_div_pow]
+  constructor
+  · rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.two_pow_pos s), Nat.div_eq_of_lt hv, Nat.zero_add]
+  · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hv]
+
+/-- **A step keeps the form, termwise**: in block `B` of `2^(s+1)` positions, top `u < 2^s` and
+bottom `2^s + u`, with the block's twiddle `t = Ŵ_s(x_{B·2^(s+1)})`. -/
+theorem termT_step (s B u : Nat) (hs : s < 64) (hu : u < 2 ^ s) (qw : Nat × E) :
+    termT (s + 1) (B * 2 ^ (s + 1) + u) qw =
+        termT s (B * 2 ^ (s + 1) + u) qw + termT s (B * 2 ^ (s + 1) + 2 ^ s + u) qw ∧
+      termT (s + 1) (B * 2 ^ (s + 1) + 2 ^ s + u) qw =
+        ofK (hatAt s (B * 2 ^ (s + 1))) *
+            (termT s (B * 2 ^ (s + 1) + u) qw + termT s (B * 2 ^ (s + 1) + 2 ^ s + u) qw) +
+          termT s (B * 2 ^ (s + 1) + 2 ^ s + u) qw := by
+  obtain ⟨q, w⟩ := qw
+  have hP : 2 ^ (s + 1) = 2 * 2 ^ s := by rw [pow_succ]; ring
+  have hu1 : u < 2 ^ (s + 1) := by omega
+  have hu2 : 2 ^ s + u < 2 ^ (s + 1) := by omega
+  have e0 := div_mod_two_pow B u (s + 1) hu1
+  have e1 := div_mod_two_pow B (2 ^ s + u) (s + 1) hu2
+  have f0 := div_mod_two_pow (2 * B) u s hu
+  have f1 := div_mod_two_pow (2 * B + 1) u s hu
+  rw [show (2 * B) * 2 ^ s + u = B * 2 ^ (s + 1) + u by rw [hP]; ring] at f0
+  rw [show (2 * B + 1) * 2 ^ s + u = B * 2 ^ (s + 1) + 2 ^ s + u by rw [hP]; ring] at f1
+  rw [show B * 2 ^ (s + 1) + 2 ^ s + u = B * 2 ^ (s + 1) + (2 ^ s + u) by ring] at f1 ⊢
+  -- `q` as `Q·2^s + v`.
+  obtain ⟨Q, v, hv, rfl⟩ : ∃ Q v, v < 2 ^ s ∧ q = Q * 2 ^ s + v :=
+    ⟨q / 2 ^ s, q % 2 ^ s, Nat.mod_lt _ (Nat.two_pow_pos s), (Nat.div_add_mod' q _).symm⟩
+  have hq0 := (div_mod_two_pow Q v s hv).1
+  have hq1 : (Q * 2 ^ s + v) >>> (s + 1) = Q / 2 := by
+    rw [Nat.shiftRight_add, hq0, Nat.shiftRight_one]
+  simp only [termT, e0.1, e0.2, e1.1, e1.2, f0.1, f0.2, f1.1, f1.2, hq0, hq1, novelK_low s u _ hu,
+    novelK_high s u _ hu]
+  by_cases hB : Q / 2 = B
+  · -- `q` in the block: `Ŵ_s(x_q)` is `t` or `t + 1`.
+    have hhat : hatAt s (Q * 2 ^ s + v) = hatAt s (B * 2 ^ (s + 1)) + if Q % 2 = 0 then 0 else 1 := by
+      have hr : (Q % 2) * 2 ^ s + v < 2 ^ (s + 1) := by
+        have := Nat.mod_lt Q (show 0 < 2 by decide)
+        rw [hP]
+        have : Q % 2 * 2 ^ s ≤ 1 * 2 ^ s := Nat.mul_le_mul_right _ (by omega)
+        omega
+      have hqB : Q * 2 ^ s + v = B * 2 ^ (s + 1) + ((Q % 2) * 2 ^ s + v) := by
+        rw [← hB, hP]
+        conv_lhs => rw [← Nat.div_add_mod Q 2]
+        ring
+      rw [hqB, hatAt_block_pos s B _ hs hr]
+      congr 1
+      rcases Nat.mod_two_eq_zero_or_one Q with h2 | h2
+      · rw [ite_of_pos (by rw [h2]; simpa using hv), ite_of_pos h2]
+      · rw [ite_of_neg (by rw [h2]; omega), ite_of_neg (by omega)]
+    rw [ite_of_pos hB, ite_of_pos hB, hhat]
+    rcases Nat.mod_two_eq_zero_or_one Q with h2 | h2
+    · rw [ite_of_pos (show Q = 2 * B by omega), ite_of_neg (show ¬ Q = 2 * B + 1 by omega),
+        ite_of_pos h2]
+      refine ⟨by ring, ?_⟩
+      rw [ofK_mul', ofK_add', ofK_zero']; ring
+    · rw [ite_of_neg (show ¬ Q = 2 * B by omega), ite_of_pos (show Q = 2 * B + 1 by omega),
+        ite_of_neg (by omega)]
+      refine ⟨by ring, ?_⟩
+      rw [ofK_mul', ofK_add', ofK_one']; ring
+  · rw [ite_of_neg hB, ite_of_neg hB, ite_of_neg (show ¬ Q = 2 * B by omega),
+      ite_of_neg (show ¬ Q = 2 * B + 1 by omega)]
+    exact ⟨by ring, by ring⟩
+
+/-- **A step keeps the form**: the top half of block `B` the sum of the halves, the bottom half
+the twiddle times the sum plus the bottom. -/
+theorem partialT_step (L : List (Nat × E)) (s B u : Nat) (hs : s < 64) (hu : u < 2 ^ s) :
+    partialT L (s + 1) (B * 2 ^ (s + 1) + u) =
+        partialT L s (B * 2 ^ (s + 1) + u) + partialT L s (B * 2 ^ (s + 1) + 2 ^ s + u) ∧
+      partialT L (s + 1) (B * 2 ^ (s + 1) + 2 ^ s + u) =
+        ofK (hatAt s (B * 2 ^ (s + 1))) *
+            (partialT L s (B * 2 ^ (s + 1) + u) + partialT L s (B * 2 ^ (s + 1) + 2 ^ s + u)) +
+          partialT L s (B * 2 ^ (s + 1) + 2 ^ s + u) := by
+  simp only [partialT]
+  constructor
+  · rw [← List.sum_map_add]
+    exact congrArg List.sum (List.map_congr_left fun qw _ ↦ (termT_step s B u hs hu qw).1)
+  · rw [← List.sum_map_add, ← sum_map_mul_left', ← List.sum_map_add]
+    exact congrArg List.sum (List.map_congr_left fun qw _ ↦ (termT_step s B u hs hu qw).2)
+
+/-- A block of `2^s` positions without a nonzero holds zero. -/
+theorem partialT_eq_zero (L : List (Nat × E)) (s p : Nat) (h : ∀ qw ∈ L, qw.1 >>> s ≠ p >>> s) :
+    partialT L s p = 0 := by
+  rw [partialT, List.sum_eq_zero]
+  intro x hx
+  obtain ⟨qw, hqw, rfl⟩ := List.mem_map.mp hx
+  rw [termT, ite_of_neg (h qw hqw)]
+
+/-- Before the steps: the values at their positions. -/
+theorem termT_zero (p : Nat) (qw : Nat × E) : termT 0 p qw = if qw.1 = p then qw.2 else 0 := by
+  simp [termT, novelK, ofK_one']
+
+theorem partialT_cons (qw : Nat × E) (L : List (Nat × E)) (s p : Nat) :
+    partialT (qw :: L) s p = termT s p qw + partialT L s p := by
+  simp [partialT]
+
+/-- **The replicas summed**: step `κ`'s values at `u` in the `2^R` replicas add up to
+`Σ w·X_u(x_q)`, for nonzeros inside the domain of `2^(κ+R)` positions. -/
+theorem sum_partialT (L : List (Nat × E)) (κ R u : Nat) (hu : u < 2 ^ κ)
+    (hL : ∀ qw ∈ L, qw.1 < 2 ^ (κ + R)) :
+    ∑ r ∈ range (2 ^ R), partialT L κ (r * 2 ^ κ + u) =
+      (L.map fun qw ↦ qw.2 * ofK (novelK κ u qw.1)).sum := by
+  induction L with
+  | nil => simp [partialT]
+  | cons qw L ih =>
+    simp only [partialT_cons, sum_add_distrib, List.map_cons, List.sum_cons]
+    rw [ih fun x hx ↦ hL x (List.mem_cons_of_mem _ hx)]
+    congr 1
+    have hq : qw.1 >>> κ < 2 ^ R := by
+      rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos κ), ← pow_add,
+        Nat.add_comm R]
+      exact hL qw (List.mem_cons_self ..)
+    have ht : ∀ r, termT κ (r * 2 ^ κ + u) qw =
+        if qw.1 >>> κ = r then qw.2 * ofK (novelK κ u qw.1) else 0 := fun r ↦ by
+      rw [termT, (div_mod_two_pow r u κ hu).1, (div_mod_two_pow r u κ hu).2]
+    simp only [ht]
+    rw [sum_ite_eq, ite_of_pos (mem_range.mpr hq)]
 
 end ProverAsm.Model.Whir.Induce
 

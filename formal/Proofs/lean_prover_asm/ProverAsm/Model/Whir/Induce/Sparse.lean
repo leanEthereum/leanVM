@@ -123,21 +123,30 @@ def pass1 (ntt : AdditiveNtt) (nonzeros : List (Nat × E)) (occupied : Array Boo
 
 /-! ## The plan and pass 2 -/
 
+/-- Block `b` of `len` rows in step `j` of a replica's plan: planned, with the twiddle
+`twiddle(layer, (replica << (k - 1 - j)) + b)`, if one of its rows is live, and then all its rows
+are live. -/
+def planBlock (ntt : AdditiveNtt) (layer k replica j len : Nat) (acc : List (Nat × K) × Array Bool)
+    (b : Nat) : List (Nat × K) × Array Bool :=
+  if (acc.2.extract (b * len) ((b + 1) * len)).contains true then
+    let live := (List.range len).foldl (fun live i ↦ live.set! (b * len + i) true) acc.2
+    (acc.1 ++ [(b, ntt.twiddle layer ((replica <<< (k - 1 - j)) + b))], live)
+  else acc
+
+/-- Step `j` of a replica's plan: the blocks of `2^(j+1)` rows in order, on layer
+`log_d - log_window - 1 - j`. -/
+def planLayer (ntt : AdditiveNtt) (logD logWindow k rows replica : Nat) (live : Array Bool) (j : Nat) :
+    List (Nat × K) × Array Bool :=
+  (List.range (rows / (2 <<< j))).foldl (planBlock ntt (logD - logWindow - 1 - j) k replica j (2 <<< j))
+    ([], live)
+
 /-- The plan of replica `replica`: per step `j < k`, the blocks `b` of `2^(j+1)` rows with a live
-row, with the twiddle `twiddle(log_d - log_window - 1 - j, (replica << (k - 1 - j)) + b)`; a
-planned block's rows become live. -/
+row, with their twiddles; the live rows start as the replica's occupied windows. -/
 def replicaPlan (ntt : AdditiveNtt) (occupied : Array Bool) (logD logWindow k rows replica : Nat) :
     List (List (Nat × K)) :=
-  let live := occupied.extract (replica * rows) ((replica + 1) * rows)
   ((List.range k).foldl (fun (acc : List (List (Nat × K)) × Array Bool) j ↦
-    let len := 2 <<< j
-    let layer := logD - logWindow - 1 - j
-    let r := (List.range (rows / len)).foldl (fun (acc : List (Nat × K) × Array Bool) b ↦
-      if (acc.2.extract (b * len) ((b + 1) * len)).contains true then
-        let live := (List.range len).foldl (fun live i ↦ live.set! (b * len + i) true) acc.2
-        (acc.1 ++ [(b, ntt.twiddle layer ((replica <<< (k - 1 - j)) + b))], live)
-      else acc) ([], acc.2)
-    (acc.1 ++ [r.1], r.2)) ([], live)).1
+    let r := planLayer ntt logD logWindow k rows replica acc.2 j
+    (acc.1 ++ [r.1], r.2)) ([], occupied.extract (replica * rows) ((replica + 1) * rows))).1
 
 /-- `transpose_rows(tile, k, plan)`: step `j` butterflies each planned block `b` of
 `len = |tile| >> (k - 1 - j)` entries, its halves `len / 2` apart. -/
