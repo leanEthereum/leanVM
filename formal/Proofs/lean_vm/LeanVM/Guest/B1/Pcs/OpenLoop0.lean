@@ -286,7 +286,7 @@ theorem openLoop0Pre_calls (σ : Val) : flatCalls openLoop0Pre σ =
 
 /-- The two frames of the whole body: `pcs_level`'s, then the tail call's, entered unless its
 condition is zero. -/
-theorem openLoop0_calls (σ : Val) :
+theorem openLoop0_walkCalls (σ : Val) :
     flatCalls (openLoop0Pre ++ [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs]) σ =
       [⟨fn_idx% «pcs_level__L0_L5», [.n 10, .n 15, .n 21, .n 5], [], true⟩,
         ⟨fn_idx% «pcs_open_loop0», loop0TailArgs, [], decide (σ (.n 24) ≠ 0)⟩] := rfl
@@ -575,7 +575,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     obtain ⟨hKT, -⟩ := hK _ _ hw
     have hcalls : calls ((openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0»
         loop0TailArgs]).flatMap (flEvs σ)) = _ :=
-      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop0_calls σ)
+      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop0_walkCalls σ)
     -- the two callees' trees, by their names
     have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++ [Stmt.callIf (.n 24)
         fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ))) ks := by

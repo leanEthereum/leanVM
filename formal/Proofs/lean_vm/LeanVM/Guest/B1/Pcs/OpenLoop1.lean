@@ -86,7 +86,7 @@ theorem openLoop1Pre_calls (σ : Val) : flatCalls openLoop1Pre σ =
 
 /-- The two frames of the whole body: `pcs_glued`'s, then the tail call's, entered unless its
 condition is zero. -/
-theorem openLoop1_calls (σ : Val) :
+theorem openLoop1_walkCalls (σ : Val) :
     flatCalls (openLoop1Pre ++ [.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs]) σ =
       [⟨fn_idx% «pcs_glued», [.n 16, .n 21, .n 22, .n 23, .n 25], [], true⟩,
         ⟨fn_idx% «pcs_open_loop1», loop1TailArgs, [], decide (σ (.n 28) ≠ 0)⟩] := rfl
@@ -350,7 +350,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     obtain ⟨rfl, -⟩ := hw
     have hcalls : calls ((openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1»
         loop1TailArgs]).flatMap (flEvs σ)) = _ :=
-      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_calls σ)
+      ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_walkCalls σ)
     -- the two callees' trees, by their names
     have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop1Pre ++
         [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs]).flatMap (flEvs σ))) ks := by
