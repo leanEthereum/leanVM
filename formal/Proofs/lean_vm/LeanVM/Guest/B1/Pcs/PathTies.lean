@@ -1,0 +1,141 @@
+/-
+  LeanVM.Guest.B1.Pcs.PathTies
+
+  What `pcs_path` establishes of one walked path of a leanPCS level, by its tie, and the level's
+  walk from its paths one at a time.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Pcs.Paths
+public import LeanVM.Guest.B1.Opening.WalkPath
+
+/-!
+# A walked path of a leanPCS level, by its tie
+
+`pcs_queries` walks a level's queries one at a time. For the `j`-th it has the leaf's node, the
+position's windows and the row's fold in the path's record, then calls
+`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` at the tie `c` the prover hints.
+
+* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsAt`, `NodeAt`
+  and `RunAt`; `WalkRecs`: the records of the paths walked so far;
+* `MeaningPcsSameDigest`: `pcs_same_digest`, a node's cells and a sibling's are one digest;
+* **`MeaningPcsPath c w cd`**: at the `j`-th path, from the records of the paths before it, there
+  is a walked path of tie `c` that passes the guest's checks among them (`Walked.Ok`) and whose
+  record is the one at `rec`;
+* `partsAt_of_windows`: two positions whose windows part at bit `b` of window `i` part at level
+  `qw · i + b`; `tieLevel`: the level of a tie `d` levels below the cap's leaves;
+* **`meaningPcsQueries_of_paths`**: the level's walk from its paths one at a time.
+-/
+
+@[expose] public section
+
+namespace LeanVM.Guest.B1.Pcs
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanPcs
+
+/-! ## A walked path's record -/
+
+/-- **The record of the walked path `p` lies at `rec`**, of a level of `w` windows, its row's fold
+`fold`: the windows of its position, its fold, its leaf's node, the levels it does not hash, and
+for each window it hashes a run from its node there along its siblings of that window. -/
+def PathRecOf (rd : Reader) (w : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
+  ∃ r : PathRec, PathRecAt rd rec r ∧ r.fold = fold ∧
+    r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsAt rd r.wins p.leafIndex w ∧
+    NodeAt rd r.leaf (p.nodes.getD 0 default) ∧
+    r.runs.length * qw < p.tie.hashed (qw * w) + qw ∧ p.tie.hashed (qw * w) ≤ r.runs.length * qw ∧
+    ∀ i (hi : i < r.runs.length), RunAt rd r.runs[i] (p.nodes.getD (qw * i) default)
+      (pathWindow p.leafIndex i) ((p.siblings.drop (qw * i)).take qw)
+
+/-- The records of the paths walked so far lie in `links`, each with its row's fold. -/
+def WalkRecs (rd : Reader) (w : ℕ) (links : E) (ws : List Walked) (folds : List E) : Prop :=
+  ∀ k (hk : k < ws.length), PathRecOf rd w (pathRecPtr links k) ws[k] (folds.getD k 0)
+
+/-! ## The roles -/
+
+/-- **`pcs_same_digest(n0, n1, n2, s0, s1, s2)`**: a node's three cells (`digestOdd`) and a
+sibling's, its even cells `0`, `1` and `2`, are one digest. -/
+def MeaningPcsSameDigest : List E → List E → Prop
+  | [n0, n1, n2, s0, s1, s2], rets => rets = [] ∧
+      ∀ d d' : Digest320, [n0, n1, n2] = digestOdd d → [s0, s1, s2] = digestEven d' → d = d'
+  | _, _ => False
+
+/-- **`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`** at the tie `c`, of a level of `w`
+windows below a cap of depth `cd`. At the `j`-th path, `xi = g^j`, with the records of the `j`
+paths `ws` before it in `links`, the path's record at `rec` holding its position's windows, its
+row's fold and its leaf's node: there is a walked path at that position, of that row and of tie
+`c`, that passes the guest's checks among `ws` and itself (`Walked.Ok`), whose record is the one
+at `rec`, and under the tie at one position its fold is that of the path before. -/
+def MeaningPcsPath (c w cd : ℕ) (rd : Reader) : List E → List E → Prop
+  | [leaf, rec, prev, links, xi, tabs, cap, flags], rets => rets = [0] ∧
+      ∀ (j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E),
+        ws.length = j → xi = gen ^ j → j < ordG → rec = pathRecPtr links j →
+        prev = links * gen ^ (pcsRec * j) → WalkRecs rd w links ws folds →
+        (∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) → q < 2 ^ (qw * w + cd) →
+        SplitTabs rd tabs → NodeAt rd leaf (leafDigest row) →
+        LoadHolds rd rec recWins wins → WinsAt rd wins q w → LoadHolds rd rec recFold fold →
+        LoadHolds rd rec recLeaf leaf →
+        ∃ p : Walked, p.leafIndex = q ∧ p.leaf = row ∧ p.tie = Tie.ofCode c ∧
+          p.Ok treeHash (capLeafAt rd cap) (capLeafFlag rd flags) (qw * w) (qw * w + cd)
+            (ws ++ [p]) j ∧
+          PathRecOf rd w rec p fold ∧
+          (p.tie = .same → ∃ k, j = k + 1 ∧ fold = folds.getD k 0)
+  | _, _ => False
+
+/-! ## Positions and windows -/
+
+theorem qw_eq : qw = 6 := by decide
+
+/-- **The level of a tie**: `d` levels below the cap's leaves of a path of `w` windows is bit
+`qw - 1 - d % qw` of window `w - 1 - d / qw`. -/
+theorem tieLevel {w d : ℕ} (hd : d < qw * w) :
+    qw * (w - 1 - d / qw) + (qw - 1 - d % qw) = qw * w - 1 - d ∧ w - 1 - d / qw < w ∧
+      qw - 1 - d % qw < qw := by
+  rw [qw_eq] at hd ⊢
+  omega
+
+/-- **Two positions whose windows part at bit `b` of window `i` part at level `qw · i + b`**: the
+same windows above window `i` and the same cap leaf, the same bits of window `i` above `b`, which
+is `0` in the first and `1` in the second. -/
+theorem partsAt_of_windows {q q' w i b : ℕ} (hi : i < w) (hb : b < qw)
+    (habove : ∀ j, i < j → j < w → pathWindow q' j = pathWindow q j)
+    (hcap : q' / 2 ^ (qw * w) = q / 2 ^ (qw * w))
+    (h1 : pathWindow q' i / 2 ^ b % 2 = 1) (h0 : pathWindow q i / 2 ^ b % 2 = 0)
+    (he : pathWindow q' i / 2 ^ (b + 1) = pathWindow q i / 2 ^ (b + 1)) :
+    PartsAt (qw * i + b) q q' := by
+  have e64 : ∀ k : ℕ, (2 : ℕ) ^ (6 * k) = 64 ^ k := fun k ↦ by rw [pow_mul]; norm_num
+  have hw : ∀ x k : ℕ, pathWindow x k = x / 64 ^ k % 64 := fun x k ↦ by
+    rw [pathWindow, qw_eq, e64, show (2 : ℕ) ^ 6 = 64 from rfl]
+  simp only [hw] at habove h1 h0 he
+  rw [qw_eq] at hb hcap ⊢
+  rw [e64] at hcap
+  exact tiedAt_of_windows hi hb habove hcap h1 h0 he
+
+/-! ## The walk, a path at a time -/
+
+/-- **The level's walk from its paths one at a time**: each path passes the guest's checks among
+the paths up to it and opens a query, and a path at the position of the one before has its
+fold. -/
+theorem meaningPcsQueries_of_paths {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
+    {leaves reached eqw queries tabs : E} (hlen : ws.length = n) {slots : List ℕ}
+    (hsl : slots.length = n)
+    (hok : ∀ j (hj : j < ws.length), ws[j].Ok treeHash (capLeafAt rd leaves)
+      (capLeafFlag rd reached) (qw * w) (qw * w + cd) (ws.take (j + 1)) j)
+    (hopens : ∀ j < n, PcsPathOpens base folds n rd queries eqw j (slots.getD j 0)
+      (ws.getD j default))
+    (hsame : ∀ j, j + 1 < n → (ws.getD (j + 1) default).tie = .same →
+      ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+        foldRow (lanesOf base (ws.getD (j + 1) default).leaf) alphas =
+          foldRow (lanesOf base (ws.getD j default).leaf) alphas) :
+    MeaningPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, gen ^ n]
+      [0] :=
+  ⟨rfl, rfl, hlen, fun j p hp ↦ by
+      obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hp
+      exact (hok j hj).of_take treeHash,
+    slots, hsl, hopens, hsame⟩
+
+end LeanVM.Guest.B1.Pcs
+
+end
