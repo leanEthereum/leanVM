@@ -9,6 +9,7 @@ module
 
 public import Spec.Verifier.Parameters
 import Mathlib.Data.Nat.Notation
+public meta import Spec.Verifier.Parameters
 
 /-!
 # The structure of the WHIR parameters

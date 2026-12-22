@@ -15,6 +15,8 @@ import Mathlib.Tactic.IntervalCases
 import Common.FieldLaws
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
+public meta import LeanVM.Semantics.KeccakBytes
+public meta import Spec.Prover.Witness
 
 @[expose] public section
 

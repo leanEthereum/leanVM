@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Spec.Prover.Whir
 import LeanVM.Parameters.Whir
+public meta import LeanVM.Protocol.EndToEnd.Candidates
 
 /-!
 # Completeness of the WHIR opening

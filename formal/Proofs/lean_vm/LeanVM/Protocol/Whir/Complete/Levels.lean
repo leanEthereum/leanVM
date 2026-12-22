@@ -16,6 +16,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
 import Mathlib.Algebra.CharP.Two
+public meta import Spec.Verifier.Parameters
 
 /-!
 # The honest levels

@@ -1,6 +1,8 @@
 module
 
 public import Common.LeanDa.Scheme
+public meta import Mathlib.Data.ZMod.Defs
+public meta import Mathlib.Algebra.Field.ZMod
 
 /-!
 # The domain's bits, and the symbols as words of `E`

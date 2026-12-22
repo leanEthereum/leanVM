@@ -18,6 +18,7 @@ import Mathlib.Algebra.CharP.Two
 import LeanVM.KernelRfl
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.LinearCombination
+public meta import Spec.Verifier.Layout
 
 /-!
 # The cells of `KECCAK`
@@ -443,6 +444,7 @@ local macro "guard_bytes" : tactic => `(tactic| (
   interval_cases k <;> simp_all [byteOf_shiftLeft', byteOf_shiftRight', UInt8.xor_comm,
     UInt8.xor_left_comm', UInt8.xor_self, UInt8.xor_cancel_left]))
 
+set_option maxHeartbeats 400000 in
 /-- **Cells that form an input are its row's cells**: when `keccakInput` forms `input` from the
 cells `cells`, each cell is `rowCells` of `input`, with the fill limb `fill` the limb holding no
 lane. -/

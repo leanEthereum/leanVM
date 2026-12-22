@@ -16,6 +16,7 @@ public import Clean.Air.Verifier
 public import Clean.Utils.Tactics.CircuitProofStart
 public import LeanVM.Arithmetization.Channels
 import LeanVM.Parameters.Field
+public meta import Spec.LeanIsa
 
 @[expose] public section
 

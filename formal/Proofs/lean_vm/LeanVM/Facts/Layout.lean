@@ -13,6 +13,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Group.List.Basic
 import Mathlib.Algebra.Group.Action.Defs
 import Mathlib.Tactic.Ring
+public meta import Spec.Verifier.Layout
 
 /-!
 # The stack's layout

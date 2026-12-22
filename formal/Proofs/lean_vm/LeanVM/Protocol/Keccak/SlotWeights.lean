@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Keccak.Multilinear
 public import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
+public meta import LeanVM.Protocol.Keccak.Words
+public meta import Spec.Verifier.Layout
 
 /-!
 # The slot weights

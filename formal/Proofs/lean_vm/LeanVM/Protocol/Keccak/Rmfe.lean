@@ -19,6 +19,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Data.Nat.Bitwise
 public import Mathlib.Algebra.Polynomial.Degree.Defs
 public import Mathlib.Algebra.Polynomial.Eval.Defs
+public meta import LeanVM.Parameters.MulNBits
+public meta import Spec.Verifier.Keccak
 
 /-!
 # The embedding

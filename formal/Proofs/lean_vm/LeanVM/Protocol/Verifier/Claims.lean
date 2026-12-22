@@ -13,6 +13,7 @@ public import LeanVM.Protocol.RunWithHash
 public import LeanVM.Protocol.EndToEnd.Claims
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
+public meta import Spec.Verifier.Layout
 
 /-!
 # The claim-list form of `verify_execution`

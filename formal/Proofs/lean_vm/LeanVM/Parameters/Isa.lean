@@ -8,6 +8,8 @@
 module
 
 public import Spec.LeanIsa
+public meta import Spec.Field
+public meta import Spec.LeanIsa
 
 /-!
 # Opcodes and instance caps

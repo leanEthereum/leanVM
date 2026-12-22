@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Semantics.Lemmas
 import Mathlib.Data.Nat.Notation
+public meta import Spec.LeanIsa
 
 @[expose] public section
 
