@@ -219,7 +219,9 @@ def sortTerms : List (List Nat × E) → List (List Nat × E)
   | [] => []
   | t :: ts => insertTerm t (sortTerms ts)
 
-/-- The specification's form as the Rust holds it: its terms sorted by monomial. -/
+/-- The specification's form as the Rust holds it: its terms sorted by monomial. A specification
+form with a repeated monomial gives a form that is not `Sorted` (`insertTerm` keeps both), which
+`add_scaled`'s precondition rejects; with distinct monomials it is sorted (`ofForm_sorted`). -/
 def ofForm (f : Form) : FormRs := ⟨sortTerms f.terms⟩
 
 end FormRs
@@ -313,6 +315,42 @@ private theorem sortTerms_perm : ∀ l, (FormRs.sortTerms l).Perm l
 /-- `ofForm` permutes the terms. -/
 theorem FormRs.ofForm_perm (f : Form) : (FormRs.ofForm f).terms.Perm f.terms :=
   sortTerms_perm f.terms
+
+private theorem insertTerm_sorted (t : List Nat × E) :
+    ∀ l, TermsSorted l → (∀ u ∈ l, u.1 ≠ t.1) → TermsSorted (FormRs.insertTerm t l)
+  | [], _, _ => List.pairwise_singleton _ _
+  | u :: us, hs, hne => by
+    rw [TermsSorted, List.pairwise_cons] at hs
+    unfold FormRs.insertTerm
+    split
+    · next h =>
+      have hgt : monoCmp t.1 u.1 = .gt := by simpa using h
+      refine List.Pairwise.cons (fun x hx => ?_)
+        (insertTerm_sorted t us hs.2 fun v hv => hne v (List.mem_cons_of_mem _ hv))
+      rcases List.mem_cons.mp ((insertTerm_perm t us).subset hx) with rfl | hx
+      · rw [monoCmp_swap, hgt]; rfl
+      · exact hs.1 x hx
+    · next h =>
+      have hlt : monoCmp t.1 u.1 = .lt := by
+        have hne' : monoCmp t.1 u.1 ≠ .eq := fun he =>
+          hne u List.mem_cons_self ((monoCmp_eq_iff _ _).mp he).symm
+        revert h hne'
+        cases monoCmp t.1 u.1 <;> simp
+      refine List.Pairwise.cons (fun x hx => ?_) (List.Pairwise.cons hs.1 hs.2)
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact hlt
+      · exact monoCmp_lt_trans _ _ _ hlt (hs.1 x hx)
+
+/-- `ofForm` of a form whose monomials are distinct is sorted. -/
+theorem FormRs.ofForm_sorted {f : Form} (hf : (f.terms.map (·.1)).Nodup) : (FormRs.ofForm f).Sorted := by
+  unfold FormRs.ofForm FormRs.Sorted
+  generalize f.terms = l at hf
+  induction l with
+  | nil => exact List.Pairwise.nil
+  | cons t ts ih =>
+    rw [List.map_cons, List.nodup_cons] at hf
+    exact insertTerm_sorted t _ (ih hf.2) fun u hu he =>
+      hf.1 (List.mem_map.mpr ⟨u, (sortTerms_perm ts).subset hu, he⟩)
 
 /-- `sumE` of a permutation. -/
 private theorem sumE_perm {l l' : List E} (h : l.Perm l') : sumE l = sumE l' := by
