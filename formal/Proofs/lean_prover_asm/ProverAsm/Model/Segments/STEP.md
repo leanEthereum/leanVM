@@ -106,23 +106,34 @@ when the record gives a component two values (`Models.step`).
 
 `SegSim.lean` defines (namespace `ProverAsm.Model.Segments`):
 
-- `MergeView E own ownEnd`: what the proof takes from the merge's success: a record `record evs :
+- `MergeView E own ownEnd ownLinks`: what the proof takes from the merge's success: a record `record evs :
   Reorder.Abs` of the merge's memory after each prefix `evs` of the final events `E`, with `step`
   (an event adds its operation, `Event.op?`), `ok` (no cell given two values), `unwritten` (a cell an
   `unwritten` event saw has no value where the merge replays it), `ownEnd` (the own cells written at
-  the segment's end hold their words from the start).
+  the segment's end hold their words from the start), `ownLinks` (the own cells' links at the end
+  are connected from the start).
 - `SegCtx T`: `t` (serial memory at the segment's first iteration), `E`, `own`, `ownEnd`,
-  `view : MergeView E own ownEnd`, `shared` (the shared table).
-- `SegEsc E y`: the segment gave up, or its events are no longer a prefix of `E`.
-- `Sub s t` on records: every value and every link between touched cells of `s` is in `t`.
+  `ownLinks`, `view`, `shared` (the shared table).
+- `SegEsc ctx y`: the segment gave up, its events are no longer a prefix of `ctx.E`, or `OwnOff`
+  (an own cell written off `ownEnd`, or two own cells linked that end neither linked in
+  `ownLinks` nor written with one word).
+- `Sub s t` on records: every value of `s` is in `t`, and every link between touched cells is a
+  connection of `t` or one value of `t` at both ends.
 - `SegSim ctx u y`, between the serial memory `u : Mem T` and the segment `y : SegMem T`: own cells
   equal unless held linked (`ownEq`, `ownCount`); overlay cells written as the segment saw them
   (`overWritten`), serial count `t`'s plus the segment's accesses (`overCount`); untouched cells
-  (`freshCount`, `freshWritten`); `used`; `counts` (`overMax`); `reads`; `spec` (a statement's
+  (`freshCount`, `freshWritten`); `unwrittenZero` (a non-own cell the segment sees not written holds
+  `0`); `overMono`, `overKeys`; `used`; `counts` (`overMax`); `reads`; `spec` (a statement's
   memory `σ` with `MemRel u σ`, `Models σ s`, `Sub s (ctx.view.record events)`, the segment's links
   connected in `s`); `own`; `cleanU`, `cleanY` (`MemInv`); the tables (`tableU`, `shared`,
   `sharedInv`, `cache`).
-- `SegSimulates ctx := Simulates (SegEsc ctx.E) (SegSim ctx)` (C8).
+- `SegSimulates ctx := Simulates (SegEsc ctx) (SegSim ctx)` (C8).
+
+`Simulates` pairs each `g_pow` with the `g_note` or `g_grow` of its index before it
+(`gNotePowS`, `gGrowPowS`: every `g_pow` of the executor follows one, `allocate`'s `ensure` moved
+past its `g_pow`): the serial table holds `g^k` only after one. `Simulates.gLogBelow` asks
+`b ≤ maxIndex`; `walkStepM_sim` and `segWalk_sim` take `plan.prog.size ≤ maxIndex`.
+`LawfulSharedGPowTable.covers_lt`: a covered index is below `maxIndex`.
 
 `DispatchSoundRel names C plan M threads` now assumes the dispatch's start related to a statement's
 state, and asks a past-unwritten-read start to give a past-unwritten-read merged state
@@ -135,19 +146,19 @@ The relation may lack an invariant a lemma below needs: report it to Machine, wh
 
 Context for all: `variable {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T]
 [LawfulSharedGPowTable T] (ctx : SegCtx T)`; `Machine` is `Execute.Machine`; `u : Mem T`,
-`y y' : SegMem T`. Each is the field of `Execute.Simulates (SegEsc ctx.E) (SegSim ctx)` for its
+`y y' : SegMem T`. Each is the field of `Execute.Simulates (SegEsc ctx) (SegSim ctx)` for its
 operation (`Simulate.lean`), so C8 is their assembly.
 
 | # | Module | Lemma and statement | Rust |
 |---|---|---|---|
-| C0 | `Sim/Esc` | `segEsc_preserves (E) : Execute.Preserves (SegEsc (T := T) E)` (`abandoned` only rises, events only grow) | all |
-| C1 | `Sim/Ensure` | `sim_ensure : SegSim ctx u y → SegEsc ctx.E (Machine.ensure y c) ∨ SegSim ctx (Machine.ensure u c) (Machine.ensure y c)` | `ensure` |
-| C2 | `Sim/Observe` | `sim_written : SegSim ctx u y → SegEsc ctx.E (Machine.written y c).2 ∨ (Machine.written u c).1 = (Machine.written y c).1 ∧ SegSim ctx (Machine.written u c).2 (Machine.written y c).2`; `sim_get`, the same for `Machine.get` | `observe` (`segments.rs:572`) |
-| C3 | `Sim/Store` | `sim_put : SegSim ctx u y → Machine.put y c v = .ok y' → SegEsc ctx.E y' ∨ ∃ u', Machine.put u c v = .ok u' ∧ SegSim ctx u' y'` | `store`, `spread`, `put` |
-| C4 | `Sim/Bump` | `sim_bump : SegSim ctx u y → SegEsc ctx.E (Machine.bump y c).2 ∨ SegSim ctx (Machine.bump u c).2 (Machine.bump y c).2`; `sim_read : … ∨ (Machine.read u c).1 = (Machine.read y c).1 ∧ SegSim ctx (Machine.read u c).2.2 (Machine.read y c).2.2` | `bump`, `read` |
-| C5 | `Sim/Link` | `sim_derefCell : SegSim ctx u y → Machine.derefCell y a b = .ok y' → SegEsc ctx.E y' ∨ ∃ u', Machine.derefCell u a b = .ok u' ∧ SegSim ctx u' y'` | `link`, `deref_cell` |
-| C6 | `Sim/Row` | `sim_row : SegSim ctx u y → SegEsc ctx.E (Machine.row y t) ∨ SegSim ctx (Machine.row u t) (Machine.row y t)` | `row` |
-| C7 | `Sim/GPow` | `sim_gNote`, `sim_gGrow` (shape of C1), `sim_gPow`, `sim_gLogBelow` (shape of `sim_get`) | `g_*` |
+| C0 | `Sim/Esc` | `segEsc_preserves (ctx) : Execute.Preserves (SegEsc ctx)` (`abandoned` only rises, events only grow, `OwnOff` lasts) | all |
+| C1 | `Sim/Ensure` | `sim_ensure : SegSim ctx u y → SegEsc ctx (Machine.ensure y c) ∨ SegSim ctx (Machine.ensure u c) (Machine.ensure y c)` | `ensure` |
+| C2 | `Sim/Observe` | `sim_written : SegSim ctx u y → SegEsc ctx (Machine.written y c).2 ∨ (Machine.written u c).1 = (Machine.written y c).1 ∧ SegSim ctx (Machine.written u c).2 (Machine.written y c).2`; `sim_get`, the same for `Machine.get` | `observe` (`segments.rs:572`) |
+| C3 | `Sim/Store` | `sim_put : SegSim ctx u y → Machine.put y c v = .ok y' → SegEsc ctx y' ∨ ∃ u', Machine.put u c v = .ok u' ∧ SegSim ctx u' y'` | `store`, `spread`, `put` |
+| C4 | `Sim/Bump` | `sim_bump : SegSim ctx u y → SegEsc ctx (Machine.bump y c).2 ∨ SegSim ctx (Machine.bump u c).2 (Machine.bump y c).2`; `sim_read : … ∨ (Machine.read u c).1 = (Machine.read y c).1 ∧ SegSim ctx (Machine.read u c).2.2 (Machine.read y c).2.2` | `bump`, `read` |
+| C5 | `Sim/Link` | `sim_derefCell : SegSim ctx u y → Machine.derefCell y a b = .ok y' → SegEsc ctx y' ∨ ∃ u', Machine.derefCell u a b = .ok u' ∧ SegSim ctx u' y'` | `link`, `deref_cell` |
+| C6 | `Sim/Row` | `sim_row : SegSim ctx u y → SegEsc ctx (Machine.row y t) ∨ SegSim ctx (Machine.row u t) (Machine.row y t)` | `row` |
+| C7 | `Sim/GPow` | `sim_gNote`, `sim_gGrow` (shape of C1), `sim_gNotePow`, `sim_gGrowPow`, `sim_gLogBelow` (with `b ≤ maxIndex`) (the `Simulates` fields) | `g_*` |
 | C8 | `Sim/Assemble` | `segSimulates : SegSimulates ctx` (with `abandoned` by `rfl` on `Mem`) | all |
 
 Notes per lemma:

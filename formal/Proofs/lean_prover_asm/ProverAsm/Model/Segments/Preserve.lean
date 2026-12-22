@@ -145,6 +145,10 @@ theorem gGrowS (k : Nat) : PresS P (gGrowS k : MachineM M Unit) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.gGrow m k hm
 theorem gPowS (k : Nat) : PresS P (gPowS k : MachineM M K) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.gPow m k hm
+theorem gNotePowS (k : Nat) : PresS P (gNotePowS k : MachineM M K) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gPow _ k (hP.gNote m k hm)
+theorem gGrowPowS (k : Nat) : PresS P (gGrowPowS k : MachineM M K) := by
+  intro m _ m' hm h; rw [snd_eq h]; exact hP.gPow _ k (hP.gGrow m k hm)
 theorem gLogBelowS (x : K) (b : Nat) : PresS P (gLogBelowS x b : MachineM M (Option Nat)) := by
   intro m _ m' hm h; rw [snd_eq h]; exact hP.gLogBelow m x b hm
 
@@ -171,6 +175,7 @@ local macro_rules | `(tactic| pres_step) => `(tactic| first
   | with_reducible exact PresS.putS hP _ _ | with_reducible exact PresS.bumpS hP _
   | with_reducible exact PresS.derefCellS hP _ _ | with_reducible exact PresS.rowS hP _
   | with_reducible exact PresS.gNoteS hP _ | with_reducible exact PresS.gGrowS hP _
+  | with_reducible exact PresS.gNotePowS hP _ | with_reducible exact PresS.gGrowPowS hP _
   | with_reducible exact PresS.gPowS hP _ | with_reducible exact PresS.gLogBelowS hP _ _
   | with_reducible refine PresS.bind ?_ fun _ ↦ ?_ | with_reducible refine PresS.map ?_
   | with_reducible refine PresS.discard ?_

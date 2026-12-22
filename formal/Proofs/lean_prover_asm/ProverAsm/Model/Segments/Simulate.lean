@@ -63,9 +63,13 @@ structure Simulates [Machine M] [Machine N] (Esc : N → Prop) (R : M → N → 
   row : ∀ m n t, R m n → Esc (Machine.row n t) ∨ R (Machine.row m t) (Machine.row n t)
   gNote : ∀ m n k, R m n → Esc (Machine.gNote n k) ∨ R (Machine.gNote m k) (Machine.gNote n k)
   gGrow : ∀ m n k, R m n → Esc (Machine.gGrow n k) ∨ R (Machine.gGrow m k) (Machine.gGrow n k)
-  gPow : ∀ m n k, R m n → Esc (Machine.gPow n k).2 ∨
-    (Machine.gPow m k).1 = (Machine.gPow n k).1 ∧ R (Machine.gPow m k).2 (Machine.gPow n k).2
-  gLogBelow : ∀ m n x b, R m n → Esc (Machine.gLogBelow n x b).2 ∨
+  gNotePow : ∀ m n k, R m n → Esc (Machine.gPow (Machine.gNote n k) k).2 ∨
+    (Machine.gPow (Machine.gNote m k) k).1 = (Machine.gPow (Machine.gNote n k) k).1 ∧
+      R (Machine.gPow (Machine.gNote m k) k).2 (Machine.gPow (Machine.gNote n k) k).2
+  gGrowPow : ∀ m n k, R m n → Esc (Machine.gPow (Machine.gGrow n k) k).2 ∨
+    (Machine.gPow (Machine.gGrow m k) k).1 = (Machine.gPow (Machine.gGrow n k) k).1 ∧
+      R (Machine.gPow (Machine.gGrow m k) k).2 (Machine.gPow (Machine.gGrow n k) k).2
+  gLogBelow : ∀ m n x b, b ≤ maxIndex → R m n → Esc (Machine.gLogBelow n x b).2 ∨
     (Machine.gLogBelow m x b).1 = (Machine.gLogBelow n x b).1 ∧
       R (Machine.gLogBelow m x b).2 (Machine.gLogBelow n x b).2
   /-- The simulating machine never gives up. -/
@@ -218,11 +222,13 @@ theorem gNoteS (k : Nat) : SimS Esc R Eq (gNoteS k : MachineM M Unit) (gNoteS k)
   of_pure (PresS.gNoteS hS.esc k) fun m n h ↦ (hS.gNote m n k h).imp id fun h' ↦ ⟨rfl, h'⟩
 theorem gGrowS (k : Nat) : SimS Esc R Eq (gGrowS k : MachineM M Unit) (gGrowS k) :=
   of_pure (PresS.gGrowS hS.esc k) fun m n h ↦ (hS.gGrow m n k h).imp id fun h' ↦ ⟨rfl, h'⟩
-theorem gPowS (k : Nat) : SimS Esc R Eq (gPowS k : MachineM M K) (gPowS k) :=
-  of_pure (PresS.gPowS hS.esc k) fun m n h ↦ hS.gPow m n k h
-theorem gLogBelowS (x : K) (b : Nat) :
+theorem gNotePowS (k : Nat) : SimS Esc R Eq (gNotePowS k : MachineM M K) (gNotePowS k) :=
+  of_pure (PresS.gNotePowS hS.esc k) fun m n h ↦ hS.gNotePow m n k h
+theorem gGrowPowS (k : Nat) : SimS Esc R Eq (gGrowPowS k : MachineM M K) (gGrowPowS k) :=
+  of_pure (PresS.gGrowPowS hS.esc k) fun m n h ↦ hS.gGrowPow m n k h
+theorem gLogBelowS (x : K) {b : Nat} (hb : b ≤ maxIndex) :
     SimS Esc R Eq (gLogBelowS x b : MachineM M (Option Nat)) (gLogBelowS x b) :=
-  of_pure (PresS.gLogBelowS hS.esc x b) fun m n h ↦ hS.gLogBelow m n x b h
+  of_pure (PresS.gLogBelowS hS.esc x b) fun m n h ↦ hS.gLogBelow m n x b hb h
 
 theorem putS (c : Nat) (v : E) : SimS Esc R Eq (putS c v : MachineM M Unit) (putS c v) := by
   refine ⟨PresS.putS hS.esc c v, fun m n b n' hmn hy ↦ ?_⟩
@@ -257,6 +263,9 @@ end SimS
 
 /-! ## The interpreter simulates itself -/
 
+/-- The executor's logarithms of addresses are within the table's reach. -/
+theorem maxCells_le_maxIndex : maxCells ≤ maxIndex := by decide
+
 section Pieces
 
 variable [Machine M] [Machine N] {Esc : N → Prop} {R : M → N → Prop} (hS : Simulates Esc R)
@@ -276,7 +285,9 @@ local macro_rules | `(tactic| sim_step) => `(tactic| first
   | with_reducible_and_instances exact SimS.putS hS _ _ | with_reducible_and_instances exact SimS.bumpS hS _
   | with_reducible_and_instances exact SimS.derefCellS hS _ _ | with_reducible_and_instances exact SimS.rowS hS _
   | with_reducible_and_instances exact SimS.gNoteS hS _ | with_reducible_and_instances exact SimS.gGrowS hS _
-  | with_reducible_and_instances exact SimS.gPowS hS _ | with_reducible_and_instances exact SimS.gLogBelowS hS _ _
+  | with_reducible_and_instances exact SimS.gNotePowS hS _ | with_reducible_and_instances exact SimS.gGrowPowS hS _
+  | with_reducible_and_instances exact SimS.gLogBelowS hS _ ‹_›
+  | with_reducible_and_instances exact SimS.gLogBelowS hS _ maxCells_le_maxIndex
   | with_reducible_and_instances exact SimS.throw _
   | (refine ⟨fun _ _ _ _ h ↦ ?_, fun _ _ _ _ _ h ↦ ?_⟩ <;> (cases h; done))
   | ((with_reducible_and_instances refine SimS.pure ?_); with_reducible rfl)
@@ -300,13 +311,14 @@ theorem putCountedS_sim (c : Nat) (v : E) :
     SimS Esc R Eq (putCountedS c v : MachineM M Unit) (putCountedS c v) := by
   unfold putCountedS; sim
 
-theorem gLogOrS_sim (x : K) (b : Nat) (f : Fault) :
+theorem gLogOrS_sim (x : K) {b : Nat} (f : Fault) (hb : b ≤ maxIndex) :
     SimS Esc R Eq (gLogOrS x b f : MachineM M Nat) (gLogOrS x b f) := by
   unfold gLogOrS; sim
 
 set_option hygiene false in
 local macro_rules | `(tactic| sim_step) => `(tactic| first
-  | with_reducible_and_instances exact putCountedS_sim hS _ _ | with_reducible_and_instances exact gLogOrS_sim hS _ _ _)
+  | with_reducible_and_instances exact putCountedS_sim hS _ _ | with_reducible_and_instances exact gLogOrS_sim hS _ _ maxCells_le_maxIndex
+  | with_reducible_and_instances exact gLogOrS_sim hS _ _ hsz)
 
 theorem heapBaseS_sim (c : Nat) : SimS Esc R Eq (heapBaseS c : MachineM M Nat) (heapBaseS c) := by
   unfold heapBaseS; sim
@@ -375,7 +387,8 @@ local macro_rules | `(tactic| sim_step) => `(tactic| first
   | with_reducible_and_instances exact keccakWriteS_sim hS _ _ _)
 
 /-- An instruction from a shifted run and Keccak steps with a prefix. -/
-theorem runOpS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) (plan : Plan)
+theorem runOpS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) {plan : Plan}
+    (hsz : plan.prog.size ≤ maxIndex)
     (ks : Array KeccakState) (r : Run) (op : Op) :
     SimS Esc R (fun x y ↦ x = (y.1.shift d bc, pre ++ y.2))
       (runOpS plan (pre ++ ks) (r.shift d bc) op : MachineM M (Run × Array KeccakState))
@@ -385,7 +398,8 @@ theorem runOpS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) (plan 
   exact SimS.pure (Prod.ext rfl Array.append_push.symm)
 
 /-- One step past the checks from a shifted run and Keccak steps with a prefix. -/
-theorem stepAtS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) (plan : Plan)
+theorem stepAtS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) {plan : Plan}
+    (hsz : plan.prog.size ≤ maxIndex)
     (ks : Array KeccakState) (r : Run) :
     SimS Esc R (fun x y ↦ x = (y.1.shift d bc, pre ++ y.2))
       (stepAtS plan (pre ++ ks) (r.shift d bc) : MachineM M (Run × Array KeccakState))
@@ -408,7 +422,7 @@ theorem stepAtS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) (plan
   subst h
   refine SimS.bind (SimS.gGrowS hS _) (fun _ _ _ ↦ ?_) fun b ↦ ⟨b, rfl⟩
   -- The bytecode count at `pc`, on the shifted counts.
-  refine SimS.congr_left ?_ (runOpS_sim hS d bc pre plan ks _ _)
+  refine SimS.congr_left ?_ (runOpS_sim hS d bc pre hsz ks _ _)
   dsimp only [Run.shift]
   refine congrArg (fun r ↦ runOpS plan (pre ++ ks) r plan.prog[r1.pc]!) ?_
   simp only [Run.mk.injEq, true_and]
@@ -419,8 +433,8 @@ theorem stepAtS_sim (d : Nat) (bc : Nat → Nat) (pre : Array KeccakState) (plan
 bytecode counts `bc`, with the Keccak steps after `pre`, while `M`'s step limit is not reached:
 unless the pass ends in `Esc`. -/
 theorem walkStepM_sim {plan : Plan} {ks ks' : Array KeccakState} {m : M} {n n' : N} {r r' : Run}
-    {d : Nat} {bc : Nat → Nat} {pre : Array KeccakState} (h : R m n)
-    (hs : walkStepM plan ks n r = .ok (n', r', ks')) (hlim : d + r.steps < maxSteps) :
+    {d : Nat} {bc : Nat → Nat} {pre : Array KeccakState} (hsz : plan.prog.size ≤ maxIndex)
+    (h : R m n) (hs : walkStepM plan ks n r = .ok (n', r', ks')) (hlim : d + r.steps < maxSteps) :
     Esc n' ∨ ∃ m', walkStepM plan (pre ++ ks) m (r.shift d bc) = .ok (m', r'.shift d bc, pre ++ ks') ∧
       R m' n' := by
   unfold walkStepM at hs
@@ -430,7 +444,7 @@ theorem walkStepM_sim {plan : Plan} {ks ks' : Array KeccakState} {m : M} {n n' :
   · rw [hst] at hs; cases hs
   rw [hst] at hs
   cases hs
-  rcases (stepAtS_sim hS d bc pre plan ks r).2 m n _ _ h hst with he | ⟨a, m1, hm1, rfl, hr⟩
+  rcases (stepAtS_sim hS d bc pre hsz ks r).2 m n _ _ h hst with he | ⟨a, m1, hm1, rfl, hr⟩
   · exact .inl he
   refine .inr ⟨m1, ?_, hr⟩
   unfold walkStepM
