@@ -79,7 +79,8 @@ def elabPpMap : TermElab := fun _ _ => do
 copied to: `GEN ** k` in an arm of a `match`, which the compiler sets in a temporary. -/
 def tempCopies : List Stmt → List (V × LeanVM.Parameters.E × V)
   | .atom (.const t c) :: .atom (.copy d s) :: rest =>
-      bif t.idx == s.idx then (t, c, d) :: tempCopies rest else tempCopies (.atom (.copy d s) :: rest)
+      bif t.idx == s.idx then (t, c, d) ::
+          tempCopies rest else tempCopies (.atom (.copy d s) :: rest)
   | _ :: rest => tempCopies rest
   | [] => []
 
@@ -259,7 +260,8 @@ cell after them, and the cell after the whole cells holds the last lane or zero.
 theorem statementCells_reads (hashes : List Bytes) (msg : E) :
     ReadsAt rd msg (statementCells hashes) ↔
       ReadsAt rd msg statementTagCells ∧
-        (∀ j < 5 * hashes.length / 2, LoadHolds rd (msg * gen ^ 2) j (pairCell (hashLanes hashes) j)) ∧
+        (∀ j < 5 * hashes.length / 2,
+            LoadHolds rd (msg * gen ^ 2) j (pairCell (hashLanes hashes) j)) ∧
         LoadHolds rd (msg * gen ^ (5 * hashes.length / 2)) 2
           (if hashes.length % 2 = 1 then
             ofK (K.ofLane ((hashLanes hashes).getD (5 * hashes.length - 1) 0)) else 0) := by

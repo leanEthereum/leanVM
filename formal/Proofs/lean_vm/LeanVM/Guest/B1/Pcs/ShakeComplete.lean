@@ -15,13 +15,13 @@ import Mathlib.Tactic.FinCases
 /-!
 # A window's levels, conversely
 
-For a node `d` that lies at the argument and siblings `sibs`, one a level, `shakeVal k levels node p d
-sibs` is the frame a call of `shake_window` or `shake_part` leaves: the node's cells, each level's
-hinted sibling, the cells its `KECCAK` reads and the state it writes (`shVal`), and the run's
-address `p`, the run's cells no statement writes zero.
+For a node `d` that lies at the argument and siblings `sibs`, one a level,
+`shakeVal k levels node p d sibs` is the frame a call of `shake_window` or `shake_part` leaves: the
+node's cells, each level's hinted sibling, the cells its `KECCAK` reads and the state it writes
+(`shVal`), and the run's address `p`, the run's cells no statement writes zero.
 
-* `keccakHolds_pairOdd`, `keccakHolds_pairEven`: a node's `KECCAK` holds on its block's cells and the
-  state's.
+* `keccakHolds_pairOdd`, `keccakHolds_pairEven`: a node's `KECCAK` holds on its block's cells and
+  the state's.
 * **`shakeLevelsA_honest`**: every atom of the body holds at `shakeVal`, where the run's address
   does: what is read behind `p` is the frame's run.
 * `shakeSibs_shakeVal`: the frame's siblings are `sibs`, the entries its hints pop.

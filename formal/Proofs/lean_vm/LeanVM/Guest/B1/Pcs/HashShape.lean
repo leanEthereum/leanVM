@@ -109,7 +109,8 @@ def claimShape (n : ℕ) : List E :=
     word (2 ^ (claimWhole n / 2)) 0, word (2 ^ claimSel n) 0,
     word (2 ^ (claimShakeWhole n / 2)) 0, word (2 ^ claimShakeSel n) 0,
     litField (2 ^ (8 * claimOff n + 8)),
-    litField (2 ^ (8 * claimOff n) + 2 ^ (8 * claimOff n + 8)), litField (31 * 2 ^ (8 * claimOff n))]
+    litField (2 ^ (8 * claimOff n) + 2 ^ (8 * claimOff n + 8)),
+    litField (31 * 2 ^ (8 * claimOff n))]
 
 /-- The sizes of leanPCS. -/
 theorem mem_sizes {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : n ∈ List.range' 16 17 := by

@@ -93,7 +93,8 @@ theorem flat_exact {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pr
     {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hst : pre.all Core.Stmt.flat = true)
     (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true) {C : CallRel} {rd : Reader}
     {σ : Val} (hdo : ∀ s ∈ pre, DispOk σ s) {kret : List E → Prop}
-    (hh : Stmt.HoldsList C rd σ fn.body False kret) : ∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ := by
+    (hh : Stmt.HoldsList C rd σ fn.body False kret) :
+    ∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ := by
   have hw : walk σ fn.body = .ret (pre.flatMap (flEvs σ)) vs := hb ▸ walk_flat σ vs pre hst hdo
   have hsat := walk_sat (P := coreProgram) fn.body
     (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hh
@@ -103,7 +104,8 @@ theorem flat_exact {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pr
 /-- **A range check of `g^k` against `2^K` reads its words** on a memory defined below `2^16`,
 `k ≤ K < 64`. -/
 theorem range_of_lowDef {rd : Reader} (hlow : LowDef 16 rd) {k K : ℕ} (hk : k ≤ K) (hK : K < 64) :
-    ∃ y t1 t2, LoadHolds rd (gen ^ k) 0 t1 ∧ word (2 ^ K) 0 = gen ^ k * y ∧ LoadHolds rd y 0 t2 := by
+    ∃ y t1 t2, LoadHolds rd (gen ^ k) 0 t1 ∧ word (2 ^ K) 0 = gen ^ k * y ∧
+        LoadHolds rd y 0 t2 := by
   obtain ⟨t1, t2, h1, e, h2⟩ := rc_holds' hlow hk (show K < 2 ^ 16 by omega)
   exact ⟨_, t1, t2, h1, by rw [word_two_pow hK, e], h2⟩
 

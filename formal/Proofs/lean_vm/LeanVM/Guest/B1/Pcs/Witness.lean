@@ -263,8 +263,8 @@ def leafRow (i : ℕ) (σ : Val) : List K :=
 `g^j` on its other arguments `la`, the tie it dispatches on, its query's position, its row off its
 leaf's call's frame, and the path at its `pcs_path` call's frame (`pathWitness`), on its leaf, its
 record and the one before in `links`, and the cap's leaves. -/
-noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ) (links eqw tabs leaves reached : E)
-    (la : List E) (j : ℕ) : Walked :=
+noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ)
+    (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) : Walked :=
   let σ := V (queriesLoopFn i w) (gen ^ j :: la) []
   let query := σ (.n (valf% «pcs_queries» «_loop0» "query"))
   let leaf := σ (.n (valf% «pcs_queries» «_loop0» "leaf"))

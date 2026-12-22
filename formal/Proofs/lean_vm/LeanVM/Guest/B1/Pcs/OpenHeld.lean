@@ -323,12 +323,14 @@ def chainOf (D : OpenDat) (A : OpenAdr) (Ld : Layout) : List E := D.start0 A ++ 
 variable {L : Layout} {p1 : ℕ} {fps : List ℕ} {wins0 : List E} {winss : List (List E)}
 
 /-- The levels' demands are held by the buffer `chain`. -/
-theorem held_dems (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+theorem held_dems
+    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     ∀ q ∈ levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps), Held L q :=
   held_levelsDem n A.chainE hI.chain D.levels 0 A.streamE (p1 :: fps)
     (subAt_append_right (D.start0 A) _)
 
-theorem held_shape (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+theorem held_shape
+    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     ∀ q ∈ D.linShape A, Held L q := fun q hq ↦ by
   rw [List.mem_singleton.mp hq]
   exact Held.self hI.shape
@@ -416,7 +418,8 @@ theorem held_final (hF : D.Facts n)
   · exact (held_at hI.pt hF.pt_final (by rw [hc]; rfl)).mono
       fun x hx ↦ List.mem_append_left _ hx
 
-theorem held_plus (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+theorem held_plus
+    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     ∀ q ∈ D.linPlus A, Held L q := fun q hq ↦ by
   simp only [linPlus, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl

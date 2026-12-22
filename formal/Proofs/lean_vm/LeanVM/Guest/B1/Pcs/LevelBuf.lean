@@ -51,7 +51,8 @@ theorem levelQueriesW_wins (pos wins marks folds : List E) (hp : pos.length ≤ 
   unfold levelQueriesW
   rw [List.getElem?_append_left
       (by rw [List.length_append, List.length_append, hP]; simp only [List.length_append]; omega),
-    List.getElem?_append_left (by rw [List.length_append, hP]; simp only [List.length_append]; omega),
+    List.getElem?_append_left
+        (by rw [List.length_append, hP]; simp only [List.length_append]; omega),
     List.getElem?_append_right (by rw [hP]; omega), hP, Nat.add_sub_cancel_left,
     List.getElem?_append_left hk]
 

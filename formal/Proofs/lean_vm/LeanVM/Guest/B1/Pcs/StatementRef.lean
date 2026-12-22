@@ -157,7 +157,8 @@ def PackM (rd : Reader) : List E → List E → Prop
 
 /-- **An iteration over lanes that are words of `K`** writes their pair's cell. -/
 theorem packAt_iff {lanes cells : E} {ls : List UInt64}
-    (hrd : ReadsAt rd lanes (ls.map fun w => ofK (K.ofLane w))) {j : ℕ} (hj : 2 * j + 1 < ls.length) :
+    (hrd : ReadsAt rd lanes (ls.map fun w => ofK (K.ofLane w))) {j : ℕ}
+    (hj : 2 * j + 1 < ls.length) :
     PackWordAt rd lanes cells (gen ^ j) ↔ LoadHolds rd cells j (pairCell ls j) := by
   have h0 : LoadHolds rd lanes (2 * j) (ofK (K.ofLane (ls.getD (2 * j) 0))) := by
     have := hrd (2 * j) (by rw [List.length_map]; omega)
@@ -291,7 +292,8 @@ theorem snArm_iff (ρ : SnName → E) {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) 
     Cmd.Sat, Tm.eval, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The honest valuation of `pcs_statement`'s names. -/
-def snVal (hl slot ksel y t1 t2 odd pad0 pad1 half lane pairs sel msg y' t1' t2' last d0 d1 d2 : E) :
+def snVal
+    (hl slot ksel y t1 t2 odd pad0 pad1 half lane pairs sel msg y' t1' t2' last d0 d1 d2 : E) :
     SnName → E
   | .hl => hl
   | .slot => slot

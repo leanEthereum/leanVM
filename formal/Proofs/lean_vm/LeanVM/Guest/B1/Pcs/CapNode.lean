@@ -22,8 +22,8 @@ the odd layout, and the node's three cells at `node`. One `KECCAK` hashes the ch
 one's cells as they lie, the right one's lanes moved to the even layout beside them, the padding of
 SHAKE256 after eighty bytes. Its output's first three cells, in the odd layout, are the node's.
 
-* `capPairCells`, `stateOfCells_capPairCells`: the cells of that `KECCAK` hold `pairBlock`, the state a
-  node's hash permutes;
+* `capPairCells`, `stateOfCells_capPairCells`: the cells of that `KECCAK` hold `pairBlock`, the
+  state a node's hash permutes;
 * `MeaningPcsCapNode`, `pcs_cap_node_relN`, **`pcs_cap_node_holds`**: the function's relation, at
   any depth, is that the two children are nodes at `kid` and the node at `node` is their hash.
 -/
@@ -130,7 +130,8 @@ theorem capCell5 {k5 : E} (h2 : k5.limb 2 = 0) :
   rw [word_y_inv, split_hi h2, ofK_eq_ofLimbs, word, add_limbs]
   simp
 
-/-- **The cells `pcs_cap_node` hashes are `capPairCells`** of the two children read off their cells. -/
+/-- **The cells `pcs_cap_node` hashes are `capPairCells`** of the two children read off their cells.
+-/
 theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h00 : k0.limb 0 = 0) (h02 : k0.limb 2 = 0)
     (h1 : k1.limb 2 = 0) (h2 : k2.limb 2 = 0) (h30 : k3.limb 0 = 0) (h32 : k3.limb 2 = 0)
     (h4 : k4.limb 2 = 0) (h5 : k5.limb 2 = 0) :
@@ -164,7 +165,8 @@ theorem pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
   rw [relN_succ_iff_fnSem find% «pcs_cap_node»]
   vc
   constructor
-  · rintro ⟨node, kid, rfl, k0, hk0, k3, hk3, hi0, hi3, k4, hk4, lo4, hlo4, hhi4, k5, hk5, lo5, hlo5,
+  · rintro ⟨node, kid, rfl, k0, hk0, k3, hk3, hi0, hi3, k4, hk4, lo4, hlo4, hhi4, k5,
+      hk5, lo5, hlo5,
       hhi5, n0, hn0, n1, hn1, n2, hn2, k1, hk1, k2, hk2, -, t1, t2, -, -, -, -, -, -, -, -, -, -,
       -, -, -, -, e0, e1, e2, rfl⟩
     rw [word_y_inv] at hi0 hi3 hhi4 hhi5
@@ -178,7 +180,8 @@ theorem pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
       exact readsAt_three.mpr ⟨hk0, hk1, hk2⟩
     · rw [NodeAt, digestOdd_nodeOfCells h30 h32 h42 h52]
       exact readsAt_three.mpr ⟨(loadHolds_mul_gen_pow rd kid 3 0 k3).mpr hk3,
-        (loadHolds_mul_gen_pow rd kid 3 1 k4).mpr hk4, (loadHolds_mul_gen_pow rd kid 3 2 k5).mpr hk5⟩
+        (loadHolds_mul_gen_pow rd kid 3 1 k4).mpr hk4,
+            (loadHolds_mul_gen_pow rd kid 3 2 k5).mpr hk5⟩
     · rw [NodeAt, treeHash_pair, digestOdd_digest320Of_cells, ← e0, ← e1, ← e2]
       exact readsAt_three.mpr ⟨hn0, hn1, hn2⟩
   · intro hm

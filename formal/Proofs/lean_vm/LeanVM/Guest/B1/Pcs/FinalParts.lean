@@ -241,7 +241,8 @@ def finalFoldsTable : List (ℕ × FnId × FnId) :=
     (5, fn_idx% «pcs_final_folds__L5», fn_idx% «final_folds__L5»)]
 
 /-- **Every specialization's core function is its template.** -/
-theorem finalFoldsTable_ok : ∀ e ∈ finalFoldsTable, FnIs e.2.1 (osParams 3) (finalFoldsBody e.2.2) :=
+theorem finalFoldsTable_ok :
+    ∀ e ∈ finalFoldsTable, FnIs e.2.1 (osParams 3) (finalFoldsBody e.2.2) :=
   List.forall_mem_cons.2 ⟨⟨_, find% «pcs_final_folds__L1», rfl, by kernel_rfl⟩,
   List.forall_mem_cons.2 ⟨⟨_, find% «pcs_final_folds__L2», rfl, by kernel_rfl⟩,
   List.forall_mem_cons.2 ⟨⟨_, find% «pcs_final_folds__L3», rfl, by kernel_rfl⟩,

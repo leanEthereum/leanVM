@@ -268,7 +268,8 @@ def SubL (N M : Main.Layout) : Prop := ∀ q ∈ N, SubRun M q.1 q.2
 theorem SubL.memL {N M : Main.Layout} (h : SubL N M) {rd : Reader} (hm : MemL rd M) : MemL rd N :=
   fun q hq ↦ (h q hq).reads hm
 
-theorem SubL.region {N M : Main.Layout} (h : SubL N M) {i : ℕ} (hi : RegionL N i) : RegionL M i := by
+theorem SubL.region {N M : Main.Layout} (h : SubL N M) {i : ℕ} (hi : RegionL N i) :
+    RegionL M i := by
   obtain ⟨q, hq, h1, h2⟩ := hi
   exact (h q hq).region' h1 h2
 
@@ -354,7 +355,8 @@ theorem walkIn_succ {ews : List E}
     fun q hq ↦ List.mem_append_left _ hq
   have hrecm : (A.recE j, X.recWords A (iterPos P off j fps outs) j) ∈
       L ++ iterNew X A P leafRun off j fps outs :=
-    List.mem_append_right _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
+    List.mem_append_right _
+        (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
   have hhead : (recHead ((List.range (X.runs j)).map ((iterPos P off j fps outs).runE j))).length =
       recWins := length_recHead (by simpa using hruns j hj)
   refine ⟨hsub _ hL.tabs, hsub _ hL.eqw, hL.first.mono hsub, fun k hk ↦ (hL.qwins k hk).mono hsub,
@@ -437,7 +439,8 @@ theorem iter_tree {rd : Reader} {n j : ℕ} (hn : X.ws.length = n) (hj : j < n) 
     (hbl : fl.body = pqLoopT (levelBase X.i) X.w (pqLoopName (levelBase X.i) X.w))
     (hcode : (X.path j).tie.code < 3 + qw * X.w)
     {σ : Val} {ks : List Tree} {args rets : List E}
-    (hv : (Memory.Tree.node (pqLoopName (levelBase X.i) X.w) σ [] ks).Valid coreProgram rd args rets)
+    (hv : (Memory.Tree.node (pqLoopName (levelBase X.i) X.w) σ [] ks).Valid
+        coreProgram rd args rets)
     (hdisp : ∀ s ∈ pqLoopA (levelBase X.i) X.w, DispOk σ s)
     (hslot : σ (.n pqSlot) = gen ^ X.slots.getD j 0) (htie : σ pqTie = gen ^ (X.path j).tie.code)
     (hlast : σ (.n (pqW + 11)) ≠ 0 ↔ j + 1 < n)

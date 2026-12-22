@@ -122,7 +122,8 @@ theorem stateOfCells_pairOdd {I : Fin 13 → E} {l r : Digest320}
   refine Vector.ext fun i hi ↦ ?_
   rw [getElem_stateOfCells I true i hi, laneLimb_odd]
   interval_cases i <;>
-    simp [hI, pairOdd, digestOdd, digestSib, padHi, closeHi, pairBlock, laneCellIdx, limb_add, limb_zero]
+    simp [hI, pairOdd, digestOdd, digestSib, padHi, closeHi, pairBlock, laneCellIdx,
+        limb_add, limb_zero]
 
 /-- **The cells `pairEven` hold `pairBlock`**, in the even layout. -/
 theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
@@ -130,7 +131,8 @@ theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
   refine Vector.ext fun i hi ↦ ?_
   rw [getElem_stateOfCells I false i hi, laneLimb_even]
   interval_cases i <;>
-    simp [hI, pairEven, digestOdd, digestSib, padLo, closeLo, pairBlock, laneCellIdx, limb_add, limb_zero]
+    simp [hI, pairEven, digestOdd, digestSib, padLo, closeLo, pairBlock, laneCellIdx,
+        limb_add, limb_zero]
 
 /-- A state's digest in the odd layout is the state's first three cells in that layout. -/
 theorem digestOdd_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :

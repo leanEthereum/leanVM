@@ -230,14 +230,18 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     [pcsRec * (n + 1)] (fun _ _ ↦ []) (fun _ _ ↦ [])
     (fun _ _ q hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ List.Pairwise.nil)
     (fun fp ↦ [⟨queriesLoopFn X.i X.w, true,
-      fun _ ↦ loopArgs { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } n 0,
-      fun _ ↦ L ++ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)],
-      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } n 0 (ps.getLastD 0)⟩])
+      fun _ ↦ loopArgs
+          { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } n 0,
+      fun _ ↦ L ++
+          [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)],
+      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) }
+          n 0 (ps.getLastD 0)⟩])
     [Wl] Wl (PopsExact (X.popsFrom 0))
     (fun fp ↦ ⟨fun _ ps ↦ by
       rw [hWl]
       exact pq_loop hn hw1 hw4 hleaf hnode hpath hBp hiter hcode hruns _ (Nat.zero_add n) hn0
-        ⟨fun _ ↦ 0, fun _ _ ↦ 0⟩ _ (hL.walkIn (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) _), trivial⟩)
+        ⟨fun _ ↦ 0, fun _ _ ↦ 0⟩ _
+            (hL.walkIn (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) _), trivial⟩)
     (fun _ ↦ by simp [kidsDBound])
     (fun _ _ _ dems ↦ [List.replicate pcsRec 0 ++
       (((dems.getD 0 []).headD (0, [])).2).take (pcsRec * n)])
@@ -270,28 +274,37 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
   obtain ⟨h0, -⟩ := hok
   obtain ⟨ho1, ho2, W, hW, hd⟩ := h0 rfl
   refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, fun rd hlow _ hB hLin _ _ ↦ ?_⟩
-  obtain ⟨A', hA'⟩ : ∃ A' : Adr, A' = { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } := ⟨_, rfl⟩
+  obtain ⟨A', hA'⟩ : ∃ A' : Adr, A' =
+      { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } := ⟨_, rfl⟩
   have hrec0 : A'.recE 0 = fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec := by
     rw [hA', Adr.recE, Nat.zero_add, Nat.mul_one]
   rw [← hA'] at hd
-  have hd' : d0 = [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec, W)] := by rw [hd, hrec0]
+  have hd' : d0 = [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec, W)] := by
+    rw [hd, hrec0]
   have hWl' : W.length = pcsRec * n := by rw [hW, Nat.sub_zero]
-  obtain ⟨Bf, hBf⟩ : ∃ Bf : Main.Layout, Bf = bufL (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) [pcsRec * (n + 1)]
+  obtain ⟨Bf, hBf⟩ : ∃ Bf : Main.Layout, Bf =
+      bufL (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) [pcsRec * (n + 1)]
       [List.replicate pcsRec 0 ++
         (((([d0] : List Main.Layout).getD 0 []).headD (0, [])).2).take (pcsRec * n)] := ⟨_, rfl⟩
   rw [← hBf] at hB ⊢
-  have hBm : (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0 ++ W) ∈ Bf := by
+  have hBm :
+      (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+        List.replicate pcsRec 0 ++ W) ∈ Bf := by
     rw [hBf, hd']
-    show _ ∈ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0 ++ W.take (pcsRec * n))]
+    show _ ∈
+        [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0 ++
+          W.take (pcsRec * n))]
     rw [List.take_of_length_le (by rw [hWl'])]
     exact List.mem_singleton_self _
-  have sZero : SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (List.replicate pcsRec 0) :=
+  have sZero :
+      SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (List.replicate pcsRec 0) :=
     ⟨_, hBm, 0, rfl, List.prefix_append _ _⟩
   have sFirst : SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + recWins) [0] :=
     sZero.sub (k := recWins) ⟨List.replicate 3 0, rfl⟩
   have sW : SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec) W :=
     ⟨_, hBm, pcsRec, rfl, by rw [List.drop_left' (List.length_replicate ..)]⟩
-  obtain ⟨a1, i1, b1, c1⟩ := sFirst.loadAt hB (k := 0) (by simp) (e := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
+  obtain ⟨a1, i1, b1, c1⟩ := sFirst.loadAt hB (k := 0) (by simp)
+      (e := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
   refine ⟨?_, ⟨fun _ i hi ↦ ?_, trivial⟩,
     pqMainVal n (ptr A.capE) (ptr A.flagsE) (ptr A.eqwE) (ptr A.queriesE)
       (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w))),
@@ -302,15 +315,21 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
         rw [pqMainLoads, List.mem_singleton] at hx
         subst hx
         exact a1) trivial,
-    by rw [pqMainPre_allocSz]; show [logG _] = _; rw [pqMainVal_size (by have h8 : pcsRec = 8 := rfl; rw [h8]; omega)],
+    by rw [pqMainPre_allocSz]; show [logG _] = _;
+        rw [pqMainVal_size (by have h8 : pcsRec = 8 := rfl; rw [h8]; omega)],
     by rw [pqMainPre_allocSz]; show [_] = _; rw [pqMainVal_links]; rfl,
     fun q hq ↦ by rw [pqMainPre_addrS] at hq; exact absurd hq List.not_mem_nil,
     fun i hi ↦ absurd hi regionL_nil, ?_, ?_, pqMainVal_guard_ne hn0 (by omega)⟩
-  · show MemL rd (((L ++ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)]) ++ d0) ++ [])
+  · show MemL rd
+      (((L ++ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+        List.replicate pcsRec 0)]) ++ d0) ++ [])
     rw [hd', List.append_nil]
     exact Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLin,
       memL_cons.mpr ⟨sZero.reads hB, memL_nil⟩⟩, memL_cons.mpr ⟨sW.reads hB, memL_nil⟩⟩
-  · have hi' : RegionL ((L ++ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)]) ++ d0) i := hi
+  · have hi' :
+      RegionL ((L ++
+        [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+          List.replicate pcsRec 0)]) ++ d0) i := hi
     rw [hd'] at hi'
     rcases regionL_append.mp hi' with hi' | hi'
     · rcases regionL_append.mp hi' with hi' | hi'

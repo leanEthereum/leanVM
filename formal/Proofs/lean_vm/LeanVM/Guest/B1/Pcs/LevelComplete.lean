@@ -187,9 +187,9 @@ noncomputable def levelHeadVals (rd : Reader) (W : LevelWords) : List E :=
     challengeLanesVals (cellsOfState W.Q false 0) (cellsOfState W.Q false 1) 6]
 
 /-- The honest values of the body from the query permutation's pointer on: `g^2` and the
-squeezes, the positions' pointer, the capacity of `S5`, `λ`'s permutation's run and challenge, `λ`'s inverse's terms, the
-cap's selector, the tree's root and its pin's terms, the scale's terms, `λ`'s pointer, and the next
-record's cursor and claim. -/
+squeezes, the positions' pointer, the capacity of `S5`, `λ`'s permutation's run and challenge, `λ`'s
+inverse's terms, the cap's selector, the tree's root and its pin's terms, the scale's terms, `λ`'s
+pointer, and the next record's cursor and claim. -/
 def levelTailVals (W : LevelWords) : List E :=
   [W.q2, gen ^ 2, gen ^ (W.sq + 2), W.p3,
     cellsOfState W.S5 false 8, cellsOfState W.S5 false 9, cellsOfState W.S5 false 10,

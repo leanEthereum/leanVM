@@ -54,10 +54,10 @@ theorem pcs_cap_exactFree : ExactFreeG fn_idx% «pcs_cap» :=
   exactFreeG_of (j := idx% «pcs_cap») (by decide +kernel)
 
 /-- **`pcs_cap`, placed on a memory that holds the honest cap pushes**: for a cap of `cd` levels in
-the tree of a walk's openings, on a layout whose memories hold the `pcs_caps` entry from the cell `3`
-of the cap, the root's flag and the `pcs_cap_active` entry from the cell `2` of the flags, the call
-is complete within the words `v` of the leaf `pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of that
-leaf that pops nothing and is exact at every node, on every memory. -/
+the tree of a walk's openings, on a layout whose memories hold the `pcs_caps` entry from the cell
+`3` of the cap, the root's flag and the `pcs_cap_active` entry from the cell `2` of the flags, the
+call is complete within the words `v` of the leaf `pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of
+that leaf that pops nothing and is exact at every node, on every memory. -/
 theorem pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Opening}
     (hcd : cd ≤ height) (hw : Walk treeHash root height ops) (hne : ops ≠ []) (capE flagsE : ℕ)
     (Lin : Main.Layout)

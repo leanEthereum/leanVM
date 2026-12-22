@@ -159,7 +159,8 @@ theorem pcs_cap_sound {rd : Reader} {cap flags nodesG : E} {rets : List E} {node
       (f ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_cap_node»
         [cap * (x * x * x), cap * (x * x * (x * x) * (x * x))] []))
     (fun d x hd ↦ by
-      obtain ⟨-, ⟨f, hf, hK, hz, hnz⟩, -, hnext⟩ := (pcs_cap_loop_iff rd d x nodesG flags cap []).mp hd
+      obtain ⟨-, ⟨f, hf, hK, hz, hnz⟩, -, hnext⟩ :=
+          (pcs_cap_loop_iff rd d x nodesG flags cap []).mp hd
       exact ⟨⟨f, hf, hK, hz, fun h ↦ ⟨d, hnz h⟩⟩, hnext⟩) 1 hloop
   have hxm : x < m := by
     by_contra hge

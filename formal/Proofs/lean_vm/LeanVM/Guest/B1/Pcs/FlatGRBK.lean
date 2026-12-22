@@ -75,9 +75,11 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
         (∀ i, RegionL (Lret fp fps ++ Lfr fp fps) i →
           ∃ q ∈ runs (pre.flatMap (flEvs σ)), fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2) ∧
         CallsMatch σ (flatCalls pre σ) (atAllG [] (kids fp) fps) outs ∧
-        (∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
+        (∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
+            addressOfIndex i ∧
           (RegionL (Lin fp) i ∨ RegionL (Lret fp fps ++ Lfr fp fps) i ∨
-            RegionL (bufL (fp + fs f) sizes (own fp fps)) i ∨ outRegion (atAllG [] (kids fp) fps) outs i)) ∧
+            RegionL (bufL (fp + fs f) sizes (own fp fps)) i ∨
+                outRegion (atAllG [] (kids fp) fps) outs i)) ∧
         (∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) ∧ Q fp rd σ) :
     CompleteAtFBT fs cert κ f Lin args Out
       (fun rd t ↦ ∃ σ ks fp, t = .node f σ sizes ks ∧ (∀ s ∈ pre, DispOk σ s) ∧
@@ -85,7 +87,8 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
         KidsT (flatCalls pre σ) ((kids fp).map fun _ ↦ Tk rd) ks)
       (fs f + sizes.sum + NB) := by
   intro fp
-  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, -, hK⟩ := kidsFromInT_of_kidsGBT (fs := fs)
+  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, -, hK⟩ :=
+      kidsFromInT_of_kidsGBT (fs := fs)
     (cert := cert) κ Tk [] (kids fp) Bs (hkc fp) (fp + fs f + sizes.sum)
   have hbw := bufL_within (fp + fs f) sizes (own fp fps) (hown fp fps)
   have hwBL : Within (bufL (fp + fs f) sizes (own fp fps) ++ L) (fp + fs f) (sizes.sum + N) :=
@@ -115,7 +118,8 @@ theorem completeAt_flatGRBK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
     fun q hq => hLk q (takenOuts_sub hI q hq)
   obtain ⟨hlins, hreg, σ, hp, hdo, hh, hsz, hbuf, haddr, hruns, hcm, hld, hex, hQ⟩ :=
     hσ fp fps outs hlen hge ho rd hlow (Main.memL_append.mpr ⟨hRet, hFr⟩) hB hLin hto
-  have hown' : ∀ i, RegionL (Lret fp fps ++ Lfr fp fps) i ∨ RegionL (bufL (fp + fs f) sizes (own fp fps)) i →
+  have hown' :
+      ∀ i, RegionL (Lret fp fps ++ Lfr fp fps) i ∨ RegionL (bufL (fp + fs f) sizes (own fp fps)) i →
       ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i := by
     rintro i (hi | hi)
     · exact Or.inr (hruns i hi)

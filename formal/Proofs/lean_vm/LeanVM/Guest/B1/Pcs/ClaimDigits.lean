@@ -329,7 +329,8 @@ theorem chunkNat_claim_head {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 <
   intro D
   have h6 : ∀ rest : List ℕ, ((elementDigits x ++ rest).take 6) = (elementDigits x).take 6 :=
     fun rest ↦ List.take_append_of_le_length (by rw [length_elementDigits]; norm_num)
-  simp only [D, claimDigits, chunkNat, List.flatMap_cons, List.flatMap_nil, digits8_eq, List.append_nil,
+  simp only [D, claimDigits, chunkNat, List.flatMap_cons, List.flatMap_nil, digits8_eq,
+      List.append_nil,
     List.cons_append, List.nil_append, Nat.reduceMul, List.drop_succ_cons,
     List.drop_zero, List.take_succ_cons, List.take_zero, leNat, h6, pNat]
   refine ⟨by omega, by omega, by omega, by omega, by omega, by omega⟩
@@ -365,7 +366,8 @@ theorem chunkNat_claim_p (he : e < xs.length) :
     · exact absurd he (Nat.lt_irrefl 0)
     · exact (chunkNat_claim_head h0 h1 h2 h3 h4 n x xs).2.2.2.2.2
   · rw [show 5 + 3 * (e + 1) = 8 + 3 * e by ring,
-      chunkNat_claim_s rfl n xs e (Nat.lt_of_succ_lt he) he, carryNat, ite_eq_right (Nat.succ_ne_zero e),
+      chunkNat_claim_s rfl n xs e (Nat.lt_of_succ_lt he) he, carryNat,
+          ite_eq_right (Nat.succ_ne_zero e),
       Nat.add_sub_cancel, List.getD_eq_getElem _ _ (Nat.lt_of_succ_lt he)]
 
 omit h0 h1 h2 h3 h4 in

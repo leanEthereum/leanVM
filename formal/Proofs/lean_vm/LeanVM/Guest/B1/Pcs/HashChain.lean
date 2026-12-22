@@ -170,7 +170,8 @@ theorem length_blockWords (f g : ℕ → E) : (blockWords f g).length = 17 := by
 theorem getD_blockWords_rate (f g : ℕ → E) {c : ℕ} (hc : c < 9) :
     (blockWords f g).getD c 0 = f c := by
   rw [blockWords, List.append_assoc, List.getD_eq_getElem?_getD,
-    List.getElem?_append_left (by simpa using hc), ← List.getD_eq_getElem?_getD, getD_range_map f hc]
+    List.getElem?_append_left (by simpa using hc), ← List.getD_eq_getElem?_getD,
+        getD_range_map f hc]
 
 theorem getD_blockWords_cap (f g : ℕ → E) {c : ℕ} (h9 : 9 ≤ c) (hc : c < 13) :
     (blockWords f g).getD c 0 = g (c - 9) := by

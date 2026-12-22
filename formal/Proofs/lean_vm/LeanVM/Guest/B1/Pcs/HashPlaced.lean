@@ -229,7 +229,8 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
   have hsplit : ∀ rd, ReadsAt rd (gen ^ msgE) cells →
       ReadsAt rd (gen ^ msgE) (cells.take (pairCells * p)) ∧
         ReadsAt rd (gen ^ (msgE + pairCells * p)) (cells.drop (pairCells * p)) := fun rd h ↦ by
-    have h' : ReadsAt rd (gen ^ msgE) (cells.take (pairCells * p) ++ cells.drop (pairCells * p)) := by
+    have h' :
+        ReadsAt rd (gen ^ msgE) (cells.take (pairCells * p) ++ cells.drop (pairCells * p)) := by
       rwa [List.take_append_drop]
     obtain ⟨h1, h2⟩ := readsAt_append.mp h'
     rw [hl1, ← pow_add] at h2
@@ -295,7 +296,8 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
   · -- the callees' words
     intro q hq
     simp only [hashKids, atAllG, Kid.lins, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      List.nil_append, List.cons_append, List.dropLast_cons_cons, List.dropLast_singleton, List.headD_cons,
+      List.nil_append, List.cons_append, List.dropLast_cons_cons, List.dropLast_singleton,
+          List.headD_cons,
       List.mem_append, List.mem_singleton] at hq
     rcases hq with hq | hq | rfl
     · exact hLin q hq

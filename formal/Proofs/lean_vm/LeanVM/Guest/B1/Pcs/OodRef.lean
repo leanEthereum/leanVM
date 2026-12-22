@@ -142,7 +142,8 @@ theorem padCells_ood (c0 c1 c2 c3 : E) :
   simp [padCells, xorByte, padRead, rate, byteCell, List.modify, word]
 
 /-- The window table's entry of `i < 32`, moved to a cell's byte `5`. -/
-theorem tabByte : ∀ i < 32, LeanVM.Protocol.Verifier.eOfNat i * word (2 ^ 40) 0 = byteCell 53 i := by
+theorem tabByte :
+    ∀ i < 32, LeanVM.Protocol.Verifier.eOfNat i * word (2 ^ 40) 0 = byteCell 53 i := by
   decide +kernel
 
 /-- The low limb of a word of `K`. -/
@@ -254,7 +255,8 @@ def ocVal (tabs c0 c1 c2 rend b tb d0 d1 r3 r2 r1 : E) : OcName → E
 
 /-- **The coordinate from the digest's two cells**: three limbs reversed. -/
 theorem elementOfBytes_state' (T : KeccakState) :
-    ofK (reverseK ((cellN T false 1).limb 1)) + word 0 1 * ofK (reverseK ((cellN T false 1).limb 0)) +
+    ofK (reverseK ((cellN T false 1).limb 1)) + word 0 1 *
+        ofK (reverseK ((cellN T false 1).limb 0)) +
       word 0 0 1 * ofK (reverseK ((cellN T false 0).limb 1)) =
         elementOfBytes ((KeccakHash.digestBytes (digestOf T)).drop (32 - 24)) := by
   rw [elementOfBytes_state, word_y, word_y_sq, ofK_add_y_mul_ofK, add_y_mul_y_mul_ofK]

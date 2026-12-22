@@ -118,7 +118,8 @@ instance : Coded TlName where
 def wholeFlags : KeccakFlags := { outOdd := true, state := true }
 
 /-- The last block of a Keccak-256 hash: the digest's first two cells. -/
-def kLastFlags (odd : Bool) : KeccakFlags := if odd then { odd := true, two := true } else { two := true }
+def kLastFlags (odd : Bool) :
+    KeccakFlags := if odd then { odd := true, two := true } else { two := true }
 
 /-- The last block of SHAKE256: its state's thirteen cells, in the even layout. -/
 def sLastFlags (odd : Bool) : KeccakFlags :=
@@ -376,7 +377,8 @@ theorem tail_pre_of {st blk pad0 pad1 : E} {S : KeccakState} {cells : List E} {j
     have := hrd i (by omega)
     rwa [← List.getD_eq_getElem _ 0] at this
   refine ⟨?_, fun h => (lastLoads_iff ρ j odd h).mpr fun i hi => ⟨fun _ => hS.load (by omega),
-    fun hij => hld _ (by omega)⟩, fun h => (capLoads_iff ρ odd h).mpr fun _ k hk => hS.load (by omega)⟩
+    fun hij => hld _ (by omega)⟩, fun h => (capLoads_iff ρ odd h).mpr fun _ k hk =>
+        hS.load (by omega)⟩
   rintro rfl
   refine (wholeBlock_iff ρ).mpr ⟨fun i hi => ⟨hS.load (by omega), hld i (by simp [tailOff]; omega)⟩,
     fun k hk => hS.load (by omega), ?_⟩
@@ -392,7 +394,8 @@ def KTailM (j : ℕ) (odd : Bool) (rd : Reader) (S : KeccakState) (blk pad0 pad1
     (rets : List E) : Prop :=
   ∃ cells : List E, cells.length = tailOff odd + j + 1 ∧ ReadsAt rd blk cells ∧
     TailTops cells j odd pad0 ∧ TailTops cells j odd pad1 ∧
-    rets = [cellN (tailState S cells j odd pad0) false 0, cellN (tailState S cells j odd pad0) false 1,
+    rets = [cellN (tailState S cells j odd pad0) false 0,
+        cellN (tailState S cells j odd pad0) false 1,
       cellN (tailState S cells j odd pad1) false 0]
 
 /-- **`pcs_shake_tail`'s meaning at `sel = j + 9 odd`**, from a record holding `S`: the cells after
@@ -401,7 +404,8 @@ def STailM (j : ℕ) (odd : Bool) (rd : Reader) (S : KeccakState) (blk pad : E) 
     Prop :=
   ∃ cells : List E, cells.length = tailOff odd + j + 1 ∧ ReadsAt rd blk cells ∧
     TailTops cells j odd pad ∧
-    rets = [cellN (tailState S cells j odd pad) false 0, cellN (tailState S cells j odd pad) false 1,
+    rets = [cellN (tailState S cells j odd pad) false 0,
+        cellN (tailState S cells j odd pad) false 1,
       cellN (tailState S cells j odd pad) false 2]
 
 theorem kLastFlags_writes (odd : Bool) (O : KeccakState) (y0 y1 : E) :
@@ -451,7 +455,8 @@ theorem ktailRef_sem {j : ℕ} (hj : j ≤ 8) (odd : Bool) {st blk pad0 pad1 : E
     let T : ℕ → KeccakState := fun r =>
       if r = 0 then tailState S cells j odd pad0 else tailState S cells j odd pad1
     obtain ⟨hwhole, hloads, hcaps⟩ := tail_pre_of (pad0 := pad0) (pad1 := pad1) T hS hlen hrd htop
-    refine ⟨_, rfl, (ktail_body_iff _ j odd).mpr ⟨hwhole, hloads 0, hloads 1, hcaps 0, ?_, hcaps 1, ?_⟩, rfl⟩
+    refine ⟨_, rfl,
+        (ktail_body_iff _ j odd).mpr ⟨hwhole, hloads 0, hloads 1, hcaps 0, ?_, hcaps 1, ?_⟩, rfl⟩
     · refine (lastBlock_iff (S' := preState S cells odd) (cs := cells.drop (tailOff odd))
         (fun i hi => ?_) (fun i hi => ?_) _ (by cases odd <;> rfl) (kLastFlags_odd odd)).mpr
         ⟨by cases odd <;> rfl, ht0, (kLastFlags_writes ..).mpr ⟨rfl, rfl⟩⟩

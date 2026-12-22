@@ -31,9 +31,9 @@ From the statement down:
   statement** (`pcs_claim_opening`, `ClaimOpeningOut`): **`pcsStatementOut_of_claims`** gives
   `PcsStatementOut` from them.
 * **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`: `MeaningPcsElement`,
-  `ClaimCellsHold`), **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain
-  point (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim** (`pcs_claim`:
-  `ClaimOut`, `MeaningPcsClaim`).
+  `ClaimCellsHold`), **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the
+  out-of-domain point (`pcs_ood_coordinate`: `MeaningOodCoordinate`), together **the claim**
+  (`pcs_claim`: `ClaimOut`, `MeaningPcsClaim`).
 * **The shape** (`pcs_shape`: `MeaningPcsShape`).
 * **One opening** (`pcs_open`: `MeaningPcsOpen`, an `OpenRun`): **`claimOpeningOut_of_open`** gives
   `ClaimOpeningOut` from the claim and its opening's run.
@@ -166,9 +166,9 @@ def ClaimCellsHold (cells : List E) (n : ℕ) (commitment : Commitment) (claim :
   (cellsBytes cells).take (90 + 24 * n) = claimBytes ⟨n, 1⟩ commitment claim
 
 /-- **Claim hashes** (`pcs_shake`'s three words, then `pcs_keccak`'s), of the bytes `b` the claim's
-cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth word in
-the third's low limb, and the `40`-byte hash of `b` tagged `leanPCS-claim` as the limbs of the last
-three, four words then one. -/
+cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth
+word in the third's low limb, and the `40`-byte hash of `b` tagged `leanPCS-claim` as the limbs of
+the last three, four words then one. -/
 def MeaningClaimHashes (b : Bytes) : List E → Prop
   | [s01, s23, s45, h01, h23, h45] =>
       [s01, s23] = (digestEven (shake256_320 b)).take 2 ∧

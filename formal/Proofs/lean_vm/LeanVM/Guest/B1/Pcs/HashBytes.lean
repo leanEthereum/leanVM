@@ -243,7 +243,8 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
     rw [getD_lastCells _ _ _ _ hc, getD_drop', getD_drop', padCellsWith_getD _ _ _ (by omega), h16,
       hB, byteCell_end]
     have e1 : (tailOff odd + c = tailOff odd + j) ↔ c = j := by omega
-    have e2 : (tailOff odd + c = (rate * ((if odd = true then 1 else 0) + 1) - 1) / 16) ↔ c = 8 := by
+    have e2 :
+        (tailOff odd + c = (rate * ((if odd = true then 1 else 0) + 1) - 1) / 16) ↔ c = 8 := by
       cases odd <;> first | (simp [tailOff, rate]; omega) | simp [tailOff, rate]
     simp only [e1, e2]
     by_cases hcj : c ≤ j
@@ -328,7 +329,8 @@ def spongeState (sfx : UInt8) (data : Bytes) : KeccakState :=
   absorbChunks (data.length / rate + 1) zeroState (padBytesWith sfx data)
 
 /-- Keccak-256 is the digest of its sponge's state. -/
-theorem keccak256_eq_spongeState (data : Bytes) : keccak256 data = digestOf (spongeState 0x01 data) :=
+theorem keccak256_eq_spongeState (data : Bytes) :
+    keccak256 data = digestOf (spongeState 0x01 data) :=
   keccak256_eq_absorbChunks data
 
 /-- SHAKE256-320 is the first five lanes of its sponge's state. -/
@@ -390,7 +392,8 @@ theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}
     (hq : rate * (2 * p) ≤ data.length) (hle : data.length ≤ 16 * cells.length) :
     cellsBytes (cells.take (17 * p)) = data.take (rate * (2 * p)) ∧
       cellsBytes (cells.drop (17 * p)) = data.drop (rate * (2 * p)) ++
-        List.replicate (16 * (cells.drop (17 * p)).length - (data.drop (rate * (2 * p))).length) 0 := by
+        List.replicate
+            (16 * (cells.drop (17 * p)).length - (data.drop (rate * (2 * p))).length) 0 := by
   have e : 16 * (17 * p) = rate * (2 * p) := by simp only [rate]; ring
   refine ⟨by rw [cellsBytes_take, e, hdata, List.take_append_of_le_length hq], ?_⟩
   rw [cellsBytes_drop, e, hdata, List.drop_append_of_le_length hq, List.length_drop,

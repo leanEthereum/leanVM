@@ -377,7 +377,8 @@ theorem tail_eq (h : PpMergeAt rd σ M) (k : ℕ) :
 /-- **The hinted owner**: the word `pcs_owners` gives. -/
 theorem owner_eq (h : PpMergeAt rd σ M) : σ (.n (ppOwner M.d)) = gen ^ M.o := by
   have hO := ppOwner_eq M.d
-  exact (h.vals _ (show ppF ≤ ppOwner M.d + 0 + 1 by omega)).trans (M.val_owner rd (k := 0) (by decide))
+  exact (h.vals _ (show ppF ≤ ppOwner M.d + 0 + 1 by omega)).trans
+      (M.val_owner rd (k := 0) (by decide))
 
 /-- **The part's selector** is `g^(the part's arm)`. -/
 theorem sel_eq (h : PpMergeAt rd σ M) (hb : ppB M.d ≠ 0) :

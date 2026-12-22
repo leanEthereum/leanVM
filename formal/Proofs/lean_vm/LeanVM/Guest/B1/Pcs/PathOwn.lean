@@ -78,8 +78,8 @@ theorem climbNode_pathWindow (d : Digest320) (q : ℕ) (sibs : List Digest320) {
     omega)
 
 /-- **A walked path's node `r ≤ QW` levels into window `v`**, levels it hashes. -/
-theorem _root_.LeanPcs.Walked.Ok.window_node (h : p.Ok treeHash cap flag depth height ws j) {v r : ℕ}
-    (hv : qw * v + r ≤ p.tie.hashed depth) (hr : r ≤ qw) :
+theorem _root_.LeanPcs.Walked.Ok.window_node (h : p.Ok treeHash cap flag depth height ws j)
+    {v r : ℕ} (hv : qw * v + r ≤ p.tie.hashed depth) (hr : r ≤ qw) :
     p.nodes.getD (qw * v + r) default =
       climbNode (p.nodes.getD (qw * v) default) (pathWindow p.leafIndex v)
         ((p.siblings.drop (qw * v)).take qw) r := by

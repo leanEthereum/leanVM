@@ -795,7 +795,8 @@ theorem LevelHonest.folds_fn {H : LevelHonest} {n i : ℕ} (h16 : 16 ≤ n) (h32
   dsimp only
   rw [dite_eq_left hex]
   obtain ⟨hm, he⟩ := hex.choose_spec
-  rw [(hag _ hm _ (List.getElem_mem hkl)).1 (eOfNat_inj (hlt _ hm) (hlt _ (List.getElem_mem hkl)) he)]
+  rw [(hag _ hm _ (List.getElem_mem hkl)).1
+      (eOfNat_inj (hlt _ hm) (hlt _ (List.getElem_mem hkl)) he)]
 
 end LeanVM.Guest.B1.Pcs
 

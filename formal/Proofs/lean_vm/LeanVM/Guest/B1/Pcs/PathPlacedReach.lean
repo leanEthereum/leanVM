@@ -409,7 +409,8 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
   have hout : ∀ v < X.w, outs.getD v ([], []) = ([winRunP (X.path j).leafIndex fps v],
       [(winRunE (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)]) ∧
       dems.getD v [] = [] := fun v hv ↦ by
-    obtain ⟨a, b, c'⟩ := winKid_out (outsOk_atR (winKid (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
+    obtain ⟨a, b, c'⟩ :=
+        winKid_out (outsOk_atR (winKid (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
     exact ⟨Prod.ext a b, c'⟩
   have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid (X.path j) (P.leafE j))) fps
       outs dems) outs = (List.range X.w).map fun v ↦

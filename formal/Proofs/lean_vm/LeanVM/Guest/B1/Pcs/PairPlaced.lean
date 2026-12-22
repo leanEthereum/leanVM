@@ -275,7 +275,8 @@ theorem pcs_odd_value_complete (x c : E) (sqE elE carryE dstE : ℕ) (Lin : Main
     CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_odd_value» Lin
       [ptr sqE * gen ^ winTabAt, ptr elE, ptr carryE, ptr dstE] (Returns [])
       (PopsExact [("pcs_elem", [x])])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
+      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
+          LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
   have key := node_complete (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
     (find% «pcs_odd_value») (by decide +kernel) odd_pin 16 Lin
     [ptr sqE * gen ^ winTabAt, ptr elE, ptr carryE, ptr dstE] []

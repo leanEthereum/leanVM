@@ -192,7 +192,8 @@ def ClaimPre (rd : Reader) (nsel tabs out : E)
 theorem claimPre_congr {rd : Reader} {nsel tabs out : E}
     {K K' : (msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 : E) → Prop}
     (h : ∀ msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2,
-      K msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 ↔ K' msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2) :
+      K msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 ↔
+          K' msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2) :
     ClaimPre rd nsel tabs out K ↔ ClaimPre rd nsel tabs out K' := by
   constructor
   · rintro ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
@@ -200,13 +201,15 @@ theorem claimPre_congr {rd : Reader} {nsel tabs out : E}
       f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, hk⟩
     exact ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
       b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, (h _ _ _ _ _ _ _ _ _ _ _ _ _).mp hk⟩
+      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca,
+      (h _ _ _ _ _ _ _ _ _ _ _ _ _).mp hk⟩
   · rintro ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
       b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
       f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, hk⟩
     exact ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
       b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, (h _ _ _ _ _ _ _ _ _ _ _ _ _).mpr hk⟩
+      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca,
+      (h _ _ _ _ _ _ _ _ _ _ _ _ _).mpr hk⟩
 
 /-- What follows the body's start holds of some of its words. -/
 theorem claimPre_elim {rd : Reader} {nsel tabs out : E}
@@ -384,7 +387,8 @@ theorem pairOut_shift (rd : Reader) (el cells carry : E) (j : ℕ) (x x' c : E) 
 theorem pairsBody_gen_pow {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
     (el cells carry : E) (j : ℕ) :
     PairsBody rd tabs el cells carry (gen ^ j) ↔
-      ∃ x x' c, PairOut rd (el * gen ^ (2 * j)) (cells * gen ^ (3 * j)) (carry * gen ^ j) x x' c := by
+      ∃ x x' c,
+          PairOut rd (el * gen ^ (2 * j)) (cells * gen ^ (3 * j)) (carry * gen ^ j) x x' c := by
   have e2 : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
   have e3 : cells * (gen ^ j * gen ^ j) * gen ^ j = cells * gen ^ (3 * j) := by
     rw [e2, mul_assoc, ← pow_add, show 2 * j + j = 3 * j by ring]
@@ -578,17 +582,22 @@ theorem pairs_layout {p : ℕ} (hlen : 2 * p ≤ xs.length) :
         (carry * gen ^ j) x x' c) ↔
       (∀ j ≤ p, LoadHolds rd carry j (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) j)) ∧
         ∀ j < p,
-          LoadHolds rd cells (2 + 3 * j) (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (2 + 3 * j)) ∧
-          LoadHolds rd cells (3 + 3 * j) (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (3 + 3 * j)) ∧
-          LoadHolds rd cells (4 + 3 * j) (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (4 + 3 * j)) := by
+          LoadHolds rd cells (2 + 3 * j)
+              (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (2 + 3 * j)) ∧
+          LoadHolds rd cells (3 + 3 * j)
+              (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (3 + 3 * j)) ∧
+          LoadHolds rd cells (4 + 3 * j)
+              (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (4 + 3 * j)) := by
   constructor
   · rintro ⟨hc0, hpairs⟩
     -- a pair's loads, its elements named
     have hpair : ∀ j (hj : j < p), ∃ c, LoadHolds rd carry j c ∧
         LoadHolds rd cells (2 + 3 * j)
           (c + word 0 1 * word (2 ^ 16 * pNat (xs[2 * j]'(by omega))) 0) ∧
-        LoadHolds rd cells (3 + 3 * j) (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (3 + 3 * j)) ∧
-        LoadHolds rd cells (4 + 3 * j) (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (4 + 3 * j)) ∧
+        LoadHolds rd cells (3 + 3 * j)
+            (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (3 + 3 * j)) ∧
+        LoadHolds rd cells (4 + 3 * j)
+            (cellAt (claimDigits n [r0, r1, r2, r3, r4] xs) (4 + 3 * j)) ∧
         LoadHolds rd carry (j + 1) (carryCell (claimDigits n [r0, r1, r2, r3, r4] xs) (j + 1)) := by
       intro j hj
       obtain ⟨x, x', c, hp⟩ := hpairs j hj
@@ -955,7 +964,8 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
         exact Nat.add_comm 1 k
       rw [e]
       exact g2
-    · obtain ⟨v, -, -, w, gw, g3⟩ := (oodBody_gen_pow rd point el oodp tabs _ _ _ _ b).mp (hood b hb)
+    · obtain ⟨v, -, -, w, gw, g3⟩ :=
+        (oodBody_gen_pow rd point el oodp tabs _ _ _ _ b).mp (hood b hb)
       refine ⟨w, ?_, g3⟩
       rw [hoc]
       exact gw
@@ -1006,7 +1016,8 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     · rw [hsel]
       exact (hnv _ hn32).mpr rfl
     · rw [hsel]
-      refine (harm _ _ _ _).mpr ⟨el, hpairs, hodd, heven, (htail el _ _ _ _).mpr ⟨rfl, h01, h23, h45, s01,
+      refine (harm _ _ _ _).mpr
+          ⟨el, hpairs, hodd, heven, (htail el _ _ _ _).mpr ⟨rfl, h01, h23, h45, s01,
         s23, s45, hk, hs, htop, ⟨_, _, hel 0 (by omega), hel (n + 1) (by omega), ?_, ?_, o7, o8,
         o9, o10, o11, o12, o13, o14⟩, fun b hb ↦ ?_⟩⟩
       · rw [← List.getD_eq_getElem xs 0 (by omega : 0 < xs.length)]
@@ -1034,7 +1045,8 @@ theorem pcs_claim_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinT
     coreProgram.Rel rd fn_idx% «pcs_claim» [nsel, tabs, point, oodp, out] rets ↔
       rets = [] ∧ ∃ i, i ≤ 16 ∧ nsel = gen ^ i ∧ ∃ rs xs msg h01 h23 h45 s01 s23 s45,
         ClaimWalk rd (16 + i) tabs point oodp out rs xs msg h01 h23 h45 s01 s23 s45 :=
-  (pcs_claim_raw rd nsel tabs point oodp out rets).trans (claimRaw_iff hr ht nsel point oodp out rets)
+  (pcs_claim_raw rd nsel tabs point oodp out rets).trans
+      (claimRaw_iff hr ht nsel point oodp out rets)
 
 end
 end LeanVM.Guest.B1.Pcs
