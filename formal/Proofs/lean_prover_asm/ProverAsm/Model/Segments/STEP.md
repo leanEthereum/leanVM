@@ -174,11 +174,54 @@ Notes per lemma:
 - C7: discrete logarithms are unique below `2^64 - 1` (`Hints.gpow_inj`); the shared table's reads
   are `LawfulSharedGPowTable`; the cache holds logarithms (`SegSim.cache`).
 
-### D, E. The walk and the end
+### D. `SegWalk.lean` (done)
 
-`segWalk_sim`: `walkStepM_sim` along the segment's walk to its stop; the serial walk reaches the
-same stop (`reached` reads the pc and the cursors). `segSim_merge`: `SegSim` at the segment's end,
-the merge's success and O give `MergeRel (c + 1)`.
+`segWalk_sim`: under `SegSimulates ctx`, a segment's walk to its stop is the serial walk to it,
+from the serial run shifted by `t`'s steps and bytecode counts with `t`'s Keccak steps first,
+where the segment ends without the escape and within the step limit.
+
+### The end (`Step.lean`, done)
+
+`dispatchSoundRel_of_step`: `DispatchSoundRel` from MergeInv's step at starts related to a
+statement's state (`dispatchSound_of_merges_of`); other starts keep their unwritten reads
+(`dispatch_reads`). Left: that step, `mergeInv_step`, from E1-E3 and D.
+
+### E. The merge (next)
+
+Fix segment `c` with `runSegs_get`: its walk from `segInit si p bs c` to `(si', g)`, `g` not
+abandoned. The context: `t := t.1`, `E := g.seg.events.toList`, `own := ownIn g.seg.own`,
+`ownEnd := si'.1.cells`, `ownLinks := g.seg.links`, `shared := s0.1.g`.
+
+- MergeInv's step needs `t` related to a statement's memory: carry `∃ σ, MemRel t.1 σ` in the
+  invariant (`StRelG` at `v` gives it at the start; `SegSim.spec` at the end), and that a cell
+  outside `Later c` written in `s0` is written in `t` with its word (merges only write: `MemGrows`).
+- **E1 `segSim_init`**: `SegSim ctx t.1 (toSegMem (segInit si p bs c))`. Own cells from
+  `MergeRel.cellsNow` and `ready_owns_disjoint` (`si` is `s0` off earlier segments' cells); seeds
+  from the merge's seed check and `MergeRel.cellsOut` (seeds are below `low`, not `Later`); other
+  fresh cells are below `parLo` or `low`, hence `s0`'s, hence `t`'s (the bullet above);
+  `unwrittenZero` from `MemRel` on `t` and the seed check; `spec`: `Models.ofMem` of `t`'s
+  statement memory, and `Sub` of it into `view.record []`.
+- **E2 `mergeView_of_merge`**. The merge's memory before its events, `m0` (`m` ensured, own
+  links installed), has no statement memory in general: it installs an own cell's link to a
+  non-own cell from the own side only (`m.links k ++ seg.links k` for own `k`), while `MemRel.conn`
+  asks a class to be connected by links both ways. That link is completed by its `link` event.
+  So E2 goes through `m0⁻`, `m0` without those one-way links:
+  - **E2a** `MemRel m0⁻ σ0` for a statement memory `σ0`: `MemRel` moves from `t` to `m` along
+    `MergeRel`'s links (`linksIn`: an edge of `m` is a path of `t`, so in one class and pending;
+    `linksOut`: paths of `t` are paths of `m`) and cells (`cellsOut`); the `Later` cells written
+    in `m` (the segments' own cells, unwritten and unlinked in `t`: `cellsNow`, `cellsAfter`) and
+    the own-to-own links of segment `c` are puts and links on `σ_t`.
+  - **E2b** the replay from `m0` succeeds only where the replay from `m0⁻` does, with fewer
+    cells written and links: a one-way link adds to a spread, never removes a write or a
+    failure (a store's conflict).
+  - **E2c** `record evs := (Models.ofMem σ0).addAll (eventOps evs)` tracks the replay from
+    `m0⁻` (`MemFacts.put`, `MemFacts.derefCell`, `Models.step`): `ok` from success, `unwritten`
+    from the replay's check, `ownEnd` and `ownLinks` (own to own) from `m0⁻`.
+- **E3 `mergeRel_of_merge`**: from `SegSim` at the walk's end (D) and the merge: the serial
+  memory and the merge's result model records with the same operations up to order
+  (`addAll_perm`), so they are `Exec.Mem.Equiv` (`Models.equiv`), which with the counts
+  (`overCount`, `putCount`'s `delta`), `used` and `counts` gives `MergeRel (c + 1)`'s cells and
+  links; the run from `segWalk_sim` and `segMerge`'s run update (`pc` from `reached`).
 
 ## Facts to use
 
