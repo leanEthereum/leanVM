@@ -201,6 +201,11 @@ name = "ProverAsmContractCommit"
 roots = []
 globs = ["ProverAsm.Contract.Commit.+"]
 
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
+
 # The machine-code proofs of the NTT's contracts (`Bridge/ProverAsm/Statement/Commit/X64.lean`), through the
 # symbolic executor.
 [[lean_lib]]
