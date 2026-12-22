@@ -253,6 +253,12 @@ theorem PZ.write {k : Call → Nat} (he : Entry c) (h : PZ k c g d) (hk48 : k c 
     (hr.write he hk hs hW) hmu hdf, fun i hi ↦ ?_⟩
   exact ((hag _ List.mem_cons_self) i (show i < 48 * nM c by omega)).trans (hz i hi)
 
+/-- **`PZ` across a change of the machine that keeps memory.** -/
+theorem PZ.of_dmem {k : Call → Nat} (he : Entry c) (h : PZ k c g d) (hk48 : k c ≤ 48 * nM c)
+    (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PZ k c g d' :=
+  h.write he hk48 (by rw [hd]; exact fun _ h ↦ h) (W := fun _ ↦ False) (fun p _ ↦ by rw [hd])
+    (fun _ h ↦ h.elim) (fun i _ ↦ by rw [hd]) (hdf.trans h.1.p.k.df)
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove

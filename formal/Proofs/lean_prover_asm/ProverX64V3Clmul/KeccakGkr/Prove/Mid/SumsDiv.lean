@@ -46,7 +46,7 @@ theorem zero_bytes {env : Env} {S : SState} {m : MachineData} (hm : Match env S 
     simpa using List.all_eq_true.mp hw i (List.mem_range.mpr hi)
   rw [hf] at h
   rw [h]
-  simp [byteOf, Sym.eval]
+  simp [Sym.byteOf, Sym.eval]
 
 end
 
@@ -129,7 +129,7 @@ theorem lastS_val (x : BitVec 64) {n : Nat} (h48 : 48 ≤ n) :
   rw [show BitVec.ofNat 64 n = BitVec.ofNat 64 (n - 48) + BitVec.ofNat 64 48 by
       rw [← BitVec.ofNat_add, Nat.sub_add_cancel h48],
     BitVec.add_comm, BitVec.add_assoc, BitVec.add_assoc,
-    show BitVec.ofNat 64 48 + BitVec.ofNat 64 18446744073709551568 = 0 from by decide,
+    show BitVec.ofNat 64 48 + BitVec.ofNat 64 18446744073709551568 = 0#64 from by decide,
     BitVec.add_zero]
 
 /-- `lastS`'s value. -/
@@ -146,7 +146,7 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g' st')
       st := by
   obtain ⟨wl, wm⟩ := w919_ok
-  refine At2.walk hp hA w919 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, ?_⟩, trivial⟩
+  refine At2.walk hp hA w919 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨gOf σ970 (c919.envAt k g st.data), ?_⟩, trivial⟩
   let env := c919.envAt k g st.data
   have hb0 := region0 hA (A := c919) rfl
   set g' := gOf σ970 env
