@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym
 public import ProverX64V3Clmul.Pool.Basic
+public meta import ProverX64V3Clmul.Pool.Basic
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 public import ProverAsm.Model.KeccakGkr.Clmul.Skip
