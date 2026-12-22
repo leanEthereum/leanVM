@@ -28,6 +28,7 @@ guest's code:
   and drew `ds`, its phase `ph k`, and leave the start `st'` and the sponge `S'`;
 * `tailPoint`, `gluedTerms`, `deficitTerms`: the closing point's coordinates from a level on, the
   glued claims' weights of the levels at them, and the query batches the guest's claim lacks;
+* `levelsRun_of_levels`: a chain from each level's run;
 * **`LevelsRun.opens`**: with the final level's run, the Spec's `whirLevelsOpen` runs from any
   state, to an end whose inner weight and target are the state's and these sums;
 * **`glued_chain`**: the glued weights' loop adds the same sums to the running weight and claim;
@@ -198,6 +199,82 @@ def deficitTerms (fd : FinalData) : ℕ → List LevelData → E
 theorem tailPoint_cons (d : LevelData) (ds : List LevelData) (fd : FinalData) :
     tailPoint (d :: ds) fd = d.alphas ++ tailPoint ds fd := by
   rw [tailPoint, tailPoint, List.flatMap_cons, List.append_assoc]
+
+namespace LevelsRun
+
+variable {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → List LeanPcs.Opening} {i m : ℕ}
+  {S S' : KeccakState} {st st' : LevelStart} {ds : List LevelData}
+
+/-- **A chain's last levels are a chain**, from a later level. -/
+theorem drop (h : LevelsRun rd n chain pt ph i m S st ds S' st') :
+    ∀ k, k ≤ ds.length → ∃ (S1 : KeccakState) (st1 : LevelStart),
+      LevelsRun rd n chain pt ph (i + k) m S1 st1 (ds.drop k) S' st' := by
+  induction h with
+  | nil i S st =>
+    intro k hk
+    obtain rfl : k = 0 := by simpa using hk
+    exact ⟨S, st, .nil i S st⟩
+  | @cons i m S S' st next st' d g ds hl hp hr ih =>
+    intro k hk
+    rcases k with _ | k
+    · exact ⟨S, st, .cons hl hp hr⟩
+    · obtain ⟨S1, st1, h⟩ := ih k (by simpa using hk)
+      rw [show i + 1 + k = i + (k + 1) by omega] at h
+      exact ⟨S1, st1, h⟩
+
+/-- **The closing point from a chain's first level on** has the level's fold rounds and the
+variables it leaves. -/
+theorem tail_length (h : LevelsRun rd n chain pt ph i m S st ds S' st')
+    (hm : m + 1 = levelCount n) {fd : FinalData} {cl res : E}
+    (hfin : FinalRuns rd n m (levelPt pt m) S' st' fd cl res) :
+    (tailPoint ds fd).length = levelFold i + levelVars n i := by
+  induction h with
+  | nil i S st =>
+    rw [tailPoint, List.flatMap_nil, List.nil_append, List.length_append, hfin.shape.1,
+      hfin.shape.2]
+  | @cons i m S S' st next st' d g ds hl _ hr ih =>
+    have him := hr.length
+    have h5 : levelFold (i + 1) = 5 := by
+      rw [levelFold, ite_eq_right (Nat.succ_ne_zero i)]
+      rfl
+    rw [tailPoint_cons, List.length_append, ih hm hfin, hl.shape.1, levelVars_succ, h5]
+    simp only [levelVars]
+    unfold levelCount at hm
+    omega
+
+/-- **The closing point from a chain's first level on lies at the level's place in the point.** -/
+theorem tail_reads (h : LevelsRun rd n chain pt ph i m S st ds S' st') {fd : FinalData}
+    {cl res : E} (hfin : FinalRuns rd n m (levelPt pt m) S' st' fd cl res) :
+    ReadsAt rd (levelPt pt i) (tailPoint ds fd) := by
+  obtain ⟨h1, h2⟩ := h.point
+  rw [tailPoint]
+  refine readsAt_append.mpr ⟨h1, ?_⟩
+  rw [← h2]
+  exact hfin.point
+
+end LevelsRun
+
+/-- **A chain from each level's run**: where every level `k < m` runs from any start at its record,
+its phase `ph k`, the levels from `j` chain. -/
+theorem levelsRun_of_levels {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → List LeanPcs.Opening}
+    {m : ℕ}
+    (hlev : ∀ k, k < m → ∀ (S : KeccakState) (st : LevelStart),
+      LevelStartAt rd (levelRecPtr chain k) st → PtrOf rd st.fs S →
+      ∃ (d : LevelData) (next : LevelStart) (g : LevelGlue),
+        LevelRuns rd n k (levelRecPtr chain k) (levelPt pt k) S st d next g ∧ d.phase = ph k) :
+    ∀ (c j : ℕ), j + c = m → ∀ (S : KeccakState) (st : LevelStart),
+      LevelStartAt rd (levelRecPtr chain j) st → PtrOf rd st.fs S →
+      ∃ (ds : List LevelData) (S' : KeccakState) (st' : LevelStart),
+        LevelsRun rd n chain pt ph j m S st ds S' st'
+  | 0, j, hj, S, st, _, _ => by
+    obtain rfl : j = m := by omega
+    exact ⟨[], S, st, .nil j S st⟩
+  | c + 1, j, hj, S, st, hst, hS => by
+    obtain ⟨d, next, g, hr, hp⟩ := hlev j (by omega) S st hst hS
+    obtain ⟨hn, hpn, -, -⟩ := hr.next
+    obtain ⟨ds, S', st', h⟩ := levelsRun_of_levels hlev c (j + 1) (by omega) d.state next
+      (by rw [levelRecPtr_succ]; exact hn) hpn
+    exact ⟨d :: ds, S', st', .cons hr hp h⟩
 
 /-! ## The Spec's run of the levels -/
 
