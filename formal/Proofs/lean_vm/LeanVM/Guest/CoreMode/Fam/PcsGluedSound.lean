@@ -58,7 +58,7 @@ registry, with no run exempt. -/
 theorem gluedLoop_semFnOk (hsl : FnReg.semOf fn_idx% «pcs_open_loop1» = some gluedLoopSem)
     (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem) :
     SemFnOk (fn_idx% «pcs_open_loop1», (fun _ ↦ false), fun _ ↦ false) := by
-  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
   have hid : Cf.fn.id = fn_idx% «pcs_open_loop1» := Program.id_of_find? hfind
   obtain ⟨f, hf, hpar, hbody⟩ := openLoop1_body
   obtain rfl : f = Cf.fn := Option.some.inj (hf.symm.trans hfind)
@@ -76,7 +76,7 @@ registry, its exempt runs those of `gluedXpre`. -/
 theorem glued_semFnOk (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem)
     (hvg : FnReg.vgLoops.lookup fn_idx% «pcs_glued» = some gluedVg) :
     SemFnOk (fn_idx% «pcs_glued», gluedXpre, fun _ ↦ false) := by
-  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg' _
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag hvg' _
   have hfn : Cf.fn = fn% «pcs_glued» := Option.some.inj (hfind.symm.trans (find% «pcs_glued»))
   have hid : Cf.fn.id = fn_idx% «pcs_glued» := Program.id_of_find? hfind
   obtain ⟨⟨a5, a9, a11, a12, a13⟩, hsites0, hrets0, hpar0⟩ := glued_body
