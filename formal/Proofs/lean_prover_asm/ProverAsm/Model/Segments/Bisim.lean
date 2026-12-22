@@ -18,8 +18,8 @@ only as sets.
 - `MemEquiv m m'`, `WalkRel`: the memories hold the same cells, `used`, counts and unwritten reads,
   their links connect the same cells (a link of `m'` is a path of `m`'s, a link of `m` a path of
   `m'`'s), and `m'`'s pages cover `used` where `m`'s do. A merged dispatch leaves a memory so
-  related to the serial run's, with a g-power table good where the dispatch's start had one
-  (`DispatchSoundRel`, the merge's claim).
+  related to the serial run's, with a good g-power table, where its start is related to a
+  statement's state (`DispatchSoundRel`, the merge's claim).
 - `StRelG.of_rel`: the relation to the statement's state survives it, to a good g-power table.
 - `Tracks x σ`: the state `x` is related to the statement's `σ`, or is past an unwritten read with
   the statement's run from `σ` failing. `walk_tracks`, `reaches_tracks`: a walk or a serial piece
@@ -330,12 +330,14 @@ end Walks
 variable {G : Type}
 
 /-- **The merge's claim**, over `walk::<Mem>`: a dispatch that merged, from a state `v` the tests
-before it reached, leaves a state `WalkRel`-related to one the serial run from `v` reaches, whose
-g-power table is good where `v`'s is. -/
-def DispatchSoundRel (plan : Plan) (M : SegMachine (WalkState T) ExecError Arg G)
-    (threads : Nat) : Prop :=
+before it reached, leaves a state `WalkRel`-related to one the serial run from `v` reaches, with a
+good g-power table, where `v` is related to a statement's state; and past an unwritten read where
+`v` is. -/
+def DispatchSoundRel (names : Array String) (C : Exec.Ctx) (plan : Plan)
+    (M : SegMachine (WalkState T) ExecError Arg G) (threads : Nat) : Prop :=
   DispatchSound (execDriver plan) M threads fun v w t ↦
-    WalkRel t w ∧ (LawfulGPowTable.Inv v.1.g → LawfulGPowTable.Inv w.1.g)
+    (∀ σ, StRelG names C v.1 v.2.1 σ → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
+    (Execute.Mem.Bad v.1 → Execute.Mem.Bad w.1)
 
 /-- What `segments::run` returns, against the statement's run from `σ`. -/
 def LoopsSim (names : Array String) (C : Exec.Ctx) (σ : Exec.St) :
@@ -366,7 +368,7 @@ section Run
 
 variable (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hsz : plan.prog.size ≤ 2 ^ 29)
   (hpos : 0 < plan.prog.size) {M : SegMachine (WalkState T) ExecError Arg G} {threads : Nat}
-  (hD : DispatchSoundRel plan M threads)
+  (hD : DispatchSoundRel names C plan M threads)
 
 include hg A hP hsz hpos hD
 
@@ -402,16 +404,17 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
       rcases d with _ | w
       · trivial
       · obtain ⟨σv, hev, hv⟩ := hr hs hσ
-        obtain ⟨t', ht', hrel, hgw⟩ := hD t p n v w hq hd
+        obtain ⟨t', ht', hrel, hbw⟩ := hD t p n v w hq hd
         obtain ⟨σ', he', ht''⟩ := hr ht' hv
         refine ⟨σ', hev.trans he', ?_⟩
         rcases hv with hvr | ⟨hvb, _⟩
-        · rcases ht'' with hrl | ⟨hbad, hf⟩
-          · exact .inl (StRelG.of_rel hrl hrel (hgw hvr.2))
-          · exact .inr ⟨Mem.Bad.of_rel hbad hrel, hf⟩
-        · rcases ht'' with hrl | ⟨hbad, hf⟩
+        · obtain ⟨hwr, hgw⟩ := hrel σv hvr
+          rcases ht'' with hrl | ⟨hbad, hf⟩
+          · exact .inl (StRelG.of_rel hrl hwr hgw)
+          · exact .inr ⟨Mem.Bad.of_rel hbad hwr, hf⟩
+        · rcases ht'' with hrl | ⟨_, hf⟩
           · exact absurd hrl.1.mem.reads (Reaches.bad A ht' hvb)
-          · exact .inr ⟨Mem.Bad.of_rel hbad hrel, hf⟩
+          · exact .inr ⟨hbw hvb, hf⟩
   induction h with
   | fault hx =>
     intro σ hσ

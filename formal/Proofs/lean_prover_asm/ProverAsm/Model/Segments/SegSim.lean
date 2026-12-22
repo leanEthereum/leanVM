@@ -1,0 +1,136 @@
+module
+
+public import ProverAsm.Model.Segments.Simulate
+public import ProverAsm.Model.Segments.MemInv
+public import ProverAsm.Model.Segments.Reorder
+public import ProverAsm.Model.Segments.GPowTable
+
+/-!
+# The lockstep relation: a segment against the serial run
+
+A segment's walk is matched step by step by the serial walk from the state `t` at the segment's
+first iteration (`Simulate.lean`, `walkStepM_sim`), under a relation `SegSim` between the serial
+memory `u` and the segment's machine `y`, which says nothing about the merge. What the segment
+cannot see, the cells other iterations wrote and the links among them, the merge checks: a cell
+the segment saw unwritten (an `unwritten` event) and a store it made on a cell it saw unwritten (a
+`put` event) are checked against the merge's memory when the merge replays the event. `MergeView`
+is what the proof takes from the merge's success: a record (Reorder's `Abs`) of the merge's memory
+after each prefix of the segment's events, which holds the segment's own cells as they end and
+grows by each event, never gives a cell two values, and does not write a cell an `unwritten` event
+saw. The serial memory's record stays below it (`Sub`), so a cell the merge saw unwritten is
+unwritten serially, and a store the merge replayed succeeds serially.
+
+The simulation gives up on a segment that gave up, or whose events are no longer a prefix of the
+final ones (`SegEsc`): the merge's success says nothing about events it did not replay.
+-/
+
+namespace ProverAsm.Model.Segments
+
+open LeanVM LeanVM.Parameters LeanVM.Prover
+open ProverAsm.Model.Execute (Mem Cell CellState GPowTable LawfulGPowTable MemRel maxIndex)
+open Reorder
+
+@[expose] public section
+
+/-- The operation an event replays: a store or a link; an `unwritten` event replays none. -/
+def Event.op? : Event → Option MemOp
+  | .put c v => some (.put c v)
+  | .link a b => some (.link a b)
+  | .unwritten _ => none
+
+/-- `t` holds at least what `s` does, as classes: every value `s` gives a cell, and every link
+between touched cells. -/
+def Sub (s t : Abs) : Prop :=
+  (∀ x v, s.Has x v → t.Has x v) ∧ ∀ x y, s.Conn x y → s.Touched x → t.Conn x y
+
+/-- **What the proof takes from the merge's success**, for a segment that ended with the events
+`E` and the own cells `own` at the end: a record of the merge's memory after each prefix of its
+events (`segments.rs:401-422`), its own cells and their links installed first. -/
+structure MergeView (E : List Event) (own : Nat → Bool) (ownEnd : Nat → Cell) where
+  record : List Event → Abs
+  /-- An event adds its operation. -/
+  step : ∀ evs e, evs ++ [e] <+: E →
+    record (evs ++ [e]) = (e.op?.map ((record evs).add ·)).getD (record evs)
+  /-- No cell is given two values: every replayed store and link succeeded. -/
+  ok : ∀ evs, evs <+: E → (record evs).Ok
+  /-- A cell an `unwritten` event saw is unwritten where the merge replays the event. -/
+  unwritten : ∀ evs c, evs ++ [.unwritten c] <+: E → ∀ v, ¬ (record evs).Has c v
+  /-- The own cells as the segment ends, installed before the events. -/
+  ownEnd : ∀ evs k, evs <+: E → own k = true → (ownEnd k).state = .written →
+    (record evs).Has k (ownEnd k).word
+
+/-- The context of a segment's simulation: the serial state at its first iteration, its final
+events and own cells, what the merge gives, and the shared table. -/
+structure SegCtx (T : Type) where
+  t : Mem T
+  E : List Event
+  own : Nat → Bool
+  ownEnd : Nat → Cell
+  view : MergeView E own ownEnd
+  shared : T
+
+/-- **The simulation's escape**: the segment gave up, or its events are no longer a prefix of the
+final ones. -/
+def SegEsc {T : Type} (E : List Event) (y : SegMem T) : Prop :=
+  y.seg.abandoned = true ∨ ¬ y.seg.events.toList <+: E
+
+/-- The highest serial count an overlay cell reached: `t`'s count plus the segment's accesses. -/
+def overMax {T : Type} (t : Mem T) (y : SegMem T) : Nat :=
+  (y.seg.overlayKeys.map fun k ↦ match y.seg.overlay k with
+    | some o => if o.cell.count ≠ o.init then (t.cells k).count + (o.cell.count - o.init) else 0
+    | none => 0).foldl max 0
+
+variable {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T]
+
+/-- **The lockstep relation** between the serial memory `u` and the segment's machine `y`. -/
+structure SegSim (ctx : SegCtx T) (u : Mem T) (y : SegMem T) : Prop where
+  /-- An own cell the segment does not hold linked is the serial one, but for its count. -/
+  ownEq : ∀ k, y.own k = true → (y.mem.cells k).state ≠ .linked →
+    (u.cells k).word = (y.mem.cells k).word ∧ (u.cells k).state = (y.mem.cells k).state
+  /-- An own cell's count is the serial one. -/
+  ownCount : ∀ k, y.own k = true → (u.cells k).count = (y.mem.cells k).count
+  /-- An overlay cell the segment saw written is written serially, with its word. -/
+  overWritten : ∀ k o, y.own k = false → y.seg.overlay k = some o → o.cell.state = .written →
+    u.isWritten k = true ∧ u.word k = o.cell.word
+  /-- An overlay cell's serial count is `t`'s plus the segment's accesses. -/
+  overCount : ∀ k o, y.own k = false → y.seg.overlay k = some o →
+    (u.cells k).count + o.init = (ctx.t.cells k).count + o.cell.count
+  /-- A cell the segment has not touched keeps `t`'s count serially, and is written serially
+  where the segment would find it written. -/
+  freshCount : ∀ k, y.own k = false → y.seg.overlay k = none →
+    (u.cells k).count = (ctx.t.cells k).count
+  freshWritten : ∀ k, y.own k = false → y.seg.overlay k = none → (y.fresh k).state = .written →
+    u.isWritten k = true ∧ u.word k = (y.fresh k).word
+  /-- The serial `used`: `t`'s, covering the cells the segment covered. -/
+  used : u.used = max ctx.t.used y.seg.used
+  /-- The serial highest count: `t`'s, the own cells', and the overlay cells'. -/
+  counts : u.counts = max ctx.t.counts (max y.seg.counts (overMax ctx.t y))
+  /-- No unwritten read serially: a segment's read of an unwritten cell gives up. -/
+  reads : u.unwrittenReads = ctx.t.unwrittenReads
+  /-- The serial memory as classes: a statement's memory, whose record is below the merge's
+  after the same events, and holds the segment's links. -/
+  spec : ∃ σ s, MemRel u σ ∧ Models σ s ∧ Sub s (ctx.view.record y.seg.events.toList) ∧
+    ∀ k j, j ∈ y.seg.links k → s.Conn k j
+  /-- The own ranges are the context's, and the segment ends with the context's own cells. -/
+  own : y.own = ctx.own
+  /-- Nothing past `used` on either side. -/
+  cleanU : u.Clean
+  cleanY : y.Clean
+  /-- The tables: the serial one good, the shared one the context's and good, the segment's
+  cache of discrete logarithms sound. -/
+  tableU : LawfulGPowTable.Inv u.g
+  shared : y.mem.g = ctx.shared
+  sharedInv : LawfulGPowTable.Inv ctx.shared
+  cache : ∀ x k, y.seg.cache x = some k → g ^ k = x ∧ k < maxIndex
+
+/-- The simulation's escape is kept by every segment operation (C0). -/
+def SegEscPreserves (E : List Event) : Prop := Execute.Preserves (M := SegMem T) (SegEsc E)
+
+/-- **The segment's machine is simulated by the serial memory** (C8), from the per-operation
+lemmas C1-C7. -/
+def SegSimulates (ctx : SegCtx T) : Prop :=
+  Execute.Simulates (M := Mem T) (N := SegMem T) (SegEsc ctx.E) (SegSim ctx)
+
+end
+
+end ProverAsm.Model.Segments

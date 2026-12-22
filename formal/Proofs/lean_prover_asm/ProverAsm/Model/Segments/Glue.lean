@@ -88,7 +88,7 @@ theorem executeAsSeg_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : P
     (hsz : plan.prog.size ≤ 2 ^ 29) (hpos : 0 < plan.prog.size)
     {witness : List (String × List (List E))} (hw : givenTwice witness = false)
     {M : SegMachine (WalkState T) ExecError Arg G} {threads : Nat}
-    (hD : DispatchSoundRel plan M threads) {res : Except ExecError Execution}
+    (hD : DispatchSoundRel names C plan M threads) {res : Except ExecError Execution}
     (h : ExecuteAsSeg T plan M threads witness (pi.word0, pi.word1) res) :
     ExecOutcome prog res (Exec.execute prog pi adv) := by
   obtain ⟨o, ho, hres⟩ := h
