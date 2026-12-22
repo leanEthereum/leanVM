@@ -115,7 +115,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   obtain ⟨hstk, -, -, -, ⟨hgot, -, -⟩, -⟩ := hRt
   -- the regions' bytes are data memory
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
-  obtain ⟨h8, hnw, hmap, -, ⟨htnw, -⟩, -, hapT, hapG⟩ := hF
+  obtain ⟨h8, hnw, hmap, -, htnw, hsa, hapG⟩ := hF
   have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1
   obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
@@ -126,9 +126,16 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
         Apart (rspOf m - BitVec.ofNat 64 8) 2896 (gotAddr l) 8 := fun l hl => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     have hr : l ∈ runtimeSyms := by rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]
-    have hp : l ∈ proveCommitLoc.got := by rcases hl with rfl | rfl | rfl <;> simp [proveCommitLoc]
-    exact ⟨(hgot l hr).1, (hgot l hr).2.1, hapG l hp⟩
-  have hapT : Apart (rspOf m - BitVec.ofNat 64 8) 2896 (addrOf topologyLabel) 20 := hapT
+    obtain ⟨hw, hnwl, -⟩ := hgot l hr
+    refine ⟨hw, hnwl, Fragment.apart_of_disjoint (by decide) (by decide) (by unfold NoWrap at hnw ⊢; omega) hnwl
+      fun p h1 h2 => ?_⟩
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwl h2
+    exact hapG l hr i hi h1
+  -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts apart from the frame
+  have hapT : Apart (rspOf m - BitVec.ofNat 64 8) 2896 (addrOf topologyLabel) 20 :=
+    Fragment.apart_of_disjoint (by decide) (by decide) (by unfold NoWrap at hnw ⊢; omega) htnw fun p h1 h2 =>
+      (hsa.2 p (.inr (.inl (by unfold InRange at h2 ⊢; omega)))).2.2.2
+        ⟨(rspOf m - BitVec.ofNat 64 8, 2888 + 8), List.mem_append_right _ List.mem_cons_self, h1⟩
   -- the regions: the frame, `TOPOLOGY`, the slots
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (keepRegions m)[r]? = some (b, n) →
       (r = 0 ∧ b = rspOf m - BitVec.ofNat 64 8 ∧ n = 2896) ∨ (r = 1 ∧ b = addrOf topologyLabel ∧ n = 20) ∨
