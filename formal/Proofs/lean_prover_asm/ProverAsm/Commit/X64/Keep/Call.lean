@@ -100,7 +100,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   have hro' := hro r (roK_ro hr) i hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       proveCommitLoc.frame m0) (r.1 + BitVec.ofNat 64 i) := ⟨r, List.mem_append_left _ hrs, hin⟩
   have unm : ¬ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isNone := fun hw => by
@@ -168,7 +168,7 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
   have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (commitVtables ++ transformVtables) ++
+      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
     simp only [roK, List.append_assoc] at hrs ⊢
     exact hrs.trans (List.sublist_append_right _ _)
