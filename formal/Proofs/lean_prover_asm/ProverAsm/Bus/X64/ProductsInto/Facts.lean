@@ -272,8 +272,11 @@ theorem pre_parts (hpre : PIPre S cur m0) :
       OffStack m0 S (reg m0 .rdx) (24 * (cur.length / 4)) ∧
       Apart (reg m0 .rdi) (24 * cur.length) (reg m0 .rdx) (24 * (cur.length / 4)) ∧
       GotAt m0 S [(reg m0 .rdi, 24 * cur.length), (reg m0 .rdx, 24 * (cur.length / 4))] ["memcpy"] := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩, h11⟩ := hpre
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩, h11, -⟩ := hpre
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+
+/-- The input slice's bytes are below `2 ^ 63`. -/
+theorem len_bound (hpre : PIPre S cur m0) : 24 * cur.length < 2 ^ 63 := hpre.2.2
 
 theorem stack_facts (hpre : PIPre S cur m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -505,6 +508,49 @@ theorem tbl_apart_out (hpre : PIPre S cur m0) (h0 : 0 < cur.length / 4) :
   exact (tbl_facts hpre).2 a ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr ha1⟩
     ⟨(reg m0 .rdx, 24 * (cur.length / 4)), by simp, (inRange_iff hnw).mpr ha2⟩
 
+/-- The table is apart from the input slice, when that is not empty. -/
+theorem tbl_apart_in (hpre : PIPre S cur m0) (h0 : 0 < cur.length) :
+    Apart tblAddr 32 (reg m0 .rdi) (24 * cur.length) := by
+  have htn : NoWrap tblAddr 32 := by
+    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    simpa [reduceNibbles] using hnw
+  have hnw := (pre_parts hpre).2.2.2.2.2.2.2.1.1
+  unfold NoWrap at htn hnw
+  by_contra h
+  obtain ⟨a, ha1, ha2⟩ := common_of_not_apart (by decide) (by omega) h
+  exact (tbl_facts hpre).2 a ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr ha1⟩
+    ⟨(reg m0 .rdi, 24 * cur.length), by simp, (inRange_iff hnw).mpr ha2⟩
+
+/-- Where a run of `products_into` ends: the return with `ProductsIntoPost`, or a stop entry. -/
+def Done (S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProductsIntoPost S cur m0 st.data) ∨
+    AtStop st
+
+/-- **The return's contract**, from the memory, the registers and every row written. -/
+theorem post_of (hpre : PIPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d) (hdf : d.df = false)
+    (hrax : reg d .rax = reg m0 .rdx) (hrdx : (reg d .rdx).toNat = cur.length / 4)
+    (hrows : RowsOk cur m0 (fun _ => True) d.dmem) (hs : Saved m0 d) :
+    ProductsIntoPost S cur m0 d := by
+  have hnw := (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
+  refine ⟨hdf, hrax, hrdx, ⟨?_, ?_⟩, hM.mono fun a h => h.elim .inr .inl, hs⟩
+  · rw [mulPairsA_twice, List.length_map, List.length_range]; exact hnw
+  · rw [mulPairsA_twice]
+    intro q hq
+    rw [flatMap_length_uniform _ E.toBytes_length, List.length_map, List.length_range] at hq
+    have hj : q / 24 < cur.length / 4 := by omega
+    have h1 := hrows (q / 24) hj trivial (q % 24) (by rw [E.toBytes_length]; omega)
+    rw [addr_add, show 24 * (q / 24) + q % 24 = q by omega] at h1
+    have e1 : (((List.range (cur.length / 4)).map (prodRow cur)).flatMap E.toBytes)[q]? =
+        (prodRow cur (q / 24)).toBytes[q % 24]? := by
+      rw [show q = 24 * (q / 24) + q % 24 by omega, flatMap_getElem?_uniform _ E.toBytes_length _
+        (by omega), List.getElem?_map, List.getElem?_range hj]
+      simp only [Option.map_some, Option.bind_some]
+      rw [show (24 * (q / 24) + q % 24) / 24 = q / 24 by omega,
+        show (24 * (q / 24) + q % 24) % 24 = q % 24 by omega]
+    rw [h1]
+    rw [List.getElem?_eq_getElem, List.getElem?_eq_getElem] at e1
+    exact e1.symm
+
 /-- The table's facts, unpacked. -/
 theorem tbl_parts (hpre : PIPre S cur m0) :
     NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
@@ -585,6 +631,15 @@ theorem shl7_m3 (x : BitVec 64) (h : 384 * x.toNat < 2 ^ 64) :
       omega),
     Nat.mod_eq_of_lt (show 384 * x.toNat < 2 ^ 64 by omega)]
   ring
+
+/-- Multiplying by the inverse of 3 divides an exact multiple of 3. -/
+theorem mul_inv3 (x : Nat) (h : 3 * x < 2 ^ 64) :
+    BitVec.ofNat 64 (3 * x) * BitVec.ofNat 64 12297829382473034411 = BitVec.ofNat 64 x := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show 12297829382473034411 < 2 ^ 64 by decide),
+    Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega)]
+  omega
 
 theorem bult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp [CmpOp.apply, low, BitVec.ult]
@@ -737,6 +792,18 @@ structure Pmc [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : N
   r14 : g 23 = reg m0 .rdi + BitVec.ofNat 64 (1536 * (g 22).toNat) + BitVec.ofNat 64 1360
   rows : RowsOk cur m0 (· < 16 * (g 22).toNat) d.dmem
   tr : ∀ j < 8, X8At d.dmem (g 20 + BitVec.ofNat 64 (1984 + 192 * j)) (grp cur (g 22).toNat j)
+
+/-- At `b`: row `i` (ghost 27) of the tail, four times it in RDI (ghost 34), its tuple at ghost 35,
+its output at ghost 28; as at `t`. -/
+structure Pb [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop extends Base S cur m0 g d where
+  row : (g 27).toNat < cur.length / 4
+  r9 : g 28 = reg m0 .rdx + BitVec.ofNat 64 (24 * (g 27).toNat)
+  rbx : g 29 = reg m0 .rdx + BitVec.ofNat 64 (24 * (cur.length / 4))
+  tbl : ∀ i < 4, g (30 + i) = tblWord m0 i
+  rdi : g 34 = BitVec.ofNat 64 (4 * (g 27).toNat)
+  inb : g 35 = reg m0 .rdi + BitVec.ofNat 64 (96 * (g 27).toNat)
+  rows : RowsOk cur m0 (fun j => j < (g 27).toNat ∨ j < 16 * (cur.length / 64)) d.dmem
 
 /-- After the kernel's first call: the products of groups 0 to 3 at local 64, groups 4 to 7 still
 at 2752. -/

@@ -70,11 +70,14 @@ def VerticalProductsSpec [Host] (Sk : Nat) : Prop :=
   ∀ a b c d, Spec (Kraken.label! kernelLabel) (KPre Sk a b c d) (KPost Sk a b c d)
 
 /-- `products_into`'s entry state with `memcpy`'s GOT slot: `ProductsIntoPre` and the loader's slot
-holding `memcpy`'s address, apart from the stack and the two slices. (`ProductsIntoPre` does not
-state the slot; `CoarsenGot` is the same hypothesis for `coarsen`.) -/
+holding `memcpy`'s address, apart from the stack and the two slices; and the input slice's bytes
+below `2 ^ 63`, as Rust bounds every slice by `isize::MAX` bytes. (`ProductsIntoPre` states neither:
+`CoarsenGot` is the same slot hypothesis for `coarsen`; the code's tail starts at `len / 4` masked
+to 57 bits, which needs the bound.) -/
 def PIPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
   ProductsIntoPre S cur m ∧
-    GotAt m S [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] ["memcpy"]
+    GotAt m S [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] ["memcpy"] ∧
+    24 * cur.length < 2 ^ 63
 
 /-- `products_into`'s contract with `memcpy`'s GOT slot. -/
 def PISpec [Host] (S : Nat) : Prop :=
