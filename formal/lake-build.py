@@ -435,6 +435,15 @@ def cgroup_file(name: str) -> Path | None:
     return path if line.startswith("0::") and path.exists() else None
 
 
+def total_memory() -> int:
+    """The machine's memory, or this process's cgroup's limit if smaller, in bytes (`check-all.sh` reads it too)."""
+    total = meminfo("MemTotal")
+    if limit := cgroup_file("memory.max"):
+        text = limit.read_text(encoding="ascii").strip()
+        total = min(total, int(text)) if text.isdigit() else total
+    return total
+
+
 def cpu_ticks() -> tuple[int, int]:
     """The machine's busy and total CPU ticks."""
     if MAC:
@@ -782,10 +791,7 @@ def main() -> None:
     if opts.dev and opts.seed:
         sys.exit("lake-build: --seed records the real build, not a --dev one")
     no_huge_pages()
-    total = meminfo("MemTotal")
-    if limit := cgroup_file("memory.max"):
-        text = limit.read_text(encoding="ascii").strip()
-        total = min(total, int(text)) if text.isdigit() else total
+    total = total_memory()
     budget = int(opts.mem * GB) if opts.mem else max(total - 4 * GB, 2 * GB)
     if not opts.no_scope:
         in_scope(int(opts.cap * GB) if opts.cap else total - GB, budget)

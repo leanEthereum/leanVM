@@ -536,29 +536,39 @@ vectors() {
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
-  local gd f name pids=() outs=() i rc=0 prove
+  local gd f name gb slots out rc=0 refused=()
   gd=$(mktemp -d)
+  mkdir "$gd/out"
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
   (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  # each case's witness check, each case's run and the leaf's proof are independent processes
-  [ -e "$gd/diff/leaf.txt" ] || fail "guest-diff: no leaf case to prove"
-  for f in "$gd"/diff/*.txt; do
-    name=$(basename "$f" .txt)
-    in_lean_vm .lake/build/bin/guest-diff "$f" > "$gd/guest-diff.$name.out" 2>&1 &
-    pids+=($!) outs+=("$gd/guest-diff.$name.out")
-    prove=()
-    [ "$name" != leaf ] || prove=(--prove-case leaf)
-    in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" ${prove[@]+"${prove[@]}"} "$f" > "$gd/guest-run.$name.out" 2>&1 &
-    pids+=($!) outs+=("$gd/guest-run.$name.out")
-  done
-  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/ > "$gd/leanvm-execute.out" 2>&1 &
-  pids+=($!) outs+=("$gd/leanvm-execute.out")
-  in_lean_vm .lake/build/bin/aggregate-diff --prove-case leaf "$gd"/diff/api/*.txt > "$gd/aggregate-diff.out" 2>&1 &
-  pids+=($!) outs+=("$gd/aggregate-diff.out")
-  for i in "${!pids[@]}"; do wait "${pids[$i]}" || rc=1; cat "${outs[$i]}"; done
+  # the calls the Rust refused, which have no other case
+  for f in "$gd"/diff/api/*.txt; do [ -e "$gd/diff/$(basename "$f")" ] || refused+=("$f"); done
+  # Each case's API call, witness check and run are independent processes, listed the longest first. The leaf is proved
+  # at two rates: the call's `2^-1`, where the proof is the Rust's, and `guest-run`'s `2^-2`.
+  process() { printf '%s' "$gd/out/$1"; shift; printf ' %s' "$@"; echo; }
+  {
+    process api.leaf aggregate-diff --prove-case leaf "$gd/diff/api/leaf.txt"
+    process run.leaf guest-run --rust "$gd/exec" --prove-case leaf "$gd/diff/leaf.txt"
+    for f in $(ls -S "$gd"/diff/*.txt); do
+      name=$(basename "$f" .txt)
+      [ "$name" = leaf ] || process "api.$name" aggregate-diff "$gd/diff/api/$name.txt"
+    done
+    process api.refused aggregate-diff "${refused[@]}"
+    for f in $(ls -S "$gd"/diff/*.txt); do process "diff.$(basename "$f")" guest-diff "$f"; done
+    for f in $(ls -S "$gd"/diff/*.txt); do
+      [ "$(basename "$f")" = leaf.txt ] || process "run.$(basename "$f")" guest-run --rust "$gd/exec" "$f"
+    done
+    process execute leanvm-execute "$gd"/exec/*/
+  } > "$gd/processes"
+  # One holds up to 4 GB, and a build runs beside them: one per 8 GB of memory, the cores at most.
+  gb=$(python3 -I -c 'import runpy; print(runpy.run_path("lake-build.py")["total_memory"]() >> 30)')
+  slots=$((gb / 8 < cores ? gb / 8 : cores))
+  in_lean_vm xargs -P "$((slots > 1 ? slots : 1))" -L 1 \
+    sh -c 'out=$1 exe=$2; shift 2; ".lake/build/bin/$exe" "$@" > "$out" 2>&1' _ < "$gd/processes" || rc=1
+  while read -r out _; do [ ! -e "$out" ] || cat "$out"; done < "$gd/processes"
   rm -rf "$gd"
   return "$rc"
 }
