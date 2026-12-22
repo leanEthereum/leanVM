@@ -1,0 +1,77 @@
+module
+
+public import Bridge.ProverAsm.Statement.Commit.X64
+
+/-!
+# `mle_eval_par`'s machine-code contract
+
+`primitives::multilinear::mle_eval_par(table, point) -> F192` in the pinned `x86v3clmul` tier: RDI the
+result's 24 bytes, RSI and RDX the table (`F64`s), RCX and R8 the point (`F192`s). It panics unless the table
+has at most `2^|point|` words (and, on its parallel path, a whole number of rows), so a run may end at a stop
+entry (`SpecOrStop`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words at the
+point: `mleK`, as lane B's model `ProverAsm.Mle.mleEvalPar_eq` proves of the Rust's evaluation. On a large table it
+dispatches on the thread pool (`fill_eq_table`'s `eq` table, then `map_reduce` over the rows), so the call returns
+as code that dispatches (`DispatchPost`).
+
+It is a callee of `pcs::ood::ood_sample` (`ProverAsm.Statement.Commit.X64.OodSpec`), whose read-only data
+(`oodTables`) and job vtables (`mleEvalVtables`, `fillEqVtables`) are the ones it and its callees read.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Contract.Commit.MleEvalPar
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+/-- `primitives::multilinear::mle_eval_par`. -/
+def mleEvalParLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par"
+
+/-- The multilinear of `table`, zero past its end, at `point`: `mle_eval_par`'s value. -/
+def mleValue (table : List K) (point : List E) : E :=
+  mleK (Array.ofFn (n := 2 ^ point.length) fun i ↦ table.getD i.val 0) point
+
+section
+variable [Kraken.Labels]
+
+/-- The regions of `mle_eval_par`'s arguments: the result, the table, the point. -/
+def mleRegions (m : MachineData) (tableLen pointLen : Nat) : List (BitVec 64 × Nat) :=
+  [(reg m .rdi, 24), (reg m .rsi, 8 * tableLen), (reg m .rcx, 24 * pointLen)]
+
+/-- `mle_eval_par`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers' scratches `sc`;
+the table's words `table` at RSI, its length in RDX; the point's scalars `point` at RCX, its length in R8, at most
+`63`; the result's 24 bytes at RDI mapped; the read-only data (`oodTables`) and the jobs' vtables
+(`mleEvalVtables`, `fillEqVtables`). The arguments and the tables are apart, off the stack, none of the runtime's;
+no thread has panicked, and the counter is apart from what the call writes (`PanicFree`); the tables and the
+counter are none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads
+are apart from the arguments (`SharedApart`), and the scratches from them (`ScratchPre`). -/
+def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (table : List K) (point : List E) (m : MachineData) : Prop :=
+  let rs := mleRegions m table.length point.length
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+    KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧
+    BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
+    point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S oodTables ∧
+    VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    Regions σ m S (rs ++ tableRegions oodTables) ∧ ScratchPre T sc (rs ++ tableRegions oodTables) ∧
+    PanicFree S (rs ++ sc.regions T) m ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions oodTables) m
+
+/-- `mle_eval_par`'s return: the table's multilinear at the point (`mleValue`) at the result; memory changed only
+in the result and what code that dispatches may write; the pool ready for the next dispatch (`DispatchPost`). -/
+def MleEvalParPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (table : List K) (point : List E) (m m' : MachineData) : Prop :=
+  ∃ σ', DispatchPost rt S σ σ' pool wp cell T sc (InRange (reg m .rdi) 24) m.dmem m m' ∧
+    BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
+
+end
+
+/-- **`mle_eval_par`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
+thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
+def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
+    SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
+      (MleEvalParPost rt S σ T pool wp cell sc table point)
+
+end ProverAsm.Contract.Commit.MleEvalPar
