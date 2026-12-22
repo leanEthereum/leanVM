@@ -145,13 +145,9 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
           .inr (.inr (.inr (.inr (.inl hin))))
         exact hag1 _ hs (fun hm ↦ (hdisp.apart _ (.inl ⟨hT, hm⟩)).2.2.2.2.1 hin)
           fun he ↦ hitA.2.2.2.2.1 (he ▸ hin)
-      obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, hvnw⟩ := hdisp.vt
-      have hv0 := hvt 0 (by decide) (by rw [BitVec.add_zero]; exact v0)
-      rw [BitVec.add_zero] at hv0
-      refine fill_jobAt (fun h0 ↦ ?_) hM1.data hM1.vt hM1.tasks
-        ⟨hv0, hvt 8 (by decide) v8, hvt 16 (by decide) v16, hvt 24 (by decide) v24,
-          hvt 32 (by decide) v32, hvt 40 (by decide) v40⟩ hvnw
-      have := congrArg BitVec.toNat h0
+      obtain ⟨v40, hvnw⟩ := hdisp.vt
+      refine ⟨fun h0 ↦ ?_, hM1.data, hM1.vt, hM1.tasks, hvt 40 (by decide) v40, hvnw⟩
+      have := congrArg BitVec.toNat (show y.data = 0 from h0)
       rw [show y.data = fb m0 + BitVec.ofNat 64 72 from rfl, fb_off hpre (by decide)] at this
       simp at this
     · refine hdisp.pub.cellW.of_agree fun i hi ↦ ?_

@@ -18,7 +18,7 @@ dispatches `out[h·2^10 + l] = high[h]·low[l]` on the pool (`fillJob`), then fr
 The dispatch reads the thread's and the pool's shared memory (`Disp`, `DispAt`): `TOPOLOGY`
 (`num_threads()` is `T`), `IN_TASK` (at `tb` plus the `tls_index`'s offset word `dtp` plus its `@DTPOFF`),
 `WORKER_ID` (at `cell`, worker `w0`), with `T ≥ 2` the pool at `p` (`PoolPre`), the workers'
-scratches (`TlsScratch`), the closure's vtable and the trampoline's constant. It may write the
+scratches (`TlsScratch`), the closure's vtable's `call` slot and the trampoline's constant. It may write the
 pool's memory, `IN_TASK` and the workers' scratch lines (`dispW`), and hands them to the runtime
 (its `drain` may).
 
@@ -108,7 +108,8 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   tls : TlsScratch σ X.T X.tbs X.off lines d
   tlsIdx : WordAt d (addrOf inTaskTlsIndex + 8#64) 8 X.dtp ∧
     Mapped d (addrOf inTaskTlsIndex) 16 ∧ NoWrap (addrOf inTaskTlsIndex) 16
-  vt : FillVtableAt d (addrOf vtLabel) ∧ NoWrap (addrOf vtLabel) 48
+  /-- The vtable's `call` slot holds the trampoline (the dispatch reads no other word of it). -/
+  vt : VtableSlotAt d (addrOf vtLabel) vtableCall (Kraken.label! fillTrampoline)
   const : WordAt d (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 ∧
     NoWrap (addrOf fillConst) 32
   own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧ GotApart q 1
