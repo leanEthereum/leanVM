@@ -40,7 +40,7 @@ theorem rho_iff (rd : Reader) (x N rho chi : E) :
     coreProgram.Rel rd fn_idx% «verify_sub_loop0» [x, N, rho, chi] [] ↔
       RhoB rd rho chi x ∧ IsInK (x * gen + N) ∧
         (x * gen + N ≠ 0 → coreProgram.Rel rd fn_idx% «verify_sub_loop0» [x * gen, N, rho, chi] []) := by
-  rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «verify_sub_loop0») rfl)]
+  rw [rel_iff_fnSem find% «verify_sub_loop0»]
   vc [B1.word_gen]
   constructor
   · rintro ⟨v, l1, l2, hk, hn, -⟩

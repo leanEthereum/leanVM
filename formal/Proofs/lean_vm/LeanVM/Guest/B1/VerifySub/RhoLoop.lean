@@ -43,7 +43,7 @@ theorem rho_step {rd : Reader} {N rho chi : E} (d : ℕ) (x : E)
     RhoB rd rho chi x ∧
       (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «verify_sub_loop0» [x * gen, N, rho, chi] []) := by
   revert h
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_sub_loop0») rfl)]
+  rw [B1.relN_succ_iff_fnSem find% «verify_sub_loop0»]
   vc [B1.word_gen]
   rintro ⟨v, l1, l2, -, hn, -⟩
   exact ⟨⟨v, l1, l2⟩, hn⟩

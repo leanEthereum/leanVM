@@ -31,13 +31,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 theorem find_cp : coreProgram.find? fn_idx% «certify_placement» = some fn% «certify_placement» :=
-  coreProgram_find?_at (j := idx% «certify_placement») rfl
+  find% «certify_placement»
 
 theorem find_vt : coreProgram.find? fn_idx% «verify_tables» = some fn% «verify_tables» :=
-  coreProgram_find?_at (j := idx% «verify_tables») rfl
+  find% «verify_tables»
 
 theorem find_vsub : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify_sub» :=
-  coreProgram_find?_at (j := idx% «verify_sub») rfl
+  find% «verify_sub»
 
 variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}
 
