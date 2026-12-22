@@ -18,13 +18,24 @@ whole concurrent run as a sequential one (`DrainSpec`): the ranges are a tiling 
 value to `n` (`Tiles`), each claimed by one of the `T` workers (`T` is the pool's thread count,
 `TopologyAt`), and the memory after the dispatch is the trampoline's effect (`eff`) on the claims
 run one after the other, in an order that keeps each worker's claims in index order (`Reorder`).
-The trampoline's machine contract (`JobSpec`) gives `eff`. The contract requires the claims of
-different workers to be free of data races, but for words in `A` that only atomic instructions
-access (`RaceFree`), and to commute (`CommuteUpTo`) (`DrainSpecRaceFree`). A job whose claims
-synchronize through atomic read-modify-writes of named words (one claim reads what another wrote,
+The trampoline's machine contract (`JobSpec`) gives `eff`, for the claims a dispatch makes
+(`ClaimOf`: nonempty, inside the tasks, run by one of the `T` workers), from a memory in which the
+job's invariant `Inv` holds (the environment that the trampoline reads and the buffers it writes,
+which the dispatcher sets up before `drain`) and with a scratch stack and a return address apart
+from the job's bytes `J` (those words and buffers, `scratchRet`). `Inv` holds when `drain` is
+entered, and it reads no byte that a claim writes (`InvFrame`), so it holds at the start of every
+claim; the dispatcher's stack below `drain` is apart from `J`, and a worker's stack is its own
+mapping, apart from it too. A claim may also need what is particular to it (`Ready`, as a block not
+yet done that the claim alone marks done): `Ready` holds for each claim when `drain` is entered,
+and the other claims keep it, by their writes (`ReadyFrame`) or by each of their steps
+(`ReadySteps`), so it holds at the claim's start. The contract requires the claims of different
+workers to be free of data races, but for words in `A` that only atomic instructions access
+(`RaceFree`), and to commute (`CommuteUpTo`) (`DrainSpecRaceFree`). A job whose claims synchronize
+through atomic read-modify-writes of named words (one claim reads what another wrote,
 ordered by the atomics) takes the second route (`DrainSpecLinearizable`): its claims, cut into steps
-at those atomics, are linearizable (`Linearizable`), and the memory after the dispatch is the run of
-whole claims in some order (`DrainPostAnyOrder`).
+at those atomics, each step on memory and the claim's own local state (what the claim holds in
+registers across a step, as a read-modify-write's result), are linearizable (`Linearizable`), and the
+memory after the dispatch is the run of whole claims in some order (`DrainPostAnyOrder`).
 
 A claim that allocates gets its blocks from the allocator, which all the workers call. The blocks
 it hands out depend on the order of the calls, so two orders of such claims end in states that
@@ -65,22 +76,60 @@ structure Job where
   entry : Int64
 
 /-- The trampoline's precondition on a claim: RDI is the job's environment, RSI and RDX the range,
-the stack has `S` bytes, and the running thread's `WORKER_ID` (its thread-local word at `cell`)
-holds the claim's worker. -/
-def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (c : Claim) (m : MachineData) : Prop :=
+the stack has `S` bytes, which with the return address are apart from the job's bytes `J`, the
+running thread's `WORKER_ID` (its thread-local word at `cell`) holds the claim's worker, memory
+meets the job's invariant `Inv` and the claim's readiness `Ready c`, and the direction flag is
+clear (the System V ABI). -/
+def ClaimPre (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (c : Claim) (m : MachineData) :
+    Prop :=
   reg m .rdi = job.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧
-    StackOk m S ∧ WordAt m.dmem cell 8 c.worker
+    StackOk m S ∧ (∀ p, scratchRet m S p → ¬ J p) ∧ WordAt m.dmem cell 8 c.worker ∧
+    Inv m.dmem ∧ Ready c m.dmem ∧ m.df = false
 
 /-- The trampoline's postcondition on a claim: memory is the claim's effect `eff c` up to `Same`, but
-for the scratch stack; the callee-saved registers are kept. -/
+for the scratch stack; the callee-saved registers are kept, and the direction flag is clear. -/
 def ClaimPost (S : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
     (c : Claim) (m m' : MachineData) : Prop :=
-  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧ Saved m m'
+  (∃ d, Same d (eff c m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧ Saved m m' ∧
+    m'.df = false
 
-/-- **The trampoline's contract**, on every claim, with the effect `eff` up to `Same`. -/
-def JobSpec [Host] (S : Nat) (job : Job) (cell : BitVec 64) (eff : Claim → DataMem → DataMem)
+/-- **The trampoline's contract**, on every claim that a dispatch among `T` workers makes, from a
+memory that meets `Inv` and the claim's `Ready` and a stack apart from `J`, with the effect `eff`
+up to `Same`. -/
+def JobSpec [Host] (S T : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∀ c, Spec job.entry (ClaimPre S job cell c) (ClaimPost S eff Same c)
+  ∀ c, ClaimOf T job.tasks c →
+    Spec job.entry (ClaimPre S job cell Inv J Ready c) (ClaimPost S eff Same c)
+
+/-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
+to the claims' footprints `W` that keeps mapped memory mapped. -/
+def InvFrame (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
+  ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c, W c p) → Inv d'
+
+/-- A claim's readiness survives the other claims' writes: a change of memory confined to the
+footprints `W` of claims on ranges disjoint from it, that keeps mapped memory mapped, keeps it. -/
+def ReadyFrame (Ready : Claim → DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
+  ∀ c d d', Ready c d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c', RangesApart c c' ∧ W c' p) →
+    Ready c d'
+
+/-- A claim's readiness survives each step of the claims on ranges disjoint from it, whatever
+their local state. -/
+def ReadySteps {L : Type} (Ready : Claim → DataMem → Prop)
+    (steps : Claim → List (DataMem × L → DataMem × L)) : Prop :=
+  ∀ c c', RangesApart c c' → ∀ f ∈ steps c', ∀ d l, Ready c d → Ready c (f (d, l)).1
+
+/-- The job's invariant holds of every memory that `Same` relates to one where it holds: in the
+concurrent run a claim starts from memory that is only `Same` as the sequential run's (the
+allocator put the blocks elsewhere). -/
+def InvSame (Same : DataMem → DataMem → Prop) (Inv : DataMem → Prop) : Prop :=
+  ∀ d d', Same d d' → Inv d → Inv d'
+
+/-- A claim's readiness holds of every memory that `Same` relates to one where it holds, as
+`InvSame`. -/
+def ReadySame (Same : DataMem → DataMem → Prop) (Ready : Claim → DataMem → Prop) : Prop :=
+  ∀ c d d', Same d d' → Ready c d → Ready c d'
 
 /-- **Equal up to the allocator's choice of blocks.** `Same d d'` says that `d'` is `d` with the
 heap blocks that the allocator handed out during the dispatch moved by a bijection, and every
@@ -156,68 +205,118 @@ def JobAt (p : BitVec 64) (job : Job) (d : DataMem) : Prop :=
 /-- The stack `drain` needs for itself, above a claim's. -/
 def drainFrame : Nat := 128
 
+/-- Every claim that a dispatch among `T` workers can make from the counter's value `c` is ready
+in `d`. -/
+def AllReady (T : Nat) (job : Job) (c : Nat) (Ready : Claim → DataMem → Prop) (d : DataMem) :
+    Prop :=
+  ∀ k, ClaimOf T job.tasks k → c ≤ k.start → Ready k d
+
 /-- `drain(pool)`'s precondition (RDI): the stack has `S + drainFrame` bytes, `num_threads()` is
-`T`, the pool's counter holds `c`, the job is published, and the dispatcher's `WORKER_ID` (at
-`cell`) holds `w0`. -/
+`T`, the pool's counter holds `c`, the job is published, the running thread's `WORKER_ID` (at
+`cell`) holds `w0`, one of the `T` workers (the dispatcher is worker `0`, and a joined worker that
+drains has its own index), and the direction flag is clear (the System V ABI). -/
 def DrainPre [Kraken.Labels] (S T : Nat) (job : Job) (cell : BitVec 64) (c w0 : Nat) (m : MachineData) :
     Prop :=
   let p := reg m .rdi
   StackOk m (S + drainFrame) ∧ TopologyAt T m.dmem ∧
     WordAt m.dmem (p + BitVec.ofNat 64 poolCounter) 8 c ∧ JobAt p job m.dmem ∧
-    WordAt m.dmem cell 8 w0
+    WordAt m.dmem cell 8 w0 ∧ w0 < T ∧ m.df = false
+
+/-- **The memory a dispatch leaves unstated, `Free`**: in the sequential view every claim runs on
+the dispatcher, with its thread-local storage, where in the concurrent run each runs on its worker's
+thread. A job whose claims keep a thread-local cache (the NTT's scratch, `TlsScratch`) names the
+caches of all the workers, with the memory they may grow into, as `Free` (`ScratchFree`); a job
+without one takes nothing (`fun _ ↦ False`). The invariant and every claim's readiness survive any
+change to `Free` that keeps mapped memory mapped, and what a claim writes outside `Free` does not
+depend on `Free`. -/
+structure FreeFrame (eff : Claim → DataMem → DataMem) (Inv : DataMem → Prop)
+    (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop) : Prop where
+  inv : ∀ d d', Inv d → Kept d d' → SameOutside d d' Free → Inv d'
+  ready : ∀ c d d', Ready c d → Kept d d' → SameOutside d d' Free → Ready c d'
+  eff : ∀ c d d', SameOutside d d' Free → ∀ p, ¬ Free p → (eff c d).get? p = (eff c d').get? p
 
 /-- `drain`'s postcondition: for some tiling of `c` to the job's task count among `T` workers and
 some order of its claims that keeps each worker's claims in index order, memory is the claims'
-effects in that order up to `Same`, but for the scratch stack and the pool's counter; the
-callee-saved registers are kept. -/
+effects in that order up to `Same`, but for the scratch stack, the pool's counter and `Free`; the
+callee-saved registers are kept, and the direction flag is clear. -/
 def DrainPost (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (m m' : MachineData) : Prop :=
+    (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
   (∃ cs π d, Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
-    SameOutside d m'.dmem
-      (fun q ↦ scratch m (S + drainFrame) q ∨ InRange (p + BitVec.ofNat 64 poolCounter) 8 q)) ∧
-    Saved m m'
+    SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
+      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+    Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
-contract with an effect up to a renaming of the blocks it allocates, confined to footprints that are
-free of data races between concurrent claims but for atomic words, and whose concurrent claims
-commute up to that renaming, `drain` meets `DrainPre` and `DrainPost`. -/
+contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
+with an effect up to a renaming of the blocks it allocates, confined to footprints that the
+invariant does not read and that keep each other claim's readiness, with an invariant and a
+readiness that the renaming keeps, free of data races between concurrent claims but for atomic
+words, whose concurrent claims commute up to that renaming, and whose thread-local memory `Free`
+neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
+memory meeting the invariant and every claim's readiness and its own stack and return address
+apart from the job's bytes, meets `DrainPre` and `DrainPost`. -/
 def DrainSpecRaceFree [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
-    (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop),
-    UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
-      RaceFree W R A → AtomicWords A → CommuteUpTo Same eff →
-      Spec (Kraken.label! drainLabel) (DrainPre S T job cell c w0) (DrainPost S T job c eff Same)
+    (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
+    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop),
+    UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
+      Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
+      CommuteUpTo Same eff →
+      Spec (Kraken.label! drainLabel)
+        (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
+          ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (DrainPost S T job c eff Same Free)
 
 /-- `drain`'s postcondition for a linearizable job: for some tiling of `c` to the job's task count
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
-`Same`, but for the scratch stack and the pool's counter; the callee-saved registers are kept. -/
+`Same`, but for the scratch stack, the pool's counter and `Free`; the callee-saved registers are
+kept, and the direction flag is clear. -/
 def DrainPostAnyOrder (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (m m' : MachineData) : Prop :=
+    (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
   (∃ cs π d, Tiles T c job.tasks cs ∧ π.Perm cs ∧ Same d (runClaims eff π m.dmem) ∧
-    SameOutside d m'.dmem
-      (fun q ↦ scratch m (S + drainFrame) q ∨ InRange (p + BitVec.ofNat 64 poolCounter) 8 q)) ∧
-    Saved m m'
+    SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
+      InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q)) ∧
+    Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
-contract with an effect up to a renaming of the blocks it allocates, confined to footprints, whose
-claims interleave only at atomic read-modify-writes (`fetch_add` with `AcqRel`) of the aligned words
-`L`, and whose interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to
-the renaming, the run of whole claims in some order), `drain`, entered with memory in `Pre`, meets
-`DrainPre` and `DrainPostAnyOrder`. The claims'
-non-atomic accesses to shared memory must be ordered by the chain of those read-modify-writes
-(`formal/Proofs/lean_prover_asm/TCB-runtime.md`). -/
+contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
+with an effect up to a renaming of the blocks it allocates, confined to footprints that the
+invariant does not read, whose steps keep each other claim's readiness, with an invariant and a
+readiness that the renaming keeps, whose claims interleave only at their atomic accesses to the
+aligned 8-byte words `L`, and whose interleavings from the states `Pre` are linearizable
+(`Linearizable`: each is, up to the renaming, the run of whole claims in some order), and whose thread-local memory `Free` neither the invariant, the readiness nor the
+claims' other writes depend on, `drain`, entered with memory in `Pre`, meeting the invariant and
+every claim's readiness, and its own stack and return address apart from the job's bytes, meets
+`DrainPre` and `DrainPostAnyOrder`.
+
+An atomic access is a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, one
+`lock cmpxchg` of the compare-and-swap loop of `fetch_min`) or an aligned 8-byte load, and each
+step of `steps` ends at one. The Rust memory ordering does not matter (`Relaxed` is enough, as
+`find_first`'s loads and `fetch_min` use): x86-64 orders the `lock`-prefixed read-modify-writes
+totally, each a full barrier, and an aligned 8-byte load reads one write whole, so the machine's
+run is an interleaving of the steps. What the route requires beyond `Linearizable` is that every
+non-atomic access of a claim to a byte that another claim also accesses, one of the two writing,
+is ordered with it through those atomics (`formal/Proofs/lean_prover_asm/TCB-runtime.md`); a job
+whose claims share no byte but the words `L` meets it outright. -/
 def DrainSpecLinearizable [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : List (BitVec 64))
-    (steps : Claim → List (DataMem → DataMem)) (Pre : DataMem → Prop),
-    UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
-      (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps eff T →
-      Spec (Kraken.label! drainLabel) (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem)
-        (DrainPostAnyOrder S T job c eff Same)
+    (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
+    (Free : BitVec 64 → Prop),
+    UpToBlocks eff Same B P → JobSpec S T job cell Inv J Ready eff Same →
+      Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
+      ReadySame Same Ready → FreeFrame eff Inv Ready Free →
+      (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
+      Spec (Kraken.label! drainLabel)
+        (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
+          AllReady T job c Ready m.dmem ∧ ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
+        (DrainPostAnyOrder S T job c eff Same Free)
 
 /-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent
 claims commute (`DrainSpecRaceFree`) and linearizable jobs (`DrainSpecLinearizable`). -/
@@ -255,10 +354,20 @@ def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
       InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
         BitVec.ofNat 64 threadParker) 4 q
 
+/-- The label of `std::panicking::panic_count::GLOBAL_PANIC_COUNT`. -/
+def globalPanicCountLabel : Label :=
+  "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
+
+/-- **No thread is panicking**: `GLOBAL_PANIC_COUNT` is `0`. A mutex guard (the pool's dispatch
+lock, inlined at every dispatch) reads it, its high bit (`ALWAYS_ABORT`) shifted out, and calls
+`panic_count::is_zero_slow_path` only when it is not `0`; at `0` the guard is not poisoned. A panic
+ends the run at a stop entry (`stopEntries`), so in a run that returns the count stays `0`. -/
+def NoPanic [Kraken.Labels] (d : DataMem) : Prop := WordAt d (addrOf globalPanicCountLabel) 8 0
+
 /-- The pool between two dispatches: `POOL` holds `p` and is initialized, the `Pool` at `p` is data
 memory that does not wrap around, both locks are free and not poisoned, no panic payload is
-pending, and the workers' array of `T` workers at `wp` is data memory, each started worker's parker
-word too. -/
+pending, the workers' array of `T` workers at `wp` is data memory, each started worker's parker
+word too, and no thread is panicking (`NoPanic`). -/
 def PoolAt [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
   WordAt d (addrOf poolLabel) 8 p.toNat ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧
     Mapped d p poolBytes ∧ NoWrap p poolBytes ∧
@@ -268,7 +377,7 @@ def PoolAt [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat ∧
     WordAt d (p + BitVec.ofNat 64 poolWorkersLen) 8 T ∧
     Mapped d wp (workerBytes * T) ∧ NoWrap wp (workerBytes * T) ∧
-    ∀ q, PoolMem p wp T d q → (d.get? q).isSome
+    (∀ q, PoolMem p wp T d q → (d.get? q).isSome) ∧ NoPanic d
 
 /-- The label of `OnceLock<Topology>::initialize`, which `TOPOLOGY`'s first reader calls. -/
 def topologyInitLabel : Label :=
@@ -285,15 +394,22 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       KeepsLive σ σ' ∧ TopologyAt T m'.dmem)
 
-/-- **The pool's setup**: with `num_threads()` `T`, it creates the pool and its `T - 1` worker
-threads, in memory taken from the runtime's or unmapped, which the runtime no longer owns, and
-writes the 16 bytes of `POOL`; then the pool is at some `p`, between two dispatches. -/
+/-- `POOL` is not initialized: its `Once` word, at offset 8, is data memory and not `0`
+(`COMPLETE`), which the dispatch's fast path tests before it calls the setup. -/
+def PoolUninit [Kraken.Labels] (d : DataMem) : Prop :=
+  ∃ s, WordAt d (addrOf poolLabel + 8#64) 4 s ∧ s ≠ 0
+
+/-- **The pool's setup**: called while `POOL` is not initialized, with `num_threads()` `T`, it
+creates the pool and its `T - 1` worker threads, in memory taken from the runtime's or unmapped,
+which the runtime no longer owns and which is apart from the scratch stack and the return address,
+and writes the 16 bytes of `POOL`; then the pool is at some `p`, between two dispatches. -/
 def PoolInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ T, Spec (Kraken.label! poolInitLabel) (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem)
+  ∀ σ T, Spec (Kraken.label! poolInitLabel)
+    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem)
     (fun m m' ↦ ∃ σ' p wp, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
       KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
       ∀ q, PoolMem p wp T m'.dmem q →
-        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratch m S q)
+        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q)
 
 end
 
