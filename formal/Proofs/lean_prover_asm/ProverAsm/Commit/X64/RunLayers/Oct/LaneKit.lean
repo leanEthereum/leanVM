@@ -21,7 +21,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Oct
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt ProverAsm.Statement.Commit
 open LeanVM.Parameters
-open ProverAsm.Commit.X64.RunLayers.Lone (writes_of_edgeOkF)
+open ProverAsm.Commit.X64.RunLayers.Lone (writes_of_edgeOkF word_apart)
 
 set_option Elab.async false
 
@@ -350,6 +350,26 @@ theorem to_ch (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
       · rw [hbs 7 (by decide), h0, BitVec.add_zero, hsr 7 (by decide)]
         exact (hsl p len hs).2
 
+/-- **The chunks' bytes** at a cut of lane `c`'s chunks: in the block. -/
+theorem ch_blk (h : OctPre S a m0) {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {sc : Bool}
+    (hArs : A.rs = rs14 ++ chX sc) {i c : Nat} (hi : i < a.e) (hc : c + 8 ≤ a.n)
+    (hch : ChunkG a g i c) : ∀ x, InLim (A.envAt k g d) chunkD x → InRange a.blk (8 * a.be) x := by
+  have hnwb := blk_nw h
+  rintro x ⟨q, hq', b, sz, hb, hlo, hhi⟩
+  simp only [chunkD, List.mem_map, List.mem_range] at hq'
+  obtain ⟨j, hj, rfl⟩ := hq'
+  have hb' : (A.regions g)[14 + j]? = some (b, sz) := hb
+  rw [regions_hi hArs (m := 14) rfl, chX_blk sc j hj] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, rfl⟩ := hb'
+  have hin := a.shape.chunk_in (w := 8) (j := j) hi (by simpa using hj) hc (by decide)
+  simp only [OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_be] at hin
+  dsimp only at hlo hhi
+  rw [hch j hj, Shape.row_chunk, OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_blk,
+    toNat_add_ofNat _ _ (by omega)] at hlo hhi
+  rw [inRange_iff hnwb]
+  omega
+
 /-- **The bytes a cut of lane `c`'s chunks may have written**: the frames and the block. -/
 theorem ch_dirty (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
@@ -358,27 +378,43 @@ theorem ch_dirty (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {P : (Nat → 
     ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x := by
   have hR := rsX_R (B := A.toCut) hArs hA.fixed.base_eq ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)
     hG
-  have hnwb := blk_nw h
   have hfr := frames_scr (R := R14 a m0) (E := A.envAt k g st.data) h hS rfl rfl hR
     (lim := [(0, 0, 48), (4, 0, 1384)]) (by decide)
-  rintro x ⟨q, hq', b, sz, hb, hlo, hhi⟩
-  rw [hd, List.mem_append] at hq'
-  rcases hq' with hq' | hq'
-  · exact .inr (hfr x ⟨q, hq', b, sz, hb, hlo, hhi⟩)
-  · simp only [chunkD, List.mem_map, List.mem_range] at hq'
-    obtain ⟨j, hj, rfl⟩ := hq'
-    left
-    have hb' : (A.regions g)[14 + j]? = some (b, sz) := hb
-    rw [regions_hi hArs (m := 14) rfl, chX_blk sc j hj] at hb'
-    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
-    obtain ⟨rfl, rfl⟩ := hb'
-    have hin := a.shape.chunk_in (w := 8) (j := j) hi (by simpa using hj) hc (by decide)
-    simp only [OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_be] at hin
-    dsimp only at hlo hhi
-    rw [hch j hj, Shape.row_chunk, OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_blk,
-      toNat_add_ofNat _ _ (by omega)] at hlo hhi
-    rw [inRange_iff hnwb]
-    omega
+  intro x hx
+  rw [hd, inLim_append] at hx
+  exact hx.elim (fun hx => .inr (hfr x hx)) fun hx => .inl (ch_blk h hArs hi hc hch x hx)
+
+omit [Host] in
+/-- **Group `i`'s rows, eight lanes on.** -/
+theorem LaneG.next8 {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : LaneG a g s i c)
+    (he : ∀ j, j ≠ 76 → j ≠ 77 → j ≠ 78 → g' j = g j) (h76 : g' 76 = g 76 + BitVec.ofNat 64 8) :
+    LaneG a g' s i (c + 8) := by
+  obtain ⟨h57, hrow, e76, hs⟩ := hL
+  refine ⟨(he 57 (by omega) (by omega) (by omega)).trans h57,
+    fun j hj => (he _ (by omega) (by omega) (by omega)).trans (hrow j hj),
+    h76.trans (by rw [e76, ← BitVec.ofNat_add]), ?_⟩
+  revert hs
+  cases a.src with
+  | none =>
+    rintro ⟨h1, h2, h3⟩
+    exact ⟨h1, (he 59 (by omega) (by omega) (by omega)).trans h2,
+      (he 93 (by omega) (by omega) (by omega)).trans h3⟩
+  | some q =>
+    rintro ⟨h1, h2, h3, h4⟩
+    exact ⟨h1, (he 59 (by omega) (by omega) (by omega)).trans h2,
+      (he 93 (by omega) (by omega) (by omega)).trans h3, fun j hj =>
+        ⟨(he _ (by omega) (by omega) (by omega)).trans (h4 j hj).1,
+          (he _ (by omega) (by omega) (by omega)).trans (h4 j hj).2⟩⟩
+
+omit [Host] in
+/-- **The source's rows `6` and `7`, eight lanes on.** -/
+theorem SrcLane.next8 {g g' : Nat → BitVec 64} {i c : Nat} (hsl : SrcLane a g i c)
+    (h77 : g' 77 = BitVec.ofNat 64 64 + g 77) (h78 : g' 78 = BitVec.ofNat 64 64 + g 78) :
+    SrcLane a g' i (c + 8) := fun p len hs => by
+  have hc : ∀ x : BitVec 64, BitVec.ofNat 64 64 + (x + BitVec.ofNat 64 (8 * c)) =
+      x + BitVec.ofNat 64 (8 * (c + 8)) := fun x => by
+    rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * c + 64 = 8 * (c + 8) by omega]
+  exact ⟨h77.trans (by rw [(hsl p len hs).1, hc]), h78.trans (by rw [(hsl p len hs).2, hc])⟩
 
 /-- **The loads from the block**, without a source: the input's lanes. -/
 theorem ld_lanes_blk {A : Cut2} {g : Nat → BitVec 64} {st : MachineState} {sc : Bool} (hArs : A.rs = rs14 ++ chX sc) (hs : a.src = none) {i c : Nat}
@@ -404,6 +440,62 @@ theorem ld_lanes_src (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2}
       show (A.regions g)[22 + j]? = _
       rw [show 22 + j = 14 + (8 + j) by omega, regions_hi hArs (m := 14) rfl, chX_src j hj,
         Option.map_some, hsr j hj]) (by omega)
+
+/-- **The stores of lanes `c … c + 7`**: a leaf from a cut of lane `c`'s chunks that writes only
+the chunks, each word of row `j`'s chunk the schedule's output; the block, eight lanes on. -/
+theorem rows_store {A : Cut2} {g : Nat → BitVec 64} {st st' : MachineState} {sc : Bool}
+    (hArs : A.rs = rs14 ++ chX sc) (h : OctPre S a m0) {i c : Nat} (hi : i < a.e) (hc : c + 8 ≤ a.n)
+    (hch : ChunkG a g i c) (hrows : a.shape.Rows m0.dmem st.data.dmem i c) {Sy : SState}
+    (hwf : (A.envAt k g st.data).WFRo) (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hwr : writesWithin Sy chunkD = true)
+    (hw : ∀ j < 8, ∀ h < 2, ∀ t < 4, ∃ w, (∀ u < 8, findWrite (14 + j) (32 * h + 8 * t + u) Sy.mem =
+      some (w, u)) ∧ kOf w (A.envAt k g st.data) = (a.shape.out m0.dmem i (c + 4 * h + t)).getD j 0) :
+    a.shape.Rows m0.dmem st'.data.dmem i (c + 8) := by
+  have hnwb := blk_nw h
+  let E := A.envAt k g st.data
+  have hreg : ∀ j < 8, E.regions[14 + j]? = some (a.shape.row j i + BitVec.ofNat 64 (8 * c), 64) :=
+    fun j hj => by
+    show (A.regions g)[14 + j]? = _
+    rw [regions_hi hArs (m := 14) rfl, chX_blk sc j hj, Option.map_some, hch j hj]
+  refine hrows.step (fun j hj l h1 h2 => ?_) fun r hr l hl j hj hn => ?_
+  · obtain ⟨hh, t, hh2, ht, rfl⟩ : ∃ hh t, hh < 2 ∧ t < 4 ∧ l = c + 4 * hh + t :=
+      ⟨(l - c) / 4, (l - c) % 4, by omega, by omega, by omega⟩
+    have hj' : j < 8 := hj
+    obtain ⟨w, hwu, hk⟩ := hw j hj' hh hh2 t ht
+    have hwd := word_write hm (hreg j hj') (o := 32 * hh + 8 * t) (by omega) hwu
+    have ha : a.shape.blk + BitVec.ofNat 64 (8 * ((j * a.shape.q + i) * a.shape.n + (c + 4 * hh + t))) =
+        a.shape.row j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 (32 * hh + 8 * t) := by
+      rw [Shape.row_chunk, addr_add]
+      congr 2
+      ring
+    unfold Shape.blkAt kAt
+    rw [ha, hwd, ← hk]
+    exact K.ext (by simp [kOf, K.toBitVec_ofLane])
+  · have hw' := a.shape.word_in (r := j * a.e + r) (l := l) (Shape.slab_row_lt hj hr) hl
+    simp only [OctArgs.shape_n, OctArgs.shape_be] at hw' hl hr
+    unfold Shape.blkAt kAt
+    simp only [OctArgs.shape_blk, OctArgs.shape_n]
+    congr 2
+    refine wordOf_congr fun x hx => hm.sameOutside_within hwf hwr _ ?_
+    rintro ⟨q, hq', b, sz, hb, hlo, hhi⟩
+    simp only [chunkD, List.mem_map, List.mem_range] at hq'
+    obtain ⟨j2, hj2, rfl⟩ := hq'
+    rw [hreg j2 hj2] at hb
+    cases hb
+    have hin := a.shape.chunk_in (w := 8) hi (j := j2) (by simpa using hj2) hc (by decide)
+    simp only [OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_be] at hin
+    have hap := word_apart (r := j * a.e + r) (q := j2 * a.e + i) (c := c) (m := 8) hl hc
+      fun ⟨e, h1, h2⟩ => hn ⟨Shape.slab_eq hr hi e, h1, h2⟩
+    simp only [OctArgs.shape_q] at hlo hhi
+    have e1 : (a.blk + BitVec.ofNat 64 (8 * ((j * a.e + r) * a.n + l))).toNat =
+        a.blk.toNat + 8 * ((j * a.e + r) * a.n + l) := toNat_add_ofNat _ _ (by omega)
+    have e2 : (a.blk + BitVec.ofNat 64 (8 * ((j * a.e + r) * a.n + l)) + BitVec.ofNat 64 x).toNat =
+        a.blk.toNat + 8 * ((j * a.e + r) * a.n + l) + x := by
+      rw [toNat_add_ofNat _ x (by rw [e1]; omega), e1]
+    have e3 : (a.blk + BitVec.ofNat 64 (8 * ((j2 * a.e + i) * a.n + c))).toNat =
+        a.blk.toNat + 8 * ((j2 * a.e + i) * a.n + c) := toNat_add_ofNat _ _ (by omega)
+    rw [Shape.row_chunk, OctArgs.shape_q, OctArgs.shape_n, OctArgs.shape_blk, e2, e3] at hlo hhi
+    omega
 
 /-- **A leaf into a lane cut** from a cut of lane `c`'s chunks (`R14`'s regions, then `X`'s): the
 old cut's words `LanesAt`, the butterflies between them, multiplied but where `f` says the code found
