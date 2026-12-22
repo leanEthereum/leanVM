@@ -743,7 +743,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR C XR rt Sc x)
       (rtAt_entry hpre.1)
     have hw := wordOf_at hm (region1 hreg) (off := 0) (v := .lit 9223372036854775808) (by decide)
       (by heavy_decide)
-    refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', fun _ h ↦ h, [], ?_,
+    refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', fun _ h _ ↦ h, [], ?_,
       List.nodup_nil, fun _ h ↦ absurd h (List.not_mem_nil)⟩)
     rw [proveBytes_rate hρ]
     exact ⟨hw, rfl⟩
@@ -1360,7 +1360,8 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
         exact ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)], XR.execAt_move hx hmove hebl⟩
       | error e =>
         rintro ⟨h0, hx⟩
-        refine ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)], resultAt_exec ?_⟩
+        refine ⟨by rwa [fieldOf_move (N := 296) hmove (by decide)],
+          resultAt_exec (d := st.data.dmem) ?_⟩
         exact resultAt_congr (fun j hj ↦ fieldOf_move (N := 296) hmove (by omega)) hx
 
 end
@@ -1385,7 +1386,7 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
     rw [this]
     rfl
   have hP := hA.p
-  have hrun := hP.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨-, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, hrun⟩ := id hP
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterCopy ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the niche: an error
@@ -1409,10 +1410,7 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
   · -- an `Execution`
     intro st' ⟨hm, hc, hpc⟩
     have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551615)).eval
-        (afterCopy.envAt k g st.data) = false := by
-      have := hc.1
-      simp only [SBool.eval, Bool.not_eq_true'] at this
-      exact this
+        (afterCopy.envAt k g st.data) = false := hc.1
     rw [niche_spec] at hc1
     have hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 ≠ 2 ^ 64 - 1 := by
       rw [← h30]; exact of_decide_eq_false hc1
@@ -1456,7 +1454,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   obtain ⟨-, -, hprog, hlive, hoffs, -, -, -, hpub, -, hobjs, -⟩ := id hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOkRun ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
-  intro st1 ⟨hm, -, hpc⟩
+  rintro st1 ⟨hm, -, hpc⟩
   have hptr : ∀ {r : Reg64} {o : Nat}, wOkRun.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = base m0 + BitVec.ofNat 64 o := fun h ↦ by
     show st1.data.regs.get64 _ = _
@@ -1572,7 +1570,8 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
       unfold fieldOf
       exact wordOf_congr fun t ht ↦ by
         rw [addr_add]
-        exact (hobjk _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) _ (by omega)).symm
+        exact hobjk _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+          (8 * j + t) (by simp only; omega)
     · intro q hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -1669,15 +1668,16 @@ theorem tail_step (hp : Placed code k) (hpre : CpuProvePre PR rt S σ0 x program
       Match ((tail i).envAt k g st.data) S' st'.data →
       st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((tail i).envAt k g st.data)) →
       exitOk frameSize (tail i).toCut S' (.var 16) [] = true → S'.mem = [] →
-      Done C rt S σ0 m0 x program st' := fun hm hpc hok hmem ↦ by
+      Done C rt S σ0 m0 x program st' := by
+    intro S' st' hm hpc hok hmem
     obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS hA hreg hm hpc hok
-      (by decide) hdf hrt
+      (show (dRes ++ []).all okq = true by decide) hdf hrt
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
     exact ⟨h1, h2, σ2, hpost, hdf', hkl, rbl, by rw [hd]; exact hres, hO⟩
   rcases hi with rfl | rfl
-  · refine hwalk wTail67 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, -, hpc⟩ ↦ .done _ ?_, trivial⟩
+  · refine hwalk wTail67 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
-  · refine hwalk wTail96 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, -, hpc⟩ ↦ .done _ ?_, trivial⟩
+  · refine hwalk wTail96 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
 
 /-- `Execution`'s error copied to the result: the result's word `j < 13` is the copy's `j + 1`. -/
@@ -1736,10 +1736,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
   · -- the call of `free` of the lanes' buffer
     intro st1 ⟨hm, hc, hpc⟩
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 20) (.var 20)) (.lit 0)).eval
-        (errRun.envAt k g st.data) = false := by
-      have := hc.1
-      simp only [SBool.eval, Bool.not_eq_true'] at this
-      exact this
+        (errRun.envAt k g st.data) = false := hc.1
     have h0 : g 20 ≠ 0 := of_decide_eq_false (hcap0 hc1).symm
     have hc0 : (g 20).toNat ≠ 0 := fun h ↦ h0 (BitVec.eq_of_toNat_eq (by simpa using h))
     have hkb : kbl = [(g 21, 200 * (g 20).toNat)] := by
@@ -1756,7 +1753,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
     have hrdi : reg st1.data .rdi = g 21 := hm.regs .rdi (.var 21) (by heavy_decide)
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-    have hw1 : writesWithin _ [(0, 0, frameSize), (1, 0, 104)] = true := by heavy_decide
+    have hw1 : writesWithin wErrRun.S1 [(0, 0, frameSize), (1, 0, 104)] = true := by heavy_decide
     have hso1 := hm.sameOutside_within hA.wf hw1
     have hrt1 : RtAt rt σ0 m0 σ1 st1.data := hrt.walk hpre hS1
       (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by heavy_decide) h) hk1
@@ -1833,7 +1830,8 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         rw [hpb] at hres1
         exact resultAt_exec (resultAt_congr (fun j hj ↦ by
           unfold fieldOf
-          exact wordOf_congr fun t ht ↦ by rw [addr_add]; exact (hresk _ (by omega)).symm) hres1)
+          exact wordOf_congr fun t ht ↦ by rw [addr_add]; exact hresk (8 * j + t) (by omega))
+          hres1)
       · rw [hlv]
         refine (List.mem_erase_of_ne fun heq ↦ ?_).mpr (hO1.2 b hb).2.1
         have hnd := hO.1

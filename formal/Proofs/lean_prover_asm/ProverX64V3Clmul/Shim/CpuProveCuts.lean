@@ -92,8 +92,8 @@ def regs31 : List (Reg64 × Sym) :=
 /-- After `memcpy`: its copy of `execute_with`'s result at `672(%rsp)`. -/
 def afterCopy : Cut2 := mk 31 regs31 (argW ++ copyW) dFrame
 
-/-- An `Execution`: the call of `prove_execution` returns to directive 67. -/
-def okRun : Cut2 := mk 34 regs31 (argW ++ copyW) dFrame (ret := 67)
+/-- An `Execution`, RAX its first word: the call of `prove_execution` returns to directive 67. -/
+def okRun : Cut2 := mk 34 (regs31 ++ [(.rax, .var 30)]) (argW ++ copyW) dFrame (ret := 67)
 
 /-- An error (`.LCpuProve_9`): the call of `free` returns to directive 96. -/
 def errRun : Cut2 := mk 82 regs31 (argW ++ copyW) dFrame (ret := 96)
