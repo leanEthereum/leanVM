@@ -674,9 +674,9 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
     vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]
-  unfold GrindShared PoolMem at hq
+  unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
-  rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
+  rcases hq with ((hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq) | hq | hq | hq | hq
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
@@ -690,11 +690,11 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
         (by decide +kernel)
   · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
-  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
 
 /-- **`grind`'s precondition holds on one thread**, with the thread's block at `tbA`, `IN_TASK`
 at its offset `0`, and the pool's parameters unused. -/
