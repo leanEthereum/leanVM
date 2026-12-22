@@ -50,7 +50,7 @@ theorem termT_split : termT = termPre ⧺ [.ret []] := by
 
 theorem find_term : coreProgram.find? fn_idx% «check_opening_terminal» = some fn% «check_opening_terminal»
     :=
-  coreProgram_find?_at (j := idx% «check_opening_terminal») rfl
+  find% «check_opening_terminal»
 
 theorem term_body' : (fn% «check_opening_terminal»).body = termPre ⧺ [.ret []] := by
   obtain ⟨fn, hf, -, hb⟩ := termFound

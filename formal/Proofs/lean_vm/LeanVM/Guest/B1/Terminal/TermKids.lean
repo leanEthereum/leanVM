@@ -64,7 +64,7 @@ def l15Pre : List Stmt :=
 
 theorem find_loop15 : coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some
     fn% «check_opening_terminal_loop0» :=
-  coreProgram_find?_at (j := idx% «check_opening_terminal_loop0») rfl
+  find% «check_opening_terminal_loop0»
 
 theorem l15_body : Fn.body fn% «check_opening_terminal_loop0» = l15Pre ⧺ [.ret []] := by
   obtain ⟨fn, hf, -, hb⟩ := loop15Found
