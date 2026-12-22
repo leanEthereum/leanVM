@@ -35,7 +35,7 @@ owners (`&[Vec<Option<(usize, usize)>>; 3]`), the spans' address (their count, s
 folded in) and the `ProverState`.
 -/
 
-public section
+@[expose] public section
 
 namespace ProverAsm.Contract.Bus.Balance
 
