@@ -96,8 +96,12 @@ theorem e970_cov : (c919.dirty ++ lim0).all (covered σ970 [] c919 c970) = true 
 theorem w970_w : writesWithin w970.S1 limL = true ∧ writesWithin w970.S1 limMuL = true ∧
     writesWithin w970.S2 limL = true ∧ writesWithin w970.S2 limMuL = true := by heavy_decide
 /-- The last entry's `48` bytes: zero. -/
-theorem w970_last : (w970.S1.mem.find? fun w ↦ w.r = 8 ∧ w.off = 0) = some ⟨8, 0, 8, .lit 0⟩ := by
+theorem w970_last :
+    (List.range 48).all (fun i ↦ decide (findWrite 8 i w970.S1.mem = some (.lit 0, i % 8))) = true ∧
+    (List.range 48).all (fun i ↦ decide (findWrite 8 i w970.S2.mem = some (.lit 0, i % 8))) = true := by
   heavy_decide
+/-- `n = 0`'s leaf: RAX `n`, the test. -/
+theorem w970_n0 : w970.S0.reg .rsp = some (.ptr 0 16) := by heavy_decide
 theorem e1000 : edgeOkF 18 σDiv2 c970 c1000 8 w970.S2 limL = true := by heavy_decide
 theorem e1000_cov : (c970.dirty ++ lim0).all (covered σDiv2 [] c970 c1000) = true := by
   heavy_decide

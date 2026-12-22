@@ -78,6 +78,7 @@ theorem ult_cond [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
 omit [Kraken.Labels] in
 theorem nM_pos' : 0 < nM c := Nat.two_pow_pos _
 
+omit [Kraken.Labels] in
 theorem nMax_eq : nMax = 192153584101141162 := rfl
 
 end
