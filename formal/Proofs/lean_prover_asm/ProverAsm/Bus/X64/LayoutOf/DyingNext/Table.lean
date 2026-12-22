@@ -92,6 +92,21 @@ theorem μ_z {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
     μ fr 23 g d = 1 * blk + (4 * (2 ^ 64 - pathIdx fr (g 19)) + 3) := by
   simp [μ]; omega
 
+theorem μ_zl {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 24 g d = 1 * blk + (4 * (2 ^ 64 - pathIdx fr (g 19)) + 2) := by
+  simp [μ]; omega
+
+theorem μ_za {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 25 g d = 1 * blk + (4 * (2 ^ 64 - pathIdx fr (g 25)) + 3) := by
+  simp [μ]; omega
+
+theorem μ_zc {fr : Front} (g : Nat → BitVec 64) (d : MachineData) :
+    μ fr 26 g d = 1 * blk + (4 * (2 ^ 64 - pathIdx fr (g 19)) + 1) := by
+  simp [μ]; omega
+
+theorem μ_zf {fr : Front} (g : Nat → BitVec 64) (d : MachineData) : μ fr 27 g d = 0 := by
+  simp [μ]
+
 /-- A climb's measure is within its block. -/
 theorem climb_lt (p : Nat) {q : Nat} (hq : q ≤ 3) : 4 * (2 ^ 64 - p) + q < blk := by
   have : 4 * (2 ^ 64 - p) + q ≤ 4 * 2 ^ 64 + 3 := by omega

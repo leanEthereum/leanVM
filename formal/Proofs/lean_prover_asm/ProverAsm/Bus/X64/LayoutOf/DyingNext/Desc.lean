@@ -101,6 +101,15 @@ theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} 
     (h : σ.lookup j = some v) : gOf σ env j = v.eval env := by
   simp only [gOf, sv, h, Option.getD_some]
 
+omit [Host] in
+/-- A ghost `σ` gives as a region's base. -/
+theorem gOf_ptr [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j r : Nat} {b : BitVec 64} {n : Nat}
+    (h : σ.lookup j = some (.ptr r 0)) (hr : env.regions[r]? = some (b, n)) : gOf σ env j = b := by
+  rw [gOf_some h]
+  show env.base r + BitVec.ofInt 64 0 = b
+  rw [Env.base_eq hr]
+  exact BitVec.add_zero _
+
 /-- **A leaf of a descent's step**: it loads the node's first child (`σ` gives ghost 19) and writes
 nothing; the next cut has the child as region 4, of `nB` bytes. -/
 theorem desc_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)

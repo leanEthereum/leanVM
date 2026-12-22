@@ -64,6 +64,35 @@ theorem kept_leaf {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st) 
     (hm : Match (A.envAt k g st.data) Sy st'.data) : Kept m0.dmem st'.data.dmem :=
   hA.kept.trans (hm.kept_ro hA.wf)
 
+/-- **A node region, new at a cut** `B` whose first four regions are the standard ones, its ghosts
+`g'` agreeing with the cut `A`'s on theirs: bytes `o` to `o + n` of a tree block. -/
+theorem fresh_std (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true) {d : MachineData}
+    (hk : Kept m0.dmem d.dmem) {g' : Nat → BitVec 64}
+    (hv : ∀ j, j = 17 ∨ j = 5 ∨ j = 4 ∨ j = 18 → g' j = g j)
+    (hB : Std B = true) (hlen : B.rs.length = 5) (hborn : B.born = [4])
+    {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ b.2)
+    (h4 : (B.regions g')[4]? = some (b.1 + BitVec.ofNat 64 o, n)) :
+    Fresh2 m0 d (Out σ0 S m0 fr.blocks) B g' 4 := by
+  simp only [Std, Bool.and_eq_true, beq_iff_eq] at hB
+  have hr : ∀ i < 4, (B.regions g')[i]? = (rs0.map fun p => (g p.1, p.2))[i]? := fun i hi => by
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt hi, hB.1]
+    simp only [rs0, List.getElem?_map]
+    match i, hi with
+    | 0, _ => simp [hv 17 (by omega)]
+    | 1, _ => simp [hv 5 (by omega)]
+    | 2, _ => simp [hv 4 (by omega)]
+    | 3, _ => simp [hv 18 (by omega)]
+  refine fresh_node hpre hS hk ?_ ?_ ?_ ?_ hlen hborn hb hn hon h4
+  · rw [hr 0 (by omega)]; simp [rs0, base17 hA]
+  · rw [hr 1 (by omega)]
+    simp only [rs0, List.map_cons, List.getElem?_cons_succ, List.getElem?_cons_zero]
+    rw [show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
+  · rw [hr 2 (by omega)]
+    simp only [rs0, List.map_cons, List.getElem?_cons_succ, List.getElem?_cons_zero]
+    rw [show (4 : Nat) = Reg64.rsi.idx from rfl, hA.fixed.regs .rsi]
+  · rw [hr 3 (by omega)]; simp [rs0, got18 hA hc]
+
 /-- **A node region, new at the edge**: bytes `o` to `o + n` of a tree block, at a cut `B` whose
 first four regions are the standard ones (their ghosts untouched by `σ`). -/
 theorem fresh_mk (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
@@ -74,33 +103,13 @@ theorem fresh_mk (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ b.2)
     (h4 : (B.regions (gOf σ (A.envAt k g st.data)))[4]? = some (b.1 + BitVec.ofNat 64 o, n)) :
     Fresh2 m0 st'.data (Out σ0 S m0 fr.blocks) B (gOf σ (A.envAt k g st.data)) 4 := by
-  have hv : ∀ j, j = 17 ∨ j = 5 ∨ j = 4 ∨ j = 18 → gOf σ (A.envAt k g st.data) j = g j := by
-    intro j hj
-    have hl : σ.lookup j = none := lookup_none fun q hq => by
-      have := List.all_eq_true.mp hσ q hq
-      simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at this
-      omega
-    simp only [gOf, sv, hl, Option.getD_none, Sym.eval]
-    rfl
-  simp only [Std, Bool.and_eq_true, beq_iff_eq] at hB
-  have hr : ∀ i < 4, (B.regions (gOf σ (A.envAt k g st.data)))[i]? =
-      (rs0.map fun p => (g p.1, p.2))[i]? := fun i hi => by
-    rw [Cut.regions_get, ← List.getElem?_take_of_lt hi, hB.1]
-    simp only [rs0, List.getElem?_map]
-    match i, hi with
-    | 0, _ => simp [hv 17 (by omega)]
-    | 1, _ => simp [hv 5 (by omega)]
-    | 2, _ => simp [hv 4 (by omega)]
-    | 3, _ => simp [hv 18 (by omega)]
-  refine fresh_node hpre hS (kept_leaf hA hm) ?_ ?_ ?_ ?_ hlen hborn hb hn hon h4
-  · rw [hr 0 (by omega)]; simp [rs0, base17 hA]
-  · rw [hr 1 (by omega)]
-    simp only [rs0, List.map_cons, List.getElem?_cons_succ, List.getElem?_cons_zero]
-    rw [show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
-  · rw [hr 2 (by omega)]
-    simp only [rs0, List.map_cons, List.getElem?_cons_succ, List.getElem?_cons_zero]
-    rw [show (4 : Nat) = Reg64.rsi.idx from rfl, hA.fixed.regs .rsi]
-  · rw [hr 3 (by omega)]; simp [rs0, got18 hA hc]
+  refine fresh_std hpre hS hA hc (kept_leaf hA hm) (fun j hj => ?_) hB hlen hborn hb hn hon h4
+  have hl : σ.lookup j = none := lookup_none fun q hq => by
+    have := List.all_eq_true.mp hσ q hq
+    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at this
+    omega
+  simp only [gOf, sv, hl, Option.getD_none, Sym.eval]
+  rfl
 
 end
 

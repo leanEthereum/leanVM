@@ -16,7 +16,8 @@ edge too (552), or a parent's edges (640); or the 8 bytes of an edge (`nr`, `nx 
 A load's address must be a region's at the cut, so every load of a node's address read from another
 node ends a walk: the descents' loops, unrolled 8 times, have a cut at each of their loads. A node
 is a born region: it is outer memory, since `free` takes it. A call of `free` is a cut of its own,
-without the node it frees as a region (a callee's footprint is apart from the caller's regions).
+without the node it frees as a region (a callee's footprint is apart from the caller's regions); the
+parent the climb goes to next is its region 4, so the cut after the call inherits it.
 
 The cuts, with their directives:
 
@@ -119,10 +120,10 @@ def cl : Cut2 :=
   mk 115 [(19, 544)] [(.rdi, .ptr 4 0), (.r13, .ptr 2 0), (.rbp, .label "free"), (.r14, .var 21)]
     [lenW]
 
-/-- The climb's `free` of the node (19), through RBP, returning to 121: the parent (25), the edge's
-index (22), the height (21). The node is no region: `free` takes it. -/
+/-- The climb's `free` of the node (19), through RBP, returning to 121: the parent (25, an internal
+node), the edge's index (22), the height (21). The node is no region: `free` takes it. -/
 def cc : Cut2 :=
-  mk 120 [] [(.rdi, .var 19), (.r12, .var 25), (.r13, .ptr 2 0), (.rbp, .label "free"),
+  mk 120 [(25, 640)] [(.rdi, .var 19), (.r12, .ptr 4 0), (.r13, .ptr 2 0), (.rbp, .label "free"),
     (.r14, .var 21), (.r15, .var 22)] [lenW] 121
 
 /-- After `free`: the parent (25, an internal node), the edge's index (22), the height (21). -/
@@ -149,8 +150,8 @@ def nx (j : Nat) : Cut2 :=
 def z : Cut2 := mk 59 [(19, 544)] [(.rdi, .ptr 4 0)] []
 
 /-- The `free` of a path's node (19) below the root, through R15, returning to 67: its parent
-(25). -/
-def zl : Cut2 := mk 66 [] [(.rdi, .var 19), (.r14, .var 25), (.r15, .label "free")] [] 67
+(25), a region. -/
+def zl : Cut2 := mk 66 [(25, 544)] [(.rdi, .var 19), (.r14, .ptr 4 0), (.r15, .label "free")] [] 67
 
 /-- The `free` of the root (19), through the GOT, returning to 178. -/
 def zc : Cut2 := mk 177 [] [(.rdi, .var 19)] [] 178
