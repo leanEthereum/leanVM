@@ -231,14 +231,14 @@ theorem keyVal_reg (r : Reg64) : keyVal env tbl (r.idx + 1) = env.regs r := by
   have hr : r.idx < 16 := by cases r <;> decide
   rw [keyVal, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel, h]
 
-theorem keyVal_var {i : Nat} (hi : i < 15) : keyVal env tbl (17 + i) = env.vars i := by
+theorem keyVal_var {i : Nat} (hi : i < 40) : keyVal env tbl (17 + i) = env.vars i := by
   rw [keyVal, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
 theorem keyVal_prod {t : Nat} {e : Entry} (h : tbl[t]? = some e) :
-    keyVal env tbl (32 + t) = e.a.eval env * e.b.eval env := by
+    keyVal env tbl (57 + t) = e.a.eval env * e.b.eval env := by
   rw [keyVal, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-    show 32 + t - 32 = t by omega, h]
+    show 57 + t - 57 = t by omega, h]
 
 theorem sound_lit (n : Nat) : Sound env tbl (BitVec.ofNat 64 n) (litF n) := by
   refine ⟨length_map_range _, fun i hi ↦ ?_⟩
@@ -447,7 +447,7 @@ theorem lin_sound (env : Env) :
         have hsa := ih [] a fa (valid_nil env) ha
         have hsb := ih [] b fb (valid_nil env) hb
         obtain ⟨hea, heb⟩ := hv e (List.mem_of_getElem? he)
-        have hval : (Sym.bin .mul .W64 a b).eval env = keyVal env tbl (32 + t) := by
+        have hval : (Sym.bin .mul .W64 a b).eval env = keyVal env tbl (57 + t) := by
           rw [keyVal_prod he]
           show BinOp.apply .mul .W64 (a.eval env) (b.eval env) = _
           rw [mul_apply]
