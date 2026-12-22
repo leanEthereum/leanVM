@@ -129,6 +129,23 @@ theorem ppSame_sound (hrd : rd = L.read) {w cd : ℕ} (hw4 : w ≤ 4) (hcd8 : cd
   · show 0 * qw < 0 + qw
     decide
 
+/-- `pcs_reach`'s walk, and the windows it reads at the path's windows pointer. -/
+theorem ppReach_walk {c w cd : ℕ} (hB : BlockOkC C rd σ (ppReachT c w)) {j : ℕ}
+    {ws : List Walked} {folds : List E} {q : ℕ} {row : List K} {wins fold : E}
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws
+      folds q row wins fold) :
+    BlockOkC C rd σ (pcsWalkT ppLeaf ppWins ppRec w (ppReachK c)) ∧
+      ∀ i < w, LoadHolds rd (σ ppWins) i (gen ^ pathWindow q i) := by
+  unfold ppReachT at hB
+  simp only [blockOkC_append] at hB
+  obtain ⟨⟨⟨⟨⟨h0, -⟩, hWk⟩, -⟩, -⟩, -⟩ := hB
+  have l0 : LoadHolds rd (σ ppRec) recWins (σ ppWins) :=
+    h0.atom (a := .load ppWins ppRec recWins) (by simp)
+  have hW : WinsRun rd (σ ppWins) q w cd := by
+    rw [loadHolds_unique l0 hpre.winsAt]
+    exact hpre.winsRun
+  exact ⟨hWk, walk_wins hWk hW le_rfl⟩
+
 /-- **`pcs_reach`**: the walked path of the guest's cells, hashed whole along `sibs` into its cap
 leaf. -/
 theorem ppReach_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hc : c < 2) (hw4 : w ≤ 4)
