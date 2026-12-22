@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecodeR.Whir
 public import LeanVM.Guest.B1.Pcs.Witness
+public import LeanVM.Guest.Fast.Pcs
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
@@ -27,7 +28,7 @@ every frame word at the sites' cells:
 * a level's walked paths off its loop's frames (`walkedAtR`, `walkedsR`), each with the cap's
   siblings of its position off the memory where its tie reaches the cap (`capPathR`,
   `withCapR`), and their openings rebuilt (`fullFromP`: `LeanPcs.fullOpenings` with the cap's
-  siblings given, `fullFromP_eq`), one a sampled query by its mark (`marksR`): `pcsPhaseR`;
+  siblings given, `fullFromP_eq`), one a sampled query by its mark (`queryMarksR`): `pcsPhaseR`;
 * the levels (`pcsLevelR`, `pcsLevelsR`), a claim's bytes (`claimBytesL`) and its opening
   (`pcsOpeningR`), the statement's claims (`pcsOpeningsR`).
 
@@ -174,12 +175,12 @@ def fullFromP (depth : ℕ) (ws : List Walked) :
 
 /-- **One opening a sampled query**, queries `q, q + 1, …`, `n` of them: the rebuilt opening its
 mark names. -/
-def marksR (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (full : Array LeanPcs.Opening)
+def queryMarksR (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (full : Array LeanPcs.Opening)
     (queries : E) : ℕ → ℕ → List LeanPcs.Opening
   | 0, _ => []
   | n + 1, q =>
     full.getD (gLogR d dl₀ (wordR d L (queries.limb 0 * addressOfIndex (qMark + q)))) default ::
-      marksR d L dl₀ full queries n (q + 1)
+      queryMarksR d L dl₀ full queries n (q + 1)
 
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words** (`pcsWalkOf`), off `pcs_tree`'s
 words `tw`: its cap, the cap's flags and its eq table. -/
@@ -201,7 +202,7 @@ def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Opti
     (ft : Option K) (queries tabs : E) : List LeanPcs.Opening :=
   let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 3) 3
   let ws := pcsWalkR T d L dl₀ n i tw queries tabs
-  marksR d L dl₀
+  queryMarksR d L dl₀
     (fullFromP (qw * levelWindows n i) ws
       (withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws) []).toArray
     queries (levelQueries n i) 0
@@ -279,50 +280,6 @@ def pcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
     List (Bytes × Proof) :=
   let vw := siteWords d L fo T.pcsWords 0 3
   pcsOpeningsR T d L dl₀ (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) pcsMaxClaims + 1) 0
-
-/-! ## The specializations are functions' indices -/
-
-theorem canon_getD_all {l : List ℕ} (h : l.all isFunctionIndex = true) {i : ℕ}
-    (hi : i < l.length) : canonIndex (l.getD i 0) = l.getD i 0 := by
-  rw [List.getD_eq_getElem _ _ hi]
-  exact canon_of_isFunctionIndex (List.all_eq_true.mp h _ (List.getElem_mem hi))
-
-theorem canon_levelFn (i : ℕ) : canonIndex (levelFn i) = levelFn i := by
-  unfold levelFn; split <;> decide +kernel
-
-theorem canon_treeFn (i : ℕ) : canonIndex (treeFn i) = treeFn i := by
-  unfold treeFn; split <;> decide +kernel
-
-theorem canon_leafFn (i : ℕ) : canonIndex (leafFn i) = leafFn i := by
-  unfold leafFn; split <;> decide +kernel
-
-theorem canon_queriesFn (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) :
-    canonIndex (queriesFn i w) = queriesFn i w ∧
-      canonIndex (queriesLoopFn i w) = queriesLoopFn i w := by
-  have h : ∀ v < 4, (canonIndex (queriesFn 0 (v + 1)) = queriesFn 0 (v + 1) ∧
-        canonIndex (queriesLoopFn 0 (v + 1)) = queriesLoopFn 0 (v + 1)) ∧
-      canonIndex (queriesFn 1 (v + 1)) = queriesFn 1 (v + 1) ∧
-        canonIndex (queriesLoopFn 1 (v + 1)) = queriesLoopFn 1 (v + 1) := by decide +kernel
-  have hv := h (w - 1) (by omega)
-  rw [show w - 1 + 1 = w by omega] at hv
-  by_cases hi : i = 0
-  · subst hi; exact hv.1
-  · have e1 : queriesFn i w = queriesFn 1 w := by unfold queriesFn; rw [ite_eq_right hi, ite_eq_right (by omega)]
-    have e2 : queriesLoopFn i w = queriesLoopFn 1 w := by
-      unfold queriesLoopFn; rw [ite_eq_right hi, ite_eq_right (by omega)]
-    rw [e1, e2]; exact hv.2
-
-theorem witness_lists_canon : pcsPathNames.all isFunctionIndex = true ∧
-    shakeWindowNames.all isFunctionIndex = true ∧ shakePartNames.all isFunctionIndex = true ∧
-    canonIndex (fn_idx% «verify_lean_pcs_statement») = fn_idx% «verify_lean_pcs_statement» ∧
-    canonIndex (fn_idx% «pcs_claim_opening») = fn_idx% «pcs_claim_opening» ∧
-    canonIndex (fn_idx% «pcs_open») = fn_idx% «pcs_open» ∧
-    canonIndex (fn_idx% «pcs_final») = fn_idx% «pcs_final» := by
-  decide +kernel
-
-theorem canon_pcsPathName {c w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) :
-    canonIndex (pcsPathName c w) = pcsPathName c w :=
-  canon_getD_all witness_lists_canon.1 (ppPlace_shape w hw1 hw4 c hc).1
 
 /-! ## A frame's words at a site -/
 
@@ -482,7 +439,7 @@ theorem walkFramesR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPat
     rw [logGTWith_gLanes] at hk ⊢
     generalize logGT (σ (.n (pwAt (pathK0 c) v))) (2 ^ qw) = k at hk ⊢
     rw [hq] at hk
-    have hcan := canon_getD_all witness_lists_canon.2.1 (i := k) hk
+    have hcan := canon_of_all witness_lists_canon.2.1 (i := k) hk
     refine congrArg (· :: _) ?_
     exact shakeDataR_eq d L (framesR_cells d L hcan _ _)
       (fun t ht ↦ pcsWindowWords_at hk ht) (le_refl _)
@@ -554,7 +511,7 @@ theorem partFrameR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPath
     rw [harg, List.map_cons, List.map_nil]
     refine congrArg (fun x ↦ [x]) ?_
     exact shakeDataR_eq d L
-      (framesR_cells d L (canon_getD_all witness_lists_canon.2.2.1 (i := a) ha) _ _)
+      (framesR_cells d L (canon_of_all witness_lists_canon.2.2.1 (i := a) ha) _ _)
       (fun t ht ↦ pcsPartWords_at ha ht) (partLevels_le a)
 
 /-- **A walked path off the sites is the witness's** (`pathWitness`), `pcs_path`'s frame read at
@@ -663,6 +620,11 @@ theorem leafRowR_eq (i : ℕ) (args rets : List E) :
 
 theorem lvKind_lt (i : ℕ) : lvKind i < 2 := by unfold lvKind; split <;> omega
 
+/-- `pcs_tree`'s words depend on the level's kind alone. -/
+theorem pcsTreeVals_lvKind (i : ℕ) : pcsTreeVals (lvKind i) = pcsTreeVals i := by
+  unfold pcsTreeVals treeCapVal treeFlagsVal lvKind
+  split <;> simp_all
+
 include hls hdl in
 /-- **The `j`-th walked path off the sites is the witness's** (`walkedAt`). -/
 theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
@@ -717,15 +679,15 @@ theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindo
   have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
   have htw : ∀ t < 3,
       (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3).getD t
-        0 = σt (.n (pcsTreeVals.getD t 0)) :=
+        0 = σt (.n ((pcsTreeVals i).getD t 0)) :=
     fun t ht ↦ siteWords_getD d L hσ
-      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn]) ht
+      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn, pcsTreeVals_lvKind]) ht
   unfold pcsWalkR pcsWalkOf
   dsimp only
   rw [htw 0 (by omega), htw 1 (by omega), htw 2 (by omega)]
   simp only [pcsTreeVals, List.getD_cons_zero, List.getD_cons_succ]
-  generalize σt (.n (valf% «pcs_tree» "cap")) * gen ^ (3 * 2 ^ levelCapDepth n i) = leaves
-  generalize σt (.n (valf% «pcs_tree» "flags")) * gen ^ 2 ^ levelCapDepth n i = reached
+  generalize σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i) = leaves
+  generalize σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i = reached
   generalize σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2) = eqw
   generalize hσq' : framesR d L (queriesFn i (levelWindows n i))
     [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0] = σq
@@ -832,12 +794,12 @@ variable (d : Dict) (hls : Lanes256 d) (L : MemoryImage κ) {dl₀ : K → Optio
   (hdl : DiscreteLogSpec (dlR d dl₀))
 
 include hdl in
-theorem marksR_eq (full : List LeanPcs.Opening) (queries : E) : ∀ n q,
-    marksR d L dl₀ full.toArray queries n q = (List.range' q n).map fun q ↦
+theorem queryMarksR_eq (full : List LeanPcs.Opening) (queries : E) : ∀ n q,
+    queryMarksR d L dl₀ full.toArray queries n q = (List.range' q n).map fun q ↦
       full.getD (Main.gLog (memRead (rdR d L) queries (qMark + q))) default
   | 0, _ => rfl
   | n + 1, q => by
-    rw [marksR, marksR_eq full queries n (q + 1), List.range'_succ, List.map_cons,
+    rw [queryMarksR, queryMarksR_eq full queries n (q + 1), List.range'_succ, List.map_cons,
       List.getD_toArray, gLogR_eq hdl]
     rfl
 
@@ -852,14 +814,15 @@ theorem pcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWind
     fun v ↦ framesR_cells d L (canon_treeFn i) args rets v
   have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
   have hcap : (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3)
-      3).getD 0 0 = framesR d L (treeFn i) args rets (.n (valf% «pcs_tree» "cap")) :=
-    siteWords_getD d L hσ (vals := fun t ↦ pcsTreeVals.getD t 0)
-      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn]) (t := 0) (by omega)
+      3).getD 0 0 = framesR d L (treeFn i) args rets (.n (treeCapVal i)) :=
+    siteWords_getD d L hσ (vals := fun t ↦ (pcsTreeVals i).getD t 0)
+      (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn, pcsTreeVals_lvKind])
+      (t := 0) (by omega)
   unfold pcsPhaseR pcsPhaseOf
   dsimp only
-  rw [pcsWalkR_eq d hls L hdl hw1 hw4, hcap, marksR_eq d L hdl,
+  rw [pcsWalkR_eq d hls L hdl hw1 hw4, hcap, queryMarksR_eq d L hdl,
     fullFromP_eq (capLevel (capNode (rdR d L)
-      (framesR d L (treeFn i) args rets (.n (valf% «pcs_tree» "cap"))))
+      (framesR d L (treeFn i) args rets (.n (treeCapVal i))))
       (qw * levelWindows n i) (levelCapDepth n i)) (qw * levelWindows n i)
       (qw * levelWindows n i + levelCapDepth n i) _ _ (withCapR_fst d L _ _ _ _)
       (withCapR_snd d L _ _ _ _), ← List.range_eq_range']
@@ -886,9 +849,7 @@ theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow
     (how : OpenWords ow σo) (tabs : E) {i : ℕ} (hi : i < levelCount n) :
     pcsLevelR cellTabs d L dl₀ n ow tabs i = pcsLevelOf (rdR d L) (framesR d L) n σo tabs i := by
   obtain ⟨h0, h1, h2, -, h4, h5⟩ := how
-  have hT := (levelTables h16 h32 hi).2.2.2.2.2.2.2.2.2.2.2
-  have hw1 : 1 ≤ levelWindows n i := hT.1
-  have hw4 : levelWindows n i ≤ 4 := hT.2.1
+  obtain ⟨hw1, hw4⟩ := levelWindows_range h16 h32 hi
   unfold pcsLevelR pcsLevelOf
   dsimp only
   rw [h0, h1, h2, h4, h5]
