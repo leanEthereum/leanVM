@@ -57,9 +57,11 @@ structure Wrote (S : Nat → Prop) (v : E) (y y' : SegMem T) : Prop where
   g : y'.mem.g = y.mem.g
   cache : y'.seg.cache = y.seg.cache
   counts : y'.seg.counts = y.seg.counts
+  next : y'.seg.next = y.seg.next
   fresh : ∀ k, y.own k = false → y'.fresh k = y.fresh k
   links : ∀ k j, j ∈ y'.seg.links k → j ∈ y.seg.links k
-  events : ∃ X, y'.seg.events.toList = y.seg.events.toList ++ X
+  events : ∃ X, y'.seg.events.toList = y.seg.events.toList ++ X ∧
+    ∀ e ∈ X, ∃ p, S p ∧ e = .put p v
   aband : y.seg.abandoned = true → y'.seg.abandoned = true
   view : ∀ i, y'.view i = y.view i ∨ (S i ∧ ¬ ((y.view i).state = .written ∧ (y.view i).word ≠ v) ∧
     y'.view i = { y.view i with word := v, state := .written })
@@ -86,15 +88,17 @@ theorem of_same (hown : y1.own = y.own) (hu : y1.seg.used = y.seg.used) (hg : y1
     (hc : y1.seg.cache = y.seg.cache) (hn : y1.seg.counts = y.seg.counts)
     (hf : ∀ k, y.own k = false → y1.fresh k = y.fresh k)
     (hl : ∀ k j, j ∈ y1.seg.links k → j ∈ y.seg.links k)
-    (he : ∃ X, y1.seg.events.toList = y.seg.events.toList ++ X)
+    (he : ∃ X, y1.seg.events.toList = y.seg.events.toList ++ X ∧
+      ∀ e ∈ X, ∃ p, S p ∧ e = .put p v)
     (ha : y.seg.abandoned = true → y1.seg.abandoned = true) (hv : y1.view = y.view)
-    (ho : y1.seg.overlay = y.seg.overlay) (hk : y1.seg.overlayKeys = y.seg.overlayKeys) :
-    Wrote S v y y1 where
+    (ho : y1.seg.overlay = y.seg.overlay) (hk : y1.seg.overlayKeys = y.seg.overlayKeys)
+    (hnx : y1.seg.next = y.seg.next) : Wrote S v y y1 where
   own := hown
   used := hu
   g := hg
   cache := hc
   counts := hn
+  next := hnx
   fresh := hf
   links := hl
   events := he
@@ -108,7 +112,8 @@ theorem of_same (hown : y1.own = y.own) (hu : y1.seg.used = y.seg.used) (hg : y1
   keysNew k hk' := .inl (hk ▸ hk')
 
 theorem refl (y : SegMem T) : Wrote S v y y :=
-  of_same rfl rfl rfl rfl rfl (fun _ _ ↦ rfl) (fun _ _ ↦ id) ⟨[], by simp⟩ id rfl rfl rfl
+  of_same rfl rfl rfl rfl rfl (fun _ _ ↦ rfl) (fun _ _ ↦ id) ⟨[], by simp, by simp⟩ id rfl rfl rfl
+    rfl
 
 theorem trans (h1 : Wrote S v y y1) (h2 : Wrote S v y1 y2) : Wrote S v y y2 where
   own := h2.own.trans h1.own
@@ -116,12 +121,16 @@ theorem trans (h1 : Wrote S v y y1) (h2 : Wrote S v y1 y2) : Wrote S v y y2 wher
   g := h2.g.trans h1.g
   cache := h2.cache.trans h1.cache
   counts := h2.counts.trans h1.counts
+  next := h2.next.trans h1.next
   fresh k hk := (h2.fresh k (by rw [h1.own]; exact hk)).trans (h1.fresh k hk)
   links k j hj := h1.links k j (h2.links k j hj)
   events := by
-    obtain ⟨X1, e1⟩ := h1.events
-    obtain ⟨X2, e2⟩ := h2.events
-    exact ⟨X1 ++ X2, by rw [e2, e1, List.append_assoc]⟩
+    obtain ⟨X1, e1, p1⟩ := h1.events
+    obtain ⟨X2, e2, p2⟩ := h2.events
+    refine ⟨X1 ++ X2, by rw [e2, e1, List.append_assoc], fun e he ↦ ?_⟩
+    rcases List.mem_append.1 he with he | he
+    · exact p1 e he
+    · exact p2 e he
   aband ha := h2.aband (h1.aband ha)
   view i := by
     rcases h2.view i with e2 | ⟨hs2, hc2, e2⟩ <;> rcases h1.view i with e1 | ⟨hs1, hc1, e1⟩
@@ -177,7 +186,7 @@ theorem over_overlay (y : SegMem T) (p : Nat) :
 
 theorem over_rest (y : SegMem T) (p : Nat) :
     (y.over p).2.seg.cache = y.seg.cache ∧ (y.over p).2.seg.counts = y.seg.counts ∧
-      (y.over p).2.seg.events = y.seg.events ∧
+      (y.over p).2.seg.events = y.seg.events ∧ (y.over p).2.seg.next = y.seg.next ∧
       (y.seg.abandoned = true → (y.over p).2.seg.abandoned = true) := by
   rw [over_eq]
   cases y.foreign p <;> cases y.seg.overlay p <;> simp [abandon]
@@ -185,7 +194,7 @@ theorem over_rest (y : SegMem T) (p : Nat) :
 /-- Entering a cell in the overlay changes nothing the segment sees. -/
 theorem wrote_over {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hp : y.own p = false) :
     Wrote S v y (y.over p).2 := by
-  obtain ⟨hc, hn, he, ha⟩ := over_rest y p
+  obtain ⟨hc, hn, he, hnx, ha⟩ := over_rest y p
   have hown := over_own y p
   have hview := over_view y p
   refine {
@@ -194,9 +203,10 @@ theorem wrote_over {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hp : y.o
     g := congrArg Mem.g (over_mem y p)
     cache := hc
     counts := hn
+    next := hnx
     fresh := fun k _ ↦ fresh_over y p k
     links := fun k j hj ↦ by rwa [over_links] at hj
-    events := ⟨[], by rw [he]; simp⟩
+    events := ⟨[], by rw [he]; simp, by simp⟩
     aband := ha
     view := fun i ↦ .inl (congrFun hview i)
     ownOver := ?_, oldOver := ?_, newOver := ?_
@@ -241,8 +251,9 @@ theorem setSlot_rest (y : SegMem T) (p : Nat) (x : Cell) :
     (y.setSlot p x).mem.g = y.mem.g ∧ (y.setSlot p x).seg.cache = y.seg.cache ∧
       (y.setSlot p x).seg.counts = y.seg.counts ∧ (y.setSlot p x).seg.events = y.seg.events ∧
       (y.setSlot p x).seg.abandoned = y.seg.abandoned ∧
-      (y.setSlot p x).seg.overlayKeys = y.seg.overlayKeys := by
-  unfold setSlot; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+      (y.setSlot p x).seg.overlayKeys = y.seg.overlayKeys ∧
+      (y.setSlot p x).seg.next = y.seg.next := by
+  unfold setSlot; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- A write of `v` through `slot`'s reference to a cell of `S`. -/
 theorem wrote_setSlot {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hS : S p)
@@ -250,7 +261,7 @@ theorem wrote_setSlot {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hS : 
     (he : y.own p = true ∨ (y.seg.overlay p).isSome) :
     Wrote S v y (y.setSlot p { y.view p with word := v, state := .written }) := by
   set x : Cell := { y.view p with word := v, state := .written }
-  obtain ⟨hg, hca, hn, hev, ha, hk⟩ := setSlot_rest y p x
+  obtain ⟨hg, hca, hn, hev, ha, hk, hnx⟩ := setSlot_rest y p x
   have hview := setSlot_view x he
   have hown : (y.setSlot p x).own = y.own := setSlot_own p x
   have hvi : ∀ i, i ≠ p → (y.setSlot p x).view i = y.view i := fun i hi ↦ by
@@ -269,9 +280,10 @@ theorem wrote_setSlot {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hS : 
     g := hg
     cache := hca
     counts := hn
+    next := hnx
     fresh := ?_
     links := fun k j hj ↦ by rwa [setSlot_links] at hj
-    events := ⟨[], by rw [hev]; simp⟩
+    events := ⟨[], by rw [hev]; simp, by simp⟩
     aband := fun h ↦ ha.trans h
     view := ?_, ownOver := ?_, oldOver := ?_, newOver := ?_, noneOver := ?_
     keysOld := fun k h ↦ hk ▸ h
@@ -329,7 +341,7 @@ theorem wrote_store {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hS : S 
   rw [store_eq]
   split
   · exact h1.trans (Wrote.of_same rfl rfl rfl rfl rfl (fun _ _ ↦ rfl) (fun _ _ ↦ id)
-      ⟨[], by simp [abandon]⟩ (fun _ ↦ rfl) rfl rfl rfl)
+      ⟨[], by simp [abandon], by simp⟩ (fun _ ↦ rfl) rfl rfl rfl rfl)
   · rename_i hc
     have h2 := wrote_setSlot (S := S) (v := v) (y.slot p).2 hS (by rwa [slot_view])
       (slot_entered y p)
@@ -338,7 +350,8 @@ theorem wrote_store {S : Nat → Prop} {v : E} (y : SegMem T) {p : Nat} (hS : S 
     dsimp only
     split
     · exact h12.trans (Wrote.of_same rfl rfl rfl rfl rfl (fun _ _ ↦ rfl) (fun _ _ ↦ id)
-        ⟨[.put p v], by simp [event]⟩ id rfl rfl rfl)
+        ⟨[.put p v], by simp [event], fun e he ↦ ⟨p, hS, List.mem_singleton.1 he⟩⟩ id rfl rfl rfl
+        rfl)
     · exact h12
 
 /-- The store on the cell itself: it gives up, or it writes `v` there, after an event when the cell
@@ -348,18 +361,27 @@ theorem store_self (y : SegMem T) (c : Nat) (v : E) :
       (¬ ((y.view c).state = .written ∧ (y.view c).word ≠ v) ∧
         (y.store c v).2.view c = { y.view c with word := v, state := .written } ∧
         (y.own c = false → (y.view c).state ≠ .written →
-          (y.store c v).2.seg.events = y.seg.events.push (.put c v))) := by
+          (y.store c v).2.seg.events = y.seg.events.push (.put c v)) ∧
+        (y.own c = false → ((y.store c v).2.seg.overlay c).isSome)) := by
   rw [store_eq]
   split
   · exact .inl rfl
   · rename_i hc
+    have hov : y.own c = false → (((y.slot c).2.setSlot c
+        { y.view c with word := v, state := .written }).seg.overlay c).isSome := by
+      intro hown
+      have hown1 : (y.slot c).2.own c = false := by rw [slot_own]; exact hown
+      have he := (slot_entered y c).resolve_left (by rw [hown1]; exact Bool.false_ne_true)
+      unfold setSlot
+      simp only [hown1, Bool.false_eq_true, ↓reduceIte, setAt]
+      simpa using he
     have hv : ((y.slot c).2.setSlot c { y.view c with word := v, state := .written }).view c =
         { y.view c with word := v, state := .written } := by
       rw [setSlot_view _ (slot_entered y c)]; simp [setAt]
     have hev : ((y.slot c).2.setSlot c { y.view c with word := v, state := .written }).seg.events =
         y.seg.events := by
       rw [(setSlot_rest _ _ _).2.2.2.1, slot_events]
-    refine .inr ⟨hc, ?_, fun hown hw ↦ ?_⟩
+    refine .inr ⟨hc, ?_, fun hown hw ↦ ?_, fun hown ↦ ?_⟩
     · dsimp only; split
       · exact hv
       · exact hv
@@ -369,6 +391,9 @@ theorem store_self (y : SegMem T) (c : Nat) (v : E) :
         rw [hev]
       · rename_i hn
         simp [hown, hw] at hn
+    · dsimp only; split
+      · exact hov hown
+      · exact hov hown
 
 /-! ### `spread` -/
 
@@ -406,7 +431,7 @@ theorem wrote_spreadsTo {S : Nat → Prop} {v : E} {y : SegMem T}
         unfold setAt at hj
         split at hj
         · cases hj
-        · exact hj) ⟨[], by simp [clearLinks]⟩ id rfl rfl rfl)
+        · exact hj) ⟨[], by simp [clearLinks], by simp⟩ id rfl rfl rfl rfl)
     obtain ⟨h2, h3⟩ := wrote_spreadTo (s.seg.links c) todo (s.clearLinks c) h1
       fun p hp ↦ hcl c p hc (hw.links c p hp)
     refine ih h2 fun q hq ↦ ?_
@@ -423,7 +448,8 @@ theorem wrote_put (y : SegMem T) (hy : y.Clean) (c : Nat) (v : E) :
         (¬ ((y.view c).state = .written ∧ (y.view c).word ≠ v) ∧
           ((y.put c v).view c).state = .written ∧ ((y.put c v).view c).word = v ∧
           (y.own c = false → (y.view c).state ≠ .written →
-            ∃ X, (y.put c v).seg.events.toList = y.seg.events.toList ++ .put c v :: X))) := by
+            ∃ X, (y.put c v).seg.events.toList = y.seg.events.toList ++ .put c v :: X) ∧
+          (y.own c = false → (y.put c v).seg.overlay c ≠ none))) := by
   set S : Nat → Prop := fun i ↦ ReflTransGen (fun a b ↦ b ∈ y.seg.links a) c i
   set y1 := y.ensure c
   set y2 := (y1.store c v).2
@@ -440,19 +466,23 @@ theorem wrote_put (y : SegMem T) (hy : y.Clean) (c : Nat) (v : E) :
         fun q hq ↦ by rw [List.mem_singleton.1 hq]
     · exact Wrote.refl y2
   refine ⟨h12.trans h2, ?_⟩
-  rcases store_self y1 c v with ha | ⟨hc, hv, hev⟩
+  rcases store_self y1 c v with ha | ⟨hc, hv, hev, hovc⟩
   · exact .inl (h2.aband ha)
-  · refine .inr ⟨hc, ?_, ?_, fun hown hw ↦ ?_⟩
+  · refine .inr ⟨hc, ?_, ?_, fun hown hw ↦ ?_, fun hown ↦ ?_⟩
     · rcases h2.view c with e | ⟨-, -, e⟩
       · rw [e, hv]
       · rw [e]
     · rcases h2.view c with e | ⟨-, -, e⟩
       · rw [e, hv]
       · rw [e]
-    · obtain ⟨X, hX⟩ := h2.events
+    · obtain ⟨X, hX, -⟩ := h2.events
       refine ⟨X, ?_⟩
       rw [hX, hev hown hw]
       simp [y1, ensure]
+    · obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 (hovc hown)
+      have hown2 : y2.own c = false := by rw [h12.own]; exact hown
+      rw [h2.oldOver c o hown2 ho]
+      exact Option.some_ne_none _
 
 end SegMem
 
@@ -534,15 +564,22 @@ theorem cell_put {u u' : Mem T} (hr : MemRel u σ) (hr' : MemRel u' σ') (h : Mo
     · rw [hr'.word, hr.word, Exec.Mem.peek_eq, Exec.Mem.peek_eq, hg, hg']
     · rw [hr'.state, sstate_of_get_none hg', hc']; rfl
 
+theorem cell_eq {a b : Cell} (hw : a.word = b.word) (hc : a.count = b.count)
+    (hs : a.state = b.state) : a = b := by
+  cases a; cases b; simp_all
+
 theorem counts_ensure (m : Mem T) (c : Nat) : (m.ensure c).counts = m.counts := by
   unfold Mem.ensure Mem.grow Mem.reserve; split <;> rfl
 
-/-- What the serial `put` keeps: every cell's count and the highest count. -/
+/-- What the serial `put` keeps: every cell's count and the highest count, and no link is added. -/
 def Counts (m m' : Mem T) : Prop :=
-  (∀ i, (m'.cells i).count = (m.cells i).count) ∧ m'.counts = m.counts
+  (∀ i, (m'.cells i).count = (m.cells i).count) ∧ m'.counts = m.counts ∧
+    ∀ j x, x ∈ m'.links j → x ∈ m.links j
+
+theorem Counts.refl (m : Mem T) : Counts m m := ⟨fun _ ↦ rfl, rfl, fun _ _ ↦ id⟩
 
 theorem Counts.trans {m1 m2 m3 : Mem T} (h1 : Counts m1 m2) (h2 : Counts m2 m3) : Counts m1 m3 :=
-  ⟨fun i ↦ (h2.1 i).trans (h1.1 i), h2.2.trans h1.2⟩
+  ⟨fun i ↦ (h2.1 i).trans (h1.1 i), h2.2.1.trans h1.2.1, fun j x hx ↦ h1.2.2 j x (h2.2.2 j x hx)⟩
 
 theorem counts_store {m m' : Mem T} {p : Nat} {b : Bool} (h : m.store p v = .ok (b, m')) :
     Counts m m' := by
@@ -550,13 +587,13 @@ theorem counts_store {m m' : Mem T} {p : Nat} {b : Bool} (h : m.store p v = .ok 
   split at h
   · cases h
   · cases h
-    refine ⟨fun i ↦ ?_, counts_ensure m p⟩
+    refine ⟨fun i ↦ ?_, counts_ensure m p, fun j x hx ↦ by simpa using hx⟩
     simp only [Mem.cells_setCell, Mem.cells_ensure]
     split <;> simp_all
 
 theorem counts_spreadTo : ∀ {ps todo todo' : List Nat} {m m' : Mem T},
     Mem.spreadTo v ps (todo, m) = .ok (todo', m') → Counts m m'
-  | [], _, _, _, _, h => by cases h; exact ⟨fun _ ↦ rfl, rfl⟩
+  | [], _, _, _, _, h => by cases h; exact Counts.refl _
   | p :: ps, todo, todo', m, m', h => by
     rw [Mem.spreadTo_cons] at h
     split at h
@@ -566,15 +603,20 @@ theorem counts_spreadTo : ∀ {ps todo todo' : List Nat} {m m' : Mem T},
 
 theorem counts_spreadLoop : ∀ (n : Nat) {todo : List Nat} {m m' : Mem T},
     Mem.spreadLoop v n todo m = .ok m' → Counts m m'
-  | 0, _, _, _, h => by cases h; exact ⟨fun _ ↦ rfl, rfl⟩
+  | 0, _, _, _, h => by cases h; exact Counts.refl _
   | n + 1, todo, m, m', h => by
     rcases todo with _ | ⟨q, todo⟩
-    · rw [Mem.spreadLoop_nil] at h; cases h; exact ⟨fun _ ↦ rfl, rfl⟩
+    · rw [Mem.spreadLoop_nil] at h; cases h; exact Counts.refl _
     · rw [Mem.spreadLoop_cons] at h
       split at h
       · cases h
       · rename_i todo1 m1 hst
-        exact (show Counts m (m.setLinks q []) from ⟨fun _ ↦ rfl, rfl⟩).trans
+        have hq : Counts m (m.setLinks q []) := ⟨fun _ ↦ rfl, rfl, fun j x hx ↦ by
+          rw [Mem.links_setLinks] at hx
+          split at hx
+          · cases hx
+          · exact hx⟩
+        exact hq.trans
           ((counts_spreadTo hst).trans (counts_spreadLoop n h))
 
 theorem counts_put {m m' : Mem T} (h : m.put c v = .ok m') : Counts m m' := by
@@ -593,7 +635,7 @@ end Store
 
 /-- The merge's record only grows along its events. -/
 theorem MergeView.record_le {E : List Event} {own : Nat → Bool} {ownEnd : Nat → Cell}
-    {ownLinks : Nat → List Nat} (V : MergeView E own ownEnd ownLinks) :
+    {ownLinks : Nat → List Nat} {held : Nat × Nat} (V : MergeView E own ownEnd ownLinks held) :
     ∀ (X evs : List Event), evs ++ X <+: E → (V.record evs).Le (V.record (evs ++ X))
   | [], evs, _ => by rw [List.append_nil]; exact ⟨fun _ _ ↦ id, fun _ _ ↦ id⟩
   | e :: X, evs, h => by
@@ -701,10 +743,13 @@ theorem sim_put {u : Mem T} {y y' : SegMem T} {c : Nat} {v : E} (h : SegSim ctx 
   refine .inr ?_
   simp only [SegEsc, not_or, Bool.not_eq_true, not_not] at hesc
   obtain ⟨hab, hpre, hoff⟩ := hesc
-  obtain ⟨σ, s, hrel, hmod, hsub, hlinks⟩ := h.spec
+  obtain ⟨σ, s, hrel, hmod, hsub, hlinks, hmsub, hputs, hlev⟩ := h.spec
   obtain ⟨hW, hfacts⟩ := SegMem.wrote_put y h.cleanY c v
-  obtain ⟨hnc, hvcs, hvcw, hev⟩ := hfacts.resolve_left (by rw [hab]; exact Bool.false_ne_true)
+  obtain ⟨hnc, hvcs, hvcw, hev, hovc⟩ :=
+    hfacts.resolve_left (by rw [hab]; exact Bool.false_ne_true)
   set y' := y.put c v with hy'
+  obtain ⟨Xe, hXe, hXp⟩ := hW.events
+  change y'.seg.events.toList = y.seg.events.toList ++ Xe at hXe
   -- The cells the segment's links reach from `c` are one class with it.
   have hconnS : ∀ i, ReflTransGen (fun a b ↦ b ∈ y.seg.links a) c i → s.Conn c i := by
     intro i hi
@@ -716,12 +761,10 @@ theorem sim_put {u : Mem T} {y y' : SegMem T} {c : Nat} {v : E} (h : SegSim ctx 
   set R := ctx.view.record y.seg.events.toList
   set R' := ctx.view.record y'.seg.events.toList
   have hle : R.Le R' := by
-    obtain ⟨X, hX⟩ := hW.events
-    change y'.seg.events.toList = y.seg.events.toList ++ X at hX
-    rw [hX] at hpre
+    rw [hXe] at hpre
     change R.Le (ctx.view.record y'.seg.events.toList)
-    rw [hX]
-    exact ctx.view.record_le X _ hpre
+    rw [hXe]
+    exact ctx.view.record_le Xe _ hpre
   have hok : R'.Ok := ctx.view.ok _ hpre
   -- The merge gives `c` the value `v`.
   have hRc : R'.Has c v := by
@@ -792,6 +835,15 @@ theorem sim_put {u : Mem T} {y y' : SegMem T} {c : Nat} {v : E} (h : SegSim ctx 
     rw [hrel'.used, ht.used]
     show max s.used (c + 1) = _
     rw [← hmod.used, ← hrel.used]
+  have hles : s.Le (s.add (.put c v)) := le_add s _
+  have husedle : y.seg.used ≤ y'.seg.used := by
+    rw [hW.used]; show y.seg.used ≤ max y.seg.used (c + 1); omega
+  -- A cell the segment sees unchanged and unwritten.
+  have hunch : ∀ k, (y'.view k).state = .unwritten → y'.view k = y.view k := by
+    intro k hk
+    rcases hW.view k with e | ⟨-, -, e⟩
+    · exact e
+    · rw [e] at hk; cases hk
   exact {
     ownEq := fun k hk hnl ↦ by
       rw [hownk] at hk
@@ -860,6 +912,79 @@ theorem sim_put {u : Mem T} {y y' : SegMem T} {c : Nat} {v : E} (h : SegSim ctx 
         rw [e] at hnw ⊢
         exact h.unwrittenZero k hk hnw
       · rw [e] at hnw; exact absurd rfl hnw
+    heldUnwritten := fun k hh hk hun ↦ by
+      rw [hownk] at hk
+      have e := hunch k hun
+      rw [e] at hun
+      have h0 := h.heldUnwritten k hh hk hun
+      have hkc : k ≠ c := by
+        rintro rfl
+        rw [e, hun] at hvcs
+        cases hvcs
+      have hg : σ.get k = none := by
+        rw [MemRel.isWritten_eq hrel, Exec.Mem.written_eq] at h0
+        rcases hgk : σ.get k with _ | w
+        · rfl
+        · rw [hgk] at h0; cases h0
+      -- No serial link leads to `k`, so `c`'s class does not hold it.
+      have hncn : ¬ s.Conn k c := by
+        intro hcn
+        rcases (hmod.conn_iff hg).1 hcn with e' | ⟨j, hj1, hj2⟩
+        · exact hkc e'
+        · have hv : (σ.vals[j]?).join = none := by rw [← Exec.Mem.get_of_clsOf hj1, hg]
+          rcases Relation.ReflTransGen.cases_tail (hrel.conn c k j hj2 hj1 hv) with
+            e' | ⟨b, -, hb⟩
+          · exact hkc e'
+          · exact h.heldLinks k b hh hk hun hb
+      have hg' : σ'.get k = none := ht.none_iff.2 fun w hw ↦ by
+        rcases add_put_has.1 hw with hw | ⟨hcn, -⟩
+        · exact hmod.none_iff.1 hg w hw
+        · exact hncn hcn
+      rw [MemRel.isWritten_eq hrel', Exec.Mem.written_eq, hg']; rfl
+    heldLinks := fun k j hh hk hun hkl ↦ by
+      rw [hownk] at hk
+      rw [hunch k hun] at hun
+      exact h.heldLinks k j hh hk hun (hcnt.2.2 j k hkl)
+    overOwn := fun k o ho ↦ by
+      rw [hownk]
+      cases hk : y.own k
+      · rfl
+      · rw [hW.ownOver k hk] at ho
+        have := h.overOwn k o ho
+        rw [hk] at this
+        cases this
+    overUsed := fun k o' ho' hne ↦ by
+      cases hk : y.own k
+      · cases hyo : y.seg.overlay k with
+        | some o =>
+          rw [hW.oldOver k o hk hyo] at ho'
+          cases ho'
+          simp only at hne
+          rw [hW.count] at hne
+          change (y.view k).count ≠ _ at hne
+          rw [SegMem.view_of_over hk hyo] at hne
+          exact lt_of_lt_of_le (h.overUsed k o hyo hne) husedle
+        | none =>
+          obtain ⟨e, -⟩ := hW.newOver k o' hk hyo ho'
+          subst e
+          simp only at hne
+          rw [hW.count] at hne
+          exact absurd rfl hne
+      · rw [hW.ownOver k hk] at ho'
+        exact lt_of_lt_of_le (h.overUsed k o' ho' hne) husedle
+    heldNext := fun k hk ↦ by
+      show inRange y'.seg.next k = true
+      rw [hW.next]
+      exact h.heldNext k hk
+    untouched := fun k hk ho' hts htl htl' ↦ by
+      rw [hownk] at hk
+      have hu0 := h.untouched k hk (hfreshNone k hk ho') hts htl htl'
+      have hkc : k ≠ c := by rintro rfl; exact hovc hk ho'
+      have hst : (u.cells k).state = .unwritten := by rw [hu0]; exact hts
+      obtain ⟨hw1, hs1⟩ := Store.cell_put hrel hrel' hmod ht (k := k)
+        (by rw [hst]; exact fun e ↦ by cases e) (fun _ ↦ hkc)
+      rw [← hu0]
+      exact Store.cell_eq hw1 (hcnt.1 k) hs1
     overMono := fun k o' ho' ↦ by
       cases hk : y.own k
       · cases hyo : y.seg.overlay k with
@@ -890,10 +1015,29 @@ theorem sim_put {u : Mem T} {y y' : SegMem T} {c : Nat} {v : E} (h : SegSim ctx 
       change _ = max _ (max y.seg.used (c + 1))
       omega
     counts := by
-      rw [hcnt.2, hW.counts, hW.overMax_eq]
+      rw [hcnt.2.1, hW.counts, hW.overMax_eq]
       exact h.counts
     reads := hrel'.reads.trans (hrel.reads.symm.trans h.reads)
-    spec := ⟨σ', s.add (.put c v), hrel', ht, hsub', fun k j hj ↦ hlinks k j (hW.links k j hj)⟩
+    spec := ⟨σ', s.add (.put c v), hrel', ht, hsub', fun k j hj ↦ hlinks k j (hW.links k j hj),
+      ⟨fun x w hx ↦ hles.has (hmsub.1 x w hx), fun x z hc htc ↦
+        (hmsub.2 x z hc htc).imp (Reorder.Abs.Le.conn hles)
+          fun ⟨w, h1, h2⟩ ↦ ⟨w, hles.has h1, hles.has h2⟩⟩,
+      fun p w hp ↦ by
+        rw [hXe, List.mem_append] at hp
+        rcases hp with hp | hp
+        · exact hles.has (hputs p w hp)
+        · obtain ⟨q, hq, he⟩ := hXp _ hp
+          cases he
+          exact add_put_has.2 (.inr ⟨(hconnS _ hq).symm', rfl⟩),
+      fun a b hp ↦ by
+        rw [hXe, List.mem_append] at hp
+        rcases hp with hp | hp
+        · rcases hlev a b hp with hc | ⟨w, hw⟩ | ⟨w, hw⟩
+          · exact .inl hc
+          · exact .inr (.inl ⟨w, hles.has hw⟩)
+          · exact .inr (.inr ⟨w, hles.has hw⟩)
+        · obtain ⟨q, -, he⟩ := hXp _ hp
+          cases he⟩
     own := hown'.trans h.own
     cleanU := h.cleanU.put hu'
     cleanY := h.cleanY.put c v
