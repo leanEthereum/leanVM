@@ -68,8 +68,10 @@ public section
 variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)}
   {d0 : DataMem}
 
+omit [Kraken.Labels] in
 theorem y2_n : (y2 c g tns d0).n = nM c := rfl
 
+omit [Kraken.Labels] in
 theorem y2_sums : (y2 c g tns d0).sums = (atM c).sums := rfl
 
 /-- The task count, `⌈n / 512⌉`, is `n / 512`. -/
