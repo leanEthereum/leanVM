@@ -1,0 +1,124 @@
+module
+
+public import ProverAsm.Bus.X64.Products.BIN.Cuts
+
+/-!
+# `gkr::prove_products_with`'s cuts: `CH`, the quaternary layer's children
+
+From `ch` (`.LBB384_335`, directive 2689, `Q`'s exit after the last round) the code adds each
+tree's four children (`tree.children()`, the trees' children `Vec`s at `1808 + 104 t`, their
+length at least 4, else `.LBB384_1063`, directive 8818) by `ProverState::add_scalar`, samples the
+low and the high challenge (at 1472 and 672, inlined: the ground taken, `duplex`), folds the
+values (at `2944 + 24 t`), builds the new point (`malloc(48)`, else `.LBB384_1087`, 8927), frees
+the old, extends it by the round point (`2184`: its cap, pointer, length; a nonempty one through
+`RL`'s `.LBB384_1034`, 8643, back at `ch368` or `ch369`), frees the round point's block
+(`ch368`, `.LBB384_368`, 3028) and the trees' twelve `Vec`s (from `ch369`, `.LBB384_369`, 3031),
+then the layer `layer - 2` (`2584`) again (`BIN`'s `.LBB384_177`, 1435) or the result (`RET`'s
+`.LBB384_169`, 1358).
+
+The cuts state the live registers over ghosts (an edge's check rewrites no load), the loop's words
+(`BIN.wLoop`) and the `ProverState` (own region 0, ghost 3); what else the local area holds is the
+invariants'. Inside: `CH.kid t` (2694, 2718, 2742), tree `t`'s children (own region 1, read-only,
+ghost `195 + t`); the returns of the twelve `add_scalar` calls (`CH.asRets`), of the two `duplex`
+calls (2815, 2829); the fold loop's head (`.LBB384_361`, 2848) and exit (2998); `malloc(48)`'s
+return (3000) and its block (3002, own region 1, born, ghost 192); the old point's `free` (3015);
+the twelve `Vec`s' frees (`CH.frees`).
+
+Ghosts: 150, 151 the round point's pointer and the new point's length (`ch368`, `ch369`); 151 to
+153 at the frees the new point's pointer, the layer, the point's length; 192 the new point's
+block; 195 to 197 the children.
+-/
+
+namespace ProverAsm.Bus.X64.Products
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+
+@[expose] public section
+
+/-- **`CH`'s entry** (`.LBB384_335`, directive 2689), `Q`'s exit: R13 `2^59`; the loop's
+words, the `ProverState`. -/
+def ch : Cut2 := BIN.cutB 2689 [] BIN.wLoop (rs := R.psR) (al := R.psA)
+
+/-- **`.LBB384_368`** (directive 3028), the round point's block to free: RBX its pointer
+(`2192(%rsp)`, ghost 150), R12 the new point's length (`504(%rsp)`, ghost 151). -/
+def ch368 : Cut2 := BIN.cutB 3028 [(.rbx, .var 150), (.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA)
+
+/-- **`.LBB384_369`** (directive 3031): R12 the new point's length (`504(%rsp)`, ghost 151). -/
+def ch369 : Cut2 := BIN.cutB 3031 [(.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA)
+
+namespace CH
+
+open BIN R
+
+/-- A cut of `CH` over the loop's words and the `ProverState`. -/
+def cutC (i : Nat) (regs : List (Reg64 × Sym)) (rs : List (Nat × Nat) := []) (ro born : List Nat := []) :
+    Cut2 :=
+  cutB i regs wLoop (rs := psR ++ rs) (al := psA) (ro := ro) (born := born)
+
+/-- Tree `t`'s children (after their length's check): RAX their pointer, own region 1. -/
+def kid (t : Nat) : Cut2 := cutC ([2694, 2718, 2742].getD t 0) [(.rax, .ptr (own 1) 0)] [(195 + t, 96)] [own 1]
+
+/-- The returns of `add_scalar`: RBX `ps`. -/
+def asRets : List Nat := [2705, 2708, 2711, 2714, 2729, 2732, 2735, 2738, 2753, 2756, 2759, 2762]
+
+def asRet (i : Nat) : Cut2 := cutC i [(.rbx, v 3)]
+
+/-- The returns of the two `duplex`: RBX `ps`. -/
+def dx1 : Cut2 := cutC 2815 [(.rbx, v 3)]
+def dx2 : Cut2 := cutC 2829 []
+
+/-- The returns of `malloc(48)` (RAX the block, ghost 192) and the block (own region 1, born). -/
+def ml : Cut2 := cutC 3000 [(.rax, v 192)]
+def mk : Cut2 := cutC 3002 [(.rax, .ptr (own 1) 0)] [(192, 48)] [] [own 1]
+
+/-- After the old point's `free`: R15 the new point's block. -/
+def fr : Cut2 := cutC 3015 [(.r15, v 192)]
+
+/-- The returns of the twelve `Vec`s' frees: R12 the point's length, R14 the layer, R15 the new
+point's block. -/
+def frees : List Nat := [3037, 3042, 3047, 3052, 3057, 3062, 3067, 3072, 3077, 3082, 3087, 3093]
+
+def freeRet (i : Nat) : Cut2 := cutC i [(.r12, v 153), (.r14, v 152), (.r15, v 151)]
+
+/-- The fold loop's turn: RAX `8 k` (`k = 2 + 13 i`, ghost 198, below 29: RAX indexes the trees'
+children `Vec`s at `1808 + 104 i`), RCX `2960 + 24 i` in the local area (ghost 199 `i`, below 3:
+the folded value's slot), XMM0 to XMM5 the challenges' forms (ghosts 202 to 213). -/
+def turnRegs : List (Reg64 × Sym) :=
+  [(.rax, .bin .mul .W64 (v 198) (.lit 8)), (.rcx, .bin .add .W64 (.ptr 8 2960) (.bin .mul .W64 (v 199) (.lit 24)))]
+
+def turnV : List (RegMm × List Sym) :=
+  [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5].zipIdx.map fun (r, j) => (r, [v (202 + 2 * j), v (203 + 2 * j)])
+
+def turnB : List (Sym × Nat) := [(v 198, 29), (v 199, 3)]
+
+/-- The fold loop's head (`.LBB384_361`, 2848). -/
+def lh : Cut2 := let c := cutC 2848 turnRegs; { c with vregs := turnV, bounds := c.bounds ++ turnB }
+
+/-- The turn's tree's children (2853): RDI their pointer, own region 1 (ghost 200). -/
+def lk : Cut2 :=
+  let c := cutC 2853 ((.rdi, .ptr (own 1) 0) :: turnRegs) [(200, 96)] [own 1]
+  { c with vregs := turnV, bounds := c.bounds ++ turnB }
+
+/-- The turn's last product (`.LBB384_361`'s directive 2950): the turn's registers, XMM6 the sum
+so far (ghosts 214, 215), XMM7 the last factor (216, 217), XMM15 the reduction table (218, 219),
+RDX, R10 the high words (220, 221). The cut keeps the walk's terms small. -/
+def lm : Cut2 :=
+  let c := cutC 2950 ((.rdx, v 220) :: (.r10, v 221) :: turnRegs)
+  { c with
+    vregs := turnV ++ [(.mm6, [v 214, v 215]), (.mm7, [v 216, v 217]), (.mm15, [v 218, v 219])]
+    bounds := c.bounds ++ turnB }
+
+/-- The fold loop's exit (2998). -/
+def ex : Cut2 := cutC 2998 []
+
+/-- `CH`'s walks' stops: its cuts, `RL`'s `.LBB384_1034` (8643), `lp` (1435), `res` (1358), the
+panics. -/
+def stops : List Nat :=
+  [2689, 2694, 2718, 2742] ++ asRets ++ [2815, 2829, 2848, 2853, 2950, 2998, 3000, 3002, 3015, 3028, 3031] ++
+    frees ++ [8643, 1435, 1358, 8818, 8918, 8927]
+
+end CH
+
+end
+
+end ProverAsm.Bus.X64.Products
