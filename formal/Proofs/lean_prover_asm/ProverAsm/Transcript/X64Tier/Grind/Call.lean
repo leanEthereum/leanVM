@@ -189,6 +189,17 @@ def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
   InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨ (2 ≤ c.T ∧ PoolMem c.p c.wp c.T c.m0.dmem q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
 
+/-- **No byte of the stack, the tables, the state or its blocks is in a worker's scratch.** -/
+theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+    (hreg : InRegions (c.stk :: c.rest) q) {i : Nat} (hi : i < c.T)
+    (hs : InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q) : False := by
+  refine he.scratch q ?_ hreg
+  simp only [InScratch] at hs
+  rcases hs with hs | hs
+  · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hs⟩
+  · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+      List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
+
 /-- **A byte of the stack above its first `n - 672` bytes, or of the state, is no outer memory.** -/
 theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q)
@@ -208,17 +219,55 @@ theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   · exact hown h
   · exact (he.shared q (.inl (.inl h.2))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
       hreg.choose_spec.2⟩ |>.elim
-  · refine he.scratch q ?_ hreg
-    simp only [InScratch] at hs
-    rcases hs with hs | hs
-    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hs⟩
-    · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
+  · exact he.not_scratch hreg hi hs
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h
     rw [h] at hmap
     exact absurd hmap (by decide)
   · exact he.not_block hq (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)) h
+
+/-- **A byte of `first_nonce`'s tables**: mapped at the entry, none of the stack, not `IN_TASK`,
+no outer memory. -/
+theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+    (hq : InRegions (tableRegions firstNonceTables) q) :
+    (c.m0.dmem.get? q).isSome ∧ ¬InRange c.stk.1 c.stk.2 q ∧ ¬InRange c.it 1 q ∧ ¬Out c q := by
+  obtain ⟨r, hr, hin⟩ := hq
+  have hr' : r ∈ c.rest := List.mem_append_left _ hr
+  have hnwr : NoWrap r.1 r.2 := Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
+  have hreg : InRegions (c.stk :: c.rest) q := ⟨r, List.mem_cons_of_mem _ hr', hin⟩
+  have hmap : (c.m0.dmem.get? q).isSome := by
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact (he.tables t ht).2.1.1 j hj
+  have hstk : ¬InRange c.stk.1 c.stk.2 q := by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnwr he.stk_nw hj
+  have hown : ¬c.σ.own q := he.notOwned q ⟨r, List.mem_cons_of_mem _ hr, hin⟩
+  have hin' : InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q :=
+    ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ hr'), hin⟩
+  refine ⟨hmap, hstk, fun hit => ?_, ?_⟩
+  · obtain ⟨j, hj, e⟩ := InRange.exists hit
+    obtain rfl : j = 0 := by omega
+    rw [BitVec.add_zero] at e
+    refine (he.shared _ (.inr (.inr (.inr (.inr ?_))))).1 (e ▸ hin')
+    show ((c.tb + c.dtpoff) - (c.tb + c.dtpoff)).toNat < 1
+    rw [BitVec.sub_self]; decide
+  rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
+  · exact hstk (InRange.mono h (by show c.n - 672 ≤ c.n + 8; omega))
+  · exact hown h
+  · exact (he.shared q (.inl (.inl h.2))).1 hin'
+  · exact he.not_scratch hreg hi hs
+  · exact hown h
+  · rw [Option.isNone_iff_eq_none] at h
+    rw [h] at hmap
+    exact absurd hmap (by decide)
+  · have hb' : b ∈ c.h.blocks := by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)
+    have hap : Apart r.1 r.2 b.1 b.2 :=
+      (List.pairwise_append.mp (List.pairwise_cons.mp he.disj.2).2).2.2 r hr b
+        (List.mem_cons_of_mem _ hb')
+    obtain ⟨j, hj, rfl⟩ := InRange.exists hin
+    exact not_inRange_of_apart hap hnwr (Disjoint.noWrap he.disj b (List.mem_cons_of_mem _
+      (List.mem_append_right _ (List.mem_cons_of_mem _ hb')))) hj h
 
 end
 
