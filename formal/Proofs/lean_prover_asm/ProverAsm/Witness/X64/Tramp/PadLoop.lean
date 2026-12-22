@@ -1,9 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadWalks
-public meta import ProverAsm.Witness.X64.Tramp.PadWalks
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import ProverAsm.Witness.X64.Tramp.Interfaces
 
@@ -26,25 +23,15 @@ namespace ProverAsm.Witness.X64.Tramp
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of align_bound)
 
-/-- The loop's head, `.LBB213_87`, and its exit. -/
-@[expose] public def padLoopAt : Nat := 817
-@[expose] public def padLoopOut : Nat := 828
 
 theorem wL_leaves : ∃ c, run code (jumpTable code) [padLoopAt, padLoopOut] padLoopAt lT.S =
     some [⟨[(c, true)], wL.S0, .at padLoopAt⟩, ⟨[(c, false)], wL.S0, .at padLoopOut⟩] ∧
     c = .cmp .ult .W64 (.bin .add .W64 (.lit 64) (.var 71)) (.var 61) :=
   ⟨_, wL, rfl⟩
 
-theorem wL_bytes : ∀ i < 64, findWrite 0 i wL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  heavy_decide
 
-theorem wL_regs : wL.S0.reg .rax = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
-    ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rcx → wL.S0.reg r = lT.S.reg r := by
-  heavy_decide
 
-theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by heavy_decide
 
-theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by heavy_decide
 
 section
 variable [Kraken.Labels]

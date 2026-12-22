@@ -1,8 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadSlot
-public meta import ProverAsm.Witness.X64.Tramp.PadWalks
-public meta import ProverAsm.Heavy
 import Mathlib.Tactic.Ring
 
 /-!
@@ -189,26 +187,7 @@ end
 
 /-! ## The task's start (`749 → 785`) -/
 
-theorem wP0_S1 : wP0.S1.reg .rsp = some (.ptr 0 8) ∧ wP0.S1.reg .rbp = some (.reg .rbp) ∧
-    writesWithin wP0.S1 [(0, 24, 96)] = true := by
-  heavy_decide
 
-theorem wP0_S2 : wP0.S2.reg .rsp = some (.ptr 0 8) ∧ wP0.S2.reg .rbp = some (.reg .rbp) ∧
-    wP0.S2.reg .rax = some (.lit 0) ∧
-    wP0.S2.reg .rcx = some (.bin .add .W64 (.load 2 0 8) (.bin .sub .W64 (.load 0 104 8) (.load 3 0 8))) ∧
-    wP0.S2.reg .r14 = some (.bin .add .W64 (.load 0 96 8) (.load 3 0 8)) ∧
-    writesWithin wP0.S2 [(0, 24, 96)] = true ∧
-    (∀ i < 8, findWrite 0 (24 + i) wP0.S2.mem = some (.load 2 8 8, i)) ∧
-    (∀ i < 8, findWrite 0 (32 + i) wP0.S2.mem = some (.load 2 0 8, i)) ∧
-    (∀ i < 8, findWrite 0 (40 + i) wP0.S2.mem = some (.load 3 8 8, i)) ∧
-    (∀ i < 8, findWrite 0 (48 + i) wP0.S2.mem = some (.bin .shr .W64 (.load 2 8 8) (.lit 9), i)) ∧
-    (∀ i < 8, findWrite 0 (56 + i) wP0.S2.mem =
-      some (.bin .sub .W64 (.lit 4096) (.bin .mul .W64 (.load 3 8 8) (.lit 8)), i)) ∧
-    (∀ i < 8, findWrite 0 (64 + i) wP0.S2.mem = some (.bin .mul .W64 (.load 3 8 8) (.lit 8), i)) ∧
-    (∀ i < 8, findWrite 0 (72 + i) wP0.S2.mem =
-      some (.bin .add .W64 (.load 3 0 8) (.bin .shl .W64 (.load 0 120 8) (.lit 12)), i)) ∧
-    (∀ i < 8, findWrite 0 (88 + i) wP0.S2.mem = some (.load 3 16 8, i)) := by
-  heavy_decide
 
 theorem wP0_shape : ∃ c0 c1 c2, run code (jumpTable code) [785, 34] 749 p0T.S = some
     [⟨c0, wP0.S0, .call "_RNvNtCskADBYZwJmSU_4core6option13expect_failed" 896⟩,

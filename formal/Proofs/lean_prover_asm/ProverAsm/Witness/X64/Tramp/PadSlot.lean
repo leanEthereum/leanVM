@@ -1,12 +1,9 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadLoop
-public meta import ProverAsm.Witness.X64.Tramp.PadWalks
-public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverAsm.Runtime.Bytes
 public import Mathlib.Data.BitVec
-import Std.Tactic.BVDecide
 import Mathlib.Tactic.Ring
 
 /-!
@@ -160,14 +157,27 @@ end
 
 /-! ## Arithmetic of the stream copy -/
 
-/-- `-64`, the mask of a 64-byte boundary. -/
-@[expose] public def m64 : Nat := 18446744073709551552
+
+/-- Clearing the low 6 bits of a number below `2 ^ (6 + k)`. -/
+theorem nat_and_mask {n k : Nat} (hn : n < 2 ^ (6 + k)) :
+    n &&& 2 ^ 6 * (2 ^ k - 1) = n - n % 64 := by
+  rw [show n - n % 64 = 2 ^ 6 * (n / 2 ^ 6) by
+    have := Nat.div_add_mod n 64; rw [show (2 : Nat) ^ 6 = 64 from rfl]; omega]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_two_pow_mul, Nat.testBit_two_pow_mul, Nat.testBit_two_pow_sub_one,
+    Nat.testBit_div_two_pow]
+  by_cases h6 : 6 ≤ i
+  · rw [Nat.sub_add_cancel h6]
+    by_cases hk : i - 6 < k
+    · simp [h6, hk]
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hn (Nat.pow_le_pow_right (by decide) (by omega)))]
+      simp
+  · simp [h6]
 
 theorem and_m64 (y : BitVec 64) : (y &&& BitVec.ofNat 64 m64).toNat = y.toNat - y.toNat % 64 := by
-  have e : y &&& BitVec.ofNat 64 m64 = y - (y &&& 63#64) := by unfold m64; bv_decide
-  have h63 : (y &&& 63#64).toNat = y.toNat % 64 := by
-    rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  rw [e, BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rw [h63]; exact Nat.mod_le _ _)), h63]
+  rw [BitVec.toNat_and, show (BitVec.ofNat 64 m64).toNat = 2 ^ 6 * (2 ^ 58 - 1) from rfl]
+  exact nat_and_mask y.isLt
 
 /-- The next 64-byte boundary of `D`, `D` plus the bytes up to it. -/
 theorem align_eq {D : BitVec 64} (hD : D.toNat + 63 < 2 ^ 64) :
@@ -184,38 +194,33 @@ public theorem toNat_ofNat_lt {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).t
 theorem bound32 {r : BitVec 64} (hr : r.toNat < 2 ^ 32) :
     BinOp.apply .and .W32 (UnOp.apply .trunc .W32 r) (BitVec.ofNat 64 m64) =
       BitVec.ofNat 64 (r.toNat - r.toNat % 64) := by
-  have hr' : r < BitVec.ofNat 64 4294967296 := BitVec.lt_def.mpr (by simpa using hr)
-  have e : BinOp.apply .and .W32 (UnOp.apply .trunc .W32 r) (BitVec.ofNat 64 m64) =
-      r &&& BitVec.ofNat 64 m64 := by
-    simp only [BinOp.apply, UnOp.apply, low, ext, Width.bits, m64]
-    bv_decide
-  rw [e, ← and_m64, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and]
+  rw [toNat_ofNat_lt (a := r.toNat - r.toNat % 64) (by omega)]
+  change (r.toNat % 2 ^ 32 % 2 ^ 64 % 2 ^ 32 &&& 2 ^ 6 * (2 ^ 26 - 1)) % 2 ^ 64 = _
+  rw [Nat.mod_eq_of_lt hr, Nat.mod_eq_of_lt (a := r.toNat) (by omega), Nat.mod_eq_of_lt hr,
+    nat_and_mask (k := 26) hr]
+  omega
 
 /-- The tail: the low 6 bits of `4096 - h`, as the code computes them in 32 bits. -/
 theorem tail32 {r : BitVec 64} (hr : r.toNat < 2 ^ 32) :
     BinOp.apply .and .W32 r (BitVec.ofNat 64 63) = BitVec.ofNat 64 (r.toNat % 64) := by
-  have hr' : r < BitVec.ofNat 64 4294967296 := BitVec.lt_def.mpr (by simpa using hr)
-  have e : BinOp.apply .and .W32 r (BitVec.ofNat 64 63) = r &&& 63#64 := by
-    simp only [BinOp.apply, low, ext, Width.bits]
-    bv_decide
-  rw [e]
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-    toNat_ofNat_lt (by omega)]
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and]
+  rw [toNat_ofNat_lt (a := r.toNat % 64) (by omega)]
+  change (r.toNat % 2 ^ 32 &&& 2 ^ 6 - 1) % 2 ^ 64 = _
+  rw [Nat.mod_eq_of_lt hr, Nat.and_two_pow_sub_one_eq_mod]
+  omega
 
 /-- `B ||| h` is `B + h` for `B` a multiple of 64 and `h < 64`. -/
 theorem or_add {B h : Nat} (hB : B % 64 = 0) (hBl : B < 2 ^ 64) (hh : h < 64) :
     BitVec.ofNat 64 B ||| BitVec.ofNat 64 h = BitVec.ofNat 64 (h + B) := by
-  have h1 : BitVec.ofNat 64 B &&& 63#64 = 0#64 := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-      toNat_ofNat_lt hBl, hB]
-    rfl
-  have h2 : BitVec.ofNat 64 h < 64#64 := BitVec.lt_def.mpr (by rw [toNat_ofNat_lt (by omega)]; simpa)
-  rw [BitVec.ofNat_add, BitVec.add_comm]
-  generalize BitVec.ofNat 64 B = b at h1 ⊢
-  generalize BitVec.ofNat 64 h = c at h2 ⊢
-  bv_decide
+  apply BitVec.eq_of_toNat_eq
+  have hB' : B = 2 ^ 6 * (B / 2 ^ 6) := by
+    have := Nat.div_add_mod B 64; rw [show (2 : Nat) ^ 6 = 64 from rfl]; omega
+  rw [BitVec.toNat_or, toNat_ofNat_lt hBl, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), hB',
+    ← Nat.two_pow_add_eq_or_of_lt (show h < 2 ^ 6 by simpa using hh)]
+  omega
 
 /-! ## A slot's numbers -/
 
@@ -259,49 +264,11 @@ end
 
 /-! ## The walks' leaves -/
 
-/-- The destination `D s` as the code forms it, the source `P s`, the bytes `h` to `D s`'s next
-64-byte boundary, the boundary. -/
-@[expose] public def dE : Sym :=
-  .bin .add .W64 (.load 0 72 8) (.bin .mul .W64 (.bin .mul .W64 (.var 30) (.load 0 40 8)) (.lit 8))
-@[expose] public def pE : Sym := .bin .add .W64 (.load 0 32 8) (.bin .mul .W64 (.var 33) (.lit 8))
-@[expose] public def hE : Sym := .bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.lit 63) dE) (.lit m64)) dE
-@[expose] public def aE : Sym := .bin .and .W64 (.var 31) (.lit m64)
 
-theorem wH2_leaf : wH2.S0.reg .rsp = some (.ptr 0 0) ∧ wH2.S0.reg .rbp = some (.reg .rbp) ∧
-    wH2.S0.reg .rdi = some dE ∧ wH2.S0.reg .rsi = some pE ∧ wH2.S0.reg .rdx = some hE ∧
-    wH2.S0.reg .r13 = some hE ∧ wH2.S0.reg .r12 = some (.bin .sub .W64 (.lit 4096) hE) ∧
-    wH2.S0.reg .r14 = some aE ∧ wH2.S0.reg .r15 = some (.bin .add .W64 (.var 32) aE) ∧
-    wH2.S0.reg .rbx = some (.bin .and .W32 (.un .trunc .W32 (.bin .sub .W64 (.lit 4096) hE)) (.lit m64)) ∧
-    writesWithin wH2.S0 [(0, 0, 24), (0, 168, 240)] = true ∧
-    (∀ i < 8, findWrite 0 (8 + i) wH2.S0.mem = some (pE, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) wH2.S0.mem = some (dE, i)) ∧
-    (∀ i < 8, findWrite 0 (168 + i) wH2.S0.mem = some (.var 31, i)) ∧
-    (∀ i < 8, findWrite 0 (200 + i) wH2.S0.mem = some (.bin .add .W64 (.var 30) (.lit 1), i)) ∧
-    (∀ i < 8, findWrite 0 (232 + i) wH2.S0.mem = some (.var 32, i)) := by
-  heavy_decide
 
-theorem wM1_leaf : wM1.S0.mem = [] ∧ wM1.S0.reg .rsp = some (.ptr 0 8) ∧
-    wM1.S0.reg .rbp = some (.reg .rbp) ∧ wM1.S0.reg .rax = some (.lit 0) ∧
-    wM1.S0.reg .r14 = some (.var 70) ∧ wM1.S0.reg .r15 = some (.var 72) ∧
-    wM1.S0.reg .rbx = some (.var 61) ∧ wM1.S0.reg .r13 = some (.var 42) ∧
-    wM1.S0.reg .r12 = some (.var 43) := by
-  heavy_decide
 
-/-- `B ||| h`, the bytes the first `memcpy` and the loop copied. -/
-@[expose] public def bhE : Sym := .bin .or .W64 (.var 61) (.var 42)
 
-theorem wX_leaf : wX.S0.reg .rsp = some (.ptr 0 0) ∧ wX.S0.reg .rbp = some (.reg .rbp) ∧
-    wX.S0.reg .rdi = some (.bin .add .W64 bhE (.load 0 16 8)) ∧
-    wX.S0.reg .rsi = some (.bin .add .W64 bhE (.load 0 8 8)) ∧
-    wX.S0.reg .rdx = some (.bin .and .W32 (.var 43) (.lit 63)) ∧
-    writesWithin wX.S0 [(0, 0, 8)] = true := by
-  heavy_decide
 
-theorem wM2_leaf : wM2.S0.mem = [] ∧ wM2.S0.reg .rsp = some (.ptr 0 8) ∧
-    wM2.S0.reg .rbp = some (.reg .rbp) ∧ wM2.S0.reg .rax = some (.load 0 200 8) ∧
-    wM2.S0.reg .rcx = some (.bin .add .W64 (.load 0 56 8) (.load 0 232 8)) ∧
-    wM2.S0.reg .r14 = some (.bin .add .W64 (.load 0 64 8) (.load 0 168 8)) := by
-  heavy_decide
 
 /-! ## The walks' environments -/
 
@@ -491,12 +458,6 @@ theorem shl9 (s : Nat) : BitVec.ofNat 64 s <<< 9 = BitVec.ofNat 64 (512 * s) := 
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
     Nat.mod_mul_mod, Nat.mul_comm]
 
-omit [Host] in
-theorem wH_S2 : wH.S2.mem = [] ∧ wH.S2.reg .rsp = some (.ptr 0 8) ∧
-    wH.S2.reg .rax = some (.var 30) ∧ wH.S2.reg .r14 = some (.var 31) ∧
-    wH.S2.reg .rcx = some (.var 32) ∧ wH.S2.reg .rbp = some (.reg .rbp) ∧
-    wH.S2.reg .rdi = some (.bin .shl .W64 (.var 30) (.lit 9)) := by
-  heavy_decide
 
 /-- **The checks**: slot `s` of the padding exists (else a panic); then directive `792`, the state
 unchanged but RDI `512·s`. -/
