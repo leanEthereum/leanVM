@@ -1,0 +1,155 @@
+module
+
+public import ProverAsm.Commit.X64.Finish.FinFacts
+public import ProverAsm.Commit.X64.Absorb.Cuts
+
+/-!
+# `MerkleBuilder::absorb`: what its entry state gives
+
+From `AbsorbPre`: the regions (`aRs`: the rows, the builder, its buffers), apart, off the stack and none of
+the runtime's; the outer memory's part `Xa`, the builder's buffers, which `absorb`'s callees write; the bytes
+`absorb` only reads (`MineF`): the builder, the rows, the GOT slots.
+-/
+
+namespace ProverAsm.Commit.X64.Absorb
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
+open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+open LeanVM.Parameters
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The regions of `absorb`'s entry state: the rows, then the builder's. -/
+abbrev aRs (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (xs : List K) : List (BitVec 64 × Nat) :=
+  (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
+
+/-- The builder's buffers (its regions but itself), which `absorb`'s callees write. -/
+abbrev Xa (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) : BitVec 64 → Prop :=
+  InRegions (builderRegions (reg m .rdi) np up ups fp st).tail
+
+section
+variable {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+  {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
+  {m0 : MachineData}
+
+section
+variable [Kraken.Labels]
+
+theorem apre_rt (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : RtPre rt S σ0 m0 := h.1
+theorem apre_df (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : m0.df = false := h.2.1
+theorem apre_align (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    (rspOf m0).toNat % 16 = 8 := h.2.2.1
+theorem apre_b (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    BuilderAt m0.dmem (reg m0 .rdi) lanes st np up ups fp := h.2.2.2.1
+theorem apre_pmap (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    Mapped m0.dmem (reg m0 .rdi) builderBytes := h.2.2.2.2.1
+theorem apre_flags (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    FlagsAt m0.dmem st fp done := h.2.2.2.2.2.1
+theorem apre_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : LeafOk st.leaves :=
+  h.2.2.2.2.2.2.1
+theorem apre_nodes (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st :=
+  h.2.2.2.2.2.2.2.1
+theorem apre_first (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    (reg m0 .rsi).toNat = first := h.2.2.2.2.2.2.2.2.1
+theorem apre_len (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    (reg m0 .rcx).toNat = xs.length := h.2.2.2.2.2.2.2.2.2.1
+theorem apre_xs (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    KsAt m0.dmem (reg m0 .rdx) xs := h.2.2.2.2.2.2.2.2.2.2.1
+theorem apre_lenB (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    8 * xs.length < 2 ^ 63 := h.2.2.2.2.2.2.2.2.2.2.2.1
+theorem apre_tables (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    ProverAsm.Statement.TablesAt m0 S absorbTables := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem apre_regions (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem apre_got (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    AbsorbGot σ0 S (aRs m0 st np up ups fp xs) m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+end
+
+/-- A region of the builder's buffers is one of `aRs`. -/
+theorem mem_aRs_of_tail {r : BitVec 64 × Nat} (hr : r ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail) :
+    r ∈ aRs m0 st np up ups fp xs :=
+  List.mem_cons_of_mem _ (List.mem_of_mem_tail hr)
+
+/-- A byte of a region off the stack is not the stack's. -/
+theorem off_not_scratch (hrt : RtPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hoff : OffStack m0 S b n)
+    {a : BitVec 64} (ha : InRange b n a) : ¬scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  obtain ⟨hnw, hap⟩ := hoff
+  intro hs
+  unfold scratchRet at hs
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
+  rw [inRange_iff hnw] at ha
+  rw [rsp_sub hS0] at hap
+  omega
+
+section
+variable [Kraken.Labels]
+
+/-- Each region of `aRs` is off the stack and none of the runtime's. -/
+theorem aRs_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+    (hr : r ∈ aRs m0 st np up ups fp xs) : OffStack m0 S r.1 r.2 ∧ ∀ i < r.2, ¬ σ0.own (off r.1 i) :=
+  (apre_regions h).1 r (List.mem_append_left _ hr)
+
+/-- The builder's buffers are off the stack. -/
+theorem xa_off (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {a : BitVec 64}
+    (ha : Xa m0 st np up ups fp a) : ¬scratchRet m0 S a := by
+  obtain ⟨r, hr, hin⟩ := ha
+  exact off_not_scratch (apre_rt h) (aRs_off h (mem_aRs_of_tail hr)).1 hin
+
+/-- The pairwise facts of `aRs`: the rows apart from the builder's regions, the builder apart from its
+buffers. -/
+theorem aRs_pw (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) :
+    (∀ x ∈ builderRegions (reg m0 .rdi) np up ups fp st, Apart (reg m0 .rdx) (8 * xs.length) x.1 x.2) ∧
+      ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart (reg m0 .rdi) builderBytes x.1 x.2 := by
+  have hpw := (List.pairwise_append.mp (apre_regions h).2).1
+  simp only [aRs, builderRegions, List.cons_append, List.pairwise_cons] at hpw
+  simp only [builderRegions, List.cons_append, List.tail_cons]
+  exact ⟨hpw.1, hpw.2.1⟩
+
+/-- A region of `aRs` apart from the builder's buffers is the function's to read. -/
+theorem amine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {r : BitVec 64 × Nat}
+    (hr : r ∈ aRs m0 st np up ups fp xs) (hmap : Mapped m0.dmem r.1 r.2)
+    (hap : ∀ x ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, Apart r.1 r.2 x.1 x.2) {i : Nat}
+    (hi : i < r.2) : MineF σ0 S m0 (Xa m0 st np up ups fp) (r.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hoff, hown⟩ := aRs_off h hr
+  exact mineF_of_region (apre_rt h) hmap hoff hown (fun j hj ⟨x, hx, hin⟩ =>
+    not_inRange_of_apart hoff.1 (aRs_off h (mem_aRs_of_tail hx)).1.1 (hap x hx) hj hin) hi
+
+/-- The builder's bytes are the function's to read. -/
+theorem p_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {i : Nat} (hi : i < 328) :
+    MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 i) :=
+  amine h (r := (reg m0 .rdi, builderBytes)) (List.mem_cons_of_mem _ List.mem_cons_self) (apre_pmap h)
+    (aRs_pw h).2 hi
+
+/-- The bytes of a word of the builder. -/
+theorem p_mine8 (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {o : Nat} (ho : o + 8 ≤ 328) :
+    ∀ i < 8, MineF σ0 S m0 (Xa m0 st np up ups fp) (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+  fun i hi => by rw [addr_add]; exact p_mine h (by omega)
+
+/-- A GOT slot of `absorbGot` is the function's to read. -/
+theorem got_mine (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {l : Label}
+    (hl : l ∈ absorbGot) {i : Nat} (hi : i < 8) :
+    MineF σ0 S m0 (Xa m0 st np up ups fp) (gotAddr l + BitVec.ofNat 64 i) := by
+  obtain ⟨hgot, hown⟩ := apre_got h
+  obtain ⟨-, hnw, hap, hareas⟩ := hgot.1 l hl
+  exact mineF_of_region (apre_rt h) (GotAt.mapped hgot hl) ⟨hnw, hap⟩ (hown l hl)
+    (fun j hj ⟨x, hx, hin⟩ => not_inRange_of_apart hnw (aRs_off h (mem_aRs_of_tail hx)).1.1
+      (hareas x (mem_aRs_of_tail hx)) hj hin) hi
+
+end
+
+end
+
+end
+
+end ProverAsm.Commit.X64.Absorb

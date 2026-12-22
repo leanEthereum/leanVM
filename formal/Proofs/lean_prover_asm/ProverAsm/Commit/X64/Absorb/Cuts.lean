@@ -226,8 +226,12 @@ def cC : Cut2 where
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
 
-/-- The cuts' directives. -/
-def cuts : List Nat := [35, 61, 83, 96, 136, 156, 208, 215, 224, 232, 246, 266, 295]
+/-- The panic blocks' starts (`.L_23`, `.L_41`, `.L_40`, `.L_42`, `.L_43`, `.L_45`, `.L_7`, `.L_46`, `.L_39`,
+`.L_44`), each walked on its own (`panic_walk`). -/
+def panics : List Nat := [147, 274, 279, 286, 296, 303, 308, 313, 318, 321]
+
+/-- The cuts' directives and the panic blocks'. -/
+def cuts : List Nat := [35, 61, 83, 96, 136, 156, 208, 215, 224, 232, 246, 266, 295] ++ panics
 
 /-- The state after a division: RAX and RDX the ghosts `40` and `41`, the flags unknown. -/
 def afterDiv (S : SState) : SState :=
