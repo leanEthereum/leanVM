@@ -177,7 +177,8 @@ leaves are hashed into it. (To go once the runtime's contracts bound the live bl
 def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1) < 2 ^ 63
 
 /-- `absorb`'s entry state: the runtime at `σ`; the direction flag clear (it calls `memcpy` and the Keccak
-code); the builder in state `st` at RDI, its flags the blocks `done`, its leaf hasher one `new` builds
+code); RSP `8` modulo `16` (System V; `OnceLock::initialize` needs it); the builder in state `st` at RDI, its
+328 bytes data memory, its flags the blocks `done`, its leaf hasher one `new` builds
 (`LeafOk`), its nodes' buffer a `Vec`'s size (`NodesBound`); `first_leaf` in RSI; the rows' words `xs` at RDX,
 RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place and the GOT slots
 of `absorbGot` (`AbsorbGot`). The builder's regions, the rows and the tables are apart, off the stack, none of
@@ -186,7 +187,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
-  RtPre rt S σ m ∧ m.df = false ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
     FlagsAt m.dmem st fp done ∧ LeafOk st.leaves ∧ NodesBound st ∧
     (reg m .rsi).toNat = first ∧ (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
