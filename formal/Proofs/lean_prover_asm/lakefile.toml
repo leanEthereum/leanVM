@@ -44,6 +44,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrPower",
   "ProverAsmModelHints",
   "ProverAsmModelKeccakVerifier",
+  "ProverAsmModelKeccakGkrCallees",
 ]
 
 [leanOptions]
@@ -297,8 +298,8 @@ name = "ProverAsmModelKeccakGkrWitness"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
 
-# A model of the Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`) with the Rust's loops and
-# layouts, and its equivalence to the statement's `layerProve`.
+# The Keccak GKR's `prove_layer` (`keccak_gkr/src/prover.rs`): a Rust-shaped model and its equivalence
+# to `Spec/Prover/KeccakLayer.lean`.
 [[lean_lib]]
 name = "ProverAsmModelKeccakGkrLayer"
 roots = []
@@ -393,3 +394,10 @@ globs = ["ProverX64V3Clmul.Calib.+"]
 name = "ProverAsmModelKeccakVerifier"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Verifier.+"]
+
+# The Keccak GKR layer prover on words: its kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
+# `fold_row`, `quad_sums`) equal to the layer model's callees, and `prove_layer` on words is `layerProve`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrCallees"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Callees.+"]

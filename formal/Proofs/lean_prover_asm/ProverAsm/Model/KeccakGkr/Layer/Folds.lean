@@ -86,7 +86,7 @@ theorem sumcheckBy_bind_congr {σ β : Type} (round : σ → List E) (fold : σ 
   | [], st, K, K', h => h ([], st) rfl rfl
   | mode :: modes, st, K, K', h => by
     simp only [sumcheckBy, Script.bind_assoc]
-    refine Script.bind_congr fun _ ↦ ?_
+    refine Script.bind_congr fun _ _ ↦ ?_
     simp only [Script.sampleE, Script.bind]
     congr 1
     funext c

@@ -274,14 +274,14 @@ theorem sumcheckBy_append {σ : Type} (round : σ → List E) (fold : σ → E �
     exact (Script.bind_ret _).symm
   | mode :: m1, m2, st => by
     simp only [List.cons_append, sumcheckBy, Script.bind_assoc]
-    refine Script.bind_congr fun _ ↦ ?_
+    refine Script.bind_congr fun _ _ ↦ ?_
     simp only [Script.sampleE, Script.bind]
     congr 1
     funext c
     rw [sumcheckBy_append round fold m1 m2, Script.bind_assoc]
-    refine Script.bind_congr fun r1 ↦ ?_
+    refine Script.bind_congr fun r1 _ ↦ ?_
     rw [Script.bind_assoc]
-    refine Script.bind_congr fun r2 ↦ ?_
+    refine Script.bind_congr fun r2 _ ↦ ?_
     rw [Script.ret_bind, List.cons_append]
 
 end
