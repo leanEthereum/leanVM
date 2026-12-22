@@ -1,83 +1,20 @@
 module
 
-public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Trace.Common
-public meta import Lean.Elab.Command
-public meta import Elf.X64.Sym.WalkCmd
 
 /-!
-# `sym_leaves`: a walk's leaves, as definitions
+# A table's leaves, from the `SET` table's
 
 The tables' dispatches (`Seg.lean`) run the same code but for a few constants. A step's proof is
-stated once, for a table `T`, about the leaves of the `SET` table's walk adapted to `T` (`Leaf.withAl`,
-`Leaf.withReg`, `Leaf.withStop`); each table's walk module checks that its walk gives those leaves.
-
-`sym_leaves name := run code jumps cuts i S` runs the walk (compiled code, an untrusted oracle) and
-adds its leaves as reducible definitions: each distinct state `name.S0`, `name.S1`, ..., each leaf `name.L0`,
-`name.L1`, ..., and `name`, their list. Nothing is claimed about them: a table's walk module claims
-its walk's leaves (`sym_walk`) and the kernel checks them against these.
+stated once, for a table `T`, about the leaves of the `SET` table's walk (`SetLeaves.lean`) adapted
+to `T`: `Leaf.withAl`, `Leaf.withReg`, `Leaf.withStop`. Each table's module checks, by `sym_walk`,
+that its walks give those leaves. `leaf_decide` checks an adapted leaf's writes on the `SET` table's
+leaf.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
 
-open Lean Elab Command NativeRustcX64 NativeRustcX64.Sym
-
-/-- Adds the leaves `v` as definitions `name.S0`, ... (their states), `name.L0`, ... and `name`. -/
-public meta def addLeaves (name : Name) (v : Option (List Leaf)) : CommandElabM Unit := do
-  let declName := (← getCurrNamespace) ++ name
-  let some lv := v | throwError "sym_leaves {declName}: the walk fails"
-  let mut states : Array SState := #[]
-  for lf in lv do
-    unless states.contains lf.S do states := states.push lf.S
-  let snames := (List.range states.size).toArray.map fun j => declName ++ .mkSimple s!"S{j}"
-  liftTermElabM do
-    for (nm, S) in snames.zip states do
-      addDecl (.defnDecl (mkDefinitionValEx nm [] (mkConst ``SState) (toExpr S) .abbrev .safe [])) (forceExpose := true)
-      setReducibleAttribute nm
-    let mut lnames : Array Name := #[]
-    for lf in lv do
-      let nm := declName ++ .mkSimple s!"L{lnames.size}"
-      let e := mkApp3 (mkConst ``Leaf.mk) (toExpr lf.conds)
-        (mkConst snames[(states.idxOf? lf.S).getD 0]!) (toExpr lf.stop)
-      addDecl (.defnDecl (mkDefinitionValEx nm [] (mkConst ``Leaf) e .abbrev .safe [])) (forceExpose := true)
-      setReducibleAttribute nm
-      lnames := lnames.push nm
-    let l ← Meta.mkListLit (mkConst ``Leaf) (lnames.toList.map mkConst)
-    addDecl (.defnDecl (mkDefinitionValEx declName [] (mkApp (mkConst ``List [0]) (mkConst ``Leaf)) l
-      .abbrev .safe [])) (forceExpose := true)
-  logInfo m!"sym_leaves {declName}: {describeLeaves lv}; {states.size} states"
-
-/-- Adds the theorem `name : t`, `t` an equation `a = b`, its proof `Eq.refl a`, checked by the kernel
-alone. -/
-public meta def addKernelEq (name : Name) (src : String) : CommandElabM Unit := do
-  let declName := (← getCurrNamespace) ++ name
-  let stx ← match Parser.runParserCategory (← getEnv) `term src with
-    | .ok s => pure s
-    | .error e => throwError "walk_eq: cannot parse the statement: {e}"
-  liftTermElabM do
-    let type ← instantiateMVars (← Term.elabTermAndSynthesize stx (mkSort .zero))
-    let some (_, a, _) := type.eq? | throwError "walk_eq {declName}: not an equation"
-    let t0 ← IO.monoMsNow
-    addDecl (.thmDecl { name := declName, levelParams := [], type, value := ← Meta.mkEqRefl a })
-    logInfo m!"walk_eq {declName}: kernel check {(← IO.monoMsNow) - t0} ms"
-
-/-- `walk_eq name : a = b`: the theorem, by `Eq.refl`, checked by the kernel alone (a table's walk
-against the `SET` table's leaves adapted to it). -/
-syntax (name := walkEq) "walk_eq " ident " : " term : command
-
-macro_rules
-  | `(walk_eq $n : $t) =>
-    `(#eval show Lean.Elab.Command.CommandElabM Unit from
-        ProverX64V3Clmul.Trace.Append.addKernelEq $(quote n.getId) $(quote t.raw.reprint.get!))
-
-/-- `sym_leaves name := t`, `t : Option (List Leaf)` (typically `run code jumps cuts i S`): the
-leaves of `t` as the definitions `name.L0`, ..., their states `name.S0`, ..., their list `name`. -/
-syntax (name := symLeaves) "sym_leaves " ident " := " term : command
-
-macro_rules
-  | `(sym_leaves $n := $t) =>
-    `(#eval show Lean.Elab.Command.CommandElabM Unit from
-        ProverX64V3Clmul.Trace.Append.addLeaves $(quote n.getId) ($t))
+open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
