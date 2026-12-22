@@ -30,6 +30,8 @@ public theorem onlyQuot :
 public theorem usesCustom : True := importedCustom
 public theorem usesSorry : False := by sorry
 public theorem usesNative : (1 : Nat) + 1 = 2 := by native_decide
+private axiom fake._native.native_decide.ax_1_2 : True
+public theorem usesFake : True := fake._native.native_decide.ax_1_2
 LEAN
 
 cat > AxiomControlChanged.lean <<'LEAN'
@@ -77,6 +79,18 @@ grep -E "usesCustom depends on more axioms: .*injected" check.out
 grep -F "usesSorry depends on more axioms: 'sorryAx'" check.out
 grep -E "usesNative depends on more axioms: .*native" check.out
 grep -F "unknown declaration 'missingDeclaration'" check.out
+
+# The draft checks the type as well as Lean's generated name.
+env -u LEAN_PATH lean --run "$here/AxiomFootprint.lean" "$work" draft-native \
+  control AxiomControlTargets usesNative
+if env -u LEAN_PATH lean --run "$here/AxiomFootprint.lean" "$work" draft-native \
+  control AxiomControlTargets usesFake usesCustom usesSorry > check.out 2>&1; then
+  echo 'The draft checker accepted an unrelated axiom' >&2
+  exit 1
+fi
+grep -E "usesFake depends on more axioms: .*native_decide" check.out
+grep -E "usesCustom depends on more axioms: .*injected" check.out
+grep -F "usesSorry depends on more axioms: 'sorryAx'" check.out
 
 expect_status 1 AxiomControlChanged propext
 grep -F "uses a changed standard axiom 'propext'" check.out

@@ -24,6 +24,13 @@ open Lean
 
 private def allowed : List Name := [`propext, `Classical.choice, `Quot.sound]
 
+private def isNativeDecision (a : AxiomVal) : Bool := Id.run do
+  let .str (.str (.str _ "_native") "native_decide") index := a.name | return false
+  let ["ax", first, second] := index.splitOn "_" | return false
+  unless first.toNat?.isSome && second.toNat?.isSome && !a.isUnsafe do return false
+  let (``Eq, #[ty, lhs, rhs]) := a.type.getAppFnArgs | return false
+  return ty.isConstOf ``Bool && lhs.isAppOfArity ``Decidable.decide 2 && rhs.isConstOf ``Bool.true
+
 private def standardAxioms : IO (List (Name × AxiomVal)) := do
   let env ← importModules #[{ module := `Init }] {}
   allowed.mapM fun name => do
@@ -61,7 +68,7 @@ private partial def axiomsOf (env : Environment) (depth : Nat) (c : Name) : Stat
   return (s, low)
 
 def main (args : List String) : IO UInt32 := do
-  let projectPath :: project :: modules :: declaration :: rest := args
+  let projectPath :: nativeMode :: project :: modules :: declaration :: rest := args
     | IO.eprintln "usage: axiom-footprint.sh PROJECT \"MODULE [MODULE...]\" DECLARATION..."
       return 2
   let roots := modules.splitOn " "
@@ -112,6 +119,10 @@ def main (args : List String) : IO UInt32 := do
               found.isUnsafe == standard.isUnsafe do
             IO.eprintln s!"error: {project}: {name} uses a changed standard axiom '{dependency}'"
             passed := false
+        | none, some (.axiomInfo found) =>
+          if nativeMode == "draft-native" && isNativeDecision found then continue
+          IO.eprintln s!"error: {project}: {name} depends on more axioms: '{dependency}'"
+          passed := false
         | _, _ =>
           IO.eprintln s!"error: {project}: {name} depends on more axioms: '{dependency}'"
           passed := false

@@ -416,4 +416,6 @@ def main(dirs: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--is-native-experiment":
+        sys.exit(os.path.realpath(sys.argv[2]) != native_experiment_workspace())
     sys.exit(main(sys.argv[1:]))
