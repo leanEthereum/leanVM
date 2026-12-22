@@ -41,8 +41,7 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At the sides loop's head at side `s`** (`cD s`). -/
 def PDec (s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ g 28 = BitVec.ofNat 64 (stackArg m0 6) ∧
-    g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ Forms.ArgsG m0 g ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
     Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
@@ -70,14 +69,13 @@ theorem below_entry (hrt : RtPre rt S σ0 m0) {p : BitVec 64} (hp : Below S m0 p
 /-- **The sides loop's start**: Part C1's `PD`, the claims empty, gives `PDec 0`, when the facts `X` of the part
 before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
-    (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d)
-    (h28 : g 28 = BitVec.ofNat 64 (stackArg m0 6)) :
+    (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
     PDec rt S σ0 m0 a 0 g d := by
-  obtain ⟨hdf, h29, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, -, -, h36⟩ := h
+  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, -, -, h36⟩ := h
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
-  refine ⟨hdf, hin, h28, h29, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
+  refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
     by rwa [List.append_nil], ⟨by rw [h36]; rfl, Nat.zero_le _, fun i h => absurd h (Nat.not_lt_zero _)⟩,
     fun l hl => absurd hl (Nat.not_lt_zero _), Lo, hbl, fun l _ hl => hsd l hl⟩
 

@@ -14,8 +14,7 @@ the `owners` array (`[Vec<Option<(usize, usize)>>; 3]`, 72 bytes at the sixth st
 7, read-only. Its bytes are inputs (`owners_inputs`): data memory at the entry and kept since, apart from the frame
 and the result (`owners_apart_frame`, `owners_apart_res`). `cO_step`: from `cD s` to `cO s`, `PDec s` kept.
 
-Two facts are hypotheses until the statement gives them: the owners' 72 bytes do not wrap (`hnw`), and no input is
-outer memory (`hout`).
+The owners' 72 bytes do not wrap (`owners_nowrap`, `OwnersAt`'s), and no input is outer memory (`input_not_out`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -60,7 +59,7 @@ theorem owners_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat}
     · rename_i he
       exact absurd (show a.inputs q by rw [show q = p from eq_of_beq he]; exact hp) hn
     · rfl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨-, hv⟩, -⟩ := hcl _ hagree
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨-, -, hv⟩, -⟩ := hcl _ hagree
   obtain ⟨p, ⟨cap, h0, h8, h16, -⟩, -⟩ := hv (i / 24) (by omega)
   have key : ∀ {o x : Nat}, o ≤ i → i < o + 8 → UsizeAt (m0.dmem.erase q) (off (ownersAt m0) o) x → False :=
     fun {o x} h1 h2 hx => by
@@ -76,13 +75,14 @@ theorem owners_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat}
   · exact key (by omega) (by omega) h8
   · exact key (by omega) (by omega) h16
 
-/-- An input byte: none of the stack arguments' or the result's, none of the runtime's, off the stack, data memory
-at the entry. -/
-theorem input_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
-    ¬InRegions (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p ∧
-      ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := by
-  obtain ⟨hreg, hown, -, hsc, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
-  exact ⟨hreg, hown, hsc, hmap⟩
+/-- **The owners' 72 bytes do not wrap.** -/
+theorem owners_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (ownersAt m0) 72 :=
+  h.2.2.2.2.2.2.2.1.2.2.2.2.2.2.2.2.2.2.1.1
+
+/-- An input byte is none of the stack arguments' or the result's. -/
+theorem input_regions (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬InRegions (balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p :=
+  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp).1
 
 omit [Kraken.Labels] in
 /-- A byte in the owners' range is one of them. -/
@@ -93,16 +93,16 @@ theorem owners_byte {p : BitVec 64} (hp : InRange (ownersAt m0) 72 p) :
 
 /-- **The owners are apart from the frame**: the frame is the stack below the entry's RSP, its return address and
 the stack arguments, none of which is an input. -/
-theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
-    (hnw : NoWrap (ownersAt m0) 72) :
+theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) :
     Apart (ownersAt m0) 72 (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) := by
   obtain ⟨hS0, h72⟩ := stack_facts h
   have hlo : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
   have hloS : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
   have h8 : (off (rspOf m0) 8).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by omega)
-  refine apart_of_disjoint (by decide) (by decide) hnw (by unfold NoWrap; rw [hlo]; omega) fun p hp hf => ?_
+  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) (by unfold NoWrap; rw [hlo]; omega) fun p hp hf => ?_
   obtain ⟨i, hi, rfl⟩ := owners_byte hp
-  obtain ⟨hreg, -, hsc, -⟩ := input_facts h (owners_inputs h hi)
+  have hreg := input_regions h (owners_inputs h hi)
+  have hsc := (input_facts h (owners_inputs h hi)).2.1
   rw [inRange_iff (by rw [hlo]; omega), hlo] at hf
   by_cases hlt : (ownersAt m0 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8
   · refine hsc ?_
@@ -114,13 +114,13 @@ theorem owners_apart_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS 
     omega
 
 /-- **The owners are apart from the result**, whose bytes no input is. -/
-theorem owners_apart_res (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hnw : NoWrap (ownersAt m0) 72) :
+theorem owners_apart_res (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Apart (ownersAt m0) 72 (reg m0 .rdi) 120 := by
   obtain ⟨-, -, -, -, -, hreg⟩ := pre_frame h
   obtain ⟨⟨hnwR, -⟩, -, -⟩ := res_facts hreg
-  refine apart_of_disjoint (by decide) (by decide) hnw hnwR fun p hp hr => ?_
+  refine apart_of_disjoint (by decide) (by decide) (owners_nowrap h) hnwR fun p hp hr => ?_
   obtain ⟨i, hi, rfl⟩ := owners_byte hp
-  exact (input_facts h (owners_inputs h hi)).1
+  exact input_regions h (owners_inputs h hi)
     ⟨(reg m0 .rdi, 120), List.mem_append_right _ List.mem_cons_self, hr⟩
 
 end
@@ -132,10 +132,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- **The owners' region is new at the edge to `cO s`** (`Fresh2` from 7): data memory (an input, kept), not
 wrapping, apart from the frame and the result (the other regions, the GOT slots, are read-only, as it), not outer
 memory. -/
-theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hnw : NoWrap (ownersAt m0) 72)
-    (hout : ∀ p, a.inputs p → ¬Out σ0 S m0 p) {s : Nat} {g : Nat → BitVec 64}
+theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 fsz) (h5 : g 5 = reg m0 .rdi) (h28 : g 28 = ownersAt m0)
-    {d : MachineData} (hin : InputsKept a m0 d.dmem) : Fresh2 m0 d (Out σ0 S m0) (cO s) g 7 := by
+    {d : MachineData} (hin : InputsKept a m0 d.dmem) : Fresh2 m0 d (Out σ0 S pool wp T sc m0) (cO s) g 7 := by
   intro r hr b n hb
   have hb' := hb
   rw [Cut.regions_get, cO_rs, c0_rs] at hb'
@@ -149,10 +148,10 @@ theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
   rw [h28]
-  refine ⟨fun i hi => ?_, hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => hout _ (owners_inputs h hi),
+  refine ⟨fun i hi => ?_, owners_nowrap h, fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => input_not_out h (owners_inputs h hi),
     fun hb7 => by rw [cO_born] at hb7; cases hb7⟩
   · rw [hin _ (owners_inputs h hi)]
-    exact (input_facts h (owners_inputs h hi)).2.2.2
+    exact (input_facts h (owners_inputs h hi)).2.2
   · have hro2 : r2 ∉ (cO s).ro := hro.resolve_left (by rw [cO_ro]; decide)
     rw [Cut.regions_get, cO_rs, c0_rs] at hb2
     rcases Nat.lt_or_ge r2 2 with h2 | h2
@@ -161,12 +160,12 @@ theorem cO_fresh (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
           Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         rw [h17]
-        exact owners_apart_frame h hS hnw
+        exact owners_apart_frame h hS
       · simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
           Option.some.injEq, Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         rw [h5]
-        exact owners_apart_res h hnw
+        exact owners_apart_res h
     · rcases Nat.lt_or_ge r2 7 with h7 | h7
       · exact absurd (by rw [cO_ro]; exact List.mem_append_left _ (c0_ro_got r2 h7 h2)) hro2
       · rcases Nat.lt_or_ge r2 8 with h8 | h8
@@ -193,12 +192,11 @@ theorem alignD_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   omega
 
 /-- **From the sides loop's head to `cO s`**: the label, then the owners as region 7; the facts kept. -/
-theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hnw : NoWrap (ownersAt m0) 72)
-    (hout : ∀ p, a.inputs p → ¬Out σ0 S m0 p) {s : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
+theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) {Sy : SState}
     (hm : Match ((cD s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cO s).i))
     (hok : cDChk s Sy = true) :
-    At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' := by
+    At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st' := by
   simp only [cDChk, Bool.and_eq_true, List.isEmpty_iff] at hok
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
@@ -215,7 +213,7 @@ theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [Cut.regions_get, cO_rs, c0_rs]
     rfl
   refine hA.next (σ := []) (p := 7) (lim := []) hm hpc he
-    (cO_fresh h hS hnw hout h17 h5 hP.2.2.1 (by rw [hdm]; exact hP.2.1)) (fun q hq => ?_) (fun q hq => ?_)
+    (cO_fresh h hS h17 h5 hP.2.2.1.1 (by rw [hdm]; exact hP.2.1)) (fun q hq => ?_) (fun q hq => ?_)
     (fun x hx => ?_) (hP.same hdm hm.df)
   · rw [cO_aliases, List.mem_singleton] at hq
     subst hq
@@ -228,25 +226,24 @@ theorem cO_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     · exact .inr hx
 
 /-- **From the sides loop's head at side `s` to `cO s`**, its walk. -/
-theorem cO_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
-    (hnw : NoWrap (ownersAt m0) 72) (hout : ∀ p, a.inputs p → ¬Out σ0 S m0 p) {s : Nat} (hs : s < 3)
+theorem cO_step (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) :
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cD s) (PDec rt S σ0 m0 a s) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st') st := by
+      (fun st' => At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st') st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD0 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
-    exact .done _ (cO_edge h hS hnw hout hA hm hpc w_cD0_ok)
+    exact .done _ (cO_edge h hS hA hm hpc w_cD0_ok)
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD1 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
-    exact .done _ (cO_edge h hS hnw hout hA hm hpc w_cD1_ok)
+    exact .done _ (cO_edge h hS hA hm hpc w_cD1_ok)
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD2 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
-    exact .done _ (cO_edge h hS hnw hout hA hm hpc w_cD2_ok)
+    exact .done _ (cO_edge h hS hA hm hpc w_cD2_ok)
 
 end
 
