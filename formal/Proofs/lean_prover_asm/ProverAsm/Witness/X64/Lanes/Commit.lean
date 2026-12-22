@@ -4,6 +4,8 @@ public import ProverAsm.Witness.X64.Lanes.CommitFacts
 public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import Elf.X64.Got
+import Mathlib.Data.BitVec
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The commit of the `lanes` closure on the machine
@@ -51,7 +53,7 @@ structure CommitOk (S' : Nat) (m : MachineData) (F cp gp R D W v8 v16 v24 : BitV
   hD : D = ((BitVec.ofNat 64 g <<< 12) + (W + BitVec.ofNat 64 n * BitVec.ofNat 64 s * 8#64)) +
     (BitVec.ofNat 64 w <<< 9)
   hA : v16 * BitVec.ofNat 64 n + ((BitVec.ofNat 64 g <<< 12) + (W + v24)) = D + 63#64
-  h8 : BitVec.ofNat 64 n * v8 = 0#64 - v16 * BitVec.ofNat 64 n
+  h8 : BitVec.ofNat 64 n * v8 = -(v16 * BitVec.ofNat 64 n)
   h24 : v24 = 63#64 + (BitVec.ofNat 64 w <<< 9)
   hR : R = F + 96#64 - (BitVec.ofNat 64 w <<< 9)
   dstM : Mapped m.dmem D 512
@@ -480,6 +482,235 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : MemcpySpec S
       · exact hp (.inr (.inr (.inl h')))
       · exact hp (.inr (.inr (.inr h')))
     rw [hso2 p a1, hso1 p a2]
+
+end
+
+section
+variable [Kraken.Labels]
+
+/-- The second walk's ghosts: RBX `h`, R12 the loop's bound, R13 `g << 12`, R15 `n`. -/
+@[expose] public def vars2 (h B g n : Nat) (j : Nat) : BitVec 64 :=
+  if j = 60 then BitVec.ofNat 64 h else if j = 61 then BitVec.ofNat 64 B
+  else if j = 62 then BitVec.ofNat 64 g <<< 12 else if j = 51 then BitVec.ofNat 64 n else 0
+
+/-- After the loop: RSP, the registers, the destination's first `h + bOf h` bytes the frame's from
+`96`, the words the first walk wrote, memory as it was outside the destination, the stack below the
+frame and those words. -/
+public structure C2Done (S' : Nat) (m d : MachineData) (F R D : BitVec 64) : Prop where
+  rsp : rspOf d = F
+  rbx : d.regs.get64 .rbx = BitVec.ofNat 64 (hOf D.toNat)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (bOf (hOf D.toNat))
+  r13 : d.regs.get64 .r13 = R
+  rbp : d.regs.get64 .rbp = m.regs.get64 .rbp
+  r14 : d.regs.get64 .r14 = m.regs.get64 .r14
+  f640 : WordAt d.dmem (F + 640#64) 8 D.toNat
+  f608 : WordAt d.dmem (F + 608#64) 8 (512 - hOf D.toNat)
+  head : ∀ i < hOf D.toNat + bOf (hOf D.toNat), d.dmem.get? (D + BitVec.ofNat 64 i) =
+    m.dmem.get? (F + 96#64 + BitVec.ofNat 64 i)
+  same : SameOutside m.dmem d.dmem (fun p ↦ InRange D 512 p ∨
+    InRange (F - BitVec.ofNat 64 (S' + 8)) (S' + 8) p ∨ InRange (F + 80#64) 8 p ∨
+    InRange (F + 608#64) 72 p)
+  kept : Kept m.dmem d.dmem
+  df : d.df = false
+
+end
+
+section
+variable [Host] {k : Nat}
+
+set_option maxRecDepth 8000 in
+/-- **From the first `memcpy`'s return to the loop's exit.** -/
+public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
+    {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
+    (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h1 : C1Done S' m d F R D W n g) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
+      C2Done S' m st.data F R D) ⟨d, Host.addrOf (k + call1Ret)⟩ := by
+  have hs := h.stack
+  have ht := h.top
+  have h8 : 8 ≤ F.toNat := by omega
+  have hdnw := h.dstNW
+  have hfD := h.frameD
+  unfold Apart at hfD
+  rw [toNat_FS hs] at hfD
+  have hhl := hOf_lt D.toNat
+  have hBl := bOf_le (hOf D.toNat)
+  have hBg := bOf_ge hhl
+  have hBm := bOf_mod (hOf D.toNat)
+  let env := c2T.env d [(F - 8#64, fSize)] (vars2 (hOf D.toNat) (bOf (hOf D.toNat)) g n) 0
+  have hfr8 : Mapped m.dmem (F - 8#64) fSize := by
+    have := mapped_shift h.frame (k := S') (n := fSize) (by simp only [fSize]; omega)
+    rwa [frame8_eq hs] at this
+  have hwf : env.WFRo := by
+    refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
+    · simp only [List.mem_singleton] at he
+      subst he
+      exact ⟨fun i hi ↦ h1.kept _ (hfr8 i hi),
+        show (F - 8#64).toNat + fSize ≤ 2 ^ 64 by rw [toNat_F8 h8]; simp only [fSize]; omega⟩
+    · have := (List.getElem?_eq_some_iff.mp hb).1
+      have := (List.getElem?_eq_some_iff.mp hb').1
+      simp only [List.length_cons, List.length_nil] at *
+      omega
+  have hm2 : Match env c2T.S d := by
+    refine Tpl.match_of (by simp [RegionsOk, c2T, fSize]) (fun p hp ↦ ?_) (fun p hp ↦ by
+      simp [c2T] at hp) (fun p hp ↦ by simp [c2T] at hp) (fun p hp ↦ by simp [c2T] at hp)
+      (fun wr hw ↦ by simp [c2T] at hw) (fun p hp ↦ by simp [c2T] at hp)
+    simp only [c2T, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
+    · show d.regs.get64 .rsp = (F - 8#64) + BitVec.ofInt 64 8
+      rw [show d.regs.get64 .rsp = rspOf d from rfl, h1.rsp]
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, toNat_F8 h8]
+      simp only [BitVec.ofInt_ofNat, BitVec.toNat_ofNat]
+      have := F.isLt
+      omega
+    · exact h1.rbx
+    · exact h1.r12
+    · exact h1.r13
+    · exact h1.r15
+  -- The frame's words at the second walk's start.
+  have hfw : ∀ {o v}, o + 8 ≤ 1248 → WordAt d.dmem (F + BitVec.ofNat 64 o) 8 v →
+      env.load 0 (o + 8) 8 = BitVec.ofNat 64 v := fun _ hw ↦
+    load_of_wordAt (by rw [show env.base 0 = F - 8#64 from rfl, f8_add h8]; exact hw)
+  have hkeep : ∀ {o v}, o + 8 ≤ 80 → WordAt m.dmem (F + BitVec.ofNat 64 o) 8 v →
+      WordAt d.dmem (F + BitVec.ofNat 64 o) 8 v := by
+    intro o v ho hw
+    exact hw.of_agree fun i hi ↦ h1.same _ (by
+      have e : (F + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = F.toNat + o + i := by
+        rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+      have e80 : (F + 80#64).toNat = F.toNat + 80 := by
+        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+      have e608 : (F + 608#64).toNat = F.toNat + 608 := by
+        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+      rintro (h' | h' | h' | h')
+      · rw [inRange_iff (by omega), e] at h'; omega
+      · rw [inRange_iff (by rw [toNat_FS hs]; omega), e, toNat_FS hs] at h'; omega
+      · rw [inRange_iff (by rw [e80]; omega), e80, e] at h'; omega
+      · rw [inRange_iff (by rw [e608]; omega), e608, e] at h'; omega)
+  have l16 : env.load 0 24 8 = v16 := by
+    rw [hfw (o := 16) (by decide) (hkeep (by decide) h.f16)]; simp
+  have l24 : env.load 0 32 8 = v24 := by
+    rw [hfw (o := 24) (by decide) (hkeep (by decide) h.f24)]; simp
+  have l8 : env.load 0 16 8 = v8 := by
+    rw [hfw (o := 8) (by decide) (hkeep (by decide) h.f8)]; simp
+  have l80 : env.load 0 88 8 = W := by
+    rw [hfw (o := 80) (by decide) h1.f80]; simp
+  have l672 : env.load 0 680 8 = R := by
+    rw [hfw (o := 672) (by decide) h1.f672]; simp
+  -- The aligned destination and its source.
+  have eA : aS.eval env = D + BitVec.ofNat 64 (hOf D.toNat) := by
+    have e : aS.eval env = (v16 * BitVec.ofNat 64 n + ((BitVec.ofNat 64 g <<< 12) + (W + v24))) &&&
+        BitVec.ofNat 64 M64 := by
+      simp only [aS, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [l16, l80, l24]
+      rfl
+    rw [e, h.hA]
+    apply BitVec.eq_of_toNat_eq
+    rw [and_m64, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    have := hOf_eq D.toNat
+    simp only [Nat.reducePow] at *
+    omega
+  have eSv : svS.eval env = F + 96#64 + BitVec.ofNat 64 (hOf D.toNat) := by
+    have e : svS.eval env = R + ((aS.eval env + BitVec.ofNat 64 n * v8 - W) - (BitVec.ofNat 64 g <<< 12)) := by
+      simp only [svS, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [l672, l8, l80]
+      rfl
+    rw [e, eA, h.h8, h.hR]
+    have hA := h.hA
+    rw [h.h24] at hA
+    linear_combination -hA
+  refine walk_then hp wC2 hwf ⟨trivial, trivial⟩ rfl hm2 ⟨fun st3 hl ↦ ?_, trivial⟩
+  obtain ⟨hm3, -, hpc3⟩ := hl
+  obtain ⟨hrax, hr15, hrcx, hr12, hrbx, hr13, hrsp, hrbp, hr14, hmem⟩ := wC2_regs
+  have hd3 : st3.data.dmem = d.dmem := hm3.dmem_eq_ro hwf hmem
+  have e_rsp : rspOf st3.data = F := by
+    rw [rspOf, hm3.regs _ _ hrsp]
+    show F - 8#64 + BitVec.ofInt 64 8 = F
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_add, toNat_F8 h8]
+    simp only [BitVec.ofInt_ofNat, BitVec.toNat_ofNat]
+    have := F.isLt
+    omega
+  have hAn : (D + BitVec.ofNat 64 (hOf D.toNat)).toNat = D.toNat + hOf D.toNat := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hSn : (F + 96#64 + BitVec.ofNat 64 (hOf D.toNat)).toNat = F.toNat + 96 + hOf D.toNat := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]; simp only [BitVec.toNat_ofNat]; omega
+  have hloop : LoopOk st3.data (D + BitVec.ofNat 64 (hOf D.toNat)) (F + 96#64 + BitVec.ofNat 64 (hOf D.toNat))
+      (bOf (hOf D.toNat)) 0 := by
+    refine ⟨(hm3.regs _ _ hrax).trans eA, (hm3.regs _ _ hr15).trans eSv, hm3.regs _ _ hr12,
+      hm3.regs _ _ hrcx, by omega, hBm, rfl, by omega, by rw [hAn]; exact hOf_mod _, fun i hi ↦ ?_,
+      ?_, fun i hi ↦ ?_, ?_, ?_⟩
+    · rw [hd3, BitVec.add_zero, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h1.kept _ (h.dstM _ (by omega))
+    · rw [BitVec.add_zero, hAn]; omega
+    · rw [hd3]
+      have := hfr8 (104 + hOf D.toNat + i) (by simp only [fSize]; omega)
+      rw [show 104 + hOf D.toNat + i = 96 + hOf D.toNat + i + 8 by omega, f8_add h8] at this
+      rw [BitVec.add_zero, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add,
+        show (96#64 : BitVec 64) = BitVec.ofNat 64 96 from rfl, ← BitVec.ofNat_add,
+        ← Nat.add_assoc]
+      exact h1.kept _ this
+    · rw [BitVec.add_zero, hSn]; omega
+    · unfold Apart
+      rw [BitVec.add_zero, BitVec.add_zero, hAn, hSn]
+      omega
+  obtain ⟨d3, pc3⟩ := st3
+  simp only [Stop.Ok] at hpc3
+  subst hpc3
+  refine (loop_spec hp (bOf (hOf D.toNat) / 64 - 1) (by omega) hloop).mono fun st4 hst4 ↦ ?_
+  obtain ⟨hpc4, hby4, hso4, hr4, hk4, hdf4⟩ := hst4
+  simp only [Nat.sub_zero, BitVec.add_zero] at hby4 hso4
+  simp only at hd3 e_rsp hm3
+  have hInA : ∀ p, InRange (D + BitVec.ofNat 64 (hOf D.toNat)) (bOf (hOf D.toNat)) p → InRange D 512 p := by
+    intro p hp'
+    rw [inRange_iff (by rw [hAn]; omega), hAn] at hp'
+    rw [inRange_iff (by omega)]; omega
+  have hrk : ∀ r, r ≠ .rcx → r ≠ .rdx → wC2.S0.reg r = some (.reg r) →
+      st4.data.regs.get64 r = d.regs.get64 r := fun r h1' h2' hr ↦
+    (hr4 r h1' h2').trans (hm3.regs _ _ hr)
+  have hfr : ∀ {o v}, o + 8 ≤ 1248 → WordAt d.dmem (F + BitVec.ofNat 64 o) 8 v →
+      WordAt st4.data.dmem (F + BitVec.ofNat 64 o) 8 v := by
+    intro o v ho hw
+    refine hw.of_agree fun i hi ↦ ?_
+    rw [hso4 _ fun hin ↦ ?_, hd3]
+    have e : (F + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = F.toNat + o + i := by
+      rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+    have := hInA _ hin
+    rw [inRange_iff (by omega), e] at this
+    omega
+  refine ⟨hpc4, ?_, ?_, ?_, ?_, ?_, ?_, hfr (by decide) h1.f640, hfr (by decide) h1.f608,
+    fun i hi ↦ ?_, fun p hp' ↦ ?_, fun p hp' ↦ hk4 _ (by rw [hd3]; exact h1.kept _ hp'),
+    hdf4.trans (hm3.df.trans h1.df)⟩
+  · rw [rspOf, hr4 .rsp (by decide) (by decide)]; exact e_rsp
+  · rw [hr4 .rbx (by decide) (by decide), hm3.regs _ _ hrbx]; rfl
+  · rw [hr4 .r12 (by decide) (by decide), hm3.regs _ _ hr12]; rfl
+  · rw [hr4 .r13 (by decide) (by decide), hm3.regs _ _ hr13]; exact l672
+  · rw [hrk .rbp (by decide) (by decide) hrbp]; exact h1.rbp
+  · rw [hrk .r14 (by decide) (by decide) hr14]; exact h1.r14
+  · by_cases hih : i < hOf D.toNat
+    · rw [hso4 _ fun hin ↦ ?_, hd3]
+      · exact h1.head i hih
+      · rw [inRange_iff (by rw [hAn]; omega), hAn, BitVec.toNat_add, BitVec.toNat_ofNat] at hin
+        omega
+    · have := hby4 (i - hOf D.toNat) (by omega)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show hOf D.toNat + (i - hOf D.toNat) = i by omega,
+        BitVec.add_assoc, ← BitVec.ofNat_add, show hOf D.toNat + (i - hOf D.toNat) = i by omega,
+        hd3] at this
+      rw [this]
+      refine h1.same _ ?_
+      have e : (F + 96#64 + BitVec.ofNat 64 i).toNat = F.toNat + 96 + i := by
+        rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat]; simp only [BitVec.toNat_ofNat]; omega
+      have e80 : (F + 80#64).toNat = F.toNat + 80 := by
+        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+      have e608 : (F + 608#64).toNat = F.toNat + 608 := by
+        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
+      rintro (h' | h' | h' | h')
+      · rw [inRange_iff (by omega), e] at h'; omega
+      · rw [inRange_iff (by rw [toNat_FS hs]; omega), e, toNat_FS hs] at h'; omega
+      · rw [inRange_iff (by rw [e80]; omega), e80, e] at h'; omega
+      · rw [inRange_iff (by rw [e608]; omega), e608, e] at h'; omega
+  · rw [hso4 p fun hin ↦ hp' (.inl (hInA _ hin)), hd3]
+    exact h1.same p fun hin ↦ hp' (hin.elim (fun h' ↦ .inl (by
+      rw [inRange_iff (by omega)] at h' ⊢; omega)) .inr)
 
 end
 
