@@ -42,15 +42,19 @@ variable {T : Type}
 /-- The links lead below the segment's `used`. -/
 def LB (s : SegMem T) : Prop := ∀ c p, p ∈ s.seg.links c → p < s.seg.used
 
-/-- Each store event of `X` on a cell not its own: the overlay holds the cell, written with the
-stored word. -/
+/-- Each store event of `X` is below `used`, and on a cell not its own the overlay holds the
+cell, written with the stored word; each `unwritten` event's cell is its own or entered. -/
 def PutW (s : SegMem T) (X : List Event) : Prop :=
-  ∀ c v, Event.put c v ∈ X → s.own c = false →
-    (s.seg.overlay c).isSome ∧ (s.view c).state = .written ∧ (s.view c).word = v
+  (∀ c v, Event.put c v ∈ X → c < s.seg.used ∧ (s.own c = false →
+    (s.seg.overlay c).isSome ∧ (s.view c).state = .written ∧ (s.view c).word = v)) ∧
+  ∀ c, Event.unwritten c ∈ X → s.own c = true ∨ (s.seg.overlay c).isSome
+
+theorem PutW.nil (s : SegMem T) : PutW s [] := ⟨fun _ _ h ↦ by cases h, fun _ h ↦ by cases h⟩
 
 /-- **What a segment's operations keep**: its own ranges, `used` only grows, memory changes only
-below `used`, the overlay only grows, a written cell keeps its word, and each new store event's
-cell holds the stored word. -/
+below `used`, the overlay only grows, a written cell keeps its word, a cell written anew is below
+`used`, a cell not written keeps its word, and each new store event's cell holds the stored
+word. -/
 structure Keep (s s' : SegMem T) : Prop where
   own : s'.own = s.own
   used : s.seg.used ≤ s'.seg.used
@@ -58,6 +62,8 @@ structure Keep (s s' : SegMem T) : Prop where
   over : ∀ k, (s.seg.overlay k).isSome → (s'.seg.overlay k).isSome
   written : ∀ k, (s.view k).state = .written →
     (s'.view k).state = .written ∧ (s'.view k).word = (s.view k).word
+  newW : ∀ k, (s'.view k).state = .written → (s.view k).state = .written ∨ k < s'.seg.used
+  wordU : ∀ k, (s'.view k).state ≠ .written → (s'.view k).word = (s.view k).word
   events : ∃ X, s'.seg.events.toList = s.seg.events.toList ++ X ∧ PutW s' X
 
 namespace Keep
@@ -65,42 +71,52 @@ namespace Keep
 variable {s s' s'' : SegMem T}
 
 theorem PutW.keep {X : List Event} (h : PutW s X) (hk : Keep s s') : PutW s' X := by
-  intro c v hc ho
-  rw [hk.own] at ho
-  obtain ⟨h1, h2, h3⟩ := h c v hc ho
-  obtain ⟨h4, h5⟩ := hk.written c h2
-  exact ⟨hk.over c h1, h4, h5.trans h3⟩
+  refine ⟨fun c v hc ↦ ⟨lt_of_lt_of_le (h.1 c v hc).1 hk.used, fun ho ↦ ?_⟩, fun c hc ↦ ?_⟩
+  · rw [hk.own] at ho
+    obtain ⟨h1, h2, h3⟩ := (h.1 c v hc).2 ho
+    obtain ⟨h4, h5⟩ := hk.written c h2
+    exact ⟨hk.over c h1, h4, h5.trans h3⟩
+  · rw [hk.own]
+    exact (h.2 c hc).imp id (hk.over c)
 
 theorem refl (s : SegMem T) : Keep s s :=
-  ⟨rfl, le_rfl, fun _ h ↦ absurd rfl h, fun _ ↦ id, fun _ h ↦ ⟨h, rfl⟩,
-    ⟨[], by simp, fun _ _ h ↦ by cases h⟩⟩
+  ⟨rfl, le_rfl, fun _ h ↦ absurd rfl h, fun _ ↦ id, fun _ h ↦ ⟨h, rfl⟩, fun _ h ↦ .inl h,
+    fun _ _ ↦ rfl, ⟨[], by simp, PutW.nil s⟩⟩
 
 theorem trans (h : Keep s s') (h' : Keep s' s'') : Keep s s'' := by
   refine ⟨h'.own.trans h.own, h.used.trans h'.used, fun k hk ↦ ?_,
     fun k hk ↦ h'.over k (h.over k hk),
-    fun k hk ↦ ?_, ?_⟩
+    fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, ?_⟩
   · by_cases e : s'.mem.cells k = s.mem.cells k
     · exact h'.cells k (by rwa [e])
     · exact lt_of_lt_of_le (h.cells k e) h'.used
   · obtain ⟨a, b⟩ := h.written k hk
     obtain ⟨c, d⟩ := h'.written k a
     exact ⟨c, d.trans b⟩
+  · rcases h'.newW k hk with h1 | h1
+    · exact (h.newW k h1).imp_right fun h2 ↦ lt_of_lt_of_le h2 h'.used
+    · exact .inr h1
+  · have h1 : (s'.view k).state ≠ .written := fun h1 ↦ hk (h'.written k h1).1
+    exact (h'.wordU k hk).trans (h.wordU k h1)
   · obtain ⟨X, hX, hP⟩ := h.events
     obtain ⟨Y, hY, hQ⟩ := h'.events
-    refine ⟨X ++ Y, by rw [hY, hX, List.append_assoc], fun c v hc ho ↦ ?_⟩
-    rcases List.mem_append.1 hc with hc | hc
-    · exact PutW.keep hP h' c v hc ho
-    · exact hQ c v hc ho
+    have hP' := PutW.keep hP h'
+    refine ⟨X ++ Y, by rw [hY, hX, List.append_assoc], fun c v hc ↦ ?_, fun c hc ↦ ?_⟩
+    · rcases List.mem_append.1 hc with hc | hc
+      · exact hP'.1 c v hc
+      · exact hQ.1 c v hc
+    · rcases List.mem_append.1 hc with hc | hc
+      · exact hP'.2 c hc
+      · exact hQ.2 c hc
 
-/-- A step that changes no cell the segment sees, nor memory, and records no store. -/
+/-- A step that changes no cell the segment sees, nor memory. -/
 theorem of_same (ho : s'.own = s.own) (hu : s.seg.used ≤ s'.seg.used)
     (hm : s'.mem.cells = s.mem.cells)
     (hov : ∀ k, (s.seg.overlay k).isSome → (s'.seg.overlay k).isSome) (hv : s'.view = s.view)
-    (he : ∃ X, s'.seg.events.toList = s.seg.events.toList ++ X ∧ ∀ c v, Event.put c v ∉ X) :
-    Keep s s' := by
-  obtain ⟨X, hX, hn⟩ := he
-  exact ⟨ho, hu, fun k hk ↦ absurd (by rw [hm]) hk, hov, fun k hk ↦ by rw [hv]; exact ⟨hk, rfl⟩,
-    ⟨X, hX, fun c v hc ↦ absurd hc (hn c v)⟩⟩
+    (he : ∃ X, s'.seg.events.toList = s.seg.events.toList ++ X ∧ PutW s' X) :
+    Keep s s' :=
+  ⟨ho, hu, fun k hk ↦ absurd (by rw [hm]) hk, hov, fun k hk ↦ by rw [hv]; exact ⟨hk, rfl⟩,
+    fun k hk ↦ .inl (by rwa [hv] at hk), fun k _ ↦ by rw [hv], he⟩
 
 end Keep
 
@@ -123,22 +139,25 @@ variable {s : SegMem T}
 
 theorem keep_ensure (s : SegMem T) (c : Nat) : Keep s (s.ensure c) :=
   .of_same rfl (le_max_left _ _) rfl (fun _ ↦ id) rfl
-    ⟨[], by simp [SegMem.ensure], fun _ _ h ↦ by cases h⟩
+    ⟨[], by simp [SegMem.ensure], PutW.nil _⟩
 
 theorem step_ensure (s : SegMem T) (c : Nat) : Step s (s.ensure c) :=
   .of_keep (keep_ensure s c) fun _ _ ↦ id
 
 theorem keep_abandon (s : SegMem T) : Keep s s.abandon :=
-  .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp [abandon], fun _ _ h ↦ by cases h⟩
+  .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp [abandon], PutW.nil _⟩
 
-theorem keep_event (s : SegMem T) (e : Event) (he : ∀ c v, e ≠ .put c v) : Keep s (s.event e) :=
+theorem keep_event (s : SegMem T) (e : Event) (he : ∀ c v, e ≠ .put c v)
+    (hu : ∀ c, e = .unwritten c → s.own c = true ∨ (s.seg.overlay c).isSome) :
+    Keep s (s.event e) :=
   .of_same rfl le_rfl rfl (fun _ ↦ id) rfl
-    ⟨[e], by simp [event], fun c v h ↦ by simp only [List.mem_singleton] at h; exact he c v h.symm⟩
+    ⟨[e], by simp [event], fun c v h ↦ by simp only [List.mem_singleton] at h; exact absurd h.symm
+      (he c v), fun c h ↦ by simp only [List.mem_singleton] at h; exact hu c h.symm⟩
 
 theorem keep_over (s : SegMem T) (c : Nat) : Keep s (s.over c).2 := by
   refine .of_same (over_own s c) (le_of_eq (over_seg_used s c).symm)
     (congrArg Mem.cells (over_mem s c)) (fun k hk ↦ ?_) (over_view s c)
-    ⟨[], by rw [(over_rest s c).2.2.1]; simp, fun _ _ h ↦ by cases h⟩
+    ⟨[], by rw [(over_rest s c).2.2.1]; simp, PutW.nil _⟩
   rcases over_overlay s c with ⟨ho, -⟩ | ⟨-, ho, -⟩
   · rw [ho]; exact hk
   · rw [ho]; unfold setAt; split
@@ -161,11 +180,13 @@ theorem step_slot (s : SegMem T) (c : Nat) : Step s (s.slot c).2 :=
 word. -/
 theorem keep_setSlot (s : SegMem T) (c : Nat) (x : Cell)
     (he : s.own c = true ∨ (s.seg.overlay c).isSome) (hc : s.own c = true → c < s.seg.used)
-    (hx : (s.view c).state = .written → x.state = .written ∧ x.word = (s.view c).word) :
+    (hx : (s.view c).state = .written → x.state = .written ∧ x.word = (s.view c).word)
+    (hxw : x.state = .written → (s.view c).state = .written ∨ c < s.seg.used)
+    (hxu : x.state ≠ .written → x.word = (s.view c).word) :
     Keep s (s.setSlot c x) := by
   have hv := setSlot_view (s := s) x he
   refine ⟨setSlot_own c x, le_of_eq (setSlot_seg_used c x).symm, fun k hk ↦ ?_, fun k hk ↦ ?_,
-    fun k hk ↦ ?_, ⟨[], ?_, fun _ _ h ↦ by cases h⟩⟩
+    fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, ⟨[], ?_, PutW.nil _⟩⟩
   · rw [setSlot_seg_used]
     unfold setSlot at hk
     split at hk
@@ -186,6 +207,17 @@ theorem keep_setSlot (s : SegMem T) (c : Nat) (x : Cell)
     split
     · subst_vars; exact hx hk
     · exact ⟨hk, rfl⟩
+  · rw [hv] at hk
+    rw [setSlot_seg_used]
+    simp only [setAt] at hk
+    split at hk
+    · subst_vars; exact hxw hk
+    · exact .inl hk
+  · rw [hv] at hk ⊢
+    simp only [setAt] at hk ⊢
+    split at hk
+    · subst_vars; simpa using hxu hk
+    · simp [*]
   · unfold setSlot; split <;> simp
 
 theorem setSlot_links_sub (s : SegMem T) (c : Nat) (x : Cell) :
@@ -210,13 +242,20 @@ theorem keep_store (s : SegMem T) (c : Nat) (v : E) (hc : c < s.seg.used) :
         refine ⟨rfl, ?_⟩
         by_contra hne
         exact hn ⟨hw, fun e ↦ hne e.symm⟩)
+      (fun _ ↦ .inr (by rw [slot_seg_used]; exact hc)) (fun h ↦ absurd rfl h)
     have hv : ((s.slot c).2.setSlot c { s.view c with word := v, state := .written }).view c =
         { s.view c with word := v, state := .written } := by
       rw [setSlot_view _ he]; simp [setAt]
     split
     · rename_i hne
       refine (h1.trans h2).trans ⟨rfl, le_rfl, fun _ h ↦ absurd rfl h, fun _ ↦ id,
-        fun _ h ↦ ⟨h, rfl⟩, ⟨[.put c v], by simp [event], fun c' v' hc'' ho ↦ ?_⟩⟩
+        fun _ h ↦ ⟨h, rfl⟩, fun _ h ↦ .inl h, fun _ _ ↦ rfl,
+        ⟨[.put c v], by simp [event], fun c' v' hc'' ↦ ⟨?_, fun ho ↦ ?_⟩,
+          fun c' hc'' ↦ by simp at hc''⟩⟩
+      · simp only [List.mem_singleton, Event.put.injEq] at hc''
+        rw [hc''.1]
+        show c < ((s.slot c).2.setSlot c _).seg.used
+        rw [setSlot_seg_used, slot_seg_used]; exact hc
       simp only [List.mem_singleton, Event.put.injEq] at hc''
       rw [hc''.1] at ho ⊢
       rw [hc''.2]
@@ -245,7 +284,7 @@ theorem keep_spreadTo (v : E) : ∀ (ps todo : List Nat) (s : SegMem T),
         rw [store_seg_used]; exact hps q (List.mem_cons_of_mem _ hq))
 
 theorem keep_clearLinks (s : SegMem T) (c : Nat) : Keep s (s.clearLinks c) :=
-  .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp [clearLinks], fun _ _ h ↦ by cases h⟩
+  .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp [clearLinks], PutW.nil _⟩
 
 theorem step_spreadLoop (v : E) : ∀ (n : Nat) (todo : List Nat) (s : SegMem T),
     Step s (spreadLoop v n todo s)
@@ -297,12 +336,12 @@ theorem keep_linkTo (s : SegMem T) (x y : Nat) : Keep s (s.linkTo x y) := by
       else s1) := by
     split
     · rename_i hun
-      refine keep_setSlot s1 x _ he hu fun hw ↦ ?_
       have hxv : cx = s1.view x := by rw [hv, hf]
+      refine keep_setSlot s1 x _ he hu (fun hw ↦ ?_) (fun hw ↦ by cases hw) fun _ ↦ by rw [hxv]
       rw [← hxv, hun] at hw; cases hw
     · exact .refl _
   refine h0.trans (h1.trans (h2.trans ?_))
-  exact .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp, fun _ _ h ↦ by cases h⟩
+  exact .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp, PutW.nil _⟩
 
 theorem step_link (s : SegMem T) (a b : Nat) : Step s (s.link a b) := by
   intro hl
@@ -327,10 +366,11 @@ theorem keep_bump (s : SegMem T) (c : Nat) : Keep s (s.bump c).2 := by
   obtain ⟨x, s1⟩ := pp
   dsimp only at he hf h1 hu hv ⊢
   have hxv : x = s1.view c := by rw [hv, hf]
-  have h2 := keep_setSlot s1 c { x with count := x.count + 1 } he hu fun hw ↦ by
-    subst hxv; exact ⟨hw, rfl⟩
+  have h2 := keep_setSlot s1 c { x with count := x.count + 1 } he hu
+    (fun hw ↦ by subst hxv; exact ⟨hw, rfl⟩) (fun hw ↦ .inl (by subst hxv; exact hw))
+    (fun _ ↦ by subst hxv; rfl)
   refine h0.trans (h1.trans (h2.trans ?_))
-  split <;> exact .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp, fun _ _ h ↦ by cases h⟩
+  split <;> exact .of_same rfl le_rfl rfl (fun _ ↦ id) rfl ⟨[], by simp, PutW.nil _⟩
 
 theorem step_bump (s : SegMem T) (c : Nat) : Step s (s.bump c).2 :=
   .of_keep (keep_bump s c) fun k p hp ↦ by rwa [(HistSim.bump_links s c).1] at hp
@@ -356,13 +396,14 @@ theorem step_observe (s : SegMem T) (c : Nat) : Step s (s.observe c).2 := by
   refine .of_keep ?_ fun k p hp ↦ by rwa [(HistSim.observe_links s c).1] at hp
   unfold observe
   have h1 := keep_slot s c
-  generalize s.slot c = pp at h1
+  have hen := slot_entered s c
+  generalize s.slot c = pp at h1 hen
   obtain ⟨x, s1⟩ := pp
-  dsimp only at h1 ⊢
+  dsimp only at h1 hen ⊢
   split <;> (try split) <;> first
     | exact h1
     | exact h1.trans (keep_abandon _)
-    | exact h1.trans (keep_event _ _ fun _ _ h ↦ by cases h)
+    | exact h1.trans (keep_event _ _ (fun _ _ h ↦ by cases h) fun _ h ↦ by cases h; exact hen)
 
 theorem step_derefCell (s : SegMem T) (a b : Nat) : Step s (s.derefCell a b) := by
   rw [LinkSim.derefCell_eq]
@@ -370,7 +411,8 @@ theorem step_derefCell (s : SegMem T) (a b : Nat) : Step s (s.derefCell a b) := 
     unfold LinkSim.pre
     have he : Step s (if (!(s.own a && s.own b)) = true then s.event (.link a b) else s) := by
       split
-      · exact .of_keep (keep_event s _ fun _ _ h ↦ by cases h) fun _ _ ↦ id
+      · exact .of_keep (keep_event s _ (fun _ _ h ↦ by cases h) fun _ h ↦ by cases h)
+          fun _ _ ↦ id
       · exact .refl s
     exact he.trans ((step_slot _ a).trans (step_slot _ b))
   refine h0.trans ?_
@@ -385,7 +427,7 @@ theorem step_of {s s' : SegMem T} (ho : s'.own = s.own) (hu : s'.seg.used = s.se
     (hm : s'.mem = s.mem) (hov : s'.seg.overlay = s.seg.overlay) (hv : s'.view = s.view)
     (hl : s'.seg.links = s.seg.links) (he : s'.seg.events = s.seg.events) : Step s s' :=
   .of_keep (.of_same ho (le_of_eq hu.symm) (by rw [hm]) (fun k h ↦ by rw [hov]; exact h) hv
-    ⟨[], by simp [he], fun _ _ h ↦ by cases h⟩) fun k p h ↦ by rwa [hl] at h
+    ⟨[], by simp [he], PutW.nil _⟩) fun k p h ↦ by rwa [hl] at h
 
 variable [GPowTable T] [SharedGPowTable T]
 
@@ -628,7 +670,7 @@ theorem held_put_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
     have : (toSegMem (segInit si p bs c)).seg.events.toList = [] := rfl
     rw [this, List.nil_append] at hX
     exact hX.symm
-  obtain ⟨hsome, hws, hww⟩ := hP c' w (by rw [hX']; exact hput) hno
+  obtain ⟨hsome, hws, hww⟩ := (hP.1 c' w (by rw [hX']; exact hput)).2 hno
   obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 hsome
   have hview : (toSegMem (si', g)).view c' = o.cell := SegMem.view_of_over hno ho
   -- The merge checked it against the predicted argument.
