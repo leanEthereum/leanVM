@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Shim.Facts
 /-!
 # `leanvm_prover_prove`: the return
 
-`exit_final`: a `ret` leaf of a cut past `start` (the frame, the input, the output and its
+`exit_with`, `exit_final`: a `ret` leaf of a cut past `start` (the frame, the input, the output and its
 `length` and `fault_pc` words `66` and `67` as `mk` gives them) is the entry's end (`Final`), given
 the status in RAX, the words and the buffer's bytes `W` says.
 -/
@@ -132,20 +132,20 @@ theorem dirty0_final (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17
     omega
 
 /-- **The return**: a `ret` leaf of a cut `A` past `start` (writing nothing) is the entry's end,
-given the status, the output's words `66` and `67` and the buffer's bytes `W` says. -/
-theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
+given `EntryPost` from the output's words `L` and `F` (ghosts `66` and `67`) and the memory the
+cut's. -/
+theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
-    (hok : exitOk frameSize A.toCut S a [] = true)
-    (h66 : g 66 = BitVec.ofNat 64 (r.W C c x).length)
-    (h67 : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc)
-    (hlt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64)
-    (hst : status st'.data = (r.W C c x).status)
-    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
+    (hok : exitOk frameSize A.toCut S a [] = true) {L F : Nat}
+    (h66 : g 66 = BitVec.ofNat 64 L) (h67 : g 67 = BitVec.ofNat 64 F)
+    (hlt : L < 2 ^ 64 ∧ F < 2 ^ 64)
+    (hpost : OutputWritten st'.data.dmem c.outp L F →
+      (∀ p, st'.data.dmem.get? p = st.data.dmem.get? p) → EntryPost C x c.outp c.buf c.cap st'.data) :
     Final C c x st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hwl : writesWithin S [] = true := by
@@ -160,7 +160,7 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
     exact hA.m.known w (hw w hw') i hi
   have hb2 : (A.envAt c.k g st.data).base 2 = c.outp :=
     Env.base_eq (base2 hA2 hA.fixed st.data _)
-  have hout : OutputWritten st'.data.dmem c.outp (r.W C c x).length (r.W C c x).faultPc := by
+  have hout : OutputWritten st'.data.dmem c.outp L F := by
     refine ⟨natAt_of_bytes hlt.1 fun i hi ↦ ?_, natAt_of_bytes hlt.2 fun i hi ↦ ?_⟩
     · have := hknown ⟨2, 16, 8, .var 66⟩ (by simp [outW]) i hi
       rw [hb2, ← addr_add] at this
@@ -172,20 +172,39 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
-  refine .inl ⟨h1, h2, h3, entryPost_of hr hst hout fun bs hbs i hi ↦ ?_, h4.mono fun q hq ↦ ?_⟩
-  · rw [hsame]
-    exact hbytes bs hbs i hi
-  · rcases hq with hq | hq | hq | hq
-    · rw [hdirty, List.append_nil] at hq
-      rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-    · exact hq.elim
-    · rcases hq with hq | hq | hq
-      · exact .inr (.inr (.inl hq))
-      · exact .inr (.inl (below_stack he hq))
-      · exact .inl (.inr (by simpa using hq))
-    · exact .inr (.inr (.inr hq))
+  refine .inl ⟨h1, h2, h3, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
+  rcases hq with hq | hq | hq | hq
+  · rw [hdirty, List.append_nil] at hq
+    rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+  · exact hq.elim
+  · rcases hq with hq | hq | hq
+    · exact .inr (.inr (.inl hq))
+    · exact .inr (.inl (below_stack he hq))
+    · exact .inl (.inr (by simpa using hq))
+  · exact .inr (.inr (.inr hq))
+
+/-- **The return past `start`'s success**: `exit_with` for the run's writes `W`, given the status
+and the buffer's bytes. -/
+theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
+    (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
+    (hm : Match (A.envAt c.k g st.data) S st'.data)
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
+    (hok : exitOk frameSize A.toCut S a [] = true)
+    (h66 : g 66 = BitVec.ofNat 64 (r.W C c x).length)
+    (h67 : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc)
+    (hlt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64)
+    (hst : status st'.data = (r.W C c x).status)
+    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
+    Final C c x st' :=
+  exit_with he hA hA0 hA2 hdirty hw hm hpc hok h66 h67 hlt fun hout hsame ↦
+    entryPost_of hr hst hout fun bs hbs i hi ↦ by
+      rw [hsame]
+      exact hbytes bs hbs i hi
 
 end
 
