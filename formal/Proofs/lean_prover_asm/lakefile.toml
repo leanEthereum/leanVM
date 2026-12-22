@@ -28,6 +28,7 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirRecDrain",
 ]
 
 [leanOptions]
@@ -173,6 +174,12 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmWhirFoldRows"
 roots = []
 globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `recursive_prover_with_prepared_basis`'s pool job `drain_into_slots<F192, map_reduce<…>>` (`ProverAsm/Whir/X64/RecDrain*`).
+[[lean_lib]]
+name = "ProverAsmWhirRecDrain"
+roots = []
+globs = ["ProverAsm.Whir.X64.RecDrain.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
