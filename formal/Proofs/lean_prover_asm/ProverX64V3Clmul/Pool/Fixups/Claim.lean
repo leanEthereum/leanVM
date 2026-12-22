@@ -219,6 +219,12 @@ theorem after_seg {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVe
   rw [hs.out q hq, taskAt, ite_eq_left he, segFix_eq]
   exact rmws_out (hC.counts he) h.out q hq
 
+end
+
+public section
+
+variable [Host] {k : Nat}
+
 /-- `LoopAt` survives a step that keeps memory, RSP, the direction flag, RBX and R12. -/
 theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)}
     {De D : DataMem} {st st' : MachineData} (h : LoopAt m F fx De D st)
@@ -228,7 +234,7 @@ theorem LoopAt.of_same {m : MachineData} {F : FixupsLayout} {fx : Nat → List (
   ⟨hrsp, hmem ▸ h.frame, hmem ▸ h.hi, hmem ▸ h.out, hmem ▸ h.inv, hmem ▸ h.kept, hdf.trans h.df,
     hrbx.trans h.rbx, hr12.trans h.r12⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Outputs' addresses: `base + 584·x`, distinct for `x ≤ L`. -/
 theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {x y : Nat}
     (hx : x ≤ F.L) (hy : y ≤ F.L) :
@@ -240,18 +246,16 @@ theorem out_eq_iff {F : FixupsLayout} (hL : F.base.toNat + 584 * F.L < 2 ^ 63) {
     omega
   · intro h; rw [h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem out_succ (F : FixupsLayout) (e : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 584) (F.out e) = F.base + BitVec.ofNat 64 (584 * (e + 1)) := by
   simp only [BinOp.apply, low_W64, ext_W64, FixupsLayout.out]
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stackOk_208 {m : MachineData} {S : Nat} (hS : 208 ≤ S) (hst : StackOk m S) :
     StackOk m 208 :=
   ⟨by have := hst.1; omega, hst.2.1, (frameOk_of (J := fun _ ↦ False) hS hst (fun _ _ h ↦ h)).mapped⟩
-
-variable [Host] {k : Nat}
 
 /-- **The `ret`** after the claim's last task: `RetPost`. -/
 theorem ret_post {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)} {S : Nat}
@@ -327,6 +331,139 @@ theorem ret_post {m : MachineData} {F : FixupsLayout} {fx : Nat → List (BitVec
     · exact (hm.regs .r13 _ hr13).trans (hword (.r13, 176) (by simp [savedAt]))
     · exact (hm.regs .r14 _ hr14).trans (hword (.r14, 184) (by simp [savedAt]))
     · exact (hm.regs .r15 _ hr15).trans (hword (.r15, 192) (by simp [savedAt]))
+
+omit [Host] in
+theorem eq64 (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = decide (a = b) := by
+  simp only [CmpOp.apply, low_W64]
+  exact beq_eq_decide a b
+
+omit [Host] in
+theorem nTasks_le (F : FixupsLayout) : nTasks F ≤ F.L := by
+  rcases Nat.eq_zero_or_pos F.w with h | h
+  · simp [nTasks, h]
+  · have : F.L ≤ F.L * F.w := Nat.le_mul_of_pos_right _ h
+    have h1 : nTasks F < F.L + 1 := by
+      rw [nTasks, Nat.div_lt_iff_lt_mul h, Nat.add_mul, Nat.one_mul]
+      omega
+    omega
+
+omit [Host] in
+theorem chunk_bounds {F : FixupsLayout} {t : Nat} (ht : t < nTasks F) :
+    chunkLo F.w t < chunkHi F.w F.L t ∧ chunkHi F.w F.L t ≤ F.L := by
+  have hw0 : 0 < F.w := by
+    rcases Nat.eq_zero_or_pos F.w with h | h
+    · simp [nTasks, h] at ht
+    · exact h
+  have hwL : t * F.w < F.L := by
+    by_contra hc
+    have h1 : (F.L + F.w - 1) / F.w < t + 1 := by
+      rw [Nat.div_lt_iff_lt_mul hw0, Nat.add_mul, Nat.one_mul]
+      omega
+    simp only [nTasks] at ht
+    omega
+  simp only [chunkLo, chunkHi, Nat.add_mul, Nat.one_mul]
+  omega
+
+/-- **A task's segments from `e` on**, each then the segment's end (`wAdv`): the next task's head,
+or the `ret` after the claim's last task, or a panic. -/
+theorem segs_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
+    {fx : Nat → List (BitVec 64 × Nat)} {S : Nat} {De : DataMem} (hC : Ctx m F fx S De)
+    {c : Claim} {t : Nat} (hcs : c.start ≤ t) (ht : t < c.stop) (hstop : c.stop ≤ nTasks F) :
+    ∀ n e (st : MachineState), chunkHi F.w F.L t - e = n + 1 → chunkLo F.w t ≤ e →
+      st.pc = Host.addrOf (k + 59) →
+      LoopAt m F fx De (segsTo fx F t e (tasksTo fx F c t m.dmem)) st.data →
+      reg st.data .r13 = F.out e →
+      reg st.data .rax = F.base + BitVec.ofNat 64 (584 * chunkHi F.w F.L t) →
+      reg st.data .rcx = BitVec.ofNat 64 c.stop → reg st.data .rsi = BitVec.ofNat 64 t →
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ RetPost m F fx S c st' ∨
+        (st'.pc = Host.addrOf (k + 19) ∧ t + 1 < c.stop ∧
+          LoopAt m F fx De (tasksTo fx F c (t + 1) m.dmem) st'.data ∧
+          reg st'.data .rcx = BitVec.ofNat 64 c.stop ∧
+          reg st'.data .rsi = BitVec.ofNat 64 (t + 1))) st
+  | n, e, st, hn, hlo, hpc, h, hr13, hrax, hrcx, hrsi => by
+    obtain ⟨hlohi, hhiL⟩ := chunk_bounds (F := F) (t := t) (by omega)
+    have he : e < F.L := by omega
+    have hL := h.inv.outLow
+    have hstopL : c.stop < 2 ^ 64 := by have := nTasks_le F; omega
+    refine Eventually.bind (seg_spec hp hpc h.rsp h.frame hC.nf h.inv hC.apart he hr13 h.rbx)
+      fun st1 h1 ↦ ?_
+    rcases h1 with h1 | ⟨hpc1, hs1⟩
+    · exact .done _ (.inl h1)
+    have hL1 := after_seg hC h he hs1
+    rw [← segsTo_succ fx F hlo] at hL1
+    have hreg1 : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r12, .r13], reg st1.data r = reg st.data r :=
+      hs1.regs
+    let env := fenv m st1.data [] []
+    have hwf : env.WFRo := fenv_wf hL1.frame hC.nf (by simp) (.inl (by simp))
+    have hm : Match env frameS st1.data :=
+      match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨fenv_rsp hL1.rsp, trivial⟩ trivial trivial
+        trivial
+    have hMore : cMore.eval env = !decide (e + 1 = chunkHi F.w F.L t) := by
+      simp only [cMore, SBool.eval, Sym.eval]
+      change (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 584)
+        (reg st1.data .r13)) (reg st1.data .rax))) = _
+      rw [hreg1 .r13 (by simp), hreg1 .rax (by simp), hr13, hrax, out_succ, eq64]
+      simp only [out_eq_iff hL (by omega : e + 1 ≤ F.L) hhiL]
+    have hLast : cLast.eval env = decide (t + 1 = c.stop) := by
+      simp only [cLast, SBool.eval, Sym.eval]
+      change CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (reg st1.data .rsi) (BitVec.ofNat 64 1))
+        (reg st1.data .rcx) = _
+      rw [hreg1 .rsi (by simp), hreg1 .rcx (by simp), hrsi, hrcx, eq64]
+      simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add]
+      rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff]
+      constructor
+      · intro h'
+        have := congrArg BitVec.toNat h'
+        simp only [BitVec.toNat_ofNat] at this
+        omega
+      · intro h'; rw [h']
+    refine walk_then hp wAdv_eq hwf (by simp [AllOf, Stop.RetOk]) hpc1 hm
+      ⟨fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_, fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_,
+        fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_, trivial⟩
+    · -- The next segment.
+      simp only [CondsOk, AllOf, hMore, and_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+        decide_eq_false_iff_not] at hc2
+      obtain ⟨hrsp2, hr132, hk2, hmem2⟩ := wAdv_S0
+      have hk : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .r12], reg st2.data r = reg st1.data r :=
+        fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk2 hr
+      obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
+      refine segs_loop hp hC hcs ht hstop n' (e + 1) st2 (by omega) (by omega) hpc2
+        (hL1.of_same (hm2.dmem_eq_ro hwf hmem2) (leaf_rsp hm2 hrsp2) hm2.df
+          (hk .rbx (by simp)) (hk .r12 (by simp)))
+        ((hm2.regs .r13 _ hr132).trans ?_) ((hk .rax (by simp)).trans
+          ((hreg1 .rax (by simp)).trans hrax))
+        ((hk .rcx (by simp)).trans ((hreg1 .rcx (by simp)).trans hrcx))
+        ((hk .rsi (by simp)).trans ((hreg1 .rsi (by simp)).trans hrsi))
+      change BinOp.apply .add .W64 (BitVec.ofNat 64 584) (reg st1.data .r13) = _
+      rw [hreg1 .r13 (by simp), hr13, out_succ]
+      rfl
+    · -- The claim's last task done: the `ret`.
+      simp only [CondsOk, AllOf, hMore, hLast, and_true, decide_eq_true_eq,
+        Bool.not_eq_eq_eq_not, Bool.not_false] at hc2
+      obtain ⟨hlast, hend⟩ := hc2
+      have hD : segsTo fx F t (e + 1) (tasksTo fx F c t m.dmem) =
+          tasksTo fx F c c.stop m.dmem := by
+        rw [hend, ← hlast, tasksTo_succ fx F hcs, fixupsTask_eq fx F (by omega)]
+      rw [hD] at hL1
+      exact .done _ (.inr (.inl (ret_post hC hL1 wAdv_S1 hwf hm2 hpc2)))
+    · -- The next task.
+      simp only [CondsOk, AllOf, hMore, hLast, and_true, decide_eq_false_iff_not,
+        Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] at hc2
+      obtain ⟨hlast, hend⟩ := hc2
+      obtain ⟨hrsp2, hrsi2, hk2, hmem2⟩ := wAdv_S2
+      have hk : ∀ r ∈ [Reg64.rbx, .rcx, .r12], reg st2.data r = reg st1.data r :=
+        fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk2 hr
+      have hD : segsTo fx F t (e + 1) (tasksTo fx F c t m.dmem) =
+          tasksTo fx F c (t + 1) m.dmem := by
+        rw [hend, tasksTo_succ fx F hcs, fixupsTask_eq fx F (by omega)]
+      rw [hD] at hL1
+      refine .done _ (.inr (.inr ⟨hpc2, by omega, hL1.of_same (hm2.dmem_eq_ro hwf hmem2)
+        (leaf_rsp hm2 hrsp2) hm2.df (hk .rbx (by simp)) (hk .r12 (by simp)),
+        (hk .rcx (by simp)).trans ((hreg1 .rcx (by simp)).trans hrcx), ?_⟩))
+      refine (hm2.regs .rsi _ hrsi2).trans ?_
+      change BinOp.apply .add .W64 (reg st1.data .rsi) (BitVec.ofNat 64 1) = _
+      rw [hreg1 .rsi (by simp), hrsi]
+      simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add]
 
 end
 
