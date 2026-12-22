@@ -174,14 +174,11 @@ theorem envReg0 {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {i : N
     P (r.1 + BitVec.ofNat 64 i) :=
   hag _ ⟨r, hr, inRange_off _ h⟩
 
-/-- The context's bytes the environment states: `ctx`'s fields up to the height's word. -/
-def ctxRegion (y : FillEnv) : BitVec 64 × Nat := (y.ctx, 88)
-
-/-- **The closure reads its bytes and the context's.** -/
 omit [Kraken.Labels] in
+/-- **The closure reads its bytes and the context's.** -/
 theorem fillClosureAt_agree (h : FillClosureAt d kind y)
     (hag : ∀ p, InRegions (fillClosureRegions kind y) p → d'.get? p = d.get? p)
-    (hctx : ∀ o < 88, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
+    (hctx : ∀ o < 96, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
     FillClosureAt d' kind y := by
   have hc0 : ∀ r ∈ fillClosureRegions kind y, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
       d.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ hag _ ⟨r, hr, inRange_off _ hi⟩
@@ -212,13 +209,14 @@ theorem fillClosureAt_agree (h : FillClosureAt d kind y)
       wordAt_agree c2 fun i hi ↦ hc0 _ (List.mem_cons_of_mem _ List.mem_cons_self) i (by simp only; omega),
       wordAt_agree c3 fun i hi ↦ hco _ List.mem_cons_self 8 i (by simp only; omega)⟩
 
-/-- **`FillEnvAt` reads its environment's bytes** (`fillEnvRegions`) and the context's (`ctxRegion`). -/
+omit [Kraken.Labels] in
+/-- **`FillEnvAt` reads its environment's bytes** (`fillEnvRegions`, the context's first 96 among them). -/
 theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = kind.nCommittedColumns)
-    (hag : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p)
-    (hctx : ∀ o < 88, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
+    (hag : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p) :
     FillEnvAt d' kind y a := by
   have hm : ∀ {r}, r ∈ [(y.data, 40), (y.hp, 8), (y.pad, 8 * runRows * kind.nCommittedColumns), (y.np, 8),
-      (y.wo, 16 * kind.nCommittedColumns)] → r ∈ fillEnvRegions kind y := fun hr ↦ List.mem_append_left _ hr
+      (y.wo, 16 * kind.nCommittedColumns), (y.ctx, 96)] → r ∈ fillEnvRegions kind y :=
+    fun hr ↦ List.mem_append_left _ hr
   have hdata : (y.data, 40) ∈ fillEnvRegions kind y := hm List.mem_cons_self
   have hhp : (y.hp, 8) ∈ fillEnvRegions kind y := hm (List.mem_cons_of_mem _ List.mem_cons_self)
   have hpad : (y.pad, 8 * runRows * kind.nCommittedColumns) ∈ fillEnvRegions kind y :=
@@ -228,6 +226,11 @@ theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = ki
   have hwo : (y.wo, 16 * kind.nCommittedColumns) ∈ fillEnvRegions kind y :=
     hm (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       List.mem_cons_self))))
+  have hctxm : (y.ctx, 96) ∈ fillEnvRegions kind y :=
+    hm (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ List.mem_cons_self)))))
+  have hctx : ∀ o < 96, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o) :=
+    fun o ho ↦ envReg0 hctxm (by simp only; omega) hag
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
   have hd : ∀ o, o + 8 ≤ 40 → ∀ i < 8, d'.get? (y.data + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
       d.get? (y.data + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
@@ -284,8 +287,7 @@ variable {d0 : DataMem}
 
 /-- **`FillInv` holds of a memory of the dispatch** (`FillRel`) that agrees with an invariant memory on what the
 claims read outside `TABLES`' 56 bytes and whose windows are mapped. -/
-theorem fillInv_transfer (hctxR : ∀ o < 88, InRegions (fillEnvRegions kind y) (y.ctx + BitVec.ofNat 64 o))
-    (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
+theorem fillInv_transfer (h : FillInv kind y a d0 d) (hrel : FillRel kind y a d0 d')
     (hag : ∀ p, ¬ T56 p → FillReads kind y a p → d'.get? p = d.get? p)
     (hwin : ∀ p, InRegions (fillColRegions kind a) p → (d'.get? p).isSome) : FillInv kind y a d0 d' := by
   obtain ⟨henv, hctx, hdet, hlen, hwins, ht, hrc, hv, -, hnw, hmap, hT, hcols, hlast⟩ := h
@@ -300,7 +302,7 @@ theorem fillInv_transfer (hctxR : ∀ o < 88, InRegions (fillEnvRegions kind y) 
     hreg p (.inl ⟨r, List.mem_append_right _ hr, hin⟩)
   have hrd : ∀ p, a.reads p → d'.get? p = d.get? p := fun p hp ↦ hreg p (.inr hp)
   obtain ⟨ht', hrc', hv'⟩ := rodata_agree hroR ht hrc hv
-  refine ⟨fillEnvAt_agree henv hlen henvR fun o ho ↦ henvR _ (hctxR o ho), hdet d' hrd, fun d'' h'' ↦ hdet d'' fun p hp ↦ (h'' p hp).trans
+  refine ⟨fillEnvAt_agree henv hlen henvR, hdet d' hrd, fun d'' h'' ↦ hdet d'' fun p hp ↦ (h'' p hp).trans
     (hrd p hp), hlen, hwins, ht', hrc', hv', hrel, hnw, fun p hp ↦ ?_, hT, ?_, hlast⟩
   · by_cases h56 : T56 p
     · rw [eq_add_sub (addrOf gPowTablesLabel) p]; exact hrel.1.1 _ h56
