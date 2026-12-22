@@ -203,18 +203,29 @@ theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
       rw [hz]
       simp [Sym.eval, byteOf]
 
+/-- The destination of a `memcpy` into the block lies in it. -/
+theorem inRange_dst (h : pre S a m0) {o L : Nat} (hL0 : 0 < L) (hoL : o + L ≤ 8 * be a)
+    {x : BitVec 64} (hx : InRange (blk a + BitVec.ofNat 64 o) L x) : InRange (blk a) (8 * be a) x := by
+  have hnwb := blk_nw h
+  have hst : (blk a + BitVec.ofNat 64 o).toNat = (blk a).toNat + o := toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by omega), hst] at hx
+  rw [inRange_iff hnwb]
+  omega
+
 /-- **A leaf's call of `memcpy` from the frame's buffer** at offset `bo` into the block, to a cut `B`,
-from a cut whose regions are not outer memory: `memcpy` copies `L ≤ 32` bytes of the buffer to the
-block at `o`. `B`'s new regions, aliases and bounds given its base; its facts given the block after
-the call. -/
+from a cut whose regions are neither outer memory's stack part nor the destination: `memcpy` copies
+`L ≤ 32` bytes of the buffer to the block at `o`. `B`'s new regions, aliases and bounds given its
+base; its facts given the block after the call. -/
 theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
     (hb : CutBase S (blk a) (8 * be a) m0 st.data)
     (h4 : (A.regions g)[4]? = some (fBase fsz m0, fsz))
+    {o L : Nat}
     (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
-      ∀ i < n, ¬OutBlk fsz S (blk a) (8 * be a) m0 (b + BitVec.ofNat 64 i))
+      ∀ i < n, ¬Out fsz S m0 (b + BitVec.ofNat 64 i) ∧
+        ¬InRange (blk a + BitVec.ofNat 64 o) L (b + BitVec.ofNat 64 i))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i0 : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i0)) (hBi : B.i = i0)
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
@@ -229,7 +240,7 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
       (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2))
     {dst len : Sym} (hrsp : Sy.reg .rsp = some (.ptr 4 0)) (hrdi : Sy.reg .rdi = some dst)
     (hrsi : Sy.reg .rsi = some (.ptr 4 bo)) (hrdx : Sy.reg .rdx = some len)
-    {o L : Nat} (hL0 : 0 < L) (hL : L ≤ 32) (hoL : o + L ≤ 8 * be a)
+    (hL0 : 0 < L) (hL : L ≤ 32) (hoL : o + L ≤ 8 * be a)
     (hdst : dst.eval (A.envAt k g st.data) = blk a + BitVec.ofNat 64 o)
     (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 L)
     (hQ : ∀ d2 : MachineData, CutBase S (blk a) (8 * be a) m0 d2 →
@@ -291,7 +302,8 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
     · unfold Apart; omega
   refine Eventually.mono (hA.call (B := B) hm hpc hmc hPc hBi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := []) (cp := [])
-    (Rc := fun x => scratch st1.data Sm x ∨ InRange (blk a) (8 * be a) x) hok fun st2 hq => ?_)
+    (Rc := fun x => scratch st1.data Sm x ∨ InRange (blk a + BitVec.ofNat 64 o) L x) hok
+    fun st2 hq => ?_)
     fun s hs => ⟨_, hs⟩
   obtain ⟨⟨⟨d, ⟨-, hby, hsa, hsv⟩, hsd⟩, hkept⟩, hdf2⟩ := hq
   dsimp only at hby hsa
@@ -313,10 +325,11 @@ theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 �
     rw [out_iff hS0 hS] at this
     omega
   obtain ⟨hfr, hal, hbd⟩ := hB st2.data hb2 (hk1.trans hkept)
-  refine ⟨⟨(hsa.trans hsd).mono fun x hx => hx.elim (fun hx => .inr (.inl (.inr (hdst2 x hx))))
+  refine ⟨⟨(hsa.trans hsd).mono fun x hx => hx.elim (fun hx => .inr (.inl (.inr hx)))
         fun hx => .inr (.inl (.inl hx)),
-      fun x hx => hx.elim (fun hx => .inl (.inl (hout x hx))) fun hx => .inl (.inr hx),
-      fun r b n hr i hi hx => hnout r b n hr i hi (hx.elim (fun hx => .inl (hout _ hx)) .inr),
+      fun x hx => hx.elim (fun hx => .inl (.inl (hout x hx))) fun hx => .inl (.inr (hdst2 x hx)),
+      fun r b n hr i hi hx => hx.elim (fun hx => (hnout r b n hr i hi).1 (hout _ hx))
+        fun hx => (hnout r b n hr i hi).2 hx,
       hkept, fun r hr => hsv.1 r hr⟩,
     (fun c hc => by cases hc), hfr, hal, hbd,
     (fun x hx => hx.elim (fun hx => .inl (hcov st2.data x hx)) (fun hx => .inr (.inl hx))),

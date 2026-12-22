@@ -163,6 +163,61 @@ theorem Rows.step {d0 d d' : DataMem} {j c m : Nat} (h : s.Rows d0 d j c)
     rw [hrest r hr l hl i hi hin, hd]
     exact h r hr l hl i hi
 
+/-- **A tail's rows stored one by one**: group `j`'s lanes `c … c + m - 1` done in its rows `i < J`,
+the rest as at `(j, c)`. -/
+def RowsP (d0 d : DataMem) (j c m J : Nat) : Prop :=
+  ∀ r < s.q, ∀ l < s.n, ∀ i < s.k,
+    (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J) →
+      s.blkAt d (i * s.q + r) l = (s.out d0 r l).getD i 0) ∧
+    (¬(Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) →
+      s.blkAt d (i * s.q + r) l = s.blkAt d0 (i * s.q + r) l)
+
+/-- **No row stored yet.** -/
+theorem Rows.toP {d0 d : DataMem} {j c : Nat} (h : s.Rows d0 d j c) (m : Nat) :
+    s.RowsP d0 d j c m 0 := fun r hr l hl i hi => by
+  have he : (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < 0)) ↔ Done j c r l :=
+    ⟨fun h => h.elim id fun h => absurd h.2.2.2 (Nat.not_lt_zero _), .inl⟩
+  rw [he]
+  exact h r hr l hl i hi
+
+/-- **Every row stored**: the lanes `c … c + m - 1` of group `j` done. -/
+theorem RowsP.toRows {d0 d : DataMem} {j c m J : Nat} (h : s.RowsP d0 d j c m J) (hJ : s.k ≤ J) :
+    s.Rows d0 d j (c + m) := fun r hr l hl i hi => by
+  have he : Done j (c + m) r l ↔ (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) := by
+    unfold Done; omega
+  rw [he]
+  exact h r hr l hl i hi
+
+/-- **Row `J` stored**: its words of lanes `c … c + m - 1` of group `j` the schedule's, the others
+as they were. -/
+theorem RowsP.step {d0 d d' : DataMem} {j c m J : Nat} (h : s.RowsP d0 d j c m J)
+    (hnew : ∀ l, c ≤ l → l < c + m → l < s.n → s.blkAt d' (J * s.q + j) l = (s.out d0 j l).getD J 0)
+    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ i = J ∧ c ≤ l ∧ l < c + m) →
+      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
+    s.RowsP d0 d' j c m (J + 1) := by
+  intro r hr l hl i hi
+  by_cases hin : r = j ∧ i = J ∧ c ≤ l ∧ l < c + m
+  · obtain ⟨rfl, rfl, h1, h2⟩ := hin
+    exact ⟨fun _ => hnew l h1 h2 hl, fun hd => absurd (.inr ⟨rfl, h1, h2, by omega⟩) hd⟩
+  · have hd : (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J + 1)) ↔
+        (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) := by
+      constructor
+      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
+        · exact .inl h1
+        · exact .inr ⟨h1, h2, h3, by omega⟩
+      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
+        · exact .inl h1
+        · exact .inr ⟨h1, h2, h3, by omega⟩
+    rw [hrest r hr l hl i hi hin, hd]
+    exact h r hr l hl i hi
+
+/-- **The stored rows where the block's bytes are as in `d`.** -/
+theorem RowsP.frame {d0 d d' : DataMem} {j c m J : Nat} (h : s.RowsP d0 d j c m J)
+    (hs : ∀ i < 8 * s.be, d'.get? (s.blk + BitVec.ofNat 64 i) = d.get? (s.blk + BitVec.ofNat 64 i)) :
+    s.RowsP d0 d' j c m J := fun r hr l hl i hi => by
+  rw [blkAt_congr hs (slab_row_lt hi hr) hl]
+  exact h r hr l hl i hi
+
 /-! ## The rows -/
 
 theorem row_zero (j : Nat) : s.row j 0 = s.blk + BitVec.ofNat 64 (8 * (j * (s.q * s.n))) := by

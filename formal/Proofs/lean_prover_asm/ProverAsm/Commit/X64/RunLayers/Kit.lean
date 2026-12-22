@@ -244,6 +244,14 @@ theorem wordOf_byteOf {d : DataMem} {p v : BitVec 64}
     Nat.mod_eq_of_lt v.isLt] at he
   exact Int.ofNat_inj.mp he
 
+/-- A word as `K`, from its value. -/
+theorem kAt_of_word {d : DataMem} {p v : BitVec 64} (h : wordOf d p 8 = v.toNat) :
+    kAt d p = K.ofLane (UInt64.ofBitVec v) := by
+  unfold kAt
+  rw [h]
+  apply K.ext
+  simp
+
 /-- A word whose bytes a leaf writes as a value's. -/
 theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
     (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
