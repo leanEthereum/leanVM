@@ -121,15 +121,15 @@ set_option Elab.async false
 
 theorem wA_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 208).S = some lv →
     lv.all (LeafGood 208) = true := by
-  intro lv h; rw [wA] at h; cases h; decide +kernel
+  intro lv h; rw [wA] at h; cases h; heavy_decide
 
 theorem wB_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 8).S = some lv →
     lv.all (LeafGood 8) = true := by
-  intro lv h; rw [wB] at h; cases h; decide +kernel
+  intro lv h; rw [wB] at h; cases h; heavy_decide
 
 theorem wC_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT 0).S = some lv →
     lv.all (LeafGood 0) = true := by
-  intro lv h; rw [wC] at h; cases h; decide +kernel
+  intro lv h; rw [wC] at h; cases h; heavy_decide
 
 public section
 
