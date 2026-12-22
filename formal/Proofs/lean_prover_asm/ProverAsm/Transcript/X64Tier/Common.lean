@@ -336,6 +336,12 @@ theorem FsAt.count_le {d : DataMem} {a : BitVec 64} {s : Sponge} (_h : FsAt d a 
   obtain ⟨B, hB, -⟩ := _h
   exact hB.1
 
+/-- A count below four, times four, is a lane index below 22. -/
+theorem shl_two {v : BitVec 64} (hv : v.toNat < 4) :
+    (v <<< 2).ult (BitVec.ofNat 64 22) = true ∧ v <<< 2 = BitVec.ofNat 64 (4 * v.toNat) := by
+  rcases (by bv_omega : v = 0#64 ∨ v = 1#64 ∨ v = 2#64 ∨ v = 3#64) with rfl | rfl | rfl | rfl <;>
+    decide
+
 /-! ## The sponge -/
 
 /-- **`observe` with four scalars waiting** absorbs into the `duplexed` sponge. -/
@@ -400,7 +406,7 @@ theorem fsAt_stored [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
 ghosts but those of `ex`, which the return gives; `B`'s registers are the callee-saved ones as the
 leaf has them and RSP 8 above, its words the leaf's, its first `p` regions `A`'s, the leaf's writes
 in `lim`. -/
-def retOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) (S : SState)
+@[expose] def retOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) (S : SState)
     (lim : List (Nat × Nat × Nat)) : Bool :=
   σ.all (fun q => decide (18 ≤ q.1)) && ex.all (fun j => decide (18 ≤ j)) &&
     B.regs.all (fun q => (calleeSaved q.1 && regOk σ ex A B S q) ||
