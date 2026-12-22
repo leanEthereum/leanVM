@@ -61,7 +61,9 @@ only, so `lake-build.py`'s `--dev`, which names `skipKernelTC`, is exempt. The C
 (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 """
 import concurrent.futures
+import functools
 import itertools
+import json
 import os
 import re
 import subprocess
@@ -304,12 +306,32 @@ def read_lean(path: str, reader: str = "Lean") -> tuple[str, list[str]]:
     return text, hits
 
 
+@functools.cache
+def native_experiment_workspace() -> str:
+    """Only the same-repository draft experiment may use the literal native_decide tactic."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return ""
+    workspace = os.environ.get("GITHUB_WORKSPACE")
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not workspace or not event_path:
+        return ""
+    with open(event_path, encoding="utf-8") as event:
+        pr = json.load(event)["pull_request"]
+    if (pr["draft"] and pr["head"]["ref"] == "ci/native-decide-experiment"
+            and pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"]
+            and pr["base"]["ref"] == "main"):
+        return os.path.realpath(workspace)
+    return ""
+
+
 def scan(path: str, top: str = "") -> list[str]:
     """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from."""
     text, hits = read_lean(path)
     original = text.split("\n")
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
+    if rel.startswith("formal/") and top == native_experiment_workspace():
+        allowed.add("native_decide")
     seen = set()
     # A match in the stripped text is a match in the raw text at the same place: blanking changes only
     # a comment's characters, and the character beside a code token that is in a comment is the
