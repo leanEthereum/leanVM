@@ -122,21 +122,26 @@ def abandon (s : SegMem T) : SegMem T := { s with seg.abandoned := true }
 /-- Record an event. -/
 def event (s : SegMem T) (e : Event) : SegMem T := { s with seg.events := s.seg.events.push e }
 
-/-- `Segment::over` (`segments.rs:545`): an overlay cell, entered from a seed, unwritten for the
-next segment's first frame or another segment's cell, or else from memory's page. -/
+/-- Another segment's cell, or past every segment's (`segments.rs:548`). -/
+def foreign (s : SegMem T) (c : Nat) : Bool :=
+  !inRange s.seg.next c && Nat.ble low c && Nat.ble s.seg.parLo c
+
+/-- The cell `over` enters (`segments.rs:555`): a seed, unwritten for the next segment's first
+frame or another segment's cell, or else memory's page. -/
+def fresh (s : SegMem T) (c : Nat) : Cell :=
+  match (s.seg.seeds.find? (·.1 == c)).map (·.2) with
+  | some seed => seed
+  | none =>
+    if inRange s.seg.next c || s.foreign c then .unwritten
+    else if c / page < s.mem.pages then s.mem.cells c else .unwritten
+
+/-- `Segment::over` (`segments.rs:545`): an overlay cell, entered the first time (`fresh`). -/
 def over (s : SegMem T) (c : Nat) : Cell × SegMem T :=
-  let next := inRange s.seg.next c
-  -- Another segment's cell, or past every segment's.
-  let foreign := !next && Nat.ble low c && Nat.ble s.seg.parLo c
-  let s := if foreign then s.abandon else s
+  let s := if s.foreign c then s.abandon else s
   match s.seg.overlay c with
   | some o => (o.cell, s)
   | none =>
-    let cell := match (s.seg.seeds.find? (·.1 == c)).map (·.2) with
-      | some seed => seed
-      | none =>
-        if next || foreign then .unwritten
-        else if c / page < s.mem.pages then s.mem.cells c else .unwritten
+    let cell := s.fresh c
     (cell, { s with
       seg.overlay := setAt s.seg.overlay c (some ⟨cell, cell.count, 0⟩)
       seg.overlayKeys := s.seg.overlayKeys ++ [c] })
@@ -438,13 +443,16 @@ def segFinish (s : WalkState T) (gs : List SegOut) : WalkState T :=
   (m, { run with bytecodeCount := fun i ↦ run.bytecodeCount i + (gs.map (·.1.bytecodeCount i)).sum },
     gs.foldl (fun ks g ↦ ks ++ g.2.2) ks)
 
+/-- A segment's machine in the segment executor's state: memory and the segment. -/
+def toSegMem (x : WalkState T × SegOut) : SegMem T := ⟨x.1.1, x.2.2.1⟩
+
 variable [GPowTable T] [SharedGPowTable T]
 
 /-- `walk::<Segment>` as the segment executor's interpreter, on the run's state and a segment's
 out: the segment's run's head test, and a pass of `walkStepM` on memory and the segment. -/
 def segInterp (plan : Plan) : Interp (WalkState T × SegOut) ExecError where
   head x := walkHead plan x.2.1
-  step x := (walkStepM plan x.2.2.2 (⟨x.1.1, x.2.2.1⟩ : SegMem T) x.2.1).map
+  step x := (walkStepM plan x.2.2.2 (toSegMem x) x.2.1).map
     fun y ↦ ((y.1.mem, x.1.2), (y.2.1, y.1.seg, y.2.2))
   pc x := x.2.1.pc
   cursors x := (x.2.1.streams.map (·.next)).toList
