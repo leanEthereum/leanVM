@@ -227,12 +227,14 @@ def PoolReads (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
     ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
-(`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
-owned or was unmapped. -/
-theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
+(`PoolReads`), and the mapped memory, to a runtime that keeps the scratches' lines live and owns no
+byte of a `SCRATCH` cell it did not own or that was unmapped. -/
+theorem PoolReady.of_agree_lines {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
     {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
     (hag : ∀ q, PoolReads p wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    (hlines : ∀ i < T, lineBlock (sc.lines i) ∈ σ.live → lineBlock (sc.lines i) ∈ σ'.live)
+    (hown : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → σ'.own q →
+      σ.own q ∨ (d.get? q).isNone) :
     PoolReady σ' T p wp cell sc d' := by
   obtain ⟨htopo, hpool, ⟨w0, hw0⟩, htls⟩ := h
   have hso : SameOutside d d' (fun q ↦ d'.get? q ≠ d.get? q) := fun q hq ↦ by
@@ -250,14 +252,72 @@ theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} 
     fun i hi ↦ ?_⟩
   obtain ⟨hs, hl, hdj, hno⟩ := htls i hi
   refine ⟨hs.of_sameOutside hk hso fun j hj hm e ↦ e (hag _ (.inr (.inr (.inr (.inr (.inr ⟨i, hi,
-      inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlive _ (hl hpos), hdj, fun q hq ho ↦ ?_⟩
-  rcases hown q ho with h | h
+      inRange_add (by decide) hj⟩))))) hm), fun hpos ↦ hlines i hi (hl hpos), hdj, fun q hq ho ↦ ?_⟩
+  rcases hown i hi q hq ho with h | h
   · exact hno q hq h
   · have := hs.2.2.2.2.2.2.2.2 _ hq
     rw [eq_add_off] at this
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at this
     exact absurd this (by decide)
+
+/-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
+(`PoolReads`), and the mapped memory, to a runtime that keeps the live blocks and owns only what it
+owned or was unmapped. -/
+theorem PoolReady.of_agree {σ σ' : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches}
+    {d d' : DataMem} (h : PoolReady σ T p wp cell sc d) (hk : Kept d d')
+    (hag : ∀ q, PoolReads p wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
+    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live) (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
+    PoolReady σ' T p wp cell sc d' :=
+  PoolReady.of_agree_lines h hk hag (fun _ _ hb ↦ hlive _ hb) fun _ _ q _ ho ↦ hown q ho
+
+/-- **A call into the runtime is a call that dispatches with no new lines** (`sample_vec`, `do_reserve_and_handle`
+between two dispatches): its `RtPost` with a gift `G`, whose writes (the runtime's memory, its stack and `G`) miss
+the mapped bytes the pool reads (`PoolReads`); it keeps every live block but the blocks `freed`, which are no
+scratch line and hold no `SCRATCH` cell; its new blocks and what the runtime owns after it are what the runtime
+owned, what was unmapped, or the blocks `freed`. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.of_rtPost {rt : Runtime} {S : Nat} {σ σ' : RtState}
+    {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {freed : List (BitVec 64 × Nat)}
+    {G : BitVec 64 → Prop} {m m' : MachineData} (hpost : RtPost rt S σ σ' G m m')
+    (h : PoolReady σ T p wp cell sc m.dmem)
+    (hrd : ∀ q, PoolReads p wp T cell sc m.dmem q → (m.dmem.get? q).isSome →
+      ¬ (σ.own q ∨ scratch m S q ∨ G q))
+    (hsc : ∀ b ∈ freed, b ∉ sc.blocks T)
+    (hcell : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ InRegions freed q)
+    (hlive : ∀ b ∈ σ.live, b ∉ freed → b ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
+      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions freed q)
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions freed q) :
+    DispatchRt rt σ σ' p wp cell T sc freed sc.lines m m' := by
+  obtain ⟨hsaved, hinv, hla, hso, -, hgot⟩ := hpost
+  have hk : Kept m.dmem m'.dmem := hsaved.2
+  have hag : ∀ q, PoolReads p wp T cell sc m.dmem q → (m.dmem.get? q).isSome →
+      m'.dmem.get? q = m.dmem.get? q := fun q hq hm ↦ hso q fun hw ↦ by
+    rcases hw with hw | hw | hw | hw
+    · exact hrd q hq hm (.inl hw)
+    · exact hrd q hq hm (.inr (.inl hw))
+    · exact hrd q hq hm (.inr (.inr hw))
+    · rw [Option.isNone_iff_eq_none] at hw
+      rw [hw] at hm
+      exact absurd hm (by decide)
+  have harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
+    have hm := h.2.1.2.2.2.2.2.2.2.2.2.1 _ hq
+    rw [eq_add_off] at hm
+    exact hag q (.inl (.inr (.inl hq))) hm
+  refine ⟨⟨hinv, hla, hgot⟩, fun b hb _ hnf ↦ hlive b hb hnf,
+    PoolReady.of_agree_lines h hk hag
+      (fun i _ hb ↦ hlive _ hb fun hf ↦ hsc _ hf (List.mem_map.mpr ⟨i, List.mem_range.mpr ‹_›, rfl⟩))
+      fun i hi q hq ho ↦ (hown q ho).elim .inl fun h ↦ h.elim .inr fun hf ↦ absurd hf (hcell i hi q hq),
+    fun q hq ↦ (poolMem_congr harr q).mp hq,
+    fun i hi q hq ↦ .inl (.inr (.inr ⟨i, hi, hq⟩)), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩
+  · rcases hnew b hb hnb q hq with h | h | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inr h
+  · rcases hown q hq with h | h | ⟨r, hr, h⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr ⟨r, List.mem_append_left _ hr, h⟩)
 
 /-- **A call that only reads the pool is a call that dispatches with no new lines**: the runtime at
 `σ'` in the new memory, the mapped bytes `PoolReady` reads (`PoolReads`) kept, the mapped memory
