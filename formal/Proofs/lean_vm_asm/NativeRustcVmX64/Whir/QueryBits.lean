@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Whir.QueryBits.Exec
 public import NativeRustcVmX64.Whir.QueryBits.Spec
+public import Elf.X64.Sym.LinSound
 
 /-!
 # `query_bits` on x86-64
@@ -57,25 +58,6 @@ theorem shiftCount_trunc (x : BitVec 64) :
 
 theorem toNat_umod64 {n : Nat} (h : n < 64) : (n.toUInt64.toBitVec % 64).toNat = n := by
   rw [BitVec.toNat_umod]; simp; omega
-
-/-- `shrd lo, hi, s`: the low 64 bits of `hi : lo` shifted right by `0 < s < 64`. -/
-theorem shrd_eq (lo hi z : BitVec 64) {s : Nat} (hc : shiftCount .W64 z = s) (h0 : 0 < s)
-    (hs : s < 64) : TernOp.apply .shrd .W64 lo hi z = lo >>> s ||| hi <<< (64 - s) := by
-  simp only [TernOp.apply, hc, low_W64, ext_W64, show (s == 0) = false by simp; omega,
-    Bool.false_eq_true, ↓reduceIte]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi'
-  simp only [Width.bits, BitVec.take, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',
-    BitVec.getLsbD_ushiftRight, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, hi', decide_true,
-    Bool.true_and, Nat.zero_add]
-  rw [show hi.append lo = hi ++ lo from rfl, BitVec.getLsbD_append]
-  by_cases h1 : s + i < 64
-  · simp only [h1, ↓reduceIte]
-    simp [show i < 64 - s by omega]
-  · simp only [h1, ↓reduceIte]
-    rw [BitVec.getLsbD_of_ge lo (s + i) (by omega), Bool.false_or,
-      show s + i - 64 = i - (64 - s) by omega]
-    simp [show ¬ i < 64 - s by omega]
 
 private def qv (c : EW) (s : Nat) : UInt64 :=
   if s < 64 then queryPair c.c0 c.c1 s
@@ -219,7 +201,7 @@ private theorem eval_lo [Kraken.Labels] (m : MachineData) (h0 : 0 < (reg m .rsi)
     (h64 : (reg m .rsi).toNat < 64) :
     crossLo.eval (envOf m) = (qv (challenge m) (reg m .rsi).toNat).toBitVec := by
   simp only [crossLo, shS, Sym.eval, eval_reg, load_challenge, qv, h64, ↓reduceIte]
-  rw [shrd_eq _ _ _ ((shiftCount_trunc _).trans (Nat.mod_eq_of_lt h64)) h0 h64,
+  rw [Lin.shrd_eq _ _ _ ((shiftCount_trunc _).trans (Nat.mod_eq_of_lt h64)) h0 h64,
     pair_toBitVec _ _ h0 h64]
   simp only [challenge, NativeRustcVm.ewOf, BitVec.add_zero]
 
@@ -230,7 +212,7 @@ private theorem eval_hi [Kraken.Labels] (m : MachineData) (h64 : 64 < (reg m .rs
   have h0 : 0 < (reg m .rsi).toNat - 64 := by omega
   simp only [crossHi, midShS, Sym.eval, eval_reg, load_challenge, qv,
     show ¬ (reg m .rsi).toNat < 64 by omega, h128, ↓reduceIte]
-  rw [shrd_eq _ _ _ ((mid_shift _ (by omega)).trans (Nat.mod_eq_of_lt hs)) h0 hs,
+  rw [Lin.shrd_eq _ _ _ ((mid_shift _ (by omega)).trans (Nat.mod_eq_of_lt hs)) h0 hs,
     pair_toBitVec _ _ h0 hs]
   rfl
 

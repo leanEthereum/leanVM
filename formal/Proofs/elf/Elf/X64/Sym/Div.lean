@@ -70,6 +70,81 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
     simp [udivW, umodW, Width.bits] at hn hA hmod ⊢
     first | rw [Nat.mod_eq_of_lt hn] | rw [Nat.mod_eq_of_lt hmod] | skip
 
+/-- `divb r`, `r` a byte register. -/
+abbrev divbDir (r : Reg64) : Directive := divDir .W8 r
+
+omit [Host] in
+/-- The low word `a ++ b` written over a register: its bytes, the rest kept. -/
+theorem replaceLow16 (x : BitVec 64) (a b : BitVec 8) :
+    (x.replaceLow (a ++ b)).setWidth 8 = b ∧ ((x.replaceLow (a ++ b)) >>> 8).setWidth 8 = a ∧
+      (x.replaceLow (a ++ b)) >>> 16 = x >>> 16 := by
+  have hab : ∀ i, (a ++ b).getLsbD i = if i < 8 then b.getLsbD i else a.getLsbD (i - 8) :=
+    fun _ => BitVec.getLsbD_append
+  have key : ∀ i, i < 64 → (x.replaceLow (a ++ b)).getLsbD i =
+      if i < 16 then (a ++ b).getLsbD i else x.getLsbD i := by
+    intro i hi
+    simp only [BitVec.replaceLow, BitVec.drop, BitVec.getLsbD_setWidth, hi, decide_true,
+      Bool.true_and, BitVec.getLsbD_append]
+    have e : ∀ n (y : BitVec n) (z : BitVec 16), y.append z = y ++ z := fun _ _ _ => rfl
+    rw [e, BitVec.getLsbD_append]
+    by_cases h16 : i < 16
+    · simp only [h16, ↓reduceIte]
+      exact hab i
+    · simp [h16, show i - 16 < 48 by omega,
+        show 16 + (i - 16) = i by omega]
+  refine ⟨?_, ?_, ?_⟩ <;> apply BitVec.eq_of_getLsbD_eq <;> intro i hi
+  · rw [BitVec.getLsbD_setWidth, key i (by omega), hab]
+    simp [hi, show i < 16 by omega]
+  · rw [BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight, key _ (by omega), hab]
+    simp [hi, show 8 + i < 16 by omega, show ¬ 8 + i < 8 by omega]
+  · rw [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_ushiftRight]
+    by_cases h : i + 16 < 64
+    · rw [key (16 + i) (by omega)]
+      simp [show ¬ 16 + i < 16 by omega]
+    · rw [BitVec.getLsbD_of_ge _ _ (by omega), BitVec.getLsbD_of_ge x _ (by omega)]
+
+/-- **`divb r8`**, the divisor nonzero and the quotient of AX by it below `256` (else `#DE`): AX
+becomes the remainder (`AH`) then the quotient (`AL`), the other bits of RAX kept, every other
+register and the memory kept, the flags unknown. RAX is unknown in the description, with the
+facts of its bytes. -/
+theorem step_divb {r : Reg64} {k : Nat} (hk : [divbDir r].IsInfixAt Host.prog k)
+    (hm : Match env S m) (hb : m.regs.get (.low r .W8) ≠ 0)
+    (hq : (m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat < 256) :
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
+      Match env ((S.setReg .rax none).setFlags unknownFlags) st.data ∧
+      (st.data.regs.get64 .rax).setWidth 8 =
+        BitVec.ofNat 8 ((m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat) ∧
+      ((st.data.regs.get64 .rax) >>> 8).setWidth 8 =
+        BitVec.ofNat 8 ((m.regs.get (.low .rax .W16)).toNat % (m.regs.get (.low r .W8)).toNat) ∧
+      (st.data.regs.get64 .rax) >>> 16 = (m.regs.get64 .rax) >>> 16 ∧
+      st.data.dmem = m.dmem) ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hk
+  simp only [Directive.interp, Instr.interp, Operation.interp, RegOrMem.interp,
+    Kraken.Effects.All]
+  have hc : (m.regs.get (.low r .W8) == 0 ||
+      (BitVec.ofNat Width.W8.bits ((m.regs.get (.low .rax .W16)).toNat /
+        (m.regs.get (.low r .W8)).toNat)).toNat !=
+      (m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat) = false := by
+    simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, bne_eq_false_iff_eq]
+    exact ⟨hb, by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hq⟩
+  rw [hc]
+  intro st
+  refine ⟨rfl, ?_, ?_, ?_, ?_, rfl⟩
+  · exact (hm.set64 .rax (v := none) (fun _ h ↦ by cases h)).setFlags _ (flagsOk_unknown st)
+  · exact (replaceLow16 _ _ _).1
+  · exact (replaceLow16 _ _ _).2.1
+  · exact (replaceLow16 _ _ _).2.2
+
+omit [Host] in
+/-- A concrete `divb`: AX `0x0107` (263) by 10 is the quotient 26 (`0x1a`) and the remainder 3, written
+as `AH:AL = 0x031a`, the upper bits of RAX kept. -/
+example : let rax := 0x1122334455660107#64
+    let q := (rax.setWidth 16).toNat / 10
+    let rm := (rax.setWidth 16).toNat % 10
+    q < 256 ∧ ((({} : Reg64s).set64 .rax rax).set (.low .rax .W16)
+      (BitVec.ofNat 8 rm ++ BitVec.ofNat 8 q)).get64 .rax = 0x112233445566031a#64 := by
+  decide +kernel
+
 end
 
 end NativeRustcX64.Sym
