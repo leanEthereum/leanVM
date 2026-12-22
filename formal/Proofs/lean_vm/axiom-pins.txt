@@ -28,6 +28,8 @@ LeanVM.Semantics.ValidExecution.stepCount_lt
 LeanVM.Guest.End.encode_decode_length_le
 LeanVM.Guest.Batch.batchingSound_holds_vcv
 LeanVM.Guest.Batch.batch_stream_sound_holds
+LeanVM.Guest.Batch.batch_prove
+LeanVM.Aggregate.verify_root
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound
 LeanVM.Guest.Child.acceptableChildren
