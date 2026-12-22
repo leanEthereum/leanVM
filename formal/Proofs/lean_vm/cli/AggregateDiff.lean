@@ -17,8 +17,7 @@ rejected. For a call that returned a proof, beside the same call's guest-diff ca
 
 * `Aggregate.assemble` (`Spec/Aggregate.lean`) on the inputs gives the Rust's claims, byte for byte,
   the Rust proof's deferred claim, and a witness whose streams (`guestStreams`) are the ones the
-  Rust installed: the node the guest's prover proves (while a case's raw leanPCS statements are
-  pending, `Case.pcsStreamsPending`, but their streams, reported as skipped);
+  Rust installed: the node the guest's prover proves;
 * the claims and the proof read back from their bytes and give the same bytes;
 * `AggregateProof.verify` accepts the Rust's proof of the claims, and rejects it with a byte flipped
   or with other claims (another DA root, and one leanPCS statement fewer);
@@ -174,11 +173,9 @@ def main (args : List String) : IO UInt32 := do
         ok := (← check "the deferred claim is the Rust's"
           (statement.deferredClaim.toWords = rustProof.deferredClaim.toWords)) && ok
         let streams := LeanVM.Guest.guestStreams bytecode iv statement witness
-        match streamDiff (node.compared streams) (node.compared node.streams) with
+        match streamDiff streams node.streams with
         | none => ok := (← check "the witness streams are the Rust's" true) && ok
         | some d => IO.println s!"  the witness streams are the Rust's: FAIL, {d} differs"; ok := false
-        if node.pcsStreamsPending then
-          IO.println "  the raw leanPCS statements' streams: SKIPPED (pending `honestPushes`)"
       ok := (← check "the bytes read back"
         (rustClaims.toBytes == claimBytes && rustProof.toBytes == proofBytes)) && ok
       let (accepted, time) ← timed fun _ ↦ rustProof.verify rustClaims

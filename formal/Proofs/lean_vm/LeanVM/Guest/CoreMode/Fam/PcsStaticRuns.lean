@@ -97,45 +97,45 @@ theorem positionsRuns_set {ws : List E} {pw s j : ℕ} (hpw : pw < capE) (hs : s
 
 /-- **A cell of a callee's run is written after its call** (`WrittenS`), where the run is one of the callee's heap
 signature (`FnReg.semPosts`). -/
-theorem writtenS_run {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+theorem writtenS_run {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
     {args rets : List V} {q : CRun} {y : K} (hmem : Ev.call g args rets ∈ es) (hq : q ∈ (sigOf g).postR)
-    (hset : q.Set (slotW ((args ++ rets).map σ)) y) : WrittenS sigOf H σ ws0 es y :=
-  .inr ⟨.call g args rets, hmem, .inr ⟨q, hq, hset⟩⟩
+    (hset : q.Set (slotW ((args ++ rets).map σ)) y) : WrittenS sigOf H rd σ ws0 es y :=
+  .of_callR hmem hq hset
 
 /-- **A cell of a callee's guaranteed cells is written after its call** (`WrittenS`). -/
-theorem writtenS_cell {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+theorem writtenS_cell {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
     {args rets : List V} {c : CCell} (hmem : Ev.call g args rets ∈ es) (hc : c ∈ (sigOf g).post) :
-    WrittenS sigOf H σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
-  .inr ⟨.call g args rets, hmem, .inl ⟨c, hc, rfl⟩⟩
+    WrittenS sigOf H rd σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
+  .of_callC hmem hc
 
 /-- **The point a callee writes** (`pointPost 2 n`, at the call's words) is written after its call, where the
 callee's heap signature has the run of the `n` cells behind its slot `2` (`squeeze_point_from__L{n}`). -/
-theorem pointPost_written {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+theorem pointPost_written {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
     {args rets : List V} {n : ℕ} (hn : n < 2 ^ 32) (hq : slotRun 2 n ∈ (sigOf g).postR)
-    (he : Ev.call g args rets ∈ es) {rd : Reader} {y : K} (hy : pointPost 2 n rd ((args ++ rets).map σ) y) :
-    WrittenS sigOf H σ ws0 es y := by
+    (he : Ev.call g args rets ∈ es) {y : K} (hy : pointPost 2 n rd ((args ++ rets).map σ) y) :
+    WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨j, hj, rfl⟩ := hy
   exact writtenS_run he hq (slotRun_set (lt_trans hn (by decide)) hj)
 
 /-- **The point a callee writes, from its cells** (`pointPost slot n`, at the call's words) is written after its call,
 where the callee's heap signature has each of the `n` cells behind its slot `slot`: the form of a signature that
 states the cells one by one (`squeeze_point_from__L6`, `__L7`). -/
-theorem pointPost_written_cells {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+theorem pointPost_written_cells {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
     {args rets : List V} {slot n : ℕ} (hc : ∀ j < n, (⟨[(slot, 1)], j⟩ : CCell) ∈ (sigOf g).post)
-    (he : Ev.call g args rets ∈ es) {rd : Reader} {y : K} (hy : pointPost slot n rd ((args ++ rets).map σ) y) :
-    WrittenS sigOf H σ ws0 es y := by
+    (he : Ev.call g args rets ∈ es) {y : K} (hy : pointPost slot n rd ((args ++ rets).map σ) y) :
+    WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨j, hj, rfl⟩ := hy
-  have h := writtenS_cell (sigOf := sigOf) (H := H) (σ := σ) (ws0 := ws0) he (hc j hj)
+  have h := writtenS_cell (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := ws0) he (hc j hj)
   simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one] at h
   rw [B1.limb0_mul_ofK] at h
   exact h
 
 /-- **The positions a callee writes** (`positionsPost pw`, at the call's words) are written after its call, where
 the callee's heap signature has `level_positions`' runs at `pw` positions a squeeze (`positionsRuns pw`). -/
-theorem positionsPost_written {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+theorem positionsPost_written {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
     {args rets : List V} {pw : ℕ} (hpw : pw < 2 ^ 32) (hq : ∀ q ∈ positionsRuns pw, q ∈ (sigOf g).postR)
-    (he : Ev.call g args rets ∈ es) {rd : Reader} {y : K} (hy : positionsPost pw rd ((args ++ rets).map σ) y) :
-    WrittenS sigOf H σ ws0 es y := by
+    (he : Ev.call g args rets ∈ es) {y : K} (hy : positionsPost pw rd ((args ++ rets).map σ) y) :
+    WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨s, hs32, hs, j, hj, rfl⟩ := hy
   obtain ⟨q, hqm, hset⟩ := positionsRuns_set (ws := (args ++ rets).map σ) (lt_trans hpw (by decide)) hs hs32 hj
   exact writtenS_run he (hq q hqm) hset

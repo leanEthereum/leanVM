@@ -203,27 +203,6 @@ def caseR : R Case := do
   expect "end"
   return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, pcs, da, hints⟩, streams⟩
 
-/-! ## The streams of raw leanPCS statements
-
-`honestPushes` pushes the hints of a raw leanPCS statement's openings (`pcsStatementHints`) in the
-order of the guest's `pcs_*` functions, which are not final, so those streams are not compared
-yet. -/
-
-/-- Whether the case's raw leanPCS statements' streams are left uncompared. -/
-def Case.pcsStreamsPending (c : Case) : Bool :=
-  false
-  || !c.witness.pcsStatements.isEmpty  -- remove this line to compare them
-
-/-- The streams only a raw leanPCS statement's verification pops, in `honestPushes` and in the Rust
-(`lean_pcs_hints`). `merkle_slots` is also a child's: the cases with raw statements have no child. -/
-def pcsStreams : List String :=
-  ["pcs_claims", "pcs_n", "pcs_root", "pcs_elem", "pcs_stream", "pcs_rows", "pcs_owners",
-    "pcs_siblings", "pcs_caps", "pcs_cap_active", "merkle_slots"]
-
-/-- The streams of `c` to compare: all, but those of its raw leanPCS statements while pending. -/
-def Case.compared (c : Case) (streams : Streams) : Streams :=
-  if c.pcsStreamsPending then streams.filter (fun (name, _) ↦ name ∉ pcsStreams) else streams
-
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path
   let toks := (((text.split Char.isWhitespace).toList.map (·.toString)).filter (· != "")).toArray

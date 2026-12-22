@@ -295,6 +295,50 @@ theorem partFam_holds (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 
   | subR q' r => exact partLt_holds hκ hrd hw4 hc hcd8 hB hpre hx
   | subP c' cs => exact partLt_holds hκ hrd hw4 hc hcd8 hB hpre hx
 
+/-- **A merge's divisor is nonzero**, at a parting bit `b` neither the lowest nor the top one of its window: `upper`,
+a power of `g`, squared `b + 1` times. -/
+theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
+    (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (pcsPathA c w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}
+    {row : List K} {wins fold : E}
+    (hpre : PathPre w cd rd (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs) j ws folds q row wins
+      fold)
+    (hc3 : 3 ≤ c) (hb0 : ppB (c - 3) ≠ 0) (htop : ppB (c - 3) + 1 ≠ qw) :
+    σ (.n (ppMergeX (c - 3) w + ppB (c - 3))) ≠ 0 := by
+  have h2 : ¬ c < 2 := by omega
+  have h3 : ¬ c = 2 := by omega
+  have hd : c - 3 < qw * w := by
+    rw [qw_eq]
+    omega
+  unfold pcsPathA at hB
+  rw [ite_eq_right h2, ite_eq_right h3] at hB
+  obtain ⟨o, hT⟩ := ppMerge_ties hκ hrd hw4 hd hcd8 hB hpre
+  have hP := (ppMerge_parts hB).2.2.2.2
+  unfold ppPartT at hP
+  rw [ite_eq_right hb0] at hP
+  simp only [blockOkC_append] at hP
+  obtain ⟨⟨⟨hsel, -⟩, -⟩, -⟩ := hP
+  rw [ite_eq_right htop] at hsel
+  simp only [blockOkC_append] at hsel
+  obtain ⟨⟨hsq0, hsq⟩, -⟩ := hsel
+  have q0 : σ (.n (ppMergeX (c - 3) w)) = σ (.n (ppUpper (c - 3))) * σ (.n (ppUpper (c - 3))) :=
+    hsq0.atom (a := .mul (.n (ppMergeX (c - 3) w)) (.n (ppUpper (c - 3))) (.n (ppUpper (c - 3)))) (by simp)
+  have key : ∀ t ≤ ppB (c - 3), σ (.n (ppMergeX (c - 3) w + t)) ≠ 0 := by
+    intro t
+    induction t with
+    | zero =>
+      intro _
+      rw [Nat.add_zero, q0, hT.upper]
+      exact mul_ne_zero (gen_pow_ne_zero _) (gen_pow_ne_zero _)
+    | succ t ih =>
+      intro ht
+      have qs : σ (.n (ppMergeX (c - 3) w + 1 + t)) =
+          σ (.n (ppMergeX (c - 3) w + t)) * σ (.n (ppMergeX (c - 3) w + t)) :=
+        hsq.atom (a := .mul (.n (ppMergeX (c - 3) w + 1 + t)) (.n (ppMergeX (c - 3) w + t))
+          (.n (ppMergeX (c - 3) w + t))) (List.mem_map.mpr ⟨t, List.mem_range.mpr (by omega), rfl⟩)
+      rw [show ppMergeX (c - 3) w + (t + 1) = ppMergeX (c - 3) w + 1 + t by omega, qs]
+      exact mul_ne_zero (ih (by omega)) (ih (by omega))
+  exact key _ (le_refl _)
+
 /-- **`pcs_path`'s family's residual holds** at a valuation at which its block holds, from what the path starts from
 (`PathPre`), on a memory of at most `2^32` words below a cap of depth at most `8`. -/
 theorem pathFam_holds (L : MemoryImage κ) (hrd : rd = L.read) (hκ : κ ≤ 32) {c w cd : ℕ} (hw4 : w ≤ 4)

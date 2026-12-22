@@ -231,8 +231,8 @@ theorem path_split {A : List Stmt} (hF : FlatC A) {r : ℕ} {es : List Ev} {vs :
   obtain ⟨rfl, rfl⟩ := h2
   exact ⟨esA, h1, rfl, rfl⟩
 
-theorem writtenS_mono {sigOf : FnId → HSig} {H : HCert} {ws : List E} {es es' : List Ev} {y : K}
-    (hs : ∀ e ∈ es, e ∈ es') (h : WrittenS sigOf H σ ws es y) : WrittenS sigOf H σ ws es' y :=
+theorem writtenS_mono {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws : List E} {es es' : List Ev} {y : K}
+    (hs : ∀ e ∈ es, e ∈ es') (h : WrittenS sigOf H rd σ ws es y) : WrittenS sigOf H rd σ ws es' y :=
   h.imp id fun ⟨e, he, hw⟩ ↦ ⟨e, hs e he, hw⟩
 
 theorem semW_mono {Cf : CFun} {rd : Reader} {es es' : List Ev} {y : K} (hs : ∀ e ∈ es, e ∈ es')
@@ -252,7 +252,7 @@ theorem run_cells {Cf : CFun} {rd : Reader} {A : List Stmt} {es : List Ev} (hA :
     (hv : l / qw = v) (hlev : l % qw < levels) {y : K}
     (hy : y = (σ rec).limb 0 * addressOfIndex (l / qw) ∨ ∃ (run : E) (j : ℕ),
       LoadHolds rd (σ rec) (l / qw) run ∧ j < 3 ∧ y = run.limb 0 * addressOfIndex (sibAt l + j)) :
-    WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
+    WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
   subst hv
   rcases hy with rfl | ⟨run, j, hrun, hj, rfl⟩
   · exact .inl (.inr ⟨.atom (.load (.n runV) rec (l / qw)), atom_mem_walk hA hs, rfl⟩)
@@ -274,7 +274,7 @@ theorem reach_ret {Cf : CFun} {rd : Reader} {c w : ℕ} (hw4 : w ≤ 4)
     (hsw : ∀ g ∈ shakeWindowNames, Cf.sm g = some (shakeSem qw)) {es : List Ev}
     (hA : walk σ (ppReachT c w) = .fall es) (hB : BlockOkC C rd σ (ppReachT c w)) {y : K}
     (hy : RecCells w rd (σ ppRec) y) :
-    WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
+    WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
   obtain ⟨rest, l, hrest, hl, hy⟩ := hy
   have r0 : σ (.n (ppReachE c w + 8)) = word 1 0 :=
     hB.atom (a := .const (.n (ppReachE c w + 8)) (word 1 0)) (mem_reach_restC c w)
@@ -308,7 +308,7 @@ theorem merge_ret {Cf : CFun} {rd : Reader} {d w : ℕ} (hw4 : w ≤ 4) (hd : d 
       partLevels a = ppB d)
     {es : List Ev} (hA : walk σ (ppMergeT d w) = .fall es) (hB : BlockOkC C rd σ (ppMergeT d w)) {y : K}
     (hy : RecCells w rd (σ ppRec) y) :
-    WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
+    WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y := by
   obtain ⟨hlev, -, hbq, -⟩ := tieLevel' hd
   have h24 : qw * w ≤ 24 := by rw [qw_eq]; omega
   obtain ⟨rest, l, hrest, hl, hy⟩ := hy
@@ -480,7 +480,7 @@ theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : F
     (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     (hret : ∀ es, walk σ A = .fall es → BlockOkC (fun _ _ _ ↦ True) rd σ A → ∀ y,
-      RecCells w rd (σ ppRec) y → WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y)
+      RecCells w rd (σ ppRec) y → WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y)
     (hxp : BlockOkC (fun _ _ _ ↦ True) rd σ A → ∀ q ∈ Cf.xpre, ∀ y,
       q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y → ChainCells w rd (σ ppLinks) (σ ppXi) y) :
     SemF Cf rd σ := by

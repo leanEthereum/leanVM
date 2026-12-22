@@ -806,7 +806,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         have hfa' : (Cf.semV.fn.loop || !CoreMode.faTail Cf.semV || CoreMode.faNeed Cf.semV) = true := hfa
         have hreq' : ∀ q ∈ CoreMode.FnReg.semReqOf Cf.fn.id, q ∈ Cf.semV.H.sig.preR := hreq
         have hposts' : ∀ p ∈ CoreMode.FnReg.semPostOf Cf.fn.id,
-            (∀ c ∈ p.2.1, c ∈ (Cf.semV.sigOf p.1).post) ∧ ∀ q ∈ p.2.2, q ∈ (Cf.semV.sigOf p.1).postR := hposts
+            (∀ c ∈ p.2.1, c ∈ (Cf.semV.sigOf p.1).post) ∧ (∀ q ∈ p.2.2.1, q ∈ (Cf.semV.sigOf p.1).postR) ∧
+              (∀ c ∈ p.2.2.2.1, c ∈ (Cf.semV.sigOf p.1).postP) ∧
+              ∀ q ∈ p.2.2.2.2, q ∈ (Cf.semV.sigOf p.1).postPR := hposts
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf.semV
           (by rw [Program.id_of_find? hfind]; exact hfind) hsm0

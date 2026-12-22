@@ -89,12 +89,13 @@ HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): its sto
 HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): a squeeze row's sponge cells"
               for k in fnrules.shapes('level_positions')})
 # (the records carrying a sponge pointer, the sponge's cells `8` on: the GKR layers', the Keccak layers' rounds',
-# `verify_keccak`'s rounds', `aggregate_claims`' pending records, leanPCS's fold rounds' chain, and the functions passing
-# them on)
+# `verify_keccak`'s rounds', `aggregate_claims`' pending records, leanPCS's fold rounds' chain and its levels' chain, and
+# the functions passing them on)
 HEAPC.update({k + s: "a pointer run's needed offsets not from `0` (`rngOf`): a record's sponge cells"
               for f, ss in (('gkr_layer', ('', '_loop0')), ('gkr_layers', ('', '_loop0')), ('gkr_last_layers', ('',)),
                             ('keccak_layer', ('', '_loop0', '_loop1')), ('verify_keccak', ('_loop0',)),
-                            ('aggregate_claims', ('', '_loop0')), ('pcs_fold_rounds', ('', '_loop0')))
+                            ('aggregate_claims', ('', '_loop0')), ('pcs_fold_rounds', ('', '_loop0')),
+                            ('pcs_open', ('_loop0',)))
               for k in fnrules.names(f) for s in ss})
 # (leanPCS's paths: a path record's cells are needed from a later offset, and a merged path dispatches on its part)
 HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`), and a dispatch that is no match of calls"

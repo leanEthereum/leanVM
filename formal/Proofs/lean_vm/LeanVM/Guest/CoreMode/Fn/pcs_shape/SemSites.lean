@@ -68,13 +68,13 @@ theorem semF_sites {Cf : CFun} {rd : Reader} {σ : Val} {known : List (FnId × �
     (hcall : ∀ g, g ≠ Cf.fn.id → ∀ pre args rets es vs S,
       walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs → Cf.sm g = some S →
       ∀ y, S.pre rd (args.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y)
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y)
     (htail : ∀ pre args es vs S, walk σ Cf.fn.body = .ret (pre ++ Ev.call Cf.fn.id args [] :: es) vs →
       Cf.sm Cf.fn.id = some S → ∀ y, S.pre rd (args.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y ∨ FaS σ pre y)
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y ∨ FaS σ pre y)
     (hret : ∀ es vs S, walk σ Cf.fn.body = .ret es vs → Cf.sm Cf.fn.id = some S → ∀ y,
       S.post rd (Cf.fn.params.map σ ++ vs.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
           (faNeed Cf = true ∧ FAW σ Cf.H.fas es y))
     (hxpre : ∀ q ∈ Cf.xpre, ∀ y, q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y → SemW Cf rd σ [] y)
     (hxpost : Cf.xpost = []) : SemF Cf rd σ where

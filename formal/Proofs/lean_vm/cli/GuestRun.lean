@@ -30,10 +30,6 @@ witness generation and prover (`Spec/Guest/Prover.lean`) on the guest program,
   its `prove` compiled as `leanvm-prove` runs it) and verifies the proof with the deployed verifier
   (`Verifier.verify`) on the guest's bytecode and the statement's digest.
 
-While a case's raw leanPCS statements are pending (`Case.pcsStreamsPending`), the honest streams
-do not run the guest: the case is reported as skipped after its IV check (`leanvm-execute` runs the
-executor on the Rust's streams).
-
 It prints each stage's time and exits with `1` if a stage fails or differs. The guest's bytecode
 words, IV and decoded instructions are computed once (`guestExecutionWith`, equal to
 `guestExecution` by `guestExecution_eq`), and a case's proof is made from the execution already
@@ -114,10 +110,6 @@ def main (args : List String) : IO UInt32 := do
     if c.iv != iv then
       IO.println s!"{c.name}: FAIL: the IV is not deployedIv guestProgram"
       ok := false
-      continue
-    if c.pcsStreamsPending then
-      IO.println s!"{c.name}: SKIPPED, the guest on the honest streams (raw leanPCS statements, \
-        pending `honestPushes`)"
       continue
     let digest := statementDigest c.iv c.statement
     let (r, time) ← timed fun _ => guestExecutionWith bytecode iv ops guestProgram c.statement c.witness

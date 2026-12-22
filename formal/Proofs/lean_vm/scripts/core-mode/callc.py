@@ -57,11 +57,14 @@ def shape_ok(k):
 
 
 def candidates():
-    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch)."""
+    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch), or with runs exempt at
+    entry (`sem.xpre`): a heap signature's run may be one of `CFun.xpre` only in the check with calls (`CoreMode.sigOk`),
+    so a body without a call that has such runs is checked as one with calls."""
+    import sem
     out = []
     for k, (params, body) in sorted(CORE.items()):
         acc = kinds(body, collections.Counter())
-        if (acc['call'] or acc['callIf'] or acc['dispatch']) and shape_ok(k):
+        if shape_ok(k) and (acc['call'] or acc['callIf'] or acc['dispatch'] or sem.xpre(k)[1]):
             out.append(k)
     return out
 

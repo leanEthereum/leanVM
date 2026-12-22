@@ -101,7 +101,7 @@ theorem row_semF {e : FnId × SemC} (he : e ∈ sems) {Cf : CFun} (hfind : coreP
     (hsm : Cf.sm = FnReg.semOf) (hsites : sitesXB (semSiteB rowKnown) Cf.fn.body = true)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = []) {rd : Reader} {σ : Val}
     (hret : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ y, e.2.post rd (Cf.fn.params.map σ ++ vs.map σ) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
         (faNeed Cf = true ∧ FAW σ Cf.H.fas es y)) : SemF Cf rd σ := by
   have hown : ∀ S, Cf.sm Cf.fn.id = some S → e.2 = S := fun S hS ↦ by
     rw [hsm, Program.id_of_find? hfind] at hS
