@@ -11,6 +11,17 @@ CONTRACTS = {
         '[0, 1, 2, 3, 4, 5], (some 6), [], [⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 4), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 64), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 2), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 8), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 16), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 32), 1, 0⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.num 128), 1, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 0, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 1, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 2, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 3, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩, ⟨⟨0, 4, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 5, 0⟩], [], [], [], [], [], []',
 }
 
+
+def arg_bound_mono(k, x):
+    """Its top-level range check's bound of `x`: of the hinted `last`, whose exponent plus one bounds the strands
+    `pcs_statement` reads."""
+    import callcres
+    import fnrules
+    if fnrules.I.callee(k) != 'verify_lean_pcs_statement':
+        return None
+    return callcres.rc_bound_top(fnrules.I.CORE[k][1], x)
+
+
 # ---- its counts (`scripts/count`, `Budget/PcsShape.lean`)
 
 # The functions of a raw statement's check that no static certificate bounds as tightly as their trees do: their loops
