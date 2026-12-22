@@ -19,8 +19,6 @@ along the fragment and what the start set up (`RunB`: `RtK`, the start's live bl
 `tls_index`'s bytes kept, so that the pool is ready, `poolReady_at`) and the buffer (ghost 22): `malloc`'s result
 (`PM`), then `8` when `n = 0` or a block of `8 n` bytes handed out along the fragment (`PZ`); at `cT` ghost 23 is the
 thread's block of thread-local storage `tb` (`PT`).
-
-The steps take `LabHyp` (the vtables mapped) as a hypothesis, until `BuildPre` states it.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -167,7 +165,6 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
 theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hx : LabHyp m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c0 (P0 m0)
       (startG (tb + dtpoff) m0) st) :
@@ -233,7 +230,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨σ', hpost, hres⟩, hdf2⟩ := hq
-    refine ⟨call_effB h hSr hx hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨rfl, rfl, rfl⟩ hr hi) hm hrsp
+    refine ⟨call_effB h hSr hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨rfl, rfl, rfl⟩ hr hi) hm hrsp
         (fun _ h => .inl h) (fun _ h => h.elim) hpost,
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cM] at hq,
       aligned_at (B := cM) (g' := gC σ0 [(.rax, 22)] [] _ st2.data) h hA rfl rfl rfl _, fun a ha => .inl ?_, ⟨hdf2, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σ',
@@ -259,7 +256,6 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
 theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hx : LabHyp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cM
       (PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st) :
@@ -302,7 +298,6 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
 `IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndex = tlsIndex`, whose module offset at `tlsIndex + 8` is `0`), so it
 returns the thread's block `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`addrOf inTaskDtpoff = dtpoff`) above it. -/
 theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hx : LabHyp m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hti : addrOf inTaskTlsIndex = tlsIndex) (hdt : addrOf inTaskDtpoff = dtpoff)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -352,7 +347,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax]
     exact BitVec.add_zero _
   have hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q := hrt.2.2.2.1
-  refine ⟨call_effB h hSr hx hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ hr hi) hm
+  refine ⟨call_effB h hSr hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ hr hi) hm
       hrsp hσ (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => ?_,
     aligned_at (B := cT) (g' := gC [] [(.rax, 23)] [] _ st2.data) h hA rfl rfl (hgC 17 (by decide)) _,

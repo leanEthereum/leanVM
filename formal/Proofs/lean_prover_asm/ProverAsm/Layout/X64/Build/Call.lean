@@ -43,11 +43,10 @@ theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
 theorem b_callee (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hx : LabHyp m0)
     {σ : RtState} (hσ : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
     ¬ σ.own p ∧ ¬ scratch d Sr p := by
-  obtain ⟨hno, hsome, hbel⟩ := b_off h (by omega) hx hp
+  obtain ⟨hno, hsome, hbel⟩ := b_off h (by omega) hp
   refine ⟨fun ho => ?_, fun hs => hbel (Fragment.callee_scratch h.rtPre.1 hSr hd hs).1⟩
   rcases hσ p ho with h' | h'
   · exact hno h'
@@ -100,7 +99,6 @@ of the cut's regions one of the start's, the runtime at `σ` owning only what th
 data memory then, its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer
 memory. -/
 theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hx : LabHyp m0)
     (hA : At2 k m0 8 (OutB S σ0 pool wp T sc (tb + dtpoff) m0) H A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i))
@@ -112,11 +110,11 @@ theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
       (fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 := by
   have hS8 : 8 ≤ S := by omega
   exact CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
-    (fun q hq => (hσ q hq).imp_left (outB_own h hS8 hx))
-    (fun q hq => .inl (outB_below h hS8 hx (Fragment.callee_scratch h.rtPre.1 hSr hrsp hq).1)) hG
+    (fun q hq => (hσ q hq).imp_left (outB_own h hS8))
+    (fun q hq => .inl (outB_below h hS8 (Fragment.callee_scratch h.rtPre.1 hSr hrsp hq).1)) hG
     (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
     fun r b n hr i hi => by
-      have hk := b_callee h hSr hx hσ hrsp (hreg r b n hr i hi)
+      have hk := b_callee h hSr hσ hrsp (hreg r b n hr i hi)
       exact fun hh => hh.elim hk.1 hk.2
 
 omit [Host] in
