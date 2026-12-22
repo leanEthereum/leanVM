@@ -719,6 +719,9 @@ def fnParts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) (split : Boo
     size := size + (e - s)
   return (blocks, parts)
 
+/-- Most entries of one definition of a jump table (`jumpTargetsSrc`). -/
+def jumpChunk : Nat := 256
+
 /-- The definition `jumpTargets`: each direct jump of `f` (`Arch.jumpTarget`) with the index of the first
 `.label` directive of its target, the table the symbolic executor's walk takes as a hint and checks
 (`run code jumpTargets ...`). Written out so that the kernel need not compute it: computing it searches
@@ -733,12 +736,21 @@ def jumpTargetsSrc (arch : Arch I C) (f : Fn I C) : String := Id.run do
     if let .instr ins := f.prog[i] then
       if let some j := (arch.jumpTarget ins).bind (first[·]?) then
         entries := entries.push s!"({i}, {j})"
-  let rows := (List.range ((entries.size + 7) / 8)).map fun r =>
-    ", ".intercalate (entries.extract (8 * r) (8 * r + 8)).toList
-  let lit := if entries.isEmpty then "[]" else "[\n  " ++ ",\n  ".intercalate rows ++ "]"
-  return "/-- The jump table of `code`, written out: each direct jump's index with the index of its target's \
-    first label. A walk takes it as a hint and checks each target. -/\n" ++
-    s!"def jumpTargets : List (Nat × Nat) := {lit}\n\n"
+  let lit (es : Array String) : String :=
+    let rows := (List.range ((es.size + 7) / 8)).map fun r => ", ".intercalate (es.extract (8 * r) (8 * r + 8)).toList
+    if es.isEmpty then "[]" else "[\n  " ++ ",\n  ".intercalate rows ++ "]"
+  let doc := "/-- The jump table of `code`, written out: each direct jump's index with the index of its target's \
+    first label. A walk takes it as a hint and checks each target. -/\n"
+  if entries.size ≤ jumpChunk then
+    return doc ++ s!"def jumpTargets : List (Nat × Nat) := {lit entries}\n\n"
+  -- One definition of many literals exceeds the compiler's recursion depth: a long table is the
+  -- flattening of the definitions `jumpTargets<c>` of `jumpChunk` entries each, as `rodata`'s.
+  let n := (entries.size + jumpChunk - 1) / jumpChunk
+  let parts := (List.range n).map fun c =>
+    s!"/-- Entries {c * jumpChunk} to {min entries.size ((c + 1) * jumpChunk) - 1} of `jumpTargets`. -/\n" ++
+    s!"def jumpTargets{c} : List (Nat × Nat) := {lit (entries.extract (c * jumpChunk) ((c + 1) * jumpChunk))}\n\n"
+  return String.join parts ++ doc ++
+    s!"def jumpTargets : List (Nat × Nat) := List.flatten [{", ".intercalate ((List.range n).map (s!"jumpTargets{·}"))}]\n\n"
 
 /-- The modules of a function in `dir` (`Common`, `Xmss`, ...): its blocks and `code`, with the
 offset lemmas `b<k>_in_code`, and with `jumps` its jump table (`jumpTargetsSrc`). Returns the files and the
