@@ -6,7 +6,8 @@
 #
 # - x64, arm: every declaration of the trees `NativeProver`, `NativeRustcProver{X64,Arm}`, `ProverAsm.Transcript` and
 #   `ProverAsm.Witness`, and of `Bridge`'s `Bridge.NativeRustcProver{X64,Arm}` and `Bridge.ProverAsm`, the root theorems
-#   and the witnesses among them. Kraken's x86-64 and AArch64 modules cannot be loaded together: a run each.
+#   and the witnesses among them. Kraken's x86-64 and AArch64 modules cannot be loaded together: a run each. The
+#   runtime's contracts (`Bridge.ProverAsm.Statement.Runtime`) are x86-64 only, in the x64 run.
 # - models: every declaration of the models (`ProverAsm.Model.*`), of the runtime's lemmas (`ProverAsm.Runtime.*`) and
 #   `heavy_decide`'s test.
 # - ProverAsmModel<X>: every declaration of `ProverAsm.Model.<X>`, the libraries that a pull request's narrowed job
@@ -35,9 +36,9 @@ status=0 libraries=() roots=()
 for run in "$@"; do
   case $run in
     x64|arm)
-      if [ "$run" = x64 ]; then arch=X64 other=Arm; else arch=Arm other=X64; fi
+      if [ "$run" = x64 ]; then arch=X64 other=Arm; else arch=Arm other='X64\|Statement\.Runtime'; fi
       footprint Proofs/lean_prover_asm \
-        "$(modules_in Proofs/lean_prover_asm "$other" NativeProver "NativeRustcProver$arch" ProverAsm) $(modules_in . "$other" "Bridge/NativeRustcProver$arch" Bridge/ProverAsm)" \
+        "$(modules_in Proofs/lean_prover_asm "$other" NativeProver "NativeRustcProver$arch" ProverAsm/Transcript ProverAsm/Witness) $(modules_in . "$other" "Bridge/NativeRustcProver$arch" Bridge/ProverAsm)" \
         'NativeProver.*' "NativeRustcProver$arch.*" 'ProverAsm.Transcript.*' 'ProverAsm.Witness.*' \
         "Bridge.NativeRustcProver$arch.*" 'Bridge.ProverAsm.*' || status=1
       ;;
