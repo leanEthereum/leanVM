@@ -40,7 +40,8 @@ The generic part says what such a dispatch does, as the pool's contract sees it:
 `run_site` and `fromCommitted_site` instantiate it with the trampolines, their vtables (objects
 of the pinned assembly) and the byte ranges of the model's footprints (`ProverAsm.Model.KeccakGkr.
 Witness`'s `colFoot` and `extFoot`): `strideRanges`, with different blocks' ranges disjoint
-(`strideRanges_disjoint`).
+(`strideRanges_disjoint`). `ProverAsm.Runtime.Sites.BlocksLink` reads the buffers back as the
+model's words.
 -/
 
 namespace ProverAsm.Runtime
@@ -722,30 +723,6 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
   · exact hR
   · exact hcell
   · exact Nat.le_refl _
-
-/-! ## The link to the model (planned: `Sites/BlocksLink.lean`)
-
-Stated here, proved once the Runtime libraries and `ProverAsm.Model.KeccakGkr.Witness` share one
-Kraken pin:
-
-```
--- The column's bytes after `run`'s dispatch are the model's: with `decode` reading the inputs'
--- lanes (`inp + 8·(25k + l)`) and the padding lanes, and `val x p` byte `(p - col) % 8` of word
--- `(p - col) / 8` of `colVal shape x.inputs written x.pad` (`extVal written (blockInputs x.inputs)`
--- on the extent), `BufsPost` gives, for every word `i < slots·n` of the column whose bytes are
--- outside the scratch stack, the counter and `H`:
-theorem run_site_model … (h : BufsPost (runBufs col shape.slots shape.nBlocks extent) decode val S H m m')
-    (hi : i < shape.slots * shape.n) (hf : …) :
-    WordAt m'.dmem (col + BitVec.ofNat 64 (8 * i)) 8
-      ((run shape x.inputs committed len extentM x.pad).1 i).toNat
--- by `runLoop_mwrites` (the model's loop writes `colVal` on the column's states) and `run_perm`
--- (any order of the model's tasks is the loop in order); likewise
-theorem fromCommitted_site_model … :
-    WordAt m'.dmem (ext + BitVec.ofNat 64 (8 * ((r * written + g) * 12800 + k))) 8
-      ((fromCommitted shape written x fresh).layer r g k).toNat
--- by `fromCommittedChunk_mwrites` and `fromCommitted_perm`.
-```
--/
 
 end
 

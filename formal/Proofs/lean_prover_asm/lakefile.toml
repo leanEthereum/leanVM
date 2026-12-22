@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverAsmWitnessX64",
 ]
 
 [leanOptions]
@@ -253,7 +254,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtim
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
-  "ProverAsm.Runtime.BlocksSite",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.Sites.BlocksLink",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
@@ -451,3 +452,11 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
+# executor's values for the witness's bit transposes, and the proofs of its `block` closures and
+# dispatch trampolines.
+[[lean_lib]]
+name = "ProverAsmWitnessX64"
+roots = []
+globs = ["ProverAsm.Witness.X64.+"]
