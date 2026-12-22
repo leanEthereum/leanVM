@@ -154,6 +154,8 @@ structure PK (c : Call) (bl : List Region) (g : Nat → BitVec 64) (d : MachineD
   cap : (segment c).length ≤ (g 35).toNat ∧ (g 35).toNat < 2 ^ 63
   /-- The run's blocks are apart. -/
   disj : bl.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
+  /-- No challenge, no buffer: the capacity `0`. -/
+  segCap0 : segN c = 0 → g 35 = 0
 
 /-- **After `sample_vec`** (`c64`): `PK` with the segment's block. -/
 abbrev P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop := PK c (segBl c g) g d
@@ -329,7 +331,7 @@ theorem seg_call (he : Entry c)
         (fun b hb ↦ .inl ?_) (fun b hb ↦ ?_) hps2⟩, ?_, e37, ?_, by
           unfold segBl; split
           · exact List.Pairwise.nil
-          · exact List.pairwise_singleton _ _⟩
+          · exact List.pairwise_singleton _ _, fun h0 ↦ ?_⟩
     · rcases hp with hp | hp | hp
       · exact .inl (he.scratch_call hr1 hp)
       · rw [hdi1] at hp
@@ -338,7 +340,7 @@ theorem seg_call (he : Entry c)
         exact .inl (he.frame_stack (by omega))
       · rw [hsi1] at hp
         exact .inr hp
-    · rcases hlive with ⟨-, h⟩ | ⟨-, h, -⟩ <;> rw [h]
+    · rcases hlive with ⟨-, -, h⟩ | ⟨-, h, -⟩ <;> rw [h]
       · exact hb
       · exact List.mem_cons_of_mem _ hb
     · unfold segBl at hb
@@ -357,6 +359,9 @@ theorem seg_call (he : Entry c)
       exact hsl
     · rw [e35, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapLt]
       exact ⟨hle, hcap63⟩
+    · rcases hlive with ⟨-, hc0, -⟩ | ⟨hpos, -⟩
+      · rw [e35, hc0]; rfl
+      · exact absurd h0 (Nat.pos_iff_ne_zero.mp hpos)
 
 omit [Host] in
 theorem segN_24 (h : c.w.shape.depth = 24) : segN c = 0 := by

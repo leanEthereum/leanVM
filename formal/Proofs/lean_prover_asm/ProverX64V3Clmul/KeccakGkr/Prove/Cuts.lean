@@ -288,10 +288,10 @@ def muCut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat
   let c := base i regs words ret
   { c with rs := rs0 ++ [(47, 384)], born := [8], dirty := c.dirty ++ [(8, 0, 384)] }
 
-/-- **After the `mu` table's `malloc`** (directive `199`): RAX the table (ghost `47`), RBX
-`output.instance`'s pointer. -/
+/-- **After the `mu` table's `malloc`** (directive `199`): RAX the table (ghost `47`, null on a
+failure, so not yet a region), RBX `output.instance`'s pointer. -/
 def c199 : Cut2 :=
-  muCut 199 [(.rax, .ptr 8 0), (.rbx, .var 41), (.rbp, .ptr 4 0), (.r12, .var 38)] fcWords 207
+  base 199 [(.rax, .var 47), (.rbx, .var 41), (.rbp, .ptr 4 0), (.r12, .var 38)] fcWords 207
 
 /-- **After `fill_eq_doubling`** (directive `207`): R15 the table. -/
 def c207 : Cut2 := muCut 207 [(.rbp, .ptr 4 0), (.r15, .ptr 8 0)] fcWords 218
@@ -338,7 +338,7 @@ def c252 : Cut2 :=
   base 252 [(.rax, .lit 24), (.rdx, .lit 0), (.r9, .var 30), (.rbp, .var 55), (.r13, .var 31)]
     bwWords
 
-/-- After it: RAX the quotient (ghost `56`). -/
+/-- After it: RAX the quotient (ghost `56`), RDX the remainder (`63`, zero). -/
 def c253 : Cut2 :=
   base 253 [(.rax, .var 56), (.r9, .var 30), (.rbp, .var 55), (.r13, .var 31)] bwWords 267
 
@@ -397,6 +397,19 @@ def σ156 : List (Nat × Sym) := [(44, .load 4 40 8), (45, .load 4 32 8)]
 
 /-- `mu[0]`. -/
 def σ218 : List (Nat × Sym) := [(48, .load 8 16 8), (49, .load 8 0 8), (50, .load 8 8 8)]
+
+/-- The edge to the third division: RAX as the walk leaves it, the quotient's ghost. -/
+def σ181 (rax : Sym) : List (Nat × Sym) := [(59, rax), (46, quotS (.var 30))]
+
+/-- The edge to the fourth division: the output's `block_weights`, the quotient and the remainder's
+ghosts. -/
+def σ252 : List (Nat × Sym) :=
+  [(54, .load 4 56 8), (55, .load 4 64 8), (56, quotS (.var 30)), (63, .lit 0)]
+
+/-- The state after the fourth division (`divl %r9d`): RAX and RDX the quotient's and the
+remainder's ghosts, the flags unknown. -/
+def afterDivl (S : SState) : SState :=
+  ((S.setReg .rax (some (.var 56))).setReg .rdx (some (.var 63))).setFlags unknownFlags
 
 /-- `eq`'s `Vec`, written by `eq_table`. -/
 def eqRes : List (Nat × Nat × Nat) := [(0, 512, 51), (0, 520, 52), (0, 528, 53)]

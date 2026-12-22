@@ -84,11 +84,13 @@ theorem e163_cov : (c156.dirty ++ lim0 ++ [cstk]).all
   heavy_decide
 theorem e170b : edgeOkF 18 [] c163 c170 8 w163.S0 lim0 = true := by heavy_decide
 theorem e170b_cov : (c163.dirty ++ lim0).all (covered [] [] c163 c170) = true := by heavy_decide
-theorem e181 : edgeOkF 18 [(59, regOf w170.S0 .rax)] c170 c181 8 w170.S0 lim0 = true := by
+theorem e181 : edgeOkF 18 (σ181 (regOf w170.S0 .rax)) c170 c181 8 w170.S0 lim0 = true := by
   heavy_decide
 theorem e181_cov :
-    (c170.dirty ++ lim0).all (covered [(59, regOf w170.S0 .rax)] [] c170 c181) = true := by
+    (c170.dirty ++ lim0).all (covered (σ181 (regOf w170.S0 .rax)) [] c170 c181) = true := by
   heavy_decide
+theorem e182 : edgeOkF 18 [] c181 c182 8 (afterDivb c181.S 46) [] = true := by heavy_decide
+theorem e182_cov : (c181.dirty ++ []).all (covered [] [] c181 c182) = true := by heavy_decide
 theorem e199a : callOk2 [] [(.rax, 47)] [] c170 c199 8 w170.S3 lim0 [cstk] [] = true := by
   heavy_decide
 theorem e199a_cov :

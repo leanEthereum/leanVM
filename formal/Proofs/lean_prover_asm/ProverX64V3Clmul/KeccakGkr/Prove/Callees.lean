@@ -56,7 +56,7 @@ transcript's sponge `(Commit.X64.sampledN sp n).2`, its proof, openings and heap
 changed only in `out`, the transcript's 288 bytes, the runtime's memory, the stack and where it was
 unmapped (`RtPost`'s `G` names the two objects it writes); the runtime owning only what it owned or
 what was unmapped, as it frees nothing; the live blocks the same, and for `n > 0` the vector's new
-block among them. -/
+block among them; for `n = 0` its capacity `0` (an empty `Vec` allocates nothing). -/
 def SampleVecPost (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat
@@ -66,7 +66,7 @@ def SampleVecPost (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : Li
     VecEAt (fun _ ↦ True) m'.dmem (reg m .rdi) (Commit.X64.sampledN sp n).1 ∧
     ∃ cap ptr : Nat, ProverAsm.Runtime.WordAt m'.dmem (reg m .rdi) 8 cap ∧
       ProverAsm.Runtime.WordAt m'.dmem (reg m .rdi + 8#64) 8 ptr ∧
-      ((n = 0 ∧ σ'.live = σ.live) ∨ (0 < n ∧ σ'.live = (BitVec.ofNat 64 ptr, 24 * cap) :: σ.live ∧
+      ((n = 0 ∧ cap = 0 ∧ σ'.live = σ.live) ∨ (0 < n ∧ σ'.live = (BitVec.ofNat 64 ptr, 24 * cap) :: σ.live ∧
         ∀ q, InRange (BitVec.ofNat 64 ptr) (24 * cap) q → σ.own q ∨ (m.dmem.get? q).isNone))
 
 end

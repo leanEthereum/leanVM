@@ -238,7 +238,7 @@ theorem PK.call (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d' 
     (fun p hp ↦ (hG' p hp).2.2) hpl
   refine ⟨hdf, h.g30, h.g31, ⟨lines, σ2, hr.call he hf hW' (fun p hp ↦ ⟨(hG' p hp).1,
       (hG' p hp).2.1⟩) hlive hbl' hps⟩,
-    sliceE_agree h.seg fun i hi ↦ hf.2.2.2.1 _ fun hx ↦ ?_, h.len, h.cap, hdisj⟩
+    sliceE_agree h.seg fun i hi ↦ hf.2.2.2.1 _ fun hx ↦ ?_, h.len, h.cap, hdisj, h.segCap0⟩
   obtain ⟨b, hb, hin⟩ := seg_bytes h hi
   obtain ⟨hno, hmap⟩ := hr.block_off (hsg b hb) hin
   rcases hx with hx | hx | hx | hx
@@ -252,7 +252,7 @@ theorem PK.congr {bl : List Region} {g g' : Nat → BitVec 64} {d : MachineData}
     (h30 : g' 30 = g 30) (h31 : g' 31 = g 31) (h35 : g' 35 = g 35) (h36 : g' 36 = g 36)
     (h37 : g' 37 = g 37) : PK c bl g' d :=
   ⟨h.df, h30.trans h.g30, h31.trans h.g31, h.run, by rw [h36]; exact h.seg, h37.trans h.len,
-    by rw [h35]; exact h.cap, h.disj⟩
+    by rw [h35]; exact h.cap, h.disj, by rw [h35]; exact h.segCap0⟩
 
 /-- A number in read bytes at the entry is there along the run. -/
 theorem natAt_rd (he : Entry c) {lines : Nat → BitVec 64 × Nat}
@@ -293,7 +293,7 @@ theorem PK.writeB (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d
     PK c bl g d' := by
   obtain ⟨lines, σc, hr⟩ := h.run
   refine ⟨hdf.trans h.df, h.g30, h.g31, ⟨lines, σc, hr.write he hk hs hW⟩,
-    sliceE_agree h.seg fun i hi ↦ hs _ fun hw ↦ ?_, h.len, h.cap, h.disj⟩
+    sliceE_agree h.seg fun i hi ↦ hs _ fun hw ↦ ?_, h.len, h.cap, h.disj, h.segCap0⟩
   obtain ⟨b, hb, hin⟩ := seg_bytes h hi
   exact hseg _ hw b hb hin
 
