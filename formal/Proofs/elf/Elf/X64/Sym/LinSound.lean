@@ -197,6 +197,44 @@ theorem mul_two_pow (x : BitVec 64) (k : Nat) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_twoPow, BitVec.toNat_ofNat]
 
+/-- `shrd lo, hi, s`: the low 64 bits of `hi : lo` shifted right by `0 < s < 64`. -/
+theorem shrd_eq (lo hi z : BitVec 64) {s : Nat} (hc : shiftCount .W64 z = s) (h0 : 0 < s)
+    (hs : s < 64) : TernOp.apply .shrd .W64 lo hi z = lo >>> s ||| hi <<< (64 - s) := by
+  simp only [TernOp.apply, hc, low_W64, ext_W64, show (s == 0) = false by simp; omega,
+    Bool.false_eq_true, ↓reduceIte]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
+  simp only [Width.bits, BitVec.take, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',
+    BitVec.getLsbD_ushiftRight, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, hi', decide_true,
+    Bool.true_and, Nat.zero_add]
+  rw [show hi.append lo = hi ++ lo from rfl, BitVec.getLsbD_append]
+  by_cases h1 : s + i < 64
+  · simp only [h1, ↓reduceIte]
+    simp [show i < 64 - s by omega]
+  · simp only [h1, ↓reduceIte]
+    rw [BitVec.getLsbD_of_ge lo (s + i) (by omega), Bool.false_or,
+      show s + i - 64 = i - (64 - s) by omega]
+    simp [show ¬ i < 64 - s by omega]
+
+/-- `shld hi, lo, s`: the high 64 bits of `hi : lo` shifted left by `0 < s < 64`. -/
+theorem shld_eq (hi lo z : BitVec 64) {s : Nat} (hc : shiftCount .W64 z = s) (h0 : 0 < s)
+    (hs : s < 64) : TernOp.apply .shld .W64 hi lo z = hi <<< s ||| lo >>> (64 - s) := by
+  simp only [TernOp.apply, hc, low_W64, ext_W64, show (s == 0) = false by simp; omega,
+    Bool.false_eq_true, ↓reduceIte]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi'
+  simp only [Width.bits, BitVec.drop, BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb',
+    BitVec.getLsbD_shiftLeft, BitVec.getLsbD_or, BitVec.getLsbD_ushiftRight, hi', decide_true,
+    Bool.true_and]
+  rw [show hi.append lo = hi ++ lo from rfl, BitVec.getLsbD_append]
+  have hi64 : i < 64 := hi'
+  by_cases h : i < s
+  · rw [show 64 + i - s = 64 - s + i by omega]
+    simp [h, show 64 - s + i < 64 by omega, show 64 + i < 128 by omega, show ¬ 64 + i < s by omega]
+  · rw [BitVec.getLsbD_of_ge lo (64 - s + i) (by omega)]
+    simp [h, show ¬ 64 + i - s < 64 by omega, show 64 + i - s - 64 = i - s by omega,
+      show 64 + i < 128 by omega, show ¬ 64 + i < s by omega]
+
 theorem bswap_apply (x : BitVec 64) : UnOp.apply .bswap .W64 x = bswap64 x := by
   simp only [UnOp.apply, bswapW, low_W64, ext_W64]
 
