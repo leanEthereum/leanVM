@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Merkle.Builder
+public import ProverAsm.Model.Merkle.Complete.Stage
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 
@@ -26,8 +26,10 @@ builder in memory in the state the model's step gives, over Keccak-f[1600]. They
 | `312`, `320` | `progress.num_leaves`, `cut` | |
 
 A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes.
-The block flags, which the model does not hold, are any bytes: `absorb` and `finish` panic (a stop entry) on
-the runs the model does not cover. The batch width `lanes` is the tier's `lanes()`.
+The block flags, which the model does not hold, are stated apart from `BuilderAt` (`FlagsAt`): a flag is set
+for exactly the blocks absorbed, and the model's store is the `Stage` of those blocks, so `finish`'s check that
+every flag is set gives the model's `finish` a tree. `absorb` and `finish` panic (a stop entry) on the runs
+the model does not cover. The batch width `lanes` is the tier's `lanes()`.
 -/
 
 @[expose] public section
@@ -100,6 +102,20 @@ def BuilderAt (d : DataMem) (p : BitVec 64) (lanes : Nat) (st : Builder) (np up 
     | some (fp, n) => ProverAsm.Runtime.WordAt d (off p 304) 4 0 ∧ UsizeAt d (off p 288) fp.toNat ∧
         UsizeAt d (off p 296) n ∧ Mapped d fp n
 
+/-- **The block flags `fp` are the blocks `done`** (`Progress::blocks`, set by `Progress::claim`). Before the
+first absorb the flags are not initialized, no block is done and every unit's count is `0`. After it, `fp` is
+`n` flags for blocks of `2^b` leaves (the first block's size, which `claim` asserts of every other), flag `g`
+the byte `1` if block `g` is done and `0` if not, and the model's store is what absorbing the done blocks
+leaves (`Stage`, the done blocks' groups of `2^(b - cut)` nodes at the cut arrived, and only those). The cut
+is at most `8` (`new` sets `0` or `CUT`), and a cut tree's block holds whole leaf groups (`b ≥ cut`). -/
+def FlagsAt (d : DataMem) (st : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) : Prop :=
+  st.cut ≤ 8 ∧
+    match fp with
+    | none => (∀ g, done g = false) ∧ ∀ j u, st.units j u = 0
+    | some (f, n) => ∃ b, n * 2 ^ b = st.numLeaves ∧ st.cut ≤ b ∧
+        (∀ g < n, d.get? (off f g) = some (if done g then 1 else 0)) ∧ (∀ g, n ≤ g → done g = false) ∧
+        Builder.Stage st.numLeaves st.lanes 64 st.cut (2 ^ (b - st.cut)) done st
+
 /-- The rows of `xs`, `rowBytes` bytes each. -/
 def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
   let bytes := xs.flatMap K.toBytes
@@ -138,31 +154,35 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::absorb(&self, first_leaf, rows)` -/
 
-/-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI; `first_leaf` in RSI; the rows'
-words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the stack, none of the runtime's. -/
+/-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI, its flags the blocks `done`;
+`first_leaf` in RSI; the rows' words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the
+stack, none of the runtime's. -/
 def AbsorbPre [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
-    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) :
-    Prop :=
-  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ FlagsAt m.dmem st fp done ∧
     (reg m .rsi).toNat = first ∧ (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧
     Regions σ m S ((reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st)
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
-fresh heap block if they were not; memory changed only in the builder's regions, the new flags, the runtime's
-memory and the stack. -/
+fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
+`first / n`); memory changed only in the builder's regions, the new flags, the runtime's memory and the
+stack. -/
 def AbsorbPost [Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
-    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m m' : MachineData) :
-    Prop :=
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
+    (m m' : MachineData) : Prop :=
+  let rows := rowsOf st.leaves.rowBytes xs
+  let st' := st.absorb keccakF1600 first rows
   ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
     KeepsLive σ σ' ∧
-    BuilderAt m'.dmem (reg m .rdi) lanes (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs))
-      np up ups (some fp') ∧
+    BuilderAt m'.dmem (reg m .rdi) lanes st' np up ups (some fp') ∧
+    FlagsAt m'.dmem st' (some fp') (fun g ↦ done g || g == first / rows.length) ∧
     (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f)
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
-  ∀ σ st np up ups fp first xs, SpecOrStop (label absorbLabel)
-    (AbsorbPre rt S lanes σ st np up ups fp first xs) (AbsorbPost rt S lanes σ st np up ups fp first xs)
+  ∀ σ st np up ups fp done first xs, SpecOrStop (label absorbLabel)
+    (AbsorbPre rt S lanes σ st np up ups fp done first xs) (AbsorbPost rt S lanes σ st np up ups fp done first xs)
 
 /-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
 
