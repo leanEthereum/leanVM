@@ -273,6 +273,10 @@ theorem clsOf_join (m : Mem) (c i x : Nat) :
     (m.join c i).clsOf x = if x = c then some i else m.clsOf x := by
   rw [join_eq]; exact clsOf_setCell m c _ x
 
+theorem cellD_join (m : Mem) (c i x : Nat) :
+    (m.join c i).cellD x = if x = c then .cls i else m.cellD x := by
+  rw [join_eq]; exact cellD_setCell m c _ x
+
 theorem join_vals (m : Mem) (c i : Nat) : (m.join c i).vals = m.vals := by
   rw [join_eq]; rfl
 
@@ -392,6 +396,15 @@ theorem clsOf_merge {m : Mem} (h : WF m) {i j : Nat} (hij : i ≠ j) (x : Nat) :
   · have := (h.cls x j hx).2
     rw [ite_eq_left ⟨Array.mem_def.1 this, hx⟩, ite_eq_left hx]; rfl
   · rw [ite_eq_right fun e ↦ hx e.2, ite_eq_right hx]
+
+/-- `merge i j` keeps a cell outside class `j`. -/
+theorem cellD_merge_of_ne (m : Mem) {i j x : Nat} (hij : i ≠ j) (hx : m.clsOf x ≠ some j) :
+    (m.merge i j).cellD x = m.cellD x := by
+  rw [merge_eq]
+  unfold cellD
+  dsimp only
+  rw [← Array.foldl_toList, foldl_mergeStep i j hij]
+  exact ite_eq_right fun h ↦ hx h.2
 
 theorem merge_vals (m : Mem) (i j : Nat) : (m.merge i j).vals = m.vals := by
   rw [merge_eq]
