@@ -42,12 +42,8 @@ theorem frame_of_toNat (hC : Ctx 144 S (formBlocks tc) σ0 m0) {a : BitVec 64}
 
 /-- A byte of the `Vec` on the frame. -/
 theorem vec_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0) {a : BitVec 64} (h : InRange (frAt m0 16) 24 a) :
-    scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
-  obtain ⟨hS0, hS1⟩ := hC.stack
-  have := hC.hS
-  have hfr := frAt_toNat hC (o := 16) (by omega)
-  rw [inRange_iff (by rw [hfr]; omega), hfr] at h
-  exact frame_of_toNat hC (by omega) (by omega)
+    scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ0.own a :=
+  vec_byte' hC (by decide) h
 
 /-- **`spec_extend`'s effect on the cut's regions**, entered at the frame's base: it writes the `Vec` (the frame's
 bytes 16 to 40), the old buffer, the runtime's memory, its stack and what was unmapped. -/
@@ -61,58 +57,8 @@ theorem pass_eff (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
     (hpost : RtPost rt S' σ σ' (fun a => InRange (frAt m0 16) 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2)
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (c.envAt k g st.data) (Out 144 (formBlocks tc) σ0 S m0) m0 B g' p [(0, 16, 40)]
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a h => by
-    rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · rcases h with h | h
-      · obtain ⟨hS0, hS1⟩ := hC.stack
-        have hlo := rsp_sub (x := rspOf m0) (n := 144) (by have := hC.hS; omega)
-        have hfr := frAt_toNat hC (o := 16) (by omega)
-        rw [inRange_iff (by rw [hfr]; have := hC.hS; omega), hfr] at h
-        exact .inl ⟨(0, 16, 40), List.mem_singleton_self _, _, _, hstd.frame', by simp only [hlo]; omega,
-          by simp only [hlo]; omega⟩
-      · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact (hrt1.2 a h).imp_left .inl
-    · exact .inl (callee_out hC hSr hrsp h).1
-    · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
-      exact ((hnb x hx).2.2 i hi).1.imp_left .inl
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := (hA.kept.trans hk1) a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-  apart r b n hr i hi h := by
-    have h5 : r < 5 := Classical.byContradiction fun h5 => by
-      have hr' : (c.regions g)[r]? = some (b, n) := hr
-      rw [hno5 r (by omega)] at hr'
-      cases hr'
-    rcases h with h | h | h | h
-    · exact reg0_not_own hC hstd hrt1 h5 hr hi h
-    · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr => by
-        have hr' : (c.regions g)[r]? = some (b, n) := hr
-        rw [hno5 r h5] at hr'
-        cases hr') hr hi h
-    · obtain ⟨x, hx, j, hj, he⟩ := InRegions.cases h
-      obtain ⟨hm, hno⟩ := (reg0_ok hC hstd h5 hr).2 i hi
-      rw [he] at hm hno
-      rcases ((hnb x hx).2.2 j hj).1 with h' | h'
-      · exact hno h'
-      · unfold Unm at h'
-        rw [Option.isNone_iff_eq_none.mp h'] at hm
-        cases hm
-    · have := hk1 _ (hA.wf.mapped r b n hr i hi)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 :=
+  ext_eff hC hSr (by decide) hA hstd hno5 hk1 hrsp hrt1 hnb hpost
 
 /-- **A byte a leaf writes on the frame** (region 0, within its 152 bytes): a frame byte, at the range's
 offsets. -/
