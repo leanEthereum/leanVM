@@ -467,6 +467,15 @@ theorem RunOk.of_agree [Kraken.Labels] {d d' : DataMem} {l w : Nat} (hr : c.RunO
   obtain ⟨v, hv, hb⟩ := hr z hz
   exact ⟨v, hv.of_agree (he z hz), hb⟩
 
+/-- **A word stays** under writes that avoid it. -/
+theorem wordAt_keep {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d d' W) {a : BitVec 64}
+    {v : Nat} (hnw : a.toNat + 8 ≤ 2 ^ 64) (hW : ∀ p, W p → p.toNat < a.toNat ∨ a.toNat + 8 ≤ p.toNat)
+    (hw : WordAt d a 8 v) : WordAt d' a 8 v :=
+  hw.of_agree fun i hi ↦ hs _ fun hp ↦ by
+    have hp' := hW _ hp
+    rw [toNat_add_ofNat _ _ (by omega)] at hp'
+    omega
+
 namespace Ok
 
 variable [Kraken.Labels] (h : c.Ok)
