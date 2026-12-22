@@ -245,32 +245,32 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
 example : stmtDigest.name = "statement_digest" ∧
-    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 188 := by
+    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 195 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[57] = 1`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 57 1
+/-- Its first instruction, `SET fp[61] = 1`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 61 1
     0 0).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[57] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some (OffsetInstruction.jump 57 0
+/-- Its last, the return `JUMP if fp[61] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 194)) = some (OffsetInstruction.jump 61 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 194) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
-    some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
+slots at `fp[165]`, writing its state from `fp[169]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 140)) =
+    some (OffsetInstruction.keccak 15 16 17 18 19 23 165 169 165 165
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 140) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[262]`, writing the digest's two cells from `fp[158]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
-    some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
+`fp[266]`, writing the digest's two cells from `fp[162]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 191)) =
+    some (OffsetInstruction.keccak 270 271 272 273 274 279 266 162 165 165
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 191) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -300,7 +300,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[187]? = some (OffsetInstruction.jump 57 0 1) := by
+example : stmtDigest.code[194]? = some (OffsetInstruction.jump 61 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -520,7 +520,7 @@ end
 
 `exec` evaluated by the kernel on compiled functions of the guest:
 
-* `statement_digest`, straight code with four `KECCAK`s: its one segment, and its contract by
+* `statement_digest`, straight code with six `KECCAK`s: its one segment, and its contract by
   `exec_sound`, the run returning in fewer steps, gives its last `KECCAK`'s relation (`Holds`):
   the digest's two cells it writes;
 * the selectors bounded by booleanity (`Check.selBound`): `r_g` of `shared_selector_tables`
@@ -537,11 +537,11 @@ def F0 : Facts := {}
 
 /-! ### `KECCAK`s: `statement_digest` -/
 
-/-- Its last `KECCAK`: the message cells `fp[106..109]`, the run `fp[110..113]` and `fp[115]`, the
-previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
-`fp[42..43]`. -/
+/-- Its last `KECCAK`: the message cells `fp[270..273]`, the run `fp[274..277]` and `fp[279]`, the
+previous block's capacity at `fp[266..269]`, the zero slots at `fp[165]`, to the two cells
+`fp[162..163]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, two := true })
+  .keccak 270 271 272 273 274 279 266 162 165 165 (.mk { odd := true, two := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
@@ -552,7 +552,7 @@ theorem hash_name : hashFn.name = "statement_digest" := by
   decide +kernel
 
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
-    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 184) hashIns),
+    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 191) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
   decide +kernel
 
@@ -560,7 +560,7 @@ theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sy
 returns, in fewer steps, its last `KECCAK` having held. -/
 theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦
-      Holds L (hashFn.entryPc + 184) fp hashIns) := by
+      Holds L (hashFn.entryPc + 191) fp hashIns) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
