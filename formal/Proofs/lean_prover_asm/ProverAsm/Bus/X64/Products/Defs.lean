@@ -158,10 +158,11 @@ structure GroupEnc (R : LaneReps) where
   rep : ∀ d a g, BytesAt d a (enc g) → GroupAt R d a (some g)
 
 /-- The `SplitEq` at `a` is `eq`, with its `lo8` (the word `48`): `lo` eight entries at a time, as
-`F192x8`s whose bytes mean their lanes through `R`. -/
+`F192x8`s whose bytes mean their lanes through `R`; the header's 80 bytes and `lo8`'s buffer not
+wrapping. -/
 def SplitEq8At (R : LaneReps) (d : DataMem) (a : BitVec 64) (eq : SplitEq) : Prop :=
-  SplitEqAt d a eq ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
-    ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
+  SplitEqAt d a eq ∧ NoWrap a 80 ∧ ∃ p, VecAt d (off a 48) p (eq.lo.size / 8) ∧
+    NoWrap p (192 * (eq.lo.size / 8)) ∧ ∀ i < eq.lo.size / 8, X8At R d (off p (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0
 
 /-! ## `round_message_scalar`'s window -/
 
@@ -234,10 +235,12 @@ def FamsSpec [Host] (S : Nat) : Prop :=
 /-! ## `vertical::message`'s task -/
 
 /-- The task's environment at `env`: the word of the groups' count, the `SplitEq`'s address, the
-identity's runs and the rows as slices (an address and a length each). -/
+identity's runs and the rows as slices (an address and a length each); the env block and the count's
+word not wrapping. -/
 def VMessageEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (values : Array E)
     (ones : List (Nat × Nat)) (eq : SplitEq) : Prop :=
   ∃ g e op vp : BitVec 64, PtrAt d env g ∧ PtrAt d (off env 8) e ∧ PtrAt d (off env 16) op ∧
+    NoWrap env 48 ∧ NoWrap g 8 ∧
     UsizeAt d (off env 24) ones.length ∧ PtrAt d (off env 32) vp ∧ UsizeAt d (off env 40) values.size ∧
     UsizeAt d g ((values.size + 63) / 64) ∧ SplitEq8At R d e eq ∧ RangesAt d op ones ∧
     EsAt d vp values.toList
