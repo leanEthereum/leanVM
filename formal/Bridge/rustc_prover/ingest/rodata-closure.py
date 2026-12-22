@@ -17,12 +17,20 @@ label's data is classed `const` (numbers, in a `.rodata*` section), `str` (`.asc
 relocations, `.data.rel.ro*`: panic locations, vtables); a `lea` of a `str` or a `reloc` label is address-taking for a panic
 path and counted, not listed.
 
-The closure follows `callq SYM` and `jmp SYM` to a function defined in the assembly. A call through the GOT
+The closure follows `callq SYM` and `jmp SYM` to a function defined in the assembly, and stops (does not enter) at the
+runtime's stop entries (`stopEntries`) and the symbols of the runtime's contracts (`Statement/Runtime/*.lean`). A call
+through the GOT
 (`callq *SYM@GOTPCREL(%rip)`), an indirect call and a call to a symbol the assembly does not define stop there: the
 runtime's. `--fnptr` also follows a function whose address a `lea` takes (a closure or a function pointer).
 
 The Lean side: `def <name> ... : List (Label × List UInt8) := ...` in `Statement/**/*.lean` (a table list's labels are
 its string literals, its label constants and the lists it names), and `tableAlign`'s two lists in `Statement/Tables.lean`.
+
+A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label` definition, or `entry_match` a unique
+suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
+which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, the
+closure of its callees whole), `clean` (`--fail-on-missing` fails when it has a missing label or an alignment mismatch)
+and `note`.
 """
 
 import argparse
@@ -64,8 +72,10 @@ class Asm:
     def __init__(self, path: str) -> None:
         # function -> {label -> [kinds set, need, mnemonics set]}
         self.reads: dict[str, dict[str, list]] = {}
-        self.calls: dict[str, set[str]] = collections.defaultdict(set)  # direct calls and jumps, by name
-        self.fnptrs: dict[str, set[str]] = collections.defaultdict(set)  # functions whose address a lea takes
+        # direct calls and jumps: function -> callee -> lines
+        self.calls: dict[str, dict[str, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
+        # functions whose address a lea takes: function -> function -> lines
+        self.fnptrs: dict[str, dict[str, list[int]]] = collections.defaultdict(lambda: collections.defaultdict(list))
         self.stops: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
         self.line: dict[str, int] = {}
         # data label -> dict(align, bytes, size, section, cls)
@@ -114,7 +124,7 @@ class Asm:
                         self._data_directive(label, op, arg)
                         off += len(self.data[label]["bytes"]) - before
                     elif func is not None and section.startswith(".text") and not op.startswith("."):
-                        self._insn(func, op, arg)
+                        self._insn(func, op, arg, n)
                     continue
                 if line[0] == "." and line.startswith((".LBB", ".Lfunc", ".Ltmp", ".Lcfi", ".Lexception")):
                     continue
@@ -153,25 +163,26 @@ class Asm:
             d["unknown"] = True  # a symbol operand: a relocation
             d["cls"] = "reloc"
 
-    def _insn(self, func: str, op: str, arg: str) -> None:
+    def _insn(self, func: str, op: str, arg: str, n: int) -> None:
         if op in ("callq", "call", "jmp", "jmpq") or op.startswith("j"):
             target = arg.strip()
             if target.startswith("_R") and "@" not in target and not target.startswith("*"):
                 if op in ("callq", "call", "jmp", "jmpq"):
-                    self.calls[func].add(target)
+                    self.calls[func][target].append(n)
             elif op in ("callq", "call", "jmpq", "jmp") and not target.startswith(".L"):
                 self.stops[func][("got" if "@GOT" in target or "@PLT" in target else "indirect")
                                  if target.startswith("*") or "@" in target else "extern"] += 1
         for m in LABEL.finditer(arg):
             kind = "lea" if op.startswith("lea") else "load"
-            r = self.reads[func].setdefault(m.group(1), [set(), 1, set()])
+            r = self.reads[func].setdefault(m.group(1), [set(), 1, set(), []])
             r[0].add(kind)
             r[1] = max(r[1], need(op, arg))
             r[2].add(op)
+            r[3].append(n)
         if op.startswith("lea"):
             m = FUNC_REF.search(arg)
             if m:
-                self.fnptrs[func].add(m.group(1))
+                self.fnptrs[func][m.group(1)].append(n)
 
     def resolve(self, key: str) -> str:
         if key in self.reads:
@@ -181,25 +192,39 @@ class Asm:
             raise SystemExit(f"{key!r}: {len(hits)} functions match" + "".join(f"\n  {h}" for h in hits[:5]))
         return hits[0]
 
-    def closure(self, entry: str, fnptr: bool = False) -> list[str]:
+    def closure(self, entry: str, fnptr: bool = False, stops: frozenset[str] = frozenset(),
+                lines: tuple[int, int] | None = None) -> tuple[list[str], set[str]]:
+        """The functions reachable from `entry`, and the stop functions met (not entered). With `lines`, only the
+        calls of `entry` inside that range of assembly lines count."""
+        def inside(ls: list[int]) -> bool:
+            return lines is None or any(lines[0] <= l <= lines[1] for l in ls)
+
         seen = {entry}
+        met: set[str] = set()
         todo = [entry]
         while todo:
             f = todo.pop()
-            nxt = set(self.calls.get(f, ()))
+            edges = dict(self.calls.get(f, {}))
             if fnptr:
-                nxt |= self.fnptrs.get(f, set())
-            for g in nxt:
-                if g in self.reads and g not in seen:
+                edges.update(self.fnptrs.get(f, {}))
+            for g, ls in edges.items():
+                if f == entry and not inside(ls):
+                    continue
+                if g in stops:
+                    met.add(g)
+                elif g in self.reads and g not in seen:
                     seen.add(g)
                     todo.append(g)
-        return sorted(seen, key=lambda s: self.line[s])
+        return sorted(seen, key=lambda s: self.line[s]), met
 
-    def labels_of(self, funcs: list[str]) -> dict[str, dict]:
-        """label -> kinds, the greatest alignment needed, a reader's function, mnemonics."""
+    def labels_of(self, funcs: list[str], entry: str | None = None,
+                  lines: tuple[int, int] | None = None) -> dict[str, dict]:
+        """label -> kinds, the greatest alignment needed, mnemonics, readers; `entry`'s reads only inside `lines`."""
         out: dict[str, dict] = {}
         for f in funcs:
-            for lab, (kinds, nd, mns) in self.reads[f].items():
+            for lab, (kinds, nd, mns, ls) in self.reads[f].items():
+                if f == entry and lines is not None and not any(lines[0] <= l <= lines[1] for l in ls):
+                    continue
                 o = out.setdefault(lab, dict(kinds=set(), need=1, mns=set(), readers=[]))
                 o["kinds"] |= kinds
                 o["need"] = max(o["need"], nd)
@@ -220,7 +245,8 @@ class Lean:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
-        self.src = ""
+        self.root = root
+        self._stops: frozenset[str] | None = None
         files = []
         for dp, _, fs in os.walk(root):
             files += [os.path.join(dp, f) for f in fs if f.endswith(".lean")]
@@ -258,6 +284,22 @@ class Lean:
         m = re.search(r"def tableAlign.*?(?=\n\S)", text, re.S)
         for lst, n in re.findall(r"∈\s*\[([^\]]*)\]\s*then\s*(\d+)", m.group(0) if m else ""):
             self.align[int(n)] = set(re.findall(r'"([^"]*)"', lst))
+
+    def stops(self) -> frozenset[str]:
+        """The functions the closure stops at: `stopEntries` (`Runtime/Basic.lean`) and the symbols of the runtime's
+        contracts (`Runtime/*.lean`)."""
+        if self._stops is None:
+            found: set[str] = set()
+            rt = os.path.join(self.root, "Runtime")
+            for f in sorted(os.listdir(rt)):
+                with open(os.path.join(rt, f), encoding="utf-8") as h:
+                    code = self._strip(h.read())
+                found |= set(re.findall(r'"(_R[A-Za-z0-9_]+)"', code))
+                m = re.search(r"def stopEntries.*?\]", code, re.S)
+                if m:
+                    found |= set(re.findall(r'"([^"]+)"', m.group(0)))
+            self._stops = frozenset(found)
+        return self._stops
 
     def table_align(self, label: str) -> int:
         return next((n for n, ls in self.align.items() if label in ls), 1)
@@ -297,16 +339,16 @@ def label_row(asm: Asm, lab: str, info: dict) -> str:
 
 def mode_functions(asm: Asm) -> None:
     for f, labs in asm.reads.items():
-        for lab, (kinds, nd, mns) in sorted(labs.items()):
+        for lab, (kinds, nd, mns, _) in sorted(labs.items()):
             print(f"{f}\t{lab}\t{'+'.join(sorted(kinds))}\t{nd}\t{' '.join(sorted(mns))}\t"
                   f"{asm.data[lab]['align'] if lab in asm.data else '?'}\t{hexbytes(asm.data[lab]) if lab in asm.data else ''}")
 
 
-def mode_closure(asm: Asm, key: str, fnptr: bool) -> None:
+def mode_closure(asm: Asm, lean: Lean, key: str, fnptr: bool) -> None:
     entry = asm.resolve(key)
-    fs = asm.closure(entry, fnptr)
+    fs, met = asm.closure(entry, fnptr, lean.stops())
     labs = asm.labels_of(fs)
-    print(f"# Closure of `{entry}`\n\n{len(fs)} functions, {len(labs)} labels read.\n")
+    print(f"# Closure of `{entry}`\n\n{len(fs)} functions, {len(labs)} labels read, {len(met)} stop functions met.\n")
     for lab, info in sorted(labs.items()):
         print(f"- {label_row(asm, lab, info)}")
 
@@ -318,9 +360,10 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool) -> tuple[str, dict]:
         entry = asm.resolve(c["entry_match"])
     else:
         entry = asm.resolve(lean.consts[c["entry_def"]])
-    fs = asm.closure(entry, fnptr)
-    labs = asm.labels_of(fs)
-    stated: set[str] = set()
+    frag = tuple(c["lines"]) if "lines" in c else None
+    fs, met = asm.closure(entry, fnptr, lean.stops(), frag)
+    labs = asm.labels_of(fs, entry, frag)
+    stated: set[str] = lean.labels("keccakFTables") if c.get("rcat") else set()
     for name in c["tables"]:
         stated |= lean.labels(name)
     missing, addr_only, mism, underalign = [], collections.Counter(), [], []
@@ -338,75 +381,66 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool) -> tuple[str, dict]:
             continue
         missing.append(lab)
     unread = sorted(stated - set(labs))
-    rt_only = [lab for lab in missing if all(is_rt(f) for f in labs[lab]["readers"])]
-    res = dict(rt_only=rt_only, entry=entry, funcs=len(fs), labels=len(labs), missing=missing, addr_only=addr_only, mism=mism,
-               under=underalign, unread=unread, stops=sum((asm.stops[f] for f in fs), collections.Counter()))
-    lines = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
-             f"stops: {dict(res['stops'])}",
-             f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'} ({len(stated)} labels)"]
+    res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
+               under=underalign, unread=unread, clean=bool(c.get("clean")))
+    out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
+           f"{len(met)} stop functions met"]
+    if frag:
+        out.append(f"- fragment: the entry's reads and calls at assembly lines {frag[0]} to {frag[1]} only")
+    out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
+               f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''} ({len(stated)} labels)")
     if c.get("note"):
-        lines.append(f"- note: {c['note']}")
-    lines.append(f"- **missing from the lists: {len(missing)}**, of which {len(rt_only)} read only by the standard library or "
-                 f"the runtime; address-only `str`/`reloc` labels (not listed): "
-                 f"{dict(addr_only)}")
+        out.append(f"- note: {c['note']}")
+    out.append(f"- **missing from the lists: {len(missing)}**; address-only `str`/`reloc` labels (not listed): "
+               f"{dict(addr_only)}")
     for lab in missing:
-        lines.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
-    lines.append(f"- **alignment mismatches (needed > tableAlign): {len(mism)}**")
+        out.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
+    out.append(f"- **alignment mismatches (needed > tableAlign): {len(mism)}**")
     for lab, nd, ta in mism:
-        lines.append(f"  - `{lab}` needs {nd}, `tableAlign` {ta}; {label_row(asm, lab, labs[lab])}")
-    lines.append(f"- tableAlign above the assembly's `.p2align`: {len(under)}" if (under := underalign) else
-                 "- tableAlign above the assembly's `.p2align`: 0")
+        out.append(f"  - `{lab}` needs {nd}, `tableAlign` {ta}; {label_row(asm, lab, labs[lab])}")
+    out.append(f"- tableAlign above the assembly's `.p2align`: {len(underalign)}")
     for lab, ta, pa in underalign:
-        lines.append(f"  - `{lab}` `tableAlign` {ta}, `.p2align` {pa}")
-    lines.append(f"- listed but not read in the closure: {len(unread)}" + (": " + ", ".join(f"`{u}`" for u in unread)
-                                                                          if unread else ""))
-    lines.append("")
-    return "\n".join(lines), res
-
-
-CRATE = re.compile(r"Cs[0-9A-Za-z]{1,12}_(\d+)")
-OWN = ("x86v3clmul", "leanvm_prover_pin", "parallel", "isa", "verifier")
-
-
-def crate(sym: str) -> str:
-    """The crate that defines the function: the first crate name its mangled symbol holds."""
-    for m in CRATE.finditer(sym):
-        n = int(m.group(1))
-        name = sym[m.end():m.end() + n]
-        if name:
-            return name
-    return "?"
-
-
-def is_rt(sym: str) -> bool:
-    c = crate(sym)
-    return not any(o in c for o in OWN)
+        out.append(f"  - `{lab}` `tableAlign` {ta}, `.p2align` {pa}")
+    out.append(f"- listed but not read in the closure: {len(unread)}"
+               + (": " + ", ".join(f"`{u}`" for u in unread) if unread else ""))
+    out.append("")
+    return "\n".join(out), res
 
 
 def short(sym: str, n: int = 90) -> str:
     return sym if len(sym) <= n else sym[:n] + "…"
 
 
-def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool) -> None:
+def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         contracts = json.load(f)["contracts"]
     parts = ["# Read-only data closure report", "",
-             "Per contract: the labels its entry's closure reads that its Lean table lists lack, and the alignment "
-             "mismatches against `tableAlign`.", "", "| contract | functions | labels read | missing | of them std/runtime only | align mismatches |",
-             "|---|---|---|---|---|---|"]
-    bodies = []
+             "Per contract: the labels its entry's closure reads (stopping at the runtime's stop entries and contracts) "
+             "that its Lean table lists lack, and the alignment mismatches against `tableAlign`. `clean` contracts "
+             "are the ones `--fail-on-missing` guards.", "",
+             "| contract | functions | labels read | stops met | missing | align mismatches | clean |",
+             "|---|---|---|---|---|---|---|"]
+    bodies, bad = [], []
     for c in contracts:
         text, r = check_one(asm, lean, c, fnptr)
-        parts.append(f"| {c['name']} | {r['funcs']} | {r['labels']} | {len(r['missing'])} | {len(r['rt_only'])} | {len(r['mism'])} |")
+        parts.append(f"| {c['name']} | {r['funcs']} | {r['labels']} | {r['met']} | {len(r['missing'])} | "
+                     f"{len(r['mism'])} | {'yes' if r['clean'] else ''} |")
         bodies.append(text)
+        if r["clean"] and (r["missing"] or r["mism"]):
+            bad.append(f"{c['name']}: {len(r['missing'])} missing ({', '.join(r['missing'][:6])}), "
+                       f"{len(r['mism'])} alignment mismatches")
     report = "\n".join(parts + [""] + bodies)
     print(report)
     if out:
         with open(out, "w", encoding="utf-8") as f:
             f.write(report + "\n")
+    if fail and bad:
+        print("rodata-closure: contracts expected clean are not:\n  " + "\n  ".join(bad), file=sys.stderr)
+        return 1
+    return 0
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("asm")
     ap.add_argument("--lean", default=DEFAULT_LEAN)
@@ -416,14 +450,17 @@ def main() -> None:
     g.add_argument("--closure")
     g.add_argument("--check")
     ap.add_argument("--out")
+    ap.add_argument("--fail-on-missing", action="store_true",
+                    help="exit 1 when a contract marked clean in the config has a missing label or an alignment mismatch")
     a = ap.parse_args()
     asm = Asm(a.asm)
     if a.functions:
         mode_functions(asm)
     elif a.closure:
-        mode_closure(asm, a.closure, a.fnptr)
+        mode_closure(asm, Lean(a.lean), a.closure, a.fnptr)
     else:
-        mode_check(asm, Lean(a.lean), a.check, a.out, a.fnptr)
+        return mode_check(asm, Lean(a.lean), a.check, a.out, a.fnptr, a.fail_on_missing)
+    return 0
 
 
 if __name__ == "__main__":
