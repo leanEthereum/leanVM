@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S2ACuts
+public import ProverAsm.Contract.Layout.BuildCallees
+public import Bridge.ProverAsm.Statement.RawVec
 
 /-!
 # `split_stack` (S2), its placements: cuts
@@ -57,6 +59,17 @@ def pB (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) : Nat :=
 def covL (A : Cut2) (p : Nat) (l : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) :=
   l.filter fun q => decide (q.1 < p) || !A.born.contains q.1
 
+/-- A call of `l` returning to `r`, the edge `tgt r`'s call. -/
+def callOkB (A : Cut2) (tgt : Nat → Option EdgeB) (l : Label) (r : Nat) (S : SState) : Bool :=
+  r == A.ret && match tgt r with
+    | some e => e.call == some l &&
+        let σ := σB e S
+        let ex := exOf e.res e.resM
+        let p := pB σ ex A e.B
+        callOk2 σ e.res e.resM A e.B p S A.dirty e.clim [] &&
+          (covL A p (A.dirty ++ e.clim)).all (covered σ ex A e.B)
+    | none => false
+
 /-- **A leaf of a walk from `A` is an edge** (`tgt` at its directive, or at a call's return, the call's label
 `e.call`), or a stop call, RSP 8 into the frame; the walk's writes in `A`'s dirty ranges. -/
 def leafOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
@@ -69,14 +82,8 @@ def leafOkB (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
         let p := pB σ [] A e.B
         edgeOk2 σ A e.B p lf.S A.dirty && (covL A p A.dirty).all (covered σ [] A e.B)
     | none => false
-  | .call l r => r == A.ret && match tgt r with
-    | some e => e.call == some l &&
-        let σ := σB e lf.S
-        let ex := exOf e.res e.resM
-        let p := pB σ ex A e.B
-        callOk2 σ e.res e.resM A e.B p lf.S A.dirty e.clim [] &&
-          (covL A p (A.dirty ++ e.clim)).all (covered σ ex A e.B)
-    | none => false
+  | .call l r => callOkB A tgt l r lf.S
+  | .callAt (.label l) r => callOkB A tgt l r lf.S
   | _ => false
 
 /-! ## The words -/
@@ -113,14 +120,14 @@ def wCap : List Write := [⟨0, 168, 8, .var 167⟩]
 /-- The regions of the allocations, then `xs`. -/
 def rsB (xs : List (Nat × Nat)) : List (Nat × Nat) := rsS2 true true ++ xs
 
-/-- A cut of the placements: directive, regions past 15, registers, words, the regions past 15 born, read-only,
-dirty, its aliases past the dispatch's, bounds, `ret`. -/
+/-- A cut of the placements (R13 `2^steps` throughout): directive, regions past 15, registers, words, the regions
+past 15 born, read-only, dirty, its aliases past the dispatch's, bounds, `ret`. -/
 def cutB (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (born ro : List Nat := []) (dirty : List (Nat × Nat × Nat) := []) (al : List (Sym × Nat × Int) := [])
     (bounds : List (Sym × Nat) := []) (ret : Nat := 0) : Cut2 where
   i := i
   rs := rsB xs
-  regs := (.rsp, .ptr 0 8) :: regs
+  regs := (.rsp, .ptr 0 8) :: (.r13, .var 96) :: regs
   words := words
   bounds := boundsD ++ bounds
   aliases := aliasD ++ al
@@ -274,8 +281,8 @@ def wPl : List Write := ovr wJn [⟨0, 88, 8, .ptr 17 0⟩, ⟨0, 856, 8, .var 1
 /-- The placement loop's registers: RAX the pairs' end, RCX the count placed, RDX `1`, RSI `210`, R8 `q`'s cursor,
 R14 `q`'s rest, RBP and R15 the block. -/
 def regsPl : List (Reg64 × Sym) :=
-  [(.r12, .ptr 14 0), (.rax, .var 177), (.rcx, .var 178), (.rdx, .lit 1), (.rsi, .lit 210), (.r8, .var 179), (.r14, .var 180),
-    (.rbp, .var 166), (.r15, .var 166)]
+  [(.r12, .ptr 14 0), (.rax, .var 177), (.rcx, .var 178), (.rdx, .lit 1), (.rsi, .lit 210), (.r8, .var 179),
+    (.r14, .var 180), (.rbp, .var 166), (.r15, .var 166)]
 
 /-- **The placement loop's head** (`.LBB325_157`, 1004): R11 the pair (region 18, ghost 176, born). -/
 def cL2 : Cut2 :=
@@ -297,22 +304,11 @@ def c1038 : Cut2 :=
 /-! ## The walks' targets -/
 
 /-- The placements' cuts' directives. -/
-def cutsB : List Nat := [839, 853, 865, 883, 885, 907, 916, 1004, 940, 941, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++
-  stopSites
+def cutsB : List Nat :=
+  [839, 853, 865, 883, 885, 907, 916, 940, 941, 1004, 1016, 1038, 1408, 1418, 1430, 1439, 1447, 7873] ++ stopSites
 
 /-- A register of the leaf. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
-
-/-- `do_reserve_and_handle`'s copy in `lean_vm_core`. -/
-def reserveL : Label :=
-  "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
-
-/-- `__rust_alloc`. -/
-def rustAllocL : Label := "_RNvCs5fGHjzWXRav_7___rustc12___rust_alloc"
-
-/-- `ipnsort` on the pairs. -/
-def ipnsortL : Label :=
-  "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort8unstable7ipnsortTjNtNtCs2L9M1WNSt1a_8verifier11multilinear9PlacementENCINvMB6_SBT_20sort_unstable_by_keyyNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul7witness11split_stacks_0E0EB2q_"
 
 /-- To the scan's first head: the placements' base, R15 less their `5040` bytes. -/
 def tgt829 : Nat → Option EdgeB
@@ -338,7 +334,7 @@ def tgtM1 (k : Nat) : Nat → Option EdgeB
 /-- `do_reserve_and_handle`'s return to `cRv k`: the pairs' capacity and pointer, the `Vec`'s two words. -/
 def eR (k : Nat) : EdgeB where
   B := cRv k
-  call := some reserveL
+  call := some ProverAsm.Statement.RawVec.coreReserveSym
   resM := [(0, 1352, 167), (0, 1360, 166)]
   clim := [(0, 1352, 1368)]
 
@@ -359,7 +355,7 @@ def tgtP (k : Nat) : Nat → Option EdgeB
   | _ => none
 
 def tgt907 : Nat → Option EdgeB
-  | 916 => some { B := c916, call := some rustAllocL, res := [(.rax, 173)] }
+  | 916 => some { B := c916, call := some ProverAsm.Runtime.rustAllocLabel, res := [(.rax, 173)] }
   | _ => none
 
 /-- To the outer loop's head: pairs `i - 1` and `i`, RDI less `24`. -/
@@ -370,7 +366,7 @@ def eI : EdgeB :=
   { B := cI, extra := fun S => [(195, .bin .sub .W64 (.bin .add .W64 (rg S .r9) (rg S .r8)) (.lit 24))] }
 
 def tgtSort : Nat → Option EdgeB
-  | 7873 => some { B := c7873, call := some ipnsortL }
+  | 7873 => some { B := c7873, call := some ProverAsm.Contract.Layout.ipnsortLabel }
   | 1430 => some eO
   | _ => none
 
