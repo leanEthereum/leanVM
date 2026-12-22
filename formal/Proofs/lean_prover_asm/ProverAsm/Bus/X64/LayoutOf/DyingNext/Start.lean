@@ -94,7 +94,6 @@ theorem front_leaf [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} 
   simp only [Step.blk, hh.1, hh.2.2] at hb
   exact ⟨hb, (blk_facts hpre hb).2.2.2.2.2.1, hh.1⟩
 
-end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
@@ -393,6 +392,8 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
         (by show some (gOf _ _ 19, 544) = _; rw [g19, BitVec.add_zero]))
       ⟨n, h, kk, baseA_leaf hpre hS hm (by heavy_decide) (by heavy_decide) hs (by omega) (gOf_some rfl),
         hf, g19, g21, g22⟩⟩)
+end
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.DyingNext
