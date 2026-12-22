@@ -2,6 +2,8 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Drain
+public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.GPowersSite
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty
@@ -30,35 +32,13 @@ open NativeRustcX64 ProverAsm.Runtime
 def trivialRuntime : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
 
 /-- `n` bytes of `v` stored little-endian at `a`. -/
-def store (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
-  | 0 => d
-  | n + 1 => (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
+def store (d : DataMem) (a : BitVec 64) (v : Nat) (n : Nat) : DataMem :=
+  writeBytes d a (fun i ↦ UInt8.ofNat (v / 256 ^ i)) n
 
-theorem store_zero (d : DataMem) (a : BitVec 64) (v : Nat) : store d a v 0 = d := rfl
-
-theorem store_succ (d : DataMem) (a : BitVec 64) (v n : Nat) :
-    store d a v (n + 1) = (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n)) :=
-  rfl
-
-attribute [irreducible] store
-
-theorem get?_store (d : DataMem) (a p : BitVec 64) (v : Nat) :
-    ∀ n, n ≤ 2 ^ 64 → (store d a v n).get? p =
-      if (p - a).toNat < n then some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) else d.get? p
-  | 0, _ => by simp [store_zero]
-  | n + 1, hn => by
-    rw [store_succ, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert,
-      ← Std.ExtHashMap.get?_eq_getElem?, get?_store d a p v n (by omega)]
-    by_cases h : (p - a).toNat = n
-    · have : (a + BitVec.ofNat 64 n == p) = true := by
-        simp only [beq_iff_eq]; bv_omega
-      rw [ite_eq_left this, ite_eq_left (by omega), h]
-    · have : ¬ (a + BitVec.ofNat 64 n == p) = true := by
-        simp only [beq_iff_eq]; bv_omega
-      rw [ite_eq_right this]
-      by_cases h' : (p - a).toNat < n
-      · rw [ite_eq_left h', ite_eq_left (by omega)]
-      · rw [ite_eq_right h', ite_eq_right (by omega)]
+theorem get?_store (d : DataMem) (a p : BitVec 64) (v : Nat) (n : Nat) (hn : n ≤ 2 ^ 64) :
+    (store d a v n).get? p =
+      if (p - a).toNat < n then some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) else d.get? p :=
+  get?_writeBytes d a p _ n hn
 
 theorem get?_store_in {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2 ^ 64)
     (h : (p - a).toNat < n) :
@@ -69,32 +49,12 @@ theorem get?_store_out {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2
     (h : ¬ (p - a).toNat < n) : (store d a v n).get? p = d.get? p := by
   rw [get?_store _ _ _ _ _ hn, ite_eq_right h]
 
-theorem wordOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
-    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = d'.get? (a + BitVec.ofNat 64 i)) :
-    wordOf d a n = wordOf d' a n := by
-  unfold wordOf
-  congr 1
-  exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
-
-theorem digits_sum (v : Nat) : ∀ n,
-    ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
-  | 0 => by simp [Nat.mod_one]
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, List.sum_append, digits_sum v n, Nat.mod_pow_succ]
-    simp [Nat.mul_comm]
-
 /-- A store holds its word. -/
 theorem wordAt_store_self (d : DataMem) (a : BitVec 64) {v n : Nat} (hn : n < 2 ^ 64)
-    (hv : v < 256 ^ n) : WordAt (store d a v n) a n v := by
-  have e : ∀ i < n, (store d a v n).get? (a + BitVec.ofNat 64 i) =
-      some (UInt8.ofNat (v / 256 ^ i)) := fun i hi ↦ by
+    (hv : v < 256 ^ n) : WordAt (store d a v n) a n v :=
+  wordAt_of_digits hv fun i hi ↦ by
     have : (a + BitVec.ofNat 64 i - a).toNat = i := by bv_omega
     rw [get?_store_in (by omega) (by omega), this]
-  refine ⟨fun i hi ↦ by rw [e i hi]; rfl, ?_⟩
-  unfold wordOf
-  rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
-    (fun i hi ↦ by rw [e i (List.mem_range.mp hi)]; simp),
-    digits_sum, Nat.mod_eq_of_lt hv]
 
 /-- A store elsewhere keeps a word. -/
 theorem wordAt_store_other {d : DataMem} {a b : BitVec 64} {n m v w : Nat} (hm : m ≤ 2 ^ 64)
@@ -301,6 +261,31 @@ theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps twoEff 2
     exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
   obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0) trivial
   rcases perm_two hp with rfl | rfl <;> revert he <;> decide
+
+/-- `g_powers`'s site hypotheses hold together: one word at `0x10000`, the `WORKER_ID` word at
+`0x8000`. -/
+theorem gPowersHyps :
+    (0x10000#64).toNat + 8 * 1 < 2 ^ 64 ∧
+      ∀ i < 8, ¬ InRange 0x10000#64 (8 * 1) (0x8000#64 + BitVec.ofNat 64 i) := by
+  refine ⟨by decide, fun i hi ↦ ?_⟩
+  simp only [InRange]
+  bv_omega
+
+/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten. -/
+theorem gPowersPost_rejects (gw : Nat → BitVec 64) :
+    ¬ GPowersPost gw 0x10000#64 1 16 m0 m0 := by
+  intro ⟨h, _⟩
+  have hf : ¬ DrainFrame 16 m0 0x10000#64 := by
+    simp only [DrainFrame, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0]
+    decide
+  have e := h _ hf
+  rw [ite_eq_left (by simp only [InRange]; decide)] at e
+  revert e
+  change ¬ (mem.get? 0x10000#64 = _)
+  rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
+    Std.ExtHashMap.getElem?_empty]
+  exact fun h ↦ nomatch h
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
