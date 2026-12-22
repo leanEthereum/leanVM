@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.AbsorbPlaced
 public import LeanVM.Guest.B1.Pcs.HashFns
+public import LeanVM.Guest.B1.Pcs.TaggedHash
 public import LeanVM.Guest.B1.Pcs.RoundsPlaced
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Common.Find
@@ -38,6 +39,8 @@ specializations of each.
 * **`pcs_keccak_placed`**, **`pcs_shake_placed`**: the two hashes as leaves of the shapes
   (`PlacedAt`), on the message's cells at `g^msgE` among the caller's words. The primed forms take
   the cells as a read on every memory holding the caller's words.
+* `pcs_keccak_counter_placed`, `pcs_shake_sponge_placed`: the same on cells that hold a message,
+  with the pads after it, returning the cells of Keccak-256's and SHAKE256's states.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -511,7 +514,7 @@ theorem hash_noWit : NoWitG fn_idx% «pcs_keccak» ∧ NoWitG fn_idx% «pcs_shak
   ⟨noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel),
     noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel)⟩
 
-private theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
+theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
     B2C.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
   simp only [absorbB, hashC, Nat.mul_comm p]
   omega
@@ -576,6 +579,86 @@ theorem pcs_shake_placed {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcs
         cellN (hashState cells p s pad) false 2])
       (.leaf fn_idx% «pcs_shake» [(1, p)]) [] :=
   pcs_shake_placed' hp hs hl htop ht msgE Lin fun _ h ↦ h _ hmsg
+
+/-! ## On cells that hold a message -/
+
+/-- **`pcs_keccak` on cells that hold a message, complete and placed**, by an exact tree: with the
+two counter pads after the message, it returns the first two cells of the state of Keccak-256 of
+the message and the byte `0`, and the first of that of the message and the byte `1`. -/
+theorem pcs_keccak_counter_completeAt {cells : List E} {data : LeanVM.Protocol.Compile.Bytes}
+    {p s : ℕ} (hok : KeccakShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
+    (hdata : HoldsBytes cells data) {msgE : ℕ} {Lin : Layout}
+    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
+    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
+      [gen ^ msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
+      (fun _ ↦ Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
+        cellN (spongeState 0x01 (data ++ [0])) false 1,
+        cellN (spongeState 0x01 (data ++ [1])) false 0])
+      exT (B2C.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
+  have hd : ∀ c ∈ cells.drop (pairCells * p), c.limb 2 = 0 := fun c hm ↦
+    htop c (List.mem_of_mem_drop hm)
+  have h := pcs_keccak_completeAt (pad0 := counterPad data.length 0)
+    (pad1 := counterPad data.length 1) hp hok.1 hl (fun c hm ↦ htop c (List.mem_of_mem_take hm))
+    (tailTops_of hd (limb2_counterPad _ _) _ _) (tailTops_of hd (limb2_counterPad _ _) _ _) hmsg
+  rwa [list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
+    (hashState_counter hok hl hdata (Or.inr rfl))] at h
+
+/-- **`pcs_shake` on cells that hold a message, complete and placed**, by an exact tree: with the
+pad `0x1F` after the message, it returns the first three cells of SHAKE256's state of the
+message. -/
+theorem pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Compile.Bytes}
+    {p s : ℕ} (hok : ShakeShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
+    (hdata : HoldsBytes cells data) {msgE : ℕ} {Lin : Layout}
+    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
+    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
+      [gen ^ msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
+      (fun _ ↦ Returns [cellN (spongeState 0x1F data) false 0,
+        cellN (spongeState 0x1F data) false 1, cellN (spongeState 0x1F data) false 2])
+      exT (B2C.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
+  have h := pcs_shake_completeAt (pad := byteCell data.length 0x1F) hp hok.1 hl
+    (fun c hm ↦ htop c (List.mem_of_mem_take hm))
+    (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
+  rwa [hashState_shake hok hl hdata] at h
+
+/-- **`pcs_keccak`, placed, on cells that hold a message**, an entry of the caller's words: the
+leaf a claim's and a statement's Keccak-256 hashes are. -/
+theorem pcs_keccak_counter_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes} {p s : ℕ}
+    (hok : KeccakShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
+    (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
+    PlacedAt fn_idx% «pcs_keccak» Lin
+      [VerifySub.ptr msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
+      (Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
+        cellN (spongeState 0x01 (data ++ [0])) false 1,
+        cellN (spongeState 0x01 (data ++ [1])) false 0])
+      (.leaf fn_idx% «pcs_keccak» [(1, p)]) [] := by
+  obtain ⟨v, hv, hle⟩ := keccak_words_le (p := p) (lt_of_le_of_lt hp (by decide))
+  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
+  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
+    (CompleteAtFBT.noPops hash_noWit.1 (pcs_keccak_counter_completeAt hok hp hl htop hdata
+      fun _ h ↦ Da.reads_of_memL h hmsg))
+  rw [List.mem_singleton.mp hq]
+  exact gen_pow_eq_ofK p
+
+/-- **`pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words. -/
+theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes} {p s : ℕ}
+    (hok : ShakeShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
+    (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
+    PlacedAt fn_idx% «pcs_shake» Lin
+      [VerifySub.ptr msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
+      (Returns [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
+        cellN (spongeState 0x1F data) false 2])
+      (.leaf fn_idx% «pcs_shake» [(1, p)]) [] := by
+  obtain ⟨v, hv, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
+  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
+  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
+    (CompleteAtFBT.noPops hash_noWit.2 (pcs_shake_sponge_completeAt hok hp hl htop hdata
+      fun _ h ↦ Da.reads_of_memL h hmsg))
+  rw [List.mem_singleton.mp hq]
+  exact gen_pow_eq_ofK p
 
 end
 end LeanVM.Guest.B1.Pcs
