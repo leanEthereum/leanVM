@@ -401,10 +401,9 @@ theorem PoolReady.keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cel
       (htls i hi).2.2.1, fun p hp hown => (htls i hi).2.2.2 p hp (ho i hi p hp hown)⟩⟩
 
 
-/-- **The pool ready across writes to the stack**, the workers' scratches off the stack
-(`hcells`, which `ProductsPre` is to state). -/
+/-- **The pool ready across writes to the stack.** -/
 theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hcells : ∀ r ∈ sc.regions T, OffStack m0 S r.1 r.2) {σ : RtState} {d d' : DataMem}
+    {σ : RtState} {d d' : DataMem}
     (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' := by
   refine PoolReady.keep h hk hs (fun q hr hf => ?_) (fun i hi h0 => (h.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
@@ -412,23 +411,20 @@ theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
   have hst := pre_stack hpre
   have := hst.1
   have := hst.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hpf := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
-  have off : ∀ {b n}, OffStack m0 S b n → InRange b n q → False := fun ho hin =>
-    ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk hin hsr
-  have sh : DispatchShared pool wp T cell m0.dmem q → False := fun hd => (hsa.2 q hd).1 hsr
+  have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd => (hsa.2.2.2 q hd).1 hsr
   rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
   · exact sh (.inl (.inl h))
   · exact sh (.inl (.inr (.inl h)))
-  · refine sh (.inr (.inl ?_))
-    unfold InRange at h ⊢; unfold ProverX64V3Clmul.Runtime.topoBytes at h; omega
-  · refine sh (.inr (.inr (.inl ?_)))
-    unfold InRange at h ⊢; unfold ProverX64V3Clmul.Runtime.poolStaticBytes at h; omega
-  · exact off hpf.1 h
-  · exact sh (.inr (.inr (.inr h)))
-  · exact off (hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)) h
+  · exact sh (.inr (.inl h))
+  · exact sh (.inr (.inr (.inl h)))
+  · exact sh (.inr (.inr (.inr (.inr h))))
+  · exact sh (.inr (.inr (.inr (.inl h))))
+  · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
+    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
 
 end
 
