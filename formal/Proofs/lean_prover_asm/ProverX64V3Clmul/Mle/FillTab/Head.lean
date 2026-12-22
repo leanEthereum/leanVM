@@ -122,18 +122,11 @@ theorem FillTabPre.scratchRet_iff (h : FillTabPre rt S Sc σ X lines r m0) {q : 
 
 /-- **An area's byte** is off the stack. -/
 theorem Area.byte {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
-    (h : FillTabPre rt S Sc σ X lines r m0) {i : Nat} (hi : i < n) :
+    (_h : FillTabPre rt S Sc σ X lines r m0) {i : Nat} (hi : i < n) :
     (a + BitVec.ofNat 64 i).toNat = a.toNat + i ∧ ¬ scratchRet m0 S (a + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, h1, h2, -, h6⟩ := h.geo
   have hnw := ha.2.1
-  have hap := ha.2.2.1
   unfold NoWrap at hnw
-  unfold Apart at hap
-  rw [h6] at hap
-  have ht : (a + BitVec.ofNat 64 i).toNat = a.toNat + i := toNat_add (by omega)
-  refine ⟨ht, fun hs ↦ ?_⟩
-  rw [h.scratchRet_iff, ht] at hs
-  omega
+  exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
 
 /-- The frame's region is the stack's. -/
 theorem FillTabPre.fb_scratch (h : FillTabPre rt S Sc σ X lines r m0) {q : BitVec 64}
@@ -272,15 +265,17 @@ theorem Area.keep {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
     ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := fun i hi ↦
   hs _ fun hin ↦ (ha.byte hpre hi).2 (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))
 
-/-- An area is apart from the `j + 8` bytes below the entry's RSP and its return address. -/
+/-- An area of positive size is apart from the `j + 8` bytes below the entry's RSP and its return
+address. -/
 theorem Area.apart_below {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
-    (hpre : FillTabPre rt S Sc σ X lines r m0) {j : Nat} (hj : j ≤ S) :
+    (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < n) {j : Nat} (hj : j ≤ S) :
     Apart (rspOf m0 - BitVec.ofNat 64 j) (j + 8) a n := by
   obtain ⟨-, -, h1, h2, -, h6⟩ := hpre.geo
-  have hap := ha.2.2.1
-  unfold Apart at hap ⊢
-  rw [h6] at hap
-  rw [toNat_sub_of (by omega)]
+  have hj' : (rspOf m0 - BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - j := toNat_sub_of (by omega)
+  refine EqTabSer.apart_of_out (by omega) hn (by unfold NoWrap; omega) fun i hi hin ↦
+    (ha.byte hpre hi).2 ?_
+  rw [Runtime.inRange_iff (by omega), hj', (ha.byte hpre hi).1] at hin
+  rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
   omega
 
 /-- A run below the entry's RSP is on the stack. -/
@@ -449,15 +444,18 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
         rw [hrsp]
         exact NativeRustcX64.Mapped.of_kept (Mapped.sub hst0.2.2 (by rw [h152, hsb]; omega)
           (by rw [h152, hsb]; omega) (by rw [hsb]; omega)) hk
-      apOF := by rw [hreg .rdx (by simp), hsbs]; exact (hpre.out.apart_below hpre (by omega)).symm
+      apOF := by
+        rw [hreg .rdx (by simp), hsbs]
+        exact (hpre.out.apart_below hpre (Nat.mul_pos (by decide) (Nat.two_pow_pos _)) (by omega)).symm
       apOR := fun h ↦ by rw [hreg .rdx (by simp), hreg .rdi (by simp)]; exact hpre.apOR h
-      apFR := by rw [hsbs, hreg .rdi (by simp)]; exact hpre.rA.apart_below hpre (by omega)
+      apFR := fun hl ↦ by
+        rw [hsbs, hreg .rdi (by simp)]; exact hpre.rA.apart_below hpre (by omega) (by omega)
       apOOne := by rw [hreg .rdx (by simp)]; exact hpre.apOConst.1
       apOS32 := by rw [hreg .rdx (by simp)]; exact hpre.apOConst.2.1
       apOS16 := by rw [hreg .rdx (by simp)]; exact hpre.apOConst.2.2
-      apFOne := by rw [hsbs]; exact hpre.oneA.apart_below hpre (by omega)
-      apFS32 := by rw [hsbs]; exact hpre.s32A.apart_below hpre (by omega)
-      apFS16 := by rw [hsbs]; exact hpre.s16A.apart_below hpre (by omega) }
+      apFOne := by rw [hsbs]; exact hpre.oneA.apart_below hpre (by decide) (by omega)
+      apFS32 := by rw [hsbs]; exact hpre.s32A.apart_below hpre (by decide) (by omega)
+      apFS16 := by rw [hsbs]; exact hpre.s16A.apart_below hpre (by decide) (by omega) }
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc

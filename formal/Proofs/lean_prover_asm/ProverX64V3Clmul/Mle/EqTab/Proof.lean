@@ -345,32 +345,19 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp3, hF]; omega) (by rw [hrsp3, hF]; omega),
       hrsp3, hF] at hq
     exact hsr.mpr ⟨by omega, by omega⟩
-  have hsb3 : (rspOf m3 - BitVec.ofNat 64 S').toNat = R - S := by
-    rw [hrsp3, toNat_sub_of (by rw [hF]; omega), hF]; omega
   -- An area of the entry is one at `m3`.
   have hArea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → Area S' σ1 X lines m3 a n :=
     fun {a n} ha ↦ by
       obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
-      refine ⟨fun i hi ↦ k03 _ (hm i hi), hnw, ?_, hga, fun i hi ↦
-        ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
-      have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
-      unfold Apart at hap ⊢
-      rw [hsb3]
-      rw [hsb0] at hap
-      omega
+      exact ⟨fun i hi ↦ k03 _ (hm i hi), hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
+        fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
   -- An area's bytes in `m3` are the entry's.
   have areaKeep : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
       ∀ i < n, m3.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun {a n} ha i hi ↦ by
       refine ProverX64V3Clmul.KeccakGkr.Frame.get_eq F03 (ha.2.2.2.2 i hi).1 (fun hs ↦ ?_) id (ha.1 i hi)
-      have hap := ha.2.2.1
-      have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
-      have hnw := ha.2.1
-      unfold Apart at hap
-      unfold NoWrap at hnw
-      rw [hsb0] at hap
-      rw [hscr, toNat_add (by omega)] at hs
-      omega
+      rw [hscr] at hs
+      exact ha.2.2.1 i hi (hsr.mpr ⟨hs.1, by omega⟩)
   -- `buf`'s bytes are none of a byte mapped at the entry and not the runtime's.
   have hbne : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ∀ i < N, buf + BitVec.ofNat 64 i ≠ q :=
     fun q hm ho i hi ↦ handed_ne hh (k01 _ hm) ho hi
@@ -383,13 +370,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hbufArea : Area S' σ1 X lines m3 buf N := by
     refine ⟨fun i hi ↦ k23 _ (hh.1 i hi), hh.2.1, ?_, fun l hl i hi hin ↦ ?_, fun i hi ↦
       ⟨(hh.2.2 i hi).2.1, fun hs ↦ ?_⟩⟩
-    · have hsbnw : NoWrap (rspOf m3 - BitVec.ofNat 64 S') (S' + 8) := by
-        unfold NoWrap; rw [hsb3]; omega
-      have := apart_of_ne (by omega) hN hsbnw fun i hi j hj he ↦ by
-        have hq : scratchRet m0 S (rspOf m3 - BitVec.ofNat 64 S' + BitVec.ofNat 64 i) :=
-          hstk3 _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hsbnw hi)
-        exact hbne _ (hsmap' _ hq) (hsown _ hq) j hj he.symm
-      exact this
+    · exact fun i hi hs ↦ hbne _ (hsmap' _ (hstk3 _ hs)) (hsown _ (hstk3 _ hs)) i hi rfl
     · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
       have hgm := (hgot.1 l hl).1.1 i hi
       exact hbne _ hgm ((hgot.1 l hl).2.2 i hi) j hj he.symm
@@ -485,13 +466,9 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hwf4 : env4.WF := by
     refine Env.wf_of ⟨⟨fun i hi ↦ k04 _ (hFmap i hi), hFnw⟩, ⟨fun i hi ↦ k04 _ (hout.1 i hi),
       hout.2.1⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
-    have h := hout.2.2.1
-    have hsb0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = R - S := toNat_sub_of hSR
     show Apart F 72 (reg m0 .rdi) 24
-    unfold Apart at h ⊢
-    rw [hsb0] at h
-    rw [hF]
-    omega
+    exact apart_of_out (by omega) (by omega) hFnw fun j hj hin ↦
+      hout.2.2.1 j hj (hFstk le_rfl hin)
   have hm4 : Match env4 exitS m4 :=
     match_ofMachine (m := m4) (regions := [(F, 72), (reg m0 .rdi, 24)]) (vars := fun _ ↦ 0)
       (ret := 0) (sregions := [72, 24]) (known := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)])

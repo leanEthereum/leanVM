@@ -475,7 +475,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
       rw [hrdx3, hrdi3]
       exact apartBuf _ _ (by omega) fun j hj ↦
         ⟨hpre.rA.1 j hj, hpre.rA.2.2.2 j hj⟩
-    apFR := hrdi3 ▸ subApart hpre.rA.2.2.1
+    apFR := fun _ ↦ hrdi3 ▸ subApart hpre.rA.2.2.1
     apOOne := by
       rw [hrdx3]
       exact apartBuf _ _ (by omega) fun j hj ↦
