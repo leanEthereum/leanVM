@@ -233,7 +233,7 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rd1, times24_eval hl40,
         toNat_ofNat_lt (by have := hwsl.2.2.1; omega)]
     refine (malloc_step (B := c156) he hmal hA rfl ⟨rfl, rfl⟩ hV hsg hm hpc wW r1 e156 e156_cov
-      rfl (by decide) rfl rfl (by decide) (by rw [hrdi]; omega) fun d hdf hres ↦ ?_).mono
+      rfl (by decide) rfl rfl (by decide) (by rw [hrdi]; omega) fun d hdf _ _ hres ↦ ?_).mono
       fun _ h ↦ .inl ⟨_, h⟩
     set g' := gC σ156 [(.rax, 43)] [] env d
     have hk' : ∀ i, i ≠ 43 → i ≠ 44 → i ≠ 45 → g' i = g i := fun i h1 h2 h3 ↦
@@ -416,7 +416,7 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
   refine (malloc_step (B := c199) he hmal hA hA0 hE hV
       (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) hm hpc hW hrsp hok hcv rfl
-      (by decide) rfl rfl (by decide) (by rw [hn]; omega) fun d _ hres ↦ ?_).mono
+      (by decide) rfl rfl (by decide) (by rw [hn]; omega) fun d _ _ _ hres ↦ ?_).mono
     fun _ h ↦ ⟨_, h⟩
   set g' := gC [] [(.rax, 47)] [] (A.envAt k g st.data) d
   have hk' : ∀ i, i ≠ 47 → g' i = g i := fun i h1 ↦
