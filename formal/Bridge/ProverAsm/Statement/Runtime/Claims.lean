@@ -6,7 +6,8 @@ module
 What a dispatch of the thread pool does to the tasks `[0, n)`, with no machine in sight:
 
 - a claim (`Claim`) is a range of tasks that one worker runs;
-- a tiling (`Tiles`) cuts the tasks into claims in index order, each run by one of `T` workers;
+- a tiling (`Tiles`) cuts the tasks into claims in index order, each run by one of `T` workers, so
+  each of its claims is nonempty, inside the tasks and run by one of the workers (`ClaimOf`);
 - an order that keeps each worker's claims in order (`Reorder`) is what the concurrent run looks
   like as a sequential one;
 - `runClaims` runs claims one after the other, and two claims of different workers on disjoint
@@ -35,6 +36,10 @@ previous one stops, and is run by one of `T` workers. -/
 def Tiles (T : Nat) : Nat → Nat → List Claim → Prop
   | c, n, [] => n ≤ c
   | c, n, k :: ks => k.start = c ∧ c < k.stop ∧ k.stop ≤ n ∧ k.worker < T ∧ Tiles T k.stop n ks
+
+/-- A claim that a dispatch of `n` tasks among `T` workers makes: nonempty, ending by the last
+task, and run by one of the workers. -/
+def ClaimOf (T n : Nat) (c : Claim) : Prop := c.start < c.stop ∧ c.stop ≤ n ∧ c.worker < T
 
 /-- `π` is `cs` with adjacent claims of different workers swapped, any number of times: an order
 that keeps each worker's claims in their order in `cs`. -/

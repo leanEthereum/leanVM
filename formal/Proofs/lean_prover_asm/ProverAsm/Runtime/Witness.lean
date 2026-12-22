@@ -167,21 +167,30 @@ theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 16
 theorem stackOk1 : StackOk m1 144 := by
   refine ⟨?_, ?_, fun i hi ↦ poolMem_stack _ ?_⟩ <;> simp only [rspOf, rsp1] <;> bv_omega
 
-/-- `drain`'s precondition holds. -/
-theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 := by
-  refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
-    (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
-    (change WordAt poolMem _ _ _; unfold poolMem; word_at)
+/-- `drain`'s precondition holds, with `jobHyps`' invariant and a stack apart from the job's
+environment word. -/
+theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
+    ∀ p, scratch m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
+  refine ⟨?_, ?_, fun p hp ↦ ?_⟩
+  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
+      (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
+      (change WordAt poolMem _ _ _; unfold poolMem; word_at)
+  · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
+    exact h.1
+  · simp only [scratch, InRange, rspOf, rsp1, drainFrame] at hp ⊢
+    bv_omega
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
-renaming. -/
+renaming, and as its invariant that the job's environment word is mapped. -/
 theorem jobHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      InvFrame (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ False) ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
       AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+    fun _ _ h hk _ i hi ↦ hk _ (h i hi), fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim,
+    fun _ _ _ _ ↦ rfl⟩
 
 /-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
 at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims

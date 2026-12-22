@@ -10,7 +10,8 @@ order (`Reorder`). If concurrent claims commute (`Commute`), every such order gi
 order (`runClaims_reorder`); if they commute up to a relation that the claims respect, it gives the
 run in index order up to that relation (`runClaims_reorder_upTo`). `ProverAsm.Runtime.Drain` applies
 them to `drain`'s contract. `Tiles.runClaims_loop` takes the claims of a loop body over a tiling to the
-loop over the tiled range: the shape of `for_each`, whose claims run their tasks in order.
+loop over the tiled range: the shape of `for_each`, whose claims run their tasks in order. Every
+claim of a tiling is one that the trampoline's contract covers (`Tiles.claimOf`).
 -/
 
 namespace ProverAsm.Runtime
@@ -63,6 +64,19 @@ theorem Tiles.worker_lt {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) :
     intro k' hk'
     rcases List.mem_cons.mp hk' with rfl | hk'
     · exact hw
+    · exact ih ht k' hk'
+
+/-- **Every claim of a tiling is one that the dispatch makes**: nonempty, ending by the last task,
+and run by one of the workers. -/
+theorem Tiles.claimOf {T c n : Nat} {cs : List Claim} (h : Tiles T c n cs) :
+    ∀ k ∈ cs, ClaimOf T n k := by
+  induction cs generalizing c with
+  | nil => simp
+  | cons k ks ih =>
+    obtain ⟨hs, hlt, hle, hw, ht⟩ := h
+    intro k' hk'
+    rcases List.mem_cons.mp hk' with rfl | hk'
+    · exact ⟨by omega, hle, hw⟩
     · exact ih ht k' hk'
 
 /-- **Any order that keeps each worker's claims in order gives the run in index order**, when
