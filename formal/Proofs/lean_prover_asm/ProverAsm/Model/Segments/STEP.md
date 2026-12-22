@@ -5,8 +5,7 @@ for `segMachine`. Delete this file when `DispatchSoundRel plan (segMachine plan)
 
 ## The obligation
 
-`Segments/Inv.lean` has `MergeInv`, `MergeRel`, `mergeInv_start` and `mergeInv_fin`. What is
-left is
+`Segments/Inv.lean` proves `mergeInv_start` and `mergeInv_fin`. What is left is
 
 ```lean
 theorem mergeInv_step (A : Arms T) {plan threads v p n gs c m t g m'}
@@ -18,101 +17,138 @@ theorem mergeInv_step (A : Arms T) {plan threads v p n gs c m t g m'}
 ```
 
 and then `dispatchSoundRel_segMachine (A : Arms T) : DispatchSoundRel plan (segMachine plan) threads`
-from `dispatchSound_of_merges` with `mergeInv_start`, `mergeInv_step` and `mergeInv_fin`.
+from `dispatchSound_of_merges` with `mergeInv_start`, `mergeInv_step` and `mergeInv_fin`, at
+`T := GPow` (`Segments/GPowTable.lean`: every table class has an instance there).
 
 From `MergeInv` (through `runSegs_get`): segment `c` walked from `segInit si p bs c` to
 `(si', g)`, stopped at `p.stop (bs.getD (c + 1) 0)`, and `g` did not give up; `si` is the
 dispatch's start `s0` changed only in earlier segments' cells, `s'` is `si'` changed only in later
-ones'.
+ones'. From `hm`, every check of the merge held (seeds, next frame, `init ≤ count`, step limit,
+the segment's end at `p.start b`) and the replay of the events from `m` succeeded.
 
-## Architecture
+## Why a plain lockstep against the merge does not work
 
-The serial run from `t` is simulated step by step by the segment's walk. Each serial state `u`
-is related to the segment's state `y` by `SegSim t g y u` (B). Since the generic interpreter
-(`walkStepM`) touches its machine only through `Machine`, a pass of the segment's loop is matched
-by a pass of the serial loop once every operation commutes with the relation (A, C). The walk
-lifts (D), and at the segment's end the merge's result is related to the serial state (E).
+The merge does not replay the segment's history in the segment's order. It installs the segment's
+own cells as they are at the segment's *end* (they are in memory already, written in place), adds
+the own cells' links, and only then replays the events on overlay cells. A `DEREF` link event
+between an own cell and an overlay cell is replayed against the own cell's final state (written
+by a later instruction, say), where serially it met the own cell unwritten and linked it. Both
+orders end in the same memory, as classes of linked cells with one value each, but no prefix of
+the merge's replay is a serial state. So the proof has two parts:
 
-### A. `Segments/Simulate.lean`: relational `Preserves`
+1. **Lockstep (segment ↔ serial).** The segment's walk is matched step by step by the serial walk
+   from `t`, under a relation that says nothing about the merge (B). The segment's observations
+   agree with the serial ones because of the merge's checks on the *events* (the `Unwritten`
+   checks, the conflicts a replayed `put` would hit), which are replayed in the segment's order on
+   overlay cells.
+2. **Reordering (serial ↔ merge).** The serial memory at the segment's end and the merge's result
+   are equal as classes (O): a batch of puts and links that succeeds in one order succeeds in every
+   order and gives the same classes and values.
 
-```lean
-/-- Every operation of `N` is matched by `M`'s, with the same result, while `N` does not give up. -/
-structure Simulates {M N} [Machine M] [Machine N] (R : M → N → Prop) : Prop where
-  ensure : ∀ m n c, R m n → Machine.abandoned (Machine.ensure n c) = false →
-    R (Machine.ensure m c) (Machine.ensure n c)
-  written : ∀ m n c b n', R m n → Machine.written n c = (b, n') → Machine.abandoned n' = false →
-    ∃ m', Machine.written m c = (b, m') ∧ R m' n'
-  get, read, bump, gPow, gLogBelow : (same shape, the result equal)
-  put, derefCell : ∀ …, Machine.put n c v = .ok n' → abandoned n' = false →
-    ∃ m', Machine.put m c v = .ok m' ∧ R m' n'
-  row, gNote, gGrow : (same shape as ensure)
+## Pieces
 
-theorem walkStepM_sim (hR : Simulates R) (hab : Preserves fun n ↦ Machine.abandoned n = true)
-    (h : R m n) (hs : walkStepM plan ks n r = .ok (n', r', ks'))
-    (hn : Machine.abandoned n' = false) :
-    ∃ m', walkStepM plan ks m r = .ok (m', r', ks') ∧ R m' n'
-```
+### A. `Segments/Simulate.lean`: one machine simulating another (Machine, in progress)
 
-The proof mirrors `Preserve.lean` piece by piece (`runHintM_sim`, `runOpM_sim`, ...). The
-abandoned flag only rises (`SegMem.abandoned_mono`), so every intermediate state of a pass whose
-end has not given up has not given up.
-
-### B. `Segments/SegSim.lean`: the relation
-
-`y : WalkState T × SegOut` is the segment's state, `u : WalkState T` the serial one, `t` the serial
-state at the segment's first iteration, `skip` the next segment's first frame (`held`).
+Relation-agnostic. `Esc` is an escape on the simulated machine `N` that every operation keeps
+(here: the segment gave up, or its events are no longer a prefix of the final ones).
 
 ```lean
-/-- Memory as the merge would leave it now: the segment's own cells and their links installed,
-its overlay counts made serial, then its events so far replayed. -/
-def mergeNow (skip) (t : Mem T) (y : SegMem T) : Option (Mem T)
+structure Simulates {M N} [Machine M] [Machine N] (Esc : N → Prop) (R : M → N → Prop) : Prop where
+  esc : Preserves Esc
+  ensure : ∀ m n c, R m n → Esc (Machine.ensure n c) ∨ R (Machine.ensure m c) (Machine.ensure n c)
+  written : ∀ m n c b n', R m n → Machine.written n c = (b, n') →
+    Esc n' ∨ ∃ m', Machine.written m c = (b, m') ∧ R m' n'
+  get, read, bump, gPow, gLogBelow : -- the same shape, the result equal
+  put, derefCell : ∀ m n … n', R m n → Machine.put n c v = .ok n' →
+    Esc n' ∨ ∃ m', Machine.put m c v = .ok m' ∧ R m' n'
+  row, gNote, gGrow : -- the shape of `ensure`
+  abandoned : ∀ m n, R m n → Machine.abandoned m = false
 
-structure SegSim (t : WalkState T) (y : WalkState T × SegOut) (u : WalkState T) : Prop where
-  run : u.2.1 = { y.2.1 with steps := t.2.1.steps + y.2.1.steps,
-    bytecodeCount := fun i ↦ t.2.1.bytecodeCount i + y.2.1.bytecodeCount i }
-  ks : u.2.2 = t.2.2 ++ y.2.2.2
-  mem : ∃ r, mergeNow skip t.1 (toSegMem y) = some r ∧ MemEquiv r u.1 -- links as connectivity
-  clean : (toSegMem y).Clean            -- MemInv
-  …                                    -- non-written cells hold word 0, on both sides
+theorem walkStepM_sim (hS : Simulates Esc R) (h : R m n)
+    (hs : walkStepM plan ks n r = .ok (n', r', ks')) (hlim : d + r.steps < maxSteps) :
+    Esc n' ∨ ∃ m', walkStepM plan (pre ++ ks) m (r.shift d b) = .ok (m', r'.shift d b, pre ++ ks') ∧
+      R m' n'
+-- Run.shift d b r: d more steps, bytecode counts b more (the serial run against a segment's)
 ```
 
-To be validated first on `store`/`spread` (C3), the hardest case: a put on an overlay cell spreads
-serially through memory's links, which the segment does not see, and the merge's replay of the
-`Event.put` does the same. If `MemEquiv` (equal cells) proves too strong for the links' order, the
-fallback is to relate both sides to the statement's `Exec.Mem` through `MemRel` (class-based).
+The proof goes through the interpreter piece by piece (`runHintM_sim`, `runOpM_sim`, ...). The
+current do-notation definitions make each piece a long case analysis; rewriting the generic
+interpreter (`Execute/Machine.lean`) in a state monad over the machine, with `bind`, `op` and
+`lift` combinators, makes both `Preserves` and `Simulates` one syntax-directed tactic. Decision
+pending on whether to do that refactor (it changes `Machine.lean` and re-proves its bridges and
+`Preserve.lean`).
 
-The merge's success on the whole event list gives success on every prefix (a `foldlM` that
-succeeds succeeds on each prefix): that is how a serial conflict is excluded where the segment saw
-an overlay cell unwritten.
+### O. `Segments/Reorder.lean`: order-independence of puts and links (can be handed out now)
 
-### C. Per-operation commutation lemmas, `Segments/Sim/*.lean`
+Self-contained, on the statement's memory (`LeanVM.Prover.Exec.Mem`, `formal/Spec/Prover/Execute.lean`).
 
-Each lemma: `SegSim t (x, (r, y, l)) u`, the segment's operation result `y'` not given up ⇒ the
-serial operation on `u.1` gives the same result, and `SegSim` holds after.
+```lean
+/-- A write or a link, as the merge replays them. -/
+inductive MemOp | put (c : Nat) (v : E) | link (a b : Nat)
+
+/-- `put`, or cell-mode `DEREF` (`specDerefCell`, `Segments/Bisim.lean`'s `Rel.lean`). -/
+def MemOp.apply : MemOp → Exec.Mem → Except Exec.Fault Exec.Mem
+
+def applyAll (ops : List MemOp) (m : Exec.Mem) : Except Exec.Fault Exec.Mem := ops.foldlM …
+
+/-- What the run reads of a memory: each cell's value, `used`, and which unwritten cells share a
+class. -/
+def Exec.Mem.Equiv (m m' : Exec.Mem) : Prop :=
+  (∀ c, m.get c = m'.get c) ∧ m.used = m'.used ∧
+    ∀ a b, (sameClass m a b ↔ sameClass m' a b)   -- on unwritten cells
+
+/-- **Order-independence.** -/
+theorem applyAll_perm (hWF : m.WF) (hp : ops ~ ops') (h : applyAll ops m = .ok m1) :
+    ∃ m2, applyAll ops' m = .ok m2 ∧ Exec.Mem.Equiv m1 m2
+theorem applyAll_congr (he : Exec.Mem.Equiv m m') (hWF …) :
+    applyAll ops m = .ok m1 → ∃ m2, applyAll ops m' = .ok m2 ∧ Exec.Mem.Equiv m1 m2
+```
+
+The idea: the result's classes are the connected components of the links (old and new), and each
+component's value is the one value any of its cells was given; a conflict is a component given two
+values, so success does not depend on the order. Stated on `Exec.Mem`, it is then carried to the
+model's `Mem` through `MemRel` (`Execute/Rel.lean`, `memFacts`).
+
+### B. `Segments/SegSim.lean`: the lockstep relation (Machine, after A and O's statements)
+
+Between the serial memory `u` and the segment's state `y` (memory with its own cells, and the
+`Segment`), for the serial state `t` at the segment's first iteration and the final segment `g`:
+
+- own cells: `u.cells k = y.mem.cells k` (own ranges are disjoint across segments:
+  `ready_owns_disjoint`; no earlier link reaches an own cell: `unseenIsEmpty` and the earlier
+  segments' foreign-cell rule);
+- overlay cells: a written overlay cell is written serially with the same word; serial count =
+  overlay count + `δ k`, where `δ k = t`'s count − the overlay's `init` (the merge's `delta`);
+- a cell the segment saw not written (an `Unwritten` event) is not written serially, as long as the
+  events so far are a prefix of `g`'s (the merge checks it in the segment's order);
+- `used`: `u.used = max t.used y.seg.used`; counts; no unwritten read (a segment's read of an
+  unwritten cell gives up);
+- the serial links connect `t`'s classes and the segment's links; non-written cells hold word 0 on
+  both sides;
+- the tables: `Inv` of the serial table and of the shared one (`s0`), the segment's cache sound
+  (`cache x = some k → g ^ k = x ∧ k < maxIndex`);
+- `SegMem.Clean` (`MemInv.lean`) on the segment and `Mem.Clean` on `u`.
+
+### C. Per-operation lemmas, `Segments/Sim/*.lean` (hand out after B)
+
+Each: the `Simulates` field for `SegSim`.
 
 | # | Module | Lemma | Operation (Rust) | Notes |
 |---|---|---|---|---|
 | C1 | `Sim/Ensure` | `sim_ensure` | `ensure` | `used` |
-| C2 | `Sim/Observe` | `sim_written`, `sim_get` | `observe` (`segments.rs:572`) | `Event.unwritten` prefix check; word 0 when not written |
-| C3 | `Sim/Store` | `sim_store`, `sim_spread`, `sim_put` | `store`, `spread`, `put` | links reached serially but not by the segment |
-| C4 | `Sim/Bump` | `sim_bump`, `sim_read` | `bump`, `read` | overlay counts `count + delta` |
-| C5 | `Sim/Link` | `sim_link`, `sim_derefCell` | `link`, `deref_cell` | `Event.link`; `skip` cases |
+| C2 | `Sim/Observe` | `sim_written`, `sim_get` | `observe` (`segments.rs:572`) | `Unwritten` events; word 0 when not written |
+| C3 | `Sim/Store` | `sim_put` | `store`, `spread`, `put` | serial spread through links the segment does not see |
+| C4 | `Sim/Bump` | `sim_bump`, `sim_read` | `bump`, `read` | counts `count + δ` |
+| C5 | `Sim/Link` | `sim_derefCell` | `link`, `deref_cell` | `Link` events; the next frame (`skip`) |
 | C6 | `Sim/Row` | `sim_row` | `row` | memory unchanged |
-| C7 | `Sim/GPow` | `sim_gNote`, `sim_gGrow`, `sim_gPow`, `sim_gLogBelow` | `g_*` | serial table = shared table + notes; `logBelow` is the discrete log on both (`LawfulGPowTable`, `SharedGPowTable` lawful: needs a `LawfulSharedGPowTable`) |
-| C8 | `Simulate` | `simulates_segSim : Simulates (SegSim …)` | all | assembles C1-C7 |
+| C7 | `Sim/GPow` | `sim_gNote`, `sim_gGrow`, `sim_gPow`, `sim_gLogBelow` | `g_*` | `LawfulSharedGPowTable` (`GPowTable.lean`), discrete logs unique below `2^64 - 1` (`Hints.gpow_inj`) |
+| C8 | `Simulate` | `simulates_segSim` | all | assembles C1-C7 |
 
-### D. The walk
+### D, E. The walk and the end
 
-`segWalk_sim`: from the segment's walk to its stop, not given up, and `SegSim` at its start, the
-serial walk from `u` reaches the same stop (`reached` reads the pc and the cursors, which `run`
-equates) with `SegSim` at the end. Start: `SegSim t (segInit si p bs c) t`, from `MergeRel`'s
-`cellsNow`/`cellsAfter`/`atStart` and `segInit_clean`.
-
-### E. The end
-
-`segSim_merge`: `SegSim` at the segment's end and `segMerge m g … = some m'` ⇒ `MergeRel (c + 1)
-s0 s' m' t'`. The merge's checks give the next segment's start (`runStart r = p.start b`), its
-seeds and its first frame (`held`); `segMerge_clean` and `MemInv` cover the cells past `used`.
+`segWalk_sim`: `walkStepM_sim` along the segment's walk to its stop; the serial walk reaches the
+same stop (`reached` reads the pc and the cursors). `segSim_merge`: `SegSim` at the segment's end,
+the merge's success and O give `MergeRel (c + 1)`.
 
 ## Facts to use
 
@@ -122,6 +158,7 @@ seeds and its first frame (`held`); `segMerge_clean` and `MemInv` cover the cell
   (`Prediction.next_owned`).
 - `MemInv`: `Mem.Clean`, `SegMem.Clean`, `spread` is its unbounded loop.
 - `Frame`: `segWalk_frame`, `runSegs_get`, `segInit_frame`.
+- `GPowTable`: `LawfulSharedGPowTable`, and the instances for `GPow`.
 
 ## Traps
 
