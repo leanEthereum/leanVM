@@ -22,8 +22,6 @@ open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 set_option Elab.async false
 
-sym_walk wHit := run code (jumpTable code) cuts hit.i hit.S
-sym_walk wDup1 := run code (jumpTable code) cuts afterDup1.i afterDup1.S
 sym_walk wJoin1 := run code (jumpTable code) cuts join1.i join1.S
 sym_walk wStore10 := run code (jumpTable code) cuts 409 (store1S 0)
 sym_walk wStore11 := run code (jumpTable code) cuts 409 (store1S 1)

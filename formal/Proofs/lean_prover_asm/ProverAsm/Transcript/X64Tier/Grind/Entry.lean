@@ -311,15 +311,19 @@ theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   rfl
 
 omit he in
-/-- The round constants are among the tables. -/
-theorem rc_rest : (Statement.TranscriptTier.rcAddr, rcSize) ∈ c.rest := by
-  refine List.mem_append_left _ ?_
+/-- The round constants are among `first_nonce`'s tables. -/
+theorem rc_tables : (Statement.TranscriptTier.rcAddr, rcSize) ∈ tableRegions firstNonceTables := by
   have h : (Statement.TranscriptTier.rcAddr, rcSize) =
       ((Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec,
         ProverAsm.Statement.Keccak.rcBytes.length) := by
     rw [rcBytes_length]
   rw [h]
   exact List.mem_cons_self ..
+
+omit he in
+/-- The round constants are among the regions the stack is apart from. -/
+theorem rc_rest : (Statement.TranscriptTier.rcAddr, rcSize) ∈ c.rest :=
+  List.mem_append_left _ rc_tables
 
 end
 

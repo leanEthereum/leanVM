@@ -607,30 +607,53 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
       (List.mem_cons_of_mem _ (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))),
       h⟩
 
-/-- **A byte of the stack, after a call that only reads the pool**: none of the runtime's, none of
-the bytes `PoolReady` reads. -/
-theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
-    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+/-- **A byte of the stack, the tables, the state or its blocks that is not the runtime's, after
+calls that dispatch**: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
+    {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
     (hmap : (c.m0.dmem.get? q).isSome) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
+  have off : ∀ {q : BitVec 64}, InRegions (c.stk :: c.rest) q →
+      ¬GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := fun hq h => by
+    obtain ⟨r, hr, hin⟩ := hq
+    exact (he.shared _ h).1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun ho => ?_, fun hr => ?_⟩
   · rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
-    · exact he.scrRet q hq h
+    · exact hown h
     · rw [Option.isNone_iff_eq_none] at h
       rw [h] at hmap
       exact absurd hmap (by decide)
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (by simpa using hr :
         r ∈ c.sc.blocks c.T)
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
-        h⟩ ⟨_, List.mem_cons_self .., hq⟩
+        h⟩ hq
   · rcases hr with h | h | h | h | h | ⟨i, hi, h⟩
-    · exact (shared_off he (.inl (.inl (hrt.2.2.2.1 q h)))).1 hq
-    · exact (shared_off he (.inl (.inr (.inl (InRange.mono h (by decide)))))).1 hq
-    · exact (shared_off he (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))).1 hq
-    · exact (shared_off he (.inl (.inr (.inr (.inr h))))).1 hq
-    · exact (shared_off he (.inr (.inl h))).1 hq
-    · exact (cell_off he hi h).1 hq
+    · exact off hq (.inl (.inl (hrt.2.2.2.1 q h)))
+    · exact off hq (.inl (.inr (.inl (InRange.mono h (by decide)))))
+    · exact off hq (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
+    · exact off hq (.inl (.inr (.inr (.inr h))))
+    · exact off hq (.inr (.inl h))
+    · exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
+        hq
+
+/-- **A byte of the stack, after a call that only reads the pool**: none of the runtime's, none of
+the bytes `PoolReady` reads. -/
+theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
+    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
+    (hmap : (c.m0.dmem.get? q).isSome) :
+    ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q :=
+  rest_rt he ⟨_, List.mem_cons_self .., hq⟩ (he.scrRet q hq) hrt hmap
+
+/-- **A byte of the state, after calls that dispatch**: none of the runtime's, none of the bytes
+`PoolReady` reads. -/
+theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
+    {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+    ¬σ'.own (c.ps + BitVec.ofNat 64 i) ∧
+      ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem (c.ps + BitVec.ofNat 64 i) :=
+  rest_rt he ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
+    inRange_add _ hi⟩ (he.psNO i hi) hrt (he.psMap i hi)
 
 end
 
