@@ -116,7 +116,7 @@ theorem topologyAt_one {σ : RtState} {d : DataMem} {T : Nat} (hi : wrt.Inv σ d
 `topoW`. -/
 theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW) :
     TopologyInitSpec wrt S := by
-  intro σ m ⟨hpre, hga⟩
+  intro σ m ⟨hpre, -, -, -, hga⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + off 20) from lbl hp rfl]
   obtain ⟨h, hi⟩ := hpre.2.1
   have hmap : Mapped m.dmem topoW 24 := fun i hi' => (hi.ext.topo i hi').2
@@ -214,7 +214,7 @@ and `POOL` at `poolW`. -/
 theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topologyLabel = topoW)
     (hpool : addrOf poolLabel = poolW) (hpanic : addrOf globalPanicCountLabel = panicW) :
     PoolInitSpec wrt S dtpoff := by
-  intro σ T m ⟨hpre, htop, hun, hnp, hga⟩
+  intro σ T m ⟨hpre, htop, hun, hnp, -, -, -, hga⟩
   have hT : T = 1 := topologyAt_one hpre.2.1 htopo htop
   subst hT
   obtain ⟨h, hi⟩ := hpre.2.1
@@ -295,7 +295,7 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
       (fun hr => slot_not_own hpre i hi' (hown _ hr))
   refine Eventually.mono (ret1 hp (i := 50) rfl (by simp [plr]) e_plr rfl rfl rfl (by decide) hpc2
     (stackOk_zero hpre.1) ((Match.reg_eq hm hm2 rfl rfl).trans
-      (Match.reg_eq (match_nil _) hm1 rfl rfl)) hslot) fun st3 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, ?_⟩
+      (Match.reg_eq (match_nil _) hm1 rfl rfl)) hslot) fun st3 ⟨h1, h2, h3, _, h5⟩ => .inl ⟨h1, h2, ?_⟩
   have hs3 : Saved m st3.data := hs1.trans ((Match.saved hm hm2 hwf rfl (by decide)).trans h5)
   have hR : ∀ q, InRange poolW 16 q ∨ InRange areaW areaBytes q → Rsv q := fun q hq => by
     unfold Rsv
