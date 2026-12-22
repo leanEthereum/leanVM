@@ -190,7 +190,7 @@ def FoldsMemPre (S : Nat) (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat →
 
 end
 
-section
+@[expose] public section
 variable [Host]
 
 /-- **The trampoline on `[0, n)`**, called by the dispatching thread (`WORKER_ID` `w0 < T` at

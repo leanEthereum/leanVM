@@ -18,7 +18,7 @@ The facts at the cuts of `Disp1Cuts`, from `P702` (the groups built):
 - `P746`: `IN_TASK`'s address (ghost `112`).
 
 The lemmas: `MidK.congr100`, `P702.congr` (the facts read only their ghosts), `MidRun.sublist`,
-`MidRun.perm`, `P702.pv` and `PV.midRun` (between the seam's run and `Steps`' `PV`),
+`MidRun.perm1`, `MidK.pv` and `PV.midRun` (between the seam's run and `Steps`' `PV`),
 `mu_addr`, `mu_off`, `mu_call`, `agree_muWalk` (the first claim's `mu`, region `0`'s `1576` to
 `1960`: a walk that writes below misses it, and so does a runtime call's stack), `P702.write`,
 `P731.keep`, `P731.write` (across the function's own writes and a runtime call).
@@ -130,7 +130,7 @@ theorem MidRun.sublist {bl bl' : List Region} (h : MidRun c bl d) (hs : bl'.Subl
   ⟨(let ⟨lines, σc, hr⟩ := h.1; ⟨lines, σc, hr.mono fun _ hb ↦ hs.subset hb⟩),
     fun b hb ↦ h.2.1 b (hs.subset hb), h.2.2.sublist hs⟩
 
-theorem MidRun.perm {bl bl' : List Region} (h : MidRun c bl d) (hp : bl.Perm bl') :
+theorem MidRun.perm1 {bl bl' : List Region} (h : MidRun c bl d) (hp : bl.Perm bl') :
     MidRun c bl' d :=
   ⟨(let ⟨lines, σc, hr⟩ := h.1; ⟨lines, σc, hr.mono fun _ hb ↦ hp.mem_iff.mpr hb⟩),
     fun b hb ↦ h.2.1 b (hp.mem_iff.mpr hb),
