@@ -10,7 +10,8 @@ The pinned prover links the C library's allocator. Rust's allocation entries (`_
 `__rust_dealloc` (a call of `free`) and most calls of `__rust_alloc` (a call of `malloc`). So the
 contracts this module assumes are the C library's, at the labels its code calls: `malloc`,
 `calloc`, `realloc`, `posix_memalign` and `free`. Each is stated for every runtime state `σ`
-(`Runtime/Basic.lean`): the memory the runtime owns and the live heap blocks.
+(`Runtime/Basic.lean`): the memory the runtime owns and the live heap blocks. Each takes and leaves
+the direction flag clear (`m.df = false`), as the System V ABI requires at a call and a return.
 
 - An allocation can fail: it returns a null pointer (or a nonzero error code, for
   `posix_memalign`), the live blocks are unchanged, and the caller keeps its memory. The prover
@@ -58,17 +59,21 @@ def Allocated (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData) (
 
 /-- `malloc(n)` (RDI). -/
 def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "malloc") (RtPre rt S σ)
-    (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat))
+  ∀ σ, Spec (label "malloc") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
 
-/-- `calloc(k, n)` (RDI, RSI): as `malloc(k * n)`, and a block handed out holds zeros. If `k * n`
-overflows, the call fails. -/
+/-- `calloc(k, n)`'s postcondition (RDI, RSI): as `malloc(k * n)`, and a block handed out holds
+zeros. If `k * n` overflows, the call fails. -/
+def CallocPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
+  ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
+    (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0))
+
+/-- `calloc(k, n)` (RDI, RSI). -/
 def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (label "calloc") (RtPre rt S σ)
-    (fun m m' ↦ let n := (reg m .rdi).toNat * (reg m .rsi).toNat; let p := reg m' .rax
-      ∃ σ', Allocated rt S σ σ' m m' p n (MallocAligned n) ∧
-        (p ≠ 0 → n < 2 ^ 64 ∧ BytesAt m'.dmem p (List.replicate n 0)))
+  ∀ σ, Spec (label "calloc") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+    (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)
 
 /-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p` to `n > 0` bytes. On failure
 (RAX is `0`) the block stays live and unchanged. Otherwise RAX is a handed-out block of `n` bytes,
@@ -76,12 +81,12 @@ which may reuse the old block's bytes, holding the old block's first `min n0 n` 
 the old block among the live blocks. -/
 def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n0, Spec (label "realloc")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ 0 < (reg m .rsi).toNat)
+    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ 0 < (reg m .rsi).toNat ∧ m.df = false)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      ∃ σ', (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ σ' (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
-          σ'.live = (q, n) :: σ.live.erase (p, n0)))
+          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ m'.df = false)
 
 /-- `posix_memalign(out, align, n)` (RDI, RSI, RDX), with `align` a power of two and a multiple of
 `8`, and the 8 bytes at `out` the caller's. On success (EAX is `0`) `out` holds a handed-out block
@@ -91,23 +96,31 @@ def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (label "posix_memalign")
     (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
       RtPre rt S σ m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-        ∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratch m S (out + BitVec.ofNat 64 i))
+        (∀ i < 8, ¬ σ.own (out + BitVec.ofNat 64 i) ∧ ¬ scratch m S (out + BitVec.ofNat 64 i)) ∧
+        m.df = false)
     (fun m m' ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
-      ∃ σ', ((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
+      (∃ σ', ((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64,
           RtPost rt S σ σ' (InRange out 8) m m' ∧ WordAt m'.dmem out 8 q.toNat ∧
           Handed S σ σ' (fun _ ↦ False) m m' q n ∧ q.toNat % a = 0 ∧
           σ'.live = (q, n) :: σ.live) ∨
         ((reg m' .rax).setWidth 32 ≠ 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧
-          σ'.live = σ.live))
+          σ'.live = σ.live)) ∧ m'.df = false)
+
+/-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`. -/
+def FreePre (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ (reg m .rdi = 0 ∨ (reg m .rdi, n) ∈ σ.live)
+
+/-- `free(p)`'s postcondition: the runtime takes the block back. -/
+def FreePost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (m m' : MachineData) : Prop :=
+  let p := reg m .rdi
+  ∃ σ', (p = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+    (p ≠ 0 ∧ RtPost rt S σ σ' (InRange p n) m m' ∧ σ'.live = σ.live.erase (p, n))
 
 /-- `free(p)` (RDI) of a null pointer, or of the live block of `n` bytes at `p`, which the runtime
 takes back. -/
 def FreeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ n, Spec (label "free")
-    (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi = 0 ∨ (reg m .rdi, n) ∈ σ.live))
-    (fun m m' ↦ let p := reg m .rdi
-      ∃ σ', (p = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
-        (p ≠ 0 ∧ RtPost rt S σ σ' (InRange p n) m m' ∧ σ'.live = σ.live.erase (p, n)))
+  ∀ σ n, Spec (label "free") (fun m ↦ FreePre rt S σ n m ∧ m.df = false)
+    (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false)
 
 /-- `__rust_alloc`'s label in the pinned prover. -/
 def rustAllocLabel : Label := "_RNvCs5fGHjzWXRav_7___rustc12___rust_alloc"
