@@ -14,10 +14,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirProverFiatS
 # The grind closure of the x86v3clmul tier
 
 **`grind_claim_correct`**: the ingested `Fn::call` of `parallel::find_first`'s closure inside
-`FiatShamirState::grind` (`grindClaimSym`), placed, meets `GrindClaimSpec` given `FirstNonceSpec`,
-on an entry where `ClaimFree` (`GrindClaimMem.lean`) holds too: the clause `GrindClaimPre` lacks
-(the direction flag clear, and the stack, the return address included, apart from what the closure
-reads).
+`FiatShamirState::grind` (`grindClaimSym`), placed, meets `GrindClaimSpec` given `FirstNonceSpec`.
 
 The closure, by the cuts of
 `Elf.X64.Sym.Cfg.At2`. Its frame (region 0, ghost 17 its base) is the 64 bytes below the entry's RSP
@@ -48,7 +45,8 @@ the tasks left.
 namespace ProverAsm.Transcript.X64Tier.GrindClaim
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
+open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open ProverAsm.Statement.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Transcript.FiatShamirProverFiatShamirStateClosure0 (code)
 
@@ -256,7 +254,7 @@ theorem exit_done {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
     simp only [exitOk, Bool.and_eq_true] at hok
     exact hok.2
   have hso := hm.sameOutside_within hA.wf hlim
-  refine ⟨hpc', hrsp, hv, (hB.mem.trans hso).mono fun a h => ?_, hsv⟩
+  refine ⟨hpc', hrsp, hv, (hB.mem.trans hso).mono fun a h => ?_, hsv, hm.df.trans hB.df⟩
   rcases h with h | h
   · exact .inr h
   · exact (lim_sub c hA h0 h1 hB.best h).elim .inr .inl
@@ -482,7 +480,7 @@ theorem firstPassing_eq {d : MachineData} (hM : c.Mem d) (i : Nat) :
         (grindMask c.bits) := by
   have hB := (c.envAt hM).2.2.2.2.2.2.2.2.1
   have hl : (lanesBytes c.tmpl).length = 200 := by simp [lanesBytes, wordBytes]
-  have hpos : c.pos < 25 := c.pre.2.2.2.2.2.2.1
+  have hpos : c.pos < 25 := c.pos_lt
   rw [← hl, NativeRustcX64.Hasher.bytesOf_of_bytesAt hB, lanesOf_lanesBytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)]
   rfl
@@ -529,24 +527,24 @@ theorem head_call (hFN : FirstNonceSpec) {g : Nat → BitVec 64} {st : MachineSt
     rfl
   have hr8 : UInt64.ofBitVec (reg st1.data .r8) = grindMask c.bits := by
     show UInt64.ofBitVec (st1.data.regs.get64 .r8) = _
-    rw [hm.regs .r8 _ rfl, ← r8_val c.pre.2.2.2.2.2.2.2.1, ← l9]
+    rw [hm.regs .r8 _ rfl, ← r8_val c.bits_lt, ← l9]
     rfl
   have hE := c.envAt hM1
   have rt := c.reads_ok (r := (c.e.template, 200)) (by simp [GrindEnv.reads])
   have hpre : FirstNoncePre st1.data := by
     refine ⟨hm.df.trans hL.df, ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, ?_⟩, fun t ht => ?_, ?_, ?_⟩
     · rw [← stackOf, hso]
-      exact fun i hi => hk _ (c.pre.2.2.1.2.2 i (by omega))
-    · obtain ⟨hb, hmap, hnwt, hap⟩ := c.pre.2.2.2.1 t ht
-      exact ⟨c.keepBytes hap hnwt hM1 hb, fun i hi => hk _ (hmap i hi), hnwt,
-        hso ▸ apart_fn c hap⟩
+      exact fun i hi => hk _ (c.stack.2.2 i (by omega))
+    · obtain ⟨hb, hmap, hnwt, hap, hal⟩ := c.table ht
+      exact ⟨c.keepBytes hap hnwt hM1 hb, ⟨fun i hi => hk _ (hmap i hi), hnwt,
+        hso ▸ apart_fn c hap⟩, hal⟩
     · rw [hrdi]
       have hl : (lanesBytes c.tmpl).length = 200 := by simp [lanesBytes, wordBytes]
       refine ⟨fun i hi => ?_, rt.2.1, hso ▸ apart_fn c rt.1⟩
       rw [hE.2.2.2.2.2.2.2.2.1 i (by omega)]
       rfl
     · rw [hrsi, BitVec.toNat_ofNat]
-      have := c.pre.2.2.2.2.2.2.1
+      have := c.pos_lt
       omega
   refine Eventually.mono (At2.call hA hm hpc hFN hpre rfl (σ := []) (res := [(.rax, 29)])
     (resM := []) (p := 7) (lim := [(0, 0, 8)]) (clim := []) (cp := []) (Rc := Out c)
@@ -751,29 +749,29 @@ theorem regOk_read {a : BitVec 64} {n : Nat} (hr : (a, n) ∈ c.e.reads c.data)
   ⟨(c.reads_ok hr).1, (c.reads_ok hr).2.1, hm⟩
 
 theorem regOk_best : RegOk c c.e.best 8 :=
-  ⟨c.best_ok.1, c.best_ok.2, c.pre.2.2.2.2.2.1.1⟩
+  ⟨c.best_ok.1, c.best_ok.2, c.pre.2.2.2.2.2.2.2.1⟩
 
 theorem regOk_data : RegOk c c.data 16 := by
-  obtain ⟨h1, h2, -⟩ := c.pre.2.2.2.2.1
+  obtain ⟨h1, h2, -⟩ := c.inv.1
   exact regOk_read c (by simp [GrindEnv.reads]) (mapped_two (o := 8) h1.1 h2.1)
 
 theorem regOk_ctx : RegOk c c.e.ctx 16 := by
-  obtain ⟨-, -, h3, h4, -⟩ := c.pre.2.2.2.2.1
+  obtain ⟨-, -, h3, h4, -⟩ := c.inv.1
   exact regOk_read c (by simp [GrindEnv.reads]) (mapped_two (o := 8) h3.1 h4.1)
 
 theorem regOk_inner : RegOk c c.e.inner 24 := by
-  obtain ⟨-, -, -, -, -, h6, h7, h8, -⟩ := c.pre.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, h6, h7, h8, -⟩ := c.inv.1
   exact regOk_read c (by simp [GrindEnv.reads])
     (mapped_two (o := 16) (mapped_two (o := 8) h6.1 h7.1) h8.1)
 
 theorem regOk_window : RegOk c c.e.window 8 :=
-  regOk_read c (by simp [GrindEnv.reads]) c.pre.2.2.2.2.1.2.2.2.2.1.1
+  regOk_read c (by simp [GrindEnv.reads]) c.inv.1.2.2.2.2.1.1
 
 theorem regOk_lane : RegOk c c.e.lane 8 :=
-  regOk_read c (by simp [GrindEnv.reads]) c.pre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.1.1
+  regOk_read c (by simp [GrindEnv.reads]) c.inv.1.2.2.2.2.2.2.2.2.2.1.1
 
 theorem regOk_bits : RegOk c c.e.bits 1 :=
-  regOk_read c (by simp [GrindEnv.reads]) c.pre.2.2.2.2.1.2.2.2.2.2.2.2.2.2.2.1
+  regOk_read c (by simp [GrindEnv.reads]) c.inv.1.2.2.2.2.2.2.2.2.2.2.1
 
 /-- A region the cuts hold is apart from the frame. -/
 theorem RegOk.frame {a : BitVec 64} {n : Nat} (h : RegOk c a n) {g : Nat → BitVec 64}
@@ -835,7 +833,7 @@ theorem frame_ok {g : Nat → BitVec 64} (hf : rspOf c.m0 - BitVec.ofNat 64 64 =
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
   refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun i hi ho => ?_⟩
-  · have := c.pre.2.2.1.2.2 (firstNonceStack + i) (by omega)
+  · have := c.stack.2.2 (firstNonceStack + i) (by omega)
     rwa [hs, addr_add]
   · unfold Out InRange at ho
     rw [hs, addr_add, BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega)] at ho
@@ -1027,11 +1025,11 @@ theorem entry_spec (hp : Placed code k) (hFN : FirstNonceSpec) :
         rw [hg5]
         exact RegOk.out c rd i hi
       | r + 2, hr => simp [Cut2.entry, Cut.entry, Cut.regions] at hr)
-    ⟨c.mem_refl, c.free.1⟩
+    ⟨c.mem_refl, c.df⟩
   refine At2.walk hp hA wEntry ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hM := mem_leaf c hA rfl c.mem_refl hm (by decide +kernel)
   have hk : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨h1, h2, -⟩ := c.pre.2.2.2.2.1
+  obtain ⟨h1, h2, -⟩ := c.inv.1
   have hb1 : (entry.envAt k (entryG c.m0 64 []) c.m0).base 1 = c.data := hg5
   have l0 : (entry.envAt k (entryG c.m0 64 []) c.m0).load 1 0 8 = c.e.best := by
     rw [load8 (by rw [hb1]; exact w0 h1), ofNat_toNat']
@@ -1044,14 +1042,14 @@ theorem entry_spec (hp : Placed code k) (hFN : FirstNonceSpec) :
   have v18 : (gOf σ0 (entry.envAt k (entryG c.m0 64 []) c.m0) 18).toNat = c.start := by
     show (entryG c.m0 64 [] 4).toNat = _
     rw [entryG_low (by decide), show (4 : Nat) = Reg64.rsi.idx from rfl, fixedG_reg]
-    exact c.pre.1
+    exact c.pre.2.1
   have v19 : (gOf σ0 (entry.envAt k (entryG c.m0 64 []) c.m0) 19).toNat = max c.start c.stop := by
     have e4 : (entryG c.m0 64 [] 4).toNat = c.start := by
       rw [entryG_low (by decide), show (4 : Nat) = Reg64.rsi.idx from rfl, fixedG_reg]
-      exact c.pre.1
+      exact c.pre.2.1
     have e3 : (entryG c.m0 64 [] 3).toNat = c.stop := by
       rw [entryG_low (by decide), show (3 : Nat) = Reg64.rdx.idx from rfl, fixedG_reg]
-      exact c.pre.2.1
+      exact c.pre.2.2.1
     show (Sym.eval _ (.ite _ (.var 4) (.var 3))).toNat = _
     simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
     show (if (decide ((entryG c.m0 64 [] 3).toNat < (entryG c.m0 64 [] 4).toNat) ||
@@ -1154,20 +1152,17 @@ end
 
 @[expose] public section
 
-/-- `GrindClaimSpec` with `ClaimFree`, the clause its precondition lacks, added. -/
-def GrindClaimSpecFree [Host] : Prop :=
-  ∀ e tmpl pos bits w b start stop, Spec (Kraken.label! grindClaimSym)
-    (fun m => GrindClaimPre e tmpl pos bits w b start stop m ∧ ClaimFree e m)
-    (GrindClaimPost e tmpl pos bits w b start stop)
-
-/-- **The grind closure's ingested code, placed, meets its contract given `first_nonce`'s**, on an
-entry where `ClaimFree` holds (`GrindClaimCorrect` with that clause). -/
-theorem grind_claim_correct [Host] {k : Nat} (hp : Placed code k) (hFN : FirstNonceSpec) :
-    GrindClaimSpecFree := by
-  intro e tmpl pos bits w b start stop m ⟨hpre, hfree⟩
+/-- **The grind closure's ingested code, placed, meets its contract given `first_nonce`'s.** -/
+theorem grind_claim_spec [Host] {k : Nat} (hp : Placed code k) (hFN : FirstNonceSpec) :
+    GrindClaimSpec := by
+  intro e tmpl pos bits w b start stop m hpre
   have hl : Kraken.label! grindClaimSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
-  exact entry_spec ⟨e, tmpl, pos, bits, w, b, start, stop, m, hpre, hfree⟩ hp hFN
+  exact entry_spec ⟨e, tmpl, pos, bits, w, b, start, stop, m, hpre⟩ hp hFN
+
+/-- **`GrindClaimCorrect`** on the placed code. -/
+theorem grind_claim_correct (k : Nat) : GrindClaimCorrect (fun [Host] => Placed code k) :=
+  fun hp hFN => grind_claim_spec hp hFN
 
 end
 

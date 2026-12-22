@@ -11,10 +11,10 @@ public import Mathlib.Tactic.FinCases
 /-!
 # The grind closure's call: its memory
 
-A call of the grind closure (`Call`): the contract's parameters, an entry state that meets
-`GrindClaimPre`, and `ClaimFree`, the clause the base statement lacks (the direction flag clear, as
-`first_nonce` needs; the closure's stack, its return address too, apart from what it reads, as
-`first_nonce`'s template and the cut framework need).
+A call of the grind closure (`Call`): the contract's parameters and an entry state that meets
+`GrindClaimPre`. The precondition's facts by name: the stack (`stack`), the job's invariant (`inv`),
+and the stack, its return address too, apart from `best`, what the closure reads and the tables
+(`reads_ok`, `best_ok`, `table`), from the precondition's stack apart from the job's bytes.
 
 While the closure runs, memory differs from the entry's only on its scratch stack (`Call.Mem`)
 until it takes the hit into `best`; then everything it reads is as at the entry (`Call.envAt`,
@@ -29,13 +29,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 
 @[expose] public section
 
-/-- **The clause `GrindClaimPre` lacks**: the direction flag clear (`first_nonce`'s precondition
-asks it) and the call's stack, the return address included, apart from each region the closure
-reads (`first_nonce`'s frame must not hold the template; the pool's `ClaimPre` in
-`prover-fv/a` asks the scratch part). -/
-def ClaimFree [Kraken.Labels] (e : GrindEnv) (m : MachineData) : Prop :=
-  m.df = false ∧ ∀ r ∈ e.reads (reg m .rdi),
-    Apart r.1 r.2 (stackRegion m grindClaimStack).1 (stackRegion m grindClaimStack).2
+/-- Two ranges that do not wrap, the first nonempty, the second holding no byte of the first,
+are apart. -/
+theorem apart_of_not_inRange {a s : BitVec 64} {n N : Nat} (hn : 0 < n) (hN : 0 < N)
+    (ha : NoWrap a n) (hs : NoWrap s N) (h : ∀ p, InRange s N p → ¬ InRange a n p) :
+    Apart a n s N := by
+  unfold Apart
+  by_contra hc
+  unfold NoWrap at ha hs
+  rcases Nat.le_total a.toNat s.toNat with hle | hle
+  · exact h s ((inRange_iff hs).mpr ⟨le_refl _, by omega⟩) ((inRange_iff ha).mpr ⟨hle, by omega⟩)
+  · exact h a ((inRange_iff hs).mpr ⟨hle, by omega⟩) ((inRange_iff ha).mpr ⟨le_refl _, by omega⟩)
 
 /-- A call of the closure: the contract's parameters and an entry that meets its precondition. -/
 structure Call [Kraken.Labels] where
@@ -49,7 +53,6 @@ structure Call [Kraken.Labels] where
   stop : Nat
   m0 : MachineData
   pre : GrindClaimPre e tmpl pos bits w b start stop m0
-  free : ClaimFree e m0
 
 namespace Call
 
@@ -72,8 +75,19 @@ def Mem (d : MachineData) : Prop := SameOutside c.m0.dmem d.dmem (scratch c.m0 g
 
 theorem mem_refl : c.Mem c.m0 := SameOutside.refl _ _
 
+theorem df : c.m0.df = false := c.pre.1
+
+theorem stack : StackOk c.m0 grindClaimStack := c.pre.2.2.2.2.1
+
+/-- The job's invariant at the entry. -/
+theorem inv : GrindInv c.data c.e c.tmpl c.pos c.bits c.w c.m0.dmem := c.pre.2.2.2.2.2.2.1
+
+theorem pos_lt : c.pos < 25 := c.inv.2.2.2.1
+
+theorem bits_lt : c.bits < 64 := c.inv.2.2.2.2.1
+
 theorem stk_toNat : c.stk.toNat + grindClaimStack = (rspOf c.m0).toNat := by
-  have h2 := c.pre.2.2.1.1
+  have h2 := c.stack.1
   show (rspOf c.m0 - BitVec.ofNat 64 grindClaimStack).toNat + _ = _
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   have := (rspOf c.m0).isLt
@@ -81,23 +95,41 @@ theorem stk_toNat : c.stk.toNat + grindClaimStack = (rspOf c.m0).toNat := by
   omega
 
 theorem stk_nw : c.stk.toNat + (grindClaimStack + 8) ≤ 2 ^ 64 := by
-  have := c.pre.2.2.1.2.1
+  have := c.stack.2.1
   have := c.stk_toNat
   omega
+
+/-- A nonempty region of the job's bytes that does not wrap is apart from the stack. -/
+theorem apart_job {a : BitVec 64} {n : Nat} (hr : (a, n) ∈ grindJobRegions c.e c.data) (hn : 0 < n)
+    (hnw : NoWrap a n) : Apart a n c.stk (grindClaimStack + 8) :=
+  apart_of_not_inRange hn (by omega) hnw c.stk_nw fun p hs ha => c.pre.2.2.2.2.2.1 p hs ⟨_, hr, ha⟩
 
 /-- The regions the closure reads: apart from the stack, not wrapping, apart from `best`. -/
 theorem reads_ok {r : BitVec 64 × Nat} (hr : r ∈ c.e.reads c.data) :
     Apart r.1 r.2 c.stk (grindClaimStack + 8) ∧ NoWrap r.1 r.2 ∧ Apart c.e.best 8 r.1 r.2 := by
-  have hd := c.pre.2.2.2.2.2.2.2.2.2 r (List.mem_cons_of_mem _ (List.mem_append_right _ hr))
-  obtain ⟨hnw, hp⟩ := hd
-  refine ⟨c.free.2 r hr, hnw r (by simp), ?_⟩
+  obtain ⟨hnw, hp⟩ := c.inv.2.2.2.2.2.2 r (List.mem_append_left _ hr)
+  have hnwr : NoWrap r.1 r.2 := hnw r (by simp)
+  have hpos := (show ∀ r ∈ c.e.reads c.data, 0 < r.2 by simp [GrindEnv.reads]) r hr
+  refine ⟨c.apart_job (List.mem_cons_of_mem _ (List.mem_append_left _ hr)) hpos hnwr, hnwr, ?_⟩
   simpa using hp
 
 /-- `best`: apart from the stack, not wrapping. -/
 theorem best_ok : Apart c.e.best 8 c.stk (grindClaimStack + 8) ∧ NoWrap c.e.best 8 := by
-  have hd := c.pre.2.2.2.2.2.2.2.2.2 _ (List.mem_cons_self ..)
-  obtain ⟨hnw, hp⟩ := hd
-  refine ⟨by simpa [stackRegion] using hp, hnw (c.e.best, 8) (by simp)⟩
+  have hnw : NoWrap c.e.best 8 :=
+    (c.inv.2.2.2.2.2.2 (c.data, 16) (by simp [GrindEnv.reads])).1 (c.e.best, 8) (by simp)
+  exact ⟨c.apart_job (List.mem_cons_self ..) (by decide) hnw, hnw⟩
+
+/-- A table of `first_nonce`'s: its bytes, mapped, not wrapping, apart from the stack, aligned. -/
+theorem table {t : Label × List UInt8} (ht : t ∈ firstNonceTables) :
+    BytesAt c.m0.dmem (Kraken.label! t.1).toBitVec t.2 ∧
+      Mapped c.m0.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
+      NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
+      Apart (Kraken.label! t.1).toBitVec t.2.length c.stk (grindClaimStack + 8) ∧
+      (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0 := by
+  obtain ⟨hb, hnw, hal⟩ := c.inv.2.2.1 t ht
+  have hpos := (show ∀ t ∈ firstNonceTables, 0 < t.2.length by decide +kernel) t ht
+  exact ⟨hb, fun i hi => by rw [hb i hi]; rfl, hnw, c.apart_job (List.mem_cons_of_mem _ (List.mem_append_right _
+    (List.mem_map.mpr ⟨t, ht, rfl⟩))) hpos hnw, hal⟩
 
 /-- A byte of a region apart from the stack is no byte of the scratch stack. -/
 theorem notScr {a : BitVec 64} {n : Nat} (hap : Apart a n c.stk (grindClaimStack + 8))
@@ -140,7 +172,7 @@ theorem keepBytes {a : BitVec 64} {bs : List UInt8}
 /-- **What the closure reads**, as at the entry. -/
 theorem envAt {d : MachineData} (hd : c.Mem d) :
     GrindEnvAt d.dmem c.data c.e c.tmpl c.pos c.bits c.w := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := c.pre.2.2.2.2.1
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := c.inv.1
   have r0 := c.reads_ok (r := (c.data, 16)) (by simp [GrindEnv.reads])
   have r1 := c.reads_ok (r := (c.e.ctx, 16)) (by simp [GrindEnv.reads])
   have r2 := c.reads_ok (r := (c.e.inner, 24)) (by simp [GrindEnv.reads])
@@ -160,7 +192,7 @@ theorem envAt {d : MachineData} (hd : c.Mem d) :
 
 /-- **`best`**, as at the entry. -/
 theorem bestAt {d : MachineData} (hd : c.Mem d) : WordAt d.dmem c.e.best 8 c.b :=
-  c.keepWord0 c.best_ok.1 c.best_ok.2 hd c.pre.2.2.2.2.2.1 (le_refl _)
+  c.keepWord0 c.best_ok.1 c.best_ok.2 hd c.pre.2.2.2.2.2.2.2 (le_refl _)
 
 end Call
 
