@@ -107,12 +107,9 @@ example : (exec blkLit startLit).map
   rw [blkLit_exec]
   rfl
 
-/-- A word shift by 16 or more clears every lane; a shift right of words is not followed. -/
+/-- A word shift by 16 or more clears every lane. -/
 example : (exec [vins (.vpsll .W16 (Y .mm4) (Y .mm0) (imm 16))] startLit).map
     (fun r => r.1.vreg .mm4) = some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
-  rfl
-
-example : exec [vins (.vpsrl .W16 (Y .mm4) (Y .mm0) (imm 3))] startLit = none := by
   rfl
 
 /-- A fence changes nothing. -/
@@ -602,6 +599,15 @@ example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
 
 example : ((exec [vins (.vpmuludq (Y .mm0) (Y .mm1) (Y .mm2))] muludqSt).map
     fun r => (r.1.vreg .mm0).map (·.drop 2 |>.length)) = some (some 2) := by
+  decide +kernel
+
+/-! ## `VPSRLW` -/
+
+/-- Each 16-bit word shifted right by 4, nothing crossing into the word below. -/
+example : ((exec [vins (.vpsrl .W16 (X .mm0) (X .mm0) (imm 4))]
+      ((init [] []).setVReg .mm0 [.lit 0xabcd_1234_ffff_0001, .lit 0x8000_0000_0010_000f])).map
+    fun r => (r.1.vreg .mm0).map (·.take 2)) =
+    some (some [.lit 0x0abc_0123_0fff_0000, .lit 0x0800_0000_0001_0000]) := by
   decide +kernel
 
 end NativeRustcX64.Sym.Test.Ops
