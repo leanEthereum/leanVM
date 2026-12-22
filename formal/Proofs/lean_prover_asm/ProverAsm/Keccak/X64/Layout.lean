@@ -95,9 +95,9 @@ def base (k : Nat) : SState :=
     |>.withBound (alignFact 2 32).1 (alignFact 2 32).2
     |>.withBound (alignFact 3 32).1 (alignFact 3 32).2
     |>.withKnownBytes 2 0 8 (.lit 0x0605040302010007) |>.withKnownBytes 2 8 8 (.lit 0x0e0d0c0b0a09080f)
-    |>.withKnownBytes 2 16 8 (.lit 0x0605040302010007) |>.withKnownBytes 2 24 8 (.lit 0x0e0d0c0b0a09080f)
+    |>.withKnownBytes 2 16 8 (.lit 0x1615141312111017) |>.withKnownBytes 2 24 8 (.lit 0x1e1d1c1b1a19181f)
     |>.withKnownBytes 3 0 8 (.lit 0x0007060504030201) |>.withKnownBytes 3 8 8 (.lit 0x080f0e0d0c0b0a09)
-    |>.withKnownBytes 3 16 8 (.lit 0x0007060504030201) |>.withKnownBytes 3 24 8 (.lit 0x080f0e0d0c0b0a09)
+    |>.withKnownBytes 3 16 8 (.lit 0x1017161514131211) |>.withKnownBytes 3 24 8 (.lit 0x181f1e1d1c1b1a19)
     |>.withKnownBytes 4 0 8 (.lit (keccakRC.getD 22 0).toNat)
     |>.withKnownBytes 5 0 8 (.lit (keccakRC.getD 23 0).toNat)
     |>.withKnownBytes 0 outPtrOff 8 (.ptr 6 0)
