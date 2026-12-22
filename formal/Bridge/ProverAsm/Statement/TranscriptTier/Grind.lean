@@ -251,7 +251,7 @@ proofs of `grind` and the closure come when the union pin ingests their code. `o
 `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
-    FutexWakeSpec S ∧ DrainSpecLinearizable S cell off ∧ ReserveSpec rt S
+    FutexWakeSpec S ∧ DrainSpecLinearizable rt S cell off ∧ ReserveSpec rt S
 
 end ProverAsm.Statement.TranscriptTier
 

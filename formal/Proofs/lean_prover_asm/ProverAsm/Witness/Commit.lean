@@ -362,25 +362,33 @@ theorem word0 (i : Nat) (hi : i < ents.length) (n : Nat) (hn : n ≤ ents[i].2.2
 
 /-! ## What the entry states share -/
 
-/-- The runtime's GOT slots, all at `0` (the labels' `gotSlot`), hold `0`, every runtime symbol's label. -/
-theorem gotSlots_dm : GotSlots σ dm := by
-  have key : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = 0 := by decide
-  refine ⟨fun l hl ↦ ⟨?_, noWrap_of (by decide), fun _ _ h ↦ h⟩, ?_⟩
-  · rw [key l hl, show gotAddr l = (0 : BitVec 64) from rfl]
-    exact ⟨mapped_of (hold 69 (by decide)) 8 (by decide), (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩
-  · intro b hb
-    obtain rfl : b = (0x61000, 8) := by simpa [σ] using hb
-    intro l _ i hi h
-    rw [show gotAddr l = (0 : BitVec 64) from rfl] at h
-    simp only [InRange] at h
-    bv_omega
+theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
 
-/-- The `n` bytes from `a`, past the GOT slots at `0` and not wrapping around, are apart from them. -/
-theorem gotApart_of {a : BitVec 64} {n : Nat} (h8 : 8 ≤ a.toNat) (hn : a.toNat + n ≤ 2 ^ 64) : GotApart a n := by
-  intro l _ i hi h
-  rw [show gotAddr l = (0 : BitVec 64) from rfl] at h
-  simp only [InRange] at h
+/-- With every runtime GOT slot at `g`, the `n` bytes from `a`, not wrapping around and apart from
+the slot's 8 bytes, hold none of them. -/
+theorem gotApart_at [Labels] {g : BitVec 64} (hg : ∀ l ∈ runtimeSyms, gotAddr l = g) {a : BitVec 64} {n : Nat}
+    (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g.toNat + 8 ≤ 2 ^ 64) (h : g.toNat + 8 ≤ a.toNat ∨ a.toNat + n ≤ g.toNat) :
+    GotApart a n := by
+  intro l hl i hi hr
+  rw [hg l hl] at hr
+  simp only [InRange] at hr
   bv_omega
+
+/-- With every runtime GOT slot at `g` holding `v`, every runtime symbol's label: the slots of a
+runtime that owns nothing, its live blocks apart from them. -/
+theorem gotSlots_at [Labels] {σ : RtState} {d : DataMem} {g : BitVec 64} {v : Nat}
+    (hg : ∀ l ∈ runtimeSyms, gotAddr l = g) (hv : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = v)
+    (hw : WordAt d g 8 v) (hgn : g.toNat + 8 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
+    (hl : ∀ b ∈ σ.live, b.1.toNat + b.2 ≤ 2 ^ 64 ∧ (g.toNat + 8 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ g.toNat)) :
+    GotSlots σ d :=
+  ⟨fun l hl' ↦ ⟨by rw [hg l hl', hv l hl']; exact hw, by rw [NoWrap, hg l hl']; exact hgn, fun _ _ ↦ ho _⟩,
+    fun b hb ↦ gotApart_at hg (hl b hb).1 hgn (hl b hb).2⟩
+
+/-- The runtime's GOT slots, all at `0` (the labels' `gotSlot`), hold `0`, every runtime symbol's label. -/
+theorem gotSlots_dm : GotSlots σ dm :=
+  gotSlots_at (g := 0) (v := 0) (fun _ _ ↦ rfl) (by decide)
+    ⟨mapped_of (hold 69 (by decide)) 8 (by decide), (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩
+    (by decide) (fun _ h ↦ h) (by decide)
 
 theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStack m 0) (h : StackOk m 0) : RtPre rt 0 σ m :=
   ⟨h, trivial,
@@ -405,9 +413,8 @@ theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
     (h3 : ∀ r ∈ rs, 8 ≤ r.1.toNat) :
     Regions σ m S rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_of (h3 r hr) (h1 r hr).1⟩, h2⟩
-
-theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0) (fun _ _ ↦ rfl) (h1 r hr).1 (by decide)
+    (Or.inl (Nat.le_trans (by decide) (h3 r hr)))⟩, h2⟩
 
 theorem regionsApart_of (rs rs' : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, ∀ r' ∈ rs', r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
@@ -559,17 +566,18 @@ theorem sinkJob_steps : sinkJob.Steps :=
   fun _ _ _ h ↦ ⟨h, fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ _ _ h ↦ h⟩
 
 /-- The sink's calls are admissible: race-free, writing nothing. -/
-theorem sinkAdmissible (T : Nat) (cell : BitVec 64) (Pre : DataMem → Prop) (J : BitVec 64 → Prop)
-    (Ready : Claim → DataMem → Prop) (hR : ∀ c d d', Ready c d → Ready c d') (Free : BitVec 64 → Prop)
-    (rs : List (BitVec 64 × Nat)) :
-    SinkAdmissible T cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J Ready Free rs := by
+theorem sinkAdmissible (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre : DataMem → Prop)
+    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (hR : ∀ c d d', Ready c d → Ready c d')
+    (Free : BitVec 64 → Prop) (rs : List (BitVec 64 × Nat)) :
+    SinkAdmissible σ T sc cell (fun _ d ↦ d) Eq Pre sinkJob.Inv J Ready Free rs := by
   refine ⟨fun _ _ ↦ False, fun _ ↦ False, fun _ _ ↦ False, fun _ _ ↦ False,
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p _ ↦ by rw [claimEff_id], fun _ _ _ _ p h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun _ _ _ _ _ ↦ trivial, fun c d d' h _ _ ↦ hR c d d' h,
-      fun c d d' hs p hp ↦ by rw [claimEff_id, claimEff_id]; exact (hs p hp).symm⟩, fun _ _ h ↦ h.elim,
+      fun c d d' hs p hp ↦ by rw [claimEff_id, claimEff_id]; exact (hs p hp).symm⟩,
+    ⟨fun _ _ h ↦ h.elim, fun _ _ h ↦ h.elim, fun _ h ↦ h.elim⟩, fun _ _ h ↦ h.elim,
     Or.inl ⟨fun _ ↦ False, fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun c c' _ d ↦ ?_,
       fun c d d' h _ _ ↦ hR c d d' h⟩⟩
   simp only [claimEff_id]
@@ -629,7 +637,7 @@ theorem transform_pre :
     (word 24 (by decide) (8 * 1) 8 (by decide)).trans (by decide),
     ⟨mapped_of (hold 37 (by decide)) 8 (by decide), (word0 37 (by decide) 8 (by decide)).trans (by decide)⟩,
     mapped_of (hold 25 (by decide)) 48 (by decide), ?_, ?_, ?_, rodataSafe _ (by decide), fun _ _ h ↦ h,
-    sinkAdmissible 1 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _ _⟩
+    sinkAdmissible _ 1 _ 0x6000 _ _ _ (fun _ _ _ h i h1 h2 ↦ ⟨fun e ↦ e, (h i h1 h2).2⟩) _ _⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]

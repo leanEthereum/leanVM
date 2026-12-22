@@ -195,7 +195,7 @@ memory and from each other and mapped, its GOT slots hold its functions (`GotSlo
 scratches' lines is still live, and the workers' scratches hold some lines (`TlsScratch`, which the pool's
 dispatch gives back). -/
 def DispatchRt [Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches) (d : DataMem) : Prop :=
-  rt.Inv σ' d ∧ LiveApart σ' d ∧ GotSlots σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧
+  RtAt rt σ' d ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live) ∧
     ∃ lines', TlsScratch σ' T sc.tbs sc.off lines' d
 
 /-- **The return of a call into code that dispatches**: the runtime after it (`DispatchRt`), the callee-saved
@@ -461,16 +461,20 @@ def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : Data
 (`Confined`) within the job's bytes `J` that write none of the regions `rs`, the sink's invariant `Inv`
 framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`) and by
 any change to the memory the dispatch leaves unstated, `Free` (`FreeFrame`: the workers' scratches the transform's
-dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), and
+dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), every byte
+the claims write, every block `Same` moves and every pointer word it renames in `Free` or apart from the runtime's
+memory, its GOT slots and the `T` workers' scratches `sc` (`FootApart`), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness kept by the others' steps (`ReadySteps`). -/
-def SinkAdmissible (T : Nat) (cell : BitVec 64) (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
+def SinkAdmissible [Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+    (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rs : List (BitVec 64 × Nat)) : Prop :=
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ Confined (claimEff be) W R cell ∧ InvFrame Inv W ∧
     InvSame Same Inv ∧ ReadySame Same Ready ∧ FreeFrame (claimEff be) Inv Ready Free ∧
+    FootApart σ T sc.tbs sc.off sc.lines Free W B P ∧
     (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
     ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧ ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
@@ -576,7 +580,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
-    SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
+    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
       (ScratchFree σ T sc.tbs sc.off sc.lines m.dmem)
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T)
 

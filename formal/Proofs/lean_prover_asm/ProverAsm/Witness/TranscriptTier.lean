@@ -121,7 +121,8 @@ def labelAddr (l : Label) : Int64 :=
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
   else if l = poolLabel then 0x1780 else 0x1800
 
-instance labels : Labels := ⟨labelAddr, fun _ ↦ 0⟩
+/-- Every GOT slot at `0x1528`, the vtable's word holding `0x1800`, every runtime symbol's label. -/
+instance labels : Labels := ⟨labelAddr, fun _ ↦ 0x1528⟩
 
 /-- RSP at entry, and the stack below it. -/
 abbrev rsp0 : Nat := 0x6FFFFFF8
@@ -309,9 +310,21 @@ theorem stackOk_dm {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rs
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
+theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
+  have key : ∀ l ∈ runtimeSyms, (Labels.label l).toBitVec.toNat = 0x1800 := by decide +kernel
+  refine ⟨fun l hl ↦ ⟨?_, (show NoWrap 0x1528#64 8 by unfold NoWrap; decide), fun _ _ h ↦ h⟩, fun _ hb ↦ by simp [σ1] at hb⟩
+  rw [key l hl]
+  exact wordIdx 8 rfl rfl
+
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
-    (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m :=
-  ⟨stackOk_dm m hd hr hn, trivial, ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1]⟩, fun _ _ h ↦ h⟩
+    (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m := by
+  refine ⟨stackOk_dm m hd hr hn, trivial,
+    ⟨fun _ hb ↦ by simp [σ1] at hb, by simp [LiveDisjoint, σ1], fun _ hb ↦ by simp [σ1] at hb⟩,
+    fun _ _ h ↦ h, hd ▸ gotSlots e, fun l _ i hi h ↦ ?_⟩
+  rw [show gotAddr l = 0x1528#64 from rfl] at h
+  simp only [scratchRet, InRange, hr] at h
+  simp only [stackBytes] at hn
+  bv_omega
 
 theorem blocks_nil (h : VecHdr) (hc : h.cap = 0) (size : Nat) (d : DataMem) :
     BlocksLive σ1 d (h.block size) := by
