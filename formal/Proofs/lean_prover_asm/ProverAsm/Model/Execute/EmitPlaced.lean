@@ -23,8 +23,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM
 /-! ## The statement's writes -/
 
 /-- **A write** sets its cell and keeps every value the memory holds. -/
-theorem put_get {m m' : Exec.Mem} (hw : m.WF) {c : Nat} {v : E} (h : m.put c v = .ok m') :
-    m'.WF ∧ m'.get c = some v ∧ ∀ x w, m.get x = some w → m'.get x = some w := by
+theorem put_get {m m' : Exec.Mem} (hw : SpecMem.WF m) {c : Nat} {v : E} (h : m.put c v = .ok m') :
+    SpecMem.WF m' ∧ m'.get c = some v ∧ ∀ x w, m.get x = some w → m'.get x = some w := by
   rw [Exec.Mem.put_eq] at h
   rcases hc : m.cellD c with _ | w | k <;> rw [hc] at h
   · cases h
@@ -33,13 +33,13 @@ theorem put_get {m m' : Exec.Mem} (hw : m.WF) {c : Nat} {v : E} (h : m.put c v =
     · simp only [Exec.Mem.get_setCell_lit, ↓reduceIte]
     · rw [Exec.Mem.get_setCell_lit]
       split_ifs with hxc
-      · subst hxc; rw [Exec.Mem.get_eq, hc] at hx; cases hx
+      · subst hxc; rw [SpecMem.get_eq, hc] at hx; cases hx
       · rw [Exec.Mem.get_ensure]; exact hx
   · dsimp only at h
     split_ifs at h with hwv
     cases h
     refine ⟨hw.ensure c, ?_, fun x w hx ↦ by rw [Exec.Mem.get_ensure]; exact hx⟩
-    rw [Exec.Mem.get_ensure, Exec.Mem.get_eq, hc, hwv]
+    rw [Exec.Mem.get_ensure, SpecMem.get_eq, hc, hwv]
   · have hck : m.clsOf c = some k := Exec.Mem.clsOf_eq_some.2 hc
     dsimp only at h
     rcases hj : (m.vals[k]?).join with _ | w <;> simp only [hj] at h
@@ -47,7 +47,7 @@ theorem put_get {m m' : Exec.Mem} (hw : m.WF) {c : Nat} {v : E} (h : m.put c v =
       have hsv : ∀ i, ({ m.ensure c with vals := m.vals.set! k (some v) } : Exec.Mem).get i =
           ((m.ensure c).setVal k (some v)).get i := fun _ ↦ rfl
       refine ⟨(hw.ensure c).setVal k (some v), ?_, fun x w hx ↦ ?_⟩
-      · simp only [hsv, Exec.Mem.setVal_get, Exec.Mem.clsOf_ensure, Exec.Mem.ensure_vals, hck,
+      · simp only [hsv, Exec.Mem.setVal_get, Exec.Mem.clsOf_ensure, SpecMem.ensure_vals, hck,
           (hw.cls c k hck).1, and_self, ↓reduceIte]
       · rw [hsv, Exec.Mem.setVal_get]
         split_ifs with hx'
@@ -61,7 +61,7 @@ theorem put_get {m m' : Exec.Mem} (hw : m.WF) {c : Nat} {v : E} (h : m.put c v =
 
 /-- Writes in turn set their cells and keep every value the memory holds. -/
 theorem foldlM_put_get (f : Nat → E) :
-    ∀ (l : List (Nat × Nat)) {m m' : Exec.Mem}, m.WF →
+    ∀ (l : List (Nat × Nat)) {m m' : Exec.Mem}, SpecMem.WF m →
       l.foldlM (fun m (p : Nat × Nat) ↦ m.put p.1 (f p.2)) m = .ok m' →
       (∀ p ∈ l, m'.get p.1 = some (f p.2)) ∧ ∀ x w, m.get x = some w → m'.get x = some w
   | [], m, m', _, h => by cases h; exact ⟨fun _ hp ↦ (by cases hp), fun _ _ hx ↦ hx⟩
@@ -94,7 +94,7 @@ def placedBytes' (mem : Exec.Mem) (cells : List Nat) (o : Nat) (val : List UInt8
 cell `fp + out + k` with limbs `2k` and `2k + 1` of the cells' bytes, the output's value spliced
 in, for each of its `placedCells c` cells. -/
 theorem exec_keccak_placed {C : Exec.Ctx} {u v : Exec.St} {ins : Array Nat} {out : Nat}
-    {flags : KeccakFlags} (hwf : u.mem.WF) (h : Exec.runOp C u (.keccak ins out flags) = .ok v)
+    {flags : KeccakFlags} (hwf : SpecMem.WF u.mem) (h : Exec.runOp C u (.keccak ins out flags) = .ok v)
     {c : Fin 8} (hpl : flags.place = some c) :
     ∃ val : List UInt8, val.length = 20 ∧ ∀ k < placedCells c,
       v.mem.get (u.fp + (out + k)) = some (E.ofLimbs

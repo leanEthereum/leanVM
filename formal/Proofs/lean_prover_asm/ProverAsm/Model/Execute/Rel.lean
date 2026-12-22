@@ -60,7 +60,7 @@ variable {T : Type}
 structure MemRel (rm : Mem T) (sm : Exec.Mem) : Prop where
   used : rm.used = sm.used
   pages : rm.used ≤ rm.pages * page
-  wf : sm.WF
+  wf : SpecMem.WF sm
   state : ∀ c, (rm.cells c).state = sstate sm c
   word : ∀ c, (rm.cells c).word = sm.peek c
   above : ∀ c, sm.used ≤ c → sm.get c = none ∧ sm.clsOf c = none

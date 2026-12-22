@@ -80,7 +80,8 @@ theorem AllocOk.rtPost [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineD
 theorem AllocOk.got_frame [Kraken.Labels] {σ : RtState} {m : MachineData} {d d' : DataMem}
     {q : BitVec 64} {n : Nat} (hA : AllocOk σ m d q n)
     (h : ∀ p, ¬ InRange q n p → d'.get? p = d.get? p) : GotSlots (grant σ q n) d' :=
-  GotSlots.frame hA.got fun l hl i hi => h _ (hA.got.2 (q, n) (List.mem_cons.mpr (.inl rfl)) l hl i hi)
+  GotSlots.frame hA.got fun l hl i hi =>
+    h _ (hA.got.2.1 (q, n) (List.mem_cons.mpr (.inl rfl)) l hl i hi)
 
 theorem round_toNat (x : BitVec 64) (hx : x.toNat + 15 < 2 ^ 64) :
     (BitVec.ushiftRight (x + 15#64) 4 <<< 4).toNat = (x.toNat + 15) / 16 * 16 := by
@@ -340,7 +341,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
     simp only [grant, List.mem_cons] at hb
     rcases hb with rfl | hb
     · exact gotApart_of_own hpre.2.2.2.2.1 fun i hi' => hown3 i (by omega)
-    · exact hpre.2.2.2.2.1.2 b hb
+    · exact hpre.2.2.2.2.1.2.1 b hb
 
 end
 

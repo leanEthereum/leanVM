@@ -618,6 +618,13 @@ def target (S : SState) : RelRegOrMem → Option Label
     let v ← S.readRM (.mem a : RegOrMem .W64)
     asLabel v
 
+/-- The value of an indirect control target: a register's, or the 8 bytes at an address
+(`RelRegOrMem.interp` of `.reg` and `.mem`), as a symbolic value; none for a relative target. -/
+def targetVal (S : SState) : RelRegOrMem → Option Sym
+  | .rel _ => none
+  | .reg r => S.getR r
+  | .mem a => S.readRM (.mem a : RegOrMem .W64)
+
 end SState
 
 /-- An 8-bit immediate (`(imm.interp p).toBitVec.take 8`). -/
@@ -902,6 +909,18 @@ def call (t : RelRegOrMem) (S : SState) : Option (SState × Exit) := do
   let sp' := mkSub64 sp (.lit 8)
   let S' ← (S.setReg .rsp (some sp')).storeAt sp' 8 .retAddr
   some (S', .call l)
+
+/-- `CALL` to a target that is a symbolic value `v` (not a label): the return address pushed, `v`
+the address called. -/
+def callVal (t : RelRegOrMem) (S : SState) : Option (SState × Sym) := do
+  let v ← S.targetVal t
+  let sp ← S.reg .rsp
+  let sp' := mkSub64 sp (.lit 8)
+  let S' ← (S.setReg .rsp (some sp')).storeAt sp' 8 .retAddr
+  some (S', v)
+
+/-- `JMP` to a target that is a symbolic value. -/
+def jmpVal (t : RelRegOrMem) (S : SState) : Option Sym := S.targetVal t
 
 /-- `RET`: to the address popped. -/
 def ret (S : SState) : Option (SState × Exit) := do
@@ -1584,6 +1603,17 @@ def stepD : Directive → SState → Option (SState × Exit)
   | .align _ (some 0x90), S => some (S, .fall)
   | .instr (.regular .W64 _ op), S => stepOp op S
   | .instr (.avx .W64 _ op), S => stepAvx op S
+  | _, _ => none
+
+/-- A `call` through a symbolic target (`callq *40(%r8)`), which `stepD` does not follow: the state
+after it and the address it calls. -/
+def stepCallVal : Directive → SState → Option (SState × Sym)
+  | .instr (.regular .W64 _ (.call t)), S => Step.callVal t S
+  | _, _ => none
+
+/-- A `jmp` through a symbolic target (a tail call `jmpq *40(%r8)`): the address it goes to. -/
+def stepJmpVal : Directive → SState → Option Sym
+  | .instr (.regular .W64 _ (.jmp t)), S => Step.jmpVal t S
   | _, _ => none
 
 /-- **The symbolic executor**: the block `ds` run on `S`, and how it ends. Only its last directive

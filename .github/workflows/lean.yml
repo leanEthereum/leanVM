@@ -271,8 +271,9 @@ jobs:
       # soon as their executables are built; then the build of `LeanVM LeanVMTests` (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
       # Lean's three, `LeanVM.lean`'s `#guard_msgs`), the executables, and the checks that read the build.
-      # Each check's output is printed when all are done; any failure fails the step.
-      - name: Regenerate, build and check (check-all.sh lean_vm vectors)
+      # Each check's output is printed when all are done; any failure fails the step. Then the prover's end package
+      # (`prover_end`), which requires lean_vm and lean_prover_asm and builds on lean_vm's build.
+      - name: Regenerate, build and check (check-all.sh lean_vm vectors prover_end)
         working-directory: formal
         env:
           CHECK_ALL_LOG_DIR: ${{ runner.temp }}/lean-vm-profile/check-all
@@ -291,7 +292,7 @@ jobs:
             done
           }
           trap snapshot_tables EXIT
-          ./check-all.sh lean_vm vectors 2>&1 | tee "$profile/gate.log"
+          ./check-all.sh lean_vm vectors prover_end 2>&1 | tee "$profile/gate.log"
       # The regeneration and the checks wrote only ignored files: they changed nothing committed (the
       # generated regions of hand-written files are current), and `.gitignore` covers every file written.
       - name: The regeneration changed nothing committed
