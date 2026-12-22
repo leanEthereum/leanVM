@@ -231,39 +231,39 @@ def mlOk (k : ℕ) (fn : Fn) (m : Map CmName) : Bool :=
 theorem ml_tab : ∀ k, k < 17 → ∃ (fn : Fn) (m : Map CmName),
     coreProgram.find? (mlNames.getD k 0) = some fn ∧ coreProgram.loop (mlNames.getD k 0) = false ∧
       m.check fn (cmlRef k) = true ∧ mlOk k fn m = true
-  | 0, _ => ⟨_, cmlMap0, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl,
+  | 0, _ => ⟨_, cmlMap0, find% «child_claim_list_mono_last__L0»,
     by decide +kernel, cml_linked0, by decide +kernel⟩
-  | 1, _ => ⟨_, cmlMap1, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L1») rfl,
+  | 1, _ => ⟨_, cmlMap1, find% «child_claim_list_mono_last__L1»,
     by decide +kernel, cml_linked1, by decide +kernel⟩
-  | 2, _ => ⟨_, cmlMap2, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L2») rfl,
+  | 2, _ => ⟨_, cmlMap2, find% «child_claim_list_mono_last__L2»,
     by decide +kernel, cml_linked2, by decide +kernel⟩
-  | 3, _ => ⟨_, cmlMap3, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L3») rfl,
+  | 3, _ => ⟨_, cmlMap3, find% «child_claim_list_mono_last__L3»,
     by decide +kernel, cml_linked3, by decide +kernel⟩
-  | 4, _ => ⟨_, cmlMap4, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L4») rfl,
+  | 4, _ => ⟨_, cmlMap4, find% «child_claim_list_mono_last__L4»,
     by decide +kernel, cml_linked4, by decide +kernel⟩
-  | 5, _ => ⟨_, cmlMap5, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L5») rfl,
+  | 5, _ => ⟨_, cmlMap5, find% «child_claim_list_mono_last__L5»,
     by decide +kernel, cml_linked5, by decide +kernel⟩
-  | 6, _ => ⟨_, cmlMap6, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L6») rfl,
+  | 6, _ => ⟨_, cmlMap6, find% «child_claim_list_mono_last__L6»,
     by decide +kernel, cml_linked6, by decide +kernel⟩
-  | 7, _ => ⟨_, cmlMap7, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L7») rfl,
+  | 7, _ => ⟨_, cmlMap7, find% «child_claim_list_mono_last__L7»,
     by decide +kernel, cml_linked7, by decide +kernel⟩
-  | 8, _ => ⟨_, cmlMap8, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L8») rfl,
+  | 8, _ => ⟨_, cmlMap8, find% «child_claim_list_mono_last__L8»,
     by decide +kernel, cml_linked8, by decide +kernel⟩
-  | 9, _ => ⟨_, cmlMap9, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L9») rfl,
+  | 9, _ => ⟨_, cmlMap9, find% «child_claim_list_mono_last__L9»,
     by decide +kernel, cml_linked9, by decide +kernel⟩
-  | 10, _ => ⟨_, cmlMap10, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L10») rfl,
+  | 10, _ => ⟨_, cmlMap10, find% «child_claim_list_mono_last__L10»,
     by decide +kernel, cml_linked10, by decide +kernel⟩
-  | 11, _ => ⟨_, cmlMap11, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L11») rfl,
+  | 11, _ => ⟨_, cmlMap11, find% «child_claim_list_mono_last__L11»,
     by decide +kernel, cml_linked11, by decide +kernel⟩
-  | 12, _ => ⟨_, cmlMap12, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L12») rfl,
+  | 12, _ => ⟨_, cmlMap12, find% «child_claim_list_mono_last__L12»,
     by decide +kernel, cml_linked12, by decide +kernel⟩
-  | 13, _ => ⟨_, cmlMap13, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L13») rfl,
+  | 13, _ => ⟨_, cmlMap13, find% «child_claim_list_mono_last__L13»,
     by decide +kernel, cml_linked13, by decide +kernel⟩
-  | 14, _ => ⟨_, cmlMap14, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L14») rfl,
+  | 14, _ => ⟨_, cmlMap14, find% «child_claim_list_mono_last__L14»,
     by decide +kernel, cml_linked14, by decide +kernel⟩
-  | 15, _ => ⟨_, cmlMap15, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L15») rfl,
+  | 15, _ => ⟨_, cmlMap15, find% «child_claim_list_mono_last__L15»,
     by decide +kernel, cml_linked15, by decide +kernel⟩
-  | 16, _ => ⟨_, cmlMap16, coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L16») rfl,
+  | 16, _ => ⟨_, cmlMap16, find% «child_claim_list_mono_last__L16»,
     by decide +kernel, cml_linked16, by decide +kernel⟩
   | k + 17, hk => absurd hk (by omega)
 

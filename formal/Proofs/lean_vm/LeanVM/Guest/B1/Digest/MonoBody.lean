@@ -65,7 +65,7 @@ theorem mb_linked : mbMap.checkC Fn.«child_claim_list_mono».core mbRef = true 
 theorem child_claim_list_mono_fwd {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd fn_idx% «child_claim_list_mono» args rets) :
     MonoBodyM (coreProgram.Rel rd) rd args rets := by
-  rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl)] at h
+  rw [rel_iff_fnSem find% «child_claim_list_mono»] at h
   obtain ⟨ρ, rfl, hs, rfl⟩ := (Map.checkC_semC_iff mb_linked _ _).mp h
   exact mbRef_fwd hs
 

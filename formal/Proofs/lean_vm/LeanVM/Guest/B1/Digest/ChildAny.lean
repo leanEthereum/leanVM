@@ -75,7 +75,7 @@ theorem an_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd anyRef.bo
 /-- **`child_claim_list_any`'s core IR gives its meaning.** -/
 theorem child_claim_list_any_fwd {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd fn_idx% «child_claim_list_any» args rets) : ChildAnyM rd args rets :=
-  anyRef_fwd (((rel_iff_sem (coreProgram_find?_at (j := idx% «child_claim_list_any») rfl) _ _).trans
+  anyRef_fwd (((rel_iff_sem find% «child_claim_list_any» _ _).trans
     (Map.checkC_sem_iff an_linked _ _ (an_callsOk rd))).mp h)
 
 end

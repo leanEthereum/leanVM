@@ -125,7 +125,7 @@ theorem cd_linked : LinkedC Fn.«claim_list_digest».core cdRef = true := by
 /-- **`claim_list_digest`'s core IR is its meaning.** -/
 theorem claim_list_digest_iff (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd fn_idx% «claim_list_digest» args rets ↔ ClaimDigestM rd args rets :=
-  (rel_iff_sem (coreProgram_find?_at (j := idx% «claim_list_digest») rfl) _ _).trans <|
+  (rel_iff_sem find% «claim_list_digest» _ _).trans <|
     (Map.checkC_sem_iff cd_linked _ _
       ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl, fun _ _ => Iff.rfl,
         trivial, trivial, trivial⟩, trivial, trivial⟩).trans

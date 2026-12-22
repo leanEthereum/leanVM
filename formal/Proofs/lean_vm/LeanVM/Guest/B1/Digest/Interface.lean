@@ -135,10 +135,10 @@ def list_split_sound_Spec : Prop :=
 
 theorem find_statement_digest : coreProgram.find? fn_idx% «statement_digest» = some fn% «statement_digest»
     :=
-  coreProgram_find?_at (j := idx% «statement_digest») rfl
+  find% «statement_digest»
 
 theorem find_list_split : coreProgram.find? fn_idx% «list_split» = some fn% «list_split» :=
-  coreProgram_find?_at (j := idx% «list_split») rfl
+  find% «list_split»
 
 end
 end LeanVM.Guest.B1.Digest

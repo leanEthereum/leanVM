@@ -95,7 +95,7 @@ private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r 
 and computes its digest.** -/
 theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
   intro rd hm args rets h
-  have hs := ((rel_iff_sem (coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl) _ _).trans
+  have hs := ((rel_iff_sem find% «child_claim_list_digest» _ _).trans
     (Map.checkC_sem_iff ccd_linked _ _ ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl,
       ⟨⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩, ⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩⟩,
       trivial⟩, trivial⟩)).mp h

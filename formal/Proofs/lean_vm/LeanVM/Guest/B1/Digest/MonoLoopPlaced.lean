@@ -257,11 +257,11 @@ theorem mlp_oks :
 
 theorem mlp_find0 :
     coreProgram.find? fn_idx% «child_claim_list_mono_loop0» = some Fn.«child_claim_list_mono_loop0».core :=
-  coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl
+  find% «child_claim_list_mono_loop0»
 
 theorem mlp_find1 :
     coreProgram.find? fn_idx% «child_claim_list_mono_loop1» = some Fn.«child_claim_list_mono_loop1».core :=
-  coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl
+  find% «child_claim_list_mono_loop1»
 
 end
 end LeanVM.Guest.B1.Digest

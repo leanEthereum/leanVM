@@ -88,7 +88,7 @@ theorem child_claim_list_any_loop0_iff (rd : Reader) (k : ℕ) (n e r b l c : E)
     coreProgram.Rel rd fn_idx% «child_claim_list_any_loop0» [gen ^ k, n, e, r, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → CaFrameM claimBig bigBlocks rd c e r b l (gen ^ j) :=
-  loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «child_claim_list_any_loop0») rfl)
+  loop_iff (fun d x => (relN_succ_iff find% «child_claim_list_any_loop0»
     d _ _).trans ((Map.checkC_semC_iff ca_linked0 _ _).trans
       (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
 
@@ -97,7 +97,7 @@ theorem child_claim_list_any_loop1_iff (rd : Reader) (k : ℕ) (n e r b l c : E)
     coreProgram.Rel rd fn_idx% «child_claim_list_any_loop1» [gen ^ k, n, e, r, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → CaFrameM claimGroup groupBlocks rd c e r b l (gen ^ j) :=
-  loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «child_claim_list_any_loop1») rfl)
+  loop_iff (fun d x => (relN_succ_iff find% «child_claim_list_any_loop1»
     d _ _).trans ((Map.checkC_semC_iff ca_linked1 _ _).trans
       (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
 
