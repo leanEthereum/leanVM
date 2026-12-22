@@ -13,7 +13,7 @@
 
 use ::lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use ::lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-pub use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS, PROTOCOL_VERSION};
+pub use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS, PROTOCOL_VERSION, RAW_PCS_WEIGHT};
 pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 use dispatch::TieredProver as P;
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
@@ -54,7 +54,7 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
 ///   but slower proving.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `8200` a raw leanPCS opening, `1` a child's claim of any list.
+///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening, `1` a child's claim of any list.
 ///
 /// # Errors
 ///
@@ -110,9 +110,11 @@ pub mod lean_sphincs {
 /// which an aggregate proof carries.
 pub mod lean_pcs {
     pub use lean_pcs_verifier::{
-        Commitment, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, STATEMENT_BYTES, Statement,
-        VERSION, statement, verify,
+        Commitment, DIGEST_BYTES, Digest, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim,
+        STATEMENT_BYTES, VERSION, statement, verify,
     };
+    /// The field of a claim's out-of-domain value, point and value.
+    pub use verifier::E;
 }
 
 /// leanVRF, a Merkle tree over SHAKE256 with one leaf per slot.

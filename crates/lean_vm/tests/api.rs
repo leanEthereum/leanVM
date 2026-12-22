@@ -187,17 +187,44 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_pcs::{PcsClaim, statement};
+    use lean_pcs::{Commitment, DIGEST_BYTES, Digest, E, PcsClaim, statement};
     setup(0);
     let open = |seed: u64| -> (PcsClaim, Vec<u8>) {
         let words: Vec<_> = (0..1u64 << 16).map(|i| primitives::field::F64(i + seed)).collect();
         let committed = lean_pcs_prover::commit(words);
-        let point: Vec<_> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
+        let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
         lean_pcs_prover::open(committed, &point)
     };
     let openings = vec![open(1), open(2)];
     assert!(lean_pcs::verify(&openings[0].0, &openings[0].1));
-    let wanted = statement(&[openings[0].0.clone(), openings[1].0.clone()]).unwrap();
+    let wanted: LeanPcsStatement = statement(&[openings[0].0.clone(), openings[1].0.clone()]).unwrap();
+    // A claim is built from its parts.
+    let claim = &openings[0].0;
+    let root: [u8; DIGEST_BYTES] = claim.commitment.root.0;
+    let rebuilt = PcsClaim {
+        commitment: Commitment {
+            root: Digest(root),
+            ood: claim.commitment.ood,
+        },
+        point: claim.point.clone(),
+        value: claim.value,
+    };
+    assert_eq!(&rebuilt, claim);
+    // A node weighs at most `200000`, which the raw openings must fit.
+    const { assert!(2 * RAW_PCS_WEIGHT <= 200_000) };
+    // An opening the native verifier refuses is refused before proving.
+    let mut forged = openings[0].clone();
+    *forged.1.last_mut().unwrap() ^= 1;
+    let refused = aggregate(
+        &[],
+        vec![],
+        vec![],
+        vec![vec![forged]],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    );
+    assert_eq!(refused.err(), Some(AggregateError::InvalidOpening));
     // A leaf verifies the openings, and a parent carries the statement up.
     let leaf = aggregate(
         &[],
