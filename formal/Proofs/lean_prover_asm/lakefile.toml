@@ -15,6 +15,7 @@ defaultTargets = [
   "ProverAsmKeccakX64",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
+  "ProverAsmMerkleX64",
   "ProverAsmModelLayout",
   "ProverAsmModelWitness",
   "ProverAsmModelRingSwitch",
@@ -50,6 +51,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverAsmCommitX64",
   "ProverX64V3ClmulField",
   "ProverX64V3ClmulBitFold",
   "ProverX64V3ClmulTrace",
@@ -218,6 +220,13 @@ name = "ProverAsmModelMerkle"
 roots = []
 globs = ["ProverAsm.Model.Merkle.+"]
 
+# What the Merkle builder's machine proofs share (`ProverAsm/Commit/X64/{Digests,Arith,Mem}.lean`): digests
+# in memory, the machine's arithmetic, byte ranges and a callee's stack.
+[[lean_lib]]
+name = "ProverAsmMerkleX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Digests", "ProverAsm.Commit.X64.Arith", "ProverAsm.Commit.X64.Mem"]
+
 [[lean_lib]]
 name = "ProverAsmModelLayout"
 roots = []
@@ -272,7 +281,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
   "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
   "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
   "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
-  "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
+  "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild", "ProverAsm.Runtime.Sites.NttDrivers"]
 
 # The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
 # witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
@@ -494,6 +503,12 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
+[[lean_lib]]
+name = "ProverAsmCommitX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.+"]
 
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
 # model (`ProverAsm.Mle.BitFold`) and the runtime's contracts for `malloc`, `memset` and `memcpy`.
