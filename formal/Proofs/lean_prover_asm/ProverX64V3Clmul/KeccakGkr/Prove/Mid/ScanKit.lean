@@ -1107,13 +1107,14 @@ theorem groupsM_nil (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = []) : groupsM c = 
 
 /-- **`P702` with both tables empty**: no slot, no group. -/
 theorem P702.of_empty (hsk : ScanK c [] g d) (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = [])
-    (h100 : g 100 = 0) (h102 : g 102 = 0) (h104 : g 104 = 0) (h106 : g 106 = 0) : P702 c g d := by
+    (h100 : g 100 = 0) (h102 : g 102 = 0) (h104 : g 104 = 0) (h106 : g 106 = 0)
+    (hbws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog) : P702 c g d := by
   have hg := groupsM_nil h0 h1
   have e0 : tblBl g 0 = [] := by show capBl (g 103) (g 104) 8 = []; rw [h104, capBl_zero]
   have e1 : tblBl g 1 = [] := by show capBl (g 105) (g 106) 8 = []; rw [h106, capBl_zero]
   have e2 : grpBl g = [] := by show capBl (g 101) (g 100) 24 = []; rw [h100, capBl_zero]
   have hbl : blk702 c g = scanBl c g [] := by rw [blk702_eq, e0, e1, e2]; rfl
-  exact ⟨hsk.k, by rw [hbl]; exact hsk.run, hsk.cw, hsk.cwLen, hsk.bw, hsk.bwLen,
+  exact ⟨hsk.k, by rw [hbl]; exact hsk.run, hsk.cw, hsk.cwLen, hsk.bw, hsk.bwLen, hbws,
     ⟨by rw [h0]; exact usizesAt_nil, by rw [h0]; exact Nat.zero_le _⟩,
     ⟨by rw [h1]; exact usizesAt_nil, by rw [h1]; exact Nat.zero_le _⟩,
     by rw [hg]; exact groupsAt_nil, by rw [h102, hg]; rfl, by rw [hg]; exact Nat.zero_le _⟩

@@ -252,12 +252,13 @@ theorem GrpDone.final {gs : List (Nat × List Nat)}
 /-- **`P702` from the groups' facts**: the scans' run with both tables' and the groups' blocks,
 both tables scanned, every group done. -/
 theorem P702.of_scan (hk : ScanK c (grpsBl g) g d) (hp : Prior c 2 g d)
-    {gs : List (Nat × List Nat)} (hg : GrpDone c 1 (slotsM c 1).length gs g d) : P702 c g d := by
+    {gs : List (Nat × List Nat)} (hg : GrpDone c 1 (slotsM c 1).length gs g d)
+    (hbws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog) : P702 c g d := by
   have h0 := hp 0 (by decide)
   have h1 := hp 1 (by decide)
   have hgs := hg.final
   subst hgs
-  exact ⟨hk.k, by rw [blk702_eq]; exact hk.run, hk.cw, hk.cwLen, hk.bw, hk.bwLen,
+  exact ⟨hk.k, by rw [blk702_eq]; exact hk.run, hk.cw, hk.cwLen, hk.bw, hk.bwLen, hbws,
     ⟨h0.slots, h0.le⟩, ⟨h1.slots, h1.le⟩, hg.grp, ⟨hg.len, hg.cap⟩⟩
 
 /-- **Table `k` scanned at its last slot**: phase `b`'s `Vec` after the slots below `s + 1 =`

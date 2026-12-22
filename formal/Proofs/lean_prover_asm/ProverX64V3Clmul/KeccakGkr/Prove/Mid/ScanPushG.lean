@@ -85,11 +85,11 @@ theorem GrpDone.all {t : Nat} {gs : List (Nat × List Nat)}
 /-- **`P702` from the groups' facts**: the scans' run, the tables scanned, every group at `101`. -/
 theorem P702.of_grps (hk : ScanK c (grpsBl g) g d) (hp : Prior c 2 g d)
     (hg : GroupsAt d.dmem (g 101) (groupsM c) (slotsBuf g) fun k ↦ (slotsM c k).length)
-    (hl : g 102 = BitVec.ofNat 64 (groupsM c).length) (hc : (groupsM c).length ≤ (g 100).toNat) :
-    P702 c g d := by
+    (hl : g 102 = BitVec.ofNat 64 (groupsM c).length) (hc : (groupsM c).length ≤ (g 100).toNat)
+    (hbws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog) : P702 c g d := by
   have h0 := hp 0 (by decide)
   have h1 := hp 1 (by decide)
-  exact ⟨hk.k, by rw [blk702_eq]; exact hk.run, hk.cw, hk.cwLen, hk.bw, hk.bwLen,
+  exact ⟨hk.k, by rw [blk702_eq]; exact hk.run, hk.cw, hk.cwLen, hk.bw, hk.bwLen, hbws,
     ⟨h0.slots, h0.le⟩, ⟨h1.slots, h1.le⟩, hg, ⟨hl, hc⟩⟩
 
 /-- The scans' blocks: the groups' buffer last. -/

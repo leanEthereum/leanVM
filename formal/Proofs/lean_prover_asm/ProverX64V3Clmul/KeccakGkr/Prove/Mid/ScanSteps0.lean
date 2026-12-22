@@ -135,7 +135,7 @@ theorem c298_702 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
       (hm.df.trans hP.sk.k.df)).congr e64
   exact ⟨g', edge_stepX (B := c702) (σ := σ702a) he hA hm hpc (writesWithin_of_edgeOkF e298_702)
     e298_702 e298_702_cov (by decide) rfl (fresh2_none (by decide)) (fun q hq ↦ by cases hq) rfl
-    (fun q hq ↦ by cases hq) fun _ _ _ ↦ P702.of_empty hsk h0 h1 rfl rfl rfl rfl⟩
+    (fun q hq ↦ by cases hq) fun _ _ _ ↦ P702.of_empty hsk h0 h1 rfl rfl rfl rfl he.bws⟩
 
 /-- **From `c298`**, phase `a`'s inner loop of table `0`: the first weighted slot's `malloc`, the
 next step, the next slot, or out of the table (no weighted slot): table `1`'s first slot or the

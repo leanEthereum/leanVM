@@ -229,7 +229,7 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
           slotsBuf (gOf [(102, regOf w605s.S0 .r14)] (c605.envAt k g st.data)) := by
         funext t; simp [slotsBuf]
       rw [hsb] at hgrp
-      exact P702.of_grps hk2 hp2 hgrp hl hcp
+      exact P702.of_grps hk2 hp2 hgrp hl hcp he.bws
     refine .done _ (.inl ⟨_, edge_stepO (B := c702) (PB := P702 c) he hA rfl rfl hm hpc e605_702 e605_702_cov (by simp) rfl
       (by decide) rfl rfl h8 hX⟩)
   · -- table `0`'s groups done, to table `1`'s
@@ -316,7 +316,7 @@ theorem c673_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         slotsBuf (gOf [(102, regOf w673s.S0 .r14)] (c673.envAt k g st.data)) := by
       funext t; simp [slotsBuf]
     rw [hsb] at hgrp
-    exact P702.of_grps hk2 hp2 hgrp hl hcp
+    exact P702.of_grps hk2 hp2 hgrp hl hcp he.bws
   · -- the next group of table `1`
     have hσ : ∀ q ∈ [(102, regOf w673s.S0 .r14), (72, regOf w673s.S0 .r13)],
         q.1 ∈ [71, 72, 102] := by simp
