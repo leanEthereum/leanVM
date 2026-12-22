@@ -184,9 +184,9 @@ theorem su_R (h : OctPre S a m0) {B : Cut} (hB : B.rs = rs14) {g : Nat → BitVe
   rs14_R hB ((hlow 17 (by omega)).trans hf.base_eq)
     ((hlow 5 (by omega)).trans ((hf.regs .rdi).trans (pre_parts h).2.2.1)) (G11_of hG hlow)
 
-/-- The aliases of the captures' words, at a cut with `R14`'s regions. -/
+/-- The aliases of the captures' words, at a cut whose first regions are `R14`'s. -/
 theorem cellAl_ok (h : OctPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : MachineData}
-    {ret : BitVec 64} (hR : B.regions g = R14 a m0)
+    {ret : BitVec 64} {X : List (BitVec 64 × Nat)} (hR : B.regions g = R14 a m0 ++ X)
     (hb : SameOutside m0.dmem d.dmem (fun p ↦ InRange a.blk (8 * a.be) p ∨ scratch m0 S p)) :
     ∀ q ∈ cellAl, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -227,7 +227,7 @@ theorem su_div (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {A B :
         simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
         omega)
   exact cut_div hp h hS hwd hA hb rfl rfl hR'
-    (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (hR' g' hg') hso) hBbd (by rw [hBR]; decide)
+    (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) hso) hBbd (by rw [hBR]; decide)
     hdir (by omega) hfree hbase hBi hedge hrdx hr hcov hPv hQ
 
 /-- A slab's words and `num_ntts`, at a setup cut: RCX and R14. -/
@@ -317,7 +317,7 @@ theorem to_su (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
   have hb' := base_step hb rfl rfl hA.wf hm hw fun x hx => .inr (scr_of_inLim h hS h0 (.inl h4) hl hx)
   have hR' : B.regions (gOf σ (A.envAt k g st.data)) = R14 a m0 := su_R h hBrs hA.fixed hG hlow
   exact ⟨_, hA.nextF hm hpc hok (fresh2_none (by rw [hBrs]; decide))
-    (by rw [hBal]; exact cellAl_ok h hR' hb'.2)
+    (by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR', List.append_nil]) hb'.2)
     (by rw [hBbd]; exact bnds_ok h hS (base_of hR' 4) (base_of hR' 3))
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx))
       fun hx => hx.elim)

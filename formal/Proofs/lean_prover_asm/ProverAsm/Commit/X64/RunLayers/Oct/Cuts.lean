@@ -9,6 +9,8 @@ public import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
 public import ProverAsm.Commit.X64.RunLayers.Cuts
 public meta import ProverAsm.Commit.X64.RunLayers.Cuts
+public import ProverAsm.Commit.X64.RunLayers.Lanes
+public meta import ProverAsm.Commit.X64.RunLayers.Lanes
 
 /-!
 # `run_layers`' radix-8 closure: its cuts
@@ -266,8 +268,8 @@ to `67`: `184(%rsp)` to `152(%rsp)`, R12, `144(%rsp)`, `136(%rsp)`), the source'
 (RBX, `59`; with a source the others at `832(%rsp)` to `880(%rsp)`, which the code writes only
 then, are not the template's), `chunks_exact`'s counters (RDX, `816(%rsp)`, `904(%rsp)` to
 `888(%rsp)`, `1064(%rsp)` to `1040(%rsp)`; ghosts `58`, `68` to `75`, whose checks end in panics),
-the seven twiddles broadcast at `1312(%rsp)` down to `1120(%rsp)`, `t0`, `a`, `c` in R15, R10, R11,
-`d` and `c` at `8(%rsp)` and `16(%rsp)`, `c + e0` at `920(%rsp)`, `8n` at `1072(%rsp)`. -/
+the seven twiddles broadcast at `1312(%rsp)` down to `1120(%rsp)`, `t0`, `a`, `c`, `d` in R15, R10,
+R11, R9, `d` and `c` at `8(%rsp)` and `16(%rsp)`, `c + e0` at `920(%rsp)`, `8n` at `1072(%rsp)`. -/
 
 /-- A slab's bytes. -/
 def slab8 : Sym := .bin .mul .W64 slabS (.lit 8)
@@ -324,7 +326,7 @@ def c302 : Cut2 where
   i := 302
   rs := rs14
   regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rcx, .var 57), (.rdx, .var 58), (.rbx, .var 59),
-    (.r12, .var 65), (.r14, nnS), (.r10, .var 31), (.r11, .var 32), (.r15, .var 30)]
+    (.r12, .var 65), (.r14, nnS), (.r10, .var 31), (.r11, .var 32), (.r15, .var 30), (.r9, .var 50)]
   words := loopW
   bounds := bnds
   aliases := cellAl
@@ -355,7 +357,7 @@ def lnW (s : Bool) : List Write :=
 /-- The registers a group's cuts keep. -/
 def lnRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rbx, .var 59), (.r12, .var 65), (.r14, nnS),
-    (.r10, .var 31), (.r11, .var 32), (.r15, .var 30)]
+    (.r10, .var 31), (.r11, .var 32), (.r15, .var 30), (.r9, .var 50)]
 
 /-- A group's cut at `i`, its own registers `rs`. -/
 def lnCut (i : Nat) (s : Bool) (rs : List (Reg64 × Sym)) : Cut2 where
@@ -369,12 +371,174 @@ def lnCut (i : Nat) (s : Bool) (rs : List (Reg64 × Sym)) : Cut2 where
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
-def c492 (s : Bool) : Cut2 :=
-  lnCut 492 s ([(.rdi, .var 76), (.r8, .var 51)] ++ if s then [(.rax, .var 77), (.rcx, .var 78)] else [])
+/-- The registers of lane `c`'s cuts: lane `c`, `e0`; with a source its rows `6` and `7` at lane `c`. -/
+def lnR (s : Bool) : List (Reg64 × Sym) :=
+  [(.rdi, .var 76), (.r8, .var 51)] ++ if s then [(.rax, .var 77), (.rcx, .var 78)] else []
+
+def c492 (s : Bool) : Cut2 := lnCut 492 s (lnR s)
 
 def c367 (s : Bool) : Cut2 := lnCut 367 s [(.r13, .var 76), (.r8, .var 51)]
 
 def c287 (s : Bool) : Cut2 := lnCut 287 s [(.rcx, .var 57)]
+
+/-! ## Eight lanes
+
+At `c540` (`.LBB635_349`, without a source) and `c515` (with one) the code loads lane `c`'s eight
+words of the group's eight rows: the block's rows' chunks are regions `14` to `21` (ghosts `94` to
+`101`), born and written by the stores; the source's, read-only, `22` to `29` (`102` to `109`).
+From the loads to the stores the cuts `c569` … `c458` sit where the paths over the seven twiddles'
+tests merge; each holds the words its walk reads, each in a YMM register or a frame slot: row `j`'s
+lanes `c + 4h …` made by the schedule's `m`-th butterfly in ghosts `gh 200 m j h t`
+(`RunLayers/Lanes`). -/
+
+/-- Row `b`'s chunk at lane `c`. -/
+def a8 (b : Nat) : Sym := .bin .add .W64 (.var b) (.bin .mul .W64 (.var 76) (.lit 8))
+
+/-- The block's rows' chunks, regions `14` to `21`; the source's, `22` to `29`. -/
+def blkC : List (Nat × Nat) := (List.range 8).map fun j => (94 + j, 64)
+def srcC : List (Nat × Nat) := (List.range 8).map fun j => (102 + j, 64)
+def blkAl : List (Sym × Nat × Int) := (List.range 8).map fun j => (a8 (60 + j), 14 + j, 0)
+def srcAl : List (Sym × Nat × Int) :=
+  [(a8 59, 22, 0)] ++ (List.range 7).map (fun j => (a8 (79 + j), 23 + j, 0)) ++
+    [(.var 77, 28, 0), (.var 78, 29, 0)]
+def chunkD : List (Nat × Nat × Nat) := (List.range 8).map fun j => (14 + j, 0, 64)
+
+/-- A cut of lane `c`'s chunks at `i`. -/
+def chCut (i : Nat) (s : Bool) : Cut2 :=
+  { lnCut i s (lnR s) with
+    rs := rs14 ++ blkC
+    aliases := cellAl ++ blkAl
+    dirty := [(0, 0, 48), (4, 0, 1384)] ++ chunkD
+    born := (List.range 8).map (14 + ·) }
+
+/-- The chunks' regions, their aliases, the read-only regions: with a source (`true`) also the
+source's. -/
+def chX : Bool → List (Nat × Nat)
+  | false => blkC
+  | true => blkC ++ srcC
+def chAl : Bool → List (Sym × Nat × Int)
+  | false => blkAl
+  | true => blkAl ++ srcAl
+def chRo : Bool → List Nat
+  | false => [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+  | true => [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13] ++ (List.range 8).map (22 + ·)
+
+/-- Before the loads, with a source (`c515`) or without (`c540`). -/
+def ldCut (i : Nat) (s : Bool) : Cut2 :=
+  { chCut i s with rs := rs14 ++ chX s, aliases := cellAl ++ chAl s, ro := chRo s }
+
+def c540 : Cut2 := ldCut 540 false
+def c515 : Cut2 := ldCut 515 true
+
+def ymmR : List RegMm :=
+  [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15]
+
+/-- A lane cut's YMM registers, each `(n, m, j, h)`: YMM`n` holds `gh 200 m j h`. -/
+def laneVR (Y : List (Nat × Nat × Nat × Nat)) : List (RegMm × List Sym) :=
+  Y.map fun (n, m, j, h) => (ymmR.getD n .mm0, (List.range 4).map fun t => .var (gh 200 m j h t))
+
+/-- A lane cut's frame slots, each `(o, m, j, h)`: `o(%rsp)` holds `gh 200 m j h`. -/
+def laneW (F : List (Nat × Nat × Nat × Nat)) : List Write :=
+  F.flatMap fun (o, m, j, h) => (List.range 4).map fun t => ⟨4, o + 8 + 8 * t, 8, .var (gh 200 m j h t)⟩
+
+/-- A lane cut's entries. -/
+def laneL (Y F : List (Nat × Nat × Nat × Nat)) : List (Nat × Nat × Nat) := (Y ++ F).map (·.2)
+
+/-- A lane cut at `i`: its registers `Y`, its frame slots `F`. -/
+def stCut (i : Nat) (s : Bool) (Y F : List (Nat × Nat × Nat × Nat)) : Cut2 :=
+  { chCut i s with vregs := laneVR Y, words := lnW s ++ laneW F }
+
+/-- **The edge into a lane cut** with the registers `Y` and the frame slots `F`: their ghosts the
+words the walk's leaf `Sy` leaves there, written or kept. -/
+def laneσ (Y F : List (Nat × Nat × Nat × Nat)) (Sy : SState) : List (Nat × Sym) :=
+  Y.flatMap (fun (n, m, j, h) => (List.range 4).map fun t =>
+      (gh 200 m j h t, ((Sy.vregs.lookup (ymmR.getD n .mm0)).getD []).getD t (.lit 0))) ++
+    F.flatMap fun (o, m, j, h) => (List.range 4).map fun t =>
+      (gh 200 m j h t, match findWrite 4 (o + 8 + 8 * t) (Sy.mem ++ Sy.known) with
+        | some (v, 0) => v
+        | _ => .lit 0)
+
+/-- The twiddles' words, as the code broadcasts them: `t0`, `a`, `a + d`, `c`, `c + e0`, `c + e1`,
+`c + e0 + e1`. -/
+def twS (k : Nat) : Sym := [.var 30, .var 31, adS, .var 32, ce0S, ce1S, ce01S].getD k (.lit 0)
+
+/-- Each lane cut's YMM registers `y…` and frame slots `f…`, read off the paths' symbolic runs. -/
+def y695 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 2, 1, 0), (1, 3, 2, 0), (2, 3, 2, 1), (6, 4, 7, 0), (7, 1, 0, 1), (10, 2, 1, 1),
+    (13, 4, 3, 0)]
+def f695 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 0, 5, 1), (192, 3, 6, 0), (224, 0, 4, 1), (256, 2, 5, 0), (288, 3, 6, 1), (320, 4, 3, 1),
+    (352, 4, 7, 1), (384, 1, 0, 0), (608, 0, 4, 0)]
+def y770 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 2, 1, 0), (1, 3, 2, 0), (2, 3, 2, 1), (6, 4, 7, 0), (7, 1, 0, 1), (10, 2, 1, 1),
+    (13, 4, 3, 0)]
+def f770 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 0, 5, 1), (192, 3, 6, 0), (224, 0, 4, 1), (256, 2, 5, 0), (288, 3, 6, 1), (320, 4, 3, 1),
+    (352, 4, 7, 1), (384, 1, 0, 0), (608, 0, 4, 0)]
+def y776 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 6, 1, 0), (1, 3, 2, 0), (2, 3, 2, 1), (6, 4, 7, 0), (7, 1, 0, 1), (8, 1, 0, 0), (9, 5, 0, 1),
+    (10, 2, 1, 1), (13, 6, 3, 0), (15, 6, 1, 1)]
+def f776 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 0, 5, 1), (96, 5, 0, 0), (192, 3, 6, 0), (224, 0, 4, 1), (256, 2, 5, 0), (288, 3, 6, 1),
+    (320, 4, 3, 1), (352, 4, 7, 1), (608, 0, 4, 0)]
+def y855 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 6, 1, 0), (1, 3, 2, 0), (2, 3, 2, 1), (8, 8, 5, 1), (9, 5, 0, 1), (11, 7, 4, 0),
+    (12, 7, 4, 1), (13, 6, 3, 0), (15, 6, 1, 1)]
+def f855 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 8, 7, 0), (96, 5, 0, 0), (192, 3, 6, 0), (256, 8, 5, 0), (288, 3, 6, 1), (320, 4, 3, 1),
+    (352, 4, 7, 1)]
+def y900 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 6, 1, 0), (1, 3, 2, 0), (2, 3, 2, 1), (8, 8, 5, 1), (9, 5, 0, 1), (10, 9, 0, 0),
+    (11, 7, 4, 0), (12, 7, 4, 1), (13, 6, 3, 0), (14, 5, 0, 0), (15, 6, 1, 1)]
+def f900 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 8, 7, 0), (192, 3, 6, 0), (224, 9, 0, 1), (256, 8, 5, 0), (288, 3, 6, 1), (320, 4, 3, 1),
+    (352, 4, 7, 1)]
+def y940 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 6, 1, 0), (2, 10, 2, 1), (3, 6, 3, 1), (8, 8, 5, 1), (10, 9, 0, 0), (11, 7, 4, 0),
+    (12, 7, 4, 1), (13, 6, 3, 0), (15, 6, 1, 1)]
+def f940 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 8, 7, 0), (192, 3, 6, 0), (224, 9, 0, 1), (256, 8, 5, 0), (288, 3, 6, 1), (320, 10, 2, 0),
+    (352, 4, 7, 1)]
+def y977 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 6, 1, 0), (1, 9, 0, 1), (2, 10, 2, 1), (3, 6, 3, 1), (5, 11, 4, 0), (8, 8, 5, 1),
+    (9, 11, 4, 1), (10, 9, 0, 0), (11, 7, 4, 0), (12, 7, 4, 1), (13, 6, 3, 0), (15, 6, 1, 1)]
+def f977 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 8, 7, 0), (192, 3, 6, 0), (224, 9, 0, 1), (256, 8, 5, 0), (288, 3, 6, 1), (320, 10, 2, 0),
+    (352, 4, 7, 1)]
+def y458 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 8, 7, 0), (1, 9, 0, 1), (2, 10, 2, 1), (3, 10, 3, 1), (4, 11, 5, 0), (5, 11, 4, 0),
+    (6, 8, 7, 1), (8, 11, 5, 1), (9, 11, 4, 1), (10, 9, 0, 0), (11, 12, 6, 0), (12, 12, 6, 1),
+    (13, 10, 3, 0), (14, 9, 1, 0), (15, 9, 1, 1)]
+def f458 : List (Nat × Nat × Nat × Nat) :=
+  [(320, 10, 2, 0)]
+
+/-- At the first stage's test (`c569`), both loads merged: every row's two halves, as loaded. -/
+def y569 : List (Nat × Nat × Nat × Nat) :=
+  [(8, 0, 0, 0), (7, 0, 0, 1), (0, 0, 1, 0), (10, 0, 1, 1), (1, 0, 2, 0), (2, 0, 2, 1), (13, 0, 3, 0),
+    (4, 0, 4, 0), (14, 0, 5, 0), (15, 0, 6, 0), (9, 0, 6, 1), (6, 0, 7, 0), (5, 0, 7, 1)]
+def f569 : List (Nat × Nat × Nat × Nat) := [(320, 0, 3, 1), (224, 0, 4, 1), (64, 0, 5, 1)]
+
+def c569 (s : Bool) : Cut2 := stCut 569 s y569 f569
+
+/-- Halfway through the first stage multiplied (`c630`): rows `0` and `1` done; `t0` broadcast in
+YMM3, the shuffle table in YMM4. -/
+def y630 : List (Nat × Nat × Nat × Nat) :=
+  [(0, 2, 1, 0), (1, 0, 2, 0), (2, 0, 2, 1), (5, 0, 7, 1), (6, 0, 7, 0), (7, 1, 0, 1), (9, 0, 6, 1),
+    (10, 2, 1, 1), (14, 0, 5, 0), (15, 0, 6, 0)]
+def f630 : List (Nat × Nat × Nat × Nat) :=
+  [(64, 0, 5, 1), (224, 0, 4, 1), (256, 0, 3, 0), (320, 0, 3, 1), (384, 1, 0, 0), (608, 0, 4, 0)]
+
+def c630 (s : Bool) : Cut2 :=
+  { stCut 630 s y630 f630 with
+    vregs := laneVR y630 ++ [(.mm3, (List.range 4).map fun _ => .var 30), (.mm4, tabL)] }
+def c695 (s : Bool) : Cut2 := stCut 695 s y695 f695
+def c770 (s : Bool) : Cut2 := stCut 770 s y770 f770
+def c776 (s : Bool) : Cut2 := stCut 776 s y776 f776
+def c855 (s : Bool) : Cut2 := stCut 855 s y855 f855
+def c900 (s : Bool) : Cut2 := stCut 900 s y900 f900
+def c940 (s : Bool) : Cut2 := stCut 940 s y940 f940
+def c977 (s : Bool) : Cut2 := stCut 977 s y977 f977
+def c458 (s : Bool) : Cut2 := stCut 458 s y458 f458
 
 /-- The return's block (`.LBB635_346`). -/
 def c2940 : Cut2 where
@@ -391,15 +555,16 @@ def c2940 : Cut2 where
 /-- The panic blocks' labels: `slice_index_fail` (`3002`, `3006`, `3010`, `3018`) and
 `panic_bounds_check` (`3021`, `3025`, `3030`) of the prologue; the setup's `unwrap_failed`
 (`2988`), `panic_fmt` (`3013`) and the inline `panic_fmt` of `num_ntts = 0` (`174`); the loop's
-`slice_index_fail` (`2955`, `2991`), `unwrap_failed` (`2960`, `2998`) and `panic` (`2964`, `2970`,
+`slice_index_fail` (`2950`, `2955`, `2991`), `unwrap_failed` (`2960`, `2998`) and `panic` (`2964`, `2970`,
 `2976`, `2982`). -/
 def panics : List Nat :=
-  [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 174, 2955, 2960, 2964, 2970, 2976, 2982,
-    2991, 2998]
+  [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 174, 2950, 2955, 2960, 2964, 2970, 2976,
+    2982, 2991, 2998]
 
 /-- The cuts the walks stop at. -/
 def cuts : List Nat :=
-  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 287, 302, 367, 492, 2940] ++ panics
+  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 287, 302, 367, 492, 2940, 515, 540,
+    569, 630, 695, 770, 776, 855, 900, 940, 977, 458] ++ panics
 
 end
 
