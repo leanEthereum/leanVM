@@ -32,52 +32,6 @@ set_option Elab.async false
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
-/-! ## The entry's conditions -/
-
-section
-variable [Kraken.Labels] {env : Env} {x : Sym}
-
-theorem sb_not (b : SBool) : (SBool.not b).eval env = !(b.eval env) := rfl
-
-theorem c_zero : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env =
-    decide ((x.eval env).toNat = 0) := by
-  simp only [SBool.eval, Sym.eval, cmp_eq, and_self]
-  by_cases h : (x.eval env).toNat = 0
-  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
-  · rw [decide_eq_false h, beq_eq_false_iff_ne]; exact fun he => h (by rw [he]; rfl)
-
-theorem c_one : (SBool.cmp .eq .W64 x (.lit 1)).eval env = decide ((x.eval env).toNat = 1) := by
-  simp only [SBool.eval, Sym.eval, cmp_eq]
-  by_cases h : (x.eval env).toNat = 1
-  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
-  · rw [decide_eq_false h, beq_eq_false_iff_ne]; exact fun he => h (by rw [he]; rfl)
-
-theorem c_lt8 : (SBool.cmp .ult .W64 x (.lit 8)).eval env = decide ((x.eval env).toNat < 8) := by
-  simp [SBool.eval, Sym.eval, cmp_ult]
-
-theorem c_and7 : (SBool.cmp .eq .W64 (.bin .and .W64 x (.lit 7)) (.lit 0)).eval env =
-    decide ((x.eval env).toNat % 8 = 0) := by
-  simp only [SBool.eval, Sym.eval, cmp_eq]
-  rw [← and7_toNat]
-  by_cases h : (BinOp.apply .and .W64 (x.eval env) (BitVec.ofNat 64 7)).toNat = 0
-  · rw [decide_eq_true h, beq_iff_eq]; exact BitVec.eq_of_toNat_eq (by simpa using h)
-  · rw [decide_eq_false h, beq_eq_false_iff_ne]; exact fun he => h (by rw [he]; rfl)
-
-theorem c_one32 : (SBool.cmp .eq .W32 x (.lit 1)).eval env =
-    decide ((x.eval env).toNat % 2 ^ 32 = 1) := by
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits]
-  by_cases h : (x.eval env).toNat % 2 ^ 32 = 1
-  · rw [decide_eq_true h, beq_iff_eq]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
-  · rw [decide_eq_false h, beq_eq_false_iff_ne]
-    intro he; apply h
-    have := congrArg BitVec.toNat he
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
-    omega
-
-end
-
 /-! ## The iterator at the entry -/
 
 /-- The front edge's leaf is a live node, of 544 bytes, not at `0`. -/
