@@ -769,6 +769,57 @@ theorem scratchPre_w {T : Nat} (hT : T ≤ 2) : ScratchPre T scW grindForb := fu
   · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
   · exact not_inRegions_of _ hin grindForb (by decide +kernel) hf
 
+theorem gpc_eq : addrOf globalPanicCountLabel = 0x1700#64 := by decide +kernel
+
+/-- The pool's memory with at most two workers: the `Pool`, the workers' array, the two workers'
+parker words. -/
+abbrev poolRegs : List Region :=
+  [(BitVec.ofNat 64 poolA, poolBytes), (BitVec.ofNat 64 wpA, 48),
+    (BitVec.ofNat 64 (0x30000000 + threadParker), 4), (BitVec.ofNat 64 (0x30001000 + threadParker), 4)]
+
+theorem poolMem_of {e : UInt64} (he : e.toNat ≤ 1) {q : BitVec 64}
+    (hq : PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e) q) :
+    InRegions poolRegs q := by
+  rcases hq with hq | hq | ⟨j, hj, -, hq⟩
+  · exact ⟨_, List.mem_cons_self .., hq⟩
+  · refine ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), ?_⟩
+    show InRange (BitVec.ofNat 64 wpA) 48 q
+    unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
+  · change InRange (BitVec.ofNat 64 (wordOf (dmT e) _ 8) + _) 4 q at hq
+    rw [worker_handle j (by omega), ← BitVec.ofNat_add] at hq
+    obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), hq⟩
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_self ..))), hq⟩
+
+/-- **The pool at a dispatch**, with `1 + e` workers. -/
+theorem poolPre_w {e : UInt64} (he : e.toNat ≤ 1) :
+    PoolPre (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (BitVec.ofNat 64 tbA + 0)
+      (BitVec.ofNat 64 cellA) σ1 (dmT e) := by
+  have off : ∀ (r : Region) {q : BitVec 64}, InRange r.1 r.2 q →
+      (poolRegs.all fun f ↦ segsOk [(r.1.toNat, r.2), (f.1.toNat, f.2)]) = true →
+      ¬ PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e) q :=
+    fun r _ hin h hq ↦ not_inRegions_of r hin poolRegs h (poolMem_of he hq)
+  refine ⟨poolAt he, ?_, fun q hq hs ↦ ?_, off (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange])
+    (by decide +kernel), fun i hi ↦ off (BitVec.ofNat 64 cellA, 8) (by simp only [InRange]; bv_omega)
+    (by decide +kernel), fun _ _ h ↦ h, fun l hl i hi hq ↦ ?_, fun i hi _ ↦ ?_⟩
+  · unfold Apart; simp only [BitVec.toNat_ofNat, poolA, wpA, poolBytes, workerBytes]; omega
+  · unfold Statics at hs
+    rw [topo_eq, pool_eq, gpc_eq] at hs
+    rcases hs with hs | hs | hs
+    · exact off (0x1600#64, topoBytes) hs (by decide +kernel) hq
+    · exact off (0x1780#64, poolStaticBytes) hs (by decide +kernel) hq
+    · exact off (0x1700#64, 8) hs (by decide +kernel) hq
+  · obtain ⟨r, hr, hin⟩ := poolMem_of he hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    all_goals exact gotApart_above (by decide) (by decide) l hl i hi hin
+  · unfold parkerOf
+    rw [worker_handle i (by omega)]
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    all_goals refine ⟨by unfold NoWrap; decide, fun j hj ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
+    all_goals simp only [InRange, poolA, wpA, poolBytes, workerBytes, threadParker] at h; bv_omega
+
 /-- `grind`'s precondition on the memory with `1 + e` workers. -/
 theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofNat 64 cellA)
@@ -780,7 +831,9 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨topologyAt e, poolAt he, ⟨0, wordIdx 26 rfl rfl⟩, tlsScratch_w he⟩,
+    ⟨topologyAt e, poolAt he, ⟨0, wordIdx 26 rfl rfl⟩, tlsScratch_w he⟩, fun _ ↦ poolPre_w he,
+    by unfold NoWrap; decide, by rw [topo_eq]; unfold NoWrap topoBytes; decide,
+    by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,
     by rw [hforb]; exact scratchPre_w (by omega),
     ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), ⟨0, wordIdx 26 rfl rfl, by omega⟩,

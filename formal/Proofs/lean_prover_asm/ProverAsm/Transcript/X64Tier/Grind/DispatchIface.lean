@@ -35,7 +35,6 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak
 open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Commit.X64 (Scratches DispatchMem DispatchRt)
-open ProverX64V3Clmul.Runtime (Statics PoolPre)
 
 @[expose] public section
 
@@ -85,8 +84,8 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   w0 : ∃ w0, WordAt st.data.dmem cell 8 w0 ∧ w0 < T
   inTask : WordAt st.data.dmem it 1 1
   itNw : NoWrap it 1
-  topoNw : NoWrap (addrOf topologyLabel) ProverX64V3Clmul.Runtime.topoBytes
-  poolNw : NoWrap (addrOf poolLabel) ProverX64V3Clmul.Runtime.poolStaticBytes
+  topoNw : NoWrap (addrOf topologyLabel) topoBytes
+  poolNw : NoWrap (addrOf poolLabel) poolStaticBytes
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   rtAt : RtAt rt σ st.data.dmem
   inv : GrindInv (frameData (rspOf st.data)) (frameEnv (rspOf st.data)) tmpl pos bits w st.data.dmem

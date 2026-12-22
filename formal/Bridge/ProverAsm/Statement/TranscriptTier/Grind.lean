@@ -189,8 +189,10 @@ def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell tlsIndex d
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
 reads too); no panics so far; the pool ready (`PoolReady`: the topology of `T` threads, the pool at
 `p`, workers at `wp`, between two dispatches, the `T` workers' scratches `sc` holding their lines,
-which `drain` takes), the scratches apart from the stack, the tables, the state and its blocks
-(`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex` with
+which `drain` takes), with two threads or more the pool apart from the statics, `IN_TASK`, the cell,
+the runtime's memory and its GOT slots, its workers' parker words apart from it (`PoolPre`), `IN_TASK`
+and the statics not wrapping around, the scratches apart from the stack, the tables, the state and its
+blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex` with
 offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff` clear and its `WORKER_ID` at
 `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart from the stack, the
 tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
@@ -202,6 +204,9 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
   PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell sc m.dmem ∧
+    (2 ≤ T → PoolPre p wp T (tb + dtpoff) cell σ m.dmem) ∧ NoWrap (tb + dtpoff) 1 ∧
+    NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
+    NoWrap (addrOf globalPanicCountLabel) 8 ∧
     ScratchPre T sc (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) ∧
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
