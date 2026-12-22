@@ -64,7 +64,7 @@ cargo clippyall > "$log/clippy.log" 2>&1; echo "clippy exit $?"
 | `bindings/` | the commands in `bindings/README.md`, run from `bindings/` |
 | `doc/leanvm` | `(cd doc/leanvm && latexmk -pdf main.tex)`, and `make-drafts.sh` after a section is added, renamed or renumbered |
 | a few Lean modules | `lake build <Module>`, or `python3 -I ../../lake-build.py . <Module>` from the proof project (`../lake-build.py` from `Spec/`, `Security/` or `Bridge/`) for a heavy one |
-| the guest | `scripts/regen-guest.sh --check` and `python3 -I scripts/check-fresh`, from `formal/Proofs/lean_vm` |
+| the guest | `scripts/regen-guest.sh --check`, from `formal/Proofs/lean_vm` |
 | `formal/`, or Rust that `formal/` specifies | `./check-all.sh lean vectors` from `formal/` (`formal/AGENTS.md`, "Commands"), or the projects you touched, and say which |
 | performance | the benchmark commands in `AGENTS.md`, "Benchmarking", on the base and on the branch |
 

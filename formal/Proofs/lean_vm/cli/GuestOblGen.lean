@@ -1,3 +1,4 @@
+import LeanVM.Generated
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVM.Compiler.Sound.Obl.Check
 
@@ -608,7 +609,7 @@ def run (check : Bool) : IO UInt32 := do
   let allMods := eNames ++ ["Misc", "XWalk0", "XWalk1", "XWalkI", "XLq", "XOs0", "XOs1"]
   files := files.push (evalDir / "All.lean",
     allModule allMods count eRuns T (walkRuns0 ++ walkRuns1) walkIRuns lqRuns' (osRuns0 ++ osRuns1))
-  files := files.push (oblDir / "GuestXTab.lean", guestXTab G T)
+  files := (files.push (oblDir / "GuestXTab.lean", guestXTab G T)).map fun (p, t) => (p, LeanVM.Generated.mark t)
   let xPath := oblDir / "GuestX.lean"
   let xText ← IO.FS.readFile xPath
   files := files.push (xPath,

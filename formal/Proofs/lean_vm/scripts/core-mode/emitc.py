@@ -525,10 +525,13 @@ class Solver:
         X = self.X
         if c in X.sig.pre:
             return ('pre', X.sig.pre.index(c))
-        cands = []
+        cands, exps = [], dict(c[0])
         for r in sorted(st.rs, reverse=True):
             R = st.rs[r]
-            if all(C.expOf(c[0], b) >= e for b, e in R[0][0]):
+            for b, e in R[0][0]:
+                if exps.get(b, 0) < e:
+                    break
+            else:
                 f = self.in_run(st, R, c)
                 if f is not None:
                     if not f:

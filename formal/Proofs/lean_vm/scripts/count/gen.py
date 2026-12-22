@@ -12,7 +12,7 @@ written under `LeanVM/Guest/`. `CMD` is one of
   the deployed frame sizes `Deployed.fs`, over every function;
 * `cnt`: `Memory/GuestCnt/` and `Memory/GuestCnt.lean`, the certificates counting each opcode's
   instructions at `Deployed.ωArm Deployed.xmssArmC op` (`pathMax`, and the separately counted arms of the one
-  function `Data/CplArms.lean` gives arms), one vector certificate per function (`Memory/StaticVec`),
+  function `Deployed.Data.arms` gives arms), one vector certificate per function (`Memory/StaticVec`),
   over the closure of the static roots and the families' roots (`vscount.roots`);
 * `ratiov`: `Count/RatioVData.lean`, `Count/RatioVChk*.lean`, `Count/RatioV.lean`, the counts of
   the functions `RATIOV` lists within ratios of their words;

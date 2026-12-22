@@ -1,6 +1,6 @@
 """A loop helper's heap signature, its mode signature's translated (`CoreMode.sigOkLP`: bounds over the
 parameters' exponents, the loop's runs `postL` among `postR`): `loopcc.py`'s, which certifies every loop helper on
-the core route (`CoreMode/CoreLoopC.lean`'s `LoopOkC`)."""
+the core route (`LeanVM/Guest/CoreMode/HeapModed.lean`)."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

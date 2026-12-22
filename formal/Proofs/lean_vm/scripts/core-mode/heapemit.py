@@ -50,6 +50,8 @@ DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
 OK_COST, OK_FNS = 200000, 40
 # a body of more atoms has its families' checks decided apart: the kernel's memory grows with one evaluation
 HEAVY = 20000
+# the atoms after which the walk of a body's named values is cut (`namepass.cuts`), for the same reason
+NAMES_PIECE = 50000
 # the functions of one chunk of `certOk_all`'s and `famOk_all`'s lists
 CHUNK = 100
 
@@ -182,15 +184,16 @@ HLOC = {'okBody': 'HeapLocSound', 'okSplit': 'HeapLocSound', 'okSel': 'HeapLocSo
 
 def parts(R, po, items):
     """Each function's estimated check (`cost_of`), windows (`window`) and named values' pass's hints
-    (`namepass.hints`): `({k: cost}, files, {k: windows' module(s)}, {k: (atoms, *hints)})`, each function's
-    two in worker processes (`pmap.py`), the longest bodies first. A function of `items` (its heap check by lean items) has no window,
+    (`namepass.hints`, `cuts`): `({k: cost}, files, {k: windows' module(s)}, {k: (atoms, *hints, cuts)})`, each
+    function's two in worker processes (`pmap.py`), the longest bodies first. A function of `items` (its heap check by lean items) has no window,
     its estimate the other checks', which cost about half of its `heapOkC`."""
     import namepass
 
     def one(x):
         what, k = x
         if what == 'n':
-            return (namepass.atoms_of(k), *namepass.hints(k))
+            h = namepass.hints(k)
+            return (namepass.atoms_of(k), *h, namepass.cuts(k, h, NAMES_PIECE))
         c = cost_of(R, k)
         if k in items:
             return (sum(c) if isinstance(c, list) else c) // 2, ({}, None)
@@ -295,10 +298,15 @@ def ok_text(k):
 
 
 def names_text(k, h):
-    """`Fn.«k».names_ok`: the pass of its named values (`Res.namePassB`) at its hints `h` (`namepass.hints`)."""
-    f, (w0, w1, ks, K) = f'Fn.«{k}»', h
+    """`Fn.«k».names_ok`: the pass of its named values (`Res.namePassB`) at its hints and cuts `h`
+    (`namepass.hints`, `cuts`)."""
+    f, (w0, w1, ks, K, cuts) = f'Fn.«{k}»', h
+    prf = ' by decide +kernel'
+    if cuts:
+        prf = (f'\n  Res.namePassB_of_walk {sum(1 << i for i in ks)} (by kernel_rfl) <|\n' +
+               ''.join(f'  Res.nmL_cut {n} {S} (by kernel_rfl) <|\n' for n, S in cuts) + f' {prf}')
     return (f'theorem {f}.names_ok : Res.namePassB (fun d p off ↦ ({f}.hcert.readWit d p off).isSome) {w0} {w1} {ks} {K} '
-            f'{f}.core = true := by decide +kernel\n')
+            f'{f}.core = true :={prf}\n')
 
 
 def groups(ks, cost):
@@ -389,7 +397,7 @@ def files_of(R):
                                                                      for k in g})) +
                     ''.join(f'public import {w}\n' for w in wm))
             # a split's proof unifies its arms with the certificate's (`selArmsOk_cons`), unfolding the certificate:
-            # past the default heartbeats on a large one (open_stacked's frame cells), so unbounded, as GuestKernelM's
+            # past the default heartbeats on a large one (open_stacked's frame cells), so unbounded
             body = ''.join(('set_option maxHeartbeats 0 in\n' if getattr(R[k]['cert'], 'arms', None) else '') +
                            ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins, items)) for k in g)
             files[os.path.join(GEN, pack, f'Ok{j}.lean')] = (
@@ -413,11 +421,15 @@ def files_of(R):
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
         cores = ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in ks}))
+        cut = any(hints[k][-1] for k in ks)
         files[os.path.join(GEN, pack, 'Names.lean')] = (
             head(f'{NS}.«{pack}».Names', f'The named values of `{ks[0]}` and {len(ks) - 1} more, passed once for their '
                  'stores and\n  back-solved products (`Res.namePassB`).') +
             f'public import {NS}.«{pack}».DataC\npublic import LeanVM.Guest.CoreMode.Fam.NamePass\n' + cores +
-            '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
+            # a long body's checks pass the default heartbeats
+            ('meta import LeanVM.KernelRfl\n' if cut else '') + '\nset_option maxRecDepth 100000\n' +
+            ('set_option maxHeartbeats 0\n' if cut else '') +
+            'set_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(names_text(k, hints[k][1:]) for k in ks) +
             '\nend\n\nend LeanVM.Guest\n')
         fam = ''.join(f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '

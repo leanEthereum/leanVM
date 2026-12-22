@@ -15,8 +15,8 @@ sys.modules.setdefault('infer', I)
 
 CAPE = 2 ** 62
 FEATURES = {'ptr', 'pfr', 'idx', 'rules'}
-# each function's own feature sets, tried after the generic ones (its rule file's `FEATURES`: these features added to
-# the generic ones, `-f` removing `f`)
+# each function's own feature sets, tried before the generic ones, which cost most where they fail (its rule file's
+# `FEATURES`: these features added to the generic ones, `-f` removing `f`)
 VT_FEATS = {k: tuple((FEATURES | {f for f in s if f[0] != '-'}) - {f[1:] for f in s if f[0] == '-'} for s in v)
             for k, v in R.table('FEATURES').items()}
 
@@ -1034,15 +1034,16 @@ def leaf_candidates():
 
 
 def feature_sets(k, saved):
-    """The feature sets `k`'s certificate is solved under, in order: these features, then the check with calls' own
-    (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
-    no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
-    `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's; last, the range checks'
-    and its own families' facts and runs (`fam`), alone and with the arms' blocks; last, the continuations in each
-    branch with runs made up from pieces (`dup`, `chain`)."""
-    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
-            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ()) + \
-        (FEATURES | {'fam'}, FEATURES | {'armblock', 'fam'}, FEATURES | {'dup', 'chain'})
+    """The feature sets `k`'s certificate is solved under, in order: its rule file's, then these features, then the
+    check with calls' own (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals
+    of families; `nohs`: no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned
+    pointer (`retP`, `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then the range checks' and
+    its own families' facts and runs (`fam`), alone and with the arms' blocks; last, the continuations in each branch
+    with runs made up from pieces (`dup`, `chain`)."""
+    return VT_FEATS.get(k, ()) + (
+        FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'}, FEATURES | {'dup', 'nohs'},
+        FEATURES | {'retP', 'retM', 'callIfR'}, FEATURES | {'fam'}, FEATURES | {'armblock', 'fam'},
+        FEATURES | {'dup', 'chain'})
 
 
 @contextlib.contextmanager

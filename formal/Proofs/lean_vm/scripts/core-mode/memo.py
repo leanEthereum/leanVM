@@ -3,16 +3,17 @@
 `cached(name, f)`: `f()`, or, when `CORE_MEMO` names a directory and an earlier `f()` stored there read files whose
 contents (and directories whose listings) are still the same, its result. While `f` runs, every file it opens and
 every directory it lists is recorded with its digest when read: in this process and in its forks (`pmap.py`) through
-an audit hook, and in the interpreters it starts that call `follow()`, all through
-the log `CORE_MEMO_LOG`. What the process
-read before (from `memo`'s import on, `coreir.py` importing it first), the scripts (`scripts/**/*.py`), the guest's
-exported data (`Pack/`, `Data/`, the statement's), the parses the environment names and its `CORE_*`, `MODE_*`,
-`FRAME_*` variables count as inputs too. So a result is reused only when nothing it read changed: the regeneration's
-steps share one computation of the bodies with calls (`callc.results`), of the loop helpers (`loopcc.results`) and of
-every function's heap certificate (`heapall.results`) instead of one each, and a step that wrote a file one read
-computes it again. A computation inside another is stored on its own, its inputs the enclosing one's too. One process
-at a time computes a name (a lock in `CORE_MEMO`): the regeneration's parts running at once share its result instead
-of each computing it.
+an audit hook, and in the interpreters it starts that call `follow()`, all through the log `CORE_MEMO_LOG`. What the
+process read before (from `memo`'s import on, `coreir.py` importing it first), the scripts (`scripts/**/*.py`), the
+guest's exported data (`Pack/`, `Data/`, the statement's) and its `CORE_*`, `MODE_*`, `FRAME_*` variables count as
+inputs too, but not `CORE_MODE_CACHE`, a parse of that data at a path of each run's own. So a result is reused only
+when nothing it read changed: the regeneration's steps share one computation of the bodies with calls
+(`callc.results`), of the loop helpers (`loopcc.results`) and of every function's heap certificate (`heapall.results`)
+instead of one each, and a step that wrote a file one read computes it again. A computation inside another is stored
+on its own, its inputs the enclosing one's too. One process at a time computes a name (a lock in `CORE_MEMO`): the
+regeneration's parts running at once share its result instead of each computing it. An entry names the tree's files
+relative to its root (`kept`, `live`), and a result holding the root's path is refused: a copy of the tree, its
+entries with it, reads and writes its own files only.
 """
 import os
 import sys
@@ -26,6 +27,7 @@ import fcntl
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAL = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..'))
 SCRIPTS = os.path.normpath(os.path.join(HERE, '..'))
+ROOT = os.path.dirname(FORMAL)
 _STATE = {'log': None, 'busy': False, 'hooked': False}
 # what this process read before a recorded computation, with its digest then: its state may hold any of it
 _SEEN = {}
@@ -88,6 +90,26 @@ def follow():
         _STATE['log'] = log
 
 
+def rel(p):
+    """The path `p`, relative to the tree's root if it is in the tree (`path`'s inverse)."""
+    return os.path.relpath(p, ROOT) if p.startswith(ROOT + os.sep) else p
+
+
+def path(p):
+    """The absolute path of `rel`'s `p`."""
+    return os.path.join(ROOT, p)
+
+
+def kept(deps):
+    """The inputs `deps` as an entry names them."""
+    return [((r[0], rel(r[1])) + tuple(r[2:]), h) for r, h in deps]
+
+
+def live(deps):
+    """An entry's inputs in this tree (`kept`'s inverse)."""
+    return [((r[0], path(r[1])) + tuple(r[2:]), h) for r, h in deps]
+
+
 def _digest(rec):
     h = hashlib.sha256()
     try:
@@ -97,10 +119,11 @@ def _digest(rec):
             with open(rec[1], 'rb') as fh:
                 h.update(fh.read())
         elif rec[0] == 'd':
-            h.update('\0'.join(sorted(n for n in os.listdir(rec[1]) if not LATE.search(os.path.join(rec[1], n))))
+            h.update('\0'.join(sorted(os.listdir(rec[1])))
                      .encode() if os.path.isdir(rec[1]) else b'none')
         else:
-            h.update('\0'.join(sorted(p for p in glob.glob(rec[1], recursive=rec[2]) if not LATE.search(p))).encode())
+            ps = glob.glob(rec[1], recursive=rec[2])
+            h.update('\0'.join(sorted(rel(p) for p in ps)).encode())
     except OSError:
         return 'error'
     return h.hexdigest()
@@ -127,32 +150,27 @@ def _digest_now(rec):
 
 def _relevant(rec):
     p = rec[1]
+    if p == os.path.abspath(os.environ.get('CORE_MODE_CACHE', '')):
+        return False
     return not (p.startswith(('/usr/', '/proc/', '/dev/', '/sys/', '/etc/')) or '__pycache__' in p or
                 p.endswith('.pyc') or 'site-packages' in p or '/lib/python' in p)
 
 
-# What the regeneration writes while the core route's generators run (regen-guest.sh's parts): what guest-cert writes
-# into `Pack/` after its own files (`cert_run`), the verified emitter's modules (`scripts/emit/packs.py`), and the
-# decoders' `KECCAK` positions (`decoder_pcs`, `scripts/decoder-pcs`). No computation reads them, nor the core IR's
-# parse (`coreir._inputs`), and a listing (a directory's, a glob's) leaves them out; were they inputs, writing them
-# would make every result stale, and every computation of a process that read them before would run again at each call.
-LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$|/Guest/Data/DecoderPcs(\.lean|W(/\w+\.lean)?)$')
-
-
 def _fixed():
-    """The inputs every computation has: the scripts and the guest's exported data (`Pack/` but `LATE`, `Data/`, the
+    """The inputs every computation has: the scripts and the guest's exported data (`Pack/`, `Data/`, the
     statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
-    lv = os.path.join(FORMAL, 'lean_vm')
+    lv = os.path.join(FORMAL, 'Proofs', 'lean_vm')
     pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'LeanVM', 'Guest', 'Pack', '**', '*.lean'),
             os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(FORMAL, 'Spec', 'Data', '*.lean')]
-    recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
+    recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True))]
     return recs + [('g', pat, True) for pat in pats]
 
 
 def _env():
     """The environment's settings, which every computation reads."""
     return json.dumps(sorted((k, v) for k, v in os.environ.items() if k.startswith(('CORE_', 'MODE_', 'FRAME_'))
-                             and k not in ('CORE_MEMO', 'CORE_MEMO_LOG', 'CORE_MODE_JOBS')))
+                             and k not in ('CORE_MEMO', 'CORE_MEMO_LOG', 'CORE_HEAP_MEMO', 'CORE_MODE_JOBS',
+                                           'CORE_MODE_CACHE')))
 
 
 def _lookup(d, name, env):
@@ -165,8 +183,10 @@ def _lookup(d, name, env):
                 entry = pickle.load(fh)
         except Exception:
             continue
-        if entry['env'] == env and all(_digest_now(r) == h for r, h in entry['deps']):
-            return entry
+        if entry['env'] == env:
+            entry['deps'] = live(entry['deps'])
+            if all(_digest_now(r) == h for r, h in entry['deps']):
+                return entry
     return None
 
 
@@ -255,15 +275,18 @@ def _cached(d, name, f):
     deps = sorted(deps.items())
     if outer is not None:
         _append(outer, deps)
+    entry = pickle.dumps({'env': env, 'deps': kept(deps), 'result': result})
+    if os.fsencode(ROOT + os.sep) in entry:
+        raise SystemExit("memo: %s's result holds an absolute path of the tree" % name)
     tmp = os.path.join(d, '%s.%d.tmp' % (name, os.getpid()))
     with open(tmp, 'wb') as fh:
-        pickle.dump({'env': env, 'deps': deps, 'result': result}, fh)
-    path = os.path.join(d, '%s.%s.pkl' % (name, hashlib.sha256(repr(deps).encode()).hexdigest()[:16]))
-    os.replace(tmp, path)
+        fh.write(entry)
+    out = os.path.join(d, '%s.%s.pkl' % (name, hashlib.sha256(repr(kept(deps)).encode()).hexdigest()[:16]))
+    os.replace(tmp, out)
     if d in _DIRS:
         # a directory kept across runs holds a name's last result only
         for p in glob.glob(os.path.join(d, glob.escape(name) + '.*.pkl')):
-            if p != path and re.fullmatch(re.escape(name) + r'\.[0-9a-f]{16}\.pkl', os.path.basename(p)):
+            if p != out and re.fullmatch(re.escape(name) + r'\.[0-9a-f]{16}\.pkl', os.path.basename(p)):
                 os.remove(p)
     DEPS[name] = deps
     return result

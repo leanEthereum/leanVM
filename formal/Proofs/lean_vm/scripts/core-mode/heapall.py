@@ -399,6 +399,13 @@ def extend(c, S, owns, rc):
     unpre = [p for p in ps if p not in drop and ('pre', p) not in refused]
     if not new and not unpre:
         return None
+    if unpre:
+        try:
+            infer_fn(c, S, owns, drop=drop, extra=ex0)
+        except No as e:
+            # a read without a witness gets none from more guarantees or fewer preconditions, each tried below
+            if str(e).startswith("unwitnessed: ('read'"):
+                return None
     kept = []
 
     # each loop's next steps at once, each as if the ones before it left `kept` and `drop` as they are (as most do,
@@ -683,8 +690,9 @@ def emitted():
         if why:
             raise SystemExit('heapall: no certificate for %s' % ', '.join(sorted(why)))
         fs, nwin, nitems = heapemit.files_of(R)
-        return fs, len(R), nwin, nitems
-    return memo.cached('heapall.files', files, memo_dir())
+        return {memo.rel(p): t for p, t in fs.items()}, len(R), nwin, nitems
+    fs, *counts = memo.cached('heapall.files', files, memo_dir())
+    return ({memo.path(p): t for p, t in fs.items()}, *counts)
 
 
 def memo_dir():
@@ -713,7 +721,7 @@ def saved_jobs(d):
             kept = pickle.load(fh)
     except (OSError, EOFError, pickle.UnpicklingError):
         return {}
-    return kept['jobs'] if kept['env'] == memo._env() and memo.unchanged(kept['deps']) else {}
+    return kept['jobs'] if kept['env'] == memo._env() and memo.unchanged(memo.live(kept['deps'])) else {}
 
 
 def save_jobs(d, deps):
@@ -721,8 +729,8 @@ def save_jobs(d, deps):
     import memo
     tmp = os.path.join(d, 'jobs.%d.tmp' % os.getpid())
     with open(tmp, 'wb') as fh:
-        pickle.dump({'env': memo._env(), 'deps': [(r, h) for r, h in deps if not core_file(r)], 'jobs': JOBS.kept}, fh,
-                    pickle.HIGHEST_PROTOCOL)
+        kept = memo.kept([(r, h) for r, h in deps if not core_file(r)])
+        pickle.dump({'env': memo._env(), 'deps': kept, 'jobs': JOBS.kept}, fh, pickle.HIGHEST_PROTOCOL)
     os.replace(tmp, os.path.join(d, 'jobs.pkl'))
 
 

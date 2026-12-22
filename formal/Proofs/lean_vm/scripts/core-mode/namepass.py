@@ -216,6 +216,29 @@ def hints(key):
         win = min(need), max(need) + 1
 
 
+def cuts(key, h, size):
+    """The cuts of the walk of the function `key` with the hints `h` in pieces of at least `size` atoms:
+    `[(n, state)]`, each piece's statements but the last one's and the state after it (`Res.nmL_cut`, `Res.NSt`)."""
+    w0, w1, ks, K = h
+    params, body, _ = BD.core_fn(BD.core_texts()[key])
+    p, out, n, c = Pass((w0, w1), K), [], 0, 0
+    S, nz = p.adds((((0, 0), None), frozenset()), params), frozenset(K)
+    for i, s in enumerate(body):
+        S, new = p.block(S, nz, [s])
+        # `kAdd` conses the listed ones; only a statement at the top adds any
+        K = [v for v in reversed(names(s[1])) if v in new - nz and v in ks] + K if new != nz else K
+        nz, n, c = new, n + 1, c + atoms([s])
+        if c >= size and i + 1 < len(body):
+            (r, seg), X = S
+            rs = []
+            while seg:
+                q, seg = seg
+                rs.append(q)
+            out.append((n, f'(.mk {r[0]} {r[1]} {rs} {sum(1 << i - w0 for i in X)} {K})'))
+            n = c = 0
+    return out
+
+
 def main(argv):
     for key in argv or sorted(BD.core_texts()):
         h = hints(key)

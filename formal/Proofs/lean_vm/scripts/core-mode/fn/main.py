@@ -1,11 +1,6 @@
-"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop5`), and its checks in windows of its own sizes (`windows.py`)."""
+"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop5`)."""
 from sigseed import sig, cell, num, ex, run
 from fnrules import guest_const, lean_def_at
-
-# instructions per code window (`core.py`), per pairing window (`pair.py`), per frame walk window (`frame_gen.py`)
-CORE_WIN = {'main_loop2': 6144}
-PAIR_WIN = {'main_loop2': 16384}
-FRAME_WIN = {'main_loop2': 4000}
 
 _CC = guest_const('CLAIM_CELLS')
 

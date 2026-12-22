@@ -1,3 +1,4 @@
+import LeanVM.Generated
 import LeanVM.Guest.Compiled.Input
 import LeanVM.Guest.Compiled.Cpl.Static
 import LeanVM.Guest.Data.NameStrings
@@ -11,7 +12,7 @@ writes, by compiled function index `j` (`j = i + 1` for entry `i` of the input, 
 
 * `LeanVM/Guest/Deployed/Data.lean`: the frame sizes (`placeProgram`'s `frameSize`; `main`'s
   without the jump tables), `mainCells` (`main`'s frame size, where the jump tables start),
-  `jtSlots` (the jump tables' slots, `guestSlots.size`), the path maxima
+  `jtSlots` (the jump tables' slots, `slotsG.size`), the path maxima
   (`Complete.ofCnt (Complete.pmaxP keyed pf)`), the function whose `match`es count their arms
   separately (`armFn`, `main_loop2`'s index), its arms (`Complete.armsP true`) and the most a path
   through its body passes of them (`armMax`);
@@ -128,7 +129,7 @@ def dataText (o : Out) : String :=
   s!"def frameSizes : List Nat := {natsText o.frameSizes}\n\n" ++
   "/-- `main`'s cells, below the jump tables' slots. -/\n" ++
   s!"abbrev mainCells : Nat := {o.mainCells}\n\n" ++
-  "/-- The jump tables' slots (`guestSlots.size`). -/\n" ++
+  "/-- The jump tables' slots (`slotsG.size`). -/\n" ++
   s!"abbrev jtSlots : Nat := {o.jtSlots}\n\n" ++
   "/-- The most instructions of each opcode (in the order of `Opcode`) a path through each function's\n" ++
   "body runs, its callees apart, by compiled function index (`Complete.pmaxP`), the arms of\n" ++
@@ -165,7 +166,7 @@ def main (args : List String) : IO UInt32 := do
       IO.println s!"{o.places.length} functions -> {path}"
       return 0
   | [] | ["--check"] =>
-      let text := dataText o
+      let text := LeanVM.Generated.mark (dataText o)
       if args.contains "--check" then
         if !(← outPath.pathExists) || (← IO.FS.readFile outPath) != text then
           IO.eprintln s!"{outPath} is stale: run lake exe guest-tables"

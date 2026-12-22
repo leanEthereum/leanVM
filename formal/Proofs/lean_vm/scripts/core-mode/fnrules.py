@@ -3,7 +3,7 @@
 `fn/<f>.py` holds what the core route knows of the source function `f` alone: its specializations' and loops' rules
 (`src(k)` maps a core name to its source function, and a rule file names only its own), as module-level tables and
 hooks. The generators read them through this module, merged; none of them names a function, but for the exceptions
-`LeanVM/Guest/CoreMode/Assemble.lean` lists (the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
+(the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
 guest edit to one function changes that function's rule file at most (but for those exceptions); an edit to an
 inlined helper is an edit to every function that inlines it, and a positional name (an expansion path, `@k`, `~k`)
 can shift on an insertion before it, which the Lean side then reports.
@@ -20,7 +20,6 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
   FA_STORES    functions whose loads through their own frame runs' addresses, of cells their frame has written, are
                stores (`infer.FA_STORES`)
-  CORE_WIN, PAIR_WIN, FRAME_WIN: functions checked in windows of their own sizes, and the sizes (`windows.py`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):
   STATIC       the entry's statically bounded callees `Count/Static.lean` bounds: `(order, kind, Lean name)`, kind
                `const`, `loop` or one its `count_static` writes

@@ -1,5 +1,4 @@
-"""The guest's core IR, read back from the generated data (`Pack/*/Core*.lean`) for the core route's generators
-(`LeanVM/Guest/CoreMode/Assemble.lean`).
+"""The guest's core IR, read back from the generated data (`Pack/*/Core*.lean`) for the core route's generators.
 
 `load()` returns a dict: `core`, each core function by stable name, `(params, body)`, statements as tuples
   ('a', atom)              atom = (kind, operands...) as `Core.Atom`, values by number

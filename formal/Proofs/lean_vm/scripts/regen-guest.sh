@@ -5,11 +5,10 @@
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
 #   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core deployed changes vt core-mode
-#                                          # memory whir count tables decoder backend traced pieces cpleval kernel
+#                                          # memory whir count tables decoder backend traced pieces placed
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
-#   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #   scripts/regen-guest.sh --keep-going    # a function the core route or the counts cannot take is reported and left
 #                                          # out, the run going on, then failing at its end (`genfiles.keep_going`)
 #
@@ -20,7 +19,7 @@
 # the checks need go first, then every check runs at once, each one's output printed when all are
 # done, and every stale file is reported, not only the first.
 # The `changes` step (`scripts/guest-changes`) lists the functions whose bodies changed, were added or
-# were removed since the last export, with the hand-written modules that read them: the proofs to
+# were removed since the last run that succeeded, with the hand-written modules that read them: the proofs to
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
 # before the differential tests) and the WHIR levels' certificates (`scripts/whir-params/gen.py`, after a
 # change to the WHIR parameters).
@@ -32,13 +31,12 @@
 # (`guest-tables`: `Guest/Deployed/Data.lean`), and the decoder's places of its values (`guest-tables --decoder-inputs`,
 # then `scripts/decoder-places`: `Guest/DecoderTables/GuestPlaces*`). The `backend` step writes the Lean back end's
 # guest data: the soundness obligations' tables and evaluation modules (`guest-oblgen`); the `traced`, `pieces`,
-# `cpleval` and `kernel` steps its kernel-checked compilation of the guest (`guest-traced`, `guest-pieces`,
-# `guest-pieces test`), the completeness checks' evaluation modules (`guest-cpleval`) and the checked back end's checks
-# (`guest-kernel`).
+# `placed` steps the guest's compilation as data (`guest-traced`), the kernel's checks of its tables (`guest-pieces`), and
+# the placed functions with the checks of their emission (`guest-placed`).
 #
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() from=export jobs=() lean_done= early_of=() keep_going=
+check=() from=export jobs=() lean_done= keep_going=
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
@@ -46,14 +44,12 @@ while [ $# -gt 0 ]; do
     --jobs) jobs+=(--jobs "$2"); shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
     --lean-done) lean_done=$2; shift ;;
-    --early) read -ra early_of <<< "$2"; shift ;;
     --keep-going) keep_going=1 ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--mem GB] [--lean-done FILE] [--early TARGETS] [--keep-going]" >&2; exit 2 ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--mem GB] [--lean-done FILE] [--keep-going]" >&2; exit 2 ;;
   esac
   shift
 done
-steps=(export programs core deployed changes vt core-mode memory whir count tables decoder backend traced pieces
-  cpleval kernel)
+steps=(export programs core deployed changes vt core-mode memory whir count tables decoder backend traced pieces placed)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 # `ended PART RC START`: the line that ends a part's output, when it ended and how long it took.
@@ -64,6 +60,13 @@ ended() {
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# One regeneration at a time in a tree (`--check`s may share it): the lock is on fd 8, held until the run's last process
+# ends.
+mkdir -p .lake
+exec 8>>.lake/regen.lock
+python3 -I -c 'import fcntl, sys; fcntl.flock(8, (fcntl.LOCK_SH if sys.argv[1:] else fcntl.LOCK_EX) | fcntl.LOCK_NB)' \
+  ${check[@]+"${check[@]}"} 2> /dev/null ||
+  { echo "error: another regen-guest.sh, or what a killed one left, is running in $PWD: wait for it to end" >&2; exit 1; }
 # The core IR's parse, shared by the core-mode generators; their pairings, computed once while what they
 # read is unchanged (`scripts/core-mode/memo.py`).
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
@@ -107,7 +110,7 @@ parts_core=(core_ir core_vsat core_valnames pows callees) targets_core=(guest-co
 parts_deployed=(deployed) targets_deployed=(guest-tables)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_core_mode=(core_mode_pows core_mode_fnreg core_mode_fams core_mode_heap) targets_core_mode=()
+parts_core_mode=(core_mode_pows core_mode_fnreg core_mode_fams core_mode_down core_mode_heap) targets_core_mode=()
 parts_memory=(memory) targets_memory=(guest-memory)
 parts_whir=(whir_data whir_mat_plan whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
@@ -117,15 +120,14 @@ parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Guest.Deco
   LeanVM.Guest.Sites.Inventory)
 parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData LeanVM.Guest.B1.Opening.QueriesLoops)
 parts_traced=(traced) targets_traced=(guest-traced)
-parts_pieces=(pieces pieces_test) targets_pieces=(guest-pieces)
-parts_cpleval=(cpleval) targets_cpleval=(guest-cpleval)
-parts_kernel=(kernel) targets_kernel=(guest-kernel)
+parts_pieces=(pieces) targets_pieces=(guest-pieces)
+parts_placed=(placed) targets_placed=(guest-placed)
 
 part_export() {
   step "export: the compiled guest and its digest (guest-artifact), then bytecode, source, programs (guest-export)"
-  # The core IR before the change, for the `changes` step.
-  # None on a fresh checkout, where the generated files are not there yet.
-  if [ ${#check[@]} -eq 0 ]; then
+  # The core IR before the change, for the `changes` step: that of the last run that succeeded, so kept (`pending`)
+  # until a run succeeds with its changes listed. None on a fresh checkout, where the generated files are not there yet.
+  if [ ${#check[@]} -eq 0 ] && [ ! -e .lake/guest-before/pending ]; then
     rm -rf .lake/guest-before
     if compgen -G "LeanVM/Guest/Data/Core*.lean" > /dev/null; then
       mkdir -p .lake/guest-before/Data && cp LeanVM/Guest/Data/Core*.lean .lake/guest-before/Data/
@@ -133,13 +135,15 @@ part_export() {
       if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
+  # empty: the core this run writes is not yet compared with the baseline
+  if [ ${#check[@]} -eq 0 ] && [ -d .lake/guest-before ]; then : > .lake/guest-before/pending; fi
   # The Lean back end compiles the guest at its fixed point (`guests/lean_ethereum.compiled`), which guest-export then
   # reads as the statement's program: under the Lake lock, as its Lean build may meet `pre`'s.
   (lock9; scripts/guest-artifact --digest ${check[@]+"${check[@]}"} ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"
   # guest-export embeds the compiled guest (`include_str!`): built again, so that it reads the one just written.
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
   DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
-  # The statement's code against the Rust compiler's own disassembly, independently of the exporter.
+  # The statement's code against `guest-export`'s disassembly, independently of the exporter.
   python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"
 }
 
@@ -186,8 +190,10 @@ part_deployed() {
 
 part_changes() {
   [ ${#check[@]} -eq 0 ] && [ -d .lake/guest-before ] || return 0
+  : > .lake/guest-before/pending  # a run `--from core` that fails keeps its baseline too
   step "changes: the functions whose bodies changed, and the modules that read them (guest-changes)"
   python3 -I scripts/guest-changes .lake/guest-before
+  echo listed > .lake/guest-before/pending
 }
 
 part_vt() {
@@ -210,10 +216,15 @@ part_core_mode_fnreg() {
 
 part_core_mode_fams() {
   local s
-  for s in termcall monocall anylink carry down; do
+  for s in termcall monocall anylink carry; do
     step "core-mode: the families' data (scripts/core-mode/$s.py)"
     python3 -I "scripts/core-mode/$s.py" ${check[@]+"${check[@]}"}
   done
+}
+
+part_core_mode_down() {
+  step "core-mode: the facts carried to callees (scripts/core-mode/down.py)"
+  python3 -I scripts/core-mode/down.py ${check[@]+"${check[@]}"}
 }
 
 part_core_mode_heap() {
@@ -338,20 +349,10 @@ part_pieces() {
   gen guest-pieces
 }
 
-part_pieces_test() {
-  step "pieces: the compiled test program from its pieces (guest-pieces test)"
-  lakebuild guest-pieces
-  capped .lake/build/bin/guest-pieces test ${check[@]+"${check[@]}"}
-}
-
-part_cpleval() {
-  step "cpleval: the completeness checks' evaluation modules (guest-cpleval)"
-  gen guest-cpleval
-}
-
-part_kernel() {
-  step "kernel: the checked back end's checks of the guest (guest-kernel)"
-  gen guest-kernel
+part_placed() {
+  step "placed: the guest's placed functions and their checks (guest-placed)"
+  # A thread reserves address space, which `capped` limits: on a machine of many cores one a core would exceed it.
+  LEAN_NUM_THREADS=16 gen guest-placed
 }
 
 # A generated module git neither tracks nor ignores is no generator's, and the `LeanVM.*` glob would build it: removed
@@ -368,29 +369,29 @@ done
 # steps not selected counting as done), so independent parts run at once. The Lean builds, one at a time, go
 # as early as what they read allows: while the export runs, what the Lean generators import of no generated
 # file (`pre`); then guest-core (`exes`), then guest-pows and guest-memory (`exes2`), while guest-core runs; then
-# what the tables' and the decoder's builds import of no file the regeneration writes after the export and
-# guest-core (`pre2`, after `core_ir`, which runs guest-core: `tools/early.py`).
+# what the builds to come import of no file the regeneration writes after those generators and the value names
+# (`pre2`: `tools/early.py`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
-after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2 core_ir)
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_exes3=(deployed) after_pre2=(memory pows callees)
 after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
-after_callees=(core_ir) after_deployed=(core_ir memory callees)
+after_callees=(core_ir) after_deployed=(pre2)
 after_changes=(core_ir)
 after_pows=(exes2)
 after_vt=(core_ir core_valnames)
 after_memory=(exes2 core_ir core_valnames)
 # anylink and the heap certificates read the value names (`scripts/val-names/`).
+# The memo of the heap certificates has all of `Data/` as input, so they start after `pows` has written its file there.
 after_core_mode_pows=(core_ir) after_core_mode_fnreg=(core_ir core_valnames)
-after_core_mode_fams=(core_mode_fnreg) after_core_mode_heap=(core_mode_pows core_mode_fams)
+after_core_mode_fams=(core_mode_fnreg) after_core_mode_down=(core_mode_fams) after_core_mode_heap=(core_mode_pows core_mode_fams pows)
 after_whir_data=(core_ir) after_whir_mat_plan=(whir_data exes) after_whir_queries=(whir_mat_plan)
 after_count_gen=(whir_queries memory deployed)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(tables deployed)
-# The back end's guest data, once everything above is written.
-after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
-after_cpleval=(pieces_test) after_kernel=(pieces_test)
-# `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
+after_backend_obl=(decoder) after_traced=(pre2) after_pieces=(traced) after_placed=(exes3)
+# `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or its first
+# generators' files (`FIRST`) only.
 early_build() {
   local mods
   mods=$(python3 -I ../../tools/early.py "$@")
@@ -411,10 +412,17 @@ part_exes2() {
   lakebuild guest-pows guest-memory
   touch "$tmp/built-guest-pows" "$tmp/built-guest-memory"
 }
-# with `--early`, the caller's early build too, while the generators run
+# guest-placed imports the decoder's places, which the `deployed` step writes
+part_exes3() {
+  step "exes3: the placed functions' generator (guest-placed)"
+  lakebuild guest-placed
+  touch "$tmp/built-guest-placed"
+}
+# What fails here fails again in the part that needs it, which reports it.
 part_pre2() {
-  step "pre2: what the tables', the decoder's and \`--early\`'s builds import of no file written after the export"
-  early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}") ${early_of[@]+"${early_of[@]}"}
+  step "pre2: what the generators', the tables' and the decoder's builds import of no generated file still to be written"
+  early_build "${targets_deployed[@]}" "${targets_traced[@]}" "${targets_pieces[@]}" "${targets_placed[@]}" guest-oblgen \
+    $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}" ${owner_schemes[@]##*|}) || true
 }
 
 if [ ${#check[@]} -eq 0 ]; then
@@ -423,8 +431,20 @@ if [ ${#check[@]} -eq 0 ]; then
   # `core` and `whir` run guest-core (`whir-mat-plan` too), so every `--from` that reaches them builds it first
   case " ${selected[*]} " in *" core "*|*" whir "*) todo=(pre exes) ;; esac
   case " ${selected[*]} " in *" core "*|*" memory "*) todo+=(exes2) ;; esac
-  case " ${selected[*]} " in *" tables "*|*" decoder "*) todo+=(pre2) ;; esac
+  todo+=(exes3 pre2)
   for s in "${selected[@]}"; do eval "todo+=(\"\${parts_${s//-/_}[@]}\")"; done
+  # Waits for a part to end. A killed run's parts do not wait on, holding the lock; a part whose shell was killed (out
+  # of memory) leaves no mark, and has failed.
+  await() {
+    until [ -e "$tmp/$1.ok" ] || [ -e "$tmp/$1.failed" ]; do
+      kill -0 $$ 2> /dev/null || exit 1
+      if [ -s "$tmp/$1.pid" ] && ! kill -0 "$(cat "$tmp/$1.pid")" 2> /dev/null && [ ! -e "$tmp/$1.ok" ]; then
+        # said once, by the first part to see it
+        ! (set -C; : > "$tmp/$1.failed") 2> /dev/null || echo "error: the shell of $1 was killed (out of memory?)" >&2
+      fi
+      sleep 0.2
+    done
+  }
   pids=() failed=()
   for p in "${todo[@]}"; do
     (
@@ -433,7 +453,7 @@ if [ ${#check[@]} -eq 0 ]; then
       eval "deps=(\${after_$p[@]+\"\${after_$p[@]}\"})"
       for d in ${deps[@]+"${deps[@]}"}; do
         case " ${todo[*]} " in *" $d "*) ;; *) continue ;; esac
-        until [ -e "$tmp/$d.ok" ] || [ -e "$tmp/$d.failed" ]; do sleep 0.2; done
+        await "$d"
         [ -e "$tmp/$d.ok" ] || exit 1
       done
       # not in an `if`'s condition, where `set -e` would not stop the part at its first failing command
@@ -444,16 +464,16 @@ if [ ${#check[@]} -eq 0 ]; then
       set -e
       ended "$p" "$rc" "$start" >> "$tmp/$p.out"
       if [ "$rc" -eq 0 ]; then touch "$tmp/$p.ok"; else exit 1; fi
-    ) & pids+=($!)
+    ) & pids+=($!); echo $! > "$tmp/$p.pid"
   done
   # `--lean-done`: once every part that builds with Lake has ended (the rest only run Lean on built modules)
   watcher=
   if [ -n "$lean_done" ]; then
     (
-      for p in export pre exes exes2 pre2 programs core_ir pows deployed memory tables decoder backend_obl traced \
-        pieces pieces_test cpleval kernel; do
+      for p in export pre exes exes2 exes3 pre2 programs core_ir pows deployed memory tables decoder backend_obl traced \
+        pieces placed; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
-        until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
+        await "$p"
       done
       touch "$lean_done"
     ) & watcher=$!
@@ -469,6 +489,7 @@ if [ ${#check[@]} -eq 0 ]; then
     exit 1
   fi
   kept_going
+  [ ! -s .lake/guest-before/pending ] || rm .lake/guest-before/pending
   step "done: adapt the proofs guest-changes listed, then python3 -I ../../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi

@@ -5,8 +5,9 @@ removed, by stable name, each with the hand-written modules that state its body 
     python3 -I scripts/guest-changes BEFORE
 
 `BEFORE` holds the core IR before the change: `scripts/regen-guest.sh` copies `LeanVM/Guest/Data/Core*.lean`
-to `.lake/guest-before/Data` and `LeanVM/Guest/Pack` to `.lake/guest-before/Pack` before it exports, and runs
-this after `guest-core` (a snapshot of the packed `Data/Core{k}.lean`, directly in `BEFORE`, is read too).
+to `.lake/guest-before/Data` and `LeanVM/Guest/Pack` to `.lake/guest-before/Pack` before it exports, unless the
+last run failed, and runs this after `guest-core` (a snapshot of the packed `Data/Core{k}.lean`, directly in
+`BEFORE`, is read too).
 Functions are matched by stable name (`Data/Names.lean`: a function's name, a loop helper's
 `{caller}_loop{k}`), so a renumbering, or a loop the compiler renamed, is no change.
 

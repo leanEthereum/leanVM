@@ -11,6 +11,7 @@ a data directory still in that form (an old snapshot) is read as it is.
 The core IR names a function by its index (`FnId`): core function `j` (from `0`) has the index `j + 1`, its name the
 `j`-th of `fn_names(data)`.
 """
+import functools
 import re
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from pathlib import Path
 GUEST_DATA = Path(__file__).resolve().parent.parent / 'LeanVM' / 'Guest' / 'Data'
 
 
+@functools.cache
 def const(name):
     """The guest's constant `name` (`Data/Consts.lean`'s `const_NAME`)."""
     m = re.search(rf'^def const_{name} : Nat := (\d+)$', (GUEST_DATA / 'Consts.lean').read_text(encoding='utf-8'), re.M)

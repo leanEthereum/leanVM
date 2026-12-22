@@ -469,8 +469,8 @@ def read_text(p):
 
 
 def unlit(t):
-    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` (`GuestCert.natLits`) and its
-    fields' lists without `data%` (`GuestCert.dataList`)."""
+    """A pack's `Bundle.lean` text with its numerals as written before `(nat_lit n)` and its fields' lists without
+    `data%`."""
     return DATA_FIELD.sub(r'\1', NAT_LIT.sub(r'\1', t))
 
 
@@ -621,7 +621,7 @@ def _bundle(item):
     plumb = set()
     if pl:
         pt = pl.group(1)
-        st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
+        st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line
         if st:
             plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
         si = re.search(r'^  sites := (.*)$', pt, re.M)
@@ -709,7 +709,7 @@ def fn_thms(thms, ns='LeanVM.Guest'):
     out = []
     for t in thms:
         if isinstance(t, str):
-            # a command of its own (`Bridge/ChkLit.lean`'s `bridge_chk%`)
+            # a command of its own (`bridge_chk%`)
             out.append(t); continue
         k, name, stmt, prf = t
         if prf.startswith(':= '):
@@ -786,7 +786,7 @@ def need(c, h):
 
 
 def core_module(key):
-    """The core IR module of a function whose pack is its own (`align.py` reads it)."""
+    """The core IR module of a function whose pack is its own."""
     if os.path.isdir(os.path.join(ROOT, 'Pack', key)):
         return f'LeanVM.Guest.Pack.«{key}».Core'
     return None

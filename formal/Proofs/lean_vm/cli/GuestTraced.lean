@@ -1,3 +1,4 @@
+import LeanVM.Generated
 import LeanVM.Cli.Functions
 import LeanVM.Guest.Compiled.Input
 
@@ -179,7 +180,7 @@ def main (args : List String) : IO UInt32 := do
   let P ← input
   if args == ["identity"] then
     return if ← identity P then 0 else 1
-  let fs := files P
+  let fs := (files P).map fun (n, t) => (n, LeanVM.Generated.mark t)
   let traceDir := outDir / "Trace"
   let existing ← if ← traceDir.isDir then
       pure <| (← traceDir.readDir).toList.filterMap fun e =>
