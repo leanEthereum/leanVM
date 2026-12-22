@@ -33,6 +33,7 @@ defaultTargets = [
   "ProverAsmModelExecute",
   "ProverAsmModelKeccakGkrPower",
   "ProverAsmModelEnd",
+  "ProverAsmModelExecOrch",
 ]
 
 [leanOptions]
@@ -358,3 +359,9 @@ name = "ProverAsmModelEnd"
 roots = []
 globs = ["ProverAsm.Model.End.+"]
 
+# The executor's model against the orchestration's: `cpu::prove`'s model, given `execute_once`'s
+# equivalence, runs `prove_execution` on the statement's execution, or fails where it fails.
+[[lean_lib]]
+name = "ProverAsmModelExecOrch"
+roots = []
+globs = ["ProverAsm.Model.ExecOrch.+"]
