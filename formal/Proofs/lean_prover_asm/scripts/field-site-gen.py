@@ -16,8 +16,11 @@
 5. writes the module of `FieldLanes64/Sites/`: the program, the mapping as hypotheses, and one `field_e` or
    `field_x4` call.
 
-A site the pass cannot handle gets a reason. The pass does not handle sites that accumulate into memory, that
-multiply by constants, that load through a pointer, or that run through control flow.
+A site the pass cannot handle gets a reason. The pass does not handle sites that add the product into a value the
+program reads (an accumulator in a register or in memory), that multiply by constants, that interleave with another
+site, that store an `E` result to memory, that write an address register or store through a pointer, or that run
+through control flow. It handles loads from the stack and through pointers (`Mem.loadInt` hypotheses at the
+initial registers' addresses) and `F192x4` spills (`field_x4s`).
 
 The modules go to `FieldLanes64/Sites/Gen/`, which git ignores: run this script before building
 `ProverAsmFieldLanes64Gen`. The modules of `FieldLanes64/Sites/` that are committed (the regression set) are not
@@ -101,8 +104,10 @@ class Machine:
         self.gpr, self.vec = {}, {}
         self.written_g, self.written_v = {}, {}
         self.reads = []          # first reads, in order: ("v", reg, lane) or ("g", reg)
-        self.stores = []         # (offset, lanes)
-        self.stack_loads = {}    # offset -> byte width
+        self.stores = []         # (offset, width in qwords, lanes)
+        self.store_steps = []
+        self.loads = {}          # (address key, displacement) -> byte width
+        self.load_steps = []     # (address key, displacement, step)
         self.rips = {}           # label -> byte width
         self.step = 0
 
@@ -130,23 +135,39 @@ class Machine:
         self.vec[reg] = {k: (vals[k] if k < n else self.dom.zero()) for k in range(4)}
         self.written_v[reg] = self.step
 
-    def operand_lanes(self, op, n):
-        """The `n` qword lanes an operand reads: a register or a memory operand of `rsp` or `rip`."""
-        v = vreg(op)
-        if v:
-            return [self.rv(v[1], k) for k in range(n)]
+    def address(self, op):
+        """The key (base, index, scale) and displacement of a memory operand of general registers: the
+        registers must hold their initial values, which the hypotheses name."""
         m = mem(op)
         if m is None:
             raise Unhandled("operand " + op)
-        disp, base, index, _ = m
-        if base == "rip" and disp and disp.startswith(".LCPI") and index is None:
-            self.rips[disp] = 8 * n
-            return [self.dom.rip(disp, k) for k in range(n)]
-        if base == "rsp" and index is None and disp and not disp.startswith("."):
-            off = int(disp)
-            self.stack_loads[off] = 8 * n
-            return [self.dom.stack(off, k) for k in range(n)]
-        raise Unhandled("memory operand through a pointer")
+        disp, base, index, scale = m
+        if base is None or (disp is not None and not re.fullmatch(r"-?\d+", disp)):
+            raise Unhandled("a memory operand of another form")
+        key = (fs.GPR[base], fs.GPR[index] if index else None, scale if index else 1)
+        if any(r in self.written_g for r in key[:2] if r):
+            raise Unhandled("an address register the program writes")
+        return key, int(disp or 0)
+
+    def load(self, op, n, aligned=False):
+        """The `n` qwords at a memory operand."""
+        m = mem(op)
+        if m and m[1] == "rip" and m[0] and m[0].startswith(".LCPI") and m[2] is None:
+            self.rips[m[0]] = 8 * n
+            return [self.dom.rip(m[0], k) for k in range(n)]
+        key, disp = self.address(op)
+        if aligned and key != ("rsp", None, 1):
+            raise Unhandled("an aligned load through a pointer")
+        self.loads[(key, disp)] = max(8 * n, self.loads.get((key, disp), 0))
+        self.load_steps.append((key, disp, self.step))
+        return [self.dom.mem(key, disp + 8 * k, k) for k in range(n)]
+
+    def operand_lanes(self, op, n, aligned=False):
+        """The `n` qword lanes an operand reads: a register or a memory operand."""
+        v = vreg(op)
+        if v:
+            return [self.rv(v[1], k) for k in range(n)]
+        return self.load(op, n, aligned)
 
     # -- instructions
     def run(self, body):
@@ -182,13 +203,14 @@ class Machine:
     def i_vmovdqa(self, mn, ops):
         src, dst = ops
         if vreg(dst):
-            self.wv(vreg(dst)[1], self.operand_lanes(src, self.width(dst)))
+            self.wv(vreg(dst)[1], self.operand_lanes(src, self.width(dst), aligned=mn != "vmovdqu"))
             return
         m = mem(dst)
         if m is None or m[1] != "rsp" or m[2] is not None or not vreg(src):
-            raise Unhandled("memory operand through a pointer")
+            raise Unhandled("a store through a pointer")
         n = self.width(src)
         self.stores.append((int(m[0] or 0), n, [self.rv(vreg(src)[1], k) for k in range(n)]))
+        self.store_steps.append(self.step)
 
     i_vmovdqu = i_vmovdqa
 
@@ -203,6 +225,8 @@ class Machine:
             self.wv(vreg(dst)[1], [self.rg(greg(src))] + [self.dom.zero()])
         elif vreg(src) and greg(dst):
             self.wg(greg(dst), self.rv(vreg(src)[1], 0))
+        elif vreg(dst) and mem(src):
+            self.wv(vreg(dst)[1], self.load(src, 1) + [self.dom.zero()])
         else:
             raise Unhandled("vmovq operands")
 
@@ -285,7 +309,7 @@ class Machine:
     # general registers
     def i_xorq(self, mn, ops):
         s, d = ops
-        x = self.rg(greg(s))
+        x = self.rg(greg(s)) if greg(s) else self.load(s, 1)[0]
         self.wg(greg(d), self.dom.xor(self.rg(greg(d)), x))
 
     def i_xorl(self, mn, ops):
@@ -300,8 +324,10 @@ class Machine:
             self.wg(greg(d), self.rg(greg(s)))
         elif imm(s) is not None and greg(d):
             self.wg(greg(d), self.dom.const(imm(s) & M64))
+        elif mem(s) and greg(d):
+            self.wg(greg(d), self.load(s, 1)[0])
         else:
-            raise Unhandled("memory operand through a pointer")
+            raise Unhandled("movq operands")
 
     def i_leaq(self, mn, ops):
         src, dst = ops
@@ -335,8 +361,8 @@ class Sym:
     def rip(self, label, lane):
         return frozenset([("rip", label, lane)])
 
-    def stack(self, off, lane):
-        return frozenset([("mem", off, lane)])
+    def mem(self, key, q, lane):
+        return frozenset([("mem", key, q, lane)])
 
     def xor(self, x, y):
         return None if x is None or y is None else x ^ y
@@ -389,8 +415,8 @@ class Conc:
     def rip(self, label, lane):
         return int.from_bytes(bytes(self.consts[label][8 * lane:8 * lane + 8]), "little")
 
-    def stack(self, off, lane):
-        return self.init(("mem", off, lane))
+    def mem(self, key, q, lane):
+        return self.init(("mem", key, q, lane))
 
     def xor(self, x, y):
         return x ^ y
@@ -584,14 +610,16 @@ def grow(g, prods, node):
                                 changed = True
 
 
-def candidates(prods, rank):
+def candidates(prods, rank, x4):
     """The assignments of a coefficient mask to each variable, for which the products are Karatsuba's, and the
     side (0 for `a`, 1 for `b`) of each variable; the side of the first product's first operand is 0."""
     keys = sorted({v for x, y in prods for v in x | y}, key=lambda v: rank.get(v, len(rank)))
     idx = {v: i for i, v in enumerate(keys)}
 
     def node(v):
-        """The lanes of a register are of one side."""
+        """The lanes of a register, and the words behind one pointer, are of one side."""
+        if v[0] == "mem":
+            return v if x4 else v[:2]
         return v[:3] if v[0] == "in" and v[1] == "v" else v
 
     # Sides, up to a flip of each group of operands that no product joins to the first: the products of a group
@@ -647,8 +675,8 @@ def varkey(atom, x4):
     """The variable an atom belongs to: a register's lane for `E`, the whole register or slot for `F192x4`."""
     if atom[0] == "in" and atom[1] == "v" and x4:
         return ("in", "v", atom[2])
-    if atom[0] == "mem" and x4:
-        return ("mem", atom[1])
+    if atom[0] == "mem":
+        return ("mem", atom[1], atom[2] - 8 * atom[3] if x4 else atom[2])
     return atom
 
 
@@ -685,11 +713,14 @@ def analyse_site(site, consts, rng):
     for kx, ky in prods:
         if any(v[0] == "in" and v[1] == "v" and ("v", v[2]) in tables for v in kx | ky):
             raise Unhandled("a table is a product operand")
-    sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))})
-    if x4 and (len(m.stores) != 3 or any(st[1] != 4 for st in m.stores)):
-        raise Unhandled("stores other than the three result slots")
-    if not x4 and (m.stores or m.stack_loads):
-        raise Unhandled("a stack slot in an E site")
+    sols, sides = candidates(prods, {v: i for i, v in enumerate(livein_vars(m, x4))}, x4)
+    if x4 and (len(m.stores) < 3 or any(st[1] != 4 for st in m.stores)):
+        raise Unhandled("fewer than three stores")
+    if x4 and any(key == ("rsp", None, 1) and abs(disp - off) < 32 and ls > ss
+                  for (key, disp, ls) in m.load_steps for (off, _, _), ss in zip(m.stores, m.store_steps)):
+        raise Unhandled("a load of a stored slot")
+    if not x4 and m.stores:
+        raise Unhandled("an E result stored to the stack")
     for side in sides:
         for f in sols:
             res = simulate(site, f, side, tables, consts, rng, x4)
@@ -705,7 +736,7 @@ def known_input(k, f, x4):
     """Whether an input is a product operand, or a lane whose other lane is one."""
     if k in f:
         return True
-    return k[0] == "in" and k[1] == "v" and not x4 and ("in", "v", k[2], 1 - k[3]) in f
+    return not x4 and k[0] == "in" and k[1] == "v" and k[:-1] + (1 - k[-1],) in f
 
 
 def livein_vars(m, x4):
@@ -731,8 +762,8 @@ def simulate(site, f, side, tables, consts, rng, x4):
 
         def init(atom):
             if atom[0] == "mem":
-                key = ("mem", atom[1]) if x4 else atom
-                lane = atom[2] if x4 else 0
+                key = varkey(atom, x4)
+                lane = atom[3] if x4 else 0
             elif atom[0] == "in" and atom[1] == "v":
                 key = varkey(atom, x4)
                 lane = atom[3] if x4 else 0
@@ -775,10 +806,14 @@ def form_value(mask, side, coef, lane):
 
 def partner_value(key, f, side, coef, lane, x4):
     """A live-in that no product reads: the other lane's form (a dead lane), else `None`."""
-    if key[0] == "in" and key[1] == "v" and not x4:
-        other = ("in", "v", key[2], 1 - key[3])
+    if not x4 and key[0] == "in" and key[1] == "v":
+        other = key[:-1] + (1 - key[-1],)
         if other in f:
             return form_value(f[other], side[other], coef, lane)
+    if not x4 and key[0] == "mem":
+        for other in (key[:2] + (key[2] + 8,), key[:2] + (key[2] - 8,)):
+            if other in f:
+                return form_value(f[other], side[other], coef, lane)
     return None
 
 
@@ -795,14 +830,18 @@ def e_result(mm, ref):
 
 
 def x4_result(mm, ref):
-    if len(mm.stores) != 3:
-        return None
-    out = []
-    for k, (off, n, lanes) in enumerate(mm.stores):
-        if n != 4 or lanes != [ref[e][k] for e in range(4)]:
+    """The stores as (offset, result index or None for a spill), if the results are stored in order."""
+    out, k = [], 0
+    for off, n, lanes in mm.stores:
+        if n != 4:
             return None
-        out.append(off)
-    if len(set(out)) != 3 or any(abs(a - b) < 32 for a in out for b in out if a != b):
+        if k < 3 and lanes == [ref[e][k] for e in range(4)]:
+            out.append((off, k))
+            k += 1
+        else:
+            out.append((off, None))
+    offs = [o for o, _ in out]
+    if k != 3 or any(abs(a - b) < 32 for i, a in enumerate(offs) for b in offs[i + 1:]):
         return None
     return tuple(out)
 
@@ -835,10 +874,11 @@ def finish(site, f, side, tables, m, res, x4, consts):
     tab_regs = sorted(t[1] for t in tables if t[0] == "v")
     rips = sorted(t[1] for t in tables if t[0] == "rip")
     if x4:
-        mems = sorted(((f[k], side[k], k) for k in f if k[0] == "mem"), key=lambda t: (t[1], t[0], t[2]))
+        mems = [(f[k], side[k], k) for k in f if k[0] == "mem"]
         regs = [(f[k], side[k], k) for k in order if k in f and k[0] == "in"]
-        items = sorted(regs + mems, key=lambda t: (t[1], t[0], order.index(t[2]) if t[2] in order else 1000 + t[2][1]))
-        return dict(x4=True, items=items, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
+        items = sorted(regs + mems, key=lambda t: (t[1], t[0], order.index(t[2]) if t[2] in order else 1000 + t[2][2]))
+        return dict(x4=True, items=items, dead=dead_loads(m, f, x4), tab_regs=tab_regs, rips=rips, res=res, m=m,
+                    consts=consts)
     avec, agpr, bvec, bgpr = [], [], [], []
     seen_regs = set()
     for k in order:
@@ -870,8 +910,37 @@ def finish(site, f, side, tables, m, res, x4, consts):
             (agpr if side[k] == 0 else bgpr).append((k[2], f[k], side[k]))
     agpr.sort(key=lambda t: t[1])
     bgpr.sort(key=lambda t: t[1])
-    return dict(x4=False, avec=avec, agpr=agpr, bvec=bvec, bgpr=bgpr, tab_regs=tab_regs, rips=rips, res=res,
-                m=m, consts=consts)
+    mems = []
+    for (key, disp), w in m.loads.items():
+        qs = [("mem", key, disp + 8 * k) for k in range(w // 8)]
+        sd = next((side[q] for q in qs if q in f), None)
+        if sd is None:
+            continue
+        masks = [f.get(q) for q in qs]
+        masks = [mk if mk is not None else next(x for x in masks if x is not None) for mk in masks]
+        mems.append((key, disp, w, masks, sd))
+    hal = any(key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
+    return dict(x4=False, avec=avec, agpr=agpr, bvec=bvec, bgpr=bgpr, mems=mems,
+                dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
+
+
+def dead_loads(m, f, x4):
+    """The loads that no product reads (a reloaded spill): (address key, displacement, bits)."""
+    out = []
+    for (key, disp), w in m.loads.items():
+        qs = [("mem", key, disp)] if x4 else [("mem", key, disp + 8 * k) for k in range(w // 8)]
+        if not any(q in f for q in qs):
+            out.append((key, disp, 8 * w))
+    return out
+
+
+def addr_str(key, disp):
+    """The address of a load, as a site's hypotheses write it: `addrIdx` for an indexed one."""
+    base, index, scale = key
+    d = f"({disp})" if disp < 0 else f"{disp}"
+    if index:
+        return f"addrIdx s.regs.{base}.toBitVec s.regs.{index}.toBitVec {scale} {d}"
+    return f"s.regs.{base}.toBitVec + " + (f"({disp} : Int64).toBitVec" if disp < 0 else d)
 
 
 def prog_text(body):
@@ -920,7 +989,7 @@ def render(site, data, ns_prefix):
             if key[0] == "in":
                 hy.append(f"({nm} : s.zmms.get (⸨reg| %ymm{key[2]} ⸩) = {vec_str(mask, sd)})")
             else:
-                hy.append(f"({nm} : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + {key[1]}) 32 = "
+                hy.append(f"({nm} : Mem.loadInt s.dmem ({addr_str(key[1], key[2])}) 32 = "
                           f"some ({vec_str(mask, sd)}).toInt)")
             hn.append(nm)
         for r in data["tab_regs"]:
@@ -943,6 +1012,10 @@ def render(site, data, ns_prefix):
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {coef_str(m0, sd, True)} {coef_str(m1, sd, True)}")
         for g, mask, sd in data["bgpr"]:
             add(f"s.regs.get (⸨reg| %{g} ⸩) = {coef_str(mask, sd)}")
+        for key, disp, w, masks, sd in sorted(data["mems"], key=lambda t: t[4]):
+            val = (coef_str(masks[0], sd, True) if w == 8 else
+                   f"(pair {coef_str(masks[0], sd, True)} {coef_str(masks[1], sd, True)})")
+            add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
     for t, label in enumerate(data["rips"]):
@@ -953,24 +1026,43 @@ def render(site, data, ns_prefix):
                   f"some {gname}.toInt)")
         hy.append(f"(htal{suf} : isAligned {w} (Kraken.label! \"{label}\").toBitVec = true)")
         hn += [f"ht{suf}", f"htal{suf}"]
+    params = ""
+    for i, (key, disp, bits) in enumerate(data["dead"]):
+        params += f"    (d{i} : BitVec {bits})\n"
+        hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
+        hn.append(f"hd{i}")
     mm_line = "(∀ r : RegMm, " + " → ".join(f"r ≠ .mm{v}" for v in vs) + " → z.get512 r = s.zmms.get512 r)"
     thm.append((f"set_option maxHeartbeats {HEARTBEATS} in\n" if n > LONG else "") + f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
        f"    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) "
        + ("(a b : Fin 3 → BitVec 256)\n    (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)\n"
-          if x4 else "(a b : F192)\n"))
+          if x4 else "(a b : F192)\n"
+          + ("    (hal : s.regs.rsp.toBitVec.toNat % 16 = 0)\n" if data["hal"] else "")) + params)
     for h in hy:
         thm.append(f"    {h}\n")
     if x4:
-        offs = data["res"]
-        thm.append(f"    (hmem : Owned3 (s.regs.rsp.toBitVec + {offs[0]}) (s.regs.rsp.toBitVec + {offs[1]}) "
-           f"(s.regs.rsp.toBitVec + {offs[2]}) R s.dmem)\n")
-        thm.append("    (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256), v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →\n"
-           f"      {mm_line} →\n"
-           "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
-           "        { s with zmms := z, dmem := (Mem.storeInt (Mem.storeInt (Mem.storeInt s.dmem "
-           f"(s.regs.rsp.toBitVec + {offs[0]}) 32 (v 0).toInt) (s.regs.rsp.toBitVec + {offs[1]}) 32 (v 1).toInt) "
-           f"(s.regs.rsp.toBitVec + {offs[2]}) 32 (v 2).toInt) }}).All post) :\n")
-        call = f"  {tac} {pname} hpost hmem hal [{', '.join(hn)}]\n"
+        stores = data["res"]
+        slot = lambda off: f"(s.regs.rsp.toBitVec + {off})"
+        spills = [o for o, k in stores if k is None]
+        dm, w = "s.dmem", 0
+        for off, k in stores:
+            if k is None:
+                val, w = f"(w {w}).toInt", w + 1
+            else:
+                val = f"(v {k}).toInt"
+            dm = f"Mem.storeInt {dm if dm == 's.dmem' else '(' + dm + ')'} {slot(off)} 32 {val}"
+        if spills:
+            thm.append("    (hmem : OwnedL [" + ", ".join(f"(32, s.regs.rsp.toBitVec + {o})" for o, _ in stores)
+                       + "] R s.dmem)\n")
+            thm.append(f"    (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256) (w : Fin {len(spills)} → BitVec 256), "
+                       "v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →\n")
+        else:
+            thm.append(f"    (hmem : Owned3 {slot(stores[0][0])} {slot(stores[1][0])} {slot(stores[2][0])} R s.dmem)\n")
+            thm.append("    (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256), v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →\n")
+        thm.append(f"      {mm_line} →\n"
+                   "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
+                   f"        {{ s with zmms := z, dmem := ({dm}) }}).All post) :\n")
+        call = (f"  field_x4s {pname} hpost hmem hal {len(spills)} [{', '.join(hn)}]\n" if spills else
+                f"  {tac} {pname} hpost hmem hal [{', '.join(hn)}]\n")
     else:
         reg, gp = data["res"]
         gl = " → ".join(f"r ≠ .{g}" for g in gs)
@@ -981,7 +1073,7 @@ def render(site, data, ns_prefix):
            f"        regs.get (⸨reg| %{gp} ⸩)⟩ = a.toE * b.toE →\n"
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
            "        { s with regs, zmms := z, status := st }).All post) :\n")
-        call = f"  {tac} {pname} hpost [{', '.join(hn)}]\n"
+        call = f"  {tac} {pname} hpost {'hal ' if data['hal'] else ''}[{', '.join(hn)}]\n"
     thm.append(f"    (Directives.interp (List.zipWith Kraken.Sized.mk {pname} (List.ofFn n)) s pc ret).All post := by\n")
     thm.append(call)
     ap("".join(thm))
@@ -997,12 +1089,11 @@ NS = "ProverAsm.FieldLanes64.Sites"
 
 # Sites the pass handles whose module `Tactic.lean` does not prove yet, with what fails. `--with-gaps` writes them.
 TACTIC_GAPS = {
-    "E_113654": "field_e: the reduction's `xor` sum is not closed by `ac_rfl` (the table lookup of the `y^2` coefficient "
-                "comes before the other coefficients' reduction)",
-    "E_132243": "field_e: the reduction's `xor` sum is not closed by `ac_rfl` (the `y^2` coefficient is reduced before "
-                "the others)",
-    "X4_149241": "field_x4: the program does not run to its end with the sums `a 0 ^^^ a 1`, `a 0 ^^^ a 2` and "
-                 "`a 1 ^^^ a 2` as inputs",
+    "X4_145162": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
+    "X4_146036": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
+    "X4_149309": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
+    "X4_149528": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
+    "X4_150059": "field_x4s: a load after a spill store (`loadInt` of a stored memory needs the address's disjointness)",
 }
 
 # A program over this many instructions needs more than Lean's default heartbeats for the tactic's stepping.

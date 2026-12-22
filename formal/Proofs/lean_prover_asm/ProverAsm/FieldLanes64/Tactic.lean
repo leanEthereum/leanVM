@@ -37,6 +37,35 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 def Owned3 (p0 p1 p2 : BitVec 64) (R : Mem 64 → Prop) (m : DataMem) : Prop :=
   m =⋆ Owned 32 p0 ⋆ (Owned 32 p1 ⋆ (Owned 32 p2 ⋆ R))
 
+/-- Owned slots, (size, address) in the order of the stores that fill them, apart from the rest of the memory
+`R`. -/
+def OwnedL : List (Nat × BitVec 64) → (Mem 64 → Prop) → Mem 64 → Prop
+  | [], R => R
+  | (w, p) :: ps, R => Owned w p ⋆ OwnedL ps R
+
+/-- The first slot moves to the end. -/
+theorem OwnedL_rotate (w : Nat) (p : BitVec 64) (ps : List (Nat × BitVec 64)) (R : Mem 64 → Prop) :
+    OwnedL ((w, p) :: ps) R = OwnedL (ps ++ [(w, p)]) R := by
+  induction ps with
+  | nil => rfl
+  | cons q qs ih =>
+    obtain ⟨wq, pq⟩ := q
+    show Owned w p ⋆ (Owned wq pq ⋆ OwnedL qs R) = Owned wq pq ⋆ OwnedL (qs ++ [(w, p)]) R
+    rw [Std.ExtHashMap.sep_comm_l, ← ih]
+    rfl
+
+/-- `vmovdqa` of a `ymm` register to the first of the owned slots, 32-byte aligned. -/
+theorem All_storeAvx_ownedL {s : MachineData} {p : BitVec 64} {ps : List (Nat × BitVec 64)}
+    {R : Mem 64 → Prop} {v : BitVec 256} {ret : MachineData → Effects} {post : MachineState → Prop}
+    (h : OwnedL ((32, p) :: ps) R s.dmem) (ha : isAligned 32 p = true)
+    (hk : OwnedL (ps ++ [(32, p)]) R (Mem.storeInt s.dmem p 32 v.toInt) →
+      (ret { s with dmem := Mem.storeInt s.dmem p 32 v.toInt }).All post) :
+    (s.storeAvx (w := .W256) p v ret true).All post := by
+  have h' : (Owned 32 p ⋆ OwnedL ps R) s.dmem := h
+  refine All_storeAvx' ha (isSome_loadInt_of_owned h') (hk ?_)
+  rw [← OwnedL_rotate]
+  exact owned_storeInt h' _
+
 /-- `vmovdqa` of a `ymm` register to the first of the three owned slots, 32-byte aligned; the slot
 moves last, so that the stores of a site, in the order of its slots, each find theirs first. -/
 theorem All_storeAvx_owned3 {s : MachineData} {p0 p1 p2 : BitVec 64} {R : Mem 64 → Prop}
@@ -58,9 +87,31 @@ theorem isAligned_add_of {x : BitVec 64} (hx : x.toNat % 32 = 0) (y : BitVec 64)
   congr 1
   omega
 
+theorem isAligned_zero32 : isAligned 32 (0 : BitVec 64) = true := by decide
+
+theorem isAligned_zero16 : isAligned 16 (0 : BitVec 64) = true := by decide
+
+/-- An offset from a 16-byte aligned address is aligned as the offset is. -/
+theorem isAligned_add_of16 {x : BitVec 64} (hx : x.toNat % 16 = 0) (y : BitVec 64) :
+    isAligned 16 (x + y) = isAligned 16 y := by
+  simp only [isAligned, BitVec.toNat_add]
+  congr 1
+  omega
+
+/-- A literal address offset's 16-byte alignment, computed. -/
+theorem isAligned_lit16 (k : Nat) [k.AtLeastTwo] :
+    isAligned 16 (no_index (OfNat.ofNat k : BitVec 64)) = (k % 2 ^ 64 % 16 == 0) := rfl
+
 /-- A literal address offset's alignment, computed. -/
 theorem isAligned_lit (k : Nat) [k.AtLeastTwo] :
     isAligned 32 (no_index (OfNat.ofNat k : BitVec 64)) = (k % 2 ^ 64 % 32 == 0) := rfl
+
+/-! ## Addresses -/
+
+/-- The address `d(%x, %y, c)` of a load, as Kraken computes it: the hypotheses of a site name it so, and the
+tactics unfold it to the form the semantics leaves. -/
+def addrIdx (x y : BitVec 64) (c : Int) (d : Int64) : BitVec 64 :=
+  BitVec.ofInt 64 (x.toInt + y.toInt * c + d.toInt)
 
 /-! ## Lanes -/
 
@@ -93,6 +144,14 @@ theorem clmulQwords_comm128 (a b : BitVec AvxWidth.W128.bits) (imm : BitVec 8)
     exact ProverAsm.Field.clmul_comm _ _
   · rw [clmulQwords_lane_11 (w := .W128) a b j hj, clmulQwords_lane_11 (w := .W128) b a j hj]
     exact ProverAsm.Field.clmul_comm _ _
+
+/-- `spill_high` read through `lane 64 0`, as the reduction of a coefficient that is not a pair leaves it. -/
+theorem lane_spill_high (d : BitVec 128) :
+    (BitVec.shuffleBytes (w := .W128) FieldE.gSpill
+      (BitVec.shuffleDwords (w := .W128)
+        (BitVec.mapLanes (simdW := .W128) .W64 (fun x ↦ x >>> 60) d) 238#8)).lane 64 0 =
+      gSpillOf (d.lane 64 1 >>> 60) := by
+  rw [← take_64_eq_lane, spill_high]
 
 /-! ## Canonical `xor` arguments, products to variables -/
 
@@ -308,9 +367,9 @@ syntax "field_x4" ident ident ident ident "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| field_x4 $prog $hpost $hmem $hal [$hs,*]) => do
     let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ #[← `(isAligned_add_of $hal),
-      ← `(isAligned_lit), ← `(Nat.reducePow), ← `(Nat.reduceMod), ← `(beq_self_eq_true)]
+      ← `(isAligned_lit), ← `(isAligned_zero32), ← `(Nat.reducePow), ← `(Nat.reduceMod), ← `(beq_self_eq_true)]
     `(tactic| set_option maxRecDepth 8000 in (
-    simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits] at $[$hs:ident]*
+    simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, addrIdx] at $[$hs:ident]*
     simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
       List.zipWith_nil_left]
     simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
@@ -320,6 +379,30 @@ macro_rules
       (field_step [$all,*])
     rw [Directives.interp]
     refine $hpost _ ![_, _, _] ?_ ?_
+    · field_close_x4
+    · field_frame))
+
+/-- `field_x4` for a site that also spills: `hmem` owns the slots of all its stores, in order, and `hpost`
+takes the `k` spilled values after the result. -/
+syntax "field_x4s" ident ident ident ident num "[" ident,* "]" : tactic
+macro_rules
+  | `(tactic| field_x4s $prog $hpost $hmem $hal $k [$hs,*]) => do
+    let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ #[← `(isAligned_add_of $hal),
+      ← `(isAligned_lit), ← `(isAligned_zero32), ← `(Nat.reducePow), ← `(Nat.reduceMod),
+      ← `(beq_self_eq_true)]
+    let holes : Array Term ← (Array.range k.getNat).mapM fun _ => `(_)
+    `(tactic| set_option maxRecDepth 8000 in (
+    simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits, addrIdx]
+      at $[$hs:ident]*
+    simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
+      List.zipWith_nil_left]
+    simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
+    field_loop
+      (refine All_storeAvx_ownedL $hmem (by rw [isAligned_add_of $hal]; decide)
+        (fun $hmem ↦ ?_))
+      (field_step [$all,*])
+    rw [Directives.interp]
+    refine $hpost _ ![_, _, _] ![$holes,*] ?_ ?_
     · field_close_x4
     · field_frame))
 
@@ -360,19 +443,26 @@ macro "field_close_e" : tactic => `(tactic| (
   rw [← toE_mul]
   congr 1
   simp only [FieldE.mul, F192Unreduced.reduce_eq, mulUnreduced_eq, reduce_eq_lanes, F192.mk.injEq,
-    take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body']
-  refine ⟨?_, ?_, ?_⟩ <;> simp only [lane_xor] <;> canonicalize <;> ac_rfl))
+    take_64_eq_lane, add_self_eq_shiftLeft_one, reduce_body', lane_spill_high, spill_high]
+  refine ⟨?_, ?_, ?_⟩ <;> simp only [lane_xor, lane_spill_high] <;> canonicalize <;>
+  first | ac_rfl |
+    (simp only [← reduce_body', BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add,
+      Nat.reduceAdd, BitVec.xor_assoc]; ac_rfl)))
 
 /-- A site of shape `E mul`, on Kraken's semantics: `prog` the site's program, `hpost` its
 continuation, `hs` the hypotheses of the site's mapping (`xmm` registers as `pair`s, general
 registers, the table). -/
-syntax "field_e" ident ident "[" ident,* "]" : tactic
+syntax "field_e" ident ident (ident)? "[" ident,* "]" : tactic
 macro_rules
-  | `(tactic| field_e $prog $hpost [$hs,*]) => do
-    let all : Array Term := hs.getElems.map (⟨·.raw⟩)
+  | `(tactic| field_e $prog $hpost $[$hal]? [$hs,*]) => do
+    let extra : Array Term ← match hal with
+      | some h => pure #[← `(isAligned_add_of16 $h), ← `(isAligned_lit16), ← `(isAligned_zero16), ← `(Nat.reducePow),
+          ← `(Nat.reduceMod), ← `(beq_self_eq_true)]
+      | none => pure #[]
+    let all : Array Term := hs.getElems.map (⟨·.raw⟩) ++ extra
     `(tactic| set_option maxRecDepth 8000 in (
     simp -failIfUnchanged only [RegZmms.get, RegZmms.get512, AvxReg.base, AvxWidth.bits,
-      Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero] at $[$hs:ident]*
+      Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, Width.bits, take_drop_zero, addrIdx] at $[$hs:ident]*
     simp only [$prog:ident, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons,
       List.zipWith_nil_left]
     simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at $hpost:ident
