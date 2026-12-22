@@ -139,10 +139,10 @@ steps by one (28). -/
 def nr : Cut2 := mk 37 [(26, 8)] (kvR ++ [(.rax, .ptr 4 0), (.r8, .var 27), (.rdx, .var 28)]) [lenW]
 
 /-- The descent by 8, at its `j`th load: the edge (26) at the first, then the node (19); the steps
-left (29). -/
+left (29); the next leaf edge's index, `0` (RDX). -/
 def nx (j : Nat) : Cut2 :=
   mk (138 + j) (if j = 0 then [(26, 8)] else [(19, 552)])
-    (kvR ++ [(.rax, .ptr 4 0), (.rdi, .var 29)]) [lenW]
+    (kvR ++ [(.rax, .ptr 4 0), (.rdi, .var 29), (.rdx, .lit 0)]) [lenW]
 
 /-! ## The end -/
 

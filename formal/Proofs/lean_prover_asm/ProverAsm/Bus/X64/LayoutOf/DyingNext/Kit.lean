@@ -85,6 +85,11 @@ theorem usize_kept [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (
 
 /-! ## Operations -/
 
+theorem not_dec_true {p : Prop} [Decidable p] (h : (!decide p) = true) : ¬p := by simpa using h
+
+theorem not_dec_false {p : Prop} [Decidable p] (h : (!decide p) = false) : p := by simpa using h
+
+
 @[simp] theorem envAt_vars [Host] (c : Cut2) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) :
     (c.envAt k g d).vars j = g j := rfl
 

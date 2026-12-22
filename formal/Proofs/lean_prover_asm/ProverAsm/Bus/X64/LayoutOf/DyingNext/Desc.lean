@@ -56,6 +56,19 @@ theorem nodeD_mono {bs' F' : List (BitVec 64 × Nat)} (hL : ∀ b, Live bs F b �
   obtain ⟨c, par, h1, h2, h3, h4⟩ := h
   exact ⟨c, par, h1, h2, h3, fun b hb => hL b (h4 b hb)⟩
 
+/-- **A descent's node above a leaf** holds, at 544, the edge word of the next step. -/
+theorem slot_next {r : Nat} {a : BitVec 64} (h : NodeD D bs F tgt (r + 1) a) :
+    SlotD D bs F tgt (r + 1) (a + BitVec.ofNat 64 544) := by
+  obtain ⟨hL, a', h544, ⟨c, par, rfl, hS, ht, hcL⟩, -⟩ := nodeD_succ h
+  exact ⟨by omega, ⟨(a, 640), hL, 544, by simp, rfl⟩, c, par, h544, hS, ht, hcL⟩
+
+/-- **An edge word's node** is a descent's node, one step down. -/
+theorem slot_node {r : Nat} {a : BitVec 64} (h : SlotD D bs F tgt (r + 1) a) :
+    ∃ c : Node, UsizeAt D a c.addr.toNat ∧ NodeD D bs F tgt r c.addr ∧
+      ∃ b, Live bs F b ∧ ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o := by
+  obtain ⟨-, hb, c, par, hu, hS, ht, hL⟩ := h
+  exact ⟨c, hu, ⟨c, par, rfl, hS, ht, hL⟩, hb⟩
+
 end
 
 /-! ## A leaf that writes nothing -/
