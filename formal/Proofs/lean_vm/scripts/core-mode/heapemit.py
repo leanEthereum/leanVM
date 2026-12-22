@@ -7,7 +7,8 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
   `«f».xpre`, `«f».xpost` where it has some (`heapall.xruns`, `sem.py`);
 * `DataC.lean`: each function's certificate `Fn.«f».hcert` and its view of its callees `Fn.«f».csigs`, each entry its
   callee's view (`HeapModed.viewS` at its exempt runs, or its own signature; `heapall.view`);
-* `Ok<j>.lean`: `Fn.«f».localOk : HeapAll.LocalOk ..` (`CoreMode/HeapAll.lean`): `heapOkC` in one kernel evaluation, by
+* `Ok<j>.lean`: `Fn.«f».localOk : HeapAll.LocalOk ..` (`CoreMode/HeapAll.lean`): its heap check by the lean items
+  (`GenHL/`, `heaploc.py`), or, where they do not cover it, `heapOkC` in one kernel evaluation, by
   its windows (`GenW/<f>/`, `GenWL/<f>/` for a loop helper, `heapwin.py`), or, for a certificate split at a selector,
   `heapOkC_split` with each arm in one evaluation or by its windows (`GenW/<f>/A<r>/`); its stores, hints, frame run
   cells and callees listed, one evaluation each;
@@ -37,9 +38,12 @@ GUEST = callc.GUEST
 GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
 GENW = os.path.join(GUEST, 'CoreMode', 'GenW')
 GENWL = os.path.join(GUEST, 'CoreMode', 'GenWL')
+GENHL = os.path.join(GUEST, 'CoreMode', 'GenHL')
 head = genfiles.header('core-mode/heapall.py --emit')
 NS = 'LeanVM.Guest.CoreMode.Gen'
 DK = '(by decide +kernel)'
+# `heapOkC` decided on its kernel copy (`CoreMode/HeapLocFast.lean`)
+DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
 # the estimated kernel work (thousands of heartbeats, `heapwin.fn_cost`) of the one-piece heap checks one `Ok` module
 # holds at most, and its functions at most
 OK_COST, OK_FNS = 200000, 40
@@ -254,16 +258,24 @@ def cost_of(R, k):
     return heapwin.fn_cost(k, H, sigOf)
 
 
-def parts(R, po, names):
+# the heap check of each kind of lean items (`HLoc`): the module proving its `HeapCSpec`
+HLOC = {'okBody': 'HeapLocSound', 'okSplit': 'HeapLocSound', 'okSel': 'HeapLocSound', 'okLoop': 'HeapLocLoop',
+        'okLoopD': 'HeapLocLoop'}
+
+
+def parts(R, po, names, items):
     """Each function's estimated check (`cost_of`), windows (`window`) and back-solved products' parts (`mz_parts`):
     `({k: cost}, files, {k: windows' module(s)}, {k: mz parts})`, each function's two in worker processes
-    (`pmap.py`), the longest bodies first."""
+    (`pmap.py`), the longest bodies first. A function of `items` (its heap check by lean items) has no window, its
+    estimate the other checks', which cost about half of its `heapOkC`."""
     import mulnz
 
     def one(x):
         what, k = x
         if what == 'w':
             c = cost_of(R, k)
+            if k in items:
+                return (sum(c) if isinstance(c, list) else c) // 2, ({}, None)
             return c, window(R, po, {k: c}, k)
         rs = mulnz.runs(k)
         return mz_parts(k, names[k], rs) if rs else None
@@ -335,24 +347,29 @@ def window(R, po, cost, k):
     return files, f'{root}.«{k}».Ok'
 
 
-def heap_proof(k, H, wins):
-    """`Fn.«k».heap_ok`'s proof: one kernel evaluation, its windows', or a split's shared checks and each arm's."""
+def heap_proof(k, H, wins, items):
+    """`Fn.«k».heap_ok`'s proof: its lean items' (`items`: each function's module and check), or `heapOkC`'s in one
+    kernel evaluation, by its windows, or by a split's shared checks and each arm's."""
+    if k in items:
+        return f'HeapAll.spec_of_sigOfL (CoreMode.HLoc.{items[k][1]}_spec Fn.«{k}».heap_okL)'
     if getattr(H, 'arms', None):
         arms = 'CoreMode.selArmsOk_nil'
         for r in reversed(range(len(H.arms))):
             prf = f'Fn.«{k}».Arm{r}.heap_okW' if r in wins.get(k, {}) else DK
             arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
-        return f'HeapAll.heap_of_sigOfL (CoreMode.heapOkC_split {DK}\n    {arms})'
+        return f'HeapAll.spec_of_sigOfL (CoreMode.heapOkC_spec (CoreMode.heapOkC_split {DK}\n    {arms}))'
     if k in wins:
-        return f'HeapAll.heap_of_sigOfL Fn.«{k}».heap_okW'
-    return f'HeapAll.heap_of_sigOfL {DK}'
+        return f'HeapAll.spec_of_sigOfL (CoreMode.heapOkC_spec Fn.«{k}».heap_okW)'
+    return f'HeapAll.spec_of_sigOfL (CoreMode.heapOkC_spec {DKH})'
 
 
 def ok_text(k):
     """`Fn.«k».localOk` and its parts."""
     f = f'Fn.«{k}»'
-    return (f'theorem {f}.heap_ok : CoreMode.heapOkC {f}.pows (HeapModed.sigL (({f}.core.id, {f}.hcert.sig) :: '
-            f'{f}.csigs)) {f}.core {f}.hcert = true :=\n  {{prf}}\n'
+    return (f'theorem {f}.heap_ok : CoreMode.HeapCSpec {f}.pows (HeapModed.sigL (({f}.core.id, {f}.hcert.sig) :: '
+            f'{f}.csigs)) {f}.core {f}.hcert :=\n  {{prf}}\n'
+            f'theorem {f}.ghost_ok : CoreMode.noGhost {f}.core = true := by\n'
+            f'  rw [← CoreMode.HLoc.noGhostF_eq rfl]; decide +kernel\n'
             f'theorem {f}.called_ok : HeapModed.calledInB (({f}.core.id, {f}.hcert.sig) :: {f}.csigs) {f}.core.body = '
             f'true := by decide +kernel\n'
             f'theorem {f}.stores_ok : Compiler.storesNamedB (fun d p off ↦ ({f}.hcert.readWit d p off).isSome) {f}.core = '
@@ -361,7 +378,7 @@ def ok_text(k):
             f'theorem {f}.fasIn_ok : HeapModed.fasInRunB {f}.hcert {f}.core = true := by decide +kernel\n'
             f'theorem {f}.faOrd_ok : CoreMode.faOrdB {f}.hcert {f}.core = true := by decide +kernel\n'
             f'theorem {f}.localOk : HeapAll.LocalOk {f}.pows {f}.hcert {f}.csigs {f}.core :=\n'
-            f'  ⟨{f}.heap_ok, {f}.called_ok, Exec.PowTree.ok_of_okW {f}.pows_ok, {f}.stores_ok, {f}.hints_ok, '
+            f'  ⟨{f}.heap_ok, {f}.ghost_ok, {f}.called_ok, Exec.PowTree.ok_of_okW {f}.pows_ok, {f}.stores_ok, {f}.hints_ok, '
             f'{f}.fasIn_ok, rfl, {f}.faOrd_ok⟩\n\n')
 
 
@@ -406,7 +423,9 @@ def core_order():
 
 
 def files_of(R):
-    """The modules of the certificates `R`, `{path: text}`, and how many functions are checked in windows."""
+    """The modules of the certificates `R`, `{path: text}`, how many functions are checked in windows and how many by
+    lean items."""
+    import heaploc
     po = coreir.pack_of()
     import compiled
     home = compiled.fn_pows()[1]
@@ -418,7 +437,11 @@ def files_of(R):
     packs = collections.defaultdict(list)
     for k in sorted(R):
         packs[po[k][0]].append(k)
-    cost, files, wins, mzs = parts(R, po, names)
+    fns, _ = heaploc.collect(R, home)
+    hl, mods = heaploc.files_of(fns)
+    items = {f.k: (mods[f.k], f.check) for f in fns}
+    cost, files, wins, mzs = parts(R, po, names, items)
+    files.update(hl)
     for pack, ks in sorted(packs.items()):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
         out, used = [], set()
@@ -440,7 +463,10 @@ def files_of(R):
             oks.append(mod)
             wm = sorted({x for k in g for x in ([wins[k]] if isinstance(wins.get(k), str) else
                                                  list(wins.get(k, {}).values()))})
+            hm = {f'LeanVM.Guest.CoreMode.{HLOC[items[k][1]]}' if k in items else 'LeanVM.Guest.CoreMode.HeapLocFast'
+                  for k in g} | {items[k][0] for k in g if k in items} | {'LeanVM.Guest.CoreMode.HeapLocPre'}
             imps = (f'public import LeanVM.Guest.CoreMode.HeapAll\npublic import {NS}.«{pack}».DataC\n' +
+                    ''.join(f'public import {m}\n' for m in sorted(hm)) +
                     ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in g})) +
                     ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k])
                                                                      for k in g})) +
@@ -448,7 +474,7 @@ def files_of(R):
             # a split's proof unifies its arms with the certificate's (`selArmsOk_cons`), unfolding the certificate:
             # past the default heartbeats on a large one (open_stacked's frame cells), so unbounded, as GuestKernelM's
             body = ''.join(('set_option maxHeartbeats 0 in\n' if getattr(R[k]['cert'], 'arms', None) else '') +
-                           ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins)) for k in g)
+                           ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins, items)) for k in g)
             files[os.path.join(GEN, pack, f'Ok{j}.lean')] = (
                 head(mod, f'The own checks of `{g[0]}` and {len(g) - 1} more (`HeapAll.LocalOk`).') + imps +
                 '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
@@ -546,11 +572,11 @@ def files_of(R):
         'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
         '\nend\n\nend LeanVM.Guest\n')
     files.update(all_files(order, names, sorted(packs)))
-    return files, len(wins)
+    return files, len(wins), len(items)
 
 
-def write(files, nfn, nwin, check):
-    """`files_of`'s modules (of `nfn` functions, `nwin` windowed) written, the others of the generated directories
+def write(files, nfn, nwin, nitems, check):
+    """`files_of`'s modules (of `nfn` functions, `nwin` windowed, `nitems` by lean items) written, the others of the generated directories
     removed (`genfiles.sync`); `check`: none, failing if one would be."""
     have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')) +
             glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GEN, '*', 'Ok*.lean')) +
@@ -559,10 +585,11 @@ def write(files, nfn, nwin, check):
             glob.glob(os.path.join(GEN, 'Hc.lean')) + glob.glob(os.path.join(GEN, 'CertAll.lean')) +
             glob.glob(os.path.join(GEN, 'All.lean')) +
             glob.glob(os.path.join(GENW, '**', '*.lean'), recursive=True) +
+            glob.glob(os.path.join(GENHL, '**', '*.lean'), recursive=True) +
             glob.glob(os.path.join(GENWL, '**', '*.lean'), recursive=True))
     stale = genfiles.sync(files, have, check)
-    print('heapall: %d functions, %d windowed, %d files, %d lines' % (
-        nfn, nwin, len(files), sum(t.count('\n') for t in files.values())) +
+    print('heapall: %d functions, %d windowed, %d by lean items, %d files, %d lines' % (
+        nfn, nwin, nitems, len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))
     genfiles.fail_if_stale(stale, check)
 

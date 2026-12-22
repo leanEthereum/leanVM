@@ -1256,11 +1256,20 @@ class Solver:
         return None
 
     def run0(self, st, Q):
-        """A run needed, one level (`runOk0`): one part, `cat k`, `mrg S`, `mrgE S r`."""
+        """A run needed, one level (`runOk0`): one part, `cat k`, `mrg S`, `mrgE S r`; a merge in place of a longer list
+        of points."""
+        s0 = self.snap()
         ws = self.runC(st, Q)
-        if ws is not None:
-            return ws
-        return self.mrg(st, Q)
+        if ws is None:
+            return self.mrg(st, Q)
+        if ws[0] == ('pts',):
+            s1 = self.snap()
+            self.restore(s0)
+            w = self.mrg(st, Q)
+            if w is not None and len(w) < len(ws):
+                return w
+            self.restore(s1)
+        return ws
 
     def runC(self, st, Q):
         """One part, or `cat k` and its two parts (`runOkC`)."""

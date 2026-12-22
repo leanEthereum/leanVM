@@ -16,7 +16,8 @@ check with calls and loops, at its callees' signatures `sigOf` and its certifica
 `V.n 1`, …; a loop helper (`term = [(.val 0, ei)]`) names no returned word, word at return, equation or run at a word;
 and on every returning path whose events hold, given its entry facts, residuals, words at cells and parameter words,
 every event's needs are written before it and, every call having its callee's returned words, its guarantees at return
-(`heapOkC_soundP`'s conclusion). The kernel-checked checkers prove it: `heapOkC` (`HeapCSound.lean`, `heapOkC_spec`).
+(`heapOkC_soundP`'s conclusion). The kernel-checked checkers prove it: `heapOkC` (`HeapCSound.lean`, `heapOkC_spec`) and the lean items
+(`HeapLocSound.lean`, `HeapLocLoop.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode

@@ -402,12 +402,12 @@ theorem self_of {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     exact Compiler.namedBy_append (hN v (hc v hv)) _
 
 /-- **An honest instance's certificate facts** (`HeapModed.InstFacts`) at its ghost words, its function passing
-`famB` and its heap check (`hheap`, which names no ghost). -/
+`famB`, its body naming no ghost (`hng`). -/
 theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : List (ℕ × List V × List V)}
     {xpreOf xpostOf : FnId → List CRun} {cs : List (FnId × HSig)} {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
-    {pw : Exec.PowTree} (hheap : CoreMode.heapOkC pw (HeapModed.sigL cs) fn (hc f) = true)
+    (hng : CoreMode.noGhost fn = true)
     (hok : famB hc xc mz (xpreOf f, xpostOf f) f fn = true) :
     InstFacts r.img.read hc (semDOf xpreOf xpostOf) cs (ghostsOf r.img hc I) f σ fn := by
   simp only [famB, Bool.and_eq_true] at hok
@@ -484,19 +484,19 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {mz : Lis
     | some x =>
       simp only [semB, hsf, Bool.and_eq_true, List.all_eq_true] at hsemB
       obtain ⟨⟨⟨⟨hxp, hxq⟩, hfa⟩, hreq⟩, -⟩ := hsemB
-      have hwg : walk (withGhosts σ g) fn.body = .ret es vs := by rw [HeapModed.ghosts_walk hheap]; exact hw
+      have hwg : walk (withGhosts σ g) fn.body = .ret es vs := by rw [HeapModed.ghosts_walk hng]; exact hw
       refine CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr I hI σ bufs kids ht
         (HeapModed.semCf fn (hc f) cs (semDOf xpreOf xpostOf) ents) hf rfl
         (fun q hq ↦ hxp q (by rw [← hname]; exact hq)) (fun q hq ↦ hxq q (by rw [← hname]; exact hq))
         (by rw [← CoreMode.faNeedK_eq]; exact hfa) (fun q hq ↦ ?_) (withGhosts σ g) (fun v hv ↦ withGhosts_eq hv)
-        hvg ⟨⟨es, vs, r.img.read, hwg, fun e he ↦ (HeapModed.ghosts_holds hheap hw g e he).mpr (hh e he)⟩,
+        hvg ⟨⟨es, vs, r.img.read, hwg, fun e he ↦ (HeapModed.ghosts_holds hng hw g e he).mpr (hh e he)⟩,
           fun es' vs' hw' e he ↦ ?_⟩
       · obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hreq q hq)
         rwa [CoreMode.CRun.eqK_iff.mp he]
       · have hw2 : walk (withGhosts σ g) fn.body = .ret es' vs' := hw'
         rw [hwg] at hw2
         cases hw2
-        exact (HeapModed.ghosts_holds hheap hw g e he).mpr (hh e he)
+        exact (HeapModed.ghosts_holds hng hw g e he).mpr (hh e he)
     | none =>
       simp only [semB, hsf, Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none] at hsemB
       obtain ⟨⟨⟨h3, h4⟩, h1⟩, h2⟩ := hsemB
@@ -975,7 +975,7 @@ theorem nodeFacts_allAt {r : PRef} (hr : r.Ok) {hc : FnId → HCert} {pows : FnI
   · cases ht : J.t with
     | node f σ bufs kids =>
       intro fn hf
-      exact instFacts_of hr hJ ht hf (hcert f fn hf).heap (hok f fn hf)
+      exact instFacts_of hr hJ ht hf (hcert f fn hf).ghost (hok f fn hf)
     | phantom => trivial
   · cases ht : J.t with
     | node f σ bufs kids =>

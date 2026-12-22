@@ -15,12 +15,12 @@ public import LeanVM.Guest.CoreMode.HeapModed
 `scripts/core-mode/heapall.py --emit` writes each function's certificate (`Fn.«f».hcert`), its view of
 its callees' signatures (`Fn.«f».csigs`, each its callee's own `CoreMode.HcSig.«g».sig`) and, per
 function, `LocalOk`: the checks of `HeapModed.CertOk` that read only the function's own data
-(`heapOkC` at its view with its own signature first, every callee listed, its powers of `g`, its
-stores, hints and frame run cells). The guest's lookups (`Gen/Hc.lean`) are tries keyed by the
+(its heap check at its view with its own signature first, no ghost word named, every callee listed, its
+powers of `g`, its stores, hints and frame run cells). The guest's lookups (`Gen/Hc.lean`) are tries keyed by the
 function's id (`idLook`); `certOk_of_local` adds the agreement
 of the view with the callees' views (`HeapModed.viewOf`) and gives `CertOk` at the view `(f, (hc f).sig) :: cs`.
-The windowed checks (`GenW/`) state `heapOkC` at the signatures as `sigOfL` reads them;
-`heap_of_sigOfL` turns that into the view's.
+The generated heap checks, the lean items' (`GenHL/`) and `heapOkC`'s in one piece or in windows (`GenW/`,
+`GenWL/`), read the signatures by `sigOfL`; `spec_of_sigOfL` turns their `HeapCSpec` into the view's.
 -/
 
 namespace LeanVM.Guest.HeapAll
@@ -31,11 +31,12 @@ open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section
 
-/-- **A function's own checks**: `heapOkC` at its view `cs` of its callees with its own signature
-first, every callee listed, its powers' table, its stores of named values, its heap hints within
+/-- **A function's own checks**: its heap check at its view `cs` of its callees with its own signature
+first, no ghost word named, every callee listed, its powers' table, its stores of named values, its heap hints within
 their counts, its frame run cells within their runs, no word at a cell, no frame run cell at a read or a call. -/
 structure LocalOk (pows : PowTree) (H : HCert) (cs : List (FnId × HSig)) (fn : Fn) : Prop where
-  heap : heapOkC pows (sigL ((fn.id, H.sig) :: cs)) fn H = true
+  heap : HeapCSpec pows (sigL ((fn.id, H.sig) :: cs)) fn H
+  ghost : noGhost fn = true
   called : calledInB ((fn.id, H.sig) :: cs) fn.body = true
   powsOk : pows.Ok
   stores : Compiler.storesNamedB (fun d p off ↦ (H.readWit d p off).isSome) fn = true
@@ -60,21 +61,22 @@ theorem sigL_cons_eq (n : FnId) (s : HSig) (cs : List (FnId × HSig)) :
     rw [← sigL_eq_lookup]
     simp only [sigL, List.find?_cons, h1, h2, Bool.cond_false]
 
-/-- **The view with its own signature first** is the signatures as the windowed checks read them
-(`sigOfL`, `heapwin.py`'s `sigW`). -/
-theorem heap_of_sigOfL {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId × HSig)}
-    (h : heapOkC pows (sigOfL fn.id H.sig cs) fn H = true) :
-    heapOkC pows (sigL ((fn.id, H.sig) :: cs)) fn H = true := by
-  have hfun : sigOfL fn.id H.sig cs = fun g ↦ bif g == fn.id then H.sig else (cs.lookup g).getD {} := by
-    funext g
-    by_cases hg : g = fn.id
-    · subst hg
-      simp [sigOfL]
-    · have h1 : Nat.beq g fn.id = false := by rw [Bool.eq_false_iff]; exact fun h' ↦ hg (Nat.eq_of_beq_eq_true h')
-      have h2 : (g == fn.id) = false := by simpa [beq_iff_eq] using hg
-      simp only [sigOfL, h1, h2, Bool.cond_false, sigLookup_eq]
-  rw [sigL_cons_eq, ← hfun]
-  exact h
+/-- **The signatures as the generated checks read them** (`sigOfL`) are the view with its own signature first. -/
+theorem sigOfL_eq (fn : Fn) (H : HCert) (cs : List (FnId × HSig)) :
+    sigOfL fn.id H.sig cs = sigL ((fn.id, H.sig) :: cs) := by
+  rw [sigL_cons_eq]
+  funext g
+  by_cases hg : g = fn.id
+  · subst hg
+    simp [sigOfL]
+  · have h1 : Nat.beq g fn.id = false := by rw [Bool.eq_false_iff]; exact fun h' ↦ hg (Nat.eq_of_beq_eq_true h')
+    have h2 : (g == fn.id) = false := by simpa [beq_iff_eq] using hg
+    simp only [sigOfL, h1, h2, Bool.cond_false, sigLookup_eq]
+
+/-- **A function's heap check at its view**, from the generated check's, which reads the signatures by `sigOfL`. -/
+theorem spec_of_sigOfL {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId × HSig)}
+    (h : HeapCSpec pows (sigOfL fn.id H.sig cs) fn H) : HeapCSpec pows (sigL ((fn.id, H.sig) :: cs)) fn H :=
+  sigOfL_eq fn H cs ▸ h
 
 theorem agree_nil {hc : FnId → HCert} {D : SemD} : ∀ p ∈ ([] : List (FnId × HSig)), viewOf hc D p.1 = p.2 := by
   simp
@@ -93,7 +95,7 @@ theorem certOk_of_local {hc : FnId → HCert} {D : SemD} {P pows : PowTree} {C c
     (hl : LocalOk pows H cs fn) (hag : ∀ p ∈ cs, viewOf hc D p.1 = p.2) :
     CertOk P hc D ((f, (hc f).sig) :: C) f fn := by
   subst hH hP hC hn
-  refine { heap := hl.heap, self := sigL_cons_self _ _ _, agreeL := fun p hp hne ↦ ?_, called := hl.called,
+  refine { heap := hl.heap, ghost := hl.ghost, self := sigL_cons_self _ _ _, agreeL := fun p hp hne ↦ ?_, called := hl.called,
            powsOk := hl.powsOk, stores := hl.stores, hints := hl.hints, fasIn := hl.fasIn, ders := hl.ders,
            faOrd := hl.faOrd }
   rcases List.mem_cons.mp hp with rfl | hp

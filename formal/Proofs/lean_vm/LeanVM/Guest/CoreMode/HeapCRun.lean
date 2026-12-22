@@ -379,8 +379,8 @@ theorem runRun_ok {F : List (CCell × CCell)} (hF : FOk w F) {E : List (CCell ×
   have hi : ∃ rh, rep (R.hi.valW w) = some rh ∧ qh ≤ rh := by
     unfold hiOk at hhi
     simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hhi
-    rcases hhi with (((((h | h) | ⟨h0, h⟩) | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩) | ⟨⟨h1, h2⟩, h3⟩) | h)
-    · exact ⟨qh, by rw [← eqV_ok hE h]; exact hqh, le_rfl⟩
+    rcases hhi with ((((((h | h) | ⟨h0, h⟩) | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩) | ⟨⟨h1, h2⟩, h3⟩) | h) | h)
+    · exact ⟨qh, by rw [← CCell.beq_eq h]; exact hqh, le_rfl⟩
     · obtain ⟨ya, yb, ha, hb', hab⟩ := hasF_ok hF h
       rw [hqh, Option.some.injEq] at ha
       exact ⟨yb, hb', by omega⟩
@@ -398,6 +398,7 @@ theorem runRun_ok {F : List (CCell × CCell)} (hF : FOk w F) {E : List (CCell ×
     · obtain ⟨ya, yb, ha, hb', hab⟩ := hasF_ok hF h
       rw [hqh, Option.some.injEq] at ha
       exact ⟨yb - 1, rep_of_shift hb' (by omega), by omega⟩
+    · exact ⟨qh, by rw [← eqV_ok hE h]; exact hqh, le_rfl⟩
   obtain ⟨rl, hrl, hl⟩ := lo
   obtain ⟨rh, hrh, hh⟩ := hi
   rw [hb, hS] at hx

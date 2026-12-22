@@ -673,8 +673,8 @@ def results():
 
 
 def emitted():
-    """`results()`' modules (`heapemit.files_of`), how many functions and how many windowed: computed once while
-    their inputs are unchanged, kept with `results`' (`memo.py`)."""
+    """`results()`' modules (`heapemit.files_of`), how many functions, how many windowed and how many by lean
+    items: computed once while their inputs are unchanged, kept with `results`' (`memo.py`)."""
     import memo
 
     def files():
@@ -682,8 +682,8 @@ def emitted():
         R, why = results()
         if why:
             raise SystemExit('heapall: no certificate for %s' % ', '.join(sorted(why)))
-        fs, nwin = heapemit.files_of(R)
-        return fs, len(R), nwin
+        fs, nwin, nitems = heapemit.files_of(R)
+        return fs, len(R), nwin, nitems
     return memo.cached('heapall.files', files, memo_dir())
 
 

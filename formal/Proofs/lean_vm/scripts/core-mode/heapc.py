@@ -408,9 +408,10 @@ def loOk(F, E, Q, R):
 
 
 def hiOk(F, E, Q, R):
-    return eqV(E, Q[3], R[3]) or hasF(F, Q[3], R[3]) or (0 < Q[3][1] and hasF(F, (Q[3][0], Q[3][1] - 1), R[3])) or \
+    return Q[3] == R[3] or hasF(F, Q[3], R[3]) or (0 < Q[3][1] and hasF(F, (Q[3][0], Q[3][1] - 1), R[3])) or \
         (not Q[3][0] and not R[3][0] and Q[3][1] <= R[3][1] < CAPE) or \
-        (not Q[3][0] and Q[3][1] < CAPE and hasFC(F, tsub(Q[3][1], 1), R[3])) or hasF(F, Q[3], cshift(R[3], 1))
+        (not Q[3][0] and Q[3][1] < CAPE and hasFC(F, tsub(Q[3][1], 1), R[3])) or hasF(F, Q[3], cshift(R[3], 1)) or \
+        eqV(E, Q[3], R[3])
 
 
 def runRun(F, E, Q, R):

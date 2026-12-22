@@ -24,7 +24,7 @@ its first top-level `ret`. Per function, in `GenW/<fn>/` (`GenWL/<fn>/` for a lo
 * `Ok.lean`: `head_ok`, `last_ok` (the statements from the last cut on; a loop helper: `tail_ok`, its tail call and
   `ret []`) and `Fn.«fn».heap_okW`, the check at the callees' signatures, by `heapOkC_of_winsF` (`heapOkC_of_wins`),
   which
-  the function's `heap_ok` takes (`heapemit.py`, `HeapAll.heap_of_sigOfL`).
+  the function's `heap_ok` takes (`heapemit.py`, `HeapAll.spec_of_sigOfL`).
 """
 import sys, os, collections
 HERE = os.path.dirname(os.path.abspath(__file__))

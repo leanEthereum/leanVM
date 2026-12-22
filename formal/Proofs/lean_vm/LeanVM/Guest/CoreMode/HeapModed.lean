@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.HeapModed
 
-  A moded evaluation from the heap certificates: each function's `heapOkC` at the program's
+  A moded evaluation from the heap certificates: each function's heap check at the program's
   heap signatures, composed over a valid tree (`Core.Memory.ModedCompose`).
 -/
 
@@ -19,8 +19,8 @@ public import LeanVM.Guest.CoreMode.FaOrd
 /-!
 # Modedness from the heap certificates
 
-Each function `f` has a heap certificate `hc f` (`HCert`), checked by `heapOkC` against its view of
-the program's heap signatures (`sigL cs`: its own signature for itself, a callee's view `viewOf` for
+Each function `f` has a heap certificate `hc f` (`HCert`), checked (`HeapCSpec`, which `heapOkC` and
+the lean items of `HeapLoc.lean` prove) against its view of the program's heap signatures (`sigL cs`: its own signature for itself, a callee's view `viewOf` for
 another function), with no word at a cell (`ders = []`), no frame run cell at a read or a call, its
 loads not named reads storing named values (`Compiler.storesNamedB`), its heap hints' destinations
 within their counts (`hintsLenB`): `CertOk`.
@@ -38,7 +38,7 @@ words that are values of its own body (`vg`), those values: its view then names 
 `moded_of_certs`: a valid tree whose every node has its certificate's facts (`NodeFacts`: its
 residuals and its own parameter words at the valuation with its ghost words, its termination facts,
 each back-solved product's other factor nonzero, its semantic contracts' obligations `SemF`), its
-root needing nothing but `main`'s header, is moded. Per node, `heapOkC_soundP` (its callees'
+root needing nothing but `main`'s header, is moded. Per node, `HeapCSpec.sound` (its callees'
 returned words from their own soundness, bottom-up) gives every read written before it among the
 preconditions, the path's writes and the callees' guarantees, and `SemF` what the contracts need
 among those and the contracts' own sets: the node's `InstOk`.
@@ -348,13 +348,15 @@ theorem agree_of {hc : FnId → HCert} {D : SemD} {f : FnId} {cs : List (FnId ×
     exact sigL_of_any hL (List.all_eq_true.mp this g hg) hne
   | _ => exact hcs.elim
 
-/-- **A function's certificate checks**: `heapOkC` at its view of its callees' signatures `cs`, its own
-its own signature and every other entry the callee's view (`viewOf`), its powers' table,
+/-- **A function's certificate checks**: its heap check (`HeapCSpec`) at its view of its callees' signatures `cs`,
+its own signature and every other entry the callee's view (`viewOf`), no ghost word named, its powers' table,
 its frame run cells within their runs, no word at a cell, its stores of named values, its heap hints
 within their counts. -/
 structure CertOk (pows : PowTree) (hc : FnId → HCert) (D : SemD) (cs : List (FnId × HSig)) (f : FnId) (fn : Fn) :
     Prop where
-  heap : heapOkC pows (sigL cs) fn (hc f) = true
+  heap : HeapCSpec pows (sigL cs) fn (hc f)
+  /-- The body names no value past `DB`, so no ghost word. -/
+  ghost : noGhost fn = true
   self : sigL cs f = (hc f).sig
   /-- Each entry of the view but its own is the callee's view. -/
   agreeL : ∀ p ∈ cs, p.1 ≠ f → viewOf hc D p.1 = p.2
@@ -368,27 +370,16 @@ structure CertOk (pows : PowTree) (hc : FnId → HCert) (D : SemD) (cs : List (F
   /-- Each frame run cell at a read or a call is of a `frameAddr` before it, its run named (`faOrd_ret`). -/
   faOrd : faOrdB (hc f) fn = true
 
-theorem noGhost_of {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
-    (h : heapOkC pows sigOf f H = true) : noGhost f = true := by
-  rcases heapOkC_cases h with ⟨-, h1⟩ | ⟨hs, -⟩
-  · simp only [heapOkC1, Bool.and_eq_true] at h1
-    exact h1.1.1.2
-  · simp only [splitOk, Bool.and_eq_true] at hs
-    exact hs.1.1.1.1.1.1.2
-
 /-- **A body naming no ghost walks the same with ghost words.** -/
-theorem ghosts_walk {pows : PowTree} {sigOf : FnId → HSig} {fn : Fn} {H : HCert}
-    (hC : heapOkC pows sigOf fn H = true) (σ : Val) (g : List E) : walk (withGhosts σ g) fn.body = walk σ fn.body := by
-  have hng := noGhost_of hC
+theorem ghosts_walk {fn : Fn} (hng : noGhost fn = true) (σ : Val) (g : List E) :
+    walk (withGhosts σ g) fn.body = walk σ fn.body := by
   simp only [noGhost, List.all_eq_true, Nat.blt_eq, List.mem_append] at hng
   have hDG : DB < GB := by decide
   exact walk_congr _ fun v hv ↦ withGhosts_eq (by have := hng v (Or.inl (Or.inl hv)); omega)
 
 /-- **A body naming no ghost has its events' checks the same with ghost words.** -/
-theorem ghosts_holds {pows : PowTree} {sigOf : FnId → HSig} {fn : Fn} {H : HCert}
-    (hC : heapOkC pows sigOf fn H = true) {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
+theorem ghosts_holds {fn : Fn} (hng : noGhost fn = true) {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (g : List E) {rd : Reader} : ∀ e ∈ es, (e.Holds rd (withGhosts σ g) ↔ e.Holds rd σ) := by
-  have hng := noGhost_of hC
   simp only [noGhost, List.all_eq_true, Nat.blt_eq, List.mem_append] at hng
   have hDG : DB < GB := by decide
   have hwin := walk_within (σ := σ) fn.body
@@ -545,7 +536,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
     obtain ⟨t, ht, hcs⟩ := walk_callS (σ := σ) fn.body (by rw [hw]; exact h)
     exact agree_of hC.agreeL hC.called gn ⟨t, ht, a, r, hcs⟩ hne
   set σ' := withGhosts σ g with hσ'
-  have hng := noGhost_of hC.heap
+  have hng := hC.ghost
   simp only [noGhost, List.all_eq_true, Nat.blt_eq, List.mem_append] at hng
   have hDG : DB < GB := by decide
   have hU : ∀ v ∈ Stmt.usesList fn.body, σ' v = σ v := fun v hv ↦
@@ -610,7 +601,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
       simp only [List.map_append] at h2 h3
       exact ⟨h1, h2, h3⟩
     | _ => trivial
-  have hP := heapOkC_soundP hC.powsOk hC.heap hself hw' hh'
+  have hP := hC.heap.sound hC.powsOk hself hw' hh'
     (by rw [hpar]; exact hI.entry) hI.res (derOk_nil hC.ders rd σ') hI.gwOk
   obtain ⟨⟨hpost, -⟩, hretm, hretv, hreteq⟩ := hP.2 hM
   have hreads := readsOkC_of_P hP.1 hM

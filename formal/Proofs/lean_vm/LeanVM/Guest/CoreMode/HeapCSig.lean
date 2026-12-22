@@ -570,13 +570,13 @@ def loOk (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : 
   (Q.lo.bases.isEmpty && R.lo.bases.isEmpty && Nat.ble R.lo.off Q.lo.off && Nat.blt Q.lo.off capE) ||
   (Q.lo.beq (R.lo.shift 1) && hasF F R.lo R.hi)
 
-/-- The upper bound of `Q` at or below that of `R`, its exponent existing. -/
+/-- The upper bound of `Q` at or below that of `R`, its exponent existing; the equations, which can be many, last. -/
 def hiOk (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : Bool :=
-  eqV E Q.hi R.hi || hasF F Q.hi R.hi ||
+  Q.hi.beq R.hi || hasF F Q.hi R.hi ||
   (Nat.blt 0 Q.hi.off && hasF F ⟨Q.hi.bases, Q.hi.off - 1⟩ R.hi) ||
   (Q.hi.bases.isEmpty && R.hi.bases.isEmpty && Nat.ble Q.hi.off R.hi.off && Nat.blt R.hi.off capE) ||
   (Q.hi.bases.isEmpty && Nat.blt Q.hi.off capE && hasFC F (Q.hi.off - 1) R.hi) ||
-  hasF F Q.hi (R.hi.shift 1)
+  hasF F Q.hi (R.hi.shift 1) || eqV E Q.hi R.hi
 
 /-- **A run inside a run in scope.** -/
 def runRun (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : Bool :=
