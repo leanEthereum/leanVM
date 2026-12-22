@@ -414,12 +414,6 @@ noncomputable def levelPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (lv ls p
         σl (.n (valf% «pcs_level» "r2"))])
     queries tabs
 
-/-- What `pcs_level_soundW` assumes of level `i`'s tree: under the frame map `V`, a call opens the
-phase the witness reads off its frame. -/
-def TreeSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop :=
-  ∀ a r, C (treeFn i) a r →
-    MeaningPcsTreeAt n i rd (pcsPhaseOf rd V n i (V (treeFn i) a r) (a.getD 0 0) (a.getD 2 0)) a r
-
 /-- **`pcs_level` is sound, on the frames**: under a call relation `C` that unfolds at the frame
 map `V`, at level `i` of `2^n` words, a level before the final one, a call returns nothing and, on
 a memory image, from the level's start, its shape and the tables, the level runs (`LevelRuns`), its

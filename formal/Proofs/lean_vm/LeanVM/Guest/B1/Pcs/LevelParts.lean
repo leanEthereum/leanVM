@@ -9,8 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelBody
 public import LeanVM.Guest.B1.Pcs.Roles
-public import LeanVM.Guest.B1.Pcs.Witness
+public import LeanVM.Guest.B1.Pcs.TreeAt
 public import LeanVM.Guest.B1.Whir.LpSound
+public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.HelperAll
@@ -31,12 +32,11 @@ root their tree returns to the one in the level's record.
 * `pairCheck_all`: every pair of the guest's `PCS_PAIR_*` tables is a deployed
   `level_positions`, one kernel check; `positionsDispatch_sound`: the positions' dispatch at
   `g^p` gives `MeaningLevelPositions` at the pair's depths.
-* `levelQueries_pos`: every level has a query, one kernel check of the ladder.
+* `levelQueries_pos`, `levelSqueezes_two`: every level has a query and squeezes two words at
+  least, one kernel check each; `level_positions_recs`: the query records `level_positions`
+  leaves, from its relation alone.
 * `root_pin`: a root's node, pinned to the record's two scalars, is the record's root;
   `rootScalars_rootOfScalars`: two scalars read as a root are its scalars.
-* `MeaningPcsTreeAt n i rd phase`: what a level asks of its tree's call, the phase it opens given:
-  the witness reads that phase off the call's frame (`pcsPhaseOf`), so the tree's package proves
-  it of that phase and the level's `d.phase` is the witness's.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -44,7 +44,7 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams lpTable lpTable_ok lp_names lpKey lp_sound
-  MeaningLevelPositions dqwName digitsVal osPowDigits)
+  MeaningLevelPositions dqwName digitsVal osPowDigits sq_positions)
 open LeanPcs
 
 @[expose] public section
@@ -110,6 +110,31 @@ theorem pairDepth_pos {p : ℕ} (hp : p < pcsPairs) : 1 ≤ 192 / pairDepth p :=
 
 theorem length_positionsArms : positionsArms.length = pcsPairs := by simp [positionsArms]
 
+/-- **`level_positions` at a pair's depths**: on a memory image and the window table, at `g^S`
+squeezes, `1 ≤ S` below the order of `g`, the relation of the pair's specialization is its
+meaning. -/
+theorem positions_meaning {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read) {p S : ℕ}
+    (hp : p < pcsPairs) (hS1 : 1 ≤ S) (hSo : S < ordG) {args rets : List E}
+    (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S)
+    (hc : coreProgram.Rel rd (specId levelPositionsS [pairDepth p, pairCap p]) args rets) :
+    MeaningLevelPositions S (pairDepth p) (pairCap p) rd args rets := by
+  have hchk := List.all_eq_true.mp pairCheck_all p (List.mem_range.mpr hp)
+  simp only [pairCheck, Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem, beq_iff_eq,
+    Nat.ble_eq] at hchk
+  obtain ⟨⟨⟨hmem, hshape⟩, hpw⟩, -⟩ := hchk
+  obtain ⟨e, he, hed⟩ := List.mem_map.mp hmem
+  obtain ⟨-, hname⟩ := lp_names e he
+  have hkey : lpKey e.2 = [pairDepth p, pairCap p] := by
+    rw [lpKey, show e.2.2 = (pairDepth p, pairCap p) from hed]
+  rw [hkey] at hname
+  rw [← hname] at hc
+  obtain ⟨hf, hl⟩ := lpTable_ok e he
+  rw [show e.2.2.1 = pairDepth p from congrArg Prod.fst hed,
+    show e.2.2.2 = pairCap p from congrArg Prod.snd hed] at hf hl
+  exact lp_sound hf hl hpw hS1 hSo
+    (fun a r ha hc ↦ hrd ▸ decode_query_windows_all_holds _ hshape hκ L rd hrd a r (hrd ▸ ha) hc)
+    hwt hSg hc
+
 /-- **The positions' dispatch**, at the pair `g^p`: on a memory image and the window table, at
 `g^S` squeezes, `1 ≤ S` below the order of `g`, what `level_positions` establishes at the pair's
 depths. -/
@@ -124,23 +149,7 @@ theorem positionsDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.R
   have hp' : p < 20 := hp
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_positionsArms]; decide)
   simp only [positionsArms, List.getElem_map, List.getElem_range] at hc
-  have hchk := List.all_eq_true.mp pairCheck_all p (List.mem_range.mpr hp)
-  simp only [pairCheck, Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem, beq_iff_eq,
-    Nat.ble_eq] at hchk
-  obtain ⟨⟨⟨hmem, hshape⟩, hpw⟩, -⟩ := hchk
-  obtain ⟨e, he, hed⟩ := List.mem_map.mp hmem
-  obtain ⟨-, hname⟩ := lp_names e he
-  have hkey : lpKey e.2 = [pairDepth p, pairCap p] := by
-    rw [lpKey, show e.2.2 = (pairDepth p, pairCap p) from hed]
-  rw [hkey] at hname
-  rw [← hname] at hc
-  have hc := hle _ _ _ hc
-  obtain ⟨hf, hl⟩ := lpTable_ok e he
-  rw [show e.2.2.1 = pairDepth p from congrArg Prod.fst hed,
-    show e.2.2.2 = pairCap p from congrArg Prod.snd hed] at hf hl
-  exact lp_sound hf hl hpw hS1 hSo
-    (fun a r ha hc ↦ hrd ▸ decode_query_windows_all_holds _ hshape hκ L rd hrd a r (hrd ▸ ha) hc)
-    hwt hSg hc
+  exact positions_meaning L hκ hrd hp hS1 hSo hwt hSg (hle _ _ _ hc)
 
 /-! ## The queries -/
 
@@ -153,6 +162,53 @@ theorem levelQueries_pos {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     0 < levelQueries n i :=
   of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelQueries_pos_all n
     (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+
+/-- **Every level squeezes two words at least.** -/
+theorem levelSqueezes_two_all : (List.range' 16 17).all (fun n ↦
+    (List.range (levelCount n)).all fun i ↦ decide (2 ≤ levelSqueezes n i)) = true := by
+  decide +kernel
+
+theorem levelSqueezes_two {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
+    2 ≤ levelSqueezes n i :=
+  of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelSqueezes_two_all n
+    (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+
+/-- A level squeezes fewer words than the order of `g`. -/
+theorem levelSqueezes_lt_ordG {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
+    levelSqueezes n i < ordG := by
+  have hq : levelQueries n i < 2 ^ 9 := (levelTables h16 h32 hi).2.1
+  have h1 : levelSqueezes n i ≤ levelQueries n i + 192 / levelDepth n i - 1 := Nat.div_le_self _ _
+  have h2 : 192 / levelDepth n i ≤ 192 := Nat.div_le_self _ _
+  unfold ordG
+  omega
+
+/-- **The query records `level_positions` leaves**, level `i` of `2^n` words: from the relation of
+the level's specialization at its squeezes alone, on a memory image and the window table, every
+query's record holds a position below the tree's leaves, with its windows behind its pointer
+(`QueryRecsOk`). -/
+theorem level_positions_recs {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+    {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read) {word0 fs0 queries tabs : E}
+    {rets : List E} (hwt : WinTabs rd tabs)
+    (hrel : coreProgram.Rel rd (specId levelPositionsS [levelDepth n i, levelCapDepth n i])
+      [word0, fs0, queries, tabs, gen ^ levelSqueezes n i] rets) :
+    QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) := by
+  obtain ⟨-, -, -, -, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hi
+  have hdP : pairDepth (levelPair n i) = levelDepth n i := hPD
+  have hcP : pairCap (levelPair n i) = levelCapDepth n i := hPC
+  have hP1 : 1 ≤ 192 / levelDepth n i := hdP ▸ pairDepth_pos hPlt
+  rw [← hdP, ← hcP] at hrel
+  have hm := positions_meaning L hκ hrd hPlt (le_trans (by decide) (levelSqueezes_two h16 h32 hi))
+    (levelSqueezes_lt_ordG h16 h32 hi) (by simpa using hwt) (by simp) hrel
+  rw [hdP, hcP] at hm
+  obtain ⟨rs, t', -, hdec, -⟩ := hm
+  have hpos := sq_positions (po := 0) (Q := levelQueries n i)
+    (w := fun j ↦ (word0 :: rs).getD j 0) hP1
+    (rfl : levelSqueezes n i = Whir.sqCount _ _) (by simpa using hdec)
+  simp only [pow_zero, mul_one] at hpos
+  intro j hj bp hbp
+  obtain ⟨hl, hlt, bp', hbp', hfr⟩ := hpos j hj
+  rw [loadHolds_unique hbp hbp']
+  exact ⟨_, hlt, hl, hfr⟩
 
 /-! ## The root's pin -/
 
@@ -187,30 +243,6 @@ theorem rootScalars_rootOfScalars (x0 x1 : E) (h : x1.c2 = 0) :
   refine Prod.ext rfl ?_
   show E.ofLimbs x1.c0 x1.c1 0 = x1
   rw [← h]
-
-/-! ## The tree's call -/
-
-/-- **What a level asks of its tree's call**, level `i` of `2^n` words, the phase `phase` it opens
-given: on the level's counts as the shape record holds them (`treeShapeArgs`), a memory image and
-the tables, for the level's fold challenges at `alphas` and query records at `queries` that hold
-the positions `positions`, each below the tree's leaves with its windows behind its pointer, the
-three returned words are a root's node and `phase` opens the tree against it at the positions
-(`TreeOpens`). -/
-def MeaningPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening) :
-    List E → List E → Prop
-  | queries :: alphas :: tabs :: rest, rets =>
-      rest = treeShapeArgs n i → GrindImage rd → WinTabs rd tabs → SplitTabs rd tabs →
-        ∀ (as : List E) (positions : List ℕ), as.length = levelFold i → ReadsAt rd alphas as →
-          positions.length = levelQueries n i →
-          (∀ j (hj : j < positions.length),
-            LoadHolds rd queries j (eOfNat positions[j]) ∧ positions[j] < 2 ^ levelDepth n i ∧
-              ∃ bp, LoadHolds rd queries (qWins + j) bp ∧
-                FrameRun rd bp (qwN (levelDepth n i) (levelCapDepth n i)) fun k ↦
-                  gen ^ qwVal (levelDepth n i) (levelCapDepth n i) positions[j] k) →
-          ∃ root : Digest320, rets = digestOdd root ∧
-            TreeOpens rd queries (levelBase i) as root (levelDepth n i) (levelWidth i) positions
-              phase
-  | _, _ => False
 
 end
 end LeanVM.Guest.B1.Pcs
