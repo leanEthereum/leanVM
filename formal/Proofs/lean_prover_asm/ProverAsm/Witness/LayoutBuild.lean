@@ -282,7 +282,7 @@ def baseEnts : List Ent := [
   -- The program and its instruction, the execution, the bytecode counts, the steps.
   (pg, 24, pgWs.flatMap w), (ins, 48, z 48), (ex, 296, execWs.flatMap w), (bc, 8, z 8), (bk, 24, bkWs.flatMap w),
   -- `block_lanes_into`'s stack, result and slot.
-  (rspBL, 8, z 8), (resBL, 24, z 24), (slotBL, 8, w 0)]
+  (rspBL, 8, z 8), (resBL, 24, z 24), (slotBL, 8, w 0), (slotBL + 8#64, 16, z 16)]
 
 /-- The tables' vtables, each `56` zero bytes: every slot holds `0`, every function's label. -/
 def tvEnts : List Ent := (List.range 5).map fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56, z 56)
@@ -332,6 +332,7 @@ theorem h_bk : HoldsAt dmB bk (bkWs.flatMap w) := holdB 27 (by decide)
 theorem h_stBL : HoldsAt dmB rspBL (z 8) := holdB 28 (by decide)
 theorem h_res : HoldsAt dmB resBL (z 24) := holdB 29 (by decide)
 theorem h_slot : HoldsAt dmB slotBL (w 0) := holdB 30 (by decide)
+theorem h_slot2 : HoldsAt dmB (slotBL + 8#64) (z 16) := holdB 31 (by decide)
 
 theorem tvHold (j : Nat) (hj : j < 5) : HoldsAt dmB (BitVec.ofNat 64 (0x91000 + 0x40 * j)) (z 56) :=
   holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
@@ -701,7 +702,8 @@ theorem regionsB (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
 /-- **`block_lanes_into`'s preconditions hold**: depth `12`, the slot `None`, no stack. -/
 theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by
   refine ⟨rtPreB sBL 0 rfl ⟨Nat.zero_le _, by decide, ?_⟩ (gotOffStackB sBL 0 (by decide) (by decide)),
-    by decide, rfl, by decide, by decide, by decide, usizeAt_of h_slot (by decide), mapped_of h_res 24 (by decide),
+    by decide, rfl, by decide, by decide, by decide, usizeAt_of h_slot (by decide),
+    mapped_append (mapped_of h_slot 8 (by decide)) (mapped_of h_slot2 16 (by decide)), mapped_of h_res 24 (by decide),
     regionsB sBL 0 _ (by decide) (by decide) (by decide),
     tablesAtB sBL rfl 0 _ (fun t ht ↦ ?_) (Or.inl (by decide)), rcAtB, fun _ _ _ _ h ↦ h⟩
   · rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
