@@ -359,8 +359,8 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
     (data vt e v base : BitVec 64) (n : Nat) (cell : BitVec 64)
     (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.gPowersJob data vt n) cell
-      (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+      (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq (fun _ ↦ []) := by
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
@@ -373,7 +373,8 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       ProverAsm.Runtime.get?_gPowersEff gWord hb64,
       ite_eq_right fun h ↦ hp (Or.inl (Or.inl (inTasks_buf h)))]
-  exact ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff
+  exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
+    fun _ h ↦ (nomatch h)⟩
 
 end
 

@@ -112,11 +112,18 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 
 /-! ## The labels and the memory -/
 
-/-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, every
-other label at `0x1800`: the runtime's functions and their GOT slots, one 8-byte word holding
-`0x1800`. -/
+/-- The labels of the runtime's GOT slots, in `runtimeSyms`' order (`got_labels`). -/
+def gotSlotLabels : List Label :=
+  ["malloc@GOTPCREL", "calloc@GOTPCREL", "realloc@GOTPCREL", "posix_memalign@GOTPCREL",
+    "free@GOTPCREL", "memcpy@GOTPCREL", "memmove@GOTPCREL", "memset@GOTPCREL", "bcmp@GOTPCREL",
+    "syscall@GOTPCREL", "log10@GOTPCREL", "__cxa_thread_atexit_impl@GOTPCREL"]
+
+/-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, the
+runtime's GOT slots the 12 words from `0x1800` (the `j`-th of `runtimeSyms` at `0x1800 + 8 j`), each
+holding `0x1800`, and every other label at `0x1800`: the runtime's functions among them. -/
 def labelAddr (l : Label) : Int64 :=
-  if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
+  if l ∈ gotSlotLabels then Int64.ofNat (0x1800 + 8 * gotSlotLabels.idxOf l)
+  else if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
   else if l = ".LCPI202_3" then 0x1400 else if l = grindVtableLabel then 0x1500
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700
@@ -168,6 +175,21 @@ theorem length_stateV : stateV.length = 240 :=
 /-- The zero template. -/
 def template0 : KeccakState := Vector.replicate 25 0
 
+/-- The GOT's 12 words. -/
+def gotSegs : List (BitVec 64 × List UInt8) :=
+  [ (0x1800#64, wordBytes 0x1800),
+    (0x1808#64, wordBytes 0x1800),
+    (0x1810#64, wordBytes 0x1800),
+    (0x1818#64, wordBytes 0x1800),
+    (0x1820#64, wordBytes 0x1800),
+    (0x1828#64, wordBytes 0x1800),
+    (0x1830#64, wordBytes 0x1800),
+    (0x1838#64, wordBytes 0x1800),
+    (0x1840#64, wordBytes 0x1800),
+    (0x1848#64, wordBytes 0x1800),
+    (0x1850#64, wordBytes 0x1800),
+    (0x1858#64, wordBytes 0x1800) ]
+
 /-- The memory's segments. -/
 def segs : List (BitVec 64 × List UInt8) :=
   [ (BitVec.ofNat 64 (rsp0 - stackBytes), List.replicate stackBytes 0),
@@ -200,8 +222,7 @@ def segs : List (BitVec 64 × List UInt8) :=
     (BitVec.ofNat 64 laneA, wordBytes 0),
     (BitVec.ofNat 64 bitsA, [17]),
     (BitVec.ofNat 64 bestA, wordBytes 0),
-    (BitVec.ofNat 64 wpA, wordBytes 0x30000000),
-    (0x1800#64, wordBytes 0x1800) ]
+    (BitVec.ofNat 64 wpA, wordBytes 0x30000000) ] ++ gotSegs
 
 /-- The memory. -/
 def dm : DataMem := storeAll ∅ segs
@@ -215,8 +236,10 @@ theorem segs_lengths : segs.map (fun s ↦ (s.1.toNat, s.2.length)) =
       (psA + 280, 8), (outA, 24), (xA, 24), (rootA, 32), (tlsA, 8), (tlsA + 8, 8), (tbA, 1), (cellA, 8),
       (dataA, 8), (dataA + 8, 8), (ctxA, 8), (ctxA + 8, 8), (innerA, 8), (innerA + 8, 8),
       (innerA + 16, 8), (windowA, 8), (templateA, 200), (laneA, 8), (bitsA, 1), (bestA, 8),
-      (wpA, 8), (0x1800, 8) ] := by
-  simp only [segs, List.map_cons, List.map_nil, NativeRustc.length_wordBytes, length_stateV,
+      (wpA, 8), (0x1800, 8), (0x1808, 8), (0x1810, 8), (0x1818, 8), (0x1820, 8), (0x1828, 8),
+      (0x1830, 8), (0x1838, 8), (0x1840, 8), (0x1848, 8), (0x1850, 8), (0x1858, 8) ] := by
+  simp only [segs, gotSegs, List.cons_append, List.nil_append, List.map_cons, List.map_nil,
+    NativeRustc.length_wordBytes, length_stateV,
     List.length_replicate, NativeProver.Transcript.length_toBytes,
     NativeProver.Transcript.length_digestBytes, NativeProver.Transcript.length_lanesBytes,
     List.length_cons, List.length_nil, BitVec.toNat_ofNat]
@@ -291,29 +314,40 @@ theorem stackOk_dm (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = 0x700000
       simp only [rsp0]; bv_omega
     rw [e, hret _ (by rw [NativeRustc.length_wordBytes]; omega)]; rfl
 
-/-- Every runtime function and its GOT slot are at `0x1800`. -/
-theorem got_labels : ∀ l ∈ runtimeSyms, labelAddr (gotLabel l) = 0x1800 ∧ labelAddr l = 0x1800 := by
+/-- Every runtime function is at `0x1800`, its GOT slot the word of `gotSegs` at its index. -/
+theorem got_labels : ∀ l ∈ runtimeSyms,
+    (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) ∧
+      runtimeSyms.idxOf l < 12 ∧ labelAddr l = 0x1800 ∧
+      (BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l), wordBytes 0x1800) ∈ gotSegs := by
   decide
 
-theorem gotAddr_eq {l : Label} (hl : l ∈ runtimeSyms) : gotAddr l = 0x1800#64 := by
-  rw [gotAddr, Kraken.Labels.label!_of_label? (a := labelAddr (gotLabel l)) rfl,
-    (got_labels l hl).1]
-  rfl
+theorem gotAddr_eq {l : Label} (hl : l ∈ runtimeSyms) :
+    gotAddr l = BitVec.ofNat 64 (0x1800 + 8 * runtimeSyms.idxOf l) := by
+  rw [gotAddr, Kraken.Labels.label!_of_label? (a := labelAddr (gotLabel l)) rfl]
+  exact (got_labels l hl).1
 
 theorem label_eq {l : Label} (hl : l ∈ runtimeSyms) : Kraken.label! l = 0x1800 :=
-  (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans (got_labels l hl).2
+  (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans (got_labels l hl).2.2.1
 
-/-- The runtime's GOT slots hold its functions: the word at `0x1800`. -/
-theorem gotSlots : GotSlots σ1 dm :=
-  ⟨fun l hl ↦ by
+/-- The runtime's GOT slots hold its functions: the words from `0x1800`. -/
+theorem gotSlots : GotSlots σ1 dm := by
+  refine ⟨fun l hl ↦ ?_, fun _ hb ↦ (nomatch hb), gotPairwise_of (base := 0x1800) fun l hl ↦ ?_⟩
+  · obtain ⟨-, hj, -, hm⟩ := got_labels l hl
     rw [gotAddr_eq hl, label_eq hl]
-    exact ⟨wordIdx 40 rfl rfl, by unfold NoWrap; decide, fun _ _ h ↦ h⟩, fun _ hb ↦ nomatch hb⟩
+    refine ⟨wordAt8 (holds (List.mem_append_right _ hm)), ?_, fun _ _ h ↦ h⟩
+    unfold NoWrap
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · have := (got_labels l hl).2.1
+    rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- The GOT is off the stack below `0x70000000`. -/
 theorem gotOffStack (m : MachineData) (hr : rspOf m = 0x70000000#64) {n : Nat}
     (hn : n ≤ stackBytes) : GotOffStack m n := fun _ hl i hi h ↦ by
+  have := (got_labels _ hl).2.1
   rw [gotAddr_eq hl] at h
-  change ((0x1800#64 + BitVec.ofNat 64 i) - (rspOf m - BitVec.ofNat 64 n)).toNat < n + 8 at h
+  change ((BitVec.ofNat 64 _ + BitVec.ofNat 64 i) - (rspOf m - BitVec.ofNat 64 n)).toNat <
+    n + 8 at h
   rw [hr] at h
   have : n ≤ 4096 := hn
   bv_omega
@@ -354,7 +388,7 @@ theorem mR_rsi : reg mR .rsi = 0x10002100#64 := rfl
 theorem mI_rdi : reg mI .rdi = 0x10001000#64 := rfl
 theorem mI_rsi : reg mI .rsi = 0x10000000#64 := rfl
 
-theorem rcAddr_eq : rcAddr = 0x1000#64 := by heavy_decide
+theorem rcAddr_eq : rcAddr = 0x1000#64 := by decide +kernel
 
 /-- `grind`'s entry: the state at RDI. -/
 def mG : MachineData := { regs := { rsp := 0x70000000, rdi := 0x10000000 }, dmem := dm }
@@ -366,7 +400,7 @@ theorem mG_rdi : reg mG .rdi = 0x10000000#64 := rfl
 macro "disj" : tactic => `(tactic| (
   try simp only [stackRegion, mD_rsp, mO_rsp, mR_rsp, mI_rsp, mD_rdi, mD_rsi, mO_rdi, mO_rsi,
     mR_rdi, mR_rsi, mI_rdi, mI_rsi, mG_rsp, mG_rdi]
-  exact disjoint_of _ (by heavy_decide)))
+  exact disjoint_of _ (by decide +kernel)))
 
 
 theorem rcAt : RcAt dm := by
@@ -431,11 +465,11 @@ theorem tablesAt {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000
   intro t ht
   simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl
-  · exact tableAt_of hd hr hn 2 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 3 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 4 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 5 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 6 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 2 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 3 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 4 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 5 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact tableAt_of hd hr hn 6 rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 set_option maxHeartbeats 4000000 in
 theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
@@ -460,7 +494,7 @@ theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by
   rw [hs]
   have h : (((0x70000000#64 - BitVec.ofNat 64 grindClaimStack, grindClaimStack + 8) ::
       tableRegions firstNonceTables ++ env0.reads (BitVec.ofNat 64 dataA)).all fun r ↦
-        segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by heavy_decide
+        segsOk [(env0.best.toNat, 8), (r.1.toNat, r.2)]) = true := by decide +kernel
   intro r hr
   exact disjoint_of _ (by simpa using List.all_eq_true.mp h r hr)
 
@@ -493,11 +527,11 @@ theorem tlsMapped : Mapped dm (BitVec.ofNat 64 tlsA) 16 := by
         BitVec.ofNat 64 (i - 8) := by simp only [tlsA]; bv_omega
     rw [e, h1 _ (by omega)]; rfl
 
-theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by heavy_decide
-theorem panic_eq : panicCountAddr = 0x1700#64 := by heavy_decide
-theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by heavy_decide
-theorem pool_eq : addrOf poolLabel = 0x1780#64 := by heavy_decide
-theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by heavy_decide
+theorem topo_eq : addrOf topologyLabel = 0x1600#64 := by decide +kernel
+theorem panic_eq : panicCountAddr = 0x1700#64 := by decide +kernel
+theorem vtable_eq : addrOf grindVtableLabel = 0x1500#64 := by decide +kernel
+theorem pool_eq : addrOf poolLabel = 0x1780#64 := by decide +kernel
+theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by decide +kernel
 
 theorem topologyAt : TopologyAt 1 dm := by
   unfold TopologyAt; rw [topo_eq]
@@ -532,19 +566,19 @@ theorem grind_pre : GrindPre trivialRuntime 16 (BitVec.ofNat 64 tbA) (BitVec.ofN
   unfold GrindShared PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
   rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
-  · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 wpA, workerBytes * 1) hq _ (by heavy_decide)
+  · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 wpA, workerBytes * 1) hq _ (by decide +kernel)
   · obtain rfl : i = 0 := by omega
     rw [hw] at hq
     exact not_inRegions_of (BitVec.ofNat 64 0x30000000 + BitVec.ofNat 64 threadParker, 4) hq _
-      (by heavy_decide)
-  · exact not_inRegions_of (0x1600#64, 24) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1780#64, 16) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1700#64, 8) hq _ (by heavy_decide)
-  · exact not_inRegions_of (0x1500#64, 48) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by heavy_decide)
-  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by heavy_decide)
+      (by decide +kernel)
+  · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
+  · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
 
 end ProverAsm.Witness.TranscriptTier
 

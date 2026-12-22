@@ -52,6 +52,7 @@ defaultTargets = [
   "ProverX64V3ClmulPool",
   "ProverX64V3ClmulKeccakGkr",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulTrace",
 ]
 
 [leanOptions]
@@ -239,7 +240,7 @@ name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.Bus", "ProverAsm.Runtime.Sites.BusGkr", "ProverAsm.Runtime.Sites.BusTable",
-  "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
+  "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
   "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
   "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
   "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
@@ -470,3 +471,11 @@ globs = ["ProverX64V3Clmul.Pool.+"]
 name = "ProverX64V3ClmulKeccakGkr"
 roots = []
 globs = ["ProverX64V3Clmul.KeccakGkr.+"]
+
+# The machine proofs of the `Rows::append` trampolines (`Drow`'s, which `Xrow` and `Jrow` share,
+# `Srow`'s and `Krow`'s) on the `x86v3clmul` prover pin, against the runtime's `JobSpec`
+# (`ProverAsm.Runtime.TraceAppendSite`).
+[[lean_lib]]
+name = "ProverX64V3ClmulTrace"
+roots = []
+globs = ["ProverX64V3Clmul.Trace.+"]

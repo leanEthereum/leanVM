@@ -255,7 +255,7 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (fixupsW fx w L))
     (hjob : JobSpec rt S T tbs off (finishFixupsJob data vt w L) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -327,7 +327,8 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {T w0 : Nat} {F : FixupsLayout} (hw : 0 < F.w) {vt : BitVec 64}
     {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
     (hjob : JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -359,13 +360,13 @@ def countAddr (tot : BitVec 64) (seg : Nat → BitVec 64) (j q : Nat) : BitVec 6
   (if q = 0 then tot else seg (q - 1)) + BitVec.ofNat 64 (4 * j)
 
 /-- Pc `j`'s counts: the run's total, then the `K` segments'. -/
-def slotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
+def countSlotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
     Nat × List Nat :=
   (wordOf d (countAddr tot seg j 0) 4, (List.range K).map fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4)
 
 /-- Pc `j`'s counts made serial: the total, then each segment's count the total before it. -/
 def slotNew (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) : List Nat :=
-  let r := scanCounts (slotVals tot seg K j d).1 (slotVals tot seg K j d).2
+  let r := scanCounts (countSlotVals tot seg K j d).1 (countSlotVals tot seg K j d).2
   r.1 :: r.2
 
 /-- Pc `j`'s pass: its `K + 1` words written with their serial values, from the values they held. -/
@@ -419,7 +420,7 @@ theorem slots_taskRegions {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat
       have hl : (List.range K).map (fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4) =
           (List.range K).map (fun k ↦ wordOf d' (countAddr tot seg j (k + 1)) 4) :=
         List.map_congr_left fun k hk ↦ hw (k + 1) (by simp only [List.mem_range] at hk; omega)
-      simp only [slotNew, slotVals, hw 0 (by omega), hl]
+      simp only [slotNew, countSlotVals, hw 0 (by omega), hl]
     rw [get?_slotScan h hj d (by omega) hpq, get?_slotScan h hj d' (by omega) hpq, hv]
   disjoint j j' hj hj' hjj p := by
     rintro ⟨q, -, hq, -, hpq⟩ ⟨q', -, hq', -, hpq'⟩
@@ -478,7 +479,8 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hc : CountsApart tot seg K P cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (countsW tot seg K P))
     (hjob : JobSpec rt S T tbs off (finishCountsJob data vt P) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -543,7 +545,8 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hjob : JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
-      (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -576,10 +579,10 @@ theorem finishCounts_site_model {tot : BitVec 64} {seg : Nat → BitVec 64} {K P
     (hq : q < K + 1)
     (hf : ∀ i < 4, ¬ DrainFrame S σ T lines m (countAddr tot seg j q + BitVec.ofNat 64 i)) :
     let r := runClaims (loopEff (mapRange (chunkLo 4096) (chunkHi 4096 P)
-      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ slotVals tot seg K j m.dmem) j
+      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ countSlotVals tot seg K j m.dmem) j
     WordAt m'.dmem (countAddr tot seg j q) 4 ((r.1 :: r.2).getD q 0 % 2 ^ 32) := by
   intro r
-  have hr' : r = scanCounts (slotVals tot seg K j m.dmem).1 (slotVals tot seg K j m.dmem).2 := by
+  have hr' : r = scanCounts (countSlotVals tot seg K j m.dmem).1 (countSlotVals tot seg K j m.dmem).2 := by
     simp only [r, finishCounts_deterministic ht hr, ite_eq_left hj]
   rw [hr']
   exact h.word hj hq hf

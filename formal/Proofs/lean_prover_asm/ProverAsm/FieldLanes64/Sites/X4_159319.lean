@@ -4,15 +4,15 @@ public import ProverAsm.FieldLanes64.Tactic
 
 /-! A variant of `F192x4 * F192x4` of the pinned assembly, proved by `field_x4`. -/
 
-namespace ProverAsm.FieldLanes64.Sites.X4_150414
+namespace ProverAsm.FieldLanes64.Sites.X4_159319
 
 open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldLanes
   ProverAsm.FieldLanes64.Tactic Kraken.Stack
 
 @[expose] public section
 
-/-- Lines 150414 to 150477 of the pinned `prover-x86v3clmul.s`. -/
-def s150414Prog : Program := ⸨prog|
+/-- Lines 159319 to 159382 of the pinned `prover-x86v3clmul.s`. -/
+def s159319Prog : Program := ⸨prog|
   vpclmulqdq $0, %ymm4, %ymm1, %ymm0
   vpxor %ymm2, %ymm3, %ymm7
   vpxor %ymm5, %ymm6, %ymm8
@@ -46,7 +46,7 @@ def s150414Prog : Program := ⸨prog|
   vpunpcklqdq %ymm14, %ymm11, %ymm10
   vpunpckhqdq %ymm14, %ymm11, %ymm11
   vpsrlq $60, %ymm11, %ymm12
-  vmovdqa .LCPI366_1(%rip), %ymm13
+  vmovdqa .LCPI400_1(%rip), %ymm13
   vpshufb %ymm12, %ymm13, %ymm12
   vpxor %ymm12, %ymm10, %ymm10
   vpaddq %ymm11, %ymm11, %ymm12
@@ -78,7 +78,7 @@ def s150414Prog : Program := ⸨prog|
   vpxor %ymm0, %ymm7, %ymm0
   vmovdqa %ymm0, 128(%rsp)⸩
 
-theorem s150414_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
+theorem s159319_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : Fin 3 → BitVec 256)
     (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)
     (ha0 : s.zmms.get (⸨reg| %ymm1 ⸩) = a 0)
@@ -87,16 +87,16 @@ theorem s150414_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc 
     (hb0 : s.zmms.get (⸨reg| %ymm4 ⸩) = b 0)
     (hb1 : s.zmms.get (⸨reg| %ymm5 ⸩) = b 1)
     (hb2 : s.zmms.get (⸨reg| %ymm6 ⸩) = b 2)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI366_1").toBitVec 32 = some (gSpillTable .W256).toInt)
-    (htal : isAligned 32 (Kraken.label! ".LCPI366_1").toBitVec = true)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI400_1").toBitVec 32 = some (gSpillTable .W256).toInt)
+    (htal : isAligned 32 (Kraken.label! ".LCPI400_1").toBitVec = true)
     (hmem : Owned3 (s.regs.rsp.toBitVec + 64) (s.regs.rsp.toBitVec + 32) (s.regs.rsp.toBitVec + 128) R s.dmem)
     (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256), v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →
       (∀ r : RegMm, r ≠ .mm0 → r ≠ .mm7 → r ≠ .mm8 → r ≠ .mm9 → r ≠ .mm10 → r ≠ .mm11 → r ≠ .mm12 → r ≠ .mm13 → r ≠ .mm14 → r ≠ .mm15 → z.get512 r = s.zmms.get512 r) →
       (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)
         { s with zmms := z, dmem := (Mem.storeInt (Mem.storeInt (Mem.storeInt s.dmem (s.regs.rsp.toBitVec + 64) 32 (v 0).toInt) (s.regs.rsp.toBitVec + 32) 32 (v 1).toInt) (s.regs.rsp.toBitVec + 128) 32 (v 2).toInt) }).All post) :
-    (Directives.interp (List.zipWith Kraken.Sized.mk s150414Prog (List.ofFn n)) s pc ret).All post := by
-  field_x4 s150414Prog hpost hmem hal [ha0, ha1, ha2, hb0, hb1, hb2, ht, htal]
+    (Directives.interp (List.zipWith Kraken.Sized.mk s159319Prog (List.ofFn n)) s pc ret).All post := by
+  field_x4 s159319Prog hpost hmem hal [ha0, ha1, ha2, hb0, hb1, hb2, ht, htal]
 
 end
 
-end ProverAsm.FieldLanes64.Sites.X4_150414
+end ProverAsm.FieldLanes64.Sites.X4_159319
