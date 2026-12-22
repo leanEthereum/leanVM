@@ -108,16 +108,20 @@ def programBlocks (d : DataMem) (a : BitVec 64) : List HeapBlock :=
     bytecodeBlocks d (a + BitVec.ofNat 64 152)
 
 /-- **The hint map's table is well formed**: unless it is the empty singleton (`mask` `0`),
-`mask + 1` a power of two, exactly `items` of its buckets full (the drop's scan of the control
-bytes stops there), each full bucket's `Vec<RHint>` no longer than its capacity. -/
+`mask + 1` a power of two, the control bytes 16-aligned (the drop scans them 16 at a time with
+`vmovdqa`), exactly `items` of its buckets full (the drop's scan of the control bytes stops there),
+each full bucket's `Vec<RHint>` no longer than its capacity and each of its `RHint`s' tags a
+variant's (below 16: the drop jumps on it through a table of 16). -/
 def HintsTableOk (d : DataMem) (h : BitVec 64) : Prop :=
   fieldOf d h 1 ≠ 0 →
-    (fieldOf d h 1 + 1).isPowerOfTwo ∧
+    (fieldOf d h 1 + 1).isPowerOfTwo ∧ fieldOf d h 0 % 16 = 0 ∧
     ((List.range (fieldOf d h 1 + 1)).filter
       (bucketFull d (BitVec.ofNat 64 (fieldOf d h 0)))).length = fieldOf d h 3 ∧
     ∀ i ∈ fullBuckets d (BitVec.ofNat 64 (fieldOf d h 0)) (fieldOf d h 1) (fieldOf d h 3),
-      fieldOf d (BitVec.ofNat 64 (fieldOf d h 0) - BitVec.ofNat 64 (32 * (i + 1))) 3 ≤
-        fieldOf d (BitVec.ofNat 64 (fieldOf d h 0) - BitVec.ofNat 64 (32 * (i + 1))) 1
+      let b := BitVec.ofNat 64 (fieldOf d h 0) - BitVec.ofNat 64 (32 * (i + 1))
+      fieldOf d b 3 ≤ fieldOf d b 1 ∧
+        ∀ j < fieldOf d b 3,
+          ProverAsm.Runtime.wordOf d (BitVec.ofNat 64 (fieldOf d b 2) + BitVec.ofNat 64 (40 * j)) 4 < 16
 
 /-- **The `Program` at `a` is well formed** as its drop reads it: its hint map's table
 (`HintsTableOk`), and each `Vec` whose elements own blocks no longer than its capacity:
