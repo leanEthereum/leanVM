@@ -20,7 +20,7 @@ a machine proof that reaches a model's value discharges the contract:
 
 - the stages: `col_layers`, the model's layers on a lane are `stagesBetween`'s stages;
 - `twiddle`: `twiddleOf_eq`, the model's `AdditiveNtt.twiddle` of `standard(dim)`;
-- `run_layers`: `runLayersAt_eq`, and `runLayersSub_eq` for the model's `runLayersSub` on a sub-block;
+- `run_layers`: `runLayersAt_eq`, and `runLayersSub_eq` (`runLayersSub_eq_live` with `live`) for the model's `runLayersSub` on a sub-block;
 - the codeword: `codewordAt_eq`, `beforeDeepAt_eq`; for a lane-major message `lanesCodeword_eq`,
   `lanesBeforeDeep_eq` (what `encodeLaneMajor_eq` keeps), `transformLanes_C`, `transformLanes_G` (the window and the
   sink's rows of `transform_eq`), and the rows `rows` reads back (`rowsBeforeDeep_codewordAt`; `rows_whole` and
@@ -130,6 +130,38 @@ theorem runLayersAt_eq (N numNtts first outer sub : Nat) (buf : List K) (r l : N
     (embed N numNtts outer sub buf)) l _ hr, e]
   rfl
 
+/-- The sub-block of the words `run_layers` reads (`src`, else `buf`) put at its place in the domain, zero
+elsewhere. -/
+def readG (N outer sub : Nat) (buf : Buf) (src : Option Buf) : Buf := fun p l ↦
+  if p / 2 ^ (N - outer) = sub then src.getD buf (p % 2 ^ (N - outer)) l else 0
+
+/-- The domain's layers on `readG`, read back on the sub-block, are `runLayersAt` of the list `input` the words
+read are. -/
+theorem readG_layers (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : outer ≤ first) (hf : first ≤ N)
+    (hs : sub < 2 ^ outer)
+    (buf : Buf) (src : Option Buf) (input : List K)
+    (hin : ∀ i < 2 ^ (N - outer), ∀ j < numNtts, src.getD buf i j = input.getD (i * numNtts + j) 0) :
+    ∀ i < 2 ^ (N - outer), ∀ j < numNtts,
+      view N outer 0 sub (fun _ ↦ 0) id
+        (layers (AdditiveNtt.standard N).twiddle N first (N - first) (readG N outer sub buf src)) i j =
+        runLayersAt N numNtts first outer sub input i j := by
+  intro i hi j hj
+  have hlt : sub * 2 ^ (N - outer) + i < 2 ^ N := by
+    have := lt_pow_mul (m := N - outer) hs hi
+    rwa [show outer + (N - outer) = N by omega] at this
+  rw [runLayersAt_eq N numNtts first outer sub input i j hN hf hlt]
+  simp only [view, pow_zero, mul_one, Nat.add_zero, id]
+  refine layers_congr _ N (N - first) first _ (embed N numNtts outer sub input) _ j (by omega) fun q _ ↦ ?_
+  simp only [readG, embed]
+  split
+  · exact hin _ (Nat.mod_lt _ (Nat.two_pow_pos _)) j hj
+  · rfl
+
+/-- On the sub-block, `readG` is the view of the words read. -/
+theorem readG_view (N outer sub : Nat) (buf : Buf) (src : Option Buf) :
+    ∀ i < 2 ^ (N - outer), ∀ j, src.getD buf i j = view N outer 0 sub (fun _ ↦ 0) id (readG N outer sub buf src) i j :=
+  fun i hi j ↦ by simp [view, readG, (div_mod_of_lt (a := sub) hi).1, (div_mod_of_lt (a := sub) hi).2]
+
 /-- **The model's `run_layers` on a sub-block is the contract's `runLayersAt`**: on each row of the sub-block and
 lane below `numNtts`, when the words it reads (`src`, else `buf`) are the list `input`'s. -/
 theorem runLayersSub_eq (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : outer ≤ first) (hf : first ≤ N)
@@ -137,24 +169,32 @@ theorem runLayersSub_eq (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : 
     (hin : ∀ i < 2 ^ (N - outer), ∀ j < numNtts, src.getD buf i j = input.getD (i * numNtts + j) 0) :
     ∀ i < 2 ^ (N - outer), ∀ j < numNtts,
       runLayersSub (AdditiveNtt.standard N) buf src N first outer sub none i j =
-        runLayersAt N numNtts first outer sub input i j := by
-  intro i hi j hj
-  have hrows : 0 < 2 ^ (N - outer) := Nat.two_pow_pos _
-  have hdm : ∀ i' < 2 ^ (N - outer), (sub * 2 ^ (N - outer) + i') / 2 ^ (N - outer) = sub ∧
-      (sub * 2 ^ (N - outer) + i') % 2 ^ (N - outer) = i' := fun i' hi' ↦ div_mod_of_lt hi'
-  have hlt : sub * 2 ^ (N - outer) + i < 2 ^ N := by
-    have := lt_pow_mul (m := N - outer) hs hi
-    rwa [show outer + (N - outer) = N by omega] at this
-  let G : Buf := fun p l ↦ if p / 2 ^ (N - outer) = sub then src.getD buf (p % 2 ^ (N - outer)) l else 0
-  have hview := runLayersSub_view N N first outer sub 0 (fun _ ↦ 0) id (fun _ ↦ by simp) (by omega) ho hf buf src G
-    (fun i' hi' j' ↦ by simp [view, G, (hdm i' hi').1, (hdm i' hi').2]) i hi j
-  rw [hview, runLayersAt_eq N numNtts first outer sub input i j hN hf hlt]
-  simp only [view, pow_zero, mul_one, Nat.add_zero, id]
-  refine layers_congr _ N (N - first) first G (embed N numNtts outer sub input) _ j (by omega) fun q _ ↦ ?_
-  simp only [G, embed]
-  split
-  · exact hin _ (Nat.mod_lt _ hrows) j hj
-  · rfl
+        runLayersAt N numNtts first outer sub input i j := fun i hi j hj ↦ by
+  rw [runLayersSub_view N N first outer sub 0 (fun _ ↦ 0) id (fun _ ↦ by simp) (by omega) ho hf buf src _
+    (readG_view N outer sub buf src) i hi j]
+  exact readG_layers N numNtts first outer sub hN ho hf hs buf src input hin i hi j hj
+
+/-- **With `live`, the model's `run_layers` on a sub-block is the contract's `runLayersAt` on the live rows**, rows
+of the sub-block. -/
+theorem runLayersSub_eq_live (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : outer ≤ first)
+    (hf : first ≤ N) (hs : sub < 2 ^ outer) (buf : Buf) (src : Option Buf) (input : List K)
+    (hin : ∀ i < 2 ^ (N - outer), ∀ j < numNtts, src.getD buf i j = input.getD (i * numNtts + j) 0)
+    (rows : List Nat) (hrows : ∀ r ∈ rows, r < 2 ^ (N - outer)) :
+    ∀ i ∈ rows, ∀ j < numNtts,
+      runLayersSub (AdditiveNtt.standard N) buf src N first outer sub (some rows) i j =
+        runLayersAt N numNtts first outer sub input i j := fun i hi j hj ↦ by
+  have hblk : ∀ q, liveBlock (some rows) (N - first) q = true → q < 2 ^ (N - outer) := fun q hq ↦ by
+    simp only [liveBlock, List.any_eq_true, beq_iff_eq] at hq
+    obtain ⟨r, hr, hrq⟩ := hq
+    have hpow : 2 ^ (N - outer) = 2 ^ (first - outer) * 2 ^ (N - first) := by
+      rw [← Nat.pow_add, show first - outer + (N - first) = N - outer by omega]
+    have h1 : r / 2 ^ (N - first) < 2 ^ (first - outer) :=
+      (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr (hpow ▸ hrows r hr)
+    rw [hpow]
+    exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mp (hrq ▸ h1)
+  rw [runLayersSub_live N N first outer sub 0 (fun _ ↦ 0) id (fun _ ↦ by simp) (by omega) ho hf buf src _ rows
+    (fun q l hq ↦ readG_view N outer sub buf src q (hblk q hq) l) i hi j]
+  exact readG_layers N numNtts first outer sub hN ho hf hs buf src input hin i (hrows i hi) j hj
 
 /-! ## The codeword -/
 
