@@ -355,13 +355,26 @@ theorem shl_table : ∀ L ≤ 10, BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (Bi
     BinOp.apply .shl .W64 (BitVec.ofNat 64 1536) (BitVec.ofNat 64 L) =
       BitVec.ofNat 64 (24 * (64 * 2 ^ L)) := by heavy_decide
 
-theorem ok_wM : edgeOkF 18 σZ0 mC zC 6 wM.S1 lim0 = true := by heavy_decide
+theorem ok_wM : edgeOkF 18 σZ0 mC zC 6 wM.S1 lim0 = true ∧
+    (mC.dirty ++ lim0).all (covered σZ0 [] mC zC) = true := by heavy_decide
 
-theorem ok_wZ_loop : edgeOkF 18 σZ zC zC 6 wZ.S0 (lim0 ++ [(6, 0, 192)]) = true := by heavy_decide
+theorem ok_wZ_loop : edgeOkF 18 σZ zC zC 6 wZ.S0 (lim0 ++ [(6, 0, 192)]) = true ∧
+    (zC.dirty ++ lim0).all (covered σZ [] zC zC) = true ∧
+    (∀ o < 192, findWrite 6 o wZ.S0.mem = some (.lit 0, o % 8)) ∧
+    regOf wZ.S0 .rax = .ptr 6 192 ∧ regOf wZ.S0 .rcx = .bin .add .W64 (.lit 8) (.var 27) := by
+  heavy_decide
 
-theorem ok_wZ_out : edgeOkF 18 [] zC xC 6 wZ.S1 (lim0 ++ [(6, 0, 384)]) = true := by heavy_decide
+theorem ok_wZ_out : edgeOkF 18 [] zC xC 6 wZ.S1 (lim0 ++ [(6, 0, 384)]) = true ∧
+    (zC.dirty ++ lim0).all (covered [] [] zC xC) = true ∧
+    (∀ o < 384, findWrite 6 o wZ.S1.mem = some (.lit 0, o % 8)) := by heavy_decide
 
-theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true := by heavy_decide
+theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true ∧
+    (zC.dirty ++ lim0).all (covered σO0 [] zC oC) = true ∧
+    (∀ o < 384, findWrite 6 o wZ.S2.mem = some (.lit 0, o % 8)) ∧
+    regOf wZ.S2 .r10 = .bin .mul .W64 (.var 8) (.lit 1600) ∧
+    regOf wZ.S2 .r11 = .bin .add .W64 (.lit 16)
+      (.bin .add .W64 (.bin .mul .W64 (.var 8) (.lit 38400)) (.var 25)) ∧
+    regOf wZ.S2 .r9 = .load 2 32 8 ∧ regOf wZ.S2 .r8 = .load 2 40 8 := by heavy_decide
 
 theorem ok_wO : edgeOkF 18 σI0 oC iC 6 wO.S1 lim0 = true := by heavy_decide
 

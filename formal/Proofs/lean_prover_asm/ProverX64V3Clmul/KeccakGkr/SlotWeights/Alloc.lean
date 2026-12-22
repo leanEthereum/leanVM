@@ -46,7 +46,8 @@ structure PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec
   slot : g 24 = BitVec.ofNat 64 sh.slotLog
   slotLe : sh.slotLog ≤ 10
   res : (g 25 = 0 ∧ Run rt S σ D m0 [(g 22, 24 * nOf sh c)] d) ∨
-    (g 25 ≠ 0 ∧ Run rt S σ D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d)
+    (g 25 ≠ 0 ∧ Run rt S σ D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d ∧
+      Apart (g 22) (24 * nOf sh c) (g 25) (24 * lenOf sh))
 
 end
 
@@ -251,7 +252,18 @@ theorem call_malloc (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : M
       rw [List.mem_singleton] at hb
       subst hb
       exact ⟨hlive2 _ heqb.1, heqb.2⟩
-    · refine .inr ⟨hne, σ2, hfeq, fun b hb ↦ ?_⟩
+    · refine .inr ⟨hne, ⟨σ2, hfeq, fun b hb ↦ ?_⟩, ?_⟩
+      swap
+      · have hnw := Run.noWrap hE.run List.mem_cons_self
+        refine ProverX64V3Clmul.Field.Powers.apart_of_ne (by positivity) (by positivity) hnw
+          fun i hi j hj he ↦ ?_
+        have hno := (Frame.live_off hf heqb.1 (inRange_add (a := g 22) hi (by unfold NoWrap at hnw; simp at hnw; omega))).1
+        have hmp := (hf.2.2.1.2.2 _ heqb.1).1 i hi
+        rw [he] at hno hmp
+        rcases (hh.2.2 j hj).1 with h | h | h
+        · exact hno h
+        · exact not_isNone_of_isSome hmp h
+        · exact h
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl
       · exact ⟨hlive2 _ heqb.1, heqb.2⟩
