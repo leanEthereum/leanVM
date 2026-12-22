@@ -1,0 +1,202 @@
+module
+
+public import ProverAsm.Model.Segments.Bisim
+public import ProverAsm.Model.Execute.Equiv
+import all Init.Data.Nat.Power2.Basic
+
+/-!
+# `execute_as` with segments computes `Exec.execute`
+
+`execute_once` with segments (`execute.rs:818`, `segments = true`) makes the checks and the
+memory `execute_once` without them makes (`Execute.executeOnce`), then runs `segments::run`
+(`Loops`) from it, and builds the execution from where it ends (`ExecuteOnceSeg`); `execute_as`
+(`execute.rs:800`) reruns without segments when a segment's check failed (`ExecuteAsSeg`).
+
+`executeAsSeg_eq`: under the merge's claim (`DispatchSoundRel`) and the hypotheses of
+`Execute.executeOnce_eq`, it gives what `execute_once` without segments gives: when the
+statement's run halts, an execution with no unwritten read, the same step count and the same
+memory image; when it fails, an error or an execution that records an unwritten read.
+-/
+
+namespace ProverAsm.Model.Segments
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Model.Execute (WalkState Plan Run Mem GPowTable LawfulGPowTable Arms StRelG
+  MemRel GInj PlanRel StreamRel ExecError Execution givenTwice maxCells)
+
+@[expose] public section
+
+variable {T : Type} [GPowTable T] [LawfulGPowTable T] {G : Type}
+
+/-- The memory `execute_once` reserves before the public input. -/
+def initMem (T : Type) [GPowTable T] (plan : Plan) : Mem T :=
+  (Mem.new (GPowTable.new (max (plan.prog.size + 2) plan.mainFrame) : T)).ensure
+    (max plan.mainFrame 2 - 1)
+
+/-- The memory with the public input in cells `0` and `1` (`execute.rs:848`). -/
+def startMem (T : Type) [GPowTable T] (plan : Plan) (input : E × E) : Except ExecError (Mem T) := do
+  let m ← ((initMem T plan).put 0 input.1).mapError (⟨0, ·⟩)
+  (m.put 1 input.2).mapError (⟨0, ·⟩)
+
+/-- The run `execute_once` starts (`execute.rs:851`). -/
+def run0 (plan : Plan) : Run := ⟨0, 0, plan.mainFrame, 0, plan.streams, fun _ ↦ 0⟩
+
+/-- The execution `execute_once` builds from where the run ends (`execute.rs:867-916`). -/
+def toExecution (x : WalkState T) : Execution :=
+  ⟨⟨x.1.cells, x.1.pages, x.1.used.nextPowerOfTwo⟩, x.2.1.steps, x.1.used, x.1.unwrittenReads,
+    x.2.2⟩
+
+/-- **`execute_once` with segments** (`execute.rs:818`): the execution, or `ok none` when a
+segment's check failed. -/
+def ExecuteOnceSeg (T : Type) [GPowTable T] (plan : Plan)
+    (M : SegMachine (WalkState T) ExecError Arg G)
+    (threads : Nat) (witness : List (String × List (List E))) (input : E × E)
+    (res : Except ExecError (Option Execution)) : Prop :=
+  if maxCells ≤ plan.mainFrame then res = .error ⟨0, .outOfMemory⟩
+  else if givenTwice witness then res = .error ⟨0, .witness .givenTwice⟩
+  else match startMem T plan input with
+    | .error e => res = .error e
+    | .ok m => ∃ r, Loops (execDriver plan) M threads (m, run0 plan, #[]) r ∧
+        res = r.map (Option.map toExecution)
+
+/-- **`execute_as` with segments** (`execute.rs:800`): a run with segments, and the run without
+them when a segment's check failed. -/
+def ExecuteAsSeg (T : Type) [GPowTable T] (plan : Plan)
+    (M : SegMachine (WalkState T) ExecError Arg G)
+    (threads : Nat) (witness : List (String × List (List E))) (input : E × E)
+    (res : Except ExecError Execution) : Prop :=
+  ∃ o, ExecuteOnceSeg T plan M threads witness input o ∧
+    match o with
+    | .error e => res = .error e
+    | .ok (some x) => res = .ok x
+    | .ok none => res = Execute.executeOnce T plan witness input
+
+/-- What `execute_once` gives against the statement's execution (`Execute.executeOnce_eq`). -/
+abbrev ExecOutcome (prog : LeanIsaProgram) (res : Except ExecError Execution)
+    (se : Except (Nat × Exec.Fault) (LeanVM.Semantics.Execution prog)) : Prop :=
+  Execute.Outcome (α := Execution) (β := LeanVM.Semantics.Execution prog)
+    (fun x e ↦ x.unconstrainedReads = #[] ∧ x.cycles = e.stepCount ∧
+      x.mem.len = 2 ^ e.logMemorySize ∧ ∀ i : Fin (2 ^ e.logMemorySize), x.mem.word i = e.memory i)
+    (fun x ↦ x.unconstrainedReads ≠ #[]) res se
+
+/-- **`execute_as` with segments computes `Exec.execute`**, under the merge's claim and the
+hypotheses of `Execute.executeOnce_eq`. -/
+theorem executeAsSeg_eq (hg : GInj) (A : Arms T) {prog : LeanIsaProgram} {pi : PublicInput}
+    {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
+    {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
+    (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    (hsz : plan.prog.size ≤ 2 ^ 29) (hpos : 0 < plan.prog.size)
+    {witness : List (String × List (List E))} (hw : givenTwice witness = false)
+    {M : SegMachine (WalkState T) ExecError Arg G} {threads : Nat}
+    (hD : DispatchSoundRel plan M threads) {res : Except ExecError Execution}
+    (h : ExecuteAsSeg T plan M threads witness (pi.word0, pi.word1) res) :
+    ExecOutcome prog res (Exec.execute prog pi adv) := by
+  obtain ⟨o, ho, hres⟩ := h
+  have hser := Execute.executeOnce_eq hg A hC hP hstr hmf hsz hpos hw (pi := pi) (T := T)
+  -- An error, or an execution past an unwritten read, where the statement fails.
+  have hfail : ∀ {se : Except (Nat × Exec.Fault) (LeanVM.Semantics.Execution prog)},
+      (∃ e, se = .error e) → (∀ x, res = .ok x → x.unconstrainedReads ≠ #[]) →
+      ExecOutcome prog res se := by
+    rintro se ⟨e, rfl⟩ hq; exact hq
+  -- The rerun is `execute_once` without segments.
+  have hnone : o = .ok none → ExecOutcome prog res (Exec.execute prog pi adv) := by
+    rintro rfl; rw [hres]; exact hser
+  by_cases hm : Exec.maxCells ≤ adv.mainFrame
+  · have hS : Exec.execute prog pi adv = .error (0, .outOfMemory) := by
+      unfold Exec.execute; simp only [hC, bind, Except.bind, hm, ↓reduceIte]; rfl
+    have hm' : maxCells ≤ plan.mainFrame := hmf ▸ hm
+    unfold ExecuteOnceSeg at ho
+    simp only [hm', ↓reduceIte] at ho
+    subst ho
+    simp only at hres
+    subst hres
+    rw [hS]
+    exact hfail ⟨_, rfl⟩ fun x hx ↦ by cases hx
+  have hm' : ¬ maxCells ≤ plan.mainFrame := hmf ▸ hm
+  unfold ExecuteOnceSeg at ho
+  simp only [hm', hw, Bool.false_eq_true, ↓reduceIte] at ho
+  -- The starting memories.
+  have hN : max (plan.prog.size + 2) adv.mainFrame < Execute.maxIndex := by
+    unfold Execute.maxIndex; unfold maxCells at hm'; omega
+  have h0 := Execute.MemRel.init (GPowTable.new (max (plan.prog.size + 2) adv.mainFrame) : T)
+    (n0 := max adv.mainFrame 2) (by omega)
+  have hstart : startMem T plan (pi.word0, pi.word1) =
+      ((((Mem.new (GPowTable.new (max (plan.prog.size + 2) adv.mainFrame) : T)).ensure
+        (max adv.mainFrame 2 - 1)).put 0 pi.word0).mapError (⟨0, ·⟩)) >>=
+        fun m ↦ (m.put 1 pi.word1).mapError (⟨0, ·⟩) := by
+    rw [startMem, initMem, hmf]
+  have hS := Execute.execute_bind (pi := pi) hC hm
+  set sp := ((Exec.Mem.put ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ 0 pi.word0).bind
+    (·.put 1 pi.word1)).mapError (0, ·) with hsp
+  have hsim : Execute.Sim (fun _ ↦ False)
+      (fun (rm : Mem T) sm ↦ MemRel rm sm ∧ LawfulGPowTable.Inv rm.g)
+      (startMem T plan (pi.word0, pi.word1)) sp := by
+    rw [hsp, Execute.mapError_bind, hstart]
+    refine Execute.sim_bind_out (Execute.sim_mapError (Execute.put_rel h0 0 pi.word0)) ?_
+      (fun _ h ↦ False.elim h)
+    rintro rm1 sm1 ⟨h1, hg1⟩
+    have hp := Execute.sim_mapError (f := fun x ↦ (⟨0, x⟩ : ExecError))
+      (f' := fun x ↦ ((0 : Nat), x)) (Execute.put_rel h1 1 pi.word1)
+    rcases hs1 : (sm1.put 1 pi.word1).mapError (fun x ↦ ((0 : Nat), x)) with e | sm2
+    · rw [hs1] at hp; exact hp
+    · rw [hs1] at hp
+      obtain ⟨rm2, hrm2, h2, hg2⟩ := hp
+      refine ⟨rm2, hrm2, h2, ?_⟩
+      rw [hg2, hg1, Execute.Mem.g_ensure]
+      exact LawfulGPowTable.inv_new hN
+  rcases hspe : sp with e | sm2
+  · -- The public input's writes fail.
+    have hE : Exec.execute prog pi adv = .error e := by rw [hS, hspe]; rfl
+    rw [hspe] at hsim
+    rcases hsim with ⟨e', he'⟩ | ⟨_, _, hf⟩
+    · rw [he'] at ho; dsimp only at ho
+      subst ho
+      simp only at hres
+      subst hres
+      rw [hE]
+      exact hfail ⟨_, rfl⟩ fun x hx ↦ by cases hx
+    · exact hf.elim
+  rw [hspe] at hsim
+  obtain ⟨rm2, hrm2, hrel2, hinv2⟩ := hsim
+  rw [hrm2] at ho
+  obtain ⟨r, hl, rfl⟩ := ho
+  have hdl : Execute.Dlog.Good (Exec.Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame)) :=
+    Execute.Dlog.good_grow Execute.Dlog.good_empty
+      (by have := hP.size; unfold maxCells at hm'; omega)
+  set σ0 : Exec.St :=
+    ⟨sm2, Exec.Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩
+  have hst : StRelG names C rm2 (run0 plan) σ0 :=
+    ⟨⟨hrel2, hdl, rfl, rfl, hmf, rfl, hstr, show 0 < maxCells from Nat.two_pow_pos 28,
+      show adv.mainFrame ≤ maxCells by rw [← hmf]; omega⟩, hinv2⟩
+  have hL := loops_spec hg A hP hsz hpos hD hl (σ := σ0) (.inl hst)
+  have hrun : specRun C σ0 = Exec.loop C Exec.maxSteps σ0 := by
+    show Exec.loop C (Execute.maxSteps - 0) σ0 = _
+    rw [Nat.sub_zero, Execute.maxSteps_eq]
+  have hE : Exec.execute prog pi adv = (specRun C σ0).bind fun s ↦
+      let ⟨κ, img⟩ := s.mem.image
+      pure ⟨κ, img, s.steps⟩ := by
+    rw [hS, hspe, hrun]; rfl
+  rcases r with e | _ | w
+  · -- `segments::run` fails, where the statement fails.
+    obtain ⟨e', he'⟩ := hL
+    simp only [Except.map] at hres
+    subst hres
+    rw [hE, he']
+    exact hfail ⟨_, rfl⟩ fun x hx ↦ by cases hx
+  · exact hnone rfl
+  · simp only [Except.map, Option.map_some] at hres
+    rcases hL with ⟨σ', hσ', hw'⟩ | ⟨hbad, e', he'⟩
+    · rw [hE, hσ', hres]
+      refine ⟨toExecution w, rfl, hw'.1.mem.reads, hw'.1.steps, ?_, fun i ↦ ?_⟩
+      · show w.1.used.nextPowerOfTwo = 2 ^ Nat.log2 σ'.mem.used.nextPowerOfTwo
+        obtain ⟨k, hk⟩ := Nat.isPowerOfTwo_nextPowerOfTwo σ'.mem.used
+        rw [hw'.1.mem.used, hk, Nat.log2_two_pow]
+      · exact hw'.1.mem.image_word i
+    · rw [hE, he']
+      refine hfail ⟨_, rfl⟩ fun x hx ↦ ?_
+      rw [hres] at hx; cases hx
+      exact hbad
+
+end
+
+end ProverAsm.Model.Segments
