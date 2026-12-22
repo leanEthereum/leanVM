@@ -65,18 +65,10 @@ theorem PH.of_eq {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {m0 : MachineDat
     {done : Nat → Bool} {first : Nat} {xs : List K} {k : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g d) (he : ∀ j, j ≤ 37 → g' j = g j) :
     PH rt S lanes σ0 m0 X Y st np up ups fp done first xs k g' d := by
-  obtain ⟨⟨hd, h24f, hdf, hsh, hbl, ⟨hc0, h32, h30, h31, h36, h37⟩, hon, hkx, hB⟩, ⟨h33, h34, h35⟩, hkn⟩ := h
-  have e := fun j (hj : j ≤ 37) => he j hj
-  refine ⟨?_, ⟨by rw [e 33 (by omega)]; exact h33, by rw [e 34 (by omega), e 31 (by omega)]; exact h34,
-    by rw [e 35 (by omega), e 31 (by omega)]; exact h35⟩, by rw [e 20 (by omega), e 23 (by omega)]; exact hkn⟩
-  unfold PB
-  rw [e 25 (by omega), e 24 (by omega), e 23 (by omega)]
-  refine ⟨hd, h24f, hdf, hsh.of_eq fun j _ hj => e j (by omega),
-    hbl.of_eq (e 20 (by omega)) (e 24 (by omega)) (e 25 (by omega)),
-    ⟨hc0, by rw [e 32 (by omega)]; exact h32, by rw [e 30 (by omega)]; exact h30,
-      by rw [e 31 (by omega), e 23 (by omega)]; exact h31, by rw [e 36 (by omega), e 20 (by omega)]; exact h36,
-      by rw [e 37 (by omega), e 23 (by omega)]; exact h37⟩,
-    by unfold OnceAt at hon ⊢; rw [e 24 (by omega)]; exact hon, hkx, hB⟩
+  obtain ⟨hP, ⟨h33, h34, h35⟩, hkn⟩ := h
+  refine ⟨by rw [he 23 (by omega)]; exact hP.of_eq he, ⟨by rw [he 33 (by omega)]; exact h33,
+    by rw [he 34 (by omega), he 31 (by omega)]; exact h34, by rw [he 35 (by omega), he 31 (by omega)]; exact h35⟩,
+    by rw [he 20 (by omega), he 23 (by omega)]; exact hkn⟩
 
 /-- A level's facts across a change of memory that keeps its bytes. -/
 theorem LevelAt.of_agree {d d' : DataMem} {s : Builder} {j f m : Nat} {X : BitVec 64} (h : LevelAt d s j f m X)

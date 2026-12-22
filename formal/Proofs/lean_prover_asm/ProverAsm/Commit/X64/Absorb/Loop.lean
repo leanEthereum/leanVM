@@ -103,6 +103,7 @@ def σM : List (Nat × Sym) :=
   [(45, .bin .sub .W64 (.var 35) (.var 31)), (46, .bin .add .W64 (.var 33) (.lit 1)),
     (47, .bin .add .W64 (.var 31) (.var 34))]
 theorem eM_ww : writesWithin wK.S1 limF = true := by decide +kernel
+theorem eM_ww96 : writesWithin wK.S1 lim96 = true := by decide +kernel
 theorem eM_ok : callOk2 σM [] [] cK cM 3 wK.S1 limF [] [] = true := by decide +kernel
 theorem eM_cov : (cK.dirty ++ limF ++ []).all (covered σM (exOf [] []) cK cM) = true := by decide +kernel
 

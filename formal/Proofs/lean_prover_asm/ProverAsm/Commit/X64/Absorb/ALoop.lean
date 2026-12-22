@@ -306,6 +306,21 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
+omit [Host] in
+/-- `PB` sees the ghosts up to `37`. -/
+theorem PB.of_eq {X Y : BitVec 64 → Prop} {stc : Builder} {g g' : Nat → BitVec 64} {d : MachineData}
+    (h : PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g d) (he : ∀ j, j ≤ 37 → g' j = g j) :
+    PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g' d := by
+  obtain ⟨hd, h24f, hdf, hsh, hbl, ⟨hc0, h32, h30, h31, h36, h37⟩, hon, hkx, hB⟩ := h
+  unfold PB
+  rw [he 25 (by omega), he 24 (by omega)]
+  refine ⟨hd, h24f, hdf, hsh.of_eq fun j _ hj => he j (by omega),
+    hbl.of_eq (he 20 (by omega)) (he 24 (by omega)) (he 25 (by omega)),
+    ⟨hc0, by rw [he 32 (by omega)]; exact h32, by rw [he 30 (by omega)]; exact h30,
+      by rw [he 31 (by omega), he 23 (by omega)]; exact h31, by rw [he 36 (by omega), he 20 (by omega)]; exact h36,
+      by rw [he 37 (by omega), he 23 (by omega)]; exact h37⟩,
+    by unfold OnceAt at hon ⊢; rw [he 24 (by omega)]; exact hon, hkx, hB⟩
+
 /-- **The loop's facts across a change on the stack only**, the ghosts up to 37 kept. -/
 theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {stc : Builder}
     (hN : stc.numLeaves = st.numLeaves) (hc : stc.cut = st.cut) {g g' : Nat → BitVec 64} {d d' : MachineData}
@@ -313,20 +328,12 @@ theorem PB.of_same (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
     (hs : SameOutside d.dmem d'.dmem (scratchRet m0 S)) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
     (he : ∀ j, j ≤ 37 → g' j = g j) :
     PB rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs stc g' d' := by
-  obtain ⟨hd, h24f, -, hsh, hbl, ⟨hc0, h32, h30, h31, h36, h37⟩, hon, hkx, hB⟩ := hP
+  refine PB.of_eq ?_ he
+  obtain ⟨hd, h24f, -, hsh, hbl, hL, hon, hkx, hB⟩ := hP
   have hrt := apre_rt h
   obtain ⟨σ, fl, -, -, hol, -⟩ := id hon
-  unfold PB
-  rw [he 25 (by omega), he 24 (by omega)]
-  refine ⟨hd, h24f, hdf, hsh.of_eq fun j _ hj => he j (by omega),
-    hbl.of_eq (he 20 (by omega)) (he 24 (by omega)) (he 25 (by omega)), ⟨hc0, ?_, ?_, ?_, ?_, ?_⟩,
-    hon.of_same hrt hs hk (once_off h) (he 24 (by omega)), fun a ha hm0 hno => ?_, fun fp' hol' => ?_⟩
-  · rw [he 32 (by omega)]; exact h32
-  · rw [he 30 (by omega)]; exact h30
-  · rw [he 31 (by omega), he 23 (by omega)]; exact h31
-  · rw [he 36 (by omega), he 20 (by omega)]; exact h36
-  · rw [he 37 (by omega), he 23 (by omega)]; exact h37
-  · exact (hs a (xa_off h (xn_xa ha))).trans (hkx a ha hm0 hno)
+  refine ⟨hd, h24f, hdf, hsh, hbl, hL, hon.of_same hrt hs hk (once_off h) rfl,
+    fun a ha hm0 hno => (hs a (xa_off h (xn_xa ha))).trans (hkx a ha hm0 hno), fun fp' hol' => ?_⟩
   · have hol2 : OnceLockAt d'.dmem (off (reg m0 .rdi) 288) (some fl) :=
       onceLockAt_of_agree hol (fun i hi => hs _ (once_off h i hi)) hk
     rw [← onceLockAt_some_unique hol2 hol']
