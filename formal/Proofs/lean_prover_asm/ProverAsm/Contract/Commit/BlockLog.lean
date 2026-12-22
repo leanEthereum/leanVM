@@ -113,9 +113,9 @@ theorem rebuildsFromLanes_iff (T N numNtts start : Nat) :
 
 /-- **`transform`'s precondition gives `BlockLog` of the chosen block size**, on a pool of `T` threads. -/
 theorem blockLog_of_pre [Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat} {σ : ProverAsm.Runtime.RtState}
-    {T : Nat} {pool wp cell sc : BitVec 64} {line : BitVec 64 × Nat} {a : TransformArgs} {j : SinkJob}
+    {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob}
     {J : BitVec 64 → Prop} {m : MachineData}
-    (h : TransformPre rt S σ T pool wp cell sc line a j J m) :
+    (h : TransformPre rt S σ T pool wp cell sc a j J m) :
     BlockFits a (a.blockLog T) := by
   obtain ⟨-, -, -, -, -, -, ev, tb, -, -, -, -, hs, hsN, -, hwin, -, -, -, -, -, -, -, -, -, hn0, hnl, -⟩ := h
   rw [blockLog_eq]

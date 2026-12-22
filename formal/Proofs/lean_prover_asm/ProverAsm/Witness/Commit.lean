@@ -196,7 +196,10 @@ abbrev nttTb : BitVec 64 := 0x12000
 
 /-- The scratch's cell at `0x37000`, its lines empty (the dangling `0x40`). -/
 abbrev sc : BitVec 64 := 0x37000
-abbrev line : BitVec 64 × Nat := (0x40, 0)
+
+/-- The one worker's scratch: its block of thread-local storage at `sc`, `SCRATCH` at offset `0`, its lines empty
+(the dangling `0x40`). -/
+abbrev scr : Scratches := ⟨fun _ ↦ sc, 0, fun _ ↦ (0x40, 0)⟩
 
 /-- The stacks: one per entry state. -/
 abbrev rspTw : BitVec 64 := 0x740000
@@ -301,7 +304,7 @@ theorem word0 (i : Nat) (hi : i < ents.length) (n : Nat) (hn : n ≤ ents[i].2.2
 /-! ## What the entry states share -/
 
 theorem rtPre (m : MachineData) (h : StackOk m 0) : RtPre rt 0 σ m :=
-  ⟨h, trivial, fun _ _ _ _ h ↦ h, fun _ _ h ↦ h⟩
+  ⟨h, trivial, ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _⟩, fun _ _ h ↦ h⟩
 
 theorem stackOk0 (m : MachineData) (i : Nat) (hi : i < ents.length) (hr : rspOf m = ents[i].1)
     (hd : m.dmem = dm) (hl : 8 ≤ ents[i].2.2.length) (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64) : StackOk m 0 := by
@@ -333,10 +336,27 @@ theorem regionsApart_of (rs rs' : List (BitVec 64 × Nat))
   have := p.isLt
   omega
 
+/-- The scratch: its cell at `0x37000`, its lines empty. -/
+theorem scratchAt_dm : ScratchAt dm (scratchCell sc 0) (0x40, 0) := by
+  rw [show scratchCell sc 0 = sc by decide]
+  exact ⟨⟨mapped_of (hold 16 (by decide)) 8 (by decide), (word0 16 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨mapped_of (hold 17 (by decide)) 8 (by decide), (word0 17 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨mapped_of (hold 18 (by decide)) 8 (by decide), (word0 18 (by decide) 8 (by decide)).trans (by decide)⟩,
+    ⟨0, ⟨mapped_of (hold 19 (by decide)) 8 (by decide), (word0 19 (by decide) 8 (by decide)).trans (by decide)⟩,
+      le_refl _⟩,
+    ⟨0, ⟨mapped_of (hold 20 (by decide)) 1 (by decide), (word0 20 (by decide) 1 (by decide)).trans (by decide)⟩,
+      Or.inl rfl⟩, by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+
+/-- The one worker's scratch. -/
+theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
+  intro i hi
+  obtain rfl : i = 0 := by omega
+  exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij⟩
+
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
-theorem poolReady : PoolReady 1 0x4000 0x5000 0x6000 dm := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, 0, mapped_of (hold 7 (by decide)) 8 (by decide),
-    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩
+theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ?_, ⟨0, mapped_of (hold 7 (by decide)) 8 (by decide),
+    (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, tlsScratch⟩
   · rw [addr_topology]
     exact ⟨mapped_of (hold 0 (by decide)) 8 (by decide), (word0 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addr_topology]
@@ -355,13 +375,15 @@ theorem poolReady : PoolReady 1 0x4000 0x5000 0x6000 dm := by
       ⟨mapped_at (hold 5 (by decide)) 552 8 (by decide), (word 5 (by decide) 552 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (hold 5 (by decide)) 576 8 (by decide), (word 5 (by decide) 576 8 (by decide)).trans (by decide)⟩,
       ⟨mapped_at (hold 5 (by decide)) 584 8 (by decide), (word 5 (by decide) 584 8 (by decide)).trans (by decide)⟩,
-      hw, noWrap_of (by decide), ?_⟩
-    rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
-    · exact mapped_inRange hp hq
-    · exact mapped_inRange hw hq
-    · obtain rfl : i = 0 := by omega
-      have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
-      exact absurd this (by decide)
+      hw, noWrap_of (by decide), ?_, ?_⟩
+    · rintro q (hq | hq | ⟨i, hi, ⟨-, hz⟩, -⟩)
+      · exact mapped_inRange hp hq
+      · exact mapped_inRange hw hq
+      · obtain rfl : i = 0 := by omega
+        have := (word 6 (by decide) 8 4 (by decide)).symm.trans hz
+        exact absurd this (by decide)
+    · rw [NoPanic, show addrOf globalPanicCountLabel = (0 : BitVec 64) by decide]
+      exact ⟨mapped_of (hold 69 (by decide)) 8 (by decide), (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩
 
 /-- The table of `standard(1)`. -/
 theorem nttAt_dm : NttAt dm nttP nttEv nttTb 1 :=
@@ -376,17 +398,10 @@ theorem nttAt_dm : NttAt dm nttP nttEv nttTb 1 :=
 theorem nttRegions_eq : nttRegions nttP nttEv nttTb 1 = [(nttP, 48), (nttEv, 8), (nttTb, 6144)] := by
   simp [nttRegions, length_nttEvals_one]
 
-/-- The scratch: its cell at `0x37000`, its lines empty. -/
-theorem scratchAt_dm : ScratchAt dm sc line :=
-  ⟨usizeAt_of (hold 16 (by decide)) (by decide), usizeAt_of (hold 17 (by decide)) (by decide),
-    usizeAt_of (hold 18 (by decide)) (by decide), ⟨0, usizeAt_of (hold 19 (by decide)) (by decide), le_refl _⟩,
-    ⟨0, hold 20 (by decide), Or.inl rfl⟩, by decide, noWrap_of (by decide),
-    fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
-
 theorem scratchPre (rs : List (BitVec 64 × Nat))
-    (h : ∀ r ∈ scratchRegions sc line, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
-      (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre σ sc line rs dm :=
-  ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), regionsApart_of _ _ h⟩
+    (h : ∀ r ∈ scr.regions 1, ∀ r' ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧
+      (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scr rs :=
+  regionsApart_of _ _ h
 
 /-! ## `twiddle`'s tables -/
 
@@ -491,18 +506,17 @@ theorem sinkAdmissible (T : Nat) (cell : BitVec 64) (Pre : DataMem → Prop) (J 
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p _ ↦ by rw [claimEff_id], fun _ _ _ _ p h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ _ _ _ ↦ trivial, fun _ _ h ↦ h.elim,
+    fun _ _ _ _ _ ↦ trivial, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr, fun _ _ h ↦ h.elim,
     Or.inl ⟨fun _ ↦ False, fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun c c' _ d ↦ ?_,
       fun c d d' h _ _ ↦ hR c d d' h⟩⟩
   simp only [claimEff_id]
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0`, is zero. -/
-theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hd : m.dmem = dm)
-    (hoff : OffStack m S 0 8) (hap : RegionsApart [(0, 8)] rs) : PanicFree S rs m := by
+theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (hoff : OffStack m S 0 8)
+    (hap : RegionsApart [(0, 8)] rs) : PanicFree S rs m := by
   have hp : TranscriptTier.panicCountAddr = (0 : BitVec 64) := by decide
-  rw [PanicFree, TranscriptTier.NoPanics, hp, hd]
-  exact ⟨⟨0, ⟨mapped_of (hold 69 (by decide)) 8 (by decide),
-    (word0 69 (by decide) 8 (by decide)).trans (by decide)⟩, rfl⟩, hoff, hap⟩
+  rw [PanicFree, hp]
+  exact ⟨hoff, hap⟩
 
 /-- Regions apart from the pool and its one worker (not started: no parker word) are none of the runtime's or the
 pool's. -/
@@ -536,7 +550,7 @@ theorem aTr_regions : aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb =
 
 /-- **`transform`'s preconditions hold, with a sink.** -/
 theorem transform_pre :
-    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line aTr sinkJob (fun _ ↦ False) sTr := by
+    TransformPre rt 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob (fun _ ↦ False) sTr := by
   refine ⟨rtPre _ (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨trivial, fun _ _ _ h ↦ h⟩, fun _ _ h ↦ h, fun _ _ ↦ trivial, tablesAt_of sTr rfl _ (by decide), nttEv,
     nttTb, nttAt_dm, rfl,
@@ -556,7 +570,7 @@ theorem transform_pre :
   · rw [aTr_regions, tableRegions_eq]; exact regions_of _ _ _ (by decide) (by decide)
   · rw [aTr_regions, tableRegions_eq]; exact scratchPre _ (by decide)
   · rw [aTr_regions]
-    exact panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+    exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
 
 /-! ## `rows` -/
 
@@ -586,7 +600,7 @@ theorem rowsRegions_ro : rowsRegions sRo (zs 1).length [0].length nttEv nttTb 1 
   rfl
 
 /-- **`rows`' preconditions hold**, on a codeword kept as nothing, at position `0`. -/
-theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line 1 1 1 laneRo (zs 1) [0] sRo := by
+theorem rows_pre : RowsPre rt 0 σ 1 0x4000 0x5000 0x6000 scr 1 1 1 laneRo (zs 1) [0] sRo := by
   refine ⟨rtPre _ (stackOk0 sRo 38 (by decide) rfl rfl (by decide) (by decide)), poolReady, nttEv, nttTb,
     nttAt_dm, codewordAt_ro, rfl, ⟨noWrap_of (by decide), hold 47 (by decide)⟩,
     (word 38 (by decide) (8 * 1) 8 (by decide)).trans (by decide), by decide, ?_, by decide,
@@ -609,7 +623,7 @@ def locC : CommitLoc :=
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
-theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locC (zs 2) sC := by
+theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
   refine ⟨rtPre _ (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_of sC rfl _ (by decide),
     ⟨noWrap_of (by decide), hold 50 (by decide)⟩, rfl, by decide, le_refl _, by decide, ⟨1, rfl, le_refl _, by decide⟩,
@@ -620,7 +634,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locC (zs 2
   · rw [tableRegions_eq]; exact scratchPre _ (by decide)
   swap
   · rw [tableRegions_eq]
-    exact panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+    exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   intro r hr
   simp only [CommitLoc.results, locC, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl
@@ -640,7 +654,7 @@ def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
-theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locO sponge [] 0x61000 8 (zs 1) sO := by
+theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
   refine ⟨rtPre _ (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
@@ -650,7 +664,7 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 sc line locO sponge [] 0
     by decide, mapped_of (hold 62 (by decide)) 56 (by decide), regions_of _ _ _ (by decide) (by decide),
     fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
     scratchPre _ (by decide),
-    panicFree _ _ _ rfl (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
+    panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafe _ (by decide)⟩
 
 end ProverAsm.Witness.Commit

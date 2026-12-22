@@ -148,50 +148,50 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
-/-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the thread's
-scratch at `sc` holding `line` (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs in memory, in the
-bytes `inputs`, apart from the scratch, which no write of the call may reach (the inputs'
+/-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the
+inputs in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs'
 predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
 least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked
 (`PanicFree`); the counter and the round constants none of the runtime's or the pool's (`RodataSafe`); the direction
 flag clear.
 The regions are apart, off the stack, none of the runtime's. -/
-def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
-    (line : BitVec 64 × Nat) (a : BalanceArgs) (m : MachineData) : Prop :=
+def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
-  m.df = false ∧ RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
+  m.df = false ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧
-    Regions σ m S rs ∧ ScratchPre σ sc line rs m.dmem ∧ PanicFree S (rs ++ scratchRegions sc line) m ∧
+    Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem busShared ∧
-    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (scratchRegions sc line) p ∧
+    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
 specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,
-`proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratch's
-old lines kept, the scratch after it (`ScratchPost`); memory changed only in the result, the `ProverState` and its
-blocks and where code that dispatches may write; the direction flag clear. -/
+`proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
+lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
+write; the direction flag clear. -/
 def BalancePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
-    (sc : BitVec 64) (line : BitVec 64 × Nat) (a : BalanceArgs) (m m' : MachineData) : Prop :=
+    (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
     transcriptRun (proveBalance (sidesOf a.L).1 (sidesOf a.L).2.1 (sidesOf a.L).2.2 a.colsA
       a.L.bytecode.toArray (ownersOfLayout a.L) tableSpans (specLeaves a.L a.colsA)) a.ps.sponge =
         some (bp, sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc line (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock
-      m m' ∧
-    PsPost S σ σ' (InRegions (a.ps.proofBlock ++ [lineBlock line])) ps a.ps sp' bytes m m' ∧
+    FreesPost rt S σ σ' pool wp T sc (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock m m' ∧
+    PsPost S σ σ' (InRegions (a.ps.proofBlock ++ sc.blocks T)) ps a.ps sp' bytes m m' ∧
     BusProofAt m'.dmem (reg m .rdi) bp
 
-/-- **`prove_balance`'s contract**, on a pool of `T` threads. -/
-def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell sc : BitVec 64) : Prop :=
-  ∀ σ T pool wp line a, SpecOrStop (label proveBalanceLabel)
-    (BalancePre rt S σ T pool wp cell sc line a) (BalancePost rt S σ T pool wp sc line a)
+/-- **`prove_balance`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
+`tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label proveBalanceLabel)
+    (BalancePre rt S σ T pool wp cell sc a) (BalancePost rt S σ T pool wp sc a)
 
 /-- **`prove_balance`'s moves are `busFast`'s**: the model's run on the layout's blocks, with the specification's
 leaves, leaves the sponge and appends the bytes that `busFast`'s does. -/
@@ -241,7 +241,7 @@ structure Frames where
 functions (`placed`) and under the runtime's contracts. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   balance : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
-    BalanceSpec rt F.balance cell (off tb F.scratchOff)
+    BalanceSpec rt F.balance cell tb F.scratchOff
   coarsen : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → CoarsenSpec rt F.coarsen
 
 end ProverAsm.Contract.Bus.Balance
