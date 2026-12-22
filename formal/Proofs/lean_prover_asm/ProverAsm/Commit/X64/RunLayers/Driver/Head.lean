@@ -33,6 +33,9 @@ sym_walk w44 := run code jt cuts c44.i c44.S
 theorem eE : edgeOkF 19 [(19, .ptr 0 232)] entry c8 2 wE.S0 [(0, 0, 224)] = true := by heavy_decide
 theorem e8 : edgeOkF 20 [(20, .load 2 8 8)] c8 c27 3 w8.S0 [(0, 0, 224)] = true := by heavy_decide
 theorem e8c : callOk2 [(20, .load 2 8 8)] [] [] c8 c27 3 w8.S2 [(0, 0, 224)] [] [] = true := by heavy_decide
+/-- `w8`'s call of `memcpy`: the buffer from the source, `8 len` bytes, RSP at the frame's base. -/
+theorem r8c : w8.S2.reg .rsp = some (.ptr 0 0) ∧ w8.S2.reg .rdi = some (.var 4) ∧ w8.S2.reg .rsi = some (.var 2) ∧
+    w8.S2.reg .rdx = some (.bin .mul .W64 (.var 3) (.lit 8)) := by heavy_decide
 theorem e27 : edgeOkF 21 [(21, .var 2)] c27 c44 3 w27.S1 [(0, 0, 224)] = true := by
   heavy_decide
 
