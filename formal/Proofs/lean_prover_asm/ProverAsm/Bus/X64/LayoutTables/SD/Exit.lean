@@ -55,18 +55,6 @@ theorem get?_of_bytesOf {d d0 d1 : DataMem} {a p q : BitVec 64} {n0 n : Nat}
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap i hi)
   simp only [hl, Nat.add_sub_cancel_left, hy, Option.getD_some]
 
-/-- **A form's 24 bytes moved**: at offset `o` from `b` in `d`, the words of `d0` at `q`. -/
-theorem moved_bytes {d d0 : DataMem} {b q : BitVec 64} {o : Nat} (hmap : Mapped d0 q 24)
-    (h : ∀ j < 3, ∀ t < 8,
-      d.get? (b + BitVec.ofNat 64 (o + 8 * j + t)) = some (byteOf (word d0 (off q (8 * j))) t)) :
-    ∀ i < 24, d.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = d0.get? (q + BitVec.ofNat 64 i) :=
-  fun i hi => by
-    have e := get?_of_word (hmap.shift (o := 8 * (i / 8)) (n' := 8) (by omega)) (i := i % 8) (by omega)
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at e
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, show o + i = o + 8 * (i / 8) + i % 8 by omega,
-      h _ (by omega) _ (by omega)]
-    exact e.symm
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat}
   {fP fF : FormRs} {tP tF : Option Node} {m0 : MachineData}

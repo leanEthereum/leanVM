@@ -23,7 +23,9 @@ shifts and a byte lookup (`vpshufb`) of the nibble that spills past `x^63`.
 - `red_asm`: the reduction as the code computes it, `lo ^ z ^ z·x^3 ^ spill(hi >> 60)` with
   `z = hi ^ hi·x`, the last term the table lookup;
 - `shuf_spill` (128 bits, the table `tabV`) and `shuf_spill4` (256 bits, `tabV4`): the executor's
-  lane of the lookup is `spill` of the nibble.
+  lane of the lookup is `spill` of the nibble; `lane_spill`, the same on vectors;
+- `lane_mul_tail`: the product of two `K` lanes as `lo ^ tailLow hi ^ spill (hi >> 60)`, the form
+  `run_layers`' closures compute.
 -/
 
 namespace ProverAsm.Field.Lanes
@@ -390,16 +392,10 @@ theorem spill_hi : ∀ a : Fin 16, ∀ i : Fin 64, 8 ≤ i.val → (spill (BitVe
 theorem tabVec4_lane0 : tabVec4.lane 8 0 = 0#8 := by decide
 theorem tabVec4_lane16 : tabVec4.lane 8 16 = 0#8 := by decide
 
-/-- **The table looked up by a nibble** (`vpshufb` of 256 bits): the executor's lane is `spill` of
-the nibble. -/
-theorem shuf_spill4 [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 256} (hm : VecOk env lm m)
-    {j : Nat} (hj : j < 4) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
-    (shufLaneSym tabV4 lm j).eval env = spill v := by
-  have h := vecOk_shuffleBytesSym (w := .W256) (tabV4_ok env) hm j (by simp only [AvxWidth.bits]; omega)
-  have hlj : vlaneAt (mkLanes (vlanes .W256) (shufLaneSym tabV4 lm)) j = shufLaneSym tabV4 lm j := by
-    simp [vlaneAt, mkLanes, vlanes, hj]
-  rw [hlj] at h
-  rw [← h]
+/-- **The table looked up by a nibble**, on vectors: lane `j` of `vpshufb` of 256 bits of the table
+by a mask whose lane `j` is a nibble `v` is `spill v`. -/
+theorem lane_shuf_spill4 {m : BitVec 256} {j : Nat} (hj : j < 4) {v : BitVec 64}
+    (hv : lane64 m j = v) (h16 : v.toNat < 16) : lane64 (tabVec4.shuffleBytes m) j = spill v := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   rw [getLsbD_lane64, decide_eq_true hi, Bool.true_and]
@@ -456,6 +452,66 @@ theorem shuf_spill4 [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 256}
     · rw [Nat.mul_zero, tabVec4_lane0]; simp
     · rw [Nat.mul_one, tabVec4_lane16]; simp
 
+/-- **The table looked up by a nibble** (`vpshufb` of 256 bits): the executor's lane is `spill` of
+the nibble. -/
+theorem shuf_spill4 [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 256} (hm : VecOk env lm m)
+    {j : Nat} (hj : j < 4) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
+    (shufLaneSym tabV4 lm j).eval env = spill v := by
+  have h := vecOk_shuffleBytesSym (w := .W256) (tabV4_ok env) hm j (by simp only [AvxWidth.bits]; omega)
+  have hlj : vlaneAt (mkLanes (vlanes .W256) (shufLaneSym tabV4 lm)) j = shufLaneSym tabV4 lm j := by
+    simp [vlaneAt, mkLanes, vlanes, hj]
+  rw [hlj] at h
+  rw [← h]
+  exact lane_shuf_spill4 hj hv h16
+
+/-- The table's words, 256 bits. -/
+@[expose] def tabN4 : List Nat := [tab0, tab1, tab0, tab1]
+
+/-- A 256-bit vector whose words are the table's is the table. -/
+theorem tabVec4_of_lanes {x : BitVec 256} (hx : ∀ j < 4, lane64 x j = BitVec.ofNat 64 (tabN4.getD j 0)) :
+    x = tabVec4 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have ht : ∀ j < 4, lane64 tabVec4 j = BitVec.ofNat 64 (tabN4.getD j 0) := by decide
+  have h1 := congrArg (fun y => y.getLsbD (i % 64)) (hx (i / 64) (by omega))
+  have h2 := congrArg (fun y => y.getLsbD (i % 64)) (ht (i / 64) (by omega))
+  simp only [getLsbD_lane64, decide_eq_true (Nat.mod_lt i (by decide : 64 > 0)), Bool.true_and,
+    show 64 * (i / 64) + i % 64 = i by omega] at h1 h2
+  rw [h1, h2]
+
+/-- **The shuffle lookup**, on words: lane `j` of `vpshufb` of 256 bits of a vector with the table's
+words, by a mask whose lane `j` is below 16, is `spill` of it. -/
+theorem lane_spill {x m : BitVec 256} (hx : ∀ j < 4, lane64 x j = BitVec.ofNat 64 (tabN4.getD j 0))
+    {j : Nat} (hj : j < 4) (hc : (lane64 m j).toNat < 16) :
+    lane64 (x.shuffleBytes m) j = spill (lane64 m j) := by
+  rw [tabVec4_of_lanes hx]
+  exact lane_shuf_spill4 hj rfl hc
+
+end
+
+/-! ## The reduction as shifts and the lookup, on the product -/
+
+/-- `h · (x^4 + x^3 + x + 1)`'s low word. -/
+@[expose] public def tailLow (x : BitVec 64) : BitVec 64 := x ^^^ (x <<< 1) ^^^ (x <<< 3) ^^^ (x <<< 4)
+
+public section
+
+/-- `spill` as the fold of the bits past `x^63`, `(c >> 3) ^ (c >> 1) ^ c`, by `tailLow`. -/
+theorem spill_eq_tailLow (c : BitVec 64) : spill c = tailLow ((c >>> 3) ^^^ (c >>> 1) ^^^ c) := by
+  unfold spill tailLow
+  rw [show c >>> 3 ^^^ c >>> 1 ^^^ c = c ^^^ c >>> 1 ^^^ c >>> 3 by ac_rfl]
+
+/-- **The product of two `K` lanes**, as shifts and the lookup: `lo ^ tailLow hi ^ spill (hi >> 60)`
+of the carry-less product. -/
+theorem lane_mul_tail (v t : BitVec 64) :
+    pl v t ^^^ tailLow (ph v t) ^^^ spill (ph v t >>> 60) =
+      (K.ofLane (UInt64.ofBitVec v) * K.ofLane (UInt64.ofBitVec t)).lane.toBitVec := by
+  have h2 : ph v t + ph v t = ph v t <<< 1 := by
+    rw [BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 1 = 2#64 by decide]
+    rw [show ph v t + ph v t = ph v t * 2#64 by bv_omega]
+  rw [lane_mul, red_asm, h2]
+  simp only [tailLow, BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add]
+  ac_rfl
 
 end
 

@@ -326,6 +326,16 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- Two ranges, the bytes of one all `Q` and of the other none, are apart. -/
+theorem apart_of_sep {Q : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
+    (h1 : ∀ i < n, Q (b + BitVec.ofNat 64 i)) (h2 : ∀ i < n2, ¬Q (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 :=
+  Classical.byContradiction fun hap => by
+    obtain ⟨a, ⟨h3, h4⟩, h5, h6⟩ := common_of_not_apart hn hn2 hap
+    obtain ⟨i, hi, rfl⟩ := addr_of_range h3 h4
+    obtain ⟨j, hj, hj'⟩ := addr_of_range h5 h6
+    exact h2 j hj (hj' ▸ h1 i hi)
+
 /-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
 of data memory at the entry none the runtime's. -/
 theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)

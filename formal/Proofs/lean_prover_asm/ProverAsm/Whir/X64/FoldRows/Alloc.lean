@@ -18,7 +18,7 @@ namespace ProverAsm.Whir.X64.FoldRows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -58,7 +58,7 @@ theorem alignW_ok (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c 
   have hb : (c.envAt k g d).base 0 = rspOf m0 - BitVec.ofNat 64 176 := by
     rw [Env.base_eq (region_get (k := k) (g := g) (d := d) hc (i := 0) (by decide))]
     exact h17
-  have hlo := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   intro q hq
   simp only [alignW, alignFactAt, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;>
@@ -74,13 +74,13 @@ theorem callee_stack (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 176) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 168 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h176 := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 176 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 176 - Sr :=
-    by rw [rsp_sub (by omega), h176]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h176]
   rw [inRange_iff (by omega), h3] at ha
-  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
 /-- A callee's scratch stack: the function's outer memory, below the frame. -/
@@ -88,17 +88,17 @@ theorem callee_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 ≤
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 176) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - 176 ∧ scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h176 := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+  have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 176 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 176 - Sr :=
-    by rw [rsp_sub (by omega), h176]
+    by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h176]
   rw [inRange_iff (by omega), h3] at ha
   refine ⟨.inr ?_, by omega, ?_⟩
-  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
   · unfold scratchRet
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
 
 /-- **A callee's runtime precondition**, entered 176 bytes below the entry's RSP. -/
@@ -106,15 +106,16 @@ theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 176) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h176 := rsp_sub (x := rspOf m0) (n := 176) (by omega)
-  refine ⟨⟨by rw [hd, h176]; omega, by rw [hd, h176]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_⟩
+  have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
+  refine ⟨⟨by rw [hd, h176]; omega, by rw [hd, h176]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
+    fun a ha ho => ?_, hrt.2.1.2,
+    fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 176 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 176 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
-      rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
-        toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h176]; omega), rsp_sub (by omega), h176]
+      rw [hd, toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0,
+        toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h176]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h176]
       omega
     rwa [he] at this
   · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
@@ -127,7 +128,7 @@ theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
 
 omit [Host] in
 /-- The `Vec`'s invariant for no capacity, at the dangling pointer `8`. -/
-theorem vInv_nil {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
+theorem vInv_nil [Kraken.Labels] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
     VInv rt σ0 m0 rows w r 0 (BitVec.ofNat 64 8) 0 d :=
   ⟨σ0, hrt, fun _ h => h, by decide, by decide, le_refl _,
     ⟨by unfold NoWrap; simp, fun i hi => by simp at hi⟩, fun h => absurd h (by decide)⟩
@@ -170,7 +171,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       cases this
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-    have h176 := rsp_sub (x := rspOf m0) (n := 176) (by omega)
+    have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 176 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (c5.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -215,8 +216,8 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       have e25 : gC [(27, c24S)] [(.rax, 25)] [] (c5.envAt k g st.data) st2.data 25 = reg st2.data .rax :=
         rfl
       refine ⟨hdf2, by rw [e24]; exact h24, Nat.pos_of_ne_zero hc0, hlt, σ1,
-        ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
-      · rcases hpost.2.2.2.2 a h with h | h | h
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk0 h)
         · exact h.elim
