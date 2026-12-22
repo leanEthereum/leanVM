@@ -24,10 +24,10 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 class Machine (M : Type) where
   /-- Cover cell `idx`. -/
   ensure : M → Nat → M
-  /-- Whether a cell is written. -/
-  written : M → Nat → Bool
+  /-- Whether a cell is written, when a hint or an instruction decides on it. -/
+  written : M → Nat → Bool × M
   /-- A hint's read. -/
-  get : M → Nat → E
+  get : M → Nat → E × M
   /-- An instruction's read: the word, the access count before it, the machine after. -/
   read : M → Nat → E × Nat × M
   /-- Write-once store. -/
@@ -42,7 +42,7 @@ class Machine (M : Type) where
   abandoned : M → Bool := fun _ ↦ false
   gNote : M → Nat → M
   gGrow : M → Nat → M
-  gPow : M → Nat → K
+  gPow : M → Nat → K × M
   gLogBelow : M → K → Nat → Option Nat × M
 
 namespace Machine
@@ -65,15 +65,15 @@ end Machine
 /-- `walk::<Mem>`'s machine. -/
 instance {T : Type} [GPowTable T] : Machine (Mem T) where
   ensure := Mem.ensure
-  written := Mem.isWritten
-  get := Mem.word
+  written m c := (m.isWritten c, m)
+  get m c := (m.word c, m)
   read := Mem.read
   put := Mem.put
   bump := Mem.bump
   derefCell := Mem.derefCell
   gNote := Mem.gNote
   gGrow := Mem.gGrow
-  gPow := Mem.gPow
+  gPow m k := (m.gPow k, m)
   gLogBelow := Mem.gLogBelow
 
 section Generic
@@ -82,7 +82,8 @@ variable {M : Type} [Machine M]
 
 /-- `heap_base` over a machine (`heapBase_eq_M`). -/
 def heapBaseM (m : M) (cell : Nat) : Except Fault (Nat × M) := do
-  let p ← inK (Machine.get m cell)
+  let (w, m) := Machine.get m cell
+  let p ← inK w
   Machine.gLogOr m p maxCells (.notAGPower p)
 
 /-- `bits_base` over a machine (`bitsBase_eq_M`). -/
@@ -110,8 +111,24 @@ def allocateM (m : M) (r : Run) (ptr size : Nat) : Except Fault (M × Run) := do
   let m := Machine.gGrow m nextFree
   let m := Machine.gNote m base
   let m := if base < nextFree then Machine.ensure m (nextFree - 1) else m
-  let m ← Machine.put m cell (ofK (Machine.gPow m base))
+  let (p, m) := Machine.gPow m base
+  let m ← Machine.put m cell (ofK p)
   pure (m, { r with nextFree })
+
+/-- The words of the cells `cs`, read in order with `Machine.get` (`getsM_mem`). -/
+def getsM (m : M) : List Nat → List E × M
+  | [] => ([], m)
+  | c :: cs =>
+    let (v, m) := Machine.get m c
+    let (vs, m) := getsM m cs
+    (v :: vs, m)
+
+/-- `Log2Ceil`'s word over a machine: bit `j` set where cell `b + j` is nonzero, the cells read
+in order (`log2CeilWordM_mem`). -/
+def log2CeilWordM (m : M) (b nbits : Nat) : Nat × M :=
+  (List.range nbits).foldl (fun (w, m) j ↦
+    let (v, m) := Machine.get m (b + j)
+    (if v = 0 then w else w ||| 1 <<< j, m)) (0, m)
 
 
 /-- A hint over a machine (`execute.rs:1004-1211`; `runHint_eq_M`). -/
@@ -124,28 +141,33 @@ def runHintM (m : M) (r : Run) (h : RHint) (sid : Nat) : Except Fault (M × Run)
   | .cellAddress ptr cell => do
     let c ← cellAt fp cell
     let m := Machine.gGrow m c
-    let a := Machine.gPow m c
+    let (a, m) := Machine.gPow m c
     let p ← cellAt fp ptr
     pure (← Machine.put m p (ofK a), r)
   | .alloc ptr size => allocateM m r ptr size
   | .allocFrames ptr size stop startInverse tail => do
-    let span := (← inK (Machine.get m (← cellAt fp stop))) * startInverse
+    let (w, m) := Machine.get m (← cellAt fp stop)
+    let span := (← inK w) * startInverse
     if span = 0 then throw (.notAGPower span)
     let (n, m) ← Machine.gLogOr m span maxCells (.notAGPower span)
     if size * n < 2 ^ 32 ∧ size * n + tail < 2 ^ 32 then allocateM m r ptr (size * n + tail)
     else throw .outOfMemory
   | .allocDyn ptr size => do
-    let sz ← inK (Machine.get m (← cellAt fp size))
+    let (w, m) := Machine.get m (← cellAt fp size)
+    let sz ← inK w
     let (n, m) ← Machine.gLogOr m sz maxCells (.notAGPower sz)
     allocateM m r ptr n
   | .allocArm ptr sel sizes => do
-    let x ← inK (Machine.get m (← cellAt fp sel))
+    let (w, m) := Machine.get m (← cellAt fp sel)
+    let x ← inK w
     let (k, m) ← Machine.gLogOr m x maxCells (.notAGPower x)
     let some n := sizes[k]? | throw (.notAGPower x)
     allocateM m r ptr n
   | .print cell => do
-    let _ ← cellAt fp cell
-    pure (m, r)
+    -- The word is only printed.
+    let c ← cellAt fp cell
+    let (w, m) := Machine.written m c
+    if w then pure ((Machine.get m c).2, r) else pure (m, r)
   | .witnessStack _ base len => do
     let b ← runAt fp base len
     let (vs, streams) ← popStream r.streams sid len
@@ -157,44 +179,47 @@ def runHintM (m : M) (r : Run) (h : RHint) (sid : Nat) : Except Fault (M × Run)
     pure (← putRunM m b vs, { r with streams })
   | .log2Ceil bits dst nbits floor => do
     let (b, m) ← bitsBaseM m fp bits nbits
-    let word := (List.range nbits).foldl (fun w j ↦ if Machine.get m (b + j) = 0 then w else w ||| 1 <<< j) 0
+    let (word, m) := log2CeilWordM m b nbits
     -- `u128::BITS - (word - 1).leading_zeros()`.
     let cl := if word ≤ 1 then 0 else Nat.log2 (word - 1) + 1
     let d ← cellAt fp dst
     pure (← Machine.put m d (ofK (g ^ max cl floor)), r)
   | .bitDecompose value bits nbits => do
-    let v := Machine.get m (← cellAt fp value)
+    let (v, m) := Machine.get m (← cellAt fp value)
     let (bb, m) ← bitsBaseM m fp bits nbits
     pure (← putEachM m bb nbits fun j ↦ wordOf (wordBit v j), r)
   | .bitDecomposeExp value bits nbits => do
-    let x ← inK (Machine.get m (← cellAt fp value))
+    let (w, m) := Machine.get m (← cellAt fp value)
+    let x ← inK w
     let some n := Exec.boundedDlog x nbits | throw (.notAGPower x)
     let (bb, m) ← bitsBaseM m fp bits nbits
     pure (← putEachM m bb nbits fun j ↦ wordOf (n >>> j &&& 1), r)
   | .windowsExp value dest pos start width count => do
-    let v := Machine.get m (← cellAt fp value)
+    let (v, m) := Machine.get m (← cellAt fp value)
     let (bb, m) ← bitsBaseM m fp dest (min (pos + count) (2 ^ 32 - 1))
     pure (← putEachM m (bb + pos) count fun i ↦ ofK (g ^ window v start width i), r)
   | .digitDecomposeExp value dst nbits ndigits digitBits start startCell => do
-    let x ← inK (Machine.get m (← cellAt fp value))
+    let (w, m) := Machine.get m (← cellAt fp value)
+    let x ← inK w
     let some n := Exec.boundedDlog x nbits | throw (.notAGPower x)
-    let s ← match startCell with
-      | none => pure start
+    let (s, m) ← match startCell with
+      | none => pure (start, m)
       | some c => do
-        let y ← inK (Machine.get m (← cellAt fp c))
+        let (w, m) := Machine.get m (← cellAt fp c)
+        let y ← inK w
         let some s := Exec.boundedDlog y 7 | throw (.notAGPower y)
-        pure s
+        pure (s, m)
     let (bb, m) ← bitsBaseM m fp dst ndigits
     let mask := 2 ^ digitBits - 1
     pure (← putEachM m bb ndigits fun j ↦
       let fr := s + digitBits * j
       ofK (g ^ if 128 ≤ fr then 0 else n >>> fr &&& mask), r)
   | .fieldLimbs value base len => do
-    let v := Machine.get m (← cellAt fp value)
+    let (v, m) := Machine.get m (← cellAt fp value)
     let b ← runAt fp base len
     pure (← putEachM m b len fun j ↦ ofK ([v.c0, v.c1, v.c2].getD j 0), r)
   | .inverse value dst => do
-    let v := Machine.get m (← cellAt fp value)
+    let (v, m) := Machine.get m (← cellAt fp value)
     let d ← cellAt fp dst
     pure (← Machine.put m d (if v = 0 then 0 else v⁻¹), r)
 
@@ -205,13 +230,16 @@ def runArithM (isXor : Bool) (m : M) (r : Run) (a b c : Nat) : Except Fault (M �
   let aa ← cellAt fp a
   let ab ← cellAt fp b
   let ac ← cellAt fp c
-  let m ← if !isXor && Machine.written m ac then
-      let ha := Machine.written m aa
-      let hb := Machine.written m ab
+  let m ← if isXor then pure m else
+    let (wc, m) := Machine.written m ac
+    if wc then
+      let (ha, m) := Machine.written m aa
+      let (hb, m) := Machine.written m ab
       if ha != hb then do
-        let vk := Machine.get m (if ha then aa else ab)
+        let (vk, m) := Machine.get m (if ha then aa else ab)
         if vk = 0 then throw .backSolveThroughZero
-        Machine.put m (if ha then ab else aa) (Machine.get m ac * vk⁻¹)
+        let (vc, m) := Machine.get m ac
+        Machine.put m (if ha then ab else aa) (vc * vk⁻¹)
       else pure m
     else pure m
   let (va, _, m) := Machine.read m aa
@@ -235,7 +263,8 @@ def keccakWriteM (m : M) (base : Nat) (flags : KeccakFlags) (output : KeccakStat
   match flags.place with
   | some c => do
     let outs ← (List.range flags.written).mapM fun j ↦ cellAt base j
-    let prior := outs.map fun a ↦ ((Machine.get m a).c0, (Machine.get m a).c1)
+    let (words, m) := getsM m outs
+    let prior := words.map fun w ↦ (w.c0, w.c1)
     (outs.zip (placeValue prior output c)).foldlM
       (fun m (a, (w0, w1)) ↦ do let (_, m) ← Machine.putCounted m a (E.ofLimbs w0 w1 0); pure m) m
   | none => (List.range flags.written).foldlM (fun m j ↦ do
@@ -269,8 +298,12 @@ def runOpM (plan : Plan) (ks : Array KeccakState) (m : M) (r : Run) :
     let a3 ← cellAt fp o3
     let m ← match mode with
       | .cell => Machine.derefCell m a2 a3
-      | .pc => let m := Machine.gNote m (r.pc + 2); Machine.put m a2 (ofK (Machine.gPow m (r.pc + 2)))
-      | .fp => let m := Machine.gNote m fp; Machine.put m a2 (ofK (Machine.gPow m fp))
+      | .pc =>
+        let (v, m) := Machine.gPow (Machine.gNote m (r.pc + 2)) (r.pc + 2)
+        Machine.put m a2 (ofK v)
+      | .fp =>
+        let (v, m) := Machine.gPow (Machine.gNote m fp) fp
+        Machine.put m a2 (ofK v)
     let (_, m) := Machine.bump m a2
     let (_, m) := Machine.bump m a3
     let m := Machine.row m 3
@@ -360,8 +393,9 @@ section Bridge
 variable {T : Type} [GPowTable T]
 
 @[simp] theorem Machine.ensure_mem (m : Mem T) (c : Nat) : Machine.ensure m c = m.ensure c := rfl
-@[simp] theorem Machine.written_mem (m : Mem T) (c : Nat) : Machine.written m c = m.isWritten c := rfl
-@[simp] theorem Machine.get_mem (m : Mem T) (c : Nat) : Machine.get m c = m.word c := rfl
+@[simp] theorem Machine.written_mem (m : Mem T) (c : Nat) :
+    Machine.written m c = (m.isWritten c, m) := rfl
+@[simp] theorem Machine.get_mem (m : Mem T) (c : Nat) : Machine.get m c = (m.word c, m) := rfl
 @[simp] theorem Machine.read_mem (m : Mem T) (c : Nat) : Machine.read m c = m.read c := rfl
 @[simp] theorem Machine.put_mem (m : Mem T) (c : Nat) (v : E) : Machine.put m c v = m.put c v := rfl
 @[simp] theorem Machine.bump_mem (m : Mem T) (c : Nat) : Machine.bump m c = m.bump c := rfl
@@ -371,7 +405,7 @@ variable {T : Type} [GPowTable T]
 @[simp] theorem Machine.abandoned_mem (m : Mem T) : Machine.abandoned m = false := rfl
 @[simp] theorem Machine.gNote_mem (m : Mem T) (k : Nat) : Machine.gNote m k = m.gNote k := rfl
 @[simp] theorem Machine.gGrow_mem (m : Mem T) (k : Nat) : Machine.gGrow m k = m.gGrow k := rfl
-@[simp] theorem Machine.gPow_mem (m : Mem T) (k : Nat) : Machine.gPow m k = m.gPow k := rfl
+@[simp] theorem Machine.gPow_mem (m : Mem T) (k : Nat) : Machine.gPow m k = (m.gPow k, m) := rfl
 @[simp] theorem Machine.gLogBelow_mem (m : Mem T) (x : K) (b : Nat) :
     Machine.gLogBelow m x b = m.gLogBelow x b := rfl
 @[simp] theorem Machine.putCounted_mem (m : Mem T) (c : Nat) (v : E) :
@@ -400,11 +434,26 @@ theorem allocate_eq_M (m : Mem T) (r : Run) (ptr size : Nat) :
     allocateM m r ptr size = allocate m r ptr size := by
   simp [allocateM, allocate]
 
+theorem getsM_mem (m : Mem T) (cs : List Nat) : getsM m cs = (cs.map m.word, m) := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => simp only [getsM, Machine.get_mem, ih, List.map_cons]
+
+theorem log2CeilWordM_mem (m : Mem T) (b nbits : Nat) :
+    log2CeilWordM m b nbits =
+      ((List.range nbits).foldl (fun w j ↦ if m.word (b + j) = 0 then w else w ||| 1 <<< j) 0, m) := by
+  unfold log2CeilWordM
+  generalize List.range nbits = l
+  generalize 0 = w
+  induction l generalizing w with
+  | nil => rfl
+  | cons j l ih => exact ih _
+
 theorem runHint_eq_M (m : Mem T) (r : Run) (h : RHint) (sid : Nat) :
     runHintM m r h sid = runHint m r h sid := by
-  cases h <;> simp only [runHintM, runHint, Machine.get_mem, Machine.put_mem, Machine.gNote_mem,
-    Machine.gGrow_mem, Machine.gPow_mem, Machine.gLogOr_mem, allocate_eq_M, putRun_eq_M,
-    putEach_eq_M, heapBase_eq_M, bitsBase_eq_M]
+  cases h <;> simp only [runHintM, runHint, Machine.get_mem, Machine.written_mem, Machine.put_mem,
+    Machine.gNote_mem, Machine.gGrow_mem, Machine.gPow_mem, Machine.gLogOr_mem, allocate_eq_M,
+    putRun_eq_M, putEach_eq_M, heapBase_eq_M, bitsBase_eq_M, log2CeilWordM_mem, ite_self]
   -- Each copy compiles its own `match`; both reduce alike on each case of the matched value.
   case allocArm _ _ sizes =>
     refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun p ↦ ?_
@@ -424,8 +473,9 @@ theorem runHint_eq_M (m : Mem T) (r : Run) (h : RHint) (sid : Nat) :
 
 theorem runArith_eq_M (isXor : Bool) (m : Mem T) (r : Run) (a b c : Nat) :
     runArithM isXor m r a b c = runArith isXor m r a b c := by
-  simp only [runArithM, runArith, Machine.written_mem, Machine.get_mem, Machine.put_mem,
-    Machine.read_mem, Machine.putCounted_mem, Machine.row_mem]
+  cases isXor <;> simp only [runArithM, runArith, Machine.written_mem, Machine.get_mem,
+    Machine.put_mem, Machine.read_mem, Machine.putCounted_mem, Machine.row_mem, Bool.not_true,
+    Bool.not_false, Bool.false_and, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
 
 theorem keccakReads_eq_M (m : Mem T) (cs : List Nat) : keccakReadsM m cs = keccakReads m cs := by
   induction cs generalizing m with
@@ -434,7 +484,8 @@ theorem keccakReads_eq_M (m : Mem T) (cs : List Nat) : keccakReadsM m cs = kecca
 
 theorem keccakWrite_eq_M (m : Mem T) (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
     keccakWriteM m base flags output = keccakWrite m base flags output := by
-  simp only [keccakWriteM, keccakWrite, Machine.get_mem, Machine.putCounted_mem]
+  simp only [keccakWriteM, keccakWrite, getsM_mem, List.map_map, Function.comp_def,
+    Machine.putCounted_mem]
   rcases flags.place with _ | c <;> rfl
 
 theorem runOp_eq_M (plan : Plan) (ks : Array KeccakState) (m : Mem T) (r : Run) (op : Op) :
