@@ -6014,6 +6014,10 @@ def child_claims(entries_ptr, region, marks, last_g, blk, n: Const, cells: Const
         entry = entries_ptr * (off_hint ** cells)
         for c in unroll(0, cells):
             blk[cells * j + c] = entry[GEN ** c]
+        if const(cells == PCS_CELLS):
+            # A leanPCS statement is 40 bytes: its last cell holds its fifth lane and nothing above it.
+            padded = blk[cells * j + cells - 1]
+            assert_in_k(padded, padded)
     return
 
 
@@ -6086,6 +6090,10 @@ def child_claims_mono(cov, ent, mark, blk, out, n: Const, cells: Const):
         cov[GEN ** j] = mark
         for c in unroll(0, cells):
             blk[cells * j + c] = ent[GEN ** (cells * j + c)]
+        if const(cells == PCS_CELLS):
+            # As in `child_claims`: a leanPCS statement's last cell holds its fifth lane and nothing above it.
+            fifth = blk[cells * j + cells - 1]
+            assert_in_k(fifth, fifth)
     out[0] = cov * GEN ** n
     out[1] = ent * GEN ** (cells * n)
     return
