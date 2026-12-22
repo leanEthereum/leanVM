@@ -200,7 +200,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩))))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -215,7 +215,7 @@ theorem v_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (v.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩))))
   · -- the scalar loop
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)

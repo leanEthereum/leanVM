@@ -80,8 +80,8 @@ def PT1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
 def PS (lo : Bool) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
-  d.df = false ∧ (g 27).toNat = 8 * n ∧ (decide (n < 21) = lo) ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧
-    Filled d.dmem (g 26) n
+  d.df = false ∧ (g 27).toNat = 8 * n ∧ (decide (n < 21) = lo) ∧ 0 < n ∧
+    ∃ σ, BufAt rt σ0 m0 n σ g d ∧ Filled d.dmem (g 26) n
 
 /-- After the sort: the order's buffer holds the model's order. -/
 def PR (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)

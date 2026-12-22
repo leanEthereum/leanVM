@@ -76,13 +76,14 @@ def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataM
     Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧
     GotOwn σ S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] got m ∧ m.df = false
 
-/-- The sort's return: memory changes only in the slice (`RtPost`), which holds a permutation of `xs`
-sorted by `KeyLe sizes`; the live blocks as they were; the direction flag clear. -/
+/-- The sort's return: memory changes only in the slice (`RtPost`), which the runtime does not take
+and which holds a permutation of `xs` sorted by `KeyLe sizes`; the live blocks as they were; the
+direction flag clear. -/
 def SortPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   let v := reg m .rdi
   ∃ (σ' : RtState) (ys : List Nat), RtPost rt S σ σ' (InRange v (8 * xs.length)) m m' ∧
-    σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
+    (∀ x, InRange v (8 * xs.length) x → ¬ σ'.own x) ∧ σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
     m'.df = false
 
 /-- **`insertion_sort_shift_left`'s contract**: the closure at RDX is the captured `sizes` (16 bytes). -/

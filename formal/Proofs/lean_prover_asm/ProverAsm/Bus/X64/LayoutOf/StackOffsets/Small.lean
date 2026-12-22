@@ -212,7 +212,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩)))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -227,7 +227,7 @@ theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) 
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t4.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx, ← heq] at hF'; exact hF'⟩⟩)))
 
 omit [Host] in
@@ -335,7 +335,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := sd) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_false h21, by omega, σ1, hbuf',
         by rw [hx] at hF'; exact hF'⟩⟩)))
   · -- the call of the sort
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
@@ -347,7 +347,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (fun a h => h.elim (fun h => Coarsen.cov_blk (σ := []) (ex := []) (B := si) (r := 10)
         (fun _ _ => rfl) (by decide +kernel) (by decide +kernel) hb10
         (Hb := Hp σ0 m0 (gOf [] (t1.envAt k g st.data))) hold h) .inr)
-      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, σ1, hbuf',
+      ⟨(Coarsen.df_leaf hm).trans hdf, h27, decide_eq_true h21, by omega, σ1, hbuf',
         by rw [hx] at hF'; exact hF'⟩⟩))
   · -- one size: `calloc(8 n, 1)`
     obtain ⟨hbuf', hF'⟩ := hleaf hm (by decide +kernel) (by decide +kernel)
