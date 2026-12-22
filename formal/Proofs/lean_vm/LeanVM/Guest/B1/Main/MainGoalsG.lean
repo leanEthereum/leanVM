@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.MainGoalsG
 
   `main`'s raw signatures and raw leanPCS statements on an honest run, and its direct DA claim: `rawXD`,
-  `rawSD`, the `ps_*` lemmas, `checked_da`.
+  `rawSD`, `rawPD`, `checked_da`.
 
   The DA witness and `Da.MatrixWitness.Opens` are Benedikt Wagner's LeanDA formalization, as ported here.
 -/
@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawAt
+public import LeanVM.Guest.B1.Main.RawPcsData
 public import LeanVM.Guest.B1.Main.MainGoals
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Da.AtBase
@@ -23,7 +24,6 @@ import LeanVM.Guest.B1.Da.Witness
 import LeanVM.Guest.B1.Main.Facts
 import LeanVM.Guest.B1.Main.ExpTablesAt
 import LeanVM.Facts.NodeRelation
-import Mathlib.Tactic.Ring
 
 /-!
 # Reading `main`'s honest words
@@ -189,9 +189,9 @@ theorem table_region {α : Type} {f : α → List E} {wd i : ℕ} {l : List α} 
   rw [Nat.add_assoc]
   refine hOwn_region hi ?_
   rw [hb, length_flatMap_of l hw]
-  calc wd * t + k < wd * t + wd := by omega
-    _ = wd * (t + 1) := by ring
-    _ ≤ wd * l.length := Nat.mul_le_mul_left _ ht
+  have h1 : wd * (t + 1) ≤ wd * l.length := Nat.mul_le_mul_left _ ht
+  rw [Nat.mul_succ] at h1
+  omega
 
 /-- A claims table (the leanXMSS and leanSPHINCS buffers of `hOwn`) holds the cells `f c` of the claim `c` at
 slot `t`. -/
@@ -296,9 +296,10 @@ honest words `hLmain`:
   slot `(slotsOf p)[i]` of its region (`plan_raw`), whose coverage word is `g` to its mark
   (`hMarkX_raw`, `hMarkS_raw`) and whose table entry is its claim, the regions below `2^23`
   (`regions_lt`);
-* the raw leanPCS statements likewise (`ps_lt`, `ps_verify`, `ps_cover`, `ps_claim` and their regions): raw
-  statement `j` is the statement of its claims, each opening accepted, its slot's coverage word is `g` to its
-  mark (`hMarkP_raw`), and the table holds its three cells there;
+* `rawPD`: the raw leanPCS statements' data (`RawPData`): raw statement `j` is the statement of its claims,
+  each opening accepted (`ps_verify`), its slot's coverage word is `g` to its mark (`ps_cover`, `hMarkP_raw`),
+  the table holds its three cells there (`ps_claim`), cell `j` of the chain is `g` to the claims of the first
+  `j` statements (`opened_load`, `ps_opened`), and the exponent table is among `main`'s words;
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
 
@@ -308,7 +309,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (CompleteAtD Returns)
-open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
+open LeanVM.Guest.B1.Da (reads_of_memL regionL_of_mem exists_of_length_succ wLog)
 open LeanVM.Guest.B1.Digest (claimCells pcsCells)
 open LeanVM.Protocol.Compile (Bytes Proof)
 
@@ -532,6 +533,28 @@ theorem ps_regClaim {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < 
   tableP_region (ps_lt hj) hk
 
 end
+
+/-- **The raw leanPCS statements' honest data.** -/
+def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List (Bytes × Proof)) :
+    RawPData (hRawP s w).length (rP s w) (hRawX s w).length (hRawS s w).length
+      (hPos iv s w fs fp 4 + (rX s w + rY s w)) (hPos iv s w fs fp 3) (hPos iv s w fs fp 0)
+      (etB fs (mK0 (hData iv s w) fs fp)) (hLmain fs fp iv s w) where
+  slot j := (slotsOf (pPlan s w)).getD j 0
+  st j := ((hRawP s w).getD j d0).1
+  wj j := ((hRawP s w).getD j d0).2
+  opened j := hOpened s w j
+  slot_lt _ hj := ps_lt hj
+  statement _ hj := (ps_verify hn d0 hj).1
+  verify _ hj := (ps_verify hn d0 hj).2
+  opened_succ _ hj := ps_opened d0 hj
+  cover _ hL _ hj := ps_cover hL hj
+  cells _ hL _ hj := ps_claim hL d0 hj
+  chain _ hL _ hj := opened_load hL hj
+  exp _ hL := reads_of_memL hL et_mem
+  regCover _ hj := ps_regCover hj
+  regCells _ hj _ hk := ps_regClaim hj hk
+  regChain _ hj := opened_region hj
+  regExp _ hv := regionL_of_mem et_mem hv
 
 /-! ## The direct DA claim -/
 
