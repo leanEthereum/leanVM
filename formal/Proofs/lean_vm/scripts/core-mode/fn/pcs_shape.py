@@ -4,7 +4,14 @@ opening of `2^(PCS_MIN_VARIABLES + i)` words; and the rows family of the functio
 from sigseed import sig, cell
 import fnrules
 
-_C = fnrules.guest_const
+_CONSTS = {}
+
+
+def _C(name):
+    """The guest's constant `name`, read once."""
+    if name not in _CONSTS:
+        _CONSTS[name] = fnrules.guest_const(name)
+    return _CONSTS[name]
 
 
 def _cells(i):
