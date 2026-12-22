@@ -34,8 +34,9 @@ callees' contracts as named hypotheses, and what follows from it for the model.
   `cpu::prove`'s bytes (`CpuProveFacts`, that theorem with `proveBytes_spec`) the entry's status
   is one of the end statement's `ProveOutcome`.
 
-Not proved here: `EntryPost` from the contracts (the walk), and the contracts (`start`'s own
-machine proof, `cpu::prove`'s).
+`EntryPost` from the contracts is the walk's, `ProverX64V3Clmul.Shim.entry_spec`
+(`ProverX64V3Clmul/Shim/Main.lean`). Not proved here: the contracts (`start`'s own machine proof,
+`cpu::prove`'s).
 -/
 
 namespace ProverAsm.Model.End

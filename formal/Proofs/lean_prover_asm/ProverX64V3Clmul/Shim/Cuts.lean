@@ -88,8 +88,12 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write)
 /-- RSP, past the pushes and the frame. -/
 def rspR : Reg64 × Sym := (.rsp, .ptr 0 8)
 
-/-- After `start`: the input at R15; the output's address in the slot's `Started` (its alias). -/
-def started : Cut2 := mk 13 [rspR, (.r15, .ptr 1 0)] [] [(.load 0 288 8, 2, 0)]
+/-- After `start`: the input at R15, the slot `start`'s result (its failure or `Started`). -/
+def started : Cut2 := mk 13 [rspR, (.r15, .ptr 1 0)] [] (bounds := [alignFactAt 0 344 16])
+
+/-- Past the test of `start`'s result, its `Started`: the output's address in the slot (its
+alias). -/
+def startOk : Cut2 := mk 15 [rspR, (.r15, .ptr 1 0)] [] [(.load 0 288 8, 2, 0)]
   (bounds := [alignFactAt 0 344 16])
 
 /-- The witness's `Vec` past `start`: its buffer, length and capacity at `8(%rsp)`, `16(%rsp)` and
@@ -250,13 +254,15 @@ def lvs (c : Cut2) (cuts : List Nat) := run code (jumpTable code) cuts c.i c.S
 
 /-- The cuts of the walks. -/
 def cuts : List Nat :=
-  [67, 75, 83, 93, 105, 106, 110, 114, 124, 133, 145, 150, 152, 157, 158, 163, 166,
+  [15, 67, 75, 83, 93, 105, 106, 110, 114, 124, 133, 145, 150, 152, 157, 158, 163, 166,
     203, 215, 225, 237, 243, 245, 251, 252, 258, 262, 87, 168, 171, 174, 177, 188, 189, 197, 272, 285,
     292]
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 sym_walk wStarted := run code (jumpTable code) cuts started.i started.S
+
+sym_walk wStartOk := run code (jumpTable code) cuts startOk.i startOk.S
 
 sym_walk wCallProve := run code (jumpTable code) cuts callProve.i callProve.S
 
