@@ -23,12 +23,13 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- The leaf is at a cut. -/
+/-- The leaf pushes no return address (not a call): at a cut, a jump out, stuck. -/
 def stopIsAt : Stop → Bool
-  | .at _ => true
-  | _ => false
+  | .call _ _ => false
+  | .callAt _ _ => false
+  | _ => true
 
-/-- **A walk's leaves, checked**: each at a cut, and passing `good` or carrying a condition of
+/-- **A walk's leaves, checked**: none a call, and each passing `good` or carrying a condition of
 `bad`. -/
 def leavesOk (good : Leaf → Bool) (bad : List (SBool × Bool)) (lv : List Leaf) : Bool :=
   lv.all fun lf ↦ stopIsAt lf.stop && (good lf || bad.any fun c ↦ decide (c ∈ lf.conds))
@@ -85,9 +86,9 @@ def cL2 : SBool := .cmp .eq .W32 (.load 2 536 4) (.lit 2)
 def cNp : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 2 552 8) (.load 2 552 8)) (.lit 0)
 
 /-- The locks' release's slow paths (region `2` the `Pool`, `3` `GLOBAL_PANIC_COUNT`): a panic, the
-panic lock poisoned or taken, the dispatch lock contended, a payload. -/
+panic lock poisoned or taken, the dispatch lock contended, a payload (the test either way round). -/
 def unlockBad : List (SBool × Bool) :=
-  [(cGpc 3, true), (cPoison 2 548, true), (cPl, false), (cL2, true), (cNp, false)]
+  [(cGpc 3, true), (cPoison 2 548, true), (cPl, false), (cL2, true), (cNp, false), (cNp.not, true)]
 
 end
 
@@ -96,7 +97,12 @@ public section
 variable [Host] {env : Env} {k : Nat}
 
 theorem retOk_of_stopIsAt {s : Stop} (h : stopIsAt s = true) : s.RetOk env k := by
-  cases s <;> trivial
+  match s, h with
+  | .at _, _ => trivial
+  | .jmpAt _, _ => trivial
+  | .ret _, _ => trivial
+  | .out _, _ => trivial
+  | .stuck _, _ => trivial
 
 /-- Every leaf of a checked walk is at a cut. -/
 theorem leavesOk_retOk {good : Leaf → Bool} {bad : List (SBool × Bool)} {lv : List Leaf}
