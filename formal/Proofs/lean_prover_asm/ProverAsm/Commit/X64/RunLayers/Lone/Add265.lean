@@ -37,8 +37,6 @@ def bot16S : Sym := .bin .add .W64 top16S (.var 39)
 def σ265_265 : List (Nat × Sym) := [(70, .bin .sub .W64 (.var 70) (.lit 18446744073709551488)),
   (71, .bin .add .W64 (.lit 18446744073709551600) (.var 71)), (72, .bin .add .W64 (.var 72) (.lit 128)),
   (73, .bin .add .W64 (.var 73) (.lit 128))]
-def σ265_239 : List (Nat × Sym) := [(30, .bin .add .W64 (.var 30) (.lit 1)),
-  (37, .bin .add .W64 (.var 46) (.var 37)), (38, .bin .add .W64 (.var 46) (.var 38))]
 def σ265_311 : List (Nat × Sym) := [(72, top16S), (73, bot16S), (78, top16S), (79, bot16S),
   (80, .bin .sub .W64 (.var 31) (.var 40)), (81, .lit 0)]
 def σ265_294 : List (Nat × Sym) := [(72, top16S), (73, bot16S), (74, .lit 0),
@@ -46,11 +44,11 @@ def σ265_294 : List (Nat × Sym) := [(72, top16S), (73, bot16S), (74, .lit 0),
 
 theorem e265_265 : edgeOkF 18 σ265_265 c265 c265 13 w265.S0 [(14, 0, 128)] = true := by heavy_decide
 theorem x265_1 : exitOk 48 c265.toCut w265.S1 (.var 16) [(14, 0, 128)] = true := by heavy_decide
-theorem e265_239 : edgeOkF 18 σ265_239 c265 c239 13 w265.S2 [(14, 0, 128)] = true := by heavy_decide
+theorem e265_239 : edgeOkF 18 σNext c265 c239 13 w265.S2 [(14, 0, 128)] = true := by heavy_decide
 theorem e265_311 : edgeOkF 18 σ265_311 c265 c311 13 w265.S3 [(14, 0, 128)] = true := by heavy_decide
 theorem e265_294 : edgeOkF 18 σ265_294 c265 c294 13 w265.S4 [(14, 0, 128)] = true := by heavy_decide
 theorem c265_265 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_265 [] c265 c265) = true := by decide
-theorem c265_239 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_239 [] c265 c239) = true := by decide
+theorem c265_239 : [(0, 0, 48), (4, 0, 296)].all (covered σNext [] c265 c239) = true := by decide
 theorem c265_311 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_311 [] c265 c311) = true := by decide
 theorem c265_294 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_294 [] c265 c294) = true := by decide
 theorem w265_0 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S0.mem = some (xorS t, u) := by
@@ -124,11 +122,6 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     subst hb
     simp only [Bool.not_eq_false', decide_eq_true_eq]
     omega
-  have hrow1 : ∀ b : Bool, CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1))
-      (g 32) = b → (j + 1 = a.half ↔ b = true) := fun b hb => by
-    rw [eq64, add64, hrow.1, hadd.2.1, ← BitVec.ofNat_add, ofNat_beq (by omega) hhw] at hb
-    subst hb
-    simp
   have hend : ∀ b : Bool, CmpOp.apply .eq .W64 (g 31) (g 40) = b →
       (a.n = 16 * (a.n / 16) ↔ b = true) := fun b hb => by
     rw [eq64, hadd.1, hadd.2.2.2.1, ofNat_beq hnw (by omega)] at hb
@@ -189,7 +182,7 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
         rw [add64, add64, h73, hl 39 (by omega)]
         ac_rfl
   · -- the row's end, the last row pair: the return
-    have hj1 := (hrow1 _ hc.1).mpr rfl
+    have hj1 := (lastRow hadd hrow hj hhw hc.1).mpr rfl
     have hne := (hend _ hc.2.1).mpr rfl
     have hcl := (hcount _ hc.2.2.1).mpr rfl
     have hr := hchunk hm w265_1 (writes_of_exitOk x265_1)
@@ -199,29 +192,18 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     exact .done _ (.inl (ret_fin hA hb0 hm hpc x265_1 hlim hr'))
   · -- the row's end: the next row's head
     have hj1 : j + 1 < a.half := by
-      have := (hrow1 _ hc.1).not.mpr (by simp)
+      have := (lastRow hadd hrow hj hhw hc.1).not.mpr (by simp)
       omega
     have hne := (hend _ hc.2.1).mpr rfl
     have hcl := (hcount _ hc.2.2.1).mpr rfl
     have hr := hchunk hm w265_2 (writes_of_edgeOkF e265_239)
     rw [show c + 16 = a.n by omega] at hr
-    have hl : ∀ i < 30, gOf σ265_239 E i = g i := fun i hi => gOf_below hi (by decide)
+    have hl : ∀ i < 30, gOf σNext E i = g i := fun i hi => gOf_below hi (by decide)
     refine .done _ (.inr (.inr (.inl (to_c239 h hS hA hb0 hG hm hpc e265_239 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_239
         (fun x hx => hblk (by decide) x hx))
       (fun i hi => hl i (by omega)) fun hb' hG' => ?_))))
-    have g38' : gOf σ265_239 E 38 = a.blk + BitVec.ofNat 64 (8 * ((j + 1) * a.n)) := by
-      show BinOp.apply .add .W64 (g 46) (g 38) = _
-      rw [add64, hadd.2.2.2.2.2.2.2, hrow.2.1, BitVec.add_comm, addr_add]
-      congr 2
-      rw [Nat.add_mul, Nat.one_mul]
-      omega
-    refine ⟨⟨hb', hG'⟩, hadd, htw, by omega, j + 1, hj1, ⟨?_, g38', ?_⟩, hr.next⟩
-    · show BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1) = _
-      rw [add64, hrow.1, ← BitVec.ofNat_add]
-    · show BinOp.apply .add .W64 (g 46) (g 37) = BinOp.apply .add .W64 (g 46) (g 38) + _
-      rw [add64, add64, hrow.2.2]
-      ac_rfl
+    exact next_row hb' hG' hadd htw (by omega) hrow hj1 hr
   · -- one lane at a time
     have htl := (htail _ hc.1).mpr rfl
     have hne : a.n ≠ 16 * (a.n / 16) := fun he => by

@@ -508,6 +508,39 @@ theorem add_neg_ofNat {x d : Nat} (hd : d ≤ x) (hx : x < 2 ^ 64) (hd' : d < 2 
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_neg, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd']
 
+omit [Host] in
+/-- The test of a row's end, `j + 1 = half`. -/
+theorem lastRow [Kraken.Labels] {g : Nat → BitVec 64} {j : Nat} (hadd : AddG a g) (hrow : AddRow a g j)
+    (hj : j < a.half) (hhw : a.half < 2 ^ 64) {b : Bool}
+    (hb : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1)) (g 32) = b) :
+    j + 1 = a.half ↔ b = true := by
+  rw [eq64, add64, hrow.1, hadd.2.1, ← BitVec.ofNat_add, ofNat_beq (by omega) hhw] at hb
+  subst hb
+  simp
+
+/-- The ghosts at the next row's head: the row's index (`30`) and its rows (`37`, `38`) a row
+on. -/
+def σNext : List (Nat × Sym) := [(30, .bin .add .W64 (.var 30) (.lit 1)),
+  (37, .bin .add .W64 (.var 46) (.var 37)), (38, .bin .add .W64 (.var 46) (.var 38))]
+
+/-- **The next row's head** after row pair `j`'s last lane, from an add loop's cut `A`. -/
+theorem next_row {A : Cut2} {g : Nat → BitVec 64} {d d' : MachineData}
+    {j : Nat} (hb : LoneBase S a m0 d') (hG : G11 a m0 (gOf σNext (A.envAt k g d))) (hadd : AddG a g)
+    (htw : a.tw = 0) (hn : 0 < a.n) (hrow : AddRow a g j) (hj : j + 1 < a.half)
+    (hr : Rows a m0.dmem d'.dmem j a.n) : P239 S a m0 (gOf σNext (A.envAt k g d)) d' := by
+  have g38' : gOf σNext (A.envAt k g d) 38 = a.blk + BitVec.ofNat 64 (8 * ((j + 1) * a.n)) := by
+    show BinOp.apply .add .W64 (g 46) (g 38) = _
+    rw [add64, hadd.2.2.2.2.2.2.2, hrow.2.1, BitVec.add_comm, addr_add]
+    congr 2
+    rw [Nat.add_mul, Nat.one_mul]
+    omega
+  refine ⟨⟨hb, hG⟩, hadd, htw, hn, j + 1, hj, ⟨?_, g38', ?_⟩, hr.next⟩
+  · show BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1) = _
+    rw [add64, hrow.1, ← BitVec.ofNat_add]
+  · show BinOp.apply .add .W64 (g 46) (g 37) = BinOp.apply .add .W64 (g 46) (g 38) + _
+    rw [add64, add64, hrow.2.2]
+    ac_rfl
+
 /-- The bytes an add loop's leaf may touch, from a loop cut whose dirty ranges are the frames'
 `fr` (`covered` at `B`) and region `14`'s (in the block, as the leaf's writes). -/
 theorem cov_loop {A B : Cut2} {σ : List (Nat × Sym)} {g : Nat → BitVec 64} {st st' : MachineState}
