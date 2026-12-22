@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Cuts
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Reduce
 public import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Bus.ProductsIntoClosure0
 public meta import Elf.X64.Sym.WalkCmd
@@ -12,13 +13,39 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.ProductsIntoClosure0
 
 Each product in two walks: its carry-less products (`wE` for `a·b`, `wP1` for `c·d`, `wP2` for
 `(a·b)·(c·d)`), then its coefficients' reduction (`wQ1`, `wQ2`, `wQ3`, the last to the return with
-the result stored). Each edge's ghosts are the leaf's lanes (`σOf`).
+the result stored). Each edge's ghosts are the leaf's lanes (`σOf`); each reduced lane is `redS` of
+its unreduced words (`redP1`, `redP2`, `redOut`, the result's word `k` at byte `8 k`).
 -/
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
+
+@[expose] public section
+
+/-- The word a leaf `S` has at byte `8 k` of region `r`. -/
+def wordIn (S : SState) (r k : Nat) : Option Sym :=
+  match findWrite r (8 * k) (S.mem ++ S.known) with
+  | some (v, 0) => some v
+  | _ => none
+
+/-- `a·b`'s reductions: `p1`'s ghosts from `q1`'s. -/
+def redsP1 : List (Nat × Nat × List Sym × Nat) :=
+  redsOf 20 92 68 ++ redsOf 24 96 72 ++ redsOf 28 100 104 ++ redsOf 32 108 80 ++ redsOf 36 112 84 ++
+    redsOf 40 76 88
+
+/-- `c·d`'s reductions: `p2`'s ghosts from `q2`'s. -/
+def redsP2 : List (Nat × Nat × List Sym × Nat) :=
+  redsOf 44 92 68 ++ redsOf 48 96 100 ++ redsOf 52 104 108 ++ redsOf 56 72 76 ++ redsOf 64 112 80 ++
+    redsOf 60 84 88
+
+/-- The result's reductions: its words from `q3`'s ghosts. -/
+def redsOut : List (Nat × Nat × List Sym × Nat) :=
+  redsOf 0 92 68 ++ redsOf 4 96 72 ++ redsOf 8 100 104 ++ redsOf 12 108 76 ++ redsOf 16 112 80 ++
+    redsOf 20 84 88
+
+end
 
 set_option Elab.async false
 
@@ -36,6 +63,11 @@ theorem okQ1P1 : edgeOk2 (σOf wQ1.S0 p1) q1 p1 7 wQ1.S0 [(0, 0, 392)] = true :=
 theorem okP1Q2 : edgeOk2 (σOf wP1.S0 q2) p1 q2 7 wP1.S0 [(0, 0, 392)] = true := by decide +kernel
 theorem okQ2P2 : edgeOk2 (σOf wQ2.S0 p2) q2 p2 7 wQ2.S0 [(0, 0, 392)] = true := by decide +kernel
 theorem okP2Q3 : edgeOk2 (σOf wP2.S0 q3) p2 q3 7 wP2.S0 [(0, 0, 392)] = true := by decide +kernel
+
+theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) redsP1 = true := by decide +kernel
+theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) redsP2 = true := by decide +kernel
+theorem redOut : redOk (wordIn wQ3.S0 1) redsOut = true := by decide +kernel
+
 theorem okQ3 : exitOk 392 q3.toCut wQ3.S0 (.var 16) [(0, 0, 392), (1, 0, 192)] = true := by decide +kernel
 
 end
