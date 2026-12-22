@@ -33,6 +33,8 @@ open ProverX64V3Clmul.Runtime.FinishGrowCore
 
 set_option Elab.async false
 
+public section
+
 @[expose] public section
 
 /-- The entry: the frame (six pushes, 24 bytes, the callee's return slot: 80 bytes), region 1 `out`
@@ -196,12 +198,14 @@ def FgPre [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Mach
     ∀ l ∈ reserveGot, ∀ i < 8, ¬σ.own (gotAddr l + BitVec.ofNat 64 i)
 
 /-- `finish_grow`'s postcondition: DF clear; the runtime at some `σ'`, memory changed only in `out`,
-the old block and the runtime's memory (`RtPost`); `out` holds the error `1`, or `0` and a new
+the old block and the runtime's memory (`RtPost`), the runtime owning only what it owned, what was
+not data memory and the old block; `out` holds the error `1`, or `0` and a new
 block of `size · new_cap < 2^63` bytes, aligned to `8`, handed out, holding the old block's
 first bytes, which replaces the old block among the live blocks. -/
 def FgPost (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
+    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
     (word m'.dmem out = 1#64 ∨
       (word m'.dmem out = 0#64 ∧ n + 8 ≤ 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
@@ -900,7 +904,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
       (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, fun a h => .inl h⟩
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
-    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, .inl hw⟩)
+    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl hw⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
 theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 ≤ S)
@@ -972,9 +976,13 @@ theorem post_done (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g :
       g 20 ≠ 0 ∧ word st'.data.dmem (reg m0 .rdi + 8#64) = g 20)) :
     Done rt S size σ0 m0 st' := by
   obtain ⟨hdf, hb, σ1, hrt, hcase⟩ := hA.p
-  obtain ⟨h1, h2, hdf', -, hpost, hso, hk⟩ :=
+  obtain ⟨h1, h2, hdf', hrt', hpost, hso, hk⟩ :=
     exit_rt hpre hS hA (mid_regions hA) hm hpc hok hL hdf hrt
-  refine ⟨h1, h2, hdf', σ1, hpost, ?_⟩
+  refine ⟨h1, h2, hdf', σ1, hpost, fun a ha => ?_, ?_⟩
+  · rcases hrt'.2.2 a ha with h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
   rcases hw with hw | ⟨hw0, hq, hw8⟩
   · exact .inl hw
   rcases hcase with h0 | ⟨-, hal, hH, hby, hl⟩
@@ -1054,5 +1062,7 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
   · exact Eventually.bind (mal_step hp hmal hS hpre h) fun _ ⟨_, h'⟩ =>
       postM_step hp (by omega) hpre h'
   · exact postR_step hp (by omega) hpre h
+
+end
 
 end ProverAsm.Runtime.X64.FinishGrow
