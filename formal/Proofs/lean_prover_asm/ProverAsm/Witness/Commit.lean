@@ -1027,21 +1027,27 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
 
 /-! ## `ood_sample` -/
 
-/-- The fragment's arguments at fixed addresses, `log_n = 1`, no frame, no live register. -/
+/-- The fragment's arguments at fixed addresses, `log_n = 1`, no frame slot, no live register; the live-ins
+`proveOodLoc`'s, RBP and R13 the frame's word at `0` (the frame is 8 bytes). -/
 def locO : OodLoc :=
-  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], [], 8⟩
+  ⟨fun _ ↦ 0x60000, fun _ ↦ 0x62000, fun _ ↦ 1, fun _ ↦ 1, fun _ ↦ 0x63000, fun _ ↦ [], [],
+    fun m ↦ reg m .rbp = BitVec.ofNat 64 (frameWord m 0) ∧ reg m .r13 = BitVec.ofNat 64 (frameWord m 0), 8⟩
 
 def sO : MachineData := { regs := { rsp := UInt64.ofBitVec rspO }, dmem := dm }
 
 /-- **`ood_sample`'s preconditions hold**: a stack of one word, a sponge with nothing waiting, an empty proof
 in the live buffer of 8 bytes at `0x61000`. -/
 theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x61000 8 (zs 1) sO := by
+  have hw0 : frameWord sO 0 = 0 := by
+    show wordOf dm (off rspO 0) 8 = 0
+    rw [show off rspO 0 = rspO by decide]
+    exact (word0 56 (by decide) 8 (by decide)).trans (by decide)
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sO 56 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (by decide),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
-    tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
+    ⟨by rw [hw0]; rfl, by rw [hw0]; rfl⟩, tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
     ⟨8, usizeAt_of (hold 58 (by decide)) (by decide), usizeAt_of (hold 59 (by decide)) (by decide),
       usizeAt_of (hold 60 (by decide)) (by decide), by decide, by decide, by decide, noWrap_of (by decide),

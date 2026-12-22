@@ -1016,7 +1016,8 @@ def CommitSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
 
 /-- Where `ood_sample`'s arguments and result are at the fragment's start: the `ProverState`, the stack's
 address and word count, `log_n`, the claim, the enclosing frame's slots the fragment clobbers, the
-registers live at `stop` with their values, and the enclosing frame's size from RSP (`frameBytes`). -/
+registers live at `stop` with their values, what the fragment needs of the state before it beyond its arguments
+(`liveIn`: registers the enclosing function set), and the enclosing frame's size from RSP (`frameBytes`). -/
 structure OodLoc where
   ps : MachineData → BitVec 64
   stack : MachineData → BitVec 64
@@ -1025,6 +1026,7 @@ structure OodLoc where
   claim : MachineData → BitVec 64
   frame : MachineData → List (BitVec 64 × Nat)
   regs : LiveRegs
+  liveIn : MachineData → Prop
   frameBytes : Nat
 
 /-- The `n` challenges a sponge draws one after the other, and the sponge it leaves. -/
@@ -1063,7 +1065,7 @@ def oodTables : List (Label × List UInt8) :=
 (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as `drain`
 needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from
 it, the arguments, the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
-with the workers' scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge`
+with the workers' scratches `sc`; the live-ins (`liveIn`); a `ProverState` at `ps` whose sponge is a state of `sponge`
 (`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap block
 of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`; the stack's words `stack`, at most `2^logN`;
 `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots mapped and apart from the arguments; its callees'
@@ -1078,7 +1080,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
     ProofBytesAt m.dmem (loc.ps m) buf proof ∧ UsizeAt m.dmem (off (loc.ps m) 240) cap0 ∧
@@ -1183,7 +1185,8 @@ the claim at `2360(%rsp)`; clobbered slots `320..344` (`sample_vec`'s point), `4
 and the words at `480` and `512` the fragment sets), `1344..1368` (`mle_eval_par`'s value), `2192..2360` (the
 copy of `ProverData`, lines 104071 to 104078), `2416..2432` (`log_n` and `%r13`, lines 104080, 104081); live at
 `stop`: `%rbp` and `%r13`, the words at `1696(%rsp)` and `136(%rsp)` (the proof's growth path, line 107701,
-reloads them from there); the frame `prove_execution`'s `2888` bytes, as for `proveCommitLoc`. -/
+reloads them from there, the other path keeps the registers: live-ins, which `commit_keeping` leaves,
+`proveCommitLoc.regs`); the frame `prove_execution`'s `2888` bytes, as for `proveCommitLoc`. -/
 def proveOodLoc : OodLoc where
   ps m := frameAt m 960
   stack m := BitVec.ofNat 64 (frameWord m 160)
@@ -1192,6 +1195,7 @@ def proveOodLoc : OodLoc where
   claim m := frameAt m 2360
   frame m := [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)].map fun r ↦ (frameAt m r.1, r.2)
   regs := [(.rbp, fun m ↦ BitVec.ofNat 64 (frameWord m 1696)), (.r13, fun m ↦ BitVec.ofNat 64 (frameWord m 136))]
+  liveIn m := reg m .rbp = BitVec.ofNat 64 (frameWord m 1696) ∧ reg m .r13 = BitVec.ofNat 64 (frameWord m 136)
   frameBytes := 2888
 
 /-! ## The theorems -/
