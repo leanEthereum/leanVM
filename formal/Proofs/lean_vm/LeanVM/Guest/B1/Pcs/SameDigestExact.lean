@@ -1,0 +1,40 @@
+/-
+  LeanVM.Guest.B1.Pcs.SameDigestExact
+
+  `pcs_same_digest` has no witness hint and exact hints, by the kernel.
+-/
+
+module
+
+public import LeanVM.Guest.Exact.Ok
+public import LeanVM.Guest.Memory.NoWitness
+public import LeanVM.Guest.B1.Common.NoWitMute
+import LeanVM.Guest.CoreRef
+
+/-!
+# `pcs_same_digest`'s hints
+
+`pcs_same_digest` is a callee of `pcs_path` at a tie below the cap. Its two `limbs` hints are
+pinned by the atoms around them (`Exact/Pins.lean`), so each of its valid trees is exact, and it
+pops nothing.
+
+* `pcs_same_digest_noWit`: it has no witness hint;
+* `pcs_same_digest_exactOk`: it is exact on every valid tree.
+-/
+
+namespace LeanVM.Guest.B1.Pcs
+
+open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+
+@[expose] public section
+
+/-- **`pcs_same_digest` has no witness hint.** -/
+theorem pcs_same_digest_noWit : NoWitG fn_idx% «pcs_same_digest» :=
+  noWitG_of_callee (j := idx% «pcs_path__L3_L1») (by decide +kernel)
+
+/-- **`pcs_same_digest` is exact on every valid tree.** -/
+theorem pcs_same_digest_exactOk : ExactOk fn_idx% «pcs_same_digest» :=
+  .free (exactFreeG_of_callee (j := idx% «pcs_path__L3_L1») (by decide +kernel))
+
+end
+end LeanVM.Guest.B1.Pcs

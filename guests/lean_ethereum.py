@@ -4774,8 +4774,8 @@ def pcs_cap_node(node, kid):
 def pcs_cap_hints(depth: Const):
     # A cap of `depth` levels below the root, in two buffers: node x's digest at cells 3 x to 3 x + 3 of cap, the
     # root x = 1, and its flag at cell x of flags. Every digest and every flag below the root's are hinted, and the
-    # root's flag is 1: it is always hashed. Nothing reads the cells below the root's, which are 0. Returns cap,
-    # flags and g^(2^depth), the cap's leaves.
+    # root's flag is 1: it is always hashed. Nothing reads the cells below the root's, which are 0. `pcs_cap` checks
+    # every flagged node against its children. Returns cap, then the pointers to its leaves' digests and flags.
     cap = HeapBuf(GEN ** (3 * 2 ** (depth + 1)))
     flags = HeapBuf(GEN ** (2 ** (depth + 1)))
     cap[GEN ** 0] = 0
@@ -4783,7 +4783,9 @@ def pcs_cap_hints(depth: Const):
     flags[GEN] = 1
     hint_witness(cap[3:3 * 2 ** (depth + 1)], "pcs_caps")
     hint_witness(flags[2:2 ** (depth + 1)], "pcs_cap_active")
-    return cap, flags, GEN ** (2 ** depth)
+    nodes_g = GEN ** (2 ** depth)
+    pcs_cap(cap, flags, nodes_g)
+    return cap, cap * GEN ** (3 * 2 ** depth), flags * nodes_g
 
 
 def pcs_cap(cap, flags, nodes_g):
@@ -4840,16 +4842,13 @@ def pcs_queries(cap, flags, eqw, queries, tabs, n_g, base: Const, w: Const):
 def pcs_tree(queries, alphas, tabs, n_g, capsel, wsel, base: Const, folds: Const):
     # A level's tree: its cap hinted and checked up to its root, and its queries opened and walked into it, which
     # leaves every query's fold in its cell. Every opened row folds by the eq table of the level's challenges.
-    # capsel = g^(depth - PCS_CAP_MIN), for a cap of nodes_g = g^(2^depth) leaves. Returns the root's node.
+    # capsel = g^(depth - PCS_CAP_MIN). Returns the root's node.
     eqs = HeapBuf(GEN ** (2 ** (folds + 1) - 2))
     assert log(capsel) < PCS_CAPS
     assert log(wsel) < PCS_WINDOWS
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
-    cap, flags, nodes_g = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(c + PCS_CAP_MIN))
-    pcs_cap(cap, flags, nodes_g)
-    leaves = cap * nodes_g ** 3
-    reached = flags * nodes_g
+    cap, leaves, reached = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(c + PCS_CAP_MIN))
     opened = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_queries(leaves, reached, eqw, queries, tabs, n_g, base, w + 1))
     return cap[GEN ** 3], cap[GEN ** 4], cap[GEN ** 5]
 

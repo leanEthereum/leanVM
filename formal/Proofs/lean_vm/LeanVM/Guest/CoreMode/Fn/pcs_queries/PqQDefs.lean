@@ -39,22 +39,22 @@ split tables are at `tabs`. -/
 def PqRecs (rd : Reader) (w : ℕ) (queries tabs : E) (n cd : ℕ) : Prop :=
   n < 512 ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ QueryRecsOk rd queries n (qw * w + cd) cd ∧ SplitTabs rd tabs
 
-/-- **The level at an instance of `pcs_queries`**, at the base `base` and `w` windows: `n_g = g^n`, and the level's
-records and tables at its parameters. -/
+/-- **The level at an instance of `pcs_queries`**, at the base `base` and `w` windows: `n_g = g^n`, `1 ≤ n`, and the
+level's records and tables at its parameters. -/
 def PqPre (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ base ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → f = pqName base w →
-    ∃ n cd, σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd
+    ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd
 
 /-- **The level at an instance of `pcs_queries`, of its loop or of `pcs_path`**, at `w` windows.
 
-* `pcs_queries`: the level, no two of its queries holding one mark (`MarksInj`), each holding a path's mark
-  (`MarksCover`).
+* `pcs_queries`: the level, of at least one query, no two of its queries holding one mark (`MarksInj`), each holding
+  a path's mark (`MarksCover`).
 * A loop iteration, the `j`-th of `n`: the level, the last query's word, its marks distinct, the record before the
   first with the windows pointer `0`, and the records of the `j` paths walked so far (`WalkRecs`), each in the tree.
 * `pcs_path` at the tie `c`: what it starts from (`PathPre`). -/
 def PqQ (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ w, 1 ≤ w → w ≤ 4 →
-    (∀ base ≤ 1, f = pqName base w → ∃ n cd, σ pqmN = gen ^ n ∧
+    (∀ base ≤ 1, f = pqName base w → ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧
       PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧ MarksInj r.img.read (σ pqmQueries) n ∧
       MarksCover r.img.read (σ pqmQueries) 0 n) ∧
     (∀ base ≤ 1, f = pqLoopName base w → ∃ (n cd j : ℕ) (ws : List Walked) (folds : List E),

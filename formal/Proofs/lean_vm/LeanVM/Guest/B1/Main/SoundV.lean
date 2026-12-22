@@ -83,6 +83,19 @@ theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → Frame
   main_rawPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
+/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**: each cell of
+`pcs_opened`, up to the raw statements' count, holds `g^A` with `A ≤ PCS_MAX_OPENINGS`. -/
+theorem main_pcsOpened_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
+    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
+    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
+    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
+      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
+        Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
+          ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) :=
+  main_pcsOpened_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
+    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
+
 /-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the checks' proofs. -/
 theorem kids_of_sub_V (hcld : Digest.claim_list_digest_sound_Spec)
     (hccl : Digest.child_claim_list_digest_sound_Spec) {Q : Reader → Val → FrameMap → Prop}

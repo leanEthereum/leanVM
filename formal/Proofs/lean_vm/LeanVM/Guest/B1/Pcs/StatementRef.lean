@@ -388,6 +388,44 @@ private theorem tag_reads {msg : E} :
   · intro h
     exact ⟨h 0 (by simp [statementTagCells]), h 1 (by simp [statementTagCells])⟩
 
+/-- **The honest valuation satisfies `snRef`'s commands**: at `k` claims, on the reads of the two
+range checks, the tag's cells at `msg`, `pcs_pack`'s relation, the cell after the whole cells
+(the last lane `last` at an odd count, else zero), `pcs_keccak`'s relation and the three cells at
+`slot`. -/
+theorem snRef_sat (pack keccak : FnId) (Rp Rk : Reader → List E → List E → Prop)
+    {hl slot y t1 t2 msg y' t1' t2' last d0 d1 d2 : E} {k : ℕ} (h1 : 1 ≤ k)
+    (h16 : k ≤ pcsMaxClaims)
+    (hr : LoadHolds rd (gen ^ (k - 1)) 0 t1 ∧
+      word (2 ^ (pcsMaxClaims - 1)) 0 = gen ^ (k - 1) * y ∧ LoadHolds rd y 0 t2)
+    (htag : ReadsAt rd msg statementTagCells)
+    (hr2 : LoadHolds rd (gen ^ statementHalf k) 0 t1' ∧
+      word (2 ^ pcsStmtCells) 0 = gen ^ statementHalf k * y' ∧ LoadHolds rd y' 0 t2')
+    (hpk : Rp rd [hl, msg * gen ^ 2, gen ^ statementHalf k] [])
+    (hite : if k % 2 = 1 then LoadHolds rd (hl * gen ^ (5 * k - 1)) 0 last ∧
+        LoadHolds rd (msg * gen ^ statementHalf k) 2 last
+      else LoadHolds rd (msg * gen ^ statementHalf k) 2 0)
+    (hk : Rk rd [msg, gen ^ (statementWhole k / 2), gen ^ statementSel k,
+      counterPad (32 + 40 * k) 0, counterPad (32 + 40 * k) 1] [d0, d1, d2])
+    (hd2 : d2.limb 2 = 0) (hslot : ReadsAt rd slot [d0, d1, ofK (d2.limb 0)]) :
+    Cmd.SatList rd (snVal hl slot (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0)
+      (counterPad (32 + 40 * k) 0) (counterPad (32 + 40 * k) 1) (gen ^ statementHalf k)
+      (gen ^ (5 * k - 1)) (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) msg y' t1' t2' last
+      d0 d1 d2) (snRef pack keccak Rp Rk).body := by
+  obtain ⟨ht0, ht1⟩ := tag_reads.mpr htag
+  obtain ⟨hs0, hs1, hs2⟩ := slot_reads.mpr hslot
+  have hK : IsInK (word (k % 2) 0 + word 1 0) := by
+    rcases Nat.mod_two_eq_zero_or_one k with h | h <;> rw [h] <;> decide
+  refine (snRef_body_iff pack keccak Rp Rk _).mpr ⟨hr, (snArms_iff _).mpr ⟨k, h1, h16, rfl,
+    (snArm_iff _ h1 h16).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩, ht0, ht1, hr2, ?_,
+    ⟨hK, fun h => ?_, fun h => ?_⟩, hk, ?_, hs0, hs1, hs2⟩
+  · show Rp rd [hl, msg * word 4 0, gen ^ statementHalf k] []
+    rwa [show (word 4 0 : E) = gen ^ 2 from word_two_pow (a := 2) (by decide)]
+  · rwa [ite_pos' ((odd_word k).mp h)] at hite
+  · rwa [ite_neg' fun e => h ((odd_word k).mpr e)] at hite
+  · have hsplit := split_iff d2 (ofK (d2.limb 0))
+    rw [← word_y_inv] at hsplit
+    exact hsplit.mpr ⟨hd2, rfl⟩
+
 /-- **`snRef`'s relation**: it returns nothing, the range check of `ksel` reads its words, and at
 some count `k` of `1` to `PCS_MAX_CLAIMS` with `ksel = g^(k - 1)` and some buffer `msg`,
 `StatementAt` holds. -/
@@ -424,32 +462,14 @@ theorem snRef_sem (pack keccak : FnId) (Rp Rk : Reader → List E → List E →
         exact hite.2.2 fun h => hodd ((odd_word k).mp h)
   · rintro ⟨rfl, ⟨y, t1, t2, hr⟩, k, h1, h16, rfl, msg, htag, ⟨y', t1', t2', hr2⟩, hpk, hite,
       d0, d1, d2, hk, hd2, hslot⟩
-    obtain ⟨ht0, ht1⟩ := tag_reads.mpr htag
-    obtain ⟨hs0, hs1, hs2⟩ := slot_reads.mpr hslot
-    have hK : IsInK (word (k % 2) 0 + word 1 0) := by
-      rcases Nat.mod_two_eq_zero_or_one k with h | h <;> rw [h] <;> decide
     by_cases hodd : k % 2 = 1
     · rw [ite_pos' hodd] at hite
       obtain ⟨last, hl0, hl1⟩ := hite
-      refine ⟨snVal hl slot (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0) (counterPad (32 + 40 * k) 0)
-        (counterPad (32 + 40 * k) 1) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
-        (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) msg y' t1' t2' last d0 d1 d2, rfl,
-        (snRef_body_iff pack keccak Rp Rk _).mpr ⟨hr, (snArms_iff _).mpr ⟨k, h1, h16, rfl,
-          (snArm_iff _ h1 h16).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩, ht0, ht1, hr2, ?_,
-          ⟨hK, fun _ => ⟨hl0, hl1⟩, fun h => absurd ((odd_word k).mpr hodd) h⟩, hk,
-          (hsplit _ _ hd2).mpr rfl, hs0, hs1, hs2⟩, rfl⟩
-      show Rp rd [hl, msg * word 4 0, gen ^ statementHalf k] []
-      rwa [show (word 4 0 : E) = gen ^ 2 from word_two_pow (a := 2) (by decide)]
+      exact ⟨_, rfl, snRef_sat pack keccak Rp Rk h1 h16 hr htag hr2 hpk
+        (by rw [ite_pos' hodd]; exact ⟨hl0, hl1⟩) hk hd2 hslot, rfl⟩
     · rw [ite_neg' hodd] at hite
-      refine ⟨snVal hl slot (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0) (counterPad (32 + 40 * k) 0)
-        (counterPad (32 + 40 * k) 1) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
-        (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) msg y' t1' t2' 0 d0 d1 d2, rfl,
-        (snRef_body_iff pack keccak Rp Rk _).mpr ⟨hr, (snArms_iff _).mpr ⟨k, h1, h16, rfl,
-          (snArm_iff _ h1 h16).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩, ht0, ht1, hr2, ?_,
-          ⟨hK, fun h => absurd ((odd_word k).mp h) hodd, fun _ => hite⟩, hk,
-          (hsplit _ _ hd2).mpr rfl, hs0, hs1, hs2⟩, rfl⟩
-      show Rp rd [hl, msg * word 4 0, gen ^ statementHalf k] []
-      rwa [show (word 4 0 : E) = gen ^ 2 from word_two_pow (a := 2) (by decide)]
+      exact ⟨_, rfl, snRef_sat (last := 0) pack keccak Rp Rk h1 h16 hr htag hr2 hpk
+        (by rw [ite_neg' hodd]; exact hite) hk hd2 hslot, rfl⟩
 
 end
 end LeanVM.Guest.B1.Pcs

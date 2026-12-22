@@ -228,6 +228,10 @@ frame runs' cells are written at its tail call (`faTailOk`). -/
 noncomputable def faTail (Cf : CFun) : Bool :=
   ((Cf.sm Cf.fn.id).isSome || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body
 
+/-- **Frame runs asked at a tail call**: `faTail`, of a loop helper. A function that is no loop has no tail call:
+the frame run cells it guarantees are asked at its returns (`faNeed`). -/
+noncomputable def faTailL (Cf : CFun) : Bool := faTail Cf && Cf.fn.loop
+
 /-- **Frame run cells within their runs**: each `(kp, i)` of `fas` is below the length of every `frameAddr (V.n kp) run`
 of the body (a loop helper's, whose frame runs' cells are written at its tail call, `faTailOk`). -/
 noncomputable def faIn (body : List Stmt) (fas : List (ℕ × ℕ)) : Bool :=
@@ -1778,10 +1782,10 @@ theorem mem_runCells {X : Bridge.AlignCtx} {body : List Stmt} {s : Stmt} {o : �
     · exact .inl ho
     · exact .inr (ih hs)
 
-/-- **The frame runs' cells written at a loop's tail call** (`faTail`): the walk's state at the tail call's `JUMP`,
+/-- **The frame runs' cells written at a loop's tail call** (`faTailL`): the walk's state at the tail call's `JUMP`,
 the code's second to last instruction (`retSt`), has every cell of the body's frame runs (`runCells`). -/
 noncomputable def faTailOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
-  !faTail Cf || match retSt Cf.frame code (code.length - 2) with
+  !faTailL Cf || match retSt Cf.frame code (code.length - 2) with
     | some A => (runCells Cf.X Cf.fn.body).all A.hasW
     | none => false
 

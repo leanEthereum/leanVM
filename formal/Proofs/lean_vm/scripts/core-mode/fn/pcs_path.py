@@ -12,6 +12,7 @@ PCS_REC = fnrules.guest_const('PCS_REC')
 REC_WINS, REC_FOLD = fnrules.guest_const('REC_WINS'), fnrules.guest_const('REC_FOLD')
 REC_LEAF, REC_REST = fnrules.guest_const('REC_LEAF'), fnrules.guest_const('REC_REST')
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
+PART_ARMS = fnrules.guest_const('PCS_PART_ARMS')
 
 # the frame cells of `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
 LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS, RET = range(2, 11)
@@ -79,8 +80,8 @@ def _contract(c, w):
         for v in range(i):
             made(v, QW)
         if b != 0:
-            # `shake_part`'s arm is runtime: every arm gives its first level's cells
-            made(i, 1)
+            # `shake_part`'s arm is runtime, and at least `b` levels (`arm_range`): each such arm gives `b` levels' cells
+            made(i, b)
     post.append(cell(REC_REST, [(REC, 1)]))
     return sig(range(RET), None, [RET], pre=pre, preR=preR, post=post, postR=postR, preP=preP, postP=postP)
 
@@ -115,7 +116,10 @@ def body(k):
         if shape is not None:
             c, w = shape
             loads = [s[1] for s in fnrules.I.stmts(fnrules.I.CORE[name][1]) if s[0] == 'a' and s[1][0] == 'load']
-            ptrs = {x[1] for x in loads if x[3] == REC_WINS}
+            # a windows pointer is read at `REC_WINS` through a record: this path's or the path before's (values 1 and
+            # 2), or a merge's owner's (with four windows, the cap leaf's index is at that offset too)
+            orecs = {x[2] for x in loads if x[3] == REC_REST and x[2] not in (1, 2)} if c > 2 else set()
+            ptrs = {x[1] for x in loads if x[3] == REC_WINS and (x[2] in (1, 2) or x[2] in orecs)}
             # offsets below `w`: cell `w` is the cap leaf's index, which no window table is read at
             windows = {x[1] for x in loads if x[2] in ptrs and x[3] < w}
             try:
@@ -136,9 +140,13 @@ def xruns(c, w, links, g):
         [(1, ((g(1), 1),), BLK * b + SIB + t) for t in range(3)]
 
 
+def _param(k, cell_):
+    """The value of `k`'s parameter in frame cell `cell_`."""
+    return fnrules.I.CORE[fnrules.I.callee(k)][0][cell_ - 2]
+
+
 def _links(k):
-    """The value of `k`'s parameter `links`."""
-    return fnrules.I.CORE[fnrules.I.callee(k)][0][LINKS - 2]
+    return _param(k, LINKS)
 
 
 def _xpre(k):
@@ -175,12 +183,18 @@ WIN = 2 ** QW
 
 def fam(k, r):
     """Its own family (`CoreMode.Own.pcs_path.fams`): a window `w` read through a record's windows pointer is a path
-    window's: `e(w·g^j) < n`, `2^QW + j <= n`."""
+    window's, `e(w·g^j) < n`, `2^QW + j <= n`; a merge's hinted owner is an earlier path, `e(owner) < e(xi)`, as its
+    range check against the runtime bound `xi` says."""
     d = body(k)
     if d is None:
         return False
     if r[0] == 'under':
         r = r[2]
+    if d[3] is not None and r == ('lt', ('val', d[3][0]), ('val', _param(k, XI))):
+        return True
+    part = _part(k)
+    if part is not None and r == ('lt', ('num', part[1] - 1), ('val', part[0])):
+        return True
     if r[0] != 'lt' or r[2][0] != 'num':
         return False
     x = r[1]
@@ -189,15 +203,42 @@ def fam(k, r):
         WIN + m[1] <= r[2][1] < 2 ** 62
 
 
+_PART = {}
+
+
+def _part(k):
+    """A merge's part dispatch at bit `b >= 2`, `(x, lo)`: its selector value and the least arm a merge takes there,
+    `2^b - 2` (`shake_part`'s arms of `b` levels and more); else None."""
+    d = body(k)
+    if d is None or d[0] <= 2 or merge_of(d[0])[2] < 2:
+        return None
+    name = fnrules.I.callee(k)
+    if name not in _PART:
+        xs = {s[1] for s in fnrules.I.stmts(fnrules.I.CORE[name][1])
+              if s[0] == 'dispatch' and s[2] and fnrules.src(fnrules.I.callee(s[2][0])) == 'shake_part'}
+        _PART[name] = (xs.pop(), 2 ** merge_of(d[0])[2] - 2) if len(xs) == 1 else None
+    return _PART[name]
+
+
+def arm_range(k, x):
+    """The arms `[lo, hi)` a dispatch over selector `x` can take on an honest run (`emitc.dispatch`): a part's, those of
+    at least `b` levels."""
+    part = _part(k)
+    return (part[1], PART_ARMS) if part is not None and part[0] == x else None
+
+
 def fact(EM, base):
     """The solver's facts of the family (`fam`), stated under the site's path."""
     def f(self, st, a, b):
         d = body(self.k)
+        g = tuple(dict.fromkeys(self.X.path))
+        if d is not None and d[3] is not None and a == (((d[3][0], 1),), 0) and b == (((_param(self.k, XI), 1),), 0):
+            r = ('lt', ('val', d[3][0]), ('val', _param(self.k, XI)))
+            return [self.use(('pcsowner', g), ('under', g, r))]
         if d is None or b[0] or not WIN + a[1] <= b[1] < 2 ** 62 or len(a[0]) != 1 or a[0][0][1] != 1 \
                 or a[0][0][0] not in d[2]:
             return None
         w = a[0][0][0]
-        g = tuple(dict.fromkeys(self.X.path))
         x = ('val', w) if a[1] == 0 else ('mono', (((w, 1),), a[1]))
         return [self.use(('pcswin', w, a[1], b[1], g), ('under', g, ('lt', x, ('num', b[1]))))]
     return f
