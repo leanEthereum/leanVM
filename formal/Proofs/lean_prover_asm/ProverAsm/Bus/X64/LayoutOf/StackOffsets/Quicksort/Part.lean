@@ -246,12 +246,15 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
     fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk _ (hms i hi),
     by omega, h48, fun _ => hr8, clos_of hpre hkeep,
     callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub),
-    got_cur hpre h0 hperm hkeep (got_callee hpre hS' hd) fun x hx => ?_, hdf⟩
+    got_cur hpre h0 hperm hkeep (got_callee hpre hS' hd) fun x hx => ?_, hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · rcases List.mem_cons.mp hx with rfl | hx
     · exact .inl rfl
     · exact .inr (hin x (List.Sublist.subset (.cons_cons _ (.cons_cons _ (.cons_cons _
         (.cons_cons _ (List.nil_sublist _))))) hx))
+  · have := v_end hpre
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
 
 /-- **`median3_rec`'s precondition** on `cur`, its three runs of `n / 8` words at `cur`'s words `0`,
 `4 (n / 8)` and `7 (n / 8)`, the closure `e` in R8. -/

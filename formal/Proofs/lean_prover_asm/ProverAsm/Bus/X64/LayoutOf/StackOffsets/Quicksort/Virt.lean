@@ -186,11 +186,15 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
     (UsizesAt.split (UsizesAt.split hv).1).2, ?_, fun x hx => hlt x (hcur x hx), ?_,
     fun i hi => hk _ (hms i hi), by show cur.length ≤ (reg m0 .rcx).toNat; omega, h48,
     by show (0 : BitVec 64).toNat % 2 ^ 32 ≤ 0; rfl, stackArg_of hpre hkeep, clos_of hpre hkeep,
-    .inl rfl, hreg, hgot', hdf⟩
+    .inl rfl, hreg, hgot', hdf, ?_⟩
   · show (BitVec.ofNat 64 cur.length).toNat = cur.length
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   · have := (hperm.nodup_iff.mpr hnd)
     exact (List.nodup_append.mp (List.nodup_append.mp this).1).2.1
+  · show (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)).toNat + 8 * cur.length < 2 ^ 64
+    have := v_end hpre
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
 
 /-- The return address's bytes at a cut: as at the entry. -/
 theorem ret_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}

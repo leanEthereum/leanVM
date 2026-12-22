@@ -79,7 +79,14 @@ theorem pre_parts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
       Regions σ m0 S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
         (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) ∧
       GotOwn σ S ((reg m0 .rdi, 8 * xs.length) :: (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) ::
-        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) sortGot m0 ∧ m0.df = false := hpre
+        (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) sortGot m0 ∧ m0.df = false :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, _⟩ := hpre
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+
+/-- `v`'s end, below `2^64`. -/
+theorem v_end (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
+    (reg m0 .rdi).toNat + 8 * xs.length < 2 ^ 64 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
