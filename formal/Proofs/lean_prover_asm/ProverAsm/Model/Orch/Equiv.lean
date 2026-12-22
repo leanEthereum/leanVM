@@ -11,7 +11,7 @@ transcript (`proveScript`) from a witness `w` is `honestScript` of the specifica
 
 The contracts say what each callee computes, against the honest script's phase it stands for:
 
-* the witness build: the memory's log-size, the rows and the placements of `W.layout`, the stack's
+* the witness build: the memory's log-size, the rows and the placements of `W.layout` but the `q_keccak` slots' (`PlacementsAgree`), the stack's
   `2^stackLog` words;
 * `pcs::commit`'s callees: the committed matrix is `stackWordFast` of `W.stack`, and the
   out-of-domain sample `oodFast`;
@@ -73,7 +73,7 @@ structure Contracts (logBytecode : Nat) (program : T.Program) (w : Witness T)
     (W : LeanVM.Prover.Witness) (ρ : Nat) (busOf : BusResult → BusProof) : Prop where
   logMem : w.logMem = W.layout.logMemory
   rows : w.layout.rows = W.rows
-  placements : w.layout.placements = W.layout.placements
+  placements : PlacementsAgree w.layout W.layout
   mu : w.layout.shape.mu = W.layout.stackLog
   whirCommit : C.whirCommit w.q W.layout.stackLog ρ = stackWordFast W.layout.stackLog ρ W.stack
   oodSample : C.oodSample w.q W.layout.stackLog =
@@ -178,7 +178,7 @@ private theorem claimOk_public (layout : LeanVM.Protocol.Verifier.Layout) (hL : 
   · exact hok memory2 (by decide) hL.mem2
 
 private theorem forall₂_slotClaims (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
-    (μ : Nat) (hl : l.placements = layout.placements) (cs : List LeanVM.Protocol.Verifier.ColumnClaim)
+    (μ : Nat) (hl : PlacementsAgree l layout) (cs : List LeanVM.Protocol.Verifier.ColumnClaim)
     (hcs : ∀ c ∈ cs, ClaimOk layout c.column c.point) {tl : List StackClaim} {tl' : List ClaimDesc}
     (htl : List.Forall₂ (StackRel layout μ) tl tl') :
     List.Forall₂ (StackRel layout μ) (slotClaims l (cs.map ColumnClaim.ofSpec) ++ tl)
@@ -188,6 +188,70 @@ private theorem forall₂_slotClaims (l : Layout T) (layout : LeanVM.Protocol.Ve
   | cons c cs ih =>
     exact .cons (stackRel_slotClaim l layout μ hl c (hcs c (.head _)))
       (ih fun c hc ↦ hcs c (.tail _ hc))
+
+/-- **The stacked opening**: once the Keccak reduction has opened at `k`, `pcs::open` at the
+orchestration's claims (`finish_claims`) is ring switching then the WHIR opening at the honest
+script's claim descriptions. -/
+theorem tail_eq {w : Witness T}
+    {W : LeanVM.Prover.Witness} {ρ : Nat} {publicInput : Digest256} {busOf : BusResult → BusProof}
+    (hpl : PlacementsAgree w.layout W.layout) (hL : LayoutFacts W.layout)
+    (hbc : ∀ b, (busOf b).claims = b.claims.map ColumnClaim.ofSpec)
+    (hopen : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
+      ∀ point slices, C.openBatch W.layout.stackLog ρ w.q points
+          ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
+        (ringFast point slices).bind fun r ↦
+          openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs))
+    (ood : List E × E) (hood : ood.1.length = W.layout.stackLog) (b : BusResult)
+    (hbus : ∀ c ∈ b.claims,
+      c.column < globalColumnCount ∧ c.point.length = (W.layout.placement c.column).variableCount)
+    (ev : List (List E × List E)) (hshape : TableShape W.layout ev) (r : E)
+    (k : List E × List E) :
+    pcsOpen C ⟨W.layout.stackLog, ρ, ⟨0, ood.1, ood.2⟩⟩ w.q
+        (finishClaims w.layout (busOf b).claims (claimsOf ev) r (digestHalves publicInput))
+        ((openingOf k).intoPcsClaims (w.layout.window qkeccak).1) =
+      (ringFast k.1 k.2).bind fun r' ↦ openingFast W.layout.stackLog ρ W.stack
+        (r'.claim W.layout :: ((b.claims ++ tableColumnClaims ev ++
+          publicClaimsAt W.layout publicInput r).filter
+            (fun c ↦ decide (c.column ∉ keccakVirtualColumns))).map (ClaimDesc.column W.layout) ++
+          [.ood ood.1 ood.2]) := by
+  have hpub := claimOk_public W.layout hL publicInput r
+  have hbus' : ∀ c ∈ b.claims, decide (c.column ∉ keccakVirtualColumns) = true := by
+    intro c hc
+    have hlt := (hbus c hc).1
+    unfold globalColumnCount at hlt
+    simpa using not_virtual_of_lt (column := c.column) (by rw [keccakBase]; omega)
+  have hpub' : ∀ c ∈ publicClaimsAt W.layout publicInput r,
+      decide (c.column ∉ keccakVirtualColumns) = true := by
+    intro c hc
+    have hlt := (hpub c hc).1
+    unfold globalColumnCount at hlt
+    simpa using not_virtual_of_lt (column := c.column) (by rw [keccakBase]; omega)
+  have hfilter : (b.claims ++ tableColumnClaims ev ++ publicClaimsAt W.layout publicInput r).filter
+      (fun c ↦ decide (c.column ∉ keccakVirtualColumns)) =
+      b.claims ++ (tableColumnClaims ev).filter (fun c ↦ decide (c.column ∉ keccakVirtualColumns)) ++
+        publicClaimsAt W.layout publicInput r := by
+    rw [List.filter_append, List.filter_append, List.filter_eq_self.2 hbus',
+      List.filter_eq_self.2 hpub']
+  unfold pcsOpen Opening.intoPcsClaims openingOf finishClaims
+  rw [hbc, tableColumnClaimsOf_eq W.layout ev hshape,
+    bindPiClaim_eq w.layout W.layout hpl hL.mem, ← List.map_append,
+    ← List.map_append, window_eq w.layout W.layout hpl (keccakSlot_framework (by decide) : keccakSlot qkeccak = none), hfilter]
+  dsimp only
+  simp only [List.cons_append]
+  refine hopen _ _ ?_ k.1 k.2
+  refine forall₂_slotClaims w.layout W.layout _ hpl _ ?_
+    (.cons (.ood ood.1 ood.2 hood) .nil)
+  intro c hc
+  simp only [List.mem_append] at hc
+  rcases hc with (hc | hc) | hc
+  · obtain ⟨hlt, hlen⟩ := hbus c hc
+    exact ⟨hlen, fun s hs ↦ by
+      rw [keccakSlot_of_lt (by rw [keccakBase]; unfold globalColumnCount at hlt; omega)] at hs
+      cases hs⟩
+  · have hmem : ColumnClaim.ofSpec c ∈ tableColumnClaimsOf (claimsOf ev) := by
+      rw [tableColumnClaimsOf_eq W.layout ev hshape]; exact List.mem_map_of_mem hc
+    exact claimOk_table W.layout hL ev hshape _ hmem
+  · exact (hpub c hc).2
 
 /-! ## The composition -/
 
@@ -234,45 +298,8 @@ theorem proveScript_eq_honestScript {logBytecode : Nat} {program : T.Program} {w
   rw [h.keccak b hb xi ev hev zs, Script.map_bind]
   refine congrArg (Script.bind _) (funext fun k ↦ ?_)
   -- the stacked opening
-  have hpub := claimOk_public W.layout hL publicInput r
-  have hbus := h.busShape b hb
-  have hbus' : ∀ c ∈ b.claims, decide (c.column ∉ keccakVirtualColumns) = true := by
-    intro c hc
-    have hlt := (hbus c hc).1
-    unfold globalColumnCount at hlt
-    simpa using not_virtual_of_lt (column := c.column) (by rw [keccakBase]; omega)
-  have hpub' : ∀ c ∈ publicClaimsAt W.layout publicInput r,
-      decide (c.column ∉ keccakVirtualColumns) = true := by
-    intro c hc
-    have hlt := (hpub c hc).1
-    unfold globalColumnCount at hlt
-    simpa using not_virtual_of_lt (column := c.column) (by rw [keccakBase]; omega)
-  have hfilter : (b.claims ++ tableColumnClaims ev ++ publicClaimsAt W.layout publicInput r).filter
-      (fun c ↦ decide (c.column ∉ keccakVirtualColumns)) =
-      b.claims ++ (tableColumnClaims ev).filter (fun c ↦ decide (c.column ∉ keccakVirtualColumns)) ++
-        publicClaimsAt W.layout publicInput r := by
-    rw [List.filter_append, List.filter_append, List.filter_eq_self.2 hbus',
-      List.filter_eq_self.2 hpub']
-  unfold pcsOpen Opening.intoPcsClaims openingOf finishClaims
-  rw [h.busClaims, tableColumnClaimsOf_eq W.layout ev hshape,
-    bindPiClaim_eq w.layout W.layout h.placements hL.mem, ← List.map_append,
-    ← List.map_append, window_eq w.layout W.layout h.placements, hfilter]
-  dsimp only
-  simp only [List.cons_append]
-  refine h.openBatch _ _ ?_ k.1 k.2
-  refine forall₂_slotClaims w.layout W.layout _ h.placements _ ?_
-    (.cons (.ood ood.1 ood.2 (returns_oodFast hood)) .nil)
-  intro c hc
-  simp only [List.mem_append] at hc
-  rcases hc with (hc | hc) | hc
-  · obtain ⟨hlt, hlen⟩ := hbus c hc
-    exact ⟨hlen, fun s hs ↦ by
-      rw [keccakSlot_of_lt (by rw [keccakBase]; unfold globalColumnCount at hlt; omega)] at hs
-      cases hs⟩
-  · have hmem : ColumnClaim.ofSpec c ∈ tableColumnClaimsOf (claimsOf ev) := by
-      rw [tableColumnClaimsOf_eq W.layout ev hshape]; exact List.mem_map_of_mem hc
-    exact claimOk_table W.layout hL ev hshape _ hmem
-  · exact (hpub c hc).2
+  exact tail_eq C h.placements hL h.busClaims h.openBatch ood (returns_oodFast hood) b
+    (h.busShape b hb) ev hshape r k
 
 end
 

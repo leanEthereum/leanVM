@@ -117,15 +117,34 @@ theorem interpK_eq (x y : K) (r : E) : interpK x y r = multilinearEval [ofK x, o
   simp only [interpK, multilinearEval, List.foldl, foldPairs, List.headD, hadd]
   ring
 
+/-- **The Rust's layout places every column the specification's does, but a `q_keccak` slot's**:
+`layout_of` leaves a column on a slot of `q_keccak` unplaced, since its words are `q_keccak`'s;
+`slot_claims` and `bind_pi_claim` read the placements of the other columns alone. -/
+def PlacementsAgree (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout) : Prop :=
+  ∀ c, keccakSlot c = none → l.placements.getD c none = layout.placements.getD c none
+
+theorem window_eq (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
+    (hl : PlacementsAgree l layout) {col : Nat} (hc : keccakSlot col = none) :
+    l.window col = ((layout.placement col).index, (layout.placement col).variableCount) := by
+  simp only [Layout.window, hl col hc, LeanVM.Protocol.Verifier.Layout.placement]
+
+/-- The framework's columns (the memory, the final counters and `q_keccak`) are on no slot. -/
+theorem keccakSlot_framework {column : Nat} (h : column < globalColumnCount) :
+    keccakSlot column = none :=
+  keccakSlot_of_lt (by
+    rw [show globalColumnBases.getD opKeccak 0 = 73 from rfl]
+    unfold globalColumnCount at h
+    omega)
+
 /-- **`bind_pi_claim` makes `publicInputPhase`'s claims**, on a memory of at least one
 variable. -/
 theorem bindPiClaim_eq (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
-    (hl : l.placements = layout.placements) (hvar : 1 ≤ (layout.placement memory0).variableCount)
+    (hl : PlacementsAgree l layout) (hvar : 1 ≤ (layout.placement memory0).variableCount)
     (publicInput : Digest256) (r : E) :
     bindPiClaim r (digestHalves publicInput) l =
       (publicClaimsAt layout publicInput r).map ColumnClaim.ofSpec := by
   have hw : (l.window memory0).2 = (layout.placement memory0).variableCount := by
-    simp only [Layout.window, hl, LeanVM.Protocol.Verifier.Layout.placement]
+    rw [window_eq l layout hl (keccakSlot_framework (by decide))]
   obtain ⟨n, hn⟩ : ∃ n, (layout.placement memory0).variableCount = n + 1 :=
     ⟨_, (Nat.succ_pred_eq_of_pos hvar).symm⟩
   have hw' : (l.window memory0).2 = n + 1 := by rw [hw, hn]
@@ -274,22 +293,18 @@ def ClaimOk (layout : LeanVM.Protocol.Verifier.Layout) (col : Nat) (point : List
     ∀ s, keccakSlot col = some s →
       (layout.placement col).index = (layout.placement qkeccak).index + s * 2 ^ point.length
 
-theorem window_eq (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
-    (hl : l.placements = layout.placements) (col : Nat) :
-    l.window col = ((layout.placement col).index, (layout.placement col).variableCount) := by
-  simp only [Layout.window, hl, LeanVM.Protocol.Verifier.Layout.placement]
-
 /-- **`slot_claims` puts a claim where `ClaimDesc.column` does.** -/
 theorem stackRel_slotClaim (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout) (μ : Nat)
-    (hl : l.placements = layout.placements) (c : LeanVM.Protocol.Verifier.ColumnClaim)
+    (hl : PlacementsAgree l layout) (c : LeanVM.Protocol.Verifier.ColumnClaim)
     (h : ClaimOk layout c.column c.point) :
     StackRel layout μ (slotClaim l (ColumnClaim.ofSpec c)) (.column layout c) := by
   obtain ⟨hlen, hslot⟩ := h
   unfold slotClaim
-  simp only [ColumnClaim.ofSpec, window_eq l layout hl]
+  simp only [ColumnClaim.ofSpec]
   cases hs : keccakSlot c.column with
   | some s =>
-    rw [(keccakColumn_slot_iff c.column s).2 hs]
+    rw [(keccakColumn_slot_iff c.column s).2 hs,
+      window_eq l layout hl (keccakSlot_framework (by decide) : keccakSlot qkeccak = none)]
     simp only [Nat.shiftLeft_eq]
     rw [← hslot s hs]
     exact .column c hlen
@@ -298,7 +313,8 @@ theorem stackRel_slotClaim (l : Layout T) (layout : LeanVM.Protocol.Verifier.Lay
       rw [keccakColumn_slot_iff, hs] at h; cases h
     split
     · rename_i s h; exact absurd h (this s)
-    · exact .column c hlen
+    · rw [window_eq l layout hl hs]
+      exact .column c hlen
 
 end
 
