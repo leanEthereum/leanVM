@@ -671,8 +671,12 @@ PCS_ELEMS_CAP = PCS_MAX_VARIABLES + 2               # ood, the point, the value
 PCS_PAIRS_CAP = PCS_ELEMS_CAP // 2                  # element pairs, a loop iteration each
 PCS_CELLS_CAP = 2 + 3 * PCS_PAIRS_CAP               # a claim's cells the loop writes, three a pair
 PCS_STMT_CELLS = 5 * PCS_MAX_CLAIMS // 2            # the whole cells of a statement's claim hashes
-# The cells a claim's hashes are laid out in: the tag, the claim, one more cell and SHAKE256's last block's end.
-PCS_MSG_CELLS = (17 * ((90 + 24 * PCS_MAX_VARIABLES) // 136 + 1) - 1) // 2 + 5
+# The cells of a claim's hashed message: the tag's two, those the element pairs write and the claim's last one.
+PCS_MSG_CELLS = PCS_CELLS_CAP + 3
+# The most block pairs of a claim's hashes and of a statement's, the state records of their chain, and the tails.
+PCS_MAX_BLOCK_PAIRS = (122 + 24 * PCS_MAX_VARIABLES) // 272
+PCS_CHAIN_CELLS = KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
+PCS_TAILS = 18
 
 # =================================== field packing ==================================
 # A word is a cell, so a value a transcript absorbs whole needs no check of its own.
@@ -2181,40 +2185,105 @@ def sponge_blocks(msg, blocks: Const, last: Const):
     return st
 
 
+# A claim's hash and a statement's hash absorb their whole blocks in a run-time chain, a pair of blocks a loop frame
+# (`pcs_absorb`), and then what is left in a tail: one whole block if their count is odd, then the last block. The
+# tail is specialized on `sel` = j + 9 odd, `odd` the parity of the count of whole blocks and j the last cell of the
+# message within the last block. Cells are read up to cell j only, and the padding is data the guest writes.
+
+
+def pcs_absorb_pair(blk, st):
+    # Two blocks, the 17 cells of blk, absorbed from the state at st into the next record.
+    nxt = st * GEN ** KECCAK_STATE
+    keccak_cells(blk[0:17], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
+    return
+
+
+def pcs_absorb(msg, pairs_g):
+    # The state after log(pairs_g) pairs of blocks of the message cells msg, from the zero state, and the cells after
+    # them.
+    assert log(pairs_g) < PCS_MAX_BLOCK_PAIRS + 1
+    chain = HeapBuf(PCS_CHAIN_CELLS)
+    zero_state(chain)
+    for xq in mul_range(1, pairs_g):
+        pcs_absorb_pair(msg * xq ** 17, chain * xq ** KECCAK_STATE)
+    return chain * pairs_g ** KECCAK_STATE, msg * pairs_g ** 17
+
+
 @inline
-def keccak_last(st, msg, blocks: Const, cells: Const, length: Const, counter: Const):
-    # The Keccak-256 digest of a message of `length` bytes and one more, the byte `counter`: the message's `blocks`
-    # whole blocks are in the state st (`sponge_blocks`, written in the layout of the next block), none when blocks
-    # is 0, and the last block is its remaining cells of msg, the first `cells` of which hold the message, then the
-    # counter and the padding, which fit it.
-    at = const(17 * blocks // 2)
-    close = const(136 * (blocks + 1) - 1)
-    blk = StackBuf(9)
-    for j in unroll(0, 9):
-        if const((at + j) // cells == 0):
-            if const(blocks == 0):
-                v = msg[at + j]
-            else:
-                v = st[j] + msg[at + j]
+def pcs_last_block(st, blk, j: Const, odd: Const, pad):
+    # The last block, of the state's rate cells st (a stack run when odd) and the message cells 0 to j of blk, with
+    # pad added to cell j and the padding's last byte, 0x80 at byte 135 of the block, to cell 8.
+    out = StackBuf(9)
+    for i in unroll(0, 9):
+        if const(odd == 0):
+            v = st[GEN ** i]
         else:
-            if const(blocks == 0):
-                v = 0
-            else:
-                v = st[j]
-        if const(counter != 0):
-            if const(at + j == length // 16):
-                v = v + const(counter * 2 ** (8 * (length % 16)))
-        if const(at + j == (length + 1) // 16):
-            v = v + const(2 ** (8 * ((length + 1) % 16)))
-        if const(at + j == close // 16):
-            v = v + const(2 ** (8 * (close % 16) + 7))
-        blk[j] = v
-    digest = StackBuf(2)
-    if const(blocks == 0):
-        keccak_row([blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8]], digest, two=1)
+            v = st[i]
+        if const(i // (j + 1) == 0):
+            v = v + blk[GEN ** i]
+        if const(i == j):
+            v = v + pad
+        if const(i == 8):
+            v = v + const(2 ** (63 + 64 * odd))
+        out[i] = v
+    return out
+
+
+def pcs_keccak_tail(st, blk, pad0, pad1, sel: Const):
+    # The digests of the two Keccak-256 hashes whose whole block pairs are absorbed in the state at st, with blk the
+    # message cells after them: the first's two cells and the second's first. pad0 and pad1 are what each adds to the
+    # message's last cell: the counter byte and 0x01.
+    j = const(sel % 9)
+    odd = const(sel // 9)
+    d0 = StackBuf(2)
+    d1 = StackBuf(2)
+    if const(odd == 0):
+        x0 = pcs_last_block(st, blk, j, 0, pad0)
+        x1 = pcs_last_block(st, blk, j, 0, pad1)
+        keccak_row([x0[0], x0[1], x0[2], x0[3], x0[4], x0[5], x0[6], x0[7], x0[8]], d0, cap=st[9:13], two=1)
+        keccak_row([x1[0], x1[1], x1[2], x1[3], x1[4], x1[5], x1[6], x1[7], x1[8]], d1, cap=st[9:13], two=1)
     else:
-        keccak_row([blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8]], digest, cap=st[9:13], odd=blocks % 2, two=1)
-    return digest
+        prev = StackBuf(KECCAK_STATE)
+        keccak_row([st[GEN ** 0] + blk[GEN ** 0], st[GEN] + blk[GEN], st[GEN ** 2] + blk[GEN ** 2], st[GEN ** 3] + blk[GEN ** 3], st[GEN ** 4] + blk[GEN ** 4], st[GEN ** 5] + blk[GEN ** 5], st[GEN ** 6] + blk[GEN ** 6], st[GEN ** 7] + blk[GEN ** 7], st[GEN ** 8] + blk[GEN ** 8]], prev, cap=st[9:13], out_odd=1, state=1)
+        x0 = pcs_last_block(prev, blk * GEN ** 8, j, 1, pad0)
+        x1 = pcs_last_block(prev, blk * GEN ** 8, j, 1, pad1)
+        keccak_row([x0[0], x0[1], x0[2], x0[3], x0[4], x0[5], x0[6], x0[7], x0[8]], d0, cap=prev[9:13], odd=1, two=1)
+        keccak_row([x1[0], x1[1], x1[2], x1[3], x1[4], x1[5], x1[6], x1[7], x1[8]], d1, cap=prev[9:13], odd=1, two=1)
+    return d0[0], d0[1], d1[0]
+
+
+def pcs_shake_tail(st, blk, pad, sel: Const):
+    # The first three state cells of SHAKE256 of the message whose whole block pairs are absorbed in the state at st,
+    # with blk the message cells after them and pad the padding's first byte, added to the message's last cell.
+    j = const(sel % 9)
+    odd = const(sel // 9)
+    out = StackBuf(KECCAK_STATE)
+    if const(odd == 0):
+        x = pcs_last_block(st, blk, j, 0, pad)
+        keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], out, cap=st[9:13], state=1)
+    else:
+        prev = StackBuf(KECCAK_STATE)
+        keccak_row([st[GEN ** 0] + blk[GEN ** 0], st[GEN] + blk[GEN], st[GEN ** 2] + blk[GEN ** 2], st[GEN ** 3] + blk[GEN ** 3], st[GEN ** 4] + blk[GEN ** 4], st[GEN ** 5] + blk[GEN ** 5], st[GEN ** 6] + blk[GEN ** 6], st[GEN ** 7] + blk[GEN ** 7], st[GEN ** 8] + blk[GEN ** 8]], prev, cap=st[9:13], out_odd=1, state=1)
+        x = pcs_last_block(prev, blk * GEN ** 8, j, 1, pad)
+        keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], out, cap=prev[9:13], odd=1, state=1)
+    return out[0], out[1], out[2]
+
+
+def pcs_keccak(msg, pairs_g, sel, pad0, pad1):
+    # The two Keccak-256 hashes (`pcs_keccak_tail`) of the message cells msg, whose whole blocks are 2 log(pairs_g)
+    # and the parity in sel.
+    st, blk = pcs_absorb(msg, pairs_g)
+    assert log(sel) < PCS_TAILS
+    d0, d1, d2 = match(log(sel), range(0, PCS_TAILS), lambda s: pcs_keccak_tail(st, blk, pad0, pad1, s))
+    return d0, d1, d2
+
+
+def pcs_shake(msg, pairs_g, sel, pad):
+    # SHAKE256 (`pcs_shake_tail`) of the message cells msg, as `pcs_keccak`.
+    st, blk = pcs_absorb(msg, pairs_g)
+    assert log(sel) < PCS_TAILS
+    s0, s1, s2 = match(log(sel), range(0, PCS_TAILS), lambda s: pcs_shake_tail(st, blk, pad, s))
+    return s0, s1, s2
 
 
 def pcs_lane(tabs, x):
@@ -2290,60 +2359,31 @@ def pcs_pair(tabs, el, cells, carry):
     return
 
 
-def pcs_claim_hashes(cells, carry, tabs, el, n: Const):
-    # The three hashes of a claim of n variables, from the claim's cells the pairs wrote and the last carry: the
-    # SHAKE256-320 state's first three cells, the Keccak-256 digest with counter byte 0, and the first cell of the one
-    # with counter byte 1. For odd n it takes the value too, the last element.
-    last = const((11 + 3 * n) // 2)                  # the claim's last cell
-    blocks = const((90 + 24 * n) // 136 + 1)         # SHAKE256's blocks
-    close_cell = const((17 * blocks - 1) // 2)       # the cell of the last block's last byte
-    # The byte after the claim, byte 2 of its last lane, and SHAKE's last byte.
-    pad = const(31 * 2 ** (16 + 64 * (1 - n % 2)))
-    close = const(2 ** (63 + 64 * ((17 * blocks - 1) % 2)))
-    # The claim tag, the claim's cells, a spare cell, then SHAKE's cells from `last` on.
-    msg = StackBuf(PCS_MSG_CELLS)
-    msg[0] = PCS_CLAIM_TAG_0
-    msg[1] = PCS_CLAIM_TAG_1
-    if const(n % 2 == 0):
-        for i in unroll(0, last):
-            msg[2 + i] = cells[GEN ** i]
-        msg[2 + last] = carry[GEN ** 0]
-    else:
-        for i in unroll(0, last - 2):
-            msg[2 + i] = cells[GEN ** i]
-        x = hint_witness("pcs_elem")
-        el[GEN ** (n + 1)] = x
-        p, q, r, s = pcs_element(tabs, x)
-        msg[last] = carry[GEN ** 0] + Y_TOWER * p
-        msg[last + 1] = q + Y_TOWER * r
-        msg[last + 2] = s
-    if const(close_cell == last):
-        msg[last + 4] = msg[last + 2] + pad + close
-    else:
-        msg[last + 4] = msg[last + 2] + pad
-        for j in unroll(1, close_cell - last):
-            msg[last + 4 + j] = 0
-        msg[close_cell + 4] = close
-    # The claim hash's two Keccak-256 hashes, of the tag, the claim and a counter byte, share their whole blocks.
-    whole = const((122 + 24 * n) // 136)
-    shared = sponge_blocks(msg, whole, whole % 2)
-    d0 = keccak_last(shared, msg, whole, last + 3, 122 + 24 * n, 0)
-    d1 = keccak_last(shared, msg, whole, last + 3, 122 + 24 * n, 1)
-    # SHAKE256 is the sponge with its own padding, written as data: cell k of its input is msg[2 + k], and from `last`
-    # on msg[4 + k]. An odd count of blocks ends halfway into a cell, which `keccak_cells` cannot stop at: its last
-    # block is a row of its own, on the state of the blocks before.
-    st = StackBuf(KECCAK_STATE)
-    if const(blocks % 2 == 0):
-        keccak_cells([msg[2 + k + 2 * (k // last)] for k in unroll(0, close_cell + 1)], st, final=0)
-    else:
-        first = const(17 * (blocks - 1) // 2)
-        prev = StackBuf(KECCAK_STATE)
-        keccak_cells(msg[2:2 + first], prev, final=0)
-        x_last = StackBuf(9)
-        for j in unroll(0, 9):
-            x_last[j] = msg[2 + first + j + 2 * ((first + j) // last)] + prev[j]
-        keccak_row([x_last[0], x_last[1], x_last[2], x_last[3], x_last[4], x_last[5], x_last[6], x_last[7], x_last[8]], st, cap=prev[9:13], state=1)
-    return st[0], st[1], st[2], d0[0], d0[1], d1[0]
+@inline
+def pcs_claim_shape(n: Const):
+    # What the hashes of a claim of n variables need: the elements' pairs, n's parity, g to the last claim cell, the
+    # block pairs and tail of the Keccak-256 hashes and of SHAKE256, and what each adds to the last claim cell. The
+    # claim is (11 + 3 n) // 2 + 1 cells, and the Keccak-256 input has the tag's two cells before them.
+    last = const((11 + 3 * n) // 2)
+    whole = const((122 + 24 * n) // 136)        # the whole blocks of the tag and the claim
+    shake = const((90 + 24 * n) // 136)         # those of the claim
+    # The byte after the claim is byte `off` of its last cell.
+    off = const(10 - 8 * (n % 2))
+    j = const(2 + last - 17 * whole // 2)
+    shake_j = const(last - 17 * shake // 2)
+    return GEN ** (n // 2 + 1), const(n % 2), GEN ** last, GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), GEN ** (shake // 2), GEN ** (shake_j + 9 * (shake % 2)), const(2 ** (8 * off + 8)), const(2 ** (8 * off) + 2 ** (8 * off + 8)), const(31 * 2 ** (8 * off))
+
+
+def pcs_odd_value(tabs, el_value, carry, at):
+    # For odd n, the value is the element after the pairs: hinted into el_value, it completes the claim's last three
+    # cells, at at[0], at[1] and at[2], from the carry the pairs left.
+    x = hint_witness("pcs_elem")
+    el_value[GEN ** 0] = x
+    p, q, r, s = pcs_element(tabs, x)
+    at[GEN ** 0] = carry[GEN ** 0] + Y_TOWER * p
+    at[GEN] = q + Y_TOWER * r
+    at[GEN ** 2] = s
+    return
 
 
 def pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b):
@@ -2363,7 +2403,11 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     # lanes, ood, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim
     # hash's five lanes; the point's n coordinates to `point` and the out-of-domain point's to `oodp`.
     el = HeapBuf(PCS_ELEMS_CAP)
-    cells = HeapBuf(PCS_CELLS_CAP)
+    # The claim tag, then the claim's cells, cell i its bytes 16 i to 16 i + 16.
+    msg = HeapBuf(PCS_MSG_CELLS)
+    msg[GEN ** 0] = PCS_CLAIM_TAG_0
+    msg[GEN] = PCS_CLAIM_TAG_1
+    cells = msg * GEN ** 2
     carry = HeapBuf(PCS_PAIRS_CAP + 1)
     assert log(nsel) < PCS_N_SIZES
     root = StackBuf(5)
@@ -2387,12 +2431,20 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     cells[GEN ** 0] = PCS_VERSION + n_value * GEN ** 8 + lo6[0] * GEN ** 16 + Y_TOWER * (hi2[0] + lo6[1] * GEN ** 16)
     cells[GEN] = hi2[1] + lo6[2] * GEN ** 16 + Y_TOWER * (hi2[2] + lo6[3] * GEN ** 16)
     carry[GEN ** 0] = hi2[3] + lo6[4] * GEN ** 16 + Y_TOWER * hi2[4]
-    pairs_g = match(log(nsel), range(0, PCS_N_SIZES), lambda i: GEN ** ((i + PCS_MIN_VARIABLES) // 2 + 1))
+    pairs_g, odd, end_g, kpairs_g, ksel, spairs_g, ssel, pad0, pad1, shake_pad = match(log(nsel), range(0, PCS_N_SIZES), lambda i: pcs_claim_shape(i + PCS_MIN_VARIABLES))
+    assert log(pairs_g) < PCS_PAIRS_CAP + 1
     for m in mul_range(1, pairs_g):
         m2 = m * m
         pcs_pair(tabs, el * m2, cells * m2 * m, carry * m)
+    # The claim's last three cells, at[2] the last one.
     last_carry = carry * pairs_g
-    s01, s23, s45, h01, h23, h45 = match(log(nsel), range(0, PCS_N_SIZES), lambda i: pcs_claim_hashes(cells, last_carry, tabs, el, i + PCS_MIN_VARIABLES))
+    at = msg * end_g
+    if odd == 1:
+        pcs_odd_value(tabs, el * ng * GEN, last_carry, at)
+    else:
+        at[GEN ** 2] = last_carry[GEN ** 0]
+    h01, h23, h45 = pcs_keccak(msg, kpairs_g, ksel, pad0, pad1)
+    s01, s23, s45 = pcs_shake(cells, spairs_g, ssel, shake_pad)
     out[GEN ** 5] = el[GEN ** 0]
     out[GEN ** 6] = el[ng * GEN]
     s4, s5 = split_limbs(s45)
@@ -2424,36 +2476,41 @@ def pcs_pack(lanes, cells, n_g):
     return
 
 
-def pcs_statement(hl, slot, k: Const):
-    # The statement of k claims, 1 <= k <= PCS_MAX_CLAIMS, from hl, the five lanes of each claim hash in order (K
-    # values): the two Keccak-256 hashes of the statement tag, the 40 k bytes and a counter byte, its five lanes
-    # written to slot[0..3] two a cell. Returns 0, for the caller to dispatch on k by `match`.
+@inline
+def pcs_statement_shape(k: Const):
+    # What the hashes of a statement of k claims need: g to its whole cells of hashes, k's parity, g to the last lane,
+    # the block pairs and tail of its two Keccak-256 hashes, and what each adds to the cell after the whole cells: the
+    # counter byte and 0x01, at byte 8 when the last lane is alone in that cell.
     half = const(5 * k // 2)
-    cells = HeapBuf(PCS_STMT_CELLS)
-    pcs_pack(hl, cells, GEN ** half)
-    # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd. The two hashes
-    # share their whole blocks.
-    msg = StackBuf(PCS_STMT_CELLS + 3)
-    msg[0] = PCS_STATEMENT_TAG_0
-    msg[1] = PCS_STATEMENT_TAG_1
-    for i in unroll(0, half):
-        msg[2 + i] = cells[GEN ** i]
-    if const(k % 2 == 1):
-        msg[half + 2] = hl[GEN ** (5 * k - 1)]
     whole = const((32 + 40 * k) // 136)
-    filled = const(half + 2 + k % 2)
-    if const(whole == 0):
-        d0 = keccak_last(msg, msg, 0, filled, 32 + 40 * k, 0)
-        d1 = keccak_last(msg, msg, 0, filled, 32 + 40 * k, 1)
+    off = const(8 * (k % 2))
+    j = const(2 + half - 17 * whole // 2)
+    return GEN ** half, const(k % 2), GEN ** (5 * k - 1), GEN ** (whole // 2), GEN ** (j + 9 * (whole % 2)), const(2 ** (8 * off + 8)), const(2 ** (8 * off) + 2 ** (8 * off + 8))
+
+
+def pcs_statement(hl, slot, last):
+    # The statement of k claims, last = g^(k - 1), from hl, the five lanes of each claim hash in order (K values): the
+    # two Keccak-256 hashes of the statement tag, the 40 k bytes and a counter byte, its five lanes written to
+    # slot[0..3] two a cell.
+    assert log(last) < PCS_MAX_CLAIMS
+    half_g, odd, lane_g, pairs_g, sel, pad0, pad1 = match(log(last), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement_shape(i + 1))
+    # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell.
+    msg = HeapBuf(PCS_STMT_CELLS + 3)
+    msg[GEN ** 0] = PCS_STATEMENT_TAG_0
+    msg[GEN] = PCS_STATEMENT_TAG_1
+    assert log(half_g) < PCS_STMT_CELLS + 1
+    pcs_pack(hl, msg * GEN ** 2, half_g)
+    tail = msg * half_g
+    if odd == 1:
+        tail[GEN ** 2] = hl[lane_g]
     else:
-        shared = sponge_blocks(msg, whole, whole % 2)
-        d0 = keccak_last(shared, msg, whole, filled, 32 + 40 * k, 0)
-        d1 = keccak_last(shared, msg, whole, filled, 32 + 40 * k, 1)
-    l4, l5 = split_limbs(d1[0])
-    slot[GEN ** 0] = d0[0]
-    slot[GEN] = d0[1]
+        tail[GEN ** 2] = 0
+    d01, d23, d45 = pcs_keccak(msg, pairs_g, sel, pad0, pad1)
+    l4, l5 = split_limbs(d45)
+    slot[GEN ** 0] = d01
+    slot[GEN] = d23
     slot[GEN ** 2] = l4
-    return 0
+    return
 
 
 # ============================== inner-proof verification ============================
@@ -6114,7 +6171,7 @@ def verify_lean_pcs_statement(slot, tabs):
     n_claims = count[0]
     for xc in mul_range(1, n_claims):
         pcs_claim_opening(hl * xc ** 5, tabs)
-    hashed = match(log(last), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement(hl, slot, i + 1))
+    pcs_statement(hl, slot, last)
     return n_claims
 
 # ================================ LeanDA ===============================

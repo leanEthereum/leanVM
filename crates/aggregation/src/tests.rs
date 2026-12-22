@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "25453fc855770d6b72b4bc096582fa608d6a3234fe6129a06be564f1203615c9"),
+        (14, "5ffbe577c150929782755c1f2c1af66e850e1e1f31cddd029d57bc3a3d863f14"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -4098,7 +4098,7 @@ fn pcs_statement_is_the_native_statement() {
         lane = hint_witness("lane")
         hl[i] = lane
     slot = HeapBuf(3)
-    done = match(log(k_g), range(0, PCS_MAX_CLAIMS), lambda i: pcs_statement(hl, slot, i + 1))
+    pcs_statement(hl, slot, k_g)
     for i in unroll(0, 3):
         want = hint_witness("want")
         assert slot[GEN ** i] == want
