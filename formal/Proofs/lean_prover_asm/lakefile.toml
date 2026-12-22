@@ -50,8 +50,12 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
-  "ProverX64V3ClmulShim",
   "ProverX64V3ClmulField",
+  "ProverX64V3ClmulTrace",
+  "ProverX64V3ClmulMle",
+  "ProverX64V3ClmulKeccakGkr",
+  "ProverAsmWitnessX64",
+  "ProverX64V3ClmulShim",
 ]
 
 [leanOptions]
@@ -239,7 +243,7 @@ name = "ProverAsmRuntimeSchemas"
 roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.Bus", "ProverAsm.Runtime.Sites.BusGkr", "ProverAsm.Runtime.Sites.BusTable",
-  "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
+  "ProverAsm.Runtime.Sites.Commit", "ProverAsm.Runtime.Sites.Commit.+", "ProverAsm.Runtime.Sites.Common", "ProverAsm.Runtime.Sites.Cpu",
   "ProverAsm.Runtime.Sites.KeccakGkr", "ProverAsm.Runtime.Sites.Owner", "ProverAsm.Runtime.Sites.Primitives",
   "ProverAsm.Runtime.Sites.StackOpen", "ProverAsm.Runtime.Sites.Whir", "ProverAsm.Runtime.Sites.WhirInduce",
   "ProverAsm.Runtime.Sites.Witness", "ProverAsm.Runtime.Sites.WitnessBuild"]
@@ -253,9 +257,10 @@ roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
-  "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
+  "ProverAsm.Runtime.Sites.BlocksLink", "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
+  "ProverAsm.Runtime.FixupsTable",
   "ProverAsm.Runtime.BlocksSite",
   "ProverX64V3Clmul.Runtime.+"]
 
@@ -463,6 +468,36 @@ globs = ["ProverAsm.Model.Shim.+"]
 name = "ProverX64V3ClmulPool"
 roots = []
 globs = ["ProverX64V3Clmul.Pool.+"]
+
+# The machine proofs of the `Rows::append` trampolines (`Drow`'s, which `Xrow` and `Jrow` share,
+# `Srow`'s and `Krow`'s) on the `x86v3clmul` prover pin, against the runtime's `JobSpec`
+# (`ProverAsm.Runtime.TraceAppendSite`).
+[[lean_lib]]
+name = "ProverX64V3ClmulTrace"
+roots = []
+globs = ["ProverX64V3Clmul.Trace.+"]
+
+# The machine proofs of `primitives::multilinear`'s `eq_eval` and `fill_eq_doubling` and of
+# `bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against their models (`ProverAsm.Mle`).
+[[lean_lib]]
+name = "ProverX64V3ClmulMle"
+roots = []
+globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
+
+# The machine proofs of the Keccak GKR's carry-less kernels' out-of-line functions
+# (`keccak_gkr::{skip_clmul, basis}`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulKeccakGkr"
+roots = []
+globs = ["ProverX64V3Clmul.KeccakGkr.+"]
+
+# The Keccak GKR witness's machine code (`x86v3clmul`): a bit-level normal form of the symbolic
+# executor's values for the witness's bit transposes, and the proofs of its `block` closures and
+# dispatch trampolines.
+[[lean_lib]]
+name = "ProverAsmWitnessX64"
+roots = []
+globs = ["ProverAsm.Witness.X64.+"]
 
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]

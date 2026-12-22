@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Frame
 public import Elf.X64.Sym.Walk
+public import Elf.X64.Sym.Affine
 
 /-!
 # Symbolic cuts: invariants as templates
@@ -360,19 +361,22 @@ end
 /-- `B`'s register `p.1`, rewritten, is the leaf's. -/
 def regOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState) (p : Reg64 × Sym) :
     Bool :=
-  match tsub σ ex A B p.2 with
-  | some e => S.reg p.1 == some e
-  | none => false
+  match tsub σ ex A B p.2, S.reg p.1 with
+  | some e, some e' => e' == e || affEq e' e
+  | _, _ => false
 
-/-- The lanes `a` and `b` are the same vector: equal lane by lane, zero past the list. -/
+/-- The lanes `a` and `b` are the same vector: equal lane by lane (up to `affEq`), zero past the list. -/
 def lanesEq (a b : List Sym) : Bool :=
-  (List.range (max a.length b.length)).all fun j => vlaneAt a j == vlaneAt b j
+  (List.range (max a.length b.length)).all fun j => vlaneAt a j == vlaneAt b j || affEq (vlaneAt a j) (vlaneAt b j)
 
-theorem vlaneAt_eq_of_lanesEq {a b : List Sym} (h : lanesEq a b = true) (j : Nat) :
-    vlaneAt a j = vlaneAt b j := by
+theorem vlaneAt_eval_of_lanesEq [Kraken.Labels] {env : Env} {a b : List Sym}
+    (h : lanesEq a b = true) (j : Nat) : (vlaneAt a j).eval env = (vlaneAt b j).eval env := by
   by_cases hj : j < max a.length b.length
   · have := List.all_eq_true.mp h j (List.mem_range.mpr hj)
-    exact beq_iff_eq.mp this
+    simp only [Bool.or_eq_true, beq_iff_eq] at this
+    rcases this with h | h
+    · rw [h]
+    · exact affEq_eval h
   · unfold vlaneAt
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
       List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
@@ -428,8 +432,12 @@ theorem regOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
     d1.regs.get64 p.1 = p.2.eval (B.env g' d' ret') := by
   unfold regOk at h
   split at h
-  · rename_i e he
-    rw [hm.regs p.1 e (beq_iff_eq.mp h), tsub_eval hv he]
+  · rename_i e e' he hs
+    rw [hm.regs p.1 e' hs, tsub_eval hv he]
+    simp only [Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with h | h
+    · rw [h]
+    · exact affEq_eval h
   · cases h
 
 theorem vregOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
@@ -439,7 +447,8 @@ theorem vregOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
   split at h
   · rename_i ls ls' hl hs
     intro j hj
-    rw [hm.vregs p.1 ls' hs j hj, tsubL_eval hv hl j, vlaneAt_eq_of_lanesEq h j]
+    rw [hm.vregs p.1 ls' hs j hj, tsubL_eval hv hl j]
+    exact (vlaneAt_eval_of_lanesEq h j).symm
   · cases h
 
 /-- A checked word's bytes at a leaf, and where they lie in `A`'s regions. -/

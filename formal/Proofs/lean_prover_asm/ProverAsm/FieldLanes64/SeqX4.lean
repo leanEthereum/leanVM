@@ -21,7 +21,7 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `lean_vm_core::gkr::vertical::message`, lines 145725 to 145763 of the pinned
+/-- `lean_vm_core::gkr::vertical::message`, lines 154630 to 154668 of the pinned
 `prover-x86v3clmul.s`: `F192x4::mul_sum` of `a` (coefficients at `320`, `64`, `128(%rsp)`) and `b`
 (at `32`, `0`, `96(%rsp)`), the `Sum4` registers stored at `800`, `352`, `384(%rsp)`. -/
 def mulSumProg : Program := ⸨prog|

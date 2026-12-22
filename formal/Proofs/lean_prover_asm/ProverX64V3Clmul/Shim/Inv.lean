@@ -175,7 +175,7 @@ theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : Ma
   obtain ⟨hlb, hfb, -⟩ := ht.2 b hb
   obtain ⟨hmb, hnwb, hne0⟩ := hn.2.1.2.2 b hlb
   obtain ⟨σ', h | ⟨-, ⟨-, hinv, hla, hso, hown, hgot⟩, hlive⟩⟩ := hpost
-  · exact absurd (hrdi ▸ h.1) hne0
+  · exact absurd (hrdi ▸ h.1) hne0.1
   rw [hrdi] at hso hown hlive
   refine ⟨σ', ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩, ht.1.erase b, fun b' hb' ↦ ?_⟩
   · rcases hown a ha with h | h | h

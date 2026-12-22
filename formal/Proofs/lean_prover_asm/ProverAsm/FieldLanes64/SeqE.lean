@@ -7,11 +7,11 @@ public import ProverAsm.FieldE.Equiv
 # An inlined `F192` product of the pinned assembly, on Kraken's semantics
 
 `mulProg`, the product `F192 * F192` (`x86_64::mul_unreduced`, then `x86_64::reduce`) inlined in
-`keccak_gkr::prover::prove_layer`, block `.LBB194_207`, run by Kraken's `Directives.interp` from
+`keccak_gkr::prover::prove_layer`, block `.LBB228_207`, run by Kraken's `Directives.interp` from
 any register state. The first factor is `[c0, c1]` in `xmm1` and `c2` in `rdx`; the second is held
 in the three operand registers of `x86_64::karatsuba`, `xmm8 = [b0, b1]`,
 `xmm9 = [b2, b0 ^ b1]`, `xmm10 = [b0 ^ b2, b1 ^ b2]`, loaded before the loop; `xmm7` holds
-`G_SPILL_256`'s first 16 bytes (`.LCPI194_3`). The product's limbs end in `xmm1` (`c0`, `c1`) and
+`G_SPILL_256`'s first 16 bytes (`.LCPI228_3`). The product's limbs end in `xmm1` (`c0`, `c1`) and
 `rdx` (`c2`): their `E` word is the product of the factors' (`mul_spec`).
 -/
 
@@ -22,7 +22,7 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `keccak_gkr::prover::prove_layer`, block `.LBB194_207`, lines 51004 to 51043 of the pinned
+/-- `keccak_gkr::prover::prove_layer`, block `.LBB228_207`, lines 59909 to 59948 of the pinned
 `prover-x86v3clmul.s`: `[xmm1, rdx] ← [xmm1, rdx] · b` in `F192`, `b` in `xmm8`, `xmm9`,
 `xmm10`. -/
 def mulProg : Program := ⸨prog|

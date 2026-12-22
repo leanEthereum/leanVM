@@ -9,7 +9,7 @@ public import ProverAsm.FieldLanes64.SeqEBase
 `reduce_halves256`) inlined in `lean_vm_core::gkr::vertical::folds`, run by Kraken's
 `Directives.interp` from any state: the six coefficient registers of the factors loaded from the
 stack, Karatsuba's six products for the even lanes (`vpclmulqdq $0x00`) and the odd ones (`$0x11`),
-each folded, `G_SPILL_256` loaded from `.LCPI366_1`, and the three reduced coefficient registers
+each folded, `G_SPILL_256` loaded from `.LCPI400_1`, and the three reduced coefficient registers
 stored back to the stack (`mul_spec`). Lane by lane they are `E`'s products
 (`FieldLanes.F192x4.get_mul`).
 -/
@@ -22,7 +22,7 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `lean_vm_core::gkr::vertical::folds`, lines 150408 to 150477 of the pinned
+/-- `lean_vm_core::gkr::vertical::folds`, lines 159313 to 159382 of the pinned
 `prover-x86v3clmul.s`: `F192x4::mul` of `a` (coefficients at `2144`, `2176`, `2208(%rsp)`) and `b`
 (at `2336`, `2368`, `2400(%rsp)`), the product's registers stored at `64`, `32`, `128(%rsp)`. -/
 def mulProg : Program := ⸨prog|
@@ -65,7 +65,7 @@ def mulProg : Program := ⸨prog|
   vpunpcklqdq %ymm14, %ymm11, %ymm10
   vpunpckhqdq %ymm14, %ymm11, %ymm11
   vpsrlq $60, %ymm11, %ymm12
-  vmovdqa .LCPI366_1(%rip), %ymm13
+  vmovdqa .LCPI400_1(%rip), %ymm13
   vpshufb %ymm12, %ymm13, %ymm12
   vpxor %ymm12, %ymm10, %ymm10
   vpaddq %ymm11, %ymm11, %ymm12
@@ -175,8 +175,8 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
     (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2336) 32 = some (b 0).toInt)
     (hb1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2368) 32 = some (b 1).toInt)
     (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2400) 32 = some (b 2).toInt)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI366_1").toBitVec 32 = some (gSpillTable .W256).toInt)
-    (htal : isAligned 32 (Kraken.label! ".LCPI366_1").toBitVec = true)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI400_1").toBitVec 32 = some (gSpillTable .W256).toInt)
+    (htal : isAligned 32 (Kraken.label! ".LCPI400_1").toBitVec = true)
     (hmem : s.dmem =⋆ Owned 32 (s.regs.rsp.toBitVec + 64) ⋆
       (Owned 32 (s.regs.rsp.toBitVec + 32) ⋆ (Owned 32 (s.regs.rsp.toBitVec + 128) ⋆ R)))
     (hpost : ∀ (z : RegZmms) (v : Fin 3 → BitVec 256), v = (F192x4.mul ⟨a⟩ ⟨b⟩).regs →
