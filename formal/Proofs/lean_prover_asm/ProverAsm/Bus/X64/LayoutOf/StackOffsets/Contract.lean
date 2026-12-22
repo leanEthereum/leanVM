@@ -1,0 +1,138 @@
+module
+
+public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import ProverAsm.Model.Layout.Stack
+public import Bridge.ProverAsm.Statement.Whir.Layout
+
+/-!
+# `verifier::multilinear::stack_offsets` and its sort, by contract
+
+`stack_offsets(sizes) -> (Vec<u64>, usize)` (`crates/verifier/src/multilinear.rs`), which `layout_of`
+calls on the stacked blocks' log-sizes, as the pinned `x86v3clmul` tier compiles it: RDI the
+result's 32 bytes (the `Vec`'s capacity, pointer and length at `0`, `8`, `16`, the log-size at `24`),
+RSI and RDX the slice `sizes`. It fills a `malloc`'d buffer with `0..n`, sorts it with
+`order.sort_by_key(|&i| (Reverse(sizes[i]), i))`, places each block after the ones before it in a
+`calloc`'d `Vec`, `free`s the buffer and takes the total's `log2_ceil` with `bsr`.
+
+The sort is `slice::sort_by_key`'s, two functions of `core::slice::sort` monomorphized for the closure:
+`insertion_sort_shift_left` below `21` elements and `driftsort_main` from `21` on. Their contracts
+(`InsertionSpec`, `DriftsortSpec`) are the sort's: the slice ends a permutation of itself, sorted by
+the closure's key (`KeyLe`, the order `stackOffsetsRs`'s `mergeSort` takes). The two receive the
+closure differently: `insertion_sort_shift_left` a pointer to the captured slice `sizes` (its pointer
+and length, `SizesRefAt`), `driftsort_main` a pointer to that pointer.
+
+`StackOffsetsSpec` is `stack_offsets`'s contract, on the model `stackOffsetsRs`. The sizes are below
+`64` and their powers of two sum below `2^64`: the code computes `1 << size` and the running total in
+64 bits, and reads a size's low byte for the shift.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Whir ProverAsm.Model.Layout
+
+/-! ## Labels -/
+
+/-- `verifier::multilinear::stack_offsets`. -/
+def stackOffsetsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier11multilinear13stack_offsets"
+
+/-- `core::slice::sort::shared::smallsort::insertion_sort_shift_left` for `stack_offsets`' sort. -/
+def insertionLabel : Label :=
+  "_RINvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort25insertion_sort_shift_leftjNCINvMNtCsgFX3jaOk65H_5alloc5sliceSj11sort_by_keyTINtNtBa_3cmp7ReversejEjENCNvNtCs2L9M1WNSt1a_8verifier11multilinear13stack_offsets0E0EB2F_"
+
+/-- `core::slice::sort::stable::driftsort_main` for `stack_offsets`' sort. -/
+def driftsortLabel : Label :=
+  "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort6stable14driftsort_mainjNCINvMNtCsgFX3jaOk65H_5alloc5sliceSj11sort_by_keyTINtNtB8_3cmp7ReversejEjENCNvNtCs2L9M1WNSt1a_8verifier11multilinear13stack_offsets0E0INtNtB18_3vec3VecjEEB2i_"
+
+/-- The C functions `stack_offsets` calls through their GOT slots. -/
+def stackOffsetsGot : List Label := ["malloc", "calloc", "free"]
+
+/-- The C functions `driftsort_main` calls through their GOT slots (its buffer, above `512`
+elements). -/
+def driftsortGot : List Label := ["malloc", "free"]
+
+/-! ## The sort -/
+
+/-- The sort's order: index `i` before `j` when its block is larger, or as large and `i ≤ j`; the key
+`(Reverse(sizes[i]), i)`. -/
+def KeyLe (sizes : List Nat) (i j : Nat) : Prop :=
+  sizes.getD j 0 < sizes.getD i 0 ∨ sizes.getD i 0 = sizes.getD j 0 ∧ i ≤ j
+
+/-- The captured slice `sizes` at `e`: its pointer and its length. -/
+def SizesRefAt (d : DataMem) (e sp : BitVec 64) (sizes : List Nat) : Prop :=
+  UsizeAt d e sp.toNat ∧ UsizeAt d (off e 8) sizes.length ∧ UsizesAt d sp sizes
+
+/-- The sort's entry state, with the runtime at `σ` and `S` bytes of stack: the slice of `xs` at RDI,
+its length in RSI, each an index of `sizes`; the slice `sizes` at `sp`, read through the closure at
+`e` (`Env d e` says how); the slice, `sizes` and the closure's `ne` bytes apart, off the stack, none
+the runtime's; the GOT slots of `got`; the direction flag clear. -/
+def SortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (Env : DataMem → BitVec 64 → Prop)
+    (ne : Nat) (got : List Label) (sizes xs : List Nat) (sp : BitVec 64) (m : MachineData) : Prop :=
+  let v := reg m .rdi; let e := reg m .rdx
+  RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
+    (∀ x ∈ xs, x < sizes.length) ∧ Env m.dmem e ∧ UsizesAt m.dmem sp sizes ∧
+    Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] ∧
+    GotOwn σ S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, ne)] got m ∧ m.df = false
+
+/-- The sort's return: memory changes only in the slice (`RtPost`), which holds a permutation of `xs`
+sorted by `KeyLe sizes`; the live blocks as they were; the direction flag clear. -/
+def SortPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
+    Prop :=
+  let v := reg m .rdi
+  ∃ (σ' : RtState) (ys : List Nat), RtPost rt S σ σ' (InRange v (8 * xs.length)) m m' ∧
+    σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
+    m'.df = false
+
+/-- **`insertion_sort_shift_left`'s contract**: the closure at RDX is the captured `sizes` (16 bytes). -/
+def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs sp, SpecOrStop (Kraken.label! insertionLabel)
+    (SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 [] sizes xs sp)
+    (SortPost rt S σ sizes xs)
+
+/-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`
+(8 bytes; `c`'s 16 bytes apart from the rest, off the stack, none the runtime's). -/
+def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs sp (c : BitVec 64), SpecOrStop (Kraken.label! driftsortLabel)
+    (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8 driftsortGot
+      sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
+        (reg m .rdx, 8)])
+    (SortPost rt S σ sizes xs)
+
+/-! ## `stack_offsets` -/
+
+/-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
+bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
+summing below `2^64`; the two apart, off the stack, none the runtime's; the GOT slots of `malloc`,
+`calloc`, `free`; the direction flag clear. -/
+def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
+    (m : MachineData) : Prop :=
+  let a := reg m .rdi; let sp := reg m .rsi
+  RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
+    (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
+    (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
+    GotOwn σ S [(a, 32), (sp, 8 * sizes.length)] stackOffsetsGot m ∧ m.df = false
+
+/-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
+model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
+during the call and the one new live block (none for no sizes), then the model's log-size; the
+direction flag clear. -/
+def StackOffsetsPost (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
+    Prop :=
+  let a := reg m .rdi; let n := sizes.length
+  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧
+    VecUsizesAt m'.dmem a p (stackOffsetsRs sizes).1 ∧ UsizeAt m'.dmem a n ∧
+    UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
+    (n = 0 ∧ σ'.live = σ.live ∨
+      0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
+    m'.df = false
+
+/-- **`stack_offsets`' contract.** -/
+def StackOffsetsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes, SpecOrStop (Kraken.label! stackOffsetsLabel) (StackOffsetsPre rt S σ sizes)
+    (StackOffsetsPost rt S σ sizes)
+
+end ProverAsm.Bus.X64.LayoutOf.StackOffsets
+
+end
