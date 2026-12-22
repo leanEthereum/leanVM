@@ -196,13 +196,13 @@ theorem localRounds_eq (κ : E) : ∀ (k : ℕ) (tables : Array LocalEntry) (st 
   | k + 1, tables, st, acc, h => by
     simp only [localRounds, List.replicate_succ, sumcheckBy, Script.bind_assoc, wire,
       localRound_eq κ h]
-    refine Script.bind_congr fun _ ↦ ?_
+    refine Script.bind_congr fun _ _ ↦ ?_
     simp only [Script.sampleE, Script.bind]
     congr 1
     funext c
     rw [localRounds_eq κ k _ _ _ (localInv_fold h c), size_localFold,
       Function.iterate_succ_apply]
-    refine Script.bind_congr fun r ↦ ?_
+    refine Script.bind_congr fun r _ ↦ ?_
     simp
 
 end

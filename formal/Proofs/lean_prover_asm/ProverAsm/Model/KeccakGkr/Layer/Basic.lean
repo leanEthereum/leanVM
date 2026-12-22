@@ -1,6 +1,7 @@
 module
 
 public import Spec.Prover.KeccakLayer
+public import ProverAsm.Script.Basic
 public import Common.FieldLaws
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
@@ -8,13 +9,12 @@ public import Mathlib.Tactic.Ring
 public import Mathlib.Algebra.CharP.Two
 
 /-!
-# Loops, scripts and coefficient lists
+# Loops and coefficient lists
 
 The facts about the statement's prover vocabulary that the model's equivalence uses:
 
 * `ring2`: `ring` in characteristic two;
 * `sumRange_eq`: the loop is the sum;
-* `Script.bind_assoc`, `Script.bind_ret`: scripts are a monad;
 * `getD_addCoeffs`, `sumCoeffs_four`: coefficient lists add entrywise;
 * `getD_ofFn`: arrays built by `Array.ofFn`, read.
 -/
@@ -64,40 +64,6 @@ theorem getD_ofFn_lt {α : Type} {n : ℕ} (f : Fin n → α) {i : ℕ} (h : i <
 /-- An entry past the end of an array is the default. -/
 theorem getD_of_le {α : Type} (a : Array α) {i : ℕ} (h : a.size ≤ i) (d : α) : a.getD i d = d := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
-
-/-! ## Scripts -/
-
-namespace Script
-
-variable {α β γ : Type}
-
-theorem bind_assoc (x : Script α) (f : α → Script β) (g : β → Script γ) :
-    (x.bind f).bind g = x.bind fun a ↦ (f a).bind g := by
-  induction x with
-  | ret a => rfl
-  | send x k ih => simp only [Script.bind, ih]
-  | sample k ih => simp only [Script.bind, ih]
-  | grind k ih => simp only [Script.bind, ih]
-  | commit w k ih => simp only [Script.bind, ih]
-  | query k ih => simp only [Script.bind, ih]
-
-theorem bind_ret (x : Script α) : x.bind Script.ret = x := by
-  induction x with
-  | ret a => rfl
-  | send x k ih => simp only [Script.bind, ih]
-  | sample k ih => simp only [Script.bind, ih]
-  | grind k ih => simp only [Script.bind, ih]
-  | commit w k ih => simp only [Script.bind, ih]
-  | query k ih => simp only [Script.bind, ih]
-
-theorem ret_bind (a : α) (f : α → Script β) : (Script.ret a).bind f = f a := rfl
-
-/-- Two continuations that agree give the same script. -/
-theorem bind_congr {x : Script α} {f g : α → Script β} (h : ∀ a, f a = g a) :
-    x.bind f = x.bind g := by
-  rw [funext h]
-
-end Script
 
 /-! ## Coefficient lists -/
 

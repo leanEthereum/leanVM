@@ -13,7 +13,7 @@ from three statements about the stage's models, each a named structure until its
 
 * `LayerEnds` (the layer's model, `ProverAsmModelKeccakGkrLayer`): `prove_layer` on the witness
   rebuilt from `col` makes the moves of the statement's `layerProve`, whatever padding rows it
-  finds; its `proveLayer_eq` gives it from `BlocksHold` and `PackPhaseCorrect`;
+  finds; its `proveLayer_eq` gives it from `BlocksHold` (`layerEnds_of`);
 * `OpenEnds` (the opening's model, `ProverAsmModelKeccakGkrOpen`): `Witness::prove`, given a layer
   prover that makes `layerProve`'s moves, makes `keccakProve`'s (its `prove_eq`);
 * `OpenFollowsUpTo`: the stage's run follows `verifyKeccak` until it fails, ending in its opening
