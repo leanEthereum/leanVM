@@ -1237,4 +1237,93 @@ theorem leaf_usize {env : Env} {S : SState} {m : MachineData} (hm : Match env S 
 
 end
 
+/-! ## The first weighted slot's block -/
+
+public section
+
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+
+/-- **Writes into the last of the scans' blocks** keep the others before it. -/
+theorem ScanK.agree_pre (he : Entry c) {pre : List Region} {x : Region} (h : ScanK c (pre ++ [x]) g d)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ InRange x.1 x.2 p) : AgreeBl pre d.dmem d'.dmem := by
+  obtain ⟨⟨lines, σc, hr⟩, -, hdj⟩ := h.run
+  have hsub : (pre ++ [x]).Sublist (scanBl c g (pre ++ [x])) :=
+    (List.sublist_cons_self _ _).trans (List.sublist_append_right _ _)
+  have hd := (hdj.sublist hsub)
+  rw [List.pairwise_append] at hd
+  intro b hb i hi
+  have hbm : b ∈ scanBl c g (pre ++ [x]) := ex_scanBl b (List.mem_append_left _ hb)
+  have hxm : x ∈ scanBl c g (pre ++ [x]) := ex_scanBl x (List.mem_append_right _ (List.mem_singleton_self _))
+  refine hs _ fun hw ↦ ?_
+  rcases hW _ hw with hst | hin
+  · exact he.block_not_stack hr hbm (inRange_of_lt _ hi) hst
+  · exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (hd.2.2 b hb x (List.mem_singleton_self _))
+      (hr.blockNw hbm) (hr.blockNw hxm) hin (inRange_of_lt _ hi)
+
+theorem zero69 {env : Env} {j : Nat}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = false) :
+    env.vars j ≠ 0 := by
+  have h0 := h
+  rw [zero_cond (x := .var j) (a := (env.vars j).toNat)
+    (by show env.vars j = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (env.vars j).isLt] at h0
+  simp only [decide_eq_false_iff_not] at h0
+  exact fun h' ↦ h0 (by rw [h']; rfl)
+
+end
+
+public section
+
+variable [Host] {k : Nat} {c : Call}
+
+/-- **`malloc(32)`'s block not null** (`c317` to `c319`, `c489` to `c491`): the block, region `9`,
+a block of the run. -/
+theorem first_block (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAm c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8)]) (hAlab : A.labels = entryC.labels)
+    (hAal : A.aliases = [reAlias]) (hBrs : B.rs = rs0 ++ [(76, 8), (69, 32)])
+    (hBal : B.aliases = [reAlias]) (hBbd : B.bounds = [alignFact 0 16])
+    (hBro : B.ro = entryC.ro ++ [8]) (hBborn : B.born = [9])
+    {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hWm : writesWithin S limMu = true) (hok : edgeOkF 18 [] A B 9 S lim0 = true)
+    (hcv : (A.dirty ++ lim0).all (covered [] [] A B) = true)
+    (hne : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 69) (.var 69)) (.lit 0)).eval
+      (A.envAt k g st.data) = false) :
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAb c t) g' st' ∧ sOf g' = sOf g := by
+  have hP := hA.p
+  have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
+  let env := A.envAt k g st.data
+  have hb0 := region0 hA hA0
+  have hs := hm.sameOutside_within hA.wf hWm
+  have hk1 := hm.kept_ro hA.wf
+  have h69 : g 69 ≠ 0 := zero69 hne
+  obtain ⟨-, hrun⟩ := hP.res.resolve_left h69
+  have hgg : gOf [] env = g := funext fun _ ↦ rfl
+  have hmu := agree_muWalk he hb0 hs
+  have hdf : st'.data.df = false := hm.df.trans hP.sk.k.df
+  have hsk0 := hP.sk.write he hk1 hs (fun _ ↦ limMu_stack he hb0) hmu hdf
+  have hrun' := hrun.write he hk1 hs fun _ ↦ limMu_stack he hb0
+  have hsk : ScanK c (preBl g t ++ [(g 69, 32)]) g st'.data := { hsk0 with run := hrun' }
+  obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hrun'
+  have hbm : (g 69, 32) ∈ scanBl c g (preBl g t ++ [(g 69, 32)]) :=
+    ex_scanBl _ (List.mem_append_right _ (List.mem_singleton_self _))
+  obtain ⟨hmap, hnw, hown⟩ := hr.sub_owned hbm (o := 0) (n := 32) (by decide)
+  simp only [show (BitVec.ofNat 64 0 : BitVec 64) = 0 from rfl, add_zero] at hmap hnw hown
+  have h76 : g 76 = gotAddr "realloc" := g76_eq hA hArs hAal
+  have hfr : Fresh2 c.m0 st'.data (Out c) B g 8 :=
+    fresh_scan he le_rfl (hA.kept.trans hk1) (regions_pre_of hA hArs hAlab hBrs fun _ _ ↦ rfl)
+      (by rw [hBro]; exact fun r hr ↦ List.mem_append_left _ hr)
+      (by simp [Cut.regions, hBrs, rs0_eq]) (by rw [regions8 hBrs, h76])
+      (by rw [hBro]; simp) (by rw [hBborn]; decide) (regions9 hBrs) (by decide) hmap hnw
+      (.inl ⟨by rw [hBborn]; simp, hown⟩)
+  refine ⟨gOf [] env, edge_stepX (B := B) (σ := []) he hA hm hpc (writesWithin_of_edgeOkF hok) hok
+    hcv (by decide) (by rw [hBrs]; rfl) (by rw [hgg]; exact fun r hr ↦ hfr r (by omega))
+    (by rw [hgg]; exact reAlias_at hBrs h76 hBal fun _ h ↦ by cases h) hBbd
+    (fun q hq ↦ by cases hq) fun _ _ _ ↦ ?_, rfl⟩
+  rw [hgg]
+  exact ⟨hsk, hP.prior.keep fun _ hj ↦ (hP.sk.run.agree_stack he hs fun _ ↦ limMu_stack he hb0).of_sub
+      fun b hb ↦ ex_scanBl b (prior_mem ht hj b hb), hP.lt, hP.none, hP.w⟩
+
+end
+
 end ProverX64V3Clmul.KeccakGkr.Prove
