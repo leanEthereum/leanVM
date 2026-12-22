@@ -395,7 +395,7 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hok : FillOk y)
     (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, FillJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -407,7 +407,8 @@ theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
-  rintro st ⟨hpc, hsp, hpost⟩
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩

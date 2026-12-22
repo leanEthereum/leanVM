@@ -302,7 +302,7 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hinv : InvFrame Inv (appendW k chunkPtr pos len n))
     (hjob : JobSpec rt S T tbs off (appendJob k data vt n) cell Inv J (fun _ _ ↦ True) (appendEff k chunkPtr bytes pos len n)
       Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k data vt n) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -311,7 +311,8 @@ theorem append_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have ht := (rows_taskRegions hr bytes).ranges hc.disjoint n
   intro m hP
   refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
-  rintro st ⟨hpc, hsp, hpost, hsv⟩
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost, hsv⟩
   exact ⟨hpc, hsp, appendBytes_of_tasksRun hc hr hpost, hsv⟩
 
 /-- **The inline path**: with fewer than two tasks or threads, `for_each` runs the closure on all
@@ -445,7 +446,7 @@ theorem append_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hr : RowsApart k L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt S T tbs off (appendJob k L.data vt L.n) cell (AppendInv k L) (L.J k)
       (fun _ _ ↦ True) (appendEff k L.chunkPtr L.bytes L.pos L.len L.n) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (appendJob k L.data vt L.n) cell 0 w0 m ∧ AppendInv k L m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, L.J k p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧

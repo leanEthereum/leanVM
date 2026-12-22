@@ -33,6 +33,16 @@ theorem jmp_rax {j : Nat} (hk : dr3.IsInfixAt Host.prog j) (s : MachineData)
   rw [get_low, low_W64]
   exact h
 
+/-- A call site of a contract that may stop, as `Spec.apply`. -/
+theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
+    (hpc : s.pc = entry) (hP : P s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
+      rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
+  obtain ⟨m, pc⟩ := s
+  subst hpc
+  exact h m hP
+
 /-- The return and the claims of `drain` from `m`: the claims `cs` tile `[c, n)` among `T` workers,
 and memory is their effects up to `Same` but for the scratch stack, the counter and the runtime's
 memory outside the blocks handed out and kept, the runtime going to `σ'` and `lines'`. -/
@@ -91,7 +101,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     (hoff : ∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs dtpoff lines p)
     (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) :
     Eventually (step1 Host.exe)
-      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines m st)
+      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines m st ∨ AtStop st)
       ⟨m, Kraken.label! drainLabel⟩ := by
   obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
@@ -111,7 +121,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
     rcases h with ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
     · refine Eventually.mono ((ret0 hp (i := 55) rfl (by simp [dr4]) e_dr4 rfl rfl rfl (by decide)
         h1 hstk0 h3 h2).dfKept hdf) fun st' ⟨⟨g1, g2, g3, _, g5⟩, g6⟩ =>
-        ⟨g1, g2, ⟨[], h5, m.dmem, σ, lines, hrefl _, fun _ _ => by rw [g3],
+        Or.inl ⟨g1, g2, ⟨[], h5, m.dmem, σ, lines, hrefl _, fun _ _ => by rw [g3],
           by rw [g3]; exact hrt, by rw [g3]; exact htls,
           fun i hi _ hp => Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ => hb, fun _ h => .inl h⟩,
           h4.trans g5, g6.trans (hd.trans hdf0)⟩
@@ -125,10 +135,11 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
         · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
           exact ⟨by rw [hr]; exact a1, by rw [hr]; exact a2, by rw [hr, h2]; exact a3⟩
-      refine Eventually.mono (Spec.apply (hJob cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
+      refine Eventually.mono (SpecOrStop.apply (hJob cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
           ⟨hcp, by rw [h2]; exact hrt, by rw [h2]; exact htls,
             fun q hq => hoff q (hq.imp_right (hsr q))⟩)
-        fun st' ⟨g1, g2, σ', lines', ⟨⟨d, hd1, hd2⟩, g4, g5⟩, gr⟩ => ⟨?_, by rw [g2, hr],
+        fun st' h => h.imp_left fun ⟨g1, g2, σ', lines', ⟨⟨d, hd1, hd2⟩, g4, g5⟩, gr⟩ =>
+          ⟨?_, by rw [g2, hr],
           ⟨[cl], ?_, d, σ', lines', ?_, fun q hq => hd2 q fun hs => by
             rcases hs with hs | hs
             · exact hq (.inl (scratch_mono' hstk (Nat.le_add_right _ _)
@@ -297,11 +308,11 @@ theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} 
   ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _
       ⟨hpre, hinv, hready, hrt, htls, hoff, hJ⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob hpre hinv hready hrt htls hoff hJ)
-      fun _ h => drainDone_post h _ Reorder.refl,
+      fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
    fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _
       ⟨hpre, _, hinv, hready, hrt, htls, hoff, hJ⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob hpre hinv hready hrt htls hoff hJ)
-      fun _ h => drainDone_post h _ (O := fun cs π => π.Perm cs) List.Perm.refl⟩
+      fun _ h => h.imp_left (drainDone_post · _ (O := fun cs π => π.Perm cs) List.Perm.refl)⟩
 
 end
 

@@ -152,13 +152,14 @@ def DrainRt [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (
 /-- **The trampoline's contract**, on every claim that a dispatch among `T` workers makes, from a
 memory that meets `Inv` and the claim's `Ready` and a stack apart from `J`, with the effect `eff`
 up to `Same`; from any runtime state `σ` and workers' scratches `lines` in place, with the job's
-bytes and the stack off them (`OffRt`), it keeps them, to some `σ'` and `lines'` (`RtStep`), and
-its effect holds outside `RtFrame` of those. -/
+bytes and the stack off them (`OffRt`), it either reaches a stop entry (a failed allocation's
+`handle_error`) or returns keeping them, to some `σ'` and `lines'` (`RtStep`), with its effect
+outside `RtFrame` of those. -/
 def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, Spec job.entry
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ RtAt rt σ m.dmem ∧
       TlsScratch σ T tbs off lines m.dmem ∧
       ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
@@ -331,8 +332,8 @@ words, whose concurrent claims commute up to that renaming, and whose thread-loc
 neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
 memory meeting the invariant and every claim's readiness, the runtime's state (`RtAt`), the
 workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its own stack
-and return address apart from the job's bytes, meets `DrainPre` and `DrainPost`. `off` is
-the `@DTPOFF` of the NTT's `SCRATCH`. -/
+and return address apart from the job's bytes, meets `DrainPre` and either returns with `DrainPost`
+or reaches a stop entry (`SpecOrStop`). `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -343,7 +344,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
       CommuteUpTo Same eff →
-      Spec (Kraken.label! drainLabel)
+      SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -377,7 +378,7 @@ thread-local memory `Free` neither the invariant, the readiness nor the claims' 
 on, `drain`, entered with memory in `Pre`, meeting the invariant and every claim's readiness, the
 runtime's state, the workers' scratches in place, the job's bytes and its stack off them, and its
 own stack and return address apart from the job's bytes, meets
-`DrainPre` and `DrainPostAnyOrder`.
+`DrainPre` and either returns with `DrainPostAnyOrder` or reaches a stop entry.
 
 An atomic access is a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, one
 `lock cmpxchg` of the compare-and-swap loop of `fetch_min`) or an aligned 8-byte load, and each
@@ -400,7 +401,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
       Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
-      Spec (Kraken.label! drainLabel)
+      SpecOrStop (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
