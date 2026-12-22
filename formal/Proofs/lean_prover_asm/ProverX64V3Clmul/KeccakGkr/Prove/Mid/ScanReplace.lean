@@ -18,6 +18,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime
+open NativeRustcX64.Sym.Cfg (Unm)
 open ProverAsm.Statement.TranscriptTier (Region PsHeap)
 
 public section
@@ -27,6 +28,7 @@ variable [Kraken.Labels] {c : Call}
 /-- The run's blocks after a call that replaces `ob` by `nb`. -/
 def replBl (bl ob nb : List Region) : List Region := nb ++ bl.filter fun x ↦ x ∉ ob
 
+omit [Kraken.Labels] in
 theorem mem_replBl {bl ob nb : List Region} {x : Region} :
     x ∈ replBl bl ob nb ↔ x ∈ nb ∨ (x ∈ bl ∧ x ∉ ob) := by
   simp [replBl]
@@ -103,9 +105,18 @@ theorem replace_disj {lines : Nat → BitVec 64 × Nat} {bl ob nb : List Region}
       σc.own p ∨ (d.dmem.get? p).isNone ∨ ∃ y ∈ ob, InRange y.1 y.2 p))
     (hnbd : nb.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) :
     (replBl bl ob nb).Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2 := by
-  have hsym : Symmetric fun x y : Region ↦ Apart x.1 x.2 y.1 y.2 := fun _ _ h ↦ apart_symm h
-  -- Two different blocks of `bl` are apart, so share no byte.
-  have hne : ∀ x ∈ bl, ∀ y ∈ bl, x ≠ y → Apart x.1 x.2 y.1 y.2 := hdj.forall hsym
+  -- Two different blocks of `bl` are apart.
+  have hne : ∀ x ∈ bl, ∀ y ∈ bl, x ≠ y → Apart x.1 x.2 y.1 y.2 := by
+    clear hob hnb hnbd hpos hr
+    induction hdj with
+    | nil => intro x hx; cases hx
+    | @cons a l hra _ ih =>
+      intro x hx y hy hxy
+      rcases List.mem_cons.mp hx with hxa | hx' <;> rcases List.mem_cons.mp hy with hya | hy'
+      · exact absurd (hxa.trans hya.symm) hxy
+      · subst hxa; exact hra _ hy'
+      · subst hya; exact apart_symm (hra _ hx')
+      · exact ih x hx' y hy' hxy
   refine List.pairwise_append.mpr ⟨hnbd, hdj.filter _, fun a ha b hb ↦ ?_⟩
   obtain ⟨hbl, hbo⟩ : b ∈ bl ∧ b ∉ ob := by simpa using hb
   obtain ⟨hapos, hor⟩ := hnb a ha
@@ -117,8 +128,8 @@ theorem replace_disj {lines : Nat → BitVec 64 × Nat} {bl ob nb : List Region}
   · exact hno h
   · exact not_isNone_of_isSome hmap h
   · have hyb : y ≠ b := fun h ↦ hbo (h ▸ hy)
-    exact not_inRange_of_apart' (hr.blockNw (hob y hy)) (hr.blockNw hbl)
-      (hne y (hob y hy) b hbl hyb) hiy (inRange_of_lt b.1 hi)
+    exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (apart_symm (hne y (hob y hy) b hbl hyb))
+      (hr.blockNw hbl) (hr.blockNw (hob y hy)) hiy (inRange_of_lt b.1 hi)
 
 end
 
