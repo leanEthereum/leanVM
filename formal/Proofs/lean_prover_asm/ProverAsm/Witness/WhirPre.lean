@@ -206,7 +206,7 @@ def groups : List (List Ent) := [
   termsEnts (off aBasis 24),
   termsEnts (off aLanes 24),
   -- 15: the read-only data.
-  (List.range 112).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
+  (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
   -- 16: `grind`'s closure vtable (its `call` slot `0`, the closure's label), `GLOBAL_PANIC_COUNT`,
   -- the `tls_index` (offset `0`), `IN_TASK`, the runtime's GOT slot.
   [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0]), (0x6500, 8, w 0)],
@@ -253,7 +253,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)],
   termsLay (off aBasis 24),
   termsLay (off aLanes 24),
-  (List.range 112).map fun i ↦ (tableAddr i, (tbl i).2.length),
+  (List.range 113).map fun i ↦ (tableAddr i, (tbl i).2.length),
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 8)],
   [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8)]]
 
@@ -457,7 +457,7 @@ theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
     (h3 : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6500 ∨ 0x6508 ≤ r.1.toNat) :
     Regions σ0 m S rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel)
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (fun _ _ ↦ rfl)
     (h1 r hr).1 (by decide) ((h3 r hr).symm.imp (Nat.le_trans (by decide)) (Nat.le_trans · (by decide)))⟩, h2⟩
 
 /-- A block of the `n` bytes of an entry of group `k` is mapped. -/
@@ -467,7 +467,7 @@ theorem mapped_ent (k : Nat) (hk : k < groups.length) (i : Nat) (hi : i < groups
     (ents_len _ (List.mem_flatten.mpr ⟨_, List.getElem_mem hk, List.getElem_mem hi⟩)).ge
 
 theorem gotSlots : GotSlots σ0 dm :=
-  ProverAsm.Witness.Commit.gotSlots_at (g := 0x6500) (v := 0) (by decide +kernel) (by decide +kernel)
+  ProverAsm.Witness.Commit.gotSlots_at (g := 0x6500) (v := 0) (fun _ _ ↦ rfl) (by decide +kernel)
     ⟨mapped_of (hold 16 (by decide) 4 (by decide)) 8 (by decide),
       (wordOf_hold 16 (by decide) 4 (by decide) (by decide)).trans (by decide)⟩
     (by decide) (fun _ h ↦ h) (by decide)
@@ -616,18 +616,18 @@ theorem taken_eq : oa.taken dm = owned0 := by
 
 /-! ## The callees' needs -/
 
-theorem allTables_len : allTables.length = 112 := rfl
+theorem allTables_len : allTables.length = 113 := rfl
 
 /-- Table `i` is held at its address. -/
-theorem hold_table (i : Nat) (h : i < 112) : HoldsAt dm (tableAddr i) (tbl i).2 :=
+theorem hold_table (i : Nat) (h : i < 113) : HoldsAt dm (tableAddr i) (tbl i).2 :=
   hold_mem 15 (by decide) _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h, rfl⟩)
 
 /-- Table `i`'s label is its address, in `[0x7000, 0x10000)`, aligned. -/
-theorem table_facts : ∀ i < 112, (Kraken.label! (tbl i).1).toBitVec = tableAddr i ∧ 0x7000 ≤ (tableAddr i).toNat ∧
+theorem table_facts : ∀ i < 113, (Kraken.label! (tbl i).1).toBitVec = tableAddr i ∧ 0x7000 ≤ (tableAddr i).toNat ∧
     (tableAddr i).toNat + (tbl i).2.length ≤ 0x10000 ∧ (tableAddr i).toNat % tableAlign (tbl i).1 = 0 := by
   decide +kernel
 
-theorem mem_tbl {t : Label × List UInt8} (ht : t ∈ allTables) : ∃ i < 112, tbl i = t := by
+theorem mem_tbl {t : Label × List UInt8} (ht : t ∈ allTables) : ∃ i < 113, tbl i = t := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
   exact ⟨i, allTables_len ▸ hi, by simp [tbl, hi]⟩
 

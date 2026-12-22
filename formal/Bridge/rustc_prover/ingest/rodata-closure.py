@@ -9,7 +9,8 @@ Usage: rodata-closure.py ASM [--lean DIR] MODE
                            per contract of CONFIG (`rodata-contracts.json`): the labels read in its entry's closure that the
                            Lean table lists it states (`TablesAt`) lack, and the alignment mismatches against `tableAlign`
 
-A function reads a label `.LCPI<n>_<k>` or `.Lanon.<hash>.<k>` by naming it `(%rip)`: a `load` when an instruction
+A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>` or a named read-only object (a symbol `.type`d `@object` in a
+`.rodata*` section, such as `gf2_64::FROBENIUS`) by naming it `(%rip)`: a `load` when an instruction
 takes it as a memory operand, a `lea` when it only takes its address (a table indexed afterwards, a panic string). The
 alignment an instruction needs of the label: 32 for `vmovdqa`/`vmovaps`/`vmovapd` on a `ymm`, 16 on an `xmm` and for a
 legacy SSE instruction with an `xmm` and a memory operand (not a scalar or unaligned move), 64 on a `zmm`, else 1. A
@@ -86,7 +87,18 @@ class Asm:
         self.line: dict[str, int] = {}
         # data label -> dict(align, bytes, size, section, cls)
         self.data: dict[str, dict] = {}
+        # symbols `.type`d `@object`, and the `_R…(%rip)` operands of each function, kept until the objects are known
+        self.objects: set[str] = set()
+        self.symrefs: dict[str, list] = collections.defaultdict(list)
         self._parse(path)
+        for func, refs in self.symrefs.items():
+            for sym, kind, nd, op, n in refs:
+                if sym in self.data:
+                    r = self.reads[func].setdefault(sym, [set(), 1, set(), []])
+                    r[0].add(kind)
+                    r[1] = max(r[1], nd)
+                    r[2].add(op)
+                    r[3].append(n)
 
     def _parse(self, path: str) -> None:
         func = None
@@ -121,6 +133,8 @@ class Asm:
                             func = sym.strip()
                             self.reads.setdefault(func, {})
                             self.line[func] = n
+                        elif kind.strip() == "@object":
+                            self.objects.add(sym.strip())
                     elif op == ".size" and label is not None and not arg.startswith(".Lfunc"):
                         sym, _, sz = arg.partition(",")
                         if sym.strip() == label and sz.strip().isdigit():
@@ -136,12 +150,13 @@ class Asm:
                     continue
                 if line.endswith(":") and not line.startswith("#"):
                     name = line[:-1]
-                    if name.startswith((".LCPI", ".Lanon.")):
+                    if name.startswith((".LCPI", ".Lanon.")) or (name in self.objects and section.startswith(".rodata")):
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align
                         self.data[name] = dict(align=eff, bytes=bytearray(), unknown=False, size=None,
-                                               section=section, cls="const", line=n)
+                                               section=section, cls="const", line=n,
+                                               obj=not name.startswith(".L"))
                         if section.startswith(".data.rel.ro"):
                             self.data[name]["cls"] = "reloc"
                     else:
@@ -162,7 +177,8 @@ class Asm:
                 for v in arg.split(","):
                     b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
             elif op in (".ascii", ".asciz", ".string"):
-                d["cls"] = "str"
+                if not d["obj"]:  # a named object's bytes are data the compiler printed as a string
+                    d["cls"] = "str"
                 s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
                 b.extend(s + (b"\0" if op != ".ascii" else b""))
         except ValueError:
@@ -185,6 +201,8 @@ class Asm:
             r[1] = max(r[1], need(op, arg))
             r[2].add(op)
             r[3].append(n)
+        for m in FUNC_REF.finditer(arg):
+            self.symrefs[func].append((m.group(1), "lea" if op.startswith("lea") else "load", need(op, arg), op, n))
         if op.startswith("lea"):
             m = FUNC_REF.search(arg)
             if m:

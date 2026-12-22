@@ -273,16 +273,13 @@ theorem gPowers_commute (gw : Nat → BitVec 64) {base cell : BitVec 64} {n : Na
 
 /-! ## The site -/
 
-/-- The bytes that `drain`'s postcondition leaves unstated: the scratch stack and the counter. -/
-def DrainFrame (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
-  scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
-
 /-- The buffer after the dispatch: every byte of the `n` words at `base` is the word's, every other
-byte as it was, outside the scratch stack and the counter; the callee-saved registers are kept, and
-the direction flag is clear. -/
-def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (m m' : MachineData) :
-    Prop :=
-  (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p =
+byte as it was, outside `drain`'s unstated bytes (`DrainFrame`: the scratch stack, the counter and
+the memory the runtime may change); the callee-saved registers are kept, and the direction flag is
+clear. -/
+def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (σ : RtState) (T : Nat)
+    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p =
     if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m' ∧
     m'.df = false
 
@@ -299,14 +296,14 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
       (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, GPowersJ data e v base n p ∨ scratchRet m (S + drainFrame) p →
           OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ GPowersJ data e v base n p)
-      (GPowersPost gw base n S) := by
+      (GPowersPost gw base n S σ T lines) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob
@@ -315,11 +312,13 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (gPowers_raceFree base n)
     (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2⟩).mono ?_
-  rintro st ⟨hpc, hsp, hpost⟩
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), gPowersEff, ht.runClaims_loop,
+  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), gPowersEff, ht.runClaims_loop,
     Nat.sub_zero, get?_gPowersTasks gw hb]
   have hc : gLo n ((n + 4096 - 1) / 4096) = n := by
     simp only [gLo]
@@ -334,11 +333,11 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
   · rw [ite_eq_right (fun h' ↦ h (hiff.mp h')), ite_eq_right h]
 
-/-- **Word `j` of the buffer is `gw j`**, when its bytes are outside the scratch stack and the
-counter. -/
-theorem GPowersPost.word {gw : Nat → BitVec 64} {base : BitVec 64} {n S : Nat}
-    {m m' : MachineData} (hb : base.toNat + 8 * n < 2 ^ 64) (h : GPowersPost gw base n S m m') {j : Nat}
-    (hj : j < n) (hf : ∀ i < 8, ¬ DrainFrame S m (base + BitVec.ofNat 64 (8 * j + i))) :
+/-- **Word `j` of the buffer is `gw j`**, when its bytes are outside `DrainFrame`. -/
+theorem GPowersPost.word {gw : Nat → BitVec 64} {base : BitVec 64} {n S T : Nat} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (hb : base.toNat + 8 * n < 2 ^ 64)
+    (h : GPowersPost gw base n S σ T lines m m') {j : Nat} (hj : j < n)
+    (hf : ∀ i < 8, ¬ DrainFrame S σ T lines m (base + BitVec.ofNat 64 (8 * j + i))) :
     WordAt m'.dmem (base + BitVec.ofNat 64 (8 * j)) 8 (gw j).toNat := by
   refine wordAt_of_digits (BitVec.isLt (gw j)) fun i hi ↦ ?_
   have ha : base + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i = base + BitVec.ofNat 64 (8 * j + i) := by
@@ -357,10 +356,11 @@ theorem GPowersPost.word {gw : Nat → BitVec 64} {base : BitVec 64} {n S : Nat}
 (`gPowers_deterministic`). -/
 theorem gPowers_site_model {F : Type} {gPow : Nat → F} {mulG : F → F} (enc : F → BitVec 64)
     (hg : ∀ k, mulG (gPow k) = gPow (k + 1)) {base : BitVec 64} {n S T : Nat}
-    {m m' : MachineData} (hb : base.toNat + 8 * n < 2 ^ 64)
-    (h : GPowersPost (fun j ↦ enc (gPow j)) base n S m m') {cs π : List Claim}
+    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hb : base.toNat + 8 * n < 2 ^ 64)
+    (h : GPowersPost (fun j ↦ enc (gPow j)) base n S σ T lines m m') {cs π : List Claim}
     (ht : Tiles T 0 ((n + 4096 - 1) / 4096) cs) (hr : Reorder cs π) (v : Nat → F) {j : Nat}
-    (hj : j < n) (hf : ∀ i < 8, ¬ DrainFrame S m (base + BitVec.ofNat 64 (8 * j + i))) :
+    (hj : j < n) (hf : ∀ i < 8, ¬ DrainFrame S σ T lines m (base + BitVec.ofNat 64 (8 * j + i))) :
     WordAt m'.dmem (base + BitVec.ofNat 64 (8 * j)) 8
       (enc (runClaims (loopEff (gPowersTask gPow mulG n)) π v j)).toNat := by
   rw [gPowers_deterministic hg ht hr]
