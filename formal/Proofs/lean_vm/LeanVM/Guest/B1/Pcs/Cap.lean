@@ -19,14 +19,12 @@ import Mathlib.Tactic.Ring
 /-!
 # The cap of a leanPCS level
 
-`pcs_cap_hints(depth)` allocates a cap's two buffers, hints its nodes and flags and returns the
-buffers with the count of the cap's leaves, and `pcs_cap(cap, flags, nodes_g)` checks them: node
+`pcs_cap_hints(depth)` allocates a cap's two buffers, hints its nodes and flags, checks them by
+`pcs_cap(cap, flags, nodes_g)` and returns the cap with the pointers to its leaves and their flags: node
 `x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at the cell `x` of
 `flags`. The loop `pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
 leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
 
-* `MeaningPcsCapHints`, **`pcs_cap_hints_holds`**: the hints constrain nothing, the root's flag
-  is `1` and the returned count is the cap's leaves';
 * `pcs_cap_loop_iff`, `pcs_cap_iff`: the loop's body and the function, from their core IR;
 * `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
   (`pcs_cap_node`), and an unflagged one has its children's flags zero;
@@ -34,7 +32,11 @@ leaves `nodes ≤ x < 2 nodes` left to the queries (`pcs_reach`).
   every node below `nodes` passes `CapStep`;
 * `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`pcs_cap_capHeap`**: the
   cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
-  so `CapHeap.capOk` gives `LeanPcs.CapOk` of them.
+  so `CapHeap.capOk` gives `LeanPcs.CapOk` of them;
+* `MeaningPcsCapHints`, **`pcs_cap_hints_holds`**: the hints constrain nothing, the root's flag
+  is `1`, `pcs_cap` holds on the two buffers and the count of the cap's leaves, and the returned
+  pointers are the leaves' and their flags'. **`capHints_capHeap`**: so the cap it returns
+  satisfies `CapHeap`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -46,72 +48,13 @@ open LeanPcs
 
 @[expose] public section
 
-/-! ## The hints -/
+/-! ## The hints' functions -/
 
 /-- The deployed `pcs_cap_hints__L{depth}`, by index, with the cap's depth. -/
 def capHintsNames : List (FnId × ℕ) :=
   [(fn_idx% «pcs_cap_hints__L2», 2), (fn_idx% «pcs_cap_hints__L3», 3),
     (fn_idx% «pcs_cap_hints__L4», 4), (fn_idx% «pcs_cap_hints__L5», 5),
     (fn_idx% «pcs_cap_hints__L6», 6), (fn_idx% «pcs_cap_hints__L7», 7)]
-
-/-- **`pcs_cap_hints()`** at a cap of `depth` levels: it returns the cap's buffer, its flags' and
-`g^(2^depth)`, the count of the cap's leaves; the first cell of each buffer is `0` and the root's
-flag is `1`. Its hints constrain nothing. -/
-def MeaningPcsCapHints (depth : ℕ) (rd : Reader) : List E → List E → Prop
-  | [], rets => ∃ cap flags : E, rets = [cap, flags, gen ^ 2 ^ depth] ∧ LoadHolds rd cap 0 0 ∧
-      LoadHolds rd flags 0 0 ∧ LoadHolds rd flags 1 1
-  | _, _ => False
-
-private theorem capHints_iff {depth : ℕ} {rd : Reader} {args rets : List E} {w : E}
-    (hw : w = gen ^ 2 ^ depth) :
-    ([] = args ∧ ∃ cap : E, LoadHolds rd cap 0 (word 0 0) ∧ ∃ flags : E,
-        LoadHolds rd flags 0 (word 0 0) ∧ LoadHolds rd flags 1 (word 1 0) ∧
-        [cap, flags, w] = rets) ↔ MeaningPcsCapHints depth rd args rets := by
-  subst hw
-  rw [word_zero, word_one]
-  constructor
-  · rintro ⟨rfl, cap, h0, flags, h1, h2, rfl⟩
-    exact ⟨cap, flags, rfl, h0, h1, h2⟩
-  · intro h
-    match args, h with
-    | [], ⟨cap, flags, hr, h0, h1, h2⟩ => exact ⟨rfl, cap, h0, flags, h1, h2, hr.symm⟩
-
-/-- `g^64` as a word: the field's reduction of `x^64`. -/
-private theorem word_g64 : word 27 0 = gen ^ 2 ^ 6 := by decide +kernel
-
-/-- `g^128` as a word. -/
-private theorem word_g128 : word 325 0 = gen ^ 2 ^ 7 := by decide +kernel
-
-/-- **`pcs_cap_hints`' relation is its meaning**, at the deployed cap depths. -/
-theorem pcs_cap_hints_holds : ∀ p ∈ capHintsNames, ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd p.1 args rets ↔ MeaningPcsCapHints p.2 rd args rets := by
-  intro p hp rd args rets
-  simp only [capHintsNames, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L2» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L2»]
-    vc
-    exact capHints_iff (word_two_pow (a := 2 ^ 2) (by decide))
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L3» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L3»]
-    vc
-    exact capHints_iff (word_two_pow (a := 2 ^ 3) (by decide))
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L4» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L4»]
-    vc
-    exact capHints_iff (word_two_pow (a := 2 ^ 4) (by decide))
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L5» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L5»]
-    vc
-    exact capHints_iff (word_two_pow (a := 2 ^ 5) (by decide))
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L6» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L6»]
-    vc
-    exact capHints_iff word_g64
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L7» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L7»]
-    vc
-    exact capHints_iff word_g128
 
 /-! ## The loop and the function, from their core IR -/
 
@@ -333,6 +276,75 @@ theorem pcs_cap_capHeap {rd : Reader} {cap flags : E} {rets : List E} {cd : ℕ}
     rets = [] ∧ CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags) := by
   obtain ⟨hr, hs⟩ := pcs_cap_sound hlt rfl h
   exact ⟨hr, capHeap_of_steps hcd h1 hs⟩
+
+/-! ## The hints, checked -/
+
+/-- **`pcs_cap_hints()`** at a cap of `depth` levels: it returns the cap's buffer, the pointer to
+its leaves, `3 · 2^depth` cells on, and the pointer to their flags, `2^depth` cells into the flags'
+buffer; the first cell of each buffer is `0`, the root's flag is `1`, and `pcs_cap` holds on the
+two buffers and `g^(2^depth)`, the count of the cap's leaves. Its hints constrain nothing. -/
+def MeaningPcsCapHints (depth : ℕ) (rd : Reader) : List E → List E → Prop
+  | [], rets => ∃ cap flags : E,
+      rets = [cap, cap * gen ^ (3 * 2 ^ depth), flags * gen ^ 2 ^ depth] ∧ LoadHolds rd cap 0 0 ∧
+      LoadHolds rd flags 0 0 ∧ LoadHolds rd flags 1 1 ∧
+      coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ 2 ^ depth] []
+  | _, _ => False
+
+private theorem capHints_iff {depth : ℕ} {rd : Reader} {args rets : List E} {w w3 : E}
+    (hw : w = gen ^ 2 ^ depth) (hw3 : w3 = gen ^ (3 * 2 ^ depth)) :
+    ([] = args ∧ ∃ cap : E, LoadHolds rd cap 0 (word 0 0) ∧ ∃ flags : E,
+        LoadHolds rd flags 0 (word 0 0) ∧ LoadHolds rd flags 1 (word 1 0) ∧
+        coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, w] [] ∧
+        [cap, cap * w3, flags * w] = rets) ↔
+      MeaningPcsCapHints depth rd args rets := by
+  subst hw hw3
+  rw [word_zero, word_one]
+  constructor
+  · rintro ⟨rfl, cap, h0, flags, h1, h2, hc, rfl⟩
+    exact ⟨cap, flags, rfl, h0, h1, h2, hc⟩
+  · intro h
+    match args, h with
+    | [], ⟨cap, flags, hr, h0, h1, h2, hc⟩ => exact ⟨rfl, cap, h0, flags, h1, h2, hc, hr.symm⟩
+
+/-- **`pcs_cap_hints`' relation is its meaning**, at the deployed cap depths. -/
+theorem pcs_cap_hints_holds : ∀ p ∈ capHintsNames, ∀ (rd : Reader) (args rets : List E),
+    coreProgram.Rel rd p.1 args rets ↔ MeaningPcsCapHints p.2 rd args rets := by
+  intro p hp rd args rets
+  simp only [capHintsNames, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L2» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L2»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L3» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L3»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L4» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L4»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L5» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L5»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L6» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L6»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L7» args rets ↔ _
+    rw [rel_iff_fnSem find% «pcs_cap_hints__L7»]
+    vc
+    exact capHints_iff (by decide +kernel) (by decide +kernel)
+
+/-- **The cap a call of `pcs_cap_hints` returns is checked**: `CapHeap` of the nodes and flags read
+off memory, for a cap of at least one level. -/
+theorem capHints_capHeap {rd : Reader} {depth : ℕ} {rets : List E} (hd1 : 1 ≤ depth)
+    (hlt : 2 ^ depth < ordG) (h : MeaningPcsCapHints depth rd [] rets) :
+    ∃ cap flags : E, rets = [cap, cap * gen ^ (3 * 2 ^ depth), flags * gen ^ 2 ^ depth] ∧
+      CapHeap rd cap flags depth (capNode rd cap) (capFlagAt rd flags) := by
+  obtain ⟨cap, flags, hr, -, -, h1, hc⟩ := h
+  exact ⟨cap, flags, hr, (pcs_cap_capHeap hd1 hlt h1 hc).2⟩
 
 end
 end LeanVM.Guest.B1.Pcs
