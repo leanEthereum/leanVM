@@ -31,6 +31,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrStage",
   "ProverAsmModelExecute",
   "ProverAsmModelKeccakGkrPower",
+  "ProverAsmModelHints",
 ]
 
 [leanOptions]
@@ -341,3 +342,10 @@ globs = ["ProverAsm.Model.Execute.+"]
 name = "ProverAsmModelKeccakGkrPower"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
+
+# `cpu::hints`: the executor's g-power table and discrete logarithms, equal to `Spec/Prover/Execute.lean`'s
+# `Dlog.log` and `boundedDlog`, and the compiled program's hints as the statement's `Advice`.
+[[lean_lib]]
+name = "ProverAsmModelHints"
+roots = []
+globs = ["ProverAsm.Model.Hints.+"]
