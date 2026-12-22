@@ -27,7 +27,8 @@ RCX; `bidirectional_merge` a pointer `c` to them (`SizesRefAt`); `median3_rec`, 
   `k ≥ 48` words are overwritten; the ancestor pivot, when given, is at most every element; `limit`
   at most `L` (`QuicksortSpec`, its stack grows with `L`).
 - `drift::sort(v, scratch, eager)`: as `quicksort`, with `k ≥ len - len / 2`; `eager` says the
-  eager flag is set (`DriftSortSpec`: in eager mode it calls no `quicksort`).
+  eager flag is set (`DriftSortSpec`: in eager mode it calls `quicksort` only on at most `32` words,
+  its small sort; `Sorts.lean` orders the two sorts' recursion).
 
 The two quicksort-based sorts call `memcpy` through its GOT slot. Each writes only its outputs and
 its stack: the runtime's state is the caller's (`RtPost rt S σ σ`).
