@@ -103,11 +103,24 @@ theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : R
 
 /-! ## The call -/
 
+/-- `__tls_get_addr`'s contract at its procedure linkage table entry (`b-skipct`'s
+`TlsGetAddrSpec.plt`), its GOT slot holding it. -/
+theorem TlsGetAddrSpecA.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpecA rt Sr tb)
+    (hplt : PltJmpA "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ (RtPre rt Sr σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false) ∧
+        WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat)
+      (fun m m' ↦ (∃ σ', RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
+        m'.df = false) := fun m hm ↦
+  (hplt m hm.2).bind fun _ e ↦ e ▸ htls σ m hm.1
+
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 and15_toNat) in
 /-- **`__tls_get_addr`**: `WORKER_ID` at its result plus `@DTPOFF`, the worker's slot. -/
 theorem pre_step (hp : Placed code k)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr") {tb : BitVec 64}
-    (htls : TlsGetAddrSpecA rt Sr tb) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
+    (hplt : PltJmpA "__tls_get_addr") {tb : BitVec 64}
+    (htls : TlsGetAddrSpecA rt Sr tb) (hgot : TlsGotA σ0 S m0) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
     (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -155,10 +168,14 @@ theorem pre_step (hp : Placed code k)
     refine (WordAt.of_agree htW fun j hj => hkm1 _ ?_).2
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     refine mine_of hpre (.inr (.inl (inRange_self (by decide) (by omega)))) (htM _ (by omega))
-  refine Eventually.mono (At2.call hA hm hpc (by rw [hplt]; exact htls σ0)
-      (Pc := fun m ↦ RtPre rt Sr σ0 m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false)
-      ⟨hPc, by rw [hrdi]; exact htM.of_kept hk0, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩ rfl
+  -- `__tls_get_addr`'s GOT slot, as at the entry
+  have hgw : WordAt st1.data.dmem (gotAddr "__tls_get_addr") 8
+      (Kraken.label! "__tls_get_addr").toBitVec.toNat :=
+    WordAt.of_agree hgot.1 fun j hj => hkm1 _
+      ⟨hgot.1.1 j hj, (hgot.2 j hj).1, (hgot.2 j hj).2⟩
+  refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpecA.plt htls hplt σ0)
+      ⟨⟨hPc, by rw [hrdi]; exact htM.of_kept hk0, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩,
+        hgw⟩ rfl
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

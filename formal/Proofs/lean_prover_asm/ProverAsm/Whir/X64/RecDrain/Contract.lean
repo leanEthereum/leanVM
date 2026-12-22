@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Whir.Layout
 public import ProverAsm.Whir.X64.FoldRows.Contract
+public import Bridge.Elf.X64.Spec.Got
 
 /-!
 # `recursive_prover_with_prepared_basis`'s pool job, a local contract
@@ -22,7 +23,9 @@ and `RtStep` over `RtFrame`), which this branch's runtime statement predates. Th
 (`rt.Inv`, `LiveApart`) and without the GOT clauses (the trampoline calls no GOT slot);
 `TlsScratchA` is `prover-fv/a`'s `TlsScratch`, whose last clause (no byte of a `SCRATCH` cell is the
 runtime's) this branch's lacks; `ScratchAtA` is `b-int`'s `ScratchAt` (46d500c929: the whole cell
-mapped); `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
+mapped); `PltJmpA` is `b-pltstub`'s `PltJmp` (9fc18c8faf); `TlsGotA` is the part of
+`prover-fv/a`'s precondition (`GotSlots` in `RtAt`, `GotApart` in `OffRt`) that the call to
+`__tls_get_addr@PLT` needs: its GOT slot holds it, off the runtime's memory and the stack; `TlsGetAddrSpecA` is `b-int`'s (`σ'.live = σ.live`). On the merge
 with `prover-fv/a` they go and the proof states `JobSpec`. The job's own definitions
 (`RecDrainInv`, `recDrainEff`, …) stay.
 -/
@@ -103,6 +106,20 @@ def RtStepA (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨
       ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
+/-- `__tls_get_addr`'s GOT slot holds its address and is neither the runtime's nor on the stack
+(`prover-fv/a`'s `GotSlots` and `GotApart`, for this slot). -/
+def TlsGotA [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Prop :=
+  WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat ∧
+    ∀ i < 8, ¬ σ.own (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet m S (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i)
+
+/-- `b-pltstub`'s `PltJmp`: `l@PLT` jumps through `l`'s GOT slot, from a state whose slot holds
+`l`'s address, to `l` in the same state. -/
+def PltJmpA [Host] (l : Label) : Prop :=
+  ∀ m : MachineData, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat →
+    Eventually (step1 Host.exe) (fun st ↦ st = ⟨m, Kraken.label! l⟩)
+      ⟨m, Kraken.label! (l ++ "@PLT")⟩
+
 /-- **`prover-fv/a`'s `JobSpec`**, over the copies above. -/
 def JobSpecA [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
@@ -111,7 +128,7 @@ def JobSpecA [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : 
   ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
     (fun m ↦ ClaimPreA S job cell Inv J Ready c m ∧ RtAtA rt σ m.dmem ∧
       TlsScratchA σ T tbs off lines m.dmem ∧
-      ∀ p, J p ∨ scratchRet m S p → OffRtA σ T tbs off lines p)
+      (∀ p, J p ∨ scratchRet m S p → OffRtA σ T tbs off lines p) ∧ TlsGotA σ S m)
     (fun m m' ↦ ∃ σ' lines', ClaimPostA S eff Same σ σ' T lines lines' c m m' ∧
       RtStepA rt T tbs off σ lines σ' lines' m m')
 
