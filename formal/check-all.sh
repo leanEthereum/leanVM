@@ -333,6 +333,8 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
+  # Bridge's default targets read the prover pin's generated assembly and alignment table, which git ignores.
+  once prover-pin && { step "Bridge: the prover pin's generated inputs (rustc_prover/pin.sh)"; Bridge/rustc_prover/pin.sh || fail "Bridge: the prover pin's assembly or alignment table"; }
   build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|VmAsm|ProverAsm|Elf|RustcIngest|Native)'
 }
 elf() {
@@ -564,6 +566,7 @@ prover_end() {
   axioms Proofs/prover_end ProverEnd.End ProverEnd.specSide
   axioms Proofs/prover_end ProverEnd.Complete ProverEnd.modelCompleteness ProverEnd.machineBytes_eq_proof
   axioms Proofs/prover_end ProverEnd.Choice ProverEnd.validChoice_of_execute
+  axioms Proofs/prover_end ProverEnd.StackTree ProverEnd.treesAgree_stackTree
   replay Proofs/prover_end
 }
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).

@@ -40,7 +40,8 @@ The generic part says what such a dispatch does, as the pool's contract sees it:
 `run_site` and `fromCommitted_site` instantiate it with the trampolines, their vtables (objects
 of the pinned assembly) and the byte ranges of the model's footprints (`ProverAsm.Model.KeccakGkr.
 Witness`'s `colFoot` and `extFoot`): `strideRanges`, with different blocks' ranges disjoint
-(`strideRanges_disjoint`).
+(`strideRanges_disjoint`). `ProverAsm.Runtime.Sites.BlocksLink` reads the buffers back as the
+model's words.
 -/
 
 namespace ProverAsm.Runtime
@@ -257,7 +258,8 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} (hinv : InvFrame Inv (blocksW rg))
     (hinvS : InvSame (sameOff H) Inv)
-    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff rg decode val) (sameOff H)) :
+    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff rg decode val) (sameOff H)
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -267,9 +269,9 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
   intro m hP
-  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines hu hjob (blocks_confined h) hinv (readyFrame_true _)
+  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines _ hu hjob (blocks_confined h) hinv (readyFrame_true _)
     hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
@@ -541,7 +543,8 @@ theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     (hn : ∀ b ∈ bs, b.G ≤ job.tasks) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (blocksW (bufsRanges bs))) (hinvS : InvSame (sameOff H) Inv)
-    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff (bufsRanges bs) decode val) (sameOff H)) :
+    (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff (bufsRanges bs) decode val) (sameOff H)
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -672,7 +675,8 @@ theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hHb : ∀ b ∈ runBufs col slots nBlocks extent, ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (forEachJob runTrampoline data vt nBlocks) cell
       (SiteInv ws rs (runBufs col slots nBlocks extent)) (SiteJ ws rs (runBufs col slots nBlocks extent))
-      (fun _ _ ↦ True) (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)) :
+      (fun _ _ ↦ True) (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline data vt nBlocks) cell 0 w0 m ∧
         SiteInv ws rs (runBufs col slots nBlocks extent) m.dmem ∧
@@ -714,7 +718,8 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
     (hHb : ∀ b ∈ [extBuf ext written], ∀ i < b.size, ¬ H (b.base + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (forEachJob fromCommittedTrampoline data vt written) cell
       (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written])
-      (fun _ _ ↦ True) (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)) :
+      (fun _ _ ↦ True) (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob fromCommittedTrampoline data vt written) cell 0 w0 m ∧
         SiteInv ws rs [extBuf ext written] m.dmem ∧
@@ -728,30 +733,6 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
   · exact hR
   · exact hcell
   · exact Nat.le_refl _
-
-/-! ## The link to the model (planned: `Sites/BlocksLink.lean`)
-
-Stated here, proved once the Runtime libraries and `ProverAsm.Model.KeccakGkr.Witness` share one
-Kraken pin:
-
-```
--- The column's bytes after `run`'s dispatch are the model's: with `decode` reading the inputs'
--- lanes (`inp + 8·(25k + l)`) and the padding lanes, and `val x p` byte `(p - col) % 8` of word
--- `(p - col) / 8` of `colVal shape x.inputs written x.pad` (`extVal written (blockInputs x.inputs)`
--- on the extent), `BufsPost` gives, for every word `i < slots·n` of the column whose bytes are
--- outside the scratch stack, the counter and `H`:
-theorem run_site_model … (h : BufsPost (runBufs col shape.slots shape.nBlocks extent) decode val S H m m')
-    (hi : i < shape.slots * shape.n) (hf : …) :
-    WordAt m'.dmem (col + BitVec.ofNat 64 (8 * i)) 8
-      ((run shape x.inputs committed len extentM x.pad).1 i).toNat
--- by `runLoop_mwrites` (the model's loop writes `colVal` on the column's states) and `run_perm`
--- (any order of the model's tasks is the loop in order); likewise
-theorem fromCommitted_site_model … :
-    WordAt m'.dmem (ext + BitVec.ofNat 64 (8 * ((r * written + g) * 12800 + k))) 8
-      ((fromCommitted shape written x fresh).layer r g k).toNat
--- by `fromCommittedChunk_mwrites` and `fromCommitted_perm`.
-```
--/
 
 end
 

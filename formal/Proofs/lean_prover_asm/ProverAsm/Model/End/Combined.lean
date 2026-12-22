@@ -22,14 +22,14 @@ open ProverAsm.Model.Orch ProverAsm.Model.ExecOrch ProverAsm.Model.OrchA
 
 variable {Program Trace Block : Type}
 
-/-- **The prover model computes the specification's prover**, with the executor's, the Keccak
-GKR's and lane A's models. On a valid input whose `execute_with` is `execute_once`'s serial run
-(`ExecutesAs`), when `Exec.execute` gives the execution `t` with the witness `W`, at a rate in
-`1..=4`, with the orchestration's callees lane A's models (`ModelsA`) and the Keccak GKR's
-(`withKeccakModels`): `cpu::prove`'s model returns a transcript, and `LeanVM.Prover.prove` is that
-transcript run from the sponge's seed, given the open work: the stack's bound (`LayoutFits`),
-the run's facts and lane A's open models (`RunA`), `cpu::build`'s Keccak data (`KeccakBuildA`),
-the replay's `KECCAK` steps (`ReplayKeccaks`). -/
+/-- **The prover model computes the specification's prover**, with the executor's, the Keccak GKR's
+and lane A's models. On a valid input whose `execute_with` is the run with segments
+(`SegExecutesAs`), when `Exec.execute` gives the execution `t` with
+the witness `W`, at a rate in `1..=4`, with the orchestration's callees lane A's models (`ModelsA`)
+and the Keccak GKR's (`withKeccakModels`): `cpu::prove`'s model returns a transcript, and
+`LeanVM.Prover.prove` is that transcript run from the sponge's seed, given the open work: the
+stack's bound (`LayoutFits`), the run's facts and lane A's open models (`RunA`), `cpu::build`'s
+Keccak data (`KeccakBuildA`), the replay's `KECCAK` steps (`ReplayKeccaks`). -/
 theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Block))
     {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
@@ -39,14 +39,15 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
     (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal stacked leaves
       mle threads nLanes chunkOf)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
-    (hex : ExecutesAs C₀ program hints (input.word0, input.word1)
-      (Execute.executeOnce G plan hints (input.word0, input.word1)))
+    {segThreads : Nat}
+    (hex : SegExecutesAs C₀ G plan segThreads program hints (input.word0, input.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog input adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? prog input t = some W)
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {exec : Orch.Execution (ModelTypes Program Trace Block)}
@@ -71,12 +72,9 @@ theorem modelProve_eq_specProve_all (C₀ : Callees (ModelTypes Program Trace Bl
           runScript F
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s := by
-  have hspec := Execute.executeOnce_spec (T := G) (pi := input) hlog hC hP hstr hmf hw
-  rw [he] at hspec
-  obtain ⟨x, hx, -⟩ := hspec
-  exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
-    (laneAStages_of _ hM hW hρ.2 hfit hR)
-    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hx hex he hW hkec))
+  exact modelProve_eq_specProve_models C₀ F hlog hC hP hstr hmf hw hex he hW hρ hrun
+    hfit (laneAStages_of _ hM hW hρ.2 hfit hR)
+    (keccakBuildEnds_of hB (lanes_length_of C₀ hlog hC hP hstr hmf hw hex he hW hkec))
 
 end
 

@@ -94,6 +94,12 @@ def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
     | some (S', .call l) => some [⟨cs, S', .call l (i + 1)⟩]
     | some (S', .ret a) => some [⟨cs, S', .ret a⟩]
     | none =>
+      match stepCmpxchg d S with
+      | some (St, Sf, c) => do
+        let a ← goOn cuts (walk code jt cuts fuel) ((c, true) :: cs) (i + 1) ds St
+        let b ← goOn cuts (walk code jt cuts fuel) ((c, false) :: cs) (i + 1) ds Sf
+        some (a ++ b)
+      | none =>
       match stepCallVal d S with
       | some (S', t) => some [⟨cs, S', .callAt t (i + 1)⟩]
       | none =>
@@ -259,6 +265,31 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WFRo) :
         exact Eventually.mono (stepD_ok_ro hk hwf hm hd nofun)
           fun st ⟨hm1, hpc⟩ => ⟨_, List.mem_singleton_self _, hm1, hcs, hpc⟩
       · rename_i hd
+        cases hx : stepCmpxchg d S with
+        | some r =>
+          obtain ⟨St, Sf, c⟩ := r
+          simp only [hx] at h
+          cases ha : goOn cuts (walk code jt cuts fuel) ((c, true) :: cs) (i + 1) ds St with
+          | none => simp [ha] at h
+          | some a =>
+            cases hb : goOn cuts (walk code jt cuts fuel) ((c, false) :: cs) (i + 1) ds Sf with
+            | none => simp [ha, hb] at h
+            | some b =>
+              simp only [ha, hb] at h
+              cases h
+              refine eventually_trans _ _ _ _ (stepCmpxchg_ok hk hwf hm hx) fun st ⟨hmm, hpc⟩ => ?_
+              obtain ⟨m1, pc⟩ := st
+              simp only at hpc
+              subst hpc
+              rcases hmm with ⟨hm1, hc⟩ | ⟨hm1, hc⟩
+              · exact Eventually.mono (goOn_ok ih ha hds'
+                  (fun lf h => hret lf (List.mem_append_left _ h)) ⟨hc, hcs⟩ hm1)
+                  fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_left _ hlf, h⟩
+              · exact Eventually.mono (goOn_ok ih hb hds'
+                  (fun lf h => hret lf (List.mem_append_right _ h)) ⟨hc, hcs⟩ hm1)
+                  fun _ ⟨lf, hlf, h⟩ => ⟨lf, List.mem_append_right _ hlf, h⟩
+        | none =>
+        simp only [hx] at h
         cases hc : stepCallVal d S with
         | some r =>
           obtain ⟨S', t⟩ := r

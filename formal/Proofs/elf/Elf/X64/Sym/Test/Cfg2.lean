@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
@@ -23,7 +24,8 @@ callee's footprint is the 64 bytes below the frame (`Out`, outer memory).
 
 - `wEntry`, `wHead`, `wPost`: the walks, their leaves checked by the kernel;
 - `head_call`: at the head, the call (`At2.call`) reaches the cut after it;
-- `post_step`: after the call, the head again with a smaller count, or the exit;
+- `post_step`: after the call, the head again with a smaller count (by the fast check,
+  `At2.nextF`), or the exit;
 - `kinv2sq_spec`: from the entry (`At2.entry2`, `At2.next`, `Cfg.spec2`).
 -/
 
@@ -254,7 +256,8 @@ theorem post_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
       rfl
     have hEn : (ext .W32 (low .W32 (g 19) - low .W32 1#64)).toNat = (g 19).toNat - 1 :=
       count_sub hc19 hlt
-    have hnext := hA.next (B := head) hm hpc (σ := σ2) (p := 1) (lim := [])
+    -- The fast check (`edgeOkF`, `At2.nextF`).
+    have hnext := hA.nextF (B := head) hm hpc (σ := σ2) (k0 := 18) (p := 1) (lim := [])
       (by decide +kernel) (fresh2_none (by decide : head.rs.length ≤ 1)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
       (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) (h.elim id False.elim)))

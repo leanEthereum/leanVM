@@ -237,14 +237,14 @@ private theorem ensure_of_put {sm sm' : Exec.Mem} {c : Nat} {v : E} (h : sm.put 
     simp only [Exec.Mem.ensure, Exec.Mem.mk.injEq, true_and]
     simp only at hm
     omega
-  have hu : c < (sm.ensure c).used := by rw [Exec.Mem.ensure_used]; omega
+  have hu : c < (sm.ensure c).used := by rw [SpecMem.ensure_used]; omega
   rw [Exec.Mem.put_eq] at h
   split at h
   · split_ifs at h; cases h; exact key _ hu
   · split at h
     · split_ifs at h; cases h; exact key _ hu
     · cases h; exact key _ hu
-  · cases h; exact key _ (by rw [Exec.Mem.setCell_used]; exact hu)
+  · cases h; exact key _ (by rw [SpecMem.setCell_used]; exact hu)
 
 /-- `putCounted`, its count dropped, is the statement's `put`. -/
 theorem putCounted_mem_sim (H : MemFacts T) {rm : Mem T} {sm : Exec.Mem} (h : MemRel rm sm)

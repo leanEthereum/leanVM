@@ -18,7 +18,8 @@ public import ProverAsm.Runtime.Sites.Cpu
   where hashbrown's lookup finds each cell, `RawTable.find_of_mem`);
 - **the count pass** (`chunks_mut(run.bytecode_count, 4096, …)`, vtable
   `.Lanon.fa7bb112913a791c48da4d7d7df50f96.22`): the environment's word at `data` is `e`, `e`
-  points to the closure's reference to the `Vec` of the `K` segments' count arrays (`seg k`), and
+  points to the closure's reference to its reference to the `Vec` of the `K` segments' count arrays
+  (`seg k`), and
   `e + 8` holds the chunk view of the run's `P` counts at `tot`, `4096` to a chunk; task `t` makes
   the counts of the pcs `j` of its chunk serial (`slotScan`): `(c, total) = (total, total + c)` over
   the segments in order, the `u32` sums wrapping, as `scanCounts` on the words (`slotNew`).
@@ -102,7 +103,8 @@ def FixupsLayout.Reads [Kraken.Labels] (F : FixupsLayout) (p : BitVec 64) : Prop
     InRange a 8 p) ∨ InRange F.base (584 * F.L) p ∨ F.segBytes p ∨ InRange (addrOf fixupsJT) 24 p
 
 /-- What the count pass hands its tasks: the environment's chain (`data` to `e`, `e` to the
-closure's reference `r` to the `Vec` at `cv` of the `K` segments' count arrays, its buffer `sp`;
+closure's reference `r` to its reference `cv` to the `Vec` at `vp` of the `K` segments' count
+arrays, its buffer `sp`;
 `e + 8` to the chunk view `v` of the run's `P` counts at `tot`, `4096` per chunk), and the arrays
 `seg`. -/
 structure CountsLayout where
@@ -110,6 +112,7 @@ structure CountsLayout where
   e : BitVec 64
   r : BitVec 64
   cv : BitVec 64
+  vp : BitVec 64
   sp : BitVec 64
   v : BitVec 64
   tot : BitVec 64
@@ -121,9 +124,10 @@ structure CountsLayout where
 structure FinishCountsEnvAt (C : CountsLayout) (d : DataMem) : Prop where
   data : WordAt d C.data 8 C.e.toNat
   ref : WordAt d C.e 8 C.r.toNat
-  vec : WordAt d C.r 8 C.cv.toNat
-  buf : WordAt d (C.cv + 8#64) 8 C.sp.toNat
-  len : WordAt d (C.cv + 16#64) 8 C.K
+  ref2 : WordAt d C.r 8 C.cv.toNat
+  vec : WordAt d C.cv 8 C.vp.toNat
+  buf : WordAt d (C.vp + 8#64) 8 C.sp.toNat
+  len : WordAt d (C.vp + 16#64) 8 C.K
   seg : ∀ k < C.K, WordAt d (C.sp + BitVec.ofNat 64 (8 * k)) 8 (C.seg k).toNat
   view : WordAt d (C.e + 8#64) 8 C.v.toNat
   tot : WordAt d C.v 8 C.tot.toNat
@@ -132,7 +136,7 @@ structure FinishCountsEnvAt (C : CountsLayout) (d : DataMem) : Prop where
 
 /-- The 8-byte words the count pass's trampoline reads. -/
 def CountsLayout.words (C : CountsLayout) (a : BitVec 64) : Prop :=
-  a = C.data ∨ a = C.e ∨ a = C.r ∨ a = C.cv + 8#64 ∨ a = C.cv + 16#64 ∨
+  a = C.data ∨ a = C.e ∨ a = C.r ∨ a = C.cv ∨ a = C.vp + 8#64 ∨ a = C.vp + 16#64 ∨
     (∃ k < C.K, a = C.sp + BitVec.ofNat 64 (8 * k)) ∨ a = C.e + 8#64 ∨ a = C.v ∨
     a = C.v + 8#64 ∨ a = C.v + 16#64
 
@@ -272,7 +276,7 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (fixupsW fx w L))
     (hjob : JobSpec rt S T tbs off (finishFixupsJob data vt w L) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -363,7 +367,8 @@ theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {T w0 : Nat} {F : FixupsLayout} (hw : 0 < F.w) {vt : BitVec 64}
     {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
     (hjob : JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -395,13 +400,13 @@ def countAddr (tot : BitVec 64) (seg : Nat → BitVec 64) (j q : Nat) : BitVec 6
   (if q = 0 then tot else seg (q - 1)) + BitVec.ofNat 64 (4 * j)
 
 /-- Pc `j`'s counts: the run's total, then the `K` segments'. -/
-def slotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
+def countSlotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
     Nat × List Nat :=
   (wordOf d (countAddr tot seg j 0) 4, (List.range K).map fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4)
 
 /-- Pc `j`'s counts made serial: the total, then each segment's count the total before it. -/
 def slotNew (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) : List Nat :=
-  let r := scanCounts (slotVals tot seg K j d).1 (slotVals tot seg K j d).2
+  let r := scanCounts (countSlotVals tot seg K j d).1 (countSlotVals tot seg K j d).2
   r.1 :: r.2
 
 /-- Pc `j`'s pass: its `K + 1` words written with their serial values, from the values they held. -/
@@ -455,7 +460,7 @@ theorem slots_taskRegions {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat
       have hl : (List.range K).map (fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4) =
           (List.range K).map (fun k ↦ wordOf d' (countAddr tot seg j (k + 1)) 4) :=
         List.map_congr_left fun k hk ↦ hw (k + 1) (by simp only [List.mem_range] at hk; omega)
-      simp only [slotNew, slotVals, hw 0 (by omega), hl]
+      simp only [slotNew, countSlotVals, hw 0 (by omega), hl]
     rw [get?_slotScan h hj d (by omega) hpq, get?_slotScan h hj d' (by omega) hpq, hv]
   disjoint j j' hj hj' hjj p := by
     rintro ⟨q, -, hq, -, hpq⟩ ⟨q', -, hq', -, hpq'⟩
@@ -514,7 +519,8 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hc : CountsApart tot seg K P cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (countsW tot seg K P))
     (hjob : JobSpec rt S T tbs off (finishCountsJob data vt P) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -549,28 +555,49 @@ structure CountsInv (C : CountsLayout) (d : DataMem) : Prop where
   mapped : ∀ j < C.P, ∀ q < C.K + 1, Mapped d (countAddr C.tot C.seg j q) 4
   apart : ∀ p, C.Reads p → ∀ j < C.P, ¬ slotReg C.tot C.seg C.K j p
 
+/-- The count pass's words do not wrap around: the environment's word at `data`, the closure's two
+words at `e`, the references at `r` and `cv`, the `Vec`'s buffer and length, the view's three
+words, the segments' arrays' addresses, the run's counts and each count. -/
+structure CountsNoWrap (C : CountsLayout) : Prop where
+  data : C.data.toNat + 8 ≤ 2 ^ 64
+  e : C.e.toNat + 16 ≤ 2 ^ 64
+  r : C.r.toNat + 8 ≤ 2 ^ 64
+  cv : C.cv.toNat + 8 ≤ 2 ^ 64
+  vec : (C.vp + 8#64).toNat + 16 ≤ 2 ^ 64
+  view : C.v.toNat + 24 ≤ 2 ^ 64
+  sp : C.sp.toNat + 8 * C.K < 2 ^ 64
+  tot : C.tot.toNat + 4 * C.P < 2 ^ 64
+  count : ∀ j < C.P, ∀ q < C.K + 1, (countAddr C.tot C.seg j q).toNat + 4 ≤ 2 ^ 64
+
 /-- The count pass's bytes, which the trampoline's stack must not hold: its words and the
 counts. -/
 def CountsLayout.J (C : CountsLayout) (p : BitVec 64) : Prop :=
   C.Reads p ∨ ∃ j < C.P, slotReg C.tot C.seg C.K j p
 
+/-- The count pass's invariant survives a change of memory that keeps what the trampoline reads
+and keeps mapped memory mapped. -/
+theorem CountsInv.of_reads {C : CountsLayout} {d d' : DataMem} (h : CountsInv C d) (hk : Kept d d')
+    (hag : ∀ p, C.Reads p → d'.get? p = d.get? p) : CountsInv C d' := by
+  have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+    reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+  exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
+    hw (.inr (.inr (.inl rfl))) h.env.ref2, hw (.inr (.inr (.inr (.inl rfl)))) h.env.vec,
+    hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.buf,
+    hw (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h.env.len,
+    fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩))))))) (h.env.seg k hk),
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.view,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.tot,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))))) h.env.width,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl)))))))))) h.env.count⟩,
+    fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
+
 /-- **The count pass's invariant reads no count.** -/
 theorem countsInv_frame (C : CountsLayout) :
     InvFrame (CountsInv C) (countsW C.tot C.seg C.K C.P) := by
-  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
-  · have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
-      reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
-    refine ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
-      hw (.inr (.inr (.inl rfl))) h.env.vec, hw (.inr (.inr (.inr (.inl rfl)))) h.env.buf,
-      hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.len,
-      fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩)))))) (h.env.seg k hk),
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))) h.env.view,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.tot,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.width,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl))))))))) h.env.count⟩,
-      fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
-  · rintro ⟨e, -, -, he, hr⟩
-    exact h.apart p hp e he hr
+  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ h.of_reads hk hag)
+    (fun d h t _ p hp ↦ ?_)
+  rintro ⟨e, -, -, he, hr⟩
+  exact h.apart p hp e he hr
 
 /-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
 `CountsInv` and the job's bytes `CountsLayout.J`. -/
@@ -579,7 +606,8 @@ theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec
     {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hjob : JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
-      (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq) :
+      (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq
+      (fun _ ↦ [])) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -612,10 +640,10 @@ theorem finishCounts_site_model {tot : BitVec 64} {seg : Nat → BitVec 64} {K P
     (hq : q < K + 1)
     (hf : ∀ i < 4, ¬ DrainFrame S σ T lines m (countAddr tot seg j q + BitVec.ofNat 64 i)) :
     let r := runClaims (loopEff (mapRange (chunkLo 4096) (chunkHi 4096 P)
-      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ slotVals tot seg K j m.dmem) j
+      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ countSlotVals tot seg K j m.dmem) j
     WordAt m'.dmem (countAddr tot seg j q) 4 ((r.1 :: r.2).getD q 0 % 2 ^ 32) := by
   intro r
-  have hr' : r = scanCounts (slotVals tot seg K j m.dmem).1 (slotVals tot seg K j m.dmem).2 := by
+  have hr' : r = scanCounts (countSlotVals tot seg K j m.dmem).1 (countSlotVals tot seg K j m.dmem).2 := by
     simp only [r, finishCounts_deterministic ht hr, ite_eq_left hj]
   rw [hr']
   exact h.word hj hq hf

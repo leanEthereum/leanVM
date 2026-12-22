@@ -77,7 +77,8 @@ theorem modelProve_eq_specProve_shim
     (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked leaves
       mle threads nLanes chunkOf)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
@@ -86,8 +87,8 @@ theorem modelProve_eq_specProve_shim
     {program : ProverAsm.Model.Shim.Program}
     (hstack : shimStacked program = (bytecodeWords prog).toArray)
     (hlogP : ProverAsm.Model.Shim.log2Strict program.decoded.prog.length = prog.logSize)
-    (hex : ExecutesAs C₀ program hints (input.word0, input.word1)
-      (Execute.executeOnce G plan hints (input.word0, input.word1)))
+    {segThreads : Nat}
+    (hex : SegExecutesAs C₀ G plan segThreads program hints (input.word0, input.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog input adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? prog input t = some W)
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
@@ -117,17 +118,18 @@ theorem modelProve_eq_specProve_shim
 
 /-- **The end theorem for the program `start` returns.** The input `x`'s words (`Encodes x A`, the
 areas' counts and pointers) are valid (`ValidInput`), `start` on them returns `program` (some
-allocation oracle `o`), and the executor's callee `execute_with` on that program is the serial run
-of the plan `Plan::new` builds from it (`hex`: the compiled program `program.decoded.compiled σ`,
-its hint map in any iteration order `σ`, and the witness `start` decoded). The plan's relation to
-the statement's tabulated program (`PlanRel`, `StreamRel`), the executor's context, the program's
-bytecode and log-size are then derived (`Shim.start_okOr`, `Execute.planNew_rel`): where
-`modelProve_eq_specProve_shim` takes them as hypotheses on an arbitrary `plan`, `hints` and
-`program`, here the program is `start`'s output, `hints` its witness and `plan` is `Plan::new`'s.
+allocation oracle `o`), and the executor's callee `execute_with` on that program is the run with
+segments of the plan `Plan::new` builds from it (`hex`: the compiled program
+`program.decoded.compiled σ`, its hint map in any iteration order `σ`, and the witness `start`
+decoded). The plan's relation to the statement's tabulated program (`PlanRel`, `StreamRel`), the
+executor's context, the program's bytecode and log-size are then derived (`Shim.start_okOr`,
+`Execute.planNew_rel`): where `modelProve_eq_specProve_shim` takes them as hypotheses on an
+arbitrary `plan`, `hints` and `program`, here the program is `start`'s output, `hints` its witness
+and `plan` is `Plan::new`'s.
 
 What stays open, as `ProgramIsStart`, is that `cpu::prove` is called on this program: that the
-shim's entry hands `Orch.prove` the value `start` returns, which is a fact about the entry's
-machine code (`leanvm_prover_prove`), not about the model. -/
+shim's entry hands `Orch.prove` the value `start` returns, which is a fact about the entry's machine
+code (`leanvm_prover_prove`), not about the model. -/
 theorem modelProve_eq_specProve_start
     (C₀ : Callees (ModelTypes ProverAsm.Model.Shim.Program Trace Block))
     (hlogB : ∀ p, C₀.logBytecode p = ProverAsm.Model.Shim.log2Strict p.decoded.prog.length)
@@ -139,7 +141,8 @@ theorem modelProve_eq_specProve_start
     (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked leaves
       mle threads nLanes chunkOf)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {x : ProverAsm.Statement.Input} {A : ProverAsm.Statement.Areas}
     (hv : ProverAsm.Statement.ValidInput x) (henc : ProverAsm.Statement.Encodes x A)
     (hmfr : x.adv.mainFrame < 2 ^ 32) {pI pH pA pNB pNL pS pE pV : Nat}
@@ -156,10 +159,10 @@ theorem modelProve_eq_specProve_start
       (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o'))
     {σ : List (Nat × List Execute.RHint)} (hσ : σ.Perm program.decoded.hints)
-    (hex : ExecutesAs C₀ program program.decoded.witness (x.input.word0, x.input.word1)
-      (Execute.executeOnce G
-        (Execute.planNew (program.decoded.compiled σ) program.decoded.witness).1
-        program.decoded.witness (x.input.word0, x.input.word1)))
+    {segThreads : Nat}
+    (hex : SegExecutesAs C₀ G
+      (Execute.planNew (program.decoded.compiled σ) program.decoded.witness).1 segThreads
+      program program.decoded.witness (x.input.word0, x.input.word1))
     {t : LeanVM.Semantics.Execution x.prog} (he : Exec.execute x.prog x.input x.adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? x.prog x.input t = some W)
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
@@ -199,8 +202,8 @@ theorem modelProve_eq_specProve_start
   obtain ⟨Cx, hC⟩ := Execute.ctxOf_ok Execute.gInj hgood hencp program.decoded.witness
   obtain ⟨hP, hS', hmf⟩ := Execute.planNew_rel Execute.gInj hgood hencp hw hC
   rw [← hexe] at he
-  exact modelProve_eq_specProve_shim C₀ hlogB hM F hv.1 hC hP hS' hmf hw hb hl hex he hW hρ hrun
-    hfit hR hB hkec
+  exact modelProve_eq_specProve_shim C₀ hlogB hM F hv.1 hC hP hS' hmf hw hb hl hex he hW
+    hρ hrun hfit hR hB hkec
 
 
 end
