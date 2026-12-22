@@ -22,6 +22,19 @@ open ProverAsm.Model.Shim (decodeOp badInput)
 
 set_option Elab.async false
 
+/-! The walks this module's leaf checks read: a walk's states are its module's definitions, so
+the kernel's checks on them stay here. -/
+
+@[expose] public section
+
+sym_walk wXor := run code (jumpTable code) cuts (arm 14).i (arm 14).S
+sym_walk wMul := run code (jumpTable code) cuts (arm 78).i (arm 78).S
+sym_walk wSet := run code (jumpTable code) cuts (arm 44).i (arm 44).S
+sym_walk wDeref := run code (jumpTable code) cuts (arm 59).i (arm 59).S
+sym_walk wJump := run code (jumpTable code) cuts (arm 30).i (arm 30).S
+
+end
+
 public section
 
 theorem zeroFrom4 (w : Nat → Nat) : ZeroFrom w 4 ↔

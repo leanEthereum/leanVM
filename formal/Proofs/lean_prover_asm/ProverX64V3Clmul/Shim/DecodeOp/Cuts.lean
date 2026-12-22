@@ -102,29 +102,6 @@ def kWords : Cut2 :=
 
 def cuts : List Nat := [10, 136, 173, 218]
 
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-
-sym_walk wDisp := run code (jumpTable code) cuts disp.i disp.S
-
-sym_walk wXor := run code (jumpTable code) cuts (arm 14).i (arm 14).S
-
-sym_walk wMul := run code (jumpTable code) cuts (arm 78).i (arm 78).S
-
-sym_walk wSet := run code (jumpTable code) cuts (arm 44).i (arm 44).S
-
-sym_walk wDeref := run code (jumpTable code) cuts (arm 59).i (arm 59).S
-
-sym_walk wJump := run code (jumpTable code) cuts (arm 30).i (arm 30).S
-
-sym_walk wKeccak := run code (jumpTable code) cuts (arm 102).i (arm 102).S
-
-sym_walk wFlags := run code (jumpTable code) cuts kFlags.i kFlags.S
-
-sym_walk wMid := run code (jumpTable code) cuts kMid.i kMid.S
-
-sym_walk wWords := run code (jumpTable code) cuts kWords.i kWords.S
-
-
 end
 
 end ProverX64V3Clmul.Shim.DecodeOp

@@ -23,6 +23,16 @@ open ProverAsm.Model.Shim (decodeOp badInput)
 
 set_option Elab.async false
 
+/-! The walks this module's leaf checks read: a walk's states are its module's definitions, so
+the kernel's checks on them stay here. -/
+
+@[expose] public section
+
+sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
+sym_walk wDisp := run code (jumpTable code) cuts disp.i disp.S
+
+end
+
 public section
 
 variable [Host] {k : Nat} {m0 : MachineData}
