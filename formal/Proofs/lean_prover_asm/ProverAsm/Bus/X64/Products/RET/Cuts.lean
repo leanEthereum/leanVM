@@ -25,13 +25,14 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 pointer (151); the result (own region 0, at `2912(%rsp)`). -/
 def res : Cut2 :=
   cut2 1358 [(.rax, .var 150), (.r15, .var 151)] [] (rs := [(5, 96)]) (al := [(.load 8 2912 8, own 0, 0)])
+    (ret := 1378)
 
 namespace RET
 
 /-- After `drop_glue` (1378), and after each clone's `free` (1382, 1387, 1392). -/
-def dg : Cut2 := cut2 1378 [] []
-def f1 : Cut2 := cut2 1382 [] []
-def f2 : Cut2 := cut2 1387 [] []
+def dg : Cut2 := cut2 1378 [] [] (ret := 1382)
+def f1 : Cut2 := cut2 1382 [] [] (ret := 1387)
+def f2 : Cut2 := cut2 1387 [] [] (ret := 1392)
 def f3 : Cut2 := cut2 1392 [] []
 
 /-- `RET`'s walks' stops. -/

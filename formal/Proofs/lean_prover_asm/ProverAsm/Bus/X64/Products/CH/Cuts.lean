@@ -20,9 +20,9 @@ The cuts state the live registers over ghosts (an edge's check rewrites no load)
 (`BIN.wLoop`) and the `ProverState` (own region 0, ghost 3); what else the local area holds is the
 invariants'. Inside: `CH.kid t` (2694, 2718, 2742), tree `t`'s children (own region 1, read-only,
 ghost `195 + t`); the returns of the twelve `add_scalar` calls (`CH.asRets`), of the two `duplex`
-calls (2815, 2829); the fold loop's head (`.LBB384_361`, 2848) and exit (2998); `malloc(48)`'s
-return (3000) and its block (3002, own region 1, born, ghost 192); the old point's `free` (3015);
-the twelve `Vec`s' frees (`CH.frees`). Each turn of the fold loop is cut after each of its three
+calls (2815, 2829), the second's block (`.LBB384_359`, 2825); the fold loop's head
+(`.LBB384_361`, 2848) and exit (2998); `malloc(48)`'s return (3000) and its block (3002, own
+region 1, born, ghost 192); the old point's `free` (3015); the twelve `Vec`s' frees (`CH.frees`). Each turn of the fold loop is cut after each of its three
 products' carry-less multiplications (`CH.lp1`, `CH.lp2`, `CH.lp3`) and between the products
 (`CH.lmA`, `CH.lm`), so that no edge's ghost is a product's whole reduction.
 
@@ -43,35 +43,40 @@ def ch : Cut2 := BIN.cutB 2689 [] BIN.wLoop (rs := R.psR) (al := R.psA)
 
 /-- **`.LBB384_368`** (directive 3028), the round point's block to free: RBX its pointer
 (`2192(%rsp)`, ghost 150), R12 the new point's length (`504(%rsp)`, ghost 151). -/
-def ch368 : Cut2 := BIN.cutB 3028 [(.rbx, .var 150), (.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA)
+def ch368 : Cut2 :=
+  BIN.cutB 3028 [(.rbx, .var 150), (.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA) (ret := 3031)
 
 /-- **`.LBB384_369`** (directive 3031): R12 the new point's length (`504(%rsp)`, ghost 151). -/
-def ch369 : Cut2 := BIN.cutB 3031 [(.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA)
+def ch369 : Cut2 := BIN.cutB 3031 [(.r12, .var 151)] BIN.wLoop (rs := R.psR) (al := R.psA) (ret := 3037)
 
 namespace CH
 
 open BIN R
 
 /-- A cut of `CH` over the loop's words and the `ProverState`. -/
-def cutC (i : Nat) (regs : List (Reg64 × Sym)) (rs : List (Nat × Nat) := []) (ro born : List Nat := []) :
-    Cut2 :=
-  cutB i regs wLoop (rs := psR ++ rs) (al := psA) (ro := ro) (born := born)
+def cutC (i : Nat) (regs : List (Reg64 × Sym)) (rs : List (Nat × Nat) := []) (ro born : List Nat := [])
+    (ret : Nat := 0) : Cut2 :=
+  cutB i regs wLoop (rs := psR ++ rs) (al := psA) (ro := ro) (born := born) (ret := ret)
 
 /-- Tree `t`'s children (after their length's check): RAX their pointer, own region 1. -/
-def kid (t : Nat) : Cut2 := cutC ([2694, 2718, 2742].getD t 0) [(.rax, .ptr (own 1) 0)] [(195 + t, 96)] [own 1]
+def kid (t : Nat) : Cut2 :=
+  cutC ([2694, 2718, 2742].getD t 0) [(.rax, .ptr (own 1) 0)] [(195 + t, 96)] [own 1] (ret := [2705, 2729, 2753].getD t 0)
 
-/-- The returns of `add_scalar`: RBX `ps`. -/
+/-- The returns of `add_scalar`: RBX `ps`. Each calls the next `add_scalar` (3 directives on) but
+the last of a tree's; the last calls the low challenge's `duplex`. -/
 def asRets : List Nat := [2705, 2708, 2711, 2714, 2729, 2732, 2735, 2738, 2753, 2756, 2759, 2762]
 
-def asRet (i : Nat) : Cut2 := cutC i [(.rbx, v 3)]
+def asRet (i : Nat) : Cut2 := cutC i [(.rbx, v 3)] (ret := if i = 2762 then 2815 else i + 3)
 
-/-- The returns of the two `duplex`: RBX `ps`. -/
+/-- The returns of the two `duplex`: RBX `ps`; between them `.LBB384_359` (2825), the high
+challenge's `duplex` (the low one's taken from the ground, or after its `duplex`). -/
 def dx1 : Cut2 := cutC 2815 [(.rbx, v 3)]
+def dl2 : Cut2 := cutC 2825 [(.rbx, v 3)] (ret := 2829)
 def dx2 : Cut2 := cutC 2829 []
 
 /-- The returns of `malloc(48)` (RAX the block, ghost 192) and the block (own region 1, born). -/
 def ml : Cut2 := cutC 3000 [(.rax, v 192)]
-def mk : Cut2 := cutC 3002 [(.rax, .ptr (own 1) 0)] [(192, 48)] [] [own 1]
+def mk : Cut2 := cutC 3002 [(.rax, .ptr (own 1) 0)] [(192, 48)] [] [own 1] (ret := 3015)
 
 /-- After the old point's `free`: R15 the new point's block. -/
 def fr : Cut2 := cutC 3015 [(.r15, v 192)]
@@ -82,7 +87,7 @@ def frees : List Nat := [3037, 3042, 3047, 3052, 3057, 3062, 3067, 3072, 3077, 3
 
 def freeRet (i : Nat) : Cut2 :=
   cutB i [(.r12, v 153), (.r14, v 152), (.r15, v 151)] (wLoop ++ if i = 3093 then [⟨8, 80, 8, v 153⟩] else [])
-    (rs := psR) (al := psA)
+    (rs := psR) (al := psA) (ret := ((frees.zip frees.tail).lookup i).getD 0)
 
 /-- The fold loop's turn: RAX `8 k` (`k = 2 + 13 i`, ghost 198, below 29: RAX indexes the trees'
 children `Vec`s at `1808 + 104 i`), RCX `2960 + 24 i` in the local area (ghost 199 `i`, below 3:
@@ -143,14 +148,14 @@ def lp3 : Cut2 :=
   turnCut 2968 [(.rdx, v 220)] [vg .mm6 214, vg .mm7 244, vg .mm8 246, vg .mm9 248, vg .mm15 218]
 
 /-- The fold loop's exit (2998). -/
-def ex : Cut2 := cutC 2998 []
+def ex : Cut2 := cutC 2998 [] (ret := 3000)
 
 /-- `CH`'s walks' stops: its cuts, `RL`'s `.LBB384_1034` (8643), `lp` (1435), `res` (1358), the
-panics. -/
+panics' calls of stop entries. -/
 def stops : List Nat :=
   [2689, 2694, 2718, 2742] ++ asRets ++
-    [2815, 2829, 2848, 2853, 2881, 2906, 2924, 2950, 2968, 2998, 3000, 3002, 3015, 3028, 3031] ++
-    frees ++ [8643, 1435, 1358, 8818, 8918, 8927]
+    [2815, 2825, 2829, 2848, 2853, 2881, 2906, 2924, 2950, 2968, 2998, 3000, 3002, 3015, 3028, 3031] ++
+    frees ++ [8643, 1435, 1358, 8823, 8925, 8930]
 
 end CH
 

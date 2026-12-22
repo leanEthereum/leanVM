@@ -101,6 +101,7 @@ def psA : List (Sym × Nat × Int) := [(.var 3, own 0, 0)]
 /-- The roots copied (at 672 all but tree 2's last lane, at 2720 all). -/
 def cp : Cut2 :=
   cut2 1259 [(.r15, c59)] (wR ++ (nine 672 135).take 8 ++ wCp ++ wRoots) (rs := psR) (al := psA)
+    (ret := 1280)
 
 /-- The first push's lanes: the root of tree 0 in RBX, R14, R15. -/
 def lanes0 : List (Reg64 × Sym) := [(.r13, c59), (.rbx, .var 135), (.r14, .var 136), (.r15, .var 137)]
@@ -118,15 +119,15 @@ def cnt : Sym := .var 144
 def dx (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
   cut2 i ((.r12, .var 3) :: lanes) w (rs := psR) (al := psA)
 
-/-- The lane store: RDI the count, `4 c < 13`. -/
-def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) : Cut2 :=
-  let c := cut2 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA)
+/-- The lane store: RDI the count, `4 c < 13`; `ret` the return of `do_reserve_and_handle`. -/
+def ln (i : Nat) (lanes : List (Reg64 × Sym)) (w : List Write) (ret : Nat) : Cut2 :=
+  let c := cut2 i ((.rdi, cnt) :: lanes) w (rs := psR) (al := psA) (ret := ret)
   { c with bounds := c.bounds ++ [(.bin .shl .W64 cnt (.lit 2), 13)] }
 
 def dx0 : Cut2 := dx 1280 lanes0 (wR ++ wCp ++ wRoots)
-def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots)
+def ln0 : Cut2 := ln 1281 lanes0 (wR ++ wCp ++ wRoots) 8841
 def dx2 : Cut2 := dx 1319 lanes2 wPush
-def ln2 : Cut2 := ln 1320 lanes2 wPush
+def ln2 : Cut2 := ln 1320 lanes2 wPush 8849
 
 /-- The proof's bytes' end, `ptr + len` of `240(ps)`, the length ghost 145. -/
 def tail : Sym := .bin .add .W64 (.load (own 0) 248 8) (.var 145)
@@ -137,14 +138,17 @@ def rv (i : Nat) (lanes : List (Reg64 × Sym)) : Cut2 := cut2 i lanes wPush (rs 
 def rv0 : Cut2 := rv 8841 lanes0
 def rv2 : Cut2 := rv 8849 lanes2
 
-/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`). -/
-def push (i g : Nat) (lanes : List (Reg64 × Sym)) : Cut2 :=
+/-- A push's head: RSI the proof's length, the 24 bytes at its end (own region 1, ghost `g`); `ret`
+the return of the next push's `duplex`. -/
+def push (i g : Nat) (lanes : List (Reg64 × Sym)) (ret : Nat := 0) : Cut2 :=
   cut2 i ((.rsi, .var 145) :: lanes) wPush (rs := psR ++ [(g, 24)]) (al := psA ++ [(tail, own 1, 0)])
+    (ret := ret)
 
-/-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics. -/
+/-- `R`'s and `LH`'s walks' stops: the cuts, `BIN`'s entry (1401), `RET`'s (1358), the panics'
+calls of stop entries (`panicSites`). -/
 def stops : List Nat :=
   [1221, 1223, 1259, 1281, 1298, 1320, 1335, 1358, 1401, 8841, 8849,
-    8787, 8805, 8811, 9052, 9055]
+    8792, 8809, 8816, 9061]
 
 end R
 
@@ -156,7 +160,7 @@ def rt : Cut2 := cut2 1207 [(.r15, c59)] (wR ++ nine 672 120)
 
 open R in
 /-- **`LH`'s first head** (`.LBB384_162`, directive 1298): the root of tree 0's push. -/
-def push0 : Cut2 := push 1298 146 lanes0
+def push0 : Cut2 := push 1298 146 lanes0 1319
 
 open R in
 /-- **`LH`'s second head** (`.LBB384_167`, directive 1335): the root of tree 2's push. -/

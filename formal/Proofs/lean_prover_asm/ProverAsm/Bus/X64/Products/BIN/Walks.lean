@@ -13,7 +13,7 @@ under the ghosts the leaf gives the next cut (`srcσ`), the calls of `duplex` (`
 and the challenge's, its 24 bytes at 672 the challenge's ghosts 178 to 180), of
 `do_reserve_and_handle`, of `malloc(24)` (RAX the new point's block, ghost 181) and of `free`. An even layer
 goes to `Q`'s `qs` (2039, from `BIN.hd` or `BIN.dl`: RBX the point's length, R14 the layer). A leaf
-at a panic label is not checked here.
+at a panic's call of a stop entry reaches it by `panic_site` (`Products/Stops`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -28,7 +28,7 @@ namespace BIN
 @[expose] public section
 
 /-- The `j`th push's cuts. -/
-abbrev P (j : Nat) : Push := pushes.getD j ⟨0, 0, 0, 0⟩
+abbrev P (j : Nat) : Push := pushes.getD j ⟨0, 0, 0, 0, 0⟩
 
 /-- A word of the local area at `o` as ghost `g`, for each `(g, o)`. -/
 def words (l : List (Nat × Nat)) : List (Nat × Src) := l.map fun q => (q.1, .word q.2)
@@ -143,22 +143,22 @@ theorem okHdLb : edgeOk2 (srcσ wkHd.S1 belowσ) hd lb 25 wkHd.S1 R.lims = true 
 theorem okDlLb : edgeOk2 (srcσ wkDl.S0 belowσ) dl lb 25 wkDl.S0 R.lims = true := by
   heavy_decide
 
-theorem okLbT0 : edgeOk2 (srcσ wkLb.S1 σLbT0) lb t0 28 wkLb.S1 R.lims = true := by
+theorem okLbT0 : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0 28 wkLb.S2 R.lims = true := by
   heavy_decide
 
-theorem okLbT0_2 : edgeOk2 (srcσ wkLb.S2 σLbT0) lb t0 28 wkLb.S2 R.lims = true := by
+theorem okLbT0_2 : edgeOk2 (srcσ wkLb.S3 σLbT0) lb t0 28 wkLb.S3 R.lims = true := by
   heavy_decide
 
-theorem okT0T1 : edgeOk2 (srcσ wkT0.S1 σT0T1) t0 t1 28 wkT0.S1 R.lims = true := by
+theorem okT0T1 : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1 28 wkT0.S2 R.lims = true := by
   heavy_decide
 
-theorem okT0T1_2 : edgeOk2 (srcσ wkT0.S2 σT0T1) t0 t1 28 wkT0.S2 R.lims = true := by
+theorem okT0T1_2 : edgeOk2 (srcσ wkT0.S3 σT0T1) t0 t1 28 wkT0.S3 R.lims = true := by
   heavy_decide
 
-theorem okT1T2 : edgeOk2 (srcσ wkT1.S1 σT1T2) t1 t2 28 wkT1.S1 R.lims = true := by
+theorem okT1T2 : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2 28 wkT1.S2 R.lims = true := by
   heavy_decide
 
-theorem okT1T2_2 : edgeOk2 (srcσ wkT1.S2 σT1T2) t1 t2 28 wkT1.S2 R.lims = true := by
+theorem okT1T2_2 : edgeOk2 (srcσ wkT1.S3 σT1T2) t1 t2 28 wkT1.S3 R.lims = true := by
   heavy_decide
 
 theorem okT2Ln0 : edgeOk2 (srcσ wkT2.S1 σT2Ln0) t2 (P 0).lnC 25 wkT2.S1 R.lims = true := by
@@ -236,7 +236,7 @@ theorem okHd4Ln5 : edgeOk2 (srcσ wkPh4.S1 cntσ) (P 4).hdC (P 5).lnC 25 wkPh4.S
 theorem okHd5Chl : edgeOk2 (srcσ wkPh5.S1 σChl) (P 5).hdC chl 25 wkPh5.S1 R.lims = true := by
   heavy_decide
 
-theorem okMlMk : edgeOk2 (srcσ wkMl.S0 []) ml mk 25 wkMl.S0 R.lims = true := by
+theorem okMlMk : edgeOk2 (srcσ wkMl.S1 []) ml mk 25 wkMl.S1 R.lims = true := by
   heavy_decide
 
 theorem okMkNx : edgeOk2 (srcσ wkMk.S0 σNx) mk nx 25 wkMk.S0 R.lims = true := by
