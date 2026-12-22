@@ -134,13 +134,12 @@ theorem keep_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   rcases hr with rfl | rfl | rfl | rfl | rfl
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
-  · obtain ⟨hnw, hap⟩ := hF.2.2.2.2.1
+  · have hnw := hF.2.2.2.2.1
+    have hsh := hF.2.2.2.2.2.1
+    have hd : DispatchShared pool wp T cell m0.dmem p := .inr (.inl (by unfold InRange at hin ⊢; omega))
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
-    refine ⟨(hF.2.2.2.2.2.1 i hi).1, TopologyAt.mapped hPool.1 i hi, fun hb => ?_⟩
-    rw [inRange_iff hlo] at hb
-    rw [inRange_iff hnw] at hin
-    unfold Apart at hap
-    rw [hsub] at hb hap
+    refine ⟨(hsh.2 _ hd).2.1, TopologyAt.mapped hPool.1 i hi, fun hb => (hsh.2 _ hd).1 ?_⟩
+    unfold scratchRet InRange at *
     omega
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact got "free" (by simp [runtimeSyms]) hin
