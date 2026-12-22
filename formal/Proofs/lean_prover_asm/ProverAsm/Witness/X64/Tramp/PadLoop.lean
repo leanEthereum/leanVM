@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadWalks
+public meta import ProverAsm.Witness.X64.Tramp.PadWalks
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 public import ProverAsm.Witness.X64.Tramp.Stream
 public import ProverAsm.Witness.X64.Tramp.Interfaces
 
@@ -33,15 +36,15 @@ theorem wL_leaves : ∃ c, run code (jumpTable code) [padLoopAt, padLoopOut] pad
   ⟨_, wL, rfl⟩
 
 theorem wL_bytes : ∀ i < 64, findWrite 0 i wL.S0.mem = some (.load 1 (8 * (i / 8)) 8, i % 8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wL_regs : wL.S0.reg .rax = some (.bin .add .W64 (.lit 64) (.var 71)) ∧
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rcx → wL.S0.reg r = lT.S.reg r := by
-  decide +kernel
+  heavy_decide
 
-theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by decide +kernel
+theorem wL_within : writesWithin wL.S0 [(0, 0, 64)] = true := by heavy_decide
 
-theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by decide +kernel
+theorem lT_some : ∀ r ∈ allRegs, (lT.S.reg r).isSome = true := by heavy_decide
 
 section
 variable [Kraken.Labels]

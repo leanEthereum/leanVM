@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadLoop
+public meta import ProverAsm.Witness.X64.Tramp.PadWalks
+public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverAsm.Runtime.Bytes
 public import Mathlib.Data.BitVec
@@ -92,7 +94,7 @@ public structure PadOk (x : PadCtx) : Prop where
   colN : x.col.toNat + 8 * (x.slots * x.n) ≤ 2 ^ 64
   padN : x.pad.toNat + 8 * x.padLen ≤ 2 ^ 64
   colPad : Apart x.col (8 * (x.slots * x.n)) x.pad (8 * x.padLen)
-  colStk : Apart x.col (8 * (x.slots * x.n)) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
+  colStk : 0 < x.slots → Apart x.col (8 * (x.slots * x.n)) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
   padStk : 0 < x.padLen → Apart x.pad (8 * x.padLen) (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
   gotN : NoWrap (gotAddr "memcpy") 8
   gotStk : Apart (gotAddr "memcpy") 8 (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312)
@@ -234,6 +236,7 @@ structure SlotNums (x : PadCtx) (s : Nat) : Prop where
   Bpos : 0 < x.B s
   hmod : ((x.D s).toNat + x.h s) % 64 = 0
   padPos : 0 < x.padLen
+  slotPos : 0 < x.slots
 
 theorem slotNums (hx : PadOk x) {s : Nat} (hs : s < x.slots) (hp : 512 * (s + 1) ≤ x.padLen) :
     SlotNums x s := by
@@ -246,7 +249,7 @@ theorem slotNums (hx : PadOk x) {s : Nat} (hs : s < x.slots) (hp : 512 * (s + 1)
   have hp' : (x.P s).toNat = x.pad.toNat + 4096 * s := by
     unfold PadCtx.P; rw [toNat_add_ofNat_of (by omega)]
   have hh : x.h s < 64 := by unfold PadCtx.h; omega
-  refine ⟨hd, by omega, by omega, hp', by omega, hh, ?_, ?_, ?_, ?_, by omega⟩
+  refine ⟨hd, by omega, by omega, hp', by omega, hh, ?_, ?_, ?_, ?_, by omega, by omega⟩
   · unfold PadCtx.B; omega
   · unfold PadCtx.B; omega
   · unfold PadCtx.B; omega
@@ -275,14 +278,14 @@ theorem wH2_leaf : wH2.S0.reg .rsp = some (.ptr 0 0) ∧ wH2.S0.reg .rbp = some 
     (∀ i < 8, findWrite 0 (168 + i) wH2.S0.mem = some (.var 31, i)) ∧
     (∀ i < 8, findWrite 0 (200 + i) wH2.S0.mem = some (.bin .add .W64 (.var 30) (.lit 1), i)) ∧
     (∀ i < 8, findWrite 0 (232 + i) wH2.S0.mem = some (.var 32, i)) := by
-  decide +kernel
+  heavy_decide
 
 theorem wM1_leaf : wM1.S0.mem = [] ∧ wM1.S0.reg .rsp = some (.ptr 0 8) ∧
     wM1.S0.reg .rbp = some (.reg .rbp) ∧ wM1.S0.reg .rax = some (.lit 0) ∧
     wM1.S0.reg .r14 = some (.var 70) ∧ wM1.S0.reg .r15 = some (.var 72) ∧
     wM1.S0.reg .rbx = some (.var 61) ∧ wM1.S0.reg .r13 = some (.var 42) ∧
     wM1.S0.reg .r12 = some (.var 43) := by
-  decide +kernel
+  heavy_decide
 
 /-- `B ||| h`, the bytes the first `memcpy` and the loop copied. -/
 @[expose] public def bhE : Sym := .bin .or .W64 (.var 61) (.var 42)
@@ -292,13 +295,13 @@ theorem wX_leaf : wX.S0.reg .rsp = some (.ptr 0 0) ∧ wX.S0.reg .rbp = some (.r
     wX.S0.reg .rsi = some (.bin .add .W64 bhE (.load 0 8 8)) ∧
     wX.S0.reg .rdx = some (.bin .and .W32 (.var 43) (.lit 63)) ∧
     writesWithin wX.S0 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wM2_leaf : wM2.S0.mem = [] ∧ wM2.S0.reg .rsp = some (.ptr 0 8) ∧
     wM2.S0.reg .rbp = some (.reg .rbp) ∧ wM2.S0.reg .rax = some (.load 0 200 8) ∧
     wM2.S0.reg .rcx = some (.bin .add .W64 (.load 0 56 8) (.load 0 232 8)) ∧
     wM2.S0.reg .r14 = some (.bin .add .W64 (.load 0 64 8) (.load 0 168 8)) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The walks' environments -/
 
@@ -404,9 +407,12 @@ theorem not_inRange {X a : BitVec 64} {n : Nat} (hX : X.toNat + n ≤ 2 ^ 64)
 theorem notCol (hx : PadOk x) {X : BitVec 64} {len : Nat} (h1 : x.col.toNat ≤ X.toNat)
     (h2 : X.toNat + len ≤ x.col.toNat + 8 * (x.slots * x.n)) {a : BitVec 64} (ha : InStk x a) :
     ¬ InRange X len a := by
-  have := hx.colStk; have := hx.colN; have := stk_toNat hx; have := hx.fS
+  intro h
+  have hl : 0 < len := by unfold InRange at h; omega
+  have hsl : 0 < x.slots := Nat.pos_of_ne_zero fun h0 ↦ by rw [h0] at h2; simp at h2; omega
+  have := hx.colStk hsl; have := hx.colN; have := stk_toNat hx; have := hx.fS
   unfold Apart at *; unfold InStk at ha
-  exact not_inRange (by omega) (by omega)
+  exact not_inRange (by omega) (by omega) h
 
 theorem frame_toNat (hx : PadOk x) {o : Nat} (ho : o < 1320) :
     (x.F + BitVec.ofNat 64 o).toNat = x.F.toNat + o := by
@@ -490,7 +496,7 @@ theorem wH_S2 : wH.S2.mem = [] ∧ wH.S2.reg .rsp = some (.ptr 0 8) ∧
     wH.S2.reg .rax = some (.var 30) ∧ wH.S2.reg .r14 = some (.var 31) ∧
     wH.S2.reg .rcx = some (.var 32) ∧ wH.S2.reg .rbp = some (.reg .rbp) ∧
     wH.S2.reg .rdi = some (.bin .shl .W64 (.var 30) (.lit 9)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The checks**: slot `s` of the padding exists (else a panic); then directive `792`, the state
 unchanged but RDI `512·s`. -/
@@ -664,7 +670,7 @@ theorem slot_scratch (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
       ¬ InRange (x.F - BitVec.ofNat 64 x.S) x.S (x.P s + BitVec.ofNat 64 i) := by
   intro i hi
   have := N.dB; have := N.dC; have := N.pB; have := N.pN; have := N.hB
-  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk N.slotPos; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hsk := stk_toNat hx; have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS
   unfold Apart at hcs hps
   have e1 : (x.D s + BitVec.ofNat 64 i).toNat = (x.D s).toNat + i := toNat_add_ofNat_of (by omega)
@@ -759,7 +765,7 @@ theorem slot_Fr (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
     ∀ i < 4096, ¬ x.Fr (x.D s + BitVec.ofNat 64 i) ∧ ¬ x.Fr (x.P s + BitVec.ofNat 64 i) := by
   intro i hi
   have := N.dB; have := N.dC; have := N.pB; have := N.pN
-  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk N.slotPos; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hsk := stk_toNat hx; have hF := F_toNat hx; have := hx.fS
   unfold Apart at hcs hps
   have e1 : (x.D s + BitVec.ofNat 64 i).toNat = (x.D s).toNat + i := toNat_add_ofNat_of (by omega)
@@ -831,7 +837,7 @@ theorem tail_geo (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
       (∀ p, InRange D' (x.tl s) p → InRange (x.D s) 4096 p) := by
   intro D' P'
   have := N.dB; have := N.dC; have := N.pB; have := N.pN; have hab := tl_add N
-  have hcs := hx.colStk; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
+  have hcs := hx.colStk N.slotPos; have hps := hx.padStk N.padPos; have := hx.colN; have := hx.padN
   have hcp := hx.colPad
   have hsk := stk_toNat hx; have hsc := scratch_toNat hx; have hF := F_toNat hx; have := hx.fS
   have := hx.fN
@@ -989,7 +995,7 @@ theorem slot_copy1 (hp : Placed code k) (hmc : MemcpySpec x.S) (hx : PadOk x) {s
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> simp only at h1 h2 <;> omega
   have hdN := N.dN; have hdB := N.dB; have hpN := N.pN; have hpB := N.pB; have hhl := N.hlt
-  have hcp := hx.colPad; have hcs := hx.colStk
+  have hcp := hx.colPad; have hcs := hx.colStk N.slotPos
   unfold Apart at hcp hcs
   have hDmap : ∀ {dd : DataMem}, Kept d.dmem dd → ∀ {o n' : Nat}, 8 * (s * x.n + 512 * x.t) + o + n' ≤
       8 * (x.slots * x.n) → Mapped dd (x.D s + BitVec.ofNat 64 o) n' := fun hk o n' hle ↦ by
