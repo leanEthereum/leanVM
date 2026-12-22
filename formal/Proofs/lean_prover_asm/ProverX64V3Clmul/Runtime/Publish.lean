@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverX64V3Clmul.Trace.Common
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
@@ -32,6 +33,10 @@ the walks read are `TopologyAt.once`, `PoolAt.once`, `PoolAt.lock`, `PoolAt.pois
 word, `PoolAt.workers`, `PoolAt.count`. The wake loop writes only the started workers' parker words
 (`Parkers`), which `PoolMem` holds, so a dispatch writes only `PoolMem`, `IN_TASK` and its own
 stack (`RtAt.of_pub` keeps the runtime's state).
+
+The walks' helpers that every site shares are at the end: the checks on a walk's writes
+(`keepsOff`, `wroteAt`, `untouched`), the bytes a walk left in a frame (`frame_same`), and the wake
+loop's worker addresses (`wAddr`) and end test (`end_eval`).
 -/
 
 namespace ProverX64V3Clmul.Runtime
@@ -284,7 +289,7 @@ theorem poolMem_congr {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
 
 /-- The bytes of a dispatch's thread that the publication reads or writes, besides the pool's: the
 statics, `IN_TASK` at `it`, `WORKER_ID` at `cell`. -/
-def PubBytes [Kraken.Labels] (it cell : BitVec 64) (q : BitVec 64) : Prop :=
+def PubBytes (it cell : BitVec 64) (q : BitVec 64) : Prop :=
   Statics q ∨ InRange it 1 q ∨ InRange cell 8 q
 
 /-! ## The wake loop -/
@@ -451,6 +456,141 @@ theorem RtAt.of_same {rt : Runtime} {σ : RtState} {d d' : DataMem} {W : BitVec 
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun q hq ↦ hw q fun hW ↦ hown q hW hq, LiveApart.of_kept h.2.1 hk,
     GotSlots.of_sameOutside h.2.2 hw hgot⟩
+
+end
+
+/-! ## The walks' helpers -/
+
+section
+open NativeRustcX64.Sym
+open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eq_apply add_ofNat_apply)
+
+theorem eq_of_inRange_one {a x : BitVec 64} (h : InRange a 1 x) : x = a := by
+  unfold InRange at h
+  have h0 : x - a = 0#64 := BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_ofNat]; omega)
+  rw [← BitVec.sub_add_cancel x a, h0, BitVec.zero_add]
+
+/-- Two runs of bytes apart share no byte. -/
+theorem not_inRange_of_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
+    (hb : NoWrap b m) (hq : InRange b m q) : ¬ InRange a n q := fun hq' ↦ by
+  unfold NoWrap at ha hb
+  rw [ProverX64V3Clmul.Runtime.inRange_iff ha] at hq'
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hb] at hq
+  unfold Apart at h
+  omega
+
+/-- **The bytes a walk left**: a byte of the frame's region (region 0, `N` bytes from `F - 8`) whose
+offset no write covers (`P` the offsets written), or of no other region a write goes to, is as
+before. -/
+theorem frame_same [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+    (hwf : env.WFRo) {F : BitVec 64} {N : Nat} (hb0 : env.regions[0]? = some (F - 8#64, N))
+    {rs : List Nat} (hwi : writesIn (0 :: rs) S' = true) {P : Nat → Prop}
+    (hf : ∀ i < N, ¬ P i → findWrite 0 i S'.mem = none) {q : BitVec 64}
+    (hq0 : InRange (F - 8#64) N q → ¬ P (q - (F - 8#64)).toNat)
+    (hqr : ∀ r ∈ rs, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) :
+    d'.dmem.get? q = env.mem0.get? q := by
+  by_cases hin : InRange (F - 8#64) N q
+  · have := hm.mem 0 _ N hb0 _ hin
+    unfold memByte at this
+    rw [hf _ hin (hq0 hin), addr_of_sub'] at this
+    exact this
+  · refine get?_of_unwritten hm hwf hwi fun r hr b sz hb hin' ↦ ?_
+    rcases List.mem_cons.mp hr with rfl | hr
+    · rw [hb0] at hb; cases hb; exact hin hin'
+    · exact hqr r hr b sz hb hin'
+
+/-- **No write covers region `r`'s offsets below `n` outside the ranges `ws`**, a check. -/
+def keepsOff (r n : Nat) (ws : List (Nat × Nat)) (mem : List Write) : Bool :=
+  (List.range n).all fun i ↦ ws.any (fun ab ↦ decide (ab.1 ≤ i ∧ i < ab.2)) || (findWrite r i mem).isNone
+
+theorem keepsOff_none {r n : Nat} {ws : List (Nat × Nat)} {mem : List Write} (h : keepsOff r n ws mem = true)
+    {i : Nat} (hi : i < n) (hw : ∀ ab ∈ ws, ¬ (ab.1 ≤ i ∧ i < ab.2)) : findWrite r i mem = none := by
+  unfold keepsOff at h
+  have := List.all_eq_true.mp h i (List.mem_range.mpr hi)
+  simp only [Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at this
+  rcases this with ⟨ab, hab, h'⟩ | h'
+  · exact absurd h' (hw ab hab)
+  · exact h'
+
+/-- **The `n` bytes at `o` of region `r` are `v`'s**, a check. -/
+def wroteAt (r o n : Nat) (v : Sym) (mem : List Write) : Bool :=
+  (List.range n).all fun i ↦ findWrite r (o + i) mem == some (v, i)
+
+theorem wroteAt_get {r o n : Nat} {v : Sym} {mem : List Write} (h : wroteAt r o n v mem = true) :
+    ∀ i < n, findWrite r (o + i) mem = some (v, i) := fun i hi ↦ by
+  have := List.all_eq_true.mp h i (List.mem_range.mpr hi)
+  simpa using this
+
+/-- `24 T` fits a word where `24 T` bytes do not wrap around. -/
+theorem mul24_lt {T : Nat} (h : 24 * T ≤ 2 ^ 64) : 24 * T < 2 ^ 64 :=
+  Nat.lt_of_le_of_ne h fun e ↦ by
+    have h3 : (24 * T) % 3 = 0 := by rw [show 24 * T = 3 * (8 * T) by omega]; exact Nat.mul_mod_right _ _
+    rw [e] at h3
+    exact absurd h3 (by decide)
+
+/-- **No write covers the `n` bytes at `o` of region `r`**, a check. -/
+def untouched (r o n : Nat) (mem : List Write) : Bool :=
+  (List.range n).all fun i ↦ (findWrite r (o + i) mem).isNone
+
+/-- A word no write covers is as before. -/
+theorem wordAt_untouched [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+    {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {o n v : Nat}
+    (hon : o + n ≤ sz) (hu : untouched r o n S'.mem = true) (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) :
+    WordAt d'.dmem (b + BitVec.ofNat 64 o) n v :=
+  hw.of_agree fun i hi ↦ by
+    have hn := List.all_eq_true.mp hu i (List.mem_range.mpr hi)
+    simp only [Option.isNone_iff_eq_none] at hn
+    have := hm.mem r b sz hb (o + i) (by omega)
+    unfold memByte at this
+    rw [hn, ← add_ofNat_add_ofNat] at this
+    exact this
+
+theorem and32_self_apply {v : Nat} (hv : v < 2 ^ 32) :
+    BinOp.apply .and .W32 (BitVec.ofNat 64 v) (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, BitVec.toNat_setWidth,
+    BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits, Nat.and_self]
+  omega
+
+/-- Worker `j`'s address. -/
+abbrev wAddr (wp : BitVec 64) (j : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (workerBytes * j)
+
+theorem wAddr_inRange {wp : BitVec 64} {T j : Nat} (hj : j < T) {i : Nat} (hi : i < 24) :
+    InRange wp (workerBytes * T) (wAddr wp j + BitVec.ofNat 64 i) := by
+  have := worker_inRange (wp := wp) hj (o := 0) (i := i) (by unfold workerBytes; omega)
+  rwa [Nat.add_zero] at this
+
+theorem wAddr_alias {wp : BitVec 64} {t : Nat} :
+    wp + BitVec.ofNat 64 (24 * t) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24) := by
+  rw [wAddr, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega, BitVec.ofNat_add,
+    BitVec.add_assoc, BitVec.add_assoc, show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide,
+    BitVec.add_zero]
+
+theorem wAddr_noWrap {wp : BitVec 64} {T j : Nat} (hj : j < T) (hw : NoWrap wp (workerBytes * T)) :
+    NoWrap (wAddr wp j) 24 := by
+  unfold NoWrap at *
+  have : workerBytes * (j + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ hj
+  rw [Nat.mul_succ] at this
+  rw [wAddr, toNat_add_ofNat _ _ (by unfold workerBytes at *; omega)]
+  unfold workerBytes at *
+  omega
+
+/-- The wake loop's next worker: the counter `r` (`24 t`, worker `t + 1`'s offset less `24`) plus `24`. -/
+theorem cnt_next [Kraken.Labels] {env : Env} {r : Reg64} {t : Nat} (h : env.regs r = BitVec.ofNat 64 (24 * t)) :
+    (Sym.bin .add .W64 (.lit 24) (.reg r)).eval env = BitVec.ofNat 64 (24 * (t + 1)) := by
+  show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (env.regs r) = _
+  rw [h, add_ofNat_apply]
+  congr 1
+  omega
+
+/-- The wake loop's end test, RBX `24 (T - 1)` against the next counter: past the last worker. -/
+theorem end_eval [Kraken.Labels] {env : Env} {r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
+    (hrbx : env.regs .rbx = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
+    (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
+  show CmpOp.apply .eq .W64 (env.regs .rbx) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _
+  rw [cnt_next hr, hrbx, eq_apply (by omega) (by omega)]
+  simp only [decide_eq_decide]
+  omega
 
 end
 

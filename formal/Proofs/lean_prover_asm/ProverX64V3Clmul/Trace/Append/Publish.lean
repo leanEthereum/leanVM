@@ -125,11 +125,6 @@ public section
 
 /-! ## The frame's bytes -/
 
-theorem eq_of_inRange_one {a x : BitVec 64} (h : InRange a 1 x) : x = a := by
-  unfold InRange at h
-  have h0 : x - a = 0#64 := BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_ofNat]; omega)
-  rw [← BitVec.sub_add_cancel x a, h0, BitVec.zero_add]
-
 /-- A byte of the frame's region is in the frame's word at `o` exactly when its offset in the
 region is in `[o + 8, o + 8 + n)`. -/
 theorem frame_off_iff {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) {o n : Nat} (hon : o + 8 + n ≤ 176)
@@ -151,71 +146,6 @@ theorem fb_ofInt (F : BitVec 64) {x : Int} (o : Nat) (h : BitVec.ofInt 64 x = 8#
     F - 8#64 + BitVec.ofInt 64 x = slot F o := by
   rw [h, ← BitVec.add_assoc, BitVec.sub_add_cancel]
   rfl
-
-/-- **The bytes a walk left**: a byte of the frame's region (region 0) whose offset no write covers
-(`P` the offsets written), or of no other region a write goes to, is as before. -/
-theorem frame_same [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
-    (hwf : env.WFRo) {F : BitVec 64} (hb0 : env.regions[0]? = some (F - 8#64, 176)) {rs : List Nat}
-    (hwi : writesIn (0 :: rs) S' = true) {P : Nat → Prop}
-    (hf : ∀ i < 176, ¬ P i → findWrite 0 i S'.mem = none) {q : BitVec 64}
-    (hq0 : InRange (F - 8#64) 176 q → ¬ P (q - (F - 8#64)).toNat)
-    (hqr : ∀ r ∈ rs, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) :
-    d'.dmem.get? q = env.mem0.get? q := by
-  by_cases hin : InRange (F - 8#64) 176 q
-  · have := hm.mem 0 _ 176 hb0 _ hin
-    unfold memByte at this
-    rw [hf _ hin (hq0 hin), addr_of_sub'] at this
-    exact this
-  · refine get?_of_unwritten hm hwf hwi fun r hr b sz hb hin' ↦ ?_
-    rcases List.mem_cons.mp hr with rfl | hr
-    · rw [hb0] at hb; cases hb; exact hin hin'
-    · exact hqr r hr b sz hb hin'
-
-/-- **No write covers region `r`'s offsets below `n` outside the ranges `ws`**, a check. -/
-def keepsOff (r n : Nat) (ws : List (Nat × Nat)) (mem : List Write) : Bool :=
-  (List.range n).all fun i ↦ ws.any (fun ab ↦ decide (ab.1 ≤ i ∧ i < ab.2)) || (findWrite r i mem).isNone
-
-theorem keepsOff_none {r n : Nat} {ws : List (Nat × Nat)} {mem : List Write} (h : keepsOff r n ws mem = true)
-    {i : Nat} (hi : i < n) (hw : ∀ ab ∈ ws, ¬ (ab.1 ≤ i ∧ i < ab.2)) : findWrite r i mem = none := by
-  unfold keepsOff at h
-  have := List.all_eq_true.mp h i (List.mem_range.mpr hi)
-  simp only [Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at this
-  rcases this with ⟨ab, hab, h'⟩ | h'
-  · exact absurd h' (hw ab hab)
-  · exact h'
-
-/-- **The `n` bytes at `o` of region `r` are `v`'s**, a check. -/
-def wroteAt (r o n : Nat) (v : Sym) (mem : List Write) : Bool :=
-  (List.range n).all fun i ↦ findWrite r (o + i) mem == some (v, i)
-
-theorem wroteAt_get {r o n : Nat} {v : Sym} {mem : List Write} (h : wroteAt r o n v mem = true) :
-    ∀ i < n, findWrite r (o + i) mem = some (v, i) := fun i hi ↦ by
-  have := List.all_eq_true.mp h i (List.mem_range.mpr hi)
-  simpa using this
-
-/-- `24 T` fits a word where `24 T` bytes do not wrap around. -/
-theorem mul24_lt {T : Nat} (h : 24 * T ≤ 2 ^ 64) : 24 * T < 2 ^ 64 :=
-  Nat.lt_of_le_of_ne h fun e ↦ by
-    have h3 : (24 * T) % 3 = 0 := by rw [show 24 * T = 3 * (8 * T) by omega]; exact Nat.mul_mod_right _ _
-    rw [e] at h3
-    exact absurd h3 (by decide)
-
-/-- **No write covers the `n` bytes at `o` of region `r`**, a check. -/
-def untouched (r o n : Nat) (mem : List Write) : Bool :=
-  (List.range n).all fun i ↦ (findWrite r (o + i) mem).isNone
-
-/-- A word no write covers is as before. -/
-theorem wordAt_untouched [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
-    {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {o n v : Nat}
-    (hon : o + n ≤ sz) (hu : untouched r o n S'.mem = true) (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) :
-    WordAt d'.dmem (b + BitVec.ofNat 64 o) n v :=
-  hw.of_agree fun i hi ↦ by
-    have hn := List.all_eq_true.mp hu i (List.mem_range.mpr hi)
-    simp only [Option.isNone_iff_eq_none] at hn
-    have := hm.mem r b sz hb (o + i) (by omega)
-    unfold memByte at this
-    rw [hn, ← add_ofNat_add_ofNat] at this
-    exact this
 
 /-- A byte written reads back as a 1-byte word. -/
 theorem wordAt1_of_bytesAt {d : DataMem} {a x : BitVec 64}
@@ -771,13 +701,6 @@ theorem ret_wakeSt {S Sw : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hsw : Sw 
   rw [BitVec.toNat_sub, h1] at h8
   omega
 
-theorem and32_self_apply {v : Nat} (hv : v < 2 ^ 32) :
-    BinOp.apply .and .W32 (BitVec.ofNat 64 v) (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, BitVec.toNat_setWidth,
-    BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits, Nat.and_self]
-  omega
-
 section
 variable [Kraken.Labels]
 
@@ -817,26 +740,6 @@ def WPark (kw : Nat) (F p wp : BitVec 64) (T Sw t : Nat) (d1 : DataMem) (st : Ma
 def WDone (F p wp : BitVec 64) (T Sw : Nat) (d1 : DataMem) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ".LRowSetAppend_264" ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
     reg st.data .r13 = p ∧ Woken wp T (wakeSt F Sw) d1 st.data.dmem
-
-end
-
-section
-variable [Kraken.Labels]
-
-theorem r12_next {env : Env} {t : Nat} (h : env.regs .r12 = BitVec.ofNat 64 (24 * t)) :
-    (Sym.bin .add .W64 (.lit 24) (.reg .r12)).eval env = BitVec.ofNat 64 (24 * (t + 1)) := by
-  show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (env.regs .r12) = _
-  rw [h, add_ofNat_apply]
-  congr 1
-  omega
-
-theorem end_eval {env : Env} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
-    (hrbx : env.regs .rbx = BitVec.ofNat 64 (24 * (T - 1))) (hr12 : env.regs .r12 = BitVec.ofNat 64 (24 * t)) :
-    (SBool.cmp .eq .W64 (.reg .rbx) (.bin .add .W64 (.lit 24) (.reg .r12))).eval env = decide (t + 2 = T) := by
-  show CmpOp.apply .eq .W64 (env.regs .rbx) ((Sym.bin .add .W64 (.lit 24) (.reg .r12)).eval env) = _
-  rw [r12_next hr12, hrbx, eq_apply (by omega) (by omega)]
-  simp only [decide_eq_decide]
-  omega
 
 end
 
@@ -887,29 +790,6 @@ theorem wake0 {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F it : BitVec 64
 
 end
 
-/-- Worker `j`'s address. -/
-abbrev wAddr (wp : BitVec 64) (j : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (workerBytes * j)
-
-theorem wAddr_inRange {wp : BitVec 64} {T j : Nat} (hj : j < T) {i : Nat} (hi : i < 24) :
-    InRange wp (workerBytes * T) (wAddr wp j + BitVec.ofNat 64 i) := by
-  have := worker_inRange (wp := wp) hj (o := 0) (i := i) (by unfold workerBytes; omega)
-  rwa [Nat.add_zero] at this
-
-theorem wAddr_alias {wp : BitVec 64} {t : Nat} :
-    wp + BitVec.ofNat 64 (24 * t) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24) := by
-  rw [wAddr, show workerBytes * (t + 1) = 24 * t + 24 by unfold workerBytes; omega, BitVec.ofNat_add,
-    BitVec.add_assoc, BitVec.add_assoc, show BitVec.ofNat 64 24 + BitVec.ofInt 64 (-24) = 0#64 by decide,
-    BitVec.add_zero]
-
-theorem wAddr_noWrap {wp : BitVec 64} {T j : Nat} (hj : j < T) (hw : NoWrap wp (workerBytes * T)) :
-    NoWrap (wAddr wp j) 24 := by
-  unfold NoWrap at *
-  have : workerBytes * (j + 1) ≤ workerBytes * T := Nat.mul_le_mul_left _ hj
-  rw [Nat.mul_succ] at this
-  rw [wAddr, toNat_add_ofNat _ _ (by unfold workerBytes at *; omega)]
-  unfold workerBytes at *
-  omega
-
 section
 variable [Host]
 
@@ -939,7 +819,7 @@ theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     refine match_ofMachine_ro ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .r12) = wAddr wp (t + 1) + BitVec.ofInt 64 (-24)
     rw [hr14, hr12, add_apply, wAddr_alias]
-  have c_end := end_eval (env := env) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
   have done : ∀ {S' : SState} {d : MachineState}, Match env S' d.data → S'.mem = [] →
       d.pc = Kraken.label! ".LRowSetAppend_264" → S'.reg .rsp = some (.reg .rsp) →
       S'.reg .r13 = some (.reg .r13) → WDone F p wp T Sw d1 d := fun hm hmem hpc' hs hs13 ↦ ⟨hpc',
@@ -953,7 +833,7 @@ theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     rw [c_end] at hc1
     have := of_decide_eq_false hc1
     exact .done _ (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
-      (hm'.regs .r12 _ rfl).trans (r12_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
+      (hm'.regs .r12 _ rfl).trans (cnt_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
       (hm'.regs .r14 _ rfl).trans hr14, (hm'.regs .r13 _ rfl).trans hr13, (hm'.regs .r15 _ rfl).trans hr15,
       by rw [hm'.dmem_eq_ro hwf rfl]; exact hwk⟩)
   · rintro st' ⟨hm', -, hpc'⟩
@@ -962,7 +842,7 @@ theorem wake_head {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     rw [c_end] at hc1
     have := of_decide_eq_false hc1
     exact .done _ (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
-      (hm'.regs .r12 _ rfl).trans (r12_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
+      (hm'.regs .r12 _ rfl).trans (cnt_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
       (hm'.regs .r14 _ rfl).trans hr14, (hm'.regs .r13 _ rfl).trans hr13, (hm'.regs .r15 _ rfl).trans hr15,
       by rw [hm'.dmem_eq_ro hwf rfl]; exact hwk⟩)
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -1056,7 +936,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       unfold parkerOf
       rw [BitVec.add_assoc, show BitVec.ofNat 64 threadParker + BitVec.ofInt 64 (-40) = 0#64 by decide,
         BitVec.add_zero]
-  have c_end := end_eval (env := env) hc.t24 ht hrbx hr12
+  have c_end := end_eval (env := env) (r := .r12) hc.t24 ht hrbx hr12
   -- The exchange: the parker word written, nothing else.
   have xchg : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [2] S' = true →
       Woken wp T (wakeSt F Sw) d1 d.dmem := fun hm hwi ↦
@@ -1071,7 +951,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
     rw [c_end] at hc1
     have := of_decide_eq_false hc1
     exact .done _ (.inl ⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
-      (hm'.regs .r12 _ rfl).trans (r12_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
+      (hm'.regs .r12 _ rfl).trans (cnt_next hr12), (hm'.regs .rbx _ rfl).trans hrbx,
       (hm'.regs .r14 _ rfl).trans hr14, (hm'.regs .r13 _ rfl).trans hr13, (hm'.regs .r15 _ rfl).trans hr15,
       xchg hm' (by decide)⟩)
   · -- The futex wake.
@@ -1115,7 +995,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       show rspOf st2.data = F
       rw [hrsp2, hrspm, BitVec.sub_add_cancel]
     let env2 : Env := Env.ofMachine st2.data []
-    have c_end2 := end_eval (env := env2) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
+    have c_end2 := end_eval (env := env2) (r := .r12) hc.t24 ht ((hk .rbx rfl).trans hrbx) ((hk .r12 rfl).trans hr12)
     refine walk_then hp wWoke (Env.wf_nil st2.data).toWFRo ⟨trivial, trivial, trivial⟩ hpc2 (match_nil st2.data)
       ⟨?_, ?_, trivial⟩
     · rintro st3 ⟨hm3, -, hpc3⟩
@@ -1127,7 +1007,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       have := of_decide_eq_false hc1
       have hd3 := hm3.dmem_eq_ro (Env.wf_nil st2.data).toWFRo rfl
       exact .done _ (.inl ⟨hpc3, by omega, (hm3.regs .rsp _ rfl).trans hrsp2', hm3.df.trans hdf2,
-        (hm3.regs .r12 _ rfl).trans (r12_next ((hk .r12 rfl).trans hr12)),
+        (hm3.regs .r12 _ rfl).trans (cnt_next ((hk .r12 rfl).trans hr12)),
         (hm3.regs .rbx _ rfl).trans ((hk .rbx rfl).trans hrbx),
         (hm3.regs .r14 _ rfl).trans ((hk .r14 rfl).trans hr14),
         (hm3.regs .r13 _ rfl).trans ((hk .r13 rfl).trans hr13),
@@ -1165,15 +1045,6 @@ def pubW (F : BitVec 64) (Sw : Nat) (it p wp : BitVec 64) (T : Nat) (d0 : DataMe
   frameW F q ∨ InRange it 1 q ∨ InRange p poolBytes q ∨ Parkers wp T d0 q ∨ wakeSt F Sw q
 
 end
-
-/-- Two runs of bytes apart share no byte. -/
-theorem not_inRange_of_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
-    (hb : NoWrap b m) (hq : InRange b m q) : ¬ InRange a n q := fun hq' ↦ by
-  unfold NoWrap at ha hb
-  rw [ProverX64V3Clmul.Runtime.inRange_iff ha] at hq'
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hb] at hq
-  unfold Apart at h
-  omega
 
 /-- The frame's words are above the futex wake's stack. -/
 theorem slot_not_wakeSt {S Sw : Nat} {F : BitVec 64} (hF : FrameFit S F) (hsw : Sw ≤ S) {o i : Nat}
