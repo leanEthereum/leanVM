@@ -536,24 +536,30 @@ counts. -/
 def CountsLayout.J (C : CountsLayout) (p : BitVec 64) : Prop :=
   C.Reads p ∨ ∃ j < C.P, slotReg C.tot C.seg C.K j p
 
+/-- The count pass's invariant survives a change of memory that keeps what the trampoline reads
+and keeps mapped memory mapped. -/
+theorem CountsInv.of_reads {C : CountsLayout} {d d' : DataMem} (h : CountsInv C d) (hk : Kept d d')
+    (hag : ∀ p, C.Reads p → d'.get? p = d.get? p) : CountsInv C d' := by
+  have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
+    reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
+  exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
+    hw (.inr (.inr (.inl rfl))) h.env.ref2, hw (.inr (.inr (.inr (.inl rfl)))) h.env.vec,
+    hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.buf,
+    hw (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h.env.len,
+    fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩))))))) (h.env.seg k hk),
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.view,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.tot,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))))) h.env.width,
+    hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl)))))))))) h.env.count⟩,
+    fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
+
 /-- **The count pass's invariant reads no count.** -/
 theorem countsInv_frame (C : CountsLayout) :
     InvFrame (CountsInv C) (countsW C.tot C.seg C.K C.P) := by
-  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
-  · have hw : ∀ {a v}, C.words a → WordAt d a 8 v → WordAt d' a 8 v := fun ha ↦
-      reads8 (fun i hi ↦ ⟨_, ha, inRange_add_ofNat _ hi (by decide)⟩) hag
-    refine ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.ref,
-      hw (.inr (.inr (.inl rfl))) h.env.ref2, hw (.inr (.inr (.inr (.inl rfl)))) h.env.vec,
-      hw (.inr (.inr (.inr (.inr (.inl rfl))))) h.env.buf,
-      hw (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))) h.env.len,
-      fun k hk ↦ hw (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, hk, rfl⟩))))))) (h.env.seg k hk),
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))) h.env.view,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))) h.env.tot,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))))) h.env.width,
-      hw (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl)))))))))) h.env.count⟩,
-      fun j hj q hq i hi ↦ hk _ (h.mapped j hj q hq i hi), h.apart⟩
-  · rintro ⟨e, -, -, he, hr⟩
-    exact h.apart p hp e he hr
+  refine invFrame_of_apart (U := C.Reads) (fun d d' h hk hag ↦ h.of_reads hk hag)
+    (fun d h t _ p hp ↦ ?_)
+  rintro ⟨e, -, -, he, hr⟩
+  exact h.apart p hp e he hr
 
 /-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
 `CountsInv` and the job's bytes `CountsLayout.J`. -/
