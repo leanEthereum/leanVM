@@ -22,7 +22,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Model.Layout
-open ProverAsm.Bus.X64.Coarsen (RtAt NewBlk)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
 
 set_option Elab.async false
 
@@ -38,20 +38,20 @@ abbrev foldAt (sizes : List Nat) (j : Nat) : List Nat × Nat :=
 
 /-- **The order's buffer**, ghost 26, `8 n` bytes (ghost 27): a block the runtime handed out during
 the call, live with the entry's. -/
-def BufAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState)
+def BufAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RtAt rt σ0 m0 σ d ∧ σ.live = (g 26, 8 * n) :: σ0.live ∧ NewBlk σ0 m0 σ d (g 26) (8 * n) ∧
     g 26 ≠ 0 ∧ (g 26).toNat % 8 = 0
 
 /-- After `malloc`: RAX (ghost 26) null with the live blocks as they were, or the order's buffer. -/
-def PPm (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ 0 < sizes.length ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
     ((g 26 = 0 ∧ σ.live = σ0.live) ∨ (g 26 ≠ 0 ∧ BufAt rt σ0 m0 sizes.length σ g d))
 
 /-- The fill's vector loop: `j` elements filled, a multiple of `16` below the `n / 16 · 16` it
 fills, RSI `8 j`, the next four in YMM0. -/
-def PV (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PV [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧ ∃ j, j % 16 = 0 ∧
@@ -61,7 +61,7 @@ def PV (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
 
 /-- The fill's four-lane loop: `j` filled, a multiple of `4` below `n / 4 · 4`, the next four in
 YMM0. -/
-def PT4 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PT4 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧ ∃ j, j % 4 = 0 ∧
@@ -70,21 +70,21 @@ def PT4 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     Filled d.dmem (g 26) j
 
 /-- The fill's scalar loop: `j < n` filled. -/
-def PT1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PT1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧ ∃ j, j < n ∧
     (g 29).toNat = j ∧ g 28 = g 26 + g 29 * BitVec.ofNat 64 8 ∧ Filled d.dmem (g 26) j
 
 /-- At a call of the sort: the order's buffer filled, `n` from `2`, below `21` (`lo`) or not. -/
-def PS (lo : Bool) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PS [Kraken.Labels] (lo : Bool) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ (decide (n < 21) = lo) ∧ 1 < n ∧
     ∃ σ, BufAt rt σ0 m0 n σ g d ∧ Filled d.dmem (g 26) n
 
 /-- After the sort: the order's buffer holds the model's order. -/
-def PR (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ 0 < n ∧ ∃ σ, BufAt rt σ0 m0 n σ g d ∧
@@ -92,7 +92,7 @@ def PR (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
 
 /-- After `calloc`: RAX (ghost 32) null with the live blocks the order's buffer and the entry's, or
 the offsets' buffer of `8 n` zeros, live too. -/
-def PPc (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PPc [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ (g 27).toNat = 8 * n ∧ 0 < n ∧ UsizesAt d.dmem (g 26) (offsetsOrder sizes) ∧
@@ -104,7 +104,7 @@ def PPc (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
 
 /-- The two buffers: the order's holding the model's order, the offsets' holding the fold's state
 after `j` steps, ghost 34 its total. -/
-def Bufs (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat) (j : Nat)
+def Bufs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat) (j : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = (g 32, 8 * n) :: (g 26, 8 * n) :: σ0.live ∧
@@ -114,14 +114,14 @@ def Bufs (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat) (j
     (g 34).toNat = (foldAt sizes j).2
 
 /-- The fold's head: `j < n` steps done, RDX `8 j`, the order's word at RBX + RDX. -/
-def PF (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ ∃ j < sizes.length, (g 33).toNat = 8 * j ∧
     g 28 = g 26 + g 33 ∧ Bufs rt σ0 m0 sizes j g d
 
 /-- The fold's body: step `j`, its index (ghost 36) the order's `j`th, its size at ghost 35 and its
 offset at ghost 28. -/
-def PG (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PG [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ ∃ (j : Nat) (h : j < sizes.length),
     (g 33).toNat = 8 * j ∧ (g 36).toNat = (offsetsOrder sizes)[j]'(by simpa using h) ∧
@@ -129,7 +129,7 @@ def PG (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     Bufs rt σ0 m0 sizes j g d
 
 /-- The fold's end: all `n` steps done, ghost 34 the total. -/
-def PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 27).toNat = 8 * sizes.length ∧ 0 < sizes.length ∧
     Bufs rt σ0 m0 sizes sizes.length g d
@@ -137,7 +137,7 @@ def PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
 /-- After `free`: the offsets' buffer (ghost 32) holds the model's offsets, a block handed out during
 the call and the only new live one, R12 (ghost 37) their log-size; or no sizes, the dangling
 pointer `8` and `0`. -/
-def PX (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
+def PX [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let n := sizes.length
   d.df = false ∧ ((n = 0 ∧ g 32 = 8#64 ∧ g 37 = 0#64 ∧ RtAt rt σ0 m0 σ0 d) ∨

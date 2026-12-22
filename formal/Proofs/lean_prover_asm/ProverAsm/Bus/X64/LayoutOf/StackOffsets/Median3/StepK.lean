@@ -21,13 +21,13 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The facts at `k2`: the calls', the first two results words of `xs`. -/
-def PK2 (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
+def PK2 [Kraken.Labels] (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK rt σ m0 g d ∧ Elem v len (g 25) ∧ Elem v len (g 29)
 
 /-- The facts at `k3`: the direction flag clear, the runtime's invariant, the three results words
 of `xs`. -/
-def PK3 (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
+def PK3 [Kraken.Labels] (rt : Runtime) (σ : RtState) (v : BitVec 64) (len : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ Elem v len (g 25) ∧ Elem v len (g 29) ∧ Elem v len (g 30)
 

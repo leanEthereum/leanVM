@@ -33,7 +33,7 @@ def Wr (m0 : MachineData) (n : Nat) (a : BitVec 64) : Prop :=
     InRange (reg m0 .rdx) (8 * n) a
 
 /-- The facts at the entry: the direction flag clear, the runtime's invariant. -/
-def PE (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Kraken.Labels] (rt : Runtime) (σ : RtState) : (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ rt.Inv σ d.dmem
 
 theorem frameCut_entry : FrameCut entry := ⟨rfl, fun q hq => by cases hq⟩
@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- A byte a leaf may write is not the runtime's, and not one the function reads. -/
-theorem Wr.ok (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
+theorem Wr.ok [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {a : BitVec 64}
     (h : Wr m0 (l ++ r).length a) : ¬σ.own a ∧ ¬Mine σ S m0 (l ++ r).length a := by
   rcases h with ⟨h1, h2⟩ | h
   · obtain ⟨hs, -, ho⟩ := frame_ok hpre hS h1 h2
@@ -76,14 +76,14 @@ theorem lim_wr {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 
 omit [Host] in
 /-- **The function's own bytes after a leaf** that writes where it may. -/
-theorem keeps_leaf (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
+theorem keeps_leaf [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hk : Keeps σ S m0 (l ++ r).length d) (hso : SameOutside d d' R)
     (hR : ∀ a, R a → Wr m0 (l ++ r).length a) : Keeps σ S m0 (l ++ r).length d' :=
   fun a ha => (hso a fun h => (Wr.ok hpre hS (hR a h)).2 ha).trans (hk a ha)
 
 omit [Host] in
 /-- **The runtime's invariant after a leaf** that writes where it may. -/
-theorem inv_leaf (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
+theorem inv_leaf [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {d d' : DataMem}
     {R : BitVec 64 → Prop} (hinv : rt.Inv σ d) (hso : SameOutside d d' R)
     (hR : ∀ a, R a → Wr m0 (l ++ r).length a) : rt.Inv σ d' :=
   rt.inv_frame σ _ _ hinv fun a ha => hso a fun h => (Wr.ok hpre hS (hR a h)).1 ha
@@ -104,12 +104,12 @@ theorem entry_regions {d : MachineData} :
 theorem entry_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) :
     At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) entry (PE rt σ) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hfr : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := Coarsen.rsp_sub (by omega)
+  have hfr : (rspOf m0 - BitVec.ofNat 64 72).toNat = (rspOf m0).toNat - 72 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
   have ht : ∀ i < 80, (rspOf m0 - BitVec.ofNat 64 72 + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - 72 + i := fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hfr]
   obtain ⟨hnwC, hmC⟩ := ref_mine hpre
   have hwf : (entry.envAt k (g0 m0) m0).WFRo := by
-    refine Coarsen.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
+    refine ProverAsm.Commit.X64.wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_ <;> rw [entry_regions] at *
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · unfold NoWrap; rw [hfr]; omega
@@ -132,7 +132,7 @@ theorem entry_at (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) :
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hq').symm
     rintro (h | h)
     · exact (frame_ok hpre hS (by rw [ht i hi]; omega) (by rw [ht i hi]; omega)).2.2 h
-    · rw [inRange_iff (by rw [Coarsen.rsp_sub hS0]; omega), Coarsen.rsp_sub hS0, ht i hi] at h
+    · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ht i hi] at h
       omega
   | 1, hq' =>
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hq').symm
@@ -249,7 +249,7 @@ theorem RegionOk.of_ro {n : Nat} {B B' : Cut2} {q : Nat} {bb : BitVec 64} {sz : 
 
 omit [Host] in
 /-- **The loop body's regions**: the head's and the four sizes, read only. -/
-theorem lb_regions (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
+theorem lb_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64}
     {i a b a' b' : Nat} (hi : i < l.length) (hF : Front sizes l r i a b) (hB : Back sizes l r i a' b')
     (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72) (e2 : g 2 = reg m0 .rcx)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))
@@ -405,7 +405,7 @@ theorem lh_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ si
         .inr)
       ⟨hi, a, b, a', b', ⟨(Coarsen.df_leaf hm).trans hdf,
         inv_leaf hpre hS hinv hso (fun a h => (hnone a h).elim), hF, hB, e19, e20, e21, e22, e23,
-        fun j hj hjj => Coarsen.UsizeAt.of_eq (hW j hj hjj) fun t ht => hso _ (hnone _)⟩,
+        fun j hj hjj => ProverAsm.Bus.X64.UsizeAt.of_eq (hW j hj hjj) fun t ht => hso _ (hnone _)⟩,
         ⟨e24, e25, e26, e31⟩, ?_, ?_, e27, e28, e29, e30⟩⟩
     · simp only [lb, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl
@@ -479,7 +479,7 @@ theorem lim_dst {c : Cut2} {g : Nat → BitVec 64}
 
 omit [Host] in
 /-- **A word of the destination a leaf does not write** keeps its value. -/
-theorem dst_kept (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R : BitVec 64 → Prop}
+theorem dst_kept [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R : BitVec 64 → Prop}
     (hso : SameOutside d d' R) {js : List Nat}
     (hR : ∀ a, R a → ∃ j ∈ js, j < (l ++ r).length ∧
       (off (reg m0 .rdx) (8 * j)).toNat ≤ a.toNat ∧ a.toNat < (off (reg m0 .rdx) (8 * j)).toNat + 8)
@@ -487,7 +487,7 @@ theorem dst_kept (hpre : MergePre rt S σ sizes l r sp m0) {d d' : DataMem} {R :
     (hu : UsizeAt d (off (reg m0 .rdx) (8 * j)) v) : UsizeAt d' (off (reg m0 .rdx) (8 * j)) v := by
   have hnw := (dst_ok hpre).1.1
   unfold NoWrap at hnw
-  refine Coarsen.UsizeAt.of_eq hu fun t ht => hso _ fun hr => ?_
+  refine ProverAsm.Bus.X64.UsizeAt.of_eq hu fun t ht => hso _ fun hr => ?_
   obtain ⟨j', hj', hj'n, h1, h2⟩ := hR _ hr
   rw [off, addr_add, toNat_add_ofNat _ _ (by omega)] at h1 h2
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2

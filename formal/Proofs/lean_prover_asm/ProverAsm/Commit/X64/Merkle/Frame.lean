@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Merkle.Cuts
 public import ProverAsm.Commit.X64.Merkle.Run
+public import Elf.X64.Sym.Cfg.Rt
 
 /-!
 # `MerkleBuilder::new`'s frame and entry
@@ -51,21 +52,11 @@ theorem stop_leaf [Host] {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out 
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code (jumpTable code) [] i stopS = some [⟨cs, S', .call l (i + 1)⟩])
     (hl : l ∈ stopEntries) : Eventually (step1 Host.exe) AtStop st' := by
-  have hb : (c.regions g)[0]? = some (g 17, 616) := by rw [Cut.regions_get, h0]; rfl
-  have hbE : (c.envAt k g st.data).regions[0]? = some (g 17, 616) := hb
-  have hr : rspOf st'.data = g 17 + 8#64 := by
-    rw [rspOf, hm.regs .rsp _ hrsp]
-    show (c.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
-    rw [Env.base_eq hbE]
-    rfl
-  have hnw := hA.wf.noWrap 0 _ _ hbE
-  have hk := hm.kept_ro hA.wf
-  refine stop_of_run hp hw hl hpc ?_ ?_
-  · intro j hj
-    rw [hr, BitVec.add_sub_cancel]
-    exact hk _ (hA.wf.mapped 0 _ _ hbE j (by omega))
-  · rw [hr, BitVec.toNat_add_of_lt (by simp; omega)]
-    simp
+  have hbE : (c.envAt k g st.data).regions[0]? = some (g 17, 616) := by
+    show (c.regions g)[0]? = _
+    rw [Cut.regions_get, h0]; rfl
+  exact hA.stop_leaf hbE (by decide) hm hrsp (fun _ hpc' h8 hmap ↦ stop_call hp hw (fun lf hlf ↦ by
+    simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨l, hl, rfl⟩) hpc' h8 hmap) hpc
 
 end
 
