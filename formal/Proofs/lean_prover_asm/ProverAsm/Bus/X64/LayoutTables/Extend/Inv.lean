@@ -119,15 +119,18 @@ theorem not_mine_of_new {a : BitVec 64} (h : (σX σ0 b).own a ∨ Unm m0 a)
     exact absurd h'.1 (by simp)
 
 /-- **The heap across writes** off the `Vec`, off the old elements and the clones `fs'` so far (the ones after
-`l`): to bytes that were data memory and not `σX`'s at the entry (the frame), or to the next slot. -/
-theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d)
-    (hsl : FormSliceAt d.dmem (off b'.ptr (24 * l)) fs' ts') (hle : l + fs'.length ≤ b'.cap)
+`l`, their trees `ts1` among the heap's): to bytes that were data memory and not `σX`'s at the entry (the frame),
+or to the next slot. The heap's trees keep their bytes. -/
+theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Node)}
+    (hsl : FormSliceAt d.dmem (off b'.ptr (24 * l)) fs' ts1)
+    (hsub : ∀ x ∈ ts1.flatMap formBlocks, x ∈ ts'.flatMap formBlocks) (hle : l + fs'.length ≤ b'.cap)
     {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ a, R a → ¬InRange (reg m0 .rdi) 24 a ∧ ((m0.dmem.get? a).isSome ∧ ¬(σX σ0 b).own a ∨
       ∃ j < 24, l + fs'.length < b'.cap ∧ a = b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length) + j)))
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
-    Heap rt σ0 b l fs m0 b' ts' d' ∧ FormSliceAt d'.dmem (off b'.ptr (24 * l)) fs' ts' := by
+    Heap rt σ0 b l fs m0 b' ts' d' ∧ FormSliceAt d'.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
+      Agree d.dmem d'.dmem (ts'.flatMap formBlocks) := by
   obtain ⟨σ, hrt, hv, hcap, hsz, hby, hsw, hnb, hpw, hno⟩ := hH
   -- a byte of the buffer below the next slot, or of a tree, is not written
   have hbuf : ∀ o < 24 * (l + fs'.length), o < 24 * b'.cap → ¬R (b'.ptr + BitVec.ofNat 64 o) := fun o ho hoc hr => by
@@ -152,7 +155,7 @@ theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d)
     rw [addr_add]
     exact hs _ (hbuf (o + i) (by omega) (by omega))
   refine ⟨⟨σ, hrt.frame hs hk hown hg, hv.move fun i hi => hs _ fun hr => (hR _ hr).1 (inRange_add hi), hcap, hsz,
-    ?_, hsw, fun x hx => (hnb x hx).kept hk, hpw, hno⟩, hsl.1, fun i hi hi' => ?_⟩
+    ?_, hsw, fun x hx => (hnb x hx).kept hk, hpw, hno⟩, ⟨hsl.1, fun i hi hi' => ?_⟩, fun p hp => ?_⟩
   · refine BytesAt.move hby fun i hi => ?_
     have : i < 24 * l := by simpa [NativeRustcX64.bytesOf] using hi
     exact hs _ (hbuf i (by omega) (by omega))
@@ -161,7 +164,9 @@ theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d)
     · have := hsame (24 * l + 24 * i) 24 (by omega) (by omega)
       rwa [← addr_add] at this
     · obtain ⟨x, hx, j, hj, rfl⟩ := InRegions.cases hp
-      exact hs _ (htree x (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩) j hj)
+      exact hs _ (htree x (hsub x (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩)) j hj)
+  · obtain ⟨x, hx, j, hj, rfl⟩ := InRegions.cases hp
+    exact hs _ (htree x hx j hj)
 
 end
 

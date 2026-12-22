@@ -176,7 +176,7 @@ theorem to_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
     rfl
 
 /-- **A leaf of the loop keeps the heap**: it writes the frame (region 0) or the slot (region 3) after the clones
-`fs'`. -/
+`fs'` (their trees `ts1` among the heap's); the heap's trees keep their bytes. -/
 theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {A : Cut2}
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st) {Sy : SState} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -186,9 +186,11 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     {b' : Buf} {ts' : List (Option Node)} {fs' : List FormRs}
     (h3 : ∀ bb n, (A.envAt k g st.data).regions[3]? = some (bb, n) →
       bb = b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length)) ∧ n = 24 ∧ l + fs'.length < b'.cap)
-    (hH : Heap rt σ0 b l fs m0 b' ts' st.data) (hsl : FormSliceAt st.data.dmem (off b'.ptr (24 * l)) fs' ts')
-    (hle : l + fs'.length ≤ b'.cap) :
-    Heap rt σ0 b l fs m0 b' ts' st'.data ∧ FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) fs' ts' := by
+    (hH : Heap rt σ0 b l fs m0 b' ts' st.data) {ts1 : List (Option Node)}
+    (hsl : FormSliceAt st.data.dmem (off b'.ptr (24 * l)) fs' ts1)
+    (hsub : ∀ x ∈ ts1.flatMap formBlocks, x ∈ ts'.flatMap formBlocks) (hle : l + fs'.length ≤ b'.cap) :
+    Heap rt σ0 b l fs m0 b' ts' st'.data ∧ FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) fs' ts1 ∧
+      Agree st.data.dmem st'.data.dmem (ts'.flatMap formBlocks) := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
   have hlo := rsp_sub (x := rspOf m0) (n := 96) (by omega)
@@ -226,7 +228,7 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
       obtain ⟨j, hj, rfl⟩ := addr_of_range (b := b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length))) (a := a) (n := 24)
         (by rw [e]; omega) (by rw [e]; omega)
       exact .inr ⟨j, by omega, hlt, addr_add _ _ _⟩
-  refine heap_frame hH hsl hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+  refine heap_frame hH hsl hsub hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
     fun lb hl t ht ha => ?_
   · rcases hcase a ha with ⟨hsr, hmap, hno, -⟩ | ⟨j, hj, hlt, rfl⟩
     · exact ⟨fun hv => (hvec a hv).2.2.1 hsr, .inl ⟨hmap, hno⟩⟩

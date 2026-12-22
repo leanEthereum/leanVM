@@ -100,7 +100,8 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
       have := List.all_eq_true.mp hl q hq
       simp only [Bool.or_eq_true, this, true_or]
   obtain ⟨hH', -⟩ := heap_leaf (fs' := []) h hC hA hm (edgeOk2_within hok) hl' hfr
-    (fun bb n hb => (no_reg3 h2 hb).elim) hH ⟨rfl, fun i hi => absurd hi (by simp)⟩ (by simp; omega)
+    (fun bb n hb => (no_reg3 h2 hb).elim) hH ⟨rfl, fun i hi => absurd hi (by simp)⟩ (fun _ hx => hx)
+    (by simp; omega)
   have hlen : 0 < fs.length := List.length_pos_iff.mpr hne
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .lit 0) (e32 := slotS) rfl rfl rfl rfl
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
@@ -135,7 +136,7 @@ theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
       have := List.all_eq_true.mp hl q hq
       simp only [Bool.or_eq_true, this, true_or]
   obtain ⟨hH', -⟩ := heap_leaf (fs' := []) h hC hA hm (edgeOk2_within hok) hl' hfr
-    (fun bb n hb => (no_reg3 h2 hb).elim) hH ⟨rfl, fun i hi => absurd hi (by simp)⟩
+    (fun bb n hb => (no_reg3 h2 hb).elim) hH ⟨rfl, fun i hi => absurd hi (by simp)⟩ (fun _ hx => hx)
     (by simp only [List.length_nil, Nat.add_zero]; exact hv.2.2.2.1)
   subst hnil
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)

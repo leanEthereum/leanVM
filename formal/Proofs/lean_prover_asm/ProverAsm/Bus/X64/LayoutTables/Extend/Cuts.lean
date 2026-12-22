@@ -28,8 +28,9 @@ The cuts, with their directives:
 
 - `entry` (0); `do_reserve_and_handle` returns to 63;
 - `head` (42): before form `i`, R12 the forms left (ghost 34), R14 the length so far (ghost 33);
-  `clone_subtree` returns to 51, `unwrap_failed` (a nonempty form with a root `0`, which no tree has) to 55;
+  `clone_subtree` returns to 51;
 - `cl` (51): after `clone_subtree`, its result's words (ghosts 36, 37, 38) at the frame's offset 24;
+- `uw` (52): a nonempty form with a root `0`, which no tree has; `unwrap_failed` (a stop) returns to 55;
 - `res` (63): after `do_reserve_and_handle`, R12 the count `n` (ghost 34);
 - `done` (69): R14 the final length (ghost 33).
 
@@ -46,7 +47,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [42, 51, 63, 69]
+def cuts : List Nat := [42, 51, 52, 63, 69]
 
 /-- The entry: the frame, the `Vec` (RDI, 24 bytes); `do_reserve_and_handle` returns to 63. -/
 def entry : Cut2 := Cut2.entry 96 [(5, 24)] [] [] 63
@@ -91,6 +92,9 @@ def head : Cut2 := loopCut 42 51 []
 
 /-- After `clone_subtree`: its result's words at the frame's offset 24. -/
 def cl : Cut2 := loopCut 51 0 [⟨0, 24, 8, .var 36⟩, ⟨0, 32, 8, .var 37⟩, ⟨0, 40, 8, .var 38⟩]
+
+/-- A nonempty form with a root `0`; `unwrap_failed` returns to 55. -/
+def uw : Cut2 := loopCut 52 55 []
 
 /-- After `do_reserve_and_handle`: the `Vec` (R13), the source's end (RBX), its start (R15), the count (R12). -/
 def res : Cut2 where
