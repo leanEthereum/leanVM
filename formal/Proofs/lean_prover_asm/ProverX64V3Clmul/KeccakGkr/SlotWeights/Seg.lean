@@ -808,7 +808,7 @@ theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hw : writesWithin Sx (lim0 ++ [(8, 0, 24)]) = true)
     (hst : ∀ o < 24, findWrite 8 o Sx.mem = some ([cB 0, cB 1, .var 50].getD (o / 8) (.lit 0), o % 8)) :
     Kept st.data.dmem st'.data.dmem ∧
-      (∀ a, InLim (bC.envAt k g st.data) (lim0 ++ [(8, 0, 24)]) a → Fr m0 a ∨ Hb sh g a) ∧
+      (∀ a, InLim (bC.envAt k g st.data) [(8, 0, 24)] a → Hb sh g a) ∧
       LoopF rt S σ D m0 sh c g st'.data ∧ Outs sh c first (segOf g) (jOf g + 1) g st'.data.dmem := by
   obtain ⟨⟨⟨hL, hI, hO⟩, hjw, he0⟩, hpv, hxv, hBV, h48, h49, h50⟩ := hA.p
   have hT' : frameBytes ≤ (rspOf m0).toNat := by have := hpre.rt.1.1; omega
@@ -857,11 +857,248 @@ theorem store_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       · exact congrArg ProverAsm.FieldE.F192.c0 hprod
       · exact congrArg ProverAsm.FieldE.F192.c1 hprod
       · exact congrArg ProverAsm.FieldE.F192.c2 hprod
-  refine ⟨hk, fun a h ↦ (hW a h).imp id (hHb a),
+  refine ⟨hk, fun a h ↦ hHb a (hW8 a h),
     LoopF.step hpre hL (fun _ _ _ ↦ rfl) hk hm.df hs fun p hp ↦ hp.imp id (hHb p),
     Outs.store hpre hO hL he0 hs (fun _ h ↦ h) ?_⟩
   rw [← h37, swAt_store hI]
   exact hent
+
+omit [Host] in
+/-- A segment's last weight written is the next segment's start. -/
+theorem swAt_next (s e : Nat) :
+    swAt sh c first s 1600 e = swAt sh c first (s + 1) 0 e := by
+  unfold swAt
+  rw [show 1600 * (first + s) + 1600 = 1600 * (first + (s + 1)) + 0 by ring]
+
+/-- **From the second `vpshufb`**: the product stored; the next weight's head, or past the last
+weight the next segment's head, or past the last segment the end. -/
+theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC (PB k rt S σ D m0 sh c wp first count) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC (PI rt S σ D m0 sh c wp first count) g' st' ∧
+        g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
+        (PO rt S σ D m0 sh c wp first count) g' st' ∧ g' 28 = g 28) ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+      st := by
+  have hvars : (bC.envAt k g st.data).vars = g := rfl
+  obtain ⟨⟨⟨hL, hI, hO⟩, hjw, he0⟩, -⟩ := hA.p
+  have hsmall := hpre.small
+  have hcnt := hI.seg.lt
+  have hjl := hI.jlt
+  have hone := hI.one
+  have h9 : g 9 = BitVec.ofNat 64 count := (hA.fixed.regs .r9).trans hpre.countR
+  have hj1 : (g 34 + BitVec.ofNat 64 1).toNat = jOf g + 1 := toNat_add_of_lt (by unfold jOf at hjl; omega)
+  -- The frame's writes are covered at the next cut, the output's entry is the output's.
+  have hcovB : ∀ {B : Cut2} {σ' : List (Nat × Sym)} {d1 : MachineData},
+      (bC.dirty ++ lim0).all (covered σ' [] bC B) = true →
+      (∀ a, InLim (bC.envAt k g st.data) [(8, 0, 24)] a → Hb sh g a) →
+      gOf σ' (bC.envAt k g st.data) 25 = g 25 →
+      ∀ a, InLim (bC.envAt k g st.data) (bC.dirty ++ (lim0 ++ [(8, 0, 24)])) a ∨ Hb sh g a →
+        InLim (B.envAt k (gOf σ' (bC.envAt k g st.data)) d1) B.dirty a ∨
+          Hb sh (gOf σ' (bC.envAt k g st.data)) a := by
+    intro B σ' d1 hcv hH h25 a h
+    rcases h with h | h
+    · rcases inLim_append.mp h with h | h
+      · exact .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv (inLim_append.mpr (.inl h)))
+      · rcases inLim_append.mp h with h | h
+        · exact .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv (inLim_append.mpr (.inr h)))
+        · exact .inr (hb_keep h25 (hH a h))
+    · exact .inr (hb_keep h25 h)
+  have hLg : ∀ {g' : Nat → BitVec 64} {d : MachineData}, (∀ j, 18 ≤ j → j ≤ 25 → g' j = g j) →
+      LoopF rt S σ D m0 sh c g d → LoopF rt S σ D m0 sh c g' d := fun hg h ↦
+    LoopF.step hpre h hg (fun _ h ↦ h) rfl (Wk := fun _ ↦ False) (fun _ _ ↦ rfl) fun _ h ↦ h.elim
+  refine At2.walk hp hA wB ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- The next weight.
+    have hc1 := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, BinOp.apply, ext_W64,
+      Bool.not_eq_true', beq_eq_false_iff_ne] at hc1
+    have hne : jOf g + 1 ≠ 1600 := fun h ↦ hc1 (BitVec.eq_of_toNat_eq (by
+      rw [show (1#64 : BitVec 64) = BitVec.ofNat 64 1 from rfl, hj1, h]; rfl))
+    obtain ⟨hk, hH8, hL', hO'⟩ := store_step hpre hA hm
+      (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wB_next.1) fun o ho ↦ (wB_store o ho).1
+    have hkeep : ∀ j, j < 34 ∨ 37 < j → (gOf σI (bC.envAt k g st.data)) j = g j := fun j hj ↦
+      gOf_keep fun q hq he ↦ by
+        simp only [σI, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl | rfl | rfl <;> simp only at he <;> omega
+    have hr12v : (regOf wB.S0 .r12).eval (bC.envAt k g st.data) = BitVec.ofNat 64 24 + g 35 := by
+      rw [ok_wB_regs.1]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have g34 : (gOf σI (bC.envAt k g st.data)) 34 = g 34 + BitVec.ofNat 64 1 := by
+      rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have g35 : (gOf σI (bC.envAt k g st.data)) 35 = (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := gOf_given (σ := σI) rfl
+    have g36 : (gOf σI (bC.envAt k g st.data)) 36 = g 31 + (regOf wB.S0 .r12).eval (bC.envAt k g st.data) := by
+      rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have g37 : (gOf σI (bC.envAt k g st.data)) 37 = g 30 + ((regOf wB.S0 .r12).eval (bC.envAt k g st.data) + BitVec.ofNat 64 (2 ^ 64 - 16)) := by
+      rw [gOf_given (σ := σI) rfl]; simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have hjn : jOf (gOf σI (bC.envAt k g st.data)) = jOf g + 1 := by unfold jOf; rw [g34, hj1]
+    have hsg : segOf (gOf σI (bC.envAt k g st.data)) = segOf g := by unfold segOf; rw [hkeep 28 (by omega)]
+    have hL'' := hLg (fun j h1 h2 ↦ hkeep j (by omega)) hL'
+    obtain ⟨-, ⟨lt, g29, g30, g31, g32⟩, sle, -, -, g35o, g33, -, -⟩ := hI
+    refine .done _ (.inl ⟨(gOf σI (bC.envAt k g st.data)), hA.nextF (B := iC) hm hpc ok_wB_next.1 (fresh2_none (Nat.le_of_eq rfl))
+      (fun q hq ↦ by cases hq) (bounds_table hpre rfl rfl hL''.labs)
+      (hcovB ok_wB_next.2 hH8 (hkeep 25 (by omega))) ⟨hL'', ?_, ?_⟩, hkeep 28 (by omega), hjn⟩)
+    · refine ⟨by rw [hkeep 28 (by omega)]; exact hone, ⟨by rw [hsg]; exact lt, ?_, ?_, ?_, ?_⟩,
+        by rw [hkeep 28 (by omega)]; exact sle, by rw [hjn]; omega, by rw [hjn]; omega, ?_, ?_, ?_,
+        ?_⟩
+      · rw [hkeep 29 (by omega), hsg]; exact g29
+      · rw [hkeep 30 (by omega), hkeep 25 (by omega), hsg]; exact g30
+      · rw [hkeep 31 (by omega)]; exact g31
+      · rw [hkeep 32 (by omega)]; exact g32
+      · rw [g35, hr12v, g35o, hjn, ← BitVec.ofNat_add]; congr 1; ring
+      · rw [hkeep 33 (by omega), hkeep 22 (by omega), hsg]; exact g33
+      · rw [g36, g35, hkeep 31 (by omega)]
+      · rw [g37, g35, hkeep 30 (by omega), BitVec.add_assoc, BitVec.add_assoc,
+          show BitVec.ofNat 64 (2 ^ 64 - 16) + 16#64 = 0#64 by decide, BitVec.add_zero]
+    · unfold Outs at hO' ⊢
+      simp only [segOf, jOf] at hsg hjn ⊢
+      rw [hsg, hjn, hkeep 25 (by omega)]
+      exact hO'
+  · -- The next segment.
+    have hc1 := hc.1
+    have hc2 := hc.2.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, BinOp.apply, ext_W64,
+      Bool.not_eq_true', Bool.not_eq_false', beq_eq_false_iff_ne, beq_iff_eq] at hc1 hc2
+    have hlast : jOf g + 1 = 1600 := by
+      have := congrArg BitVec.toNat hc2
+      rw [show (1#64 : BitVec 64) = BitVec.ofNat 64 1 from rfl, hj1] at this
+      exact this
+    have hsc : (g 28).toNat ≠ count := fun h ↦ hc1 (by
+      rw [h9]; apply BitVec.eq_of_toNat_eq; rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
+    obtain ⟨hk, hH8, hL', hO'⟩ := store_step hpre hA hm
+      (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wB_seg.1) fun o ho ↦ (wB_store o ho).2
+    have hkeep : ∀ j, j ≠ 29 → j ≠ 30 → (gOf σO (bC.envAt k g st.data)) j = g j := fun j h1 h2 ↦
+      gOf_keep fun q hq he ↦ by
+        simp only [σO, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl
+        · exact h1 he.symm
+        · exact h2 he.symm
+    have g29' : (gOf σO (bC.envAt k g st.data)) 29 = BitVec.ofNat 64 1600 + g 29 := by
+      rw [gOf_given (σ := σO) rfl, ok_wB_regs.2.1]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have g30' : (gOf σO (bC.envAt k g st.data)) 30 = BitVec.ofNat 64 38400 + g 30 := by
+      rw [gOf_given (σ := σO) rfl, ok_wB_regs.2.2]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hvars]
+    have hL'' := hLg (fun j h1 h2 ↦ hkeep j (by omega) (by omega)) hL'
+    obtain ⟨-, ⟨lt, g29, g30, g31, g32⟩, sle, -, -, -, -, -, -⟩ := hI
+    have h28 : (gOf σO (bC.envAt k g st.data)) 28 = g 28 := hkeep 28 (by omega) (by omega)
+    refine .done _ (.inr (.inl ⟨(gOf σO (bC.envAt k g st.data)), hA.nextF (B := oC) hm hpc ok_wB_seg.1
+      (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (bounds_table hpre rfl rfl hL''.labs)
+      (hcovB ok_wB_seg.2 hH8 (hkeep 25 (by omega) (by omega))) ⟨hL'', ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩,
+      h28⟩))
+    · rw [h28]; unfold segOf at lt; omega
+    · rw [g29', g29, h28, ← BitVec.ofNat_add]; congr 1; unfold segOf; omega
+    · rw [g30', g30, h28, hkeep 25 (by omega) (by omega), BitVec.add_comm, BitVec.add_assoc,
+        ← BitVec.ofNat_add]
+      congr 2
+      unfold segOf
+      omega
+    · rw [hkeep 31 (by omega) (by omega)]; exact g31
+    · rw [hkeep 32 (by omega) (by omega)]; exact g32
+    · rw [h28]; exact sle
+    · intro e he
+      rw [h28, hkeep 25 (by omega) (by omega),
+        show (g 28).toNat = segOf g + 1 by unfold segOf; omega, ← swAt_next, ← hlast]
+      exact hO' e he
+  · -- The end.
+    have hc1 := hc.1
+    have hc2 := hc.2.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, BinOp.apply, ext_W64,
+      Bool.not_eq_false', beq_iff_eq] at hc1 hc2
+    have hlast : jOf g + 1 = 1600 := by
+      have := congrArg BitVec.toNat hc2
+      rw [show (1#64 : BitVec 64) = BitVec.ofNat 64 1 from rfl, hj1] at this
+      exact this
+    have hsc : (g 28).toNat = count := by
+      have := congrArg BitVec.toNat hc1
+      rw [h9, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      exact this
+    obtain ⟨hk, hH8, hL', hO'⟩ := store_step hpre hA hm
+      (ProverX64V3Clmul.Field.Powers.edgeOkF_writes ok_wB_out.1) fun o ho ↦ (wB_store o ho).2
+    refine .done _ (.inr (.inr ⟨_, hA.nextF (σ := []) (B := xC) hm hpc ok_wB_out.1
+      (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+      (hcovB ok_wB_out.2 hH8 rfl) ⟨hL', fun e he ↦ ?_⟩⟩))
+    rw [show count = segOf g + 1 by unfold segOf; omega, ← swAt_next, ← hlast]
+    exact hO' e he
+
+/-! ## The loop -/
+
+/-- The segments' cuts: the segment's head, the weights' head, past the checks, before each
+`vpshufb`. -/
+def nodeS : Nat → Cut2
+  | 0 => oC
+  | 1 => iC
+  | 2 => cC
+  | 3 => aC
+  | _ => bC
+
+/-- The facts at each cut. -/
+def factS (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+    (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat) :
+    Nat → (Nat → BitVec 64) → MachineData → Prop
+  | 0 => PO rt S σ D m0 sh c wp first count
+  | 1 => PI rt S σ D m0 sh c wp first count
+  | 2 => PC rt S σ D m0 sh c wp first count
+  | 3 => PA k rt S σ D m0 sh c wp first count
+  | _ => PB k rt S σ D m0 sh c wp first count
+
+/-- The measure: `8000` per segment left, `4` per weight left, one per cut. -/
+def μS (count : Nat) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
+  match j with
+  | 0 => (count - (g 28).toNat) * 8000
+  | 1 => (count - (g 28).toNat) * 8000 + 4 * (1600 - (g 34).toNat) + 3
+  | 2 => (count - (g 28).toNat) * 8000 + 4 * (1600 - (g 34).toNat) + 2
+  | 3 => (count - (g 28).toNat) * 8000 + 4 * (1600 - (g 34).toNat) + 1
+  | _ => (count - (g 28).toNat) * 8000 + 4 * (1600 - (g 34).toNat)
+
+/-- **The segments**: from the first segment's head, a stop or the end with the output's `count`
+segments written. -/
+theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC (PO rt S σ D m0 sh c wp first count) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC (PX rt S σ D m0 sh c first count) g' st')
+      st := by
+  refine Cfg.spec2 nodeS (fun _ ↦ Hb sh) (factS k rt S σ D m0 sh c wp first count) (μS count)
+    (fun j g st h ↦ ?_) (j := 0) hA
+  match j, h with
+  | 0, h =>
+    have hlt := h.p.2.1.lt
+    exact (edgeO hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h)) fun ⟨g', h', h28⟩ ↦ .inr ⟨1, g', h', by
+      have := h'.p.2.1.jlt
+      simp only [μS, h28]
+      omega⟩
+  | 1, h =>
+    have hI := h.p.2.1
+    have := hI.seg.lt
+    have := hI.one
+    have := hI.jlt
+    exact (edgeI hpre hp h).mono fun _ h' ↦ h'.elim (fun h ↦ .inl (.inl h)) fun h' ↦ .inr ⟨2, g, h', by
+      simp only [μS]; omega⟩
+  | 2, h =>
+    exact (edgeC hpre hp h).mono fun _ ⟨g', h', hk⟩ ↦ .inr ⟨3, g', h', by
+      simp only [μS, hk 28 (by decide), hk 34 (by decide)]; omega⟩
+  | 3, h =>
+    exact (edgeA hpre hp h).mono fun _ ⟨g', h', hk⟩ ↦ .inr ⟨4, g', h', by
+      simp only [μS, hk 28 (by decide), hk 34 (by decide)]; omega⟩
+  | n + 4, h =>
+    have hI := h.p.1.1.2.1
+    have := hI.seg.lt
+    have := hI.one
+    have := hI.jlt
+    refine (edgeB hpre hp h).mono fun _ h' ↦ ?_
+    rcases h' with ⟨g', h', h28, hj⟩ | ⟨g', h', h28⟩ | h'
+    · exact .inr ⟨1, g', h', by
+        unfold jOf at hj
+        simp only [μS, h28, hj]
+        unfold jOf segOf at *
+        omega⟩
+    · exact .inr ⟨0, g', h', by
+        simp only [μS, h28]
+        unfold jOf segOf at *
+        omega⟩
+    · exact .inl (.inr h')
 
 end
 
