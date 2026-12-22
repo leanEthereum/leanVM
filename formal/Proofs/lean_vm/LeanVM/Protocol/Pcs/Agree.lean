@@ -235,14 +235,13 @@ theorem length_of_climbLevelsWithHash : ∀ (height : ℕ) {nodes : List (ℕ ×
 
 /-! ## An opening's queries agree -/
 
-/-- An opening whose node and sibling at level `k` are the partial tree's has its parent's two
-children there. -/
-private theorem sides_label {levels : List (List (ℕ × Digest320 × Digest320))}
-    {top : List (ℕ × Digest320)} {o : Opening} {k : ℕ}
-    (hown : ownAt H o k = labelAt levels top k (o.leafIndex / 2 ^ k))
-    (hsib : o.path.getD k default = labelAt levels top k (besideAt (o.leafIndex / 2 ^ k))) :
-    leftAt H o k = labelAt levels top k (2 * (o.leafIndex / 2 ^ (k + 1))) ∧
-      rightAt H o k = labelAt levels top k (2 * (o.leafIndex / 2 ^ (k + 1)) + 1) := by
+/-- An opening whose node and sibling at level `k` are a labelling's, `node` at that level, has its
+parent's two children there. -/
+theorem sides_node {node : ℕ → Digest320} {o : Opening} {k : ℕ}
+    (hown : ownAt H o k = node (o.leafIndex / 2 ^ k))
+    (hsib : o.path.getD k default = node (besideAt (o.leafIndex / 2 ^ k))) :
+    leftAt H o k = node (2 * (o.leafIndex / 2 ^ (k + 1))) ∧
+      rightAt H o k = node (2 * (o.leafIndex / 2 ^ (k + 1)) + 1) := by
   have hx : o.leafIndex / 2 ^ (k + 1) = o.leafIndex / 2 ^ k / 2 := by
     rw [pow_succ, Nat.div_div_eq_div_mul]
   rw [hx]
@@ -286,7 +285,7 @@ theorem openWithHash_phaseAgrees {root : Digest320} {height width row : ℕ} {ps
         leaves.map fun p ↦ (p.1, H (p.2.flatMap K.toBytes)) :=
       List.mem_map.mpr ⟨_, hmem, rfl⟩
     obtain ⟨h1, h2⟩ := climbLevels_label H height hnodes hc _ _ hnode
-    refine sides_label H ?_ (h2 k hk)
+    refine sides_node H (node := labelAt levels top k) ?_ (h2 k hk)
     rw [ownAt_eq_climb H _ k (by
       show k ≤ (siblingsOf levels q').length
       rw [length_siblingsOf, hlen]

@@ -249,7 +249,7 @@ variable {H} {root : Digest320} {height : ℕ} {ops : List Opening}
 
 include hag in
 /-- The labelling at a child of an opening's node is that opening's. -/
-private theorem labelOf_eq {o : Opening} (ho : o ∈ ops) {k i : ℕ} (hk : k < height)
+theorem labelOf_eq {o : Opening} (ho : o ∈ ops) {k i : ℕ} (hk : k < height)
     (hi : o.leafIndex / 2 ^ (k + 1) = i / 2) :
     labelOf H root height ops k i = if i % 2 = 0 then leftAt H o k else rightAt H o k := by
   unfold labelOf
@@ -263,14 +263,14 @@ private theorem labelOf_eq {o : Opening} (ho : o ∈ ops) {k i : ℕ} (hk : k < 
   · next hf => exact absurd (List.find?_eq_none.mp hf o ho) (by simpa using hi)
 
 include hag in
-private theorem labelOf_own {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
+theorem labelOf_own {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
     labelOf H root height ops k (o.leafIndex / 2 ^ k) = ownAt H o k := by
   rw [labelOf_eq hag ho hk (by rw [pow_succ, Nat.div_div_eq_div_mul])]
   unfold leftAt rightAt
   split <;> rfl
 
 include hag in
-private theorem labelOf_sibling {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
+theorem labelOf_sibling {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
     labelOf H root height ops k (sibling (o.leafIndex / 2 ^ k)) = o.path.getD k default := by
   have hs : ∀ a : ℕ, sibling a / 2 = a / 2 := fun a ↦ by unfold sibling; split <;> omega
   rw [labelOf_eq hag ho hk (by rw [hs, pow_succ, Nat.div_div_eq_div_mul])]
@@ -281,7 +281,7 @@ private theorem labelOf_sibling {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k
   · simp only [he, ↓reduceIte, show (a - 1) % 2 = 0 by omega]
 
 include hag in
-private theorem leafOf_eq {o : Opening} (ho : o ∈ ops) : leafOf ops o.leafIndex = o.leaf := by
+theorem leafOf_eq {o : Opening} (ho : o ∈ ops) : leafOf ops o.leafIndex = o.leaf := by
   have key : ∀ r, ops.find? (·.leafIndex = o.leafIndex) = r →
       (r.map (·.leaf)).getD [] = o.leaf := by
     rintro (_ | o') hf
