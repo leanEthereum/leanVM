@@ -106,6 +106,12 @@ theorem gotOffStack {m : MachineData} {S : Nat} (hS : S ≤ 0x1000)
   rw [hr] at hp
   bv_omega
 
+/-- The GOT and a thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the
+dangling `0x40`), its state byte `1`. -/
+def scratchMem : DataMem :=
+  store (store (store (store (store got 0xC000#64 0 8) 0xC008#64 0 8) 0xC010#64 0x40 8)
+    0xC018#64 0 8) 0xC020#64 1 1
+
 /-- The memory: the GOT, two 8-byte buffers at `0x1000` (holding `1`) and `0x1008` (holding `0`),
 and a stack of 152 bytes below RSP (`0x1100`) with its return address. -/
 def mem : DataMem :=
@@ -191,10 +197,11 @@ theorem reallocPre :
 tasks. -/
 def job : Job := ⟨0x5000#64, 0x6000#64, 4, 0x7000⟩
 
-/-- `TOPOLOGY` with one performance worker, the pool at `0x4000` with its counter at `0` and the job
-published, `WORKER_ID` at `0x8000` holding `0`, and the stack below `0x1100`. -/
+/-- The GOT, a scratch at `0xC000`, `TOPOLOGY` with one performance worker, the pool at `0x4000`
+with its counter at `0` and the job published, `WORKER_ID` at `0x8000` holding `0`, and the stack
+below `0x1100`. -/
 def poolMem : DataMem :=
-  store (store (store (store (store (store (store (store (store (store got
+  store (store (store (store (store (store (store (store (store (store scratchMem
     0x3000#64 1 8) 0x3008#64 0 8) 0x3010#64 0 4) 0x4080#64 0 8) 0x4200#64 0x5000 8)
     0x4208#64 0x6000 8) 0x4210#64 4 8) 0x6028#64 0x7000 8) 0x8000#64 0 8)
     (0x1100#64 - 152#64) 0 160
@@ -229,6 +236,20 @@ theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#
   · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame] at hp ⊢
     bv_omega
 
+/-- **`drain`'s precondition with the runtime's state and the workers' scratches**: one state meets
+`DrainPre`, `RtAt` and `TlsScratch` together, one worker with its scratch at `0xC000`. -/
+theorem drainState :
+    DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ RtAt trivialRuntime σ0 m1.dmem ∧
+      TlsScratch σ0 1 (fun _ ↦ 0xC000#64) 0 (fun _ ↦ scratchEmpty) m1.dmem := by
+  refine ⟨drainPre.1, ⟨trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
+    gotSlots_of (fun i hi ↦ by change poolMem.get? _ = _; unfold poolMem scratchMem; got_byte)
+      (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h)⟩, fun i hi ↦ ?_⟩
+  dsimp only
+  refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes, scratchEmpty])⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij⟩ <;>
+    (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
+
 /-- The memory of `m1` with `TOPOLOGY`'s performance workers `0` and efficiency workers `1`: with
 every label at `0x3000`, `GLOBAL_PANIC_COUNT` is then `0` and the 4 bytes at `POOL + 8` (its `Once`
 word) `1`, not complete. -/
@@ -254,7 +275,7 @@ theorem poolInitPre :
       NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
-      change poolMem2.get? _ = _; unfold poolMem2 poolMem; got_byte)
+      change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) rsp2⟩,
     ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ _ i hi h ↦ by
@@ -462,7 +483,8 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
 environment), outside the stack and the counter. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) (fun _ ↦ 0xC000#64) 0 m1
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0 (fun _ ↦ 0xC000#64) 0
+      (fun _ ↦ scratchEmpty) m1
       { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
   subst hd
@@ -476,6 +498,7 @@ theorem drainPost_rejects :
   rw [get?_store_in (by decide) (by decide)] at e
   unfold poolMem at e
   rw [get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
+    get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out, scratchMem,
     get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out, got,
     get?_store_out, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty] at e
   · exact absurd e (by decide)
