@@ -16,7 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
 
 namespace ProverAsm.Bus.X64.LayoutOf.Bytecode
 
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat add_ofNat_sub wfro_of unm_of_kept)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutOfClosure2
