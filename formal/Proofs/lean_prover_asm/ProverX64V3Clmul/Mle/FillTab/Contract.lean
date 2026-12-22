@@ -29,8 +29,9 @@ RSP, `240` per level of the recursion (the frame and its return address) and `Sc
 shared memory, and each other; `fill_eq_doubling`'s constants; `DispAt`.
 
 `FillTabPost`: `out[x] = eq(r, x)`; the callee-saved registers and mapped memory kept; the
-runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands `dispW` to the
-runtime; the live blocks kept but the scratches' lines; `DispAt` again.
+runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands the scratches' lines
+to the runtime; the live blocks of at least one byte kept but the scratches' lines; the scratches' new lines
+in the memory the runtime could change (`RtMem`); `DispAt` again, the workers' array kept.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -154,9 +155,12 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
     (∀ x < 2 ^ r.length, EAt m'.dmem (out + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
     ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat),
       Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange out (24 * 2 ^ r.length) q ∨ X.W lines m.dmem q)
-        (X.W lines m.dmem) m m' ∧
-      (∀ b ∈ σ.live, (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-      DispAt X σ' lines' m'.dmem
+        (fun q ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m m' ∧
+      (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+      (∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+        RtMem σ X.T lines m.dmem q) ∧
+      DispAt X σ' lines' m'.dmem ∧
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=

@@ -146,6 +146,46 @@ sym_walk wFree := run code (jumpTable code) cuts 278 freeS
 sym_walk wFree2 := run code (jumpTable code) cuts 284 free2S
 sym_walk wExit := run code (jumpTable code) cuts 289 frS
 
+
+/-! ## The tables' walks' facts -/
+
+/-- `low`'s `fill_eq_doubling(r, 10, low, 1024)`: RAX the block, the return slot written. -/
+public theorem lowFacts : wLow.S1.reg .rdi = some (.reg .r12) ∧ wLow.S1.reg .rsi = some (.lit 10) ∧
+    wLow.S1.reg .rcx = some (.lit 1024) ∧ wLow.S1.reg .rdx = some (.reg .rax) ∧
+    wLow.S1.reg .r14 = some (.reg .rax) ∧ wLow.S1.reg .rsp = some (.ptr 0 0) ∧
+    wLow.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wLow.S1.reg .rbx = some (.reg .rbx) ∧
+    wLow.S1.reg .rbp = some (.reg .rbp) ∧ wLow.S1.reg .r12 = some (.reg .r12) ∧
+    wLow.S0.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
+/-- `n - 10`, as the walks compute it. -/
+public abbrev nHiS : Sym := .bin .add .W64 (.lit 18446744073709551606) (.reg .rbp)
+
+/-- `(n - 10) & 63`, as the walks compute it. -/
+public abbrev shS : Sym := .bin .and .W32 (.un .trunc .W32 nHiS) (.lit 63)
+
+/-- `high`'s `malloc(24 · 2^(n - 10))`: `low`'s `Vec` at `F + 40`. -/
+public theorem highAFacts : wHighA.S0.reg .rdi = some (.bin .shl .W64 (.lit 24) shS) ∧
+    wHighA.S0.reg .rbp = some nHiS ∧ wHighA.S0.reg .r15 = some shS ∧
+    wHighA.S0.reg .rsp = some (.ptr 0 0) ∧ wHighA.S0.reg .rbx = some (.reg .rbx) ∧
+    wHighA.S0.reg .r12 = some (.reg .r12) ∧
+    wHighA.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 64, 8, .lit 1024⟩, ⟨0, 56, 8, .reg .r14⟩,
+      ⟨0, 48, 8, .lit 1024⟩] ∧
+    wHighA.S1.reg .rsp = some (.ptr 0 8) ∧ (∀ w ∈ wHighA.S1.mem, w.r = 0 ∧ w.off + w.n ≤ 192) := by
+  heavy_decide
+
+/-- The recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`. -/
+public theorem highFacts : wHigh.S1.reg .rdi = some (.bin .add .W64 (.lit 240) (.reg .r12)) ∧
+    wHigh.S1.reg .rsi = some (.reg .rbp) ∧ wHigh.S1.reg .rdx = some (.reg .rax) ∧
+    wHigh.S1.reg .rcx = some (.bin .shl .W64 (.lit 1) (.reg .r15)) ∧
+    wHigh.S1.reg .rsp = some (.ptr 0 0) ∧ wHigh.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧
+    wHigh.S1.reg .r12 = some (.bin .add .W64 (.lit 240) (.reg .r12)) ∧
+    wHigh.S1.reg .r13 = some (.reg .rax) ∧
+    wHigh.S1.reg .r14 = some (.bin .shl .W64 (.lit 1) (.reg .r15)) ∧
+    wHigh.S1.reg .rbx = some (.reg .rbx) ∧ wHigh.S1.reg .rbp = some (.reg .rbp) ∧
+    wHigh.S1.reg .r15 = some (.reg .r15) ∧ wHigh.S0.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
 /-! The blocks that call a stop entry, each walked to its call. -/
 
 sym_walk wStop55 := run code (jumpTable code) [] 55 stopS
