@@ -14,7 +14,9 @@ A cut that reads a node has it as region 4: a node's links (544 bytes), an inter
 edge too (552), or a parent's edges (640); or the 8 bytes of an edge (`nr`, `nx 0`).
 
 A load's address must be a region's at the cut, so every load of a node's address read from another
-node ends a walk: the descents' loops, unrolled 8 times, have a cut at each of their loads.
+node ends a walk: the descents' loops, unrolled 8 times, have a cut at each of their loads. A node
+is a born region: it is outer memory, since `free` takes it. A call of `free` is a cut of its own,
+without the node it frees as a region (a callee's footprint is apart from the caller's regions).
 
 The cuts, with their directives:
 
@@ -23,13 +25,14 @@ The cuts, with their directives:
 - `rt` (104): the first leaf, after the descent from the lazy root;
 - `rd` (83), `rx j` (93 + j): the descent from the lazy root, the step loop and the loop by 8; the
   node (19), the steps done (21) or left (22), the height (24);
-- `cl` (115): the climb, the node (19) and its height (21); `free` (through RBP) returns to 121;
+- `cl` (115): the climb, the node (19) and its height (21); `cc` (120): its `free` (through RBP),
+  which returns to 121;
 - `ca` (121): after `free`, the parent (25, 640 bytes), the edge's index (22);
 - `nr` (37), `nx j` (138 + j): the descent to the next leaf edge, from the edge after the entry's
   key (26: its address, 8 bytes; then a node, 19), the steps done (27) or left (29), the steps
   (28); the entry's node (25), height (21) and index (22);
-- `z` (59), `zl` (65), `za` (67): the climb that frees the front's path, at the end; `free`
-  returns to 178 (through the GOT) and to 67 (through R15);
+- `z` (59), `zl` (66), `za` (67), `zc` (177): the climb that frees the front's path, at the end;
+  `free` returns to 67 (through R15, below the root) and to 178 (through the GOT, the root);
 - `zf` (178): the result none;
 - `zd` (166), `zx j` (206 + j): the descent from the lazy root at the end, as `rd` and `rx`.
 
@@ -50,8 +53,8 @@ set_option Elab.async false
 
 /-- The cuts' directives. -/
 def cuts : List Nat :=
-  [21, 104, 83] ++ (List.range 8).map (93 + ·) ++ [115, 121, 37] ++ (List.range 8).map (138 + ·) ++
-    [59, 65, 67, 178, 166] ++ (List.range 8).map (206 + ·) ++ [218]
+  [21, 104, 83] ++ (List.range 8).map (93 + ·) ++ [115, 120, 121, 37] ++
+    (List.range 8).map (138 + ·) ++ [59, 66, 67, 177, 178, 166] ++ (List.range 8).map (206 + ·) ++ [218]
 
 /-- The entry: the frame, the result (RDI, 24 bytes), the iterator (RSI, 72), `free`'s GOT slot. -/
 def entry : Cut2 := Cut2.entryGot 64 [(5, 24), (4, 72)] ["free"] 225
@@ -76,8 +79,9 @@ def dirty0 : List (Nat × Nat × Nat) := [(0, 0, 64), (1, 0, 24), (2, 0, 32), (2
 /-- RSP and the result (RBX). -/
 def keep0 : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 
-/-- A cut at `i`: the regions `rs0` then the node (or edge) region `node`, the registers `regs`,
-the words `words` past the pushes and the GOT slot's. -/
+/-- A cut at `i`: the regions `rs0` then the node (or edge) region `node`, born (a tree's block is
+outer memory: `free` takes it), the registers `regs`, the words `words` past the pushes and the GOT
+slot's. -/
 def mk (i : Nat) (node : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (ret : Nat := 0) : Cut2 where
   i := i
@@ -85,6 +89,7 @@ def mk (i : Nat) (node : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words 
   regs := keep0 ++ regs
   words := pushW ++ gotW :: words
   dirty := dirty0
+  born := if node = [] then [] else [4]
   labels := [(gotLabel "free", 3)]
   ro := [3]
   ret := ret
@@ -109,10 +114,16 @@ def rx (j : Nat) : Cut2 :=
   mk (93 + j) [(19, 552)] [(.rsi, .ptr 2 0), (if j = 0 then .rdi else .rax, .ptr 4 0), (.rcx, .var 22)]
     [lenW]
 
-/-- The climb: the node (19) and its height (21); `free` through RBP returns to 121. -/
+/-- The climb: the node (19) and its height (21). -/
 def cl : Cut2 :=
   mk 115 [(19, 544)] [(.rdi, .ptr 4 0), (.r13, .ptr 2 0), (.rbp, .label "free"), (.r14, .var 21)]
-    [lenW] 121
+    [lenW]
+
+/-- The climb's `free` of the node (19), through RBP, returning to 121: the parent (25), the edge's
+index (22), the height (21). The node is no region: `free` takes it. -/
+def cc : Cut2 :=
+  mk 120 [] [(.rdi, .var 19), (.r12, .var 25), (.r13, .ptr 2 0), (.rbp, .label "free"),
+    (.r14, .var 21), (.r15, .var 22)] [lenW] 121
 
 /-- After `free`: the parent (25, an internal node), the edge's index (22), the height (21). -/
 def ca : Cut2 :=
@@ -134,15 +145,18 @@ def nx (j : Nat) : Cut2 :=
 
 /-! ## The end -/
 
-/-- The front's path's node (19); `free` through the GOT returns to 178. -/
-def z : Cut2 := mk 59 [(19, 544)] [(.rdi, .ptr 4 0)] [] 178
+/-- The front's path's node (19). -/
+def z : Cut2 := mk 59 [(19, 544)] [(.rdi, .ptr 4 0)] []
 
-/-- The climb that frees the path: the node (19), its parent (25); `free` through R15 returns to
-67. -/
-def zl : Cut2 := mk 65 [(19, 544)] [(.rdi, .ptr 4 0), (.rax, .var 25), (.r15, .label "free")] [] 67
+/-- The `free` of a path's node (19) below the root, through R15, returning to 67: its parent
+(25). -/
+def zl : Cut2 := mk 66 [] [(.rdi, .var 19), (.r14, .var 25), (.r15, .label "free")] [] 67
 
-/-- After `free`: the parent (25); `free` through the GOT returns to 178. -/
-def za : Cut2 := mk 67 [(25, 544)] [(.r14, .ptr 4 0), (.r15, .label "free")] [] 178
+/-- The `free` of the root (19), through the GOT, returning to 178. -/
+def zc : Cut2 := mk 177 [] [(.rdi, .var 19)] [] 178
+
+/-- After `free`: the parent (25). -/
+def za : Cut2 := mk 67 [(25, 544)] [(.r14, .ptr 4 0), (.r15, .label "free")] []
 
 /-- After the last `free`, or a taken front: the result none. -/
 def zf : Cut2 := mk 178 [] [] []
