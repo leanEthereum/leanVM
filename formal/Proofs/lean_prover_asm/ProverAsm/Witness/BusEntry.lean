@@ -61,10 +61,10 @@ def labelTab : List (Label × Int64) :=
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
     (".LCPI1167_4", 0x84158)]
 
-/-- The labels of `labelTab`, every other at `0x90000`. -/
+/-- The labels of `labelTab`, every other at `0x90000`; every GOT slot at `0x91000`, holding `0x90000`. -/
 instance (priority := high) labelsE : Labels where
   label l := (labelTab.lookup l).getD 0x90000
-  gotSlot _ := 0
+  gotSlot _ := 0x91000
 
 theorem addrE_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
 
@@ -280,7 +280,9 @@ def entsE : List Ent := [
   (0x83340, 16, reduceNibbles), (0x83380, 32, reduceNibbles ++ reduceNibbles),
   (0x833C0, 32, reduceNibbles ++ reduceNibbles), (0x83400, 32, reduceNibbles ++ reduceNibbles),
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
-  (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles)] ++
+  (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
+  -- The runtime's GOT slot.
+  (0x91000, 8, w 0x90000)] ++
   -- `prove_balance`'s constants, stack, result, inputs.
   (balConsts ++ balStack ++ inEnts)
 
@@ -385,8 +387,26 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
 /-- The runtime: it owns nothing; the trees' buffers are live. -/
 def σE : RtState := ⟨fun _ ↦ False, (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
 
-theorem rtPreE (m : MachineData) (h : StackOk m 0) : RtPre rt 0 σE m :=
-  ⟨h, trivial, ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide⟩, fun _ _ h ↦ h⟩
+/-- A region's bytes are mapped. -/
+theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.1)) : Mapped dmE b.1 b.2 := by
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem he
+  exact mapped_of (holdE i hi) _ (entsE_len _ he).ge
+
+theorem gotSlotsE : GotSlots σE dmE :=
+  gotSlots_at (g := 0x91000) (v := 0x90000) (fun _ _ ↦ rfl) (by decide +kernel)
+    ⟨mappedE (b := (0x91000, 8)) (by decide +kernel),
+      (word0E (entsE.length - 1) (by decide) 8 (by decide +kernel)).trans (by decide +kernel)⟩
+    (by decide) (fun _ h ↦ h) (by decide +kernel)
+
+theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h : StackOk m 0) :
+    RtPre rt 0 σE m :=
+  ⟨h, trivial,
+    ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
+      ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
+        (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 by decide) b hb⟩⟩,
+    fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
     (hd : m.dmem = dmE) (hl : 8 ≤ entsE[i].2.2.length) (hno : (rspOf m).toNat + 8 ≤ 2 ^ 64) : StackOk m 0 := by
@@ -395,9 +415,11 @@ theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf
   exact mapped_of (holdE i hi) 8 hl
 
 theorem regionsE (m : MachineData) (rs : List (BitVec 64 × Nat)) (h1 : ∀ r ∈ rs, OffStackD m 0 r.1 r.2)
-    (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat) :
+    (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
+    (h3 : ∀ r ∈ rs, 0x91008 ≤ r.1.toNat ∨ r.1.toNat + r.2 ≤ 0x91000) :
     Regions σE m 0 rs :=
-  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h⟩, h2⟩
+  ⟨fun r hr ↦ ⟨h1 r hr, fun _ _ h ↦ h, gotApart_at (g := 0x91000) (fun _ _ ↦ rfl) (h1 r hr).1 (by decide)
+    (h3 r hr)⟩, h2⟩
 
 /-- The scratch: its cell at `sc`, its lines empty. -/
 theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
@@ -538,11 +560,11 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
 theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
-  refine ⟨rfl, rtPreE _ (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
     fun _ h ↦ h, by decide, psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -595,12 +617,12 @@ theorem tallAt : TableInputAt dmE (off inA (tableInputBytes * 0)) (tbufs 0) tall
 /-- **`table_sumcheck::prove`'s precondition holds**, on the six tables at a point of four coordinates and one
 thread. -/
 theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
-  refine ⟨rfl, rtPreE _ (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
+  refine ⟨rfl, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
     ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide), regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
   · exact oneRowAt 1 (by decide) (holdE 60 (by decide)) (holdE 70 (by decide))

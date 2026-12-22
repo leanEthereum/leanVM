@@ -129,7 +129,7 @@ flag clear, RSP 8 below a multiple of 16 (the return address just pushed), the r
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
 structure the runtime's. -/
-def PsCallPre (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
+def PsCallPre [Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt n σ m ∧
@@ -143,7 +143,7 @@ only in the structure, the proof's old block and `G` (`RtPost`), and the proof's
 one or a new one that replaces it among the live blocks. What a next call on the same state needs
 again holds: the runtime does not own the structure, and the stack is apart from it and its
 blocks. -/
-def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
+def ProofGrown [Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
   ∃ σ' pv, RtPost rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
@@ -166,7 +166,7 @@ def AddScalarPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Spon
 
 /-- `add_scalar`'s postcondition: the state `observed`, the scalar's bytes appended to the proof
 (`addScalar_fs`, `addScalar_proof`). -/
-def AddScalarPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddScalarPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (m m' : MachineData) : Prop :=
   ProofGrown rt (addScalarStack S) σ (reg m .rdi) h (fun _ ↦ False) (observed sponge x)
     (proof ++ x.toBytes) openings m m'
@@ -194,7 +194,7 @@ def AddRootPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge
 
 /-- `add_root`'s postcondition: the root's halves observed, its bytes appended to the proof
 (`addRoot_fs`, `addRoot_proof`). -/
-def AddRootPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddRootPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) (m m' : MachineData) : Prop :=
   ProofGrown rt (addRootStack S) σ (reg m .rdi) h (fun _ ↦ False) (rootObserved sponge root)
     (proof ++ digestBytes root) openings m m'
@@ -209,7 +209,7 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- `into_proof(out, ps)`'s precondition: a call on the `ProverState` at RSI, which it consumes, and
 24 bytes at RDI for the result. -/
-def IntoProofPre (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def IntoProofPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
   PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
@@ -220,7 +220,7 @@ the last one first (`ProverState.intoProof`), in the proof's old block or a new 
 other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
 (`RtPost`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
 block are pairwise apart. -/
-def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
+def IntoProofPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
   ∃ σ' v, RtPost rt n σ σ'

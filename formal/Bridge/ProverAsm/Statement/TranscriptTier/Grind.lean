@@ -247,10 +247,11 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 
 `__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` for linearizable jobs: the
 claims of a window synchronize through `best`'s atomic minimum, one step per task (load `best`,
 test the batch, `fetch_min`), each claim's local state a flag that it has stopped. The machine
-proofs of `grind` and the closure come when the union pin ingests their code. -/
-def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) : Prop :=
+proofs of `grind` and the closure come when the union pin ingests their code. `off` is the workers' `SCRATCH`
+`@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
+def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
-    FutexWakeSpec S ∧ DrainSpecLinearizable S cell ∧ ReserveSpec rt S
+    FutexWakeSpec S ∧ DrainSpecLinearizable rt S cell off ∧ ReserveSpec rt S
 
 end ProverAsm.Statement.TranscriptTier
 

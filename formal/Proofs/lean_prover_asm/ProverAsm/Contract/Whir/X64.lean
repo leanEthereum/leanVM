@@ -76,7 +76,7 @@ the start, the live registers `regs` holding their values, the direction flag cl
 after it (`DispatchRt`, the scratches `sc` of `T` workers), `IN_TASK` at `tb + dtpoff` clear, the
 mapped memory kept, and memory changed only where code that dispatches may write (`DispatchMem`),
 in `IN_TASK`, in the frame's slots `frame` and in `W`. -/
-def FragmentPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
+def FragmentPost [Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat)
     (tb dtpoff : BitVec 64) (sc : Scratches) (regs : LiveRegs) (frame : List (BitVec 64 × Nat))
     (W : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   rspOf m' = rspOf m ∧ RegsAt regs m m' ∧ m'.df = false ∧ DispatchRt rt σ σ' T sc m'.dmem ∧
@@ -177,9 +177,10 @@ def RecPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
 any program `P` that accepts along it from the sponge and the trees `cs`. -/
-def RecPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def RecPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (chunkOf : Nat → Nat) (a : RecArgs) (m m' : MachineData) : Prop :=
-  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Saved m m' ∧ m'.df = false ∧
+  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
+    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧ Saved m m' ∧ m'.df = false ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ σ.live, b ∉ a.owned → b ∉ a.psBufs.blocks → b ∉ sc.blocks T → b ∈ σ'.live) ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
@@ -252,7 +253,7 @@ def BasisPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp
 /-- `initial_basis`'s result: at `out` the model's `initialBasis` of the stack, the claims, their
 scales, the offset and the ring weights, in heap blocks handed out during the fragment; memory
 changes only in the result, the frame's slots and where code that dispatches may write. -/
-def BasisPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def BasisPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : BasisLoc) (stack : List K) (claims : List PointClaim)
     (lambdas : List E) (offset : Nat) (weights : List RingWeight) (m m' : MachineData) : Prop :=
   ∃ σ', FragmentPost rt S σ σ' pool wp T tb dtpoff sc
@@ -319,11 +320,11 @@ def RingPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sp
 fresh heap block and its slices; at `weights` the map's coordinate weights of `ch`. Memory changes
 only in the sponge's bytes, the results, the frame's slots and the runtime's memory; RSP is as at
 the start, the live registers hold their values, the direction flag is clear. -/
-def RingPost (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
+def RingPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
     (point sHat : List E) (m m' : MachineData) : Prop :=
   let ch := (sampledN sponge 16).1
   ∃ σ' sp pp cap pcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ m'.df = false ∧ rt.Inv σ' m'.dmem ∧
-    LiveApart σ' ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
+    LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone ∨
       InRegions [(loc.ps m, Statement.Transcript.stateSize), (loc.states m, 24),
         (loc.weights m, coordinateWeightsBytes)] p ∨ InRegions (loc.frame m) p) ∧
@@ -364,7 +365,7 @@ def ProjectPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 /-- `Terms::project`'s result: at `out` the projections, a row of `nTerms` per lane, entry
 `l·nTerms + t` the sum `Σ_x lane(l, x)·K_t(x)` (`ProjectSpec`'s form); memory changes only in the
 result, the frame's slots and where code that dispatches may write. -/
-def ProjectPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def ProjectPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : ProjectLoc) (Tm : Terms) (stack : List K) (m m' : MachineData) : Prop :=
   let nL := stack.length / 2 ^ Tm.laneVars
   ∃ σ' xs, FragmentPost rt S σ σ' pool wp T tb dtpoff sc
@@ -403,7 +404,7 @@ def LiftPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
 
 /-- `Terms::lift`'s result: at `out` the model's `Terms.lift` of the row; memory changes only in
 the result, the frame's slots and where code that dispatches may write. -/
-def LiftPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def LiftPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : LiftLoc) (Tm : Terms) (a : List E) (m m' : MachineData) : Prop :=
   ∃ σ', FragmentPost rt S σ σ' pool wp T tb dtpoff sc loc.regs (loc.frame m) (InRange (loc.out m) 24) m m' ∧
     VecEOf m'.dmem (loc.out m) (Tm.lift a.toArray).toList
@@ -450,7 +451,7 @@ def RoundsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 leave the sponge and the proof's bytes, and the folded lane at `p` and the weight at `w`; memory
 changes only in the `LaneRounds`, the `ProverState`, its blocks, the results, the frame's slots and
 where code that dispatches may write. -/
-def RoundsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def RoundsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : RoundsLoc) (lr : ProverAsm.Model.Whir.Induce.LaneRounds)
     (Tm : Terms) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
     (m m' : MachineData) : Prop :=
@@ -501,7 +502,7 @@ def InducePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 /-- `induce_basis_auto`'s result: at `out` a `Vec<F192>` in a fresh heap block holding the level's
 query table `queryTableA mu qs ws`; memory changes only in the result, the frame's slots and where
 code that dispatches may write. -/
-def InducePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def InducePost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (loc : InduceLoc) (qs : List Nat) (ws : List E) (m m' : MachineData) :
     Prop :=
   ∃ σ' ptr cap, FragmentPost rt S σ σ' pool wp T tb dtpoff sc
@@ -536,7 +537,7 @@ def FoldRowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E)
 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's
 `foldRows`; memory changes only in the result, the runtime's memory and the stack. -/
-def FoldRowsPost (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
+def FoldRowsPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
     (m m' : MachineData) : Prop :=
   ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
     VecEAt m'.dmem (reg m .rdi) ptr (ProverAsm.Model.Whir.Induce.foldRows rows.toArray width r).toList ∧
@@ -586,21 +587,21 @@ storage at `tb`, its `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`),
 size on `T` threads `chunkOf T` (`parallel::recommended_chunk_size`). -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (G : Fragments) (chunkOf : Nat → Nat → Nat) :
     Prop where
-  recursive : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  recursive : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     RecSpec rt F.recursive cell tb F.scratchOff F.tlsIndex F.dtpoff chunkOf
-  basis : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  basis : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     BasisSpec rt F.basis cell tb F.scratchOff F.tlsIndex F.dtpoff G.basisAt.1 G.basisAt.2 G.basis
-  ring : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  ring : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     RingSpec rt F.ring G.ringAt.1 G.ringAt.2 G.ring
-  project : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  project : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     ProjectContract rt F.project cell tb F.scratchOff F.tlsIndex F.dtpoff G.projectAt.1 G.projectAt.2 G.project
-  lift : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  lift : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     LiftSpec rt F.lift cell tb F.scratchOff F.tlsIndex F.dtpoff G.liftAt.1 G.liftAt.2 G.lift
-  rounds : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  rounds : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     RoundsSpec rt F.rounds cell tb F.scratchOff F.tlsIndex F.dtpoff G.roundsAt.1 G.roundsAt.2 G.rounds
-  induce : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  induce : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     InduceSpec rt F.induce cell tb F.scratchOff F.tlsIndex F.dtpoff G.induceAt.1 G.induceAt.2 G.induce
-  foldRows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → FoldRowsSpec rt F.foldRows
+  foldRows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → FoldRowsSpec rt F.foldRows
 
 end ProverAsm.Contract.Whir
 

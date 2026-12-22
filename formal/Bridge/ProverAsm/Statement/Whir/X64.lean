@@ -326,13 +326,15 @@ and a proof and openings in live heap blocks, and, if the program accepts along 
 (`Accepts`): if the specification's run writes the bytes `r`, the call returns `Ok` and
 `into_proof`'s bytes are those before the call with `r` inserted after the proof
 (`ProverAsm.Model.Transcript.proveFrom_intoProof`'s form); if a proof-of-work search finds no
-nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the live
+nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime's GOT slots
+hold its functions (`GotSlots`) and the workers' scratches some lines (`TlsScratch`); the live
 blocks stay live but the taken ones, the `ProverState`'s old buffers and the scratches' lines;
 `IN_TASK` is clear; memory changes only in the `ProverState`, those blocks, `IN_TASK` and where code
 that dispatches may write (`DispatchMem`, the scratches with what they regrow into among it). -/
-def OpenPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
-  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Saved m m' ∧ m'.df = false ∧
+  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
+    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧ Saved m m' ∧ m'.df = false ∧
     WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ σ.live, b ∉ a.owned → b ∉ a.psBufs.blocks → b ∉ sc.blocks T → b ∈ σ'.live) ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
@@ -379,7 +381,7 @@ storage at `tb`, its `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`),
 ingested code, as `Commit.X64.Theorems`'s. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   /-- `open_batch_mixed_whir_stacked` writes the specification's ring switch and opening. -/
-  «open» : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  «open» : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     OpenSpec rt (openStack F.calls) cell tb F.scratchOff F.tlsIndex F.dtpoff
 
 end
