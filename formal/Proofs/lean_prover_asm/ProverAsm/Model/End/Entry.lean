@@ -202,7 +202,7 @@ theorem EntryPost.start {C : Callees (EntryTypes Trace Block)}
 open ProverAsm.Statement in
 /-- **The model's account of `cpu::prove`'s bytes** for the program `start` returns on the input's
 areas: `ProveSpec`, the end statement's account of the result's cases. It is
-`ExecOrch.prove_outcome`'s and `End.proveBytes_spec`'s conclusions, on the hypotheses of
+`ExecOrch.prove_outcome_seg`'s and `End.proveBytes_spec`'s conclusions, on the hypotheses of
 `modelProve_eq_specProve_start` (`hd` the `start` of the areas, `hex` for that program). -/
 def CpuProveFacts (C : Callees (EntryTypes Trace Block)) (x : Input) : Prop :=
   ∀ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o o' : List Bool)

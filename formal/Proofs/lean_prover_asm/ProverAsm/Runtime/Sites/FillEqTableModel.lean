@@ -66,7 +66,7 @@ theorem fieldMul_encE (a b : E) : fieldMul (encE a) (encE b) = encE (a * b) := b
 (at least `2^16` entries) at `lp` and `hp`, entry `j` of the output after the dispatch stores entry
 `j` of `fill_eq_table`'s model, for any chunk width and any buffer `out`. -/
 theorem fill_site_model {threads : Nat} {r : List E} {seed : E} (out : Buf E) {y : FillLayout}
-    {S : Nat} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    {S T : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hok : FillOk y) (h : FillPost fieldMul y S σ T lines m m')
     (hr : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ eqLowVars)
     (hH : y.H = 2 ^ (r.length - eqLowVars))
@@ -105,7 +105,7 @@ theorem fill_site_model {threads : Nat} {r : List E} {seed : E} (out : Buf E) {y
 /-- **The output is `seed·eq(r, ·)`**: entry `j` stores `seed·eqWeight r j`, the specification's
 `eqTable r` scaled by `seed` (`fillEqTable_eq`). -/
 theorem fill_site_eq {threads : Nat} {r : List E} {seed : E} {y : FillLayout}
-    {S : Nat} {σ : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    {S T : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hok : FillOk y) (h : FillPost fieldMul y S σ T lines m m')
     (hr : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ eqLowVars)
     (hH : y.H = 2 ^ (r.length - eqLowVars))

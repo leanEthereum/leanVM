@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.End.Accepts
+public import Bridge.ProverAsm.Statement.Whir.Follows
 public import LeanVM.Protocol.Whir.Complete.OpeningProof
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
 public import LeanVM.Prover.Assemble
@@ -9,8 +9,8 @@ public import LeanVM.Prover.Assemble
 # The opening's `Accepts` guard, from `lean_vm`'s completeness
 
 The WHIR opening's contracts (lane A's C10) state their bytes where the verifier's ring switching
-and stacked opening accept along the honest script (`Accepts`, `ProverAsm/Model/End/Accepts.lean`,
-the copy of `ProverAsm.Statement.Whir.Accepts`). That is the protocol's completeness, which
+and stacked opening accept along the honest script (`ProverAsm.Statement.Whir.Accepts`,
+`Bridge/ProverAsm/Statement/Whir/Follows.lean`). That is the protocol's completeness, which
 `lean_vm` proves on its own simulation `Follows` over the commitments' words:
 
 * `follows_of_corr`: a script making another's moves follows what the other follows;
@@ -107,7 +107,7 @@ that the trees agree with is accepted along the run from every sponge. -/
 theorem accepts_of_follows {α β : Type} {R : Commits → α → β → Prop} :
     ∀ (H : Script α) (P : VerifierProgram β) (cs : Commits) (ts : List (Tree × Nat))
       (sp : Sponge), Follows R H P cs → TreesAgree cs ts →
-      ProverAsm.Model.End.Accepts P (some H) sp ts := by
+      ProverAsm.Statement.Whir.Accepts P (some H) sp ts := by
   intro H
   induction H with
   | ret a =>
@@ -212,7 +212,7 @@ theorem accepts_opening {μ R : Nat} (hadm : Whir.Admissible μ R) {layout : Ver
     (hholds : ∀ c ∈ rest, StackClaim.Holds μ c.denote q)
     (hml : ∀ c ∈ rest, IsMultilinearFn μ c.denote.1) {ts : List (Tree × Nat)}
     (hts : TreesAgree [stackCommit μ R q] ts) (sp : Sponge) :
-    ProverAsm.Model.End.Accepts
+    ProverAsm.Statement.Whir.Accepts
       ((ringSwitch point slices).bind fun tw ↦
         verifyStackedOpening μ R (ringSwitchClaim layout tw.1 tw.2 :: rest.map ClaimDesc.denote))
       (some ((ringFast point slices).bind fun r ↦
@@ -263,15 +263,15 @@ theorem accepts_opening_leanIsa {prog : LeanIsaProgram} {s : Sizes} {ρ : Nat}
     {point slices : List E} {cols : List Verifier.ColumnClaim} {z : List E}
     (hin : OpeningInputs prog s q point slices cols z) {ts : List (Tree × Nat)}
     (hts : TreesAgree [stackCommit (leanIsaμ prog s) ρ q] ts) (sp : Sponge) :
-    ProverAsm.Model.End.Accepts
-      (ProverAsm.Model.End.openingProgram (leanIsaμ prog s) ρ (verifierLayout prog s) point slices
+    ProverAsm.Statement.Whir.Accepts
+      (ProverAsm.Statement.Whir.openingProgram (leanIsaμ prog s) ρ (verifierLayout prog s) point slices
         (restClaims prog s q cols z))
-      (some (ProverAsm.Model.End.openingScript (leanIsaμ prog s) ρ q.values.toArray
+      (some (ProverAsm.Statement.Whir.openingScript (leanIsaμ prog s) ρ q.values.toArray
         (verifierLayout prog s) point slices (restClaims prog s q cols z))) sp ts := by
   have hlay := Front.ringLayoutHyp_verifierLayout prog s
   have hfit := hlay.fits
   rw [Front.stackLog_verifierLayout] at hfit
-  rw [ProverAsm.Model.End.openingProgram_eq, ProverAsm.Model.End.openingScript_eq]
+  unfold ProverAsm.Statement.Whir.openingProgram ProverAsm.Statement.Whir.openingScript
   refine accepts_opening (whirAdmissible prog hs hρ) hlay.placement hlay.aligned hfit q point slices
     hin.slices _ ?_ ?_ ?_ hts sp
   · simp only [restClaims, List.length_append, List.length_map, List.length_singleton]

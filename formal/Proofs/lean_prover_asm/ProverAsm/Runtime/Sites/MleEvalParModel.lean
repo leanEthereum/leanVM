@@ -127,8 +127,9 @@ coordinates past `lv` (as stored elements), `low` its packed `eq` table of the f
 table's words its `F64`s, the slots' combine after the dispatch (from empty slots) stores
 `mle_eval_par`'s model on a table above the serial threshold. -/
 theorem mle_site_model {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
-    {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (hok : MleOk y)
-    (h : MlePost (mleEv y) y S σ lines m m') (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
+    {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hok : MleOk y) (h : MlePost (mleEv y) y S σ lines m m')
+    (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
     (hempty : ∀ w < y.T, wordOf m.dmem (y.slot w) 8 % 2 = 0)
     (hsmall : ¬ (table.size = 2 ^ point.length ∧ table.size < parThreshold))
     (hz : table.size ≠ 0) (hlv : y.lv = min point.length mleLowVars) (htl : y.tl = table.size)
@@ -158,8 +159,9 @@ theorem mle_site_model {threads : Nat} {table : Array K} {point : List E} {y : M
 /-- **The slots combine to the multilinear extension** of the table, padded with zeros to
 `2^|point|` entries, at the point, when the table's rows are whole (`mleEvalPar_eq`). -/
 theorem mle_site_mleK {threads : Nat} {table : Array K} {point : List E} {y : MleLayout}
-    {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (hok : MleOk y)
-    (h : MlePost (mleEv y) y S σ lines m m') (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
+    {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hok : MleOk y) (h : MlePost (mleEv y) y S σ lines m m')
+    (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
     (hempty : ∀ w < y.T, wordOf m.dmem (y.slot w) 8 % 2 = 0)
     (hsmall : ¬ (table.size = 2 ^ point.length ∧ table.size < parThreshold))
     (hz : table.size ≠ 0) (hlv : y.lv = min point.length mleLowVars) (htl : y.tl = table.size)

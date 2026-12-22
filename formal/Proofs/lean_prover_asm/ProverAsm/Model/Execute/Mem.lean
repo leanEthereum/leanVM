@@ -94,13 +94,13 @@ theorem lt_of_clsOf {h : MemRel rm sm} {c k : Nat} (hk : sm.clsOf c = some k) : 
   by_contra hc; rw [(h.above c (h.used ▸ by omega)).2] at hk; cases hk
 
 theorem ensure (h : MemRel rm sm) (c : Nat) : MemRel (rm.ensure c) (sm.ensure c) where
-  used := by rw [Mem.used_ensure, Exec.Mem.ensure_used, h.used]
+  used := by rw [Mem.used_ensure, SpecMem.ensure_used, h.used]
   pages := Mem.pages_ensure h.pages c
   wf := h.wf.ensure c
   state i := by rw [Mem.cells_ensure, h.state]; rfl
   word i := by rw [Mem.cells_ensure, h.word]; rfl
   above i hi := by
-    rw [Exec.Mem.ensure_used] at hi
+    rw [SpecMem.ensure_used] at hi
     exact h.above i (by omega)
   links x y hy := by rw [Mem.links_ensure] at hy; exact h.links x y hy
   conn x y k hx hy hk := by rw [Mem.links_ensure]; exact h.conn x y k hx hy hk

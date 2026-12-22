@@ -1,7 +1,8 @@
 module
 
 public import ProverEnd.Replay
-public import ProverEnd.Opening
+public import ProverEnd.StackTree
+public import LeanVM.Parameters.Whir
 
 /-!
 # B2.8: what `lean_vm` gives the prover's end theorem (draft)
@@ -20,23 +21,24 @@ theorem's hypotheses take (`ProverAsm/Model/End/OPEN.md`, "B2.8"):
 * the statement's witness exists exactly when the stack of the execution's sizes fits
   (`witness?_isSome_iff`), the fact `MuIsStackLog` turns into `prove_execution`'s refusal;
 * the WHIR opening's guard (`Accepts`, lane A's C10) at the leanISA instance, on
-  `OpeningInputs` and trees agreeing with the stack's honest commitment
-  (`accepts_opening_leanIsa`).
+  `OpeningInputs`, along the stack's tree `stackTree` of the stack whose values are the opening's
+  (`accepts_opening_leanIsa`, `treesAgree_stackTree`).
 -/
 
 namespace ProverEnd
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Extraction
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Front
-open ProverAsm.Model.End
+open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open ProverAsm.Model.End ProverAsm.Statement.Whir
 
 @[expose] public section
 
 /-- **The specification's side of B2.8**: for a program of fewer than `2^30` instructions and an
 execution `t` that `Exec.execute` gives it, the replay's facts (whose steps the rest reads), the
 replay's `KECCAK` count, the witness's existence exactly at a stack that fits, and, at the leanISA
-instance's admissible sizes and a valid rate, the WHIR opening's guard on `OpeningInputs`. -/
+instance's admissible sizes and a valid rate, the WHIR opening's guard on `OpeningInputs` along the
+tree of a stack whose values are `q`'s. -/
 theorem specSide {prog : LeanIsaProgram} {input : PublicInput} {adv : Exec.Advice}
     {t : Execution prog} (hlog : prog.logSize < 30) (he : Exec.execute prog input adv = .ok t) :
     ∃ R : ReplayFacts prog input t,
@@ -47,17 +49,22 @@ theorem specSide {prog : LeanIsaProgram} {input : PublicInput} {adv : Exec.Advic
       ∀ (s : Sizes) (ρ : Nat), s.Admissible prog → validRate ρ →
         ∀ (q : Column (leanIsaμ prog s)) (point slices : List E) (cols : List ColumnClaim)
           (z : List E), OpeningInputs prog s q point slices cols z →
-        ∀ (ts : List (Tree × Nat)), TreesAgree [stackCommit (leanIsaμ prog s) ρ q] ts →
-        ∀ sp, Accepts
+        ∀ (stack : List K), stack.toArray = q.values.toArray → ∀ (n : Nat) sp, Accepts
           (openingProgram (leanIsaμ prog s) ρ (verifierLayout prog s) point slices
             (restClaims prog s q cols z))
-          (some (openingScript (leanIsaμ prog s) ρ q.values.toArray (verifierLayout prog s) point
-            slices (restClaims prog s q cols z))) sp ts := by
+          (some (openingScript (leanIsaμ prog s) ρ stack.toArray (verifierLayout prog s) point
+            slices (restClaims prog s q cols z))) sp
+          [(stackTree (leanIsaμ prog s) ρ stack, n)] := by
   let R := replayFactsOf he
   refine ⟨R, replayKeccaks_of_execute he,
     witness?_isSome_iff hlog R.boundary R.replay R.size R.rows, ?_⟩
-  intro s ρ hs hρ q point slices cols z hin ts hts sp
-  exact accepts_opening_leanIsa hs hρ q hin hts sp
+  intro s ρ hs hρ q point slices cols z hin stack hst n sp
+  have hμ : leanIsaμ prog s ≤ 64 := by
+    have := (Whir.admissible_bounded (whirAdmissible prog hs hρ)).1
+    simp only [Whir.maxLogStack] at this
+    omega
+  rw [hst]
+  exact accepts_opening_leanIsa hs hρ q hin (treesAgree_stackTree hμ ρ q hst n) sp
 
 end
 

@@ -6,7 +6,7 @@ public import ProverAsm.Model.Execute.Link
 # Order-independence of puts and links
 
 The merge of a segment replays its events in another order than the serial run made them
-(`Segments/STEP.md`, O). This module shows that the order of a batch of writes and links does not
+(`MergeStep.lean`). This module shows that the order of a batch of writes and links does not
 matter: a batch that succeeds in one order succeeds in every order, with a memory the run cannot
 tell apart (`Exec.Mem.Equiv`: every cell's value, `used`, and which unwritten cells share a class),
 and a batch run from two such memories gives two such memories.
@@ -45,7 +45,7 @@ def Equiv (m m' : Mem) : Prop :=
 
 /-- The memory's classes are well formed, and `used` covers its written and linked cells. -/
 structure Good (m : Mem) : Prop where
-  wf : m.WF
+  wf : ProverAsm.SpecMem.WF m
   above : ∀ c, m.used ≤ c → m.get c = none ∧ m.clsOf c = none
 
 theorem Equiv.refl (m : Mem) : m.Equiv m := ⟨fun _ ↦ rfl, rfl, fun _ _ _ _ ↦ Iff.rfl⟩
@@ -75,7 +75,7 @@ end LeanVM.Prover.Exec.Mem
 
 namespace ProverAsm.Model.Segments
 
-open LeanVM LeanVM.Parameters LeanVM.Prover Exec.Mem Relation
+open LeanVM LeanVM.Parameters LeanVM.Prover Exec.Mem ProverAsm.SpecMem Relation
 open ProverAsm.Model.Execute (specDerefCell LinkResult LinkGroup)
 
 @[expose] public section
