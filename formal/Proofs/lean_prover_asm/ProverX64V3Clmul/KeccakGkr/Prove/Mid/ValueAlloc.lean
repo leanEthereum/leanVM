@@ -15,6 +15,9 @@ edge adds the region (`c1272T0`), then `At2.relabel` adds its label and its know
 - `fresh_topo`: the two regions are new regions of `c1272T0` (`Fresh2`);
 - `At2.relabel`: a cut's labels and words, other ones that hold;
 - `c1272T_step`: from `c1272` to `c1272T`, the machine unchanged.
+
+`ValueAllocWalks` has the next walk (`w1272`) and the checks of its `posix_memalign` leaf against
+`c1309`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -277,5 +280,8 @@ theorem c1272T_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
       exact ProverX64V3Clmul.BitFold.bytes_of_wordAt hgot i hi
 
 end
+
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.c1272T_step
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.fresh_topo
 
 end ProverX64V3Clmul.KeccakGkr.Prove

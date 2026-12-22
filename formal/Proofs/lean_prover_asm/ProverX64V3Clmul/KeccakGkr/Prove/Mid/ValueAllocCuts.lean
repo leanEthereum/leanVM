@@ -51,6 +51,26 @@ def topoCut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : N
 def c1272T0 : Cut2 := topoCut0 1272 [] (wChunk ++ closureWords) 1309
 def c1272T : Cut2 := topoCut 1272 [] (wChunk ++ closureWords) 1309
 
+/-- `T`, `TOPOLOGY`'s two counts' sum (`1277`–`1279`). -/
+def topoT : Sym := .bin .add .W64 (.load 8 0 8) (.load 8 8 8)
+
+/-- The words from `posix_memalign`'s call on: `TOPOLOGY`'s first count at code `40` (ghost `129`,
+`1299`), the buffer's address at code `1032` (ghost `131`, written by the call). -/
+def pmWords : List Write := wChunk ++ closureWords ++ [⟨0, 56, 8, .var 129⟩, ⟨0, 1048, 8, .var 131⟩]
+
+/-- **`posix_memalign` returned** (directive `1309`): RAX its result (ghost `130`), RBX `TOPOLOGY`'s
+second count (`128`), R14 `T` (`127`), R15 `128 T`, RBP `128`, R13 the size check's constant. -/
+def c1309 : Cut2 :=
+  topoCut 1309 [(.rax, .var 130), (.rbx, .var 128), (.rbp, .lit 128),
+    (.r13, .lit 144115188075855868), (.r14, .var 127), (.r15, .bin .shl .W64 (.var 127) (.lit 7))]
+    pmWords
+
+/-- The call's ghosts: `T`, the second count, the first count. -/
+def σPm : List (Nat × Sym) := [(127, topoT), (128, .load 8 8 8), (129, .load 8 0 8)]
+
+/-- The call's ranges: its stack's slot and the buffer's address. -/
+def pmClim : List (Nat × Nat × Nat) := [cstk, (0, 1048, 1056)]
+
 /-- The edge from `c1272`: the two regions at their labels. -/
 def σTopo : List (Nat × Sym) :=
   [(125, .label ProverAsm.Runtime.topologyLabel), (126, .label pmGot)]
