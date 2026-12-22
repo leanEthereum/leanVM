@@ -13,6 +13,15 @@ public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Whir.Calls
 public import LeanVM.Guest.B1.Whir.Witness
+public import LeanVM.Guest.B1.Pcs.Witness
+import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
+import LeanVM.Guest.Data.ValNames.«pcs_claim_opening»
+import LeanVM.Guest.Data.ValNames.«pcs_open»
+import LeanVM.Guest.Data.ValNames.«pcs_level__L»
+import LeanVM.Guest.Data.ValNames.«pcs_final»
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
+import LeanVM.Guest.Data.ValNames.«pcs_queries__L»
+import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 import Clean.Circuit.Explicit
 import Mathlib.Data.List.GetD
 
@@ -33,7 +42,12 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
   (`osCallsTab`), `level_queries`' words, and per `opening_queries` shape its words, its first
   position's function's words and siblings and its loop's words, rows and siblings (`oqsOfN`,
   `oqFirstW`, `oqIterOf`), padded to the longest row and path; a level-0 row's words in the frame
-  of its row's call (`level0_row`, `level0_rows`), per count of zero lanes.
+  of its row's call (`level0_row`, `level0_rows`), per count of zero lanes;
+* leanPCS (`B1.Pcs.pcsWitOf`): the words of `verify_lean_pcs_statement`, `pcs_claim_opening`,
+  `pcs_open` and `pcs_final` (`pcsWords`), of `pcs_level` and `pcs_tree` per level kind, of
+  `pcs_queries` and its loop per level kind and window count, the rows in `pcs_leaf0`'s and
+  `pcs_leaf1`'s frames, `pcs_path`'s words per tie and window count (`pcsPathVals`) and a
+  `shake_window`'s or `shake_part`'s node, siblings and nodes above (`pcsShakeVals`).
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
@@ -253,6 +267,146 @@ theorem osCalls_first :
     (osCallsTab.flatten.all fun c ↦ c.base == (oqS c.sh).base && c.first == (oqRep c.sh).first) = true := by
   decide +kernel
 
+/-! ## leanPCS (`B1/Pcs/Witness.lean`) -/
+
+section Pcs
+
+open LeanVM.Guest.B1.Pcs
+
+/-- The words of `verify_lean_pcs_statement` (`pcsWitOf`), `pcs_claim_opening` and `pcs_open`
+(`pcsOpeningOf`, `pcsLevelOf`), and `pcs_final` (`pcsLevelOf`). -/
+def pcsWordsList : List (ℕ × ℕ) :=
+  [(fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "hl"),
+    (fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "tabs"),
+    (fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "last"),
+    (fn_idx% «pcs_claim_opening», val% «pcs_claim_opening» "nsel"),
+    (fn_idx% «pcs_claim_opening», val% «pcs_claim_opening» "point"),
+    (fn_idx% «pcs_claim_opening», val% «pcs_claim_opening» "crec"),
+    (fn_idx% «pcs_claim_opening», val% «pcs_claim_opening» "oodp"),
+    (fn_idx% «pcs_open», val% «pcs_open» "chain"), (fn_idx% «pcs_open», val% «pcs_open» "shape"),
+    (fn_idx% «pcs_open», val% «pcs_open» "pt"), (fn_idx% «pcs_open», val% «pcs_open» "stream"),
+    (fn_idx% «pcs_open», val% «pcs_open» "claim"),
+    (fn_idx% «pcs_open», val% «pcs_open» "yr_at_tail"),
+    (fn_idx% «pcs_final», val% «pcs_final» "queries"), (fn_idx% «pcs_final», val% «pcs_final» "r0"),
+    (fn_idx% «pcs_final», val% «pcs_final» "r1"), (fn_idx% «pcs_final», val% «pcs_final» "r2")]
+
+/-- Key `t`: read `t` of `pcsWordsList`. -/
+def pcsWords : Site := ofList pcsWordsList
+
+/-- `pcs_level`'s words (`pcsLevelOf`): its queries and the root its tree returns. -/
+def pcsLevelVals : List ℕ :=
+  [valf% «pcs_level» "queries", valf% «pcs_level» "r0", valf% «pcs_level» "r1",
+    valf% «pcs_level» "r2"]
+
+/-- Row `i < 2`, read `t < 4`: word `t` of `pcs_level`'s specialization of level `i`
+(`pcsLevelVals`). -/
+def pcsLevelWords : Site := .rows 2 4 fun i ↦ ⟨levelFn i, 0, pcsLevelVals⟩
+
+/-- `pcs_tree`'s words (`pcsWalkOf`, `pcsPhaseOf`): its cap, the cap's flags and its eq table. -/
+def pcsTreeVals : List ℕ :=
+  [valf% «pcs_tree» "cap", valf% «pcs_tree» "flags", valf% «pcs_tree» "eqs"]
+
+/-- Row `i < 2`, read `t < 3`: word `t` of `pcs_tree`'s specialization of level `i`
+(`pcsTreeVals`). -/
+def pcsTreeWords : Site := .rows 2 3 fun i ↦ ⟨treeFn i, 0, pcsTreeVals⟩
+
+/-- `pcs_queries`' words (`pcsWalkOf`): its paths' records and `g^(queries - 1)`. -/
+def pcsQueriesVals : List ℕ := [valf% «pcs_queries» "links", valf% «pcs_queries» "n_last"]
+
+/-- Row `4 i + (w - 1)`, `i < 2`, `1 ≤ w ≤ 4`, read `t < 2`: word `t` of `pcs_queries`'
+specialization of level `i` at `w` windows (`pcsQueriesVals`). -/
+def pcsQueriesWords : Site := .rows 8 2 fun q ↦ natSeq q fun q ↦
+  ⟨queriesFn (q / 4) (q % 4 + 1), 0, pcsQueriesVals⟩
+
+/-- The words of `pcs_queries`' loop (`walkedAt`): the query's record, the leaf's node's pointer
+and the tie. -/
+def pcsLoopVals : List ℕ :=
+  [valf% «pcs_queries» «_loop0» "query", valf% «pcs_queries» «_loop0» "leaf",
+    valf% «pcs_queries» «_loop0» "slot[1]"]
+
+/-- Row `4 i + (w - 1)`, read `t < 3`: word `t` of the loop of `pcs_queries`' specialization of
+level `i` at `w` windows (`pcsLoopVals`). -/
+def pcsLoopWords : Site := .rows 8 3 fun q ↦ natSeq q fun q ↦
+  ⟨queriesLoopFn (q / 4) (q % 4 + 1), 0, pcsLoopVals⟩
+
+/-- Key `t < LANES_0`: word `t` of the row in `pcs_leaf0`'s frame (`leafRow`). -/
+def pcsLeaf0Row : Site := line pcsLanes0 (leafFn 0) (leafRowVal 0 + ·)
+
+/-- Key `t < PCS_ROW_CELLS`: cell `t` of the row in `pcs_leaf1`'s frame (`leafRow`). -/
+def pcsLeaf1Row : Site := line pcsRowCells (leafFn 1) (leafRowVal 1 + ·)
+
+/-- The reads of a `pcs_path` row. -/
+def pcsPathReads : ℕ := 20
+
+/-- **Word `t` of `pcs_path` at the tie `c` and `w` windows** (`pathWitness`), the leaf's pointer
+where a read is not the specialization's:
+
+* `0`: the leaf's pointer; `1`: the hinted owner, under a tie below the cap's leaves;
+* `2 + 3 v + j`, `v < 4`: window `v`'s selector, the node it starts from and its run
+  (`walkFrames`), for the windows the tie walks whole;
+* `14 + j`: the part's selector, the node it starts from and its run (`partFrame`);
+* `17 + j`: the leaf's node's cells where no level is hashed (`pathLeafNode`). -/
+def pcsPathVal (c w t : ℕ) : ℕ :=
+  if t = 1 then (if 3 ≤ c then ppOwner (c - 3) else ppLeaf.idx)
+  else if 2 ≤ t ∧ t < 14 then
+    (if (t - 2) / 3 < (if c < 2 then w else if c = 2 then 0 else ppI w (c - 3)) then
+      (if (t - 2) % 3 = 0 then pwAt (if c < 2 then ppReachK c else ppMergeK (c - 3)) ((t - 2) / 3)
+        else if (t - 2) % 3 = 1 then
+          (pwUp ppLeaf (if c < 2 then ppReachK c else ppMergeK (c - 3)) ((t - 2) / 3)).idx
+        else pwRun (if c < 2 then ppReachK c else ppMergeK (c - 3)) ((t - 2) / 3))
+    else ppLeaf.idx)
+  else if 14 ≤ t ∧ t < 17 then
+    (if 3 ≤ c ∧ ppB (c - 3) ≠ 0 then
+      (if t = 14 then ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w)
+        else if t = 15 then
+          (if ppI w (c - 3) = 0 then ppLeaf.idx
+            else ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) + 6)
+        else ppRunV (ppI w (c - 3)) (ppB (c - 3)) (ppMergeX (c - 3) w))
+    else ppLeaf.idx)
+  else if 17 ≤ t ∧ t < 20 then
+    (if c = 2 then ppSameA w + 3 + 2 * (t - 17)
+      else if 3 ≤ c then ppMergeY (c - 3) w + 1 + (t - 17)
+      else ppLeaf.idx)
+  else ppLeaf.idx
+
+/-- `pcs_path`'s words at the tie `c` and `w` windows (`pcsPathVal`). -/
+def pcsPathVals (c w : ℕ) : List ℕ := (List.range pcsPathReads).map (pcsPathVal c w)
+
+/-- Row `ppPlace c w`, read `t < pcsPathReads`: word `t` of `pcs_path`'s specialization at the tie
+`c` and `w` windows (`pcsPathVals`). -/
+def pcsPathWords : Site := .rows pcsPathNames.length pcsPathReads fun q ↦ natSeq q fun q ↦
+  ⟨getN pcsPathNames q 0, 0,
+    pcsPathVals (getN pcsPathShapes q (0, 0)).1 (getN pcsPathShapes q (0, 0)).2⟩
+
+/-- The reads of a `shake_window` or `shake_part` row. -/
+def pcsShakeReads : ℕ := 39
+
+/-- **Word `t` of a `shake_window` or `shake_part` frame of order bits `k` and `levels` levels**
+(`frameNodeIn`, `frameSibs`, `frameNodes`): the node it starts from, then at `3 + 6 r + j` level
+`r`'s sibling's three cells and the three of the node above; the first value past the frame's
+levels. -/
+def pcsShakeVal (k levels t : ℕ) : ℕ :=
+  if t < 3 then 1 + t
+  else if (t - 3) / 6 < levels then
+    (if (t - 3) % 6 < 3 then shC k ((t - 3) / 6) + (t - 3) % 6
+      else shO k ((t - 3) / 6) + ((t - 3) % 6 - 3))
+  else 1
+
+/-- The words of a `shake_window` or `shake_part` frame (`pcsShakeVal`). -/
+def pcsShakeVals (k levels : ℕ) : List ℕ := (List.range pcsShakeReads).map (pcsShakeVal k levels)
+
+/-- Row `k < 64`, read `t < pcsShakeReads`: word `t` of `shake_window__L{k}`'s frame
+(`pcsShakeVals`). -/
+def pcsWindowWords : Site := .rows shakeWindowNames.length pcsShakeReads fun k ↦ natSeq k fun k ↦
+  ⟨getN shakeWindowNames k 0, 0, pcsShakeVals k qw⟩
+
+/-- Row `a < 62`, read `t < pcsShakeReads`: word `t` of `shake_part__L{a}`'s frame
+(`pcsShakeVals`). -/
+def pcsPartWords : Site := .rows shakePartNames.length pcsShakeReads fun a ↦ natSeq a fun a ↦
+  ⟨getN shakePartNames a 0, 0, pcsShakeVals (partBits a) (partLevels a)⟩
+
+end Pcs
+
 /-! ## The inventory -/
 
 /-- **Every site**, in order. -/
@@ -262,7 +416,9 @@ def all : List Site := [
   daWords, aggWords, verifySubWords,
   osWord9, osCallWords, lqWords,
   oqFnOdd, oqFnSibs, oqFnArgs, oqLoopL0, oqLoopHeads, oqLoopRows, oqLoopSibs,
-  l0RowCells, l0RowsCells, oqFnFirst]
+  l0RowCells, l0RowsCells, oqFnFirst,
+  pcsWords, pcsLevelWords, pcsTreeWords, pcsQueriesWords, pcsLoopWords, pcsLeaf0Row, pcsLeaf1Row,
+  pcsPathWords, pcsWindowWords, pcsPartWords]
 
 end
 

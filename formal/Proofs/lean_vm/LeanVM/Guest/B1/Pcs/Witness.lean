@@ -89,8 +89,8 @@ abbrev pcsRowCells : ℕ := guest_const% PCS_ROW_CELLS
 /-- `PCS_TIE_LEVEL`: the first tie below the cap's leaves. -/
 abbrev pcsTieLevel : ℕ := guest_const% PCS_TIE_LEVEL
 
-/-- The ties `pcs_queries` dispatches on, at the most windows. -/
-abbrev pcsTies : ℕ := pcsTieLevel + qw * pcsWindows
+/-- The ties `pcs_queries` dispatches on at `w` windows. -/
+abbrev pcsTies (w : ℕ) : ℕ := pcsTieLevel + qw * w
 
 /-! ## The specializations -/
 
@@ -232,14 +232,18 @@ noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Va
 
 /-! ## A walked path off the frames -/
 
+/-- The first value of the hinted row in the frame of the function that hashes a row of level `i`:
+`pcs_leaf0`'s `row`, `pcs_leaf1`'s `cells`. -/
+def leafRowVal (i : ℕ) : ℕ :=
+  if i = 0 then val% «pcs_leaf0» "row[0]" else val% «pcs_leaf1» "cells[0]"
+
 /-- **A row of level `i` off the frame of its leaf's call**: a level-0 row's `LANES_0` hinted words
 of `K` (`pcs_leaf0`), a later one's `PCS_ROW_CELLS` hinted cells, two words a cell
 (`pcs_leaf1`). -/
 def leafRow (i : ℕ) (σ : Val) : List K :=
-  if i = 0 then (List.range pcsLanes0).map fun t ↦ (σ (.n (val% «pcs_leaf0» "row[0]" + t))).limb 0
+  if i = 0 then (List.range pcsLanes0).map fun t ↦ (σ (.n (leafRowVal i + t))).limb 0
   else (List.range pcsRowCells).flatMap fun t ↦
-    [(σ (.n (val% «pcs_leaf1» "cells[0]" + t))).limb 0,
-      (σ (.n (val% «pcs_leaf1» "cells[0]" + t))).limb 1]
+    [(σ (.n (leafRowVal i + t))).limb 0, (σ (.n (leafRowVal i + t))).limb 1]
 
 /-- **The `j`-th walked path of level `i`, of `w` windows**, off the frames: the loop's frame at
 `g^j` on its other arguments `la`, the tie it dispatches on, its query's position, its row off its
@@ -250,7 +254,7 @@ noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ) (links eqw t
   let σ := V (queriesLoopFn i w) (gen ^ j :: la) []
   let query := σ (.n (valf% «pcs_queries» «_loop0» "query"))
   let leaf := σ (.n (valf% «pcs_queries» «_loop0» "leaf"))
-  let tie := logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies
+  let tie := logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w)
   pathWitness tie w rd V
     (V (pcsPathName tie w)
       [leaf, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves, reached]
