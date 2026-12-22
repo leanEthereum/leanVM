@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Cuts
-public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Bus.X64.Balance.Forms.Call
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
@@ -42,10 +42,10 @@ def InputsKept (a : BalanceArgs) (m0 : MachineData) (d : DataMem) : Prop :=
   ∀ p, a.inputs p → d.get? p = m0.dmem.get? p
 
 /-- **The part before's facts, on a snapshot**: `X` held at `σS`, `dS` with ghosts that agree with `g` where `X`
-reads them; since then the runtime owns only what it owned or what was not data memory, keeps the live blocks, and
+reads them; since then data memory is kept, the runtime owns only what it owned or what was not data memory, keeps the live blocks, and
 a byte changed only if the runtime owned it, it was not data memory, or it is `Below`. -/
 def Snap (X : XFacts) (S : Nat) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
-  ∃ σS dS gS, X gS σS dS ∧ (∀ j, XGhost j → gS j = g j) ∧ KeepsLive σS σ ∧
+  ∃ σS dS gS, X gS σS dS ∧ (∀ j, XGhost j → gS j = g j) ∧ KeepsLive σS σ ∧ Kept dS d ∧
     (∀ p, σ.own p → σS.own p ∨ dS.get? p = none) ∧
     ∀ p, d.get? p ≠ dS.get? p → σS.own p ∨ dS.get? p = none ∨ Below S m0 p
 
@@ -64,9 +64,9 @@ def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-- **The blocks this part allocated**, `L`: pairwise apart, each handed out since the entry and live. -/
+/-- **The blocks this part allocated**, `L`: pairwise apart, each nonempty, handed out since the entry and live. -/
 def Blocks (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (L : List (BitVec 64 × Nat)) : Prop :=
-  L.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ ∀ x ∈ L, NewBlk σ0 m0 σ d x.1 x.2 ∧ x ∈ σ.live
+  L.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ ∀ x ∈ L, 0 < x.2 ∧ NewBlk σ0 m0 σ d x.1 x.2 ∧ x ∈ σ.live
 
 section
 variable (d : DataMem) (L : List (BitVec 64 × Nat))
@@ -131,6 +131,73 @@ def PD : (Nat → BitVec 64) → MachineData → Prop :=
   BaseL rt S σ0 m0 a X fun L g d => SidesOk d L g 3
 
 end
+
+/-! ## The snapshot along the part -/
+
+/-- **The snapshot at the start**: `X` on the current state. -/
+theorem Snap.init {X : XFacts} {S : Nat} {m0 : MachineData} {σ : RtState} {g : Nat → BitVec 64} {d : DataMem}
+    (h : X g σ d) : Snap X S m0 σ g d :=
+  ⟨σ, d, g, h, fun _ _ => rfl, fun _ h => h, fun _ h => h, fun _ h => .inl h, fun _ h => absurd rfl h⟩
+
+/-- **The snapshot one step on**: the ghosts `X` reads kept, the live blocks kept, data memory kept, the runtime
+owning only what it owned or what was not data memory, a byte changed only if the runtime owned it, it was not data
+memory, or it is `Below`. -/
+theorem Snap.step {X : XFacts} {S : Nat} {m0 : MachineData} {σ σ' : RtState} {g g' : Nat → BitVec 64}
+    {d d' : DataMem} (h : Snap X S m0 σ g d) (hg : ∀ j, XGhost j → g' j = g j) (hl : KeepsLive σ σ')
+    (hk : Kept d d') (ho : ∀ p, σ'.own p → σ.own p ∨ d.get? p = none)
+    (hc : ∀ p, d'.get? p ≠ d.get? p → σ.own p ∨ d.get? p = none ∨ Below S m0 p) : Snap X S m0 σ' g' d' := by
+  obtain ⟨σS, dS, gS, hX, hgS, hlS, hkS, hoS, hcS⟩ := h
+  have hnone : ∀ p, d.get? p = none → dS.get? p = none := fun p hp => by
+    cases h0 : dS.get? p with
+    | none => rfl
+    | some _ => have := hkS p (by rw [h0]; rfl); rw [hp] at this; cases this
+  refine ⟨σS, dS, gS, hX, fun j hj => (hgS j hj).trans (hg j hj).symm, fun b hb => hl b (hlS b hb),
+    hkS.trans hk, fun p hp => ?_, fun p hp => ?_⟩
+  · rcases ho p hp with h | h
+    · exact hoS p h
+    · exact .inr (hnone p h)
+  · by_cases h1 : d.get? p = dS.get? p
+    · rw [← h1] at hp
+      rcases hc p hp with h | h | h
+      · exact (hoS p h).imp_right .inl
+      · exact .inr (.inl (hnone p h))
+      · exact .inr (.inr h)
+    · exact hcS p h1
+
+/-! ## The blocks -/
+
+/-- No blocks. -/
+theorem Blocks.nil {σ0 : RtState} {m0 : MachineData} {σ : RtState} {d : MachineData} : Blocks σ0 m0 σ d [] :=
+  ⟨List.Pairwise.nil, fun _ h => by cases h⟩
+
+/-- **The blocks across a step** that keeps them live, keeps data memory and gives the runtime none of them. -/
+theorem Blocks.step {σ0 : RtState} {m0 : MachineData} {σ σ' : RtState} {d d' : MachineData}
+    {L : List (BitVec 64 × Nat)} (h : Blocks σ0 m0 σ d L) (hl : KeepsLive σ σ') (hk : Kept d.dmem d'.dmem)
+    (ho : ∀ x ∈ L, ∀ i < x.2, ¬σ'.own (x.1 + BitVec.ofNat 64 i)) : Blocks σ0 m0 σ' d' L :=
+  ⟨h.1, fun x hx => ⟨(h.2 x hx).1, ⟨fun i hi => hk _ ((h.2 x hx).2.1.1 i hi), (h.2 x hx).2.1.2.1,
+    fun i hi => ⟨((h.2 x hx).2.1.2.2 i hi).1, ho x hx i hi⟩⟩, hl x (h.2 x hx).2.2⟩⟩
+
+/-- **A block handed out**, apart from the blocks before (theirs were not the runtime's and were data memory). -/
+theorem Blocks.cons {σ0 : RtState} {m0 : MachineData} {σ σ' : RtState} {d d' : MachineData}
+    {L : List (BitVec 64 × Nat)} (h : Blocks σ0 m0 σ d L) {p : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hnew : ∀ i < n, σ.own (p + BitVec.ofNat 64 i) ∨ (d.dmem.get? (p + BitVec.ofNat 64 i)).isNone)
+    (hb : NewBlk σ0 m0 σ' d' p n) (hlive : (p, n) ∈ σ'.live) (hL : Blocks σ0 m0 σ' d' L) :
+    Blocks σ0 m0 σ' d' ((p, n) :: L) := by
+  refine ⟨List.Pairwise.cons (fun x hx => ?_) hL.1, fun x hx => ?_⟩
+  · have hx' := h.2 x hx
+    refine Classical.byContradiction fun hap => ?_
+    have hxn : 0 < x.2 := hx'.1
+    obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hxn hap
+    obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+    obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+    rcases hnew i hi with ho | hu
+    · exact (hx'.2.1.2.2 j hj).2 (hj' ▸ ho)
+    · have := hx'.2.1.1 j hj
+      rw [← hj', Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+  · rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨hn, hb, hlive⟩
+    · exact hL.2 x hx
 
 end
 
