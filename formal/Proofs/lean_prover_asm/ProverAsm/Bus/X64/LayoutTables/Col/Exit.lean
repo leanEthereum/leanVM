@@ -19,7 +19,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Col
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier
-open ProverX64V3Clmul.Verifier.LayoutCol
+open ProverX64V3Clmul.Verifier.LayoutCol ProverAsm.Bus.X64.LayoutTables.Term
 
 set_option Elab.async false
 
@@ -31,102 +31,17 @@ sym_walk wBlk2 := run code (jumpTable code) cuts blk2.i blk2.S
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ColPost rt S σ0 m0 st.data) ∨ AtStop st
 
-/-- The ranges of a cut and of the exit's writes: on the frame below the return address, on the
-result, or on a born region. -/
-def ExOk (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
-  (c.dirty ++ lim).all fun q => (q.1 == 0 && decide (q.2.2 ≤ 64)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
-    (c.born.contains q.1 && decide (q.2.2 ≤ sizeAt c.toCut q.1))
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
-/-- A leaf's bytes of a write of `w` bytes. -/
-theorem bytes_at {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off w : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + w ≤ n) (hw : ∀ t < w, findWrite r (off + t) Sy.mem = some (v, t)) :
-    ∀ t < w, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
-      some (byteOf (v.eval env) t) := by
-  intro t ht
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
-  unfold memByte
-  rw [hw t ht]
-
-/-- A `usize` a leaf wrote: the word at `off` of region `r`. -/
-theorem usize_leaf {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
-    {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
-    (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) Sy.mem = some (v, t)) :
-    UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
-  usizeAt_of_bytes (bytes_at hm hb hoff hw)
-
-/-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
-result and what was not data memory. -/
-theorem exit_frame (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
-    {lim : List (Nat × Nat × Nat)} (hx : ExOk c lim = true)
-    (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
-      Hp σ0 m0 g q ∨ Out σ0 S m0 q ∨ Unm m0 q)) :
-    SameOutside m0.dmem st'.data.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨
-      InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨h17, h5, -⟩ := base0 hA hc
-  have hlo := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  refine h.mono fun a h => ?_
-  rcases h with h | h | h | h
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-    have hnw := hA.wf.noWrap q.1 b sz hb
-    simp only [ExOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-      decide_eq_true_eq, List.contains_eq_mem] at hx
-    rcases hx q hq with (⟨hq0, hqs⟩ | ⟨hq1, hqs⟩) | ⟨hborn, hqs⟩
-    · rw [hq0, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h17, hlo] at h1 h2
-      refine .inr (.inl ?_)
-      unfold scratch
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      omega
-    · rw [hq1, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
-        Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h5] at h1 h2 hnw
-      exact .inr (.inr (.inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)))
-    · have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
-      rw [sizeAt_of hb'] at hqs
-      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-      rcases hA.born q.1 hborn b sz hb' i hi with h | h
-      · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-      · exact .inr (.inr (.inr (by rw [h]; rfl)))
-  · exact h.elim .inl fun h => .inr (.inr (.inr h))
-  · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-  · exact .inr (.inr (.inr h))
-
-/-- A block the call allocated, handed out as `NewBlocks` says. -/
-theorem handed_of (hpre : ColPre rt S σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
-    {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem m'.dmem) :
-    Handed S σ0 σ (fun _ => False) m0 m' b n :=
-  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi =>
-    ⟨(h.2.2 i hi).1.imp id .inl, (h.2.2 i hi).2, newBlk_not_stack hpre h hi⟩⟩
-
-omit [Host] in
-/-- The one-key leaf's entries and blocks. -/
-theorem leaf_entries (a : BitVec 64) (key : Buf × List Nat × E) :
-    (Node.mk a [key] []).entries = [key.2] := by
-  simp [Node.entries, Node.weave]
-
-omit [Host] in
-theorem leaf_blocks (a p : BitVec 64) (key : List Nat × E) :
-    (Node.mk a [(⟨1, p⟩, key)] []).blocks = [(a, 544), (p, 8)] := by
-  simp [Node.blocks, Node.size, Buf.block]
-
 /-- **The leaf and the `Form` stored, and the return.** -/
-theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
+theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
+    (hA : At2 k m0 64 (Out 64 σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+  have hpre := hpre0.term
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
-  have hstd : Std0 blk2 = true := by decide +kernel
+  have hstd : Std0 64 blk2 = true := by decide +kernel
   obtain ⟨-, h5, -⟩ := base0 hA hstd
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hb1 : (blk2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
@@ -237,10 +152,10 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     · exact .inl h
     · exact .inr (.inl h)
   · rw [leaf_entries]; rfl
-  · rw [leaf_blocks]
+  · rw [leaf_blocks _ _ one_ne_zero]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨handed_of hpre hnb2 hk, handed_of hpre hnb1 hk⟩
-  · rw [leaf_blocks]
+  · rw [leaf_blocks _ _ one_ne_zero]
     have hd := hrt'.1.2.1.2.1
     unfold LiveDisjoint at hd
     rw [hl, List.pairwise_cons] at hd
@@ -248,7 +163,7 @@ theorem blk2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤ 
     simp only [List.mem_singleton] at hb
     subst hb
     exact hd.1 _ (List.mem_cons_self ..)
-  · rw [leaf_blocks, hl]; rfl
+  · rw [leaf_blocks _ _ one_ne_zero, hl]; rfl
 
 /-- **`verifier::layout::col` meets its contract**, with `malloc`'s and `<E as Mul>::mul`'s
 contracts for `Sr` bytes of stack and `Sr + 64` bytes for `col`. -/
