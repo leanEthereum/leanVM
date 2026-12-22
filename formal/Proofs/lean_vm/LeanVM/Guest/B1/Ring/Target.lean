@@ -200,7 +200,7 @@ theorem loop13_body : (fn% «ring_switch_target_loop0»).body = loop13T := by
 
 theorem find_loop13 : coreProgram.find? fn_idx% «ring_switch_target_loop0» = some
     fn% «ring_switch_target_loop0» :=
-  coreProgram_find?_at (j := idx% «ring_switch_target_loop0») rfl
+  find% «ring_switch_target_loop0»
 
 /-- **The loop body's meaning at `x`**: `g_0 .. g_7` at `map_challenges[8 ..]`, the eight slices
 at `slices·x^8`, and each chain `p`'s entry `p` of row `rs_chain·x^8` stepped by the chunk's images
@@ -335,7 +335,7 @@ def rstT : List Stmt :=
 theorem rst_body : (fn% «ring_switch_target»).body = rstT := by kernel_rfl
 
 theorem find_rst : coreProgram.find? fn_idx% «ring_switch_target» = some fn% «ring_switch_target» :=
-  coreProgram_find?_at (j := idx% «ring_switch_target») rfl
+  find% «ring_switch_target»
 
 
 theorem word_27 : word 27 0 = gen ^ 64 := by

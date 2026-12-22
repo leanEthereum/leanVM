@@ -143,7 +143,7 @@ def rswT : List Stmt :=
 theorem rsw_body : (fn% «ring_switch_weight»).body = rswT := by kernel_rfl
 
 theorem find_rsw : coreProgram.find? fn_idx% «ring_switch_weight» = some fn% «ring_switch_weight» :=
-  coreProgram_find?_at (j := idx% «ring_switch_weight») rfl
+  find% «ring_switch_weight»
 
 theorem rswTerm_noRet (k : ℕ) : Stmt.noRetList (rswTerm k) = true := by
   unfold rswTerm; split <;> rfl
