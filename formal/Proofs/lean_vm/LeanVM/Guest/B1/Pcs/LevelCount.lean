@@ -199,7 +199,7 @@ theorem levelRuns_apart (i : ℕ) : ∀ r ∈ [61, 102, 180], ∀ r' ∈ [61, 10
     have h := LeanVM.Guest.B2C.runsInj (levelFn i) fn hf _ _ _ _ _ _ hm hm' k
       (by simp; omega) k' (by simp; omega) hc
     rw [vRun13_get r k hk, vRun13_get r' k' hk'] at h
-    exact V.n.inj h
+    exact congrArg V.idx h
   have hfar : r + 13 ≤ r' ∨ r' + 13 ≤ r := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr hr'
     rcases hr with rfl | rfl | rfl <;> rcases hr' with rfl | rfl | rfl <;> omega
