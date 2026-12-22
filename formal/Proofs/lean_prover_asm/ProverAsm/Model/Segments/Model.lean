@@ -152,15 +152,16 @@ structure Interp (S E : Type) where
 
 variable {S E C A G : Type}
 
-/-- The stop test of `walk` (`execute.rs:971`). -/
+/-- The stop test of `walk` (`execute.rs:971`): a stream's cursor read as `streams[s].next`, none
+past the streams. -/
 def reached (I : Interp S E) : Stop → S → Bool
   | .never, _ => false
   | .first, s => I.hasHints (I.pc s) &&
       (match I.mark (I.pc s) with
-        | some st => Nat.beq ((I.cursors s).getD st 0) 0
+        | some st => (I.cursors s)[st]? == some 0
         | none => false)
-  | .at pc st pops, s => I.hasHints (I.pc s) && Nat.beq (I.pc s) pc &&
-      Nat.beq ((I.cursors s).getD st 0) pops
+  | .at pc st pops, s => I.hasHints (I.pc s) && (I.pc s == pc) &&
+      ((I.cursors s)[st]? == some pops)
 
 /-- `walk` (`execute.rs:938`): the run from `s` to the program's end (`ok (false, t)`), to `stop`
 (`ok (true, t)`), or to an error. -/
