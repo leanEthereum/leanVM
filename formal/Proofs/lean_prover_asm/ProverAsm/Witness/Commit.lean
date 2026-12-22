@@ -966,12 +966,11 @@ theorem fragmentFrame_of (size : Nat) (rs : List (BitVec 64 × Nat)) (m : Machin
     (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
     (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ (rspOf m - BitVec.ofNat 64 8, size + 8) :: rs))
     (hgot : 104 + 8 ≤ (rspOf m).toNat ∧ (rspOf m).toNat + size ≤ 2 ^ 64)
-    (hss : RegionsApart [(rspOf m - BitVec.ofNat 64 0, 0 + 8)] (scr.regions 1)) :
+    (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2) :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 size rs m := by
   refine ⟨h8, hno, ?_, fun j hj ↦ ⟨fun h ↦ h, hsc _ ⟨_, List.mem_singleton_self _, ?_⟩⟩,
       sharedApart_of 0 m _ hd hst hrs,
-      gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)),
-      fun p hp ↦ hss p ⟨_, List.mem_singleton_self _, hp⟩⟩
+      gotApart_at gotAddr_dm (by bv_omega) (by decide) (Or.inl (by bv_omega)), hss⟩
   · rw [hd, hr]; exact mapped_of (hold i hi) size hl
   · simp only [InRange, off]
     bv_omega
@@ -983,7 +982,7 @@ theorem fragmentFrame8 (rs : List (BitVec 64 × Nat)) (m : MachineData) (i : Nat
     (hst : RegionsApart (poolLay ++ staticLay) [(rspOf m - BitVec.ofNat 64 0, 0 + 8)])
     (hrs : RegionsApart (poolLay ++ staticLay) (scr.regions 1 ++ (rspOf m - BitVec.ofNat 64 8, 16) :: rs))
     (hgot : 104 + 8 ≤ (rspOf m).toNat)
-    (hss : RegionsApart [(rspOf m - BitVec.ofNat 64 0, 0 + 8)] (scr.regions 1)) :
+    (hss : ∀ r ∈ scr.regions 1, OffStack m 0 r.1 r.2) :
     FragmentFrame σ 0x4000 0x5000 0x6000 1 scr 0 8 rs m :=
   fragmentFrame_of 8 rs m i hi hr hd hl h8 hno hsc hst hrs ⟨hgot, hno⟩ hss
 
@@ -999,7 +998,7 @@ theorem fragmentFrame_prove :
       (proveCommitLoc.results sF ++ proveCommitLoc.frame sF) sF :=
   fragmentFrame_of 2888 _ sF 105 (by decide) rfl rfl (show 2888 ≤ frobW.length by rw [length_frobW]; decide)
     (by decide) (by decide) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
-    (regionsApart_of _ _ (by decide)) (by decide) (regionsApart_of _ _ (by decide))
+    (regionsApart_of _ _ (by decide)) (by decide) (by unfold OffStack NoWrap Apart; decide)
 
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
@@ -1008,7 +1007,7 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sC 49 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
-      (by decide) (regionsApart_of _ _ (by decide)),
+      (by decide) (by unfold OffStack NoWrap Apart; decide),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)), poolReady, trivial,
     tablesAt_append (tablesAt_append (tablesAt_of sC rfl _ _ (by decide)) (frobeniusAt sC rfl _ (by decide)))
       (tablesAt_of sC rfl _ _ (by decide)), vtablesAt_commit, claimOnceVtableAt_dm, rcAt_dm,
@@ -1043,7 +1042,7 @@ theorem ood_pre : OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locO sponge [] 0x610
   refine ⟨rfl, by decide,
     fragmentFrame8 _ sO 56 (by decide) rfl rfl (by decide) (by decide) (by decide)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
-      (by decide) (regionsApart_of _ _ (by decide)),
+      (by decide) (by unfold OffStack NoWrap Apart; decide),
     rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sO 56 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     tablesAt_of sO rfl _ _ (by decide), vtablesAt_ood, rcAt_dm,
     ⟨spongeBytes, spongeBytes_state, hold 57 (by decide)⟩, rfl,
