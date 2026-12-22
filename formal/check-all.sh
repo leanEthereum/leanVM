@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the seven proof
-# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`, `lean_prover_asm`) as
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the eight proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`, `lean_prover_asm`,
+# `prover_end`) as
 # .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
@@ -9,8 +10,8 @@
 # the pinned assembly (`Bridge/rustc/build.sh --check`, `Bridge/rustc_vm/build.sh --check`). `lake build` at the root runs it.
 #
 #   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [lean_vm_asm]
-#     [lean_prover_asm] [leanvm]
-#   (default: all eight; `lean` is the first seven, the first three built together first, and `vectors` is `leanvm`)
+#     [lean_prover_asm] [prover_end] [leanvm]
+#   (default: all nine; `lean` is the first eight, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -332,6 +333,8 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
+  # Bridge's default targets read the prover pin's generated assembly and alignment table, which git ignores.
+  once prover-pin && { step "Bridge: the prover pin's generated inputs (rustc_prover/pin.sh)"; Bridge/rustc_prover/pin.sh || fail "Bridge: the prover pin's assembly or alignment table"; }
   build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|VmAsm|ProverAsm|Elf|RustcIngest|Native)'
 }
 elf() {
@@ -486,6 +489,9 @@ lean_vm_asm() {
 # `Bridge` (which `lean_sig_asm` and `lean_vm_asm` replay when they run too), and of their Kraken closure, is replayed
 # through the kernel.
 #
+# `field-sites.py --check` and `field-site-gen.py --check-known` read the pinned assembly that `build.sh` writes, so
+# they run after it; they take seconds.
+#
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
 # prover's state that #1205 made and this tree does not have (its crate is `crates/prover/fiat_shamir_prover`); the
@@ -521,6 +527,14 @@ lean_prover_asm() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
+  step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
+    fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"
+  step "lean_prover_asm: the field sites of the pinned assembly (field-sites.py --check, field-site-gen.py --check-known)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-sites.py --check ||
+    fail "lean_prover_asm: FieldLanes64/SITES.md is stale (field-sites.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/field-site-gen.py --check-known ||
+    fail "lean_prover_asm: a committed module of FieldLanes64/Sites is not what field-site-gen.py writes"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
@@ -540,15 +554,37 @@ lean_prover_asm() {
     fail "lean_prover_asm: the known answers or an end theorem's axioms"
   step "lean_prover_asm: the pinned assembly runs to the known answers (empirical-check.sh)"
   Proofs/lean_prover_asm/run/empirical-check.sh >&2 || fail "lean_prover_asm: the pinned assembly on the known answers"
-  # The package's declaration lists, which CI checks too (`run/axioms.sh`): a run per architecture, and the models in
-  # development mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
+  # The package's declaration lists, which CI checks too (`run/axioms.sh`): a run per architecture, and the models and the
+  # pool's trampolines in development mode, where `heavy_decide` is `native_decide` (`ProverAsm.Heavy`).
   axioms_test
   local run
-  for run in x64 arm models; do
+  for run in x64 arm models pool; do
     bg "Proofs/lean_prover_asm: axiom footprint ($run)" capped Proofs/lean_prover_asm/run/axioms.sh "$run"
   done
   fast_check Proofs/lean_prover_asm
   if wants lean_sig_asm || wants lean_vm_asm; then replay Proofs/lean_prover_asm; else replay Bridge Proofs/lean_prover_asm; fi
+}
+# The prover's end package (`prover_end`): the hypotheses of `lean_prover_asm`'s end theorems that `lean_vm` proves,
+# discharged where both are in scope. Its workspace requires both by path and builds into their directories, so it runs
+# after their builds and their checks; its modules import neither Kraken nor the executor's model, only the
+# specification's side of `lean_prover_asm` (`ProverAsm/Model/End/Replay.lean`).
+prover_end() {
+  local axioms_in=""
+  if wants together || wants lean_vm || wants lean_prover_asm; then wait_bg; fi
+  no_escapes Proofs/prover_end
+  lakefiles
+  statement_scan
+  cache_get Proofs/prover_end
+  build Proofs/prover_end 'ProverEnd'
+  axioms Proofs/prover_end ProverEnd.Replay ProverEnd.execKeccaks_eq ProverEnd.replayKeccaks_of_execute \
+    ProverEnd.replayFactsOf
+  axioms Proofs/prover_end ProverEnd.Opening ProverEnd.accepts_of_follows ProverEnd.accepts_opening \
+    ProverEnd.accepts_opening_leanIsa ProverEnd.restClaims_eq
+  axioms Proofs/prover_end ProverEnd.End ProverEnd.specSide
+  axioms Proofs/prover_end ProverEnd.Complete ProverEnd.modelCompleteness ProverEnd.machineBytes_eq_proof
+  axioms Proofs/prover_end ProverEnd.Choice ProverEnd.validChoice_of_execute
+  axioms Proofs/prover_end ProverEnd.StackTree ProverEnd.treesAgree_stackTree
+  replay Proofs/prover_end
 }
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
@@ -712,16 +748,17 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the ten Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm prover_end) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm prover_end
+  leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -732,7 +769,8 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | lean_prover_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | lean_prover_asm | prover_end | leanvm)
+      "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

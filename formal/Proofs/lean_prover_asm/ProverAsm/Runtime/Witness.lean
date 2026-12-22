@@ -409,6 +409,7 @@ not initialized, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
       NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+  have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)

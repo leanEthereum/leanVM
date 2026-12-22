@@ -115,7 +115,8 @@ theorem wordAt1 {d : DataMem} {a : BitVec 64} {b : UInt8} (h : HoldsAt d a [b]) 
 /-- The labels: the tables, the vtable, `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` apart, every
 other Kraken.label! at `0x1800`. -/
 def labelAddr (l : Label) : Int64 :=
-  if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
+  if l ∈ gotSlotLabels then Int64.ofNat (0x1800 + 8 * gotSlotLabels.idxOf l)
+  else if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
   else if l = ".LCPI202_1" then 0x1200 else if l = ".LCPI202_2" then 0x1300
   else if l = ".LCPI202_3" then 0x1400 else if l = grindVtableLabel then 0x1500
   else if l = topologyLabel then 0x1600 else if l = panicCountLabel then 0x1700

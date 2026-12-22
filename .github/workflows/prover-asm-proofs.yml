@@ -112,6 +112,9 @@ jobs:
           bash formal/tools/test-axiom-footprint.sh
           formal/tools/test-kernel-replay.sh
           bash formal/tools/test-fast-check.sh
+      - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
+        if: inputs.targets == ''
+        run: formal/Bridge/rustc_prover/pin.sh
       - name: Build the prover assembly proofs
         if: inputs.targets == ''
         run: |

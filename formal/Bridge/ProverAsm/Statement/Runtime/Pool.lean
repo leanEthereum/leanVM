@@ -157,10 +157,12 @@ def JobHeap [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ∀ b ∈ H d, b ∈ σ.live ∧ ∀ p, InRange b.1 b.2 p → OffRt σ T tbs off lines p
 
-/-- The job's heap `H` reads only the job's bytes `J`: two memories that agree on `J` have the
-same heap, so what `drain` itself writes (its stack, the pool's counter) does not change it. -/
+/-- The job's heap `H` reads only the job's bytes `J` and its own blocks (a `Box` of a struct that
+holds `Vec`s keeps their pointers in its block): two memories that agree on `J` and on the blocks
+of `H d` have the same heap, so what `drain` itself writes (its stack, the pool's counter, apart
+from both) does not change it. -/
 def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ d d', (∀ p, J p → d.get? p = d'.get? p) → H d = H d'
+  ∀ d d', (∀ p, (J p ∨ ∃ b ∈ H d, InRange b.1 b.2 p) → d.get? p = d'.get? p) → H d = H d'
 
 /-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and no byte of its
 blocks is on the stack or the return address. -/
@@ -352,17 +354,17 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
-with a heap that reads only the job's bytes (`HeapReads`), with an effect up to a renaming of the
-blocks it allocates, confined to footprints that the invariant does not read and that keep each
-other claim's readiness, with an invariant and a
-readiness that the renaming keeps, free of data races between concurrent claims but for atomic
-words, whose concurrent claims commute up to that renaming, and whose thread-local memory `Free`
-neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
-memory meeting the invariant and every claim's readiness, the job's heap `H` in place and off its
-stack (`HeapPre`), the runtime's state (`RtAt`), the workers' scratches in place, the job's bytes
-and its stack off them (`OffRt`), and its own stack
-and return address apart from the job's bytes, meets `DrainPre` and either returns with `DrainPost`
-or reaches a stop entry (`SpecOrStop`). `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
+with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
+renaming of the blocks it allocates, confined to footprints that the invariant does not read and
+that keep each other claim's readiness, with an invariant and a readiness that the renaming keeps,
+free of data races between concurrent claims but for atomic words, whose concurrent claims commute
+up to that renaming, and whose thread-local memory `Free` neither the invariant, the readiness nor
+the claims' other writes depend on, `drain`, entered with memory meeting the invariant and every
+claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
+(`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
+own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
+`DrainPost` or reaches a stop entry (`SpecOrStop`). `off` is the `@DTPOFF` of the NTT's
+`SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -403,18 +405,17 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
-with a heap that reads only the job's bytes (`HeapReads`), with an effect up to a renaming of the
-blocks it allocates, confined to footprints that the invariant does not read, whose steps keep
-each other claim's readiness, with an invariant and a readiness that the renaming keeps, whose
-claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
-interleavings from the states `Pre` are linearizable
-(`Linearizable`: each is, up to the renaming, the run of whole claims in some order), whose
-thread-local memory `Free` neither the invariant, the readiness nor the claims' other writes depend
-on, `drain`, entered with memory in `Pre`, meeting the invariant and every claim's readiness, the
-job's heap in place and off its stack, the runtime's state, the workers' scratches in place, the
-job's bytes and its stack off them, and its own stack and return address apart from the job's
-bytes, meets
-`DrainPre` and either returns with `DrainPostAnyOrder` or reaches a stop entry.
+with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
+renaming of the blocks it allocates, confined to footprints that the invariant does not read, whose
+steps keep each other claim's readiness, with an invariant and a readiness that the renaming keeps,
+whose claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
+interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to the renaming,
+the run of whole claims in some order), whose thread-local memory `Free` neither the invariant, the
+readiness nor the claims' other writes depend on, `drain`, entered with memory in `Pre`, meeting the
+invariant and every claim's readiness, the job's heap in place and off its stack, the runtime's
+state, the workers' scratches in place, the job's bytes and its stack off them, and its own stack
+and return address apart from the job's bytes, meets `DrainPre` and either returns with
+`DrainPostAnyOrder` or reaches a stop entry.
 
 An atomic access is a `lock`-prefixed read-modify-write (`lock xadd` for `fetch_add`, one
 `lock cmpxchg` of the compare-and-swap loop of `fetch_min`) or an aligned 8-byte load, and each
