@@ -62,7 +62,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
     (hC : Prover.Exec.Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints) (hK : CodeOk C K)
     {img : MemoryImage κ} {Y : St → Prop} (hκ : κ ≤ 28) (hY : ∀ s, Y s → ∃ n, OnRef guestProgram img n s)
     (hH : CoreHon img Y K Cf) (hPZ : PlacedZ img Y K Cf) (hU : UsedNext C img Y) {Ct : Mode.Cts}
-    (hCt : CtOk img Ct K Cf) : FrameSpec C (refMem img) Y Ct K (CoreAt img Cf K.code) := by
+    (hCt : CtOk img Ct K Cf) : FrameSpec C (refMem img) Y Ct (Mode.InRef img) K (CoreAt img Cf K.code) := by
   have hsh := hok.shape
   simp only [shapeOk, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true,
     Option.isNone_iff_eq_none, beq_iff_eq] at hsh

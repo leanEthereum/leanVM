@@ -77,7 +77,7 @@ theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : No
   intro c hc
   have hmem := List.getElem_mem hc
   set e := etB LeanVM.Guest.B2C.fs (mK0 (hData iv s w) LeanVM.Guest.B2C.fs 0) with he
-  set outE := hP LeanVM.Guest.B2C.fs 0 iv s w 5 + 24 * c with hout
+  set outE := hP LeanVM.Guest.B2C.fs 0 iv s w 7 + 24 * c with hout
   have h := hV w.children[c] e outE
     (vsExpLin e ++ [(outE, BytecodeClaim.toWords w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
@@ -107,7 +107,7 @@ theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : No
       exact hM q (List.mem_append_right _ hq)
     · rw [List.mem_singleton] at hq
       subst hq
-      have r7 := reads_hLmain LeanVM.Guest.B2C.fs 0 iv s w hM (i := 5) (by omega)
+      have r7 := reads_hLmain LeanVM.Guest.B2C.fs 0 iv s w hM (i := 7) (by omega)
       simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r7
       have := B1.Main.readsAt_flatMap_of w.children hlen r7 c hc
       rw [← gen_pow_eq_ofK, pow_add]
@@ -119,13 +119,13 @@ theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : No
     · rw [List.mem_singleton] at hq
       subst hq
       simp only [hlen _ hmem] at h2
-      have hk : 24 * c + (i - outE) < ((hOwn iv s w).getD 5 []).length := by
+      have hk : 24 * c + (i - outE) < ((hOwn iv s w).getD 7 []).length := by
         simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero]
         rw [length_flatMap_const _ _ 24 hlen]
         have : c + 1 ≤ w.children.length := hc
         omega
-      have := region_buf LeanVM.Guest.B2C.fs 0 iv s w (i := 5) (by omega) hk
-      rwa [show hP LeanVM.Guest.B2C.fs 0 iv s w 5 + (24 * c + (i - outE)) = i by omega] at this
+      have := region_buf LeanVM.Guest.B2C.fs 0 iv s w (i := 7) (by omega) hk
+      rwa [show hP LeanVM.Guest.B2C.fs 0 iv s w 7 + (24 * c + (i - outE)) = i by omega] at this
 
 /-- **Each child's `verify_sub` call at the deployed instance, exact at every node**, within
 `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints. -/

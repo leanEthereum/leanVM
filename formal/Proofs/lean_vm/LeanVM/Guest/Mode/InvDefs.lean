@@ -13,8 +13,8 @@ entry pc: what a caller establishes at a function's entry, `PreAt`, and what it 
 return, `PostAt`; `none`, the mode signature's entry facts and `RetAll`). An activation (`Act`) is a
 function's certificate with its frames: the top one, and below it a loop's earlier iterations (`Iter`:
 the frame), the first one the frame its caller named. `ActOk`: the iterations chain to the first frame
-(`Chain`, `IterOk`: each iteration returns what the next one does, `Back`), each frame having its
-function's termination facts (`TermAt`). `Below`: each activation but `main`'s, at the bottom in frame
+(`Chain`, `IterOk`: each iteration returns what the next one does, `Back`, in the later memories `A`), each frame
+having its function's termination facts (`TermAt`). `Below`: each activation but `main`'s, at the bottom in frame
 `0`, returns, by its top frame's header, into the one below it, suspended at a call (`Susp`) whose
 frame predicate holds again (`Resume`) once the callee guarantees its signature's facts (`RetAll`).
 `StackAt`: the top activation's top frame satisfies `Q` at its offset. Every fact reads only the
@@ -100,25 +100,25 @@ def PostAt (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp : ℕ) : Prop :=
   | none => RetAll m fp G
 
 /-- A loop's iteration in frame `fp` guarantees at its return what the next one, in frame `nx`, does,
-in any memory past `m`. -/
-def Back (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp nx : ℕ) : Prop :=
-  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → PostAt Ct t G m' nx → PostAt Ct t G m' fp
+in any memory past `m` that `A` holds of (the stack's instance: a memory of the reference run). -/
+def Back (Ct : Cts) (A : Mem → Prop) (t : ℕ) (G : Sig) (m : Mem) (fp nx : ℕ) : Prop :=
+  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → A m' → PostAt Ct t G m' nx → PostAt Ct t G m' fp
 
 /-- A loop's earlier iteration: its frame. -/
 structure Iter where
   fp : ℕ
 
 /-- Iteration `it` of a loop of `K`, its next frame `nx`. -/
-structure IterOk (Ct : Cts) (m : Mem) (Kc : Cert) (it : Iter) (nx : ℕ) : Prop where
+structure IterOk (Ct : Cts) (A : Mem → Prop) (m : Mem) (Kc : Cert) (it : Iter) (nx : ℕ) : Prop where
   fp : it.fp < maxCells
   term : TermAt m it.fp Kc.F.sig
-  back : Back Ct Kc.F.entry Kc.F.sig m it.fp nx
+  back : Back Ct A Kc.F.entry Kc.F.sig m it.fp nx
   nx : nx < maxCells
 
 /-- The iterations below frame `top` chain down to the first frame `fp0`, the latest first. -/
-def Chain (Ct : Cts) (m : Mem) (K : Cert) : List Iter → ℕ → ℕ → Prop
+def Chain (Ct : Cts) (A : Mem → Prop) (m : Mem) (K : Cert) : List Iter → ℕ → ℕ → Prop
   | [], top, fp0 => top = fp0
-  | it :: its, top, fp0 => IterOk Ct m K it top ∧ Chain Ct m K its it.fp fp0
+  | it :: its, top, fp0 => IterOk Ct A m K it top ∧ Chain Ct A m K its it.fp fp0
 
 /-- An activation: a function's certificate, its loop's earlier iterations, its top and first
 frames. -/
@@ -129,9 +129,9 @@ structure Act where
   fp0 : ℕ
 
 /-- An activation of one of `Ks`, its frames chained, its top frame's termination facts. -/
-structure ActOk (Ct : Cts) (Ks : List Cert) (m : Mem) (a : Act) : Prop where
+structure ActOk (Ct : Cts) (A : Mem → Prop) (Ks : List Cert) (m : Mem) (a : Act) : Prop where
   mem : a.K ∈ Ks
-  chain : Chain Ct m a.K a.its a.fp a.fp0
+  chain : Chain Ct A m a.K a.its a.fp a.fp0
   term : TermAt m a.fp a.K.F.sig
   fp : a.fp < maxCells
 
@@ -149,17 +149,19 @@ def Susp (Ct : Cts) (Q : Cert → ℕ → St → Prop) (m : Mem) (b : Act) (r t 
 
 /-- The activations below `a`: none, `a` being `main`'s in frame `0`, or one suspended at the call
 `a`'s header returns to, and those below it. -/
-def Below (Ct : Cts) (Q : Cert → ℕ → St → Prop) (Ks : List Cert) (Km : Cert) (m : Mem) : Act → List Act → Prop
+def Below (Ct : Cts) (A : Mem → Prop) (Q : Cert → ℕ → St → Prop) (Ks : List Cert) (Km : Cert) (m : Mem) :
+    Act → List Act → Prop
   | a, [] => a.K = Km ∧ a.its = [] ∧ a.fp = 0
   | a, b :: rest => a.K.F.main = false ∧ ∃ r, m.get (a.fp + 0) = some (ofK (g ^ r)) ∧
-      m.get (a.fp + 1) = some (ofK (g ^ b.fp)) ∧ Susp Ct Q m b r a.K.F.entry a.K.F.sig a.fp0 ∧ ActOk Ct Ks m b ∧
-      Below Ct Q Ks Km m b rest
+      m.get (a.fp + 1) = some (ofK (g ^ b.fp)) ∧ Susp Ct Q m b r a.K.F.entry a.K.F.sig a.fp0 ∧ ActOk Ct A Ks m b ∧
+      Below Ct A Q Ks Km m b rest
 
 /-- **The stack**: the top activation's top frame is the executor's, its frame predicate holding at
 its offset. -/
-def StackAt (Ct : Cts) (Q : Cert → ℕ → St → Prop) (Ks : List Cert) (Km : Cert) (s : St) : Prop :=
-  ∃ a rest i, ActOk Ct Ks s.mem a ∧ a.fp = s.fp ∧ i < a.K.code.length ∧ s.pc = a.K.F.entry + i ∧
-    Q a.K i s ∧ Below Ct Q Ks Km s.mem a rest
+def StackAt (Ct : Cts) (A : Mem → Prop) (Q : Cert → ℕ → St → Prop) (Ks : List Cert) (Km : Cert) (s : St) :
+    Prop :=
+  ∃ a rest i, ActOk Ct A Ks s.mem a ∧ a.fp = s.fp ∧ i < a.K.code.length ∧ s.pc = a.K.F.entry + i ∧
+    Q a.K i s ∧ Below Ct A Q Ks Km s.mem a rest
 
 /-- The jump table is written: its cells, with their targets' powers. -/
 def JtMem (E0 : Env) (m : Mem) : Prop :=
@@ -241,24 +243,24 @@ theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s
   | none => rw [hc] at h; exact Holds.mono (s := s) (s' := s') (by rw [hm]; exact Mem.le_refl _) hfp h
 
 /-- `Back` for a mode contract: the signature's guarantees at the next frame give them at this one. -/
-def BackM (m : Mem) (G : Sig) (fp nx : ℕ) : Prop :=
-  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → RetAll m' nx G → RetAll m' fp G
+def BackM (A : Mem → Prop) (m : Mem) (G : Sig) (fp nx : ℕ) : Prop :=
+  ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → A m' → RetAll m' nx G → RetAll m' fp G
 
-theorem Back.mono {Ct : Cts} {t : ℕ} {m m' : Mem} (hle : m ≤ m') {G : Sig} {fp nx : ℕ}
-    (h : Back Ct t G m fp nx) : Back Ct t G m' fp nx :=
+theorem Back.mono {Ct : Cts} {A : Mem → Prop} {t : ℕ} {m m' : Mem} (hle : m ≤ m') {G : Sig} {fp nx : ℕ}
+    (h : Back Ct A t G m fp nx) : Back Ct A t G m' fp nx :=
   fun m'' h2 ↦ h m'' (Mem.le_trans hle h2)
 
-theorem IterOk.mono {Ct : Cts} {m m' : Mem} (hle : m ≤ m') {K : Cert} {it : Iter} {nx : ℕ}
-    (h : IterOk Ct m K it nx) : IterOk Ct m' K it nx :=
+theorem IterOk.mono {Ct : Cts} {A : Mem → Prop} {m m' : Mem} (hle : m ≤ m') {K : Cert} {it : Iter} {nx : ℕ}
+    (h : IterOk Ct A m K it nx) : IterOk Ct A m' K it nx :=
   ⟨h.fp, h.term.mono hle, h.back.mono hle, h.nx⟩
 
-theorem Chain.mono {Ct : Cts} {m m' : Mem} (hle : m ≤ m') {K : Cert} :
-    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct m K its top fp0 → Chain Ct m' K its top fp0
+theorem Chain.mono {Ct : Cts} {A : Mem → Prop} {m m' : Mem} (hle : m ≤ m') {K : Cert} :
+    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct A m K its top fp0 → Chain Ct A m' K its top fp0
   | [], _, _, h => h
   | _ :: _, _, _, ⟨h1, h2⟩ => ⟨h1.mono hle, Chain.mono hle h2⟩
 
-theorem ActOk.mono {Ct : Cts} {Ks : List Cert} {m m' : Mem} (hle : m ≤ m') {a : Act} (h : ActOk Ct Ks m a) :
-    ActOk Ct Ks m' a :=
+theorem ActOk.mono {Ct : Cts} {A : Mem → Prop} {Ks : List Cert} {m m' : Mem} (hle : m ≤ m') {a : Act}
+    (h : ActOk Ct A Ks m a) : ActOk Ct A Ks m' a :=
   ⟨h.mem, h.chain.mono hle, h.term.mono hle, h.fp⟩
 
 theorem Susp.mono {Ct : Cts} {Q : Cert → ℕ → St → Prop} {m m' : Mem} (hle : m ≤ m') {b : Act} {r t : ℕ}
@@ -266,9 +268,9 @@ theorem Susp.mono {Ct : Cts} {Q : Cert → ℕ → St → Prop} {m m' : Mem} (hl
   let ⟨ro, m0, h1, h2, h3, h4⟩ := h
   ⟨ro, m0, h1, h2, Mem.le_trans h3 hle, h4⟩
 
-theorem Below.mono {Ct : Cts} {Q : Cert → ℕ → St → Prop} {Ks : List Cert} {Km : Cert} {m m' : Mem}
-    (hle : m ≤ m') :
-    ∀ {a : Act} {rest : List Act}, Below Ct Q Ks Km m a rest → Below Ct Q Ks Km m' a rest
+theorem Below.mono {Ct : Cts} {A : Mem → Prop} {Q : Cert → ℕ → St → Prop} {Ks : List Cert} {Km : Cert}
+    {m m' : Mem} (hle : m ≤ m') :
+    ∀ {a : Act} {rest : List Act}, Below Ct A Q Ks Km m a rest → Below Ct A Q Ks Km m' a rest
   | _, [], h => h
   | _, _ :: _, ⟨h1, r, h2, h3, h4, h5, h6⟩ =>
     ⟨h1, r, hle.get _ _ h2, hle.get _ _ h3, h4.mono hle, h5.mono hle, Below.mono hle h6⟩
@@ -329,24 +331,25 @@ theorem code_pc {C : Ctx} {K : Cert} (hK : CodeOk C K) {i : ℕ} (hi : i < K.cod
 
 /-! ## The chain of a loop's iterations -/
 
-theorem Chain.fp0 {Ct : Cts} {m : Mem} {K : Cert} :
-    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct m K its top fp0 → top < maxCells → fp0 < maxCells
+theorem Chain.fp0 {Ct : Cts} {A : Mem → Prop} {m : Mem} {K : Cert} :
+    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct A m K its top fp0 → top < maxCells → fp0 < maxCells
   | [], _, _, h, ht => h ▸ ht
   | _ :: _, _, _, ⟨h1, h2⟩, _ => Chain.fp0 h2 h1.fp
 
-theorem Chain.term {Ct : Cts} {m : Mem} {K : Cert} :
-    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct m K its top fp0 → TermAt m top K.F.sig →
+theorem Chain.term {Ct : Cts} {A : Mem → Prop} {m : Mem} {K : Cert} :
+    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct A m K its top fp0 → TermAt m top K.F.sig →
       TermAt m fp0 K.F.sig
   | [], _, _, h, ht => h ▸ ht
   | _ :: _, _, _, ⟨h1, h2⟩, _ => Chain.term h2 h1.term
 
-/-- **A loop's guarantees at return, down its iterations**: each iteration returns what the next one
-does (`Back`). -/
-theorem Chain.back {Ct : Cts} {m : Mem} {K : Cert} (hwf : m.WF) (hu : m.used ≤ maxCells) :
-    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct m K its top fp0 → PostAt Ct K.F.entry K.F.sig m top →
+/-- **A loop's guarantees at return, down its iterations**, in a memory `A` holds of: each iteration returns
+what the next one does (`Back`). -/
+theorem Chain.back {Ct : Cts} {A : Mem → Prop} {m : Mem} {K : Cert} (hwf : m.WF) (hu : m.used ≤ maxCells)
+    (hA : A m) :
+    ∀ {its : List Iter} {top fp0 : ℕ}, Chain Ct A m K its top fp0 → PostAt Ct K.F.entry K.F.sig m top →
       PostAt Ct K.F.entry K.F.sig m fp0
   | [], _, _, h, ht => h ▸ ht
-  | _ :: _, _, _, ⟨h1, h2⟩, ht => Chain.back hwf hu h2 (h1.back m (Mem.le_refl _) hwf hu ht)
+  | _ :: _, _, _, ⟨h1, h2⟩, ht => Chain.back hwf hu hA h2 (h1.back m (Mem.le_refl _) hwf hu hA ht)
 
 end
 

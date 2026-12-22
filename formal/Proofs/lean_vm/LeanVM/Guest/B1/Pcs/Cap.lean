@@ -64,17 +64,17 @@ def MeaningPcsCapHints (depth : ℕ) (rd : Reader) : List E → List E → Prop
 
 private theorem capHints_iff {depth : ℕ} {rd : Reader} {args rets : List E} {w : E}
     (hw : w = gen ^ 2 ^ depth) :
-    (∃ cap flags : E, [] = args ∧ LoadHolds rd cap 0 (word 0 0) ∧
+    ([] = args ∧ ∃ cap : E, LoadHolds rd cap 0 (word 0 0) ∧ ∃ flags : E,
         LoadHolds rd flags 0 (word 0 0) ∧ LoadHolds rd flags 1 (word 1 0) ∧
         [cap, flags, w] = rets) ↔ MeaningPcsCapHints depth rd args rets := by
   subst hw
   rw [word_zero, word_one]
   constructor
-  · rintro ⟨cap, flags, rfl, h0, h1, h2, rfl⟩
+  · rintro ⟨rfl, cap, h0, flags, h1, h2, rfl⟩
     exact ⟨cap, flags, rfl, h0, h1, h2⟩
   · intro h
     match args, h with
-    | [], ⟨cap, flags, hr, h0, h1, h2⟩ => exact ⟨cap, flags, rfl, h0, h1, h2, hr.symm⟩
+    | [], ⟨cap, flags, hr, h0, h1, h2⟩ => exact ⟨rfl, cap, h0, flags, h1, h2, hr.symm⟩
 
 /-- `g^64` as a word: the field's reduction of `x^64`. -/
 private theorem word_g64 : word 27 0 = gen ^ 2 ^ 6 := by decide +kernel

@@ -25,10 +25,11 @@ open LeanVM.Guest.End (bytecode bytecode_length)
 
 /-- A budget grows with `verify_sub`'s words at the work's children's shapes. Stated for any frame sizes and
 bounds: at the deployed ones the kernel would evaluate their closed sums while checking the arithmetic. -/
-theorem mainBudget_size_mono {fs SB SK : FnId → ℕ} {ω : Opcode → FnId → ℕ} {H : ∀ op, MainCounts (ω op) fs}
-    {c5 s5 : Opcode → ℕ} {v5 : Opcode → ℕ → ℕ → ℕ} {jt : Opcode → ℕ} {Bvf Bvf' : ℕ → ℕ → ℕ} (u : End.Work)
-    (h : ∀ p ∈ u.childShapes, Bvf p.1 p.2 ≤ Bvf' p.1 p.2) :
-    (mainBudget fs SB SK Bvf ω H c5 s5 v5 jt).size u ≤ (mainBudget fs SB SK Bvf' ω H c5 s5 v5 jt).size u := by
+theorem mainBudget_size_mono {fs SB SK : FnId → ℕ} {pcsW pcsWS : ℕ} {ω : Opcode → FnId → ℕ}
+    {H : ∀ op, MainCounts (ω op) fs} {c5 s5 : Opcode → ℕ} {v5 : Opcode → ℕ → ℕ → ℕ} {jt : Opcode → ℕ}
+    {Bvf Bvf' : ℕ → ℕ → ℕ} (u : End.Work) (h : ∀ p ∈ u.childShapes, Bvf p.1 p.2 ≤ Bvf' p.1 p.2) :
+    (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt).size u ≤
+      (mainBudget fs SB SK Bvf' pcsW pcsWS ω H c5 s5 v5 jt).size u := by
   apply End.sizeOf_mono
   · simp only [mainBudget, End.Linear.eval, B1.Main.mainWords]
     have := List.sum_le_sum (l := u.childShapes) (f := fun p => Bvf p.1 p.2)
@@ -71,7 +72,7 @@ theorem deployedBvAt_le (μ r : ℕ) : deployedBvAt μ r ≤ deployedBvMax := by
   · exact Nat.zero_le _
 
 /-- `verify_sub`'s instructions of opcode `op` at its opening arms. -/
-def childList (op : LeanVM.Parameters.Opcode) : List ℕ := (List.range 11).map fun m ↦ (Count.deployedInstrs op).childShape (m + 20) 1
+noncomputable def childList (op : LeanVM.Parameters.Opcode) : List ℕ := (List.range 11).map fun m ↦ (Count.deployedInstrs op).childShape (m + 20) 1
 
 /-- The largest of `verify_sub`'s instructions of each opcode over its opening arms (`Fits.childMax`). -/
 kernel_lit cmXor : ℕ := B1.lmax (childList .xor)

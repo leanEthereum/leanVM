@@ -24,7 +24,7 @@ parameters, a mode pointer run (`PW`) is its heap pointer run written for a read
 the memory (`RdW`: where both have a word, the same, `pw_slotT`); conversely for a reader that reads
 the memory's written cells (`RdM`, `slot_pwT`), the run's cells written. The reference's reader is
 consistent with a memory agreeing with it (`rdW_img`) and reads its written cells within `2 ^ κ` cells
-(`rdM_img`); `memRd m rd`, `m`'s words where written and `rd`'s elsewhere, reads `m`'s (`rdM_memRd`).
+(`rdM_img`).
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -283,25 +283,6 @@ theorem rdM_img {img : MemoryImage κ} (hκ : κ ≤ 28) {m : Mem} (ha : Agree m
   obtain ⟨p, hp⟩ := Mem.get_of_written hw
   have hlt : x < 2 ^ κ := lt_of_lt_of_le (ha.wf.get_lt hp) hu
   rw [hp, read_refMem hκ hlt, ← ha.get _ _ hp]
-
-open Classical in
-/-- **A memory's words where written, the reader's elsewhere.** -/
-noncomputable def memRd (m : Mem) (rd : Reader) : Reader := fun y ↦
-  if h : ∃ x, x < maxCells ∧ y = g ^ x ∧ m.written x = true then m.get h.choose else rd y
-
-theorem rdM_memRd (m : Mem) (rd : Reader) : RdM (memRd m rd) m := fun x hx hw ↦ by
-  have he : ∃ x', x' < maxCells ∧ (g : K) ^ x = g ^ x' ∧ m.written x' = true := ⟨x, hx, rfl, hw⟩
-  unfold memRd
-  rw [dite_eq_left_of_eq_true (eq_true he)]
-  obtain ⟨h1, h2, -⟩ := he.choose_spec
-  rw [gpow_inj (lt63_of h1) (lt63_of hx) h2.symm]
-
-/-- At a written cell of `m'` past `m`, written in `m`, `memRd m' rd` reads what `m` holds. -/
-theorem memRd_le {m m' : Mem} (hle : m ≤ m') (rd : Reader) {x : ℕ} (hx : x < maxCells) (hw : m.written x = true) :
-    memRd m' rd (g ^ x) = m.get x := by
-  rw [rdM_memRd m' rd x hx (Mode.written_mono hle hw)]
-  obtain ⟨u, hu⟩ := Mem.get_of_written hw
-  rw [hu, hle.get _ _ hu]
 
 /-! ## Pointer runs, over a frame holding the parameters -/
 

@@ -749,7 +749,6 @@ def cfun_lc(k, j, frame):
               ('calls', 'loop_calls', 'CoreMode.callsBL cfun', 'CoreMode.callsBLK cfun', 'CoreMode.callsBL_of_K %s'),
               ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk', 'CoreMode.allTopK cfun.fn.body',
                'CoreMode.allTop_of_K %s'),
-              ('rdFree', 'loop_rd', '(cfun.H.sig.postPR.isEmpty || CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
               # frame run cells guaranteed at return only beside a pointer run, each within its run (`faIn`)
@@ -790,7 +789,7 @@ def cfun_lc(k, j, frame):
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + m + codek +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                  f'CoreMode.fnSpecC_of_loopC\n  {{ heap := heap_okC, body := {fld["body"]}, tgt := {fld["tgt"]}, '
-                 f'jtd := {fld["jtd"]}, calls := {fld["calls"]}, top := {fld["top"]}, rdFree := {fld["rdFree"]}, '
+                 f'jtd := {fld["jtd"]}, calls := {fld["calls"]}, top := {fld["top"]}, '
                  f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, fas := {fld["fas"]}, fret := {fld["fret"]}, fat := {fld["fat"]}, facall := {fld["facall"]}, code := loop_code, fsigs := rfl, '
                  f'gtail := {fld["gtail"]}, nzrc := {fld["nzrc"]}, {loop_tail(k, frame)} }}', refs))))
 
@@ -985,7 +984,7 @@ def long_loop(k, j, hp, frame_mod, gl):
     thms = (thm(k, 'loop_rest', 'CoreMode.loopShapeRest cfun = true') +
             thm(k, 'loop_tailL', 'CoreMode.tailL cfun = true') +
             thm(k, 'loop_wins', wins,
-                f'⟨{DK}, {chain(lws, FIN)}, loop_tailL, {chain(cws, LEN)}, loop_rest, {DK}⟩'))
+                f'⟨{DK}, {chain(lws, FIN)}, loop_tailL, {chain(cws, LEN)}, loop_rest⟩'))
     fn = f'Fn.«{k}».cfun.fn'
     hons = (f'theorem hon{j}_long : (CoreMode.bodyCore {fn}.body || CoreMode.loopBC {fn}) = true ∧ '
             f'(Bridge.stmtsOf {fn}.body).all (CoreMode.ptrCellB {j}) = true ∧ '
@@ -1033,8 +1032,8 @@ def loop_long(k, j, frame):
                    f"CoreMode.faCallOk_of_K {LEN} {dk('CoreMode.faCallK')}")
     return out + thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                      'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, '
-                     f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, rdFree := {f}.2.2.2.1, cptr := {f}.2.2.2.2.1, '
-                     f'tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
+                     f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, cptr := {f}.2.2.2.1, '
+                     f'tgt := {f}.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2, '
                      'ders := rfl, gw := rfl, fas := loop_fas, fret := loop_fret, fat := loop_fat, facall := loop_facall, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
                      f'pair := {"pair_okP" if align_ctx(k)[1] == "alignCtxP" else "pair_ok"}, '
                      f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, fsig := rfl, '
@@ -1336,7 +1335,7 @@ def main(check=False):
                 rimps |= set(LONG[k][1])
                 hons.append(LONG[k][2])
                 hb = (f'(by rw [CoreMode.honB_of hon{j}_long.1 hon{j}_long.2.1 hon{j}_long.2.2.1 hon{j}_long.2.2.2 '
-                      f'hon{j}_rest, CoreMode.faOkB_of_noFA (CoreMode.loopFields_of_wins Fn.«{k}».loop_wins).2.2.2.2.2.1'
+                      f'hon{j}_rest, CoreMode.faOkB_of_noFA (CoreMode.loopFields_of_wins Fn.«{k}».loop_wins).2.2.2.2.1'
                       f'{"".join(", " + x for x in rw)}]; decide +kernel)')
             elif nstmts(heap.CORE[k][1]) > HON_SPLIT:
                 fn = f'Fn.«{k}».cfun.fn'

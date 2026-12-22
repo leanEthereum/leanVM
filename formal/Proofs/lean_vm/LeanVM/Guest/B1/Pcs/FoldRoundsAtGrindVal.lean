@@ -1,0 +1,266 @@
+/-
+  LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindVal
+
+  A grinding round's iteration holds of its honest valuation `grindVal`, whatever follows it.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Pcs.FoldRoundsComplete
+public import LeanVM.Guest.B1.KeccakGkr.WinTab
+public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.B1.Whir.CLoop
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.B1.Bits.GrindWin
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Vc
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.StmtsAppend
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
+
+/-!
+# A grinding iteration at its honest valuation
+
+`grindLoop_iter` (`FoldRoundsComplete.lean`) gives a valuation of which a grinding iteration holds.
+The placement names it: the iteration's tree is the node of `grindVal`, whose window hints are the
+honest ones, and the statements after the iteration's block are the loop's guarded call and its
+return.
+
+* `grindLoop_holdsAt`: on a round's honest memory (`RoundHeld`), the block `grindLoopA` holds of
+  `grindVal` before any statements that hold, and the valuation's proof-of-work lane (the value
+  `70`) is the lane of the state left.
+* `grindLoop_valAt`: what the placement reads of that valuation, at pointers that are addresses:
+  its parameters, the pointers its loads go through, the run's address, the loop's guard and
+  step, the inlined grind's own values (`gcVals`), whose atoms are exact
+  (`gcInline_exact_of_vals`).
+-/
+
+namespace LeanVM.Guest.B1.Pcs
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
+open LeanVM.Guest.B1.VerifySub (ptr)
+open LeanVM.Guest.B1.Whir (osParams)
+
+@[expose] public section
+
+variable {C : CallRel} {rd : Reader}
+
+/-- **A grinding iteration holds of its honest valuation, before any statements that hold**: on
+the round's honest memory, the window table at `tabs`, the memory defined below `2^κ`, `11 ≤ κ`.
+The valuation's proof-of-work lane is the lane of the state left. -/
+theorem grindLoop_holdsAt {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
+    (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {chain cursor alphas tabs N : E}
+    (ht : WinTabs rd tabs) {j : ℕ} {fs claim : E} {S S' : KeccakState} {r : E × E × E}
+    {c fs' : E} (h : RoundHeld bits rd chain cursor alphas j fs claim S r c S' fs') :
+    grindVal rd bits (gen ^ j) N chain cursor tabs alphas fs claim r S S' fs' (.n 70) =
+        powLane S' ∧
+      ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd
+        (grindVal rd bits (gen ^ j) N chain cursor tabs alphas fs claim r S S' fs')
+        (grindLoopA bits) next kret := by
+  obtain ⟨l0, l1, hptr, hstep, hreads, la, l2, l3, hst⟩ := h
+  -- The round's proof of work passes, and its state and challenge are the nonce's permutation's.
+  have hok : ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).GrindOk bits r.2.2 := by
+    unfold foldStep at hstep
+    rw [ite_eq_right hb0] at hstep
+    split at hstep
+    · rename_i h
+      exact h
+    · cases hstep
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj ((foldStep_grind hb0 S hok).symm.trans hstep))
+  set S' := ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).nonceState r.2.2 with hS'
+  rw [show roundLen bits = 3 from ite_eq_right hb0, show roundWords bits r = [r.1, r.2.1, r.2.2]
+    from ite_eq_right hb0, show 3 * j = j + j + j by ring, pow_add, pow_add] at hreads
+  set σ := grindVal rd bits (gen ^ j) N chain cursor tabs alphas fs claim r S S' fs' with hσ
+  have L : ∀ k, k < 74 → σ (.n k) =
+      grindAt (gen ^ j) N chain cursor tabs alphas fs claim r S S' k :=
+    fun k hk ↦ grindVal_low hk
+  have T : ∀ i, i < 13 → σ (.n (grindEnd bits + i)) =
+      (grindTailVals (gen ^ j) N alphas claim r (challengeOf S') fs').getD i 0 :=
+    fun i hi ↦ grindVal_tail hi
+  -- The three scalars, packed.
+  have p13 : FsPackOk σ (.n 13) 14 dsObserve := fsPackOk_of_vals fun i hi ↦ by
+    rw [L (14 + i) (by omega), L 13 (by omega)]
+    interval_cases i <;> rfl
+  have p22 : FsPackOk σ (.n 22) 23 dsObserve := fsPackOk_of_vals fun i hi ↦ by
+    rw [L (23 + i) (by omega), L 22 (by omega)]
+    interval_cases i <;> rfl
+  have p31 : FsPackOk σ (.n 31) 32 dsPowNonce := fsPackOk_of_vals fun i hi ↦ by
+    rw [L (32 + i) (by omega), L 31 (by omega)]
+    interval_cases i <;> rfl
+  -- The permutation: the rate of the three scalars and the capacity of `S`.
+  have hins : (([.n 19, .n 21, .n 28, .n 30, .n 45, .n 46, .n 47, .n 48] : List V) ++
+      vRun 40 5).map σ =
+      rateOf [(r.1, dsObserve), (r.2.1, dsObserve), (r.2.2, dsPowNonce)] ++ capOf S := by
+    rw [rateOf_eq_cells _ (by simp)]
+    show [σ (.n 19), σ (.n 21), σ (.n 28), σ (.n 30), σ (.n 45), σ (.n 46), σ (.n 47),
+        σ (.n 48), σ (.n 40), σ (.n 41), σ (.n 42), σ (.n 43), σ (.n 44)] =
+      [(Keccak.scalarCells r.1 dsObserve).1, (Keccak.scalarCells r.1 dsObserve).2,
+        (Keccak.scalarCells r.2.1 dsObserve).1, (Keccak.scalarCells r.2.1 dsObserve).2,
+        (Keccak.scalarCells r.2.2 dsPowNonce).1, (Keccak.scalarCells r.2.2 dsPowNonce).2, 0, 0,
+        cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
+        cellsOfState S false 11, cellsOfState S false 12]
+    rw [L 19 (by omega), L 21 (by omega), L 28 (by omega), L 30 (by omega), L 45 (by omega),
+      L 46 (by omega), L 47 (by omega), L 48 (by omega), L 40 (by omega), L 41 (by omega),
+      L 42 (by omega), L 43 (by omega), L 44 (by omega)]
+    rfl
+  have hrun : RunOf σ (vRun 54 13) S' := fun k hk ↦ by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hk), Option.getD_some,
+      getElem_vRun, L (54 + k) (by omega)]
+    interval_cases k <;> rfl
+  have hkeccak : (Atom.keccak ((([.n 19, .n 21, .n 28, .n 30, .n 45, .n 46, .n 47, .n 48] :
+      List V) ++ vRun 40 5) ++ zeroSlots 50) (vRun 54 13) fsFlags).Holds rd σ := by
+    refine (holds_keccak_permA (by simp) (by simp) ⟨by rw [L 50 (by omega)]; rfl,
+      by rw [L 51 (by omega)]; rfl⟩).mpr ⟨fun k ↦ ?_, fun c ↦ ?_⟩
+    · have e : ([.n 19, .n 21, .n 28, .n 30, .n 45, .n 46, .n 47, .n 48] ++ vRun 40 5 :
+          List V)[k.val]'(by simp) = ([.n 19, .n 21, .n 28, .n 30, .n 45, .n 46, .n 47,
+          .n 48, .n 40, .n 41, .n 42, .n 43, .n 44] : List V)[k.val]'(by simp) := rfl
+      rw [e]
+      obtain ⟨k, hk'⟩ := k
+      interval_cases k <;> (simp only [List.getElem_cons_zero, List.getElem_cons_succ]) <;>
+        (rw [L _ (by omega)]) <;> rfl
+    · rw [hins, permOf_carried, ← nonceState_two]
+      have := hrun c.val c.isLt
+      rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some]
+        at this
+  have hcl : ChallengeLanesOk σ (.n 54) (.n 55) 67 := challengeLanesOk_of_vals
+    (by rw [L 55 (by omega)]; rfl) fun i hi ↦ by
+      rw [L (67 + i) (by omega), L 54 (by omega), L 55 (by omega)]
+      interval_cases i <;> rfl
+  obtain ⟨h73, h70⟩ := challengeLanesT_values hcl (Tables.runOf_cells01 hrun).1
+    (Tables.runOf_cells01 hrun).2
+  -- The grind's expansion at its honest values.
+  have h4 : σ (.n 4) = tabs := by rw [L 4 (by omega)]; rfl
+  have hgc : ∀ {next : Prop} {kret : List E → Prop}, next →
+      Stmt.HoldsList C rd σ (gcInlineT bits 74 (.n 70) (.n 4)) next kret :=
+    fun hn ↦ gcInline_complete_of (gcRc_of_lowDef hκ hlow) hb (by rw [h4]; exact ht)
+      (by rw [show σ (.n 70) = _ from h70]; exact powLane_isInK _)
+      (by rw [show σ (.n 70) = _ from h70]; exact (grindOk_iff r.2.2).mp hok)
+      (fun k h2 hk ↦ by
+        rw [show σ (.n 70) = _ from h70, h4]
+        exact grindVal_gc h2 hk) hn
+  have h0 : σ (.n 0) = gen ^ j := by rw [L 0 (by omega)]; rfl
+  have h1 : σ (.n 1) = N := by rw [L 1 (by omega)]; rfl
+  have h2 : σ (.n 2) = chain := by rw [L 2 (by omega)]; rfl
+  have h3 : σ (.n 3) = cursor := by rw [L 3 (by omega)]; rfl
+  have h5 : σ (.n 5) = alphas := by rw [L 5 (by omega)]; rfl
+  have h7 : σ (.n 7) = chain * (gen ^ j * gen ^ j) := by rw [L 7 (by omega)]; rfl
+  have h8 : σ (.n 8) = fs := by rw [L 8 (by omega)]; rfl
+  have h11 : σ (.n 11) = cursor * (gen ^ j * gen ^ j * gen ^ j) := by rw [L 11 (by omega)]; rfl
+  have h12 : σ (.n 12) = claim := by rw [L 12 (by omega)]; rfl
+  have h13 : σ (.n 13) = r.1 := by rw [L 13 (by omega)]; rfl
+  have h22 : σ (.n 22) = r.2.1 := by rw [L 22 (by omega)]; rfl
+  have h31 : σ (.n 31) = r.2.2 := by rw [L 31 (by omega)]; rfl
+  refine ⟨h70, fun {next kret} hn ↦ ?_⟩
+  simp only [grindLoopA, holdsList_append]
+  simp only [grindRoundHead, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+  refine ⟨by rw [L 6 (by omega), h0]; rfl, by rw [h7, h2, L 6 (by omega)]; rfl,
+    by rw [h7, h8]; exact (chain_load (k := 0)).mpr l0, by rw [L 9 (by omega), h0]; rfl,
+    by rw [L 10 (by omega), L 9 (by omega), h0]; rfl,
+    by rw [h11, h3, L 10 (by omega)]; rfl,
+    by rw [h7, h12]; exact (chain_load (k := 1)).mpr l1, ?_⟩
+  simp only [grindRoundFs, holdsList_append, holds_fsNextT, holds_fsNonceT, holds_stLoadT,
+    holds_tail3T, holds_padRunT]
+  refine ⟨⟨by rw [h11, h13]; exact hreads 0 (by simp), p13⟩,
+    ⟨by rw [h11, h22]; exact hreads 1 (by simp), p22⟩,
+    ⟨by rw [h11, h31]; exact hreads 2 (by simp), p31⟩, fun i hi ↦ ?_, ?_, ?_, ?_⟩
+  · rw [h8, L (40 + i) (by omega)]
+    have := hptr i hi
+    interval_cases i <;> exact this
+  · exact ⟨by rw [L 45 (by omega), L 37 (by omega)]; rfl,
+      by rw [L 46 (by omega), L 39 (by omega)]; rfl, by rw [L 47 (by omega)]; rfl,
+      by rw [L 48 (by omega)]; rfl⟩
+  · exact ⟨by rw [L 49 (by omega)]; rfl, by rw [L 50 (by omega)]; rfl,
+      by rw [L 51 (by omega)]; rfl, by rw [L 52 (by omega)]; rfl,
+      by rw [L 53 (by omega)]; rfl⟩
+  · simp only [permA, Stmt.HoldsList, Stmt.Holds]
+    refine ⟨hkeccak, ?_⟩
+    rw [holds_challengeLanesT]
+    refine ⟨hcl, hgc ?_⟩
+    simp only [grindRoundTail, addrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+    have t0 := T 0 (by omega)
+    have t1 := T 1 (by omega)
+    have t2 := T 2 (by omega)
+    have t3 := T 3 (by omega)
+    have t4 := T 4 (by omega)
+    have t5 := T 5 (by omega)
+    have t6 := T 6 (by omega)
+    have t7 := T 7 (by omega)
+    have t8 := T 8 (by omega)
+    have t9 := T 9 (by omega)
+    have t10 := T 10 (by omega)
+    have t11 := T 11 (by omega)
+    have t12 := T 12 (by omega)
+    rw [Nat.add_zero] at t0
+    refine ⟨by rw [t0]; exact word_one.symm, by rw [t1, t0, show σ (.n 73) = _ from h73]; rfl,
+      by rw [t2, t1, h22]; rfl, by rw [t3, h12, t2]; rfl,
+      by rw [t4, show σ (.n 73) = _ from h73, t3]; rfl, by rw [t5, h13, t4]; rfl,
+      ⟨by rw [t6]; exact hst.1, fun k hk w hw ↦ ?_⟩,
+      by rw [h7, t6]; exact (chain_load (k := 2)).mpr l2,
+      by rw [h7, t5]; exact (chain_load (k := 3)).mpr l3, by rw [t7, h5, h0]; rfl,
+      by rw [t7, show σ (.n 73) = _ from h73]
+         exact (loadHolds_mul_gen_pow rd alphas j 0 _).mpr la,
+      by rw [t8]; exact word_gen.symm, by rw [t9, h0, t8]; rfl, by rw [t10, t9, h1]; rfl,
+      by rw [t11]; exact word_gen.symm, by rw [t12, h0, t11]; rfl, hn⟩
+    rw [t6] at hw
+    have hk13 : k < 13 := by simpa using hk
+    have := hst.2 k hk13 w ⟨hst.1, hw⟩
+    rw [this, getElem_vRun]
+    have hr := hrun k hk13
+    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega),
+      Option.getD_some, getElem_vRun, eq_comm] at hr
+
+/-- **A grinding iteration's honest valuation, as the placement reads it**: the chain at `chE`, the
+cursor at `curE`, the challenges at `alE`, the window table in the exponent table at `sqE`, the
+sponge's run at `a` and the run of the state left at `q0`. The block holds of it before any
+statements that hold; its pointers, its guard and its step are the honest ones; the inlined
+grind's own values are `gcVals` on the lane of the state left, and its atoms are exact. -/
+theorem grindLoop_valAt {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
+    (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {n k chE curE alE sqE a q0 : ℕ}
+    {S S' : KeccakState} {claim c : E} {r : E × E × E}
+    (ht : WinTabs rd (ptr sqE * gen ^ winTabAt))
+    (h : RoundHeld bits rd (ptr chE) (ptr curE) (ptr alE) k (ptr a) claim S r c S' (ptr q0)) :
+    ∃ σ : Val, (osParams 6).map σ =
+        [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE] ∧
+      (∀ {next : Prop} {kret : List E → Prop}, next →
+        Stmt.HoldsList C rd σ (grindLoopA bits) next kret) ∧
+      σ (.n 7) = ptr chE * (gen ^ k * gen ^ k) ∧ σ (.n 8) = ptr a ∧
+      σ (.n 11) = ptr curE * (gen ^ k * gen ^ k * gen ^ k) ∧
+      σ (.n (grindEnd bits + 6)) = ptr q0 ∧ σ (.n (grindEnd bits + 7)) = ptr alE * gen ^ k ∧
+      σ (.n (grindEnd bits + 10)) = gen ^ k * gen + gen ^ n ∧
+      [σ (.n (grindEnd bits + 12)), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] =
+        [gen ^ k * gen, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE] ∧
+      (∀ j, 2 ≤ j → j < gcLen bits → σ (.n (74 + j - 2)) =
+        gcVals rd bits (powLane S') (ptr sqE * gen ^ winTabAt) j) ∧
+      ∀ s ∈ gcInlineT bits 74 (.n 70) (.n 4), ∃ a, s = .atom a ∧ ∀ rd', a.Exact rd' σ := by
+  obtain ⟨h70, hHolds⟩ := grindLoop_holdsAt (C := C) hκ hlow hb hb0 (N := gen ^ n) ht h
+  set σ := grindVal rd bits (gen ^ k) (gen ^ n) (ptr chE) (ptr curE) (ptr sqE * gen ^ winTabAt)
+    (ptr alE) (ptr a) claim r S S' (ptr q0) with hσ
+  have L : ∀ i, i < 74 → σ (.n i) = grindAt (gen ^ k) (gen ^ n) (ptr chE) (ptr curE)
+      (ptr sqE * gen ^ winTabAt) (ptr alE) (ptr a) claim r S S' i := fun i hi ↦ grindVal_low hi
+  have Tl : ∀ i, i < 13 → σ (.n (grindEnd bits + i)) = (grindTailVals (gen ^ k) (gen ^ n)
+      (ptr alE) claim r (challengeOf S') (ptr q0)).getD i 0 := fun i hi ↦ grindVal_tail hi
+  have G : ∀ j, 2 ≤ j → j < gcLen bits → σ (.n (74 + j - 2)) =
+      gcVals rd bits (powLane S') (ptr sqE * gen ^ winTabAt) j := fun j h2 hj ↦ grindVal_gc h2 hj
+  have s1 : σ (.n 1) = gen ^ n := by rw [L 1 (by omega)]; rfl
+  have s2 : σ (.n 2) = ptr chE := by rw [L 2 (by omega)]; rfl
+  have s3 : σ (.n 3) = ptr curE := by rw [L 3 (by omega)]; rfl
+  have s4 : σ (.n 4) = ptr sqE * gen ^ winTabAt := by rw [L 4 (by omega)]; rfl
+  have s5 : σ (.n 5) = ptr alE := by rw [L 5 (by omega)]; rfl
+  refine ⟨σ, ?_, hHolds, by rw [L 7 (by omega)]; rfl, by rw [L 8 (by omega)]; rfl,
+    by rw [L 11 (by omega)]; rfl, by rw [Tl 6 (by omega)]; rfl, by rw [Tl 7 (by omega)]; rfl,
+    by rw [Tl 10 (by omega)]; rfl, ?_, G, ?_⟩
+  · show [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] = _
+    rw [L 0 (by omega), s1, s2, s3, s4, s5]
+    rfl
+  · rw [Tl 12 (by omega), s1, s2, s3, s4, s5]
+    rfl
+  · exact gcInline_exact_of_vals (rd0 := rd) hb fun j h2 hj ↦ by
+      rw [h70, s4]
+      exact G j h2 hj
+
+end
+end LeanVM.Guest.B1.Pcs

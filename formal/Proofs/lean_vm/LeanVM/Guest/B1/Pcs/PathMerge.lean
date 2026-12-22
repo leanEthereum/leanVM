@@ -73,8 +73,8 @@ theorem ppParted_sound {owins : V} {i above b n w cd q q' : ℕ} (hia : i + abov
     obtain ⟨a, b', e⟩ := habove (j - (i + 1)) (by omega)
     rw [show i + 1 + (j - (i + 1)) = j by omega] at a b'
     have h := (hW.window a hjw).symm.trans (e.trans (hO.window b' hjw))
-    have h1 := pathWindow_lt_64 q j
-    have h2 := pathWindow_lt_64 q' j
+    have h1 := pathWindow_lt q j
+    have h2 := pathWindow_lt q' j
     exact gen_pow_inj (by omega) (by omega) h
   have hcap : q / 2 ^ (qw * w) = q' / 2 ^ (qw * w) := by
     obtain ⟨a, b', e⟩ := habove (above - 1) (by omega)
@@ -106,8 +106,8 @@ theorem ppParted_sound {owins : V} {i above b n w cd q q' : ℕ} (hia : i + abov
   rw [t3, hW.window t2 hi] at t4
   rw [t1, hO.window t0 hi, ← t6] at t5
   have hb6 : b < 6 := hb
-  have h64 := pathWindow_lt_64 q i
-  obtain ⟨b1, b0, be⟩ := splitTab_tie hT hb6 h64 (pathWindow_lt_64 q' i) t4 t5
+  have h64 := pathWindow_lt q i
+  obtain ⟨b1, b0, be⟩ := splitTab_tie hT hb6 h64 (pathWindow_lt q' i) t4 t5
   refine ⟨partsAt_of_windows hi hb hwin hcap b1 b0 be, ?_, b1⟩
   rw [loadHolds_mul_gen_pow, Nat.add_comm (pathWindow q i)] at t4
   rw [loadHolds_unique t4 (hT b hb6 _ h64).2, splitHi, ite_eq_right (by omega)]
@@ -267,7 +267,7 @@ theorem ppPart_arm {d w cd q : ℕ} (hd : d < qw * w) (hb : ppB d ≠ 0)
   rw [ite_eq_right hb] at hB
   simp only [blockOkC_append] at hB
   obtain ⟨⟨⟨hsel, -⟩, hnode⟩, hdisp⟩ := hB
-  have h64 := pathWindow_lt_64 q (ppI w d)
+  have h64 := pathWindow_lt q (ppI w d)
   generalize hnh : pathWindow q (ppI w d) = nh at hup hbit h64 ⊢
   -- the selector times `g^2`
   have hpart : σ (.n (ppPartV (ppB d) (ppMergeX d w))) * gen ^ 2 =
@@ -370,7 +370,7 @@ theorem ppPart_arm {d w cd q : ℕ} (hd : d < qw * w) (hb : ppB d ≠ 0)
       hnode.atom (a := .mul (.n (ppPartV (ppB d) (ppMergeX d w) + 6))
         (.n (pwRun (ppMergeK d) (ppI w d - 1))) (.n (ppPartV (ppB d) (ppMergeX d w) + 5)))
         (by simp)
-    rw [pwTop, ite_eq_right hi0, m6, c5, pcsTopW_eq_gen]
+    rw [pwTop, ite_eq_right hi0, m6, c5, pcsTopW_eq]
 
 /-! ## The path -/
 
@@ -427,7 +427,7 @@ theorem ppMerge_sound {d w cd : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
     unfold ppNodeV ppNodeOff at n0 n1 n2
     by_cases hb0 : ppB d = 0
     · rw [ite_eq_left hb0, ite_eq_left hb0] at n0 n1 n2
-      rw [hb0, climbNode_zero']
+      rw [hb0, climbNode_zero]
       exact htop.cells (pwTop_load n0) (pwTop_load n1) (pwTop_load n2)
     · rw [ite_eq_right hb0, ite_eq_right hb0] at n0 n1 n2
       exact ((hrun hb0).1 (ppB d) (le_of_eq hs2.symm)).cells
@@ -502,7 +502,7 @@ theorem ppMerge_sound {d w cd : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
         else σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))))
       (by split <;> exact (show _ ≤ 4 by omega)) (fun x hx ↦ ?_) hpre.winsAt hpre.foldAt
       hpre.leafAt r8 (by show d + 1 = qw * w - (Tie.ofCode (3 + d)).hashed (qw * w); rw [hh]; omega)
-      hpre.winsRun (by rw [hnodeW 0 (Nat.zero_le _), climbNode_zero']; exact hpre.node) ?_ ?_
+      hpre.winsRun (by rw [hnodeW 0 (Nat.zero_le _), climbNode_zero]; exact hpre.node) ?_ ?_
       (by rw [hsibs]; exact hsl)
     · by_cases hxi : x < ppI w d
       · -- a walked window

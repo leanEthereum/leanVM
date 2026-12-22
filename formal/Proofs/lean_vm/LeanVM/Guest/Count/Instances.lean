@@ -47,6 +47,7 @@ theorem iterK_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
 theorem mainStaticsMain : B1.Main.MainStaticsMain B2C.fs wSB wSK where
   l1 := iterK_totalLeOn (j := idx% main_loop0) (by decide +kernel)
   l2 := iterK_totalLeOn (j := idx% main_loop1) (by decide +kernel)
+  lp := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
   l3 := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
   l4 := iterK_totalLeOn (j := idx% main_loop4) (by decide +kernel)
   st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by decide +kernel)
@@ -129,15 +130,28 @@ theorem dvStatic : B1.Da.DvStaticB B2C.fs wSB wSK where
   exp := exp_le
   ws := ws_le
 
+/-- **The claim lists' static callees' words**, at `B2C.fs`: `list_split`, and at each entry size `claim_list_chain`'s
+two loops and its tail. -/
+theorem clStatics : B1.Main.ClStatics B2C.fs wSB wSK where
+  ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
+  l0 := fun W hW => by
+    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
+    · exact iterK_totalLeOn (j := idx% claim_list_chain__L5_loop0) (by decide +kernel)
+    · exact iterK_totalLeOn (j := idx% claim_list_chain__L3_loop0) (by decide +kernel)
+  l1 := fun W hW => by
+    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
+    · exact iterK_totalLeOn (j := idx% claim_list_chain__L5_loop1) (by decide +kernel)
+    · exact iterK_totalLeOn (j := idx% claim_list_chain__L3_loop1) (by decide +kernel)
+  t := fun W hW => by
+    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
+    · exact wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L5») (by decide +kernel)
+    · exact wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L3») (by decide +kernel)
+
 /-- **The words of the static callees of `main`'s non-static callees**, at `B2C.fs`. -/
 theorem mainStatics : B1.Main.MainStatics B2C.fs wSB wSK where
   main := mainStaticsMain
   dv := dvStatic
-  cl := {
-    ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
-    l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
-    l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
-    t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel) }
+  cl := clStatics
   l26 := iterK_totalLeOn (j := idx% aggregate_claims_loop1) (by decide +kernel)
   l27 := iterK_totalLeOn (j := idx% aggregate_claims_loop2) (by decide +kernel)
   bs := by

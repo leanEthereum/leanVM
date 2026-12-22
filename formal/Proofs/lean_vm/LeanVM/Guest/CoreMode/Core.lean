@@ -223,7 +223,7 @@ theorem faNeedK_eq (Cf : CFun) : faNeedK Cf = faNeed Cf := by
 
 /-- **Frame runs written at the tail call**: a function whose body takes a frame run's address, with a semantic
 contract (at its tail call its entry set may be its frame runs' cells, `FaS`, `SemF.tail`) or a loop helper
-guaranteeing a pointer run (its path's `frameAddr`s hold again at the next iteration's memory, `holds_memRd`): its
+guaranteeing a pointer run (the frame run cells it guarantees at return are written there, `back_nextC`): its
 frame runs' cells are written at its tail call (`faTailOk`). -/
 noncomputable def faTail (Cf : CFun) : Bool :=
   ((Cf.sm Cf.fn.id).isSome || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body

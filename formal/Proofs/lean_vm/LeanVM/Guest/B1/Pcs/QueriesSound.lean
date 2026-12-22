@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Pcs.Leaf
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
+import LeanVM.Guest.B1.Pcs.PathWitness
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.WalkTie
@@ -46,7 +47,8 @@ by induction on `j` the records of the paths before lie in `links`, and
 
 `pcs_queries_soundW` is the function at a level of a size of leanPCS, as `pcs_tree` calls it: its
 meaning at the walk the witness reads off the frames (`pcsWalkOf`, which is `pcsWalkWith
-pathWitness …`).
+pathWitness …`), from `pcs_path`'s soundness at the witness's paths (`pathBodySound`) and the
+leaves' (`leafSound`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -65,8 +67,8 @@ callees: the tie it dispatches on, the position its query's record holds, its ro
 call's frame (`leafRow`), and the path `pw` names at its `pcs_path` call's frame. -/
 noncomputable def walkedOn (pw : PathWitness) (rd : Reader) (V : FrameMap) (i w : ℕ)
     (links eqw tabs leaves reached : E) (j : ℕ) (σ : Val) : Walked :=
-  pw (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies) w rd V
-    (V (pcsPathName (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) pcsTies) w)
+  pw (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w)) w rd V
+    (V (pcsPathName (logGT (σ (.n (valf% «pcs_queries» «_loop0» "slot[1]"))) (pcsTies w)) w)
       [σ (.n (valf% «pcs_queries» «_loop0» "leaf")), pathRecPtr links j,
         links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves, reached] [0])
     (kToNat ((memRead rd (σ (.n (valf% «pcs_queries» «_loop0» "query"))) 0).limb 0))
@@ -237,7 +239,7 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
     (hn : n < 2 ^ 32) {τ : Val} (hA : BlockOkC C rd τ (pqLoopA (levelBase i) w))
     (hnl : τ pqNLast = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (τ pqQueries) n (qw * w + cd) cd)
-    (hT : SplitTabs rd (τ pqTabs)) {j : ℕ} (hx : τ pqXi = gen ^ j) (hj : j < ordG)
+    (hT : SplitTabs rd (τ pqTabs)) {j : ℕ} (hx : τ pqXi = gen ^ j) (hj : j < n)
     (hfirst : LoadHolds rd (τ pqLinks) recWins 0) {ws : List Walked} {folds : List E}
     (hlen : ws.length = j) (hws : WalkRecs rd w cd (τ pqLinks) ws folds)
     (hin : ∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) :
@@ -313,12 +315,17 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
     simp only [pqPathNames, List.getElem_map, List.getElem_range]
   rw [hname] at hcall
   simp only [pqPathArgs, List.map_cons, List.map_nil] at hcall
-  have hc27 : c < pcsTies := by
-    rw [show pcsTies = 27 from rfl]
+  have hct : c < pcsTies w := by
+    show c < 3 + qw * w
+    rw [qw_eq]
+    exact hc'
+  have h27 : pcsTies w ≤ 27 := by
+    show 3 + qw * w ≤ 27
+    rw [qw_eq]
     omega
-  have hlog : logGT (τ pqTie) pcsTies = c := by
-    rw [← LeanVM.Guest.Fast.logG_eq_logGT (τ pqTie) (bound := pcsTies) (by decide)]
-    exact LeanVM.Guest.B1.Sig.logG_eq hc27 (by decide) hxc
+  have hlog : logGT (τ pqTie) (pcsTies w) = c := by
+    rw [← LeanVM.Guest.Fast.logG_eq_logGT (τ pqTie) (bound := pcsTies w) (le_trans h27 (by decide))]
+    exact LeanVM.Guest.B1.Sig.logG_eq hct (le_trans h27 (by decide)) hxc
   obtain ⟨fp, hfp, hpp, hbp⟩ := pcsPath_shape hw1 hw4 hc'
   -- it returns `0`
   have htied : τ pqTied = 0 := by
@@ -341,7 +348,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
   have hP' := hP j ws folds q (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf]))
     (τ (.n pqW)) (τ pqFold) (by
       rw [p0, p1, p2, p3, p4, p5]
-      exact ⟨hlen, rfl, hj, rfl, rfl, hfirst, hws, hin, hq2, hT, hnode, l2, hrun, l4, l5⟩)
+      exact ⟨hlen, rfl, lt_trans hj (lt_trans hn (by decide)), rfl, rfl, hfirst, hws, hin, hq2,
+        hT, hnode, l2, hrun, l4, l5⟩)
   rw [p1, p6, p7] at hP'
   -- the walked path off the frames is `pw`'s
   have hw : walkedOn pw rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ =
@@ -350,8 +358,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
           [τ pqLeaf, pathRecPtr (τ pqLinks) j, τ pqLinks * gen ^ (pcsRec * j), τ pqLinks, gen ^ j,
             τ pqTabs, τ pqCap, τ pqFlags] [0]) q
         (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf])) := by
-    show pw (logGT (τ pqTie) pcsTies) w rd V
-      (V (pcsPathName (logGT (τ pqTie) pcsTies) w)
+    show pw (logGT (τ pqTie) (pcsTies w)) w rd V
+      (V (pcsPathName (logGT (τ pqTie) (pcsTies w)) w)
         [τ pqLeaf, pathRecPtr (τ pqLinks) j, τ pqLinks * gen ^ (pcsRec * j), τ pqLinks, gen ^ j,
           τ pqTabs, τ pqCap, τ pqFlags] [0])
       (recPos rd (τ pqQuery)) (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf])) = _
@@ -446,7 +454,7 @@ theorem pcs_queries_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : L
       obtain ⟨r2, r3, r4, r5, r6, r7, r8⟩ := er
       have hit := pqIter_sound hpw hleaf hκ hrd hU hCle hw1 hw4 hcd hcd8 (by omega) hn hAk
         (by rw [← r4]; exact hnl (by omega)) (by rw [← r3]; exact hrecs)
-        (by rw [← r6]; exact hT) e0 (lt_trans hj hNo) (by rw [← r2]; exact hfirst)
+        (by rw [← r6]; exact hT) e0 hj (by rw [← r2]; exact hfirst)
         (ws := (List.range j).map Wj) (folds := (List.range n).map Fj) (by simp)
         (fun k hk ↦ by
           have hk' : k < j := by simpa using hk
@@ -488,8 +496,7 @@ cap's leaves, their flags and the eq table has `pcs_queries`' meaning at the wal
 witness reads off the frames (`pcsWalkOf`). -/
 theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V)
-    (hC : CallRel.Le C (coreProgram.Rel rd)) (hpw : PathBodySound pathWitness)
-    (hleaf : LeafSound) :
+    (hC : CallRel.Le C (coreProgram.Rel rd)) :
     ∀ (σt : Val) (queries tabs r : E), GrindImage rd →
       QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
       SplitTabs rd tabs →
@@ -513,8 +520,8 @@ theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
     omega
   rw [← hdep, Nat.add_comm (levelCapDepth n i)] at hrecs
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
-  have h := pcs_queries_sound hpw hleaf i hw1 (le_trans hw2 (by decide)) (levelCapDepth n i)
-    (levelQueries n i) hcd2' hcd8
+  have h := pcs_queries_sound pathBodySound leafSound i hw1 (le_trans hw2 (by decide))
+    (levelCapDepth n i) (levelQueries n i) hcd2' hcd8
     (lt_of_lt_of_le hQ (Nat.pow_le_pow_right (by decide) (by decide))) hκ L rd hrd C V hU hC fn _
     _ _ _ _ _ _ hfind hpar hbody hrecs hT
   obtain rfl : r = 0 := by simpa using h.1

@@ -85,9 +85,9 @@ theorem pcsPathT_holds {c w : ℕ} {rets : List E}
 
 /-- **`pcs_merge` with its part's dispatch.** The owner is an earlier path, `g^o` the hinted word.
 The walk reads the windows it hashes. From the window walk along `s1`: at bit `0` the path of the
-siblings `s1`; else the part's dispatch calls `shake_part`'s arm `a` of `b` levels on the pointer
-to the node above the walked windows, `g^a` the selector, and from its run along `s2` the path of
-the siblings `s1 ++ s2`. -/
+siblings `s1`; else the part's dispatch calls `shake_part`'s arm `a` of `b` levels, at the window's
+bits below `b`, on the pointer to the node above the walked windows, `g^a` the selector, and from
+its run along `s2` the path of the siblings `s1 ++ s2`. -/
 theorem ppMerge_at (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w ≤ 4)
     (hd : d < qw * w) (hcd8 : cd ≤ 8)
     (hsame : ∀ args rets, C fn_idx% «pcs_same_digest» args rets → MeaningPcsSameDigest args rets)
@@ -103,7 +103,7 @@ theorem ppMerge_at (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w
         (ppB d = 0 → PathAt w cd rd (σ ppRec) (σ ppCap) (σ ppFlags) j ws folds fold
           (pathOf w (3 + d) o q row (s1 ++ []))) ∧
         (ppB d ≠ 0 → ∃ a < 62, σ (.n (ppPartV (ppB d) (ppMergeX d w))) = gen ^ a ∧
-          partLevels a = ppB d ∧
+          partLevels a = ppB d ∧ partBits a = pathWindow q (ppI w d) % 2 ^ ppB d ∧
           C (shakePartNames.getD a 0)
             [σ (if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6))]
             [σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w)))] ∧
@@ -122,7 +122,7 @@ theorem ppMerge_at (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w
   · exact ppMerge_sound hw4 hd hsame hB hpre hT hW1 (by rw [hb0]; rfl) (fun h ↦ absurd hb0 h)
   · obtain ⟨a, ha, hsel, hlv, hbits, hcall, hnode⟩ :=
       ppPart_arm hd hb0 hPart hT.wins hT.upper hT.bit
-    refine ⟨a, ha, hsel, hlv, hcall, by rw [hnode]; exact hW1.2.1, fun s2 hl2 hr2 ↦ ?_⟩
+    refine ⟨a, ha, hsel, hlv, hbits, hcall, by rw [hnode]; exact hW1.2.1, fun s2 hl2 hr2 ↦ ?_⟩
     exact ppMerge_sound hw4 hd hsame hB hpre hT hW1 hl2 (fun _ ↦ by rw [← hbits]; exact hr2)
 
 /-! ## The meaning -/
@@ -160,7 +160,7 @@ theorem pcsPath_meaning (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw
       obtain ⟨h0, h1⟩ := hk s1 hW1
       by_cases hb0 : ppB d = 0
       · exact ⟨_, rfl, rfl, rfl, h0 hb0⟩
-      · obtain ⟨a, ha, -, hlv, hcall, hnode, hfin⟩ := h1 hb0
+      · obtain ⟨a, ha, -, hlv, -, hcall, hnode, hfin⟩ := h1 hb0
         obtain ⟨run, hrun, hm⟩ := hpart a ha _ _ hcall
         obtain ⟨s2, hl2, hr2⟩ := hm _ hnode
         cases hrun
@@ -253,7 +253,7 @@ theorem pcsPath_bodySound (hWS : WalkSibs wsibs) (hPS : PartSibs psibs) :
       · rw [ite_eq_left hb0]
         exact h0 hb0
       · rw [ite_eq_right hb0]
-        obtain ⟨a, ha, hsel, hlv, hcall, hnode, hfin⟩ := h1 hb0
+        obtain ⟨a, ha, hsel, hlv, -, hcall, hnode, hfin⟩ := h1 hb0
         have ea : partArm d w σ = a := by
           rw [partArm, hsel, genLog_gen_pow (by unfold ordG; omega)]
         rw [ea]
