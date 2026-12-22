@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.Memory.Straight
@@ -454,6 +455,28 @@ theorem pqLoopA_flatC' (base w : ℕ) : FlatC (pqLoopA base w) := by
   · obtain rfl := List.mem_singleton.mp h
     exact Or.inr (Or.inr (Or.inr ⟨_, _, _, _, rfl⟩))
   · exact Or.inl (allAtoms_atoms [_, _, _, _, _] x h)
+
+/-- **The iteration's one dispatch is on the tie's number**, in range (`DispOk`). -/
+theorem pqIterVal_dispOk {base : ℕ} (htie : d.tie < 3 + qw * w) (hw4 : w ≤ 4) :
+    ∀ s ∈ pqLoopA base w, DispOk (pqIterVal rd w n links queries eqw tabs cap flags j d) s := by
+  intro s hs
+  unfold pqLoopA at hs
+  simp only [List.mem_append] at hs
+  rcases hs with ((((h | h) | h) | h) | h) | h
+  · obtain ⟨a, rfl⟩ := allAtoms_atoms [_, _, _, _] s h
+    trivial
+  · obtain ⟨a, rfl⟩ := oqSlotT_atoms _ _ _ _ s h
+    trivial
+  · obtain rfl := List.mem_singleton.mp h
+    trivial
+  · obtain ⟨a, rfl⟩ := allAtoms_atoms [_, _, _, _, _, _, _, _, _] s h
+    trivial
+  · obtain rfl := List.mem_singleton.mp h
+    have h6 : qw = 6 := qw_eq
+    exact ⟨d.tie, by rw [length_pqPathNames]; exact htie, by rw [h6] at htie; omega,
+      by rw [pqIterVal_tie, gen_pow_eq_ofK]⟩
+  · obtain ⟨a, rfl⟩ := allAtoms_atoms [_, _, _, _, _] s h
+    trivial
 
 /-- **The iteration's statements hold at its frame**, on a memory holding its loads. -/
 theorem pqLoopA_holds {base κ : ℕ} (hlow : LowDef κ rd) (hn : n ≤ 2 ^ κ)
