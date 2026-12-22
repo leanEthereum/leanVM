@@ -83,13 +83,20 @@ abbrev rowsLen : Nat := (reg c.m0 .rdx).toNat
 abbrev out : BitVec 64 := reg c.m0 .rcx
 /-- The digests' count. -/
 abbrev count : Nat := (reg c.m0 .r8).toNat
+/-- The hasher's tag, the word of its first 4 bytes. -/
+abbrev tag : Nat := ProverAsm.Runtime.wordOf c.m0.dmem c.h 4
+/-- The hasher's `row_bytes`, the word at 8. -/
+abbrev rb : Nat := ProverAsm.Runtime.wordOf c.m0.dmem (c.h + 8#64) 8
+/-- The hasher's `image` (`Staged`), the word at 16. -/
+abbrev img : Nat := ProverAsm.Runtime.wordOf c.m0.dmem (c.h + 16#64) 8
+
 /-- The outer memory: the stack below the frame, and the digests' bytes. -/
 def Out (a : BitVec 64) : Prop :=
   InRange (stackOf c.m0 c.n) (c.n - fsz) a ∨ InRange c.out (32 * c.count) a
 
 /-- What the run may have changed: the stack below the entry's RSP and the digests' bytes. -/
 def Fr (d : MachineData) : Prop :=
-  SameOutside c.m0.dmem d.dmem fun a => InRange (stackOf c.m0 c.n) c.n a ∨ InRange c.out (32 * c.count) a
+  SameOutside c.m0.dmem d.dmem fun a => InRange c.out (32 * c.count) a ∨ InRange (stackOf c.m0 c.n) c.n a
 
 end Call
 

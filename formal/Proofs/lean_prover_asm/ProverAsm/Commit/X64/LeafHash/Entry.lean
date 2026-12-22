@@ -60,6 +60,13 @@ theorem Pre.stack_mapped (hp : Pre c) {p : BitVec 64} (h1 : (rspOf c.m0).toNat -
   rwa [show rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (p.toNat - ((rspOf c.m0).toNat - c.n)) = p from
     BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega), hst']; omega)] at this
 
+/-- The slots' facts. -/
+theorem Pre.slot (hp : Pre c) {l : Label} (hl : l ∈ syms) :
+    NoWrap (gotAddr l) 8 ∧ Mapped c.m0.dmem (gotAddr l) 8 ∧
+      Apart (gotAddr l) 8 (stackOf c.m0 c.n) (c.n + 8) ∧ Apart (gotAddr l) 8 c.out (32 * c.count) := by
+  obtain ⟨-, hnw, hap, har⟩ := hp.got.1 l hl
+  exact ⟨hnw, GotAt.mapped hp.got hl, hap, har _ (List.mem_singleton_self _)⟩
+
 end
 
 /-! ## The entry -/
@@ -109,13 +116,6 @@ theorem entry_regions {g : Nat → BitVec 64} {d : MachineData} {r : Nat} {b : B
     exact .inr (.inr (.inr ⟨rfl, this.1.symm, this.2.symm⟩))
   | r + 4, h => exact absurd h (by simp [Cut.envAt, Cut.env, Cut.regions, entry, Cut2.entry,
       Cut.entry, gotLabs])
-
-/-- The slots' facts. -/
-theorem Pre.slot (hp : Pre c) {l : Label} (hl : l ∈ syms) :
-    NoWrap (gotAddr l) 8 ∧ Mapped c.m0.dmem (gotAddr l) 8 ∧
-      Apart (gotAddr l) 8 (stackOf c.m0 c.n) (c.n + 8) ∧ Apart (gotAddr l) 8 c.out (32 * c.count) := by
-  obtain ⟨-, hnw, hap, har⟩ := hp.got.1 l hl
-  exact ⟨hnw, GotAt.mapped hp.got hl, hap, har _ (List.mem_singleton_self _)⟩
 
 /-- The frame's base and size. -/
 theorem Pre.frame (hp : Pre c) :
