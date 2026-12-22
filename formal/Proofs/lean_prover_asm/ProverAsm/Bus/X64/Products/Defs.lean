@@ -253,12 +253,13 @@ def VMessageEnvAt (R : LaneReps) (d : DataMem) (env : BitVec 64) (values : Array
 def EqFits (eq : SplitEq) (groups : Nat) : Prop :=
   3 ≤ eq.loBits ∧ eq.loBits < 67 ∧ (groups - 1) / 2 ^ (eq.loBits - 3) < eq.hi.size
 
-/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups. -/
+/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups; the
+identity's runs sorted (the code finds a group's run by binary search, `partition_point`). -/
 def VMessagePre [Kraken.Labels] (R : LaneReps) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ VMessageEnvAt R d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
-    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64)
+    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones
 
 /-- **`vertical::message`'s task's contract**: its message at RDI. -/
 def VMessageSpec [Host] (R : LaneReps) (S : Nat) : Prop :=
@@ -486,7 +487,7 @@ def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
 holding an `Option<[F192; 4]>`. -/
 def VMessageJobSpec [Host] (R : LaneReps) (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt values ones eq inputs, y.stride = 128 → y.k = 4 → 24 * values.size < 2 ^ 63 →
-    EqFits eq ((values.size + 63) / 64) →
+    EqFits eq ((values.size + 63) / 64) → Sorted ones →
     SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
       (fun d ↦ VMessageEnvAt R d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ d ↦ d) (fun _ ↦ False)
