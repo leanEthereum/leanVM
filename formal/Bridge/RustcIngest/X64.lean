@@ -24,8 +24,10 @@ public meta def x64 : Arch Instr ConstExpr where
     | .regular _ _ (.jcc _ _) | .regular _ _ (.jmp _) | .regular _ _ (.call _) | .regular _ _ .ret => true
     | _ => false
   comment := "#"
+  -- Call-frame and debug-line directives emit nothing in the code section: the standard library's prebuilt code
+  -- carries `.loc` and `.file`.
   bodyDirective l :=
-    if l.startsWith ".cfi_" then pure none
+    if l.startsWith ".cfi_" || l.startsWith ".loc " || l.startsWith ".file " then pure none
     else match l.splitOn " " with
       | [".p2align", n] => match n.toNat? with
         | some k => pure (some s!".align {2 ^ k}, 0x90")
@@ -45,6 +47,9 @@ public meta def x64 : Arch Instr ConstExpr where
     | ".byte" => some 1 | ".short" | ".value" | ".word" => some 2 | ".long" => some 4 | ".quad" => some 8
     | _ => none
   wordDirective n := match n with | 1 => ".byte" | 2 => ".short" | 4 => ".long" | _ => ".quad"
+  jumpTarget
+    | .regular _ _ (.jcc _ l) | .regular _ _ (.jmp (.rel (.sub (.label l) .after_current_instruction))) => some l
+    | _ => none
 
 elab "ingest_x64 " ns:str path:str : command =>
   Ingest.elaborateModule x64 ns.getString path.getString "rustc/asm/signatures-x86_64.s" #["xmss", "sphincs"] none
@@ -59,12 +64,14 @@ elab "ingest_x64_vm " ns:str path:str : command =>
     (some "rustc_vm/ingest/vm-names.txt") (zeroAlignsFile := some vmZeroAligns)
 
 /-- One function of the `x86v3clmul` prover pin (`rustc_prover/build.sh` writes the assembly, `rustc_prover/ingest/
-wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`: all its modules, or with a fifth string
+wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`, with its jump table written out (`jumpTargets`,
+`Ingest.jumpTargetsSrc`): all its modules, or with a fifth string
 only that module of a split function (`Names`, `Part<p>`, or `<short>`). The fourth string is the prefix of its local
 labels' names (`short`, or the directory and `short` when another directory has a function named `short`). -/
 elab "ingest_x64_prover " dir:str fnSym:str short:str lbl:str part:(ppSpace str)? : command =>
   Ingest.elaborateFnFrom x64 "rustc_prover/shim/asm/prover-x86v3clmul.s" "rustc_prover/ingest/prover-x86_64.aligns"
     "ProverX64V3Clmul" dir.getString fnSym.getString short.getString lbl.getString (part.map (·.getString))
+    (jumps := true)
 
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

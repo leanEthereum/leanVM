@@ -22,7 +22,11 @@ import subprocess
 import sys
 
 LOCAL = re.compile(r"\.L[A-Za-z0-9_$.]+")
-DROP = (".cfi_", ".file", ".loc", ".type", ".size")
+# The directives rustc's side drops: call-frame ones (`.cfi_*`), and by their exact name the debug-line and symbol
+# ones, which emit nothing in the function's section; the ingestion drops the same (`RustcIngest.X64`'s
+# `bodyDirective`).
+DROP_PREFIX = ".cfi_"
+DROP = {".file", ".loc", ".type", ".size"}
 SECTION = re.compile(r'^\t\.section \.text\.(\S+),"ax",@progbits$')
 # A direct jump of Kraken's print: a `j` mnemonic whose operand is a label, not `*` and a register or memory.
 PRINTED_JUMP = re.compile(r"^\t(j[a-z]+) (?!\*)")
@@ -83,7 +87,8 @@ def main() -> None:
             s = l.strip()
             if s.startswith(".Lfunc_end"):
                 break
-            if not s.startswith(DROP):
+            words = s.split(None, 1)
+            if not (s.startswith(DROP_PREFIX) or (words and words[0] in DROP)):
                 body.append(l)
         chunks.append(f'\t.section .text.{sym},"ax",@progbits\n\t.p2align 4\n' + "\n".join(body) + "\n")
     rustc = "".join(chunks)

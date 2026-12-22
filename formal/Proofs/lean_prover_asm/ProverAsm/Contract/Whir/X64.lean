@@ -90,14 +90,17 @@ def FragmentPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (po
 `sc`, RSP `0` mod `16` (the body's alignment, which its aligned moves to the frame need), the
 direction flag clear; the callees' needs (`CalleesPre`, the read-only data `openTables`, which
 covers both functions'); the regions `rs` apart, off the stack, none of the runtime's; the frame's
-slots mapped and apart from them; the scratches none of them and none of the read-only data. -/
+slots mapped and apart from them; the scratches none of them and none of the read-only data; the
+pool's memory and the statics a dispatch reads apart from the stack, the scratches, `rs` and the
+frame (`SharedApart`, which the return's `DispatchRt` needs). -/
 def FragmentPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (frame rs : List (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
     CalleesPre S σ T pool wp tb cell tlsIndex dtpoff openTables (rs ++ frame ++ sc.regions T) m ∧
     Regions σ m S rs ∧ FramePre frame rs m ∧
-    ScratchPre T sc (rs ++ frame ++ Statement.tableRegions (openTables ++ calleeTables))
+    ScratchPre T sc (rs ++ frame ++ Statement.tableRegions (openTables ++ calleeTables)) ∧
+    SharedApart σ S pool wp T cell sc (rs ++ frame) m
 
 /-! ## A script of sends and samples on the transcript -/
 
@@ -157,7 +160,8 @@ def RecArgs.regions (a : RecArgs) : List (BitVec 64 × Nat) :=
 clear, its callees' needs (`CalleesPre`, the read-only data `recTables`); the arguments as
 `RecArgs` says. The `ProverState`'s blocks and `owned` are live; the regions and those blocks are
 apart, off the stack, none of the runtime's; the scratches none of them and none of the read-only
-data. -/
+data; the pool's memory and the statics a dispatch reads apart from the stack, the scratches, the
+regions and the blocks (`SharedApart`). -/
 def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : RecArgs) (m : MachineData) :
     Prop :=
@@ -175,16 +179,16 @@ def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     stackArg m 1 = a.ps.toNat ∧ ProverStateAt m.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧
     Mapped m.dmem (off (rspOf m) 8) 8 ∧ (∀ b ∈ a.owned, b ∈ σ.live) ∧ (∀ b ∈ a.psBufs.blocks, b ∈ σ.live) ∧
     Regions σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) ∧
-    ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ Statement.tableRegions (recTables ++ calleeTables))
+    ScratchPre T sc (a.regions ++ a.owned ++ a.psBufs.blocks ++ Statement.tableRegions (recTables ++ calleeTables)) ∧
+    SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
 any program `P` that accepts along it from the sponge and the trees `cs`. -/
-def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
+def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb dtpoff : BitVec 64)
     (sc : Scratches) (chunkOf : Nat → Nat) (a : RecArgs) (m m' : MachineData) : Prop :=
-  ∃ σ' sponge' proof' openings' bufs', rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
-    (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧ Saved m m' ∧ m'.df = false ∧
-    WordAt m'.dmem (tb + dtpoff) 1 0 ∧
-    (∀ b ∈ σ.live, b ∉ a.owned → b ∉ a.psBufs.blocks → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+  ∃ σ' sponge' proof' openings' bufs',
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
+    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + dtpoff) 1 p ∨
       InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -202,7 +206,7 @@ def RecSpec [Host] (rt : Runtime) (S : Nat)
     (cell tb : BitVec 64) (off : Nat) (tlsIndex dtpoff : BitVec 64) (chunkOf : Nat → Nat → Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! recursiveLabel)
     (RecPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a)
-    (RecPost rt S σ T pool wp tb dtpoff sc (chunkOf T) a)
+    (RecPost rt S σ T pool wp cell tb dtpoff sc (chunkOf T) a)
 
 /-! ## `stack_open::basis::initial_basis`, inlined into `open_batch_mixed_whir_stacked` -/
 
@@ -544,10 +548,12 @@ def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : 
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)]
 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's
-`foldRows`; memory changes only in the result, the runtime's memory and the stack. -/
+`foldRows`; memory changes only in the result, the runtime's memory and the stack; the runtime given
+nothing (`NoGift`). -/
 def FoldRowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
     (m m' : MachineData) : Prop :=
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
+    m'.df = false ∧
     VecEAt m'.dmem (reg m .rdi) ptr (ProverAsm.Model.Whir.Induce.foldRows rows.toArray width r).toList ∧
     UsizeAt m'.dmem (reg m .rdi) cap ∧ (0 < cap → Fresh S σ σ' m m' ptr (24 * cap))
 
