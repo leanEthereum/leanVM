@@ -1,5 +1,5 @@
 /-
-  LeanVM.Parameters.MulNPoly
+  Common.Generator.MulNPoly
 
   Integers as polynomials over `ℕ` evaluated at `256`, and the carry-less product's bits as their
   columns' parities.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Parameters.MulNBits
+public import Common.Generator.MulNBits
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.Inductions
 import Mathlib.Tactic.Ring

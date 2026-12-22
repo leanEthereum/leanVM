@@ -4,7 +4,7 @@ import LeanVM.Ram.Price.Decoder.Key
 public import LeanVM.Guest.DecoderTables.Bounds
 public import LeanVM.Guest.DecodeR.Decode
 public import LeanVM.Ram.Price
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The fast decoder's prices: the pc table and the entry map's key

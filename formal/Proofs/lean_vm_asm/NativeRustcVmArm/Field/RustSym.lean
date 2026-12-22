@@ -5,10 +5,10 @@ public import NativeRustcVmArm.Field.Norm
 /-!
 # `field.rs`'s products as symbolic values
 
-`Field.clmulLow`, `clmul`, `reduce` and `spread` (`NativeRustcVm.Field.Rust`) built as
-symbolic values of their arguments (`clmulLowS`, …, `spreadS`), each evaluating to the
-transcription of the arguments' values (`eval_clmulLowS`, …, `eval_spreadS`), for `Lin.check` to
-compare with rustc's.
+`Field.clmulLow`, `clmul` (`Common.Clmul.Rust`), `reduce` and `spread`
+(`NativeRustcVm.Field.Rust`) built as symbolic values of their arguments (`clmulLowS`, …,
+`spreadS`), each evaluating to the transcription of the arguments' values (`eval_clmulLowS`, …,
+`eval_spreadS`), for `Lin.check` to compare with rustc's.
 -/
 
 namespace NativeRustcVmArm.Field

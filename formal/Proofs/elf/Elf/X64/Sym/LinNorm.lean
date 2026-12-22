@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.LinSound
+public import Elf.X64.Sym.LinSound
 
 /-!
 # Masks and shifts pushed into `or`s, before the xor-linear check (x86-64)
@@ -14,7 +14,7 @@ values with disjoint bits; it keeps the value (`eval_norm`). `checkN` is `Lin.ch
 (`eval_eq_of_checkN`).
 -/
 
-namespace NativeRustcVmX64.Field.Lin
+namespace NativeRustcX64.Sym.Lin
 
 open NativeRustcX64 NativeRustcX64.Sym
 
@@ -106,4 +106,4 @@ theorem eval_eq_of_checkN {fuel : Nat} {a b : Sym} (h : checkN fuel a b = true) 
 
 end
 
-end NativeRustcVmX64.Field.Lin
+end NativeRustcX64.Sym.Lin

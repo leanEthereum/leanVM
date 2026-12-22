@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Word
-public import LeanVM.Parameters.PowN
+public import Common.Generator.PowN
 
 /-!
 # `if`, and powers of `g` on words

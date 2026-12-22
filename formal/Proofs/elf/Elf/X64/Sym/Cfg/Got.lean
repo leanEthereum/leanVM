@@ -46,11 +46,11 @@ variable [Host]
 
 /-- The base of label region `j` of an entry cut is its label's address. -/
 theorem entry_label_base {fsz : Nat} {rest : List (Nat × Nat)} {labs : List (Label × Nat)}
-    {lw : List Write} {ret : Nat} {ro : List Nat} {m0 : MachineData} {k j : Nat}
+    {lw : List Write} {ret : Nat} {ro : List Nat} {bd : List (Sym × Nat)} {m0 : MachineData} {k j : Nat}
     (hj : j < labs.length) :
-    ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).base
+    ((Cut2.entry fsz rest labs lw ret ro bd).envAt k (entryG m0 fsz labs) m0).base
       (1 + rest.length + j) = (Kraken.Labels.label! labs[j].1).toBitVec := by
-  show (((Cut2.entry fsz rest labs lw ret ro).toCut.regions (entryG m0 fsz labs))[
+  show (((Cut2.entry fsz rest labs lw ret ro bd).toCut.regions (entryG m0 fsz labs))[
     1 + rest.length + j]?.map (·.1)).getD 0 = _
   rw [Cut.regions_get]
   simp only [Cut2.entry, Cut.entry]
@@ -81,7 +81,7 @@ theorem entryGot_words {fsz : Nat} {rest : List (Nat × Nat)} {syms : List Label
   have hj' : j < (gotLabs syms).length := by simpa [gotLabs] using hj
   have hb := entry_label_base (fsz := fsz) (rest := rest) (labs := gotLabs syms)
     (lw := gotWords rest.length syms) (ret := ret)
-    (ro := gotRo rest.length syms.length) (m0 := m0) (k := k) hj'
+    (ro := gotRo rest.length syms.length) (bd := []) (m0 := m0) (k := k) hj'
   show m0.dmem.get? (((Cut2.entry fsz rest (gotLabs syms) (gotWords rest.length syms) ret
     (gotRo rest.length syms.length)).envAt k (entryG m0 fsz (gotLabs syms)) m0).base
       (1 + rest.length + j) + BitVec.ofNat 64 (0 + i)) = _

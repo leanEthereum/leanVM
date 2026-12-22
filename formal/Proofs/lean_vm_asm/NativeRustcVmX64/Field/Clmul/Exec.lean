@@ -27,13 +27,13 @@ public theorem right_reverse : (reverseRight.out.reg .rcx).map
     (fun v ↦ Lin.checkRev 64 v (.reg .rsi)) = some true := by decide +kernel
 
 public theorem reversed_product : (multiply.out.reg .rsi).map
-    (fun v ↦ Lin.check 64 v (clmulLowS (.var 0) (.var 1))) = some true := by decide +kernel
+    (fun v ↦ Lin.check 64 v (Lin.clmulLowS (.var 0) (.var 1))) = some true := by decide +kernel
 
 public theorem low_word : (finish.out.reg .rax).map
-    (fun v ↦ Lin.check 64 v (clmulLowS (.reg .rdi) (.reg .rsi))) = some true := by decide +kernel
+    (fun v ↦ Lin.check 64 v (Lin.clmulLowS (.reg .rdi) (.reg .rsi))) = some true := by decide +kernel
 
 public theorem high_word : (finish.out.reg .rdx).map
-    (fun v ↦ Lin.check 64 v (shrS (revS (.var 2)) 1)) = some true := by decide +kernel
+    (fun v ↦ Lin.check 64 v (shrS (Lin.revS (.var 2)) 1)) = some true := by decide +kernel
 
 public theorem exits : reverseLeft.exit = .fall ∧ reverseRight.exit = .fall ∧
     multiply.exit = .fall ∧ finish.exit = .ret (.load 0 56 8) := by decide +kernel

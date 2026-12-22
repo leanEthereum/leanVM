@@ -13,7 +13,7 @@ public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Word
 import LeanVM.Guest.CoreLemmas
 import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # A byte through the window table

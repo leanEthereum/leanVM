@@ -5,7 +5,7 @@ import all Init.Data.Nat.Power2.Basic
 public import LeanVM.Prover.ExecuteOp
 import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.NormNum
 public import Security.LeanVmSoundness
 
