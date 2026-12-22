@@ -51,6 +51,7 @@ defaultTargets = [
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulField",
 ]
 
 [leanOptions]
@@ -253,6 +254,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtim
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.Witness",
   "ProverAsm.Runtime.FirstDispatch", "ProverAsm.Runtime.LibcWitness.+",
   "ProverAsm.Runtime.Sites.FillEqTableSite", "ProverAsm.Runtime.Sites.MleEvalParSite",
+  "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.BlocksSite",
   "ProverX64V3Clmul.Runtime.+"]
@@ -404,6 +406,13 @@ globs = ["ProverAsm.Model.Hints.+"]
 name = "ProverX64V3ClmulCalib"
 roots = []
 globs = ["ProverX64V3Clmul.Calib.+"]
+
+# The `x86v3clmul` prover pin's out-of-line `F64` functions (`gf2_64.rs`: `frobenius`, `F64::inv`) against
+# `ProverAsm.FieldE`'s models, with the symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulField"
+roots = []
+globs = ["ProverX64V3Clmul.Field.+"]
 
 # The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
 # input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.

@@ -16,9 +16,9 @@
 5. writes the module of `FieldLanes64/Sites/`: the program, the mapping as hypotheses, and one `field_e` or
    `field_x4` call.
 
-A site the pass cannot handle gets a reason. The pass does not handle sites that add the product into a value the
-program reads (an accumulator in a register or in memory), that multiply by constants, that interleave with another
-site, that store a general register or store through a pointer, that write an address register, or that run through
+An `E` site that adds the product into a value it reads (an accumulator `c`, its three qwords in registers or memory)
+is stated as `c + a * b`. A site the pass cannot handle gets a reason. The pass does not handle sites that accumulate
+in another form or in `F192x4`, that multiply by constants, that interleave with another site, that store a general register or store through a pointer, that write an address register, or that run through
 control flow. It handles loads from the stack and through pointers (`Mem.loadInt` hypotheses at the initial
 registers' addresses), and aligned stores of vector registers to the stack: `F192x4` spills (`field_x4s`), and `E`
 spills and results stored there (`field_es`). A site that stores owns its slots (`OwnedL`) and its table (`Holds`),
@@ -109,6 +109,7 @@ class Machine:
         self.stores = []         # (offset, width in qwords, lanes)
         self.store_steps = []
         self.loads = {}          # (address key, displacement) -> byte width
+        self.load_widths = {}    # (address key, displacement) -> the byte widths of its loads
         self.load_steps = []     # (address key, displacement, step)
         self.rips = {}           # label -> byte width
         self.step = 0
@@ -161,6 +162,7 @@ class Machine:
         if aligned and key != ("rsp", None, 1):
             raise Unhandled("an aligned load through a pointer")
         self.loads[(key, disp)] = max(8 * n, self.loads.get((key, disp), 0))
+        self.load_widths.setdefault((key, disp), set()).add(8 * n)
         self.load_steps.append((key, disp, self.step))
         return [self.dom.mem(key, disp + 8 * k, k) for k in range(n)]
 
@@ -728,10 +730,32 @@ def analyse_site(site, consts, rng):
             res = simulate(site, f, side, tables, consts, rng, x4)
             if res is not None:
                 return finish(site, f, side, tables, m, res, x4, consts)
-    inputs = {k for k in livein_vars(m, x4) if not (k[0] == "in" and k[1] == "v" and ("v", k[2]) in tables)}
-    if any(not known_input(k, sols[0], x4) for k in inputs):
+    inputs = [k for k in livein_vars(m, x4) if not (k[0] == "in" and k[1] == "v" and ("v", k[2]) in tables)]
+    inputs += [("mem", key, disp + 8 * q) for (key, disp), w in m.loads.items() for q in range(w // 8)
+               if ("mem", key, disp + 8 * q) not in inputs]
+    if all(known_input(k, sols[0], x4) for k in inputs):
+        raise Unhandled("no mapping reproduces the product")
+    # An accumulator `c`: the three qwords that no product reads are `c`'s coefficients, and the site computes
+    # `c + a * b` in `E`.
+    if x4:
         raise Unhandled("the product is added to a value the program reads")
-    raise Unhandled("no mapping reproduces the product")
+    for side in sides:
+        for f in sols:
+            # The qwords of a load are one input: a dead qword of an operand's load is the operand's.
+            rest = [k for k in inputs if not known_input(k, f, x4) and not (
+                k[0] == "mem" and any(("mem", key, d + 8 * q) in f for (key, d), w in m.loads.items()
+                                      if key == k[1] and d <= k[2] < d + w for q in range(w // 8)))]
+            if len(rest) != 3:
+                continue
+            for perm in itertools.permutations(range(3)):
+                fa = dict(f)
+                sa = dict(side)
+                for k, i in zip(rest, perm):
+                    fa[k], sa[k] = 1 << i, 2
+                res = simulate(site, fa, sa, tables, consts, rng, x4, acc=True)
+                if res is not None:
+                    return finish(site, fa, sa, tables, m, res, x4, consts, acc=True)
+    raise Unhandled("the product is added to a value the program reads")
 
 
 def known_input(k, f, x4):
@@ -754,12 +778,13 @@ def livein_vars(m, x4):
     return out
 
 
-def simulate(site, f, side, tables, consts, rng, x4):
-    """Run the program on random coefficients; the result's place if every trial matches, else None."""
+def simulate(site, f, side, tables, consts, rng, x4, acc=False):
+    """Run the program on random coefficients; the result's place if every trial matches, else None. With `acc`,
+    the variables of side 2 are an accumulator's coefficients, which the result adds."""
     lanes = 4 if x4 else 1
     found = None
     for trial in range(4):
-        coef = [[[rng.getrandbits(64) for _ in range(lanes)] for _ in range(3)] for _ in range(2)]
+        coef = [[[rng.getrandbits(64) for _ in range(lanes)] for _ in range(3)] for _ in range(3)]
         junk = {}
 
         def init(atom):
@@ -786,6 +811,8 @@ def simulate(site, f, side, tables, consts, rng, x4):
         mm.run(site.body)
         ref = [ref_mul([coef[0][i][e] for i in range(3)], [coef[1][i][e] for i in range(3)])
                for e in range(lanes)]
+        if acc:
+            ref = [tuple(r ^ coef[2][i][e] for i, r in enumerate(ref[e])) for e in range(lanes)]
         if x4:
             res = x4_result(mm, ref)
         else:
@@ -863,7 +890,7 @@ def x4_result(mm, ref):
 # --- Writing the module -------------------------------------------------------------------------------------------
 
 def coef_str(mask, side, paren=False):
-    name = "ab"[side]
+    name = "abc"[side]
     parts = [f"{name}.c{i}" for i in range(3) if mask >> i & 1]
     if not parts:
         return "0#64"
@@ -882,7 +909,7 @@ def reg_name(kind, n, width=None):
     return f"%{'xmm' if width == 2 else 'ymm'}{n}" if kind == "v" else f"%{n}"
 
 
-def finish(site, f, side, tables, m, res, x4, consts):
+def finish(site, f, side, tables, m, res, x4, consts, acc=False):
     """The data of the module: the inputs by side, the tables, the result's place."""
     order = livein_vars(m, x4)
     tab_regs = sorted(t[1] for t in tables if t[0] == "v")
@@ -895,7 +922,7 @@ def finish(site, f, side, tables, m, res, x4, consts):
             raise Unhandled("a site that stores and loads two tables")
         return dict(x4=True, items=items, dead=dead_loads(m, f, x4), tab_regs=tab_regs, rips=rips, res=res, m=m,
                     consts=consts)
-    avec, agpr, bvec, bgpr = [], [], [], []
+    vecs, gprs = [[], [], []], [[], [], []]
     seen_regs = set()
     for k in order:
         if k[0] == "in" and k[1] == "v":
@@ -919,13 +946,13 @@ def finish(site, f, side, tables, m, res, x4, consts):
                 masks[0] = masks[1]
             if masks[1] is None:
                 masks[1] = masks[0]
-            (avec if sd == 0 else bvec).append((k[2], masks[0], masks[1], sd))
+            vecs[sd].append((k[2], masks[0], masks[1], sd))
         elif k[0] == "in" and k[1] == "g":
             if k not in f:
                 continue
-            (agpr if side[k] == 0 else bgpr).append((k[2], f[k], side[k]))
-    agpr.sort(key=lambda t: t[1])
-    bgpr.sort(key=lambda t: t[1])
+            gprs[side[k]].append((k[2], f[k], side[k]))
+    for g in gprs:
+        g.sort(key=lambda t: t[1])
     mems = []
     for (key, disp), w in m.loads.items():
         qs = [("mem", key, disp + 8 * k) for k in range(w // 8)]
@@ -933,12 +960,13 @@ def finish(site, f, side, tables, m, res, x4, consts):
         if sd is None:
             continue
         masks = [f.get(q) for q in qs]
-        masks = [mk if mk is not None else next(x for x in masks if x is not None) for mk in masks]
-        mems.append((key, disp, w, masks, sd))
+        # A narrower load at the same address reads the first qwords.
+        for w2 in sorted(m.load_widths[(key, disp)]):
+            mems.append((key, disp, w2, masks[:w2 // 8], sd))
     hal = bool(m.stores) or any(key == ("rsp", None, 1) and w >= 16 for (key, _), w in m.loads.items())
     if m.stores and len(rips) > 1:
         raise Unhandled("a site that stores and loads two tables")
-    return dict(x4=False, avec=avec, agpr=agpr, bvec=bvec, bgpr=bgpr, mems=mems,
+    return dict(x4=False, vecs=vecs, gprs=gprs, mems=mems, acc=acc,
                 dead=dead_loads(m, f, x4), hal=hal, tab_regs=tab_regs, rips=rips, res=res, m=m, consts=consts)
 
 
@@ -1022,17 +1050,21 @@ def render(site, data, ns_prefix):
             hy.append(f"(h{i} : {text})")
             hn.append(f"h{i}")
             i += 1
-        for r, m0, m1, sd in data["avec"]:
-            add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {coef_str(m0, sd, True)} {coef_str(m1, sd, True)}")
-        for g, mask, sd in data["agpr"]:
-            add(f"s.regs.get (⸨reg| %{g} ⸩) = {coef_str(mask, sd)}")
-        for r, m0, m1, sd in data["bvec"]:
-            add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {coef_str(m0, sd, True)} {coef_str(m1, sd, True)}")
-        for g, mask, sd in data["bgpr"]:
-            add(f"s.regs.get (⸨reg| %{g} ⸩) = {coef_str(mask, sd)}")
+        for vs_, gs_ in zip(data["vecs"], data["gprs"]):
+            for r, m0, m1, sd in vs_:
+                add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = pair {coef_str(m0, sd, True)} {coef_str(m1, sd, True)}")
+            for g, mask, sd in gs_:
+                add(f"s.regs.get (⸨reg| %{g} ⸩) = {coef_str(mask, sd)}")
+        free = []    # a qword of an operand's load that no product reads: a free value
         for key, disp, w, masks, sd in sorted(data["mems"], key=lambda t: t[4]):
-            val = (coef_str(masks[0], sd, True) if w == 8 else
-                   f"(pair {coef_str(masks[0], sd, True)} {coef_str(masks[1], sd, True)})")
+            qs = []
+            for mk in masks:
+                if mk is None:
+                    qs.append(f"e{len(free)}")
+                    free.append(qs[-1])
+                else:
+                    qs.append(coef_str(mk, sd, True))
+            val = qs[0] if w == 8 else f"(pair {qs[0]} {qs[1]})"
             add(f"Mem.loadInt s.dmem ({addr_str(key, disp)}) {w} = some {val}.toInt")
         for r in data["tab_regs"]:
             add(f"s.zmms.get (⸨reg| %xmm{r} ⸩) = FieldE.gSpill")
@@ -1051,7 +1083,7 @@ def render(site, data, ns_prefix):
             hn.append(f"ht{suf}")
         hy.append(f"(htal{suf} : isAligned {w} (Kraken.label! \"{label}\").toBitVec = true)")
         hn.append(f"htal{suf}")
-    params = ""
+    params = "" if x4 or not free else "    (" + " ".join(free) + " : BitVec 64)\n"
     for i, (key, disp, bits) in enumerate(data["dead"]):
         params += f"    (d{i} : BitVec {bits})\n"
         hy.append(f"(hd{i} : Mem.loadInt s.dmem ({addr_str(key, disp)}) {bits // 8} = some d{i}.toInt)")
@@ -1060,7 +1092,8 @@ def render(site, data, ns_prefix):
     thm.append((f"set_option maxHeartbeats {HEARTBEATS} in\n" if n > LONG else "") + f"theorem {tname} [Kraken.Labels] (n : Fin {n} → Nat) (s : MachineData) (pc : Int64)\n"
        f"    (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) "
        + ("(a b : Fin 3 → BitVec 256)\n    (R : Mem 64 → Prop) (hal : s.regs.rsp.toBitVec.toNat % 32 = 0)\n"
-          if x4 else "(a b : F192)\n" + ("    (R : Mem 64 → Prop)\n" if data["m"].stores else "")
+          if x4 else f"(a b{' c' if data['acc'] else ''} : F192)\n"
+          + ("    (R : Mem 64 → Prop)\n" if data["m"].stores else "")
           + ("    (hal : s.regs.rsp.toBitVec.toNat % 16 = 0)\n" if data["hal"] else "")) + params)
     for h in hy:
         thm.append(f"    {h}\n")
@@ -1115,7 +1148,7 @@ def render(site, data, ns_prefix):
            f"      (∀ r : Reg64, {gl} → regs.get64 r = s.regs.get64 r) →\n"
            f"      {mm_line} →\n"
            f"      F192.toE ⟨{lo}.lane 64 0, {lo}.lane 64 1,\n"
-           f"        regs.get (⸨reg| %{gp} ⸩)⟩ = a.toE * b.toE →\n"
+           f"        regs.get (⸨reg| %{gp} ⸩)⟩ = {'c.toE + ' if data['acc'] else ''}a.toE * b.toE →\n"
            "      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)\n"
            "        { s with regs, zmms := z, status := st"
            + (f", dmem := ({dm}) }}).All post) :\n" if stores else " }).All post) :\n"))

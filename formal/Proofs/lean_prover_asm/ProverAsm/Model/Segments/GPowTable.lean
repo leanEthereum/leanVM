@@ -34,6 +34,8 @@ class LawfulSharedGPowTable (T : Type) [GPowTable T] [LawfulGPowTable T] [Shared
     SharedGPowTable.covers (GPowTable.growTo t k) k = true
   covers_mono {t : T} {k k' : Nat} : SharedGPowTable.covers t k = true → k' ≤ k →
     SharedGPowTable.covers t k' = true
+  covers_lt {t : T} {k : Nat} : LawfulGPowTable.Inv t → SharedGPowTable.covers t k = true →
+    k < Execute.maxIndex
   lookup_sound {t : T} {x : K} {k : Nat} : LawfulGPowTable.Inv t →
     SharedGPowTable.lookup t x = some k → g ^ k = x ∧ k < Execute.maxIndex
   find_iff {t : T} {x : K} {bound k : Nat} : LawfulGPowTable.Inv t → bound ≤ Execute.maxIndex →
@@ -53,6 +55,12 @@ instance : LawfulSharedGPowTable GPow where
     change t.covers k = true at hk
     rw [GPow.covers_iff] at hk ⊢
     exact lt_of_le_of_lt (Nat.div_le_div_right hle) hk
+  covers_lt {t k} ht hk := by
+    change t.covers k = true at hk
+    rw [GPow.covers_iff] at hk
+    have := ht.strides_le
+    change k < 2 ^ 30
+    omega
   lookup_sound ht h := ht.lookup h
   find_iff ht hb := ht.findBelow _ hb _
 

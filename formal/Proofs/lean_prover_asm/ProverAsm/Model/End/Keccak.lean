@@ -148,14 +148,15 @@ theorem modelProve_eq_specProve_models (C₀ : Callees (ModelTypes Program Trace
     {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G]
+    {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
+    [Segments.LawfulSharedGPowTable G]
     {prog : LeanIsaProgram} {input : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice}
     {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx) {names : Array String}
     {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
     (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {hints : List (String × List (List E))} (hw : (hints.map (·.1)).Nodup) {program : Program}
-    (hex : ExecutesAs C₀ program hints (input.word0, input.word1)
-      (Execute.executeOnce G plan hints (input.word0, input.word1)))
+    {segThreads : Nat}
+    (hex : SegExecutesAs C₀ G plan segThreads program hints (input.word0, input.word1))
     {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog input adv = .ok t)
     {W : LeanVM.Prover.Witness} {ρ : Nat} (hW : witness? prog input t = some W)
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {exec : Orch.Execution (ModelTypes Program Trace Block)}

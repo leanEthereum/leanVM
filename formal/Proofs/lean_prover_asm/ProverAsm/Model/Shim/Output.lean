@@ -24,7 +24,7 @@ end statement's `faultStatus` (`specCode_eq_faultStatus`), so the executor's fau
 `proveWrites_outcome`: where `cpu::prove`'s result meets `ProveSpec`, the statement's account of
 it, the shim's writes are one of `ProveOutcome`'s (`ProverAsm.Statement`), given that the memory
 holds them (`OutputWritten`, `BytesAt`). `ProveSpec`'s execution clauses are the conclusions of
-`ProverAsm.Model.ExecOrch.prove_outcome`; its clauses on the proof's bytes (`ok`, `outOfRange`,
+`ProverAsm.Model.ExecOrch.prove_outcome_seg`; its clauses on the proof's bytes (`ok`, `outOfRange`,
 `grind`) are the transcript's: that the bytes are `Input.proof`'s, which the orchestration's
 `specProve_eq_runScript` gives through its stages' contracts.
 
@@ -120,7 +120,7 @@ def proveWrites (pcOf : T.ExecError → Nat) (faultOf : T.ExecError → Execute.
 
 /-- **What the statement says of `cpu::prove`'s result `r` on the input `x`**: an invalid rate
 exactly at a rate outside `1..=4`; unconstrained reads or a fault only where `Exec.execute` fails,
-the fault at its `pc` with its code or past an unwritten read (`ExecOrch.prove_outcome`'s
+the fault at its `pc` with its code or past an unwritten read (`ExecOrch.prove_outcome_seg`'s
 conclusions); a proof only of `Input.proof`'s bytes, and `WitnessOutOfRange` or `GrindFailed` only
 where `Exec.execute` gives an execution of which the statement's prover makes no proof (the
 transcript's). -/
