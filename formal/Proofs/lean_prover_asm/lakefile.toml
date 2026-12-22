@@ -30,6 +30,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrWitness",
   "ProverAsmModelTrace",
   "ProverAsmModelKeccakGkrClmul",
+  "ProverAsmModelKeccakGkrCallees",
 ]
 
 [leanOptions]
@@ -323,3 +324,10 @@ globs = ["ProverAsm.Model.Trace.+"]
 name = "ProverAsmModelKeccakGkrClmul"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
+
+# The Keccak GKR layer prover's kernels (`products`, `skip_sums`' loop, `RowMaps::rows`,
+# `quad_sums`) on the arguments `prove_layer` builds, equal to the layer model's callees.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrCallees"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Callees.+"]
