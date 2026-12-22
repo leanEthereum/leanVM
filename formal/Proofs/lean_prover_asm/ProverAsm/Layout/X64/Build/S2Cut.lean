@@ -65,7 +65,7 @@ def wFr : List Write :=
 def dirtyD : List (Nat × Nat × Nat) := dirtyB ++ [(4, 0, 1), (12, 0, 640)]
 
 /-- **`split_stack`'s start** (`.LBB325_51`, 339): RBP `2^61 - 1`, R13 and R15 `g_powers`' buffer, R14 the
-execution. -/
+execution; `q`'s `malloc` returns to 534. -/
 def c339 : Cut2 where
   i := 339
   rs := rsD
@@ -77,6 +77,7 @@ def c339 : Cut2 where
   born := [12]
   labels := labs1
   ro := roD
+  ret := 534
 
 end
 
