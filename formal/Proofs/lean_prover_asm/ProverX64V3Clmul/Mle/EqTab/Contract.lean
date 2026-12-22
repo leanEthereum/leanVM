@@ -23,10 +23,9 @@ memory, its GOT and the dispatch's shared bytes (`FillTab.Area`); the dispatch's
 `EqTabPost rt S σ X lines D r`: the callee-saved registers and mapped memory kept, the direction
 flag clear; `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Mle.eqWeight r x`);
 the run's effect a `Frame` that writes the stack, `out` and `D`, and hands the runtime only the
-workers' scratches' lines (which a pass may regrow); `buf`'s block live, its bytes the runtime's or
-unmapped at the entry; the live blocks of positive size kept but the old lines; the dispatch's
-shared memory again, its new lines from the runtime's memory, unmapped memory or `D` and none of
-`buf`, the workers' array unchanged.
+workers' scratches' lines (which a pass may regrow); `buf`'s
+block live, its bytes the runtime's, unmapped or `D`'s at the entry; the dispatch's shared memory
+again.
 -/
 
 namespace ProverX64V3Clmul.Mle.EqTab
@@ -86,8 +85,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
         σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
-      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-        ¬ InRange buf (24 * N) p) ∧
+      (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
       (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
