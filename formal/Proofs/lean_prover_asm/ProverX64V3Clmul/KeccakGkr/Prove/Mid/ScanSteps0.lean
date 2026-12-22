@@ -620,6 +620,74 @@ theorem push0_616 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
         rw [h71, Nat.sub_zero, ← slotsUpto_last hP.lt (by omega), slotsUpto_succ_true hP.w,
           List.length_append, List.length_singleton]⟩
 
+/-- Where a push of table `0` leads (`Exit0`, or the next slot in phase `b`). -/
+abbrev PushExit0 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
+  Exit0 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1
+
+/-- The tests of a push's leaves: the next slot, table `1` empty. -/
+theorem push0_tests {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st) :
+    (∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))
+      (.bin .shr .W64 (.var 62) (.lit 6))).eval ((push0 i).envAt k g st.data) = b →
+      b = decide (sOf g + 1 < nSlots c 0)) ∧
+    (∀ {b : Bool}, (SBool.cmp .eq .W64 (.bin .shr .W64 (.var 55) (.lit 6))
+      (.lit 0)).eval ((push0 i).envAt k g st.data) = b → b = decide (nSlots c 1 = 0)) :=
+  ⟨fun h ↦ by rw [← h]; exact ultLast_eval (t := 0) hA.p.sk (by decide) hA.p.lt rfl,
+    fun h ↦ by rw [← h]; exact empty_eval (t := 1) hA.p.sk (by decide) rfl⟩
+
+theorem last_of_not {g : Nat → BitVec 64} {d : MachineData} (hP : PPush c 0 g d) {b : Bool}
+    (h : b = decide (sOf g + 1 < nSlots c 0)) (hb : b = false) : sOf g + 1 = nSlots c 0 := by
+  subst hb
+  have := hP.lt
+  simp only [Bool.false_eq, decide_eq_false_iff_not] at h
+  omega
+
+/-- **From a push of table `0`'s slot without growth** (`c337`). -/
+theorem c337_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g st) :
+    Eventually (step1 Host.exe) (PushExit0 c k g) st := by
+  have hP := hA.p
+  obtain ⟨w0, w2, w3⟩ := w337_ok
+  obtain ⟨f0, f2, f3⟩ := w337_push
+  obtain ⟨r13_0, r14_0, rdx2, r13_2, r12_3, rcx3, r13_3⟩ := w337_regs
+  obtain ⟨hlast, hemp⟩ := push0_tests hA
+  refine At2.walk hp hA w337s ⟨trivial, trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · obtain ⟨g', h⟩ := push0_616 he hA hm hpc w0 f0 r13_0 r14_0 e337_616 e337_616_cov
+      (last_of_not hP (hlast (not_eval_true hc.2.2.1)) rfl)
+      (slotsM_nil0 (of_decide_eq_true (hemp hc.2.1).symm))
+    exact .done _ (.inl (.inr ⟨g', .inr (.inl h)⟩))
+  · exact (push0_no702 hP rfl (not_eval_false hc.1)).elim
+  · obtain ⟨g', h⟩ := push0_457 he hA hm hpc w2 f2 rdx2 r13_2 e337_457 e337_457_cov
+      (last_of_not hP (hlast (not_eval_true hc.2.1)) rfl) (of_decide_eq_false (hemp hc.1).symm)
+    exact .done _ (.inl (.inr ⟨g', .inl h⟩))
+  · exact .done _ (.inr (push0_347 he hA hm hpc w3 f3 r12_3 rcx3 r13_3 e337_347 e337_347_cov
+      (of_decide_eq_true (hlast (not_eval_false hc.1)).symm)))
+
+/-- **From a push of table `0`'s slot after growth** (`c414`). -/
+theorem c414_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g st) :
+    Eventually (step1 Host.exe) (PushExit0 c k g) st := by
+  have hP := hA.p
+  obtain ⟨w0, w1, w3⟩ := w414_ok
+  obtain ⟨f0, f1, f3⟩ := w414_push
+  obtain ⟨r12_0, rcx0, r13_0, r13_1, r14_1, rdx3, r13_3⟩ := w414_regs
+  obtain ⟨hlast, hemp⟩ := push0_tests hA
+  refine At2.walk hp hA w414s ⟨trivial, trivial, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact .done _ (.inr (push0_347 he hA hm hpc w0 f0 r12_0 rcx0 r13_0 e414_347 e414_347_cov
+      (of_decide_eq_true (hlast hc.1).symm)))
+  · obtain ⟨g', h⟩ := push0_616 he hA hm hpc w1 f1 r13_1 r14_1 e414_616 e414_616_cov
+      (last_of_not hP (hlast hc.2.2.1) rfl)
+      (slotsM_nil0 (of_decide_eq_true (hemp hc.2.1).symm))
+    exact .done _ (.inl (.inr ⟨g', .inr (.inl h)⟩))
+  · exact (push0_no702 hP rfl (not_eval_false hc.1)).elim
+  · obtain ⟨g', h⟩ := push0_457 he hA hm hpc w3 f3 rdx3 r13_3 e414_457 e414_457_cov
+      (last_of_not hP (hlast hc.2.1) rfl) (of_decide_eq_false (hemp hc.1).symm)
+    exact .done _ (.inl (.inr ⟨g', .inl h⟩))
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
