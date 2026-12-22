@@ -28,12 +28,14 @@ For a statement `s` held by a witness `w` under the IV `iv`:
   raw leanPCS statements open;
 * the coverage table's word at each slot is `g` to the global index of the claim that takes it
   (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
-  the raw leanPCS statements, then child by child;
+  the raw leanPCS statements, then child by child; `hCover_x`, `hCover_s`, `hCover_p` read it at a slot of
+  each region (`rX`, `rY`, `rP` slots);
 * the tables hold the declared claims then the duplicates, a claim its five cells
   (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), a leanPCS statement its three (`pcsStatementCells`), `da_digests` the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
-* a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`).
+* a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`, `pcsList_cells`); a leanPCS
+  statement's three cells have zero top limbs and a zero padding lane (`pCells_top`, `pCells_pad`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -65,6 +67,20 @@ def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × Lis
 /-- **The claims of the first `j` raw leanPCS statements together**: the exponent of cell `j` of the chain
 `pcs_opened`. -/
 def hOpened (j : ℕ) : ℕ := (((hRawP s w).take j).map (·.2.length)).sum
+
+/-- The claims of no raw leanPCS statement. -/
+theorem hOpened_zero : hOpened s w 0 = 0 := by
+  rw [hOpened, List.take_zero, List.map_nil, List.sum_nil]
+
+/-- **The chain's step**: raw leanPCS statement `j` adds its claims' count. -/
+theorem hOpened_succ {j : ℕ} (hj : j < (hRawP s w).length) :
+    hOpened s w (j + 1) = hOpened s w j + ((hRawP s w)[j]).2.length := by
+  rw [hOpened, hOpened, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some,
+    List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+
+/-- The claims of all the raw leanPCS statements: the openings' count. -/
+theorem hOpened_all : hOpened s w (hRawP s w).length = (w.pcsStatements.map (·.2.length)).sum := by
+  rw [hOpened, hRawP, List.take_length]
 
 /-- Child `c`'s claims' counts. -/
 def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
@@ -121,6 +137,41 @@ def hCover : List E :=
       gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t)) ++
     ((List.range (s.claims.pcs ++ (pPlan s w).duplicates).length).map fun t =>
       gen ^ hMarkP s w ((slotsOf (pPlan s w)).idxOf t))
+
+/-- The three regions' sizes. -/
+abbrev rX : ℕ := s.claims.xmss.length + (xPlan s w).duplicates.length
+abbrev rY : ℕ := s.claims.sphincs.length + (sPlan s w).duplicates.length
+abbrev rP : ℕ := s.claims.pcs.length + (pPlan s w).duplicates.length
+
+theorem hCover_length : (hCover s w).length = rX s w + rY s w + rP s w := by
+  rw [hCover]
+  simp only [List.length_append, List.length_map, List.length_range, rX, rY, rP]
+
+/-- **The coverage word at slot `t` of the leanXMSS region.** -/
+theorem hCover_x {t : ℕ} (ht : t < rX s w) :
+    (hCover s w)[t]? = some (gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)) := by
+  rw [hCover, List.append_assoc, List.getElem?_append_left (by simpa using ht), List.getElem?_map,
+    List.getElem?_range (by simpa using ht)]
+  rfl
+
+/-- **The coverage word at slot `t` of the leanSPHINCS region**, after the leanXMSS one. -/
+theorem hCover_s {t : ℕ} (ht : t < rY s w) :
+    (hCover s w)[rX s w + t]? = some (gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t)) := by
+  rw [hCover, List.append_assoc, List.getElem?_append_right (by
+    simp only [List.length_map, List.length_range, List.length_append, rX]; omega)]
+  simp only [List.length_map, List.length_range, List.length_append, rX, Nat.add_sub_cancel_left]
+  rw [List.getElem?_append_left (by simpa using ht), List.getElem?_map,
+    List.getElem?_range (by simpa using ht)]
+  rfl
+
+/-- **The coverage word at slot `t` of the leanPCS region**, after the two others. -/
+theorem hCover_p {t : ℕ} (ht : t < rP s w) :
+    (hCover s w)[rX s w + rY s w + t]? = some (gen ^ hMarkP s w ((slotsOf (pPlan s w)).idxOf t)) := by
+  rw [hCover, List.getElem?_append_right (by
+    simp only [List.length_map, List.length_range, List.length_append, rX, rY]; omega)]
+  simp only [List.length_map, List.length_range, List.length_append, rX, rY, Nat.add_sub_cancel_left]
+  rw [List.getElem?_map, List.getElem?_range (by simpa using ht)]
+  rfl
 
 /-! ## The oracle and the buffers -/
 
@@ -201,12 +252,18 @@ theorem claimCells_top {α : Type} {f : α → Claim} (hf : ∀ c, Canonical (f 
   rw [Vector.getElem_toList]
   exact hf c ⟨i, by simpa using hi⟩
 
+/-- **A list's digest is its cells'**, where an entry's bytes are its cells'. -/
+theorem list_cells {α : Type} {bytes : α → List UInt8} {cells : α → List E}
+    (hf : ∀ c, cellsBytes (cells c) = bytes c) (l : List α) :
+    claimListDigest bytes l = keccak256 (cellsBytes (l.flatMap cells)) := by
+  rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
+  exact congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ (hf c).symm)
+
 /-- **A claim list's digest is its cells'**, where a claim's bytes are its cells' under `f`. -/
 theorem claimList_cells {α : Type} {bytes : α → List UInt8} {f : α → Claim}
     (hf : ∀ c, cellBytes (f c) = bytes c) (l : List α) :
-    claimListDigest bytes l = keccak256 (cellsBytes (l.flatMap fun c ↦ (f c).toList)) := by
-  rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
-  exact congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ (hf c).symm)
+    claimListDigest bytes l = keccak256 (cellsBytes (l.flatMap fun c ↦ (f c).toList)) :=
+  list_cells (cells := fun c ↦ (f c).toList) hf l
 
 /-- **The leanXMSS list's digest is its cells'.** -/
 theorem xmssList_cells (l : List LeanXmssClaim) :
@@ -218,6 +275,34 @@ theorem sphincsList_cells (l : List LeanSphincsClaim) :
     claimListDigest LeanSphincsClaim.bytes l =
       keccak256 (cellsBytes (l.flatMap (·.toClaim.toList))) :=
   claimList_cells LeanSphincsClaim.cellBytes_toClaim l
+
+/-! ## A leanPCS statement's cells -/
+
+/-- **A leanPCS statement's three cells hold its `48` bytes.** -/
+theorem pCells_bytes (c : LeanPcs.Statement) : cellsBytes (pCells c) = pcsStatementBytes c :=
+  cellsBytes_cellsOfBytes48 (length_pcsStatementBytes c)
+
+/-- A leanPCS statement's cells are three. -/
+theorem pCells_length (c : LeanPcs.Statement) : (pCells c).length = Digest.pcsCells := by
+  simp [pCells, LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
+    length_pcsStatementBytes]
+
+/-- **The leanPCS list's digest is its cells'.** -/
+theorem pcsList_cells (l : List LeanPcs.Statement) :
+    claimListDigest pcsStatementBytes l =
+      keccak256 (cellsBytes (l.flatMap LeanVM.Guest.Prover.pcsStatementCells)) :=
+  list_cells pCells_bytes l
+
+/-- **A leanPCS statement's cells have zero limbs `2`.** -/
+theorem pCells_top (l : List LeanPcs.Statement) :
+    ∀ x ∈ l.flatMap LeanVM.Guest.Prover.pcsStatementCells, x.limb 2 = 0 := fun x hx ↦ by
+  obtain ⟨c, -, hx⟩ := List.mem_flatMap.mp hx
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
+  simp [LeanVM.Guest.Prover.cellOfBytes, limb_ofLimbs]
+
+/-- **The padding lane of a leanPCS statement's cells is zero**: the second lane of its last cell. -/
+theorem pCells_pad (c : LeanPcs.Statement) : ((pCells c).getD 2 0).limb 1 = 0 :=
+  pcsStatementCells_pad c
 
 end
 end LeanVM.Guest.B1.Main
