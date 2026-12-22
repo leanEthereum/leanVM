@@ -79,12 +79,16 @@ def RoundF (m0 : MachineData) (r : Nat) (par : Bool) (g : Nat → BitVec 64) : P
 /-- The batch's lane count: `min(stop - first, 4)`. -/
 def nT (m0 : MachineData) (g : Nat → BitVec 64) : Nat := (min (stopOf m0 - firstOf g) 4).toNat
 
-/-- At the test's lane `t`: lanes left, the count, the tested lanes lane 3 of `keccakF1600` of the
-states, the lanes before `t` failed. -/
+/-- The tested lane of state `l` of the batch from `f`: lane 3 of its `keccakF1600`. -/
+def tested (m0 : MachineData) (f : UInt64) (l : Nat) : UInt64 :=
+  Keccak.lane (keccakF1600 (inS (tplOf m0) (posOf m0) f l)) 3
+
+/-- At the test's lane `t`: lanes left, the count, the tested lanes, the lanes before `t`
+failed. -/
 def TestF (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64) : Prop :=
   t < nT m0 g ∧ g rdiG = BitVec.ofNat 64 (8 * (nT m0 g - t)) ∧
-    (∀ l < 4, g (testG l) = (Keccak.lane (keccakF1600 (stOf m0 g l)) 3).toBitVec) ∧
-    ∀ l < t, (UInt64.ofBitVec (g (testG l)) &&& maskOf m0) ≠ 0
+    (∀ l < 4, g (testG l) = (tested m0 (firstOf g) l).toBitVec) ∧
+    ∀ l < t, tested m0 (firstOf g) l &&& maskOf m0 ≠ 0
 
 /-- The batch's cuts: its head (0), the rounds' heads and mids (1 to 22), their end (23), the test
 (24 to 27). -/
@@ -145,6 +149,57 @@ theorem nonceBatch_lane (hpos : posOf m0 < 25) (f : UInt64) {l : Nat} (hl : l < 
     (nonceBatch (splatAll (w := 4) (tplOf m0)) (posOf m0) 3 f)[l]'(by simp [nonceBatch]; exact hl) =
       Keccak.lane (keccakF1600 (inS (tplOf m0) (posOf m0) f l)) 3 :=
   nonceBatch_getElem (tplOf m0) hpos 3 f l _
+
+
+theorem toNat_min4 (u : UInt64) : (min u 4).toNat = min u.toNat 4 := by
+  by_cases h : u ≤ 4
+  · rw [show min u 4 = u from ite_eq_left h]
+    have := UInt64.le_iff_toNat_le.mp h
+    simp only [UInt64.reduceToNat] at this
+    omega
+  · rw [show min u 4 = 4 from ite_eq_right h]
+    have := UInt64.le_iff_toNat_le.not.mp h
+    simp only [UInt64.reduceToNat] at this ⊢
+    omega
+
+/-- **A lane passes**: the first of the batch's to pass is the answer. -/
+theorem res_found (hpos : posOf m0 < 25) {f : UInt64} (hf : f < stopOf m0) {t : Nat}
+    (ht : t < (min (stopOf m0 - f) 4).toNat) (hfail : ∀ l < t, tested m0 f l &&& maskOf m0 ≠ 0)
+    (hpass : tested m0 f t &&& maskOf m0 = 0) : res m0 f = some (f + t.toUInt64) := by
+  have h4 : (min (stopOf m0 - f) 4).toNat ≤ 4 := by rw [toNat_min4]; omega
+  rw [res_batch hf]
+  have hlen : ((nonceBatch (splatAll (w := 4) (tplOf m0)) (posOf m0) 3 f).take
+      (min (stopOf m0 - f) (4 : Nat).toUInt64).toNat).length = (min (stopOf m0 - f) 4).toNat := by
+    simp [nonceBatch]; omega
+  have hget : ∀ l (h : l < (min (stopOf m0 - f) 4).toNat),
+      ((nonceBatch (splatAll (w := 4) (tplOf m0)) (posOf m0) 3 f).take
+        (min (stopOf m0 - f) (4 : Nat).toUInt64).toNat)[l]'(by rw [hlen]; exact h) = tested m0 f l := by
+    intro l h
+    rw [List.getElem_take]
+    exact nonceBatch_lane hpos f (by omega)
+  have : ((nonceBatch (splatAll (w := 4) (tplOf m0)) (posOf m0) 3 f).take
+      (min (stopOf m0 - f) (4 : Nat).toUInt64).toNat).findIdx? (fun x ↦ x &&& maskOf m0 == 0) = some t := by
+    rw [List.findIdx?_eq_some_iff_getElem]
+    refine ⟨by rw [hlen]; exact ht, by rw [hget t ht, hpass]; rfl, fun l hl => ?_⟩
+    rw [hget l (by omega)]
+    simpa using hfail l hl
+  rw [this]
+
+/-- **No lane of the last passes**: the next batch's answer. -/
+theorem res_next (hpos : posOf m0 < 25) {f : UInt64} (hf : f < stopOf m0) {t : Nat}
+    (hn : (min (stopOf m0 - f) 4).toNat = t + 1) (hfail : ∀ l ≤ t, tested m0 f l &&& maskOf m0 ≠ 0) :
+    res m0 f = res m0 (saturatingAdd f 4) := by
+  rw [res_batch hf]
+  have : ((nonceBatch (splatAll (w := 4) (tplOf m0)) (posOf m0) 3 f).take
+      (min (stopOf m0 - f) (4 : Nat).toUInt64).toNat).findIdx? (fun x ↦ x &&& maskOf m0 == 0) = none := by
+    rw [List.findIdx?_eq_none_iff]
+    intro x hx
+    obtain ⟨l, hl, rfl⟩ := List.getElem_of_mem hx
+    have h4 : t + 1 ≤ 4 := by rw [← hn, toNat_min4]; omega
+    have hl' : l < t + 1 := by rw [← hn]; exact (by simpa [nonceBatch] using hl : _ ∧ _).1
+    rw [List.getElem_take, nonceBatch_lane hpos f (by omega)]
+    simpa [tested] using hfail l (by omega)
+  rw [this]
 
 end
 

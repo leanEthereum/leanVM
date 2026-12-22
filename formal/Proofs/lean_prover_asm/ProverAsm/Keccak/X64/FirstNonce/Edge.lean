@@ -127,7 +127,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {A B : Cut2} {g : Nat → BitVec 64
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
 /-- The regions' ghosts an edge after the prologue leaves alone. -/
-def KeepsRegions (σ : List (Nat × Sym)) : Prop := ∀ r ∈ [5, 17, 18, 19, 20, 21, 22, 23], σ.lookup r = none
+@[expose] def KeepsRegions (σ : List (Nat × Sym)) : Prop := ∀ r ∈ [5, 17, 18, 19, 20, 21, 22, 23], σ.lookup r = none
 
 /-- **An edge after the prologue**: `At2.next` with no new region, the written ranges and bounds
 of the main layout. -/
