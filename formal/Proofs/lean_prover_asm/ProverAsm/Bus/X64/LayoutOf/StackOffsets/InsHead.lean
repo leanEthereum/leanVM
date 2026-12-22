@@ -56,7 +56,8 @@ theorem slice_loads {c : Cut2} {i : Nat} {L : List Nat}
 theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
-      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g' st') st := by
+      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g' st' ∧
+        g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv⟩ := hA.p
   obtain ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩ := hO
   have hlen : L.length = xs.length := hperm.length_eq
@@ -85,7 +86,7 @@ theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
     ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩,
-      hv', ofNat_toNat_of hLi hl2, hlt, ofNat_toNat_of hsn hl1⟩⟩)
+      hv', ofNat_toNat_of hLi hl2, hlt, ofNat_toNat_of hsn hl1⟩, rfl⟩)
   simp only [h2, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
   · show g 20 = _
@@ -100,7 +101,8 @@ theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
 theorem h2_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
-      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) c (PC rt σ sizes xs sp m0) g' st') st := by
+      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) c (PC rt σ sizes xs sp m0) g' st' ∧
+        g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv, h22, htmp, h33⟩ := hA.p
   obtain ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩ := hO
   have hlen : L.length = xs.length := hperm.length_eq
@@ -151,7 +153,7 @@ theorem h2_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 4
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       .inr)
     ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, ⟨hi1, hin, h19, h20, h21, hperm, hsort⟩,
-      hv', h22, htmp, ofNat_toNat_of hLi hl2, hlt, hl1, ?_, ?_⟩⟩)
+      hv', h22, htmp, ofNat_toNat_of hLi hl2, hlt, hl1, ?_, ?_⟩, rfl⟩)
   · have hr4 := regions_lt (B := c.toCut) hb
     have : r = 2 ∨ r = 3 := by simp [c, rs0] at hr4; omega
     rcases this with rfl | rfl

@@ -3,6 +3,28 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure04
 
+/-!
+# `insertion_sort_shift_left`'s cuts
+
+`core::slice::sort::shared::smallsort::insertion_sort_shift_left` for `stack_offsets`' sort, as the
+ingested code `ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code`. The frame (region 0)
+is the five pushes and a callee's return slot, 48 bytes below the return address; region 1 the
+closure's 16 bytes at RDX (`sizes`' pointer and length), read-only. A word the code reaches at a
+computed address is a region of its own from 2 (`aliases`): of the slice or of `sizes`.
+
+- `h` (22): the outer loop's head, the slice's words `i - 1` and `i` (region 2);
+- `h2` (27): after `tmp`'s bounds check;
+- `c` (31): after `v[i - 1]`'s, the two sizes' words (regions 2, 3);
+- `i` (43): the inner loop's store of `v[p - 1]` at `p` (region 2);
+- `k` (47): the inner loop's read of `v[p - 2]` (region 2, from `p - 2`);
+- `j` (54): the inner compare, the two sizes' words;
+- `t` (14): the insert of `tmp` in the hole (region 2).
+
+Ghosts: 18 the slice's end, 19 `v + 8 i`, 20 `v + 8 (i - 1)`, 21 `-8 (i - 1)`, 22 `tmp`, 23 and 25
+the word compared, 24 `sizes`, 26 `-8 (i - p)`, 27, 28, 29, 31, 32 the regions' bases, 33 `sizes`'
+length. R12 and R13, which the code neither saves nor writes, are kept.
+-/
+
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ins
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
@@ -19,7 +41,7 @@ def rs0 : List (Nat × Nat) := [(17, 56), (3, 16)]
 
 def keep : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 8), (.rdi, .var 5), (.rdx, .ptr 1 0), (.rcx, .var 18), (.r8, .var 19),
-    (.r14, .var 20), (.r9, .var 21)]
+    (.r14, .var 20), (.r9, .var 21), (.r12, .var 12), (.r13, .var 13)]
 
 def h : Cut2 where
   i := 22
