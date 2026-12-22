@@ -449,10 +449,14 @@ conditional over the slots of their bytes (`slotLoad`), where a slot's bytes con
 (an earlier indexed store at `x`) are picked (`underEq`). -/
 
 /-- An index as a value times a scale: `x * s` (a scaled index register, a multiplication by a
-constant), `x << j` (a shift by a constant below 64), else the index itself at scale `1`. -/
+constant), `x << j` (a shift by a constant below 64), `x * s + y * s` (two indices of one scale) as
+`x + y` at scale `s`, else the index itself at scale `1`. -/
 def idxScale : Sym → Sym × Nat
   | .bin .mul .W64 x (.lit s) => (x, s)
   | .bin .shl .W64 x (.lit j) => if j < 64 then (x, 2 ^ j) else (.bin .shl .W64 x (.lit j), 1)
+  | .bin .add .W64 (.bin .mul .W64 x (.lit s)) (.bin .mul .W64 y (.lit s')) =>
+    if s = s' then (.bin .add .W64 x y, s)
+    else (.bin .add .W64 (.bin .mul .W64 x (.lit s)) (.bin .mul .W64 y (.lit s')), 1)
   | x => (x, 1)
 
 /-- Where `x = k`: a conditional on whether `x = j` is its branch. -/
@@ -502,12 +506,22 @@ def slots2 (S : SState) (x y : Sym) (d : Int) (n : Nat) : Option (Nat × Nat × 
   | some res => some res
   | none => S.slotsAt y x d n
 
-/-- An indexed access of `n` bytes at `a` as slots (`slotsAt`): a pointer plus an index, possibly
-plus a literal. -/
+/-- An indexed access of `n` bytes at `x + y + d` as slots (`slots2`), else, `x` a pointer `p` plus
+an index `i`, at `p + (i + y) + d`. -/
+def slots3 (S : SState) (x y : Sym) (d : Int) (n : Nat) : Option (Nat × Nat × Sym × Nat × Nat) :=
+  match S.slots2 x y d n with
+  | some res => some res
+  | none =>
+    match x with
+    | .bin .add .W64 p i => S.slotsAt p (.bin .add .W64 i y) d n
+    | _ => none
+
+/-- An indexed access of `n` bytes at `a` as slots (`slotsAt`): a pointer plus an index or two,
+possibly plus a literal. -/
 def slots (S : SState) (a : Sym) (n : Nat) : Option (Nat × Nat × Sym × Nat × Nat) :=
   match a with
-  | .bin .add .W64 (.bin .add .W64 x y) (.lit c) => S.slots2 x y (litInt c) n
-  | .bin .add .W64 x y => S.slots2 x y 0 n
+  | .bin .add .W64 (.bin .add .W64 x y) (.lit c) => S.slots3 x y (litInt c) n
+  | .bin .add .W64 x y => S.slots3 x y 0 n
   | _ => none
 
 /-- An indexed load as the conditional over the slots (`slotLoad`). -/
