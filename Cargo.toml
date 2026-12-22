@@ -59,7 +59,8 @@ rand = "0.9"
 sha3 = "0.11"
 tikv-jemalloc-sys = "0.7"
 tikv-jemallocator = "0.7"
-tracing = "0.1.26"
+# Without `attributes`: `#[instrument]` is a procedural macro, and brings `syn` and its dependencies into every build.
+tracing = { version = "0.1.26", default-features = false, features = ["std"] }
 tracing-forest = { version = "0.3.0", features = ["ansi", "smallvec"] }
 tracing-subscriber = { version = "0.3.23", features = ["std", "env-filter"] }
 

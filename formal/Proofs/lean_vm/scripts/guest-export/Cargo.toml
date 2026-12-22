@@ -44,7 +44,7 @@ parallel = { path = "../../../../../crates/prover/parallel" }
 pcs = { path = "../../../../../crates/prover/pcs" }
 primitives = { path = "../../../../../crates/prover/primitives" }
 rand = "0.9"
-tracing = "0.1.26"
+tracing = { version = "0.1.26", default-features = false, features = ["std"] }
 
 [features]
 default = ["signers-cache"]
