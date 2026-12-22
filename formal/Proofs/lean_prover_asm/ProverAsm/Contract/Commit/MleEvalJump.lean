@@ -95,7 +95,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [hrdi, hrsi, hrcx]
   -- A byte of one of the regions is off the stack.
   have offR : ∀ r ∈ mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      [(tlsIndex, 16)] ++
+      tlsIndexRegions [tlsIndex] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))),
       ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q :=
     fun r hr q hq ↦ not_scratchRet_of_offStack hstk (hrg.1 r hr).1 hq
@@ -106,12 +106,12 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     rw [vtableRegions_dispatch_append]
     exact (List.sublist_append_right _ _).append_left _
   have hsub := hroSub.append_left
-    (mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ [(tlsIndex, 16)])
+    (mleRegions m table.length point.length ++ [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex])
   have hmono : ∀ {rs rs' : List (BitVec 64 × Nat)}, rs.Sublist rs' → ∀ p, InRegions rs p → InRegions rs' p :=
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   refine ⟨by rw [hdf]; exact hdf0, by rw [hrsp]; exact hal, ?_, ?_, ?_, by rw [hrdx]; exact hlen, ?_,
     by rw [hr8]; exact hpl, hle, by rw [hrdi]; exact fun i hi ↦ hk _ (hmap i hi), ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun p hp ↦ hss p (by rw [hSR] at hp; exact hp), fun i hi ↦ hk _ (htm i hi), ?_, ?_,
+    fun r hr ↦ by rw [hOS]; exact hss r hr, fun i hi ↦ hk _ (htm i hi), ?_, ?_,
     ⟨w0, hw0.of_agree fun i hi ↦ ag _ (hsa.2.2.2 _ (.inr (.inr (.inr (.inl (inRange_of_lt hi)))))).1, hlt⟩⟩
   · -- `RtPre`
     refine ⟨?_, rt.inv_frame σ _ _ hinv fun p ho ↦ ag p fun hs ↦ hno p hs ho,
@@ -126,7 +126,8 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     refine PoolReady.of_agree hpr hk (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) fun q hq ↦ .inl hq
     rcases hq with hq | ⟨i, hi, hq⟩
     · exact (hsa.2.2.2 q hq).1
-    · exact fun hs ↦ hss q hs ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
+    · exact not_scratchRet_of_offStack hstk
+        (hss _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩)) hq
   · -- The table.
     rw [hrsi]
     refine ⟨hks.1, fun i hi ↦
@@ -180,12 +181,14 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     exact ⟨by rw [hSR]; exact h1, h2, h3, fun hin ↦ h4 (hmono (hsub.append_left _) q hin)⟩
   · -- The `tls_index`'s offset word.
     refine htw.of_agree fun i hi ↦ ag _ (offR (tlsIndex, 16) ?_ _ ?_)
-    · exact List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
+    · exact List.mem_append_left _ (List.mem_append_right _
+        (List.mem_map.mpr ⟨tlsIndex, List.mem_singleton_self _, rfl⟩))
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_of_lt (by omega)
   · -- `IN_TASK`
     refine hin.of_agree fun i hi ↦ ag _ (offR (sc.tbs 0 + dtpoff, 1) ?_ _ (inRange_of_lt hi))
-    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_singleton_self _)))
 
 end
 

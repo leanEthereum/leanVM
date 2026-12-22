@@ -1174,10 +1174,9 @@ open ProverAsm.Contract.Commit.MleEvalPar in
 theorem mleRegions_m : mleRegions sM (zs 2).length [(0 : E)].length =
     [(0x64000, 24), (0x65000, 16), (0x66000, 24)] := rfl
 
-/-- The stack of `sM`, its return address, is in no worker's scratch. -/
-theorem stackScratch_m (p : BitVec 64) (hp : scratchRet sM 0 p) : ¬ InRegions (scr.regions 1) p :=
-  regionsApart_of [(rspOf sM - BitVec.ofNat 64 0, 0 + 8)] (scr.regions 1) (by decide) p
-    ⟨_, List.mem_singleton_self _, hp⟩
+/-- The worker's scratch is off `sM`'s stack and return address. -/
+theorem stackScratch_m : ∀ r ∈ scr.regions 1, OffStack sM 0 r.1 r.2 := by
+  unfold OffStack NoWrap Apart; decide
 
 /-- The `tls_index` at `0x67000`: mapped, its offset word `0`. -/
 theorem tlsIndex_m : Mapped dm 0x67000 16 ∧ WordAt dm (0x67000 + 8#64) 8 0 :=
