@@ -258,7 +258,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+  have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by heavy_decide)
   have e20 := g10_20 (k := k) (x := x) (d := x.m0)
   have e21 := g10_21 (k := k) hx
   have e17 : gOf σ10 (entry.envAt k (g0 x) x.m0) 17 = x.rsp0 - 48#64 := g0_17 (x := x)
@@ -274,8 +274,8 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       rw [e]
       exact ⟨(hx.wordByte hq hi).2.1, (hx.wordByte hq hi).1, (hx.wordByte hq hi).2.2.2⟩
   refine .done _ ⟨_, hA.next hm hpc (B := c10) (σ := σ10) (p := 4) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ (fun q hq ↦ by cases hq) ?_
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (fun _ h ↦ h)) ?_⟩
+    (by heavy_decide) ?_ (fun q hq ↦ by cases hq) ?_
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (fun _ h ↦ h)) ?_⟩
   · intro r hr b n hb
     rcases regions_rs6 rfl hb with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
         ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
@@ -422,7 +422,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
     have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by decide +kernel)
+    have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
     have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1320 : Nat))], ∃ b sz,
         (c10.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
           a.toNat < b.toNat + p.2.2) → scratchRet x.m0 x.S a := fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
@@ -514,8 +514,8 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
         (head0.envAt k (gOf σH env) st'.data).load 5 o 8 = BitVec.ofNat 64 v := fun o v hq ↦
       load_word (by show gOf σH env 21 + _ = _; rw [e21]) (hws' _ hq)
     have hnext := hA.next hm hpc (B := head0) (σ := σH) (p := 6) (lim := [(4, 0, 1320)])
-      (by decide +kernel) hfr ?_ ?_
-      (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x (gOf σH env))
+      (by heavy_decide) hfr ?_ ?_
+      (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (H' := Hh x (gOf σH env))
         (fun _ h ↦ h.elim)) (P' := fun _ _ ↦ True) trivial
     · refine .done _ ⟨_, hnext.reshape (ws := head.words) (al := head.aliases) ?_ ?_ ?_⟩
       · intro w hw i hi
