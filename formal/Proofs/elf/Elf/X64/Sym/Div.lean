@@ -10,7 +10,11 @@ import all Kraken.X64.OmniSemantics
 The symbolic executor does not follow `div`. `step_div`: at a placed `div r` of width 32 or 64,
 with the high half of the dividend (RDX) zero and the divisor nonzero, one step reaches the next
 directive, where the state is described by the one before with RAX and RDX the variables `i` and
-`j` of the environment, given as the quotient and the remainder, and the flags unknown.
+`j` of the environment, given as the quotient and the remainder, and the flags unknown. `step_divRM`
+is the same for a divisor the executor reads, a register or memory (`divl 192(%rsp)`), its value
+the symbolic value read.
+
+The environment's variables are a cut's ghosts: `Elf.X64.Sym.Cfg.Div` sets two of them to the results.
 -/
 
 namespace NativeRustcX64.Sym
@@ -29,6 +33,11 @@ def udivW (w : Width) (a b : BitVec 64) : BitVec 64 :=
 def umodW (w : Width) (a b : BitVec 64) : BitVec 64 :=
   BitVec.ofNat 64 ((low w a).toNat % (low w b).toNat)
 
+/-- The state after a division: RAX and RDX the variables `i` and `j`, the flags unknown. A walk goes on
+from it. -/
+def afterDiv (i j : Nat) (S : SState) : SState :=
+  ((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags
+
 end
 
 public section
@@ -42,15 +51,13 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        st.data) ⟨m, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+      ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
       q = udivW w (m.regs.get64 .rax) (m.regs.get64 r) →
       rm = umodW w (m.regs.get64 .rax) (m.regs.get64 r) →
-      Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
-        { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
+      Match env (afterDiv i j S) { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
     intro q rm st hq' hrm'
     exact ((hm.set64 .rax (x := q) fun u hu ↦ by cases hu; rw [Sym.eval, hq, hq']).set64 .rdx
       (x := rm) fun u hu ↦ by cases hu; rw [Sym.eval, hrm, hrm']).setFlags _ (flagsOk_unknown st)
@@ -144,6 +151,42 @@ example : let rax := 0x1122334455660107#64
     q < 256 ∧ ((({} : Reg64s).set64 .rax rax).set (.low .rax .W16)
       (BitVec.ofNat 8 rm ++ BitVec.ofNat 8 q)).get64 .rax = 0x112233445566031a#64 := by
   decide +kernel
+
+/-- **`div` by a register or memory operand the executor reads as `v`**, the high half of the
+dividend zero and the divisor nonzero: RAX and RDX are the quotient and the remainder, variables `i`
+and `j` of the environment. -/
+theorem step_divRM {w : Width} (hw : w = .W32 ∨ w = .W64) {o : RegOrMem w} {k : Nat}
+    (hk : [(.instr (.regular .W64 w (.div o)) : Directive)].IsInfixAt Host.prog k) (hm : Match env S m)
+    (hwf : env.WFRo) {v : Sym} (hv : S.readRM o = some v)
+    (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (v.eval env) ≠ 0) {i j : Nat}
+    (hq : env.vars i = udivW w (m.regs.get64 .rax) (v.eval env))
+    (hrm : env.vars j = umodW w (m.regs.get64 .rax) (v.eval env)) :
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
+      ⟨m, Host.addrOf k⟩ := by
+  apply Host.eventually_of_interp hk
+  have key : ∀ (q rm : BitVec 64) (st : StatusFlags),
+      q = udivW w (m.regs.get64 .rax) (v.eval env) →
+      rm = umodW w (m.regs.get64 .rax) (v.eval env) →
+      Match env (afterDiv i j S) { m with regs := (m.regs.set64 .rax q).set64 .rdx rm, status := st } := by
+    intro q rm st hq' hrm'
+    exact ((hm.set64 .rax (x := q) fun u hu ↦ by cases hu; rw [Sym.eval, hq, hq']).set64 .rdx
+      (x := rm) fun u hu ↦ by cases hu; rw [Sym.eval, hrm, hrm']).setFlags _ (flagsOk_unknown st)
+  have hn : (low w (m.regs.get64 .rax)).toNat / (low w (v.eval env)).toNat < 2 ^ w.bits :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (low w (m.regs.get64 .rax)).isLt
+  have hA := (low w (m.regs.get64 .rax)).isLt
+  have hmod := Nat.lt_of_le_of_lt (Nat.mod_le _ (low w (v.eval env)).toNat) hA
+  rcases hw with rfl | rfl <;>
+    simp only [Directive.interp, Instr.interp, Operation.interp] <;>
+    refine hm.readRM hwf hv _ ?_ <;>
+    simp only [get_low, hrdx]
+  all_goals
+    rw [ite_eq_right (by simp; exact ⟨hb, by simpa [Width.bits] using hn⟩)]
+    intro st
+    refine ⟨rfl, key _ _ st ?_ ?_⟩
+  all_goals
+    apply BitVec.eq_of_toNat_eq
+    simp [udivW, umodW, Width.bits] at hn hA hmod ⊢
+    first | rw [Nat.mod_eq_of_lt hn] | rw [Nat.mod_eq_of_lt hmod] | skip
 
 end
 
