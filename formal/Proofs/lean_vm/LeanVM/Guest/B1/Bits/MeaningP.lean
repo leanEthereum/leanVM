@@ -112,8 +112,10 @@ def log2_SpecP (P : Program) : Prop :=
 
 /-! ## `grind_check` -/
 
-/-- The grinds the guest checks (`grind_check` is inlined at each): the WHIR query grind. -/
-def grindBitsDeployed : List ℕ := [guest_const% QUERY_GRIND_BITS]
+/-- The grinds the guest checks (`grind_check` is inlined at each): the WHIR query grind, then the
+grinds of leanPCS's fold rounds, `1` to `PCS_GRIND_ARMS - 1` bits. -/
+def grindBitsDeployed : List ℕ :=
+  guest_const% QUERY_GRIND_BITS :: (List.range (guest_const% PCS_GRIND_ARMS - 1)).map (· + 1)
 
 end
 end LeanVM.Guest.B1
