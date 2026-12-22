@@ -35,7 +35,7 @@ The numbers of level `i` of an opening of `2^n` words are the verifier's (`LeanP
 `Count/PcsCountData.lean`'s, by the selector's value.
 
 `statementShp ns` is the shape of the check of a statement whose claims have the sizes `ns`, in
-order. A node's `heap` is the words of its own `HeapBuf`s.
+order, `claimSizes w` those of the claims `w`. A node's `heap` is the words of its own `HeapBuf`s.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -160,6 +160,14 @@ def openingShp (n : ℕ) : Shp :=
     [claimShp n, openShp n]
 
 /-! ## A statement -/
+
+/-- A claim's number of variables as its bytes hold it: their second byte (`LeanPcs.claimBytes`). -/
+def claimSize (bytes : LeanVM.Protocol.Compile.Bytes) : ℕ := (bytes.getD 1 0).toNat
+
+/-- The sizes of a raw statement's claims, each with its opening, in order. -/
+def claimSizes (w : List (LeanVM.Protocol.Compile.Bytes × LeanVM.Protocol.Compile.Proof)) :
+    List ℕ :=
+  w.map fun o ↦ claimSize o.1
 
 /-- The claims of the sizes `ns`, an iteration of `verify_lean_pcs_statement`'s loop each. -/
 def claimsShp : List ℕ → Shp
