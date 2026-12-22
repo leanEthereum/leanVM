@@ -45,7 +45,7 @@ public meta def addWalkThm (name : Name) (src : String) (v : Option (List Leaf))
   liftTermElabM do
     for (nm, S) in names.zip states do
       addDecl (.defnDecl (mkDefinitionValEx nm [] (mkConst ``SState) (toExpr S) .abbrev .safe []))
-    -- Compiled, as `sym_part`'s, so that a check by `native_decide` can read the states.
+    -- Compiled, as `sym_part`'s, so that a compiled check (`heavy_decide`) can read the states.
     compileDecls names
     let lhs ← instantiateMVars
       (← Term.elabTermAndSynthesize stx (toTypeExpr (Option (List Leaf))))
