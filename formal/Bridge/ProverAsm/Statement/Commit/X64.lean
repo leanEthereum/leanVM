@@ -1065,10 +1065,10 @@ def oodTables : List (Label × List UInt8) :=
 /-- `ood_sample`'s entry state, inlined: with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`
 (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as `drain`
 needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from
-it, the arguments, the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
-with the workers' scratches `sc`; the live-ins (`liveIn`); a `ProverState` at `ps` whose sponge is a state of `sponge`
-(`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap block
-of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`, and no Merkle opening: the openings' `Vec` at `264` of
+it, the arguments, the tables, the vtables, the round constants and the frame's slots); the runtime at `σ`, the pool set
+up with the workers' scratches `sc`; the live-ins (`liveIn`); a `ProverState` at `ps` whose sponge is a state of
+`sponge` (`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap
+block of `cap0` bytes at `buf`, the `Vec`'s capacity `cap0`, and no Merkle opening: the openings' `Vec` at `264` of
 capacity and length `0`, no block (`ProverState::new` makes it `Vec::new()`,
 `fiat_shamir_prover/src/transcript.rs:33`; the field is private and only `add_merkle_opening` pushes,
 `transcript.rs:56`, which only `whir::recursive_prover_with_prepared_basis` calls, `pcs/src/whir.rs:717, 775,
@@ -1076,13 +1076,15 @@ capacity and length `0`, no block (`ProverState::new` makes it `Vec::new()`,
 `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots mapped and apart from the arguments; its callees'
 read-only data (`oodTables`) and
 the vtables of the jobs they publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
-sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the round constants and the
-counter none of the runtime's or the pool's (`RodataSafe`). The arguments, the tables and the round constants are
-apart, off the stack, none of the runtime's. -/
+sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the vtables (`vtableRegions`,
+read by `mle_eval_par` after `sample_vec` allocates), the round constants and the counter none of the runtime's or
+the pool's (`RodataSafe`). The arguments, the tables, the vtables and the round constants are apart, off the stack,
+none of the runtime's. -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
+    vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
@@ -1097,6 +1099,7 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
+      vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the

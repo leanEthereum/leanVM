@@ -137,7 +137,7 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
   have hpw1 := List.pairwise_cons.mp hpw
   have hpw2 := List.pairwise_cons.mp hpw1.2
   have hrcT : rcR ∈ (buf, cap) :: (proveOodLoc.stack m0, 8 * stack.length) ::
-      (proveOodLoc.claim m0, stackClaimBytes) :: ProverAsm.Statement.tableRegions oodTables ++ [rcR] :=
+      (proveOodLoc.claim m0, stackClaimBytes) :: ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] :=
     List.mem_append_right _ (List.mem_singleton_self _)
   have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := hpw1.1 _ hrcT
   have hpsbuf : Apart (proveOodLoc.ps m0) 288 buf cap := hpw1.1 _ (List.mem_append_left _ (List.mem_append_left _

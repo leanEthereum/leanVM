@@ -95,8 +95,10 @@ theorem ps_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : 
   · simp [heap0, VecHdr.block] at hb
   · -- the structure and the proof's block: the first two of the arguments' regions
     have hps : (a, 288) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
+        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := by simp [OodLoc.regions, a]
     have hbuf : (buf, cap) ∈ proveOodLoc.regions m buf cap stack.length ++ tableRegions oodTables ++
+        vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
         [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := by simp [OodLoc.regions]
     have hap : Apart a 288 buf cap := by
       have := List.pairwise_cons.mp hpw

@@ -66,9 +66,13 @@ theorem outO_not {a : BitVec 64} (h : OutO S σ0 pool wp T sc buf cap0 m0 a) : �
 /-- The round constants' region. -/
 abbrev rcR : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
 
-/-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the round constants. -/
+/-- The vtables' regions. -/
+abbrev vtR : List (BitVec 64 × Nat) :=
+  ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (mleEvalVtables ++ fillEqVtables))
+
+/-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the vtables, the round constants. -/
 abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
-  proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ [rcR]
+  proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]
 
 /-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
 theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
