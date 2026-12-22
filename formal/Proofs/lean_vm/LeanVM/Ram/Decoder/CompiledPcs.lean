@@ -12,7 +12,7 @@ import LeanVM.Ram.Decoder.CompiledFlat
 # The fast decoder compiled: a raw leanPCS statement's claims and openings
 
 `Guest/DecodeR/Pcs.lean`: a frame's words at a site (`siteWords`), a hashed window's data
-(`shakeDataR`), a walked path (`pathWitnessR`, `walkedAtR`), a level's walked paths and its phase
+(`shakeDataR`), a walked path (`pathWitnessR`, `walkedAtP`), a level's walked paths and its phase
 of openings (`pcsWalkR`, `pcsPhaseR`, `pcsLevelR`), a claim with its opening (`pcsOpeningR`) and
 a statement's (`pcsWitR`). The opening's proof is written by the walk of
 `Ram/Decoder/PcsWalk.lean` (`proofOfRead_eq`).
@@ -37,7 +37,7 @@ ram_enc LeanPcs.Walked
 
 -- The recursions compiled on demand here, by the parameter they decrease.
 ram_measure LeanVM.Guest.DecodeR.walkFramesR := fun _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.walkedsR := fun _ _ _ _ _ _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.walkedsP := fun _ _ _ _ _ _ _ _ _ _ _ _ _ n _ _ ↦ n
 ram_measure LeanVM.Guest.DecodeR.capDownR := fun _ _ _ _ _ _ m _ _ _ ↦ m
 ram_measure LeanVM.Guest.DecodeR.withCapR := fun _ _ _ _ _ _ ws ↦ ws.length
 ram_measure LeanVM.Guest.DecodeR.fullFromP := fun _ _ ps _ ↦ ps.length
@@ -57,9 +57,9 @@ ram_compile pathWitnessRC := @pathWitnessR
 
 ram_compile leafRowRC := @leafRowR
 
-ram_compile walkedAtRC := @walkedAtR
+ram_compile walkedAtPC := @walkedAtP
 
-ram_compile walkedsRC := @walkedsR
+ram_compile walkedsPC := @walkedsP
 
 ram_compile capPathRC := @capPathR
 

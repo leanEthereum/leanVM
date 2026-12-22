@@ -111,27 +111,41 @@ def leafRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i : ℕ) (fo : Opti
 /-- The kind of level `i` in the sites' rows: `0` at level `0`, else `1`. -/
 def lvKind (i : ℕ) : ℕ := if i = 0 then 0 else 1
 
-/-- **The `j`-th walked path of level `i`** (`walkedAt`), off the loop's frame at `g^j`. -/
-def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
-    (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) : Walked :=
-  let lw := siteWords d L (frR d (queriesLoopFn i w) (gen ^ j :: la) []) T.pcsLoopWords
+/-- **A walked path of level `i`**, off the loop's frame at `gj`, its record at `cur` after the
+record at `prev` in the links: `walkedAtR` with the powers of `g` given. -/
+def walkedAtP (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
+    (links eqw tabs leaves reached : E) (la : List E) (gj prev cur : E) : Walked :=
+  let lw := siteWords d L (frR d (queriesLoopFn i w) (gj :: la) []) T.pcsLoopWords
     ((lvKind i * 4 + (w - 1)) * 3) 3
   let tie := logGTR d (lw.getD 2 0) (pcsTies w)
   pathWitnessR T d L tie w
-    (frR d (pcsPathName tie w)
-      [lw.getD 1 0, pathRecPtr links j, links * gen ^ (pcsRec * j), links, gen ^ j, tabs, leaves,
-        reached]
-      [0])
+    (frR d (pcsPathName tie w) [lw.getD 1 0, cur, prev, links, gj, tabs, leaves, reached] [0])
     (kToNat ((wordR d L ((lw.getD 0 0).limb 0 * addressOfIndex 0)).limb 0))
     (leafRowR T d L i (frR d (leafFn i) [eqw, lw.getD 0 0] [lw.getD 1 0]))
 
-/-- The walked paths `j, j + 1, …`, `n` of them. -/
+/-- **The `j`-th walked path of level `i`** (`walkedAt`), off the loop's frame at `g^j`. -/
+def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
+    (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) : Walked :=
+  walkedAtP T d L i w links eqw tabs leaves reached la (gen ^ j) (links * gen ^ (pcsRec * j))
+    (pathRecPtr links j)
+
+/-- The walked paths from one on, `n` of them, its powers of `g` given: the loop's frame at `gj`,
+the record before its own at `prev`, a record `step` wide. Each path's powers are the products of
+the path before. -/
+def walkedsP (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
+    (links eqw tabs leaves reached : E) (la : List E) (step : E) : ℕ → E → E → List Walked
+  | 0, _, _ => []
+  | n + 1, gj, prev =>
+    let cur := prev * step
+    walkedAtP T d L i w links eqw tabs leaves reached la gj prev cur ::
+      walkedsP T d L i w links eqw tabs leaves reached la step n (gj * gen) cur
+
+/-- The walked paths `j, j + 1, …`, `n` of them: the powers of `g` of path `j` by squaring, each
+later path's by a product (`walkedsP`). -/
 def walkedsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
-    (links eqw tabs leaves reached : E) (la : List E) : ℕ → ℕ → List Walked
-  | 0, _ => []
-  | n + 1, j =>
-    walkedAtR T d L i w links eqw tabs leaves reached la j ::
-      walkedsR T d L i w links eqw tabs leaves reached la n (j + 1)
+    (links eqw tabs leaves reached : E) (la : List E) (n j : ℕ) : List Walked :=
+  let p := gen ^ (pcsRec * j)
+  walkedsP T d L i w links eqw tabs leaves reached la (gen ^ pcsRec) n (gen ^ j) (links * p)
 
 /-- A node off its three cells from the address `a` on (`nodeAtOff`). -/
 def nodeAtR (d : Dict) (L : MemoryImage κ) (a : K) : Digest320 :=
@@ -660,7 +674,7 @@ theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     fun t ht ↦ siteWords_getD d L hσ
       (fun t ht ↦ by rw [pcsLoopWords_at (lvKind_lt i) hw1 hw4 ht, hfn]) ht
   have hT : pcsTies w ≤ 256 := by show 3 + 6 * w ≤ 256; omega
-  unfold walkedAtR walkedAt
+  unfold walkedAtR walkedAtP walkedAt
   dsimp only
   rw [hσ', hlw 0 (by omega), hlw 1 (by omega), hlw 2 (by omega), hls.lanes256.logGTR_eq hT]
   have htie := logGTWith_lt gLanes (σ (.n (pcsLoopVals.getD 2 0))) (b := pcsTies w)
@@ -671,15 +685,35 @@ theorem walkedAtR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
   rw [pathWitnessR_eq d hls L hdl hw1 hw4 (show tie < 3 + 6 * w from htie), leafRowR_eq]
   rfl
 
+/-- The walked paths by products are the walked paths, at the powers of path `j`. -/
+theorem walkedsP_eq (T : CellTabs) (i w : ℕ) (links eqw tabs leaves reached : E) (la : List E) :
+    ∀ n j, walkedsP T d L i w links eqw tabs leaves reached la (gen ^ pcsRec) n (gen ^ j)
+        (links * gen ^ (pcsRec * j)) =
+      (List.range' j n).map (walkedAtR T d L i w links eqw tabs leaves reached la)
+  | 0, _ => rfl
+  | n + 1, j => by
+    have h1 : links * gen ^ (pcsRec * j) * gen ^ pcsRec = links * gen ^ (pcsRec * (j + 1)) := by
+      rw [Nat.mul_succ, pow_add, mul_assoc]
+    have h2 : gen ^ j * gen = gen ^ (j + 1) := (pow_succ gen j).symm
+    show walkedAtP T d L i w links eqw tabs leaves reached la (gen ^ j)
+        (links * gen ^ (pcsRec * j)) (links * gen ^ (pcsRec * j) * gen ^ pcsRec) ::
+      walkedsP T d L i w links eqw tabs leaves reached la (gen ^ pcsRec) n (gen ^ j * gen)
+        (links * gen ^ (pcsRec * j) * gen ^ pcsRec) = _
+    rw [h1, h2, walkedsP_eq T i w links eqw tabs leaves reached la n (j + 1), List.range'_succ,
+      List.map_cons]
+    rfl
+
 include hls hdl in
 theorem walkedsR_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     (links eqw tabs leaves reached : E) (la : List E) : ∀ n j,
     walkedsR cellTabs d L i w links eqw tabs leaves reached la n j =
-      (List.range' j n).map (walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la)
-  | 0, _ => rfl
-  | n + 1, j => by
-    rw [walkedsR, walkedsR_eq i hw1 hw4 links eqw tabs leaves reached la n (j + 1),
-      walkedAtR_eq d hls L hdl i hw1 hw4, List.range'_succ, List.map_cons]
+      (List.range' j n).map
+        (walkedAt (rdR d L) (framesR d L) i w links eqw tabs leaves reached la) := by
+  intro n j
+  unfold walkedsR
+  dsimp only
+  rw [walkedsP_eq]
+  exact List.map_congr_left fun j _ ↦ walkedAtR_eq d hls L hdl i hw1 hw4 _ _ _ _ _ _ j
 
 include hls hdl in
 /-- **The walked paths off the sites are the witness's** (`pcsWalkOf`), `pcs_tree`'s words read
