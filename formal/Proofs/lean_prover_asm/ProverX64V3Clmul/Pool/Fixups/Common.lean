@@ -1,0 +1,253 @@
+module
+
+public import ProverX64V3Clmul.Pool.Fixups.States
+public import ProverX64V3Clmul.Calib.Run
+public import ProverAsm.Runtime.FinishSite
+
+/-!
+# What the fixups trampoline's proofs share (x86-64)
+
+- `fenv m st rs ro`: the environment of a machine state `st` in a run from `m`: region 0 the frame
+  (`stackBelow m 208`, 216 bytes: the 208 below `m`'s RSP and the return address), then the regions
+  `rs`, those of `ro` read-only; `fenv_wf`: it is well formed when the frame is mapped and does not
+  wrap, and each further region is mapped, does not wrap and is apart from the frame.
+- `load_eval`: a symbolic load is the word memory holds there.
+- `apart_of_bytes`: two ranges that do not wrap are apart when no byte of the second lies in the
+  first.
+- `FrameOk`: the stack's facts a run needs from the trampoline's precondition: the frame mapped
+  and not wrapping, and apart from the job's bytes `J`.
+- `MemAt m F fx D d`: memory `d` is `D` outside the frame; `D` keeps what the trampoline reads as
+  in `m`, and `m`'s mapped bytes.
+-/
+
+namespace ProverX64V3Clmul.Pool.Fixups
+
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
+open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod FixupsLayout FixupsInv)
+
+@[expose] public section
+
+/-- The environment of `st` in a run from `m`: the frame, then `rs`, `ro` read-only. -/
+abbrev fenv (m st : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat)
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) : Env :=
+  { Env.ofMachine st ((stackBelow m 208, 216) :: rs) vars ret with roRegions := ro }
+
+/-- The frame's region: 216 bytes from 208 below `m`'s RSP. -/
+def InFrame (m : MachineData) (p : BitVec 64) : Prop := InRange (stackBelow m 208) 216 p
+
+/-- The stack's facts a run from `m` needs: the frame mapped in `d`, not wrapping, its bytes not
+`J`'s. -/
+structure FrameOk (m : MachineData) (J : BitVec 64 → Prop) (d : DataMem) : Prop where
+  mapped : Mapped d (stackBelow m 208) 216
+  noWrap : NoWrap (stackBelow m 208) 216
+  apart : ∀ p, InFrame m p → ¬ J p
+
+/-- Memory `d` is `D` outside the frame; `D` keeps what the trampoline reads as in `m`, and `m`'s
+mapped bytes. -/
+structure MemAt [Kraken.Labels] (m : MachineData) (F : FixupsLayout) (D d : DataMem) : Prop where
+  out : ∀ p, ¬ InFrame m p → d.get? p = D.get? p
+  reads : ∀ p, F.Reads p → D.get? p = m.dmem.get? p
+  kept : Kept m.dmem D
+
+end
+
+public section
+
+/-! ## Words and loads -/
+
+/-- A load of `n ≤ 8` bytes is the runtime's little-endian `wordOf` of them. -/
+theorem load_eq_wordOfN [Kraken.Labels] (env : Env) (r off n : Nat) :
+    env.load r off n =
+      BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
+  have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
+      env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i := fun i ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [Env.load, ofBytes_natCast, natOfBytes_map_range, BitVec.ofInt_natCast, wordOf]
+  simp only [ha]
+
+/-- **A symbolic load is the word there.** -/
+theorem load_eval [Kraken.Labels] {env : Env} {r off n v : Nat}
+    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
+    (Sym.load r off n).eval env = BitVec.ofNat 64 v := by
+  show env.load r off n = _
+  rw [load_eq_wordOfN, h.2]
+
+/-- A `u32` sum's bytes: the executor's 32-bit add of two words is `u32Byte` of their sum. -/
+theorem byteOf_add32 (x y : Nat) {i : Nat} (hi : i < 4) :
+    byteOf (BinOp.apply .add .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)) i =
+      u32Byte (y + x) i := by
+  rw [u32Byte_mod _ _ hi, byteOf]
+  congr 1
+  simp only [BinOp.apply, toNat_ext, BitVec.toNat_add, toNat_low, BitVec.toNat_ofNat, Width.bits]
+  rw [show 2 ^ (8 * i) = 256 ^ i by rw [Nat.pow_mul]]
+  congr 1
+  omega
+
+/-- A register a state keeps as its atom is the environment's. -/
+theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    {rs : List Reg64} (hregs : ∀ r v, S.reg r = some v → reg m r = v.eval env)
+    (h : keepsAll S rs = true) {r : Reg64} (hr : r ∈ rs) : reg m r = env.regs r := by
+  have := List.all_eq_true.mp h r hr
+  simp only [beq_iff_eq] at this
+  exact hregs r _ this
+
+/-! ## Ranges -/
+
+/-- **Two ranges apart**: the first does not wrap, the second is not empty, and none of its bytes lies in
+the first. -/
+theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hn : 0 < n) (hk : 0 < k) (h : ∀ i < k, ¬ InRange a n (b + BitVec.ofNat 64 i)) :
+    Apart a n b k := by
+  unfold Apart
+  unfold NoWrap at ha
+  by_contra hc
+  rcases Nat.lt_or_ge b.toNat a.toNat with hlt | hge
+  · -- `a` is a byte of the second range.
+    refine h (a.toNat - b.toNat) (by omega) ?_
+    rw [inRange_iff ha, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · refine h 0 hk ?_
+    rw [show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b, inRange_iff ha]
+    omega
+
+/-- A byte below `2 ^ 63` starts a range of at most `2 ^ 63` bytes that does not wrap. -/
+theorem noWrap_of_low {a : BitVec 64} {n : Nat} (ha : a.toNat < 2 ^ 63) (hn : n ≤ 2 ^ 63) :
+    NoWrap a n := by
+  unfold NoWrap
+  omega
+
+theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
+    InRange a n (a + BitVec.ofNat 64 i) :=
+  ProverAsm.Runtime.inRange_add_ofNat a hi hn
+
+/-! ## The environment -/
+
+/-- **The environment is well formed**: the frame mapped and not wrapping, each further region
+mapped, not wrapping and apart from the frame, and those further regions read-only unless there is
+one. -/
+theorem fenv_wf [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hf : Mapped st.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
+    (hrs : ∀ e ∈ rs, Mapped st.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ Apart (stackBelow m 208) 216 e.1 e.2)
+    (hro : rs.length ≤ 1 ∨ ∀ r, 1 ≤ r → r ≤ rs.length → r ∈ ro) :
+    (fenv m st rs ro vars ret).WFRo := by
+  have hget : ∀ r b n, (fenv m st rs ro vars ret).regions[r]? = some (b, n) →
+      (r = 0 ∧ b = stackBelow m 208 ∧ n = 216) ∨ (1 ≤ r ∧ r ≤ rs.length ∧ (b, n) ∈ rs) := by
+    intro r b n h
+    simp only [Env.ofMachine] at h
+    rcases r with _ | r
+    · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+      exact .inl ⟨rfl, h.1.symm, h.2.symm⟩
+    · simp only [List.getElem?_cons_succ] at h
+      exact .inr ⟨by omega, by have := (List.getElem?_eq_some_iff.mp h).1; omega,
+        List.mem_of_getElem? h⟩
+  refine ⟨fun r b n h ↦ ?_, fun r b n h ↦ ?_, fun r r' b b' n n' hw hne h h' ↦ ?_⟩
+  · rcases hget r b n h with ⟨-, rfl, rfl⟩ | ⟨-, -, he⟩
+    · exact hnf
+    · exact (hrs _ he).2.1
+  · rcases hget r b n h with ⟨-, rfl, rfl⟩ | ⟨-, -, he⟩
+    · exact hf
+    · exact (hrs _ he).1
+  · have hsym : ∀ {a x c y}, Apart a x c y → Apart c y a x := fun h ↦ by
+      unfold Apart at h ⊢; omega
+    rcases hget r b n h with ⟨rfl, rfl, rfl⟩ | ⟨h1, h2, he⟩ <;>
+      rcases hget r' b' n' h' with ⟨rfl, rfl, rfl⟩ | ⟨h1', h2', he'⟩
+    · exact absurd rfl hne
+    · exact (hrs _ he').2.2
+    · exact hsym (hrs _ he).2.2
+    · exfalso
+      rcases hro with hl | hr
+      · omega
+      · exact hw (hr r h1 h2)
+
+/-- RSP at the frame's offset `8`: `RSP` 200 below `m`'s. -/
+theorem fenv_rsp [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (h : rspOf st = stackBelow m 200) :
+    reg st .rsp = (Sym.ptr 0 8).eval (fenv m st rs ro vars ret) := by
+  show rspOf st = stackBelow m 208 + BitVec.ofInt 64 8
+  rw [h, stackBelow, stackBelow]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
+  omega
+
+/-- A register at a region's base plus `o`. -/
+theorem fenv_ptr [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
+    (hr : rs[r]? = some (b, n)) {x : BitVec 64} {o : Int} (h : x = b + BitVec.ofInt 64 o) :
+    x = (Sym.ptr (r + 1) o).eval (fenv m st rs ro vars ret) := by
+  show x = Env.base _ (r + 1) + BitVec.ofInt 64 o
+  rw [h]
+  simp [Env.base, Env.ofMachine, hr]
+
+/-- The base of region `r + 1`. -/
+theorem fenv_base [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
+    (hr : rs[r]? = some (b, n)) : (fenv m st rs ro vars ret).base (r + 1) = b := by
+  simp [Env.base, Env.ofMachine, hr]
+
+theorem fenv_base0 [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :
+    (fenv m st rs ro vars ret).base 0 = stackBelow m 208 := rfl
+
+/-- A frame word: frame offset `o` is region offset `o + 8`. -/
+theorem frame_word [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {o n v : Nat}
+    (h : WordAt st.dmem (stackBelow m 208 + BitVec.ofNat 64 o) n v) :
+    (Sym.load 0 o n).eval (fenv m st rs ro vars ret) = BitVec.ofNat 64 v :=
+  load_eval h
+
+/-! ## The frame -/
+
+theorem stackBelow_200 (m : MachineData) : stackBelow m 200 = stackBelow m 208 + 8#64 := by
+  simp only [stackBelow]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- The frame from the precondition's stack, `S ≥ 208` bytes. -/
+theorem frameOk_of {m : MachineData} {S : Nat} (hS : 208 ≤ S) (hst : StackOk m S)
+    {J : BitVec 64 → Prop} (hJ : ∀ p, ProverAsm.Runtime.scratchRet m S p → ¬ J p) :
+    FrameOk m J m.dmem := by
+  have h208 : 208 ≤ (rspOf m).toNat := by have := hst.1; omega
+  have hb := ProverX64V3Clmul.Calib.stackBelow_toNat (m0 := m) h208
+  have hbS := ProverX64V3Clmul.Calib.stackBelow_toNat (m0 := m) (F := S) hst.1
+  have hnw : NoWrap (stackBelow m 208) 216 := by
+    unfold NoWrap; rw [hb]; have := hst.2.1; omega
+  refine ⟨fun i hi ↦ ?_, hnw, fun p hp ↦ hJ p ?_⟩
+  · have := hst.2.2 (S - 208 + i) (by omega)
+    rw [show rspOf m - BitVec.ofNat 64 S = stackBelow m S from rfl] at this
+    have he : stackBelow m 208 + BitVec.ofNat 64 i = stackBelow m S + BitVec.ofNat 64 (S - 208 + i) := by
+      have := hst.1
+      have := hst.2.1
+      apply BitVec.eq_of_toNat_eq
+      rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hb, hbS]
+      omega
+    rw [he]
+    exact this
+  · unfold InFrame at hp
+    rw [inRange_iff hnw, hb] at hp
+    unfold ProverAsm.Runtime.scratchRet
+    have := hst.1
+    have := hst.2.1
+    rw [show rspOf m - BitVec.ofNat 64 S = stackBelow m S from rfl,
+      inRange_iff (by rw [hbS]; omega), hbS]
+    omega
+
+/-- **A range of `J`'s bytes is apart from the frame.** -/
+theorem FrameOk.apart_of {m : MachineData} {J : BitVec 64 → Prop} {d : DataMem}
+    (hf : FrameOk m J d) {a : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hJ : ∀ i < n, J (a + BitVec.ofNat 64 i)) :
+    Apart (stackBelow m 208) 216 a n :=
+  apart_of_bytes hf.noWrap (by decide) hn
+    fun i hi hin ↦ hf.apart _ hin (hJ i hi)
+
+/-! ## Memory -/
+
+/-- What the trampoline reads is `m`'s. -/
+theorem MemAt.get_reads [Kraken.Labels] {m : MachineData} {F : FixupsLayout} {D d : DataMem}
+    (h : MemAt m F D d) {p : BitVec 64} (hr : F.Reads p) (hf : ¬ InFrame m p) :
+    d.get? p = m.dmem.get? p :=
+  (h.out p hf).trans (h.reads p hr)
+
+end
+
+end ProverX64V3Clmul.Pool.Fixups
