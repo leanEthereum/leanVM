@@ -1,6 +1,17 @@
 name = "lean-prover-asm"
 version = "0.1.0"
-defaultTargets = ["ProverAsmRuntimeSchemas", "ProverAsmRuntime"]
+defaultTargets = [
+  "ProverAsm",
+  "NativeProver",
+  "NativeRustcProverArm",
+  "NativeRustcProverX64",
+  "ProverAsmWitness",
+  "ProverAsmHeavy",
+  "ProverAsmModelTranscript",
+  "ProverAsmModelKeccak",
+  "ProverAsmModelNtt",
+  "ProverAsmModelMerkle",
+]
 
 [leanOptions]
 warningAsError = true
@@ -8,16 +19,163 @@ autoImplicit = false
 relaxedAutoImplicit = false
 # Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
 weak.linter.concreteInstances = false
+# The mode of `heavy_decide` (`ProverAsm.Heavy`): `native_decide` (false, development) or `decide +kernel` (true). In
+# Lake's traces, so the two modes never share a build; `lake-build.py --kernel-checks` builds with it true. `weak.`:
+# the option exists only once `ProverAsm.Heavy` is imported.
+weak.proverAsm.kernelChecks = false
 
-# The statements this project proves (`Bridge/`): the runtime's contracts (`ProverAsm/Statement/Runtime*`).
+[[require]]
+name = "lean-sig-asm"
+path = "../lean_sig_asm"
+
+[[require]]
+name = "elf"
+path = "../elf"
+
+# The statements this project proves (`Bridge/`): the end theorems on rustc's machine code for the prover's
+# transcript, the ingested assembly and the definitions they need.
 [[require]]
 name = "bridge"
 path = "../../Bridge"
+
+# The specification (`Spec/`): the verifier's sponge transitions the machine code computes.
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+# The proved fast forms of the statement's Keccak, which the known answers' checker compiles with, and the round
+# with its lanes written out (`Fast.Keccak`), which the Keccak model's rows are compared with.
+[[require]]
+name = "fast"
+path = "../fast"
+
+# The field laws of `K` (`Common.FieldLaws`), which the NTT model's reassociations need.
+[[require]]
+name = "common"
+path = "../common"
 
 [[require]]
 name = "Kraken"
 git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+# Root theorem witnesses pinning `ProverAsm.Statement.Transcript.{X64,Arm}.Theorems` (`Bridge/`) to Lean's three axioms.
+[[lean_lib]]
+name = "ProverAsm"
+roots = ["ProverAsm.Transcript.X64", "ProverAsm.Transcript.Arm"]
+
+# Architecture-independent models and their facts, a block per directory.
+[[lean_lib]]
+name = "NativeProver"
+globs = ["NativeProver.+"]
+
+# The proofs over the ingested programs (`Bridge/NativeRustcProver{Arm,X64}/Transcript/Code/`), in `Transcript/Proof/`.
+[[lean_lib]]
+name = "NativeRustcProverArm"
+roots = []
+globs = ["NativeRustcProverArm.Transcript.Proof.+"]
+
+[[lean_lib]]
+name = "NativeRustcProverX64"
+roots = []
+globs = ["NativeRustcProverX64.Transcript.Proof.+"]
+
+# Printers of the ingested entry points, which `ingest/faithful.sh` assembles and compares with rustc's.
+[[lean_exe]]
+name = "print-transcript-code-arm"
+root = "PrintTranscriptCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-transcript-code-x64"
+root = "PrintTranscriptCodeX64"
+srcDir = "cli"
+
+# The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
+[[lean_exe]]
+name = "check-transcript-kat"
+root = "CheckTranscriptKat"
+srcDir = "cli"
+
+# Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
+[[lean_lib]]
+name = "ProverAsmWitness"
+globs = ["ProverAsm.Witness.+"]
+
+# `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
+[[lean_lib]]
+name = "ProverAsmHeavy"
+roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]
+
+# The Rust-shaped models of the prover's components (`crates/prover`, as the `x86v3clmul` tier compiles it),
+# one library per component, each with its equivalence to the specification's function.
+[[lean_lib]]
+name = "ProverAsmModelTranscript"
+roots = []
+globs = ["ProverAsm.Model.Transcript.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelKeccak"
+roots = []
+globs = ["ProverAsm.Model.Keccak.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelNtt"
+roots = []
+globs = ["ProverAsm.Model.Ntt.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelMerkle"
+roots = []
+globs = ["ProverAsm.Model.Merkle.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelLayout"
+roots = []
+globs = ["ProverAsm.Model.Layout.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWitness"
+roots = []
+globs = ["ProverAsm.Model.Witness.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelBus"
+roots = []
+globs = ["ProverAsm.Model.Bus.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelGkr"
+roots = []
+globs = ["ProverAsm.Model.Gkr.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelTable"
+roots = []
+globs = ["ProverAsm.Model.Table.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelRingSwitch"
+roots = []
+globs = ["ProverAsm.Model.RingSwitch.+"]
+
+[[lean_lib]]
+name = "ProverAsmModelWhir"
+roots = []
+globs = ["ProverAsm.Model.Whir.+"]
+
+# Calibration of the machine proofs of the `x86v3clmul` prover pin (Bridge's `ProverX64V3ClmulCode`): one scalar
+# function, its Rust-shaped model and its contract, proved with the scalar symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulCalib"
+roots = []
+globs = ["ProverX64V3Clmul.Calib.+"]
 
 # The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
 # level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
@@ -27,10 +185,12 @@ roots = []
 globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
   "ProverAsm.Runtime.Sites.+"]
 
-# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
-# witnesses that the contracts' hypotheses hold together.
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, the
+# witnesses that the contracts' hypotheses hold together, and the contracts applied at ingested call
+# sites (`ProverX64V3Clmul.Runtime`).
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
-  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness"]
+  "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverX64V3Clmul.Runtime.+"]
+

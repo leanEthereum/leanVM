@@ -41,8 +41,8 @@ directory elsewhere. Fails, listing each hit, on:
 * in every project, a requirement of `spec`, `security` or `bridge` other than exactly
   `{ name = "spec", path = "<path to Spec>" }` (`../../Spec` from a proof project, `../Spec` from
   `Security`) and likewise the others, each required where its project's row of `REQUIRES` names it and
-  nowhere else (`Proofs/lean_sig_asm` requires `spec` and `bridge`, `Proofs/fast` `spec` alone,
-  `Proofs/elf` `bridge` alone).
+  nowhere else (`Proofs/lean_sig_asm` and `Proofs/lean_prover_asm` require `spec` and `bridge`,
+  `Proofs/fast` `spec` alone, `Proofs/elf` `bridge` alone).
 * in every project, a library root, glob (a library's name, without `roots`) or executable root that
   matches a module of another project, as Lake matches them (a root `X` matches `X` and every `X.Y`, a
   glob `X.+` every `X.Y`, `X.*` both, `X` only `X`): Lake gives a module to the first package with a
@@ -147,9 +147,9 @@ REQUIRES = {
     "Proofs/common": ("Spec", "Security"),
     "Proofs/lean_vm": ("Spec", "Security"),
     "Proofs/lean_sig_asm": ("Spec", "Bridge"),
+    "Proofs/lean_prover_asm": ("Spec", "Bridge"),
     "Proofs/elf": ("Bridge",),
     "Proofs/lean_vm_asm": ("Spec", "Bridge"),
-    "Proofs/lean_prover_asm": ("Bridge",),
 }
 # Each proof project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
@@ -161,7 +161,8 @@ PREFIXES = {
                             "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
     "Proofs/lean_vm_asm": ("NativeVm", "NativeRustcVm", "NativeRustcVmArm", "NativeRustcVmX64", "VmAsm",
                            "VmAsmWitness"),
-    "Proofs/lean_prover_asm": ("ProverAsm",),
+    "Proofs/lean_prover_asm": ("NativeProver", "NativeRustcProverArm", "NativeRustcProverX64", "ProverAsm",
+                               "ProverAsmWitness", "ProverX64V3Clmul"),
 }
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
 CONFIG_FILE, MANIFEST_FILE = "lakefile.toml", "lake-manifest.json"
