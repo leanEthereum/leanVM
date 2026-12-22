@@ -184,14 +184,6 @@ end
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
-sym_walk wE := run code (jumpTable code) cuts entry.i entry.S
-sym_walk wA := run code (jumpTable code) cuts cA.i cA.S
-sym_walk wK := run code (jumpTable code) cuts cK.i cK.S
-sym_walk wM := run code (jumpTable code) cuts cM.i cM.S
-sym_walk wB := run code (jumpTable code) cuts cB.i cB.S
-sym_walk wL := run code (jumpTable code) cuts cL.i cL.S
-sym_walk wC2 := run code (jumpTable code) cuts cC2.i cC2.S
-sym_walk wC1 := run code (jumpTable code) cuts cC1.i cC1.S
 
 -- The calls of the stop entries: `capacity_overflow`, `panic_fmt` (twice), `handle_error` (three times).
 sym_walk wS30 := run code (jumpTable code) [] 30 stopS
