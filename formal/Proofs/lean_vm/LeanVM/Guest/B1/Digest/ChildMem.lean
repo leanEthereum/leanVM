@@ -37,7 +37,17 @@ variable {nc : ℕ} {W : ListFns}
 in its coverage slot at `g^rg`, its cells in the table at `g^eP`. -/
 def ChildMem (nc : ℕ) (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
   ∀ j < n, o j < L ∧ LoadHolds rd (gen ^ rg * gen ^ o j) 0 (mk j) ∧
-    ∀ c < nc, LoadHolds rd (gen ^ eP) (nc * o j + c) (cells.getD (nc * j + c) 0)
+    (∀ c < nc, LoadHolds rd (gen ^ eP) (nc * o j + c) (cells.getD (nc * j + c) 0)) ∧ PadAt nc j cells
+
+/-- **The padding of entries `s ..< s + k` of a held list**, as cells of their own. -/
+theorem ChildMem.pad_from {nc : ℕ} {rd : Reader} {rg eP L n : ℕ} {o : ℕ → ℕ} {cells : List E} {mk : ℕ → E}
+    (hm : ChildMem nc rd rg eP L n o cells mk) {s k : ℕ} (hsk : s + k ≤ n) :
+    ∀ j < k, PadAt nc j ((List.range (nc * k)).map fun i => cells.getD (nc * s + i) 0) := by
+  intro j hj e
+  have hnc : 1 ≤ nc := by rw [e]; decide
+  rw [getD_map_range _ (last_cell_lt hnc hj),
+    show nc * s + (nc * j + (nc - 1)) = nc * (s + j) + (nc - 1) by rw [Nat.mul_add, Nat.add_assoc]]
+  exact (hm (s + j) (by omega)).2.2.2 e
 
 /-- The slot after claim `j - 1`'s, `0` for the first: where the gap walk looks for claim `j`. -/
 def mStart (o : ℕ → ℕ) (j : ℕ) : ℕ := if j = 0 then 0 else o (j - 1) + 1

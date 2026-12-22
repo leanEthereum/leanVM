@@ -97,6 +97,28 @@ theorem recTms_of {ρ : X → E} {st : ℕ → X} {ws : List E} (hl : ws.length 
   refine List.ext_getElem (by simp [hl]) fun i h1 h2 => ?_
   simp [h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
 
+/-- `assert_in_k` on entry `j`'s last cell, named `cell`, at a leanPCS statement's cells: the padding check of
+`child_claims` and `child_claims_mono`. No command at another entry size. -/
+def padCmds (cell : ℕ → X) (nc j : ℕ) : List (Cmd X) :=
+  if nc = pcsCells then [.inK (.v (cell (nc * j + (nc - 1)))) (.v (cell (nc * j + (nc - 1))))] else []
+
+/-- **The padding check**: the entry's last cell is in `K`. -/
+theorem padCmds_iff (ρ : X → E) (cell : ℕ → X) (nc j : ℕ) :
+    Cmd.SatList rd ρ (padCmds cell nc j) ↔ (nc = pcsCells → IsInK (ρ (cell (nc * j + (nc - 1))))) := by
+  unfold padCmds
+  split
+  · rename_i h
+    simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, and_self, h, forall_const]
+  · rename_i h
+    simp only [Cmd.satList_nil, h, false_imp_iff]
+
+/-- The padding check calls no function. -/
+theorem padCmds_callsOk {C : CallRel} (cell : ℕ → X) (nc j : ℕ) : Cmd.CallsOk C rd (padCmds cell nc j) := by
+  unfold padCmds
+  split
+  · exact ⟨trivial, trivial⟩
+  · trivial
+
 /-- A record at `p · g^0` is the record at `p`. -/
 theorem recAt_zero {p : E} {ws : List E} : RecAt rd (p * gen ^ 0) ws ↔ RecAt rd p ws := by
   rw [pow_zero, mul_one]

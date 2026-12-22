@@ -168,13 +168,13 @@ theorem childClaimAt_of {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {rg eP L 
       (((List.range k).map fun j => gen ^ o (S + j)).getD j 0)
       ((List.range (nc * k)).map fun i => cells.getD (nc * S + i) 0) := by
   intro j hj
-  obtain ⟨hlt, hm, hc⟩ := hmem (S + j) (by omega)
+  obtain ⟨hlt, hm, hc, -⟩ := hmem (S + j) (by omega)
   have ho : ((List.range k).map fun j => gen ^ o (S + j)).getD j 0 = gen ^ o (S + j) := by
     simp [List.getD_eq_getElem?_getD, hj]
   rw [ho]
   refine ⟨rc_gpow hlow hL hlt, by
     rw [show base * gen ^ S * gen ^ j = base * gen ^ (S + j) by rw [pow_add, mul_assoc]]; exact hm,
-    fun c hc4 => ?_⟩
+    fun c hc4 => ?_, hmem.pad_from hSk j hj⟩
   have hlt' : nc * j + c < nc * k := by
     have : nc * (j + 1) ≤ nc * k := Nat.mul_le_mul_left _ hj
     rw [Nat.mul_succ] at this; omega
