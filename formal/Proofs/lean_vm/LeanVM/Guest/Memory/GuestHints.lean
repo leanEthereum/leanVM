@@ -2,7 +2,7 @@
   LeanVM.Guest.Memory.GuestHints
 
   Every function of the guest's core IR passes the heap hint check (`hintsAll`): the functions
-  other than `main` and the three loop helpers writing into its buffers form a closed set passing
+  other than `main` and the four loop helpers writing into its buffers form a closed set passing
   it.
 -/
 
@@ -98,7 +98,7 @@ theorem hintsX_callees {f : FnId} (hfx : f ∈ hintsX) {fn : Fn} (hf : coreProgr
   obtain ⟨hn, hc⟩ := chkH_find hf
   have hm : f ≠ fn_idx% «main» := by
     simp only [hintsX, List.mem_cons, List.not_mem_nil, or_false] at hfx
-    rcases hfx with rfl | rfl | rfl <;> decide
+    rcases hfx with rfl | rfl | rfl | rfl <;> decide
   subst hn
   intro c hc'
   obtain ⟨hcm, h | h | h⟩ := chkH_callees hc c hc'

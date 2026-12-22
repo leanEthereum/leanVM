@@ -59,7 +59,8 @@ inductive Kd where
 def carried : List (FnId × ℕ × Kd) :=
   [(fn_idx% «main_loop0», 2, .inK), (fn_idx% «main_loop0», 3, .inK),
     (fn_idx% «main_loop1», 2, .inK), (fn_idx% «main_loop1», 3, .inK),
-    (fn_idx% «main_loop6», 9, .inK), (fn_idx% «main_loop7», 5, .tab), (fn_idx% «verify_sub», 4, .tab),
+    (fn_idx% «main_loop2», 2, .inK), (fn_idx% «main_loop2», 3, .inK),
+    (fn_idx% «main_loop6», 12, .inK), (fn_idx% «main_loop7», 5, .tab), (fn_idx% «verify_sub», 4, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L0_L34», 1, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L16_L34», 1, .tab), (fn_idx% «certify_placement», 1, .tab),
     (fn_idx% «verify_tables», 8, .tab), (fn_idx% «claim_list_chain__L5», 0, .inK),
