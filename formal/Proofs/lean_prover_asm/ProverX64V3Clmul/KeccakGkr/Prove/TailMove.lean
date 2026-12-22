@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpenStep
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 
 /-!
@@ -118,6 +119,114 @@ theorem movedAt_reloc [Kraken.Labels] {a : OpenMoved} {e i e' i' : Nat} {d d' : 
   exact ⟨v1, w1, hw e e' 24 8 _ (by norm_num) he h3, v2, w3, hw i i' 72 8 _ (by norm_num) hi h6,
     v3, hw i i' 72 24 _ (by norm_num) hi h8, hw i i' 72 32 _ (by norm_num) hi h9,
     v4, hw i i' 72 48 _ (by norm_num) hi h11, hw i i' 72 56 _ (by norm_num) hi h12⟩
+
+/-- `c2032`'s regions but the stack arguments' are `c2020`'s, the ghosts `σopen` changes only `75`. -/
+theorem c2032_regions_lt {g : Nat → BitVec 64} {env : Env} (hg : env.vars = g) {r : Nat}
+    (hr : r < 8) : (c2032.regions (gOf σopen env))[r]? = (c2020.regions g)[r]? := by
+  subst hg
+  rw [Cut.regions_get, Cut.regions_get]
+  rcases (show r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 ∨ r = 7 by omega) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+
+/-- **The moves before `open`**: from `c2020`, the scratch's blocks freed, to `c2032`. -/
+theorem move_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2020 (LoopX c pl fun _ ↦ []) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ ∃ g', At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g' st') st := by
+  refine At2.walk hp hA w2020 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hmv, hwh⟩ := hA.p
+  simp only [List.nil_append] at hrun hpos hdisj
+  obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
+  have hS40 : 40 ≤ c.S := by
+    have := he.eqStack; unfold SlotWeights.frameBytes Mle.EqTab.frameSize at this; omega
+  let env := c2020.envAt k g st.data
+  have hAc : DropCut c2020 := dropCut_tbase _ _ _ _
+  have hb0' := drop_region0 (k := k) hAc hA.fixed.base_eq st.data
+  have hlimS : ∀ q ∈ limMove, q.1 = 0 ∧ q.2.2 ≤ 2016 := by decide
+  have hs1 := hm.sameOutside_within hA.wf ww2020
+  have hk1 := hm.kept_ro hA.wf
+  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' hlimS hp
+  -- What the walk kept: the claim, the run's blocks.
+  have hkB : ∀ p, InRegions (a.taken ++ dropBl g) p → st1.data.dmem.get? p = st.data.dmem.get? p :=
+    fun p ⟨b, hb, hin⟩ ↦ hs1 p fun hl ↦ he.prov_off ((hrun.blocks b hb).2 p hin)
+      (inLim_stack he hb0' hlimS hl)
+  have hkC : ∀ p, InRange (fa c 1048) 456 p → st1.data.dmem.get? p = st.data.dmem.get? p :=
+    fun p hp ↦ hs1 p fun hl ↦ inLim_off he hb0' (o := 1048) (n := 456) (by norm_num)
+      (by decide) hp hl
+  have hcl1 := claimAt_held (F := fun p ↦ InRange (fa c 1048) 456 p) hcl (fun _ h ↦ h)
+    (bl := a.taken ++ dropBl g) (fun b hb ↦ by rw [← claim_dropBl]; simp [hb])
+    fun p hp ↦ hp.elim (hkC p) (hkB p)
+  have hmv1 := movedAt_reloc (e' := 208) (i' := 592) hmv
+    (moved_of_ok hA hm hb0' (by norm_num) mv_eq) (moved_of_ok hA hm hb0' (by norm_num) mv_ai)
+    fun p ⟨b, hb, hin⟩ ↦ hkB p ⟨b, List.mem_append_left _ hb, hin⟩
+  obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12⟩ := hmv1
+  -- The stack arguments' region.
+  have h75 : gOf σopen env 75 = c.base - BitVec.ofNat 64 32 := by
+    show (Sym.ptr 0 (-32)).eval env = _
+    simp only [Sym.eval]
+    rw [Env.base_eq hb0', BitVec.sub_eq_add_neg]
+    congr 1
+  have hreg8 : ∀ r b n, (c2032.regions (gOf σopen env))[r]? = some (b, n) → 8 ≤ r →
+      r = 8 ∧ b = c.base - BitVec.ofNat 64 32 ∧ n = 32 := fun r b n hb h8 ↦ by
+    rw [Cut.regions_get, show c2032.rs = rs0 ++ [(75, 32)] from rfl] at hb
+    rcases (show r = 8 ∨ 9 ≤ r by omega) with rfl | h9
+    · simp only [show (rs0 ++ [(75, 32)])[8]? = some (75, 32) from rfl, Option.map_some,
+        Option.some.injEq, Prod.mk.injEq] at hb
+      exact ⟨rfl, hb.1 ▸ h75, hb.2.symm⟩
+    · rw [List.getElem?_eq_none (by simp [rs0_eq]; omega)] at hb
+      cases hb
+  have hreg0 : (c2032.envAt k (gOf σopen env) st1.data).regions[0]? = some (c.base, 2016) := by
+    show (c2032.regions _)[0]? = _
+    rw [c2032_regions_lt rfl (by norm_num)]
+    exact hb0'
+  have hregA : (c2020.envAt k g st.data).regions = entryC.regions (gE c) :=
+    regions_onEntry (at2_ofT hA rfl) ⟨rfl, rfl⟩
+  have hfr : Fresh2 c.m0 st1.data (OutT c) c2032 (gOf σopen env) 8 := by
+    intro r hr b n hb
+    obtain ⟨rfl, rfl, rfl⟩ := hreg8 r b n hb hr
+    have hb8 : ∀ p, InRange (c.base - BitVec.ofNat 64 32) 32 p → Out c p :=
+      fun p hp ↦ .inr (.inl (c2032_r8 he hp).2.1)
+    refine ⟨fun i hi ↦ hk01 _ (c2032_r8 he (inRange_of_lt _ hi)).2.2.1, ?_,
+      fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (List.mem_singleton_self 8) h,
+      fun _ i hi ↦ .inl (.inl (hb8 _ (inRange_of_lt _ hi)))⟩
+    · show _ ≤ _
+      rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
+        BitVec.toNat_ofNat]
+      omega
+    · have hr2 : r2 < 8 := by
+        by_contra h
+        exact hne (hreg8 r2 b2 n2 hb2 (by omega)).1
+      rw [c2032_regions_lt rfl hr2] at hb2
+      have hb2' : (entryC.regions (gE c))[r2]? = some (b2, n2) := by rw [← hregA]; exact hb2
+      obtain ⟨-, -, hno⟩ := he.regions_clean hb2'
+      have hn2 : 0 < n2 := by
+        rw [entry_regions] at hb2'
+        rcases (show r2 = 0 ∨ r2 = 1 ∨ r2 = 2 ∨ r2 = 3 ∨ r2 = 4 ∨ r2 = 5 ∨ r2 = 6 ∨ r2 = 7 by
+          omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hb2' <;> norm_num
+      exact apart_of_class (P := Out c) (r := (c.base - BitVec.ofNat 64 32, 32)) (s := (b2, n2))
+        (by norm_num) hn2 hb8 fun p hp ho ↦ by
+          obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+          exact hno i hi ho
+  refine ⟨_, At2.nextF (B := c2032) (H' := NoH) hA hm hpc e2032 hfr (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+    (covered_cov (fun _ _ ↦ rfl) e2032_cov fun a h ↦ h)
+    ⟨hm.df.trans hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun1, hpos, hdisj, hcl1,
+      m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, hwh⟩⟩
+  · have hb8 : (c2032.envAt k (gOf σopen env) st1.data).regions[8]? =
+        some (c.base - BitVec.ofNat 64 32, 32) := by
+      show (c2032.regions _)[8]? = _
+      rw [Cut.regions_get]
+      show some (gOf σopen env 75, 32) = _
+      rw [h75]
+    simp only [show c2032.aliases = argAliases from rfl, argAliases, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;>
+    · simp only [Sym.eval]
+      rw [Env.base_eq hreg0, Env.base_eq hb8, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+      congr 1
+  · rw [show c2032.bounds = [alignFact 0 16] from rfl, List.mem_singleton] at hq
+    subst hq
+    exact align0 he hreg0
 
 end
 
