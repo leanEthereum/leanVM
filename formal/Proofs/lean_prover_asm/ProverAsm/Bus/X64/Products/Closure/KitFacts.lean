@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Closure.KitMsg
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Reduce
+public import ProverAsm.Keccak.X64.HashMany.Lanes
 public import Elf.X64.Sym.Cfg.Cut
 
 /-!
@@ -30,7 +31,8 @@ accumulator's old word. `factsOk_inv`: the target cut's facts hold.
 namespace ProverAsm.Bus.X64.Products.Closure
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Field.Lanes LeanVM.Parameters
-open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk redS orders redS_eval)
+open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk xo shr60 zS xor64 add64 shr64 shl64 nib_lt vlaneAt_map)
+open ProverAsm.Keccak.X64.HashMany (xorLeaves eval_xorLeaves perm_xor)
 
 @[expose] public section
 
@@ -105,13 +107,28 @@ def xorVars : Nat → Sym → List Nat
 operand. -/
 def redVars (T : Sym) : List Nat := xorVars 3 T
 
-/-- `T` is the code's reduction (`redS`) of lane `i` of coefficient `m` of `P`, its low word the
-ghost `lo`, its high word the ghost of `net P m i true`, at any vector lane `j` (a reduced lane reads
-only its own lane of the high words). -/
+/-- A 64-bit lane rejoined from its two dwords, as `vpshufd` leaves it. -/
+def jn (x : Sym) : Sym := join32 (halfLane x 0) (halfLane x 1)
+
+/-- A high word's nibble truncated to its low dword, as a mask lane `vpshufd` leaves. -/
+def mask32 (x : Sym) : Sym := .un .trunc .W32 (shr60 x)
+
+/-- A lane reduced (`ProductsInto.Kernel.redS`), the nibbles' lanes `mk` of the high words. -/
+def redM (mk : Sym → Sym) (lo : Sym) (his : List Sym) (j : Nat) : Sym :=
+  xo (xo (xo lo (shufLaneSym tabV4 (his.map mk) j)) (.bin .shl .W64 (zS (vlaneAt his j)) (.lit 3)))
+    (zS (vlaneAt his j))
+
+/-- `T` is `R`, or the XOR of the same values in another order. -/
+def sameXor (T R : Sym) : Bool := T == R || (xorLeaves T).isPerm (xorLeaves R)
+
+/-- `T` is the code's reduction (`redM`) of lane `i` of coefficient `m` of `P`, its low word the
+ghost `lo`, its high word the ghost of `net P m i true` (or that ghost rejoined, `jn`), its nibbles
+`shr60` or `mask32`, its XORs in any order, at any vector lane `j` (a reduced lane reads only its own
+lane of the high words). -/
 def isRed (F : List (Nat × Fact A)) (T : Sym) (P : A) (m i lo : Nat) : Bool :=
   match ghostOf F (.net P m i true) with
-  | some h => decide (m < 3) && (List.range 4).any fun j =>
-    orders.any fun s => T == redS s (.var lo) [.var h, .var h, .var h, .var h] j
+  | some h => decide (m < 3) && [Sym.var h, jn (.var h)].any fun hh => [shr60, mask32].any fun mk =>
+    (List.range 4).any fun j => sameXor T (redM mk (.var lo) [hh, hh, hh, hh] j)
   | none => false
 
 /-- `T` as a reduction of a product's unreduced words: the product's limb. -/
@@ -120,8 +137,8 @@ def redLeaf (F : List (Nat × Fact A)) (T : Sym) : Option (List (Lf A)) :=
     | some (.net P m i false) => if isRed F T P m i lo then some [.at P m i] else none
     | _ => none
 
-/-- The leaves a source cut's value is: a ghost with a `lim` or an `acc` fact, an input's load, a
-reduction of a product's unreduced words. -/
+/-- The leaves a source cut's value is: a ghost with a `lim`, an `acc` or an `xs` fact, an input's
+load, a reduction of a product's unreduced words. -/
 def leafOf (R : Arith A) (F : List (Nat × Fact A)) : Sym → Option (List (Lf A))
   | .var j => match F.lookup j with
     | some (.lim as m i) => some (lims R as m i)
@@ -233,20 +250,77 @@ theorem net_val (hF : FactsHold R F env.vars) {j : Nat} {P : A} {m i : Nat} {hi 
     (h : (j, Fact.net P m i hi) ∈ F) :
     ∃ l, netOf R P m i hi = some l ∧ env.vars j = denD (Lf.val R env.vars) l := hF _ h
 
+omit [DecidableEq A] in
+theorem eval_jn (x : Sym) : (jn x).eval env = x.eval env := by
+  rw [jn, eval_join32, eval_halfLane0, eval_halfLane1]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_append]
+  by_cases h : i < 32
+  · simp [h, ext, low]
+  · simp [h, BitVec.getLsbD_ushiftRight, show 32 + (i - 32) = i by omega, show i - 32 < 32 by omega]
+
+omit [DecidableEq A] in
+theorem eval_mask32 (x : Sym) : (mask32 x).eval env = x.eval env >>> 60 := by
+  show UnOp.apply .trunc .W32 (BinOp.apply .shr .W64 (x.eval env) (BitVec.ofNat 64 60)) = _
+  rw [shr64 _ (by decide)]
+  have h := nib_lt (x.eval env)
+  apply BitVec.eq_of_toNat_eq
+  have h32 : (2 : Nat) ^ Width.W32.bits = 4294967296 := rfl
+  simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, h32]
+  omega
+
+omit [DecidableEq A] in
+/-- **A reduced lane's value** is the reduction of its two words. -/
+theorem redM_eval {mk : Sym → Sym} (hmk : ∀ x, (mk x).eval env = x.eval env >>> 60) (lo : Sym)
+    {his : List Sym} (hl : his.length = 4) {j : Nat} (hj : j < 4) :
+    (redM mk lo his j).eval env = red (lo.eval env) ((vlaneAt his j).eval env) := by
+  let m : BitVec 256 := BitVec.ofLanes .W256 .W64
+    (fun k => (vlaneAt (his.map mk) k.val).eval env) (by decide)
+  have hm : VecOk env (his.map mk) m := fun k hk =>
+    lane64_ofLanes .W256 _ (by decide) (j := k) (by simp only [AvxWidth.bits]; omega)
+  have hv : lane64 m j = (vlaneAt his j).eval env >>> 60 := by
+    rw [hm j (by omega), vlaneAt_map _ (by omega)]
+    exact hmk _
+  have hsp := shuf_spill4 hm hj hv (nib_lt _)
+  rw [red_asm]
+  simp only [redM, xo, zS, Sym.eval, xor64, add64, shl64 _ (show 3 < 64 by decide), hsp]
+  generalize (vlaneAt his j).eval env = h
+  rw [BitVec.xor_comm h (h + h)]
+  ac_rfl
+
+omit [DecidableEq A] in
+theorem sameXor_eval {T R : Sym} (h : sameXor T R = true) : T.eval env = R.eval env := by
+  unfold sameXor at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · rw [eq_of_beq h]
+  · rw [eval_xorLeaves env T, eval_xorLeaves env R]
+    exact perm_xor ((List.isPerm_iff.mp h).map _)
+
 theorem isRed_eval (hR : R.Ok) (hF : FactsHold R F env.vars) {T : Sym} {P : A} {m i lo : Nat}
     (hlo : (lo, Fact.net P m i false) ∈ F) (h : isRed F T P m i lo = true) :
     T.eval env = lwk m (R.val P i) := by
   unfold isRed at h
   split at h
   · rename_i hh eh
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range, beq_iff_eq] at h
-    obtain ⟨hm3, j, hj, s, -, rfl⟩ := h
-    rw [redS_eval s _ (by rfl) hj]
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range] at h
+    obtain ⟨hm3, x, hx, mk, hmk, j, hj, hs⟩ := h
+    have hmk' : ∀ y, (mk y).eval env = y.eval env >>> 60 := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hmk
+      rcases hmk with rfl | rfl
+      · exact fun y => shr64 _ (by decide)
+      · exact eval_mask32
+    rw [sameXor_eval hs, redM_eval hmk' _ (by rfl) hj]
     obtain ⟨llo, hllo, vlo⟩ := net_val hF hlo
     obtain ⟨lhi, hlhi, vhi⟩ := net_val hF (ghostOf_mem eh)
-    have hv : (vlaneAt [Sym.var hh, .var hh, .var hh, .var hh] j).eval env = env.vars hh := by
+    have hxv : x.eval env = env.vars hh := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl
+      · rfl
+      · exact eval_jn _
+    have hv : (vlaneAt [x, x, x, x] j).eval env = env.vars hh := by
       match j, hj with
-      | 0, _ | 1, _ | 2, _ | 3, _ => rfl
+      | 0, _ | 1, _ | 2, _ | 3, _ => exact hxv
     rw [hv]
     show red (env.vars lo) _ = _
     rw [vlo, vhi, red_netOf hR hm3 hllo hlhi]
@@ -304,6 +378,24 @@ theorem gOf_some {σ : List (Nat × Sym)} {j : Nat} {T : Sym} (h : σ.lookup j =
 omit [DecidableEq A] in
 theorem gOf_none {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
+
+omit [Kraken.Labels] in
+/-- The checks of a list of facts, in two parts (a kernel check per part). -/
+theorem factsOk_split {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)} {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (n : Nat)
+    (h1 : factsOk R σ F (F'.take n) accSpec = true) (h2 : factsOk R σ F (F'.drop n) accSpec = true) :
+    factsOk R σ F F' accSpec = true := by
+  rw [← List.take_append_drop n F']
+  simp only [factsOk, List.all_append, Bool.and_eq_true] at h1 h2 ⊢
+  exact ⟨h1, h2⟩
+
+omit [Kraken.Labels] in
+/-- The checks of the facts from `a` on: the `n` from `a`, then those from `a + n` on. -/
+theorem factsOk_drop {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
+    {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (a n : Nat)
+    (h1 : factsOk R σ F ((F'.drop a).take n) accSpec = true)
+    (h2 : factsOk R σ F (F'.drop (a + n)) accSpec = true) :
+    factsOk R σ F (F'.drop a) accSpec = true :=
+  factsOk_split n h1 (by rw [List.drop_drop]; exact h2)
 
 /-- **The target cut's facts**, from the source's and the checks. -/
 theorem factsOk_inv (hR : R.Ok) {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
