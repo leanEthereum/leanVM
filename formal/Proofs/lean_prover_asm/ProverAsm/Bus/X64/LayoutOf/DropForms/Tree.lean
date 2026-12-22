@@ -70,6 +70,46 @@ theorem TreeAt.live {i : Nat} {n : Node} {h k j : Nat} {C : List (BitVec 64 × N
 
 end
 
+/-- **The live nodes are among the tree's nodes.** -/
+theorem rest_subperm : ∀ (n : Node) (k : Nat), (restBlocks n k).Subperm (nodeBlocks n)
+  | .mk a keys edges, k => by
+    rw [restBlocks_mk, nodeBlocks_mk]
+    refine (List.subperm_cons _).mpr ?_
+    split
+    · rename_i hp
+      have hsplit : edges.flatMap nodeBlocks = (edges.take (pick (edges.map count) k).1).flatMap nodeBlocks ++
+          (nodeBlocks edges[(pick (edges.map count) k).1] ++
+            (edges.drop ((pick (edges.map count) k).1 + 1)).flatMap nodeBlocks) := by
+        have he := List.take_append_drop (pick (edges.map count) k).1 edges
+        rw [List.drop_eq_getElem_cons hp] at he
+        have h2 := congrArg (List.flatMap nodeBlocks) he.symm
+        exact h2.trans (by rw [List.flatMap_append, List.flatMap_cons])
+      rw [hsplit]
+      exact (((rest_subperm _ _).append (List.Subperm.refl _)).trans
+        (List.sublist_append_right _ _).subperm)
+    · exact List.nil_subperm
+termination_by n => n
+decreasing_by
+  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
+  simp only [Node.mk.sizeOf_spec]
+  omega
+
+/-- **A form's tree's blocks are among the trees'.** -/
+theorem tree_sublist {ns : List (Option Node)} {i : Nat} {n : Node} (hn : ns[i]? = some (some n)) :
+    n.blocks.Sublist (treeBlocks ns) := by
+  have hi : i < ns.length := (List.getElem?_eq_some_iff.mp hn).1
+  have : treeBlocks ns = treeBlocks (ns.take i) ++ treeBlocks (ns.drop i) := by
+    simp only [treeBlocks]
+    rw [← List.flatMap_append, List.take_append_drop]
+  rw [this, drop_tree hn]
+  exact (List.sublist_append_left _ _).trans (List.sublist_append_right _ _)
+
+/-- **The tree's live nodes** are among the trees' blocks, up to order. -/
+theorem rest_tree {ns : List (Option Node)} {i : Nat} {n : Node} (hn : ns[i]? = some (some n)) (k : Nat) :
+    (restBlocks n k).Subperm (treeBlocks ns) :=
+  ((rest_subperm n k).trans (List.sublist_append_left _ _).subperm |>.trans
+    (blocks_perm n).symm.subperm).trans (tree_sublist hn).subperm
+
 /-- The path's first node is the front edge's leaf. -/
 theorem step0_addr {d : DataMem} {n : Node} {h k : Nat} (hF : FrontAt d h none n k) :
     (stepAt n k 0).addr = (frontEdge n k).1 ∧ 0 < (path n k).length := by

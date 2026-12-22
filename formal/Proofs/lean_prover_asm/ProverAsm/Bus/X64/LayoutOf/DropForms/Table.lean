@@ -134,6 +134,11 @@ theorem climb_lt (p : Nat) {q : Nat} (hq : q ≤ 3) : 4 * (2 ^ 64 - p) + q < phB
   have : 4 * (2 ^ 64 - p) + q ≤ 4 * 2 ^ 64 + 3 := by omega
   exact Nat.lt_of_le_of_lt this (by unfold phB; decide)
 
+/-- A later phase of the same tree, form and entries left, is below. -/
+theorem inTree_lt {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e ph ph' : Nat}
+    (hph : ph' < ph) : inTree g' e ph' < inTree g e ph := by
+  unfold inTree; rw [h4, h20]; omega
+
 /-- **A tree cut's measure is below its form's root** (`fo`), at most `2^64` entries left. -/
 theorem tree_lt_fo {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e ph : Nat}
     (he : e ≤ 2 ^ 64) (hph : ph < 8 * phB) :
@@ -147,6 +152,7 @@ theorem tree_lt_fo {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g
 section
 variable {ns : List (Option Node)} {g : Nat → BitVec 64} {d : MachineData}
 
+theorem μ_zr : μ ns 3 g d = ((g 4).toNat - (g 20).toNat) * formB + 0 := by simp [μ]
 theorem μ_fo : μ ns 1 g d = ((g 4).toNat - (g 20).toNat) * formB + (formB - 2) := by simp [μ]
 theorem μ_zc : μ ns 2 g d = inTree g 0 (phB + 1) := by simp [μ]
 theorem μ_kl : μ ns 4 g d = inTree g ((g 23).toNat + 1) (2 * phB + 2) := by simp [μ]

@@ -39,11 +39,6 @@ sym_walk wRx5 := run code (jumpTable code) cuts (rx 5).i (rx 5).S
 sym_walk wRx6 := run code (jumpTable code) cuts (rx 6).i (rx 6).S
 sym_walk wRx7 := run code (jumpTable code) cuts (rx 7).i (rx 7).S
 
-/-- A later phase of the same tree, form and entries left, is below. -/
-theorem inTree_lt {g g' : Nat → BitVec 64} (h4 : g' 4 = g 4) (h20 : g' 20 = g 20) {e ph ph' : Nat}
-    (hph : ph' < ph) : inTree g' e ph' < inTree g e ph := by
-  unfold inTree; rw [h4, h20]; omega
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List FormRs}
   {ns : List (Option Node)} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}

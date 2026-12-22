@@ -8,7 +8,8 @@ public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Live
 The parts of the front's path that a walk over a tree's links uses, apart from any function's code:
 the front's situation (`Sit`), the path's `j`th node (`stepAt`), `path_split`'s parts (`Split`), the
 blocks freed so far (`freedTo`, `Live`). A descent's node (`NodeD`) or edge word (`SlotD`) leads to
-the target leaf edge in `r` loads from it (`nodeD_succ`, `nodeD_zero`, `slot_next`, `slot_node`).
+the target leaf edge in `r` loads from it (`nodeD_succ`, `nodeD_zero`, `slot_next`, `slot_node`). A
+path's links (`chain_get`), its nodes' sizes (`path_size`), a node's place in it (`idxOf_getElem`).
 Shared by `dying_next` and the drop of a `Form` (`drop_glue::<[Form]>`), which inlines it.
 -/
 
@@ -56,6 +57,55 @@ def SlotD (D : DataMem) (bs F : List (BitVec 64 × Nat)) (tgt : BitVec 64 × Nat
   0 < r ∧ (∃ b, Live bs F b ∧ ∃ o, o + 8 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o) ∧
     ∃ c par, UsizeAt D a c.addr.toNat ∧ ShapeAt D (r - 1) par c ∧ frontEdge c 0 = tgt ∧
       ∀ b ∈ nodeBlocks c, Live bs F b
+
+/-! ## Links along a list -/
+
+/-- **A node's links in a chain**: its parent the next node, at the edge the path takes from it; the
+last node's parent `par`; an edge at most the key count; each node above the first internal. -/
+theorem chain_get {d : DataMem} : ∀ {par : Option (BitVec 64 × Nat)} {L : List Step},
+    Chain d par L → ∀ j (hj : j < L.length),
+    HeadAt d (if h : j + 1 < L.length then some (L[j + 1].addr, L[j + 1].idx) else par)
+      L[j].addr L[j].len ∧ L[j].idx ≤ L[j].len ∧ ∀ h : j + 1 < L.length, L[j + 1].size = 640
+  | _, [], _, j, hj => absurd hj (Nat.not_lt_zero _)
+  | _, [s], hc, 0, _ => by simpa [Chain] using hc
+  | _, [_], _, j + 1, hj => by simp at hj
+  | _, s :: s' :: t, hc, 0, _ => by
+    obtain ⟨h1, h2, h3, -⟩ := hc
+    simpa using ⟨h1, h2, h3⟩
+  | par, s :: s' :: t, hc, j + 1, hj => by
+    have := chain_get hc.2.2.2 j (by simpa using hj)
+    simpa using this
+
+theorem stepAt_eq {n : Node} {k j : Nat} (hj : j < (path n k).length) :
+    stepAt n k j = (path n k)[j] := by
+  unfold stepAt; simp [List.getD_eq_getElem?_getD, hj]
+
+/-- The place of a list's `j`th element when none before it is equal to it. -/
+theorem idxOf_getElem {α : Type} [BEq α] [LawfulBEq α] :
+    ∀ {l : List α} {j : Nat} (hj : j < l.length), (∀ i (hi : i < j), l[i] ≠ l[j]) → l.idxOf l[j] = j
+  | [], _, hj, _ => absurd hj (Nat.not_lt_zero _)
+  | a :: t, 0, _, _ => by simp
+  | a :: t, j + 1, hj, h => by
+    have ha : (a == (a :: t)[j + 1]) = false := beq_eq_false_iff_ne.mpr (h 0 (by omega))
+    rw [List.idxOf_cons, ha]
+    simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_right_cancel_iff]
+    simp only [List.getElem_cons_succ]
+    exact (idxOf_getElem (by simpa using hj) fun i hi => by simpa using h (i + 1) (by omega))
+
+/-- A path's node is at least 544 bytes. -/
+theorem path_size : ∀ (n : Node) (k : Nat), ∀ x ∈ path n k, 544 ≤ x.size
+  | .mk a keys edges, k, x, hx => by
+    rw [path_mk] at hx
+    split at hx
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact path_size _ _ x hx
+      · rw [List.mem_singleton] at hx; subst hx; exact size_ge edges
+    · rw [List.mem_singleton] at hx; subst hx; exact size_ge edges
+termination_by n => n
+decreasing_by
+  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
+  simp only [Node.mk.sizeOf_spec]
+  omega
 
 /-! ## Descents' nodes -/
 
