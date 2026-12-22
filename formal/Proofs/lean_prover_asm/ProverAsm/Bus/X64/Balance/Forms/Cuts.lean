@@ -70,7 +70,7 @@ def ownSlots : List Nat := [248, 256, 264] ++ (List.range 9).map (1888 + 8 * ·)
 def inW : List Write := loopW.filter fun w => !(ownSlots.map (· + 8)).contains w.off
 
 /-- The words every cut has: the GOT slots, the pushes, the stack arguments, `inW`. -/
-def baseW : List Write := gotWords 1 gotSyms ++ pushW ++ argsW ++ inW
+def fBaseW : List Write := gotWords 1 gotSyms ++ pushW ++ argsW ++ inW
 
 /-- The claims' `Vec`: capacity `0`, buffer `8`, length `0`. -/
 def claimsW : List Write := [slotW 248 (.lit 0), slotW 256 (.lit 8), slotW 264 (.lit 0)]
@@ -111,7 +111,7 @@ def cS : Cut2 :=
   { c0 with
     i := 3467
     regs := [(.rsp, .ptr 0 8)]
-    words := baseW ++ [slotW 2512 (.var 29)]
+    words := fBaseW ++ [slotW 2512 (.var 29)]
     dirty := dirtyD
     ret := 3472 }
 
@@ -121,7 +121,7 @@ def cM (s : Nat) : Cut2 :=
     i := mallocRets.getD s 0
     rs := if s = 0 then c0.rs else rsSp
     regs := [(.rsp, .ptr 0 8), (.rax, .var 201)]
-    words := baseW ++ claimsW ++ doneW s ++
+    words := fBaseW ++ claimsW ++ doneW s ++
       (if s = 0 then [slotW 2512 (.var 29)] else slotW 2512 (.ptr 7 0) :: spansW)
     dirty := dirtyD
     ro := if s = 0 then c0.ro else c0.ro ++ [7]
@@ -129,7 +129,7 @@ def cM (s : Nat) : Cut2 :=
 
 /-- The words of the cuts with the spans and the forms' block: `tables` finished. -/
 def blkW (s t : Nat) : List Write :=
-  baseW ++ claimsW ++ doneW s ++ slotW 2512 (.ptr 7 0) :: spansW ++ blockW t
+  fBaseW ++ claimsW ++ doneW s ++ slotW 2512 (.ptr 7 0) :: spansW ++ blockW t
 
 /-- **Side `s`'s forms' block** (region 8, born, 432 bytes), RBX its address. -/
 def cB (s : Nat) : Cut2 :=
