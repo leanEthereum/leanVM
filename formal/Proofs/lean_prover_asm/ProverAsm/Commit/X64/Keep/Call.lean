@@ -91,7 +91,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) {r : BitVec 64 × Nat}
     (hr : r ∈ ProverAsm.Statement.tableRegions commitTables ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-    (hmap : Mapped m0.dmem r.1 r.2) {i : Nat} (hi : i < r.2) :
+    {i : Nat} (hi : i < r.2) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -, hro⟩ := id h
@@ -104,12 +104,13 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     · exact .inr h
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
   have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_add r.1 hi (by unfold NoWrap at hnw; omega)
-  have hro' := hro r (by
+  obtain ⟨hmap, hro'⟩ := hro r (by
     rcases List.mem_append.mp hr with h | h
     · exact List.mem_append_left _ h
     · rw [List.mem_singleton] at h
       subst h
-      simp) i hi
+      simp)
+  have hro' := hro' i hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
