@@ -13,9 +13,11 @@ takes that to `FlagsAt`, the flags `finish` checks:
 - the blocks' first rows, divided by `2^b`, are a permutation of the window's block indices
   (`blocks_div_perm`);
 - `SinkAbsorbs`: a call of the sink on a block it may take represents the model's `absorb` of the
-  block's rows, with exactly that block newly done. The absorb's machine proof gives it; here it is a
-  hypothesis;
-- under it, the calls in the order `bs` represent `absorbAll` over that order (`sinkRun_rep`), and
+  block's rows, with exactly that block newly done. The site's simulation gives it
+  (`MerkleSinkSim.lean`); here it is a hypothesis;
+- `RepSteps`: such a call, on memory `Rep` represents, keeps `Inv` and the other blocks not done and
+  fitting (`SinkJob.Steps` gives it on all memory);
+- under them, the calls in the order `bs` represent `absorbAll` over that order (`sinkRun_rep`), and
   for the Merkle representation (`MerkleRep`: the nodes and counters as `RepMem`, the flags' bytes the
   blocks done once allocated) leave `FlagsAt` of the window's blocks, the same as for the claims in
   index order (`sinkRun_flagsAt`);
@@ -87,12 +89,28 @@ def SinkAbsorbs (π : KeccakState → KeccakState) (j : SinkJob) (Rep : DataMem 
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     Rep (j.eff first (blk first) d) (st.absorb π first (rowsOf (blk first))) fun g ↦ done g || g == first / 2 ^ b
 
+/-- **The sink's calls keep what the next calls need**, on the memories `Rep` represents: a call on a block it
+may take (`Inv`, not done, its rows fit) keeps `Inv`, and the other blocks not done and fitting. `SinkJob.Steps`
+gives it for every memory (`SinkJob.Steps.repSteps`); the Merkle site's from its simulation. -/
+def RepSteps (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
+    Prop :=
+  ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
+    j.Inv (j.eff first (blk first) d) ∧
+      ∀ g, g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d →
+        ¬ j.Done (j.eff first (blk first) d) g ∧ j.Fits b g (blk g).length (j.eff first (blk first) d)
+
+theorem _root_.ProverAsm.Statement.Commit.X64.SinkJob.Steps.repSteps {j : SinkJob} (hj : j.Steps)
+    (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) : RepSteps j Rep b blk :=
+  fun _ _ _ first hI _ _ _ ↦ by
+    obtain ⟨hI', -, hnd, hfit⟩ := hj first _ _ hI
+    exact ⟨hI', fun g hg h1 h2 ↦ ⟨hnd g hg h1, hfit b g _ hg h2⟩⟩
+
 /-- **The sink's calls represent `absorbAll`**: under `SinkAbsorbs`, the calls on distinct aligned
 blocks `bs` that the sink may take, in that order, represent `absorbAll` over their indices in that
 order, with those blocks done. -/
 theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
     {Rep : DataMem → Builder → (Nat → Bool) → Prop} {b N start numNtts : Nat} {lane : Nat → Array K}
-    {rowsOf : List K → List (List UInt8)} (hj : j.Steps)
+    {rowsOf : List K → List (List UInt8)} (hj : RepSteps j Rep b (blockRows N start numNtts b lane))
     (hA : SinkAbsorbs π j Rep b rowsOf (blockRows N start numNtts b lane)) :
     ∀ (bs : List Nat) (d : DataMem) (st : Builder) (done : Nat → Bool), bs.Nodup → (∀ x ∈ bs, 2 ^ b ∣ x) →
       j.Inv d → (∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d) →
@@ -109,12 +127,11 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
     obtain ⟨hnot, hfit⟩ := hok x List.mem_cons_self
     have hxe : x / 2 ^ b * 2 ^ b = x := Nat.div_mul_cancel (hdv x List.mem_cons_self)
     have h1 := hA d st done x hI hnot hfit hR
-    obtain ⟨hI', -, hnd2, hfit2⟩ := hj x (blockRows N start numNtts b lane x) d hI
+    obtain ⟨hI', hnext⟩ := hj d st done x hI hnot hfit hR
     have ih := sinkRun_rep hj hA bs _ _ _ hnd' (fun y hy ↦ hdv y (List.mem_cons_of_mem _ hy)) hI'
       (fun y hy ↦ by
-        have hne : y ≠ x := fun e ↦ hx (e ▸ hy)
         obtain ⟨h1, h2⟩ := hok y (List.mem_cons_of_mem _ hy)
-        exact ⟨hnd2 y hne h1, hfit2 b y _ hne h2⟩) h1
+        exact hnext y (fun e ↦ hx (e ▸ hy)) h1 h2) h1
     have he : (fun g ↦ done g || decide (g ∈ (x :: bs).map (· / 2 ^ b))) =
         fun g ↦ (done g || g == x / 2 ^ b) || decide (g ∈ bs.map (· / 2 ^ b)) := by
       funext g
@@ -150,7 +167,8 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
     {st : Builder} {done : Nat → Bool} {fp : Option (BitVec 64 × Nat)}
     {Rep : DataMem → Builder → (Nat → Bool) → Prop}
     (hRep : ∀ d st done, Rep d st done → MerkleRep p base uptr N' cut d0 n d st done)
-    (hj : j.Steps) (hA : SinkAbsorbs π j Rep b rowsOf (blockRows N start numNtts b lane))
+    (hj : RepSteps j Rep b (blockRows N start numNtts b lane))
+    (hA : SinkAbsorbs π j Rep b rowsOf (blockRows N start numNtts b lane))
     (hbl : Blocks first rows b bs) (hdv : 2 ^ b ∣ first) (hne : bs ≠ []) (hI : j.Inv d)
     (hok : ∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d)
     (hR : Rep d st done)
