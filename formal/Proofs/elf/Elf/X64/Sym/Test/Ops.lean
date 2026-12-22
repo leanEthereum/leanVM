@@ -1,0 +1,145 @@
+module
+
+public import Elf.X64.Sym
+
+/-!
+# Vector moves, shuffles and shifts through the x86-64 symbolic executor
+
+`VMOVSD` between registers and with memory; the qword unpacks and `VMOVLHPS`; `VPERM2I128`,
+`VPERM2F128`, `VINSERTF128`; `VBLENDPS`; `VPBROADCASTW`; `VPSLLW`; `VPCMPEQD`; `SFENCE`. On
+literal vectors, the lanes the executor computes are those Intel's manual gives (computed apart
+from the executor). The soundness theorems' axioms.
+-/
+
+namespace NativeRustcX64.Sym.Test.Ops
+
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+/-- info: 'NativeRustcX64.Sym.stepAvx_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stepAvx_ok
+
+/-- info: 'NativeRustcX64.Sym.stepOp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stepOp_ok
+
+/-- A vector instruction of 64-bit addresses. -/
+abbrev vins {w : AvxWidth} (op : AvxOperation w) : Directive := .instr (.avx .W64 w op)
+
+/-- `off(%rdi)`. -/
+abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off⟩
+
+/-- `%ymmN`. -/
+abbrev Y (r : RegMm) : AvxRegOrMem .W256 := .avx (.ymm r)
+
+/-- `%xmmN`. -/
+abbrev X (r : RegMm) : AvxRegOrMem .W128 := .avx (.xmm r)
+
+/-- A shift count by an immediate. -/
+abbrev imm (k : Int64) : AvxShiftCount := .imm8 (.int64 k)
+
+/-- `SFENCE`. -/
+def sfence : Directive := .instr (.regular .W64 .W64 (.fence .s))
+
+/-- YMM0, YMM1 and YMM2 as literal lanes: YMM2 equals YMM0 in dwords 0, 3, 4 and 7. -/
+def startLit : SState :=
+  (((init [] []).setVReg .mm0 [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210,
+      .lit 0x0f1e2d3c4b5a6978, .lit 0x8877665544332211]).setVReg .mm1
+    [.lit 0x1111111122222222, .lit 0x3333333344444444, .lit 0x5555555566666666,
+      .lit 0x7777777788888888]).setVReg .mm2
+    [.lit 0x0122456689abcdef, .lit 0xfedcba9876553211, .lit 0x0f1f2d3d4b5a6978,
+      .lit 0x8877665544322210]
+
+def blkLit : List Directive := [
+  vins (.vunpcklp .W64 (Y .mm4) (Y .mm0) (Y .mm1)),
+  vins (.vunpckhp .W64 (Y .mm5) (Y .mm0) (Y .mm1)),
+  vins (w := .W128) (.vmovlhps (X .mm6) (X .mm0) (X .mm1)),
+  vins (w := .W256) (.vperm2i128 (Y .mm7) (Y .mm0) (Y .mm1) (.int64 0x21)),
+  vins (w := .W256) (.vperm2i128 (Y .mm8) (Y .mm0) (Y .mm1) (.int64 0x38)),
+  vins (w := .W256) (.vperm2f128 (Y .mm9) (Y .mm0) (Y .mm1) (.int64 0x30)),
+  vins (.vinsertf128 (Y .mm10) (Y .mm0) (X .mm1) (.int64 1)),
+  vins (.vblendp .W32 (Y .mm11) (Y .mm0) (Y .mm1) (.int64 0xA5)),
+  vins (.vpbroadcast .W16 (Y .mm12) (X .mm1)),
+  vins (.vpsll .W16 (Y .mm13) (Y .mm0) (imm 5)),
+  vins (.vpcmpeq .W32 (Y .mm14) (Y .mm0) (Y .mm2)),
+  vins (.vmovsMerge .W64 (.xmm .mm15) (.xmm .mm0) (.xmm .mm1)),
+  sfence]
+
+sym_block blkLit_exec := exec blkLit startLit
+
+/-- The unpacks of qwords: the low qword of each 128-bit block of `a`, then of `b`; then the high. -/
+example : (exec blkLit startLit).map (fun r => (r.1.vreg .mm4, r.1.vreg .mm5, r.1.vreg .mm6)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0x1111111122222222, .lit 0x0f1e2d3c4b5a6978,
+        .lit 0x5555555566666666],
+      some [.lit 0xfedcba9876543210, .lit 0x3333333344444444, .lit 0x8877665544332211,
+        .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0x1111111122222222]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- The 128-bit permutations (the high half of `a` then the low of `b`; zero then the high half of
+`b`; the low of `a` then the high of `b`), and the insert at 1. -/
+example : (exec blkLit startLit).map
+    (fun r => (r.1.vreg .mm7, r.1.vreg .mm8, r.1.vreg .mm9, r.1.vreg .mm10)) =
+    some (some [.lit 0x0f1e2d3c4b5a6978, .lit 0x8877665544332211, .lit 0x1111111122222222,
+        .lit 0x3333333344444444],
+      some [.lit 0, .lit 0, .lit 0x5555555566666666, .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x5555555566666666,
+        .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x1111111122222222,
+        .lit 0x3333333344444444]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- The dword blend by `0xA5`, the word broadcast, the word shift by 5, the dword comparison and
+the move between registers. -/
+example : (exec blkLit startLit).map
+    (fun r => (r.1.vreg .mm11, r.1.vreg .mm12, r.1.vreg .mm13, r.1.vreg .mm14, r.1.vreg .mm15)) =
+    some (some [.lit 0x0123456722222222, .lit 0xfedcba9844444444, .lit 0x555555554b5a6978,
+        .lit 0x7777777744332211],
+      some [.lit 0x2222222222222222, .lit 0x2222222222222222, .lit 0x2222222222222222,
+        .lit 0x2222222222222222],
+      some [.lit 0x2460ace03560bde0, .lit 0xdb805300ca804200, .lit 0xe3c0a7806b402f00,
+        .lit 0x0ee0caa086604220],
+      some [.lit 0xffffffff, .lit 0xffffffff00000000, .lit 0xffffffff, .lit 0xffffffff00000000],
+      some [.lit 0x1111111122222222, .lit 0xfedcba9876543210]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- A word shift by 16 or more clears every lane; a shift right of words is not followed. -/
+example : (exec [vins (.vpsll .W16 (Y .mm4) (Y .mm0) (imm 16))] startLit).map
+    (fun r => r.1.vreg .mm4) = some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  rfl
+
+example : exec [vins (.vpsrl .W16 (Y .mm4) (Y .mm0) (imm 3))] startLit = none := by
+  rfl
+
+/-- A fence changes nothing. -/
+example : (exec [sfence] startLit).map (fun r => r.1.vreg .mm0) = some (startLit.vreg .mm0) := by
+  rfl
+
+/-- RDI at a 64-byte region: `VMOVSD` loads a qword and clears the lane above, a store writes the
+low qword of a register, and `VPBROADCASTW` of 2 bytes of memory is followed. -/
+def blkMem : List Directive := [
+  vins (.vmovsLoad .W64 (.xmm .mm0) (at_ 0)),
+  vins (.vmovsLoad .W64 (.xmm .mm1) (at_ 8)),
+  vins (.vmovsMerge .W64 (.xmm .mm2) (.xmm .mm0) (.xmm .mm1)),
+  vins (.vmovsStore .W64 (at_ 32) (.xmm .mm2)),
+  vins (.vpbroadcast .W16 (Y .mm3) (.mem (at_ 16)))]
+
+def startMem : SState := init [64] [(.rdi, .ptr 0 0)]
+
+sym_block blkMem_exec := exec blkMem startMem
+
+example : (exec blkMem startMem).map (fun r =>
+    (r.1.vreg .mm0, r.1.vreg .mm1, r.1.vreg .mm2, loadSym r.1.mem 0 32 8)) =
+    some (some [.load 0 0 8], some [.load 0 8 8], some [.load 0 8 8, .lit 0], .load 0 8 8) := by
+  rw [blkMem_exec]
+  rfl
+
+example : (exec blkMem startMem).map (fun r => (r.1.vreg .mm3).map (·.length)) = some (some 4) := by
+  rw [blkMem_exec]
+  rfl
+
+end NativeRustcX64.Sym.Test.Ops

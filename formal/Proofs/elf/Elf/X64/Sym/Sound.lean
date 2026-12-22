@@ -64,6 +64,8 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | rorx dst src imm => exact ok_rorx dst src imm
   | andn dst src1 src2 => exact ok_andn dst src1 src2
   | mulx hi lo src => exact ok_mulx hi lo src
+  | popcnt dst src => exact ok_popcnt dst src
+  | lzcnt dst src => exact ok_lzcnt dst src
   | bt base offset =>
     cases base with
     | reg base => exact ok_bt base offset
@@ -77,6 +79,7 @@ theorem stepOp_ok [Kraken.Labels] {env : Env} {w : Width} (op : Operation w) : O
   | call t => exact ok_call t
   | ret => exact ok_ret
   | nop => exact ok_nop
+  | fence k => exact ok_fence k
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
@@ -203,7 +206,7 @@ theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : Lis
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)
     (hmem : m.dmem = env.mem0)
-    (hro : env.roRegions = [] := by rfl) :
+    (hro : env.roRegions = [] := by rfl) (hdf : m.df = env.df := by rfl) :
     Match env (init regions known labels bounds aliases) m where
   regs r v h := by
     unfold SState.reg init at h
@@ -231,6 +234,7 @@ theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : Lis
   known := by intro w h; cases h
   roRegions := hro.symm
   vregs := by intro r ls h; cases h
+  df := hdf
 
 end
 

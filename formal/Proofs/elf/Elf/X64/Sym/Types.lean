@@ -51,6 +51,8 @@ inductive UnOp
   | sext (w' : Width)
   /-- The `n` bytes of the value from byte `t`; 64-bit. -/
   | bytes (t n : Nat)
+  /-- The set bits (`POPCNT`) and the leading zeros (`LZCNT`) of the low bits of the width. -/
+  | popcnt | clz
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/

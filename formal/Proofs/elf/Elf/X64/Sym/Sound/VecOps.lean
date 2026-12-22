@@ -75,6 +75,29 @@ theorem vex2_ok {w : AvxWidth} (f : w.type → w.type → w.type)
   exact hm.readV hwf hb p fun b hb' => hm.readV hwf ha p fun a ha' =>
     hm.writeV hwf hS (hF la lb r a b hr ha' hb') p fun _ hm' => done_fall hm'
 
+/-- **The zero idiom** `VXORPS r, r, r` is sound: `x ^^^ x` is zero, whatever `x` is. -/
+theorem xorSelf_ok {w : AvxWidth} {dst : AvxDst w} {src1 src2 : AvxRegOrMem w} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.xorSelf dst src1 src2 S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a ^^^ b) p (fun m' => .done ⟨m', p.upper⟩)))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  unfold VStep.xorSelf at h
+  split at h
+  · rename_i r1 r2
+    split at h
+    · rename_i hr
+      subst hr
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨S₁, hS, h⟩ := h
+      cases h
+      have hz : VecOk env [] (m.zmms.get r1 ^^^ m.zmms.get r1) := fun j _ => by
+        rw [BitVec.xor_self]
+        simp [lane64, vlaneAt, Sym.eval]
+      exact hm.writeV hwf hS hz p fun _ hm' => done_fall hm'
+    · cases h
+  · cases h
+
 /-- **A VEX instruction of one source** is sound when its lanes are those of its value `f a`. -/
 theorem vex1_ok {w : AvxWidth} (f : w.type → w.type) {F : List Sym → Option (List Sym)}
     (hF : ∀ (la r : List Sym) (a : w.type), F la = some r → VecOk env la a → VecOk env r (f a))
@@ -170,6 +193,31 @@ theorem vecOk_addLanes {w : AvxWidth} {n : Width} {la lb r : List Sym} {a b : Bi
   · exact VecOk.zipL (vlanes w) hk _ (· + ·) eval_add64
       (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
 
+theorem eval_srlvLane (x c : Sym) : (srlvLane x c).eval env =
+    if (c.eval env).toNat < 64 then x.eval env >>> (c.eval env).toNat else 0 := by
+  unfold srlvLane
+  rw [eval_mkIte, eval_mkCmp, eval_mkBin]
+  have h63 : ∀ n : Nat, n &&& 63 = n % 64 := fun n => Nat.and_two_pow_sub_one_eq_mod n 6
+  have hc : (c.eval env).toNat < 64 → shiftCount .W64 (c.eval env) = (c.eval env).toNat := by
+    intro h
+    simp only [shiftCount, toNat_low, Width.bits, shiftMask, h63]
+    omega
+  simp only [CmpOp.apply, BinOp.apply, Sym.eval, low_W64, ext_W64, BitVec.ult, decide_eq_true_eq]
+  by_cases h : (c.eval env).toNat < 64
+  · simp [h, hc h]
+  · simp [h]
+
+/-- `VPSRLVQ`'s lanes. -/
+theorem vecOk_srlv {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : some (zipL (vlanes w) srlvLane la lb) = some r) (ha : VecOk env la a)
+    (hb : VecOk env lb b) (h : Width.W64.toLaneWidth.bits < w.bits) :
+    VecOk env r (BitVec.packedBinOp Width.W64.toLaneWidth
+      (fun x c => if c.toNat < Width.W64.bits then x >>> c.toNat else 0) a b h) := by
+  cases hF
+  exact VecOk.zipL (vlanes w) (bits_eq_lanes w) _
+    (fun x c => if c.toNat < 64 then x >>> c.toNat else 0) eval_srlvLane
+    (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
+
 /-- The lanes of a map of each dword (`BitVec.mapLanes .W32`). -/
 theorem vecOk_map32 {w : AvxWidth} (g : BitVec 32 → BitVec 32) (f : Sym → Sym)
     (hf : ∀ u, ((f u).eval env).setWidth 32 = g ((u.eval env).setWidth 32)) {la : List Sym}
@@ -218,13 +266,78 @@ theorem ext32_setWidth (v : BitVec 32) : (ext .W32 v).setWidth 32 = v := by
     BitVec n.toLaneWidth.bits :=
   if c < n.bits then cond left (x <<< c) (x >>> c) else 0
 
+omit [Kraken.Labels] in
+/-- The bits of the mask of 16-bit words that a shift left by `c` keeps (`wordMask`). -/
+theorem wordMask_bit : ∀ c, c < 16 → ∀ i, i < 64 →
+    (BitVec.ofNat 64 (wordMask c)).getLsbD i = decide (c ≤ i % 16) := by
+  decide +kernel
+
+omit [Kraken.Labels] in
+/-- Bit `k` of a vector is bit `k mod 16` of its word `k / 16`. -/
+theorem getLsbD_eq_lane16 {n : Nat} (x : BitVec n) (k : Nat) :
+    x.getLsbD k = (decide (k < n) && (x.lane 16 (k / 16)).getLsbD (k % 16)) := by
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', Nat.mod_lt _ (show 16 > 0 by decide),
+    decide_true, Bool.true_and]
+  by_cases hk : k < n
+  · simp [hk, Nat.div_add_mod]
+  · simp [hk, BitVec.getLsbD_of_ge x k (by omega)]
+
+/-- `VPSLLW`'s lanes: a shift left of each lane by `c`, its low bits cleared by `wordMask`. -/
+theorem vecOk_shiftLanes16 {w : AvxWidth} {left : Bool} {c : Nat} {la r : List Sym}
+    {a : BitVec w.bits} (hF : shiftLanes left .W16 (vlanes w) c la = some r) (ha : VecOk env la a)
+    (h : Width.W16.toLaneWidth.bits < w.bits) :
+    VecOk env r (a.mapLanes Width.W16.toLaneWidth (shiftFn left .W16 c) h) := by
+  have hk := bits_eq_lanes w
+  cases left
+  · simp [shiftLanes] at hF
+  · simp only [shiftLanes, ite_true, Option.some.injEq] at hF
+    subst hF
+    by_cases hc : c < 16
+    · simp only [hc, ↓reduceIte]
+      unfold mapL
+      refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
+      simp only [eval_mkBin, BinOp.apply, low_W64, ext_W64, Sym.eval]
+      rw [shiftCount_lit .W64 c (by simp only [Width.bits]; omega), ← ha j (by omega)]
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have hl : (a.mapLanes Width.W16.toLaneWidth (shiftFn true .W16 c) h).lane 16
+          ((64 * j + i) / 16) = shiftFn true .W16 c (a.lane 16 ((64 * j + i) / 16)) :=
+        lane_mapLanes (laneW := .W16) _ a h _ (by simp only [LaneWidth.bits]; omega)
+      rw [getLsbD_lane64, getLsbD_eq_lane16 _ (64 * j + i), hl]
+      simp only [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft, getLsbD_lane64,
+        wordMask_bit c hc i hi, shiftFn, Width.bits, hc, ↓reduceIte, Bool.cond_true, BitVec.lane,
+        BitVec.getLsbD_extractLsb']
+      have hlt : 64 * j + i < w.bits := by omega
+      simp only [AvxWidth.bits] at hlt
+      by_cases hcr : c ≤ i % 16
+      · have e1 : 16 * ((64 * j + i) / 16) + (i % 16 - c) = 64 * j + (i - c) := by omega
+        simp [hcr, e1, hlt, show (64 * j + i) % 16 = i % 16 by omega, show i % 16 < 16 by omega,
+          show i % 16 - c < 16 by omega, show i - c < 64 by omega,
+          show ¬ i % 16 < c by omega, show ¬ i < c by omega]
+      · simp [hcr, show (64 * j + i) % 16 = i % 16 by omega, show i % 16 < c by omega]
+    · simp only [hc, ↓reduceIte]
+      refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      have hl : (a.mapLanes Width.W16.toLaneWidth (shiftFn true .W16 c) h).lane 16
+          ((64 * j + i) / 16) = shiftFn true .W16 c (a.lane 16 ((64 * j + i) / 16)) :=
+        lane_mapLanes (laneW := .W16) _ a h _ (by simp only [LaneWidth.bits]; omega)
+      rw [getLsbD_lane64, getLsbD_eq_lane16 _ (64 * j + i), hl]
+      simp [shiftFn, Width.bits, hc, eval_lit_zero]
+
 /-- The shifts' lanes, of qwords or dwords. -/
 theorem vecOk_shiftLanes {w : AvxWidth} {left : Bool} {n : Width} {c : Nat} {la r : List Sym}
     {a : BitVec w.bits} (hF : shiftLanes left n (vlanes w) c la = some r) (ha : VecOk env la a)
     (h : n.toLaneWidth.bits < w.bits) :
     VecOk env r (a.mapLanes n.toLaneWidth (shiftFn left n c) h) := by
+  by_cases h16 : n = .W16
+  · subst h16
+    exact vecOk_shiftLanes16 hF ha h
   have hk := bits_eq_lanes w
-  cases n <;> simp only [shiftLanes, Option.some.injEq, reduceCtorEq] at hF <;> subst hF
+  cases n <;>
+    first
+    | exact absurd rfl h16
+    | (simp only [shiftLanes, Option.some.injEq, reduceCtorEq] at hF <;> subst hF)
   · split
     · rename_i hc
       refine vecOk_map32 _ _ (fun u => ?_) ha h
@@ -731,6 +844,391 @@ theorem ok_ext128 {w : AvxWidth} {dst : AvxDst .W128} {src : AvxRegOrMem w} {imm
   exact hm.readV hwf ha p fun a ha' =>
     hm.writeV hwf hS (vecOk_extract128 _ ha') p fun _ hm' => done_fall hm'
 
+theorem ok_pinsrq {dst src1 : AvxReg .W128} {src2 : RegOrMem .W64} {imm : ConstExpr}
+    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.pinsrq dst src1 src2 imm S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun v s => .done ⟨s.setAvxReg dst
+      (BitVec.ofLanes .W128 .W64 fun ⟨i, _⟩ =>
+        if i == ((imm.interp! p).toBitVec.take 8).toNat % (128 / Width.W64.bits) then v.zeroExtend _
+        else (s.zmms.get src1).lane _ i), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.pinsrq, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨v, hv, ls, hls, k, hk, rfl, rfl⟩ := h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  refine hm.readRM hwf hv p (done_fall (hm.setAvxReg dst (ls := mkLanes 2 _) ?_ (by
+    rw [length_mkLanes]; exact Nat.le_refl _)))
+  have ha := hm.getV hls
+  refine VecOk.mkLanes 2 rfl fun j hj => ?_
+  rw [lane64_eq_lane, lane_ofLanes .W128 .W64 _ _ j (by simp only [LaneWidth.bits]; omega)]
+  have hi : ((i : ConstExpr).interp! p) = i := rfl
+  have hl := ha j (by show 64 * j < 128; omega)
+  rw [lane64_eq_lane] at hl
+  simp only [hi, Width.bits, Nat.reduceDiv, low_W64, BitVec.setWidth_eq, LaneWidth.bits]
+  by_cases hh : j = (i.toBitVec.take 8).toNat % 2
+  · simp [hh]
+  · simp [hh, hl]
+
+omit [Kraken.Labels] in
+/-- Adding a qword at lane `i`, which is clear, to a vector. -/
+theorem lane64_or_shift {W : Nat} (v : BitVec W) (y : BitVec 64) {i : Nat} (hi : 64 * i + 64 ≤ W)
+    (hv : lane64 v i = 0) (j : Nat) :
+    lane64 (v ||| y.setWidth W <<< (64 * i)) j = lane64 v j ||| if j = i then y else 0 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro k hk
+  simp only [getLsbD_lane64, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth]
+  by_cases hj : j = i
+  · subst hj
+    have h2 : ¬ 64 * j + k < 64 * j := by omega
+    have h3 : k < W := by omega
+    have h4 : 64 * j + k < W := by omega
+    simp [hk, h2, h3, h4]
+  · rcases Nat.lt_or_gt_of_ne hj with h | h
+    · have h1 : 64 * j + k < 64 * i := by omega
+      simp [hj, hk, h1]
+    · have h1 : ¬ 64 * j + k < 64 * i := by omega
+      have hy := BitVec.getLsbD_of_ge y (64 * j + k - 64 * i) (by omega)
+      simp [hj, hk, h1, hy]
+
+/-- Kraken's masked load of qwords, folded over lanes `i`, ..., `i + n - 1` that the executor's
+lanes `T` give. -/
+theorem loadMasked_fold {w : AvxWidth} (hm : Match env S m) (hwf : env.WFRo) {A : BitVec 64}
+    {a : Sym} (hA : a.eval env = A) {mask : BitVec w.bits} {ms : List Sym}
+    (hmk : VecOk env ms mask) (T : Nat → Sym)
+    (hT : ∀ j < vlanes w, S.maskLane a ms j = some (T j)) {ret : w.type → MachineData → Effects}
+    {post : MachineState → Prop}
+    (hret : ∀ v : BitVec w.bits, (∀ j < vlanes w, lane64 v j = (T j).eval env) → (ret v m).All post) :
+    ∀ (n i : Nat) (v : BitVec w.bits), i + n = vlanes w →
+      (∀ j < vlanes w, lane64 v j = if j < i then (T j).eval env else 0) →
+      ((List.range' i n).foldr
+        (fun i k v s =>
+          if (mask.lane 64 i).msb then
+            s.load (A + BitVec.ofNat 64 (Width.W64.bytes * i)) Width.W64
+              (fun x s => k (v ||| x.setWidth w.bits <<< (64 * i)) s)
+          else k v s) ret v m).All post := by
+  intro n
+  induction n with
+  | zero =>
+    intro i v hi hv
+    refine hret v fun j hj => ?_
+    have : j < i := by omega
+    simp [hv j hj, this]
+  | succ n ih =>
+    intro i v hi hv
+    rw [List.range'_succ, List.foldr_cons]
+    have hlt : i < vlanes w := by omega
+    have hmi := hmk i (by have := bits_eq_lanes w; omega)
+    have hTi := hT i hlt
+    simp only [SState.maskLane] at hTi
+    have hvi : lane64 v i = 0 := by simp [hv i hlt]
+    have hmsb : (mask.lane 64 i).msb = ((vlaneAt ms i).eval env).msb := by
+      rw [← lane64_eq_lane, hmi]
+    have key : ((mask.lane 64 i).msb = true →
+          ∃ v, S.loadAt (mkAdd64 a (.lit (8 * i))) 8 = some v ∧ (T i).eval env = v.eval env) ∧
+        ((mask.lane 64 i).msb = false → (T i).eval env = 0) := by
+      cases hl : (vlaneAt ms i).asLit with
+      | none =>
+        simp only [hl, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at hTi
+        obtain ⟨v, hv, hT'⟩ := hTi
+        refine ⟨fun hb => ⟨v, hv, ?_⟩, fun hb => ?_⟩
+        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
+          simp
+        · rw [← hT', eval_mkIte, eval_mkMsb, low_W64, ← hmsb, hb]
+          simp
+          rfl
+      | some x =>
+        have hev : (vlaneAt ms i).eval env = BitVec.ofNat 64 x := by
+          cases hl' : vlaneAt ms i <;> simp [Sym.asLit, hl'] at hl
+          subst hl
+          rfl
+        have hmsb' : (mask.lane 64 i).msb = (BitVec.ofNat 64 x).msb := by rw [hmsb, hev]
+        simp only [hl] at hTi
+        by_cases hb : (BitVec.ofNat 64 x).msb = true
+        · simp only [hb, ↓reduceIte] at hTi
+          exact ⟨fun _ => ⟨T i, hTi, rfl⟩, fun h => by rw [hmsb'] at h; simp [hb] at h⟩
+        · have hb' : (BitVec.ofNat 64 x).msb = false := by simpa using hb
+          simp only [hb', Bool.false_eq_true, ↓reduceIte] at hTi
+          exact ⟨fun h => by rw [hmsb'] at h; simp [hb'] at h,
+            fun _ => by rw [← Option.some.inj hTi]; rfl⟩
+    have hv64 : 64 * i + 64 ≤ w.bits := by have := bits_eq_lanes w; omega
+    have hnext : ∀ y : BitVec 64, y = (T i).eval env →
+        ∀ j < vlanes w, lane64 (v ||| y.setWidth w.bits <<< (64 * i)) j =
+          if j < i + 1 then (T j).eval env else 0 := by
+      intro y hy j hj
+      rw [lane64_or_shift v y hv64 hvi, hv j hj]
+      by_cases h1 : j = i
+      · subst h1; simp [hy]
+      · by_cases h2 : j < i
+        · simp [h1, h2, show j < i + 1 by omega]
+        · simp [h1, h2, show ¬ j < i + 1 by omega]
+    by_cases hb : (mask.lane 64 i).msb = true
+    · obtain ⟨v', hv', hTv⟩ := key.1 hb
+      simp only [hb, ↓reduceIte]
+      have hA' := eval_mkAdd64 (env := env) a (.lit (8 * i))
+      refine load_All hm hwf (w := Width.W64) (a := mkAdd64 a (.lit (8 * i))) (by
+        rw [hA', hA]; rfl) hv' fun _ => ?_
+      refine ih (i + 1) _ (by omega) (hnext _ ?_)
+      rw [low_W64, hTv]
+    · have hb' : (mask.lane 64 i).msb = false := by simpa using hb
+      have hz := key.2 hb'
+      simp only [hb', Bool.false_eq_true, ↓reduceIte]
+      refine ih (i + 1) v (by omega) fun j hj => ?_
+      rw [hv j hj]
+      by_cases h1 : j = i
+      · subst h1; simp [hz]
+      · by_cases h2 : j < i
+        · simp [h2, show j < i + 1 by omega]
+        · simp [h2, show ¬ j < i + 1 by omega]
+
+theorem ok_maskLoad {w : AvxWidth} {dst mask : AvxReg w} {src : AddrExpr} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.maskLoad dst mask src S = some (S', x)) (p : Std.Rco Int64) :
+    (m.loadMasked ((src.interp m.regs p).zeroExtend _) Width.W64 (m.zmms.get mask)
+      (fun v s => .done ⟨s.setAvxReg dst v, p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.maskLoad, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨a, ha, ms, hms, h⟩ := h
+  split at h
+  · rename_i hall
+    simp only [fall, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have hT : ∀ j < vlanes w, S.maskLane a ms j = some ((S.maskLane a ms j).getD (.lit 0)) := by
+      intro j hj
+      have := List.all_eq_true.mp hall j (List.mem_range.mpr hj)
+      cases hh : S.maskLane a ms j with
+      | none => rw [hh] at this; cases this
+      | some v => rfl
+    unfold MachineData.loadMasked
+    rw [show w.bits / Width.W64.bits = vlanes w by rw [bits_eq_lanes]; simp [Width.bits],
+      List.range_eq_range']
+    refine loadMasked_fold hm hwf (hm.addr ha p).symm (hm.getV hms) _ hT ?_ (vlanes w) 0 0
+      (by omega) ?_
+    · intro v hv
+      exact done_fall (hm.setAvxReg dst (VecOk.mkLanes (vlanes w) (bits_eq_lanes w) hv)
+        (by rw [length_mkLanes]; exact Nat.le_refl _))
+    · intro j hj
+      simp only [Nat.not_lt_zero, ite_false]
+      apply BitVec.eq_of_getLsbD_eq
+      intro k hk
+      simp [getLsbD_lane64]
+  · cases h
+
+/-! ## Permutations of 128-bit halves, word broadcasts, moves of a scalar, dword comparisons -/
+
+/-- The 16-bit word `y` in each of the four words of a lane (`rep16`'s value). -/
+def rep16bv (y : BitVec 16) : BitVec 64 :=
+  let z := y.setWidth 64
+  let v := z ||| z <<< 16
+  v ||| v <<< 32
+
+omit [Kraken.Labels] in
+set_option linter.unusedSimpArgs false in
+theorem getLsbD_rep16bv (y : BitVec 16) (i : Nat) (hi : i < 64) :
+    (rep16bv y).getLsbD i = y.getLsbD (i % 16) := by
+  simp only [rep16bv, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth]
+  rcases (by omega : i < 16 ∨ (16 ≤ i ∧ i < 32) ∨ (32 ≤ i ∧ i < 48) ∨ (48 ≤ i ∧ i < 64)) with
+    h | h | h | h
+  · simp (disch := omega) [BitVec.getLsbD_of_ge, Nat.mod_eq_of_lt h, hi, h,
+      show i < 32 by omega, show i < 48 by omega]
+  · simp (disch := omega) [BitVec.getLsbD_of_ge, show i % 16 = i - 16 by omega, hi, h.1, h.2,
+      show ¬ i < 16 by omega, show i - 16 < 64 by omega, show i < 48 by omega]
+  · simp (disch := omega) [BitVec.getLsbD_of_ge, show i % 16 = i - 32 by omega, hi, h.1, h.2,
+      show ¬ i < 16 by omega, show ¬ i < 32 by omega, show i - 32 < 64 by omega,
+      show i - 32 < 16 by omega, show i - 16 < 64 by omega]
+  · simp (disch := omega) [BitVec.getLsbD_of_ge, show i % 16 = i - 48 by omega, hi, h.1, h.2,
+      show ¬ i < 16 by omega, show ¬ i < 32 by omega, show ¬ i < 48 by omega,
+      show i - 32 < 64 by omega, show ¬ i - 32 < 16 by omega, show i - 16 < 64 by omega,
+      show i - 32 - 16 = i - 48 by omega, show i - 48 < 64 by omega]
+
+theorem eval_rep16 (u : Sym) :
+    (rep16 (mkUn .trunc .W16 u)).eval env = rep16bv (low .W16 (u.eval env)) := by
+  simp only [rep16, eval_mkBin, eval_mkUn, BinOp.apply, UnOp.apply, low_W64, ext_W64, Sym.eval]
+  rw [shiftCount_lit .W64 16 (by decide), shiftCount_lit .W64 32 (by decide)]
+  rfl
+
+omit [Kraken.Labels] in
+/-- Bit `k` of a vector of copies of the word `y`. -/
+theorem getLsbD_ofLanes16 (w : AvxWidth) (y : BitVec 16) (h : LaneWidth.W16.bits ≤ w.bits)
+    (k : Nat) (hk : k < w.bits) :
+    (BitVec.ofLanes w LaneWidth.W16 (fun _ => y) h).getLsbD k = y.getLsbD (k % 16) := by
+  have hl := lane_ofLanes w .W16 (fun _ => y) h (k / 16)
+    (by have := bits_eq_lanes w; simp only [LaneWidth.bits]; omega)
+  have := congrArg (fun z => z.getLsbD (k % 16)) hl
+  simp only [LaneWidth.bits, BitVec.lane, BitVec.getLsbD_extractLsb'] at this
+  rw [← this]
+  simp [Nat.mod_lt, show 16 * (k / 16) + k % 16 = k by omega]
+
+/-- `VPBROADCASTW`'s lanes. -/
+theorem vecOk_bcastw {w : AvxWidth} (u : Sym) (y : BitVec 16) (hy : low .W16 (u.eval env) = y)
+    (h : Width.W16.toLaneWidth.bits ≤ w.bits) :
+    VecOk env (mkLanes (vlanes w) fun _ => rep16 (mkUn .trunc .W16 u))
+      (BitVec.ofLanes w Width.W16.toLaneWidth (fun _ => y.cast (by rfl)) h) :=
+  VecOk.mkLanes (vlanes w) (bits_eq_lanes w) fun j hj => by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    rw [getLsbD_lane64, eval_rep16, hy, getLsbD_rep16bv y i hi,
+      show (BitVec.ofLanes w Width.W16.toLaneWidth (fun _ => y.cast (by rfl)) h) =
+        BitVec.ofLanes w LaneWidth.W16 (fun _ => y) h from rfl,
+      getLsbD_ofLanes16 w y h _ (by have := bits_eq_lanes w; omega)]
+    simp [hi, show (64 * j + i) % 16 = i % 16 by omega]
+
+/-- **The low word of a vector operand is Kraken's** (`AvxRegOrMem.interpLow .W16`). -/
+theorem Match.readLow16 (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {o : AvxRegOrMem w}
+    {u : Sym} (h : S.readLow16 o = some u) (p : Std.Rco Int64)
+    {ret : Width.W16.type → MachineData → Effects} {post : MachineState → Prop}
+    (hret : (ret (low .W16 (u.eval env)) m).All post) : (o.interpLow .W16 m p ret).All post := by
+  cases o with
+  | avx r =>
+    simp only [SState.readLow16, Option.map_eq_some_iff] at h
+    obtain ⟨ls, hls, rfl⟩ := h
+    show (ret ((m.zmms.get r).take 16) m).All post
+    have h0 := hm.getV hls 0 (by have := bits_ge_64 w; omega)
+    rw [show (m.zmms.get r).take 16 = low .W16 (lane64 (m.zmms.get r) 0) by
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      simp only [low, getLsbD_lane64, BitVec.getLsbD_setWidth, BitVec.take,
+        BitVec.getLsbD_extractLsb', hi, decide_true, Bool.true_and, Nat.mul_zero, Nat.zero_add,
+        show i < 64 by omega], h0]
+    exact hret
+  | mem a =>
+    simp only [SState.readLow16, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨xa, hxa, hv⟩ := h
+    exact load_All (w := .W16) hm hwf (hm.addr hxa p).symm hv fun _ => hret
+
+theorem ok_bcastw {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem .W128} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.bcastw dst src S = some (S', x)) (p : Std.Rco Int64)
+    (hl : Width.W16.toLaneWidth.bits ≤ w.bits) :
+    (src.interpLow .W16 m p (fun y s =>
+      s.setAvx dst (BitVec.ofLanes w Width.W16.toLaneWidth (fun _ => y.cast (by rfl)) hl) p
+        (fun m' => .done ⟨m', p.upper⟩))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.bcastw, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨u, hu, S₁, hS, h⟩ := h
+  cases h
+  exact hm.readLow16 hwf hu p
+    (hm.writeV hwf hS (vecOk_bcastw u _ rfl hl) p fun _ hm' => done_fall hm')
+
+/-- `VMOVSD`'s lanes between registers: the low qword of the second source, the rest of the first. -/
+theorem vecOk_merge64 {w : AvxWidth} {l1 l2 : List Sym} {a b : BitVec w.bits}
+    (h1 : VecOk env l1 a) (h2 : VecOk env l2 b) :
+    VecOk env (mkLanes (vlanes w) fun j => if j = 0 then vlaneAt l2 0 else vlaneAt l1 j)
+      (a.replaceLow (b.take 64)) := by
+  have hb := bits_eq_lanes w
+  have h64 := bits_ge_64 w
+  refine VecOk.mkLanes (vlanes w) hb fun j hj => ?_
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  by_cases h0 : j = 0
+  · subst h0
+    simp only [ite_true]
+    rw [← h2 0 (by omega)]
+    simp only [getLsbD_lane64, BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true,
+      Bool.true_and, show 64 * 0 + i < w.bits by omega]
+    rw [show ∀ {n m} (x : BitVec n) (y : BitVec m), BitVec.append x y = x ++ y from fun _ _ => rfl,
+      BitVec.getLsbD_append, ite_pos (by omega)]
+    simp [BitVec.take, hi]
+  · simp only [h0, ite_false]
+    rw [← h1 j (by omega)]
+    simp only [getLsbD_lane64, BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true,
+      Bool.true_and, show 64 * j + i < w.bits by omega]
+    rw [show ∀ {n m} (x : BitVec n) (y : BitVec m), BitVec.append x y = x ++ y from fun _ _ => rfl,
+      BitVec.getLsbD_append, ite_neg (by omega), BitVec.drop, BitVec.getLsbD_extractLsb',
+      decide_eq_true (show 64 * j + i - 64 < w.bits - 64 by omega), Bool.true_and,
+      show 64 + (64 * j + i - 64) = 64 * j + i by omega]
+
+theorem ok_movsMerge {w : AvxWidth} {dst src1 src2 : AvxReg w} {S S' : SState} {x : Exit}
+    {m : MachineData} (p : Std.Rco Int64) (hm : Match env S m)
+    (h : VStep.movsMerge dst src1 src2 S = some (S', x)) :
+    (Kraken.Effects.done ⟨m.setAvxReg dst
+      ((m.zmms.get src1).replaceLow ((m.zmms.get src2).take 64)), p.upper⟩).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.movsMerge, Option.bind_eq_bind, Option.bind_eq_some_iff, fall,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨l1, h1, l2, h2, rfl, rfl⟩ := h
+  exact done_fall (hm.setAvxReg dst (vecOk_merge64 (hm.getV h1) (hm.getV h2))
+    (by rw [length_mkLanes]; exact Nat.le_refl _))
+
+/-- `VPCMPEQD`'s dword lanes. -/
+theorem eval_cmpeqDword (x y : Sym) :
+    ((cmpeqDword x y).eval env).setWidth 32 =
+      if (x.eval env).setWidth 32 == (y.eval env).setWidth 32 then BitVec.allOnes 32 else 0 := by
+  unfold cmpeqDword
+  rw [eval_mkIte, eval_mkCmp]
+  simp only [CmpOp.apply, low, Sym.eval, Width.bits]
+  by_cases hh : ((x.eval env).setWidth 32 == (y.eval env).setWidth 32) = true
+  · simp only [hh, ↓reduceIte]; decide
+  · simp only [hh]; decide
+
+theorem vecOk_cmpeq32 {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : some (zip32 (vlanes w) cmpeqDword la lb) = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W32.toLaneWidth.bits < w.bits) :
+    VecOk env r
+      (BitVec.packedBinOp Width.W32.toLaneWidth
+        (fun x y => if x == y then BitVec.allOnes _ else 0) a b h) := by
+  cases hF
+  exact VecOk.ofDwords (vlanes w) (bits_eq_lanes w) fun k hk' => by
+    rw [eval_cmpeqDword, ← ha.dw32 (by have := bits_eq_lanes w; omega),
+      ← hb.dw32 (by have := bits_eq_lanes w; omega)]
+    exact lane_packedBinOp .W32 _ a b h k (lt_dwords hk')
+
+omit [Kraken.Labels] in
+theorem perm2_ctl (imm : BitVec 8) (h : Nat) (hh : h < 2) :
+    (imm.extractLsb' (4 * h) 4).getLsbD 3 = decide ((imm.toNat >>> (4 * h)) % 16 / 8 % 2 = 1) ∧
+    ((imm.extractLsb' (4 * h) 4).extractLsb' 0 2).toNat = (imm.toNat >>> (4 * h)) % 16 % 4 := by
+  have : ∀ n, n < 256 → ∀ h, h < 2 →
+      ((BitVec.ofNat 8 n).extractLsb' (4 * h) 4).getLsbD 3 =
+        decide (((BitVec.ofNat 8 n).toNat >>> (4 * h)) % 16 / 8 % 2 = 1) ∧
+      (((BitVec.ofNat 8 n).extractLsb' (4 * h) 4).extractLsb' 0 2).toNat =
+        ((BitVec.ofNat 8 n).toNat >>> (4 * h)) % 16 % 4 := by decide +kernel
+  have := this imm.toNat imm.isLt h hh
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+
+/-- `VPERM2I128`'s and `VPERM2F128`'s lanes. -/
+theorem vecOk_perm2 (imm : BitVec 8) {la lb : List Sym} {a b : BitVec 256}
+    (ha : VecOk env la a) (hb : VecOk env lb b) :
+    VecOk env (mkLanes 4 (perm2Lane la lb imm)) (a.permute2Halves b imm) := by
+  refine VecOk.mkLanes 4 rfl fun i hi => ?_
+  have key : ∀ h, h < 2 → (a.permute2Halves b imm).lane 128 h =
+      (if (imm.extractLsb' (4 * h) 4).getLsbD 3 then 0#128 else
+        match ((imm.extractLsb' (4 * h) 4).extractLsb' 0 2).toNat with
+        | 0 => a.lane 128 0 | 1 => a.lane 128 1 | 2 => b.lane 128 0 | _ => b.lane 128 1) := by
+    intro h hh
+    unfold BitVec.permute2Halves BitVec.ofBitVec128x2
+    rcases (by omega : h = 0 ∨ h = 1) with rfl | rfl
+    · exact lane_ofLanes .W256 .W128 _ _ 0 (by decide)
+    · exact lane_ofLanes .W256 .W128 _ _ 1 (by decide)
+  rw [lane64_lane128, key (i / 2) (by omega), perm2Lane]
+  obtain ⟨c1, c2⟩ := perm2_ctl imm (i / 2) (by omega)
+  simp only [c1, c2]
+  have hl : ∀ {l : List Sym} {x : BitVec 256}, VecOk env l x → ∀ k t, k < 2 → t < 2 →
+      (x.lane 128 k).lane 64 t = (vlaneAt l (2 * k + t)).eval env := by
+    intro l x hx k t hk ht
+    rw [lane_lane_128 x k t ht, ← lane64_eq_lane]
+    exact hx _ (by omega)
+  have hi2 : i % 2 < 2 := Nat.mod_lt _ (by decide)
+  generalize imm.toNat >>> (4 * (i / 2)) % 16 = n
+  by_cases h8 : n / 8 % 2 = 1
+  · simp [h8, BitVec.lane, Sym.eval]
+  · simp only [h8, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rcases (by omega : n % 4 = 0 ∨ n % 4 = 1 ∨ n % 4 = 2 ∨ n % 4 = 3) with h | h | h | h
+    · have e1 : n / 2 % 2 = 0 := by omega
+      have e2 : n % 2 = 0 := by omega
+      rw [h]
+      simpa [e1, e2] using hl ha 0 (i % 2) (by decide) hi2
+    · have e1 : n / 2 % 2 = 0 := by omega
+      have e2 : n % 2 = 1 := by omega
+      rw [h]
+      simpa [e1, e2] using hl ha 1 (i % 2) (by decide) hi2
+    · have e1 : n / 2 % 2 = 1 := by omega
+      have e2 : n % 2 = 0 := by omega
+      rw [h]
+      simpa [e1, e2] using hl hb 0 (i % 2) (by decide) hi2
+    · have e1 : n / 2 % 2 = 1 := by omega
+      have e2 : n % 2 = 1 := by omega
+      rw [h]
+      simpa [e1, e2] using hl hb 1 (i % 2) (by decide) hi2
+
 /-! ## Every vector instruction -/
 
 /-- The bitwise operations' lanes, as the executor's shapes read them. -/
@@ -777,7 +1275,17 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | por dst src =>
     exact leg2_ok (· ||| ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_or _ hk ha hb) hwf hm h p
   | vxorp n dst src1 src2 =>
-    exact vex2_ok (· ^^^ ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_xor _ hk ha hb) hwf hm h p
+    change (match VStep.xorSelf dst src1 src2 S with
+      | some r => some r
+      | none => VStep.vex2 _ dst src1 src2 S) = some (S', x) at h
+    cases hx : VStep.xorSelf dst src1 src2 S with
+    | some r =>
+      rw [hx] at h
+      cases h
+      exact xorSelf_ok hwf hm hx p
+    | none =>
+      rw [hx] at h
+      exact vex2_ok (· ^^^ ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_xor _ hk ha hb) hwf hm h p
   | pandn dst src =>
     exact leg2_ok (fun b a => ~~~b &&& a)
       (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_andn _ hk ha hb) hwf hm h p
@@ -824,8 +1332,46 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | vpbroadcast n dst src =>
     cases n with
     | W64 => exact ok_bcastq hwf hm h p _
+    | W16 => exact ok_bcastw hwf hm h p _
+    | _ => cases h
+  | vpcmpeq n dst src1 src2 =>
+    cases n with
+    | W32 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_cmpeq32 hr ha hb _) hwf hm h p
+    | _ => cases h
+  | vinsertf128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
+  | vperm2i128 dst src1 src2 imm =>
+    exact vex2i_ok (fun k a b => a.permute2Halves b k)
+      (fun k _ _ _ _ _ hr ha hb => by cases hr; exact vecOk_perm2 k ha hb) hwf hm h p
+  | vperm2f128 dst src1 src2 imm =>
+    exact vex2i_ok (fun k a b => a.permute2Halves b k)
+      (fun k _ _ _ _ _ hr ha hb => by cases hr; exact vecOk_perm2 k ha hb) hwf hm h p
+  | vunpcklp n dst src1 src2 =>
+    exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_unpackLanes hr ha hb _) hwf hm h p
+  | vunpckhp n dst src1 src2 =>
+    exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_unpackLanes hr ha hb _) hwf hm h p
+  | vblendp n dst src1 src2 imm =>
+    exact vex2i_ok (fun k a b => BitVec.blend n.toLaneWidth a b k)
+      (fun _ _ _ _ _ _ hr ha hb => vecOk_blendLanes hr ha hb _) hwf hm h p
+  | vmovlhps dst src1 src2 =>
+    exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_unpackLanes hr ha hb _) hwf hm h p
+  | vmovsLoad n dst src => exact ok_vmovIn n (src := .mem src) hwf hm h p
+  | vmovsStore n dst src => exact ok_vmovOut n (dst := .mem dst) hwf hm h p
+  | vmovsMerge n dst src1 src2 =>
+    cases n with
+    | W64 => exact ok_movsMerge p hm h
+    | _ => cases h
+  | vpsrlv n dst src counts =>
+    cases n with
+    | W64 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_srlv hr ha hb _) hwf hm h p
+    | _ => cases h
+  | vpmaskmovLoad n dst mask src =>
+    cases n with
+    | W64 => exact ok_maskLoad hwf hm h p
     | _ => cases h
   | vbroadcastsd dst src => exact ok_bcastq hwf hm h p _
+  | vmovddup dst src => exact ok_bcastq hwf hm h p _
+  | @vpinsr n sw dst src1 src2 imm =>
+    cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
   | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
   | _ => cases h
