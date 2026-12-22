@@ -213,6 +213,12 @@ ALLOWED = {
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"):
+        "leaf-table generator: abbrev defs plus thmDecl := Eq.refl through addDecl, kernel-checked, no axiom; consumers under #guard_axioms (lane B, b-rtkit)",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"):
+        "the leaf-table generator's commands expand to an `#eval` of its builder, from their own quotations",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"):
+        "parses the generator's own term, reprinted, as a term: never a command or an option",
 }
 
 # Allowed words pinned to their number of occurrences in the file: one more is a hit, so that a new use
@@ -221,6 +227,10 @@ ALLOWED = {
 PINNED = {
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"): 6,
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"): 2,
+    # The leaf-table generator of lane B's `Trace/Append`: four `addDecl`s, two `#eval`s, one parse.
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"): 4,
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"): 2,
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"): 1,
 }
 
 # The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
