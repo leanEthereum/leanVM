@@ -93,7 +93,7 @@ def afterDup0 : Cut2 where
   i := 36
   rs := rs0
   regs := setRegs [(.rbx, .ptr 1 0)]
-  words := pushWords
+  words := pushWords ++ [⟨0, 36, 4, .lit 17⟩]
   ro := [1]
   dirty := [(0, 0, 672)]
 
@@ -103,7 +103,7 @@ def join0 : Cut2 where
   i := 37
   rs := rs0
   regs := setRegs [(.rbx, .ptr 1 0), (.rdi, .var 30)]
-  words := pushWords
+  words := pushWords ++ [⟨0, 36, 4, .lit 17⟩]
   bounds := [(.var 30, 4)]
   ro := [1]
   dirty := [(0, 0, 672)]

@@ -43,9 +43,13 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 /-- The zero nonce absorbed into `s` (`absorb` with `DS_POW_NONCE`): the grind's template. -/
 @[expose] def nonced (s : Sponge) : Sponge := Id.run (absorb (m := Id) keccakF1600 s 0 dsPowNonce)
 
-/-- At the entry: the state of the sponge (ghost 5, RDI), the direction flag clear. -/
+/-- Memory as at the entry but on the call's stack below the entry's RSP. -/
+def StackOnly (c : Call) (d : MachineData) : Prop := SameOutside c.m0.dmem d.dmem (scratch c.m0 c.n)
+
+/-- At the entry: the state of the sponge (ghost 5, RDI), the direction flag clear, memory as at the
+entry but on the stack. -/
 def P0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FsAt d.dmem (g 5) c.sponge ∧ d.df = false
+  FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧ StackOnly c d
 
 /-- At `join0`: the state as at the entry, the copy (the frame's offset 184) a state of a sponge
 whose nonce's absorption is the state's, with `p < 4` scalars waiting (ghost 30). -/
@@ -256,6 +260,18 @@ theorem dispatchPre_of_grindPre :
       · exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
     · exact List.mem_append_left _ (List.mem_cons_self ..)
 
+/-- `len` bytes `o` below the entry's RSP, `len ≤ o ≤ n`, are the call's scratch stack. -/
+theorem below_scratch {a : BitVec 64} {o len : Nat} (ha : a = rspOf c.m0 - BitVec.ofNat 64 o)
+    (ho : o ≤ c.n) (hlen : len ≤ o) {q : BitVec 64} (h : InRange a len q) : scratch c.m0 c.n q := by
+  have h1 := he.stack.1
+  have h2 := he.stack.2.1
+  have hat : a.toNat = (rspOf c.m0).toNat - o := by
+    rw [ha, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have hs : (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  unfold scratch
+  exact inRange_sub h (by rw [hs, hat]; omega) (by rw [hs, hat]; omega)
+
 omit [Kraken.Labels] he in
 theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   rw [ProverAsm.Statement.Keccak.rcBytes, List.length_flatMap]
@@ -338,7 +354,7 @@ theorem dup0_join (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
     (hA : At2 k c.m0 672 (Out c) NoH afterDup0 (Pd0 c) g st) {R : MachineState → Prop}
     (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨⟨hfs, hdf⟩, h4, hcp⟩ := hA.p
+  obtain ⟨⟨hfs, hdf, hstk⟩, h4, hcp⟩ := hA.p
   have hcnt : (afterDup0.envAt k g st.data).load 0 416 8 = BitVec.ofNat 64 0 :=
     load_count_at (o := 184) (s := duplexed c.sponge) hcp
   refine At2.walk hp hA wDup0 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -350,7 +366,8 @@ theorem dup0_join (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineStat
     (fun q hq => ?_)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
       (h.elim id False.elim)))
-    ⟨⟨FsAt.keep hfs hsame fun _ _ => none, hm.df.trans hdf⟩, ?_, duplexed c.sponge,
+    ⟨⟨FsAt.keep hfs hsame fun _ _ => none, hm.df.trans hdf,
+      (hstk.trans hsame).mono fun a h => h.elim id fun h => (none h).elim⟩, ?_, duplexed c.sponge,
       FsAt.keep hcp hsame fun _ _ => none, ?_, nonced_duplexed h4⟩)
   · simp only [join0, List.mem_singleton] at hq
     subst hq
@@ -490,7 +507,7 @@ theorem dup0_call (hD : DuplexSpec)
     (fun cc hc => by cases hc), fresh2_none (by decide : afterDup0.rs.length ≤ 2),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
-      (h.elim id False.elim)), ⟨⟨?_, hdf2⟩, h4, ?_⟩⟩
+      (h.elim id False.elim)), ⟨⟨?_, hdf2, ?_⟩, h4, ?_⟩⟩
   · rcases h with h | h | h
     · exact .inl (hframe a (.inl h))
     · exact .inl (hframe a (.inr h))
@@ -528,6 +545,18 @@ theorem dup0_call (hD : DuplexSpec)
     · exact not_inRange_of_apart (show Apart c.ps 288 (B - BitVec.ofNat 64 296) 296 by
         unfold Apart at hsp ⊢; rw [hstk2, hs] at hsp; omega) hpnw (by unfold NoWrap; omega)
         (Nat.lt_of_lt_of_le hi (by decide)) (hsc _ h)
+  · -- Memory: the frame and the callee's stack, below the entry's RSP.
+    have hfr : ∀ {a : BitVec 64}, InRange B 672 a → scratch c.m0 c.n a :=
+      below_scratch he hBdef.symm (n_ge c) (le_refl _)
+    have hstk0 : StackOnly c st1.data := hs1.mono fun a h => hfr (InRange.mono (m := 672) (hlim h)
+      (le_refl _))
+    refine (hstk0.trans hso).mono fun a h => h.elim id fun h => ?_
+    rcases h with h | h | h
+    · exact hfr (inRange_sub h (by rw [t184]; omega) (by rw [t184]; omega))
+    · exact hfr (inRange_sub h (by rw [t424]; omega) (by rw [t424]; omega))
+    · exact below_scratch he (show B - BitVec.ofNat 64 296 = rspOf c.m0 - BitVec.ofNat 64 968 by
+        apply BitVec.eq_of_toNat_eq; rw [t296, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega)
+        (by have := n_dup c; omega) (by omega) (hsc _ h)
   · show FsAt st2.data.dmem (gC [] [] [] _ st2.data 17 + BitVec.ofNat 64 184) (duplexed c.sponge)
     rw [hg' 17, hg17]
     exact hfs2
@@ -541,7 +570,7 @@ theorem entry_join (hp : Placed code k) (hD : DuplexSpec) {R : MachineState → 
   have hg5 : entryG c.m0 672 [] 5 = c.ps := by
     rw [entryG_low (by decide)]; exact fixedG_reg c.m0 672 .rdi
   have hA : At2 k c.m0 672 (Out c) NoH entry (P0 c) (entryG c.m0 672 []) ⟨c.m0, Host.addrOf k⟩ :=
-    entry_at he ⟨by rw [hg5]; exact he.fs, he.df⟩
+    entry_at he ⟨by rw [hg5]; exact he.fs, he.df, SameOutside.refl _ _⟩
   have hfsE : FsAt (entry.envAt k (entryG c.m0 672 []) c.m0).mem0
       ((entry.envAt k (entryG c.m0 672 []) c.m0).base 1) c.sponge := by
     show FsAt c.m0.dmem (entryG c.m0 672 [] 5) c.sponge
@@ -572,7 +601,7 @@ theorem entry_join (hp : Placed code k) (hD : DuplexSpec) {R : MachineState → 
       (fun q hq => by cases hq) (fun q hq => ?_)
       (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
         (h.elim id False.elim)))
-      ⟨⟨?_, hm.df.trans he.df⟩, ?_, c.sponge, ?_, ?_, rfl⟩)
+      ⟨⟨?_, hm.df.trans he.df, hsame.mono fun a h => ?_⟩, ?_, c.sponge, ?_, ?_, rfl⟩)
     · simp only [join0, List.mem_singleton] at hq
       subst hq
       show ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat < 4
@@ -585,6 +614,14 @@ theorem entry_join (hp : Placed code k) (hD : DuplexSpec) {R : MachineState → 
       have e : entryG c.m0 672 [] (Reg64.rdi.idx, 288).1 = c.ps := hg5
       rw [e] at this
       exact this
+    · have hg17 : entryG c.m0 672 [] 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
+        rw [entryG_low (by decide)]; rfl
+      have h1 := he.stack.1
+      have hB := base_toNat he
+      refine below_scratch he rfl (n_ge c) (le_refl _) (InRange.mono (m := 672)
+        (inLim_single (env := entry.envAt k (entryG c.m0 672 []) c.m0) (r := 0)
+          (b := rspOf c.m0 - BitVec.ofNat 64 672) (sz := 680) (by rw [← hg17]; rfl)
+          (by unfold NoWrap; omega) h) (le_refl _))
     · show ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat < 4
       rw [hcount, hcN]; exact hlt
     · exact fsAt_copy hm rfl hfsE (by decide +kernel)
