@@ -31,9 +31,10 @@ def dropWords : List Write :=
   [⟨0, 1048, 8, .var 70⟩, ⟨0, 1056, 8, .var 71⟩, ⟨0, 1072, 8, .var 72⟩, ⟨0, 1080, 8, .var 73⟩,
     ⟨0, 80, 8, .var 39⟩, ⟨0, 168, 8, .var 43⟩, ⟨0, 488, 8, .var 35⟩, ⟨0, 16, 8, .var 36⟩]
 
-/-- `open`'s stack arguments' region (`8`, ghost `75`): the `32` bytes below the frame's region, where
-the code pushes `&at_instance`, `&eq` and `&claim` and the call its return address. A leaf names
-them by RSP's offsets in the frame's region (`ptr 0 (-8)` …), which the aliases place there. -/
+/-- `open`'s stack arguments' region (`8`, ghost `75`): the `32` bytes below the frame's region,
+which hold `&eq`, `&claim`, the call's return address and `8` unused bytes (`push %rbp` writes
+region `0`). A leaf names them by RSP's offsets in the frame's region (`ptr 0 (-8)` …), which the
+aliases place there. -/
 def argAliases : List (Sym × Nat × Int) :=
   [(.ptr 0 (-8), 8, 24), (.ptr 0 (-16), 8, 16), (.ptr 0 (-24), 8, 8)]
 
