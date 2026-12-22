@@ -165,6 +165,13 @@ def absorbGot : List Label := ["memcpy", "memset"]
 def AbsorbGot [Kraken.Labels] (σ : RtState) (S : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   GotAt m S rs absorbGot ∧ ∀ l ∈ absorbGot, ∀ i < 8, ¬ σ.own (off (gotAddr l) i)
 
+/-- `ZERO_STATE`, the zero Keccak state whose address `absorb` hands `hash_many_from_state_uninit` for the climb to
+the cut: 200 zero bytes. -/
+def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
+
+/-- The read-only data `absorb` and its callees read: `hash_many_from_state_uninit`'s tables and `ZERO_STATE`. -/
+def absorbTables : List (Label × List UInt8) := zeroStateTable :: ProverAsm.Statement.Keccak.hashManyTables
+
 /-- The nodes' buffer of the builder `st` below `2^63` bytes, a `Vec`'s bound (`isize::MAX`): the uncut tree's
 leaves are hashed into it. (To go once the runtime's contracts bound the live blocks, the buffer one.) -/
 def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1) < 2 ^ 63
@@ -172,9 +179,9 @@ def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1)
 /-- `absorb`'s entry state: the runtime at `σ`; the direction flag clear (it calls `memcpy` and the Keccak
 code); the builder in state `st` at RDI, its flags the blocks `done`, its leaf hasher one `new` builds
 (`LeafOk`), its nodes' buffer a `Vec`'s size (`NodesBound`); `first_leaf` in RSI; the rows' words `xs` at RDX,
-RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); `hash_many_from_state_uninit`'s tables in place and
-the GOT slots of `absorbGot` (`AbsorbGot`). The builder's regions, the rows and the tables are apart, off the
-stack, none of the runtime's. -/
+RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place and the GOT slots
+of `absorbGot` (`AbsorbGot`). The builder's regions, the rows and the tables are apart, off the stack, none of
+the runtime's. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -183,8 +190,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     FlagsAt m.dmem st fp done ∧ LeafOk st.leaves ∧ NodesBound st ∧
     (reg m .rsi).toNat = first ∧ (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
-    ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Keccak.hashManyTables ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions ProverAsm.Statement.Keccak.hashManyTables) ∧
+    ProverAsm.Statement.TablesAt m S absorbTables ∧
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables) ∧
     AbsorbGot σ S rs m
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
