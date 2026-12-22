@@ -158,7 +158,7 @@ theorem Away.enter (he : Entry c) {st2 : MachineState} (h : Away k c A P g st0 W
     (hreg : ∀ p ∈ B.regs, st2.data.regs.get64 p.1 = p.2.eval (B.envAt k g' st2.data))
     (hwd : ∀ w ∈ B.words, ∀ i < w.n,
       st2.data.dmem.get? ((B.envAt k g' st2.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval (B.envAt k g' st2.data)) i))
+        some (Sym.byteOf (w.v.eval (B.envAt k g' st2.data)) i))
     (hal : ∀ p ∈ B.aliases, p.1.eval (B.envAt k g' st2.data) =
       (B.envAt k g' st2.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hvr : ∀ p ∈ B.vregs, VecOk (B.envAt k g' st2.data) p.2 (st2.data.zmms.get512 p.1))
@@ -172,7 +172,6 @@ theorem Away.enter (he : Entry c) {st2 : MachineState} (h : Away k c A P g st0 W
     show (A.regions g)[3]? = _
     rw [Cut.regions_get, hA3]
     simp only [Option.map_some, hA.fixed.regs]
-    rfl
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   refine At2.enter hA hpc hrs hro hlab hborn hlu hg hlow h.kept h.same (fun a ha ↦ ?_) hreg hwd hal
     hvr hbd hP
