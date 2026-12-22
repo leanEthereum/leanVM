@@ -58,6 +58,17 @@ theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
     AllReady T job c (fun _ _ ↦ True) d :=
   fun _ _ _ ↦ trivial
 
+/-- A job that keeps no heap block meets `HeapPre`. -/
+theorem heapPre_nil [Labels] {S : Nat} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {lines : Nat → BitVec 64 × Nat} {m : MachineData} :
+    HeapPre S σ T tbs off lines (fun _ ↦ []) m :=
+  ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩
+
+/-- A job that keeps no heap block meets `JobHeap`. -/
+theorem jobHeap_nil [Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {d : DataMem} : JobHeap σ T tbs off lines (fun _ ↦ []) d :=
+  fun _ h ↦ (nomatch h)
+
 /-- Memory that agrees everywhere is the same memory. -/
 theorem eq_of_sameOutside_none {d d' : DataMem} (h : SameOutside d d' (fun _ ↦ False)) : d' = d :=
   Std.ExtHashMap.ext_getElem? fun p ↦ by
@@ -83,9 +94,9 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     {Same : DataMem → DataMem → Prop} {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop}
     {Free : BitVec 64 → Prop} [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64}
     {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -105,10 +116,10 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
     [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
@@ -124,11 +135,11 @@ scratch stack, the counter, `Free` and `RtMem`, to its value on the claims' run 
 theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {Free : BitVec 64 → Prop}
     [Labels] {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
     {m m' : MachineData} (abs : DataMem → M) (habs : ∀ d d', Same d d' → abs d = abs d')
     (hord : ∀ cs π, Tiles T c job.tasks cs → π.Perm cs →
       abs (runClaims eff π m.dmem) = abs (runClaims eff cs m.dmem))
-    (h : DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines m m') :
+    (h : DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H m m') :
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
