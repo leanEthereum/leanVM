@@ -125,7 +125,7 @@ theorem hints_congr {d d' : DataMem} {B : List HeapBlock} (hag : Agree d d' B)
   rw [hf0, hf1, hf3]
   by_cases hm : fieldOf d h 1 = 0
   · exact ⟨by simp only [hm, ↓reduceIte], fun h ↦ absurd hm h⟩
-  obtain ⟨hpow, hcnt, hlen⟩ := hok hm
+  obtain ⟨hpow, hal, hcnt, hlen⟩ := hok hm
   simp only [hm, ↓reduceIte]
   -- The table's block.
   have hsub' : ∀ x, x ∈ (fullBuckets d (BitVec.ofNat 64 (fieldOf d h 0)) (fieldOf d h 1)
@@ -164,7 +164,7 @@ theorem hints_congr {d d' : DataMem} {B : List HeapBlock} (hag : Agree d d' B)
       hsub' _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, hi, by
         unfold bucketBlocks
         exact List.mem_append_right _ hx⟩))
-    have hl := hlen i hi
+    have hl := (hlen i hi).1
     unfold bucketBlocks
     rw [hbk i hi 1 (by decide), hbk i hi 2 (by decide), hbk i hi 3 (by decide)]
     refine congrArg (· ++ _) (arrayBlocks_congr fun j hj ↦ ?_)
@@ -172,13 +172,23 @@ theorem hints_congr {d d' : DataMem} {B : List HeapBlock} (hag : Agree d d' B)
     rw [Agree.eword4 hag hsubB (by omega) (by decide), Agree.efield hag hsubB (by omega) (k := 1) (by decide),
       Agree.efield hag hsubB (by omega) (k := 2) (by decide), Agree.efield hag hsubB (by omega) (k := 3)
         (by decide)]
-  refine ⟨?_, fun _ ↦ ⟨hpow, ?_, fun i hi ↦ ?_⟩⟩
+  refine ⟨?_, fun _ ↦ ⟨hpow, hal, ?_, fun i hi ↦ ?_⟩⟩
   · rw [hfb, flatMap_congr' hbucket]
   · rw [hfil]
     exact hcnt
   · rw [hfb] at hi
-    rw [hbk i hi 3 (by decide), hbk i hi 1 (by decide)]
-    exact hlen i hi
+    obtain ⟨hl, htag⟩ := hlen i hi
+    have hsubB : vecBlock 40 (fieldOf d (ctrl - BitVec.ofNat 64 (32 * (i + 1))) 1)
+        (fieldOf d (ctrl - BitVec.ofNat 64 (32 * (i + 1))) 2) ⊆ B := fun x hx ↦
+      hsub' _ (List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, hi, by
+        unfold bucketBlocks
+        exact List.mem_append_right _ hx⟩))
+    refine ⟨?_, fun j hj ↦ ?_⟩
+    · rw [hbk i hi 3 (by decide), hbk i hi 1 (by decide)]
+      exact hl
+    · rw [hbk i hi 3 (by decide)] at hj
+      rw [hbk i hi 2 (by decide), Agree.eword4 hag hsubB (by omega) (by decide)]
+      exact htag j hj
 
 /-- `bytecode.blocks`' blocks in other memory: its three words the same, the memories agreeing on
 its blocks. -/
