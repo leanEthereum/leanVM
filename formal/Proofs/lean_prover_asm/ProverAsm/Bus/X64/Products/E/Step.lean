@@ -184,7 +184,7 @@ theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
     (Q' := PE rt σ0 m0 a 1) ?_).mapP fun h => h.2⟩
   refine ⟨Base.next (fun j hj => gOf_base (by decide) hj) hpf.base (hm.df.trans hpf.base.df), hones, hlv,
     D_σL hpre f_std hfx hpf.leaves [(28, .lit 8)], σ0,
-    rtAt_stack hpre hpf.rt hso hk hR, fun b h => h, fun t ht => ?_⟩
+    rtAt_stack hpre hpf.rt hso hk hR, psPre_stack hpre hpf.ps hk hso hR, fun b h => h, fun t ht => ?_⟩
   obtain rfl : t = 0 := Fin.ext (by omega)
   exact .inl ⟨h0, rfl⟩
 
@@ -231,6 +231,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrt1 : RtAt rt σ0 m0 σ0 st1.data := rtAt_stack hpre hpf.rt hso hk1 hR
   have hlv1 : LeavesIn a m0 st1.data.dmem := hpf.leaves.stack hpre hso hR
+  have hps1 : PsPre σ0 (reg m0 .rdx) a.ps st1.data.dmem := psPre_stack hpre hpf.ps hk1 hso hR
   have hr : rspOf st1.data = g 24 - 8#64 := rsp_call f_std hm wkF_S4_rsp
   have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
   have hones := onesG_σL (k := k) f_std hfx hpf.leaves [(26, dS)]
@@ -318,14 +319,21 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hgC : ∀ j, j ≠ 28 → gC (σL ++ [(26, dS)]) [(.rax, 28)] [] env st2.data j = gOf (σL ++ [(26, dS)]) env j :=
     fun j hj => by simp [gC, gOf, show (28 == j) = false from by simpa using Ne.symm hj]
   have h28 : gC (σL ++ [(26, dS)]) [(.rax, 28)] [] env st2.data 28 = reg st2.data .rax := rfl
-  have hlv2 : LeavesIn a m0 st2.data.dmem :=
-    hlv1.keep hpre hpost.2.2.2.1 fun x hx hsome h => by
+  /- the call misses the arguments' and the round constants' data memory -/
+  have hmiss : ∀ x, InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x →
+      (st1.data.dmem.get? x).isSome → ¬(σ0.own x ∨ scratch st1.data Sr x ∨ False ∨ (st1.data.dmem.get? x).isNone) :=
+    fun x hx hsome h => by
       rcases h with h | h | h | h
-      · exact regions_not_own hpre hx h
-      · exact regions_not_stack hpre hx (callee_stack hpre hSr hpf.base.loc hr
+      · exact regionsRc_not_own hpre hx h
+      · exact regionsRc_not_stack hpre hx (callee_stack hpre hSr hpf.base.loc hr
           (show scratchRet st1.data Sr x from Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))).1
       · exact h.elim
       · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
+  have hlv2 : LeavesIn a m0 st2.data.dmem :=
+    hlv1.keep hpre hpost.2.2.2.1 fun x ⟨r, hr, hx⟩ => hmiss x ⟨r, List.mem_append_left _ hr, hx⟩
+  have hkl : ∀ b ∈ σ0.live, b ∈ σ'.live := by
+    intro b hb
+    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
   refine ⟨hce, fresh2_none (by
       show (baseRs ++ constRs ++ []).length ≤ 24; rw [List.append_nil, baseRs_constRs_length]),
     fun q hq => by simp [cut2] at hq,
@@ -334,12 +342,11 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       exact List.not_mem_nil),
     hdf2, ?_⟩
   refine ⟨Base.next (fun j hj => gC_base (by decide) (by decide) hj) hpf.base hdf2,
-    ⟨fun t => ?_, ?_⟩, hlv2, ?_, hne, σ', hrt2, ?_, fun t' ht' => absurd ht' (by simp), ?_⟩
+    ⟨fun t => ?_, ?_⟩, hlv2, ?_, hne, σ', hrt2, psPre_keep hps1 hkl hpost.1.2 hpost.2.2.2.1 hmiss, hkl,
+    fun t' ht' => absurd ht' (by simp), ?_⟩
   · rw [hgC _ (by omega), hgC _ (by omega)]; exact hones.1 t
   · rw [hgC _ (by omega)]; exact hones.2
   · rw [hgC _ (by omega)]; exact D_σL hpre f_std hfx hpf.leaves []
-  · intro b hb
-    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb]
   · show gC _ _ _ env st2.data 28 = 0 ∨ _
     rw [h28]
     rcases hal.2 with ⟨h0, -⟩ | ⟨-, hH, -, hl⟩

@@ -33,8 +33,9 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverA
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir
 open ProverAsm.Witness.Commit (vtEnts vtLay vtEnts_len vtablesAt_ents vtablesAt_sub Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_cell mapped_inRange
-  usizeAt_of length_flatMap_toBytes length_nttTables noWrap_of regionsApart_of rt sponge
+  usizeAt_of noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
 
 set_option maxRecDepth 100000
@@ -738,11 +739,13 @@ theorem sharedApart_w (S : Nat) (m : MachineData) (hd : m.dmem = dm) (rs : List 
   exact ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by omega) (by decide)
     (Or.inr (by omega))
 
-/-- Regions apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
+/-- Regions of data memory apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
 theorem rodataSafe_of (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σ0 0x4000 0x5000 1 dm rs := by
-  intro r hr i hi
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
+    RodataSafe σ0 0x4000 0x5000 1 dm rs := by
+  intro r hr
+  refine ⟨hm r hr, fun i hi ↦ ?_⟩
   obtain ⟨hno, hp, hw⟩ := h r hr
   refine ⟨fun h ↦ h, ?_⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
@@ -785,10 +788,23 @@ theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x10000 ≤ (st
   have hv := hold 16 (by decide) 0 (by decide)
   have ht := hold 16 (by decide) 2 (by decide)
   have hi := hold 16 (by decide) 3 (by decide)
+  have htab := tablesAt_of m hd hs _ hts
+  have hm : ∀ r ∈ tableRegions (ts ++ calleeTables) ++ [(Statement.TranscriptTier.panicCountAddr, 8),
+      (Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize),
+      (addrOf Statement.TranscriptTier.grindVtableLabel, 48)], Mapped dm r.1 r.2 := by
+    refine ProverAsm.Witness.Commit.mapped_regions_append (hd ▸ ProverAsm.Witness.Commit.mapped_tables htab) ?_
+    intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · rw [show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
+      exact mapped_of (hold 16 (by decide) 1 (by decide)) 8 (by decide)
+    · exact ProverAsm.Witness.Commit.mapped_rc rcAt
+    · rw [show addrOf Statement.TranscriptTier.grindVtableLabel = (0x6100 : BitVec 64) by decide]
+      exact mapped_of hv 48 (by decide)
   unfold CalleesPre
   rw [hd]
-  refine ⟨⟨?_, ?_⟩, ?_, tablesAt_of m hd hs _ hts, apartTables_of _ hts rs hrs,
-    rodataSafe_of _ hro, ?_, vtablesAt_callees,
+  refine ⟨⟨?_, ?_⟩, ?_, htab, apartTables_of _ hts rs hrs,
+    rodataSafe_of _ hro hm, ?_, vtablesAt_callees,
     mapped_of ht 16 (by decide),
     ⟨ProverAsm.Witness.Commit.mapped_at ht 8 8 (by decide),
       (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,

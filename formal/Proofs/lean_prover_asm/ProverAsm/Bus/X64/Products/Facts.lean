@@ -6,6 +6,8 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverAsm.Heavy
+public import ProverAsm.Transcript.X64Tier.Common
+public import ProverAsm.Keccak.X64.ScalarCut
 public meta import Bridge.ProverAsm.Statement.Bus.Layout
 public meta import ProverAsm.Bus.X64.Products.Cuts
 
@@ -186,7 +188,7 @@ theorem regions_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
     (hx : InRegions (a.regions m0) x) : ¬scratchRet m0 S x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨⟨hnw, hap⟩, -, -⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -224,13 +226,14 @@ theorem not_both {b c x : BitVec 64} {n m : Nat} (hb : NoWrap b n) (hc : NoWrap 
 theorem region_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ a.regions m0) : NoWrap r.1 r.2 ∧ GotApart r.1 r.2 := by
   obtain ⟨⟨hnw, -⟩, -, hg⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   exact ⟨hnw, hg⟩
 
 /-- The `Leaves` are apart from the blocks the call may free. -/
 theorem leaves_freed (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ freedB a) : Apart (reg m0 .rsi) (3 * leavesBytes) r.1 r.2 := by
-  have hP := (List.pairwise_append.mp (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1
+  have hP := (List.pairwise_append.mp (List.pairwise_append.mp
+    (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).1).1).1
   simp only [ProductsArgs.regions, List.pairwise_append] at hP
   have hl : (reg m0 .rsi, 3 * leavesBytes) ∈ [(reg m0 .rdi, productsBytes), (reg m0 .rsi, 3 * leavesBytes)] := by simp
   simp only [freedB, List.mem_append] at hr
@@ -357,7 +360,8 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only
     omega
   · have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-        tlsIndexRegions [tlsIndex] ++ tableRegions productsRodata) :=
+        tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+          tableRegions productsRodata) :=
       List.mem_append_right _ (List.mem_append_left _ (by simp [ProductsArgs.regions]))
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hn (by omega) fun i hi h =>
       (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
@@ -388,7 +392,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     unfold NoWrap at hnw
     have htr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata :=
       List.mem_map_of_mem ht'
-    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_left _ htr)) i hi).1, hal,
+    refine ⟨hnw, hm, hst, ?_, fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2 i hi |>.1, hal,
       fun i hi => hRA _ ⟨_, htr, inRange_add_self hi⟩⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hpos (by omega)
       fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
@@ -405,7 +409,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
     refine ⟨hnw, hpool.2.2.2.2.2.2.2.2.2.2.2.2.1, hst, ?_,
-      fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..))) i hi).1,
+      fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi |>.1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _,
       fun i hi ⟨r, hr, hx⟩ => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
         ⟨r, List.mem_append_left _ hr, hx⟩⟩
@@ -701,7 +705,7 @@ theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨-, hown, -⟩ :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
   have e : off r.1 (x - r.1).toNat = x := by
     rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact e ▸ hown _ hxr
@@ -755,6 +759,59 @@ theorem LeavesIn.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
     (hR : ∀ x, R x → scratchRet m0 S x) : LeavesIn a m0 d' :=
   h.keep hpre hs fun x hx _ hr => regions_not_stack hpre hx (hR x hr)
 
+/-! ## The transcript -/
+
+/-- **The transcript across writes** that keep the live blocks and memory and miss the arguments'
+regions and the round constants where they are data memory. -/
+theorem psPre_keep {σ σ' : RtState} {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hl : KeepsLive σ σ')
+    (hk : Kept d d') {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
+    (hR : ∀ x, InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x →
+      (d.get? x).isSome → ¬R x) :
+    PsPre σ' (reg m0 .rdx) a.ps d' := by
+  obtain ⟨hP, hg, hrc⟩ := h
+  have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize := ProverAsm.Keccak.X64.Scalar.rcBytes_length
+  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
+    fun i hi => (hs _ (hR _ ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
+      ProverAsm.Transcript.X64Tier.inRange_add _ (hlen ▸ hi)⟩ (by rw [hrc i hi]; rfl))).trans (hrc i hi)⟩
+  obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+  exact hR _ ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)),
+    ProverAsm.Transcript.X64Tier.inRange_add _ hj⟩ (ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP r hr j hj)
+
+/-- An argument's byte or the round constants' is none of the runtime's at the entry. -/
+theorem regionsRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬σ0.own x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  rcases List.mem_append.mp hr with hr | hr
+  · exact regions_not_own hpre ⟨r, hr, hxr⟩
+  obtain ⟨-, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  have e : off r.1 (x - r.1).toNat = x := by
+    rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  exact e ▸ hown _ hxr
+
+/-- An argument's byte or the round constants' is off the stack. -/
+theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬scratchRet m0 S x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  rcases List.mem_append.mp hr with hr | hr
+  · exact regions_not_stack hpre ⟨r, hr, hxr⟩
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  intro h
+  rw [scratchRet_iff hs] at h
+  unfold NoWrap at hnw
+  unfold Apart at hap
+  rw [rsp_sub_toNat hs le_rfl] at hap
+  rw [inRange_iff hnw] at hxr
+  omega
+
+/-- **The transcript across writes to the stack.** -/
+theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PsPre σ (reg m0 .rdx) a.ps d' :=
+  psPre_keep h (fun _ h => h) hk hs fun x hx _ hr => regionsRc_not_stack hpre hx (hR x hr)
+
 end
 
 /-! ## The cuts' common facts -/
@@ -780,6 +837,7 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   rt : RtAt rt σ0 m0 σ0 d
   ones : OnesG a g
   leaves : LeavesIn a m0 d.dmem
+  ps : PsPre σ0 (reg m0 .rdx) a.ps d.dmem
 
 /-! ## The layers -/
 
