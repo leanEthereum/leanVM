@@ -138,9 +138,11 @@ def PZ (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
     ∃ Lt, Lc = (g 200, 24 * wd t) :: Lt ++ [(g (78 + s), 432)] ∧ CurOk d Lt g t ∧ (g 200).toNat % 8 = 0 ∧
       BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
 
-/-- **At the sides loop's head** (`cD 0`): the three sides finished. -/
+/-- **At the sides loop's head** (`cD 0`): the three sides finished; the claims' `Vec` empty (capacity `0`, buffer
+`8`, length `0`, ghosts 34 to 36). -/
 def PD : (Nat → BitVec 64) → MachineData → Prop :=
-  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g 3 ∧ Lc = []
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g 3 ∧ Lc = [] ∧
+    g 34 = 0 ∧ g 35 = BitVec.ofNat 64 8 ∧ g 36 = 0
 
 end
 
