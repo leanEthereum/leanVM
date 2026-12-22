@@ -767,11 +767,12 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun hlk0 σ' hag hvg hB' ↦ by
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨-, hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        obtain ⟨-, hxpre, hxpost, hfa, hreq, hposts⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
           (hxpre hlk0) hxpost hfa
-          (by simpa [Program.id_of_find? hfind] using hreq) σ'
+          (by simpa [Program.id_of_find? hfind] using hreq)
+          (by simpa [Program.id_of_find? hfind] using hposts) σ'
           hag hvg
           (by rw [hfpL]; exact hB')
       | none =>
@@ -801,14 +802,17 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       -- its semantic contracts' obligations, but for the linked stream's run
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, -, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        obtain ⟨hxpre, -, hxpost, hfa, hreq, hposts⟩ := hCfO.semX hsf
         have hfa' : (Cf.semV.fn.loop || !CoreMode.faTail Cf.semV || CoreMode.faNeed Cf.semV) = true := hfa
         have hreq' : ∀ q ∈ CoreMode.FnReg.semReqOf Cf.fn.id, q ∈ Cf.semV.H.sig.preR := hreq
+        have hposts' : ∀ p ∈ CoreMode.FnReg.semPostOf Cf.fn.id,
+            (∀ c ∈ p.2.1, c ∈ (Cf.semV.sigOf p.1).post) ∧ ∀ q ∈ p.2.2, q ∈ (Cf.semV.sigOf p.1).postR := hposts
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf.semV
           (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
           hxpre hxpost hfa'
-          (by simpa [Program.id_of_find? hfind] using hreq') σ' hag
+          (by simpa [Program.id_of_find? hfind] using hreq')
+          (by simpa [Program.id_of_find? hfind] using hposts') σ' hag
           (fun vs h ↦ by
             have h' : CoreMode.vgK Cf.fn = some vs := h
             rw [hvk] at h'

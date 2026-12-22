@@ -108,7 +108,7 @@ theorem streamSem_ok : ∀ c ∈ semFns, SemFnOk c := by
   obtain ⟨h0, h1, h2, h3, h4⟩ := stream_sites
   rcases hc with rfl | rfl | rfl | rfl | rfl
   all_goals
-    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' _ _ _
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ _
     have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)
     have hxpost' : Cf.xpost = [] :=
       List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)

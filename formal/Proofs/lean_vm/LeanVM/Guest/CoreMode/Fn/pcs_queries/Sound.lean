@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_queries.Sound
 
   `pcs_queries`' own families and semantic contracts, sound (`CoreMode/FnReg.lean`), from the level at the honest
-  instances (`PqQAll`).
+  instances (`PqQAll`), and its caller `pcs_tree`'s obligations.
 -/
 
 module
@@ -13,6 +13,8 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemLoop
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemMain
+import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemTree
+public import LeanVM.Guest.B1.Pcs.Tree
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.ResTie
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqAt
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Data
@@ -80,13 +82,46 @@ theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
     obtain ⟨n, hn1, hn, hN, hnl⟩ := pq_main_count hr hI (hQ hr I hI) hb hw1 hw4 ht
     exact countFam_holds hn1 hn hN hnl hx
 
-/-- **Its semantic contracts' obligations** (`pqMain_semF`, `pqLoop_semF`). -/
+/-- `pcs_tree`'s specialisations are its template's. -/
+theorem treeFns_eq : treeFns = pcsTreeNames.map (·.1) := rfl
+
+/-- `pcs_tree`'s specialisations and `pcs_cap_hints`' have no contract. -/
+theorem sems_tree : (∀ f ∈ treeFns, FnReg.semOf f = none) ∧ ∀ g ∈ capHintsFns, FnReg.semOf g = none := by
+  decide +kernel
+
+/-- A `pcs_tree`'s `pcs_queries` callees are rows. -/
+theorem tree_pq_rows : ∀ p ∈ pcsTreeNames, ∀ g ∈ pcsQueriesFns p.2.1, ∃ q ∈ rows, q.1 = g := by
+  decide +kernel
+
+/-- **`pcs_tree`'s obligations** (`pcsTree_semF`), a caller of `pcs_queries`: its callees' contracts the registry's. -/
+theorem tree_semAt {f : FnId} (hf : f ∈ treeFns) : SemFnOk (f, (fun _ ↦ false), fun _ ↦ false) := by
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ _
+  have hf' := hf
+  rw [treeFns_eq] at hf'
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf'
+  obtain ⟨fn, hfn, -, hbody⟩ := ptFound hp
+  change coreProgram.find? p.1 = some Cf.fn at hfind
+  obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)
+  have hid : Cf.fn.id = p.1 := Program.id_of_find? hfind
+  exact pcsTree_semF hbody (by rw [hsm, hid]; exact sems_tree.1 _ hf)
+    (fun g hg ↦ by rw [hsm]; exact sems_tree.2 g hg)
+    (fun g hg ↦ by
+      obtain ⟨q, hq, rfl⟩ := tree_pq_rows p hp g hg
+      rw [hsm]
+      exact (sems_main hq).1)
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
+
+/-- **Its semantic contracts' obligations** (`pqMain_semF`, `pqLoop_semF`, `tree_semAt`). -/
 theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
+  rcases hc with hc | ⟨f, hf, rfl⟩
+  swap
+  · exact tree_semAt hf
   rcases hc with ⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩
   all_goals
-    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     obtain ⟨hb, hw1, hw4, hm, hl⟩ := rows_spec p hp
     obtain ⟨⟨fm, hfm, hpm, hbm⟩, fl, hfl, hpl, hbl⟩ := pcsQueries_shape hb hw1 hw4
     have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)

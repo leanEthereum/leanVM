@@ -256,9 +256,9 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
   rcases hc with ⟨p, hp, rfl⟩ | ⟨f, hf, rfl⟩
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag hvg hB
     exact pcsPath_semAt hQ hr hI hp hIt hfind hsm hxpre hxpost hag hvg hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa _ σ' _ _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa _ _ σ' _ _ hB
     have hnl := shake_notLoop f (List.mem_append.mpr hf)
     rcases hf with hf | hf
     · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hf

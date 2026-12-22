@@ -2,7 +2,8 @@
   LeanVM.Guest.CoreMode.Fn.pcs_queries.Data
 
   `pcs_queries`' own routing data (`CoreMode/FnReg.lean`): its semantic contract, every query's fold, and its
-  loop's, the cells of the record chain and the folds the iterations write (`CoreMode/Fam/PcsRecDefs.lean`).
+  loop's, the cells of the record chain and the folds the iterations write (`CoreMode/Fam/PcsRecDefs.lean`); its
+  caller `pcs_tree` among the functions whose obligations are proved by hand.
 -/
 
 module
@@ -20,15 +21,20 @@ open LeanVM.Guest.B1.Pcs
 /-- Its specialisations and their loops, each with its base and its window count. -/
 def rows : List (FnId × FnId × ℕ × ℕ) := pqNames.zip (pqLoopNames.zip pqShapes)
 
+/-- `pcs_tree`'s specialisations, the callers of `pcs_queries`. -/
+def treeFns : List FnId := [fn_idx% «pcs_tree__L0_L5», fn_idx% «pcs_tree__L1_L6»]
+
 /-- **Its semantic contracts** (`FnReg.semOf`): each specialisation's (`pqSem`), each loop's (`pqLoopSem`). -/
 def sems : List (FnId × SemC) :=
   rows.map (fun p ↦ (p.1, pqSem)) ++ rows.map fun p ↦ (p.2.1, pqLoopSem p.2.2.2)
 
 /-- **Their obligations are proved by hand** (`CoreMode.semB`): each specialisation with its fold run exempt at
-return (`pqXpost`), each loop with no run exempt. -/
+return (`pqXpost`), each loop with no run exempt, and each `pcs_tree`, which has no contract and calls
+`pcs_queries`, with none either. -/
 def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
   rows.map (fun p ↦ (p.1, (fun _ ↦ false), (· == pqXpost))) ++
-    rows.map fun p ↦ (p.2.1, (fun _ ↦ false), fun _ ↦ false)
+    rows.map (fun p ↦ (p.2.1, (fun _ ↦ false), fun _ ↦ false)) ++
+    treeFns.map (·, (fun _ ↦ false), fun _ ↦ false)
 
 /-- **Its loops' callers and `pcs_path`'s** (`Res.callersM`): a specialisation enters its loop, and a loop iteration
 calls a `pcs_path` of its window count, whatever its base. -/

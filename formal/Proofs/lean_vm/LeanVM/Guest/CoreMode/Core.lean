@@ -332,6 +332,18 @@ theorem WrittenS.writtenC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ 
     | inK c => cases hw
     | skip f args => cases hw⟩
 
+/-- **A run a call's callee guarantees is written after the events**, whatever the reader. -/
+theorem WrittenS.of_callR {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+    {args rets : List V} {q : CRun} {y : K} (he : Ev.call g args rets ∈ es) (hq : q ∈ (sigOf g).postR)
+    (hy : q.Set (slotW ((args ++ rets).map σ)) y) : WrittenS sigOf H σ ws0 es y :=
+  .inr ⟨_, he, .inr ⟨q, hq, hy⟩⟩
+
+/-- **A cell a call's callee guarantees is written after the events**, whatever the reader. -/
+theorem WrittenS.of_callC {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+    {args rets : List V} {c : CCell} (he : Ev.call g args rets ∈ es) (hc : c ∈ (sigOf g).post) :
+    WrittenS sigOf H σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
+  .inr ⟨_, he, .inl ⟨c, hc, rfl⟩⟩
+
 /-- **The addresses the semantic contracts give written after the events `pre`**: the own contract's entry set at the
 parameters' words, and the return set of each call entered among `pre`, at its words. -/
 def SemW (Cf : CFun) (rd : Reader) (σ : Val) (pre : List Ev) (y : K) : Prop :=
