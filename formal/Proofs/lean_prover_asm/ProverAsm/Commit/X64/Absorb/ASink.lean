@@ -109,6 +109,39 @@ theorem slot_inj {K c j i j' i' : Nat} (hc : c ≤ j) (hj : j ≤ K) (hi : i < 2
   · have : 2 ^ (K + 1 - j) ≤ 2 ^ (K - j') := Nat.pow_le_pow_right (by decide) (by omega)
     omega
 
+/-! ## The site's view of the builder -/
+
+/-- A word read two ways: two values of one `usize`, the second as a `WordAt`, are one. -/
+theorem usizeAt_wordAt {d : DataMem} {a : BitVec 64} {v w : Nat} (hu : UsizeAt d a v) (hw : WordAt d a 8 w) :
+    v = w :=
+  (usizeAt_wordOf hu).symm.trans hw.2
+
+/-- **The site's builder is `BuilderAt`'s**: memory holding the builder at `p` both as the site sees it
+(`MerkleAt`: its nodes' buffer `base`, units' slices `units`, level `j`'s counters at `uptr j`, `N` leaves)
+and as `absorb`'s contract states it (`BuilderAt`) gives the same buffer, the same leaf count, and level `j`'s
+counters `ups[j]` at `uptr j`: what `merkleRep_absorb` takes. -/
+theorem merkleAt_builderAt {d : DataMem} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+    {lanes : Nat} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
+    (hM : MerkleAt d p base units uptr N cut) (hB : BuilderAt d p lanes st np up ups fp) :
+    base = np ∧ units = up ∧ N = st.numLeaves ∧ ∀ j (hj : j < ups.length), uptr j = ups[j] := by
+  obtain ⟨-, -, -, -, -, u248, u256, -, -, -, -, -, -, u272, -, hlen, hcs, -⟩ := hB
+  have hbase : base = np :=
+    BitVec.eq_of_toNat_eq (usizeAt_wordAt u248 hM.base).symm
+  have hunits : units = up :=
+    BitVec.eq_of_toNat_eq (usizeAt_wordAt u272 hM.unitsAt).symm
+  have hN : N = st.numLeaves := (usizeAt_wordAt u256 hM.numLeaves).symm
+  refine ⟨hbase, hunits, hN, fun j hj => ?_⟩
+  obtain ⟨c0, -, -⟩ := hcs j hj
+  have hw := hM.levels j (by rw [hN]; omega)
+  rw [hunits] at hw
+  exact BitVec.eq_of_toNat_eq (usizeAt_wordAt c0 hw).symm
+
+/-- **The flags' count is the blocks'**: `n` flags of blocks of `2^b` leaves, the rows a block, is
+`N / rows`. -/
+theorem flags_count {N n b : Nat} {rows : List (List UInt8)} (hb : n * 2 ^ b = N) (hrows : rows.length = 2 ^ b) :
+    N / rows.length = n := by
+  rw [hrows, ← hb, Nat.mul_div_cancel _ (Nat.two_pow_pos b)]
+
 /-! ## `absorb`'s return -/
 
 section
@@ -269,5 +302,6 @@ end
 
 #guard_axioms merkleRep_absorb
 #guard_axioms sinkAbsorbs_merkle
+#guard_axioms merkleAt_builderAt
 
 end ProverAsm.Commit.X64.Absorb
