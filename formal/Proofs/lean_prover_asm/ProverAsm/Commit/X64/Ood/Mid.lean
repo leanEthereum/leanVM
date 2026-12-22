@@ -91,19 +91,19 @@ abbrev midSlots (m0 : MachineData) : List (BitVec 64 × Nat) :=
 (the callees' stacks and return slot), and `midSlots`. -/
 def MidW (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop := scratchRet m0 S q ∨ InRegions (midSlots m0) q
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **A byte the fragment writes from `mle_eval_par`'s return to the store** (`MidW`) is data memory at the start,
 none of the runtime's then, of its GOT slots or of the bytes the pool reads, and is no byte of the point's `Vec`,
 of the proof's `Vec` and the openings' (from `240` in the `ProverState`) or of `OodPre`'s other regions (the proof's
 block, the stack, the claim, the read-only data). -/
-theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem midW_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : MidW S m0 q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i) ∧
       ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∧ ¬ InRange (frameAt m0 320) 24 q ∧
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q ∧
-      ∀ r ∈ restRegions m0 buf cap0 stack.length, ¬ InRange r.1 r.2 q := by
+      ∀ r ∈ restRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex, ¬ InRange r.1 r.2 q := by
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -⟩, hcap0, -, -, -, -, -, -, -, -, -, -,
     -, ⟨hreg, hpw⟩, -, hapF, hsp, -, -⟩ := id h
   have hcc : cap = cap0 :=
@@ -117,12 +117,12 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   have hS0 := hstk.1
   have hfa : ∀ o, o < 2888 → (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
-  have hrestM : ∀ r ∈ restRegions m0 buf cap stack.length, r ∈ argRegions m0 buf cap stack.length := fun r hr => by
+  have hrestM : ∀ r ∈ restRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex, r ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex := fun r hr => by
     rw [argRegions_eq]
     exact List.mem_cons_of_mem _ hr
   -- the pool's reads are off the stack, the return address, the arguments and the frame's slots
   have hrdOff := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length ++ proveOodLoc.frame m0) hF hready hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hready hsp hq
   have h320 : ¬ InRange (frameAt m0 320) 24 q ∧
       ¬ InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff) (psSize - proofOff) q := by
     have hps : proveOodLoc.ps m0 + BitVec.ofNat 64 proofOff = frameAt m0 1200 := by
@@ -180,7 +180,7 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · exact hF.inFrag_slot (o := 480) (n := 40) (by decide) hin
       · exact hF.inFrag_slot (o := 1344) (n := 24) (by decide) hin
       · exact hF.inFrag_slot (o := 960) (n := 240) (by decide) hin
-    have hinR : InRegions (argRegions m0 buf cap stack.length ++ proveOodLoc.frame m0) q := by
+    have hinR : InRegions (argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) q := by
       obtain ⟨r, hr, hin⟩ := hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl
@@ -197,18 +197,18 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · exact hapF q ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩ ⟨_, hrestM r hr', hb⟩
     · exact hapF q ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hin⟩
         ⟨_, hrestM r hr', hb⟩
-    · have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length := by
+    · have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex := by
         rw [argRegions_eq]
         exact List.mem_cons_self
       replace hpw : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap stack.length) := hpw
+          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap stack.length (sc.tbs 0 + dtpoff) tlsIndex) := hpw
       exact Fragment.not_apart (hreg _ hpsM).1.1 (hreg _ (hrestM r hr')).1.1
         (ProverAsm.Transcript.X64Tier.InRange.mono hin (show 240 ≤ 288 by decide)) hb
         ((List.pairwise_cons.mp hpw).1 r hr')
 
 /-- **`Mid` across writes the fragment makes from `mle_eval_par`'s return to the store** (`MidW`), memory kept, the
 sponge's state then a state of `s'`. -/
-theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {s s' : Sponge} {d d' : MachineData}
     (hM : Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s d)
     (hfs : FsAt d'.dmem (proveOodLoc.ps m0) s') (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
