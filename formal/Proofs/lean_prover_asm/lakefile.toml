@@ -28,6 +28,7 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
   "ProverAsmMerkleFinishX64",
+  "ProverAsmMerkleAbsorbX64",
 ]
 
 [leanOptions]
@@ -173,6 +174,13 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmMerkleFinishX64"
 roots = []
 globs = ["ProverAsm.Commit.X64.Finish.+"]
+
+# `MerkleBuilder::absorb`'s machine code against its contract (`ProverAsm/Commit/X64/Absorb*`), through the
+# symbolic executor's cuts, its callees by their contracts.
+[[lean_lib]]
+name = "ProverAsmMerkleAbsorbX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Absorb.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
