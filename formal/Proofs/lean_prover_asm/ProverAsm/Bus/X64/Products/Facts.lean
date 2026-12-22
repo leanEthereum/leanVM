@@ -657,14 +657,16 @@ omit [Host] in
 /-- **A `Leaves` across writes** that miss its bytes. -/
 theorem LeavesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {p : BitVec 64} {b : LeavesBufs}
     {l : LeafVecs} (h : LeavesAt d p b l) (hs : SameOutside d d' R)
-    (hR : ∀ x, InRegions (leavesFoot p b l) x → ¬R x) : LeavesAt d' p b l := by
-  have hin : ∀ r ∈ leavesFoot p b l, ∀ i < r.2, ¬R (r.1 + BitVec.ofNat 64 i) :=
+    (hR : ∀ x, InRegions (leavesFoot p b l) x → (d.get? x).isSome → ¬R x) : LeavesAt d' p b l := by
+  let Ok (x : BitVec 64) : Prop := (d.get? x).isSome → ¬R x
+  have hin : ∀ r ∈ leavesFoot p b l, ∀ i < r.2, Ok (r.1 + BitVec.ofNat 64 i) :=
     fun r hr i hi => hR _ ⟨r, hr, inRange_add_self hi⟩
   have hoff : ∀ (a : BitVec 64) (k i : Nat), off a k + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (k + i) :=
     fun a k i => by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
-  have ku : ∀ {a : BitVec 64} {n : Nat}, (∀ i < 8, ¬R (a + BitVec.ofNat 64 i)) → UsizeAt d a n →
-      UsizeAt d' a n := fun hr hu => ⟨hu.1, fun i hi => (hs _ (hr i hi)).trans (hu.2 i hi)⟩
-  have kv : ∀ {a ptr : BitVec 64} {n : Nat}, (∀ i < 24, ¬R (a + BitVec.ofNat 64 i)) → VecAt d a ptr n →
+  have ku : ∀ {a : BitVec 64} {n : Nat}, (∀ i < 8, Ok (a + BitVec.ofNat 64 i)) → UsizeAt d a n →
+      UsizeAt d' a n := fun hr hu => ⟨hu.1, fun i hi =>
+        (hs _ (hr i (by simpa only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] using hi) (by rw [hu.2 i hi]; rfl))).trans (hu.2 i hi)⟩
+  have kv : ∀ {a ptr : BitVec 64} {n : Nat}, (∀ i < 24, Ok (a + BitVec.ofNat 64 i)) → VecAt d a ptr n →
       VecAt d' a ptr n := fun hr ⟨cap, h0, h8, h16, hrest⟩ =>
     ⟨cap, ku (fun i hi => hr i (by omega)) h0, ku (fun i hi => by rw [hoff]; exact hr _ (by omega)) h8,
       ku (fun i hi => by rw [hoff]; exact hr _ (by omega)) h16, hrest⟩
@@ -675,11 +677,12 @@ theorem LeavesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {p : BitVec 64} 
       simp only [List.flatMap_cons, List.length_append, LayoutTables.E_toBytes_length, ih, List.length_cons]
       omega
   have ke : ∀ r ∈ leavesFoot p b l, ∀ {xs : List LeanVM.Parameters.E}, 24 * xs.length ≤ r.2 → EsAt d r.1 xs → EsAt d' r.1 xs :=
-    fun r hr xs hx he => ⟨he.1, fun i hi => (hs _ (hin r hr i (by rw [hlen] at hi; omega))).trans (he.2 i hi)⟩
+    fun r hr xs hx he => ⟨he.1, fun i hi =>
+      (hs _ (hin r hr i (by rw [hlen] at hi; omega) (by rw [he.2 i hi]; rfl))).trans (he.2 i hi)⟩
   have hp : (p, 96) ∈ leavesFoot p b l := by simp [leavesFoot]
-  have hk : ∀ k, k + 24 ≤ 96 → ∀ i < 24, ¬R (off p k + BitVec.ofNat 64 i) :=
+  have hk : ∀ k, k + 24 ≤ 96 → ∀ i < 24, Ok (off p k + BitVec.ofNat 64 i) :=
     fun k hk i hi => by rw [hoff]; exact hin _ hp _ (by omega)
-  have h0 : ∀ i < 24, ¬R (p + BitVec.ofNat 64 i) := fun i hi => hin _ hp i (by omega)
+  have h0 : ∀ i < 24, Ok (p + BitVec.ofNat 64 i) := fun i hi => hin _ hp i (by omega)
   have ho : (b.ones.1, 16 * l.ones.length) ∈ leavesFoot p b l := by simp [leavesFoot]
   obtain ⟨⟨⟨hv, hve⟩, hvc⟩, ⟨⟨hf, hfe⟩, hfc⟩, ⟨⟨h16, hse⟩, hsc⟩, hov, hoc, hr⟩ := h
   refine ⟨⟨⟨kv h0 hv, ke (b.values.1, 24 * l.values.length) (by simp [leavesFoot]) le_rfl hve⟩,
@@ -692,6 +695,16 @@ theorem LeavesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {p : BitVec 64} 
   obtain ⟨u0, u8⟩ := hr.2 i hi
   exact ⟨ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u0,
     ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u8⟩
+
+/-- **An argument's byte** is none of the runtime's at the entry. -/
+theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  obtain ⟨-, hown, -⟩ :=
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+  have e : off r.1 (x - r.1).toNat = x := by
+    rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  exact e ▸ hown _ hxr
 
 /-- **A `Leaves`' bytes** are the arguments' regions': its 96 among the three `Leaves`, its
 buffers' elements in its blocks (`a.taken`). -/
@@ -733,14 +746,14 @@ theorem leaves_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 /-- **The `Leaves` across writes** apart from the arguments' regions. -/
 theorem LeavesIn.keep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {d d' : DataMem}
     (h : LeavesIn a m0 d) {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
-    (hR : ∀ x, InRegions (a.regions m0) x → ¬R x) : LeavesIn a m0 d' :=
+    (hR : ∀ x, InRegions (a.regions m0) x → (d.get? x).isSome → ¬R x) : LeavesIn a m0 d' :=
   fun t => LeavesAt.keep (h t) hs fun x hx => hR x (leaves_foot hpre t hx)
 
 /-- **The `Leaves` across writes to the stack.** -/
 theorem LeavesIn.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {d d' : DataMem}
     (h : LeavesIn a m0 d) {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     (hR : ∀ x, R x → scratchRet m0 S x) : LeavesIn a m0 d' :=
-  h.keep hpre hs fun x hx hr => regions_not_stack hpre hx (hR x hr)
+  h.keep hpre hs fun x hx _ hr => regions_not_stack hpre hx (hR x hr)
 
 end
 

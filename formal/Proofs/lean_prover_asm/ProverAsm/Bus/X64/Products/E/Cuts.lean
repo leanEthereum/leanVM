@@ -201,7 +201,7 @@ open E in
 /-- **The layers' loop's head** (`.LBB384_35`, directive 310) for the first tree, `E`'s exit: the
 tree `0` (at `128(%rsp)`), RAX `96 · 0`. `BL` unrolls the three trees, each with its own head. -/
 def bl : Cut2 :=
-  cut2 310 [(.rax, .lit 0), (.r15, .lit 576460752303423488)] wB
+  cut2 310 [(.rax, .lit 0), (.r15, .lit 576460752303423488)] wB (ret := 339)
 
 end
 
