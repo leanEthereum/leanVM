@@ -30,7 +30,8 @@ the frame six pushes and `subq $24, %rsp`, the header's and the result's pointer
 the entry's RSP, `80` of them for the frame and `Sc` for `free`; the header's words; `0 < cap`,
 `len ≤ cap` and the buffer's block of `24 · cap` bytes live; `cur[i] = c i` for `i < len`; `point`
 at RDX; the table; `out`, the header, `point` and the table data memory apart from the stack, the
-runtime's memory and its GOT (`Area`), and from the buffer's block; `out` apart from the header.
+runtime's memory and its GOT (`Area`), and from the buffer's block; `out` apart from the header;
+the buffer's block apart from the stack.
 
 `FoldPost`: the callee-saved registers and mapped memory kept, the direction flag clear; `out`
 holds `foldLadder c len point`; the run's effect a `Frame` that writes the stack, `out` and the
@@ -84,6 +85,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c 
   hdrBuf : Apart (reg m .rsi) 24 buf (24 * cap)
   pointBuf : Apart (reg m .rdx) (24 * point.length) buf (24 * cap)
   constBuf : Apart (addrOf foldConst) 16 buf (24 * cap)
+  bufStk : Apart (rspOf m - BitVec.ofNat 64 S) (S + 8) buf (24 * cap)
   outHdr : Apart (reg m .rdi) 24 (reg m .rsi) 24
 
 /-- **`fold_ladder`'s postcondition.** -/

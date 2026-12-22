@@ -56,6 +56,10 @@ theorem ladderPass_eq (p : E) (len : Nat) (cur : ProverAsm.Mle.Buf E) (x : Nat) 
       dsimp only
       rw [Function.update_of_ne (by omega), ih (by omega)]
 
+end
+
+@[expose] public section
+
 /-- The buffer's first `len` entries hold `cur`. -/
 def BufAt (d : DataMem) (buf : BitVec 64) (len : Nat) (cur : ProverAsm.Mle.Buf E) : Prop :=
   ∀ x < len, EAt d (buf + BitVec.ofNat 64 (24 * x)) (cur x)
