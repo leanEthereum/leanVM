@@ -46,13 +46,13 @@ open LeanVM.Guest.Value.Keccak (SlotTail)
 @[expose] public section
 
 theorem spLayer_found : coreProgram.find? (fn_idx% «sp_layer») = some (fn% «sp_layer») :=
-  coreProgram_find?_at (j := idx% «sp_layer») rfl
+  find% «sp_layer»
 
 theorem loop2_found : coreProgram.find? (fn_idx% «main_loop3») = some (fn% «main_loop3») :=
-  coreProgram_find?_at (j := idx% «main_loop3») rfl
+  find% «main_loop3»
 
 theorem loop3_found : coreProgram.find? (fn_idx% «main_loop4») = some (fn% «main_loop4») :=
-  coreProgram_find?_at (j := idx% «main_loop4») rfl
+  find% «main_loop4»
 
 theorem smOk_noPins (rd : Reader) : SmOk coreProgram rd noPins := fun _ _ _ _ _ h ↦ by cases h
 

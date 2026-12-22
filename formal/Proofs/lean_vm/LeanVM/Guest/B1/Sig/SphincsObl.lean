@@ -30,7 +30,7 @@ a call relation that unfolds at it in the guest's program. -/
 theorem spLayersAt_of_frames {rd : Reader} {C : CallRel} {V : FrameMap} {σ : Val} {rest : List Stmt}
     {next : Prop} {kret : List E → Prop} (hV : UnfoldsVP coreProgram rd C V)
     (hh : Stmt.HoldsList C rd σ (sphSeg ++ rest) next kret) : SpLayersAt rd σ (spLayersOf σ V) :=
-  spLayersAt_of_framesP (coreProgram_find?_at (j := idx% «sp_layer») rfl) hV hh
+  spLayersAt_of_framesP find% «sp_layer» hV hh
 
 end
 end LeanVM.Guest.B1.Sig
