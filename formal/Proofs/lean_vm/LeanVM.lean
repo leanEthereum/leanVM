@@ -14,6 +14,7 @@ public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.Aggregate
+public import LeanVM.Guest.AggregateAccepts
 public import LeanVM.Guest.AggregateNode
 public import LeanVM.Guest.BlobEncoding
 public import LeanVM.Guest.EndExecHonest
