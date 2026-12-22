@@ -13,12 +13,12 @@ is its frame, the other regions of its cuts lie in a list `R` of the start's ran
 precondition gives: `FragmentFrame`, `RtPre` and `Regions`.
 
 - `RegionsOff`: the cuts' ranges `R` are none of the runtime's, data memory, and above the stack the callees
-  use; `regionsOff_frame`, `regionsOff_regions`, `regionsOff_got` give it for the frame, the precondition's
-  `Regions` and the runtime's GOT slots, `.append` and `.mono` combine them.
+  use; `regionsOff_frame`, `regionsOff_regions`, `regionsOff_got`, `regionsOff_sub` give it for the frame, the
+  precondition's `Regions` (or a prefix of one) and the runtime's GOT slots, `.append` and `.mono` combine them.
 - `OutF`: the fragment's outer memory, what code that dispatches may write from `m0` (`DispatchMem`) but `R`.
 - `RtF`: the runtime along the fragment; `rtF_start` at the start, `RtF.walk` across a walk that writes only
   frame bytes, `RtF.post` after a call that gives it nothing.
-- `FreshF`, `freshF_of_fresh`: a block a callee hands out.
+- `FreshF`, `freshF_of_handed`, `freshF_of_fresh`: a block a callee hands out.
 - `callee_off`, `call_eff`: a call entered at the frame's base with `Sr + 8 ≤ S` bytes of stack misses `R`, and
   its `RtPost` is a `CallEff` with the outer memory `OutF`.
 -/
@@ -61,6 +61,25 @@ theorem regionsOff_regions (hstk : StackOk m0 S) (hreg : Regions σ0 m0 S R)
   have hS0 := hstk.1
   rw [inRange_iff (by rw [hsub]; omega), hsub] at hb
   rw [inRange_iff hnw] at hin
+  unfold Apart at hap
+  rw [hsub] at hap
+  omega
+
+/-- **The first `n` bytes of one of the precondition's regions**, mapped at the start. -/
+theorem regionsOff_sub (hstk : StackOk m0 S) (hreg : Regions σ0 m0 S R) {r : BitVec 64 × Nat} (hr : r ∈ R)
+    {n : Nat} (hn : n ≤ r.2) (hmap : Mapped m0.dmem r.1 n) : RegionsOff σ0 S m0 [(r.1, n)] :=
+  fun p ⟨q, hq, hin⟩ => by
+  rw [List.mem_singleton] at hq
+  subst hq
+  obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg.1 r hr
+  have hnw' : NoWrap r.1 n := by unfold NoWrap at hnw ⊢; omega
+  obtain ⟨i, hi, rfl⟩ := off_of_inRange hnw' hin
+  refine ⟨hno i (by omega), hmap i hi, fun hb => ?_⟩
+  have hsub := sub_toNat hstk.1
+  have hl := (rspOf m0).isLt
+  have hS0 := hstk.1
+  rw [inRange_iff (by rw [hsub]; omega), hsub] at hb
+  rw [inRange_iff hnw'] at hin
   unfold Apart at hap
   rw [hsub] at hap
   omega
@@ -146,12 +165,13 @@ theorem RtF.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
 
 omit [Kraken.Labels] in
-/-- **A block a call handed out is one along the fragment**: `Fresh` from a runtime state that owns only what
-the start's owned or what was not data memory then, the start's live blocks apart from its memory and mapped. -/
-theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
+/-- **A block a call handed out is one along the fragment**: handed out (`Handed`, no gift) by a call from a
+runtime state that owns only what the start's owned or what was not data memory then, live after it, the
+start's live blocks apart from its memory and mapped. -/
+theorem freshF_of_handed {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
     (hla0 : LiveApart σ0 m0.dmem) (hk : Kept m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
-    (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshF σ0 σ' m0 b d2 := by
-  obtain ⟨hH, hin, -⟩ := hf
+    (hH : Handed Sr σ σ' (fun _ => False) d1 d2 b.1 b.2) (hin : b ∈ σ'.live) (hn : 0 < b.2) :
+    FreshF σ0 σ' m0 b d2 := by
   have hby : ∀ i < b.2, σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) := fun i hi => by
     rcases (hH.2.2 i hi).1 with h | h | h
     · exact hσ _ h
@@ -164,6 +184,13 @@ theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Na
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
+
+omit [Kraken.Labels] in
+/-- **A block a call handed out (`Fresh`) is one along the fragment.** -/
+theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
+    (hla0 : LiveApart σ0 m0.dmem) (hk : Kept m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshF σ0 σ' m0 b d2 :=
+  freshF_of_handed hla0 hk hσ hf.1 hf.2.1 hn
 
 /-- `GotApart` of a range holds of its sub-ranges. -/
 theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
