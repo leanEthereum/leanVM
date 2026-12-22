@@ -290,9 +290,10 @@ def EffAbsorbs [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (p base : BitVec 6
 /-- **The Merkle sink absorbs** when its effect is an `absorb` call's. -/
 theorem sinkAbsorbs_merkle [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {p base : BitVec 64}
     {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem} {n R b : Nat} {j : SinkJob}
-    (h : EffAbsorbs rt S lanes p base uptr N cut d0 n R b j) :
-    SinkAbsorbs keccakF1600 j (MerkleRep p base uptr N cut d0 n) b (rowsOf R) := by
-  intro d st done first xs hI hD hF hR
+    (h : EffAbsorbs rt S lanes p base uptr N cut d0 n R b j) (blk : Nat → List K) :
+    SinkAbsorbs keccakF1600 j (MerkleRep p base uptr N cut d0 n) b (rowsOf R) blk := by
+  intro d st done first hI hD hF hR
+  generalize blk first = xs at hF ⊢
   obtain ⟨hrb, hlen, hn, σ, up, ups, fp, m, m', rfl, rfl, huptr, hpre, hpost, he⟩ := h d st done first xs hI hD hF hR
   rw [← he, ← hrb, ← hlen]
   subst hrb
