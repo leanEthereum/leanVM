@@ -53,6 +53,14 @@ theorem PB.next (h : PB c k g d) (e64 : ∀ i < 64, g' i = g i) (e : TblG g' g)
   ⟨by rw [tblBl_congr e]; exact h.sk.congrPre e64 e, h.prior.congr e, by rw [hs]; exact hlt,
     by rw [hb, wBuf_congr e64, hs], h.vb.of_eq e (by rw [hs, slotsUpto_succ_false hw])⟩
 
+
+/-- **Table `k` scanned at its last slot**, not weighted: the `Vec` of phase `b` holds its slots. -/
+theorem TblDone.of_last (hvb : VecB c k g d) (hlt : sOf g < nSlots c k)
+    (hl : sOf g + 1 = nSlots c k) (hw : slotW (wM c k) (sOf g) = false) : TblDone c k g d := by
+  have hsM : slotsM c k = slotsUpto (wM c k) (sOf g) := by
+    rw [← slotsUpto_last hlt (by omega), slotsUpto_succ_false hw]
+  exact ⟨by rw [hsM]; exact hvb.slots, by rw [hsM]; exact hvb.le, by rw [hsM]; exact hvb.cnt⟩
+
 end
 
 public section
@@ -209,6 +217,40 @@ theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
     (by decide) (by rw [hBrs]; rfl) (fun r hr ↦ hfr r (by omega))
     (reAlias_at (hBrs.trans rfl) h76 hBal fun _ h ↦ by cases h) hBbd (fun q hq ↦ by cases hq)
     fun hk _ hdf ↦ hPw hk (hm.sameOutside_within hA.wf hWm) hdf, hsO⟩
+
+/-- **A weight of phase `b`'s pair nonzero**: slot `s` weighted. -/
+theorem PBi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) {o : Nat} (ho : o < 2)
+    (h : (wTest o).eval (A.envAt k g st.data) = false) : slotW (wM c t) (sOf g) = true := by
+  have hP := hA.p
+  have h9 : (A.envAt k g st.data).base 9 = wBuf g t + BitVec.ofNat 64 (1536 * sOf g) := by
+    rw [Env.base_eq (b := g 65) (n := 1536) (regions9 hArs)]
+    exact hP.base
+  obtain ⟨t', ht', -, -, hc0, hc1, -⟩ := inner_conds' he hP.sk (by omega) hP.lt rfl rfl h9 hP.inner
+  rcases (show o = 0 ∨ o = 1 by omega) with rfl | rfl
+  · rw [h, eq_comm, decide_eq_false_iff_not] at hc0
+    exact slotW_of_ne (z := 2 * t') (by omega) (by simpa using hc0)
+  · rw [h, eq_comm, decide_eq_false_iff_not] at hc1
+    exact slotW_of_ne (z := 2 * t' + 1) (by omega) (by simpa [Nat.add_assoc] using hc1)
+
+/-- **Phase `b`'s inner loop's last step, both weights zero**: slot `s` not weighted. -/
+theorem PBi.zero (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
+    (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
+    (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
+    (hend : endTest.eval (A.envAt k g st.data) = true) : slotW (wM c t) (sOf g) = false := by
+  have hP := hA.p
+  have h9 : (A.envAt k g st.data).base 9 = wBuf g t + BitVec.ofNat 64 (1536 * sOf g) := by
+    rw [Env.base_eq (b := g 65) (n := 1536) (regions9 hArs)]
+    exact hP.base
+  obtain ⟨t', ht', -, hz, hc0, hc1, hce⟩ := inner_conds' he hP.sk (by omega) hP.lt rfl rfl h9 hP.inner
+  rw [h0, eq_comm, decide_eq_true_eq] at hc0
+  rw [h1, eq_comm, decide_eq_true_eq] at hc1
+  rw [hend, eq_comm, decide_eq_true_eq] at hce
+  subst hce
+  exact slotW_of_inner hz hc0 hc1
 
 end
 

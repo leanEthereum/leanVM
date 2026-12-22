@@ -79,6 +79,27 @@ theorem usizesAt_moved {d d' : DataMem} {a a' : BitVec 64} {xs : List Nat} (h : 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc a, ← BitVec.ofNat_add]
   exact hcp _ (by omega)
 
+
+/-- **The growth's bound** (`movabsq $isize::MAX/8`): the doubled capacity `2 a` at most
+`2^60 - 1`, the code's test failing. -/
+theorem cap_bound {env : Env} {j a : Nat} (h : env.vars j = BitVec.ofNat 64 a) (ha : 4 ≤ a)
+    (ha' : 2 * a < 2 ^ 64)
+    (hc : (SBool.and (.not (.cmp .ult .W64 (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j))
+        (.lit 0)) (.lit 1) (.bin .add .W64 (.var j) (.var j))) (.lit 1152921504606846975)))
+      (.not (.cmp .eq .W64 (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0))
+        (.lit 1) (.bin .add .W64 (.var j) (.var j))) (.lit 1152921504606846975)))).eval env = false) :
+    2 * a < 2 ^ 60 := by
+  have hd := dCap_eval h (by omega) ha'
+  have hu := ult_cond hd (lit_eval 1152921504606846975) ha' (by norm_num)
+  have he := eq_cond hd (lit_eval 1152921504606846975) ha' (by norm_num)
+  have : (!(SBool.cmp .ult .W64 (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j))
+        (.lit 0)) (.lit 1) (.bin .add .W64 (.var j) (.var j))) (.lit 1152921504606846975)).eval env &&
+      !(SBool.cmp .eq .W64 (Sym.ite (.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0))
+        (.lit 1) (.bin .add .W64 (.var j) (.var j))) (.lit 1152921504606846975)).eval env) = false := hc
+  rw [hu, he] at this
+  simp only [Bool.and_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] at this
+  omega
+
 end
 
 public section
@@ -106,8 +127,8 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered (σcap S) (exOf [(.rax, 77)] []) A B) = true)
     (hfull : g n = g cp) (h2cap : 2 * (slotsCap g t).toNat < 2 ^ 60)
     (hwt : slotW (wM c t) (sOf g) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2)
-      st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦
+      ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 ∧ sOf g' = sOf g) st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -176,7 +197,10 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     exact ⟨hr.rtPre he hr1, (hr.blocks ob hob).1, hmap, hnw', by omega, hdf1⟩
   refine (At2.callAt (B := B) (P' := PRe c t) (H' := NoH) hA hm hpc ht15 (hre σc (8 * cap)) hpre
     rfl (σ := σcap S) (res := [(.rax, 77)]) (resM := []) (p := 9) (lim := lim0) (clim := [cstk])
-    (cp := []) (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
+    (cp := []) (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h, by
+      simp only [sOf]
+      rw [gC_keep (by simp [σcap]) (by simp) (by simp)]
+      rfl⟩
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
   set g' := gC (σcap S) [(.rax, 77)] [] env st2.data with hg'
   have hkeepG : ∀ i, i ≠ 77 → i ≠ 78 → g' i = g i := fun i h1 h2 ↦

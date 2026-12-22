@@ -22,7 +22,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- Where table `0`'s scan leaves: a stop, table `1`'s first slot, table `0`'s groups, or the
 groups built. -/
-def Exit0 (c : Call) (k : Nat) (st : MachineState) : Prop :=
+abbrev Exit0 (c : Call) (k : Nat) (st : MachineState) : Prop :=
   AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st ∨
     At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st
 
