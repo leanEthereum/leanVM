@@ -559,6 +559,7 @@ prover_end() {
   build Proofs/prover_end 'ProverEnd'
   axioms Proofs/prover_end ProverEnd.Replay ProverEnd.execKeccaks_eq ProverEnd.replayKeccaks_of_execute \
     ProverEnd.replayFactsOf
+  axioms Proofs/prover_end ProverEnd.Opening ProverEnd.accepts_of_follows ProverEnd.accepts_opening
   replay Proofs/prover_end
 }
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
