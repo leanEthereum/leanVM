@@ -18,9 +18,12 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The claim lists' digests: meanings
 
+The list functions are compiled at two entry sizes (`ListFns.lean`). A meaning takes the cells of an entry, `nc`,
+and the statements that the core IR computes it are stated at each compiled size.
+
 | function | meaning |
 | --- | --- |
-| `claim_list_digest` | Keccak-256 of the cells of the list, `CLAIM_CELLS` a claim (`claimListDigest`) |
+| `claim_list_digest` | Keccak-256 of the cells of the list, `nc` an entry |
 | `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`), each claim canonical |
 -/
 
@@ -37,10 +40,10 @@ abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 /-- `MONO_REC`: a gap walk's record, the state's cells then the coverage slot and the table entry. -/
 abbrev monoRec : ℕ := guest_const% MONO_REC
 
-/-- The whole Keccak blocks a big frame's `CLAIM_CELLS · CLAIM_BIG` cells fill. -/
+/-- The whole Keccak blocks a big frame's `nc · CLAIM_BIG` cells fill. -/
 abbrev bigBlocks (nc : ℕ) : ℕ := 16 * (nc * claimBig) / rate
 
-/-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
+/-- The whole Keccak blocks a group frame's `nc · CLAIM_GROUP` cells fill. -/
 abbrev groupBlocks (nc : ℕ) : ℕ := 16 * (nc * claimGroup) / rate
 
 /-- A big frame's blocks: sixteen for a cell of an entry. -/
@@ -50,6 +53,28 @@ theorem bigBlocks_eq (nc : ℕ) : bigBlocks nc = 16 * nc := by
 /-- A group frame's blocks: two for a cell of an entry. -/
 theorem groupBlocks_eq (nc : ℕ) : groupBlocks nc = 2 * nc := by
   simp only [groupBlocks, claimGroup, rate]; omega
+
+/-- A big frame's cells fill its blocks. -/
+theorem rate_bigBlocks (nc : ℕ) : 16 * (nc * claimBig) = rate * bigBlocks nc := by
+  rw [bigBlocks_eq]; simp only [claimBig, rate]; omega
+
+/-- A group frame's cells fill its blocks. -/
+theorem rate_groupBlocks (nc : ℕ) : 16 * (nc * claimGroup) = rate * groupBlocks nc := by
+  rw [groupBlocks_eq]; simp only [claimGroup, rate]; omega
+
+/-- A big frame has a block. -/
+theorem bigBlocks_pos {nc : ℕ} (hnc : 1 ≤ nc) : 0 < bigBlocks nc := by rw [bigBlocks_eq]; omega
+
+/-- A group frame has a block. -/
+theorem groupBlocks_pos {nc : ℕ} (hnc : 1 ≤ nc) : 0 < groupBlocks nc := by rw [groupBlocks_eq]; omega
+
+/-- The frames' cells fill their blocks. -/
+theorem rate_frames (nc a b : ℕ) :
+    16 * (nc * (claimBig * a + claimGroup * b)) = rate * (bigBlocks nc * a + groupBlocks nc * b) := by
+  rw [bigBlocks_eq, groupBlocks_eq]; simp only [claimBig, claimGroup, rate]
+  rw [Nat.mul_add, Nat.mul_left_comm nc 136 a, Nat.mul_left_comm nc 17 b, Nat.mul_assoc 16 nc a,
+    Nat.mul_assoc 2 nc b]
+  omega
 
 /-- Cell `c` of entry `j` among `n` entries of `nc` cells is one of their `nc · n` cells. -/
 theorem cell_lt {nc j n c : ℕ} (hj : j < n) (hc : c < nc) : nc * j + c < nc * n :=
@@ -71,7 +96,7 @@ def MeaningClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E → Prop
   | [entries, ng], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut nc rd entries n rets
   | _, _ => False
 
-/-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
+/-- `claim_list_digest`'s core IR gives its meaning, on a memory image, at each compiled entry size. -/
 def claim_list_digest_sound_Spec : Prop :=
   ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd W.digest args rets → MeaningClaimListDigest W.cells rd args rets
@@ -105,13 +130,13 @@ def MeaningChildClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E →
       ng = gen ^ n → ChildListOut nc rd entries region base limit n rets
   | _, _ => False
 
-/-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
+/-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image, at each compiled entry size. -/
 def child_claim_list_digest_sound_Spec : Prop :=
   ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd W.childDigest args rets →
       MeaningChildClaimListDigest W.cells rd args rets
 
-/-! ## The functions, found -/
+
 
 end
 end LeanVM.Guest.B1.Digest

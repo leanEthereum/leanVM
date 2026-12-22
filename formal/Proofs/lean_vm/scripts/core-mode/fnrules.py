@@ -50,6 +50,9 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   count_walk(C, k, n): its instructions at opcode index `k` by its tree's shape, from its family's counts `C`
   count_words_by_name(g): text appended to `Count/Words.lean`'s tables
   count_parts(g, OPS): its parts of the count modules (`vscount.write`)
+  count_roots(g): more functions the count family's certificates cover with what they call: the callees, counted by
+                   their certificates, of functions counted by their trees' shapes (`Budget.Shp`)
+  count_modules(g): modules under `Count/` it writes whole, each `(name, text)`
   count_os_words(fs, L, f): its words' bound as a callee of an opening arm that no certificate bounds (`vsos.py`)
   deployed_value(W, name), deployed_parts(W): its values of `B1.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)

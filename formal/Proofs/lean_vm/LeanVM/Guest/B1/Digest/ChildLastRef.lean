@@ -16,7 +16,7 @@ import Mathlib.Data.List.GetD
 (`LeanVM.Guest.Ref.Lang`) at the count `k`. For `k = 0` it is `claim_list_last`'s: the padding block
 continuing the state of the record `state` (`recLoads`). Else `child_claims` reads `k` claims:
 claim `j` at the hinted offset `off j`, range checked against `last_g`, its coverage slot `region ·
-off j` written with `marks · g^j` and its `CLAIM_CELLS` cells read at `entries · (off j)^CLAIM_CELLS`;
+off j` written with `marks · g^j` and its `nc` cells read at `entries · (off j)^nc`;
 then the cells are hashed continuing the record's state. `cclRef_sem` is its meaning `ChildLastM nc`.
 -/
 
@@ -66,12 +66,12 @@ def cclMark : ℕ → Tm CcName
   | 0 => .v .marks
   | j + 1 => .mul (cclMark j) (.const (word 2 0))
 
-/-- `entries · (off j)^CLAIM_CELLS`, claim `j`'s table entry. -/
-def cclEntry (nc : ℕ) (j : ℕ) : Tm CcName := .mul (.v .ent) ((Tm.v (.off j)).powC nc)
+/-- `entries · (off j)^nc`, claim `j`'s table entry. -/
+def cclEntry (nc j : ℕ) : Tm CcName := .mul (.v .ent) ((Tm.v (.off j)).powC nc)
 
 /-- Claim `j` of `child_claims`: its offset range checked, its coverage slot marked, its cells
 read. -/
-def cclClaim (nc : ℕ) (j : ℕ) : List (Cmd CcName) :=
+def cclClaim (nc j : ℕ) : List (Cmd CcName) :=
   [.range (.v (.off j)) (.v (.ry j)) (.v (.rt1 j)) (.v (.rt2 j)) (.v .lastg),
     .load (cclMark j) (.mul (.v .reg) (.v (.off j))) 0] ++
     unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (cclEntry nc j) c]
@@ -80,7 +80,7 @@ def cclClaim (nc : ℕ) (j : ℕ) : List (Cmd CcName) :=
 def cclMsg (n : ℕ) : List (Tm CcName) := (List.range n).map fun i => .v (.cell i)
 
 /-- **`child_claim_list_last(state, entries, region, marks, last_g, k)`.** -/
-def cclRef (nc : ℕ) (k : ℕ) : Func CcName where
+def cclRef (nc k : ℕ) : Func CcName where
   params := [.st, .ent, .reg, .marks, .lastg]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
@@ -93,16 +93,16 @@ def cclRef (nc : ℕ) (k : ℕ) : Func CcName where
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- Claim `j` of a child's list, at the offset `o`: `o` passes the range check against `last_g`,
-the coverage slot `region · o` holds `marks · g^j`, and the claim's `CLAIM_CELLS` cells are the
-words at `entries · o^CLAIM_CELLS`. -/
+the coverage slot `region · o` holds `marks · g^j`, and the claim's `nc` cells are the
+words at `entries · o^nc`. -/
 def ChildClaimAt (nc : ℕ) (rd : Reader) (ent reg marks lastg : E) (j : ℕ) (o : E) (cells : List E) : Prop :=
   RangeChecked rd o lastg ∧ LoadHolds rd (reg * o) 0 (marks * gen ^ j) ∧
     ∀ c < nc, LoadHolds rd (ent * o ^ nc) c (cells.getD (nc * j + c) 0)
 
 /-- **`child_claim_list_last(state, entries, region, marks, last_g, k)`'s meaning**: the state
 `init` of the record `state`, `k` claims at offsets `offs` (`ChildClaimAt`) whose
-`CLAIM_CELLS · k` cells are hashed from it, padded, into the digest's cells. -/
-def ChildLastM (nc : ℕ) (k : ℕ) (rd : Reader) : List E → List E → Prop
+`nc · k` cells are hashed from it, padded, into the digest's cells. -/
+def ChildLastM (nc k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ offs cells : List E,
       offs.length = k ∧ cells.length = nc * k ∧
       (∀ j < k, ChildClaimAt nc rd ent reg marks lastg j (offs.getD j 0) cells) ∧
@@ -196,7 +196,7 @@ theorem cclRef_fwd (hnc : 1 ≤ nc) {k : ℕ} {args rets : List E} (h : (cclRef 
     rwa [cclPad_eval] at this
 
 /-- **`ChildLastM` at the offsets `offs` and the cells `cells`.** -/
-def ChildLastAt (nc : ℕ) (k : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
+def ChildLastAt (nc k : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
   | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ offs.length = k ∧
       cells.length = nc * k ∧ (∀ j < k, ChildClaimAt nc rd ent reg marks lastg j (offs.getD j 0) cells) ∧
       ChainR init (padCells cells (16 * (nc * k))) (blocks (nc * k)) true [d0, d1]

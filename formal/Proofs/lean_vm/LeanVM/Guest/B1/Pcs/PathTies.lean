@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Paths
+public import LeanVM.Guest.B1.Pcs.Frames
 public import LeanVM.Guest.B1.Opening.WalkPath
 
 /-!
@@ -17,8 +18,8 @@ public import LeanVM.Guest.B1.Opening.WalkPath
 position's windows and the row's fold in the path's record, then calls
 `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` at the tie `c` the prover hints.
 
-* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsRun`, `NodeAt`
-  and `RunAt`; `WalkRecs`: the records of the paths walked so far;
+* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsRun`, `NodeIf`
+  and `RunIf`; `WalkRecs`: the records of the paths walked so far;
 * `MeaningPcsSameDigest`: `pcs_same_digest`, a node's cells and a sibling's are one digest;
 * **`MeaningPcsPath c w cd`**: at the `j`-th path, from the records of the paths before it, there
   is a walked path of tie `c` that passes the guest's checks among them (`Walked.Ok`) and whose
@@ -47,13 +48,15 @@ def WinsRun (rd : Reader) (wins : E) (q w cd : ℕ) : Prop :=
 /-- **The record of the walked path `p` lies at `rec`**, of a level of `w` windows below a cap of
 depth `cd`, its row's fold `fold`: the windows of its position, its fold, its leaf's node, the
 levels it does not hash, and for each window it hashes a run from its node there along its
-siblings of that window. -/
+siblings of that window. The leaf's node and the runs are what loads through their pointers read
+(`NodeIf`, `RunIf`): the pointers are addresses of frame runs. The runs cover exactly the levels
+the path hashes, so a level its `rest` says it hashed has its sibling in the window's run. -/
 def PathRecOf (rd : Reader) (w cd : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
   ∃ r : PathRec, PathRecAt rd rec r ∧ r.fold = fold ∧
     r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsRun rd r.wins p.leafIndex w cd ∧
-    NodeAt rd r.leaf (p.nodes.getD 0 default) ∧
+    NodeIf rd r.leaf (p.nodes.getD 0 default) ∧
     r.runs.length * qw < p.tie.hashed (qw * w) + qw ∧ p.tie.hashed (qw * w) ≤ r.runs.length * qw ∧
-    ∀ i (hi : i < r.runs.length), RunAt rd r.runs[i] (p.nodes.getD (qw * i) default)
+    ∀ i (hi : i < r.runs.length), RunIf rd r.runs[i] (p.nodes.getD (qw * i) default)
       (pathWindow p.leafIndex i) ((p.siblings.drop (qw * i)).take qw)
 
 /-- The records of the paths walked so far lie in `links`, each with its row's fold. -/
@@ -71,17 +74,20 @@ def MeaningPcsSameDigest : List E → List E → Prop
 
 /-- **`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`** at the tie `c`, of a level of `w`
 windows below a cap of depth `cd`. At the `j`-th path, `xi = g^j`, with the records of the `j`
-paths `ws` before it in `links`, the path's record at `rec` holding its position's windows, its
-row's fold and its leaf's node: there is a walked path at that position, of that row and of tie
-`c`, that passes the guest's checks among `ws` and itself (`Walked.Ok`), whose record is the one
-at `rec`, and under the tie at one position its fold is that of the path before. -/
+paths `ws` before it in `links` after a record whose windows pointer is `0`, the path's record at
+`rec` holding its position's windows, its row's fold and its leaf's node: there is a walked path
+at that position, of that row and of tie `c`, that passes the guest's checks among `ws` and itself
+(`Walked.Ok`), whose record is the one at `rec`, and under the tie at one position its fold is that
+of the path before. The record with the windows pointer `0` is what makes a path before exist
+under every tie but the first: each of them loads through the previous record's windows. -/
 def MeaningPcsPath (c w cd : ℕ) (rd : Reader) : List E → List E → Prop
   | [leaf, rec, prev, links, xi, tabs, cap, flags], rets => rets = [0] ∧
       ∀ (j : ℕ) (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E),
         ws.length = j → xi = gen ^ j → j < ordG → rec = pathRecPtr links j →
-        prev = links * gen ^ (pcsRec * j) → WalkRecs rd w cd links ws folds →
+        prev = links * gen ^ (pcsRec * j) → LoadHolds rd links recWins 0 →
+        WalkRecs rd w cd links ws folds →
         (∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) → q < 2 ^ (qw * w + cd) →
-        SplitTabs rd tabs → NodeAt rd leaf (leafDigest row) →
+        SplitTabs rd tabs → NodeIf rd leaf (leafDigest row) →
         LoadHolds rd rec recWins wins → WinsRun rd wins q w cd → LoadHolds rd rec recFold fold →
         LoadHolds rd rec recLeaf leaf →
         ∃ p : Walked, p.leafIndex = q ∧ p.leaf = row ∧ p.tie = Tie.ofCode c ∧

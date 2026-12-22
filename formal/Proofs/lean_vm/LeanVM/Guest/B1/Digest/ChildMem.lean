@@ -14,7 +14,7 @@ public import LeanVM.Guest.Pops
 # A child's claim list on the memory
 
 `ChildMem rd rg eP L n o cells mk`: claim `j < n` of a child's list takes slot `o j < L` of the
-caller's table at `g^eP` (`CLAIM_CELLS` cells a slot), its coverage slot `g^rg · g^(o j)` holds
+caller's table at `g^eP` (`nc` cells a slot), its coverage slot `g^rg · g^(o j)` holds
 the mark `mk j` (`base · g^j` on the walk by hinted indices, `base` on the gap walk) and its cells
 are `cells`' claim `j`.
 
@@ -31,11 +31,13 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 /-- **A child's claims on the caller's memory**: claim `j < n` at slot `o j < L`, the mark `mk j`
 in its coverage slot at `g^rg`, its cells in the table at `g^eP`. -/
-def ChildMem (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
+def ChildMem (nc : ℕ) (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
   ∀ j < n, o j < L ∧ LoadHolds rd (gen ^ rg * gen ^ o j) 0 (mk j) ∧
-    ∀ c < claimCells, LoadHolds rd (gen ^ eP) (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)
+    ∀ c < nc, LoadHolds rd (gen ^ eP) (nc * o j + c) (cells.getD (nc * j + c) 0)
 
 /-- The slot after claim `j - 1`'s, `0` for the first: where the gap walk looks for claim `j`. -/
 def mStart (o : ℕ → ℕ) (j : ℕ) : ℕ := if j = 0 then 0 else o (j - 1) + 1

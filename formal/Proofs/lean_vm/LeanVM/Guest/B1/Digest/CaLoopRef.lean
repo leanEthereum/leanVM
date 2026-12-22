@@ -15,8 +15,8 @@ import Mathlib.Data.List.GetD
 
 `child_claim_list_any` rebuilds a child's list in the frames of `claim_list_chain` (`any_frame`):
 frame `x` reads `G` claims (`child_claims`: each at a hinted offset range checked against `last_g`,
-its coverage slot marked with `base · x^G · g^j`, its `CLAIM_CELLS` cells read at `entries ·
-o^CLAIM_CELLS`), then hashes their cells continuing the state of the record `chain ·
+its coverage slot marked with `base · x^G · g^j`, its `nc` cells read at `entries ·
+o^nc`), then hashes their cells continuing the state of the record `chain ·
 x^KECCAK_STATE` (`recLoads`), the new state into the next record.
 
 `caRef nc G nb self R` is that body; `CaFrameM nc` the meaning of a frame; `caRef_semC` the body's
@@ -73,12 +73,12 @@ def caMark (G : ℕ) : ℕ → Tm CaName
   | 0 => .mul (.v .base) ((Tm.v .x).powC G)
   | j + 1 => .mul (caMark G j) (.const (word 2 0))
 
-/-- `entries · (off j)^CLAIM_CELLS`, claim `j`'s table entry. -/
-def caEntry (nc : ℕ) (j : ℕ) : Tm CaName := .mul (.v .ent) ((Tm.v (.off j)).powC nc)
+/-- `entries · (off j)^nc`, claim `j`'s table entry. -/
+def caEntry (nc j : ℕ) : Tm CaName := .mul (.v .ent) ((Tm.v (.off j)).powC nc)
 
 /-- Claim `j` of `child_claims`: its offset range checked, its coverage slot marked, its cells
 read. -/
-def caClaim (nc : ℕ) (G j : ℕ) : List (Cmd CaName) :=
+def caClaim (nc G j : ℕ) : List (Cmd CaName) :=
   [.range (.v (.off j)) (.v (.ry j)) (.v (.rt1 j)) (.v (.rt2 j)) (.v .lastg),
     .load (caMark G j) (.mul (.v .reg) (.v (.off j))) 0] ++
     unroll 0 nc fun c => [.load (.v (.cell (nc * j + c))) (caEntry nc j) c]
@@ -88,7 +88,7 @@ def caMsg (n : ℕ) : List (Tm CaName) := (List.range n).map fun i => .v (.cell 
 
 /-- A frame: its claims, the record's state, their `nb` whole blocks continuing it, the new state
 stored in the next record. -/
-def caFrame (nc : ℕ) (G nb : ℕ) : List (Cmd CaName) :=
+def caFrame (nc G nb : ℕ) : List (Cmd CaName) :=
   unroll 0 G (caClaim nc G) ++ recLoads .rc caSt 0 ++
     chainC (recTms .rc) (fun j => .v (.run j)) (caMsg (nc * G)) nb false (recTms .out) ++
     recLoads .out caSt keccakState
@@ -98,7 +98,7 @@ def caNext : Tm CaName := .mul (.v .x) (.const (word 2 0))
 
 /-- **A `child_claim_list_any` loop's body**, `G` claims in `nb` blocks a frame, calling itself
 (`self`). -/
-def caRef (nc : ℕ) (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func CaName where
+def caRef (nc G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func CaName where
   params := [.x, .n, .ent, .reg, .base, .lastg, .chain]
   body := caFrame nc G nb ++
     [.ifNz (.add caNext (.v .n)) [] [.call self R
@@ -108,14 +108,14 @@ def caRef (nc : ℕ) (G nb : ℕ) (self : FnId) (R : Reader → List E → List 
 /-- **Frame `x` of a `child_claim_list_any` loop**: `G` claims at offsets `offs` (`ChildClaimAt`,
 marks from `base · x^G`), their cells hashed in `nb` whole blocks continuing the state of the record
 `chain · x^KECCAK_STATE`, the state they end on in the next record. -/
-def CaFrameM (nc : ℕ) (G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) : Prop :=
+def CaFrameM (nc G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) : Prop :=
   ∃ offs cells : List E, offs.length = G ∧ cells.length = nc * G ∧
     (∀ j < G, ChildClaimAt nc rd ent reg (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧
       ∃ out, ChainR init cells nb false out ∧ RecAt rd (chain * x ^ keccakState * gen ^ keccakState) out
 
 /-- `CaFrameM` at the offsets `offs` and the cells `cells`. -/
-abbrev CaFrameAt (nc : ℕ) (G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) (offs cells : List E) : Prop :=
+abbrev CaFrameAt (nc G nb : ℕ) (rd : Reader) (chain ent reg base lastg x : E) (offs cells : List E) : Prop :=
   offs.length = G ∧ cells.length = nc * G ∧
     (∀ j < G, ChildClaimAt nc rd ent reg (base * x ^ G) lastg j (offs.getD j 0) cells) ∧
     ∃ init, RecAt rd (chain * x ^ keccakState) init ∧

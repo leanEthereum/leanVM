@@ -21,7 +21,7 @@ holds the thirteen cells of the state its reader continues, record `0` the zero 
 reader of record `R` reads it (`recT_eq`), and every frame writes it for the next record
 (`recT_next`). The frames are then one chain from the zero state (`hash_frames`, by
 `ChainR.frames` and `ChainR.replicate_zero`), the rest's padded blocks its end (`padCells_append`):
-`ClaimChainM.hashR`, `HashR` of the `CLAIM_CELLS · n` cells at `entries`.
+`ClaimChainM.hashR`, `HashR` of the `nc · n` cells at `entries`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -168,13 +168,13 @@ theorem loopFrame_recT {G nb : ℕ} {chain ent : E} {base j : ℕ}
   rw [hst, hblk] at hf
   exact frame_recT (recT_eq hinit).symm hf
 
-/-- **A frame of the list**, at record `R`: its `CLAIM_CELLS · G` cells at `blk`, hashed in `nb`
+/-- **A frame of the list**, at record `R`: its `nc · G` cells at `blk`, hashed in `nb`
 whole blocks from `recT R` into record `R + 1`'s state. -/
 def FrameAt (nc : ℕ) (rd : Reader) (chain : E) (R G nb : ℕ) (blk : E) : Prop :=
   ∃ F : List E, F.length = nc * G ∧ ReadsAt rd blk F ∧
     ChainR (recT rd chain R) F nb false (recT rd chain (R + 1))
 
-/-- **The tail of the list**, at record `R`: `r = g^k`, `k < CLAIM_GROUP`, and the `CLAIM_CELLS · k`
+/-- **The tail of the list**, at record `R`: `r = g^k`, `k < CLAIM_GROUP`, and the `nc · k`
 cells at `blk` hashed, padded, from `recT R` into the digest. -/
 def TailAt (nc : ℕ) (rd : Reader) (chain : E) (R : ℕ) (blk r d0 d1 : E) : Prop :=
   ∃ k < claimGroup, r = gen ^ k ∧ ∃ cs : List E, cs.length = nc * k ∧ ReadsAt rd blk cs ∧
@@ -222,7 +222,7 @@ theorem ClaimChainM.frames (hW : W ∈ listFnsAll) {e ng b g r d0 d1 : E} (h : C
 
 /-- **`claim_list_chain`'s meaning is a hash**: `bigs = g^a`, `groups = g^bb`, `rest = g^c` with
 `c < CLAIM_GROUP`, `n_g = g^n`, `n = CLAIM_BIG a + CLAIM_GROUP bb + c`, and the digest is `HashR` of
-the `CLAIM_CELLS · n` cells at `entries`. -/
+the `nc · n` cells at `entries`. -/
 theorem ClaimChainM.hashR (hW : W ∈ listFnsAll) {e ng b g r d0 d1 : E} (h : ClaimChainM W rd [e, ng, b, g, r] [d0, d1]) :
     ∃ a bb c, c < claimGroup ∧ b = gen ^ a ∧ g = gen ^ bb ∧ r = gen ^ c ∧
       (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧ (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧

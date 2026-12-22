@@ -24,11 +24,12 @@ The deployed budget (`deployedBudget deployedBvAt`: `Count.deployedWords`, `Coun
 is linear in the counts of `work`, each child charged at most at the largest opening arm, `μ = 30`
 (`deployedBvAt_le`, `childShape_le_childMax`). `DeployedLimits` bounds the node's weight
 (`nodeWeight`); the coverage table is `coverageSlots`
-(`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the
-sub-multisets of `SignatureClaimsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each opcode's instructions at most
+(`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le_coverageSlots`, the
+sub-multisets of `SignatureClaimsHeld` and `PcsStatementsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each opcode's instructions at most
 `2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
-(`steps_le`), and the coverage
-table below `2^23` (`GuestLimits.of_limits`), what the executor's completeness on the guest needs (`EndExec.execute_guest_complete`).
+(`steps_le`), what the executor's completeness on the guest needs
+(`EndExec.execute_guest_complete`) with the coverage table below `2^23` (`GuestLimits.of_limits`,
+`Limits.lean`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -74,8 +75,9 @@ section
 variable {s : NodeStatement} {w : NodeWitness}
 
 /-- The fields of `work` the bounds read. -/
-theorem work_fields (held : SignatureClaimsHeld s w) :
-    (work s w).declared = s.claims.xmss.length + s.claims.sphincs.length ∧
+theorem work_fields (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHeld s w) :
+    (work s w).declared =
+        s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length ∧
       (work s w).coverage = coverageSlots w ∧
       (work s w).rawXmss = w.xmssSignatures.length ∧
       (work s w).rawSphincs = w.sphincsSignatures.length ∧
@@ -84,9 +86,10 @@ theorem work_fields (held : SignatureClaimsHeld s w) :
       (work s w).rawDaPad = (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0 ∧
       (work s w).children = w.children.length ∧
       (work s w).childClaims = (w.children.map fun child ↦
-        child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ∧
+        child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
+          child.statement.claims.pcs.length).sum ∧
       (work s w).childShapes.length = w.children.length :=
-  ⟨rfl, B1.Main.planSlots_eq held, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
+  ⟨rfl, B1.Main.planSlots_eq held heldPcs, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
 
 /-- The blob matrix checked directly: at most one, of at most `DA_MAX_ROWS` rows (`LeanDa.maxRows`),
 padded to `DA_MAX_ROWS`. -/
@@ -99,35 +102,31 @@ theorem da_le (hlim : DeployedLimitsB s w) :
   · have hr : p.2.rows.length ≤ guest_const% DA_MAX_ROWS := hlim.atMostMaxRows p (Option.mem_def.mpr h)
     exact ⟨le_rfl, hr, by simp [LeanDa.maxRows, LeanDa.logMaxRows]⟩
 
-/-- The declared claims, at most the claims held (`SignatureClaimsHeld`'s sub-multisets). -/
-theorem declared_le (held : SignatureClaimsHeld s w) :
-    s.claims.xmss.length + s.claims.sphincs.length ≤ coverageSlots w := by
-  have h1 := List.Subperm.length_le held.2.2.1
-  have h2 := List.Subperm.length_le held.2.2.2
-  simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
-    Function.comp_def] at h1 h2
-  simp only [coverageSlots, List.sum_map_add]
-  omega
-
 /-- **The deployed budget's words within the deployed limits**, a child charged at the largest arm. -/
-theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
+theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
+    (heldPcs : PcsStatementsHeld s w) :
     (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 25 := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
-  have hd := declared_le held; have h := hlim.withinBudget
-  unfold coverageSlots at e2 hd; unfold nodeWeight nodeBudget at h
+  have hd := declared_le_coverageSlots held heldPcs
+  have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
+  have hw := hlim.withinBudget
+  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw; unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
   simp only [End.Linear.eval, Count.deployedWords, deployedBvMax] at hb ⊢
   omega
 
 /-- **The deployed budget's instructions of each opcode within the deployed limits**, a child charged
 at the largest arm. -/
-theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (op : Opcode) :
+theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
+    (heldPcs : PcsStatementsHeld s w) (op : Opcode) :
     (Count.deployedInstrs op).eval (work s w) ≤ 2 ^ instrLog op := by
-  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
-  have hd := declared_le held; have h := hlim.withinBudget
-  unfold coverageSlots at e2 hd; unfold nodeWeight nodeBudget at h
+  have hd := declared_le_coverageSlots held heldPcs
+  have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
+  have hw := hlim.withinBudget
+  unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw; unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape
     (childShape_le_childMax op)
   cases op <;>
@@ -136,36 +135,30 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) 
     omega
 
 /-- **The deployed budget's size within the deployed limits is at most `2^30`.** -/
-theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
+theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
+    (heldPcs : PcsStatementsHeld s w) :
     (deployedBudget deployedBvAt).size (work s w) ≤ 2 ^ 30 := by
   unfold End.Budget.size
   rw [Count.deployedBudget_words]
   simp only [Count.deployedBudget_instrs]
-  refine (End.sizeOf_mono (words_le hlim held) (instrs_le hlim held)).trans ?_
+  refine (End.sizeOf_mono (words_le hlim held heldPcs) (instrs_le hlim held heldPcs)).trans ?_
   simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
   norm_num
 
 /-- **The deployed budget's instructions within the deployed limits are at most the executor's step limit**
 (`Prover.Exec.maxSteps`), each opcode's within `2^instrLog op`. -/
-theorem steps_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
+theorem steps_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
+    (heldPcs : PcsStatementsHeld s w) :
     (Count.deployedInstrs .xor).eval (work s w) + (Count.deployedInstrs .mulNative).eval (work s w) +
       (Count.deployedInstrs .setConstant).eval (work s w) + (Count.deployedInstrs .deref).eval (work s w) +
       (Count.deployedInstrs .jump).eval (work s w) + (Count.deployedInstrs .keccak).eval (work s w) ≤
       Prover.Exec.maxSteps := by
-  have h1 := instrs_le hlim held .xor; have h2 := instrs_le hlim held .mulNative
-  have h3 := instrs_le hlim held .setConstant; have h4 := instrs_le hlim held .deref
-  have h5 := instrs_le hlim held .jump; have h6 := instrs_le hlim held .keccak
+  have h1 := instrs_le hlim held heldPcs .xor; have h2 := instrs_le hlim held heldPcs .mulNative
+  have h3 := instrs_le hlim held heldPcs .setConstant; have h4 := instrs_le hlim held heldPcs .deref
+  have h5 := instrs_le hlim held heldPcs .jump; have h6 := instrs_le hlim held heldPcs .keccak
   simp only [instrLog] at h1 h2 h3 h4 h5 h6
   have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by decide
   omega
-
-/-- **A node within the deployed limits has its coverage table below `2^23`.** -/
-theorem _root_.LeanVM.Guest.GuestLimits.of_limits (hlim : DeployedLimitsB s w)
-    (held : SignatureClaimsHeld s w) : GuestLimits s w :=
-  ⟨hlim, held, by
-    have h := hlim.withinBudget
-    unfold nodeWeight nodeBudget at h; unfold coverageSlots
-    omega⟩
 
 end
 

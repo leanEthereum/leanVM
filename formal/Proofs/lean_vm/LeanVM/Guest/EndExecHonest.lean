@@ -43,8 +43,9 @@ theorem honestExecution_complete_of_childrenOk (G : ExecGaps Ks Km E0 X Pro) (st
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
       execution.committedSize ≤ 2 ^ 30 :=
-  execute_guest_complete G _ _ _ hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
-    (budget_of_limits (hlim.toB hrel) hrel.1 hok)
+  execute_guest_complete G _ _ _ hrel
+    (GuestLimits.of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld) hok
+    (budget_of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld hok)
 
 /-- **The executor runs the guest program to completion on the guest's advice** on every node within
 the deployed limits (`AdviceComplete honestAdvice`). -/

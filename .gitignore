@@ -75,6 +75,7 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/MvCount*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/OsCnt[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/OsCntAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/PcsCountData.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioV.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioVChk*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioVData.lean

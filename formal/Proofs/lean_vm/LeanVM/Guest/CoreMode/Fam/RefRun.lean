@@ -78,7 +78,7 @@ theorem steps_le_maxSteps {s : NodeStatement} {w : NodeWitness} (hlim : GuestLim
     n ≤ maxSteps := by
   simp only [Count.deployedBudget_instrs] at hc
   have hn := steps_le_counts n _ _ hrun
-  have hs := Budget.steps_le hlim.toDeployedLimitsB hlim.signatureClaimsHeld
+  have hs := Budget.steps_le hlim.toDeployedLimitsB hlim.signatureClaimsHeld hlim.pcsStatementsHeld
   have := hc .xor; have := hc .mulNative; have := hc .setConstant
   have := hc .deref; have := hc .jump; have := hc .keccak
   omega
