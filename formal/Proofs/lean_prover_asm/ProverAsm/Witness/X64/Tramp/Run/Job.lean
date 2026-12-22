@@ -267,7 +267,8 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     · exact hnl i hi he'
   refine ⟨hpc, hsp, σ', lines, ⟨⟨e.eff cl m.dmem, fun _ _ ↦ rfl, fun p hp ↦ ?_⟩, hsv, hdf⟩,
     ⟨hrtσ, htls, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hlive]; exact hb,
-      fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h)⟩, fun _ h ↦ by cases h⟩
+      fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),
+      fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn⟩, fun _ h ↦ by cases h⟩
   rw [RunEnv.eff, get?_blocksEff hok]
   split
   · -- a byte of the claim's blocks: the model's
