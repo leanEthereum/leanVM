@@ -27,7 +27,7 @@ it reads `high` and `low`, which no claim writes, so concurrent claims do not ra
 (`fill_confined`, `fill_raceFree`).
 
 The job's invariant (`FillInv`) is the environment's fifteen words, the three tables mapped, apart
-and not wrapping around, and the trampoline's 32-byte constant `.LCPI724_0`; the job's bytes
+and not wrapping around, and the trampoline's 32-byte constant `.LCPI759_0`; the job's bytes
 (`FillJ`) are those words, the tables and the constant. The invariant reads no byte that a claim
 writes (`fill_invFrame`).
 
@@ -55,7 +55,7 @@ def fillCallOnce : Label :=
   "_RNSNvYNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB9_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB9_10chunks_mutB18_NCNvNtB29_11multilinear13fill_eq_tables_0E0E0E0INtNtNtB1f_3ops8function6FnOnceTjjEE9call_once6vtableB29_"
 
 /-- The trampoline's 32-byte constant (`.rodata.cst32`), which it reads by `vmovdqa`. -/
-def fillConst : Label := ".LCPI724_0"
+def fillConst : Label := ".LCPI759_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def FillVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
@@ -431,28 +431,6 @@ theorem FillPost.entry {mul : BitVec 192 → BitVec 192 → BitVec 192} {y : Fil
   rw [ha, h.1 _ (hf i hi), ite_eq_left (by simp only [FillLayout.Out, InRange]; rw [hk]; omega),
     fillByte, hk, show (24 * j + i) / 24 = j by omega, show (24 * j + i) % 24 = i by omega]
   rfl
-
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `fill_eq_table` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. Its statement, with `F192.toBV` the 192-bit word of an `F192`
-(limb `k` in bits `64k` to `64k + 63`) and `mul a b := F192.toBV (FieldE.mul (ofBV a) (ofBV b))`
-(`mul4`'s lane `l` is `FieldE.mul` of the lanes, `FieldE.mul4_eq`):
-
-```text
-theorem fill_site_model … (h : FillPost mul y S m m')
-    (hlow : ∀ l < y.L, word192 m.dmem (y.lp + 24·l) = F192.toBV (F192.ofE (eqTable (r.take 10)).getD l 0))
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE (fillEqTable threads (r.drop 10) seed uninit k)))
-    (hn : y.n = 2 ^ r.length) (hbig : ¬ 2 ^ r.length < eqParLen) (hL : y.L = 2 ^ 10)
-    (hrows : y.rows = recommendedChunkSize threads y.H) {j} (hj : j < y.n) (hf : …) :
-    WordAt m'.dmem (y.base + 24·j) 24 (F192.toBV (F192.ofE (fillEqTable threads r seed out j))).toNat
-```
-
-by `FillPost.entry`, `FieldE.toE_mul` and `fillEqTable`'s unfolding at a large table with
-`tensorFill_value` (entry `j` is `high[j / L]·low[j % L]`, for any chunk width), then
-`fillEqTable_eq`: the word is `seed·eq(r, j)`.
--/
 
 end
 

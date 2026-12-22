@@ -30,7 +30,7 @@ not race and commute (`mle_confined`, `mle_raceFree`).
 
 The job's invariant (`MleInv`) is the environment's words, the slots and the tables mapped, the
 slots not wrapping around and apart from the tables, and the trampoline's 16-byte constant
-`.LCPI721_0`; the job's bytes (`MleJ`) are those. The invariant reads no byte that a claim writes
+`.LCPI756_0`; the job's bytes (`MleJ`) are those. The invariant reads no byte that a claim writes
 (`mle_invFrame`).
 
 `mle_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one hypothesis
@@ -61,7 +61,7 @@ def mleCallOnce : Label :=
 def mleEval : Label := "_RNCNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par0B5_"
 
 /-- The row evaluation's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
-def mleConst : Label := ".LCPI721_0"
+def mleConst : Label := ".LCPI756_0"
 
 /-- The vtable at `vt`, as the pinned assembly's `.rodata` holds it. -/
 def MleVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) : Prop :=
@@ -116,11 +116,17 @@ def slot (y : MleLayout) (w : Nat) : BitVec 64 := y.slots + BitVec.ofNat 64 (128
 
 end MleLayout
 
-/-- The layout's conditions: the slots do not wrap around and are apart from what the rows'
-values read. -/
+/-- The layout's conditions: the slots and the tables do not wrap around, the slots are apart from
+what the rows' values read, every row has its `high` entry, and a row of the table is the `8·W8`
+words that `low`'s weights cover. -/
 structure MleOk (y : MleLayout) : Prop where
   slots_lt : y.slots.toNat + 128 * y.T < 2 ^ 64
   apart : ∀ p, y.Slots p → ¬ y.Reads p
+  rows_le : y.rows ≤ y.H
+  lv_eq : 2 ^ y.lv = 8 * y.W8
+  hp_lt : y.hp.toNat + 24 * y.H < 2 ^ 64
+  wp_lt : y.wp.toNat + 192 * y.W8 < 2 ^ 64
+  tp_lt : y.tp.toNat + 8 * y.tl < 2 ^ 64
 
 /-- The job's invariant: the environment's words and the byte `low_vars`, the layout's conditions,
 the slots and the tables mapped, the constant mapped and 16-aligned, and the words, the byte and the
@@ -469,35 +475,6 @@ theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S 
     · rfl
   rw [h.2.1 hf, h0, combine, fold_const (commOp_xor 192)]
   exact (commOp_xor 192).e_op _
-
-/-! ## The model
-
-The link to `ProverAsm.Mle`'s `mle_eval_par` model needs the field library (`FieldE`), on another
-branch, and lands after it is merged. With `F192.toBV` the 192-bit word of an `F192`, `ev` is the row
-evaluation's value read from memory,
-
-```text
-ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
-  (FieldE.dotBaseYmm (weights8At d wp W8) (chunksAt d (tp + 8·(i·2^lv)) W8)).reduce)
-```
-
-(`EvLocal` from `wordOf_congr` on the three tables), and the statement is
-
-```text
-theorem mle_site_model … (h : MlePost ev y S m m') (hf : …) (hempty : …)
-    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
-      F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
-    (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))
-    (htable : ∀ k < y.tl, wordOf m.dmem (y.tp + 8·k) 8 = (table.getD k 0).lane.toNat)
-    (hL : y.lv = min point.length mleLowVars) (htl : y.tl = table.size) … :
-    (F192.ofBV (combine (· ^^^ ·) 0 y.T (slotVals y m'.dmem))).toE =
-      mleK (padTable table point.length) point
-```
-
-by `mle_site_empty`, `FieldE.toE_mul`, `FieldE.toE_dotBase`, `fold` as `mapReduce` (XOR is `E`'s
-addition: `FieldE.toE_add`), and `mleEvalPar_eq`; under any schedule of the pool,
-`mleEvalPar_sched`.
--/
 
 end
 
