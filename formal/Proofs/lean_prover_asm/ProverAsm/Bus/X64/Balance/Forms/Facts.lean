@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Cuts
-public import ProverAsm.Bus.X64.Balance.Forms.Call
+public import ProverAsm.Bus.X64.Balance.Call
 public import ProverAsm.Contract.Bus.Balance
 
 /-!

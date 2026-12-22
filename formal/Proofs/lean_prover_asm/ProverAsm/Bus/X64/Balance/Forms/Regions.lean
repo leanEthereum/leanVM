@@ -83,7 +83,7 @@ theorem spans_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} 
   have ht : i / 16 < tableSpans.length := by
     have : tableSpans.length = 6 := by decide
     omega
-  obtain ⟨h1, h2⟩ := hpairs (i / 16) ht
+  obtain ⟨h1, h2⟩ := hpairs.2 (i / 16) ht
   have key : ∀ {x : Nat}, UsizeAt (m0.dmem.erase q) (off (spansAt m0) (16 * (i / 16) + 8 * (i % 16 / 8))) x →
       False := fun {x} hx => by
     have hb := bytes_of_usizeAt hx (i % 8) (by omega)
@@ -93,6 +93,10 @@ theorem spans_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} 
   by_cases hh : i % 16 < 8
   · exact key (x := tableSpans[i / 16].1) (by rwa [show i % 16 / 8 = 0 by omega, Nat.mul_zero, Nat.add_zero])
   · exact key (x := tableSpans[i / 16].2) (by rwa [show i % 16 / 8 = 1 by omega, Nat.mul_one])
+
+/-- **The spans' 96 bytes do not wrap.** -/
+theorem spans_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (spansAt m0) 96 :=
+  h.2.2.2.2.2.2.2.1.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **The spans' bytes** are the entry's. -/
 theorem entry_spans (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} (hi : i < 96) :
