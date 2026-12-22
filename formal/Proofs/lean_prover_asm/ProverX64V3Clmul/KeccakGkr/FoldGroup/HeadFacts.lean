@@ -104,15 +104,16 @@ theorem UsizeAt.bytes {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v
     simp only [LeanVM.Protocol.KeccakHash.wordBytes, List.getElem_map, List.getElem_range, byteOf]
     apply UInt8.toNat_inj.mp
     rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
-      UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, show 8 * i % 2 ^ 64 % 64 = 8 * i by omega,
-      BitVec.toNat_ofNat]
+      UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat,
+      show (8 * i).toUInt64.toNat % 64 = 8 * i by
+        rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega]
   rw [← e]
   exact h.2
 
 /-- A `usize` is a word. -/
 theorem UsizeAt.wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
     WordAt d a 8 v := by
-  have := wordAt_of_byteOfs h.bytes
+  have := wordAt_of_byteOfs (UsizeAt.bytes h)
   rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1] at this
 
 /-- Element `i` of a list of 8-byte runs, byte `c`. -/

@@ -54,12 +54,14 @@ theorem reg_lit [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 /-- An address in a range from a sub-range. -/
 theorem inRange_of_sub {a : BitVec 64} {x n m : Nat} (hm : a.toNat + m ≤ 2 ^ 64) (hx : x + n ≤ m)
     {p : BitVec 64} (hp : InRange (a + BitVec.ofNat 64 x) n p) : InRange a m p := by
+  by_cases hn : n = 0
+  · subst hn
+    exact absurd hp (by unfold InRange; omega)
   have hax : (a + BitVec.ofNat 64 x).toNat = a.toNat + x := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
-    by_cases hx0 : x < 2 ^ 64
-    · rw [Nat.mod_eq_of_lt hx0, Nat.mod_eq_of_lt (by omega)]
-    · omega
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (by omega)]
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hp ⊢
+  rw [hax] at hp
   omega
 
 variable [Host] {k S S' : Nat}
@@ -146,9 +148,12 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     rw [this]
     rfl
   have hwf : env.WFRo := by
-    refine Env.wf_of_ro ⟨⟨fun i hi ↦ h.mapped _ (hfrM i hi), by unfold NoWrap; omega⟩,
-      ⟨fun i hi ↦ h.mapped _ (hbfM i hi), by have := hfN; unfold NoWrap at this ⊢; omega⟩,
-      ⟨fun i hi ↦ h.mapped _ (hWM i hi), by unfold NoWrap; omega⟩,
+    have hN0 : NoWrap (base8 m0) 2256 := by unfold NoWrap; omega
+    have hN1 : NoWrap (f + 32#64) 24 := by have := hfN; unfold NoWrap at this ⊢; omega
+    have hN2 : NoWrap W 512 := by unfold NoWrap; omega
+    refine Env.wf_of_ro ⟨⟨fun i hi ↦ h.mapped _ (hfrM i hi), hN0⟩,
+      ⟨fun i hi ↦ h.mapped _ (hbfM i hi), hN1⟩,
+      ⟨fun i hi ↦ h.mapped _ (hWM i hi), hN2⟩,
       ⟨fun i hi ↦ h.mapped _ (hgot.1 i hi), hgotN⟩, trivial⟩ ?_
     intro q q' b b' n n' hq hne h1 h2
     have hq4 : q < 4 := (List.getElem?_eq_some_iff.mp h1).1
@@ -191,7 +196,10 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     fun hm' p hp ↦ hm'.kept_ro hwf p (h.mapped p hp)
   refine Eventually.bind (walk_df hp hdk wB hwf (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl | rfl <;> first | trivial | rfl) h.pc hm)
+    rcases hlf with rfl | rfl | rfl
+    · trivial
+    · trivial
+    · exact (rfl : (Host.addrOf (k + 138)).toBitVec = _)) h.pc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
@@ -201,9 +209,13 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       (rsp_ptr8 hm1 wB_stops.2) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
   obtain ⟨hcols, hwr, -, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wB_memset
   -- the call of `memset`
-  have hrspB : rspOf st1.data = base8 m0 :=
-    (reg_ptr0 hm1 hrsp2).trans (BitVec.add_zero _)
-  have hdst : reg st1.data .rdi = base8 m0 + BitVec.ofNat 64 672 := reg_ptr0 hm1 hrdi2
+  have hb0 : env.base 0 = base8 m0 := rfl
+  have hrspB : rspOf st1.data = base8 m0 := by
+    show reg st1.data .rsp = _
+    rw [reg_ptr0 hm1 hrsp2, hb0, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  have hdst : reg st1.data .rdi = base8 m0 + BitVec.ofNat 64 672 := by
+    rw [reg_ptr0 hm1 hrdi2, hb0]
+    rfl
   have hlen1 : (reg st1.data .rdx).toNat = 1536 := by rw [reg_lit hm1 hrdx2]; rfl
   have hsi : (reg st1.data .rsi).toNat = 0 := by rw [reg_lit hm1 hrsi2]; rfl
   have hfr1 : Mapped st1.data.dmem (base8 m0) 2256 := fun i hi ↦ hkept hm1 _ (hfrM i hi)
@@ -232,15 +244,15 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       rw [hB 672 (by decide)]
       omega
   refine call_leaf (env := env) hpc1 hset hPc
-    fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨-, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ .done _ (.inr ⟨nib, ?_⟩)
-  rw [hdst, hlen1, hsi] at hbytes hso
+    fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ .done _ (.inr ⟨nib, ?_⟩)
+  rw [hdst, hlen1] at hbytes hso
+  rw [hsi] at hbytes
   -- memory after `memset`
   have hscr : ∀ p, scratch st1.data S' p ↔ (base8 m0).toNat - S' ≤ p.toNat ∧ p.toNat < (base8 m0).toNat :=
     fun p ↦ by rw [KeccakGkr.scratch_iff (by rw [hrspB]; omega), hrspB]
   have hmsR : ∀ p, InRange (base8 m0 + BitVec.ofNat 64 672) 1536 p ↔
       (base8 m0).toNat + 672 ≤ p.toNat ∧ p.toNat < (base8 m0).toNat + 2208 := fun p ↦ by
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hB 672 (by decide)]; omega), hB 672 (by decide)]
-    constructor <;> intro h' <;> omega
   have h31 : ∀ p, ¬ scratch st1.data S' p → ¬ InRange (base8 m0 + BitVec.ofNat 64 672) 1536 p →
       st3.data.dmem.get? p = st1.data.dmem.get? p := fun p h1 h2 ↦ (hsc p h1).trans (hso p h2)
   have h31F : ∀ x < 2256, (x < 672 ∨ 2208 ≤ x) →
@@ -257,11 +269,13 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
   have h1S : ∀ p, (base8 m0).toNat + 672 ≤ p.toNat ∨ p.toNat < (base8 m0).toNat →
       st1.data.dmem.get? p = st.data.dmem.get? p := fun p hp ↦ hm1.get?_mem0_ro hwf (hnw p hp)
   have hsv : ∀ r, calleeSaved r = true → reg st3.data r = reg st1.data r := fun r hr ↦ hsaved.1 r hr
-  have hkeepS : ∀ r ∈ [Reg64.rbp, .r13], reg st3.data r = reg m0 r := fun r hr ↦ by
-    rw [hsv r (by simp at hr; rcases hr with rfl | rfl <;> rfl), Match.reg_kept hm1 hkeep2 hr]
-    exact h.regs r (by simp at hr ⊢; tauto)
+  have hrbp3 : reg st3.data .rbp = reg m0 .rbp := (hsv .rbp rfl).trans
+    ((Match.reg_kept hm1 hkeep2 (List.mem_cons_self)).trans (h.regs .rbp (by simp)))
+  have hr133 : reg st3.data .r13 = reg m0 .r13 := (hsv .r13 rfl).trans
+    ((Match.reg_kept hm1 hkeep2 (List.mem_cons_of_mem _ List.mem_cons_self)).trans
+      (h.regs .r13 (by simp)))
   refine ⟨h.pre, ⟨h32, h40, h48, hfN, hnibN, hnib⟩, hrd, hpc3, by rw [hrsp3, hrspB], ?_, ?_, ?_, ?_, ?_,
-    ?_, hkeepS .rbp (by simp), hkeepS .r13 (by simp), ?_, ?_, ?_, hdf3⟩
+    ?_, hrbp3, hr133, ?_, ?_, ?_, hdf3⟩
   · -- the columns
     intro j hj q hq
     have hx : 160 + 64 * j + q < 672 := by omega
@@ -300,13 +314,11 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       simp only [hc0, ↓reduceIte]
       rw [Nat.div_eq_of_lt hj, Nat.mod_eq_of_lt hj,
         show slots.getD 0 0 * n + start = idx from rfl, hget]
-      congr 1
-      apply UInt8.toNat_inj.mp
-      rw [toNat_byteOf, ← hval]
+      exact congrArg some (UInt8.toNat_inj.mp ((toNat_byteOf _ _).trans hval.symm))
   · -- the words' buffer
     intro i hi
     rw [hsc _ (by rw [hscr, hB _ (by omega)]; omega)]
-    have := hbytes i (by simpa using hi)
+    have := hbytes i (by rw [List.length_replicate]; exact hi)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, List.getElem_replicate] at this
     exact this
   · -- R14
@@ -318,7 +330,8 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     exact (UsizeAt.wordAt h32).of_agree fun i hi ↦ hdat _ (by
       have := hd1 i (by omega); exact this)
   · exact (hsv .r12 rfl).trans (reg_lit hm1 hr12)
-  · exact (hsv .r15 rfl).trans (reg_ptr0 hm1 hr15)
+  · rw [hsv .r15 rfl, reg_ptr0 hm1 hr15, hb0]
+    rfl
   · -- RBX: `out`
     rw [hsv .rbx rfl]
     have := hm1.regs .rbx _ hrbx2
