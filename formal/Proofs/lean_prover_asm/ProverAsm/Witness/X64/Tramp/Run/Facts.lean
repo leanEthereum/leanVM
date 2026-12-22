@@ -106,7 +106,7 @@ def rdTables : List Table :=
   runTables ++ lanesTables ++
     (ProverAsm.Statement.Keccak.linearTables ++
       [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)]).map
-      fun t ↦ (t.1, t.2, ProverAsm.Statement.Keccak.tableAlign t.1)
+      fun t ↦ (t.1, t.2, ProverAsm.Statement.tableAlign t.1)
 
 section
 variable [Kraken.Labels]

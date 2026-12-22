@@ -122,12 +122,12 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
       TableOff st.data.dmem t (fun p ↦ InRange (g 32) stateBytes p ∨ InRange (g 38) stateBytes p ∨
         FrameAndBelow st.data roundStack p) := by
     intro t ht'
-    have hmem : (t.1, t.2, ProverAsm.Statement.Keccak.tableAlign t.1) ∈ rdTables :=
+    have hmem : (t.1, t.2, ProverAsm.Statement.tableAlign t.1) ∈ rdTables :=
       List.mem_append_right _ (List.mem_map.mpr ⟨t, ht', rfl⟩)
     obtain ⟨hby, hnw, hal⟩ := hx.tablesAt hA rfl rfl f20 (Nat.le_of_lt ht.2.1) _ hmem
     refine ⟨hby, hnw, hal, fun i hi hw ↦ ?_⟩
     have ho := hx.tabOff _ ⟨_, hmem, inRange_add hi⟩
-    have hmap : (x.m0.dmem.get? (tableAddr (t.1, t.2, ProverAsm.Statement.Keccak.tableAlign t.1) +
+    have hmap : (x.m0.dmem.get? (tableAddr (t.1, t.2, ProverAsm.Statement.tableAlign t.1) +
         BitVec.ofNat 64 i)).isSome := by
       rw [(hx.tables _ hmem).1 i hi]; rfl
     have hnb := notBlk _ ho.2.1.1 hmap
