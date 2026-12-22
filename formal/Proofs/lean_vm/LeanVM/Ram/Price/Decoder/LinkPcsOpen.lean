@@ -31,7 +31,8 @@ under `ReadOK`, on the two lower layers `Pcs.PathOwed` and `Pcs.FullOwed`
   statement's claims, `openingM` each;
 * **`rawPcsR_le`**, **`rawPcsListR_le`**: a raw statement off `main`'s frame and the raw
   statements' loop, the slot's search, the statement's cells, the window table and the chain
-  cells' logarithms each within a bound given as a hypothesis;
+  cells' logarithms each within a bound given as a hypothesis; `rawPcsListR_count_le`: the raw
+  statements are at most their claims;
 * **`pcsPhaseR_le`**: a level's phase of openings: its walked paths, the cap's siblings, the
   openings rebuilt, one a sampled query; `pcsPhaseR_fit`: as many openings as queries, each a row
   of at most `96` words at a position below `2^64`.
@@ -796,8 +797,8 @@ theorem pcsWitR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
 
 /-- **A raw leanPCS statement** off `main`'s frame: its slot, its statement's cells, its call's
 frame and what the call checked (`pcsWitR_le`). The slot's search (`cS`, a slot below `2^40`), the
-statement off its cells (`cA`), the window table (`cT`) and a chain cell's logarithm (`cD`) are
-bounded by hypothesis. -/
+statement off its cells (`cA`), the window table (`cT`) and the logarithm of a chain cell up to
+`m` (`cD`) are bounded by hypothesis. -/
 theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {tp : Array ℕ × Array ℕ}
     {cS cA cT cD : ℕ}
@@ -806,9 +807,9 @@ theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (hat : ∀ (a : K) (s : ℕ), s < 2 ^ 40 →
       Auto.LeanVM.Guest.DecodeR.pcsAtR.c0.price d L a s ≤ cA)
     (htab : Auto.LeanVM.Guest.DecodeR.tabsR.c0.price T d L ≤ cT)
-    (hdl : ∀ i, gLogRC.price d dl₀ pdl₀ (wordR d L
+    {m : ℕ} (hdl : ∀ i ≤ m, gLogRC.price d dl₀ pdl₀ (wordR d L
       ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex i)) ≤ cD)
-    {base j : ℕ} (hb : base + j < 2 ^ 64) (hj : j < 2 ^ 34) :
+    {base j : ℕ} (hb : base + j < 2 ^ 64) (hj : j < 2 ^ 34) (hjm : j < m) :
     rawPcsRC.price T d L dl₀ pdl₀ tp base j ≤
       (rawPcsR T d L dl₀ tp base j).2.length * (openingM cW + 108000) +
         (4 * cS + cA + cT + 2 * cD + 7 * cW + 1000000) := by
@@ -827,8 +828,8 @@ theorem rawPcsR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
   have c2 := cellPow_le (c := j) (k := 35) (by omega) (by omega)
   have w1 := h.word ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1))
   have w2 := h.word ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex j)
-  have g1 := hdl (j + 1)
-  have g2 := hdl j
+  have g1 := hdl (j + 1) (by omega)
+  have g2 := hdl j (by omega)
   have l1 := gLogR_lt d dl₀
     (wordR d L ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1)))
   have l2 := gLogR_lt d dl₀
@@ -861,28 +862,49 @@ theorem rawPcsListR_le (hpow : PowSqLe) (hP : Pcs.PathOwed) (hF : Pcs.FullOwed)
     (hat : ∀ (a : K) (s : ℕ), s < 2 ^ 40 →
       Auto.LeanVM.Guest.DecodeR.pcsAtR.c0.price d L a s ≤ cA)
     (htab : Auto.LeanVM.Guest.DecodeR.tabsR.c0.price T d L ≤ cT)
-    (hdl : ∀ i, gLogRC.price d dl₀ pdl₀ (wordR d L
+    {m : ℕ} (hdl : ∀ i ≤ m, gLogRC.price d dl₀ pdl₀ (wordR d L
       ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex i)) ≤ cD)
-    {base : ℕ} (hb : base < 2 ^ 63) : ∀ (n j : ℕ), j + n < 2 ^ 34 →
+    {base : ℕ} (hb : base < 2 ^ 63) : ∀ (n j : ℕ), j + n < 2 ^ 34 → j + n ≤ m →
       Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price T d L dl₀ pdl₀ tp base n j ≤
         ((rawPcsListR T d L dl₀ tp base n j).map (·.2.length)).sum * (openingM cW + 108000) +
           n * (4 * cS + cA + cT + 2 * cD + 7 * cW + 1000500) + 200
-  | 0, j, hn => by
+  | 0, j, hn, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
     bound_ops
     simp only [Nat.rec_zero]
     link_norm
     link_omega
-  | n + 1, j, hn => by
+  | n + 1, j, hn, hm => by
     have ih := rawPcsListR_le hpow hP hF h hT hslot hslotv hat htab hdl hb n (j + 1) (by omega)
+      (by omega)
     have e1 := rawPcsR_le hpow hP hF h hT hslot hslotv hat htab hdl (base := base) (j := j)
-      (by omega) (by omega)
+      (by omega) (by omega) (by omega)
     rw [Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, rawPcsListR, List.map_cons, List.sum_cons]
     rw [Nat.add_mul, Nat.succ_mul]
     bound_ops
     link_norm
     link_omega
+
+/-- A statement holds at least one claim. -/
+theorem length_pcsWitR_pos (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    1 ≤ (pcsWitR T d L fo).length := by
+  have h : (pcsWitR T d L fo).length =
+      logGTR d ((siteWords d L fo T.pcsWords 0 3).getD 2 0) Guest.B1.Pcs.pcsMaxClaims + 1 := by
+    unfold pcsWitR
+    exact length_pcsOpeningsR T d L _ _ _ 0
+  omega
+
+/-- **The raw statements are at most their claims**: each holds at least one. -/
+theorem rawPcsListR_count_le (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tp : Array ℕ × Array ℕ) (base : ℕ) : ∀ n j,
+      n ≤ ((rawPcsListR T d L dl₀ tp base n j).map (·.2.length)).sum
+  | 0, _ => Nat.zero_le _
+  | n + 1, j => by
+    have ih := rawPcsListR_count_le T d L dl₀ tp base n (j + 1)
+    have h1 : 1 ≤ (rawPcsR T d L dl₀ tp base j).2.length := length_pcsWitR_pos T d L _
+    rw [rawPcsListR, List.map_cons, List.sum_cons]
+    omega
 
 end
 
