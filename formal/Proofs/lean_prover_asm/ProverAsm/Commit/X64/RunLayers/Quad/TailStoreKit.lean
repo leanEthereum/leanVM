@@ -60,17 +60,17 @@ and `3` after its fourth. -/
 def mOut (j : Nat) : Nat := if j < 2 then 3 else 4
 
 /-- Lane `t` of half `h` of output row `j`: its ghost. -/
-def outS (j h t : Nat) : Sym := tgS (mOut j) j h t
+def oWord (j h t : Nat) : Sym := tgS (mOut j) j h t
 
 /-- The leaf wrote output half-row `(j, h)` to the frame's buffer (region offset `40`). -/
 def bufOk (j h : Nat) (Sy : SState) : Bool :=
   (List.range 4).all fun t => (List.range 8).all fun u =>
-    findWrite 4 (40 + 8 * t + u) Sy.mem == some (outS j h t, u)
+    findWrite 4 (40 + 8 * t + u) Sy.mem == some (oWord j h t, u)
 
 /-- The leaf stored row `j`'s first half whole (region `13 + j`). -/
 def wholeOk (j : Nat) (Sy : SState) : Bool :=
   (List.range 4).all fun t => (List.range 8).all fun u =>
-    findWrite (13 + j) (8 * t + u) Sy.mem == some (outS j 0 t, u)
+    findWrite (13 + j) (8 * t + u) Sy.mem == some (oWord j 0 t, u)
 
 /-- The writes of the whole stores of rows `W`. -/
 def whL (W : List Nat) : List (Nat × Nat × Nat) := W.map fun j => (13 + j, 0, 32)
@@ -141,7 +141,7 @@ theorem out_L3 {a : QuadArgs} {d0 : DataMem} {i l j : Nat} (hj : j < 4) :
 theorem kOf_out [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
     (hl : LanesG a.shape d0 i c a.n 120 E.vars L3) {j h t : Nat} (hj : j < 4) (hh : h < 2)
     (ht : t < 4) (hn : c + 4 * h + t < a.n) :
-    kOf (outS j h t) E = (a.shape.out d0 i (c + 4 * h + t)).getD j 0 := by
+    kOf (oWord j h t) E = (a.shape.out d0 i (c + 4 * h + t)).getD j 0 := by
   rw [← out_L3 hj]
   exact hl (mOut j, j, h) (by unfold mOut; interval_cases j <;> interval_cases h <;> decide) t ht hn
 
@@ -317,7 +317,7 @@ theorem blk_whole {E : Env} {Sy : SState} {d' : MachineData} (hm : Match E Sy d'
     (hwh : wholeOk j Sy = true) (hl : LanesG a.shape m0.dmem i c a.n 120 E.vars L3) {t : Nat}
     (ht : t < 4) (hn : c + t < a.n) :
     a.shape.blkAt d'.dmem (j * a.q + i) (c + t) = (a.shape.out m0.dmem i (c + t)).getD j 0 := by
-  have hw : ∀ u < 8, findWrite (13 + j) (8 * t + u) Sy.mem = some (outS j 0 t, u) := fun u hu => by
+  have hw : ∀ u < 8, findWrite (13 + j) (8 * t + u) Sy.mem = some (oWord j 0 t, u) := fun u hu => by
     have := List.all_eq_true.mp (List.all_eq_true.mp hwh t (List.mem_range.mpr ht)) u
       (List.mem_range.mpr hu)
     exact beq_iff_eq.mp this
@@ -364,8 +364,8 @@ theorem blk_mc (h : QuadPre S a m0) {d1 d2 : DataMem} {fb : BitVec 64} {o L : Na
 theorem buf_out {E : Env} {Sy : SState} {d' : MachineData} (hm : Match E Sy d')
     (hR4 : E.regions[4]? = some (fBase 680 m0, 680)) {j h : Nat} (hbuf : bufOk j h Sy = true) {t : Nat}
     (ht : t < 4) :
-    kAt d'.dmem (fBase 680 m0 + BitVec.ofNat 64 (40 + 8 * t)) = kOf (outS j h t) E := by
-  have hw : ∀ u < 8, findWrite 4 (40 + 8 * t + u) Sy.mem = some (outS j h t, u) := fun u hu => by
+    kAt d'.dmem (fBase 680 m0 + BitVec.ofNat 64 (40 + 8 * t)) = kOf (oWord j h t) E := by
+  have hw : ∀ u < 8, findWrite 4 (40 + 8 * t + u) Sy.mem = some (oWord j h t, u) := fun u hu => by
     have := List.all_eq_true.mp (List.all_eq_true.mp hbuf t (List.mem_range.mpr ht)) u
       (List.mem_range.mpr hu)
     exact beq_iff_eq.mp this
@@ -600,7 +600,7 @@ theorem condsOk_head [Kraken.Labels] {E : Env} {cs : List (SBool × Bool)} {c : 
 /-- What a store's step reaches. -/
 def AfterS (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (k' : Nat) (g : Nat → BitVec 64)
     (st : MachineState) : Prop :=
-  (∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cS s k') (POut S a m0 s k') g' st ∧ g' 41 = g 41) ∨
+  (k' < 8 ∧ ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cS s k') (POut S a m0 s k') g' st ∧ g' 41 = g 41) ∨
     (∃ g', At2 k m0 48 (OutB S a m0) (HB a) c193 (P193 S a m0) g' st ∧ ∀ p, grpM a g' 0 < grpM a g p) ∨
     (∃ g', At2 k m0 48 (OutB S a m0) (HB a) c1431 (P1431 S a m0) g' st)
 
@@ -686,7 +686,7 @@ theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : S
   · rw [hst] at hpc
     obtain ⟨hk8, rfl, hbk, hbig4, hkσ, hrd, hlen⟩ := hN (hnot hdn)
     exact (to_cS hmc hSm h hS hArs hAd hk8 hbk hA ht hcn (fun hb => ⟨hbig4 hb, (hbig hb).2⟩) hsmall
-      hrows hl hm hpc hok hcov hkσ hrd hrsp hrdi hrsi hrdx hlen hbuf hwh).mono fun _ h => .inl h
+      hrows hl hm hpc hok hcov hkσ hrd hrsp hrdi hrsi hrdx hlen hbuf hwh).mono fun _ h => .inl ⟨hk8, h⟩
   · rw [hst] at hpc
     obtain ⟨hlim, hcv, hrows'⟩ := hend (hnot hde) hm (writes_of_edgeOkF hok) hwh
     exact .done _ (.inr (.inr (tail_1431 h hS hA ht.1 ((he1 _ (condsOk_head hhd hcs)).mpr rfl) hm hpc hok
