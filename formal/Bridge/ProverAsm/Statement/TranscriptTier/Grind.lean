@@ -169,6 +169,9 @@ writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The cl
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
+/-- The vtable `grind`'s dispatch publishes, with its closure (`vtableRegions`). -/
+def grindVtables : List (Label × Label) := [(grindVtableLabel, grindClaimSym)]
+
 /-! ## `ProverState::grind` -/
 
 /-- `grind`'s stack: six pushes, a 616-byte frame, then a call of `duplex`, `first_nonce`, or a
@@ -194,7 +197,7 @@ the runtime's memory and its GOT slots, its workers' parker words apart from it 
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at `tlsIndex`,
 not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at `tb + dtpoff` clear
-and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable, and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
+and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`), and its `WORKER_ID` at `cell` one of the `T` workers (`drain`'s `w0 < T`); that shared memory apart
 from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
 on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff : BitVec 64) (σ : RtState)
@@ -211,9 +214,9 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell tlsIndex dtpoff :
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     WordAt m.dmem (tb + dtpoff) 1 0 ∧ ¬ PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + dtpoff) ∧
-    GotApart (tb + dtpoff) 1 ∧ ¬ InRange (addrOf grindVtableLabel) 48 (tb + dtpoff) ∧
+    GotApart (tb + dtpoff) 1 ∧ Commit.X64.RegionsApart [(tb + dtpoff, 1)] (vtableRegions grindVtables) ∧
     (∃ w0, WordAt m.dmem cell 8 w0 ∧ w0 < T) ∧
-    (∀ i < 48, ¬ PoolMem p wp T m.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
+    RodataSafe σ p wp T m.dmem (vtableRegions grindVtables) ∧
     ∀ q, GrindShared p wp T tb cell tlsIndex dtpoff m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
         sc.regions T) q ∧ ¬ σ.own q

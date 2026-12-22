@@ -861,12 +861,17 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
     wordAt1 (holdsIdx 25 rfl), itReads_w he,
     by rw [show BitVec.ofNat 64 tbA + 0 = BitVec.ofNat 64 tbA from BitVec.add_zero _]
        exact gotApart_above (by decide) (by decide),
-    fun h ↦ by
-      rw [vtable_eq] at h
-      exact not_inRegions_of (0x1500#64, 48) h [(BitVec.ofNat 64 tbA + 0, 1)] (by decide +kernel)
-        ⟨_, List.mem_singleton_self _, by simp [InRange]⟩,
+    fun q ⟨r, hr, hin⟩ hv ↦ by
+      rw [List.mem_singleton] at hr
+      subst hr
+      rw [show vtableRegions grindVtables = [(0x1500#64, 48)] by
+        simp [vtableRegions, grindVtables, vtable_eq]; rfl] at hv
+      exact not_inRegions_of _ hin _ (by decide +kernel) hv,
     ⟨0, wordIdx 26 rfl rfl, by omega⟩,
-    vtable_off_pool he, fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
+    fun r hr i hi ↦ by
+      rw [List.mem_singleton.mp hr] at hi ⊢
+      exact ⟨fun h ↦ h, vtable_off_pool he i hi⟩,
+    fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
   rw [hforb] at hf
   have hf := inRegions_scW (by omega) hf
   revert hf
