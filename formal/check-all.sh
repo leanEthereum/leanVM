@@ -502,6 +502,15 @@ lean_prover_asm() {
   lakefiles
   bridge
   statement_scan
+  command -v rustup > /dev/null || fail "lean_prover_asm: the pinned assembly needs rustup (rustc_prover/build.sh)"
+  toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' Bridge/rustc_prover/rust-toolchain.toml)
+  rustup toolchain install "$toolchain" --profile minimal --target x86_64-unknown-linux-gnu
+  step "lean_prover_asm: the pinned assembly reproduces (rustc_prover/build.sh --check)"
+  Bridge/rustc_prover/build.sh --check || fail "lean_prover_asm: the assembly is not the pinned one"
+  Bridge/rustc_prover/build.sh && git diff --quiet -- Bridge/rustc_prover/SHA256SUMS ||
+    fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
+  step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
+  Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
