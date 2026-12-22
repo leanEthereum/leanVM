@@ -99,13 +99,22 @@ def lk : Cut2 :=
   let c := cutC 2853 ((.rdi, .ptr (own 1) 0) :: turnRegs) [(200, 96)] [own 1]
   { c with vregs := turnV, bounds := c.bounds ++ turnB }
 
+/-- The turn's last product (`.LBB384_361`'s directive 2950): the turn's registers, XMM6 the sum
+so far (ghosts 214, 215), XMM7 the last factor (216, 217), XMM15 the reduction table (218, 219),
+RDX, R10 the high words (220, 221). The cut keeps the walk's terms small. -/
+def lm : Cut2 :=
+  let c := cutC 2950 ((.rdx, v 220) :: (.r10, v 221) :: turnRegs)
+  { c with
+    vregs := turnV ++ [(.mm6, [v 214, v 215]), (.mm7, [v 216, v 217]), (.mm15, [v 218, v 219])]
+    bounds := c.bounds ++ turnB }
+
 /-- The fold loop's exit (2998). -/
 def ex : Cut2 := cutC 2998 []
 
 /-- `CH`'s walks' stops: its cuts, `RL`'s `.LBB384_1034` (8643), `lp` (1435), `res` (1358), the
 panics. -/
 def stops : List Nat :=
-  [2689, 2694, 2718, 2742] ++ asRets ++ [2815, 2829, 2848, 2853, 2998, 3000, 3002, 3015, 3028, 3031] ++
+  [2689, 2694, 2718, 2742] ++ asRets ++ [2815, 2829, 2848, 2853, 2950, 2998, 3000, 3002, 3015, 3028, 3031] ++
     frees ++ [8643, 1435, 1358, 8818, 8918, 8927]
 
 end CH

@@ -45,7 +45,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-- A cut's own region `k`, after the shared ones (the frame, the `Leaves`, the GOT slots, the
 local area, the return slot, the constants). -/
-abbrev own (k : Nat) : Nat := 10 + k
+abbrev own (k : Nat) : Nat := 24 + k
 
 namespace R
 
