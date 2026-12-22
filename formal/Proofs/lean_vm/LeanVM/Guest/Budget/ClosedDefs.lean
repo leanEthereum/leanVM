@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.Budget.ClosedDefs
 
-  The deployed instance's trees, pops and exactness hypothesis (`deployedVsT`, `mainPopsD`, `MainExactHyp`), apart
-  from `ClosedP` and `ClosedPE`'s proofs: the executor's tracks read them before `main`'s budget is closed.
+  The deployed instance's trees, words, pops and exactness hypothesis (`deployedVsT`, `deployedPcsT`, `deployedPcsB`,
+  `mainPopsD`, `MainExactHyp`), apart from `ClosedP` and `ClosedPE`'s proofs: the executor's tracks read them before
+  `main`'s budget is closed.
 -/
 
 module
@@ -18,6 +19,7 @@ public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainWords
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.B1.Main.MainHonestE
+public import LeanVM.Guest.B1.Pcs.Placed
 
 namespace LeanVM.Guest.Budget
 
@@ -36,6 +38,16 @@ def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
       (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
         vsTsAny B2C.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
+
+/-- **Raw leanPCS statement `j`'s `verify_lean_pcs_statement` tree at the deployed instance**: of the shape of a
+statement at its claims' sizes (`Pcs.pcsT`). -/
+def deployedPcsT (s : NodeStatement) (w : NodeWitness) : ℕ → Tree → Prop :=
+  fun j => B1.Pcs.pcsT (B1.Main.hWj s w j)
+
+/-- **Raw leanPCS statement `j`'s `verify_lean_pcs_statement` words at the deployed instance**: its shape's
+(`Pcs.pcsB`). -/
+noncomputable def deployedPcsB (s : NodeStatement) (w : NodeWitness) : ℕ → ℕ :=
+  fun j => B1.Pcs.pcsB (B1.Main.hWj s w j)
 
 end
 end LeanVM.Guest.Budget
@@ -59,29 +71,35 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode)
-open LeanVM.Guest.B1.Main (xPlan sPlan MainPops pvH)
+open LeanVM.Guest.B1.Main (xPlan sPlan pPlan MainPops pvH)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
-/-- **`main`'s callees' honest entries**: the claim lists', the duplicates', the raw signatures', the DA check's,
-the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
+/-- **`main`'s callees' honest entries**: the three claim lists', the duplicates', the raw signatures', the raw
+leanPCS statements', the DA check's, the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the
+batching's. -/
 noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   B1.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
     (fun _ => Hints.listPushes "claims" (s.claims.sphincs.map B1.Main.sCells))
+    (fun _ => Hints.listPushes "claims" (s.claims.pcs.map B1.Main.pCells))
     (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
-      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) s w)
+      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
+      (fun c => Hints.childSlotPushes ((pPlan s w).childSlots.getD c [])) s w)
     (fun _ => B1.Main.l6PopsH (pvH bytecode iv w) w) s w
 
-/-- **The families still open, every node exact**: at the deployed instance, `main_loop3`, `main_loop4` and the children's loops
-complete by trees of their predicates whose every node is exact on the memory. -/
+/-- **The families still open, every node exact**: at the deployed instance, `main_loop3`, `main_loop4`, the raw
+leanPCS statements' loop and the children's loops complete by trees of their predicates whose every node is exact on
+the memory. -/
 def MainExactHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
-      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) iv s w (mainPopsD iv s w))
-      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
+      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (deployedPcsB s w)
+        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedPcsT s w) (deployedVsT w) iv s w
+        (mainPopsD iv s w))
+      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (deployedPcsB s w)
+        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end
 end LeanVM.Guest.Budget
