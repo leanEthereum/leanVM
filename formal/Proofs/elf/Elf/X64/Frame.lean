@@ -1395,6 +1395,24 @@ private theorem exe_strip (h : Host) :
         program := (@Host.exe h).program.map stripSized } :=
   apply_strip h
 
+/-- **Addresses are kept**: directive `k` of the stripped host is at its address in `h`. -/
+theorem addrOf_stripZmmsDfHost (h : Host) (k : Nat) :
+    @Host.addrOf (stripZmmsDfHost h) k = @Host.addrOf h k := by
+  show (@Host.exe (stripZmmsDfHost h)).addrOf k = (@Host.exe h).addrOf k
+  rw [exe_strip, addrOf_map_stripSized]
+
+/-- A block without AVX, `cld` or `std` instructions sits in the stripped program where it sits in
+`h`'s. -/
+theorem isInfixAt_stripZmmsDfHost (h : Host) {b : List Directive} {k : Nat}
+    (hb : b.IsInfixAt h.prog k) (hno : b.all noZmmsDf = true) :
+    b.IsInfixAt (stripZmmsDfHost h).prog k := by
+  rw [List.all_eq_true] at hno
+  change b.IsInfixAt (stripProg h) k
+  have h1 := List.isInfixAt_iff_getElem?.mp hb
+  refine List.isInfixAt_iff_getElem?.mpr fun i hi => ?_
+  rw [stripProg_getElem?, h1 i hi, Option.map_some,
+    stripZmmsDf_of_noZmmsDf (hno _ (List.getElem_mem hi))]
+
 /-- An addressed directive with its AVX/`cld`/`std` instruction replaced (`stripZmmsDf`). -/
 private def stripAddr (a : Kraken.Addressable Directive) : Kraken.Addressable Directive :=
   { a with directive := stripZmmsDf a.size a.directive }
