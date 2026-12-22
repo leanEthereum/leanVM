@@ -28,7 +28,7 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 variable {Trace Block : Type}
 
 /-- **The facts at the drop loops' cuts**: the runtime with the blocks `todo` to give back, the
-direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (30 to 56)
+direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
 buffer's bytes `W`'s. -/
 structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
@@ -38,7 +38,7 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   wptr : g 21 = BitVec.ofNat 64 r.wptr
   wlen : g 24 = BitVec.ofNat 64 r.wlen
   wcap : g 25 = BitVec.ofNat 64 r.wcap
-  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (30 + i / 8)) (i % 8)
+  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (100 + i / 8)) (i % 8)
   len : g 66 = BitVec.ofNat 64 (r.W C c x).length
   fpc : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc
   lt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64

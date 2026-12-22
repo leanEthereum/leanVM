@@ -23,7 +23,7 @@ being dropped (48 bytes, ghost `41`) and region `7` the column (24 bytes, ghost 
 
 The ghosts past the entry's: `21` the witness's buffer, `22` the output's address, `23` the rate,
 `24` the witness's length, `25` its capacity, `27` and `28` the proof's capacity and buffer, `29`
-the status, `30` to `56` the program's 27 words, `66` and `67` the output's `length` and
+the status, `100` to `126` the program's 27 words, `66` and `67` the output's `length` and
 `fault_pc`, `60` to `65` the public input's 6, `40` the
 element's index, `43` the columns' buffer, `44` the columns left, `45` the column's buffer field.
 -/
@@ -101,7 +101,7 @@ def wordsOf (off g0 n : Nat) : List Write :=
   (List.range n).map fun j => ⟨0, off + 8 * j, 8, .var (g0 + j)⟩
 
 /-- The program's copy at `416(%rsp)`, the one `cpu::prove` reads and the drop glue drops. -/
-def progW : List Write := wordsOf 424 30 27
+def progW : List Write := wordsOf 424 100 27
 
 /-- The words of every cut of the drop loops. -/
 def loopW : List Write := whdr ++ progW

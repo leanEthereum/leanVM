@@ -134,10 +134,10 @@ theorem ProgramRepr.programAt_copy {PR : ProgramRepr} {d d' : DataMem} {a a' : B
   exact ⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩
 
 /-- The blocks `bl` were handed out since `m`, the runtime at `σ` then (each byte the runtime's or
-not data memory in `m`), each once, and are live at `σ'`. -/
+not data memory in `m`), each once, none empty, and are live at `σ'`. -/
 def Owned (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
     (bl : List HeapBlock) : Prop :=
-  bl.Nodup ∧ ∀ b ∈ bl, b ∈ σ'.live ∧ ∀ i < b.2,
+  bl.Nodup ∧ ∀ b ∈ bl, 0 < b.2 ∧ b ∈ σ'.live ∧ ∀ i < b.2,
     σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone
 
 /-! `Started`'s layout in `start`'s result slot (`Result<Started<'_>, u32>`, `240 + 8 + 48`
