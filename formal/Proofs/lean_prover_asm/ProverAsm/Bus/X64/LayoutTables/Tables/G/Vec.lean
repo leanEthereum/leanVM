@@ -24,21 +24,21 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A `constant(E::ZERO)` leaf's words in region `r`: parent `0`, the empty key (capacity `0`, the dangling
-pointer `8`, length `0`), the value `0`. -/
-def constW (r : Nat) : List Write :=
-  [⟨r, 0, 8, .lit 0⟩, ⟨r, 8, 8, .lit 0⟩, ⟨r, 16, 8, .lit 8⟩, ⟨r, 24, 8, .lit 0⟩, ⟨r, 272, 8, .lit 0⟩,
-    ⟨r, 280, 8, .lit 0⟩, ⟨r, 288, 8, .lit 0⟩]
+/-- A `constant` leaf's words in region `r`: parent `0`, the empty key (capacity `0`, the dangling pointer `8`,
+length `0`), the value's limbs `l` (`0` by default, `E::ZERO`). -/
+def constW (r : Nat) (l : Nat × Nat × Nat := (0, 0, 0)) : List Write :=
+  [⟨r, 0, 8, .lit 0⟩, ⟨r, 8, 8, .lit 0⟩, ⟨r, 16, 8, .lit 8⟩, ⟨r, 24, 8, .lit 0⟩, ⟨r, 272, 8, .lit l.1⟩,
+    ⟨r, 280, 8, .lit l.2.1⟩, ⟨r, 288, 8, .lit l.2.2⟩]
 
 /-- A one-entry `Form`'s 24 bytes at offset `o` of region `rf`: the root (the leaf, region `leaf`), height `0`,
 length `1`. -/
 def formWr (rf o leaf : Nat) : List Write :=
   [⟨rf, o, 8, .ptr leaf 0⟩, ⟨rf, o + 8, 8, .lit 0⟩, ⟨rf, o + 16, 8, .lit 1⟩]
 
-/-- The tree of a `constant(E::ZERO)` leaf at `a`. -/
-def constNode (a : BitVec 64) : Node := .mk a [(⟨0, 8⟩, [], 0)] []
+/-- The tree of a `constant(v)` leaf at `a` (`E::ZERO` by default). -/
+def constNode (a : BitVec 64) (v : E := 0) : Node := .mk a [(⟨0, 8⟩, [], v)] []
 
-theorem constNode_blocks (a : BitVec 64) : formBlocks (some (constNode a)) = [(a, 544)] := by
+theorem constNode_blocks (a : BitVec 64) (v : E := 0) : formBlocks (some (constNode a v)) = [(a, 544)] := by
   simp [formBlocks, constNode, Node.blocks, Node.size, Buf.block]
 
 /-- **A form record copied**: its root and its length copied, its height `0` at both. -/
@@ -77,17 +77,20 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **`constant(E::ZERO)` built inline**, after a leaf from `c`: the 24 bytes at offset `o` of region `rf`
-(`formWr rf o rl`) point to the leaf (region `rl`, `constW rl`), whose one key is empty and whose value is `0`. -/
-theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+/-- **`constant(v)` built inline**, after a leaf from `c`: the 24 bytes at offset `o` of region `rf`
+(`formWr rf o rl`) point to the leaf (region `rl`, `constW rl l`), whose one key is empty and whose value is `v`, its
+limbs `l`. -/
+theorem inline_constE (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {bf bl : BitVec 64} {rf o rl nf : Nat}
     (hbf : (c.envAt k g st.data).regions[rf]? = some (bf, nf)) (ho : o + 24 ≤ nf)
-    (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544))
-    (hw : (formWr rf o rl ++ constW rl).all (hasWord c Sy) = true) (hlen : wroteLen Sy rl = true) :
-    FormAt d1.dmem (bf + BitVec.ofNat 64 o) (constant 0) (some (constNode bl)) := by
+    (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544)) (v : E) (l : Nat × Nat × Nat)
+    (hl0 : (v.limb 0).lane.toNat = l.1) (hl1 : (v.limb 1).lane.toNat = l.2.1)
+    (hl2 : (v.limb 2).lane.toNat = l.2.2)
+    (hw : (formWr rf o rl ++ constW rl l).all (hasWord c Sy) = true) (hlen : wroteLen Sy rl = true) :
+    FormAt d1.dmem (bf + BitVec.ofNat 64 o) (constant v) (some (constNode bl v)) := by
   set E0 := c.envAt k g st.data
   have hnwl := hA.wf.noWrap rl bl 544 hbl
-  have hW : ∀ w ∈ formWr rf o rl ++ constW rl, hasWord c Sy w = true := List.all_eq_true.mp hw
+  have hW : ∀ w ∈ formWr rf o rl ++ constW rl l, hasWord c Sy w = true := List.all_eq_true.mp hw
   have hpl : (Sym.ptr rl 0).eval E0 = bl := by
     show E0.base rl + BitVec.ofInt 64 0 = _
     rw [Env.base_eq hbl]
@@ -96,7 +99,7 @@ theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Mach
     show (BitVec.ofNat 64 v).toNat = v
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
   -- the leaf's words
-  have lw : ∀ (off v : Nat), off + 8 ≤ 544 → v < 2 ^ 64 → (⟨rl, off, 8, .lit v⟩ : Write) ∈ constW rl →
+  have lw : ∀ (off v : Nat), off + 8 ≤ 544 → v < 2 ^ 64 → (⟨rl, off, 8, .lit v⟩ : Write) ∈ constW rl l →
       UsizeAt d1.dmem (bl + BitVec.ofNat 64 off) v := fun off v hoff hv hmem => by
     have := usize_has (w := ⟨rl, off, 8, .lit v⟩) hA hm (hW _ (by simp [hmem])) hbl hoff
     rwa [hlit v hv] at this
@@ -104,9 +107,9 @@ theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Mach
   have l8 := lw 8 0 (by omega) (by decide) (by simp [constW])
   have l16 := lw 16 8 (by omega) (by decide) (by simp [constW])
   have l24 := lw 24 0 (by omega) (by decide) (by simp [constW])
-  have l272 := lw 272 0 (by omega) (by decide) (by simp [constW])
-  have l280 := lw 280 0 (by omega) (by decide) (by simp [constW])
-  have l288 := lw 288 0 (by omega) (by decide) (by simp [constW])
+  have l272 := lw 272 l.1 (by omega) (hl0 ▸ (v.limb 0).lane.toNat_lt) (by simp [constW])
+  have l280 := lw 280 l.2.1 (by omega) (hl1 ▸ (v.limb 1).lane.toNat_lt) (by simp [constW])
+  have l288 := lw 288 l.2.2 (by omega) (hl2 ▸ (v.limb 2).lane.toNat_lt) (by simp [constW])
   -- the form's words
   have fw : ∀ (j : Nat) (v : Sym), j ≤ 16 → (⟨rf, o + j, 8, v⟩ : Write) ∈ formWr rf o rl →
       UsizeAt d1.dmem (bf + BitVec.ofNat 64 (o + j)) (v.eval E0).toNat := fun j v hj hmem =>
@@ -124,21 +127,30 @@ theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Mach
       exact bytes_at hm hbl (by omega) (w := 2) (v := .lit 1) (fun t ht => by
         have := List.all_eq_true.mp hlen t (List.mem_range.mpr ht)
         simpa using this) t ht
-  -- the value, `0`
+  -- the value
   have hnv : NoWrap (bl + BitVec.ofNat 64 272) 24 := by
     unfold NoWrap at hnwl ⊢
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
-  have hv : EsAt d1.dmem (bl + BitVec.ofNat 64 272) [0] := esAt_of_limbs hnv fun j => match j with
-    | ⟨0, _⟩ => by rw [addr_add]; exact l272
-    | ⟨1, _⟩ => by rw [addr_add]; exact l280
-    | ⟨2, _⟩ => by rw [addr_add]; exact l288
+  have hv : EsAt d1.dmem (bl + BitVec.ofNat 64 272) [v] := esAt_of_limbs hnv fun j => match j with
+    | ⟨0, _⟩ => by rw [addr_add]; exact hl0 ▸ l272
+    | ⟨1, _⟩ => by rw [addr_add]; exact hl1 ▸ l280
+    | ⟨2, _⟩ => by rw [addr_add]; exact hl2 ▸ l288
   -- the node
-  have hnode := Term.leafAt (d := d1.dmem) (a := bl) (key := ⟨0, 8⟩) (ks := []) (v := 0) l0
+  have hnode := Term.leafAt (d := d1.dmem) (a := bl) (key := ⟨0, 8⟩) (ks := []) (v := v) l0
     ⟨⟨l8, by rw [Term.off_add]; exact l16, by rw [Term.off_add]; exact l24, le_refl _, by decide, by decide,
       by decide⟩, fun i h => absurd h (Nat.not_lt_zero _)⟩ hv hl538
   exact Term.formAt_words f0 f8 f16 hnode (by simp [constant, FormRs.term])
     (by simp [constNode, Term.leaf_entries, constant, FormRs.term])
+
+/-- **`constant(E::ZERO)` built inline**: `inline_constE` at `0`. -/
+theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d1) {bf bl : BitVec 64} {rf o rl nf : Nat}
+    (hbf : (c.envAt k g st.data).regions[rf]? = some (bf, nf)) (ho : o + 24 ≤ nf)
+    (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544))
+    (hw : (formWr rf o rl ++ constW rl).all (hasWord c Sy) = true) (hlen : wroteLen Sy rl = true) :
+    FormAt d1.dmem (bf + BitVec.ofNat 64 o) (constant 0) (some (constNode bl)) :=
+  inline_constE hA hm hbf ho hbl 0 (0, 0, 0) rfl rfl rfl hw hlen
 
 end
 

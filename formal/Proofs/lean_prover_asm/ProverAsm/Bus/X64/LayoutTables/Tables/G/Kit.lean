@@ -84,7 +84,8 @@ theorem cutG_lim {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {bl
       inLim_blk (hA.wf.noWrap q.1 _ _ hb) h1 h2 hle⟩
 
 /-- **An edge from a cut `A` of G to `B` that drops `A`'s regions from `p` on**, the blocks the code was filling
-(`pad`, born): `B`'s facts `P` at the next state. -/
+(`pad`, born): `B`'s facts `P` at the next state. The edge may name a dropped region's base by its ghost (`σ`), the
+ghosts kept (`hg`). -/
 theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat} (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -94,9 +95,10 @@ theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA
     (hbl : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
       ∀ i < sz, InRegions (pad ++ [(g 22, 624)]) (b + BitVec.ofNat 64 i))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A B p Sy lim = true)
-    (hcv : (A.dirty ++ lim).all (coveredP [] [] A B p) = true)
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data) : AtT k S σ0 m0 B P g st' := by
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hcv : (A.dirty ++ lim).all (coveredP σ [] A B p) = true)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data)
+    (hg : gOf σ (A.envAt k g st.data) = g := by exact funext fun _ => rfl) : AtT k S σ0 m0 B P g st' := by
   have hnew : ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) → ∀ i < sz,
       σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i) := by
     obtain ⟨⟨-, -, σ, s, -, -, hnb, -⟩, -⟩ := hF
@@ -107,7 +109,6 @@ theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA
     · exact List.mem_append_left _ hx
     · rw [List.mem_singleton.mp hx]
       exact List.mem_append_right _ List.mem_cons_self
-  have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ => rfl
   have hbd := alignedG_ok (k := k) (d := st'.data) (g := g) hpre hS hB0
     (by rw [hBr, List.take_take, Nat.min_eq_left hp10]; exact hAr) (base0 hA hA0).1 (g46_label hA hAl hAr)
   have h := hA.next hm hpc hok (fresh2_none (by rw [hBr]; exact List.length_take_le _ _))
