@@ -183,15 +183,14 @@ def queryMarksR (d : Dict) (L : MemoryImage κ) (full : Array LeanPcs.Opening)
       queryMarksR d L full queries n (q + 1)
 
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words** (`pcsWalkOf`), off `pcs_tree`'s
-words `tw`: its cap, the cap's flags and its eq table. -/
+words `tw`: its cap, the pointers to the cap's leaves and to their flags, and its eq table. -/
 def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (tw : Array E) (queries tabs : E) : List Walked :=
   let w := levelWindows n i
-  let cd := levelCapDepth n i
   let nG : E := gen ^ levelQueries n i
-  let leaves := tw.getD 0 0 * gen ^ (3 * 2 ^ cd)
-  let reached := tw.getD 1 0 * gen ^ 2 ^ cd
-  let eqw := tw.getD 2 0 * gen ^ (2 ^ levelFolds i - 2)
+  let leaves := tw.getD 1 0
+  let reached := tw.getD 2 0
+  let eqw := tw.getD 3 0 * gen ^ (2 ^ levelFolds i - 2)
   let qws := siteWords d L (frR d (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0])
     T.pcsQueriesWords ((lvKind i * 4 + (w - 1)) * 2) 2
   walkedsR T d L i w (qws.getD 0 0) eqw tabs leaves reached
@@ -200,7 +199,7 @@ def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
 /-- **The phase of level `i` of `2^n` words off `pcs_tree`'s frame `ft`** (`pcsPhaseOf`). -/
 def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (ft : Option K) (queries tabs : E) : List LeanPcs.Opening :=
-  let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 3) 3
+  let tw := siteWords d L ft T.pcsTreeWords (lvKind i * 4) 4
   let ws := pcsWalkR T d L n i tw queries tabs
   queryMarksR d L
     (fullFromP (qw * levelWindows n i) ws
@@ -628,7 +627,7 @@ theorem lvKind_lt (i : ℕ) : lvKind i < 2 := by unfold lvKind; split <;> omega
 
 /-- `pcs_tree`'s words depend on the level's kind alone. -/
 theorem pcsTreeVals_lvKind (i : ℕ) : pcsTreeVals (lvKind i) = pcsTreeVals i := by
-  unfold pcsTreeVals treeCapVal treeFlagsVal lvKind
+  unfold pcsTreeVals treeCapVal treeLeavesVal treeReachedVal lvKind
   split <;> simp_all
 
 include hls hdl in
@@ -676,24 +675,24 @@ at its specialization's cells. -/
 theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindows n i ≤ 4)
     (args rets : List E) (queries tabs : E) :
     pcsWalkR cellTabs d L n i
-        (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3)
+        (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 4) 4)
         queries tabs =
       pcsWalkOf (rdR d L) (framesR d L) n i (framesR d L (treeFn i) args rets) queries tabs := by
   generalize hσ' : framesR d L (treeFn i) args rets = σt
   have hσ : ∀ v, σt (.n v) = fwR d L (frR d (treeFn i) args rets) (cellOf (treeFn i) v) :=
     fun v ↦ by rw [← hσ', framesR_cells d L (canon_treeFn i)]
   have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
-  have htw : ∀ t < 3,
-      (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3) 3).getD t
+  have htw : ∀ t < 4,
+      (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 4) 4).getD t
         0 = σt (.n ((pcsTreeVals i).getD t 0)) :=
     fun t ht ↦ siteWords_getD d L hσ
       (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn, pcsTreeVals_lvKind]) ht
   unfold pcsWalkR pcsWalkOf
   dsimp only
-  rw [htw 0 (by omega), htw 1 (by omega), htw 2 (by omega)]
+  rw [htw 1 (by omega), htw 2 (by omega), htw 3 (by omega)]
   simp only [pcsTreeVals, List.getD_cons_zero, List.getD_cons_succ]
-  generalize σt (.n (treeCapVal i)) * gen ^ (3 * 2 ^ levelCapDepth n i) = leaves
-  generalize σt (.n (treeFlagsVal i)) * gen ^ 2 ^ levelCapDepth n i = reached
+  generalize σt (.n (treeLeavesVal i)) = leaves
+  generalize σt (.n (treeReachedVal i)) = reached
   generalize σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2) = eqw
   generalize hσq' : framesR d L (queriesFn i (levelWindows n i))
     [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0] = σq
@@ -819,8 +818,8 @@ theorem pcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWind
       fwR d L (frR d (treeFn i) args rets) (cellOf (treeFn i) v) :=
     fun v ↦ framesR_cells d L (canon_treeFn i) args rets v
   have hfn : treeFn (lvKind i) = treeFn i := by unfold treeFn lvKind; split <;> simp
-  have hcap : (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 3)
-      3).getD 0 0 = framesR d L (treeFn i) args rets (.n (treeCapVal i)) :=
+  have hcap : (siteWords d L (frR d (treeFn i) args rets) cellTabs.pcsTreeWords (lvKind i * 4)
+      4).getD 0 0 = framesR d L (treeFn i) args rets (.n (treeCapVal i)) :=
     siteWords_getD d L hσ (vals := fun t ↦ (pcsTreeVals i).getD t 0)
       (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn, pcsTreeVals_lvKind])
       (t := 0) (by omega)
