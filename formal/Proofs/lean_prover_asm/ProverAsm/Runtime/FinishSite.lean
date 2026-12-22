@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.TraceAppendSite
+public import ProverAsm.Runtime.FixupsTable
 public import ProverAsm.Runtime.Sites.Cpu
 
 /-!
@@ -12,8 +12,10 @@ public import ProverAsm.Runtime.Sites.Cpu
   the environment's word at `data` is `e`, and `e + 8` holds the chunk view of the `L` segments'
   outputs at `base` (584 bytes each), `w` to a chunk; task `t` runs the segments of its chunk
   `[w·t, min (w·(t + 1)) L)`. Segment `k` adds to each count its fixups name the delta its overlay
-  holds, a `u32` read-modify-write (`segFix`; the trampoline looks the delta up in the overlay's hash
-  table, which is the fixup's address and delta here, `fx k`);
+  holds, a `u32` read-modify-write (`segFix`): `fx k` is each fixup's count's address and the
+  delta the overlay's hash table holds for its cell, which the invariant ties to the segment's
+  bytes (`FixupsInv.segs`, `SegFixupsAt`: the fixups, the rows, and a table holding the overlay,
+  where hashbrown's lookup finds each cell, `RawTable.find_of_mem`);
 - **the count pass** (`chunks_mut(run.bytecode_count, 4096, …)`, vtable
   `.Lanon.fa7bb112913a791c48da4d7d7df50f96.22`): the environment's word at `data` is `e`, `e`
   points to the closure's reference to the `Vec` of the `K` segments' count arrays (`seg k`), and
@@ -283,11 +285,19 @@ theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (Bi
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv⟩
 
-/-- The fixups' invariant: the environment in place; the segments' words mapped and apart from what
+/-- Segment `k`'s output: `584·k` past the outputs' base. -/
+def FixupsLayout.out (F : FixupsLayout) (k : Nat) : BitVec 64 := F.base + BitVec.ofNat 64 (584 * k)
+
+/-- The fixups' invariant: the environment in place; each segment's output holding a segment's
+fixups and overlay of which `fx k` is each fixup's count's address and delta (`SegFixupsAt`), the
+bytes the trampoline reads for it among `F.Reads`; the segments' words mapped and apart from what
 the trampoline reads. -/
 structure FixupsInv (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) (d : DataMem) :
     Prop where
   env : FinishFixupsEnvAt F d
+  segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr,
+    SegFixupsAt d (F.out k) s fp ctrl t cp nch addr (fx k) ∧
+      ∀ p, SegFixupsReads (F.out k) fp ctrl s.fixups.size t.mask cp nch p → F.Reads p
   mapped : ∀ k < F.L, ∀ x ∈ fx k, Mapped d x.1 4
   apart : ∀ p, F.Reads p → ∀ k < F.L, ¬ segReg fx k p
 
@@ -301,10 +311,6 @@ theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + 
     WordAt d' a 8 v :=
   h.of_agree fun i hi ↦ hag _ (hR i hi)
 
-theorem inRange_add_ofNat (a : BitVec 64) {i n : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
-    InRange a n (a + BitVec.ofNat 64 i) := by
-  simp only [InRange]; rw [toNat_add_ofNat_sub a (by omega)]; exact hi
-
 /-- **The fixups' invariant reads no segment's word.** -/
 theorem fixupsInv_frame (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
     InvFrame (FixupsInv fx F) (fixupsW fx F.w F.L) := by
@@ -315,6 +321,9 @@ theorem fixupsInv_frame (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout
     exact ⟨⟨hw (.inl rfl) h.env.data, hw (.inr (.inl rfl)) h.env.view,
       hw (.inr (.inr (.inl rfl))) h.env.base, hw (.inr (.inr (.inr (.inl rfl)))) h.env.width,
       hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
+      fun k hk' ↦ by
+        obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk'
+        exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
       fun k hk' x hx i hi ↦ hk _ (h.mapped k hk' x hx i hi), h.apart⟩
   · rintro ⟨e, -, -, he, hr⟩
     exact h.apart p hp e he hr
