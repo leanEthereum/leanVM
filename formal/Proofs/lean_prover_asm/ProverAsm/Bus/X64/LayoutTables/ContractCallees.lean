@@ -177,6 +177,14 @@ def ColumnsHintSpec : Prop :=
 
 end
 
+/-- The chain's count, `ColumnsHintPost`'s `n` plus `cnt_bc`: `KECCAK_HEAD`'s 18 names, 25 lanes, 36 output words, 27
+input words, 30 counts. -/
+theorem keccakColumnsRs_length : keccakColumnsRs.length = 18 + 25 + 36 + 27 + 30 + 1 := by
+  simp only [keccakColumnsRs, List.length_append, List.length_map, List.length_range, List.length_cons,
+    List.length_nil, keccakHeadRs, stateLanesRs, outputWordsCountRs, windowOffsetsRs, inputWordsCountRs, iwPartLoRs,
+    keccakFlagsRs, valueWordsRs, keccakCountsRs, keccakReadCellsRs, keccakStateCellsRs, keccakReadsRs,
+    keccakCapCellsRs, keccakSlotCellsRs]
+
 end ProverAsm.Bus.X64.LayoutTables
 
 end
