@@ -144,7 +144,7 @@ theorem builderAt_transport (hB : BuilderAt d p lanes st np up ups fp) (hN : st'
       exact ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
         have hs := ProverAsm.Bus.X64.bytes_of_usizeAt h i hi
         simp only [off] at hs ⊢; rw [addr_add] at hs ⊢
-        exact hcnt _ ⟨(b, w), hr, inRange_add (by omega)⟩ (by rw [hs]; rfl)
+        exact hcnt _ ⟨(b, w), hr, Runtime.inRange_add (by omega)⟩ (by rw [hs]; rfl)
     have hup : (up, 16 * ups.length) ∈ (builderRegions p np up ups none st).tail.tail := by
       simp [builderRegions]
     refine ⟨hR hup (by omega) (by omega) c0, huc j ▸ hR hup (by omega) (by omega) c8, fun u hu' => ?_⟩

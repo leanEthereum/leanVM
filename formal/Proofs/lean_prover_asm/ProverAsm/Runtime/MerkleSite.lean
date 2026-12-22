@@ -668,8 +668,9 @@ def MerkleOutOk (F : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64
 
 /-- **The flags are the blocks begun**: memory that represents a dispatch's start with the blocks
 `done` begun holds, once the flags are allocated (the `Once` word `0`), `n` of them (the count at
-`+296`), flag `g` the byte `1` if `done g` and `0` if not; before, the `Once` word `3` and no block
-begun. -/
+`+296`), flag `g` the byte `1` if `done g` and `0` if not; before, the `Once` word `3` and none of the
+`n` blocks begun (`pcsOf` does not see `done g` for `g` past the tree's blocks). `MerkleInst.flagsOk`
+proves it of the instance, `MerkleInst.flagsOk_witness` that its second branch is not vacuous. -/
 def MerkleFlagsOk {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
     (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop)
@@ -678,7 +679,7 @@ def MerkleFlagsOk {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → Bit
     (OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 0 ∧
       WordAt d (p + BitVec.ofNat 64 mbFlagsLen) 8 n ∧
       ∀ g < n, d.get? (flagsPtr p d + BitVec.ofNat 64 g) = some (if done g then 1 else 0)) ∧
-    (¬ OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 3 ∧ ∀ g, done g = false)
+    (¬ OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 3 ∧ ∀ g < n, done g = false)
 
 /-- **The flags' block is a block of the dispatch's allocator**: in memory that represents a
 dispatch's start, once the flags are allocated, their block is mapped, does not wrap around and lies

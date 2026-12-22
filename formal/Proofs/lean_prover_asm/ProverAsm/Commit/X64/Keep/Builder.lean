@@ -30,7 +30,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
         (LeanVM.Protocol.KeccakHash.digestBytes v)) :
     BuilderAt d' p lanes st np up ups none := by
   have hp : ∀ i < 328, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-    ha _ ⟨(p, builderBytes), List.mem_cons_self, inRange_add hi⟩
+    ha _ ⟨(p, builderBytes), List.mem_cons_self, Runtime.inRange_add hi⟩
   have hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi _ => hp i hi
   obtain ⟨hlanes, ⟨K, hK, hK62⟩, hcut, hleaf, ⟨cap, v0, v8, v16, hcap⟩, u248, u256, u264, u312, u320, hnw, hmap, -,
@@ -51,7 +51,7 @@ theorem builderAt_agree {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitV
       intro b o w v hr hle h64 h
       exact ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
         simp only [off]; rw [addr_add]
-        exact ha _ ⟨(b, w), hr, inRange_add (by omega)⟩
+        exact ha _ ⟨(b, w), hr, Runtime.inRange_add (by omega)⟩
     have hup : (up, 16 * ups.length) ∈ builderRegions p np up ups none st := by
       simp [builderRegions]
     refine ⟨hR hup (by omega) (by omega) c0, hR hup (by omega) (by omega) c8, fun u hu' => ?_⟩

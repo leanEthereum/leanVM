@@ -213,7 +213,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   · rw [c0_regions] at hr
     have hn : n ≤ 2896 := by
       rcases hreg r b n hr with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩ <;> omega
-    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, inRange_add hi⟩
+    exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
 
 end
 

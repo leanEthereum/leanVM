@@ -443,7 +443,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     exact leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := 0) hrdi
       (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) hmul.symm hrcx hr8 hn0 (by omega)
       (bufAt_callee hrt (by omega) hk0 hrsp (fun i hi => by
-        exact (hO _ (inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
+        exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
       (hsubN (apart_symm ((aRs_pw h).1 _ (List.mem_of_mem_tail hNmem))))
       (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
@@ -563,7 +563,7 @@ theorem cU_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
           unfold off; rw [addr_add]
         have hL : 32 * sl + t < 32 * (2 * st.numLeaves - 1) := by omega
         have hxn : Xn m0 st np up ups (off np (32 * sl) + BitVec.ofNat 64 t) := by
-          rw [ha]; exact ⟨_, hNmem0, inRange_add hL⟩
+          rw [ha]; exact ⟨_, hNmem0, Runtime.inRange_add hL⟩
         have hm0 : (m0.dmem.get? (off np (32 * sl) + BitVec.ofNat 64 t)).isSome := by
           rw [ha]; exact hmapN _ hL
         refine (hst2 _ (xa_off h (xn_xa hxn)) fun ho => ?_).trans

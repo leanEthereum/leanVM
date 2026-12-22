@@ -137,7 +137,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
     rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
-      (inRange_add (n := 192) (by omega))
+      (Runtime.inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
     exact h.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
@@ -166,7 +166,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl
         · exact ⟨hF.offStack hstk hSr hrsp (o := 1344) (n := 328) (by decide) (by decide),
-            fun i hi => (hF.byte (hslot _ (inRange_add hi))).1, GotApart.sub hgot hslot⟩
+            fun i hi => (hF.byte (hslot _ (Runtime.inRange_add hi))).1, GotApart.sub hgot hslot⟩
         · exact ⟨hrcReg.1.callee hstk hSr hrsp, hrcReg.2.1, hrcReg.2.2⟩
       · have hmemF : (frameAt m0 1344, 328) ∈ proveCommitLoc.frame m0 :=
           List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩
@@ -209,7 +209,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [inRange_iff hnw, hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hkp := keep_callee h hSr (σ := σ0) (fun _ h => .inl h) hrsp
-      ⟨(b, n), List.mem_of_getElem? hr, inRange_add hi⟩
+      ⟨(b, n), List.mem_of_getElem? hr, Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hkp.1 hkp.2
 
 end

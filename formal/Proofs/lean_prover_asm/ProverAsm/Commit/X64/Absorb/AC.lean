@@ -230,7 +230,7 @@ theorem cC_uncut (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups
       off np (32 * (first + q / 32)) + BitVec.ofNat 64 (q % 32) := by
     simp only [off]; rw [addr_add, addr_add]; congr 2; omega
   rw [e]
-  exact inRange_add (Nat.mod_lt _ (by decide))
+  exact Runtime.inRange_add (Nat.mod_lt _ (by decide))
 
 end
 

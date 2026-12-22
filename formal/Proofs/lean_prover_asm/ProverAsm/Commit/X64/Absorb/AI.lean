@@ -415,7 +415,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       have h1 := inLim_frame (n := 96) hrt hS hb0' ha
       rw [hmdef] at hi
       have h2 := (bufs_facts hrt hSh hk0 hrsp hbufs (n := 32 * m) (n' := 32 * (m / 2)) (by omega) (by omega)
-        (by omega) (by omega)).2.2.2 _ (inRange_add (a := g 38) (show 32 * i + u < 32 * m by omega))
+        (by omega) (by omega)).2.2.2 _ (Runtime.inRange_add (a := g 38) (show 32 * i + u < 32 * m by omega))
       rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
       omega
     rw [ClimbAt, hmdef] at hcl
@@ -483,7 +483,7 @@ theorem cI_next (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
     refine hclimb.of_agree fun i hi u hu => hso _ fun ha => ?_
     have h1 := inLim_frame (n := 96) hrt hS hb0' ha
     have h2 := bufs_range hrt hS hbufs.swap (n := 32 * ((g 23).toNat >>> (t + 1))) (by omega)
-      (inRange_add (a := g 39) (show 32 * i + u < 32 * ((g 23).toNat >>> (t + 1)) by omega))
+      (Runtime.inRange_add (a := g 39) (show 32 * i + u < 32 * ((g 23).toNat >>> (t + 1)) by omega))
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
     omega
 

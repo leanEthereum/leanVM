@@ -210,7 +210,7 @@ theorem slot_xn (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
   refine ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], ?_⟩
   simp only [off]
   rw [addr_add]
-  exact inRange_add (by omega)
+  exact Runtime.inRange_add (by omega)
 
 /-- **The bytes `absorb` and `complete` may write are the nodes' and the counters'**, for a model with the
 entry's leaves' count and cut. -/
@@ -309,7 +309,7 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
     · obtain rfl := hsome f0 hfp
       have hoff := (aRs_off h (mem_aRs_flags (xs := xs) hfp)).1
       exact ⟨hoff.1, fun i hi => off_not_scratch hrt hoff
-        (inRange_add hi)⟩
+        (Runtime.inRange_add hi)⟩
   -- the builder's regions without the flags, pairwise apart, apart from the entry's flags
   have hpwB : (builderRegions (reg m0 .rdi) np up ups fp st).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) :=
     (List.pairwise_cons.mp (List.pairwise_append.mp (apre_regions h).2).1).2
@@ -333,7 +333,7 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
     · exact ⟨show 0 < 328 by omega, fun i hi => ⟨apre_pmap h i hi, hoff.2 i hi⟩⟩
     · have hnr := hoff.1.1
       unfold NoWrap at hnr
-      exact ⟨xn_pos h hr', fun i hi => ⟨xn_mapped h ⟨r, hr', inRange_add hi⟩, hoff.2 i hi⟩⟩
+      exact ⟨xn_pos h hr', fun i hi => ⟨xn_mapped h ⟨r, hr', Runtime.inRange_add hi⟩, hoff.2 i hi⟩⟩
   have hfl : ∀ {b : BitVec 64} {m : Nat}, 0 < m →
       (∀ i < m, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i)) →
       (∀ f0, fp = some f0 → Apart f0.1 f0.2 b m) → Apart fl.1 fl.2 b m :=
@@ -357,7 +357,7 @@ theorem completePre (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs 
     · obtain rfl := List.mem_singleton.mp hr
       refine ⟨hfnw.1, apart_of_bytes hpos (by omega) fun i hi j hj he => hfnw.2 i hi ?_⟩
       rw [he]
-      exact (callee_stack hrt hSc hrsp (inRange_add hj)).1
+      exact (callee_stack hrt hSc hrsp (Runtime.inRange_add hj)).1
   · obtain rfl := List.mem_singleton.mp hr'
     exact apart_symm (hfl (hBR r hr).1 (hBR r hr).2 fun f0 hf0 => apart_symm (hpwN.2 f0 hf0 r hr))
   · rcases List.mem_append.mp hr with hr | hr
