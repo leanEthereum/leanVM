@@ -62,13 +62,7 @@ theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hrt : RtAt rt σ0 m0 σ0 st'.data :=
     rtAt_leaf (lim := [(0, 0, 96)]) hpre hS hA rfl rfl hm (by decide +kernel) (by decide +kernel)
-<<<<<<< HEAD
       ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
-||||||| merged common ancestors
-      ⟨hrt0.2.1, hrt0.2.2.1, fun a h => .inl h⟩
-=======
-      ⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1, fun a h => .inl h⟩
->>>>>>> cody/prover-fv/a-merkle-int
   have h3 : (entry.envAt k (g0 m0) m0).vars 3 = reg m0 .rdx := g0_reg .rdx
   have h4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := g0_reg .rsi
   refine .done _ ⟨_, hA.next (B := h1) hm hpc (σ := σE) (p := 3) (lim := [(0, 0, 96)])
@@ -326,21 +320,10 @@ theorem callee_rtPre (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-<<<<<<< HEAD
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   refine ⟨⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
     fun a ha ho => ?_, hrt.2.1.2,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
-||||||| merged common ancestors
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
-  refine ⟨⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_⟩
-=======
-  have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
-  refine ⟨⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
-    fun a ha ho => ?_, hrt.2.2.1,
-    fun l hl i hi ha => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd ha).1⟩
->>>>>>> cody/prover-fv/a-merkle-int
   · have := hk _ ((pre_rt hpre).1.2.2 (S - 96 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
@@ -351,7 +334,7 @@ theorem callee_rtPre (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
     rwa [he] at this
   · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
     obtain ⟨hm, hn⟩ := stack_ok hpre hs
-    rcases hrt.2.2.2 a ho with h | h
+    rcases hrt.2.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
@@ -545,13 +528,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
           ones[j].2 / 2 := by rw [← (hg 24).resolve_right (by decide)]; exact hfloor
       have e22 : gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
       refine ⟨hdf2, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
-<<<<<<< HEAD
         ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
-||||||| merged common ancestors
-        ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
-=======
-        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_⟩
->>>>>>> cody/prover-fv/a-merkle-int
       · show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = _
         rw [hstep, show ProverAsm.Model.Gkr.coarsen (ones.take j) 1 = [] from hout, e23, e24]
         simp [hlt]

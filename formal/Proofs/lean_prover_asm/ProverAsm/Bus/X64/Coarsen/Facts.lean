@@ -113,16 +113,8 @@ theorem stack_facts (hpre : CoarsenPre rt S σ0 ones m0) :
 theorem stack_ok (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-<<<<<<< HEAD
   have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
-||||||| merged common ancestors
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2 a h⟩
-=======
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
->>>>>>> cody/prover-fv/a-merkle-int
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)

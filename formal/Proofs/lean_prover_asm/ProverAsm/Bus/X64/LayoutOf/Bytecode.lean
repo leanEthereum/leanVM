@@ -1,22 +1,14 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-<<<<<<< HEAD
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.RawVec
-||||||| merged common ancestors
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
-=======
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
-public import ProverAsm.Bus.X64.Coarsen.Kit
->>>>>>> cody/prover-fv/a-merkle-int
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Bus.X64.Kit
 public import Elf.X64.Sym.WalkCmd
-public import ProverX64V3Clmul.Runtime.Common
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
@@ -105,30 +97,15 @@ variable [Host]
 
 /-- `bytecode_block(count)`'s entry state, with `S` bytes of stack and the runtime at `σ`: the
 `Block`'s 40 bytes at RDI, `log_bytecode` in RSI, the count's 32 bytes `cnt` at RDX (moved in),
-<<<<<<< HEAD
 neither the runtime's nor on the stack nor holding a byte of the runtime's GOT slots (`Regions`);
 the return address not the runtime's. The GOT slot of `malloc` is `RtPre`'s (`GotSlots`,
 `GotOffStack`). -/
-||||||| merged common ancestors
-neither the runtime's nor on the stack; the return address not the runtime's; the GOT slots of
-`malloc` and of what `do_reserve_and_handle` calls. -/
-=======
-neither the runtime's nor on the stack; the return address not the runtime's; the direction flag
-clear (`malloc` needs it). The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
->>>>>>> cody/prover-fv/a-merkle-int
 def BlockPre (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt8)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rsi).toNat = lb ∧ lb < 64 ∧
     cnt.length = 32 ∧ BytesAt m.dmem (reg m .rdx) cnt ∧ Mapped m.dmem (reg m .rdi) 40 ∧
-<<<<<<< HEAD
     Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧
     m.df = false
-||||||| merged common ancestors
-    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧
-    LayoutOf.GotOwn σ S [(reg m .rdi, 40), (reg m .rdx, 32)] LayoutOf.reserveGot m
-=======
-    Mapped m.dmem (reg m .rdx) 32 ∧ Regions σ m S [(reg m .rdi, 40), (reg m .rdx, 32)] ∧ m.df = false
->>>>>>> cody/prover-fv/a-merkle-int
 
 /-- The coordinates `[Const(SEP_BYTECODE), Index, count, Public(3), .., Public(15)]` from `q`, 32
 bytes each: a tag word, then the separator `4`, the count's bytes `cnt`, a public column's slot. -/
@@ -164,37 +141,6 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
-<<<<<<< HEAD
-||||||| merged common ancestors
-/-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory, which is what
-it owned at the entry or was not data memory then. -/
-def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ d.dmem ∧ LiveApart σ ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
-
-/-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
-runtime's at the entry or not data memory then, and not the runtime's now. -/
-def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
-    (n : Nat) : Prop :=
-  Mapped d.dmem b n ∧ NoWrap b n ∧
-    ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
-      ¬σ.own (b + BitVec.ofNat 64 i)
-
-=======
-/-- The runtime at `σ` in `d`: its invariant, its live blocks apart from its memory and mapped, its
-GOT slots, its memory what it owned at the entry or was not data memory then. -/
-def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
-    (d : MachineData) : Prop :=
-  rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
-
-/-- A block the runtime handed out during the call: data memory, not wrapping, each byte the
-runtime's at the entry or not data memory then, and not the runtime's now. -/
-def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
-    (n : Nat) : Prop :=
-  Mapped d.dmem b n ∧ NoWrap b n ∧
-    ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
-      ¬σ.own (b + BitVec.ofNat 64 i)
-
->>>>>>> cody/prover-fv/a-merkle-int
 /-- After `malloc`: the runtime at some `σ1`, and RAX (ghost 19) null with the live blocks as they
 were, or the new live block of 96 bytes. -/
 def Ppost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -318,25 +264,11 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       rs.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   intro rs
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-<<<<<<< HEAD
   have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
   have hlo64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   obtain ⟨hrs, hpw⟩ := hpre.2.2.2.2.2.2.2.2.1
-||||||| merged common ancestors
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  obtain ⟨⟨hrs, hpw⟩, ⟨hgot, hgown⟩⟩ := And.intro hpre.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2
-=======
-  have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-  have hreg := hpre.2.2.2.2.2.2.2.2.1
-  obtain ⟨hgot, hgown⟩ := ProverAsm.Bus.X64.Coarsen.gotAt_of_regions hpre.1 hreg (syms := ["malloc"])
-    (by decide)
-  obtain ⟨hrs, hpw⟩ := hreg
->>>>>>> cody/prover-fv/a-merkle-int
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons] at hrs hpw
-<<<<<<< HEAD
   obtain ⟨⟨⟨hnwo, hapo⟩, hono, hgar⟩, ⟨⟨hnwc, hapc⟩, honc, hgac⟩⟩ := hrs
   obtain ⟨hgot, hgown⟩ := RtPre.gotAt hpre.1 (syms := ["malloc"]) (by decide)
     (areas := [(reg m0 .rdi, 40), (reg m0 .rdx, 32)]) (by
@@ -344,13 +276,6 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       exact ⟨⟨hnwo, by decide, hgar⟩, ⟨hnwc, by decide, hgac⟩⟩)
   have hgm : ∀ j < 8, ¬σ0.own (off (gotAddr "malloc") j) := hgown "malloc" (by simp)
   obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp)
-||||||| merged common ancestors
-  obtain ⟨⟨⟨hnwo, hapo⟩, hono⟩, ⟨⟨hnwc, hapc⟩, honc⟩⟩ := hrs
-  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp [LayoutOf.reserveGot])
-=======
-  obtain ⟨⟨⟨hnwo, hapo⟩, hono, -⟩, ⟨⟨hnwc, hapc⟩, honc, -⟩⟩ := hrs
-  obtain ⟨hbg, hnwg, hapg, hareas⟩ := hgot.1 "malloc" (by simp)
->>>>>>> cody/prover-fv/a-merkle-int
   have hgo := hareas (reg m0 .rdi, 40) (by simp)
   have hgc := hareas (reg m0 .rdx, 32) (by simp)
   unfold Apart at hapo hapc hapg hgo hgc hpw
@@ -365,15 +290,7 @@ theorem entry_facts {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
       ⟨hnwc, fun i hi => arg_ent hpre hS hnwc (by unfold Apart; rw [hlo]; exact hapc)
         hpre.2.2.2.2.2.2.2.1 honc hi⟩,
       ⟨hnwg, fun i hi => arg_ent hpre hS hnwg (by unfold Apart; rw [hlo]; exact hapg)
-<<<<<<< HEAD
         (fun j hj => GotAt.mapped hgot (by simp) j hj) hgm hi⟩⟩
-||||||| merged common ancestors
-        (fun j hj => GotAt.mapped hgot (by simp [LayoutOf.reserveGot]) j hj)
-        (hgown "malloc" (by simp [LayoutOf.reserveGot])) hi⟩⟩
-=======
-        (fun j hj => GotAt.mapped hgot (by simp) j hj)
-        (hgown "malloc" (by simp)) hi⟩⟩
->>>>>>> cody/prover-fv/a-merkle-int
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
     · rw [toNat_add_ofNat _ _ (by omega), hlo64]; omega
   · simp only [rs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
@@ -455,7 +372,6 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       rcases entry_regions hb with ⟨-, -, h⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> simp_all
     obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
     exact hent i hi
-<<<<<<< HEAD
   have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   have hscr : ∀ a, scratchRet st1.data Sr a → scratchRet m0 S a := fun a ha => by
     unfold scratchRet at ha ⊢
@@ -493,72 +409,10 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
       fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hscr _ h)⟩
   have hdf1 : st1.data.df = false := hm.df.trans hpre.2.2.2.2.2.2.2.2.2
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hdf1⟩ rfl (σ := []) (res := [(.rax, 19)])
-||||||| merged common ancestors
-  have hPc : RtPre rt Sr σ0 st1.data := by
-    refine ⟨⟨by rw [hrsp, rsp_sub (by omega)]; omega, by rw [hrsp, rsp_sub (by omega)]; omega,
-      fun i hi => ?_⟩, rt.inv_frame σ0 _ _ hpre.1.2.1 fun a ha => ?_, hpre.1.2.2.1, fun a ha ho => ?_⟩
-    · have := hk1 _ (hpre.1.1.2.2 (S - 64 - Sr + i) (by omega))
-      have he : rspOf m0 - 64#64 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-          rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - Sr + i) := by
-        bv_omega
-      rw [hrsp, he]
-      exact this
-    · exact hso1 a fun h => (hlim a h).2.1 ha
-    · have hb := scratch_below (Sr := Sr) hpre hS hrsp ha
-      refine hpre.1.2.2.2 a ?_ ho
-      unfold scratch
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega)] at hb ⊢
-      omega
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) hPc rfl (σ := []) (res := [(.rax, 19)])
-=======
-  have hlimS : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 64)] a → scratchRet m0 S a := by
-    intro a ⟨q, hq, b, sz, hb, h1, h2⟩
-    simp only [List.mem_singleton] at hq
-    subst hq
-    simp only at h1 h2
-    rcases entry_regions hb with ⟨-, rfl, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩
-    · rw [g0_17, rsp_sub (by omega)] at h1 h2
-      unfold scratchRet
-      rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-      omega
-    all_goals simp at h
-  have hretS : ∀ a, scratchRet st1.data Sr a → scratchRet m0 S a := by
-    intro a ha
-    unfold scratchRet at ha ⊢
-    rw [hrsp] at ha
-    have h2 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
-    have h3 : (rspOf m0 - BitVec.ofNat 64 64 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 64 - Sr := by
-      rw [rsp_sub (by omega), h2]
-    rw [inRange_iff (by omega), h3] at ha
-    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
-    omega
-  have hPc : RtPre rt Sr σ0 st1.data := by
-    refine ⟨⟨by rw [hrsp, rsp_sub (by omega)]; omega, by rw [hrsp, rsp_sub (by omega)]; omega,
-      fun i hi => ?_⟩, rt.inv_frame σ0 _ _ hpre.1.2.1 fun a ha => ?_,
-      ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.2.1 hk1, fun a ha ho => ?_,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hpre.1.2.2.2.2.1 hso1
-        fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hlimS _ h),
-      fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (hretS _ h)⟩
-    · have := hk1 _ (hpre.1.1.2.2 (S - 64 - Sr + i) (by omega))
-      have he : rspOf m0 - 64#64 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-          rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - Sr + i) := by
-        bv_omega
-      rw [hrsp, he]
-      exact this
-    · exact hso1 a fun h => (hlim a h).2.1 ha
-    · exact hpre.1.2.2.2.1 a (hretS a ha) ho
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hm.df]; exact hpre.2.2.2.2.2.2.2.2.2⟩ rfl (σ := []) (res := [(.rax, 19)])
->>>>>>> cody/prover-fv/a-merkle-int
     (resM := []) (p := 3) (lim := [(0, 0, 64)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
-<<<<<<< HEAD
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
-||||||| merged common ancestors
-  intro st2 ⟨σ1, hal⟩
-=======
-  intro st2 ⟨⟨σ1, hal⟩, _⟩
->>>>>>> cody/prover-fv/a-merkle-int
   have hpost := hal.1
   refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
       (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
@@ -573,16 +427,8 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     · exact he.2.2 (scratch_out hpre hS hrsp h)
     · exact h
   · have h19 : gC [] [(.rax, 19)] [] (entry.envAt k (g0 m0) m0) st2.data 19 = reg st2.data .rax := rfl
-<<<<<<< HEAD
     refine ⟨hdf2, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h | h | h
-||||||| merged common ancestors
-    refine ⟨σ1, ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_⟩
-    · rcases hpost.2.2.2.2 a h with h | h | h
-=======
-    refine ⟨σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_⟩
-    · rcases hpost.2.2.2.2.1 a h with h | h | h
->>>>>>> cody/prover-fv/a-merkle-int
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
       · exact h.elim
@@ -634,36 +480,6 @@ theorem apart_of_ent {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
-<<<<<<< HEAD
-||||||| merged common ancestors
-omit [Host] in
-/-- `NewBlk` in a state with the same memory. -/
-theorem NewBlk.of_eq {σ : RtState} {d d' : MachineData} {b : BitVec 64} {n : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : NewBlk σ0 m0 σ d' b n :=
-  ⟨fun i hi => by rw [he]; exact h.1 i hi, h.2.1, h.2.2⟩
-
-omit [Host] in
-/-- `RtAt` in a state with the same memory. -/
-theorem RtAt.of_eq {σ : RtState} {d d' : MachineData} (h : RtAt rt σ0 m0 σ d)
-    (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : RtAt rt σ0 m0 σ d' :=
-  ⟨rt.inv_frame σ _ _ h.1 fun a _ => he a, h.2.1, h.2.2⟩
-
-=======
-omit [Host] in
-/-- `NewBlk` in a state with the same memory. -/
-theorem NewBlk.of_eq {σ : RtState} {d d' : MachineData} {b : BitVec 64} {n : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : NewBlk σ0 m0 σ d' b n :=
-  ⟨fun i hi => by rw [he]; exact h.1 i hi, h.2.1, h.2.2⟩
-
-/-- `RtAt` in a state with the same memory. -/
-theorem RtAt.of_eq {σ : RtState} {d d' : MachineData} (h : RtAt rt σ0 m0 σ d)
-    (he : ∀ a, d'.dmem.get? a = d.dmem.get? a) : RtAt rt σ0 m0 σ d' :=
-  ⟨rt.inv_frame σ _ _ h.1 fun a _ => he a,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 fun a ha => by rw [he]; exact ha,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := fun _ => False) h.2.2.1
-      (fun a _ => he a) fun _ _ _ _ h => h, h.2.2.2⟩
-
->>>>>>> cody/prover-fv/a-merkle-int
 /-- **After `malloc`**: a null result ends at `handle_alloc_error`, a stop entry; a block is the cut
 `blk`, the block its born region 3. -/
 theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
@@ -715,105 +531,10 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
     · rw [hg]
       exact ⟨hm.df.trans hdf, σ1, hrt.of_eq hsame, hl, hnb'⟩
 
-<<<<<<< HEAD
-||||||| merged common ancestors
-omit [Host] in
-/-- The word whose bytes are `x`'s is `x`. -/
-theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
-  unfold word
-  rw [loadInt_of_get? d a 8 (byteOf x) h]
-  have := ofBytes_byteOf x 0 8
-  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
-  simp only [Option.getD_some, this]
-  apply BitVec.eq_of_toNat_eq
-  simp [Nat.mod_eq_of_lt x.isLt]
-
-omit [Host] in
-theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
-
-omit [Host] in
-/-- A `usize` from its bytes. -/
-theorem usizeAt_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : UsizeAt d a x.toNat := by
-  refine ⟨x.isLt, fun i hi => ?_⟩
-  simp only [toUInt64_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq,
-    NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi ⊢
-  rw [List.getElem_map, List.getElem_range]
-  exact h i hi
-
-omit [Host] in
-/-- A `usize`'s bytes. -/
-theorem bytes_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
-    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 n) i) := by
-  intro i hi
-  have h2 := h.2
-  simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, BytesAt, List.length_map,
-    List.length_range, List.getElem_map, List.getElem_range] at h2
-  exact h2 i hi
-
-/-- A word of a region the leaf's writes give. -/
-theorem word_at {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
-    {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n)
-    (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
-    ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) = some (byteOf (v.eval env) t) := by
-  intro t ht
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
-  unfold memByte
-  rw [hw t ht]
-
-omit [Host] in
-=======
-omit [Host] in
-/-- The word whose bytes are `x`'s is `x`. -/
-theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : word d a = x := by
-  unfold word
-  rw [loadInt_of_get? d a 8 (byteOf x) h]
-  have := ofBytes_byteOf x 0 8
-  simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
-  simp only [Option.getD_some, this]
-  apply BitVec.eq_of_toNat_eq
-  simp [Nat.mod_eq_of_lt x.isLt]
-
-omit [Host] in
-theorem toUInt64_eq (n : Nat) : n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) := rfl
-
-omit [Host] in
-/-- A `usize` from its bytes. -/
-theorem usizeAt_of_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : UsizeAt d a x.toNat := by
-  refine ⟨x.isLt, fun i hi => ?_⟩
-  simp only [toUInt64_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq,
-    NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] at hi ⊢
-  rw [List.getElem_map, List.getElem_range]
-  exact h i hi
-
-omit [Host] in
-/-- A `usize`'s bytes. -/
-theorem bytes_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) :
-    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 n) i) := by
-  intro i hi
-  have h2 := h.2
-  simp only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, BytesAt, List.length_map,
-    List.length_range, List.getElem_map, List.getElem_range] at h2
-  exact h2 i hi
-
-/-- A word of a region the leaf's writes give. -/
-theorem word_at {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
-    {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n)
-    (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
-    ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) = some (byteOf (v.eval env) t) := by
-  intro t ht
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb (off + t) (by omega)]
-  unfold memByte
-  rw [hw t ht]
-
->>>>>>> cody/prover-fv/a-merkle-int
 /-- The runtime owns none of the function's bytes. -/
 theorem RtAt.not_own {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (he : Ent σ0 S m0 a) : ¬σ.own a := fun ho => by
-  rcases h.2.2.2 a ho with h | h
+  rcases h.2.2 a ho with h | h
   · exact he.2.1 h
   · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
 

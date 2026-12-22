@@ -132,7 +132,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         .inr)
       ⟨(df_leaf hm).trans hdf, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-      (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim
+      fun a ha => (not_inLim_nil ha).elim
     have hout : outOf ones (j + 1) = outOf ones j := by
       show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = ProverAsm.Model.Gkr.coarsen (ones.take j) 1
       rw [hstep]; simp [hlt]
@@ -150,7 +150,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-      (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim
+      fun a ha => (not_inLim_nil ha).elim
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
     have hlt26 : (g 26).toNat < (g 27).toNat := by
       have : (g 26).toNat ≠ (g 27).toNat := fun h => hne (BitVec.eq_of_toNat_eq h)
@@ -192,7 +192,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 96)]) (by decide +kernel)
-    have hv1 := hv.frame hpre hso1 hk1 (got_not_fr hpre hS hA rfl rfl (by decide)) fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
+    have hv1 := hv.frame hpre hso1 hk1 fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv1
     have hb0 : (l2.envAt k g st.data).regions[0]? = some (g 17, 104) := rfl
     have hg17 : (g 17).toNat = (rspOf m0).toNat - 96 := by rw [h17, h96]
@@ -228,7 +228,6 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         rw [inRange_iff (by omega), h3] at hs
         omega
       · exact ⟨hx.1, hx.2.1, fun hs => hx.2.2 (callee_stack hpre hSr hrsp (hscr hs)).1⟩
-<<<<<<< HEAD
     -- the `Vec`'s block, of positive capacity, is apart from the stack's bytes
     have hcap0 : g 27 ≠ 0 := fun h => by
       have := h8.2
@@ -300,37 +299,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
             unfold Apart at aSt ⊢; dsimp only at aSt ⊢; omega
       · rintro x ⟨r, hr, hin⟩
         rw [List.mem_singleton] at hr
-||||||| merged common ancestors
-    have hmine1 : ∀ {x : BitVec 64}, Mine σ0 S m0 x → st1.data.dmem.get? x = m0.dmem.get? x := by
-      intro x hx
-      rw [hso1 x fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by
-        simp only [List.mem_singleton] at hq
-        subst hq
-        rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
-        obtain ⟨rfl, rfl⟩ := hb
-        dsimp only at h1 h2
-        rw [hg17] at h1 h2
-        exact hx.2.2 (frame_stack hpre hS (by omega) (by omega))]
-      exact mine_kept hpre hS hA (by decide +kernel) hx
-    obtain ⟨-, -, -, -, -, -, hgot, -⟩ := pre_parts hpre
-    have hPre : LayoutOf.ReservePre rt Sr σ (g 27).toNat (g 25) st1.data := by
-      refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt, by rw [hrdi]; exact w27,
-        by rw [hrdi, off, addr_add]; exact w25, ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩,
-        by rw [hrsi, heq], by rw [hrcx]; rfl, by rw [hr8]; decide, by rw [hr8]; decide,
-        fun _ => ?_,
-        ⟨⟨fun l hl' => ?_, hgot.2⟩, fun l hl' i hi => mine_not_own hrt (got_mine hpre hl' hi)⟩,
-        (df_leaf hm).trans hdf⟩
-      · simp only [List.mem_singleton] at hr
-=======
-    have hPre : LayoutOf.ReservePre rt Sr σ (g 27).toNat (g 25) st1.data := by
-      refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt, by rw [hrdi]; exact w27,
-        by rw [hrdi, off, addr_add]; exact w25, ⟨fun r hr => ?_, List.pairwise_singleton _ _⟩,
-        by rw [hrsi, heq], by rw [hrcx]; rfl, by rw [hr8]; decide, by rw [hr8]; decide,
-        fun _ => ?_, (df_leaf hm).trans hdf⟩
-      · simp only [List.mem_singleton] at hr
->>>>>>> cody/prover-fv/a-merkle-int
         subst hr
-<<<<<<< HEAD
         simp only at hin
         rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
         exact frame_not_own hpre hS hrt (by omega) (by omega)
@@ -344,43 +313,6 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       rw [hrdi, hblk16]
       simp [ProverAsm.Statement.TranscriptTier.InRegions]
     refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 27, g 25⟩) hPre rfl
-||||||| merged common ancestors
-        refine ⟨⟨by unfold NoWrap; rw [hrdi, hrdin]; omega, by
-          unfold Apart; rw [hrdi, hrdin, hrsp, rsp_sub (by rw [h96]; omega), h96]; omega⟩,
-          fun i hi => ?_⟩
-        have hx : (off (reg st1.data .rdi) i).toNat = (rspOf m0).toNat - 80 + i := by
-          rw [off, hrdi, toNat_add_ofNat _ _ (by rw [hrdin]; omega), hrdin]
-        exact frame_not_own hpre hS hrt (by rw [hx]; omega) (by rw [hx]; omega)
-      · show (g 25, (g 27).toNat * (reg st1.data .r8).toNat) ∈ σ.live
-        rw [hr8, hl, show (BitVec.ofNat 64 16).toNat = 16 from rfl, Nat.mul_comm]
-        exact List.mem_cons_self
-      · obtain ⟨hby, hnw, hap, -⟩ := hgot.1 l hl'
-        unfold Apart at hap
-        rw [rsp_sub hS0] at hap
-        refine ⟨fun i hi => ?_, hnw, ?_, fun a ha => ?_⟩
-        · have hi8 : i < 8 := by simpa only [Int.toBytes_length] using hi
-          rw [hmine1 (got_mine hpre hl' hi8)]
-          exact hby i hi
-        · unfold Apart; rw [hrsp, rsp_sub (by rw [h96]; omega), h96]; omega
-        · simp only [List.mem_singleton] at ha
-          subst ha
-          unfold Apart; dsimp only; rw [hrdi, hrdin]; omega
-    refine Eventually.mono (At2.callS hA hm hpc (hres σ (g 27).toNat (g 25)) hPre rfl
-=======
-        refine ⟨⟨by unfold NoWrap; rw [hrdi, hrdin]; omega, by
-          unfold Apart; rw [hrdi, hrdin, hrsp, rsp_sub (by rw [h96]; omega), h96]; omega⟩,
-          fun i hi => ?_, ?_⟩
-        · have hx : (off (reg st1.data .rdi) i).toNat = (rspOf m0).toNat - 80 + i := by
-            rw [off, hrdi, toNat_add_ofNat _ _ (by rw [hrdin]; omega), hrdin]
-          exact frame_not_own hpre hS hrt (by rw [hx]; omega) (by rw [hx]; omega)
-        · intro l hl' i hi hin
-          rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
-          exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS (by omega) (by omega))
-      · show (g 25, (g 27).toNat * (reg st1.data .r8).toNat) ∈ σ.live
-        rw [hr8, hl, show (BitVec.ofNat 64 16).toNat = 16 from rfl, Nat.mul_comm]
-        exact List.mem_cons_self
-    refine Eventually.mono (At2.callS hA hm hpc (hres σ (g 27).toNat (g 25)) hPre rfl
->>>>>>> cody/prover-fv/a-merkle-int
       (σ := σR) (res := []) (resM := [(0, 16, 30), (0, 24, 31)]) (p := 2) (lim := [(0, 0, 96)])
       (clim := [(0, 16, 32)]) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 25) (16 * (g 27).toNat) a ∨
@@ -450,7 +382,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · exact .inr (.inl (.inr (.inr (.inr h))))
     · -- the callee's footprint is outer memory or was not data memory
       rcases h with h | h | h | h
-      · exact (hrt.2.2.2 a h).elim (fun h => .inl (.inl h)) .inr
+      · exact (hrt.2.2 a h).elim (fun h => .inl (.inl h)) .inr
       · exact .inl (callee_out hpre hSr hrsp h)
       · obtain ⟨i, hi, rfl⟩ := hblk h
         exact (hnb.2.2 i hi).1.elim (fun h => .inl (.inl h)) .inr
@@ -464,7 +396,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
           omega
         · exact .inr (hmine i hi))
       rcases h with h | h | h | h
-      · exact (hrt.2.2.2 _ h).elim ho fun hu => by
+      · exact (hrt.2.2 _ h).elim ho fun hu => by
           unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm'; cases hm'
       · exact hs h
       · obtain ⟨i', hi', he⟩ := hblk h
@@ -489,20 +421,10 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have hold : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x → σ0.own x ∨ Unm m0 x :=
         fun {x} hx => by obtain ⟨i, hi, rfl⟩ := hblk hx; exact (hnb.2.2 i hi).1
       refine ⟨hdf2, j, hj, ⟨hpos.1, hg20⟩,
-<<<<<<< HEAD
         ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
           ?_, ?_, ?_⟩, ?_, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | h'
         · exact hrt.2.2 a h'
-||||||| merged common ancestors
-        ⟨σ', ⟨hpost.2.1, hpost.2.2.1, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-      · rcases hpost.2.2.2.2 a h with h' | h' | h' | h'
-        · exact hrt.2.2 a h'
-=======
-        ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
-      · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | h'
-        · exact hrt.2.2.2 a h'
->>>>>>> cody/prover-fv/a-merkle-int
         · exact .inr (unm_of_kept hk0 h')
         · exact absurd h (hno a ⟨_, List.mem_singleton_self _, h'⟩)
         · exact hold h'
@@ -510,7 +432,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       · rw [hw30, hw31, h30n]
         refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
         rcases (hH.2.2 i hi).1 with h | h | h
-        · exact hrt.2.2.2 _ h
+        · exact hrt.2.2 _ h
         · exact .inr (unm_of_kept hk0 h)
         · exact hold (hreg1 h)
       · rw [hw31]

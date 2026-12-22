@@ -48,27 +48,14 @@ theorem Wr.not_got (hpre : CoarsenPre rt S σ0 ones m0) {l : Label} (hl : l ∈ 
 theorem VecInv.frame (hpre : CoarsenPre rt S σ0 ones m0) {j cp pp : Nat} {g : Nat → BitVec 64}
     {d d' : MachineData} (hv : VecInv rt σ0 m0 ones j cp pp g d) {R : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-<<<<<<< HEAD
     (hR : ∀ a, R a → Wr S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
-||||||| merged common ancestors
-    (hR : ∀ a, R a → Wr σ0 S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
-=======
-    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
-    (hR : ∀ a, R a → Wr σ0 S m0 a) : VecInv rt σ0 m0 ones j cp pp g d' := by
->>>>>>> cody/prover-fv/a-merkle-int
   obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv
   have hno : ∀ a, R a → ¬σ.own a := fun a ha ho => by
     obtain ⟨hm, hn⟩ := (hR a ha).ok hpre
-    rcases hrt.2.2.2 a ho with h | h
+    rcases hrt.2.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-<<<<<<< HEAD
   refine ⟨σ, hrt.frame hso hk hno fun l hl i hi h => Wr.not_got hpre hl hi (hR _ h), hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
-||||||| merged common ancestors
-  refine ⟨σ, hrt.frame hso hno, hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
-=======
-  refine ⟨σ, hrt.frame hso hk hno hgot, hl, hnb.kept hk, RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_,
->>>>>>> cody/prover-fv/a-merkle-int
     hlen, hle, hcap, h0, h8⟩
   obtain ⟨hm, hn⟩ := (hR _ ha).ok hpre
   rcases (hnb.2.2 i (by rw [hlen] at hi; omega)).1 with h | h
@@ -115,7 +102,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     subst hjn
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := [(1, 0, 24)]) (by decide +kernel))
-      (hk' hm) (got_not_fr hpre hS hA rfl rfl (by decide)) fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
+      (hk' hm) fun a ha => wr_of_fr hpre hS hA rfl rfl (by decide) ha
     obtain ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩ := hv'
     have hb1 : (h2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
       have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
@@ -148,7 +135,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
         .inr)
       ⟨(df_leaf hm).trans hdf, j, hjn, hpos,
         hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
-          (fun _ _ _ _ h => (not_inLim_nil h).elim) fun a ha => (not_inLim_nil ha).elim⟩))
+          fun a ha => (not_inLim_nil ha).elim⟩))
     intro r hr b n hb
     have hr2 : r = 2 := by
       have := regions_lt (B := l2.toCut) hb

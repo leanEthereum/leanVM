@@ -140,28 +140,9 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
     Words6At d (off a 112) L.taus ∧ Words6At d (off a 160) L.rows
 
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
-<<<<<<< HEAD
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are those of a run in the verifier's
 window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`, `2^30` rows a table): the code computes `1 << log` and the stack's
 offsets in 64 bits, which the model's natural numbers match only when nothing wraps. -/
-||||||| merged common ancestors
-<<<<<<<<< Temporary merge branch 1
-`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX; the loader's GOT slots of `layoutOfGot`, none of
-them the runtime's. The sizes are those of a run in the verifier's window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`,
-`2^30` rows a table): the code computes `1 << log` and the stack's offsets in 64 bits, which the model's natural
-numbers match only when nothing wraps. -/
-def LayoutOfPre (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
-||||||||| merged common ancestors
-`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. -/
-def LayoutOfPre (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
-=========
-`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. -/
-=======
-`log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX; the loader's GOT slots of `layoutOfGot`, none of
-them the runtime's. The sizes are those of a run in the verifier's window (`MAX_LOG_BYTECODE`, `MAX_LOG_MEMORY`,
-`2^30` rows a table): the code computes `1 << log` and the stack's offsets in 64 bits, which the model's natural
-numbers match only when nothing wraps. -/
->>>>>>> cody/prover-fv/a-merkle-int
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧

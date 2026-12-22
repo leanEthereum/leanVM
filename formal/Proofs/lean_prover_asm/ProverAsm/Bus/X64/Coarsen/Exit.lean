@@ -120,13 +120,7 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
-<<<<<<< HEAD
   refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, hkl,
-||||||| merged common ancestors
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_⟩, hkl,
-=======
-  refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.2.1⟩, hkl,
->>>>>>> cody/prover-fv/a-merkle-int
     ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre hS h))
@@ -136,7 +130,7 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     · rcases out_scratch hpre h with h | h
       · exact .inl h
       · exact .inr (.inl h)
-  · rcases hrt.2.2.2 a h with h | h
+  · rcases hrt.2.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)
 
@@ -151,7 +145,7 @@ theorem jOf_eq (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {j :
   omega
 
 /-- Where a run of `coarsen` ends: the return with `CoarsenPost`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0 : MachineData)
+def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CoarsenPost rt S σ0 ones m0 st.data) ∨
     AtStop st
@@ -159,7 +153,7 @@ def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (
 /-- The runtime owns no byte the function only reads. -/
 theorem mine_not_own {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {a : BitVec 64}
     (h : Mine σ0 S m0 a) : ¬σ.own a := fun ho =>
-  (hrt.2.2.2 a ho).elim h.2.1 h.not_unm
+  (hrt.2.2 a ho).elim h.2.1 h.not_unm
 
 /-- The runtime owns no frame byte. -/
 theorem frame_not_own (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : MachineData}
@@ -167,7 +161,7 @@ theorem frame_not_own (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : 
     (h1 : (rspOf m0).toNat - 96 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : ¬σ.own a :=
   fun ho => by
     obtain ⟨hm, hn, -⟩ := frame_ok hpre hS h1 h2
-    rcases hrt.2.2.2 a ho with h | h
+    rcases hrt.2.2 a ho with h | h
     · exact hn h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
@@ -215,19 +209,6 @@ theorem res_mine' (hpre : CoarsenPre rt S σ0 ones m0) {a : BitVec 64}
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := a) (n := 24) h.1 h.2
   exact res_mine hpre hi
 
-/-- No byte of the runtime's GOT slots is in the frame or the result, the ranges a leaf writes. -/
-theorem got_not_fr (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
-    (hrs1 : c.rs[1]? = some (5, 24)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true) :
-    ∀ l ∈ runtimeSyms, ∀ i < 8, ¬InLim (c.envAt k g st.data) lim (gotAddr l + BitVec.ofNat 64 i) := by
-  intro l hl' i hi ha
-  obtain ⟨-, hrt, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-  · refine hrt.2.2.2.2.2 l hl' i hi ?_
-    have h' := frame_scratch hpre hS h
-    unfold scratch at h'; unfold scratchRet InRange at *; omega
-  · exact (hall (reg m0 .rdi, 24) (by simp)).2.2 l hl' i hi h
-
 /-- **The runtime across a leaf** that writes the frame or the result only. -/
 theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 104))
@@ -235,7 +216,6 @@ theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrRes lim = true)
     (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-<<<<<<< HEAD
   refine hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
     fun l hsym i hi ha => ?_
   · rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
@@ -247,20 +227,6 @@ theorem rtAt_leaf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     · rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
       exact hg.2.2 (frame_stack hpre hS (by omega) (by omega))
     · exact hgr h
-||||||| merged common ancestors
-  refine hrt.frame (hm.sameOutside_within hA.wf hw) fun a ha => ?_
-  rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-  · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
-    exact frame_not_own hpre hS hrt (by omega) (by omega)
-  · exact mine_not_own hrt (res_mine' hpre h)
-=======
-  refine hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
-    (got_not_fr hpre hS hA hrs0 hrs1 hl)
-  rcases inLim_fr hpre hS hA hrs0 hrs1 hl ha with h | h
-  · rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)] at h
-    exact frame_not_own hpre hS hrt (by omega) (by omega)
-  · exact mine_not_own hrt (res_mine' hpre h)
->>>>>>> cody/prover-fv/a-merkle-int
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf (hm : Match (c.envAt k g st.data) Sy st'.data) : st'.data.df = st.data.df :=
