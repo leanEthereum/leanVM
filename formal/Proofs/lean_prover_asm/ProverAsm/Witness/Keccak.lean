@@ -33,8 +33,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 /-- The tables' and the callees' addresses, and the GOT slots of `memcpy` (`0x1500`) and `memset`
 (`0x1508`). -/
-instance (priority := high) labels : Labels where
-  label l :=
+instance (priority := high) labels : Kraken.Labels where
+  label? l := some <|
     if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
     else if l = ".LCPI202_1" then 0x1140 else if l = ".LCPI202_2" then 0x1180
     else if l = ".LCPI202_3" then 0x11c0 else if l = ".LCPI203_0" then 0x1200
@@ -42,8 +42,8 @@ instance (priority := high) labels : Labels where
     else if l = ".LCPI203_3" then 0x1288 else if l = ".LCPI203_4" then 0x1290
     else if l = (linearTables.getD 0 default).1 then 0x1300
     else if l = (linearTables.getD 1 default).1 then 0x1400
+    else if l = gotLabel "memset" then 0x1508 else if l = gotLabel "memcpy" then 0x1500
     else if l = "memset" then 0x9100 else 0x9000
-  gotSlot l := if l = "memset" then 0x1508 else 0x1500
 
 theorem len_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by simp [wordBytes]
 theorem len_words (ws : List UInt64) : (wordsBytes ws).length = 8 * ws.length := by
@@ -58,7 +58,7 @@ theorem len_rot56 : rot56Shuffle.length = 32 := by simp [rot56Shuffle]
 theorem len_pi : piBytes.length = 200 := by rw [piBytes, len_words]; simp
 theorem len_rho : rhoBytes.length = 100 := by
   simp [rhoBytes, keccakRho, List.flatMap_cons, len_wordBytes]
-theorem len_got (l : Label) : (Int.toBytes 8 (label l).toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+theorem len_got (l : Label) : (Int.toBytes 8 (Kraken.label! l).toBitVec.toInt).length = 8 := Int.toBytes_length _ _
 
 /-! ## The memory -/
 
@@ -80,8 +80,8 @@ def t9 : DataMem := storeBytes t8 0x1288#64 (wordsBytes [keccakRC.getD 22 0])
 def t10 : DataMem := storeBytes t9 0x1290#64 (wordsBytes [keccakRC.getD 23 0])
 def t11 : DataMem := storeBytes t10 0x1300#64 piBytes
 def t12 : DataMem := storeBytes t11 0x1400#64 rhoBytes
-def t13 : DataMem := storeBytes t12 0x1500#64 (Int.toBytes 8 (label "memcpy").toBitVec.toInt)
-def t14 : DataMem := storeBytes t13 0x1508#64 (Int.toBytes 8 (label "memset").toBitVec.toInt)
+def t13 : DataMem := storeBytes t12 0x1500#64 (Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt)
+def t14 : DataMem := storeBytes t13 0x1508#64 (Int.toBytes 8 (Kraken.label! "memset").toBitVec.toInt)
 def w1 : DataMem := store t14 0x2008#64 8 8
 
 /-- The entry memory: zeros below 3 MiB and on the stack, the tables, the GOT slots, and a `Direct`
@@ -160,37 +160,37 @@ theorem holds_c33 : HoldsAt mem 0x1288#64 (wordsBytes [keccakRC.getD 22 0]) := b
 theorem holds_c34 : HoldsAt mem 0x1290#64 (wordsBytes [keccakRC.getD 23 0]) := by table 4
 theorem holds_pi : HoldsAt mem 0x1300#64 piBytes := by table 3
 theorem holds_rho : HoldsAt mem 0x1400#64 rhoBytes := by table 2
-theorem holds_gotcpy : HoldsAt mem 0x1500#64 (Int.toBytes 8 (label "memcpy").toBitVec.toInt) := by table 1
-theorem holds_gotset : HoldsAt mem 0x1508#64 (Int.toBytes 8 (label "memset").toBitVec.toInt) := by table 0
+theorem holds_gotcpy : HoldsAt mem 0x1500#64 (Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt) := by table 1
+theorem holds_gotset : HoldsAt mem 0x1508#64 (Int.toBytes 8 (Kraken.label! "memset").toBitVec.toInt) := by table 0
 
 /-- One of the tables. -/
 macro "holds" : tactic => `(tactic| first | exact holds_rc | exact holds_c20 | exact holds_c21 | exact holds_c22 | exact holds_c23 | exact holds_c30 | exact holds_c31 | exact holds_c32 | exact holds_c33 | exact holds_c34 | exact holds_pi | exact holds_rho | exact holds_gotcpy | exact holds_gotset)
 
 set_option linter.unusedSimpArgs false
 
-theorem lab_rc : (label rcLabel).toBitVec = 0x1000#64 := by
+theorem lab_rc : (Kraken.label! rcLabel).toBitVec = 0x1000#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c20 : (label ".LCPI202_0").toBitVec = 0x1100#64 := by
+theorem lab_c20 : (Kraken.label! ".LCPI202_0").toBitVec = 0x1100#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c21 : (label ".LCPI202_1").toBitVec = 0x1140#64 := by
+theorem lab_c21 : (Kraken.label! ".LCPI202_1").toBitVec = 0x1140#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c22 : (label ".LCPI202_2").toBitVec = 0x1180#64 := by
+theorem lab_c22 : (Kraken.label! ".LCPI202_2").toBitVec = 0x1180#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c23 : (label ".LCPI202_3").toBitVec = 0x11c0#64 := by
+theorem lab_c23 : (Kraken.label! ".LCPI202_3").toBitVec = 0x11c0#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c30 : (label ".LCPI203_0").toBitVec = 0x1200#64 := by
+theorem lab_c30 : (Kraken.label! ".LCPI203_0").toBitVec = 0x1200#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c31 : (label ".LCPI203_1").toBitVec = 0x1240#64 := by
+theorem lab_c31 : (Kraken.label! ".LCPI203_1").toBitVec = 0x1240#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c32 : (label ".LCPI203_2").toBitVec = 0x1280#64 := by
+theorem lab_c32 : (Kraken.label! ".LCPI203_2").toBitVec = 0x1280#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c33 : (label ".LCPI203_3").toBitVec = 0x1288#64 := by
+theorem lab_c33 : (Kraken.label! ".LCPI203_3").toBitVec = 0x1288#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_c34 : (label ".LCPI203_4").toBitVec = 0x1290#64 := by
+theorem lab_c34 : (Kraken.label! ".LCPI203_4").toBitVec = 0x1290#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_pi : (label ".Lanon.1c3fde9392cb6b7d548c96c127253740.37").toBitVec = 0x1300#64 := by
+theorem lab_pi : (Kraken.label! ".Lanon.1c3fde9392cb6b7d548c96c127253740.37").toBitVec = 0x1300#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
-theorem lab_rho : (label ".Lanon.1c3fde9392cb6b7d548c96c127253740.38").toBitVec = 0x1400#64 := by
+theorem lab_rho : (Kraken.label! ".Lanon.1c3fde9392cb6b7d548c96c127253740.38").toBitVec = 0x1400#64 := by
   first | (simp [labels, rcLabel, linearTables]; done) | decide
 
 /-- The tables' addresses. -/
@@ -224,14 +224,14 @@ theorem bufAt_entry (rdi rsi rdx rcx r8 r9 : UInt64) {n : Nat} (hn : n ≤ 0x100
   unfold Apart stackOf; rw [rsp_entry]; left; bv_omega
 
 theorem tableAt_entry (rdi rsi rdx rcx r8 r9 : UInt64) {n : Nat} (hn : n ≤ 0x10000)
-    {t : Label × List UInt8} (h : HoldsAt mem (label t.1).toBitVec t.2)
-    (hlen : (label t.1).toBitVec.toNat + t.2.length ≤ 0x300000) :
+    {t : Label × List UInt8} (h : HoldsAt mem (Kraken.label! t.1).toBitVec t.2)
+    (hlen : (Kraken.label! t.1).toBitVec.toNat + t.2.length ≤ 0x300000) :
     TableAt (entry rdi rsi rdx rcx r8 r9) n t :=
   ⟨h, bufAt_entry rdi rsi rdx rcx r8 r9 hn hlen⟩
 
 /-- `hash_many_from_state_uninit`'s tables are in the memory. -/
-theorem hashManyTables_at : ∀ t ∈ hashManyTables, HoldsAt mem (label t.1).toBitVec t.2 ∧
-    (label t.1).toBitVec.toNat + t.2.length ≤ 0x2000 := by
+theorem hashManyTables_at : ∀ t ∈ hashManyTables, HoldsAt mem (Kraken.label! t.1).toBitVec t.2 ∧
+    (Kraken.label! t.1).toBitVec.toNat + t.2.length ≤ 0x2000 := by
   intro t ht
   simp only [hashManyTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -241,7 +241,7 @@ theorem hashManyTables_at : ∀ t ∈ hashManyTables, HoldsAt mem (label t.1).to
 
 /-- **`keccak_f`'s precondition holds**, on the state at `0x2010`. -/
 theorem keccakFPre : KeccakFPre (entry 0x2010 0 0 0 0 0) := by
-  have hrc : HoldsAt mem (label rcLabel).toBitVec rcBytes := by labs; holds
+  have hrc : HoldsAt mem (Kraken.label! rcLabel).toBitVec rcBytes := by labs; holds
   refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), fun t ht ↦ ?_⟩ <;>
     simp only [keccakFTables, List.mem_singleton] at ht <;> subst ht

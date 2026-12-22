@@ -32,11 +32,11 @@ open NativeRustcX64
 
 /-- `memcpy`'s contract with the scratch stack. -/
 def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (label "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S) (UpToScratch S MemcpyPost)
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S) (UpToScratch S MemcpyPost)
 
 /-- `memset`'s contract with the scratch stack. -/
 def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (label "memset") (fun m ↦ MemsetPre m ∧ StackOk m S) (UpToScratch S MemsetPost)
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S) (UpToScratch S MemsetPost)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
 memory that does not wrap around, and the destination apart from the return address. The two may
@@ -55,7 +55,7 @@ def MemmovePost (m m' : MachineData) : Prop :=
 
 /-- `memmove`'s contract with the scratch stack. -/
 def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (label "memmove") (MemmovePre S) (UpToScratch S MemmovePost)
+  Spec (Kraken.label! "memmove") (MemmovePre S) (UpToScratch S MemmovePost)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory
 that does not wrap around. -/
@@ -72,7 +72,7 @@ def BcmpPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `bcmp`'s contract. -/
 def BcmpSpec [Host] (S : Nat) : Prop :=
-  Spec (label "bcmp") (BcmpPre S) (BcmpPost S)
+  Spec (Kraken.label! "bcmp") (BcmpPre S) (BcmpPost S)
 
 /-- A wake on a futex, `syscall(SYS_futex, addr, op, n)` (RDI, RSI, RDX, RCX) with `op` a wake,
 `FUTEX_WAKE` (`1`) with or without `FUTEX_PRIVATE_FLAG` (`128`). -/
@@ -86,13 +86,13 @@ def NoEffectPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `syscall`'s contract on a futex wake. -/
 def FutexWakeSpec [Host] (S : Nat) : Prop :=
-  Spec (label "syscall") (FutexWakePre S) (NoEffectPost S)
+  Spec (Kraken.label! "syscall") (FutexWakePre S) (NoEffectPost S)
 
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
 points to a `tls_index` (a module id and an offset, 8 bytes each); RAX is `tb` plus the offset. The
 call may allocate the block on the thread's first access, in the runtime's memory. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  ∀ σ, Spec (label "__tls_get_addr")
+  ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16)
     (fun m m' ↦ ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ KeepsLive σ σ' ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8))
@@ -100,7 +100,7 @@ def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
 stated. -/
 def Log10Spec [Host] (S : Nat) : Prop :=
-  Spec (label "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
+  Spec (Kraken.label! "log10") (fun m ↦ StackOk m S) (NoEffectPost S)
 
 end
 

@@ -8,9 +8,10 @@ import ProverAsm.Fast
 
 `initial_basis` on a ring claim, column claims and an out-of-domain claim, against the
 specification's `basisNat`: `Σ_t A(l, t)·K_t(x)` is the batched weight at the stack position
-`l·2^laneVars + x`. `Terms::project` at several thread counts and `Terms::lift` against the sums
-over the kernels on a stack of `2^8` words in four lanes of one block, and `Terms::project` on one of
-`2^12` words in two lanes of two blocks of `2^10`, with runs of equal blocks.
+`l·2^laneVars + x`. `Terms::project` and `Terms::lift` against the sums over the kernels on a stack
+of `2^6` words in four lanes of one block, and `Terms::project` on one lane of `2^16` words, `64`
+blocks of `2^10` in two ranges of `32` (`per = max(64 / 8, SWEEP)` at one thread), with runs of
+equal blocks, one across the ranges. A lane of one block has one range at every thread count.
 -/
 
 fast_copy_modules_complete ProverAsm.Model.Whir.StackOpen
@@ -57,11 +58,20 @@ def Case.ringOffset (c : Case) : Nat :=
 
 def lam : E := scalar 4242
 
-def Case.basis (c : Case) (stack : Array K) : InitialBasis :=
+/-- `initial_basis` with the ring map's coordinate weights `weights`. -/
+def Case.basisWith (c : Case) (stack : Array K) (weights : Array E) : InitialBasis :=
   let lambdas := powers lam (1 + c.points.length)
-  let weights := buildCoordinateWeights (Case.f ++ Case.g)
   initialBasis stack c.μ c.laneVars c.points (lambdas.drop 1) c.ringOffset
     [⟨weights.map (lambdas.headD 0 * ·), c.ringPoint⟩]
+
+/-- `initial_basis` as the opening calls it. -/
+def Case.basis (c : Case) (stack : Array K) : InitialBasis :=
+  c.basisWith stack (buildCoordinateWeights (Case.f ++ Case.g))
+
+/-- The terms alone, which do not read the ring map's weights: `initial_basis` with arbitrary ones,
+not the `192` evaluations of `Φ` that `buildCoordinateWeights` takes. -/
+def Case.terms (c : Case) (stack : Array K) : Terms :=
+  (c.basisWith stack (Array.ofFn (n := degreeE) fun w ↦ scalar (w.val + 500))).terms
 
 /-- The offsets checked in a lane: every `stride`-th, and the last. -/
 def offsets (laneVars stride : Nat) : List Nat :=
@@ -83,51 +93,57 @@ def Case.weightOk (c : Case) (stack : Array K) (stride : Nat) : Bool :=
 
 /-- `project` at `threads` is `Σ_x lane(l, x)·K_t(x)`, on some terms. -/
 def Case.projectOk (c : Case) (stack : Array K) (threads : Nat) : Bool :=
-  let T := (c.basis stack).terms
+  let T := c.terms stack
   let P := T.project threads stack
   P.size == stack.size / 2 ^ c.laneVars * T.nTerms &&
-  (List.range (stack.size / 2 ^ c.laneVars)).all fun l ↦ (Case.someTerms T).all fun t ↦
-    P.getD (l * T.nTerms + t) 0 ==
-      sumRange (2 ^ c.laneVars) fun x ↦ ofK (stack.getD (l * 2 ^ c.laneVars + x) 0) * T.kernel t x
+  (List.range (stack.size / 2 ^ c.laneVars)).all fun l ↦
+    let word := fun x ↦ stack.getD (l * 2 ^ c.laneVars + x) 0
+    let nonzero := (List.range (2 ^ c.laneVars)).filter fun x ↦ word x != 0
+    (Case.someTerms T).all fun t ↦
+      P.getD (l * T.nTerms + t) 0 == nonzero.foldl (fun acc x ↦ acc + ofK (word x) * T.kernel t x) 0
 
 /-- `lift a` is `Σ_t a[t]·K_t(x)`, at every `stride`-th offset. -/
 def Case.liftOk (c : Case) (stack : Array K) (stride : Nat) : Bool :=
-  let T := (c.basis stack).terms
+  let T := c.terms stack
   let a := Array.ofFn (n := T.nTerms) fun t ↦ if t.val % 3 = 1 then 0 else scalar (t.val + 77)
   let b := T.lift a
   b.size == 2 ^ c.laneVars &&
   (offsets c.laneVars stride).all fun x ↦
     b.getD x 0 == sumRange T.nTerms fun t ↦ a.getD t 0 * T.kernel t x
 
-/-- `2^8` words, lanes of `2^6`: a column inside a lane, one spanning lanes, two sharing low
+/-- `2^6` words, lanes of `2^4`: a column inside a lane, one spanning lanes, two sharing low
 factors, and `q_keccak` spanning two lanes. -/
 def small : Case where
-  μ := 8
-  laneVars := 6
-  placements := [some ⟨3, 8⟩, some ⟨7, 128⟩, some ⟨3, 72⟩, some ⟨4, 16⟩, none, some ⟨7, 0⟩]
-  columns := [⟨0, pt 1 3, 0⟩, ⟨1, pt 2 7, 0⟩, ⟨2, pt 1 3, 0⟩, ⟨3, pt 3 4, 0⟩]
-  ringPoint := pt 5 7
+  μ := 6
+  laneVars := 4
+  placements := [some ⟨2, 4⟩, some ⟨5, 32⟩, some ⟨2, 20⟩, some ⟨3, 8⟩, none, some ⟨5, 0⟩]
+  columns := [⟨0, pt 1 2, 0⟩, ⟨1, pt 2 5, 0⟩, ⟨2, pt 1 2, 0⟩, ⟨3, pt 3 3, 0⟩]
+  ringPoint := pt 5 5
 
 /-- The committed lanes, `lanes` of them, of `2^laneVars` words. -/
 def stackOf (laneVars lanes : Nat) : Array K :=
   Array.ofFn (n := lanes * 2 ^ laneVars) fun i ↦ K.ofBits (i.val * 0x5851f42d4c957f2d + 11)
 
-/-- `2^12` words, lanes of `2^11` (two blocks of `2^10`): `q_keccak` inside the second block of
-lane `0`, a column over the first block, one over the whole of lane `1`. -/
-def big : Case where
-  μ := 12
-  laneVars := 11
-  placements := [some ⟨10, 0⟩, some ⟨11, 2048⟩, some ⟨5, 32⟩, none, none, some ⟨10, 1024⟩]
-  columns := [⟨0, pt 1 10, 0⟩, ⟨1, pt 2 11, 0⟩, ⟨2, pt 3 5, 0⟩]
-  ringPoint := pt 5 10
+/-- `2^16` words, one lane of `64` blocks of `2^10`, two ranges of `32` blocks: a column over block
+`0`, one over blocks `32..35`, `q_keccak` over blocks `40, 41`. -/
+def wide : Case where
+  μ := 16
+  laneVars := 16
+  placements := [some ⟨10, 0⟩, some ⟨12, 32768⟩, none, none, none, some ⟨11, 40960⟩]
+  columns := [⟨0, pt 1 10, 0⟩, ⟨1, pt 2 12, 0⟩]
+  ringPoint := pt 5 11
 
-/-- Two lanes whose blocks repeat: block `1` equals block `0`, block `3` block `2`. -/
-def bigStack : Array K :=
-  Array.ofFn (n := 2 * 2 ^ 11) fun i ↦ K.ofBits ((i.val / 2048) * 0x5851f42d4c957f2d + i.val % 1024 + 1)
+/-- Runs of equal blocks: `0, 1`; `31, 32`, across the ranges; `40..42`; the others zero. A
+block's words are zero but every `128`-th, so that the sums over the lane are few. -/
+def wideStack : Array K :=
+  Array.ofFn (n := 2 ^ 16) fun i ↦
+    let b := i.val / 1024
+    let s := if b < 2 then 1 else if b = 31 ∨ b = 32 then 2 else if 40 ≤ b ∧ b < 43 then 3 else 0
+    if s = 0 ∨ i.val % 128 ≠ 5 then 0 else K.ofBits (s * 0x5851f42d4c957f2d + i.val % 1024 + 1)
 
-#guard small.weightOk (stackOf 6 3) 1
-#guard [1, 2, 5, 64].all (small.projectOk (stackOf 6 3))
-#guard small.liftOk (stackOf 6 3) 1
-#guard [1, 32].all (big.projectOk bigStack)
+#guard small.weightOk (stackOf 4 3) 1
+#guard small.projectOk (stackOf 4 3) 1
+#guard small.liftOk (stackOf 4 3) 1
+#guard wide.projectOk wideStack 1
 
 end ProverAsm.Model.Whir.StackOpen.Check
