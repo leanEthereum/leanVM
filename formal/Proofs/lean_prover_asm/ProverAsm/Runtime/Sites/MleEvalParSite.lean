@@ -445,7 +445,8 @@ theorem mle_site [Host] {S : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree S c
     funext w
     simp only [slotVals]
     split
-    · refine slotVal_congr fun i hi ↦ hso _ (hf _ (slot_in hok (by assumption) ?_))
+    · refine slotVal_congr fun i hi ↦ hso _ (fun h ↦ hf _ (slot_in hok (by assumption) ?_)
+        (h.imp_right (·.resolve_right id)))
       exact inRange_slot (by omega)
     · rfl
   rw [hvals, slotVals_runClaims ev hok hev m.dmem cs m.dmem hcs (fun _ _ ↦ rfl),
