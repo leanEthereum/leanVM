@@ -111,6 +111,12 @@ theorem built_live (hB : Built rt σ0 m0 σ d h t xs) {b : BitVec 64 × Nat} (hb
   have hb' := hperm.symm.subset hb
   exact ⟨by rw [hl]; exact List.mem_append_left _ hb', hnew b hb'⟩
 
+/-- The copy with its spare blocks in another order. -/
+theorem Built.perm (hB : Built rt σ0 m0 σ d h t xs) {xs' : List (BitVec 64 × Nat)} (hx : xs.Perm xs') :
+    Built rt σ0 m0 σ d h t xs' := by
+  obtain ⟨hrt, hn, bs, hperm, hl, hnew⟩ := hB
+  exact ⟨hrt, hn, bs, hperm.trans (hx.append_right _), hl, hnew⟩
+
 /-- The copy's blocks and the spare ones are apart and do not wrap. -/
 theorem built_ok (hB : Built rt σ0 m0 σ d h t xs) : BlocksOk (xs ++ t.blocks) := by
   obtain ⟨hrt, -, bs, hperm, hl, hnew⟩ := hB
@@ -127,7 +133,7 @@ theorem built_push {a : BitVec 64} {ks : List (Buf × List Nat × E)} {es cs : L
     (hcs : (h = 0 → cs = []) ∧ (0 < h → cs.length = 1)) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem fun q => R q ∨ InW a (appendW ks.length cs) q)
-    (hR : ∀ q, R q → ¬InRegions (xs ++ (Node.mk a ks es).blocks) q)
+    (hR : ∀ q, R q → ¬InRegions (Node.mk a ks es).blocks q)
     (hlen : WordAt d'.dmem (off a 538) 2 (ks.length + 1))
     (hkey : UsizesAt d'.dmem (off a (8 + 24 * ks.length)) key.1 key.2.1)
     (hv : EsAt d'.dmem (off a (272 + 24 * ks.length)) [key.2.2])
@@ -145,7 +151,7 @@ theorem built_push {a : BitVec 64} {ks : List (Buf × List Nat × E)} {es cs : L
       simp [he] at this
   refine ⟨hrt, nodeAt_push hn ⟨hok.1.sublist (List.sublist_append_right _ _),
       fun b hb => hok.2 b (List.mem_append_right _ hb)⟩ hi hcs hlen hkey hv hc
-      (hs.mono fun q hq => hq.imp (fun hq hin => hR q hq (inRegions_right hin)) id), bs, ?_, hl,
+      (hs.mono fun q hq => hq.imp (fun hq hin => hR q hq hin) id), bs, ?_, hl,
       fun b hb => (hnew b hb).kept hk⟩
   rw [List.nil_append]
   exact hperm.trans ((hxs.append_right _).trans (List.perm_append_comm.trans

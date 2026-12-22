@@ -228,26 +228,31 @@ theorem push_cases (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     refine .inr ⟨_, hw, (inRange_iff ?_).mpr ⟨?_, ?_⟩⟩ <;>
       simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
 
-/-- A leaf's append of key `i`: the key's words `cap`, `ptr` and `len`, the value's three words
-copied from the source's, the length `i + 1`. -/
-def keyWs (i : Nat) (cap ptr len : Sym) : List (Nat × Sym) :=
-  [(8 + 24 * i, cap), (16 + 24 * i, ptr), (24 + 24 * i, len), (272 + 24 * i, .load 4 (272 + 24 * i) 8),
-    (280 + 24 * i, .load 4 (280 + 24 * i) 8), (288 + 24 * i, .load 4 (288 + 24 * i) 8)]
+/-- An append of key `i`: the key's words `cap`, `ptr` and `len`, the value's three words `v 0`,
+`v 1`, `v 2`. -/
+def keyWs (i : Nat) (cap ptr len : Sym) (v : Nat → Sym) : List (Nat × Sym) :=
+  [(8 + 24 * i, cap), (16 + 24 * i, ptr), (24 + 24 * i, len), (272 + 24 * i, v 0),
+    (280 + 24 * i, v 1), (288 + 24 * i, v 2)]
 
-/-- The append's writes in `S`. -/
-def PushOk (i : Nat) (cap ptr len : Sym) (S : SState) : Bool :=
-  ((keyWs i cap ptr len).all fun w => (List.range 8).all fun t => findWrite 5 (w.1 + t) S.mem == some (w.2, t)) &&
+/-- A leaf's value words: the source's key `i`'s. -/
+def srcVal (i j : Nat) : Sym := .load 4 (272 + 24 * i + 8 * j) 8
+
+/-- The append's writes in `S`, the length `i + 1`. -/
+def PushOk (i : Nat) (cap ptr len : Sym) (v : Nat → Sym) (S : SState) : Bool :=
+  ((keyWs i cap ptr len v).all fun w => (List.range 8).all fun t => findWrite 5 (w.1 + t) S.mem == some (w.2, t)) &&
     (List.range 2).all fun t => findWrite 5 (538 + t) S.mem == some (.lit (i + 1), t)
 
 omit [Host] in
-theorem pushOk_word {i : Nat} {cap ptr len : Sym} {Sy : SState} (h : PushOk i cap ptr len Sy = true)
-    {w : Nat × Sym} (hw : w ∈ keyWs i cap ptr len) : ∀ t < 8, findWrite 5 (w.1 + t) Sy.mem = some (w.2, t) := by
+theorem pushOk_word {i : Nat} {cap ptr len : Sym} {v : Nat → Sym} {Sy : SState}
+    (h : PushOk i cap ptr len v Sy = true) {w : Nat × Sym} (hw : w ∈ keyWs i cap ptr len v) :
+    ∀ t < 8, findWrite 5 (w.1 + t) Sy.mem = some (w.2, t) := by
   intro t ht
   simp only [PushOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   exact h.1 w hw t ht
 
 omit [Host] in
-theorem pushOk_len {i : Nat} {cap ptr len : Sym} {Sy : SState} (h : PushOk i cap ptr len Sy = true) :
+theorem pushOk_len {i : Nat} {cap ptr len : Sym} {v : Nat → Sym} {Sy : SState}
+    (h : PushOk i cap ptr len v Sy = true) :
     ∀ t < 2, findWrite 5 (538 + t) Sy.mem = some (.lit (i + 1), t) := by
   intro t ht
   simp only [PushOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -256,6 +261,47 @@ theorem pushOk_len {i : Nat} {cap ptr len : Sym} {Sy : SState} (h : PushOk i cap
 omit [Host] in
 theorem off_off (a : BitVec 64) (x y : Nat) : off (off a x) y = off a (x + y) := by
   simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
+
+/-- **The append's words** in a node's block (region 5): the length, key `i` in its buffer `p`, the
+value. -/
+theorem push_words {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {b : BitVec 64}
+    {sz : Nat} (hb : env.regions[5]? = some (b, sz)) (h544 : 544 ≤ sz) (hnw : NoWrap b sz) {i : Nat}
+    (hi : i < 11) {cap ptr len : Sym} {v : Nat → Sym} (hpush : PushOk i cap ptr len v Sy = true)
+    {key : Buf × List Nat × E} {p : BitVec 64}
+    (hcap : (cap.eval env).toNat = key.2.1.length) (hlen : (len.eval env).toNat = key.2.1.length)
+    (hptr : ptr.eval env = p) (hp0 : p ≠ 0) (hp8 : p.toNat % 8 = 0) (hL : key.2.1.length < 2 ^ 63)
+    (hbuf : ∀ j (hj : j < key.2.1.length), UsizeAt m.dmem (off p (8 * j)) key.2.1[j])
+    (hv : ∀ j : Fin 3, (v j.val).eval env = BitVec.ofNat 64 (key.2.2.limb j).lane.toNat) :
+    WordAt m.dmem (off b 538) 2 (i + 1) ∧
+      UsizesAt m.dmem (off b (8 + 24 * i)) ⟨key.2.1.length, p⟩ key.2.1 ∧
+      EsAt m.dmem (off b (272 + 24 * i)) [key.2.2] := by
+  have hwr := fun w hw => usize_wrote (o := (w : Nat × Sym).1) (v := w.2) hm hb ?_ (pushOk_word hpush hw)
+  rotate_left
+  · simp only [keyWs, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
+  refine ⟨word16_wrote (o := 538) hm hb (by omega) (by omega) (pushOk_len hpush), ?_, ?_⟩
+  · have w0 := hwr (8 + 24 * i, cap) (by simp [keyWs])
+    have w8 := hwr (16 + 24 * i, ptr) (by simp [keyWs])
+    have w16 := hwr (24 + 24 * i, len) (by simp [keyWs])
+    dsimp only at w0 w8 w16
+    rw [hcap] at w0
+    rw [hlen] at w16
+    rw [hptr] at w8
+    refine ⟨⟨w0, ?_, ?_, le_refl _, hL, hp0, hp8⟩, hbuf⟩
+    · rw [off_off, show 8 + 24 * i + 8 = 16 + 24 * i by omega]; exact w8
+    · rw [off_off, show 8 + 24 * i + 16 = 24 + 24 * i by omega]; exact w16
+  · refine Col.esAt_of_limbs ?_ fun j => ?_
+    · unfold NoWrap at hnw ⊢
+      rw [off, toNat_add_ofNat _ _ (by omega)]; omega
+    · have hw' := hwr (272 + 24 * i + 8 * j.val, v j.val) (by
+        obtain ⟨j, hj⟩ := j
+        match j, hj with
+        | 0, _ => simp [keyWs]
+        | 1, _ => simp [keyWs]; omega
+        | 2, _ => simp [keyWs]; omega)
+      dsimp only at hw'
+      rw [hv j, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (key.2.2.limb j).lane.toNat_lt, ← off_off] at hw'
+      exact hw'
 
 /-- **Key `i` appended to the leaf copy** by a leaf: its buffer `p` of length `L` holding the
 source's key, the source's value. -/
@@ -266,7 +312,7 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     (hB : Built rt σ0 m0 σ st.data 0 (.mk (g 20) ks []) xs) (hi : ks.length < 11)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : LimPush ks.length lim = true)
-    {cap ptr len : Sym} (hpush : PushOk ks.length cap ptr len Sy = true)
+    {cap ptr len : Sym} (hpush : PushOk ks.length cap ptr len (srcVal ks.length) Sy = true)
     {key : Buf × List Nat × E} (hkey : (keysOf n)[ks.length]? = some key) {p : BitVec 64}
     (hcap : (cap.eval (c.envAt k g st.data)).toNat = key.2.1.length)
     (hlen : (len.eval (c.envAt k g st.data)).toNat = key.2.1.length)
@@ -326,62 +372,33 @@ theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
   rw [NodeAt.eq_def] at hsrc
   have hval := (hsrc.2.2.2.1 ks.length hik).2
   rw [hkk] at hval
-  have henv : ∀ o v, UsizeAt st.data.dmem (off a o) v → (c.envAt k g st.data).load 4 o 8 = BitVec.ofNat 64 v :=
-    fun o v hu => src_word hA hpre h4 hu
-  have hwr := fun w hw => usize_wrote (o := (w : Nat × Sym).1) (v := w.2) hm hb5 ?_ (pushOk_word hpush hw)
-  rotate_left
-  · simp only [keyWs, List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
-  -- the value
-  have hv : EsAt st'.data.dmem (off (g 20) (272 + 24 * ks.length)) [key.2.2] := by
-    refine Col.esAt_of_limbs ?_ fun j => ?_
-    · unfold NoWrap at hnw5 ⊢
-      rw [off, toNat_add_ofNat _ _ (by omega)]; omega
-    · have hlimb := Col.esAt_limb hval j
+  obtain ⟨hlen', hkey', hv⟩ := push_words hm hb5 le_rfl hnw5 hi hpush hcap hlen hptr hp0 hp8 hL hbuf
+    fun j => by
+      have hlimb := Col.esAt_limb hval j
       rw [← off, off_off] at hlimb
-      have hw' := hwr (272 + 24 * ks.length + 8 * j.val, .load 4 (272 + 24 * ks.length + 8 * j.val) 8) (by
-        obtain ⟨j, hj⟩ := j
-        match j, hj with
-        | 0, _ => simp [keyWs]
-        | 1, _ => simp [keyWs]; omega
-        | 2, _ => simp [keyWs]; omega)
-      dsimp only at hw'
-      rw [show (Sym.load 4 (272 + 24 * ks.length + 8 * j.val) 8).eval (c.envAt k g st.data) =
-        BitVec.ofNat 64 (key.2.2.limb j).lane.toNat from henv _ _ hlimb, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (key.2.2.limb j).lane.toNat_lt, ← off_off] at hw'
-      exact hw'
-  -- the key
-  have hkey' : UsizesAt st'.data.dmem (off (g 20) (8 + 24 * ks.length)) ⟨key.2.1.length, p⟩ key.2.1 := by
-    have w0 := hwr (8 + 24 * ks.length, cap) (by simp [keyWs])
-    have w8 := hwr (16 + 24 * ks.length, ptr) (by simp [keyWs])
-    have w16 := hwr (24 + 24 * ks.length, len) (by simp [keyWs])
-    dsimp only at w0 w8 w16
-    rw [hcap] at w0
-    rw [hlen] at w16
-    rw [hptr] at w8
-    refine ⟨⟨w0, ?_, ?_, le_refl _, hL, hp0, hp8⟩, hbuf⟩
-    · rw [off_off, show 8 + 24 * ks.length + 8 = 16 + 24 * ks.length by omega]; exact w8
-    · rw [off_off, show 8 + 24 * ks.length + 16 = 24 + 24 * ks.length by omega]; exact w16
-  have hlen' := word16_wrote (o := 538) hm hb5 (by decide) (by omega) (pushOk_len hpush)
+      exact src_word hA hpre h4 hlimb
   refine built_push hB hi ⟨fun _ => rfl, fun h => absurd h (by decide)⟩ hrt' hk
     (R := fun q => (m0.dmem.get? q).isSome ∧ ¬σ0.own q)
     ((hm.sameOutside_within hA.wf hw).mono fun q hq => push_cases hpre hS hA hc (hb5' _) hnw5 hl hq)
-    (fun q hq => not_built hB hq.1 hq.2) hlen' hkey' hv (fun c hc => by cases hc) ?_
+    (fun q hq hin => not_built hB hq.1 hq.2 (inRegions_right hin)) hlen' hkey' hv (fun c hc => by cases hc) ?_
   simpa using hxs
 
 /-! ## The return of a leaf copy -/
 
-/-- The result's words a `ret` leaf wrote: the leaf (region 5), the height `0`, the count `K`. -/
-def ResOk (K : Nat) (Sy : SState) : Bool :=
+/-- The result's words a `ret` leaf wrote: the node (region 5), the height `hv`, the count `kv`. -/
+def ResW (hv kv : Sym) (Sy : SState) : Bool :=
   (List.range 8).all fun t => findWrite 1 (0 + t) Sy.mem == some (.ptr 5 0, t) &&
-    findWrite 1 (8 + t) Sy.mem == some (.lit 0, t) && findWrite 1 (16 + t) Sy.mem == some (.lit K, t)
+    findWrite 1 (8 + t) Sy.mem == some (hv, t) && findWrite 1 (16 + t) Sy.mem == some (kv, t)
+
+/-- A leaf's result: the height `0`, the count `K`. -/
+abbrev ResOk (K : Nat) : SState → Bool := ResW (.lit 0) (.lit K)
 
 omit [Host] in
-theorem resOk_at {K : Nat} {Sy : SState} (h : ResOk K Sy = true) :
+theorem resW_at {hv kv : Sym} {Sy : SState} (h : ResW hv kv Sy = true) :
     (∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.ptr 5 0, t)) ∧
-      (∀ t < 8, findWrite 1 (8 + t) Sy.mem = some (.lit 0, t)) ∧
-      ∀ t < 8, findWrite 1 (16 + t) Sy.mem = some (.lit K, t) := by
-  simp only [ResOk, List.all_eq_true, List.mem_range, Bool.and_eq_true, beq_iff_eq] at h
+      (∀ t < 8, findWrite 1 (8 + t) Sy.mem = some (hv, t)) ∧
+      ∀ t < 8, findWrite 1 (16 + t) Sy.mem = some (kv, t) := by
+  simp only [ResW, List.all_eq_true, List.mem_range, Bool.and_eq_true, beq_iff_eq] at h
   exact ⟨fun t ht => (h t ht).1.1, fun t ht => (h t ht).1.2, fun t ht => (h t ht).2⟩
 
 omit [Host] in
@@ -402,7 +419,7 @@ theorem leaf_done (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
     (hks : ks.map (·.2) = (keysOf n).map (·.2)) (hK : ks.length = K) (hdf : st'.data.df = false) :
     Done rt S σ0 0 n m0 st' := by
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hex
-  obtain ⟨w0, w8, w16⟩ := resOk_at hres
+  obtain ⟨w0, w8, w16⟩ := resW_at hres
   have hb1 : (c.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hc (by decide), ← (base0 hA hc).2.1]; rfl
   have hb5 : (c.envAt k g st.data).regions[5]? = some (g 20, 544) := by

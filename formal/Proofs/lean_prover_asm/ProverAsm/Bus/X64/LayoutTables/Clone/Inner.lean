@@ -142,11 +142,11 @@ theorem ie_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneS
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIe ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (child_call (B := ir) hIH hSr hh hpre hA hstd h4 rfl rfl rfl
-    (fun _ _ q hq => by cases hq) hrt (fun b hb => hb) hdf
+    hrt (fun b hb => hb) hdf
     (fun r hr b sz hb => absurd (regions_lt (B := ie.toCut) (g' := g) hb) (by
       have : ie.rs.length = 5 := rfl; omega)) hj hm hpc (lim := [(0, 0, 8)])
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (o := 16) (rj := 25)
-    (by decide) (by decide) (σc := σie) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide) (σc := σie) (by decide +kernel) (by decide +kernel) (fun _ q hq => by cases hq) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) hx ?_) fun st2 h => h.symm
   intro st2 σ' c bs hrtc _ _ _ hnode hent hperm hnew hl' hw0 hw8 hw16 hdf2
   refine ⟨hdf2, hh, ?_, hw8, (edgesOf n)[0], σ', c, List.getElem?_eq_getElem hj, hw16, hent, hw0,

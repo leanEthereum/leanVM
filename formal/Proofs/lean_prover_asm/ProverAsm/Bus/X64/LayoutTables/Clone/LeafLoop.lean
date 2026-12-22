@@ -50,7 +50,7 @@ theorem push_next (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S) {c : Cu
     (hks : ks.map (·.2) = ((keysOf n).take i).map (·.2))
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : LimPush i lim = true)
-    {cap ptr len : Sym} (hpush : PushOk i cap ptr len Sy = true) {p : BitVec 64}
+    {cap ptr len : Sym} (hpush : PushOk i cap ptr len (srcVal i) Sy = true) {p : BitVec 64}
     (hcap : (cap.eval (c.envAt k g st.data)).toNat = (keysOf n)[i].2.1.length)
     (hlen : (len.eval (c.envAt k g st.data)).toNat = (keysOf n)[i].2.1.length)
     (hptr : ptr.eval (c.envAt k g st.data) = p) (hp0 : p ≠ 0) (hp8 : p.toNat % 8 = 0)
@@ -81,10 +81,10 @@ theorem ll_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (ok0 : edgeOk2 [] (ll i) (ll (i + 1)) 6 S0 lim0 = true)
     (cov0 : ((ll i).dirty ++ lim0).all (covered [] [] (ll i) (ll (i + 1))) = true)
     (hw0 : writesWithin S0 lim0 = true) (hl0 : LimPush i lim0 = true)
-    (pu0 : PushOk i (.load 4 (24 + 24 * i) 8) (.lit 8) (.load 4 (24 + 24 * i) 8) S0 = true)
+    (pu0 : PushOk i (.load 4 (24 + 24 * i) 8) (.lit 8) (.load 4 (24 + 24 * i) 8) (srcVal i) S0 = true)
     (ex1 : exitOk 192 (ll i).toCut S1 (.var 16) lim1 = true) (x1 : ExOk (ll i) lim1 = true)
     (hw1 : writesWithin S1 lim1 = true) (hl1 : LimPush i lim1 = true)
-    (pu1 : PushOk i (.load 4 (24 + 24 * i) 8) (.lit 8) (.load 4 (24 + 24 * i) 8) S1 = true)
+    (pu1 : PushOk i (.load 4 (24 + 24 * i) 8) (.lit 8) (.load 4 (24 + 24 * i) 8) (srcVal i) S1 = true)
     (re1 : ResOk (i + 1) S1 = true)
     (ok2 : callOk2 (σk i) [(.rax, 21)] [] (ll i) (lk i) 6 S2 lim2 [] [] = true)
     (cov2 : ((ll i).dirty ++ lim2 ++ []).all (covered (σk i) (exOf [(.rax, 21)] []) (ll i) (lk i)) = true)
@@ -154,10 +154,10 @@ theorem lc_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 0 par n m0) (hS : 
     (ok0 : edgeOk2 [] (lc i) (ll (i + 1)) 6 S0 lim0 = true)
     (cov0 : ((lc i).dirty ++ lim0).all (covered [] [] (lc i) (ll (i + 1))) = true)
     (hw0 : writesWithin S0 lim0 = true) (hl0 : LimPush i lim0 = true)
-    (pu0 : PushOk i (.var 23) (.var 21) (.var 23) S0 = true)
+    (pu0 : PushOk i (.var 23) (.var 21) (.var 23) (srcVal i) S0 = true)
     (ex1 : exitOk 192 (lc i).toCut S1 (.var 16) lim1 = true) (x1 : ExOk (lc i) lim1 = true)
     (hw1 : writesWithin S1 lim1 = true) (hl1 : LimPush i lim1 = true)
-    (pu1 : PushOk i (.var 23) (.var 21) (.var 23) S1 = true) (re1 : ResOk (i + 1) S1 = true)
+    (pu1 : PushOk i (.var 23) (.var 21) (.var 23) (srcVal i) S1 = true) (re1 : ResOk (i + 1) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lc i) (Pc (leafK 0 n i) rt σ0 m0 n i) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 0 n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st') st := by

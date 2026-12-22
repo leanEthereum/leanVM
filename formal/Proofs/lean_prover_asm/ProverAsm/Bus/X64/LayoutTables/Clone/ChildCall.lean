@@ -43,7 +43,6 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) (hB5 : B.rs.length = A.rs.length)
     (hal : B.aliases = []) {bd : List (Sym × Nat)} (hbd : B.bounds = bd)
-    (hbdok : ∀ g' d, ∀ q ∈ bd, (q.1.eval (B.envAt k g' d)).toNat < q.2)
     {σ : RtState} (hrt : RtOk rt σ0 m0 σ st.data) (hsl : ∀ b ∈ σ0.live, b ∈ σ.live)
     (hdf : st.data.df = false)
     (hblk : ∀ r, 5 ≤ r → ∀ b sz, (A.envAt k g st.data).regions[r]? = some (b, sz) → sz < 2 ^ 64 ∧
@@ -57,6 +56,8 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     {σc : List (Nat × Sym)}
     (ok : callOk2 σc [] (resC o rj) A B A.rs.length S1 lim [(0, o, o + 24)] [] = true)
     (cov : (A.dirty ++ lim ++ [(0, o, o + 24)]).all (covered σc (exOf [] (resC o rj)) A B) = true)
+    (hbdok : ∀ d, ∀ q ∈ bd,
+      (q.1.eval (B.envAt k (gC σc [] (resC o rj) (A.envAt k g st.data) d) d)).toNat < q.2)
     (rsp1 : S1.reg .rsp = some (.ptr 0 0)) (rdi1 : S1.reg .rdi = some (.ptr 0 o))
     (rsi1 : S1.reg .rsi = some (.load 4 (544 + 8 * j) 8)) {x : Sym} (rdx1 : S1.reg .rdx = some x)
     (hx : (x.eval (A.envAt k g st.data)).toNat = h - 1)
@@ -64,7 +65,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     (hP' : ∀ (st2 : MachineState) (σ' : RtState) (c : Node) (bs : List (BitVec 64 × Nat)),
       RtOk rt σ0 m0 σ' st2.data → Kept st1.data.dmem st2.data.dmem →
       SameOutside st1.data.dmem st2.data.dmem (fun p => σ.own p ∨ scratch st1.data (S - 192) p ∨
-        InRange (rspOf m0 - BitVec.ofNat 64 192 + BitVec.ofNat 64 o) 24 p ∨
+        ((m0.dmem.get? p).isSome ∧ ¬σ0.own p) ∨
         (st1.data.dmem.get? p).isNone) →
       (∀ p, σ'.own p → σ.own p ∨ (st1.data.dmem.get? p).isNone) →
       NodeAt st2.data.dmem (h - 1) none c → c.entries = (edgesOf n)[j].entries →
@@ -173,10 +174,12 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b sz hr i hi ha => ?_,
       hpost.1.2, hpost.1.1⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq hB5), (fun q hq => by rw [hal] at hq; cases hq),
-    (fun q hq => by rw [hbd] at hq; exact hbdok _ _ q hq),
+    (fun q hq => by rw [hbd] at hq; exact hbdok _ q hq),
     fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] (resC o rj)) (gC_gok _ _ _ _ _) cov ha))
       (fun ha => .inr (.inl ha)),
-    hP' st2 σ' c bs hrtc hpost.1.2 hpost.2.2.2.1 hown' hnode hent hperm hnew (by rw [hl']) hw0 hw8 hw16 hdf2⟩
+    hP' st2 σ' c bs hrtc hpost.1.2 (hpost.2.2.2.1.mono fun a ha => ha.imp_right (Or.imp_right
+      (Or.imp_left fun h => lim_not_built hpre hS hA hc (lim := [(0, o, o + 24)])
+        (by simp [LimFR]; omega) (hG a h)))) hown' hnode hent hperm hnew (by rw [hl']) hw0 hw8 hw16 hdf2⟩
   · rcases ha with ha | ha | ha | ha
     · exact .inr (.inl (.inl ha))
     · exact .inr (.inl (.inr (.inl ha)))
