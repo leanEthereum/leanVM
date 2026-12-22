@@ -22,7 +22,7 @@ from gaps import components, owner_frags  # noqa: E402
 
 DIRS = {"C1": "Field", "C2": "Keccak", "C3": "Transcript", "C4": "Ntt", "C5": "Commit", "C6": "Execute",
         "C7": "Witness", "C8": "Bus", "C9": "KeccakGkr", "C10": "Whir", "C11": "Prove", "C12": "Pool",
-        "C13": "Verifier"}
+        "C13": "Verifier", "C14": "Isa"}
 TIER = "_x86v3clmul"
 
 
@@ -32,8 +32,10 @@ def camel(word: str) -> str:
 
 def owner_path(demangled: str, comp: str) -> str:
     """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator."""
-    frags = owner_frags(comp)
-    start = min(demangled.find(x) for x in frags if x in demangled)
+    frags = [x for x in owner_frags(comp) if x in demangled]
+    if not frags:  # code a closure takes from the runtime (`rt`): named by its own path
+        return ""
+    start = min(demangled.find(x) for x in frags)
     return re.split(r"[<>, ;\[\]()]", demangled[start:], maxsplit=1)[0]
 
 

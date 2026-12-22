@@ -3,7 +3,7 @@
 
 Usage: gaps.py USES REJECTED DEMANGLER KRAKEN > report.md (KRAKEN describes the Kraken checkout)
 
-Each function is assigned a component of the prover's proof (`C1` to `C13`, `rt` for the standard library and the
+Each function is assigned a component of the prover's proof (`C1` to `C14`, `rt` for the standard library and the
 runtime) by the first crate path its demangled name holds, a closure taking its caller's: a pool entry's generic
 argument names the caller. Outside code a component calls (`CLOSURES`) joins it: the functions its roots reach by
 direct calls (`forms.py`'s `calls.tsv`).
@@ -40,11 +40,19 @@ OUTSIDE = [
     ("rt:isa", ["isa::"]),
     ("rt:tracing", ["tracing"]),
 ]
-# Component, phase, the demangled names of its roots, the outside code it takes: the functions of that outside code
-# (an `OUTSIDE` name) that the roots reach by direct calls, through any function. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees).
+# Component, phase, its roots (the functions whose demangled name starts with one of these, `<` aside), the outside
+# code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
+# calls through that outside code only, unless an earlier closure took them. C13: the verifier's code that
+# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C14: the
+# code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
+# the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
+# map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
+# `from_utf8`, ...), not its panic paths (`rt:backtrace`). A closure takes no standard-library (`rt`) instance compiled
+# for a component's crate (a symbol ending in `x86v3clmul`), so that the list of those the proofs need
+# (`do_reserve_and_handle` and `finish_grow` of `lean_vm_core` and `fiat_shamir_prover`) ingests each once.
 CLOSURES = [
-    ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], "rt:verifier"),
+    ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
 ]
 
 
@@ -71,22 +79,18 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         caller, callee = line.rstrip("\n").split("\t")
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
-        seen = {s for s in syms if demangled[s] in roots}
-        todo = list(seen)
+        todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
         while todo:
             for g in calls[todo.pop()]:
-                if g not in seen:
-                    seen.add(g)
+                if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
+                    comp[g] = c
                     todo.append(g)
-        for s in seen:
-            if comp.get(s) == outside:
-                comp[s] = c
     return comp
 
 
 def owner_frags(comp: str) -> list[str]:
-    """The path fragments that assign `comp`: its rule's, or its closure's outside code's."""
-    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ == o]
+    """The path fragments that assign `comp`: its rule's, or its closure's outside code's (none for `rt`)."""
+    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ in o]
     return [x for c, f in rules if c == comp for x in f]
 
 
@@ -140,7 +144,7 @@ def main() -> None:
     p("## By component\n")
     p("| component | phase | instructions | not parsed | share |")
     p("|---|---|---:|---:|---:|")
-    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13"] +
+    order = (["C1", "C2", "C3", "C4", "C5", "C12", "C6", "C7", "C8", "C9", "C10", "C11", "C13", "C14"] +
              [o for o, _ in OUTSIDE] + ["rt"])
     for c in order:
         if total[c]:
