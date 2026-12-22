@@ -122,7 +122,8 @@ def foldLadder (cur : Buf E) (len : Nat) : List E → E
   | [] => cur 0
   | p :: ps => foldLadder (ladderPass p (len / 2) cur) (len / 2) ps
 
-private theorem ladderPass_partial (p : E) (cur : Buf E) :
+/-- The pass after its first `k` steps: entry `x < k` the pair's interpolation, the rest as it was. -/
+theorem ladderPass_partial (p : E) (cur : Buf E) :
     ∀ k, forRange k (fun i cur ↦ Function.update cur i (interp (cur (2 * i)) (cur (2 * i + 1)) p))
       cur = fun x ↦ if x < k then interp (cur (2 * x)) (cur (2 * x + 1)) p else cur x := by
   intro k
