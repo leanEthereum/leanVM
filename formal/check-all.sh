@@ -506,7 +506,7 @@ lean_prover_asm() {
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
-    check-transcript-kat || fail "lean_prover_asm: an executable"
+    check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
@@ -514,6 +514,13 @@ lean_prover_asm() {
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
   Proofs/lean_prover_asm/ingest/faithful.sh || fail "lean_prover_asm: an ingested program is not rustc's (faithful.sh)"
+  # The pinned prover assembly is not committed (`Bridge/rustc_prover/build.sh` writes it): the check runs when it is
+  # there, and always with `RODATA_CLOSURE=1`.
+  if [[ -f Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s || -n ${RODATA_CLOSURE:-} ]]; then
+    step "lean_prover_asm: the contracts state the read-only data their entries read (rodata.sh --check: labels, alignments and bytes)"
+    Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null ||
+      fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
+  fi
   step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh, but its pin part)"
   Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh compare shared aligns kat statement >&2 ||
     fail "lean_prover_asm: a gate accepts a mutant"

@@ -40,20 +40,22 @@ def entryS : SState :=
 def capZero : SBool := .cmp .eq .W64 (.load 1 8 8) (.lit 0)
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S`, its state `σ`, and the
-cell's capacity `cap` and buffer `buf`, a live block of `n` bytes unless `cap` is zero. -/
+cell's capacity `cap` and buffer `buf`, a live block of `n` bytes unless `cap` is zero; no GOT slot
+of the runtime's is the cell's state byte, which the function writes before it calls `free`. -/
 def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
     (m : MachineData) : Prop :=
   let p := reg m .rdi
   RtPre rt S σ m ∧ Mapped m.dmem p 40 ∧ NoWrap p 40 ∧ Apart p 40 (rspOf m) 8 ∧
-    ¬ σ.own (p + 32#64) ∧ GotAt m 0 [(p, 40)] ["free"] ∧
+    ¬ σ.own (p + 32#64) ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ p + 32#64) ∧
+    GotAt m 0 [(p, 40)] ["free"] ∧
     KeccakF.WordAt m.dmem (p + 8#64) cap ∧ KeccakF.WordAt m.dmem (p + 16#64) buf ∧
     (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n)) ∧ m.df = false
 
 /-- The function's postcondition: with capacity `0`, the state byte written and nothing else changed;
 else `free`'s postcondition from a state `m1` at `free`'s entry with the state byte written and the
 buffer in RDI. -/
-def DestroyPost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
-    (m m' : MachineData) : Prop :=
+def DestroyPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
+    (cap buf : BitVec 64) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
   (cap = 0 ∧ SameOutside m.dmem m'.dmem (InRange (p + 32#64) 1) ∧
       m'.dmem.get? (p + 32#64) = some 2 ∧ Saved m m') ∨
@@ -140,7 +142,7 @@ variable [Host] {k : Nat}
 theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} (hfree : FreeSpec rt S)
     (σ : RtState) (n : Nat) (cap buf : BitVec 64) :
     Spec (Kraken.label! entryLabel) (DestroyPre rt S σ n cap buf) (DestroyPost rt S σ n cap buf) := by
-  intro m ⟨hrt, hmap, hnw, hap, hown, hgot, hcap, hbuf, hlive, hdf⟩
+  intro m ⟨hrt, hmap, hnw, hap, hown, hslot, hgot, hcap, hbuf, hlive, hdf⟩
   rw [hp.label entry_at, entry_eq]
   have hst0 : StackOk m 0 := Runtime.StackOk.mono hrt.1 (Nat.zero_le _)
   have hgl : ("free" : Label) ∈ ["free"] := List.mem_singleton_self _
@@ -229,7 +231,8 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       rw [hm2.regs .rdi _ tail_rdi]
       exact KeccakF.load_of_wordAt hbuf
     have hpre : FreePre rt S σ n st2.data := by
-      refine ⟨RtPre.of_same hrt hrsp2 hsv2.2 hso2 fun q hq ↦ ?_, ?_⟩
+      refine ⟨RtPre.of_same hrt hrsp2 hsv2.2 hso2 (fun q hq ↦ ?_)
+        fun l hl i hi hq ↦ hslot l hl i hi (eq_of_inRange_one hq), ?_⟩
       · rw [eq_of_inRange_one hq]
         exact hown
       · rw [hrdi2]

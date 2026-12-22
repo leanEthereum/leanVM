@@ -23,17 +23,36 @@ open NativeRustcX64 ProverAsm.Runtime
 /-- The alignment a table's address needs: `32` for the tables the code reads with an aligned 32-byte move
 (`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the machine), which the assembly
 places in `.rodata.cst32` with `.p2align 5`: Keccak's `.LCPI202_0` to `.LCPI202_2`, `.LCPI203_0`,
-`.LCPI203_1`, `twiddle`'s `.LCPI638_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
-`.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6` and `.LCPI308_0`; `16` for those
-it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`: the
-opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`
-and `.LCPI336_5`; `1` for the others. -/
+`.LCPI203_1`, `twiddle`'s `.LCPI638_0`, `standard`'s `.LCPI615_0` to `.LCPI615_12`, `run_layers`' closures'
+`.LCPI635_0`, `.LCPI636_0` and `.LCPI637_0`, the opening's `.LCPI648_2` and `.LCPI660_2`, and the bus's `.LCPI384_0`,
+`.LCPI384_1`, `.LCPI384_3`, `.LCPI384_5`, `.LCPI384_7`, `.LCPI336_0`, `.LCPI336_6`, `.LCPI308_0` and the other
+32-byte constants of its lists (`Statement/Bus/Layout.lean`); `16` for those
+it reads with an aligned 16-byte move, which the assembly places in `.rodata.cst16` with `.p2align 4`:
+`standard`'s `.LCPI615_15`, `F64::inv`'s `.LCPI747_0`, the
+opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus's `.LCPI384_2`, `.LCPI384_6`,
+`.LCPI336_5` and the other 16-byte constants of its lists, and the opening's `.LCPI656_0` and its callees'
+(`Whir.X64.recCalleeTables`, `foldRowsTables`) at 32 or 16 as the assembly places them; `1` for the others. -/
 def tableAlign (l : Label) : Nat :=
   if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1", ".LCPI638_0", ".LCPI648_2",
       ".LCPI660_2", ".LCPI384_0", ".LCPI384_1", ".LCPI384_3", ".LCPI384_5", ".LCPI384_7", ".LCPI336_0",
-      ".LCPI336_6", ".LCPI308_0"] then 32
+      ".LCPI336_6", ".LCPI308_0",
+      ".LCPI1167_0", ".LCPI311_0", ".LCPI355_0", ".LCPI356_0", ".LCPI357_0", ".LCPI358_0", ".LCPI382_1",
+      ".LCPI394_0", ".LCPI396_0", ".LCPI398_0", ".LCPI398_1", ".LCPI398_2", ".LCPI398_3", ".LCPI400_1", ".LCPI402_0",
+      ".LCPI404_0", ".LCPI758_0", ".LCPI759_0",
+      ".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6",
+      ".LCPI615_7", ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI635_0",
+      ".LCPI636_0", ".LCPI637_0",
+      ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4", ".LCPI664_5", ".LCPI664_6", ".LCPI664_7",
+      ".LCPI664_8", ".LCPI668_0", ".LCPI669_0", ".LCPI685_0", ".LCPI688_0", ".LCPI688_6", ".LCPI690_0",
+      ".LCPI695_0", ".LCPI720_0", ".LCPI723_0", ".LCPI731_0"] then 32
   else if l ∈ [".LCPI648_0", ".LCPI648_1", ".LCPI660_0", ".LCPI660_1", ".LCPI384_2", ".LCPI384_6",
-      ".LCPI336_5"] then 16 else 1
+      ".LCPI336_5",
+      ".LCPI332_1", ".LCPI332_6", ".LCPI382_0", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI747_0",
+      ".LCPI751_0", ".LCPI756_0", ".LCPI758_1", ".LCPI761_0", ".LCPI763_1",
+      ".LCPI615_15",
+      ".LCPI114_0", ".LCPI656_0", ".LCPI664_0", ".LCPI667_0", ".LCPI668_1", ".LCPI670_0", ".LCPI672_0",
+      ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
+      ".LCPI723_1", ".LCPI764_1"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
