@@ -160,8 +160,7 @@ theorem openBatch_of (C : Callees T) (threads nLanes : Nat) (chunkOf : Nat → N
   rw [hopen, openBatchA, hcfg]
   dsimp only
   rw [hpoints.1, hring, Whir.StackOpen.stackedOpening_eq config μ ρ threads nLanes chunkOf hcfg h6 q n
-    hsize hn W.layout point slices slices.toArray hpt (hoff qkeccak).2 descs hpoints.2
-    (fun B hB ↦ hproj point descs B hB)]
+    hsize hn W.layout point slices slices.toArray hpt (hoff qkeccak).2 descs hpoints.2]
   refine congrArg _ (funext fun r ↦ ?_)
   exact openingFast_cut hcut ρ _
 
