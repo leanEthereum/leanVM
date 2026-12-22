@@ -72,17 +72,17 @@ def inW : List Write := loopW.filter fun w => !(ownSlots.map (· + 8)).contains 
 /-- The words every cut has: `baseW` (the GOT slots, the stack arguments, the pushes) and `inW`. -/
 def fBaseW : List Write := baseW ++ inW
 
-/-- Stack argument 7 as the spans' address, in place of its word `var 29`, so that a load of it reads the pointer. -/
-def spansP : Write := slotW 2512 (.ptr 7 0)
-
 /-- The claims' `Vec`: capacity `0`, buffer `8`, length `0`. -/
 def claimsW : List Write := [slotW 248 (.lit 0), slotW 256 (.lit 8), slotW 264 (.lit 0)]
 
 /-- The spans' region (7): their widths (`base`, `width` pairs, 16 bytes each). -/
 def spansW : List Write := (List.range 6).map fun t => ⟨7, 16 * t + 8, 8, .lit (wd t)⟩
 
-/-- The words with the spans: `fBaseW` with `spansP` for stack argument 7's word, the widths. -/
-def spW : List Write := spansP :: spansW ++ fBaseW.filter (·.off != 2520)
+/-- The words with the spans: `fBaseW` and the widths. -/
+def spW : List Write := spansW ++ fBaseW
+
+/-- Stack argument 7's word (ghost 29) is the spans' region's base: a load through it reads region 7. -/
+def spA : List (Sym × Nat × Int) := [(.var 29, 7, 0)]
 
 /-- The finished sides' `Vec<BusForm>`s at `272 + 24 s(%rsp)`. -/
 def doneW (s : Nat) : List Write :=
@@ -130,6 +130,7 @@ def cM (s : Nat) : Cut2 :=
     words := (if s = 0 then fBaseW else spW) ++ claimsW ++ doneW s
     dirty := dirtyF
     ro := if s = 0 then c0.ro else c0.ro ++ [7]
+    aliases := if s = 0 then [] else spA
     ret := (allocRets.getD s []).getD 0 0 }
 
 /-- The words of the cuts with the spans and the forms' block, `t` tables finished. -/
@@ -146,8 +147,13 @@ def cB (s : Nat) : Cut2 :=
     words := blkW s 0
     dirty := dirtyBlk
     ro := c0.ro ++ [7]
+    aliases := spA
     born := [8]
     ret := (allocRets.getD s []).getD 0 0 }
+
+/-- **Side 0's forms' block before the spans' words**: `cB 0` without the widths, which no edge can show (region 7 is
+new there); `At2.reshape` adds them from `BalancePre`'s spans. -/
+def cB0n : Cut2 := { cB 0 with words := fBaseW ++ claimsW }
 
 /-- **After table `t` of side `s`'s `__rust_alloc(24 n_t, 8)`**: RAX its result (ghost 200), the width in the
 register `memset`'s path copies, RBP `24 n_t`. -/
@@ -160,6 +166,7 @@ def cA (s t : Nat) : Cut2 :=
     words := blkW s t
     dirty := dirtyBlk
     ro := c0.ro ++ [7]
+    aliases := spA
     born := [8]
     ret := (memsetRets.getD s []).getD t 0 }
 
@@ -174,6 +181,7 @@ def cZ (s t : Nat) : Cut2 :=
     words := blkW s t
     dirty := dirtyBlk ++ [(9, 0, 24 * wd t)]
     ro := c0.ro ++ [7]
+    aliases := spA
     born := [8, 9]
     ret := nextRet s t }
 

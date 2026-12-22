@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.
 
 /-- The source's ranges `l` are covered by `B`'s dirty ranges, or lie in a block (a region from 8 on). -/
 def covOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut2) (l : List (Nat × Nat × Nat)) : Bool :=
-  l.all fun q => covered σ ex A B q || decide (8 ≤ q.1)
+  l.all fun q => covered σ ex A B q || decide (8 ≤ q.1) && decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
 /-- **An edge** from `A` to `B` under `σ`, new regions from `p` on, the leaf `S` writing `lim`. -/
 def edgeChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
