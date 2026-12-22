@@ -487,7 +487,7 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (MlePost ev y S σ lines) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
-  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
+  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl) (mle_confined ev hev hcell hok)
     (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_

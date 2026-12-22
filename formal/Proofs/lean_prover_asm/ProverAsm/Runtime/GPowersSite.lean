@@ -306,7 +306,7 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (GPowersPost gw base n S σ T lines) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl)
     (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (gPowers_raceFree base n)

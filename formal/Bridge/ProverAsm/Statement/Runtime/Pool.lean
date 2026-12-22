@@ -150,11 +150,17 @@ def RtStep [Kraken.Labels] (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (o
 /-- **The job's heap** `H d` (the blocks that the job's claims keep across claims, read from memory
 `d`, as `map_reduce_with_state`'s per-worker slots) with the runtime at `σ` and the workers'
 scratches holding `lines`: each block is live, and its bytes are off the runtime's state
-(`OffRt`), so a claim's frame (`RtFrame`) never leaves them unstated. A job that keeps no block
-takes `fun _ ↦ []`. -/
+(`OffRt`), so a claim's frame (`RtFrame`) never leaves them unstated. `H` lists only blocks of at
+least one byte (an empty `Vec`'s dangling pointer is no block, as `VecHdr.block` has it). A job
+that keeps no block takes `fun _ ↦ []`. -/
 def JobHeap [Kraken.Labels] (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   ∀ b ∈ H d, b ∈ σ.live ∧ ∀ p, InRange b.1 b.2 p → OffRt σ T tbs off lines p
+
+/-- The job's heap `H` reads only the job's bytes `J`: two memories that agree on `J` have the
+same heap, so what `drain` itself writes (its stack, the pool's counter) does not change it. -/
+def HeapReads (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ d d', (∀ p, J p → d.get? p = d'.get? p) → H d = H d'
 
 /-- The job's heap at a call from `m` whose stack has `S` bytes: `JobHeap`, and no byte of its
 blocks is on the stack or the return address. -/
@@ -346,8 +352,9 @@ def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim →
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
-with an effect up to a renaming of the blocks it allocates, confined to footprints that the
-invariant does not read and that keep each other claim's readiness, with an invariant and a
+with a heap that reads only the job's bytes (`HeapReads`), with an effect up to a renaming of the
+blocks it allocates, confined to footprints that the invariant does not read and that keep each
+other claim's readiness, with an invariant and a
 readiness that the renaming keeps, free of data races between concurrent claims but for atomic
 words, whose concurrent claims commute up to that renaming, and whose thread-local memory `Free`
 neither the invariant, the readiness nor the claims' other writes depend on, `drain`, entered with
@@ -364,6 +371,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
     (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (H : DataMem → List (BitVec 64 × Nat)),
     UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same H →
+      HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
       CommuteUpTo Same eff →
@@ -395,10 +403,11 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
-with an effect up to a renaming of the blocks it allocates, confined to footprints that the
-invariant does not read, whose steps keep each other claim's readiness, with an invariant and a
-readiness that the renaming keeps, whose claims interleave only at their atomic accesses to the
-aligned 8-byte words `L`, and whose interleavings from the states `Pre` are linearizable
+with a heap that reads only the job's bytes (`HeapReads`), with an effect up to a renaming of the
+blocks it allocates, confined to footprints that the invariant does not read, whose steps keep
+each other claim's readiness, with an invariant and a readiness that the renaming keeps, whose
+claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
+interleavings from the states `Pre` are linearizable
 (`Linearizable`: each is, up to the renaming, the run of whole claims in some order), whose
 thread-local memory `Free` neither the invariant, the readiness nor the claims' other writes depend
 on, `drain`, entered with memory in `Pre`, meeting the invariant and every claim's readiness, the
@@ -425,6 +434,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
     (Free : BitVec 64 → Prop) (σ : RtState) (tbs : Nat → BitVec 64)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)),
     UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same H →
+      HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadySteps Ready steps → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →

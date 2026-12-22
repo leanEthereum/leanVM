@@ -312,11 +312,11 @@ order (`Reorder.refl`, `List.Perm.refl`), and the trampoline's contract keeps th
 state. -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
-  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _
+  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
       ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob hpre hinv hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
-   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _
+   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _
       ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
     Eventually.mono (drain_run hp hdf hU.refl hJob hpre hinv hready hheap hrt htls hoff hJ)
       fun _ h => h.imp_left (drainDone_post · _ (O := fun cs π => π.Perm cs) List.Perm.refl)⟩
