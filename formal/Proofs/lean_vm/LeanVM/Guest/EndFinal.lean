@@ -140,21 +140,23 @@ open scoped ENNReal
 
 attribute [local instance] lexOrd
 
-/-- **What the decoder takes from the schemes and the claim lists**: on every valid execution, at
-its located relation, `sp_layer`'s calls are in its relation (`B1.Main.LayerAt`); the claim
-lists' statements. -/
+/-- **What the decoder takes from the schemes, the claim lists and the leanPCS verifier**: on every
+valid execution, at its located relation, `sp_layer`'s calls are in its relation
+(`B1.Main.LayerAt`); the claim lists' statements; `verify_lean_pcs_statement`'s, its claims and
+openings those the decoder reads (`B1.Pcs.pcsWitOf`). -/
 structure DecoderObligations : Prop where
   layer : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
     B1.Main.LayerAt (Located.RLg t.memory) t.memory.read
   claimList : Digest.claim_list_digest_sound_Spec
   childClaimList : Digest.child_claim_list_digest_sound_Spec
+  pcs : B1.Pcs.PcsSoundW B1.Pcs.pcsWitOf
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory
 directly, with the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     decode L = ⟨B1.Main.decIv (valG L 1 (certOf 1)), B1.Main.decStmt (valG L 1 (certOf 1)) L.read,
       B1.Main.decWitV (valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
-        (VerifySub.vsBytesOf bytecode)⟩ := by
+        (VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf⟩ := by
   have hV : Located.frameVFast (Located.preTest L.read)
       (Located.statesIn (Extraction.powIndex κ) (Extraction.powIndex guestProgram.logSize) guestProgram L
         Located.replayFuel ⟨addressOfIndex 0, 1⟩) L.read = Located.replayFrameV L := by
@@ -178,9 +180,27 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
   have hm : MemOk t.memory.read :=
     ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
     t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
+
+/-- **A node opens at most `PCS_MAX_OPENINGS` raw leanPCS claims**: on a valid execution of the
+guest, the claims of the decoded witness's raw statements are together at most the guest's cap. -/
+theorem guest_rawPcsCapped (hD : DecoderObligations) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
+    B1.Main.RawPcsCapped B1.Main.pcsMaxOpenings (decode t.memory).witness := by
+  have hκ : t.logMemorySize < 64 := by
+    have := hv.1.2.1
+    unfold maxLogMem at this
+    omega
+  rw [decode_eq hκ]
+  obtain ⟨hb, -, -⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
+  have hm : MemOk t.memory.read :=
+    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+  exact B1.Main.main_rawPcsCapped_V hD.claimList hD.childClaimList
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+    t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
+    (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
 
 /-- **Every child's read is accepted**: on a valid execution of the guest, the deferring verifier's
 typed run accepts what each child's `verify_sub` frame read (`VerifySub.vsPiOf` at the replayed
