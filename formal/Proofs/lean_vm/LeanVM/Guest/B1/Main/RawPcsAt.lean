@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawPcsAt
 
-  `main`'s raw leanPCS statements' loop (`main_loop5`) on the honest run: each statement's slot marked, its
-  `verify_lean_pcs_statement` call, its claims multiplied into the chain `pcs_opened`, complete placed within its words.
+  `main`'s raw leanPCS statements' loop (`main_loop5`) on the honest run: each statement's slot marked, its `verify_lean_pcs_statement` call, its claims multiplied into the chain `pcs_opened`, complete placed within its words.
 -/
 
 module

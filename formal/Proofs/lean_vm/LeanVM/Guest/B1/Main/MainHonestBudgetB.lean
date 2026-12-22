@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.MainHonestBudgetB
 
   `main`'s words on a node's honest run (G7's budget), `Bmain`: an explicit function of the statement, the witness,
-  the static bounds and `verify_sub`'s bound.
+  the static bounds, `verify_lean_pcs_statement`'s bounds and `verify_sub`'s.
 -/
 
 module

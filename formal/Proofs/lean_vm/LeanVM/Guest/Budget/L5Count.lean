@@ -18,19 +18,13 @@ import LeanVM.Guest.Count.VsMax
 import LeanVM.Guest.Count.VsBound
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
-import LeanVM.Guest.B1.Main.MainWords
 import Clean.Circuit.Explicit
 import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children's loops' instructions
 
-`ccW op n mono`: a child's claim list's digest's instructions (`Budget/CcCount`).
-`l5B op X S MX MS c`: iteration `c` of `main_loop6`: its frame's weight, the two claim lists' digests
-(`X c`, `S c` claims) and `statement_digest`. `l5_weight_le`: the iterations from `c` (`L5From`) weigh at most
-the sum of their `l5B`. `l5B_le`: `l5B` is at most a constant `l5C op` and `ccS op` per claim (`ccW_le`).
-`l6_weight_le`: the iterations of `main_loop7` from `c` (`L6From`) weigh at most its frame's weight and
-`verify_sub`'s bound `V c` each.
+`ccW op i n mono`: a child's claim list's digest's instructions at the entry size of index `i` (`Budget/CcCount`). `l5B op X S P MX MS MP c`: iteration `c` of `main_loop6`: its frame's weight, the three claim lists' digests (`X c`, `S c` claims, `P c` leanPCS statements) and `statement_digest`. `l5_weight_le`: the iterations from `c` (`L5From`) weigh at most the sum of their `l5B`. `l5B_le`: `l5B` is at most a constant `l5C op` and `ccS op` per entry (`ccW_le`). `l6_weight_le`: the iterations of `main_loop7` from `c` (`L6From`) weigh at most its frame's weight and `verify_sub`'s bound `V c` each.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -41,15 +35,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts3 l5Evs l5Pre l5Tail l5Body
-  l5Body_split l5Pre_straight l5_body l5_idx l5_calls L6From l6CallList l6Ts l6Evs l6_walk find_l6 l6_calls)
+open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5CallsB l5Ts l5TsB l5Evs l5Pre l5Tail l5Body
+  l5Body_split l5Pre_straight l5_body l5_idx l5_calls L6From l6CallList l6Ts l6Evs l6_walk l6_idx l6_calls)
+open LeanVM.Guest.B1.Digest (listFns5 listFns3)
 
 @[expose] public section
 
-/-- **Iteration `c` of `main_loop6`**: its frame, the claim lists' digests on `X c` and `S c` claims,
-the statement's digest. -/
-def l5B (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (c : ℕ) : ℕ :=
-  (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + kcSd op
+/-- **Iteration `c` of `main_loop6`**: its frame, the claim lists' digests on `X c` and `S c` claims and `P c` leanPCS statements, the statement's digest. -/
+def l5B (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) (c : ℕ) : ℕ :=
+  (omT op).getD 2 0 + ccW op 0 (X c) (MX c) + ccW op 0 (S c) (MS c) + ccW op 1 (P c) (MP c) + kcSd op
 
 theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
     (hf : coreProgram.find? (fn_idx% main_loop6) = some fn) (hw : walk σ fn.body = .ret es vs) :
@@ -63,71 +57,74 @@ theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
   exact h1.symm
 
 set_option maxRecDepth 10000 in
-/-- **The children loop's instructions**: the iterations from child `c` weigh at most the sum of
-their `l5B`. -/
-theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bool}
-    (hX : ∀ c, X c / 17 < 2 ^ 64 - 1) (hS : ∀ c, S c / 17 < 2 ^ 64 - 1) :
+/-- **The children loop's instructions**: the iterations from child `c` weigh at most the sum of their `l5B`. -/
+theorem l5_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP : ℕ → Bool}
+    (hX : ∀ c, X c / 17 < 2 ^ 64 - 1) (hS : ∀ c, S c / 17 < 2 ^ 64 - 1) (hP : ∀ c, P c / 17 < 2 ^ 64 - 1) :
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E),
-      L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) m c t →
+      L5From ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
+        (fun c => ccHonest listFns3 (P c) (MP c)) m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S MX MS) c m
+        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S P MX MS MP) c m
   | 0, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, h, hv, hb => by
-    obtain ⟨σ, bufs, ks, rfl, -, -, hKT⟩ := h
+    obtain ⟨σ, bufs, ks, rfl, -, -, -, hKT⟩ := h
     have hv' := hv
     obtain ⟨fn, hf, -, es', vs', hw, -, hes, hk⟩ := hv'
     have he := l5_walk hf hw
     subst he
     rw [l5_calls σ] at hk
     have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l5CallList σ)
-      (l5Ts (ccHonest (X c) (MX c)) (ccHonest (S c) (MS c))
-        (L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) m (c + 1)))
-      [ccW op (X c) (MX c), ccW op (S c) (MS c), kcSd op, iterSum (l5B op X S MX MS) (c + 1) m]
+      (l5Ts (ccHonest listFns5 (X c) (MX c)) (ccHonest listFns5 (S c) (MS c)) (ccHonest listFns3 (P c) (MP c))
+        (L5From ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
+          (fun c => ccHonest listFns3 (P c) (MP c)) m (c + 1)))
+      [ccW op 0 (X c) (MX c), ccW op 0 (S c) (MS c), ccW op 1 (P c) (MP c), kcSd op,
+        iterSum (l5B op X S P MX MS MP) (c + 1) m]
       ks hk hb.2 hKT
-      (by simp [l5CallList, l5Ts, l5Ts3]) (by simp [l5CallList])
+      (by simp [l5CallList, l5CallsB, l5Ts, l5TsB]) (by simp [l5CallList, l5CallsB])
       (fun i hi _ _ ht t' rets' hn hv'' hb'' hT' => by
-        have hi4 : i < 4 := by simpa [l5CallList] using hi
+        have hi5 : i < 5 := by simpa [l5CallList, l5CallsB] using hi
         interval_cases i <;>
-          simp only [l5CallList, l5Ts, l5Ts3, List.cons_append, List.nil_append,
+          simp only [l5CallList, l5CallsB, l5Ts, l5TsB, List.cons_append, List.nil_append,
             List.getElem_cons_zero, List.getElem_cons_succ] at ht hn hv'' hT' ⊢
-        · exact ccl_weight_le op (hX c) hT' hv'' hb''
-        · exact ccl_weight_le op (hS c) hT' hv'' hb''
+        · exact ccl_weight_le op (i := 0) rfl (hX c) hT' hv'' hb''
+        · exact ccl_weight_le op (i := 0) rfl (hS c) hT' hv'' hb''
+        · exact ccl_weight_le op (i := 1) rfl (hP c) hT' hv'' hb''
         · exact kcSd_weightLe op rd t' _ rets' hn hv'' hb''
-        · exact l5_weight_le op hX hS m (c + 1) rd t' _ rets' hT' hv'' hb'')
+        · exact l5_weight_le op hX hS hP m (c + 1) rd t' _ rets' hT' hv'' hb'')
     have hom := om_eq op (i := 2) (by norm_num)
     simp only [omNames, List.getD_cons_succ, List.getD_cons_zero] at hom
     rw [Tree.weight, iterSum_succ, hom]
     simp only [List.sum_cons, List.sum_nil] at hk'
-    have hl5 : l5B op X S MX MS c =
-        (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + kcSd op := rfl
+    have hl5 : l5B op X S P MX MS MP c =
+        (omT op).getD 2 0 + ccW op 0 (X c) (MX c) + ccW op 0 (S c) (MS c) + ccW op 1 (P c) (MP c) + kcSd op := rfl
     omega
 
-/-- **An iteration's constant**: all but the claims' slope. -/
-def l5C (op : Opcode) : ℕ := (omT op).getD 2 0 + 2 * ccA op + kcSd op
+/-- **An iteration's constant**: all but the entries' slope. -/
+def l5C (op : Opcode) : ℕ := (omT op).getD 2 0 + 3 * ccA op + kcSd op
 
-theorem l5B_le (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (c : ℕ) :
-    l5B op X S MX MS c ≤ l5C op + ccS op * (X c + S c) := by
-  have h1 := ccW_le op (X c) (MX c); have h2 := ccW_le op (S c) (MS c)
+theorem l5B_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) (c : ℕ) :
+    l5B op X S P MX MS MP c ≤ l5C op + ccS op * (X c + S c + P c) := by
+  have h1 := ccW_le op (i := 0) (by decide) (X c) (MX c)
+  have h2 := ccW_le op (i := 0) (by decide) (S c) (MS c)
+  have h3 := ccW_le op (i := 1) (by decide) (P c) (MP c)
   unfold l5B l5C
-  have : ccS op * (X c + S c) = X c * ccS op + S c * ccS op := by ring
+  have : ccS op * (X c + S c + P c) = X c * ccS op + S c * ccS op + P c * ccS op := by ring
   omega
 
-/-- **The children loop's instructions, linearly**: `m` iterations from `c` within `m` constants and
-the slope on their claims. -/
-theorem iterSum_l5B_le (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) : ∀ c m,
-    iterSum (l5B op X S MX MS) c m ≤ m * l5C op + ccS op * iterSum (fun i => X i + S i) c m
+/-- **The children loop's instructions, linearly**: `m` iterations from `c` within `m` constants and the slope on their entries. -/
+theorem iterSum_l5B_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) : ∀ c m,
+    iterSum (l5B op X S P MX MS MP) c m ≤ m * l5C op + ccS op * iterSum (fun i => X i + S i + P i) c m
   | _, 0 => by simp [iterSum]
   | c, m + 1 => by
     rw [iterSum_succ, iterSum_succ]
-    have := iterSum_l5B_le op X S MX MS (c + 1) m
-    have := l5B_le op X S MX MS c
+    have := iterSum_l5B_le op X S P MX MS MP (c + 1) m
+    have := l5B_le op X S P MX MS MP c
     have e : (m + 1) * l5C op = l5C op + m * l5C op := by ring
-    have e2 : ccS op * (X c + S c + iterSum (fun i => X i + S i) (c + 1) m) =
-      ccS op * (X c + S c) + ccS op * iterSum (fun i => X i + S i) (c + 1) m := by ring
+    have e2 : ccS op * (X c + S c + P c + iterSum (fun i => X i + S i + P i) (c + 1) m) =
+      ccS op * (X c + S c + P c) + ccS op * iterSum (fun i => X i + S i + P i) (c + 1) m := by ring
     omega
 
-/-- **The children's proofs' loop's instructions**: the iterations from child `c` weigh at most
-`main_loop7`'s frame and `verify_sub`'s bound `V c` each. -/
+/-- **The children's proofs' loop's instructions**: the iterations from child `c` weigh at most `main_loop7`'s frame and `verify_sub`'s bound `V c` each. -/
 theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ c, c < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pvs c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
@@ -140,9 +137,9 @@ theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → �
     obtain ⟨σ, bufs, ks, rfl, hKT⟩ := h
     have hv' := hv
     obtain ⟨fn, hf, -, es', vs', hw, -, hes, hk⟩ := hv'
-    rw [find_l6, Option.some.injEq] at hf
+    rw [l6_idx, Option.some.injEq] at hf
     subst hf
-    have hw' : walk σ (coreProgram.getD idx% «main_loop7» default).body = .ret (l6Evs σ) [] := l6_walk σ
+    have hw' : walk σ (fn% «main_loop7»).body = .ret (l6Evs σ) [] := l6_walk σ
     rw [hw'] at hw
     injection hw with he
     subst he
@@ -215,34 +212,45 @@ theorem hEs_lt {s : NodeStatement} {w : NodeWitness}
   unfold B1.Main.hEs
   by_cases hc : c < w.children.length
   · rw [B1.Main.getD_map_lt _ _ _ hc]
-    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2
+    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2.1
   · rw [List.getD_eq_default _ _ (by simpa using hc)]
     norm_num
 
-/-- **The honest children's loop's instructions of `op`**: on the tree `main`'s completeness gives
-it (`mainPredsH`'s `T5`), at most `l5C op` per child and `ccS op` per child's claim. -/
+theorem hEp_lt {s : NodeStatement} {w : NodeWitness}
+    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEp w c < 2 ^ 23 := by
+  unfold B1.Main.hEp
+  by_cases hc : c < w.children.length
+  · rw [B1.Main.getD_map_lt _ _ _ hc]
+    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2.2
+  · rw [List.getD_eq_default _ _ (by simpa using hc)]
+    norm_num
+
+/-- **The honest children's loop's instructions of `op`**: on the tree `main`'s completeness gives it (`mainPredsH`'s `T5`), at most `l5C op` per child and `ccS op` per child's claim or leanPCS statement. -/
 theorem l5_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {Pd : Tree → Prop} {Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
+    {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pvs).T5 t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T5 t) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (End.work s w) := by
   have h1 := l5_weight_le op (X := fun c => (B1.Main.hKid s w c).ex)
-    (S := fun c => (B1.Main.hKid s w c).es) (MX := B1.Main.hMonoX s w) (MS := B1.Main.hMonoS s w)
+    (S := fun c => (B1.Main.hKid s w c).es) (P := fun c => (B1.Main.hKid s w c).ep) (MX := B1.Main.hMonoX s w)
+    (MS := B1.Main.hMonoS s w) (MP := B1.Main.hMonoP s w)
     (fun c => by have := hEx_lt hl c; show B1.Main.hEx w c / 17 < _; omega)
     (fun c => by have := hEs_lt hl c; show B1.Main.hEs w c / 17 < _; omega)
+    (fun c => by have := hEp_lt hl c; show B1.Main.hEp w c / 17 < _; omega)
     w.children.length 0 rd t args rets hT hv hb
   have h2 := iterSum_l5B_le op (fun c => (B1.Main.hKid s w c).ex) (fun c => (B1.Main.hKid s w c).es)
-    (B1.Main.hMonoX s w) (B1.Main.hMonoS s w) 0 w.children.length
+    (fun c => (B1.Main.hKid s w c).ep) (B1.Main.hMonoX s w) (B1.Main.hMonoS s w) (B1.Main.hMonoP s w) 0
+    w.children.length
   let C : List ℕ := w.children.map fun ch => ch.statement.claims.xmss.length +
-    ch.statement.claims.sphincs.length
-  have hXS : iterSum (fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es) 0
+    ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length
+  have hXS : iterSum (fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es + (B1.Main.hKid s w i).ep) 0
       w.children.length ≤ (End.work s w).childClaims := by
-    have hle := iterSum_le (A := fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es)
+    have hle := iterSum_le
+      (A := fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es + (B1.Main.hKid s w i).ep)
       (B := fun i => C.getD i 0) (fun i => by
-        have := B1.Main.kid_counts w i
-        show B1.Main.hEx w i + B1.Main.hEs w i ≤ _
-        simp only [C]
-        omega) 0 w.children.length
+        show B1.Main.hEx w i + B1.Main.hEs w i + B1.Main.hEp w i ≤ _
+        simp only [C, B1.Main.hEx, B1.Main.hEs, B1.Main.hEp, List.getD_eq_getElem?_getD, List.getElem?_map]
+        cases w.children[i]? <;> exact le_rfl) 0 w.children.length
     have := iterSum_getD C 0 (fun i => C.getD i 0) (fun i _ => by
       simp only [Nat.zero_add]; rw [List.getD_eq_getElem])
     simp only [C, List.length_map] at this
@@ -263,13 +271,13 @@ def l6V (op : Opcode) (μ r : ℕ) : ℕ := (omT op).getD 5 0 + vsCnt op μ r
 gives it (`mainPredsH`'s `T6`), each child's `verify_sub` within `vsCnt op` at its announced stack log
 and rate, at most `l6V op μ r` per child of announced shape `(μ, r)`. -/
 theorem l6_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {Pd : Tree → Prop} {Pvs : ℕ → Tree → Prop}
+    {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop}
     (hPv : ∀ c (hc : c < w.children.length) (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
         t.weight (B2C.ωArm B2C.xmssArmC op) ≤
           vsCnt op (childShape End.bytecode w.children[c]).1 (childShape End.bytecode w.children[c]).2)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pvs).T6 t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T6 t) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l6Lin (l6V op) (End.work s w) := by
   let L : List ℕ := w.children.map fun ch =>
     vsCnt op (childShape End.bytecode ch).1 (childShape End.bytecode ch).2
