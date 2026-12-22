@@ -13,8 +13,8 @@ was not data memory then (the blocks the function allocates). Each cut's facts `
 
 The frame's pieces the cuts after the prologue share: the regions `rsF` (the frame with the stack arguments, the
 result, the five GOT slots), their labels `labsF` and read-only ones `roF`; the words `baseW` (the GOT slots', the
-stack arguments', the return address and the six pushes); the dirty ranges `dirtyF` (the frame below the pushes,
-the result).
+stack arguments', the return address and the six pushes); the dirty ranges `dirtyF` (the frame below the return
+address, the result).
 
 Ghosts: below 18 the fixed ones; 18 to 22 the GOT slots' bases; 23 to 30 the stack arguments; from 31 each cut's
 own.
@@ -53,8 +53,9 @@ def pushW : List Write :=
 /-- The words every cut after the prologue keeps: the GOT slots', the stack arguments', `pushW`. -/
 def baseW : List Write := gotWords 1 gotSyms ++ argW ++ pushW
 
-/-- The bytes a cut after the prologue may have changed: the frame below the pushes, the result. -/
-def dirtyF : List (Nat × Nat × Nat) := [(0, 0, 2416), (1, 0, 120)]
+/-- The bytes a cut after the prologue may have changed: the frame below the return address (the pushes
+too: they were the caller's stack), the result. -/
+def dirtyF : List (Nat × Nat × Nat) := [(0, 0, fsz), (1, 0, 120)]
 
 end
 
