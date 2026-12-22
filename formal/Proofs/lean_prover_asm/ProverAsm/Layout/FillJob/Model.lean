@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Heavy
 
 /-!
 # The fills' model: a window's word is its block's
@@ -147,5 +148,7 @@ theorem fill_getD (kind : TableKind) (a : FillArgs) {i : Nat} (hi : (a.out.getD 
     exact this
 
 end
+
+#guard_axioms fill_getD
 
 end ProverAsm.Contract.Layout
