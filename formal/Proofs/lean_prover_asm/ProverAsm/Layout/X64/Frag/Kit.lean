@@ -90,34 +90,6 @@ theorem scratchRet_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) {p : 
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (by unfold NoWrap; rw [hsub]; omega) h
   exact hstk.2.2 i hi
 
-/-- **`layout_of`'s GOT slots** at a call into it: from its runtime precondition (the slots hold their functions,
-off its stack, none of the runtime's) and its two areas, not wrapping and holding no slot's byte. -/
-theorem layoutOfGot_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {d : MachineData}
-    (hrt : RtPre rt S σ d) (ha : ∀ a ∈ [(reg d .rdi, 208), (reg d .rcx, 48)], NoWrap a.1 a.2 ∧ GotApart a.1 a.2) :
-    ProverAsm.Contract.Bus.Callees.LayoutOfGot σ S d := by
-  obtain ⟨hstk, -, -, -, ⟨hslots, -, hpw⟩, hoff⟩ := hrt
-  have hsub : ProverAsm.Contract.Bus.Callees.layoutOfGot.Sublist runtimeSyms := by decide
-  have hsubN := Fragment.sub_toNat hstk.1
-  have h1 := hstk.1
-  have h2 := hstk.2.1
-  refine ⟨⟨fun l hl => ?_, hpw.sublist hsub⟩, fun l hl i hi => (hslots l (hsub.subset hl)).2.2 i hi⟩
-  have hl' := hsub.subset hl
-  obtain ⟨hw, hnw, -⟩ := hslots l hl'
-  have hslot : ∀ p, InRange (gotAddr l) 8 p → ∃ i < 8, p = gotAddr l + BitVec.ofNat 64 i :=
-    fun p hp => Fragment.off_of_inRange hnw hp
-  refine ⟨ProverAsm.Runtime.bytesAt_of_word hw, hnw, ?_, fun a haa => ?_⟩
-  · refine Fragment.apart_of_disjoint (by decide) (by omega) hnw (by unfold NoWrap; rw [hsubN]; omega)
-      fun p h1 h2 => ?_
-    obtain ⟨i, hi, rfl⟩ := hslot p h1
-    exact hoff l hl' i hi h2
-  · obtain ⟨hnwa, hga⟩ := ha a haa
-    have hpos : 0 < a.2 := by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at haa
-      rcases haa with rfl | rfl <;> exact Nat.succ_pos _
-    refine Fragment.apart_of_disjoint (by decide) hpos hnw hnwa fun p h1 h2 => ?_
-    obtain ⟨i, hi, rfl⟩ := hslot p h1
-    exact hga l hl' i hi h2
-
 /-! ## The bytes the fragment writes -/
 
 /-- The frame's clobbered slots, `(offset from RSP, bytes)`: `proveLayoutOfLoc`'s `frame`. -/
