@@ -761,15 +761,16 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [List.range_eq_range']; exact CoreMode.paramsN_eq _ 0 hpar
   suffices hB : CoreMode.HonB r.img Cf s.fp e.σ by
     -- its semantic contracts' obligations, at a valuation agreeing with the instance's below `GB`
-    have hsemOf : ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = e.σ v) →
+    have hsemOf : CoreMode.lkK Cf.fn = none → ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = e.σ v) →
         (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
           ∀ j v, vs[j]? = some v → σ' (.n (CoreMode.GB + j)) = e.σ (.n v)) →
-        CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun σ' hag hvg hB' ↦ by
+        CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun hlk0 σ' hag hvg hB' ↦ by
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        obtain ⟨-, hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
-          (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
+          (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
+          (hxpre hlk0) hxpost hfa
           (by simpa [Program.id_of_find? hfind] using hreq) σ'
           hag hvg
           (by rw [hfpL]; exact hB')
@@ -784,7 +785,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       -- a linked stream: its ghost words its own parameter words, then the word its link names (`honF_lk`)
       have hgl1 : CoreMode.lkGl Cf = true := by
         simpa only [CoreMode.glOk, hlk, Option.isSome_some, Bool.cond_true] using hgl0
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, hfam, hvk, -, -, -⟩ := lkGl_spec hgl1
+      obtain ⟨_, -, -, -, -, -, -, -, -, -, hfam, hvk, -, -, -⟩ := lkGl_spec hgl1
       obtain ⟨fam, hlf⟩ := Option.isSome_iff_exists.mp hfam
       have hlf' : CoreMode.FnReg.lkFams.lookup Cf.fn.id = some fam := hlf
       have hfpE : s.fp = e.I.fp := hfpL.symm
@@ -800,13 +801,13 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       -- its semantic contracts' obligations, but for the linked stream's run
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        obtain ⟨hxpre, -, hxpost, hfa, hreq⟩ := hCfO.semX hsf
         have hfa' : (Cf.semV.fn.loop || !CoreMode.faTail Cf.semV || CoreMode.faNeed Cf.semV) = true := hfa
         have hreq' : ∀ q ∈ CoreMode.FnReg.semReqOf Cf.fn.id, q ∈ Cf.semV.H.sig.preR := hreq
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf.semV
           (by rw [Program.id_of_find? hfind]; exact hfind) hsm0
-          (fun q hq ↦ hxpre q (List.mem_filter.mp hq).1) hxpost hfa'
+          hxpre hxpost hfa'
           (by simpa [Program.id_of_find? hfind] using hreq') σ' hag
           (fun vs h ↦ by
             have h' : CoreMode.vgK Cf.fn = some vs := h
@@ -858,10 +859,10 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         fun v hv ↦ CoreMode.setG_eq hv
       refine ⟨CoreMode.setG e.σ (vs.map fun v ↦ e.σ (.n v)), CoreMode.honB_setG hB hng, fun hxw ↦ ?_,
         (fun d b k h ↦ by rw [hgle] at h; cases h), (fun c j hc ↦ by rw [hgw0] at hc; cases hc),
-        (hsemOf _ hag (fun vs' h ↦ by rw [hvk, Option.some.injEq] at h; subst h; exact ⟨hgh, hσg⟩)
+        (hsemOf hlk _ hag (fun vs' h ↦ by rw [hvk, Option.some.injEq] at h; subst h; exact ⟨hgh, hσg⟩)
           (CoreMode.honB_setG hB hng)).semV,
         hlkOf _ hag (hWg _ hng) (CoreMode.honB_setG hB hng)
-          (hsemOf _ hag (fun vs' h ↦ by rw [hvk, Option.some.injEq] at h; subst h; exact ⟨hgh, hσg⟩)
+          (hsemOf hlk _ hag (fun vs' h ↦ by rw [hvk, Option.some.injEq] at h; subst h; exact ⟨hgh, hσg⟩)
             (CoreMode.honB_setG hB hng))⟩
       exact resOk_instG hr hI hIt hfind hres0 hparF hxw (fun m hm ↦ hag (.n m) hm)
         (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, hml] at hx)
@@ -888,9 +889,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         (by rw [Program.id_of_find? hfind]; exact hIt) _ (by rw [Program.id_of_find? hfind]; exact hfind) hck hF.hdr1
       refine ⟨CoreMode.setG e.σ gw, CoreMode.honB_setG hB hng, fun hxw ↦ ?_, ?_,
         (fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc),
-        (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
+        (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
           hlkOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hWg _ hng) (CoreMode.honB_setG hB hng)
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
       · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
           (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))
           (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, cmK_mlK hck] at hx)
@@ -914,9 +915,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       have hD0 : D ≠ 0 := stK_D hsk
       refine ⟨CoreMode.setG e.σ [refMem r.img (a + D), ofK (Parameters.g ^ a)], CoreMode.honB_setG hB hng,
         fun hxw ↦ ?_, ?_, (fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc),
-        (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
+        (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
           hlkOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hWg _ hng) (CoreMode.honB_setG hB hng)
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
       · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
           (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))
           (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, hmk] at hx) hsub
@@ -935,8 +936,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         · -- no ghost: its residuals and linked cells at its valuation
           rw [Bool.and_eq_true, Bool.and_eq_true] at hgl1
           obtain ⟨⟨hgl1, -⟩, hgw0⟩ := hgl1
-          refine ⟨e.σ, hB, fun hxw ↦ ?_, ?_, fun c j hc ↦ ?_, (hsemOf _ (fun _ _ ↦ rfl) (hvn _) hB).semV,
-            hlkOf _ (fun _ _ ↦ rfl) rfl hB (hsemOf _ (fun _ _ ↦ rfl) (hvn _) hB)⟩
+          refine ⟨e.σ, hB, fun hxw ↦ ?_, ?_, fun c j hc ↦ ?_, (hsemOf hlk _ (fun _ _ ↦ rfl) (hvn _) hB).semV,
+            hlkOf _ (fun _ _ ↦ rfl) rfl hB (hsemOf hlk _ (fun _ _ ↦ rfl) (hvn _) hB)⟩
           · exact resOk_inst hr hI hIt hfind hres0 hmk hsk hck hvk hlk (List.isEmpty_iff.mp hgw0) hparF hxw
           · rw [← hfpL]
             exact glF_inst hr hI hIt hfind hpN hLk hgl1 hF.hdr1 _
@@ -948,9 +949,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
             simp only [CoreMode.gwSlots, Bool.and_eq_true] at hgs; exact hgs.2
           refine ⟨CoreMode.setG e.σ (Cf.H.sig.gw.map fun x ↦ (r.img.read (x.1.addrW (CoreMode.vw e.σ))).getD 0),
             CoreMode.honB_setG hB hng, fun hxw ↦ ?_, fun d b k h ↦ ?_, CoreMode.gwR_setG hgs,
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
           hlkOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hWg _ hng) (CoreMode.honB_setG hB hng)
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
           · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
               (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))
               (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, hmk] at hx)
@@ -966,9 +967,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         obtain ⟨a, hglF⟩ := alGlF_inst hr hI hIt hfind hpN hLk hany hF.hdr1 hgh hnp
         refine ⟨CoreMode.setG e.σ [ofK (Parameters.g ^ a)], CoreMode.honB_setG hB hng, fun hxw ↦ ?_, ?_,
           (fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc),
-          (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
+          (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
           hlkOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hWg _ hng) (CoreMode.honB_setG hB hng)
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
         · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
             (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm))
             (fun x hx ↦ by cases x <;> simp [CoreMode.mlSub, hmk] at hx)
@@ -988,9 +989,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         (by rw [Program.id_of_find? hfind]; exact hIt) _ (by rw [Program.id_of_find? hfind]; exact hfind) hmk hF.hdr1
       refine ⟨CoreMode.setG e.σ gw, CoreMode.honB_setG hB hng, fun hxw ↦ ?_, ?_,
         (fun c j hc ↦ by rw [List.isEmpty_iff.mp hgw0] at hc; cases hc),
-        (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
+        (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng)).semV,
           hlkOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hWg _ hng) (CoreMode.honB_setG hB hng)
-            (hsemOf _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
+            (hsemOf hlk _ (fun v hv ↦ CoreMode.setG_eq hv) (hvn _) (CoreMode.honB_setG hB hng))⟩
       · exact resOk_instG hr hI hIt hfind hres0 hparF hxw
           (fun m hm ↦ CoreMode.setG_eq (show (V.n m).idx < CoreMode.GB from hm)) hsub
           (fun x hx ↦ by cases x <;> simp [CoreMode.stSub, hsk] at hx)
