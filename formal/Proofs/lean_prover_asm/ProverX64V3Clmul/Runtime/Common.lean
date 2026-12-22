@@ -18,7 +18,7 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `RtPre.of_same`: the runtime's precondition survives the caller's writes outside the runtime's
   memory and the scratch stack, with RSP unchanged.
 - `retOf_congr`: the return address of states with the same RSP and the same bytes there.
-- `RtPre.of_push`: the runtime's precondition after a push.
+- `RtPre.of_push`, `RtPre.of_pushW`: the runtime's precondition after a push, and writes off the runtime.
 - `df_then`: the direction flag kept along a run, where every step keeps it (`DfKept`).
 - `rtStep_of_offRt`: a job's run that writes only bytes off the runtime's state keeps it and the
   workers' scratches (`RtStep` to `σ` and `lines`).
@@ -82,19 +82,22 @@ theorem RtPre.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m
     GotSlots.of_sameOutside h.2.2.2.2.1 hw hgot,
     fun l hl i hi hp ↦ h.2.2.2.2.2 l hl i hi (by unfold scratchRet at hp ⊢; rwa [hr] at hp)⟩
 
-/-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
-memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
-theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
-    (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
+/-- **The runtime's precondition after a push and writes `W`**: RSP `j` bytes lower, the mapped bytes
+kept, and memory changed only in the `j` bytes below the old RSP, the old scratch stack's top, and in `W`,
+none of the runtime's and apart from its GOT slots. -/
+theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+    {W : BitVec 64 → Prop} (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : Kept m.dmem m'.dmem)
-    (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
+    (hw : SameOutside m.dmem m'.dmem (fun q ↦ InRange (rspOf m - BitVec.ofNat 64 j) j q ∨ W q))
+    (hown : ∀ q, W q → ¬ σ.own q)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     RtPre rt S σ m' := by
   obtain ⟨⟨hS, hr8, hmap⟩, hinv, hla, hsc, hgs, hgo⟩ := h
   unfold scratchRet at hsc
   -- The bytes below the old RSP and the new call's stack are inside the old call's stack.
   have hin : ∀ q, InRange (rspOf m - BitVec.ofNat 64 j) j q →
       InRange (rspOf m - BitVec.ofNat 64 (S + j)) (S + j + 8) q := fun q hq ↦ by
-    clear hinv hla hsc hw hmap hk hgs hgo
+    clear hinv hla hsc hw hmap hk hgs hgo hown hgot
     generalize rspOf m = r at *
     unfold InRange at hq ⊢
     bv_omega
@@ -105,12 +108,14 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
       unfold InRange at hp ⊢
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S] at hp
       omega
-  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hsc p (hin p hW) hp,
+  refine ⟨?_, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hW.elim (fun hW ↦ hsc p (hin p hW) hp)
+      fun hW ↦ hown p hW hp,
     LiveApart.of_kept hla hk, fun p hp ↦ hsc p (hnew p hp),
-    GotSlots.of_sameOutside hgs hw fun l hl i hi hW ↦ hgo l hl i hi (hin _ hW),
+    GotSlots.of_sameOutside hgs hw fun l hl i hi hW ↦ hW.elim (fun hW ↦ hgo l hl i hi (hin _ hW))
+      (hgot l hl i hi),
     fun l hl i hi hp ↦ hgo l hl i hi (hnew _ hp)⟩
   rw [StackOk, hr]
-  clear hinv hla hsc hw hgs hgo hin hnew
+  clear hinv hla hsc hw hgs hgo hin hnew hown hgot
   generalize rspOf m = r at *
   have hj : (r - BitVec.ofNat 64 j).toNat = r.toNat - j := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
@@ -119,6 +124,16 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
   rwa [show r - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
     r - BitVec.ofNat 64 j - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
+
+/-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
+memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
+theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+    (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
+    (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
+    RtPre rt S σ m' :=
+  RtPre.of_pushW (W := fun _ ↦ False) h hr hk (fun p hp ↦ hw p fun h ↦ hp (.inl h)) (fun _ h ↦ h.elim)
+    fun _ _ _ _ h ↦ h
 
 /-- **A call through a procedure linkage table entry**: `l@PLT` jumps through `l`'s GOT slot
 (`PltJmp`), which the runtime's precondition holds (`GotSlots`, `l` among `runtimeSyms`), so `l`'s
