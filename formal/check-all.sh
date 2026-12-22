@@ -562,6 +562,7 @@ prover_end() {
   axioms Proofs/prover_end ProverEnd.Opening ProverEnd.accepts_of_follows ProverEnd.accepts_opening \
     ProverEnd.accepts_opening_leanIsa ProverEnd.restClaims_eq
   axioms Proofs/prover_end ProverEnd.End ProverEnd.specSide
+  axioms Proofs/prover_end ProverEnd.Complete ProverEnd.modelCompleteness ProverEnd.machineBytes_eq_proof
   replay Proofs/prover_end
 }
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
