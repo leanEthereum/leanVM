@@ -264,6 +264,7 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
 sym_walk w22 := run code (jumpTable code) cuts c22.i c22.S
 sym_walk w45 := run code (jumpTable code) cuts c45.i c45.S
+sym_walk w109 := run code (jumpTable code) cuts c109.i c109.S
 sym_walk w125 := run code (jumpTable code) cuts c125.i c125.S
 sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
 sym_walk w180 := run code (jumpTable code) cuts c180.i c180.S
