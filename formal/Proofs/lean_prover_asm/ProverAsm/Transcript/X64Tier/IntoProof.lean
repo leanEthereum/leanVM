@@ -5,10 +5,8 @@ public import ProverAsm.Transcript.X64Tier.IntoProof.Free
 /-!
 # `ProverState::into_proof` of the `x86v3clmul` tier meets its contract
 
-`intoProof_correct`: the ingested code, placed, meets `IntoProofSpec` with the package-local
-`IntoProofExtra` added to its precondition, given `do_reserve_and_handle`'s contract with
-`ReserveSpecOwn`'s postcondition and `free`'s (`FreeSpec`). Both package-local pieces
-(`IntoProof/Defs.lean`) are swapped for the Bridge's at the union refresh.
+`intoProof_correct`: the ingested code, placed, meets `IntoProofSpec` given `do_reserve_and_handle`'s
+contract and `free`'s (`IntoProofCallees`).
 
 The proof: the prologue to the first loop's head (`Ctx.fromEntry`), then each cut's step
 (`Ctx.from1` … `Ctx.from12r`) to another cut at a smaller measure `μ` or the end, tied by
@@ -25,18 +23,6 @@ open ProverX64V3Clmul.Transcript.ProverStateIntoProof
 
 @[expose] public section
 
-/-- `into_proof`'s contract, its precondition with `IntoProofExtra`. -/
-def IntoProofSpecExtra [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h, SpecOrStop (Kraken.label! intoProofSym)
-    (fun m => IntoProofPre rt S σ sponge proof openings h m ∧ IntoProofExtra S σ h m)
-    (IntoProofPost rt S σ proof openings h)
-
-/-- `into_proof`'s ingested code, placed, meets its contract given `do_reserve_and_handle`'s (with
-`ReserveSpecOwn`) and `free`'s. -/
-def IntoProofCorrect : Prop :=
-  ∀ [Host] {k : Nat} (_hPlaced : Placed code k) (rt : Runtime) (S : Nat)
-    (_hReserve : ReserveSpecOwn rt S) (_hFree : FreeSpec rt S), IntoProofSpecExtra rt S
-
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
@@ -45,7 +31,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
 include hc
 
 /-- **Each cut's step**: to the end or another cut at a smaller measure. -/
-theorem Ctx.step (hR : ReserveSpecOwn rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
@@ -83,7 +69,7 @@ theorem Ctx.step (hR : ReserveSpecOwn rt S) (hF : FreeSpec rt S) {k : Nat} (hp :
       h1.elim .inl fun ⟨g', h2⟩ => .inr ⟨7, g', h2⟩
 
 /-- **The function from its entry.** -/
-theorem Ctx.run (hR : ReserveSpecOwn rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
+theorem Ctx.run (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
     Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
   (hc.fromEntry hp).bind fun _ ⟨_, hA⟩ =>
     Cfg.spec2 node (fun _ => Hp S σ0 h m0) (fact rt σ0 proof O h m0) (μ O h)
@@ -91,12 +77,17 @@ theorem Ctx.run (hR : ReserveSpecOwn rt S) (hF : FreeSpec rt S) {k : Nat} (hp : 
 
 end
 
-/-- **`into_proof` meets its contract.** -/
-theorem intoProof_correct : IntoProofCorrect := by
-  intro _ k hp rt S hR hF σ sponge proof openings h m0 hpre
+/-- **`into_proof` meets its contract** given `do_reserve_and_handle`'s and `free`'s. -/
+theorem intoProof_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
+    (hR : ReserveSpec rt S) (hF : FreeSpec rt S) : IntoProofSpec rt S := by
+  intro σ sponge proof openings h m0 hpre
   have hl : Kraken.label! intoProofSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   exact Ctx.run hpre hR hF hp
+
+/-- **`IntoProofCorrect`** on the placed code. -/
+theorem intoProof_correct (k : Nat) : IntoProofCorrect (fun [Host] => Placed code k) :=
+  fun hp rt S ⟨hR, hF⟩ => intoProof_spec hp rt S hR hF
 
 end
 

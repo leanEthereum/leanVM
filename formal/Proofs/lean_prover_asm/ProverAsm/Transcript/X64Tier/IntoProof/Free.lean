@@ -316,7 +316,8 @@ theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
     have w16 := wordAt_of_bytes b16
     rw [ofNat_toNat_of_le hH.vec.1.2.2.2] at w16
     rw [show reg m0 .rdi + BitVec.ofNat 64 0 = reg m0 .rdi by simp] at w0
-    refine ⟨hH.move hk (fun p hp' => he p fun ho => ?_) ⟨w0, wordAt_of_bytes b8, w16,
+    refine ⟨hH.move hk (fun p hp' => he p fun ho => ?_)
+      (fun l hl i hi => he _ (hc.got_not_ours hl hi)) ⟨w0, wordAt_of_bytes b8, w16,
       hH.vec.1.2.2.2⟩, fun p hp' => (he p (hc.open_bytes hp' (i := 0)).2.1).trans
         (hrd p (by obtain ⟨r, hr, hin⟩ := hp'; exact ⟨r, List.mem_append_left _ hr, hin⟩))⟩
     rcases hp' with h1 | h1
@@ -428,7 +429,7 @@ theorem Ctx.end_ret_leaf {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → Machi
   obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc hex
   have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
   exact .inl ⟨hpc', hrsp', hc.end_ret hsv' (hc.post_frame hrs h17 h4 h5 hl hso')
-    (hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id) hcap (hm.df.trans hdf)⟩
+    (hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id) hcap (hm.df.trans hdf)⟩
 
 /-- **The end by the tail jump to `free`, from a leaf that writes nothing**. -/
 theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
@@ -449,7 +450,7 @@ theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
   have hso2 := hc.post_frame hrs h17 h4 h5 hl hso'
   have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
   exact hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv' hso2
-    (hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id) hrdi hcap (hm.df.trans hdf)
+    (hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id) hrdi hcap (hm.df.trans hdf)
 
 /-- The openings' `Vec` at a cut of the free loop: its capacity and count. -/
 theorem Ctx.tail_loads {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -710,7 +711,7 @@ theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
     have hi1 : i + 1 < O.length := by omega
     have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf wr12
     have hra' : RdA h m0 st'.data := fun p hp' => (hs p id).trans (hra p hp')
-    have hH' := hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id
+    have hH' := hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id
     have e23 : gOf σ12 (c12.envAt k g st.data) 23 = BitVec.ofNat 64 (O.length - (i + 1)) := by
       show BinOp.apply .sub .W64 (g 23) (BitVec.ofNat 64 1) = _
       rw [h23, ofNat_sub_one (by omega) (hlt _), show O.length - i - 1 = O.length - (i + 1) by omega]
@@ -793,7 +794,7 @@ theorem Ctx.from12r (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat
     have hi1 : i + 1 < O.length := by omega
     have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf wrr12
     have hra' : RdA h m0 st'.data := fun p hp' => (hs p id).trans (hra p hp')
-    have hH' := hH.transport (hm.kept_ro hA.wf) fun p _ => hs p id
+    have hH' := hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id
     have e23 : gOf σr12 (c12r.envAt k g st.data) 23 = BitVec.ofNat 64 (O.length - (i + 1)) := by
       show BinOp.apply .sub .W64 (g 23) (BitVec.ofNat 64 1) = _
       rw [h23, ofNat_sub_one (by omega) (hlt _), show O.length - i - 1 = O.length - (i + 1) by omega]

@@ -113,15 +113,21 @@ theorem mem_freedTo {h : PsHeap} {i : Nat} {r : Region} (hr : r ∈ freedTo h i)
   exact List.mem_flatMap.mpr ⟨v, List.mem_of_mem_take hv, hr⟩
 
 section
-variable {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
-  {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
+variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
+  {freed : List Region} {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
+  {hp : VecHdr}
 
-/-- **The `Vec` moved**: its header copied to `b`, the runtime's memory and the block kept. -/
+/-- **The `Vec` moved**: its header copied to `b`, the runtime's memory, the block and the GOT slots
+kept. -/
 theorem HeapAt.move (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {d' : DataMem} {b : BitVec 64}
     (hk : Kept d d') (he : ∀ p, σ'.own p ∨ InRegions (hp.block 1) p → d'.get? p = d.get? p)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8,
+      d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i))
     (hv : VecHdrAt d' b hp bytes.length) : HeapAt rt σ0 h m0 freed d' b bytes σ' hp :=
   { hH with
     inv := rt.inv_frame σ' d d' hH.inv fun p hp' => he p (.inl hp')
+    apart := LibcWitness.LiveApart.kept hH.apart hk
+    got := LibcWitness.GotSlots.frame hH.got hg
     vec := ⟨hv, fun c hc => ⟨(hH.vec.2.1 c hc).1, (hH.vec.2.1 c hc).2.1.of_kept hk,
       (hH.vec.2.1 c hc).2.2⟩, fun i hi => by
         rw [he _ (.inr (inBlock_of_lt (by have := hH.vec.1.2.2.2; omega)))]
@@ -202,6 +208,22 @@ theorem Ctx.inLim_post {A : Cut2} (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 
     exact .inr (.inr (.inl (.inl (by rw [inRange_iff hon]; simp only [vecSize]; omega))))
 
 omit [Host] hc in
+/-- Two ranges that do not wrap, the first nonempty and none of its bytes in the second, are
+apart. -/
+theorem apart_of_bytes {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m) (ha : NoWrap a n)
+    (hb : NoWrap b m) (h : ∀ i < n, ¬InRange b m (a + BitVec.ofNat 64 i)) : Apart a n b m := by
+  unfold Apart
+  refine Classical.byContradiction fun hc => ?_
+  unfold NoWrap at ha hb
+  by_cases hab : a.toNat ≤ b.toNat
+  · have h0 := h (b.toNat - a.toNat) (by omega)
+    rw [inRange_iff hb, toNat_add_ofNat _ _ (by omega)] at h0
+    omega
+  · have h0 := h 0 hn
+    rw [inRange_iff hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
+    omega
+
+omit [Host] hc in
 theorem pushed_zero (O : List (List UInt8)) : pushed O 0 = O.reverse.flatten := by
   simp [pushed]
 
@@ -212,8 +234,42 @@ theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp
     (hH : HeapAt rt σ0 h m0 freed m'.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
     (hf : ∀ r ∈ freed, r ∈ h.blocks) (hall : ∀ b ∈ h.blocks, b ∈ h.proof.block 1 ∨ b ∈ freed)
     (hdf : m'.df = false) : IntoProofPost rt S σ0 proof O h m0 m' := by
-  refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_⟩, ?_, fun b => ?_, .inr fun b hb => ?_,
-    hdf⟩
+  -- The result's block: none of its bytes the function's own memory.
+  have hblk : ∀ b ∈ hp.block 1, ∀ {q : BitVec 64} {n : Nat}, 0 < n → NoWrap q n →
+      (∀ p, InRange q n p → Ours S m0 p) → Apart b.1 b.2 q n := fun b hb q n hn hq hO =>
+    apart_of_bytes (block_pos hb) hn (hH.blockNw b hb) hq fun i hi hin =>
+      hc.ours_not_src (freed := []) (by simp) (hO _ hin) (hH.origin b hb i hi)
+  have hsO := hc.disj
+  refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got⟩, ?_, fun b => ?_,
+    .inr fun b hb => ?_, ?no, ?disj, hdf⟩
+  case no =>
+    rintro p ⟨r, hr, hin⟩ ho
+    rw [List.mem_singleton] at hr
+    subst hr
+    exact hc.ours_not_src hf (.inr (.inl hin)) (hH.own p ho)
+  case disj =>
+    refine ⟨fun r hr => ?_, ?_⟩
+    · simp only [List.mem_cons] at hr
+      rcases hr with rfl | rfl | hr
+      · exact hc.outNw
+      · exact hc.stackNw
+      · exact hH.blockNw r hr
+    · refine List.Pairwise.cons (fun r hr => ?_) (List.Pairwise.cons (fun r hr => ?_) ?_)
+      · simp only [List.mem_cons] at hr
+        rcases hr with rfl | hr
+        · have := (List.pairwise_cons.mp hsO.2).1 (reg m0 .rdi, vecSize) (by simp)
+          unfold Apart at this ⊢
+          omega
+        · have := hblk r hr (show 0 < vecSize by decide) hc.outNw fun p hp' => .inr (.inl hp')
+          unfold Apart at this ⊢
+          dsimp only at this ⊢
+          omega
+      · have := hblk r hr (by unfold intoProofStack; omega) hc.stackNw fun p hp' => .inl hp'
+        unfold Apart at this ⊢
+        simp only [stackRegion] at this ⊢
+        omega
+      · unfold VecHdr.block
+        split <;> simp
   · rcases hH.own p ho with h1 | h1 | ⟨r, hr, h1⟩ | ⟨r, hr, h1⟩
     · exact .inl h1
     · exact .inr (.inl h1)
@@ -337,7 +393,8 @@ theorem Ctx.rtPre_of {d : MachineData} {o : Nat} (ho : o ≤ 80)
     unfold scratch
     rw [inRange_iff (by omega), inRange_iff (by omega), s1]
     omega
-  refine ⟨⟨⟨by omega, by omega, fun i hi => ?_⟩, hH.inv, hH.apart, fun p hp' ho' => ?_⟩,
+  refine ⟨⟨⟨by omega, by omega, fun i hi => ?_⟩, hH.inv, hH.apart, fun p hp' ho' => ?_, hH.got,
+    fun l hl i hi hin' => hc.got_not_ours hl hi (.inl (hin _ hin').1)⟩,
     fun p hp' => (hin p (inRange_widen hp' (by omega))).2 ?_⟩
   · have e : rspOf d - BitVec.ofNat 64 S + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 (intoProofStack S) + BitVec.ofNat 64 (80 - o + i) := by

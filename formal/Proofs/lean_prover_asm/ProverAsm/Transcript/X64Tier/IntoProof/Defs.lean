@@ -5,22 +5,11 @@ public import Elf.X64.Sym.Cfg.Rt
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
 /-!
-# `into_proof`: the package's assumptions and the invariants of its cuts
+# `into_proof`: the invariants of its cuts
 
-**Package-local assumptions** (until the union refresh brings the Bridge's fixes):
-
-- `ReserveSpecOwn`: `ReserveSpec` whose postcondition also says the runtime does not own the
-  `Vec`'s 24 bytes afterwards (`NotOwned σ' [(a, vecSize)]`). `ReserveSpec`'s `RtPost` lets the
-  runtime own the header it was given, so a second call's `ReservePre` does not follow from the
-  first's post.
-- `IntoProofExtra`: at the entry, `free`'s GOT slot holds `free`, apart from the stack, `out`, `ps`
-  and the state's blocks (`GotAt`), not the runtime's; every live block is data memory, which makes
-  a block a call hands out distinct from the live blocks it did not take back; and the state's
-  blocks are not at address `0`, which `free` would not take back.
-
-**Invariants.** `Out` is the function's outer memory: the runtime's memory at the entry, the
-callees' scratch stack below the frame, and the state's blocks. `HeapAt freed d a bytes σ' hp`: the
-runtime is at `σ'` in `d`, owning only what it owned, what was unmapped, the proof's old block and
+`Out` is the function's outer memory: the runtime's memory at the entry, the callees' scratch stack
+below the frame, and the state's blocks. `HeapAt freed d a bytes σ' hp`: the runtime is at `σ'` in
+`d`, its live blocks mapped and its GOT slots in place, owning only what it owned, what was unmapped, the proof's old block and
 the blocks freed so far (`freed`); the `Vec<u8>` at `a` holds `bytes` in the block `hp`, which is
 the old one or one handed out of those bytes (`origin`); the live blocks are the entry's but the
 proof's old one and `freed`, and `hp`'s.
@@ -32,32 +21,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
 @[expose] public section
-
-/-! ## The package-local assumptions -/
-
-/-- `do_reserve_and_handle`'s postcondition, the `Vec`'s 24 bytes not the runtime's afterwards. -/
-def ReservePostOwn (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (bytes : List UInt8)
-    (m m' : MachineData) : Prop :=
-  let a := reg m .rdi
-  ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block 1) p) m m' ∧
-    BytesVecAt σ' m'.dmem a h' bytes ∧ bytes.length + (reg m .rdx).toNat ≤ h'.cap.toNat ∧
-    LiveSwap σ σ' (h.block 1) (h'.block 1) ∧ Moved S σ σ' m m' (h.block 1) (h'.block 1) ∧
-    m'.df = false ∧ NotOwned σ' [(a, vecSize)]
-
-/-- `do_reserve_and_handle`'s contract with `ReservePostOwn`. -/
-def ReserveSpecOwn [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h bytes, SpecOrStop (Kraken.label! reserveSym) (ReservePre rt S σ h bytes)
-    (ReservePostOwn rt S σ h bytes)
-
-/-- What `into_proof` assumes at its entry besides `IntoProofPre`: `free`'s GOT slot, not the
-runtime's, the live blocks data memory, and the state's blocks not at address `0` (`free(0)` frees
-nothing). -/
-def IntoProofExtra [Kraken.Labels] (S : Nat) (σ : RtState) (h : PsHeap) (m : MachineData) :
-    Prop :=
-  GotAt m (intoProofStack S) ((reg m .rdi, vecSize) :: (reg m .rsi, psSize) :: h.blocks)
-      [freeSym] ∧
-    NotOwned σ [(gotAddr freeSym, 8)] ∧ (∀ b ∈ σ.live, Mapped m.dmem b.1 b.2) ∧
-    ∀ b ∈ h.blocks, b.1 ≠ 0
 
 /-! ## Words -/
 
@@ -105,11 +68,13 @@ entry, what was not data memory, the proof's old block, the blocks freed. -/
 def OwnSrc (freed : List Region) (p : BitVec 64) : Prop :=
   σ0.own p ∨ Unm m0 p ∨ InRegions (h.proof.block 1) p ∨ InRegions freed p
 
-/-- **The heap**: the runtime at `σ'` in `d`, the `Vec<u8>` at `a` holding `bytes` in `hp`. -/
-structure HeapAt (freed : List Region) (d : DataMem) (a : BitVec 64) (bytes : List UInt8)
-    (σ' : RtState) (hp : VecHdr) : Prop where
+/-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, the `Vec<u8>` at `a` holding
+`bytes` in `hp`. -/
+structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec 64)
+    (bytes : List UInt8) (σ' : RtState) (hp : VecHdr) : Prop where
   inv : rt.Inv σ' d
-  apart : LiveApart σ'
+  apart : LiveApart σ' d
+  got : GotSlots σ' d
   own : ∀ p, σ'.own p → OwnSrc σ0 h m0 freed p
   vec : BytesVecAt σ' d a hp bytes
   swap : LiveSwap σ0 σ' (h.proof.block 1 ++ freed) (hp.block 1)

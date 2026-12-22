@@ -195,7 +195,7 @@ theorem Ctx.at_entry {k : Nat} :
 theorem Ctx.heap0 : HeapAt rt σ0 h m0 [] m0.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) proof
     σ0 h.proof := by
   have hv := hc.psAt.2.1
-  refine ⟨hc.rtPre.2.1, hc.rtPre.2.2.1, fun p hp => .inl hp, hv, fun b => ?_, ?_⟩
+  refine ⟨hc.rtPre.2.1, hc.rtPre.2.2.1, hc.gotSlots, fun p hp => .inl hp, hv, fun b => ?_, ?_⟩
   · simp only [List.append_nil]
     constructor
     · intro hb

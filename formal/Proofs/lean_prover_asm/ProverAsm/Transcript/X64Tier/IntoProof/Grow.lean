@@ -162,12 +162,12 @@ theorem take_succ_getD {l : List UInt8} {j : Nat} (hj : j < l.length) :
   rfl
 
 section
-variable {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
+variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
   {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
 
 /-- **The proof's header, loaded**: at an environment whose region 1 is `ps` and whose memory
 holds the heap. -/
-theorem HeapAt.loads [Kraken.Labels] {ps : BitVec 64} (hH : HeapAt rt σ0 h m0 freed d (ps + BitVec.ofNat 64 proofOff) bytes σ' hp)
+theorem HeapAt.loads {ps : BitVec 64} (hH : HeapAt rt σ0 h m0 freed d (ps + BitVec.ofNat 64 proofOff) bytes σ' hp)
     {env : Env} (hb : env.base 1 = ps) (hd : env.mem0 = d) :
     env.load 1 240 8 = hp.cap ∧ env.load 1 248 8 = hp.ptr ∧
       env.load 1 256 8 = BitVec.ofNat 64 bytes.length := by
@@ -339,7 +339,7 @@ def To8 (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List 
 
 /-- **The call of `do_reserve_and_handle`** from `c6`: it stops, or grows the proof's block and
 returns to `cr`. -/
-theorem Ctx.reserve_leaf (hR : ReserveSpecOwn rt S) {k : Nat} {g : Nat → BitVec 64}
+theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st)
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
@@ -398,8 +398,10 @@ theorem Ctx.reserve_leaf (hR : ReserveSpecOwn rt S) {k : Nat} {g : Nat → BitVe
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePre rt S σ' hpv (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j))
       st1.data := by
-    refine ⟨hm.df.trans hbase.2.2, ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_⟩, ?_, rsi1, ?_,
-      fun p hp' => ?_⟩
+    refine ⟨hm.df.trans hbase.2.2, ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
+      fun l hl i hi hin => hc.got_not_ours hl hi (.inl (inRange_widen
+        (by unfold scratchRet at hin; rw [hrS] at hin; exact hin) (by unfold intoProofStack; omega)))⟩,
+      ?_, rsi1, ?_, fun p hp' => ?_⟩
     · obtain ⟨s1, s2⟩ := hc.stack_toNat
       obtain ⟨hst1, -, hmap⟩ := hc.stack
       refine ⟨by rw [rsp1, f1]; omega, by rw [rsp1, f1]; omega, fun i hi => ?_⟩
@@ -440,7 +442,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpecOwn rt S) {k : Nat} {g : Nat → BitVe
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
     (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv _) hpre rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
-  · obtain ⟨σ'', hv', hRt, hv, hroom, hsw, hmv, hdf2, hno⟩ := hq
+  · obtain ⟨σ'', hv', hRt, hv, hroom, hsw, hmv, hno, -, hdf2⟩ := hq
     rw [rdi1] at hRt hv hno
     -- a byte of the openings' blocks: kept by the call
     have keep : ∀ p, InRegions (restBlocks h) p → st2.data.dmem.get? p = st1.data.dmem.get? p := by
@@ -519,7 +521,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpecOwn rt S) {k : Nat} {g : Nat → BitVe
 
 /-- **From `c6`**: to `c8` when the proof has room for the byte, else through the call of
 `do_reserve_and_handle` to `cr`, or a stop. -/
-theorem Ctx.from6 (hR : ReserveSpecOwn rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
@@ -718,6 +720,9 @@ theorem Ctx.from8 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
           rw [← h]; exact .inr (.inr (hdr_in_ps (inRange_widen h1 (by omega)))))
       · refine hkeep p (fun h3 => ?_) fun h3 => h2 (h3.trans e26)
         exact hH.not_block (hc.ours_not_src (freed := []) (by simp) (.inr (.inr h3))) h1)
+    (fun l hl i hi => hkeep _ (fun h3 => hc.got_not_ours hl hi (.inr (.inr h3))) fun h3 => by
+      obtain ⟨b, hb, hin⟩ := inBlock_of_lt (hv := hpv) hroom
+      exact hH.got.2.1 b (hH.blockLive b hb) l hl i hi (by rw [h3, e26]; exact hin))
   have hrd' : Rd h m0 st'.data := fun p hp' => by
     obtain ⟨hns, hno, -⟩ := hc.rd_not_src hp'
     rw [hkeep p (fun h3 => hno (.inr (.inr h3))) fun h3 => hns (by rw [h3, e26]; exact hsrc)]

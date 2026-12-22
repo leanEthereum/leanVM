@@ -2,12 +2,13 @@ module
 
 public import ProverAsm.Transcript.X64Tier.IntoProof.Defs
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.X64.GotSlots
 public import NativeProver.Transcript.Bytes
 
 /-!
 # `into_proof`: what the entry gives
 
-`Ctx` is `into_proof`'s entry: `IntoProofPre` and `IntoProofExtra` at `m0`. From it, the layout as
+`Ctx` is `into_proof`'s entry: `IntoProofPre` at `m0`. From it, the layout as
 `toNat` intervals: the stack (`n = intoProofStack S` bytes below RSP and the return address), `ps`'s
 288 bytes and `out`'s 24 are data memory, do not wrap, are not the runtime's, and are apart from
 each other and from the state's blocks (`ours_not_src`: no byte of theirs is where the runtime's
@@ -54,7 +55,7 @@ theorem inRange_add {a : BitVec 64} {n i : Nat} (hnw : NoWrap a n) (hi : i < n) 
 /-- **`into_proof`'s entry.** -/
 def Ctx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (sponge : Sponge)
     (proof : List UInt8) (O : List (List UInt8)) (h : PsHeap) (m0 : MachineData) : Prop :=
-  IntoProofPre rt S σ0 sponge proof O h m0 ∧ IntoProofExtra S σ0 h m0
+  IntoProofPre rt S σ0 sponge proof O h m0
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
@@ -63,30 +64,90 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Spon
 
 include hc
 
-theorem Ctx.df : m0.df = false := hc.1.1.1
+theorem Ctx.df : m0.df = false := hc.1.1
 
-theorem Ctx.rtPre : RtPre rt (intoProofStack S) σ0 m0 := hc.1.1.2.2.1
+theorem Ctx.rtPre : RtPre rt (intoProofStack S) σ0 m0 := hc.1.2.2.1
 
 theorem Ctx.stack : StackOk m0 (intoProofStack S) := hc.rtPre.1
 
-theorem Ctx.psAt : ProverStateAt σ0 m0.dmem (reg m0 .rsi) sponge proof O h := hc.1.1.2.2.2.1
+theorem Ctx.psAt : ProverStateAt σ0 m0.dmem (reg m0 .rsi) sponge proof O h := hc.1.2.2.2.1
 
 theorem Ctx.disj : Disjoint (stackRegion m0 (intoProofStack S) :: (reg m0 .rdi, vecSize) ::
-    (reg m0 .rsi, psSize) :: h.blocks) := hc.1.1.2.2.2.2.1
+    (reg m0 .rsi, psSize) :: h.blocks) := hc.1.2.2.2.2.1
 
 theorem Ctx.notOwned : NotOwned σ0 [(reg m0 .rsi, psSize), (reg m0 .rdi, vecSize)] :=
-  hc.1.1.2.2.2.2.2
+  hc.1.2.2.2.2.2.1
 
-theorem Ctx.outMapped : Mapped m0.dmem (reg m0 .rdi) vecSize := hc.1.2
+theorem Ctx.outMapped : Mapped m0.dmem (reg m0 .rdi) vecSize := hc.2.1
+
+theorem Ctx.liveApart : LiveApart σ0 m0.dmem := hc.rtPre.2.2.1
+
+theorem Ctx.gotSlots : GotSlots σ0 m0.dmem := hc.rtPre.2.2.2.2.1
+
+theorem Ctx.liveMapped : ∀ b ∈ σ0.live, Mapped m0.dmem b.1 b.2 := fun b hb =>
+  (hc.liveApart.2.2 b hb).1
+
+/-- The state's blocks are live. -/
+theorem Ctx.blocksLive : ∀ b ∈ h.blocks, b ∈ σ0.live := fun b hb => by
+  obtain ⟨-, hpv, -, hob, hlen, hsl, -⟩ := hc.psAt
+  simp only [PsHeap.blocks, List.mem_append] at hb
+  rcases hb with (hb | hb) | hb
+  · exact (hpv.2.1 b hb).1
+  · exact (hob b hb).1
+  · obtain ⟨v, hv, hb⟩ := List.mem_flatMap.mp hb
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+    exact ((hsl i (hlen ▸ hi) hi).2.1 b hb).1
+
+theorem Ctx.nonNull : ∀ b ∈ h.blocks, b.1 ≠ 0 := fun b hb =>
+  (hc.liveApart.2.2 b (hc.blocksLive b hb)).2.2.1
+
+omit [Kraken.Labels] hc in
+/-- A `Vec`'s block, of elements of `size > 0` bytes, has bytes. -/
+theorem vecBlock_pos {hv : VecHdr} {size : Nat} (hs : 0 < size) {c : Region} (hc : c ∈ hv.block size) :
+    0 < c.2 := by
+  unfold VecHdr.block at hc
+  split at hc
+  · cases hc
+  · rename_i hne
+    rw [List.mem_singleton] at hc
+    subst hc
+    have : hv.cap.toNat ≠ 0 := fun h0 => hne (BitVec.eq_of_toNat_eq (by simpa using h0))
+    exact Nat.mul_pos hs (Nat.pos_of_ne_zero this)
+
+omit [Kraken.Labels] hc in
+/-- The state's blocks have bytes. -/
+theorem blockPos : ∀ b ∈ h.blocks, 0 < b.2 := fun b hb => by
+  simp only [PsHeap.blocks, List.mem_append] at hb
+  rcases hb with (hb | hb) | hb
+  · exact vecBlock_pos (by decide) hb
+  · exact vecBlock_pos (by decide) hb
+  · obtain ⟨v, -, hb⟩ := List.mem_flatMap.mp hb
+    exact vecBlock_pos (by decide) hb
+
+/-- **`free`'s GOT slot, as the loader's**, from `RtPre`'s: apart from the stack, the result, the
+state and its blocks. -/
+theorem Ctx.gotAt_own : GotAt m0 (intoProofStack S)
+    ((reg m0 .rdi, vecSize) :: (reg m0 .rsi, psSize) :: h.blocks) [freeSym] ∧
+    ∀ l ∈ [freeSym], ∀ i < 8, ¬σ0.own (gotAddr l + BitVec.ofNat 64 i) :=
+  hc.rtPre.gotAt (by decide) fun x hx => by
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨hc.disj.1 _ (by simp), show 0 < vecSize by decide, hc.2.2⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨hc.disj.1 _ (by simp), show 0 < psSize by decide, hc.1.2.2.2.2.2.2⟩
+    · exact ⟨hc.disj.1 _ (by simp [hx]), blockPos x hx, hc.gotSlots.2.1 x (hc.blocksLive x hx)⟩
 
 theorem Ctx.got : GotAt m0 (intoProofStack S)
-    ((reg m0 .rdi, vecSize) :: (reg m0 .rsi, psSize) :: h.blocks) [freeSym] := hc.2.1
+    ((reg m0 .rdi, vecSize) :: (reg m0 .rsi, psSize) :: h.blocks) [freeSym] := hc.gotAt_own.1
 
-theorem Ctx.gotOwn : NotOwned σ0 [(gotAddr freeSym, 8)] := hc.2.2.1
-
-theorem Ctx.liveMapped : ∀ b ∈ σ0.live, Mapped m0.dmem b.1 b.2 := hc.2.2.2.1
-
-theorem Ctx.nonNull : ∀ b ∈ h.blocks, b.1 ≠ 0 := hc.2.2.2.2
+theorem Ctx.gotOwn : NotOwned σ0 [(gotAddr freeSym, 8)] := by
+  rintro p ⟨r, hr, hin⟩
+  rw [List.mem_singleton] at hr
+  subst hr
+  have e : p = gotAddr freeSym + BitVec.ofNat 64 (p - gotAddr freeSym).toNat := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    bv_omega
+  rw [e]
+  exact hc.gotAt_own.2 _ (List.mem_singleton_self _) _ hin
 
 /-- The stack region does not wrap. -/
 theorem Ctx.stackNw : NoWrap (rspOf m0 - BitVec.ofNat 64 (intoProofStack S)) (intoProofStack S + 8) := by
@@ -161,6 +222,14 @@ def Ours (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
   InRange (rspOf m0 - BitVec.ofNat 64 (intoProofStack S)) (intoProofStack S + 8) p ∨
     InRange (reg m0 .rdi) vecSize p ∨ InRange (reg m0 .rsi) psSize p
 
+/-- The function's own memory holds no byte of the runtime's GOT slots. -/
+theorem Ctx.got_not_ours {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    ¬Ours S m0 (gotAddr l + BitVec.ofNat 64 i) := by
+  rintro (h1 | h1 | h1)
+  · exact hc.rtPre.2.2.2.2.2 l hl i hi h1
+  · exact hc.2.2 l hl i hi h1
+  · exact hc.1.2.2.2.2.2.2 l hl i hi h1
+
 /-- **The function's own memory is not where the runtime's memory or the proof's new blocks come
 from**, nor a block's. -/
 theorem Ctx.ours_not_blocks {p : BitVec 64} (hp : Ours S m0 p) : ¬InRegions h.blocks p := by
@@ -202,7 +271,7 @@ theorem Ctx.ours_mapped {p : BitVec 64} (hp : Ours S m0 p) : ¬Unm m0 p := by
 
 theorem Ctx.ours_not_own {p : BitVec 64} (hp : Ours S m0 p) : ¬σ0.own p := by
   rcases hp with hp | hp | hp
-  · exact hc.rtPre.2.2.2 p hp
+  · exact hc.rtPre.2.2.2.1 p hp
   · exact hc.notOwned p ⟨(reg m0 .rdi, vecSize), by simp, hp⟩
   · exact hc.notOwned p ⟨(reg m0 .rsi, psSize), by simp, hp⟩
 

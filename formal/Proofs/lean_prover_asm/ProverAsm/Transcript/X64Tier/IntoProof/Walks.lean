@@ -55,14 +55,15 @@ theorem Ctx.heap_frame {freed : List Region} (hf : ∀ r ∈ freed, r ∈ h.bloc
     (ha : ∀ p, InRange a 24 p → InRange (reg m0 .rsi) psSize p ∨ InRange (reg m0 .rdi) vecSize p)
     (hs : SameOutside d d' (Frame m0)) (hk : Kept d d') :
     HeapAt rt σ0 h m0 freed d' a bytes σ' hp :=
-  hH.transport hk fun p hp' => hs p fun hfr => by
+  hH.transport hk (fun p hp' => hs p fun hfr => by
     have ho := hc.frame_ours hfr
     rcases hp' with h1 | h1 | h1
     · exact hc.ours_not_src hf ho (hH.own p h1)
     · rcases ha p h1 with h2 | h2
       · exact (hc.frame_not_ps hfr).1 h2
       · exact (hc.frame_not_ps hfr).2 h2
-    · exact hH.not_block (hc.ours_not_src (by simp) ho) h1
+    · exact hH.not_block (hc.ours_not_src (by simp) ho) h1)
+    fun l hl i hi => hs _ fun hfr => hc.got_not_ours hl hi (hc.frame_ours hfr)
 
 /-- A walk that writes only the frame keeps the openings' blocks. -/
 theorem Ctx.rd_frame {d d' : MachineData} (hr : Rd h m0 d) (hs : SameOutside d.dmem d'.dmem (Frame m0)) :
