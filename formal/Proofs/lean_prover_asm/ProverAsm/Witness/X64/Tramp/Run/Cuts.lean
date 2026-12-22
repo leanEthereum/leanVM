@@ -188,6 +188,23 @@ def c749 : Cut2 := base 749 [(.rsi, .var 26)] [⟨4, 120, 8, .var 25⟩, ⟨4, 1
 /-- **The epilogue** (directive `846`). -/
 def c846 : Cut2 := base 846 [] []
 
+/-- The edge from a task's end: the next task and its frame words. -/
+def σ34 : List (Nat × Sym) :=
+  [(25, .bin .add .W64 (.var 25) (.lit 1)), (29, .bin .add .W64 (.lit 4096) (.var 29)),
+   (30, .bin .add .W64 (.lit 18446744073709547520) (.var 30)),
+   (31, .bin .add .W64 (.lit 102400) (.var 31))]
+
+/-- The block's instances: what is left of the inputs from the block's first, at most `512`. -/
+def σ33 : Sym :=
+  .bin .sub .W64
+    (.ite (.cmp .ult .W64 (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
+      (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
+    (.bin .shl .W64 (.var 25) (.lit 9))
+
+/-- The edge from the head to the first allocation's return. -/
+def σ88 : List (Nat × Sym) :=
+  [(33, σ33), (34, .load 5 8 8), (35, .load 7 0 8), (37, .load 5 40 8)]
+
 end
 
 end ProverAsm.Witness.X64.Tramp.Run

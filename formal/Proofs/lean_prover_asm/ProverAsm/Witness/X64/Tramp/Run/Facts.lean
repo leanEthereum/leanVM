@@ -173,6 +173,7 @@ structure Ok (x : Ctx) : Prop where
   /-- The model's shape. -/
   valid : x.shape.Valid
   slots_eq : x.slots = x.shape.slots
+  depth_eq : x.depth = x.shape.depth
   n_eq : x.n = x.shape.n
   nBlocks_eq : x.nBlocks = x.shape.nBlocks
   written_eq : x.written = (x.nInputs + 511) / 512

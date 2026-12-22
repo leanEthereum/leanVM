@@ -54,17 +54,6 @@ def P98 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Pr
     RtNow x [(g 38, blockBytes), (g 32, blockBytes)] d.dmem ∧
     BytesAt d.dmem (g 38) (List.replicate blockBytes 0)
 
-/-- The block's instances: what is left of the inputs from the block's first, at most `512`. -/
-def σ33 : Sym :=
-  .bin .sub .W64
-    (.ite (.cmp .ult .W64 (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
-      (.load 5 16 8) (.bin .add .W64 (.bin .shl .W64 (.var 25) (.lit 9)) (.lit 512)))
-    (.bin .shl .W64 (.var 25) (.lit 9))
-
-/-- The edge from the head to the first allocation's return. -/
-def σ88 : List (Nat × Sym) :=
-  [(33, σ33), (34, .load 5 8 8), (35, .load 7 0 8), (37, .load 5 40 8)]
-
 section
 variable [Host] {k : Nat} {x : Ctx}
 
@@ -133,9 +122,9 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead
     ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inl (head_749 hx hA hm hc hpc))),
-    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm (by heavy_decide) (by decide) hpc).mono
+    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm chk_hstop.1 (by decide) hpc).mono
       fun _ h ↦ .inl h,
-    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm (by heavy_decide) (by decide) hpc).mono
+    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm chk_hstop.2 (by decide) hpc).mono
       fun _ h ↦ .inl h,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := head.envAt k g st.data
@@ -152,20 +141,20 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
       exact this
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at h
     exact h
-  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
+  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_hcall.1
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 := rtNow_leaf hx rfl hA f20 hm hW hrt
-  have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm (by heavy_decide)).trans f20
+  have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_hcall.2.1).trans f20
   have hcol1 := hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
     fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
   obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
-  have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) (by heavy_decide)
-  have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) (by heavy_decide)
+  have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_hcall.2.2.1
+  have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_hcall.2.2.2.1
   refine (At2.call hA hm hpc (B := c88) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
     rfl (σ := σ88) (res := [(.rax, 32)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
     (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨
-      (st1.data.dmem.get? a).isNone) (by heavy_decide) fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
+      (st1.data.dmem.get? a).isNone) chk_hcall.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ .inr (.inr ⟨_, h, rfl⟩)
   obtain ⟨σ', hrp, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk1 (hx.cellOff hr) hpost
   have hframe := hrp.2.2.2.1
@@ -186,7 +175,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
   refine ⟨hx.callEff hA rfl rfl rfl ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ hm hr hframe hrp.1
       fun a h ↦ ?_, (fun c hc ↦ by cases hc), fresh2_none (by decide),
     baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]), frameAlign_ok hx rfl rfl f20,
-    fun a h ↦ (covered_cov (gC_gok σ88 [(.rax, 32)] [] env st2.data) (by heavy_decide)
+    fun a h ↦ (covered_cov (gC_gok σ88 [(.rax, 32)] [] env st2.data) (by decide +kernel)
       (H' := Hh x g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), ?_⟩
   · rcases h with h | h | h | h
     · rcases hown a h with h | h
@@ -261,7 +250,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm (by heavy_decide) (by decide) hpc).mono
+  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm chk_88.1 (by decide) hpc).mono
       fun _ h ↦ .inl h, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c88.envAt k g st.data
   have h32 : g 32 ≠ 0 := by
@@ -274,20 +263,20 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
     rcases hrt with ⟨h0, -⟩ | ⟨-, h⟩
     · exact absurd h0 h32
     · exact h
-  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
+  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_88.2.1
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 := rtNow_leaf hx rfl hA f20 hm hW hrt0
-  have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm (by heavy_decide)).trans f20
+  have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_88.2.2.1).trans f20
   have hcol1 := hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
     fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
   obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
-  have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) (by heavy_decide)
-  have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) (by heavy_decide)
+  have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_88.2.2.2.1
+  have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_88.2.2.2.2.1
   refine (At2.call hA hm hpc (B := c94) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 38)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
     (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨
-      (st1.data.dmem.get? a).isNone) (by heavy_decide) fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
+      (st1.data.dmem.get? a).isNone) chk_88.2.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ .inr ⟨_, h, rfl⟩
   obtain ⟨σ', hrp, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk1 (hx.cellOff hr) hpost
   have hframe := hrp.2.2.2.1
@@ -296,7 +285,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
   refine ⟨hx.callEff hA rfl rfl rfl ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ hm hr hframe hrp.1
       fun a h ↦ rtFoot hown (G := fun _ ↦ False) (fun _ h ↦ h.elim) h, (fun c hc ↦ by cases hc), fresh2_none (by decide),
     baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]), frameAlign_ok hx rfl rfl f20,
-    fun a h ↦ (covered_cov (gC_gok [] [(.rax, 38)] [] env st2.data) (by heavy_decide)
+    fun a h ↦ (covered_cov (gC_gok [] [(.rax, 38)] [] env st2.data) (by decide +kernel)
       (H' := Hh x (gC [] [(.rax, 38)] [] env st2.data)) (fun a h ↦ h) a h).elim .inl
         fun h ↦ .inr (.inl h), ?_⟩
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = blockBytes := by
@@ -315,7 +304,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm (by heavy_decide) (by decide) hpc).mono
+  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm chk_94.1 (by decide) hpc).mono
       fun _ h ↦ .inl h, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h38 : g 38 ≠ 0 := by
     have h := hc.1
@@ -328,7 +317,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
     rcases hrt with ⟨h0, -⟩ | ⟨-, h, hz⟩
     · exact absurd h0 h38
     · exact ⟨h, hz⟩
-  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) (by heavy_decide)
+  have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_94.2.1
   have hWs : ∀ a, InLim (c94.envAt k g st.data) [(4, 0, 1320)] a → scratchRet x.m0 x.S a :=
     fun a h ↦ hx.limFrame rfl f20 h
   -- `u`'s bytes are the runtime's at the entry or were not data memory: not the frame's
@@ -341,9 +330,9 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
       · exact hs.1 h
       · exact hs.2.1 h
   refine .done _ (.inr ⟨_, hA.next hm hpc (B := c98) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
-    (by heavy_decide) (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by
+    chk_94.2.2 (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by
       show g 26 = g 21; rw [f26, f21])) (frameAlign_ok hx rfl rfl f20)
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by heavy_decide) (H' := Hh x g) fun _ h ↦ h)
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) (H' := Hh x g) fun _ h ↦ h)
     ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg,
       hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
         fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩, h32, h38,
