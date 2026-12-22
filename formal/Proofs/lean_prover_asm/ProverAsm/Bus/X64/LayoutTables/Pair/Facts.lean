@@ -232,7 +232,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
   refine ⟨σ', c', hcap', ?_, ⟨hrt', hown'⟩, hperm', ⟨hsz, ?_, hal, hxc, fun x hx ↦ ⟨(hbl x hx).1, ?_⟩, ?_⟩,
     ⟨hos, hop0, hop8, hol, fun x hx ↦ ⟨?_, ?_⟩, fun i hi ↦ ?_⟩, ?_, hdf⟩
   · exact hpost
-  · exact (hla.2.2 _ hc'mem).2.2
+  · exact (hla.2.2 _ hc'mem).2.2.1
   · -- `c'`'s block: `c`'s, or handed out of `σ`'s memory, unmapped memory or `c`'s block
     obtain ⟨hxl, hxm, hxn⟩ := hbl x hx
     refine ⟨hxm, hxn, fun i hi => ⟨?_, hla.1 x hxl i hi⟩⟩
