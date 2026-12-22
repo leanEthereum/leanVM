@@ -98,6 +98,12 @@ theorem spans_inputs (h : BalancePre rt S σ0 T pool wp cell sc a m0) {i : Nat} 
 theorem spans_nowrap (h : BalancePre rt S σ0 T pool wp cell sc a m0) : NoWrap (spansAt m0) 96 :=
   h.2.2.2.2.2.2.2.1.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- **A stack argument's ghost** (`23 + k`, the start's) is the argument `k + 1`'s word. -/
+theorem args_ofNat (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} (hg : ArgsG g m0) {k : Nat}
+    (hk : k < 8) : g (23 + k) = BitVec.ofNat 64 (stackArg m0 (k + 1)) := by
+  rw [hg k hk, ← arg_toNat (pre_frame h).2.2.2.2.1 hk]
+  exact ((BitVec.ofNat_toNat 64 _).trans (BitVec.setWidth_eq _)).symm
+
 /-- **An input byte**: none of the runtime's, off the entry's stack, data memory at the entry. -/
 theorem input_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := by
