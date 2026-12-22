@@ -7,9 +7,9 @@ public import Common.Clmul.Rust
 
 The word arithmetic of `Bridge/rustc_vm/vm/src/field.rs` on `BitVec 64`, line by line, as the symbolic
 executor meets it (`&&&`, `*`, `^^^`, `|||`, shifts, `BitVec.reverse` for `rbit`), over the
-carry-less product (`clmulLow`, `clmul`) that `Common.Clmul.Rust` transcribes: the reduction by
-`x^64 = x^4 + x^3 + x + 1` (`reduce`), the product in `K` (`kmul`), the square by spreading the bits
-to the even positions (`spread`, `ksquare`), the product by `x` (`timesX`), in `E` by Karatsuba
+carry-less product (`clmulLow`, `clmul`), the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`), the
+product in `K` (`kmul`) and the square by spreading the bits to the even positions (`spread`, `ksquare`)
+that `Common.Clmul.Rust` transcribes: the product by `x` (`timesX`), in `E` by Karatsuba
 (`ewMul`), the square in `E` (`ewSquare`), the power (`kpow`, `kpowLoop`), the Itoh-Tsujii inverse
 (`sq`, `kinv`), and `bit_length`'s halving loop as rustc unrolls it (`bitLengthStep`, `bitLength`),
 with its uses `log2_ceil`, `log2_strict`.
@@ -22,19 +22,6 @@ Each is the model's (`NativeVm.Model`): `kmul_eq` (`NativeRustcVm.Field.Clmul`),
 namespace NativeRustcVm.Field
 
 @[expose] public section
-
-/-- One step of `spread`: `x = (x | x << s) & m`. -/
-def spreadStep (s : Nat) (m x : BitVec 64) : BitVec 64 := (x ||| x <<< s) &&& m
-
-/-- `spread`: the low 32 bits of `a` at the even positions of a word, the odd ones `0`. -/
-def spread (a : BitVec 64) : BitVec 64 :=
-  spreadStep 1 0x5555555555555555#64 <| spreadStep 2 0x3333333333333333#64 <|
-    spreadStep 4 0x0F0F0F0F0F0F0F0F#64 <| spreadStep 8 0x00FF00FF00FF00FF#64 <|
-    spreadStep 16 0x0000FFFF0000FFFF#64 <| a &&& 0x00000000FFFFFFFF#64
-
-/-- `ksquare`: the carry-less square, the low half spread from the low 32 bits and the high half
-from the high ones, reduced. -/
-def ksquare (a : BitVec 64) : BitVec 64 := reduce (spread a) (spread (a >>> 32))
 
 /-- `times_x`: `x·a` in `K`, a shift and the modulus's low terms where `x^63` spills. -/
 def timesX (a : BitVec 64) : BitVec 64 := a <<< 1 ^^^ ((0#64 - (a >>> 63)) &&& 0x1B#64)
