@@ -70,7 +70,8 @@ theorem tl_loop (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC 
         Mem.loadInt st'.data.dmem (g 33 + BitVec.ofNat 64 (32 * j + 8 * i)) 8 =
           some (((keccakF1600 (padSt m0 G j))[i]'(by omega)).toNat : Int)) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E postLim) ∧
-      st'.data.df = st.data.df ∧ ∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r) st := by
+      st'.data.df = st.data.df ∧ (∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r) ∧
+      SameOutside st.data.dmem d.dmem (InLim E loopLim)) st := by
   obtain ⟨-, h40, -, -, G, hG, hGA, hgo, hl, hpar⟩ := hA.p
   have h9 : (tlC.envAt k g st.data).base 9 = g 40 :=
     Env.base_eq (env := tlC.envAt k g st.data) (show (tlC.regions g)[9]? = some (g 40, 3136) from rfl)
@@ -102,8 +103,8 @@ theorem tl_loop (hp : Placed code k) (hA : At2 k m0 48 (Out S m0) (outH m0) tlC 
       laneAt_lt (s := s) (i := x + 10) (by omega), laneAt_lt (s := s) (i := x + 15) (by omega),
       laneAt_lt (s := s) (i := x + 20) (by omega), ← UInt64.toBitVec_xor]
   refine ⟨G, hG, hGA, hgo, (loop_edge hp hA rfl tl_ren hrc hP).mono fun st' h => ?_⟩
-  obtain ⟨d, hw, hm, hpc, hout, hk, hso, hdf, hkr⟩ := h
-  refine ⟨d, hw, hm, hpc, fun j i hi4 => ?_, hk, hso, hdf, hkr⟩
+  obtain ⟨d, hw, hm, hpc, hout, hk, hso, hdf, hkr, hsoD⟩ := h
+  refine ⟨d, hw, hm, hpc, fun j i hi4 => ?_, hk, hso, hdf, hkr, hsoD⟩
   have := hout j i hi4
   rwa [base_renEnv _ _ _ (show πT[6]? = some 11 from rfl), h11, hL, proj_padV] at this
 

@@ -72,6 +72,20 @@ public theorem nfC {j : Nat} (hj : j < 4) {i : Nat} (hi : i < 4) :
 /-- The block writes only `postLim`: its slots of the frame and the output. -/
 public theorem writesC : writesWithin outC postLim = true := by heavy_decide
 
+/-- **How the block hands over to the next group**: the stack pointer at the frame, RBP, RDI, R8,
+RSI, RBX and R14 kept, R11 advanced by RBX, the output's address at `outPtrOff` RAX, the next
+group's input pointers (672 to 696, 736 to 752) advanced by RBX; then on to the next group
+(`.LLanesHashManyFromStateUninit_4`) while R14 is not zero. -/
+public theorem outC_next : outC.reg .rsp = some (.ptr 0 0) ∧
+    outC.reg .r11 = some (.bin .add .W64 (.reg .rbx) (.reg .r11)) ∧
+    (∀ r ∈ [Reg64.rbp, .rdi, .r8, .rsi, .rbx, .r14], outC.reg r = some (.reg r)) ∧
+    loadSym outC.mem 0 outPtrOff 8 = .reg .rax ∧
+    (∀ o ∈ [672, 680, 688, 696, 736, 744, 752],
+      loadSym outC.mem 0 o 8 = .bin .add .W64 (.reg .rbx) (.load 0 o 8)) ∧
+    exitC = .cond (.not (.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)))
+      ".LLanesHashManyFromStateUninit_4" := by
+  heavy_decide
+
 section
 
 variable [Kraken.Labels] (env : Env)

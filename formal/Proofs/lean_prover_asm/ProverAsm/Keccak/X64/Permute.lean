@@ -160,7 +160,7 @@ parities in `parReg`, the machine runs the loop and the block after it. At the b
 the executor computed over the atoms of the machine after the loop (`envOf env d`), and the output
 (region 6) holds lane `i < 4` of `keccakF1600` of state `j` at `32 * j + 8 * i`; the bytes stay
 mapped, only `postLim` (spill slots, the next group's slots and lanes, the output) is written, and the direction flag and, at the loop's end
-(`d`), the registers of `keepRegs` are kept. -/
+(`d`), the registers of `keepRegs` and the bytes outside `loopLim` are kept. -/
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 22 env) {m : MachineData} (hm : Match env (startA 0) m)
     (hpar : parV env parReg = parities avx2Ops (lanesV env inLoc)) :
@@ -171,7 +171,8 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
         Mem.loadInt st.data.dmem (env.base 6 + BitVec.ofNat 64 (32 * j + 8 * i)) 8 =
           some (((keccakF1600 (proj j (lanesV env inLoc)))[i]'(by omega)).toNat : Int)) ∧
       Kept m.dmem st.data.dmem ∧ SameOutside m.dmem st.data.dmem (Cfg.InLim env postLim) ∧
-      st.data.df = m.df ∧ ∀ r ∈ keepRegs, d.regs.get64 r = m.regs.get64 r)
+      st.data.df = m.df ∧ (∀ r ∈ keepRegs, d.regs.get64 r = m.regs.get64 r) ∧
+      SameOutside m.dmem d.dmem (Cfg.InLim env loopLim))
       ⟨m, Host.addrOf (p + loopOff)⟩ := by
   have h0 : LoopAt p env m.dmem (lanesV env inLoc) 0 ⟨m, Host.addrOf (p + loopOff)⟩ :=
     ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df,
@@ -196,7 +197,7 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
     rfl
   · obtain ⟨hk2, hso2⟩ := frame_run hm' rfl hmC hwf' writesC
     refine ⟨hk.trans hk2, (hso.trans hso2).mono fun a h => ?_, hmC.df.trans (hdf.trans hm.df.symm),
-      fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm⟩
+      fun r hr => (hkr r hr).trans (hm.regs r (.reg r) (startA_reg hr)).symm, hso⟩
     rcases h with ⟨q, hq, h⟩ | h
     · exact ⟨q, List.mem_append_left _ hq, h⟩
     · exact inLim_regions (env := envOf env d) rfl h

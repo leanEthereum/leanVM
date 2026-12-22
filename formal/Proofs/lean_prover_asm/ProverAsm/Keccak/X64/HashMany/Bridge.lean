@@ -333,7 +333,8 @@ theorem loop_edge {p : Nat} (hp : Placed code p) (hA : At2 p m0 fsz Out H A P g 
           some (((keccakF1600 (proj j (lanesV E inLoc)))[i]'(by omega)).toNat :
             Int)) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim E postLim) ∧
-      st'.data.df = st.data.df ∧ ∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r)
+      st'.data.df = st.data.df ∧ (∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r) ∧
+      SameOutside st.data.dmem d.dmem (InLim E loopLim))
       st := by
   obtain ⟨hm', hwf'⟩ := match_ren hA.m hA.wf (fun _ => rfl) rfl rfl (fun _ => rfl) hok
   obtain ⟨d, pc⟩ := st
