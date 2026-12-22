@@ -88,19 +88,12 @@ theorem ppReach_rel_of {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {c w q 
     (hL : LoadsHeld rd (ppReachLoads c w q x leaf rec prev cap flags wins pwins px run top)) :
     coreProgram.Rel rd (pcsPathName c w) [leaf, rec, prev, links, xi, tabs, cap, flags] [0] := by
   obtain ⟨f, hf, hp, hb⟩ := pcsPath_shape hw1 hw4 (c := c) (by omega)
-  have hat := ppReachVal_at rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
   refine (rel_iff_sem hf _ _).mpr
     ⟨ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top, ?_, ?_⟩
   · rw [hp]
     exact ppReachVal_params rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
   · rw [hb]
-    refine pcsPathT_complete ?_ ?_
-    · unfold pcsPathA
-      rw [ite_eq_left hc]
-      exact (ppReach_in hκ hlow hat hx hfirst hpx hcall).blockOkC hL
-    · unfold ppRet
-      rw [ite_eq_left hc]
-      exact hat.ret
+    exact ppReach_holds hκ hlow hc hx hfirst hpx hcall hL
 
 /-- **`pcs_path` at the first tie and at the cap tie**, the `j`-th walked path `p` of a level of
 `w` windows below a cap of depth `cd ≤ 8`: on a memory defined below `2^κ`, `8 ≤ κ`, that holds
@@ -206,7 +199,6 @@ theorem ppSame_rel_of {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     (hL : LoadsHeld rd (ppSameLoads w leaf rec prev wins pwins fold pleaf win d)) :
     coreProgram.Rel rd (pcsPathName 2 w) [leaf, rec, prev, links, xi, tabs, cap, flags] [0] := by
   obtain ⟨f, hf, hp, hb⟩ := pcsPath_shape hw1 hw4 (c := 2) (by omega)
-  have hat := ppSameVal_at w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
   have hw : qw * w < 64 := by
     rw [qw_eq]
     omega
@@ -215,13 +207,7 @@ theorem ppSame_rel_of {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
   · rw [hp]
     exact ppSameVal_params w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
   · rw [hb]
-    refine pcsPathT_complete ?_ ?_
-    · unfold pcsPathA
-      rw [ite_eq_right (by decide), ite_eq_left rfl]
-      exact (ppSame_in hw hat).blockOkC hL
-    · unfold ppRet
-      rw [ite_eq_right (by decide), ite_eq_left rfl]
-      exact hat.ret
+    exact ppSame_holds hw hL
 
 /-- **`pcs_path` at the tie at one position**, the `j`-th walked path `p` of a level of `w`
 windows: on a memory that holds the record chain, the path's fold being the fold of the path
