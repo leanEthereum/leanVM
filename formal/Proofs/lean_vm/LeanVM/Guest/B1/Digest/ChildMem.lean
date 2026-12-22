@@ -34,7 +34,8 @@ open LeanVM.Protocol.Verifier (gen)
 variable {nc : ℕ} {W : ListFns}
 
 /-- **A child's claims on the caller's memory**: claim `j < n` at slot `o j < L`, the mark `mk j`
-in its coverage slot at `g^rg`, its cells in the table at `g^eP`. -/
+in its coverage slot at `g^rg`, its cells in the table at `g^eP`, its last cell one lane at a leanPCS statement's
+cells (`PadAt`). -/
 def ChildMem (nc : ℕ) (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
   ∀ j < n, o j < L ∧ LoadHolds rd (gen ^ rg * gen ^ o j) 0 (mk j) ∧
     (∀ c < nc, LoadHolds rd (gen ^ eP) (nc * o j + c) (cells.getD (nc * j + c) 0)) ∧ PadAt nc j cells
