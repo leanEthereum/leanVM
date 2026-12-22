@@ -43,6 +43,7 @@ theorem decoder_price_le (hD : DecoderObligations) (input : PublicInput)
         Dec.flat * (CostMachine.encode (decode t.memory)).length := by
   have h := Price.Dec.decoderPrice_le hD hv
   unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB at h
+  rw [Price.Dec.rawPcsConst_eq] at h
   unfold Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord Dec.coreConst
   generalize 2 ^ t.logMemorySize = M at *
   omega
