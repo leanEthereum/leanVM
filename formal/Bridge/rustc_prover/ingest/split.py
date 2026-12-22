@@ -9,6 +9,7 @@ of the same functions). In both, each local label one side refers to and neither
 `.` and becomes an undefined symbol, so the relocations name it on both sides.
 """
 
+import os
 import re
 import sys
 
@@ -20,16 +21,29 @@ def main() -> None:
     asm, names, printed, rustc_out, ingested_out = sys.argv[1:6]
     ingested = [l.split()[0] for l in open(names, encoding="utf-8")
                 if not l.startswith("#") and l.split()[3] == "1"]
+    # The alignment directives that pad zero bytes, which the ingestion drops (`prover-x86_64.aligns`, which
+    # `wrappers.sh` writes): dropped from rustc's text too, as the assembler would otherwise relax a jump over one to
+    # its longer form, which the ingested text, without the directive, does not need.
+    zero = {}
+    for l in open(os.path.join(os.path.dirname(names), "prover-x86_64.aligns"), encoding="utf-8"):
+        if not l.startswith("#"):
+            sym, _, idx = l.split()
+            zero[sym] = set() if idx == "-" else {int(i) for i in idx.split(",")}
     lines = open(asm, encoding="utf-8").read().split("\n")
     start = {l[:-1]: i for i, l in enumerate(lines) if l.endswith(":") and not l.startswith((".", "\t", " "))}
     chunks = []
     for sym in ingested:
         i = start[sym]
         body = []
+        aligns = 0
         for l in lines[i:]:
             s = l.strip()
             if s.startswith(".Lfunc_end"):
                 break
+            if s.startswith(".p2align"):
+                aligns += 1
+                if aligns - 1 in zero.get(sym, ()):
+                    continue
             if not s.startswith(DROP):
                 body.append(l)
         chunks.append(f'\t.section .text.{sym},"ax",@progbits\n\t.p2align 4\n' + "\n".join(body) + "\n")
