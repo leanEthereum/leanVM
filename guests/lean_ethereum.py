@@ -2366,8 +2366,8 @@ def pcs_claim_shape(n: Const):
 
 
 def pcs_odd_value(tabs, el_value, carry, at):
-    # For odd n, the value is the element after the pairs: hinted into el_value, it completes the claim's last three
-    # cells, at at[0], at[1] and at[2], from the carry the pairs left.
+    # For odd n, the value is the element after the pairs: hinted into el_value[0], the record's value cell, it
+    # completes the claim's last three cells, at at[0], at[1] and at[2], from the carry the pairs left.
     x = hint_witness("pcs_elem")
     el_value[GEN ** 0] = x
     p, q, r, s = pcs_element(tabs, x)
@@ -2427,17 +2427,18 @@ def pcs_claim(nsel, tabs, point, oodp, out):
     for m in mul_range(1, pairs_g):
         m2 = m * m
         pcs_pair(tabs, el * m2, cells * m2 * m, carry * m)
-    # The claim's last three cells, at[2] the last one.
+    # The claim's last three cells, at[2] the last one. Each branch stores the value to out[6]: for odd n it is
+    # hinted there, for even n it is el[n + 1].
     last_carry = carry * pairs_g
     at = msg * end_g
     if odd == 1:
-        pcs_odd_value(tabs, el * ng * GEN, last_carry, at)
+        pcs_odd_value(tabs, out * GEN ** 6, last_carry, at)
     else:
         at[GEN ** 2] = last_carry[GEN ** 0]
+        out[GEN ** 6] = el[ng * GEN]
     h01, h23, h45 = pcs_keccak(msg, kpairs_g, ksel, pad0, pad1)
     s01, s23, s45 = pcs_shake(cells, spairs_g, ssel, shake_pad)
     out[GEN ** 5] = el[GEN ** 0]
-    out[GEN ** 6] = el[ng * GEN]
     s4, s5 = split_limbs(s45)
     out[GEN ** 7] = s01
     out[GEN ** 8] = s23
