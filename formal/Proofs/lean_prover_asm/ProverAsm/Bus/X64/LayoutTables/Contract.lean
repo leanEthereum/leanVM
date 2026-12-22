@@ -284,6 +284,19 @@ def KeccakHeadAt [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) : Pr
       UsizeAt m.dmem (off a (16 * i)) (Kraken.label! keccakHeadNames[i].1).toBitVec.toNat ∧
         UsizeAt m.dmem (off a (16 * i + 8)) keccakHeadNames[i].2.length
 
+omit [Host] in
+/-- `rodata.sh` compares `KECCAK_HEAD`'s names' bytes with the assembly's but not its relocated pairs: the pairs'
+order and lengths are the Rust source's `KECCAK_HEAD`'s (the model's `keccakHeadRs`, ASCII). -/
+theorem keccakHeadNames_rs :
+    keccakHeadNames.map (fun t => t.2.map UInt8.toNat) = keccakHeadRs.map (fun s => s.toList.map Char.toNat) := by
+  decide
+
+omit [Host] in
+/-- Each of `KECCAK_HEAD`'s names is `tablesRodata`'s, under a label of its own. -/
+theorem keccakHeadNames_rodata :
+    (∀ t ∈ keccakHeadNames, t ∈ tablesRodata) ∧ (keccakHeadNames.map (·.1)).Nodup := by
+  decide
+
 /-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a multiple
 of 16 (the ABI's); RDI the 24 bytes of the result `Form` (neither the runtime's nor on the stack), RSI the column,
 RDX the exponent, `0` or `1` (as every call site passes it; the code computes `gpow` for no other); the return
