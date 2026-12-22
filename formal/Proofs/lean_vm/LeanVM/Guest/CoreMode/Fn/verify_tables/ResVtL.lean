@@ -73,7 +73,7 @@ public section
 /-! ## The loops -/
 
 theorem find_l10 : coreProgram.find? fn_idx% «verify_tables_loop0» = some fn% «verify_tables_loop0» :=
-  coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl
+  find% «verify_tables_loop0»
 
 theorem l10_facts : (fn% «verify_tables_loop0»).params = .n (val% «verify_tables_loop0» "xk") :: .n (val% «verify_tables_loop0» "bound") :: [.n (val% «verify_tables_loop0» "zc_rounds"), .n (val% «verify_tables_loop0» "zc_rk"), .n (val% «verify_tables_loop0» "zc_cprod")] ∧
     (fn% «verify_tables_loop0»).loop = true ∧ Res.endOfFn fn% «verify_tables_loop0» = some none ∧

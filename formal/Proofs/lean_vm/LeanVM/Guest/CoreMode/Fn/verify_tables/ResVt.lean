@@ -69,7 +69,7 @@ theorem vt_holds {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel
   exact ⟨⟨_, holdsList_mono hC _ id (fun _ h ↦ h) h1⟩, h2⟩
 
 theorem vt_find : coreProgram.find? fn_idx% «verify_tables» = some fn% «verify_tables» :=
-  coreProgram_find?_at (j := idx% «verify_tables») rfl
+  find% «verify_tables»
 
 theorem vt_params : (fn% «verify_tables»).params = (List.range 17).map V.n := by decide +kernel
 

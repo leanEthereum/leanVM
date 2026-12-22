@@ -103,9 +103,9 @@ theorem monoLoop_facts : ∀ f ∈ [fn_idx% «child_claim_list_mono_loop0», fn_
     ∃ fn, coreProgram.find? f = some fn ∧ fn.loop = true ∧ endOfFn fn = some none ∧ 2 ≤ fn.params.length := by
   simp only [List.mem_cons, List.not_mem_nil, or_false]
   rintro f (rfl | rfl)
-  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl, by decide +kernel,
+  · exact ⟨_, find% «child_claim_list_mono_loop0», by decide +kernel,
       by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl, by decide +kernel,
+  · exact ⟨_, find% «child_claim_list_mono_loop1», by decide +kernel,
       by decide +kernel, by decide +kernel⟩
 
 theorem monoLoop_fs : 64 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop0» ∧
@@ -235,7 +235,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {
         (c.f ∈ mlNames → c.args.map σ = [monoRecAt ch (a + bb), σ (.n (val% «child_claim_list_mono» "region")),
           σ (.n (val% «child_claim_list_mono» "base")), σ (.n (val% «child_claim_list_mono» "limit_g"))]) := by
   have hf : coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
-    coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
+    find% «child_claim_list_mono»
   obtain ⟨es, vs, hw, hh, -, hb⟩ := holdsEv_of_valid hv hf
   set C := KidEv rd ((Memory.Tree.node fn_idx% «child_claim_list_mono» σ bufs kids).total B2C.fs) σ es
   have hP := monoPaths

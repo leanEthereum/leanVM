@@ -186,7 +186,7 @@ theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIns
   obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI hIt
   obtain ⟨fn', hf', -, es', vs', hw', -, -, hk⟩ := hvI
   obtain rfl : fn' = fn% «child_claim_list_digest» :=
-    Option.some.inj (hf'.symm.trans (coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl))
+    Option.some.inj (hf'.symm.trans find% «child_claim_list_digest»)
   rw [hw] at hw'
   obtain ⟨rfl, -⟩ := Out.ret.inj hw'
   have hT : ∀ k ∈ kidsI, k.total B2C.fs < (Memory.Tree.node fn_idx% «child_claim_list_digest» σI bufsI kidsI).total B2C.fs :=
@@ -245,7 +245,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   have hcaller : f ∈ monoLoops ++ mlNames → fI = fn_idx% «child_claim_list_mono» ∨ (fI = f ∧ fnI.loop = true) :=
     fun hm ↦ hcallp (f, fn_idx% «child_claim_list_mono») (List.mem_append_left _ (List.mem_map.mpr ⟨f, hm, rfl⟩)) rfl
   have hfm : coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
-    coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
+    find% «child_claim_list_mono»
   have hmono : coreOf fn_idx% «child_claim_list_mono» = fn% «child_claim_list_mono» := by
     obtain ⟨i', -, hi', -, hf', hc', -⟩ := fn_of_idx hO.idx
     rw [hc']; exact Option.some.inj (hf'.symm.trans hfm)
@@ -411,7 +411,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
       rfl with hfd | ⟨hfe, hl'⟩
     · subst hfd
       obtain rfl : fnI = fn% «child_claim_list_digest» :=
-        Option.some.inj (hfI.symm.trans (coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl))
+        Option.some.inj (hfI.symm.trans find% «child_claim_list_digest»)
       obtain ⟨e, reg, base, lim, b, g, rr, hargs, hne⟩ := monoDigest_of hO hr hI hIt hw hh hc hcf
       exact ⟨e, reg, base, lim, b, g, rr, by rw [hpar, hargs], hne⟩
     · subst hfe
@@ -441,7 +441,7 @@ theorem nzVal_ml_of (hO : MonoOk) {f : FnId} {fn : Fn} (hf : coreProgram.find? f
 /-- **The empty rest's last claims' region at every honest instance**, nonzero. -/
 theorem nzVal_ml0 (hO : MonoOk) :
     NzVal fn_idx% «child_claim_list_mono_last__L0» (.n (valf% «child_claim_list_mono_last» "region")) :=
-  nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl) (by decide)
+  nzVal_ml_of hO find% «child_claim_list_mono_last__L0» (by decide)
     (by decide +kernel)
 
 end

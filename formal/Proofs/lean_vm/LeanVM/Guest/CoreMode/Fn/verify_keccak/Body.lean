@@ -73,13 +73,13 @@ public section
 /-! ## The bodies -/
 
 theorem vk_find : coreProgram.find? fn_idx% «verify_keccak» = some Fn.«verify_keccak».core :=
-  coreProgram_find?_at (j := idx% «verify_keccak») rfl
+  find% «verify_keccak»
 
 theorem vkL_find : coreProgram.find? fn_idx% «verify_keccak_loop0» = some Fn.«verify_keccak_loop0».core :=
-  coreProgram_find?_at (j := idx% «verify_keccak_loop0») rfl
+  find% «verify_keccak_loop0»
 
 theorem pl4_find : coreProgram.find? fn_idx% «keccak_plain_rounds__L4» = some Fn.«keccak_plain_rounds__L4».core :=
-  coreProgram_find?_at (j := idx% «keccak_plain_rounds__L4») rfl
+  find% «keccak_plain_rounds__L4»
 
 theorem vk_body : (Fn.«verify_keccak».core).body = vkA ⧺ [.ret [.n (val% «verify_keccak» "s81#0"), .n (val% «verify_keccak» "s81#0[1]"),
     .n (val% «verify_keccak» "s81#0[2]")]] :=
