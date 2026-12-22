@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
+  "ProverAsmWhirFoldRows",
 ]
 
 [leanOptions]
@@ -165,6 +166,13 @@ globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
 name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmWhirFoldRows"
+roots = []
+globs = ["ProverAsm.Whir.X64.FoldRows.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"
