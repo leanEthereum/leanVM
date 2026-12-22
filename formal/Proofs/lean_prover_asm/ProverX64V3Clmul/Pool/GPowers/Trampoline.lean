@@ -381,7 +381,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [ProverAsm.Runtime.scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2⟩,
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp⟩
 
 end
