@@ -72,8 +72,8 @@ theorem ppSame_sound (hrd : rd = L.read) {w cd : ℕ} (hw4 : w ≤ 4) (hcd8 : cd
     refine eq_of_pathWindows (w := w) (fun i hi ↦ ?_) ?_
     · obtain ⟨a, b, e⟩ := hwl i hi.le
       have h := (hW.window a hi).symm.trans (e.trans (hW'.window b hi))
-      have h1 := pathWindow_lt_64 q i
-      have h2 := pathWindow_lt_64 ws[k].leafIndex i
+      have h1 := pathWindow_lt q i
+      have h2 := pathWindow_lt ws[k].leafIndex i
       exact (gen_pow_inj (by omega) (by omega) h).symm
     · obtain ⟨a, b, e⟩ := hwl w le_rfl
       have h := (hW.capIndex a hpre.pos).symm.trans (e.trans (hW'.capIndex b hq'))
@@ -255,7 +255,7 @@ theorem ppReach_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hc :
       hpre.winsAt hpre.foldAt hpre.leafAt r1
       (by show 0 = qw * w - (Tie.ofCode c).hashed (qw * w); rw [hh, Nat.sub_self])
       hpre.winsRun
-      (by rw [pathOf_node (Nat.zero_le _) (Nat.zero_le _), climbNode_zero']; exact hpre.node)
+      (by rw [pathOf_node (Nat.zero_le _) (Nat.zero_le _), climbNode_zero]; exact hpre.node)
       (by show w * qw < (Tie.ofCode c).hashed (qw * w) + qw; rw [hh, qw_eq]; omega)
       (by show (Tie.ofCode c).hashed (qw * w) ≤ w * qw; rw [hh, Nat.mul_comm])
       (by rw [pathOf_siblings hsl]; exact hsl),

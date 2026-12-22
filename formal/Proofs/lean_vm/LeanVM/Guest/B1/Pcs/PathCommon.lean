@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.PathT
 public import LeanVM.Guest.B1.Pcs.PathTies
+public import LeanVM.Guest.B1.Pcs.Walk
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
@@ -125,8 +126,6 @@ theorem rangeCheck_lt_ord (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E
 
 /-! ## A position's windows -/
 
-theorem pathWindow_lt_64 (q i : ℕ) : pathWindow q i < 64 := Nat.mod_lt _ (by decide)
-
 private theorem qwNp_level (w cd : ℕ) : qwNp (qw * w + cd) cd = w := by
   rw [qwNp_add, qw_eq]
   omega
@@ -199,9 +198,6 @@ private theorem climb_low (H : Compile.Bytes → Id Digest320) :
     rw [climbWithHash_cons_id, climbWithHash_cons_id, e, Nat.mod_mul_right_div_self,
       Nat.mod_mod_of_dvd q (Dvd.intro _ rfl),
       climb_low H s _ (q / 2) m (Nat.le_of_succ_le_succ h)]
-
-theorem climbNode_zero' (d : Digest320) (q : ℕ) (sibs : List Digest320) :
-    climbNode d q sibs 0 = d := rfl
 
 /-- A path's node reads the siblings below it. -/
 theorem climbNode_prefix (d : Digest320) (q : ℕ) (s1 s2 : List Digest320) {l : ℕ}
@@ -421,8 +417,6 @@ theorem pwTop_load {leaf : V} {c w j : ℕ} {v : E}
   · rw [ite_eq_right hw] at h ⊢
     rw [ite_eq_right hw] at h
     exact (loadHolds_mul_gen_pow rd _ _ _ _).mpr h
-
-theorem pcsTopW_eq_gen : pcsTopW = gen ^ pcsTop := gw_eq (by decide)
 
 theorem pcsWalkT_flat (leaf wins rec : V) (w c : ℕ) :
     (pcsWalkT leaf wins rec w c).all flatCb = true := by
