@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelBody
 public import LeanVM.Guest.B1.Pcs.Roles
+public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Whir.LpSound
 public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.B1.Whir.TableKeysLp
@@ -33,6 +34,9 @@ root their tree returns to the one in the level's record.
 * `levelQueries_pos`: every level has a query, one kernel check of the ladder.
 * `root_pin`: a root's node, pinned to the record's two scalars, is the record's root;
   `rootScalars_rootOfScalars`: two scalars read as a root are its scalars.
+* `MeaningPcsTreeAt n i rd phase`: what a level asks of its tree's call, the phase it opens given:
+  the witness reads that phase off the call's frame (`pcsPhaseOf`), so the tree's package proves
+  it of that phase and the level's `d.phase` is the witness's.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -69,18 +73,20 @@ theorem length_foldArms : foldArms.length = pcsGrindArms := rfl
 
 /-- **The fold rounds' dispatch**, at the grind `g^bits`: on a memory image, through a pointer
 naming `S`, on the window table, at `g^n` rounds, what `pcs_fold_rounds__L{bits}` establishes. -/
-theorem foldDispatch_sound {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ)
+theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ)
     (hrd : rd = L.read) {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState}
     {bits n : ℕ}
     (h : ∃ (j : ℕ) (hj : j < foldArms.length), x = ofK (addressOfIndex j) ∧
-      coreProgram.Rel rd foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets)
+      C foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets)
     (hx : x = gen ^ bits) (hb : bits < pcsGrindArms) (hn : n < ordG) (hS : PtrOf rd fs0 S)
     (ht : WinTabs rd tabs) : FoldRoundsOut bits n rd S cur claim alphas rets := by
   have hb' : bits < 17 := hb
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_foldArms]; decide)
   have hlt : bits < foldRoundsTable.length := by simpa [foldArms] using hk
   simp only [foldArms, List.getElem_map] at hc
-  have := pcs_fold_rounds_sound _ (List.getElem_mem hlt) L hκ hκ11 rd hrd hn hS (fun _ ↦ ht) hc
+  have := pcs_fold_rounds_sound _ (List.getElem_mem hlt) L hκ hκ11 rd hrd hn hS (fun _ ↦ ht)
+    (hle _ _ _ hc)
   rwa [foldRoundsTable_idx bits hlt] at this
 
 /-! ## The positions -/
@@ -107,10 +113,11 @@ theorem length_positionsArms : positionsArms.length = pcsPairs := by simp [posit
 /-- **The positions' dispatch**, at the pair `g^p`: on a memory image and the window table, at
 `g^S` squeezes, `1 ≤ S` below the order of `g`, what `level_positions` establishes at the pair's
 depths. -/
-theorem positionsDispatch_sound {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read)
+theorem positionsDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read)
     {x : E} {args rets : List E} {p S : ℕ}
     (h : ∃ (j : ℕ) (hj : j < positionsArms.length), x = ofK (addressOfIndex j) ∧
-      coreProgram.Rel rd positionsArms[j] args rets)
+      C positionsArms[j] args rets)
     (hx : x = gen ^ p) (hp : p < pcsPairs) (hS1 : 1 ≤ S) (hSo : S < ordG)
     (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S) :
     MeaningLevelPositions S (pairDepth p) (pairCap p) rd args rets := by
@@ -127,6 +134,7 @@ theorem positionsDispatch_sound {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32
     rw [lpKey, show e.2.2 = (pairDepth p, pairCap p) from hed]
   rw [hkey] at hname
   rw [← hname] at hc
+  have hc := hle _ _ _ hc
   obtain ⟨hf, hl⟩ := lpTable_ok e he
   rw [show e.2.2.1 = pairDepth p from congrArg Prod.fst hed,
     show e.2.2.2 = pairCap p from congrArg Prod.snd hed] at hf hl
@@ -179,6 +187,30 @@ theorem rootScalars_rootOfScalars (x0 x1 : E) (h : x1.c2 = 0) :
   refine Prod.ext rfl ?_
   show E.ofLimbs x1.c0 x1.c1 0 = x1
   rw [← h]
+
+/-! ## The tree's call -/
+
+/-- **What a level asks of its tree's call**, level `i` of `2^n` words, the phase `phase` it opens
+given: on the level's counts as the shape record holds them (`treeShapeArgs`), a memory image and
+the tables, for the level's fold challenges at `alphas` and query records at `queries` that hold
+the positions `positions`, each below the tree's leaves with its windows behind its pointer, the
+three returned words are a root's node and `phase` opens the tree against it at the positions
+(`TreeOpens`). -/
+def MeaningPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening) :
+    List E → List E → Prop
+  | queries :: alphas :: tabs :: rest, rets =>
+      rest = treeShapeArgs n i → GrindImage rd → WinTabs rd tabs → SplitTabs rd tabs →
+        ∀ (as : List E) (positions : List ℕ), as.length = levelFold i → ReadsAt rd alphas as →
+          positions.length = levelQueries n i →
+          (∀ j (hj : j < positions.length),
+            LoadHolds rd queries j (eOfNat positions[j]) ∧ positions[j] < 2 ^ levelDepth n i ∧
+              ∃ bp, LoadHolds rd queries (qWins + j) bp ∧
+                FrameRun rd bp (qwN (levelDepth n i) (levelCapDepth n i)) fun k ↦
+                  gen ^ qwVal (levelDepth n i) (levelCapDepth n i) positions[j] k) →
+          ∃ root : Digest320, rets = digestOdd root ∧
+            TreeOpens rd queries (levelBase i) as root (levelDepth n i) (levelWidth i) positions
+              phase
+  | _, _ => False
 
 end
 end LeanVM.Guest.B1.Pcs
