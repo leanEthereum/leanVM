@@ -9,8 +9,9 @@ its Lean name, its directory and whether it is ingested (Kraken parses its every
 (`Parts.lean`'s table of the functions whose ingestion splits into `Part<p>` modules), also the wrappers
 `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested functions: one module per function, or for a split function
 also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel (a function of `CUT`, up to
-the label where its tail Kraken does not parse begins, `ingest_x64_prover_cut`); and then checks `callees.txt` (`gaps.check_callees`): every function the ingested
-code calls and does not ingest has a contract of the prover's statement, or is listed as `unproved`.
+the label where its tail Kraken does not parse begins, `ingest_x64_prover_cut`); and then checks `callees.txt`
+(`gaps.check_callees`): every function the ingested code calls and does not ingest has a contract of the prover's
+statement, or is listed as `unproved`.
 """
 
 import collections
