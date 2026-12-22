@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Finish.FinRv
+public import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::finish`'s contract
@@ -76,8 +77,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Commit.X64.Finish.finish_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms finish_spec
+#guard_axioms finish_spec
 
 end ProverAsm.Commit.X64.Finish

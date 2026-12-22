@@ -35,6 +35,14 @@ theorem InRange.of_off {a x : BitVec 64} {n m o : Nat} (hnw : NoWrap a m) (h : o
   rw [Sym.inRange_iff hnw]
   omega
 
+/-- No byte is in two apart regions that do not wrap. -/
+theorem not_inRange_both {a b q : BitVec 64} {n k : Nat} (hap : Apart a n b k) (ha : NoWrap a n)
+    (hb : NoWrap b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
+  rw [Sym.inRange_iff ha] at h1
+  rw [Sym.inRange_iff hb] at h2
+  unfold Apart at hap
+  omega
+
 /-- The bytes `bs` at `a` in `d` are at `a'` in `d'` when `d'` reads there what `d` reads at `a`. -/
 theorem bytesAt_congr {d d' : DataMem} {a a' : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     (hs : ∀ i < bs.length, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :

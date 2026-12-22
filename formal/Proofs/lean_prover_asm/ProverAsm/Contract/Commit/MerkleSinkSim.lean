@@ -163,14 +163,6 @@ def EffKept (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     Kept d (j.eff first (blk first) d)
 
-/-- No byte is in two apart regions that do not wrap. -/
-theorem not_inRange_both {a b q : BitVec 64} {n k : Nat} (hap : Apart a n b k) (ha : NoWrap a n)
-    (hb : NoWrap b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
-  rw [Sym.inRange_iff ha] at h1
-  rw [Sym.inRange_iff hb] at h2
-  unfold Apart at hap
-  omega
-
 /-- **A node's or counter's byte is in the nodes' buffer or its level's counters.** -/
 theorem inBuilder_regions {base q : BitVec 64} {uptr : Nat → BitVec 64} {N cut K : Nat} (hN : N = 2 ^ K)
     (hb : NoWrap base (32 * nodesLen N cut)) (hu : ∀ j ≤ Nat.log2 N, NoWrap (uptr j) (8 * unitsOf N j))

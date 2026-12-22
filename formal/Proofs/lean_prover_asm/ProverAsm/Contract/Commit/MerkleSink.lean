@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.MerkleFlagsInterleave
 public import ProverAsm.Runtime.MerkleSite
+public import ProverAsm.Heavy
 
 /-!
 # The flags after `transform`'s calls of the Merkle sink
@@ -209,8 +210,6 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
 
 end
 
-/-- info: 'ProverAsm.Contract.Commit.Merkle.sinkRun_flagsAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sinkRun_flagsAt
+#guard_axioms sinkRun_flagsAt
 
 end ProverAsm.Contract.Commit.Merkle
