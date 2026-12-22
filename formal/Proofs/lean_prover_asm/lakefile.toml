@@ -70,6 +70,7 @@ defaultTargets = [
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
   "ProverAsmBusBalance",
+  "ProverAsmBusLeafLayout",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -256,6 +257,13 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmBusBalance"
 roots = []
 globs = ["ProverAsm.Bus.X64.Balance.+"]
+
+# `leaf::layout`'s machine code against its contract (`ProverAsm/Bus/X64/LeafLayout*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLeafLayout"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeafLayout.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.

@@ -117,7 +117,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     rw [h37] at w24
     unfold StackOffsetsPost
     rw [stackOffsetsRs_nil]
-    exact ⟨σ0, 8#64, hpost hrt, ⟨⟨0, w0, w8, w16, le_rfl, by decide, by decide, by decide⟩,
+    exact ⟨σ0, 8#64, hpost hrt, fun a h => .inl h, ⟨⟨0, w0, w8, w16, le_rfl, by decide, by decide, by decide⟩,
       ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩⟩, w0, w24, .inl ⟨rfl, rfl⟩,
       (Coarsen.df_leaf hm).trans hdf⟩
   · have hlen : (stackOffsetsRs sizes).1.length = sizes.length := by
@@ -129,7 +129,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
         rcases (hnb.2.2 i hi).1 with h | h
         · exact hm'.2.1 h
         · exact hm'.not_unm h
-    refine ⟨σ, g 32, hpost hrt, ⟨⟨sizes.length, w0, w8, by rw [hlen]; exact w16, by rw [hlen], hcap,
+    refine ⟨σ, g 32, hpost hrt, fun a h => (hrtx hrt).2.2 a h, ⟨⟨sizes.length, w0, w8, by rw [hlen]; exact w16, by rw [hlen], hcap,
       h32z, h32a⟩, hoffs'⟩, w0, ?_, .inr ⟨hn, ⟨fun i hi => hk _ (hnb.1 i hi), hnb.2.1,
       fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩, hlive⟩, (Coarsen.df_leaf hm).trans hdf⟩
     · rw [← h37]; exact w24
