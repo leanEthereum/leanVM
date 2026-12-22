@@ -30,6 +30,8 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 variable {rd : Reader}
 
 /-- **The honest last blocks**: continuing the state after `pre`, the padded chain over the cells
@@ -47,24 +49,24 @@ theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
 
 /-- **A frame's hash, honest**: the `CLAIM_CELLS · G` cells at `blk` in `nb` whole blocks from the
 state after `pre`, the record after `st` holding the state after them. -/
-theorem frameChain_honest {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
+theorem frameChain_honest {G nb : ℕ} (hB : 16 * (nc * G) = rate * nb) (hnb : 0 < nb)
     {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
-    (h0 : InitR init (absorbChunks n zeroState pre)) (hl : cells.length = claimCells * G)
+    (h0 : InitR init (absorbChunks n zeroState pre)) (hl : cells.length = nc * G)
     (hr : ReadsAt rd blk cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
     (hout : RecState rd (st * gen ^ keccakState) (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))) :
-    FrameChainM G nb rd st blk init :=
+    FrameChainM nc G nb rd st blk init :=
   ⟨cells, hl, hr, _, ChainR.honest_state hpre h0 hc (by rw [hl]; exact hB) hnb, hout⟩
 
 /-- **Frame `x` of a claim-list loop, honest**: its record holds the state after `pre`, the next
 the state after the frame's cells. -/
-theorem loopFrame_honest {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
+theorem loopFrame_honest {G nb : ℕ} (hB : 16 * (nc * G) = rate * nb) (hnb : 0 < nb)
     {chain ent x : E} {cells : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (hin : RecState rd (chain * x ^ keccakState) (absorbChunks n zeroState pre))
-    (hl : cells.length = claimCells * G) (hr : ReadsAt rd (ent * x ^ (claimCells * G)) cells)
+    (hl : cells.length = nc * G) (hr : ReadsAt rd (ent * x ^ (nc * G)) cells)
     (hc : ∀ c ∈ cells, c.limb 2 = 0)
     (hout : RecState rd (chain * x ^ keccakState * gen ^ keccakState)
       (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))) :
-    LoopFrameM G nb rd chain ent x :=
+    LoopFrameM nc G nb rd chain ent x :=
   ⟨_, hin, frameChain_honest hB hnb hpre (InitR.stateCells _) hl hr hc hout⟩
 
 /-! ## The last claims -/
@@ -72,9 +74,9 @@ theorem loopFrame_honest {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (
 /-- The honest last blocks over `claimCells · k` cells, as the last claims' meanings state them. -/
 theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n : ℕ}
     (hpre : pre.length = rate * n) (h0 : InitR init (absorbChunks n zeroState pre))
-    (hl : cells.length = claimCells * k) (hc : ∀ c ∈ cells, c.limb 2 = 0) {d0 d1 : E}
+    (hl : cells.length = nc * k) (hc : ∀ c ∈ cells, c.limb 2 = 0) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells))) :
-    ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1] := by
+    ChainR init (padCells cells (16 * (nc * k))) (blocks (nc * k)) true [d0, d1] := by
   have := ChainR.honest_cells hpre h0 cells hc
   rw [hl, ← hd] at this
   exact this
@@ -83,9 +85,9 @@ theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n :
 `pre`, give the digest of `pre` and their bytes. -/
 theorem claimLast_honest {k : ℕ} {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ}
     (hpre : pre.length = rate * n) (hst : RecAt rd st init) (h0 : InitR init (absorbChunks n zeroState pre))
-    (hl : cells.length = claimCells * k) (hr : ReadsAt rd blk cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
+    (hl : cells.length = nc * k) (hr : ReadsAt rd blk cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
     {d0 d1 : E} (hd : [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells))) :
-    ClaimLastM k rd [st, blk] [d0, d1] :=
+    ClaimLastM nc k rd [st, blk] [d0, d1] :=
   ⟨init, hst, cells, hl, hr, lastChain_honest hpre h0 hl hc hd⟩
 
 end

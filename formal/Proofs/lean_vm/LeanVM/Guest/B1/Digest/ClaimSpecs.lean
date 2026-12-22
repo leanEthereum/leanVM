@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Interface
+public import LeanVM.Guest.B1.Digest.ListFns
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -30,9 +31,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `CLAIM_CELLS`: a claim's cells in a list, its raw key and message bytes (`Claim`). -/
-abbrev claimCells : ℕ := guest_const% CLAIM_CELLS
-
 /-- `KECCAK_STATE`: a chain record's cells, a sponge state's thirteen. -/
 abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 
@@ -40,29 +38,29 @@ abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 abbrev monoRec : ℕ := guest_const% MONO_REC
 
 /-- The whole Keccak blocks a big frame's `CLAIM_CELLS · CLAIM_BIG` cells fill. -/
-abbrev bigBlocks : ℕ := 16 * (claimCells * claimBig) / rate
+abbrev bigBlocks (nc : ℕ) : ℕ := 16 * (nc * claimBig) / rate
 
 /-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
-abbrev groupBlocks : ℕ := 16 * (claimCells * claimGroup) / rate
+abbrev groupBlocks (nc : ℕ) : ℕ := 16 * (nc * claimGroup) / rate
 
 /-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells of `n` claims at
 `entries` (an empty list: the empty string's), each cell's top limb zero (a `KECCAK` reads it). -/
-def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ cells : List E, cells.length = claimCells * n ∧ ReadsAt rd entries cells ∧
+def ClaimListOut (nc : ℕ) (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
+  ∃ cells : List E, cells.length = nc * n ∧ ReadsAt rd entries cells ∧
     rets = digestCells (keccak256 (cellsBytes cells)) ∧ ∀ x ∈ cells, x.limb 2 = 0
 
 /-- **`claim_list_digest(entries, n_g)`**: `n_g = g^n` for a count `n < 136 · 2^32`, and the
 function returns the digest of the `n` claims at `entries` (`ClaimListOut`). -/
-def MeaningClaimListDigest (rd : Reader) : List E → List E → Prop
-  | [entries, ng], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut rd entries n rets
+def MeaningClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E → Prop
+  | [entries, ng], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut nc rd entries n rets
   | _, _ => False
 
 /-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def claim_list_digest_sound_Spec : Prop :=
-  ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd fn_idx% «claim_list_digest» args rets → MeaningClaimListDigest rd args rets
+  ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
+    coreProgram.Rel rd W.digest args rets → MeaningClaimListDigest W.cells rd args rets
 
 /-! ## `child_claim_list_digest` -/
 
@@ -76,28 +74,28 @@ the table at `entries` (its `claimCells` cells at `entries · g^(claimCells · o
 (`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
 `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells, and every cell's top limb is zero (a
 `KECCAK` reads it). -/
-def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = claimCells * n ∧
+def ChildListOut (nc : ℕ) (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
+  ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = nc * n ∧
     (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
-      ∀ c < claimCells, LoadHolds rd entries (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)) ∧
+      ∀ c < nc, LoadHolds rd entries (nc * o j + c) (cells.getD (nc * j + c) 0)) ∧
     rets = digestCells (keccak256 (cellsBytes cells)) ∧
     ∀ x ∈ cells, x.limb 2 = 0
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
 `n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at
 hinted slots (`ChildListOut`), by either walk (the prover's hint `child_mono`). -/
-def MeaningChildClaimListDigest (rd : Reader) : List E → List E → Prop
+def MeaningChildClaimListDigest (nc : ℕ) (rd : Reader) : List E → List E → Prop
   | [entries, region, base, limit, ng], rets => ∀ n < 2 ^ 32,
-      ng = gen ^ n → ChildListOut rd entries region base limit n rets
+      ng = gen ^ n → ChildListOut nc rd entries region base limit n rets
   | _, _ => False
 
 /-- `child_claim_list_digest`'s core IR gives its meaning, on a memory image. -/
 def child_claim_list_digest_sound_Spec : Prop :=
-  ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
-    coreProgram.Rel rd fn_idx% «child_claim_list_digest» args rets →
-      MeaningChildClaimListDigest rd args rets
+  ∀ W ∈ listFnsAll, ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
+    coreProgram.Rel rd W.childDigest args rets →
+      MeaningChildClaimListDigest W.cells rd args rets
 
 /-! ## The functions, found -/
 

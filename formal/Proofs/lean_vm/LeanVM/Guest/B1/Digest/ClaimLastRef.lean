@@ -13,10 +13,10 @@ import LeanVM.Guest.B1.Digest.ChildLastRef
 /-!
 # `claim_list_last(state, blk, k)`, from its source
 
-`clRef k` is `claim_list_last` of `guests/lean_ethereum.py` read line by line
+`clRef nc k` is `claim_list_last` of `guests/lean_ethereum.py` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`: for `k = 0` the record `state` read (`recLoads`) and
 the padding block continuing its state; else the `CLAIM_CELLS · k` cells read at `blk`, the record,
-and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimLastM`.
+and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimLastM nc`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -25,6 +25,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
+
+variable {nc : ℕ} {W : ListFns}
 
 /-- The names of `claim_list_last`. -/
 inductive ClName where
@@ -52,25 +54,25 @@ instance : Coded ClName where
 def clMsg (n : ℕ) : List (Tm ClName) := (List.range n).map fun i => .v (.cell i)
 
 /-- **`claim_list_last(state, blk, k)`.** -/
-def clRef (k : ℕ) : Func ClName where
+def clRef (nc : ℕ) (k : ℕ) : Func ClName where
   params := [.st, .blk]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
         true [.v (.out 0), .v (.out 1)]
     else
-      unroll 0 (claimCells * k) (fun i => [.load (.v (.cell i)) (.v .blk) i]) ++ recLoads .rc (.v .st) 0 ++
-        chainC (recTms .rc) (fun j => .v (.run j)) (appR (clMsg (claimCells * k))
-          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
+      unroll 0 (nc * k) (fun i => [.load (.v (.cell i)) (.v .blk) i]) ++ recLoads .rc (.v .st) 0 ++
+        chainC (recTms .rc) (fun j => .v (.run j)) (appR (clMsg (nc * k))
+          ((padTail (nc * k)).map Tm.const)) (blocks (nc * k)) true
           [.v (.out 0), .v (.out 1)]
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- **`claim_list_last(state, blk, k)`'s meaning**: the state `init` of the record `state`, and the
 `CLAIM_CELLS · k` cells at `blk` hashed from it, padded, into the digest's cells (for `k = 0` the
 padding block alone). -/
-def ClaimLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
+def ClaimLastM (nc : ℕ) (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
-      cells.length = claimCells * k ∧ ReadsAt rd blk cells ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
+      cells.length = nc * k ∧ ReadsAt rd blk cells ∧
+      ChainR init (padCells cells (16 * (nc * k))) (blocks (nc * k)) true [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}
@@ -106,7 +108,7 @@ private theorem rec_iff (ρ : ClName → E) :
 
 /-- **`claim_list_last`'s reference function is its meaning.** -/
 theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
-    (clRef k).Sem rd args rets ↔ ClaimLastM k rd args rets := by
+    (clRef nc k).Sem rd args rets ↔ ClaimLastM nc k rd args rets := by
   constructor
   · rintro ⟨ρ, rfl, hb, rfl⟩
     simp only [clRef] at hb
@@ -120,7 +122,7 @@ theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
       exact chain_zero.mp this
     · rw [Cmd.satList_append, Cmd.satList_append, reads_iff, rec_iff] at hb
       obtain ⟨⟨hr, hrc⟩, hch⟩ := hb
-      refine ⟨_, hrc, (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, hr, ?_⟩
+      refine ⟨_, hrc, (List.range (nc * k)).map fun i => ρ (.cell i), by simp, hr, ?_⟩
       have := chainC_chainR hch
       rwa [clPad_eval] at this
   · intro hm
@@ -139,18 +141,18 @@ theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
         | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
       have hT : (recTms ClName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
       refine ⟨ρ, rfl, ?_, rfl⟩
-      show Cmd.SatList rd ρ (clRef 0).body
+      show Cmd.SatList rd ρ (clRef nc 0).body
       simp only [clRef, ↓reduceIte]
       rw [Cmd.satList_append, rec_iff, hT]
       exact ⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
     · obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms ClName.rc) (tk := fun j => .v (ClName.run j))
-        (P := appR (clMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
+        (P := appR (clMsg (nc * k)) ((padTail (nc * k)).map Tm.const))
         (out := [.v (.out 0), .v (.out 1)]) hch
       let ρ : ClName → E := fun
         | .st => st | .blk => blk | .cell i => cells.getD i 0 | .rc c => init.getD c 0
         | .run j => g j | .out j => if j = 0 then d0 else d1
       have hT : (recTms ClName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
-      have hcs : ((List.range (claimCells * k)).map fun i => ρ (.cell i)) = cells :=
+      have hcs : ((List.range (nc * k)).map fun i => ρ (.cell i)) = cells :=
         cells_of cells _ hl
       refine ⟨ρ, rfl, ?_, rfl⟩
       show Cmd.SatList rd ρ (if k = 0 then _ else _)
