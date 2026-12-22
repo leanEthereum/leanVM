@@ -159,7 +159,7 @@ theorem gPowBlocks_congr {d d' : DataMem}
       have hk2 : k < 2 := List.mem_range.mp hk
       rw [hw (24 * k + 8) 8 (by omega), hw (24 * k) 8 (by omega)]
   unfold gPowBlocks
-  rw [h48, hblk]
+  simp only [h48, hblk]
 
 /-- **The job's heap reads only the job's bytes**: `TABLES`' 56 bytes are among what the claims read. -/
 theorem fill_heapReads (kind : TableKind) (y : FillEnv) (a : FillArgs) :
