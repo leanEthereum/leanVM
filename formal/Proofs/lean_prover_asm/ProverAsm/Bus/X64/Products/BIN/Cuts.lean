@@ -43,8 +43,9 @@ def v (j : Nat) : Sym := .var j
 /-- A cut of `BIN`: R13 `2^59` (the lanes' constant, live from `R` through `Q`) unless `regs` sets
 R13. -/
 def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut3 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := []) (task : Sym := .lit 0) : Cut2 :=
+  cut3 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born ret dirty task
 
 /-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, the layers'
 `Vec`s' copy (`IN_TASK`'s address is `cut3`'s). -/

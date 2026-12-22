@@ -48,8 +48,9 @@ namespace Q
 
 /-- A cut of `Q` (`cut3`): R13 the constant `2^59` throughout (`RL`'s head needs it). -/
 def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) : Cut2 :=
-  cut3 i ((.r13, .lit 576460752303423488) :: regs) words rs al ro born
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := []) (task : Sym := .lit 0) : Cut2 :=
+  cut3 i ((.r13, .lit 576460752303423488) :: regs) words rs al ro born ret dirty task
 
 /-- `layer - 2`. -/
 def lm2 : Sym := .bin .add .W64 (.var 201) (.lit 18446744073709551614)
