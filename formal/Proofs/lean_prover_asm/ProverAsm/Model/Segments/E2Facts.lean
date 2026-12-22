@@ -655,6 +655,300 @@ theorem held_put_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
 
 end Step
 
+/-! ## A segment's links from an own cell to another come with a `link` event -/
+
+namespace SegMem
+
+variable {T : Type}
+
+/-- Each link from an own cell to a cell not its own came with a `link` event between them. -/
+def Comp (s : SegMem T) : Prop :=
+  ∀ k j, s.own k = true → j ∈ s.seg.links k → s.own j = false →
+    Event.link k j ∈ s.seg.events.toList ∨ Event.link j k ∈ s.seg.events.toList
+
+theorem Comp.mono {s t : SegMem T} (h : s.Comp) (hg : s.EscGrows t)
+    (hl : ∀ k j, j ∈ t.seg.links k → j ∈ s.seg.links k) : t.Comp := by
+  intro k j hk hj hjo
+  rw [hg.own_eq] at hk hjo
+  exact (h k j hk (hl k j hj) hjo).imp (fun h ↦ hg.ev.subset h) (fun h ↦ hg.ev.subset h)
+
+theorem put_links_sub (s : SegMem T) (c : Nat) (v : E) :
+    ∀ k j, j ∈ (s.put c v).seg.links k → j ∈ s.seg.links k := by
+  unfold put
+  dsimp only
+  have hl := store_links (s.ensure c) c v
+  generalize (s.ensure c).store c v = r at hl
+  obtain ⟨l, s1⟩ := r
+  dsimp only at hl ⊢
+  have hloop : ∀ (n : Nat) (todo : List Nat) (t : SegMem T),
+      ∀ k j, j ∈ (spreadLoop v n todo t).seg.links k → j ∈ t.seg.links k := by
+    intro n
+    induction n with
+    | zero => exact fun _ _ _ _ h ↦ h
+    | succ n ih =>
+      intro todo t k j hj
+      rcases todo with _ | ⟨c', todo⟩
+      · exact hj
+      · rw [spreadLoop_cons] at hj
+        have := ih _ _ k j hj
+        rw [(spreadTo_frame v (t.seg.links c') todo (t.clearLinks c')).2.2] at this
+        change j ∈ setAt t.seg.links c' [] k at this
+        unfold setAt at this
+        split at this
+        · cases this
+        · exact this
+  intro k j hj
+  split at hj
+  · have := hloop _ _ _ k j hj
+    rw [hl] at this; exact this
+  · rw [hl] at hj; exact hj
+
+/-- `deref_cell`'s links: the old ones, or the two it links. -/
+theorem derefCell_links_sub (s : SegMem T) (a b : Nat) {k j : Nat}
+    (h : j ∈ (s.derefCell a b).seg.links k) :
+    j ∈ s.seg.links k ∨ (k = a ∧ j = b) ∨ (k = b ∧ j = a) := by
+  rw [LinkSim.derefCell_eq] at h
+  split at h
+  · exact .inl (by rw [← HistSim.pre_links s a b]; exact put_links_sub _ _ _ k j h)
+  · split at h
+    · exact .inl (by rw [← HistSim.pre_links s a b]; exact put_links_sub _ _ _ k j h)
+    · rcases LinkSim.mem_link_links.1 h with h | h
+      · rw [HistSim.pre_links] at h; exact .inl h
+      · exact .inr h
+
+/-- **Every segment operation keeps `Comp`.** -/
+theorem comp_preserves [GPowTable T] [SharedGPowTable T] : Preserves (M := SegMem T) Comp where
+  ensure s c h := h.mono (ensure_escGrows s c) fun _ _ ↦ id
+  written s c h := by
+    show Comp (match s.observe c with | (x, s) => (x.state == CellState.written, s)).2
+    have := h.mono (observe_escGrows s c) fun k j hj ↦ by
+      rwa [(HistSim.observe_links s c).1] at hj
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  get s c h := by
+    show Comp (match s.observe c with | (x, s) => (x.word, s)).2
+    have := h.mono (observe_escGrows s c) fun k j hj ↦ by
+      rwa [(HistSim.observe_links s c).1] at hj
+    revert this
+    rcases s.observe c with ⟨x, s1⟩
+    exact id
+  read s c h := h.mono (read_escGrows s c) fun k j hj ↦ by
+    change j ∈ (s.read c).2.2.seg.links k at hj
+    rwa [(HistSim.read_links s c).1] at hj
+  put s c v m' h e := by cases e; exact h.mono (put_escGrows s c v) (put_links_sub s c v)
+  bump s c h := h.mono (bump_escGrows s c) fun k j hj ↦ by
+    change j ∈ (s.bump c).2.seg.links k at hj
+    rwa [(HistSim.bump_links s c).1] at hj
+  derefCell s a b m' h e := by
+    cases e
+    intro k j hk hj hjo
+    have hg := derefCell_escGrows s a b
+    rw [hg.own_eq] at hk hjo
+    rcases derefCell_links_sub s a b hj with hj | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact (h k j hk hj hjo).imp (fun h ↦ hg.ev.subset h) (fun h ↦ hg.ev.subset h)
+    · exact .inl (derefCell_event s _ _ (by simp [hjo]))
+    · exact .inr (derefCell_event s _ _ (by simp [hjo]))
+  row s t h := h.mono (row_escGrows s t) fun _ _ ↦ id
+  gNote s k h := h.mono (gNote_escGrows s k) fun _ _ hj ↦ by
+    change _ ∈ (s.gNote k).seg.links _ at hj
+    unfold gNote at hj; split at hj <;> exact hj
+  gGrow s k h := h.mono (gGrow_escGrows s k) fun _ _ hj ↦ by
+    change _ ∈ (s.gGrow k).seg.links _ at hj
+    unfold gGrow at hj; split at hj <;> exact hj
+  gPow s k h := h.mono (gPow_escGrows s k) fun _ _ hj ↦ by
+    change _ ∈ (s.gPow k).2.seg.links _ at hj
+    unfold gPow at hj; split at hj <;> exact hj
+  gLogBelow s x b h := h.mono (gLogBelow_escGrows s x b) fun _ _ hj ↦ by
+    change _ ∈ (s.gLogBelow x b).2.seg.links _ at hj
+    unfold gLogBelow at hj
+    split at hj
+    · exact hj
+    · split at hj <;> exact hj
+
+end SegMem
+
+section Comp
+
+variable {T : Type} [GPowTable T] [SharedGPowTable T] {plan : Plan} {si si' : WalkState T}
+  {p : Prediction Arg} {bs : List Nat} {c : Nat} {g : SegOut}
+
+/-- **E2b's `hcomp`**: at a segment's end, each link from an own cell to a cell not its own came
+with a `link` event (`deref_cell` records one unless both cells are its own). -/
+theorem segWalk_comp {stop : Stop} {b : Bool}
+    (hw : Walk (segInterp plan) stop (segInit si p bs c) (.ok (b, (si', g)))) :
+    ∀ k j, g.2.1.ownIn k = true → j ∈ g.2.1.links k → g.2.1.ownIn j = false →
+      Event.link k j ∈ g.2.1.events.toList ∨ Event.link j k ∈ g.2.1.events.toList :=
+  segWalk_pres SegMem.comp_preserves hw (fun _ _ _ h ↦ by cases h)
+
+end Comp
+
+/-! ## E1's `hbase`: the serial memory's record is below the merge's before its events -/
+
+section Base
+
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] {plan : Plan}
+  {threads : Nat} {s v s' m t si si' : WalkState T} {p : Prediction Arg} {n c : Nat}
+  {g : SegOut} {gs : List SegOut}
+
+/-- **A later segment's cell written at the dispatch's start is written in the merged memory**,
+with its word: it is no predicted argument there (those lie in a next frame, untouched at the
+start), so the segment owning it starts with it and keeps it. -/
+theorem later_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
+      (dispatchStart plan v p n) (some (s', gs)))
+    (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
+    {k : Nat} (hL : Later p (bounds n (segmentCount n threads)) (c + 1) k)
+    (hw0 : ((dispatchStart plan v p n).1.cells k).state = .written) :
+    (m.1.cells k).state = .written ∧
+      (m.1.cells k).word = ((dispatchStart plan v p n).1.cells k).word := by
+  set segs := segmentCount n threads with hsegs
+  set bs := bounds n segs with hbs
+  obtain ⟨j, hcj, hjl, hkj⟩ := hL
+  have hjs : j < segs := by rw [hbs, bounds_length] at hjl; omega
+  have hlen : gs.length = segs := by
+    have := RunSegs.length hr
+    rw [hbs, bounds_length] at this
+    omega
+  obtain ⟨g1, hg1⟩ : ∃ g1, gs[j]? = some g1 :=
+    ⟨gs[j]'(by omega), List.getElem?_eq_getElem (by omega)⟩
+  obtain ⟨-, -, hget⟩ := runSegs_get hr
+  obtain ⟨si1, si1', hw1, -, -, hsi1, -, hoff1, -⟩ := hget j g1 hg1
+  simp only [Nat.zero_add] at hw1 hsi1 hoff1
+  have hown := segCells_owns hq hjs hkj
+  have huniq : ∀ j', j' < segs → SegCells p bs j' k → j' = j := fun j' hj' h ↦
+    owns_unique Ar hq hj' hjs (segCells_owns hq hj' h) hown
+  have hm : m.1.cells k = si1'.1.cells k := by
+    rw [hrel.cellsLater k ⟨j, by omega, hjl, hkj⟩]
+    refine hoff1.1 k ?_
+    rintro ⟨j', hj', hj'l, hkj'⟩
+    have := huniq j' (by rw [hbs, bounds_length] at hj'l; omega) hkj'
+    omega
+  have hsi : si1.1.cells k = (dispatchStart plan v p n).1.cells k := by
+    refine hsi1.1 k ?_
+    rintro ⟨j', -, hj', hkj'⟩
+    have := huniq j' (by omega) hkj'
+    omega
+  have hj0 : j ≠ 0 := by omega
+  have hstart : (segInit si1 p bs j).1.1.cells k = si1.1.cells k := by
+    simp only [segInit, hj0, ↓reduceIte]
+    refine foldl_setArgs_other k _ _ fun x hx hlow hxk ↦ ?_
+    -- A predicted argument at or above `low` lies in a next frame, unwritten at the start.
+    obtain ⟨a, ha, hxa⟩ := List.mem_map.1 hx
+    have hx1 : x.1 = (p.start (bs.getD j 0)).fp + a.1 := by rw [← hxa]
+    have hstr := (prep_args hq a ha).1
+    have hb : bs.getD j 0 = bound n segs j := bounds_getD (by omega)
+    rw [hb] at hx1
+    have hin : p.InNext (bound n segs (j - 1 + 1)) k := by
+      rw [show j - 1 + 1 = j by omega]
+      unfold Prediction.InNext
+      omega
+    have hun : ((dispatchStart plan v p n).1.cells k).state = .unwritten :=
+      (unseen_cell hq (c := j - 1) (by omega) hin).1
+    rw [hun] at hw0
+    cases hw0
+  have hkeep := segWalk_pres (P := fun y ↦ (y.mem.cells k).state = .written ∧
+      (y.mem.cells k).word = ((dispatchStart plan v p n).1.cells k).word)
+    (SegMem.escGrows_preserves fun _ _ h hp ↦
+      ⟨(h.cells k hp.1).1, (h.cells k hp.1).2.trans hp.2⟩) hw1
+    (show ((segInit si1 p bs j).1.1.cells k).state = .written ∧
+        ((segInit si1 p bs j).1.1.cells k).word = ((dispatchStart plan v p n).1.cells k).word from
+      by rw [hstart, hsi]; exact ⟨hw0, rfl⟩)
+  rw [hm]
+  exact hkeep
+
+omit [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] in
+theorem conn_of_rtg {A : Abs} {r : Nat → Nat → Prop} (hr : ∀ a b, r a b → A.Conn a b) {x y : Nat}
+    (h : ReflTransGen r x y) : A.Conn x y := by
+  induction h with
+  | refl => exact Abs.Conn.rfl'
+  | tail _ hab ih => exact ih.trans' (hr _ _ hab)
+
+/-- **E1's `hbase`**: the record of the serial memory's statement memory is below the merge's
+record before its events. A value of a cell is the serial `t`'s, which the merged memory holds:
+`t`'s own (`cellsOut`), segment `c`'s start's, kept by its walk, or the dispatch start's of a later
+segment's cell (`later_written`). Two cells of a class without a value are joined by `t`'s links
+(`MemRel.conn`), which are paths of the merged memory's links (`linksOut`). -/
+theorem memAbs_sub_mergeRecord (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
+      (dispatchStart plan v p n) (some (s', gs)))
+    (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
+    {σt : Exec.Mem} (hσt : Execute.MemRel t.1 σt) (htc : t.1.Clean)
+    (hc : c < segmentCount n threads)
+    (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
+      SegCells p (bounds n (segmentCount n threads)) j k) (dispatchStart plan v p n).1 si.1)
+    {stop : Stop} {b : Bool}
+    (hw : Walk (segInterp plan) stop (segInit si p (bounds n (segmentCount n threads)) c)
+      (.ok (b, (si', g))))
+    (hoff : MemOff (Later p (bounds n (segmentCount n threads)) (c + 1)) si'.1 s'.1) :
+    Sub (memAbs σt) (mergeRecord m.1 g.2.1 []) := by
+  set segs := segmentCount n threads with hsegs
+  set bs := bounds n segs with hbs
+  have hM : Models σt (memAbs σt) := Models.ofMem ⟨hσt.wf, hσt.above⟩
+  have hlen : c + 1 < bs.length := by rw [hbs, bounds_length]; omega
+  refine ⟨fun x w hx ↦ ?_, fun x y hxy htx ↦ .inl ?_⟩
+  · have hg : σt.get x = some w := (hM.get x w).2 hx
+    obtain ⟨hts, htw⟩ := hσt.state_of_get_some hg
+    -- The merged memory holds the cell written with its word.
+    have hmx : (m.1.cells x).state = .written ∧ (m.1.cells x).word = w := by
+      by_cases hL : Later p bs c x
+      · by_cases hsc : SegCells p bs c x
+        · have hko := segCells_ownIn hq hc x hsc
+          have hsi' : si.1.cells x = (dispatchStart plan v p n).1.cells x := by
+            refine hsi.1 x fun ⟨j, _, hj, hjk⟩ ↦ ?_
+            have hjs : j < segs := by omega
+            have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hsc)
+            omega
+          have ht : t.1.cells x = (segInit si p bs c).1.1.cells x := by
+            rw [hrel.cellsNow hlen x hsc, segInit_cells_congr hsi'.symm]
+          have hkeep := segWalk_pres (P := fun y ↦ (y.mem.cells x).state = .written ∧
+              (y.mem.cells x).word = w)
+            (SegMem.escGrows_preserves fun _ _ h hp ↦
+              ⟨(h.cells x hp.1).1, (h.cells x hp.1).2.trans hp.2⟩) hw
+            (show ((segInit si p bs c).1.1.cells x).state = .written ∧
+                ((segInit si p bs c).1.1.cells x).word = w from by rw [← ht]; exact ⟨hts, htw⟩)
+          rw [hrel.cellsLater x hL, hoff.1 x (ownIn_not_later Ar hq hc x hko)]
+          exact hkeep
+        · obtain ⟨j, hcj, hjl, hxj⟩ := hL
+          have hjc : j ≠ c := fun e ↦ hsc (e ▸ hxj)
+          have hL1 : Later p bs (c + 1) x := ⟨j, by omega, hjl, hxj⟩
+          have ht := hrel.cellsAfter x hL1 hsc
+          rw [ht] at hts htw
+          have := later_written Ar hq hr hrel hL1 hts
+          exact ⟨this.1, this.2.trans htw⟩
+      · rw [hrel.cellsOut x hL]
+        exact ⟨hts, htw⟩
+    -- Covered: below `t`'s `used`.
+    have hlt : x < (mergeMem0' m.1 g.2.1).used := by
+      have hu := (le_mergeUsed_used m.1 g.2.1).1
+      have htu : x < t.1.used := by
+        by_contra hn
+        have := htc x (Nat.le_of_not_lt hn)
+        rw [this] at hts
+        cases hts
+      have := hrel.used
+      show x < (mergeUsed m.1 g.2.1).used
+      omega
+    have hcell : (mergeMem0' m.1 g.2.1).cells x = m.1.cells x := by
+      show (mergeUsed m.1 g.2.1).cells x = _
+      rw [mergeUsed_cells]
+    refine ⟨x, Abs.Conn.rfl', ?_⟩
+    show (mergeMem0' m.1 g.2.1).isWritten x = true ∧ (mergeMem0' m.1 g.2.1).word x = w
+    simp [Mem.isWritten, Mem.word, Mem.covered, hlt, hcell, hmx.1, hmx.2]
+  · -- Two cells of a class without a value: `t`'s links join them.
+    have hgx : σt.get x = none := by
+      obtain ⟨z, hz | hz⟩ := htx
+      · exact hz.1
+      · exact (hz.2.get_eq).symm.trans hz.1
+    obtain ⟨k, hkx, hky⟩ := (hM.cls x y hgx).2 ⟨hxy, htx⟩
+    have hv : (σt.vals[k]?).join = none := by rw [← Exec.Mem.get_of_clsOf hkx]; exact hgx
+    have hpath := hσt.conn x y k hkx hky hv
+    refine conn_of_rtg (r := fun a b ↦ b ∈ t.1.links a) (fun a b hab ↦ ?_) hpath
+    exact conn_of_rtg (r := fun a b ↦ b ∈ m.1.links a)
+      (fun a' b' h ↦ EqvGen.rel _ _ (links_mergeMem0' (seg := g.2.1) h)) (hrel.linksOut a b hab)
+
+end Base
+
 end
 
 end ProverAsm.Model.Segments
