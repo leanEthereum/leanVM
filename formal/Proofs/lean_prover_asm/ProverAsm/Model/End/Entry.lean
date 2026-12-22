@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.End.Shim
 public import ProverAsm.Model.End.Bytes
 public import ProverAsm.Model.Shim.Output
+public import ProverAsm.Model.End.Layout
 
 /-!
 # The shim's `leanvm_prover_prove` entry, past its callees
@@ -54,18 +55,6 @@ abbrev EntryTypes (Trace Block : Type) : Types :=
   ModelTypes ProverAsm.Model.Shim.Program Trace Block
 
 /-! ## The Rust values in memory -/
-
-/-- A heap block the allocator handed out: its address and its byte count. -/
-abbrev HeapBlock := BitVec 64 × Nat
-
-/-- The 8-byte word `k` of the value at `a`, little-endian. -/
-def fieldOf (d : DataMem) (a : BitVec 64) (k : Nat) : Nat :=
-  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 (8 * k)) 8
-
-/-- A `Vec`'s buffer of elements of `size` bytes: a block of `size · cap` bytes at `ptr`, unless
-its capacity `cap` is `0` (then it owns no block). -/
-def vecBlock (size cap ptr : Nat) : List HeapBlock :=
-  if cap = 0 then [] else [(BitVec.ofNat 64 ptr, size * cap)]
 
 /-- The buffers of the `n` `Vec<F192>` from the `i`th of the array at `v` (`(cap, ptr, len)`,
 24 bytes each), in `drop`'s order. -/
