@@ -80,6 +80,25 @@ theorem eq_test (x : Sym) (v : Nat) {b : Bool}
   show CmpOp.apply .eq .W64 (x.eval env) (BitVec.ofNat 64 v) = true ↔ _
   rw [eq64, beq_iff_eq]
 
+/-- `cmpq $v, x` with `jbe`: the branch is taken when the value is at most `v`. -/
+theorem ule_test (x : Sym) (v : Nat) {b : Bool}
+    (h : (SBool.or (.cmp .ult .W64 x (.lit v)) (.cmp .eq .W64 x (.lit v))).eval env = b) :
+    b = true ↔ (x.eval env).toNat ≤ (BitVec.ofNat 64 v).toNat := by
+  rw [← h]
+  show (CmpOp.apply .ult .W64 (x.eval env) (BitVec.ofNat 64 v) ||
+    CmpOp.apply .eq .W64 (x.eval env) (BitVec.ofNat 64 v)) = true ↔ _
+  rw [eq64]
+  simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.ult, Bool.or_eq_true, decide_eq_true_eq,
+    beq_iff_eq]
+  constructor
+  · rintro (h | h)
+    · omega
+    · rw [h]
+  · intro h
+    rcases Nat.lt_or_eq_of_le h with h | h
+    · exact .inl h
+    · exact .inr (BitVec.eq_of_toNat_eq h)
+
 omit [Kraken.Labels] in
 /-- A load of 8 mapped bytes is the machine's word there. -/
 theorem load_word {r off : Nat} (hmap : Mapped env.mem0 (env.base r + BitVec.ofNat 64 off) 8) :

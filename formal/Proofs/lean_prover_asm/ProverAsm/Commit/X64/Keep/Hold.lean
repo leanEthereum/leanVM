@@ -73,6 +73,34 @@ def Writes (S : Nat) (m0 : MachineData) (o n : Nat) (σ : RtState) (d : MachineD
   (Fragment.InFrag m0 2888 a ∧ ¬ InRange (frameAt m0 o) n a) ∨ σ.own a ∨
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a ∨ (d.dmem.get? a).isNone
 
+/-- **The callees' return slot** is a frame byte outside the slot `o`. -/
+theorem writes_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n : Nat} (hon : o + n ≤ 2888)
+    {σ : RtState} {d : MachineData} {a : BitVec 64}
+    (ha : (rspOf m0).toNat - 8 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) : Writes S m0 o n σ d a := by
+  have hF := h.2.2.1
+  have h8 : 8 ≤ (rspOf m0).toNat := hF.1
+  have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  refine .inl ⟨hF.inFrag_iff.mpr ⟨ha.1, by omega⟩, fun hs => ?_⟩
+  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hs
+  have h1 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [h1]; omega), h1] at hs
+  omega
+
+/-- **Another frame slot** `o'` of `n'` bytes, apart from the slot `o`, is frame bytes outside it. -/
+theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {o n o' n' : Nat}
+    (hon : o + n ≤ 2888) (ho'n' : o' + n' ≤ 2888) (hap : o + n ≤ o' ∨ o' + n' ≤ o) {σ : RtState}
+    {d : MachineData} {a : BitVec 64} (ha : InRange (frameAt m0 o') n' a) : Writes S m0 o n σ d a := by
+  have hF := h.2.2.1
+  have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  refine .inl ⟨hF.inFrag_slot ho'n' ha, fun hs => ?_⟩
+  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hs
+  have hn' : 0 < n' := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
+  have h1 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have h2 : (frameAt m0 o').toNat = (rspOf m0).toNat + o' := toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [h1]; omega), h1] at hs
+  rw [inRange_iff (by rw [h2]; omega), h2] at ha
+  omega
+
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
 theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}

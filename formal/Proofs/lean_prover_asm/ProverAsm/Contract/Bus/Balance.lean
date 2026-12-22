@@ -78,9 +78,9 @@ def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
   (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
     UsizeAt d (off a 32) b.rows
 
-/-- The `Block`s `bs` from `p`, 40 bytes each. -/
+/-- The `Block`s `bs` from `p`, 40 bytes each, not wrapping. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
-  ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
+  NoWrap p (40 * bs.length) ∧ ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
 
 /-- An `Option<(usize, usize)>` at `a`. -/
 def OptPairAt (d : DataMem) (a : BitVec 64) : Option (Nat × Nat) → Prop
@@ -148,6 +148,17 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
+/-- At most this many table blocks on a side (`busBlocks` gives fewer: one per flush of a table). -/
+def maxSideBlocks : Nat := 64
+
+/-- The layout's sizes within the protocol's bounds: the memory's and the bytecode's log-sizes (`maxLogMem`,
+`maxLogBytecode`), each table block's log-height (`Whir.maxLogStack`), the table blocks on a side
+(`maxSideBlocks`). `leaf::layout` places a side's blocks in 64 bits: `kappas_bounded`. -/
+def LayoutBounded (L : LeanVM.Protocol.Verifier.Layout) : Prop :=
+  L.logMemory ≤ maxLogMem ∧ L.logBytecode ≤ maxLogBytecode ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.logRows ≤ Whir.maxLogStack) ∧
+    L.push.length ≤ maxSideBlocks ∧ L.pull.length ≤ maxSideBlocks ∧ L.count.length ≤ maxSideBlocks
+
 /-- The eight stack arguments' 64 bytes above the return address, which the code reads after its calls. -/
 def balanceArgs (m : MachineData) : List (BitVec 64 × Nat) := [(off (rspOf m) 8, 64)]
 
@@ -156,7 +167,7 @@ scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the resul
 in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs' predicates
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked (`PanicFree`); its
-constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
+constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's; the stack arguments (`balanceArgs`, below the top of the address space) too, and
 apart from the scratches. -/
@@ -167,7 +178,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
     (rspOf m).toNat + 72 ≤ 2 ^ 64 ∧ Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
-    a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
+    LayoutBounded a.L ∧ a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧

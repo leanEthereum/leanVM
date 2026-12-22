@@ -53,7 +53,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 /-- **The bytecode's length as the walks see it**: ghost 27, `2^logBytecode · 16`. -/
 theorem len_ghost (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     (startG m0 27).toNat = 2 ^ a.L.logBytecode * 16 := by
-  obtain ⟨-, -, -, -, -, -, hmapA, hin, -, hlen, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, hmapA, hin, -, -, hlen, -⟩ := h
   obtain ⟨-, -, -, -, -, -, -, -, -, h5, -⟩ := hin
   rw [arg_toNat hmapA (k := 4) (by decide), h5, hlen]
   rfl
@@ -72,7 +72,7 @@ the run is at a stop or at `c46`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      ∃ g, At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
+      ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
   have hdf : m0.df = false := (pre_frame h).1
   have hn := len_ghost h
@@ -86,7 +86,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
   have hq : 2 ^ a.L.logBytecode * 16 / 2 ^ a.L.logBytecode = 16 := Nat.mul_div_cancel_left _ hpos
   have hr : 2 ^ a.L.logBytecode * 16 % 2 ^ a.L.logBytecode = 0 := Nat.mul_mod_right _ _
   have hA0 := start_at (k := k) h hS (P := P0) hdf
-  have hA1 : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c0 P0 (g1 m0) ⟨m0, Host.addrOf (k + c0.i)⟩ :=
+  have hA1 : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c0 P0 (g1 m0) ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (hA0.update (j := 31) (x := BitVec.ofNat 64 16) (by decide) (by decide) c0_free31 (fun _ => Iff.rfl)
       hdf).update (j := 32) (x := BitVec.ofNat 64 0) (by decide) (by decide) c0_free32 (fun _ => Iff.rfl) hdf
   have e27 : (c0.envAt k (g1 m0) m0).vars 27 = BitVec.ofNat 64 (2 ^ a.L.logBytecode * 16) := by
@@ -108,7 +108,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       Match (c0.envAt k (g1 m0) m0) Sy st1.data →
       Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) →
       Eventually (step1 Host.exe) (fun st => AtStop st ∨
-        ∃ g, At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) st1 := by
+        ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c46 (P46 rt σ0 m0) g st) st1 := by
     intro σ Sy st1 hok hcov hw hrdiS hrspS h35 h36 hm hpc
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA1.wf
     have hrsp := call_rsp hA1 rfl hm hrspS
