@@ -548,10 +548,12 @@ def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : 
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 24 * rows.length), (reg m .r8, 24)]
 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's
-`foldRows`; memory changes only in the result, the runtime's memory and the stack. -/
+`foldRows`; memory changes only in the result, the runtime's memory and the stack; the runtime given
+nothing (`NoGift`). -/
 def FoldRowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
     (m m' : MachineData) : Prop :=
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
+    m'.df = false ∧
     VecEAt m'.dmem (reg m .rdi) ptr (ProverAsm.Model.Whir.Induce.foldRows rows.toArray width r).toList ∧
     UsizeAt m'.dmem (reg m .rdi) cap ∧ (0 < cap → Fresh S σ σ' m m' ptr (24 * cap))
 

@@ -153,7 +153,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   -- the row counts at `480(%rsp)`
   have hrows : Words6At st1.data.dmem (frameAt m0 480) (proveLayoutOfLoc.rows m0) := by
     intro i hi
-    have hb := ProverAsm.Bus.X64.Coarsen.word_at hm h0 (off := 488 + 8 * i) (by omega)
+    have hb := ProverAsm.Bus.X64.word_at hm h0 (off := 488 + 8 * i) (by omega)
       fun t ht => w0_rows i hi t ht
     have hv : (rowS i).eval env = BitVec.ofNat 64 (wordOf m0.dmem (rowCountAt m0 i) 8) := by
       show env.load 2 (56 + 32 * i) 8 = _
@@ -164,7 +164,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       congr 2
       omega
     rw [hv] at hb
-    have hu := ProverAsm.Bus.X64.Coarsen.usizeAt_of_bytes hb
+    have hu := ProverAsm.Bus.X64.usizeAt_of_bytes hb
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverAsm.Runtime.LibcWitness.wordOf_lt _ _)] at hu
     have ha : Fragment.fragBase m0 + BitVec.ofNat 64 (488 + 8 * i) = off (frameAt m0 480) (8 * i) := by
       rw [Fragment.fragBase_add m0 (by omega), show 488 + 8 * i - 8 = 480 + 8 * i by omega]
@@ -182,7 +182,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       (proveLayoutOfLoc.rows m0) st1.data := by
     have hrt1 := Fragment.callee_rtPre hRt hSl hrsp hk1 hinv1 hla1 hgot1 fun _ h => .inl h
     obtain ⟨-, -, -, -, -, -, -, -, hbp, hbm, hbr⟩ := h
-    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, layoutOfGot_of hrt1 fun a ha => ?_, hbp, hbm, hbr⟩
+    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr⟩
     · rw [hrdi]
       exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 2432) (n' := 208) (by decide) i hi)
     · rw [show reg st1.data .rsi = _ from hm.regs _ _ rsi]
@@ -206,19 +206,12 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
         unfold Apart
         rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
         omega
-    · rw [hrdi, hrcx] at ha
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl
-      · exact ⟨(hF.offStack hstk hSl hrsp (o := 2432) (n := 208) (by decide) (by decide)).1,
-          (hslot 2432 208 (by decide) (by decide)).2⟩
-      · exact ⟨(hF.offStack hstk hSl hrsp (o := 480) (n := 48) (by decide) (by decide)).1,
-          (hslot 480 48 (by decide) (by decide)).2⟩
   -- the call
   refine (At2.callS (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ', bs, hpost, hkl, hfresh, hin⟩ := hq
+  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rtpost_in hpost hk1 (fun a ha => .inl (outL_own h hS8 ha))
       (fun a ha => .inl (outL_below h hS8 (Fragment.callee_scratch hstk hSl hrsp ha).1))

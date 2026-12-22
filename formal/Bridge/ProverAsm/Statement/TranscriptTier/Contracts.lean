@@ -15,7 +15,8 @@ verifier's sponge (`Spec/Verifier/Transcript.lean`) after the step the model tak
 `ProverState.intoProof`):
 
 - `duplex(out, fs)` (RDI, RSI): the permutation of the waiting scalars, the challenge at `out`
-  (`DuplexSpec`). `keccak_f` is inlined: no callee.
+  (`DuplexSpec`); on any lanes, as `FiatShamirState::new` calls it (`DuplexRawSpec`). `keccak_f` is
+  inlined: no callee.
 - `observe(fs, &x)` (RDI, RSI): `observed` (`ObserveSpec`). Calls `duplex`.
 - `ProverState::add_scalar(ps, &x)` (RDI, RSI): observe, then the scalar's 24 bytes appended to the
   proof (`AddScalarSpec`). Calls `duplex` and `do_reserve_and_handle` (`ReserveSpec`).
@@ -100,6 +101,44 @@ def DuplexPost (sponge : Sponge) (m m' : MachineData) : Prop :=
 def DuplexSpec [Host] : Prop :=
   ∀ sponge, Spec (Kraken.label! duplexSym) (DuplexPre sponge) (DuplexPost sponge)
 
+/-! ### `duplex` on raw lanes
+
+`FiatShamirState::new`, inlined at its callers, writes the IV and the public input into the lanes
+and calls `duplex` on a state no sponge's `StateBytes` describes: the rate holds the seed, not
+waiting scalars. `DuplexRawSpec` is `duplex`'s contract on such a state: the 240 bytes are a ground's
+bytes, any 25 lanes and any count (`RawFsAt`), and `duplex` permutes the lanes as they are.
+`DuplexSpec` is its case `lanes := duplexInput sponge`, `n := sponge.pending.length`. -/
+
+/-- The 240 bytes at `a` are a `FiatShamirState` with the ground `ground`, the lanes `lanes` and the
+count `n`, in `StateBytes`'s layout, whatever the lanes. -/
+def RawFsAt (d : DataMem) (a : BitVec 64) (ground : Option E) (lanes : KeccakState) (n : Nat) : Prop :=
+  ∃ spare : List UInt8, spare.length = scalarSize ∧
+    BytesAt d a (groundBytes ground spare ++ lanesBytes lanes ++ wordBytes n.toUInt64)
+
+/-- `duplex(out, fs)`'s precondition on raw lanes: as `DuplexPre`, the state at RSI `RawFsAt`. -/
+def DuplexRawPre [Kraken.Labels] (ground : Option E) (lanes : KeccakState) (n : Nat)
+    (m : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  m.df = false ∧ StackOk m duplexStack ∧ RcAt m.dmem ∧ RawFsAt m.dmem fs ground lanes n ∧
+    Mapped m.dmem out scalarSize ∧
+    Disjoint [stackRegion m duplexStack, (rcAddr, rcSize), (fs, stateSize), (out, scalarSize)]
+
+/-- `duplex`'s postcondition on raw lanes: the challenge of the permutation of `lanes` at `out`, the
+state at `fs` the sponge of that permutation with nothing waiting and the ground kept, memory
+changed only there and on the scratch stack. -/
+def DuplexRawPost (ground : Option E) (lanes : KeccakState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  BytesAt m'.dmem out (challengeOf (keccakF1600 lanes)).toBytes ∧
+    FsAt m'.dmem fs { state := keccakF1600 lanes, pending := [], ground := ground } ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ InRange fs stateSize p ∨ InRange out scalarSize p ∨ scratch m duplexStack p) ∧
+    Saved m m' ∧ m'.df = false
+
+/-- **`duplex`'s contract on raw lanes.** -/
+def DuplexRawSpec [Host] : Prop :=
+  ∀ ground lanes n,
+    Spec (Kraken.label! duplexSym) (DuplexRawPre ground lanes n) (DuplexRawPost ground lanes)
+
 /-! ## `observe` -/
 
 /-- `observe(fs, &x)`'s precondition: the stack, the round constants, a state of `sponge` with no
@@ -128,14 +167,14 @@ def ObserveSpec [Host] : Prop :=
 flag clear, RSP 8 below a multiple of 16 (the return address just pushed), the runtime's
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
-structure the runtime's. -/
+structure the runtime's; the structure apart from the runtime's GOT slots. -/
 def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt n σ m ∧
     ProverStateAt σ m.dmem ps sponge proof openings h ∧
     Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks) ∧
-    NotOwned σ ((ps, psSize) :: extra)
+    NotOwned σ ((ps, psSize) :: extra) ∧ GotApart ps psSize
 
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
@@ -208,12 +247,12 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ### `into_proof` -/
 
 /-- `into_proof(out, ps)`'s precondition: a call on the `ProverState` at RSI, which it consumes, and
-24 bytes at RDI for the result. -/
+24 bytes at RDI for the result, apart from the runtime's GOT slots. -/
 def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
   PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
-    Mapped m.dmem out vecSize
+    Mapped m.dmem out vecSize ∧ GotApart out vecSize
 
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
@@ -241,6 +280,10 @@ def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `duplex`'s code, on a host that `placed` holds of, meets its contract. -/
 def DuplexCorrect (placed : ∀ [Host], Prop) : Prop :=
   ∀ [Host] (_hPlaced : placed), DuplexSpec
+
+/-- `duplex`'s code, on a host that `placed` holds of, meets its contract on raw lanes. -/
+def DuplexRawCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed), DuplexRawSpec
 
 /-- `observe`'s ingested code, placed, meets its contract given `duplex`'s. -/
 def ObserveCorrect : Prop :=

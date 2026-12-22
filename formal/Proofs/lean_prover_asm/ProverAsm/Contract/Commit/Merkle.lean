@@ -217,7 +217,8 @@ fresh heap block if they were not, the block's flag set (its rows' count `n` the
 `first / n`); the direction flag clear; memory changed only in the builder's regions, the new flags, the
 runtime's memory and the stack, and in the builder only in the slots of the nodes the model holds, the
 counters, the `OnceLock` and the block's flag (`BuilderWrites`); the builder's regions written, not given to
-the runtime (`NoGift`). -/
+the runtime (`NoGift`); one flag per block, `num_leaves / n`; every node written before still written
+(`Grows`), so a slot `absorb` leaves holds its node. -/
 def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
@@ -230,7 +231,8 @@ def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
     SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ (m.dmem.get? q).isNone ∨
       BuilderWrites (reg m .rdi) np up ups st' q ∨ InRange (off (reg m .rdi) 288) 24 q ∨
       ∃ f n, fp = some (f, n) ∧ q = off f (first / rows.length)) ∧
-    (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f)
+    (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f) ∧
+    fp'.2 = st.numLeaves / rows.length ∧ Builder.Grows st st'
 
 /-- **`absorb`'s contract.** -/
 def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

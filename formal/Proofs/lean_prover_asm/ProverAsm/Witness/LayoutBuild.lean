@@ -209,9 +209,9 @@ def roB : List (BitVec 64 × Nat) :=
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
-  heavy_decide
+  decide +kernel
 
-theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by heavy_decide
+theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by decide +kernel
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by heavy_decide
 theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by heavy_decide
@@ -240,12 +240,12 @@ theorem vt_B : vtableRegions buildVtables ++ tlsIndexRegions [0x38000] = vtB := 
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
     addrOf (buildJobVtables.getD i default).1 = BitVec.ofNat 64 (0x90000 + 0x40 * i) := by
-  heavy_decide
+  decide +kernel
 
 theorem tableVt_ok : ∀ v ∈ tableVtables, tableVtLabels.idxOf v.vtable < 5 ∧
     addrOf v.vtable = BitVec.ofNat 64 (0x91000 + 0x40 * tableVtLabels.idxOf v.vtable) ∧
     Kraken.label! v.nCommitted = 0 ∧ Kraken.label! v.padding = 0 ∧ Kraken.label! v.fill = 0 := by
-  heavy_decide
+  decide +kernel
 
 theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x1000 ∧ r.2 = 8) ∨
@@ -329,9 +329,9 @@ def tabEnts : List Ent := (List.range allTables.length).map fun i ↦
 def entsB : List Ent :=
   baseEnts ++ tvEnts ++ tabEnts ++ (vtEnts 0x90000 buildJobVtables ++ vtEnts 0x92000 tableFillVtables)
 
-theorem layOkB : LayOk (entsB.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
+theorem layOkB : LayOk (entsB.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
-theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by heavy_decide
+theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by decide +kernel
 
 /-- The memory. -/
 def dmB : DataMem := storeAll {} entsB
@@ -571,7 +571,7 @@ theorem tablesRcB (m : MachineData) (hm : m.dmem = dmB) (S : Nat) (ts : List (La
   obtain rfl := List.mem_singleton.1 ht
   have hn : (0x82800 : BitVec 64).toNat = 0x82800 := rfl
   have ha : (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec = (0x82800 : BitVec 64) := addr_rc
-  have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by heavy_decide
+  have hal : (0x82800 : BitVec 64).toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0 := by decide +kernel
   show BytesAt m.dmem (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes ∧
     BufAt m S (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec ProverAsm.Statement.Keccak.rcBytes.length ∧
     (Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec.toNat % tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
@@ -822,8 +822,7 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
       buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000])) sB := by
-  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
-    by rw [addr_topology]; exact noWrap_of (by decide), ?_,
+  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
     fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega)⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)

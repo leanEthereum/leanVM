@@ -9,7 +9,7 @@ Usage: rodata-closure.py ASM [--lean DIR] MODE
                            per contract of CONFIG (`rodata-contracts.json`): the labels read in its entry's closure that the
                            Lean table lists it states (`TablesAt`) lack, and the alignment mismatches against `tableAlign`
 
-A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>` or a named read-only object (a symbol `.type`d `@object` in a
+A function reads a label `.LCPI<n>_<k>`, `.Lanon.<hash>.<k>`, `.Lswitch.table.<fn>` or a named read-only object (a symbol `.type`d `@object` in a
 `.rodata*` section, such as `gf2_64::FROBENIUS`) by naming it `(%rip)`: a `load` when an instruction
 takes it as a memory operand, a `lea` when it only takes its address (a table indexed afterwards, a panic string). The
 alignment an instruction needs of the label: 32 for `vmovdqa`/`vmovaps`/`vmovapd` on a `ymm`, 16 on an `xmm` and for a
@@ -41,11 +41,20 @@ A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label
 suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
 which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, a
 `[first, last]` pair or a list of them for a fragment whose blocks are not contiguous, the closure of its callees
-whole), `labels` (Lean `Label` definitions the contract states other than in a list, such as a
-vtable's slot), `clean` (`--fail-on-missing` fails when it has a missing label or an alignment mismatch) and `note`. The
-config's `unstated` groups (`class`, `note`, `labels`) are the `str` and `reloc` labels the contracts read, address only and not
-as a panic's operand, and do not state yet: `--fail-on-missing` also fails when one is no longer such a label of any
-contract.
+whole), `assumes` (callees, as `entry_match` keys, whose own contracts the contract's proof
+takes as hypotheses: the closure stops at them, and their read-only data is their contracts'), `labels` (Lean `Label`
+definitions the contract states other than in a list, such as a vtable's slot), `lean` (directories outside
+`Statement/` holding the contract's definitions, relative to this script), `clean` (`--fail-on-missing` fails when it
+has a missing label or an alignment mismatch) and `note`. The config's `unstated` groups (`class`, `note`, `labels`) are
+the `str` and `reloc` labels the contracts read, address only and not as a panic's operand, and do not state yet:
+`--fail-on-missing` also fails when one is no longer such a label of any contract.
+
+A contract that states a label's alignment itself (a `(addrOf l).toNat % 16 = 0` beside its bytes, outside `tableAlign`)
+has it in the config's `stated_align` entries (`label`, `align`, `note`), one per label. A stated label's alignment is
+then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it is checked against the assembly (the
+label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
+assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
+and list definitions join the Statement's.
 """
 
 import argparse
@@ -58,7 +67,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
 
-LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+))(?:[+-]\d+)?\(%rip\)")
+LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+|switch\.table\.[A-Za-z0-9_$.]+?))(?:[+-]\d+)?\(%rip\)")
 FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
 VEC = re.compile(r"%([xyz])mm\d+")
 ALIGNED_MOVES = {"vmovdqa", "vmovaps", "vmovapd", "vmovdqa32", "vmovdqa64", "vmovntdqa"}
@@ -205,7 +214,7 @@ class Asm:
                     continue
                 if line.endswith(":") and not line.startswith("#"):
                     name = line[:-1]
-                    if name.startswith((".LCPI", ".Lanon.")) or (name in self.objects and section.startswith(".rodata")):
+                    if name.startswith((".LCPI", ".Lanon.", ".Lswitch.table.")) or (name in self.objects and section.startswith(".rodata")):
                         label = name
                         # LLVM aligns the first constant of a run; the next ones sit after the bytes before them
                         eff = min(align, off & -off) if off else align
@@ -380,18 +389,21 @@ BLOCK_END = re.compile(r"^(?:/--|/-!|-/|def |abbrev |theorem |lemma |structure |
 
 
 class Lean:
-    def __init__(self, root: str) -> None:
+    def __init__(self, root: str, extra: list[str] = ()) -> None:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
         self.dump: dict[str, list[tuple[str, int, bytes]]] = {}
         self._stops: frozenset[str] | None = None
-        files = []
-        for dp, _, fs in os.walk(root):
-            files += [os.path.join(dp, f) for f in fs if f.endswith(".lean")]
-        for p in sorted(files):
-            self._file(p, os.path.relpath(p, root))
+        for r in [root, *extra]:
+            files = []
+            for dp, _, fs in os.walk(r):
+                files += [os.path.join(dp, f) for f in fs if f.endswith(".lean")]
+            if not files:
+                raise SystemExit(f"no Lean files under {r}")
+            for p in sorted(files):
+                self._file(p, os.path.relpath(p, root))
         self._table_align(os.path.join(root, "Tables.lean"))
 
     @staticmethod
@@ -518,7 +530,8 @@ def mode_closure(asm: Asm, lean: Lean, key: str, fnptr: bool) -> None:
         print(f"- {label_row(asm, lab, info)}")
 
 
-def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) -> tuple[str, dict]:
+def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
+              stated_align: dict[str, int]) -> tuple[str, dict]:
     if "entry" in c:
         entry = asm.resolve(c["entry"])
     elif "entry_match" in c:
@@ -529,22 +542,26 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) ->
     if "lines" in c:
         ls = c["lines"]
         frag = [tuple(r) for r in ls] if ls and isinstance(ls[0], list) else [tuple(ls)]
-    fs, met = asm.closure(entry, fnptr, lean.stops(), frag)
+    assumed = frozenset(asm.resolve(a) for a in c.get("assumes", []))
+    fs, met = asm.closure(entry, fnptr, lean.stops() | assumed, frag)
     labs = asm.labels_of(fs, entry, frag)
     panics = lean.stop_entries()
     stated: set[str] = lean.labels("keccakFTables") if c.get("rcat") else set()
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
-    missing, addr_only, mism, underalign, gaps = [], collections.Counter(), [], [], []
+    missing, addr_only, mism, underalign, gaps, aligned = [], collections.Counter(), [], [], [], []
     for lab, info in sorted(labs.items(), key=lambda kv: asm.data.get(kv[0], {}).get("line", 0)):
         d = asm.data.get(lab)
         cls = d["cls"] if d else "?"
         if lab in stated:
-            if info["need"] > lean.table_align(lab):
-                mism.append((lab, info["need"], lean.table_align(lab)))
-            if d and lean.table_align(lab) > d["align"]:
-                underalign.append((lab, lean.table_align(lab), d["align"]))
+            al = max(lean.table_align(lab), stated_align.get(lab, 1))
+            if lab in stated_align:
+                aligned.append(lab)
+            if info["need"] > al:
+                mism.append((lab, info["need"], al))
+            if d and al > d["align"]:
+                underalign.append((lab, al, d["align"]))
             continue
         if info["kinds"] == {"lea"} and asm.panic_operand(lab, info["readers"], panics):
             addr_only[cls] += 1
@@ -555,12 +572,15 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) ->
         missing.append(lab)
     unread = sorted(stated - set(labs))
     res = dict(met=len(met), entry=entry, funcs=len(fs), labels=len(labs), missing=missing, mism=mism,
-               under=underalign, unread=unread, gaps=gaps, clean=bool(c.get("clean")))
+               under=underalign, unread=unread, gaps=gaps, aligned=aligned, clean=bool(c.get("clean")))
     out = [f"## {c['name']}", "", f"- entry `{entry}`; closure {len(fs)} functions, {len(labs)} labels read; "
            f"{len(met)} stop functions met"]
     if frag:
         out.append("- fragment: the entry's reads and calls at assembly lines "
                    f"{', '.join(f'{a} to {b}' for a, b in frag)} only")
+    if assumed:
+        out.append(f"- callees whose own contracts it assumes (not entered): "
+                   + ", ".join(f"`{short(a)}`" for a in sorted(assumed)))
     out.append(f"- Lean lists: {', '.join(f'`{t}`' for t in c['tables']) or 'none'}"
                f"{' and the round constants (`RcAt`)' if c.get('rcat') else ''}"
                f"{''.join(f', `{n}`' for n in c.get('labels', []))} ({len(stated)} labels)")
@@ -570,12 +590,15 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str]) ->
     for lab in missing:
         out.append(f"  - {label_row(asm, lab, labs[lab])}; read in `{short(labs[lab]['readers'][0])}`")
     out.append(f"- not stated yet (`unstated`): {len(gaps)}" + (": " + ", ".join(f"`{g}`" for g in gaps) if gaps else ""))
-    out.append(f"- **alignment mismatches (needed > tableAlign): {len(mism)}**")
+    if aligned:
+        out.append(f"- alignment stated by the contract (`stated_align`): " + ", ".join(
+            f"`{lab}` {stated_align[lab]}" for lab in aligned))
+    out.append(f"- **alignment mismatches (needed > stated alignment): {len(mism)}**")
     for lab, nd, ta in mism:
-        out.append(f"  - `{lab}` needs {nd}, `tableAlign` {ta}; {label_row(asm, lab, labs[lab])}")
-    out.append(f"- tableAlign above the assembly's `.p2align`: {len(underalign)}")
+        out.append(f"  - `{lab}` needs {nd}, stated {ta}; {label_row(asm, lab, labs[lab])}")
+    out.append(f"- stated alignment above the assembly's `.p2align`: {len(underalign)}")
     for lab, ta, pa in underalign:
-        out.append(f"  - `{lab}` `tableAlign` {ta}, `.p2align` {pa}")
+        out.append(f"  - `{lab}` stated {ta}, `.p2align` {pa}")
     out.append(f"- listed but not read in the closure: {len(unread)}"
                + (": " + ", ".join(f"`{u}`" for u in unread) if unread else ""))
     out.append("")
@@ -619,6 +642,12 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     contracts = cfg["contracts"]
     unstated = {lab for g in cfg.get("unstated", []) for lab in g["labels"]}
     seen_gaps: set[str] = set()
+    stated_align: dict[str, int] = {}
+    for e in cfg.get("stated_align", []):
+        if e["label"] in stated_align:
+            raise SystemExit(f"{config}: `stated_align` lists {e['label']} twice")
+        stated_align[e["label"]] = int(e["align"])
+    seen_aligned: set[str] = set()
     parts = ["# Read-only data closure report", "",
              "Per contract: the labels its entry's closure reads (stopping at the runtime's stop entries and contracts) "
              "that its Lean table lists lack, and the alignment mismatches against `tableAlign`. `clean` contracts "
@@ -627,8 +656,9 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
              "|---|---|---|---|---|---|---|---|"]
     bodies, bad = [], []
     for c in contracts:
-        text, r = check_one(asm, lean, c, fnptr, unstated)
+        text, r = check_one(asm, lean, c, fnptr, unstated, stated_align)
         seen_gaps |= set(r["gaps"])
+        seen_aligned |= set(r["aligned"])
         parts.append(f"| {c['name']} | {r['funcs']} | {r['labels']} | {r['met']} | {len(r['missing'])} | "
                      f"{len(r['gaps'])} | {len(r['mism'])} | {'yes' if r['clean'] else ''} |")
         bodies.append(text)
@@ -639,6 +669,16 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     if stale:
         bad.append(f"`unstated` labels no contract reads unstated, address only and not as a panic's operand "
                    f"(drop them): {', '.join(stale)}")
+    stale_al = sorted(set(stated_align) - seen_aligned)
+    if stale_al:
+        bad.append(f"`stated_align` labels no contract both reads and states (drop them): {', '.join(stale_al)}")
+    for lab, al in sorted(stated_align.items()):
+        d = asm.data.get(lab)
+        if d is None:
+            bad.append(f"`stated_align` {lab}: no data under the label in the assembly")
+        elif al > d["align"]:
+            bad.append(f"`stated_align` {lab}: stated {al}, the assembly gives {d['align']} "
+                       f"(section `{d['section']}`, line {d['line']})")
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them
@@ -681,7 +721,9 @@ def main() -> int:
     elif a.closure:
         mode_closure(asm, Lean(a.lean), a.closure, a.fnptr)
     else:
-        lean = Lean(a.lean)
+        with open(a.check, encoding="utf-8") as f:
+            roots = sorted({r for c in json.load(f)["contracts"] for r in c.get("lean", [])})
+        lean = Lean(a.lean, [os.path.join(HERE, r) for r in roots])
         if a.tables:
             lean.load_dump(a.tables)
         return mode_check(asm, lean, a.check, a.out, a.fnptr, a.fail_on_missing)
