@@ -86,7 +86,7 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
   simp only [semFns, List.mem_append, List.mem_map] at hc
   rcases hc with ⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩
   all_goals
-    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+    intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     obtain ⟨hb, hw1, hw4, hm, hl⟩ := rows_spec p hp
     obtain ⟨⟨fm, hfm, hpm, hbm⟩, fl, hfl, hpl, hbl⟩ := pcsQueries_shape hb hw1 hw4
     have hxpre' : Cf.xpre = [] := List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq)

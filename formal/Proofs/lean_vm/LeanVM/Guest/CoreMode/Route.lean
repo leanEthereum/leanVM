@@ -460,12 +460,17 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
 
 /-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
 obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
-the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the cells and runs
+they take as written by a callee (`FnReg.semPostOf`) among that callee's heap signature's guarantees, the frame run
+cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no
+run of it is exempt. -/
 noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
   (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
     match FnReg.semFns.lookup Cf.fn.id with
     | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
-        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK)
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) &&
+        ((FnReg.semPostOf Cf.fn.id).all fun p ↦ p.2.1.all (fun c ↦ (Cf.sigOf p.1).post.any c.eqK) &&
+          p.2.2.all fun q ↦ (Cf.sigOf p.1).postR.any q.eqK)
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
@@ -574,17 +579,25 @@ theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.i
   exact h4 _ (ctxOf_callee hg).1
 
 /-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, but in a loop
-frame run cells its semantic contract may name are guaranteed at return (`faNeed`), and the runs its proofs take as
-written at entry are its heap signature's. -/
+frame run cells its semantic contract may name are guaranteed at return (`faNeed`), the runs its proofs take as
+written at entry are its heap signature's, and the cells and runs they take as written by a callee are that callee's
+heap signature's guarantees. -/
 theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bool)}
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
-      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) := by
+      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) ∧
+      ∀ p ∈ FnReg.semPostOf Cf.fn.id,
+        (∀ c ∈ p.2.1, c ∈ (Cf.sigOf p.1).post) ∧ ∀ q ∈ p.2.2, q ∈ (Cf.sigOf p.1).postR := by
   obtain ⟨j, -, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  refine ⟨hsb.2.1.1.1, hsb.2.1.1.2, hsb.2.1.2, fun q hq ↦ ?_⟩
-  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.2 q hq)
-  rwa [CRun.eqK_iff.mp he]
+  obtain ⟨-, ⟨⟨⟨hpre, hpost⟩, hfa⟩, hreq⟩, hposts⟩ := hsb
+  refine ⟨hpre, hpost, hfa, fun q hq ↦ ?_, fun p hp ↦ ⟨fun c hc ↦ ?_, fun q hq ↦ ?_⟩⟩
+  · obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hreq q hq)
+    rwa [CRun.eqK_iff.mp he]
+  · obtain ⟨c', hc', he⟩ := List.any_eq_true.mp ((hposts p hp).1 c hc)
+    rwa [CCell.eqK_iff.mp he]
+  · obtain ⟨q', hq', he⟩ := List.any_eq_true.mp ((hposts p hp).2 q hq)
+    rwa [CRun.eqK_iff.mp he]
 
 /-- `main` has no semantic contract. -/
 theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by
