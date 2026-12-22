@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.PathT
 public import LeanVM.Guest.B1.Pcs.PathTies
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.B1.Bits.QueryWindows
