@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
+import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Call sites that know their dispatch
