@@ -41,20 +41,20 @@ def wordOf8 (S : SState) (r o : Nat) : Sym :=
 
 /-- The ghosts of an edge to `c3L` from the leaf `S`. -/
 def σ3L (S : SState) : List (Nat × Sym) :=
-  [(73, regOf S .rdi), (74, regOf S .r8), (75, regOf S .rax), (76, regOf S .rcx), (77, wordOf8 S 0 1688)]
+  [(200, regOf S .rdi), (201, regOf S .r8), (202, regOf S .rax), (203, regOf S .rcx), (204, wordOf8 S 0 1688)]
 
 /-- The ghosts of an edge to `c3B` from a call leaf: `1704(%rsp)`, the result (`resM`). -/
 def σ3B (S : SState) : List (Nat × Sym) :=
-  [(77, wordOf8 S 0 1688), (78, wordOf8 S 0 1712), (88, regOf S .rbp), (89, regOf S .rbx), (90, regOf S .r13),
-    (91, regOf S .r14)]
+  [(204, wordOf8 S 0 1688), (205, wordOf8 S 0 1712), (212, regOf S .rbp), (213, regOf S .rbx), (214, regOf S .r13),
+    (215, regOf S .r14)]
 
-/-- `block_lanes_into`'s result words, ghosts 83 to 85. -/
-def resBL : List (Nat × Nat × Nat) := [(0, 2200, 83), (0, 2208, 84), (0, 2216, 85)]
+/-- `block_lanes_into`'s result words, ghosts 208 to 210. -/
+def resBL : List (Nat × Nat × Nat) := [(0, 2200, 208), (0, 2208, 209), (0, 2216, 210)]
 
 /-- The ghosts of an edge to `cD3` from the leaf `S`. -/
 def σ3D (S : SState) : List (Nat × Sym) :=
-  [(77, wordOf8 S 0 1688), (78, wordOf8 S 0 1712), (81, wordOf8 S 0 168), (82, wordOf8 S 0 856),
-    (83, wordOf8 S 0 864), (87, regOf S .r13), (88, regOf S .rbp), (89, regOf S .rbx), (90, wordOf8 S 0 304)]
+  [(204, wordOf8 S 0 1688), (205, wordOf8 S 0 1712), (206, wordOf8 S 0 168), (207, wordOf8 S 0 856),
+    (208, wordOf8 S 0 864), (211, regOf S .r13), (212, regOf S .rbp), (213, regOf S .rbx), (214, wordOf8 S 0 304)]
 
 /-- A leaf of a walk of S3 from `A`: a stop call (RSP 8 into the frame), the loop's cut, `block_lanes_into`'s call
 returning to `c3B`, or D3's start; its writes in `c3`'s dirty ranges. -/
@@ -62,14 +62,14 @@ def leaf3Ok (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>
     if stopSites.contains j then lf.S.reg .rsp == some (.ptr 0 8)
-    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L 9 lf.S c3.dirty
-    else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 9 lf.S c3.dirty
+    else if j == 1781 then edgeOk2 (σ3L lf.S) A c3L 17 lf.S c3.dirty
+    else if j == 1856 then edgeOk2 (σ3D lf.S) A cD3 17 lf.S c3.dirty
     else false
   | .call l r =>
     l == "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness16block_lanes_into" && r == 1829 &&
       lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.ptr 0 2200) &&
       lf.S.reg .rsi == some (.lit 12) && lf.S.reg .rdx == some (.ptr 0 1352) &&
-      callOk2 (σ3B lf.S) [] resBL A c3B 9 lf.S c3.dirty [(0, 2200, 2224)] []
+      callOk2 (σ3B lf.S) [] resBL A c3B 17 lf.S c3.dirty [(0, 2200, 2224)] []
   | _ => false
 
 sym_walk wk3 := run code jt cuts3 c3.i c3.S
