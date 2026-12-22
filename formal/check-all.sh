@@ -663,7 +663,7 @@ public_closure() {
     Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
     Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
-    LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
+    LeanVM.Protocol.Field Common.Generator.MulN LeanVM.Guest.KeccakBytes
 }
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {

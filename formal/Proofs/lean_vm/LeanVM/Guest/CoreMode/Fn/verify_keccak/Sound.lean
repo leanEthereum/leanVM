@@ -20,7 +20,7 @@ import LeanVM.Guest.EndExecW
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 

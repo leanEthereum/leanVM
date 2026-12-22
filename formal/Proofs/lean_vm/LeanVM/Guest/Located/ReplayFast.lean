@@ -14,7 +14,7 @@ public import LeanVM.Protocol.Extraction.Fast.Address
 public import LeanVM.Guest.Fast.LogReaders
 public import LeanVM.Guest.B1.Main.Interface
 import LeanVM.Semantics.Lemmas
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 import Std.Tactic.BVDecide.Normalize.BitVec

@@ -13,7 +13,7 @@ import LeanVM.Guest.B1.Sig.PopsKit
 public import LeanVM.Guest.Memory.Plain
 import Mathlib.Data.List.GetD
 public import LeanVM.Guest.Pops
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

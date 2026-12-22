@@ -13,7 +13,7 @@ public import LeanVM.Guest.DecodeR.Bytes
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Value.Bits
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 
 /-!
 # The child proof, decoded

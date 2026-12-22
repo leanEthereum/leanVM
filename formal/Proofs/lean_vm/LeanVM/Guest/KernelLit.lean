@@ -305,7 +305,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   on that form: `rw [keccakF_eq_keccakFScalar]` before deciding Keccak-f[1600] of a test state.
   `K`'s product is a 64-step carry-less loop (`K.clmul`), costly next to a list step; a power `g ^
   i` is `i` of them. A decision that multiplies in `K` multiplies the words as numbers instead:
-  `mulN` (`Parameters/MulN.lean`), the same loop on the kernel's native operations, with
+  `mulN` (`Common/Generator/MulN.lean`), the same loop on the kernel's native operations, with
   `ofBits_mulN` and `K.mul_eq_ofBits_mulN` to rewrite a product to it.
 
 ### Elaboration and the build

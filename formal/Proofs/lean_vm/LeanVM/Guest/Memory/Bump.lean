@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Memory.Tree
 public import LeanVM.Prover.ExecuteHint
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
 import Mathlib.Algebra.GroupWithZero.Units.Lemmas

@@ -9,7 +9,7 @@ module
 import LeanVM.Guest.Mode.SoundHint
 public import LeanVM.Prover.ExecuteHint
 import LeanVM.Guest.Mode.Frame
-import LeanVM.Parameters.Generator
+import Common.Generator.Generator
 import LeanVM.Parameters.Field
 
 /-!

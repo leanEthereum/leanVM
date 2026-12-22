@@ -12,13 +12,13 @@ by a power of two) and `bswap` move bits, `x + x` is `x << 1`. rustc reorders an
 freely; `check a b` decides that two symbolic values agree in every bit by computing, for each,
 its xor-linear form (`lin`): for each of the 64 bits, the set of key bits it is the xor of, as a
 `Nat` with bit `64 * key + j` for bit `j` of key `key` (key `0` the constant all-ones word, keys
-`1` to `16` the registers RAX to R15, keys `17` to `31` the variables `0` to `14`, keys from `32`
+`1` to `16` the registers RAX to R15, keys `17` to `56` the variables `0` to `39`, keys from `57`
 the products of `tbl`, each a pair of forms, identified up to the order of the factors).
 `checkRev a b`: `a` is `b` bit-reversed. `eval_eq_of_check`, `eval_eq_of_checkRev`: a successful
 check makes the values equal in every environment.
 -/
 
-namespace NativeRustcVmX64.Field.Lin
+namespace NativeRustcX64.Sym.Lin
 
 open NativeRustcX64 NativeRustcX64.Sym
 
@@ -82,7 +82,7 @@ def lin (tbl : List Entry) : Nat → Sym → Option Form
     match s with
     | .lit n => some (litF n)
     | .reg r => some (atomF (r.idx + 1))
-    | .var i => if i < 15 then some (atomF (17 + i)) else none
+    | .var i => if i < 40 then some (atomF (17 + i)) else none
     | .bin .and .W64 a (.lit n) => (lin tbl fuel a).map (andCF n)
     | .bin .and .W64 (.lit n) a => (lin tbl fuel a).map (andCF n)
     | .bin .xor .W64 a b =>
@@ -102,7 +102,7 @@ def lin (tbl : List Entry) : Nat → Sym → Option Form
       if 2 ^ n.log2 = n ∧ n.log2 < 64 then (lin tbl fuel a).map (shlF n.log2) else none
     | .bin .mul .W64 a b =>
       match lin [] fuel a, lin [] fuel b with
-      | some fa, some fb => (find fa fb tbl 0).map fun t ↦ atomF (32 + t)
+      | some fa, some fb => (find fa fb tbl 0).map fun t ↦ atomF (57 + t)
       | _, _ => none
     | .bin .shl .W64 a (.lit k) => if k < 64 then (lin tbl fuel a).map (shlF k) else none
     | .bin .shr .W64 a (.lit k) => if k < 64 then (lin tbl fuel a).map (shrF k) else none
@@ -165,9 +165,9 @@ def keyVal (env : Env) (tbl : List Entry) (key : Nat) : BitVec 64 :=
     match allRegs[key - 1]? with
     | some r => env.regs r
     | none => 0
-  else if key < 32 then env.vars (key - 17)
+  else if key < 57 then env.vars (key - 17)
   else
-    match tbl[key - 32]? with
+    match tbl[key - 57]? with
     | some e => e.a.eval env * e.b.eval env
     | none => 0
 
@@ -183,4 +183,4 @@ end
 
 end
 
-end NativeRustcVmX64.Field.Lin
+end NativeRustcX64.Sym.Lin
