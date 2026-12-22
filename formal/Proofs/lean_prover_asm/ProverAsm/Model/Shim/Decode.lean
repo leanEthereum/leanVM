@@ -25,16 +25,17 @@ It follows the Rust check by check, in order:
   index, `AllocArm`'s sizes from `arm_sizes`, the words after the fields zero), the sizes used up;
 * the streams: each its name, its entries' value counts and their values, all used up;
 * `main`'s frame below `2^32`, then the public input;
-* `Program::new`: each instruction's bytecode tuple (`encode`), checked as the verifier's
-  `Bytecode::new` does, slot by slot, on a program a power of two long, at most `2^30`.
+* `Program::new`: each instruction's bytecode tuple (`encode`), stacked as the Rust does
+  (`stackBytecode`: word `i` of instruction `pc` at `(3 + i) · n + pc` of `n << 4` words), the
+  stacked words checked as the verifier's `Bytecode::new` does, on a program a power of two long,
+  at most `2^30`.
 
 Allocations (`vec_with`, `string_of`, `HashMap::try_reserve`) may fail, with `ALLOC_FAILED`: an
 oracle (`List Bool`, a failure where it holds `false`) answers each in turn. The hint map
 (`HashMap<u32, Vec<RHint>>`) is a list of its entries in insertion order; its iteration order is a
 permutation of it, which `Compiled.hints` takes.
 
-Departures, neither observable: the stacked bytecode's slot `s` of instruction `pc`, at
-`s · n + pc`, is read from the instruction's tuple; `trailing_zeros` of a placed write's bit
+Departure, not observable: `trailing_zeros` of a placed write's bit
 (`p < 256`, a power of two) is the `t < 8` with `p = 2^t`. Where the Rust builds `KeccakFlags`
 and checks `word`, the model also needs the statement's validity of the bits to build its flags:
 a branch the Rust's check makes dead (`ProverAsm.Model.Shim.Correct`).
@@ -429,24 +430,57 @@ def instructionValid (slot : Nat → Nat) : Bool :=
     | some _ => zeroFrom 7
     | none => false
 
-/-- **`Program::new`'s checks**: each instruction encodes, the stacked bytecode a power of two
-long, at most `2^30` instructions, each instruction's slots valid (slot `3 + i` its tuple's word
-`i`). -/
-def programNew (prog : List Op) : Dec Unit := do
-  let tuples ← prog.mapM fun op ↦ match encode op with
+/-- `BUS_BITS`: a bytecode has `2^BUS_BITS` slots per instruction. -/
+def busBits : Nat := 4
+
+/-- `OPCODE_SLOT`: the slot of a tuple's first word. -/
+def opcodeSlot : Nat := 3
+
+/-- `Program::new`'s writes into the stacked bytecode, in order: for each instruction `pc` of `n`,
+each of its tuple's `12` words `i` (`BYTECODE_OPERANDS + 1`, a tuple being an array of that length)
+at `(OPCODE_SLOT + i) · n + pc`. -/
+def stackWrites (n : Nat) (tuples : List (List Nat)) : List (Nat × Nat) :=
+  (List.range n).flatMap fun pc ↦ (List.range 12).map fun i ↦
+    ((opcodeSlot + i) * n + pc, (tuples.getD pc []).getD i 0)
+
+/-- **The stacked bytecode** `Program::new` builds from the tuples `encode` gives: `n << BUS_BITS`
+zeros, then `stackWrites`. -/
+def stackBytecode (tuples : List (List Nat)) : Array Nat :=
+  (stackWrites tuples.length tuples).foldl (fun a w ↦ a.setIfInBounds w.1 w.2)
+    (Array.replicate (tuples.length <<< busBits) 0)
+
+/-- `is_valid_encoding_of_a_leanisa_program`: the stacked bytecode `n << BUS_BITS` words long for a
+power of two `n ≤ 2^30`, each instruction `pc` valid on its slots `s · n + pc`. -/
+def bytecodeValid (stacked : Array Nat) : Bool :=
+  let n := stacked.size >>> busBits
+  decide n.isPowerOfTwo && stacked.size == n <<< busBits && decide (n ≤ 2 ^ 30) &&
+    (List.range n).all fun pc ↦ instructionValid fun s ↦ stacked.getD (s * n + pc) 0
+
+/-- A program's tuples, as `encode` gives them (`BytecodeShape` where one fails). -/
+def encodeAll (prog : List Op) : Dec (List (List Nat)) :=
+  prog.mapM fun op ↦ match encode op with
     | some t => (pure t : Dec (List Nat))
     | none => fail badProgram
-  let n := prog.length
-  if ¬ (n.isPowerOfTwo ∧ n ≤ 2 ^ 30 ∧
-      tuples.all fun t ↦ instructionValid fun s ↦ if 3 ≤ s then t.getD (s - 3) 0 else 0) then
-    fail badProgram
 
-/-- **`start`**: decode the input, then `Program::new`; the compiled program (its hint map in an
-iteration order `σ` of its entries) and the witness and public input. -/
-def start (hd : Header) (c : Contents) : Dec Decoded := do
+/-- **`Program::new`**: each instruction's tuple, the stacked bytecode, and the verifier's check of
+it (`Bytecode::new`); the stacked bytecode. -/
+def programNew (prog : List Op) : Dec (Array Nat) := do
+  let tuples ← encodeAll prog
+  let stacked := stackBytecode tuples
+  if bytecodeValid stacked then pure stacked else fail badProgram
+
+/-- `isa::Program`: the compiled program (its hint map in an iteration order `σ`, taken below) and
+the stacked bytecode. -/
+structure Program where
+  decoded : Decoded
+  stacked : Array Nat
+
+/-- **`start`**: decode the input, then `Program::new`; the program and the witness and public
+input in `decoded`. -/
+def start (hd : Header) (c : Contents) : Dec Program := do
   let d ← decode hd c
-  programNew d.prog
-  pure d
+  let stacked ← programNew d.prog
+  pure ⟨d, stacked⟩
 
 /-- The compiled program the executor's model takes, its hint map's entries in the iteration order
 `hints`. -/
