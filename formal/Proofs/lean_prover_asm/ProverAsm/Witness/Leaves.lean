@@ -75,7 +75,7 @@ def wy : LeavesJob where
   tps _ _ := 8
   cs := []
   bases := base
-  inputs := InRegions inRegs
+  ins := inRegs
 
 theorem layOk : LayOk ((inEnts ++ outEnts).map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -156,13 +156,12 @@ theorem one_in {i : Nat} (hi : i < 24) : InRegions inRegs (addrOf oneLabel + Bit
   rw [addr_one]
   exact inputs_of (e := (0x80370, 24, (1 : E).toBytes)) (by simp [inEnts]) hi
 
-/-- Every input byte is mapped. -/
-theorem inputs_mapped {p : BitVec 64} (hp : InRegions inRegs p) : (dm.get? p).isSome := by
-  obtain ⟨r, hr, hin⟩ := hp
+/-- The input regions are mapped and do not wrap around. -/
+theorem inputs_mapped : ∀ r ∈ inRegs, Mapped dm r.1 r.2 ∧ NoWrap r.1 r.2 := by
+  intro r hr
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hr
-  have h := mapped_of (hold (List.mem_append_left _ he)) e.2.1 (ents_len e (List.mem_append_left _ he)).ge
-    (p - e.1).toNat hin
-  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
+  exact ⟨mapped_of (hold (List.mem_append_left _ he)) e.2.1 (ents_len e (List.mem_append_left _ he)).ge,
+    layOk.1 (e.1, e.2.1) (List.mem_map.mpr ⟨e, List.mem_append_left _ he, rfl⟩)⟩
 
 /-- `products_into`'s constants: not wrapping around, aligned, inputs. -/
 theorem tables_ok : ∀ t ∈ Statement.Bus.productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
@@ -211,7 +210,7 @@ theorem bases_align : ∀ l < 3, ∀ s < 3, (wy.bases l s).toNat % 8 = 0 := by
 /-- **`build_leaves`' job invariant holds** on `dm`. -/
 theorem leaves_inv : LeavesInv wy dm := by
   refine ⟨reads_of fun e he ↦ hold (List.mem_append_left _ he), fun d' hd ↦ reads_of fun e he j hj ↦ ?_,
-    fun p hp ↦ inputs_mapped hp, fun p ⟨l, hl, s, hs, hp⟩ ↦ ?_, fun i hi ↦ ?_,
+    inputs_mapped, fun p ⟨l, hl, s, hs, hp⟩ ↦ ?_, fun i hi ↦ ?_,
     one_noWrap, tables_ok, tasks_fit, rows_ok,
     fun l hl s hs ↦ ⟨?_, (out_ok l hl s hs).1, bases_align l hl s hs, (out_ok l hl s hs).2⟩⟩
   · have hl := ents_len e (List.mem_append_left _ he)

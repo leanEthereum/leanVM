@@ -241,7 +241,7 @@ def LevelsDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 count; and where they are. The environment `data` holds the captures' address `c`, whose four words are the
 addresses of the tasks' `Vec` (`tv`), the groups' (`gv`), the columns' (`cv`) and the level pointers' table
 (`pv`); `tp`, `gp`, `cp` their buffers; `bps g` group `g`'s blocks' buffer, `tps g j` its block `j`'s terms'; `cs`
-the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `inputs` the bytes that
+the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `ins` the regions that
 hold all of it but the output. -/
 structure LeavesJob where
   tasks : List (Nat × Nat × Nat)
@@ -261,11 +261,14 @@ structure LeavesJob where
   tps : Nat → Nat → BitVec 64
   cs : List (BitVec 64)
   bases : Nat → Nat → BitVec 64
-  inputs : BitVec 64 → Prop
+  ins : List (BitVec 64 × Nat)
 
 namespace LeavesJob
 
 variable (y : LeavesJob)
+
+/-- The bytes that hold what the job reads: those of the regions `ins`. -/
+def inputs (p : BitVec 64) : Prop := Statement.Commit.X64.InRegions y.ins p
 
 /-- Level `l`'s length of side `s`: its leaves, fours or sixteens. -/
 def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
@@ -292,16 +295,17 @@ def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
 
 end LeavesJob
 
-/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`, every byte of
-`inputs` mapped (none of them the runtime's: they are the job's bytes, `LeavesJ`, which a claim's precondition puts
-off the runtime); `F192::ONE`'s bytes and `products_into`'s constants among `inputs`, not wrapping around, the
-constants aligned (`products_into`'s `RodataPre`); the output's buffers mapped, not wrapping around, 8-aligned
+/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the input regions
+mapped and not wrapping around (none of their bytes the runtime's: they are the job's bytes, `LeavesJ`, which a
+claim's precondition puts off the runtime, `JobSpec`'s `OffRt`); `F192::ONE`'s bytes and `products_into`'s
+constants among `inputs`, not wrapping around, the constants aligned (`products_into`'s `RodataPre`); the output's
+buffers mapped, not wrapping around, 8-aligned
 (`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
 (`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
 `next_multiple_of(16)` does not overflow (`Model.Bus.Leaves.group_rows`). -/
 def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
   y.ReadsAt d ∧ (∀ d', (∀ p, y.inputs p → d'.get? p = d.get? p) → y.ReadsAt d') ∧
-    (∀ p, y.inputs p → (d.get? p).isSome) ∧
+    (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧
     NoWrap (addrOf oneLabel) 24 ∧
     (∀ t ∈ productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
