@@ -46,11 +46,11 @@ structure OutsOk (y : SlotView) (tasks : Nat) (W : BitVec 64 → Prop) (val : Na
   noWrap : ∀ i < tasks, ∀ r ∈ outs i, NoWrap r.1 r.2
   apart : ∀ i < tasks, (outs i).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
   post : ∀ i < tasks, ∀ d d', Q i d' → ∀ p, InRegions (outs i) p → d'.get? p = (out i d).get? p
-  len : ∀ i < tasks, (val i).length = y.k
+  len : ∀ i, (val i).length = y.k
 
 /-- No output, as the message jobs have. -/
 theorem outsOk_none (y : SlotView) (tasks : Nat) (W : BitVec 64 → Prop) (val : Nat → List E)
-    (hlen : ∀ i < tasks, (val i).length = y.k) :
+    (hlen : ∀ i, (val i).length = y.k) :
     OutsOk y tasks W val (fun _ d ↦ d) (fun _ ↦ []) (fun _ _ ↦ True) where
   loc := ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
     fun _ _ _ h ↦ h⟩

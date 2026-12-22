@@ -23,6 +23,17 @@ def sa : Sym := .bin .add .W64 (.load 2 0 8) (.bin .shl .W64 (.reg .rax) (.lit 7
 
 end
 
+public section
+
+theorem sa_eval [Kraken.Labels] (env : Env) :
+    sa.eval env = env.load 2 0 8 + env.regs .rax * BitVec.ofNat 64 128 := by
+  simp only [sa, Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount]
+  rw [show (BitVec.toNat (low Width.W8 (BitVec.ofNat 64 7)) &&& shiftMask Width.W64) = 7 by decide,
+    BitVec.shiftLeft_eq_mul_twoPow]
+  rfl
+
+end
+
 set_option Elab.async false
 
 sym_part p0 := exec b0 (entryS (3 * 1))
@@ -58,6 +69,7 @@ public section
 /-- **`round_message_scalar`'s trampoline as a `TrampCode`.** -/
 def rmsCode : TrampCode where
   m3 := 1
+  stride := 128
   code := code
   entry := entryLabel
   cl := ProverAsm.Bus.X64.Products.rmsLabel
@@ -71,6 +83,9 @@ def rmsCode : TrampCode where
   o i := os.getD i 0
   s i := ss.getD i (init [])
   c1 := .cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)
+  m3_pos := by decide
+  m3_le := by decide
+  sa_eval := sa_eval
   in_code i hi := by
     match i, hi with
     | 0, _ => exact b0_in_code | 1, _ => exact b1_in_code | 2, _ => exact b2_in_code

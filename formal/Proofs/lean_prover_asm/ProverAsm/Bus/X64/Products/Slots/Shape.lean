@@ -95,9 +95,10 @@ def Spills (n : Nat) (ws : List Write) (v : Nat → Nat → Sym) : Prop :=
 
 /-- **A trampoline's code**, `n = 3 · m3` `ymm`s: its blocks `b 0 … b 12` at `o i` in `code`, the
 closure `cl` it calls, the labels it jumps to, the slot's address `sa` as `b2` computes it from
-`WORKER_ID · width` (RAX), and the executor's runs of the blocks with what they leave. -/
+`WORKER_ID · width` (RAX) with `stride`-byte slots (`sa_eval`), and the executor's runs of the blocks with what they leave. -/
 structure TrampCode where
   m3 : Nat
+  stride : Nat
   code : List Directive
   entry : Label
   cl : Label
@@ -111,6 +112,9 @@ structure TrampCode where
   o : Nat → Nat
   s : Nat → SState
   c1 : SBool
+  m3_pos : 0 < m3
+  m3_le : m3 ≤ 3
+  sa_eval : ∀ [Kraken.Labels] (env : Env), sa.eval env = env.load 2 0 8 + env.regs .rax * BitVec.ofNat 64 stride
   in_code : ∀ i < 13, (b i).IsInfixAt code (o i)
   entry_at : code[o 0]? = some (.label entry)
   l3_at : code[o 7]? = some (.label L3)
@@ -131,6 +135,7 @@ structure TrampCode where
   -- `b1`: the worker's chunk
   r1 : exec (b 1) (b1S (3 * m3)) = some (s 1, .cond c1 L9)
   f1 : c1 = .cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0) ∧ (s 1).reg .rax = some prodS ∧
+    (s 1).reg .rsp = some (.ptr 0 8) ∧ (s 1).reg .r12 = some (.ptr 1 0) ∧
     keepsAll (s 1) [.rbx, .rbp, .r13, .r14, .r15] = true ∧ (s 1).mem = []
   -- `b2`, `b3`: the slot taken, the range, the tag
   r2 : exec (b 2) (b2S (3 * m3) sa) = some (s 2, .cond (.not (.cmp .ult .W64 (.reg .r15) (.reg .rbx))) L8)
@@ -193,7 +198,7 @@ structure TrampCode where
     (s 12).reg .rbp = some (.load 0 (fr (3 * m3) - 8) 8) ∧ (s 12).reg .rsp = some (.ptr 0 (fr (3 * m3) + 8)) ∧
     (∀ t < 8, findWrite 1 t (s 12).mem = some (.reg .r13, t)) ∧
     (∀ r < 3 * m3, ∀ j < 4, ∀ t < 8, findWrite 1 (8 + 32 * r + 8 * j + t) (s 12).mem = some (.vreg (ymm r) j, t)) ∧
-    (∀ w ∈ (s 12).mem, w.r = 1)
+    (∀ w ∈ (s 12).mem, w.r = 1 ∧ w.off + w.n ≤ 8 + 32 * (3 * m3))
 
 end
 

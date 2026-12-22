@@ -38,7 +38,7 @@ private theorem getD_lt {α : Type} (l : List α) (d : α) {n : Nat} (hn : n < l
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn, Option.getD_some]
 
 /-- Byte `t` of `wordBytes x` is byte `t` of its bits. -/
-private theorem wordBytes_getElem? (x : UInt64) {t : Nat} (ht : t < 8) :
+theorem wordBytes_getElem? (x : UInt64) {t : Nat} (ht : t < 8) :
     (LeanVM.Protocol.KeccakHash.wordBytes x)[t]? = some (Sym.byteOf x.toBitVec t) := by
   rw [LeanVM.Protocol.KeccakHash.wordBytes, List.getElem?_map, List.getElem?_range ht, Option.map_some]
   congr 1
