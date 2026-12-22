@@ -161,8 +161,8 @@ def cU (j : Nat) : Cut2 :=
   cutS2 (retsU.getD j 0) (regsL ++ [(.rax, .var (137 + j)), (.rbx, .ptr 15 0)])
     (wS2U ++ wIn j) true true (retsU.getD (j + 1) 0)
 
-/-- **The allocations' end** (829): every `Vec` of the output and input words. -/
-def c829 : Cut2 := cutS2 829 [] (wS2U ++ wIn 27) true true 0
+/-- **The allocations' end** (829): every `Vec` of the output and input words, RBX the input words. -/
+def c829 : Cut2 := cutS2 829 [(.rbx, .ptr 15 0)] (wS2U ++ wIn 27) true true 0
 
 /-- The allocations' cuts' directives. -/
 def cutsS2 : List Nat := [534, 574, 578, 607, 610, 622, 829] ++ retsU ++ stopSites
