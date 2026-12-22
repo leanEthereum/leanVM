@@ -359,13 +359,13 @@ def countAddr (tot : BitVec 64) (seg : Nat → BitVec 64) (j q : Nat) : BitVec 6
   (if q = 0 then tot else seg (q - 1)) + BitVec.ofNat 64 (4 * j)
 
 /-- Pc `j`'s counts: the run's total, then the `K` segments'. -/
-def slotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
+def countSlotVals (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) :
     Nat × List Nat :=
   (wordOf d (countAddr tot seg j 0) 4, (List.range K).map fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4)
 
 /-- Pc `j`'s counts made serial: the total, then each segment's count the total before it. -/
 def slotNew (tot : BitVec 64) (seg : Nat → BitVec 64) (K j : Nat) (d : DataMem) : List Nat :=
-  let r := scanCounts (slotVals tot seg K j d).1 (slotVals tot seg K j d).2
+  let r := scanCounts (countSlotVals tot seg K j d).1 (countSlotVals tot seg K j d).2
   r.1 :: r.2
 
 /-- Pc `j`'s pass: its `K + 1` words written with their serial values, from the values they held. -/
@@ -419,7 +419,7 @@ theorem slots_taskRegions {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat
       have hl : (List.range K).map (fun k ↦ wordOf d (countAddr tot seg j (k + 1)) 4) =
           (List.range K).map (fun k ↦ wordOf d' (countAddr tot seg j (k + 1)) 4) :=
         List.map_congr_left fun k hk ↦ hw (k + 1) (by simp only [List.mem_range] at hk; omega)
-      simp only [slotNew, slotVals, hw 0 (by omega), hl]
+      simp only [slotNew, countSlotVals, hw 0 (by omega), hl]
     rw [get?_slotScan h hj d (by omega) hpq, get?_slotScan h hj d' (by omega) hpq, hv]
   disjoint j j' hj hj' hjj p := by
     rintro ⟨q, -, hq, -, hpq⟩ ⟨q', -, hq', -, hpq'⟩
@@ -576,10 +576,10 @@ theorem finishCounts_site_model {tot : BitVec 64} {seg : Nat → BitVec 64} {K P
     (hq : q < K + 1)
     (hf : ∀ i < 4, ¬ DrainFrame S σ T lines m (countAddr tot seg j q + BitVec.ofNat 64 i)) :
     let r := runClaims (loopEff (mapRange (chunkLo 4096) (chunkHi 4096 P)
-      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ slotVals tot seg K j m.dmem) j
+      (fun _ x ↦ scanCounts x.1 x.2))) π (fun j ↦ countSlotVals tot seg K j m.dmem) j
     WordAt m'.dmem (countAddr tot seg j q) 4 ((r.1 :: r.2).getD q 0 % 2 ^ 32) := by
   intro r
-  have hr' : r = scanCounts (slotVals tot seg K j m.dmem).1 (slotVals tot seg K j m.dmem).2 := by
+  have hr' : r = scanCounts (countSlotVals tot seg K j m.dmem).1 (countSlotVals tot seg K j m.dmem).2 := by
     simp only [r, finishCounts_deterministic ht hr, ite_eq_left hj]
   rw [hr']
   exact h.word hj hq hf

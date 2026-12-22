@@ -4,15 +4,15 @@ public import ProverAsm.FieldLanes64.Tactic
 
 /-! A variant of `F192 * F192` of the pinned assembly, proved by `field_e`. -/
 
-namespace ProverAsm.FieldLanes64.Sites.E_252184
+namespace ProverAsm.FieldLanes64.Sites.E_261119
 
 open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldE
   ProverAsm.FieldLanes64.Tactic
 
 @[expose] public section
 
-/-- Lines 252184 to 252222 of the pinned `prover-x86v3clmul.s`. -/
-def e252184Prog : Program := ⸨prog|
+/-- Lines 261119 to 261157 of the pinned `prover-x86v3clmul.s`. -/
+def e261119Prog : Program := ⸨prog|
   vpxor %xmm4, %xmm3, %xmm4
   vpinsrq $0, %rdx, %xmm4, %xmm5
   vmovq %rdx, %xmm6
@@ -53,7 +53,7 @@ def e252184Prog : Program := ⸨prog|
   xorq %rdx, %r8
   xorq %rsi, %r8⸩
 
-theorem e252184_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
+theorem e261119_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm3 ⸩) = pair a.c0 a.c1)
     (h1 : s.zmms.get (⸨reg| %xmm4 ⸩) = pair a.c0 a.c0)
@@ -69,9 +69,9 @@ theorem e252184_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc 
         regs.get (⸨reg| %r8 ⸩)⟩ = a.toE * b.toE →
       (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)
         { s with regs, zmms := z, status := st }).All post) :
-    (Directives.interp (List.zipWith Kraken.Sized.mk e252184Prog (List.ofFn n)) s pc ret).All post := by
-  field_e e252184Prog hpost [h0, h1, h2, h3, h4, h5, h6]
+    (Directives.interp (List.zipWith Kraken.Sized.mk e261119Prog (List.ofFn n)) s pc ret).All post := by
+  field_e e261119Prog hpost [h0, h1, h2, h3, h4, h5, h6]
 
 end
 
-end ProverAsm.FieldLanes64.Sites.E_252184
+end ProverAsm.FieldLanes64.Sites.E_261119

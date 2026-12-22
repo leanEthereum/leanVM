@@ -37,7 +37,10 @@ left), `drain` leaves every row from `pos 0` to `pos n` as its bytes, and every 
 was, outside the scratch stack and the pool's counter (`AppendPost`); `AppendBytes.row` reads a
 row back. `append_site_env` takes the job's invariant `AppendInv` (the environment, `AppendEnvAt`,
 with the rows mapped and apart from what the trampoline reads, which `appendInv_frame` shows no
-claim writes) and the job's bytes `AppendLayout.J`. With fewer than two tasks or threads,
+claim writes) and the job's bytes `AppendLayout.J`. `AppendInv.of_blocks` builds the invariant
+from where `RowSet::append` allocates the dispatch's bytes (`AppendBlocks`: each in a live heap
+block, a block of `2^14` rows per chunk, `end.div_ceil(CHUNK)` chunks) and the runtime's live
+blocks being mapped (`LiveMapped`, part of `RtAt`). With fewer than two tasks or threads,
 `for_each` runs the closure in the dispatcher: `append_inline` gives the same rows from the
 closure's contract on all the tasks.
 -/
@@ -354,14 +357,148 @@ theorem add_ofNat_add_ofNat (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+/-- What the trampoline's accesses need of the layout, none of it memory: the words and buffers it
+reads and the rows it writes do not wrap around, each row's chunk is one of the table's
+(`i / 2^14 < chunks`, else the trampoline's bounds check panics), and the rows' indices fit a
+register. The table's chunk allocation (`Rows::append` makes room before the dispatch) gives
+them. -/
+structure AppendFits (k : RowKind) (L : AppendLayout) : Prop where
+  data : NoWrap L.data 8
+  e : NoWrap L.e 16
+  tv : NoWrap (L.tv + 8#64) 16
+  dv : NoWrap (L.dv + 8#64) 16
+  te : ∀ t < L.n, NoWrap (L.te t) 32
+  cv : ∀ t < L.n, NoWrap (L.cv t + 8#64) 16
+  dp : ∀ c < L.chunks, NoWrap (L.dp + BitVec.ofNat 64 (8 * c)) 8
+  src : ∀ t < L.n, NoWrap (L.src t) (k.size * L.len t)
+  offs : ∀ t < L.n, NoWrap (L.offs t) (4 * L.m t)
+  rows : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → NoWrap (rowAddr k L.chunkPtr i) k.size
+  chunk : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → i / 16384 < L.chunks
+  pos : L.pos L.n < 2 ^ 64
+
 /-- The job's invariant: the environment in place; the rows `pos 0` to `pos n` mapped and apart
-from what the trampoline reads; the source chunks and the offsets not wrapping around. -/
+from what the trampoline reads; the source chunks mapped; the source chunks and the offsets not
+wrapping around (`AppendFits`). -/
 structure AppendInv (k : RowKind) (L : AppendLayout) (d : DataMem) : Prop where
   env : AppendEnvAt k L d
   mapped : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → Mapped d (rowAddr k L.chunkPtr i) k.size
+  srcMapped : ∀ t < L.n, Mapped d (L.src t) (k.size * L.len t)
   srcFit : ∀ t < L.n, k.size * L.len t < 2 ^ 64
   offsFit : ∀ t < L.n, 4 * L.m t < 2 ^ 64
+  fits : AppendFits k L
   apart : ∀ p, L.Reads k p → ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ¬ rowReg k L.chunkPtr i p
+
+/-! ### The layout from the allocation -/
+
+/-- The `n` bytes from `a` lie in the live heap block `b`. -/
+def InBlock (b : BitVec 64 × Nat) (a : BitVec 64) (n : Nat) : Prop :=
+  b.1.toNat ≤ a.toNat ∧ a.toNat + n ≤ b.1.toNat + b.2
+
+/-- **Where a table's dispatch's bytes are**, as `RowSet::append` allocates them before the
+dispatch: each word, buffer and source chunk the trampoline reads in a live heap block, each of the
+table's `chunks` chunks a live block of `2^14` rows (`Vec::with_capacity(CHUNK)`), as many chunks
+as the rows to `pos n` fill (`resize_with(end.div_ceil(CHUNK))`), and the rows' count below
+`2^64`. -/
+structure AppendBlocks (k : RowKind) (L : AppendLayout) (σ : RtState) : Prop where
+  data : ∃ b ∈ σ.live, InBlock b L.data 8
+  e : ∃ b ∈ σ.live, InBlock b L.e 16
+  tv : ∃ b ∈ σ.live, InBlock b (L.tv + 8#64) 16
+  dv : ∃ b ∈ σ.live, InBlock b (L.dv + 8#64) 16
+  te : ∀ t < L.n, ∃ b ∈ σ.live, InBlock b (L.te t) 32
+  cv : ∀ t < L.n, ∃ b ∈ σ.live, InBlock b (L.cv t + 8#64) 16
+  dp : ∃ b ∈ σ.live, InBlock b L.dp (8 * L.chunks)
+  src : ∀ t < L.n, ∃ b ∈ σ.live, InBlock b (L.src t) (k.size * L.len t)
+  offs : ∀ t < L.n, ∃ b ∈ σ.live, InBlock b (L.offs t) (4 * L.m t)
+  chunk : ∀ c < L.chunks, (L.chunkPtr c, k.size * 16384) ∈ σ.live
+  chunks : L.chunks = (L.pos L.n + 16384 - 1) / 16384
+  pos : L.pos L.n < 2 ^ 64
+
+theorem InBlock.noWrap {b : BitVec 64 × Nat} {a : BitVec 64} {n : Nat} (h : InBlock b a n)
+    (hb : NoWrap b.1 b.2) : NoWrap a n := by
+  unfold InBlock at h
+  unfold NoWrap at *
+  omega
+
+theorem InBlock.mapped {d : DataMem} {b : BitVec 64 × Nat} {a : BitVec 64} {n : Nat}
+    (h : InBlock b a n) (hb : Mapped d b.1 b.2) : Mapped d a n := fun i hi ↦ by
+  unfold InBlock at h
+  have e : a + BitVec.ofNat 64 i = b.1 + BitVec.ofNat 64 (a.toNat - b.1.toNat + i) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  rw [e]
+  exact hb _ (by omega)
+
+theorem InBlock.sub {b : BitVec 64 × Nat} {a : BitVec 64} {n m : Nat} (h : InBlock b a n)
+    (hm : m ≤ n) : InBlock b a m := by
+  unfold InBlock at *
+  omega
+
+/-- A row is in its chunk's block. -/
+theorem row_inBlock (k : RowKind) (chunkPtr : Nat → BitVec 64) (i : Nat)
+    (hw : NoWrap (chunkPtr (i / 16384)) (k.size * 16384)) :
+    InBlock (chunkPtr (i / 16384), k.size * 16384) (rowAddr k chunkPtr i) k.size := by
+  have h1 : k.size * (i % 16384) + k.size ≤ k.size * 16384 := by
+    have := Nat.mul_le_mul_left k.size (show i % 16384 + 1 ≤ 16384 by omega)
+    rwa [Nat.mul_succ] at this
+  unfold NoWrap at hw
+  unfold InBlock rowAddr
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  have : k.size * (i % 16384) < 2 ^ 64 := by omega
+  rw [Nat.mod_eq_of_lt this, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- **The trampoline's layout facts from the allocation**: where the dispatch's bytes are live heap
+blocks (`AppendBlocks`), and the live blocks are mapped and do not wrap (`LiveMapped`, which `RtAt`
+gives), the layout fits (`AppendFits`) and the source chunks are mapped. -/
+theorem AppendBlocks.fits {k : RowKind} {L : AppendLayout} {σ : RtState} {d : DataMem}
+    (h : AppendBlocks k L σ) (hl : LiveMapped σ d) :
+    AppendFits k L ∧ ∀ t < L.n, Mapped d (L.src t) (k.size * L.len t) := by
+  have nw : ∀ {a : BitVec 64} {n : Nat}, (∃ b ∈ σ.live, InBlock b a n) → NoWrap a n :=
+    fun ⟨b, hb, hi⟩ ↦ hi.noWrap (hl b hb).2.1
+  have hchunk : ∀ i, L.pos 0 ≤ i → i < L.pos L.n → i / 16384 < L.chunks := fun i _ hi ↦ by
+    rw [h.chunks]; omega
+  refine ⟨⟨nw h.data, nw h.e, nw h.tv, nw h.dv, fun t ht ↦ nw (h.te t ht),
+    fun t ht ↦ nw (h.cv t ht), fun c hc ↦ ?_, fun t ht ↦ nw (h.src t ht),
+    fun t ht ↦ nw (h.offs t ht), fun i h0 hi ↦ ?_, hchunk, h.pos⟩, fun t ht ↦ ?_⟩
+  · obtain ⟨b, hb, hi⟩ := h.dp
+    refine (show InBlock b (L.dp + BitVec.ofNat 64 (8 * c)) 8 from ?_).noWrap (hl b hb).2.1
+    have hw := (hl b hb).2.1
+    unfold InBlock at *
+    unfold NoWrap at hw
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  · have hc := h.chunk _ (hchunk i h0 hi)
+    exact (row_inBlock k L.chunkPtr i (hl _ hc).2.1).noWrap (hl _ hc).2.1
+  · obtain ⟨b, hb, hi⟩ := h.src t ht
+    exact hi.mapped (hl b hb).1
+
+/-- A run of bytes in a live block, at a nonzero address, has fewer than `2^64` bytes. -/
+theorem InBlock.lt {b : BitVec 64 × Nat} {a : BitVec 64} {n : Nat} (h : InBlock b a n)
+    (hw : NoWrap b.1 b.2) (h0 : b.1 ≠ 0) : n < 2 ^ 64 := by
+  have : 0 < b.1.toNat := by
+    rcases Nat.eq_zero_or_pos b.1.toNat with h' | h'
+    · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h')) h0
+    · exact h'
+  unfold InBlock at h
+  unfold NoWrap at hw
+  omega
+
+/-- **The job's invariant from the allocation**: the environment in place, the rows apart from what
+the trampoline reads, and the dispatch's bytes in live heap blocks of a runtime whose live blocks
+are mapped (`AppendBlocks`, `LiveMapped`). -/
+theorem AppendInv.of_blocks {k : RowKind} {L : AppendLayout} {σ : RtState} {d : DataMem}
+    (henv : AppendEnvAt k L d) (hb : AppendBlocks k L σ) (hl : LiveMapped σ d)
+    (hap : ∀ p, L.Reads k p → ∀ i, L.pos 0 ≤ i → i < L.pos L.n → ¬ rowReg k L.chunkPtr i p) :
+    AppendInv k L d := by
+  obtain ⟨hf, hsrc⟩ := hb.fits hl
+  have lt : ∀ {a : BitVec 64} {n : Nat}, (∃ b ∈ σ.live, InBlock b a n) → n < 2 ^ 64 :=
+    fun ⟨b, hb', hi⟩ ↦ hi.lt (hl b hb').2.1 (hl b hb').2.2.1
+  refine ⟨henv, fun i h0 hi ↦ ?_, hsrc, fun t ht ↦ lt (hb.src t ht), fun t ht ↦ lt (hb.offs t ht),
+    hf, hap⟩
+  have hc := hb.chunk _ (hf.chunk i h0 hi)
+  exact (row_inBlock k L.chunkPtr i (hl _ hc).2.1).mapped (hl _ hc).1
 
 /-- The job's bytes, which the trampoline's stack must not hold: what it reads and the rows it
 writes. -/
@@ -433,7 +570,8 @@ theorem appendInv_frame {k : RowKind} {L : AppendLayout} (hc : Consecutive L.pos
     InvFrame (AppendInv k L) (appendW k L.chunkPtr L.pos L.len L.n) := by
   refine invFrame_of_apart (U := L.Reads k) (fun d d' h hk hag ↦ ?_) (fun d h t _ p hp ↦ ?_)
   · exact ⟨h.env.of_agree h.srcFit h.offsFit hag,
-      fun i h0 hi j hj ↦ hk _ (h.mapped i h0 hi j hj), h.srcFit, h.offsFit, h.apart⟩
+      fun i h0 hi j hj ↦ hk _ (h.mapped i h0 hi j hj),
+      fun t ht j hj ↦ hk _ (h.srcMapped t ht j hj), h.srcFit, h.offsFit, h.fits, h.apart⟩
   · rintro ⟨e, he1, he2, hen, hr⟩
     exact h.apart p hp e (Nat.le_trans (hc.pos_zero_le t) he1) hen hr
 

@@ -137,6 +137,7 @@ def UnOp.apply : UnOp → (w : Width) → BitVec 64 → BitVec 64
   | .popcnt, w, x => ext w (low w x).cpop
   | .clz, w, x => ext w (low w x).clz
   | .ctz, w, x => ext w (low w x).ctz
+  | .bsr, w, x => ext w (BitVec.ofNat w.bits (w.bits - 1) - (low w x).clz)
 
 /-- A comparison's value. -/
 def CmpOp.apply : CmpOp → (w : Width) → BitVec 64 → BitVec 64 → Bool
