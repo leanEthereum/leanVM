@@ -7,11 +7,22 @@ defaultTargets = [
   "NativeRustcProverX64",
   "ProverAsmWitness",
   "ProverAsmHeavy",
+  "ProverAsmRuntimeSchemas",
+  "ProverAsmFast",
+  "ProverAsmRuntime",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
+  "ProverAsmModelLayout",
+  "ProverAsmModelWitness",
+  "ProverAsmModelRingSwitch",
+  "ProverAsmModelBus",
+  "ProverAsmModelWhir",
+  "ProverAsmModelGkr",
+  "ProverAsmModelTable",
+  "ProverAsmContractCommit",
 ]
 
 [leanOptions]
@@ -110,6 +121,11 @@ name = "ProverAsmWitness"
 globs = ["ProverAsm.Witness.+"]
 
 # `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
+# The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
+[[lean_lib]]
+name = "ProverAsmFast"
+roots = ["ProverAsm.Fast"]
+
 [[lean_lib]]
 name = "ProverAsmHeavy"
 roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]
@@ -176,3 +192,28 @@ globs = ["ProverAsm.Model.RingSwitch.+"]
 name = "ProverAsmModelWhir"
 roots = []
 globs = ["ProverAsm.Model.Whir.+"]
+
+# The machine-code contracts that a component's proofs discharge and its Rust-shaped model states, one library
+# per component; the trusted contracts are `Bridge/ProverAsm/Statement/<Component>/`.
+[[lean_lib]]
+name = "ProverAsmContractCommit"
+roots = []
+globs = ["ProverAsm.Contract.Commit.+"]
+
+# The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
+# determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
+# The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
+# level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
+[[lean_lib]]
+name = "ProverAsmRuntimeSchemas"
+roots = []
+globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
+  "ProverAsm.Runtime.Sites.+"]
+
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# witnesses that the contracts' hypotheses hold together.
+[[lean_lib]]
+name = "ProverAsmRuntime"
+roots = []
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness",
+  "ProverAsm.Runtime.MerkleSite"]

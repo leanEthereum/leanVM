@@ -1,0 +1,359 @@
+module
+
+public import Bridge.ProverAsm.Statement.Runtime
+public import ProverAsm.Runtime.Drain
+
+/-!
+# The contracts' hypotheses can hold, and their conclusions are not empty
+
+Checks of `formal-statements`' section 3 on the runtime's contracts, on small concrete states:
+
+- A runtime exists (`trivialRuntime`), and one state meets the preconditions of the memory
+  functions (`memPre`), of a call into the runtime with a live block (`rtPre`, `reallocPre`), and of
+  `drain` with a published job, `TOPOLOGY` and `WORKER_ID` (`drainPre`). A job's hypotheses
+  (`JobSpec` aside) hold together (`jobHyps`).
+- The postconditions reject: a `bcmp` that reports equal strings that differ (`bcmpPost_rejects`),
+  a block handed out from the caller's memory (`handed_rejects`), and a dispatch that changes a byte
+  that no claim writes (`drainPost_rejects`).
+
+`JobSpec` and the `Spec` contracts themselves need a host whose code meets them; such witnesses are
+the C library's code and, for `drain`, its own code under Kraken's semantics.
+-/
+
+namespace ProverAsm.Runtime.Witness
+
+open NativeRustcX64 ProverAsm.Runtime
+
+@[expose] public section
+
+/-- The runtime whose invariant always holds. -/
+def trivialRuntime : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
+
+/-- `n` bytes of `v` stored little-endian at `a`. -/
+def store (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
+  | 0 => d
+  | n + 1 => (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
+
+theorem store_zero (d : DataMem) (a : BitVec 64) (v : Nat) : store d a v 0 = d := rfl
+
+theorem store_succ (d : DataMem) (a : BitVec 64) (v n : Nat) :
+    store d a v (n + 1) = (store d a v n).insert (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n)) :=
+  rfl
+
+attribute [irreducible] store
+
+theorem get?_store (d : DataMem) (a p : BitVec 64) (v : Nat) :
+    ∀ n, n ≤ 2 ^ 64 → (store d a v n).get? p =
+      if (p - a).toNat < n then some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) else d.get? p
+  | 0, _ => by simp [store_zero]
+  | n + 1, hn => by
+    rw [store_succ, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert,
+      ← Std.ExtHashMap.get?_eq_getElem?, get?_store d a p v n (by omega)]
+    by_cases h : (p - a).toNat = n
+    · have : (a + BitVec.ofNat 64 n == p) = true := by
+        simp only [beq_iff_eq]; bv_omega
+      rw [ite_eq_left this, ite_eq_left (by omega), h]
+    · have : ¬ (a + BitVec.ofNat 64 n == p) = true := by
+        simp only [beq_iff_eq]; bv_omega
+      rw [ite_eq_right this]
+      by_cases h' : (p - a).toNat < n
+      · rw [ite_eq_left h', ite_eq_left (by omega)]
+      · rw [ite_eq_right h', ite_eq_right (by omega)]
+
+theorem get?_store_in {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2 ^ 64)
+    (h : (p - a).toNat < n) :
+    (store d a v n).get? p = some (UInt8.ofNat (v / 256 ^ (p - a).toNat)) := by
+  rw [get?_store _ _ _ _ _ hn, ite_eq_left h]
+
+theorem get?_store_out {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2 ^ 64)
+    (h : ¬ (p - a).toNat < n) : (store d a v n).get? p = d.get? p := by
+  rw [get?_store _ _ _ _ _ hn, ite_eq_right h]
+
+theorem wordOf_congr {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = d'.get? (a + BitVec.ofNat 64 i)) :
+    wordOf d a n = wordOf d' a n := by
+  unfold wordOf
+  congr 1
+  exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
+
+theorem digits_sum (v : Nat) : ∀ n,
+    ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
+  | 0 => by simp [Nat.mod_one]
+  | n + 1 => by
+    rw [List.range_succ, List.map_append, List.sum_append, digits_sum v n, Nat.mod_pow_succ]
+    simp [Nat.mul_comm]
+
+/-- A store holds its word. -/
+theorem wordAt_store_self (d : DataMem) (a : BitVec 64) {v n : Nat} (hn : n < 2 ^ 64)
+    (hv : v < 256 ^ n) : WordAt (store d a v n) a n v := by
+  have e : ∀ i < n, (store d a v n).get? (a + BitVec.ofNat 64 i) =
+      some (UInt8.ofNat (v / 256 ^ i)) := fun i hi ↦ by
+    have : (a + BitVec.ofNat 64 i - a).toNat = i := by bv_omega
+    rw [get?_store_in (by omega) (by omega), this]
+  refine ⟨fun i hi ↦ by rw [e i hi]; rfl, ?_⟩
+  unfold wordOf
+  rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
+    (fun i hi ↦ by rw [e i (List.mem_range.mp hi)]; simp),
+    digits_sum, Nat.mod_eq_of_lt hv]
+
+/-- A store elsewhere keeps a word. -/
+theorem wordAt_store_other {d : DataMem} {a b : BitVec 64} {n m v w : Nat} (hm : m ≤ 2 ^ 64)
+    (hab : ∀ i < n, ¬ (a + BitVec.ofNat 64 i - b).toNat < m) (h : WordAt d a n w) :
+    WordAt (store d b v m) a n w := by
+  have e : ∀ i < n, (store d b v m).get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) :=
+    fun i hi ↦ get?_store_out hm (hab i hi)
+  exact ⟨fun i hi ↦ by rw [e i hi]; exact h.1 i hi, (wordOf_congr e).trans h.2⟩
+
+/-- Reads a word through the stores around its own. -/
+macro "word_at" : tactic => `(tactic| repeat (first
+  | exact wordAt_store_self _ _ (by decide) (by decide)
+  | refine wordAt_store_other (by decide) (by decide) ?_))
+
+/-- The memory: two 8-byte buffers at `0x1000` (holding `1`) and `0x1008` (holding `0`), and a
+stack of 152 bytes below RSP (`0x1100`) with its return address. -/
+def mem : DataMem := store (store (store ∅ 0x1000#64 1 8) 0x1008#64 0 8) (0x1100#64 - 152#64) 0 160
+
+/-- RDI and RSI point to the two buffers, RDX is `4`. -/
+def m0 : MachineData where
+  regs := { rsp := 0x1100, rdi := 0x1000, rsi := 0x1008, rdx := 4 }
+  dmem := mem
+
+theorem rsp0 : m0.regs.get64 .rsp = 0x1100#64 := rfl
+theorem rdi0 : m0.regs.get64 .rdi = 0x1000#64 := rfl
+theorem rsi0 : m0.regs.get64 .rsi = 0x1008#64 := rfl
+theorem rdx0 : (m0.regs.get64 .rdx).toNat = 4 := rfl
+
+theorem mem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 160) :
+    (mem.get? p).isSome := by
+  rw [mem, get?_store_in (by decide) h]
+  rfl
+
+theorem stackOk0 {S : Nat} (hS : S ≤ 152) : StackOk m0 S := by
+  refine ⟨?_, ?_, fun i hi ↦ mem_stack _ ?_⟩ <;> simp only [rspOf, rsp0] <;> bv_omega
+
+theorem mapped0 : Mapped m0.dmem 0x1000#64 4 ∧ Mapped m0.dmem 0x1008#64 4 := by
+  have h0 : WordAt mem 0x1000#64 8 1 := by unfold mem; word_at
+  have h1 : WordAt mem 0x1008#64 8 0 := by unfold mem; word_at
+  exact ⟨fun i hi ↦ h0.1 i (by omega), fun i hi ↦ h1.1 i (by omega)⟩
+
+/-- The memory functions' preconditions hold together on `m0`. -/
+theorem memPre : (MemcpyPre m0 ∧ StackOk m0 16) ∧ (MemsetPre m0 ∧ StackOk m0 16) ∧
+    MemmovePre 16 m0 ∧ BcmpPre 16 m0 := by
+  have s0 := stackOk0 (S := 0) (by decide)
+  have s16 := stackOk0 (S := 16) (by decide)
+  obtain ⟨h0, h1⟩ := mapped0
+  simp only [MemcpyPre, MemsetPre, MemmovePre, BcmpPre, reg, rdi0, rsi0, rdx0]
+  refine ⟨⟨⟨s0, h0, h1, ?_, ?_, ?_, ?_⟩, s16⟩, ⟨⟨s0, h0, ?_, ?_⟩, s16⟩, ⟨s16, h0, h1, ?_, ?_, ?_⟩,
+    ⟨s16, h0, h1, ?_, ?_⟩⟩ <;>
+    first | (unfold NoWrap; decide) | (unfold Apart; decide) | (unfold Apart rspOf; rw [rsp0]; decide)
+
+/-- The runtime owns the memory from `0x2000`. -/
+def σ0 : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, []⟩
+
+theorem scratch_lt {p : BitVec 64} (hp : scratch m0 16 p) : p.toNat < 0x2000 := by
+  change (p - (m0.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 at hp
+  rw [rsp0] at hp
+  bv_omega
+
+/-- A call into the runtime from `m0` meets `RtPre`. -/
+theorem rtPre : RtPre trivialRuntime 16 σ0 m0 :=
+  ⟨stackOk0 (by decide), trivial, fun _ h ↦ by simp [σ0] at h,
+    fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega⟩
+
+/-- `realloc`'s precondition holds with the first buffer a live block. -/
+theorem reallocPre :
+    let σ : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, [(0x1000#64, 4)]⟩
+    RtPre trivialRuntime 16 σ m0 ∧ (reg m0 .rdi, 4) ∈ σ.live ∧ 0 < (reg m0 .rsi).toNat := by
+  refine ⟨⟨stackOk0 (by decide), trivial, ?_, fun _ hp ↦ ?_⟩, by decide, by decide⟩
+  · intro b hb i hi
+    simp only [List.mem_singleton] at hb
+    subst hb
+    simp only at hi ⊢
+    bv_omega
+  · have := scratch_lt hp
+    simp only
+    omega
+
+/-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there. -/
+instance labels : Labels := ⟨fun _ ↦ 0x3000, fun _ ↦ 0⟩
+
+theorem addrOf_eq (l : Label) : addrOf l = 0x3000#64 := rfl
+
+/-- A published job: environment `0x5000`, vtable `0x6000` whose `call` slot holds `0x7000`, four
+tasks. -/
+def job : Job := ⟨0x5000#64, 0x6000#64, 4, 0x7000⟩
+
+/-- `TOPOLOGY` with one performance worker, the pool at `0x4000` with its counter at `0` and the job
+published, `WORKER_ID` at `0x8000` holding `0`, and the stack below `0x1100`. -/
+def poolMem : DataMem :=
+  store (store (store (store (store (store (store (store (store (store ∅
+    0x3000#64 1 8) 0x3008#64 0 8) 0x3010#64 0 4) 0x4080#64 0 8) 0x4200#64 0x5000 8)
+    0x4208#64 0x6000 8) 0x4210#64 4 8) 0x6028#64 0x7000 8) 0x8000#64 0 8)
+    (0x1100#64 - 152#64) 0 160
+
+def m1 : MachineData where
+  regs := { rsp := 0x1100, rdi := 0x4000 }
+  dmem := poolMem
+
+theorem rdi1 : m1.regs.get64 .rdi = 0x4000#64 := rfl
+
+theorem rsp1 : m1.regs.get64 .rsp = 0x1100#64 := rfl
+
+theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 160) :
+    (poolMem.get? p).isSome := by
+  rw [poolMem, get?_store_in (by decide) h]
+  rfl
+
+theorem stackOk1 : StackOk m1 144 := by
+  refine ⟨?_, ?_, fun i hi ↦ poolMem_stack _ ?_⟩ <;> simp only [rspOf, rsp1] <;> bv_omega
+
+/-- `drain`'s precondition holds. -/
+theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 := by
+  refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
+    (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
+    (change WordAt poolMem _ _ _; unfold poolMem; word_at)
+
+/-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
+renaming. -/
+theorem jobHyps :
+    UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
+  ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
+    fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
+
+/-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
+at `0x9000` and `0xA000`, the two places where the allocator can put the claim's block. The claims
+of the effect that writes nothing respect it, and it is not equality. -/
+def sameBlock (d d' : DataMem) : Prop :=
+  ∀ p, ¬ InRange 0x9000#64 8 p → ¬ InRange 0xA000#64 8 p → d.get? p = d'.get? p
+
+theorem upToBlock :
+    UpToBlocks (fun _ d ↦ d) sameBlock (fun _ p ↦ InRange 0x9000#64 8 p ∨ InRange 0xA000#64 8 p)
+      (fun _ ↦ False) :=
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ h p h1 h2 ↦ (h p h1 h2).symm,
+    fun _ _ _ h h' p h1 h2 ↦ (h p h1 h2).trans (h' p h1 h2), fun _ _ _ h ↦ h,
+    fun _ _ h p h1 _ _ ↦ h p (fun h' ↦ h1 (.inl h')) (fun h' ↦ h1 (.inr h'))⟩
+
+theorem sameBlock_ne : ¬ ∀ d d', sameBlock d d' → d = d' := by
+  intro h
+  have := congrArg (·.get? 0x9000#64) (h (store ∅ 0x9000#64 1 1) ∅ (fun p h1 _ ↦ by
+    rw [get?_store_out (n := 1) (by decide)
+      (fun h' ↦ h1 (by simp only [InRange] at h' ⊢; omega))]))
+  rw [get?_store_in (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
+    Std.ExtHashMap.getElem?_empty] at this
+  exact absurd this (by decide)
+
+/-- The linearizable route's hypotheses hold together: the effect that writes nothing, one step per
+claim, on one worker, with one aligned atomic word, from every state; `drain`'s precondition then
+holds with `Pre` (`drainPre`). -/
+theorem linearizableHyps :
+    UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
+      Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
+      (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
+      Linearizable (σ := DataMem) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ d ↦ d) 1 :=
+  ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
+    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl, linearizable_one fun _ _ ↦ rfl⟩
+
+/-! ### A job that is not linearizable
+
+Each claim adds one to a shared counter, then copies the counter to its worker's output. Run
+whole, the first claim reads `1` and the second `2`; interleaved, both read `2`. -/
+
+/-- The counter and the two workers' outputs. -/
+abbrev St := Nat × Nat × Nat
+
+def bump : St → St := fun x ↦ (x.1 + 1, x.2)
+
+def copyOut (w : Nat) : St → St := fun x ↦
+  if w = 0 then (x.1, x.1, x.2.2) else (x.1, x.2.1, x.1)
+
+def twoSteps (c : Claim) : List (St → St) := [bump, copyOut c.worker]
+
+def twoEff (c : Claim) : St → St := runSteps (twoSteps c)
+
+def ca : Claim := ⟨0, 1, 0⟩
+def cb : Claim := ⟨1, 2, 1⟩
+
+theorem perm_two {π : List Claim} (h : π.Perm [ca, cb]) : π = [ca, cb] ∨ π = [cb, ca] := by
+  have hl := h.length_eq
+  have hn : π.Nodup := h.nodup_iff.mpr (by simp [ca, cb])
+  match π, hl with
+  | [x, y], _ =>
+    have hx : x ∈ [ca, cb] := h.subset (by simp)
+    have hy : y ∈ [ca, cb] := h.subset (by simp)
+    have hxy : x ≠ y := by simpa using hn
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hy
+    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+    · exact absurd rfl hxy
+    · exact .inl rfl
+    · exact .inr rfl
+    · exact absurd rfl hxy
+
+/-- **`Linearizable` rejects a job whose claims see each other's steps**, from every state. -/
+theorem not_linearizable : ¬ Linearizable (fun _ ↦ True) Eq twoSteps twoEff 2 := by
+  intro ⟨_, h⟩
+  have ht : Tiles 2 0 2 [ca, cb] := by simp [Tiles, ca, cb]
+  have hw : workerSteps twoSteps 2 [ca, cb] = [[bump, copyOut 0], [bump, copyOut 1]] := rfl
+  have hi : Interleaving (workerSteps twoSteps 2 [ca, cb]) [bump, bump, copyOut 0, copyOut 1] := by
+    rw [hw]
+    exact .step 0 rfl (.step 1 rfl (.step 0 rfl (.step 1 rfl (.nil (by simp)))))
+  obtain ⟨π, hp, he⟩ := h 0 2 _ ht _ hi (0, 0, 0) trivial
+  rcases perm_two hp with rfl | rfl <;> revert he <;> decide
+
+/-- `bcmp` rejects a return of `0` on two strings that differ. -/
+theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
+  intro ⟨h, _⟩
+  have e := congrArg List.head? (h.mp (by decide))
+  simp only [bytesOf, reg, show (m0.regs.get64 .rdx).toNat = 0 + 1 + 3 from rfl,
+    List.range_succ_eq_map, List.map_cons, List.head?_cons] at e
+  change some ((mem.get? _).getD 0) = some ((mem.get? _).getD 0) at e
+  rw [mem, get?_store_out, get?_store_out, get?_store_in, get?_store_out, get?_store_in] at e
+  · revert e
+    decide
+  all_goals decide
+
+/-- A block handed out never holds the caller's memory: the runtime does not own the first buffer,
+which is mapped. -/
+theorem handed_rejects : ¬ Handed 16 σ0 σ0 (fun _ ↦ False) m0 m0 0x1000#64 4 := by
+  intro ⟨_, _, h⟩
+  rcases (h 0 (by decide)).1 with h | h | h
+  · simp [σ0] at h
+  · change (mem.get? _).isNone at h
+    rw [mem, get?_store_out, get?_store_out, get?_store_in] at h
+    · revert h
+      decide
+    all_goals decide
+  · exact h
+
+theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d ↦ d) π d = d := by
+  induction π generalizing d with
+  | nil => rfl
+  | cons _ _ ih => exact ih d
+
+/-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
+environment), outside the stack and the counter. -/
+theorem drainPost_rejects :
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq m1
+      { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
+  intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
+  subst hd
+  have e := hs 0x5000#64 (by
+    change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
+        16 + drainFrame ∨
+      (0x5000#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8)
+    decide)
+  rw [runClaims_id] at e
+  change (store poolMem 0x5000#64 7 1).get? 0x5000#64 = poolMem.get? 0x5000#64 at e
+  rw [get?_store_in (by decide) (by decide)] at e
+  unfold poolMem at e
+  rw [get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
+    get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
+    Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty] at e
+  · exact absurd e (by decide)
+  all_goals decide
+
+end
+
+end ProverAsm.Runtime.Witness

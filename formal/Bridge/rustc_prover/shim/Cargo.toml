@@ -15,3 +15,4 @@ crate-type = ["staticlib"]
 isa = { path = "../crates/isa" }
 lean_vm_core = { package = "lean_vm_core_x86v3clmul", path = "../crates/tiers/x86v3clmul/lean_vm_core" }
 primitives = { package = "primitives_x86v3clmul", path = "../crates/tiers/x86v3clmul/primitives" }
+verifier = { path = "../crates/verifier" }
