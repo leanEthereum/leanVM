@@ -70,7 +70,8 @@ def names5 : List (Label × Nat) :=
 
 /-- A leaf's `&str`s `ns` at the frame's 408. -/
 def strsOk (S : SState) (ns : List (Label × Nat)) : Bool :=
-  ns.zipIdx.all fun (q, i) => wrote S 0 (408 + 16 * i) (.label q.1) && wrote S 0 (416 + 16 * i) (.lit q.2)
+  (List.range ns.length).all fun i =>
+    wrote S 0 (408 + 16 * i) (.label (ns.getD i ("", 0)).1) && wrote S 0 (416 + 16 * i) (.lit (ns.getD i ("", 0)).2)
 
 /-- `cols`' memory results: the `n` words from the frame's 200, ghosts from `j`. -/
 def colsRes (n j : Nat) : List (Nat × Nat × Nat) := (List.range n).map fun i => (0, 200 + 8 * i, j + i)

@@ -145,9 +145,11 @@ end
 
 /-! ## `cols` -/
 
-/-- `[&str; n]::try_map` with `cols`' closure `|name| col_index(columns, name)`, the instance for `n` names. -/
+/-- `[&str; n]::try_map` with `cols`' closure `|name| col_index(columns, name)`, the instance for `n` names. The
+instances' counts (3, 4, 5, 9) are written as literals: `toString` (`Nat.repr`) does not reduce in a proof. -/
 def colsLabel (n : Nat) : Label :=
-  "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej" ++ toString n ++
+  "_RINvMsm_NtCskADBYZwJmSU_4core5arrayARej" ++
+    (match n with | 3 => "3" | 4 => "4" | 5 => "5" | 9 => "9" | _ => toString n) ++
     "_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuitjENCINvMBO_BL_10wrap_mut_1By_NCINvNtCs2L9M1WNSt1a_8verifier6layout4colsKBA_E0E0EB22_"
 
 /-- `try_map`'s stack: its 160 bytes (the return address, six pushes, 104 bytes of locals). -/
