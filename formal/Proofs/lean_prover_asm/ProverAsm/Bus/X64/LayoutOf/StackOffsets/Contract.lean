@@ -102,17 +102,39 @@ def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `stack_offsets` -/
 
+/-- A label's address. -/
+def labelAddr [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.Labels.label! l).toBitVec
+
+/-- `stack_offsets`' constant pools, read-only data: the lanes `0, 1, 2, 3` its vector fill starts
+from and the steps `4`, `8`, `12`, `16`. -/
+def poolWords : List (Label × List Nat) :=
+  [(".LCPI1167_0", [0, 1, 2, 3]), (".LCPI1167_1", [4]), (".LCPI1167_2", [8]), (".LCPI1167_3", [12]),
+    (".LCPI1167_4", [16])]
+
+/-- The constant pools hold their words at their labels, off the stack, apart from each other, from
+the areas and from the GOT slots of `stackOffsetsGot`, none of them the runtime's; the first is
+aligned to `32` (it is read by an aligned load). -/
+def PoolsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
+    Prop :=
+  (∀ p ∈ poolWords, UsizesAt m.dmem (labelAddr p.1) p.2 ∧ OffStack m S (labelAddr p.1) (8 * p.2.length) ∧
+    (∀ a ∈ areas, Apart (labelAddr p.1) (8 * p.2.length) a.1 a.2) ∧
+    (∀ l ∈ stackOffsetsGot, Apart (labelAddr p.1) (8 * p.2.length) (gotAddr l) 8) ∧
+    ∀ i < 8 * p.2.length, ¬ σ.own (off (labelAddr p.1) i)) ∧
+  poolWords.Pairwise (fun p q ↦ Apart (labelAddr p.1) (8 * p.2.length) (labelAddr q.1) (8 * q.2.length)) ∧
+  (labelAddr ".LCPI1167_0").toNat % 32 = 0
+
 /-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
 bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
 summing below `2^64`; the two apart, off the stack, none the runtime's; the GOT slots of `malloc`,
-`calloc`, `free`; the direction flag clear. -/
+`calloc`, `free`; the constant pools; the direction flag clear. -/
 def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let sp := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
     (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
     (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
-    GotOwn σ S [(a, 32), (sp, 8 * sizes.length)] stackOffsetsGot m ∧ m.df = false
+    GotOwn σ S [(a, 32), (sp, 8 * sizes.length)] stackOffsetsGot m ∧
+    PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
 
 /-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
 model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
