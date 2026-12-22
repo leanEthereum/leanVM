@@ -30,7 +30,7 @@ proofs.
 namespace ProverAsm.Witness.TranscriptTier
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Witness ProverAsm.Statement.Transcript
-open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak XmssAsm.Witness
+open ProverAsm.Statement ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Keccak XmssAsm.Witness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 

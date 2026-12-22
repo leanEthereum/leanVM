@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Keccak.Spec
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.Elf.X64.Spec.Got
+public import Bridge.ProverAsm.Statement.Tables
 
 /-!
 # The contracts of the prover's Keccak entry points (x86-64, `x86v3clmul`)
@@ -117,12 +118,6 @@ def linearTables : List (Label × List UInt8) :=
   [(".Lanon.1c3fde9392cb6b7d548c96c127253740.37", piBytes),
     (".Lanon.1c3fde9392cb6b7d548c96c127253740.38", rhoBytes)]
 
-/-- The alignment a table's address needs: `32` for the tables the code reads with an aligned
-32-byte move (`vmovdqa`, which faults on a misaligned address in Kraken's semantics as on the
-machine), which the assembly places in `.rodata.cst32` with `.p2align 5`; `1` for the others. -/
-def tableAlign (l : Label) : Nat :=
-  if l ∈ [".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI203_0", ".LCPI203_1"] then 32 else 1
-
 /-! ## Stacks -/
 
 /-- `keccak_f`'s stack: 6 pushes, a 104-byte frame and the 128-byte red zone below it. -/
@@ -144,36 +139,12 @@ then a callee's return address and the larger of `hash_many_from_state_uninit`'s
 scratch stack of `memset` and `memcpy`. -/
 def leafHashStack (S : Nat) : Nat := 48 + 16584 + 8 + max (hashManyStack S) S
 
-/-- The lowest address of the `n` bytes below RSP. -/
-def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
-
 section
 variable [Labels]
 
-/-! ## Memory -/
+/-! ## Memory
 
-/-- The `len` bytes from `a` are data memory, do not wrap around, and are apart from the `n` bytes
-of stack below RSP and the return address. -/
-def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
-  Mapped m.dmem a len ∧ NoWrap a len ∧ Apart a len (stackOf m n) (n + 8)
-
-/-- The table `t` holds its bytes at its label, apart from the stack, aligned to
-`tableAlign t.1`. -/
-def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
-  BytesAt m.dmem (label t.1).toBitVec t.2 ∧ BufAt m n (label t.1).toBitVec t.2.length ∧
-    (label t.1).toBitVec.toNat % tableAlign t.1 = 0
-
-/-- Each table of `ts` holds its bytes at its label, apart from the stack. -/
-def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
-  ∀ t ∈ ts, TableAt m n t
-
-/-- The tables' regions: each label's address and its byte count. -/
-def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
-  ts.map fun t ↦ ((label t.1).toBitVec, t.2.length)
-
-/-- The `len` bytes from `a`, written, are apart from each of the tables. -/
-def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
-  ∀ t ∈ ts, Apart a len (label t.1).toBitVec t.2.length
+The tables, `stackOf` and `BufAt` are `Statement/Tables.lean`'s. -/
 
 /-- The return: the bytes outside `written` and the `n` bytes below the entry RSP are as they
 were, and the callee-saved registers and the mapped memory are kept. -/

@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Commit.Spec
 public import Bridge.ProverAsm.Statement.Transcript.X64
 public import Bridge.ProverAsm.Statement.Runtime
+public import Bridge.ProverAsm.Statement.Tables
 public import Spec.Prover.Prove
 
 /-!
@@ -189,10 +190,18 @@ def DispatchPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 6
 /-- The stack `twiddle` uses: three pushes. -/
 abbrev twiddleStack : Nat := 24
 
+/-- `twiddle`'s read-only data, which its path for blocks of `2^24` or more reads: the lane indices
+`[0, 1, 2, 3]` (`.LCPI638_0`, 32 bytes, read with `vmovdqa`, so 32-byte aligned) and the words `4`, `8`, `12`,
+`63`, `16` (`.LCPI638_1` to `.LCPI638_5`, broadcast with `vpbroadcastq`); pinned assembly lines 256733 to
+256751. -/
+def twiddleTables : List (Label × List UInt8) :=
+  [(".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes), (".LCPI638_1", wordBytes 4), (".LCPI638_2", wordBytes 8),
+    (".LCPI638_3", wordBytes 12), (".LCPI638_4", wordBytes 63), (".LCPI638_5", wordBytes 16)]
+
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
-stack; `layer < dim` in RSI; `block < 2^layer` in RDX. -/
-def TwiddlePre (dim layer block : Nat) (m : MachineData) : Prop :=
-  StackOk m twiddleStack ∧
+stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
+def TwiddlePre [Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
+  StackOk m twiddleStack ∧ TablesAt m twiddleStack twiddleTables ∧
     (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb dim ∧
       ∀ r ∈ nttRegions (reg m .rdi) ev tb dim, OffStack m twiddleStack r.1 r.2) ∧
     dim ≤ 63 ∧ (reg m .rsi).toNat = layer ∧ layer < dim ∧ (reg m .rdx).toNat = block ∧ block < 2 ^ layer

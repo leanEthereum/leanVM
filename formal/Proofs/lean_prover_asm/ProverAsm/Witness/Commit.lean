@@ -31,7 +31,7 @@ namespace ProverAsm.Witness.Commit
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverAsm.Runtime
-open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
 
 set_option maxRecDepth 100000
 
@@ -143,9 +143,12 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 
 /-! ## The labels, the runtime, the sponge -/
 
-/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`. -/
+/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `twiddle`'s tables from `0x80000`. -/
 instance labels : Labels where
-  label l := if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000 else 0
+  label l := if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
+    else if l = ".LCPI638_0" then 0x80000 else if l = ".LCPI638_1" then 0x80020
+    else if l = ".LCPI638_2" then 0x80028 else if l = ".LCPI638_3" then 0x80030
+    else if l = ".LCPI638_4" then 0x80038 else if l = ".LCPI638_5" then 0x80040 else 0
   gotSlot _ := 0
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
@@ -241,7 +244,10 @@ def ents : List Ent := [
   (0x54000, 8, z 8), (0x55000, 40, z 40),
   -- `ood_sample`: its stack, the `ProverState` (the sponge, the proof's `Vec`), the stack's word, the claim.
   (rspO, 8, w 0), (0x60000, 240, spongeBytes), (off 0x60000 240, 8, w 8), (off 0x60000 248, 8, w 0x61000),
-  (off 0x60000 256, 8, w 0), (0x62000, 8, ks 1), (0x63000, 56, z 56)]
+  (off 0x60000 256, 8, w 0), (0x62000, 8, ks 1), (0x63000, 56, z 56),
+  -- `twiddle`'s tables.
+  (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
+  (0x80038, 8, w 63), (0x80040, 8, w 16)]
 
 /-- The regions' addresses and byte counts. -/
 def lay : List (BitVec 64 × Nat) := [
@@ -259,7 +265,8 @@ def lay : List (BitVec 64 × Nat) := [
   (off 0x41000 32, 8), (off 0x41000 40, 8), (off 0x41000 48, 8), (0x42000, 8), (off 0x43000 (8 * 0), 8),
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
   (rspO, 8), (0x60000, 240), (off 0x60000 240, 8), (off 0x60000 248, 8), (off 0x60000 256, 8),
-  (0x62000, 8), (0x63000, 56)]
+  (0x62000, 8), (0x63000, 56),
+  (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8)]
 
 theorem lay_eq : ents.map (fun e ↦ (e.1, e.2.1)) = lay := rfl
 
@@ -269,7 +276,7 @@ theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   simp only [ents, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_nttTables, length_nttEvals_one,
     length_spongeBytes, List.length_append, List.length_replicate, List.length_cons, List.length_nil]
-  decide
+  simp only [and_true]
 
 /-- The memory. -/
 def dm : DataMem := storeAll {} ents
@@ -384,9 +391,36 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
 def sTw : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspTw, rdi := UInt64.ofBitVec nttP, rsi := 0, rdx := 0 }, dmem := dm }
 
+/-- Table `t` is region `i`, off `twiddle`'s stack. -/
+theorem tableAt_of (i : Nat) (hi : i < ents.length) (t : Label × List UInt8)
+    (ha : (label t.1).toBitVec = ents[i].1) (hb : t.2 = ents[i].2.2)
+    (hn : NoWrap ents[i].1 ents[i].2.2.length)
+    (hs : Apart ents[i].1 ents[i].2.2.length (stackOf sTw twiddleStack) (twiddleStack + 8))
+    (hal : ents[i].1.toNat % tableAlign t.1 = 0) : TableAt sTw twiddleStack t := by
+  rw [TableAt, BufAt, ha, hb]
+  exact ⟨hold i hi, ⟨mapped_of (hold i hi) _ (le_refl _), hn, hs⟩, hal⟩
+
+/-- `twiddle`'s tables are regions `63` to `68`. -/
+theorem twiddleTables_at : TablesAt sTw twiddleStack twiddleTables := by
+  intro t ht
+  simp only [twiddleTables, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl
+  · exact tableAt_of 63 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+  · exact tableAt_of 64 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+  · exact tableAt_of 65 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+  · exact tableAt_of 66 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+  · exact tableAt_of 67 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+  · exact tableAt_of 68 (by decide) _ (by decide) (by decide) (noWrap_of (by decide)) (by simp only [Apart]; decide)
+      (by decide)
+
 /-- **`twiddle(0, 0)` of `standard(1)`'s preconditions hold.** -/
 theorem twiddle_pre : TwiddlePre 1 0 0 sTw := by
-  refine ⟨⟨by decide, by decide, mapped_of (hold 21 (by decide)) 32 (by decide)⟩,
+  refine ⟨⟨by decide, by decide, mapped_of (hold 21 (by decide)) 32 (by decide)⟩, twiddleTables_at,
     ⟨nttEv, nttTb, nttAt_dm, ?_⟩, by decide, rfl, by decide, rfl, by decide⟩
   rw [show reg sTw .rdi = nttP from rfl, nttRegions_eq]
   exact fun r hr ↦ (show ∀ r ∈ [(nttP, 48), (nttEv, 8), (nttTb, 6144)], OffStackD sTw twiddleStack r.1 r.2 by
