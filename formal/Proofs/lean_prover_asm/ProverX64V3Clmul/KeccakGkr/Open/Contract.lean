@@ -26,7 +26,11 @@ states its run on the sponge (`transcriptRun`): the value is the `Opening` at RD
 `ProverState`'s (`PsPost`). The function frees `eq`'s and the three `AtInstance` buffers, and
 dispatches on the pool (`step_sums`' `map_collect` and `chunks_mut`, `rows_and_sums`'
 `map_reduce_chunks_mut`, `slot_slices`' `fold_reduce`, `eq_table`'s fill), so its return is
-`FreesPost`'s, the pool's footprint among it. Its panics (`handle_error`, `unwrap_failed`,
+`FreesPost`'s, the pool's footprint among it. Before each dispatch it checks and sets the thread's
+`IN_TASK` byte, which it reaches by a local-dynamic access (`IN_TASK@TLSLD`, `__tls_get_addr`,
+`IN_TASK@DTPOFF`), and clears it after: the contract takes the `tls_index` at `tlsIndex` and the
+byte at `tb + dtpoff`, clear before and after, as `Whir.X64`'s `CalleesPre` and `OpenPost` do. Its
+panics (`handle_error`, `unwrap_failed`,
 `slice_index_fail`, `panic_bounds_check`, `panic_fmt`, `resume_unwind`) are stop entries
 (`SpecOrStop`).
 
@@ -151,10 +155,12 @@ words; the claim at the first stack word, `1600` weights and a point of `pack_va
 coordinates; `eq` (`n` entries) and the `AtInstance` (`2 n` sums, two tables of `64·2^slot_log`
 weights) at the next two, each `Vec` owning its live block; the constants in place (`RodataPre`); no
 thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
-runtime's or the pool's (`RodataSafe`); the direction flag clear and RSP `8` modulo `16`. The regions
-are apart, off the stack, none of the runtime's. -/
-def OpenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
+runtime's or the pool's (`RodataSafe`); the `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and
+the thread's `IN_TASK` at `tb + dtpoff` clear; the direction flag clear and RSP `8` modulo `16`. The
+regions are apart, off the stack, none of the runtime's. -/
+def OpenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+    (pool wp tb cell tlsIndex dtpoff : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) :
+    Prop :=
   let n := a.sh.n; let slots := 2 ^ a.sh.slotLog
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     Mapped m.dmem (reg m .rdi) openingBytes ∧ PsPre σ (reg m .rsi) a.ps m.dmem ∧
@@ -173,20 +179,25 @@ def OpenPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp 
     (∀ b ∈ a.taken, b ∈ σ.live) ∧
     RodataPre S openRodata (a.regions m) m ∧ PanicFree S (a.regions m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions openRodata ++ busShared) ∧
-    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m)
+    Regions σ m S (a.regions m) ∧ ScratchPre T sc (a.regions m) ∧
+    Mapped m.dmem tlsIndex 16 ∧ WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧ WordAt m.dmem (tb + dtpoff) 1 0 ∧
+    RegionsApart [(tb + dtpoff, 1), (tlsIndex, 16)]
+      (TranscriptTier.stackRegion m S :: tableRegions openRodata ++ a.regions m) ∧
+    ¬ σ.own (tb + dtpoff)
 
 /-- **`open`'s return**: the transcript ran the model's `open` (`transcriptRun`) to the opening `op`,
 which the result holds, its two buffers heap blocks it handed out (`Owned`, from the blocks it freed
 among others); the transcript after it (`PsPost`); `eq`'s and the `AtInstance`'s blocks taken back,
 every other live block but the proof's and the scratches' lines kept; memory changed only in the
-result, the `ProverState` and its blocks and where code that dispatches may write; the direction
-flag clear. -/
-def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+result, the `ProverState` and its blocks, `IN_TASK` and where code that dispatches may write;
+`IN_TASK` clear; the direction flag clear. -/
+def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb dtpoff : BitVec 64)
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' (op : Opening) sp' bytes pp pcap sp scap,
     transcriptRun (ProverAsm.Model.KeccakGkr.open a.sh a.committed.toArray a.claim a.eq.toArray
       a.atInstance) a.ps.sponge = some (op, sp', bytes) ∧ m'.df = false ∧
-    FreesPost rt S σ σ' pool wp T sc (InRegions (a.written m)) (a.taken ++ a.ps.proofBlock) m m' ∧
+    FreesPost rt S σ σ' pool wp T sc (fun p ↦ InRegions (a.written m) p ∨ InRange (tb + dtpoff) 1 p)
+      (a.taken ++ a.ps.proofBlock) m m' ∧ WordAt m'.dmem (tb + dtpoff) 1 0 ∧
     PsPost S σ σ' (a.freed T sc) (reg m .rsi) a.ps sp' bytes m m' ∧
     VecEAt m'.dmem (reg m .rdi) pp op.point ∧ UsizeAt m'.dmem (reg m .rdi) pcap ∧
     Owned S σ σ' (a.freed T sc) m m' pp (24 * pcap) ∧
@@ -194,10 +205,12 @@ def OpenPost [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp
     Owned S σ σ' (a.freed T sc) m m' sp (24 * scap)
 
 /-- **`open`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage at
-`tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
-def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+`tb`, `SCRATCH` at its `@DTPOFF` `off`, and the local-dynamic access to `IN_TASK` through `tlsIndex`
+and `dtpoff`. -/
+def OpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
+    (tlsIndex dtpoff : BitVec 64) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (label openLabel)
-    (OpenPre rt S σ T pool wp cell sc a) (OpenPost rt S σ T pool wp sc a)
+    (OpenPre rt S σ T pool wp tb cell tlsIndex dtpoff sc a) (OpenPost rt S σ T pool wp tb dtpoff sc a)
 
 end
 
