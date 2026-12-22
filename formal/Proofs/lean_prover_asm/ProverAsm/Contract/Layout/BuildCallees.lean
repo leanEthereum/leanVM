@@ -37,7 +37,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
 open ProverAsm.Model.Witness.Columns (fillChunk pageLog cellValues)
 open ProverAsm.Model.Witness.Tables (TableKind FillCtx)
-open ProverAsm.Statement (TablesAt tableRegions vtableRegions RodataSafe)
+open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables RodataSafe)
 
 /-! ## Chunked word fills -/
 
@@ -320,8 +320,8 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 table's receiver; one window per committed column, each empty or of the height; the context and the windows'
 slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
 pool's, a scratch's, the GOT's, `IN_TASK`'s or `TABLES`'; the windows and `filled` pairwise apart, off the stack, none
-of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables (`vtableRegions`, which
-`drain` reads after the claims' allocations); the fills' read-only data, `Cell::UNWRITTEN`, the round
+of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
+(`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
 constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too; no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
@@ -331,7 +331,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   let ctx := reg m .rsi
   let gt := addrOf gPowTablesLabel
   let ws := a.regions ++ [(off ctx 96, 8)]
-  let vt := vtableRegions tableFillVtables
+  let vt := vtableRegions (dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
   let ro := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gt, 56)]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -478,8 +478,10 @@ def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
       (addrOf gPowInitVtableLabel, 40)]
 
-/-- The bytes a fill's claims read: the environment's, the context's (the bytes `reads` the arguments are read from),
-the read-only data, `TABLES`' 56 bytes. -/
+/-- The bytes a fill's claims read: the environment's (`fillEnvRegions`, every byte `FillEnvAt` states), the
+context's (the bytes `reads`, which determine `FillCtxAt`), the read-only data (`fillRodata`: the tables, the round
+constants, the initializer's vtable), `TABLES`' 56 bytes. `TABLES`' buffers, once built, are no fixed bytes: they
+are the job's heap (`gPowBlocks`, `FillJobSpec`'s `H`), which `HeapReads` lets the claims read. -/
 def FillReads [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (p : BitVec 64) : Prop :=
   InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p ∨ InRange (addrOf gPowTablesLabel) 56 p
 
@@ -496,7 +498,13 @@ def fillEff (kind : TableKind) (a : FillArgs) : Claim → DataMem → DataMem :=
 
 /-- **A fill's job's `Same`**: memories alike outside `Arena` (the memory the allocator may hand out during the
 dispatch), `Free` (the workers' scratches) and `TABLES`' 56 bytes, with `TABLES` in place in both or in neither
-(`GPowTablesMem`, built or not, its buffers anywhere): a claim's building `TABLES` in blocks of its own. -/
+(`GPowTablesMem`, built or not, its buffers anywhere): a claim's building `TABLES` in blocks of its own. `Same d d'`
+relates the claims' sequential run `d` (some order of the claims, `runClaims`) to the concurrent run `d'` at the
+same point of the linearization; "in place" is `GPowTablesMem` of each side's own memory. `TABLES` is built in
+both or in neither: the build's linearization point is the initializer's release store of the `Once` word `0`
+(`GPowTablesAt`), the claim that runs it builds it in both runs, and a claim that reads `TABLES` reads it only
+after an acquire load of `0`, so in both runs after the build. Its buffers' addresses may differ between the two
+(the allocator's choice, in `Arena`), and so may `TABLES`' 56 bytes, which hold them. -/
 def FillSame [Kraken.Labels] (Arena Free : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
   (∀ q, ¬ Arena q → ¬ Free q → ¬ InRange (addrOf gPowTablesLabel) 56 q → d.get? q = d'.get? q) ∧
     (GPowTablesMem (fun _ ↦ True) d ↔ GPowTablesMem (fun _ ↦ True) d')
