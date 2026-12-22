@@ -608,11 +608,12 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
       h⟩
 
 /-- **A byte of the stack, the tables, the state or its blocks that is not the runtime's, after
-calls that dispatch**: none of the runtime's, none of the bytes `PoolReady` reads. -/
+calls that dispatch** and may hand back the blocks `f` (none of its): none of the runtime's, none
+of the bytes `PoolReady` reads. -/
 theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
-    {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
-    (hmap : (c.m0.dmem.get? q).isSome) :
+    {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hmap : (c.m0.dmem.get? q).isSome) (hf : ¬InRegions f q) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
   have off : ∀ {q : BitVec 64}, InRegions (c.stk :: c.rest) q →
       ¬GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := fun hq h => by
@@ -624,8 +625,9 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
     · rw [Option.isNone_iff_eq_none] at h
       rw [h] at hmap
       exact absurd hmap (by decide)
-    · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (by simpa using hr :
-        r ∈ c.sc.blocks c.T)
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact hf ⟨r, hr, h⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
         h⟩ hq
   · rcases hr with (h | h | h | h | h) | ⟨i, hi, h⟩
@@ -637,23 +639,27 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
     · exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
         hq
 
-/-- **A byte of the stack, after a call that only reads the pool**: none of the runtime's, none of
-the bytes `PoolReady` reads. -/
-theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
+/-- **A byte of the stack, after calls that dispatch** and may hand back some of the proof's old
+block: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
-    (hmap : (c.m0.dmem.get? q).isSome) :
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hmap : (c.m0.dmem.get? q).isSome) (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q :=
   rest_rt he ⟨_, List.mem_cons_self .., hq⟩ (he.scrRet q hq) hrt hmap
+    fun ⟨r, hr, h⟩ => (he.old_off ⟨r, hf r hr, h⟩).1 hq
 
-/-- **A byte of the state, after calls that dispatch**: none of the runtime's, none of the bytes
-`PoolReady` reads. -/
-theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+/-- **A byte of the state, after calls that dispatch** and may hand back some of the proof's old
+block: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {f : List Region}
+    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own (c.ps + BitVec.ofNat 64 i) ∧
       ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem (c.ps + BitVec.ofNat 64 i) :=
   rest_rt he ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
     inRange_add _ hi⟩ (he.psNO i hi) hrt (he.psMap i hi)
+    fun ⟨r, hr, h⟩ => (he.old_off ⟨r, hf r hr, h⟩).2.1 (inRange_add _ hi)
 
 end
 

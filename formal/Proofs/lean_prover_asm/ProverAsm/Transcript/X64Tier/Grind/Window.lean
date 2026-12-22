@@ -36,10 +36,11 @@ section
 variable [Kraken.Labels] {c : Call} (he : Entry c)
 include he
 
-/-- **The thread's `IN_TASK` byte, after calls that dispatch**: none of the runtime's, none of the
-bytes `PoolReady` reads. -/
-theorem it_rt {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d) :
+/-- **The thread's `IN_TASK` byte, after calls that dispatch** and may hand back some of the proof's
+old block: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
@@ -53,7 +54,11 @@ theorem it_rt {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : MachineDa
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at this
       exact absurd this (by decide)
-    · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (by simpa using hr : r ∈ c.sc.blocks c.T)
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (he.old_off ⟨r, hf r hr, h⟩).2.2.1 (by
+          show (c.it - c.it).toNat < 1
+          rw [BitVec.sub_self]; decide)
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       exact (he.shared _ hg).1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
   · rcases hr with (h | h) | h

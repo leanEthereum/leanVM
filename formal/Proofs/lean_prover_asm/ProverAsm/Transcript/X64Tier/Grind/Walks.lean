@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 
 The walks from `grown` on (`Cuts`). Each moves to the module whose proof evaluates its states when
 that step is proved; `Entry` holds the entry's, `Head` the head's, `Window` the window head's,
-`Scan` the scan's, `Hit` the hit's, `Nonce` the nonce's store's, `Ground` the ground's.
+`Scan` the scan's, `Hit` the hit's, `Nonce` the nonce's store's, `Ground` the ground's, `Exit` the push's.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -23,6 +23,5 @@ open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 set_option Elab.async false
 
 sym_walk wGrown := run code (jumpTable code) cuts grown.i grown.S
-sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 
 end ProverAsm.Transcript.X64Tier.Grind

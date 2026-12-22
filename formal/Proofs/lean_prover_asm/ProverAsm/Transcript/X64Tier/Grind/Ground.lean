@@ -118,7 +118,8 @@ theorem sF_eq (c : Call) (x : UInt64) :
 `x`; the runtime at `σ'` and the pool after calls that dispatch, the proof's old block among the
 blocks they may hand back (`DispatchRt`); the state `sF`; the proof's `Vec` at `pv` holding the
 proof with 24 bytes free, its block live, the old one or one handed out (`MovedD`), apart from the
-stack, the state and the openings' blocks; the state none of the runtime's. -/
+stack, the state and the openings' blocks; the state none of the runtime's; the openings' header as at the entry; the proof's block none of
+the bytes `PoolReady` reads and not `IN_TASK`. -/
 structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
     (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   df : d.df = false
@@ -132,6 +133,11 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
   disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
   stkApart : ∀ b ∈ pv.block 1, Apart c.stk.1 c.stk.2 b.1 b.2
   psNO : NotOwned σ' [(c.ps, psSize)]
+  hdrO : ∀ i, openingsOff ≤ i → i < psSize →
+    d.dmem.get? (c.ps + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.ps + BitVec.ofNat 64 i)
+  blkReads : ∀ b ∈ pv.block 1, ∀ q, InRange b.1 b.2 q →
+    ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q
+  blkIt : ∀ b ∈ pv.block 1, ¬InRange b.1 b.2 c.it
 
 /-- At `push`: `Mid`, RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's
 (ghost 41), the nonce (ghost 38). -/
@@ -305,7 +311,17 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
         rw [List.mem_singleton] at hr
         subst hr
         obtain ⟨j, hj, rfl⟩ := InRange.exists hin
-        exact (ps_rt he hj hrt'').1⟩, h41⟩, h40, hx⟩)
+        exact (ps_rt he hj hrt'').1,
+      fun i h1 h2 => htail' i (by unfold openingsOff at h1; omega) h2,
+      fun b hb q hq => by
+        have hbB : b ∈ c.h.blocks := by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)
+        have hbl := he.ps.2.1.2.1 b hb
+        obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+        exact (rest_rt he ⟨b, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hbB)),
+          hq⟩ (he.liveApart.1 b hbl.1 j hj) hrt'' (hbl.2.1 j hj) fun ⟨_, h, _⟩ => by cases h).2,
+      fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
+        show (c.it - c.it).toNat < 1
+        rw [BitVec.sub_self]; decide)⟩, h41⟩, h40, hx⟩)
   case fr =>
     intro r hr b n hb
     have hr2 : r = 2 := by
