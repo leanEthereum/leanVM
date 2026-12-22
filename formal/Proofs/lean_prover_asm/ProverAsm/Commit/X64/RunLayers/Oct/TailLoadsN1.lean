@@ -1,0 +1,34 @@
+module
+
+public import ProverAsm.Commit.X64.RunLayers.Oct.TailLoadKit
+public meta import ProverAsm.Commit.X64.RunLayers.Oct.TailLoadKit
+public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure2
+
+/-!
+# The radix-8 closure: the loads' walk without a source from `cL false 1`
+
+Each leaf checked refuted or handled (`ldLive`); `TailLoadsN` puts the walks together. One walk a
+module, so that each module's kernel check stays well below the memory cap.
+-/
+
+namespace ProverAsm.Commit.X64.RunLayers.Oct
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers
+open ProverX64V3Clmul.Ntt.RunLayersClosure2
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk wL1n := run code jtT (cutsFor (cL false 1).ret) (cL false 1).i (cL false 1).S
+
+theorem kL1n : ((run code jtT (cutsFor (cL false 1).ret) (cL false 1).i
+    (cL false 1).S).getD []).all (fun lf => retB (cL false 1) lf.stop && (Dead false [5, 6, 7] lf.conds ||
+      ldLive false (cL false 1) (c2937 false) 3 (σL false 1) (σL false 1) (a84 (rowV false 1)) (.var 114) [] (List.range 8) lf)) = true := by
+  rw [wL1n]
+  heavy_decide
+
+end
+
+end ProverAsm.Commit.X64.RunLayers.Oct

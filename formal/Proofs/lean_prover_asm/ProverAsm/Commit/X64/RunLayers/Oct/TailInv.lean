@@ -136,11 +136,14 @@ theorem TailG.of_edge {s : Bool} {E : Env} {g : Nat → BitVec 64} {d d' : Machi
   refine ⟨hP.of_low (fun j hj => hkeep j (by omega)) hb, hi, hc, hnc, hL.of_low hkeep,
     reads_gOf (fun _ _ h => tA_dom h) hrd (hE ▸ hv) (nzOf_ok (hE ▸ hnz)) hc32⟩
 
-/-- **The tail's facts under an edge that sets only the lanes' ghosts** (from `200`). -/
+/-- **The tail's facts under an edge that sets only the chunks' ghosts and the lanes'** (from
+`94` to `109`, and from `200`). -/
 theorem TailG.keep {s : Bool} {E : Env} {g : Nat → BitVec 64} {d d' : MachineData}
     (hE : E.vars = g) {i c : Nat} (ht : TailG S a m0 s g d i c) {σ : List (Nat × Sym)}
-    (hk : ∀ q ∈ σ, 200 ≤ q.1) (hb : OctBase S a m0 d') : TailG S a m0 s (gOf σ E) d' i c := by
-  have hkeep : ∀ j < 200, gOf σ E j = g j := fun j hj => (gOf_below hj hk).trans (congrFun hE j)
+    (hk : ∀ q ∈ σ, 94 ≤ q.1 ∧ (q.1 < 110 ∨ 200 ≤ q.1)) (hb : OctBase S a m0 d') :
+    TailG S a m0 s (gOf σ E) d' i c := by
+  have hkeep : ∀ j, (j < 94 ∨ (110 ≤ j ∧ j < 200)) → gOf σ E j = g j := fun j hj =>
+    (gOf_not_mem fun q hq he => by have := hk q hq; omega).trans (congrFun hE j)
   obtain ⟨hP, hi, hc, hnc, hL, hv⟩ := ht
   refine ⟨hP.of_low (fun j hj => hkeep j (by omega)) hb, hi, hc, hnc,
     hL.of_low fun j hj => hkeep j (by omega), fun j x hx => ?_⟩
@@ -148,6 +151,13 @@ theorem TailG.keep {s : Bool} {E : Env} {g : Nat → BitVec 64} {d d' : MachineD
   simp only [tD, List.mem_cons, List.not_mem_nil, or_false] at hj
   rw [hkeep j (by omega)]
   exact hv j x hx
+
+omit [Host] in
+/-- Keys from `200` on are the chunks' or the lanes'. -/
+theorem keys200 {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, 200 ≤ q.1) :
+    ∀ q ∈ σ, 94 ≤ q.1 ∧ (q.1 < 110 ∨ 200 ≤ q.1) := fun q hq => by
+  have := hk q hq
+  omega
 
 /-- **The source's row `0` known nonzero.** -/
 theorem LaneG.nz (h : OctPre S a m0) {s : Bool} {g : Nat → BitVec 64} {i c : Nat}
@@ -221,8 +231,8 @@ theorem fresh_half (h : OctPre S a m0) (hS : 1600 ≤ S) {B : Cut2} {s : Bool} {
       exact .inr ⟨j - 8, by omega, by omega⟩
 
 /-- **The rows' first halves' aliases** at a cut with their regions. -/
-theorem al_half {B : Cut2} {s : Bool} {g : Nat → BitVec 64} {d : MachineData}
-    (hBrs : B.rs = rs14 ++ tlX s) {i c : Nat} (hL : LaneG a g s i c) (hch : ChunkG a g i c)
+theorem al_half {B : Cut2} {s s' : Bool} {g : Nat → BitVec 64} {d : MachineData}
+    (hBrs : B.rs = rs14 ++ tlX s) {i c : Nat} (hL : LaneG a g s' i c) (hch : ChunkG a g i c)
     (hsrc : s = true → SrcG a g i c) :
     ∀ q ∈ tlAl s, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   obtain ⟨-, hrow, h76, hs⟩ := hL
@@ -265,7 +275,8 @@ theorem al_half {B : Cut2} {s : Bool} {g : Nat → BitVec 64} {d : MachineData}
       exact hrow' _ _ (hsrj j hj).1
 
 /-- **A leaf into a cut with the rows' first halves at lane `c`** (`R14`'s regions, then
-`tlX s`'s) from one with `R14`'s first. -/
+`tlX s`'s: with `s` the source's too) from one with `R14`'s first; the group's rows with a source or
+without (`s'`). -/
 theorem to_half (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : OctBase S a m0 st.data)
@@ -278,8 +289,8 @@ theorem to_half (h : OctPre S a m0) (hS : 1600 ≤ S) {A B : Cut2}
         InRange a.blk (8 * a.be) x)
     {s : Bool} (hBrs : B.rs = rs14 ++ tlX s) (hBbd : B.bounds = bnds)
     (hBal : B.aliases = cellAl ++ tlAl s) (hBborn : B.born = (List.range 8).map (14 + ·))
-    (hBro : B.ro = tlRo s) (hlow : ∀ j < 30, gOf σ (A.envAt k g st.data) j = g j) {i c : Nat}
-    (hi : i < a.e) (hc : c + 4 ≤ a.n) (hL : LaneG a (gOf σ (A.envAt k g st.data)) s i c)
+    (hBro : B.ro = tlRo s) (hlow : ∀ j < 30, gOf σ (A.envAt k g st.data) j = g j) {s' : Bool}
+    {i c : Nat} (hi : i < a.e) (hc : c + 4 ≤ a.n) (hL : LaneG a (gOf σ (A.envAt k g st.data)) s' i c)
     (hch : ChunkG a (gOf σ (A.envAt k g st.data)) i c)
     (hsg : s = true → SrcG a (gOf σ (A.envAt k g st.data)) i c)
     (hQ : OctBase S a m0 st'.data → Q (gOf σ (A.envAt k g st.data)) st'.data) :

@@ -54,15 +54,15 @@ def hdLive (s : Bool) (lf : Leaf) : Bool :=
       edgeOkF 18 (σW s) (c367 s) (cW s) 14 lf.S frL &&
       ((c367 s).dirty ++ frL).all (covered (σW s) [] (c367 s) (cW s)))
 
-sym_walk w367s := run code (jumpTable code) (cutsFor (c367 true).ret) (c367 true).i (c367 true).S
-sym_walk w367n := run code (jumpTable code) (cutsFor (c367 false).ret) (c367 false).i (c367 false).S
+sym_walk w367s := run code jtT (cutsFor (c367 true).ret) (c367 true).i (c367 true).S
+sym_walk w367n := run code jtT (cutsFor (c367 false).ret) (c367 false).i (c367 false).S
 
-theorem k367s : ((run code (jumpTable code) (cutsFor (c367 true).ret) (c367 true).i
+theorem k367s : ((run code jtT (cutsFor (c367 true).ret) (c367 true).i
     (c367 true).S).getD []).all (fun lf => retB (c367 true) lf.stop &&
       (Dead0 true (List.range 8) lf.conds || hdLive true lf)) = true := by
   rw [w367s]
   heavy_decide
-theorem k367n : ((run code (jumpTable code) (cutsFor (c367 false).ret) (c367 false).i
+theorem k367n : ((run code jtT (cutsFor (c367 false).ret) (c367 false).i
     (c367 false).S).getD []).all (fun lf => retB (c367 false) lf.stop &&
       (Dead0 false (List.range 8) lf.conds || hdLive false lf)) = true := by
   rw [w367n]
@@ -105,7 +105,7 @@ set_option maxHeartbeats 1000000 in
 theorem hd_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 1464 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c367 s) (P367 S a m0 s) g st) {lv : List Leaf}
-    (hw : run code (jumpTable code) (cutsFor (c367 s).ret) (c367 s).i (c367 s).S = some lv)
+    (hw : run code jtT (cutsFor (c367 s).ret) (c367 s).i (c367 s).S = some lv)
     (hchk : lv.all (fun lf => retB (c367 s) lf.stop &&
       (Dead0 s (List.range 8) lf.conds || hdLive s lf)) = true) :
     Eventually (step1 Host.exe) (After367 k S a m0 s (μLane 15 a g)) st := by
