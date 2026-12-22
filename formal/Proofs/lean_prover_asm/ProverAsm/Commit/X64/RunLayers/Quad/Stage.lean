@@ -17,6 +17,8 @@ or the tail (`c229`).
 namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt LeanVM.Parameters
+open ProverAsm.Commit.X64.RunLayers.Lone (writes_of_edgeOkF)
 open ProverX64V3Clmul.Ntt ProverX64V3Clmul.Ntt.RunLayersClosure3
 
 set_option Elab.async false
@@ -70,6 +72,80 @@ theorem e432_229mn : edgeOkF 18 σ306 (c432 false) (c229 false) 13 w432n.S1 chun
   heavy_decide
 theorem c432_229n : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 false) (c229 false)) = true := by
   decide
+
+
+/-! ## The second stage -/
+
+/-- The second stage's lanes: row `0`'s, the top of the pair `(0, 1)`. -/
+theorem sv_σS2 {w t : Nat} (hw : w < 2) (ht : t < 4) :
+    sv σS2 (80 + 4 * w + t) = mulQ 30 (gl w) (gl (2 + w)) t := by
+  interval_cases w <;> interval_cases t <;> rfl
+
+theorem σS2_lo : ∀ q ∈ σS2, 80 ≤ q.1 := by decide
+theorem σS2_hi : ∀ q ∈ σS2, q.1 < 88 := by decide
+
+/-- **The lanes after the second stage**, from the first's. -/
+theorem S2L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
+    (hT : K.ofLane (UInt64.ofBitVec (E.vars 30)) = a.tws.getD 1 0) (hS1 : S1L a d0 E.vars i c) :
+    S2L a d0 (gOf σS2 E) i c := by
+  intro r hr w hw t ht
+  rcases Nat.eq_zero_or_pos r with rfl | hr0
+  · have e0 := hS1 0 (by decide) w hw t ht
+    have e1 := hS1 1 (by decide) w hw t ht
+    rw [show 80 + 4 * (2 * 0 + w) + t = 80 + 4 * w + t by ring] at e0 ⊢
+    rw [show 80 + 4 * (2 * 1 + w) + t = 80 + 4 * (2 + w) + t by ring] at e1
+    simp only [↓reduceIte]
+    show kOf (sv σS2 (80 + 4 * w + t)) E = _
+    rw [sv_σS2 hw ht, (bfly_mul ht hT).1]
+    exact congrArg (·.1) (congrArg₂ (bfly (a.tws.getD 1 0)) e0 e1)
+  · simp only [show r ≠ 0 by omega, ↓reduceIte]
+    have hj : 88 ≤ 80 + 4 * (2 * r + w) + t := by omega
+    show K.ofLane (UInt64.ofBitVec (gOf σS2 E _)) = _
+    rw [gOf_above hj σS2_hi]
+    exact hS1 r hr w hw t ht
+
+section
+variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+
+set_option maxHeartbeats 1000000 in
+/-- **The second stage**: on to the third. -/
+theorem c405_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) (c405 s) (P405 S a m0 s) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s)
+      (P432 S a m0 s) g' st' ∧ μLane 4 a g' < μLane 3 a g) st := by
+  obtain ⟨hq, i, hi, c, hc, hL, hch, hrows, hS1⟩ := hA.p
+  have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
+  have h58 := hL.2.2.2.2.2.1
+  let E := (c405 s).envAt k g st.data
+  have hlo : ∀ j < 80, gOf σS2 E j = g j := fun j hj => gOf_below hj σS2_lo
+  have hT : K.ofLane (UInt64.ofBitVec (E.vars 30)) = a.tws.getD 1 0 := by
+    rw [show E.vars 30 = g 30 from rfl, hq.2.1.2.1]
+    rfl
+  have hL' := hL.of_eq fun j hj => hlo j (by omega)
+  have hch' : ChunkG a (gOf σS2 E) i c := fun r hr => (hlo _ (by omega)).trans (hch r hr)
+  have leaf : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
+      st'.pc = Host.addrOf (k + (c432 s).i) → edgeOkF 18 σS2 (c405 s) (c432 s) 13 Sy [] = true →
+      ((c405 s).dirty ++ []).all (covered σS2 [] (c405 s) (c432 s)) = true →
+      ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (c432 s) (P432 S a m0 s) g' st' ∧
+        μLane 4 a g' < μLane 3 a g := fun hm hpc hok hcov =>
+    Lone.At2.split (to_rsD h hS hA hq.1.1 hq.1.2 hm hpc hok (fun x hx => (not_inLim_nil hx).elim)
+      (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov hx)) rfl rfl rfl rfl rfl
+      (fun j hj => hlo j (by omega)) hi hc hL' hch' fun hb' _ =>
+        ⟨⟨hq.of_low hb' (fun j hj => hlo j (by omega)) (hlo 55 (by omega)) (hlo 56 (by omega)), i, hi,
+          c, hc, hL', hch', QRows.of_scr h hA.wf hm (writes_of_edgeOkF hok)
+            (fun x hx => (not_inLim_nil hx).elim) hrows, S2L_of hT hS1⟩,
+          μLane_lt (hlo 41 (by omega)) h58 ((hlo 58 (by omega)).trans h58) hnw (by omega) (by omega)
+            (by decide) (by omega)⟩)
+  cases s with
+  | false =>
+    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405n ⟨trivial, trivial⟩
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432n c405_432n), trivial⟩
+  | true =>
+    exact At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w405s ⟨trivial, trivial⟩
+      ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432s c405_432s), trivial⟩
+
+end
 
 end
 
