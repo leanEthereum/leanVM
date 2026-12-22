@@ -26,8 +26,9 @@ path's row, then the path by its tie to the path walked before it (`pcs_path`, `
 
 `Walked` is one such path as the guest holds it, `Walked.Ok` what the guest checks of it, and
 `fullOpenings` rebuilds every query's opening: a path's levels that it does not hash are its
-owner's, the node beside it the owner's node there, and the levels inside the cap are the cap's. No
-hash is computed.
+owner's, the node beside it the owner's node there, and the levels inside the cap are the cap's. A
+path at the position of the path before takes that path's opening, its row included: the guest
+compares the two leaves' nodes, not the rows. No hash is computed.
 
 * **`pairAgrees_fullOpenings`**, **`phaseAgrees_fullOpenings`**: the rebuilt openings agree
   (`PhaseAgrees`), so they are the paths of one pruned opening;
@@ -63,7 +64,8 @@ inductive Tie where
   | level (d : ℕ)
   deriving DecidableEq, Inhabited
 
-/-- A tie's number in the guest (`PCS_TIE_FIRST`, `PCS_TIE_CAP`, `PCS_TIE_SAME`, `PCS_TIE_LEVEL`). -/
+/-- A tie's number in the guest: `PCS_TIE_FIRST`, `PCS_TIE_CAP`, `PCS_TIE_SAME`, and
+`PCS_TIE_LEVEL + d`. -/
 def Tie.code : Tie → ℕ
   | .first => 0
   | .cap => 1
