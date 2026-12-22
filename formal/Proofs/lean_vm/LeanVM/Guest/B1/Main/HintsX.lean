@@ -16,7 +16,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.Data.ValNames.main_loop0
 import LeanVM.Guest.Data.ValNames.main_loop1
-import LeanVM.Guest.Data.ValNames.main_loop4
+import LeanVM.Guest.Data.ValNames.main_loop6
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.HintsLocal
@@ -34,7 +34,7 @@ import Mathlib.Tactic.Linarith
 `hintsQ_loop`: the trees of a loop helper whose iterations keep an invariant of their arguments and
 write their heap hints into a region `Q` (or words they load), their other callees in a closed set
 passing the check, are `HintsQ Q`. The claim tables' duplicate slots (`main_loop0`, `main_loop1`,
-`dupStep`) and the children's carried claims (`main_loop4`, `l5Step`) write at the iteration's
+`dupStep`) and the children's carried claims (`main_loop6`, `l5Step`) write at the iteration's
 exponent times the slot's width into a `HeapBuf` of `main` as wide as all iterations' slots.
 `main_hintsIn`: `main`'s tree on a memory image, with its loads in its data or its header, has its
 heap hints there too.
@@ -202,24 +202,24 @@ theorem dupStep {rd : Reader} {f : FnId} {σ : Val} {es : List Ev} {vs : List V}
 
 /-! ## The children's carried claims -/
 
-/-- **The children's statements' loop** (`main_loop4`), but its return: child `x`'s carried claim, `24` words at
+/-- **The children's statements' loop** (`main_loop6`), but its return: child `x`'s carried claim, `24` words at
 `g^(24·x)` past the table at parameter `9`, and its DA digest, which it loads. -/
 def l5HPre : List Stmt := l5Pre ++ [l5Tail]
 
-theorem loop4_found : coreProgram.find? (fn_idx% «main_loop4») = some fn% «main_loop4» ∧
-    (fn% «main_loop4»).params = (List.range 14).map V.n ∧
-    (fn% «main_loop4»).body = l5HPre ⧺ [.ret []] :=
-  ⟨coreProgram_find?_at (j := idx% «main_loop4») rfl, rfl, rfl⟩
+theorem loop4_found : coreProgram.find? (fn_idx% «main_loop6») = some fn% «main_loop6» ∧
+    (fn% «main_loop6»).params = (List.range 14).map V.n ∧
+    (fn% «main_loop6»).body = l5HPre ⧺ [.ret []] :=
+  ⟨coreProgram_find?_at (j := idx% «main_loop6») rfl, rfl, rfl⟩
 
 /-- **An iteration of the children's loop**: its carried claim's words lie in the table's `24·c`
 words, its DA digest's it loads, and its tail call is the next child's, below `c`. -/
 theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (l5HPre ⧺ [.ret []]) = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    {x c β : ℕ} (h0 : σ (.n (val% «main_loop4» "xc")) = gen ^ x) (h1 : σ (.n (val% «main_loop4» "bound")) = gen ^ c) (h9 : σ (.n (val% «main_loop4» "child_carried")) = gen ^ β)
+    {x c β : ℕ} (h0 : σ (.n (val% «main_loop6» "xc")) = gen ^ x) (h1 : σ (.n (val% «main_loop6» "bound")) = gen ^ c) (h9 : σ (.n (val% «main_loop6» "child_carried")) = gen ^ β)
     (hxc : x < c) :
     (∀ A ∈ heapHintAddrs σ es, A ∈ loadAddrs σ es ∨
       ∃ i, A = addressOfIndex i ∧ β ≤ i ∧ i < β + 24 * c) ∧
-      ∀ c' ∈ calls es, c'.f = fn_idx% «main_loop4» → c'.taken = true →
+      ∀ c' ∈ calls es, c'.f = fn_idx% «main_loop6» → c'.taken = true →
         (c'.args.map σ).getD 0 0 = gen ^ (x + 1) ∧ (c'.args.map σ).getD 1 0 = gen ^ c ∧
           (c'.args.map σ).getD 9 0 = gen ^ β ∧ x + 1 < c := by
   have hst : l5HPre.all Stmt.straight = true := rfl
@@ -232,7 +232,7 @@ theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
   obtain ⟨-, -, -, -, -, -, -, -, -, e28, e29, e30, e31, e32, e33, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, e51, e52, e53, e54, e55, -, -⟩ := hh'
   rw [word_gen] at e51 e54
-  have v33 : σ (.n (val% «main_loop4» "carried")) = gen ^ (β + 24 * x) := by
+  have v33 : σ (.n (val% «main_loop6» "carried")) = gen ^ (β + 24 * x) := by
     rw [e33, e32, e31, e30, e29, e28, h9, h0, ← pow_add, ← pow_add, ← pow_add, ← pow_add,
       ← pow_add, ← pow_add]
     congr 1; ring
@@ -255,7 +255,7 @@ theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     · simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, List.mem_map, List.mem_range] at hA
       obtain ⟨k, hk, rfl⟩ := hA
       left
-      refine List.mem_filterMap.mpr ⟨.atom (.load (.n ((val% «main_loop4» "pi_0~2") + k)) (.n (val% «main_loop4» "child_da")) k), ?_, ?_⟩
+      refine List.mem_filterMap.mpr ⟨.atom (.load (.n ((val% «main_loop6» "pi_0~2") + k)) (.n (val% «main_loop6» "child_da")) k), ?_, ?_⟩
       · rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl <;>
           simp [l5HPre, l5Pre, l5Tail, slEvs]
       · simp [Ev.loadAddr?]
@@ -304,7 +304,7 @@ def L5Inv (Q : ℕ → Prop) (args : List E) : Prop :=
     ∀ i, β ≤ i → i < β + 24 * c → Q i
 
 theorem l5LoopStep {rd : Reader} {Q : ℕ → Prop} :
-    LoopStep rd Q (fn_idx% «main_loop4») fn% «main_loop4» (L5Inv Q) := by
+    LoopStep rd Q (fn_idx% «main_loop6») fn% «main_loop6» (L5Inv Q) := by
   intro σ es vs hw hh hI
   rw [loop4_found.2.2] at hw
   rw [loop4_found.2.1] at hI
@@ -367,7 +367,7 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
 theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f ∈ hintsX) :
     c = ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩ ∨
       c = ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩ ∨
-      c = ⟨fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
+      c = ⟨fn_idx% «main_loop6», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
         .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
   have e1 := (straight_parts σ _ s1).2.2.2

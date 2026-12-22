@@ -16,7 +16,7 @@ public import LeanVM.Guest.FormsK
 /-!
 # `decode_query_windows`'s template on fast forms
 
-`kernel_copy verbatim` copies `qwBody` (`QueryWindowsT`) as `Sig/XmssSegK.lean` does `main_loop2`'s
+`kernel_copy verbatim` copies `qwBody` (`QueryWindowsT`) as `Sig/XmssSegK.lean` does `main_loop3`'s
 templates, for `kernel_rfl … on_copies`.
 -/
 

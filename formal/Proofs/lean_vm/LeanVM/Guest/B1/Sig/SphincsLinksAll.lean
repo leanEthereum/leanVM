@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinksAll
 
-  `verify_lean_sphincs`'s statements in `main_loop3` are its reference commands: the pieces of its
+  `verify_lean_sphincs`'s statements in `main_loop4` are its reference commands: the pieces of its
   link, assembled.
 -/
 
@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `verify_lean_sphincs`, linked
 
-`sphincs_fwd`: whenever `sphSeg` holds of a valuation `σ` before the rest of `main_loop3`'s body,
+`sphincs_fwd`: whenever `sphSeg` holds of a valuation `σ` before the rest of `main_loop4`'s body,
 under a call relation `C`, the rest holds, and the names' words (`Map.rho σ` of `sphMap`, each name
 its owner's word) satisfy `sphincsRef` with each call of `sp_layer` read as `C`'s
 (`Cmd.SatListC`), the starting names (`spPreNames`) taking their values' words (`sphPre`).

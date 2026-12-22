@@ -21,7 +21,7 @@ import Mathlib.Algebra.Group.Nat.Defs
 `cnt_le_weight_valid`: `cnt t op ≤ t.weight (ω op) + jtSets op` (`mainComplete_budgetPE`'s
 `hcnt`, at `jt := jtSets`), whenever each instance's path count is within
 its function's weight `ω op f`; `cnt_le_weight_arm`: at `ω := ωArm C`, the most a path runs and
-`main_loop2`'s arms within `C`.
+`main_loop3`'s arms within `C`.
 -/
 
 namespace LeanVM.Guest.B2C
@@ -105,7 +105,7 @@ end
 
 /-! ## The separately counted arms -/
 
-/-- Only `main_loop2` (function `Data.armFn`, leanXMSS's check inline) counts arms separately. -/
+/-- Only `main_loop3` (function `Data.armFn`, leanXMSS's check inline) counts arms separately. -/
 theorem cplArms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.cplArms j [] = [] := by
   intro j hj
   by_cases hl : j < Data.cplArms.length
@@ -119,13 +119,13 @@ theorem cplArms_only : ∀ j, j ≠ Data.armFn → listElementOrDefault Data.cpl
     · exact h1
   · exact Check.nth_of_le (by omega)
 
-theorem coreOf_armFn_name : (coreOf Data.armFn).id = fn_idx% «main_loop2» := by decide +kernel
+theorem coreOf_armFn_name : (coreOf Data.armFn).id = fn_idx% «main_loop3» := by decide +kernel
 
-/-- **A valid instance's path count within its weight**, given `main_loop2`'s arms within
+/-- **A valid instance's path count within its weight**, given `main_loop3`'s arms within
 `C` on its valid instances. -/
 theorem pathCountN_le_arm (C : Opcode → ℕ)
     (hC : ∀ op σ bufs kids rd args rets,
-      (Memory.Tree.node fn_idx% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
+      (Memory.Tree.node fn_idx% «main_loop3» σ bufs kids).Valid coreProgram rd args rets →
         costW (listElementOrDefault Data.cplArms Data.armFn []) σ (coreOf Data.armFn).body op ≤ C op)
     (op : Opcode) (f : FnId) (σ : Val) (bufs : List ℕ) (kids : List Tree) (rd : Reader)
     (args rets : List E) (hv : (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets) :
@@ -137,7 +137,7 @@ theorem pathCountN_le_arm (C : Opcode → ℕ)
     by_cases h37 : j = Data.armFn
     · subst h37
       obtain ⟨i, hi1, hi, hn, -, hcore, -⟩ := fn_of_idx hj
-      have hf : f = fn_idx% «main_loop2» := by rw [← hn, ← hcore, coreOf_armFn_name]
+      have hf : f = fn_idx% «main_loop3» := by rw [← hn, ← hcore, coreOf_armFn_name]
       subst hf
       simp only [↓reduceIte]
       have := hC op σ bufs kids rd args rets hv
@@ -149,7 +149,7 @@ theorem pathCountN_le_arm (C : Opcode → ℕ)
 /-- **The counts within the weights `ωArm C`** on valid trees. -/
 theorem cnt_le_weight_arm (C : Opcode → ℕ)
     (hC : ∀ op σ bufs kids rd args rets,
-      (Memory.Tree.node fn_idx% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
+      (Memory.Tree.node fn_idx% «main_loop3» σ bufs kids).Valid coreProgram rd args rets →
         costW (listElementOrDefault Data.cplArms Data.armFn []) σ (coreOf Data.armFn).body op ≤ C op) :
     ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ωArm C op) + jtSets op :=

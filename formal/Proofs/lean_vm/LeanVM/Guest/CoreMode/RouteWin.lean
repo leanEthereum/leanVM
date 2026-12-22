@@ -14,7 +14,7 @@ import LeanVM.Guest.StmtsAppend
 # A long body's core data checks in windows
 
 `honB`'s passes over a body (`bodyCore`, `ptrCellB`, `retCellB`, `selGo`) are each one kernel evaluation;
-for `main_loop2` each takes past the memory a module may take. Each is additive over a split of the body
+for `main_loop3` each takes past the memory a module may take. Each is additive over a split of the body
 (`selGo` from the top-level atoms before the split, `seenF`), so each is checked over consecutive slices:
 `BWins` for the cells and the top-level statements, `SWins` for the selectors.
 -/

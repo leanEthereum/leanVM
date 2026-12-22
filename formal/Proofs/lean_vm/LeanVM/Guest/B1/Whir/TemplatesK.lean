@@ -17,7 +17,7 @@ public import LeanVM.Guest.FormsK
 # `open_stacked`'s templates on fast forms
 
 `kernel_copy verbatim` copies the templates of `open_stacked` and its helpers (`SlowT`) as
-`Sig/XmssSegK.lean` does `main_loop2`'s: `++`, `List.map`, `List.range`, `if` and `g^e` replaced by
+`Sig/XmssSegK.lean` does `main_loop3`'s: `++`, `List.map`, `List.range`, `if` and `g^e` replaced by
 their fast forms, each copy `X.kc` with `X.kc_eq : @X.kc = @X`, for `kernel_rfl … on_copies`.
 -/
 

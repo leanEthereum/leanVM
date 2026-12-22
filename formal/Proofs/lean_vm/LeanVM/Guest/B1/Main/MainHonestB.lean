@@ -34,7 +34,7 @@ The static bounds' convention: `SB g` bounds every valid tree of a statically bo
 helper `g` (`TotalLeOn coreProgram fs g LoopPre (fun a => logG (a.getD 1 0) * SK g)`), the phantom
 frame `fs g` its run leaves once (its last iteration's untaken tail call) charged to each iteration;
 a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for the run.
-`rawX_completeAtB`: `main_loop2` within those bounds (`main_loop3`'s is `RawAtSP`'s `rawS_completeAtB`)
+`rawX_completeAtB`: `main_loop3` within those bounds (`main_loop4`'s is `RawAtSP`'s `rawS_completeAtB`)
 (`statement_completeAtB` is in `KidCoverAtB`).
 -/
 
@@ -51,14 +51,14 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-/-- **`main_loop2` within its static bound**, from every counter below the count. -/
+/-- **`main_loop3` within its static bound**, from every counter below the count. -/
 theorem rawX_completeAtB {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
-    ∀ i < nrx, CompleteAtDTB fs cert 23 fn_idx% «main_loop2» Lin
+    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
+    ∀ i < nrx, CompleteAtDTB fs cert 23 fn_idx% «main_loop3» Lin
       ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]) (Returns []) (fun _ => True)
-      (nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2») := fun i hi =>
+      (nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun i hi =>
   completeAtDTB_of_relIn raw3_pure (by simp)
     (fun rd t rets' hn hv hb => by
       have := hT rd t _ rets' hn (loopPre_pow hi (by omega) _) hv hb
@@ -71,7 +71,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s static callees on an honest run, bounded
 
-`MainGoalL1B` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop2`, `main_loop3` and
+`MainGoalL1B` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop3`, `main_loop4` and
 `statement_digest` complete (`CompleteAtDTB`) at the words `main` passes them, within the static
 bounds (`SB`, `SK`, the loops' counts); `mainGoalL1B` … `mainGoalStB` prove them.
 -/
@@ -110,18 +110,18 @@ def MainGoalL2B : Prop :=
 
 def MainGoalL3B : Prop :=
   (hm fs fp iv s w).nrx ≠ 0 →
-    CompleteAtDTB fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
+    CompleteAtDTB fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) (fun _ => True)
-      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
 
 def MainGoalL4B : Prop :=
   (hm fs fp iv s w).nrs ≠ 0 →
-    CompleteAtDTB fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
+    CompleteAtDTB fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
-      (fun _ => True) ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs
-          fn_idx% «main_loop3»)
+      (fun _ => True) ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs
+          fn_idx% «main_loop4»)
 
 def MainGoalStB : Prop :=
   CompleteAtDTB fs cert 20 fn_idx% «statement_digest» (hLmain fs fp iv s w)
@@ -168,10 +168,10 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-/-- **`main_loop2` on an honest run.** -/
+/-- **`main_loop3` on an honest run.** -/
 theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
+    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
     MainGoalL3B fs cert fp iv s w SK := by
   intro h0
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
@@ -182,10 +182,10 @@ theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   rw [pow_zero] at h
   exact h
 
-/-- **`main_loop3` on an honest run.** -/
+/-- **`main_loop4` on an honest run.** -/
 theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
-    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
+    (hT : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)) :
     MainGoalL4B fs cert fp iv s w SK := by
   intro h0
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
@@ -232,8 +232,8 @@ structure MainBs where
 def mBs (fs SB SK : FnId → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
   [b.Bx, b.Bs, m.nxd * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»,
       m.nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»,
-    m.nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»,
-        m.nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»] ++ (if m.nd = 1 then [b.Bd]
+    m.nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»,
+        m.nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»] ++ (if m.nd = 1 then [b.Bd]
         else []) ++ [b.B5, b.B6] ++
     (if m.nc = 0 then [] else [b.Ba]) ++ [SB fn_idx% «statement_digest»]
 
@@ -267,10 +267,10 @@ structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop wher
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»)
   l2 : TotalLeOn coreProgram fs fn_idx% «main_loop1» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
-  l3 : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
-    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
-  l4 : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
+  l3 : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
+  l4 : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
+    (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
   st : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»)
 
 /-- **`main`'s static callees on the honest run, within their bounds.** -/

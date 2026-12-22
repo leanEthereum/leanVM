@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHKid
 
-  A child of `main`'s honest run as `main_loop4` and `main_loop5` read it (`hKid`): its counts, its base, its lists'
+  A child of `main`'s honest run as `main_loop6` and `main_loop7` read it (`hKid`): its counts, its base, its lists'
   digests, its DA digest, its deferred cells; and its statement's digest.
 -/
 
@@ -13,7 +13,7 @@ import LeanVM.Guest.B1.Main.KidCoverAt
 import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop4
+import LeanVM.Guest.Data.ValNames.main_loop6
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
@@ -84,7 +84,7 @@ end LeanVM.Guest.B1.Main
 `KidH`: a child's honest data (its counts, its base `written[c]`, its two claim lists' digests, its
 DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
 `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
-digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop4`'s body, a straight
+digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop6`'s body, a straight
 iteration and its tail call.
 -/
 
@@ -124,8 +124,8 @@ def pi (k : KidH) (s0 s1 : E) : E × E :=
 end KidH
 
 /-- **What child `c` needs of the caller's words**: its counts' bounds, the running counts at
-`g^W`, the DA digest at `g^(D + 2c)`, the statement's digest at `g^(Pi + 2c)` (which `main_loop4`
-stores and `main_loop5` reads back), the deferred cells at `g^(Cr + 24c)`, and their addresses in
+`g^W`, the DA digest at `g^(D + 2c)`, the statement's digest at `g^(Pi + 2c)` (which `main_loop6`
+stores and `main_loop7` reads back), the deferred cells at `g^(Cr + 24c)`, and their addresses in
 `Lin`. -/
 structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : KidH) : Prop where
   ex_lt : k.ex < 2 ^ 23
@@ -146,7 +146,7 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : Kid
 
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
 
-/-- A statement of `main_loop4`'s block: an atom or a call. -/
+/-- A statement of `main_loop6`'s block: an atom or a call. -/
 def l5Kind : Stmt → Bool
   | .atom _ => true
   | .call .. => true
@@ -159,7 +159,7 @@ theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by
 theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
   simp [l5Body]
 
-theorem l5_loop : coreProgram.loop fn_idx% «main_loop4» = true := by
+theorem l5_loop : coreProgram.loop fn_idx% «main_loop6» = true := by
   rw [Program.loop_of_find? l5_idx, Fn.loop, l5_body, Program.id_of_find? l5_idx]
   simp [l5Tail]
 
@@ -226,7 +226,7 @@ theorem kid_segOf_sum : ∀ (ls : List ℕ) (c j : ℕ) (hc : c < ls.length), j 
 
 variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
-/-- **Child `c` of the honest run**, as `main_loop4` reads it. -/
+/-- **Child `c` of the honest run**, as `main_loop6` reads it. -/
 def hKid (c : ℕ) : KidH where
   ex := hEx w c
   es := hEs w c
@@ -267,7 +267,7 @@ theorem hKid_da {c : ℕ} (hc : c < w.children.length) :
 theorem hKid_defer {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).defer = w.children[c].statement.deferredClaim.toWords := getD_map_lt _ _ _ hc
 
-/-- **Child `c`'s statement digest**, as `main_loop4` computes it, is the child's statement's. -/
+/-- **Child `c`'s statement digest**, as `main_loop6` computes it, is the child's statement's. -/
 theorem hKid_pi {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2 =
       digestHalves (statementDigest iv w.children[c].statement) := by

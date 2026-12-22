@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroDefs
 
-  The signature functions' bad values and `main_loop2`'s and `main_loop3`'s chunks: what `PlacedZeroK/`'s kernel
+  The signature functions' bad values and `main_loop3`'s and `main_loop4`'s chunks: what `PlacedZeroK/`'s kernel
   checks read and `PlacedZeroFns` assembles.
 -/
 
@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroChunks
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.Data.ValNames.sp_layer
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
@@ -34,55 +34,55 @@ abbrev spRet : List ℕ := [1]
 /-- **`sp_layer`'s argument positions it pins.** -/
 noncomputable def spPins : List ℕ := paramPins noPins nPasses (fn% «sp_layer»)
 
-/-- What `main_loop3`'s callees pin of their arguments. -/
+/-- What `main_loop4`'s callees pin of their arguments. -/
 noncomputable def l3Sm (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spPins else []
 
-/-- What `main_loop3`'s callees require of their returned values. -/
+/-- What `main_loop4`'s callees require of their returned values. -/
 def l3Rp (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spRet else []
 
 /-- **`sp_layer`'s bad values.** -/
 noncomputable def spBad : List Tag := badOf noPins noPins spRet nPasses (fn% «sp_layer»).body
 
-/-- **`main_loop2`'s bad values.** -/
-noncomputable def xBad : List Tag := badOf noPins noPins [] nPasses (fn% «main_loop2»).body
-
 /-- **`main_loop3`'s bad values.** -/
-noncomputable def lBad : List Tag := badOf l3Sm l3Rp [] nPasses (fn% «main_loop3»).body
+noncomputable def xBad : List Tag := badOf noPins noPins [] nPasses (fn% «main_loop3»).body
+
+/-- **`main_loop4`'s bad values.** -/
+noncomputable def lBad : List Tag := badOf l3Sm l3Rp [] nPasses (fn% «main_loop4»).body
 
 /-! ## The bad values, by function -/
 
-/-- `main_loop2`'s bad values' indices: the cells its placed writes land on that no check pins, the second cells of
+/-- `main_loop3`'s bad values' indices: the cells its placed writes land on that no check pins, the second cells of
 `range_row`'s four unused outputs (`spare[1]`), the digest input's cells `dg[2]` and `dg[3]` (the root's bytes `8` to
 `28`, written at byte `8`), and the one-time key's grid, `grid[0]` to `grid[96]`, `grid[97]` and `grid[98]` (its
 chains' last steps, at bytes past the slot's start). -/
 def xBadIdx : List ℕ :=
-  [val% «main_loop2» "spare[1]@1", val% «main_loop2» "spare[1]@2", val% «main_loop2» "spare[1]@3",
-    val% «main_loop2» "spare[1]@4", val% «main_loop2» "dg[2]", val% «main_loop2» "dg[3]"] ++
-    (List.range 97).map (val% «main_loop2» "grid[0]" + ·) ++
-    [val% «main_loop2» "grid[97]", val% «main_loop2» "grid[98]"]
+  [val% «main_loop3» "spare[1]@1", val% «main_loop3» "spare[1]@2", val% «main_loop3» "spare[1]@3",
+    val% «main_loop3» "spare[1]@4", val% «main_loop3» "dg[2]", val% «main_loop3» "dg[3]"] ++
+    (List.range 97).map (val% «main_loop3» "grid[0]" + ·) ++
+    [val% «main_loop3» "grid[97]", val% «main_loop3» "grid[98]"]
 
-/-- `main_loop3`'s bad values' indices: the second cells of the four range rows' unused outputs (`spare[1]`),
+/-- `main_loop4`'s bad values' indices: the second cells of the four range rows' unused outputs (`spare[1]`),
 the digest input's cells `dg[2]`, `dg[3]` (the top root's node) and the FORS key's stream (the FORS trees' roots).
 The second cells of the slots `signed0` to `signed2` the hashes below a layer write are not here: `sp_layer` reads
 them as a `KECCAK` value slot, so it pins its argument `4` (`spPins`) and each call gives them. -/
 def lBadIdx : List ℕ :=
-  [val% «main_loop3» "verify_lean_sphincs.spare[1]", val% «main_loop3» "spare[1]@2",
-    val% «main_loop3» "spare[1]@3", val% «main_loop3» "spare[1]@4", val% «main_loop3» "dg[2]",
-    val% «main_loop3» "dg[3]"] ++
-    (List.range 19).map (val% «main_loop3» "rgrid[0]" + ·) ++
-    [val% «main_loop3» "rgrid[19]"]
+  [val% «main_loop4» "verify_lean_sphincs.spare[1]", val% «main_loop4» "spare[1]@2",
+    val% «main_loop4» "spare[1]@3", val% «main_loop4» "spare[1]@4", val% «main_loop4» "dg[2]",
+    val% «main_loop4» "dg[3]"] ++
+    (List.range 19).map (val% «main_loop4» "rgrid[0]" + ·) ++
+    [val% «main_loop4» "rgrid[19]"]
 
 /-- `sp_layer`'s bad values' indices: the one-time key's stream, the cells the chains' ends land on. -/
 def spBadIdx : List ℕ := (List.range 48).map (val% «sp_layer» "grid[0]" + ·) ++ [val% «sp_layer» "grid[48]"]
 
 /-- **The values whose placed writes are not fresh slots**, by function: the hinted grids and claim cells. -/
 def badList (f : FnId) : List V :=
-  if f = fn_idx% «main_loop2» then xBadIdx.map V.n
-  else if f = fn_idx% «main_loop3» then lBadIdx.map V.n
+  if f = fn_idx% «main_loop3» then xBadIdx.map V.n
+  else if f = fn_idx% «main_loop4» then lBadIdx.map V.n
   else if f = fn_idx% «sp_layer» then spBadIdx.map V.n
   else []
 
-/-! ### `main_loop2`'s check, in chunks
+/-! ### `main_loop3`'s check, in chunks
 
 The body's some hundred thousand statements are too many for one kernel run (`PlacedZeroChunks`). It is cut
 at the top level into `xLens` and a last block (`pieces`): each `match` (those that dispatch a chain's digits) a
@@ -107,64 +107,64 @@ def matchCuts : List Stmt → ℕ → List ℕ
 
 /-- The facts each chunk adds to those before it, as values' indices. -/
 def xAdds : List (List ℕ) := [
-    [val% «main_loop2» "h[1]", val% «main_loop2» "h[2]", val% «main_loop2» "h[3]", val% «main_loop2» "h[4]",
-      val% «main_loop2» "h[5]", val% «main_loop2» "rnd[1]", val% «main_loop2» "first[0]",
-      val% «main_loop2» "first[1]", val% «main_loop2» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[1]",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[2]",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[3]",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[4]",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s11.i0:range_row.s1#0",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s12.i0:range_row.s1#0",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s13.i0:range_row.s1#0", val% «main_loop2» "b2~0",
-      val% «main_loop2» "b1~0", val% «main_loop2» "b0~0", val% «main_loop2» "kp~0", val% «main_loop2» "tail~0",
-      val% «main_loop2» "tail~3", val% «main_loop2» "tail~6", val% «main_loop2» "run[0]", val% «main_loop2» "run[1]",
-      val% «main_loop2» "run[2]", val% «main_loop2» "run[3]", val% «main_loop2» "grid[0]",
-      val% «main_loop2» "s3.i4:verify_lean_xmss.s41#1", val% «main_loop2» "powers[0]", val% «main_loop2» "powers[1]",
-      val% «main_loop2» "powers[2]", val% «main_loop2» "powers[3]", val% «main_loop2» "powers[4]",
-      val% «main_loop2» "powers[5]", val% «main_loop2» "powers[6]", val% «main_loop2» "powers[7]",
-      val% «main_loop2» "powers[8]", val% «main_loop2» "powers[9]", val% «main_loop2» "powers[10]",
-      val% «main_loop2» "powers[11]", val% «main_loop2» "powers[12]"],
-    [val% «main_loop2» "digit_product@1", val% «main_loop2» "encoded_lo@1"],
-    [val% «main_loop2» "encoded_lo@2"],
-    [val% «main_loop2» "encoded_lo@3"],
-    [val% «main_loop2» "encoded_lo@4"],
+    [val% «main_loop3» "h[1]", val% «main_loop3» "h[2]", val% «main_loop3» "h[3]", val% «main_loop3» "h[4]",
+      val% «main_loop3» "h[5]", val% «main_loop3» "rnd[1]", val% «main_loop3» "first[0]",
+      val% «main_loop3» "first[1]", val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[1]",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[2]",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[3]",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[4]",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s11.i0:range_row.s1#0",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s12.i0:range_row.s1#0",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s13.i0:range_row.s1#0", val% «main_loop3» "b2~0",
+      val% «main_loop3» "b1~0", val% «main_loop3» "b0~0", val% «main_loop3» "kp~0", val% «main_loop3» "tail~0",
+      val% «main_loop3» "tail~3", val% «main_loop3» "tail~6", val% «main_loop3» "run[0]", val% «main_loop3» "run[1]",
+      val% «main_loop3» "run[2]", val% «main_loop3» "run[3]", val% «main_loop3» "grid[0]",
+      val% «main_loop3» "s3.i4:verify_lean_xmss.s41#1", val% «main_loop3» "powers[0]", val% «main_loop3» "powers[1]",
+      val% «main_loop3» "powers[2]", val% «main_loop3» "powers[3]", val% «main_loop3» "powers[4]",
+      val% «main_loop3» "powers[5]", val% «main_loop3» "powers[6]", val% «main_loop3» "powers[7]",
+      val% «main_loop3» "powers[8]", val% «main_loop3» "powers[9]", val% «main_loop3» "powers[10]",
+      val% «main_loop3» "powers[11]", val% «main_loop3» "powers[12]"],
+    [val% «main_loop3» "digit_product@1", val% «main_loop3» "encoded_lo@1"],
+    [val% «main_loop3» "encoded_lo@2"],
+    [val% «main_loop3» "encoded_lo@3"],
+    [val% «main_loop3» "encoded_lo@4"],
     [], [], [], [], [], [], [], [], [], [], [], [], [],
-    [val% «main_loop2» "encoded_hi@1"],
-    [val% «main_loop2» "encoded_hi@2"],
-    [val% «main_loop2» "encoded_hi@3"],
-    [val% «main_loop2» "encoded_hi@4"],
-    [val% «main_loop2» "digest[1]", val% «main_loop2» "vals[1]", val% «main_loop2» "vals[3]"],
-    [val% «main_loop2» "cur[1]", val% «main_loop2» "sib[1]", val% «main_loop2» "sib[3]", val% «main_loop2» "sib[5]",
-      val% «main_loop2» "sib[7]", val% «main_loop2» "sib[9]", val% «main_loop2» "sib[11]",
-      val% «main_loop2» "sib[13]", val% «main_loop2» "sib[15]", val% «main_loop2» "cur[3]",
-      val% «main_loop2» "cur[5]", val% «main_loop2» "cur[7]", val% «main_loop2» "cur[9]",
-      val% «main_loop2» "cur[11]", val% «main_loop2» "cur[13]", val% «main_loop2» "cur[15]"],
+    [val% «main_loop3» "encoded_hi@1"],
+    [val% «main_loop3» "encoded_hi@2"],
+    [val% «main_loop3» "encoded_hi@3"],
+    [val% «main_loop3» "encoded_hi@4"],
+    [val% «main_loop3» "digest[1]", val% «main_loop3» "vals[1]", val% «main_loop3» "vals[3]"],
+    [val% «main_loop3» "cur[1]", val% «main_loop3» "sib[1]", val% «main_loop3» "sib[3]", val% «main_loop3» "sib[5]",
+      val% «main_loop3» "sib[7]", val% «main_loop3» "sib[9]", val% «main_loop3» "sib[11]",
+      val% «main_loop3» "sib[13]", val% «main_loop3» "sib[15]", val% «main_loop3» "cur[3]",
+      val% «main_loop3» "cur[5]", val% «main_loop3» "cur[7]", val% «main_loop3» "cur[9]",
+      val% «main_loop3» "cur[11]", val% «main_loop3» "cur[13]", val% «main_loop3» "cur[15]"],
     [],
-    [val% «main_loop2» "sib[17]", val% «main_loop2» "sib[19]", val% «main_loop2» "sib[21]",
-      val% «main_loop2» "sib[23]", val% «main_loop2» "sib[25]", val% «main_loop2» "sib[27]",
-      val% «main_loop2» "sib[29]", val% «main_loop2» "sib[31]", val% «main_loop2» "cur[17]",
-      val% «main_loop2» "cur[19]", val% «main_loop2» "cur[21]", val% «main_loop2» "cur[23]",
-      val% «main_loop2» "cur[25]", val% «main_loop2» "cur[27]", val% «main_loop2» "cur[29]",
-      val% «main_loop2» "cur[31]"],
+    [val% «main_loop3» "sib[17]", val% «main_loop3» "sib[19]", val% «main_loop3» "sib[21]",
+      val% «main_loop3» "sib[23]", val% «main_loop3» "sib[25]", val% «main_loop3» "sib[27]",
+      val% «main_loop3» "sib[29]", val% «main_loop3» "sib[31]", val% «main_loop3» "cur[17]",
+      val% «main_loop3» "cur[19]", val% «main_loop3» "cur[21]", val% «main_loop3» "cur[23]",
+      val% «main_loop3» "cur[25]", val% «main_loop3» "cur[27]", val% «main_loop3» "cur[29]",
+      val% «main_loop3» "cur[31]"],
     [],
-    [val% «main_loop2» "sib[33]", val% «main_loop2» "sib[35]", val% «main_loop2» "sib[37]",
-      val% «main_loop2» "sib[39]", val% «main_loop2» "sib[41]", val% «main_loop2» "sib[43]",
-      val% «main_loop2» "sib[45]", val% «main_loop2» "sib[47]", val% «main_loop2» "cur[33]",
-      val% «main_loop2» "cur[35]", val% «main_loop2» "cur[37]", val% «main_loop2» "cur[39]",
-      val% «main_loop2» "cur[41]", val% «main_loop2» "cur[43]", val% «main_loop2» "cur[45]",
-      val% «main_loop2» "cur[47]"],
+    [val% «main_loop3» "sib[33]", val% «main_loop3» "sib[35]", val% «main_loop3» "sib[37]",
+      val% «main_loop3» "sib[39]", val% «main_loop3» "sib[41]", val% «main_loop3» "sib[43]",
+      val% «main_loop3» "sib[45]", val% «main_loop3» "sib[47]", val% «main_loop3» "cur[33]",
+      val% «main_loop3» "cur[35]", val% «main_loop3» "cur[37]", val% «main_loop3» "cur[39]",
+      val% «main_loop3» "cur[41]", val% «main_loop3» "cur[43]", val% «main_loop3» "cur[45]",
+      val% «main_loop3» "cur[47]"],
     [],
-    [val% «main_loop2» "his[3]", val% «main_loop2» "sib[49]", val% «main_loop2» "sib[51]",
-      val% «main_loop2» "sib[53]", val% «main_loop2» "sib[55]", val% «main_loop2» "sib[57]",
-      val% «main_loop2» "sib[59]", val% «main_loop2» "sib[61]", val% «main_loop2» "sib[63]",
-      val% «main_loop2» "cur[49]", val% «main_loop2» "cur[51]", val% «main_loop2» "cur[53]",
-      val% «main_loop2» "cur[55]", val% «main_loop2» "cur[57]", val% «main_loop2» "cur[59]",
-      val% «main_loop2» "cur[61]", val% «main_loop2» "cur[63]"]]
+    [val% «main_loop3» "his[3]", val% «main_loop3» "sib[49]", val% «main_loop3» "sib[51]",
+      val% «main_loop3» "sib[53]", val% «main_loop3» "sib[55]", val% «main_loop3» "sib[57]",
+      val% «main_loop3» "sib[59]", val% «main_loop3» "sib[61]", val% «main_loop3» "sib[63]",
+      val% «main_loop3» "cur[49]", val% «main_loop3» "cur[51]", val% «main_loop3» "cur[53]",
+      val% «main_loop3» "cur[55]", val% «main_loop3» "cur[57]", val% «main_loop3» "cur[59]",
+      val% «main_loop3» "cur[61]", val% «main_loop3» "cur[63]"]]
 
 /-- What the check's facts have more than the returned facts `xP`, after each of the first chunks. -/
 def xAdds2 : List (List ℕ) :=
-  [[val% «main_loop2» "h[0]"], [val% «main_loop2» "starts[1]", val% «main_loop2» "starts[3]"]]
+  [[val% «main_loop3» "h[0]"], [val% «main_loop3» "starts[1]", val% «main_loop3» "starts[3]"]]
 
 /-- The facts before chunk `i`. -/
 def xS1 (i : ℕ) : ℕ := mask ((xAdds.take i).flatten)
@@ -173,16 +173,16 @@ def xS1 (i : ℕ) : ℕ := mask ((xAdds.take i).flatten)
 def xNF (i : ℕ) : List Tag :=
   if i = 0 then []
   else if i < 23 then
-    [(V.n (val% «main_loop2» "digest[1]"), false), (V.n (val% «main_loop2» "spare[1]@4"), false),
-      (V.n (val% «main_loop2» "spare[1]@3"), false), (V.n (val% «main_loop2» "spare[1]@2"), false),
-      (V.n (val% «main_loop2» "spare[1]@1"), false)]
+    [(V.n (val% «main_loop3» "digest[1]"), false), (V.n (val% «main_loop3» "spare[1]@4"), false),
+      (V.n (val% «main_loop3» "spare[1]@3"), false), (V.n (val% «main_loop3» "spare[1]@2"), false),
+      (V.n (val% «main_loop3» "spare[1]@1"), false)]
   else
-    [(V.n (val% «main_loop2» "cur[1]"), false), (V.n (val% «main_loop2» "digest[1]"), false),
-      (V.n (val% «main_loop2» "spare[1]@4"), false), (V.n (val% «main_loop2» "spare[1]@3"), false),
-      (V.n (val% «main_loop2» "spare[1]@2"), false), (V.n (val% «main_loop2» "spare[1]@1"), false)]
+    [(V.n (val% «main_loop3» "cur[1]"), false), (V.n (val% «main_loop3» "digest[1]"), false),
+      (V.n (val% «main_loop3» "spare[1]@4"), false), (V.n (val% «main_loop3» "spare[1]@3"), false),
+      (V.n (val% «main_loop3» "spare[1]@2"), false), (V.n (val% «main_loop3» "spare[1]@1"), false)]
 
-/-- `main_loop2`'s statements. -/
-noncomputable abbrev xBody : List Stmt := (fn% «main_loop2»).body
+/-- `main_loop3`'s statements. -/
+noncomputable abbrev xBody : List Stmt := (fn% «main_loop3»).body
 
 /-- The chunks' lengths (`matchCuts`). -/
 noncomputable def xLens : List ℕ := matchCuts xBody 0
@@ -202,7 +202,7 @@ noncomputable def xT (i : ℕ) : ℕ := mask ((xAdds2.take i).flatten) ||| xP
 
 theorem xCs_length : xCs.length = 30 := by rw [xCs, pieces_length, xLens_length]
 
-/-! ### `main_loop3`'s check, in chunks
+/-! ### `main_loop4`'s check, in chunks
 
 Its body is cut at the top level into `lLens` and a last block (`pieces`). The analysis' pass runs over the chunks
 in turn, each from the facts the one before ends in, which the kernel writes out (`PlacedZeroK/LPass`,
@@ -214,8 +214,8 @@ each chunk's claim (`lChunk`) says the chunk ends holding `lP` again. The last b
 /-- `l3Sm` with `sp_layer`'s pins written out (`spPins_eq`). -/
 def l3SmK (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then [4] else []
 
-/-- `main_loop3`'s statements. -/
-noncomputable abbrev lBody : List Stmt := (fn% «main_loop3»).body
+/-- `main_loop4`'s statements. -/
+noncomputable abbrev lBody : List Stmt := (fn% «main_loop4»).body
 
 /-- The chunks' lengths: the statements before the first top-level `match`, then seventeen chunks of two `match`es
 each with the statements up to the next (`matchCuts`). The last block is the rest. -/
@@ -233,7 +233,7 @@ noncomputable def lNF (i : ℕ) : List Tag := needsL l3SmK l3Rp [] [] (lCs.take 
 
 theorem lNF_zero : lNF 0 = [] := by rw [lNF, List.take_zero, List.flatten_nil]; rfl
 
-/-- A bad value of `main_loop3` is a placed write's in `lBadIdx`. -/
+/-- A bad value of `main_loop4` is a placed write's in `lBadIdx`. -/
 abbrev lOk (p : Tag) : Prop := p.2 = false ∧ p.1 ∈ lBadIdx.map V.n
 
 end

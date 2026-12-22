@@ -20,12 +20,12 @@ import LeanVM.Guest.B1.Main.Loop4
 /-!
 # The children's loops, every node exact
 
-`main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests are exact for free
+`main_loop6`'s body has no computed hint (`l5_pinned`); its claim lists' digests are exact for free
 (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of
 `L5From` is exact (`l5From_every`), and `mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree
 exact, `q` popping `l5PopsH`.
 
-`main_loop5`'s body has none either (`l6_pinned`), so a valid tree of `L6From` whose `verify_sub` trees are exact is
+`main_loop7`'s body has none either (`l6_pinned`), so a valid tree of `L6From` whose `verify_sub` trees are exact is
 exact (`l6From_every`), and `mainGoalsRR_l6E` gives `MainGoalsRR.l6` with every node exact, `q` popping `l6PopsH`,
 given `verify_sub`'s trees exact.
 -/
@@ -51,14 +51,14 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
 
 @[expose] public section
 
-/-- `main_loop4`'s own computed hints are pinned by the next atom: it has none. -/
+/-- `main_loop6`'s own computed hints are pinned by the next atom: it has none. -/
 theorem l5_pinned :
-    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop4» default).body = true := by
+    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop6» default).body = true := by
   rw [l5_body]; decide +kernel
 
-/-- `main_loop5`'s own computed hints are pinned by the next atom: it has none. -/
+/-- `main_loop7`'s own computed hints are pinned by the next atom: it has none. -/
 theorem l6_pinned :
-    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop5» default).body = true := by
+    Stmt.blockNextOk isComputed pinsInverse (coreProgram.getD idx% «main_loop7» default).body = true := by
   rw [l6_body]; decide +kernel
 
 /-- **A valid tree of `L5From` is exact.** -/
@@ -75,7 +75,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [l5_idx] at hf'
     obtain rfl := Option.some.inj hf'
-    have hw' : walk σ (coreProgram.getD idx% «main_loop4» default).body = .ret (l5Evs σ) [] := by
+    have hw' : walk σ (coreProgram.getD idx% «main_loop6» default).body = .ret (l5Evs σ) [] := by
       rw [l5_body, ← l5Body, l5Body_split]
       exact Main.walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
     rw [hw'] at hw
@@ -106,7 +106,7 @@ theorem l6From_every {rd : Reader} {Pvs : ℕ → Tree → Prop}
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [find_l6] at hf'
     obtain rfl := Option.some.inj hf'
-    have hw' : walk σ (coreProgram.getD idx% «main_loop5» default).body = .ret (l6Evs σ) [] := l6_walk σ
+    have hw' : walk σ (coreProgram.getD idx% «main_loop7» default).body = .ret (l6Evs σ) [] := l6_walk σ
     rw [hw'] at hw
     cases hw
     rw [l6_calls σ] at hkv
@@ -131,7 +131,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
     (hq : ∀ rd, q.p5 rd = l5PopsH px ps s w) : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
@@ -157,7 +157,7 @@ theorem mainGoalsRR_l6E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     (hV : VerifySubGoalsTBR fs cert fp iv s w
       (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
     (hq : ∀ rd, q.p6 rd = l6PopsH pv w) : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l6Args 1) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P6 (mainBsH fs SB SK Bv s w).B6 := by
   intro h0

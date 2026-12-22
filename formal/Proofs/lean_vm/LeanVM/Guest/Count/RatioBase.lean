@@ -193,9 +193,9 @@ theorem kr_ratio {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A) = 
   simp only [hx]
   exact hr
 
-/-- Core function `j` is `main_loop2` exactly when `j` is its index `x`. -/
-theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2))
-    (hj : j < coreProgram.length) : coreProgram[j].id = (fn_idx% main_loop2) ↔ j = x := by
+/-- Core function `j` is `main_loop3` exactly when `j` is its index `x`. -/
+theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop3))
+    (hj : j < coreProgram.length) : coreProgram[j].id = (fn_idx% main_loop3) ↔ j = x := by
   constructor
   · intro h
     have := coreIdx_getElem hj
@@ -205,13 +205,13 @@ theorem kr_name_xmss {x j : ℕ} (hx : (coreProgram[x]?).map Fn.id = some (fn_id
     rw [List.getElem?_eq_getElem hj] at hx
     simpa using hx
 
-/-- **Off `main_loop2`, the frame weights are the path maxima.** -/
+/-- **Off `main_loop3`, the frame weights are the path maxima.** -/
 theorem kr_ratio_om {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A) = true) {x : ℕ}
-    (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2)) (hx : x ∉ J)
+    (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop3)) (hx : x ∉ J)
     (op : Opcode) : ∀ g, krIn J g → 1000 * ωArm xmssArmC op g ≤ A op * fs g := by
   intro g hg
   obtain ⟨i, hJ, hi, rfl⟩ := kr_of_in hg
-  have hne : ¬ coreProgram[i].id = (fn_idx% main_loop2) := fun e => hx ((kr_name_xmss hxn hi).mp e ▸ hJ)
+  have hne : ¬ coreProgram[i].id = (fn_idx% main_loop3) := fun e => hx ((kr_name_xmss hxn hi).mp e ▸ hJ)
   have := kr_ratio h op coreProgram[i].id ⟨i, hJ, by simp [List.getElem?_eq_getElem hi]⟩
   unfold ωArm
   simp only [hne, ↓reduceIte, Nat.add_zero]
@@ -219,7 +219,7 @@ theorem kr_ratio_om {J : List ℕ} {A : Opcode → ℕ} (h : J.all (krRatioAt A)
 
 /-- **A valid tree of a function of `J` within the ratios of its words.** -/
 theorem kr_weight {J : List ℕ} {C : ℕ → List ℕ} {A : Opcode → ℕ} (hc : J.all (krClosedAt J C) = true)
-    (hr : J.all (krRatioAt A) = true) {x : ℕ} (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop2))
+    (hr : J.all (krRatioAt A) = true) {x : ℕ} (hxn : (coreProgram[x]?).map Fn.id = some (fn_idx% main_loop3))
     (hx : x ∉ J) {f : FnId} (hf : krIn J f) (op : Opcode)
     {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets) :
     1000 * t.weight (ωArm xmssArmC op) ≤ A op * t.total fs :=

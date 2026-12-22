@@ -26,10 +26,10 @@ import LeanVM.Guest.B1.Main.Loop4
 # The children's loops' instructions
 
 `ccW op n mono`: a child's claim list's digest's instructions (`Budget/CcCount`).
-`l5B op X S MX MS c`: iteration `c` of `main_loop4`: its frame's weight, the two claim lists' digests
+`l5B op X S MX MS c`: iteration `c` of `main_loop6`: its frame's weight, the two claim lists' digests
 (`X c`, `S c` claims) and `statement_digest`. `l5_weight_le`: the iterations from `c` (`L5From`) weigh at most
 the sum of their `l5B`. `l5B_le`: `l5B` is at most a constant `l5C op` and `ccS op` per claim (`ccW_le`).
-`l6_weight_le`: the iterations of `main_loop5` from `c` (`L6From`) weigh at most its frame's weight and
+`l6_weight_le`: the iterations of `main_loop7` from `c` (`L6From`) weigh at most its frame's weight and
 `verify_sub`'s bound `V c` each.
 -/
 
@@ -46,13 +46,13 @@ open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts3 l5Evs l5Pre l5T
 
 @[expose] public section
 
-/-- **Iteration `c` of `main_loop4`**: its frame, the claim lists' digests on `X c` and `S c` claims,
+/-- **Iteration `c` of `main_loop6`**: its frame, the claim lists' digests on `X c` and `S c` claims,
 the statement's digest. -/
 def l5B (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (c : ℕ) : ℕ :=
   (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + kcSd op
 
 theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
-    (hf : coreProgram.find? (fn_idx% main_loop4) = some fn) (hw : walk σ fn.body = .ret es vs) :
+    (hf : coreProgram.find? (fn_idx% main_loop6) = some fn) (hw : walk σ fn.body = .ret es vs) :
     es = l5Evs σ := by
   rw [l5_idx, Option.some.injEq] at hf
   subst hf
@@ -127,7 +127,7 @@ theorem iterSum_l5B_le (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) 
     omega
 
 /-- **The children's proofs' loop's instructions**: the iterations from child `c` weigh at most
-`main_loop5`'s frame and `verify_sub`'s bound `V c` each. -/
+`main_loop7`'s frame and `verify_sub`'s bound `V c` each. -/
 theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ c, c < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pvs c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
@@ -142,7 +142,7 @@ theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → �
     obtain ⟨fn, hf, -, es', vs', hw, -, hes, hk⟩ := hv'
     rw [find_l6, Option.some.injEq] at hf
     subst hf
-    have hw' : walk σ (coreProgram.getD idx% «main_loop5» default).body = .ret (l6Evs σ) [] := l6_walk σ
+    have hw' : walk σ (coreProgram.getD idx% «main_loop7» default).body = .ret (l6Evs σ) [] := l6_walk σ
     rw [hw'] at hw
     injection hw with he
     subst he
@@ -255,7 +255,7 @@ theorem l5_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {
   rw [Nat.mul_comm (l5C op)]
   omega
 
-/-- **An iteration of `main_loop5` of `op`** on a child of announced stack log `μ` and rate `r`: its
+/-- **An iteration of `main_loop7` of `op`** on a child of announced stack log `μ` and rate `r`: its
 frame and `verify_sub`'s `vsCnt op μ r`. -/
 def l6V (op : Opcode) (μ r : ℕ) : ℕ := (omT op).getD 5 0 + vsCnt op μ r
 

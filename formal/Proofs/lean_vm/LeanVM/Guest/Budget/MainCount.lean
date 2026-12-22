@@ -71,13 +71,13 @@ end LeanVM.Guest.Budget
 `MainCounts ω fs`: per callee of `main`, a bound on every valid tree's weight at `ω` (an opcode's
 instructions per frame, `B2C.ωArm`):
 * `exponent_tables`, `statement_digest`: constants (`WeightLe`);
-* the loops `main_loop0` .. `main_loop3`: per iteration (`LoopW`), run from `1` to `g^n` at `main`'s
+* the loops `main_loop0` .. `main_loop4`: per iteration (`LoopW`), run from `1` to `g^n` at `main`'s
   counts;
 * `aggregate_claims`: affine in its children's count;
 * `claim_list_digest`: affine in its claims' count on a tree of its honest shape (`clHonest n`);
 * `da_verify`: affine in its rows and its padded rows `2^L` on a tree of its honest shape
   (`Da.dvNH r L`);
-* the claim lists, `da_verify` and the children's loops `main_loop4` and `main_loop5`, in `main`:
+* the claim lists, `da_verify` and the children's loops `main_loop6` and `main_loop7`, in `main`:
   bounds `Kx`, `Ks`, `Kd`, `K5`, `K6` on every valid tree of their predicates (`Final` gives the
   first three from the above, `L5Count` the last two per child, at the child's announced shape).
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
@@ -103,9 +103,9 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   kL2 : ℕ
   l2 : LoopW ω (fn_idx% main_loop1) kL2
   kL3 : ℕ
-  l3 : LoopW ω (fn_idx% main_loop2) kL3
+  l3 : LoopW ω (fn_idx% main_loop3) kL3
   kL4 : ℕ
-  l4 : LoopW ω (fn_idx% main_loop3) kL4
+  l4 : LoopW ω (fn_idx% main_loop4) kL4
   aggC : ℕ
   aggD : ℕ
   agg : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = fn_idx% «aggregate_claims» →
@@ -139,11 +139,11 @@ def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 K6 : ℕ) (c : Ca
   else if c.f = fn_idx% «claim_list_digest» then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx else Ks)
   else if c.f = (fn_idx% main_loop0) then m.nxd * H.kL1
   else if c.f = (fn_idx% main_loop1) then m.nsd * H.kL2
-  else if c.f = (fn_idx% main_loop2) then m.nrx * H.kL3
-  else if c.f = (fn_idx% main_loop3) then m.nrs * H.kL4
+  else if c.f = (fn_idx% main_loop3) then m.nrx * H.kL3
+  else if c.f = (fn_idx% main_loop4) then m.nrs * H.kL4
   else if c.f = fn_idx% «da_verify» then Kd
-  else if c.f = (fn_idx% main_loop4) then (if m.nc = 0 then 0 else K5)
-  else if c.f = (fn_idx% main_loop5) then (if m.nc = 0 then 0 else K6)
+  else if c.f = (fn_idx% main_loop6) then (if m.nc = 0 then 0 else K5)
+  else if c.f = (fn_idx% main_loop7) then (if m.nc = 0 then 0 else K6)
   else if c.f = fn_idx% «aggregate_claims» then H.aggC + H.aggD * m.nc
   else if c.f = fn_idx% «statement_digest» then H.kSd
   else 0
@@ -198,9 +198,9 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Ps t → t.weight ω ≤ Ks)
     (hdv : m.nd = 1 → ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «da_verify» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Pd t → t.weight ω ≤ Kd)
-    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop4) →
+    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T5 t → t.weight ω ≤ K5)
-    (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) →
+    (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T6 t → t.weight ω ≤ K6)
     (hv : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
     (hb : (Memory.Tree.node fn_idx% «main» σ bufs ks).BufsOk coreProgram)

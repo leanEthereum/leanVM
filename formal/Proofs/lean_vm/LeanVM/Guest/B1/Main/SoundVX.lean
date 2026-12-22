@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.SoundVX
 
   `main`, soundly, its witness decoded from the frame map, for any reader of the leanXMSS
-  signature off `main_loop2`'s frames whose segment statement holds.
+  signature off `main_loop3`'s frames whose segment statement holds.
 -/
 
 module
@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
-import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Main.Holders
 import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.B1.Bits.Tables
@@ -29,9 +29,9 @@ import LeanVM.Protocol.Verifier.DeferredShape
 # `main`, its witness decoded from the frame map, the signature readers parameters
 
 `decWitVX clOf sigOf spSigOf layersOf σ rd V piOf` is `decWit` with the claim and the
-signature of raw leanXMSS iteration `j` read off `main_loop2`'s frame at its arguments
-(`V "main_loop2" args []`: the check is inline in `main_loop2`), a raw leanSPHINCS iteration's off
-`main_loop3`'s and the layer valuations `layersOf` reads. `main_sound_VX`: given the two checks'
+signature of raw leanXMSS iteration `j` read off `main_loop3`'s frame at its arguments
+(`V "main_loop3" args []`: the check is inline in `main_loop3`), a raw leanSPHINCS iteration's off
+`main_loop4`'s and the layer valuations `layersOf` reads. `main_sound_VX`: given the two checks'
 statements (`Sig.verify_lean_xmss_sound_Spec`, `Sig.verify_lean_sphincs_sound_Spec`), the layer
 reader's (`LayersOfV`), the claim lists' statements and `verify_sub`'s (`SubSoundW`), a run of
 `main`'s body whose `sp_layer` calls are in its relation (`LayerAt`) gives the statement of the
@@ -128,8 +128,8 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.S
 theorem kids_called (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
+    (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
+    (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) {c : ℕ}
     (hc : c < nKids σ) :
     C fn_idx% «verify_sub» (subArgs rd σ c) [] ∧ ExpTables rd (σ (.n (val% «main» "g_squares"))) ∧
@@ -276,19 +276,19 @@ def LayerAt (C : CallRel) (rd : Reader) : Prop :=
   ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets
 
 /-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's claim `clOf` and
-signature `sigOf` off its `main_loop2` valuation, a raw leanSPHINCS check's claim the
-one its signer's five words hold, its signature `spSigOf` off its `main_loop3` valuation `τ` at the
+signature `sigOf` off its `main_loop3` valuation, a raw leanSPHINCS check's claim the
+one its signer's five words hold, its signature `spSigOf` off its `main_loop4` valuation `τ` at the
 layer valuations `layersOf τ V`. -/
 noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
     (sigOf : Val → LeanXmss.Signature)
     (spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature)
     (layersOf : Val → FrameMap → ℕ → Sig.LName → E) (σ : Val) (rd : Reader)
     (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
-  decWit σ rd (fun args => (clOf (V fn_idx% «main_loop2» args []),
-      sigOf (V fn_idx% «main_loop2» args [])))
+  decWit σ rd (fun args => (clOf (V fn_idx% «main_loop3» args []),
+      sigOf (V fn_idx% «main_loop3» args [])))
     (fun args => (LeanSphincsClaim.ofCells
-        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "s3#3"))) 5),
-      spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)))
+        (readCells rd (V fn_idx% «main_loop4» args [] (.n (val% «main_loop4» "s3#3"))) 5),
+      spSigOf (V fn_idx% «main_loop4» args []) (layersOf (V fn_idx% «main_loop4» args []) V)))
     (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
     (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
     (fun args => aggHints rd (V fn_idx% «aggregate_claims» args []))
@@ -316,33 +316,33 @@ variable {clOf : Val → LeanXmssClaim}
   {layersOf : Val → FrameMap → ℕ → Sig.LName → E}
 
 /-- A raw leanXMSS iteration's `Loop2Out`, off the frame map. -/
-theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
+theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop3» "s3#3")) clOf sigOf)
     {rd : Reader}
     {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
-    {args : List E} (h : C fn_idx% «main_loop2» args []) :
-    Loop2Out C rd args (clOf (V fn_idx% «main_loop2» args []))
-      (sigOf (V fn_idx% «main_loop2» args [])) := by
+    {args : List E} (h : C fn_idx% «main_loop3» args []) :
+    Loop2Out C rd args (clOf (V fn_idx% «main_loop3» args []))
+      (sigOf (V fn_idx% «main_loop3» args [])) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop2 h
   exact loop2Out_of_body hx hp hbx
 
 /-- A raw leanSPHINCS iteration's `Loop3Out`, off the frame map of a memory
 image. -/
-theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop4» "s3#3")) (.n 6)
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf)
     (hly : LayersOfV Layers layersOf)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
-    (hlay : LayerAt C rd) {args : List E} (h : C fn_idx% «main_loop3» args []) :
+    (hlay : LayerAt C rd) {args : List E} (h : C fn_idx% «main_loop4» args []) :
     Loop3Out C rd args (LeanSphincsClaim.ofCells
-        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "s3#3"))) 5))
-      (spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)) := by
+        (readCells rd (V fn_idx% «main_loop4» args [] (.n (val% «main_loop4» "s3#3"))) 5))
+      (spSigOf (V fn_idx% «main_loop4» args []) (layersOf (V fn_idx% «main_loop4» args []) V)) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop3 h
   exact loop3Out_of_body hs hlay hp hbx fun _ _ _ hh => hly rd C V _ _ _ _ hV hh
 
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
 theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop3» "s3#3")) clOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop4» "s3#3")) (.n 6)
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
@@ -366,8 +366,8 @@ and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), 
 `verify_sub`'s with its proof named, at a run whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop3» "s3#3")) clOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop4» "s3#3")) (.n 6)
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) :

@@ -21,7 +21,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
 `main`'s own computed hints pass `pinsAll` (`main_pinned`), `exponent_tables` is exact for free.
 
-`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop3`), of the children's two loops' (`main_loop4`, exact for free, and `main_loop5`, exact where its `verify_sub` trees are: `L5E`) and of `main_loop2`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
+`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop6`, exact for free, and `main_loop7`, exact where its `verify_sub` trees are: `L5E`) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
 (`main_loop0`, `main_loop1`, `statement_digest` for free).
 -/
 
@@ -95,25 +95,25 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
-/-- **`MainGoalsRR`'s fields still given in E form**: `main_loop2` (free, its whole-body check too heavy),
-`main_loop3` and the children's two loops (`aggregate_claims`' is `mainGoalsRR_agE`). -/
+/-- **`MainGoalsRR`'s fields still given in E form**: `main_loop3` (free, its whole-body check too heavy),
+`main_loop4` and the children's two loops (`aggregate_claims`' is `mainGoalsRR_agE`). -/
 structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.withExact.P2
-      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
+      ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
-      p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
+      p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
   l5 : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
   l6 : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l6Args 1) (Returns []) p.withExact.P6 b.B6
 
 variable {fs cert fp iv s w}

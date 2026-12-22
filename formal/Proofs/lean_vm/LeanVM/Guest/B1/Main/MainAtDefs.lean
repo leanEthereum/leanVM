@@ -93,13 +93,13 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
         Returns []⟩,
     ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
         Returns []⟩,
-    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117, m.a77], Lin,
+    ⟨fn_idx% «main_loop3», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117, m.a77], Lin,
       Returns []⟩,
-    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X, gen ^ m.nrx,
+    ⟨fn_idx% «main_loop4», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X, gen ^ m.nrx,
       m.a80, m.tabsW], Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
-  [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), m.l5Args one, Lin, Returns []⟩,
-    ⟨fn_idx% «main_loop5», decide (m.nc ≠ 0), m.l6Args one, Lin, Returns []⟩] ++
+  [⟨fn_idx% «main_loop6», decide (m.nc ≠ 0), m.l5Args one, Lin, Returns []⟩,
+    ⟨fn_idx% «main_loop7», decide (m.nc ≠ 0), m.l6Args one, Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
     [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417], Lin,
       Returns []⟩]) ++

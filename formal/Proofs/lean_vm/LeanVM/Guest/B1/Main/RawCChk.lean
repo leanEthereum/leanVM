@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.RawCChk
 
-  `main`'s raw-signature loop `main_loop3` and `sp_layer`, which it calls, place nothing (by kernel
-  evaluation), for its placed completeness (`main_loop2`'s is `RawAt`'s).
+  `main`'s raw-signature loop `main_loop4` and `sp_layer`, which it calls, place nothing (by kernel
+  evaluation), for its placed completeness (`main_loop3`'s is `RawAt`'s).
 -/
 
 module
@@ -12,9 +12,9 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.Placed
 
 /-!
-# `main_loop3`'s set
+# `main_loop4`'s set
 
-`pureOk`, `pureIn_of_ok`: a pure set by evaluation. `raw4_pure`: `main_loop3`, the leanSPHINCS check
+`pureOk`, `pureIn_of_ok`: a pure set by evaluation. `raw4_pure`: `main_loop4`, the leanSPHINCS check
 inline in it, and `sp_layer`, which it calls, place nothing.
 -/
 
@@ -36,7 +36,7 @@ theorem pureIn_of_ok {S : List FnId} (h : pureOk S = true) : coreProgram.PureIn 
   rw [hf] at h
   exact h
 
-theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop3», fn_idx% «sp_layer»] :=
+theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop4», fn_idx% «sp_layer»] :=
   pureIn_of_ok (by decide +kernel)
 
 end

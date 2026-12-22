@@ -20,8 +20,8 @@ set_option maxRecDepth 100000 in
 theorem spBad_sub : ∀ p ∈ spBad, p.2 = false ∧ p.1 ∈ spBadIdx.map V.n := by decide +kernel
 
 set_option maxRecDepth 100000 in
-/-- Every function but `main_loop3` calls no `sp_layer`, by the recursors (`Memory.calleeOkLR`). -/
-theorem spCallers_check : (coreProgram.all fun fn ↦ fn.id == fn_idx% «main_loop3» ||
+/-- Every function but `main_loop4` calls no `sp_layer`, by the recursors (`Memory.calleeOkLR`). -/
+theorem spCallers_check : (coreProgram.all fun fn ↦ fn.id == fn_idx% «main_loop4» ||
     Memory.calleeOkLR (fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) fn.body) = true := by decide +kernel
 
 end

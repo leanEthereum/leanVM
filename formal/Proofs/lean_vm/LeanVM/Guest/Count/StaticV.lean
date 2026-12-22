@@ -140,9 +140,9 @@ theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
       (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
-/-- **A frame's weight by its core index**: `B2C.pathMax`'s entry, but at `main_loop2`. -/
+/-- **A frame's weight by its core index**: `B2C.pathMax`'s entry, but at `main_loop3`. -/
 theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
-    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop2)) :
+    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop3)) :
     B2C.ωArm C op f = (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0 := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
@@ -155,10 +155,10 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     rw [hi]
     simp [hx]
 
-/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop3` aside). -/
 noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
-  | some j => if f = fn_idx% main_loop2 then B2C.ωArm B2C.xmssArmC op f
+  | some j => if f = fn_idx% main_loop3 then B2C.ωArm B2C.xmssArmC op f
       else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
   | none => B2C.ωArm B2C.xmssArmC op f
 

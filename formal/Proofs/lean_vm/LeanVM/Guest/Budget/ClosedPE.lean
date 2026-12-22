@@ -188,11 +188,11 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       (mainPredsH iv s w (hDvNH w) (Pvs w)).Pd t → t.weight (ω op) ≤ Kd op s w)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop4) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ K5 op s w)
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ K6 op s w)
     (hwords : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
@@ -254,11 +254,11 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ω op) + jt op) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop4) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ l5Lin (c5 op) (s5 op) (work s w))
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ l6Lin (v5 op) (work s w)) :
     MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf ω H c5 s5 v5 jt) :=
@@ -285,13 +285,13 @@ end LeanVM.Guest.Budget
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop2`, `main_loop3` and the children's loops complete
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4` and the children's loops complete
 by trees of their predicates whose every node is exact (`MainGoalsRE`).
 `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the
 other callees exact for free, the children's loops' route R forms their E forms'.
 
 `VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`:
-`MainExactHyp` from it, `main_loop2` exact for free (`main_loop2_exactFree`, checked by chunks), `main_loop3` by
+`MainExactHyp` from it, `main_loop3` exact for free (`main_loop3_exactFree`, checked by chunks), `main_loop4` by
 `mainGoalsRE_l4`, the children's loops by `mainGoalsRR_l5E` and `mainGoalsRR_l6E`; `vsExactHyp`: `VsExactHyp` holds
 (`verifySubGoalsTBR_deployedE`).
 -/
@@ -309,7 +309,7 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 @[expose] public section
 
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
-`main_loop2`, `main_loop3` and the children's loops (`MainExactHyp`). -/
+`main_loop3`, `main_loop4` and the children's loops (`MainExactHyp`). -/
 theorem mainCompletePE_deployed (hE : MainExactHyp) :
     MainCompletePE B2C.fs B2C.cert B2C.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
   mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := mainPopsD)
@@ -348,11 +348,11 @@ def VsExactHyp : Prop :=
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
-/-- **`MainExactHyp` given each child's `verify_sub` call's trees exact**: `main_loop2` exact for free, `main_loop3` by
+/-- **`MainExactHyp` given each child's `verify_sub` call's trees exact**: `main_loop3` exact for free, `main_loop4` by
 `mainGoalsRE_l4`, the children's statements' loop by `mainGoalsRR_l5E`, their proofs' loop by `mainGoalsRR_l6E`. -/
 theorem mainExactHyp_of_vs (h : VsExactHyp) : MainExactHyp := fun iv s w hr hl hok =>
   { l3 := fun h0 => (B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
-      (B1.everyOn_exact main_loop2_exactFree)
+      (B1.everyOn_exact main_loop3_exactFree)
     l4 := B1.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
     l5 := B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (childListPopsHyp _ _ _ hr hl) fun _ => rfl
     l6 := B1.Main.mainGoalsRR_l6E bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }

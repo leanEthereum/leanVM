@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Lift.Loop3Loads
 
-  `main_loop3`'s loads, by the kernel over the core data: the cover word, the claim's
+  `main_loop4`'s loads, by the kernel over the core data: the cover word, the claim's
   `CLAIM_CELLS` words and four words of the window table.
 -/
 
@@ -10,17 +10,17 @@ module
 public import LeanVM.Guest.Data.Names
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+import LeanVM.Guest.Data.ValNames.«main_loop4»
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 
 /-!
-# `main_loop3`'s loads, on the data
+# `main_loop4`'s loads, on the data
 
 `lokListT t ss`: every atom of `ss`, in every branch and arm, passes `t`; calls are allowed.
 `walk_lok`: a walk of such statements has only atoms passing `t`. `l3Load`: a load of the cover
 word (`s2#1`), of the claim's cells (`s3#3`, below `CLAIM_CELLS`), or of the window table at one of
-the four pointers of the leanSPHINCS check's digest bytes; `loop3_lok`: `main_loop3`'s body
+the four pointers of the leanSPHINCS check's digest bytes; `loop3_lok`: `main_loop4`'s body
 passes it.
 A module of its own: it imports only the data.
 -/
@@ -127,25 +127,25 @@ theorem walk_lok (t : Atom → Bool) (σ : Val) (ss : List Stmt) :
 
 end Walk
 
-/-- The window table's four pointers in `main_loop3`, `tabs · junk[j]` of the digest's four hinted bytes. -/
+/-- The window table's four pointers in `main_loop4`, `tabs · junk[j]` of the digest's four hinted bytes. -/
 def l3TabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#0", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#5",
-    val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#11", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#18"]
+  [val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#0", val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#5",
+    val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#11", val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#18"]
 
-/-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#3`, the window table at
+/-- **`main_loop4`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#3`, the window table at
 its four pointers; the pointer's fields compared by `Nat.beq`. -/
 def l3Load : Atom → Bool
   | .load _ ⟨path, tag, idx⟩ off =>
     path.isEmpty && Nat.beq tag 0 &&
-      ((Nat.beq idx (val% «main_loop3» "s2#1") && Nat.beq off 0) ||
-        (Nat.beq idx (val% «main_loop3» "s3#3") && Nat.blt off (guest_const% CLAIM_CELLS)) ||
+      ((Nat.beq idx (val% «main_loop4» "s2#1") && Nat.beq off 0) ||
+        (Nat.beq idx (val% «main_loop4» "s3#3") && Nat.blt off (guest_const% CLAIM_CELLS)) ||
         (l3TabPtrs.any (Nat.beq idx) && Nat.beq off 0))
   | _ => true
 
 /-- What `l3Load` admits. -/
 theorem l3Load_load {d p : V} {off : ℕ} (h : l3Load (.load d p off) = true) :
-    (p = .n (val% «main_loop3» "s2#1") ∧ off = 0) ∨
-      (p = .n (val% «main_loop3» "s3#3") ∧ off < guest_const% CLAIM_CELLS) ∨
+    (p = .n (val% «main_loop4» "s2#1") ∧ off = 0) ∨
+      (p = .n (val% «main_loop4» "s3#3") ∧ off < guest_const% CLAIM_CELLS) ∨
       (∃ k ∈ l3TabPtrs, p = .n k ∧ off = 0) := by
   obtain ⟨path, tag, idx⟩ := p
   have hb (a b : ℕ) : Nat.beq a b = decide (a = b) := Bool.eq_iff_iff.mpr (by simp)
@@ -158,8 +158,8 @@ theorem l3Load_load {d p : V} {off : ℕ} (h : l3Load (.load d p off) = true) :
   · exact Or.inr (Or.inl ⟨rfl, h⟩)
   · exact Or.inr (Or.inr ⟨_, hk, rfl, rfl⟩)
 
-/-- **`main_loop3`'s body loads only `l3Load`'s words**, by the kernel. -/
-theorem loop3_lok : lokListT l3Load (fn% «main_loop3»).body = true := by
+/-- **`main_loop4`'s body loads only `l3Load`'s words**, by the kernel. -/
+theorem loop3_lok : lokListT l3Load (fn% «main_loop4»).body = true := by
   decide +kernel
 
 end

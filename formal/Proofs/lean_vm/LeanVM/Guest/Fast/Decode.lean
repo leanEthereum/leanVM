@@ -8,7 +8,7 @@ import LeanVM.Guest.Fast.SphincsTablesCheck
 import LeanVM.Guest.B1.Sig.XmssLinks5
 import LeanVM.Guest.B1.Sig.SphincsEnd
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 
 /-!
 # The guest's decoder, its frames by index
@@ -85,10 +85,10 @@ theorem spSigOfA_layers (V : FrameMap) (τ : Val) :
     spLayerRetsA_eq sphincs_maps_distinct.1 sphincsOwn_maps τ hl, canon_sp_layer]
   rfl
 
-/-- **The claim's pointer** the table holds is `main_loop3`'s `s3#3`, the check's `signer`. -/
-theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop3» "s3#3")) := by
+/-- **The claim's pointer** the table holds is `main_loop4`'s `s3#3`, the check's `signer`. -/
+theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop4» "s3#3")) := by
   unfold spSignerA spWordA
-  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop3» "s3#3" from by decide +kernel]
+  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop4» "s3#3" from by decide +kernel]
 
 /-- **The witnesses are equal.** -/
 theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
@@ -98,7 +98,7 @@ theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
     xmssClaimA_eq Sig.x_distinct xmssOwn_xMap,
     xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
     spSignerA_s3, spSigOfA_layers, dvWitN_eq,
-    vsPiOfN_eq, canon_xmss, canon_main_loop3, canon_da_verify, canon_verify_sub,
+    vsPiOfN_eq, canon_xmss, canon_main_loop4, canon_da_verify, canon_verify_sub,
     canon_aggregate_claims]
 
 /-- **The decoder reads the frames by index**, through the restated readers, the cursor's length

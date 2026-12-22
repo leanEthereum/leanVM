@@ -25,7 +25,7 @@ reference), and a word of the memory by a load through it at offset `0` or a hea
 
 Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a power below
 `maxCells`. In the deployed guest: `dup_claims` in `main_loop0` and `main_loop1`, `child_defer` in
-`main_loop4` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
+`main_loop6` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
 computed from or passed as parameters.
 -/
 

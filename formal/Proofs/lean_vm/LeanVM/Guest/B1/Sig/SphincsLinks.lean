@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinks
 
-  `verify_lean_sphincs`'s link, in pieces: its statements in `main_loop3`, the map, the cuts and
+  `verify_lean_sphincs`'s link, in pieces: its statements in `main_loop4`, the map, the cuts and
   each piece's check.
 -/
 
@@ -10,10 +10,10 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SpNameToExpr
 public import LeanVM.Guest.Ref.Link
-public import LeanVM.Guest.Pack.main_loop3.Core
+public import LeanVM.Guest.Pack.main_loop4.Core
 public import LeanVM.KernelRfl
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SphincsRef
@@ -22,7 +22,7 @@ meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 /-!
 # `verify_lean_sphincs`, linked in pieces
 
-`verify_lean_sphincs(signer, tabs)` is inline in `main_loop3`: its statements `sphSeg`, from the
+`verify_lean_sphincs(signer, tabs)` is inline in `main_loop4`: its statements `sphSeg`, from the
 claim's hint to the loop counter's step, read the values `sphPre` lists: the claim's pointer, the
 window table, and the hints a definition reads before any command names them (the index's pieces
 and the top windows' parts, which the key cells sum; each FORS tree's `fq` and the top layer's
@@ -33,7 +33,7 @@ against `sphincsRef` is too large for one kernel evaluation, so it is checked in
 bottom layer, the middle layer, the top layer's call with its first window, its second window, its
 third with the digest's cells (`sphCuts`); the commands likewise (`sphRefCuts`), all against one
 map, `sphMap`. The map is computed when this module is elaborated (`sphincs_map%`: the inference
-`inferA` run on the statements read off `main_loop3`'s definition, as a function of the values
+`inferA` run on the statements read off `main_loop4`'s definition, as a function of the values
 `sphPre`), unverified: a wrong entry can only make a piece's check fail. Piece `i` starts from the
 values `sphKs[i]` known and leaves those of `sphKs[i + 1]` known (`sphincs_ks%`, computed at
 elaboration). A piece's check is `sphPiece`, decided against the piece's commands as a literal
@@ -47,37 +47,37 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 meta section
 
-/-- The statements of `main_loop3` from `a` to `b`. -/
+/-- The statements of `main_loop4` from `a` to `b`. -/
 def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
-  let f ← Ref.Elab.decFn ``Fn.«main_loop3».core
+  let f ← Ref.Elab.decFn ``Fn.«main_loop4».core
   return (f.body.drop a).take (b - a)
 
 /-- Each FORS tree's first `fq` value (`sphFq0`). -/
 def sphFq0M : List Nat :=
   
-  [val% «main_loop3» "fq[0]@1",
-    val% «main_loop3» "fq[0]@2",
-    val% «main_loop3» "fq[0]@3",
-    val% «main_loop3» "fq[0]@4",
-    val% «main_loop3» "fq[0]@5",
-    val% «main_loop3» "fq[0]@6",
-    val% «main_loop3» "fq[0]@7",
-    val% «main_loop3» "fq[0]@8",
-    val% «main_loop3» "fq[0]@9",
-    val% «main_loop3» "fq[0]@10",
-    val% «main_loop3» "fq[0]@11",
-    val% «main_loop3» "fq[0]@12",
-    val% «main_loop3» "fq[0]@13",
-    val% «main_loop3» "fq[0]@14",
-    val% «main_loop3» "fq[0]@15",
-    val% «main_loop3» "fq[0]@16",
-    val% «main_loop3» "fq[0]@17"]
+  [val% «main_loop4» "fq[0]@1",
+    val% «main_loop4» "fq[0]@2",
+    val% «main_loop4» "fq[0]@3",
+    val% «main_loop4» "fq[0]@4",
+    val% «main_loop4» "fq[0]@5",
+    val% «main_loop4» "fq[0]@6",
+    val% «main_loop4» "fq[0]@7",
+    val% «main_loop4» "fq[0]@8",
+    val% «main_loop4» "fq[0]@9",
+    val% «main_loop4» "fq[0]@10",
+    val% «main_loop4» "fq[0]@11",
+    val% «main_loop4» "fq[0]@12",
+    val% «main_loop4» "fq[0]@13",
+    val% «main_loop4» "fq[0]@14",
+    val% «main_loop4» "fq[0]@15",
+    val% «main_loop4» "fq[0]@16",
+    val% «main_loop4» "fq[0]@17"]
 
 /-- The values the segment's names start from (`sphPre`). -/
 def sphPreM : List V :=
-  [.n (val% «main_loop3» "s3#3"), .n (val% «main_loop3» "tabs")] ++
-    (List.range 14).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
-    (List.range 21).map (fun k => .n (val% «main_loop3» "q[0]" + k)) ++
+  [.n (val% «main_loop4» "s3#3"), .n (val% «main_loop4» "tabs")] ++
+    (List.range 14).map (fun j => .n (val% «main_loop4» "hx[0]" + j)) ++
+    (List.range 21).map (fun k => .n (val% «main_loop4» "q[0]" + k)) ++
     ((List.range 17).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0M.getD ch 0 + z))
 
 /-- The function of the segment: the values it starts from its parameters. -/
@@ -144,20 +144,20 @@ attribute [local term_elab sphincsKsStx] elabSphincsKs
 
 @[expose] public section
 
-/-- Where the check starts: the claim's hint, after `main_loop3`'s eleven statements of prelude. -/
+/-- Where the check starts: the claim's hint, after `main_loop4`'s eleven statements of prelude. -/
 def sphPP : ℕ := 11
 
 /-- Where it ends: the counter's step. -/
-def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
+def sphEndPos : ℕ := pos% «main_loop4» "s5#0"
 
-/-- **`verify_lean_sphincs`'s statements in `main_loop3`.** -/
-noncomputable def sphSeg : List Stmt := ((Fn.«main_loop3».core).body.drop sphPP).take (sphEndPos - sphPP)
+/-- **`verify_lean_sphincs`'s statements in `main_loop4`.** -/
+noncomputable def sphSeg : List Stmt := ((Fn.«main_loop4».core).body.drop sphPP).take (sphEndPos - sphPP)
 
 /-- The claim's pointer, an entry of the coverage table. -/
-abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
+abbrev sphSigner : V := .n (val% «main_loop4» "s3#3")
 
 /-- The window table `tabs`, `main`'s. -/
-abbrev sphBb : V := .n (val% «main_loop3» "tabs")
+abbrev sphBb : V := .n (val% «main_loop4» "tabs")
 
 /-- The map, computed at elaboration. -/
 noncomputable def sphMap : Map SphName := sphincs_map% 11 434
@@ -179,30 +179,30 @@ def sphKs : List ℕ := sphincs_ks% 11 434
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=
   
-  [val% «main_loop3» "fq[0]@1",
-    val% «main_loop3» "fq[0]@2",
-    val% «main_loop3» "fq[0]@3",
-    val% «main_loop3» "fq[0]@4",
-    val% «main_loop3» "fq[0]@5",
-    val% «main_loop3» "fq[0]@6",
-    val% «main_loop3» "fq[0]@7",
-    val% «main_loop3» "fq[0]@8",
-    val% «main_loop3» "fq[0]@9",
-    val% «main_loop3» "fq[0]@10",
-    val% «main_loop3» "fq[0]@11",
-    val% «main_loop3» "fq[0]@12",
-    val% «main_loop3» "fq[0]@13",
-    val% «main_loop3» "fq[0]@14",
-    val% «main_loop3» "fq[0]@15",
-    val% «main_loop3» "fq[0]@16",
-    val% «main_loop3» "fq[0]@17"]
+  [val% «main_loop4» "fq[0]@1",
+    val% «main_loop4» "fq[0]@2",
+    val% «main_loop4» "fq[0]@3",
+    val% «main_loop4» "fq[0]@4",
+    val% «main_loop4» "fq[0]@5",
+    val% «main_loop4» "fq[0]@6",
+    val% «main_loop4» "fq[0]@7",
+    val% «main_loop4» "fq[0]@8",
+    val% «main_loop4» "fq[0]@9",
+    val% «main_loop4» "fq[0]@10",
+    val% «main_loop4» "fq[0]@11",
+    val% «main_loop4» "fq[0]@12",
+    val% «main_loop4» "fq[0]@13",
+    val% «main_loop4» "fq[0]@14",
+    val% «main_loop4» "fq[0]@15",
+    val% «main_loop4» "fq[0]@16",
+    val% «main_loop4» "fq[0]@17"]
 
 /-- The values the check starts from: the pointer, the window table, and the hints a definition
 reads before any command names them: the index's pieces, the top windows' parts, each FORS tree's
 `fq` cells, the top layer's `qt` cells, and the claim's `c[12]`, which `c[4]`'s rebuild reads. -/
 def sphPre : List V :=
-  [sphSigner, sphBb] ++ (List.range 14).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
-    (List.range 21).map (fun k => .n (val% «main_loop3» "q[0]" + k)) ++
+  [sphSigner, sphBb] ++ (List.range 14).map (fun j => .n (val% «main_loop4» "hx[0]" + j)) ++
+    (List.range 21).map (fun k => .n (val% «main_loop4» "q[0]" + k)) ++
     ((List.range 17).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0.getD ch 0 + z))
 
 /-- Piece `i` of the statements. -/

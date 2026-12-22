@@ -11,10 +11,10 @@ LeanVM.Guest.B1.Sig.XmssLinks5	50.0	50.0	6300	5400	410.0
 LeanVM.Guest.B1.Sig.XmssSegPops	30.0	30.0	4700	3800	240.0
 LeanVM.Guest.B1.Tables.VtC.ATExact	10.0	20.0	5400	3800	130.0
 LeanVM.Guest.B1.VerifySub.C.Body	30.0	30.0	6200	5100	190.0
-LeanVM.Guest.Bridge.WitChk.W_main_loop2	20.0	20.0	4100	3100	80.0
+LeanVM.Guest.Bridge.WitChk.W_main_loop3	20.0	20.0	4100	3100	80.0
 LeanVM.Guest.CoreMode.Gen.verify_tables.Core	30.0	30.0	4500	3100	180.0
-LeanVM.Guest.Pack.main_loop2.EmitW10	10.0	10.0	5500	4800	90.0
-LeanVM.Guest.Pack.main_loop2.EmitW11	10.0	10.0	5400	4700	90.0
-LeanVM.Guest.Pack.main_loop2.EmitW12	10.0	10.0	5200	4500	90.0
-LeanVM.Guest.Pack.main_loop2.EmitW13	10.0	10.0	4700	4000	90.0
+LeanVM.Guest.Pack.main_loop3.EmitW10	10.0	10.0	5500	4800	90.0
+LeanVM.Guest.Pack.main_loop3.EmitW11	10.0	10.0	5400	4700	90.0
+LeanVM.Guest.Pack.main_loop3.EmitW12	10.0	10.0	5200	4500	90.0
+LeanVM.Guest.Pack.main_loop3.EmitW13	10.0	10.0	4700	4000	90.0
 LeanVM.Protocol.LeanIsa.Opcode	20.0	20.0	5600	4300	110.0

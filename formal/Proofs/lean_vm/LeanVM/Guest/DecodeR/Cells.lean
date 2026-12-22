@@ -178,12 +178,12 @@ theorem spLayerWordsList_size : slWordsSize ≤ spLayerWordsList.length := by de
 
 /-- Entry `j` of leanXMSS's owner table, at its cell. -/
 theorem xmssFrame_at {j : ℕ} (hj : j < xWordsSize) :
-    siteAt cellTabs.xmssFrame j = cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
+    siteAt cellTabs.xmssFrame j = cellOf (fn_idx% main_loop3) (xmssWordsList.getD j 0) := by
   rw [show cellTabs.xmssFrame = xmssFrameCells.toArray from rfl, siteAt_line (xmssFrame_ok conts) (hj.trans_le xmssWordsList_size), getN_eq]
 
-/-- Entry `j` of `main_loop3`'s owner table, at its cell. -/
+/-- Entry `j` of `main_loop4`'s owner table, at its cell. -/
 theorem sphincsFrame_at {j : ℕ} (hj : j < spWordsSize) :
-    siteAt cellTabs.sphincsFrame j = cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
+    siteAt cellTabs.sphincsFrame j = cellOf (fn_idx% main_loop4) (spWordsList.getD j 0) := by
   rw [show cellTabs.sphincsFrame = sphincsFrameCells.toArray from rfl, siteAt_line (sphincsFrame_ok conts) (hj.trans_le spWordsList_size), getN_eq]
 
 /-- Entry `j` of `sp_layer`'s owner table, at its cell. -/

@@ -33,7 +33,7 @@ tree track's top frame (`trackAt_X`) is an honest instance of the function (`Ref
 among its events left, its outputs at the frame's cells from the instruction's `out` (`Bridge.keccak_atom_at`). A cell
 `out + k` the frame walk does not know written is one of the function's fresh cells (`CoreMode.knownW_fresh`, the
 walk being the one core data at the function's entry carries, `CoreMode.frameOf`); the checks on those (`FreshOk`)
-put it in `main_loop2`, `main_loop3` or `sp_layer`, within the frame, on no hint-only cell and on no output
+put it in `main_loop3`, `main_loop4` or `sp_layer`, within the frame, on no hint-only cell and on no output
 `B1.Sig.PlacedZero.badList` excludes but the dead values (`badNonDead`). So the output is at byte `0`, its second
 cell a canonical slot (`B1.Sig.PlacedZero.placedZero_insts`; for a dead value `Memory.atomDeadOk` gives the byte and
 the reference tree's canonical dead values, `Ref.Ok.dead`, the slot), and the frame holds it at the cell
@@ -97,11 +97,11 @@ theorem pastZero_zero_one {w : E} (h : SlotTail w) : PastZero 0 1 w := by
 (`Ref.Ok.dead`), so their certificate cells need no check. -/
 def badNonDead (f : FnId) : List V := (badList f).filter (· ∉ deadList f)
 
-/-- **The checks on the frame walks' fresh cells**: each of `main_loop2`, `main_loop3` or `sp_layer`, within the
+/-- **The checks on the frame walks' fresh cells**: each of `main_loop3`, `main_loop4` or `sp_layer`, within the
 frame past its header, on no hint-only cell, and on no certificate cell of an output of `badNonDead`. -/
 def FreshOk : Prop :=
   ∀ j < nFns, ∀ o ∈ CoreMode.freshOf j,
-    ((coreOf j).id = fn_idx% «main_loop2» ∨ (coreOf j).id = fn_idx% «main_loop3» ∨
+    ((coreOf j).id = fn_idx% «main_loop3» ∨ (coreOf j).id = fn_idx% «main_loop4» ∨
       (coreOf j).id = fn_idx% «sp_layer») ∧ 2 ≤ o ∧ o < fsN j ∧ (∀ p ∈ extraOf j, p.2 ≠ o) ∧
     ∀ v ∈ badNonDead (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o
 
@@ -134,7 +134,7 @@ of the three functions, no cell below `2` or from the frame's size on, no hint-o
 certificate cell among them. -/
 noncomputable def freshChk (j s : ℕ) : Bool :=
   Nat.beq s 0 ||
-    ((coreOf j).id == fn_idx% «main_loop2» || (coreOf j).id == fn_idx% «main_loop3» ||
+    ((coreOf j).id == fn_idx% «main_loop3» || (coreOf j).id == fn_idx% «main_loop4» ||
         (coreOf j).id == fn_idx% «sp_layer») &&
       Nat.beq (s >>> fsN j) 0 && Nat.beq (s &&& 3) 0 && (extraOf j).all (fun p ↦ !s.testBit p.2) &&
       (badNonDead (coreOf j).id).all fun v ↦ Nat.blt v.idx (2 ^ 30) && !s.testBit ((certOf j).locs.getD v.idx 0)
@@ -146,7 +146,7 @@ theorem freshChk_tab :
   decide +kernel
 
 theorem freshOk_of_chk {j o s : ℕ} (hc : freshChk j s = true) (ho : s.testBit o = true) :
-    ((coreOf j).id = fn_idx% «main_loop2» ∨ (coreOf j).id = fn_idx% «main_loop3» ∨
+    ((coreOf j).id = fn_idx% «main_loop3» ∨ (coreOf j).id = fn_idx% «main_loop4» ∨
       (coreOf j).id = fn_idx% «sp_layer») ∧ 2 ≤ o ∧ o < fsN j ∧ (∀ p ∈ extraOf j, p.2 ≠ o) ∧
     ∀ v ∈ badNonDead (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o := by
   simp only [freshChk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Nat.beq_eq, List.all_eq_true,

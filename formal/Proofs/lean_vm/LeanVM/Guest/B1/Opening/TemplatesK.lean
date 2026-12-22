@@ -18,7 +18,7 @@ public import LeanVM.Guest.FormsK
 # The opening's templates on fast forms
 
 `kernel_copy verbatim` copies the templates of `opening_queries` and `level0_row` (`Level0T`) as
-`Sig/XmssSegK.lean` does `main_loop2`'s, for `kernel_rfl … on_copies`.
+`Sig/XmssSegK.lean` does `main_loop3`'s, for `kernel_rfl … on_copies`.
 -/
 
 namespace LeanVM.Guest.B1

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroFns
 
-  The signature functions' placed writes into fresh slots: `__loop2_main` (leanXMSS), `__loop3_main`
+  The signature functions' placed writes into fresh slots: `__loop3_main` (leanXMSS), `__loop4_main`
   (leanSPHINCS) and `sp_layer`, by `PlacedZero`'s dataflow.
 -/
 
@@ -26,15 +26,15 @@ import LeanVM.Guest.Memory
 /-!
 # The signature functions' placed writes
 
-The only functions with placed `KECCAK`s are leanXMSS's loop (`main_loop2`), leanSPHINCS's (`main_loop3`) and
+The only functions with placed `KECCAK`s are leanXMSS's loop (`main_loop3`), leanSPHINCS's (`main_loop4`) and
 `sp_layer`. Each has its bad values (`xBad`, `lBad`, `spBad`: `badOf` after `nPasses` passes): the writes into
 the hinted key grids and claim cells, whose indices `badList` lists (`xBad_sub`, `lBad_sub`, `spBad_sub`, by the
 kernel, `PlacedZeroK/`). Every other placed write is at byte `0` and its second cell a canonical slot tail (`placed_loop2`,
 `placed_loop3`, `placed_spLayer`). `sp_layer` returns its leaf, a fresh slot whose second cell only its caller's
-next node checks: its fact asks that of its returned values, which `main_loop3` gives at each call
+next node checks: its fact asks that of its returned values, which `main_loop4` gives at each call
 (`calls_loop3`). `placedZero_insts`: on every instance of a valid tree of `main`, through the instance's caller
-(`insts_parent`), `main_loop3` the only caller of `sp_layer` (`SpCallers`). The analysis finds the argument
-`sp_layer` reads as a value slot's second cell (`spPins`), so the slots `main_loop3` hands it are not among
+(`insts_parent`), `main_loop4` the only caller of `sp_layer` (`SpCallers`). The analysis finds the argument
+`sp_layer` reads as a value slot's second cell (`spPins`), so the slots `main_loop4` hands it are not among
 `lBad`'s values.
 -/
 
@@ -48,11 +48,11 @@ open LeanVM.Guest.Value.Keccak (SlotTail)
 theorem spLayer_found : coreProgram.find? (fn_idx% «sp_layer») = some (fn% «sp_layer») :=
   coreProgram_find?_at (j := idx% «sp_layer») rfl
 
-theorem loop2_found : coreProgram.find? (fn_idx% «main_loop2») = some (fn% «main_loop2») :=
-  coreProgram_find?_at (j := idx% «main_loop2») rfl
-
-theorem loop3_found : coreProgram.find? (fn_idx% «main_loop3») = some (fn% «main_loop3») :=
+theorem loop2_found : coreProgram.find? (fn_idx% «main_loop3») = some (fn% «main_loop3») :=
   coreProgram_find?_at (j := idx% «main_loop3») rfl
+
+theorem loop3_found : coreProgram.find? (fn_idx% «main_loop4») = some (fn% «main_loop4») :=
+  coreProgram_find?_at (j := idx% «main_loop4») rfl
 
 theorem smOk_noPins (rd : Reader) : SmOk coreProgram rd noPins := fun _ _ _ _ _ h ↦ by cases h
 
@@ -65,19 +65,19 @@ theorem smOk_l3 (rd : Reader) : SmOk coreProgram rd l3Sm := by
 
 variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Tree} {args rets : List E}
 
-/-- **`main_loop2`'s placed writes outside `xBad`** are at byte `0`, their second cells canonical slot tails. -/
-theorem placed_loop2 (hv : (Tree.node (fn_idx% «main_loop2») σ bufs kids).Valid coreProgram rd args rets) :
-    PlacedOk σ xBad ((Tree.node (fn_idx% «main_loop2») σ bufs kids).events coreProgram) :=
+/-- **`main_loop3`'s placed writes outside `xBad`** are at byte `0`, their second cells canonical slot tails. -/
+theorem placed_loop2 (hv : (Tree.node (fn_idx% «main_loop3») σ bufs kids).Valid coreProgram rd args rets) :
+    PlacedOk σ xBad ((Tree.node (fn_idx% «main_loop3») σ bufs kids).events coreProgram) :=
   (valid_sound (rp := noPins) (rp0 := []) loop2_found nPasses (smOk_noPins rd) hv fun _ h ↦ by cases h).1
 
-/-- **`main_loop3`'s placed writes outside `lBad`.** -/
-theorem placed_loop3 (hv : (Tree.node (fn_idx% «main_loop3») σ bufs kids).Valid coreProgram rd args rets) :
-    PlacedOk σ lBad ((Tree.node (fn_idx% «main_loop3») σ bufs kids).events coreProgram) :=
+/-- **`main_loop4`'s placed writes outside `lBad`.** -/
+theorem placed_loop3 (hv : (Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
+    PlacedOk σ lBad ((Tree.node (fn_idx% «main_loop4») σ bufs kids).events coreProgram) :=
   (valid_sound (rp := l3Rp) (rp0 := []) loop3_found nPasses (smOk_l3 rd) hv fun _ h ↦ by cases h).1
 
-/-- **`main_loop3`'s calls of `sp_layer` return a canonical slot**: the second cell, outside `lBad`. -/
-theorem calls_loop3 (hv : (Tree.node (fn_idx% «main_loop3») σ bufs kids).Valid coreProgram rd args rets) :
-    CallOk σ l3Rp lBad ((Tree.node (fn_idx% «main_loop3») σ bufs kids).events coreProgram) :=
+/-- **`main_loop4`'s calls of `sp_layer` return a canonical slot**: the second cell, outside `lBad`. -/
+theorem calls_loop3 (hv : (Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
+    CallOk σ l3Rp lBad ((Tree.node (fn_idx% «main_loop4») σ bufs kids).events coreProgram) :=
   (valid_sound (rp := l3Rp) (rp0 := []) loop3_found nPasses (smOk_l3 rd) hv fun _ h ↦ by cases h).2
 
 /-- **`sp_layer`'s placed writes outside `spBad`**, when its caller pins its returned leaf's second cell. -/
@@ -89,7 +89,7 @@ theorem placed_spLayer (hv : (Tree.node (fn_idx% «sp_layer») σ bufs kids).Val
     subst hk
     simpa [List.getD_eq_getElem?_getD, hw] using hpre).1
 
-/-! ## `main_loop2`'s check, from its chunks -/
+/-! ## `main_loop3`'s check, from its chunks -/
 
 /-- The analysis' pass over the chunks. -/
 theorem x_pass : ∀ i < 30, anL noPins [] (xS1 i) (xCs.getD i []) = (some (xS1 (i + 1)), none)
@@ -182,7 +182,7 @@ theorem xBad_sub : ∀ p ∈ xBad, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by
   exact chkL_chain noPins noPins [] [] _ xCs xT xNF xLast
     (by rw [xCs_length]; exact x_chk) (by rw [xCs_length]; exact x_last)
 
-/-! ## `main_loop3`'s check, from its chunks -/
+/-! ## `main_loop4`'s check, from its chunks -/
 
 theorem l3Sm_eq : l3Sm = l3SmK := by
   funext g
@@ -242,11 +242,11 @@ theorem not_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false ∧ p.
 theorem not_ret_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false ∧ p.1 ∈ L) (v : V) : (v, true) ∉ B :=
   fun hm ↦ by cases (h _ hm).1
 
-/-- **`sp_layer` is called by `main_loop3` alone.** -/
+/-- **`sp_layer` is called by `main_loop4` alone.** -/
 def SpCallers : Prop :=
-  ∀ g fn, coreProgram.find? g = some fn → fn_idx% «sp_layer» ∈ Memory.Stmt.blockCallees fn.body → g = fn_idx% «main_loop3»
+  ∀ g fn, coreProgram.find? g = some fn → fn_idx% «sp_layer» ∈ Memory.Stmt.blockCallees fn.body → g = fn_idx% «main_loop4»
 
-/-- **`main_loop3` is `sp_layer`'s only caller.** -/
+/-- **`main_loop4` is `sp_layer`'s only caller.** -/
 theorem spCallers_guest : SpCallers := by
   intro g fn hf hm
   unfold Program.find? at hf
@@ -270,7 +270,7 @@ cell a canonical slot tail, its cell in the frame's `2^30` words: on every insta
 theorem placedZero_insts {t : Tree} (hv : t.Valid coreProgram rd [] []) (hm : t.name = fn_idx% «main»)
     (hcall : SpCallers) (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (p : ℕ × ℕ) (hdr : E × E) :
     ∀ I ∈ t.insts fs coreProgram.loop H p hdr, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
-      f = fn_idx% «main_loop2» ∨ f = fn_idx% «main_loop3» ∨ f = fn_idx% «sp_layer» →
+      f = fn_idx% «main_loop3» ∨ f = fn_idx% «main_loop4» ∨ f = fn_idx% «sp_layer» →
       ∀ ins outs fl c, Ev.atom (.keccak ins outs fl) ∈ I.t.events coreProgram → fl.place = some c →
         ∀ k (hk : k < outs.length), outs[k] ∉ badList f →
           c.val = 0 ∧ (k = 1 → SlotTail (σ outs[k])) ∧ outs[k].idx < 2 ^ 30 := by
@@ -298,7 +298,7 @@ theorem placedZero_insts {t : Tree} (hv : t.Valid coreProgram rd [] []) (hm : t.
     rw [hIt] at hname hIv
     simp only [Tree.name] at hname
     rw [hJt] at hJv hc0
-    have hg : g = fn_idx% «main_loop3» := by
+    have hg : g = fn_idx% «main_loop4» := by
       obtain ⟨fnJ, hfJ, -, es, vs, hw, -⟩ := hJv
       refine hcall g fnJ hfJ ?_
       rw [events_node hfJ hw] at hc0

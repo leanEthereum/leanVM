@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroK.LPass
 
-  `main_loop3`'s analysis' pass over its chunks: each chunk's facts and the returned facts, written out at
+  `main_loop4`'s analysis' pass over its chunks: each chunk's facts and the returned facts, written out at
   elaboration (`kernel_val`), and the claims `L0` and `L1` check of them.
 -/
 

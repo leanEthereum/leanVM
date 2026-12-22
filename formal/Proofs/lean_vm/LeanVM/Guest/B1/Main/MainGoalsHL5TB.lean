@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop4
+import LeanVM.Guest.Data.ValNames.main_loop6
 public import LeanVM.Guest.Memory.Alloc
 public import Security.GuestSoundness
 import LeanVM.Guest.B1.Da.AtBase
@@ -52,7 +52,7 @@ def loopChainB (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ℕ → ℕ �
 /-- **The honest children loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
 iteration within its frame and its callees' bounds (`l5K`). -/
 def l5B (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss : ℕ → ℕ) (w : NodeWitness) : ℕ :=
-  loopChainB fs fn_idx% «main_loop4» (fun c => l5K SB (Bxs c) (Bss c)) (w.children.length - 1) 0
+  loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c)) (w.children.length - 1) 0
 
 end
 end LeanVM.Guest.B1.Main

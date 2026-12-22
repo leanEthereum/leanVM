@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Sig.SpLayerLinks3
 # leanSPHINCS's owner tables, checked
 
 The literal tables of `Fast/SphincsTables.lean` (`scripts/decoder-owners`) hold the owners of the
-names leanSPHINCS's reader reads, in `main_loop3`'s link's map `sphMap` and in `sp_layer`'s own
+names leanSPHINCS's reader reads, in `main_loop4`'s link's map `sphMap` and in `sp_layer`'s own
 `slMap`, by kernel evaluation of the decided check (`sphincsOwnB`: one pass over each table).
 -/
 

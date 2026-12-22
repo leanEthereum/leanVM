@@ -102,8 +102,8 @@ noncomputable def preOk : Bool :=
   A.any (isConstAt (.n (val% «main» "s44#3")) 133823759239872512 0) &&
   isMul A (.n (val% «main» "s44#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s44#3")) &&
   isMul A (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")) &&
-  guardOk P (.n (val% «main» "s43#1")) fn_idx% «main_loop2» (.n (val% «main» "s43#2")) (.n (val% «main» "meta[2]")) [.n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] &&
-  guardOk P (.n (val% «main» "s44#1")) fn_idx% «main_loop3» (.n (val% «main» "s44#2")) (.n (val% «main» "meta[5]")) [.n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")] &&
+  guardOk P (.n (val% «main» "s43#1")) fn_idx% «main_loop3» (.n (val% «main» "s43#2")) (.n (val% «main» "meta[2]")) [.n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] &&
+  guardOk P (.n (val% «main» "s44#1")) fn_idx% «main_loop4» (.n (val% «main» "s44#2")) (.n (val% «main» "meta[5]")) [.n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")] &&
   isMul A (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[6]")) && isMul A (.n (val% «main» "own_da")) (.n (val% «main» "da_digests")) (.n (val% «main» "own_da~0")) &&
   A.any (isAddAt (.n (val% «main» "s47#1")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s47#0"))) && A.any (isConstAt (.n (val% «main» "s47#0")) 2 0)
 
@@ -134,11 +134,11 @@ noncomputable def midOk : Bool :=
   let A := atomsIn mMid
   M.all Stmt.flat &&
   isMul A (.n (val% «main» "s52#0")) (.n (val% «main» "meta[2]")) (.n (val% «main» "meta[5]")) && isLoad A (.n (val% «main» "s52#0")) (.n (val% «main» "written")) 0 &&
-  guardOk M (.n (val% «main» "s53#1")) fn_idx% «main_loop4» (.n (val% «main» "s53#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
+  guardOk M (.n (val% «main» "s53#1")) fn_idx% «main_loop6» (.n (val% «main» "s53#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
     .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")] &&
   isMul A (.n (val% «main» "s54#0")) (.n (val% «main» "written")) (.n (val% «main» "meta[6]")) && isLoad A (.n (val% «main» "s54#1")) (.n (val% «main» "s54#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s54#1")) (.n (val% «main» "n_total_g"))) &&
-  guardOk M (.n (val% «main» "s55#1")) fn_idx% «main_loop5» (.n (val% «main» "s55#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
+  guardOk M (.n (val% «main» "s55#1")) fn_idx% «main_loop7» (.n (val% «main» "s55#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
   decide (rcOf A (.n (val% «main» "da_pick")) = some (.n (val% «main» "meta[6]"))) &&
   A.any (isAddAt (.n (val% «main» "s58#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "meta[6]"))) && A.any (isAddAt (.n (val% «main» "s58#2")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s58#1"))) &&
   A.any (isConstAt (.n (val% «main» "s58#1")) 1 0) && isMul A (.n (val% «main» "s58#3")) (.n (val% «main» "s58#0")) (.n (val% «main» "s58#2")) &&

@@ -2859,8 +2859,8 @@ noncomputable def Fn.«level_residual_sum__L8_L2_L55_loop1».csig : Mode.Sig :=
     [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 0, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0),
     (.ex (.fr 3) 0), 2, 2⟩, ⟨⟨0, 0, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 3⟩], [],
     [], [], [], [], []⟩
-noncomputable def Fn.«main_loop4».csig : Mode.Sig :=
-  ⟨Fn.«main_loop4».entry, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], (some 16), [⟨0,
+noncomputable def Fn.«main_loop6».csig : Mode.Sig :=
+  ⟨Fn.«main_loop6».entry, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], (some 16), [⟨0,
     0, [((.fr 2), 1), ((.fr 4), 1)]⟩], [⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.ex (.fr 7) 0), 5, 0⟩,
     ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.ex (.fr 7) 0), 5, 1⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0),
     (.ex (.fr 7) 0), 5, 2⟩, ⟨⟨0, 0, [((.fr 5), 1)]⟩, (.num 0), (.ex (.fr 7) 0), 5, 3⟩, ⟨⟨0, 0,
@@ -7027,8 +7027,8 @@ namespace LeanVM.Guest
 
 @[expose] public section
 
-noncomputable def Fn.«main_loop2».csig : Mode.Sig :=
-  ⟨Fn.«main_loop2».entry, [0, 1, 2, 3, 4, 5, 6], (some 7), [], [⟨⟨0, 0, [((.fr 6), 1)]⟩, (.num 0),
+noncomputable def Fn.«main_loop3».csig : Mode.Sig :=
+  ⟨Fn.«main_loop3».entry, [0, 1, 2, 3, 4, 5, 6], (some 7), [], [⟨⟨0, 0, [((.fr 6), 1)]⟩, (.num 0),
     (.ex (.fr 4) 0), 5, 0⟩, ⟨⟨0, 0, [((.fr 6), 1)]⟩, (.num 0), (.ex (.fr 4) 0), 5, 1⟩, ⟨⟨0, 0,
     [((.fr 6), 1)]⟩, (.num 0), (.ex (.fr 4) 0), 5, 2⟩, ⟨⟨0, 0, [((.fr 6), 1)]⟩, (.num 0), (.ex (.fr
     4) 0), 5, 3⟩, ⟨⟨0, 0, [((.fr 6), 1)]⟩, (.num 0), (.ex (.fr 4) 0), 5, 4⟩], [((.ex (.fr 2) 0),

@@ -74,13 +74,13 @@ def MainIn.cnt (m : MainIn) : List ℕ := [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.
 /-- The coverage table's slots. -/
 def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
 
-/-- `main_loop4`'s arguments, its counter `x` first: the children's count, the claim lists'
+/-- `main_loop6`'s arguments, its counter `x` first: the children's count, the claim lists'
 pointers and sizes, the claim pools, the DA digests, the IV's halves and the statements' digests. -/
 def MainIn.l5Args (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.a117 * gen ^ (m.nlx + m.nxd),
     gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394]
 
-/-- `main_loop5`'s arguments, its counter `x` first: the children's count, the statements' digests,
+/-- `main_loop7`'s arguments, its counter `x` first: the children's count, the statements' digests,
 the IV's halves, the window tables and the fresh claims. -/
 def MainIn.l6Args (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a394, (digestHalves m.iv).1, (digestHalves m.iv).2, m.et, m.a400]

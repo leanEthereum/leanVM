@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.XmssComplete
 
   `verify_lean_xmss`, completely: a verifying signature's honest words satisfy its commands, its
-  statements hold at them inline in `main_loop2`, and they pop the signature's hints.
+  statements hold at them inline in `main_loop3`, and they pop the signature's hints.
 -/
 
 module
@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Sig.XmssFrame
 public import LeanVM.Guest.B1.Sig.XmssSegPops
 public import LeanVM.Guest.B1.Sig.BlockPops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Tactic.NormNum
 import LeanVM.Guest.Value.Bits
@@ -46,10 +46,10 @@ open LeanVM.Node LeanVM.Guest.Prover
 /-! ## The segment -/
 
 /-- The first value `xSeg` defines, the claim's first hinted cell. -/
-def xLo : ℕ := val% «main_loop2» "h[0]"
+def xLo : ℕ := val% «main_loop3» "h[0]"
 
 /-- The first value after it, the counter's step. -/
-def xHi : ℕ := val% «main_loop2» "s5#0"
+def xHi : ℕ := val% «main_loop3» "s5#0"
 
 /-- The valuation taking `xMap.sig ρ` on `xLo ..< xHi` and `σ` elsewhere. -/
 noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>

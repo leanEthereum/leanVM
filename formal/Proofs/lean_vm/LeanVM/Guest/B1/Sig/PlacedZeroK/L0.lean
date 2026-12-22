@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroK.L0
 
-  `main_loop3`'s placed-write analysis and check over its chunks `0` to `12`, by the kernel: each chunk's step of
+  `main_loop4`'s placed-write analysis and check over its chunks `0` to `12`, by the kernel: each chunk's step of
   the pass and its check from the pass's returned facts, in one declaration.
 -/
 

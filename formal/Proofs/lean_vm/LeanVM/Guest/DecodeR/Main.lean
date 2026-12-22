@@ -271,29 +271,29 @@ end Kids
 def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
   mw T d L (val% «main» "g_squares") * word 133823759239872512 0
 
-/-- `main_loop2`'s arguments after its counter (`l2Args`). -/
+/-- `main_loop3`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
     val% «main» "lx_table"]
 
-/-- `main_loop3`'s arguments after its counter (`l3Args`). -/
+/-- `main_loop4`'s arguments after its counter (`l3Args`). -/
 def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[5]", val% «main» "lean_sphincs_slots_g", val% «main» "sp_cover",
     val% «main» "meta[2]", val% «main» "lean_sphincs_table"] ++ [tabsR T d L]
 
-/-- The raw leanXMSS checks of `main_loop2`'s iterations from `x`, `n` of them, each `gen` the
+/-- The raw leanXMSS checks of `main_loop3`'s iterations from `x`, `n` of them, each `gen` the
 last's: each one's claim and signature (`xmssCheckR`). -/
 def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
     ℕ → E → List (LeanXmssClaim × LeanXmss.Signature)
   | 0, _ => []
-  | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop2) (x :: la) []) ::
+  | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop3) (x :: la) []) ::
     rawXmssR T d L la n (x * gen)
 
-/-- The raw leanSPHINCS checks of `main_loop3`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
+/-- The raw leanSPHINCS checks of `main_loop4`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
 def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
     ℕ → E → List (LeanSphincsClaim × Sphincs.Signature)
   | 0, _ => []
-  | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop3) (x :: la) []) ::
+  | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop4) (x :: la) []) ::
     rawSphincsR T d L la n (x * gen)
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.Frame
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
 
 /-!
 # `verify_lean_xmss`'s values
@@ -31,8 +31,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 step. -/
 def xValOkN (v : V) : Bool :=
   v.path.isEmpty && Nat.beq v.tag 0 &&
-    (Nat.beq v.idx (val% «main_loop2» "s3#3") ||
-      (Nat.ble (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0") v.idx && Nat.blt v.idx (val% «main_loop2» "s5#0")))
+    (Nat.beq v.idx (val% «main_loop3» "s3#3") ||
+      (Nat.ble (val% «main_loop3» "s3.i4:verify_lean_xmss.s0#0") v.idx && Nat.blt v.idx (val% «main_loop3» "s5#0")))
 
 theorem x_frame0 : (Stmt.valsList (xSP 0)).all xValOkN = true := by decide +kernel
 theorem x_frame1 : (Stmt.valsList (xSP 1)).all xValOkN = true := by decide +kernel

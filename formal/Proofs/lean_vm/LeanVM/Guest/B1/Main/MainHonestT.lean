@@ -188,7 +188,7 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
   rw [kid_length_flatMap_const (f := digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
-/-- **Child `c` is as `main_loop4` and `main_loop5` need it**, at `main`'s honest words. -/
+/-- **Child `c` is as `main_loop6` and `main_loop7` need it**, at `main`'s honest words. -/
 theorem kidOk {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) :

@@ -316,7 +316,7 @@ files:
   `EndExecCoreLink.lean` read their callers' cells `2` (the entries parameter) and `5` (the bound
   times `g`), so a change to that frame layout is an edit there.
 * `Fam/CarryDefs.lean`'s `carried`: the callees whose parameters carry a fact down (`main_loop0`,
-  `main_loop1`, `main_loop4`, `main_loop5`, `verify_sub`, two `log2_ceil_in_the_exponent`
+  `main_loop1`, `main_loop6`, `main_loop7`, `verify_sub`, two `log2_ceil_in_the_exponent`
   specializations, `certify_placement`, `verify_tables`, `claim_list_chain`, `claim_list_digest`), by
   parameter position.
 * The ranges the facts carried to callees split the functions into (`resgen.py`'s `DOWN_RANGES`,

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsComplete
 
-  `verify_lean_sphincs` inline in `main_loop3`, and its layers' calls of `sp_layer`, completely: a
+  `verify_lean_sphincs` inline in `main_loop4`, and its layers' calls of `sp_layer`, completely: a
   verifying signature's honest words make their statements hold, popping its hints.
 -/
 
@@ -15,9 +15,9 @@ import LeanVM.Guest.B1.Sig.SphincsLinksAll
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 -- Read by the decided facts; they also keep `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.main_loop3.Core
+public import LeanVM.Guest.Pack.main_loop4.Core
 public import LeanVM.Guest.Pack.sp_layer.Core
 
 /-!
@@ -165,14 +165,14 @@ theorem sph_seg_calls {σ σ' : Val} {ρ : SphName → E} (hσ' : σ' = sphPatch
 /-- The window table's four pointers in the check, `tabs · junk[j]` of the digest's hinted bytes,
 `j` in the order of the loads. -/
 def sphTabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#0", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#5",
-    val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#11", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#18"]
+  [val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#0", val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#5",
+    val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#11", val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#18"]
 
 theorem sph_tab_terms :
-    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#0")).1.eqb (.mul (.v .bb) (.v (.junk 2))) &&
-      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#5")).1.eqb (.mul (.v .bb) (.v (.junk 3))) &&
-      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#11")).1.eqb (.mul (.v .bb) (.v (.junk 4))) &&
-      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#18")).1.eqb (.mul (.v .bb) (.v (.junk 1)))) =
+    ((sphMap.e (val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#0")).1.eqb (.mul (.v .bb) (.v (.junk 2))) &&
+      (sphMap.e (val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#5")).1.eqb (.mul (.v .bb) (.v (.junk 3))) &&
+      (sphMap.e (val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#11")).1.eqb (.mul (.v .bb) (.v (.junk 4))) &&
+      (sphMap.e (val% «main_loop4» "s3.i4:verify_lean_sphincs.s90#18")).1.eqb (.mul (.v .bb) (.v (.junk 1)))) =
       true := by decide +kernel
 
 /-- **The window table's pointers at names' words** are the table's words below `256` when the

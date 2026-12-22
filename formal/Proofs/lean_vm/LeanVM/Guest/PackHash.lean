@@ -86,7 +86,7 @@ privately and stating `WinOk j i`, `CplOk j`, the specs about `coreProgram`, the
 jump-table view) as a closed `decide +kernel`. Completeness and sharing are the emitter's one walk
 of each function over its own data (`Emit.emitOkK2CLS`); the completeness walk finds a callee among
 the function's callees, the context restricted to them (`Glob.restrict`). Still global:
-`main_loop2`'s chained `match`es (`B2C/Chained/`) and its emitter check in windows (`Emit/Win*`),
+`main_loop3`'s chained `match`es (`B2C/Chained/`) and its emitter check in windows (`Emit/Win*`),
 the Memory and Count families' call-tree totals.
 
 **Risks.** More, smaller modules add startup to a cold build, so tiny groups are merged, as the

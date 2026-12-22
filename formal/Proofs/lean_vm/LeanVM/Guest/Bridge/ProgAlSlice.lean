@@ -13,7 +13,7 @@ import Mathlib.Tactic.Conv
 /-!
 # Slices
 
-A window handed the whole code walks it every time; for `main_loop2` that walk outweighs the window. Here a list of parts `L` (the code's chunks) is cut at **cuts** `(p, r)`, offset `r` of part `p`: `restL L c` is what is left from the cut, `slice L a b` what lies between two cuts, built from the parts it touches only (`slice_rest`: a slice then the rest from its end is the rest from its start). The pairing's windows (`CoreMode/PairSlice.lean`) and the frame walk's (`CoreMode/FrameSlice.lean`) read them.
+A window handed the whole code walks it every time; for `main_loop3` that walk outweighs the window. Here a list of parts `L` (the code's chunks) is cut at **cuts** `(p, r)`, offset `r` of part `p`: `restL L c` is what is left from the cut, `slice L a b` what lies between two cuts, built from the parts it touches only (`slice_rest`: a slice then the rest from its end is the rest from its start). The pairing's windows (`CoreMode/PairSlice.lean`) and the frame walk's (`CoreMode/FrameSlice.lean`) read them.
 
 `AlignCtx.ofPacked`: the context from the cells packed ahead (`ofData_eq_ofPacked`), so a window builds the cell trie from the packed chunks, and one check equates them with the certificate's, piece by piece (`packSt`, decided on its form by the recursor `packStK`).
 -/

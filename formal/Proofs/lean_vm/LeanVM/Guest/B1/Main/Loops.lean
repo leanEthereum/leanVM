@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.Loops
 
   B1 for `main`'s loop helpers: the vocabulary of their checks by evaluation, and a two-digest hash
-  in a block; the children's statements' loop (`main_loop4`) in `Loop4`, their proofs' (`main_loop5`) in
-  `Loop5`, the raw signatures' (`main_loop2`, `main_loop3`) in `Loops2`.
+  in a block; the children's statements' loop (`main_loop6`) in `Loop4`, their proofs' (`main_loop7`) in
+  `Loop5`, the raw signatures' (`main_loop3`, `main_loop4`) in `Loops2`.
 -/
 
 module
@@ -87,7 +87,7 @@ theorem pairHash_sound {rd : Reader} {σ : Val}
   rw [hd.2] at l1
   exact ⟨l0, l1⟩
 
-/-! ## `main_loop4`: the children -/
+/-! ## `main_loop6`: the children -/
 
 def isLoad (atoms : List Atom) (x p : V) (o : ℕ) : Bool := atoms.any (isLoadAt x p o)
 

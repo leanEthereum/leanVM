@@ -79,9 +79,9 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   slist : ClaimListOut rd (σ (.n (val% «main» "lean_sphincs_table"))) (lg σ 3) [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))]
   bytes : Sig.ByteBits rd (tabsW σ)
   spcov : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g"))
-  rawx : ∀ i < lg σ 2, C fn_idx% «main_loop2» (gen ^ i :: l2Args σ) [] ∧
+  rawx : ∀ i < lg σ 2, C fn_idx% «main_loop3» (gen ^ i :: l2Args σ) [] ∧
     ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s (gen ^ i)
-  raws : ∀ j < lg σ 5, C fn_idx% «main_loop3» (gen ^ j :: l3Args σ) [] ∧
+  raws : ∀ j < lg σ 5, C fn_idx% «main_loop4» (gen ^ j :: l3Args σ) [] ∧
     ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
       LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
         (σ (.n (val% «main» "meta[2]")) * gen ^ j)
@@ -145,8 +145,8 @@ given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
     (hcld : Digest.claim_list_digest_sound_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
+    (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
+    (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by
   rw [main_shape] at h
@@ -256,8 +256,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [this]
   · exact hbytes
   · -- raw leanXMSS
-    refine loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ)
-      (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
+    refine loop_soundC (f := fn_idx% «main_loop3») (ps := l2Args σ)
+      (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop3» (x :: l2Args σ) [] ∧
         ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s x)
       (by unfold ordG; omega) c2 (fun x hx => ?_)
       (fun hne => by simpa [l2Args] using hguard3 hne)
@@ -266,8 +266,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ rfl
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- raw leanSPHINCS
-    refine loop_soundC (f := fn_idx% «main_loop3») (ps := l3Args σ)
-      (N := σ (.n (val% «main» "meta[5]"))) (B := fun x => C fn_idx% «main_loop3» (x :: l3Args σ) [] ∧
+    refine loop_soundC (f := fn_idx% «main_loop4») (ps := l3Args σ)
+      (N := σ (.n (val% «main» "meta[5]"))) (B := fun x => C fn_idx% «main_loop4» (x :: l3Args σ) [] ∧
         ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
           LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
             (σ (.n (val% «main» "meta[2]")) * x))
@@ -303,14 +303,14 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     exact ⟨z0, z1⟩
   · have := load_sound ml381 atM
     rwa [isMul_sound mm381 atM, c2, c5, ← pow_add] at this
-  · -- the children: each one's statement from `main_loop4`, its proof's check from `main_loop5`
-    have hdig := loop_soundC (f := fn_idx% «main_loop4»)
+  · -- the children: each one's statement from `main_loop6`, its proof's check from `main_loop7`
+    have hdig := loop_soundC (f := fn_idx% «main_loop6»)
       (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
         σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
       (fun x hx => ⟨(l5_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ _ _ rfl, (l5_stepC hC hle hm hx).2⟩)
       (fun hne => by simpa using guard_soundC ml5 hmid hne)
-    have hsub := loop_soundC (f := fn_idx% «main_loop5»)
+    have hsub := loop_soundC (f := fn_idx% «main_loop7»)
       (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
         σ (.n (val% «main» "child_fresh"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6

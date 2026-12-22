@@ -8,9 +8,9 @@ public import LeanVM.Guest.Fast.Owns
 /-!
 # leanXMSS's claim, leaf index and signature reader, computable
 
-The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2`, so what soundness reads
+The leanXMSS check is inline in `main`'s raw-signature loop `main_loop3`, so what soundness reads
 (`B1/Sig/XmssSound.lean`: `xClaimOf`, `xSigOf` of the names' words, the signature's leaf index among them) is read off an
-iteration's valuation `σ`, each name of the check's reference (`XName`) at the value of `main_loop2`
+iteration's valuation `σ`, each name of the check's reference (`XName`) at the value of `main_loop3`
 that owns it in the link's map (`xMap`). The owners are a table (`XmssTabs.words`), entry `j`
 holding the owner of the name `xWordName j`: the hint `h 0..12` (entries `0` to `12`), the
 randomizer's `rnd 0`, `rnd 1` (`13`, `14`), `his 0` (`15`), the digest `dig 0`, `dig 1` (`16`,
@@ -66,10 +66,10 @@ def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
   | some j => xWordA T σ j
   | none => 0
 
-/-- **The claim `main_loop2`'s check reads**, off its valuation `σ`. -/
+/-- **The claim `main_loop3`'s check reads**, off its valuation `σ`. -/
 def xmssClaimA (T : XmssTabs) (σ : Val) : LeanXmssClaim := xClaimOf (xNameA T σ)
 
-/-- **The signature `main_loop2`'s check reads**, off its valuation `σ`. -/
+/-- **The signature `main_loop3`'s check reads**, off its valuation `σ`. -/
 def xmssSigOfA (T : XmssTabs) (σ : Val) : Signature := xSigOf (xNameA T σ)
 
 /-! ## The readers read only the table's names -/

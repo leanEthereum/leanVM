@@ -74,7 +74,7 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) s w)
     (fun _ => B1.Main.l6PopsH (pvH bytecode iv w) w) s w
 
-/-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loops
+/-- **The families still open, every node exact**: at the deployed instance, `main_loop3`, `main_loop4` and the children's loops
 complete by trees of their predicates whose every node is exact on the memory. -/
 def MainExactHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →

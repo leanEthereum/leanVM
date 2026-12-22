@@ -10,7 +10,7 @@ import LeanVM.ToMathlib.List
 /-!
 # leanXMSS's check, off the sites
 
-`xmssCheckR T d L fo` reads the raw leanXMSS check `main_loop2`'s iteration makes off its frame
+`xmssCheckR T d L fo` reads the raw leanXMSS check `main_loop3`'s iteration makes off its frame
 `fo`, the dictionary `d` an argument: each word of its owner table at its cell (`xwR`, the site
 `xmssFrame`), the claim and the signature's bytes (the leaf index first) in the statement's layout, each
 written once before the rest (`valueOnto`, a value's `20` bytes off its window's number), so no
@@ -29,7 +29,7 @@ open LeanVM.Protocol.Verifier LeanVM.Node
 
 variable {κ : ℕ}
 
-/-- The word of entry `j` of leanXMSS's owner table, off `main_loop2`'s frame `fo` (`Fast.xWordA`). -/
+/-- The word of entry `j` of leanXMSS's owner table, off `main_loop3`'s frame `fo` (`Fast.xWordA`). -/
 def xwR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (j : ℕ) : E :=
   fwR d L fo (siteAt T.xmssFrame j)
 
@@ -130,7 +130,7 @@ def xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : 
         (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 11).limb 0))
           (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 12).limb 0)) []))))
 
-/-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xmssClaimA`,
+/-- **A raw leanXMSS check, off `main_loop3`'s frame `fo`** (`Fast.xmssClaimA`,
 `Fast.xmssSigOfA`): the claim and the signature, its bytes at their length. -/
 def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     LeanXmssClaim × LeanXmss.Signature :=
@@ -206,12 +206,12 @@ theorem xMsgBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Optio
 
 /-- **Off the frame map's frame, the check is `Fast.xmssClaimA` and `Fast.xmssSigOfA`.** -/
 theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
-    xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) args []) =
-      (xmssClaimA xmssTabs (framesR d L (fn_idx% main_loop2) args []),
-        xmssSigOfA xmssTabs (framesR d L (fn_idx% main_loop2) args [])) := by
-  generalize hσ' : framesR d L (fn_idx% main_loop2) args [] = σ
-  generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
-  have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop2) v) := fun v ↦ by
+    xmssCheckR cellTabs d L (frR d (fn_idx% main_loop3) args []) =
+      (xmssClaimA xmssTabs (framesR d L (fn_idx% main_loop3) args []),
+        xmssSigOfA xmssTabs (framesR d L (fn_idx% main_loop3) args [])) := by
+  generalize hσ' : framesR d L (fn_idx% main_loop3) args [] = σ
+  generalize hfo : frR d (fn_idx% main_loop3) args [] = fo
+  have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop3) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_xmss]
   have hw : ∀ j < xWordsSize, xwR cellTabs d L fo j = xWordA xmssTabs σ j := fun j hj ↦ by
     rw [xwR, xmssFrame_at hj, ← hσ]

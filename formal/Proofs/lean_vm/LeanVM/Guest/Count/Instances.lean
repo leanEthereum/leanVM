@@ -47,8 +47,8 @@ theorem iterK_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
 theorem mainStaticsMain : B1.Main.MainStaticsMain B2C.fs wSB wSK where
   l1 := iterK_totalLeOn (j := idx% main_loop0) (by decide +kernel)
   l2 := iterK_totalLeOn (j := idx% main_loop1) (by decide +kernel)
-  l3 := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
-  l4 := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
+  l3 := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
+  l4 := iterK_totalLeOn (j := idx% main_loop4) (by decide +kernel)
   st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by decide +kernel)
 
 /-- The tree over the blob roots, `da_levels__L32_L5`, checked. -/

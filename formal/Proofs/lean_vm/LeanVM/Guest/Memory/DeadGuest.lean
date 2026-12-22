@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Memory.DeadGuest
 
-  The guest's dead values (`ProgDeadOk coreProgram deadList`): `main_loop2` and `main_loop3` name them only as a
+  The guest's dead values (`ProgDeadOk coreProgram deadList`): `main_loop3` and `main_loop4` name them only as a
   range row's unread second output, every other function not at all.
 -/
 
@@ -19,11 +19,11 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-theorem deadFn_loop2 : fnDeadOk (deadList (fn_idx% «main_loop2»)) (fn% «main_loop2») = true := by
+theorem deadFn_loop2 : fnDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
   exact ⟨deadBody_loop2, by decide +kernel⟩
 
-theorem deadFn_loop3 : fnDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
+theorem deadFn_loop3 : fnDeadOk (deadList (fn_idx% «main_loop4»)) (fn% «main_loop4») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
   exact ⟨deadBody_loop3, by decide +kernel⟩
 
@@ -36,11 +36,11 @@ theorem fn_eq_find {fn g : Fn} {n : FnId} (hfn : fn ∈ coreProgram) (hid : fn.i
 /-- **No statement of the guest names a dead value but as a range row's unread second output.** -/
 theorem deadOk_guest : ProgDeadOk coreProgram deadList := by
   intro fn hfn
-  by_cases h2 : fn.id = fn_idx% «main_loop2»
-  · rw [h2, fn_eq_find hfn h2 (coreProgram_find?_at (j := idx% «main_loop2») rfl)]
+  by_cases h2 : fn.id = fn_idx% «main_loop3»
+  · rw [h2, fn_eq_find hfn h2 (coreProgram_find?_at (j := idx% «main_loop3») rfl)]
     exact deadFn_loop2
-  by_cases h3 : fn.id = fn_idx% «main_loop3»
-  · rw [h3, fn_eq_find hfn h3 (coreProgram_find?_at (j := idx% «main_loop3») rfl)]
+  by_cases h3 : fn.id = fn_idx% «main_loop4»
+  · rw [h3, fn_eq_find hfn h3 (coreProgram_find?_at (j := idx% «main_loop4») rfl)]
     exact deadFn_loop3
   have : deadList fn.id = [] := by simp [deadList, h2, h3]
   rw [this]

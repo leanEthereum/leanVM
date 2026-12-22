@@ -26,7 +26,7 @@ open LeanVM.Guest.Check
 @[expose] public section
 
 /-- The semantic relations by tag (`WalkTags.lean`): `0` the exponent table with its window
-section (`B1.ExpTables`, `B1.ExpWinTab`), which `verify_sub` and `main_loop5` assume of an argument;
+section (`B1.ExpTables`, `B1.ExpWinTab`), which `verify_sub` and `main_loop7` assume of an argument;
 `1` the checker's own (`Check.tagNe`, here unused); `tagTabs` `open_stacked`'s window table (`B1.WinTabs`); from `2^21` `level_queries`'
 windows (`lqSem`); the others the windowed Merkle walk's (`walkSem`). -/
 def globSem (t : ℕ) (rd : Core.Reader) (ws : List LeanVM.Parameters.E) : Prop :=

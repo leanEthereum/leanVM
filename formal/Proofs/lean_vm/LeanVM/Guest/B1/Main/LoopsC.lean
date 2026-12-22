@@ -19,10 +19,10 @@ public import LeanVM.Guest.B1.Main.Decoders
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.Data.ValNames.main_loop4
-import LeanVM.Guest.Data.ValNames.main_loop5
+import LeanVM.Guest.Data.ValNames.main_loop6
+import LeanVM.Guest.Data.ValNames.main_loop7
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Da.Interface
@@ -39,8 +39,8 @@ the callee's body does at some valuation, its calls in `C`; `Check.RL` by `relL_
 `coreProgram.Rel` by `rel_iff`) and lies below `coreProgram.Rel` (the deterministic callees'
 statements then apply). The loops under `C` are `Main.Unfolds`'; `RawXStepC`, `RawSStepC`,
 `KidStepC` keep the signature checks and the child proof's check in `C`, the other calls in
-`coreProgram.Rel`. A child's facts come from two loops: `main_loop4` builds its statement and stores
-its digest (`KidDigC`), `main_loop5` checks its proof against the digest it reads back (`KidSubC`);
+`coreProgram.Rel`. A child's facts come from two loops: `main_loop6` builds its statement and stores
+its digest (`KidDigC`), `main_loop7` checks its proof against the digest it reads back (`KidSubC`);
 the memory holds one value a cell, so they are one child's (`KidDigC.step`).
 -/
 
@@ -54,20 +54,20 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 /-! ## The callees' contracts -/
 
-theorem find_loop2 : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
-  coreProgram_find?_at (j := idx% «main_loop2») rfl
-
-theorem find_loop3 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
+theorem find_loop2 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
   coreProgram_find?_at (j := idx% «main_loop3») rfl
 
-/-- **`main_loop2`'s run gives `Loop2Out`**, from the check's statement (`seg` its statements,
+theorem find_loop3 : coreProgram.find? fn_idx% «main_loop4» = some fn% «main_loop4» :=
+  coreProgram_find?_at (j := idx% «main_loop4») rfl
+
+/-- **`main_loop3`'s run gives `Loop2Out`**, from the check's statement (`seg` its statements,
 `l2Seg`): its body is the prelude, the check, the epilogue; the prelude's atoms hold first, the check
 hands the epilogue on, with its claim `clOf σ` and its signature `sigOf σ`. -/
 theorem loop2Out_of_body {C : CallRel} {rd : Reader} {clOf : Val → LeanXmssClaim}
     {sigOf : Val → LeanXmss.Signature}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
-    {σ : Val} {args : List E} (hp : (fn% «main_loop2»).params.map σ = args)
-    (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = [])) :
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop3» "s3#3")) clOf sigOf)
+    {σ : Val} {args : List E} (hp : (fn% «main_loop3»).params.map σ = args)
+    (hb : Stmt.HoldsList C rd σ (fn% «main_loop3»).body False (fun rs => rs = [])) :
     Loop2Out C rd args (clOf σ) (sigOf σ) := by
   have hpre : Stmt.noRetList l2Pre = true := by
     unfold l2Pre; decide +kernel
@@ -79,21 +79,21 @@ theorem loop2Out_of_body {C : CallRel} {rd : Reader} {clOf : Val → LeanXmssCla
 
 -- `l3Post` drops 539 statements, over the default depth 512.
 set_option maxRecDepth 2000 in
-/-- **`main_loop3`'s run gives `Loop3Out`**, from the check's statement (`l3Seg`), with
+/-- **`main_loop4`'s run gives `Loop3Out`**, from the check's statement (`l3Seg`), with
 `sp_layer`'s calls in its relation: the check hands the epilogue on, with the claim of the five
 words at its signer read back (`ofCells`) and its signature `sigOf σ ρl` at layer valuations `ρl`
 the check's statements give (`Layers`). -/
 theorem loop3Out_of_body {C : CallRel} {rd : Reader}
     {Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop}
     {sigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature}
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) fn_idx% «sp_layer»
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop4» "s3#3")) (.n 6) fn_idx% «sp_layer»
       Sig.spLayerR Layers sigOf)
     (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets)
-    {σ : Val} {args : List E} (hp : (fn% «main_loop3»).params.map σ = args)
-    (hb : Stmt.HoldsList C rd σ (fn% «main_loop3»).body False (fun rs => rs = []))
+    {σ : Val} {args : List E} (hp : (fn% «main_loop4»).params.map σ = args)
+    (hb : Stmt.HoldsList C rd σ (fn% «main_loop4»).body False (fun rs => rs = []))
     {ρl : ℕ → Sig.LName → E}
     (hL : ∀ rest next kret, Stmt.HoldsList C rd σ (l3Seg ++ rest) next kret → Layers rd σ ρl) :
-    Loop3Out C rd args (LeanSphincsClaim.ofCells (readCells rd (σ (.n (val% «main_loop3» "s3#3"))) 5))
+    Loop3Out C rd args (LeanSphincsClaim.ofCells (readCells rd (σ (.n (val% «main_loop4» "s3#3"))) 5))
       (sigOf σ ρl) := by
   obtain ⟨h0, hs'⟩ := l3_holds_split hb
   obtain ⟨h1, pk, m, hc, hv⟩ := hs C rd hlay σ l3Post False _ hs'
@@ -108,13 +108,13 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
-  /-- A raw leanXMSS iteration (`main_loop2`, the leanXMSS check inline): its body around the
+  /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the
   check, and the cells and the signature `wX args` of the check (`Loop2Out`). -/
-  xmss : ∀ args, C fn_idx% «main_loop2» args [] →
+  xmss : ∀ args, C fn_idx% «main_loop3» args [] →
     Loop2Out C rd args (wX args).1 (wX args).2
-  /-- A raw leanSPHINCS iteration (`main_loop3`, the leanSPHINCS check inline), likewise
+  /-- A raw leanSPHINCS iteration (`main_loop4`, the leanSPHINCS check inline), likewise
   (`Loop3Out`). -/
-  sphincs : ∀ args, C fn_idx% «main_loop3» args [] → Loop3Out C rd args (wS args).1 (wS args).2
+  sphincs : ∀ args, C fn_idx% «main_loop4» args [] → Loop3Out C rd args (wS args).1 (wS args).2
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
@@ -134,7 +134,7 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
 
 /-! ## The iterations -/
 
-/-- **A raw leanXMSS signature** at the counter `x` of `main_loop2` on `x :: ps`: a slot `s` below
+/-- **A raw leanXMSS signature** at the counter `x` of `main_loop3` on `x :: ps`: a slot `s` below
 the region's bound holding the mark `x`, and the check wrote the claim `cl` at slot `s` (`claimCells`
 cells a slot), `sig` verifying it. -/
 def RawXStepC (rd : Reader) (lxs cover lxt : E) (x : E) (cl : LeanXmssClaim)
@@ -148,7 +148,7 @@ theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hsh
   rw [hsh.1.2, hlen]
 
-/-- **A run of `main_loop2` read as its meaning gives the raw leanXMSS signature's facts.** -/
+/-- **A run of `main_loop3` read as its meaning gives the raw leanXMSS signature's facts.** -/
 theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : List E}
     {cl : LeanXmssClaim} {sig : LeanXmss.Signature}
     (hout : Loop2Out C rd (x :: ps) cl sig) :
@@ -170,17 +170,17 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
   · have := load_sound hl hat
     rw [isMul_sound hm11 hat, hs, hcover, hx] at this
     simpa using (loadHolds_mul_gen_pow rd _ s 0 _).mp this
-  · have h65 : σ (.n (val% «main_loop2» "s3#3")) = lxt * gen ^ (claimCells * s) := by
+  · have h65 : σ (.n (val% «main_loop3» "s3#3")) = lxt * gen ^ (claimCells * s) := by
       rw [monoIs_sound hm14 hat, hs, hlxt, ← pow_mul, mul_comm s claimCells]
     rw [← h65]
     exact hout
 
-/-- `main_loop2`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
+/-- `main_loop3`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l3_stepC {rd : Reader} {C : CallRel}
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig) {x : E}
-    {ps : List E} (h : C fn_idx% «main_loop2» (x :: ps) []) :
-    C fn_idx% «main_loop2» (x :: ps) [] ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop2» (x * gen :: ps) []) := by
+    (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop2Out C rd args cl sig) {x : E}
+    {ps : List E} (h : C fn_idx% «main_loop3» (x :: ps) []) :
+    C fn_idx% «main_loop3» (x :: ps) [] ∧
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop3» (x * gen :: ps) []) := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨cl, sig, σ, hp, hb, -⟩ := hX _ h
@@ -201,7 +201,7 @@ theorem l3Fn_params : l3Fn.params = (List.range 7).map V.n := by
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hsh
   rw [hsh.1.2, hlen]
 
-/-- **A run of `main_loop3` read as its meaning gives the raw leanSPHINCS signature's facts**, its
+/-- **A run of `main_loop4` read as its meaning gives the raw leanSPHINCS signature's facts**, its
 region `sp_cover = cover · lx_slots`. -/
 theorem rawS_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {cl : LeanSphincsClaim}
     {sig : Sphincs.Signature} {N lss cover lxs nrx lst bb : E}
@@ -223,23 +223,23 @@ theorem rawS_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {cl : Le
   · have := load_sound hl hat
     rw [isMul_sound hm14 hat, isMul_sound hm13 hat, hs, hspc, hnrx, hx, mul_assoc] at this
     exact this
-  · have h65 : σ (.n (val% «main_loop3» "s3#3")) = lst * gen ^ (claimCells * s) := by
+  · have h65 : σ (.n (val% «main_loop4» "s3#3")) = lst * gen ^ (claimCells * s) := by
       rw [monoIs_sound hm17 hat, hs, hlst, ← pow_mul, mul_comm s claimCells]
     rw [← h65, ← hbb]
     exact hout
 
-/-- `main_loop3`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
+/-- `main_loop4`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l4_stepC {rd : Reader} {C : CallRel}
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig) {x : E}
-    {N lss spc nrx lst bb : E} (h : C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst, bb]) []) :
-    C fn_idx% «main_loop3» (x :: [N, lss, spc, nrx, lst, bb]) [] ∧
-      (x * gen + N ≠ 0 → C fn_idx% «main_loop3» (x * gen :: [N, lss, spc, nrx, lst, bb]) []) := by
+    (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, Loop3Out C rd args cl sig) {x : E}
+    {N lss spc nrx lst bb : E} (h : C fn_idx% «main_loop4» (x :: [N, lss, spc, nrx, lst, bb]) []) :
+    C fn_idx% «main_loop4» (x :: [N, lss, spc, nrx, lst, bb]) [] ∧
+      (x * gen + N ≠ 0 → C fn_idx% «main_loop4» (x * gen :: [N, lss, spc, nrx, lst, bb]) []) := by
   have hok := l4_ok
   simp only [l4Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨cl, sig, σ, hp, hb, -⟩ := hS _ h
   exact ⟨h, (loop_of_body (fn := l3Fn) hok.1.1.1.1.1.1 hp hb).2.2.2⟩
 
-/-- **Child `x`'s statement** (`main_loop4`'s iteration): its base `written[x]`, its counts `g^ex`,
+/-- **Child `x`'s statement** (`main_loop6`'s iteration): its base `written[x]`, its counts `g^ex`,
 `g^es`, its two rebuilt claim lists' digests (the leanXMSS list in the region `cover` below `lxs`,
 the leanSPHINCS list in the region `spc` below `lss`), its DA digest's cells at `da_digests · x^2`,
 its statement's digest `(p0, p1)` at `child_pi · x^2`, and `written[x · g] = base · g^(ex + es)`. -/
@@ -256,7 +256,7 @@ def KidDigC (rd : Reader) (written lxt cover lxs lst spc lss carried dadig s0 s1
     LoadHolds rd (cpi * x ^ 2) 0 p0 ∧ LoadHolds rd (cpi * x ^ 2) 1 p1 ∧
     LoadHolds rd (written * x) 1 (base * (gen ^ ex * gen ^ es))
 
-/-- **Child `x`'s proof** (`main_loop5`'s iteration): its check (in `C`) against the digest
+/-- **Child `x`'s proof** (`main_loop7`'s iteration): its check (in `C`) against the digest
 `(p0, p1)` at `child_pi · x^2`, its fresh claim at `child_fresh · x^24`. -/
 def KidSubC (C : CallRel) (rd : Reader) (s0 s1 cpi gsq cfresh x p0 p1 : E) : Prop :=
   LoadHolds rd (cpi * x ^ 2) 0 p0 ∧ LoadHolds rd (cpi * x ^ 2) 1 p1 ∧
@@ -289,11 +289,11 @@ theorem KidDigC.step {C : CallRel} {rd : Reader} {written lxt cover lxs lst spc 
 
 theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) {x : E} {ps : List E}
-    (h : C fn_idx% «main_loop4» (x :: ps) []) :
+    (h : C fn_idx% «main_loop6» (x :: ps) []) :
     (∀ N written lxt cover lxs lst spc lss carried dadig s0 s1 cpi,
       ps = [N, written, lxt, cover, lxs, lst, spc, lss, carried, dadig, s0, s1, cpi] →
       ∃ p0 p1, KidDigC rd written lxt cover lxs lst spc lss carried dadig s0 s1 cpi x p0 p1) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop4» (x * gen :: ps) []) := by
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop6» (x * gen :: ps) []) := by
   have hf := l5_idx
   have hok := l5_ok
   simp only [l5Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -303,7 +303,7 @@ theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC hf hshape h
   refine ⟨fun N written lxt cover lxs lst spc lss carried dadig s0 s1 cpi hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «main_loop4» default).params = (List.range 14).map V.n := by
+  have hpar : (coreProgram.getD idx% «main_loop6» default).params = (List.range 14).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -313,10 +313,10 @@ theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   obtain ⟨-, hwr, hlxt, hcov, hlxs, hlst, hspc, hlss, hcar, hdad, hs0, hs1, hcpi⟩ := hps
   obtain ⟨ex, hex, hnx⟩ := load_gpow hm (touch_sound hg18 hat)
   obtain ⟨es, hes, hns⟩ := load_gpow hm (touch_sound hg19 hat)
-  have h16 : σ (.n (val% «main_loop4» "base~0")) = written * x := by rw [isMul_sound hm16 hat, hwr, hx]
-  have h28 : σ (.n (val% «main_loop4» "nsub_g")) = gen ^ ex * gen ^ es := by rw [isMul_sound hm28 hat, hnx, hns]
-  refine ⟨σ (.n (val% «main_loop4» "pi_0")), σ (.n (val% «main_loop4» "pi_1")),
-    σ (.n (val% «main_loop4» "base")), σ (.n (val% «main_loop4» "cx_0")), σ (.n (val% «main_loop4» "cx_1")), σ (.n (val% «main_loop4» "cs_0")), σ (.n (val% «main_loop4» "cs_1")), σ (.n (val% «main_loop4» "pi_0~2")), σ (.n (val% «main_loop4» "pi_0~3")),
+  have h16 : σ (.n (val% «main_loop6» "base~0")) = written * x := by rw [isMul_sound hm16 hat, hwr, hx]
+  have h28 : σ (.n (val% «main_loop6» "nsub_g")) = gen ^ ex * gen ^ es := by rw [isMul_sound hm28 hat, hnx, hns]
+  refine ⟨σ (.n (val% «main_loop6» "pi_0")), σ (.n (val% «main_loop6» "pi_1")),
+    σ (.n (val% «main_loop6» "base")), σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1")), σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1")), σ (.n (val% «main_loop6» "pi_0~2")), σ (.n (val% «main_loop6» "pi_0~3")),
     ex, es, ?_, hex, hes, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have := load_sound hl17 hat; rwa [h16] at this
   · have := hle _ _ _ (call_of_flat hall hcx)
@@ -333,17 +333,17 @@ theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [isMul_sound hm56 hat, isMul_sound hm55 hat, h28, hwr, hx] at this
 
 theorem l6_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps : List E}
-    (h : C fn_idx% «main_loop5» (x :: ps) []) :
+    (h : C fn_idx% «main_loop7» (x :: ps) []) :
     (∀ N cpi s0 s1 gsq cfresh, ps = [N, cpi, s0, s1, gsq, cfresh] →
       ∃ p0 p1, KidSubC C rd s0 s1 cpi gsq cfresh x p0 p1) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop5» (x * gen :: ps) []) := by
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop7» (x * gen :: ps) []) := by
   have hok := l6_ok
   simp only [l6Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm0⟩, hl0⟩, hm1⟩, hl1⟩, hmf⟩, hvs⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC l6_idx hshape h
   refine ⟨fun N cpi s0 s1 gsq cfresh hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «main_loop5» default).params = (List.range 7).map V.n := by
+  have hpar : (coreProgram.getD idx% «main_loop7» default).params = (List.range 7).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -351,7 +351,7 @@ theorem l6_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps : L
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hcpi, hs0, hs1, hgsq, hcf⟩ := hps
-  refine ⟨σ (.n (val% «main_loop5» "s1#1")), σ (.n (val% «main_loop5» "s1#3")), ?_, ?_, ?_⟩
+  refine ⟨σ (.n (val% «main_loop7» "s1#1")), σ (.n (val% «main_loop7» "s1#3")), ?_, ?_, ?_⟩
   · have := load_sound hl0 hat; rwa [monoIs_sound hm0 hat, hcpi, hx] at this
   · have := load_sound hl1 hat; rwa [monoIs_sound hm1 hat, hcpi, hx] at this
   · have := call_of_flat hall hvs

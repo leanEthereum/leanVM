@@ -213,12 +213,12 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {s : NodeStatement} {w : N
       (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) w ≤
         l5A0 fs + w.children.length * l5A1 fs SB + l5A2 fs * (End.work s w).childClaims := by
   unfold l5B
-  have h := loopChain_le fs fn_idx% «main_loop4» (fun c => l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c)
+  have h := loopChain_le fs fn_idx% «main_loop6» (fun c => l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c)
     (hKid s w c).ex) (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)) (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
   have hK : ∀ c, l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) ≤
-        l5A1 fs SB - fs fn_idx% «main_loop4» + l5A2 fs * (hEx w c + hEs w c) := by
+        l5A1 fs SB - fs fn_idx% «main_loop6» + l5A2 fs * (hEx w c + hEs w c) := by
     intro c
     have h1 := ccBM_le fs SB htk (hMonoX s w c) (hKid s w c).ex
     have h2 := ccBM_le fs SB htk (hMonoS s w c) (hKid s w c).es
@@ -236,11 +236,11 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {s : NodeStatement} {w : N
     simp only [End.work]
   rw [hcc] at hs
   simp only [Nat.zero_add] at h
-  have hA : fs fn_idx% «main_loop4» ≤ l5A1 fs SB := by unfold l5A1; omega
+  have hA : fs fn_idx% «main_loop6» ≤ l5A1 fs SB := by unfold l5A1; omega
   unfold l5A0
   have e : w.children.length * l5A1 fs SB =
-      w.children.length * (l5A1 fs SB - fs fn_idx% «main_loop4») + w.children.length * fs
-          fn_idx% «main_loop4» := by
+      w.children.length * (l5A1 fs SB - fs fn_idx% «main_loop6») + w.children.length * fs
+          fn_idx% «main_loop6» := by
     rw [← Nat.mul_add, Nat.sub_add_cancel hA]
   beta_reduce at h hs ⊢
   omega
@@ -248,9 +248,9 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) {s : NodeStatement} {w : N
 /-- **The children's proofs' loop's words**: its last call's phantom, each child's frame and
 `verify_sub`'s bound `Bv c`. -/
 theorem l6B_le (Bv : ℕ → ℕ) {w : NodeWitness} (hnc : w.children.length ≠ 0) :
-    l6B fs Bv w ≤ l6A0 fs + w.children.length * fs fn_idx% «main_loop5» +
+    l6B fs Bv w ≤ l6A0 fs + w.children.length * fs fn_idx% «main_loop7» +
       ∑ c ∈ Finset.range w.children.length, Bv c := by
-  have h := loopChain_le fs fn_idx% «main_loop5» Bv (w.children.length - 1) 0
+  have h := loopChain_le fs fn_idx% «main_loop7» Bv (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
   simp only [Nat.zero_add] at h
   unfold l6B l6A0
@@ -315,18 +315,18 @@ and rate. -/
 def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   base := fs fn_idx% «main» + 27 + fs fn_idx% «exponent_tables» + lit% B1.expTabN + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
     fs fn_idx% «main_loop0» + fs fn_idx% «main_loop1» +
-    fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» + (l5A0 fs + fs fn_idx% «main_loop4») +
-    (l6A0 fs + fs fn_idx% «main_loop5») + (agA0 fs SB + fs
+    fs fn_idx% «main_loop3» + fs fn_idx% «main_loop4» + (l5A0 fs + fs fn_idx% «main_loop6») +
+    (l6A0 fs + fs fn_idx% «main_loop7») + (agA0 fs SB + fs
         fn_idx% «aggregate_claims») + SB fn_idx% «statement_digest» +
     fs fn_idx% «statement_digest»
   declared := clS fs SK
   coverage := B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1»
-  rawXmss := iterK fs SK fn_idx% «main_loop2»
-  rawSphincs := iterK fs SK fn_idx% «main_loop3»
+  rawXmss := iterK fs SK fn_idx% «main_loop3»
+  rawSphincs := iterK fs SK fn_idx% «main_loop4»
   rawDa := dvC fs SB + fs fn_idx% «da_verify»
   rawDaRows := dvS fs SK
   rawDaPad := dvP fs SB SK
-  children := 53 + l5A1 fs SB + fs fn_idx% «main_loop5» + agA1 fs SK
+  children := 53 + l5A1 fs SB + fs fn_idx% «main_loop7» + agA1 fs SK
   childClaims := l5A2 fs
   childShape := Bvf
 
@@ -349,23 +349,23 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
       b.Bx + b.Bs + 2 * fs fn_idx% «claim_list_digest» + m.nxd * iterK fs SK fn_idx% «main_loop0» + fs
           fn_idx% «main_loop0» +
       m.nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1» + m.nrx * iterK fs SK
-          fn_idx% «main_loop2» + fs fn_idx% «main_loop2» +
-      m.nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3» +
+          fn_idx% «main_loop3» + fs fn_idx% «main_loop3» +
+      m.nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4» +
       (if m.nd = 1 then b.Bd + fs fn_idx% «da_verify» else 0) +
-      (if m.nc = 0 then fs fn_idx% «main_loop4» + fs fn_idx% «main_loop5» else b.B5 + fs fn_idx% «main_loop4» +
-          b.B6 + fs fn_idx% «main_loop5» + b.Ba + fs fn_idx% «aggregate_claims») +
+      (if m.nc = 0 then fs fn_idx% «main_loop6» + fs fn_idx% «main_loop7» else b.B5 + fs fn_idx% «main_loop6» +
+          b.B6 + fs fn_idx% «main_loop7» + b.Ba + fs fn_idx% «aggregate_claims») +
       SB fn_idx% «statement_digest» + fs fn_idx% «statement_digest» := by
   have t0 := htk fn_idx% «main_loop0»
   have t1 := htk fn_idx% «main_loop1»
-  have t2 := htk fn_idx% «main_loop2»
-  have t3 := htk fn_idx% «main_loop3»
-  have t4 := htk fn_idx% «main_loop4»
-  have t5 := htk fn_idx% «main_loop5»
+  have t2 := htk fn_idx% «main_loop3»
+  have t3 := htk fn_idx% «main_loop4»
+  have t4 := htk fn_idx% «main_loop6»
+  have t5 := htk fn_idx% «main_loop7»
   -- each loop's term, taken or not, within its bound
   have i0 := ite_le_add (c := decide ¬m.nxd = 0) (a := m.nxd * iterK fs SK fn_idx% «main_loop0») t0
   have i1 := ite_le_add (c := decide ¬m.nsd = 0) (a := m.nsd * iterK fs SK fn_idx% «main_loop1») t1
-  have i2 := ite_le_add (c := decide ¬m.nrx = 0) (a := m.nrx * iterK fs SK fn_idx% «main_loop2») t2
-  have i3 := ite_le_add (c := decide ¬m.nrs = 0) (a := m.nrs * iterK fs SK fn_idx% «main_loop3») t3
+  have i2 := ite_le_add (c := decide ¬m.nrx = 0) (a := m.nrx * iterK fs SK fn_idx% «main_loop3») t2
+  have i3 := ite_le_add (c := decide ¬m.nrs = 0) (a := m.nrs * iterK fs SK fn_idx% «main_loop4») t3
   unfold mKids mBs
   by_cases hnd : m.nd = 1 <;> by_cases hnc : m.nc = 0 <;>
     simp only [hnd, hnc, ↓reduceIte, List.append_nil, List.cons_append, List.nil_append,
@@ -429,11 +429,11 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
       (B1.Digest.claimCells + 1) * (End.work s w).coverage +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop0» +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop1» := by ring
-  have r4 : iterK fs SK fn_idx% «main_loop2» * (End.work s w).rawXmss = (End.work s w).rawXmss *
-      iterK fs SK fn_idx% «main_loop2» :=
+  have r4 : iterK fs SK fn_idx% «main_loop3» * (End.work s w).rawXmss = (End.work s w).rawXmss *
+      iterK fs SK fn_idx% «main_loop3» :=
     Nat.mul_comm _ _
-  have r5 : iterK fs SK fn_idx% «main_loop3» * (End.work s w).rawSphincs = (End.work s w).rawSphincs
-      * iterK fs SK fn_idx% «main_loop3» :=
+  have r5 : iterK fs SK fn_idx% «main_loop4» * (End.work s w).rawSphincs = (End.work s w).rawSphincs
+      * iterK fs SK fn_idx% «main_loop4» :=
     Nat.mul_comm _ _
   have r6 : dvS fs SK * (End.work s w).rawDaRows = (End.work s w).rawDaRows * dvS fs SK :=
     Nat.mul_comm _ _
@@ -442,11 +442,11 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have r8 : (dvC fs SB + fs fn_idx% «da_verify») * (End.work s w).rawDa =
       (End.work s w).rawDa * dvC fs SB + (End.work s w).rawDa * fs fn_idx% «da_verify» := by ring
   have erd : (End.work s w).rawDa = (hm fs 0 iv s w).nd := rfl
-  have r7 : (53 + l5A1 fs SB + fs fn_idx% «main_loop5» + agA1 fs SK) * (End.work s w).children =
+  have r7 : (53 + l5A1 fs SB + fs fn_idx% «main_loop7» + agA1 fs SK) * (End.work s w).children =
       53 * (End.work s w).children + (End.work s w).children * l5A1 fs SB +
-        (End.work s w).children * fs fn_idx% «main_loop5» + agA1 fs SK * (End.work s w).children := by ring
-  have t4 := htk fn_idx% «main_loop4»
-  have t5 := htk fn_idx% «main_loop5»
+        (End.work s w).children * fs fn_idx% «main_loop7» + agA1 fs SK * (End.work s w).children := by ring
+  have t4 := htk fn_idx% «main_loop6»
+  have t5 := htk fn_idx% «main_loop7»
   by_cases hnc : w.children.length = 0
   · have hnc' : (hm fs 0 iv s w).nc = 0 := hnc
     rw [e6] at hnc

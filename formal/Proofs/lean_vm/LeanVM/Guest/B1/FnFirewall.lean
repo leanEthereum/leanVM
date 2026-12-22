@@ -411,7 +411,7 @@ open Lean Elab Command in
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),
-    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `main_loop3, `sp_layer], []),
+    (`LeanVM.Guest.B1.Sig, some [`main_loop3, `main_loop4, `sp_layer], []),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
     (`LeanVM.Guest.B1.Opening.Level0Body, none, []),

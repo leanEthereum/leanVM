@@ -121,7 +121,7 @@ proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) r
   `add` or `mul` of site form `4` emits its instruction without filing it (`fileUnless`), where
   `gen.py` finds that no later read of the scope would find it (`emit.unread`); a filing left out
   that a test needs fails the check.
-* Windows: a function of more than `MAX_FN` instructions (`sp_wots`, `main_loop2`) is checked in
+* Windows: a function of more than `MAX_FN` instructions (`sp_wots`, `main_loop3`) is checked in
   pieces, each an equation from a named state to the next, with its output compared slice by slice
   against the code (`Win.lean`, `WinC.lean`, `WinS.lean`).
 
@@ -148,7 +148,7 @@ outside it:
 * the data: the certificates (`Data.certs`: cuts, contracts, `locs`), the plumbing tables, the core
   IR and the jump table. The emitter reads `certOf j`'s cells (`EmitAt` requires `A.locs = (certOf
   j).locs`).
-* `main_loop2`'s chained `match`es (`B2C/Chained`).
+* `main_loop3`'s chained `match`es (`B2C/Chained`).
 
 The frame walk, the pairing and the bridge's alignment could be taken from the emitter's own run,
 since its statement offsets are the pairing's positions. That is not done.

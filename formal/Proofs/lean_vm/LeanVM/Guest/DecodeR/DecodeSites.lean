@@ -226,7 +226,7 @@ theorem kidsR_eq (bytecode : List K) : ∀ n c,
 omit hdl hls in
 theorem rawXmssR_eq (la : List E) : ∀ n k,
     rawXmssR cellTabs d L la n (gen ^ k) =
-      (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) (gen ^ j :: la) [])
+      (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by rw [rawXmssR, B1.gen_pow_mul_gen, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
@@ -234,7 +234,7 @@ omit hdl hls in
 theorem rawSphincsR_eq (la : List E) : ∀ n k,
     rawSphincsR cellTabs d L la n (gen ^ k) =
       (List.range' k n).map fun j ↦
-        sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])
+        sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop4) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by
     rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]

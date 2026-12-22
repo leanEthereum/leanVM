@@ -235,7 +235,7 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
     (l3ArgsR T d L).length = 6 := by
   simp [l3ArgsR, mwList, length_fwList]
 
-/-- **The raw leanXMSS checks of `n` iterations of `main_loop2`**: each its frame
+/-- **The raw leanXMSS checks of `n` iterations of `main_loop3`**: each its frame
 (`5` words), its check. -/
 theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 4) :
@@ -248,8 +248,8 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     omega
   | n + 1, x, hn => by
     have ih := rawXmss_le h hT L hla n (x * gen) (by omega)
-    have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
-    have := xmssCheck_le h hT L (frR d (fn_idx% main_loop2) (x :: la) [])
+    have := fr_le (h L) (fn_idx% main_loop3) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
+    have := xmssCheck_le h hT L (frR d (fn_idx% main_loop3) (x :: la) [])
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     bound_ops
@@ -257,7 +257,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     rw [Nat.succ_mul]
     omega
 
-/-- **The raw leanSPHINCS checks of `n` iterations of `main_loop3`**: each its frame (`7` words),
+/-- **The raw leanSPHINCS checks of `n` iterations of `main_loop4`**: each its frame (`7` words),
 its check. -/
 theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 6) :
@@ -270,8 +270,8 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     omega
   | n + 1, x, hn => by
     have ih := rawSphincs_le h hT L hla n (x * gen) (by omega)
-    have := fr_le (h L) (fn_idx% main_loop3) (x :: la) [] (w := 7) (by simp [hla]) (by omega)
-    have := sphincsCheck_le h hT L (frR d (fn_idx% main_loop3) (x :: la) [])
+    have := fr_le (h L) (fn_idx% main_loop4) (x :: la) [] (w := 7) (by simp [hla]) (by omega)
+    have := sphincsCheck_le h hT L (frR d (fn_idx% main_loop4) (x :: la) [])
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     bound_ops

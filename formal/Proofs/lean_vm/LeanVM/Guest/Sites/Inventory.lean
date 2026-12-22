@@ -26,7 +26,7 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 (`Site.Ok`).
 
 * `main`: its whole row (its cells are few, its readers many);
-* `main_loop2` (leanXMSS), `main_loop3` and `sp_layer` (leanSPHINCS): the words of their owner
+* `main_loop3` (leanXMSS), `main_loop4` and `sp_layer` (leanSPHINCS): the words of their owner
   tables (`Fast.xmssTabs`, `Fast.spTabs`); the signatures' hinted values are in the `KECCAK` rows;
 * `da_verify` and its callees, `aggregate_claims`, `verify_sub`: their words;
 * WHIR (`vsPiOfN`): `open_stacked`'s cursor word and its dispatches' arguments and returns
@@ -62,11 +62,11 @@ def mainRow : Site := .whole (fn_idx% «main»)
 
 /-! ## leanXMSS (`Fast/Xmss.lean`) and leanSPHINCS (`Fast/Sphincs.lean`) -/
 
-/-- `main_loop2`'s words leanXMSS's reader reads (`xmssWordsList`). -/
-def xmssFrame : Site := line xmssWordsList.length (fn_idx% main_loop2) (getN xmssWordsList · 0)
+/-- `main_loop3`'s words leanXMSS's reader reads (`xmssWordsList`). -/
+def xmssFrame : Site := line xmssWordsList.length (fn_idx% main_loop3) (getN xmssWordsList · 0)
 
-/-- `main_loop3`'s words leanSPHINCS's reader reads (`spWordsList`). -/
-def sphincsFrame : Site := line spWordsList.length (fn_idx% main_loop3) (getN spWordsList · 0)
+/-- `main_loop4`'s words leanSPHINCS's reader reads (`spWordsList`). -/
+def sphincsFrame : Site := line spWordsList.length (fn_idx% main_loop4) (getN spWordsList · 0)
 
 /-- `sp_layer`'s words leanSPHINCS's reader reads in each layer's frame (`spLayerWordsList`). -/
 def layerFrame : Site := line spLayerWordsList.length (fn_idx% sp_layer) (getN spLayerWordsList · 0)

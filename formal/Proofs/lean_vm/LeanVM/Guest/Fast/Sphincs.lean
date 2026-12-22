@@ -9,15 +9,15 @@ public import LeanVM.Guest.Fast.Owns
 /-!
 # leanSPHINCS's claim and signature reader, computable
 
-The leanSPHINCS check is inline in `main`'s raw-signature loop `main_loop3` and calls `sp_layer` once
+The leanSPHINCS check is inline in `main`'s raw-signature loop `main_loop4` and calls `sp_layer` once
 a layer, so what soundness reads (`B1/Sig/SphincsEnd.lean`, `SphincsSig.lean`: the claim `spPk`,
 `spMsg` of `spHint` and the signature `spSigOf`) is read off an iteration's valuation `σ` and the
 three calls' frames `τ l`: each name of the check's reference (`SphName`) at the value of
-`main_loop3` that owns it in the link's map, each name of `sp_layer`'s (`LName`) at the value of
+`main_loop4` that owns it in the link's map, each name of `sp_layer`'s (`LName`) at the value of
 `sp_layer` that owns it in its own, a dispatch's arm the exponent of its word (`logGTWith`). The
 owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slWordName j`:
 
-* `words`, `main_loop3`'s: the hint `h 0..12` (entries `0` to `12`), the randomizer's `rnd 0`,
+* `words`, `main_loop4`'s: the hint `h 0..12` (entries `0` to `12`), the randomizer's `rnd 0`,
   `rnd 1` (`13`, `14`), the key streams' edges `edge 2..7` (`15` to `20`), the index's pieces
   `hx 0..13` (`21` to `34`), the slots layer `l` signs `signed l j` (`35 + 2 l + j`), the window
   table `bb` (`41`), the slots its call returns `leaf l j` (`42 + 2 l + j`), each FORS tree's
@@ -55,7 +55,7 @@ def spWordsSize : ℕ := 483
 /-- The entry of the claim's pointer `signer`, which the decoder reads the claim's five cells at. -/
 def spSignerIdx : ℕ := 482
 
-/-- The entry of a name `main_loop3`'s reader reads: `h i` at `i`, `rnd j` at `13 + j`, `edge j` at
+/-- The entry of a name `main_loop4`'s reader reads: `h i` at `i`, `rnd j` at `13 + j`, `edge j` at
 `13 + j`, `hx j` at `21 + j`, `signed l j` at `35 + 2 l + j`, `bb` at `41`, `leaf l j` at
 `42 + 2 l + j`, `fsec ch j` at `48 + 2 ch + j`, `fsib ch k` at `82 + 20 ch + k`, `sib l k` at
 `422 + 10 l + k`. -/
@@ -179,7 +179,7 @@ def spWordA (T : SpTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 /-- The word at the value `T.layer[j]`, off a layer's frame `τ`. -/
 def slWordA (T : SpTabs) (τ : Val) (j : ℕ) : E := τ (.n (T.layer.getD j 0))
 
-/-- **The names' valuation of `main_loop3`**, off the table: the word of a name it holds, `0` for
+/-- **The names' valuation of `main_loop4`**, off the table: the word of a name it holds, `0` for
 another. -/
 def spNameA (T : SpTabs) (σ : Val) (x : SphName) : E :=
   match spNameIdx x with
@@ -222,7 +222,7 @@ def slChainValueA (T : SpTabs) (τ : Val) (i : ℕ) : List UInt8 :=
 def slCounterBytesA (T : SpTabs) (τ : Val) : List UInt8 :=
   (List.range 4).map fun j ↦ (logGTWith T.lanes (slNameA T τ (.ctr j)) 256).toUInt8
 
-/-- **The signature's bytes** (`spSigBytes`), off `main_loop3`'s frame `σ` and the layers' `τ`. -/
+/-- **The signature's bytes** (`spSigBytes`), off `main_loop4`'s frame `σ` and the layers' `τ`. -/
 def spSigBytesA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : List UInt8 :=
   spRandBytes (spNameA T σ) ++
     (List.range Sphincs.forsTreeCount).flatMap (fun ch ↦
@@ -234,12 +234,12 @@ def spSigBytesA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : List UInt8 :=
       (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦
         slotValue (spNameA T σ (.sib l (2 * z))) (spNameA T σ (.sib l (2 * z + 1)))
 
-/-- **The leanSPHINCS signature `main_loop3`'s check reads**, off its frame and its layers'. -/
+/-- **The leanSPHINCS signature `main_loop4`'s check reads**, off its frame and its layers'. -/
 def spSigOfA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : Sphincs.Signature := .ofBytes (spSigBytesA T σ τ)
 
 /-! ## The readers are the names' -/
 
-/-- **The tables hold the maps' owners** of the names the readers read: `main_loop3`'s in `m`,
+/-- **The tables hold the maps' owners** of the names the readers read: `main_loop4`'s in `m`,
 `sp_layer`'s in `ml`. -/
 structure SphincsOwn (m : Map SphName) (ml : Map LName) (T : SpTabs) : Prop where
   lanes : T.lanes = gLanes

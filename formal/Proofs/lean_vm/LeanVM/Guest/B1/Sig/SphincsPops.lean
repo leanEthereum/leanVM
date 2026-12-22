@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsPops
 
-  `sp_layer` and `verify_lean_sphincs` inline in `main_loop3`: what they pop, read through their
+  `sp_layer` and `verify_lean_sphincs` inline in `main_loop4`: what they pop, read through their
   links' maps.
 -/
 
@@ -16,10 +16,10 @@ import LeanVM.Guest.B1.Sig.SpLayerLinks3
 import LeanVM.Guest.Value.Bits
 public import Spec.Verifier.Multilinear
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Sig.SpLayerLinksAll
 -- Read by the decided facts; they also keep `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.main_loop3.Core
+public import LeanVM.Guest.Pack.main_loop4.Core
 public import LeanVM.Guest.Pack.sp_layer.Core
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
@@ -238,10 +238,10 @@ theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : LName → E} {d : �
 /-! ## `verify_lean_sphincs`'s pops -/
 
 /-- The first value `sphSeg` defines, the claim's first cell. -/
-def sphLo : ℕ := val% «main_loop3» "h[0]"
+def sphLo : ℕ := val% «main_loop4» "h[0]"
 
 /-- The first value after it, the counter's step. -/
-def sphHi : ℕ := val% «main_loop3» "s5#0"
+def sphHi : ℕ := val% «main_loop4» "s5#0"
 
 /-- A hint's expected item: `n` names' terms. -/
 def runI (s : String) (n : ℕ) (f : ℕ → SphName) : PopExp SphName := .item s (runE n f)

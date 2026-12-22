@@ -13,12 +13,12 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # A check in chunks
 
-The check of a body of some hundred thousand statements (`main_loop2`) is too much for one kernel
+The check of a body of some hundred thousand statements (`main_loop3`) is too much for one kernel
 run. A body cut into chunks (`pieces`) has its facts (`anL`) and its check (`chkL`) given chunk by
 chunk: a chunk's claim is its result from the state its predecessor's claim ends in. `anL_chain`
 and `chkL_chain` join the claims, the last chunk's the one the chain ends in. A check can also start
 a chunk from fewer facts than the state that reaches it (`chkL_anti`): `chkL_chain_from` starts every
-chunk from the facts the whole check starts from (`main_loop3`), and `passStep` is a step of the pass
+chunk from the facts the whole check starts from (`main_loop4`), and `passStep` is a step of the pass
 whose result the kernel writes out.
 -/
 

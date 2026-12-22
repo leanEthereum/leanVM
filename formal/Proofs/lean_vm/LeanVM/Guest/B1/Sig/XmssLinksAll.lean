@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssLinksAll
 
-  `verify_lean_xmss`'s statements in `main_loop2` are its reference commands: the pieces of its
+  `verify_lean_xmss`'s statements in `main_loop3` are its reference commands: the pieces of its
   link, assembled.
 -/
 
@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `verify_lean_xmss`, linked
 
-`xmss_fwd`: whenever `xSeg` holds of a valuation `σ` before the rest of `main_loop2`'s body, the
+`xmss_fwd`: whenever `xSeg` holds of a valuation `σ` before the rest of `main_loop3`'s body, the
 rest holds, and the names' words (`Map.rho σ` of `xMap`, each name its owner's word) satisfy
 `xmssRef`, the starting names (`xPreNames`) taking their values' words (`xPre`).
 -/

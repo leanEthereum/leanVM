@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Memory.DeadList
 
-  The guest's dead values, `main_loop2`'s and `main_loop3`'s unread second output cells of their range rows, and
+  The guest's dead values, `main_loop3`'s and `main_loop4`'s unread second output cells of their range rows, and
   what a re-choice of temporaries does to them.
 -/
 
@@ -13,8 +13,8 @@ public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 meta import LeanVM.Guest.KernelCopy
 
 /-!
@@ -34,20 +34,20 @@ open LeanVM.Guest.Value.Keccak (SlotTail)
 
 @[expose] public section
 
-/-- `main_loop2`'s dead values' indices: the four range rows' second spare cells. -/
-def xDeadIdx : List ℕ :=
-  [val% «main_loop2» "spare[1]@1", val% «main_loop2» "spare[1]@2", val% «main_loop2» "spare[1]@3",
-    val% «main_loop2» "spare[1]@4"]
-
 /-- `main_loop3`'s dead values' indices: the four range rows' second spare cells. -/
+def xDeadIdx : List ℕ :=
+  [val% «main_loop3» "spare[1]@1", val% «main_loop3» "spare[1]@2", val% «main_loop3» "spare[1]@3",
+    val% «main_loop3» "spare[1]@4"]
+
+/-- `main_loop4`'s dead values' indices: the four range rows' second spare cells. -/
 def lDeadIdx : List ℕ :=
-  [val% «main_loop3» "verify_lean_sphincs.spare[1]", val% «main_loop3» "spare[1]@2",
-    val% «main_loop3» "spare[1]@3", val% «main_loop3» "spare[1]@4"]
+  [val% «main_loop4» "verify_lean_sphincs.spare[1]", val% «main_loop4» "spare[1]@2",
+    val% «main_loop4» "spare[1]@3", val% «main_loop4» "spare[1]@4"]
 
 /-- **The dead values of each function.** -/
 def deadList (f : FnId) : List V :=
-  if f = fn_idx% «main_loop2» then xDeadIdx.map V.n
-  else if f = fn_idx% «main_loop3» then lDeadIdx.map V.n
+  if f = fn_idx% «main_loop3» then xDeadIdx.map V.n
+  else if f = fn_idx% «main_loop4» then lDeadIdx.map V.n
   else []
 
 mutual
