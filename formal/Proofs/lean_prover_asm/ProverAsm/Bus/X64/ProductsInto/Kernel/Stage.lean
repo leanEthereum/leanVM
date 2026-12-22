@@ -13,6 +13,8 @@ its words) and the operands' limbs (`hx`, `hy`).
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters
 
 public section

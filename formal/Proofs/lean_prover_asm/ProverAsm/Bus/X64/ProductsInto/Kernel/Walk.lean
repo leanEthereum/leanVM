@@ -19,6 +19,8 @@ its unreduced words (`redP1`, `redP2`, `redOut`, the result's word `k` at byte `
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
 

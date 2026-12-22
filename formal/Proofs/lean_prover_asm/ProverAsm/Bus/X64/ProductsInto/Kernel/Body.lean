@@ -12,6 +12,8 @@ those and `c·d`'s unreduced, `p2` both products' limbs, `q3` `(a·b)·(c·d)`'s
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
 

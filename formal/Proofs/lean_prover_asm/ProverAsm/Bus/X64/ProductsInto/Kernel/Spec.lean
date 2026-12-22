@@ -12,6 +12,8 @@ result `prodX8` at RDI, memory changed only there and in the frame, the callee-s
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
 

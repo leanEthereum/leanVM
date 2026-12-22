@@ -11,6 +11,8 @@ memory as at the entry but for the frame (`Fr`), and the cut's own (`Q`).
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
 
 @[expose] public section

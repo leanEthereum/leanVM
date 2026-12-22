@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
+public import ProverAsm.Field.F192Lanes
 
 /-!
 # `vertical::products_into`'s closure: its cuts
@@ -25,13 +26,11 @@ A cut's ghost lanes are given at its edge by the leaf's own values (`σOf`).
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Field.Lanes
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Field.Lanes
 
 @[expose] public section
-
-/-- The table's two words, `reduceNibbles` as little-endian words. -/
-def tab0 : Nat := 7815787534036572928
-def tab1 : Nat := 14112292170975327407
 
 /-- The table's words, twice. -/
 def tabW : List Write :=

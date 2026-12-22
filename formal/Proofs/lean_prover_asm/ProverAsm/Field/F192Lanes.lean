@@ -2,30 +2,33 @@ module
 
 public import Fast.Field
 public import Kraken.X64.SIMD
+public import Elf.X64.Sym.Lanes
+public import ProverAsm.Heavy
+public meta import Kraken.X64.SIMD
 
 /-!
-# `F192`'s product as the clmul kernels compute it
+# `F192`'s product on 64-bit lanes, as the clmul kernels compute it
 
-A copy of `prover-fv/a-foldrows`' `ProverAsm/Whir/X64/FoldRows/Field.lean`, for the closure of
-`vertical::products_into`, until a shared module holds it for both.
-
-`fold_rows`' inner loop (`interp(lo, hi, r) = lo + r·(lo + hi)`, `primitives::field::gf2_64x3`'s
-x86 kernels inlined) multiplies two elements of `E = K[y]/(y^3 + y + 1)` by six carry-less products
-of 64-bit limbs (`VPCLMULQDQ`, Kraken's `BitVec.clmul`), Karatsuba with the fold of `y^3` and `y^4`
-in one XOR network, then reduces each 128-bit coefficient modulo `x^64 + x^4 + x^3 + x + 1`.
+The `x86v3clmul` kernels (`whir_lanes::fold_rows`, `vertical::products_into`'s closure, the
+recursive prover's drain) multiply elements of `E = K[y]/(y^3 + y + 1)` lane by lane: six carry-less
+products of 64-bit limbs (`VPCLMULQDQ`, Kraken's `BitVec.clmul`) in Karatsuba's network with the
+fold of `y^3` and `y^4`, then each 128-bit coefficient reduced modulo `x^64 + x^4 + x^3 + x + 1` by
+shifts and a byte lookup (`vpshufb`) of the nibble that spills past `x^63`.
 
 - `lane_mul`: the statement's product of two `K` lanes is the reduction `red` of their carry-less
   product, low word `pl` and high word `ph`;
-- `red_xor`, `pl_xor_left`, …: the reduction and the product are linear over XOR;
+- `red_xor`, `pl_xor_left`, ...: the reduction and the product are linear over XOR;
 - `mul_c0`, `mul_c1`, `mul_c2`: the limbs of `r·d` as the reductions of the XOR network of the six
   products;
 - `red_asm`: the reduction as the code computes it, `lo ^ z ^ z·x^3 ^ spill(hi >> 60)` with
-  `z = hi ^ hi·x`, the last term the table lookup (`spill`).
+  `z = hi ^ hi·x`, the last term the table lookup;
+- `shuf_spill` (128 bits, the table `tabV`) and `shuf_spill4` (256 bits, `tabV4`): the executor's
+  lane of the lookup is `spill` of the nibble.
 -/
 
-namespace ProverAsm.Bus.X64.ProductsInto.Kernel
+namespace ProverAsm.Field.Lanes
 
-open LeanVM.Parameters LeanVM.Fast.Field
+open LeanVM.Parameters LeanVM.Fast.Field NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
@@ -240,7 +243,7 @@ end
 /-! ## The reduction as the code computes it -/
 
 /-- What the top nibble of the high word spills past `x^63` after one fold, folded again: the
-table `.LCPI693_0` the code looks up by the nibble. -/
+table (`reduceNibbles`) the code looks up by the nibble. -/
 def spill (y : BitVec 64) : BitVec 64 :=
   let s := y ^^^ y >>> 1 ^^^ y >>> 3
   s ^^^ s <<< 1 ^^^ s <<< 3 ^^^ s <<< 4
@@ -258,4 +261,202 @@ theorem red_asm (lo hi : BitVec 64) :
 
 end
 
-end ProverAsm.Bus.X64.ProductsInto.Kernel
+/-! ## The table lookup -/
+
+@[expose] public section
+
+/-- The table's two words, `reduceNibbles` little-endian. -/
+def tab0 : Nat := 7815787534036572928
+def tab1 : Nat := 14112292170975327407
+
+/-- The table's lanes, 128 bits. -/
+def tabV : List Sym := [.lit tab0, .lit tab1]
+
+end
+
+@[expose] public section
+
+/-- The table `.LCPI693_0` as a vector: its words `tab0`, `tab1`. -/
+def tabVec : BitVec 128 := BitVec.ofNat 128 (tab0 + tab1 * 2 ^ 64)
+
+/-- The table's bytes: byte `a` is `spill a`, below `2^8`. -/
+theorem spill_bits : ∀ a : Fin 16, ∀ i : Fin 64,
+    (spill (BitVec.ofNat 64 a.val)).getLsbD i.val = (decide (i.val < 8) && (tabVec.lane 8 a.val).getLsbD i.val) := by
+  heavy_decide
+
+theorem tabVec_lane0 : tabVec.lane 8 0 = 0#8 := by decide
+
+theorem tabV_ok [Kraken.Labels] (env : Env) : VecOk env tabV tabVec := by
+  intro j hj
+  match j, hj with
+  | 0, _ => show lane64 tabVec 0 = BitVec.ofNat 64 tab0; decide
+  | 1, _ => show lane64 tabVec 1 = BitVec.ofNat 64 tab1; decide
+  | n + 2, h => exact absurd h (by omega)
+
+/-- Byte `q` of a vector's 64-bit lane `j`'s bits. -/
+theorem lane8_bit {n : Nat} {m : BitVec n} {j q b : Nat} (hb : b < 8) :
+    (m.lane 8 (8 * j + q)).getLsbD b = m.getLsbD (64 * j + (8 * q + b)) := by
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', hb, decide_true, Bool.true_and]
+  congr 1; omega
+
+/-- **The table looked up by a nibble** (`vpshufb`): the executor's lane is `spill` of the
+nibble. -/
+theorem shuf_spill [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 128} (hm : VecOk env lm m)
+    {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
+    (shufLaneSym tabV lm j).eval env = spill v := by
+  have h := vecOk_shuffleBytesSym (w := .W128) (tabV_ok env) hm j (by simp only [AvxWidth.bits]; omega)
+  have hlj : vlaneAt (mkLanes (vlanes .W128) (shufLaneSym tabV lm)) j = shufLaneSym tabV lm j := by
+    simp [vlaneAt, mkLanes, vlanes, hj]
+  rw [hlj] at h
+  rw [← h]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [getLsbD_lane64, decide_eq_true hi, Bool.true_and]
+  have hbyte : (tabVec.shuffleBytes m).getLsbD (64 * j + i) =
+      ((tabVec.shuffleBytes m).lane 8 (8 * j + i / 8)).getLsbD (i % 8) := by
+    rw [lane8_bit (by omega)]; congr 1; omega
+  have hl : (tabVec.shuffleBytes m).lane 8 (8 * j + i / 8) =
+      if (m.lane 8 (8 * j + i / 8)).msb then 0#8
+      else tabVec.lane 8 (16 * ((8 * j + i / 8) / 16) + (m.lane 8 (8 * j + i / 8)).toNat % 16) := by
+    rw [BitVec.shuffleBytes, lane_ofLanes .W128 .W8 _ _ _ (by simp only [LaneWidth.bits, AvxWidth.bits]; omega)]
+  have hmb : m.lane 8 (8 * j + i / 8) = (v >>> (8 * (i / 8))).setWidth 8 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro b hb
+    rw [lane8_bit hb, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight, decide_eq_true hb,
+      Bool.true_and, ← hv, getLsbD_lane64]
+    by_cases h64 : 8 * (i / 8) + b < 64
+    · simp [h64]
+    · simp only [h64, decide_false, Bool.false_and]
+      exact BitVec.getLsbD_of_ge m _ (by omega)
+  have hv' : v = BitVec.ofNat 64 v.toNat := by simp
+  have hp16 : (8 * j + i / 8) / 16 = 0 := by omega
+  rw [hbyte, hl, hmb, hp16, Nat.mul_zero, Nat.zero_add]
+  have hsb := spill_bits ⟨v.toNat, h16⟩ ⟨i, hi⟩
+  simp only at hsb
+  rw [← hv'] at hsb
+  rw [hsb]
+  by_cases hq : i / 8 = 0
+  · have hi8 : i < 8 := by omega
+    have hmsb : ((v >>> (8 * (i / 8))).setWidth 8).msb = false := by
+      have h7 : v.getLsbD 7 = false := by
+        rw [← BitVec.testBit_toNat]; exact Nat.testBit_lt_two_pow (by omega)
+      rw [hq, Nat.mul_zero, BitVec.ushiftRight_zero, BitVec.msb_eq_getLsbD_last, BitVec.getLsbD_setWidth]
+      simpa using h7
+    have htn : ((v >>> (8 * (i / 8))).setWidth 8).toNat % 16 = v.toNat := by
+      rw [hq, Nat.mul_zero, BitVec.ushiftRight_zero, BitVec.toNat_setWidth]; omega
+    rw [hmsb, htn, Nat.mod_eq_of_lt hi8]
+    simp [hi8]
+  · have hz : v >>> (8 * (i / 8)) = 0#64 := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      simp only [BitVec.toNat_zero]
+      apply Nat.div_eq_of_lt
+      calc v.toNat < 2 ^ 4 := h16
+        _ ≤ 2 ^ (8 * (i / 8)) := Nat.pow_le_pow_right (by decide) (by omega)
+    rw [hz]
+    simp [show ¬i < 8 by omega, tabVec_lane0]
+
+end
+
+@[expose] public section
+
+/-- The table's lanes, 256 bits. -/
+def tabV4 : List Sym := [.lit tab0, .lit tab1, .lit tab0, .lit tab1]
+
+/-- The table as a vector. -/
+def tabVec4 : BitVec 256 := BitVec.ofNat 256 (tab0 + tab1 * 2 ^ 64 + tab0 * 2 ^ 128 + tab1 * 2 ^ 192)
+
+end
+
+public section
+
+theorem tabV4_ok [Kraken.Labels] (env : Env) : VecOk env tabV4 tabVec4 := by
+  intro j hj
+  match j, hj with
+  | 0, _ => show lane64 tabVec4 0 = BitVec.ofNat 64 tab0; decide
+  | 1, _ => show lane64 tabVec4 1 = BitVec.ofNat 64 tab1; decide
+  | 2, _ => show lane64 tabVec4 2 = BitVec.ofNat 64 tab0; decide
+  | 3, _ => show lane64 tabVec4 3 = BitVec.ofNat 64 tab1; decide
+  | n + 4, h => exact absurd h (by omega)
+
+/-- The table's bytes: byte `a` of each half is `spill a`, below `2^8`. -/
+theorem tab_bits : ∀ q : Fin 2, ∀ a : Fin 16, ∀ i : Fin 8,
+    (spill (BitVec.ofNat 64 a.val)).getLsbD i.val = (tabVec4.lane 8 (16 * q.val + a.val)).getLsbD i.val := by
+  decide +kernel
+
+theorem spill_hi : ∀ a : Fin 16, ∀ i : Fin 64, 8 ≤ i.val → (spill (BitVec.ofNat 64 a.val)).getLsbD i.val = false := by
+  decide +kernel
+
+theorem tabVec4_lane0 : tabVec4.lane 8 0 = 0#8 := by decide
+theorem tabVec4_lane16 : tabVec4.lane 8 16 = 0#8 := by decide
+
+/-- **The table looked up by a nibble** (`vpshufb` of 256 bits): the executor's lane is `spill` of
+the nibble. -/
+theorem shuf_spill4 [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 256} (hm : VecOk env lm m)
+    {j : Nat} (hj : j < 4) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
+    (shufLaneSym tabV4 lm j).eval env = spill v := by
+  have h := vecOk_shuffleBytesSym (w := .W256) (tabV4_ok env) hm j (by simp only [AvxWidth.bits]; omega)
+  have hlj : vlaneAt (mkLanes (vlanes .W256) (shufLaneSym tabV4 lm)) j = shufLaneSym tabV4 lm j := by
+    simp [vlaneAt, mkLanes, vlanes, hj]
+  rw [hlj] at h
+  rw [← h]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [getLsbD_lane64, decide_eq_true hi, Bool.true_and]
+  have hbyte : (tabVec4.shuffleBytes m).getLsbD (64 * j + i) =
+      ((tabVec4.shuffleBytes m).lane 8 (8 * j + i / 8)).getLsbD (i % 8) := by
+    rw [lane8_bit (by omega)]; congr 1; omega
+  have hl : (tabVec4.shuffleBytes m).lane 8 (8 * j + i / 8) =
+      if (m.lane 8 (8 * j + i / 8)).msb then 0#8
+      else tabVec4.lane 8 (16 * ((8 * j + i / 8) / 16) + (m.lane 8 (8 * j + i / 8)).toNat % 16) := by
+    rw [BitVec.shuffleBytes, lane_ofLanes .W256 .W8 _ _ _ (by simp only [LaneWidth.bits, AvxWidth.bits]; omega)]
+  have hmb : m.lane 8 (8 * j + i / 8) = (v >>> (8 * (i / 8))).setWidth 8 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro b hb
+    rw [lane8_bit hb, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight, decide_eq_true hb,
+      Bool.true_and, ← hv, getLsbD_lane64]
+    by_cases h64 : 8 * (i / 8) + b < 64
+    · simp [h64]
+    · simp only [h64, decide_false, Bool.false_and]
+      exact BitVec.getLsbD_of_ge m _ (by omega)
+  have hv' : v = BitVec.ofNat 64 v.toNat := by simp
+  have hq : (8 * j + i / 8) / 16 = j / 2 := by omega
+  rw [hbyte, hl, hmb, hq]
+  by_cases hq0 : i / 8 = 0
+  · have hi8 : i < 8 := by omega
+    have hmsb : ((v >>> (8 * (i / 8))).setWidth 8).msb = false := by
+      have h7 : v.getLsbD 7 = false := by
+        rw [← BitVec.testBit_toNat]; exact Nat.testBit_lt_two_pow (by omega)
+      rw [hq0, Nat.mul_zero, BitVec.ushiftRight_zero, BitVec.msb_eq_getLsbD_last, BitVec.getLsbD_setWidth]
+      simpa using h7
+    have htn : ((v >>> (8 * (i / 8))).setWidth 8).toNat % 16 = v.toNat := by
+      rw [hq0, Nat.mul_zero, BitVec.ushiftRight_zero, BitVec.toNat_setWidth]; omega
+    rw [hmsb, htn, Nat.mod_eq_of_lt hi8]
+    simp only [Bool.false_eq_true, ite_false]
+    have := tab_bits ⟨j / 2, by omega⟩ ⟨v.toNat, h16⟩ ⟨i, hi8⟩
+    simp only at this
+    rw [← hv'] at this
+    exact this.symm
+  · have hz : v >>> (8 * (i / 8)) = 0#64 := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      simp only [BitVec.toNat_zero]
+      apply Nat.div_eq_of_lt
+      calc v.toNat < 2 ^ 4 := h16
+        _ ≤ 2 ^ (8 * (i / 8)) := Nat.pow_le_pow_right (by decide) (by omega)
+    have hs := spill_hi ⟨v.toNat, h16⟩ ⟨i, hi⟩ (by simp only; omega)
+    simp only at hs
+    rw [← hv'] at hs
+    rw [hz, hs]
+    have h0 : (0#64).setWidth 8 = 0#8 := rfl
+    rw [h0]
+    simp only [BitVec.msb_zero, Bool.false_eq_true, ite_false, BitVec.toNat_zero, Nat.zero_mod,
+      Nat.add_zero]
+    rcases (show j / 2 = 0 ∨ j / 2 = 1 by omega) with h | h <;> rw [h]
+    · rw [Nat.mul_zero, tabVec4_lane0]; simp
+    · rw [Nat.mul_one, tabVec4_lane16]; simp
+
+
+end
+
+end ProverAsm.Field.Lanes

@@ -27,6 +27,7 @@ defaultTargets = [
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusCoarsen",
+  "ProverAsmWhirFoldRows",
 ]
 
 [leanOptions]
@@ -172,6 +173,20 @@ globs = ["ProverAsm.Bus.X64.Coarsen.+"]
 name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
+
+# `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmWhirFoldRows"
+roots = []
+globs = ["ProverAsm.Whir.X64.FoldRows.+"]
+
+# `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
+# (`ProverAsm/Field`).
+[[lean_lib]]
+name = "ProverAsmField"
+roots = []
+globs = ["ProverAsm.Field.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

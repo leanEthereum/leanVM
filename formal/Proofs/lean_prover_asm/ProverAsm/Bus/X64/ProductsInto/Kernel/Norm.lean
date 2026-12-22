@@ -15,6 +15,8 @@ their products' operands, which this check does not see.
 
 namespace ProverAsm.Bus.X64.ProductsInto.Kernel
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
