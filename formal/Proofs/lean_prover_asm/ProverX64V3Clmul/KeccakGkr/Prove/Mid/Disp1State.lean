@@ -113,7 +113,7 @@ theorem P702.congr (h : P702 c g d) (e : ∀ i < 107, g' i = g i) : P702 c g' d 
   have e104 := e 104 (by decide); have e105 := e 105 (by decide); have e106 := e 106 (by decide)
   exact ⟨h.k.congr100 fun i hi ↦ e i (by omega), by rw [blk702_congr e]; exact h.run,
     by rw [e61]; exact h.cw, by rw [e62, e60]; exact h.cwLen, by rw [e54]; exact h.bw,
-    e55.trans h.bwLen, by rw [e103, e104]; exact h.slots0, by rw [e105, e106]; exact h.slots1,
+    e55.trans h.bwLen, h.bws, by rw [e103, e104]; exact h.slots0, by rw [e105, e106]; exact h.slots1,
     by rw [e101, slotsBuf_congr e]; exact h.groups, by rw [e102, e100]; exact h.groupsLen⟩
 
 /-! ## The run's blocks -/
