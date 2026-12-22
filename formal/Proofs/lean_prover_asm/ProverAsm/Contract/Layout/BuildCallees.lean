@@ -455,10 +455,11 @@ def fillClosureRegions (kind : TableKind) (y : FillEnv) : List (BitVec 64 × Nat
   | _ => [(y.clo, 16), (y.cs, 8)]
 
 /-- The environment's bytes: its five words, the height's and the count's words, the padding block (`RUN` words a
-column), the windows' array (16 bytes a column), the closure's. -/
+column), the windows' array (16 bytes a column), the context's fields (`FillCtxAt`'s 96 bytes, which `FillEnvAt`'s
+trace word and `JUMP`'s closure's copies read; `filled`, at `96`, is the fill's), the closure's. -/
 def fillEnvRegions (kind : TableKind) (y : FillEnv) : List (BitVec 64 × Nat) :=
   [(y.data, 40), (y.hp, 8), (y.pad, 8 * ProverAsm.Model.Witness.Tables.runRows * kind.nCommittedColumns), (y.np, 8),
-    (y.wo, 16 * kind.nCommittedColumns)] ++ fillClosureRegions kind y
+    (y.wo, 16 * kind.nCommittedColumns), (y.ctx, 96)] ++ fillClosureRegions kind y
 
 /-- The environment as the fill writes it before its dispatch: the five addresses; the height; the table's rows'
 count; the context's trace at `ta`; the closure; column `c` of the padding block `RUN` copies of the padding row's
