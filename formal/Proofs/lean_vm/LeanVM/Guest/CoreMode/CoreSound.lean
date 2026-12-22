@@ -161,9 +161,8 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         exact ptIn_slot hrc.2 (hSE hrc.1) (hH0.r r (List.mem_cons_of_mem _ hr))
     · rcases Bool.or_eq_true_iff.mp (hpreR r hr) with hpreR' | hxp
       swap
-      · -- a run its semantic contract gives (`xpre`)
-        exact semPre_own rfl hσ.sem (wsAt_eq (by simp) (hws0 hσ)) hSem0 y
-          (hσ.sem.xpre r (List.contains_iff_mem.mp hxp) y hx)
+      · -- a run its semantic contract gives, or its linked stream's (`xpre`)
+        exact xpre_own hσ (wsAt_eq (by simp) (hws0 hσ)) hSem0 (List.contains_iff_mem.mp hxp) hx
       rcases Bool.or_eq_true_iff.mp hpreR' with hany | hpt
       swap
       · -- a one-point run at a precondition, over own parameter words
@@ -478,8 +477,8 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               (fun o ho ↦ hretw o (hok.fsig ▸ ho)) hm'
           -- the own semantic contract's return set
           have hSemP : SemPost img (Cf.sm Cf.fn.id) s1.mem s1.fp := fun S hS y hy ↦ by
-            rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, hvl, wsAt_eq (by simp [hvl, hnp]) hws] at hy
-            have := hσ0.sem.ret (pre ++ es) vs S hb hS y hy
+            rw [(hσ0.semOwn S hS).1, (hσ0.semOwn S hS).2 _ _ hb, hvl, wsAt_eq (by simp [hvl, hnp]) hws] at hy
+            have := hσ0.semRet (pre ++ es) vs S hb hS y hy
             rw [← hrd] at this
             rcases this with h | h | ⟨hn, hf⟩
             · exact WS y (.inl h)
@@ -509,7 +508,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               q.Set (slotW (Cf.fn.params.map σ0 ++ vs.map σ0)) x → WrK s1.mem x := fun q hq x hx ↦ by
             rcases List.mem_append.mp hq with hq | hq
             · exact W1' x (hpostRs q hq x hx)
-            · have := hσ0.sem.xpost (pre ++ es) vs hb q hq x hx
+            · have := hσ0.semXpost (pre ++ es) vs hb q hq x hx
               rw [← hrd] at this
               exact WS x this
           have hsig := SigOkP.of_ok (hsigM hhc)
@@ -931,9 +930,9 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           have hsigK : K.E.sigs.get s'.pc = some G := by rw [← hok.fsigs, hpe]; exact hG
           have hCtt : Ct s'.pc = semCt img K.E G (Cf.sm f) (hcAt img Cf G f) :=
             ct_callee hCt hsigK (by rw [hpe]; exact hentf)
-          -- the callee's semantic contract's entry set, written before the call
-          have hSemCall : SemPre img (Cf.sm f) s'.mem s'.fp := fun S hS y hy ↦ by
-            obtain ⟨hnp', -, hpre⟩ := hσ0.sem.call t f hentf hne (pre ++ evs) args rets (cs.map Ev.atom ++ es') vs S
+          -- the callee's semantic contract's entry set and its linked stream's run, written before the call
+          have hSemCall : SemPre img (Cf.sm f) s'.mem s'.fp := fun S hS ↦ ⟨fun y hy ↦ by
+            obtain ⟨hnp', -, hpre⟩ := hσ0.semCall t f hentf hne (pre ++ evs) args rets (cs.map Ev.atom ++ es') vs S
               (by rw [List.append_assoc, ← heq]; exact hb) hS
             have hwsA : wsAt img s'.fp args.length = args.map σ0 := by
               rw [wsAt_take hwsE (by omega) (by simp), List.map_append, List.take_left' (by simp)]
@@ -942,7 +941,12 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             rw [← hrd] at this
             rcases this with h | h
             · exact (hWs1 y h.writtenC).mono hle'
-            · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle'
+            · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle',
+            lkPre_call hσ0 hentf hne (by rw [List.append_assoc, ← heq]; exact hb) hS hk1 hs.fp fun y hy ↦ by
+              rw [← hrd] at hy
+              rcases hy with h | h
+              · exact (hWs1 y h.writtenC).mono hle'
+              · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle'⟩
           cases hl : Cf.hcs.lookup f
           case some p =>
             -- a callee whose contract is its heap signature's: no translation
@@ -1016,7 +1020,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 · -- the semantic contracts: what they gave before the call, and the callee's return set
                   rcases semW_resume hevM2 hy with h | ⟨S, hS, hy'⟩
                   · exact (hSm2 y h).mono hle0
-                  · obtain ⟨hnp', hnr', -⟩ := hσ.sem.call t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
+                  · obtain ⟨hnp', hnr', -⟩ := hσ.semCall t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
                             (by rw [List.append_assoc]; exact hb2) hS
                     refine (hSemR S hS y ?_).mono hm'
                     rw [hnp', hnr', wsAt_eq (by simp) hwsE2, ← hrd2]
@@ -1099,7 +1103,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               · -- the semantic contracts: what they gave before the call, and the callee's return set
                 rcases semW_resume hevM2 hy with h | ⟨S, hS, hy'⟩
                 · exact (hSm2 y h).mono hle0
-                · obtain ⟨hnp', hnr', -⟩ := hσ.sem.call t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
+                · obtain ⟨hnp', hnr', -⟩ := hσ.semCall t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
                           (by rw [List.append_assoc]; exact hb2) hS
                   refine (hSemR S hS y ?_).mono hm'
                   rw [hnp', hnr', wsAt_eq (by simp) hwsE2, ← hrd2]

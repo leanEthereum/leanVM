@@ -280,14 +280,15 @@ theorem all_of_T' {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List
 
 /-- **The disjunct of `resFamG` a hint names**: `1` `resFam` over the indexed atoms (`resFamX`, `ResIx.lean`) or `resQ`,
 `2` `resQ`, `3` `rcPts`, `4` `rcTab`, `5` `ownFam`, each with its values below `GB`; `6` the ghost families (`mlSub`,
-`stSub`, `cmSub`, `gwFam`); none for any other hint. A generator's hint skips the disjuncts before the one that holds. -/
+`stSub`, `cmSub`, `gwFam`, `lkSub`); none for any other hint. A generator's hint skips the disjuncts before the one
+that holds. -/
 noncomputable def resFamHint (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) : ℕ → CRes → Bool
   | 1, r => (resFamX (AtomIx.of (Res.topAtoms fn.body)) fn xc r || resQ fn r) && r.vals.all (Nat.blt · GB)
   | 2, r => resQ fn r && r.vals.all (Nat.blt · GB)
   | 3, r => rcPts fn r && r.vals.all (Nat.blt · GB)
   | 4, r => rcTab fn r && r.vals.all (Nat.blt · GB)
   | 5, r => ownFam fn r && r.vals.all (Nat.blt · GB)
-  | 6, r => mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r
+  | 6, r => mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || lkSub fn gw.length r
   | _, _ => false
 
 /-- `resFamT`, the disjunct its hint `h` names tried before `resFamG`. -/

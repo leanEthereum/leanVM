@@ -31,10 +31,10 @@ import Mathlib.Tactic.Ring
 `pcs_open` hints its stream whole and stores it as the cursor of its chain's first record. Each level loads the
 cursor from its record, reads its words through it and stores the cursor past them in the next record.
 
-* `levelReads n l`, `cursorAt n l`: the words level `l` of an opening of `2^n` words reads, and the cursor's offset
-  at its start, in the verifier's numbers (`curOff_eq`: the tables' `curOff`). `cursor_room`: a level's reads end
-  within `PCS_STREAM_CAP`, from the tables' one check (`curCheck_ok`).
-* `ChainAt rd chain M n`: record `i` of the chain holds the cursor `M · g^(cursorAt n i)`, for every level `i`.
+* `levelReads n l`, `streamCursorAt n l`: the words level `l` of an opening of `2^n` words reads, and the cursor's
+  offset at its start, in the verifier's numbers (`curOff_eq`: the tables' `curOff`). `cursor_room`: a level's reads
+  end within `PCS_STREAM_CAP`, from the tables' one check (`curCheck_ok`).
+* `ChainAt rd chain M n`: record `i` of the chain holds the cursor `M · g^(streamCursorAt n i)`, for every level `i`.
 * `open_chain`: at an honest instance of `pcs_open` the chain's records hold its stream's cursors. Record `0` is
   `pcs_open`'s own store; a level's valid tree moves the cursor on by its reads (`level_adv`), level `0`'s by its
   call in `pcs_open`, the others' by induction along the loop's valid tree (`loop_adv`).
@@ -60,13 +60,13 @@ def levelReads (n l : ℕ) : ℕ :=
     if l + 1 = levelCount n then 2 ^ residualVars n + 1 + 2 * residualVars n else 4
 
 /-- **The cursor's offset in the stream at level `l`**: the earlier levels' reads. -/
-def cursorAt (n : ℕ) : ℕ → ℕ
+def streamCursorAt (n : ℕ) : ℕ → ℕ
   | 0 => 0
-  | l + 1 => cursorAt n l + levelReads n l
+  | l + 1 => streamCursorAt n l + levelReads n l
 
 /-- **The chain's records hold the stream's cursors**: record `i` the stream `M` moved on to level `i`. -/
 def ChainAt (rd : Reader) (chain M : E) (n : ℕ) : Prop :=
-  ∀ i < levelCount n, LoadHolds rd (chain * gen ^ (pcsLv * i)) lvCursor (M * gen ^ cursorAt n i)
+  ∀ i < levelCount n, LoadHolds rd (chain * gen ^ (pcsLv * i)) lvCursor (M * gen ^ streamCursorAt n i)
 
 /-! ## The call sites -/
 
@@ -135,11 +135,11 @@ theorem curOff_succ (n l : ℕ) : curOff n (l + 1) = curOff n l + readsOf n l :=
 
 /-- **The cursor's offset, as the tables count it.** -/
 theorem curOff_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) :
-    ∀ l, l ≤ levelCount n → curOff n l = cursorAt n l
+    ∀ l, l ≤ levelCount n → curOff n l = streamCursorAt n l
   | 0, _ => rfl
-  | l + 1, hl => by rw [curOff_succ, curOff_eq h16 h32 l (by omega), readsOf_eq h16 h32 (by omega), cursorAt]
+  | l + 1, hl => by rw [curOff_succ, curOff_eq h16 h32 l (by omega), readsOf_eq h16 h32 (by omega), streamCursorAt]
 
-theorem cursorAt_mono (n : ℕ) {a b : ℕ} (h : a ≤ b) : cursorAt n a ≤ cursorAt n b := by
+theorem streamCursorAt_mono (n : ℕ) {a b : ℕ} (h : a ≤ b) : streamCursorAt n a ≤ streamCursorAt n b := by
   induction b with
   | zero => rw [Nat.le_zero.mp h]
   | succ b ih =>
@@ -149,7 +149,7 @@ theorem cursorAt_mono (n : ℕ) {a b : ℕ} (h : a ≤ b) : cursorAt n a ≤ cur
 
 /-- **A level's reads end within the stream**, at every size the guest opens. -/
 theorem cursor_room {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (hl : l < levelCount n) :
-    cursorAt n l + levelReads n l ≤ pcsStreamCap := by
+    streamCursorAt n l + levelReads n l ≤ pcsStreamCap := by
   have hc := curCheck_ok
   unfold curCheck at hc
   have h16' : 16 ≤ n := h16
@@ -159,7 +159,7 @@ theorem cursor_room {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars
     rw [← levelsOf_eq h16 h32]
     exact Nat.le_of_ble_eq_true hn
   rw [curOff_eq h16 h32 _ le_rfl] at hle
-  exact (cursorAt_mono n (show l + 1 ≤ levelCount n from hl)).trans hle
+  exact (streamCursorAt_mono n (show l + 1 ≤ levelCount n from hl)).trans hle
 
 /-! ## The bodies -/
 
@@ -423,7 +423,7 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     have hprev := ih (by omega)
     have hne : ¬ i + 1 = levelCount n := by omega
     have hadv : LoadHolds r.img.read (σ openChain * gen ^ (pcsLv * i) * gen ^ pcsLv) lvCursor
-        (σ openStream * gen ^ cursorAt n i * gen ^ levelReads n i) := by
+        (σ openStream * gen ^ streamCursorAt n i * gen ^ levelReads n i) := by
       rw [levelReads, ite_eq_right hne]
       rcases Nat.eq_zero_or_pos i with rfl | hpos
       · rw [Nat.mul_zero, pow_zero, mul_one] at hprev ⊢
@@ -437,7 +437,7 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
           simp [levelFold, this]
         rwa [show pcsFold = levelFold 1 from constTables.2.2.2.2.2.1, ← e] at this
     rw [Nat.mul_succ, pow_add, ← mul_assoc]
-    show LoadHolds _ _ _ (σ openStream * gen ^ (cursorAt n i + levelReads n i))
+    show LoadHolds _ _ _ (σ openStream * gen ^ (streamCursorAt n i + levelReads n i))
     rw [pow_add, ← mul_assoc]
     exact hadv
 

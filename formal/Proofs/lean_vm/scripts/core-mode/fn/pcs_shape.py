@@ -33,8 +33,14 @@ OWN = []
 CAP = 2 ** 62
 
 
+_TABS = {}
+
+
 def _tab(name):
-    return fnrules.guest_arr(name)
+    """The guest's table `name`, read once."""
+    if name not in _TABS:
+        _TABS[name] = fnrules.guest_arr(name)
+    return _TABS[name]
 
 
 def _at(a, i):

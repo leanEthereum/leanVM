@@ -6,6 +6,7 @@ Drafted by the inference (`sigdraft.py`) at its callees' contracts, as literals:
 record at `chain·xl^PCS_LV`, and writes the next record; the glued loop reads both and the running pair at `acc·xl^2`,
 and writes the next pair. What a contract cannot state is left to the shape record's family (`CoreMode/Fn/pcs_shape/`):
 the level count against the size, and the reads through the shape and the chain records in `pcs_open` itself."""
+import fnrules
 
 CONTRACTS = {
     'pcs_open':
@@ -15,6 +16,18 @@ CONTRACTS = {
     'pcs_open_loop1':
         '[0, 1, 2, 3, 4, 5, 6, 7, 8], (some 9), [⟨0, 0, [((.fr 2), 2), ((.fr 8), 1)]⟩, ⟨0, 1, [((.fr 2), 2), ((.fr 8), 1)]⟩], [⟨⟨0, 5, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 6, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 7, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 1, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 2, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 2, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩, ⟨⟨0, 3, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩], [], [], [], [], [], []',
 }
+
+# The levels' loop passes the opening's stream on to its level without a parameter that reaches it: a linked stream
+# (`sem.py`), the run `[0, PCS_STREAM_CAP)` at the word the contract's link names (`CoreMode.Own.pcs_shape.sems`).
+LK_LOOPS = {'pcs_open_loop0': fnrules.guest_const('PCS_STREAM_CAP')}
+
+
+def arg_bound(k, x):
+    """The exponent bound, plus one, of the level count less one (`final[0]`), where it bounds a loop's runs: below
+    `PCS_MAX_LEVELS` at every size, a residual of the rows family (`fn/pcs_shape.py`'s `fam`)."""
+    if fnrules.I.callee(k) == 'pcs_open' and x == fnrules.val('pcs_open', 'final[0]'):
+        return fnrules.guest_const('PCS_MAX_LEVELS')
+    return None
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

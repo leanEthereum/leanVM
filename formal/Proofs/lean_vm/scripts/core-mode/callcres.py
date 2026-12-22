@@ -868,9 +868,14 @@ def fam_runs(EM):
             if C.runF(st.env, Rr) != R2:
                 continue
             res = ('subR', q, Rr)
-            if not all(v < I.GB for v in vals(res)):
-                continue
             wr = ('under', g, res) if g else res
+            if not all(v < I.GB for v in vals(res)):
+                # over a ghost: a linked stream's family (`CoreMode.lkSub`, its rule file's `ghost`)
+                import sem
+                if sem.lk_len(self.k) is None or not R.some('ghost', self.k, wr):
+                    continue
+                self.stats['famR'] += 1
+                return [('run', r, [self.use(('famR', q, Rr, g), wr)])]
             if R.some('fam', self.k, wr):
                 self.stats['famR'] += 1
                 return [('run', r, [self.use(('famR', q, Rr, g), wr)])]

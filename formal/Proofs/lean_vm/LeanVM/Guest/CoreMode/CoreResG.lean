@@ -151,12 +151,24 @@ theorem vgSub_holds {fn : Fn} {σ : Val}
 theorem vgSub_none {fn : Fn} (h : vgK fn = none) (x : CRes) : vgSub fn x = false := by
   simp [vgSub, h]
 
+/-- **The family of a function with a linked stream in sight**, its own or a callee's (`FnReg.lkFams` under its
+name). -/
+noncomputable def lkFam (fn : Fn) : Option (Fn → ℕ → CRes → Bool) := FnReg.lkFams.lookup fn.id
+
+/-- **A residual of a linked stream's family** (`lk`), of a function with a linked stream (`lkK`), its ghost the value
+`GB + n`, after its `n` own parameter words. -/
+noncomputable def lkSub (fn : Fn) (n : ℕ) (r : CRes) : Bool :=
+  (lkK fn).isSome && (lkFam fn).any fun p ↦ p fn (GB + n) r
+
+theorem lkSub_none {fn : Fn} (h : lkK fn = none) (n : ℕ) (r : CRes) : lkSub fn n r = false := by
+  simp [lkSub, h]
+
 /-- **A residual of a family**, ghost-free (`resFam`, `resQ`, `rcPts`, `rcTab`, the function's own `ownFam`, its values
 below `GB`), or of a ghost family (`ml`, `st`, `cm`, the function's own over its own parameter words `gwFam`, its
-ghosts values of its body `vgSub`). -/
+ghosts values of its body `vgSub`, its linked stream's `lkSub`). -/
 noncomputable def resFamG (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
   ((resFam fn xc r || resQ fn r || rcPts fn r || rcTab fn r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
-    mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r
+    mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r || lkSub fn gw.length r
 
 /-- **Every residual of the function's heap certificate of a family.** -/
 noncomputable def resOk (Cf : CFun) : Bool := Cf.H.res.all (resFamG Cf.fn Cf.xc Cf.H.sig.gw)
@@ -233,10 +245,62 @@ noncomputable def vgGl (Cf : CFun) : Bool :=
   (vgK Cf.fn).any (fun vs ↦ Nat.beq Cf.H.sig.ghosts vs.length && vs.all (Nat.blt · GB)) && Cf.gl.isEmpty &&
     ngB Cf.fn && (mlK Cf.fn).isNone && (stK Cf.fn).isNone && (cmK Cf.fn).isNone
 
-/-- **The ghost slots and linked cells of a family**: those of a function whose ghost words are values of its body
-(`vgGl`), else `glOk0`'s. -/
-noncomputable def glOk (Cf : CFun) : Bool :=
+/-- **The ghost slots and linked cells of a family**, but a linked stream's: those of a function whose ghost words
+are values of its body (`vgGl`), else `glOk0`'s. -/
+noncomputable def glOk1 (Cf : CFun) : Bool :=
   bif (vgK Cf.fn).isSome then vgGl Cf && Cf.H.sig.gw.isEmpty else glOk0 Cf
+
+/-- **A linked stream's ghost** (`lkK`): no linked cell; one ghost slot after the own parameter words', which are
+ghost slots as `gwSlots` asks; the runs exempt at entry that may be a linked stream's (`lkB`) are its run `[0, L)`,
+which the heap signature's preconditions have; its family registered (`lkFam`); the function names no ghost value
+(`ngB`) and is of no other ghost family. -/
+noncomputable def lkGl (Cf : CFun) : Bool :=
+  (lkK Cf.fn).any (fun L ↦ Nat.blt L capE &&
+      (Cf.xpre.all fun q ↦ !lkB Cf q || q.eqK (lkRun (Cf.fn.params.length + Cf.H.sig.gw.length) L)) &&
+      Cf.H.sig.preR.any (lkRun (Cf.fn.params.length + Cf.H.sig.gw.length) L).eqK) &&
+    Cf.gl.isEmpty && Nat.beq Cf.H.sig.ghosts (Cf.H.sig.gw.length + 1) &&
+    decide (Cf.H.sig.gw.map (·.2) = List.range Cf.H.sig.gw.length) &&
+    (Cf.H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB Cf.fn && (lkFam Cf.fn).isSome &&
+    (vgK Cf.fn).isNone && (cmK Cf.fn).isNone && (stK Cf.fn).isNone && (mlK Cf.fn).isNone
+
+theorem lkGl_ngB {Cf : CFun} (h : lkGl Cf = true) : ngB Cf.fn = true := by
+  simp only [lkGl, Bool.and_eq_true] at h
+  exact h.1.1.1.1.1.2
+
+/-- **The ghost slots and linked cells of a family**: a linked stream's (`lkGl`), else `glOk1`'s. -/
+noncomputable def glOk (Cf : CFun) : Bool :=
+  bif (lkK Cf.fn).isSome then lkGl Cf else glOk1 Cf
+
+/-- **An instance's ghost words, its own parameter words then the words `tl`**: ghost `j` the reference's word at the
+`j`-th cell's address at `σ`, `GwR` (`gwR_setG`, with more ghosts after them). -/
+theorem gwR_setG_app {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} {tl : List E}
+    (hgh : Cf.H.sig.ghosts = Cf.H.sig.gw.length + tl.length)
+    (hix : Cf.H.sig.gw.map (·.2) = List.range Cf.H.sig.gw.length)
+    (hlt : ∀ x ∈ Cf.H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) :
+    GwR img Cf.H.sig (setG σ ((Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl)) := by
+  intro c j hc
+  obtain ⟨i, hi, hci⟩ := List.getElem_of_mem hc
+  have hij : j = i := by
+    have h1 := congrArg (·[i]?) hix
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hi, hci, Option.map_some] at h1
+    rw [List.getElem?_range hi] at h1
+    exact Option.some.inj h1
+  subst hij
+  have haddr : c.addrW (vw (setG σ ((Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl))) =
+      c.addrW (vw σ) := by
+    unfold CCell.addrW
+    rw [valW_congr fun b hb ↦ ?_]
+    exact setG_eq (show (V.n b.1).idx < GB from hlt (c, j) hc b hb)
+  rw [haddr]
+  have hO := ownG_setG (G := Cf.H.sig) (σ := σ)
+    (gw := (Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl)
+    (by rw [List.length_append, List.length_map, hgh])
+  have hj : j < Cf.H.sig.ghosts := by rw [hgh]; omega
+  have h2 := congrArg (·[j]?) hO
+  simp only [ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some,
+    List.getElem?_append_left (show j < (Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0).length by
+      rw [List.length_map]; exact hi), List.getElem?_eq_getElem hi, hci] at h2
+  exact Option.some.inj h2
 
 end
 

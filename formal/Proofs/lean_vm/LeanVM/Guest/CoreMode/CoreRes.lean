@@ -65,6 +65,9 @@ ghost words (`CRes.holds_congr`). One family names a ghost:
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
   `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
   (`EndExecCoreSt`).
+* `lk` (`lkSub`, `CoreResG.lean`): a function with a linked stream (`lkK`, `Core.lean`'s "Linked streams"): its
+  residuals over its last ghost, the word its link names, are its family's (`FnReg.lkFams`), whose soundness is its
+  function's own (`EndExec.LkFnOk`, `EndExecCoreLk`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
 `FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`); `resOk Cf` (`CoreResG.lean`): every residual of `Cf`'s heap
@@ -425,6 +428,12 @@ second (`loopGl`); it names no ghost value. -/
 noncomputable def stGl (Cf : CFun) : Bool :=
   (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
     ngB Cf.fn
+
+/-! ## Linked streams -/
+
+/-- **The functions with a linked stream** (`lk`): `(f, L)`, the run `[0, L)` at the word its link names (`SemC.lk`,
+`LkAt`), over its last ghost slot; each its function's own (`FnReg.lkLoops`). -/
+def lkK (fn : Fn) : Option ℕ := FnReg.lkLoops.lookup fn.id
 
 /-! ## The gap walk's frame loops -/
 

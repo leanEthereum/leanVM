@@ -2121,6 +2121,77 @@ theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
     exact absurd hwe (no_atW_of_stopL (hcs a ha))
 
+/-! ## Linked streams -/
+
+/-- The last ghost word at its slot, of a function with one ghost past its own parameter words'. -/
+theorem slotW_lk {Cf : CFun} {σ : Val} (hg : Cf.H.sig.ghosts = Cf.H.sig.gw.length + 1) :
+    slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) (Cf.fn.params.length + Cf.H.sig.gw.length) =
+      vw σ (GB + Cf.H.sig.gw.length) :=
+  slotW_app_get (List.length_map _) (by
+    simp only [ownG, List.getElem?_map, List.getElem?_range (show Cf.H.sig.gw.length < Cf.H.sig.ghosts by omega),
+      Option.map_some])
+
+/-- **A linked stream's run's cells**, over the slot `s`: `[s]·g^j`, `j < L`. -/
+theorem lkRun_set {w : ℕ → E} {s L : ℕ} (hL : L < 2 ^ 62) {y : K} (hy : (lkRun s L).Set w y) :
+    ∃ j < L, y = (w s * ofK (addressOfIndex j)).limb 0 := by
+  obtain ⟨ylo, yhi, j, -, h2, -, h4, rfl⟩ := hy
+  simp only [lkRun, idxC, rep_const (show L < capE by rw [capE_eq]; exact hL), Option.some.injEq] at h2
+  subst h2
+  exact ⟨j, h4, by simp [lkRun, CCell.valW, prodW, addressOfIndex, ofK_one]⟩
+
+/-- A linked stream's run's cells are its run's. -/
+theorem lkRun_mem {w : ℕ → E} {s L : ℕ} (hL : L < 2 ^ 62) {j : ℕ} (hj : j < L) :
+    (lkRun s L).Set w ((w s * ofK (addressOfIndex j)).limb 0) :=
+  ⟨0, L, j, by simp only [lkRun, idxC]; exact rep_const (by rw [capE_eq]; norm_num),
+    by simp only [lkRun, idxC]; exact rep_const (by rw [capE_eq]; exact hL), Nat.zero_le _, hj,
+    by simp [lkRun, CCell.valW, prodW, addressOfIndex, ofK_one]⟩
+
+/-- **An exempt run at entry, at an honest valuation**: written where the contract's entry facts hold, by the
+semantic contract's entry set or as the linked stream's run (`LkF.own`). -/
+theorem xpre_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ : Val} (hσ : HonF img Cf fp σ)
+    (hws : wsAt img fp Cf.fn.params.length = Cf.fn.params.map σ) (h : SemPre img (Cf.sm Cf.fn.id) m fp)
+    {q : CRun} (hq : q ∈ Cf.xpre) {y : K} (hy : q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y) :
+    WrK m y := by
+  cases hb : lkB Cf q
+  · exact semPre_own rfl hσ.sem hws h y (hσ.sem.xpre q (CFun.mem_semV hq hb) y hy)
+  rcases hσ.lk.own q hq hb with hs | ⟨S, h', D, L, hS, hlk, hL, rfl, hat⟩
+  · exact semPre_own rfl hσ.sem hws h y (hs y hy)
+  · obtain ⟨j, hj, rfl⟩ := lkRun_set hL hy
+    have hg : Cf.H.sig.ghosts = Cf.H.sig.gw.length + 1 := by
+      simp only [lkB, Bool.and_eq_true, Nat.beq_eq] at hb; exact hb.1
+    rw [slotW_lk hg]
+    exact (h S hS).2 _ hlk _ hat j hj
+
+/-- **A callee's linked stream's run at its call** (`LkF.call`): written where what the caller's events and
+contracts give before the call is, the callee's frame `kfp` naming the caller's in its header. -/
+theorem lkPre_call {img : MemoryImage κ} {Cf : CFun} {fp kfp t : ℕ} {σ : Val} {m : Mem} {f : FnId}
+    {pre es : List Ev} {args rets vs : List V} {S : SemC} (hσ : HonF img Cf fp σ)
+    (hf : getF Cf.X.ents t = some f) (hne : f ≠ Cf.fn.id)
+    (hb : walk σ Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs) (hS : Cf.sm f = some S)
+    (hk1 : Rd img kfp 1 = some (ofK (g ^ fp))) (hfp : fp < maxCells)
+    (hW : ∀ y, WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf img.read σ pre y → WrK m y) :
+    ∀ p, S.lk = some p → LkPre img p m kfp := by
+  intro p hp M hM j hj
+  obtain ⟨h, hh, hall⟩ := hσ.lk.call t f hf hne pre args rets es vs S p hb hS hp
+  rw [hh] at hM
+  have hk : img.read (addressOfIndex (kfp + 1)) = some (ofK (g ^ fp)) := by
+    simpa [Rd, addressOfIndex, pow_add] using hk1
+  exact hW _ (hall M ((LkAt.up hk hfp).mp hM) j hj)
+
+/-- **A loop's linked stream's run at its tail call** (`LkF.self`): the next frame `fp'` has this frame's header, so
+its link names the same word, whose run is among the heap signature's preconditions. -/
+theorem lkPre_tail {img : MemoryImage κ} {Cf : CFun} {fp fp' : ℕ} {σ : Val} {m : Mem} {S : SemC}
+    (hσ : HonF img Cf fp σ) (hS : Cf.sm Cf.fn.id = some S) (hk : Rd img fp' 1 = Rd img fp 1)
+    (hW : ∀ y, SigSet Cf.H.sig.pre Cf.H.sig.preR (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) y → WrK m y) :
+    ∀ p, S.lk = some p → LkPre img p m fp' := by
+  intro p hp M hM j hj
+  obtain ⟨h0, hall⟩ := hσ.lk.self S p hS hp
+  obtain ⟨h, hh⟩ := Nat.exists_eq_succ_of_ne_zero h0
+  rw [hh] at hM hall
+  have hk' : img.read (addressOfIndex (fp' + 1)) = img.read (addressOfIndex (fp + 1)) := by
+    simpa [Rd, addressOfIndex, pow_add] using hk
+  exact hW _ (hall M ((LkAt.hdr hk').mp hM) j hj)
+
 end
 
 end LeanVM.Guest.CoreMode
