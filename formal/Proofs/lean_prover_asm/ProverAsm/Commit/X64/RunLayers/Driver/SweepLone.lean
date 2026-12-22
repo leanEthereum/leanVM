@@ -1,0 +1,58 @@
+module
+
+public import ProverAsm.Commit.X64.RunLayers.Driver.Cuts
+public import ProverAsm.Heavy
+public import Elf.X64.Sym.Cfg.EdgeFast
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Commit.X64.RunLayers.Driver.Cuts
+public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64RunLayers
+
+/-!
+# `run_layers`' driver: the lone-layer sweep's loops
+
+Every block: `c275` calls the closure on block `j` (ghost `26`), which returns to `c279` with `j + 1`; on
+to `c275`, or, the blocks done, to the next head `c44` or the return. The live rows' blocks: `c229` reads
+a run's first row; `c236` the run's next rows while they fall in its block; the call on the run's block
+returns to `c227`, on to the next run or the next head.
+-/
+
+namespace ProverAsm.Commit.X64.RunLayers.Driver
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk w275 := run code jt cuts c275.i c275.S
+sym_walk w279 := run code jt cuts c279.i c279.S
+sym_walk w229 := run code jt cuts c229.i c229.S
+sym_walk w236 := run code jt cuts c236.i c236.S
+sym_walk w227 := run code jt cuts c227.i c227.S
+
+theorem e275 : callOk2 [(26, .bin .add .W64 (.var 26) (.lit 1))] [] [] c275 c279 3 w275.S0 [(0, 0, 224)] [] [] =
+    true := by heavy_decide
+theorem e279a : edgeOkF 20 [] c279 c275 3 w279.S0 [] = true := by heavy_decide
+theorem e279b : edgeOkF 20 (σNext 1) c279 c44 3 w279.S2 [(0, 0, 224)] = true := by heavy_decide
+
+theorem e229a : callOk2 [(27, .bin .add .W64 (.var 27) (.lit 8)), (29, .lit 1)] [] [] c229 c227 3 w229.S0
+    [(0, 0, 224)] [] [] = true := by heavy_decide
+theorem e229b : edgeOkF 20 [(29, .lit 1), (30, .load 3 0 8), (31, .load 3 0 8), (32, rowAt (.var 27) (.lit 1))]
+    c229 c236 3 w229.S1 [] = true := by heavy_decide
+
+theorem e236a : callOk2 [(27, rowAt (.var 27) (.var 29))] [] [] c236 c227 3 w236.S1 [(0, 0, 224)] [] [] =
+    true := by heavy_decide
+theorem e236b : edgeOkF 20 [(29, .bin .add .W64 (.var 29) (.lit 1)), (30, .load 3 0 8),
+    (32, rowAt (.var 27) (.bin .add .W64 (.var 29) (.lit 1)))] c236 c236 3 w236.S2 [] = true := by heavy_decide
+theorem e236c : callOk2 [(27, rowAt (.var 27) (.var 28)), (29, .var 28)] [] [] c236 c227 3 w236.S3
+    [(0, 0, 224)] [] [] = true := by heavy_decide
+
+theorem e227a : edgeOkF 20 (σNext 1) c227 c44 3 w227.S1 [(0, 0, 224)] = true := by heavy_decide
+theorem e227b : edgeOkF 20 [(28, .bin .sub .W64 (.var 28) (.var 29)), (32, .var 27)] c227 c229 3 w227.S2 [] =
+    true := by heavy_decide
+
+end
+
+end ProverAsm.Commit.X64.RunLayers.Driver
