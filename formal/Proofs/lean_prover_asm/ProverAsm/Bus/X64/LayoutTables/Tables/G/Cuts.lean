@@ -40,7 +40,7 @@ abbrev eightLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106"
 /-- Phase G's cut directives: each call's return, each `malloc`'s null test's other side, and `dPair`. -/
 def cutsG : List Nat :=
   [2848, 2853, 2885, 2919, 2938, 2940, 2951, 2953, 2969, 2973, 2977, 2981, 2983, 2985, 2996, 2998, 3009, 3011, 3013, 3023,
-    3025, 3037, 3041, 3043, 3045, 3049, 3051, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3101, 3103, 3108, 3110, 3123,
+    3025, 3037, 3041, 3043, 3045, 3049, 3051, 3062, 3066, 3072, 3075, 3077, 3080, 3082, 3086, 3088, 3101, 3103, 3108, 3110, 3123,
     3125, 3130, 3132, 3145, 3147, 3159, 3161, 3196, 3199, 3201, 3210, 3212, 3231, 3234, 3236, 3246, 3248, 3267, 3270,
     3272, 3282, 3284, 3303, 3306, 3308, 3311, 3313, 3317, 3319, 3332, 3334, 3345, 3347, 3362, 3364, 3366, 3375, 3377,
     3390, 3392, 3396, 3398, 3413, 3426, 3428, 3441, 3443, 3450, 3465, 3467, 3470, 3472, 3493, 3495, 3497, 3500, 3502,
@@ -205,6 +205,31 @@ def gD2 : Cut2 := cutG 3037 regs9 (jumpW ++ pcW) (ret := 3041)
 /-- After `<Form as Add>::add` into the frame's 24: `prod(b, v_fp, 0) + prod(b, fp, 0)`; `malloc(8)` returns to
 3043. -/
 def gA3 : Cut2 := cutG 3041 regs9 (jumpW ++ pcW) (ret := 3043)
+
+/-! ## `prod(b, v_fp, 0) + prod(b, fp, 0) + col(fp, 0)` -/
+
+/-- The registers from 3046 on, RBX reused: `fp` (R12), `o_c` (R13), `b` (R14). -/
+def regs3 : List (Reg64 × Sym) := [(.r12, .var 32), (.r13, .var 33), (.r14, .var 39)]
+
+/-- After `malloc(8)` for `col(fp, 0)`'s key; `handle_alloc_error` returns to 4100. -/
+def gM7 : Cut2 := cutG 3043 (regs9 ++ [(.rax, .var 48)]) (jumpW ++ pcW) (ret := 4100)
+
+/-- The key's buffer (region 10); `malloc` returns to 3049. -/
+def gB7 : Cut2 := cutG 3045 (regs9 ++ [(.rax, .ptr 10 0)]) (jumpW ++ pcW) [(48, 8)] (ret := 3049)
+
+/-- After `malloc(544)`, the key `[fp]` in its buffer (RBX); `handle_alloc_error` returns to 4105. -/
+def gM8 : Cut2 := cutG 3049 (regs3 ++ [(.rbx, .ptr 10 0), (.rax, .var 49)]) (jumpW ++ pcW ++ [⟨10, 0, 8, .var 32⟩])
+  [(48, 8)] (ret := 4105)
+
+/-- The leaf (region 11). -/
+def gB8 : Cut2 := cutG 3051 (regs3 ++ [(.rbx, .ptr 10 0), (.rax, .ptr 11 0)])
+  (jumpW ++ pcW ++ [⟨10, 0, 8, .var 32⟩]) [(48, 8), (49, 544)]
+
+/-- `col(fp, 0)` a record at the frame's 408; `<Form as Add>::add` returns to 3066. -/
+def gD3 : Cut2 := cutG 3062 regs3 (jumpW ++ pcW) (ret := 3066)
+
+/-- After `<Form as Add>::add` into the frame's 200: `state_derived`'s next `fp`; `state_derived` returns to 3072. -/
+def gA4 : Cut2 := cutG 3066 regs3 (jumpW ++ pcW) (ret := 3072)
 
 end
 

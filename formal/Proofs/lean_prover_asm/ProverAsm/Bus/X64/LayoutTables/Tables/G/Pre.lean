@@ -217,7 +217,7 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
     exact ⟨w.1, h1, by omega, by rw [h24]⟩
   unfold FormAddPre
   rw [hrdi, hrsi, hrdx]
-  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hf, hfs, hg,
+  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, (ret_callee hpre hS hrt hrsp).1, hf, hfs, hg,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
     fun c hc' => ?_, fun ts hts => ?_⟩
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr
