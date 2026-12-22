@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Model.Whir.StackOpen.OpenEq
 public import ProverAsm.Model.Whir.StackOpen.LiftEq
-public import ProverAsm.Model.Whir.StackOpen.Project
+public import ProverAsm.Model.Whir.StackOpen.ProjectEq
 public import ProverAsm.Model.Whir.Induce.LanesSpec
 
 /-!
@@ -23,14 +23,6 @@ by `openingFast` sends. Both take the projection's meaning (`ProjectSpec`) as a 
 namespace ProverAsm.Model.Whir.StackOpen
 
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier Finset
-
-/-- **What `Terms::project` computes**: row `l` of the stack's lanes, term `t`, is
-`Σ_x lane(l, x)·K_t(x)`. -/
-def ProjectSpec (T : Terms) (threads : Nat) (stack : Array K) : Prop :=
-  (T.project threads stack).size = stack.size / 2 ^ T.laneVars * T.nTerms ∧
-  ∀ l < stack.size / 2 ^ T.laneVars, ∀ t < T.nTerms,
-    (T.project threads stack).getD (l * T.nTerms + t) 0 =
-      sumRange (2 ^ T.laneVars) fun x ↦ ofK (stack.getD (l * 2 ^ T.laneVars + x) 0) * T.kernel t x
 
 /-- The weight table a basis stands for, in WHIR order. -/
 def InitialBasis.table (B : InitialBasis) (μ : Nat) : Array E :=
