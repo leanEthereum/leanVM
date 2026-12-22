@@ -17,6 +17,7 @@ public import Common.FieldBridge
 public import Common.Log2Ceil
 public import Common.MonadMorphism
 public import Common.LeanDa.Subspace
+public import Common.LeanDa.DualCode
 public import Common.LeanDa.Commitment
 public import Common.LeanDa.WithHashBridge
 public import Common.LeanXmss.Codec
@@ -29,7 +30,8 @@ bound the case of a padding with several outputs (`Common.TwoHash`); bytes as li
 and their laws (`Common.Codec`); leanXMSS's verifier on its fields over a permutation, the guest
 proofs' form, its codec, and the statement's verifier as it (`Common.LeanXmss`); leanSPHINCS's
 verifier over a permutation and the statement's as it (`Common.LeanSphincs`); LeanDA's commitment
-with a hash of its own and the symbols as words of `E` (`Common.LeanDa`); the statement's fields'
+with a hash of its own, the symbols as words of `E`, and its dual codeword's orthogonality to the
+code (`Common.LeanDa`); the statement's fields'
 laws (`Common.FieldLaws`), and the statement's fields and probabilities as CompPoly's and VCVio's
 (`Common.FieldBridge`, `Common.Probability`). The build fails if the axiom footprint of the main
 theorems ever grows beyond Lean's three standard axioms. -/

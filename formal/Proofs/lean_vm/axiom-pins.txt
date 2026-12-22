@@ -31,6 +31,8 @@ LeanVM.Guest.Batch.batch_stream_sound_holds
 LeanVM.Guest.Batch.batch_prove
 LeanVM.Aggregate.verify_root
 LeanVM.Aggregate.assemble_valid
+LeanVM.Aggregate.encodeRow_eval
+LeanVM.Aggregate.BlobMatrix.isCodewords_of_encodeRow
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound
 LeanVM.Guest.Child.acceptableChildren
