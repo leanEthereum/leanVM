@@ -31,6 +31,9 @@ end
 
 public section
 
+/-- The cuts' dirty ranges: the frame's, or none. -/
+theorem dirty_ok : ∀ c ∈ [entry, q1, p1, q2, p2, q3], ∀ q ∈ c.dirty, q = (0, 0, 392) := by decide
+
 section
 variable [Kraken.Labels]
 
@@ -88,7 +91,7 @@ theorem inRange_of_inLim {env : Env} (h0 : env.regions[0]? = some (fb m0, 400))
 
 /-- **A leaf at the next cut**: its ghosts `σ`'s, `KP` carried. -/
 theorem kstep (hf : KF Sk m0) {A B : Cut2} (hAr : A.rs = entry.rs) (hBr : B.rs = entry.rs)
-    (hAd : A.dirty = [(0, 0, 392)]) (hBd : B.dirty = [(0, 0, 392)]) (hBa : B.aliases = [])
+    (hAd : ∀ q ∈ A.dirty, q = (0, 0, 392)) (hBd : B.dirty = [(0, 0, 392)]) (hBa : B.aliases = [])
     (hBb : B.bounds = alignK) {Q Q' : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH A (KP m0 Q) g st)
     {S : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
@@ -116,8 +119,10 @@ theorem kstep (hf : KF Sk m0) {A B : Cut2} (hAr : A.rs = entry.rs) (hBr : B.rs =
   · rcases h with h | h
     · rw [hBd]
       obtain ⟨p, hp, b, sz, hb, h1, h2⟩ := h
-      rw [hAd] at hp
-      have hp0 : p = (0, 0, 392) := by simpa using hp
+      have hp0 : p = (0, 0, 392) := by
+        rcases List.mem_append.mp hp with h | h
+        · exact hAd _ h
+        · simpa using h
       subst hp0
       rw [hA0] at hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
