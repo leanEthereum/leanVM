@@ -134,7 +134,7 @@ theorem c311_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e311_311 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 8)]) rfl c311_311
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
     · show BinOp.apply .add .W64 (g 78) (BinOp.apply .mul .W64 (gOf σ311_311 E 81)
         (BitVec.ofNat 64 8)) = _
       rw [s13, show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]

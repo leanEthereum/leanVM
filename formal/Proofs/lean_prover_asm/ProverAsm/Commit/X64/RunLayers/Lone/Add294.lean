@@ -159,7 +159,7 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e294_294 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 32)]) rfl c294_294
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
     · show BinOp.apply .add .W64 (g 76) (BinOp.apply .mul .W64 (gOf σ294_294 E 74)
         (BitVec.ofNat 64 8)) = _
       rw [s13, show BitVec.ofInt 64 0 = 0#64 from by decide, BitVec.add_zero]
@@ -213,7 +213,7 @@ theorem c294_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inr (.inr (to_loop h hS hA hb0 hG hm hpc e294_311 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 32)]) rfl c294_311
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_))))
     · show BinOp.apply .add .W64 (top4S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top4S.eval E + _
       rw [add64, mul64]

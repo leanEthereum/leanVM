@@ -321,9 +321,9 @@ theorem gOf_below [Kraken.Labels] {E : Env} {m j : Nat} (hj : j < m) :
     exact ih
 
 /-- The regions of a cut whose templates are `rs13`'s and two more: `R13` and the two. -/
-theorem R_two {B : Cut} {w : Nat} (hB : B.rs = rs13 ++ [(72, w), (73, w)]) {g : Nat → BitVec 64}
-    (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g 5 = a.env) (hG : G11 a m0 g) :
-    B.regions g = R13 a m0 ++ [(g 72, w), (g 73, w)] := by
+theorem R_two {B : Cut} {p q w : Nat} (hB : B.rs = rs13 ++ [(p, w), (q, w)])
+    {g : Nat → BitVec 64} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g 5 = a.env)
+    (hG : G11 a m0 g) : B.regions g = R13 a m0 ++ [(g p, w), (g q, w)] := by
   have := rs13_R (B := { B with rs := rs13 }) rfl h17 h5 hG
   show B.rs.map (fun p => (g p.1, p.2)) = _
   rw [hB, List.map_append, ← this]
@@ -375,7 +375,7 @@ theorem to_cut (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {X : List (Nat
     (fun x hx => hx.elim (fun hx => (hcov x hx).imp id id) .inr) hq⟩
 
 /-- **A leaf into an add loop's cut** `B` (`R13`'s regions, then the chunks of `w` bytes of the top
-and the bottom row at ghosts `72` and `73`, born): the chunks' places and aliases and `B`'s facts
+and the bottom row at ghosts `p` and `q`, born): the chunks' places and aliases and `B`'s facts
 given. -/
 theorem to_loop (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -387,21 +387,21 @@ theorem to_loop (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2}
     (hcov : ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim) x →
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨
         InRange a.blk (8 * a.be) x)
-    {w : Nat} (hBrs : B.rs = rs13 ++ [(72, w), (73, w)]) (hborn : B.born = [13, 14])
+    {p q w : Nat} (hBrs : B.rs = rs13 ++ [(p, w), (q, w)]) (hborn : B.born = [13, 14])
     (hBbd : B.bounds = bnds) {s13 s14 : Sym} {o13 o14 : Int}
     (hBal : B.aliases = cellAl ++ [(s13, 13, o13), (s14, 14, o14)])
-    (hlow : ∀ j < 70, gOf σ (A.envAt k g st.data) j = g j)
-    (ht1 : a.blk.toNat ≤ (gOf σ (A.envAt k g st.data) 72).toNat)
-    (ht2 : (gOf σ (A.envAt k g st.data) 72).toNat + w ≤ (gOf σ (A.envAt k g st.data) 73).toNat)
-    (hu : (gOf σ (A.envAt k g st.data) 73).toNat + w ≤ a.blk.toNat + 8 * a.be)
+    (hlow : ∀ j < 29, gOf σ (A.envAt k g st.data) j = g j)
+    (ht1 : a.blk.toNat ≤ (gOf σ (A.envAt k g st.data) p).toNat)
+    (ht2 : (gOf σ (A.envAt k g st.data) p).toNat + w ≤ (gOf σ (A.envAt k g st.data) q).toNat)
+    (hu : (gOf σ (A.envAt k g st.data) q).toNat + w ≤ a.blk.toNat + 8 * a.be)
     (hs13 : s13.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
-      gOf σ (A.envAt k g st.data) 72 + BitVec.ofInt 64 o13)
+      gOf σ (A.envAt k g st.data) p + BitVec.ofInt 64 o13)
     (hs14 : s14.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
-      gOf σ (A.envAt k g st.data) 73 + BitVec.ofInt 64 o14)
+      gOf σ (A.envAt k g st.data) q + BitVec.ofInt 64 o14)
     (hQ : LoneBase S a m0 st'.data → G11 a m0 (gOf σ (A.envAt k g st.data)) →
       Q (gOf σ (A.envAt k g st.data)) st'.data) :
     ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' st' := by
-  refine to_cut h hS hA hb hG hm hpc hok hlim hcov hBrs hBbd (fun i hi => hlow i (by omega))
+  refine to_cut h hS hA hb hG hm hpc hok hlim hcov hBrs hBbd hlow
     fun hb' hG' hR' => ?_
   have hRB := R_two (B := B.toCut) hBrs ((hlow 17 (by omega)).trans hA.fixed.base_eq)
     ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG'

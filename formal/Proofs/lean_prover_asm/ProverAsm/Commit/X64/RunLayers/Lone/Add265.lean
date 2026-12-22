@@ -160,7 +160,7 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e265_265 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_265
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))
     · rw [show BitVec.ofInt 64 96 = 96#64 from by decide]
       exact g70'
     · show BinOp.apply .add .W64 (gOf σ265_265 E 70) (gOf σ265_265 E 39) = _
@@ -226,7 +226,7 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inr (.inr (.inr (to_loop h hS hA hb0 hG hm hpc e265_311 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_311
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
     · show BinOp.apply .add .W64 (top16S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top16S.eval E + _
       rw [add64, mul64]
@@ -272,7 +272,7 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     refine .done _ (.inr (.inr (.inr (.inl (to_loop h hS hA hb0 hG hm hpc e265_294 hlim
       (cov_loop (fr := [(0, 0, 48), (4, 0, 296)]) (l := [(14, 0, 128)]) rfl c265_294
         (fun x hx => hblk (by decide) x hx))
-      rfl rfl rfl rfl hl p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
+      rfl rfl rfl rfl (fun i hi => hl i (by omega)) p1 p2 p3 ?_ ?_ fun hb' hG' => ?_)))))
     · show BinOp.apply .add .W64 (top16S.eval E) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8)) = top16S.eval E + _
       rw [add64, mul64]
