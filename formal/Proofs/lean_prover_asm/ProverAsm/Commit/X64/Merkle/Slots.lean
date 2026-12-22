@@ -94,6 +94,96 @@ theorem Slots.walk (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   rw [addr_add]
   exact blk_notFrame hpre hS hwf h0 hb17 hbox (by omega) hl
 
+/-- The levels' ranges: the frame's `[0, 608)` and level `j`'s slot. -/
+@[expose] def limL : List (Nat × Nat × Nat) := [(0, 0, 608), (6, 0, 16)]
+
+/-- **A byte of an allocated block outside level `j`'s slot is in none of the levels' ranges.** -/
+theorem notInLimL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
+    (hwf : env.WFRo) {g17 : BitVec 64} (h0 : env.regions[0]? = some (g17, 616))
+    (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608) {b6 : BitVec 64} (h6 : env.regions[6]? = some (b6, 16))
+    {σ : RtState} {b : BitVec 64} {n : Nat} (hb : Blk σ0 m0 σ b n) {i : Nat} (hi : i < n)
+    (h6n : ¬(b6.toNat ≤ (b + BitVec.ofNat 64 i).toNat ∧ (b + BitVec.ofNat 64 i).toNat < b6.toNat + 16)) :
+    ¬InLim env limL (b + BitVec.ofNat 64 i) := by
+  rintro ⟨q, hq, b', sz, hbq, h1, h2⟩
+  simp only [limL, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · exact blk_notFrame hpre hS hwf h0 hb17 hb hi (lim := [(0, 0, 608)]) (by simp)
+      ⟨_, List.mem_singleton_self _, b', sz, hbq, h1, h2⟩
+  · rw [h6] at hbq
+    simp only [Option.some.injEq, Prod.mk.injEq] at hbq
+    obtain ⟨rfl, rfl⟩ := hbq
+    exact h6n ⟨by simpa using h1, h2⟩
+
+/-- **The slots across a walk of the levels' ranges**, level `j`'s slot past them. -/
+theorem Slots.walkL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {env : Env}
+    {S1 : SState} {d1 : MachineData} (hm : Match env S1 d1) (hwf : env.WFRo) {g17 : BitVec 64}
+    (h0 : env.regions[0]? = some (g17, 616)) (hb17 : g17 = rspOf m0 - BitVec.ofNat 64 608)
+    (hlim : writesWithin S1 limL = true) {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : env.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {d : MachineData}
+    (hd : d.dmem = env.mem0) (h : Slots σ0 m0 nl σ d box j) : Slots σ0 m0 nl σ d1 box j := by
+  have hw := hbox.noWrap
+  unfold NoWrap at hw
+  have h6v : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
+  refine h.frame (fun _ h => h) (hd ▸ hm.sameOutside_within hwf hlim) fun i hi u hu => ⟨fun t ht => ?_,
+    fun t ht => notInLimL hpre hS hwf h0 hb17 h6 hu.blk ht ?_⟩
+  · rw [addr_add]
+    refine notInLimL hpre hS hwf h0 hb17 h6 hbox (by omega) ?_
+    rw [h6v, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · have hap := hu.apart
+    have hw2 := hu.blk.noWrap
+    unfold Apart at hap
+    unfold NoWrap at hw2
+    rw [h6v, toNat_add_ofNat _ _ (by omega)]
+    omega
+
+omit [Host] in
+/-- **The slots, and level `j`'s.** -/
+theorem Slots.snoc {σ : RtState} {d : MachineData} {box : BitVec 64} {j : Nat}
+    (h : Slots σ0 m0 nl σ d box j) {u : BitVec 64} (hu : SlotOk σ0 m0 nl σ d box j u) :
+    Slots σ0 m0 nl σ d box (j + 1) := by
+  obtain ⟨v, hv⟩ := h
+  refine ⟨fun i => if i < j then v i else u, fun i hi => ?_⟩
+  by_cases h : i < j
+  · simp only [h, ↓reduceIte]
+    exact hv i h
+  · have : i = j := by omega
+    subst this
+    simp only [Nat.lt_irrefl, ↓reduceIte]
+    exact hu
+
+omit [Host] in
+/-- **The levels' ranges are covered** by a cut's frame and the heap: the frame's bytes are the frame's
+of `B`, level `j`'s slot is a block the run allocated. -/
+theorem coverL {envA envB : Env} {g17 : BitVec 64}
+    (hA0 : envA.regions[0]? = some (g17, 616)) (hB0 : envB.regions[0]? = some (g17, 616))
+    {dB : List (Nat × Nat × Nat)} (hdB : (0, 0, 608) ∈ dB) {σ : RtState} {box : BitVec 64} {j : Nat}
+    (h6 : envA.regions[6]? = some (box + BitVec.ofNat 64 (16 * j), 16))
+    (hbox : Blk σ0 m0 σ box (16 * (kOf nl + 1))) (hj : j < kOf nl + 1) {lim : List (Nat × Nat × Nat)}
+    (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 608) ∨ (q.1 = 6 ∧ q.2.2 ≤ 16)) {g' : Nat → BitVec 64} {a : BitVec 64}
+    (h : InLim envA lim a) : InLim envB dB a ∨ Hp Srt σ0 m0 g' a := by
+  obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
+  rcases hl q hq with ⟨hq0, hq6⟩ | ⟨hq0, hq6⟩
+  · rw [hq0, hA0] at hbq
+    simp only [Option.some.injEq, Prod.mk.injEq] at hbq
+    obtain ⟨hbe, rfl⟩ := hbq
+    subst hbe
+    exact .inl ⟨_, hdB, g17, 616, hB0, by simp only; omega, by simp only; omega⟩
+  · rw [hq0, h6] at hbq
+    simp only [Option.some.injEq, Prod.mk.injEq] at hbq
+    obtain ⟨hbe, rfl⟩ := hbq
+    have hw := hbox.noWrap
+    unfold NoWrap at hw
+    have h6v : (box + BitVec.ofNat 64 (16 * j)).toNat = box.toNat + 16 * j := toNat_add_ofNat _ _ (by omega)
+    rw [← hbe, h6v] at h1 h2
+    have ha : a = box + BitVec.ofNat 64 (a.toNat - box.toNat) :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    refine .inr ?_
+    rcases hbox.bytes (a.toNat - box.toNat) (by omega) with h | h
+    · exact .inl (.inl (ha ▸ h))
+    · exact .inr (ha ▸ h)
+
 end
 
 end ProverAsm.Commit.X64.Merkle

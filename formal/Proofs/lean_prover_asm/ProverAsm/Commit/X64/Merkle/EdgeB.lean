@@ -156,7 +156,7 @@ theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     have hu0 : 0 < unitsOf nl 0 := units_pos (by rw [hn1]; decide)
     refine (calloc_call hpre hS hcal (B := cC1) hA h0 hreg hbx hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩ (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (by decide +kernel)
+      (j := 0) (by omega) ⟨fun _ => 0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩ (σ := σBC) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
       (P' := fact rt σ0 m0 nl rw dw lw 7) fun st2 σ' hrtf2 hkeep hdf2 hlh2 _ hcal2 => ?_).mono
         fun st2 h => .inr ⟨7, _, h, ?_⟩
     · have hfix' : Fixed m0 608 (gC σBC [(.rax, 43)] [] (cB.envAt k g st.data) st2.data) :=

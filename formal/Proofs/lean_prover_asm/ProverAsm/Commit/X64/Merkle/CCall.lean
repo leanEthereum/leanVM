@@ -26,6 +26,15 @@ outer box. -/
   reg d .rax = 0 ∨ (Blk σ0 m0 σ (reg d .rax) n ∧ BytesAt d.dmem (reg d .rax) (List.replicate n 0) ∧
     Apart (reg d .rax) n (g 30) (16 * (kOf nl + 1)))
 
+/-- A cover the executor checks: each range of `c` a range of `B`. -/
+theorem cover_of {c B : Cut2} {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {g : Nat → BitVec 64}
+    {d d2 : MachineData}
+    (h : (c.dirty ++ lim ++ []).all (covered σ (exOf [(.rax, 43)] []) c B) = true) (a : BitVec 64)
+    (ha : InLim (c.envAt k g d) (c.dirty ++ lim ++ []) a) :
+    InLim (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g d) d2) d2) B.dirty a ∨
+      Hp Srt σ0 m0 (gC σ [(.rax, 43)] [] (c.envAt k g d) d2) a :=
+  .inl (covered_all (gC_gok _ _ _ _ _) h ha)
+
 /-- **A call of `calloc(n, 1)`** from a cut reaches `B`. -/
 theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hcal : CallocSpecDf rt Srt) {c B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -43,7 +52,9 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     (hlh1 : LH rw dw lw g st1.data) {j : Nat} (hj : j ≤ kOf nl + 1)
     (hsl : Slots σ0 m0 nl σr st1.data (g 30) j) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ [(.rax, 43)] [] c B p S1 lim [] [] = true)
-    (hcov : (c.dirty ++ lim ++ []).all (covered σ (exOf [(.rax, 43)] []) c B) = true)
+    (hcov : ∀ st2 : MachineState, ∀ a, InLim (c.envAt k g st.data) (c.dirty ++ lim ++ []) a →
+      InLim (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+        Hp Srt σ0 m0 (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) a)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState), RtF rt σ0 m0 σ' st2.data.dmem → KeepsLive σr σ' →
       st2.data.df = false → LH rw dw lw g st2.data → Slots σ0 m0 nl σ' st2.data (g 30) j → CalAt (σ0 := σ0) (m0 := m0) (nl := nl) σ' g st2.data n →
@@ -82,7 +93,7 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     (And.intro (fun c hc => by cases hc) (And.intro hfr (And.intro hali (And.intro hbd
       (And.intro (fun a h => ?_) hP)))))
   rcases h with h | h
-  · exact .inl (covered_all (gC_gok _ _ _ _ _) hcov h)
+  · exact (hcov st2 a h).imp_right .inl
   · exact .inr (.inl h)
 
 end

@@ -37,12 +37,6 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
-omit [Host] in
-/-- Level `j`'s nodes, `j` at most the top level: at least one. -/
-theorem nodes_pos {kk j : Nat} (h : j ≤ kk) : 1 ≤ 2 ^ kk >>> j := by
-  rw [pow_shr h]
-  exact Nat.one_le_two_pow
-
 /-- **From `cL`**: `cC2`. -/
 theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hcal : CallocSpecDf rt Srt) {g : Nat → BitVec 64} {st : MachineState}
@@ -90,7 +84,7 @@ theorem stepL (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     have hsl1 := Slots.walk hpre hS hm hA.wf h0 hb (by decide +kernel) hbox.blk (by omega) rfl hsl
     refine (calloc_call hpre hS hcal (B := cC2) hA h0 hreg hbox hm hpc (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hu (by omega) hrtf1 (hm.df.trans hbase.cm.df) (lh_walk hm h0 (by decide +kernel) hbase.lh)
-      (by omega) hsl1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (by decide +kernel)
+      (by omega) hsl1 (σ := σLC) (p := 7) (lim := [(0, 0, 608)]) (by decide +kernel) (fun _ => cover_of (by decide +kernel))
       (P' := fact rt σ0 m0 nl rw dw lw 6) fun st2 σ' hrtf2 hkeep hdf2 hlh2 hsl2 hcal2 => ?_).mono
         fun st2 h => .inr ⟨6, _, h, ?_⟩
     · refine ⟨fresh2_none (by decide), fun q hq => ?_, fun q hq => (by cases hq), ?_⟩

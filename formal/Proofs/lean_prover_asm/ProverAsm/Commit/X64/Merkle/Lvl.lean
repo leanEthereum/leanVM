@@ -133,6 +133,12 @@ omit [Kraken.Labels] in
 theorem pow_shr {K j : Nat} (h : j ≤ K) : 2 ^ K >>> j = 2 ^ (K - j) := by
   rw [Nat.shiftRight_eq_div_pow, Nat.pow_div h (by decide)]
 
+omit [Kraken.Labels] in
+/-- Level `j`'s nodes, `j` at most the top level: at least one. -/
+theorem nodes_pos {kk j : Nat} (h : j ≤ kk) : 1 ≤ 2 ^ kk >>> j := by
+  rw [pow_shr h]
+  exact Nat.one_le_two_pow
+
 end
 
 public section
