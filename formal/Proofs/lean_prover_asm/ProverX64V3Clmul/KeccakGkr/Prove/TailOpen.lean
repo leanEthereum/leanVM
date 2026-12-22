@@ -47,7 +47,7 @@ theorem open_pd (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
   obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, -, -, -, -, htc⟩ := hpost
   rw [hrdi] at hop htc
   rw [hrsi] at htc
-  obtain ⟨_, hdf, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
+  obtain ⟨_, hdf, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   obtain ⟨lines', pv', hrun⟩ := h.tcall he hsc (fun p hp ↦ .inr (.inl hp)) hF hpos hbl' htc
   have hk := hrun.frame.1
   obtain ⟨-, -, hap, -, -⟩ := he.apart3

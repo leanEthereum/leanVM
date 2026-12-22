@@ -41,8 +41,8 @@ public section
 
 /-- The writes before `open`'s call: the frame (`push %rbp` at its region's first bytes) and the
 arguments' region above the return address; the callee's stack the region's first `8` bytes. -/
-def limO : List (Nat × Nat × Nat) := [(0, 0, 2008), (8, 8, 32)]
-def climO : List (Nat × Nat × Nat) := [(8, 0, 8), cstk, (1, 0, 48), (3, 0, 288)]
+@[expose] def limO : List (Nat × Nat × Nat) := [(0, 0, 8), (8, 8, 32)]
+@[expose] def climO : List (Nat × Nat × Nat) := [(8, 0, 8), cstk, (1, 0, 48), (3, 0, 288)]
 theorem e2046 : callOk2 [] [] [] c2032 c2046 8 w2032.S0 limO climO [] = true := by heavy_decide
 /-- The ranges of `c2032`'s writes outside the arguments' region (born, dropped at `c2046`) are
 covered. -/
@@ -59,6 +59,8 @@ theorem r2032 : w2032.S0.reg .rsp = some (.ptr 0 (-24)) ∧ w2032.S0.reg .rdi = 
     (∀ t < 8, findWrite 8 (24 + t) w2032.S0.mem = some (.ptr 0 208, t)) ∧
     (∀ t < 8, findWrite 0 t w2032.S0.mem = some (.ptr 0 592, t)) := by
   heavy_decide
+/-- The ranges of region `8` in `c2032`'s footprint lie in its `32` bytes. -/
+theorem r8_ranges : ∀ q ∈ c2032.dirty ++ limO ++ climO, q.1 = 8 → q.2.2 ≤ 32 := by heavy_decide
 theorem ww2032 : writesWithin w2032.S0 limO = true := by heavy_decide
 theorem e2049 : callOk2 [] [] [] c2046 c2049 8 w2046.S0 lim0 [cstk] [] = true := by heavy_decide
 theorem e2049_cov : (c2046.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c2046 c2049) = true := by

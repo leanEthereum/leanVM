@@ -133,12 +133,10 @@ theorem RunT.get_eq (h : RunT c lines bl sp pf pv σc d) {p : BitVec 64} (hp : �
 
 /-- **The transcript call's precondition** at a call from `d`, the callee's RSP `j` below the
 entry's, its stack `N` bytes down to the call's lowest byte, on regions `rs` each the opening, a
-piece of the frame's region or a block of the run, pairwise apart; the pool between two
-dispatches. -/
+piece of the frame's region or a block of the run, pairwise apart. -/
 theorem RunT.tcallPre (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {j N : Nat}
     (hj : 2000 ≤ j) (hj16 : j % 16 = 0) (hN : N + j = c.n)
-    (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 j) (hdf : d.df = false)
-    (hpool : ∃ pp wp, PoolAt pp wp c.X.T d.dmem) {rs : List Region}
+    (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 j) (hdf : d.df = false) {rs : List Region}
     (hrs : ∀ r ∈ rs, CallRegion c bl r) (hpw : rs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
     TCallPre c.rt N σc c.X lines (reg c.m0 .rdx) sp pf c.os (hT c pv) rs d := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -191,7 +189,7 @@ theorem RunT.tcallPre (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {j N :
     exact hp.elim (fun h' ↦ (he.oldLine_off h').1) fun h' ↦ (he.psBytes_off (proofB_ps h')).1
   refine ⟨hrt, hdf, by have := he.rsp16; omega,
     h.ps, fun i hi ↦ ?_, fun r hr ↦ ?_, hpw, fun p hp ↦ ?_, fun p hp ↦ ?_, hrc_nw, nw3,
-    fun p hp ↦ ?_, he.gotApart.2, hpool, h.disp, fun q hq hs ↦ ?_⟩
+    fun p hp ↦ ?_, he.gotApart.2, h.disp, fun q hq hs ↦ ?_⟩
   · -- The round constants keep their values.
     have hmap : (c.m0.dmem.get? (rcAddr + BitVec.ofNat 64 i)).isSome := by
       rw [he.rc i hi]; rfl

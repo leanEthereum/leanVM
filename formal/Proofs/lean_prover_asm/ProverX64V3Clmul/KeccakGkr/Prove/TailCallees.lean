@@ -100,7 +100,8 @@ round constants; the regions `rs` the call touches (its arguments and their bloc
 wrapping, pairwise apart, and none of their bytes the stack's, the round constants', the
 transcript's or its blocks', the runtime's or a GOT slot's; the transcript and its blocks off the
 stack and the round constants; the round constants and the transcript not wrapping, off the stack,
-none of the runtime's; the pool between two dispatches; the dispatch's shared memory, none of it on
+none of the runtime's; the dispatch's shared memory (which holds the pool's state between two
+dispatches, as `eq_table`'s and `slot_weights`' contracts take it), none of it on
 the stack, in the round constants, the transcript, its blocks or the arguments. -/
 def TCallPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (ps : BitVec 64) (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap)
@@ -115,8 +116,7 @@ def TCallPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat →
       ¬InRange rcAddr rcSize p) ∧
     NoWrap rcAddr rcSize ∧ NoWrap ps psSize ∧
     (∀ p, InRange rcAddr rcSize p ∨ InRange ps psSize p → ¬scratchRet m N p ∧ ¬σ.own p) ∧
-    GotApart ps psSize ∧
-    (∃ pp wp, PoolAt pp wp X.T m.dmem) ∧ DispAt X σ lines m.dmem ∧
+    GotApart ps psSize ∧ DispAt X σ lines m.dmem ∧
     (∀ q, scratchRet m N q ∨ InRange rcAddr rcSize q ∨ InRange ps psSize q ∨ InRegions rs q ∨
       InRegions h.blocks q → ¬X.Shared lines m.dmem q)
 
@@ -132,8 +132,7 @@ changed only in `W` (the call's own results), the transcript and its proof's blo
 bytes, the runtime's memory, the stack and where it was unmapped; the runtime owning only what it
 may hand out (`Gv`); the transcript with its proof's new block `pv`, from `Gv`; the live blocks of
 positive size kept but the proof's, the old lines' and `F`'s; the dispatch's shared memory with new
-lines from `Gv`, none of the transcript's; the workers' array unchanged, the pool between two
-dispatches; the handed-out blocks `nb`
+lines from `Gv`, none of the transcript's; the workers' array unchanged; the handed-out blocks `nb`
 live, of positive size, from `Gv`, data memory, none of the runtime's, of the shared bytes or of the
 transcript's; the direction flag clear. -/
 def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
@@ -146,7 +145,6 @@ def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
       b ∉ F → b ∈ σ'.live) ∧
     (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
-    (∃ pp wp, PoolAt pp wp X.T m'.dmem) ∧
     ∃ pv, ProverStateAt σ' m'.dmem ps sp' pf' os { h with proof := pv } ∧
       (∀ p, InRegions (pv.block 1) p → Gv σ X lines h F m p) ∧
       ∃ lines', DispAt X σ' lines' m'.dmem ∧
