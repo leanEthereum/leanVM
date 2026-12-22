@@ -64,7 +64,7 @@ theorem entry_regions {d : MachineData} :
   rw [h17, h5, h18, h19, h20]
 
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame (hC : Ctx rt F S xs σ0 m0) {b : BitVec 64}
+theorem apart_frame (hC : Ctx F S xs σ0 m0) {b : BitVec 64}
     {n : Nat} (h : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 F) (F + 8) := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -75,7 +75,7 @@ theorem apart_frame (hC : Ctx rt F S xs σ0 m0) {b : BitVec 64}
   omega
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (hpre : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) :
+theorem entry_wf (hpre : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0) :
     ((entryCut F ret).envAt k (g0 F m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
@@ -147,7 +147,7 @@ theorem const_word {a : BitVec 64} {x : E} (hx : EsAt m0.dmem a [x]) {j v : Nat}
   fun i hi => (esAt_byte hx (by omega)).trans (hv i hi)
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) :
+theorem entry_at (hpre : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0) :
     At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) (entryCut F ret) (fun _ d => d.df = false) (g0 F m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨-, hdf, -, -, -, hgs, -, hone, hgen⟩ := pre_parts hpre
@@ -182,7 +182,7 @@ theorem entry_at (hpre : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) :
 
 /-- A callee's stack, entered `F` bytes below the entry's RSP with `Sr` bytes, is the function's
 and below the frame. -/
-theorem callee_stack (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_stack (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - F + 8 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -196,7 +196,7 @@ theorem callee_stack (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : Machi
   omega
 
 /-- A callee's scratch stack: the function's outer memory, below the frame. -/
-theorem callee_out (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_out (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratch d Sr a) :
     Out F xs σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - F ∧ scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -214,12 +214,12 @@ theorem callee_out (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : Machine
     omega
 
 /-- **A callee's stack is there**, entered `F` bytes below the entry's RSP. -/
-theorem callee_stackOk (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_stackOk (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have h64 := rsp_sub (x := rspOf m0) (n := F) (by omega)
   refine ⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩
-  have := hk _ (hC.pre.1.2.2 (S - F - Sr + i) (by omega))
+  have := hk _ (hC.stk.2.2 (S - F - Sr + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - F - Sr + i) =
       rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -229,10 +229,10 @@ theorem callee_stackOk (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : Mac
   rwa [he] at this
 
 /-- **A callee's runtime precondition**, entered `F` bytes below the entry's RSP. -/
-theorem callee_rtPre (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
+theorem callee_rtPre (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : Kept m0.dmem d.dmem)
     (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
-  have hgo := hC.pre.2.2.2.2.2
+  have hgo := hC.got
   refine ⟨callee_stackOk hC hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
     fun l hl i hi h => hgo l hl i hi (callee_stack hC hSr hd h).1⟩
   obtain ⟨hs, -⟩ := callee_stack hC hSr hd ha

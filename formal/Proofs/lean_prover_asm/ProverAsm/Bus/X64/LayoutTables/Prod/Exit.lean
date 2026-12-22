@@ -46,7 +46,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st') st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h8, hkey, hval, σ2, hrt, hnb1, hcase⟩ := hA.p
   have hstd0 : Std0 144 post2 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
@@ -104,7 +104,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hT := hpre0.term
-  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
+  have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hkey, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
   have hstd0 : Std0 144 blk2 = true := by decide +kernel
   have hstd := std0_cut hT hC hA hstd0
