@@ -320,10 +320,10 @@ contract on the claim `[0, n)` (`ClaimPost`, as `JobSpec`'s), it leaves the tabl
 dispatch does, outside the scratch stack and the memory the runtime may change. -/
 theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64} {cell : BitVec 64}
     {bytes : Nat → Nat → UInt8} {pos len : Nat → Nat} (hc : Consecutive pos len)
-    (hr : RowsApart k chunkPtr (pos n) cell) {σ : RtState} {T : Nat}
+    (hr : RowsApart k chunkPtr (pos n) cell) {σ σ' : RtState} {T : Nat}
     {lines : Nat → BitVec 64 × Nat} {m m' : MachineData}
-    (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq σ T lines ⟨0, n, w⟩ m m') :
-    AppendBytes k chunkPtr bytes pos n (fun p ↦ scratch m S p ∨ RtMem σ T lines m.dmem p) m.dmem
+    (h : ClaimPost S (appendEff k chunkPtr bytes pos len n) Eq σ σ' T lines ⟨0, n, w⟩ m m') :
+    AppendBytes k chunkPtr bytes pos n (RtFrame S σ σ' T lines m) m.dmem
       m'.dmem ∧ Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
   exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
