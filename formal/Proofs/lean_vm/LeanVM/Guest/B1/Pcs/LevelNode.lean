@@ -26,8 +26,8 @@ exactness.
   is flat and sets up six frames.
 * `levelPre_allocs`, `levelPre_addrs`, `levelPre_runs`: its two `HeapBuf`s and its three frame
   runs; `levelBody_pins`: its computed hints but the inline grind's window hints are pinned.
-* `foldArms_eq`, `oodArms_eq`, `levelArms_apart`: the dispatches' arms are the shape's, and the
-  functions a level can call are distinct across its calls.
+* `foldArms_eq`, `oodArms_eq`, `levelArms_apart`, `levelKidNames_nodup`: the dispatches' arms are
+  the shape's, and the functions a level calls are distinct across its six calls.
 * `levelKidNames`, `levelKidShps`, `levelKidPops`: the callees' functions, shapes and pops;
   `LevelKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops.
 * **`levelNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
@@ -159,6 +159,54 @@ theorem levelArms_apart :
       (positionsArms.all fun a ↦ !(levelLeafFns.contains a)) &&
       decide levelLeafFns.Nodup) = true := by
   decide +kernel
+
+private theorem not_mem_of_contains {l : List FnId} {a : FnId} (h : (!(l.contains a)) = true) :
+    a ∉ l := fun hm ↦ by
+  rw [List.contains_iff_mem.mpr hm] at h
+  exact absurd h (by decide)
+
+/-- **A level's six callees are distinct functions**, their selectors in range. -/
+theorem levelKidNames_nodup {n i : ℕ} (hg : levelFoldGrind n i < foldArms.length)
+    (hm : levelVars n i - pcsMuMin < oodArms.length) (hp : levelPair n i < positionsArms.length) :
+    (levelKidNames n i).Nodup := by
+  have h := levelArms_apart
+  rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hf, ho⟩, hpl⟩, -⟩ := h
+  have Af : foldArms.getD (levelFoldGrind n i) 0 ∈ foldArms := by
+    rw [List.getD_eq_getElem _ _ hg]; exact List.getElem_mem _
+  have Bo : oodArms.getD (levelVars n i - pcsMuMin) 0 ∈ oodArms := by
+    rw [List.getD_eq_getElem _ _ hm]; exact List.getElem_mem _
+  have Cp : positionsArms.getD (levelPair n i) 0 ∈ positionsArms := by
+    rw [List.getD_eq_getElem _ _ hp]; exact List.getElem_mem _
+  have hA := List.all_eq_true.mp hf _ Af
+  have hB := List.all_eq_true.mp ho _ Bo
+  have hC := List.all_eq_true.mp hpl _ Cp
+  rw [Bool.and_eq_true, Bool.and_eq_true] at hA
+  rw [Bool.and_eq_true] at hB
+  obtain ⟨⟨hAo, hAp⟩, hAl⟩ := hA
+  obtain ⟨hBp, hBl⟩ := hB
+  have hsub : ∀ a ∈ [fn_idx% «is_zero», treeFn i, fn_idx% «pcs_power»], a ∈ levelLeafFns := by
+    intro a ha
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl
+    · simp [levelLeafFns]
+    · unfold treeFn levelLeafFns
+      split_ifs <;> simp
+    · simp [levelLeafFns]
+  have h3 : [fn_idx% «is_zero», treeFn i, fn_idx% «pcs_power»].Nodup := by
+    unfold treeFn
+    split_ifs <;> decide
+  refine List.nodup_cons.mpr ⟨fun h ↦ ?_, List.nodup_cons.mpr ⟨fun h ↦ ?_,
+    List.nodup_cons.mpr ⟨fun h ↦ ?_, h3⟩⟩⟩
+  · rcases List.mem_cons.mp h with e | h
+    · exact not_mem_of_contains hAo (e ▸ Bo)
+    · rcases List.mem_cons.mp h with e | h
+      · exact not_mem_of_contains hAp (e ▸ Cp)
+      · exact not_mem_of_contains hAl (hsub _ h)
+  · rcases List.mem_cons.mp h with e | h
+    · exact not_mem_of_contains hBp (e ▸ Cp)
+    · exact not_mem_of_contains hBl (hsub _ h)
+  · exact not_mem_of_contains hC (hsub _ h)
 
 theorem LevelKidT.exact {H : LevelHonest} {n i : ℕ} {rd : Reader} {t : Tree}
     (h : LevelKidT H n i rd t) : exT rd t :=
