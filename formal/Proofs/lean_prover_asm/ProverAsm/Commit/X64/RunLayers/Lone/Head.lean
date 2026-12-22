@@ -29,45 +29,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-! ## The executor's arithmetic at 64 bits -/
-
-theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
-  simp [BinOp.apply, low, ext]
-
-theorem sub64 (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
-  simp [BinOp.apply, low, ext]
-
-theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
-  simp [BinOp.apply, low, ext]
-
-theorem and64 (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
-  simp [BinOp.apply, low, ext]
-
-theorem shr64 (x : BitVec 64) (s : Nat) (hs : s < 64) :
-    BinOp.apply .shr .W64 x (BitVec.ofNat 64 s) = x >>> s := by
-  have h8 : (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 s)).toNat = s := by
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
-    rw [Nat.mod_eq_of_lt (by omega : s < 2 ^ 64), Nat.mod_eq_of_lt (by omega : s < 2 ^ 8)]
-  have h63 : s &&& 63 = s := by
-    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)]
-  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
-  rw [h8, h63]
-  rfl
-
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
-  simp [CmpOp.apply, low]
-
-theorem ult64 (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
-  simp [CmpOp.apply, low, BitVec.ult]
-
-/-- The difference of two words, in numbers. -/
-theorem ofNat_sub {x y : Nat} (h : x ≤ y) (hy : y < 2 ^ 64) :
-    BitVec.ofNat 64 y - BitVec.ofNat 64 x = BitVec.ofNat 64 (y - x) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt hy, Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show y - x < 2 ^ 64 by omega)]
-  omega
-
 /-! ## The block as outer memory -/
 
 /-- The outer memory from `c22` on: the stack below the frame and the block. -/

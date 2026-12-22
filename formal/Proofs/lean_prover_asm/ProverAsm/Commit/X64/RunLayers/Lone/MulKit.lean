@@ -159,17 +159,6 @@ end
 
 /-! ## A leaf's two chunks -/
 
-/-- A word whose bytes a leaf writes as a value's. -/
-theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
-    (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
-    {o : Nat} (hn : o + 8 ≤ n) {s : Sym} (hw : ∀ u < 8, findWrite r (o + u) Sy.mem = some (s, u)) :
-    wordOf d'.dmem (b + BitVec.ofNat 64 o) 8 = (s.eval env).toNat := by
-  have hby := hm.bytesAt_write hr (o := o) (n := 8) hn hw
-  exact wordOf_byteOf fun u hu => by
-    have := hby u (by simp; omega)
-    simp only [List.getElem_map, List.getElem_range] at this
-    exact this
-
 /-- A word of memory as `K`, from its load. -/
 theorem kAt_load [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : env.regions[r]? = some (b, n)) (o : Nat) :

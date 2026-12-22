@@ -79,7 +79,7 @@ theorem wordOf_usize {d : DataMem} {p : BitVec 64} {n : Nat} (h : UsizeAt d p n)
   have h2 := h.2
   rw [show n.toUInt64 = UInt64.ofBitVec (BitVec.ofNat 64 n) from rfl,
     NativeRustcX64.Hasher.wordBytes_ofBitVec] at h2
-  rw [Lone.wordOf_byteOf (v := BitVec.ofNat 64 n) fun t ht => by
+  rw [wordOf_byteOf (v := BitVec.ofNat 64 n) fun t ht => by
       have := h2 t (by simp; omega); simpa using this,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1]
 

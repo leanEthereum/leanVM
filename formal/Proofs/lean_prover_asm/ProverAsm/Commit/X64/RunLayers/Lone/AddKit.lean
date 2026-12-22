@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.RunLayers.Lone.C45
 
 - `Rows.xor_step`: the add loop's step, the bottom row's words `c … c + m - 1` of row pair `j`
   xored with the top row's, is `c + m` lanes done when the twiddle is zero;
-- `wordOf_byteOf`, `K.ofLane_xor`: a word written byte by byte, and `K`'s sum as the xor of lanes;
+- `K.ofLane_xor`: `K`'s sum as the xor of lanes;
 - `R13_apart`, `fresh_pair`: a loop's two new regions, chunks of the block's top and bottom rows,
   born (the block is outer memory from `c22` on);
 - `P265`, `P294`, `P311`: the add loop's cuts (sixteen, four and one lane at a time).
@@ -25,17 +25,6 @@ set_option Elab.async false
 
 /-! ## Words -/
 
-/-- A word whose eight bytes are a value's. -/
-theorem wordOf_byteOf {d : DataMem} {p v : BitVec 64}
-    (h : ∀ t < 8, d.get? (p + BitVec.ofNat 64 t) = some (byteOf v t)) : wordOf d p 8 = v.toNat := by
-  have hb : (List.range 8).map (fun i => (d.get? (p + BitVec.ofNat 64 i)).getD 0) =
-      (List.range 8).map fun i => byteOf v (0 + i) :=
-    List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi), Nat.zero_add]; rfl
-  have he := ofBytes_byteOf v 0 8
-  rw [← hb, ofBytes_natCast, ofBytes_range, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
-    Nat.mod_eq_of_lt v.isLt] at he
-  exact Int.ofNat_inj.mp he
-
 /-- `K`'s sum, as the code computes it: the xor of the lanes. -/
 theorem kAt_xor {x y : BitVec 64} :
     K.ofLane (UInt64.ofNat (x ^^^ y).toNat) = K.ofLane (UInt64.ofNat x.toNat) +
@@ -44,9 +33,6 @@ theorem kAt_xor {x y : BitVec 64} :
   simp [K.toBitVec_add]
 
 /-! ## A leaf's xor of two chunks -/
-
-theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
-  simp [BinOp.apply, low, ext]
 
 /-- Word `t` of the add loop's leaves: the bottom chunk's (region `14`) xor the top chunk's
 (`13`). -/

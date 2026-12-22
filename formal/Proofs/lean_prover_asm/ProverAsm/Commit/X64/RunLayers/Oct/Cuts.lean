@@ -204,12 +204,148 @@ def c98 : Cut2 where
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
+/-! ## The setup: `chunks_exact_mut`'s two divisions
+
+From `c98` to the loop head the code keeps the buffer (R8, ghost `49`), the source's block or `0`
+(RBX, `46`), `num_ntts` (R14, `47`), the block's first word `b · block_elems` (RDI, `43`), the
+twiddles: `twiddle(layer, gb)` (R15, `30`), `radix8`'s three words of the table (R9, `24(%rsp)`,
+`504(%rsp)`; ghosts `50` to `52`), `twiddle(layer + 1, 2 gb)` (R10, `31`), `twiddle(layer + 2, 4 gb)`
+(R11, `32`); and `eighth` (`48`) at `824(%rsp)`. It divides `block_elems` (R12, `45`) by a slab's
+words `eighth · num_ntts` (RCX; `c135` or `c167`, quotient and remainder in ghosts `53`, `54`), then a
+slab's words by `num_ntts` (`c162` or `c181`, ghosts `55`, `56`). The quotients and remainders only
+feed `chunks_exact`'s counters, whose checks end in panics. -/
+
+/-- `num_ntts`, `eighth`, the slab's words `eighth · num_ntts`. -/
+def nnS : Sym := .var 47
+def eS : Sym := .var 48
+def slabS : Sym := .bin .mul .W64 nnS eS
+
+/-- The registers the setup keeps. -/
+def suRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rbx, .var 46), (.rdi, .var 43), (.r8, .var 49),
+    (.r9, .var 50), (.r10, .var 31), (.r11, .var 32), (.r14, nnS), (.r15, .var 30), (.rcx, slabS)]
+
+/-- The frame words the setup keeps: the twiddles (`440(%rsp)`, `(%rsp)`), `radix8`'s words of the
+table (`24(%rsp)`, `504(%rsp)`), `eighth` (`824(%rsp)`). -/
+def suW : List Write :=
+  pushW ++ gotW ++ tabW ++ twW ++
+    [⟨4, 448, 8, .var 30⟩, ⟨4, 8, 8, .var 31⟩, ⟨4, 32, 8, .var 51⟩, ⟨4, 512, 8, .var 52⟩,
+      ⟨4, 832, 8, eS⟩]
+
+/-- A setup cut at `i`, its own registers `rs`. -/
+def suCut (i : Nat) (rs : List (Reg64 × Sym)) : Cut2 where
+  i := i
+  rs := rs14
+  regs := suRegs ++ rs
+  words := suW
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+/-- At the first division, 64-bit: `block_elems` in RAX and R12. -/
+def c135 : Cut2 := suCut 135 [(.rax, .var 45), (.rdx, .lit 0), (.r12, .var 45)]
+/-- At the first division, 32-bit. -/
+def c167 : Cut2 := suCut 167 [(.rax, .un .trunc .W32 (.var 45)), (.rdx, .lit 0), (.r12, .var 45)]
+/-- After the first division: quotient and remainder in ghosts `53`, `54`. -/
+def c136 : Cut2 := suCut 136 [(.rax, .var 53), (.rdx, .var 54), (.r12, .var 45)]
+def c168 : Cut2 := suCut 168 [(.rax, .var 53), (.rdx, .var 54), (.r12, .var 45)]
+/-- At the second division, 64-bit: the slab's words in RAX. -/
+def c162 : Cut2 := suCut 162 [(.rax, slabS), (.rdx, .lit 0)]
+/-- At the second division, 32-bit. -/
+def c181 : Cut2 := suCut 181 [(.rax, .un .trunc .W32 slabS), (.rdx, .lit 0)]
+/-- After the second division: quotient and remainder in ghosts `55`, `56`. -/
+def c163 : Cut2 := suCut 163 [(.rax, .var 55), (.rdx, .var 56)]
+def c182 : Cut2 := suCut 182 [(.rax, .var 55), (.rdx, .var 56)]
+
+/-! ## The loop over the groups of rows
+
+At the loop head `c302`, group `i` (RCX, ghost `57`) next: its eight rows in the block (ghosts `60`
+to `67`: `184(%rsp)` to `152(%rsp)`, R12, `144(%rsp)`, `136(%rsp)`), the source's row `0` or `0`
+(RBX, `59`; with a source the others at `832(%rsp)` to `880(%rsp)`, which the code writes only
+then, are not the template's), `chunks_exact`'s counters (RDX, `816(%rsp)`, `904(%rsp)` to
+`888(%rsp)`, `1064(%rsp)` to `1040(%rsp)`; ghosts `58`, `68` to `75`, whose checks end in panics),
+the seven twiddles broadcast at `1312(%rsp)` down to `1120(%rsp)`, `t0`, `a`, `c` in R15, R10, R11,
+`d` and `c` at `8(%rsp)` and `16(%rsp)`, `c + e0` at `920(%rsp)`, `8n` at `1072(%rsp)`. -/
+
+/-- A slab's bytes. -/
+def slab8 : Sym := .bin .mul .W64 slabS (.lit 8)
+
+/-- `x` plus `s` slabs. -/
+def plusSlabs (x : Sym) : Nat → Sym
+  | 0 => x
+  | s + 1 => .bin .add .W64 (plusSlabs x s) slab8
+
+/-- The block's first row, as the setup computes it. -/
+def blkS : Sym := .bin .add .W64 (.var 49) (.bin .mul .W64 (.var 43) (.lit 8))
+
+/-- `chunks_exact`'s counter, as the setup computes it. -/
+def cntS : Sym := .bin .sub .W64 slabS (.var 56)
+
+/-- The derived twiddles: `a + d`, `c + e0`, `c + e1`, `c + e0 + e1`. -/
+def adS : Sym := .bin .xor .W64 (.var 50) (.var 31)
+def ce0S : Sym := .bin .xor .W64 (.var 51) (.var 32)
+def ce1S : Sym := .bin .xor .W64 (.var 52) (.var 32)
+def ce01S : Sym := .bin .xor .W64 ce0S (.var 52)
+
+/-- The loop's fixed frame words: `d`, `c`, `8n`, `c + e0`. -/
+def fixW : List Write :=
+  [⟨4, 16, 8, .var 50⟩, ⟨4, 24, 8, .var 32⟩, ⟨4, 1080, 8, .bin .mul .W64 nnS (.lit 8)⟩,
+    ⟨4, 928, 8, ce0S⟩]
+
+/-- The seven twiddles, each broadcast. -/
+def bcW : List Write :=
+  (List.range 4).flatMap fun t =>
+    [⟨4, 1320 + 8 * t, 8, .var 30⟩, ⟨4, 1288 + 8 * t, 8, .var 31⟩, ⟨4, 1224 + 8 * t, 8, adS⟩,
+      ⟨4, 1256 + 8 * t, 8, .var 32⟩, ⟨4, 1192 + 8 * t, 8, ce0S⟩, ⟨4, 1160 + 8 * t, 8, ce1S⟩,
+      ⟨4, 1128 + 8 * t, 8, ce01S⟩]
+
+/-- The group's rows and the counters. -/
+def grpW : List Write :=
+  [⟨4, 192, 8, .var 60⟩, ⟨4, 184, 8, .var 61⟩, ⟨4, 176, 8, .var 62⟩, ⟨4, 168, 8, .var 63⟩,
+    ⟨4, 160, 8, .var 64⟩, ⟨4, 152, 8, .var 66⟩, ⟨4, 144, 8, .var 67⟩,
+    ⟨4, 824, 8, .var 68⟩, ⟨4, 912, 8, .var 69⟩, ⟨4, 904, 8, .var 70⟩, ⟨4, 896, 8, .var 71⟩,
+    ⟨4, 1072, 8, .var 72⟩, ⟨4, 1064, 8, .var 73⟩, ⟨4, 1056, 8, .var 74⟩, ⟨4, 1048, 8, .var 75⟩]
+
+/-- The loop's frame words. -/
+def loopW : List Write :=
+  pushW ++ gotW ++ tabW ++
+    [⟨4, 448, 8, .var 30⟩, ⟨4, 8, 8, .var 31⟩, ⟨4, 32, 8, .var 51⟩, ⟨4, 512, 8, .var 52⟩,
+      ⟨4, 832, 8, eS⟩] ++ fixW ++ bcW ++ grpW
+
+def c302 : Cut2 where
+  i := 302
+  rs := rs14
+  regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.rcx, .var 57), (.rdx, .var 58), (.rbx, .var 59),
+    (.r12, .var 65), (.r14, nnS), (.r10, .var 31), (.r11, .var 32), (.r15, .var 30)]
+  words := loopW
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
+/-- The return's block (`.LBB635_346`). -/
+def c2940 : Cut2 where
+  i := 2940
+  rs := rs14
+  regs := [(.rbp, .ptr 0 40)]
+  words := pushW ++ gotW ++ tabW
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 1384)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+
 /-- The panic blocks' labels: `slice_index_fail` (`3002`, `3006`, `3010`, `3018`) and
-`panic_bounds_check` (`3021`, `3025`, `3030`) of the prologue. -/
-def panics : List Nat := [3002, 3006, 3010, 3018, 3021, 3025, 3030]
+`panic_bounds_check` (`3021`, `3025`, `3030`) of the prologue; the setup's `unwrap_failed`
+(`2988`), `panic_fmt` (`3013`) and the inline `panic_fmt` of `num_ntts = 0` (`174`). -/
+def panics : List Nat := [3002, 3006, 3010, 3018, 3021, 3025, 3030, 2988, 3013, 174]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 11, 66, 71, 78, 98] ++ panics
+def cuts : List Nat :=
+  [10, 11, 66, 71, 78, 98, 135, 136, 162, 163, 167, 168, 181, 182, 302, 2940] ++ panics
 
 end
 

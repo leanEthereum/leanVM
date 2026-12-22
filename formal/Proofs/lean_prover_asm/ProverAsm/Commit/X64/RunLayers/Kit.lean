@@ -233,6 +233,130 @@ theorem wordOf_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
 theorem ofNat_word {v : BitVec 64} {w : Nat} (h : w = v.toNat) : BitVec.ofNat 64 w = v := by
   rw [h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-- A word whose eight bytes are a value's. -/
+theorem wordOf_byteOf {d : DataMem} {p v : BitVec 64}
+    (h : ∀ t < 8, d.get? (p + BitVec.ofNat 64 t) = some (byteOf v t)) : wordOf d p 8 = v.toNat := by
+  have hb : (List.range 8).map (fun i => (d.get? (p + BitVec.ofNat 64 i)).getD 0) =
+      (List.range 8).map fun i => byteOf v (0 + i) :=
+    List.map_congr_left fun i hi => by rw [h i (List.mem_range.mp hi), Nat.zero_add]; rfl
+  have he := ofBytes_byteOf v 0 8
+  rw [← hb, ofBytes_natCast, ofBytes_range, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+    Nat.mod_eq_of_lt v.isLt] at he
+  exact Int.ofNat_inj.mp he
+
+/-- A word whose bytes a leaf writes as a value's. -/
+theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+    (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
+    {o : Nat} (hn : o + 8 ≤ n) {s : Sym} (hw : ∀ u < 8, findWrite r (o + u) Sy.mem = some (s, u)) :
+    wordOf d'.dmem (b + BitVec.ofNat 64 o) 8 = (s.eval env).toNat := by
+  have hby := hm.bytesAt_write hr (o := o) (n := 8) hn hw
+  exact wordOf_byteOf fun u hu => by
+    have := hby u (by simp; omega)
+    simp only [List.getElem_map, List.getElem_range] at this
+    exact this
+
+
+/-! ## The executor's arithmetic at 64 bits -/
+
+theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
+  simp [BinOp.apply, low, ext]
+
+theorem sub64 (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
+  simp [BinOp.apply, low, ext]
+
+theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
+  simp [BinOp.apply, low, ext]
+
+theorem and64 (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
+  simp [BinOp.apply, low, ext]
+
+theorem shr64 (x : BitVec 64) (s : Nat) (hs : s < 64) :
+    BinOp.apply .shr .W64 x (BitVec.ofNat 64 s) = x >>> s := by
+  have h8 : (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 s)).toNat = s := by
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+    rw [Nat.mod_eq_of_lt (by omega : s < 2 ^ 64), Nat.mod_eq_of_lt (by omega : s < 2 ^ 8)]
+  have h63 : s &&& 63 = s := by
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)]
+  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
+  rw [h8, h63]
+  rfl
+
+theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
+  simp [CmpOp.apply, low]
+
+theorem ult64 (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
+  simp [CmpOp.apply, low, BitVec.ult]
+
+/-- The difference of two words, in numbers. -/
+theorem ofNat_sub {x y : Nat} (h : x ≤ y) (hy : y < 2 ^ 64) :
+    BitVec.ofNat 64 y - BitVec.ofNat 64 x = BitVec.ofNat 64 (y - x) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hy, Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show y - x < 2 ^ 64 by omega)]
+  omega
+
+theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
+  simp [BinOp.apply, low, ext]
+
+theorem shl64 (x : BitVec 64) (s : Nat) (hs : s < 64) :
+    BinOp.apply .shl .W64 x (BitVec.ofNat 64 s) = x <<< s := by
+  have h8 : (BitVec.setWidth Width.W8.bits (BitVec.ofNat 64 s)).toNat = s := by
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+    rw [Nat.mod_eq_of_lt (by omega : s < 2 ^ 64), Nat.mod_eq_of_lt (by omega : s < 2 ^ 8)]
+  have h63 : s &&& 63 = s := by
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)]
+  simp only [BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
+  rw [h8, h63]
+
+theorem or64 (x y : BitVec 64) : BinOp.apply .or .W64 x y = x ||| y := by
+  simp [BinOp.apply, low, ext]
+
+/-- A word is zero, in numbers. -/
+theorem ofNat_eq_zero {x : Nat} (hx : x < 2 ^ 64) (h : (BitVec.ofNat 64 x == 0#64) = true) : x = 0 := by
+  have := congrArg BitVec.toNat (beq_iff_eq.mp h)
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx] at this
+  exact this
+
+/-- A word nonzero, in numbers. -/
+theorem pos_of_ne {x : Nat} (h : (BitVec.ofNat 64 x == 0#64) = false) : 0 < x :=
+  Nat.pos_of_ne_zero fun h0 => by rw [h0] at h; exact absurd h (by decide)
+
+/-- `(x ||| y) >>> 32 = 0`: `y` below `2 ^ 32`. -/
+theorem lt32_of_or (x y : BitVec 64) (h : ((x ||| y) >>> 32 == 0#64) = true) : y.toNat < 2 ^ 32 := by
+  have h0 := congrArg BitVec.toNat (beq_iff_eq.mp h)
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, Nat.shiftRight_eq_div_pow] at h0
+  have : y.toNat ≤ x.toNat ||| y.toNat := Nat.right_le_or
+  simp only [BitVec.toNat_ofNat, Nat.zero_mod] at h0
+  have := (Nat.div_eq_zero_iff_lt (by decide)).mp h0
+  omega
+
+/-- A word below `2 ^ 32`, from the code's test `(x | y) >> 32 == 0`. -/
+theorem lt32 {x : BitVec 64} {y : Nat} (hy : y < 2 ^ 64)
+    (h : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 x (BitVec.ofNat 64 y))
+      (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true) : y < 2 ^ 32 := by
+  rw [eq64, shr64 _ _ (by decide), or64] at h
+  have := lt32_of_or _ _ h
+  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hy] at this
+
+theorem low64_ne {v : Nat} (h0 : 0 < v) (hv : v < 2 ^ 64) : low .W64 (BitVec.ofNat 64 v) ≠ 0 := by
+  intro h
+  have := congrArg BitVec.toNat h
+  simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
+  rw [Nat.mod_eq_of_lt hv, Nat.mod_eq_of_lt hv] at this
+  simp at this
+  omega
+
+theorem low32_ne {v : Nat} (h0 : 0 < v) (hv : v < 2 ^ 32) : low .W32 (BitVec.ofNat 64 v) ≠ 0 := by
+  intro h
+  have := congrArg BitVec.toNat h
+  simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
+  rw [Nat.mod_eq_of_lt (by omega : v < 2 ^ 64), Nat.mod_eq_of_lt hv] at this
+  simp at this
+  omega
+
+theorem low_zero (w : Width) : low w (0 : BitVec 64) = 0 := by
+  simp [low]
+
 end
 
 end ProverAsm.Commit.X64.RunLayers

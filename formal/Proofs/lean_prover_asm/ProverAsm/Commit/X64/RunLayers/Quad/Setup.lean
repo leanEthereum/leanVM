@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.RunLayers.Div
 public import ProverAsm.Commit.X64.RunLayers.Quad.Stop
 public import ProverAsm.Commit.X64.RunLayers.Lone.MulKit
 public meta import ProverAsm.Commit.X64.RunLayers.Quad.Cuts
+public meta import ProverAsm.Commit.X64.RunLayers.Div
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure3
 
 /-!
@@ -23,7 +24,6 @@ namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
-open ProverAsm.Commit.X64.RunLayers.Lone (add64 sub64 mul64 and64 shr64 eq64 word_write)
 open ProverX64V3Clmul.Ntt ProverX64V3Clmul.Ntt.RunLayersClosure3
 
 set_option Elab.async false
@@ -99,10 +99,6 @@ theorem dir78 : RunLayersClosure3.code[78]? = some (divDir .W64 .rcx) := by deci
 theorem dir102 : RunLayersClosure3.code[102]? = some (divDir .W32 .rcx) := by decide
 theorem dir97 : RunLayersClosure3.code[97]? = some (divDir .W64 .r14) := by decide
 theorem dir116 : RunLayersClosure3.code[116]? = some (divDir .W32 .r14) := by decide
-
-/-- The state after a `div` at `A`: RAX and RDX the ghosts `i` and `j`, the flags unknown. -/
-def divS (A : Cut2) (i j : Nat) : SState :=
-  ((A.S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags
 
 theorem e78 : edgeOkF 18 [] c78 c79 13 (divS c78 36 37) [] = true := by heavy_decide
 theorem e102 : edgeOkF 18 [] c102 c103 13 (divS c102 36 37) [] = true := by heavy_decide
@@ -231,27 +227,6 @@ theorem nums (h : QuadPre S a m0) :
   unfold QuadArgs.gb at hlt
   omega
 
-omit [Host] in
-/-- A word is zero, in numbers. -/
-theorem ofNat_eq_zero {x : Nat} (hx : x < 2 ^ 64) (h : (BitVec.ofNat 64 x == 0#64) = true) : x = 0 := by
-  have := congrArg BitVec.toNat (beq_iff_eq.mp h)
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx] at this
-  exact this
-
-omit [Host] in
-theorem or64 (x y : BitVec 64) : BinOp.apply .or .W64 x y = x ||| y := by
-  simp [BinOp.apply, low, ext]
-
-omit [Host] in
-/-- `(x ||| y) >>> 32 = 0`: `y` below `2 ^ 32`. -/
-theorem lt32_of_or (x y : BitVec 64) (h : ((x ||| y) >>> 32 == 0#64) = true) : y.toNat < 2 ^ 32 := by
-  have h0 := congrArg BitVec.toNat (beq_iff_eq.mp h)
-  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, Nat.shiftRight_eq_div_pow] at h0
-  have : y.toNat ≤ x.toNat ||| y.toNat := Nat.right_le_or
-  simp only [BitVec.toNat_ofNat, Nat.zero_mod] at h0
-  have := (Nat.div_eq_zero_iff_lt (by decide)).mp h0
-  omega
-
 /-- The words of the captures the setup reads, at a cut with `R13`'s regions. -/
 theorem vals (h : QuadPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} (hR : B.regions g = R13 a m0) (hb : QuadBase S a m0 d) :
@@ -268,20 +243,6 @@ theorem vals (h : QuadPre S a m0) {B : Cut} {g : Nat → BitVec 64} {d : Machine
     load_cell h hR hb (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega)
       (by rw [h0]; simp [QuadArgs.cells]),
     load_cell h hR hb (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])⟩
-
-omit [Host] in
-/-- A word nonzero, in numbers. -/
-theorem pos_of_ne {x : Nat} (h : (BitVec.ofNat 64 x == 0#64) = false) : 0 < x :=
-  Nat.pos_of_ne_zero fun h0 => by rw [h0] at h; exact absurd h (by decide)
-
-omit [Host] in
-/-- A word below `2 ^ 32`, from the code's test. -/
-theorem lt32 {x : BitVec 64} {y : Nat} (hy : y < 2 ^ 64)
-    (h : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 x (BitVec.ofNat 64 y))
-      (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true) : y < 2 ^ 32 := by
-  rw [eq64, shr64 _ _ (by decide), or64] at h
-  have := lt32_of_or _ _ h
-  rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hy] at this
 
 /-- The cuts `c36`'s walk reaches. -/
 def After36 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -386,28 +347,6 @@ theorem PS.congr {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PS S a m0 
     (hg 35 (by omega)).trans h35, (hg 54 (by omega)).trans h54, (hg 55 (by omega)).trans h55,
     (hg 56 (by omega)).trans h56, (hg 57 (by omega)).trans h57, hqn⟩
 
-omit [Host] in
-theorem low64_ne {v : Nat} (h0 : 0 < v) (hv : v < 2 ^ 64) : low .W64 (BitVec.ofNat 64 v) ≠ 0 := by
-  intro h
-  have := congrArg BitVec.toNat h
-  simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
-  rw [Nat.mod_eq_of_lt hv, Nat.mod_eq_of_lt hv] at this
-  simp at this
-  omega
-
-omit [Host] in
-theorem low32_ne {v : Nat} (h0 : 0 < v) (hv : v < 2 ^ 32) : low .W32 (BitVec.ofNat 64 v) ≠ 0 := by
-  intro h
-  have := congrArg BitVec.toNat h
-  simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
-  rw [Nat.mod_eq_of_lt (by omega : v < 2 ^ 64), Nat.mod_eq_of_lt hv] at this
-  simp at this
-  omega
-
-omit [Host] in
-theorem low_zero (w : Width) : low w (0 : BitVec 64) = 0 := by
-  simp [low]
-
 /-- **A setup `div`**, from `A` to `B` (both with `R13`'s regions and the captures' aliases):
 quotient and remainder in ghosts `i` and `j` from `36` to `39`. -/
 theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B : Cut2} {wd : Width}
@@ -427,17 +366,15 @@ theorem su_div (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {A B :
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   have hR' : ∀ g' : Nat → BitVec 64, (∀ x, pij i j x = false → g' x = g x) →
       B.regions g' = R13 a m0 := fun g' hg' => by
-    have hlow : ∀ x < 29, g' x = g x := fun x hx => hg' x (by show (x == i || x == j) = false; simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]; omega)
+    have hlow : ∀ x < 29, g' x = g x := fun x hx => hg' x (by
+      show (x == i || x == j) = false
+      simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
+      omega)
     exact rs13_R hBR ((hlow 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow 5 (by omega)).trans ((hA.fixed.regs .rdi).trans hrdi)) (G11_of hG hlow)
-  refine div_step hwd hp hA hdir (by omega) hfree hbase (fun _ => rfl) hPv hBi hedge hrdx hr
-    (fun _ _ => fresh2_none (by rw [hBR]; decide))
-    (fun g' hg' d' _ hsame => by
-      rw [hBal]
-      exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) fun x hx => (hsame x).trans (hb.2 x hx))
-    (fun g' hg' d' => by rw [hBbd]; exact bnds_ok h hS (base_of (hR' g' hg') 4) (base_of (hR' g' hg') 3))
-    hcov (fun _ _ h => h) fun d' hsame hdf => hQ _ _ ⟨hdf.trans hb.1, fun x hx => (hsame x).trans (hb.2 x hx)⟩
-      fun x hx => gDiv_eq x hx
+  exact cut_div hp h hS hwd hA hb rfl rfl hR'
+    (fun g' hg' d' hso => by rw [hBal]; exact cellAl_ok h (X := []) (by rw [hR' g' hg', List.append_nil]) hso) hBbd (by rw [hBR]; decide)
+    hdir (by omega) hfree hbase hBi hedge hrdx hr hcov hPv hQ
 
 /-- A slab's words and `num_ntts`, at a setup cut: RCX and R14. -/
 theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
@@ -453,19 +390,6 @@ theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
   · rw [NativeRustcX64.reg, hA.m.regs .r14 nS hr14]
     exact h56
 
-/-- RDX zero at a division's cut. -/
-theorem rdx_zero {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out 680 S m0) NoH A P g st)
-    (h : A.S.reg .rdx = some (.lit 0)) (w : Width) : low w (NativeRustcX64.reg st.data .rdx) = 0 := by
-  rw [NativeRustcX64.reg, hA.m.regs .rdx _ h]
-  exact low_zero w
-
-omit [Host] in
-/-- The ghosts kept by a division into ghosts `36` to `39`. -/
-theorem pij_low {g g' : Nat → BitVec 64} {i j : Nat} (hi : 36 ≤ i ∧ i ≤ 39) (hj : 36 ≤ j ∧ j ≤ 39)
-    (hg : ∀ x, pij i j x = false → g' x = g x) : ∀ x, (x < 36 ∨ 39 < x) → g' x = g x :=
-  fun x hx => hg x (by show (x == i || x == j) = false; simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]; omega)
-
 /-- **The first division, 64-bit.** -/
 theorem c78_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 680 S m0) NoH c78 (PS S a m0) g st) :
@@ -475,8 +399,8 @@ theorem c78_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
   exact su_div hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir78 (by decide) (by decide) (by decide)
     rfl e78 (rdx_zero hA rfl _) (by rw [hrcx]; exact low64_ne hqn (by omega)) (by decide)
-    (fun g' hg' => hA.p.congr (pij_low (by omega) (by omega) hg') hb0)
-    fun g' d' hd hg' => hA.p.congr (pij_low (by omega) (by omega) hg') hd
+    (fun g' hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0)
+    fun g' d' hd hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The first division, 32-bit.** -/
 theorem c102_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
@@ -486,8 +410,8 @@ theorem c102_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   obtain ⟨hrcx, -⟩ := slab_vals hA rfl rfl h55 h56
   exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir102 (by decide) (by decide) (by decide)
     rfl e102 (rdx_zero hA rfl _) (by rw [hrcx]; exact low32_ne hqn h32) (by decide)
-    (fun g' hg' => ⟨hA.p.1.congr (pij_low (by omega) (by omega) hg') hb0, h32⟩)
-    fun g' d' hd hg' => hA.p.1.congr (pij_low (by omega) (by omega) hg') hd
+    (fun g' hg' => ⟨hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0, h32⟩)
+    fun g' d' hd hg' => hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The second division, 64-bit.** -/
 theorem c97_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
@@ -499,8 +423,8 @@ theorem c97_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g :
   exact su_div hp h hS (Or.inr rfl) hA hG hb0 rfl rfl rfl dir97 (by decide) (by decide) (by decide)
     rfl e97 (rdx_zero hA rfl _) (by rw [hr14]; exact low64_ne (Nat.pos_of_mul_pos_left hqn) hnw)
     (by decide)
-    (fun g' hg' => hA.p.congr (pij_low (by omega) (by omega) hg') hb0)
-    fun g' d' hd hg' => hA.p.congr (pij_low (by omega) (by omega) hg') hd
+    (fun g' hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0)
+    fun g' d' hd hg' => hA.p.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- **The second division, 32-bit.** -/
 theorem c116_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g : Nat → BitVec 64}
@@ -511,8 +435,8 @@ theorem c116_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
   exact su_div hp h hS (Or.inl rfl) hA hG hb0 rfl rfl rfl dir116 (by decide) (by decide) (by decide)
     rfl e116 (rdx_zero hA rfl _) (by rw [hr14]; exact low32_ne (Nat.pos_of_mul_pos_left hqn) h32)
     (by decide)
-    (fun g' hg' => ⟨hA.p.1.congr (pij_low (by omega) (by omega) hg') hb0, h32⟩)
-    fun g' d' hd hg' => hA.p.1.congr (pij_low (by omega) (by omega) hg') hd
+    (fun g' hg' => ⟨hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hb0, h32⟩)
+    fun g' d' hd hg' => hA.p.1.congr (pij_low (lo := 36) (hi := 39) (by omega) (by omega) hg') hd
 
 /-- The cuts `c79`'s and `c103`'s walks reach. -/
 def After79 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (st : MachineState) : Prop :=
