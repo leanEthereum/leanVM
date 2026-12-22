@@ -134,7 +134,7 @@ theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072) :
     GFacts rt σ0 m0 n r pad g d1 := by
-  obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩ := hA.p
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := hA.p
   have hb0 := frame_region (d := st.data) hA hc
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
@@ -154,9 +154,9 @@ theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
       have hp := List.pairwise_append.mp hpw
       exact apart_ne (hp.2.2 x hx y hy) (hnw x (List.mem_append_left _ hx))
         (hnw y (List.mem_append_right _ hy)) hxa hya
-  refine ⟨hm.df.trans hdf, hP, σ, s, RtOk.write hrt hs1 hk1 fun a ha => ?_, hperm,
+  refine ⟨⟨hm.df.trans hdf, hP, σ, s, RtOk.write hrt hs1 hk1 fun a ha => ?_, hperm,
     fun x hx => (hnb x hx).kept hk1, hat.move (fun p hp => hs1 p fun h => hmiss h (by
-      obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)) fun q hq => ?_⟩
+      obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)) fun q hq => ?_⟩, hpad⟩
   · rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
     · exact ⟨hm'.not_own hrt, hg⟩
     · exact safe_live hrt (hperm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx))) hxa
@@ -358,7 +358,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
       (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 n r' []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩ := hF
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hF
   simp only [List.nil_append] at hperm hnb
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hbase : (A.envAt k g st.data).base 0 = fr0 m0 := Env.base_eq hb0
@@ -412,8 +412,8 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     exact List.perm_middle
   obtain ⟨hce, hfr, hal, hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr hBr hAl hBal hBb hbn hA hk1 hrsp1 hrt hpost
     hL hnb (hbl s hat) hcl hcv (hg st2.data 17 (by omega)) (hg st2.data 46 (by omega))
-  refine ⟨hce, (fun c hc => by cases hc), hfr, hal, hbd, hcov, hdf2,
-    hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩
+  refine ⟨hce, (fun c hc => by cases hc), hfr, hal, hbd, hcov, ⟨hdf2,
+    hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, fun x hx => nomatch hx⟩
   · simp only [List.nil_append, hg22]
     exact hperm2
   · simp only [List.nil_append, hg22] at hx
@@ -445,12 +445,13 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46 ∨ (31 ≤ j' ∧ j' < 31 + n)) →
       gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j' = g j')
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
-    (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g) :
+    (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
+    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', AtT k S σ0 m0 B (GMal rt σ0 m0 n r (padF g') j sz) g' st2) st1 := by
+      (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g' d => GMal rt σ0 m0 n r (padF g') j sz g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩ := hF
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpk⟩ := hF
   beta_reduce at hperm hnb
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -469,8 +470,8 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := A.rs.length) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    (H' := Hp σ0 m0) (P' := fun g' => GMal rt σ0 m0 n r (padF g') j sz g') hok ?_)
-    fun st2 h => ⟨_, h.reP h.p⟩
+    (H' := Hp σ0 m0) (P' := fun g' d => GMal rt σ0 m0 n r (padF g') j sz g' d ∧ Q g') hok ?_)
+    fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   rw [hrdi1] at hal
   have hpost := hal.1
@@ -482,13 +483,13 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   obtain ⟨hce, hfr, hal', hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr hBr hAl hBal hBb hbn hA hk1 hrsp1 hrt hpost
     hL hnb (hbl s hat) (clim := []) (fun a h => h.elim) hcv (hg st2.data 17 (by omega)) (hg st2.data 46 (by omega))
   have hg22 : gC σs [(.rax, j)] [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
-  refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd, hcov, ?_⟩
+  refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd, hcov, ?_, hQ st2.data⟩
   have hP' := hP.keep fun j' hj' => hg st2.data j' (by omega)
   unfold GMal GFacts Stage
   simp only [hg22, hj st2.data, hpad st2.data]
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · refine .inl ⟨h0, hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
-  · refine .inr ⟨h0, hal8 3 (by decide) h8, hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
+  · refine .inl ⟨h0, ⟨hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hpk⟩
+  · refine .inr ⟨h0, hal8 3 (by decide) h8, ⟨hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩, fun x hx => ?_⟩
     · rw [hl2]
       simp only [List.append_assoc, List.singleton_append] at hperm ⊢
       exact (hperm.cons _).trans List.perm_middle.symm
@@ -497,6 +498,11 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
       · exact hnb2 x (List.mem_append_left _ hx)
       · exact newBlk_of_handed hk0 hrt.2 hH
       · exact hnb2 x (List.mem_append_right _ (List.mem_cons.mpr hx))
+    · rcases List.mem_append.mp hx with hx | hx
+      · exact hpk x hx
+      · rw [List.mem_singleton] at hx
+        subst hx
+        exact ⟨h0, hal8 3 (by decide) h8⟩
 
 
 /-! ## A block `malloc` handed out, as a region -/
@@ -505,9 +511,9 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
 theorem GFacts.same {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d d' : MachineData} (h : GFacts rt σ0 m0 n r pad g d) (hs : SameOutside d.dmem d'.dmem fun _ => False)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) : GFacts rt σ0 m0 n r pad g d' := by
-  obtain ⟨hdf0, hP, σ, s, hrt, hperm, hnb, hat⟩ := h
-  exact ⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
-    hat.move (fun p _ => hs p id) fun q _ i _ => hs _ id⟩
+  obtain ⟨⟨hdf0, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
+  exact ⟨⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
+    hat.move (fun p _ => hs p id) fun q _ i _ => hs _ id⟩, hpad⟩
 
 /-- **The block `malloc` handed out, region `p` of `B`**: from a cut `A` of G whose `malloc` result (ghost `j`) is
 nonzero, a step that writes nothing to `B`, `A`'s regions and the block: `GFacts` with the block among the blocks
@@ -518,19 +524,21 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
     (hBr : B.rs = A.rs ++ [(j, sz)]) (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hpos : ∀ q ∈ A.rs, 0 < q.2) (hsz : 0 < sz)
     (hBd : ∀ q ∈ A.dirty, q ∈ B.dirty) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtT k S σ0 m0 A (GMal rt σ0 m0 n r pad j sz) g st) (hnz : g j ≠ 0)
+    {Q : (Nat → BitVec 64) → Prop}
+    (hA : AtT k S σ0 m0 A (fun g d => GMal rt σ0 m0 n r pad j sz g d ∧ Q g) g st) (hnz : g j ≠ 0)
     (hbl : ∀ s, GAt r st.data.dmem (fr0 m0) s → ∀ j' ∈ A.born, ∀ b sz', (A.regions g)[j']? = some (b, sz') →
       ∀ i < sz', InRegions (pad ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 [] A B A.rs.length Sy [] = true)
     (hw : writesWithin Sy [] = true) :
-    AtT k S σ0 m0 B (GFacts rt σ0 m0 n r (pad ++ [(g j, sz)])) (gOf [] (A.envAt k g st.data)) st' := by
-  have hF := (hA.p.resolve_left fun h => hnz h.1).2.2
+    AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r (pad ++ [(g j, sz)]) g' d ∧ Q g')
+      (gOf [] (A.envAt k g st.data)) st' := by
+  have hF := (hA.p.1.resolve_left fun h => hnz h.1).2.2
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hw
   have hs' : SameOutside st.data.dmem st'.data.dmem fun _ => False := fun a _ => hs a fun ⟨q, hq, _⟩ => by cases hq
   have hF' := hF.same hs' hk hm.df
-  obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩ := hF
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hF
   beta_reduce at hperm hnb
   have hpw := live_pairwise hrt hperm
   have hnew := hnb (g j, sz) (by simp)
@@ -573,7 +581,7 @@ theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0
     (by rw [hBr, List.take_append_of_le_length hlen10]; exact hAr) (base0 hA hA0).1 (g46_label hA hAl hAr)
   refine hA.next hm hpc hok (fresh2_new (by rw [hBr]; simp) hBborn hbp (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1
       (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_) (by rw [hBal]; exact fun q hq => by cases hq)
-    (by rw [hBb]; exact hbd) (fun a h => ?_) hF'
+    (by rw [hBb]; exact hbd) (fun a h => ?_) ⟨hF', hA.p.2⟩
   · rw [show gOf [] (A.envAt k g st.data) = g from funext fun _ => rfl] at hb2
     have hr2 : r2 < A.rs.length := by
       have := regions_lt (B := B.toCut) hb2

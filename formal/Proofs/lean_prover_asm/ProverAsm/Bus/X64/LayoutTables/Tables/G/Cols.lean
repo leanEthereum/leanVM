@@ -123,7 +123,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       (fun st2 => ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 (n0 + n) r []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨hdf, ⟨hrb, hcol⟩, σ, s, hrt, hperm, hnb, hat⟩ := hA.p
+  obtain ⟨⟨hdf, ⟨hrb, hcol⟩, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hA.p
   set E0 := A.envAt k g st.data with hE0
   have hb0 : E0.regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hbase : E0.base 0 = fr0 m0 := Env.base_eq hb0
@@ -272,7 +272,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hB46 : g' 46 = (Kraken.label! constLabel).toBitVec := (hg st2.data 46 (by omega)).trans h46
   -- the facts at `B`
   have hP : GFacts rt σ0 m0 (n0 + n) r [] g' st2.data := by
-    unfold GFacts Stage
+    refine ⟨?_, fun x hx => nomatch hx⟩
+    unfold Stage
     refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 fun a h => hW h,
       ?_, fun x hx => ?_, ?_⟩
     · unfold ResultBuf

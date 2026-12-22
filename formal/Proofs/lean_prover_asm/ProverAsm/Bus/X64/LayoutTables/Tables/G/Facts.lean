@@ -88,11 +88,14 @@ theorem colsG_eq : colsG = [0, 1, 2, 3, 4, 5, 6, 7, 13, 8, 9, 10, 11, 12] := by 
 def GP (n : Nat) (g : Nat → BitVec 64) : Prop :=
   ResultBuf g ∧ ∀ i < n, g (31 + i) = BitVec.ofNat 64 (colsG.getD i 0)
 
+/-- The blocks the code is filling: `malloc`'s, nonzero and 8-aligned. -/
+def PadOk (pad : List (BitVec 64 × Nat)) : Prop := ∀ x ∈ pad, x.1 ≠ 0 ∧ x.1.toNat % 8 = 0
+
 /-- **G's facts** in `d`: `Stage` at the records `r`, with the first `n` columns in their ghosts, the blocks `pad`
-new besides. -/
+new besides (`PadOk`). -/
 def GFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (r : GRecs)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Stage rt σ0 m0 (GP n) (fun g s => (g 22, 624) :: s.blocks r) (GAt r) pad g d
+  Stage rt σ0 m0 (GP n) (fun g s => (g 22, 624) :: s.blocks r) (GAt r) pad g d ∧ PadOk pad
 
 /-- After a `malloc` of `n` bytes, its result the ghost `j`: null, or a new block of `n` bytes, 8-aligned, besides
 `pad`. -/

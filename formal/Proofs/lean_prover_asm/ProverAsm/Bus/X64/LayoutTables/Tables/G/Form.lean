@@ -149,7 +149,7 @@ theorem GFacts.addForm {n : Nat} {r : GRecs} {pad pad' : List (BitVec 64 × Nat)
     {d : MachineData} (h : GFacts rt σ0 m0 n r pad g d) {o : Nat} {f : FormRs} {t : Option Node}
     (hp : pad.Perm (formBlocks t ++ pad')) (hf : FormAt d.dmem (off (fr0 m0) o) f t) :
     GFacts rt σ0 m0 n { r with fs := r.fs ++ [(o, f)] } pad' g d := by
-  obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, ⟨ht, hc, hfl, hl, hfs⟩⟩ := h
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, ⟨ht, hc, hfl, hl, hfs⟩⟩, hpad⟩ := h
   beta_reduce at hperm hnb
   have hb : ((g 22, 624) :: GShape.blocks { r with fs := r.fs ++ [(o, f)] } { s with forms := s.forms ++ [t] }).Perm
       (formBlocks t ++ ((g 22, 624) :: s.blocks r)) := by
@@ -163,8 +163,8 @@ theorem GFacts.addForm {n : Nat} {r : GRecs} {pad pad' : List (BitVec 64 × Nat)
     ((List.Perm.refl pad').append hb).trans (by
       rw [← List.append_assoc]
       exact (List.perm_append_comm.append_right _).trans ((hp.symm).append_right _))
-  refine ⟨hdf, hP, σ, { s with forms := s.forms ++ [t] }, hrt, ?_, fun x hx => hnb x (hall.mem_iff.mp hx),
-    ht, hc, hfl, by simp [hl], fun i hi hi' => ?_⟩
+  refine ⟨⟨hdf, hP, σ, { s with forms := s.forms ++ [t] }, hrt, ?_, fun x hx => hnb x (hall.mem_iff.mp hx),
+    ht, hc, hfl, by simp [hl], fun i hi hi' => ?_⟩, fun x hx => hpad x (hp.mem_iff.mpr (List.mem_append_right _ hx))⟩
   · exact hperm.trans (hall.append_right σ0.live).symm
   · simp only [List.length_append, List.length_singleton] at hi hi'
     rcases Nat.lt_or_ge i r.fs.length with h1 | h1
