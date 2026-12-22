@@ -25,7 +25,9 @@ builder in memory in the state the model's step gives, over Keccak-f[1600]. They
 | `288..312` | `progress.blocks` | a `OnceLock<Box<[AtomicBool]>>`: the flags' buffer and length, its `Once` word at `304` |
 | `312`, `320` | `progress.num_leaves`, `cut` | |
 
-A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes.
+A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes,
+which `absorb` and `complete` leave as they were (`BuilderWrites`: they write only the written nodes' slots,
+the counters and, `absorb`, the `OnceLock` and the block's flag).
 The block flags, which the model does not hold, are stated apart from `BuilderAt` (`FlagsAt`): a flag is set
 for exactly the blocks absorbed, and the model's store is the `Stage` of those blocks, so `finish`'s check that
 every flag is set gives the model's `finish` a tree. `absorb` and `finish` panic (a stop entry) on the runs
@@ -101,6 +103,17 @@ def BuilderAt (d : DataMem) (p : BitVec 64) (lanes : Nat) (st : Builder) (np up 
     | none => ProverAsm.Runtime.WordAt d (off p 304) 4 3
     | some (fp, n) => ProverAsm.Runtime.WordAt d (off p 304) 4 0 ∧ UsizeAt d (off p 288) fp.toNat ∧
         UsizeAt d (off p 296) n ∧ Mapped d fp n
+
+/-- The bytes of the slots of the nodes the model's `st` holds, from the cut up, in the nodes' buffer at `np`. -/
+def NodeSlots (np : BitVec 64) (st : Builder) (q : BitVec 64) : Prop :=
+  ∃ j i, st.cut ≤ j ∧ j ≤ Nat.log2 st.numLeaves ∧ i < st.width j ∧ (st.nodes j i).isSome ∧
+    InRange (off np (32 * (flatStart st.numLeaves j - flatStart st.numLeaves st.cut + i))) 32 q
+
+/-- The bytes of the builder's buffers that `absorb` and `complete` may write when they leave the builder in
+state `st`: the slots of its written nodes and the counters (the outer box and each level's). An unwritten
+node's slot keeps its bytes. -/
+def BuilderWrites (p np up : BitVec 64) (ups : List (BitVec 64)) (st : Builder) (q : BitVec 64) : Prop :=
+  NodeSlots np st q ∨ InRegions (builderRegions p np up ups none st).tail.tail q
 
 /-- **The block flags `fp` are the blocks `done`** (`Progress::blocks`, set by `Progress::claim`). Before the
 first absorb the flags are not initialized, no block is done and every unit's count is `0`. After it, `fp` is
@@ -201,7 +214,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
 `first / n`); memory changed only in the builder's regions, the new flags, the runtime's memory and the
-stack. -/
+stack, and in the builder only in the slots of the nodes the model holds, the counters, the `OnceLock` and
+the block's flag (`BuilderWrites`). -/
 def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
@@ -211,6 +225,9 @@ def AbsorbPost (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np 
     KeepsLive σ σ' ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st' np up ups (some fp') ∧
     FlagsAt m'.dmem st' (some fp') (fun g ↦ done g || g == first / rows.length) ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ σ.own q ∨ scratch m S q ∨ (m.dmem.get? q).isNone ∨
+      BuilderWrites (reg m .rdi) np up ups st' q ∨ InRange (off (reg m .rdi) 288) 24 q ∨
+      ∃ f n, fp = some (f, n) ∧ q = off f (first / rows.length)) ∧
     (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f)
 
 /-- **`absorb`'s contract.** -/
@@ -281,13 +298,14 @@ def CompletePre [Kraken.Labels] (S lanes : Nat) (st : Builder) (np up : BitVec 6
     GotAt m S rs ["memcpy"]
 
 /-- `complete`'s return: the builder in the state of the model's `complete`, the direction flag clear; memory
-changed only in the builder's nodes and counters (not its flags) and the stack. -/
+changed only in the stack and, in the builder's buffers, the slots of the nodes the model's result holds and
+the counters (`BuilderWrites`: not the flags, not an unwritten node). -/
 def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m m' : MachineData) : Prop :=
   BuilderAt m'.dmem (reg m .rdi) lanes (Builder.complete keccakF1600 64 st level first n) np up ups fp ∧
     m'.df = false ∧
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
-      InRegions (builderRegions (reg m .rdi) np up ups none st).tail p) ∧ Saved m m'
+      BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
 /-- **`complete`'s contract.** -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
