@@ -142,10 +142,11 @@ theorem freshK_of_handed {σ σ' : RtState} {d1 d2 : MachineData} {Sr : Nat} {p 
 /-- A region of `labR` at its label is one of the start's. -/
 theorem lab_mem {it : BitVec 64} {m : MachineData} {q : Label × Nat × Nat} (hq : q ∈ labR) :
     ((Kraken.Labels.label! q.1).toBitVec, q.2.2) ∈ buildRegions it m :=
-  List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq)
+  List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq))
 
 /-- **A byte of S1's cuts' regions** (the frame, `buildReads`, the GOT slots, `IN_TASK`'s byte, over the start's
-ghosts 17 to 20 and 56, `labR`'s at their labels) is one of the start's. -/
+ghosts 17 to 20 and 56 and R12's, `labR`'s at their labels) is one of the start's. -/
 theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.labels = labs1)
     (hg : g 18 = startG (tb + dtpoff) m0 18 ∧ g 19 = startG (tb + dtpoff) m0 19 ∧ g 56 = tb + dtpoff) {r : Nat}
     {b : BitVec 64} {n : Nat}
@@ -232,7 +233,11 @@ theorem s1_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rs1) (hl : A.la
       cases hr'
       rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
       exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
-    | _ + 18, hr' => cases hr'
+    | 18, hr' =>
+      cases hr'
+      rw [hA.fixed.regs .r12]
+      exact List.mem_append_right _ List.mem_cons_self
+    | _ + 19, hr' => cases hr'
   exact ⟨(b, n), key, ProverAsm.Commit.X64.Keep.inRange_add b hi (by omega)⟩
 
 end

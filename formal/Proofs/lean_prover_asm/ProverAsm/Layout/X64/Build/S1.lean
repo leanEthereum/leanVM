@@ -200,7 +200,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2
     have hrt := RunB.walk h hS8 hx hA hrs (runB_start h) hm (by decide) hw
-    refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 18) (lim := dirtyB)
+    refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyB)
       (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok (fresh2_none (by decide))
       (fun q hq => by simp [cZ] at hq) (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
     · rcases ha with ha | ha
@@ -228,7 +228,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       exact size_eq hb
     have hpre : RtPre rt Sr σs st1.data :=
       Fragment.callee_rtPre hRt hSr hrsp hk1 hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h
-    refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 18) (lim := dirtyB) (clim := [])
+    refine (At2.call (B := cM) (σ := σ0) (res := [(.rax, 22)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
       (cp := []) (Rc := fun q => σs.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ _ => False) (P' := PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0)
       hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
@@ -280,7 +280,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     exact hok.1.1.2
   have hrb1 := RunB.walk h hS8 hx hA hrs hrb hm (by decide) hw
   have hg : gOf [] (cM.envAt k g st.data) = g := rfl
-  refine .done _ (.inl ⟨_, At2.next (B := cZ) (σ := []) (p := 18) (lim := [])
+  refine .done _ (.inl ⟨_, At2.next (B := cZ) (σ := []) (p := 19) (lim := [])
     (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok
     (fresh2_none (by decide)) (fun q hq => by simp [cZ] at hq)
     (aligned_at (B := cZ) (g' := gOf [] _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩)
@@ -339,7 +339,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     exact (hw0.of_agree fun i hi => hrb1.2.2 _ (.inr (inR2 _ (by omega))) (hw0.1 i hi)).2
   have hpre : RtPre rt Sr σ st1.data :=
     Fragment.callee_rtPre h.rtPre hSr hrsp hk1 hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1
-  refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 18) (lim := dirtyB) (clim := [])
+  refine (At2.call (B := cT) (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 19) (lim := dirtyB) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone)
     (H' := fun _ _ => False) (P' := PT rt σs T pool wp cell sc tlsIndex k tb (tb + dtpoff) m0)
     hA hm ⟨hpc, hret⟩ (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ) ⟨hpre, by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,

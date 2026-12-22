@@ -155,15 +155,16 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.read
     obtain ⟨q, hq, hin⟩ := hq
     exact ⟨q, by rw [List.mem_singleton.mp hq]; exact hr', hin⟩)⟩
 
-/-- The execution's, the `Blocks`' and `IN_TASK`'s bytes are data memory. -/
+/-- The execution's, the `Blocks`', the program's header's and `IN_TASK`'s bytes are data memory. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.read_mapped
     (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + dtpoff, 1)]) : Mapped m.dmem r.1 r.2 := by
-  obtain ⟨hex, -, hbl, -⟩ := h.args
+  obtain ⟨hex, ⟨_, hpv, -⟩, hbl, -⟩ := h.args
   simp only [buildReads, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl
   · exact execAt_mapped hex
   · exact blocksAt_mapped hbl
+  · exact vecAt_mapped hpv
   · exact h.2.2.2.2.2.2.2.2.1.1
 
 /-! ## The read-only data at their labels (`labR`) -/
@@ -281,7 +282,7 @@ theorem lab_ok (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveB
   · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word off the stack, `RodataSafe`'s, `LabHyp`'s apartness
     obtain ⟨⟨hnw, hap⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     have hmap : Mapped m.dmem (addrOf globalPanicCountLabel) 8 := hpool.2.2.2.2.2.2.2.2.2.2.2.2.1
-    refine ⟨hnw, hmap, fun p h1 h2 => hx.2.2 p h2 h1, fun i hi => ⟨(h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    refine ⟨hnw, hmap, fun p h1 h2 => hx.2.2 p h2 h1, fun i hi => ⟨(h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
       (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) (by simp) i hi).1,
       fun hs => Fragment.not_apart hnw hnwS (inR _ hi) hs hap⟩⟩
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
@@ -336,10 +337,11 @@ def startG (it : BitVec 64) (m : MachineData) (j : Nat) : BitVec 64 :=
   | _ => 0
 
 /-- S1's regions at the start `m`, `IN_TASK` at `it`: the frame from RSP − 8, the execution, the `Blocks`,
-`malloc`'s GOT slot, `IN_TASK`'s byte, the GOT slots of `gotS1`, `labR`'s regions. -/
+`malloc`'s GOT slot, `IN_TASK`'s byte, the GOT slots of `gotS1`, `labR`'s regions, the program's header. -/
 def buildRegions (it : BitVec 64) (m : MachineData) : List (BitVec 64 × Nat) :=
-  [(rspOf m - BitVec.ofNat 64 8, 2896)] ++ buildReads proveBuildLoc m ++ [(gotAddr "malloc", 8), (it, 1)] ++
-    gotS1.map (fun l => (gotAddr l, 8)) ++ labR.map fun q => (addrOf q.1, q.2.2)
+  [(rspOf m - BitVec.ofNat 64 8, 2896), (proveBuildLoc.exec m, 296), (proveBuildLoc.blocks m, 24)] ++
+    [(gotAddr "malloc", 8), (it, 1)] ++ gotS1.map (fun l => (gotAddr l, 8)) ++
+    labR.map (fun q => (addrOf q.1, q.2.2)) ++ [(proveBuildLoc.program m, 24)]
 
 theorem c0_regions (it : BitVec 64) (m : MachineData) : c0.regions (startG it m) = buildRegions it m := rfl
 
@@ -385,16 +387,18 @@ theorem b_off (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveB
     refine ⟨hno i hi, hw.1 i hi, fun hb => hRt.2.2.2.2.2 _ hl i hi ?_⟩
     unfold scratchRet InRange at *
     omega
-  rcases hr with (((rfl | hr) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨q, hq, rfl⟩
+  rcases hr with (((((rfl | rfl | rfl) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨q, hq, rfl⟩) | rfl)
   · have hfr : Fragment.InFrag m0 2888 p := hin
     exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
-  · exact rd (List.mem_append_left _ hr) hin
+  · exact rd (by simp [buildReads]) hin
+  · exact rd (by simp [buildReads]) hin
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact rd (List.mem_append_right _ List.mem_cons_self) hin
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
   · obtain ⟨-, hmap, -, hby⟩ := lab_ok h hS hx hq
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     refine ⟨(hby i hi).1, hmap i hi, fun hb => (hby i hi).2 (inRange_mono hb (by omega))⟩
+  · exact rd (by simp [buildReads]) hin
 
 /-- The runtime's memory at the start is outer memory. -/
 theorem outB_own (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hS : 8 ≤ S)
