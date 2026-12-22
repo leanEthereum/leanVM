@@ -655,22 +655,23 @@ theorem ld_src (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) {i c : Nat}
     (hreg : ∀ s < 4, (A.regions g)[17 + s]? = some (srow a p s i + BitVec.ofNat 64 (8 * c), 64))
-    (hi : i < a.q) (hc : c + 8 ≤ a.n) {s h t : Nat} (hs4 : s < 4) (hh : h < 2) (ht : t < 4) :
-    K.ofLane (UInt64.ofBitVec ((A.envAt k g st.data).load (17 + s) (32 * h + 8 * t) 8)) =
-      xin a m0.dmem i (c + 4 * h + t) s := by
+    (hi : i < a.q) (hc : c + 8 ≤ a.n) {s w t : Nat} (hs4 : s < 4) (hw4 : w < 2) (ht : t < 4) :
+    K.ofLane (UInt64.ofBitVec ((A.envAt k g st.data).load (17 + s) (32 * w + 8 * t) 8)) =
+      xin a m0.dmem i (c + 4 * w + t) s := by
   rw [kAt_load (env := A.envAt k g st.data) (hreg s hs4), srow_chunk, addr_add,
-    show 8 * ((s * a.q + i) * a.n + c) + (32 * h + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * h + t))
+    show 8 * ((s * a.q + i) * a.n + c) + (32 * w + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * w + t))
       by ring]
-  have hw := qword_in a (r := s * a.q + i) (l := c + 4 * h + t) (slab_row_lt hs4 hi) (by omega)
-  have he : kAt st.data.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)))) =
-      kAt m0.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)))) := by
+  have hw := qword_in a (r := s * a.q + i) (l := c + 4 * w + t) (slab_row_lt hs4 hi) (by omega)
+  have he : kAt st.data.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) =
+      kAt m0.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) := by
     unfold kAt
-    rw [wordOf_congr fun j hj => by
-      have := src_same h hS hA hd hs (8 * ((s * a.q + i) * a.n + (c + 4 * h + t)) + j) (by omega)
-      rwa [← addr_add] at this]
+    rw [wordOf_congr (d := m0.dmem) fun j hj => by
+      have := src_same h hS hA hd hs (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)) + j) (by omega)
+      rw [← addr_add] at this
+      exact this]
   show kAt st.data.dmem _ = _
   rw [he, xin, qinAt, QuadArgs.inPtr, hs, Option.map_some, Option.getD_some, srcBlk, addr_add]
-  congr 2
+  congr 3
   ring
 
 /-- **A leaf into a cut of the block's chunks at lane `c`** (`rsD`, `alD`: `c330`, `c405`, `c432`),
