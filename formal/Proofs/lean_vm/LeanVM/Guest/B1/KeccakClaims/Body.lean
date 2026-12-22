@@ -73,7 +73,7 @@ def KcCond (rd : Reader) (fs0 words weights : E) (rets : List E) : Prop :=
 theorem keccak_claims_cond (rd : Reader) (fs0 words weights : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «keccak_claims» [fs0, words, weights] rets ↔
       KcCond rd fs0 words weights rets := by
-  rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «keccak_claims») rfl)]
+  rw [rel_iff_fnSem find% «keccak_claims»]
   vc [word_zero, word_one, word_y_sq]
   kernel_rfl
 

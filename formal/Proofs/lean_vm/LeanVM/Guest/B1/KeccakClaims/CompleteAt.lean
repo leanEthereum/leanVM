@@ -215,7 +215,7 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     simp only [kcEs, kcRs, List.length_take, List.length_drop, eqKernel_length, squeezeN_length]; rfl
   have hol : outs.length = 36 := ho
   have hil : ins.length = 27 := hi
-  refine completeAtDTB_of_bufLeaf (coreProgram_find?_at (j := idx% «keccak_claims») rfl) kc_straight kc_ok κ
+  refine completeAtDTB_of_bufLeaf find% «keccak_claims» kc_straight kc_ok κ
     le_rfl (fun q hq t ht => ?_) hfit fun fp =>
     ⟨[ofK (addressOfIndex (fp + cert fn_idx% «keccak_claims» (.n 110))), dot (kcEs S) ins, dot (kcCs S) outs],
       cellsList (kcRs S).2.state, (kcRs S).1, ⟨_, rfl, rfl⟩, by simp [cellsList],

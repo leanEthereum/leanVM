@@ -102,7 +102,7 @@ theorem runsTo_keccakClaims (S : KeccakState) (out input : List E) :
 theorem keccak_claims_holds (rd : Reader) : keccak_claims_SpecP coreProgram rd := by
   intro args rets h
   obtain ⟨fs0, words, weights, rfl⟩ : ∃ a b c, args = [a, b, c] := by
-    rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «keccak_claims») rfl)] at h
+    rw [rel_iff_fnSem find% «keccak_claims»] at h
     obtain ⟨σ, hp, -⟩ := h
     exact ⟨_, _, _, hp.symm⟩
   rw [keccak_claims_cond, KcCond, permFrom_iff (pend := []) (by simp)] at h
