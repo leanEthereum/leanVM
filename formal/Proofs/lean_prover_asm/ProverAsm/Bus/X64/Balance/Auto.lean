@@ -9,7 +9,8 @@ A cut's ghosts from 18 on are free: an edge from `A` to `B` gives each of `B`'s 
 `A`'s terms (`sigmaOf`): a register `(r, .var j)` of `B` the leaf's `r`; the base ghost of a region a register of
 `B` points to (`(r, .ptr k 0)`) the leaf's `r`, or `A`'s base ghost when the leaf's `r` points to the same offset of a region of `A` (else
 that pointer less the offset: the region is new); a vector register's lane `.var j` the leaf's lane; a word `⟨r, o, n, .var j⟩` of `B` the leaf's write there; the base
-ghost of a region only an alias `(x, r, o)` of `B` places, `x` rewritten less `o`. A ghost whose value is itself is left out. The
+ghost of a region only an alias `(x, r, o)` of `B` places, `x` rewritten less `o` (`A`'s base ghost plus the offsets'
+difference when `A` has an alias of `x`). A ghost whose value is itself is left out. The
 writes' ranges `limOf` are the leaf's writes. These only choose `σ` and `lim`; the checks (`edgeOk2`, `callOk2`)
 decide them.
 -/
@@ -66,19 +67,22 @@ def sigmaVregs (B : Cut) (S : SState) (skip : List Nat) : List (Nat × Sym) :=
       | _ => []
     | none => []
 
+/-- `v` plus `d`. -/
+def offS (v : Sym) (d : Int) : Sym :=
+  if d = 0 then v else if 0 < d then .bin .add .W64 v (.lit d.toNat) else .bin .sub .W64 v (.lit (-d).toNat)
+
 /-- The base ghosts of `B`'s regions that only an alias `(x, r, o)` of `B` places, unbound by `σ`: `x` rewritten by
-`σ` into `A`'s terms, less `o`; `A`'s region's base ghost when `A` has the same alias. -/
+`σ` into `A`'s terms, less `o`; when `A` has an alias `(x, r', o')`, `A`'s region's base ghost plus `o' - o`. -/
 def sigmaAliases (σ : List (Nat × Sym)) (A B : Cut) (skip : List Nat) : List (Nat × Sym) :=
   B.aliases.flatMap fun a => match B.rs[a.2.1]? with
     | some (j, _) =>
-      if 18 ≤ j ∧ !skip.contains j ∧ (σ.lookup j).isNone ∧ 0 ≤ a.2.2 then
+      if 18 ≤ j ∧ !skip.contains j ∧ (σ.lookup j).isNone then
         match tsub σ [] A B a.1 with
         | some v => match A.aliases.lookup v with
-          | some (r', o') => if o' = a.2.2 then match A.rs[r']? with
-              | some (u, _) => bindG j (.var u)
+          | some (r', o') => match A.rs[r']? with
+              | some (u, _) => bindG j (offS (.var u) (o' - a.2.2))
               | none => []
-            else []
-          | none => bindG j (if a.2.2 = 0 then v else .bin .sub .W64 v (.lit a.2.2.toNat))
+          | none => bindG j (offS v (-a.2.2))
         | none => []
       else []
     | none => []
