@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Pcs.Leaf
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
+import LeanVM.Guest.B1.Pcs.PathWitness
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.WalkTie
@@ -46,7 +47,8 @@ by induction on `j` the records of the paths before lie in `links`, and
 
 `pcs_queries_soundW` is the function at a level of a size of leanPCS, as `pcs_tree` calls it: its
 meaning at the walk the witness reads off the frames (`pcsWalkOf`, which is `pcsWalkWith
-pathWitness …`).
+pathWitness …`), from `pcs_path`'s soundness at the witness's paths (`pathBodySound`) and the
+leaves' (`leafSound`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -494,8 +496,7 @@ cap's leaves, their flags and the eq table has `pcs_queries`' meaning at the wal
 witness reads off the frames (`pcsWalkOf`). -/
 theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V)
-    (hC : CallRel.Le C (coreProgram.Rel rd)) (hpw : PathBodySound pathWitness)
-    (hleaf : LeafSound) :
+    (hC : CallRel.Le C (coreProgram.Rel rd)) :
     ∀ (σt : Val) (queries tabs r : E), GrindImage rd →
       QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
       SplitTabs rd tabs →
@@ -519,8 +520,8 @@ theorem pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i
     omega
   rw [← hdep, Nat.add_comm (levelCapDepth n i)] at hrecs
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
-  have h := pcs_queries_sound hpw hleaf i hw1 (le_trans hw2 (by decide)) (levelCapDepth n i)
-    (levelQueries n i) hcd2' hcd8
+  have h := pcs_queries_sound pathBodySound leafSound i hw1 (le_trans hw2 (by decide))
+    (levelCapDepth n i) (levelQueries n i) hcd2' hcd8
     (lt_of_lt_of_le hQ (Nat.pow_le_pow_right (by decide) (by decide))) hκ L rd hrd C V hU hC fn _
     _ _ _ _ _ _ hfind hpar hbody hrecs hT
   obtain rfl : r = 0 := by simpa using h.1

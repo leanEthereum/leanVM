@@ -12,9 +12,7 @@ public import LeanVM.Guest.B1.Pcs.QueriesSound
 /-!
 # `pcs_queries`, as `treeSoundW` takes it
 
-`queriesSoundW`: `QueriesSoundW` at a level of a size of leanPCS, which is `pcs_queries_soundW`,
-from `pcs_path`'s soundness at a frame with the witness' paths (`PathBodySound pathWitness`) and
-the leaves' (`LeafSound`).
+`queriesSoundW`: `QueriesSoundW` at a level of a size of leanPCS, which is `pcs_queries_soundW`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -29,9 +27,8 @@ public section
 a level of a size of leanPCS. -/
 theorem queriesSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd C V)
-    (hle : CallRel.Le C (coreProgram.Rel rd)) (hpw : PathBodySound pathWitness)
-    (hleaf : LeafSound) : QueriesSoundW rd C V n i :=
-  pcs_queries_soundW h16 h32 hi hU hle hpw hleaf
+    (hle : CallRel.Le C (coreProgram.Rel rd)) : QueriesSoundW rd C V n i :=
+  pcs_queries_soundW h16 h32 hi hU hle
 
 end
 
