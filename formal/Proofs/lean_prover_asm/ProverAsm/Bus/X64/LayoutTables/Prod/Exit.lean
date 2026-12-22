@@ -42,12 +42,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hA : At2 k m0 144 (Out 144 σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 144 (Out 144 σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st') st := by
-  have hpre := hpre0.term
+      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g' st') st := by
+  have hT := hpre0.term
+  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h8, hkey, hval, σ2, hrt, hnb1, hcase⟩ := hA.p
-  have hstd : Std0 144 post2 = true := by decide +kernel
+  have hstd0 : Std0 144 post2 = true := by decide +kernel
+  have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
@@ -62,7 +64,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
     have hb5 : (blk2.regions (gOf [] (post2.envAt k g st.data)))[5]? = some (g 21, 16) := rfl
     refine .done _ (.inr ⟨_, hA.next (B := blk2) hm hpc (σ := []) (p := 6) (lim := [])
       (by decide +kernel) ?_ (fun q hq => by cases hq)
-      (align_ok hpre hS (by decide) (os := [8]) (by decide) (by decide +kernel) (base17 hA))
+      (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8]) (by decide) (frame0 (by decide +kernel) (base17 hA)))
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, hn0, h8, h8', hkey, hval, σ2, hrt.frame (R := fun _ => False)
         (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hnb1.kept hk, hnb', hl⟩⟩)
@@ -74,9 +76,9 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
         omega
       rcases Nat.lt_or_ge r2 5 with h5 | h5
       · have hb2' : (post2.envAt k g st.data).regions[r2]? = some (b2, n2) := by
-          rw [← region_same (c := post2) (c' := blk2) (d' := st'.data) hstd (by decide +kernel) h5]
+          rw [← region_same (c := post2) (c' := blk2) (d' := st'.data) hstd0 (by decide +kernel) h5]
           exact hb2
-        obtain ⟨hn2, he2⟩ := reg0_ok hpre hS hA hstd h5 hb2'
+        obtain ⟨hn2, he2⟩ := reg0_ok hC hstd h5 hb2'
         exact apart_of_new (by decide) (fun i hi => (hnb'.2.2 i hi).1) hn2 he2
       · obtain rfl : r2 = 5 := by omega
         rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb2
@@ -99,14 +101,16 @@ theorem leaf_word {d : DataMem} {a : BitVec 64} {o j v : Nat} (h : UsizeAt d (a 
 
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hA : At2 k m0 144 (Out 144 σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
-  have hpre := hpre0.term
+  have hT := hpre0.term
+  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hkey, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
-  have hstd : Std0 144 blk2 = true := by decide +kernel
-  obtain ⟨-, h5, -⟩ := base0 hA hstd
+  have hstd0 : Std0 144 blk2 = true := by decide +kernel
+  have hstd := std0_cut hT hC hA hstd0
+  obtain ⟨-, h5, -⟩ := base0 hA hstd0
   have hb1 : (blk2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
-    rw [region_get hstd (by decide), ← h5]; rfl
+    rw [region_get hstd0 (by decide), ← h5]; rfl
   have hb5 : (blk2.envAt k g st.data).regions[5]? = some (g 21, 16) := rfl
   have hb6 : (blk2.envAt k g st.data).regions[6]? = some (g 22, 544) := rfl
   have hblk : ∀ r, 5 ≤ r → ∀ b n, (blk2.envAt k g st.data).regions[r]? = some (b, n) →
@@ -127,7 +131,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ2 st'.data :=
-    rtOk_leaf hpre hS hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
+    rtOk_leaf hC hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
       hrt hblk
   -- the result's words
   have r0 := usize_leaf (off := 0) (v := .ptr 6 0) hm hb1 (by decide) (by decide +kernel)
@@ -206,7 +210,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
           | ⟨2, _⟩ => exact leaf_word (j := 16) l288
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
-    exit_frame hpre hS hA hstd (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
+    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩,
     (df_leaf hm).trans hdf⟩)
   · rcases hrt'.2 a h with h | h
@@ -215,7 +219,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
   · rw [leaf_entries]; rfl
   · rw [leaf_blocks _ _ (by decide)]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨handed_of hpre hnb2 hk, handed_of hpre hnb1 hk⟩
+    exact ⟨handed_of hC hnb2 hk, handed_of hC hnb1 hk⟩
   · rw [leaf_blocks _ _ (by decide)]
     have hd := hrt'.1.2.1.2.1
     unfold LiveDisjoint at hd
@@ -238,7 +242,7 @@ theorem prod_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpe
   refine Eventually.bind (post1_step hp hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
-  have post2_on : ∀ st, (∃ g, At2 k m0 144 (Out 144 σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st) →
+  have post2_on : ∀ st, (∃ g, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g st) →
       Eventually (step1 Host.exe) (Done rt S σ0 m0) st := fun st ⟨g, hA⟩ => by
     refine Eventually.bind (post2_step hp hpre hS hA) fun st h => ?_
     obtain h | ⟨g, hA⟩ := h

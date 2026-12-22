@@ -40,7 +40,8 @@ theorem gen_bytes : ∀ j < 3, ∀ i < 8,
   decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr F ret : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr F ret : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState}
+  {m0 : MachineData}
 
 /-- The entry's ghosts. -/
 abbrev g0 (F : Nat) (m0 : MachineData) : Nat → BitVec 64 := entryG m0 F labs
@@ -63,19 +64,21 @@ theorem entry_regions {d : MachineData} :
   rw [h17, h5, h18, h19, h20]
 
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) {b : BitVec 64}
+theorem apart_frame (hC : Ctx rt F S xs σ0 m0) {b : BitVec 64}
     {n : Nat} (h : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 F) (F + 8) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  have hS := hC.hS
   unfold Apart at h ⊢
   rw [rsp_sub hS0] at h
   rw [rsp_sub (by omega)]
   omega
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) :
+theorem entry_wf (hpre : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) :
     ((entryCut F ret).envAt k (g0 F m0) m0).WFRo := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  have hS := hC.hS
   obtain ⟨⟨⟨-, -, hmapS⟩, -, -, -, -, -⟩, -, -, hmapR, ⟨hall, -⟩, hgs, hgo, hone, hgen⟩ := pre_parts hpre
   obtain ⟨⟨hnwR, hapR⟩, -, hgaR⟩ := hall (reg m0 .rdi, 24) (by simp)
   have hmal : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -98,10 +101,10 @@ theorem entry_wf (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) :
         rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
           toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
         omega] at this
-  have hFR := apart_frame hpre hS hapR
-  have hFG := apart_frame hpre hS hapG
-  have hFO := apart_frame hpre hS hapO
-  have hFN := apart_frame hpre hS hapN
+  have hFR := apart_frame hC hapR
+  have hFG := apart_frame hC hapG
+  have hFO := apart_frame hC hapO
+  have hFN := apart_frame hC hapN
   refine ⟨fun r b n hb => ?_, fun r b n hb => ?_, fun r r' b b' n n' hro hne hb hb' => ?_⟩
   · rw [entry_regions] at hb
     match r, hb with
@@ -144,11 +147,11 @@ theorem const_word {a : BitVec 64} {x : E} (hx : EsAt m0.dmem a [x]) {j v : Nat}
   fun i hi => (esAt_byte hx (by omega)).trans (hv i hi)
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) :
-    At2 k m0 F (Out F σ0 S m0) (Hp σ0 m0) (entryCut F ret) (fun _ d => d.df = false) (g0 F m0)
+theorem entry_at (hpre : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0) :
+    At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) (entryCut F ret) (fun _ d => d.df = false) (g0 F m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨-, hdf, -, -, -, hgs, -, hone, hgen⟩ := pre_parts hpre
-  refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_) hdf
+  refine At2.entry2 (entry_wf hpre hC) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_) hdf
   · have hb2 : ((Cut2.entry F [(5, 24)] labs labW ret [2, 3, 4]).envAt k
         (entryG m0 F labs) m0).base 2 = gotAddr "malloc" := entry_label_base (j := 0) (by decide)
     have hb3 : ((Cut2.entry F [(5, 24)] labs labW ret [2, 3, 4]).envAt k
@@ -168,27 +171,21 @@ theorem entry_at (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) :
     · rw [hb4]; exact const_word hgen.1 (j := 2) (by decide) (fun i hi => gen_bytes 2 (by decide) i hi) i hi
   · have hr' : ((entryCut F ret).envAt k (g0 F m0) m0).regions[r]? = some (b, n) := hr
     rw [entry_regions] at hr'
-    obtain ⟨hS0, hS1⟩ := stack_facts hpre
-    have hlo := rsp_sub (x := rspOf m0) (n := F) (by omega)
     match r, hr' with
-    | 0, hr =>
-      cases hr
-      have hfr : (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - F + i := by
-        rw [toNat_add_ofNat _ _ (by omega), hlo]
-      exact (frame_ok hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)).2.2
-    | 1, hr => cases hr; exact (res_mine hpre hi).not_out hpre
-    | 2, hr => cases hr; exact (got_mine hpre hi).not_out hpre
-    | 3, hr => cases hr; exact (const_mine hpre hone hi).not_out hpre
-    | 4, hr => cases hr; exact (const_mine hpre hgen hi).not_out hpre
+    | 0, hr => cases hr; exact (frame_ok hC (frame_in hC hi).1 (frame_in hC hi).2).2.2
+    | 1, hr => cases hr; exact (res_mine hpre hC hi).not_out hC
+    | 2, hr => cases hr; exact (got_mine hpre hi).not_out hC
+    | 3, hr => cases hr; exact (const_mine hC hone hi).not_out hC
+    | 4, hr => cases hr; exact (const_mine hC hgen hi).not_out hC
 
 /-! ## A callee's stack -/
 
 /-- A callee's stack, entered `F` bytes below the entry's RSP with `Sr` bytes, is the function's
 and below the frame. -/
-theorem callee_stack (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_stack (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - F + 8 := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := hC.stack
   have h64 := rsp_sub (x := rspOf m0) (n := F) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
@@ -199,17 +196,17 @@ theorem callee_stack (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : Mach
   omega
 
 /-- A callee's scratch stack: the function's outer memory, below the frame. -/
-theorem callee_out (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_out (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratch d Sr a) :
-    Out F σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - F ∧ scratchRet m0 S a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+    Out F xs σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - F ∧ scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := hC.stack
   have h64 := rsp_sub (x := rspOf m0) (n := F) (by omega)
   unfold scratch at ha
   rw [hd] at ha
   have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - F - Sr :=
     by rw [rsp_sub (by omega), h64]
   rw [inRange_iff (by omega), h3] at ha
-  refine ⟨.inr ?_, by omega, ?_⟩
+  refine ⟨.inr (.inl ?_), by omega, ?_⟩
   · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
   · unfold scratchRet
@@ -217,12 +214,12 @@ theorem callee_out (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : Machin
     omega
 
 /-- **A callee's stack is there**, entered `F` bytes below the entry's RSP. -/
-theorem callee_stackOk (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+theorem callee_stackOk (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := hC.stack
   have h64 := rsp_sub (x := rspOf m0) (n := F) (by omega)
   refine ⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩
-  have := hk _ ((pre_rt hpre).1.2.2 (S - F - Sr + i) (by omega))
+  have := hk _ (hC.pre.1.2.2 (S - F - Sr + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - F - Sr + i) =
       rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -232,14 +229,14 @@ theorem callee_stackOk (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {d : Ma
   rwa [he] at this
 
 /-- **A callee's runtime precondition**, entered `F` bytes below the entry's RSP. -/
-theorem callee_rtPre (hpre : TermPre rt S σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
+theorem callee_rtPre (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : Kept m0.dmem d.dmem)
     (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
-  obtain ⟨-, -, -, -, -, -, hgo, -⟩ := pre_parts hpre
-  refine ⟨callee_stackOk hpre hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
-    fun l hl i hi h => hgo l hl i hi (callee_stack hpre hSr hd h).1⟩
-  obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
-  obtain ⟨hm, hn⟩ := stack_ok hpre hs
+  have hgo := hC.pre.2.2.2.2.2
+  refine ⟨callee_stackOk hC hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi h => hgo l hl i hi (callee_stack hC hSr hd h).1⟩
+  obtain ⟨hs, -⟩ := callee_stack hC hSr hd ha
+  obtain ⟨hm, hn⟩ := stack_ok hC hs
   rcases hrt.2 a ho with h | h
   · exact hn h
   · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm

@@ -37,15 +37,17 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
-  have hpre := hpre0.term
+  have hT := hpre0.term
+  have hC : Ctx rt 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p
-  have hstd : Std0 64 blk2 = true := by decide +kernel
-  obtain ⟨-, h5, -⟩ := base0 hA hstd
+  have hstd0 : Std0 64 blk2 = true := by decide +kernel
+  have hstd := std0_cut hT hC hA hstd0
+  obtain ⟨-, h5, -⟩ := base0 hA hstd0
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hb1 : (blk2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
-    rw [region_get hstd (by decide), ← h5]; rfl
+    rw [region_get hstd0 (by decide), ← h5]; rfl
   have hb5 : (blk2.envAt k g st.data).regions[5]? = some (g 21, 8) := rfl
   have hb6 : (blk2.envAt k g st.data).regions[6]? = some (g 22, 544) := rfl
   have hblk : ∀ r, 5 ≤ r → ∀ b n, (blk2.envAt k g st.data).regions[r]? = some (b, n) →
@@ -66,7 +68,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ2 st'.data :=
-    rtOk_leaf hpre hS hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
+    rtOk_leaf hC hA hstd hm (lim := [(1, 0, 24), (6, 0, 544)]) (by decide +kernel) (by decide +kernel)
       hrt hblk
   -- the result's words
   have r0 := usize_leaf (off := 0) (v := .ptr 6 0) hm hb1 (by decide) (by decide +kernel)
@@ -145,7 +147,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
                       rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact l288
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
-    exit_frame hpre hS hA hstd (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
+    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩,
     (df_leaf hm).trans hdf⟩)
   · rcases hrt'.2 a h with h | h
@@ -154,7 +156,7 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
   · rw [leaf_entries]; rfl
   · rw [leaf_blocks _ _ one_ne_zero]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨handed_of hpre hnb2 hk, handed_of hpre hnb1 hk⟩
+    exact ⟨handed_of hC hnb2 hk, handed_of hC hnb1 hk⟩
   · rw [leaf_blocks _ _ one_ne_zero]
     have hd := hrt'.1.2.1.2.1
     unfold LiveDisjoint at hd

@@ -26,14 +26,15 @@ set_option Elab.async false
 def ofWords (a b c : BitVec 64) : E := ⟨⟨UInt64.ofBitVec a⟩, ⟨UInt64.ofBitVec b⟩, ⟨UInt64.ofBitVec c⟩⟩
 
 
-/-- The ranges of a cut and of the exit's writes: on the frame below the return address, on the
-result, or on a born region. -/
-def ExOk (F : Nat) (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
-  (c.dirty ++ lim).all fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) || (q.1 == 1 && decide (q.2.2 ≤ 24)) ||
-    (c.born.contains q.1 && decide (q.2.2 ≤ sizeAt c.toCut q.1))
+/-- The ranges of a cut and of the exit's writes: on the frame below the return address, on regions of `W`,
+or on a born region, each within its region. -/
+def ExOk (F : Nat) (W : List Nat) (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
+  (c.dirty ++ lim).all fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) ||
+    ((W.contains q.1 || c.born.contains q.1) && decide (q.2.2 ≤ sizeAt c.toCut q.1))
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S F : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
+variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
+  {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-! ## Words and tests -/
@@ -107,18 +108,12 @@ theorem apart_of_new {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
     cases this
 
 /-- **The regions every cut has are data memory at the entry, none the runtime's.** -/
-theorem reg0_ok (hpre : TermPre rt S σ0 m0) (hS : F ≤ S)
-    (hA : At2 k m0 F (Out F σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true) {d : MachineData}
-    {i : Nat} (hi : i < 5) {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) :
+theorem reg0_ok (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
+    {i : Nat} (hi : i < N) {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) :
     0 < n ∧ ∀ j < n, (m0.dmem.get? (b + BitVec.ofNat 64 j)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 j) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  rcases reg0_cases hpre hA hc hi h with ⟨-, rfl, rfl⟩ | ⟨-, hn, -, hmine⟩
-  · have hlo := rsp_sub (x := rspOf m0) (n := F) (by omega)
-    refine ⟨by omega, fun j hj => ?_⟩
-    have hfr : (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - F + j :=
-      by rw [toNat_add_ofNat _ _ (by omega), hlo]
-    obtain ⟨h1, h2, -⟩ := frame_ok hpre hS (a := rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 j)
-      (by rw [hfr]; omega) (by rw [hfr]; omega)
+  rcases hstd.cases hi h with ⟨-, rfl, rfl⟩ | ⟨-, hn, -, hmine⟩
+  · refine ⟨by omega, fun j hj => ?_⟩
+    obtain ⟨h1, h2, -⟩ := frame_ok hC (frame_in hC hj).1 (frame_in hC hj).2
     exact ⟨h1, h2⟩
   · exact ⟨hn, fun j hj => ⟨(hmine j hj).1, (hmine j hj).2.1⟩⟩
 
@@ -128,7 +123,7 @@ theorem region_same {c' : Cut2} (hc : Std0 F c = true) (hc' : Std0 F c' = true) 
   rw [region_get hc' hi, region_get hc hi]
 
 /-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 F (Out F σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
+theorem known_byte (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
     (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
     (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
@@ -141,25 +136,21 @@ theorem known_byte (hA : At2 k m0 F (Out F σ0 S m0) (Hp σ0 m0) c P g st) {Sy :
   have := hA.m.known w hw i hi
   rwa [Env.base_eq hb] at this
 
-/-- **The frame's offsets `os` at a `Std0` cut are 16-byte aligned**, each 8 past a multiple of 16 in
-a frame of a multiple of 16 bytes. -/
-theorem align_ok (hpre : TermPre rt S σ0 m0) (hS : F ≤ S) (hF : F % 16 = 0) {os : List Nat}
-    (hos : ∀ o ∈ os, o % 16 = 8 ∧ o ≤ F) {c : Cut2} (hc : Std0 F c = true)
-    {d : MachineData} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 F) :
-    ∀ q ∈ alignAt os, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h16 := (pre_parts hpre).2.2.1
-  have hb : (c.envAt k g d).base 0 = rspOf m0 - BitVec.ofNat 64 F := by
-    rw [Env.base_eq (region_get (k := k) (g := g) (d := d) hc (i := 0) (by decide))]
-    exact h17
-  have hlo := rsp_sub (x := rspOf m0) (n := F) (by omega)
+/-- **The frame's offsets `os` at a cut are 16-byte aligned**, each 8 past a multiple of 16 in a frame of a
+multiple of 16 bytes, RSP 8 past a multiple of 16 at the entry, the cut's region 0 the frame. -/
+theorem align_ok (hC : Ctx rt F S xs σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8) (hF : F % 16 = 0)
+    {os : List Nat} (hos : ∀ o ∈ os, o % 16 = 8 ∧ o ≤ F)
+    (hfr : (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 F, F + 8))
+    {d : MachineData} : ∀ q ∈ alignAt os, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
+  have hb : (c.envAt k g d).base 0 = rspOf m0 - BitVec.ofNat 64 F := Env.base_eq (env := c.envAt k g d) hfr
   intro q hq
   simp only [alignAt, alignFactAt, List.mem_map] at hq
   obtain ⟨o, ho, rfl⟩ := hq
   obtain ⟨ho8, hoF⟩ := hos o ho
   show (BinOp.apply .and .W64 ((c.envAt k g d).base 0 + BitVec.ofInt 64 o) (BitVec.ofNat 64 15)).toNat < 1
-  rw [and15_toNat, hb, show BitVec.ofInt 64 o = BitVec.ofNat 64 o from rfl,
-    toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
+  rw [and15_toNat, hb, show BitVec.ofInt 64 o = BitVec.ofNat 64 o from rfl, frame_toNat hC (by omega)]
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  have := hC.hS
   omega
 
 /-- A live block the call allocated: below `2^64` bytes, apart from the GOT slots, none of it the
@@ -183,10 +174,10 @@ theorem newBlk_step {σ σ' : RtState} {d d' : MachineData} {b : BitVec 64} {n :
       cases this⟩⟩
 
 /-- A new block's byte is not on the stack. -/
-theorem newBlk_not_stack (hpre : TermPre rt S σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
+theorem newBlk_not_stack (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
     ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := fun hs => by
-  obtain ⟨hm, ho⟩ := stack_ok hpre hs
+  obtain ⟨hm, ho⟩ := stack_ok hC hs
   rcases (h.2.2 i hi).1 with h' | h'
   · exact ho h'
   · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
@@ -209,56 +200,81 @@ theorem usize_leaf {env : Env} {Sy : SState} {m : MachineData} (hm : Match env S
     UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
   usizeAt_of_bytes (bytes_at hm hb hoff hw)
 
-/-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
-result and what was not data memory. -/
-theorem exit_frame (hpre : TermPre rt S σ0 m0) (hS : F ≤ S)
-    (hA : At2 k m0 F (Out F σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true)
-    {lim : List (Nat × Nat × Nat)} (hx : ExOk F c lim = true)
+/-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the bytes `R`
+of the regions of `W`, `xs`, and what was not data memory. -/
+theorem exit_frame (hC : Ctx rt F S xs σ0 m0)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+    {R : BitVec 64 → Prop}
+    (hR : ∀ i ∈ W, ∀ b n, (c.regions g)[i]? = some (b, n) → ∀ j < n, R (b + BitVec.ofNat 64 j))
+    {lim : List (Nat × Nat × Nat)} (hx : ExOk F W c lim = true)
     (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
-      Hp σ0 m0 g q ∨ Out F σ0 S m0 q ∨ Unm m0 q)) :
-    SameOutside m0.dmem st'.data.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨
-      InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone) := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨h17, h5, -⟩ := base0 hA hc
+      Hp σ0 m0 g q ∨ Out F xs σ0 S m0 q ∨ Unm m0 q)) :
+    SameOutside m0.dmem st'.data.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨ R a ∨ InRegions xs a ∨
+      (m0.dmem.get? a).isNone) := by
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  have hS := hC.hS
   have hlo := rsp_sub (x := rspOf m0) (n := F) (by omega)
+  have hout : ∀ a, Out F xs σ0 S m0 a → σ0.own a ∨ scratch m0 S a ∨ R a ∨ InRegions xs a ∨
+      (m0.dmem.get? a).isNone := fun a h =>
+    (out_scratch hC h).elim .inl fun h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr (.inr (.inl h)))
   refine h.mono fun a h => ?_
   rcases h with h | h | h | h
   · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
     have hnw := hA.wf.noWrap q.1 b sz hb
+    have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
     simp only [ExOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
       decide_eq_true_eq, List.contains_eq_mem] at hx
-    rcases hx q hq with (⟨hq0, hqs⟩ | ⟨hq1, hqs⟩) | ⟨hborn, hqs⟩
-    · rw [hq0, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h17, hlo] at h1 h2
+    rcases hx q hq with ⟨hq0, hqs⟩ | ⟨hw | hborn, hqs⟩
+    · rw [hq0, hstd.frame, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [hlo] at h1 h2
       refine .inr (.inl ?_)
       unfold scratch
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
-    · rw [hq1, region_get hc (by decide)] at hb
-      simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
-        Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [h5] at h1 h2 hnw
-      exact .inr (.inr (.inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)))
-    · have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
-      rw [sizeAt_of hb'] at hqs
+    · rw [sizeAt_of hb'] at hqs
+      obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+      exact .inr (.inr (.inl (hR q.1 hw b sz hb' i hi)))
+    · rw [sizeAt_of hb'] at hqs
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
       rcases hA.born q.1 hborn b sz hb' i hi with h | h
-      · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-      · exact .inr (.inr (.inr (by rw [h]; rfl)))
-  · exact h.elim .inl fun h => .inr (.inr (.inr h))
-  · exact (out_scratch hpre h).elim .inl fun h => .inr (.inl h)
-  · exact .inr (.inr (.inr h))
+      · exact hout _ h
+      · exact .inr (.inr (.inr (.inr (by rw [h]; rfl))))
+  · exact h.elim .inl fun h => .inr (.inr (.inr (.inr h)))
+  · exact hout a h
+  · exact .inr (.inr (.inr (.inr h)))
+
+/-- **The exit's frame at a `Std0` cut**: memory changes only on the runtime's memory, the scratch stack,
+the result and what was not data memory. -/
+theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx rt F S [] σ0 m0)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true)
+    {lim : List (Nat × Nat × Nat)} (hx : ExOk F [1] c lim = true)
+    (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
+      Hp σ0 m0 g q ∨ Out F [] σ0 S m0 q ∨ Unm m0 q)) :
+    SameOutside m0.dmem st'.data.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨
+      InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone) := by
+  have hstd := std0_cut hT hC hA hc
+  obtain ⟨-, h5, -⟩ := base0 hA hc
+  have hnw : NoWrap (reg m0 .rdi) 24 := ((pre_parts hT).2.2.2.2.1.1 (reg m0 .rdi, 24) (by simp)).1.1
+  refine (exit_frame hC hA hstd (R := InRange (reg m0 .rdi) 24) (fun i hi b n hb j hj => ?_) hx h).mono
+    fun a h => h.imp_right (Or.imp_right (Or.imp_right fun h => h.resolve_left not_inRegions_nil))
+  simp only [List.mem_singleton] at hi
+  subst hi
+  rw [Cut.regions_get, rs_get hc (by decide)] at hb
+  simp only [rs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  rw [h5]
+  unfold InRange
+  rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+  exact hj
 
 /-- A block the call allocated, handed out as `NewBlocks` says. -/
-theorem handed_of (hpre : TermPre rt S σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
+theorem handed_of (hC : Ctx rt F S xs σ0 m0) {σ : RtState} {d m' : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem m'.dmem) :
     Handed S σ0 σ (fun _ => False) m0 m' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi =>
-    ⟨(h.2.2 i hi).1.imp id .inl, (h.2.2 i hi).2, newBlk_not_stack hpre h hi⟩⟩
+    ⟨(h.2.2 i hi).1.imp id .inl, (h.2.2 i hi).2, newBlk_not_stack hC h hi⟩⟩
 
 omit [Host] in
 /-- The one-key leaf's entries and blocks. -/

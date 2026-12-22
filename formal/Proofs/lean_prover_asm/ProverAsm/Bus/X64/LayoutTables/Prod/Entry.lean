@@ -42,14 +42,16 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 144 (Out 144 σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st)
+      (fun st => ∃ g, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
-  have hpre := hpre0.term
+  have hT := hpre0.term
+  have hC : Ctx rt 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
-  have hA := entry_at (k := k) (ret := 14) hpre hS
-  obtain ⟨hrt0, hdf, -⟩ := pre_parts hpre
+  have hA := entry_at (k := k) (ret := 14) hT hC
+  obtain ⟨hrt0, hdf, -⟩ := pre_parts hT
   have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
-  have hstd : Std0 144 entry = true := by decide +kernel
+  have hstd0 : Std0 144 entry = true := by decide +kernel
+  have hstd := std0_cut hT hC hA hstd0
   have hno : ∀ r, 5 ≤ r → ∀ b n, (entry.envAt k (g0 144 m0) m0).regions[r]? = some (b, n) → False :=
     fun r hr b n hb => absurd (regions_lt (B := entry.toCut) (g' := g0 144 m0) hb) (by
       simp [entry, entryCut, Cut2.entry, Cut.entry, labs, gotLabs]; omega)
@@ -59,19 +61,19 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 14
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
     show (entry.envAt k (g0 144 m0) m0).base 0 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (kept_frame hA hstd)]
+    rw [Env.base_eq (hstd.frame')]
     exact BitVec.add_zero _
   have hrt1 : RtOk rt σ0 m0 σ0 st1.data :=
-    rtOk_leaf hpre hS hA hstd hm (lim := [(0, 0, 144)]) (by decide +kernel) (by decide +kernel) hrt
+    rtOk_leaf hC hA hstd hm (lim := [(0, 0, 144)]) (by decide +kernel) (by decide +kernel) hrt
       fun r hr b n hb => (hno r hr b n hb).elim
-  have hPc := callee_rtPre hpre hSr hrsp hk1 hrt1
+  have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 21)]) (resM := []) (p := 5) (lim := [(0, 0, 144)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
-  obtain ⟨heff, hrt2⟩ := malloc_eff hpre hSr hA hstd hk1 hrsp hrt1
+  obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1
     (fun r hr b n hb => (hno r hr b n hb).elim) hal.1
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
