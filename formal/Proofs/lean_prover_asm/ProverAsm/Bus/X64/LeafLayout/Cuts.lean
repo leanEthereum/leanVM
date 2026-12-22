@@ -137,7 +137,7 @@ def so : Cut2 where
   ret := 121
 
 /-- After `stack_offsets`: its result's words in the frame (ghosts 28 to 31). -/
-def rt : Cut2 where
+def ret : Cut2 where
   i := 121
   rs := rs0
   regs := keep0 ++ [(.r14, .var 21)]
