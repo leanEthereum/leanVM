@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.D2Cuts
+public import ProverAsm.Layout.X64.Build.WalkOk
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Walk
@@ -37,6 +38,15 @@ def walkOkD (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
   match run code jt cutsD2 A.i A.S with
   | some lv => lv.all (leafOkD A tgt)
   | none => false
+
+/-- **A call leaf `leafOkD` accepts** returns to the cut's `ret`. -/
+theorem leafOkD_ret [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData} {A : Cut2} {tgt : Nat → Option EdgeB}
+    {lf : Leaf} (h : leafOkD A tgt lf = true) : lf.stop.RetOk (A.envAt k g d) k := by
+  unfold leafOkD at h
+  rcases lf with ⟨cs, S, stop⟩
+  cases stop with
+  | stuck i => trivial
+  | _ => exact leafOkB_ret h
 
 theorem w1038_ok : walkOkD c1038 tgt1038 = true := by heavy_decide
 theorem wMS_ok : walkOkD cMS tgtMS = true := by heavy_decide

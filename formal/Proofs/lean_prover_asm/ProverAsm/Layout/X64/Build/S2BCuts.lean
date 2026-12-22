@@ -18,10 +18,10 @@ The walks run on `c829P`, `c829` with the placements' count the literal `210` (t
 `placements.length = nColumnsRs`). The pairs' block has a runtime length, so it is no region: the bytes a walk reads
 or writes in it are a region born at the cut (the `CfgSlice` technique), its bytes outer memory.
 
-Regions past the allocations' (`rsS2 true true`, 0 to 15): during the scan the placements (16, ghost 171, `5040`
-bytes, read-only) and a born scratch region (17: `malloc`'s first block, ghost 166, or the next pair's slot, ghost
-172); from the join `c907` on `.LCPI325_1` (16, ghost 165, the words `8, 0`) and the windows (17, ghost 173, born);
-in the placement loop the pair (18, ghost 176); in the insertion sort the pairs at hand (16, ghosts 190, 195, 197).
+Regions past the allocations' (`rsS2 true true`, 0 to 21): during the scan the placements (22, ghost 171, `5040`
+bytes, read-only) and a born scratch region (23: `malloc`'s first block, ghost 166, or the next pair's slot, ghost
+172); from the join `c907` on `.LCPI325_1` (22, ghost 165, the words `8, 0`) and the windows (23, ghost 173, born);
+in the placement loop the pair (24, ghost 176); in the insertion sort the pairs at hand (22, ghosts 190, 195, 197).
 Ghosts from 165: the pairs' pointer, capacity and length (166 to 168), the first stacked placement's words (169,
 170), the placement loop's (175 index, 177 end, 178 placed, 179 `q`'s cursor, 180 `q`'s rest, 181 the window's
 length), the sort's (191 `24 i`, 192 the end, 193 `24 j`, 194 the key, 196 the pair's pointer, 198 and 199 its
@@ -104,7 +104,7 @@ def scratchS2 (w : Write) : Bool := !(w.r == 0 && (w.off == 168 || w.off == 1352
 count at `88(%rsp)`. -/
 def wB : List Write :=
   ovr (((wS2U ++ wIn 27).map sub41).filter scratchS2)
-    [⟨0, 1720, 8, .lit 27⟩, ⟨0, 1728, 8, .ptr 15 0⟩, ⟨0, 1736, 8, .lit 27⟩, ⟨0, 96, 8, .lit 210⟩]
+    [⟨0, 1720, 8, .lit 27⟩, ⟨0, 1728, 8, .ptr 21 0⟩, ⟨0, 1736, 8, .lit 27⟩, ⟨0, 96, 8, .lit 210⟩]
 
 /-- The pairs' `Vec` at `1344(%rsp)`: capacity, pointer, length. -/
 def wVec : List Write := [⟨0, 1352, 8, .var 167⟩, ⟨0, 1360, 8, .var 166⟩, ⟨0, 1368, 8, .var 168⟩]
@@ -120,8 +120,8 @@ def wCap : List Write := [⟨0, 168, 8, .var 167⟩]
 /-- The regions of the allocations, then `xs`. -/
 def rsB (xs : List (Nat × Nat)) : List (Nat × Nat) := rsS2 true true ++ xs
 
-/-- A cut of the placements (R13 `2^steps` throughout): directive, regions past 15, registers, words, the regions
-past 15 born, read-only, dirty, its aliases past the dispatch's, bounds, `ret`. -/
+/-- A cut of the placements (R13 `2^steps` throughout): directive, regions past 21, registers, words, the regions
+past 21 born, read-only, dirty, its aliases past the dispatch's, bounds, `ret`. -/
 def cutB (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write)
     (born ro : List Nat := []) (dirty : List (Nat × Nat × Nat) := []) (al : List (Sym × Nat × Int) := [])
     (bounds : List (Sym × Nat) := []) (ret : Nat := 0) : Cut2 where
@@ -132,7 +132,7 @@ def cutB (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words 
   bounds := boundsD ++ bounds
   aliases := aliasD ++ al
   dirty := dirtyS2 true true ++ dirty
-  born := [12, 14, 15] ++ born
+  born := [rPool, 20, 21] ++ born
   labels := labs1
   ro := roD ++ ro
   ret := ret
@@ -140,30 +140,30 @@ def cutB (i : Nat) (xs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words 
 /-- **The scan's start** (829): `c829` with the placements' count `210`. -/
 def c829P : Cut2 := { c829 with words := c829.words.map sub41 }
 
-/-- The placements (region 16, read-only). -/
+/-- The placements (region 22, read-only). -/
 def rsP : List (Nat × Nat) := [(171, 5040)]
 
 /-- The scan's registers at placement `k`: RCX the placement, R14 `k`, R15 the placements' end. -/
-def regsK (k : Nat) : List (Reg64 × Sym) := [(.rcx, .ptr 16 (24 * k)), (.r14, .lit k), (.r15, .ptr 16 5040)]
+def regsK (k : Nat) : List (Reg64 × Sym) := [(.rcx, .ptr 22 (24 * k)), (.r14, .lit k), (.r15, .ptr 22 5040)]
 
 /-- **The scan's head before the first stacked placement** (`.LBB325_125`, 839) at placement `k`: RAX the bytes
 left. -/
-def cA (k : Nat) : Cut2 := cutB 839 rsP ((.rax, .lit (24 * (210 - k))) :: regsK k) wB (ro := [16]) (ret := 853)
+def cA (k : Nat) : Cut2 := cutB 839 rsP ((.rax, .lit (24 * (210 - k))) :: regsK k) wB (ro := [22]) (ret := 853)
 
-/-- **After the first block's `malloc`** (853) at placement `k`: RAX the block (region 17, 96 bytes, ghost 166),
+/-- **After the first block's `malloc`** (853) at placement `k`: RAX the block (region 23, 96 bytes, ghost 166),
 RBX the next placement, R12 `k`, R14 `k + 1`. -/
 def cM1 (k : Nat) : Cut2 :=
   cutB 853 (rsP ++ [(166, 96)])
-    [(.rax, .ptr 17 0), (.rbx, .ptr 16 (24 * k + 24)), (.r12, .lit k), (.r14, .lit (k + 1)), (.r15, .ptr 16 5040)]
-    (ovr wB wFound) (born := [17]) (ro := [16]) (dirty := [(17, 0, 96)])
+    [(.rax, .ptr 23 0), (.rbx, .ptr 22 (24 * k + 24)), (.r12, .lit k), (.r14, .lit (k + 1)), (.r15, .ptr 22 5040)]
+    (ovr wB wFound) (born := [23]) (ro := [22]) (dirty := [(23, 0, 96)])
 
 /-- The pairs' registers in the scan: RAX the block, RBP the length, RDI the `Vec`'s buffer. -/
 def regsV : List (Reg64 × Sym) := [(.rax, .var 166), (.rbp, .var 168), (.rdi, .ptr 0 1352)]
 
 /-- **The scan's head after the first stacked placement** (`.LBB325_130`, 865) at placement `k`. -/
 def cB (k : Nat) : Cut2 :=
-  cutB 865 rsP (regsV ++ [(.rcx, .ptr 16 (24 * k)), (.r14, .lit k), (.r15, .ptr 16 5040)]) (ovr wB wVec)
-    (ro := [16]) (ret := 883)
+  cutB 865 rsP (regsV ++ [(.rcx, .ptr 22 (24 * k)), (.r14, .lit k), (.r15, .ptr 22 5040)]) (ovr wB wVec)
+    (ro := [22]) (ret := 883)
 
 /-- The next pair's address, `rax + 24 rbp` as the push computes it. -/
 def slotS : Sym :=
@@ -171,17 +171,17 @@ def slotS : Sym :=
 
 /-- The registers at a push of placement `k - 1`: RBX the next placement, R12 `k - 1`. -/
 def regsPush (k : Nat) : List (Reg64 × Sym) :=
-  [(.rbx, .ptr 16 (24 * k)), (.r12, .lit (k - 1)), (.r14, .lit k), (.r15, .ptr 16 5040)]
+  [(.rbx, .ptr 22 (24 * k)), (.r12, .lit (k - 1)), (.r14, .lit k), (.r15, .ptr 22 5040)]
 
 /-- **After `do_reserve_and_handle`** (883), the push of placement `k - 1` next. -/
 def cRv (k : Nat) : Cut2 :=
-  cutB 883 rsP ([(.rbp, .var 168)] ++ regsPush k) (ovr (ovr wB wVec) wFound) (ro := [16])
+  cutB 883 rsP ([(.rbp, .var 168)] ++ regsPush k) (ovr (ovr wB wVec) wFound) (ro := [22])
 
-/-- **The push** (`.LBB325_135`, 885) of placement `k - 1`: its pair's slot (region 17, ghost 172, born) at
+/-- **The push** (`.LBB325_135`, 885) of placement `k - 1`: its pair's slot (region 23, ghost 172, born) at
 `slotS`. -/
 def cP (k : Nat) : Cut2 :=
-  cutB 885 (rsP ++ [(172, 24)]) (regsV ++ regsPush k) (ovr (ovr wB wVec) wFound) (born := [17]) (ro := [16])
-    (dirty := [(17, 0, 24)]) (al := [(slotS, 17, 0)])
+  cutB 885 (rsP ++ [(172, 24)]) (regsV ++ regsPush k) (ovr (ovr wB wVec) wFound) (born := [23]) (ro := [22])
+    (dirty := [(23, 0, 24)]) (al := [(slotS, 23, 0)])
 
 /-- The words from the join on: the scan's, the pairs' capacity at `160(%rsp)`; the pairs' `Vec`, the chunk view
 and the scan's scratch gone. -/
@@ -190,19 +190,19 @@ def wJn : List Write := ovr wB wCap
 /-- The pairs' registers after the scan: R15 the block, RBP the length. -/
 def regsJ : List (Reg64 × Sym) := [(.r15, .var 166), (.rbp, .var 168)]
 
-/-- `.LCPI325_1` (region 16, ghost 165): the words `8, 0`. -/
+/-- `.LCPI325_1` (region 22, ghost 165): the words `8, 0`. -/
 def rsC : List (Nat × Nat) := [(165, 16)]
 
 /-- `.LCPI325_1`'s words. -/
-def wC1 : List Write := [⟨16, 0, 8, .lit 8⟩, ⟨16, 8, 8, .lit 0⟩]
+def wC1 : List Write := [⟨22, 0, 8, .lit 8⟩, ⟨22, 8, 8, .lit 0⟩]
 
 /-- `.LCPI325_1` at its label. -/
-def alC : List (Sym × Nat × Int) := [(.label ".LCPI325_1", 16, 0)]
+def alC : List (Sym × Nat × Int) := [(.label ".LCPI325_1", 22, 0)]
 
 /-- **The pairs sorted, or fewer than two** (`.LBB325_139`, 907): R12 the output words; `__rust_alloc` of the
 windows next. -/
 def c907 : Cut2 :=
-  cutB 907 rsC ((.r12, .ptr 14 0) :: regsJ) (wJn ++ wC1) (ro := [16]) (al := alC) (ret := 916)
+  cutB 907 rsC ((.r12, .ptr 20 0) :: regsJ) (wJn ++ wC1) (ro := [22]) (al := alC) (ret := 916)
 
 /-- `c907` as the edges from the scan and the sort give it: `.LCPI325_1`'s words are the edge's facts. -/
 def c907b : Cut2 := { c907 with words := wJn }
@@ -211,7 +211,7 @@ def c907b : Cut2 := { c907 with words := wJn }
 def cSort : Cut2 := cutB 1408 [] regsJ wJn (ret := 7873)
 
 /-- **After `ipnsort`** (7873). -/
-def c7873 : Cut2 := cutB 7873 [] ((.r12, .ptr 14 0) :: regsJ) wJn
+def c7873 : Cut2 := cutB 7873 [] ((.r12, .ptr 20 0) :: regsJ) wJn
 
 /-! ## The insertion sort -/
 
@@ -219,11 +219,11 @@ def c7873 : Cut2 := cutB 7873 [] ((.r12, .ptr 14 0) :: regsJ) wJn
 def regsI2 : List (Reg64 × Sym) :=
   [(.rax, .var 192), (.rcx, .var 191), (.r10, .var 168), (.r15, .var 166)]
 
-/-- **The outer loop's head** (`.LBB325_232`, 1430): RDX pair `i - 1`, RDI pair `i` (region 16, ghost 190, the two
+/-- **The outer loop's head** (`.LBB325_232`, 1430): RDX pair `i - 1`, RDI pair `i` (region 22, ghost 190, the two
 pairs, born). -/
 def cO : Cut2 :=
-  cutB 1430 [(190, 48)] (regsI2 ++ [(.rdx, .ptr 16 0), (.rdi, .ptr 16 24)]) wJn (born := [16])
-    (dirty := [(16, 0, 48)])
+  cutB 1430 [(190, 48)] (regsI2 ++ [(.rdx, .ptr 22 0), (.rdi, .ptr 22 24)]) wJn (born := [22])
+    (dirty := [(22, 0, 48)])
 
 /-- The pair being inserted, at `1344(%rsp)`: its first two words. -/
 def wIns : List Write := [⟨0, 1352, 8, .var 198⟩, ⟨0, 1360, 8, .var 199⟩]
@@ -234,72 +234,72 @@ def regsIn : List (Reg64 × Sym) := regsI2 ++ [(.r9, .var 166), (.rsi, .var 194)
 /-- `r9 + x`, as the inner loop computes it. -/
 def at9 (x : Sym) : Sym := .bin .add .W64 (.var 166) x
 
-/-- **The inner loop's head** (`.LBB325_234`, 1439) at `R8 = 24 j`: pairs `j - 1` and `j` (region 16, ghost 195,
+/-- **The inner loop's head** (`.LBB325_234`, 1439) at `R8 = 24 j`: pairs `j - 1` and `j` (region 22, ghost 195,
 born). -/
 def cI : Cut2 :=
-  cutB 1439 [(195, 48)] (regsIn ++ [(.r8, .var 193)]) (ovr wJn wIns) (born := [16]) (dirty := [(16, 0, 48)])
-    (al := [(at9 (.var 193), 16, 24)])
+  cutB 1439 [(195, 48)] (regsIn ++ [(.r8, .var 193)]) (ovr wJn wIns) (born := [22]) (dirty := [(22, 0, 48)])
+    (al := [(at9 (.var 193), 22, 24)])
 
-/-- **Past `j = 1`** (1447), `RDI = 24 j`: pairs `j - 2` and `j - 1` (region 16, ghost 197, born). -/
+/-- **Past `j = 1`** (1447), `RDI = 24 j`: pairs `j - 2` and `j - 1` (region 22, ghost 197, born). -/
 def cI2 : Cut2 :=
-  cutB 1447 [(197, 48)] (regsIn ++ [(.rdi, .var 193)]) (ovr wJn wIns) (born := [16]) (dirty := [(16, 0, 48)])
-    (al := [(at9 (.var 193), 16, 48), (at9 (.bin .add .W64 (.var 193) (.lit (2 ^ 64 - 24))), 16, 24)])
+  cutB 1447 [(197, 48)] (regsIn ++ [(.rdi, .var 193)]) (ovr wJn wIns) (born := [22]) (dirty := [(22, 0, 48)])
+    (al := [(at9 (.var 193), 22, 48), (at9 (.bin .add .W64 (.var 193) (.lit (2 ^ 64 - 24))), 22, 24)])
 
-/-- **At `j = 1`** (`.LBB325_229`, 1418), `RDI = 24`: pairs `0` and `1` (region 16, ghost 166, born). -/
+/-- **At `j = 1`** (`.LBB325_229`, 1418), `RDI = 24`: pairs `0` and `1` (region 22, ghost 166, born). -/
 def c1418 : Cut2 :=
-  cutB 1418 [(166, 48)] (regsIn ++ [(.rdi, .var 193)]) (ovr wJn wIns) (born := [16]) (dirty := [(16, 0, 48)])
-    (al := [(.var 166, 16, 0), (at9 (.var 193), 16, 24)])
+  cutB 1418 [(166, 48)] (regsIn ++ [(.rdi, .var 193)]) (ovr wJn wIns) (born := [22]) (dirty := [(22, 0, 48)])
+    (al := [(.var 166, 22, 0), (at9 (.var 193), 22, 24)])
 
 /-! ## The windows -/
 
-/-- The windows (region 17, ghost 173, `210` slices, born). -/
+/-- The windows (region 23, ghost 173, `210` slices, born). -/
 def rsWin : List (Nat × Nat) := rsC ++ [(173, 3360)]
 
 /-- **After the windows' `__rust_alloc`** (916): RAX the windows, RBX their bytes, R14 their count. -/
 def c916 : Cut2 :=
-  cutB 916 rsWin ([(.rax, .ptr 17 0), (.rbx, .lit 3360), (.r14, .lit 210), (.r12, .ptr 14 0)] ++ regsJ)
-    (wJn ++ wC1) (born := [17]) (ro := [16]) (dirty := [(17, 0, 3360)]) (al := alC) (ret := 1038)
+  cutB 916 rsWin ([(.rax, .ptr 23 0), (.rbx, .lit 3360), (.r14, .lit 210), (.r12, .ptr 20 0)] ++ regsJ)
+    (wJn ++ wC1) (born := [23]) (ro := [22]) (dirty := [(23, 0, 3360)]) (al := alC) (ret := 1038)
 
 /-- The windows' words before their loops: the windows at `80(%rsp)`. -/
-def wWin : List Write := ovr (wJn ++ wC1) [⟨0, 88, 8, .ptr 17 0⟩]
+def wWin : List Write := ovr (wJn ++ wC1) [⟨0, 88, 8, .ptr 23 0⟩]
 
 /-- The windows' first loop's registers: RAX `210 mod 16`, RCX and RSI `208`, RDX `192` into the windows. -/
 def regsWin : List (Reg64 × Sym) :=
-  [(.rax, .lit 2), (.rcx, .lit 208), (.rdx, .ptr 17 192), (.r14, .lit 210), (.r12, .ptr 14 0)] ++ regsJ
+  [(.rax, .lit 2), (.rcx, .lit 208), (.rdx, .ptr 23 192), (.r14, .lit 210), (.r12, .ptr 20 0)] ++ regsJ
 
 /-- **Before `vbroadcasti128`** (940), which the executor does not run. -/
 def c940 : Cut2 :=
-  cutB 940 rsWin regsWin wWin (born := [17]) (ro := [16]) (dirty := [(17, 0, 3360)]) (al := alC)
+  cutB 940 rsWin regsWin wWin (born := [23]) (ro := [22]) (dirty := [(23, 0, 3360)]) (al := alC)
 
 /-- **After `vbroadcasti128`** (941): YMM0 `.LCPI325_1` twice. -/
 def c941 : Cut2 :=
   { c940 with i := 941, vregs := [(.mm0, [.lit 8, .lit 0, .lit 8, .lit 0])], ret := 1038 }
 
 /-- The placement loop's words: the windows at `80(%rsp)`, the count placed at `848(%rsp)`. -/
-def wPl : List Write := ovr wJn [⟨0, 88, 8, .ptr 17 0⟩, ⟨0, 856, 8, .var 178⟩]
+def wPl : List Write := ovr wJn [⟨0, 88, 8, .ptr 23 0⟩, ⟨0, 856, 8, .var 178⟩]
 
 /-- The placement loop's registers: RAX the pairs' end, RCX the count placed, RDX `1`, RSI `210`, R8 `q`'s cursor,
 R14 `q`'s rest, RBP and R15 the block. -/
 def regsPl : List (Reg64 × Sym) :=
-  [(.r12, .ptr 14 0), (.rax, .var 177), (.rcx, .var 178), (.rdx, .lit 1), (.rsi, .lit 210), (.r8, .var 179),
+  [(.r12, .ptr 20 0), (.rax, .var 177), (.rcx, .var 178), (.rdx, .lit 1), (.rsi, .lit 210), (.r8, .var 179),
     (.r14, .var 180), (.rbp, .var 166), (.r15, .var 166)]
 
-/-- **The placement loop's head** (`.LBB325_157`, 1004): R11 the pair (region 18, ghost 176, born). -/
+/-- **The placement loop's head** (`.LBB325_157`, 1004): R11 the pair (region 24, ghost 176, born). -/
 def cL2 : Cut2 :=
-  cutB 1004 (rsWin ++ [(176, 24)]) ((.r11, .ptr 18 0) :: regsPl) wPl (born := [17, 18]) (ro := [16])
-    (dirty := [(17, 0, 3360), (18, 0, 24)]) (ret := 1038)
+  cutB 1004 (rsWin ++ [(176, 24)]) ((.r11, .ptr 24 0) :: regsPl) wPl (born := [23, 24]) (ro := [22])
+    (dirty := [(23, 0, 3360), (24, 0, 24)]) (ret := 1038)
 
 /-- **A pair's window** (1016): RDI its column (ghost 175, below `210`), R9 the window's length (ghost 181), R11 the
 pair (ghost 176). -/
 def cW : Cut2 :=
-  cutB 1016 rsWin ([(.rdi, .var 175), (.r9, .var 181), (.r11, .var 176)] ++ regsPl) wPl (born := [17]) (ro := [16])
-    (dirty := [(17, 0, 3360)]) (bounds := [(.var 175, 210)]) (ret := 1038)
+  cutB 1016 rsWin ([(.rdi, .var 175), (.r9, .var 181), (.r11, .var 176)] ++ regsPl) wPl (born := [23]) (ro := [22])
+    (dirty := [(23, 0, 3360)]) (bounds := [(.var 175, 210)]) (ret := 1038)
 
 /-- **The placements' end** (`.LBB325_164`, 1038), where the pad tail's dispatch (D2) begins: RBX `q`'s rest (ghost
 182), R14 its length in words (ghost 183), the windows at `80(%rsp)`. -/
 def c1038 : Cut2 :=
-  cutB 1038 rsWin [(.rbx, .var 182), (.r14, .var 183), (.r12, .ptr 14 0)] (ovr wJn [⟨0, 88, 8, .ptr 17 0⟩])
-    (born := [17]) (ro := [16]) (dirty := [(17, 0, 3360)])
+  cutB 1038 rsWin [(.rbx, .var 182), (.r14, .var 183), (.r12, .ptr 20 0)] (ovr wJn [⟨0, 88, 8, .ptr 23 0⟩])
+    (born := [23]) (ro := [22]) (dirty := [(23, 0, 3360)])
 
 /-! ## The walks' targets -/
 
@@ -318,7 +318,7 @@ def tgt829 : Nat → Option EdgeB
 /-- To the push of placement `k - 1`: its slot. -/
 def eP (k : Nat) : EdgeB := { B := cP k, extra := fun _ => [(172, slotS)] }
 
-/-- To the join from the scan or the sort: `.LCPI325_1` new (region 16) at its label. -/
+/-- To the join from the scan or the sort: `.LCPI325_1` new (region 22) at its label. -/
 def e907 : EdgeB := { B := c907b, extra := fun _ => [(165, .label ".LCPI325_1")] }
 
 def tgtA (k : Nat) : Nat → Option EdgeB
