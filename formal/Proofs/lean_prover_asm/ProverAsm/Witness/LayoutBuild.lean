@@ -633,9 +633,9 @@ theorem frameMapped : Mapped dmB rsp 2888 :=
   mapped_append (mapped_append (mapped_of h_fr1 2432 (by rw [length_ws]; decide))
     (mapped_of h_lay 208 (by rw [length_ws]; decide))) (mapped_of h_fr2 248 (by simp))
 
-theorem frameB : FragmentFrame σB 0x4000 0x5000 1 scr 2888 proveBuildLoc.got sB := by
+theorem frameB : FragmentFrame σB 0x4000 0x5000 1 scr 8 2888 proveBuildLoc.got sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
-    by rw [addr_topology]; exact noWrap_of (by decide), fun i hi ↦ ?_,
+    by rw [addr_topology]; unfold OffStack NoWrap Apart; decide, fun i hi ↦ ?_,
     by rw [addr_topology]; unfold Apart; decide, fun l hl ↦ ?_⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notPoolB (by omega), notScB (by omega)⟩

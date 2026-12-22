@@ -92,7 +92,7 @@ counts' slots, the result and the words read apart, off the stack, none of the r
 parameters only place `FragmentFrame`'s frame: the fragment does not dispatch. -/
 def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat)
     (sc : Scratches) (loc : LayoutOfLoc) (m : MachineData) : Prop :=
-  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc loc.frameBytes loc.got m ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp T sc S loc.frameBytes loc.got m ∧
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) (loc.frame m)

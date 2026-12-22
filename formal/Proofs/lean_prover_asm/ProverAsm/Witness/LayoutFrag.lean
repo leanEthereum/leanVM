@@ -112,7 +112,7 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0 scL proveLayoutOfL
     · simp only [InRange, workerBytes] at h; omega
     · omega
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
-  · rw [addr_topology]; unfold NoWrap; decide
+  · unfold OffStack; rw [addr_topology, rsp_sL]; unfold NoWrap Apart; decide
   · rw [addr_topology]
     rintro (h | h | ⟨j, hj, -⟩)
     · simp only [InRange, off, poolBytes] at h; bv_omega
