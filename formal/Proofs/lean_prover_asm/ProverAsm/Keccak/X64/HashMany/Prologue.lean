@@ -60,6 +60,9 @@ def alignedBase (m0 : MachineData) : BitVec 64 :=
 def Out (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (stackOf m0 (hashManyStack S)) (8 + max keccakFStack S) a
 
+/-- No heap part of the frame. -/
+def noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
+
 /-- After the prologue: ghost 40 is the aligned frame's base. -/
 def Pf (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop := fun g _ => g 40 = alignedBase m0
 
@@ -140,7 +143,7 @@ variable [Host] {k : Nat} {S : Nat} {m0 : MachineData}
 /-- **The prologue**: from the entry, with the stack `HashManyPre` asks for, the machine reaches the
 cut after the prologue, the aligned frame's base its ghost 40. -/
 theorem prologue_spec (hp : Placed code k) (hst : StackOk m0 (hashManyStack S)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) frameC (Pf m0) g st)
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hnR, hR8, hmap⟩ := hst
   have hn := hashManyStack_eq S
@@ -165,8 +168,8 @@ theorem prologue_spec (hp : Placed code k) (hst : StackOk m0 (hashManyStack S)) 
     · obtain ⟨rfl, -, -⟩ := entryC_regions h
       obtain ⟨rfl, -, -⟩ := entryC_regions h'
       exact absurd rfl hne
-  have hA := At2.entry2 (k := k) (Out := Out S m0) (P := fun _ _ => True) (rest := []) (labs := [])
-    (lw := []) (ret := 0) hwf (fun w hw => by cases hw) (fun r b sz h i hi hout => by
+  have hA := At2.entry2 (k := k) (Out := Out S m0) (H := noH) (P := fun _ _ => True) (rest := [])
+    (labs := []) (lw := []) (ret := 0) hwf.toWFRo (fun w hw => by cases hw) (fun r b sz h i hi hout => by
       obtain ⟨-, rfl, rfl⟩ := entryC_regions h
       rw [hg17] at hout
       unfold Out InRange stackOf at hout
@@ -174,7 +177,7 @@ theorem prologue_spec (hp : Placed code k) (hst : StackOk m0 (hashManyStack S)) 
   refine At2.walk hp hA (cuts := [10]) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept hA.wf)
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hval : gOf σf (entryC.envAt k (entryG m0 48 []) m0) 40 = alignedBase m0 := by
     show BinOp.apply .sub .W64 (BinOp.apply .and .W64 (entryG m0 48 [] 17 + BitVec.ofInt 64 0)
       (BitVec.ofNat 64 18446744073709551584)) (BitVec.ofNat 64 3136) = _
@@ -183,13 +186,13 @@ theorem prologue_spec (hp : Placed code k) (hst : StackOk m0 (hashManyStack S)) 
   have h17 : gOf σf (entryC.envAt k (entryG m0 48 []) m0) 17 = rspOf m0 - BitVec.ofNat 64 48 := hg17
   obtain ⟨hb1, hb2, hb3⟩ := aligned_bounds (m0 := m0) hn hnR
   refine .done _ ⟨_, hA.next (B := frameC) hm hpc (σ := σf) (p := 1) (lim := [(0, 0, 48)])
-    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ hval⟩
+    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_ hval⟩
   · intro r hr b sz h
     rcases frameC_regions h with ⟨rfl, -, -⟩ | ⟨rfl, hb, rfl⟩
     · omega
     have hbv : b = alignedBase m0 := hb.trans hval
     subst hbv
-    refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun r2 b2 n2 hne h2 => ?_,
+    refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun r2 b2 n2 hne h2 _ => ?_,
       fun _ i hi hout => ?_, fun hb => by simp [frameC] at hb⟩
     · have := hmap ((alignedBase m0).toNat - (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat + i)
         (by omega)
@@ -216,6 +219,12 @@ theorem prologue_spec (hp : Placed code k) (hst : StackOk m0 (hashManyStack S)) 
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, and31]
     omega
+  · rintro a (⟨q, hq, b, sz, hb, h1, h2⟩ | h)
+    · simp only [Cut2.entry, Cut.entry, List.nil_append, List.mem_singleton] at hq
+      subst hq
+      obtain ⟨-, rfl, rfl⟩ := entryC_regions hb
+      exact .inl ⟨(0, 0, 48), by simp [frameC], _, 56, rfl, h1, h2⟩
+    · exact h.elim
 
 end
 
