@@ -20,7 +20,7 @@ open NativeRustcVm.Layout (OffsetsFit)
 public section
 
 /-- `total - 1`, saturating (`subq $1`, `cmovae`). -/
-theorem satsub_eval [Labels] (env : Env) {t : Nat} (h : ((Sym.reg .rdx).eval env).toNat = t) :
+theorem satsub_eval [Kraken.Labels] (env : Env) {t : Nat} (h : ((Sym.reg .rdx).eval env).toNat = t) :
     ((Sym.ite (SBool.cmp .ult .W64 (.reg .rdx) (.lit 1)).not
       (.bin .sub .W64 (.reg .rdx) (.lit 1)) (.lit 0)).eval env).toNat = t - 1 := by
   show (if (SBool.not (SBool.cmp .ult .W64 (.reg .rdx) (.lit 1))).eval env = true then
@@ -54,7 +54,7 @@ theorem loop (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
 
 /-- **The end** `b23` to `b25`: `bit_length(total - 1)` and the offsets returned. -/
 theorem finish (hp : Placed code k)
-    (hbl : Spec (label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hpre : StackOffsetsPre m0)
+    (hbl : Spec (Kraken.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hpre : StackOffsetsPre m0)
     (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h

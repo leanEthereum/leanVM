@@ -91,7 +91,7 @@ theorem limbProj_c2 : LimbProj EW.c2 := ⟨fun _ _ ↦ rfl, fun _ ↦ rfl, rfl�
 theorem mulX_toBitVec (u : UInt64) : (mulX u).toBitVec = NativeRustcVm.Field.timesX u.toBitVec := by
   rw [NativeRustcVm.Field.timesX_eq, UInt64.ofBitVec_toBitVec]
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 /-- **The forms of a partial window**: its entries' and next power's limbs, from the power's. -/
 theorem window_forms {pr : EW → UInt64} (hpr : LimbProj pr) {q : EW} {f : Form} (n : Nat)

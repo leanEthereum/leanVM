@@ -24,7 +24,7 @@ structure Args (m0 : MachineData) (L : LayoutW) (m : MachineData) : Prop where
   x20 : (m.regs.getXReg .X20).toNat = max (vcOf L) 1
   x21 : m.regs.getXReg .X21 = m0.regs.X2
 
-structure Body [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
+structure Body [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
     (cs : Array ColumnClaimW) (m0 m : MachineData) : Prop where
   fr : Fr (reb m0 m.dmem) 896 N slots keep (fun _ ↦ False) m
   args : Args m0 L m
@@ -33,7 +33,7 @@ structure Body [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW)
   kept : Kept m0.dmem m.dmem
   same : SameOutside m0.dmem m.dmem (Out m0)
 
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (pub : Vector UInt64 4)
     (cs : Array ColumnClaimW) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ PublicInputPhasePost a s L pub cs m0 st.data
 
@@ -109,7 +109,7 @@ theorem branch_push (hS : StackOk m0 N) {d : DataMem} (hk : Kept m0.dmem d)
     (cont : ∀ st, Fr (reb m0 d) 896 N slots keep (fun q ↦ InRange m0.regs.X3.toBitVec claimsBytes q) st.data →
       st.data.dmem = m.dmem →
       (∀ r ∈ [XReg.X0, .X19, .X20, .X21], st.data.regs.getXReg r = m.regs.getXReg r) →
-      st.pc = (if fits then Host.addrOf (j + b.length) else Labels.label NativeRustcVmArm.Vm.PublicInputPhase.label_4) →
+      st.pc = (if fits then Host.addrOf (j + b.length) else Kraken.Labels.label! NativeRustcVmArm.Vm.PublicInputPhase.label_4) →
       Eventually (step1 Host.exe) (Goal a s L pub cs m0) st) :
     Eventually (step1 Host.exe) (Goal a s L pub cs m0) ⟨m, Host.addrOf j⟩ := by
   refine Bus.Gkr.Fr.runBlock (StackOk.rebase hS hk) le_N rfl hf hb hs hmem hsp hkeep (by decide)

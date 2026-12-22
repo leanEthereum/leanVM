@@ -70,7 +70,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- The prologue sets the commitment's exact dimensions and saves the caller's frame. -/
 theorem entry (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hrc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel)
+    (hrc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel)
       (ReadCommitmentPre a s) (ReadCommitmentPost a s))
     (cont : ∀ st s1, st.pc = Host.addrOf (k + b2Offset) → NFr m0 st.data → Regs m0 st.data →
       NativeRustcVm.WordAt st.data.dmem m0.regs.SP.toBitVec (whirStackArg m0 0) →

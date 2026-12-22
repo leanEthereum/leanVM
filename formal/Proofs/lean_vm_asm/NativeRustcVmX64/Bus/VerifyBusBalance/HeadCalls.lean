@@ -148,9 +148,9 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 /-- **`bus_layout(272, fw, n, blocks, len, layout)`** from the frame: the side's layout, of the
 framework sizes `fw`. -/
 theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel ∧ retOf st.data = next)
     {side : Nat} {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (hitgot : it ∈ [.pushBlocks, .pullBlocks, .countBlocks])
@@ -222,9 +222,9 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
 
 /-- **`memcpy(dst, src, n)`** within the frame. -/
 theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
     {dst src n : Nat} (hd1 : 88 ≤ dst) (hd : dst + n ≤ 7120) (hs1 : 88 ≤ src)
     (hs : src + n ≤ 7120) (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (xdi : reg st.data .rdi = loc m0 dst) (xsi : reg st.data .rsi = loc m0 src)

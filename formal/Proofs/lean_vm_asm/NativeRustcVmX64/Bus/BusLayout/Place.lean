@@ -28,7 +28,7 @@ structure PEnd (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
   part : Part st.dmem L bl m0 (nf m0 + bl.length)
 
 /-- A word of the frame, loaded at an index. -/
-theorem load_idx [Labels] {m0 d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem load_idx [Kraken.Labels] {m0 d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {o j : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) (o + 8 * j)) w)
     (hc : d.regs.get64 .rcx = BitVec.ofNat 64 j) (hj : j < 59) :
     (Sym.loadx 0 o (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8).eval

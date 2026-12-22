@@ -58,7 +58,7 @@ private theorem turns (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : M
 
 /-- `ring_coefficients` writes the exact 64 cubic-field coefficients. -/
 public theorem ringCoefficients_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec) (hmcpy : CopySpec) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost := by
   intro m h
   exact enter h hp hmcpy fun fin hpc hc hb hg hr ↦ turns h hp hmul hsq 7 0 rfl hpc hc hb hg hr
 

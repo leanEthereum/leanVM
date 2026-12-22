@@ -34,27 +34,27 @@ theorem plainLinks {ds : List Directive} {T U : SState} {x : Exit}
 
 theorem branch (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off next dest : Nat}
     (hin : ds.IsInfixAt code off) (hne : ds ≠ []) (hn : off + ds.length = next)
-    {l : Label} (hl : Labels.label l = Host.addrOf (k + dest)) {T U : SState} {b : Bool}
+    {l : Label} (hl : Kraken.Labels.label! l = Host.addrOf (k + dest)) {T U : SState} {b : Bool}
     (hc : ∀ d : MachineData, (condOf ds T).eval (envS m0 d F [] (vals m0) 0) = b)
     (hok : plainOk ds T U (.cond (condOf ds T) l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k (if b then dest else next) U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jcond (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn hl (Bool.and_eq_true_iff.mp hok).1
+  exact jcond (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hn hl (Bool.and_eq_true_iff.mp hok).1
     (fun d _ _ ↦ hc d) (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd
     (fun _ _ _ _ _ ↦ trivial) h
 
 theorem jump (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off dest : Nat}
-    (hin : ds.IsInfixAt code off) (hne : ds ≠ []) {l : Label} (hl : Labels.label l = Host.addrOf (k + dest))
+    (hin : ds.IsInfixAt code off) (hne : ds ≠ []) {l : Label} (hl : Kraken.Labels.label! l = Host.addrOf (k + dest))
     {T U : SState} (hok : plainOk ds T U (.jump l) = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k dest U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jjump (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hl (Bool.and_eq_true_iff.mp hok).1
+  exact jjump (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hl (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
 
 theorem fall (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive} {off next : Nat}
@@ -62,22 +62,23 @@ theorem fall (hp : Placed code k) (hpre : NovelEvalPre m0) {ds : List Directive}
     {T U : SState} (hok : plainOk ds T U .fall = true)
     (hU : U.regions = [F + 8] ∧ U.flags = atomFlags ∧ U.labels = [] ∧ U.aliases = [] ∧ U.bounds = [] ∧
       U.known = [] ∧ U.roRegions = [])
-    {st : MachineState} (h : At0 m0 k off T st) :
+    {st : MachineState} (h : At0 m0 k off T st) (hvregs : U.vregs = [] := by rfl) :
     Eventually (step1 Host.exe) (At0 m0 k next U) st := by
   obtain ⟨hsz, hfl, hlab, hal, hbd, hkw, hro⟩ := hU
-  exact jfall (hknown := hkw) (hro := hro) hp (lay0 hpre) hin hne hn (Bool.and_eq_true_iff.mp hok).1
+  exact jfall (hknown := hkw) (hro := hro) (hvregs := hvregs) hp (lay0 hpre) hin hne hn (Bool.and_eq_true_iff.mp hok).1
     (fun _ _ _ _ ↦ plainLinks hok) hsz hfl hlab (fun _ _ ↦ noAl hal) hbd (fun _ _ _ _ _ ↦ trivial) h
 
 theorem window {off j : Nat} {T : SState} {st : MachineState} (h : At0 m0 k off T st)
-    (hok : SwOk T (useWhat j T) = true) (hkw : T.known = []) (hro : T.roRegions = []) : AtN m0 k off (whatWin m0 j) (useWhat j T) st := by
+    (hok : SwOk T (useWhat j T) = true) (hkw : T.known = []) (hro : T.roRegions = [])
+    (hvregs : (useWhat j T).vregs = [] := by rfl) : AtN m0 k off (whatWin m0 j) (useWhat j T) st := by
   -- A template has no known bytes in the region being replaced.
-  exact At.relay (hknown := hkw) (hro := hro) h hok rfl (fun _ _ ↦ whatAlias) (fun _ ho ↦ (noOut ho).elim)
+  exact At.relay (hknown := hkw) (hro := hro) (hvregs := hvregs) h hok rfl (fun _ _ ↦ whatAlias) (fun _ ho ↦ (noOut ho).elim)
 
 theorem unwindow {off j : Nat} {T : SState} {st : MachineState}
     (h : AtN m0 k off (whatWin m0 j) T st) (hok : SwOk T (noWindow T) = true)
-    (hkw : T.known = []) (hro : T.roRegions = []) :
+    (hkw : T.known = []) (hro : T.roRegions = []) (hvregs : (noWindow T).vregs = [] := by rfl) :
     At0 m0 k off (noWindow T) st :=
-  At.relay (hknown := hkw) (hro := hro) h hok rfl (fun _ _ ↦ noAl rfl) (fun _ ho ↦ (noOut ho).elim)
+  At.relay (hknown := hkw) (hro := hro) (hvregs := hvregs) h hok rfl (fun _ _ ↦ noAl rfl) (fun _ ho ↦ (noOut ho).elim)
 
 /-- By the time the count is limited, exactly the model's basis words have been stored. -/
 @[expose] def Ready (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
@@ -368,7 +369,7 @@ theorem run45_t45 (hp : Placed code k) (hpre : NovelEvalPre m0) {st : MachineSta
   fall hp hpre b45_in_code (by decide +kernel) (by decide +kernel)
     (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ h
 
-theorem double0 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double0 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 0 < wn m0) (hs : (basisOf m0 0).size = 1) (hc : 1 < cnt m0)
     {st : MachineState} (h : At0 m0 k b4Offset t3 st) :
     Eventually (step1 Host.exe) (At0 m0 k b5Offset t5) st := by
@@ -376,7 +377,7 @@ theorem double0 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   have hC := chain hp hkmul hpre hj hs hc (by decide) group0 (by decide) group0_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double1 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double1 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 1 < wn m0) (hs : (basisOf m0 1).size = 2) (hc : 2 < cnt m0)
     {st : MachineState} (h : At0 m0 k b7Offset (noWindow t7) st) :
     Eventually (step1 Host.exe) (At0 m0 k b9Offset t9) st := by
@@ -384,7 +385,7 @@ theorem double1 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   have hC := chain hp hkmul hpre hj hs hc (by decide) group1 (by decide) group1_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double2 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double2 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 2 < wn m0) (hs : (basisOf m0 2).size = 4) (hc : 4 < cnt m0)
     {st : MachineState} (h : At0 m0 k b14Offset (noWindow t14) st) :
     Eventually (step1 Host.exe) (At0 m0 k b18Offset t18) st := by
@@ -392,7 +393,7 @@ theorem double2 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   have hC := chain hp hkmul hpre hj hs hc (by decide) group2 (by decide) group2_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double3 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double3 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 3 < wn m0) (hs : (basisOf m0 3).size = 8) (hc : 8 < cnt m0)
     {st : MachineState} (h : At0 m0 k b20Offset (noWindow t20) st) :
     Eventually (step1 Host.exe) (At0 m0 k b28Offset t28) st := by
@@ -400,7 +401,7 @@ theorem double3 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   have hC := chain hp hkmul hpre hj hs hc (by decide) group3 (by decide) group3_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
-theorem double4 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem double4 (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hj : 4 < wn m0) (hs : (basisOf m0 4).size = 16) (hc : 16 < cnt m0)
     {st : MachineState} (h : At0 m0 k b29Offset (noWindow t29) st) :
     Eventually (step1 Host.exe) (At0 m0 k b45Offset t45) st := by
@@ -409,7 +410,7 @@ theorem double4 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
 
 /-- The guarded straight-line `What` blocks finish with the same stopped basis as the model. -/
-theorem basis (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
+theorem basis (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! scalarLabel) KmulPre KmulPost)
     (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32) {st : MachineState} (h : At0 m0 k b2Offset t1 st) :
     Eventually (step1 Host.exe) (Ready m0 k) st := by
   have h0 : (basisOf m0 0).size = 1 := by simp [basisOf, NativeRustcVm.Whir.novelPre_zero]

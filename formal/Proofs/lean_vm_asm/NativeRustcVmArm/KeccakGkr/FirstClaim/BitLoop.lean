@@ -15,7 +15,7 @@ open NativeRustcVm.KeccakGkr (weightsBytes)
 
 @[expose] public section
 
-abbrev KmulSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost
+abbrev KmulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 inductive Pass where | first | second
 
@@ -413,7 +413,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : FirstClaimPre i
     rw [hnext]
     exact offset_eq (Nat.le_trans (Nat.add_le_add_left (Nat.succ_le_of_lt hj) _) hend) hend
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64] at py
-  change y.pc = (if !(a + 24#64 == p.stop.eval _) then Labels.label p.back
+  change y.pc = (if !(a + 24#64 == p.stop.eval _) then Kraken.Labels.label! p.back
     else Host.addrOf (k + p.store + p.storeBlock.length)) at py
   rw [stopEval, hdone, Nat.add_assoc, write_next] at py
   refine ⟨?_, by', ha, ?_, ?_, fun e ↦ keepWord (h.stop₂ e) (by decide), ?_, ?_, ?_, ?_,

@@ -111,7 +111,7 @@ theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm
 
 /-- **`placements_of`, the stack's log-size and lanes, the return.** -/
 theorem finish (hp : Placed code k)
-    (hpl : Spec (Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
+    (hpl : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost)
     {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {lm lb : Nat} {rows : Array Nat}
     (hrs : rows.size = 6) (hlm : lm ≤ 30) (hlb : lb ≤ 30) (hr : ∀ t < 6, rows.getD t 0 ≤ 2 ^ 30)
     (hres : buildLayout bc m0.regs.X1.toNat (rowsOf m0) = some (layoutF lm lb rows))

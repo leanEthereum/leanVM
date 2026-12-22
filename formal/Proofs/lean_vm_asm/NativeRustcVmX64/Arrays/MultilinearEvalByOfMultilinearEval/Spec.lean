@@ -14,8 +14,8 @@ public section
 
 /-- The placed verifier helper writes its result at RDI, using the proved cubic multiplier. -/
 theorem mleOfMultilinearEval_spec [Host] {p : Nat} (hp : Placed code p)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost := by
   intro m hpre
   rw [hp.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entry_at]

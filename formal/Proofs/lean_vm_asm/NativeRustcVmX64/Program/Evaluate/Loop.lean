@@ -57,13 +57,13 @@ variable {m0 : MachineData}
 theorem hlw : 24 * (lowW m0).toList.length ≤ nL := by
   rw [lowW_length]; have := pow_lowN (m0 := m0); show _ ≤ 24 * 8192; omega
 
-theorem eval_ptr0 [Labels] {m : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
+theorem eval_ptr0 [Kraken.Labels] {m : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (envS m0 m 224 (rsE m0) vals ret) =
       stackBelow m0 224 + BitVec.ofNat 64 o := by
   show stackBelow m0 224 + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast]
 
-theorem rsp_call [Labels] {m mc : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64}
+theorem rsp_call [Kraken.Labels] {m mc : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hm : Match (envS m0 m 224 (rsE m0) vals ret) S mc)
     (hsp : S.reg .rsp = some (.ptr 0 0)) : rspOf mc = stackBelow m0 224 := by
   show mc.regs.get64 .rsp = _
@@ -83,7 +83,7 @@ theorem frame_stack (h : P m0) {o n : Nat} (hon : o + n ≤ 224) {q : BitVec 64}
   omega
 
 /-- A callee output in one of the slots omitted by a template does not invalidate its writes. -/
-private theorem slot_miss [Labels] (h : P m0) {T : SState} (hT : missK T = true)
+private theorem slot_miss [Kraken.Labels] (h : P m0) {T : SState} (hT : missK T = true)
     {o n : Nat} (hslot : (o = 40 ∧ n = 8) ∨ (o = 72 ∧ n = 24) ∨ (120 ≤ o ∧ o + n ≤ 176))
     {vals : Nat → BitVec 64} {mc : MachineData} {ret : BitVec 64} {r : Nat} {b : BitVec 64}
     {sz j : Nat} {v : Sym} {t : Nat}
@@ -113,7 +113,7 @@ variable [Host] {k : Nat}
 
 /-- `eq_eval_fn` puts the high weight in the frame and leaves the cursor and `low` intact. -/
 private theorem iterWeight (hp : Placed code k) (h : P m0)
-    (hef : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0) {st : MachineState}
     (hat : At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (IM m0 acc) st) :
@@ -174,9 +174,9 @@ private theorem iterWeight (hp : Placed code k) (h : P m0)
 
 /-- **A block's weight and value**: from `b5` to `b7` with `block_value`'s result. -/
 theorem iterA (hp : Placed code k) (h : P m0)
-    (hef : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hbv : Spec (Labels.label NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0) (hacc : acc.2 ≤ wN m0)
     {st : MachineState}
@@ -296,7 +296,7 @@ theorem rest_some {b : Nat} {acc : EW × Nat} {v : EW} {n : Nat} (hb : b < 2 ^ h
   rfl
 
 omit [Host] in
-theorem load_frame [Labels] {m : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64} {o : Nat}
+theorem load_frame [Kraken.Labels] {m : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64} {o : Nat}
     {x : UInt64} (h : WordAt m.dmem (stackBelow m0 224 + BitVec.ofNat 64 o) x) :
     (envS m0 m 224 (rsE m0) vals ret).load 0 o 8 = x.toBitVec := by
   rw [load_eq_wordOf]
@@ -304,7 +304,7 @@ theorem load_frame [Labels] {m : MachineData} {vals : Nat → BitVec 64} {ret : 
 
 omit [Host] in
 /-- `b8` copies the block value from the previous call's return slot. -/
-private theorem copied_value [Labels] {m mc : MachineData} {ret : BitVec 64} {vals : Nat → BitVec 64}
+private theorem copied_value [Kraken.Labels] {m mc : MachineData} {ret : BitVec 64} {vals : Nat → BitVec 64}
     {v : EW} (hm : Match (envS m0 m 224 (rsE m0) vals ret) (after b8 t5) mc)
     (hv : EWAt m.dmem (off (fR m0) 8) v) : EWAt mc.dmem (fV m0) v := by
   obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp hv
@@ -328,7 +328,7 @@ private theorem copied_value [Labels] {m mc : MachineData} {ret : BitVec 64} {va
 
 /-- The multiplication uses only the three mapped local slots and returns the product at `72`. -/
 private theorem iterMul (hp : Placed code k) (h : P m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {b : Nat} {acc : EW × Nat} {v : EW} {n : Nat} (hv : bv m0 acc = some (v, n)) {st : MachineState}
     (hat : At m0 224 NE k b8Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (I7 m0 b acc) st) :
     Eventually (step1 Host.exe) (At m0 224 NE k b9Offset (rsE m0) wr t8
@@ -382,7 +382,7 @@ private theorem iterMul (hp : Placed code k) (h : P m0)
 /-- **A block's product and sum**: from `b7` to `fail13`'s goal, or to `b5` (another block) or
 `b10` (the last), the total and the cursor after the block. -/
 theorem iterB (hp : Placed code k) (h : P m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h64 : pN m0 < 64) {b : Nat} {acc : EW × Nat} (hb : b < 2 ^ hN m0)
     (hres : resE m0 = rest (prg m0) (lowW m0) (hpt m0) b acc) {st : MachineState}
     (hat : At m0 224 NE k b7Offset (rsE m0) wr t5 (vv m0 (s5 m0 b acc)) (I7 m0 b acc) st) :

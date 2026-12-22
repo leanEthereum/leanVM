@@ -18,11 +18,11 @@ open LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- The registers at `b19`: after the address's copy. -/
 def RegsB (m : MachineData) : Prop :=
-  RegIs m .rbx (BitVec.ofNat 64 22) ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
+  RegIs m .rbx (BitVec.ofNat 64 22) ∧ RegIs m .r12 (Kraken.Labels.label! "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 728) ∧ RegIs m .r13 (BitVec.ofNat 64 22) ∧ RegIs m .rbp (r.off 202)
 
 variable {r}

@@ -30,9 +30,9 @@ theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : C
       rspOf st.data = rspOf m + 8#64 ∧
       reg st.data .rax = (if NativeRustc.Xmss.xmssVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m xmssStack) xmssStack) ∧
-      Saved m st.data) ⟨m, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
+      Saved m st.data) ⟨m, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
   have h0 := NativeRustcX64.Xmss.XmssVerify.entry_at
-  have hl : label NativeRustcX64.Xmss.XmssVerify.entryLabel =
+  have hl : Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel =
       Host.addrOf (k + NativeRustcX64.Xmss.XmssVerify.b0Offset) := hp.label h0
   rw [hl, NativeRustcX64.Xmss.XmssVerify.b0Offset, Nat.add_zero]
   exact run_correct ⟨m, pk, msg, sig, hpk, hmsg, hsig, k⟩ hp hc hpre h1 h2 h3 h4 h5 h6

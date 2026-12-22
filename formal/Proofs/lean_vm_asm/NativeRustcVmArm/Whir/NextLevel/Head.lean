@@ -47,7 +47,7 @@ structure AtPoint (a : NativeRustcVm.Region) (w : WhirStateW) (m0 st : MachineDa
 
 /-- The checked slot and point length suffice for all writes of the point sample. -/
 theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
+    (hsc : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
     {st : MachineState} {s1 : TState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (hf : NFr m0 st.data) (hr : Regs m0 st.data)

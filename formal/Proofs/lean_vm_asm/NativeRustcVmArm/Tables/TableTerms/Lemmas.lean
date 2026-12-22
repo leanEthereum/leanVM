@@ -61,7 +61,7 @@ theorem writeOk_of {env : Env} {S : SState} {szs : List Nat} {outR : List Bool}
     exact hle
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- **A word of the frame a block left alone.** -/
 theorem FW.block {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
@@ -83,7 +83,7 @@ theorem fw_write {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState
     fw m0 m' o = (loadSym S.mem 0 o 8).eval (Env.ofMachine m ((base m0 272, 272) :: rs)) :=
   match_wordOf hm hwf (r := 0) rfl hle
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of the frame is not a callee's. -/
 theorem frame_not_callee {m : MachineData} {N' j : Nat}
     (hsp : m.regs.SP.toBitVec = base m0 272) (hN : 272 + N' ≤ m0.regs.SP.toNat) (hj : j < 272) :
@@ -98,7 +98,7 @@ theorem frame_not_callee {m : MachineData} {N' j : Nat}
     NativeRustcVm.toNat_add_ofNat (by omega), base_toNat (by omega)] at hq
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame's words across a call** writing its stack below the frame and `X`. -/
 theorem FW.call {m m' : MachineData} {N' : Nat} {X : BitVec 64 → Prop}
     {L : List (Nat × BitVec 64)} (hsp : m.regs.SP.toBitVec = base m0 272)
@@ -162,7 +162,7 @@ theorem evi_outs (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
     (hj : j < 4024) : outs m0 (evi m0 i + BitVec.ofNat 64 j) :=
   .inr (.inr (evi_in h hi (NativeRustcVm.inRange_add hj (by norm_num))))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `out` is outputs. -/
 theorem out_outs {j : Nat} (hj : j < 32) : outs m0 (m0.regs.X0.toBitVec + BitVec.ofNat 64 j) :=
   .inl (NativeRustcVm.inRange_add hj (by norm_num))
@@ -193,7 +193,7 @@ theorem ts_keep (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
     TStateAt d' m0.regs.X1.toBitVec a si :=
   hts.frame hk (fun q hq ↦ ch_not_ts h hi (hW q hq)) hs
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- An entry's point and evaluations over bytes that stayed the same. -/
 theorem TableEvalAt.of_same {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
     (hx : TableEvalAt d p x) (hs : Same d d' p 4024) : TableEvalAt d' p x :=
@@ -233,7 +233,7 @@ theorem readIn_same (h : TableTermsPre a s heights forms m0) {m : MachineData}
     · exact Bus.not_inRange_of_apart (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp)) hr.1.2
         (ev_noWrap h) hj ho
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem tables_length : (NativeRustcVm.Data.Item.bytes .tables).length = 192 := by
   rw [tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes, tablesWords_length]
 

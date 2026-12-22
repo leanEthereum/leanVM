@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : EW} {e : Option EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {c : EW} {e : Option EW}
   {m0 m m' : MachineData}
 
 theorem ctx_of (h : RoundPolyPre a s c e m0) : Ctx m0 (tAt m0) a roundPolyStack 144 :=
@@ -237,7 +237,7 @@ theorem valPtr {env : Env} {S : SState} {r : XReg} {j : Nat} (hm : Match env S m
 theorem count_max (h : RoundPolyPre a s c e m0) : cnt m0 ≤ 5 :=
   h.2.2.2.2.2.1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Load the three limbs of an element from a region. -/
 theorem loadElem {env : Env} {d : Mem 64} {r o : Nat} {b : BitVec 64} {v : EW}
     (hd : env.mem0 = d) (hb : env.base r = b)

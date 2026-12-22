@@ -72,7 +72,7 @@ theorem le_mem : 7168 + 0 ≤ verifyBusBalanceStack := by decide
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-! ## The precondition's parts -/
 
@@ -123,12 +123,12 @@ theorem outs_not_frame : ∀ q, outs m0 q → ¬InRange (base m0 7168) 7168 q :=
 
 end
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of the frame at `o < 7168`. -/
 theorem loc_in (o : Nat) (ho : o < 7168) : InRange (base m0 7168) 7168 (loc m0 o) :=
   NativeRustcVm.inRange_add ho (by decide)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's byte `o` as a number. -/
 theorem loc_toNat {o : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o ≤ 7168) :
     (loc m0 o).toNat = m0.regs.SP.toNat - 7168 + o := by
@@ -138,13 +138,13 @@ theorem loc_toNat {o : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o ≤ 
   have hb := base_toNat (m0 := m0) (F := 7168) (by omega)
   rw [NativeRustcVm.toNat_add_ofNat (by omega), hb]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A byte of the frame at `o` outside `n` bytes of it at `o'`. -/
 theorem loc_not_loc {o o' n : Nat} (hS : StackOk m0 verifyBusBalanceStack) (ho : o < 7168)
     (hon : o' + n ≤ 7168) (hd : o < o' ∨ o' + n ≤ o) : ¬InRange (loc m0 o') n (loc m0 o) :=
   not_loc (by have := hS.2.1; have := N_ge; omega) hon ho hd
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `n` bytes of the frame at `o'` within `n'` bytes at `o`. -/
 theorem loc_mono {o o' n n' : Nat} (hS : StackOk m0 verifyBusBalanceStack) (h1 : o ≤ o')
     (h2 : o' + n' ≤ o + n) (h3 : o + n ≤ 7168) {q : BitVec 64} (hq : InRange (loc m0 o') n' q) :
@@ -206,7 +206,7 @@ end
 public section
 
 /-- Where a block's writes are: between offsets `lo` and `hi` of region `r`. -/
-theorem written_in [Labels] {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {sz : Nat}
+theorem written_in [Kraken.Labels] {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {lo hi : Nat}
     (hS : (S.mem.all fun w ↦ w.r == r && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) = true)
     {q : BitVec 64} (h : Written env S q) : b.toNat + lo ≤ q.toNat ∧ q.toNat < b.toNat + hi := by
@@ -223,9 +223,9 @@ end
 /-! ## Disjointness -/
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A range of the frame is in the frame. -/
 theorem loc_frame (hS : StackOk m0 verifyBusBalanceStack) {o n : Nat} (hon : o + n ≤ 7168)
     {q : BitVec 64} (hq : InRange (loc m0 o) n q) : InRange (base m0 7168) 7168 q := by
@@ -274,7 +274,7 @@ theorem cl_not_loc (h : VerifyBusBalancePre a s0 L m0) {q : BitVec 64}
     ¬InRange (loc m0 o) n q := fun h' ↦
   outs_not_frame h q (.inr (.inr hq)) (loc_frame (pre_stack h) hon h')
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Fewer bytes of the bus. -/
 theorem bus_sub {b : BitVec 64} (hnw : NativeRustcVm.NoWrap b busBytes) {o n : Nat}
     (hon : o + n ≤ busBytes) {q : BitVec 64} (hq : InRange (b + BitVec.ofNat 64 o) n q) :
@@ -288,7 +288,7 @@ theorem bus_sub {b : BitVec 64} (hnw : NativeRustcVm.NoWrap b busBytes) {o n : N
   rw [Sym.inRange_iff (by rw [busBytes_eq]; omega), busBytes_eq]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The forms are bytes of the bus. -/
 theorem forms_sub {b : BitVec 64} (hnw : NativeRustcVm.NoWrap b busBytes) {q : BitVec 64}
     (hq : InRange b formsBytes q) : InRange b busBytes q := by
@@ -314,7 +314,7 @@ theorem same_call {m0 m d : MachineData} (hS : StackOk m0 verifyBusBalanceStack)
 
 /-- **Bytes of the frame kept by a block** whose writes in the frame miss them, its other
 writes within their regions (`sizes`). -/
-theorem same_block [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem same_block [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
     (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
@@ -354,7 +354,7 @@ theorem keep_loc {m0 st : MachineData} {d : DataMem} (hS : StackOk m0 verifyBusB
 
 /-- **Bytes of the frame kept by a block** whose writes are in `[lo, hi)` of the frame (region
 `0`) or within their other regions, the bytes outside `[lo, hi)`. -/
-theorem same_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem same_out [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
     (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
@@ -373,7 +373,7 @@ theorem same_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)}
   · exact .inr h'
 
 /-- **Bytes of the frame kept by a block**, as `same_out`. -/
-theorem keep_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem keep_out [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S m')
     (hwf : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).WF) {sizes : List Nat}
     (hsz : (Env.ofMachine m ((base m0 7168, 7168) :: rs)).regions.map Prod.snd = sizes)
@@ -386,7 +386,7 @@ theorem keep_out [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)}
   NativeRustcVm.Layout.BytesAt.of_same h (same_out hm hwf hsz hw ho hd) le_rfl
 
 /-- **A byte a block of the frame wrote** is the frame's. -/
-theorem written_loc [Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem written_loc [Kraken.Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hS : (S.mem.all fun w ↦ w.r == 0 && decide (0 ≤ w.off) && decide (w.off + w.n ≤ 7168)) = true)
     {q : BitVec 64} (hq : Written (Env.ofMachine m ((base m0 7168, 7168) :: rs)) S q)
     (hF : 7168 ≤ m0.regs.SP.toNat) : InRange (loc m0 0) 7168 q := by
@@ -475,7 +475,7 @@ theorem fail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : 
 
 /-- The shared rejection branch's address. -/
 theorem fail_at (hp : Placed code k) :
-    Labels.label NativeRustcVmArm.Vm.VerifyBusBalance.label_23 = Host.addrOf (k + b55Offset) :=
+    Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyBusBalance.label_23 = Host.addrOf (k + b55Offset) :=
   hp.label (label_of_infix b55_in_code rfl)
 
 /-- The branch is taken exactly when its rejection test holds. -/

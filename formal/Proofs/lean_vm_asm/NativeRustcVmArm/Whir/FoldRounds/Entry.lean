@@ -63,7 +63,7 @@ private theorem alphaCount (pre : FoldRoundsPre a s w m) :
 theorem enter (hp : Placed code k) (pre : FoldRoundsPre a s w m) :
     Eventually (step1 Host.exe) (fun st ↦ Match (entryEnv m) callS st.data ∧
       PcOk (entryEnv m) (.call NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
-        (Host.addrOf (k + b3Offset + b3.length)) st) ⟨m, Labels.label entryLabel⟩ := by
+        (Host.addrOf (k + b3Offset + b3.length)) st) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   rw [hp.label (j := entryOffset) entry_at]
   have hwf := entryWf pre
   have ha := alphaCount pre
@@ -85,7 +85,7 @@ theorem enter (hp : Placed code k) (pre : FoldRoundsPre a s w m) :
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, ext_W64, low_W64,
       Env.ofMachine_regs] at hc0
     change st0.pc = (if (!up.ult 30#64 && !(up == 30#64)) = true then
-      Labels.label ".LFoldRounds_2" else _) at hc0
+      Kraken.Labels.label! ".LFoldRounds_2" else _) at hc0
     simp only [bv_ult_toNat, bv_beq_toNat, show up.toNat = _ from hsum,
       show (30#64 : BitVec 64).toNat = 30 from rfl, e0] at hc0
     by_cases hlt : w.alphas.size + m.regs.X1.toNat < 30
@@ -98,7 +98,7 @@ theorem enter (hp : Placed code k) (pre : FoldRoundsPre a s w m) :
     let up := old + m.regs.X1.toBitVec
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, ext_W64, low_W64,
       Env.ofMachine_regs] at hc1
-    change st1.pc = (if !(up.ult old) = true then Labels.label ".LFoldRounds_3" else _) at hc1
+    change st1.pc = (if !(up.ult old) = true then Kraken.Labels.label! ".LFoldRounds_3" else _) at hc1
     rw [bv_ult_toNat, show up.toNat = _ from hsum, show old.toNat = _ from haNat] at hc1
     simpa [show ¬w.alphas.size + m.regs.X1.toNat < w.alphas.size by omega,
       hp.label (j := b3Offset) label_3_at] using hc1

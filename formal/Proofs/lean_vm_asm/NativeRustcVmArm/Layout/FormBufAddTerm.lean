@@ -27,7 +27,7 @@ open NativeRustcVm (WordAt EWAt addr_add_add addr_add_zero toNat_add_ofNat short
 
 public section
 
-theorem ptr_zero_eval [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+theorem ptr_zero_eval [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
 theorem toBitVec_toUInt64 (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
@@ -45,7 +45,7 @@ theorem addr_beq {b : BitVec 64} {x y : Nat} (hx' : x < 2 ^ 64) (hy' : y < 2 ^ 6
     omega
 
 /-- A register no block's run changed. -/
-theorem reg_keep [Labels] {env : Env} {S₀ S₁ : SState} {m₀ m : MachineData} (hm₀ : Match env S₀ m₀)
+theorem reg_keep [Kraken.Labels] {env : Env} {S₀ S₁ : SState} {m₀ m : MachineData} (hm₀ : Match env S₀ m₀)
     (hm : Match env S₁ m) (x : XReg) (h₀ : S₀.reg x = some (.reg x))
     (h : S₁.reg x = some (.reg x)) : m.regs.getXReg x = m₀.regs.getXReg x :=
   Match.reg_eq hm₀ hm h₀ h
@@ -88,7 +88,7 @@ structure Ctx (m0 st : MachineData) : Prop where
   same : SameOutside m0.dmem st.dmem (InRange (fbase m0 96) 96)
   regs : ∀ r ∈ args, st.regs.getXReg r = m0.regs.getXReg r
 
-theorem Ctx.step [Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
+theorem Ctx.step [Kraken.Labels] {m0 st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState}
     (hc : Ctx m0 st) (hm₀ : Match (Env.ofMachine st rs) S₀ st)
     (hm : Match (Env.ofMachine st rs) S₁ st') (hwf : (Env.ofMachine st rs).WF)
     (hk : ok S₀ S₁ = true) : Ctx m0 st' := by
@@ -109,7 +109,7 @@ theorem Ctx.x2 {m0 st : MachineData} (hc : Ctx m0 st) : st.regs.X2 = m0.regs.X2 
   hc.regs .X2 (by simp [args])
 
 /-- The value of a register a block's final state gives. -/
-theorem reg_val [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
+theorem reg_val [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
     {v : Sym} (h : S.reg r = some v) : (m.regs.getXReg r).toBitVec = v.eval env :=
   hm.regs r v h
 
@@ -248,7 +248,7 @@ theorem pc_of {pc : Int64} {a b : Nat} (h : pc = Host.addrOf a) (e : a = b) : pc
 
 omit [Host] in
 /-- The scan's frame and a disjoint, mapped operand. -/
-private theorem wf_frame_pair [Labels] {f : FormW} {t : TermW} {m0 st : MachineData}
+private theorem wf_frame_pair [Kraken.Labels] {f : FormW} {t : TermW} {m0 st : MachineData}
     (hF : Facts f t m0) (hf : Fr m0 st) {b : BitVec 64} {n : Nat}
     (hr : Readable st b n) (ha : NativeRustcVm.Apart (fbase m0 96) 96 b n) :
     (Env.ofMachine st [(fbase m0 96, 96), (b, n)]).WF := by
@@ -256,7 +256,7 @@ private theorem wf_frame_pair [Labels] {f : FormW} {t : TermW} {m0 st : MachineD
   exact Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (hm i hi), hn⟩, hr, trivial⟩ (List.pairwise_pair.mpr ha)
 
 omit [Host] in
-private theorem frame_match [Labels] {f : FormW} {t : TermW} {m0 st : MachineData}
+private theorem frame_match [Kraken.Labels] {f : FormW} {t : TermW} {m0 st : MachineData}
     (hF : Facts f t m0) (hf : Fr m0 st) :
     (Env.ofMachine st [(fbase m0 96, 96)]).WF ∧
       Match (Env.ofMachine st [(fbase m0 96, 96)]) exitS st := by
@@ -292,7 +292,7 @@ private theorem slotA {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t
   offStack_sub hF.bo hF.bn h hn
 
 omit [Host] in
-private theorem half_write [Labels] {m st : MachineData} {fb u : BitVec 64} {S : SState}
+private theorem half_write [Kraken.Labels] {m st : MachineData} {fb u : BitVec 64} {S : SState}
     (hm : Match (Env.ofMachine m [(fb, 96), (u, 32)]) S st)
     {o v : Nat} {s : Sym} (ho : o + 2 ≤ 32)
     (hw : ∀ i < 2, findWrite 1 (o + i) S.mem = some (s, i))
@@ -305,7 +305,7 @@ private theorem half_write [Labels] {m st : MachineData} {fb u : BitVec 64} {S :
   exact h
 
 /-- A new monomial: copy the packed coefficient without assuming anything about padding bytes. -/
-theorem push (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
+theorem push (hp : Placed code k) (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset)) (hc : Ctx m0 st.data)
     (hlt : f.size < 247) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols)
     (h19 : st.data.regs.X19 = f.size.toUInt64)
@@ -607,7 +607,7 @@ theorem env_nil_regs (m : MachineData) (r : XReg) :
     (Env.ofMachine m []).regs r = (m.regs.getXReg r).toBitVec := rfl
 
 /-- **`.L3`**: past the last term, `b10` appends or fails; else the head at the next term. -/
-theorem next (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
+theorem next (hp : Placed code k) (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddTerm.b3Offset))
     (hN : Next f t m0 i st.data) : Eventually (step1 Host.exe) (Turn (k := k) f t m0 i) st := by
   have hb := hF.bnat
@@ -675,7 +675,7 @@ theorem ofNat_sub_one {x : BitVec 64} {n : Nat} (h : x.toNat = n) (hn : 0 < n) :
   rfl
 
 /-- **`.L6`**: the columns compared one halfword a turn; all equal: `found`; one unequal: `next`. -/
-theorem inner (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
+theorem inner (hp : Placed code k) (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {i : Nat} : ∀ (fuel j : Nat) {st : MachineState}, t.cols.size - j = fuel →
     st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddTerm.b6Offset) → Inner f t m0 i j st.data →
     Eventually (step1 Host.exe) (Turn (k := k) f t m0 i) st := by
@@ -821,7 +821,7 @@ theorem inner (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm
 
 /-- **`.L4`**: term `i`'s degree against `d` (`b4`): unequal, `next`; equal, `b5` sets up the
 columns' comparison. -/
-theorem head (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
+theorem head (hp : Placed code k) (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.FormBufAddTerm.b4Offset))
     (hH : Head f t m0 i st.data) : Eventually (step1 Host.exe) (Turn (k := k) f t m0 i) st := by
   have hb := hF.bnat
@@ -911,8 +911,8 @@ theorem end_addr (b : BitVec 64) (n : Nat) :
   omega
 
 /-- **`FormBuf::add_term`'s contract.** -/
-theorem formBufAddTerm_spec (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} :
-    Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
+theorem formBufAddTerm_spec (hp : Placed code k) (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) := by
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hb := hF.bnat

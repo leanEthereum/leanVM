@@ -56,7 +56,7 @@ theorem LS.move (hs : LS m0 b acc st) (hf : Fr m0 st') (n : Nat)
 theorem live_saved : ∀ r ∈ liveRegs, calleeSaved r = true := by decide
 
 /-- Recover a symbolic block's register equalities on the loop registers. -/
-theorem live_kept [Labels] {S₀ S : SState} (hm₀ : Match (Env.ofMachine st [(fb m0, 224)]) S₀ st)
+theorem live_kept [Kraken.Labels] {S₀ S : SState} (hm₀ : Match (Env.ofMachine st [(fb m0, 224)]) S₀ st)
     (hm : Match (Env.ofMachine st [(fb m0, 224)]) S st')
     (hk : keepsRegs S₀ S liveRegs = true) :
     ∀ r ∈ liveRegs, st'.regs.getXReg r = st.regs.getXReg r := by
@@ -88,7 +88,7 @@ variable [Host] {k : Nat}
 
 /-- The high-coordinate selector weight, returned to `b6`. -/
 theorem callEq (hp : Placed code k) (h : P m0)
-    (hef : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hef : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (h64 : pN m0 < 64) {s : MachineState} (hs : LS m0 b acc s.data)
     (hpc : s.pc = Host.addrOf (k + b5Offset)) :
@@ -171,7 +171,7 @@ private theorem block_call_frame (h : P m0) {mc st' : MachineData} (hfr : Fr m0 
 
 /-- One block value, on the loop's inputs; on success its cursor is installed in the loop state. -/
 theorem callBV (hp : Placed code k) (h : P m0)
-    (hbv : Spec (Labels.label NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
+    (hbv : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramBlockValue.entryLabel)
       ProgramBlockValuePre ProgramBlockValuePost)
     {s : MachineState} (hs : LS m0 b acc s.data) (hpc : s.pc = Host.addrOf (k + b6Offset))
     (ha : acc.2 ≤ wN m0) {weight : EW}

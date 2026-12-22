@@ -42,7 +42,7 @@ abbrev fenv (m0 st : MachineData) (rs : List (BitVec 64 × Nat)) : Env :=
   Env.ofMachine st ((base m0 frameBytes, frameBytes) :: rs)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (level : Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (w : WhirStateW) (m0 : MachineData) : Prop where
@@ -98,7 +98,7 @@ theorem loc_toNat {m0 : MachineData} (hN : frameBytes ≤ m0.regs.SP.toNat) {o :
   rw [NativeRustcVm.toNat_add_ofNat (by rw [base_toNat hN]; omega), base_toNat hN]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {m0 : MachineData}
 
 theorem Ctx.of_pre (h : FinalLevelPre a s0 level ba b w m0) : Ctx a s0 level ba b w m0 := by

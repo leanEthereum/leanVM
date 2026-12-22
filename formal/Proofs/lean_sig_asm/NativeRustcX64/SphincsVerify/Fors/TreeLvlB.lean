@@ -20,11 +20,11 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 /-- **At `b63`**: the hasher's state zero, its buffer the 82 bytes `seed | address | children`,
 R15 `memcpy`, R12 hasher A, R13 the length 82. -/
-structure N2 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
+structure N2 [Kraken.Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep1 r c z m
   hz : z < 10
-  r15 : Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
+  r15 : Run.RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec
   r12 : Run.RegIs m .r12 (r.off 9944)
   r13 : Run.RegIs m .r13 (BitVec.ofNat 64 82)
   st : BytesAt m.dmem (r.off 9944) (List.replicate 200 0)
@@ -182,7 +182,7 @@ theorem node_fill (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hf₆ : Fill r c z 20 r.seed m₆ := hf₅.call hK₆ hkc₆ (by omega) (by omega) (by omega) (by omega)
   have hbuf₆ : BytesAt m₆.dmem (r.off 10144) (r.seed ++ nodeAdrsOf r c z) :=
     BytesAt.cat hf₆.buf hcp (by rw [hseed])
-  have g12 : Run.RegIs m₆ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₆ rfl (regIs_label hm₅ rfl)
+  have g12 : Run.RegIs m₆ .r15 (Kraken.Labels.label! "memcpy").toBitVec := RegIs.of_saved hS₆ rfl (regIs_label hm₅ rfl)
   have g13 := regKeep hm₅ hS₆ rfl rfl g13
   have grbp : Run.RegIs m₆ .rbp (BitVec.ofNat 64 22) := RegIs.of_saved hS₆ rfl (regIs_lit hm₅ rfl)
   have gr14 := regKeep hm₅ hS₆ rfl rfl gr14
@@ -299,7 +299,7 @@ theorem node_fill (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     hf₁₂.call hK₁₃ hkc₁₃ (by omega) (by rw [hlb₆]; omega) (by omega) (by rw [hlb₆]; omega)
   have hbuf₁₃ : BytesAt m₁₃.dmem (r.off 10144) (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z) :=
     BytesAt.cat hf₁₃.buf hcp (by rw [hlb₆])
-  have g12 : Run.RegIs m₁₃ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₁₃ rfl (regIs_label hm₁₂ rfl)
+  have g12 : Run.RegIs m₁₃ .r15 (Kraken.Labels.label! "memcpy").toBitVec := RegIs.of_saved hS₁₃ rfl (regIs_label hm₁₂ rfl)
   have g13 := regKeep hm₁₂ hS₁₃ rfl rfl g13
   have grbp : Run.RegIs m₁₃ .rbp (BitVec.ofNat 64 40) := RegIs.of_saved hS₁₃ rfl (regIs_lit hm₁₂ rfl)
   have gr14 := regKeep hm₁₂ hS₁₃ rfl rfl gr14

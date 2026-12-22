@@ -27,7 +27,7 @@ abbrev slots : Slots :=
 /-- The prologue's `memset`, including the loader slot that resolves its target. -/
 def entryS : SState :=
   (init [2288, 8] [(.rsp, .ptr 0 2256)] [] []
-    [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
+    [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
 
 def body : SState := init [2288] [(.rsp, .ptr 0 8)]
 
@@ -39,11 +39,11 @@ def workSi : SState := init [2288, 35344] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
 
 def copyS : SState :=
   (init [2288, 8] [(.rsp, .ptr 0 8)] [] []
-    [(.gotSlot "memcpy", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
+    [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
 
 def zeroS : SState :=
   (init [2288, 8] [(.rsp, .ptr 0 8)] [] []
-    [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
+    [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
 
 /-- The symbolic writes are all in region 0, within the given half-open frame ranges. -/
 def Wr (rs : List (Nat × Nat)) (S : SState) : Prop :=

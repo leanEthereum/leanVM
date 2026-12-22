@@ -110,8 +110,8 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + NativeRustcVmX64.
   b6_in_code.trans hp.1 (by simp [b6])
 
 /-- **A turn of the loop.** -/
-theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+theorem step (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {i : Nat} (hi : i < nOf m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset)) (hI : Inv m0 i st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) ∧ Done m0 s.data) ∨
@@ -352,7 +352,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
     refine .done _ (.inl ⟨hpc8', hfr8, hcnt8, hout8, ?_⟩)
     rw [subspaceAtTable_eq, hsize, hlast]
     exact hwhat8
-  · have hl2 : Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.label_2 = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) := hp.label NativeRustcVmX64.Vm.SubspaceAtTable.label_2_at
+  · have hl2 : Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceAtTable.label_2 = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) := hp.label NativeRustcVmX64.Vm.SubspaceAtTable.label_2_at
     refine .done _ (.inr ⟨(hT (by simp [hlast])).trans hl2, ⟨hfr8, ?_, ?_, ?_, ?_, hcnt8, hout8,
       hwhat8⟩, by omega⟩)
     · exact (Match.reg_eq (match_nil _) hm8 rfl rfl).trans hrbx7

@@ -17,8 +17,8 @@ open NativeRustcVmX64.Transcript (load4_of_tag)
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev SqSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev SqSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
 private theorem mul_le : F + ewMulStack ≤ N := by decide
 private theorem sq_le : F + ewSquareStack ≤ N := by decide

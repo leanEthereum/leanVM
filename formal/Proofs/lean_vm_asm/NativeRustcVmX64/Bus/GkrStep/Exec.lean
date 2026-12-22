@@ -35,7 +35,7 @@ def headS : SState := init [2104] [(.rsp, .ptr 0 24)]
 def sS : SState := init [2104, 1592] [(.rsp, .ptr 0 24), (.rbx, .ptr 1 0)]
 def s8S : SState := init [2104] [(.rsp, .ptr 0 8)]
 def setS : SState :=
-  (init [2104, 8] [(.rsp, .ptr 0 24)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+  (init [2104, 8] [(.rsp, .ptr 0 24)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memset")
 
 /-- The writes of region 0 within the intervals. -/

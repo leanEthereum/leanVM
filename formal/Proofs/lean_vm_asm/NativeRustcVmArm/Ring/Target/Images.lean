@@ -95,12 +95,12 @@ theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : 
       simp [hn, hh]
     · have he : i+1 = 64 := by omega
       simp [he]
-  change st.pc = (if _ then Labels.label label_1 else Host.addrOf (k+b2Offset+b2.length)) at hpc
+  change st.pc = (if _ then Kraken.Labels.label! label_1 else Host.addrOf (k+b2Offset+b2.length)) at hpc
   rw [hcond] at hpc
   have e19 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm' (r := .X19) (v := .reg .X19) rfl rfl)).trans b.x19
   have e20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm' (r := .X20) (v := .reg .X20) rfl rfl)).trans b.x20
   by_cases hn : i+1 < 64
-  · have hlabel : Labels.label label_1 = Host.addrOf (k+b1Offset) := hp.label label_1_at
+  · have hlabel : Kraken.Labels.label! label_1 = Host.addrOf (k+b1Offset) := hp.label label_1_at
     have hpc' : st.pc = Host.addrOf (k+b1Offset) := by simpa [hn,hlabel] using hpc
     refine .done _ (.inl ⟨hpc',hn,hf,e19,e20,?_,?_,?_,?_,happ⟩)
     · rw [Match.reg_eq hm hm' rfl rfl]; exact b.x21
@@ -113,7 +113,7 @@ theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : 
     exact .done _ (.inr ⟨hpc, hf, e19, e20, happ⟩)
 
 theorem images (hp : Placed code k) (h : P m0)
-    (hs : Spec (Labels.label Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hs : Spec (Kraken.Labels.label! Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     (hi : Inv m0 0 m) {R : MachineState → Prop}
     (cont : ∀ m', EvalCtx m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b3Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b1Offset)⟩ := by

@@ -20,7 +20,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 section
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem v24_eval {n : Nat} (h : (env.regs .r9).toNat = n) (hn : 1 ≤ n) :
     v24.eval env = BitVec.ofNat 64 (n - 1) := by

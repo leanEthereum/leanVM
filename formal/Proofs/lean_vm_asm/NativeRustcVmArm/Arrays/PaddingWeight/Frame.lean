@@ -131,7 +131,7 @@ theorem Frame.afterCall {m0 m m' : MachineData} {F S C : Nat} {slots : List (Nat
     have := m0.regs.SP.toBitVec.isLt
     exact not_inRange_below (by omega) hp
 
-theorem ewWrite [Labels] {e : Env} {T : SState} {m : MachineData} {r sz o : Nat}
+theorem ewWrite [Kraken.Labels] {e : Env} {T : SState} {m : MachineData} {r sz o : Nat}
     {a : BitVec 64} {v0 v1 v2 : Sym} (hm : Match e T m) (hr : e.regions[r]? = some (a, sz))
     (ho : o + 24 ≤ sz) (h0 : ∀ i < 8, findWrite r (o + i) T.mem = some (v0, i))
     (h1 : ∀ i < 8, findWrite r (o + 8 + i) T.mem = some (v1, i))
@@ -150,7 +150,7 @@ theorem loads {e : Env} {r o : Nat} {v : EW} (h : EWAt e.mem0 (atOff (e.base r) 
     Field.load_word (by rw [← addr_add]; exact h2)⟩
 
 /-- Byte-level effects of a symbolic summary, expressed as actual address intervals. -/
-theorem block_same [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {B : SState}
+theorem block_same [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {B : SState}
     {W : BitVec 64 → Prop} (hm : Match (Env.ofMachine m rs) B m')
     (hwf : (Env.ofMachine m rs).WF)
     (hw : ∀ w ∈ B.mem, ∀ b sz, rs[w.r]? = some (b, sz) →
@@ -159,7 +159,7 @@ theorem block_same [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} 
   intro p hp
   exact hm.get?_mem0 hwf fun ⟨w, hw', b, sz, hb, h₁, h₂⟩ ↦ hp (hw w hw' b sz hb p h₁ h₂)
 
-theorem Frame.block [Labels] {m0 m m' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
+theorem Frame.block [Kraken.Labels] {m0 m m' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
     {R W : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {A B : SState}
     (h : Frame m0 F S slots R m) (ha : Match (Env.ofMachine m rs) A m)
     (hb : Match (Env.ofMachine m rs) B m') (hwf : (Env.ofMachine m rs).WF)
@@ -178,7 +178,7 @@ theorem Frame.block [Labels] {m0 m m' : MachineData} {F S : Nat} {slots : List (
   exact Match.reg_eq ha hb hv (he.trans hv)
 
 /-- Writes within a frame window preserve all bytes outside that window. -/
-theorem window_same [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {B : SState}
+theorem window_same [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {B : SState}
     {a : BitVec 64} {F o n : Nat} (hm : Match (Env.ofMachine m rs) B m')
     (hwf : (Env.ofMachine m rs).WF) (hb : rs[0]? = some (a, F)) (ho : o + n ≤ F)
     (hw : ∀ w ∈ B.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n) :
@@ -193,7 +193,7 @@ theorem window_same [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
   rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub hn ho), toNat_add_ofNat' he]
   omega
 
-theorem Frame.window [Labels] {m0 m m' : MachineData} {F S o n : Nat} {slots : List (Nat × XReg)}
+theorem Frame.window [Kraken.Labels] {m0 m m' : MachineData} {F S o n : Nat} {slots : List (Nat × XReg)}
     {R : BitVec 64 → Prop} {rs : List (BitVec 64 × Nat)} {A B : SState}
     (h : Frame m0 F S slots R m) (hS : StackOk m0 S) (hF : F ≤ S)
     (ha : Match (Env.ofMachine m rs) A m) (hb : Match (Env.ofMachine m rs) B m')

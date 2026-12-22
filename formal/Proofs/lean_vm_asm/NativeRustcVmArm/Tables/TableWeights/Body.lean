@@ -57,7 +57,7 @@ end
 
 public section
 
-variable [Labels] {m0 d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+variable [Kraken.Labels] {m0 d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
 
 theorem Live.keepBlock (h : StackOk m0 tableWeightsStack) (f : Live m0 d)
     (hm : Match (EnvAt m0 d rs) S d') (hwf : (EnvAt m0 d rs).WF) (k : KeepsLive S) : Live m0 d' :=

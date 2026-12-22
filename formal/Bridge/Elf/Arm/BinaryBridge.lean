@@ -83,12 +83,13 @@ def ArmElfLayout.sortedSections (spec : ArmElfSpec) (lay : ArmElfLayout) : List 
 def ArmElfLayout.flatProg (spec : ArmElfSpec) (lay : ArmElfLayout) : Program :=
   flattenProg (.int64 0) (lay.sortedSections spec)
 
-/-- Single Kraken `Layout` over `lay.flatProg spec` (fixed 4-byte AArch64 instructions). -/
-@[instance_reducible]
-def ArmElfLayout.flatLayout (spec : ArmElfSpec) (lay : ArmElfLayout) : Layout where
+/-- The sizes of Kraken's layout of `lay.flatProg spec`: fixed 4-byte AArch64 instructions, and
+no alignment padding (the ingested AArch64 code has no alignment directive). -/
+def ArmElfLayout.flatLayout (spec : ArmElfSpec) (lay : ArmElfLayout) : Sizes where
   start := flatStartAddr (lay.sortedSections spec)
   instrSize := fun _ => 4
   instrSize_pos := fun _ => by decide
+  alignSize := fun _ => 0
 
 /-- Build the complete label-to-vaddr lookup table for `spec` and `lay`. -/
 def ArmElfLayout.labelTable (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Label × Nat) :=
@@ -497,15 +498,16 @@ theorem verifyArmElf_bytes {spec : ArmElfSpec} {elfBytes : ByteArray} {lay : Arm
 def mkArmHost (spec : ArmElfSpec) (lay : ArmElfLayout) (hst : lay.structuralOk spec = true) :
     NativeRustcArm.Host where
   prog := lay.flatProg spec
-  layout := lay.flatLayout spec
+  layout := (lay.flatLayout spec).toLayout _
   addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
     by_cases hne : lay.sortedSections spec = []
     · intro j k _
-      simp [ArmElfLayout.flatProg, hne, flattenProg, Kraken.Layout.apply, Kraken.Executable.sizeBefore]
+      simp [ArmElfLayout.flatProg, hne, flattenProg, Sizes.apply, Kraken.Executable.sizeBefore]
     · have hst' := hst
       simp only [ArmElfLayout.structuralOk, Bool.and_eq_true] at hst'
-      exact flatSecsOk_addr_determines_offset (lay.flatLayout spec) (.int64 0)
-        (lay.sortedSections spec) hne rfl hst'.1.2
+      exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
+        (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
 
 private theorem mkArmHost_nodup (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true) :
@@ -555,7 +557,7 @@ theorem ArmElfLayout.structuralOk_layout (spec : ArmElfSpec) (lay : ArmElfLayout
     let host := mkArmHost spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
-      @Labels.label (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
+      @Kraken.Labels.label! (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) := by
   dsimp only
   have hst' := hst
@@ -581,9 +583,7 @@ theorem ArmElfLayout.structuralOk_layout (spec : ArmElfSpec) (lay : ArmElfLayout
       | label l =>
         obtain ⟨hkj, hget⟩ := isInfixAt_getElem hinf hj
         exact findIdx?_label_of_nodup host.prog hnodup hkj (hget.trans hd)
-      | instr _ => trivial
-      | byteArray _ => trivial
-      | word _ _ => trivial
+      | instr _ | byteArray _ | word _ _ | align _ _ | nop _ | nops _ => trivial
   · intro j hj
     have hmem : armRodataFlatSec spec.rodataSecs[j].1 spec.rodataSecs[j].2 lay.rodataAddrs[j] ∈ secs :=
       (mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj)
@@ -595,11 +595,14 @@ theorem ArmElfLayout.structuralOk_layout (spec : ArmElfSpec) (lay : ArmElfLayout
     obtain ⟨hk0, hget0⟩ := isInfixAt_getElem hinf hlen0
     have hfind : host.prog.findIdx? (· = .label spec.rodataSecs[j].1) = some (flatOffsetOf secs m) := by
       simpa [Nat.add_zero] using findIdx?_label_of_nodup host.prog hnodup hk0 (hget0.trans hl0)
-    have hlbl : @Labels.label (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
+    have hlbl : @Kraken.Labels.label! (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
         @NativeRustcArm.Host.addrOf host (flatOffsetOf secs m) :=
       @label_eq_addrOf host spec.rodataSecs[j].1 (flatOffsetOf secs m) hfind
-    have haddr : @NativeRustcArm.Host.addrOf host (flatOffsetOf secs m) = Int64.ofNat secs[m].vaddr :=
-      flatSecsOk_addrOf (lay.flatLayout spec) (.int64 0) secs rfl hflatOk hm
+    have haddr : @NativeRustcArm.Host.addrOf host (flatOffsetOf secs m) =
+        Int64.ofNat secs[m].vaddr := by
+      have h := flatSecsOk_addrOf (lay.flatLayout spec) (.int64 0) secs rfl hflatOk hm
+      rw [← Sizes.toLayout_apply] at h
+      exact h
     have hgetD : lay.rodataAddrs.getD j 0 = lay.rodataAddrs[j] := by
       have hj' : j < lay.rodataAddrs.length := by omega
       simp [List.getD, hj']
@@ -619,7 +622,7 @@ theorem verifyArmElf_layout (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : Ar
     let host := mkArmHost spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
-      @Labels.label (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
+      @Kraken.Labels.label! (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) :=
   ArmElfLayout.structuralOk_layout spec lay (verifyArmElf_structuralOk hok)
 

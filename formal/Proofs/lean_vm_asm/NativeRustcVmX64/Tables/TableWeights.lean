@@ -14,9 +14,9 @@ variable [Host] {k : Nat}
 /-- The placed cubic `table_weights` initializes six weights, updates them one coordinate at a
  time through the pointer ABI of `EW::mul`, then copies the 144 result bytes to the caller. -/
 theorem table_weights_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label entryLabel) TableWeightsPre TableWeightsPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.Labels.label! entryLabel) TableWeightsPre TableWeightsPost := by
   intro m hpre
   rw [hp.label entry_at]
   refine Eventually.bind (entry_step hp hpre) fun s h ↦ ?_

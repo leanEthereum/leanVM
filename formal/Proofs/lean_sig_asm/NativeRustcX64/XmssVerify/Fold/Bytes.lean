@@ -79,7 +79,7 @@ theorem map_byteOf_natOfBytes (bs : List UInt8) (hn : bs.length ≤ 8) :
 /-! ## Places -/
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **The value a block reads at a place**: its byte `0` is the place's byte. -/
 theorem byteOf_srcSym {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {l : Loc}
@@ -136,13 +136,13 @@ theorem movesFrom_sound (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitV
   simp only [Bool.or_eq_true, decide_eq_true_eq] at this
   exact moves_sound hpre hm hwf (this.resolve_left (by omega)) (h k hk hk')
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A place's byte from a later byte on. -/
 theorem Holds.mono {m : MachineData} {locs : List Loc} {bs : List UInt8} {i j : Nat}
     (h : Holds r m locs bs i) (hij : i ≤ j) : Holds r m locs bs j :=
   fun k hk hk' ↦ h k (by omega) hk'
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The 20 bytes from a frame byte** as places. -/
 theorem holds_memLocs {m : MachineData} {o : Nat} {bs : List UInt8} (hl : bs.length = 20)
     (h : BytesAt m.dmem (r.off o) bs) : Holds r m (memLocs o) bs 0 := by
@@ -192,7 +192,7 @@ theorem two_pow_and_eq_zero (n z : Nat) : (2 ^ z &&& n = 0) ↔ n.testBit z = fa
 /-! ## What `b53` writes -/
 
 section
-variable [Labels] {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+variable [Kraken.Labels] {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
   {z : Nat}
 
 theorem eval_r12 (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) :
@@ -261,7 +261,7 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   have h1 : r.e.toNat >>> z < 4294967296 := Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) hx
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The stores of the node's bytes at `440` `b53` reads back. -/
 theorem findWrite_nodeW : ∀ k < 20,
     findWrite 0 (440 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by

@@ -12,7 +12,7 @@ open NativeRustcVm.KeccakGkr (weightsBytes gW)
 
 @[expose] public section
 
-structure LaneRegs [Labels] (m0 st : MachineData) (l : Nat) : Prop where
+structure LaneRegs [Kraken.Labels] (m0 st : MachineData) (l : Nat) : Prop where
   ctx : Ctx m0 st
   lt : l < 25
   x23 : st.regs.X23.toBitVec = BitVec.ofNat 64 l
@@ -21,7 +21,7 @@ structure LaneRegs [Labels] (m0 st : MachineData) (l : Nat) : Prop where
   x26 : st.regs.X26.toBitVec = 24#64
   x27 : st.regs.X27.toBitVec = gA m0 + BitVec.ofNat 64 (1536 * l)
 
-structure Copy [Labels] (m0 : MachineData) (ws : Array EW) (l z : Nat) (st : MachineData) : Prop where
+structure Copy [Kraken.Labels] (m0 : MachineData) (ws : Array EW) (l z : Nat) (st : MachineData) : Prop where
   regs : LaneRegs m0 st l
   z_lt : z < 64
   x8 : st.regs.X8.toBitVec = wA m0 + BitVec.ofNat 64 (1536 * keccakPi l)
@@ -29,11 +29,11 @@ structure Copy [Labels] (m0 : MachineData) (ws : Array EW) (l z : Nat) (st : Mac
   x10 : st.regs.X10.toBitVec = BitVec.ofNat 64 (24 * z)
   g : ElemsAt st.dmem (gA m0) (gF ws) (64 * l + z)
 
-structure Head [Labels] (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) : Prop where
+structure Head [Kraken.Labels] (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) : Prop where
   regs : LaneRegs m0 st l
   g : ElemsAt st.dmem (gA m0) (gF ws) (64 * l)
 
-structure AfterLane [Labels] (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) : Prop where
+structure AfterLane [Kraken.Labels] (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) : Prop where
   regs : LaneRegs m0 st l
   g : ElemsAt st.dmem (gA m0) (gF ws) (64 * l + 64)
 
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Labels] {m0 st st' : MachineData}
+variable [Kraken.Labels] {m0 st st' : MachineData}
 
 theorem LaneRegs.keep {l : Nat} (h : LaneRegs m0 st l) (hb : Body m0 st')
     (e : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27],

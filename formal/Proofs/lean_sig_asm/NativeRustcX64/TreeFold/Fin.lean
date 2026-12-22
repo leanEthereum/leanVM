@@ -33,7 +33,7 @@ variable [Host] {k : Nat}
 
 /-- **`b5`**: `finalize(frame + 128, hasher)`. -/
 theorem b5_spec (hp : Placed code k)
-    (hfinal : Spec (Labels.label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
+    (hfinal : Spec (Kraken.Labels.label! NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
     Eventually (step1 Host.exe)

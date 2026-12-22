@@ -19,13 +19,13 @@ open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
 
 /-- The environment of the blocks reading the working area. -/
-public abbrev wenv [Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
+public abbrev wenv [Kraken.Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
   frameEnv m0 d 128 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
 
 public section
 
 section
-variable [Labels] {a : Region} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 d : MachineData}
 
 /-- **The blocks' start** between the calls. -/
 theorem At.env {o : Nat} (h : At m0 d o) (g : Geo a m0) {ret : BitVec 64} :
@@ -47,8 +47,8 @@ theorem At.envW (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
   exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, known_ptr rfl h.rbx, trivial⟩ trivial
     trivial trivial
 
-omit [Labels] in
-theorem wptr [Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
+omit [Kraken.Labels] in
+theorem wptr [Kraken.Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
     (Sym.ptr 1 (OfNat.ofNat c)).eval (wenv m0 d ret) = off (reg m0 .r8) c := by
   show (wenv m0 d ret).base 1 + BitVec.ofInt 64 ((c : Nat) : Int) = _
   rw [BitVec.ofInt_natCast]; rfl
@@ -59,7 +59,7 @@ theorem wload {d : MachineData} {ret : BitVec 64} {o : Nat} {v : UInt64}
     (wenv m0 d ret).load 1 o 8 = v.toBitVec :=
   load_ofMachine (r := 1) (b := reg m0 .r8) (n := 801568) rfl h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word of the frame loaded. -/
 theorem fload {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     {v : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) o) v) :
@@ -106,11 +106,11 @@ end
 variable [Host] {k : Nat}
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
+    Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
+theorem lbl_13 (hp : Placed code k) : Kraken.Labels.label! label_13 = Host.addrOf (k + b24Offset) :=
   hp.label label_13_at
-theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
+theorem lbl_14 (hp : Placed code k) : Kraken.Labels.label! label_14 = Host.addrOf (k + b25Offset) :=
   hp.label label_14_at
 
 /-- **A block ending in a call** (`CallOk`): the callee reached with `AtCall`, the block's writes

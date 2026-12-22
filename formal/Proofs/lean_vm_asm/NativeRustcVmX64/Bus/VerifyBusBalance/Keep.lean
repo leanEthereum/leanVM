@@ -37,7 +37,7 @@ theorem stackArg_loc {m0 d : MachineData} (hsp : rspOf d = loc m0 0) {i : Nat} {
 end
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 /-- **The `TState` and the claims kept** by changes in the stack and the bus. -/
 theorem tc_keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} (hk : Kept d d')
@@ -99,21 +99,21 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Arra
   exact ⟨NativeRustcVm.Layout.BufEWAt.of_same hb.point hp (by decide),
     NativeRustcVm.Layout.EWAt.of_same hb.value hv le_rfl⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A block writing only the frame** changes nothing else. -/
-theorem blk_same [Labels] (hS : StackOk m0 NN) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem blk_same [Kraken.Labels] (hS : StackOk m0 NN) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} {d d' : MachineData} (hwf : (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret) S d') {lo hi : Nat} (h0 : W0 lo hi S)
     (hhi : hi ≤ 7168) : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 7168) :=
   fun _ hq ↦ hm.get?_mem0 hwf fun hw ↦ hq (written_fb hS N_ge (fun w hw ↦
     ⟨(h0 w hw).1, by have := h0 w hw; omega⟩) hw)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frame_stack (hS : StackOk m0 NN) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fb m0) 7168 q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
   inRange_frame_stack (rsp_top hS) (rsp_ge hS) N_ge hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A callee's stack below the frame's offset `c` is in the stack. -/
 theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
     (hsp : rspOf st = loc m0 c) (hc : c ≤ 7168) (hle : 7168 - c + Nc ≤ NN) {q : BitVec 64}
@@ -125,7 +125,7 @@ theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
   rw [inRange_stack hS]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A range of the frame is in the stack. -/
 theorem loc_stack (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 7168) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
@@ -168,7 +168,7 @@ theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o 
 end
 
 public section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A `Some` tag's low byte is not `0`. -/
 theorem tag8_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}

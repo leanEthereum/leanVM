@@ -26,7 +26,7 @@ open NativeRustc
 def treeFoldStack : Nat := 96 + 528 + finalizeStack
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `tree_fold`'s precondition. -/
 def TreeFoldPre (m : MachineData) : Prop :=

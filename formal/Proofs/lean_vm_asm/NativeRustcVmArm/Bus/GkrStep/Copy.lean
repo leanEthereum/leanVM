@@ -19,7 +19,7 @@ abbrev tailOff (y : Array EW) (i : Nat) := 80 + 24 * (y.size + i)
 abbrev srcOff (i : Nat) := 32 + 24 * i
 
 /-- The state with all old coordinates copied, just before setting the success flag. -/
-structure Copied [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure Copied [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s : TState) (m : MachineData) : Prop where
   fr : SFr m0 m
   stateAt : GkrStateWAt m.dmem m0.regs.X2.toBitVec ⟨vs, y ++ xs⟩
@@ -29,7 +29,7 @@ structure Copied [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStat
 end
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 private theorem wf_copy (h : GkrStepPre a s0 g0 m0) {m : MachineData} (hf : SFr m0 m)
     {o p : Nat} (ho : o + 24 ≤ 2096) (hp : p + 24 ≤ 1592) :

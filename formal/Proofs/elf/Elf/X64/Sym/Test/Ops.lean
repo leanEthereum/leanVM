@@ -1,0 +1,230 @@
+module
+
+public import Elf.X64.Sym
+
+/-!
+# Vector moves, shuffles and shifts through the x86-64 symbolic executor
+
+`VMOVSD` between registers and with memory; the qword unpacks and `VMOVLHPS`; `VPERM2I128`,
+`VPERM2F128`, `VINSERTF128`; `VBLENDPS`; `VPBROADCASTW`; `VPSLLW`; `VPCMPEQD`; `SFENCE`. On
+literal vectors, the lanes the executor computes are those Intel's manual gives (computed apart
+from the executor). The soundness theorems' axioms.
+-/
+
+namespace NativeRustcX64.Sym.Test.Ops
+
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+/-- info: 'NativeRustcX64.Sym.stepAvx_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stepAvx_ok
+
+/-- info: 'NativeRustcX64.Sym.stepOp_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stepOp_ok
+
+/-- A vector instruction of 64-bit addresses. -/
+abbrev vins {w : AvxWidth} (op : AvxOperation w) : Directive := .instr (.avx .W64 w op)
+
+/-- `off(%rdi)`. -/
+abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off⟩
+
+/-- `%ymmN`. -/
+abbrev Y (r : RegMm) : AvxRegOrMem .W256 := .avx (.ymm r)
+
+/-- `%xmmN`. -/
+abbrev X (r : RegMm) : AvxRegOrMem .W128 := .avx (.xmm r)
+
+/-- A shift count by an immediate. -/
+abbrev imm (k : Int64) : AvxShiftCount := .imm8 (.int64 k)
+
+/-- `SFENCE`. -/
+def sfence : Directive := .instr (.regular .W64 .W64 (.fence .s))
+
+/-- YMM0, YMM1 and YMM2 as literal lanes: YMM2 equals YMM0 in dwords 0, 3, 4 and 7. -/
+def startLit : SState :=
+  (((init [] []).setVReg .mm0 [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210,
+      .lit 0x0f1e2d3c4b5a6978, .lit 0x8877665544332211]).setVReg .mm1
+    [.lit 0x1111111122222222, .lit 0x3333333344444444, .lit 0x5555555566666666,
+      .lit 0x7777777788888888]).setVReg .mm2
+    [.lit 0x0122456689abcdef, .lit 0xfedcba9876553211, .lit 0x0f1f2d3d4b5a6978,
+      .lit 0x8877665544322210]
+
+def blkLit : List Directive := [
+  vins (.vunpcklp .W64 (Y .mm4) (Y .mm0) (Y .mm1)),
+  vins (.vunpckhp .W64 (Y .mm5) (Y .mm0) (Y .mm1)),
+  vins (w := .W128) (.vmovlhps (X .mm6) (X .mm0) (X .mm1)),
+  vins (w := .W256) (.vperm2i128 (Y .mm7) (Y .mm0) (Y .mm1) (.int64 0x21)),
+  vins (w := .W256) (.vperm2i128 (Y .mm8) (Y .mm0) (Y .mm1) (.int64 0x38)),
+  vins (w := .W256) (.vperm2f128 (Y .mm9) (Y .mm0) (Y .mm1) (.int64 0x30)),
+  vins (.vinsertf128 (Y .mm10) (Y .mm0) (X .mm1) (.int64 1)),
+  vins (.vblendp .W32 (Y .mm11) (Y .mm0) (Y .mm1) (.int64 0xA5)),
+  vins (.vpbroadcast .W16 (Y .mm12) (X .mm1)),
+  vins (.vpsll .W16 (Y .mm13) (Y .mm0) (imm 5)),
+  vins (.vpcmpeq .W32 (Y .mm14) (Y .mm0) (Y .mm2)),
+  vins (.vmovsMerge .W64 (.xmm .mm15) (.xmm .mm0) (.xmm .mm1)),
+  sfence]
+
+sym_block blkLit_exec := exec blkLit startLit
+
+/-- The unpacks of qwords: the low qword of each 128-bit block of `a`, then of `b`; then the high. -/
+example : (exec blkLit startLit).map (fun r => (r.1.vreg .mm4, r.1.vreg .mm5, r.1.vreg .mm6)) =
+    some (some [.lit 0x0123456789abcdef, .lit 0x1111111122222222, .lit 0x0f1e2d3c4b5a6978,
+        .lit 0x5555555566666666],
+      some [.lit 0xfedcba9876543210, .lit 0x3333333344444444, .lit 0x8877665544332211,
+        .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0x1111111122222222]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- The 128-bit permutations (the high half of `a` then the low of `b`; zero then the high half of
+`b`; the low of `a` then the high of `b`), and the insert at 1. -/
+example : (exec blkLit startLit).map
+    (fun r => (r.1.vreg .mm7, r.1.vreg .mm8, r.1.vreg .mm9, r.1.vreg .mm10)) =
+    some (some [.lit 0x0f1e2d3c4b5a6978, .lit 0x8877665544332211, .lit 0x1111111122222222,
+        .lit 0x3333333344444444],
+      some [.lit 0, .lit 0, .lit 0x5555555566666666, .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x5555555566666666,
+        .lit 0x7777777788888888],
+      some [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210, .lit 0x1111111122222222,
+        .lit 0x3333333344444444]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- The dword blend by `0xA5`, the word broadcast, the word shift by 5, the dword comparison and
+the move between registers. -/
+example : (exec blkLit startLit).map
+    (fun r => (r.1.vreg .mm11, r.1.vreg .mm12, r.1.vreg .mm13, r.1.vreg .mm14, r.1.vreg .mm15)) =
+    some (some [.lit 0x0123456722222222, .lit 0xfedcba9844444444, .lit 0x555555554b5a6978,
+        .lit 0x7777777744332211],
+      some [.lit 0x2222222222222222, .lit 0x2222222222222222, .lit 0x2222222222222222,
+        .lit 0x2222222222222222],
+      some [.lit 0x2460ace03560bde0, .lit 0xdb805300ca804200, .lit 0xe3c0a7806b402f00,
+        .lit 0x0ee0caa086604220],
+      some [.lit 0xffffffff, .lit 0xffffffff00000000, .lit 0xffffffff, .lit 0xffffffff00000000],
+      some [.lit 0x1111111122222222, .lit 0xfedcba9876543210]) := by
+  rw [blkLit_exec]
+  rfl
+
+/-- A word shift by 16 or more clears every lane; a shift right of words is not followed. -/
+example : (exec [vins (.vpsll .W16 (Y .mm4) (Y .mm0) (imm 16))] startLit).map
+    (fun r => r.1.vreg .mm4) = some (some [.lit 0, .lit 0, .lit 0, .lit 0]) := by
+  rfl
+
+example : exec [vins (.vpsrl .W16 (Y .mm4) (Y .mm0) (imm 3))] startLit = none := by
+  rfl
+
+/-- A fence changes nothing. -/
+example : (exec [sfence] startLit).map (fun r => r.1.vreg .mm0) = some (startLit.vreg .mm0) := by
+  rfl
+
+/-- RDI at a 64-byte region: `VMOVSD` loads a qword and clears the lane above, a store writes the
+low qword of a register, and `VPBROADCASTW` of 2 bytes of memory is followed. -/
+def blkMem : List Directive := [
+  vins (.vmovsLoad .W64 (.xmm .mm0) (at_ 0)),
+  vins (.vmovsLoad .W64 (.xmm .mm1) (at_ 8)),
+  vins (.vmovsMerge .W64 (.xmm .mm2) (.xmm .mm0) (.xmm .mm1)),
+  vins (.vmovsStore .W64 (at_ 32) (.xmm .mm2)),
+  vins (.vpbroadcast .W16 (Y .mm3) (.mem (at_ 16)))]
+
+def startMem : SState := init [64] [(.rdi, .ptr 0 0)]
+
+sym_block blkMem_exec := exec blkMem startMem
+
+example : (exec blkMem startMem).map (fun r =>
+    (r.1.vreg .mm0, r.1.vreg .mm1, r.1.vreg .mm2, loadSym r.1.mem 0 32 8)) =
+    some (some [.load 0 0 8], some [.load 0 8 8], some [.load 0 8 8, .lit 0], .load 0 8 8) := by
+  rw [blkMem_exec]
+  rfl
+
+example : (exec blkMem startMem).map (fun r => (r.1.vreg .mm3).map (·.length)) = some (some 4) := by
+  rw [blkMem_exec]
+  rfl
+
+/-! ## `PDEP`, `PEXT` and `VPSHUFB` by any mask -/
+
+/-- `PDEP`/`PEXT %rcx, %rbx, %rax` at width `w` (`rcx` the mask, `rbx` the source). -/
+def bitsDir (w : Width) (pext : Bool) : Directive :=
+  .instr (.regular .W64 w (if pext then .pext (.low .rax w) (.low .rbx w) (.reg (.low .rcx w))
+    else .pdep (.low .rax w) (.low .rbx w) (.reg (.low .rcx w))))
+
+/-- A start state with RBX and RCX literal. -/
+def startBits (src mask : Nat) : SState :=
+  (init [] [(.rbx, .lit src), (.rcx, .lit mask)])
+
+/-- Deposit the low bits of the source at the set bits of the mask, in order; extract them back.
+The values are an independent bit-by-bit computation. -/
+example : ((exec [bitsDir .W64 false] (startBits 0x0123456789abcdef 0xf0f000ffff000f0f)).map
+    (·.1.reg .rax)) = some (some (.lit 0x809000abcd000e0f)) := by
+  rfl
+
+example : ((exec [bitsDir .W64 true] (startBits 0x0123456789abcdef 0xf0f000ffff000f0f)).map
+    (·.1.reg .rax)) = some (some (.lit 0x26789df)) := by
+  rfl
+
+/-- At width 32 the operands are the low 32 bits and the result is zero-extended. -/
+example : ((exec [bitsDir .W32 false] (startBits 0x0123456789abcdef 0xabcd0000f0f000ff)).map
+    (·.1.reg .rax)) = some (some (.lit 0xc0d000ef)) := by
+  rfl
+
+example : ((exec [bitsDir .W32 true] (startBits 0x0123456789abcdef 0xabcd0000f0f000ff)).map
+    (·.1.reg .rax)) = some (some (.lit 0x8aef)) := by
+  rfl
+
+/-- The table's and the mask's 256 bits as lanes, bytes as `VPSHUFB` indexes them: the mask has
+bytes with the top bit set (zero), with the top bit and a low nibble (`0x8f`, `0xff`, `0x90`), and
+nibbles above 15 (`0x13`, `0x1f`, `0x40`, `0x7f`), over two 128-bit lanes. -/
+def tabLanes : List Sym := [.lit 0x39501a7fee0eb782, .lit 0x6e067f34c27ef0be,
+  .lit 0xe3472451c75d8fd0, .lit 0x55546e6b02004340]
+
+def maskLanes : List Sym := [.lit 0xff1f13038f800f00, .lit 0x02017f4009080707,
+  .lit 0x050000900c0d0e0f, .lit 0xf00201800b0a3020]
+
+/-- The shuffle's lanes, from the symbolic byte formula, on literal lanes: each byte of the result
+is the table byte in its own 128-bit lane that the mask byte's low nibble picks, zero where the
+mask byte's top bit is set. Independent of the executor: computed byte by byte. -/
+example : (mkLanes 4 (shufLaneSym tabLanes maskLanes)) =
+    [.lit 0x006eeeee00006e82, .lit 0x0eb76e82f0be3939, .lit 0x24d0d0006b6e5455,
+      .lit 0x005d8f000200d0d0] := by
+  rfl
+
+/-- The literal-mask path gives the same lanes. -/
+example : shufLanes 4 tabLanes maskLanes = mkLanes 4 (shufLane tabLanes
+    [0xff1f13038f800f00, 0x02017f4009080707, 0x050000900c0d0e0f, 0xf00201800b0a3020]) := by
+  rfl
+
+/-- A mask with an unknown lane is followed: the other lanes are exact, the unknown one a formula. -/
+def startShuf : SState :=
+  ((init [] []).setVReg .mm0 tabLanes).setVReg .mm1
+    [.var 0, .lit 0x02017f4009080707, .lit 0x050000900c0d0e0f, .lit 0xf00201800b0a3020]
+
+example : ((exec [vins (.vpshufb (Y .mm2) (Y .mm0) (Y .mm1))] startShuf).map
+    (fun r => ((r.1.vreg .mm2).map (·.length), (r.1.vreg .mm2).map (·.getD 1 (.lit 0))))) =
+    some (some 4, some (.lit 0x0eb76e82f0be3939)) := by
+  rfl
+
+/-! ## `VPEXTRQ` -/
+
+/-- `vpextrq $imm, %xmm0, %rax`: lane `imm` modulo 2 of the source, to a register. -/
+def pextrqDir (k : Int64) : Directive :=
+  vins (w := .W128) (.vpextr .W64 (dw := .W64) (.reg (.low .rax .W64)) (.xmm .mm0) (.int64 k))
+
+def startPextr : SState := (init [] []).setVReg .mm0 [.lit 0x0123456789abcdef, .lit 0xfedcba9876543210]
+
+example : ((exec [pextrqDir 0] startPextr).map (·.1.reg .rax)) = some (some (.lit 0x0123456789abcdef)) := by
+  rfl
+
+example : ((exec [pextrqDir 1] startPextr).map (·.1.reg .rax)) = some (some (.lit 0xfedcba9876543210)) := by
+  rfl
+
+/-- Only the low bit of the immediate counts. -/
+example : ((exec [pextrqDir 3] startPextr).map (·.1.reg .rax)) = some (some (.lit 0xfedcba9876543210)) := by
+  rfl
+
+/-- A lane past the register's list is zero. -/
+example : ((exec [pextrqDir 1] ((init [] []).setVReg .mm0 [.lit 7])).map (·.1.reg .rax)) =
+    some (some (.lit 0)) := by
+  rfl
+
+end NativeRustcX64.Sym.Test.Ops

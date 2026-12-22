@@ -16,7 +16,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableScratchOnStack [Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMem} {f : FormW}
+theorem tableScratchOnStack [Kraken.Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMem} {f : FormW}
     (hc : SameOutside d d' (InRange (stackBelow m0 N) N)) (hf : FormBufAt d m0.regs.X2.toBitVec f) :
     FormBufAt d' m0.regs.X2.toBitVec f := by
   have ho : InOk m0 m0.regs.X2.toBitVec formBufBytes N :=
@@ -25,7 +25,7 @@ theorem tableScratchOnStack [Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMe
     not_inRange_of_apart ho.2 ho.1.2 (Bus.stack_noWrap h.stack) hi)
 
 omit [Host] in
-theorem tableLocalApart [Labels] {m' m'' : MachineData} (h : Pre L rows bl Fm SL m0)
+theorem tableLocalApart [Kraken.Labels] {m' m'' : MachineData} (h : Pre L rows bl Fm SL m0)
     (hsp : m'.regs.SP.toBitVec = base m0 F) {s o a : Nat} (hs : F + s ≤ N)
     (ho : o + 24 ≤ F) (ha : a + 24 ≤ F) (hap : a + 24 ≤ o ∨ o + 24 ≤ a)
     (hchg : Changes m' m'' s (frameWord m0 o) 24) {x : EW}
@@ -36,7 +36,7 @@ theorem tableLocalApart [Labels] {m' m'' : MachineData} (h : Pre L rows bl Fm SL
 
 /-- `b29`: advance the two cursors, accumulate all selector limbs and read the row count. -/
 theorem tablePaddingWeight (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hpw : Spec (Labels.label NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
+    (hpw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableAddKept m)
     (hg : FormBufAt m.dmem m0.regs.X2.toBitVec (gf m0 (BA L rows bl) j))

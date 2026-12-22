@@ -7,7 +7,8 @@ meta import Lean.Elab.Deriving.ToExpr
 # Symbolic values
 
 Symbolic 64-bit values `Sym` and booleans `SBool` of the symbolic executor
-(`NativeRustcX64.Sym.exec`); their meaning is `NativeRustcX64.Sym.Basic`'s. Their decidable
+(`NativeRustcX64.Sym.exec`); their meaning is `NativeRustcX64.Sym.Basic`'s. A vector value is the
+list of its 64-bit lanes, lowest first, each a `Sym`. Their decidable
 equality is `NativeRustcX64.Sym.State`'s. An operation of width `w` computes on the low `w` bits of
 its operands and zero-extends its result, the way Kraken's instructions of width `w` compute;
 each operation's value is Kraken's expression for it.
@@ -30,6 +31,12 @@ inductive BinOp
   /-- The first operand with its low bits of the width replaced by the second's (a write to an
   8- or 16-bit register); 64-bit. -/
   | merge
+  /-- The low and the high 64 bits of the carry-less product of the two 64-bit operands
+  (Kraken's `BitVec.clmul`, the lanes of `PCLMULQDQ`'s result), truncated to the width. -/
+  | clmul | clmulhi
+  /-- Parallel bit deposit and extract (`PDEP`, `PEXT`; Kraken's `BitVec.pdep`, `BitVec.pext`): the
+  first operand is the source, the second the mask. -/
+  | pdep | pext
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
@@ -47,6 +54,8 @@ inductive UnOp
   | sext (w' : Width)
   /-- The `n` bytes of the value from byte `t`; 64-bit. -/
   | bytes (t n : Nat)
+  /-- The set bits (`POPCNT`) and the leading zeros (`LZCNT`) of the low bits of the width. -/
+  | popcnt | clz
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/
@@ -85,8 +94,6 @@ inductive Sym
   | ptr (r : Nat) (off : Int)
   /-- A label's address. -/
   | label (l : Label)
-  /-- The address of a label's GOT slot, not the contents of that slot. -/
-  | gotSlot (l : Label)
   /-- The `n` bytes of the environment's memory at `off` in region `r`, little-endian. -/
   | load (r off n : Nat)
   /-- The `n` bytes of the environment's memory at `off` plus the value of `idx` in region `r`
@@ -94,6 +101,8 @@ inductive Sym
   | loadx (r off : Nat) (idx : Sym) (n : Nat)
   /-- The environment's return address: the address after a block that ends in a `call`. -/
   | retAddr
+  /-- Lane `j` (bits `64 j` to `64 j + 63`) of the environment's vector register `r`. -/
+  | vreg (r : RegMm) (j : Nat)
   | bin (op : BinOp) (w : Width) (a b : Sym)
   | un (op : UnOp) (w : Width) (a : Sym)
   | tern (op : TernOp) (w : Width) (a b c : Sym)

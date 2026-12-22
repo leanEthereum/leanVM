@@ -25,7 +25,7 @@ theorem inf [Host] {k : Nat} (hp : Placed code k) {bl : List Directive} {j : Nat
 abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 112, 112)]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem frame_region (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
@@ -59,7 +59,7 @@ theorem map_state (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (h
   ⟨fun i hi ↦ hf.kept _ (c.pout.1.1 i (by unfold whirBytes; omega)),
     NativeRustcVm.NoWrap.mono c.pout.1.2.1 (by decide)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem pairwise_two {α : Type} {R : α → α → Prop} {x y : α} (h : R x y) :
     [x, y].Pairwise R := List.pairwise_cons.mpr ⟨by simpa using h, List.pairwise_singleton _ _⟩
 
@@ -79,7 +79,7 @@ theorem no_stack_write (c : Ctx a s0 levels ba b claim m0 rate) {st st' : Machin
       (Or.inl (NativeRustcVm.inRange_add (by unfold stateBytes at hj; unfold whirBytes; omega)
         (by have := c.pout.1.2.1; unfold NoWrap at this; omega))) hq⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's changes are the contract's. -/
 theorem changes_of {st : MachineData} (hf : WFr m0 st) : ChangesIn m0 st whirLevelsStack
     [⟨pA m0, whirBytes⟩, ⟨tA m0, tstateBytes⟩] :=

@@ -302,7 +302,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label XmssBool.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! XmssBool.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize),
@@ -558,18 +558,18 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label XmssChecked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! XmssChecked.entryLabel⟩ := by
   dsimp only
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem [] }
   refine ⟨fun addr => restrictMemory_outside initState.dmem (by simp [ReadRegions]), ?_⟩
-  have hEntry : Labels.label XmssChecked.entryLabel = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! XmssChecked.entryLabel = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b0Offset) := by
     simpa [XmssChecked.entryOffset, XmssChecked.b0Offset] using hpChk.label XmssChecked.entry_at
-  have hlbl10 : Labels.label XmssChecked.label_10 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b11Offset) := hpChk.label XmssChecked.label_10_at
-  have hlbl11 : Labels.label XmssChecked.label_11 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b12Offset) := hpChk.label XmssChecked.label_11_at
-  have hlbl12 : Labels.label XmssChecked.label_12 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b13Offset) := hpChk.label XmssChecked.label_12_at
-  have hlbl13 : Labels.label XmssChecked.label_13 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b14Offset) := hpChk.label XmssChecked.label_13_at
-  have hlbl14 : Labels.label XmssChecked.label_14 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b15Offset) := hpChk.label XmssChecked.label_14_at
-  have hlbl15 : Labels.label XmssChecked.label_15 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b16Offset) := hpChk.label XmssChecked.label_15_at
+  have hlbl10 : Kraken.Labels.label! XmssChecked.label_10 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b11Offset) := hpChk.label XmssChecked.label_10_at
+  have hlbl11 : Kraken.Labels.label! XmssChecked.label_11 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b12Offset) := hpChk.label XmssChecked.label_11_at
+  have hlbl12 : Kraken.Labels.label! XmssChecked.label_12 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b13Offset) := hpChk.label XmssChecked.label_12_at
+  have hlbl13 : Kraken.Labels.label! XmssChecked.label_13 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b14Offset) := hpChk.label XmssChecked.label_13_at
+  have hlbl14 : Kraken.Labels.label! XmssChecked.label_14 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b15Offset) := hpChk.label XmssChecked.label_14_at
+  have hlbl15 : Kraken.Labels.label! XmssChecked.label_15 = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b16Offset) := hpChk.label XmssChecked.label_15_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0
   unfold checkedErrorCode at hErr
@@ -721,7 +721,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label XmssChecked.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! XmssChecked.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize),
@@ -743,7 +743,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   have hpkLen : initState.regs.X1.toBitVec = 40#64 := Classical.not_not.mp h3
   have hmsgLen : initState.regs.X3.toBitVec = 40#64 := Classical.not_not.mp h6
   have hsigLen : initState.regs.X5.toBitVec = 2264#64 := Classical.not_not.mp h9
-  have hEntry : Labels.label XmssChecked.entryLabel = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b0Offset) := by
+  have hEntry : Kraken.Labels.label! XmssChecked.entryLabel = NativeRustcArm.Host.addrOf (kChk + XmssChecked.b0Offset) := by
     simpa [XmssChecked.entryOffset, XmssChecked.b0Offset] using hpChk.label XmssChecked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
   have ha0 : ArgsKept m0 m0 := ArgsKept.refl m0

@@ -21,7 +21,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 public section
 
 section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A byte compared, as the executor states it. -/
 theorem eq8s (env : Env) {a : Sym} {b v : Nat} (hx : (a.eval env).toNat = b) (hb : b < 256) :

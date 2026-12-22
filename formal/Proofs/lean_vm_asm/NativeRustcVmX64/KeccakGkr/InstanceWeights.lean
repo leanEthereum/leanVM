@@ -27,7 +27,7 @@ abbrev locals (m : MachineData) := NativeRustcVm.InRange (stackBelow m instanceW
 private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1024 := by decide
 private theorem slots_ge : ∀ p ∈ slots, 984 ≤ p.1 := by decide
 
-private structure Cfg [Labels] (m : MachineData) : Prop where
+private structure Cfg [Kraken.Labels] (m : MachineData) : Prop where
   stack : StackOk m instanceWeightsStack
   outOk : Region.Ok m.dmem ⟨out m, 392⟩
   xOk : Region.Ok m.dmem ⟨point m, 24⟩
@@ -38,7 +38,7 @@ private structure Cfg [Labels] (m : MachineData) : Prop where
   embedding : EmbedAt m
   got : GotAt m instanceWeightsStack [(out m, 392), (point m, 24), (embedRegion.addr, 128)] ["memcpy", "memset"]
 
-private theorem cfg [Labels] {m : MachineData} (h : InstanceWeightsPre m) : Cfg m := by
+private theorem cfg [Kraken.Labels] {m : MachineData} (h : InstanceWeightsPre m) : Cfg m := by
   obtain ⟨hs, he, ha, hg⟩ := h
   exact ⟨hs, Areas.ok ha (by simp [NativeRustcVm.KeccakGkr.muCap]), Areas.ok ha (by simp [ewsRegion]), Areas.ok ha (by simp),
     Areas.apart_stack ha (w := ⟨out m, 392⟩) (by simp [NativeRustcVm.KeccakGkr.muCap]),
@@ -84,7 +84,7 @@ private theorem Cfg.wf_got (h : Cfg m) (hk : Kept m.dmem d.dmem) {l : Label} (hl
 private theorem Cfg.got_byte (h : Cfg m) (hs : NativeRustcVm.SameOutside m.dmem d.dmem (locals m))
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {i : Nat} (hi : i < 8) :
     d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (Sym.byteOf (Labels.label l).toBitVec i) := by
+      some (Sym.byteOf (Kraken.Labels.label! l).toBitVec i) := by
   rw [hs _ (fun hq ↦ not_inRange_of_apart (h.got.1 l hl).2.2.1 (h.got.1 l hl).2.1
     (frame_noWrap h.stack (Nat.le_refl _)) (inRange_off_self hi (by decide)) (inRange_mono hq (by omega)))]
   exact h.got.byte hl hi
@@ -171,10 +171,10 @@ private theorem buf_length (s : EW) : (bufBytes s).length = 392 := by
 
 /-- `instance_weights` reads a cubic field element and returns the sixteen RMFE weights. -/
 theorem instanceWeights_spec (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hcopy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hzero : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost := by
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hcopy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hzero : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost := by
   intro m hpre
   have h := cfg hpre
   have hfn : (fb m).toNat + 1032 ≤ 2 ^ 64 := h.fn
@@ -188,10 +188,10 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hm0 : Match (E m [(gotAddr "memset", 8)] (ret b0Offset b0)) proS m := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       change m.dmem.get? (gotAddr "memset" + BitVec.ofNat 64 (0 + i)) =
-        some (Sym.byteOf (Labels.label "memset").toBitVec i)
+        some (Sym.byteOf (Kraken.Labels.label! "memset").toBitVec i)
       rw [Nat.zero_add]
       exact h.got_byte (l := "memset") (d := m) (fun _ _ ↦ rfl) (by simp) hi
   unfold NativeRustcVmX64.Vm.InstanceWeights.entryLabel
@@ -211,7 +211,7 @@ theorem instanceWeights_spec (hp : Placed code k)
     rsp2 hsv2 (fun q hq ↦ hs2 q (fun hx ↦ hq (Or.inl hx)))
   have hRbx2 : reg st2.data .rbx = out m := (hsv2.1 _ rfl).trans (hm1.regs _ _ hb1)
   have hR122 : reg st2.data .r12 = 0#64 := (hsv2.1 _ rfl).trans (hm1.regs _ _ h121)
-  have hR132 : reg st2.data .r13 = (Labels.label "memset").toBitVec := (hsv2.1 _ rfl).trans (hm1.regs _ _ h131)
+  have hR132 : reg st2.data .r13 = (Kraken.Labels.label! "memset").toBitVec := (hsv2.1 _ rfl).trans (hm1.regs _ _ h131)
   have hR142 : reg st2.data .r14 = point m := (hsv2.1 _ rfl).trans (hm1.regs _ _ h141)
   have hR152 : reg st2.data .r15 = off (fb m) powOff :=
     (hsv2.1 _ rfl).trans ((hm1.regs _ _ h151).trans (eval_ptr0 _))
@@ -256,7 +256,7 @@ theorem instanceWeights_spec (hp : Placed code k)
   have c4 := c3.local_call h (a := powOff) (len := 576) (n := powersStack) (by decide) hprelim rsp4 hsv4 hs4
   have hRbx4 : reg st4.data .rbx = out m := (hsv4.1 _ rfl).trans ((atoms_eq hm3 ha3 (by simp)).trans hRbx2)
   have hR124 : reg st4.data .r12 = 0#64 := (hsv4.1 _ rfl).trans ((atoms_eq hm3 ha3 (by simp)).trans hR122)
-  have hR134 : reg st4.data .r13 = (Labels.label "memset").toBitVec :=
+  have hR134 : reg st4.data .r13 = (Kraken.Labels.label! "memset").toBitVec :=
     (hsv4.1 _ rfl).trans ((atoms_eq hm3 ha3 (by simp)).trans hR132)
   have wf4 := c4.wf h (ret := ret b2Offset b2)
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 wf4 (fun _ _ ↦ rfl)
@@ -337,10 +337,10 @@ theorem instanceWeights_spec (hp : Placed code k)
   have hm8 : Match (E st8.data [(gotAddr "memcpy", 8)] (ret b12Offset b12)) tailS st8.data := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨c8.frame.rsp_eval, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       change st8.data.dmem.get? (gotAddr "memcpy" + BitVec.ofNat 64 (0 + i)) =
-        some (Sym.byteOf (Labels.label "memcpy").toBitVec i)
+        some (Sym.byteOf (Kraken.Labels.label! "memcpy").toBitVec i)
       rw [Nat.zero_add]
       exact h.got_byte (l := "memcpy") c8.same (by simp) hi
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) exit_b12 wf8 (fun _ _ ↦ rfl) hpc8 hm8

@@ -45,7 +45,7 @@ theorem SG.call {m0 mc m m' : MachineData} {j : Nat} {P : BitVec 64 → Prop} (h
   kept := fun p hp ↦ hs.2.2 p (hG.kept p hp)
   keptc := fun p hp ↦ hs.2.2 p (hG.keptc p hp)
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem SG.seed {m0 mc m : MachineData} {j : Nat} (hpre : WotsLeafPre m0) (hG : SG m0 mc m j)
     (hs0 : SameOutside m0.dmem mc.dmem (ChgW m0)) :
@@ -78,7 +78,7 @@ theorem memcpyPre_frame {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept 
       m.regs.X1.toBitVec.toNat + m.regs.X2.toNat ≤ m.regs.X0.toBitVec.toNat
     rw [h0, h1, toNat_add_ofNat' (by omega), toNat_add_ofNat' (by omega), h2]; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- What `memcpy` leaves, for a copy within the frame. -/
 theorem memcpy_post_frame {m0 m m' : MachineData} {d s n : Nat}
     (h0 : m.regs.X0.toBitVec = frA m0 + BitVec.ofNat 64 d)
@@ -139,7 +139,7 @@ theorem mapped_below {m0 : MachineData} (hpre : WotsLeafPre m0) :
   rw [e] at h
   exact h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_adrsOf' (key : Sphincs.OtsKey) (a b : UInt32) :
     (key.adrs 0 a b).length = 22 := by
   simp [Sphincs.OtsKey.adrs, Sphincs.adrs, Sphincs.be64, Sphincs.be32]

@@ -50,7 +50,7 @@ theorem bytesAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Bytes
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A pushed register in the frame: the word at `16888 + 8 j`. -/
 theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64) (ret : BitVec 64)

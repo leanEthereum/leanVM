@@ -106,7 +106,7 @@ theorem ewAt_slice_two {m : MachineData} {b : BitVec 64} {x y : EW}
   exact congrArg List.toArray (NativeRustcVm.ewsOf_of_ewsAt he)
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem wordW {rest : List (BitVec 64 × Nat)} {d d' : MachineData} {S : SState} {ret : BitVec 64}
     (hm : Match (frameEnv m0 d F rest (fun _ ↦ 0) ret) S d') {o : Nat} (ho : o + 8 ≤ F + 8)
@@ -114,7 +114,7 @@ theorem wordW {rest : List (BitVec 64 × Nat)} {d d' : MachineData} {S : SState}
     WordAt d'.dmem (off (fb m0) o) (UInt64.ofBitVec (v.eval (frameEnv m0 d F rest (fun _ ↦ 0) ret))) :=
   wordAt_write hm (r := 0) rfl ho hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem load_frame_word {rest : List (BitVec 64 × Nat)} {d : MachineData} {ret : BitVec 64}
     {o : Nat} {x : UInt64} (h : WordAt d.dmem (off (fb m0) o) x) :
     UInt64.ofBitVec ((frameEnv m0 d F rest (fun _ ↦ 0) ret).load 0 o 8) = x := by

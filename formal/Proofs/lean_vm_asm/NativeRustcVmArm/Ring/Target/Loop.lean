@@ -45,7 +45,7 @@ private theorem keep_image_prefix (h : P m0) {i : Nat} (hi : i < 64) {m m' : Mac
     (NativeRustcVm.NoWrap.sub h.frame.2 (by decide)) (NativeRustcVm.NoWrap.sub h.frame.2 (by decide)) hj hw
 
 theorem step_psi (hp : Placed code k) (h : P m0)
-    (hs : Spec (Labels.label Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hs : Spec (Kraken.Labels.label! Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     {i : Nat} (hi : i < 64) (b : Inv m0 i m) {R : MachineState → Prop}
     (cont : ∀ m', Inv m0 i m' → NativeRustcVm.EWAt m'.dmem (atF m0 1584) (img m0 i) →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b2Offset)⟩) :

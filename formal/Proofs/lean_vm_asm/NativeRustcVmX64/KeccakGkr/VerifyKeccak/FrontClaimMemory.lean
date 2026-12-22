@@ -19,7 +19,7 @@ abbrev claimInst (m : MachineData) (inst : Array EW) := ewsRegion (reg m .rdx) i
 abbrev claimResult (m : MachineData) : Region := fLocal m runningOff (8 + claimBytes)
 abbrev claimWeights (m : MachineData) : Region := ⟨keccakScratch m, weightsBytes⟩
 abbrev claimWrites (m : MachineData) : List Region := [claimResult m, claimWeights m]
-abbrev claimReads [Labels] (m : MachineData) (inst : Array EW) : List Region :=
+abbrev claimReads [Kraken.Labels] (m : MachineData) (inst : Array EW) : List Region :=
   [claimInst m inst, fLocal m segmentOff 24, scratchSlice m wordEqOff (24 * keccakOutputWords),
     fLocal m outputValueOff 24, fLocal m committedOff 24, outputWindowsRegion, fLocal m 24 16]
 
@@ -27,13 +27,13 @@ end
 
 public section
 
-variable [Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {n o : Nat}
+variable [Kraken.Labels] {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {n o : Nat}
 
 theorem scratchWithin (h : VerifyKeccakPre a s inst values m) {i k : Nat} (hi : i < scratchBytes)
     (hk : i + k ≤ scratchBytes) : Within (scratchSlice m i k) (sRegion m) :=
   within_off (Areas.ok (outer_areas h) (List.mem_append_left _ scratch_mem)).2 hi hk
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem firstWithin : Within (claimWeights m) (sRegion m) :=
   ⟨le_rfl, Nat.add_le_add_left (show weightsBytes ≤ scratchBytes by decide) _⟩
 

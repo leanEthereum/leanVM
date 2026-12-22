@@ -98,7 +98,7 @@ theorem verify_long {words : List UInt64} (h : 5 ≤ words.length) (pub : Vector
     (bytes : List UInt8) : Model.verify words pub bytes = verifyProgram ⟨words.toArray⟩ pub bytes := by
   simp only [Model.verify, Program.new, programHeader, List.size_toArray, h, ↓reduceIte]
 
-theorem geo_of [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64}
+theorem geo_of [Kraken.Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64}
     {pub : Vector UInt64 4} {m0 : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m0)
     (hchk : Checks a bytes.length words.length) (hn : 0 < words.length) :
     Geo a bytes.length words.length m0 := by
@@ -136,7 +136,7 @@ theorem geo_of [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words :
 
 
 /-- **`verify`'s precondition** at its call. -/
-theorem pre_verify [Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64}
+theorem pre_verify [Kraken.Labels] {a : NativeVm.Entry.Areas} {bytes : List UInt8} {words : List UInt64}
     {pub : Vector UInt64 4} {m0 d : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m0)
     (hchk : Checks a bytes.length words.length) (hn5 : 5 ≤ words.length)
     (h : T12 a bytes words pub m0 d) :

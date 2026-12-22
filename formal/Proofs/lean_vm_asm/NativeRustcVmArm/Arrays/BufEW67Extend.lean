@@ -30,7 +30,7 @@ variable [NativeRustcArm.Host] {k : Nat}
 
 /-- **`Buf<EW, 67>::extend` meets its contract.** -/
 public theorem bufEW67Extend_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67) :=
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67) :=
   spec_of (k2 := k + NativeRustcVmArm.Vm.BufEW67Extend.b2Offset) (k3 := k + NativeRustcVmArm.Vm.BufEW67Extend.b3Offset) (k4 := k + NativeRustcVmArm.Vm.BufEW67Extend.b4Offset) (k5 := k + NativeRustcVmArm.Vm.BufEW67Extend.b5Offset)
     { hb0 := b0_in_code.trans hp.1 (by simp [b0])
       hb1 := b1_in_code.trans hp.1 (by simp [b1])

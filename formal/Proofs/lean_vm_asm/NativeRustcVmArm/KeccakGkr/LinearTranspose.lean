@@ -55,7 +55,7 @@ theorem entry (hp : Placed code k) (hpre : LinearTransposePre ws m0) :
 
 omit [NativeRustcArm.Host] in
 /-- The output's elements as the model's list. -/
-theorem out_list [Labels] {d : DataMem} (h : ElemsAt d (oA m0) (oF ws) 1600) :
+theorem out_list [Kraken.Labels] {d : DataMem} (h : ElemsAt d (oA m0) (oF ws) 1600) :
     NativeRustcVm.EWsAt d (oA m0) (keccakLinearTranspose ws).toList := by
   apply ElemsAt.ewsAt
   rw [Array.length_toList, NativeRustcVm.KeccakGkr.linearTranspose_size']
@@ -97,10 +97,10 @@ theorem finish (hp : Placed code k) (hpre : LinearTransposePre ws m0) {s : Machi
 
 /-- **`linear_transpose` meets its contract**, given `keccak_pi`'s. -/
 theorem linearTranspose_spec (hp : Placed code k)
-    (hpi : Spec (Labels.label NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
-    Spec (Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
+    (hpi : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) (ws : Array EW) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LinearTranspose.entryLabel) (LinearTransposePre ws) (LinearTransposePost ws) := by
   intro m0 hpre
-  have hl : Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.LinearTranspose.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.LinearTranspose.entryOffset) NativeRustcVmArm.Vm.LinearTranspose.entry_at
+  have hl : Kraken.Labels.label! NativeRustcVmArm.Vm.LinearTranspose.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.LinearTranspose.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.LinearTranspose.entryOffset) NativeRustcVmArm.Vm.LinearTranspose.entry_at
   rw [hl]
   exact (entry hp hpre).bind fun s1 ⟨hpc1, hI1⟩ ↦
     (lanes_loop hp hpre hpi hpc1 hI1).bind fun s2 ⟨hpc2, hI2⟩ ↦

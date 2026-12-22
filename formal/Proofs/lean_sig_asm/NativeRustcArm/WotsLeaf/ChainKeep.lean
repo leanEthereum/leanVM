@@ -56,7 +56,7 @@ theorem keepR {m0 : MachineData} (g : Geo m0) {d d' : DataMem} {c : Nat} {bs : L
       rw [inRange_iff (by omega), h1, hq] at hr
       omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A block's writes in the ranges the chains' code writes are among `Roam`. -/
 theorem written_roam {m0 m : MachineData} (hpre : WotsLeafPre m0) {regions : List (BitVec 64 × Nat)}
@@ -90,7 +90,7 @@ theorem written_roam {m0 m : MachineData} (hpre : WotsLeafPre m0) {regions : Lis
     rw [inRange_iff (by rw [toNat_add_ofNat' (by omega)]; omega), toNat_add_ofNat' (by omega)]
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **Bytes kept** outside three ranges of the frame. -/
 theorem keep_three {d d' : DataMem} {F : BitVec 64} {o1 n1 o2 n2 o3 n3 c : Nat} {bs : List UInt8}
     (hF : F.toNat + 2336 ≤ 2 ^ 64) (hon1 : o1 + n1 ≤ 2336) (hon2 : o2 + n2 ≤ 2336)

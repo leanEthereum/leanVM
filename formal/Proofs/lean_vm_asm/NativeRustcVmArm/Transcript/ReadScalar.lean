@@ -36,10 +36,10 @@ variable [Host] {k : Nat}
 
 /-- **`TState::read_scalar` meets its contract.** -/
 theorem readScalar_spec (hp : Placed code k)
-    (hns : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
+    (hns : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s) (NextScalarPost a s))
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel) (ReadScalarPre a s) (ReadScalarPost a s) := by
   rintro m0 ⟨hst, hrc, hts, htok, ⟨hom, hon, hoT, hoA, hoS, -⟩⟩
   set t := m0.regs.X1.toBitVec with htdef
   set o := m0.regs.X0.toBitVec with hodef

@@ -24,7 +24,7 @@ abbrev tablePadPtr : Sym := .ite tablePadOk (.lit 8)
     (.bin .mul .W64 (.bin .add .W64 (Lw 16) (.bin .mul .W64 (Lw 16) (.lit 2))) (.lit 8)))
 abbrev tablePadLen : Sym := .ite tablePadOk (.lit 0) (Lw 8)
 
-private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 205)
+private theorem pad_ok_false [Kraken.Labels] {e : Env} {a n : Nat} (hb : a+n < 205)
     (ha : (Lw 16).eval e = BitVec.ofNat 64 a) (hn : (Lw 8).eval e = BitVec.ofNat 64 n) :
     tablePadOk.eval e = false := by
   have hs : tableSum.eval e = BitVec.ofNat 64 (a+n) := by
@@ -54,7 +54,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 
 /-- **`b19`**: preserve the padding span and compute the weight. -/
 theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hpw : Spec (Labels.label NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
+    (hpw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hs : St m0 (outs m0) (TV h j) DAdded 8 m)
     (hx : NativeRustcVm.EWAt m.dmem (localAt m0 208) (tsel SL (ptA m0) j))

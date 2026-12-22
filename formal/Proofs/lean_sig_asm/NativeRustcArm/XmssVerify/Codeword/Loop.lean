@@ -58,7 +58,7 @@ theorem length_digest (r : Run) : r.digest.length = 32 := by
   rw [Run.digest, messageDigest, length_hashBytes]
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The digest's byte `j`** the loop loads. -/
 theorem load_digest_byte (r : Run) {m : MachineData}
@@ -69,7 +69,7 @@ theorem load_digest_byte (r : Run) {m : MachineData}
 end
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 /-- **Turn `j`'s digits**: the four bytes at `4456 + 4 j` are the digits `4 j .. 4 j + 3`. -/
 theorem digits_turn {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m') {j : Nat}

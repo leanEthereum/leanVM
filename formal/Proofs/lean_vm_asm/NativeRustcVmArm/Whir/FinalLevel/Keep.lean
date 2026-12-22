@@ -21,7 +21,7 @@ theorem loc_off (m0 : MachineData) (o i : Nat) : off (loc m0 o) i = loc m0 (o + 
   show _ + _ + _ = _
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-theorem ite_ult [Labels] {env : Env} {x y z : Sym} {n : Nat} (hx : (x.eval env).toNat < n)
+theorem ite_ult [Kraken.Labels] {env : Env} {x y z : Sym} {n : Nat} (hx : (x.eval env).toNat < n)
     (hn : n < 2 ^ 64) : (Sym.ite (.cmp .ult .W64 x (.lit n)) y z).eval env = y.eval env := by
   sym_simp
   have hc : (x.eval env).ult (BitVec.ofNat 64 n) = true := by
@@ -35,7 +35,7 @@ theorem whirIn_pre {m : MachineData} {x : BitVec 64} {N n S : Nat} (h : WhirIn m
   have := WhirIn.sub h (o := 0) (n := n) (by omega)
   rwa [show x + BitVec.ofNat 64 0 = x from BitVec.add_zero x] at this
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {m0 : MachineData}
 
 namespace Ctx

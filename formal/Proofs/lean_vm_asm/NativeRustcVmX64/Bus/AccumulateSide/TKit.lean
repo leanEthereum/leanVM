@@ -88,7 +88,7 @@ theorem paddingWeight_mod64 (point : Array EW) (n : Nat) (hp : point.size < 64) 
   omega
 
 section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+variable [Kraken.Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
 theorem fm_shape (h : Pre L rows bl Fm SL m0) : Fm.size = 6 ∧ ∀ o (ho : o < Fm.size),
@@ -148,9 +148,9 @@ end
 /-! ## `TABLES` and `PADDING` -/
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `TABLES`' bytes. -/
 theorem tables_len : (NativeRustcVm.Data.Item.bytes .tables).length = 192 := by
   rw [NativeRustcVmX64.Tables.TableTerms.tables_bytes, NativeRustcVm.Transcript.length_flatMap_wordBytes,

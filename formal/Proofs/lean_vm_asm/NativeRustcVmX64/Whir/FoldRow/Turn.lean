@@ -93,7 +93,7 @@ variable [Host] {k : Nat}
 
 /-- The guarded multiply reads lanes `2*i` and `2*i+1`, then replaces only lane `i`. -/
 theorem turn (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {r i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset))
     (ht : TInv m r i st.data) : Eventually (step1 Host.exe)
       (fun s ↦ s.pc = Host.addrOf (k + b7Offset) ∧

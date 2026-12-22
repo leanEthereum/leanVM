@@ -19,7 +19,7 @@ open NativeRustcVmX64.Tables.Body NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.
 @[expose] public section
 
 /-- The state before calling the table terms, including the saved cubic claim. -/
-structure Wt [Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (bus : BusResultW)
+structure Wt [Kraken.Labels] (a : NativeRustcVm.Region) (s1 : TState) (heights : Array Nat) (bus : BusResultW)
     (m0 : MachineData) (xs : Array EW) (c : EW) (d : MachineData) : Prop where
   bd : Bd m0 1008 N slots (outs m0) 40 d
   w40 : NativeRustcVm.WordAt d.dmem (off (fb m0) 40) c.c0
@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s s1 : TState} {heights : Array Nat} {bus : BusResultW}
   {m0 : MachineData}
 
 /-- **Bytes of the frame kept by a call** at offset `o` changing a part of the frame and its
@@ -63,7 +63,7 @@ theorem keepB_call (h : TableSumcheckPre a s heights bus m0) {d d' : MachineData
   · exact (hb.callee_in hS (by omega) hn hq).2
       ((inRange_off_iff (by omega) (by omega)).mpr ⟨by omega, by omega⟩)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slice_eq {d : MachineData} {x : BitVec 64} {L : List EW}
     (hx : NativeRustcVm.EWsAt d.dmem x L) {n : Nat} (hn : L.length = n) (hn' : n < 2 ^ 64) :
     slice d x (BitVec.ofNat 64 n) = L.toArray := by
@@ -79,7 +79,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s s1 : TState} {heights : 
 
 /-- **The weights** (`b7`). -/
 theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
-    (hw : Spec (Labels.label NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
+    (hw : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
     (hsz : xs.size = nR heights) {d : MachineData} (K : Kp a s1 heights m0 c d)
     (hpt : NativeRustcVm.EWsAt d.dmem (off (fb m0) 240) xs.toList.reverse)
     (cont : ∀ d', Wt a s1 heights bus m0 xs c d' →

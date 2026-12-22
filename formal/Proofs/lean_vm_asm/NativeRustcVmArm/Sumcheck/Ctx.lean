@@ -22,7 +22,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVm.Transcript NativeVm.Model
 
 /-- The function's context: its stack, the round constants, the `TState` and its area apart from
 the stack and each other, a frame of `F ≤ N` bytes (a multiple of `16`). -/
-structure Ctx [Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
+structure Ctx [Kraken.Labels] (m0 : MachineData) (t : BitVec 64) (a : NativeRustcVm.Region) (N F : Nat) : Prop where
   stack : StackOk m0 N
   rc : RcAt m0 N
   tok : TStateOk m0 t a N
@@ -35,7 +35,7 @@ def frAt (m0 : MachineData) (F : Nat) : BitVec 64 := m0.regs.SP.toBitVec - BitVe
 
 /-- The state `m` at the frame: SP `F` bytes down, the entry's bytes kept, the round constants'
 bytes the same. -/
-structure At [Labels] (m0 : MachineData) (F : Nat) (m : MachineData) : Prop where
+structure At [Kraken.Labels] (m0 : MachineData) (F : Nat) (m : MachineData) : Prop where
   sp : m.regs.SP.toBitVec = frAt m0 F
   kept : Kept m0.dmem m.dmem
   rc : ∀ p, InRange rcAddr 192 p → m.dmem.get? p = m0.dmem.get? p
@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
+variable [Kraken.Labels] {m0 m : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F Nc : Nat}
 
 namespace Ctx
 
@@ -53,7 +53,7 @@ theorem spN (c : Ctx m0 t a N F) : N ≤ m0.regs.SP.toNat := c.stack.2.1
 theorem stk (c : Ctx m0 t a N F) : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N :=
   toNat_stackBelow c.spN
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sp_lt (m : MachineData) : m.regs.SP.toNat < 2 ^ 64 := m.regs.SP.toBitVec.isLt
 
 theorem fr (c : Ctx m0 t a N F) : (frAt m0 F).toNat = m0.regs.SP.toNat - F :=

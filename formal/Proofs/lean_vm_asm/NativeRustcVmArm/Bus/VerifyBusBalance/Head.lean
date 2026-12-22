@@ -87,7 +87,7 @@ theorem fw_nats {m : MachineData} {L : LayoutW} {x1 x2 : UInt64}
 end
 
 public section
-variable [Labels] {m0 : MachineData}
+variable [Kraken.Labels] {m0 : MachineData}
 
 /-- A register a block loaded from the second region's byte `o`. -/
 theorem reg_ld1 {m m' : MachineData} {b : BitVec 64} {n : Nat} {S : SState} {x : XReg} {o : Nat}
@@ -103,8 +103,8 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- **The three layouts** (`b0` to `b8`), reaching the first memset at `b9`. -/
 theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
+    (hmc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hg : ∀ m, AtSamples a s0 L m0 m →
       Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b9Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b0Offset)⟩ := by

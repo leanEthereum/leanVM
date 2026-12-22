@@ -27,7 +27,7 @@ def twoWin (j : Nat) : Bool := (outputWordWindows j).length == 2
 def addWin (row : Array EW) (scale : EW) (w : Window) : Array EW :=
   windowPrefix row (winBase w) w.toBit w.len scale
 
-abbrev tableA [Labels] (j : Nat) : BitVec 64 := off outputWindowsRegion.addr (64 * j)
+abbrev tableA [Kraken.Labels] (j : Nat) : BitVec 64 := off outputWindowsRegion.addr (64 * j)
 abbrev wordA (m0 : MachineData) (j : Nat) : BitVec 64 := off (reg m0 .r8) (24 * j)
 
 abbrev windowEnv (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) : Env :=
@@ -71,7 +71,7 @@ private theorem table_get : ∀ j < 36, ∀ i < 8,
 
 private theorem table_len : NativeRustcVm.Data.keccakOutputWindows.length = 288 := by decide +kernel
 
-variable [Labels] {inst segment words : Array EW} {m0 d : MachineData}
+variable [Kraken.Labels] {inst segment words : Array EW} {m0 d : MachineData}
 
 private theorem table_at {m : MachineData} (h : OutputWindowsAt m) {j : Nat} (hj : j < 36) :
     WordsAt m.dmem (tableA j) (NativeRustcVm.Data.windowWords (win1 j) ++

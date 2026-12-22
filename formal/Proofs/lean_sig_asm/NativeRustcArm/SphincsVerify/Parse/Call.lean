@@ -44,7 +44,7 @@ theorem Run.pcond (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : frameWrites S' = true) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.envG m rs) S' m₁ → r.Frame m₁ →
-      (c.eval (r.envG m rs) = true → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Labels.label l⟩) ∧
+      (c.eval (r.envG m rs) = true → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, Kraken.Labels.label! l⟩) ∧
       (c.eval (r.envG m rs) = false → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₁, r.pc j'⟩)) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
   have hk' := hb.trans hp.1 hne
@@ -73,7 +73,7 @@ theorem Run.pcall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : frameWrites S' = true) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.envG m rs) S' m₁ → r.Frame m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ :=

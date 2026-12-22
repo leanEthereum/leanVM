@@ -56,7 +56,7 @@ private theorem biasBits (i : Nat) : BitVec.ofInt 64 (64 - 8 * (i : Int)) = 64#6
   rfl
 
 /-- The gate's word index, tested against the zeros and width. -/
-theorem fullSkip [Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : width r ≤ 64)
+theorem fullSkip [Kraken.Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : width r ≤ 64)
     (hn : n < nBlocks r) {i : Nat} (hi : i ≤ 16) :
     (skipWord (fullIndex i)).eval (frameEnv m d 352 []) = decide (17 * n + i < r.zeros) := by
   have hlt : 17 * n + i < width r := by change n < width r / 17 at hn; omega
@@ -68,7 +68,7 @@ theorem fullSkip [Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : width
   simpa only [show ¬ width r ≤ 17 * n + i by omega, or_false] using hs
 
 /-- A nonzero word of a whole block lies inside its row. -/
-theorem fullRange [Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : width r ≤ 64)
+theorem fullRange [Kraken.Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : width r ≤ 64)
     (hn : n < nBlocks r) {i : Nat} (hi : i ≤ 16) (hz : r.zeros ≤ 17 * n + i) :
     (skipOffset (fullDelta i)).eval (frameEnv m d 352 []) = false := by
   have hlt : 17 * n + i < r.zeros + r.row := by
@@ -93,7 +93,7 @@ theorem fullRange [Labels] {d : MachineData} (s : FullRegs m r P n d) (hW : widt
   exact skipOffset_eval (by omega) hnd hDelta (s .X26 (by simp [fullKept]))
 
 /-- The reader's biased base gives the selected word after the load's displacement. -/
-theorem fullAddress [Labels] {d : MachineData} (s : FullRegs m r P n d) {regions : List (BitVec 64 × Nat)}
+theorem fullAddress [Kraken.Labels] {d : MachineData} (s : FullRegs m r P n d) {regions : List (BitVec 64 × Nat)}
     {i : Nat} (hz : r.zeros ≤ 17 * n + i) :
     fullAddr.eval (Env.ofMachine d regions) =
       off P (rowStart r (k m) + 8 * (17 * n + i - r.zeros)) + BitVec.ofInt 64 (64 - 8 * i) := by

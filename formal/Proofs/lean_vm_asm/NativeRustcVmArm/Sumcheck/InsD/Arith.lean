@@ -38,7 +38,7 @@ theorem mul_zero_left (x : BitVec 64) : BinOp.apply .mul .W64 0 x = 0 :=
 theorem sub_zero' (x : BitVec 64) : BinOp.apply .sub .W64 x 0 = x := by
   simp [BinOp.apply]
 
-variable [Labels] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
 theorem q226_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {x : Sym}
     (hx : (x.eval env).toNat < 226) : (q226 x).eval env = 0 := by
@@ -60,7 +60,7 @@ theorem reg_lt {r : XReg} {j : Nat} (h : env.regs r = BitVec.ofNat 64 j) (hj : j
 theorem ext3_toNat (x : Sym) : ((ext3 x).eval env).toNat = (x.eval env).toNat * 8 % 2 ^ 64 :=
   memExtend3_toNat _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem off_eq {p : BitVec 64} {o : Nat} {v : BitVec 64} (h : v.toNat = (p.toNat + o) % 2 ^ 64) :
     v = off p o + BitVec.ofInt 64 0 := by
   apply BitVec.eq_of_toNat_eq

@@ -54,7 +54,7 @@ sym_block suffix_b13 := exec b13 fS
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 m m' : MachineData} {qs : Array UInt64}
 
 theorem inWhir (h : NextLevelPre a s level w m0) {o n : Nat} (hle : o + n ≤ whirBytes)
@@ -64,7 +64,7 @@ theorem inWhir (h : NextLevelPre a s level w m0) {o n : Nat} (hle : o + n ≤ wh
 theorem merkleIn (h : NextLevelPre a s level w m0) {q : BitVec 64} (hq : InRange (merkleA m0) merkleBytes q) :
     InRange (pA m0) whirBytes q := inWhir h (by decide : merkleOff + merkleBytes ≤ whirBytes) hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem queryBuf_words {d : Mem 64} {xs : Array UInt64}
     (hq : NativeRustcVm.BufWordsAt d (queryLenA m0 w) queryCap xs.toList) :
     WordsAt d (queryA m0 w) xs.toList := by
@@ -76,7 +76,7 @@ theorem queryIn (h : NextLevelPre a s level w m0) (hn : qs.size ≤ queryCap) :
   rw [queryA, gA, off_off]
   exact whirIn_sub (pIn h) (by unfold stateBytes gluedBytes queryCap whirBytes at *; omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem RowRegs.keep (hr : RowRegs m0 w qs m)
     (hk : ∀ r, calleeSaved r = true → m'.regs.getXReg r = m.regs.getXReg r) : RowRegs m0 w qs m' :=
   ⟨(hk .X19 rfl).trans hr.index, (congrArg UInt64.toBitVec (hk .X20 rfl)).trans hr.work,
@@ -106,7 +106,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 
 /-- Read the authenticated rows, returning failure on the null option. -/
 theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
+    (hqo : ∀ a s Q, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel)
       (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
     {st : MachineState} {s8 : TState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hf : NFr m0 st.data) (hr : QueryRegs m0 w st.data)

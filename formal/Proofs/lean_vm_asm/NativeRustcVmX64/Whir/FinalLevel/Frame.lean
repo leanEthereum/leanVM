@@ -72,7 +72,7 @@ theorem bytes_call {m0 d d' : MachineData} {o lo n : Nat}
   exact this
 
 /-- **Bytes of the frame a block does not write.** -/
-theorem bytes_blk [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
+theorem bytes_blk [Kraken.Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
     {ret : BitVec 64} (hwf : (argEnv m0 d 2256 24 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (argEnv m0 d 2256 24 rest (fun _ ↦ 0) ret) S d')
     (hin : writesIn S = true) {rs : List (Nat × Nat)} (hW : Wr rs S) {j : Nat} {bs : List UInt8}
@@ -90,7 +90,7 @@ theorem bytes_blk [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Na
     · exact Or.inr (by omega)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
   {w : WhirStateW} {rounds : Array EW} {m0 : MachineData}
 
 namespace Ctx

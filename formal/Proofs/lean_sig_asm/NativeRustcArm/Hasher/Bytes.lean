@@ -243,7 +243,7 @@ theorem ofInt_ofBytes_byteOf (x : BitVec 64) :
   omega
 
 /-- The addresses a block's writes into region 0 cover are in region 0. -/
-theorem written_hasher {m : MachineData} [Labels] {h : BitVec 64} {sz : Nat}
+theorem written_hasher {m : MachineData} [Kraken.Labels] {h : BitVec 64} {sz : Nat}
     {rest : List (BitVec 64 × Nat)} {S : SState} {p : BitVec 64}
     (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ sz)
     (hw : Written (Env.ofMachine m ((h, sz) :: rest)) S p) :
@@ -257,7 +257,7 @@ theorem written_hasher {m : MachineData} [Labels] {h : BitVec 64} {sz : Nat}
   omega
 
 /-- The addresses a block's writes into region `r` cover are in region `r`. -/
-theorem written_in {m : MachineData} [Labels] {rs : List (BitVec 64 × Nat)} {r : Nat}
+theorem written_in {m : MachineData} [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {r : Nat}
     {h : BitVec 64} {sz : Nat} (hr : rs[r]? = some (h, sz)) {S : SState} {p : BitVec 64}
     (hS : ∀ w ∈ S.mem, w.r = r ∧ w.off + w.n ≤ sz) (hw : Written (Env.ofMachine m rs) S p) :
     h.toNat ≤ p.toNat ∧ p.toNat < h.toNat + sz := by
@@ -278,7 +278,7 @@ theorem bytesOf_take (d : DataMem) (a : BitVec 64) {t n : Nat} (h : t ≤ n) :
 /-! ## Reading registers -/
 
 /-- A register a block leaves as its atom keeps the value it had. -/
-theorem Match.reg_atom [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem Match.reg_atom [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vs : Nat → BitVec 64} {S : SState} (hm : Match (Env.ofMachine m rs vs) S m') {r : XReg}
     (h : S.reg r = some (.reg r)) : m'.regs.getXReg r = m.regs.getXReg r :=
   UInt64.toBitVec_inj.mp (hm.regs r _ h)

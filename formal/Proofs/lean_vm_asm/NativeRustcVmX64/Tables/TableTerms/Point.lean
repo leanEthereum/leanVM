@@ -17,7 +17,7 @@ open NativeRustcVm (wordOf ewsOf Apart)
 def ptI (heights : Array Nat) (m0 : MachineData) (i : Nat) : Array EW :=
   (ptw m0).extract 0 (heights.getD i 0)
 
-structure PointDone [Labels] (a : NativeRustcVm.Region) (heights : Array Nat) (m0 : MachineData)
+structure PointDone [Kraken.Labels] (a : NativeRustcVm.Region) (heights : Array Nat) (m0 : MachineData)
     (i : Nat) (acc : Acc) (xs : Array EW) (s' : TState) (w : EW) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
   fw : FW m0 d (tailW m0 i acc.1)
@@ -38,7 +38,7 @@ end
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 /-- Table `i`'s height in a body. -/
@@ -64,7 +64,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- The current row's point is the prefix selected by its height. -/
 theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     {i : Nat} (hi : i < 6) {acc : Acc} {xs : Array EW} {s' : TState} {w : EW} {d : MachineData}
     (H : Weighted a m0 i acc xs s' w d)
     (cont : ∀ d', PointDone a heights m0 i acc xs s' w d' →
@@ -197,7 +197,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hb3 := (blockL h hb2 wf3 hm3' (by decide +kernel : MidOk 272 8 slots S10 = true)
     (by decide +kernel)).1
   have hc : cAl.eval (E m0 st2.data [] 0) = false := cAl_eval (b := true) al
-  change st3.pc = if cAl.eval _ then Labels.label label_6 else Host.addrOf (k + b10Offset + b10.length) at hpc3
+  change st3.pc = if cAl.eval _ then Kraken.Labels.label! label_6 else Host.addrOf (k + b10Offset + b10.length) at hpc3
   rw [hc] at hpc3
   have kr : ∀ r ∈ csR, reg st3.data r = reg st1.data r := fun r hr ↦ by
     rw [keeps_reg hm3' (by decide +kernel) hr]

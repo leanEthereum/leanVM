@@ -32,7 +32,7 @@ theorem fw_r0 {S : SState} {F : Nat} {sl : List (Nat × XReg)} (h : frameWrites 
   exact this.1
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData}
 
 theorem frNoWrap (h : NextLevelPre a s level w m0) : NoWrap (base m0 272) 272 :=
@@ -87,8 +87,8 @@ theorem blk (hp : Placed code k) (h : NextLevelPre a s level w m0)
 theorem ncall (c : TCtx m0 272 nextLevelStack (tA m0) a (outs m0)) {st : MachineState}
     (hf : NFr m0 st.data) {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {N' o n : Nat} {next : Int64} {R : MachineState → Prop}
-    (hle : 272 + N' ≤ nextLevelStack) (hon : o + n ≤ 192) (hspec : Spec (Labels.label l) P Q)
-    (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
+    (hle : 272 + N' ≤ nextLevelStack) (hon : o + n ≤ 192) (hspec : Spec (Kraken.Labels.label! l) P Q)
+    (hpc : st.pc = Kraken.Labels.label! l ∧ retOf st.data = next) (hP : P st.data)
     (hQ : ∀ m', Q st.data m' → SameOutside st.data.dmem m'.dmem (fun q ↦
       InRange (stackBelow st.data N') N' q ∨ InRange (loc m0 o) n q ∨ outs m0 q) ∧
       Saved st.data m')

@@ -18,13 +18,13 @@ open NativeVm.Model NativeVm.Math.Keccak LeanVM.Protocol.Verifier
 abbrev FrameWord (m0 : MachineData) (d : DataMem) (o : Nat) (v : BitVec 64) : Prop :=
   NativeRustcVm.WordAt d (off (fbA m0) o) (UInt64.ofBitVec v)
 
-structure WordSpills [Labels] (m0 : MachineData) (j : Nat) (d : DataMem) : Prop where
+structure WordSpills [Kraken.Labels] (m0 : MachineData) (j : Nat) (d : DataMem) : Prop where
   args : ArgLocals m0 d
   next : FrameWord m0 d 120 (BitVec.ofNat 64 (j + 1))
   index : FrameWord m0 d 128 (BitVec.ofNat 64 j)
   table : FrameWord m0 d 112 (tableA j)
 
-structure FirstStart [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
+structure FirstStart [Kraken.Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 d
   spills : WordSpills m0 j d.dmem
   inner : InnerInv .first m0 (weightPrefix words j) (winBase (win1 j)) (win1 j).toBit (win1 j).len 0 (words.getD j 0) d
@@ -50,11 +50,11 @@ theorem shift4_eval (x : BitVec 64) : BinOp.apply .shl .W64 x (4#64) = x <<< (4 
 theorem shift6_eval (x : BitVec 64) : BinOp.apply .shl .W64 x (6#64) = x <<< (6 : Nat) := by
   simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (6#64) = 6 from rfl]
 
-theorem load_local [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat} {v : BitVec 64}
+theorem load_local [Kraken.Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat} {v : BitVec 64}
     (h : FrameWord m0 d.dmem o v) : (windowEnv m0 d rest).load 0 o 8 = v := by
   rw [load_of_wordAt h, UInt64.toBitVec_ofBitVec]
 
-theorem load_wordslot [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat} {v : BitVec 64}
+theorem load_wordslot [Kraken.Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat} {v : BitVec 64}
     (h : FrameWord m0 d.dmem o v) : (frameEnv m0 d 1328 ((argA m0, 16) :: rest)).load 0 o 8 = v := by
   rw [load_of_wordAt h, UInt64.toBitVec_ofBitVec]
 
@@ -68,7 +68,7 @@ structure WindowLoads (env : Env) (j : Nat) : Prop where
   len2 : env.load 2 48 8 = BitVec.ofNat 64 (win2 j).len
   to2 : env.load 2 56 8 = BitVec.ofNat 64 (win2 j).toBit
 
-theorem window_loads [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {j : Nat}
+theorem window_loads [Kraken.Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {j : Nat}
     (h : WordsAt d.dmem (tableA j) (NativeRustcVm.Data.windowWords (win1 j) ++
       NativeRustcVm.Data.windowWords (win2 j))) :
     WindowLoads (windowEnv m0 d ((tableA j, 64) :: rest)) j := by
@@ -80,7 +80,7 @@ theorem window_loads [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Na
   exact ⟨atWord 0 (by decide), atWord 1 (by decide), atWord 2 (by decide),
     atWord 3 (by decide), atWord 4 (by decide), atWord 6 (by decide), atWord 7 (by decide)⟩
 
-theorem keep_slots [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {W : Nat → Prop}
+theorem keep_slots [Kraken.Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {W : Nat → Prop}
     (h : Frame m0 1328 slots 8 d) (hwf : (windowEnv m0 d rest).WFRo)
     (hm : Match (windowEnv m0 d rest) S d') (hmid : MidOk 1328 8 slots S = true)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (Touch (fbA m0) 1336 W)) (hW : ∀ i, W i → i < 1280)
@@ -103,13 +103,13 @@ theorem keep_slots [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × N
   · exact (hs _ (hmiss (by omega) (by omega))).trans (h.ret i hi)
   · exact (hm.regs r _ (keepsOthers_spec hk hr hr')).trans (h.regs r hr hr')
 
-theorem ult_nat [Labels] {env : Env} {x y : Sym} {a b : Nat}
+theorem ult_nat [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat}
     (hx : x.eval env = BitVec.ofNat 64 a) (hy : y.eval env = BitVec.ofNat 64 b)
     (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .ult .W64 x y).eval env = decide (a < b) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, toNat_ofNat_lt ha, toNat_ofNat_lt hb]
 
-theorem eq_nat [Labels] {env : Env} {x y : Sym} {a b : Nat}
+theorem eq_nat [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat}
     (hx : x.eval env = BitVec.ofNat 64 a) (hy : y.eval env = BitVec.ofNat 64 b)
     (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .eq .W64 x y).eval env = decide (a = b) := by
@@ -139,10 +139,10 @@ theorem frame_readonly {m d : MachineData} {rest : List (BitVec 64 × Nat)} {S :
     he ▸ h.same⟩
 
 omit [Host] in
-theorem plus_eval [Labels] (e : Env) (a b : Sym) : (plus a b).eval e = a.eval e + b.eval e := rfl
+theorem plus_eval [Kraken.Labels] (e : Env) (a b : Sym) : (plus a b).eval e = a.eval e + b.eval e := rfl
 
 omit [Host] in
-theorem laneBytes_eval [Labels] {e : Env} {x : Sym} {n : Nat}
+theorem laneBytes_eval [Kraken.Labels] {e : Env} {x : Sym} {n : Nat}
     (hx : x.eval e = BitVec.ofNat 64 n) : (laneBytes x).eval e = BitVec.ofNat 64 (24 * n) := by
   change ((x.eval e + x.eval e * 2#64) * 8#64) = _
   rw [hx, BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add, show (8#64 + 2#64 * 8#64) = 24#64 by decide,

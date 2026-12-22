@@ -18,8 +18,8 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {claim : EW} {pt : Array
 
 /-- One successful round consumes one slot; the countdown selects the loop or success exit. -/
 theorem tail_spec (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hpre : GPre a s claim pt n m0) {i : Nat} {xs msg : Array EW} {s1 : TState}
     {m : MachineData} (hi : Mid a s claim pt n m0 i xs msg s1 m) :
     Eventually (step1 Host.exe)

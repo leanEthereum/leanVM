@@ -35,10 +35,10 @@ private theorem heightWord {d : DataMem} {w : BitVec 64} {L : LayoutW}
 private def keccakItems : List NativeRustcVm.Data.Item :=
   [.keccakRC, .rmfeProject, .keccakRho, .rmfeEmbed, .yInv, .keccakOutputWindows, .keccakInputWindows]
 
-private abbrev roRegion [Labels] (i : NativeRustcVm.Data.Item) : Region :=
+private abbrev roRegion [Kraken.Labels] (i : NativeRustcVm.Data.Item) : Region :=
   ⟨rodataAddr i, i.bytes.length⟩
 
-private theorem keccakTables_eq [Labels] : keccakTables = keccakItems.map roRegion := by
+private theorem keccakTables_eq [Kraken.Labels] : keccakTables = keccakItems.map roRegion := by
   have ho : (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by
     rw [NativeRustcVm.Data.Item.bytes, NativeRustcVm.length_wordsBytes]
     decide +kernel
@@ -76,7 +76,7 @@ private theorem keccakTables_eq [Labels] : keccakTables = keccakItems.map roRegi
   simp only [keccakTables, keccakItems, List.map_cons, List.map_nil, erc, eproj, erho, ee, ey, eo, ei]
 
 section
-variable [Labels] {a : Region} {m0 d : MachineData}
+variable [Kraken.Labels] {a : Region} {m0 d : MachineData}
 
 private theorem projectAt_of {m : MachineData} {n : Nat} (h : RodataAt m n) : ProjectAt m := by
   have e : rmfeProjectW.toList = NativeRustcVm.Data.rmfeProject := by
@@ -142,15 +142,15 @@ variable [Host] {k : Nat}
 
 /-- The placed Keccak phase produces the point and slices for the final checks. -/
 theorem callKeccak (hp : Placed code k)
-    (hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+    (hkp : ∀ a s layout evals, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals))
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
       (RingSwitchPost a s))
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b14Offset)) {s : TState}

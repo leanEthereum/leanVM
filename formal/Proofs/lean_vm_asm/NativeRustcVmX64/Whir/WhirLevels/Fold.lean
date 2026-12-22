@@ -11,7 +11,7 @@ open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.WhirLevels
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 theorem Ctx.apart_fa (c : Ctx a s0 levels ba b claim m0 rate) {x : BitVec 64} {n : Nat}
@@ -49,7 +49,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 /-- The fold call reads the current fold from the level and saves the pre-fold alpha count
 in R12. Its only outputs are the state and transcript. -/
 theorem fold_step (hp : Placed code k0)
-    (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
+    (hfr : ∀ a s w, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
       (FoldRoundsPost a s w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b1Offset))

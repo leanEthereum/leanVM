@@ -88,7 +88,7 @@ theorem entry_step (hp : Placed code k)
   by_cases hz : cs.size = 0
   · have hc0 : (cs.size.toUInt64.toBitVec == 0#64) = true := by rw [hz]; rfl
     simp only [hc0, ↓reduceIte] at hpc1
-    rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_7_at]
+    rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_7_at]
       at hpc1
     obtain ⟨d1, pc1⟩ := st1
     simp only at hpc1
@@ -104,7 +104,7 @@ theorem entry_step (hp : Placed code k)
     have hk1 : b1.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine hfr1.regsBlock hk1 run_b1 hpc1 rfl rfl rfl fun st2 hf2 hd2 hm2 hpc2 ↦ ?_
     simp only [PcOk] at hpc2
-    rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_3_at]
+    rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_3_at]
       at hpc2
     obtain ⟨d2, pc2⟩ := st2
     simp only at hpc2

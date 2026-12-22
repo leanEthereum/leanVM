@@ -21,7 +21,7 @@ variable [Host] {a : Region} {q : BitVec 64} {rows : RowsW} {mu k j : Nat} {m0 m
 set_option maxHeartbeats 600000 in
 /-- On success, the live leaf has the exact length and word contents returned by `Rows::leaf`. -/
 theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
-    (hleaf : Spec (label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
+    (hleaf : Spec (Kraken.label! NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
     (hf : FR m0 8 m) (low : Low m0 m.dmem) (h14 : reg m .r14 = qBytes j) (h15 : reg m .r15 = loc m0 1936)
     (hj : j < (qsOf m0).size)
     (cont : ∀ m' ws, FR m0 8 m' → Low m0 m'.dmem → rows.leaf (qsOf m0)[j] = some ws →

@@ -47,7 +47,7 @@ theorem word_keep {d d' : Mem 64} {W : BitVec 64 → Prop} {o : Nat} {w : UInt64
   NativeRustcVm.BytesAt.of_sameOutside h hs fun i hi ↦
     hW i (by rwa [NativeRustcVm.length_wordBytes] at hi)
 
-variable [Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
 
 /-- A frame word outside the range `[lo, hi)` a block wrote. -/
 theorem keep_out (hm : Match env S st) (hwf : env.WF)
@@ -86,7 +86,7 @@ theorem slot_new (hm : Match env S st) (hb : env.regions[0]? = some (fb m0, 2000
 end
 
 /-- **The frame through a block** writing `[lo, hi)` of the frame, below the slots. -/
-theorem frm_block [Labels] {m0 st st' : MachineData} {S S' : SState}
+theorem frm_block [Kraken.Labels] {m0 st st' : MachineData} {S S' : SState}
     (hN : busLayoutStack ≤ m0.regs.SP.toNat) (hfr : Frm m0 st)
     (hm : Match (Env.ofMachine st [(fb m0, 2000)]) S st)
     (hm' : Match (Env.ofMachine st [(fb m0, 2000)]) S' st')

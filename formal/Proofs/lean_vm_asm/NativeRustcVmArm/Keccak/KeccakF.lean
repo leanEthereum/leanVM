@@ -29,10 +29,10 @@ variable [Host]
 
 /-- **`keccak_f` meets its contract.** -/
 theorem keccakF_spec {k : Nat} (hp : Placed Vm.KeccakF.code k)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
   intro m0 hpre
-  rw [show label NativeRustcVmArm.Vm.KeccakF.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b0Offset) from hp.label NativeRustcVmArm.Vm.KeccakF.entry_at, NativeRustcVmArm.Vm.KeccakF.b0Offset, Nat.add_zero]
+  rw [show Kraken.label! NativeRustcVmArm.Vm.KeccakF.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b0Offset) from hp.label NativeRustcVmArm.Vm.KeccakF.entry_at, NativeRustcVmArm.Vm.KeccakF.b0Offset, Nat.add_zero]
   refine Eventually.bind (KeccakF.prologue_step hp hmemcpy hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_
   have hloop := Sym.loop (tr := step1 Host.exe)
     (Q := fun st => KeccakF.At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.KeccakF.b3Offset))

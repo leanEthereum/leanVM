@@ -24,7 +24,7 @@ theorem row_ewsAt {d : DataMem} {b : BitVec 64} {xs : Array EW} (hn : xs.size = 
   rw [Array.length_toList, hn] at hi
   simpa only [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList] using h i hi
 
-variable [Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m d d' : MachineData}
 
 /-- The window-bit loops and the spill block do not change the outer loop's operands. -/

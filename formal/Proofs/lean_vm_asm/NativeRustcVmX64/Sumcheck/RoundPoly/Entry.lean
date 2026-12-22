@@ -76,7 +76,7 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
 
 theorem entry (hp : Placed code k) (h : RoundPolyPre a s x e m0)
     (hrs : ReadFirstSpec) (hrt : ReadTailSpec) (hsum : SumSpec) (hmul : MulSpec) :
-    Eventually (step1 Host.exe) (Goal m0 a s x e) ⟨m0, Labels.label entryLabel⟩ := by
+    Eventually (step1 Host.exe) (Goal m0 a s x e) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   let E := env m0 m0 [(eAt m0,8)] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   let tag : UInt64 := if e.isSome then 1 else 0
   have ht : WordAt m0.dmem (eAt m0) tag := by

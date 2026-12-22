@@ -68,7 +68,7 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 
 theorem reg_ofNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by simp
 
-theorem ptr0_eval [Labels] {m0 st : MachineData} {F : Nat} {vars : Nat → BitVec 64}
+theorem ptr0_eval [Kraken.Labels] {m0 st : MachineData} {F : Nat} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (frameEnv m0 st F vars ret) = stackBelow m0 F + BitVec.ofNat 64 o :=
   by show stackBelow m0 F + BitVec.ofInt 64 (o : Int) = _; rw [ofInt_ofNat]
@@ -98,7 +98,7 @@ theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcVmX64.
   b8_in_code.trans hp.1 (by simp [b8])
 
 /-- **The prologue and `memset`**: at `b1`, the layer zeroed. -/
-theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+theorem start (hp : Placed code k) (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset) ∧ Fr m0 s.data ∧
       WordsAt s.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL 0) ∧

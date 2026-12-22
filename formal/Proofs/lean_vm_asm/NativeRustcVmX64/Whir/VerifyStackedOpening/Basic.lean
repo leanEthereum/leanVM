@@ -82,7 +82,7 @@ theorem inR {a q : BitVec 64} {n : Nat} (h : NativeRustcVm.NoWrap a n) :
   inRange_iff' h
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -120,19 +120,19 @@ theorem parts (h : VerifyStackedOpeningPre a s layout target coefficients point 
   obtain ⟨h1, h2, h3, h4, h0, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩ := h
   exact ⟨h1, h2, h3, h4, h0, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hg⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_lay : (⟨reg m0 .rsi, NativeRustcVm.Layout.layoutBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_ring : (⟨reg m0 .rcx, NativeRustcVm.Ring.ringWBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_kec : (⟨reg m0 .r8, NativeRustcVm.KeccakGkr.outBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_cl : (⟨reg m0 .r9, NativeRustcVm.Layout.claimsBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_ood : (⟨oA m0, NativeRustcVm.Layout.eqClaimBytes⟩ : NativeRustcVm.Region) ∈
     vsoInputs m0 := by simp [vsoInputs, BasisAddrs.regions]
 
@@ -367,7 +367,7 @@ theorem Ok.same_in {st : MachineData} {o : Nat} (hok : Ok m0 st o) {r : NativeRu
   exact (inR hn.1).mpr ⟨by rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega,
     by rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega⟩
 
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem arg_addr (i : Nat) :
     rspOf m0 + 8#64 + BitVec.ofNat 64 (8 * i) = rspOf m0 + BitVec.ofNat 64 (8 + 8 * i) := by
   rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]

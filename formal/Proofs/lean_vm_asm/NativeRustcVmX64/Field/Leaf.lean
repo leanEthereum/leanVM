@@ -62,7 +62,7 @@ theorem frame_rsp (F o : Nat) :
   rw [BitVec.ofInt_natCast, frame_add]
 
 /-- The entry's state in its frame environment. -/
-theorem match_frame [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} :
+theorem match_frame [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} :
     Match (frameEnv m0 m0 F vars ret) (frameS F) m0 :=
   match_ofMachine ⟨rfl, trivial⟩
     ⟨show rspOf m0 = stackBelow m0 F + BitVec.ofInt 64 (F : Int) by
@@ -90,7 +90,7 @@ theorem load_ret {vars : Nat → BitVec 64} {ret : BitVec 64} (h : StackOk m0 F)
   rw [frame_base, Env.ofMachine_mem0, frame_add, hsame j hj]
 
 /-- Memory outside the frame's first `n` bytes, after writes only there. -/
-theorem frame_outside [Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+theorem frame_outside [Kraken.Labels] {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     {m' : MachineData} (h : StackOk m0 F) (hk : Kept m0.dmem m.dmem)
     (hm : Match (frameEnv m0 m F vars ret) S m') {n : Nat} (hn : n ≤ F + 8)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) :

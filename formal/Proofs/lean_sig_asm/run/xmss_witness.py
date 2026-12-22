@@ -370,10 +370,10 @@ def table_addr_theorem(t, vaddr, m):
   have hp := placed_real (m := {m}) (by decide)
   have hlab := hp.label (j := 0) (l := {t['label']}) rfl
   have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {m}) (by decide)
-  change (Labels.label {t['label']}).toBitVec = _
+  change (Kraken.label! {t['label']}).toBitVec = _
   rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {m})).toBitVec = _
-  rw [haddr]
+  change ((Kraken.Layout.apply (flattenProg (ConstExpr.int64 0) realSecs) (realLayout.toLayout _)).addrOf (flatOffsetOf realSecs {m})).toBitVec = _
+  rw [Sizes.toLayout_apply, haddr]
   decide
 
 """
@@ -440,8 +440,8 @@ def emit_x64_case(
     gots = [
         st(hyp, f"({addr:#x} : BitVec 64) {val}", f"({addr:#x} : BitVec 64)\n      {val}")
         for hyp, addr, val in (
-            ("hgot1B", got_memcpy, '(Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)'),
-            ("hgot2B", got_memset, '(Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)'),
+            ("hgot1B", got_memcpy, '(Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt)'),
+            ("hgot2B", got_memset, '(Int.toBytes 8 (Kraken.label! "memset").toBitVec.toInt)'),
         )
     ]
     if aliased_mode is None:
@@ -477,8 +477,8 @@ private theorem {p}_premises :
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdx) {sig_vec_expr}.toList {p}_state ({stk} + retAddrSize) ∧
     GotSlotsOk {p}_state {stk} ["memcpy", "memset"] := by
   have hrcLen : roundConstsBytes.length = 192 := roundConstsSize_eq
-{tbl_len}  have hgot1Len : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hgot2Len : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+{tbl_len}  have hgot1Len : (Int.toBytes 8 (Kraken.label! "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+  have hgot2Len : (Int.toBytes 8 (Kraken.label! "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by decide
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
@@ -532,18 +532,16 @@ private theorem {p}_premises :
   · refine ⟨fun l hl => ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl
-      · exact ⟨by rw [hdmem]; exact hgot1B, by change NoWrap ({got_memcpy:#x} : BitVec 64) 8; unfold NoWrap; omega,
-          by change Apart ({got_memcpy:#x} : BitVec 64) 8 (rspOf {p}_state - BitVec.ofNat 64 {stk}) ({stk} + 8)
-             rw [hrsp]; unfold Apart; omega,
+      · exact ⟨by rw [hdmem, real_gotMemcpyAddr]; exact hgot1B, by rw [real_gotMemcpyAddr]; unfold NoWrap; omega,
+          by rw [real_gotMemcpyAddr, hrsp]; unfold Apart; omega,
           fun _ ha => nomatch ha⟩
-      · exact ⟨by rw [hdmem]; exact hgot2B, by change NoWrap ({got_memset:#x} : BitVec 64) 8; unfold NoWrap; omega,
-          by change Apart ({got_memset:#x} : BitVec 64) 8 (rspOf {p}_state - BitVec.ofNat 64 {stk}) ({stk} + 8)
-             rw [hrsp]; unfold Apart; omega,
+      · exact ⟨by rw [hdmem, real_gotMemsetAddr]; exact hgot2B, by rw [real_gotMemsetAddr]; unfold NoWrap; omega,
+          by rw [real_gotMemsetAddr, hrsp]; unfold Apart; omega,
           fun _ ha => nomatch ha⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
         List.Pairwise.nil, and_true, forall_eq]
       refine ⟨?_, fun _ h => h.elim⟩
-      change Apart ({got_memcpy:#x} : BitVec 64) 8 ({got_memset:#x} : BitVec 64) 8
+      rw [real_gotMemcpyAddr, real_gotMemsetAddr]
       unfold Apart; omega
 
 theorem {p}_correct :
@@ -557,7 +555,7 @@ theorem {p}_correct :
         CalleeSavedAndMemKept {p}_state finalState.data ∧
         finalState.data.zmms = {p}_state.zmms ∧
         finalState.data.df = {p}_state.df)
-      ⟨{p}_state, label NativeRustcX64.{S['entry_label']}⟩ := by
+      ⟨{p}_state, Kraken.label! NativeRustcX64.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_correct {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
     {p}_state {p}_ret {' '.join(hs)}
@@ -580,7 +578,7 @@ theorem {p}_confined :
         CalleeSavedAndMemKept confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.{S['entry_label']}⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcX64.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_confined {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
     {p}_state {p}_ret {' '.join(hs)}
@@ -705,7 +703,7 @@ theorem {p}_correct :
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state {stk}) {stk}) ∧
         CalleeSavedAndMemKept {p}_state finalState.data)
-      ⟨{p}_state, label NativeRustcArm.{S['entry_label']}⟩ := by
+      ⟨{p}_state, Kraken.label! NativeRustcArm.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_correct {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
     {p}_state {' '.join(hs)}
@@ -725,7 +723,7 @@ theorem {p}_confined :
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.{S['entry_label']}⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcArm.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_confined {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
     {p}_state {' '.join(hs)}
@@ -780,6 +778,12 @@ def emit_x64_lean(
     ))
     for t, v in tables:
         raw_secs.append((v, t["key"], table_section(t, v, "x86_64")))
+    for sym, vaddr in (("memcpy", got_memcpy), ("memset", got_memset)):
+        raw_secs.append((
+            vaddr,
+            f"got_{sym}",
+            f'  {{ vaddr := {vaddr:#x}, prog := [.label (gotLabel "{sym}"), .word 8 (.label "{sym}")], dirSizes := [1, 1], byteLen := 8 }}',
+        ))
     raw_secs.sort(key=lambda t: t[0])
     idx_of = {key: i for i, (_, key, _) in enumerate(raw_secs)}
     sec_entries = [entry for _, _, entry in raw_secs]
@@ -930,6 +934,11 @@ private def instrByteLen : Program → List Nat → Nat
   | .byteArray bs :: ds, ss => bs.data.size + instrByteLen ds ss
   | .word n _ :: ds, ss => n + instrByteLen ds ss
   | .label _ :: ds, ss => instrByteLen ds ss
+  | .align _ _ :: ds, s :: ss => max 1 s + instrByteLen ds ss
+  | .align _ _ :: ds, [] => 1 + instrByteLen ds []
+  | .nop _ :: ds, s :: ss => max 1 s + instrByteLen ds ss
+  | .nop _ :: ds, [] => 1 + instrByteLen ds []
+  | .nops n :: ds, ss => n + instrByteLen ds ss
 
 {chr(10).join(size_defs)}
 
@@ -940,16 +949,12 @@ private def realSecs : List (FlatSec Instr ConstExpr) := [
 private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
 
 @[instance_reducible]
-private def realLayout : Layout :=
+private def realLayout : Sizes :=
   let tree := NatTree.ofList (flattenDirSizes realSecs)
   {{ start := flatStartAddr realSecs,
      instrSize := fun i => max 1 (tree.get i),
-     instrSize_pos := fun i => Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _) }}
-
-private def realGotSlot (l : Kraken.Label) : Int64 :=
-  if l == "memcpy" then Int64.ofBitVec ({got_memcpy:#x} : UInt64).toBitVec
-  else if l == "memset" then Int64.ofBitVec ({got_memset:#x} : UInt64).toBitVec
-  else 0
+     instrSize_pos := fun i => Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _),
+     alignSize := fun i => max 1 (tree.get i) }}
 
 set_option maxRecDepth 20000 in
 private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
@@ -959,10 +964,10 @@ private theorem realLabels_nodup : (progLabels realProg).Nodup :=
 
 instance realHost : Host where
   prog := realProg
-  layout := realLayout
-  gotSlot := realGotSlot
-  addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+  layout := realLayout.toLayout _
+  addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
+    exact flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
 
 private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
     Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
@@ -986,6 +991,9 @@ private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
   | instr _ => trivial
   | byteArray _ => trivial
   | word _ _ => trivial
+  | align _ _ => trivial
+  | nop _ => trivial
+  | nops _ => trivial
 
 {placed_theorems(S, idx_of)}
 
@@ -993,10 +1001,30 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   have hp := placed_real (m := {idx_of['rc']}) (by decide)
   have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
   have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
-  change (Labels.label roundConstantsLabel).toBitVec = _
+  change (Kraken.label! roundConstantsLabel).toBitVec = _
   rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
-  rw [haddr]
+  change ((Kraken.Layout.apply (flattenProg (ConstExpr.int64 0) realSecs) (realLayout.toLayout _)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
+  rw [Sizes.toLayout_apply, haddr]
+  decide
+
+theorem real_gotMemcpyAddr : gotAddr "memcpy" = ({got_memcpy:#x} : BitVec 64) := by
+  have hp := placed_real (m := {idx_of['got_memcpy']}) (by decide)
+  have hlab := hp.label (j := 0) (l := gotLabel "memcpy") rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['got_memcpy']}) (by decide)
+  change (Kraken.label! (gotLabel "memcpy")).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply (flattenProg (ConstExpr.int64 0) realSecs) (realLayout.toLayout _)).addrOf (flatOffsetOf realSecs {idx_of['got_memcpy']})).toBitVec = _
+  rw [Sizes.toLayout_apply, haddr]
+  decide
+
+theorem real_gotMemsetAddr : gotAddr "memset" = ({got_memset:#x} : BitVec 64) := by
+  have hp := placed_real (m := {idx_of['got_memset']}) (by decide)
+  have hlab := hp.label (j := 0) (l := gotLabel "memset") rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['got_memset']}) (by decide)
+  change (Kraken.label! (gotLabel "memset")).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply (flattenProg (ConstExpr.int64 0) realSecs) (realLayout.toLayout _)).addrOf (flatOffsetOf realSecs {idx_of['got_memset']})).toBitVec = _
+  rw [Sizes.toLayout_apply, haddr]
   decide
 
 {tbl_addr_thms}theorem real_elf_verify_correct
@@ -1019,7 +1047,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
         CalleeSavedAndMemKept initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.{S['entry_label']}⟩ :=
+      ⟨initState, Kraken.label! NativeRustcX64.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
@@ -1052,7 +1080,7 @@ theorem real_elf_verify_confined
         CalleeSavedAndMemKept confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.{S['entry_label']}⟩ :=
+      ⟨confinedState, Kraken.label! NativeRustcX64.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
@@ -1239,10 +1267,11 @@ private def realSecs : List (FlatSec Instr ConstExpr) := [
 private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
 
 @[instance_reducible]
-private def realLayout : Layout :=
+private def realLayout : Sizes :=
   {{ start := flatStartAddr realSecs,
      instrSize := fun _ => 4,
-     instrSize_pos := fun _ => by decide }}
+     instrSize_pos := fun _ => by decide,
+     alignSize := fun _ => 0 }}
 
 set_option maxRecDepth 20000 in
 private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
@@ -1252,9 +1281,10 @@ private theorem realLabels_nodup : (progLabels realProg).Nodup :=
 
 instance realHost : NativeRustcArm.Host where
   prog := realProg
-  layout := realLayout
-  addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+  layout := realLayout.toLayout _
+  addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
+    exact flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
 
 private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
     Placed realSecs[m].prog (flatOffsetOf realSecs m) := by
@@ -1278,6 +1308,9 @@ private theorem placed_real {{m : Nat}} (hm : m < realSecs.length) :
   | instr _ => trivial
   | byteArray _ => trivial
   | word _ _ => trivial
+  | align _ _ => trivial
+  | nop _ => trivial
+  | nops _ => trivial
 
 {placed_theorems(S, idx_of)}
 
@@ -1285,10 +1318,10 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   have hp := placed_real (m := {idx_of['rc']}) (by decide)
   have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
   have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['rc']}) (by decide)
-  change (Labels.label roundConstantsLabel).toBitVec = _
+  change (Kraken.label! roundConstantsLabel).toBitVec = _
   rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
-  rw [haddr]
+  change ((Kraken.Layout.apply (flattenProg (ConstExpr.int64 0) realSecs) (realLayout.toLayout _)).addrOf (flatOffsetOf realSecs {idx_of['rc']})).toBitVec = _
+  rw [Sizes.toLayout_apply, haddr]
   decide
 
 {tbl_addr_thms}theorem real_elf_verify_correct
@@ -1306,7 +1339,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data)
-      ⟨initState, label NativeRustcArm.{S['entry_label']}⟩ :=
+      ⟨initState, Kraken.label! NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState hStackOk
@@ -1334,7 +1367,7 @@ theorem real_elf_verify_confined
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.{S['entry_label']}⟩ :=
+      ⟨confinedState, Kraken.label! NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState hStackOk

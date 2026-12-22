@@ -25,7 +25,7 @@ public section
 
 variable {m0 : MachineData}
 
-private theorem matchR [Labels] (h : RingClaimWeightPre m0) {m : MachineData}
+private theorem matchR [Kraken.Labels] (h : RingClaimWeightPre m0) {m : MachineData}
     (hsp : m.regs.SP.toBitVec = fb m0) (hx19 : m.regs.getXReg .X19 = m0.regs.X0) :
     Match (envR m0 m) retS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), rfl,
@@ -46,7 +46,7 @@ private theorem out_in (h : RingClaimWeightPre m0)
   rw [Sym.inRange_iff ho]
   omega
 
-private theorem store_word [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+private theorem store_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz)
     {v : Sym} (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
     NativeRustcVm.WordAt m.dmem (b + BitVec.ofNat 64 o) (UInt64.ofBitVec (v.eval env)) := by
@@ -54,7 +54,7 @@ private theorem store_word [Labels] {env : Env} {S : SState} {m : MachineData} (
   rw [wordBytes_reg] at h
   exact h
 
-private theorem finish [Labels] (h : RingClaimWeightPre m0) {m st : MachineData} {S : SState}
+private theorem finish [Kraken.Labels] (h : RingClaimWeightPre m0) {m st : MachineData} {S : SState}
     (hfr : RetFr m0 m) (hm : Match (envR m0 m) S st) (hok : exitOk S 144 slots keep = true)
     (hw : ∀ w ∈ S.mem, w.r = 1 ∧ w.off = 0 ∧ w.n = 8)
     (htag : ∀ i < 8, findWrite 1 (0 + i) S.mem = some (.lit 1, i))
@@ -93,13 +93,13 @@ variable [Host] {k : Nat}
 
 /-- **`ring_claim_weight`'s contract.** -/
 theorem ringClaimWeight_spec (hp : Placed code k)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
       EqEvalFnOfProgramEvaluatePost)
-    (hrw : Spec (Labels.label NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost := by
+    (hrw : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmArm.Vm.RingClaimWeight.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingClaimWeight.entryOffset) NativeRustcVmArm.Vm.RingClaimWeight.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.RingClaimWeight.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.RingClaimWeight.entryOffset) NativeRustcVmArm.Vm.RingClaimWeight.entry_at]
   refine stepEntry hp h hee fun m1 hM1 ↦ stepWeight hp h hrw hM1 fun m2 hM ↦ ?_
   have hwf := envR_wf h hM.fr.kept
   have hm := matchR h hM.fr.sp hM.x19

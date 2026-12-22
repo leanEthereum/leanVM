@@ -24,7 +24,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {layout : Layo
 
 /-- The remaining scale multiplies the out-of-domain value, completing the batched target. -/
 theorem ood_b39 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b39Offset))
     (hc : Acc a s layout target cs value m0 cs.size st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b43Offset) → AtB43 a s layout target cs value m0 st'.data →

@@ -23,7 +23,7 @@ def slots : Slots := [(648, .rbp), (640, .r15), (632, .r14), (624, .r13), (616, 
 def entryS : SState := init [664] [(.rsp, .ptr 0 656)]
 def bodyS : SState := init [664] [(.rsp, .ptr 0 8)]
 def outS : SState := init [664, 64] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
-def setS : SState := (init [664, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes
+def setS : SState := (init [664, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memset@GOTPCREL", 1, 0)]).withKnownBytes
   1 0 8 (.label "memset")
 def KeepsB (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
 abbrev five : List Reg64 := [.rbx, .r12, .r13, .r14, .r15]

@@ -43,7 +43,7 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     {st : MachineState} (hpc : st.pc = pc) (hL : LoopAt ev cs m0 R t j st.data)
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t j st'.data →
-      st'.pc = (if 210 ≤ base t + j then Labels.label lPush else next) →
+      st'.pc = (if 210 ≤ base t + j then Kraken.Labels.label! lPush else next) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcnt := cnt_le hpre ht
   refine code.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hpc
@@ -94,7 +94,7 @@ theorem bitmap_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     {st : MachineState} (hpc : st.pc = pc) (hL : LoopAt ev cs m0 R t j st.data)
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t j st'.data →
-      st'.pc = (if isVirtualColumn (base t + j) then next else Labels.label lPush) →
+      st'.pc = (if isVirtualColumn (base t + j) then next else Kraken.Labels.label! lPush) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   obtain ⟨hS, -, -, hCR, -, -⟩ := pre_parts hpre
   obtain ⟨⟨hbytes, hnw, hoff⟩, hap⟩ := hpre.2.2.2.2.2.2

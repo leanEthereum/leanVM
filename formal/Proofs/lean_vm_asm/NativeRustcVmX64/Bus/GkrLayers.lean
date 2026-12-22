@@ -31,7 +31,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
     NativeRustcVm.InRange (reg m0 .rdx) gkrStateBytes q
 
 /-- The loop head with `n` levels left, and the model state for those levels. -/
-structure Mid [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
+structure Mid [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData) (n : Nat)
     (d : MachineData) : Prop where
   fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d
   r12 : reg d .r12 = reg m0 .rdi
@@ -78,19 +78,19 @@ theorem and1 (x : BitVec 64) :
 
 
 /-- A register a block set to a register's value. -/
-theorem reg_of [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem reg_of [Kraken.Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {r r' : Reg64} (hm : Match (Env.ofMachine d rs vars ret) S d')
     (h : S.reg r = some (.reg r')) : reg d' r = reg d r' :=
   hm.regs _ _ h
 
 /-- A register a block set to a value. -/
-theorem reg_val [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem reg_val [Kraken.Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {r : Reg64} {v : Sym} (hm : Match (Env.ofMachine d rs vars ret) S d')
     (h : S.reg r = some v) : reg d' r = v.eval (Env.ofMachine d rs vars ret) :=
   hm.regs _ _ h
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData}
 
 theorem pre_gk (h : GkrLayersPre a s0 g0 m0) :
     OutOk m0 (reg m0 .rdi) a (reg m0 .rdx) gkrStateBytes gkrLayersStack := h.2.2.2.2.2.1
@@ -148,8 +148,8 @@ theorem wf0 (h : GkrLayersPre a s0 g0 m0) {d : MachineData} (hk : Kept m0.dmem d
   have c := ctx h
   exact frame_wf ⟨c.mapped_frame hk, c.noWrap_frame⟩ (by simp) (List.pairwise_singleton _ _)
 
-omit [Labels] in
-theorem match_head [Labels] {d : MachineData} (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
+omit [Kraken.Labels] in
+theorem match_head [Kraken.Labels] {d : MachineData} (fr : Fr m0 48 gkrLayersStack slots (outs m0) 8 d)
     (ret : BitVec 64) : Match (frameEnv m0 d 48 [] (fun _ ↦ 0) ret) headS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial trivial
 
@@ -238,10 +238,10 @@ theorem fail_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0) {d : Machin
 
 /-- A call of `gkr_step(t, j, s)` from the frame. -/
 theorem step_call (h : GkrLayersPre a s0 g0 m0)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (fr : Fr m0 48 gkrLayersStack slots (outs m0) 0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel ∧ retOf st.data = next)
     (hdi : reg st.data .rdi = reg m0 .rdi) (hdx : reg st.data .rdx = reg m0 .rdx) {j : Nat}
     (hsi : (reg st.data .rsi).toNat = j) (hj : j = 1 ∨ j = 2) {g : GkrStateW} {s : TState}
     (hsz : g.point.size + j ≤ busPointCap) (hts : TStateAt st.data.dmem (reg m0 .rdi) a s)
@@ -441,7 +441,7 @@ theorem testStep (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       exact at_pc (hpc.trans (hp.label label_8_at)) (success hm ok_b4 he)
 
 theorem callTurn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
     {n j : Nat} (hj : j = 1 ∨ j = 2) (hjn : j ≤ n) {d : MachineData} (mid : Mid a s0 g0 m0 n d)
     (eq : ∀ g s, (gkrLayers n g).run s =
       ((gkrStep j g).run s).bind fun p ↦ (gkrLayers (n - j) p.1).run p.2) :
@@ -484,7 +484,7 @@ theorem callTurn (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
     hsz hal hres (hrun.trans (eq g s))
 
 theorem iter_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g))
     {n : Nat} (hn : 0 < n) {d : MachineData} (mid : Mid a s0 g0 m0 n d) :
     Eventually (step1 Host.exe) (Turn a s0 g0 m0 k n) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   have hwf := wf0 h mid.fr.frame.kept 0
@@ -513,8 +513,8 @@ theorem iter_spec (hp : Placed code k) (h : GkrLayersPre a s0 g0 m0)
       rw [gkrLayers_odd (by omega), show n - 2 + 1 = n - 1 by omega]
 /-- **`gkr_layers`'s contract.** -/
 theorem gkrLayers_spec (hp : Placed code k)
-    (hstep : ∀ s g, Spec (Labels.label NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s0 g0) (GkrLayersPost a s0 g0) := by
+    (hstep : ∀ s g, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g)) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.GkrLayers.entryLabel) (GkrLayersPre a s0 g0) (GkrLayersPost a s0 g0) := by
   intro m0 h
   have hS := h.1
   unfold NativeRustcVmX64.Vm.GkrLayers.entryLabel

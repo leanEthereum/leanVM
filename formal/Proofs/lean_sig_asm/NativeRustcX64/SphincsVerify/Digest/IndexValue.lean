@@ -36,7 +36,7 @@ end
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The tree**: `treeSym` is the tree's 25 bits. -/
 theorem tree_eval (env : Env) (a b c d : UInt8)

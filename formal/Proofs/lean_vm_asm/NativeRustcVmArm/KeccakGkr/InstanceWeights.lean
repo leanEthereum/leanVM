@@ -21,7 +21,7 @@ public section
 variable {H : Host} {k : Nat} {m0 : MachineData}
 
 private theorem memset_local
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (h : InstanceWeightsPre m0) {s : MachineState} {env : Env} {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Memset.entryLabel) next s)
     (hb : Body m0 s.data) {o n : Nat} (hon : o + n ≤ 976)
@@ -51,7 +51,7 @@ private theorem power_off_stack (h : InstanceWeightsPre m0) {s : MachineData} (h
   omega
 
 private theorem powers_call (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
     (h : InstanceWeightsPre m0) {s : MachineState} (hc : s.pc = Host.addrOf (k + b1Offset))
     (hb : Body m0 s.data) (hx20 : s.data.regs.X20 = m0.regs.X1)
     {P : MachineState → Prop}
@@ -100,7 +100,7 @@ private theorem powers_call (hp : Placed code k)
   exact hm1.regs .X21 (.lit 24) rfl
 
 private theorem prepare (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (h : InstanceWeightsPre m0) {s : MachineState} (hc : s.pc = Host.addrOf (k + b2Offset))
     (hb : Body m0 s.data)
     (hpow : NativeRustcVm.EWsAt s.data.dmem (fb m0 + BitVec.ofNat 64 powOff) (powers (scalar m0) 24).toList)
@@ -171,7 +171,7 @@ private theorem prepare (hp : Placed code k)
   · exact (hm3.regs .X21 (.reg .X21) rfl).trans r21
 
 private theorem finish (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (h : InstanceWeightsPre m0) {s : MachineState} (hc : s.pc = Host.addrOf (k + b7Offset)) (hi : Inv m0 16 s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ InstanceWeightsPost m0 s'.data) s := by
   have hs := h.1
@@ -228,10 +228,10 @@ private theorem finish (hp : Placed code k)
 
 /-- `instance_weights` returns all sixteen cubic RMFE weights and preserves the caller's frame. -/
 theorem instanceWeights_spec (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost := by
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost := by
   intro m0 h
   have hs := h.1
   have hfr := frameOk hs

@@ -14,8 +14,8 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : K
 
 /-- The memset call affects the lane buffer, not the retained verifier state. -/
 private theorem clear_lanes (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h : C4 m a c ch pt lp t v ss d) {st : MachineState} {env : Env}
     (hpc : PcOk env (.call "memset") (Host.addrOf (k + b50Offset)) st)
     (hb : Body m (wFront m) 0 st.data) (hdi : reg st.data .rdi = backLoc m 576)
@@ -46,8 +46,8 @@ private theorem slice_pointer (x : BitVec 64) :
 
 /-- Clear the lane buffer, then run the two actual `eq_kernel` calls and their success tests. -/
 theorem factors (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h : C4 m a c ch pt lp t v ss d)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
       Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :

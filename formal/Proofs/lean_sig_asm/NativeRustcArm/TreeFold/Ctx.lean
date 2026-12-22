@@ -34,7 +34,7 @@ theorem chg_of_callChg {m : MachineData} {p : BitVec 64} (h : CallChg m p) : Chg
   unfold CallChg at h; unfold Chg; omega
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **The loop's state**: see the module's description. -/
 structure Ctx (m0 m : MachineData) (x21 x23 : BitVec 64) : Prop where

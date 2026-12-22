@@ -31,7 +31,7 @@ private structure Plain (m0 : MachineData) (s : MachineData) : Prop where
 private abbrev Ret (m0 : MachineData) (s : MachineState) :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ EqKernelScaledPost m0 s.data
 
-private theorem plain_eval [Labels] (m0 : MachineData) {E : Env} (h : E.regs .rsi = reg m0 .rsi) :
+private theorem plain_eval [Kraken.Labels] (m0 : MachineData) {E : Env} (h : E.regs .rsi = reg m0 .rsi) :
     plainS.eval E = BitVec.ofNat 64 (plain m0) := by
   simp only [plainS, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h]
   have he : (reg m0 .rsi).ult (BitVec.ofNat 64 8) = decide (np m0 < 8) := by simp [BitVec.ult]
@@ -47,7 +47,7 @@ private theorem ewsOf_take (d : DataMem) (a : BitVec 64) {k n : Nat} (h : k ≤ 
   unfold ewsOf
   rw [← List.map_take, List.take_range, Nat.min_eq_left h]
 
-private theorem ofs_eval [Labels] {E : Env} {r : Reg64} {n : Nat}
+private theorem ofs_eval [Kraken.Labels] {E : Env} {r : Reg64} {n : Nat}
     (hr : E.regs r = BitVec.ofNat 64 n) : (ofsS r).eval E = BitVec.ofNat 64 (24 * n) := by
   change BinOp.apply .mul .W64 (BinOp.apply .add .W64 (E.regs r)
     (BinOp.apply .mul .W64 (E.regs r) 2#64)) 8#64 = _
@@ -178,7 +178,7 @@ private theorem plain_post {m0 s t : MachineData} (hpre : EqKernelScaledPre m0) 
     (hsv.1 .r13 rfl).trans h13, (hsv.1 .r14 rfl).trans h14, ht, hz', hweights⟩
 
 private theorem entry (hp : Placed code k)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b1Offset) ∧ Plain m0 s.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -234,8 +234,8 @@ private theorem finish_levels (hp : Placed code k) {m0 : MachineData} (hpre : Eq
   exact (hm'.regs .rdx _ hdx).trans ((load_word (r := 0) (o := 8) hI.level.loc.size).trans (UInt64.toBitVec_ofBitVec _))
 
 private theorem after_plain (hp : Placed code k)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
+    (hfill : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Plain m0 st.data) :
     Eventually (step1 Host.exe) (Ret m0) st := by
@@ -271,7 +271,7 @@ private theorem after_plain (hp : Placed code k)
   have hsT : rspOf t.data = fb m0 + BitVec.ofInt 64 8 := (rk2 .rsp (by simp)).trans ((rk1 .rsp (by simp)).trans hI.rsp)
   by_cases h : np m0 < 9
   · have hl : label_11Offset = b16Offset := by decide
-    have hp2 : t.pc = Labels.label label_11 := by simpa only [h, ↓reduceIte] using hp2
+    have hp2 : t.pc = Kraken.Labels.label! label_11 := by simpa only [h, ↓reduceIte] using hp2
     refine epi hp hpre (by simpa only [hl] using hp2.trans (hp.label label_11_at)) hbT hsT
       (hm2.regs .rax _ hax) (hm2.regs .rdx _ hdx) ?_
     rw [hd2, ← show plain m0 = np m0 from Nat.min_eq_left (by omega)]
@@ -334,10 +334,10 @@ private theorem after_plain (hp : Placed code k)
 
 /-- The placed specialization returns the capped kernel and confines its writes. -/
 theorem eqKernelScaled_spec (hp : Placed code k)
-    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hfill : Spec (Labels.label NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel) EqKernelScaledPre EqKernelScaledPost := by
+    (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hfill : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel) EqKernelScaledPre EqKernelScaledPost := by
   intro m hpre
   rw [hp.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entry_at]
   exact Eventually.bind (entry hp hek hpre) fun s ⟨hp', hi⟩ ↦ after_plain hp hfill hmul hpre hp' hi

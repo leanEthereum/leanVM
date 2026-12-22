@@ -13,7 +13,7 @@ public section
 
 abbrev frameWord (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 F + BitVec.ofNat 64 o
 
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
+variable [Kraken.Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
 /-- A callee's stack below the frame. -/
@@ -58,7 +58,7 @@ theorem selector_empty_offStack (h : Pre L rows bl Fm SL m0) {st : MachineData}
   change 8 ≤ m0.regs.SP.toNat - (368 + 736)
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem body_writes {st : MachineData} (hfr : Fr m0 F N slots keep (outs m0) st) :
     SameOutside m0.dmem st.dmem (fun q ↦ outsO m0 q ∨ InRange (stackBelow m0 N) N q) :=
   fun q hq ↦ hfr.same q (fun he ↦ hq (he.elim .inr (fun ho ↦ .inl (.inr ho))))
@@ -102,7 +102,7 @@ theorem inputEW_eq (h : Pre L rows bl Fm SL m0) {st : MachineData}
     h.input_kept (body_writes hfr) ha hi
   simpa [NativeRustcVm.ewsOf] using he
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The compiler's two affine strides select the owner's FormBuf on this side. -/
 theorem form_address (a s : BitVec 64) (o : Nat) :
     BitVec.ofNat 64 o * 23736#64 + (s * 7912#64 + a) =

@@ -25,17 +25,17 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem verifyKeccak : ∀ a s inst values, Spec (label NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
+theorem verifyKeccak : ∀ a s inst values, Spec (Kraken.label! NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
     (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) :=
   KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (memset hP)
     (sampleChallenges hP) (eqKernel hP) (dot hP) (readScalar hP) (firstClaim hP)
     (memcpy hP) (verifyLayer hP) (keccakOpen hP)
 
-theorem keccakPhase : ∀ a s layout evals, Spec (label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
+theorem keccakPhase : ∀ a s layout evals, Spec (Kraken.label! NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) :=
   KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (verifyKeccak hP)
 
-theorem verifyExecution : ∀ a s, Spec (label NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
+theorem verifyExecution : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.VerifyExecution.entryLabel)
     (VerifyExecutionPre a s) (VerifyExecutionPost a s) :=
   Top.VerifyExecution.verifyExecution_spec (placed_VerifyExecution hP) (readAnnouncedSizes hP)
     (commitStack hP) (readOod hP) (verifyBusBalance hP) (tablePhase hP)

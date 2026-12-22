@@ -59,7 +59,7 @@ theorem callee_R_ok {m0 st : MachineData} (g : Geo m0) (hsp : reg st .rsp = fr m
     omega
 
 /-- A loader slot is apart from the stack. -/
-theorem got_key [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) (g : Geo m0) {l : Label}
+theorem got_key [Kraken.Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) (g : Geo m0) {l : Label}
     (hl : l ∈ ["memcpy", "memset"]) : (gotAddr l).toNat + 8 + 1264 ≤ (rspOf m0).toNat ∨
       (rspOf m0).toNat + 8 ≤ (gotAddr l).toNat := by
   have hgot := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -70,7 +70,7 @@ theorem got_key [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) (g : Geo m0)
   unfold Apart at this
   omega
 
-theorem got_nowrap [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) {l : Label}
+theorem got_nowrap [Kraken.Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) {l : Label}
     (hl : l ∈ ["memcpy", "memset"]) : (gotAddr l).toNat + 8 ≤ 2 ^ 64 :=
   (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 l hl).2.1
 
@@ -127,7 +127,7 @@ theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + b6Offset) :=
 theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + b7Offset) :=
   b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
-theorem lbl_1 (hp : Placed code k) : Labels.label label_1 = Host.addrOf (k + label_1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! label_1 = Host.addrOf (k + label_1Offset) :=
   hp.label label_1_at
 
 end

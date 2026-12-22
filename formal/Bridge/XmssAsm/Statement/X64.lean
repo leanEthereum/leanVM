@@ -55,7 +55,7 @@ abbrev gotSlotSize : Nat := 8
 abbrev xmssStackSize : Nat := 7328
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! NativeRustcX64.roundConstantsLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry RSP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -103,7 +103,7 @@ def VerifyCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
 
 /-- Full correctness with every byte outside the declared stack, input, `.rodata`, and GOT regions unmapped. -/
 def VerifyConfined : Prop :=
@@ -148,7 +148,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
 
 /-- Total stack bytes below entry RSP used by the x86-64 wrappers. -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
@@ -197,7 +197,7 @@ def WrapperBoolConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
 
 /-- Invalid pointer/length rejection by x86-64 `xmss_verify_checked`, confined to only the 8-byte return address at `RSP`. -/
 def WrapperCheckedInvalid : Prop :=
@@ -220,7 +220,7 @@ def WrapperCheckedInvalid : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Valid pointer/length execution of x86-64 `xmss_verify_checked`, composed with `verify_confined`. -/
 def WrapperCheckedValidConfined : Prop :=
@@ -262,7 +262,7 @@ def WrapperCheckedValidConfined : Prop :=
         Saved confinedState finalState.data ∧
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
-      ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Full-memory correctness, write framing, ABI, `zmms`, and `df` preservation of x86-64 `xmss_verify_bool`. -/
 def WrapperBoolCorrect : Prop :=
@@ -295,7 +295,7 @@ def WrapperBoolCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
 
 /-- Full-memory invalid pointer/length rejection by x86-64 `xmss_verify_checked`. -/
 def WrapperCheckedInvalidCorrect : Prop :=
@@ -315,7 +315,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- Full-memory valid pointer/length execution of x86-64 `xmss_verify_checked`. -/
 def WrapperCheckedValidCorrect : Prop :=
@@ -350,7 +350,7 @@ def WrapperCheckedValidCorrect : Prop :=
         Saved initState finalState.data ∧
         finalState.data.zmms = initState.zmms ∧
         finalState.data.df = initState.df)
-      ⟨initState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
+      ⟨initState, Kraken.label! NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
 /-- **The end theorems of the x86-64 leanXMSS machine-code verifier and bindings wrappers.** -/
 structure Theorems : Prop where

@@ -26,32 +26,32 @@ public section
 variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
-theorem ringPsi : Spec (label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost :=
+theorem ringPsi : Spec (Kraken.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost :=
   Ring.Psi.ringPsi_spec (placed_RingPsi hP) (ewMul hP) (ewSquare hP)
 
 theorem ringCoefficients :
-    Spec (label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost :=
+    Spec (Kraken.label! NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost :=
   Ring.Coeff.ringCoefficients_spec (placed_RingCoefficients hP) (ewMul hP) (ewSqIter hP)
     (memcpy hP)
 
-theorem ringTarget : Spec (label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost :=
+theorem ringTarget : Spec (Kraken.label! NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost :=
   Ring.Target.ringTarget_spec (placed_RingTarget hP) (ringPsi hP) (ewSqIter hP)
     (polyEval hP) (ewMul hP)
 
 theorem ringSwitch : ∀ a s,
-    Spec (label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) :=
+    Spec (Kraken.label! NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) :=
   Ring.Switch.ringSwitch_spec (placed_RingSwitch hP) (memset hP) (sampleChallenges hP)
     (ringCoefficients hP) (ringTarget hP)
 
-theorem columnWeight : Spec (label NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost :=
+theorem columnWeight : Spec (Kraken.label! NativeRustcVmX64.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost :=
   Ring.Column.columnWeight_spec (placed_ColumnWeight hP) (stackPoint hP)
     (Arrays.EqEval.eqEval_alias_spec (placed_EqEval hP) (ewMul hP))
 
-theorem ringWeight : Spec (label NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost :=
+theorem ringWeight : Spec (Kraken.label! NativeRustcVmX64.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost :=
   Ring.Weight.ringWeight_spec (placed_RingWeight hP) (ewMul hP) (ewSquare hP) (memset hP)
 
 theorem ringClaimWeight :
-    Spec (label NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost :=
+    Spec (Kraken.label! NativeRustcVmX64.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost :=
   Ring.Claim.ringClaimWeight_spec (placed_RingClaimWeight hP) (eqEvalFn hP) (ringWeight hP)
     (ewMul hP)
 

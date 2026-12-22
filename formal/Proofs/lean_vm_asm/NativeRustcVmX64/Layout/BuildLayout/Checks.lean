@@ -24,7 +24,7 @@ open NativeRustcVm (WordAt WordsAt wordOf)
 @[expose] public section
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **At `b3`**: the length a power of two, the log-sizes checked. -/
 structure St4 (m0 d : MachineData) : Prop where
@@ -70,28 +70,28 @@ public section
 
 variable {m0 : MachineData} {bc : Nat}
 
-theorem lit_eval [Labels] (env : Env) {n : Nat} (h : n < 2 ^ 64) : ((Sym.lit n).eval env).toNat = n := by
+theorem lit_eval [Kraken.Labels] (env : Env) {n : Nat} (h : n < 2 ^ 64) : ((Sym.lit n).eval env).toNat = n := by
   show (BitVec.ofNat 64 n).toNat = n
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-theorem dec_eval' [Labels] (env : Env) (x : Sym) :
+theorem dec_eval' [Kraken.Labels] (env : Env) (x : Sym) :
     (dec x).eval env = x.eval env + BitVec.ofNat 64 18446744073709551615 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-theorem dec_eval [Labels] (env : Env) (x : Sym) :
+theorem dec_eval [Kraken.Labels] (env : Env) (x : Sym) :
     ((dec x).eval env).toNat = ((x.eval env).toNat + 18446744073709551615) % 18446744073709551616 := by
   rw [dec_eval', BitVec.toNat_add, BitVec.toNat_ofNat]
 
-theorem rM5_eval' [Labels] (env : Env) :
+theorem rM5_eval' [Kraken.Labels] (env : Env) :
     rM5.eval env = BitVec.ofNat 64 18446744073709551611 + env.regs .rax := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-theorem rM5_eval [Labels] (env : Env) :
+theorem rM5_eval [Kraken.Labels] (env : Env) :
     (rM5.eval env).toNat = (18446744073709551611 + (env.regs .rax).toNat) % 18446744073709551616 := by
   rw [rM5_eval', BitVec.toNat_add, BitVec.toNat_ofNat]
 
 /-- A row count in a body: as at the entry. -/
-theorem row_same [Labels] (hF : Facts bc m0) {o : Nat} {d : MachineData} (hb : B m0 o d) {t : Nat}
+theorem row_same [Kraken.Labels] (hF : Facts bc m0) {o : Nat} {d : MachineData} (hb : B m0 o d) {t : Nat}
     (ht : t < 6) : wordOf d.dmem (off (rp m0) (8 * t)) = rowW m0 t := by
   have hrn : (rp m0).toNat + 48 ≤ 2 ^ 64 := hF.rr.2
   refine NativeRustcVm.wordOf_congr fun i hi ↦ ?_
@@ -109,7 +109,7 @@ theorem rowBlk (hF : Facts bc m0) {ds : List Directive} {kk t : Nat} {Sy1 : SSta
     (hk : ds.IsInfixAt Host.prog kk)
     (hx : exec ds rowS = some (Sy1, .cond (cRow (8 * t)) NativeRustcVmX64.Vm.BuildLayout.label_17))
     (hok : MidOk 1792 8 slots Sy1 = true) (hmem : Sy1.mem = []) (ht : t < 6)
-    (hL : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset)) {st : MachineState}
+    (hL : Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset)) {st : MachineState}
     (hpc : st.pc = Host.addrOf kk) (hb : B m0 8 st.data) (h14 : reg st.data .r14 = rp m0)
     {Q : MachineState → Prop}
     (hfail : ∀ s : MachineState, s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) → B m0 8 s.data →
@@ -152,16 +152,16 @@ structure St3 (m0 d : MachineData) : Prop where
 
 /-- **The entry**, `b0` and `b1`: the power-of-two test, `bit_length(n)`. -/
 theorem entry1 (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0) :
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0) :
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b2Offset) ∧ St3 m0 s.data))
-      ⟨m0, Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ := by
-  rw [show Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b0Offset) from hp.label NativeRustcVmX64.Vm.BuildLayout.entry_at]
+      ⟨m0, Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ := by
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b0Offset) from hp.label NativeRustcVmX64.Vm.BuildLayout.entry_at]
   have hwf0 : (frameEnv m0 m0 1792 [] (fun _ ↦ 0) 0).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩ (by simp)
       (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 1792 [] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
-  have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
+  have L17 : Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 nofun hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, h14, hK0⟩ := ok_b0
@@ -191,7 +191,7 @@ theorem entry2 (hp : Placed code k) (hF : Facts bc m0) {st3 : MachineState}
     (hpc3 : st3.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b2Offset)) (h3 : St3 m0 st3.data) :
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b3Offset) ∧ St4 m0 s.data))
       st3 := by
-  have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
+  have L17 : Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   have hbx3 := h3.rbx
   have hax3' := h3.rax
   have hbl1 : 1 ≤ bitLength (nN m0) := bitLength_pos h3.pow2.1
@@ -239,7 +239,7 @@ theorem rows (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b3Offset)) (h4 : St4 m0 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b8Offset) ∧ St8 m0 s.data))
       st := by
-  have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
+  have L17 : Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   have hF' : ∀ {s : MachineState} {t : Nat}, s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) → B m0 8 s.data →
       t < 6 → ¬ (rowW m0 t).toNat ≤ 2 ^ 30 → Eventually (step1 Host.exe)
         (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b8Offset) ∧ St8 m0 s.data)) s :=
@@ -298,7 +298,7 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b8Offset)) (h8 : St8 m0 st.data) :
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b9Offset) ∧ St9 m0 s.data))
       st := by
-  have L17 : Labels.label NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
+  have L17 : Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.label_17 = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b19Offset) := hp.label NativeRustcVmX64.Vm.BuildLayout.label_17_at
   have hb := h8.s4.b
   have hpr : NativeRustcVm.Mapped m0.dmem (rp m0) 48 ∧ NativeRustcVm.NoWrap (rp m0) 48 := hF.rr
   have hpf : NativeRustcVm.Apart (stackBelow m0 1792) (1792 + 8) (rp m0) 48 :=
@@ -365,9 +365,9 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
 
 /-- **The entry and the checks.** -/
 theorem checks (hp : Placed code k)
-    (hbl : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0) :
+    (hbl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) (hF : Facts bc m0) :
     Eventually (step1 Host.exe) (fun s ↦ Post bc m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b9Offset) ∧ St9 m0 s.data))
-      ⟨m0, Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ :=
+      ⟨m0, Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ :=
   (entry1 hp hbl hF).bind fun _ h ↦ h.elim (fun h ↦ .done _ (Or.inl h)) fun ⟨hpc, h3⟩ ↦
     (entry2 hp hF hpc h3).bind fun _ h ↦ h.elim (fun h ↦ .done _ (Or.inl h)) fun ⟨hpc, h4⟩ ↦
     (rows hp hF hpc h4).bind fun _ h ↦ h.elim (fun h ↦ .done _ (Or.inl h)) fun ⟨hpc, h8⟩ ↦

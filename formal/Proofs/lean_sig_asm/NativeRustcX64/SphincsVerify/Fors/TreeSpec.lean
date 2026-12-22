@@ -35,10 +35,10 @@ def forsRoots (n : Nat) : List UInt8 := ((List.range n).map r.forsRoot).flatten
 (`40`), R15 `memcpy`, RBP `memset`, R14 the tree word of layer 0's key as `be64`'s bytes (`128`
 also), R10 the leaf word (`92`: `be32`, then four zero bytes in the register); the 17 FORS leaves
 at `16096`, the index's words (`Spills`), the first `c` roots at `8344`. -/
-def AtTree [Labels] (c : Nat) (m : MachineData) : Prop :=
+def AtTree [Kraken.Labels] (c : Nat) (m : MachineData) : Prop :=
   c < 17 ∧ r.Frame m ∧ r.Inputs m ∧ RegIs m .r13 (BitVec.ofNat 64 c) ∧ RegIs m .r12 (r.off 9944) ∧
-    RegIs m .rbx (r.off 40) ∧ RegIs m .r15 (Labels.label "memcpy").toBitVec ∧
-    RegIs m .rbp (Labels.label "memset").toBitVec ∧
+    RegIs m .rbx (r.off 40) ∧ RegIs m .r15 (Kraken.Labels.label! "memcpy").toBitVec ∧
+    RegIs m .rbp (Kraken.Labels.label! "memset").toBitVec ∧
     wordBytes (UInt64.ofBitVec (reg m .r14)) = be64 (r.key 0).tree ∧
     wordBytes (UInt64.ofBitVec (reg m .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0] ∧
     BytesAt m.dmem (r.off 128) (be64 (r.key 0).tree) ∧ BytesAt m.dmem (r.off 92) (be32 (r.key 0).leaf) ∧
@@ -47,13 +47,13 @@ def AtTree [Labels] (c : Nat) (m : MachineData) : Prop :=
 
 /-- **At `b70`**, after the 17 trees: the key's tree word in R14 (`be64`'s bytes) and its leaf word
 in R10, the 17 roots at `8344`, the index's words (`Spills`). -/
-def AtRoots [Labels] (m : MachineData) : Prop :=
+def AtRoots [Kraken.Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ wordBytes (UInt64.ofBitVec (reg m .r14)) = be64 (r.key 0).tree ∧
     wordBytes (UInt64.ofBitVec (reg m .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0] ∧
     BytesAt m.dmem (r.off 8344) (r.forsRoots 17) ∧ r.Spills m
 
 /-- The first tree's head is `AtFors`. -/
-theorem AtTree.of_fors [Labels] {m : MachineData} (h : r.AtFors m) : r.AtTree 0 m := by
+theorem AtTree.of_fors [Kraken.Labels] {m : MachineData} (h : r.AtFors m) : r.AtTree 0 m := by
   obtain ⟨hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hl, hS⟩ := h
   exact ⟨by decide, hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hl, hS,
     fun i hi ↦ absurd hi (by simp [forsRoots])⟩

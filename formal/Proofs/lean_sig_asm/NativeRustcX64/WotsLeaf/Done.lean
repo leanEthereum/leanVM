@@ -23,7 +23,7 @@ theorem encodeExit [Host] : EncodeExit :=
 
 /-- **`wots_leaf` meets its contract.** -/
 theorem wots_leaf_spec [Host] {k : Nat} (hp : Placed Sphincs.WotsLeaf.code k) (hc : Callees) :
-    Spec (Labels.label NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost :=
+    Spec (Kraken.Labels.label! NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre WotsLeafPost :=
   wots_leaf_spec_of encodeExit chainsSpec hp hc
 
 end

@@ -15,14 +15,14 @@ variable [Host] {k : Nat}
 
 /-- `induced_weight` on the deployed subspace-table depth, with its exact output and frame. -/
 theorem inducedWeight_spec (hp : Placed code k)
-    (htab : Spec (label NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost)
-    (hmemcpy : Spec (label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hsat : Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
-    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (label NativeRustcVmArm.Vm.InducedWeight.entryLabel) InducedWeightPre InducedWeightPost := by
+    (htab : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost)
+    (hmemcpy : Spec (Kraken.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hsat : Spec (Kraken.label! NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost)
+    (hkmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.label! NativeRustcVmArm.Vm.InducedWeight.entryLabel) InducedWeightPre InducedWeightPost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.InducedWeight.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.InducedWeight.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine entry_a hp htab hmemcpy hpre fun s hpc he ↦ (start hp hpre hpc he).bind fun s₁ h₁ ↦ ?_
   rcases h₁ with ⟨pc, hd⟩ | ⟨pc, ho⟩
   · exact finish hp hpre pc hd

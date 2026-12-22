@@ -24,12 +24,12 @@ theorem pc_next (r : Run) [Host] {st : MachineState} {a b : Nat} {ds : List Dire
   rw [h, Nat.add_assoc, hb]
   rfl
 
-theorem Frame_of_same (r : Run) [Labels] {m m' : MachineData} (hF : r.Frame m)
+theorem Frame_of_same (r : Run) [Kraken.Labels] {m m' : MachineData} (hF : r.Frame m)
     (hd : m'.dmem = m.dmem) (hsp : m'.regs.get64 .rsp = m.regs.get64 .rsp) : r.Frame m' :=
   ⟨hsp.trans hF.1, hd ▸ hF.2.1, hd ▸ hF.2.2.1, hd ▸ hF.2.2.2⟩
 
 /-- The test's value: the jump is taken unless the byte is `1`. -/
-theorem tag_eval [Labels] (env : Env) {t : UInt8} (h : env.load 0 9944 1 = BitVec.ofNat 64 t.toNat) :
+theorem tag_eval [Kraken.Labels] (env : Env) {t : UInt8} (h : env.load 0 9944 1 = BitVec.ofNat 64 t.toNat) :
     (SBool.cmp .eq .W8 (.load 0 9944 1) (.lit 1)).not.eval env = decide (t ≠ 1) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, h, low, Width.bits]
   have ht := t.toNat_lt
@@ -44,7 +44,7 @@ theorem tag_eval [Labels] (env : Env) {t : UInt8} (h : env.load 0 9944 1 = BitVe
     omega
 
 /-- The lowest byte of a loaded value is the first loaded byte. -/
-theorem low8_load [Labels] (env : Env) {r o n : Nat} {a : UInt8} {rest : List UInt8}
+theorem low8_load [Kraken.Labels] (env : Env) {r o n : Nat} {a : UInt8} {rest : List UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (a :: rest))
     (hn : (a :: rest).length = n) :
     low .W8 (env.load r o n) = BitVec.ofNat 8 a.toNat := by
@@ -58,7 +58,7 @@ theorem low8_zext8 (x : BitVec 64) : low .W8 (UnOp.apply (.zext .W8) .W32 x) = l
   apply BitVec.eq_of_toNat_eq
   simp [UnOp.apply, ext, low, Width.bits]
 
-theorem cmp_not_eval [Labels] (env : Env) {X Y : Sym} {a b : UInt8}
+theorem cmp_not_eval [Kraken.Labels] (env : Env) {X Y : Sym} {a b : UInt8}
     (hX : low .W8 (X.eval env) = BitVec.ofNat 8 a.toNat)
     (hY : low .W8 (Y.eval env) = BitVec.ofNat 8 b.toNat) :
     (SBool.cmp .eq .W8 X Y).not.eval env = decide (a ≠ b) := by
@@ -89,7 +89,7 @@ variable (r : Run) [Host]
 the registers are kept; the pc is `jn` when `t = 1`, else `jf`. -/
 theorem tag_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {jd jn jf : Nat}
     {lab : Label} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
-    (hlab : Labels.label lab = r.pc jf) {S' : SState}
+    (hlab : Kraken.Labels.label! lab = r.pc jf) {S' : SState}
     (hx : exec ds (fS []) = some (S', .cond (SBool.cmp .eq .W8 (.load 0 9944 1) (.lit 1)).not lab))
     (hkeep : keepsRegs [.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp] (fS []) S' = true)
     (hmem : S'.mem = []) {m : MachineData} (hF : r.Frame m) {t : UInt8}
@@ -124,7 +124,7 @@ theorem tag_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j
 `jn` when the two bytes `a`, `b` are equal, else `jf`. -/
 theorem cmp_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {jd jn jf : Nat}
     {lab : Label} {X Y : Sym} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
-    (hlab : Labels.label lab = r.pc jf) {S' : SState}
+    (hlab : Kraken.Labels.label! lab = r.pc jf) {S' : SState}
     (hx : exec ds (fS []) = some (S', .cond (SBool.cmp .eq .W8 X Y).not lab))
     (hkeep : keepsRegs [.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp] (fS []) S' = true)
     (hmem : S'.mem = []) {m : MachineData} (hF : r.Frame m) {a b : UInt8}

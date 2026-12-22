@@ -65,7 +65,7 @@ theorem cb_lt (l : Nat) : cb l < 5 := Nat.mod_lt _ (by decide)
 theorem ca_ne_cb (l : Nat) : ca l ≠ cb l := by unfold ca cb; omega
 
 /-- **A block without memory accesses** keeps the output phase's context. -/
-theorem OCtx.of_regs [Labels] {d d' : MachineData} (hc : OCtx m0 d) (h : PreOk m0 ws) {S : SState}
+theorem OCtx.of_regs [Kraken.Labels] {d d' : MachineData} (hc : OCtx m0 d) (h : PreOk m0 ws) {S : SState}
     (hm : Match (Env.ofMachine d [] (fun _ ↦ 0) 0) S d') (hS : regOk S = true)
     (h14 : reg d' .r14 = reg d .r14) : OCtx m0 d' := by
   have hd : d'.dmem = d.dmem := hm.dmem_eq (Env.wf_nil _) (regOk_mem hS)

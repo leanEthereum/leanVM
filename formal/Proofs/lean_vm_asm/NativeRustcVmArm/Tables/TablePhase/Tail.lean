@@ -27,7 +27,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 abbrev PhaseFrame (m0 : MachineData) := Fr m0 176 tablePhaseStack slots keep (outs m0)
 
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (bus : BusResultW)
+abbrev Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (L : LayoutW) (bus : BusResultW)
     (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ TablePhasePost a s L bus m0 st.data
 
@@ -38,7 +38,7 @@ public section
 theorem N_ge : 176 ≤ tablePhaseStack := by unfold tablePhaseStack; omega
 
 /-- The modeled transcript through a step that writes only in the function's stack. -/
-theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
+theorem tstate_keep [Kraken.Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}
     (c : Ctx m0 t a N F) {R : BitVec 64 → Prop} (hR : ∀ q, R q → InRange (stackBelow m0 N) N q)
     {d d' : DataMem} {s : TState} (hts : TStateAt d t a s) (hk : Kept d d')
     (hs : SameOutside d d' R) : TStateAt d' t a s := by
@@ -47,7 +47,7 @@ theorem tstate_keep [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustc
   exact hts.frame hk (fun q hq ↦ ⟨NativeRustcVm.Apart.not_inRange c.tok.1.symm hnw c.fp.1.2 (hR q hq),
     NativeRustcVm.Apart.not_inRange c.tok.2.1.symm hnw c.fp.2.1.2 (hR q hq)⟩) hs
 
-theorem local_in_stack [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region}
+theorem local_in_stack [Kraken.Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region}
     {N o n : Nat} (c : Ctx m0 t a N 176) (ho : o + n ≤ 176) {q : BitVec 64}
     (hq : InRange (loc m0 o) n q) : InRange (stackBelow m0 N) N q :=
   c.inRange_frame (NativeRustcVm.InRange.of_sub hq c.noWrap_fr ho)
@@ -97,9 +97,9 @@ private theorem exit_phase (hp : Placed code k) (hS : StackOk m0 tablePhaseStack
 
 /-- Compute the powers and target, then run `table_sumcheck` and restore the caller's frame. -/
 theorem tail (hp : Placed code k)
-    (hpow : Spec (Labels.label NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
-    (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (hsum : ∀ a s heights bus, Spec (Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel)
+    (hpow : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Powers.entryLabel) PowersPre PowersPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (hsum : ∀ a s heights bus, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TableSumcheck.entryLabel)
       (TableSumcheckPre a s heights bus) (TableSumcheckPost a s heights bus))
     (hpre : TablePhasePre a s L bus m0) {m : MachineData} (hf : PhaseFrame m0 m)
     (hx : Args m0 m) (hξ : EWAt m.dmem (loc m0 8) s.sponge.squeeze.1)

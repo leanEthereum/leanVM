@@ -159,9 +159,9 @@ private theorem head_at (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : Machi
 plain sumcheck with the current claim and the appended alpha slice. -/
 theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
+      st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
       retOf st.data = Host.addrOf (k + b4Offset) ∧ HeadAt m w st.data)
-      ⟨m, Labels.label entryLabel⟩ := by
+      ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let r := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have hwf := entry_wf h r
   rw [hp.label entry_at]

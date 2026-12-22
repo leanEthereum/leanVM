@@ -183,7 +183,7 @@ theorem load_fw {env : Env} {st : MachineData} (h0 : env.regions[0]? = some (fb 
     (hd : env.mem0 = st.dmem) (o : Nat) : env.load 0 o 8 = fw m0 st o := by
   rw [load8_eq, Env.base_eq h0, hd]; rfl
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- **A frame word a block wrote.** -/
 theorem fw_write {env : Env} {st' : MachineData} {S : SState} (hm : Match env S st')
     (h0 : env.regions[0]? = some (fb m0, F + 8)) {o : Nat} (ho : o + 8 ≤ F + 8) {v : Sym}
@@ -192,7 +192,7 @@ theorem fw_write {env : Env} {st' : MachineData} {S : SState} (hm : Match env S 
   unfold fw
   rw [NativeRustcVm.wordOf_of_wordAt this]
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- **A frame word a block did not write.** -/
 theorem fw_keep {env : Env} {st st' : MachineData} {S : SState} (hm : Match env S st')
     (h0 : env.regions[0]? = some (fb m0, F + 8)) (hd : env.mem0 = st.dmem) {o : Nat}
@@ -236,18 +236,18 @@ theorem wE_eq (st : MachineData) (o : Nat) :
   have h := ewOf_loads env 0 o
   exact (h.trans (by simp only [load_fw (m0 := m0) (st := st) (env := env) rfl rfl, wE])).symm
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem eval_scratch {env : Env} {st : MachineData}
     (h0 : env.regions[0]? = some (fb m0, F + 8)) (hd : env.mem0 = st.dmem) :
     ewArg ((L 16).eval env) ((L 24).eval env) ((L 32).eval env) = wE m0 st 16 := by
   simp only [L, Sym.eval, load_fw h0 hd, wE]
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem eval_L {st : MachineData} {ret : BitVec 64} {o : Nat} :
     (L o).eval (NativeRustcVmX64.Field.frameEnv m0 st F (fun _ ↦ 0) ret) = fw m0 st o :=
   load_fw rfl rfl o
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem wE_write {env : Env} {st' : MachineData} {S : SState} (hm : Match env S st')
     (h0 : env.regions[0]? = some (fb m0, F + 8)) {o : Nat} (ho : o + 24 ≤ F + 8)
     {a b c : Sym} (hw : WrE S o a b c) :
@@ -256,7 +256,7 @@ theorem wE_write {env : Env} {st' : MachineData} {S : SState} (hm : Match env S 
   rw [fw_write hm h0 (by omega) hw.1, fw_write hm h0 (by omega) hw.2.1,
     fw_write hm h0 (by omega) hw.2.2]
 
-variable [Labels] in
+variable [Kraken.Labels] in
 theorem wE_keep {env : Env} {st st' : MachineData} {S : SState} (hm : Match env S st')
     (h0 : env.regions[0]? = some (fb m0, F + 8)) (hd : env.mem0 = st.dmem)
     {o : Nat} (ho : o + 24 ≤ F + 8) (hs : KeepW S [o, o + 8, o + 16]) :
@@ -279,13 +279,13 @@ theorem wE_after_mul {st st' : MachineData} {o : Nat} (ho : 40 ≤ o) (hb : o + 
   rw [fw_after_mul ho (by omega) hS hr hd,
     fw_after_mul (by omega) (by omega) hS hr hd, fw_after_mul (by omega) (by omega) hS hr hd]
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- `cmp`'s unsigned below of two words. -/
 theorem eval_ult (env : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- The three limbs of a conditional move select one whole extension element. -/
 theorem select_factor {env : Env} {c j : Nat} (hc : c < 2 ^ 64) (hj : j < 6)
     {i a0 a1 a2 b0 b1 b2 : Sym} (hi : i.eval env = BitVec.ofNat 64 c)

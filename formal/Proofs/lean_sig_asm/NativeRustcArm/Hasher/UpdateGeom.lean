@@ -36,7 +36,7 @@ theorem stackBelow_toNat {m : MachineData} {n : Nat} (h : n ≤ m.regs.SP.toNat)
     (stackBelow m n).toNat = m.regs.SP.toNat - n :=
   toNat_sub_ofNat h
 
-theorem geo_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : Geo m0 := by
+theorem geo_of {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, -, -, -, hh, -, hd, hhd, hhs, hds, -⟩ := hpre
   have hs' : 256 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 updateStack).toNat = m0.regs.SP.toNat - 256 := stackBelow_toNat hs'
@@ -51,12 +51,12 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : Geo m0 := by
     exact hds.imp id fun h => by unfold dAt; omega
 
 /-- The round constants' place, as numbers. -/
-structure GeoRc [Labels] (m0 : MachineData) : Prop where
+structure GeoRc [Kraken.Labels] (m0 : MachineData) : Prop where
   nw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rs : rcAddr.toNat + 192 ≤ (spAt m0).toNat - 256 ∨ (spAt m0).toNat ≤ rcAddr.toNat
   hr : (hAt m0).toNat + 344 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (hAt m0).toNat
 
-theorem geoRc_of {m0 : MachineData} [Labels] (hpre : UpdatePre m0) : GeoRc m0 := by
+theorem geoRc_of {m0 : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) : GeoRc m0 := by
   obtain ⟨⟨-, hs, -⟩, ⟨-, hnw, hrs⟩, -, -, -, -, -, -, -, -, hhr⟩ := hpre
   have hs' : 256 ≤ m0.regs.SP.toNat := hs
   have hb : (stackBelow m0 updateStack).toNat = m0.regs.SP.toNat - 256 := stackBelow_toNat hs'
@@ -88,13 +88,13 @@ theorem frame_iff {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
   omega
 
 /-- The environment of a loop state: the hasher, region 0. -/
-theorem wf_head {m0 m1 m : MachineData} [Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m1 m) :
+theorem wf_head {m0 m1 m : MachineData} [Kraken.Labels] (hpre : UpdatePre m0) (hfr : Frame m0 m1 m) :
     (Env.ofMachine m [(hAt m0, 344)]).WF :=
   Env.wf_of ⟨⟨fun i hi => hfr.kept _ (hpre.2.2.2.1 i hi), (geo_of hpre).h⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
 /-- `headS` describes a loop state. -/
-theorem match_headS {m0 m1 m : MachineData} [Labels] (hfr : Frame m0 m1 m) :
+theorem match_headS {m0 m1 m : MachineData} [Kraken.Labels] (hfr : Frame m0 m1 m) :
     Match (Env.ofMachine m [(hAt m0, 344)]) headS m := by
   have hb0 : (Env.ofMachine m [(hAt m0, 344)]).base 0 = hAt m0 := Env.base_ofMachine m _ _ rfl
   exact match_ofMachine ⟨rfl, by simp, trivial⟩ rfl
@@ -113,7 +113,7 @@ theorem input_same {m0 m1 m : MachineData} (g : Geo m0) (hfr : Frame m0 m1 m)
     h01 _ (by rw [frame_iff g, ht]; have := g.ds; omega)]
 
 /-- **The round constants are as at the entry** in any state of the loop. -/
-theorem rc_same {m0 m1 m : MachineData} [Labels] (g : Geo m0) (gr : GeoRc m0) (hfr : Frame m0 m1 m)
+theorem rc_same {m0 m1 m : MachineData} [Kraken.Labels] (g : Geo m0) (gr : GeoRc m0) (hfr : Frame m0 m1 m)
     (h01 : SameOutside m0.dmem m1.dmem (InRange (spAt m0 - 64#64) 64)) {i : Nat} (hi : i < 192) :
     m.dmem.get? (rcAddr + BitVec.ofNat 64 i) = m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
   have ht := toNat_add_ofNat' (a := rcAddr) (i := i) (by have := gr.nw; omega)

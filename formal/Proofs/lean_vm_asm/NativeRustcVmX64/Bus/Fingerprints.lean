@@ -17,7 +17,7 @@ variable [Host]
 private abbrev Goal (m : MachineData) (st : MachineState) :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FingerprintsPost m st.data
 
-private abbrev DotSpec := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
+private abbrev DotSpec := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
 
 private theorem weight_prefix (m : MachineData) (n : Nat) (hn : n ≤ 6) :
     slice m (reg m .rsi) (BitVec.ofNat 64 n) = (ewsOf m.dmem (reg m .rsi) 6).toArray.extract 0 n := by
@@ -349,8 +349,8 @@ private theorem second {m : MachineData} {st : MachineState} {k : Nat} (hp : Pla
   exact third hp hdot h hf6 hp6 hxy (fun d' z hz ↦ hr d' _ z (by simp [xs]) hz)
 
 public theorem fingerprints_spec {k : Nat} (hp : Placed code k)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost := by
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost := by
   intro m h
   have hpre := h
   obtain ⟨hst, hargs, hw, -, -, -, -, ha, ho, how, -, -, -, -, -, hoa⟩ := hpre

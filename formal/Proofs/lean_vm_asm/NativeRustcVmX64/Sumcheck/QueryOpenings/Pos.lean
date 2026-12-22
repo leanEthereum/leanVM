@@ -24,7 +24,7 @@ open NativeVm.Transcript (sortD insD)
 abbrev psJ (Q : Array UInt64) (j : Nat) : List UInt64 := sortD (Q.toList.take j)
 
 /-- **The loop's invariant** at `.L5`, `j` queries inserted. -/
-structure PI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure PI [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (j : Nat) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -40,7 +40,7 @@ structure PI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
   rax : reg d .rax = BitVec.ofNat 64 (psJ Q j).length
 
 /-- **At `.L9`**: the distinct positions at the `MerkleW`, their count in RAX. -/
-structure At11 [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
+structure At11 [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   fr : QF m0 8 d
   loc : Loc m0 root d
@@ -83,7 +83,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 :
 /-- **One query inserted**: from `.L5` with `j < n` inserted, `.L5` with `j + 1 < n`, or `b7`
 after the last. -/
 theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmX64.Vm.TranscriptInsD.entryLabel) (InsDPre ps)
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TranscriptInsD.entryLabel) (InsDPre ps)
       (InsDPost ps))
     {root : RootW} {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hI : PI a s Q m0 root j st.data) (hj : j < nQ m0) :
@@ -251,7 +251,7 @@ theorem at11_of_PI (hpre : QueryOpeningsPre a s Q m0) {root : RootW} {d : Machin
 
 /-- **The distinct positions**: from the entry's end, `.L9` with them at the `MerkleW`. -/
 theorem pos_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
-    (hins : ∀ ps, Spec (Labels.label NativeRustcVmX64.Vm.TranscriptInsD.entryLabel) (InsDPre ps)
+    (hins : ∀ ps, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TranscriptInsD.entryLabel) (InsDPre ps)
       (InsDPost ps))
     {root : RootW} {st : MachineState} (hE : E a s Q m0 root st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset) ∧ nQ m0 ≠ 0 ∨

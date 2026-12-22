@@ -34,61 +34,61 @@ public section
 variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
-theorem formTerms : Spec (label NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost :=
+theorem formTerms : Spec (Kraken.label! NativeRustcVmX64.Vm.FormTerms.entryLabel) FormTermsPre FormTermsPost :=
   Layout.FormTerms.formTerms_spec (placed_FormTerms hP)
 
 theorem layoutWPlacement :
-    ∀ L, Spec (label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L) (LayoutWPlacementPost L) :=
+    ∀ L, Spec (Kraken.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L) (LayoutWPlacementPost L) :=
   Layout.LayoutWPlacement.layoutWPlacement_spec (placed_LayoutWPlacement hP)
 
-theorem columnKappas : Spec (label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost :=
+theorem columnKappas : Spec (Kraken.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost :=
   Layout.ColumnKappas.columnKappas_spec (placed_ColumnKappas hP) (memset hP) (memcpy hP)
 
-theorem ladder : Spec (label NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost :=
+theorem ladder : Spec (Kraken.label! NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost :=
   Layout.Ladder.ladder_spec (placed_Ladder hP)
 
 theorem commitStack :
-    ∀ a s, Spec (label NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) :=
+    ∀ a s, Spec (Kraken.label! NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) :=
   Layout.CommitStack.commitStack_spec (placed_CommitStack hP) (ladder hP) (readCommitment hP)
 
-theorem pushClaim : ∀ cs, Spec (label NativeRustcVmX64.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs) :=
+theorem pushClaim : ∀ cs, Spec (Kraken.label! NativeRustcVmX64.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs) :=
   Layout.PushClaim.pushClaim_spec (placed_PushClaim hP) (bufEW36Extend hP)
 
-theorem readOod : ∀ a s, Spec (label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) :=
+theorem readOod : ∀ a s, Spec (Kraken.label! NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) :=
   Layout.ReadOod.readOod_spec (placed_ReadOod hP) (sampleChallenges hP) (readScalar hP)
 
-theorem evaluate : ∀ f, Spec (label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) :=
+theorem evaluate : ∀ f, Spec (Kraken.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) :=
   Layout.Evaluate.evaluate_spec (placed_Evaluate hP) (ewMul hP)
 
 theorem formBufAddTerm :
-    ∀ f t, Spec (label NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) :=
+    ∀ f t, Spec (Kraken.label! NativeRustcVmX64.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) :=
   Layout.FormBufAddTerm.formBufAddTerm_spec (placed_FormBufAddTerm hP)
 
 theorem formBufAddScaled : ∀ f o,
-    Spec (label NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o) (FormBufAddScaledPost f o) :=
+    Spec (Kraken.label! NativeRustcVmX64.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o) (FormBufAddScaledPost f o) :=
   fun _ _ ↦ Layout.FormBufAddScaled.formBufAddScaled_spec (placed_FormBufAddScaled hP) (ewMul hP)
     (formBufAddTerm hP)
 
-theorem insertionSort : Spec (label NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost :=
+theorem insertionSort : Spec (Kraken.label! NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel) InsertionSortPre InsertionSortPost :=
   Layout.InsertionSort.insertionSort_spec (placed_InsertionSortOfStackOffsets hP)
 
-theorem stackPoint : Spec (label NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost :=
+theorem stackPoint : Spec (Kraken.label! NativeRustcVmX64.Vm.StackPoint.entryLabel) StackPointPre StackPointPost :=
   Layout.StackPoint.stackPoint_spec (placed_StackPoint hP) (selectorPoint hP)
 
-theorem stackOffsets : Spec (label NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost :=
+theorem stackOffsets : Spec (Kraken.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost :=
   Layout.StackOffsets.stackOffsets_spec (placed_StackOffsets hP) (memset hP) (insertionSort hP)
     (bitLength hP)
 
-theorem placementsOf : Spec (label NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost :=
+theorem placementsOf : Spec (Kraken.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost :=
   Layout.PlacementsOf.placementsOf_spec (placed_PlacementsOf hP) (memset hP) (stackOffsets hP)
 
 theorem buildLayout :
-    ∀ bc, Spec (label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) :=
+    ∀ bc, Spec (Kraken.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc) :=
   fun _ ↦ Layout.BuildLayout.buildLayout_spec (placed_BuildLayout hP) (bitLength hP)
     (columnKappas hP) (placementsOf hP)
 
 theorem readAnnouncedSizes :
-    ∀ bc a s, Spec (label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
+    ∀ bc a s, Spec (Kraken.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) :=
   Layout.ReadAnnouncedSizes.readAnnouncedSizes_spec (placed_ReadAnnouncedSizes hP)
     (memset hP) (readScalars hP) (buildLayout hP)

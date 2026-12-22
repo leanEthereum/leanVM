@@ -168,7 +168,7 @@ private theorem advance (hp : Placed code k) (h : PolyEvalPre m0) {t : Nat} {st 
       bv_omega
 
 private theorem step (hp : Placed code k) (h : PolyEvalPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {t : Nat} {st : MachineState} (hi : t < len m0) (hs : Inv m0 t st.data)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) :
     Eventually (step1 Host.exe) (fun u ↦ Goal m0 u ∨ (t + 1 < len m0 ∧
@@ -256,7 +256,7 @@ private theorem step (hp : Placed code k) (h : PolyEvalPre m0)
     (h21.trans hs.count) h22 hcoef hprod
 
 private theorem loop (hp : Placed code k) (h : PolyEvalPre m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
     ∀ n t (st : MachineState), len m0 - t = n → t < len m0 → Inv m0 t st.data →
       st.pc = Host.addrOf (k + b1Offset) → Eventually (step1 Host.exe) (Goal m0) st := by
   intro n
@@ -270,10 +270,10 @@ private theorem loop (hp : Placed code k) (h : PolyEvalPre m0)
 
 /-- `poly_eval` meets its contract at the ingested function's placement. -/
 theorem polyEval_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label entryLabel) PolyEvalPre PolyEvalPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! entryLabel) PolyEvalPre PolyEvalPost := by
   intro m0 h
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   obtain ⟨hS, hn, _, hO, ho, _, _, _, _⟩ := id h
   let env := Env.ofMachine m0 [(fb m0, 96), (out m0, 24)]
   have hwf : env.WF := frame_env hS (fun _ x ↦ x) hO ho

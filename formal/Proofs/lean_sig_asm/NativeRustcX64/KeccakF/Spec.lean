@@ -29,7 +29,7 @@ variable [Host]
 
 /-- **`keccak_f` meets its contract.** -/
 theorem keccakF_spec {k : Nat} (hp : Placed Common.KeccakF.code k) :
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
+    Spec (Kraken.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
   intro m0 hpre
   rw [hp.label NativeRustcX64.Common.KeccakF.entry_at, NativeRustcX64.Common.KeccakF.entryOffset, Nat.add_zero]
   refine Eventually.bind (prologue_step hp hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_

@@ -29,7 +29,7 @@ def slots : Slots := [(1048, .rbp), (1040, .r15), (1032, .r14), (1024, .r13), (1
 def entryS : SState := init [1064, 32] [(.rsp, .ptr 0 1056), (.rdi, .ptr 1 0)]
 def bodyS : SState := init [1064] [(.rsp, .ptr 0 8)]
 def copyS : SState :=
-  (init [1064, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]).withKnownBytes
+  (init [1064, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]).withKnownBytes
     1 0 8 (.label "memcpy")
 
 /-- `rax` at the epilogue: AL `and` the remaining count's zero test. -/

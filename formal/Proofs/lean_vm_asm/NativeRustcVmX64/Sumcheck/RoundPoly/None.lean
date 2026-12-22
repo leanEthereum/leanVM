@@ -197,7 +197,7 @@ private theorem none_tail (hp : Placed code k) (h : RoundPolyPre a s x none m0)
 /-- The ordinary branch first reads the constant coefficient as an option in its frame. -/
 theorem none_entry (hp : Placed code k) (h : RoundPolyPre a s x none m0)
     (hrs : ReadFirstSpec) (hrt : ReadTailSpec) (hsum : SumSpec) {st : MachineState}
-    (hf : RF m0 8 st.data) (hpc : st.pc = Labels.label label_3)
+    (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_3)
     (rbx : reg st.data .rbx = msgAt m0) (r13 : reg st.data .r13 = tAt m0)
     (r14 : reg st.data .r14 = reg m0 .rsi) (r15 : reg st.data .r15 = cAt m0)
     (ht : TStateAt st.data.dmem (tAt m0) a s) : Eventually (step1 Host.exe) (Goal m0 a s x none) st := by
@@ -243,14 +243,14 @@ theorem none_entry (hp : Placed code k) (h : RoundPolyPre a s x none m0)
   have htag {w : UInt64} (hw : w = 0 ∨ w = 1) (ht : WordAt d2.dmem (off (fb m0) 16) w) :
       E.load 0 16 4 = BitVec.ofNat 64 w.toNat :=
     load4_of_tag hw (by rw [Env.base_eq (b := fb m0) (n := F+8) rfl]; exact ht)
-  change st3.pc = (if scalarBad.eval E then Labels.label label_5 else Host.addrOf (k+b7Offset+b7.length)) at hp3
+  change st3.pc = (if scalarBad.eval E then Kraken.Labels.label! label_5 else Host.addrOf (k+b7Offset+b7.length)) at hp3
   cases hrr : readScalar.run s with
   | none =>
     have hbad : scalarBad.eval E = true := by
       have hh := htag (w := 0) (.inl rfl) (by rw [hrr] at hov; exact hov)
       change Bool.not (CmpOp.apply .eq .W32 (E.load 0 16 4) 1#64) = true
       rw [hh]; rfl
-    have hp' : st3.pc = Labels.label label_5 := by rw [hbad] at hp3; exact hp3
+    have hp' : st3.pc = Kraken.Labels.label! label_5 := by rw [hbad] at hp3; exact hp3
     refine fail hp h hf3 hp' ?_
     unfold result
     rw [roundPoly_none_run, hrr]; rfl

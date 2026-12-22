@@ -19,10 +19,10 @@ variable [Host] {a : Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 /-- The sponge is the first field of the `TState`, so the native squeeze updates only that field. -/
 theorem squeeze_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
     {s₁ : TState} (ht : TStateAt st.data.dmem (tA m0) a s₁)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre s₁.sponge) (SqueezePost s₁.sponge))
     {o : Nat} (hon : o + 24 ≤ localBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
     (hx : st.data.regs.X0.toBitVec = loc m0 o) (hh : st.data.regs.X1.toBitVec = tA m0)
     {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' → EWAt m'.dmem (loc m0 o) (sqS s₁).1 →
@@ -77,9 +77,9 @@ theorem squeeze_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Bod
 
 /-- Square the cubic challenge in its native return slot. -/
 theorem square_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0 st.data)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {o i : Nat} (hon : o + 24 ≤ localBytes) (hin : i + 24 ≤ frameBytes) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel ∧ retOf st.data = next)
     (hx : st.data.regs.X0.toBitVec = loc m0 o) (hi : st.data.regs.X1.toBitVec = loc m0 i)
     {x : EW} (h1 : EWAt st.data.dmem (loc m0 i) x) {R : MachineState → Prop}
     (cont : ∀ m', Body m0 m' → EWAt m'.dmem (loc m0 o) x.square →
@@ -132,10 +132,10 @@ private theorem lifted_limbs (x y : EW) :
 
 /-- The first squeeze, square, and multiplication by the fixed inverse generator. -/
 theorem challenge_run {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hs : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
+    (hs : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp))
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b30Offset)) (hb : Body m0 st.data)
     {s₁ : TState} (ht : TStateAt st.data.dmem (tA m0) a s₁) (hw : WordAt st.data.dmem (loc m0 56) m0.regs.X0)
     (cont : ∀ m', Body m0 m' → EWAt m'.dmem (loc m0 3712) (layerS s₁) →

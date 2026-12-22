@@ -30,10 +30,10 @@ private theorem At.whirOut {a : Region} {m0 st : MachineData} (h : At m0 st) (g 
 /-- From `b17`, reject a failed stacked opening or continue with the bytecode claim. -/
 theorem call10 (hp : Placed code k)
     (hvso : ∀ a s layout target coefficients point slices cs z value,
-      Spec (Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
         (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
         (VerifyStackedOpeningPost a s layout target coefficients point cs z value))
-    (hpe : Spec (Labels.label NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
+    (hpe : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProgramEvaluate.entryLabel) ProgramEvaluatePre
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)

@@ -26,7 +26,7 @@ section
 variable {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
 
 /-- The sizes `stack_offsets` reads. -/
-theorem natsOf_S [Labels] (hpre : BusLayoutPre L bl m0) {m : MachineData}
+theorem natsOf_S [Kraken.Labels] (hpre : BusLayoutPre L bl m0) {m : MachineData}
     (hs : SizesAt m.dmem L bl m0 (nf m0 + bl.length)) (h0 : m.regs.X0.toBitVec = fa m0 8)
     (h1 : m.regs.X1.toNat = nf m0 + bl.length) :
     natsOf m m.regs.X0 m.regs.X1.toNat = (S L bl m0).toArray := by
@@ -43,7 +43,7 @@ theorem natsOf_S [Labels] (hpre : BusLayoutPre L bl m0) {m : MachineData}
       (by decide))]
 
 /-- The offsets `stack_offsets` wrote. -/
-theorem offsAt_of [Labels] {d : Mem 64} (h : WordsAt d (fa m0 480) (natWords (O L bl m0).1)) :
+theorem offsAt_of [Kraken.Labels] {d : Mem 64} (h : WordsAt d (fa m0 480) (natWords (O L bl m0).1)) :
     OffsAt d L bl m0 := fun j hj ↦ by
   have hsz : (O L bl m0).1.size = nf m0 + bl.length := by rw [size_so, fws_size]
   have h' := NativeRustcVm.WordsAt.getElem h (i := j) (by simp [natWords, hsz, hj])
@@ -57,8 +57,8 @@ variable [Host] {k : Nat}
 
 /-- **The offsets, the layout's start**: from `.LBusLayout_8` to the placements' loop. -/
 theorem offsets_run (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hso : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) {st : MachineState} (hD : Done L bl m0 k st) :
     Eventually (step1 Host.exe) (fun st' ↦

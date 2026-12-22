@@ -22,11 +22,11 @@ variable [Host] {k : Nat}
 
 /-- The placed x86-64 `read_announced_sizes`, including its initial GOT call. -/
 theorem readAnnouncedSizes_spec (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hbl : ∀ bc, Spec (Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hbl : ∀ bc, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BuildLayout.entryLabel) (BuildLayoutPre bc) (BuildLayoutPost bc))
     (bc : Nat) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) := by
   intro m0 h
   show Eventually (step1 Host.exe) (Goal bc a s m0) _
@@ -45,7 +45,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
   have hmz : Match ez entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       rw [Nat.zero_add]
       change m0.dmem.get? (gotAddr "memset" + BitVec.ofNat 64 i) = _

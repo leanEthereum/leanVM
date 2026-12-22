@@ -15,7 +15,7 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m : MachineData} {k : Nat}
 
 private theorem innerRun (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     {j r n : Nat} {s : TState} {qs : List UInt64} (i : Nat) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hi : Inner a s0 m j r s qs n i st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b5Offset) ∧
@@ -30,8 +30,8 @@ decreasing_by omega
 
 /-- The outer loop terminates even when depth gives zero windows: the fuel still decreases. -/
 theorem outerRun (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hqb : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
     (j : Nat) {r : Nat} {s : TState} {qs : List UInt64} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (ho : Outer a s0 m j r s qs st.data) :
     Eventually (step1 Host.exe) (Goal a s0 m) st := by

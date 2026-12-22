@@ -36,11 +36,11 @@ variable [Host] {k : Nat}
 
 /-- **`tree_fold` meets its contract.** -/
 theorem tree_fold_spec (hp : Placed code k) (hc : Callees) :
-    Spec (Labels.label entryLabel) TreeFoldPre TreeFoldPost := by
+    Spec (Kraken.Labels.label! entryLabel) TreeFoldPre TreeFoldPost := by
   intro m0 hpre
   have hg := geo_of hpre
   have hpre' := hpre
-  have hlbl : Labels.label entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
+  have hlbl : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) := hp.label entry_at
   rw [hlbl]
   refine Eventually.bind (b0_stage hp hg hpre (st := ⟨m0, Host.addrOf (k + b0Offset)⟩) rfl rfl)
     fun st1 ⟨hpc1, hctx1, hcur1⟩ => ?_

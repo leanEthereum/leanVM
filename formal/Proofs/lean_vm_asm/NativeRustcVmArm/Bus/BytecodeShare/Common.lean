@@ -95,7 +95,7 @@ theorem bytecodeShare_run (w bl : Array EW) (s : TState) :
           simp [hc, StateT.pure, reject]
 
 /-- The precondition's parts. -/
-theorem pre_parts [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+theorem pre_parts [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
     (h : BytecodeSharePre a s0 m0) :
     StackOk m0 bytecodeShareStack ∧ RcAt m0 bytecodeShareStack ∧
       TStateAt m0.dmem m0.regs.X1.toBitVec a s0 ∧
@@ -111,7 +111,7 @@ theorem pre_parts [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : Machin
 
 /-- A state in the frame with two more regions at the addresses in registers `r1`, `r2`, less
 `c1`, `c2`. -/
-theorem match_frame3 [Labels] {m0 m : MachineData} {F N : Nat} (hS : StackOk m0 N) (hF : F ≤ N)
+theorem match_frame3 [Kraken.Labels] {m0 m : MachineData} {F N : Nat} (hS : StackOk m0 N) (hF : F ≤ N)
     (h16 : F % 16 = 0) (hsp : m.regs.SP.toBitVec = base m0 F) {r1 r2 : XReg} {n1 n2 c1 c2 : Nat}
     {x1 x2 : BitVec 64} (h1 : (m.regs.getXReg r1).toBitVec = x1 + BitVec.ofNat 64 c1)
     (h2 : (m.regs.getXReg r2).toBitVec = x2 + BitVec.ofNat 64 c2) :

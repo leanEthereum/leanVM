@@ -74,11 +74,11 @@ theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : Lay
     simp [hc]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `Base` across a block keeping its registers. -/
 theorem Base.keep {st st' : MachineData} (hb : Base cs m0 st) (hf : VFr m0 st')
     (hd : st'.dmem = st.dmem)

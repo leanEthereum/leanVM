@@ -16,7 +16,7 @@ public section
 set_option linter.concreteInstances false
 section
 
-variable [Labels] {m d : MachineData}
+variable [Kraken.Labels] {m d : MachineData}
 
 /-- The prologue's full symbolic frame includes the saved return address but is disjoint from
 both the structure return slot and the loader slot used to call `memset`. -/
@@ -38,7 +38,7 @@ private theorem entry_match (h : RingWeightPre m) (ret : BitVec 64) :
     exact ⟨hg.mapped (by simp), (hg.1 "memset" (by simp)).2.1⟩
   · apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+        ⟨by simp [Sym.eval, Env.base, gotAddr, gotLabel], trivial⟩
     · intro i hi
       simpa [Sym.eval, Env.base, frameEnv] using hg.byte (by simp : "memset" ∈ _) hi
 
@@ -102,10 +102,10 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq, decide_eq_true_eq]
     exact ⟨fun e ↦ congrArg BitVec.toNat e, fun e ↦ BitVec.eq_of_toNat_eq e⟩
-  change st.pc = (if _ then Labels.label label_13 else Host.addrOf (k + b1Offset + b1.length)) at hpc
+  change st.pc = (if _ then Kraken.Labels.label! label_13 else Host.addrOf (k + b1Offset + b1.length)) at hpc
   rw [hz] at hpc
   by_cases h0 : nR m = 0
-  · have hl : Labels.label label_13 = Host.addrOf (k + b4Offset) := hp.label label_13_at
+  · have hl : Kraken.Labels.label! label_13 = Host.addrOf (k + b4Offset) := hp.label label_13_at
     exact .done _ (.inl ⟨by simpa [h0, hl] using hpc, h0, hc₁, ho, r12⟩)
   have hpc₁ : st.pc = Host.addrOf (k + b2Offset) := by simpa [h0, Nat.add_assoc, b1_next] using hpc
   have hwf₁ : (E m st.data [] 0).WF := wfBare h hc₁
@@ -131,7 +131,7 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
     apply Bool.eq_iff_iff.mpr
     simp only [Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_eq]
     exact not_congr ⟨fun e ↦ congrArg BitVec.toNat e, fun e ↦ BitVec.eq_of_toNat_eq e⟩
-  change st₂.pc = (if _ then Labels.label label_19 else Host.addrOf (k + b2Offset + b2.length)) at hpc₂
+  change st₂.pc = (if _ then Kraken.Labels.label! label_19 else Host.addrOf (k + b2Offset + b2.length)) at hpc₂
   rw [hne] at hpc₂
   by_cases h1 : nR m = 1
   · have hpc₃ : st₂.pc = Host.addrOf (k + b3Offset) := by simpa [h1, Nat.add_assoc, b2_next] using hpc₂
@@ -144,18 +144,18 @@ private theorem dispatch (hp : Placed code k) (h : RingWeightPre m) (hc : Ctx m 
       (hm₃.regs .r15 (.reg .r15) rfl).trans hl₂.r15, (hm₃.regs .r12 (.reg .r12) rfl).trans hl₂.r12,
       (hm₃.regs .rbx (.reg .rbx) rfl).trans hl₂.rbx, (hm₃.regs .rax (.reg .rax) rfl).trans hl₂.rax,
       by simpa only [localWord, hd₃] using hl₂.out, by simpa only [localWord, hd₃] using hl₂.qPtr⟩
-    have hl : Labels.label label_4 = Host.addrOf (k + b10Offset) := hp.label label_4_at
+    have hl : Kraken.Labels.label! label_4 = Host.addrOf (k + b10Offset) := hp.label label_4_at
     exact .done _ (.inr ⟨hc₃, hl₃, .inr ⟨hpc₄.trans hl, hm₃.regs .rcx (.lit 0) rfl, h1⟩⟩)
-  · have hl : Labels.label label_19 = Host.addrOf (k + b7Offset) := hp.label label_19_at
+  · have hl : Kraken.Labels.label! label_19 = Host.addrOf (k + b7Offset) := hp.label label_19_at
     exact .done _ (.inr ⟨hc₂, hl₂, .inl ⟨by simpa [h1, hl] using hpc₂, by omega⟩⟩)
 
 /-- The exact prologue, GOT call and three-way dispatch to the sum or powers-copy paths. -/
-theorem enterW (hp : Placed code k) (hmset : Spec (Labels.label "memset") MemsetPre MemsetPost) :
-    ∀ m, RingWeightPre m → Eventually (step1 Host.exe) (EntryResult k m) ⟨m, Labels.label entryLabel⟩ := by
+theorem enterW (hp : Placed code k) (hmset : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost) :
+    ∀ m, RingWeightPre m → Eventually (step1 Host.exe) (EntryResult k m) ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   intro m h
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   obtain ⟨hwf, hm⟩ := entry_match h ret
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (placed hp b0_in_code) run_b0 hwf (fun _ _ ↦ rfl) hm fun st hm₀ hpc ↦ ?_
   have hs₀ := sameOutside_low hwf hm₀ (r := 0) rfl (show 1104 ≤ 1112 by decide) (by decide)
   have hc : Ctx m 0 st.data :=

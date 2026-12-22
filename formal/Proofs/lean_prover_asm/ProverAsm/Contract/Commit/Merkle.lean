@@ -1,0 +1,234 @@
+module
+
+public import ProverAsm.Model.Merkle.Builder
+public import Bridge.ProverAsm.Statement.Commit.X64
+
+/-!
+# The Merkle builder's machine-code contracts, on the model
+
+The contracts of `MerkleBuilder::{new, absorb, complete, finish}` (`crates/prover/pcs/src/merkle.rs`) in the
+pinned `x86v3clmul` tier, stated on the Rust-shaped model (`ProverAsm.Model.Merkle.Builder`): each leaves the
+builder in memory in the state the model's step gives, over Keccak-f[1600]. They are the steps that
+`whir::commit_keeping`'s contract (`ProverAsm.Statement.Commit.X64.CommitSpec`) composes: the model's
+`absorbAll_finish` takes every order of whole absorbs to `buildTreeM`'s tree.
+
+`BuilderAt d p lanes st`: the 328 bytes of a `MerkleBuilder` at `p` hold the model's state `st` (offsets from
+`MerkleBuilder::new`'s stores and `finish`'s loads):
+
+| bytes | field | holds |
+| --- | --- | --- |
+| `0..224` | `leaves`, a `LeafHasher` | its tag (`0` `Direct`, `1` `Staged`), `row_bytes` at `8`, then `Direct`'s zero-prefix state at `16`, or `Staged`'s `image` at `16` and the state at `24` |
+| `224..264` | `nodes.tree`, `nodes.base` | a `Vec<MaybeUninit<Hash>>` (capacity, buffer, length `(2N >> cut) - 1`), its buffer again |
+| `256`, `264` | `nodes.num_leaves`, `nodes.cut` | |
+| `272..288` | `progress.units` | a `Box<[Box<[AtomicUsize]>]>`, one counter per unit of each level |
+| `288..312` | `progress.blocks` | a `OnceLock<Box<[AtomicBool]>>`: the flags' buffer and length, its `Once` word at `304` |
+| `312`, `320` | `progress.num_leaves`, `cut` | |
+
+A written node of level `j ≥ cut` holds its digest at its index in the flat tree; an unwritten one any bytes.
+The block flags, which the model does not hold, are any bytes: `absorb` and `finish` panic (a stop entry) on
+the runs the model does not cover. The batch width `lanes` is the tier's `lanes()`.
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Contract.Commit.Merkle
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.Merkle
+
+/-! ## Labels -/
+
+/-- `MerkleBuilder::new`. -/
+def newLabel : Label := "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder3new"
+
+/-- `MerkleBuilder::absorb`. -/
+def absorbLabel : Label := "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder6absorb"
+
+/-- `MerkleBuilder::complete`. -/
+def completeLabel : Label := "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder8complete"
+
+/-- `MerkleBuilder::finish`. -/
+def finishLabel : Label := "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB2_13MerkleBuilder6finish"
+
+/-! ## The builder in memory -/
+
+/-- Bytes of a `MerkleBuilder`. -/
+abbrev builderBytes : Nat := 328
+
+/-- The 200 bytes of a Keccak state's lanes. -/
+def stateBytes (s : KeccakState) : List UInt8 := s.toList.flatMap wordBytes
+
+/-- **The `LeafHasher` at `p`** of the model's `h`: `Direct` when the image is the row, else `Staged`. -/
+def LeafHasherAt (d : DataMem) (p : BitVec 64) (h : LeafHasher) : Prop :=
+  let state := stateBytes (zeroPrefix keccakF1600 h.zeroBlocks)
+  UsizeAt d (off p 8) h.rowBytes ∧
+    if h.image = h.rowBytes then UsizeAt d p 0 ∧ BytesAt d (off p 16) state
+    else UsizeAt d p 1 ∧ UsizeAt d (off p 16) h.image ∧ BytesAt d (off p 24) state
+
+/-- The units of `level`'s nodes: `ceil(width / UNIT)`. -/
+def unitCount (st : Builder) (level : Nat) : Nat := (st.width level + unitNodes - 1) / unitNodes
+
+/-- The regions a builder at `p` owns: itself, its nodes' buffer `np`, its counters' outer box `up` and each
+level's box `ups`, and its flags' buffer `fp` once initialized. -/
+def builderRegions (p np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat))
+    (st : Builder) : List (BitVec 64 × Nat) :=
+  (p, builderBytes) :: (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) :: (up, 16 * ups.length) ::
+    ((List.range ups.length).map fun j ↦ (ups.getD j 0, 8 * unitCount st j)) ++ fp.toList
+
+/-- **The `MerkleBuilder` at `p` holds the model's state `st`**, with the batch width `lanes`: its nodes'
+buffer at `np`, its counters at `up` and `ups`, its flags at `fp` if initialized (the `Once` word `0`) or none
+(`3`). -/
+def BuilderAt (d : DataMem) (p : BitVec 64) (lanes : Nat) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) : Prop :=
+  let N := st.numLeaves
+  let len := (2 * N) >>> st.cut - 1
+  st.lanes = lanes ∧ (∃ k, N = 2 ^ k ∧ k ≤ 62) ∧ st.cut ≤ Nat.log2 N ∧
+    LeafHasherAt d p st.leaves ∧
+    VecAt d (off p 224) np len ∧ UsizeAt d (off p 248) np.toNat ∧ UsizeAt d (off p 256) N ∧
+    UsizeAt d (off p 264) st.cut ∧ UsizeAt d (off p 312) N ∧ UsizeAt d (off p 320) st.cut ∧
+    NoWrap np (32 * len) ∧ Mapped d np (32 * len) ∧
+    (∀ j i v, st.cut ≤ j → j ≤ Nat.log2 N → i < st.width j → st.nodes j i = some v →
+      BytesAt d (off np (32 * (flatStart N j - flatStart N st.cut + i))) (digestBytes v)) ∧
+    UsizeAt d (off p 272) up.toNat ∧ UsizeAt d (off p 280) ups.length ∧ ups.length = Nat.log2 N + 1 ∧
+    (∀ j (h : j < ups.length), UsizeAt d (off up (16 * j)) ups[j].toNat ∧
+      UsizeAt d (off up (16 * j + 8)) (unitCount st j) ∧
+      ∀ u < unitCount st j, UsizeAt d (off ups[j] (8 * u)) (st.units j u)) ∧
+    match fp with
+    | none => ProverAsm.Runtime.WordAt d (off p 304) 4 3
+    | some (fp, n) => ProverAsm.Runtime.WordAt d (off p 304) 4 0 ∧ UsizeAt d (off p 288) fp.toNat ∧
+        UsizeAt d (off p 296) n ∧ Mapped d fp n
+
+/-- The rows of `xs`, `rowBytes` bytes each. -/
+def rowsOf (rowBytes : Nat) (xs : List K) : List (List UInt8) :=
+  let bytes := xs.flatMap K.toBytes
+  (List.range (bytes.length / rowBytes)).map fun i ↦ (bytes.drop (i * rowBytes)).take rowBytes
+
+/-! ## `MerkleBuilder::new(num_leaves, row_words, data_words, leaf_words) -> Self` -/
+
+/-- `new`'s entry state: the runtime at `σ`; the result's 328 bytes at RDI; `num_leaves`, `row_words`,
+`data_words`, `leaf_words` in RSI, RDX, RCX, R8. -/
+def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
+    (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧ Regions σ m S [(reg m .rdi, builderBytes)] ∧
+    (reg m .rsi).toNat = numLeaves ∧ (reg m .rdx).toNat = rowWords ∧ (reg m .rcx).toNat = dataWords ∧
+    (reg m .r8).toNat = leafWords
+
+/-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks. -/
+def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
+    (m m' : MachineData) : Prop :=
+  let st := Builder.new numLeaves rowWords dataWords leafWords lanes
+  ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ KeepsLive σ σ' ∧
+    BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
+    ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
+
+/-- **`new`'s contract.** -/
+def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
+  ∀ σ numLeaves rowWords dataWords leafWords, SpecOrStop (Kraken.label! newLabel)
+    (NewPre rt S σ numLeaves rowWords dataWords leafWords)
+    (NewPost rt S σ lanes numLeaves rowWords dataWords leafWords)
+
+/-! ## `MerkleBuilder::absorb(&self, first_leaf, rows)` -/
+
+/-- `absorb`'s entry state: the runtime at `σ`; the builder in state `st` at RDI; `first_leaf` in RSI; the rows'
+words `xs` at RDX, RCX. The builder's regions and the rows are apart, off the stack, none of the runtime's. -/
+def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m : MachineData) :
+    Prop :=
+  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+    (reg m .rsi).toNat = first ∧ (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧
+    Regions σ m S ((reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st)
+
+/-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
+fresh heap block if they were not; memory changed only in the builder's regions, the new flags, the runtime's
+memory and the stack. -/
+def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (first : Nat) (xs : List K) (m m' : MachineData) :
+    Prop :=
+  ∃ σ' fp', RtPost rt S σ σ' (InRegions (builderRegions (reg m .rdi) np up ups fp st)) m m' ∧
+    KeepsLive σ σ' ∧
+    BuilderAt m'.dmem (reg m .rdi) lanes (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs))
+      np up ups (some fp') ∧
+    (fp = none → Fresh S σ σ' m m' fp'.1 fp'.2) ∧ (∀ f, fp = some f → fp' = f)
+
+/-- **`absorb`'s contract.** -/
+def AbsorbSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
+  ∀ σ st np up ups fp first xs, SpecOrStop (Kraken.label! absorbLabel)
+    (AbsorbPre rt S lanes σ st np up ups fp first xs) (AbsorbPost rt S lanes σ st np up ups fp first xs)
+
+/-! ## `MerkleBuilder::complete(&self, level, first, n)` -/
+
+/-- `complete`'s entry state: the builder in state `st` at RDI, its regions apart and off the stack;
+`level`, `first`, `n` in RSI, RDX, RCX. -/
+def CompletePre (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧
+    (∀ r ∈ builderRegions (reg m .rdi) np up ups fp st, OffStack m S r.1 r.2) ∧
+    (builderRegions (reg m .rdi) np up ups fp st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    (reg m .rsi).toNat = level ∧ (reg m .rdx).toNat = first ∧ (reg m .rcx).toNat = n
+
+/-- `complete`'s return: the builder in the state of the model's `complete`; memory changed only in the
+builder's nodes and counters and the stack. -/
+def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m m' : MachineData) : Prop :=
+  BuilderAt m'.dmem (reg m .rdi) lanes (Builder.complete keccakF1600 64 st level first n) np up ups fp ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
+      InRegions (builderRegions (reg m .rdi) np up ups fp st).tail p) ∧ Saved m m'
+
+/-- **`complete`'s contract.** -/
+def CompleteSpec [Host] (S lanes : Nat) : Prop :=
+  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
+    (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
+
+/-! ## `MerkleBuilder::finish(self) -> CutTree` -/
+
+/-- **The model's `CutTree` `t` at `p`**, its nodes in the buffer at `np`: the nodes from the cut up, in the
+flat layout, the cut, the leaf count. -/
+def CutTreeModelAt (d : DataMem) (p np : BitVec 64) (t : CutTree) : Prop :=
+  let nodes := (List.range (Nat.log2 t.numLeaves + 1 - t.cut)).flatMap fun l ↦
+    (List.range (t.numLeaves >>> (t.cut + l))).map fun i ↦ t.node (t.cut + l) i
+  VecAt d p np nodes.length ∧ DigestsAt d np nodes ∧ UsizeAt d (off p 24) t.cut ∧
+    UsizeAt d (off p 32) t.numLeaves
+
+/-- `finish`'s entry state: the runtime at `σ`; the result's 40 bytes at RDI; the builder in state `st` at RSI,
+its buffers live heap blocks of the sizes `builderRegions` gives, which `finish` takes. -/
+def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
+    Regions σ m S ((reg m .rdi, cutTreeBytes) :: builderRegions (reg m .rsi) np up ups fp st) ∧
+    ∀ r ∈ (builderRegions (reg m .rsi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live
+
+/-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
+block; the builder's other blocks are taken back. -/
+def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
+  let rs := builderRegions (reg m .rsi) np up ups fp st
+  ∃ σ' t np', st.finish = some t ∧
+    RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
+    CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
+    ∃ n, (np', n) ∈ σ'.live ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+
+/-- **`finish`'s contract.** -/
+def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
+  ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel)
+    (FinishPre rt S lanes σ st np up ups fp) (FinishPost rt S σ st np up ups fp)
+
+/-- The stacks of the builder's entry points. -/
+structure Frames where
+  rt : Nat
+  new : Nat
+  absorb : Nat
+  complete : Nat
+  finish : Nat
+
+/-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
+the runtime's contracts, with the tier's batch width `lanes`. -/
+structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
+  new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → NewSpec rt F.new lanes
+  absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
+  complete : ∀ [Host], placed → CompleteSpec F.complete lanes
+  finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes
+
+end ProverAsm.Contract.Commit.Merkle
+
+end

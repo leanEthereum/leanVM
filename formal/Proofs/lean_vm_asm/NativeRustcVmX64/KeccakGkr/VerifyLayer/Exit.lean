@@ -22,7 +22,7 @@ abbrev runL (s : TState) (c : KeccakClaimW) (m0 : MachineData) :
   (verifyKeccakLayer (reg m0 .rsi).toNat (reg m0 .rdx).toNat c).run s
 
 /-- **The goal**: back at the caller with the postcondition. -/
-def Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
+def Goal [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (c : KeccakClaimW) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VerifyLayerPost a s c m0 st.data
 
@@ -53,7 +53,7 @@ theorem blk {b : List Directive} {o : Nat} (hp : Placed code k) (h : b.IsInfixAt
 /-- A label of the code at the start of a block placed at `o`. -/
 theorem lbl {b : List Directive} {o : Nat} {l : Label} (hp : Placed code k)
     (h : b.IsInfixAt code o) (hb : b[0]? = some (.label l)) :
-    Labels.label l = Host.addrOf (k + o) :=
+    Kraken.Labels.label! l = Host.addrOf (k + o) :=
   hp.label (j := o) (by
     have hl : 0 < b.length := by
       cases b with

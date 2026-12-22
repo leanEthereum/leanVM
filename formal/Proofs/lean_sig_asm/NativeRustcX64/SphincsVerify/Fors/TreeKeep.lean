@@ -188,7 +188,7 @@ theorem frameWrites_of {S : SState} (h : keepOKB S = true) : Run.frameWrites S =
   simp only [keepOKB, Bool.and_eq_true] at h
   exact h.1.1.1.1.1.1
 
-theorem keptBy_of_match [Labels] (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
+theorem keptBy_of_match [Kraken.Labels] (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
     (hwf : (r.env m vars ret).WF) : KeptBy r S m m' :=
   fun ho hn h ↦ r.bytesAt_kept hpre hm hwf ho h hn
@@ -203,7 +203,7 @@ theorem Keep1.of_kept {c z : Nat} {m m' : MachineData} (hK : Keep1 r c z m) {S :
 
 /-! ## Calls changing scratch bytes -/
 
-theorem kc_of [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁) {a n N : Nat}
+theorem kc_of [Kraken.Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁) {a n N : Nat}
     (ha : Scratch a n) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun ho hd h ↦ r.bytesAt_of_call hpre hc (by unfold Scratch at ha; omega) hN hout ho hd h

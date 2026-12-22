@@ -13,7 +13,7 @@ open NativeRustcVm.KeccakGkr (claimBytes scratchBytes WeightsAt)
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
   {W : BitVec 64 → Prop} {d d' : MachineData}
 
 /-- The selected scratch ranges (including the old weights at either position) fit inside the
@@ -75,13 +75,13 @@ theorem transpose_areas (h : VerifyLayerPre a s c m) {d : MachineData} (hb : Bod
     rcases hr with rfl | rfl <;> rcases hw with rfl | rfl | rfl | rfl <;>
       simp only [rhoRegion, e1, e2, e3, e4, hlt, hst'] <;> omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A subrange of the claim is a permitted output of the layer. -/
 theorem claim_range (g : Geo m) {o n : Nat} (h : o + n ≤ 1144) {q : BitVec 64}
     (hq : InRange (off (cA m) o) n q) : InRange (cA m) claimBytes q :=
   inRange_of_off g.hc h hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- All three transpose outputs belong to the running scratch region. -/
 theorem transpose_in_layer (g : Geo m) {q : BitVec 64}
     (hq : InRange (off (sA m) 115200) 38400 q ∨ InRange (off (sA m) 153600) 7680 q ∨

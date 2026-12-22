@@ -38,7 +38,7 @@ theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + b7Offset) :=
 /-- The three `Hasher::update` calls of a level. -/
 theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List UInt8}
     (hp : Placed code k)
-    (hupd : Spec (Labels.label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupd : Spec (Kraken.Labels.label! NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost)
     (hg : Geo m0) (hpre : TreeFoldPre m0) {st : MachineState}
     (hmid : Mid m0 kids adrsB x21 x23 [] st.data) (hpc : st.pc = Host.addrOf (k + b2Offset)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + b5Offset) ∧

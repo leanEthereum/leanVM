@@ -21,7 +21,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 def Held (r : Run) (m : MachineData) : Prop := r.Inputs m ∧ r.Spills m
 
 /-- **The layers' invariant**: the frame's, and `Held`. -/
-def LI (r : Run) [Labels] (m : MachineData) : Prop := r.Frame m ∧ Held r m
+def LI (r : Run) [Kraken.Labels] (m : MachineData) : Prop := r.Frame m ∧ Held r m
 
 /-- No write of the state touches what `Held` covers. -/
 def liKeep (S : SState) : Bool :=
@@ -35,12 +35,12 @@ public section
 theorem length_take4 (w : UInt64) : ((wordBytes w).take 4).length = 4 := by
   simp [length_wordBytes]
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_sigImage : (sigImage r.sig).length = 6772 := SigMemBytes.length_sigMem (sb := r.sigB) r.hsig
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- `Held` depends on the data memory only. -/
 theorem Held.of_dmem {m m' : MachineData} (hd : m'.dmem = m.dmem) (h : Held r m) : Held r m' := by
   unfold Held Run.Inputs Run.Spills Run.WordAt at *

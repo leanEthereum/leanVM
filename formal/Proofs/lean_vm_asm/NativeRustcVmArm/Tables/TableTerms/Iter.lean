@@ -24,7 +24,7 @@ open NativeRustcVm (wordOf ewsOf BufEWAt)
 /-- **During table `i`**, its evaluations `xs` read, the `TState` at `s'`, the entries before it
 `o`, the running sum `f`: the frame, its argument words, the loop's registers, the width (X28),
 the running sum (X19, X24, X29). -/
-structure It [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (f : EW)
+structure It [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (f : EW)
     (o : Array (Array EW × Array EW)) (xs : Array EW) (s' : TState) (m : MachineData) : Prop where
   fr : Fr m0 272 N slots [] (outs m0) m
   cw : FW m0 m (cws m0)
@@ -94,7 +94,7 @@ theorem cws_lt {m0 : MachineData} {p : Nat × BitVec 64} (hp : p ∈ cws m0) : p
 theorem lr_cs : ∀ r ∈ lr, r ∈ cs := by simp [lr, cs]
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 theorem e728_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}

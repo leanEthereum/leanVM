@@ -15,9 +15,9 @@ variable [Host] {k : Nat}
 
 /-- The placed x64 routine reverses level-zero rows and packs triples at subsequent levels. -/
 theorem lanesOf_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.LanesOf.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.LanesOf.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have hwf := wf1 (st := m0) (vars := fun _ ↦ 0) (ret := 0) hpre fun _ h ↦ h
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf (by intro l h; cases h)
     Field.match_frame fun st hm hpc ↦ ?_

@@ -78,7 +78,7 @@ private theorem node_kept (h : QueryOpeningsPre a s Q m0) {d d' d'' : MachineDat
   exact keep _ (by omega)
 
 private theorem loopFrom (hp : Placed code c)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     (h : QueryOpeningsPre a s Q m0) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b16Offset))
     (hb : BodyAt m0 st.data) {rows : RowsW} (hr : RowsAt st.data.dmem (rowDesc m0) a (merkle m0) rows)
@@ -139,7 +139,7 @@ decreasing_by omega
 
 /-- Starting at `b15` with at least one position, the leaf loop reaches `b18` with every leaf node. -/
 theorem leafLoop (hp : Placed code c)
-    (hleaf : ∀ a q rows, Spec (Labels.label NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
+    (hleaf : ∀ a q rows, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel)
       (Keccak256WordsLeafPre a q rows) (Keccak256WordsLeafPost rows))
     (h : QueryOpeningsPre a s Q m0) {st : MachineState} (hpc : st.pc = Host.addrOf (c + b15Offset))
     (hb : BodyAt m0 st.data) {rows : RowsW} (hr : RowsAt st.data.dmem (rowDesc m0) a (merkle m0) rows)

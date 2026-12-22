@@ -51,7 +51,7 @@ theorem Parts.scale_ne_end (h : Parts a s layout target coefficients point slice
   omega
 
 private theorem placed_b36 (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b36Offset))
     (ht : Tgt a s layout target cs value m0 i st.data) (hpl : (cs[i]'ht.hi |>.onStack layout).isSome)
     {R : MachineState → Prop}
@@ -185,7 +185,7 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
       (regKeep hm5 .r13 rfl).symm ▸ (kr4 .r13 (by simp)).symm ▸ ht.r13⟩
 
 private theorem tgt_step (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b34Offset))
     (ht : Tgt a s layout target cs value m0 i st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b33Offset) → Done a s layout target cs value m0 i st'.data →
@@ -266,7 +266,7 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
 
 /-- **The target's loop**: from the head before claim `i`, to `b39`. -/
 theorem tgt_run (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {R : MachineState → Prop}
     (fin : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b39Offset) →
       Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe) R st') :

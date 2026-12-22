@@ -85,14 +85,14 @@ private theorem hlimbs {m0 m : MachineData} (g : Geo m0 48 ewSquareStack)
 
 /-- **`EW::square` writes the model's square through its result pointer.** -/
 theorem ewSquare_spec (hp : Placed code k)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost := by
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost := by
   intro m0 ⟨hS, ho, ha⟩
   let a := reg m0 .rsi
   let p := reg m0 .rdi
   let x := ewOf m0.dmem a
   have g : Geo m0 48 ewSquareStack := ⟨hS, by decide, by decide⟩
-  rw [show Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label entry_at]
   let E0 := ptrEnv m0 m0 48 [(a, 24)] [] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have wf0 : E0.WF := ptr_wf_one g (fun _ h ↦ h) ha

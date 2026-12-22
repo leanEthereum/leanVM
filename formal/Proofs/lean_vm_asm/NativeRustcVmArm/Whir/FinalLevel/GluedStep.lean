@@ -18,7 +18,7 @@ public section
 abbrev gluedAddr (m0 : MachineData) (i : Nat) := off (pA m0) (760 + 2576 * i)
 
 /-- The nonempty loop's state, with the remaining byte count in X24. -/
-structure GInv [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (b : BasisW) (w : WhirStateW)
+structure GInv [Kraken.Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (b : BasisW) (w : WhirStateW)
     (folded tail : Array EW) (claim : EW) (s5 : TState) (i : Nat) : Prop where
   data : FinalData a m0 m w folded tail claim s5
   x26 : m.regs.X26.toNat = (w.alphas ++ tail).size
@@ -183,7 +183,7 @@ private theorem step_end (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 
 /-- One complete turn of the glued-claim loop. -/
 theorem gstep (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    (hge : ∀ g, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState} {i : Nat}
     (hpc : st.pc = Host.addrOf (k + b32Offset)) (hi : i < w.glued.size)
     (h : GInv a m0 st.data b w folded tail claim s5 i)

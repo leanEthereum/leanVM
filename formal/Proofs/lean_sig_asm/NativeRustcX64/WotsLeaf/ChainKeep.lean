@@ -49,11 +49,11 @@ def SKeep (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :
     r.WordAt m 136 (5 * i).toUInt64
 
 /-- What chain `i` keeps, with the frame's invariant. -/
-def Keep [Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
+def Keep [Kraken.Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
   r.Frame m ∧ r.SKeep x i E m
 
 /-- What chain `i` keeps at a call. -/
-def KeepC [Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
+def KeepC [Kraken.Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
   r.AtCall m ∧ r.SKeep x i E m
 
 variable {r}
@@ -121,7 +121,7 @@ theorem InKept.cases {o n : Nat} (h : InKept o n) :
   unfold InKept at h
   omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A block whose writes miss the kept ranges keeps them.** -/
 theorem Run.KeepsRange.of_blockS {r : Run} (hpre : r.Pre) {m m' : MachineData}
@@ -147,7 +147,7 @@ theorem Run.KeepsRange.of_call {r : Run} (hpre : r.Pre) {m m' : MachineData} (hc
   fun o bs hk h ↦ r.bytesAt_of_call hpre hc (by unfold Scratch at ha; omega) hN hout
     (by unfold InKept at hk; omega) (by unfold InKept Scratch at *; omega) h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A change of the frame's bytes** that misses the kept ranges keeps them. -/
 theorem Run.KeepsRange.of_sameOutside {r : Run} {m m' : MachineData} {R : BitVec 64 → Prop}
     (hout : SameOutside m.dmem m'.dmem R) (hR : ∀ o, o < 2408 → InKept o 1 → ¬R (r.off o)) :
@@ -180,7 +180,7 @@ theorem regIs_lit_c {env : Env} {m' : MachineData} {S : SState} (hm : Match env 
 /-- A register holding a raw indirect-call target. -/
 theorem regIs_label_c {env : Env} {m : MachineData} {S : SState} (hm : Match env S m)
     {y : Reg64} {l : Label} (h : S.reg y = some (.label l)) :
-    Run.RegIs m y (Labels.label l).toBitVec :=
+    Run.RegIs m y (Kraken.Labels.label! l).toBitVec :=
   hm.regs y _ h
 
 /-- **A register a block keeps.** -/
@@ -191,7 +191,7 @@ theorem regIs_reg_c {m m' : MachineData} {regions : List (BitVec 64 × Nat)} {va
   rw [hm.regs y _ h]
   exact hv
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **A callee-saved register after a call.** -/
 theorem RegIs.of_saved_c {m m' : MachineData} (hS : Saved m m') {y : Reg64}
     (hy : calleeSaved y = true) {v : BitVec 64} (h : Run.RegIs m y v) : Run.RegIs m' y v := by
@@ -219,10 +219,10 @@ theorem known_lit {env : Env} {m : MachineData} {y : Reg64} {c : Nat}
 /-! ## Running blocks -/
 
 theorem pc_cond_c {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Labels.label l else next := h
+    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Kraken.Labels.label! l else next := h
 
 theorem pc_true_c {env : Env} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Labels.label l := h
+    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Kraken.Labels.label! l := h
 
 theorem pc_false_c {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond (.lit false) l) next st) : st.pc = next := h
@@ -258,7 +258,7 @@ theorem pc_at_c {R : MachineState → Prop} {st : MachineState} {a : Int64} (h :
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt_c (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Sphincs.WotsLeaf.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pcAt j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pcAt j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

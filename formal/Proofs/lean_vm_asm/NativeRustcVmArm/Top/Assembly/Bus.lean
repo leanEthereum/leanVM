@@ -28,40 +28,40 @@ public section
 variable [NativeRustcArm.Host] (hP : VmAsm.Statement.Arm.AllPlaced)
 include hP
 
-theorem fingerprints : Spec (label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost :=
+theorem fingerprints : Spec (Kraken.label! NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost :=
   Bus.Fingerprints.fingerprints_spec (placed_Fingerprints hP) (dot hP)
 
-theorem blockForm : Spec (label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost :=
+theorem blockForm : Spec (Kraken.label! NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost :=
   Bus.BlockForm.blockForm_spec (placed_BlockForm hP) (memcpy hP) (formTerms hP) (formBufAddScaled hP)
 
 theorem bytecodeShare :
-    ∀ a s, Spec (label NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s) (BytecodeSharePost a s) :=
+    ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s) (BytecodeSharePost a s) :=
   fun a _ ↦ Bus.BytecodeShare.bytecodeShare_spec (placed_BytecodeShare hP) (readScalar hP a)
     (memset hP) (sumcheckPlain hP a) (eqKernel hP) (dot hP) (ewMul hP)
 
-theorem gkrStep : ∀ a s g, Spec (label NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g) :=
+theorem gkrStep : ∀ a s g, Spec (Kraken.label! NativeRustcVmArm.Vm.GkrStep.entryLabel) (GkrStepPre a s g) (GkrStepPost a s g) :=
   fun a _ _ ↦ Bus.GkrStep.gkrStep_spec (placed_GkrStep hP)
     (squeeze hP) (polyEval hP) (sumcheckGkr hP a) (memset hP) (readScalars hP a)
     (prodE hP) (sampleChallenges hP a) (mleOfMultilinearEval hP)
 
 theorem gkrLayers :
-    ∀ a s g, Spec (label NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g) :=
+    ∀ a s g, Spec (Kraken.label! NativeRustcVmArm.Vm.GkrLayers.entryLabel) (GkrLayersPre a s g) (GkrLayersPost a s g) :=
   fun a _ _ ↦ Bus.GkrLayers.gkrLayers_spec (placed_GkrLayers hP) (gkrStep hP a)
 
-theorem verifyGkr : ∀ a s, Spec (label NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s) :=
+theorem verifyGkr : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel) (VerifyGkrPre a s) (VerifyGkrPost a s) :=
   fun a _ ↦ Bus.VerifyGkr.verifyGkr_spec (placed_VerifyGkrGrandProducts hP) (readScalar hP a)
     (gkrLayers hP a)
 
-theorem busLayout : ∀ L bl, Spec (label NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl) :=
+theorem busLayout : ∀ L bl, Spec (Kraken.label! NativeRustcVmArm.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl) :=
   fun _ _ ↦ Bus.BusLayout.busLayout_spec (placed_BusLayout hP) (memset hP) (memcpy hP)
     (stackOffsets hP)
 
-theorem accumulateSide : ∀ L rows bl F SL, Spec (label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
+theorem accumulateSide : ∀ L rows bl F SL, Spec (Kraken.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
     (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL) :=
   fun _ _ _ _ _ ↦ Bus.AccumulateSide.accumulateSide_spec (placed_AccumulateSide hP) (eqEvalFn hP) (ewMul hP)
     (blockForm hP) (formBufAddScaled hP) (paddingWeight hP) (evaluate hP)
 
-theorem verifyBusBalance : ∀ a s L, Spec (label NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
+theorem verifyBusBalance : ∀ a s L, Spec (Kraken.label! NativeRustcVmArm.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
     (VerifyBusBalancePost a s L) :=
   Bus.VerifyBusBalance.verifyBusBalance_spec (placed_VerifyBusBalance hP) (busLayout hP)
     (memcpy hP) (memset hP) (sampleChallenges hP) (squeeze hP) (verifyGkr hP)

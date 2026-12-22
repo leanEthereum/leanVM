@@ -40,7 +40,7 @@ theorem sub_carry {n : Nat} (x y : BitVec n) :
     ((x - y).unsigned != x.unsigned - y.unsigned) = x.ult y := by
   rw [bne, subs_carry, Bool.not_not]
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 /-- The flags of a result: ZF and SF of `v`, CF and OF as `cf` and `of` say. -/
 theorem flagsOk_result {w : Width} {r : Sym} {v : w.type} (hr : r.eval env = ext w v)

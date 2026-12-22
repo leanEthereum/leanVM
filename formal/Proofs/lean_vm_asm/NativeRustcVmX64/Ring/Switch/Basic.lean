@@ -21,14 +21,14 @@ abbrev fb (m : MachineData) := stackBelow m 464
 abbrev tr (m : MachineData) := reg m .rdi
 abbrev sl (m : MachineData) := reg m .rsi
 abbrev out (m : MachineData) := reg m .rdx
-abbrev areas [Labels] (m : MachineData) (a : NativeRustcVm.Region) : List (BitVec 64 × Nat) :=
+abbrev areas [Kraken.Labels] (m : MachineData) (a : NativeRustcVm.Region) : List (BitVec 64 × Nat) :=
   [(tr m, tstateBytes), (a.addr, a.size), (out m, ringWBytes), (sl m, 24 * coeffCount), (rcAddr, 192)]
 
 abbrev Ch (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (out m) ringWBytes q ∨ InRange (tr m) tstateBytes q ∨
     InRange (stackBelow m ringSwitchStack) ringSwitchStack q
 
-structure P [Labels] (m : MachineData) (a : NativeRustcVm.Region) (s : TState) : Prop where
+structure P [Kraken.Labels] (m : MachineData) (a : NativeRustcVm.Region) (s : TState) : Prop where
   st : StackOk m ringSwitchStack
   rc : RcAt m ringSwitchStack
   ts : TStateAt m.dmem (tr m) a s
@@ -47,17 +47,17 @@ end
 
 public section
 
-variable [Labels] {m d d' : MachineData} {a : NativeRustcVm.Region} {s : TState}
+variable [Kraken.Labels] {m d d' : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 theorem P.intro (h : RingSwitchPre a s m) : P m a s := by
   obtain ⟨hst, hrc, hts, htok, ho, hs, hst', hso, hg⟩ := h
   exact ⟨hst, hrc, hts, htok, ho, hs, hst', hso, hg⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 theorem P.frame_le (_h : P m a s) : 464 ≤ ringSwitchStack := by unfold ringSwitchStack; omega
@@ -186,7 +186,7 @@ theorem P.cover_frame (h : P m a s) {o n : Nat} (hn : o + n ≤ 464) :
   rw [h.off_nat (by omega), stackBelow_toNat h.st.1, stackBelow_toNat (m := m) (n := 464) (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Ctx.sp (hc : Ctx m 0 d) : rspOf d = fb m := by rw [hc.frame.sp, off_zero]
 
 theorem Ctx.of_block (hp : P m a s) (hc : Ctx m 8 d) {rs : List (BitVec 64 × Nat)}
@@ -197,7 +197,7 @@ theorem Ctx.of_block (hp : P m a s) (hc : Ctx m 8 d) {rs : List (BitVec 64 × Na
   exact ⟨⟨hc.frame.of_block hwf hm hb.1 slots_le,
     NativeRustcVm.SameOutside.trans' hc.same (hs.mono fun _ hq ↦ hp.frame_ch (Ring.inRange_le hq (by decide)))⟩, hs⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A subcall preserves the saved slots, its effects being confined to the declared regions. -/
 theorem Ctx.call (hc : Ctx m 0 d) (hs : Saved d d') (hsp : rspOf d' = rspOf d + 8#64)
     {R : BitVec 64 → Prop} (hm : SameOutside d.dmem d'.dmem R)
@@ -208,7 +208,7 @@ theorem Ctx.call (hc : Ctx m 0 d) (hs : Saved d d') (hsp : rspOf d' = rspOf d + 
       (fun j hj ↦ hslots _ (by omega) (by omega)),
     NativeRustcVm.SameOutside.trans' hc.same (NativeRustcVm.SameOutside.mono hm hmem)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Load a sampled challenge array with the exact length supplied by the transcript. -/
 theorem arr_sample {xs : Array EW} (hi : xs.size = 8) {b : BitVec 64}
     (hx : NativeRustcVm.EWsAt d.dmem b xs.toList) : arr d b ringWidth = xs := by

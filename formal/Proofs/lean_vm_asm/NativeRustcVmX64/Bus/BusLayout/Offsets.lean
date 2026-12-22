@@ -89,7 +89,7 @@ theorem offs_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Machi
   frameWord_keep hst (by omega) hs (by omega) han (h j hj)
 
 /-- The sizes `stack_offsets` reads. -/
-theorem natsOf_S [Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
+theorem natsOf_S [Kraken.Labels] {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) {m : MachineData}
     (hs : SizesAt m.dmem L bl m0 (nf m0 + bl.length)) {a : BitVec 64} (ha : a = off (fb m0) 976) :
     natsOf m a (nf m0 + bl.length) = (S L bl m0).toArray := by
@@ -144,8 +144,8 @@ variable [Host] {k : Nat}
 
 /-- **The offsets, the layout's start**: from `NativeRustcVmX64.Vm.BusLayout.label_16` to the placements' loop. -/
 theorem offsets_run (hp : Placed code k)
-    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hso : Spec (Labels.label NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hso : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     (hpre : BusLayoutPre L bl m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b20Offset))
     (hD : SzDone L bl m0 st.data) :

@@ -22,7 +22,7 @@ open NativeRustcX64.KeccakF NativeRustcX64.Hasher
 
 /-- After `memcpy`: the hasher `Hc` of the loop head with `t` input bytes copied into its buffer;
 RBX, R15 as at the loop head and R12 `t`. -/
-structure Copied [Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
+structure Copied [Kraken.Labels] (m0 : MachineData) (c : Nat) (Hc : List UInt8) (m : MachineData) : Prop where
   frame : Frame m0 m
   le : c ≤ nOf m0
   rbx : reg m .rbx = BitVec.ofNat 64 (nOf m0 - c)
@@ -57,7 +57,7 @@ variable [Host] {k : Nat}
 
 /-- **Copying into the buffer.** -/
 theorem copy_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} (hinv : Inv m0 c m) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b6Offset) ∧ Copied m0 c (hasher m0 m) st.data)

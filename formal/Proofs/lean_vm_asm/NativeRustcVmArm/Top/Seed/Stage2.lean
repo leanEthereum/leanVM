@@ -22,8 +22,8 @@ public section
 variable [Host] {k : Nat}
 
 theorem stage2 (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}
     (hpre : SeedPre m0) {st4 : MachineState} (hpc4 : st4.pc = Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b1Offset))
     (hS1 : S1 m0 st4.data) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.Seed.b3Offset) ∧ S2 m0 st.data) st4 := by

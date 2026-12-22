@@ -16,8 +16,8 @@ public section
 
 variable {m0 m m' : MachineData} {segment segments weights slots : Array EW}
 
-abbrev Mul [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
-abbrev Copy [Host] := Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
+abbrev Mul [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev Copy [Host] := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost
 
 theorem bits_of {x : UInt64} {n : Nat} (h : x.toNat = n) :
     x.toBitVec = BitVec.ofNat 64 n := BitVec.eq_of_toNat_eq (by
@@ -107,7 +107,7 @@ variable [Host]
 /-- The extension-word multiplication output is the frame's final scratch element. -/
 theorem mul_call (h : Context m0 segment weights slots) {st : MachineState} (hb : Body m0 st.data)
     (hmul : Mul) {next : Int64}
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     (x0 : st.data.regs.X0.toBitVec = localAddr m0 248)
     {a b : EW} (ha : NativeRustcVm.EWAt st.data.dmem st.data.regs.X1.toBitVec a)
     (hb' : NativeRustcVm.EWAt st.data.dmem st.data.regs.X2.toBitVec b)

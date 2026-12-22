@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
 /-- The prologue's `eq_kernel` call fits the fixed two-element local buffer. -/
 theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
-    (heq : Spec (label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost) :
+    (heq : Spec (Kraken.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ Prologue m0 st.data segment)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hn := h.stack.2.1
@@ -86,7 +86,7 @@ theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
   have sliced : slice st.data st.data.regs.X0 st.data.regs.X1 = segment := by
     rw [slice, x0, x1, ← h.segSize, ← Array.length_toList,
       NativeRustcVm.ewsOf_of_ewsAt (Body.seg_data h hb), Array.toArray_toList]
-  have hp0 : st.pc = Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel ∧
+  have hp0 : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel ∧
       retOf st.data = Host.addrOf (k + b1Offset) := by
     simpa only [PcOk, Nat.add_assoc, b0_next] using hpc
   refine Fr.leafIn hb hn hs (lo := 80) (n := 48) (by decide) (by decide) (by decide)

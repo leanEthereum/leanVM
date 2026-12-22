@@ -94,7 +94,7 @@ theorem rcIndex : ∀ s < 12,
 
 omit [Host] in
 /-- Only the low four bytes of the small step counter are used in `b23`. -/
-theorem stepLoad4 [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+theorem stepLoad4 [Kraken.Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hs : stepN m0 < 12) (h : WordAt d.dmem (localAddr m0 40) (UInt64.ofBitVec (reg m0 .rdx))) :
     (envB m0 d [(rcAddr, 192)] vars ret).load 0 40 4 = reg m0 .rdx := by
   let E := envB m0 d [(rcAddr, 192)] vars ret

@@ -47,7 +47,7 @@ variable [Host] {k : Nat}
 
 /-- **`TState::next_scalar` meets its contract.** -/
 theorem nextScalar_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateNextScalar.entryLabel) (NextScalarPre a s)
       (NextScalarPost a s) := by
   rintro m0 ⟨hst, hts, ⟨hapT, hapA, -⟩, ⟨hom, hon, hoT, hoA, hoS, -⟩⟩
   set t := reg m0 .rsi with htdef

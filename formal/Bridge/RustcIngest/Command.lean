@@ -88,20 +88,26 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     | throwError "the assembly does not produce module {path}; run {wrappersScript schemes}"
   elaborateSource path source
 
-/-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
-def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit := do
-  let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.s")
-  let zeros ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.aligns")
+/-- Ingest one function from the package-relative assembly `asm`, with the zero-padding alignment table `aligns`,
+directly into the current module. -/
+def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
+    (base : Arch I C) (asm aligns ns dir fnSym short : String) : CommandElabM Unit := do
+  let assembly ← IO.FS.readFile (← packageFile asm)
+  let zeros ← IO.FS.readFile (← packageFile aligns)
   let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
   let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
   let some rawFn := fns.find? (fun f => f.name == fnSym)
-    | throwError "{stem}-{target}.s: missing function {fnSym}"
+    | throwError "{asm}: missing function {fnSym}"
   let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
   let fn ← ingestFunction arch (← getEnv) names rawFn
   let (files, _) := fnModules arch dir fn
   for (p, src) in files do
     elaborateSource p src
+
+/-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
+def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
+    (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit :=
+  elaborateFnFrom base s!"rustc/asm/{stem}-{target}.s" s!"rustc/asm/{stem}-{target}.aligns" ns dir fnSym short
 
 end
 

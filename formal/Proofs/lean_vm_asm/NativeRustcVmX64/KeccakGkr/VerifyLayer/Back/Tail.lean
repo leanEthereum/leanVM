@@ -48,11 +48,11 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
 
 /-- The placed transpose and claim writes return the complete result of the accepted model run. -/
 theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hlt : ∀ ws, Spec (Labels.label NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hlt : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hpt : pt.size ≤ 30) (hrun : runL s c m = some (newClaim ch pt lp t beta, s6))
     (h : TailInput m a c ch pt lp t beta s6 d) :

@@ -46,7 +46,7 @@ theorem infix_drop {α : Type} {l m : List α} {k n : Nat} (h : l.IsInfixAt m k)
 
 /-- **Bytes stored from loads**: where the newest write of each byte of `o .. o + n` in region
 `r` is a load of the bytes `o' .. o' + n` of region `r'` (`copies`), they hold what those held. -/
-theorem copy [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copy [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (B, sz))
     (hle : o + n ≤ sz) (hc : copies S.mem r o r' o' n = true) {bs : List UInt8}
     (hl : bs.length = n) (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs) :
@@ -82,9 +82,9 @@ theorem slice_append_left {l l' : List UInt8} {a k : Nat} (h : a + k ≤ l.lengt
   rw [List.take_append_of_le_length (by simp; omega)]
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem penv_regions0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
     (penv r m rs).regions[0]? = some (r.base, frameSize) := rfl
 
@@ -123,7 +123,7 @@ theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     BytesAt m'.dmem (r.off o) bs :=
   copy hm (penv_regions0 m rs) ho hc hl h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frameSize_eq : frameSize = 6608 := rfl
 
 /-- **The frame's bytes a piece does not write** are kept. -/
@@ -181,7 +181,7 @@ base, X26 `2856`. -/
 theorem match_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {k : List (XReg × Sym)} {labels : List (Label × Nat)}
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (penv r m [(a, n)])) k)
-    (hlabels : AllOf (fun p ↦ (penv r m [(a, n)]).base p.2 = (Labels.label p.1).toBitVec) labels)
+    (hlabels : AllOf (fun p ↦ (penv r m [(a, n)]).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
     (h26 : Run.RegIs m .X26 (r.off 2856)) :
     Match (penv r m [(a, n)]) (pieceS n k labels) m := by
   refine Sym.match_ofMachine
@@ -201,17 +201,17 @@ def SavedBut (x : XReg) (m m' : MachineData) : Prop :=
   (∀ y, calleeSaved y = true → y ≠ x → m'.regs.getXReg y = m.regs.getXReg y) ∧
     m'.regs.SP = m.regs.SP ∧ Kept m.dmem m'.dmem
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Saved.butX {x : XReg} {m m' : MachineData} (h : Saved m m') : SavedBut x m m' :=
   ⟨fun y hy _ ↦ h.1 y hy, h.2.1, h.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem SavedBut.trans {x : XReg} {m₁ m₂ m₃ : MachineData} (h₁ : SavedBut x m₁ m₂)
     (h₂ : SavedBut x m₂ m₃) : SavedBut x m₁ m₃ :=
   ⟨fun y hy hne ↦ (h₂.1 y hy hne).trans (h₁.1 y hy hne), h₂.2.1.trans h₁.2.1,
     fun p hp ↦ h₂.2.2 p (h₁.2.2 p hp)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A callee-saved register but `x` after a piece. -/
 theorem RegIs.of_savedBut {x : XReg} {m m' : MachineData} (hS : SavedBut x m m') {y : XReg}
     (hy : calleeSaved y = true) (hne : y ≠ x) {v : BitVec 64} (h : Run.RegIs m y v) :
@@ -286,7 +286,7 @@ theorem Run.callStep (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) {ds : List
     {j j' : Nat} (hb : ds.IsInfixAt Xmss.XmssVerify.code j) (hj : j + ds.length = j')
     {env : Env} (hwf : env.WF) {S S' : SState} {l : Label} (hx : exec ds S = some (S', .call l))
     {m : MachineData} (hm : Match env S m) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) P Q)
+    {Q : MachineData → MachineData → Prop} (hspec : Spec (Kraken.Labels.label! l) P Q)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match env S' m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :

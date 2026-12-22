@@ -26,7 +26,7 @@ theorem kappasBytes_eq : kappasBytes = 1680 := rfl
 theorem placementsBytes_eq : placementsBytes = 5040 := rfl
 
 /-- **The geometry** in numbers: the frame below the entry's RSP, the layout off the stack. -/
-theorem Facts.num [Labels] (hF : Facts bc m0) :
+theorem Facts.num [Kraken.Labels] (hF : Facts bc m0) :
     (fb m0).toNat + 1792 = (rspOf m0).toNat ∧ 7088 ≤ (rspOf m0).toNat ∧
       (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧ (ll m0).toNat + 5168 ≤ 2 ^ 64 ∧
       ((ll m0).toNat + 5168 ≤ (rspOf m0).toNat - 7088 ∨ (rspOf m0).toNat + 8 ≤ (ll m0).toNat) := by
@@ -50,7 +50,7 @@ theorem Ws.same {d d' : Mem 64} {b : BitVec 64} {ws : List (Nat × UInt64)} (h :
     rw [show b + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i = off b (p.1 + i) from off_off b p.1 i]
     exact hR p hp i (by simpa [NativeRustcVm.length_wordBytes] using hi)
 
-theorem ite9_eval [Labels] (env : Env) (x : Sym) :
+theorem ite9_eval [Kraken.Labels] (env : Env) (x : Sym) :
     ((Sym.ite (SBool.cmp .ult .W64 x (.lit 10)).not x (.lit 9)).eval env).toNat =
       max (x.eval env).toNat 9 := by
   show (if (!(SBool.cmp .ult .W64 x (.lit 10)).eval env) = true then x.eval env
@@ -66,7 +66,7 @@ theorem ite9_eval [Labels] (env : Env) (x : Sym) :
     simp only [Bool.not_false, ↓reduceIte]
     omega
 
-theorem rows_le [Labels] (hc : Chk m0) : ∀ t < 6, (rowsOf m0).getD t 0 ≤ 2 ^ 30 := fun t ht ↦ by
+theorem rows_le [Kraken.Labels] (hc : Chk m0) : ∀ t < 6, (rowsOf m0).getD t 0 ≤ 2 ^ 30 := fun t ht ↦ by
   rw [rows_getD m0 ht]; exact hc.2.2.2.1 t ht
 
 theorem rng1a {A q : Nat} (h : A - 1728 ≤ q) : A - 3520 ≤ q :=
@@ -91,7 +91,7 @@ theorem rng5 {A L x j : Nat} (h : A - 3520 ≤ x ∧ x < A - 48) (hx : x = L + j
     (hLA : L + 5168 ≤ A - 7088 ∨ A + 8 ≤ L) (hA : 7088 ≤ A) : False := by omega
 
 /-- **After `column_kappas`**: the layout's first `128` bytes stored, the `kappas` in the frame. -/
-structure SK [Labels] (m0 d : MachineData) : Prop where
+structure SK [Kraken.Labels] (m0 d : MachineData) : Prop where
   b : B m0 8 d
   r13 : reg d .r13 = ll m0
   r12 : reg d .r12 = off (fb m0) 64
@@ -105,7 +105,7 @@ variable [Host] {k : Nat}
 
 /-- **`b15` and `column_kappas`.** -/
 theorem kappas (hp : Placed code k)
-    (hck : Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost) (hF : Facts bc m0)
+    (hck : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost) (hF : Facts bc m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset)) (hs : Ht m0 st.data 12 5)
     (h15 : reg st.data .r15 = (rowW m0 5).toBitVec) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b16Offset) ∧ SK m0 s.data) st := by

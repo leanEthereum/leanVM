@@ -37,7 +37,7 @@ public section
 variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A local's bytes are mapped and do not wrap. -/
 theorem local_readable (h : RingSwitchPre a s m0) {m : MachineData} (hf : SFr m0 m)
@@ -93,11 +93,11 @@ theorem hb {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j) (hne : ds �
     (hp : Placed code k) : ds.IsInfixAt Host.prog (k + j) := h.trans hp.1 hne
 
 private theorem callZero (h : RingSwitchPre a s m0) {st : MachineState} {next : Int64}
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hG : G1 a s m0 st.data) {o : Nat} (ho : o < 464) (hle : o + 192 ≤ 464)
     (hslots : ∀ p ∈ slots, p.1 + 8 ≤ 464 ∧ (p.1 + 8 ≤ o ∨ o + 192 ≤ p.1))
     (h0 : st.data.regs.X0.toBitVec = off (fb m0) o) (h2 : st.data.regs.X2.toNat = 192)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel ∧ retOf st.data = next)
     {R : MachineState → Prop} (cont : ∀ m, G1 a s m0 m → Eventually (step1 Host.exe) R ⟨m, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hpre : MemsetPre st.data := by
@@ -114,7 +114,7 @@ private theorem callZero (h : RingSwitchPre a s m0) {st : MachineState} {next : 
 
 /-- The prologue and the two `memset` calls. -/
 theorem stepEntry (hp : Placed code k) (h : RingSwitchPre a s m0)
-    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hms : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {R : MachineState → Prop}
     (cont : ∀ m, G1 a s m0 m → Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

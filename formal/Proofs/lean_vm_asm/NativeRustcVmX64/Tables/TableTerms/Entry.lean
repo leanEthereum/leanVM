@@ -17,13 +17,13 @@ public section
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
-theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b0Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset) :=
+theorem lbl_1 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_1_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b13Offset) :=
+theorem lbl_6 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_6 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b13Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_6_at
-theorem lbl_7 (hp : Placed code k) : Labels.label NativeRustcVmX64.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset) :=
+theorem lbl_7 (hp : Placed code k) : Kraken.Labels.label! NativeRustcVmX64.Vm.TableTerms.label_7 = Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset) :=
   hp.label NativeRustcVmX64.Vm.TableTerms.label_7_at
 
 theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := by rw [h]

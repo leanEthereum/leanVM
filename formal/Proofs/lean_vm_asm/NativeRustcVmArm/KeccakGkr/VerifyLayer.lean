@@ -18,30 +18,30 @@ variable [NativeRustcArm.Host] {k : Nat}
 
 /-- The native layer returns the modeled claim and transcript, or rejects. -/
 theorem verifyLayer_spec (hp : Placed code k)
-    (hz : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hr : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
+    (hz : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hr : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hm : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hs : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
-    (hq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    (hi : Spec (Labels.label NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
-    (hpv : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hse : ∀ a s v pt, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
+    (hm : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hs : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
+    (hq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    (hi : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.InstanceWeights.entryLabel) InstanceWeightsPre InstanceWeightsPost)
+    (hpv : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
+    (hse : ∀ a s v pt, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfVerifyLayer.entryLabel)
       (SumcheckLayerPre a s v pt) (SumcheckLayerPost a s v pt))
-    (hsp : ∀ a s v, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsp : ∀ a s v, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s v) (SumcheckPlainPost a s v))
-    (hd : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
-    (ht : ∀ ws, Spec (Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
+    (hd : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost)
+    (ht : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
-    (hc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hx : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel)
+    (hc : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hx : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel)
       (BufEWExtendPre 30) (BufEWExtendPost 30)) :
-    ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.VerifyLayer.entryLabel) (VerifyLayerPre a s c)
+    ∀ a s c, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyLayer.entryLabel) (VerifyLayerPre a s c)
       (VerifyLayerPost a s c) := by
   intro a s c m0 h
-  have hl : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+  have hl : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
     hp.label (j := entryOffset) entry_at
   rw [hl]
   refine entry_run hp h hz (hr a s) fun st p s₁ hpc hin hread ↦ ?_

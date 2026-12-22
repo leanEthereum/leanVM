@@ -12,7 +12,7 @@ open NativeRustcVmArm.Vm.WhirLevels
 
 public section
 
-theorem eval_dec [Labels] (env : Env) (r : XReg) :
+theorem eval_dec [Kraken.Labels] (env : Env) (r : XReg) :
     ((Sym.ite (.cmp .ult .W64 (.reg r) (.lit 1)) (.lit 0) (.bin .sub .W64 (.reg r) (.lit 1))).eval
       env).toNat = (env.regs r).toNat - 1 := by
   sym_simp
@@ -110,7 +110,7 @@ theorem entry (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cla
   have e27 : X27Ok m0 levels.length 0 st2.data :=
     congrArg UInt64.toNat ((reg_of hm2 (r := .X27) (v := .reg .X5) rfl rfl).trans
       (hk1 .X5 (by decide) (by decide))) |>.trans hlen.symm
-  have epc : st2.pc = Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel ∧
+  have epc : st2.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRounds.entryLabel ∧
       retOf st2.data = Host.addrOf (k0 + b2Offset) :=
     ⟨hpc2.1, by rw [hpc2.2, Nat.add_assoc, b1_next]⟩
   refine fold_call cs.fr c hh0 epc e0 e1 e2 e26 e27 fun m3 hf3 hres ↦ ?_

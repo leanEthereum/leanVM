@@ -59,7 +59,7 @@ theorem mulLe : 304 + ewMulStack ≤ N := by decide
 theorem sqLe : 304 + ewSqIterStack ≤ N := by decide
 theorem slotBounds : ∀ p ∈ slots, 256 ≤ p.1 ∧ p.1 + 8 ≤ 304 := by decide
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem readableOut (h : RingCoefficientsPre m) : Readable m (out m) 1536 := h.2.2.2.1.1
 theorem offOut (h : RingCoefficientsPre m) : OffStack m (out m) 1536 N := h.2.2.2.1.2
@@ -77,7 +77,7 @@ theorem bareWF {ret : BitVec 64} (h : RingCoefficientsPre m) (hk : Kept m.dmem d
   frameWF h hk nofun (List.pairwise_singleton _ _)
 
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rangeSub {a q : BitVec 64} {size o n : Nat} (hnw : NoWrap a size) (ho : o + n ≤ size)
     (hn : 0 < n) (hq : InRange (off a o) n q) : InRange a size q := by
   have hw : a.toNat + size ≤ 2 ^ 64 := hnw
@@ -86,7 +86,7 @@ theorem rangeSub {a q : BitVec 64} {size o n : Nat} (hnw : NoWrap a size) (ho : 
   rw [Sym.inRange_iff hw]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem outsideOff {a : BitVec 64} {size o n i : Nat} (hnw : NoWrap a size) (ho : o + n ≤ size)
     (hi : i < size) (ha : i < o ∨ o + n ≤ i) : ¬ InRange (off a o) n (off a i) := by
   have hw : a.toNat + size ≤ 2 ^ 64 := hnw
@@ -94,7 +94,7 @@ theorem outsideOff {a : BitVec 64} {size o n i : Nat} (hnw : NoWrap a size) (ho 
   rw [inRange_off_iff (by omega) (by omega)]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem apartOff {a b : BitVec 64} {n l i : Nat} (h : Apart a n b l)
     (hn : NoWrap a n) (hl : NoWrap b l) (hi : i < n) : ¬ InRange b l (off a i) :=
   fun hq ↦ NativeRustcVm.Apart.not_inRange h hn hl
@@ -156,7 +156,7 @@ theorem fRead (h : RingCoefficientsPre m) (hc : Ctx m 0 d) {p : Nat} (hp : p < 8
     have ha : OffStack m (f m) 192 N := h.2.1.2
     exact apartOff ha h.2.1.1.2 (by unfold NoWrap; rw [hb]; omega) hpos (inRange_mono hs (by omega))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem wordKeep {a : BitVec 64} {w : UInt64} {R : BitVec 64 → Prop}
     (h : WordAt d.dmem a w) (hs : Same d d' R) (he : ∀ i < 8, ¬ R (off a i)) :
     WordAt d'.dmem a w := by
@@ -175,7 +175,7 @@ theorem frameCopy {r o i sz : Nat} {a : BitVec 64} {S : SState} {ret : BitVec 64
   rw [← Arrays.ewOf_loads _ 0 i] at he
   exact (NativeRustcVm.ewOf_of_ewAt hx) ▸ he
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem withinRange {E : Env} (hwf : E.WF) {w : Write} {r o n sz : Nat} {a q : BitVec 64}
     (hR : Within w r o n) (hr : E.regions[w.r]? = some (a, sz)) (hpos : 0 < n) (hsz : o + n ≤ sz)
     (h₁ : a.toNat + w.off ≤ q.toNat) (h₂ : q.toNat < a.toNat + w.off + w.n) :
@@ -186,25 +186,25 @@ theorem withinRange {E : Env} (hwf : E.WF) {w : Write} {r o n sz : Nat} {a q : B
   rw [Sym.inRange_iff (by omega), hh]
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rcSize1 {p : Nat} (hp : p ≤ 8) : (rc m p).1.size = 8 * p := by
   apply rcAt_size1
   simpa using hp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rcSize2 {p : Nat} (hp : p ≤ 8) : (rc m p).2.size = 8 := by
   rw [rc, rcAt_size2]
   · simp
   · simpa using hp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem rcNext {p : Nat} (hp : p < 8) :
     rc m (p + 1) = ((rc m p).1 ++ (rc m p).2.map (F m p * ·), (rc m p).2.map (frobenius8 · 1)) := by
   have hl : p < (ewsOf m.dmem (f m) 8).length := by simpa using hp
   rw [rc, rcAt_succ _ _ hl, NativeRustcVm.getElem_ewsOf]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem gNext {p i : Nat} (hp : p < 8) (hi : i < 8) : G m (p + 1) i = EW.sqIter 8 (G m p i) := by
   have h₁ : i < (rc m p).2.size := by rw [rcSize2 (by omega)]; exact hi
   have h₂ : i < ((rc m p).2.map (frobenius8 · 1)).size := by simpa using h₁
@@ -213,7 +213,7 @@ theorem gNext {p i : Nat} (hp : p < 8) (hi : i < 8) : G m (p + 1) i = EW.sqIter 
   change ((rc m p).2.map (frobenius8 · 1))[i] = EW.sqIter 8 ((rc m p).2[i])
   rw [Array.getElem_map, frobenius8_one]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem packRow {p : Nat} (hp : p < 8) (h : Rows m p 8 d) : EWsAt d.dmem (out m) (rc m (p + 1)).1.toList := by
   rw [rcNext hp, Array.toList_append, NativeRustcVm.ewsAt_append_iff, Array.length_toList, rcSize1 (by omega)]
   refine ⟨h.1, NativeRustcVm.ewsAt_iff.mpr fun i hi ↦ ?_⟩
@@ -232,7 +232,7 @@ theorem missLow (h : RingCoefficientsPre m) {o n i : Nat} (hn : o + n ≤ 312) (
     (ha : i < o ∨ o + n ≤ i) : ¬ FrameRange m o n (loc m i) :=
   outsideOff (frame_noWrap h.1 frameLe) hn hi ha
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem cellOff (m : MachineData) (p j : Nat) : cell m p j = off (out m) (192 * p + 24 * j) := by
   show row m p + BitVec.ofNat 64 (24 * j) = _
   rw [off_add]
@@ -242,7 +242,7 @@ theorem cellOwn (h : RingCoefficientsPre m) {p j : Nat} (hp : p < 8) (hj : j < 8
   rw [cellOff] at hq
   exact rangeSub (readableOut h).2 (by omega) (by decide) hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem preserveG {p j : Nat} {R : BitVec 64 → Prop} (hg : WorkG m p j d) (hs : Same d d' R)
     (hm : ∀ i < 8, ∀ b < 24, ¬ R (loc m (gOff i + b))) : WorkG m p j d' := by
   intro i hi
@@ -250,7 +250,7 @@ theorem preserveG {p j : Nat} {R : BitVec 64 → Prop} (hg : WorkG m p j d) (hs 
   change ¬ R (slotG m i + BitVec.ofNat 64 b)
   rw [off_add]
   exact hm i hi b hb
-omit [Labels] in
+omit [Kraken.Labels] in
 
 theorem updateG {p j : Nat} {R : BitVec 64 → Prop} (_hj : j < 8)
     (hg : WorkG m p j d) (hs : Same d d' R) (hn : EWAt d'.dmem (slotG m j) (EW.sqIter 8 (G m p j)))
@@ -287,7 +287,7 @@ theorem addRowCell {p j : Nat} {R : BitVec 64 → Prop} (h : RingCoefficientsPre
     exact hn
   · exact hr'.2 i (by omega)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keepBases {p : Nat} {R : BitVec 64 → Prop} (hb : Bases m p d) (hs : Same d d' R)
     (hr : reg d' .rbx = reg d .rbx) (hi : reg d' .r12 = reg d .r12)
     (ht : reg d' .rbp = reg d .rbp) (hm : ∀ i, 56 ≤ i → i < 64 → ¬ R (loc m i)) : Bases m p d' :=
@@ -296,7 +296,7 @@ theorem keepBases {p : Nat} {R : BitVec 64 → Prop} (hb : Bases m p d) (hs : Sa
     rw [off_add]
     exact hm _ (by omega) (by omega))⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem callBases {p : Nat} {R : BitVec 64 → Prop} (hb : Bases m p d) (hs : Same d d' R)
     (hsv : Saved d d') (hm : ∀ i, 56 ≤ i → i < 64 → ¬ R (loc m i)) : Bases m p d' :=
   keepBases hb hs (hsv.1 .rbx rfl) (hsv.1 .r12 rfl) (hsv.1 .rbp rfl) hm

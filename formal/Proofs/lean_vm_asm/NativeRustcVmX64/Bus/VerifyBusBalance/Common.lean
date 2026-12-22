@@ -93,7 +93,7 @@ end
 /-! ## The precondition's parts -/
 
 public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
 section
 variable (h : VerifyBusBalancePre a s0 L m0)
@@ -164,7 +164,7 @@ theorem match_got (l : Label) (hl : l ∈ ["memcpy", "memset"]) {d : MachineData
   have hm := match_ofMachine (m := d)
     (regions := [(fb m0, 7176), (gotAddr l, 8)]) (vars := vars) (ret := ret)
     (sregions := [7176, 8]) (known := [(.rsp, .ptr 0 88)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label (gotLabel l), 1, 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)
@@ -253,17 +253,17 @@ theorem St.blk {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {
       NativeRustcVm.InRange (fb m0) 7168 q ∨ outs m0 q) : St m0 o' d' :=
   (fr.block hS N_ge hwf hm hmid slots_le hW).1
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A block's writes in region `0`, within the frame. -/
-theorem wr0 [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {d : MachineData}
+theorem wr0 [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {d : MachineData}
     (hS : StackOk m0 NN) {lo hi : Nat} (h0 : W0 lo hi S) (hhi : hi ≤ 7168) {q : BitVec 64}
     (hq : Written (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret) S q) :
     NativeRustcVm.InRange (fb m0) 7168 q ∨ outs m0 q :=
   .inl (written_fb hS N_ge (fun w hw ↦ ⟨(h0 w hw).1, by have := h0 w hw; omega⟩) hq)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A block's writes in region `0`, within the frame, and in region `1`, an output. -/
-theorem wr1 [Labels] {x : BitVec 64} {n : Nat} {ret : BitVec 64} {S : SState} {d : MachineData}
+theorem wr1 [Kraken.Labels] {x : BitVec 64} {n : Nat} {ret : BitVec 64} {S : SState} {d : MachineData}
     (hS : StackOk m0 NN) {lo hi lo1 n' : Nat} (h0 : W01 lo hi lo1 n' S) (hhi : hi ≤ 7168) (hn : n' ≤ n)
     (hx : x.toNat + n ≤ 2 ^ 64) (hout : ∀ q, NativeRustcVm.InRange x n q → outs m0 q) {q : BitVec 64}
     (hq : Written (frameEnv m0 d 7168 [(x, n)] (fun _ ↦ 0) ret) S q) :
@@ -273,9 +273,9 @@ theorem wr1 [Labels] {x : BitVec 64} {n : Nat} {ret : BitVec 64} {S : SState} {d
   · exact .inl h
   · exact .inr (hout q h)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame's bytes a block misses** are kept. -/
-theorem keepB [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+theorem keepB [Kraken.Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {d d' : MachineData} (hwf : (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret).WF)
     (hm : Match (frameEnv m0 d 7168 rest (fun _ ↦ 0) ret) S d') (hin : writesIn S = true)
     {j n : Nat} (hjn : j + n ≤ 7176)
@@ -287,25 +287,25 @@ theorem keepB [Labels] {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : S
     · exact .inl (by omega)
     · exact .inr (by omega))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem miss0 {S : SState} {lo hi j n : Nat} (h0 : W0 lo hi S) (hd : j + n ≤ lo ∨ hi ≤ j) :
     ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ j ∨ j + n ≤ w.off := fun w hw _ ↦ by
   have := h0 w hw; omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem miss01 {S : SState} {lo hi lo1 n' j n : Nat} (h0 : W01 lo hi lo1 n' S) (hd : j + n ≤ lo ∨ hi ≤ j) :
     ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ j ∨ j + n ≤ w.off := fun w hw hr ↦ by
   rcases h0 w hw with h | h
   · omega
   · omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's byte `j` as a number. -/
 theorem loc_toNat (hS : StackOk m0 NN) {j : Nat} (hj : j < 7176) :
     (loc m0 j).toNat = (rspOf m0).toNat - 7168 + j :=
   fb_off_toNat hS N_ge hj
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame's bytes a call misses** are kept: the call at the frame's offset `c`, its stack
 below it, its other changes `X`. -/
 theorem keepC (hS : StackOk m0 NN) {c Nc : Nat} {st m2 : MachineData}
@@ -340,12 +340,12 @@ abbrev Goal (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : Machine
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VerifyBusBalancePost a s0 L m0 st.data
 
 /-- The failure's address. -/
-theorem lF_eq (hp : Placed code k) : Labels.label lF = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset) :=
+theorem lF_eq (hp : Placed code k) : Kraken.Labels.label! lF = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset) :=
   hp.label (label_of_infix b53_in_code rfl)
 
 /-- The epilogue's address. -/
 theorem l24_eq (hp : Placed code k) :
-    Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.label_24 = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b54Offset) :=
+    Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.label_24 = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b54Offset) :=
   hp.label (label_of_infix b54_in_code rfl)
 
 /-- A state of the body in the frame's environment. -/
@@ -406,7 +406,7 @@ theorem branch_spec (h : VerifyBusBalancePre a s0 L m0) {b : List Directive} {j 
     {d : MachineData} (fr : St m0 88 d) {R : MachineState → Prop}
     (cont : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
       Eventually (step1 Host.exe) R
-        ⟨d', if c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) then Labels.label l
+        ⟨d', if c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) then Kraken.Labels.label! l
           else Host.addrOf (k + j + b.length)⟩) :
     Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + j)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)

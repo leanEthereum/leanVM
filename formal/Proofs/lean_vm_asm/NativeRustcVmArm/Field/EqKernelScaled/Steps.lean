@@ -54,14 +54,14 @@ theorem fE_wf {m0 st : MachineData} (hS : StackOk m0 848) (hk : Kept m0.dmem st.
   obtain ⟨hmap, hnw, -⟩ := frame_ok hS (show 128 ≤ 848 by decide)
   exact Env.wf_of ⟨⟨fun i hi ↦ hk _ (hmap i hi), hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem fE_match [Labels] {m0 st : MachineData} (hS : StackOk m0 848) (hb : BK m0 st) :
+theorem fE_match [Kraken.Labels] {m0 st : MachineData} (hS : StackOk m0 848) (hb : BK m0 st) :
     Match (fE m0 st) midS st :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (by decide) (by decide), trivial⟩
     (by show st.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 0; rw [hb.sp]; simp)
     trivial trivial trivial trivial
 
 /-- Bytes outside the frame's `[lo, hi)` kept by a block writing only there. -/
-theorem frame_keep [Labels] {m0 st m : MachineData} {S : SState} (hm : Match (fE m0 st) S m)
+theorem frame_keep [Kraken.Labels] {m0 st m : MachineData} {S : SState} (hm : Match (fE m0 st) S m)
     (hwf : (fE m0 st).WF) {lo hi : Nat} (hw : ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi)
     {p : BitVec 64} (hp : ¬((fb m0).toNat + lo ≤ p.toNat ∧ p.toNat < (fb m0).toNat + hi)) :
     m.dmem.get? p = st.dmem.get? p :=
@@ -131,7 +131,7 @@ theorem regs_step {m0 : MachineData} (hS : StackOk m0 848) {ds : List Directive}
 
 /-- A placed fill receives the coordinate's address and changes only the tables and callee stack. -/
 theorem fill_step {m0 : MachineData} (hpre : EqKernelScaledPre m0) (hn : Nums m0)
-    (hfill : Spec (Labels.label NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
+    (hfill : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
     {d : List Directive} {k : Nat} {known : List (XReg × Sym)} {S : SState} {arg : Sym}
     {R : MachineState → Prop} (hk : d.IsInfixAt Host.prog k)
     (hx : exec d (knownS known) = some (S, .call NativeRustcVmArm.Vm.ScaledFill.entryLabel))

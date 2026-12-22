@@ -14,7 +14,7 @@ set_option linter.concreteInstances false
 
 public section
 
-variable [Labels] {a : Region} {q : BitVec 64} {rows : RowsW} {m0 m : MachineData} {mu j : Nat}
+variable [Kraken.Labels] {a : Region} {q : BitVec 64} {rows : RowsW} {m0 m : MachineData} {mu j : Nat}
 
 theorem query_word (h : EachRowFinalPre a q rows mu m0) {o : Nat} (hf : FR m0 o m)
     (hj : j < (qsOf m0).size) :

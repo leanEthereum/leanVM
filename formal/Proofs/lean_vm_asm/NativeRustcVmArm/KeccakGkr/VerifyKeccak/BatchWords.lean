@@ -21,7 +21,7 @@ public section
 variable {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
 /-- A slice of a main input/output region is readable by a callee. -/
-theorem subSlice [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
+theorem subSlice [Kraken.Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m)
     {r : Region} (hr : r ∈ outputs m0 ∨ r ∈ inputs a inst values m0)
     {o n N : Nat} (hle : o + n ≤ r.size) (hn : 0 < n) (hN : 3792 + N ≤ verifyKeccakStack) :
     Readable m (off r.addr o) n ∧ OffStack m (off r.addr o) n N := by
@@ -43,7 +43,7 @@ theorem slice_val {m : MachineData} {p n : UInt64} {xs : Array EW}
   rw [← hn, ← Array.length_toList (xs := xs), NativeRustcVm.ewsOf_of_ewsAt h, Array.toArray_toList]
 
 /-- The selected frame slot denotes its numeric pointer. -/
-theorem framePtr [Labels] {S : SState} {d : MachineData} {r : XReg} {o : Nat}
+theorem framePtr [Kraken.Labels] {S : SState} {d : MachineData} {r : XReg} {o : Nat}
     (hm : Match (bodyEnv m0 m) S d) (hr : S.reg r = some (.ptr 0 (o : Int))) :
     (d.regs.getXReg r).toBitVec = loc m0 o := by
   rw [hm.regs r _ hr]
@@ -51,7 +51,7 @@ theorem framePtr [Labels] {S : SState} {d : MachineData} {r : XReg} {o : Nat}
   rw [BitVec.ofInt_natCast]
 
 /-- A call confined to the frame, its own stack and the word-kernel region keeps the transcript. -/
-theorem keepTs [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {st : MachineData}
+theorem keepTs [Kraken.Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {st : MachineData}
     {N : Nat} {sj : TState} {R : BitVec 64 → Prop} (hn : 3792 + N ≤ verifyKeccakStack)
     (hts : TStateAt m.dmem (tA m0) a sj) (hs : SameOutside m.dmem st.dmem R) (hk : Kept m.dmem st.dmem)
     (hr : ∀ q, R q → InRange (stackBelow m N) N q ∨ InRange (base m0 3792) 3792 q ∨
@@ -83,7 +83,7 @@ variable [Host] {k : Nat}
 
 /-- The word equality kernel is materialized in the tail of the scratch. -/
 theorem wordKernel (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hk : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hk : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hb : Body m0 m) (hr : BatchRegs m0 m) {xs : Array EW} (hn : xs.size = 7) {sj : TState}
     (hxs : EWsAt m.dmem (loc m0 8) xs.toList) (hts : TStateAt m.dmem (tA m0) a sj)
     {R : MachineState → Prop}

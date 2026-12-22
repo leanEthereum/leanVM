@@ -3,6 +3,8 @@ module
 public import ProverAsm.Model.Segments.Ready
 public import ProverAsm.Model.Execute.Walk
 public import ProverAsm.Model.Segments.SerialInv
+public import ProverAsm.Model.Execute.ErrSim
+public import ProverAsm.Model.Execute.Count
 
 /-!
 # The run with segments against the statement's executor
@@ -22,12 +24,15 @@ only as sets.
   related to the serial run's, with a good g-power table, where its start is related to a
   statement's state (`DispatchSoundRel`, the merge's claim).
 - `StRelG.of_rel`: the relation to the statement's state survives it, to a good g-power table.
-- `Tracks x σ`: the state `x` is related to the statement's `σ`, or is past an unwritten read with
-  the statement's run from `σ` failing. `walk_tracks`, `reaches_tracks`: a walk or a serial piece
-  keeps it, with the statement's result (`specRun`) unchanged.
+- `Tracks K x σ`: the state `x` is related to the statement's `σ`, with `K` lane states between
+  its own and those of the `KECCAK` steps left to the statement's run (`specKeccaks`), or is past
+  an unwritten read with the statement's run from `σ` failing on an unwritten read.
+  `walk_tracks`, `reaches_tracks`: a walk or a serial piece keeps it, with the statement's result
+  (`specRun`) unchanged.
 - `executeAs_spec`: `execute_as` with segments, under the merge's claim, either fails where the
-  statement's run fails, or ends in a state related to the statement's final state, or, past an
-  unwritten read, ends where the statement's run fails.
+  statement's run fails, at its `pc` with a fault of its code (`ExecErrMatch`), or ends in a state
+  related to the statement's final state with the lane states of all the statement's `KECCAK`
+  steps, or, past an unwritten read, ends where the statement's run fails on an unwritten read.
 -/
 
 namespace ProverAsm.Model.Segments
@@ -136,36 +141,65 @@ variable {names : Array String} {C : Exec.Ctx} {plan : Plan}
 def specRun (C : Exec.Ctx) (s : Exec.St) : Except (Nat × Exec.Fault) Exec.St :=
   Exec.loop C (Execute.maxSteps - s.steps) s
 
-/-- The statement's run fails. -/
-def SpecFails (C : Exec.Ctx) (s : Exec.St) : Prop := ∃ e, specRun C s = .error e
+/-- The `KECCAK` steps of the statement's run from `s` (`Execute.loopKeccaks`). -/
+def specKeccaks (C : Exec.Ctx) (s : Exec.St) : Nat :=
+  Execute.loopKeccaks C (Execute.maxSteps - s.steps) s
+
+/-- The statement's run fails where the model's error `e` says (`Execute.ExecErrMatch`). -/
+def SpecErr (C : Exec.Ctx) (s : Exec.St) (e : ExecError) : Prop :=
+  ∃ e', specRun C s = .error e' ∧ Execute.ExecErrMatch e e'
+
+/-- The statement's run fails on an unwritten read. -/
+def SpecUnwritten (C : Exec.Ctx) (s : Exec.St) : Prop :=
+  ∃ e', specRun C s = .error e' ∧ Execute.UnwrittenAt e'
+
+theorem SpecUnwritten.err {s : Exec.St} (h : SpecUnwritten C s) (e : ExecError) :
+    SpecErr C s e :=
+  let ⟨e', h1, h2⟩ := h; ⟨e', h1, .inl h2⟩
 
 theorem loop_succ {n : Nat} {s : Exec.St} (hhalt : ¬ (s.pc = C.ops.size - 1 ∧ s.fp = 0))
     (hout : ¬ C.ops.size - 1 < s.pc) :
     Exec.loop C (n + 1) s = (Exec.step C s).bind (Exec.loop C n) := by
   unfold Exec.loop; simp only [hhalt, hout, ↓reduceIte]; rfl
 
-/-- `x` is related to the statement's `σ`, or past an unwritten read with the statement's run
-from `σ` failing. -/
-def Tracks (names : Array String) (C : Exec.Ctx) (x : WalkState T) (σ : Exec.St) : Prop :=
-  StRelG names C x.1 x.2.1 σ ∨ (Execute.Mem.Bad x.1 ∧ SpecFails C σ)
+/-- A step of the statement's run takes its `KECCAK` steps, one if its instruction is a
+`KECCAK`. -/
+theorem specKeccaks_step {s s' : Exec.St} (hhalt : ¬ (s.pc = C.ops.size - 1 ∧ s.fp = 0))
+    (hout : ¬ C.ops.size - 1 < s.pc) (hs : Exec.step C s = .ok s')
+    (hs1 : s'.steps = s.steps + 1) (hlt : s.steps < Execute.maxSteps) :
+    specKeccaks C s =
+      (if Execute.execIsKeccak (C.ops[s.pc]?.getD default) then 1 else 0) + specKeccaks C s' := by
+  unfold specKeccaks
+  rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s'.steps + 1 by omega]
+  conv_lhs => unfold Execute.loopKeccaks
+  simp only [hhalt, hout, ↓reduceIte, hs]
+
+/-- `x` is related to the statement's `σ`, with `K` lane states between its own and those of the
+statement's `KECCAK` steps left, or past an unwritten read with the statement's run from `σ`
+failing on an unwritten read. -/
+def Tracks (names : Array String) (C : Exec.Ctx) (K : Nat) (x : WalkState T) (σ : Exec.St) :
+    Prop :=
+  (StRelG names C x.1 x.2.1 σ ∧ x.2.2.size + specKeccaks C σ = K) ∨
+    (Execute.Mem.Bad x.1 ∧ SpecUnwritten C σ)
 
 /-- How the head test and the statement's loop agree. -/
 theorem head_cases (hP : PlanRel names plan C) {x : WalkState T} {s : Exec.St}
     (h : StRelG names C x.1 x.2.1 s) :
-    (interpHead plan x = .ok true ∧ specRun C s = .ok s) ∨
-      (∃ e, interpHead plan x = .error e) ∧ SpecFails C s ∨
+    (interpHead plan x = .ok true ∧ specRun C s = .ok s ∧ specKeccaks C s = 0) ∨
+      (∃ e, interpHead plan x = .error e ∧ SpecErr C s e) ∨
       (interpHead plan x = .ok false ∧ ¬ (s.pc = C.ops.size - 1 ∧ s.fp = 0) ∧
         ¬ C.ops.size - 1 < s.pc) := by
   have hpc : x.2.1.pc = s.pc := h.1.pc
   have hfp : x.2.1.fp = s.fp := h.1.fp
   have hsize := hP.size
   by_cases hhalt : s.pc = C.ops.size - 1 ∧ s.fp = 0
-  · refine .inl ⟨?_, ?_⟩
+  · refine .inl ⟨?_, ?_, ?_⟩
     · unfold interpHead walkHead; simp only [hsize, hpc, hfp, hhalt, and_self, ↓reduceIte]; rfl
     · unfold specRun Exec.loop; simp only [hhalt, and_self, ↓reduceIte]; rfl
+    · unfold specKeccaks Execute.loopKeccaks; simp only [hhalt, and_self, ↓reduceIte]
   by_cases hout : C.ops.size - 1 < s.pc
-  · refine .inr (.inl ⟨⟨⟨plan.prog.size - 1, .haltOutsideMain x.2.1.fp⟩, ?_⟩,
-      (C.ops.size - 1, .haltOutsideMain s.fp), ?_⟩)
+  · refine .inr (.inl ⟨⟨plan.prog.size - 1, .haltOutsideMain x.2.1.fp⟩, ?_,
+      (C.ops.size - 1, .haltOutsideMain s.fp), ?_, .inr ⟨by rw [hsize], rfl⟩⟩)
     · unfold interpHead walkHead; simp only [hsize, hpc, hfp, hhalt, hout, ↓reduceIte]; rfl
     · unfold specRun Exec.loop; simp only [hhalt, hout, ↓reduceIte]; rfl
   · refine .inr (.inr ⟨?_, hhalt, hout⟩)
@@ -179,33 +213,26 @@ variable (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hsz : plan.prog.s
 include hg A hP hsz hpos
 
 /-- A pass of the loop that succeeds keeps `Tracks`, with the statement's result unchanged. -/
-theorem step_tracks {x t : WalkState T} {s : Exec.St} (h : StRelG names C x.1 x.2.1 s)
-    (hh : interpHead plan x = .ok false) (hst : interpStep plan x = .ok t) :
-    ∃ s', specRun C s = specRun C s' ∧ Tracks names C t s' := by
-  rcases head_cases hP h with ⟨h1, _⟩ | ⟨⟨e, h1⟩, _⟩ | ⟨_, hhalt, hout⟩
+theorem step_tracks {K : Nat} {x t : WalkState T} {s : Exec.St} (h : StRelG names C x.1 x.2.1 s)
+    (hk : x.2.2.size + specKeccaks C s = K) (hh : interpHead plan x = .ok false)
+    (hst : interpStep plan x = .ok t) :
+    ∃ s', specRun C s = specRun C s' ∧ Tracks names C K t s' := by
+  rcases head_cases hP h with ⟨h1, _⟩ | ⟨e, h1, _⟩ | ⟨_, hhalt, hout⟩
   · rw [hh] at h1; cases h1
   · rw [hh] at h1; cases h1
   have hsteps := Execute.walkStep_steps (T := T) (ks := x.2.2) (m := x.1) (r := x.2.1)
     (m' := t.1) (r' := t.2.1) (ks' := t.2.2) hst
   have hpc : x.2.1.pc < plan.prog.size := by
     rw [hP.size, h.1.pc]; rw [hP.size] at hpos; omega
-  have hS := Execute.walkStep_sim hg A hP hsz (ks := x.2.2) h hpc hsteps.2
+  have hS := Execute.walkStep_simE hg A hP hsz (ks := x.2.2) h hpc hsteps.2
   have hst' : walkStep plan x.2.2 x.1 x.2.1 = .ok t := hst
-  have hrun : ∀ {s' : Exec.St}, Exec.step C s = .ok s' → s'.steps = s.steps + 1 →
-      specRun C s = specRun C s' := by
-    intro s' hs' hst1
-    have hlt : s.steps < Execute.maxSteps := h.1.steps ▸ hsteps.2
-    unfold specRun
-    rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s'.steps + 1 by omega,
-      loop_succ hhalt hout, hs']
-    rfl
+  have hlt : s.steps < Execute.maxSteps := h.1.steps ▸ hsteps.2
   rcases hstep : Exec.step C s with e' | s'
   · rw [hstep, hst'] at hS
-    rcases hS with ⟨_, he⟩ | ⟨_, he, hbad⟩
+    rcases hS with ⟨_, he, _⟩ | ⟨hu, _, he, hbad⟩
     · cases he
     · cases he
-      have hlt : s.steps < Execute.maxSteps := h.1.steps ▸ hsteps.2
-      refine ⟨s, rfl, .inr ⟨hbad, ⟨e', ?_⟩⟩⟩
+      refine ⟨s, rfl, .inr ⟨hbad, e', ?_, hu⟩⟩
       unfold specRun
       rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s.steps - 1 + 1 by omega,
         loop_succ hhalt hout, hstep]
@@ -215,31 +242,50 @@ theorem step_tracks {x t : WalkState T} {s : Exec.St} (h : StRelG names C x.1 x.
     cases he
     have hs1 : s'.steps = s.steps + 1 := by
       rw [← hrel.1.steps, hsteps.1, h.1.steps]
-    exact ⟨s', hrun hstep hs1, .inl hrel⟩
+    refine ⟨s', ?_, .inl ⟨hrel, ?_⟩⟩
+    · unfold specRun
+      rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s'.steps + 1 by omega,
+        loop_succ hhalt hout, hstep]
+      rfl
+    · have hst2 : walkStep plan x.2.2 x.1 x.2.1 = .ok (t.1, t.2.1, t.2.2) := hst
+      have hop : (plan.prog[x.2.1.pc]!).isKeccak =
+          Execute.execIsKeccak (C.ops[s.pc]?.getD default) := by
+        rw [getElem!_pos plan.prog x.2.1.pc hpc, ← h.1.pc,
+          Array.getElem?_eq_getElem (hP.size ▸ hpc), Option.getD_some]
+        exact (hP.ops x.2.1.pc hpc).isKeccak
+      rw [← hk, Execute.walkStep_ks A hst2, specKeccaks_step hhalt hout hstep hs1 hlt, hop]
+      omega
 
-/-- A pass of the loop that fails fails the statement's run. -/
+/-- A pass of the loop that fails fails the statement's run, alike. -/
 theorem step_fails {x : WalkState T} {s : Exec.St} {e : ExecError} (h : StRelG names C x.1 x.2.1 s)
-    (hh : interpHead plan x = .ok false) (hst : interpStep plan x = .error e) : SpecFails C s := by
-  rcases head_cases hP h with ⟨h1, _⟩ | ⟨⟨e, h1⟩, _⟩ | ⟨_, hhalt, hout⟩
+    (hh : interpHead plan x = .ok false) (hst : interpStep plan x = .error e) : SpecErr C s e := by
+  rcases head_cases hP h with ⟨h1, _⟩ | ⟨_, h1, _⟩ | ⟨_, hhalt, hout⟩
   · rw [hh] at h1; cases h1
   · rw [hh] at h1; cases h1
+  have hst' : walkStep plan x.2.2 x.1 x.2.1 = .error e := hst
   by_cases hlim : x.2.1.steps < Execute.maxSteps
   · have hpc : x.2.1.pc < plan.prog.size := by
       rw [hP.size, h.1.pc]; rw [hP.size] at hpos; omega
-    have hS := Execute.walkStep_sim hg A hP hsz (ks := x.2.2) h hpc hlim
-    have hst' : walkStep plan x.2.2 x.1 x.2.1 = .error e := hst
+    have hS := Execute.walkStep_simE hg A hP hsz (ks := x.2.2) h hpc hlim
     have hlt : s.steps < Execute.maxSteps := h.1.steps ▸ hlim
     rcases hstep : Exec.step C s with e' | s'
-    · refine ⟨e', ?_⟩
-      unfold specRun
-      rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s.steps - 1 + 1 by omega,
-        loop_succ hhalt hout, hstep]
-      rfl
+    · rw [hstep, hst'] at hS
+      rcases hS with ⟨_, he, hm⟩ | ⟨_, _, he, _⟩
+      · cases he
+        refine ⟨e', ?_, hm⟩
+        unfold specRun
+        rw [show Execute.maxSteps - s.steps = Execute.maxSteps - s.steps - 1 + 1 by omega,
+          loop_succ hhalt hout, hstep]
+        rfl
+      · cases he
     · rw [hstep, hst'] at hS
       obtain ⟨_, he, _⟩ := hS
       cases he
   · have h0 : Execute.maxSteps - s.steps = 0 := by rw [← h.1.steps]; omega
-    refine ⟨(s.pc, .stepLimit), ?_⟩
+    have he : e = ⟨x.2.1.pc, .stepLimit⟩ := by
+      unfold walkStep at hst'; rw [ite_eq_left (Nat.le_of_not_lt hlim)] at hst'; cases hst'; rfl
+    subst he
+    refine ⟨(s.pc, .stepLimit), ?_, .inr ⟨h.1.pc, rfl⟩⟩
     unfold specRun
     rw [h0]
     unfold Exec.loop; simp only [hhalt, hout, ↓reduceIte]; rfl
@@ -299,11 +345,11 @@ theorem Reaches.bad (A : Arms T) {x t : WalkState T} (h : Reaches (execInterp pl
 /-- What a walk is to the statement's run from `σ`: a failure where the statement fails; a stop or
 a halt in a state it tracks, with the statement's result unchanged, and at a halt related to a
 halting state. -/
-def WalkSim (names : Array String) (C : Exec.Ctx) (σ : Exec.St) :
+def WalkSim (names : Array String) (C : Exec.Ctx) (K : Nat) (σ : Exec.St) :
     Except ExecError (Bool × WalkState T) → Prop
-  | .error _ => SpecFails C σ
-  | .ok (b, y) => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C y σ' ∧
-      (b = false → StRelG names C y.1 y.2.1 σ' → specRun C σ' = .ok σ')
+  | .error e => SpecErr C σ e
+  | .ok (b, y) => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C K y σ' ∧
+      (b = false → StRelG names C y.1 y.2.1 σ' → specRun C σ' = .ok σ' ∧ specKeccaks C σ' = 0)
 
 section Walks
 
@@ -313,63 +359,64 @@ variable (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hsz : plan.prog.s
 include hg A hP hsz hpos
 
 /-- **A walk keeps `Tracks`.** -/
-theorem walk_tracks {stop : Stop} {x : WalkState T} {res : Except ExecError (Bool × WalkState T)}
-    (h : Walk (execInterp plan) stop x res) : ∀ {σ : Exec.St}, Tracks names C x σ →
-    WalkSim names C σ res := by
+theorem walk_tracks {K : Nat} {stop : Stop} {x : WalkState T}
+    {res : Except ExecError (Bool × WalkState T)}
+    (h : Walk (execInterp plan) stop x res) : ∀ {σ : Exec.St}, Tracks names C K x σ →
+    WalkSim names C K σ res := by
   induction h with
   | @halt x hh =>
     intro σ hσ
     refine ⟨σ, rfl, hσ, fun _ hr ↦ ?_⟩
-    rcases head_cases hP hr with ⟨_, h2⟩ | ⟨⟨e, h1⟩, _⟩ | ⟨h1, _⟩
-    · exact h2
+    rcases head_cases hP hr with ⟨_, h2, h3⟩ | ⟨e, h1, _⟩ | ⟨h1, _⟩
+    · exact ⟨h2, h3⟩
     · have : interpHead plan x = .ok true := hh
       rw [this] at h1; cases h1
     · have : interpHead plan x = .ok true := hh
       rw [this] at h1; cases h1
   | @fault x e hh =>
     intro σ hσ
-    rcases hσ with hr | ⟨_, hf⟩
-    · rcases head_cases hP hr with ⟨h1, _⟩ | ⟨_, hf⟩ | ⟨h1, _⟩
-      · have : interpHead plan x = .error e := hh
-        rw [this] at h1; cases h1
-      · exact hf
-      · have : interpHead plan x = .error e := hh
-        rw [this] at h1; cases h1
-    · exact hf
+    have he : interpHead plan x = .error e := hh
+    rcases hσ with ⟨hr, _⟩ | ⟨_, hf⟩
+    · rcases head_cases hP hr with ⟨h1, _⟩ | ⟨_, h1, hf⟩ | ⟨h1, _⟩
+      · rw [he] at h1; cases h1
+      · rw [he] at h1; cases h1; exact hf
+      · rw [he] at h1; cases h1
+    · exact hf.err e
   | stopped _ _ =>
     intro σ hσ
     exact ⟨σ, rfl, hσ, fun hb ↦ absurd hb (by decide)⟩
   | @fail x e hh _ hst =>
     intro σ hσ
-    rcases hσ with hr | ⟨_, hf⟩
+    rcases hσ with ⟨hr, _⟩ | ⟨_, hf⟩
     · exact step_fails hg A hP hsz hpos hr hh hst
-    · exact hf
+    · exact hf.err e
   | @next x t res hh _ hst hw ih =>
     intro σ hσ
-    rcases hσ with hr | ⟨hb, hf⟩
-    · obtain ⟨σ', he, ht⟩ := step_tracks hg A hP hsz hpos hr hh hst
+    rcases hσ with ⟨hr, hk⟩ | ⟨hb, hf⟩
+    · obtain ⟨σ', he, ht⟩ := step_tracks hg A hP hsz hpos hr hk hh hst
       have := ih ht
       rcases res with e | ⟨b, y⟩
-      · exact (show SpecFails C σ' from this).elim fun e' he' ↦ ⟨e', he.trans he'⟩
+      · obtain ⟨e', he', hm⟩ := (show SpecErr C σ' e from this)
+        exact ⟨e', he.trans he', hm⟩
       · obtain ⟨σ'', he', hy, hfin⟩ := this
         exact ⟨σ'', he.trans he', hy, hfin⟩
     · have hst' : walkStep plan x.2.2 x.1 x.2.1 = .ok (t.1, t.2.1, t.2.2) := hst
       obtain ⟨l, hl⟩ := Execute.walkStep_reads A hst'
       have hbt := Execute.Mem.bad_of_reads hb hl
       rcases Walk.bad A hw hbt with ⟨e, rfl⟩ | ⟨b, y, rfl, hby⟩
-      · exact hf
+      · exact hf.err e
       · exact ⟨σ, rfl, .inr ⟨hby, hf⟩, fun _ hr ↦ absurd hr.1.mem.reads hby⟩
 
 /-- **A serial piece keeps `Tracks`.** -/
-theorem reaches_tracks {x t : WalkState T} (h : Reaches (execInterp plan) x t) :
-    ∀ {σ : Exec.St}, Tracks names C x σ →
-      ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C t σ' := by
+theorem reaches_tracks {K : Nat} {x t : WalkState T} (h : Reaches (execInterp plan) x t) :
+    ∀ {σ : Exec.St}, Tracks names C K x σ →
+      ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C K t σ' := by
   induction h with
   | refl => intro σ hσ; exact ⟨σ, rfl, hσ⟩
   | @step x t u hh hst _ ih =>
     intro σ hσ
-    rcases hσ with hr | ⟨hb, hf⟩
-    · obtain ⟨σ', he, ht⟩ := step_tracks hg A hP hsz hpos hr hh hst
+    rcases hσ with ⟨hr, hk⟩ | ⟨hb, hf⟩
+    · obtain ⟨σ', he, ht⟩ := step_tracks hg A hP hsz hpos hr hk hh hst
       obtain ⟨σ'', he', hu⟩ := ih ht
       exact ⟨σ'', he.trans he', hu⟩
     · have hst' : walkStep plan x.2.2 x.1 x.2.1 = .ok (t.1, t.2.1, t.2.2) := hst
@@ -393,30 +440,34 @@ def DispatchSoundRel (names : Array String) (C : Exec.Ctx) (plan : Plan)
     (∀ σ, StRelG names C v.1 v.2.1 σ → v.1.SerialOk → WalkRel t w ∧ LawfulGPowTable.Inv w.1.g) ∧
     (Execute.Mem.Bad v.1 → Execute.Mem.Bad w.1)
 
-/-- What `segments::run` returns, against the statement's run from `σ`. -/
-def LoopsSim (names : Array String) (C : Exec.Ctx) (σ : Exec.St) :
+/-- What `segments::run` returns, against the statement's run from `σ` with `K` lane states
+between those of a state tracked against `σ` and of the `KECCAK` steps left. -/
+def LoopsSim (names : Array String) (C : Exec.Ctx) (K : Nat) (σ : Exec.St) :
     Except ExecError (Option (WalkState T)) → Prop
-  | .error _ => SpecFails C σ
-  | .ok (some w) => (∃ σ', specRun C σ = .ok σ' ∧ StRelG names C w.1 w.2.1 σ') ∨
-      (Execute.Mem.Bad w.1 ∧ SpecFails C σ)
+  | .error e => SpecErr C σ e
+  | .ok (some w) =>
+    (∃ σ', specRun C σ = .ok σ' ∧ StRelG names C w.1 w.2.1 σ' ∧ w.2.2.size = K) ∨
+      (Execute.Mem.Bad w.1 ∧ SpecUnwritten C σ)
   | .ok none => True
 
-theorem LoopsSim.of_eq {σ σ' : Exec.St} {r : Except ExecError (Option (WalkState T))}
-    (he : specRun C σ = specRun C σ') (h : LoopsSim names C σ' r) : LoopsSim names C σ r := by
+theorem LoopsSim.of_eq {K : Nat} {σ σ' : Exec.St} {r : Except ExecError (Option (WalkState T))}
+    (he : specRun C σ = specRun C σ') (h : LoopsSim names C K σ' r) :
+    LoopsSim names C K σ r := by
   rcases r with e | _ | w
-  · obtain ⟨e', h'⟩ := h; exact ⟨e', he.trans h'⟩
+  · obtain ⟨e', h', hm⟩ := h; exact ⟨e', he.trans h', hm⟩
   · trivial
-  · rcases h with ⟨σ'', h1, h2⟩ | ⟨hb, e', h'⟩
+  · rcases h with ⟨σ'', h1, h2⟩ | ⟨hb, e', h', hu⟩
     · exact .inl ⟨σ'', he.trans h1, h2⟩
-    · exact .inr ⟨hb, e', he.trans h'⟩
+    · exact .inr ⟨hb, e', he.trans h', hu⟩
 
 /-- A serial walk's end, as `segments::run` returns it. -/
-theorem loopsSim_of_walkSim {σ : Exec.St} {t : WalkState T}
-    (h : WalkSim names C σ (.ok (false, t))) : LoopsSim names C σ (.ok (some t)) := by
+theorem loopsSim_of_walkSim {K : Nat} {σ : Exec.St} {t : WalkState T}
+    (h : WalkSim names C K σ (.ok (false, t))) : LoopsSim names C K σ (.ok (some t)) := by
   obtain ⟨σ', he, ht, hfin⟩ := h
-  rcases ht with hr | ⟨hb, e', hf⟩
-  · exact .inl ⟨σ', he.trans (hfin rfl hr), hr⟩
-  · exact .inr ⟨hb, e', he.trans hf⟩
+  rcases ht with ⟨hr, hk⟩ | ⟨hb, e', hf, hu⟩
+  · obtain ⟨h1, h0⟩ := hfin rfl hr
+    exact .inl ⟨σ', he.trans h1, hr, by rw [h0] at hk; exact hk⟩
+  · exact .inr ⟨hb, e', he.trans hf, hu⟩
 
 section Run
 
@@ -428,10 +479,10 @@ include hg A hP hsz hpos hD
 
 /-- **`segments::run` against the statement's run**, from a state it tracks, past an unwritten
 read or with nothing past `used`. -/
-theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T))}
+theorem loops_spec {K : Nat} {s : WalkState T} {r : Except ExecError (Option (WalkState T))}
     (h : Loops (execDriver plan) M threads s r) :
-    ∀ {σ : Exec.St}, Tracks names C s σ → (Execute.Mem.Bad s.1 ∨ s.1.SerialOk) →
-      LoopsSim names C σ r := by
+    ∀ {σ : Exec.St}, Tracks names C K s σ → (Execute.Mem.Bad s.1 ∨ s.1.SerialOk) →
+      LoopsSim names C K σ r := by
   have hrc : ∀ {x t : WalkState T}, Reaches (execDriver plan).toInterp x t →
       (Execute.Mem.Bad x.1 ∨ x.1.SerialOk) → (Execute.Mem.Bad t.1 ∨ t.1.SerialOk) :=
     fun hx hc ↦ hc.imp (Reaches.bad A hx) (reaches_serialOk hx)
@@ -445,20 +496,20 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
       · cases hy; exact .inl hby
     · exact .inr (walk_serialOk hx hc)
   have hw : ∀ {stop : Stop} {x res}, Walk (execDriver plan).toInterp stop x res →
-      ∀ {σ : Exec.St}, Tracks names C x σ → WalkSim names C σ res :=
+      ∀ {σ : Exec.St}, Tracks names C K x σ → WalkSim names C K σ res :=
     fun hx _ hσ ↦ walk_tracks hg A hP hsz hpos hx hσ
   have hr : ∀ {x t : WalkState T}, Reaches (execDriver plan).toInterp x t →
-      ∀ {σ : Exec.St}, Tracks names C x σ → ∃ σ', specRun C σ = specRun C σ' ∧
-        Tracks names C t σ' :=
+      ∀ {σ : Exec.St}, Tracks names C K x σ → ∃ σ', specRun C σ = specRun C σ' ∧
+        Tracks names C K t σ' :=
     fun hx _ hσ ↦ reaches_tracks hg A hP hsz hpos hx hσ
   -- A pass of the loop from a state `t` tracked against `σ`.
   have hbody : ∀ {t : WalkState T} {o : Outcome (WalkState T) ExecError},
-      body (execDriver plan) M threads t o → ∀ {σ : Exec.St}, Tracks names C t σ →
+      body (execDriver plan) M threads t o → ∀ {σ : Exec.St}, Tracks names C K t σ →
       (Execute.Mem.Bad t.1 ∨ t.1.SerialOk) →
       match o with
-      | .err _ => SpecFails C σ
-      | .brk u => LoopsSim names C σ (.ok (some u))
-      | .cont w => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C w σ' ∧
+      | .err e => SpecErr C σ e
+      | .brk u => LoopsSim names C K σ (.ok (some u))
+      | .cont w => ∃ σ', specRun C σ = specRun C σ' ∧ Tracks names C K w σ' ∧
           (Execute.Mem.Bad w.1 ∨ w.1.SerialOk)
       | .abort => True := by
     intro t o hb σ hσ hc
@@ -479,16 +530,16 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
         obtain ⟨σ', he', ht''⟩ := hr ht' hv
         have hcv := hrc hs hc
         refine ⟨σ', hev.trans he', ?_⟩
-        rcases hv with hvr | ⟨hvb, _⟩
+        rcases hv with ⟨hvr, _⟩ | ⟨hvb, _⟩
         · have hvc : v.1.SerialOk := hcv.resolve_left fun hb ↦ hb hvr.1.mem.reads
           obtain ⟨hwr, hgw⟩ := hrel σv hvr hvc
           have hcw : Execute.Mem.Bad w.1 ∨ w.1.SerialOk :=
             (hrc ht' (.inr hvc)).imp (fun hb ↦ Mem.Bad.of_rel hb hwr)
               fun h ↦ Mem.SerialOk.of_rel h hwr
-          rcases ht'' with hrl | ⟨hbad, hf⟩
-          · exact ⟨.inl (StRelG.of_rel hrl hwr hgw), hcw⟩
+          rcases ht'' with ⟨hrl, hk⟩ | ⟨hbad, hf⟩
+          · exact ⟨.inl ⟨StRelG.of_rel hrl hwr hgw, by rw [hwr.2]; exact hk⟩, hcw⟩
           · exact ⟨.inr ⟨Mem.Bad.of_rel hbad hwr, hf⟩, hcw⟩
-        · rcases ht'' with hrl | ⟨_, hf⟩
+        · rcases ht'' with ⟨hrl, _⟩ | ⟨_, hf⟩
           · exact absurd hrl.1.mem.reads (Reaches.bad A ht' hvb)
           · exact ⟨.inr ⟨hbw hvb, hf⟩, .inl (hbw hvb)⟩
   induction h with
@@ -501,8 +552,8 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
   | err hx hb =>
     intro σ hσ hc
     obtain ⟨σ', he, ht, _⟩ := hw hx hσ
-    obtain ⟨e', hf⟩ := hbody hb ht (hwc hx hc)
-    exact ⟨e', he.trans hf⟩
+    obtain ⟨e', hf, hm⟩ := hbody hb ht (hwc hx hc)
+    exact ⟨e', he.trans hf, hm⟩
   | brk hx hb =>
     intro σ hσ hc
     obtain ⟨σ', he, ht, _⟩ := hw hx hσ
@@ -515,18 +566,20 @@ theorem loops_spec {s : WalkState T} {r : Except ExecError (Option (WalkState T)
     exact LoopsSim.of_eq (he.trans he') (ih hu hcu)
 
 /-- **`execute_as` with segments against the statement's run**: from a state related to the
-statement's `σ`, under the merge's claim, it fails where the statement's run fails, or ends in a
-state related to the statement's final state, or, past an unwritten read, where the statement's
-run fails. -/
+statement's `σ`, under the merge's claim, it fails where the statement's run fails, alike, or ends
+in a state related to the statement's final state with the lane states of the statement's
+`KECCAK` steps, or, past an unwritten read, where the statement's run fails on an unwritten
+read. -/
 theorem executeAs_spec {s0 : WalkState T} {σ : Exec.St} (h0 : StRelG names C s0.1 s0.2.1 σ)
-    (h0c : s0.1.SerialOk) {r : Except ExecError (WalkState T)} (h : ExecuteAs (execDriver plan) M threads true s0 r) :
-    LoopsSim names C σ (r.map some) := by
+    (h0c : s0.1.SerialOk) {r : Except ExecError (WalkState T)}
+    (h : ExecuteAs (execDriver plan) M threads true s0 r) :
+    LoopsSim names C (s0.2.2.size + specKeccaks C σ) σ (r.map some) := by
   obtain ⟨o, ho, hr⟩ := h
-  have hl := loops_spec hg A hP hsz hpos hD ho (.inl h0) (.inr h0c)
+  have hl := loops_spec hg A hP hsz hpos hD ho (.inl ⟨h0, rfl⟩) (.inr h0c)
   rcases o with e | _ | w
   · subst hr; exact hl
   · obtain ⟨w, hw', hrw⟩ := hr
-    have hs := walk_tracks hg A hP hsz hpos hw' (σ := σ) (.inl h0)
+    have hs := walk_tracks hg A hP hsz hpos hw' (σ := σ) (.inl ⟨h0, rfl⟩)
     rcases w with e | ⟨b, y⟩
     · rcases r with e' | y' <;> cases hrw
       exact hs

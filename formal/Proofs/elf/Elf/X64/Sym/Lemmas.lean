@@ -117,13 +117,13 @@ theorem SState.reg_setReg (S : SState) (r r' : Reg64) (v : Option Sym) {u : Sym}
 
 /-! ## `Match` and registers, flags -/
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 theorem Match.set64 (hm : Match env S m) (r : Reg64) {v : Option Sym} {x : BitVec 64}
     (hv : ∀ u, v = some u → u.eval env = x) :
     Match env (S.setReg r v) { m with regs := m.regs.set64 r x } := by
   refine ⟨fun r' u h => ?_, hm.flags, hm.regions, hm.mem, hm.labels, hm.bounds, hm.aliases,
-    hm.outside, hm.known, hm.roRegions⟩
+    hm.outside, hm.known, hm.roRegions, hm.vregs, hm.df⟩
   rcases S.reg_setReg r r' v h with ⟨rfl, hu⟩ | ⟨hne, hu⟩
   · show (m.regs.set64 r x).get64 r = _
     rw [get64_set64_self, hv u hu]
@@ -134,7 +134,7 @@ theorem Match.set64 (hm : Match env S m) (r : Reg64) {v : Option Sym} {x : BitVe
 theorem Match.setFlags (hm : Match env S m) (f : SFlags) {st : StatusFlags}
     (hf : FlagsOk env f st) : Match env (S.setFlags f) { m with status := st } :=
   ⟨hm.regs, hf, hm.regions, hm.mem, hm.labels, hm.bounds, hm.aliases, hm.outside, hm.known,
-    hm.roRegions⟩
+    hm.roRegions, hm.vregs, hm.df⟩
 
 theorem flagsOk_unknown (st : StatusFlags) : FlagsOk env unknownFlags st :=
   ⟨nofun, nofun, nofun, nofun⟩
@@ -143,7 +143,13 @@ theorem Match.getR (hm : Match env S m) {w : Width} {r : Reg w} {u : Sym}
     (h : S.getR r = some u) : m.regs.get r = low w (u.eval env) := by
   cases r with
   | low r w => rw [get_low, hm.regs r u h]
-  | _ => cases h
+  | _ =>
+    simp only [SState.getR, Option.map_eq_some_iff] at h
+    obtain ⟨v, hv, rfl⟩ := h
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_low]
+    simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Sym.eval, UnOp.apply, bytesOf,
+      ← hm.regs _ v hv, Nat.shiftRight_eq_div_pow]
 
 end
 

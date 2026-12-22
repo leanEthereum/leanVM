@@ -15,7 +15,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableFormsOnStack [Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMem}
+theorem tableFormsOnStack [Kraken.Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMem}
     (hs : SameOutside d d' (InRange (stackBelow m0 N) N))
     {G : Array (Array FormW)} (hG : FormsAt d m0.regs.X1.toBitVec G) :
     FormsAt d' m0.regs.X1.toBitVec G := by
@@ -26,7 +26,7 @@ theorem tableFormsOnStack [Labels] (h : Pre L rows bl Fm SL m0) {d d' : DataMem}
 
 /-- `b23`: evaluate the selector above the current table placement. -/
 theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (hee : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
     (hst : St m0 (TV SL m0 L rows bl Fm j) tableHead m)

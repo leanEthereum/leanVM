@@ -18,9 +18,9 @@ public section
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The bytes of a load of known bytes. -/
 theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs : List UInt8}
     (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
@@ -34,7 +34,7 @@ theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs 
     rw [Run.off_add]; rfl, h t h2]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A load of one byte. -/
 theorem load_byte {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {b : UInt8}
     (h : BytesAt m.dmem (r.off o) [b]) : (r.env m vars).load 0 o 1 = BitVec.ofNat 64 b.toNat := by
@@ -42,7 +42,7 @@ theorem load_byte {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {b : UI
     (by show BytesAt m.dmem (r.base + BitVec.ofNat 64 o) _; exact h)]
   simp [Int.ofBytes]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A load of a word's bytes is the word. -/
 theorem load_word {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {v : UInt64}
     (h : r.WordAt m o v) : (r.env m vars).load 0 o 8 = v.toBitVec := by

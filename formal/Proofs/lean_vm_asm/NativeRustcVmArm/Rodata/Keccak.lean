@@ -15,11 +15,11 @@ open NativeRustcArm NativeRustcVm.Data
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem rcAddr_eq : rcAddr = rodataAddr .keccakRC := rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem keccakRC_eq : NativeRustcVm.Data.keccakRC = LeanVM.Parameters.keccakRC := rfl
 
 /-- **The round constants at their label**, from the read-only data. -/

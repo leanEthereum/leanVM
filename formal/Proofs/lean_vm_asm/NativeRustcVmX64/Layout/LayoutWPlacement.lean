@@ -32,7 +32,7 @@ variable [Host] {k : Nat}
 
 /-- **`LayoutW::placement`'s contract.** -/
 theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
       (LayoutWPlacementPost L) := by
   rintro m ⟨hst, hc, hL, hmap, hnw⟩
   have hcs : (reg m .rsi).toNat < L.placements.size := by rw [hL.placements_size]; exact hc
@@ -74,7 +74,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
   have hload0 : ∀ {v : UInt64}, NativeRustcVm.WordAt m.dmem
       (off (reg m .rdi) (128 + placementBytes * c)) v → env.load 0 128 8 = v.toBitVec :=
     fun h ↦ hload (j := 0) h
-  rw [show Labels.label NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.LayoutWPlacement.b0Offset) from hp.label NativeRustcVmX64.Vm.LayoutWPlacement.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.LayoutWPlacement.b0Offset) from hp.label NativeRustcVmX64.Vm.LayoutWPlacement.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf nofun hm
     fun st hm1 hpc ↦ ?_
   obtain ⟨hk1, hmem1, hsp1⟩ := after_eq run_b0 ▸ ok_b0

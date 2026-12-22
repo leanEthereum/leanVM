@@ -76,11 +76,11 @@ variable [Host] {k : Nat}
 
 /-- **`commit_stack`'s contract.** -/
 theorem commitStack_spec (hp : Placed code k)
-    (hlad : Spec (Labels.label NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost)
-    (hrcm : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
+    (hlad : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Ladder.entryLabel) LadderPre LadderPost)
+    (hrcm : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel) (ReadCommitmentPre a s)
       (ReadCommitmentPost a s))
     (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s) := by
   rintro m0 ⟨hst, hrc, hro, hts, htok, hroots, hgot⟩
   rw [stack_eq] at hst hrc hro htok hgot
   set t := reg m0 .rdi with htdef

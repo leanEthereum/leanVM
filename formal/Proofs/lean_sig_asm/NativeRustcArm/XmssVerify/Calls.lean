@@ -39,17 +39,17 @@ variable [NativeRustcArm.Host] (hc : Callees)
 include hc
 
 theorem _root_.NativeRustcArm.Callees.memcpy :
-    Spec (label Common.Memcpy.entryLabel) MemcpyPre MemcpyPost := hc.1
+    Spec (Kraken.label! Common.Memcpy.entryLabel) MemcpyPre MemcpyPost := hc.1
 theorem _root_.NativeRustcArm.Callees.memset :
-    Spec (label Common.Memset.entryLabel) MemsetPre MemsetPost := hc.2.1
+    Spec (Kraken.label! Common.Memset.entryLabel) MemsetPre MemsetPost := hc.2.1
 theorem _root_.NativeRustcArm.Callees.update :
-    Spec (label Common.Update.entryLabel) UpdatePre UpdatePost := hc.2.2.1
+    Spec (Kraken.label! Common.Update.entryLabel) UpdatePre UpdatePost := hc.2.2.1
 theorem _root_.NativeRustcArm.Callees.finalize :
-    Spec (label Common.Finalize.entryLabel) FinalizePre FinalizePost := hc.2.2.2.1
+    Spec (Kraken.label! Common.Finalize.entryLabel) FinalizePre FinalizePost := hc.2.2.2.1
 theorem _root_.NativeRustcArm.Callees.keccakF :
-    Spec (label Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := hc.2.2.2.2.1
+    Spec (Kraken.label! Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := hc.2.2.2.2.1
 theorem _root_.NativeRustcArm.Callees.hash :
-    Spec (label Common.Hash.entryLabel) HashPre HashPost := hc.2.2.2.2.2
+    Spec (Kraken.label! Common.Hash.entryLabel) HashPre HashPost := hc.2.2.2.2.2
 
 end
 
@@ -58,9 +58,9 @@ theorem getXReg_X1 (m : MachineData) : m.regs.getXReg .X1 = m.regs.X1 := rfl
 
 namespace Run
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's byte `i` of the bytes at `a`. -/
 theorem off_add (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := by
   simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
@@ -195,7 +195,7 @@ theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
 
 /-! ## Postconditions -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `memset(a, c, n)`**: the `n` bytes `c`, the rest kept. -/
 theorem memset_out {m m' : MachineData} {a n : Nat} (h0 : RegIs m .X0 (r.off a))
     (h2 : m.regs.X2.toNat = n) (h : MemsetPost m m') :
@@ -205,7 +205,7 @@ theorem memset_out {m m' : MachineData} {a n : Nat} (h0 : RegIs m .X0 (r.off a))
   rw [h2, ← getXReg_X0 m, h0] at h
   exact ⟨h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inl hp, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `memcpy(a, b, n)`**: the `n` bytes from `b`, the rest kept. -/
 theorem memcpy_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .X0 (r.off a))
     (h1 : RegIs m .X1 (r.off b)) (h2 : m.regs.X2.toNat = n) (h : MemcpyPost m m') :
@@ -215,7 +215,7 @@ theorem memcpy_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .X0 (r.off a
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1] at h
   exact ⟨h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inl hp, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `Hasher::update(a, b, n)`**: the hasher has absorbed the `n` bytes from `b` too, the
 rest kept. -/
 theorem update_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .X0 (r.off a))
@@ -227,7 +227,7 @@ theorem update_out {m m' : MachineData} {a b n : Nat} (h0 : RegIs m .X0 (r.off a
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1] at h
   exact ⟨h.2.1, h.2.2.1, h.2.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `Hasher::finalize(o, a)`**: the 32 bytes at `o` the hasher's digest, the rest kept. -/
 theorem finalize_out {m m' : MachineData} {o a : Nat} (h0 : RegIs m .X0 (r.off o))
     (h1 : RegIs m .X1 (r.off a)) (h : FinalizePost m m') :
@@ -237,7 +237,7 @@ theorem finalize_out {m m' : MachineData} {o a : Nat} (h0 : RegIs m .X0 (r.off o
   rw [← getXReg_X0 m, h0, ← getXReg_X1 m, h1] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `keccak256::hash(o, a, n)`**: the 32 bytes at `o` the Keccak-256 of the `n` bytes at
 `a`, the rest kept. -/
 theorem hash_out {m m' : MachineData} {o a n : Nat} (h0 : RegIs m .X0 (r.off o))
@@ -248,7 +248,7 @@ theorem hash_out {m m' : MachineData} {o a n : Nat} (h0 : RegIs m .X0 (r.off o))
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **After `keccak_f(a)`**: the 200 bytes at `a` permuted, the rest kept. -/
 theorem keccakF_out {m m' : MachineData} {a : Nat} (h0 : RegIs m .X0 (r.off a))
     (h : KeccakFPost m m') :

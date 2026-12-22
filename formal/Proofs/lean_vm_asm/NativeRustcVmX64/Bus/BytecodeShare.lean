@@ -199,7 +199,7 @@ private theorem run_sc (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
 /-- The pinned cubic bytecode-sharing call, including all rejection paths and caller memory. -/
 public theorem bytecodeShare_spec (hp : Placed code k) (hrs : ReadSpec a) (hsc : ScSpec a)
     (hek : EqSpec) (hdot : DotSpec) (hmul : MulSpec) (hset : SetSpec) :
-    Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s0) (BytecodeSharePost a s0) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BytecodeShare.entryLabel) (BytecodeSharePre a s0) (BytecodeSharePost a s0) := by
   intro m0 h
   let ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have wf := wf_envB h (fun _ hx ↦ hx) ret

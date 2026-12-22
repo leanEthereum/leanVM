@@ -43,7 +43,7 @@ private theorem arg_wf (c : Ctx a s0 level ba b w m0) {st : MachineData} (hf : F
     omega
 
 private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hsq : ∀ a s, Spec (label NativeRustcVmArm.Vm.SampleQueries.entryLabel)
+    (hsq : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
     {st : MachineState} {folded : Array EW} {s2 : TState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hl : Live m0 st.data folded)
@@ -139,8 +139,8 @@ private theorem sample (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (by rw [hrun, C2]; exact run_bind_some hres)
 
 theorem queries (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hgr : ∀ a s, Spec (label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hsq : ∀ a s, Spec (label NativeRustcVmArm.Vm.SampleQueries.entryLabel)
+    (hgr : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hsq : ∀ a s, Spec (Kraken.label! NativeRustcVmArm.Vm.SampleQueries.entryLabel)
       (SampleQueriesPre a s) (SampleQueriesPost a s))
     {st : MachineState} {folded : Array EW} {s1 : TState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hl : Live m0 st.data folded)

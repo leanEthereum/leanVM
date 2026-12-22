@@ -30,7 +30,7 @@ theorem noW0_mono {S : SState} {o n o' n' : Nat} (h : noW0 S o n = true) (h1 : o
 
 /-- **Frame bytes kept by a block** of an environment whose region 0 is the frame, which does not
 write them. -/
-theorem bytesAt_of_block (r : Run) [Labels] {m m' : MachineData} {env : Env}
+theorem bytesAt_of_block (r : Run) [Kraken.Labels] {m m' : MachineData} {env : Env}
     (hb : env.regions[0]? = some (r.base, 16944))
     {S' : SState} (hm' : Match env S' m') {o N : Nat}
     {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hn : noW0 S' o N = true)
@@ -42,11 +42,11 @@ theorem bytesAt_of_block (r : Run) [Labels] {m m' : MachineData} {env : Env}
     exact ⟨by omega, noW0_mono hn le_rfl (by omega)⟩) hmem
   exact this.1.2
 
-theorem regIs_saved [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
+theorem regIs_saved [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
     (hx : calleeSaved x = true) {v : BitVec 64} (h : Run.RegIs m₁ x v) : Run.RegIs m₂ x v :=
   (hS.1 x hx).trans h
 
-theorem low4_saved [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
+theorem low4_saved [Kraken.Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
     (hx : calleeSaved x = true) {bs : List UInt8} (h : Low4 (reg m₁ x) bs) : Low4 (reg m₂ x) bs :=
   h.of_eq (hS.1 x hx)
 

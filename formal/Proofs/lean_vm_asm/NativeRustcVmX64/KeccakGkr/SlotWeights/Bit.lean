@@ -112,7 +112,7 @@ theorem rowWF (h : PreOk m0 segment weights slots) {d : MachineData} (hc : Ctx m
     omega
 
 theorem slice_mul (hp : Placed code k) (h : PreOk m0 segment weights slots)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {lane z : Nat} (hz : z < 64) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SliceHead m0 segment weights slots lane z st.data) :

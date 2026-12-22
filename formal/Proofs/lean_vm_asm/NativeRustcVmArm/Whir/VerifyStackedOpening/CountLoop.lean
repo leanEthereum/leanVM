@@ -30,14 +30,14 @@ end
 public section
 
 /-- A scaled index, as the executor computes it. -/
-theorem idx_eval' [Labels] {env : Env} {x : Sym} (hn : (x.eval env).toNat < 2 ^ 61) :
+theorem idx_eval' [Kraken.Labels] {env : Env} {x : Sym} (hn : (x.eval env).toNat < 2 ^ 61) :
     ((Sym.un (.memExtend ⟨.UXTX, .E3⟩) .W64 x).eval env).toNat = 8 * (x.eval env).toNat := by
   simp only [Sym.eval, UnOp.apply]
   simp [BitVec.apply_mem_extend, BitVec.unsigned, Int.shiftLeft_eq, BitVec.toNat_ofInt]
   omega
 
 /-- Three times a column, as the executor computes it. -/
-theorem t3_eval [Labels] {env : Env} {r : XReg} {c : Nat} (h : env.regs r = BitVec.ofNat 64 c)
+theorem t3_eval [Kraken.Labels] {env : Env} {r : XReg} {c : Nat} (h : env.regs r = BitVec.ofNat 64 c)
     (hc : c < 2 ^ 62) : ((t3 r).eval env).toNat = 3 * c := by
   simp only [t3, Sym.eval, BinOp.apply, UnOp.apply, h, Sym.low_W64, Sym.ext_W64, shiftW]
   simp [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
@@ -155,7 +155,7 @@ theorem cnt_step (hp : Placed code k)
         rw [this]
         rfl
     simp only [hc1, ↓reduceIte] at hpc3
-    rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_2_at]
+    rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.label_2 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_2_at]
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
@@ -253,7 +253,7 @@ theorem cnt_step (hp : Placed code k)
       exact hsub _ hc.x11
     · by_cases he : i + 1 = cs.size
       · simp only [he, decide_true, ↓reduceIte] at hpc2
-        rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b5Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b5Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_5_at]
+        rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b5Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b5Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_5_at]
           at hpc2
         exact .inr ⟨hpc2, he⟩
       · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
@@ -309,7 +309,7 @@ theorem cnt_step (hp : Placed code k)
       · simp only [he, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc4
         exact .inr ⟨hpc4, he⟩
       · simp only [he, decide_false, Bool.not_false, ↓reduceIte] at hpc4
-        rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_3_at]
+        rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.VerifyStackedOpening.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b3Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_3_at]
           at hpc4
         exact .inl ⟨hpc4, by omega⟩
 

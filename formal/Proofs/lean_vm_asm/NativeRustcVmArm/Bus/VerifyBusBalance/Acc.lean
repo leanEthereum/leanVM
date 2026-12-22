@@ -23,7 +23,7 @@ def accWrites (m0 : MachineData) (o : Nat) : List (BitVec 64 × Nat) :=
 def AccInput (m0 m : MachineData) (o : Nat) (p : BitVec 64) (n : Nat) : Prop :=
   InOk m p n accumulateSideStack ∧ ∀ y ∈ accWrites m0 o, Apart p n y.1 y.2
 
-structure AccReady [Labels] (m0 m : MachineData) (side o ol : Nat) (it : NativeRustcVm.Data.Item) : Prop where
+structure AccReady [Kraken.Labels] (m0 m : MachineData) (side o ol : Nat) (it : NativeRustcVm.Data.Item) : Prop where
   x0 : m.regs.X0.toBitVec = loc m0 o
   x1 : m.regs.X1 = m0.regs.X2
   x2 : m.regs.X2.toBitVec = scratch m0
@@ -41,9 +41,9 @@ end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem forms_le_bus : formsBytes ≤ busBytes := by
   change busPointOff ≤ busBytes
   rw [busPointOff_eq, busBytes_eq]
@@ -123,10 +123,10 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- Apply the exact accumulator spec, deriving its fit from the untouched slots of that side. -/
 theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : Body m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side o ol : Nat} {it : NativeRustcVm.Data.Item} (A : AccReady m0 st.data side o ol it)
     (hside : side < 3) (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (ho : o + 32 ≤ 7072) (hol : ol + busLayoutBytes ≤ o) (hlo : 64 ≤ o)

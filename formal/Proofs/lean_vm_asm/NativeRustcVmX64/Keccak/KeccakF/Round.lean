@@ -84,7 +84,7 @@ theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
     · exact allOf_imp (fun p hp h => by
         rw [stAfter_succ m0 hi, lane_round _ _ (hs p hp), par_eq]
         exact h) hslots
-  · have hlab : Labels.label NativeRustcVmX64.Vm.KeccakF.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b2Offset) := hp.label NativeRustcVmX64.Vm.KeccakF.label_1_at
+  · have hlab : Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.label_1 = Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b2Offset) := hp.label NativeRustcVmX64.Vm.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]
     sym_simp

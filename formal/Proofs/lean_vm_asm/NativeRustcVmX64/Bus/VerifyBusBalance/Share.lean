@@ -170,7 +170,7 @@ theorem localSlice {m : MachineData} {a : BitVec 64} {pt : Array EW} (h : EWsAt 
   apply Array.ext'
   simp
 
-theorem clCopyEW [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+theorem clCopyEW [Kraken.Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} (hm : Match (frameEnv m0 st 7168 rest (fun _ ↦ 0) ret) S st')
     {dst src : Nat} (hcap : dst + 24 ≤ 7176) {x : EW} (hx : EWAt st.dmem (loc m0 src) x)
     (h₀ : ∀ j < 8, findWrite 0 (dst + j) S.mem = some (.load 0 src 8, j))
@@ -263,11 +263,11 @@ abbrev ShareRun (aState : TState) (L : LayoutW) (w pt tv mem : Array EW)
     ((bytecodeShare w (pt.extract 0 L.logBytecode)).run s).bind fun y ↦
       some (resultOf L w beta pt tv mem mf bf y.1.1 y.1.2.1 y.1.2.2, y.2)
 
-abbrev ByteExtend [Labels] := Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel)
+abbrev ByteExtend [Kraken.Labels] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW67Extend.entryLabel)
   (BufEWExtendPre 67) (BufEWExtendPost 67)
 
-abbrev ByteShareSpec [Labels] (a : NativeRustcVm.Region) :=
-  ∀ s, Spec (Labels.label NativeRustcVmX64.Vm.BytecodeShare.entryLabel)
+abbrev ByteShareSpec [Kraken.Labels] (a : NativeRustcVm.Region) :=
+  ∀ s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BytecodeShare.entryLabel)
     (BytecodeSharePre a s) (BytecodeSharePost a s)
 
 

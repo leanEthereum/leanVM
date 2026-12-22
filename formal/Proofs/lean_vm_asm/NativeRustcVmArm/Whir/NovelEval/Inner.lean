@@ -90,7 +90,7 @@ theorem BasisFit.start {m0 st : MachineData} (h19 : st.regs.X19 = m0.regs.X0)
   · intro _ _ h; contradiction
 
 /-- Inputs are read-only and disjoint from the body frame. -/
-theorem basis_env [Labels] {m0 st : MachineData} (hpre : NovelEvalPre m0)
+theorem basis_env [Kraken.Labels] {m0 st : MachineData} (hpre : NovelEvalPre m0)
     (hfr : NFrame m0 st) {V : BasisView} (hfit : BasisFit m0 st V) (j : Option Nat)
     (hj : ∀ i ∈ j, i < wn m0) (h22 : j.isSome → V.reg .X22 = some (.arg .X3)) :
     (Env.ofMachine st (basisRegions m0 j)).WF ∧
@@ -148,7 +148,7 @@ private theorem what_word {m0 st : MachineData} (hpre : NovelEvalPre m0) (hfr : 
   rw [← he]
   exact NativeRustcVm.wordAt_of_mapped hw
 
-private theorem decoded [Labels] {m0 st : MachineData} {V : BasisView} {j : Option Nat}
+private theorem decoded [Kraken.Labels] {m0 st : MachineData} {V : BasisView} {j : Option Nat}
     (hpre : NovelEvalPre m0) (hfr : NFrame m0 st) (hf : BasisFit m0 st V)
     (hj : ∀ i ∈ j, i < wn m0) {v : Sym} {e : BasisExpr} (he : V.decode j v = some e) :
     v.eval (Env.ofMachine st (basisRegions m0 j)) = (e.eval m0).toBitVec := by
@@ -204,7 +204,7 @@ private theorem decoded [Labels] {m0 st : MachineData} {V : BasisView} {j : Opti
           next => contradiction
   | _ => contradiction
 
-private theorem advance_fit [Labels] {m0 st st' : MachineData} {V : BasisView} {j : Option Nat}
+private theorem advance_fit [Kraken.Labels] {m0 st st' : MachineData} {V : BasisView} {j : Option Nat}
     {S : SState} (hpre : NovelEvalPre m0) (hfr : NFrame m0 st) (hf : BasisFit m0 st V)
     (hj : ∀ i ∈ j, i < wn m0)
     (hm : Match (Env.ofMachine st (basisRegions m0 j)) S st') :
@@ -294,7 +294,7 @@ theorem basis_block {m0 : MachineData} {st : MachineState} {V : BasisView} {ds :
 theorem basis_call {env : Env} {next : Int64} {m0 : MachineData} {st : MachineState}
     {V : BasisView} {Q : MachineState → Prop} (hpre : NovelEvalPre m0)
     (hfr : NFrame m0 st.data) (hf : BasisFit m0 st.data V)
-    (hmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.label! NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
     (hpc : PcOk env (.call NativeRustcVmArm.Vm.Kmul.entryLabel) next st)
     (cont : ∀ u, NFrame m0 u.data → BasisFit m0 u.data V.call → u.pc = next →
       Eventually (step1 Host.exe) Q u) : Eventually (step1 Host.exe) Q st := by

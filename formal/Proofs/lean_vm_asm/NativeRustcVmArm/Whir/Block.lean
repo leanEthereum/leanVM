@@ -20,13 +20,13 @@ theorem getXReg_init (r : XReg) : (init [] .sp).reg r = some (.reg r) := by
   cases r <;> rfl
 
 /-- A register a block set. -/
-theorem reg_of [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem reg_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : XReg} {v : Sym} (h : S.reg r = some v) {w : UInt64} (hv : v.eval env = w.toBitVec) :
     m.regs.getXReg r = w :=
   UInt64.toBitVec_inj.mp ((hm.regs r v h).trans hv)
 
 /-- A register's value, as the final `Match` gives it. -/
-theorem reg_val [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem reg_val [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : XReg} {v : Sym} (h : S.reg r = some v) :
     (m.regs.getXReg r).toBitVec = v.eval env :=
   hm.regs r v h

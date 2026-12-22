@@ -443,7 +443,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
   have loadStop : (benv m x.data a').load 0 144 8 = stop :=
     (load_word xStop).trans (UInt64.toBitVec_ofBitVec _)
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64] at py
-  change y.pc = (if !(a' + 24#64 == (benv m x.data a').load 0 144 8) then Labels.label p.back
+  change y.pc = (if !(a' + 24#64 == (benv m x.data a').load 0 144 8) then Kraken.Labels.label! p.back
     else Host.addrOf (k + p.store + p.storeBlock.length)) at py
   rw [loadStop, hdone, Nat.add_assoc, write_next] at py
   have keep {r : XReg} (hr : r ∈ [.X26, .X29] ++ p.extra) :

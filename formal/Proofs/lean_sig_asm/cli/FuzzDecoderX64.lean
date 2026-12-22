@@ -82,7 +82,6 @@ def runSweep (elfPath : String) : IO UInt32 := do
       return 2
   let labels := lay.labelTable spec
   let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
-  let lookupGot := lay.lookupGot
   let mut totalInsns : Nat := 0
   let mut totalMuts : Nat := 0
   let mut acceptedCount : Nat := 0
@@ -94,16 +93,19 @@ def runSweep (elfPath : String) : IO UInt32 := do
     let mut instrIdx : Nat := 0
     let mut szRest := szs
     for d in prog do
-      match d with
-      | .label _ => pure ()
-      | .instr expected =>
+      -- An instruction is matched by the decoder; an alignment's or a `nop` directive's bytes are
+      -- NOP padding (`none`).
+      let site : Option (Option Instr) := match d with
+        | .instr i => some (some i)
+        | .align _ _ | .nop _ => some none
+        | _ => none
+      match site with
+      | none => pure ()
+      | some expected? =>
         let sz := szRest.headD 0
         szRest := szRest.tailD []
         let pc := fnVaddr + off
         let origHex := bytesToHex slice off sz
-        let isNopAlign := match expected with
-          | .regular _ _ (.nopalign _ _) => true
-          | _ => false
         -- Extract exact instruction slice (+ trailing pad bytes for variable-length re-decode)
         let tailAvail := min 16 (slice.size - off)
         let baseChunk := ByteArray.mk (slice.data.extract off (off + tailAvail))
@@ -114,14 +116,14 @@ def runSweep (elfPath : String) : IO UInt32 := do
             let mutChunk := flipBit baseChunk byteIdx bit
             -- `some own` for an accepted mutation, `own` when it matches without `spec.allowExt`.
             let verdict : Option Bool :=
-              if isNopAlign then
-                if checkNopPadding mutChunk 0 sz then some true else none
-              else
+              match expected? with
+              | none => if checkNopPadding mutChunk 0 sz then some true else none
+              | some expected =>
                 match decodeX64Instr mutChunk 0 pc with
                 | .ok (decoded, decLen) =>
                   if decLen == sz &&
-                      x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt then
-                    some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot fun _ => false)
+                      x64InstrMatches expected decoded pc (pc + decLen) lookupLabel spec.allowExt then
+                    some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel fun _ => false)
                   else none
                 | .error _ => none
             if let some own := verdict then
@@ -130,7 +132,7 @@ def runSweep (elfPath : String) : IO UInt32 := do
               IO.println s!"ACCEPTED bit {fnName} {instrIdx} {hexNat pc} {origHex} {mutHex} \
                 {if own then "own" else "ext"} byte={byteIdx} bit={bit}"
         -- 2. Prefix-injection check (must never accept prepended forbidden/extra prefix with same length or longer)
-        if !isNopAlign then
+        if let some expected := expected? then
           let prefixes : List UInt8 := [0x66, 0x67, 0xF0, 0xF2, 0xF3, 0xC4, 0xC5, 0x62, 0x2E, 0x64, 0x65]
           for pfx in prefixes do
             totalMuts := totalMuts + 1
@@ -138,8 +140,8 @@ def runSweep (elfPath : String) : IO UInt32 := do
             let verdict : Option Bool :=
               match decodeX64Instr prefChunk 0 pc with
               | .ok (decoded, decLen) =>
-                if x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt then
-                  some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot fun _ => false)
+                if x64InstrMatches expected decoded pc (pc + decLen) lookupLabel spec.allowExt then
+                  some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel fun _ => false)
                 else none
               | .error _ => none
             if let some own := verdict then
@@ -150,7 +152,6 @@ def runSweep (elfPath : String) : IO UInt32 := do
         off := off + sz
         instrIdx := instrIdx + 1
         totalInsns := totalInsns + 1
-      | _ => pure ()
   IO.println s!"SUMMARY x86_64 insns={totalInsns} mutations={totalMuts} accepted={acceptedCount}"
   return 0
 
@@ -176,7 +177,7 @@ def runDumpInsns (elfPath : String) : IO UInt32 := do
     let mut szRest := szs
     for d in prog do
       match d with
-      | .instr (.regular _ _ (.nopalign _ _)) =>
+      | .align _ _ | .nop _ =>
         let sz := szRest.headD 0
         szRest := szRest.tailD []
         off := off + sz

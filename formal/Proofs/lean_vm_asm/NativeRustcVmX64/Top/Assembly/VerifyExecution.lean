@@ -24,11 +24,11 @@ public section
 variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
-theorem keccakPhase : ∀ a s layout evals, Spec (label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+theorem keccakPhase : ∀ a s layout evals, Spec (Kraken.label! NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) :=
   KeccakGkr.KeccakPhase.keccakPhase_spec (placed_KeccakPhase hP) (verifyKeccak hP)
 
-theorem verifyExecution : ∀ a s, Spec (label NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
+theorem verifyExecution : ∀ a s, Spec (Kraken.label! NativeRustcVmX64.Vm.VerifyExecution.entryLabel)
     (VerifyExecutionPre a s) (VerifyExecutionPost a s) :=
   Top.VerifyExecution.verifyExecution_spec (placed_VerifyExecution hP) (readAnnouncedSizes hP)
     (commitStack hP) (readOod hP) (verifyBusBalance hP) (tablePhase hP)

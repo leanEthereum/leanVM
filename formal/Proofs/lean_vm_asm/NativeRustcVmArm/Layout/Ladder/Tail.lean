@@ -27,7 +27,7 @@ theorem wordAt_conv {d : Mem 64} {a : BitVec 64} {x : UInt64} {n : Nat} (h : Wor
     (hx : x.toNat = n) : WordAt d a n.toUInt64 := by
   rw [← hx, toUInt64_toNat]; exact h
 
-theorem ptr_zero_eval [Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
+theorem ptr_zero_eval [Kraken.Labels] (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r := by
   simp [Sym.eval]
 
 /-- Three words from `o + j`. -/

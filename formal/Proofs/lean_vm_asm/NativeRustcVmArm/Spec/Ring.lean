@@ -135,7 +135,7 @@ def RingTargetPost (m m' : MachineData) : Prop :=
     Changes m m' ringTargetStack m.regs.X0.toBitVec 24 ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- `ring_switch`'s precondition: the `TState` at X0 represents `s`; `s`'s 64 slices at X1,
 apart from the `TState` and from the `RingW` at X2 (`OutOk`). -/

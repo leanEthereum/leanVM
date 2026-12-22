@@ -22,19 +22,19 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 @[expose] public section
 
 /-- The frame's regions and the 40-byte public key. -/
-abbrev regsPk (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsPk (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.pkPtr, 40)]
 
 /-- The frame's regions and the 6772-byte raw signature. -/
-abbrev regsSig (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsSig (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.sigPtr, 6772)]
 
 /-- The frame's regions, the 6772-byte raw signature and the 40-byte message. -/
-abbrev regsMsg (r : Run) [Labels] : List (BitVec 64 × Nat) :=
+abbrev regsMsg (r : Run) [Kraken.Labels] : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.sigPtr, 6772), (r.msgPtr, 40)]
 
 /-- The frame's regions and FORS opening `c` (220 bytes of the raw signature). -/
-abbrev regsOpen (r : Run) [Labels] (c : Nat) : List (BitVec 64 × Nat) :=
+abbrev regsOpen (r : Run) [Kraken.Labels] (c : Nat) : List (BitVec 64 × Nat) :=
   r.frameRegs ++ [(r.sigPtr + BitVec.ofNat 64 (20 + 220 * c), 220)]
 
 /-- Environment with `regions` where regions 2, 3, 4 (GOT slots and external input) are read-only. -/
@@ -44,7 +44,7 @@ abbrev envExt (m : MachineData) (regions : List (BitVec 64 × Nat))
 
 /-- Environment of `regsMsg`, where regions 2, 3, 4, 5 (GOT slots, signature, message) are
 read-only. -/
-abbrev envMsg (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
+abbrev envMsg (r : Run) [Kraken.Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
     (ret : BitVec 64 := 0) : Env :=
   { Env.ofMachine m (regsMsg r) vars ret with roRegions := [2, 3, 4, 5] }
 
@@ -63,7 +63,7 @@ theorem bytesAt_sub {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt
   rw [addr_add, h (k + i) (by omega)]
   simp [slice]
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A slice of the raw signature at `r.sigPtr + k`. -/
 theorem sig_slice (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
@@ -239,8 +239,8 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
           rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
           bv_omega
-        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
-        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
+        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr, gotLabel]
+        · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr, gotLabel]
     · intro i hi
       simpa [Sym.eval, Env.base, regsSig, Run.frameRegs] using
         r.got_byte hpre hF.2.2.1 (by simp : "memcpy" ∈ _) hi
@@ -268,8 +268,8 @@ theorem match_msg (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbp : Run.
           · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
             rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
             bv_omega
-          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
-          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
+          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr, gotLabel]
+          · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr, gotLabel]
       · intro i hi
         simpa [Sym.eval, Env.base, regsMsg, Run.frameRegs] using
           r.got_byte hpre hF.2.2.1 (by simp : "memcpy" ∈ _) hi

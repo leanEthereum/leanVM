@@ -48,7 +48,7 @@ theorem missK_spec {S : SState} (h : missK S = true) {w : Write} (hw : w ∈ S.m
   exact ⟨this.1.1.1, this.1.1.2, this.1.2, this.2⟩
 
 /-- A frame byte from `lo` to `hi` that the block's writes (`missK`) miss. -/
-theorem frame_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem frame_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[0]? = some (stackBelow m0 224, 232)) (hk : missK S = true) {j : Nat}
     (hj : (40 ≤ j ∧ j < 48) ∨ (72 ≤ j ∧ j < 96) ∨ (120 ≤ j ∧ j < 176)) :
     m.dmem.get? (stackBelow m0 224 + BitVec.ofNat 64 j) =
@@ -61,14 +61,14 @@ theorem frame_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Mat
     have := missK_spec hk hw
     omega
 
-theorem cur_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem cur_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[0]? = some (stackBelow m0 224, 232)) (hk : missK S = true) {w : UInt64}
     (h : WordAt env.mem0 (fC m0) w) : WordAt m.dmem (fC m0) w := fun i hi ↦ by
   rw [NativeRustcVm.length_wordBytes] at hi
   rw [NativeRustcVm.addr_add_add, frame_keep hm hb hk (by omega), ← NativeRustcVm.addr_add_add]
   exact h i (by rw [NativeRustcVm.length_wordBytes]; exact hi)
 
-theorem res_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem res_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[0]? = some (stackBelow m0 224, 232)) (hk : missK S = true) {x : Option EW}
     (h : OptEWAt env.mem0 (fR m0) x) : OptEWAt m.dmem (fR m0) x := by
   have kb : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 32 →
@@ -88,7 +88,7 @@ theorem res_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match
       (by simp [NativeRustcVm.length_ewBytes]) h.2⟩
 
 /-- `low` kept by a block whose writes are all in the frame. -/
-theorem low_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem low_keep [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hb : env.regions[4]? = some (lA m0, nL)) (hk : missK S = true) {xs : List EW}
     (hl : 24 * xs.length ≤ nL) (h : EWsAt env.mem0 (lA m0) xs) : EWsAt m.dmem (lA m0) xs := by
   have hno : S.mem.all (fun w ↦ w.r != 4) = true :=
@@ -98,7 +98,7 @@ theorem low_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- A complete extension word within the frame's protected slots. -/
-theorem ew_frame_keep [Labels] {env : Env} {T : SState} {m : MachineData} {o : Nat}
+theorem ew_frame_keep [Kraken.Labels] {env : Env} {T : SState} {m : MachineData} {o : Nat}
     (hm : Match env T m) (hb : env.regions[0]? = some (stackBelow m0 224, 232))
     (hk : missK T = true) (hslot : 120 ≤ o ∧ o + 24 ≤ 176) {v : EW}
     (h : EWAt env.mem0 (stackBelow m0 224 + BitVec.ofNat 64 o) v) :

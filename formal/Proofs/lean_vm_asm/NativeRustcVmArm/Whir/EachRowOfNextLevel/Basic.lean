@@ -106,10 +106,10 @@ theorem wfFrame (h : StackOk m0 N) (hk : Kept m0.dmem d.dmem) : (envAt m0 d).WF 
 theorem wfInput (h : StackOk m0 N) (f : FR m0 d) {p : BitVec 64} {n : Nat} (hin : WhirIn m0 p n N) :
     (envAt m0 d [(p, n)]).WF := EachRow.frameWf_arg f h frame_le hin
 
-theorem frameMatch [Labels] (h : StackOk m0 N) (f : FR m0 d) : Match (envAt m0 d) frameS d :=
+theorem frameMatch [Kraken.Labels] (h : StackOk m0 N) (f : FR m0 d) : Match (envAt m0 d) frameS d :=
   EachRow.frameMatch f h frame_le (by decide)
 
-theorem oneMatch [Labels] (h : StackOk m0 N) (f : FR m0 d) {p : BitVec 64} {n : Nat} {r : XReg}
+theorem oneMatch [Kraken.Labels] (h : StackOk m0 N) (f : FR m0 d) {p : BitVec 64} {n : Nat} {r : XReg}
     (hx : rg d r = p) :
     Match (envAt m0 d [(p, n)]) (init [(F, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) d :=
   EachRow.frameMatch_arg f h frame_le (by decide) (by simpa using hx)

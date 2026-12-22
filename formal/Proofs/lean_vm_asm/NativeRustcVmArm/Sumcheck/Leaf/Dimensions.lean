@@ -61,7 +61,7 @@ public section
 
 variable {m d d' : MachineData} {r : RowsW} {a : NativeRustcVm.Region} {P : BitVec 64}
 
-private theorem keep [Labels] {S T : SState} {e : Env} (h : Match e S d) (h' : Match e T d')
+private theorem keep [Kraken.Labels] {S T : SState} {e : Env} (h : Match e S d) (h' : Match e T d')
     {rs : List XReg} (hs : Keep S rs) (ht : Keep T rs) :
     ∀ x ∈ rs, d'.regs.getXReg x = d.regs.getXReg x :=
   fun x hx ↦ Match.reg_eq h h' (hs x hx) (ht x hx)
@@ -112,13 +112,13 @@ private theorem Input.envWF (g : Input m a r P) (h : StackOk m keccak256WordsLea
   ⟨⟨frame_map h hb.frame.kept, frame_nw h⟩, ⟨Mapped.keeps g.rowsMap hb.frame.kept, g.rWrap⟩, trivial⟩
   (List.pairwise_pair.mpr (Apart.symm' (apart_frame g.rStack h.2.1 (by decide))))
 
-private theorem Input.envMatch [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
+private theorem Input.envMatch [Kraken.Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
     (hx : d.regs.X23 = m.regs.X3) : Match (rowsEnv m d) rowsS d :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_al h, rfl, nofun, trivial⟩
     (hb.frame.sp.trans (eval_ptr00 (F := 352) _ rfl).symm)
     ⟨known_ptr rfl (congrArg UInt64.toBitVec hx), trivial⟩ trivial trivial trivial
 
-private theorem Body.rowsStep [Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
+private theorem Body.rowsStep [Kraken.Labels] (h : StackOk m keccak256WordsLeafStack) (hb : Body m d)
     {S : SState} (hwf : (rowsEnv m d).WF) (hm : Match (rowsEnv m d) S d')
     (hok : MidOk slots S = true) (hW : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 352) : Body m d' := by
   have hs := sameOutside_region hwf hm (r := 0) rfl fun w hw ↦ ⟨(hW w hw).1, Nat.zero_le _, (hW w hw).2⟩
@@ -126,7 +126,7 @@ private theorem Body.rowsStep [Labels] (h : StackOk m keccak256WordsLeafStack) (
     (hs p (fun hq ↦ hp (stk_frame h hq))).trans (hb.same p hp)⟩
 
 section
-variable [Labels] {e : Env}
+variable [Kraken.Labels] {e : Env}
 
 /-- A valid row makes both multiply and subtraction overflow checks false. -/
 private theorem rowArithmetic (g : Input m a r P)

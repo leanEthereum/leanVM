@@ -137,7 +137,7 @@ theorem mask_pair (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact Bus.Gkr.reg_of hh rfl
-  · have he : Labels.label label_8 = Host.addrOf (k + b11Offset) := hp.label (j := b11Offset) label_8_at
+  · have he : Kraken.Labels.label! label_8 = Host.addrOf (k + b11Offset) := hp.label (j := b11Offset) label_8_at
     have htest : CmpOp.apply .eq .W64 (st.data.regs.getXReg .X18).toBitVec (BitVec.ofNat 64 2) =
         decide (left = 2) := by
       rw [eq_apply]

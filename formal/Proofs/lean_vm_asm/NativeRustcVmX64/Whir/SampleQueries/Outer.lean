@@ -57,7 +57,7 @@ private theorem squeeze_buf (h : SampleQueriesPre a s0 m) {d d' : MachineData} {
 /-- `b6` pushes the caller's index and remainder into locals, calls the real cubic squeeze,
 then returns with the challenge at offset 72 and the query buffer unchanged. -/
 theorem squeezeStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64} (hh : Outer m a s0 j r s qs st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b7Offset) ∧
@@ -88,7 +88,7 @@ theorem squeezeStep (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     intro o ha hb i hi hq
     rw [Sym.inRange_iff (by omega), toNat_off (by omega)] at hq
     omega
-  have hre : st1.pc = Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel ∧
+  have hre : st1.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b6Offset + b6.length) := pc1
   refine atc.squeeze c hsq slots_le (by rfl : 144 + squeezeStack ≤ sampleQueriesStack)
     (ob := 72) (by decide) (by decide) (by decide) (hm.regs _ _ hdi)

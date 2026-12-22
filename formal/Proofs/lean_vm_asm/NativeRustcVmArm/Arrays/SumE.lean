@@ -70,7 +70,7 @@ structure Base (m s : MachineData) : Prop where
   x2 : s.regs.X2 = m.regs.X2
   x30 : s.regs.X30 = m.regs.X30
 
-theorem Base.step [Labels] {m s s' : MachineData} {env : Env} {A S : SState}
+theorem Base.step [Kraken.Labels] {m s s' : MachineData} {env : Env} {A S : SState}
     (h : Base m s) (hm : Match env A s) (hm' : Match env S s') (wf : env.WF)
     (hd : s.dmem = env.mem0) (hk : keepsAll A S keptRegs = true) : Base m s' := by
   have hsub : keepsAll A S (calleeRegs.filter fun r ↦ !inSlots slots r) = true := by
@@ -86,7 +86,7 @@ theorem Base.step [Labels] {m s s' : MachineData} {env : Env} {A S : SState}
     (e .X1 (by simp [keptRegs])).trans h.x1, (e .X2 (by simp [keptRegs])).trans h.x2,
     (e .X30 (by simp [keptRegs])).trans h.x30⟩
 
-theorem Base.regs [Labels] {m s s' : MachineData} {S : SState} (h : Base m s)
+theorem Base.regs [Kraken.Labels] {m s s' : MachineData} {S : SState} (h : Base m s)
     (hm : Match (Env.ofMachine s []) S s') (hk : keepsAll regsS S keptRegs = true) : Base m s' :=
   h.step (match_nil _) hm (Env.wf_nil _) rfl hk
 
@@ -411,7 +411,7 @@ private theorem load_c2 {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
   exact laneLoad hpre h hi (c := 2) (by decide) hoff
 
 omit [Host] in
-private theorem blockMatch [Labels] {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
+private theorem blockMatch [Kraken.Labels] {m s : MachineData} (hpre : SumEPre m) (h : Base m s)
     {o t : Nat} (ho : o = 96 * t) (ht : 4 * t + 4 ≤ len m) :
     let env := Env.ofMachine s [(addr m + BitVec.ofNat 64 o, 96)]
     env.WF ∧ Match env (blkS (-(o : Int))) s := by
@@ -546,7 +546,7 @@ theorem count_eq {m0 s : MachineData} (h : s.regs.X8.toNat = 4 * (len m0 / 4)) (
 
 /-- `sum_e` meets its exact indirect-result contract. -/
 theorem sumE_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost := by
   intro m0 hpre
   rw [hp.label entry_at]
   have h16 : len m0 ≤ 16 := hpre.2.1

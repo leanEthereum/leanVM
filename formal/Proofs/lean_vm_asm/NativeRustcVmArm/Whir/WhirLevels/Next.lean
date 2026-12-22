@@ -18,7 +18,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
 /-- Level `k` in a state of the frame. -/
@@ -49,12 +49,12 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 
 /-- **`next_level`** at a non-final rung. -/
 theorem next_call
-    (hnl : ∀ a s level w, Spec (Labels.label NativeRustcVmArm.Vm.NextLevel.entryLabel)
+    (hnl : ∀ a s level w, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.NextLevel.entryLabel)
       (NextLevelPre a s level w) (NextLevelPost a s level w))
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {st : MachineState} {next : Int64} {R : MachineState → Prop}
     (hm : Mid a s0 levels b claim m0 rate k s w st.data) (hk1 : k + 1 < levels.length)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.NextLevel.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.NextLevel.entryLabel ∧ retOf st.data = next)
     (hx0 : st.data.regs.X0 = m0.regs.X0) (hx1 : st.data.regs.X1.toNat = k)
     (hx2 : st.data.regs.X2.toNat = rate + 3 * k)
     (hx3 : st.data.regs.X3.toNat = qAt (logN m0) rate k)

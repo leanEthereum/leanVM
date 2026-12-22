@@ -139,7 +139,7 @@ def placementsBytes : Nat := placementBytes * columnCountW
 abbrev maxStackLog : Nat := stackCap
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The `n` terms from `a` are inside `TERMS`, or none. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=

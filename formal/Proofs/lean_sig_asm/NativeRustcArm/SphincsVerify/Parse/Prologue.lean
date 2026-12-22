@@ -63,7 +63,7 @@ theorem infix_drop {α : Type} {l m : List α} {k n : Nat} (h : l.IsInfixAt m k)
   rw [← List.drop_drop, ← ht, List.drop_append_of_le_length hn]
 
 /-- **The frame and an input buffer** make a well-formed environment, before SP is the base. -/
-theorem envG_wf0 [Labels] (hpre : r.Pre) {m : MachineData} (hK : Kept r.m0.dmem m.dmem) {p : BitVec 64}
+theorem envG_wf0 [Kraken.Labels] (hpre : r.Pre) {m : MachineData} (hK : Kept r.m0.dmem m.dmem) {p : BitVec 64}
     {n : Nat} (hmap : Mapped m.dmem p n) (hnw : NoWrap p n)
     (hA : Apart p n (stackBelow r.m0 sphincsStack) sphincsStack) : (r.envG m [(p, n)]).WF := by
   have h := frame_mapped0 r hpre hK (a := 0) (n := 16960) (by decide)
@@ -76,7 +76,7 @@ theorem envG_wf0 [Labels] (hpre : r.Pre) {m : MachineData} (hK : Kept r.m0.dmem 
   rwa [Run.off_zero] at this
 
 /-- Frame bytes are in the stack area. -/
-theorem inRange_area [Labels] (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16960) {p : BitVec 64}
+theorem inRange_area [Kraken.Labels] (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 16960) {p : BitVec 64}
     (h : InRange (r.off a) n p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt

@@ -179,7 +179,7 @@ theorem fin47 (hp : Placed code c) (g : Geo a q rows m0) {st : MachineState}
 /-- A conditional exit's target, its condition evaluated. -/
 theorem pc_cond {env : Env} {cnd : SBool} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond cnd l) next st) {b : Bool} (hb : cnd.eval env = b) :
-    st.pc = if b then Labels.label l else next := by
+    st.pc = if b then Kraken.Labels.label! l else next := by
   simp only [PcOk] at h
   rw [h, hb]
 

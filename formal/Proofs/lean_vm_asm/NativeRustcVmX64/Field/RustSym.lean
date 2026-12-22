@@ -72,7 +72,7 @@ public section
 /-- `revS` reverses: checked on a variable. -/
 theorem checkRev_revS : Lin.checkRev 64 (revS (.var 0)) (.var 0) = true := by decide +kernel
 
-variable [Labels] (env : Env)
+variable [Kraken.Labels] (env : Env)
 
 theorem eval_revS (a : Sym) : (revS a).eval env = (a.eval env).reverse :=
   Lin.eval_eq_of_checkRev checkRev_revS { env with vars := fun _ ↦ a.eval env }

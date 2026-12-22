@@ -26,7 +26,7 @@ theorem mergeAlOne (x : BitVec 64) : (BinOp.apply .merge .W8 x 1#64).toNat % 256
   exact congrArg BitVec.toNat h
 
 private theorem epilogue (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_13) (hb : Body m st.data) :
+    (hpc : st.pc = Kraken.Labels.label! label_13) (hb : Body m st.data) :
     Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = reg st.data .rax) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
@@ -40,7 +40,7 @@ private theorem epilogue (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st 
 /-- The already-set success byte is preserved by `b18`, and the saved registers and return address
 are restored without changing the model's buffer or transcript. -/
 theorem returnSuccess (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_13) (hb : Body m st.data)
+    (hpc : st.pc = Kraken.Labels.label! label_13) (hb : Body m st.data)
     (hal : (reg st.data .rax).toNat % 256 = 1) {qs : List UInt64} {s : TState}
     (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
     (hts : TStateAt st.data.dmem (transcript m) a s)
@@ -64,7 +64,7 @@ theorem returnSuccess (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : M
 
 /-- Normal completion enters `b16` to set AL before the shared epilogue. -/
 theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_14) (hb : Body m st.data)
+    (hpc : st.pc = Kraken.Labels.label! label_14) (hb : Body m st.data)
     {qs : List UInt64} {s : TState} (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
     (hts : TStateAt st.data.dmem (transcript m) a s)
     (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
@@ -85,7 +85,7 @@ theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineS
 /-- At the capacity guard's failure label the machine returns zero with no further writes.
 The loop proof rules out this branch under `SampleQueriesPre`. -/
 theorem returnFull (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
-    (hpc : st.pc = Labels.label label_12) (hb : Body m st.data) :
+    (hpc : st.pc = Kraken.Labels.label! label_12) (hb : Body m st.data) :
     Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = 0#64) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
@@ -97,7 +97,7 @@ theorem returnFull (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Mach
   have hb' := hb.block (context h) hwf hm' (by decide +kernel) slots_le (fun q hw ↦ by
     obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)
   have hax : (after b17 midS).reg .rax = some (.lit 0) := by decide +kernel
-  have htarget : d.pc = Labels.label label_13 := by
+  have htarget : d.pc = Kraken.Labels.label! label_13 := by
     simp only [PcOk] at hnext
     rw [hnext, Nat.add_assoc, b17_next]
     exact (hp.label label_13_at).symm

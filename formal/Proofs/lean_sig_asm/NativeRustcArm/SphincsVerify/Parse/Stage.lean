@@ -126,7 +126,7 @@ end
 
 public section
 
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- A known register's symbolic value evaluates to its value. -/
 theorem Kind.eval_sym (m : MachineData) (y : XReg) (k : Kind) {e : Sym}
@@ -150,7 +150,7 @@ theorem allOf_known {m : MachineData} {kn : List (XReg × Kind)} (hK : KR r m kn
     | s o => exact ⟨hy.trans (Kind.eval_sym r m y (.s o) rfl).symm, ih'⟩
     | n v => exact ⟨hy.trans (Kind.eval_sym r m y (.n v) rfl).symm, ih'⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A write found in a list of writes is one of them. -/
 theorem findWrite_mem {j : Nat} {rr : Nat} :
     ∀ {W : List Write} {v : Sym} {t : Nat}, findWrite rr j W = some (v, t) →
@@ -224,7 +224,7 @@ theorem matchStage (hpre : r.Pre) {m : MachineData} {sd : List (Nat × Nat)}
   show _ = some (byteOf (Sym.eval (r.envSig m) (.ptr 0 q.2)) t)
   rw [Run.eval_ptr0G r q.2, e, hg, getElem_wordBytes]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem frameWrites_all0 {S : SState} (h : Run.frameWrites S = true) :
     S.mem.all (·.r == 0) = true := by
   simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -450,7 +450,7 @@ theorem Facts.mono {m : MachineData} {L L' : List Fact} (hsub : ∀ f ∈ L', f 
 
 omit [NativeRustcArm.Host] in
 /-- **The bytes of a frame load** of known bytes, in the frame and the raw signature. -/
-theorem bytes_load0G [Labels] {m : MachineData} {o n : Nat}
+theorem bytes_load0G [Kraken.Labels] {m : MachineData} {o n : Nat}
     {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
     (List.range n).map (byteOf ((r.envSig m).load 0 o n)) = bs := by
   subst hl

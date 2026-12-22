@@ -137,7 +137,7 @@ abbrev Reject (v : Variant) (s : TState) (x : EW) (pt : Array EW)
 
 /-- The round polynomial either rejects or leaves `msg` and the transcript for the tail. -/
 theorem round_spec (hp : Pinned v k) (h : Input v a s x pt n m0)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hi : Inv v a s x pt n m0 i m) (he : Equality v pt m0 i m) :
     Eventually (step1 Host.exe) (fun st ↦ Reject v s x pt n m0 k st ∨

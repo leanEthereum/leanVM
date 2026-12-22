@@ -21,7 +21,7 @@ set_option linter.concreteInstances false
 @[expose] public section
 
 /-- At `b23`: all three values are in the result and the new point is ready to copy. -/
-structure AtCp [Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
+structure AtCp [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (g0 : GkrStateW) (m0 : MachineData)
     (xs y vs : Array EW) (s : TState) (d : MachineData) : Prop where
   fr : FR m0 24 d
   rbx : reg d .rbx = reg m0 .rdx
@@ -135,10 +135,10 @@ private theorem TailRegs.call {m0 d d' : MachineData} {xs : Array EW} (h : TailR
     (hs .r13 rfl).trans h.r13, (hs .r14 rfl).trans h.r14, (hs .r15 rfl).trans h.r15,
     (congrArg BitVec.toNat (hs .rbp rfl)).trans h.rbp⟩
 
-private abbrev envTL [Labels] (m0 d : MachineData) (ret : BitVec 64) :=
+private abbrev envTL [Kraken.Labels] (m0 d : MachineData) (ret : BitVec 64) :=
   frameEnv m0 d 2096 [(reg m0 .rdx, 1592)] (fun _ ↦ 0) ret
 
-private theorem TailRegs.block [Labels] {m0 d d' : MachineData} {xs : Array EW} (h : TailRegs m0 d xs)
+private theorem TailRegs.block [Kraken.Labels] {m0 d d' : MachineData} {xs : Array EW} (h : TailRegs m0 d xs)
     {ret : BitVec 64} {S : SState} (hm : Match (envTL m0 d ret) S d')
     (hs : RegsAre S bodyRegs) : TailRegs m0 d' xs := by
   have ebx : (.ptr 1 0 : Sym).eval (envTL m0 d ret) = reg m0 .rdx :=
@@ -152,14 +152,14 @@ private theorem TailRegs.block [Labels] {m0 d d' : MachineData} {xs : Array EW} 
     (congrArg BitVec.toNat (show reg d' .rbp = reg d .rbp from
       hm.regs _ _ (hs (.rbp, .reg .rbp) (by simp [bodyRegs])))).trans h.rbp⟩
 
-private structure TailData [Labels] (a : NativeRustcVm.Region) (m0 d : MachineData)
+private structure TailData [Kraken.Labels] (a : NativeRustcVm.Region) (m0 d : MachineData)
     (xs h0 h1 h2 y : Array EW) (s : TState) : Prop where
   regs : TailRegs m0 d xs
   arrays : ChildArrays m0 d xs h0 h1 h2
   hy : EWsAt d.dmem (off (fb m0) 32) y.toList
   ts : TStateAt d.dmem (reg m0 .rdi) a s
 
-private theorem TailData.transfer [Labels] {a : NativeRustcVm.Region} {m0 d d' : MachineData}
+private theorem TailData.transfer [Kraken.Labels] {a : NativeRustcVm.Region} {m0 d d' : MachineData}
     {xs h0 h1 h2 y : Array EW} {s : TState} (h : TailData a m0 d xs h0 h1 h2 y s)
     (hg : Geometry m0 xs h0 h1 h2) (hy : y.size = (reg m0 .rsi).toNat)
     (ht : TStateAt d'.dmem (reg m0 .rdi) a s) (hr : TailRegs m0 d' xs)
@@ -235,7 +235,7 @@ private theorem copyGkr (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {ret : 
     rw [inRange_toNat (by rw [heo]; omega), heo, hej] at hq
     omega
 
-private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Labels.label mleLabel)
+private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Kraken.Labels.label! mleLabel)
     MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (hg : Geometry m0 xs h0 h1 h2) (hy : y.size = (reg m0 .rsi).toNat)
     {st : MachineState} (hf : FR m0 16 st.data) (hd : TailData a m0 st.data xs h0 h1 h2 y s)
@@ -244,7 +244,7 @@ private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Labels.label m
     {p : Nat} (hp : src.eval (envTL m0 d ret) = off (fb m0) p)
     {zl : Array EW} (hz : EWsAt st.data.dmem (off (fb m0) p) zl.toList)
     (hzs : zl.size = 2 ^ (reg m0 .rsi).toNat) (hp0 : 104 ≤ p) (hp1 : p + 24 * zl.size ≤ 2096)
-    {next : Int64} (hpc : st.pc = Labels.label mleLabel ∧ retOf st.data = next)
+    {next : Int64} (hpc : st.pc = Kraken.Labels.label! mleLabel ∧ retOf st.data = next)
     {Q : MachineState → Prop}
     (cont : ∀ d', FR m0 24 d' → TailData a m0 d' xs h0 h1 h2 y s →
       EWAt d'.dmem (off (fb m0) 80) (multilinearEval zl y) →
@@ -300,7 +300,7 @@ private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Labels.label m
     exact c.out_not_stack (pre_gk h) (inRange_off_self (N := 1592) (by omega) (by decide)) hq
 
 private theorem runMles (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hmle : Spec (Labels.label mleLabel) MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
+    (hmle : Spec (Kraken.Labels.label! mleLabel) MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (hg : Geometry m0 xs h0 h1 h2) (hy : y.size = (reg m0 .rsi).toNat)
     {d : MachineData} (hf : FR m0 24 d) (hd : TailData a m0 d xs h0 h1 h2 y s)
     (hrun : run0 s0 g0 m0 = some
@@ -368,9 +368,9 @@ public section
 
 /-- Sample the new coordinates and evaluate the three children; continue at the point stores. -/
 theorem tl_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
-    (hsm : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (hsm : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
       (SampleChallengesPre a s) (SampleChallengesPost a s))
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (cont : ∀ xs y vs s d, AtCp a s0 g0 m0 xs y vs s d →
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩)

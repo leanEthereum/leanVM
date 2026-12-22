@@ -82,7 +82,7 @@ theorem findWrite_of_covers {ws : List Write} {r o n : Nat} {v : Sym}
   exact h i hi
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A load written back**: the `n ≤ 8` bytes at `o` in region `r` whose newest write is the
 load of the `n` bytes at `o'` of region `r'`, which were `bs`. -/
@@ -211,7 +211,7 @@ theorem off_add_ofInt {r : Run} (a : Nat) {c : Int} {b : Nat} (h : (a : Int) + c
 theorem off_zero' (r : Run) : r.off 0 = r.base := by simp [Run.off]
 
 /-- **A frame word loaded.** -/
-theorem load_word [Labels] {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
+theorem load_word [Kraken.Labels] {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
     (hr : env.regions[0]? = some (r.base, n))
     (h : BytesAt env.mem0 (r.base + BitVec.ofNat 64 o) (wordBytes w)) :
     (Sym.load 0 o 8).eval env = w.toBitVec := by
@@ -265,7 +265,7 @@ theorem RegIs.of_saved {m m' : MachineData} (hS : Saved m m') {y : Reg64}
   exact h
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **A register a block sets to the frame's byte `o`.** -/
 theorem regIs_ptr {m m' : MachineData} {rest : List (BitVec 64 × Nat)} {n : Nat}
@@ -287,7 +287,7 @@ theorem regIs_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S 
 /-- A register holding a raw indirect-call target. -/
 theorem regIs_label {env : Env} {m : MachineData} {S : SState} (hm : Match env S m)
     {y : Reg64} {l : Label} (h : S.reg y = some (.label l)) :
-    Run.RegIs m y (Labels.label l).toBitVec :=
+    Run.RegIs m y (Kraken.Labels.label! l).toBitVec :=
   hm.regs y _ h
 
 /-- **A register a block keeps.** -/
@@ -305,13 +305,13 @@ end
 /-! ## Blocks -/
 
 public section
-variable [Labels]
+variable [Kraken.Labels]
 
 theorem pc_cond {env : Env} {c : SBool} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Labels.label l else next := h
+    (h : PcOk env (.cond c l) next st) : st.pc = if c.eval env then Kraken.Labels.label! l else next := h
 
 theorem pc_true {env : Env} {l : Label} {next : Int64} {st : MachineState}
-    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Labels.label l := h
+    (h : PcOk env (.cond (.lit true) l) next st) : st.pc = Kraken.Labels.label! l := h
 
 theorem pc_false {env : Env} {l : Label} {next : Int64} {st : MachineState}
     (h : PcOk env (.cond (.lit false) l) next st) : st.pc = next := h
@@ -344,7 +344,7 @@ theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : s
 /-- **A label of the function** is the address of the block it starts. -/
 theorem labelAt (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) {b : List Directive}
     {j : Nat} (hb : b.IsInfixAt Sphincs.SphincsVerify.code j) {l : Label} {b' : List Directive}
-    (h : b = .label l :: b') : Labels.label l = r.pc j := by
+    (h : b = .label l :: b') : Kraken.Labels.label! l = r.pc j := by
   subst h
   exact hp.label (List.IsInfixAt.cons hb).1
 

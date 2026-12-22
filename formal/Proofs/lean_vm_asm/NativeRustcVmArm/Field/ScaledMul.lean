@@ -55,7 +55,7 @@ private theorem window_lt (a : UInt64) (j : Nat) : windowOf a j < 64 := by
   rw [windowOf, UInt64.toNat_mod]
   exact Nat.mod_lt _ (by decide)
 
-private theorem idx_eval [Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
+private theorem idx_eval [Kraken.Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
     (hr : e.regs r = a.toBitVec) (hj : e.regs .X8 = BitVec.ofNat 64 (6 * j)) (hlt : j < 11) :
     (idx r).eval e = BitVec.ofNat 64 (windowOf a j) := by
   apply BitVec.eq_of_toNat_eq
@@ -69,7 +69,7 @@ private theorem idx_eval [Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
   rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (show (a.toNat >>> (6 * j % 64)) % 64 < 2 ^ 64 by
     have := Nat.mod_lt (a.toNat >>> (6 * j % 64)) (by decide : 0 < 64); omega)]
 
-private theorem indexed_eval [Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
+private theorem indexed_eval [Kraken.Labels] (e : Env) {r : XReg} {a : UInt64} {j : Nat}
     (hr : e.regs r = a.toBitVec) (hj : e.regs .X8 = BitVec.ofNat 64 (6 * j)) (hlt : j < 11) :
     (indexed r).eval e = e.regs .X1 + BitVec.ofNat 64 (24 * windowOf a j) := by
   simp only [indexed, Sym.eval, idx_eval e hr hj hlt, UnOp.apply, BinOp.apply, low_W64, ext_W64]
@@ -116,7 +116,7 @@ private theorem wf_entries {m : MachineData} {b : BitVec 64} {o0 o1 o2 : Nat}
   refine ⟨⟨Or.inl ?_, Or.inl ?_⟩, Or.inl ?_⟩ <;>
     rw [hoff _ (by omega), hoff _ (by omega)] <;> omega
 
-private theorem accum_eval [Labels] {e : Env} {r : XReg} {off : Nat} {w x y z : UInt64}
+private theorem accum_eval [Kraken.Labels] {e : Env} {r : XReg} {off : Nat} {w x y z : UInt64}
     (hw : e.regs r = w.toBitVec) (hx : e.load 0 off 8 = x.toBitVec)
     (hy : e.load 1 off 8 = y.toBitVec) (hz : e.load 2 off 8 = z.toBitVec) :
     (accum r off).eval e = (((w ^^^ x) ^^^ y) ^^^ z).toBitVec := by
@@ -296,9 +296,9 @@ decreasing_by omega
 omit hp in
 /-- `Scaled::mul` writes the cubic product computed by the model, confining writes to its result. -/
 public theorem scaledMul_spec {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.ScaledMul.entryLabel = Host.addrOf (k + b0Offset) from
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.ScaledMul.entryLabel = Host.addrOf (k + b0Offset) from
     hp.label (j := entryOffset) entry_at]
   exact Eventually.bind (start hp hpre) fun s ⟨hc, hs⟩ => windows hp hpre (by decide) hc hs
 

@@ -36,7 +36,7 @@ abbrev After (r : Run) (m₁ : MachineData) (a n : Nat) (jn : Nat) (Res : Machin
   ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → KC r m₁ m₂ a n → Res m₂ →
     Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩
 
-theorem kc_of_call {r : Run} [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
+theorem kc_of_call {r : Run} [Kraken.Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
     {a n N : Nat} (ha : a + n ≤ 16936) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hc ha hN hout ho hd h

@@ -44,7 +44,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : EW} {m0 : MachineDa
 
 /-- `b3` calls the round reader with the mutable claim and a local `None`; `b4` tests success. -/
 theorem head_spec (hp : Placed code k)
-    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+    (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
       (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hpre : SumcheckPlainPre a s c m0) {i : Nat} {m : MachineData} (hi : Inv a s c m0 i m) :
     Eventually (step1 Host.exe)

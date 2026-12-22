@@ -16,7 +16,7 @@ open NativeVm.Math.Keccak (windowPrefix_getD ofK_shift_eq_ofNat)
 @[expose] public section
 
 /-- The window has written its first `j` contributions to the weight row. -/
-structure InnerInv [Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW)
+structure InnerInv [Kraken.Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW)
     (base outBit len j : Nat) (scale : EW) (st : MachineData) : Prop where
   body : Body m0 st
   w : ElemsAt st.dmem (wA m0) ((windowPrefix row base outBit j scale).getD · 0) 1600
@@ -35,7 +35,7 @@ structure InnerKeeps (m0 : MachineData) (before after : DataMem) : Prop where
     after.get? (off (fbA m0) i) = before.get? (off (fbA m0) i)
 
 /-- The window is complete, with its coefficient saved across the last multiplication. -/
-structure InnerDone [Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW) (base outBit len : Nat) (scale : EW)
+structure InnerDone [Kraken.Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW) (base outBit len : Nat) (scale : EW)
     (before st : MachineData) : Prop where
   body : Body m0 st
   w : ElemsAt st.dmem (wA m0) ((windowPrefix row base outBit len scale).getD · 0) 1600
@@ -88,7 +88,7 @@ private theorem update_prefix (row : Array EW) (base outBit j : Nat) (scale : EW
     · rw [ite_eq_right hw, ite_eq_right (show ¬ (base ≤ i ∧ i < base + (j + 1)) by omega)]
 
 section
-variable [Labels] {inst segment outputWeights : Array EW} {m0 : MachineData}
+variable [Kraken.Labels] {inst segment outputWeights : Array EW} {m0 : MachineData}
 
 private abbrev innerEnv (m0 st : MachineData) (i : Nat) (ret : BitVec 64) : Env :=
   frameEnv m0 st 1328 [(off (wA m0) (24 * i), 24)] (fun _ ↦ 0) ret
@@ -140,7 +140,7 @@ end
 
 variable [Host] {inst segment outputWeights : Array EW} {m0 : MachineData} {k : Nat}
 
-private abbrev KSpec [Labels] := Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
+private abbrev KSpec [Kraken.Labels] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost
 
 private abbrev LoadWrites (q : InnerKind) (o : Nat) : Prop :=
   (o < 8 ∨ 32 ≤ o ∧ o < 56) ∧ (o < q.stopOff ∨ q.stopOff + 8 ≤ o)
@@ -238,7 +238,7 @@ private theorem kmul_local (h : PreOk inst segment outputWeights m0)
     fun p hp ↦ (hcs' p fun hh ↦ hh.elim False.elim (fun hq ↦ hp (.inl hq))).trans
       (hs p fun hh ↦ hp (.inr hh))⟩
 
-private structure InnerMul [Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW)
+private structure InnerMul [Kraken.Labels] (q : InnerKind) (m0 : MachineData) (row : Array EW)
     (base outBit len j : Nat) (scale : EW) (before st : MachineData) : Prop where
   body : Body m0 st
   keep : InnerKeeps m0 before.dmem st.dmem
@@ -521,7 +521,7 @@ private theorem inner_step (q : InnerKind) (hp : Placed code k)
 
 
 
-  · have hback : st3.pc = Labels.label q.headLabel := by
+  · have hback : st3.pc = Kraken.Labels.label! q.headLabel := by
       simpa only [PcOk, htest, hlast, decide_false, Bool.not_false, ite_true] using hpc3
     exact .done _ ⟨hkept, Or.inl ⟨by omega, hback.trans (label_of_infix hp q.load_in_code q.head_label),
       hb, hw3, (hm.regs _ _ he.cursor).trans hnext, keepWord (by cases q <;> decide) hM.stop,
@@ -550,7 +550,7 @@ public section
 
 /-- Execute the first window and reach the second-window checks. -/
 theorem firstWindow (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {row : Array EW} {base outBit len : Nat} {scale : EW} {st : MachineState}
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hlen : 0 < len)
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (hI : InnerInv .first m0 row base outBit len 0 scale st.data) :
@@ -560,7 +560,7 @@ theorem firstWindow (hp : Placed code k) (hpre : FirstClaimPre inst segment outp
 
 /-- Execute the second window and reach the next-word jump. -/
 theorem secondWindow (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     {row : Array EW} {base outBit len : Nat} {scale : EW} {st : MachineState}
     (hsize : row.size = 1600) (hbase : base + len ≤ 1600) (hbit : outBit + len ≤ 64) (hlen : 0 < len)
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hI : InnerInv .second m0 row base outBit len 0 scale st.data) :

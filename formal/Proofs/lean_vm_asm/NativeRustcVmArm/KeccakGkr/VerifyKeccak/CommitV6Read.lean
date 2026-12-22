@@ -33,7 +33,7 @@ structure AtCommitted (a : Region) (s : TState) (inst values : Array EW) (m0 m :
 
 end
 
-private theorem read_flag [Labels] {m0 m : MachineData} {x : Option EW}
+private theorem read_flag [Kraken.Labels] {m0 m : MachineData} {x : Option EW}
     (h : OptEWAt m.dmem (loc m0 1392) x) :
     SBool.eval (bodyEnv m0 m) (.cmp .eq .W64 (.load 0 1392 8) (.lit 0)) = x.isNone := by
   change CmpOp.eq.apply .W64 ((bodyEnv m0 m).load 0 1392 8) (BitVec.ofNat 64 0) = _
@@ -45,7 +45,7 @@ private theorem read_flag [Labels] {m0 m : MachineData} {x : Option EW}
 public theorem runReadCommit [Host] {k : Nat} {m0 m : MachineData} {a : Region} {s sj : TState}
     {inst values ow iw segment : Array EW} {output input : EW}
     (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m0)
-    (hread : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
+    (hread : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.TStateReadScalar.entryLabel)
       (ReadScalarPre a s) (ReadScalarPost a s))
     (hseg : AfterSegment a s inst values m0 m sj ow iw segment output input)
     (cont : ∀ m' sj' committed, AtCommitted a s inst values m0 m' sj' ow iw segment output input committed →

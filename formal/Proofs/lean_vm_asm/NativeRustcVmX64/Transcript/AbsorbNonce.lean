@@ -37,10 +37,10 @@ variable [Host] {k : Nat}
 
 /-- **`SpongeW::absorb_nonce` meets its contract.** -/
 theorem absorbNonce_spec (hp : Placed code k)
-    (habs : ∀ sp x, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
-    (hdup : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
+    (habs : ∀ sp x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x))
+    (hdup : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp))
     (sp : SpongeW) (x : EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp x) (AbsorbNoncePost sp x) := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWAbsorbNonce.entryLabel) (AbsorbNoncePre sp x) (AbsorbNoncePost sp x) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hx, hxn, hxP, hxS, hgot⟩
   set p := reg m0 .rdi with hpdef
   have hn : absorbNonceStack ≤ (rspOf m0).toNat := hst.1

@@ -62,7 +62,7 @@ theorem add_ofInt_zero (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := by simp
 theorem add_ofNat_zero (x : BitVec 64) : x + BitVec.ofNat 64 0 = x := by simp
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A region pointer's value. -/
 theorem eval_ptrN {m : MachineData} {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
@@ -180,7 +180,7 @@ theorem bytesAt_words {d : DataMem} :
 /-! ## The frame -/
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- **The frame's bytes** `a .. a + n` are mapped in a state keeping the entry's, and do not wrap. -/
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
@@ -252,7 +252,7 @@ theorem keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
       r.off_toNat hpre (by omega), r.off_toNat hpre (by omega)] at hin
     omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The frame's invariant** in a state with the same memory, SP and X29. -/
 theorem frame_of_same {m m' : MachineData} (hF : r.Frame m) (hd : m'.dmem = m.dmem)
     (hsp : m'.regs.SP = m.regs.SP) (h29 : m'.regs.getXReg .X29 = m.regs.getXReg .X29) :

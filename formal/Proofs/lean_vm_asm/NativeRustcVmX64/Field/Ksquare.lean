@@ -23,9 +23,9 @@ public section
 
 /-- **`ksquare` returns the model's square.** -/
 theorem ksquare_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost := by
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel = Host.addrOf k from
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel = Host.addrOf k from
     hp.label NativeRustcVmX64.Vm.FieldKsquare.entry_at]
   have hk : b0.IsInfixAt Host.prog k :=
     (b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _) :)

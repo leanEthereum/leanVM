@@ -105,7 +105,7 @@ theorem turnG (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
         rw [table_u64 (by omega),table_u64 (by omega)] at hx
         omega
       simp [he,hne]
-  change st.pc = (if tableMore.eval e then Labels.label label_12 else Host.addrOf (k+b24Offset)) at hpc
+  change st.pc = (if tableMore.eval e then Kraken.Labels.label! label_12 else Host.addrOf (k+b24Offset)) at hpc
   rw [hbr] at hpc
   by_cases he : j+1 = bl.length
   · simp only [he,ne_eq,not_true_eq_false,decide_false,Bool.false_eq_true,↓reduceIte] at hpc

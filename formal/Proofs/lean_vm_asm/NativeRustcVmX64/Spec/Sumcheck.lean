@@ -93,7 +93,7 @@ def sumcheckLayerStack : Nat := 48 + 200 + 8 + sumcheckCallStack
 def maxCount : Nat := 5
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## `ins_d` -/
 

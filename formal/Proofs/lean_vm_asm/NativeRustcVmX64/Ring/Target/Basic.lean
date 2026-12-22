@@ -36,13 +36,13 @@ lemma mul_le : F + ewMulStack ≤ N := by decide
 variable (h : RingTargetPre m0)
 include h
 
-lemma wf [Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} {rest : List (BitVec 64 × Nat)}
+lemma wf [Kraken.Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} {rest : List (BitVec 64 × Nat)}
     (hk : Kept m0.dmem m.dmem) (hr : ∀ p ∈ rest, Readable m p.1 p.2)
     (ha : ((fb m0, F + 8) :: rest).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
     (frameEnv m0 m F rest vals ret).WF :=
   frame_wf ⟨fun i hi ↦ hk _ (frame_mapped h.1 F_le i hi), frame_noWrap h.1 F_le⟩ hr ha
 
-lemma wfBare [Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} (hk : Kept m0.dmem m.dmem) :
+lemma wfBare [Kraken.Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} (hk : Kept m0.dmem m.dmem) :
     (frameEnv m0 m F [] vals ret).WF := wf h hk nofun (List.pairwise_singleton _ _)
 
 lemma nw (o n : Nat) (hl : o + n ≤ F + 8) : NoWrap (loc m0 o) n :=
@@ -95,7 +95,7 @@ lemma keepImages {R : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem R)
   keepLocal hs (fun i hl hr ↦ hmiss i hl (by
     rwa [NativeRustcVm.length_ewsBytes, Array.length_toList, images_size] at hr)) hh
 
-lemma blockLow [Labels] {rest vals ret S o o' n} (hm0 : Ctx m0 o m)
+lemma blockLow [Kraken.Labels] {rest vals ret S o o' n} (hm0 : Ctx m0 o m)
     (hwf : (frameEnv m0 m F rest vals ret).WF) (hm : Match (frameEnv m0 m F rest vals ret) S m')
     (hmf : MidOk F o' slots S = true) (hle : n ≤ L) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) :
     Ctx m0 o' m' ∧ SameOutside m.dmem m'.dmem (InRange (fb m0) n) := by

@@ -57,7 +57,7 @@ theorem bytes_tz (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) {t : Nat} (ht 
   exact InlineTh.byteOf_ext_low w x ht
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- **A narrow store of a zero-extended load** writes the loaded bytes. -/
 theorem bytesAt_write_tz {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
@@ -76,7 +76,7 @@ theorem bytesAt_write_tz {env : Env} {S : SState} {m : MachineData} (hm : Match 
   rw [bytes_tz w hw32 _ (by omega), byteOf_load (by omega) hn, ← addr_add_add, h i hi]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A swapped 64-bit load stored: the big-endian bytes of the loaded number. -/
 theorem bytes_bswap_load64 {env : Env} {r' o' : Nat} {bs : List UInt8} (hlen : bs.length = 8)
     (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs) :
@@ -85,7 +85,7 @@ theorem bytes_bswap_load64 {env : Env} {r' o' : Nat} {bs : List UInt8} (hlen : b
   rw [bytes_bswap64, Env.load_of_bytesAt hlen h, ofBytes_eq_leNat]
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A swapped 32-bit value stored: the big-endian bytes of its low word. -/
 theorem bytes_trunc_bswap32 (x : BitVec 64) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x))) =
@@ -97,7 +97,7 @@ theorem bytes_trunc_bswap32 (x : BitVec 64) :
   simp only [UnOp.apply]
   exact InlineTh.byteOf_ext_low .W32 _ (by simpa using ht')
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A swapped 32-bit load stored: the big-endian bytes of the loaded number. -/
 theorem bytes_bswap_load32 {env : Env} {r' o' : Nat} {bs : List UInt8} (hlen : bs.length = 4)
     (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs) :

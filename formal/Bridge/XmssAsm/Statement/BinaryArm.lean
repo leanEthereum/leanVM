@@ -98,7 +98,7 @@ def VerifyConfinedOn [NativeRustcArm.Host] : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState xmssStackSize) xmssStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
 
 /-- The conclusion of `WrapperBoolConfined` on the host `Host`, without its `Placed` hypotheses: the
 confined correctness, write framing and AAPCS64 ABI preservation of `xmss_verify_bool`. -/
@@ -126,7 +126,7 @@ def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedInvalid` on the host `Host`, without its `Placed` hypothesis:
 `xmss_verify_checked` returns the error code of invalid arguments and changes no memory. -/
@@ -144,7 +144,7 @@ def WrapperCheckedInvalidOn [NativeRustcArm.Host] : Prop :=
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
         finalState.data.dmem = confinedState.dmem ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- The conclusion of `WrapperCheckedValidConfined` on the host `Host`, without its `Placed`
 hypotheses: the confined correctness, write framing and AAPCS64 ABI preservation of
@@ -176,7 +176,7 @@ def WrapperCheckedValidConfinedOn [NativeRustcArm.Host] : Prop :=
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
-      ⟨confinedState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
+      ⟨confinedState, Kraken.label! NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
 /-- The wrapper theorems that a linked ELF of `mode` concludes on the host `Host`: for each wrapper
 that `mode` includes, the conclusions of its confined theorems (`WrapperBoolConfinedOn` for

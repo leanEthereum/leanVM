@@ -43,26 +43,26 @@ private theorem open_run_eq (s : TState) (inst : Array EW) (first claim : Keccak
 
 /-- The opening's transcript steps, the two slot rows, the input windows, and the final check. -/
 theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
-    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+    (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hsc : ∀ a s x, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
-    (hrd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hrd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hkernel : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hsw : ∀ sp wt sl, Spec (Labels.label NativeRustcVmX64.Vm.SlotWeights.entryLabel)
+    (hkernel : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hsw : ∀ sp wt sl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre sp wt sl) (SlotWeightsPost sp wt sl))
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
-    (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
     ∀ a s inst first claim iw,
-      Spec (Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
+      Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
         (KeccakOpenPre a s inst first claim iw) (KeccakOpenPost a s inst first claim iw) := by
   intro a s inst first claim iw m0 hpre
   have h := preOk hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakOpen.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine (begin_open hp h hsq).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (mul_input hp h hmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (mul_batch hp h hmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_

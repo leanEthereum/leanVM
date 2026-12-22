@@ -23,7 +23,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
@@ -102,7 +102,7 @@ theorem Ok.m_copy {st : MachineData} (hok : Ok m0 st 8)
     {vars : Nat → BitVec 64} {ret : BitVec 64} :
     Match (frameEnv m0 st 560 [(gotAddr "memcpy", 8)] vars ret) copyS st := by
   have hm : Match (frameEnv m0 st 560 [(gotAddr "memcpy", 8)] vars ret)
-      (init [568, 8] [(.rsp, .ptr 0 8)] [] [] [(.gotSlot "memcpy", 1, 0)]) st :=
+      (init [568, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "memcpy@GOTPCREL", 1, 0)]) st :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes
@@ -149,7 +149,7 @@ theorem Ok.stackOk {st : MachineData} (hok : Ok m0 st 0) {n' : Nat}
     (hn' : 560 + n' ≤ verifyStackedOpeningStack) : StackOk st n' :=
   stackOk_callee h.wt.1 hok.fr.kept (by rw [hok.fr.sp, off_zero]) hn'
 
-omit [Labels] h in
+omit [Kraken.Labels] h in
 theorem Ok.sp {st : MachineData} (hok : Ok m0 st 0) : rspOf st = stackBelow m0 560 := by
   rw [hok.fr.sp, off_zero]
 
@@ -290,7 +290,7 @@ theorem Ok.call_local (h : Parts a s layout target coefficients point slices cs 
 
 /-- `EW::mul` writes its three limbs into a local temporary. -/
 theorem Parts.mul (h : Parts a s layout target coefficients point slices cs z value m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {env : Env} {st : MachineState} (hok : Ok m0 st.data 0) {next : Int64}
     (hpc : PcOk env (.call NativeRustcVmX64.Vm.EWMul.entryLabel) next st) {R : MachineState → Prop}
     {o : Nat} (hlo : 8 ≤ o) (hhi : o + 24 ≤ 512)

@@ -44,7 +44,7 @@ structure TailOutputs (m : MachineData) (a : Region) (ch : EW) (pt lp t : Array 
   tape : TStateAt d.dmem (tA m) a s
   weights : NativeRustcVm.KeccakGkr.WeightsAt d.dmem (lA m) (newClaim ch pt lp t beta)
 
-variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
+variable [Kraken.Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
   {d d' : MachineData}
 
 /-- For writes known to lie in the claim or the stack, the running weight output is invariant. -/

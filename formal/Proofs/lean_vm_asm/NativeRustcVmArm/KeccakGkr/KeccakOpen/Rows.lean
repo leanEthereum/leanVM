@@ -123,7 +123,7 @@ private theorem keep_inputs_call (h : KeccakOpenPre a s inst first claim iw m0) 
       (fun hh ↦ Or.inl (hb.stack_in h.1 (by decide) hh))
 
 private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
-    (hsw : ∀ g w sl, Spec (Labels.label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    (hsw : ∀ g w sl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre g w sl) (SlotWeightsPost g w sl))
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + b12Offset))
     (I : KernelAt a m0 t p sl gamma value inst.size u.data) :
@@ -190,7 +190,7 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     (congrArg UInt64.toNat (keep .X28 (by simp))).trans I.x28⟩
 
 private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
-    (hsw : ∀ g w sl, Spec (Labels.label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    (hsw : ∀ g w sl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre g w sl) (SlotWeightsPost g w sl))
     {base : MachineData} {u : MachineState} (hpc : u.pc = Host.addrOf (k + b14Offset))
     (hs : (slotKernel inst.size p).size = 64)
@@ -337,8 +337,8 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
 
 /-- Initialize the equality kernel and the two rows before updating the committed row. -/
 public theorem rows_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
-    (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hsw : ∀ g w sl, Spec (Labels.label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
+    (heq : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hsw : ∀ g w sl, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre g w sl) (SlotWeightsPost g w sl))
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + b7Offset))
     (I : RowStart a m0 t p sl gamma value u.data) :

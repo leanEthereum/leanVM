@@ -21,9 +21,9 @@ public section
 variable [Host] {k : Nat}
 
 /-- **`lanes_of`'s contract.** -/
-theorem lanesOf_spec (hp : Placed code k) : Spec (label NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost := by
+theorem lanesOf_spec (hp : Placed code k) : Spec (Kraken.label! NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.LanesOf.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b0Offset) from hp.label NativeRustcVmArm.Vm.LanesOf.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.LanesOf.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b0Offset) from hp.label NativeRustcVmArm.Vm.LanesOf.entry_at]
   have hb0 : ∀ f, Body m0 f 0 m0 := fun f ↦ ⟨fr_entry, lanes_zero f, rfl, rfl, rfl⟩
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 (Env.wf_nil _) (match_nil _)
     fun s hm hpc ↦ ?_

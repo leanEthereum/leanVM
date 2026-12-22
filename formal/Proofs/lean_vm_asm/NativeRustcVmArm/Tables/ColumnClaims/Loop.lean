@@ -51,7 +51,7 @@ abbrev valueAddr (m0 : MachineData) (i j : Nat) : BitVec 64 :=
   m0.regs.X0.toBitVec + BitVec.ofNat 64 (4024 * i + 736 + 24 * j)
 
 /-- The selected claims after examining the first `j` raw columns of table `i`. -/
-structure PrefixAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
+structure PrefixAt [Kraken.Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m0 : MachineData) (i j : Nat) (m : MachineData) : Prop where
   fr : InFrame m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X1
@@ -60,7 +60,7 @@ structure PrefixAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array Colu
   claims : ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ (pre ev i j).toArray)
 
 /-- The scan's pointers and column number at raw index `j`. -/
-structure LoopAt [Labels] (R : Regs) (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
+structure LoopAt [Kraken.Labels] (R : Regs) (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m0 : MachineData) (i j : Nat) (m : MachineData) : Prop extends PrefixAt ev cs m0 i j m where
   a : (m.regs.getXReg R.a).toBitVec = valueAddr m0 i j
   c : (m.regs.getXReg R.c).toNat = globalColumnBasesW.getD i 0 + j
@@ -121,10 +121,10 @@ structure LB [Host] (k : Nat) (R : Regs) (i js je : Nat) where
     advance.result.reg R.a = some (addReg R.a 24) ∧ advance.result.reg R.c = some (addReg R.c 1) ∧
     advance.result.reg R.n = some (subReg R.n 24)
   callee : (loopRegs R).all calleeSaved = true
-  labelScan : Labels.label ls = Host.addrOf (k + js)
-  labelPush : Labels.label lp = Host.addrOf (k + jp)
-  labelAdvance : Labels.label la = Host.addrOf (k + ja)
-  labelEnd : Labels.label le = Host.addrOf (k + je)
+  labelScan : Kraken.Labels.label! ls = Host.addrOf (k + js)
+  labelPush : Kraken.Labels.label! lp = Host.addrOf (k + jp)
+  labelAdvance : Kraken.Labels.label! la = Host.addrOf (k + ja)
+  labelEnd : Kraken.Labels.label! le = Host.addrOf (k + je)
 
 end
 
@@ -200,7 +200,7 @@ theorem Window.runRegs (w : Window k j e sF x) {m0 m : MachineData}
 end
 
 section
-variable [Labels] {R : Regs} {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW}
+variable [Kraken.Labels] {R : Regs} {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW}
   {m0 m m' : MachineData} {i j : Nat}
 
 theorem PrefixAt.of_keep (h : PrefixAt ev cs m0 i j m) (hf : InFrame m0 m')

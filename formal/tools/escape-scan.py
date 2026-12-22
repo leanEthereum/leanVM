@@ -96,6 +96,12 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # build from its own quotations, but `DataLit.lean`'s literals, the symbolic executor commands' terms and the
 # modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "native_decide"):
+        "`heavy_decide` closes a goal by `native_decide` in development mode only; the axiom footprint shows its "
+        "auxiliary axioms there (`--allow-native`), and the kernel mode (`lake-build.py --kernel-checks`) uses "
+        "`decide +kernel`",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "evalTactic"):
+        "`heavy_decide` runs one of two fixed quotations, `decide +kernel` or `native_decide`",
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",

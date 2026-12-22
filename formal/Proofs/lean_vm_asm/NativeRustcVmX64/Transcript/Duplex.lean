@@ -31,9 +31,9 @@ variable [Host] {k : Nat}
 
 /-- **`SpongeW::duplex` meets its contract.** -/
 theorem duplex_spec (hp : Placed code k)
-    (hdi : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWDuplexInput.entryLabel) (DuplexInputPre sp) (DuplexInputPost sp))
-    (hkf : Spec (Labels.label NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost) (sp : SpongeW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp) := by
+    (hdi : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWDuplexInput.entryLabel) (DuplexInputPre sp) (DuplexInputPost sp))
+    (hkf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakF.entryLabel) KeccakFPre KeccakFPost) (sp : SpongeW) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel) (DuplexPre sp) (DuplexPost sp) := by
   rintro m0 ⟨hst, hrc, ⟨hmap, hnw, hapS, hapR⟩, hsp, hgot⟩
   set p := reg m0 .rdi with hpdef
   have hn : duplexStack ≤ (rspOf m0).toNat := hst.1

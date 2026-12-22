@@ -19,10 +19,10 @@ def summand (m0 : MachineData) (i : Nat) (fs : Array FormW) (xs : Array EW) : EW
   wt m0 i * dotF m0 fs xs
 
 /-- The frame's words the rest of the iteration reads. -/
-abbrev tailW [Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
+abbrev tailW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
   loopW m0 i f ++ fptW m0 i
 
-structure Weighted [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
+structure Weighted [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
     (xs : Array EW) (s' : TState) (w : EW) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
   fw : FW m0 d (tailW m0 i acc.1)
@@ -61,8 +61,8 @@ private theorem weight_value (h : TableTermsPre a s heights forms m0) {i : Nat} 
 /-- The form evaluations are weighted by the form powers, the dot multiplied by this table's
 weight. -/
 theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hdot : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {i : Nat} (hi : i < 6) {acc : Acc} {xs : Array EW} {s' : TState} {d : MachineData}
     (H : FormsDone a m0 i acc xs s'
       ((forms.getD i #[]).getD 0 #[] |>.evaluate xs)

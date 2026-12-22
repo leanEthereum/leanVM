@@ -15,8 +15,8 @@ public section
 
 variable [Host] {k j : Nat} {m0 d : MachineData} {a : Region} {q : BitVec 64} {rows : RowsW}
 
-abbrev lanesSpec := Spec (Labels.label NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost
-abbrev foldSpec := Spec (Labels.label NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost
+abbrev lanesSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost
+abbrev foldSpec := Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost
 
 /-- Pass exactly the opened row's word count to `lanes_of`. -/
 theorem lanesOpened (hp : Placed code k) (hlanes : lanesSpec) (h : Ctx a q rows m0)

@@ -46,7 +46,7 @@ end
 
 public section
 
-theorem lenOf_lt [Labels] {m0 : MachineData} (hpre : FinalizePre m0) : lenOf m0 < 136 := by
+theorem lenOf_lt [Kraken.Labels] {m0 : MachineData} (hpre : FinalizePre m0) : lenOf m0 < 136 := by
   obtain ⟨a, ha⟩ := hpre.2.2.1
   rw [lenOf, hbytes, hAt, bufLen_of_holds ha]
   exact Nat.mod_lt _ (by omega)
@@ -81,14 +81,14 @@ theorem stack_frame {s : BitVec 64} {i : Nat} :
   omega
 
 /-- The frame is data memory at the entry. -/
-theorem mapped_frame [Labels] {m0 : MachineData} (hpre : FinalizePre m0) :
+theorem mapped_frame [Kraken.Labels] {m0 : MachineData} (hpre : FinalizePre m0) :
     Mapped m0.dmem (frAt m0) 392 := fun i hi => by
   have := hpre.1.2.2 (288 + i) (by show 288 + i < 672 + 8; omega)
   rwa [show rspOf m0 - BitVec.ofNat 64 finalizeStack + BitVec.ofNat 64 (288 + i) =
     frAt m0 + BitVec.ofNat 64 i from stack_frame] at this
 
 /-- A memory-call block adds its loader slot to the ordinary frame/input regions. -/
-theorem wf_got [Labels] {m0 m : MachineData} (hpre : FinalizePre m0)
+theorem wf_got [Kraken.Labels] {m0 m : MachineData} (hpre : FinalizePre m0)
     (hk : Kept m0.dmem m.dmem) {l : Label} (hl : l ∈ ["memcpy", "memset"])
     {vs : Nat → BitVec 64} {ret : BitVec 64} :
     (Env.ofMachine m (gotRegions m0 l) vs ret).WF := by
@@ -132,8 +132,8 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies to the frame.** -/
 theorem stage2_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
     (hpre : FinalizePre m0) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Finalize.b5Offset) ∧ ∃ m1, Pro m0 m1 ∧ Stage2 m0 m1 st.data)
@@ -167,7 +167,7 @@ theorem stage2_spec (hp : Placed code k)
     (vars := fun _ => 0)
     (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset + b0.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 384)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)])
+    (labels := []) (bounds := []) (aliases := [(.label "memcpy@GOTPCREL", 2, 0)])
     ⟨rfl, rfl, rfl, trivial⟩
     ⟨by
       simp only [Sym.eval]
@@ -283,7 +283,7 @@ theorem stage2_spec (hp : Placed code k)
   have hm2base := match_ofMachine (m := d2) (regions := gotRegions m0 "memset")
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b3Offset + b3.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]) (labels := [])
-    (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+    (bounds := []) (aliases := [(.label "memset@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr2.rsp,
       by
         simp only [Sym.eval]
@@ -386,7 +386,7 @@ theorem stage2_spec (hp : Placed code k)
   have hm6base := match_ofMachine (m := d6) (regions := gotRegions m0 "memcpy")
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset + b4.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r14, .ptr 1 200)])
-    (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+    (labels := []) (bounds := []) (aliases := [(.label "memcpy@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr6.rsp,
       by simp only [Sym.eval]; exact hr12',
       by simp only [Sym.eval]; exact hr14'', trivial⟩ trivial trivial

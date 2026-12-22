@@ -23,7 +23,7 @@ theorem bytesAt_take {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesA
   have := h i (by simp at hi; omega)
   simpa using this
 
-theorem low8_load8 [Labels] (env : Env) {r o : Nat} {bs : List UInt8}
+theorem low8_load8 [Kraken.Labels] (env : Env) {r o : Nat} {bs : List UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) bs) (hl : 8 ≤ bs.length) :
     low .W8 (env.load r o 8) = BitVec.ofNat 8 (bs[0]'(by omega)).toNat := by
   cases bs with
@@ -35,7 +35,7 @@ theorem low8_load8 [Labels] (env : Env) {r o : Nat} {bs : List UInt8}
     simpa using this
 
 /-- A byte of bytes in the frame, at the offset `o = a + k`. -/
-theorem bytesAt_off_get [Labels] (r : Run) {d : DataMem} {a k o : Nat} {bs : List UInt8}
+theorem bytesAt_off_get [Kraken.Labels] (r : Run) {d : DataMem} {a k o : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off a) bs) (hk : k < bs.length) (ho : o = a + k) :
     BytesAt d (r.off o) [bs[k]] := by
   subst ho
@@ -43,7 +43,7 @@ theorem bytesAt_off_get [Labels] (r : Run) {d : DataMem} {a k o : Nat} {bs : Lis
   exact bytesAt_get h k hk
 
 /-- A byte of `PK.root`, at `60 + k`. -/
-theorem bytesAt_root [Labels] (r : Run) {d : DataMem} (h : BytesAt d (r.off 40) r.pkB) {k : Nat}
+theorem bytesAt_root [Kraken.Labels] (r : Run) {d : DataMem} (h : BytesAt d (r.off 40) r.pkB) {k : Nat}
     (hk : k < 20) : BytesAt d (r.off (60 + k)) [(r.pkB.drop 20)[k]'(by simp [r.hpk]; omega)] := by
   have := bytesAt_off_get r h (k := 20 + k) (o := 60 + k) (by rw [r.hpk]; omega) (by omega)
   simpa [List.getElem_drop] using this

@@ -21,7 +21,7 @@ abbrev qWords (m0 : MachineData) := off (pA m0) 13648
 abbrev merkle (m0 : MachineData) := off (pA m0) merkleOff
 abbrev pointPtr (m0 : MachineData) := UInt64.ofBitVec (off (pA m0) 32)
 
-structure RowState [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
+structure RowState [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
     (folded : Array EW) (qs : Array UInt64) (rws : RowsW) (s : TState) (r : Nat) (m : MachineData) : Prop where
   live : Live m0 m folded
   x26 : m.regs.X26.toNat = qs.size
@@ -91,13 +91,13 @@ private theorem RowState.stay (c : Ctx a s0 level ba b w m0) {m m' : MachineData
   h.move c hf hreg hk hstk hfold fun i hi _ hu ↦ keep_word hu (hs.sub (o := 8 * i) (k := 8) (by omega))
 
 private theorem copy_call (c : Ctx a s0 level ba b w m0)
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {st : MachineState} {next : Int64} {src dst n : Nat} {R : MachineState → Prop}
     (hf : FFr m0 st.data) (hs : src + n ≤ frameBytes) (hd : dst + n ≤ savedOff)
     (hap : dst + n ≤ src ∨ src + n ≤ dst)
     (e0 : st.data.regs.X0.toBitVec = loc m0 dst) (e1 : st.data.regs.X1.toBitVec = loc m0 src)
     (e2 : st.data.regs.X2.toNat = n)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel ∧ retOf st.data = next)
     (cont : ∀ m', FFr m0 m' →
       NativeRustcVm.BytesAt m'.dmem (loc m0 dst) (NativeRustcArm.bytesOf st.data.dmem (loc m0 src) n) →
       (∀ r, calleeSaved r = true → m'.regs.getXReg r = st.data.regs.getXReg r) →
@@ -163,11 +163,11 @@ private abbrev ModelRows (s0 : TState) (level : Whir.Level) (b : BasisW) (w : Wh
     (C4 m0.regs.X1.toNat (mu m0) m0.regs.X6.toNat b w (rounds m0 w) folded qs rws).run s4
 
 abbrev EachSpec :=
-  ∀ a q rows mu, Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel)
+  ∀ a q rows mu, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfFinalLevel.entryLabel)
     (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu)
 
 abbrev SubSpec :=
-  Spec (Labels.label NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost
+  Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost
 
 private abbrev alphaSuffix (m0 : MachineData) :=
   off (pA m0) (32 + 24 * m0.regs.X4.toNat)
@@ -336,7 +336,7 @@ omit [Host] in
 private theorem size_bits (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := rfl
 
 private theorem table_ready (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b14Offset))
     (hr : RowState a m0 w folded qs rws s4 800 st.data)
     (h25 : st.data.regs.X25 = m0.regs.X4) (h28 : (st.data.regs.getXReg .X28).toBitVec = off (pA m0) 32)
@@ -388,7 +388,7 @@ private theorem table_ready (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (keep_word (by rw [hd2, hd1]; exact hptr) (hs' 16 8 (by decide) (.inl (by decide)))) hrun cont
 
 private theorem table_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsub : SubSpec) (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b13Offset))
     (hr : RowState a m0 w folded qs rws s4 800 st.data)
     (h25 : st.data.regs.X25 = m0.regs.X4) (h28 : (st.data.regs.getXReg .X28).toBitVec = off (pA m0) 32)
@@ -449,7 +449,7 @@ private theorem table_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (e0 ▸ hq.1.1) htab (keep_word llen (kept 24 8 (by decide))) (keep_word pptr (kept 16 8 (by decide))) hrun cont
 
 private theorem cut_alphas (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsub : SubSpec) (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hr : RowState a m0 w folded qs rws s4 800 st.data) (h25 : st.data.regs.X25 = m0.regs.X4)
     (hrun : ModelRows s0 level b w m0 folded qs rws s4) (cont : RowCont a s0 level b w m0 k folded s4) :
@@ -513,13 +513,13 @@ private theorem cut_alphas (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       Nat.mod_eq_of_lt (show m0.regs.X4.toNat < 2 ^ 64 by omega)]
     exact decide_eq_false (by omega)
   change st1.pc = (if (SBool.cmp .ult .W64 len (.reg .X25)).eval env
-    then Labels.label label_25 else Host.addrOf (k + b12Offset + b12.length)) at hpc1
+    then Kraken.Labels.label! label_25 else Host.addrOf (k + b12Offset + b12.length)) at hpc1
   simp only [hbranch, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b12_next] at hpc1
   exact table_call hp c hcpy hsub hrow hpc1 hR ((reg_of hm1 (r := .X25) rfl rfl).trans h25) h28 h8 hrun cont
 
 /-- Copy the authenticated header out of the scratch reused to materialize the subspace table. -/
 theorem check (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hcpy : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsub : SubSpec) (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (hr : RowState a m0 w folded qs rws s4 1352 st.data) (h25 : st.data.regs.X25 = m0.regs.X4)
     (hrun : runF s0 level b w m0 =

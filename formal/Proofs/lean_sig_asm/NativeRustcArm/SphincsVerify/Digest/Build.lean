@@ -38,25 +38,25 @@ end
 public section
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytesAt_cat {d : DataMem} {a b : Nat} {xs ys : List UInt8} (h1 : BytesAt d (r.off a) xs)
     (h2 : BytesAt d (r.off b) ys) (hb : a + xs.length = b) : BytesAt d (r.off a) (xs ++ ys) :=
   bytesAt_append h1 (by rw [Run.off_add, hb]; exact h2)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Run.length_seed : r.seed.length = 20 := by
   simp [Run.seed, Run.pk, PublicKey.fromBytes, r.hpk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Run.length_root : r.pk.root.length = 20 := by
   simp [Run.pk, PublicKey.fromBytes, r.hpk]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_frame : frame.length = 20 := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Run.seed_root : r.seed ++ r.pk.root = r.pkBytes := by
   simp only [Run.seed, Run.pk, PublicKey.fromBytes, List.take_append_drop]
 
@@ -64,7 +64,7 @@ end
 
 /-- **`FRAME`'s bytes `12 .. 20` as the copy stores them**: the bytes `12 .. 16` loaded, then the
 literal. -/
-theorem tailV_bytes [Labels] (env : Env)
+theorem tailV_bytes [Kraken.Labels] (env : Env)
     (h : ∀ i < 4, env.load 0 (7584 + i) 1 = BitVec.ofNat 64 (frame.getD (12 + i) 0).toNat) :
     (List.range 8).map (byteOf (tailV.eval env)) = (frame.drop 12).take 8 := by
   have h0 := h 0 (by decide)
@@ -97,15 +97,15 @@ theorem build_a (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
   obtain ⟨hF, hI, h64, h48, h23⟩ := hA
   have hK : KeepD r m := ⟨hF, hI⟩
   have hfd := r.frameData hpre hF
-  have hmap : Mapped m.dmem (Labels.label frameLabel).toBitVec 20 := by
+  have hmap : Mapped m.dmem (Kraken.Labels.label! frameLabel).toBitVec 20 := by
     have := mapped_of_bytesAt hfd
     rwa [length_frame] at this
-  have hnw : NoWrap (Labels.label frameLabel).toBitVec 20 := hpre.2.2.2.1
-  have hap : Apart (Labels.label frameLabel).toBitVec 20 (stackBelow r.m0 sphincsStack) sphincsStack :=
+  have hnw : NoWrap (Kraken.Labels.label! frameLabel).toBitVec 20 := hpre.2.2.2.1
+  have hap : Apart (Kraken.Labels.label! frameLabel).toBitVec 20 (stackBelow r.m0 sphincsStack) sphincsStack :=
     hpre.2.2.2.2.1
   have hwf := Run.wf_frame_ext r hpre hF hmap hnw hap (fun _ ↦ 0)
-  have hE := envF_ofMachine r m [((Labels.label frameLabel).toBitVec, 20)] (fun _ ↦ 0)
-  have hm : Match (Env.ofMachine m [(r.base, 16960), ((Labels.label frameLabel).toBitVec, 20)] (fun _ ↦ 0))
+  have hE := envF_ofMachine r m [((Kraken.Labels.label! frameLabel).toBitVec, 20)] (fun _ ↦ 0)
+  have hm : Match (Env.ofMachine m [(r.base, 16960), ((Kraken.Labels.label! frameLabel).toBitVec, 20)] (fun _ ↦ 0))
       sA m := by
     refine match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, (fun h ↦ by cases h), trivial⟩ ?_
       ?_ ⟨rfl, trivial⟩ trivial trivial
@@ -127,7 +127,7 @@ theorem build_a (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
       (Run.length_randomizer r) hR
   have c2 : BytesAt m₁.dmem (r.off 7532) r.pkBytes :=
     copy hm₁ (r := 0) (r' := 0) (o' := 72) (n := 40) rfl (by omega) (by decide) r.hpk hI.1
-  have f16 : BytesAt m.dmem ((Labels.label frameLabel).toBitVec + BitVec.ofNat 64 0)
+  have f16 : BytesAt m.dmem ((Kraken.Labels.label! frameLabel).toBitVec + BitVec.ofNat 64 0)
       (frame.take 16) := by
     have := bytesAt_slice hfd 0 16 (by rw [length_frame]; omega)
     rwa [List.drop_zero] at this

@@ -134,7 +134,7 @@ def LanesOfPost (m m' : MachineData) : Prop :=
 /-! ## The subspace polynomials -/
 
 /-- `subspace_table`'s precondition: the `Option<Buf<(u64, u64), 31>>` at RDI. -/
-def SubspaceTablePre [Labels] (m : MachineData) : Prop :=
+def SubspaceTablePre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m subspaceTableStack ∧ WhirIn m (reg m .rdi) (8 + tableBytes) subspaceTableStack ∧
     GotAt m subspaceTableStack [(reg m .rdi, 8 + tableBytes)] ["memcpy", "memset"]
 
@@ -149,7 +149,7 @@ def SubspaceTablePost (m m' : MachineData) : Prop :=
 
 /-- `subspace_at_table`'s precondition: at most `31` pairs at RSI (RDX), the `Buf<u64, 31>` at
 RDI apart from them. -/
-def SubspaceAtTablePre [Labels] (m : MachineData) : Prop :=
+def SubspaceAtTablePre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m subspaceAtTableStack ∧ (reg m .rdx).toNat ≤ rootCap ∧
     WhirIn m (reg m .rsi) (16 * (reg m .rdx).toNat) subspaceAtTableStack ∧
     WhirIn m (reg m .rdi) whatBytes subspaceAtTableStack ∧
@@ -166,7 +166,7 @@ def SubspaceAtTablePost (m m' : MachineData) : Prop :=
 
 /-- `novel_eval`'s precondition: the coefficients (RSI, RDX), the `What`s (RCX, R8 words), the
 `Option<EW>` at RDI. -/
-def NovelEvalPre [Labels] (m : MachineData) : Prop :=
+def NovelEvalPre [Kraken.Labels] (m : MachineData) : Prop :=
   StackOk m novelEvalStack ∧ SliceOk m (reg m .rsi) (reg m .rdx) novelEvalStack ∧
     WhirIn m (reg m .rcx) (8 * (reg m .r8).toNat) novelEvalStack ∧
     WhirIn m (reg m .rdi) 32 novelEvalStack ∧
@@ -202,7 +202,7 @@ def FoldRowPost (m m' : MachineData) : Prop :=
 /-! ## Glued claims -/
 
 /-- The queries (RDX, RCX), λ at R8, and point (R9, stack argument 0). -/
-def InducedWeightPre [Labels] (m : MachineData) : Prop :=
+def InducedWeightPre [Kraken.Labels] (m : MachineData) : Prop :=
   let N := inducedWeightStack; let o := reg m .rdi; let p := reg m .r9
   let pn := (stackArg m 0).toNat
   StackOk m N ∧ ArgsOk m 1 ∧ WhirIn m (reg m .rdx) (8 * (reg m .rcx).toNat) N ∧
@@ -222,7 +222,7 @@ def InducedWeightPost (m m' : MachineData) : Prop :=
     ChangesIn m m' inducedWeightStack [⟨o, 32⟩] ∧ Saved m m'
 
 /-- The glued record at RSI, terminal point (RDX, RCX), and `Option<EW>` slot at RDI. -/
-def GluedEvalPre [Labels] (g : GluedClaimW) (m : MachineData) : Prop :=
+def GluedEvalPre [Kraken.Labels] (g : GluedClaimW) (m : MachineData) : Prop :=
   StackOk m gluedEvalStack ∧ GluedAt m.dmem (reg m .rsi) g ∧
     WhirIn m (reg m .rsi) gluedBytes gluedEvalStack ∧
     SliceOk m (reg m .rdx) (reg m .rcx) gluedEvalStack ∧ WhirIn m (reg m .rdi) 32 gluedEvalStack ∧
@@ -260,7 +260,7 @@ def GlueLevelPost (s : WhirStateW) (p : Array EW) (qs : Array UInt64)
     ChangesIn m m' glueLevelStack [⟨sA, stateBytes⟩] ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## The transcript's areas -/
 
@@ -352,7 +352,7 @@ def eachRowFinal (index mu : Nat) (alphas folded : Array EW)
   | none => false
 
 /-- The final closure holds the precomputed subspace table and the folded scalar slice. -/
-def EachRowFinalPre [Labels] (a : Region) (q : BitVec 64) (rows : RowsW) (mu : Nat)
+def EachRowFinalPre [Kraken.Labels] (a : Region) (q : BitVec 64) (rows : RowsW) (mu : Nat)
     (m : MachineData) : Prop :=
   let N := eachRowFinalStack
   EachRowIn a q rows N m ∧ mu ≤ stackCap ∧
@@ -370,7 +370,7 @@ def EachRowFinalPost (rows : RowsW) (mu : Nat) (m m' : MachineData) : Prop :=
 
 /-- The next closure holds the addresses of the batch, running power, and λ.
 The batch and power start at zero and one and are the only non-stack writes. -/
-def EachRowNextPre [Labels] (a : Region) (q : BitVec 64) (rows : RowsW) (m : MachineData) :
+def EachRowNextPre [Kraken.Labels] (a : Region) (q : BitVec 64) (rows : RowsW) (m : MachineData) :
     Prop :=
   let N := eachRowNextStack; let b := rowEnv m 0; let v := rowEnv m 1; let l := rowEnv m 2
   let ins := eachRowInputs a q m ++ [(l, 24)]
@@ -408,7 +408,7 @@ def basisRingAreas (ba : BasisAddrs) : List (BitVec 64 × Nat) :=
 
 /-- `BasisW::eval`'s precondition: the basis `b` at RSI (its areas apart), the point (RDX, RCX, at
 most 64), the `Option<EW>` at RDI. -/
-def BasisWEvalPre [Labels] (ba : BasisAddrs) (b : BasisW) (m : MachineData) : Prop :=
+def BasisWEvalPre [Kraken.Labels] (ba : BasisAddrs) (b : BasisW) (m : MachineData) : Prop :=
   let o := reg m .rdi
   StackOk m basisWEvalStack ∧ BasisWAt m.dmem (reg m .rsi) ba b ∧
     BasisIn m (reg m .rsi) ba basisWEvalStack o 32 ∧ (reg m .rcx).toNat ≤ 64 ∧
@@ -423,7 +423,7 @@ def BasisWEvalPost (b : BasisW) (m m' : MachineData) : Prop :=
     ChangesIn m m' basisWEvalStack [⟨o, 32⟩] ∧ Saved m m'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-! ## The levels -/
 

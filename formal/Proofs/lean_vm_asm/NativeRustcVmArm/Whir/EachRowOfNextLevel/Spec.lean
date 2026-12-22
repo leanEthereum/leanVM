@@ -41,7 +41,7 @@ private theorem accept (hp : Placed code k) (hs : StackOk m0 N) (f : FR m0 d) {b
   have hm := regsMatch d
   refine exec_then (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b10 hw hm fun st he hpc ↦ ?_
   have hpc' : st.pc = Host.addrOf (k + b12Offset) :=
-    (show st.pc = Labels.label label_6 from hpc).trans (hp.label (j := b12Offset) label_6_at)
+    (show st.pc = Kraken.Labels.label! label_6 from hpc).trans (hp.label (j := b12Offset) label_6_at)
   rw [← atBlock_eq hpc']
   have f' : FR m0 st.data := f.of_regs hm he hw rfl (by decide +kernel) rfl
   have hx : st.data.regs.X0 = 1 := UInt64.toBitVec_inj.mp (he.regs .X0 (.lit 1) rfl)
@@ -70,14 +70,14 @@ private theorem reject (hp : Placed code k) (hs : StackOk m0 N) (f : FR m0 d)
 
 /-- `each_row` with the continuing level's closure implements the authenticated row fold. -/
 theorem eachRowNext_spec (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hlanes : lanesSpec) (hfold : foldSpec) (hmul : mulSpec)
     (a : Region) (q : BitVec 64) (rows : RowsW) (hleaf : leafSpec a q rows) :
-    Spec (Labels.label NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EachRowOfNextLevel.entryLabel) (EachRowNextPre a q rows)
       (EachRowNextPost rows) := by
   intro m0 hpre
   have h := ctx hpre
-  rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
+  rw [show Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have loop : ∀ fuel j st b w, nr m0 - j = fuel → Inv rows m0 j st b w →
       Eventually (step1 Host.exe) (Done rows m0) (atBlock k b3Offset st) := by
     intro fuel

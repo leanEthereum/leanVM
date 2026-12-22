@@ -27,7 +27,7 @@ abbrev committedA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (rowsOf
 abbrev inputWeightsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (wordEqOff + 24 * keccakInputBase)
 
 /-- The non-stack, immutable regions appearing in `KeccakOpenPre`. -/
-abbrev reads [Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
+abbrev reads [Kraken.Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
   [a, ewsRegion (reg m0 .rsi) inst.size, ⟨reg m0 .rcx, claimBytes⟩, ⟨reg m0 .r8, claimBytes⟩,
     ewsRegion (reg m0 .r9) 1, ewsRegion (stackArg m0 0) 1,
     ⟨openScratch m0, weightsBytes⟩, ⟨off (openScratch m0) weightsOff, weightsBytes⟩,
@@ -115,7 +115,7 @@ structure Ready (a : Region) (inst : Array EW) (claim : KeccakClaimW) (x : OpenD
   value2 : frameWord m0 d 176 x.value.c2.toBitVec
 
 /-- At the first turn of the outer window loop (`b18`). -/
-structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
+structure WindowInput [Kraken.Labels] (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (x : OpenData) (m0 d : MachineData) : Prop where
   ready : Ready a inst claim x m0 d
   slotsAt : NativeRustcVm.EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
@@ -139,7 +139,7 @@ structure CheckInput (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
   r13 : reg d .r13 = x.value.c1.toBitVec
 
 /-- The logical parameters and memory facts of an opening. -/
-structure PreOk [Labels] (a : Region) (s : TState) (inst : Array EW) (first claim : KeccakClaimW)
+structure PreOk [Kraken.Labels] (a : Region) (s : TState) (inst : Array EW) (first claim : KeccakClaimW)
     (inputWeights : Array EW) (m0 : MachineData) : Prop where
   stack : StackOk m0 N
   args : ArgsOk m0 3
@@ -165,7 +165,7 @@ end
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst inputWeights : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst inputWeights : Array EW} {first claim : KeccakClaimW}
   {m0 d d' : MachineData}
 
 abbrev preOk (h : KeccakOpenPre a s inst first claim inputWeights m0) :
@@ -173,16 +173,16 @@ abbrev preOk (h : KeccakOpenPre a s inst first claim inputWeights m0) :
   obtain ⟨hs, ha, hr, hw, ht, hc, hmin, hmax, hi, hf, hq, hfs, hqs, hfw, hqw, his, hiw, har, hg⟩ := h
   exact ⟨hs, ha, hr, hw, ht, hc, hmin, hmax, hi, hf, hq, hfs, hqs, hfw, hqw, his, hiw, har, hg⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem slots_le : ∀ p ∈ slots, 400 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ F := fun p hp ↦ (slots_le p hp).2
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem frame_inside (h : StackOk m0 N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fbA m0) F q) : Out m0 q :=
   ⟨_, .head _, inRange_frame_stack h.2.1 h.1 (by decide) hq⟩
@@ -198,7 +198,7 @@ public theorem read_kept (h : PreOk a s inst first claim inputWeights m0)
   · exact not_inRange_of_apart (Areas.apart_read h.areas hw hr)
       (Areas.ok h.areas (List.mem_append_left _ hw)).2 hn hwq hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem written_frame {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hwf : (frameEnv m0 d F rest vs ret).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F) {q : BitVec 64}
@@ -227,19 +227,19 @@ public theorem BodyAt.frameBlock {o o' : Nat} (hs : StackOk m0 N) (hb : BodyAt m
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F) : BodyAt m0 o' d' :=
   hb.block hs hwf hm hmid fun _ hq ↦ frame_inside hs (written_frame hwf hw hq)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem frame_only_wf (hs : StackOk m0 N) (hk : Kept m0.dmem d.dmem)
     {vs : Nat → BitVec 64} {ret : BitVec 64} : (frameEnv m0 d F [] vs ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped hs (by decide)) hk, frame_noWrap hs (by decide)⟩
     (by simp) (List.pairwise_singleton _ _)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem BodyAt.callStack (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {S : Nat} (hS : F + S ≤ N) :
     StackOk d S := by
   apply stackOk_callee hs hb.fr.kept _ hS
   simpa only [off_zero] using hb.fr.sp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem BodyAt.call {S : Nat} (hs : StackOk m0 N) (hb : BodyAt m0 0 d) (hS : F + S ≤ N)
     (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64) {W : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem

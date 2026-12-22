@@ -79,7 +79,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} (hpre : ProdEPre m
   simpa only [UInt64.ofBitVec_toBitVec] using res
 
 private theorem doMul
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (g : Field.Geo m 96 prodEStack) (hc : SliceOk m m.regs.X1 m.regs.X2 prodEStack)
     {i : Nat} (hi : i < len m) {s : MachineState} (hb : B m s.data) (ha : Args m s.data)
     (hx : s.data.regs.X0.toBitVec = s.data.regs.SP.toBitVec + 8#64)
@@ -112,7 +112,7 @@ private theorem doMul
     exact he
 
 private theorem mulStep
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (g : Field.Geo m 96 prodEStack) (hc : SliceOk m m.regs.X1 m.regs.X2 prodEStack)
     {i : Nat} (hi : i < len m) {s : MachineState} (h : Inv m i s.data)
     {ds : List Directive} {j : Nat} {S : SState} (hk : ds.IsInfixAt Host.prog j)
@@ -154,7 +154,7 @@ private theorem checkLength {m : MachineData} (g : Field.Geo m 96 prodEStack)
     (run : exec ds frameS = some (S, .cond (.cmp .eq .W64 (.reg .X21) (.lit i)) l))
     (hkeep : ∀ r ∈ calleeRegs, S.reg r = some (.reg r)) (hs : S.sp = .ptr 0 0) (hw : S.mem = [])
     {Q : MachineState → Prop}
-    (yes : ∀ s', s'.pc = Labels.label l → len m = i → Inv m i s'.data → Eventually (step1 Host.exe) Q s')
+    (yes : ∀ s', s'.pc = Kraken.Labels.label! l → len m = i → Inv m i s'.data → Eventually (step1 Host.exe) Q s')
     (no : ∀ s', s'.pc = Host.addrOf (j + ds.length) → len m ≠ i → Inv m i s'.data →
       Eventually (step1 Host.exe) Q s') (hi : i < 2 ^ 64) : Eventually (step1 Host.exe) Q s := by
   obtain ⟨wf, hm⟩ := h.body.exit_match g.ok (by decide) rfl
@@ -183,8 +183,8 @@ private theorem checkLength {m : MachineData} (g : Field.Geo m 96 prodEStack)
 
 /-- `prod_e` meets its exact indirect-result contract. -/
 theorem prodE_spec (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
-    Spec (Labels.label NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost := by
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.ProdE.entryLabel) ProdEPre ProdEPost := by
   intro m hpre
   rw [hp.label entry_at]
   have g : Field.Geo m 96 prodEStack := ⟨hpre.1, by decide, by decide⟩

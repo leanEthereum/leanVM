@@ -21,7 +21,7 @@ open NativeRustcVm (ewOf)
 @[expose] public section
 
 /-- The frame after `j` swaps of the reverse. -/
-structure Rev [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : List EW) (c : EW)
+structure Rev [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat) (xs : List EW) (c : EW)
     (s1 : TState) (j : Nat) (m : MachineData) : Prop where
   fr : Fr m0 1008 tableSumcheckStack slots keep (outs m0) m
   regs : Regs m0 m n

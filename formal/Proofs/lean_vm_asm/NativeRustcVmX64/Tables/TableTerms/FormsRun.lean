@@ -18,10 +18,10 @@ def fptW (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
   [(88, .ofBitVec (fR m0 i + 15832#64))]
 
 /-- The frame's words after the forms: the first two forms' values and the forms' pointer. -/
-abbrev formsW [Labels] (m0 : MachineData) (i : Nat) (f y0 y1 : EW) :=
+abbrev formsW [Kraken.Labels] (m0 : MachineData) (i : Nat) (f y0 y1 : EW) :=
   loopW m0 i f ++ ewW 152 y0 ++ ewW 176 y1 ++ fptW m0 i
 
-structure FormsDone [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
+structure FormsDone [Kraken.Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
     (xs : Array EW) (s' : TState) (y0 y1 y2 : EW) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
   fw : FW m0 d (formsW m0 i acc.1 y0 y1)
@@ -114,7 +114,7 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb
 /-- The three form calls: table `i`'s forms evaluated at its evaluations, the first two values
 copied into the frame, the third the call's result. -/
 theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
-    (hev : ∀ f, Spec (Labels.label NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
+    (hev : ∀ f, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {xs : Array EW} {s' : TState} {d : MachineData}
     (H : Rd a s heights forms m0 i acc si xs s' d)
     {Q : MachineState → Prop}

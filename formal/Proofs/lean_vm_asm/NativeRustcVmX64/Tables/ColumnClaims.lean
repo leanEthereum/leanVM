@@ -22,7 +22,7 @@ private theorem step (hp : Placed code k) {d : List Directive} {off : Nat}
     PlacedStep s x P pc next := ⟨d, k + off, hin.trans hp.1 hne, hpc, by simpa only [Nat.add_assoc] using hnext, hok⟩
 
 private theorem first_blocks (hp : Placed code k) :
-    PlacedStep (frameS F) .fall PrologueOk (Labels.label entryLabel) (Host.addrOf (k + 8)) ∧
+    PlacedStep (frameS F) .fall PrologueOk (Kraken.Labels.label! entryLabel) (Host.addrOf (k + 8)) ∧
     PlacedStep (evalS (.reg .rdi)) (.cond (emptyTest 0) label_1) FirstCountOk
       (Host.addrOf (k + 8)) (Host.addrOf (k + b1Offset)) := by
   have h := b0_in_code
@@ -34,13 +34,13 @@ private theorem first_blocks (hp : Placed code k) :
       rfl rfl (by decide +kernel)⟩
 
 private theorem epilogue (hp : Placed code k) :
-    PlacedStep (midS F) (.ret (.load 0 F 8)) EpilogueOk (Labels.label label_36)
+    PlacedStep (midS F) (.ret (.load 0 F 8)) EpilogueOk (Kraken.Labels.label! label_36)
       (Host.addrOf (k + (b55Offset + b55.length))) :=
   step hp b55_in_code (by decide) (hp.label label_36_at) rfl (by decide +kernel)
 
 private theorem failure (hp : Placed code k) :
     PlacedStep regsS .fall (fun S ↦ RegsAre S [(.rbp, .lit 0)] ∧ NoWrite [.rbp] S)
-      (Labels.label label_35) (Labels.label label_36) :=
+      (Kraken.Labels.label! label_35) (Kraken.Labels.label! label_36) :=
   step hp b54_in_code (by decide) (hp.label label_35_at)
     (hp.label label_36_at) (by decide +kernel)
 
@@ -68,7 +68,7 @@ private theorem loop0 (hp : Placed code k) :
 
 private theorem count1 (hp : Placed code k) :
     PlacedStep (evalS evPtr) (.cond (emptyTest 1) label_7) (CountOk .held 1)
-      (Labels.label label_1) (Host.addrOf (k + b10Offset)) :=
+      (Kraken.Labels.label! label_1) (Host.addrOf (k + b10Offset)) :=
   step hp b9_in_code (by decide) (hp.label label_1_at)
     rfl (by decide +kernel)
 
@@ -96,7 +96,7 @@ private theorem loop1 (hp : Placed code k) :
 
 private theorem count2 (hp : Placed code k) :
     PlacedStep (evalS evPtr) (.cond (emptyTest 2) label_13) (CountOk .direct 2)
-      (Labels.label label_7) (Host.addrOf (k + b19Offset)) :=
+      (Kraken.Labels.label! label_7) (Host.addrOf (k + b19Offset)) :=
   step hp b18_in_code (by decide) (hp.label label_7_at)
     rfl (by decide +kernel)
 
@@ -124,7 +124,7 @@ private theorem loop2 (hp : Placed code k) :
 
 private theorem count3 (hp : Placed code k) :
     PlacedStep (evalS evPtr) (.cond (emptyTest 3) label_19) (CountOk .heldAlt 3)
-      (Labels.label label_13) (Host.addrOf (k + b28Offset)) :=
+      (Kraken.Labels.label! label_13) (Host.addrOf (k + b28Offset)) :=
   step hp b27_in_code (by decide) (hp.label label_13_at)
     rfl (by decide +kernel)
 
@@ -152,7 +152,7 @@ private theorem loop3 (hp : Placed code k) :
 
 private theorem count4 (hp : Placed code k) :
     PlacedStep (evalS evPtr) (.cond (emptyTest 4) label_25) (CountOk .direct 4)
-      (Labels.label label_19) (Host.addrOf (k + b37Offset)) :=
+      (Kraken.Labels.label! label_19) (Host.addrOf (k + b37Offset)) :=
   step hp b36_in_code (by decide) (hp.label label_19_at)
     rfl (by decide +kernel)
 
@@ -180,7 +180,7 @@ private theorem loop4 (hp : Placed code k) :
 
 private theorem count5 (hp : Placed code k) :
     PlacedStep (evalS evPtr) (.cond (emptyTest 5) label_36) (CountOk .last 5)
-      (Labels.label label_25) (Host.addrOf (k + b46Offset)) :=
+      (Kraken.Labels.label! label_25) (Host.addrOf (k + b46Offset)) :=
   step hp b45_in_code (by decide) (hp.label label_25_at)
     rfl (by decide +kernel)
 
@@ -209,11 +209,11 @@ private theorem loop5 (hp : Placed code k) :
 variable {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 private abbrev PushSpec := ∀ xs,
-  Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs)
+  Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs)
 
 private abbrev Finish (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
     (m0 : MachineData) (R : Regs) (t : Nat) (lEnd : Label) :=
-  ∀ st : MachineState, st.pc = Labels.label lEnd → FrameAt m0 st.data →
+  ∀ st : MachineState, st.pc = Kraken.Labels.label! lEnd → FrameAt m0 st.data →
     (R = .last → (reg st.data .rbp).toNat % 256 = 1) →
     ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (cnt ev t)).toArray) →
     Eventually (step1 Host.exe) (Goal ev cs m0) st
@@ -223,12 +223,12 @@ private theorem from_count {R : Regs} {t : Nat} {pointPc pointNext bitPc skipPc 
     (point : PlacedStep (PointS R) (.jump lLoop) (PointOk R t) pointPc pointNext)
     (loop : LoopCode R t lLoop lPush lAdv lEnd lFail bitPc skipPc skipNext callNext)
     (hpush : PushSpec) (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6)
-    (hfail : ∀ st, st.pc = Labels.label lFail → Bd m0 st.data → ¬Fits ev cs →
+    (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
       Eventually (step1 Host.exe) (Goal ev cs m0) st)
     (hdone : Finish ev cs m0 R t lEnd)
     {st : MachineState} (hcount : CountAt ev m0 R t st.data)
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t 0).toArray))
-    (hpc : st.pc = (if cnt ev t = 0 then Labels.label lEnd else pointPc)) :
+    (hpc : st.pc = (if cnt ev t = 0 then Kraken.Labels.label! lEnd else pointPc)) :
     Eventually (step1 Host.exe) (Goal ev cs m0) st := by
   by_cases hn : cnt ev t = 0
   · rw [ite_eq_left hn] at hpc
@@ -244,11 +244,11 @@ private theorem from_count {R : Regs} {t : Nat} {pointPc pointNext bitPc skipPc 
 private theorem next_table {R R' : Regs} {t : Nat} {lStart lLoop lPush lAdv lEnd lFail : Label}
     {pointPc pointNext bitPc skipPc skipNext callNext : Int64}
     (count : PlacedStep (evalS evPtr) (.cond (emptyTest (t + 1)) lEnd) (CountOk R' (t + 1))
-      (Labels.label lStart) pointPc)
+      (Kraken.Labels.label! lStart) pointPc)
     (point : PlacedStep (PointS R') (.jump lLoop) (PointOk R' (t + 1)) pointPc pointNext)
     (loop : LoopCode R' (t + 1) lLoop lPush lAdv lEnd lFail bitPc skipPc skipNext callNext)
     (hpush : PushSpec) (hpre : TableColumnClaimsPre ev cs m0) (ht : t + 1 < 6)
-    (hfail : ∀ st, st.pc = Labels.label lFail → Bd m0 st.data → ¬Fits ev cs →
+    (hfail : ∀ st, st.pc = Kraken.Labels.label! lFail → Bd m0 st.data → ¬Fits ev cs →
       Eventually (step1 Host.exe) (Goal ev cs m0) st)
     (hdone : Finish ev cs m0 R' (t + 1) lEnd) : Finish ev cs m0 R t lStart := by
   intro st hpc hf _ hcl
@@ -257,11 +257,11 @@ private theorem next_table {R R' : Regs} {t : Nat} {lStart lLoop lPush lAdv lEnd
 
 /-- The placed function returns precisely the nonvirtual table claims when they fit. -/
 theorem tableColumnClaims_spec (hp : Placed code k)
-    (hpush : ∀ cs, Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
+    (hpush : ∀ cs, Spec (Kraken.Labels.label! Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
     {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} :
-    Spec (Labels.label entryLabel) (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) := by
+    Spec (Kraken.Labels.label! entryLabel) (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) := by
   intro m0 hpre
-  have hfail : ∀ st, st.pc = Labels.label label_35 → Bd m0 st.data → ¬Fits ev cs →
+  have hfail : ∀ st, st.pc = Kraken.Labels.label! label_35 → Bd m0 st.data → ¬Fits ev cs →
       Eventually (step1 Host.exe) (Goal ev cs m0) st :=
     fun _ hpc hb hn ↦ fail_step (failure hp) (epilogue hp) hpre hpc hb hn
   have finish5 : Finish ev cs m0 .last 5 label_36 := fun _ hpc hf hal hcl ↦

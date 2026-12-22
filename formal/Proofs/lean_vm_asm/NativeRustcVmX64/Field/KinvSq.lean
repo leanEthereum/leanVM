@@ -62,7 +62,7 @@ theorem count_lt (m0 : MachineData) : kinvSqCount m0 < 2 ^ 32 := Nat.mod_lt _ (b
 
 /-- **One squaring**: from the loop's head, back to it or returned. -/
 theorem step (hp : Placed code k)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 m1 : MachineData} (hpre : KinvSqPre m0) (hsl : Slots m0 m1 16 slots) {i : Nat}
     {st : MachineState} (hI : Inv m0 m1 k i st) :
     Eventually (step1 Host.exe) (fun st' ↦ Post m0 st' ∨ Inv m0 m1 k (i + 1) st') st := by
@@ -124,12 +124,12 @@ theorem step (hp : Placed code k)
       h3bx⟩)
 
 /-- **`kinv::sq` squares `n` times.** -/
-theorem kinvSq_spec (hp : Placed code k) (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost := by
+theorem kinvSq_spec (hp : Placed code k) (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KinvSq.entryLabel) KinvSqPre KinvSqPost := by
   intro m0 hpre
   have g := geo hpre
   have hlt := count_lt m0
-  rw [show Labels.label NativeRustcVmX64.Vm.KinvSq.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KinvSq.b0Offset) from hp.label NativeRustcVmX64.Vm.KinvSq.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.KinvSq.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.KinvSq.b0Offset) from hp.label NativeRustcVmX64.Vm.KinvSq.entry_at]
   refine prologue (used := used) (slots := slots) (vars := fun _ ↦ 0) g (hb0 hp) run_b0 (o := 8)
     rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
   have hI : Inv m0 st1.data k 0 st1 := by

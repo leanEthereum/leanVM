@@ -58,7 +58,7 @@ theorem Base.entry (m0 : MachineData) : Base m0 m0 :=
   ⟨rfl, rfl, rfl, rfl, Saved.refl _, fun _ _ ↦ rfl⟩
 
 /-- A block that keeps the registers `rs ⊇ keptRegs` and writes nothing. -/
-theorem Base.step [Labels] {m0 s s' : MachineData} {env : Env} {S₀ S₁ : SState} {rs : List XReg}
+theorem Base.step [Kraken.Labels] {m0 s s' : MachineData} {env : Env} {S₀ S₁ : SState} {rs : List XReg}
     (hb : Base m0 s) (hm₀ : Match env S₀ s) (hm : Match env S₁ s') (hwf : env.WF)
     (hd : s.dmem = env.mem0) (hk : keepsAll S₀ S₁ rs = true) (hrs : ∀ r ∈ keptRegs, r ∈ rs) :
     Base m0 s' ∧ (∀ r ∈ rs, s'.regs.getXReg r = s.regs.getXReg r) ∧ s'.dmem = s.dmem := by
@@ -77,14 +77,14 @@ theorem Base.step [Labels] {m0 s s' : MachineData} {env : Env} {S₀ S₁ : SSta
     fun p hp ↦ by rw [hdm]; exact hb.same p hp⟩, e, hdm⟩
 
 /-- A block of registers only. -/
-theorem Base.regs [Labels] {m0 s s' : MachineData} {S₁ : SState} {rs : List XReg}
+theorem Base.regs [Kraken.Labels] {m0 s s' : MachineData} {S₁ : SState} {rs : List XReg}
     (hb : Base m0 s) (hm : Match (Env.ofMachine s []) S₁ s') (hk : keepsAll regsS S₁ rs = true)
     (hrs : ∀ r ∈ keptRegs, r ∈ rs) :
     Base m0 s' ∧ (∀ r ∈ rs, s'.regs.getXReg r = s.regs.getXReg r) ∧ s'.dmem = s.dmem :=
   hb.step (match_nil _) hm (Env.wf_nil _) rfl hk hrs
 
 /-- A block writing into region 0, inside `out`. -/
-theorem Base.write [Labels] {m0 s s' : MachineData} {a : BitVec 64} {sz : Nat} {S₀ S₁ : SState}
+theorem Base.write [Kraken.Labels] {m0 s s' : MachineData} {a : BitVec 64} {sz : Nat} {S₀ S₁ : SState}
     {rs : List XReg} (hb : Base m0 s) (hm₀ : Match (Env.ofMachine s [(a, sz)]) S₀ s)
     (hm : Match (Env.ofMachine s [(a, sz)]) S₁ s') (hwf : (Env.ofMachine s [(a, sz)]).WF)
     (hk : keepsAll S₀ { S₁ with mem := [] } rs = true) (hrs : ∀ r ∈ keptRegs, r ∈ rs)
@@ -107,7 +107,7 @@ theorem Base.write [Labels] {m0 s s' : MachineData} {a : BitVec 64} {sz : Nat} {
     fun p hp ↦ by rw [hsame p fun h ↦ hp (Or.inl (hin p h))]; exact hb.same p hp⟩, e, hsame⟩
 
 /-- **An entry's low limb**: bit `k` of X0, zero when the compared index `i ≤ k` is above `63`. -/
-theorem selBit_eval [Labels] {env : Env} {idx cmp : Sym} {i k : Nat} (hc : (cmp.eval env).toNat = i)
+theorem selBit_eval [Kraken.Labels] {env : Env} {idx cmp : Sym} {i k : Nat} (hc : (cmp.eval env).toNat = i)
     (hk : (idx.eval env).toNat = k) (hik : i ≤ k) (h63 : i ≤ 63 → k ≤ 63) :
     (selBit idx cmp).eval env = BitVec.ofNat 64 (((env.regs .X0).toNat >>> k) % 2) := by
   simp only [selBit, Sym.eval, SBool.eval, CmpOp.apply, low_W64]
@@ -136,7 +136,7 @@ theorem selBit_eval [Labels] {env : Env} {idx cmp : Sym} {i k : Nat} (hc : (cmp.
     rw [this]
 
 /-- **An entry written**: `v`, then the zero limb, at offset `o` of region 0. -/
-theorem entry_at [Labels] {st m : MachineData} {a : BitVec 64} {sz o : Nat} {S : SState} {v : Sym}
+theorem entry_at [Kraken.Labels] {st m : MachineData} {a : BitVec 64} {sz o : Nat} {S : SState} {v : Sym}
     (hm : Match (Env.ofMachine st [(a, sz)]) S m) (hle : o + 24 ≤ sz) (hw : EntryW S o v = true)
     {b : Nat} (hv : v.eval (Env.ofMachine st [(a, sz)]) = BitVec.ofNat 64 b) :
     EWAt m.dmem (a + BitVec.ofNat 64 o) (EW.ofNat b) := by
@@ -162,7 +162,7 @@ theorem and_mask (n : Nat) (h : n < 2 ^ 61) : n &&& 2305843009213693948 = 4 * (n
       simp
   · simp [hi]
 
-private theorem size24_eval [Labels] (env : Env) (v : Sym) :
+private theorem size24_eval [Kraken.Labels] (env : Env) (v : Sym) :
     (size24 v).eval env = BitVec.ofNat 64 (24 * (v.eval env).toNat) := by
   simp only [size24, Sym.eval, BinOp.apply, UnOp.apply, shiftW, Sym.ext_W64, Sym.low_W64]
   have h := lsl3 ((v.eval env) + (v.eval env <<< 1))
@@ -517,9 +517,9 @@ theorem ustep (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m
 
 /-- **`selector_point` meets its contract.** -/
 theorem selectorPoint_spec (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost := by
   intro m0 hpre
-  rw [show Labels.label NativeRustcVmArm.Vm.SelectorPoint.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SelectorPoint.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.SelectorPoint.entryOffset) NativeRustcVmArm.Vm.SelectorPoint.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.SelectorPoint.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SelectorPoint.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.SelectorPoint.entryOffset) NativeRustcVmArm.Vm.SelectorPoint.entry_at]
   have hnw : (out m0).toNat + 24 * len m0 ≤ 2 ^ 64 := hpre.2
   have aL : m0.regs.X2.toNat = len m0 := rfl
   refine exec_then (hb hp b0_in_code (by simp [b0])) run_b0 (Env.wf_nil _) (match_nil _)

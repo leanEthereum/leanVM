@@ -216,7 +216,7 @@ theorem getD_bswapF {f : Form} {i : Nat} (hi : i < 64) :
 /-! ## Keys -/
 
 section
-variable [Labels] {env : Env} {tbl : List Entry}
+variable [Kraken.Labels] {env : Env} {tbl : List Entry}
 
 theorem par_atom (key : Nat) {i : Nat} (hi : i < 64) :
     par (val env tbl) 0 (2 ^ (64 * key + i)) = (keyVal env tbl key).getLsbD i := by
@@ -316,7 +316,7 @@ theorem Sound.eq {x y : BitVec 64} {f : Form} (hx : Sound env tbl x f) (hy : Sou
     x = y :=
   BitVec.eq_of_getLsbD_eq fun i hi ↦ by rw [hx.bit hi, hy.bit hi]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem add_self (x : BitVec 64) : x + x = x <<< 1 := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.pow_one]
@@ -344,7 +344,7 @@ theorem find_spec {fa fb : Form} :
       simpa using he'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The products' forms are their factors'. -/
 def Valid (env : Env) (tbl : List Entry) : Prop :=

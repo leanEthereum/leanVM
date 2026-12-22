@@ -90,7 +90,7 @@ theorem frame_toNat (hn : n ≤ m.regs.SP.toNat) (hF : F ≤ n) :
   have := m.regs.SP.toNat_lt
   omega
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The round constants for the callee, kept where its caller's memory changed. -/
 theorem RcAt.call (h : RcAt m n) (hd : ∀ i < 192, m'.dmem.get? (rcAddr + BitVec.ofNat 64 i) =

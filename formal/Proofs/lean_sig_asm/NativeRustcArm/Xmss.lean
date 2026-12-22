@@ -61,7 +61,7 @@ abbrev xmssStackSize : Nat := xmssStack
 abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
-abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
+abbrev roundConstsAddr [Kraken.Labels] : BitVec 64 := rcAddr
 
 /-- The first 16 bytes of leanXMSS's `FRAME`, which rustc's assembly holds at the framed context's
 label (`framedContext_data`): the digest's input copies them, and the code writes the last four
@@ -72,7 +72,7 @@ abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame.take 16
 abbrev framedContextSize : Nat := 16
 
 /-- Address of the framed context in `.rodata`. -/
-abbrev framedContextAddr' [Labels] : BitVec 64 := framedContextAddr
+abbrev framedContextAddr' [Kraken.Labels] : BitVec 64 := framedContextAddr
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackBelow m stackSize
@@ -171,7 +171,7 @@ theorem verify_correct
         --    data-memory byte becomes unmapped.
         CalleeSavedAndMemKept initState finalState.data)
       -- Entry machine state: registers and data memory `initState`, PC at `xmss_verify`.
-      ⟨initState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
+      ⟨initState, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
@@ -257,7 +257,7 @@ theorem verify_confined
         -- D. Callee-saved ABI preservation (X19 to X29, SP, and mapped memory kept).
         CalleeSavedAndMemKept confinedState finalState.data)
       -- Entry machine state: restricted memory `confinedState`, PC at `xmss_verify`.
-      ⟨confinedState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
+      ⟨confinedState, Kraken.label! NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
   dsimp only
   let allowedRegions := [(stackBottomAddr initState xmssStackSize, xmssStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),

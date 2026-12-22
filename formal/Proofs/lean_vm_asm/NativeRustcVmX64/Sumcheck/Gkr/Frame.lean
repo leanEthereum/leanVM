@@ -26,7 +26,7 @@ abbrev count (v : Variant) (m0 : MachineData) := v.choose (reg m0 .rcx).toNat 3
 abbrev roundsArg (v : Variant) : Nat := v.choose 1 0
 
 /-- The two ABI contracts, with the differences in register roles separated from the geometry. -/
-structure Input [Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
+structure Input [Kraken.Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) : Prop where
   g : Geo a s x m0 (t m0) (out m0) (sl v m0) (count v m0) n N F slots 208
   args : ArgsOk m0 (argN v)
@@ -42,7 +42,7 @@ structure Input [Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (
   gkrArgs : v = .gkr → Apart (t m0) tstateBytes (ap m0) (8 * argN v) ∧
     Apart (sl v m0) (24 * n) (ap m0) (8 * argN v)
 
-abbrev Fr [Labels] (v : Variant) (m0 : MachineData) (n o : Nat) (m : MachineData) :=
+abbrev Fr [Kraken.Labels] (v : Variant) (m0 : MachineData) (n o : Nat) (m : MachineData) :=
   SF m0 (t m0) (sl v m0) n N F slots o m
 
 /-- The saved words below the equality and message buffers. -/
@@ -65,7 +65,7 @@ abbrev Run (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : 
     (m0 : MachineData) (d : Mem 64) (i : Nat) (c : EW) :=
   Rounds d (t m0) a (sl v m0) x (count v m0) (fun j ↦ pt[j]?) s i c
 
-structure Inv [Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
+structure Inv [Kraken.Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) (i : Nat) (m : MachineData) : Prop where
   fr : Fr v m0 n 8 m
   lt : i < n
@@ -77,7 +77,7 @@ abbrev Result (v : Variant) (s : TState) (x : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) := (sumcheckFn x (count v m0) (pt[·]?) n).run s
 
 /-- Either exit has saved the output address; the successful one also reads the claim. -/
-structure Done [Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
+structure Done [Kraken.Labels] (v : Variant) (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
     (n : Nat) (m0 : MachineData) (m : MachineData) : Prop where
   fr : Fr v m0 n 8 m
   out : WordAt m.dmem (off (f m0) 8) (UInt64.ofBitVec (out m0))
@@ -105,24 +105,24 @@ end
 
 public section
 
-variable [Labels] {v : Variant} {a : NativeRustcVm.Region} {s : TState} {x : EW} {pt : Array EW}
+variable [Kraken.Labels] {v : Variant} {a : NativeRustcVm.Region} {s : TState} {x : EW} {pt : Array EW}
   {n : Nat} {m0 m m' : MachineData} {i : Nat} {ret : BitVec 64}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma slots_shape : ∀ p ∈ slots, 208 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma argN_pos (v : Variant) : 0 < argN v := by cases v <;> decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma roundsArg_lt (v : Variant) : roundsArg v < argN v := by cases v <;> decide
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma stable_cs {r : Reg64} (hr : r ∈ stable v) : calleeSaved r = true := by
   cases v <;> exact (by decide : ∀ r ∈ stable _, calleeSaved r = true) r hr
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma frame_arg (m0 : MachineData) (j : Nat) :
     f m0 + BitVec.ofNat 64 (F + 8 + j) = ap m0 + BitVec.ofNat 64 j := by
   rw [show f m0 + BitVec.ofNat 64 (F + 8 + j) = off (f m0) (F + (8 + j)) by rw [← Nat.add_assoc],
@@ -157,14 +157,14 @@ lemma wfX (h : Input v a s x pt n m0) (hk : Kept m0.dmem m.dmem) {addr : BitVec 
   subst u
   exact ⟨hm, hn⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma keepRegs (h : Regs v m0 i m) (hk : ∀ r ∈ stable v, reg m' r = reg m r) :
     Regs v m0 i m' :=
   ⟨(hk .rbx (by simp [stable])).trans h.opt, (hk _ (by simp [stable])).trans h.msg,
     (hk _ (by simp [stable])).trans h.claim, (hk _ (by simp [stable])).trans h.index,
     (hk _ (by simp [stable])).trans h.offset⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 lemma Words.keep (hw : Words v m0 n m.dmem)
     (h : ∀ o w, 8 ≤ o → o + 8 ≤ 56 → WordAt m.dmem (off (f m0) o) w → WordAt m'.dmem (off (f m0) o) w) :
     Words v m0 n m'.dmem := by

@@ -29,7 +29,7 @@ variable {m0 : MachineData} [Host] {k : Nat}
 
 /-- **The values' loop**, from value `i`: to the result. -/
 theorem valLoop (hp : Placed code k) (h : ProgramBlockValuePre m0)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
     ∀ (n cnt i a : Nat) (B : EW) {st : MachineState}, cnt - i = n →
       At m0 144 NB k b3Offset (rs0 m0) wr t5 (vv m0 (s5 cnt i a B)) (I5 m0 cnt i a B) st →
       Eventually (step1 Host.exe) (Goal m0) st
@@ -47,11 +47,11 @@ decreasing_by omega
 
 /-- **`block_value` meets its contract.** -/
 theorem programBlockValue_spec (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel) ProgramBlockValuePre
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel) ProgramBlockValuePre
       ProgramBlockValuePost := by
   intro m0 h
-  rw [show Labels.label NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.ProgramBlockValue.entryLabel =
     Host.addrOf (k + b0Offset) from hp.label NativeRustcVmX64.Vm.ProgramBlockValue.entry_at]
   have hwN := wN_le h
   obtain ⟨w0, hw0⟩ : ∃ w0, w0 = wordOf m0.dmem (cA m0) := ⟨_, rfl⟩

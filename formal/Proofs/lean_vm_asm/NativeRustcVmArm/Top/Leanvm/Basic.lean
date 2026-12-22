@@ -46,7 +46,7 @@ theorem frame_mapped {m : MachineData} (h : StackOk m leanvmVerifyStack) :
   exact Mapped.within h.2.2 (by omega) (by omega) (by omega)
 
 /-- A context load at byte offset `8 * i` reads the word in `ContextAt`. -/
-theorem ctxLoad [Labels] {m : MachineData} {ctx v : UInt64} {i : Nat}
+theorem ctxLoad [Kraken.Labels] {m : MachineData} {ctx v : UInt64} {i : Nat}
     (h : NativeRustcVm.wordView m.dmem (wd ctx i) = some v) :
     (Env.ofMachine m [(ctx.toBitVec, 80)]).load 0 (8 * i) 8 = v.toBitVec := by
   have hw : WordAt m.dmem (ctx.toBitVec + BitVec.ofNat 64 (8 * i)) v := by
@@ -55,7 +55,7 @@ theorem ctxLoad [Labels] {m : MachineData} {ctx v : UInt64} {i : Nat}
   exact load_wordAt hw
 
 /-- All context loads are valid in the read-only symbolic region. -/
-theorem ctxWF [Labels] {m : MachineData} {ctx : UInt64} {a : NativeVm.Entry.Areas}
+theorem ctxWF [Kraken.Labels] {m : MachineData} {ctx : UInt64} {a : NativeVm.Entry.Areas}
     {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
     (h : NativeVm.Entry.ContextAt m.dmem ctx a bytes words pub) :
     (Env.ofMachine m [(ctx.toBitVec, 80)]).WF :=
@@ -67,7 +67,7 @@ theorem hb (hp : Placed code k) {ds : List Directive} {i : Nat} (h : ds.IsInfixA
     (hne : ds ≠ []) : ds.IsInfixAt Host.prog (k + i) :=
   h.trans hp.1 hne
 
-theorem lbl_entry (hp : Placed code k) : Labels.label entryLabel = Host.addrOf (k + b0Offset) :=
+theorem lbl_entry (hp : Placed code k) : Kraken.Labels.label! entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label (j := entryOffset) entry_at
 
 end

@@ -199,12 +199,12 @@ theorem index_keep {m s s' : MachineData} {v : BitVec 64} (h : ValsAt s.dmem (fb
   subst p
   exact he _ (by omega) (by omega)
 
-theorem val_of_write [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
+theorem val_of_write [Kraken.Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
     {r o n : Nat} {a : BitVec 64} (hr : env.regions[r]? = some (a, n)) (ho : o + 8 ≤ n)
     {v : Sym} (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
     BytesAt s.dmem (atOff a o) ((List.range 8).map (byteOf (v.eval env))) := hm.bytesAt_write hr ho hw
 
-theorem byte_of_write [Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
+theorem byte_of_write [Kraken.Labels] {env : Env} {S : SState} {s : MachineData} (hm : Match env S s)
     {r o n : Nat} {a : BitVec 64} (hr : env.regions[r]? = some (a, n)) (ho : o < n)
     {v : Nat} (hw : findWrite r o S.mem = some (.lit v, 0)) :
     s.dmem.get? (atOff a o) = some (byteOf (BitVec.ofNat 64 v) 0) := by
@@ -220,7 +220,7 @@ theorem load_byte {env : Env} {r : Nat} {b : UInt8}
     obtain rfl : i = 0 := by simp at hi; omega
     simpa using h
 
-theorem eval_ptr [Labels] {env : Env} {r : Nat} {a : BitVec 64} {n o : Nat}
+theorem eval_ptr [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {n o : Nat}
     (hr : env.regions[r]? = some (a, n)) : (Sym.ptr r (o : Int)).eval env = atOff a o := by
   show env.base r + BitVec.ofInt 64 (o : Int) = _
   rw [Env.base_eq hr, BitVec.ofInt_natCast]
@@ -239,7 +239,7 @@ theorem written_window {env : Env} {S : SState} {p a : BitVec 64} {r o n len : N
   obtain ⟨rfl, rfl⟩ := Option.some.inj hb
   exact ⟨by omega, by omega⟩
 
-theorem body_of_effect [Labels] {m s s' : MachineData} {env : Env} {S : SState}
+theorem body_of_effect [Kraken.Labels] {m s s' : MachineData} {env : Env} {S : SState}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hb : MleBody m s)
     (hm : Match env S s') (hwf : env.WF) (hm0 : env.mem0 = s.dmem)
     (hrsp : rspOf s' = rspOf s)

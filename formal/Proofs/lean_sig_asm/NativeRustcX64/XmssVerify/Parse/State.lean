@@ -25,13 +25,13 @@ open NativeRustcX64.Sym
 def entryS : SState :=
   ((initRo [2, 3, 4, 5] [frameRegion, 16, 8, 8, 40, 2264]
     [(.rsp, .ptr 0 6648), (.rdi, .ptr 4 0), (.rdx, .ptr 5 0)] [] []
-    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)])).withKnownBytes
+    (Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0)])).withKnownBytes
       2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
 
 /-- The frame with the input buffers, RSP the base, the registers `k` known. -/
 def sigS (k : List (Reg64 × Sym)) : SState :=
   ((initRo [2, 3, 4, 5] [frameRegion, 16, 8, 8, 40, 2264] ((.rsp, .ptr 0 0) :: k) [] []
-    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)])).withKnownBytes
+    (Run.frameAliases ++ [(.label "memcpy@GOTPCREL", 2, 0), (.label "memset@GOTPCREL", 3, 0)])).withKnownBytes
       2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
 
 /-- A turn of `b1`: 80 bytes from RDX (region 0) to `2652 + RSP + RCX` (region 1). -/

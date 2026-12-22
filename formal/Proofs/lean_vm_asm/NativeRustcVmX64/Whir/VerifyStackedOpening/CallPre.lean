@@ -31,7 +31,7 @@ def basisOf (s : TState) (layout : LayoutW) (target : EW) (point coefficients : 
   ⟨scalesOf s layout cs, stackClaims layout target point coefficients cs z value⟩
 
 /-- **At the call of `whir_levels`.** -/
-structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+structure AtCall [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
     (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
     Prop where
   ok : Ok m0 st 0
@@ -57,7 +57,7 @@ theorem regions_baOf {layout : LayoutW} {cs : Array ColumnClaimW} {m0 : MachineD
     (baOf layout cs m0).regions = ⟨off (scA m0) 8, 24 * cntOf layout cs⟩ :: vsoInputs m0 := rfl
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 

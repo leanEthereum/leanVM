@@ -53,9 +53,9 @@ private theorem weights_prefix {d : Mem 64} {p : BitVec 64} {w : Array EW}
 
 /-- The non-inlined fingerprint kernel consumes the already evaluated indices. -/
 theorem fp_call (h : VerifyBusBalancePre a s0 L m0)
-    (hfp : Spec (Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
+    (hfp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : Body m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.Fingerprints.entryLabel ∧ retOf st.data = next)
     (A : FpReady m0 st.data) {w pt tv mem : Array EW} {beta mi bi share pc mc bc mf bf : EW}
     (I : ClaimInputs m0 L w pt tv beta st.data.dmem) (S : ClaimScalars m0 mem mf bf st.data.dmem)
     (hmi : NativeRustcVm.EWAt st.data.dmem (loc m0 6680) mi)
@@ -127,10 +127,10 @@ theorem fp_track (h : VerifyBusBalancePre a s0 L m0) {start : Mem 64} {m m' : Ma
 
 /-- The common register/stack setup for the push and pull calls. -/
 theorem front_call (h : VerifyBusBalancePre a s0 L m0)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
+    (hacc : ∀ L rows bl F SL, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     {m : MachineData} {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : Body m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {Sy : SState} (hm : Match (sideEnv m0 m) Sy st.data) {i ol : Nat} (hi : i < 2)
     {it : NativeRustcVm.Data.Item} (hit : it.bytes = (sideBlocks i).flatMap NativeRustcVm.Data.Block.bytes)
     (hol : ol + busLayoutBytes ≤ 6752) (hlen : (sideBlocks i).length = 56)

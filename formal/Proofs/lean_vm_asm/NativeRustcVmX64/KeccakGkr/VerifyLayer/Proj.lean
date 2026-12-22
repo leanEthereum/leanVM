@@ -56,7 +56,7 @@ structure ProjData (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClai
   psize : p.size = productBits
 
 /-- The outer loop's prefix sum and its two cursors. -/
-structure PHead [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
+structure PHead [Kraken.Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
     (p : Array EW) (s1 : TState) (j : Nat) (d : MachineData) : Prop where
   core : ProjData m0 a c p s1 8 d
   offProduct : reg d .r15 = BitVec.ofNat 64 (24 * j)
@@ -107,7 +107,7 @@ theorem rmfeProjectW_size' : rmfeProjectW.size = 16 := by
 variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
 /-- A region of the claim beside the frame. -/
-theorem wfSub [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
+theorem wfSub [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
     {d : MachineData} (hb : Body m0 W o d) {x : BitVec 64} {n : Nat}
     (h1 : (cA m0).toNat ≤ x.toNat) (h2 : x.toNat + n ≤ (cA m0).toNat + 1144)
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (envB m0 d [(x, n)] vars ret).WF := by
@@ -129,7 +129,7 @@ theorem wfSub [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     omega
 
 /-- A read-only region beside the frame. -/
-theorem wfR [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
+theorem wfR [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
     {d : MachineData} (hb : Body m0 W o d) {r : NativeRustcVm.Region}
     (hr : r ∈ readRegions a)
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (envB m0 d [(r.addr, r.size)] vars ret).WF := by
@@ -146,7 +146,7 @@ theorem wfR [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {
   omega
 
 /-- `RMFE_PROJECT`'s word `i`, loaded. -/
-theorem projLoad [Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+theorem projLoad [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {i : Nat} (hi : i < 16) :
     (envB m0 d [(projectAddr, 128)] vars ret).load 1 (8 * i) 8 =
@@ -170,7 +170,7 @@ theorem fload8 {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → 
 
 
 /-- The first check only reads the claim; none of its frame, tape or equality writes can alias it. -/
-theorem Body.claim_first [Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
+theorem Body.claim_first [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
     (hb : Body m0 (wFront m0) o d) : ClaimAt d.dmem (cA m0) c := by
   have g := geo_of hpre
   have he : (off (sA m0) 161280).toNat = (sA m0).toNat + 161280 := g.sa (by decide)
@@ -219,7 +219,7 @@ theorem Body.claim_first [Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d 
     exact hh
 
 /-- Frame-only writes of a first-check block preserve the decoded tape. -/
-theorem tape_blk [Labels] (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
+theorem tape_blk [Kraken.Labels] (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
     (h0 : S.mem.all (fun w ↦ w.r == 0) = true) (hbr : belowRet frameBytes S = true)
@@ -230,7 +230,7 @@ theorem tape_blk [Labels] (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
   exact hc.elim id False.elim
 
 /-- A word from a full-width frame store. -/
-theorem frameWordWrite [Labels] {d d' : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+theorem frameWordWrite [Kraken.Labels] {d d' : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (envB m0 d ex vars ret) S d') {o : Nat} {v : Sym}
     (ho : o + 8 ≤ 3928) (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
     NativeRustcVm.WordAt d'.dmem (off (stackBelow m0 frameBytes) o)

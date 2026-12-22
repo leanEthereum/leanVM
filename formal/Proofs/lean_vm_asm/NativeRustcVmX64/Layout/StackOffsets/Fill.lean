@@ -44,7 +44,7 @@ public section
 theorem ofInt64 : BitVec.ofInt 64 64 = BitVec.ofNat 64 64 := rfl
 
 /-- Registers a block keeps (`Keeps`), read after it. -/
-theorem kp [Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem kp [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rs : List Reg64} (h : Keeps Sy rs = true) {rs' : List Reg64} (hs : ∀ r ∈ rs', r ∈ rs) :
     ∀ r ∈ rs', reg m r = env.regs r := fun r hr ↦ keeps_reg hm h (hs r hr)
 

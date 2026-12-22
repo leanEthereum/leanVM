@@ -22,7 +22,7 @@ abbrev tailAddr (m0 : MachineData) (w : WhirStateW) := off (pointAddr m0) (24 * 
 
 /-- The suffix's data after assembling the point. In particular, the tail is a slice of the
 original point in the workspace, not of the rotated stack buffer. -/
-structure FinalData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : WhirStateW)
+structure FinalData [Kraken.Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w : WhirStateW)
     (folded tail : Array EW) (claim : EW) (s5 : TState) : Prop where
   fr : FFr m0 m
   x19 : m.regs.X19 = m0.regs.X5
@@ -41,7 +41,7 @@ structure FinalData [Labels] (a : NativeRustcVm.Region) (m0 m : MachineData) (w 
 /-- The registers kept through the entire suffix. -/
 @[expose] def finalRegs : List XReg := [.X19, .X20, .X23, .X27, .X28]
 
-theorem FinalData.saved [Labels] {a m0 m m' w folded tail claim s5}
+theorem FinalData.saved [Kraken.Labels] {a m0 m m' w folded tail claim s5}
     (h : FinalData a m0 m w folded tail claim s5) (hf : FFr m0 m')
     (hk : ∀ r ∈ finalRegs, m'.regs.getXReg r = m.regs.getXReg r)
     (hfold : EWsAt m'.dmem (loc m0 32) folded.toList)
@@ -56,7 +56,7 @@ theorem FinalData.saved [Labels] {a m0 m m' w folded tail claim s5}
   · exact (hk .X28 (by simp [finalRegs])).trans h.x28
   · exact (hk .X27 (by simp [finalRegs])).trans h.x27
 
-theorem FinalData.tail_at [Labels] {a m0 m w folded tail claim s5}
+theorem FinalData.tail_at [Kraken.Labels] {a m0 m w folded tail claim s5}
     (h : FinalData a m0 m w folded tail claim s5) : EWsAt m.dmem (tailAddr m0 w) tail.toList := by
   have ht := NativeRustcVm.EWsAt.drop h.point w.alphas.size
   rw [Array.toList_append, ← Array.length_toList (xs := w.alphas), List.drop_left] at ht
@@ -70,7 +70,7 @@ theorem slice_eq {m : MachineData} {u n : UInt64} {x : BitVec 64} {xs : Array EW
   rw [hu, hn, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h, Array.toArray_toList]
 
 /-- Copy the three writes of a stack block into an extension-word relation. -/
-theorem frame_ew [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+theorem frame_ew [Kraken.Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (fenv m0 m rs) S m') {o : Nat} {e : EW} (hle : o + 24 ≤ 2256)
     {v0 v1 v2 : Sym}
     (h0 : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v0, i))
@@ -82,7 +82,7 @@ theorem frame_ew [Labels] {m0 m m' : MachineData} {rs : List (BitVec 64 × Nat)}
   rw [e0, e1, e2, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at hw
   exact hw
 
-theorem frame_load_ew [Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {o : Nat} {e : EW}
+theorem frame_load_ew [Kraken.Labels] {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {o : Nat} {e : EW}
     (h : EWAt m.dmem (loc m0 o) e) :
     (fenv m0 m rs).load 0 o 8 = e.c0.toBitVec ∧ (fenv m0 m rs).load 0 (o + 8) 8 = e.c1.toBitVec ∧
       (fenv m0 m rs).load 0 (o + 16) 8 = e.c2.toBitVec :=
@@ -188,8 +188,8 @@ private theorem compare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 
 /-- Evaluate the residual MLE and compare the weighted value with the sumcheck claim. -/
 theorem finish (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmle : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     {st : MachineState} {folded tail : Array EW} {s5 : TState} {weight claim : EW}
     (hpc : st.pc = Host.addrOf (k + b37Offset)) (h : FinalData a m0 st.data w folded tail claim s5)

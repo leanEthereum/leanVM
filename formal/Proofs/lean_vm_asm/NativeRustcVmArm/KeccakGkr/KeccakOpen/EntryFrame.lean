@@ -11,7 +11,7 @@ open NativeRustcVm.Transcript (tstateBytes TStateAt)
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {m0 st st' : MachineData}
 
 /-- Readable memory next to the frame, disjoint from the entire opening stack. -/
@@ -86,7 +86,7 @@ theorem ts_frame (h : KeccakOpenPre a s inst first claim iw m0) {lo n : Nat} {t 
   rw [show (loc m0 lo).toNat = _ from hc.frame_toNat (by omega : lo ≤ 448)] at hp
   omega
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Bytes outside a block's local writes. -/
 theorem local_block_keep_bytes {o lo n : Nat} {bs : List UInt8} {d d' : DataMem}
     (hw : NativeRustcVm.BytesAt d (loc m0 o) bs)
@@ -99,7 +99,7 @@ theorem local_block_keep_bytes {o lo n : Nat} {bs : List UInt8} {d d' : DataMem}
   rw [NativeRustcVm.addr_add_add] at hq
   exact not_inRange_off (by omega) (by omega) (by omega) hq
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A word outside a block's local writes. -/
 theorem local_block_keep {o lo n : Nat} {v : UInt64} {d d' : DataMem}
     (hw : NativeRustcVm.WordAt d (loc m0 o) v)
@@ -109,7 +109,7 @@ theorem local_block_keep {o lo n : Nat} {v : UInt64} {d d' : DataMem}
   local_block_keep_bytes hw hs (by simpa only [NativeRustcVm.length_wordBytes]) hn
     (by simpa only [NativeRustcVm.length_wordBytes])
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Equality of an extension field element's three machine words. -/
 theorem ew_eq {x y : EW} (h0 : x.c0 = y.c0) (h1 : x.c1 = y.c1) (h2 : x.c2 = y.c2) : x = y := by
   cases x
@@ -119,12 +119,12 @@ theorem ew_eq {x y : EW} (h0 : x.c0 = y.c0) (h1 : x.c1 = y.c1) (h2 : x.c2 = y.c2
   cases h2
   rfl
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A longer range with the same base contains a shorter one. -/
 theorem range_mono {b p : BitVec 64} {n N : Nat} (h : InRange b n p) (hN : n ≤ N) : InRange b N p :=
   Nat.lt_of_lt_of_le h hN
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- Local frame bytes outside a leaf's destination survive its output and stack writes. -/
 theorem local_mul_keep (hb : Body m0 st) {o dst n : Nat} {bs : List UInt8}
     (hw : NativeRustcVm.BytesAt st.dmem (loc m0 o) bs) (hlen : bs.length = n)

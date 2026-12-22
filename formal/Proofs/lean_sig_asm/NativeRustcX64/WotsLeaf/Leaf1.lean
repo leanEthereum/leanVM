@@ -18,7 +18,7 @@ open NativeRustc NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcX64.Sy
 public section
 
 section
-variable (r : Run) [Labels]
+variable (r : Run) [Kraken.Labels]
 
 /-- What the leaf reads after the chains, besides the frame. -/
 structure Run.LeafK (x : List UInt8) (m : MachineData) : Prop where
@@ -46,7 +46,7 @@ theorem noWriteIn_of_keepW {S : SState} (h : keepW S = true) {o n : Nat} (ho : o
   · exact Or.inr h1
 
 section
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
 theorem Run.LeafK.of_block (hpre : r.Pre) {x : List UInt8} {m m' : MachineData}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (h : r.LeafK x m)

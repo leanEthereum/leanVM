@@ -39,7 +39,7 @@ def Keeps (r : Run) (m m' : MachineData) (ok : Nat → Nat → Prop) : Prop :=
     BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs
 
 /-- The index's words kept. -/
-theorem Spills.of_keeps [Labels] {r : Run} {m m' : MachineData} {ok : Nat → Nat → Prop}
+theorem Spills.of_keeps [Kraken.Labels] {r : Run} {m m' : MachineData} {ok : Nat → Nat → Prop}
     (hk : Keeps r m m' ok) (h112 : ok 112 8) (h120 : ok 120 8) (h108 : ok 108 4)
     (h : r.Spills m) : r.Spills m' := by
   obtain ⟨a, b, c⟩ := h
@@ -50,10 +50,10 @@ theorem Spills.of_keeps [Labels] {r : Run} {m m' : MachineData} {ok : Nat → Na
     hk 108 _ (by rw [W4]; omega) (by rw [W4]; exact h108) c⟩
 
 /-- **What the key's blocks keep**: the key and signature, the roots, the index's words. -/
-def Base [Labels] (r : Run) (m : MachineData) : Prop :=
+def Base [Kraken.Labels] (r : Run) (m : MachineData) : Prop :=
   r.Inputs m ∧ BytesAt m.dmem (r.off 8344) (r.forsRoots 17) ∧ r.Spills m
 
-theorem Base.of_keeps [Labels] {r : Run} {m m' : MachineData} {ok : Nat → Nat → Prop}
+theorem Base.of_keeps [Kraken.Labels] {r : Run} {m m' : MachineData} {ok : Nat → Nat → Prop}
     (hk : Keeps r m m' ok) (h40 : ok 40 40) (h8696 : ok 1568 6772) (h6464 : ok 8344 340)
     (h112 : ok 112 8) (h120 : ok 120 8) (h108 : ok 108 4) (h : Base r m) : Base r m' := by
   obtain ⟨⟨i1, i2⟩, hr, hs⟩ := h
@@ -70,7 +70,7 @@ theorem keeps_bc {r : Run} {S : SState} {m m₁ m₂ : MachineData} {a n : Nat} 
     Keeps r m m₂ (fun o l ↦ Run.noWriteIn S o l = true ∧ (o + l ≤ a ∨ a + n ≤ o)) :=
   fun o bs ho hok h ↦ hc o bs ho hok.2 (hb o bs ho hok.1 h)
 
-theorem Base.of_bc [Labels] {r : Run} {S : SState} {m m₁ m₂ : MachineData} {a n : Nat}
+theorem Base.of_bc [Kraken.Labels] {r : Run} {S : SState} {m m₁ m₂ : MachineData} {a n : Nat}
     (hb : KB r S m m₁) (hc : KC r m₁ m₂ a n) (h : Base r m)
     (hok : ∀ p ∈ [(40, 40), (1568, 6772), (8344, 340), (112, 8), (120, 8), (108, 4)],
       Run.noWriteIn S p.1 p.2 = true ∧ (p.1 + p.2 ≤ a ∨ a + n ≤ p.1)) : Base r m₂ :=

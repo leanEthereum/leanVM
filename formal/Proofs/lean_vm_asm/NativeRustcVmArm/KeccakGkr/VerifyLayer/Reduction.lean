@@ -91,12 +91,12 @@ private theorem stay {d d' : DataMem} {r : Region} {bs : List UInt8}
   refine hb.of_sameOutside hs fun i hi hq ↦ h _ hq ?_
   exact NativeRustcVm.inRange_add (hi.trans_le hn) (by unfold NoWrap at hw; omega)
 
-private theorem stack_sub [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
+private theorem stack_sub [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     {N o n : Nat} (hs : frameBytes + N ≤ verifyLayerStack) {r : Region} (hr : r ∈ writable m0)
     (hn : o + n ≤ r.size) (hp : 0 < n) : OffStack m (sub r o n).addr n N :=
   Bus.Fr.offStack hb h.1 (sub_apart (q := stackRegion m0 verifyLayerStack) (ws_stack h hr) (ws_ok h hr).2 hn hp) hs
 
-private theorem frame_disjoint [Labels] (h : VerifyLayerPre a s c m0) {r : Region}
+private theorem frame_disjoint [Kraken.Labels] (h : VerifyLayerPre a s c m0) {r : Region}
     (hr : r ∈ writable m0) : Apart r.addr r.size (frame m0).addr frameBytes := by
   change Apart r.addr r.size (base m0 frameBytes) frameBytes
   rw [← base_add bounds_frame h.1.2.1]
@@ -104,14 +104,14 @@ private theorem frame_disjoint [Labels] (h : VerifyLayerPre a s c m0) {r : Regio
     (Bus.stack_noWrap h.1) (show verifyLayerStack - frameBytes + frameBytes ≤ verifyLayerStack by decide)
     (show 0 < frameBytes by decide)).symm
 
-private theorem stack_callee [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
+private theorem stack_callee [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     {N : Nat} (hn : frameBytes + N ≤ verifyLayerStack) {q : BitVec 64}
     (hq : InRange (stackBelow m N) N q) : InRange (base m0 verifyLayerStack) verifyLayerStack q := by
   have hN := hn.trans h.1.2.1
   rw [stackBelow_eq hb.sp hN, ← base_add hn h.1.2.1] at hq
   exact range_sub (Bus.stack_noWrap h.1) (show verifyLayerStack - (frameBytes + N) + N ≤ verifyLayerStack by omega) hq
 
-private theorem retain_ts [Labels] (h : VerifyLayerPre a s c m0) (ht : TStateAt m.dmem (tA m0) a sj)
+private theorem retain_ts [Kraken.Labels] (h : VerifyLayerPre a s c m0) (ht : TStateAt m.dmem (tA m0) a sj)
     (hk : Kept m.dmem m'.dmem) {R : BitVec 64 → Prop} (hm : SameOutside m.dmem m'.dmem R)
     (ho : ∀ q, R q → InRange (base m0 verifyLayerStack) verifyLayerStack q ∨
       InRange (sA m0) (scr m0).size q ∨ InRange (cA m0) (clm m0).size q) :
@@ -134,7 +134,7 @@ private theorem retain_ts [Labels] (h : VerifyLayerPre a s c m0) (ht : TStateAt 
       ht0.2 hc.2 hh hq, fun hh ↦ NativeRustcVm.Apart.not_inRange
       (ws_ro h (w := clm m0) (r := a) (by simp) (by simp)) hc.2 ha.2 hq hh⟩
 
-private theorem keep_local_range [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
+private theorem keep_local_range [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     {N o n : Nat} (hn : frameBytes + N ≤ verifyLayerStack) (hle : o + n ≤ frameBytes)
     {X : BitVec 64 → Prop} (hx : ∀ i < n, ¬X (loc m0 (o + i)))
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N) N q ∨ X q)) :
@@ -154,7 +154,7 @@ private theorem keep_local_range [Labels] (h : VerifyLayerPre a s c m0) (hb : Bo
       hna hnb hq hh
   · exact hx _ hi hh
 
-private theorem outside_loc [Labels] (h : VerifyLayerPre a s c m0)
+private theorem outside_loc [Kraken.Labels] (h : VerifyLayerPre a s c m0)
     {o n p l i : Nat} (hn : o + n ≤ frameBytes) (hl : p + l ≤ frameBytes)
     (hp : 0 < l) (hi : i < n) (ha : o + n ≤ p ∨ p + l ≤ o) :
     ¬InRange (loc m0 p) l (loc m0 (o + i)) := by
@@ -164,7 +164,7 @@ private theorem outside_loc [Labels] (h : VerifyLayerPre a s c m0)
   rw [← NativeRustcVm.addr_add_add]
   exact Bus.not_inRange_of_apart qab (NativeRustcVm.NoWrap.sub hr hn) (NativeRustcVm.NoWrap.sub hr hl) hi
 
-private theorem block_range [Labels] {S : SState} {o n : Nat}
+private theorem block_range [Kraken.Labels] {S : SState} {o n : Nat}
     (hm : Match (Env.ofMachine m [(base m0 frameBytes, frameBytes)]) S m')
     (hwf : (Env.ofMachine m [(base m0 frameBytes, frameBytes)]).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
@@ -220,7 +220,7 @@ private theorem Live.keep {d d' : DataMem} (h : Live a m0 sj ch beta point local
   · exact NativeRustcVm.Layout.BytesAt.of_same h.lane (hf 2824 768 (by decide))
       (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hl])
 
-private theorem retain_slice [Labels] (h : VerifyLayerPre a s c m0)
+private theorem retain_slice [Kraken.Labels] (h : VerifyLayerPre a s c m0)
     (hv : EWsAt m.dmem (off (sA m0) eqOff) (sliceEq localPoint).toList)
     (hl : (sliceEq localPoint).size = 64) {R : BitVec 64 → Prop}
     (hm : SameOutside m.dmem m'.dmem R)
@@ -243,14 +243,14 @@ private theorem retain_slice [Labels] (h : VerifyLayerPre a s c m0)
   · exact NativeRustcVm.Apart.not_inRange (apart_subs (r := scr m0) ho.2 hd hb
       (by decide) (by decide) (.inl (by decide))) (NativeRustcVm.NoWrap.sub ho.2 hd) hs hq hq'
 
-private theorem frame_to_stack [Labels] (h : VerifyLayerPre a s c m0) {o n : Nat}
+private theorem frame_to_stack [Kraken.Labels] (h : VerifyLayerPre a s c m0) {o n : Nat}
     (hn : o + n ≤ frameBytes) {q : BitVec 64} (hq : InRange (loc m0 o) n q) :
     InRange (base m0 verifyLayerStack) verifyLayerStack q :=
   (ctx h).inRange_frame (range_sub (ctx h).noWrap_fr hn hq)
 
 private theorem save_squeeze [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hsq : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre s) (SqueezePost s))
+    (hsq : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre s) (SqueezePost s))
     (ha : AtReduction a m0 m sj ch point localPoint t) {R : MachineState → Prop}
     (cont : ∀ z, Body m0 z →
       Live a m0 (sqS sj).2 ch (sqS sj).1 point localPoint t z.dmem →
@@ -460,7 +460,7 @@ private theorem save_layer_start [Host] {k : Nat} (hp : Placed code k)
   subst pc
   exact cont z hb' hLive h56 ho
 
-private theorem writeEW [Labels] {env : Env} {S : SState} (hm : Match env S m)
+private theorem writeEW [Kraken.Labels] {env : Env} {S : SState} (hm : Match env S m)
     {r o N : Nat} {b : BitVec 64} {x : EW} {v0 v1 v2 : Sym}
     (hb : env.regions[r]? = some (b, N)) (hn : o + 24 ≤ N)
     (h0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))
@@ -494,7 +494,7 @@ private theorem loadEW {m : MachineData} {rs : List (BitVec 64 × Nat)} {r o N :
   · rw [hh, ← NativeRustcVm.addr_add_add]; exact hx.limb1
   · rw [hh, ← NativeRustcVm.addr_add_add]; exact hx.limb2
 
-private theorem frame_word [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {r : XReg} {o : Nat} {v : UInt64}
+private theorem frame_word [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {r : XReg} {o : Nat} {v : UInt64}
     (hm : Match (Env.ofMachine m ((base m0 frameBytes, frameBytes) :: rs)) S m')
     (hr : S.reg r = some (.load 0 o 8)) (hw : WordAt m.dmem (loc m0 o) v) :
     (m'.regs.getXReg r).toBitVec = v.toBitVec :=
@@ -502,8 +502,8 @@ private theorem frame_word [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} 
 
 private theorem mul_two_locals [Host] (h : VerifyLayerPre a s c m0) {st : MachineState}
     (hb : Body m0 st.data) {next : Int64}
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
     {i j o : Nat} (hi : i + 24 ≤ frameBytes) (hj : j + 24 ≤ frameBytes) (ho : o + 24 ≤ localBytes)
     (h0 : st.data.regs.X0.toBitVec = loc m0 o) (h1 : st.data.regs.X1.toBitVec = loc m0 i)
     (h2 : st.data.regs.X2.toBitVec = loc m0 j) {x y : EW}
@@ -538,7 +538,7 @@ private theorem Live.keep_tmp [Host] (h : VerifyLayerPre a s c m0) (hb : Body m0
   · exact retain_slice h hl.slice hns hs fun _ hh ↦
       .inl (hh.elim (stack_callee h hb hn) (frame_to_stack h hle))
 
-private theorem Written.keep_stack [Labels] {endIdx : Nat} (h : VerifyLayerPre a s c m0)
+private theorem Written.keep_stack [Kraken.Labels] {endIdx : Nat} (h : VerifyLayerPre a s c m0)
     (hw : Written m0 m localPoint beta endIdx) (hi : endIdx ≤ 1600)
     {R : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem R)
     (hr : ∀ q, R q → InRange (base m0 verifyLayerStack) verifyLayerStack q) :
@@ -595,14 +595,14 @@ private theorem sc_cell {i : Nat} (hi : i < 1600) :
   change 76800 + 24 * i + 24 ≤ 168960
   omega
 
-private theorem sc_cell_range [Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi : i < 1600)
+private theorem sc_cell_range [Kraken.Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi : i < 1600)
     {q : BitVec 64} (hq : InRange (off (wAddr m0) (24 * i)) 24 q) :
     InRange (wAddr m0) weightsBytes q :=
   range_sub (NativeRustcVm.NoWrap.sub (ws_ok h (w := scr m0) (by simp)).2
     (show layerWeightsOff + weightsBytes ≤ NativeRustcVm.KeccakGkr.scratchBytes by decide))
     (show 24 * i + 24 ≤ weightsBytes by change 24 * i + 24 ≤ 38400; omega) hq
 
-private theorem sc_cell_out [Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi : i < 1600)
+private theorem sc_cell_out [Kraken.Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi : i < 1600)
     {q : BitVec 64} (hq : InRange (off (wAddr m0) (24 * i)) 24 q) : outs m0 q := by
   right; right
   have hw : weightsOff + (rowsOff - weightsOff) ≤ NativeRustcVm.KeccakGkr.scratchBytes := by decide
@@ -615,7 +615,7 @@ private theorem sc_cell_out [Labels] (h : VerifyLayerPre a s c m0) {i : Nat} (hi
   exact range_sub (NativeRustcVm.NoWrap.sub (ws_ok h (w := scr m0) (by simp)).2 hw)
     (show 38400 + 24 * i + 24 ≤ rowsOff - weightsOff by change _ ≤ 124416; omega) hq
 
-private theorem LoopLive.store [Labels] {i : Nat} (h : VerifyLayerPre a s c m0)
+private theorem LoopLive.store [Kraken.Labels] {i : Nat} (h : VerifyLayerPre a s c m0)
     (hl : LoopLive a m0 m sj ch beta point localPoint t i) (hb : Body m0 m') (hi : i < 1600)
     (hp : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
     (hk : Kept m.dmem m'.dmem)
@@ -648,7 +648,7 @@ private theorem LoopLive.store [Labels] {i : Nat} (h : VerifyLayerPre a s c m0)
       (by decide) (by decide) (.inl (by omega))) (NativeRustcVm.NoWrap.sub hn' hjb)
       (NativeRustcVm.NoWrap.sub hn' hib) hq' hq
 
-private theorem mem_region [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {r : Nat}
+private theorem mem_region [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {S : SState} {r : Nat}
     {b : BitVec 64} {n : Nat} (hm : Match (Env.ofMachine m rs) S m')
     (hwf : (Env.ofMachine m rs).WF)
     (hr : (Env.ofMachine m rs).regions[r]? = some (b, n))
@@ -662,7 +662,7 @@ private theorem mem_region [Labels] {rs : List (BitVec 64 × Nat)} {S : SState} 
   rw [Sym.inRange_iff (hwf.noWrap _ _ _ hr)]
   omega
 
-private theorem block_cs [Labels] {S : SState} {rs : List (BitVec 64 × Nat)}
+private theorem block_cs [Kraken.Labels] {S : SState} {rs : List (BitVec 64 × Nat)}
     (hm : Match (Env.ofMachine m rs) S m')
     (h : ∀ r, calleeSaved r = true → S.reg r = some (.reg r)) :
     ∀ r, calleeSaved r = true → m'.regs.getXReg r = m.regs.getXReg r :=
@@ -680,7 +680,7 @@ private theorem nat_bv_lt (x y : Nat) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
 
 private theorem inner_step [Host] {k l j : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hl : LoopLive a m0 m sj ch beta point localPoint t (64 * l + j))
     (hi : Inner m0 m l j (laneWeight localPoint beta l)) (hlb : l < 25) (hjb : j < 64)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
@@ -815,7 +815,7 @@ private theorem inner_step [Host] {k l j : Nat} (hp : Placed code k)
     by_cases hj : j + 1 < 64
     · simp [hj, show 24 * j + 24 ≠ 1536 by omega]
     · simp [hj, show 24 * j + 24 = 1536 by omega]
-  have hlabel : Labels.label label_32 = Host.addrOf (k + b65Offset) := by
+  have hlabel : Kraken.Labels.label! label_32 = Host.addrOf (k + b65Offset) := by
     rw [hp.label label_32_at]
     rfl
   simp only [PcOk, hflag, decide_eq_true_eq, hlabel, Nat.add_assoc, b66_next] at pc
@@ -848,7 +848,7 @@ set_option maxHeartbeats 400000 in
 
 private theorem lane_horner [Host] {k l : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hl : LoopLive a m0 m sj ch beta point localPoint t (64 * l)) (ho : Outer m0 m l) (hlb : l < 25)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
     (hln : Lanes m ((laneEq localPoint).getD l 0) ((laneEq localPoint).getD (colNear l) 0))
@@ -961,7 +961,7 @@ private theorem lane_bounds : ∀ l : Fin 25,
 set_option maxRecDepth 1800 in
 private theorem lane_begin [Host] {k l : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hl : LoopLive a m0 m sj ch beta point localPoint t (64 * l)) (ho : Outer m0 m l) (hlb : l < 25)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
     {R : MachineState → Prop}
@@ -1109,7 +1109,7 @@ private theorem lane_begin [Host] {k l : Nat} (hp : Placed code k)
 
 private theorem run_slices [Host] {k l : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hlb : l < 25) (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32)
     (hns : (sliceEq localPoint).size = 64) {R : MachineState → Prop}
     (cont : ∀ z, LoopLive a m0 z sj ch beta point localPoint t (64 * (l + 1)) → Outer m0 z l →
@@ -1163,7 +1163,7 @@ private theorem inc_lane [Host] {k l : Nat} (hp : Placed code k)
     by_cases hj : l + 1 < 25
     · simp [hj, show 1600 - 64 * l ≠ 64 by omega]
     · simp [hj, show 1600 - 64 * l = 64 by omega]
-  have hlab : Labels.label label_31 = Host.addrOf (k + b62Offset) := by rw [hp.label label_31_at]; rfl
+  have hlab : Kraken.Labels.label! label_31 = Host.addrOf (k + b62Offset) := by rw [hp.label label_31_at]; rfl
   change PcOk env (.cond (.not (.cmp .eq .W64 (.reg .X29) (.lit 64))) label_31)
     (Host.addrOf (k + b67Offset + b67.length)) st at hpc
   simp only [PcOk, htest, decide_eq_true_eq, hlab, Nat.add_assoc, b67_next] at hpc
@@ -1175,7 +1175,7 @@ private theorem inc_lane [Host] {k l : Nat} (hp : Placed code k)
 
 private theorem run_lanes [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
     {R : MachineState → Prop}
     (cont : ∀ z, LoopLive a m0 z sj ch beta point localPoint t 1600 →
@@ -1202,7 +1202,7 @@ private abbrev wt (m : MachineData) := sub (scr m) weightsOff weightsBytes
 private abbrev lt (m : MachineData) := sub (scr m) layerWeightsOff weightsBytes
 private abbrev tsWrites (m : MachineData) : List Region := [gt m, ct m, wt m]
 
-private theorem transpose_areas [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
+private theorem transpose_areas [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
     Areas m linearTransposeStack (tsWrites m0) [lt m0, rhoRegion] := by
   have hN : frameBytes + linearTransposeStack ≤ verifyLayerStack := by decide
   have hs := ws_ok h (w := scr m0) (by simp)
@@ -1279,7 +1279,7 @@ private theorem transpose_range {q : BitVec 64} (h : NoWrap (sA m0) (scr m0).siz
 
 private theorem run_transpose [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hcall : ∀ ws, Spec (Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
+    (hcall : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
     (hl : LoopLive a m0 m sj ch beta point localPoint t 1600)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
@@ -1350,7 +1350,7 @@ private theorem run_transpose [Host] {k : Nat} (hp : Placed code k)
 private abbrev finalWeights (p : Array EW) (b : EW) := keccakLinearTranspose (layerWeights p b)
 private abbrev valueTail (ts : Array EW) (b : EW) := b * (ts.getD 1 0 + b * ts.getD 2 0)
 
-private theorem retain_weights [Labels] (h : VerifyLayerPre a s c m0)
+private theorem retain_weights [Kraken.Labels] (h : VerifyLayerPre a s c m0)
     (hw : EWsAt m.dmem (running m0) (finalWeights localPoint beta).toList)
     {R : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem R)
     (he : ∀ q, R q → InRange (base m0 verifyLayerStack) verifyLayerStack q ∨
@@ -1371,7 +1371,7 @@ private theorem retain_weights [Labels] (h : VerifyLayerPre a s c m0)
 
 private theorem batch_value [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hb : Body m0 m) (hl : Live a m0 sj ch beta point localPoint t m.dmem)
     (hw : EWsAt m.dmem (running m0) (finalWeights localPoint beta).toList)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
@@ -1448,11 +1448,11 @@ private theorem batch_value [Host] {k : Nat} (hp : Placed code k)
 private abbrev cpEnv (m0 m : MachineData) :=
   Env.ofMachine m [(base m0 frameBytes, frameBytes), (cA m0, (clm m0).size)]
 
-private theorem cp_wf [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
+private theorem cp_wf [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) :
     (cpEnv m0 m).WF :=
   Bus.wf_frame2 h.1 bounds_frame hb.kept (ws_ok h (w := clm m0) (by simp)) (ws_stack h (w := clm m0) (by simp))
 
-private theorem cp_block [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) {S T : SState}
+private theorem cp_block [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m) {S T : SState}
     (h₁ : Match (cpEnv m0 m) S m) (h₂ : Match (cpEnv m0 m) T m') (hsp : T.sp = S.sp)
     (hw : ∀ w ∈ T.mem, w.r = 1 ∧ w.off + w.n ≤ claimBytes) : Body m0 m' := by
   have hlim : NativeRustcVm.KeccakGkr.claimBytes ≤ 2 ^ 64 := by decide
@@ -1465,7 +1465,7 @@ private theorem cp_block [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
   cases hr
   exact ⟨hn, fun i hi ↦ .inr (.inl (NativeRustcVm.inRange_add hi hlim))⟩
 
-private theorem cp_range [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
+private theorem cp_range [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
     {S : SState} (hm : Match (cpEnv m0 m) S m') {o n : Nat}
     (hwrite : ∀ w ∈ S.mem, w.r = 1 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
     (hn : o + n ≤ claimBytes) :
@@ -1484,7 +1484,7 @@ private theorem cp_range [Labels] (h : VerifyLayerPre a s c m0) (hb : Body m0 m)
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
   omega
 
-private theorem cp_keep [Labels] (h : VerifyLayerPre a s c m0) {o n p l : Nat}
+private theorem cp_keep [Kraken.Labels] (h : VerifyLayerPre a s c m0) {o n p l : Nat}
     (ho : o + n ≤ claimBytes) (hp : p + l ≤ claimBytes)
     (hn : 0 < n) (hl : 0 < l) (ha : p + l ≤ o ∨ o + n ≤ p)
     (hs : SameOutside m.dmem m'.dmem (InRange (off (cA m0) o) n)) :
@@ -1493,7 +1493,7 @@ private theorem cp_keep [Labels] (h : VerifyLayerPre a s c m0) {o n p l : Nat}
   exact NativeRustcVm.Layout.Same.of_sameOutside hs fun i hi ↦ Bus.not_inRange_of_apart
     (apart_subs (r := clm m0) hc hp ho hl hn ha) (NativeRustcVm.NoWrap.sub hc hp) (NativeRustcVm.NoWrap.sub hc ho) hi
 
-private theorem cp_live [Labels] (h : VerifyLayerPre a s c m0) (hl : Live a m0 sj ch beta point localPoint t m.dmem)
+private theorem cp_live [Kraken.Labels] (h : VerifyLayerPre a s c m0) (hl : Live a m0 sj ch beta point localPoint t m.dmem)
     (hw : EWsAt m.dmem (running m0) (finalWeights localPoint beta).toList)
     (hpt : point.size ≤ 30) (hnl : (laneEq localPoint).size = 32) (hns : (sliceEq localPoint).size = 64)
     (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (InRange (cA m0) (clm m0).size)) :
@@ -1521,7 +1521,7 @@ private abbrev answer (t : Array EW) (b : EW) := t.getD 0 0 + valueTail t b
 
 private theorem return_layer [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hb : Body m0 m) (hl : Live a m0 sj ch beta point localPoint t m.dmem)
     (hi : m.regs.X19.toBitVec = cA m0)
     (hv : EWAt m.dmem (cA m0) (answer t beta))
@@ -1636,8 +1636,8 @@ private theorem return_layer [Host] {k : Nat} (hp : Placed code k)
 
 private theorem copy_mu [Host] {k : Nat} (hp : Placed code k)
     (h : VerifyLayerPre a s c m0)
-    (hcp : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hcp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hb : Body m0 m) (hl : Live a m0 sj ch beta point localPoint t m.dmem)
     (hw : EWsAt m.dmem (running m0) (finalWeights localPoint beta).toList)
     (hv : EWAt m.dmem (loc m0 3784) (valueTail t beta))
@@ -1720,12 +1720,12 @@ private theorem copy_mu [Host] {k : Nat} (hp : Placed code k)
 
 /-- Batch the cubic values and transpose the factorized weights after the local check. -/
 theorem reduction_run [Host] {k : Nat} (hp : Placed code k) (h : VerifyLayerPre a s c m0)
-    (hsq : ∀ s, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre s) (SqueezePost s))
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (htranspose : ∀ ws, Spec (Labels.label NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
+    (hsq : ∀ s, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre s) (SqueezePost s))
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (htranspose : ∀ ws, Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.LinearTranspose.entryLabel)
       (LinearTransposePre ws) (LinearTransposePost ws))
-    (hcp : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hcp : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (ha : AtReduction a m0 m sj ch point localPoint t)
     (hrun : runL s c m0 = rest6 ch point localPoint t sj) :
     Eventually (step1 Host.exe) (Goal a s c m0) ⟨m, Host.addrOf (k + b60Offset)⟩ := by

@@ -26,9 +26,9 @@ public section
 variable [Host] {k : Nat}
 
 /-- **Turn `t`**: from the turns' head, the next head or the copy. -/
-theorem turn (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
+theorem turn (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset)) (hO : OInv m0 t st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) ∧ OInv m0 (t + 1) s.data) ∨
@@ -46,10 +46,10 @@ theorem turn (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
   exact hloop.bind fun s ⟨hpc2, hP⟩ ↦ push hp hkinv hpre hpc2 hP
 
 /-- **The turns**, from `OInv 0`. -/
-theorem turns (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem turns (hp : Placed code k) (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset)) (hO : OInv m0 0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by
@@ -66,14 +66,14 @@ theorem turns (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
 
 /-- **`subspace_table` meets its contract.** -/
 theorem subspaceTable_spec (hp : Placed code k)
-    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
-    (hkinv : Spec (Labels.label NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
-    (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel) (fun m ↦ SubspaceTablePre m ∧ (reg m .rsi).toNat ≤ stackCap) SubspaceTablePost := by
+    (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hksq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
+    (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
+    (hmemset : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel) (fun m ↦ SubspaceTablePre m ∧ (reg m .rsi).toNat ≤ stackCap) SubspaceTablePost := by
   intro m0 ⟨hpre, hmu⟩
-  rw [show Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset) from hp.label NativeRustcVmX64.Vm.SubspaceTable.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.SubspaceTable.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset) from hp.label NativeRustcVmX64.Vm.SubspaceTable.entry_at]
   refine (entry hp hmemset hpre hmu).bind fun s ⟨hpc, hI⟩ ↦ ?_
   refine (first hp hkinv hpre hpc hI).bind fun s h ↦ ?_
   rcases h with ⟨hpc', hO⟩ | ⟨hpc', hD⟩

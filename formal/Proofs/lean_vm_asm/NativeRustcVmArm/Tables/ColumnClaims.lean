@@ -31,7 +31,7 @@ variable [Host] {k : Nat}
 /-- **`table_column_claims` meets its contract.** -/
 theorem tableColumnClaims_spec (hp : Placed code k) (hpush : PushSpec)
     {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} :
-    Spec (Labels.label entryLabel) (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) := by
+    Spec (Kraken.Labels.label! entryLabel) (TableColumnClaimsPre ev cs) (TableColumnClaimsPost ev cs) := by
   intro m0 hpre
   rw [hp.label (j := entryOffset) entry_at]
   show Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m0, Host.addrOf (k + b0Offset)⟩

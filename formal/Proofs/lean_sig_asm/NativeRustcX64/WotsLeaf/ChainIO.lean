@@ -23,7 +23,7 @@ theorem drop_take_one_c {x : List UInt8} {i : Nat} (hi : i < x.length) :
   rw [List.drop_eq_getElem_cons hi, List.take_succ_cons, List.take_zero, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem hi, Option.getD_some]
 
-theorem load_one_c [Labels] {env : Env} {r off : Nat} {b : UInt8}
+theorem load_one_c [Kraken.Labels] {env : Env} {r off : Nat} {b : UInt8}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) [b]) :
     env.load r off 1 = BitVec.ofNat 64 b.toNat := by
   rw [Env.load_of_bytesAt (n := 1) rfl h]
@@ -31,7 +31,7 @@ theorem load_one_c [Labels] {env : Env} {r off : Nat} {b : UInt8}
   simp
 
 /-- A frame word loaded in an environment whose region 0 starts at the frame's base. -/
-theorem load0_word [Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 × Nat)}
+theorem load0_word [Kraken.Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 × Nat)}
     {n : Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {o : Nat} {w : UInt64}
     (h : BytesAt m.dmem (r.off o) (wordBytes w)) :
     (Env.ofMachine m ((r.off 0, n) :: rest) vars ret).load 0 o 8 = w.toBitVec := by
@@ -44,14 +44,14 @@ theorem load0_word [Labels] {r : Run} {m : MachineData} {rest : List (BitVec 64 
 
 namespace Run
 
-variable {r : Run} [Labels]
+variable {r : Run} [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem sig_getD (r : Run) {i : Nat} (hi : i < 40) :
     r.sig.getD i [] = bytesOf r.m0.dmem (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 := by
   simp [Run.sig, digestsOfMem, hi]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem length_sigGetD (r : Run) {i : Nat} (hi : i < 40) : (r.sig.getD i []).length = 20 := by
   rw [sig_getD r hi]
   simp [bytesOf]
@@ -95,12 +95,12 @@ theorem env2_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n
     (r.frame_mapped hpre hk (a := 0) (n := n) (by omega)).2⟩, ⟨hm, hnw⟩, trivial⟩
     (List.pairwise_pair.mpr hap)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem env2_region0 (n : Nat) (a : BitVec 64) (m : MachineData) :
     (r.env2 n a m).regions[0]? = some (r.base, n) := by
   simp [env2, Env.ofMachine, off_zero'_c]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem env2_region1 (n : Nat) (a : BitVec 64) (m : MachineData) :
     (r.env2 n a m).regions[1]? = some (a, 20) := rfl
 
@@ -168,7 +168,7 @@ theorem sig_mapped (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
 
 variable {x : List UInt8}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- **The chain loop's changes to the frame's bytes** that miss the key's words, the digits and the
 output's, signature's and seed's addresses keep `ChainKeep`. -/
 theorem ChainKeep.of_out (hx : x.length = 40) {m m' : MachineData} (h : r.ChainKeep x m)

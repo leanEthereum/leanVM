@@ -65,7 +65,7 @@ theorem word_zero_iff (x : UInt64) : x.toBitVec = 0#64 ↔ x.toNat = 0 := by
     exact congrArg BitVec.toNat h
   · exact word_bits
 
-theorem cnt_le [Labels] {a : NativeRustcVm.Region} {s : TState} {m : MachineData}
+theorem cnt_le [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {m : MachineData}
     (h : SampleQueriesPre a s m) : cnt m ≤ queryCap := h.2.2.1
 
 /-- Registers held fixed through both loops. -/

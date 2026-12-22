@@ -36,7 +36,7 @@ public section
 
 /-- The failure label is the failure block. -/
 theorem label47 (r : Run) [Host] (hp : Placed code r.k) :
-    Labels.label ".LSphincsVerify_47" = r.pc b108Offset := hp.label label_47_at
+    Kraken.Labels.label! ".LSphincsVerify_47" = r.pc b108Offset := hp.label label_47_at
 
 variable (r : Run) [Host]
 

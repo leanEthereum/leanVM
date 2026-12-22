@@ -28,7 +28,7 @@ def loopW (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) := baseW 
 
 /-- **Table `i`'s evaluations read**: the body, the frame's words, the evaluations' pointer
 (R15), the width (RBP), the entry (R13) and the forms (RBX); the iteration's outputs. -/
-structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
+structure Rd [Kraken.Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
     (forms : Array (Array FormW)) (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState)
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   bd : Bd m0 272 N slots (outs m0) 8 d
@@ -58,14 +58,14 @@ theorem loopW_le (m0 : MachineData) (i : Nat) (f : EW) :
     ∀ p ∈ loopW m0 i f, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280 := by
   simp [loopW, baseW, cws, walks, sumW]
 
-theorem T_eq : T = (Labels.label tablesL).toBitVec := rfl
+theorem T_eq : T = (Kraken.Labels.label! tablesL).toBitVec := rfl
 
 theorem alias_tab {d : MachineData} {i : Nat} {ret : BitVec 64}
     (hsi : reg d .rsi = BitVec.ofNat 64 (32 * i)) :
     (Sym.bin .add .W64 (.reg .rsi) (.label tablesL)).eval
         (E m0 d [(T + BitVec.ofNat 64 (32 * i), 32)] ret) =
       (E m0 d [(T + BitVec.ofNat 64 (32 * i), 32)] ret).base 1 + BitVec.ofInt 64 0 := by
-  change reg d .rsi + (Labels.label tablesL).toBitVec =
+  change reg d .rsi + (Kraken.Labels.label! tablesL).toBitVec =
     T + BitVec.ofNat 64 (32 * i) + BitVec.ofInt 64 0
   rw [hsi, T_eq, ofInt_zero64, BitVec.add_zero, BitVec.add_comm]
 
@@ -111,7 +111,7 @@ structure Reading (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc :
 private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 i acc si d) {Q : MachineState → Prop}
-    (cont : ∀ st2, st2.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel →
+    (cont : ∀ st2, st2.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel →
       retOf st2.data = Host.addrOf (k + b2Offset + b2.length) → Reading a m0 i acc si st2.data →
       Eventually (step1 Host.exe) Q st2) :
     Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
@@ -141,7 +141,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     change (wordOf d.dmem (tab + 8#64)).toBitVec.toNat = _
     rw [hww, UInt64.toNat_toBitVec, tw_width hi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval _ then
-    Labels.label label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
+    Kraken.Labels.label! label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
   rw [hwidth] at hpc1
   have hb1 := (blockB h H.bd hwf1 hm1' (by decide +kernel : MidOk 272 8 slots S1 = true)
     (os := []) (by decide +kernel) nofun).1
@@ -211,7 +211,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     rw [rg2 (r := .rdx) (v := .reg .rbp) rfl]
     change (reg st1.data .rbp).toNat = _
     rw [ebp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  change st2.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧
+  change st2.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧
     retOf st2.data = Host.addrOf (k + b2Offset + b2.length) at hpc2
   refine cont st2 hpc2.1 hpc2.2 ⟨hb2', fw2, hts2, evs2, hlen2, ex0,
     (rg2 (r := .rsi) (v := .bin .add .W64 (.reg .r13) (.lit 736)) rfl).trans ev736, ex2,
@@ -223,7 +223,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
 /-- Read exactly the current table width, retaining its prefix and handling transcript rejection. -/
 theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hh : heights.size = 6) (hf : forms.size = 6)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+    (hrs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 i acc si d)
@@ -343,7 +343,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (os := []) (by decide +kernel) nofun).1
   have hc : cAl.eval (E m0 st3.data [] 0) = !((readScalars (tb i).width).run si).isSome :=
     cAl_eval q0
-  change st4.pc = if cAl.eval _ then Labels.label label_6 else Host.addrOf (k + b3Offset + b3.length) at hpc4
+  change st4.pc = if cAl.eval _ then Kraken.Labels.label! label_6 else Host.addrOf (k + b3Offset + b3.length) at hpc4
   rw [hc] at hpc4
   have kr : ∀ r ∈ csR, reg st4.data r = reg st2.data r := by
     intro r hr

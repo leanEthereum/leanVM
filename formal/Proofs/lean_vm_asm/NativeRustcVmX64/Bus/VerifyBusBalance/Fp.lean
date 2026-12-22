@@ -27,9 +27,9 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : Mac
 
 /-- The two index calls use the same generator slot but different result slots. -/
 theorem indexCall (h : VerifyBusBalancePre a s0 L m0)
-    (himf : Spec (Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (himf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (fr : St m0 80 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧ retOf st.data = next)
+    (hpc : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧ retOf st.data = next)
     {o j : Nat} (ho : 136 ≤ o) (ho' : o + 24 ≤ 2320) {pt : Array EW} (hp : pt.size ≤ 63)
     (hPt : EWsAt st.data.dmem (loc m0 2320) pt.toList)
     (hgen : EWAt st.data.dmem (loc m0 112) (EW.ofK 2))
@@ -182,8 +182,8 @@ private theorem copyBytecodeValue {d d' : MachineData} {ret : BitVec 64} {v : EW
 
 /-- Store the bytecode value, evaluate both index polynomials, and compute the final PC. -/
 theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (himf : Spec (Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
-    (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
+    (himf : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hkp : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
     {w pt tv mem : Array EW} {beta mf bf share : EW} {bp : Array EW} {bv : EW} {s : TState} {d : MachineData}
     (A : AtFp a s0 L m0 w pt tv mem beta mf bf share bp bv s d)
     (cont : ∀ d', AtPush a s0 L m0 w beta pt tv mem mf bf share bp bv s d' →
@@ -231,7 +231,7 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
     rw [hm39.regs .r13 _ h13, eval_load, load_loc A.memAt.wordBus]
   have bp39 : reg st39.data .rbp = L.logBytecode.toUInt64.toBitVec :=
     (hk.reg hm39 (r := .rbp) (by simp)).trans A.rbp
-  have pc39 : st39.pc = Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧
+  have pc39 : st39.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧
       retOf st39.data = Host.addrOf (k + b40Offset) := by
     rw [← ret39]; exact hp39
   refine indexCall h himf fr39 pc39 (o := 2096) (j := L.logMemory) (by decide) (by decide)
@@ -259,7 +259,7 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   have rc40 : reg st40.data .rcx = (min L.logBytecode pt.size).toUInt64.toBitVec := by
     change st40.data.regs.get64 .rcx = _
     rw [hm40.regs .rcx _ hcx, eval_load, load_loc mem40.w104]
-  have pc40 : st40.pc = Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧
+  have pc40 : st40.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.IndexMleFrom.entryLabel ∧
       retOf st40.data = Host.addrOf (k + b41Offset) := by
     simpa only [PcOk, Nat.add_assoc, b40_next] using hp40
   have rk40 : ∀ r ∈ cs, reg st40.data r = reg d40 r := fun r hr ↦ hk.reg hm40 hr
@@ -288,7 +288,7 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
     (W0.reg0 hw) (by decide) (by decide)
   have outs41' := outs41.keep h (hm41.kept (wf0 h fr41.frame.kept)) hs41
     (fun _ hq ↦ .inl (frame_stack hS hq))
-  have pc41 : st41.pc = Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel ∧
+  have pc41 : st41.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.Kpow.entryLabel ∧
       retOf st41.data = Host.addrOf (k + b42Offset) := by simpa only [PcOk, Nat.add_assoc, b41_next] using hp41
   have exp41 : (reg st41.data .rdi).toNat = 2 ^ L.logBytecode - 1 := by
     have hlog := (pre_lay h).log_bytecode_le

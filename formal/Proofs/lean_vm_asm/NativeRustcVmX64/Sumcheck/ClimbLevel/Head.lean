@@ -79,7 +79,7 @@ variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {ns : List N
 theorem prefixed_none (ps : List NodeW) : prefixed ps none = none := rfl
 
 /-- Node `i`, in place. -/
-theorem nodeAt_d [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
+theorem nodeAt_d [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat} (hi : i < ns.length) :
     NodeAt d.dmem (off (reg m0 .rsi) (40 * i)) ns[i] := by
   have g := geo hpre.1
@@ -90,7 +90,7 @@ theorem nodeAt_d [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
   exact A.not_out g (by omega)
 
 /-- Node `i`'s 40 bytes: mapped, not wrapping, apart from the frame. -/
-theorem node_region [Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
+theorem node_region [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {d : MachineData}
     (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat} (hi : i < ns.length) :
     (NativeRustcVm.Mapped d.dmem (off (reg m0 .rsi) (40 * i)) 40 ∧
       NativeRustcVm.NoWrap (off (reg m0 .rsi) (40 * i)) 40) ∧
@@ -118,12 +118,12 @@ theorem wf0 (hst : StackOk m0 climbLevelStack) {o : Nat} {d : MachineData}
     (by simp) (List.pairwise_singleton _ _)
 
 /-- `frS` describes the frame. -/
-theorem match_frS [Labels] {d : MachineData} (hf : Frame m0 192 slots 8 d) (ret : BitVec 64) :
+theorem match_frS [Kraken.Labels] {d : MachineData} (hf : Frame m0 192 slots 8 d) (ret : BitVec 64) :
     Match (frameEnv m0 d 192 [] (fun _ ↦ 0) ret) frS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial
 
 /-- The frame's environment with node `i` is well formed. -/
-theorem wf1 [Labels] (hpre : ClimbLevelPre a s ns m0) {o : Nat} {d : MachineData}
+theorem wf1 [Kraken.Labels] (hpre : ClimbLevelPre a s ns m0) {o : Nat} {d : MachineData}
     (hf : Frame m0 192 slots o d) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0))
     {i : Nat} (hi : i < ns.length) :
     (frameEnv m0 d 192 [(off (reg m0 .rsi) (40 * i), 40)] (fun _ ↦ 0) 0).WF := by
@@ -133,18 +133,18 @@ theorem wf1 [Labels] (hpre : ClimbLevelPre a s ns m0) {o : Nat} {d : MachineData
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst hx; exact hok)
     (List.pairwise_pair.mpr hap)
 
-theorem key_bv [Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
+theorem key_bv [Kraken.Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
     {r : Nat} (hb : env.base r = b) (hm : env.mem0 = d) : env.load r 0 8 = n.key.toBitVec :=
   load_of_wordAt (by rw [hb, hm, show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b]; exact hn.1)
 
-theorem digest_bv [Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
+theorem digest_bv [Kraken.Labels] {env : Env} {d : Mem 64} {b : BitVec 64} {n : NodeW} (hn : NodeAt d b n)
     {r : Nat} (hb : env.base r = b) (hm : env.mem0 = d) (k : Nat) (hk : k < 4) :
     (Sym.load r (8 + 8 * k) 8).eval env = (n.digest.toList[k]'(by simpa using hk)).toBitVec := by
   have := wordsAt_iff.mp hn.2 k (by simpa using hk)
   rw [off_off] at this
   exact load_of_wordAt (by rw [hb, hm]; exact this)
 
-theorem ptr8 [Labels] {env : Env} {r : Nat} {b : BitVec 64} (hb : env.base r = b) :
+theorem ptr8 [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} (hb : env.base r = b) :
     (Sym.ptr r 8).eval env = off b 8 := by
   rw [Sym.eval, hb]; rfl
 
@@ -168,7 +168,7 @@ theorem fail_end (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {st : Mac
 
 /-- **`back_digest`'s sibling**: from `b9`, a rejection or `Ready` at the next node. -/
 theorem back_spec (hp : Placed code k)
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b9Offset))
@@ -277,7 +277,7 @@ theorem back_spec (hp : Placed code k)
 
 /-- **A node, up to `hash_pair`**: from the loop head, a rejection or `Ready`. -/
 theorem head_spec (hp : Placed code k)
-    (hbd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
+    (hbd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
       (BackDigestPre a s) (BackDigestPost a s))
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))

@@ -19,7 +19,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 @[expose] public section
 
 /-- **After a layer's `tree_fold`**: the root `s` at `9944` and the registers `P`. -/
-def TreeOut (r : Run) [Labels] (s : List UInt8) (P : MachineData → Prop) (m : MachineData) : Prop :=
+def TreeOut (r : Run) [Kraken.Labels] (s : List UInt8) (P : MachineData → Prop) (m : MachineData) : Prop :=
   LI r m ∧ BytesAt m.dmem (r.off 9944) s ∧ s.length = 20 ∧ P m
 
 end

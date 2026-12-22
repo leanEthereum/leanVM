@@ -13,7 +13,7 @@ open NativeRustcVmX64.Arrays (eval_load eval_xor eval_add eval_reg ewAt_of_write
 
 public section
 
-abbrev MulSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
+abbrev MulSpec [Host] := Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost
 
 private theorem mul_le : F + ewMulStack ≤ N := by decide
 

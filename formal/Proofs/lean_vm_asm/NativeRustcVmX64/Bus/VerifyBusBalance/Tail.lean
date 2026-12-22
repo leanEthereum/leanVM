@@ -14,7 +14,7 @@ open NativeRustcVm (EWAt EWsAt WordAt BufEWAt)
 public section
 
 /-- The state after the three accumulation calls and the count option check. -/
-structure AtTail [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+structure AtTail [Kraken.Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
     (res : BusResultW) (s : TState) (t0 t1 t2 : EW) (d : MachineData) : Prop where
   fr : St m0 88 d
   run : (verifyBusBalance L).run s0 = some (res, s)
@@ -31,7 +31,7 @@ structure AtTail [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW)
   total2 : EWAt d.dmem (loc m0 120) t2
 
 section
-variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW}
+variable [Kraken.Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW}
 
 private theorem bus_same (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {o n j l : Nat}
     (ho : o + n ≤ busBytes) (hj : j + l ≤ busBytes) (hd : o + n ≤ j ∨ j + l ≤ o)
@@ -122,7 +122,7 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
 
 /-- Extend the empty bus point with the entire GKR point, then store the three totals. -/
 theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
+    (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {m : MachineData} {res : BusResultW} {s : TState} {x y z : EW} (hi : AtTail a s0 L m0 res s x y z m) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b50Offset)⟩ := by
   have hS := pre_stack h
@@ -204,7 +204,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.NoWrap.sub hbus.1.2 hCap⟩, hiP.1,
       hSub (bus_loc h (le_refl _) (by have := hi.pointSize; omega)), hSub hbus.2, hiP.2⟩
   let W := NativeRustcVm.InRange tgt 1520
-  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel ∧
+  have hpc' : st.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel ∧
       retOf st.data = Host.addrOf (k + b51Offset) := by
     change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b50Offset + b50.length) at hpc
     rwa [Nat.add_assoc, show b50Offset + b50.length = b51Offset by decide +kernel] at hpc

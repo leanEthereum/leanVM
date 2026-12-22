@@ -159,7 +159,7 @@ private theorem known_finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       simp only at hpc4'; subst pc; exact hnext
 
 private theorem known_product (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} (hf : St m0 (firstValues SL m0) dE m)
     (hs : EWAt m.dmem (frameWord m0 200) (sel SL m0 0))
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
@@ -271,7 +271,7 @@ private theorem selector_cut_args {sc sd se : MachineData} {β φ : BitVec 64}
   · exact (congrArg UInt64.toNat (mov_reg he (r := .X4) (r' := .X1) rfl)).trans e1
 
 private theorem first_selector_call (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     {i : Nat} (hexe : b1e.IsInfixAt Host.prog i) {sc sd : MachineData} {β : BitVec 64}
     (hmd : Match (Env.ofMachine sc [(base m0 F, F), (β, 24)]) (after b1d sBeta) sd)
@@ -331,7 +331,7 @@ private theorem first_selector_call (h : Pre L rows bl Fm SL m0)
     rw [hs0]; exact hv
 
 private theorem first_selector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (hpos : 0 < cK SL m0) {m : MachineData}
     (hf : Fr m0 F N slots keep (outs m0) m) (hd : Holds (rsA m0) (sv m0) (DA ++ DA') m)
@@ -465,9 +465,9 @@ public section
 /-- The nonempty known sum starts at the first selector product, independently of the
 remaining number of known framework blocks. -/
 theorem known_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+    (he : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
       EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hpos : 0 < cK SL m0) {m : MachineData}
     (hf : Fr m0 F N slots keep (outs m0) m) (hd : Holds (rsA m0) (sv m0) (DA ++ DA') m)
     (h23 : m.regs.X23 = sv m0 18) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)

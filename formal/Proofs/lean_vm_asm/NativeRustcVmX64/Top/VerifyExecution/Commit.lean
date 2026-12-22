@@ -60,8 +60,8 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
 
 /-- The out-of-domain sample and its success test. -/
 theorem callOod (hp : Placed code k)
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)
@@ -132,9 +132,9 @@ theorem callOod (hp : Placed code k)
 
 /-- The stack commitment and its success test. -/
 theorem callCommit (hp : Placed code k)
-    (hcs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
-    (hro : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
-    (hbb : ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
+    (hcs : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.CommitStack.entryLabel) (CommitStackPre a s) (CommitStackPost a s))
+    (hro : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s))
+    (hbb : ∀ a s L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L) (VerifyBusBalancePost a s L))
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {rate : Nat} (hrdx : (reg st.data .rdx).toNat = rate)

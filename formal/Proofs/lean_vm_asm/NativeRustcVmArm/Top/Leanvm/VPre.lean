@@ -61,7 +61,7 @@ theorem length_toNat {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
   simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
 
 theorem offStack_work {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
-    {pub : Vector UInt64 4} {m : MachineData} [Labels] (hpre : LeanvmVerifyPre a bytes words pub m)
+    {pub : Vector UInt64 4} {m : MachineData} [Kraken.Labels] (hpre : LeanvmVerifyPre a bytes words pub m)
     (hc : Entry.CountsOk a bytes.length words.length) :
     Apart a.work.toBitVec workAreaBytes (stackBelow m leanvmVerifyStack) leanvmVerifyStack :=
   (hpre.2.2.2.1.used hc) ⟨a.work.toBitVec, workAreaBytes⟩ (by simp [usedRegions])
@@ -81,7 +81,7 @@ private theorem keepInput {m st : MachineData} {r : Region} {bs : List UInt8}
   omega
 
 /-- The call meets `verify`'s contract, and its in-memory program is the caller's prepared words. -/
-theorem verifyPre [Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
+theorem verifyPre [Kraken.Labels] {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64} {pub : Vector UInt64 4}
     {m st : MachineData} (hpre : LeanvmVerifyPre a bytes words pub m)
     (hchk : Checks a bytes.length words.length) (hN : 5 ≤ words.length)
     (h : CallState a bytes words pub m st) :

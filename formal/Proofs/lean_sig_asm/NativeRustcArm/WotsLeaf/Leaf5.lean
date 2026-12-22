@@ -19,7 +19,7 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 public section
 
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- A block's writes in the output and the frame's bytes `984 .. 1044`. -/
 theorem writtenO {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}

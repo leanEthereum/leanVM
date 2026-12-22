@@ -65,21 +65,21 @@ end
 
 public section
 
-theorem eval_shrS [Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
+theorem eval_shrS [Kraken.Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
     (shrS s v).eval env = v.eval env >>> s :=
   ubfm_lsr _ _ hs
 
-theorem eval_eq0 [Labels] (env : Env) (a : Sym) :
+theorem eval_eq0 [Kraken.Labels] (env : Env) (a : Sym) :
     (SBool.cmp .eq .W64 a (.lit 0)).eval env = decide (a.eval env = 0) := by
   simp only [SBool.eval, Sym.eval, eq64_lit _ 0 (by decide)]
   rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff, ← BitVec.toNat_inj]
   rfl
 
-theorem eval_stepS [Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
+theorem eval_stepS [Kraken.Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
     (stepS s v).eval env = asmStep s (v.eval env) := by
   simp only [stepS, Sym.eval, eval_eq0, eval_shrS env hs, asmStep, decide_eq_true_eq]
 
-theorem eval_bitS [Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
+theorem eval_bitS [Kraken.Labels] (env : Env) {s : Nat} (hs : s < 64) (v : Sym) :
     (bitS s v).eval env = asmBit s (v.eval env) := by
   simp only [bitS, Sym.eval, eval_eq0, eval_shrS env hs, asmBit, decide_eq_true_eq]
   rfl
@@ -107,7 +107,7 @@ theorem inc_apply (x : BitVec 64) : UnOp.apply .inc .W64 x = x + 1 := by
   rfl
 
 /-- **The return value**. -/
-theorem eval_blS [Labels] (env : Env) : blS.eval env = asmV (env.regs .X0) := by
+theorem eval_blS [Kraken.Labels] (env : Env) : blS.eval env = asmV (env.regs .X0) := by
   simp only [blS, asmV, eval_stepS env (show 32 < 64 by decide),
     eval_stepS env (show 16 < 64 by decide), eval_stepS env (show 8 < 64 by decide),
     eval_stepS env (show 4 < 64 by decide), eval_stepS env (show 2 < 64 by decide),
@@ -154,9 +154,9 @@ theorem x0_eq : (match exec b0 regS with
 
 /-- **`bit_length` returns the bit length.** -/
 theorem bitLength_spec [Host] {k : Nat} (hp : Placed code k) :
-    Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost := by
+    Spec (Kraken.Labels.label! NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost := by
   intro m _
-  rw [show Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BitLength.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BitLength.entryOffset) NativeRustcVmArm.Vm.BitLength.entry_at]
+  rw [show Kraken.Labels.label! NativeRustcVmArm.Vm.BitLength.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BitLength.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BitLength.entryOffset) NativeRustcVmArm.Vm.BitLength.entry_at]
   have hx := x0_eq
   rw [run_b0] at hx
   refine exec_then (b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)) run_b0

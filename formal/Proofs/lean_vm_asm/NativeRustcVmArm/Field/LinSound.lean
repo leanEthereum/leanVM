@@ -138,7 +138,7 @@ theorem getLsbD_bfm (d s : BitVec 64) {i : Nat} (hi : i < 64) :
 /-! ## Keys -/
 
 section
-variable [Labels] {env : Env} {tbl : List Entry}
+variable [Kraken.Labels] {env : Env} {tbl : List Entry}
 
 theorem par_atom (key : Nat) {i : Nat} (hi : i < 64) :
     par (val env tbl) 0 (2 ^ (64 * key + i)) = (keyVal env tbl key).getLsbD i := by
@@ -248,7 +248,7 @@ theorem find_spec {fa fb : Form} :
       simpa using he'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The products' forms are their factors'. -/
 def Valid (env : Env) (tbl : List Entry) : Prop :=

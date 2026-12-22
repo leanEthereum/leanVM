@@ -17,14 +17,14 @@ open LeanVM.Protocol.Verifier (opKeccak)
 
 public section
 
-private theorem cap_ok [Labels] {E : Env} {x : Sym} {n cap : Nat} (hx : (x.eval E).toNat = n)
+private theorem cap_ok [Kraken.Labels] {E : Env} {x : Sym} {n cap : Nat} (hx : (x.eval E).toNat = n)
     (hn : n ≤ cap) (hcap : cap + 1 < 2 ^ 64) :
     (SBool.cmp .ult .W64 x (.lit (cap + 1))).eval E = true := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BitVec.ult_eq_decide, hx,
     toNat_ofNat_lt hcap, decide_eq_true_eq]
   omega
 
-private theorem count_at [Labels] {E : Env} {m : MachineData} {n o : Nat} {b : BitVec 64}
+private theorem count_at [Kraken.Labels] {E : Env} {m : MachineData} {n o : Nat} {b : BitVec 64}
     (hm : E.mem0 = m.dmem) (hb : E.base 1 = b)
     (h : NativeRustcVm.WordAt m.dmem (off b o) n.toUInt64) (hlt : n < 2 ^ 64) :
     ((Sym.load 1 o 8).eval E).toNat = n := by
@@ -32,7 +32,7 @@ private theorem count_at [Labels] {E : Env} {m : MachineData} {n o : Nat} {b : B
   rw [load_of_wordAt (r := 1) (o := o) (by rwa [hb, hm])]
   simpa [Nat.toUInt64_eq, UInt64.toNat_ofNat'] using hlt
 
-private theorem args_word [Labels] {m d : MachineData} {E : Env} {S : SState} {i : Nat} {v : Sym}
+private theorem args_word [Kraken.Labels] {m d : MachineData} {E : Env} {S : SState} {i : Nat} {v : Sym}
     (hm : Match E S d) (hb : E.regions[0]? = some (stackBelow m 48, 56))
     (hsp : rspOf d = stackBelow m 48) (hi : i < 2)
     (hw : ∀ j < 8, findWrite 0 (8 + 8 * i + j) S.mem = some (v, j)) : stackArg d i = v.eval E := by
@@ -62,13 +62,13 @@ variable [Host] {k : Nat}
 
 /-- `keccak_phase` meets its contract given the contract of `verify_keccak`. -/
 theorem keccakPhase_spec (hp : Placed code k)
-    (hvk : ∀ a s inst values, Spec (Labels.label NativeRustcVmX64.Vm.VerifyKeccak.entryLabel)
+    (hvk : ∀ a s inst values, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.VerifyKeccak.entryLabel)
       (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values))
     (a : Region) (s : TState) (layout : LayoutW) (evals : Array (Array EW × Array EW)) :
-    Spec (Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
+    Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPhase.entryLabel)
       (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) := by
   intro m hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.KeccakPhase.entryLabel =
+  rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPhase.entryLabel =
     Host.addrOf (k + NativeRustcVmX64.Vm.KeccakPhase.b0Offset) from
       hp.label NativeRustcVmX64.Vm.KeccakPhase.entry_at]
   obtain ⟨hS, hrc, hpj, hrh, hembed, hyinv, how, hiw, hts, hev, hlog, hpt, hmin, hval, hA, hgot⟩ := hpre

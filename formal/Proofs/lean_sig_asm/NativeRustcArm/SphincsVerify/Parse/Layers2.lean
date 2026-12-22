@@ -67,7 +67,7 @@ public section
 variable (r : Run)
 
 /-- **A reversed frame word in a register.** -/
-theorem crRev0 [Labels] {m m₁ m₂ : MachineData} {S : SState} (hm₁ : Match (r.envSig m) S m₁)
+theorem crRev0 [Kraken.Labels] {m m₁ m₂ : MachineData} {S : SState} (hm₁ : Match (r.envSig m) S m₁)
     (hS : Saved m₁ m₂) {y : XReg} {o : Nat} (hy : calleeSaved y = true)
     (h : S.reg y = some (.un .rev .W32 (.load 0 o 4))) {bs : List UInt8}
     (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = 4) :
@@ -77,7 +77,7 @@ theorem crRev0 [Labels] {m m₁ m₂ : MachineData} {S : SState} (hm₁ : Match 
   rw [bytes_rev32_rev, bytes_load0G r hb hl (by omega)]
 
 /-- **A register's bytes stored** at a frame offset. -/
-theorem cfOfReg [Labels] {m m₁ : MachineData} {S : SState} (hm₁ : Match (r.envSig m) S m₁)
+theorem cfOfReg [Kraken.Labels] {m m₁ : MachineData} {S : SState} (hm₁ : Match (r.envSig m) S m₁)
     {y : XReg} {o : Nat} (hc : holdsW S.mem o 4 (.reg y) = true) (hle : o + 4 ≤ 16960)
     {bs : List UInt8} (hz : (List.range 4).map (byteOf (m.regs.getXReg y).toBitVec) = bs) :
     BytesAt m₁.dmem (r.off o) bs := by

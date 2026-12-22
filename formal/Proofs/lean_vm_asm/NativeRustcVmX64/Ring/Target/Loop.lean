@@ -69,7 +69,7 @@ private lemma keepAt {R : BitVec 64 → Prop} {m' : MachineData} {i : Nat}
 /-- The prologue records the output and preserves the three independent read-only inputs. -/
 theorem image_entry (hp : Placed code k) (h : RingTargetPre m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ ImageLoop m0 st.data 0)
-      ⟨m0, Labels.label entryLabel⟩ := by
+      ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   rw [hp.label (j := b0Offset) entry_at]
   have hwf := wfBare (m := m0) (vals := fun _ ↦ 0) (ret := 0) h (fun _ hm ↦ hm)
   have hm : Match (frameEnv m0 m0 F [] (fun _ ↦ 0) 0) entryS m0 :=
@@ -86,7 +86,7 @@ theorem image_entry (hp : Placed code k) (h : RingTargetPre m0) :
   · exact NativeRustcVmX64.Sumcheck.wordAt_written hm (r := 0) rfl (by decide) ho rfl
 
 private theorem readCall (hp : Placed code k) (h : RingTargetPre m0)
-    (hpsi : Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hpsi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     {i : Nat} (hi : i < 64) (hh : ImageLoop m0 m i) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ImageLoop m0 st.data i ∧
       EWAt st.data.dmem (loc m0 88) (img m0 i)) ⟨m, Host.addrOf (k + b1Offset)⟩ := by
@@ -226,12 +226,12 @@ private theorem store (hp : Placed code k) (h : RingTargetPre m0) {i : Nat} (hi 
     simpa only [imgPrefix, List.take_length] using hprefix
   · have hb : (i + 1 != 64) = true := by simp [show i ≠ 63 by omega]
     rw [hb] at hpc
-    change st.pc = Labels.label label_1 at hpc
+    change st.pc = Kraken.Labels.label! label_1 at hpc
     exact .done _ (.inr ⟨hpc.trans (hp.label label_1_at), by omega, hf, hr, hout, hprefix⟩)
 
 /-- The loop may stop only after all 64 images have been written. -/
 theorem imageLoop (hp : Placed code k) (h : RingTargetPre m0)
-    (hpsi : Spec (Labels.label NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hpsi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset)) (hh : ImageLoop m0 st.data 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Turns m0 st.data) st := by
   refine Sym.loop (fun c q ↦ q.pc = Host.addrOf (k + b1Offset) ∧ ∃ i, 64 - i = c ∧ i < 64 ∧ ImageLoop m0 q.data i)

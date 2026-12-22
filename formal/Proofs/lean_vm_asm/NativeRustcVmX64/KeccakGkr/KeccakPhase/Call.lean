@@ -74,7 +74,7 @@ theorem frame_same (hS : StackOk m keccakPhaseStack)
     ((frame_noWrap hS (show 48 ≤ keccakPhaseStack by simp [keccakPhaseStack])).mono
       (show 48 ≤ 56 by decide)) hi
 
-variable [Labels]
+variable [Kraken.Labels]
 
 private theorem read_origin {inst values : Array EW} (he : (evalRegion m).Ok m.dmem)
     (hi : inst.size ≤ 30) (hv : values.size ≤ 137) {r : Region}

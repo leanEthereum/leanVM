@@ -17,13 +17,13 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The entry's environment: the frame, the output's count word. -/
 abbrev entryEnv (m0 : MachineData) : Env :=
   Env.ofMachine m0 [(fA m0, 128), (oA m0, 8)]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem eight_le : 8 ≤ queryBufBytes := by decide
 
 theorem entry_wf (h : SampleQueriesPre a s0 m0) : (entryEnv m0).WF := by
@@ -105,7 +105,7 @@ structure Ready (a : NativeRustcVm.Region) (s : TState) (m st : MachineData) : P
   ts : TStateAt st.dmem (tA m) a s
   buf : BufWordsAt st.dmem (oA m) queryCap []
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem byteVal (v : Nat) (hv : v < 256) :
     BitVec.ofInt 64 (Int.ofBytes [UInt8.ofNat v]) = BitVec.ofNat 64 v := by
   rw [ofBytes_natCast, BitVec.ofInt_natCast, ofBytes_eq_leNat]
@@ -121,7 +121,7 @@ private theorem tableValue {st : MachineData} (hf : SFr m0 st) (h : SampleQuerie
     (n := 1) (bs := [UInt8.ofNat (192 / i)]) rfl (perChallenge_byte (per_at h hf) hi),
     byteVal _ (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide))]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 private theorem proWrites : ∀ w ∈ (after b0 entryS).mem,
     (w.r = 0 ∧ w.off + w.n ≤ 128) ∨ (w.r = 1 ∧ w.off + w.n ≤ 8) := by
   decide +kernel
@@ -184,7 +184,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {k :
 /-- Clear the query buffer's length, leaving the machine ready to sample at b2. -/
 public theorem enter (hp : Placed code k) (h : SampleQueriesPre a s0 m0) :
     Eventually (step1 Host.exe) (fun u ↦
-      u.pc = Host.addrOf (k + b2Offset) ∧ Ready a s0 m0 u.data) ⟨m0, Labels.label entryLabel⟩ := by
+      u.pc = Host.addrOf (k + b2Offset) ∧ Ready a s0 m0 u.data) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   rw [hp.label (j := b0Offset) entry_at]
   have hwf := entry_wf h
   have hm : Match (entryEnv m0) entryS m0 := by
@@ -209,7 +209,7 @@ public theorem enter (hp : Placed code k) (h : SampleQueriesPre a s0 m0) :
   simp only [PcOk] at hpu
   sym_simp at hpu
   change u.pc = (if (!m0.regs.X1.toBitVec.ult 192#64 && !(m0.regs.X1.toBitVec == 192#64)) = true
-    then Labels.label ".LSampleQueries_2" else _) at hpu
+    then Kraken.Labels.label! ".LSampleQueries_2" else _) at hpu
   rw [bv_ult_toNat, bv_beq_toNat, UInt64.toNat_toBitVec] at hpu
   by_cases hd' : dep m0 ≤ 192
   · have hb1 : u.pc = Host.addrOf (k + b1Offset) := by

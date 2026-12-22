@@ -14,7 +14,7 @@ namespace NativeRustcArm.Sym
 
 public section
 
-variable [Labels] {env : Env} {S S' : SState} {x : Exit} {m : MachineData} {w : RegWidth}
+variable [Kraken.Labels] {env : Env} {S S' : SState} {x : Exit} {m : MachineData} {w : RegWidth}
 
 /-- A load Kraken performs where the symbolic executor loads `v`. -/
 theorem load_All {m₁ : MachineData} {A : BitVec 64} (mw : MemWidth) {S₁ : SState} {a v : Sym}
@@ -25,11 +25,8 @@ theorem load_All {m₁ : MachineData} {A : BitVec 64} (mw : MemWidth) {S₁ : SS
     (m₁.load A mw ret).All post := by
   obtain ⟨hl, hlt⟩ := hm₁.loadAt hwf hv hmw
   rw [hA] at hl
-  show (Effects.require_read_access A mw fun _ => match Mem.loadInt m₁.dmem A mw.bytes with
-    | some i => ret (.ofInt _ i) m₁
-    | none => _).All post
-  simp only [Effects.All]
-  rw [hl]
+  unfold MachineData.load
+  rw [Kraken.Effects.All_require_read_access, hl]
   exact hret _ rfl hlt
 
 /-- A store Kraken performs where the symbolic executor stores `u`. -/
@@ -44,11 +41,8 @@ theorem store_All {m₁ : MachineData} {A : BitVec 64} (mw : MemWidth) {S₁ S�
   obtain ⟨hl, hm₂⟩ := hm₁.storeAt hwf hs hmw0 hmw val.toInt hval
   rw [hA] at hl hm₂
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hl
-  show (Effects.require_write_access A mw fun _ => match Mem.loadInt m₁.dmem A mw.bytes with
-    | some _ => ret { m₁ with dmem := Mem.storeInt m₁.dmem A mw.bytes val.toInt }
-    | none => _).All post
-  simp only [Effects.All]
-  rw [hy]
+  unfold MachineData.store
+  rw [Kraken.Effects.All_require_write_access, hy]
   exact hret _ hm₂
 
 /-! ## Step families -/

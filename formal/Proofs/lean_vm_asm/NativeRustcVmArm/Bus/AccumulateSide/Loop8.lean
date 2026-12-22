@@ -147,7 +147,7 @@ theorem tableExitJump (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rfl (by decide) (D' := tableExit) (E := []) (by decide) (by decide)
     (fun _ _ ↦ holds_nil _ _ _) ?_
   intro st hs pc hf
-  change st.pc = Labels.label ".LAccumulateSide_19" at pc
+  change st.pc = Kraken.Labels.label! ".LAccumulateSide_19" at pc
   rw [hp.label (j := b36Offset) label_19_at] at pc
   have hm := hs.dmem_eq hwf rfl
   cases st with | mk data ptr =>

@@ -38,6 +38,7 @@ REPO = "leanEthereum/leanVM"
 CACHED = {
     "statement": "Build",
     "lean-sig-asm-formalization / proofs": "Build the ELF package and the signature assembly proofs",
+    "lean-prover-asm-formalization / proofs": "Build the prover assembly proofs",
     "Build Lean ELF verifiers": "Build pure Lean linked-ELF verifiers",
     "Build Lean ELF verifiers for AArch64 hosts / build": "Build pure Lean linked-ELF verifiers",
     "Test": "Test",

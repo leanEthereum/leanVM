@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Labels] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+variable [Kraken.Labels] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
 /-- The old point survived the front's writes to the transcript and slice factors. -/
 theorem claimPt (hpre : VerifyLayerPre a s c m) {o : Nat} {d : MachineData}
@@ -116,7 +116,7 @@ variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
 /-- The equality-mode sumcheck, including the machine's rejection and the exact slot count. -/
 theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
-    (hsl : ∀ s x pt, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.entryLabel)
+    (hsl : ∀ s x pt, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.entryLabel)
       (SumcheckLayerPre a s x pt) (SumcheckLayerPost a s x pt))
     (h : BeforeLayer m a c p ch ss d) (hrun : runL s c m = rest3 c p ch ss)
     (cont : ∀ pt v s' d', C3 m a c ch pt v s' d' → runL s c m = rest4 c ch pt v s' →
@@ -226,7 +226,7 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   | none =>
     rw [hr] at hout
     simp only [ht4 0 (.inl rfl) hout.1] at hpc''
-    change st''.pc = Labels.label ".LVerifyLayer_39" at hpc''
+    change st''.pc = Kraken.Labels.label! ".LVerifyLayer_39" at hpc''
     have he : runL s c m = none := by rw [hrun, rest3, hr]; rfl
     exact back_at_pc (hpc''.trans (hp.label label_39_at)) (exit39 hp hpre hW hb'' he)
   | some out =>

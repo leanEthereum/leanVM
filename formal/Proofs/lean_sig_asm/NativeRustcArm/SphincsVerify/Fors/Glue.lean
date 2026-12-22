@@ -46,7 +46,7 @@ theorem Run.litOK_cons (r : Run) {m : MachineData} {o v : Nat} {ws : List Write}
   · exact hw w hw'
 
 section
-variable [Labels]
+variable [Kraken.Labels]
 
 /-- The bounds `bs` hold of the frame's registers. -/
 def Run.BoundOK (r : Run) (m : MachineData) (bs : List (Sym × Nat)) : Prop :=
@@ -123,7 +123,7 @@ theorem Run.fs_match (r : Run) (hpre : r.Pre) {m : MachineData} (hK : Keep r m)
 
 /-! ## Bytes of the frame -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytesAt_slice' {r : Run} {d : DataMem} {o : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (a n : Nat) :
     BytesAt d (r.off (o + a)) ((bs.drop a).take n) := by
@@ -132,7 +132,7 @@ theorem bytesAt_slice' {r : Run} {d : DataMem} {o : Nat} {bs : List UInt8}
   rw [Run.off_add, show o + a + i = o + (a + i) by omega, ← Run.off_add, h (a + i) (by omega)]
   simp
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem bytesAt_prefix {r : Run} {d : DataMem} {o : Nat} {p q : List UInt8}
     (h : BytesAt d (r.off o) (p ++ q)) : BytesAt d (r.off o) p := fun i hi ↦ by
   rw [h i (by simp; omega), List.getElem_append_left hi]
@@ -170,7 +170,7 @@ theorem write_zeros {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S
     simp
   · cases h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem binadd64 (a b : BitVec 64) : BinOp.apply .add .W64 a b = a + b := by
   simp [BinOp.apply]
 
@@ -193,7 +193,7 @@ theorem Run.frameCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ → P m₁ ∧
       ∀ m₂, Q m₁ m₂ → Eventually (step1 NativeRustcArm.Host.exe) R ⟨m₂, r.pc j'⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
@@ -216,11 +216,11 @@ theorem Run.frameFallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
     h m₁ hm₁ (hK.of_block hpre hm₁ hwf hok) fun _ _ ho hn hb ↦ r.bytesAt_kept hpre hm₁ hwf ho hb hn
 
 theorem pcOk_jump {env : Env} {l : Label} {next : Int64} {st : MachineState} {pc : Int64}
-    (hl : Labels.label l = pc) (h : PcOk env (.jump l) next st) : st.pc = pc :=
+    (hl : Kraken.Labels.label! l = pc) (h : PcOk env (.jump l) next st) : st.pc = pc :=
   h.trans hl
 
 theorem pcOk_true {env : Env} {l : Label} {next : Int64} {st : MachineState} {pc : Int64}
-    (hl : Labels.label l = pc) (h : PcOk env (.cond (.lit true) l) next st) : st.pc = pc := by
+    (hl : Kraken.Labels.label! l = pc) (h : PcOk env (.cond (.lit true) l) next st) : st.pc = pc := by
   simpa [PcOk, SBool.eval, hl] using h
 
 theorem pcOk_false {env : Env} {l : Label} {next : Int64} {st : MachineState}

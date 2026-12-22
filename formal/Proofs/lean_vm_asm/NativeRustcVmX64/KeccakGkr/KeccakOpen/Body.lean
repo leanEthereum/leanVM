@@ -11,15 +11,15 @@ open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {a : Region} {s : TState} {inst inputWeights : Array EW} {first claim : KeccakClaimW}
+variable [Kraken.Labels] {a : Region} {s : TState} {inst inputWeights : Array EW} {first claim : KeccakClaimW}
   {m0 d d' : MachineData}
 
 abbrev tRegion (m0 : MachineData) : Region := ⟨tA m0, tstateBytes⟩
 abbrev oRegion (m0 : MachineData) : Region := ⟨oA m0, NativeRustcVm.KeccakGkr.outBytes⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem t_mem : tRegion m0 ∈ openWrites m0 := .head _
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem o_mem : oRegion m0 ∈ openWrites m0 := .tail _ (.head _)
 
 public theorem context (h : PreOk a s inst first claim inputWeights m0) :
@@ -78,7 +78,7 @@ public theorem external_sub (h : PreOk a s inst first claim inputWeights m0) {o 
     Out m0 q ∧ ¬ NativeRustcVm.InRange (fbA m0) (F + 8) q :=
   external_out h o_mem (off_in (Areas.ok h.areas (List.mem_append_left _ o_mem)).2 hlen hq)
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem protected_tail (hs : StackOk m0 N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (fbA m0) 400) 56 q) :
     NativeRustcVm.InRange (fbA m0) (F + 8) q :=
@@ -92,19 +92,19 @@ public theorem call_external (h : PreOk a s inst first claim inputWeights m0)
     (hW : ∀ q, W q → Out m0 q ∧ ¬ NativeRustcVm.InRange (fbA m0) (F + 8) q) : Body m0 d' :=
   hb.call h.stack hSc hsv hsp hso fun q hw ↦ ⟨(hW q hw).1, fun hq ↦ (hW q hw).2 (protected_tail h.stack hq)⟩
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem call_pure (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N)
     (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64)
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (stackBelow d Sc) Sc)) :
     Body m0 d' := hb.call (W := fun _ ↦ False) hs hSc hsv hsp
       (fun q hq ↦ hso q fun h ↦ hq (Or.inl h)) nofun
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem frame_load {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64}
     {o : Nat} {v : BitVec 64} (hw : frameWord m0 d o v) :
     (frameEnv m0 d F rest vs ret).load 0 (o + 8) 8 = v := load_of_wordAt hw
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem frame_keep {o : Nat} {v : BitVec 64} (hw : frameWord m0 d o v)
     (he : ∀ j, o + 8 ≤ j → j < o + 16 → d'.dmem.get? (off (fbA m0) j) = d.dmem.get? (off (fbA m0) j)) :
     frameWord m0 d' o v := by
@@ -122,7 +122,7 @@ public theorem frame_block_keep {rest : List (BitVec 64 × Nat)} {vs : Nat → B
   frame_keep hw fun j hj hj' ↦ hm.get?_mem0 hwf (not_written0 hwf hm hwr (by omega) fun w hw hr ↦
     (hmiss w hw hr).elim (fun h ↦ .inl (by omega)) (fun h ↦ .inr (by omega)))
 
-omit [Labels] in
+omit [Kraken.Labels] in
 public theorem frame_call_keep (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N)
     {W : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦ NativeRustcVm.InRange (stackBelow d Sc) Sc q ∨ W q))

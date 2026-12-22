@@ -18,7 +18,7 @@ open NativeRustcVm (BufWordsAt WordsAt WordAt)
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
 
 /-- The frame's environment. -/
 abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(fA m0, 128)]
@@ -49,7 +49,7 @@ theorem frame_match (h : SampleQueriesPre a s0 m0) {st : MachineData} (hf : SFr 
     omega
   · rw [hf.sp]; simp [Sym.eval]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- The frame's changes are the contract's. -/
 theorem changes_of {st : MachineData} (hf : SFr m0 st) : ChangesIn m0 st sampleQueriesStack
     [⟨oA m0, queryBufBytes⟩, ⟨tA m0, tstateBytes⟩] :=

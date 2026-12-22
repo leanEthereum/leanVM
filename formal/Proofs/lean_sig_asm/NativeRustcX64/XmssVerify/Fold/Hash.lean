@@ -48,7 +48,7 @@ theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a 
   rfl
 
 section
-variable [Labels] {r : Run}
+variable [Kraken.Labels] {r : Run}
 
 /-- **A call changing scratch** (`.. 152` or `200 .. 4336`) keeps the frame, what the fold
 keeps and the level's registers. -/
@@ -84,7 +84,7 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
     (hx : exec ds hashS = some (S', .call l)) (hmem : S'.mem = [⟨1, 8, 8, .retAddr⟩])
     {z : Nat} {m : MachineData} (hF : r.Frame m) (hK : Kept r m) (g : Regs r z m)
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
+    (hspec : Spec (Kraken.Labels.label! l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc j').toBitVec) S' m₁ → r.AtCall m₁ →
       Kept r m₁ → Regs r z m₁ →
       (∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 → BytesAt m.dmem (r.off o) bs →
@@ -181,7 +181,7 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
 
 omit [Host] in
 /-- `b58`'s test: another level unless `z + 1 = 32`. -/
-theorem eval_loop [Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
+theorem eval_loop [Kraken.Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
     (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 (z + 1))) :
     (SBool.not (.cmp .eq .W64 (.reg .r12) (.lit 32))).eval (r.env m vars ret) =
       !decide (z + 1 = 32) := by

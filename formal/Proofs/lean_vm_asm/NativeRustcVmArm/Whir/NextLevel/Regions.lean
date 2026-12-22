@@ -19,7 +19,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 public section
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
+variable [Kraken.Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m0 : MachineData} {q : BitVec 64}
 
 theorem stack_nat (h : NextLevelPre a s level w m0) {st : MachineData} (hf : NFr m0 st)

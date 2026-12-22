@@ -75,14 +75,14 @@ theorem findWrite_filter {r i : Nat} (p : Write → Bool) (ws : List Write)
 
 /-! ## Regions -/
 
-variable [Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem Env.base_eq {r : Nat} {b : BitVec 64} {n : Nat} (h : env.regions[r]? = some (b, n)) :
     env.base r = b := by
   simp [Env.base, h]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem access_spec {a : Sym} {n r o : Nat} (h : S.access a n = some (r, o)) :
     ∃ o' sz, S.toPtr a = some (r, o') ∧ (o' : Int) = o ∧ S.regions[r]? = some sz ∧
       o + n ≤ sz := by
@@ -157,7 +157,7 @@ theorem Match.access (hm : Match env S m) {a : Sym} {n r o : Nat} (h : S.access 
   refine ⟨b, sz, hb, hle, ?_⟩
   rw [hm.toPtr hp, Env.base_eq hb, ho, BitVec.ofInt_natCast]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem addr_add (b : BitVec 64) (o i : Nat) :
     b + BitVec.ofNat 64 o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
@@ -178,7 +178,7 @@ theorem Match.get?_some (hm : Match env S m) (hwf : env.WF) {r : Nat} {b : BitVe
 
 /-! ## Loads -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem toNat_ofInt_ofBytes (bs : List UInt8) (hn : bs.length ≤ 8) :
     ((BitVec.ofInt 64 (Int.ofBytes bs)).toNat : Int) = Int.ofBytes bs := by
   obtain ⟨h0, h1⟩ := ofBytes_nonneg_lt bs
@@ -209,7 +209,7 @@ theorem memByte_eq (hwf : env.WF) {ws : List Write} {r : Nat} {b : BitVec 64} {s
     memByte env ws r b j = some (memByteD env ws r b j) :=
   memByte_eq_ro hwf.toWFRo hb hj
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem natOfBytes_lt (bs : List UInt8) : Nat.ofBytes bs < 2 ^ (8 * bs.length) := by
   have := (ofBytes_nonneg_lt bs).2
   rw [ofBytes_natCast] at this
@@ -234,7 +234,7 @@ theorem eval_byteSym {ws : List Write} {r : Nat} {b : BitVec 64} (hb : env.base 
     rw [ofBytes_natCast, BitVec.ofInt_natCast]
     simp [Nat.ofBytes]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem shiftCount_8 : shiftCount .W64 (BitVec.ofNat 64 8) = 8 := by decide
 
 theorem eval_assemble {ws : List Write} {r : Nat} {b : BitVec 64} (hb : env.base r = b) :
@@ -348,7 +348,7 @@ theorem Match.loadSym (hm : Match env S m) (hwf : env.WF) {r o n : Nat} {b : Bit
 
 /-! ## Indexed loads -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] {l : List (α × β)} {a : α} {b : β}
     (h : l.lookup a = some b) : (a, b) ∈ l := by
   induction l with
@@ -458,7 +458,7 @@ theorem Match.accessIdx (hm : Match env S m) {a i : Sym} {n r o M : Nat}
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   · cases h
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem findWrite_none_of_apart {r j o M n : Nat} {ws : List Write}
     (h : ws.all (fun w => w.r != r || w.off + w.n ≤ o || o + M + n ≤ w.off) = true)
     (hj1 : o ≤ j) (hj2 : j < o + M + n) : findWrite r j ws = none := by
@@ -472,7 +472,7 @@ theorem findWrite_none_of_apart {r j o M n : Nat} {ws : List Write}
 
 /-! ## Addresses -/
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_toInt_int64 (a : Int64) : BitVec.ofInt 64 a.toInt = a.toBitVec := by
   rw [Int64.toInt, BitVec.ofInt_toInt]
 
@@ -481,33 +481,33 @@ theorem eval_mul_lit (v : Sym) (c : Nat) :
   rw [eval_mkBin]
   simp only [BinOp.apply, low_W64, ext_W64, Sym.eval]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_rip (U L : Int64) :
     (BitVec.ofInt 64 (U.toInt + 0 + (L - U).toInt)).zeroExtend 64 = L.toBitVec := by
   rw [Int.add_zero, BitVec.ofInt_add, ofInt_toInt_int64, ofInt_toInt_int64, Int64.toBitVec_sub,
     BitVec.add_comm, BitVec.sub_add_cancel]
   exact BitVec.setWidth_eq _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_addr (B I : Int) (k : Int64) (b i : BitVec 64) (hB : BitVec.ofInt 64 B = b)
     (hI : BitVec.ofInt 64 I = i) :
     (BitVec.ofInt 64 (B + I + k.toInt)).zeroExtend 64 = b + i + k.toBitVec := by
   rw [BitVec.ofInt_add, BitVec.ofInt_add, hB, hI, ofInt_toInt_int64]
   exact BitVec.setWidth_eq _
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_base (x : BitVec 64) : BitVec.ofInt 64 (x.take 64).toInt = x := by
   rw [BitVec.ofInt_toInt]
   simp [BitVec.take]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 theorem ofInt_index (x : BitVec 64) (n : Nat) :
     BitVec.ofInt 64 ((x.take 64).toInt * (n : Int)) = x * BitVec.ofNat 64 n := by
   rw [BitVec.ofInt_mul, ofInt_base, BitVec.ofInt_natCast]
 
-/-- Symbolic constants denote exactly Kraken's constants, including symbolic GOT addresses. -/
+/-- Symbolic constants denote exactly Kraken's constants. -/
 theorem eval_constSym {c : ConstExpr} {x : Sym} (h : constSym c = some x)
-    (p : Std.Rco Int64) : x.eval env = (c.interp p).toBitVec := by
+    (p : Std.Rco Int64) : x.eval env = (c.interp! p).toBitVec := by
   cases c <;> cases h
   all_goals first | exact eval_lit_toNat env _ | rfl
 
@@ -522,19 +522,14 @@ theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a =
   · rename_i l
     split at h
     · cases h
-      exact ofInt_rip p.upper (Labels.label l)
+      exact ofInt_rip p.upper (Kraken.Labels.label! l)
     · cases h
   · rename_i l d
     split at h
     · cases h
-      change (BitVec.ofInt 64 (p.upper.toInt + 0 + (Labels.label l + d - p.upper).toInt)).zeroExtend 64 = _
+      change (BitVec.ofInt 64 (p.upper.toInt + 0 + (Kraken.Labels.label! l + d - p.upper).toInt)).zeroExtend 64 = _
       rw [ofInt_rip, eval_mkAdd64, eval_lit_toNat, Int64.toBitVec_add]
       rfl
-    · cases h
-  · rename_i l
-    split at h
-    · cases h
-      exact ofInt_rip p.upper (Labels.gotSlot l)
     · cases h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨d, hd, b, hb, i, hi, rfl⟩ := h
@@ -560,21 +555,21 @@ theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a =
     | none =>
       cases hb
       cases idx with
-      | none => exact ofInt_addr _ _ (disp.interp p) _ _ rfl (hI _ nofun fun _ => rfl)
+      | none => exact ofInt_addr _ _ (disp.interp! p) _ _ rfl (hI _ nofun fun _ => rfl)
       | some ix =>
-        exact ofInt_addr _ _ (disp.interp p) _ _ rfl (hI _ (fun _ _ h => by cases h; rfl) nofun)
+        exact ofInt_addr _ _ (disp.interp! p) _ _ rfl (hI _ (fun _ _ h => by cases h; rfl) nofun)
     | some br =>
       cases br with
       | rip => cases hb
       | reg r =>
         have hB := (ofInt_base (m.regs.get64 r)).trans (hm.regs r b hb)
         cases idx with
-        | none => exact ofInt_addr _ _ (disp.interp p) _ _ hB (hI _ nofun fun _ => rfl)
+        | none => exact ofInt_addr _ _ (disp.interp! p) _ _ hB (hI _ nofun fun _ => rfl)
         | some ix =>
-          exact ofInt_addr _ _ (disp.interp p) _ _ hB (hI _ (fun _ _ h => by cases h; rfl) nofun)
+          exact ofInt_addr _ _ (disp.interp! p) _ _ hB (hI _ (fun _ _ h => by cases h; rfl) nofun)
 
 /-- Add a symbolic description of initial bytes without changing the actual write footprint.
-For a GOT slot use `v := .label target` and an alias `(.gotSlot target, r, off)`. -/
+For a GOT slot use `v := .label target` and an alias `(.label (gotLabel target), r, off)`. -/
 theorem Match.withKnownBytes (hm : Match env S m) {r off n : Nat} {v : Sym}
     (hbytes : ∀ i < n, env.mem0.get? (env.base r + BitVec.ofNat 64 (off + i)) =
       some (byteOf (v.eval env) i)) :

@@ -147,7 +147,7 @@ theorem sete_okAl (x : BitVec 64) (c : Bool) :
   rw [BinOp.apply, show (256 : Nat) = 2 ^ Width.W8.bits from rfl, h]
   cases c <;> rfl
 
-variable [Labels] in
+variable [Kraken.Labels] in
 /-- The read-only data kept where memory changed apart from it, apart from a stack range inside
 the first. -/
 theorem rodataAt_keep {m d : MachineData} {n n' : Nat} {R : BitVec 64 → Prop} (h : RodataAt m n)
