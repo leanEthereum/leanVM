@@ -42,7 +42,8 @@ def node (j : Nat) : Cut2 :=
   else if j < 15 then [cl, cc, ca, nr].getD (j - 11) cl
   else if j < 23 then nx (j - 15)
   else if j < 29 then [z, zl, za, zc, zf, zd].getD (j - 23) z
-  else zx (j - 29)
+  else if j < 37 then zx (j - 29)
+  else zf
 
 /-- A descent's measure: `16` per step left, then the place in the loop by 8. -/
 def desc (left ph : Nat) : Nat := 16 * left + ph
@@ -160,9 +161,9 @@ theorem node_nx {j : Nat} (hj : j < 8) : node (15 + j) = nx j := by
   unfold node; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
-theorem node_zx {j : Nat} : node (29 + j) = zx j := by
+theorem node_zx {j : Nat} (hj : j < 8) : node (29 + j) = zx j := by
   unfold node; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-    ite_eq_right (by omega), Nat.add_sub_cancel_left]
+    ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
@@ -177,7 +178,8 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   else if j < 29 then
     [PZ rt σ0 m0 fr, PZl rt σ0 m0 fr, PZa rt σ0 m0 fr, PZc rt σ0 m0 fr, PZf rt σ0 m0 fr,
       PZd rt σ0 m0 fr].getD (j - 23) (PZ rt σ0 m0 fr)
-  else PZx rt σ0 m0 fr (j - 29)
+  else if j < 37 then PZx rt σ0 m0 fr (j - 29)
+  else fun _ _ => False
 
 theorem fact_rx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fr (3 + j) = PRx rt σ0 m0 fr j := by
   unfold fact; rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
@@ -186,9 +188,16 @@ theorem fact_nx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fr (15 + j) = PNx rt σ0
   unfold fact; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
-theorem fact_zx {j : Nat} : fact rt σ0 m0 fr (29 + j) = PZx rt σ0 m0 fr j := by
+theorem fact_zx {j : Nat} (hj : j < 8) : fact rt σ0 m0 fr (29 + j) = PZx rt σ0 m0 fr j := by
   unfold fact; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-    ite_eq_right (by omega), Nat.add_sub_cancel_left]
+    ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+/-- Past the table, no cut holds. -/
+theorem fact_past {j : Nat} (hj : 37 ≤ j) (g : Nat → BitVec 64) (d : MachineData) :
+    ¬fact rt σ0 m0 fr j g d := by
+  unfold fact; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega)]
+  exact id
 
 end
 

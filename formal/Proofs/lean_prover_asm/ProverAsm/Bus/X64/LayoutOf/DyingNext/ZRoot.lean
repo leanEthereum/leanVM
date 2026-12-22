@@ -59,7 +59,7 @@ theorem zx_mid (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
     rw [e22, show (g 22).toNat - (j + 1) = (g 22).toNat - j - 1 by omega]
     exact hN
   · obtain ⟨g', hA', hg⟩ := hst
-    refine .inr ⟨29 + (j + 1), g', by rw [node_zx, fact_zx rt σ0 m0 fr]; exact hA', ?_⟩
+    refine .inr ⟨29 + (j + 1), g', by rw [node_zx (by omega), fact_zx rt σ0 m0 fr (by omega)]; exact hA', ?_⟩
     rw [μ_zx, μ_zx, hg 22 (by decide)]
     unfold desc
     omega
@@ -146,7 +146,7 @@ theorem zx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS :
         rfl rfl rfl rfl ⟨by decide, le_rfl⟩ hND (by omega) hM (by simp) fun hs' hM' hN =>
       ⟨n, h, hfr, hc0, ⟨hM', UsizeAt.of_eq h0 fun _ _ => hs' _, UsizeAt.of_eq h64 fun _ _ => hs' _⟩,
         by rw [e22]; omega, by rw [e22]; omega, by rw [e22, Nat.sub_zero]; exact hN⟩
-    refine .done _ (.inr ⟨29 + 0, _, by rw [node_zx, fact_zx rt σ0 m0 fr]; exact hB, ?_⟩)
+    refine .done _ (.inr ⟨29 + 0, _, by rw [node_zx (by decide), fact_zx rt σ0 m0 fr (by decide)]; exact hB, ?_⟩)
     rw [μ_zx, μ_zx, e22]
     unfold desc
     omega
@@ -248,7 +248,7 @@ theorem zd_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
       ⟨n, h, hfr, hc0, ⟨hM', UsizeAt.of_eq h0 fun _ _ => hs' _, UsizeAt.of_eq h64 fun _ _ => hs' _⟩,
         by rw [g22]; omega, by rw [g22]; omega,
         by rw [g22, show h - h % 8 - 0 = h - (g 21).toNat - 1 by omega]; exact hN⟩
-    refine .done _ (.inr ⟨29 + 0, _, by rw [node_zx, fact_zx rt σ0 m0 fr]; exact hB, ?_⟩)
+    refine .done _ (.inr ⟨29 + 0, _, by rw [node_zx (by decide), fact_zx rt σ0 m0 fr (by decide)]; exact hB, ?_⟩)
     rw [μ_zx, μ_zd, g22]
     unfold desc
     omega
