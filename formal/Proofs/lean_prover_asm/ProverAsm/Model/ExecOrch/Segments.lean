@@ -208,6 +208,30 @@ theorem runSimE_seg {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logS
   (Segments.executeAsSeg_simE hlog hC hP hstr hmf hw hD h).mono (fun _ h ↦ h)
     fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
+/-- **`execute_with` with segments returns an execution carrying `Exec.execute`'s**, under the
+merge's claim, when `Exec.execute` gives the execution `t`: no unconstrained read, `t`'s step
+count and memory image, and the lane states of `t`'s `KECCAK` steps. -/
+theorem segExecutesAs_ok {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
+    {adv : Exec.Advice} {Cx : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok Cx)
+    {names : Array String} {plan : Execute.Plan} (hP : Execute.PlanRel names plan Cx)
+    (hstr : Execute.StreamRel names Cx plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    {witness : List (String × List (List E))} (hw : (witness.map (·.1)).Nodup) {threads : Nat}
+    (hD : Segments.DispatchSoundRel names Cx plan (Segments.segMachine (T := T) plan) threads)
+    {program : Program}
+    (hex : SegExecutesAs C T plan threads program witness (pi.word0, pi.word1))
+    {t : LeanVM.Semantics.Execution prog} (he : Exec.execute prog pi adv = .ok t) :
+    ∃ x tr, C.executeWith program witness (pi.word0, pi.word1) =
+        (.ok (toOrch x tr), blocksOf x) ∧
+      x.unconstrainedReads = #[] ∧ x.cycles = t.stepCount ∧ x.mem.len = 2 ^ t.logMemorySize ∧
+      (∀ i : Fin (2 ^ t.logMemorySize), x.mem.word i = t.memory i) ∧
+      x.keccakSteps.size = Execute.execKeccaks prog pi adv := by
+  obtain ⟨res, hres, hex⟩ := hex
+  have h := Segments.executeAsSeg_simE hlog hC hP hstr hmf hw hD hres
+  rw [he] at h
+  obtain ⟨x, rfl, h1, h2, h3, h4, h5⟩ := h
+  obtain ⟨tr, htr⟩ := hex
+  exact ⟨x, tr, htr, h1, h2, h3, h4, h5⟩
+
 /-- **`cpu::prove` on the statement's execution, with segments.** As `prove_spec`, with
 `execute_with` the run with segments (`SegExecutesAs`) under the merge's claim (`hD`):
 
