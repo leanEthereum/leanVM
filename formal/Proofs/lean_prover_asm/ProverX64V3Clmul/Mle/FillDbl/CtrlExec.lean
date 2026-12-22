@@ -139,6 +139,13 @@ theorem headBlock : wHead.S3.mem = headWrites ∧ wHead.S3.reg .rsp = some (.ptr
     wHead.S3.vreg .mm10 = some (packS (.bin .xor .W64 (.load 1 16 8) (.load 1 8 8))) := by
   heavy_decide
 
+theorem headWrites_find : ∀ t < 8, findWrite 0 t headWrites = some (.load 1 8 8, t) ∧
+    findWrite 0 (32 + t) headWrites = some (.load 1 16 8, t) ∧
+    findWrite 0 (64 + t) headWrites = some (.load 1 0 8, t) := by
+  decide
+
+theorem headWrites_in : ∀ w ∈ headWrites, w.r = 0 ∧ w.off + w.n ≤ 96 := by decide
+
 theorem skipOut : wSkip.S0.mem = [] ∧
     keepsAll wSkip.S0 [.rax, .rbx, .rcx, .rdx, .rdi, .rsp, .r8, .r10, .r11] = true ∧
     wSkip.S0.vreg .mm1 = some spill4 := by

@@ -56,6 +56,7 @@ structure FillDblPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   apOS16 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill16) 16
   apFOne : Apart (stackBelow m 152) 160 (addrOf oneConst) 16
   apFS32 : Apart (stackBelow m 152) 160 (addrOf spill32) 32
+  apFS16 : Apart (stackBelow m 152) 160 (addrOf spill16) 16
 
 /-- `fill_eq_doubling`'s postcondition: `out[x] = eq(r, x)`. -/
 def FillDblPost (r : List E) (m m' : MachineData) : Prop :=

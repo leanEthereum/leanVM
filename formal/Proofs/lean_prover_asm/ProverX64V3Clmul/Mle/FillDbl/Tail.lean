@@ -119,7 +119,8 @@ def TailPost (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64) (st st' : Mach
     reg st'.data .rdx = O ∧ reg st'.data .r8 = BitVec.ofNat 64 maskR8 ∧ TableReg st'.data.zmms ∧
     (∀ e < h, EAt st'.data.dmem (O + BitVec.ofNat 64 (24 * e)) (L e + L e * rk)) ∧
     (∀ e < h, EAt st'.data.dmem (O + BitVec.ofNat 64 (24 * (h + e))) (L e * rk)) ∧
-    (∀ p, ¬ InRange O (48 * h) p → st'.data.dmem.get? p = st.data.dmem.get? p)
+    (∀ p, ¬ InRange O (48 * h) p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧
+    Kept st.data.dmem st'.data.dmem
 
 end
 
@@ -241,7 +242,7 @@ theorem tail_post {S : SState} {idx : Nat → Nat} {st' : MachineState}
   have hwf := ht.wf
   refine ⟨fun q hq ↦ ProverX64V3Clmul.Pool.GPowers.reg_of_keepsAll (fun r v h ↦ hm.regs r v h)
       hkeep hq, ?_, ?_, ?_, table_of_vecOk (hm.vregs _ _ y1), fun e he ↦ ?_, fun e he ↦ ?_,
-    fun p hp ↦ ?_⟩
+    fun p hp ↦ ?_, hm.kept_ro hwf⟩
   · refine (hm.regs _ _ hsp).trans ?_
     show F + BitVec.ofInt 64 0 = F
     simp
