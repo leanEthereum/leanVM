@@ -226,23 +226,21 @@ section ClaimMoves
 
 variable {g : ℕ → Prop}
 
-theorem moves_tableTermsClaims (cP fP point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E) (claims : List Verifier.ColumnClaim),
-      Moves g False (fun _ ↦ True) (fun _ ↦ False)
-        (tableTermsClaims cP fP point rows cursor final claims)
-  | [], _, _, _ => Moves.pure trivial
-  | _ :: rest, _, _, _ =>
-    Moves.seq' (Moves.readN _) fun _ _ ↦
-      moves_tableTermsClaims cP fP point rest _ _ _
+theorem moves_tableTermsClaims (fP point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E) (claims : List Verifier.ColumnClaim),
+      Moves g False (fun _ ↦ True) (fun _ ↦ False) (tableTermsClaims fP point rows final claims)
+  | [], _, _ => Moves.pure trivial
+  | _ :: rest, _, _ =>
+    Moves.seq' (Moves.readN _) fun _ _ ↦ moves_tableTermsClaims fP point rest _ _
 
 theorem moves_tableSumcheckClaims (heights : List ℕ) (busForms : List (List Form))
-    (cP fP equalityPoint : List E) (target : E) :
+    (fP equalityPoint : List E) (target : E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False)
-      (tableSumcheckClaims heights busForms cP fP equalityPoint target) := by
+      (tableSumcheckClaims heights busForms fP equalityPoint target) := by
   unfold tableSumcheckClaims
   refine Moves.seq' (moves_sumcheck _ _ _) fun r _ ↦ ?_
   obtain ⟨challenges, claim⟩ := r
-  refine Moves.seq' (moves_tableTermsClaims _ _ _ _ _ _ _) fun r _ ↦ ?_
+  refine Moves.seq' (moves_tableTermsClaims _ _ _ _ _) fun r _ ↦ ?_
   obtain ⟨final, claims⟩ := r
   exact Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
 
@@ -250,7 +248,7 @@ theorem moves_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims
   exact Moves.seq' Moves.sampleE fun _ _ ↦
-    Moves.seq' (moves_tableSumcheckClaims _ _ _ _ _ _) fun _ _ ↦ Moves.pure trivial
+    Moves.seq' (moves_tableSumcheckClaims _ _ _ _ _) fun _ _ ↦ Moves.pure trivial
 
 theorem moves_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (keccakPhaseClaims layout claims) := by

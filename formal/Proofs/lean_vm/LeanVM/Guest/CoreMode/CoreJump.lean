@@ -2169,7 +2169,8 @@ theorem lkPre_call {img : MemoryImage κ} {Cf : CFun} {fp kfp t : ℕ} {σ : Val
     (hf : getF Cf.X.ents t = some f) (hne : f ≠ Cf.fn.id)
     (hb : walk σ Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs) (hS : Cf.sm f = some S)
     (hk1 : Rd img kfp 1 = some (ofK (g ^ fp))) (hfp : fp < maxCells)
-    (hW : ∀ y, WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf img.read σ pre y → WrK m y) :
+    (hW : ∀ y, WrittenS Cf.sigOf Cf.H img.read σ (Cf.fn.params.map σ) pre y ∨ SemW Cf img.read σ pre y →
+      WrK m y) :
     ∀ p, S.lk = some p → LkPre img p m kfp := by
   intro p hp M hM j hj
   obtain ⟨h, hh, hall⟩ := hσ.lk.call t f hf hne pre args rets es vs S p hb hS hp

@@ -101,11 +101,6 @@ theorem vt_evsT_read (σ : Val) (X : List (Table × ℕ × List Form × E))
   congr 1
   exact List.map_snd_zip (by simp [vtEvsT, hXl])
 
-theorem vt_hev4 (σ : Val) : ∀ c < 14, σ (.n (vtEvB (53 + c))) = (vtEvT σ 4).getD c 0 :=
-  fun c hc ↦ by
-    rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
-    simp [vtEvAt, vtB7]
-
 /-- A list of length `3`, by its entries. -/
 theorem vt_three {α : Type} (l : List α) (h : l.length = 3) (d : α) :
     l = [l.getD 0 d, l.getD 1 d, l.getD 2 d] := by
@@ -136,13 +131,13 @@ def vtFV : List (List ℕ) :=
     [(val% «verify_tables» "form@20"), (val% «verify_tables» "form@26"), (val% «verify_tables» "form@30")],
     [(val% «verify_tables» "form@33"), (val% «verify_tables» "form@37"), (val% «verify_tables» "form@39")],
     [(val% «verify_tables» "form@44"), (val% «verify_tables» "form@50"), (val% «verify_tables» "form@54")],
-    [(val% «verify_tables» "form@59"), (val% «verify_tables» "form@65"), (val% «verify_tables» "form@69")],
-    [(val% «verify_tables» "form@101"), (val% «verify_tables» "form@134"), (val% «verify_tables» "form@165")]]
+    [(val% «verify_tables» "form@60"), (val% «verify_tables» "form@67"), (val% «verify_tables» "form@71")],
+    [(val% «verify_tables» "form@103"), (val% «verify_tables» "form@136"), (val% «verify_tables» "form@167")]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hbc : bc.length = 2 ^ 23) {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
-    (hP : ∀ i < 55, σ (.n (vtPushPadData.getD i default).2.2.1) =
+    (hP : ∀ i < 56, σ (.n (vtPushPadData.getD i default).2.2.1) =
       blockSel (vtSizesP lm (vtHt rows)) point.length (3 + i) point)
     (hC : ∀ i < 49, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
@@ -150,8 +145,8 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
     ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point
         [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
-        (σ (.n (val% «verify_tables» "s46.u2.s5#0")))).1.getD t []).map
+        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+        (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).1.getD t []).map
         (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := by
   obtain ⟨q0, q1, q2, q3, q4, q5⟩ := hpull
@@ -161,8 +156,8 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
       rwa [← List.getD_eq_getElem _ 0] at this
   obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point
     [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4")))
-        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s46.u0.s5#0"))) (σ (.n (val% «verify_tables» "s46.u1.s5#0")))
-        (σ (.n (val% «verify_tables» "s46.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
+        (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
+        (σ (.n (val% «verify_tables» "s32.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
   simp only at e0 e1 e2
   rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]

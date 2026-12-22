@@ -132,7 +132,7 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
     (hw : walk σ Cf.fn.body = .ret (pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es) vs)
     (hh : ∀ e ∈ pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es, e.Holds rd σ) {y : K}
     (hy : gluedLoopPre rd (args.map σ) y) :
-    WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
+    WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
   obtain ⟨hany, hnr, hsP, hsA, hc1, hif0, hcF, hdp, c112, c84, c82, a83, p114, p81, p86, l73, p75, p104, l105⟩ :=
     open_scan
   have h5 : pcsFold = 5 := rfl
@@ -234,8 +234,8 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
       obtain rfl : a = n - pcsMinVars := by
         rw [← Value.gen_pow_eq_ofK] at hx
         exact exp_inj (by omega) (by omega) (hx.symm.trans hnsel)
-      refine .inl (.inr ⟨.call plusOneArms[n - pcsMinVars] ([8, 7].map V.n) ([108].map V.n), hpre _ hev,
-        .inr ⟨_, hplus _ ha, ?_⟩⟩)
+      refine .inl (.of_callR (g := plusOneArms[n - pcsMinVars]) (args := [8, 7].map V.n) (rets := [108].map V.n)
+        (hpre _ hev) (hplus _ ha) ?_)
       rw [limb_mul_gen_pow]
       exact plusOneRun_set (ws := [σ (.n 8), σ (.n 7), σ (.n 108)]) (i := pcsFold0 + pcsFold * k + j)
         (by unfold capE; omega) (by rw [h5, h6]; omega)
@@ -256,7 +256,7 @@ theorem open_call_loop1 {rd : Reader} {Cf : CFun} {σ : Val}
     ∀ pre args rets es vs,
       walk σ Cf.fn.body = .ret (pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es) vs →
       ∀ y, gluedLoopPre rd (args.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
   intro pre args rets es vs hw y hy
   obtain ⟨fn, hfn, -, hbody⟩ := open_body
   obtain rfl : fn = Cf.fn := Option.some.inj (hfn.symm.trans hfind)

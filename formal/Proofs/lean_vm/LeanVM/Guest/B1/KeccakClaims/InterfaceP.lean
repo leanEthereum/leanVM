@@ -14,11 +14,11 @@ public import LeanVM.Guest.Data.NameStrings
 # `keccak_claims`: the interface
 
 `keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) is the specification's
-`keccakClaims`: it squeezes `keccakWordBits` challenges (no grind), whose equality table `e`
-weighs the output words from `0` and the input words from `keccakInputBase`; it writes the output
-words' weights `e_w` at `weights`, the input words' after them, and returns a pointer to its
-sponge and the two weighted sums of the table's word evaluations at `words` (output words, then
-input words): `Σ e_(base + v) in_v`, then `Σ e_w out_w`. The specification's output claim weighs
+`keccakClaims`: it squeezes one challenge `rWord` (no grind), whose powers weigh the output words from
+`rWord^0` and the input words from `rWord^keccakOutputWords`; it writes the output words' weights at
+`weights`, the input words' after them, and returns a pointer to its sponge and the two weighted
+sums of the table's word evaluations at `words` (output words, then input words):
+`Σ rWord^(keccakOutputWords + v) in_v`, then `Σ rWord^w out_w`. The specification's output claim weighs
 the output's bits (`keccakOutputWeights` of the word weights), which `verify_keccak` takes from the
 word weights.
 -/

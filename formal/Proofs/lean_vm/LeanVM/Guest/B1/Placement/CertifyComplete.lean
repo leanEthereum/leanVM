@@ -42,7 +42,7 @@ The honest valuation `cpσ` is written out value by value (`cpF`): the base's wo
 values (`cpGrpV`: its `g^κ`, range check, rank key, key, chain of its size), rank `0`
 (`cpRank0V`), ranks `1 .. 8` (`cpRankV`: the group, its range check, its key, the key step `e`
 to the previous rank and its range check, the base, the size and the running total) and each
-group's columns (`cpColV`). The range checks read the memory at `g^a`, `a ≤ 9281`: the memory is
+group's columns (`cpColV`). The range checks read the memory at `g^a`, `a ≤ 9349`: the memory is
 defined below `2^14` (`LowDefB 14`).
 
 The columns' offsets are `stackOffsets`'s (`cp_offsets`), by `tb_group_stack_cert` on a memory
@@ -208,9 +208,9 @@ noncomputable def cpRankV (r j : ℕ) : E :=
   | 8 => gen ^ (e + 1)
   | 9 => wInvGen
   | 10 => gen ^ e
-  | 11 => gen ^ (9281 - e)
+  | 11 => gen ^ (9349 - e)
   | 12 => rdv rd e
-  | 13 => rdv rd (9281 - e)
+  | 13 => rdv rd (9349 - e)
   | 14 => ofK (addressOfIndex e139) * gen ^ p
   | 15 => ofK (addressOfIndex e11) * gen ^ p
   | 16 => gen ^ cpSize lm hs p
@@ -393,10 +393,10 @@ theorem cpGP_zero : cpGP lm hs 0 = 0 := by simp [cpGP, tbGroupPrefix]
 theorem cpGP_succ (r : ℕ) : cpGP lm hs (r + 1) = cpGP lm hs r + cpSize lm hs (cpPi lm hs r) := by
   rw [cpGP, tb_groupPrefix_succ]; rfl
 
-/-- **The key step**: between adjacent ranks it is a natural below `RANK_KEY_BOUND = 9282`. -/
+/-- **The key step**: between adjacent ranks it is a natural below `RANK_KEY_BOUND = 9350`. -/
 theorem cpE_spec (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : ∀ h ∈ hs, h < 33)
     (h5 : hs.getD 5 0 ≤ 27) {r : ℕ} (hr : r + 1 < 9) :
-    cpE lm hs (r + 1) ≤ 9281 ∧
+    cpE lm hs (r + 1) ≤ 9349 ∧
       cpKg lm hs (cpPi lm hs r) * rankStride + cpC0 (cpPi lm hs (r + 1)) =
         cpE lm hs (r + 1) + 1 + cpKg lm hs (cpPi lm hs (r + 1)) * rankStride +
           cpC0 (cpPi lm hs r) := by
@@ -413,14 +413,14 @@ theorem cpE_spec (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : ∀ h 
     · exact Or.inl (cpC0_strict _ ha _ hb (htie (by omega)))
   unfold cpE
   rw [Nat.add_sub_cancel]
-  simp only [show rankStride = 273 from rfl]
+  simp only [show rankStride = 275 from rfl]
   generalize cpKg lm hs (cpPi lm hs r) = A at *
   generalize cpKg lm hs (cpPi lm hs (r + 1)) = B at *
   generalize cpC0 (cpPi lm hs r) = a at *
   generalize cpC0 (cpPi lm hs (r + 1)) = b at *
   rcases hs' with h | h
   · constructor <;> omega
-  · have : (B + 1) * 273 ≤ A * 273 := Nat.mul_le_mul_right _ h
+  · have : (B + 1) * 275 ≤ A * 275 := Nat.mul_le_mul_right _ h
     constructor <;> omega
 
 /-- **The keys of adjacent ranks**: `key_prev = g^(e+1)·key`. -/
@@ -533,7 +533,7 @@ theorem w8_eq : w8 = gen ^ 8 := by rw [w8, word_g8, gen_pow_eq_ofK]
 
 theorem w33_eq : w33 = gen ^ 33 := by rw [w33, word_g33, gen_pow_eq_ofK]
 
-theorem wRankBound_eq : wRankBound = gen ^ 9281 := by
+theorem wRankBound_eq : wRankBound = gen ^ 9349 := by
   rw [wRankBound, word_gRankBound, gen_pow_eq_ofK]
 
 theorem tb_load_ofK_add {rd : Reader} {a b k : ℕ} {w : E} :
@@ -777,7 +777,7 @@ theorem cp_rank (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : ∀ h �
     vR 17 (by norm_num), vK, vT, v10, v11, v138, v139]
   simp only [cpRankV]
   obtain ⟨c1, c2, c3⟩ := rc_ok hlow (a := cpPi lm hs (r + 1)) (K := 8) (by omega) (by norm_num)
-  obtain ⟨d1, d2, d3⟩ := rc_ok hlow (a := cpE lm hs (r + 1)) (K := 9281) hE (by norm_num)
+  obtain ⟨d1, d2, d3⟩ := rc_ok hlow (a := cpE lm hs (r + 1)) (K := 9349) hE (by norm_num)
   refine ⟨R.ord _ (by omega), trivial, ⟨c1, by rw [w8_eq, c2], c3⟩, trivial, ?_, trivial,
     cpKey_step hl hlm hhs h5 (by omega), trivial, ?_, ⟨d1, by rw [wRankBound_eq, d2], d3⟩,
     trivial, ?_, trivial, ?_, ?_⟩

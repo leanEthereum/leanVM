@@ -23,7 +23,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `VtHonest.vtD`: the callees' data (`VtHonest.kidsIn`) on the prefix's valuation `σS` and what it reads
 `linP`. `VtHonest.ownF`: the own buffers' words, the round records naming the rounds loop's frames at
-`fps[125]`. `VtHonest.retsF`: the returns, the final state's run at the frame's cell of `nxt[0]@54`.
+`fps[123]`. `VtHonest.retsF`: the returns, the final state's run at the frame's cell of `vtLastOut`.
 `VtHonest.vtQ`: the node's valuation is the oracle's at its frame pointer and callees' frame pointers,
 on a memory defined below `2^14` holding the caller's buffers, the frame runs and the own buffers, its
 dispatches resolved.
@@ -49,9 +49,9 @@ variable (H : VtHonest) (B : VtBases)
 noncomputable def vtD (cert : FnId → V → ℕ) (fs : FnId → ℕ) (κ : ℕ) (S₀ : KeccakState) : VtKidsIn :=
   H.kidsIn B fs (H.σS B cert fs κ S₀) (H.linP B fs S₀)
 
-/-- **The own buffers' words**, the rounds loop framed at `fps[125]`. -/
+/-- **The own buffers' words**, the rounds loop framed at `fps[123]`. -/
 noncomputable def ownF (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ) : List (List E) :=
-  H.ownW B (vtTr fs cert fp (fps.getD 125 0))
+  H.ownW B (vtTr fs cert fp (fps.getD 123 0))
 
 /-- **The returns**: the final state's run, the cursor past the words, `g^n`, the bytecode's value, the
 public input's challenge, where the column evaluations start. -/
@@ -63,8 +63,8 @@ memory defined below `2^14` holding the caller's buffers (the state run `fs0` po
 `S₀`), the frame runs and the own buffers, its dispatches resolved. -/
 def vtQ (cert : FnId → V → ℕ) (fs : FnId → ℕ) (S₀ : KeccakState) (fp : ℕ) (fps : List ℕ) (rd : Reader)
     (σ : Val) : Prop :=
-  σ = vtσ rd (vtWo H B cert fs fp fps) (H.args B) ∧ LowDef 14 rd ∧ MemL rd (H.linLAt B S₀) ∧
-    MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) ∧
+  σ = vtσ rd (vtWb H cert fs fp) (H.args B) ∧ LowDef 14 rd ∧ MemL rd (H.linLAt B S₀) ∧
+    MemL rd (vtLret cert H.S' fp ++ vtLfr cert H.Sz fp) ∧
     MemL rd (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) ∧
     ∀ s ∈ vtPre, DispOk σ s
 
@@ -81,10 +81,10 @@ theorem ownW_lengths (tr : ℕ → E) : (H.ownW B tr).map List.length = H.sizes 
     simp only [VtHonest.shW, VtHonest.shSizes, List.map_flatMap, List.map_cons, List.map_nil,
       vtShEqW_length, vtShGW_length, VtHonest.μ]
   simp only [VtHonest.ownW, VtHonest.sizes, List.map_append, hsh,
-    r 3 _ 34 (fun _ ↦ offBits_length _), r 55 _ 9 (fun _ ↦ offDigits_length _ _),
+    r 3 _ 34 (fun _ ↦ offBits_length _), r 56 _ 9 (fun _ ↦ offDigits_length _ _),
     r 49 _ 9 (fun _ ↦ offDigits_length _ _)]
-  rw [show List.replicate 104 9 = List.replicate 55 9 ++ List.replicate 49 9 from
-    (List.replicate_add 55 49 9).symm]
+  rw [show List.replicate 105 9 = List.replicate 56 9 ++ List.replicate 49 9 from
+    (List.replicate_add 56 49 9).symm]
   simp [VtHonest.μ, vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW, vtIdxBufW, zcRoundsW_len, zcCprodW, zcRkW]
   omega
 
@@ -119,7 +119,7 @@ def VtEpcOk (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : VtHo
   ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ (H.vtD B cert fs κ S₀).LE fp)
     [ptr ((H.vtD B cert fs κ S₀).peq fp), (H.vtD B cert fs κ S₀).chi, ptr ((H.vtD B cert fs κ S₀).bk fp),
       ptr ((H.vtD B cert fs κ S₀).z1 fp), gen ^ (H.vtD B cert fs κ S₀).n]
-    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
+    (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 124 0)
 
 /-- **The node's tree within its weights and exact**, from its valuation's property and its callees'
 trees exact. -/

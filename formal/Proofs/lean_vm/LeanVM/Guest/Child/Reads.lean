@@ -220,7 +220,7 @@ def gkrReadsBound : ℕ := gkrReads 36 0
 theorem gkrReads_le : ∀ D ≤ 36, gkrReads D 0 ≤ gkrReadsBound := by decide
 
 /-- The bus phase. -/
-def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + (1 + busBits * roundReads 3 + 1)
+def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + 1
 
 /-- The table phase. -/
 def tableReads : ℕ := 0 + (30 * roundReads 4 + tableWidthSum)
@@ -332,23 +332,11 @@ theorem reads_verifyGkrGrandProducts (depth : ℕ) :
         ?_) ?_ <;>
     (try simp only [List.length_nil]) <;> omega
 
-/-- The bytecode's share: a read, a sumcheck over the tuple slot, a read. -/
-theorem reads_bytecodeShare (weights bytecodeLow : List E) :
-    Reads (bytecodeShare weights bytecodeLow)
-      (1 + busBits * roundReads 3 + 1) fun _ ↦ True := by
-  refine Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) ?_
-  · obtain ⟨slotPoint, claim⟩ := r
-    exact Reads.seq Reads.readE (fun _ _ ↦
-      Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦ trivial)
-        (Nat.zero_le _)) (by rw [List.length_replicate]; omega)
-  all_goals (try simp only [List.length_replicate]); omega
-
 theorem reads_verifyBusBalance (layout : Layout)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
     Reads (verifyBusBalance layout)
       (0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
-        layout.push).depth 0) + 5 + (1 + busBits * roundReads 3 + 1))
+        layout.push).depth 0) + 5 + 1)
       fun r ↦ ClaimsShort r.claims := by
   refine Reads.seq (Reads.sampleN _) (fun _ _ ↦
     Reads.seq Reads.sampleE
@@ -358,10 +346,9 @@ theorem reads_verifyBusBalance (layout : Layout)
         Reads.seq (Reads.readN 3)
       (fun memory hmem ↦ Reads.seq Reads.readE (fun _ _ ↦
           Reads.seq Reads.readE (fun _ _ ↦
-            Reads.seq (reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_)
+            Reads.seq Reads.readE (fun _ _ ↦ ?_) ?_) ?_) ?_) ?_)
         (Nat.zero_le _)
-    · obtain ⟨share, bytecodePoint, value⟩ := r
-      intro c hc _
+    · intro c hc _
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with hc | rfl | rfl
       · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
@@ -390,17 +377,17 @@ theorem reads_verifyBusBalance_le {layout : Layout} (h : LayoutBounds layout) :
     (by have := gkrReads_le _ (pushDepth_le h); unfold busReads; omega) fun _ h ↦ h
 
 
-theorem reads_tableTerms (constraintPowers formPowers point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+theorem reads_tableTerms (formPowers point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E)
       (claims : List ColumnClaim), ClaimsShort claims → (∀ r ∈ rows, r.2.1 ≤ 30) →
       Reads
-        (tableTermsClaims constraintPowers formPowers point rows cursor final claims)
+        (tableTermsClaims formPowers point rows final claims)
         (rows.map (·.1.width)).sum fun r ↦ ClaimsShort r.2
-  | [], _, _, claims, hc, _ => hc
-  | (table, h, forms, weight) :: rest, cursor, final, claims, hc, hh => by
+  | [], _, claims, hc, _ => hc
+  | (table, h, forms, weight) :: rest, final, claims, hc, hh => by
     have h0 : h ≤ 30 := hh _ List.mem_cons_self
     refine Reads.seq (Reads.readN table.width) (fun evals _ ↦
-      (reads_tableTerms constraintPowers formPowers point rest _ _ _ ?_
+      (reads_tableTerms formPowers point rest _ _ ?_
         fun r hr ↦ hh r (List.mem_cons_of_mem _ hr)).mono ?_ fun _ h ↦ h) ?_
     · intro c hc' hcol
       rcases List.mem_append.mp hc' with hc' | hc'
@@ -414,10 +401,10 @@ theorem reads_tableTerms (constraintPowers formPowers point : List E) :
 /-- The widths of the first components of a zip are at most the widths of the list. -/
 
 theorem reads_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E)
+    (formPowers equalityPoint : List E) (target : E)
     (hh : ∀ h ∈ heights, h ≤ 30) :
     Reads
-      (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target)
+      (tableSumcheckClaims heights busForms formPowers equalityPoint target)
       (30 * roundReads 4 + tableWidthSum) fun cl ↦ ClaimsShort cl := by
   have hmax := List.foldl_max_le 30 heights 0 (Nat.zero_le _) hh
   have hr4 : roundReads 4 = 3 := rfl
@@ -427,7 +414,7 @@ theorem reads_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
         (tableWeights heights equalityPoint challenges.reverse))), r.2.1 ≤ 30 := by
       intro r hr
       exact hh _ (List.of_mem_zip (List.of_mem_zip hr).2).1
-    refine Reads.seq (reads_tableTerms _ _ _ _ 0 0 [] (fun _ h ↦
+    refine Reads.seq (reads_tableTerms _ _ _ 0 [] (fun _ h ↦
         by simp at h) hrows)
       (fun r hr ↦ ?_) ?_
     · obtain ⟨final, claims⟩ := r
@@ -447,7 +434,7 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     Reads (tablePhaseClaims layout bus) tableReads
       fun cl ↦ ClaimsShort cl :=
   Reads.seq Reads.sampleE (fun _ _ ↦ Reads.seq
-    (reads_tableSumcheck _ _ _ _ _ _ hl.heights_le) (fun cl hcl ↦ by
+    (reads_tableSumcheck _ _ _ _ _ hl.heights_le) (fun cl hcl ↦ by
       intro c hc hcol
       rcases List.mem_append.mp hc with hc | hc
       · exact hbus c hc hcol
@@ -567,11 +554,11 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
   all_goals generalize keccakDepth * keccakLayerReads 27 = B
   all_goals omega
 
-/-- `keccakClaims` samples the word weights and reads nothing. -/
+/-- `keccakClaims` samples the word weights' challenge and reads nothing. -/
 theorem reads_keccakClaims (out input : List E) :
     Reads (keccakClaims out input) 0 fun _ ↦ True := by
   unfold keccakClaims
-  exact Reads.seq (Reads.sampleN _) (fun _ _ ↦ Reads.pure0 _) (by simp)
+  exact Reads.seq Reads.sampleE (fun _ _ ↦ Reads.pure0 _) (by simp)
 
 theorem reads_keccakPhase (layout : Layout) (claims : List ColumnClaim)
     (hc : ClaimsShort claims) (hτ : layout.tableLogHeights.getD opKeccak 0 ≤ 30) :

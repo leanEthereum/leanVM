@@ -41,45 +41,37 @@ open LeanVM.Semantics LeanVM.Protocol.Compile
 /-! ## The claim-list form -/
 
 /-- `tableTerms`, collecting the column claims of the evaluations. -/
-def tableTermsClaims (constraintPowers formPowers point : List E) :
-    List (Table × ℕ × List Form × E) → ℕ → E → List ColumnClaim → VerifierProgram (E × List
+def tableTermsClaims (formPowers point : List E) :
+    List (Table × ℕ × List Form × E) → E → List ColumnClaim → VerifierProgram (E × List
         ColumnClaim)
-  | [], _, final, claims => return (final, claims)
-  | (table, height, forms, weight) :: rest, cursor, final, claims => do
+  | [], final, claims => return (final, claims)
+  | (table, height, forms, weight) :: rest, final, claims => do
     let evaluations ← VerifierProgram.readScalars table.width
-    let summand := dot ((constraintPowers.drop cursor).take table.nConstraints)
-      (table.constraints evaluations)
-    let final := final +
-      weight * (summand + dot formPowers (forms.map (·.evaluate (evaluations.getD · 0))))
+    let final := final + weight * dot formPowers (forms.map (·.evaluate (evaluations.getD · 0)))
     let claims := claims ++ evaluations.zipIdx.map fun (value, column) ↦
       ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩
-    tableTermsClaims constraintPowers formPowers point rest (cursor + table.nConstraints) final
-      claims
+    tableTermsClaims formPowers point rest final claims
 
 /-- `tableSumcheck`, returning the tables' column claims. -/
 def tableSumcheckClaims (heights : List ℕ) (busForms : List (List Form))
-    (constraintPowers formPowers equalityPoint : List E) (target : E) :
+    (formPowers equalityPoint : List E) (target : E) :
     VerifierProgram (List ColumnClaim) := do
   let nRounds := heights.foldl max 0
   let (challenges, claim) ← sumcheck target 4 (List.replicate nRounds none)
   let point := challenges.reverse
   let weights := tableWeights heights equalityPoint point
   let rows := List.zip tables (List.zip heights (List.zip busForms weights))
-  let (final, claims) ← tableTermsClaims constraintPowers formPowers point rows 0 0 []
+  let (final, claims) ← tableTermsClaims formPowers point rows 0 []
   VerifierProgram.require (final = claim)
   return claims
 
 /-- `tablePhase`, returning the bus's and the tables' column claims. -/
 def tablePhaseClaims (layout : Layout) (bus : BusResult) : VerifierProgram (List ColumnClaim) := do
-  let nConstraints := (tables.map Table.nConstraints).sum
-  let nPowers := nConstraints + nTrees
   let xi ← VerifierProgram.sampleChallenge
-  let xiPowers := powers xi nPowers
-  let constraintPowers := xiPowers.take nConstraints
-  let formPowers := xiPowers.drop nConstraints
+  let formPowers := powers xi nTrees
   let target := dot formPowers bus.totals
-  let tableClaims ← tableSumcheckClaims layout.tableLogHeights bus.forms constraintPowers
-    formPowers bus.point target
+  let tableClaims ← tableSumcheckClaims layout.tableLogHeights bus.forms formPowers bus.point
+    target
   return bus.claims ++ tableClaims
 
 /-- `keccakPhase` on the claim list: take the virtual columns' claims out, check there is one per
@@ -335,29 +327,29 @@ theorem tableWeights_length (heights : List ℕ) (equalityPoint point : List E) 
 def RowsOk (rows : List (List E × List E)) : Prop :=
   List.Forall₂ (fun (t : Table) (row : List E × List E) ↦ row.2.length = t.width) tables rows
 
-theorem allRet_tableTerms (cP fP point : List E) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E),
-      AllRet (tableTerms cP fP point rows cursor final)
+theorem allRet_tableTerms (fP point : List E) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E),
+      AllRet (tableTerms fP point rows final)
         fun r ↦ List.Forall₂ (fun x (row : List E × List E) ↦ row.2.length = x.1.width) rows r.2
-  | [], _, _ => .ret List.Forall₂.nil
-  | (table, height, forms, weight) :: rest, cursor, final => by
+  | [], _ => .ret List.Forall₂.nil
+  | (table, height, forms, weight) :: rest, final => by
     unfold tableTerms
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     refine AllRet.bind (fun evs hevs ↦ ?_) _ (allRet_readN table.width)
-    refine AllRet.bind (fun r hr ↦ ?_) _ (allRet_tableTerms cP fP point rest _ _)
+    refine AllRet.bind (fun r hr ↦ ?_) _ (allRet_tableTerms fP point rest _)
     obtain ⟨fin, rs⟩ := r
     exact .ret (List.Forall₂.cons hevs hr)
 
 theorem allRet_tableSumcheck {heights : List ℕ} {busForms : List (List Form)}
     (hh : heights.length = tables.length) (hf : busForms.length = tables.length)
-    (cP fP eqPt : List E) (target : E) :
-    AllRet (tableSumcheck heights busForms cP fP eqPt target) RowsOk := by
+    (fP eqPt : List E) (target : E) :
+    AllRet (tableSumcheck heights busForms fP eqPt target) RowsOk := by
   unfold tableSumcheck
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine AllRet.bind (fun r _ ↦ ?_) _ (allRet_true _)
   obtain ⟨chs, cl⟩ := r
   dsimp only
-  refine AllRet.bind (fun r hr ↦ ?_) _ (allRet_tableTerms cP fP _ _ 0 0)
+  refine AllRet.bind (fun r hr ↦ ?_) _ (allRet_tableTerms fP _ _ 0)
   obtain ⟨fin, rows⟩ := r
   refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
   have hlen : (List.zip heights (List.zip busForms (tableWeights heights eqPt chs.reverse))).length =
@@ -376,25 +368,25 @@ theorem allRet_tablePhase {layout : Layout} {bus : BusResult} (hl : LayoutOk lay
   unfold tablePhase
   simp only [VerifierProgram.bind_eq]
   refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
-  exact allRet_tableSumcheck hl.1 hb.1 _ _ _ _
+  exact allRet_tableSumcheck hl.1 hb.1 _ _ _
 
 /-- The claims of one table's evaluations. -/
 abbrev rowClaims (base : ℕ) (row : List E × List E) : List ColumnClaim :=
   row.2.zipIdx.map fun (value, column) ↦ ⟨base + column, row.1, value⟩
 
-theorem tableTermsClaims_eq (cP fP point : List E) :
+theorem tableTermsClaims_eq (fP point : List E) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (bases : List ℕ), rows.length ≤ bases.length →
       (∀ i < rows.length, bases.getD i 0 = globalColumnBases.getD (rows.getD i default).1.opcode 0) →
-      ∀ (cursor : ℕ) (final : E) (acc : List ColumnClaim),
-      tableTermsClaims cP fP point rows cursor final acc =
-        (tableTerms cP fP point rows cursor final).bind fun r ↦
+      ∀ (final : E) (acc : List ColumnClaim),
+      tableTermsClaims fP point rows final acc =
+        (tableTerms fP point rows final).bind fun r ↦
           VerifierProgram.ret (r.1, acc ++ (bases.zip r.2).flatMap fun (base, row) ↦ rowClaims
               base row)
-  | [], _, _, _, _, _, acc => by simp [tableTermsClaims, tableTerms]
-  | (table, height, forms, weight) :: rest, b :: bases, hlen, hb, cursor, final, acc => by
+  | [], _, _, _, _, acc => by simp [tableTermsClaims, tableTerms]
+  | (table, height, forms, weight) :: rest, b :: bases, hlen, hb, final, acc => by
     have hb0 := hb 0 (by simp)
     simp only [List.getD_cons_zero] at hb0
-    have ih := tableTermsClaims_eq cP fP point rest bases (by simpa using hlen)
+    have ih := tableTermsClaims_eq fP point rest bases (by simpa using hlen)
       (fun i hi ↦ by simpa using hb (i + 1) (by simpa using hi))
     unfold tableTermsClaims tableTerms
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
@@ -406,16 +398,16 @@ theorem tableTermsClaims_eq (cP fP point : List E) :
     funext r
     obtain ⟨fin, rs⟩ := r
     simp only [List.zip_cons_cons, List.flatMap_cons, List.append_assoc, hb0]
-  | _ :: _, [], hlen, _, _, _, _ => by simp at hlen
+  | _ :: _, [], hlen, _, _, _ => by simp at hlen
 
 theorem bases_opcode : ∀ i < tables.length,
     globalColumnBases.getD i 0 = globalColumnBases.getD (tables.getD i default).opcode 0 := by
   decide +kernel
 
 theorem tableSumcheckClaims_eq (heights : List ℕ) (busForms : List (List Form))
-    (cP fP eqPt : List E) (target : E) :
-    tableSumcheckClaims heights busForms cP fP eqPt target =
-      (tableSumcheck heights busForms cP fP eqPt target).bind fun rows ↦
+    (fP eqPt : List E) (target : E) :
+    tableSumcheckClaims heights busForms fP eqPt target =
+      (tableSumcheck heights busForms fP eqPt target).bind fun rows ↦
         VerifierProgram.ret (tableColumnClaims rows) := by
   unfold tableSumcheckClaims tableSumcheck
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
@@ -423,7 +415,7 @@ theorem tableSumcheckClaims_eq (heights : List ℕ) (busForms : List (List Form)
   funext r
   obtain ⟨chs, cl⟩ := r
   dsimp only
-  rw [tableTermsClaims_eq cP fP chs.reverse _ globalColumnBases ?_ ?_ 0 0 [],
+  rw [tableTermsClaims_eq fP chs.reverse _ globalColumnBases ?_ ?_ 0 [],
       VerifierProgram.bind_assoc]
   · rfl
   · simp [globalColumnBases]
@@ -635,16 +627,6 @@ theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
   omega
 
 end Claims
-
-/-- Of the six tables only `JUMP` (table `4`) has constraints. -/
-theorem tables_constraints (t : Fin 6) :
-    (tables.getD t default).constraints = if t = 4 then jumpConstraints else fun _ ↦ [] := by
-  fin_cases t <;> rfl
-
-/-- The number of each table's constraints: two for `JUMP`, none for the others. -/
-theorem tables_nConstraints (t : Fin 6) :
-    (tables.getD t default).nConstraints = if t = 4 then 2 else 0 := by
-  fin_cases t <;> decide
 
 open Claims in
 /-- **The two forms are one program.** -/

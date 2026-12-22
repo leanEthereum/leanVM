@@ -359,6 +359,9 @@ structure HCert where
   read of every arm. -/
   sel : ℕ := 0
   arms : List HArm := []
+  /-- With a split, each arm `r` is checked on the path holding its condition `arm sel r` (`HeapC.lean`,
+  `selArmsOk`), the selector then read on every returning path (`selRuns`). -/
+  rooted : Bool := false
   deriving Repr, Inhabited
 
 /-- **The certificate of arm `a`** of a split: its per-arm parts, the shared ones `H`'s, no split. -/

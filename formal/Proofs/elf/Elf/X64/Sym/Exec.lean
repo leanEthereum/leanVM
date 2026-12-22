@@ -333,13 +333,17 @@ def indexSym (S : SState) : Option AddrIndex → Option Sym
   | none => some (.lit 0)
   | some ⟨r, sc⟩ => (S.reg r).map fun v => mkBin .mul .W64 v (.lit sc.bytes)
 
-/-- An address operand (`AddrExpr.interp`, 64-bit addresses): a RIP-relative label, or a base
-register plus a scaled index plus a constant (summed in that order, the constant last). -/
+/-- An address operand (`AddrExpr.interp`, 64-bit addresses): a RIP-relative label with an
+optional displacement, or a base register plus a scaled index plus a constant. -/
 def addr (S : SState) (a : AddrExpr) : Option Sym :=
   match a.disp with
   | .sub (.label l) .after_current_instruction =>
     match a.base, a.idx with
     | some .rip, none => some (.label l)
+    | _, _ => none
+  | .sub (.add (.label l) (.int64 d)) .after_current_instruction =>
+    match a.base, a.idx with
+    | some .rip, none => some (mkAdd64 (.label l) (.lit d.toBitVec.toNat))
     | _, _ => none
   | .sub (.gotSlot l) .after_current_instruction =>
     match a.base, a.idx with

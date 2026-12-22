@@ -62,7 +62,7 @@ def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
 /-- `verify_bus_balance` reads, then computes `busOut`. -/
 theorem verifyBusBalance_eq (layout : Verifier.Layout) :
     verifyBusBalance layout = (do
-      let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
+      let slot ← VerifierProgram.sampleChallenges busBits
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
@@ -70,15 +70,15 @@ theorem verifyBusBalance_eq (layout : Verifier.Layout) :
       let memory ← VerifierProgram.readScalars 3
       let memoryFinal ← VerifierProgram.readScalar
       let bytecodeFinal ← VerifierProgram.readScalar
-      let (share, bytecodePoint, value) ← bytecodeShare weights (g.2.1.take layout.logBytecode)
-      return busOut layout weights beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal share
-        bytecodePoint value) := by
+      let value ← VerifierProgram.readScalar
+      return busOut layout (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal value
+        (g.2.1.take layout.logBytecode ++ slot) value) := by
   rfl
 
 /-- `verify_bus_balance` reads, checks the bytecode's value, then computes `busOut`. -/
 theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
     verifyBusBalanceEv computedBytecodeValue layout = (do
-      let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
+      let slot ← VerifierProgram.sampleChallenges busBits
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
@@ -86,10 +86,10 @@ theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
       let memory ← VerifierProgram.readScalars 3
       let memoryFinal ← VerifierProgram.readScalar
       let bytecodeFinal ← VerifierProgram.readScalar
-      let (share, bytecodePoint, value) ← bytecodeShare weights (g.2.1.take layout.logBytecode)
-      computedBytecodeValue layout.bytecode bytecodePoint value
-      return busOut layout weights beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal share
-        bytecodePoint value) := by
+      let value ← VerifierProgram.readScalar
+      computedBytecodeValue layout.bytecode (g.2.1.take layout.logBytecode ++ slot) value
+      return busOut layout (eqKernel slot) beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal value
+        (g.2.1.take layout.logBytecode ++ slot) value) := by
   simp only [verifyBusBalanceEv, verifyBusBalance_eq, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   rfl

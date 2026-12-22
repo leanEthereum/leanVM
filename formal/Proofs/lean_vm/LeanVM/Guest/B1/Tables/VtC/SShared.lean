@@ -49,7 +49,7 @@ theorem vtIdxc_word {t : ℕ} (ht : t < 34) :
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **`zeta1`'s `plus_one_run`.** -/
-theorem zeta1_ok (hl : args.length = 17) {point : List E}
+theorem zeta1_ok (hl : args.length = 16) {point : List E}
     (h9 : vtσ rd w args (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hμ : point.length ≤ 33)
     (hz : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta"))) point)
     (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·))) (hw : w (val% «verify_tables» "zeta1_done") = 0) :
@@ -111,7 +111,7 @@ theorem vtShCT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShC t)).take 4).filter (fun
 local notation "σv" => vtσ rd w args
 
 /-- **Table `t`'s run and allocations.** -/
-theorem vtc_shA (hl : args.length = 17) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
+theorem vtc_shA (hl : args.length = 16) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
     (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
     (hτμ : τ ≤ μ) :
     (∀ s ∈ (vtPre.drop (vtShA t)).take 15, VSH (coreProgram.Rel rd) rd σv s) ∧
@@ -165,7 +165,7 @@ theorem vtc_shA (hl : args.length = 17) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
   · rw [g12, g11, e1]; ring
 
 /-- **Table `t`'s products and `shared_selector_tables` call.** -/
-theorem vtc_shC (hl : args.length = 17) {t μ τ : ℕ} (ht : t < 6) {point : List E}
+theorem vtc_shC (hl : args.length = 16) {t μ τ : ℕ} (ht : t < 6) {point : List E}
     (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
     (hlen : σv (.n (vtShLen t)) = gen ^ (μ - τ))
     (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point)

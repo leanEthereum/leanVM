@@ -20,32 +20,30 @@ import Mathlib.Algebra.BigOperators.Fin
 Specification §5.5 (`doc/leanvm/body/05-arithmetization.tex` at leanVM
 `127510d14c98ade4e8a97646c44fa7f1ff5e752d`), over an abstract instance `I`.
 
-The bus phase ends at a point `ζ` and leaves two kinds of claim on the rows of the *sumcheck
-tables* (those with a constraint, a flush or a count column): every constraint `C_{t,i}` of table
-`t` has extension zero at `ζ_{<τ_t}`, and for each side `s` of the bus the forms `B^s_t` of the
-tables sum to the side's total at `ζ` (`Seam.bus`). Each is a sum over one table's rows weighted
-by `eq(ζ_{<τ_t}, ·)` of a polynomial of degree at most `d` in the table's columns, and one
-sumcheck proves them all:
+The bus phase ends at a point `ζ` and leaves one claim per side `s` of the bus on the rows of the
+*sumcheck tables* (those with a flush or a count column): the forms `B^s_t` of the tables sum to
+the side's total at `ζ` (`Seam.bus`). Each is a sum over the tables' rows weighted by
+`eq(ζ_{<τ_t}, ·)` of a polynomial of degree at most `d` in the table's columns, and one sumcheck
+proves the three:
 
 1. the verifier draws `ξ` and batches the claims by its powers (`batchStep`, `Typed.batch`):
-   constraint `i` of table `t` gets `ξ^{o_t + i}`, with the constraints numbered table by table
-   (`constraintPos`), and side `s` gets `ξ^{B + s}`, the three powers shared by the tables, so the
-   target `Σ_s ξ^{B+s} · total_s` is derived by the verifier and never sent;
+   side `s` gets `ξ^s`, shared by the tables, so the target `Σ_s ξ^s · total_s` is derived by the
+   verifier and never sent;
 2. a plain sumcheck of degree three on `τ_max` variables, highest first, of the virtual polynomial
    `tableSummand`: its tables are the sumcheck tables' columns, each read on `τ_max` variables as
    the same in every slice of the coordinates its table does not have (`table`), and its formula
-   is §5.5's `F`, `Σ_t eq(ζ_{<τ_t}, X_{<τ_t}) · ∏_{k ≥ τ_t} X_k · (Σ_i ξ^{o_t+i} C_{t,i} +
-   Σ_s ξ^{B+s} B^s_t)` at the tables' values (`formula`), the factor of table `t` the
-   multilinear weight of its coordinates (`tableWeights`), `eq` below `τ_t` and the padding
-   `X_k` above, so that table `t` joins at round `τ_max − τ_t`;
+   is §5.5's `F`, `Σ_t eq(ζ_{<τ_t}, X_{<τ_t}) · ∏_{k ≥ τ_t} X_k · Σ_s ξ^s B^s_t` at the tables'
+   values (`formula`), the factor of table `t` the multilinear weight of its coordinates
+   (`tableWeights`), `eq` below `τ_t` and the padding `X_k` above, so that table `t` joins at
+   round `τ_max − τ_t`;
 3. the prover sends one value per column of each sumcheck table, table by table (`columnPos`);
    the verifier checks the formula at the final point against the running claim, and hands on
    the bus phase's column claims followed by one claim per column at the final point's low
    coordinates (`tableOut`).
 
-The sum of the summand over the cube is the batch of the true values, each constraint's extension
-at `ζ` and each side's forms summed (`sum_tableSummand`), and the true values are the claimed ones
-exactly when the bus seam's two claims hold (`trueValues_eq_claimed_iff`). In characteristic two
+The sum of the summand over the cube is the batch of the true values, each side's forms summed at
+`ζ` (`sum_tableSummand`), and the true values are the claimed ones exactly when the bus seam's
+forms claim holds (`trueValues_eq_claimed_iff`). In characteristic two
 the factor `(1 − r)(1 − ζ) + rζ` of `eq` is the deployed `1 + ζ + r`.
 
 Perfect completeness of the parts (`batch_complete`, then the rounds' and the final values'),
@@ -57,9 +55,8 @@ final one.
 
 Round-by-round knowledge soundness of the parts (`xiSecurity`, the rounds' family's `inv_sound`,
 `finalValuesSecurity`), between the same seams and under the same bound, is at the slot's error:
-`(B + 2)/|E|` on `ξ`, since a false claim among the `B + 3` batched survives only at a root of a
-nonzero polynomial of degree at most `B + 2` in `ξ`, the true values being fixed before it
-(`trueValues`); `3/|E|` on each round's challenge; nothing on the final values, which the table seam
+`2/|E|` on `ξ`, since a false claim among the three batched survives only at a root of a nonzero
+polynomial of degree at most `2` in `ξ`, the true values being fixed before it (`trueValues`); `3/|E|` on each round's challenge; nothing on the final values, which the table seam
 determines (`finalClaims_holds_iff`). The Keccak predicate is not checked by any challenge of its
 own: the table seam asks it at the final point (`M3Instance.auxAt`), and the rounds carry it as an
 invariant along the challenges (`inv`, `M3Instance.auxStage`), the zero test of
@@ -127,11 +124,6 @@ theorem position_val (f : Fin I.ntab → ℕ) (p : Σ j : I.SumcheckTables, Fin 
       ∑ j : Fin p.1.1.val, onSumcheck I f (Fin.castLE p.1.1.isLt.le j) + p.2 := by
   simp [position, sigmaOnSumcheck]
 
-/-- The constraints of the sumcheck tables, table by table: the powers of `ξ` they take. -/
-abbrev constraintPos :
-    (Σ t : I.SumcheckTables, Fin (I.constraints t.1).length) ≃ Fin I.B :=
-  position I fun j ↦ (I.constraints j).length
-
 /-- The columns of the sumcheck tables, table by table: the order of the final values. -/
 abbrev columnPos : (Σ t : I.SumcheckTables, Fin (I.width t.1)) ≃ Fin I.tableColumns :=
   position I I.width
@@ -162,12 +154,9 @@ variable {I} in
 def formAt {j : Fin I.ntab} (f : I.Form j) (e : Fin (I.width j) → E) : E :=
   (f.map fun p ↦ p.1 * evalRow p.2.1 e).sum
 
-/-- What table `t` owes at values `e` of its columns: constraint `i` weighted by `ξ` to its
-position, and the form of side `s` weighted by `ξ^(B + s)`. -/
+/-- What table `t` owes at values `e` of its columns: the form of side `s` weighted by `ξ^s`. -/
 def rowValue (x : Data I) (t : I.SumcheckTables) (e : Fin (I.width t.1) → E) : E :=
-  (∑ i : Fin (I.constraints t.1).length,
-    x.2 ^ (constraintPos I ⟨t, i⟩ : ℕ) * evalRow (I.constraints t.1)[i] e) +
-  ∑ s : Fin 3, x.2 ^ (I.B + s.val) * formAt (x.1.2.forms s t) e
+  ∑ s : Fin 3, x.2 ^ s.val * formAt (x.1.2.forms s t) e
 
 /-- The weights of table `t`'s coordinates in the sumcheck: those of `eq(ζ_b, ·)` below its
 log-height, and the padding's, `(0, 1)`, above it. -/
@@ -187,8 +176,8 @@ def tableSummand : Sumcheck.Virtual E (Data I) (TheOracle I) Unit I.τmax I.tabl
 
 /-! ## The phase -/
 
-/-- The claimed values of the batch: zero for each constraint, then the three sides' totals. -/
-def claimed (s : I.Stmt × BusOut I) : Fin (I.B + 3) → E := Fin.append (fun _ ↦ 0) s.2.totals
+/-- The claimed values of the batch: the three sides' totals. -/
+def claimed (s : I.Stmt × BusOut I) : Fin 3 → E := s.2.totals
 
 /-- The sumcheck's first statement: the data with `ξ`, no challenge yet, and the claim. -/
 def start (s : I.Stmt × BusOut I) (ξ c : E) : SumcheckRound.Stmt (Data I) E 0 :=
@@ -242,19 +231,10 @@ private theorem tableValues_values (ctx : SumcheckRound.Ctx (Data I) (TheOracle 
 
 /-! ## The sum over the cube -/
 
-/-- Constraint `p` of its table: its extension at the bus point's low coordinates. -/
-def constraintValue (s : I.Stmt × BusOut I) (q : Column I.μ)
-    (p : Σ t : I.SumcheckTables, Fin (I.constraints t.1).length) : E :=
-  evalMle (I.virtualTable q p.1.1 (I.constraints p.1.1)[p.2]) (I.lowPoint s.2.point p.1)
-
-/-- A side's forms at the bus point, summed over the sumcheck tables. -/
-def formTotal (s : I.Stmt × BusOut I) (q : Column I.μ) (side : Fin 3) : E :=
+/-- The true values of the batched claims: each side's forms at the bus point, summed over the
+sumcheck tables. -/
+def trueValues (s : I.Stmt × BusOut I) (q : Column I.μ) (side : Fin 3) : E :=
   ∑ t, M3Instance.Form.eval I (s.2.forms side t) q (I.lowPoint s.2.point t)
-
-/-- The true values of the batched claims: each constraint's extension at the bus point, table by
-table, then each side's forms summed. -/
-def trueValues (s : I.Stmt × BusOut I) (q : Column I.μ) : Fin (I.B + 3) → E :=
-  Fin.append (fun k ↦ constraintValue I s q ((constraintPos I).symm k)) (formTotal I s q)
 
 variable {I} in
 /-- A row polynomial at the lift of values in `K` is the lift of its value. -/
@@ -286,16 +266,15 @@ private theorem sum_formAt (q : Column I.μ) (j : Fin I.ntab) (f : I.Form j) (z 
     rw [evalRow_ofK]
     ring
 
-/-- Table `t`'s share of the sum over the cube: its constraints' extensions and its forms at the
-bus point, by their powers of `ξ`. The padding coordinates keep only their value `1`, and the
-coordinates below `τ_t` weigh the rows by `eq(ζ_{<τ_t}, ·)`. -/
+/-- Table `t`'s share of the sum over the cube: its forms at the bus point, by their powers of
+`ξ`. The padding coordinates keep only their value `1`, and the coordinates below `τ_t` weigh the
+rows by `eq(ζ_{<τ_t}, ·)`. -/
 private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t : I.SumcheckTables) :
     weightedCubeSum (fun _ ↦ ((1 : E), (1 : E))) (fun z ↦
         prodWeight (tableWeights I x.1.2.point t) z *
           rowValue I x t (tableValues I ((tableSummand I).values ((x, o), ()) z) t)) =
-      (∑ i, x.2 ^ (constraintPos I ⟨t, i⟩ : ℕ) * constraintValue I x.1 (theStack o) ⟨t, i⟩) +
-        ∑ s : Fin 3, x.2 ^ (I.B + s.val) *
-          M3Instance.Form.eval I (x.1.2.forms s t) (theStack o) (I.lowPoint x.1.2.point t) := by
+      ∑ s : Fin 3, x.2 ^ s.val *
+        M3Instance.Form.eval I (x.1.2.forms s t) (theStack o) (I.lowPoint x.1.2.point t) := by
   rw [weightedCubeSum_one_prodWeight]
   have hv : (fun z ↦ rowValue I x t (tableValues I ((tableSummand I).values ((x, o), ()) z) t)) =
       fun z ↦ (fun y ↦ rowValue I x t fun i ↦
@@ -321,30 +300,15 @@ private theorem weightedCubeSum_table (x : Data I) (o : ∀ i, TheOracle I i) (t
         ofK (I.row (theStack o) t.1 y i) := fun y i ↦ by
     rw [eval₂Mle, evalMle_boolVec]
     simp [CMlPolynomialEval.map, M3Instance.row, Vector.get_eq_getElem]
-  simp only [hrow, rowValue, mul_add, Finset.sum_add_distrib, Finset.mul_sum]
-  congr 1
-  · rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [constraintValue, evalMle_virtualTable, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun y _ ↦ ?_
-    rw [evalRow_ofK]
-    ring
-  · rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun s _ ↦ ?_
-    rw [← sum_formAt I (theStack o) t.1, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun y _ ↦ ?_
-    ring
-
-/-- The batch of a family of values with the three side values after the constraints' is the
-constraints' part by their powers plus the sides' by `ξ^(B + s)`. -/
-private theorem powerBatch_append (A : Fin I.B → E) (S : Fin 3 → E) (ξ : E) :
-    powerBatch (Fin.append A S) ξ =
-      (∑ k, A k * ξ ^ (k : ℕ)) + ∑ s : Fin 3, S s * ξ ^ (I.B + s.val) := by
-  simp [powerBatch, Fin.sum_univ_add]
+  simp only [hrow, rowValue, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun s _ ↦ ?_
+  rw [← sum_formAt I (theStack o) t.1, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun y _ ↦ ?_
+  ring
 
 /-- **The sum of the table sumcheck's summand over the cube** is the true values batched by the
-powers of `ξ`: each constraint's extension at the bus point by its power, each side's forms
-summed by the side's. -/
+powers of `ξ`: each side's forms summed, by the side's power. -/
 theorem sum_tableSummand (x : Data I) (o : ∀ i, TheOracle I i) :
     Sumcheck.weightedSum (tableSummand I) Sumcheck.unitWeights ((x, o), ()) =
       powerBatch (trueValues I x.1 (theStack o)) x.2 := by
@@ -354,44 +318,19 @@ theorem sum_tableSummand (x : Data I) (o : ∀ i, TheOracle I i) :
           rowValue I x t (tableValues I ((tableSummand I).values ((x, o), ()) z) t) := rfl
   rw [h, weightedCubeSum_finsetSum]
   simp only [weightedCubeSum_table]
-  rw [trueValues, powerBatch_append, Finset.sum_add_distrib]
-  congr 1
-  · rw [← (constraintPos I).sum_comp, Fintype.sum_sigma]
-    refine Finset.sum_congr rfl fun t _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Equiv.symm_apply_apply, mul_comm]
-  · rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun s _ ↦ ?_
-    rw [formTotal, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun t _ ↦ ?_
-    rw [mul_comm]
+  rw [powerBatch, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun s _ ↦ ?_
+  rw [trueValues, Finset.sum_mul]
+  refine Finset.sum_congr rfl fun t _ ↦ ?_
+  rw [mul_comm]
 
-/-- The true values are the claimed ones exactly when the bus seam's two claims hold: every
-constraint's extension is zero at the bus point, and each side's forms sum to its total. -/
+/-- The true values are the claimed ones exactly when the bus seam's forms claim holds: each
+side's forms sum to its total at the bus point. -/
 theorem trueValues_eq_claimed_iff (s : I.Stmt × BusOut I) (q : Column I.μ) :
     trueValues I s q = claimed I s ↔
-      (∀ j : I.SumcheckTables, ∀ C ∈ I.constraints j.1,
-        evalMle (I.virtualTable q j.1 C) (I.lowPoint s.2.point j) = 0) ∧
       ∀ side, ∑ j : I.SumcheckTables,
-        M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side := by
-  constructor
-  · intro h
-    refine ⟨fun j C hC ↦ ?_, fun side ↦ ?_⟩
-    · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hC
-      have := congrFun h (Fin.castAdd 3 (constraintPos I ⟨j, ⟨i, hi⟩⟩))
-      simp only [trueValues, claimed, Fin.append_left] at this
-      rw [Equiv.symm_apply_apply] at this
-      exact this
-    · have := congrFun h (Fin.natAdd I.B side)
-      simpa [trueValues, claimed, formTotal] using this
-  · rintro ⟨hc, hf⟩
-    funext k
-    cases k using Fin.addCases with
-    | left k =>
-      simp only [trueValues, claimed, Fin.append_left, constraintValue]
-      exact hc _ _ (List.getElem_mem _)
-    | right side =>
-      simp only [trueValues, claimed, Fin.append_right]
-      exact hf side
+        M3Instance.Form.eval I (s.2.forms side j) q (I.lowPoint s.2.point j) = s.2.totals side :=
+  funext_iff
 
 /-! ## The degree -/
 
@@ -424,12 +363,8 @@ theorem tableSummand_degree (hd : I.d ≤ 2) (ctx : SumcheckRound.Ctx (Data I) (
     exact DegreeLEAt.evalMle _
   have hrow : ∀ t : I.SumcheckTables, DegreeLEAt
       (fun z ↦ rowValue I ctx.1.1 t (tableValues I ((tableSummand I).values ctx z) t)) k 2 :=
-    fun t ↦ (DegreeLEAt.sum _ fun i _ ↦ ((DegreeLEAt.const _).mul
-      (DegreeLEAt.cmvPolynomial_eval₂ (algebraMap K E) _
-        ((I.constraints_degree t.1 _ (List.getElem_mem _)).trans hd) (hval t))).mono
-          (by omega)).add
-      (DegreeLEAt.sum _ fun s _ ↦ ((DegreeLEAt.const _).mul
-        (degreeLEAt_formAt I hd _ (hval t))).mono (by omega))
+    fun t ↦ DegreeLEAt.sum _ fun s _ ↦ ((DegreeLEAt.const _).mul
+      (degreeLEAt_formAt I hd _ (hval t))).mono (by omega)
   show DegreeLEAt (fun z ↦ ∑ t : I.SumcheckTables,
     prodWeight (tableWeights I ctx.1.1.1.2.point t) z *
       rowValue I ctx.1.1 t (tableValues I ((tableSummand I).values ctx z) t)) k (1 + 2)
@@ -533,15 +468,15 @@ theorem batch_complete (s : I.Stmt × BusOut I) (o : ∀ i, TheOracle I i) (w : 
       Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) := by
   cases w
   simp only [Seam.bus, Seam.of, Set.mem_ofPred_eq] at hin
-  refine ⟨?_, hin.2.2⟩
+  refine ⟨?_, hin.2⟩
   show powerBatch (claimed I s) ρ = Sumcheck.weightedSum _ _ (((s, ρ), o), ())
-  rw [sum_tableSummand, (trueValues_eq_claimed_iff I s (theStack o)).mpr ⟨hin.1, hin.2.1⟩]
+  rw [sum_tableSummand, (trueValues_eq_claimed_iff I s (theStack o)).mpr hin.1]
 
 /-- The batching challenge's hypothesis: the true values, fixed before the challenge, are what a
 challenge carrying a statement outside the bus seam into the rounds' input relation makes the
 combined claim the combination of, and they differ from the claimed values. -/
 theorem xi_batch (s : I.Stmt × BusOut I) (o : ∀ i, TheOracle I i) :
-    ∃ a : Fin (I.B + 3) → E, ∀ w ρ, ((s, o), w) ∉ Seam.bus I →
+    ∃ a : Fin 3 → E, ∀ w ρ, ((s, o), w) ∉ Seam.bus I →
       ((start I s ρ (powerBatch (claimed I s) ρ), o), w) ∈
         Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) →
         a ≠ claimed I s ∧ powerBatch (claimed I s) ρ = powerBatch a ρ :=
@@ -551,8 +486,7 @@ theorem xi_batch (s : I.Stmt × BusOut I) (o : ∀ i, TheOracle I i) :
     have hsum : powerBatch (claimed I s) ρ = powerBatch (trueValues I s (theStack o)) ρ :=
       hsum.trans (sum_tableSummand I (s, ρ) o)
     refine ⟨fun heq ↦ hin ?_, hsum⟩
-    obtain ⟨hzero, htotals⟩ := (trueValues_eq_claimed_iff I s (theStack o)).mp heq
-    exact ⟨hzero, htotals, hside⟩⟩
+    exact ⟨(trueValues_eq_claimed_iff I s (theStack o)).mp heq, hside⟩⟩
 
 /-- Values whose output is in the table seam are the tables' values at the final point, and the
 invariant holds at the challenges. -/
@@ -574,11 +508,11 @@ def tableSumcheck : Typed.Def (TheOracle I) (I.Stmt × BusOut I) Unit (I.Stmt ×
   ((batchStep I).append (Sumcheck.rounds (tableSummand I) Sumcheck.unitWeights nodes)).append
     (Sumcheck.final (tableSummand I) (tableOut I))
 
-/-- The batching challenge's security, the phase's first part, at `(B + 2)/|E|`. -/
+/-- The batching challenge's security, the phase's first part, at `2/|E|`. -/
 def xiSecurity :
     Typed.Security (batchStep I) (Seam.bus I)
       (Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I))
-      (Typed.drawErrors E (((I.B + 3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0))) :=
+      (Typed.drawErrors E (((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0))) :=
   Typed.batchSecurity (xi_batch I)
 
 /-- The final values' security, the phase's last part, at no error. -/

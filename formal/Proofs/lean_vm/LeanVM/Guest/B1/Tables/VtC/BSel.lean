@@ -112,7 +112,7 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- A slice read at `vtAt` holds when its statements beyond evaluation do. -/
-theorem vt_blockAt (hl : args.length = 17) (n : ℕ) (blk : List Stmt)
+theorem vt_blockAt (hl : args.length = 16) (n : ℕ) (blk : List Stmt)
     (heq : stmtsEqb blk ((vtAt n).take blk.length) = true)
     (h : ∀ s ∈ blk, autoB s = false → VSH (coreProgram.Rel rd) rd σv s) :
     ∀ s ∈ blk, VSH (coreProgram.Rel rd) rd σv s := by
@@ -133,7 +133,7 @@ theorem vshB_dispatch {σ : Val} {x : V} {fs : List FnId} {args' rets : List V} 
   ⟨j, hj, by rw [hx, gen_pow_eq_ofK], hr⟩
 
 /-- **A table block's selector, complete.** -/
-theorem vtc_selblock (hl : args.length = 17) {w b t pos : ℕ} {prev : Option ℕ}
+theorem vtc_selblock (hl : args.length = 16) {w b t pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtSelT w b t prev)
       ((vtAt pos).take (vtSelT w b t prev).length) = true)
     {point : List E} {d τ : ℕ} (hpl : point.length = d + τ) (hml : point.length < 33)
@@ -220,7 +220,7 @@ theorem vtc_selblock (hl : args.length = 17) {w b t pos : ℕ} {prev : Option �
       (rcases hs with rfl | rfl) <;> simp [autoB, pureB, hintB] at ha
 
 /-- **A framework block's selector, complete.** -/
-theorem vtc_fwblock (hl : args.length = 17) {w b kv pos : ℕ} {prev : Option ℕ}
+theorem vtc_fwblock (hl : args.length = 16) {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
       true) (hw : val% «verify_tables» "zeta1" < w) (hkv : kv < w)
     {point : List E} (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)

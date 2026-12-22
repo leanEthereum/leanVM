@@ -137,7 +137,7 @@ theorem open_loop0_ret {rd : Reader} {Cf : CFun} {σ : Val}
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) :
     ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ y,
       levelLoopPost rd (Cf.fn.params.map σ ++ vs.map σ) y →
-        WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
+        WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
           (faNeed Cf = true ∧ FAW σ Cf.H.fas es y) := by
   intro es vs hw y hy
   obtain ⟨fn, hfn, hpar, hbody⟩ := openLoop0_body

@@ -815,23 +815,12 @@ theorem skel_verifyGkrGrandProducts (depth : ℕ) :
       fun _ _ ↦ SkelP.ret (Q := fun _ : E × List E × List E ↦ True) trivial).mono (by simp)
     fun _ h ↦ h
 
-/-- The skeleton of the bytecode's share. -/
-def skBytecodeShare : List Op := Op.read :: skSum 3 (List.replicate busBits false) ++ [Op.read]
-
-theorem skel_bytecodeShare (weights bytecodeLow : List E) :
-    SkelP (bytecodeShare weights bytecodeLow) skBytecodeShare fun _ ↦ True := by
-  unfold bytecodeShare
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (skel_readScalar.bind fun _ _ ↦ (skel_sumcheck _ _ _).bind fun r _ ↦
-    skel_readScalar.bind fun _ _ ↦ (skel_require _).bind fun _ _ ↦
-    SkelP.ret (Q := fun _ : E × List E × E ↦ True) trivial).mono (by simp [skBytecodeShare])
-    fun _ h ↦ h
-
-/-- The skeleton of the bus phase at the push side's depth. -/
+/-- The skeleton of the bus phase at the push side's depth: the slot point and `β`, the GKR, the
+framework's five values and the bytecode's value. -/
 def skBus (depth : ℕ) : List Op :=
-  List.replicate (2 ^ busBits) Op.sample ++ [Op.sample] ++
-    (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 3 Op.read ++ [Op.read, Op.read] ++
-    skBytecodeShare
+  List.replicate busBits Op.sample ++ [Op.sample] ++
+    (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 3 Op.read ++
+    [Op.read, Op.read, Op.read]
 
 /-- The claims are on no `KECCAK` virtual column. -/
 def OffKeccak (claims : List Verifier.ColumnClaim) : Prop := ∀ c ∈ claims, c.column ∉ keccakVirtualColumns
@@ -863,7 +852,7 @@ theorem skel_verifyBusBalance (layout : Verifier.Layout) :
     (skel_verifyGkrGrandProducts _).bind fun r _ ↦
     (skel_require _).bind fun _ _ ↦ (skel_readScalars 3).bind fun memory _ ↦
     skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    (skel_bytecodeShare _ _).bind fun r' _ ↦
+    skel_readScalar.bind fun _ _ ↦
     SkelP.ret (Q := fun r : BusResult ↦ r.forms.length = tables.length ∧ OffKeccak r.claims)
       ⟨by simp only [Claims.accumulateSide_length, List.length_map], by
         obtain ⟨h0, h1, h2, h3, h4⟩ := bus_columns_off
@@ -950,19 +939,19 @@ theorem map_fst_zip {α β : Type} : ∀ (a : List α) (b : List β),
 /-- The skeleton of the tables' reads. -/
 def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ List.replicate t.width Op.read
 
-theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
-    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+theorem skel_tableTermsClaims (fp pt : List E) (L : ℕ) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (final : E)
       (claims : List Verifier.ColumnClaim), KL L claims →
       (∀ r ∈ rows, r.1 ∈ tables ∧ (r.1.opcode = opKeccak → (pt.take r.2.1).length = L)) →
-      SkelP (tableTermsClaims cp fp pt rows cursor final claims) (skTables (rows.map (·.1)))
+      SkelP (tableTermsClaims fp pt rows final claims) (skTables (rows.map (·.1)))
         fun r ↦ KL L r.2
-  | [], _, _, claims, hc, _ => SkelP.ret hc
-  | (table, height, forms, weight) :: rest, cursor, final, claims, hc, hr => by
+  | [], _, claims, hc, _ => SkelP.ret hc
+  | (table, height, forms, weight) :: rest, final, claims, hc, hr => by
     unfold tableTermsClaims
     simp only [VerifierProgram.bind_eq]
     obtain ⟨hmem, hk⟩ := hr _ List.mem_cons_self
     refine ((skel_readScalars table.width).bind fun ev hev ↦
-      skel_tableTermsClaims cp fp pt L rest _ _ _ (KL.append hc ?_)
+      skel_tableTermsClaims fp pt L rest _ _ (KL.append hc ?_)
         (fun r hr' ↦ hr r (List.mem_cons_of_mem _ hr'))).mono (by simp [skTables]) fun _ h ↦ h
     intro c hc' hcol
     obtain ⟨⟨v, col⟩, hm, rfl⟩ := List.mem_map.mp hc'
@@ -988,14 +977,14 @@ def skTableSumcheck (heights : List ℕ) : List Op :=
     skTables (tables.take (min heights.length tables.length))
 
 theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
-    (cp fp eqp : List E) (target : E) (hforms : forms.length = tables.length) :
-    SkelP (tableSumcheckClaims heights forms cp fp eqp target) (skTableSumcheck heights)
+    (fp eqp : List E) (target : E) (hforms : forms.length = tables.length) :
+    SkelP (tableSumcheckClaims heights forms fp eqp target) (skTableSumcheck heights)
       fun cl ↦ KL (kLen heights) cl := by
   unfold tableSumcheckClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   have hk : ∀ r : List E × E, r.1.length = (List.replicate (heights.foldl max 0) (none : Option E)).length →
-      SkelP ((tableTermsClaims cp fp r.1.reverse (List.zip tables (List.zip heights (List.zip forms
-        (tableWeights heights eqp r.1.reverse)))) 0 0 []).bind fun x ↦
+      SkelP ((tableTermsClaims fp r.1.reverse (List.zip tables (List.zip heights (List.zip forms
+        (tableWeights heights eqp r.1.reverse)))) 0 []).bind fun x ↦
           (VerifierProgram.require (x.1 = r.2)).bind fun _ ↦ VerifierProgram.ret x.2)
         (skTables (tables.take (min heights.length tables.length)))
         fun cl ↦ KL (kLen heights) cl := by
@@ -1022,7 +1011,7 @@ theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
       congr 2
       simp only [List.length_zip, EndToEnd.Complete.length_tableWeights, hforms]
       omega
-    exact (((skel_tableTermsClaims cp fp _ (kLen heights) _ 0 0 [] (fun _ h ↦ by simp at h)
+    exact (((skel_tableTermsClaims fp _ (kLen heights) _ 0 [] (fun _ h ↦ by simp at h)
       hrows).mono hsk fun _ h ↦ h).bind fun r' hr' ↦ (skel_require (r'.1 = r.2)).bind fun _ _ ↦
         SkelP.ret (Q := fun cl ↦ KL (kLen heights) cl) hr').mono (by simp) fun _ h ↦ h
   exact ((skel_sumcheck 4 target _).bind fun r hr ↦ hk r hr).mono
@@ -1039,7 +1028,7 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
   unfold tablePhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact (skel_sampleChallenge.bind fun _ _ ↦
-    (skel_tableSumcheckClaims _ _ _ _ _ _ hbus.1).bind fun cl hcl ↦
+    (skel_tableSumcheckClaims _ _ _ _ _ hbus.1).bind fun cl hcl ↦
       SkelP.ret (Q := fun cl ↦ KL (kLen layout.tableLogHeights) cl)
         (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase])
     fun _ h ↦ h
@@ -1120,16 +1109,16 @@ theorem skel_verifyKeccak (inst : List E) (output inputs : List E × E) :
       List.nil_append, List.append_nil, List.map_replicate, Option.isSome_none]) fun _ h ↦ h
 
 theorem skel_keccakClaims (out input : List E) :
-    SkelP (keccakClaims out input) (List.replicate keccakWordBits Op.sample) fun _ ↦ True := by
+    SkelP (keccakClaims out input) [Op.sample] fun _ ↦ True := by
   unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_sampleChallenges _).bind fun _ _ ↦
+  exact (skel_sampleChallenge.bind fun _ _ ↦
     SkelP.ret (Q := fun _ : (List E × E) × (List E × E) ↦ True) trivial).mono
     (by simp) fun _ h ↦ h
 
 /-- The skeleton of the Keccak phase at the `KECCAK` table's point of `L` coordinates: the batch
 of the table's claims (`keccakClaims`), then the Keccak reduction at that point. -/
-def skKeccak (L : ℕ) : List Op := List.replicate keccakWordBits Op.sample ++ skReduction L
+def skKeccak (L : ℕ) : List Op := Op.sample :: skReduction L
 
 theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim)
     {L : ℕ} (hc : KL L claims) (hL : layout.tableLogHeights.getD opKeccak 0 = L) :

@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "aggregation",
  "allocator",
@@ -476,12 +476,13 @@ dependencies = [
  "lean_xmss",
  "proptest",
  "proved-sphincs",
+ "proved-vm",
  "thiserror",
 ]
 
 [[package]]
 name = "lean-pq-native"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "lean-pq",
  "lean_xmss",
@@ -490,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-node"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "lean-pq",
  "napi",
@@ -663,6 +664,10 @@ version = "0.1.0"
 dependencies = [
  "keccak256",
 ]
+
+[[package]]
+name = "leanvm-native-vm"
+version = "0.1.0"
 
 [[package]]
 name = "libc"
@@ -970,16 +975,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "proved-build"
+version = "0.0.0"
+
+[[package]]
 name = "proved-sphincs"
 version = "0.0.0"
 dependencies = [
  "lean_sphincs",
  "lean_xmss",
+ "proved-build",
+]
+
+[[package]]
+name = "proved-vm"
+version = "0.0.0"
+dependencies = [
+ "leanvm-native-vm",
+ "proved-build",
 ]
 
 [[package]]
 name = "py-lean-pq"
-version = "0.25.0"
+version = "0.26.0"
 dependencies = [
  "lean-pq",
  "pyo3",

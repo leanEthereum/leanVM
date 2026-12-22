@@ -170,7 +170,7 @@ theorem rho_kidE {Krho : ℕ}
 
 omit H in
 theorem kc_kidE (hfit : Lift.RunsFit fs cert) :
-    KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims» + 7) ExE :=
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims») ExE :=
   (S.kc_kidOk hfit κ bs sqE a Q).exact fun _ ↦ .free kc_exactFree
 
 end ChildSegs
@@ -179,7 +179,7 @@ end ChildSegs
 noncomputable def vsBsE (fs : FnId → ℕ) (μ τ Krho Bg B14 : ℕ) (W : Tables.VbgWords fs) (b : ℕ → ℕ) : List ℕ :=
   [Bg, Bg, fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» + 2 * fs fn_idx% «assert_small_g_power», b 3,
     fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» + 2 * fs fn_idx% «assert_small_g_power», fs (spfName μ),
-    Tables.vbgMax fs W, b 7, τ * Krho + fs fn_idx% «verify_sub_loop0», fs fn_idx% «keccak_claims» + 7, b 10,
+    Tables.vbgMax fs W, b 7, τ * Krho + fs fn_idx% «verify_sub_loop0», fs fn_idx% «keccak_claims», b 10,
     fs fn_idx% «ring_switch_target» + 72 + B14, b 12, b 13]
 
 /-- **The callees' predicates**: `P j` for the slots and `verify_keccak`, exactness for the others. -/

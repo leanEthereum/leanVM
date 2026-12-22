@@ -2,7 +2,7 @@
   LeanVM.Protocol.LeanIsa.Relation
 
   The clauses of the M3 relation against leanISA's conjuncts, on a stack and a witness that
-  agree: the constraints, the bus and the read counts.
+  agree: the bus, with the constraints, and the read counts.
 -/
 
 module
@@ -13,17 +13,23 @@ public import LeanVM.Protocol.LeanIsa.Bus
 # The relations, clause by clause
 
 On a stack `q` and a witness `w` that agree (`Agrees`: the opcode tables are the stack's rows
-within their widths, the memory and bytecode blocks the stack's), three clauses of the M3
-relation are three conjuncts of leanISA's, in both directions:
+within their widths, the memory and bytecode blocks the stack's), the bus and count clauses of
+the M3 relation are leanISA's Clean constraints on the opcode tables, its three channel pairs'
+balances and its nonzero read counts:
 
 * `opcode_constraints_iff`: an opcode table's Clean constraints hold on every row exactly when
-  the instance's constraint polynomials vanish on the stack's executed rows of that table. Clean reads a
-  row only within the component's width, and the table has no lookups.
-* `balanced_iff_pairs`: the instance's bus balances exactly when leanISA's three channel pairs
-  do.
+  they hold on the stack's executed rows of that table: Clean reads a row only within the
+  component's width, and the table has no lookups.
+* `opcode_constraints_of_balanced`: **the constraints** (§6, `sec:constraints`). If the instance's
+  bus balances, every opcode table's Clean constraints hold: its `assert` expressions are pushed
+  under the constraints' separator, which no channel has (`sideTuples_ne_consSep`), so each push is
+  a constraint pull, zero past the separator (`constraintsHold_of_slotTuple`).
+* `balanced_iff_pairs`: given those constraints, each constraint push is its pull
+  (`allConstraints_push_eq_pull`), the pairs cancel, and the instance's bus balances exactly when
+  leanISA's three channel pairs do.
 * `countsNonzero_iff`: every read count of the six opcode tables is nonzero exactly when every
-  executed cell of the instance's count columns is: a count column is the coordinate-`1` variable of a
-  memory or bytecode pull, and every such pull has one.
+  executed cell of the instance's count columns is: a count column is the coordinate-`1` variable
+  of a memory or bytecode pull, and every such pull has one.
 -/
 
 namespace LeanVM.Protocol.LeanIsa
@@ -37,16 +43,6 @@ variable {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
   {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
 /-! ## Facts of the opcode components -/
-
-/-- No opcode table has a lookup. -/
-theorem opcode_lookups : ∀ j : Fin 6, (opcodeComponent j).rowOperations.lookups.isEmpty := by
-  decide +kernel
-
-/-- Every assert expression of an opcode table reads within its width. -/
-theorem opcode_constraints_withinWidth : ∀ j : Fin 6,
-    ∀ e ∈ (opcodeComponent j).rowOperations.constraints,
-        e.WithinWidth (opcodeComponent j).width := by
-  decide +kernel
 
 /-- Every read count of an opcode table is a column. -/
 theorem opcode_countsAreVariables : ∀ j : Fin 6,
@@ -77,47 +73,131 @@ private theorem forall_mem_table {t : Air.Flat.Table K} {n : ℕ} (hn : t.table.
     obtain ⟨x, hx, rfl⟩ := List.getElem_of_mem hrow
     exact h ⟨x, hn ▸ hx⟩
 
-/-! ## The constraints -/
+/-! ## The constraints and the bus -/
 
-/-- On a row agreeing with `r` within the width, an opcode table's Clean constraints hold exactly
-when its constraint polynomials vanish at `r`. -/
-private theorem opcode_constraintsHold_iff (j : Fin 6) (row : Array K)
-    (r : Fin (opcodeComponent j).width → K) (hr : ∀ i : Fin (opcodeComponent j).width,
-      row[(i : ℕ)]?.getD 0 = r i) (data : ProverData K) :
-    (opcodeComponent j).operations.ConstraintsHold (Environment.fromArray row data) ↔
-      ∀ C ∈ (opcodeTable j).constraints, C.eval r = 0 := by
-  have hl := List.isEmpty_iff.mp (opcode_lookups j)
-  refine Iff.trans ?_ (toM3_constraints_iff (opcodeComponent j) channelSep channelDir counted hl
-    r data).symm
-  rw [Air.Flat.Component.constraintsHold_iff, Air.Flat.Component.constraintsHold_iff,
-    Operations.ConstraintsHold, Operations.ConstraintsHold, hl]
-  have hrow : (Array.ofFn fun i : Fin (opcodeComponent j).width ↦ row[(i : ℕ)]?.getD 0) =
-      Array.ofFn r := congrArg Array.ofFn (funext hr)
-  simp only [List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
-  refine forall₂_congr fun e he ↦ ?_
-  rw [Expression.eval_fromArray_truncate row data (opcode_constraints_withinWidth j e he), hrow]
-
-/-- Opcode table `j`'s Clean constraints hold on every row exactly when the instance's constraint
-polynomials of that table vanish on every executed row of the stack. -/
+/-- Opcode table `j`'s Clean constraints hold on every row exactly when they hold on every
+executed row of the stack. -/
 theorem opcode_constraints_iff (h : Agrees s q w) (j : Fin 6) :
-    (opTable w j).Constraints ↔
-      ∀ x : Fin (s.rows j), ∀ C ∈ (opcodeTable j).constraints,
-        C.eval ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)) = 0 := by
+    (opTable w j).Constraints ↔ ∀ x : Fin (s.rows j),
+      (opcodeComponent j).operations.ConstraintsHold (Environment.fromArray (Array.ofFn
+        ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)))
+          (opTable w j).data) := by
   rw [Air.Flat.Table.Constraints, forall_mem_table (h.length j)]
   refine forall_congr' fun x ↦ ?_
   rw [Air.Flat.Table.environment, opTable_component]
-  refine opcode_constraintsHold_iff j _ _ (fun i ↦ ?_) _
+  refine opcode_constraintsHold_truncate j _ _ (fun i ↦ ?_) _
   rw [← h.cells j x i, cellOf, List.getElem?_eq_getElem]
   rfl
 
-/-! ## The bus -/
+/-- A component with neither constraints nor lookups holds on every row. -/
+theorem constraintsHold_of_nil (c : Component K) (h₁ : c.rowOperations.constraints = [])
+    (h₂ : c.rowOperations.lookups = []) (env : Environment K) :
+    c.operations.ConstraintsHold env := by
+  rw [Air.Flat.Component.constraintsHold_iff, Operations.ConstraintsHold, h₁, h₂]
+  simp
 
-/-- The instance's bus balances exactly when leanISA's three channel pairs do. -/
-theorem balanced_iff_pairs (h : Agrees s q w) :
+/-- Opcode table `j`'s constraint pushes on a row: none if it has no `assert` expression, otherwise
+the push of their values. -/
+private theorem constraintRow_push (j : Fin 6) (r : Fin (opcodeComponent j).width → K)
+    (data : ProverData K) :
+    (((opcodeComponent j).constraintFlushes consSep .push .pull).filter
+        fun f ↦ decide (sideOf f.1 = .push)).map (fun f ↦ f.2.map (·.eval r)) =
+      if (opcodeComponent j).rowOperations.constraints.isEmpty then []
+      else [slotTuple consSep ((opcodeComponent j).rowOperations.constraints.map
+        (·.eval (Environment.fromArray (Array.ofFn r) data)))] := by
+  unfold Air.Flat.Component.constraintFlushes
+  split_ifs
+  · rfl
+  · simp [sideOf, slotPolys_eval _ r data]
+
+/-- Opcode table `j`'s constraint pulls on a row: none if it has no `assert` expression, otherwise
+the pull of zeros. -/
+private theorem constraintRow_pull (j : Fin 6) (r : Fin (opcodeComponent j).width → K)
+    (data : ProverData K) :
+    (((opcodeComponent j).constraintFlushes consSep .push .pull).filter
+        fun f ↦ decide (sideOf f.1 = .pull)).map (fun f ↦ f.2.map (·.eval r)) =
+      if (opcodeComponent j).rowOperations.constraints.isEmpty then []
+      else [slotTuple consSep []] := by
+  unfold Air.Flat.Component.constraintFlushes
+  split_ifs
+  · rfl
+  · simp [sideOf, slotPolys_eval _ r data]
+
+/-- Opcode table `j`'s constraint pushes, row by row. -/
+private theorem constraintTuples_push (j : Fin 6) (data : ProverData K) :
+    constraintTuples s q j .push = (List.finRange (s.rows j)).flatMap fun x ↦
+      if (opcodeComponent j).rowOperations.constraints.isEmpty then []
+      else [slotTuple consSep ((opcodeComponent j).rowOperations.constraints.map
+        (·.eval (Environment.fromArray (Array.ofFn
+          ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x))) data)))] :=
+  List.flatMap_congr fun _ _ ↦ constraintRow_push j _ data
+
+/-- Opcode table `j`'s constraint pulls, row by row. -/
+private theorem constraintTuples_pull (j : Fin 6) (data : ProverData K) :
+    constraintTuples s q j .pull = (List.finRange (s.rows j)).flatMap fun _ ↦
+      if (opcodeComponent j).rowOperations.constraints.isEmpty then []
+      else [slotTuple consSep []] :=
+  List.flatMap_congr fun _ _ ↦ constraintRow_pull j _ data
+
+/-- Every constraint pull is the separator's tuple of zeros. -/
+private theorem eq_of_mem_allConstraints_pull (data : ProverData K) {v : Vector K 16}
+    (hv : v ∈ allConstraints s q .pull) : v = slotTuple consSep [] := by
+  obtain ⟨j, -, hj⟩ := List.mem_flatMap.mp hv
+  rw [constraintTuples_pull j data] at hj
+  obtain ⟨x, -, hx⟩ := List.mem_flatMap.mp hj
+  split_ifs at hx
+  · exact absurd hx List.not_mem_nil
+  · exact List.mem_singleton.mp hx
+
+/-- **The constraints.** If the instance's bus balances, every opcode table of an agreeing witness
+satisfies its Clean constraints: on an executed row, the table's constraint push is a pushed tuple,
+so a pulled one; no tuple of the witness has the constraints' separator, so it is a constraint pull,
+zero past the separator, and the `assert` expressions it pushes vanish. -/
+theorem opcode_constraints_of_balanced (h : Agrees s q w)
+    (hb : (leanIsaInstance prog s).Balanced q) (j : Fin 6) : (opTable w j).Constraints := by
+  rw [opcode_constraints_iff h]
+  intro x
+  obtain ⟨-, hfit⟩ := (opcodeOk j).2.2.2.1
+  by_cases hnil : (opcodeComponent j).rowOperations.constraints.isEmpty
+  · exact constraintsHold_of_nil _ (List.isEmpty_iff.mp hnil) (opcode_lookups j) _
+  refine constraintsHold_of_slotTuple _ consSep (opcode_lookups j) hfit ?_
+  have hv : slotTuple consSep ((opcodeComponent j).rowOperations.constraints.map
+      (·.eval (Environment.fromArray (Array.ofFn
+        ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x)))
+          (opTable w j).data))) ∈ allConstraints s q .push := by
+    refine List.mem_flatMap.mpr ⟨j, List.mem_finRange _, ?_⟩
+    rw [constraintTuples_push j (opTable w j).data]
+    exact List.mem_flatMap.mpr ⟨x, List.mem_finRange _, by simp [hnil]⟩
+  have hpull := (tuples_perm h .pull).subset
+    (hb.subset ((tuples_perm h .push).symm.subset (List.mem_append_right _ hv)))
+  rcases List.mem_append.mp hpull with hw | hc
+  · exact absurd (by simp [slotTuple]) (sideTuples_ne_consSep hw)
+  · exact eq_of_mem_allConstraints_pull (opTable w j).data hc
+
+/-- When the opcode tables satisfy their Clean constraints, every constraint push is the pull of
+zeros: the two sides' constraint tuples are one list. -/
+theorem allConstraints_push_eq_pull (h : Agrees s q w)
+    (hc : ∀ j : Fin 6, (opTable w j).Constraints) :
+    allConstraints s q .push = allConstraints s q .pull := by
+  refine List.flatMap_congr fun j _ ↦ ?_
+  rw [constraintTuples_push j (opTable w j).data, constraintTuples_pull j (opTable w j).data]
+  refine List.flatMap_congr fun x _ ↦ ?_
+  split_ifs
+  · rfl
+  · refine congrArg (· :: []) (slotTuple_zeros consSep fun v hv ↦ ?_)
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hv
+    exact eval_eq_zero_of_constraintsHold _ ((opcode_constraints_iff h j).mp (hc j) x) e he
+
+/-- The instance's bus balances exactly when leanISA's three channel pairs do, on a witness whose
+opcode tables satisfy their Clean constraints: the constraint pairs cancel. -/
+theorem balanced_iff_pairs (h : Agrees s q w) (hc : ∀ j : Fin 6, (opTable w j).Constraints) :
     (leanIsaInstance prog s).Balanced q ↔ ∀ k : Fin 3, BalancedPair w (pullOf k) (pushOf k) := by
   rw [← balanced_iff]
-  exact ⟨fun hb ↦ (tuples_perm h .push).symm.trans (hb.trans (tuples_perm h .pull)),
-    fun hb ↦ (tuples_perm h .push).trans (hb.trans (tuples_perm h .pull).symm)⟩
+  have hp := tuples_perm h .push
+  have hq := tuples_perm h .pull
+  rw [allConstraints_push_eq_pull h hc] at hp
+  exact ⟨fun hb ↦ (List.perm_append_right_iff _).mp (hp.symm.trans (hb.trans hq)),
+    fun hb ↦ hp.trans ((hb.append_right _).trans hq.symm)⟩
 
 /-! ## The read counts -/
 
@@ -190,7 +270,7 @@ theorem countsNonzero_iff (h : Agrees s q w) :
     rfl
   constructor
   · intro hc k hk x
-    obtain ⟨ai, hai, hcnt, hk'⟩ := (mem_toM3_count_iff _ _ _ _ k).mp hk
+    obtain ⟨ai, hai, hcnt, hk'⟩ := (mem_toM3_count_iff _ _ _ _ _ _ _ k).mp hk
     have hm := msg_one_of_countVar' hk' ((opTable w j).table[x.val]'(by
       rw [h.length j]; exact x.isLt)) (opTable w j).data
     have hsize : 1 < (ai.eval (Environment.fromArray ((opTable w j).table[x.val]'(by
@@ -212,7 +292,7 @@ theorem countsNonzero_iff (h : Agrees s q w) :
       rw [h.length j]; exact x.isLt)) (opTable w j).data
     rw [Array.getElem?_eq_getElem hsize] at hm
     rw [(Option.some.inj hm).trans (hcell x k)]
-    exact hc k ((mem_toM3_count_iff _ _ _ _ k).mpr ⟨ai, hai, hcnt, hk'⟩) x
+    exact hc k ((mem_toM3_count_iff _ _ _ _ _ _ _ k).mpr ⟨ai, hai, hcnt, hk'⟩) x
 
 end
 

@@ -61,6 +61,11 @@ example : (stepOp (.lea (.low .rax .W64) ⟨none, none, .int64 (-8)⟩)
     (init [])).map (fun x => x.1.reg .rax) =
     some (some (.lit (2 ^ 64 - 8))) := by decide +kernel
 
+example : (stepOp (.lea (.low .r15 .W64)
+    ⟨some .rip, none, .sub (.add (.label "tables") (.int64 16)) .after_current_instruction⟩)
+    (init [])).map (fun x => x.1.reg .r15) =
+    some (some (.bin .add .W64 (.label "tables") (.lit 16))) := by decide +kernel
+
 example : (stepOp (.mov (.reg (.low .rax .W64)) (.imm (.gotSlot "f")))
     (init [])).map (fun x => x.1.reg .rax) = some (some (.gotSlot "f")) := by decide +kernel
 

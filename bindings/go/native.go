@@ -46,7 +46,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_4()
+	C.lpq_abi_5()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -193,22 +193,20 @@ func XmssSecretKeyFromSeed(seed [32]byte) (*XmssSecretKey, error) {
 	return XmssSecretKeyFromBytes(seed[:])
 }
 
-// XmssSecretKeyFromSeedPruned builds a key over the leaf indices first to last only, both included,
-// for testnets and custom setups: its public key is not the specification's, so keep the range with
-// the seed. It fails if first > last.
-func XmssSecretKeyFromSeedPruned(seed [32]byte, first, last uint32) (*XmssSecretKey, error) {
+// XmssSecretKeyFromSeedPruned builds a key with the leaf indices 0 to 2^b - 1 only, for testnets.
+// Never use one seed with two values of b. It fails if b > 32.
+func XmssSecretKeyFromSeedPruned(seed [32]byte, b uint32) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
-		return C.lpq_xmss_secret_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
+		return C.lpq_xmss_secret_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(b), &handle)
 	}); err != nil {
 		return nil, err
 	}
 	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
-// XmssSecretKeyFromBytes builds the specification's leanXMSS key from its 32-byte seed, which is all
-// Bytes returns, as slowly as GenerateXmssSecretKey. A pruned key is restored by
-// XmssSecretKeyFromSeedPruned with its range, or from its cache.
+// XmssSecretKeyFromBytes builds the full leanXMSS key from its 32-byte seed, as slowly as
+// GenerateXmssSecretKey. Restore a pruned key with XmssSecretKeyFromSeedPruned or from its cache.
 func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
@@ -249,7 +247,7 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 }
 
 // CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
-// tree it stores (80 MiB for the specification's key).
+// tree it stores (80 MiB for the full key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	handle, release, err := key.acquire()
 	if err != nil {
@@ -275,7 +273,7 @@ func (key *XmssSecretKey) PublicKey() ([40]byte, error) {
 	return publicKey, err
 }
 
-// LeafIndices returns the first and the last leaf index the key signs at: every one unless pruned.
+// LeafIndices returns the first and the last leaf index the key signs at: 0 and 2^b - 1.
 func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 	handle, release, err := key.acquire()
 	if err != nil {

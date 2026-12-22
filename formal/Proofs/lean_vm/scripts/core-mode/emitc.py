@@ -2469,7 +2469,7 @@ def lcert(H, sig_only=False, data=False):
             body = lreads(ax, A, f'a{r}_') + larm(ax, A, f'a{r}_')
             ax.defs.append(f'def arm{r} : CoreMode.HArm where\n{body}')
             names.append(f'arm{r}')
-        out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n'
+        out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n' + ('  rooted := true\n' if H.rooted else '')
     if H.fas:
         out += '  fas := [' + wrap(f'({a}, {b})' for a, b in H.fas) + ']\n'
     if getattr(H, 'fac', None):

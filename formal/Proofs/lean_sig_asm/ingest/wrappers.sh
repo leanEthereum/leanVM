@@ -23,7 +23,8 @@ status=0
 for stem in signatures wrapper xmss-wrapper; do
   for target in x86_64 aarch64; do
     file=$bridge/rustc/asm/$stem-$target.aligns
-    python3 "$here/zero_aligns.py" "$bridge/rustc/asm/$stem-$target.s" "$target" >"$generated/$stem-$target.aligns"
+    python3 "$here/zero_aligns.py" "$bridge/rustc/asm/$stem-$target.s" "$target" Proofs/lean_sig_asm/ingest/wrappers.sh \
+      >"$generated/$stem-$target.aligns"
     if [ "${1:-}" = --check ]; then
       diff "$generated/$stem-$target.aligns" "$file" || status=1
     else

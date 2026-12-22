@@ -119,7 +119,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
     (hτμ : ∀ t < 6, vtHt H.rows t ≤ H.point.length) {rd : Reader} {zeta chi : E}
     (hz : ReadsAt rd zeta H.point) (hc : ReadsAt rd chi H.chiW) :
     TCtx rd H.L H.bus H.claims [zeta, chi, H.rm, gen ^ H.point.length, gen ^ H.n] := by
-  have hbus : H.bus = H.busH := (vt_spec h).2.2.1
+  have hbus : H.bus = H.busH := (vt_spec h).2.1
   have hcol : H.claims.map (·.column) = claimColumns := vtH_columns h hr
   have hl : H.claims.length = nClaims := by
     rw [← List.length_map (f := (·.column)), hcol]; decide +kernel

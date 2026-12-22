@@ -111,3 +111,32 @@ jobs:
           case "$body" in *"Specifications:"*) exit 0 ;; esac
           line="Specifications: [lean-xmss \`${xmss:0:7}\`](https://github.com/ethereum/lean-xmss/tree/$xmss), [lean-sphincs \`${sphincs:0:7}\`](https://github.com/ethereum/lean-sphincs/tree/$sphincs)."
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"$line"
+      # The release opens with whether it verifies the previous release's proofs and signatures:
+      # whether PROTOCOL_VERSION changed since that release's tag.
+      - name: State the compatibility with the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          version() { grep -oE 'PROTOCOL_VERSION: u32 = [0-9]+' | grep -oE '[0-9]+$'; }
+          prev=$(git ls-remote --tags --refs origin 'bindings-v*' | sed 's|.*refs/tags/||' \
+            | grep -E '^bindings-v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | grep -B1 -xF "$TAG" | head -1)
+          if [ -z "$prev" ] || [ "$prev" = "$TAG" ]; then
+            echo "no release before $TAG"
+            exit 0
+          fi
+          git fetch --depth=1 origin "refs/tags/$prev:refs/tags/$prev"
+          new=$(version < crates/aggregation/src/lib.rs)
+          old=$(git show "$prev:crates/aggregation/src/lib.rs" | version)
+          if [ -z "$new" ] || [ -z "$old" ]; then
+            echo "crates/aggregation/src/lib.rs states no PROTOCOL_VERSION" >&2
+            exit 1
+          fi
+          body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body)
+          case "$body" in *"Proof system "*) exit 0 ;; esac
+          if [ "$new" = "$old" ]; then
+            line="## 🟢 Proof system COMPATIBLE with ${prev#bindings-v} (\`PROTOCOL_VERSION\` $new)"
+          else
+            line="## 🔴 Proof system NOT COMPATIBLE with ${prev#bindings-v} (\`PROTOCOL_VERSION\` $old → $new)"
+          fi
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$line"$'\n\n'"$body"

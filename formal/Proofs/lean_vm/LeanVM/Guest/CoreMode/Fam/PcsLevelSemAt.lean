@@ -75,12 +75,13 @@ theorem cellAddr (ws : List E) (b j : ℕ) :
   simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one]
   rw [B1.limb0_mul_ofK]
 
-variable {sigOf : FnId → HSig} {H : HCert} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId} {args rets : List V}
+variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev} {g : FnId}
+  {args rets : List V}
 
 /-- **The fold rounds' challenges** (`foldRoundsPost`, at the call's words) are written after the call, where the
 callee's heap signature has the run of `alphas` up to `rounds_g`'s exponent. -/
 theorem foldRoundsPost_written (hq : countRun 3 0 5 ∈ (sigOf g).postR) (he : Ev.call g args rets ∈ es)
-    {rd : Reader} {y : K} (hy : foldRoundsPost rd ((args ++ rets).map σ) y) : WrittenS sigOf H σ ws0 es y := by
+    {y : K} (hy : foldRoundsPost rd ((args ++ rets).map σ) y) : WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨r, hr, h5, j, hj, rfl⟩ := hy
   have h := countRun_set (ws := (args ++ rets).map σ) (b := 3) (off := 0) h5 hr hj
   rw [Nat.zero_add] at h
@@ -90,17 +91,17 @@ theorem foldRoundsPost_written (hq : countRun 3 0 5 ∈ (sigOf g).postR) (he : E
 of `queries` up to `n_g`'s exponent. -/
 theorem treeFolds_written (hq : countRun 0 qFold 3 ∈ (sigOf g).postR) (he : Ev.call g args rets ∈ es) {y : K}
     (hy : ∃ m < 2 ^ 32, ((args ++ rets).map σ).getD 3 0 = gen ^ m ∧
-      Folds (((args ++ rets).map σ).getD 0 0) m y) : WrittenS sigOf H σ ws0 es y := by
+      Folds (((args ++ rets).map σ).getD 0 0) m y) : WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨m, hm, h3, j, hj, rfl⟩ := hy
   exact writtenS_run he hq (countRun_set (ws := (args ++ rets).map σ) (b := 0) (off := qFold) h3 hm hj)
 
 /-- **The closing's challenges** (`pointPost 3 n`, at the call's words) are written after the call, where the
 callee's heap signature has the `n` cells behind `tail`. -/
 theorem closingPost_written {n : ℕ} (hc : ∀ j < n, (⟨[(3, 1)], j⟩ : CCell) ∈ (sigOf g).post)
-    (he : Ev.call g args rets ∈ es) {rd : Reader} {y : K} (hy : pointPost 3 n rd ((args ++ rets).map σ) y) :
-    WrittenS sigOf H σ ws0 es y := by
+    (he : Ev.call g args rets ∈ es) {y : K} (hy : pointPost 3 n rd ((args ++ rets).map σ) y) :
+    WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨j, hj, rfl⟩ := hy
-  have h := writtenS_cell (sigOf := sigOf) (H := H) (σ := σ) (ws0 := ws0) he (hc j hj)
+  have h := writtenS_cell (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := ws0) he (hc j hj)
   rw [cellAddr] at h
   exact h
 
@@ -116,7 +117,7 @@ theorem pcs_final_ret {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {
       (⟨[(3, 1)], j⟩ : CCell) ∈ (Cf.sigOf closingTable[k].2).post) :
     ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
       finalPost img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y ∨ SemW Cf img.read σ' es y ∨
+        WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y ∨ SemW Cf img.read σ' es y ∨
           (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
   intro es vs hw y hy
   obtain ⟨fn, hf, hpar, hbody⟩ := pcs_final_body
@@ -124,7 +125,7 @@ theorem pcs_final_ret {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {
   have hh := hB.holds es vs hw
   rw [hbody] at hw
   rw [hpar] at hy
-  exact .inl (final_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y) hw hh
+  exact .inl (final_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y) hw hh
     (fun g hg _ _ hev _ hp ↦ foldRoundsPost_written (hfold g hg) hev hp)
     (fun k hk _ _ hev _ hp ↦ closingPost_written (hclos k hk) hev hp) hy)
 
@@ -146,7 +147,7 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ
     (htree : countRun 0 qFold 3 ∈ (Cf.sigOf e.2.2.2).postR) :
     ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
       levelPost e.2.1 img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y := by
+        WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y := by
   intro es vs hw y hy
   obtain ⟨fn, hf, hpar, hbody⟩ := levelTable_ok e he
   obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
@@ -156,7 +157,7 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ
   have hh := hB.holds es vs hw
   rw [hbody] at hw
   rw [hpar] at hy
-  exact level_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y) (of_endsRet hend)
+  exact level_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y) (of_endsRet hend)
     (flatC_of_all hFb) hf64 hw hh h16 h32 hl hsh
     (fun g hg _ _ hev _ hp ↦ foldRoundsPost_written (hfold g hg) hev hp)
     (fun m hm _ _ hev _ hp ↦
@@ -181,7 +182,7 @@ theorem pcs_level0_ret {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs :
     (htree : countRun 0 qFold 3 ∈ (Cf.sigOf fn_idx% «pcs_tree__L1_L6»).postR) :
     ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
       levelPost 0 r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y ∨ SemW Cf r.img.read σ' es y ∨
+        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y ∨ SemW Cf r.img.read σ' es y ∨
           (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
   intro es vs hw y hy
   obtain ⟨-, -, h3, -⟩ := hQ
@@ -209,7 +210,7 @@ theorem pcs_level_ret {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : 
     (htree : countRun 0 qFold 3 ∈ (Cf.sigOf fn_idx% «pcs_tree__L0_L5»).postR) :
     ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
       levelPost pcsFold r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') es y ∨ SemW Cf r.img.read σ' es y ∨
+        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y ∨ SemW Cf r.img.read σ' es y ∨
           (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
   intro es vs hw y hy
   obtain ⟨-, -, -, h4, -⟩ := hQ

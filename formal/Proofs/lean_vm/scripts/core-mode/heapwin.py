@@ -516,13 +516,17 @@ def emit(k, H, sts, cs, po, gen):
     namespace under the function's), `data` (the certificate's modules), `names` (the callees),
     `final` (the name of the heap check's theorem) and `pre` (its precondition's name, default `sig_pre`); for an arm
     of a split certificate (`HCert.arms`), `ns` and `base` (its namespace, where `core` and `hcert` are the arm's, and
-    its modules' prefix), `lpre` (the prefix of its lists' declarations) and `one` (the theorem `heapOkC1`'s)."""
+    its modules' prefix), `lpre` (the prefix of its lists' declarations), `one` (the theorem `heapOkC1`'s) and, where
+    its pass starts on the arm's condition (`HCert.rooted`), `path` (that path)."""
     pack, core_mod = po[k][0], po[k][1]
     data, sub = gen['data'], gen['sub']
     ns = gen.get('ns', f'LeanVM.Guest.Fn.«{k}»')
     base = gen.get('base', f'{gen["root"]}.«{k}»')
     mods = []
     not_loop(H)
+    # the path the pass starts on: an arm's condition, named after each check's other arguments; none otherwise
+    path = gen.get('path', '[]')
+    rt = ' ' + path if 'path' in gen else ''
     nw = len(cs) - 2      # the last chunk is `lastOkF`'s
     imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
     opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\nopen LeanVM.Guest.Exec (Trie)\n\n'
@@ -581,9 +585,9 @@ def emit(k, H, sts, cs, po, gen):
     cx += thm(groups[0]) if len(groups) == 1 else ''
     cx += (f'\n/-- The context, its tries stated. -/\n'
            f'noncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
-           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders, hcert.fac, hcert.far⟩\n')
+           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, {path}, cxEQ, hcert.fas, hcert.ders, hcert.fac, hcert.far⟩\n')
     lit = 'cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV hcxHV hcxEQ'
-    cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  {lit}\n'
+    cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert{rt} = cxL :=\n  {lit}\n'
     # the states, in modules of at most `SPART` characters (the first in `Cx`, then `S<j>`, each importing the last),
     # each sharing the previous state's tries (`Lits`); `smod[i]` the module of `st<i>`
     lits = Lits()
@@ -620,7 +624,7 @@ def emit(k, H, sts, cs, po, gen):
         w += imps + f'\nset_option maxRecDepth 100000\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n'
         w += f'@[expose] public section\n\n'
         w += (f'/-- Statements {a} to {b - 1}. -/\ntheorem win{i} : {wok} Fn.«{k}».pows sigW '
-              f'core hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1} = true := {wprf(wok)}\n'
+              f'core hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1}{rt} = true := {wprf(wok)}\n'
               f'\nend\nend {ns}.{sub}\n')
         mods.append((f'W{i}', w))
     n = nw
@@ -628,10 +632,10 @@ def emit(k, H, sts, cs, po, gen):
     ok += ''.join(f'public import {base}.W{i}\n' for i in range(n))
     ok += f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
     ok += f'\nset_option maxRecDepth 100000\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
-    ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0 = '
+    ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0{rt} = '
            f'true := {wprf("headOkF")}\n\n')
     ok += (f'/-- Statements {cs[-2]} to the end. -/\ntheorem last_ok : lastOkF Fn.«{k}».pows sigW core hcert {cs[-2]} '
-           f'st{n} = true := {wprf("lastOkF")}\n\n')
+           f'st{n}{rt} = true := {wprf("lastOkF")}\n\n')
     ok += f'end\nend {ns}.{sub}\n\nnamespace {ns}\n\n@[expose] public section\n\n'
     lst = ', '.join(f'({cs[i]}, {sub}.st{i})' for i in range(1, n + 1))
     wins = ''.join(f'{sub}.win{i}, by omega,\n    ' for i in range(n))
@@ -640,7 +644,7 @@ def emit(k, H, sts, cs, po, gen):
     if one:
         thm = thm.replace('heapOkC', 'heapOkC1')
     ok += (f'/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : CoreMode.heapOkC{one} Fn.«{k}».pows\n'
-           f'    {SIGW}\n    core hcert = true :=\n'
+           f'    {SIGW}\n    core hcert{rt} = true :=\n'
            f'  CoreMode.{thm} (l := [{lst}]) {sub}.head_ok\n    {f"⟨{wins}trivial⟩" if n else "trivial"} rfl '
            f'{sub}.{last}\n')
     ok += f'\nend\nend {ns}\n'

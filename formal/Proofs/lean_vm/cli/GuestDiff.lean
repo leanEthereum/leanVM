@@ -37,9 +37,6 @@ each case it checks
   of the source, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
 
-While a case's raw leanPCS statements are pending (`Case.pcsStreamsPending`), (i) leaves out their
-streams (`pcsStreams`) and (ii) runs the guest on the Rust's streams, both reported.
-
 It prints the first divergence of each check and exits with `1` if any check fails.
 -/
 
@@ -228,19 +225,13 @@ def main (args : List String) : IO UInt32 := do
       let (badL, timeL) ← timed fun _ => ((limits c).find? (!·.2)).map (·.1 ++ " fails")
       failed := (← report "the witness is within the limits" badL timeL) || failed
     let (streams, time) ← timed fun _ => LeanVM.Guest.guestStreams bytecode c.iv c.statement c.witness
-    let (diff, time') ← timed fun _ => (streamDiffs (c.compared streams) (c.compared c.streams)).head?
+    let (diff, time') ← timed fun _ => (streamDiffs streams c.streams).head?
     failed := (← report "(i) the honest streams are Rust's" diff (time + time')) || failed
-    if c.pcsStreamsPending then
-      IO.println "  (i) the raw leanPCS statements' streams: SKIPPED (pending `honestPushes`)"
     let pi := publicInput c.iv c.statement
     failed := (← report "(iii) the public input is the statement's digest"
       (if pi == c.publicInput then none
         else some s!"{pi.map showLimbs}, Rust {c.publicInput.map showLimbs}") 0) || failed
     if "--no-run" ∉ flags then
-      -- while pending, the honest streams do not run the guest: the Rust's do
-      let run := if c.pcsStreamsPending then c.streams else streams
-      let (problem, time) ← timed fun _ => runGuest program c run pi
-      let what := if c.pcsStreamsPending then "(ii) the interpreter runs main on the Rust's streams \
-        (the honest ones SKIPPED)" else "(ii) the interpreter runs main"
-      failed := (← report what problem time) || failed
+      let (problem, time) ← timed fun _ => runGuest program c streams pi
+      failed := (← report "(ii) the interpreter runs main" problem time) || failed
   return if failed then 1 else 0

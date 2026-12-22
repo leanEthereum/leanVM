@@ -366,6 +366,13 @@ theorem powersFrom_getD (acc base : E) : ∀ (n b : ℕ), b < n →
 theorem powers_getD (base : E) {n b : ℕ} (h : b < n) : (powers base n).getD b 0 = base ^ b := by
   rw [powers, powersFrom_getD 1 base n b h, one_mul]
 
+/-- `powersFrom` has as many entries as asked. -/
+theorem powersFrom_length (acc base : E) : ∀ n, (powersFrom acc base n).length = n
+  | 0 => rfl
+  | n + 1 => by rw [powersFrom, List.length_cons, powersFrom_length _ base n]
+
+theorem powers_length (base : E) (n : ℕ) : (powers base n).length = n := powersFrom_length 1 base n
+
 theorem embP_eval (a : ℕ) (s : E) :
     (embP a).eval s = ∑ b ∈ range 24, if (rmfeEmbed.getD a 0).testBit b then s ^ b else 0 := by
   rw [eval_eq_sum_range' (n := 24) (by have := embP_natDegree a; omega)]

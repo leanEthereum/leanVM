@@ -36,7 +36,7 @@ def loops : List FnId :=
 /-- **Its exponent facts**: in each loop the last query's word `n_last` is `g^e`, `e < 512`, a level having fewer
 than `512` queries. -/
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
-  loops.map fun k ↦ (k, valf% «pcs_queries» «_loop0» "n_last", none, 512)
+  ((loops).map fun k ↦ (k, valf% «pcs_queries» «_loop0» "n_last", none, 512))
 
 /-- **Its semantic contracts** (`FnReg.semOf`): each specialisation's (`pqSem`), each loop's (`pqLoopSem`). -/
 def sems : List (FnId × SemC) :=

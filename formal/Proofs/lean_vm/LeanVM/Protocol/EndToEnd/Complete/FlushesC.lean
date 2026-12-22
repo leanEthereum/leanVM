@@ -335,6 +335,11 @@ def stateDerived (f : FlushesC) (pc fp : ℕ) (npc nfp : FormC) : FlushesC :=
 def stateStep (f : FlushesC) (pc fp : ℕ) : FlushesC :=
   f.stateDerived pc fp (FormC.col pc 1) (FormC.col fp)
 
+/-- `Flushes.constraints`. -/
+def constraints (f : FlushesC) (constraints : List FormC) : FlushesC :=
+  f.pair (FormC.const (.genPow 3) :: constraints)
+    (FormC.const (.genPow 3) :: constraints.map fun _ ↦ FormC.const .zero)
+
 /-- `Flushes.counted`. -/
 def counted (f : FlushesC) (pre : List FormC) (counter : FormC) (count : ℕ)
     (suffix : List FormC) : FlushesC :=
@@ -418,6 +423,7 @@ def flushesJumpC : FlushesC :=
   let pc := c "pc"
   let fp := c "fp"
   let b := c "b"
+  let cond := c "v_cond"
   let f : FlushesC := {}
   let f := f.stateDerived pc fp
     (((FormC.prod b (c "v_pc")).add (FormC.prod b pc 1)).add (FormC.col pc 1))
@@ -427,7 +433,9 @@ def flushesJumpC : FlushesC :=
       FormC.const .zero]
   let f := f.memoryCols (FormC.prod fp (c "o_c")) (c "cnt_c") [c "v_cond"]
   let f := f.memoryCols (FormC.prod fp (c "o_d")) (c "cnt_d") [c "v_pc"]
-  f.memoryCols (FormC.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
+  let f := f.memoryCols (FormC.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
+  f.constraints
+    [(FormC.col b).add (FormC.prod cond (c "w")), (FormC.prod cond b).add (FormC.col cond)]
 
 /-- `layout_limb(even, odd, flag, missing)`, symbolically. -/
 def layoutLimbC (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : FormC :=
@@ -575,10 +583,6 @@ theorem refSide_eval (t : Fin 6) (side : Side) {n : ℕ} (row : Fin n → K) :
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
     cases coords[k]? <;> rfl
   rw [Function.comp_apply, hd, evaluate_toForm]
-
-/-- `JUMP` has two constraints, the others none. -/
-theorem refNConstraints : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 0] := by
-  decide +kernel
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

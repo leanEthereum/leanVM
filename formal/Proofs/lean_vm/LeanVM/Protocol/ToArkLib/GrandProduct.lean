@@ -49,13 +49,10 @@ it, and its errors are `Typed.gkrErrors`. Its parts' completeness halves (`Gkr.o
 `Gkr.layerStepsComplete`) rest on the layer identities of
 `LeanVM.Protocol.ToCompPoly.ProductTree`.
 
-*Riders* are further tables computed from the public data and the oracles, each on at most `μ`
-variables. The input relation asks each to be zero; the output relation asks each extension to
-vanish at the low coordinates of `ζ` (`lowPoint`). They are for a protocol that reuses `ζ` as a
-zerocheck point; no definition reads them. A rider on no variable is one value: it states a
-condition on the public data and the oracles, carried unchanged from the input relation to the
-output relation, which no challenge can make true. The oracles pass through untouched, and there
-is no witness.
+Every relation also asks a *side condition* (`side`) on the public data and the oracles, carried
+unchanged from the input relation to the output relation, which no challenge can make true: a
+protocol's predicates that the argument does not touch travel through it this way. The oracles
+pass through untouched, and there is no witness.
 
 Written from the mathematics of the product-tree argument. The deployed verifier draws each
 layer's combiner at the start of the layer, as here (`verify_gkr_grand_products`,
@@ -109,34 +106,29 @@ abbrev pointOf {nside m : ℕ} (ctx : LayerCtx X F O nside m) : Vector F m := ct
 /-- The combiner of the layer. -/
 abbrev combinerOf {nside m : ℕ} (ctx : LayerCtx X F O nside m) : F := ctx.1.1.2
 
-/-- The low `τ` coordinates of a point. -/
+/-- The low `τ` coordinates of a point, where a protocol reading the output point evaluates a
+table on `τ ≤ μ` variables. -/
 def lowPoint {μ : ℕ} (ζ : Vector F μ) (τ : Fin (μ + 1)) : Vector F τ :=
   Vector.ofFn fun i ↦ ζ[i.val]'(by have := i.isLt; have := τ.isLt; omega)
 
 variable (nside μ : ℕ) (leaves : X → (∀ i, O i) → Fin nside → CMlPolynomialEval F μ)
-  (riders : X → (∀ i, O i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval F τ))
+  (side : X → (∀ i, O i) → Prop)
 
-/-- Every rider table is zero. -/
-def RidersZero (x : X) (o : ∀ i, O i) : Prop :=
-  ∀ r ∈ riders x o, ∀ i : Fin (2 ^ (r.1 : ℕ)), r.2[i] = 0
-
-/-- The input relation: every rider table is zero, and every tree's claimed root is the product
-of its leaves. -/
+/-- The input relation: the side condition holds, and every tree's claimed root is the product of
+its leaves. -/
 def relIn : Set (((X × (Fin nside → F)) × ∀ i, O i) × Unit) :=
-  {p | RidersZero μ riders p.1.1.1 p.1.2 ∧
-    ∀ s, p.1.1.2 s = ∏ i : Fin (2 ^ μ), (leaves p.1.1.1 p.1.2 s)[i]}
+  {p | side p.1.1.1 p.1.2 ∧ ∀ s, p.1.1.2 s = ∏ i : Fin (2 ^ μ), (leaves p.1.1.1 p.1.2 s)[i]}
 
-/-- The relation at layer `m`: every rider table is zero, and every tree's claimed value is the
+/-- The relation at layer `m`: the side condition holds, and every tree's claimed value is the
 extension of its level on `m` variables at the point. -/
 def layerRel (m : ℕ) : Set ((LayerStmt X F nside m × ∀ i, O i) × Unit) :=
-  {p | RidersZero μ riders p.1.1.1 p.1.2 ∧
+  {p | side p.1.1.1 p.1.2 ∧
     ∀ s, evalMle (layerTable (leaves p.1.1.1 p.1.2 s) m) p.1.1.2.1 = p.1.1.2.2 s}
 
-/-- The output relation: every tree's claimed value is the extension of its leaves at the point,
-and every rider's extension vanishes at the point's low coordinates. -/
+/-- The output relation: the side condition holds, and every tree's claimed value is the
+extension of its leaves at the point. -/
 def relOut : Set ((LayerStmt X F nside μ × ∀ i, O i) × Unit) :=
-  {p | (∀ s, evalMle (leaves p.1.1.1 p.1.2 s) p.1.1.2.1 = p.1.1.2.2 s) ∧
-    ∀ r ∈ riders p.1.1.1 p.1.2, evalMle r.2 (lowPoint p.1.1.2.1 r.1) = 0}
+  {p | side p.1.1.1 p.1.2 ∧ ∀ s, evalMle (leaves p.1.1.1 p.1.2 s) p.1.1.2.1 = p.1.1.2.2 s}
 
 /-! ## The layer's sumcheck -/
 
@@ -209,12 +201,12 @@ def weights : SumcheckRound.Weights F (LayerX X F nside m) :=
   SumcheckRound.normalizedWeights fun x ↦ x.1.2.1
 
 /-- The family of claims of the layer's sumcheck: the eq-weighted partial sums of the summand,
-the honest polynomials, the normalized domain, and the riders' condition. -/
+the honest polynomials, the normalized domain, and the side condition. -/
 def family : SumcheckRound.Family F (LayerX X F nside m) O Unit (2 ^ ρ) where
   claim := fun ctx j cv ↦ partialSum (summand nside μ leaves ρ m ctx) (pointOf ctx) j cv
   poly := roundPoly nside μ leaves ρ m
   weight := weights nside m
-  inv := fun ctx _ _ ↦ RidersZero μ riders (dataOf ctx) (oraclesOf ctx)
+  inv := fun ctx _ _ ↦ side (dataOf ctx) (oraclesOf ctx)
 
 omit [∀ i, OracleInterface (O i)] in
 /-- The honest polynomial's value at `x` is the partial sum with one more coordinate fixed to
@@ -264,7 +256,7 @@ private theorem roundPoly_check (ctx : LayerCtx X F O nside m) {j : ℕ} (hj : j
 
 omit [∀ i, OracleInterface (O i)] in
 /-- The layer's family is honest. -/
-theorem family_honest : (family nside μ leaves riders ρ m).Honest m where
+theorem family_honest : (family nside μ leaves side ρ m).Honest m where
   check := fun ctx _ c hj ↦ roundPoly_check nside μ leaves ρ m ctx hj c
   next := fun ctx _ c x hj ↦ roundPoly_eval nside μ leaves ρ m ctx hj c x
   inv_push := fun _ _ _ _ _ h ↦ h
@@ -319,11 +311,11 @@ theorem partialSum_summand_zero (hm : m + ρ ≤ μ) (s : LayerStmt X F nside m)
 
 omit [DecidableEq F] [SampleableType F] [∀ i, OracleInterface (O i)] in
 /-- From the layer relation, the combined claim at any challenge is the partial sum of the
-summand with nothing fixed, and the riders' condition carries over. -/
+summand with nothing fixed, and the side condition carries over. -/
 private theorem lambdaNext_mem_rel (hm : m + ρ ≤ μ) (s : LayerStmt X F nside m) (o : ∀ i, O i)
     (l : F)
-    (h : ((s, o), ()) ∈ layerRel nside μ leaves riders m) :
-    ((lambdaNext nside m s l, o), ()) ∈ SumcheckRound.rel (family nside μ leaves riders ρ m) 0 := by
+    (h : ((s, o), ()) ∈ layerRel nside μ leaves side m) :
+    ((lambdaNext nside m s l, o), ()) ∈ SumcheckRound.rel (family nside μ leaves side ρ m) 0 := by
   obtain ⟨hz, hval⟩ := h
   refine ⟨hz, ?_⟩
   change (lambdaNext nside m s l).2.2 =
@@ -335,12 +327,12 @@ private theorem lambdaNext_mem_rel (hm : m + ρ ≤ μ) (s : LayerStmt X F nside
 omit [∀ i, OracleInterface (O i)] [DecidableEq F] in
 /-- Typed completeness of the combiner. -/
 theorem lambdaComplete (hm : m + ρ ≤ μ) {relS : Set ((S × ∀ i, O i) × Unit)}
-    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves riders m) :
+    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves side m) :
     Typed.Complete (lambdaStep nside m inp) relS
-      (SumcheckRound.rel (family nside μ leaves riders ρ m) 0) :=
+      (SumcheckRound.rel (family nside μ leaves side ρ m) 0) :=
   Typed.batchComplete fun s o w h l ↦ by
     cases w
-    exact lambdaNext_mem_rel nside μ leaves riders ρ m hm (inp s) o l (hinp s o () h)
+    exact lambdaNext_mem_rel nside μ leaves side ρ m hm (inp s) o l (hinp s o () h)
 
 /-! ## The descendants -/
 
@@ -373,10 +365,10 @@ def sendChildren :
     (fun p ↦ children nside μ leaves ρ m p.1.1.1.1.1 p.1.2 p.1.1.2.1) (combineCheck nside ρ m)
     (childNext nside ρ m)
 
-/-- The relation after the descendants' message, with `i` combination challenges drawn: every
-rider table is zero, and the trees' values are the honest ones at the sumcheck's point. -/
+/-- The relation after the descendants' message, with `i` combination challenges drawn: the side
+condition holds, and the trees' values are the honest ones at the sumcheck's point. -/
 def childRel (i : ℕ) : Set ((InterpStmt X F nside m ρ i × ∀ j, O j) × Unit) :=
-  {p | RidersZero μ riders p.1.1.1.1 p.1.2 ∧
+  {p | side p.1.1.1.1 p.1.2 ∧
     p.1.1.1.2.2 = children nside μ leaves ρ m p.1.1.1.1 p.1.2 p.1.1.1.2.1}
 
 omit [SampleableType F] [∀ i, OracleInterface (O i)] in
@@ -384,7 +376,7 @@ omit [SampleableType F] [∀ i, OracleInterface (O i)] in
 summand at the point, the combination of the descendants' products. -/
 private theorem combineCheck_children (s : SumcheckRound.Stmt (LayerX X F nside m) F m)
     (o : ∀ i, O i)
-    (h : ((s, o), ()) ∈ SumcheckRound.rel (family nside μ leaves riders ρ m) m) :
+    (h : ((s, o), ()) ∈ SumcheckRound.rel (family nside μ leaves side ρ m) m) :
     combineCheck nside ρ m s (children nside μ leaves ρ m s.1.1.1 o s.2.1) = true := by
   obtain ⟨-, hclaim⟩ := h
   rw [combineCheck, decide_eq_true_eq, hclaim]
@@ -400,11 +392,11 @@ private theorem combineCheck_children (s : SumcheckRound.Stmt (LayerX X F nside 
 omit [∀ i, OracleInterface (O i)] [SampleableType F] in
 /-- Typed completeness of the descendants' message. -/
 theorem childrenComplete : Typed.Complete (sendChildren nside μ leaves ρ m)
-    (SumcheckRound.rel (family nside μ leaves riders ρ m) m)
-    (childRel nside μ leaves riders ρ m 0) :=
+    (SumcheckRound.rel (family nside μ leaves side ρ m) m)
+    (childRel nside μ leaves side ρ m 0) :=
   Typed.sendCheckedComplete fun s o w h ↦ by
     cases w
-    exact ⟨combineCheck_children nside μ leaves riders ρ m s o h, h.1, rfl⟩
+    exact ⟨combineCheck_children nside μ leaves side ρ m s o h, h.1, rfl⟩
 
 /-! ## The combination challenges -/
 
@@ -439,8 +431,8 @@ def interpolate : Typed.Def O (InterpStmt X F nside m ρ 0) Unit (LayerStmt X F 
 omit [DecidableEq F] [SampleableType F] [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] in
 /-- The values interpolated at `u` are the level below at the new point `(u, c)`. -/
 private theorem interpDone_mem (s : InterpStmt X F nside m ρ ρ) (o : ∀ i, O i)
-    (hin : ((s, o), ()) ∈ childRel nside μ leaves riders ρ m ρ) :
-    ((interpDone nside ρ m s, o), ()) ∈ layerRel nside μ leaves riders (m + ρ) := by
+    (hin : ((s, o), ()) ∈ childRel nside μ leaves side ρ m ρ) :
+    ((interpDone nside ρ m s, o), ()) ∈ layerRel nside μ leaves side (m + ρ) := by
   obtain ⟨hz, hch⟩ := hin
   refine ⟨hz, fun t ↦ ?_⟩
   show _ = evalMle (s.1.2.2 t) s.2
@@ -450,8 +442,8 @@ private theorem interpDone_mem (s : InterpStmt X F nside m ρ ρ) (o : ∀ i, O 
 omit [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] [DecidableEq F] in
 /-- Typed completeness of the first `i` combination challenges. -/
 theorem interpPrefixComplete : (i : ℕ) →
-    Typed.Complete (interpPrefix nside ρ m i) (childRel nside μ leaves riders ρ m 0)
-      (childRel nside μ leaves riders ρ m i)
+    Typed.Complete (interpPrefix nside ρ m i) (childRel nside μ leaves side ρ m 0)
+      (childRel nside μ leaves side ρ m i)
   | 0 => Typed.passThroughComplete fun _ _ _ h ↦ h
   | i + 1 =>
     (interpPrefixComplete i).append (Typed.sampleChallengeComplete fun _ _ _ h ↦ ⟨rfl, fun _ ↦ h⟩)
@@ -459,16 +451,16 @@ theorem interpPrefixComplete : (i : ℕ) →
 omit [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] [DecidableEq F] in
 /-- Typed completeness of the combination challenges. -/
 theorem interpolateComplete : Typed.Complete (interpolate nside ρ m)
-    (childRel nside μ leaves riders ρ m 0) (layerRel nside μ leaves riders (m + ρ)) :=
+    (childRel nside μ leaves side ρ m 0) (layerRel nside μ leaves side (m + ρ)) :=
   match ρ with
   | 0 => Typed.passThroughComplete fun s o w hin ↦ by
     cases w
-    exact interpDone_mem nside μ leaves riders 0 m s o hin
+    exact interpDone_mem nside μ leaves side 0 m s o hin
   | ρ' + 1 =>
-    (interpPrefixComplete nside μ leaves riders (ρ' + 1) m ρ').append
+    (interpPrefixComplete nside μ leaves side (ρ' + 1) m ρ').append
       (Typed.sampleChallengeComplete fun s o w hin ↦ by
         cases w
-        exact ⟨rfl, fun u ↦ interpDone_mem nside μ leaves riders (ρ' + 1) m _ o ⟨hin.1, hin.2⟩⟩)
+        exact ⟨rfl, fun u ↦ interpDone_mem nside μ leaves side (ρ' + 1) m _ o ⟨hin.1, hin.2⟩⟩)
 
 /-! ## A step down -/
 
@@ -484,14 +476,14 @@ def layerStep : Typed.Def O S Unit (LayerStmt X F nside (m + ρ)) Unit
 omit [∀ i, OracleInterface (O i)] in
 /-- Typed completeness of a step whose level below exists. -/
 theorem layerStepComplete (hm : m + ρ ≤ μ) {relS : Set ((S × ∀ i, O i) × Unit)}
-    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves riders m) :
+    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves side m) :
     Typed.Complete (layerStep nside μ leaves ρ m inp) relS
-      (layerRel nside μ leaves riders (m + ρ)) :=
-  (((lambdaComplete nside μ leaves riders ρ m inp hm hinp).append
-    (SumcheckRound.roundsComplete (family nside μ leaves riders ρ m) m
-      (family_honest nside μ leaves riders ρ m) m 0 (Nat.zero_add m))).append
-    (childrenComplete nside μ leaves riders ρ m)).append
-    (interpolateComplete nside μ leaves riders ρ m)
+      (layerRel nside μ leaves side (m + ρ)) :=
+  (((lambdaComplete nside μ leaves side ρ m inp hm hinp).append
+    (SumcheckRound.roundsComplete (family nside μ leaves side ρ m) m
+      (family_honest nside μ leaves side ρ m) m 0 (Nat.zero_add m))).append
+    (childrenComplete nside μ leaves side ρ m)).append
+    (interpolateComplete nside μ leaves side ρ m)
 
 end Layer
 
@@ -500,14 +492,14 @@ variable [DecidableEq F] [SampleableType F]
 /-! ## The whole argument -/
 
 omit [BEq F] [LawfulBEq F] [DecidableEq F] [SampleableType F] [∀ i, OracleInterface (O i)] in
-/-- The relation at the leaves gives the output relation: the level on `μ` variables is the
-leaves, and a zero table has a zero extension everywhere. -/
-private theorem layerRel_subset_relOut :
-    layerRel nside μ leaves riders μ ⊆ relOut nside μ leaves riders := by
-  intro p ⟨hz, hval⟩
-  refine ⟨fun t ↦ by rw [← hval t, layerTable_self], fun r hr ↦ ?_⟩
-  rw [evalMle_eq_sum]
-  exact Finset.sum_eq_zero fun i _ ↦ by rw [hz r hr i, zero_mul]
+/-- The relation at the leaves is the output relation, across the equality of layers: the level on
+`μ` variables is the leaves. -/
+theorem layerRel_iff_relOut {k : ℕ} (h : k = μ) (s : LayerStmt X F nside k) (o : ∀ i, O i) :
+    ((s, o), ()) ∈ layerRel nside μ leaves side k ↔
+      (((s.1, (Vector.cast h s.2.1, s.2.2)), o), ()) ∈ relOut nside μ leaves side := by
+  subst h
+  refine and_congr Iff.rfl (forall_congr' fun t ↦ ?_)
+  simp only [layerTable_self, Vector.cast_rfl]
 
 /-- The radix-four steps, as a typed component. -/
 def layerSteps : (k m : ℕ) → m + 2 * k = μ →
@@ -518,14 +510,13 @@ def layerSteps : (k m : ℕ) → m + 2 * k = μ →
 omit [∀ i, OracleInterface (O i)] in
 /-- Typed completeness of the radix-four steps. -/
 theorem layerStepsComplete : (k m : ℕ) → (h : m + 2 * k = μ) →
-    Typed.Complete (layerSteps nside μ leaves k m h) (layerRel nside μ leaves riders m)
-      (relOut nside μ leaves riders)
+    Typed.Complete (layerSteps nside μ leaves k m h) (layerRel nside μ leaves side m)
+      (relOut nside μ leaves side)
   | 0, m, h => Typed.passThroughComplete fun s o w hin ↦ by
-    have hm : m = μ := by omega
-    subst hm
-    exact layerRel_subset_relOut nside m leaves riders (by simpa only [Vector.cast_rfl] using hin)
+    cases w
+    exact (layerRel_iff_relOut nside μ leaves side (by omega) s o).mp hin
   | k + 1, m, h =>
-    (layerStepComplete nside μ leaves riders 2 m id (by omega) fun _ _ _ h ↦ h).append
+    (layerStepComplete nside μ leaves side 2 m id (by omega) fun _ _ _ h ↦ h).append
       (layerStepsComplete k (m + 2) (by omega))
 
 /-- The roots as the statement at layer `0`, whose point is empty. -/
@@ -535,8 +526,8 @@ omit [BEq F] [LawfulBEq F] [DecidableEq F] [SampleableType F] [∀ i, OracleInte
 /-- Roots are the products of their leaves exactly when, read as the statement at layer `0`,
 they are the trees' values there. -/
 theorem relIn_iff_layerRel_zero (s : X × (Fin nside → F)) (o : ∀ i, O i) :
-    ((s, o), ()) ∈ relIn nside μ leaves riders ↔
-      ((rootStmt nside s, o), ()) ∈ layerRel nside μ leaves riders 0 := by
+    ((s, o), ()) ∈ relIn nside μ leaves side ↔
+      ((rootStmt nside s, o), ()) ∈ layerRel nside μ leaves side 0 := by
   refine and_congr Iff.rfl (forall_congr' fun t ↦ ?_)
   show s.2 t = ∏ i : Fin (2 ^ μ), (leaves s.1 o t)[i] ↔
     evalMle (layerTable (leaves s.1 o t) 0) #v[] = s.2 t
@@ -559,15 +550,15 @@ def odd : (r : ℕ) → r ≤ 1 →
 omit [∀ i, OracleInterface (O i)] in
 /-- Typed completeness of the first step. -/
 theorem oddComplete : (r : ℕ) → (hr : r ≤ 1) → r ≤ μ →
-    Typed.Complete (odd nside μ leaves r hr) (relIn nside μ leaves riders)
-      (layerRel nside μ leaves riders r)
+    Typed.Complete (odd nside μ leaves r hr) (relIn nside μ leaves side)
+      (layerRel nside μ leaves side r)
   | 0, _, _ => Typed.passThroughComplete fun s o w h ↦ by
     cases w
-    exact (relIn_iff_layerRel_zero nside μ leaves riders s o).mp h
+    exact (relIn_iff_layerRel_zero nside μ leaves side s o).mp h
   | 1, _, hμ =>
-    layerStepComplete nside μ leaves riders 1 0 (rootStmt nside) hμ fun s o w h ↦ by
+    layerStepComplete nside μ leaves side 1 0 (rootStmt nside) hμ fun s o w h ↦ by
       cases w
-      exact (relIn_iff_layerRel_zero nside μ leaves riders s o).mp h
+      exact (relIn_iff_layerRel_zero nside μ leaves side s o).mp h
   | _ + 2, h, _ => absurd h (by omega)
 
 end Gkr
@@ -575,7 +566,6 @@ end Gkr
 variable {F : Type} [Field F] [BEq F] [LawfulBEq F] [DecidableEq F] [SampleableType F]
   {X : Type} {ι : Type} {O : ι → Type} [∀ i, OracleInterface (O i)]
   (nside μ : ℕ) (leaves : X → (∀ i, O i) → Fin nside → CMlPolynomialEval F μ)
-  (riders : X → (∀ i, O i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval F τ))
 
 /-- The grand-product argument, as a typed component at the slot `Typed.gkrSlot F nside μ`. -/
 def gkr : Typed.Def O (X × (Fin nside → F)) Unit (Gkr.LayerStmt X F nside μ) Unit

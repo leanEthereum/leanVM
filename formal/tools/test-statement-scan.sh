@@ -667,6 +667,52 @@ NAME="--codeowners: owner without @" \
   EXPECT="statement/guard file \`formal/Bridge/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.handle" "$TMP/co_repo/formal"
 
+# The leanVM statement (`Bridge/VmAsm/Statement/`) can see its caller contract and ingested code, but the caller
+# contract cannot reach the verification model, which is no module of `Bridge/` the fence names.
+b="$TMP/co_repo/formal/Bridge"
+vm="$TMP/co_repo/formal/Proofs/lean_vm_asm"
+mkdir -p "$b/VmAsm/Statement" "$b/NativeVm" "$b/NativeRustcVmX64/Code" "$vm/VmAsm"
+cat > "$b/VmAsm/Statement/X64.lean" <<'EOF'
+module
+public import Bridge.NativeVm.Entry
+public import Bridge.NativeRustcVmX64.Code.Vm
+EOF
+cat > "$b/NativeVm/Entry.lean" <<'EOF'
+module
+def ctxWords : Nat := 10
+EOF
+cat > "$b/NativeRustcVmX64/Code/Vm.lean" <<'EOF'
+module
+public meta import Bridge.RustcIngest.X64
+EOF
+cat > "$vm/lakefile.toml" <<'EOF'
+name = "lean-vm-asm"
+[[require]]
+name = "bridge"
+path = "../../Bridge"
+[[lean_lib]]
+name = "VmAsm"
+roots = ["VmAsm.X64"]
+EOF
+cat > "$vm/VmAsm/X64.lean" <<'EOF'
+module
+public import Bridge.VmAsm.Statement.X64
+EOF
+co="$TMP/co_repo/.github/CODEOWNERS"
+NAME="--codeowners: missing VM root witness" \
+  EXPECT="statement/guard file \`formal/Proofs/lean_vm_asm/VmAsm/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$co" "$TMP/co_repo/formal"
+printf '%s\n' "/formal/Proofs/lean_vm_asm/VmAsm/ @owner" "/formal/Bridge/VmAsm/ @owner" \
+  "/formal/Bridge/NativeVm/ @owner" "/formal/Bridge/NativeRustcVmX64/ @owner" >> "$co"
+NAME="VM statement can use its caller contract and ingested code" \
+  expect_accept statement-scan.py --codeowners "$co" "$TMP/co_repo/formal"
+printf 'module\npublic import Bridge.NativeVm.Model.Verify\n' > "$b/NativeVm/Entry.lean"
+echo "module" > "$b/NativeVm/Model.lean"
+mkdir -p "$b/NativeVm/Model" && echo "module" > "$b/NativeVm/Model/Verify.lean"
+NAME="VM caller contract importing a model module the fence does not name" \
+  EXPECT="statement module forbids \`import Bridge.NativeVm.Model.Verify\`" \
+  expect_reject statement-scan.py "$TMP/co_repo/formal"
+
 # A lone carriage return: Lean ends the line comment only at the newline, so the import is read, while a
 # reader with universal newlines ends it at the return and reads `/-` as an opener that hides the import.
 make_tree "$TMP/lone_cr"

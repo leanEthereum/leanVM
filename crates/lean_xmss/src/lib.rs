@@ -1,13 +1,10 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as specified in the [leanXMSS specification],
-//! so a key signs at `2^32` leaf indices. A public key is the specification's 40 bytes, `P | root`. A signature is the
-//! specification's 2264 bytes: its 4-byte big-endian leaf index, the randomizer, the chain values and the path. A
-//! verification is 114 Keccak-256 calls, 126 permutations.
+//! so a key signs at up to `2^32` leaf indices. A public key is the specification's 40 bytes, `P | root`. A signature
+//! is the specification's 2264 bytes: its 4-byte big-endian leaf index, the randomizer, the chain values and the path.
+//! A verification is 114 Keccak-256 calls, 126 permutations.
 //!
-//! [`key_gen`] builds the specification's key, hashing every one of its `2^32` one-time keys.
-//! [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of leaf indices only, for testnets and custom
-//! setups: its public key is not the specification's. A key's public parameter `P` and its randomizer's secret
-//! `SK.prf` are SHAKE256 of its seed and its range: keys of one seed over different ranges share the seed and, unless
-//! their `P` collide, no hash input.
+//! [`LeanXmssExpandedSecretKey::pruned`] is the specification's `keygen S b`: a key with the leaf indices `0..2^b`.
+//! [`key_gen`] is the full key, `b = 32`. Never use one seed with two values of `b`.
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 20 bytes, `H` Keccak-256, with a 20-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 20-byte values concatenated (the `hash` module). The message

@@ -169,7 +169,7 @@ theorem leanVmPhases_honest {prog : LeanIsaProgram} {s : Sizes} {input : PublicI
   refine ⟨fun cs ↦ ?_, fun bus hb cs ↦ ?_, fun _ htrue z hl cs ↦ ?_, fun r hr cs ↦ ?_⟩
   · dsimp only [leanVmPhases]
     exact follows_verifyBusBalance hq cs
-  · exact follows_tablePhase hq.1 bus hb cs
+  · exact follows_tablePhase bus hb cs
   · exact follows_keccakPhase prog s q hq.1 htrue z hl cs
   · exact follows_ringSwitch_leanIsa r hr cs
 

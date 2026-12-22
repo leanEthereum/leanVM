@@ -1,0 +1,30 @@
+[package]
+name = "leanvm-native-vm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, outside the repository's: tested with `cargo test --release` here, compiled to
+# assembly by `build.sh`.
+[workspace]
+
+[lib]
+name = "native_vm"
+path = "src/lib.rs"
+
+[features]
+# The carry-less 64x64 product by the processor's instruction (`pclmulqdq` on x86-64, `pmull` on
+# AArch64) instead of integer multiplication, chosen when compiling, with no check of the processor.
+# `cargo test --release --features hw-clmul`; `../build.sh --hw-clmul DIR` for its assembly.
+hw-clmul = []
+
+[dev-dependencies]
+# The deployed verifier, the reference the tests compare with.
+verifier = { path = "../../../../crates/verifier" }
+
+[profile.release]
+debug-assertions = false
+overflow-checks = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(vm_asm)"] }

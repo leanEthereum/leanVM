@@ -1,7 +1,7 @@
 % !TeX root = ../drafts/06-bus-interactions.tex
 \section{Bus interactions}\label{sec:omc}
 
-The machine runs three interactions on the bus, differentiated by their domain separators (\S\ref{sec:m3}): the VM state, the read-only memory and the public bytecode. The last two are lookups using offline memory checking~\cite{BEGKN94}.
+The machine runs four interactions on the bus, differentiated by their domain separators (\S\ref{sec:m3}): the VM state, the read-only memory, the public bytecode and the constraints. The memory and the bytecode are lookups using offline memory checking~\cite{BEGKN94}.
 
 \subsection{VM State}\label{sec:state}
 
@@ -93,6 +93,10 @@ The bytecode is an array of $2^{\kbc}$ instructions, $\kbc \le 30$ (\S\ref{sec:e
   \opc{XOR}=\gen^{0},\ \ \opc{MUL}=\gen^{1},\ \ \opc{SET}=\gen^{2},\ \ \opc{DRF}=\gen^{3},\ \ \opc{JMP}=\gen^{4},\ \ \opc{KEC}=\gen^{5}.
 \]
 The program is public, i.e.\ not committed: the verifier evaluates it directly.
+
+\subsection{Constraints}\label{sec:constraints}
+
+The constraint interaction uses domain separator $\dsep{CONS}=\gen^{3}$. A row whose columns must satisfy the constraints $C_1=\dots=C_k=0$, each $C_i$ a polynomial of degree at most $d$ and $k<m$ so that the tuple fits the bus, pushes $\tup{\dsep{CONS},C_1,\dots,C_k}$ and pulls $\tup{\dsep{CONS},0,\dots,0}$. No other flush carries $\dsep{CONS}$, so balance makes every pushed tuple $\tup{\dsep{CONS},0,\dots,0}$: each $C_i$ vanishes on every executed row. Only \texttt{JUMP} has constraints (\S\ref{sec:tab-jump}).
 
 \subsection{The index column}\label{sec:idxcol}
 
