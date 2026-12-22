@@ -26,6 +26,10 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrEval",
   "ProverAsmModelKeccakGkrTernary",
   "ProverAsmModelKeccakGkrPower",
+  "ProverAsmMle",
+  "ProverAsmModelKeccakGkrWitness",
+  "ProverAsmModelTrace",
+  "ProverAsmModelKeccakGkrClmul",
 ]
 
 [leanOptions]
@@ -291,3 +295,31 @@ globs = ["ProverAsm.Model.KeccakGkr.Eval.+"]
 name = "ProverAsmModelKeccakGkrPower"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Power.+"]
+
+# The multilinear helpers of `multilinear.rs`, `g_powers` and `BitFold::new`, as Rust-shaped
+# models, each proved equal to the specification (`Spec/Prover/Mle.lean`, `KeccakTables.lean`, `Spec/Field.lean`).
+[[lean_lib]]
+name = "ProverAsmMle"
+roots = []
+globs = ["ProverAsm.Mle.+"]
+
+# The Keccak GKR witness build of `keccak_gkr::witness`: its Rust-shaped model, the footprints of
+# its parallel chunks, and the model against `Spec.Prover.KeccakLayer`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrWitness"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Witness.+"]
+
+# The executor's trace rows (`crates/prover/lean_vm_core/src/cpu/trace.rs`): the chunked row buffer,
+# the rows a step records, and their expansion to the rows of `Spec/Prover/Witness.lean`.
+[[lean_lib]]
+name = "ProverAsmModelTrace"
+roots = []
+globs = ["ProverAsm.Model.Trace.+"]
+
+# The Keccak GKR prover's carry-less kernels (`keccak_gkr::{clmul, skip_clmul, basis, protocol}`):
+# their models on `ymm` lanes, and the models' equivalence to `Spec/Prover/KeccakLayer.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrClmul"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
