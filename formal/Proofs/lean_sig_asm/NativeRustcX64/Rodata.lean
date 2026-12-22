@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcX64.Spec.Keccak
+public meta import NativeRustcX64.Spec.Keccak
 
 /-!
 # The round constants in rustc's data

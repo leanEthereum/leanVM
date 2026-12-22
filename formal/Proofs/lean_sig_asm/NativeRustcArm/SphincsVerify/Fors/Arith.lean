@@ -2,6 +2,8 @@ module
 
 public import NativeRustcArm.SphincsVerify.Rev
 public import NativeRustcArm.SphincsVerify.Ubfm
+public meta import Elf.Arm.Sym.Basic
+public meta import NativeRustc.Sphincs.Model
 
 /-!
 # The arithmetic of the trees' words

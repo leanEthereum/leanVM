@@ -5,6 +5,7 @@ public import NativeRustcArm.WotsLeaf.SumDef
 public import NativeRustcArm.WotsLeaf.Bytes
 public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 public meta import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
+public meta import NativeRustcArm.WotsLeaf.Bytes
 public meta import NativeRustcArm.WotsLeaf.SumDef
 
 /-!

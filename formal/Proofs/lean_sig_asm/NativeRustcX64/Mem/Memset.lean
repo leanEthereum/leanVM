@@ -3,6 +3,9 @@ module
 public import Bridge.NativeRustcX64.Code.Common.Memset.Names
 
 public import NativeRustcX64.Mem.MemsetBlocks
+public meta import Elf.X64.Sym.Run
+public meta import NativeRustcX64.Mem.Common
+public meta import NativeRustcX64.Mem.MemsetBlocks
 
 /-!
 # `memset` meets its contract

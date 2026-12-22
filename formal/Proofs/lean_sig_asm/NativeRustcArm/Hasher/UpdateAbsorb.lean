@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
 
 public import NativeRustcArm.Hasher.UpdateB5
+public meta import NativeRustcArm.Hasher.UpdateExec
 
 /-!
 # `Hasher::update`'s loop: absorbing a full buffer

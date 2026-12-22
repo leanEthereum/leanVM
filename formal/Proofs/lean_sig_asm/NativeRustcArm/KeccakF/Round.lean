@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
 
 public import NativeRustcArm.KeccakF.RoundLanes
+public meta import NativeRustcArm.KeccakF.Inv
 
 /-!
 # One turn of `keccak_f`'s round loop

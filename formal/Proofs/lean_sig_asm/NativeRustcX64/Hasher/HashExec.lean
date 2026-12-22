@@ -4,6 +4,7 @@ public import Elf.X64.Sym
 public import Bridge.NativeRustcX64.Code.Common.Hash
 public import NativeRustcX64.Hasher.FinalizeExec
 public meta import Bridge.NativeRustcX64.Code.Common.Hash
+public meta import NativeRustcX64.Hasher.FinalizeExec
 
 /-!
 # `keccak256::hash`'s blocks, run by the symbolic executor (x86-64)

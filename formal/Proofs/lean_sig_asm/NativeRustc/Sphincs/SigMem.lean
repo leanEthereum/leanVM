@@ -2,6 +2,7 @@ module
 
 public import NativeRustc.Sphincs.Model
 import Mathlib.Tactic.IntervalCases
+public meta import NativeRustc.Sphincs.Model
 
 /-!
 # The parsed signature in rustc's layout

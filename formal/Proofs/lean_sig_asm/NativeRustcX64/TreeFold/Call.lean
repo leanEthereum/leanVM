@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcX64.TreeFold.Inv
+public meta import NativeRustcX64.Spec.Keccak
 
 /-!
 # What a call from `tree_fold` needs (x86-64)

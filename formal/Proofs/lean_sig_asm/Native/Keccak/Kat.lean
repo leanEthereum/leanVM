@@ -1,6 +1,7 @@
 module
 
 public import Spec.Keccak
+public meta import Spec.Keccak
 
 /-!
 # Ethereum Keccak-256 Known-Answer Tests (KATs)

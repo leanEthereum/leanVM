@@ -3,6 +3,7 @@ module
 public import Elf.Arm.Sym.Simp
 public import NativeRustc.Sphincs.Model
 import Mathlib.Tactic.IntervalCases
+public meta import Kraken.AArch64.Semantics
 
 /-!
 # The digest's bit loop, bit by bit
