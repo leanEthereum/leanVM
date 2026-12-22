@@ -158,6 +158,8 @@ theorem push_mem (he : Entry c) {t : Nat} (ht : t < 2) {A : Cut2} {g : Nat → B
     ∃ j gs, j < (slotsM c t).length ∧
       g 71 = BitVec.ofNat 64 ((slotsM c t).length - j - grpSize ((slotsM c t).length - j)) ∧
       g 102 = BitVec.ofNat 64 gs.length ∧ gs.length + 1 ≤ (g 100).toNat ∧
+      g 72 = slotsBuf g t + BitVec.ofNat 64 (8 * j) ∧
+      (g 73).toNat = grpSize ((slotsM c t).length - j) ∧
       ScanK c (grpsBl g) g st'.data ∧ Prior c 2 g st'.data ∧ st'.data.df = false ∧
       ∀ g' : Nat → BitVec 64, (∀ i ∈ [100, 101, 103, 105], g' i = g i) →
         g' 102 = BitVec.ofNat 64 (gs.length + 1) →
@@ -273,7 +275,7 @@ theorem push_mem (he : Entry c) {t : Nat} (ht : t < 2) {A : Cut2} {g : Nat → B
   rw [Nat.add_zero] at hE0
   have ht64 : (Sym.lit t).eval env = BitVec.ofNat 64 t := rfl
   rw [ht64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hE0
-  refine ⟨j, gs, hj, h71, hgd.len, hroom, ⟨hk0.k, hrun', hk0.cw, hk0.cwLen, hk0.bw, hk0.bwLen⟩,
+  refine ⟨j, gs, hj, h71, hgd.len, hroom, hgd.start, h73, ⟨hk0.k, hrun', hk0.cw, hk0.cwLen, hk0.bw, hk0.bwLen⟩,
     hp', hdf, fun g' e h102' h72' ↦ hgd.push hp ht hj (by omega) hnw hagS hagG hE0 hE1
       (by rw [← h73]; exact hE2) e h102' h72'⟩
 
