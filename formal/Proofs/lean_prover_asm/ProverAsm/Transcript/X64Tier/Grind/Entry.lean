@@ -22,7 +22,7 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open NativeRustcX64.Hasher NativeProver.Transcript
+open NativeRustcX64.Hasher NativeProver.Transcript NativeRustcProverX64.Transcript
 open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -50,6 +50,26 @@ whose nonce's absorption is the state's, with `p < 4` scalars waiting (ghost 30)
 def Pj0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P0 c g d ∧ (g 30).toNat < 4 ∧ ∃ s, FsAt d.dmem (g 17 + BitVec.ofNat 64 184) s ∧
     s.pending.length = (g 30).toNat ∧ nonced s = nonced c.sponge
+
+/-- After the copy's `duplex`: the state as at the entry, four scalars waited, the copy a state of
+the `duplexed` sponge. -/
+def Pd0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  P0 c g d ∧ c.sponge.pending.length = 4 ∧
+    FsAt d.dmem (g 17 + BitVec.ofNat 64 184) (duplexed c.sponge)
+
+/-- With four scalars waiting, the zero nonce's absorption duplexes first. -/
+theorem nonced_duplexed {s : Sponge} (h : s.pending.length = 4) : nonced (duplexed s) = nonced s := by
+  simp [nonced, absorb, duplexed, duplex, h, rateScalars]
+
+/-- The count of a state at offset `o` of a region, as the environment loads it. -/
+theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
+    (h : FsAt env.mem0 (env.base r + BitVec.ofNat 64 o) s) :
+    env.load r (o + 232) 8 = BitVec.ofNat 64 s.pending.length := by
+  obtain ⟨B, hB, hat⟩ := h
+  have := BytesAt.drop hat 232
+  rw [drop_count hB, addr_add] at this
+  rw [load_word this]
+  rfl
 
 /-! ## The copy -/
 
@@ -143,6 +163,44 @@ theorem frame_ps : Apart (rspOf c.m0 - BitVec.ofNat 64 672) 680 c.ps psSize := b
   rw [hst, hs] at ha
   omega
 
+omit [Kraken.Labels] he in
+/-- The stack holds `duplex`'s below the frame. -/
+theorem n_dup (c : Call) : 672 + duplexStack ≤ c.n := by
+  have h1 : duplexStack = 296 := rfl
+  have h2 : ProverAsm.Statement.Keccak.firstNonceStack = 2680 := rfl
+  show 672 + duplexStack ≤ grindStack c.S
+  unfold grindStack
+  omega
+
+/-- The frame is apart from the tables, the state and its blocks. -/
+theorem frame_rest {r : Region} (hr : r ∈ c.rest) :
+    Apart (rspOf c.m0 - BitVec.ofNat 64 672) 680 r.1 r.2 := by
+  have ha := he.stk_apart r hr
+  have hg := base_toNat he
+  have hs := stk_toNat he
+  have hn := n_ge c
+  have := he.stack.1
+  have hst : c.stk.2 = c.n + 8 := rfl
+  rw [hst] at ha
+  refine Apart.sub ha (by rw [hs, hg]; omega) (by rw [hs, hg]; omega)
+
+omit [Kraken.Labels] he in
+theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
+  rw [ProverAsm.Statement.Keccak.rcBytes, List.length_flatMap]
+  simp only [NativeRustc.length_wordBytes]
+  rfl
+
+omit he in
+/-- The round constants are among the tables. -/
+theorem rc_rest : (Statement.TranscriptTier.rcAddr, rcSize) ∈ c.rest := by
+  refine List.mem_append_left _ ?_
+  have h : (Statement.TranscriptTier.rcAddr, rcSize) =
+      ((Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec,
+        ProverAsm.Statement.Keccak.rcBytes.length) := by
+    rw [rcBytes_length]
+  rw [h]
+  exact List.mem_cons_self ..
+
 end
 
 section
@@ -202,9 +260,210 @@ theorem entry_at {P : (Nat → BitVec 64) → MachineData → Prop}
     exact not_inRange_of_apart he.stk_ps he.stk_nw he.ps_nw hj (e ▸ hin)
   | r + 2, hr => simp [Cut2.entry, Cut.entry, Cut.regions] at hr
 
-/-- **From the entry to `join0`, fewer than four scalars waiting**: the ground is empty, so no panic,
-and the copy is the state's. (With four, the copy's `duplex` comes first: not yet proved.) -/
-theorem entry_join_lt (hp : Placed code k) (h4 : c.sponge.pending.length ≠ 4) {R : MachineState → Prop}
+omit he in
+/-- **After the copy's `duplex`, to `join0`**: the count reloaded, zero. -/
+theorem dup0_join (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 672 (Out c) NoH afterDup0 (Pd0 c) g st) {R : MachineState → Prop}
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨⟨hfs, hdf⟩, h4, hcp⟩ := hA.p
+  have hcnt : (afterDup0.envAt k g st.data).load 0 416 8 = BitVec.ofNat 64 0 :=
+    load_count_at (o := 184) (s := duplexed c.sponge) hcp
+  refine At2.walk hp hA wDup0 (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hsame := hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)
+  have none : ∀ {a : BitVec 64}, ¬InLim (afterDup0.envAt k g st.data) [] a := fun ⟨_, hq, _⟩ => by
+    cases hq
+  refine kJ _ _ (hA.next (B := join0) hm hpc (σ := [(30, .load 0 416 8)]) (p := 2) (lim := [])
+    (by decide +kernel) (fresh2_none (by decide : join0.rs.length ≤ 2)) (fun q hq => by cases hq)
+    (fun q hq => ?_)
+    (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
+      (h.elim id False.elim)))
+    ⟨⟨FsAt.keep hfs hsame fun _ _ => none, hm.df.trans hdf⟩, ?_, duplexed c.sponge,
+      FsAt.keep hcp hsame fun _ _ => none, ?_, nonced_duplexed h4⟩)
+  · simp only [join0, List.mem_singleton] at hq
+    subst hq
+    show ((afterDup0.envAt k g st.data).load 0 416 8).toNat < 4
+    rw [hcnt]; decide
+  · show ((afterDup0.envAt k g st.data).load 0 416 8).toNat < 4
+    rw [hcnt]; decide
+  · show 0 = ((afterDup0.envAt k g st.data).load 0 416 8).toNat
+    rw [hcnt]; rfl
+
+
+/-- **The copy's `duplex`**, four scalars waiting: the copy (the frame's offset 184) a state of the
+sponge, its output at 424, its stack below the frame (outer memory); then `afterDup0` with the copy
+the `duplexed` sponge's. -/
+theorem dup0_call (hD : DuplexSpec)
+    (hA : At2 k c.m0 672 (Out c) NoH entry (P0 c) (entryG c.m0 672 []) ⟨c.m0, Host.addrOf k⟩)
+    (hfsE : FsAt (entry.envAt k (entryG c.m0 672 []) c.m0).mem0
+      ((entry.envAt k (entryG c.m0 672 []) c.m0).base 1) c.sponge)
+    (h4 : c.sponge.pending.length = 4) {st1 : MachineState}
+    (hm : Match (entry.envAt k (entryG c.m0 672 []) c.m0) wEntry.S2 st1.data)
+    (hpc : Stop.Ok (entry.envAt k (entryG c.m0 672 []) c.m0) k st1 (.call duplexSym 36)) :
+    Eventually (step1 Host.exe)
+      (fun st2 => ∃ g, At2 k c.m0 672 (Out c) NoH afterDup0 (Pd0 c) g st2) st1 := by
+  have hg17 : entryG c.m0 672 [] 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
+    rw [entryG_low (by decide)]; rfl
+  have hg5 : entryG c.m0 672 [] 5 = c.ps := by
+    rw [entryG_low (by decide)]; exact fixedG_reg c.m0 672 .rdi
+  generalize hBdef : rspOf c.m0 - BitVec.ofNat 64 672 = B at hg17
+  have hB : B.toNat = (rspOf c.m0).toNat - 672 := hBdef ▸ base_toNat he
+  have hst := he.stack
+  have hn0 : c.n ≤ (rspOf c.m0).toNat := hst.1
+  have hrsp8 : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
+  have hn := n_dup c
+  have hDS : duplexStack = 296 := rfl
+  have hs := stk_toNat he
+  have hstk2 : c.stk.2 = c.n + 8 := rfl
+  have hfp := frame_ps he
+  rw [hBdef] at hfp
+  have hsp := he.stk_ps
+  have hpnw := he.ps_nw
+  have hrc := he.stk_apart _ (rc_rest (c := c))
+  have hrcnw : NoWrap Statement.TranscriptTier.rcAddr rcSize :=
+    Disjoint.noWrap he.disj _ (List.mem_cons_of_mem _ (rc_rest (c := c)))
+  have hRS : rcSize = 192 := rfl
+  have hPS : psSize = 288 := rfl
+  have hSS : scalarSize = 24 := rfl
+  have hStS : stateSize = 240 := rfl
+  have hrc' : Apart c.stk.1 (c.n + 8) Statement.TranscriptTier.rcAddr 192 := hrc
+  have hrcnw' : NoWrap Statement.TranscriptTier.rcAddr 192 := hrcnw
+  have hBnw : NoWrap B 680 := by unfold NoWrap; omega
+  have t184 : (B + BitVec.ofNat 64 184).toNat = B.toNat + 184 := toNat_add_ofNat _ _ (by omega)
+  have t424 : (B + BitVec.ofNat 64 424).toNat = B.toNat + 424 := toNat_add_ofNat _ _ (by omega)
+  have t296 : (B - BitVec.ofNat 64 296).toNat = B.toNat - 296 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hs1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 672)]) (by decide +kernel)
+  have hrsp1 : rspOf st1.data = B := by
+    rw [show rspOf st1.data = _ from (hm.regs .rsp (.ptr 0 0) rfl).trans (eval_ptr (sz := 680) rfl 0),
+      hg17]
+    exact BitVec.add_zero _
+  have hrsi1 : reg st1.data .rsi = B + BitVec.ofNat 64 184 := by
+    rw [show reg st1.data .rsi = _ from (hm.regs .rsi (.ptr 0 184) rfl).trans
+      (eval_ptr (sz := 680) rfl 184), hg17]
+  have hrdi1 : reg st1.data .rdi = B + BitVec.ofNat 64 424 := by
+    rw [show reg st1.data .rdi = _ from (hm.regs .rdi (.ptr 0 424) rfl).trans
+      (eval_ptr (sz := 680) rfl 424), hg17]
+  -- The frame's writes: not the state, not the round constants.
+  have hlim : ∀ {a : BitVec 64}, InLim (entry.envAt k (entryG c.m0 672 []) c.m0) [(0, 0, 672)] a →
+      InRange B 672 a := fun h => by
+    have := inLim_single (env := entry.envAt k (entryG c.m0 672 []) c.m0) (r := 0) (b := B)
+      (sz := 680) (by rw [← hg17]; rfl) (by unfold NoWrap; omega) h
+    exact this
+  have hps1 : FsAt st1.data.dmem c.ps c.sponge := FsAt.keep he.fs hs1 fun i hi h =>
+    not_inRange_of_apart (Apart.symm hfp) hpnw hBnw
+      (Nat.lt_of_lt_of_le hi (by decide)) (InRange.mono (m := 680) (hlim h) (by decide))
+  have hpre : DuplexPre c.sponge st1.data := by
+    refine ⟨hm.df.trans he.df, ⟨by rw [hrsp1]; omega, by rw [hrsp1]; omega, fun i hi => hk1 _ ?_⟩,
+      BytesAt.keep he.rc hs1 fun i hi h => not_inRange_of_apart (Apart.symm ?_) hrcnw
+        hBnw (by rw [rcBytes_length] at hi; exact hi) (InRange.mono (m := 680) (hlim h) (by decide)),
+      ?_, ?_, ?_⟩
+    · have := hst.2.2 (c.n - 968 + i) (by omega)
+      have e : rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (c.n - 968 + i) =
+          rspOf st1.data - BitVec.ofNat 64 duplexStack + BitVec.ofNat 64 i := by
+        apply BitVec.eq_of_toNat_eq
+        have hs' : (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n := hs
+        rw [hrsp1, hDS, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hs', t296]
+        omega
+      rwa [e] at this
+    · unfold Apart at hrc' ⊢
+      rw [hs] at hrc'
+      omega
+    · rw [hrsi1]
+      have := fsAt_copy hm rfl hfsE (by decide +kernel)
+      rwa [hg17] at this
+    · rw [hrdi1]
+      intro i hi
+      rw [addr_add]
+      exact hk1 _ ((hBdef ▸ frame_mapped he : Mapped c.m0.dmem B 680) (424 + i) (by omega))
+    · have hsr : stackRegion st1.data duplexStack = (B - BitVec.ofNat 64 296, 304) := by
+        unfold stackRegion
+        rw [hrsp1]
+      rw [hrsi1, hrdi1, hsr]
+      have hrc2 := hrc'
+      unfold Apart at hrc2
+      rw [hs] at hrc2
+      refine disjoint4_iff.mpr ⟨⟨?_, hrcnw, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+        simp only [NoWrap, Apart, hRS, hStS, hSS] <;> omega
+  -- The callee's writes: the copy, its output (in the frame), its stack (outer memory).
+  have hsc : ∀ a, scratch st1.data duplexStack a → InRange (B - BitVec.ofNat 64 296) 296 a :=
+    fun a h => by unfold scratch at h; rwa [hrsp1, hDS] at h
+  have hrc' : ∀ a, scratch st1.data duplexStack a → Out c a ∨ Unm c.m0 a := fun a h =>
+    .inl (.inl (inRange_sub (hsc a h) (by rw [t296, hs]; omega) (by rw [t296, hs]; omega)))
+  refine At2.call (B := afterDup0) (H' := NoH) (P' := Pd0 c) hA hm hpc (hD c.sponge) hpre rfl
+    (σ := []) (res := []) (resM := []) (p := 2) (lim := [(0, 0, 672)]) (clim := [(0, 184, 448)])
+    (cp := []) (Rc := scratch st1.data duplexStack) (by decide +kernel) (fun st2 hq => ?_) |>.mono
+    fun st2 h => ⟨_, h⟩
+  obtain ⟨-, hfs2, hso, hsv, hdf2⟩ := hq
+  rw [hrsi1, hrdi1] at hso
+  rw [hrsi1] at hfs2
+  have hframe : ∀ a, InRange (B + BitVec.ofNat 64 184) stateSize a ∨
+      InRange (B + BitVec.ofNat 64 424) scalarSize a →
+      InLim (entry.envAt k (entryG c.m0 672 []) c.m0) [(0, 184, 448)] a := fun a h => by
+    have hb0 : (entry.envAt k (entryG c.m0 672 []) c.m0).regions[0]? = some (B, 680) := by
+      rw [← hg17]; rfl
+    rcases h with h | h
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      refine ⟨_, List.mem_singleton_self _, B, 680, hb0, ?_, ?_⟩ <;>
+        simp only [addr_add, toNat_add_ofNat _ _ (show B.toNat + (184 + j) < 2 ^ 64 by omega)] <;>
+        omega
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      refine ⟨_, List.mem_singleton_self _, B, 680, hb0, ?_, ?_⟩ <;>
+        simp only [addr_add, toNat_add_ofNat _ _ (show B.toNat + (424 + j) < 2 ^ 64 by omega)] <;>
+        omega
+  have hg' : ∀ j, gC [] [] [] (entry.envAt k (entryG c.m0 672 []) c.m0) st2.data j =
+      entryG c.m0 672 [] j := fun j => (gC_gok [] [] [] _ _ j (by simp [exOf])).trans rfl
+  refine ⟨⟨hso.mono fun a h => ?_, hrc', fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
+    (fun cc hc => by cases hc), fresh2_none (by decide : afterDup0.rs.length ≤ 2),
+    (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
+      (h.elim id False.elim)), ⟨⟨?_, hdf2⟩, h4, ?_⟩⟩
+  · rcases h with h | h | h
+    · exact .inl (hframe a (.inl h))
+    · exact .inl (hframe a (.inr h))
+    · exact .inr (.inl h)
+  · -- The callee's stack is apart from the frame and the state.
+    have hL : (entry.envAt k (entryG c.m0 672 []) c.m0).regions =
+        [(entryG c.m0 672 [] 17, 680), (entryG c.m0 672 [] 5, 288)] := rfl
+    rw [hL] at hr
+    have h' := hsc _ h
+    match r, hr with
+    | 0, hr =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      rw [hg17] at h'
+      exact not_inRange_of_apart (show Apart B 680 (B - BitVec.ofNat 64 296) 296 by
+        unfold Apart; omega) (by unfold NoWrap; omega) (by unfold NoWrap; omega) hi h'
+    | 1, hr =>
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hr
+      obtain ⟨rfl, rfl⟩ := hr
+      rw [hg5] at h'
+      exact not_inRange_of_apart (show Apart c.ps 288 (B - BitVec.ofNat 64 296) 296 by
+        unfold Apart at hsp ⊢; rw [hstk2, hs] at hsp; omega) hpnw (by unfold NoWrap; omega) hi h'
+    | r + 2, hr => simp at hr
+  · show FsAt st2.data.dmem (gC [] [] [] _ st2.data 5) c.sponge
+    rw [hg' 5, hg5]
+    refine FsAt.keep hps1 hso fun i hi h => ?_
+    rcases h with h | h | h
+    · exact not_inRange_of_apart (show Apart c.ps 288 (B + BitVec.ofNat 64 184) 240 by
+        unfold Apart at hfp ⊢; omega) hpnw (by unfold NoWrap; omega)
+        (Nat.lt_of_lt_of_le hi (by decide)) h
+    · exact not_inRange_of_apart (show Apart c.ps 288 (B + BitVec.ofNat 64 424) 24 by
+        unfold Apart at hfp ⊢; omega) hpnw (by unfold NoWrap; omega)
+        (Nat.lt_of_lt_of_le hi (by decide)) h
+    · exact not_inRange_of_apart (show Apart c.ps 288 (B - BitVec.ofNat 64 296) 296 by
+        unfold Apart at hsp ⊢; rw [hstk2, hs] at hsp; omega) hpnw (by unfold NoWrap; omega)
+        (Nat.lt_of_lt_of_le hi (by decide)) (hsc _ h)
+  · show FsAt st2.data.dmem (gC [] [] [] _ st2.data 17 + BitVec.ofNat 64 184) (duplexed c.sponge)
+    rw [hg' 17, hg17]
+    exact hfs2
+
+/-- **From the entry to `join0`**: the ground is empty, so no panic; with four scalars waiting the
+copy's `duplex` (`dup0_call`), then `dup0_join`; the copy a state whose zero nonce's absorption is
+the state's. -/
+theorem entry_join (hp : Placed code k) (hD : DuplexSpec) {R : MachineState → Prop}
     (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ := by
   have hg5 : entryG c.m0 672 [] 5 = c.ps := by
@@ -259,15 +518,16 @@ theorem entry_join_lt (hp : Placed code k) (h4 : c.sponge.pending.length ≠ 4) 
     · exact fsAt_copy hm rfl hfsE (by decide +kernel)
     · show _ = ((entry.envAt k (entryG c.m0 672 []) c.m0).load 1 232 8).toNat
       rw [hcount, hcN]
-  · -- Four scalars wait: excluded.
-    exfalso
+  · -- Four scalars wait: the copy's `duplex`, then `join0`.
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag, hcount] at hc
     have hlt : c.sponge.pending.length < 2 ^ 64 := by have := FsAt.count_le he.fs; omega
-    have e := hc.1
-    simp only [Bool.not_eq_false', beq_iff_eq] at e
-    have := congrArg BitVec.toNat e
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this
-    exact h4 this
+    have h4 : c.sponge.pending.length = 4 := by
+      have e := hc.1
+      simp only [Bool.not_eq_false', beq_iff_eq] at e
+      have := congrArg BitVec.toNat e
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this
+      exact this
+    exact Eventually.bind (dup0_call he hD hA hfsE h4 hm hpc) fun st2 ⟨_, hA2⟩ => dup0_join hp hA2 kJ
 
 end
 

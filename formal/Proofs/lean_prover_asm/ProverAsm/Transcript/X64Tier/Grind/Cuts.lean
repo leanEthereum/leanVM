@@ -89,13 +89,13 @@ def afterDup0 : Cut2 where
   ro := [1]
   dirty := [(0, 0, 672)]
 
-/-- `.LBB151_3` (37): RDI and the copy's count `p` (ghost 30), below four; `__tls_get_addr`
+/-- `.LBB151_3` (37): RDI the copy's count `p` (ghost 30), below four; `__tls_get_addr`
 returns to 78. -/
 def join0 : Cut2 where
   i := 37
   rs := rs0
   regs := setRegs [(.rbx, .ptr 1 0), (.rdi, .var 30)]
-  words := pushWords ++ [⟨0, 416, 8, .var 30⟩]
+  words := pushWords
   bounds := [(.var 30, 4)]
   ro := [1]
   dirty := [(0, 0, 672)]
