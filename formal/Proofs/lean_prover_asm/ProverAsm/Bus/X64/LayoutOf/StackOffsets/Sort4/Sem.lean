@@ -79,6 +79,44 @@ theorem load_size [Kraken.Labels] {env : Env} {r : Nat} {sp : BitVec 64} {sizes 
     sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8 + BitVec.ofNat 64 0 by simp] at hu
   exact Coarsen.load_usize hr hu
 
+/-- **A word of `v`**, `v[i]`, read from a region placed at it. -/
+theorem load_elem [Kraken.Labels] {env : Env} {r : Nat} {v : BitVec 64} {xs : List Nat} {i : Nat}
+    (hr : env.regions[r]? = some (v + BitVec.ofNat 64 (8 * i), 8))
+    (hv : UsizesAt env.mem0 v xs) (hi : i < xs.length) :
+    env.load r 0 8 = BitVec.ofNat 64 (xs.getD i 0) := by
+  have hu := hv.2 i hi
+  rw [List.getElem_eq_getD 0, off, show v + BitVec.ofNat 64 (8 * i) =
+    v + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 0 by simp] at hu
+  exact Coarsen.load_usize hr hu
+
+/-! ## The indices the comparisons choose -/
+
+theorem idx8 (c : Bool) :
+    (BinOp.apply .mul .W64 (bitv c) (BitVec.ofNat 64 8)).toNat = 8 * (if c then 1 else 0) := by
+  cases c <;> decide
+
+theorem not_bitv (c : Bool) :
+    UnOp.apply (.zext .W8) .W32 (BinOp.apply .merge .W8 (bitv c) (BinOp.apply .xor .W8 (bitv c)
+      (BitVec.ofNat 64 1))) = bitv (!c) := by
+  cases c <;> decide
+
+theorem dIdx_bitv (c : Bool) :
+    BinOp.apply .xor .W32 (UnOp.apply .trunc .W32 (bitv c)) (BitVec.ofNat 64 3) =
+      BitVec.ofNat 64 (if c then 2 else 3) := by
+  cases c <;> decide
+
+theorem ofNat_idx8 (n : Nat) (h : n < 4) :
+    (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)).toNat = 8 * n := by
+  interval_cases n <;> decide
+
+theorem ptr_idx8 (v : BitVec 64) (n : Nat) (h : n < 4) :
+    BinOp.apply .add .W64 v (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)) =
+      v + BitVec.ofNat 64 (8 * n) := by
+  have : BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * n) := by
+    interval_cases n <;> decide
+  rw [this]
+  simp [BinOp.apply, low, ext]
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4
