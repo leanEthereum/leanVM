@@ -14,7 +14,8 @@ tier, by the cuts of `Elf.X64.Sym.Cfg`, share:
 
 - addresses: a byte of a region apart from another is outside it (`not_inRange_of_apart`), a range
   of a cut's region as `InLim` (`inLim_of_inRange_off`, `inLim_of_mem`, `inLim_cons`);
-- bytes kept where a run does not write (`BytesAt.keep`, `FsAt.keep`);
+- bytes kept where a run does not write (`BytesAt.keep`, `FsAt.keep`), and a `ProverState`, its
+  blocks still live (`ProverStateAt.keep`);
 - the state's tag and count, as the environment loads them (`load_tag`, `load_count`);
 - the sponge: `observe` with four scalars waiting is `observe` of the `duplexed` sponge
   (`observed_duplexed`), and the state's bytes after the scalar and its tag are stored at lane
@@ -587,6 +588,58 @@ theorem OpenAt.live {c : PsCall} {σ : RtState} {d : DataMem} (h : OpenAt c σ d
   · obtain ⟨v, hv, hb⟩ := List.mem_flatMap.mp hb
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
     exact (h.2.2 i (hlen ▸ hi) hi).2.1 b hb
+
+/-- A `Vec<u8>`, its block still live. -/
+theorem BytesVecAt.relive {σ σ' : RtState} {d : DataMem} {a : BitVec 64} {hv : VecHdr}
+    {bytes : List UInt8} (h : BytesVecAt σ d a hv bytes) (hl : ∀ b ∈ hv.block 1, b ∈ σ'.live) :
+    BytesVecAt σ' d a hv bytes :=
+  ⟨h.1, fun b hb => ⟨hl b hb, (h.2.1 b hb).2⟩, h.2.2⟩
+
+/-- **A `ProverState` where memory did not change**: outside its `psSize` bytes and its blocks,
+these still live in the runtime's new state. -/
+theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    {a : BitVec 64} {s : Sponge} {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap}
+    (hps : ProverStateAt σ d a s proof O h) (hk : Kept d d') (hs : SameOutside d d' R)
+    (hR : ∀ p, R p → ¬InRange a psSize p ∧ ¬InRegions h.blocks p)
+    (hl : ∀ b ∈ h.blocks, b ∈ σ'.live) : ProverStateAt σ' d' a s proof O h := by
+  obtain ⟨hfs, hpf, ho, hob, hlen, hsl, hdj⟩ := hps
+  have hnw : NoWrap a psSize := hdj.1 _ List.mem_cons_self
+  have hblk : ∀ {b : Region} {p}, b ∈ h.blocks → InRange b.1 b.2 p → ¬R p :=
+    fun hb hp hr => (hR _ hr).2 ⟨_, hb, hp⟩
+  have hoff : ∀ {o i : Nat}, o + i < psSize → ¬R (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun hi hr => (hR _ hr).1 (by rw [addr_add]; exact inRange_add a hi)
+  have hSS : stateSize = 240 := rfl
+  have hVS : vecSize = 24 := rfl
+  have hPS : psSize = 288 := rfl
+  have hPO : proofOff = 240 := rfl
+  have hOO : openingsOff = 264 := rfl
+  have hle := ho.2.2.2
+  refine ⟨FsAt.keep hfs hs fun i hi hr => (hR _ hr).1 (inRange_add a (by omega)),
+    BytesVecAt.keep_proof (BytesVecAt.relive hpf fun b hb => hl b
+      (List.mem_append_left _ (List.mem_append_left _ hb))) hk hs fun p hr =>
+      ⟨fun hp => (hR _ hr).1 (InRange.of_off hp (by omega) hnw), fun b hb hp =>
+        hblk (List.mem_append_left _ (List.mem_append_left _ hb)) hp hr⟩,
+    VecHdrAt.keep ho hs fun i hi => hoff (by omega),
+    fun b hb => ⟨hl b (List.mem_append_left _ (List.mem_append_right _ hb)),
+      fun i hi => hk _ ((hob b hb).2.1 i hi), (hob b hb).2.2⟩, hlen, fun i hi hsi => ?_, hdj⟩
+  have hob' := VecHdr.block_of_lt (size := vecSize) (show i < h.openings.cap.toNat by omega)
+  have hsi' := hsl i hi hsi
+  have hsb : h.slots[i].block 1 ⊆ h.blocks := fun b hb =>
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem _, hb⟩)
+  refine BytesVecAt.keep (BytesVecAt.relive hsi' fun b hb => hl b (hsb hb)) hk hs
+    (fun j hj hr => ?_) (fun j hj hr => ?_)
+  · rw [addr_add] at hr
+    refine hblk (b := (h.openings.ptr, vecSize * h.openings.cap.toNat))
+      (List.mem_append_left _
+        (List.mem_append_right _ (by rw [hob']; exact List.mem_singleton_self _)))
+      (inRange_add h.openings.ptr ?_) hr
+    rw [hVS] at hj ⊢
+    omega
+  · have hle' := hsi'.1.2.2.2
+    have hb := VecHdr.block_of_lt (size := 1) (show j < h.slots[i].cap.toNat by omega)
+    exact hblk (b := (h.slots[i].ptr, 1 * h.slots[i].cap.toNat))
+      (hsb (by rw [hb]; exact List.mem_singleton_self _))
+      (inRange_add h.slots[i].ptr (n := 1 * h.slots[i].cap.toNat) (by omega)) hr
 
 end
 
