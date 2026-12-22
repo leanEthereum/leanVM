@@ -237,7 +237,7 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
     (hn : n < 2 ^ 32) {τ : Val} (hA : BlockOkC C rd τ (pqLoopA (levelBase i) w))
     (hnl : τ pqNLast = gen ^ (n - 1))
     (hrecs : QueryRecsOk rd (τ pqQueries) n (qw * w + cd) cd)
-    (hT : SplitTabs rd (τ pqTabs)) {j : ℕ} (hx : τ pqXi = gen ^ j) (hj : j < ordG)
+    (hT : SplitTabs rd (τ pqTabs)) {j : ℕ} (hx : τ pqXi = gen ^ j) (hj : j < n)
     (hfirst : LoadHolds rd (τ pqLinks) recWins 0) {ws : List Walked} {folds : List E}
     (hlen : ws.length = j) (hws : WalkRecs rd w cd (τ pqLinks) ws folds)
     (hin : ∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)) :
@@ -346,7 +346,8 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
   have hP' := hP j ws folds q (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf]))
     (τ (.n pqW)) (τ pqFold) (by
       rw [p0, p1, p2, p3, p4, p5]
-      exact ⟨hlen, rfl, hj, rfl, rfl, hfirst, hws, hin, hq2, hT, hnode, l2, hrun, l4, l5⟩)
+      exact ⟨hlen, rfl, lt_trans hj (lt_trans hn (by decide)), rfl, rfl, hfirst, hws, hin, hq2,
+        hT, hnode, l2, hrun, l4, l5⟩)
   rw [p1, p6, p7] at hP'
   -- the walked path off the frames is `pw`'s
   have hw : walkedOn pw rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ =
@@ -451,7 +452,7 @@ theorem pcs_queries_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : L
       obtain ⟨r2, r3, r4, r5, r6, r7, r8⟩ := er
       have hit := pqIter_sound hpw hleaf hκ hrd hU hCle hw1 hw4 hcd hcd8 (by omega) hn hAk
         (by rw [← r4]; exact hnl (by omega)) (by rw [← r3]; exact hrecs)
-        (by rw [← r6]; exact hT) e0 (lt_trans hj hNo) (by rw [← r2]; exact hfirst)
+        (by rw [← r6]; exact hT) e0 hj (by rw [← r2]; exact hfirst)
         (ws := (List.range j).map Wj) (folds := (List.range n).map Fj) (by simp)
         (fun k hk ↦ by
           have hk' : k < j := by simpa using hk
