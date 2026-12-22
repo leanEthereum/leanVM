@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.XmssEnd
 public import LeanVM.Guest.B1.Sig.SphincsObl
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.Data.ValNames.main_loop4
 
 /-!

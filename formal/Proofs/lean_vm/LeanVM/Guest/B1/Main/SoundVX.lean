@@ -18,6 +18,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.Data.ValNames.verify_lean_pcs_statement
 import LeanVM.Guest.B1.Main.Holders
 import LeanVM.Guest.Batch.Node
+import LeanVM.Facts.NodeRelation
 import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Decode
@@ -195,7 +196,7 @@ theorem main_sound_C {bytecode : List K}
     apply digestCells_inj
     rw [← hown, loadHolds_unique MF.pub.1 hp0, loadHolds_unique MF.pub.2 hp1]
     rfl
-  refine ⟨hdig, .intro (signatures_held MF hK hW hm cw) (pcs_held MF hK hW cw) ?_ ?_
+  refine ⟨hdig, NodeRelation.intro (signatures_held MF hK hW hm cw) (pcs_held MF hK hW cw) ?_ ?_
     (deferredClaimBatched_iff.mpr ?_)⟩
   · -- the DA digest
     obtain ⟨hsome, hnone⟩ := da_rel MF cw
