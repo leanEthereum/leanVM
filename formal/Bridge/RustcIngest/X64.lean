@@ -24,8 +24,10 @@ public meta def x64 : Arch Instr ConstExpr where
     | .regular _ _ (.jcc _ _) | .regular _ _ (.jmp _) | .regular _ _ (.call _) | .regular _ _ .ret => true
     | _ => false
   comment := "#"
+  -- Call-frame and debug-line directives emit nothing in the code section: the standard library's prebuilt code
+  -- carries `.loc` and `.file`.
   bodyDirective l :=
-    if l.startsWith ".cfi_" then pure none
+    if l.startsWith ".cfi_" || l.startsWith ".loc " || l.startsWith ".file " then pure none
     else match l.splitOn " " with
       | [".p2align", n] => match n.toNat? with
         | some k => pure (some s!".align {2 ^ k}, 0x90")
