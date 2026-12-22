@@ -192,10 +192,19 @@ theorem replaceLow_toNat {x : BitVec 64} (hx : x.toNat < 2 ^ 16) (y : BitVec 16)
 
 theorem eval_r15m1 {R : Nat} (hr15 : env.regs .r15 = BitVec.ofNat 64 R) (h1 : 1 ≤ R)
     (hR : R < 2 ^ 16) : r15m1.eval env = BitVec.ofNat 64 (R - 1) := by
+  obtain ⟨n, rfl⟩ : ∃ n, R = n + 1 := ⟨R - 1, by omega⟩
+  -- `R - 1` as `R + (2 ^ 64 - 1)` in BitVec, not by `omega` on the literal (the kernel's check of
+  -- that recurses too deep).
+  have hadd : BitVec.ofNat 64 (n + 1) + BitVec.ofNat 64 18446744073709551615 =
+      BitVec.ofNat 64 n := by
+    rw [BitVec.ofNat_add, BitVec.add_assoc,
+      show 1#64 + BitVec.ofNat 64 18446744073709551615 = 0#64 from by decide, BitVec.add_zero]
+  simp only [r15m1, Sym.eval, UnOp.apply, BinOp.apply, low_W64, ext_W64, hr15, hadd,
+    Nat.add_sub_cancel]
   apply BitVec.eq_of_toNat_eq
-  simp only [r15m1, Sym.eval, UnOp.apply, BinOp.apply, low_W64, ext_W64, toNat_ext, toNat_low,
-    BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits, hr15]
-  omega
+  rw [toNat_ext, toNat_low, BitVec.toNat_ofNat]
+  simp only [Width.bits]
+  rw [Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n < 2 ^ 32 by omega)]
 
 theorem eval_andLow {R : Nat} (hr15 : env.regs .r15 = BitVec.ofNat 64 R) (h1 : 1 ≤ R)
     (hR : R < 2 ^ 16) : andLow.eval env = BitVec.ofNat 64 (R &&& (R - 1)) := by
