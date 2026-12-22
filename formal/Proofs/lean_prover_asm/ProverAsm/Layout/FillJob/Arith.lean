@@ -47,9 +47,6 @@ def keep : List (Nat × Nat) :=
   [(24, 8), (32, 8), (40, 8), (88, 8), (96, 8), (104, 8), (112, 8), (120, 8), (128, 8), (136, 8), (144, 8),
     (152, 8), (160, 8), (168, 8), (200, 8)]
 
-/-- The frame's word at offset `o` holds `v`. -/
-def slotAt (m : MachineData) (o v : Nat) : Prop := WordAt m.dmem (rspOf m + BitVec.ofNat 64 o) 8 v
-
 /-- **The frame at the block closure's piece**, for task `t`: RBX `32 t`, RAX and RDX the trace rows' count; the
 height (`24`), `-32 t` (`32`), the block's row count (`40`), `32 t` (`96`, `200`), the closure (`136`). -/
 def FrameAt (isXor : Bool) (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
@@ -60,7 +57,8 @@ def FrameAt (isXor : Bool) (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineDa
 
 /-- **`Arith`'s block closure's contract** (lane A's to prove): `FillBlockSpec` of the piece, for both tables. -/
 def ArithBlockSpec [Host] [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed code k → ∀ isXor, ProverAsm.Contract.Layout.FillBlockSpec rt S (.arith isXor) k arithHd arithTl frameSize bufOff keep (FrameAt isXor)
+  ∀ k, Placed code k → ∀ isXor, ProverAsm.Contract.Layout.FillBlockSpec rt S (.arith isXor) k arithHd arithTl frameSize bufOff keep []
+    (FrameAt isXor)
 
 end
 
