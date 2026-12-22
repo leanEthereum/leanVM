@@ -173,8 +173,8 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     Regions σ m S (balanceArgs m ++ rs) ∧ ScratchPre T sc (balanceArgs m ++ rs) ∧ PanicFree S (rs ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
-    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
-      ¬ scratch m S p ∧ (m.dmem.get? p).isSome
+    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
+      ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
 specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,
