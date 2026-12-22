@@ -9,6 +9,7 @@ public meta import Elf.X64.Sym.Cfg.EdgeFast
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueCuts
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!
@@ -19,7 +20,8 @@ The walks of `SumsCuts`, with each leaf's checks against the cut it reaches:
 - `w883` from the `BitFold`s built: `48 n = 0` (`.LBB220_169`, `957`, infeasible), `malloc(48 n)`
   (to `c903`), the overflow's `handle_error` (`896`, a stop);
 - `w903` from `malloc`'s return: null (`handle_error` at `896`), `n < 2` (`.LBB220_170`, `964`,
-  infeasible), `memset` (to `c919`);
+  infeasible), to `c910X0`;
+- `w910` from `c910`: `memset` (to `c919`);
 - `w919` from `memset`'s return to the last entry's stores (`c970`);
 - `w970` from there: `n = 0` (`.LBB220_381`, `2254`, infeasible), `divl` (`c1006`),
   `divq` (`c1000`); its writes in the frame and in region `8`, the last entry;
@@ -36,7 +38,8 @@ set_option Elab.async false
 public section
 
 sym_walk w883 := run code jt (957 :: stopSites) c883.i c883.S
-sym_walk w903 := run code jt (964 :: stopSites) c903.i c903.S
+sym_walk w903 := run code jt ([910, 964] ++ stopSites) c903.i c903.S
+sym_walk w910 := run code jt stopSites c910.i c910.S
 sym_walk w919 := run code jt (970 :: stopSites) c919.i c919.S
 sym_walk w970 := run code jt ([1000, 1006, 2254] ++ stopSites) c970.i c970.S
 sym_walk w1001 := run code jt (1018 :: stopSites) c1001.i c1001.S
@@ -63,16 +66,23 @@ theorem e903_cov :
     (c883.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 82)] []) c883 c903) = true := by
   heavy_decide
 
-/-- `w903`: the null buffer's stop, `memset`'s call. -/
-theorem w903_stop : w903.S0.reg .rsp = some (.ptr 0 16) := by heavy_decide
-theorem w903_call : w903.S2.reg .rsp = some (.ptr 0 8) ∧ w903.S2.reg .rdi = some (.var 82) ∧
-    w903.S2.reg .rsi = some (.lit 0) ∧
-    w903.S2.reg .rdx = some (.bin .add .W64 n48S (.lit 18446744073709551568)) ∧
-    writesWithin w903.S2 lim0 = true ∧ writesWithin w903.S2 [(0, 8, 1576)] = true := by
+/-- `w903`: the null buffer's stop, `n < 2`, to `c910X0`. -/
+theorem w903_ok : w903.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w903.S2 lim0 = true ∧
+    writesWithin w903.S2 [(0, 8, 1576)] = true := by
   heavy_decide
-theorem e919 : callOk2 [] [] [] c903 c919 8 w903.S2 lim0 [cstk] [] = true := by heavy_decide
+theorem e910 : edgeOkF 18 σ910 c903 c910X0 8 w903.S2 lim0 = true := by heavy_decide
+theorem e910_cov : (c903.dirty ++ lim0).all (covered σ910 [] c903 c910X0) = true := by
+  heavy_decide
+
+/-- `w910`: `memset`'s call. -/
+theorem w910_call : w910.S0.reg .rsp = some (.ptr 0 8) ∧ w910.S0.reg .rdi = some (.var 82) ∧
+    w910.S0.reg .rsi = some (.lit 0) ∧
+    w910.S0.reg .rdx = some (.bin .add .W64 n48S (.lit 18446744073709551568)) ∧
+    writesWithin w910.S0 lim0 = true ∧ writesWithin w910.S0 [(0, 8, 1576)] = true := by
+  heavy_decide
+theorem e919 : callOk2 [] [] [] c910 c919 8 w910.S0 lim0 [cstk] [] = true := by heavy_decide
 theorem e919_cov :
-    (c903.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c903 c919) = true := by
+    (c910.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c910 c919) = true := by
   heavy_decide
 
 /-- `w919`: the registers back, to the last entry's stores. -/

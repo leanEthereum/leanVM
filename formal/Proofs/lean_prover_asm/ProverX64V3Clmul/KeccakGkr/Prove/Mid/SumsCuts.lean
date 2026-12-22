@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.GotRegion
 
 /-!
 # `step_sums`' sums buffer and job: the cuts (x86-64)
@@ -10,9 +11,10 @@ From the `BitFold`s built (`c883`) to the sums dispatch's head (`c1018`, `IN_TAS
 - `883`–`902`: the folds' `Vec` moved to code `240` (`883`–`885`); `n` (code `320`) in R14, `48 n`
   in RBX; `n` above `isize::MAX / 48` to `handle_error` (`896`, a stop); `malloc(48 n)` (`902`,
   returning at `c903`);
-- `903`–`918`: the buffer at code `48` (ghost `82`), its capacity `n` at `56`; null to
+- `903`–`909`: the buffer at code `48` (ghost `82`), its capacity `n` at `56`; null to
   `.LBB220_440` and `handle_error`; `n < 2` to `.LBB220_170` (`964`, infeasible: `n ≥ 512`);
-  `memset(buf, 0, 48 n - 48)` (`918`, returning at `c919`);
+- `910`–`918` (`c910`, `memset`'s GOT slot a region): `memset(buf, 0, 48 n - 48)` (`918`, returning
+  at `c919`);
 - `919`–`999`: the registers back (`919`–`926`), the last entry's `48` zero bytes (`c970`, `972`,
   `973`; region `8`, ghost `126`);
   `step_sums`' closure at code `576` (`&groups`, `&folds`, `committed`'s pointer and length, `&n`)
@@ -60,6 +62,22 @@ def c903 : Cut2 :=
 /-- The words from the buffer's stores (`904`, `908`) on: the buffer at code `48` (ghost `82`), its
 capacity `n` at `56`. -/
 def words919 : List Write := words883 ++ foldsWords2 ++ [⟨0, 64, 8, .var 82⟩, ⟨0, 72, 8, nS⟩]
+
+/-- `memset`'s GOT slot's label. -/
+def msGot : Label := gotLabel "memset"
+
+/-- **Before `memset`** (`.LBB220_162`, directive `910`), `memset`'s GOT slot a read-only region
+(`8`, ghost `127`) without its label (`c910X0`, the edge adds it), then with its label and word
+(`c910`): RBX `48 n`, R13 `IN_TASK`'s address, R14 `n`, RBP table 1's slots' buffer. -/
+def c910X0 : Cut2 :=
+  let c := base 910 [(.rbx, n48S), (.r13, .var 112), (.r14, nS), (.rbp, .var 105)] words919 919
+  { c with rs := rs0 ++ [(127, 8)], ro := entryC.ro ++ [8] }
+
+def c910 : Cut2 :=
+  { c910X0 with labels := c910X0.labels ++ [(msGot, 8)], words := c910X0.words ++ [gotWord "memset" 8] }
+
+/-- The edge into `c910X0`: the slot at its label. -/
+def σ910 : List (Nat × Sym) := [(127, .label msGot)]
 
 /-- **After `memset`** (directive `919`): RBX `48 n`, RBP `n`, R13 table 1's slots' buffer, R14 the
 buffer, R15 `IN_TASK`'s address. -/
