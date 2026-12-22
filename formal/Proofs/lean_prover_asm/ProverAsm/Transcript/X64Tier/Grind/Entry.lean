@@ -44,22 +44,22 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 @[expose] def nonced (s : Sponge) : Sponge := Id.run (absorb (m := Id) keccakF1600 s 0 dsPowNonce)
 
 /-- Memory as at the entry but on the call's stack below the entry's RSP. -/
-def StackOnly (c : Call) (d : MachineData) : Prop := SameOutside c.m0.dmem d.dmem (scratch c.m0 c.n)
+@[expose] def StackOnly (c : Call) (d : MachineData) : Prop := SameOutside c.m0.dmem d.dmem (scratch c.m0 c.n)
 
 /-- At the entry: the state of the sponge (ghost 5, RDI), the direction flag clear, memory as at the
 entry but on the stack. -/
-def P0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+@[expose] def P0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧ StackOnly c d
 
 /-- At `join0`: the state as at the entry, the copy (the frame's offset 184) a state of a sponge
 whose nonce's absorption is the state's, with `p < 4` scalars waiting (ghost 30). -/
-def Pj0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+@[expose] def Pj0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P0 c g d ∧ (g 30).toNat < 4 ∧ ∃ s, FsAt d.dmem (g 17 + BitVec.ofNat 64 184) s ∧
     s.pending.length = (g 30).toNat ∧ nonced s = nonced c.sponge
 
 /-- After the copy's `duplex`: the state as at the entry, four scalars waited, the copy a state of
 the `duplexed` sponge. -/
-def Pd0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+@[expose] def Pd0 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P0 c g d ∧ c.sponge.pending.length = 4 ∧
     FsAt d.dmem (g 17 + BitVec.ofNat 64 184) (duplexed c.sponge)
 
