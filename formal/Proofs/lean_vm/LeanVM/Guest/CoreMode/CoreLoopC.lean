@@ -1773,7 +1773,8 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
               (fun f a r h ↦ by cases h) (by simpa [List.append_assoc] using h.writtenC (rd := img.read)))
           · exact (hSm y (semW_quiet (quiet_app hevQ (quiet_inK_cons quiet_nil)) h)).mono hle
           · -- a cell of the frame's runs, written in the walk's state at the tail call
-            exact fas_wrk hok.fat harm hacc hi (by rw [hi', hcode]; simp) hAtF hle hf' hσ0.toHonB hb hS
+            exact fas_wrk hok.fat (loop_tailArgs hbody).1 harm hacc hi (by rw [hi', hcode]; simp) hAtF hle hf'
+              hσ0.toHonB hb hS
               (fun e he ↦ by
                 rw [heq']
                 simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at he ⊢
@@ -1784,7 +1785,8 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
         -- the frame runs' cells at the tail call, where they are read again (`faTail`)
         have hfrT : faTail Cf = true → ∀ p run, Ev.atom (.frameAddr p run) ∈ pre ++ es → ∀ k < run.length,
             WrK s'.mem (cellAt σ0 p k) := fun hT p run hm k hk ↦
-          fas_wrkT hok.fat harm hacc hi (by rw [hi', hcode]; simp) hAtF hle hf' hσ0.toHonB hb hT hm hk
+          fas_wrkT hok.fat (loop_tailArgs hbody).1 harm hacc hi (by rw [hi', hcode]; simp) hAtF hle hf'
+            hσ0.toHonB hb hT hm hk
         have tailS : EntryFr img Cf.frame.sig s' → ∀ {A B D : Prop},
             A ∧ B ∧ D ∧ Mode.BackM (Mode.InRef img) s'.mem K.F.sig s1.fp s'.fp ∧
               Mode.Holds s' (entryAbs K.E K.F.sig) →

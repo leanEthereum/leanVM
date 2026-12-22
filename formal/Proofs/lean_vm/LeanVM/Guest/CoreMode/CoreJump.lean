@@ -1340,11 +1340,11 @@ theorem faPtr_of_tail {Cf : CFun} (h : faTail Cf = true) : faPtr Cf = true := by
 
 theorem faPtr_of_need {Cf : CFun} (h : faNeed Cf = true) : faPtr Cf = true := by simp [faPtr, h]
 
-/-- **A frame run's cell at a tail call is written** (`faTail`): the walk's state at the tail call's `JUMP`
+/-- **A frame run's cell at a loop's tail call is written** (`faTail`): the walk's state at the tail call's `JUMP`
 (`atF_ret`) has every cell of the body's frame runs (`faTailOk`), and a run's pointer is the address of its first
 cell (`HonB.fa`). -/
 theorem fas_wrkT {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstruction} (hft : faTailOk Cf code = true)
-    (har : armsOk Cf.frame = true) (hacc : FrameAcc Cf.frame code) {i : ℕ} (hi : i < code.length)
+    (hl : Cf.fn.loop = true) (har : armsOk Cf.frame = true) (hacc : FrameAcc Cf.frame code) {i : ℕ} (hi : i < code.length)
     (hi2 : i = code.length - 2) {s s1 : St} (hat : AtF img Cf.frame code i s) (hle : s.mem ≤ s1.mem)
     (hfine : Fine (refMem img) s1) {σ : Val} (hσ : HonB img Cf s.fp σ) {es : List Ev} {vs : List V}
     (hw : walk σ Cf.fn.body = .ret es vs) (hT : faTail Cf = true) {p : V} {run : List V}
@@ -1354,14 +1354,14 @@ theorem fas_wrkT {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstructi
   | cons r rs =>
   have hmem := Bridge.walk_atomS Cf.fn.body (by rw [hw]; exact hfa)
   obtain ⟨A, hA, hH⟩ := atF_ret har hacc hi hat
-  rw [faTailOk, hT, Bool.not_true, Bool.false_or, ← hi2, hA] at hft
+  rw [faTailOk, faTailL, hT, hl, Bool.and_self, Bool.not_true, Bool.false_or, ← hi2, hA] at hft
   have hkk : A.hasW (Cf.X.locAt r.idx + k) = true :=
     List.all_eq_true.mp hft _ (mem_runCells hmem (List.mem_map.mpr ⟨k, List.mem_range.mpr (by simpa using hk), rfl⟩))
   exact faCell_wrk hH hle hfine (hσ.fa (faPtr_of_tail hT) es vs hw p r rs hfa) hkk
 
-/-- **A frame run's cell at a semantic contract's tail call is written** (`fas_wrkT`). -/
+/-- **A frame run's cell at the tail call of a loop with a semantic contract is written** (`fas_wrkT`). -/
 theorem fas_wrk {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstruction} (hft : faTailOk Cf code = true)
-    (har : armsOk Cf.frame = true) (hacc : FrameAcc Cf.frame code) {i : ℕ} (hi : i < code.length)
+    (hl : Cf.fn.loop = true) (har : armsOk Cf.frame = true) (hacc : FrameAcc Cf.frame code) {i : ℕ} (hi : i < code.length)
     (hi2 : i = code.length - 2) {s s1 : St} (hat : AtF img Cf.frame code i s) (hle : s.mem ≤ s1.mem)
     (hfine : Fine (refMem img) s1) {σ : Val} (hσ : HonB img Cf s.fp σ) {es : List Ev} {vs : List V}
     (hw : walk σ Cf.fn.body = .ret es vs) {S : SemC} (hS : Cf.sm Cf.fn.id = some S) {pre : List Ev}
@@ -1369,7 +1369,7 @@ theorem fas_wrk {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstructio
   obtain ⟨p, run, k, hfa, hk, rfl⟩ := h
   have hT : faTail Cf = true :=
     faTail_of (by rw [hS, Option.isSome_some, Bool.true_or]) (Bridge.walk_atomS Cf.fn.body (by rw [hw]; exact hpre _ hfa))
-  exact fas_wrkT hft har hacc hi hi2 hat hle hfine hσ hw hT (hpre _ hfa) hk
+  exact fas_wrkT hft hl har hacc hi hi2 hat hle hfine hσ hw hT (hpre _ hfa) hk
 
 /-- **A frame run's cell at a return is written** (`faNeed`): the walk's state at the return (`atF_ret`) has the
 frame run's pointer cell holding `fp·g^e` and the cell `e + k` written (`faRetOk`), and the pointer's word is the
