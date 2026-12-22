@@ -731,6 +731,31 @@ theorem ok_ext128 {w : AvxWidth} {dst : AvxDst .W128} {src : AvxRegOrMem w} {imm
   exact hm.readV hwf ha p fun a ha' =>
     hm.writeV hwf hS (vecOk_extract128 _ ha') p fun _ hm' => done_fall hm'
 
+theorem ok_pinsrq {dst src1 : AvxReg .W128} {src2 : RegOrMem .W64} {imm : ConstExpr}
+    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.pinsrq dst src1 src2 imm S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun v s => .done ⟨s.setAvxReg dst
+      (BitVec.ofLanes .W128 .W64 fun ⟨i, _⟩ =>
+        if i == ((imm.interp! p).toBitVec.take 8).toNat % (128 / Width.W64.bits) then v.zeroExtend _
+        else (s.zmms.get src1).lane _ i), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.pinsrq, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨v, hv, ls, hls, k, hk, rfl, rfl⟩ := h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  refine hm.readRM hwf hv p (done_fall (hm.setAvxReg dst (ls := mkLanes 2 _) ?_ (by
+    rw [length_mkLanes]; exact Nat.le_refl _)))
+  have ha := hm.getV hls
+  refine VecOk.mkLanes 2 rfl fun j hj => ?_
+  rw [lane64_eq_lane, lane_ofLanes .W128 .W64 _ _ j (by simp only [LaneWidth.bits]; omega)]
+  have hi : ((i : ConstExpr).interp! p) = i := rfl
+  have hl := ha j (by show 64 * j < 128; omega)
+  rw [lane64_eq_lane] at hl
+  simp only [hi, Width.bits, Nat.reduceDiv, low_W64, BitVec.setWidth_eq, LaneWidth.bits]
+  by_cases hh : j = (i.toBitVec.take 8).toNat % 2
+  · simp [hh]
+  · simp [hh, hl]
+
 /-! ## Every vector instruction -/
 
 /-- The bitwise operations' lanes, as the executor's shapes read them. -/
@@ -826,6 +851,9 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     | W64 => exact ok_bcastq hwf hm h p _
     | _ => cases h
   | vbroadcastsd dst src => exact ok_bcastq hwf hm h p _
+  | vmovddup dst src => exact ok_bcastq hwf hm h p _
+  | @vpinsr n sw dst src1 src2 imm =>
+    cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
   | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
   | _ => cases h
