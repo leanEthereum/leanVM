@@ -121,6 +121,31 @@ theorem getD0 {L : List Nat} {r : Nat} (h : r < L.length) : L.getD r 0 = L[r] :=
 theorem holeAt_self0 {L : List Nat} {i : Nat} (hi : i < L.length) : holeAt L i i (L.getD i 0) = L :=
   holeAt_self (α := Nat) hi
 
+theorem holeAt_shift0 {L : List Nat} {h i : Nat} (hh0 : 0 < h) (hh : h ≤ i) (hi : i < L.length) :
+    holeAt L h i (L.getD (h - 1) 0) = holeAt L (h - 1) i (L.getD (h - 1) 0) :=
+  holeAt_shift (α := Nat) hh0 hh hi
+
+theorem holeAt_get_lt0 {L : List Nat} {h i r : Nat} {y : Nat} (hr : r < h) (hh : h ≤ i) (hi : i < L.length) :
+    (holeAt L h i y).getD r 0 = L.getD r 0 :=
+  holeAt_get_lt (α := Nat) hr hh hi
+
+/-- **A word stored** among `usize`s, the others kept. -/
+theorem elemsAt_set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
+    (h : ElemsAt UsizeAt 8 d b l) (hw : UsizeAt d' (b + BitVec.ofNat 64 (8 * i)) v)
+    (he : ∀ t < 8 * l.length, (t < 8 * i ∨ 8 * i + 8 ≤ t) →
+      d'.get? (b + BitVec.ofNat 64 t) = d.get? (b + BitVec.ofNat 64 t)) :
+    ElemsAt UsizeAt 8 d' b (l.set i v) := by
+  intro i' hi'
+  rw [List.length_set] at hi'
+  by_cases hii : i' = i
+  · subst hii
+    rw [List.getElem_set_self]
+    exact hw
+  · rw [List.getElem_set_ne (fun h => hii h.symm)]
+    refine UsizeAt.of_eq (h i' hi') fun t ht => ?_
+    rw [off, addr_add]
+    exact he _ (by omega) (by omega)
+
 /-! ## The model's steps -/
 
 /-- The first step: `ps` itself, its first element sorted. -/
@@ -213,6 +238,47 @@ theorem areas_ok (hpre : Pre rt S σ ps key m0) :
 
 variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st : MachineState}
+
+/-- **An element stored in the slice** by a leaf whose only write is region 1, element `p` of the slice. -/
+theorem leaf_store (hpre : Pre rt S σ ps key m0)
+    (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) c P g st) {p : Nat} {L : List Nat}
+    (hb1 : (c.envAt k g st.data).regions[1]? = some (reg m0 .rdi + BitVec.ofNat 64 (8 * p), 8))
+    (hp : p < L.length) (hL : L.length = ps.length) {st' : MachineState} {Sy : SState}
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(1, 0, 8)] = true)
+    {v : Nat} (hwr : ∀ t < 8, findWrite 1 (0 + t) Sy.mem = some (.var v, t))
+    (hinv : rt.Inv σ st.data.dmem) (hv : ElemsAt UsizeAt 8 st.data.dmem (reg m0 .rdi) L) :
+    rt.Inv σ st'.data.dmem ∧ ElemsAt UsizeAt 8 st'.data.dmem (reg m0 .rdi) (L.set p (g v).toNat) := by
+  have hend := slice_end (sortPre hpre)
+  have hso := hm.sameOutside_within hA.wf hw
+  have hin : ∀ a, InLim (c.envAt k g st.data) [(1, 0, 8)] a →
+      ∃ t < 8, a = reg m0 .rdi + BitVec.ofNat 64 (8 * p + t) := fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [hb1, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    simp only at h1 h2
+    obtain ⟨t, ht, rfl⟩ := addr_of_range (by omega) h2
+    exact ⟨t, ht, by rw [addr_add]⟩
+  refine ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun ha => ?_, elemsAt_set hv ?_ ?_⟩
+  · obtain ⟨t, ht, rfl⟩ := hin a ha
+    exact slice_not_own (sortPre hpre) (by omega) ho
+  · have := Coarsen.usize_leaf (off := 0) (v := .var v) hm hb1 (by omega) hwr
+    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  · intro t ht hout
+    refine hso _ fun ha => ?_
+    obtain ⟨t', ht', he⟩ := hin _ ha
+    have := congrArg BitVec.toNat he
+    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
+    omega
+
+/-- A slice element's 8 bytes are the heap part. -/
+theorem slice_blk (hpre : Pre rt S σ ps key m0) {p : Nat} (hp : p < ps.length) (g' : Nat → BitVec 64) :
+    ∀ j < 8, Hs m0 ps.length g' (reg m0 .rdi + BitVec.ofNat 64 (8 * p) + BitVec.ofNat 64 j) := by
+  intro j hj
+  have hend := slice_end (sortPre hpre)
+  show InRange (reg m0 .rdi) (8 * ps.length) _
+  rw [inRange_iff (by omega), addr_add, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 /-- **A block's `offset` at a cut**: as at the entry, the cut writing only the slice. -/
 theorem key_at (hpre : Pre rt S σ ps key m0)
