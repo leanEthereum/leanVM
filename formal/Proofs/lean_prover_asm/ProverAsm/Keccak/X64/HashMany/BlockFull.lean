@@ -93,42 +93,43 @@ theorem block_region9 : (blockC.regions g)[9]? = some (g 40, 3136) := by
   rw [Cut.regions_get]
   simp [blockC, blockRs, frameC_rs, rsE]
 
-/-- **An input's word**, as the machine reads it at a block's head, is the model's. -/
-theorem block_word (hpre : HashManyPre S m0)
-    (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
-    (hG : G < outLenN m0 / 128) (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0) {i j : Nat}
-    (hi : i < 17) (hj : j < 4) :
-    (blockC.envAt k g st.data).load (10 + j) (8 * i) 8 =
-      ((blockOf (inputJ m0 G j) (b * rate))[i]'hi).toBitVec := by
+/-- **An input's word**, as the machine reads it at a cut: the eight bytes from `off` of a region
+`r` at offset `o` of input `j` of group `G`, the region read-only and not born, are the model's
+word at `o + off`. -/
+theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat}
+    (hG : G < outLenN m0 / 128) {r n j o off : Nat} {b0 : BitVec 64}
+    (hr : (A.regions g)[r]? = some (b0, n)) (hborn : r ∉ A.born)
+    (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1) (hj : j < 4)
+    (hbase : b0 = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o))
+    (hn : off + 8 ≤ n) (hlen : o + off + 8 ≤ lenN m0) :
+    (A.envAt k g st.data).load r off 8 = (fromLeBytes (inputJ m0 G j) (o + off)).toBitVec := by
   have ha := pre_arith hpre hG
   obtain ⟨-, -, -, -, -, -, ⟨hmap, hnw, -⟩, -, ⟨-, hnwo, -⟩, hap, -⟩ := hpre
-  have hbase := hBA.2.2.2.2.2.2.2.2.2 j hj
-  have hr := block_region (g := g) hj
   have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
-  have hoff : ∀ t < 8, (4 * G + j) * lenN m0 + (b * rate + 8 * i + t) =
-      4 * lenN m0 * G + j * lenN m0 + 136 * b + (8 * i + t) := by
+  have hoff : ∀ t < 8, (4 * G + j) * lenN m0 + (o + off + t) =
+      4 * lenN m0 * G + j * lenN m0 + o + (off + t) := by
     intro t _
     rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm G, ← Nat.mul_assoc]
-    simp only [rate]
     omega
-  have key : UInt64.ofBitVec ((blockC.envAt k g st.data).load (10 + j) (8 * i) 8) =
-      (blockOf (inputJ m0 G j) (b * rate))[i] := by
+  have key : UInt64.ofBitVec ((A.envAt k g st.data).load r off 8) =
+      fromLeBytes (inputJ m0 G j) (o + off) := by
     unfold Env.load
-    rw [laneOf_load, Env.base_eq (env := blockC.envAt k g st.data) hr]
-    simp only [blockOf, Vector.getElem_ofFn, fromLeBytes]
+    rw [laneOf_load, Env.base_eq (env := A.envAt k g st.data) hr]
+    simp only [fromLeBytes]
     refine laneOf_congr fun t ht => ?_
-    have hidx : 4 * lenN m0 * G + j * lenN m0 + 136 * b + (8 * i + t) < (reg m0 .rsi).toNat := by
+    have hidx : 4 * lenN m0 * G + j * lenN m0 + o + (off + t) < (reg m0 .rsi).toNat := by
       omega
-    have haddr : g (60 + j) + BitVec.ofNat 64 (8 * i + t) = reg m0 .rdi +
-        BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + 136 * b + (8 * i + t)) := by
+    have haddr : b0 + BitVec.ofNat 64 (off + t) = reg m0 .rdi +
+        BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o + (off + t)) := by
       rw [hbase, BitVec.add_assoc, ← BitVec.ofNat_add]
-    have hto : (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + 136 * b +
-        (8 * i + t))).toNat = (reg m0 .rdi).toNat + (4 * lenN m0 * G + j * lenN m0 + 136 * b +
-        (8 * i + t)) := by
+    have hto : (reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + j * lenN m0 + o +
+        (off + t))).toNat = (reg m0 .rdi).toNat + (4 * lenN m0 * G + j * lenN m0 + o +
+        (off + t)) := by
       unfold NoWrap at hnw
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
-    have hH : ¬outH m0 g (g (60 + j) + BitVec.ofNat 64 (8 * i + t)) := by
+    have hH : ¬outH m0 g (b0 + BitVec.ofNat 64 (off + t)) := by
       rw [haddr]
       unfold outH InRange
       unfold Apart at hap
@@ -137,14 +138,25 @@ theorem block_word (hpre : HashManyPre S m0)
       have := (reg m0 .r8).isLt
       unfold outLenN
       omega
-    show ((st.data.dmem.get? (g (60 + j) + BitVec.ofNat 64 (8 * i + t))).getD 0) = _
-    rw [At2.get_eq hA hr (block_born j hj) (block_dirty j hj) (i := 8 * i + t) (by omega) hH
+    show ((st.data.dmem.get? (b0 + BitVec.ofNat 64 (off + t))).getD 0) = _
+    rw [At2.get_eq hA hr hborn hdr (i := off + t) (by omega) hH
       (by rw [haddr]; exact hmap _ hidx), haddr]
     unfold inputJ input dataB
     rw [getD_take, getD_drop, hoff t ht]
     simp [NativeRustcX64.bytesOf, List.getD_eq_getElem?_getD, hidx,
-      show b * rate + 8 * i + t < lenN m0 by simp only [rate]; omega]
+      show o + off + t < lenN m0 by omega]
   rw [← key]
+
+/-- **An input's word**, as the machine reads it at a block's head, is the model's. -/
+theorem block_word (hpre : HashManyPre S m0)
+    (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
+    (hG : G < outLenN m0 / 128) (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0) {i j : Nat}
+    (hi : i < 17) (hj : j < 4) :
+    (blockC.envAt k g st.data).load (10 + j) (8 * i) 8 =
+      ((blockOf (inputJ m0 G j) (b * rate))[i]'hi).toBitVec := by
+  rw [input_word hpre hA hG (block_region hj) (block_born j hj) (block_dirty j hj) hj
+    (hBA.2.2.2.2.2.2.2.2.2 j hj) (by omega) (by omega)]
+  simp [blockOf, rate, Nat.mul_comm b 136]
 
 /-- Lane `i` of state `j` in the walk's atoms is the lane of `preState`. -/
 theorem block_exp (hpre : HashManyPre S m0)
@@ -199,20 +211,17 @@ theorem block_full (hpre : HashManyPre S m0)
     · rw [parChk_spec hm block_par x hj, hexp _ (by omega) j hj, hexp _ (by omega) j hj,
         hexp _ (by omega) j hj, hexp _ (by omega) j hj, hexp _ (by omega) j hj]
 
-/-- The forms of the loop's counters hold at block `b`. -/
-theorem block_vlin (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
+/-- The forms of the loop's counters hold at block `b`, `X = 136 b`. -/
+theorem block_atoms (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
     (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0) (h4 : 4 * lenN m0 < 2 ^ 64) :
-    ∀ j f, vlin j = some f →
-      (((blockC.envAt k g st.data).vars j).toNat : Int) = f.val (lenN m0) b := by
-  obtain ⟨h50, h51, h52, h53, h54, h55, h56, h57, h58, -⟩ := hBA
+    AtomOk blockAtom (blockC.envAt k g st.data) (lenN m0) (136 * b) := by
+  obtain ⟨-, h51, h52, h53, h54, h55, h56, h57, h58, -⟩ := hBA
   have h3 : (g 3).toNat = lenN m0 := by rw [show g 3 = m0.regs.get64 .rdx from hA.fixed.regs .rdx]; rfl
-  intro j f h
-  show ((g j).toNat : Int) = _
-  unfold vlin at h
-  split at h <;> cases h <;> simp only [Lin.val]
+  intro s f h
+  unfold blockAtom at h
+  split at h <;> cases h <;> simp only [Lin.val] <;> show ((g _).toNat : Int) = _
   · rw [h3]; omega
   all_goals first
-    | (rw [h50, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
     | (rw [h51, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
     | (rw [h52, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
     | (rw [h53, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
@@ -233,7 +242,8 @@ theorem block_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     have := (reg m0 .rsi).isLt
     omega
   exact At2.walk hp hA wBlock (allOf_retOk (by decide +kernel))
-    (allOf_refute (block_vlin hA hBA hb h4) hb h4 (S := wBlock.S136) (stop := .at 490) rfl
+    (allOf_refute (block_atoms hA hBA hb h4) (by omega) h4 (m := 136) (S := wBlock.S136)
+      (stop := .at 490) rfl
       (by decide +kernel) fun st' hm hpc => .done _ (block_full hpre hA hm hpc))
 
 end

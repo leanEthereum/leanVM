@@ -33,6 +33,60 @@ public section
 section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
+/-- **A leaf at a cut over the frame's regions**: `B`'s first ten regions, dirty ranges and bounds
+the frame's, from a cut `A` with the same first ten regions, under `σ` that keeps the ghosts below
+50. -/
+theorem next_frame {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {S' : SState}
+    (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} (hok : edgeOk2 σ A B 10 S' [(9, 0, 3136)] = true)
+    (hrs : ∀ r < 10, A.rs[r]? = frameC.rs[r]?) (hdirty : A.dirty = [(0, 0, 48), (9, 0, 3136)])
+    (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds) (hlow : ∀ j < 50, sv σ j = .var j)
+    (hBrs : ∀ r < 10, B.rs[r]? = frameC.rs[r]?) (hBd : B.dirty = [(0, 0, 48), (9, 0, 3136)])
+    (hBb : B.bounds = frameC.bounds)
+    (hfr : Fresh2 m0 st'.data (Out S m0) B (gOf σ (A.envAt k g st.data)) 10)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out S m0) (outH m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
+  have hg : ∀ j < 50, gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
+    simp only [gOf, hlow j hj]; rfl
+  have hreg : ∀ r < 10, (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[r]? =
+      (A.envAt k g st.data).regions[r]? := by
+    intro r hr
+    show (B.regions _)[r]? = (A.regions g)[r]?
+    rw [Cut.regions_get, Cut.regions_get, hrs r hr, hBrs r hr]
+    match r, hr with
+    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ =>
+      simp only [frameC_rs, rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+        List.getElem?_cons_zero, Option.map_some]
+      rw [hg _ (by decide)]
+  refine hA.next (B := B) hm hpc hok hfr hal ?_ ?_ hP
+  · intro q hq
+    rw [hBb] at hq
+    have hq' := hbd q hq
+    simp only [frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
+    have key : ∀ r < 10, alignFact r 32 ∈ A.S.bounds →
+        ((alignFact r 32).1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat <
+          (alignFact r 32).2 := by
+      intro r hr hmem
+      have h0 := hA.m.bounds _ _ hmem
+      simp only [alignFact, Sym.eval] at h0 ⊢
+      rw [show (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r =
+        (A.envAt k g st.data).base r by unfold Env.base; rw [hreg r hr]]
+      exact h0
+    rcases hq with rfl | rfl | rfl <;> exact key _ (by decide) hq'
+  · rintro a (⟨q, hq, b', sz, hb', h1, h2⟩ | h)
+    · rw [hdirty] at hq
+      simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl
+      · exact .inl ⟨(0, 0, 48), by simp [hBd], b', sz, by rw [hreg 0 (by decide)]; exact hb', h1, h2⟩
+      · exact .inl ⟨(9, 0, 3136), by simp [hBd], b', sz, by rw [hreg 9 (by decide)]; exact hb', h1,
+          h2⟩
+      · exact .inl ⟨(9, 0, 3136), by simp [hBd], b', sz, by rw [hreg 9 (by decide)]; exact hb', h1,
+          h2⟩
+    · exact .inr h
+
 /-- **A leaf at the tail's head**, from a cut whose first ten regions are the frame's, under `σ`
 that keeps the ghosts below 200. -/
 theorem to_tail {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {S' : SState}
@@ -42,43 +96,9 @@ theorem to_tail {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {S
     (hrs : ∀ r < 10, A.rs[r]? = frameC.rs[r]?) (hdirty : A.dirty = [(0, 0, 48), (9, 0, 3136)])
     (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds) (hlow : ∀ j < 200, sv σ j = .var j)
     (hP : TailP m0 (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) (gOf σ (A.envAt k g st.data)) st' := by
-  have hg : ∀ j < 200, gOf σ (A.envAt k g st.data) j = g j := fun j hj => by
-    simp only [gOf, hlow j hj]; rfl
-  have hreg : ∀ r < 10, (tailC.envAt k (gOf σ (A.envAt k g st.data)) st'.data).regions[r]? =
-      (A.envAt k g st.data).regions[r]? := by
-    intro r hr
-    show (tailC.regions _)[r]? = (A.regions g)[r]?
-    rw [Cut.regions_get, Cut.regions_get, hrs r hr]
-    match r, hr with
-    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ =>
-      simp only [tailC, frameC_rs, rsE, List.cons_append, List.nil_append, List.getElem?_cons_succ,
-        List.getElem?_cons_zero, Option.map_some]
-      rw [hg _ (by decide)]
-  refine hA.next (B := tailC) hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) ?_ ?_ hP
-  · intro q hq
-    have hq' := hbd q hq
-    simp only [tailC, frameC, List.mem_cons, List.not_mem_nil, or_false] at hq
-    have key : ∀ r < 10, alignFact r 32 ∈ A.S.bounds →
-        ((alignFact r 32).1.eval (tailC.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat <
-          (alignFact r 32).2 := by
-      intro r hr hmem
-      have h0 := hA.m.bounds _ _ hmem
-      simp only [alignFact, Sym.eval] at h0 ⊢
-      rw [show (tailC.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base r =
-        (A.envAt k g st.data).base r by unfold Env.base; rw [hreg r hr]]
-      exact h0
-    rcases hq with rfl | rfl | rfl <;> exact key _ (by decide) hq'
-  · rintro a (⟨q, hq, b', sz, hb', h1, h2⟩ | h)
-    · rw [hdirty] at hq
-      simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl
-      · exact .inl ⟨(0, 0, 48), by simp [tailC], b', sz, by rw [hreg 0 (by decide)]; exact hb', h1, h2⟩
-      · exact .inl ⟨(9, 0, 3136), by simp [tailC], b', sz, by rw [hreg 9 (by decide)]; exact hb', h1,
-          h2⟩
-      · exact .inl ⟨(9, 0, 3136), by simp [tailC], b', sz, by rw [hreg 9 (by decide)]; exact hb', h1,
-          h2⟩
-    · exact .inr h
+    At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) (gOf σ (A.envAt k g st.data)) st' :=
+  next_frame hA hm hpc hok hrs hdirty hbd (fun j hj => hlow j (by omega)) (fun _ _ => rfl) rfl rfl
+    (fresh2_none (by decide)) (fun q hq => by cases hq) hP
 
 /-- **From after the last whole block's 4-way Keccak-f to the tail's head.** -/
 theorem back_tail (hpre : HashManyPre S m0)

@@ -103,79 +103,113 @@ end
 section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
+/-- `n` bytes of the inputs: data memory, not wrapping, apart from the stack. -/
+theorem input_buf (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128) {o n : Nat}
+    (hn : 0 < n) (ho : o + n ≤ 4 * lenN m0 * G + 4 * lenN m0) :
+    BufAt m0 (hashManyStack S) (reg m0 .rdi + BitVec.ofNat 64 o) n := by
+  have ha := pre_arith hpre hG
+  obtain ⟨-, -, -, -, -, -, ⟨hmap, hnw, hap⟩, -⟩ := hpre
+  unfold NoWrap at hnw
+  have hto : (reg m0 .rdi + BitVec.ofNat 64 o).toNat = (reg m0 .rdi).toNat + o := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [hto]; omega, by unfold Apart at hap ⊢; rw [hto]; omega⟩
+  have := hmap (o + i) (by omega)
+  rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+
+/-- **`n` bytes from offset `o` of each of group `G`'s four inputs** as new regions 10 to 13 of a
+cut `B` over the frame's regions. -/
+theorem fresh_inputs (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {B : Cut2} {n : Nat} (hn0 : 0 < n) (hrs : B.rs = frameC.rs ++ [(60, n), (61, n), (62, n), (63, n)])
+    (hro : B.ro = frameC.ro ++ [10, 11, 12, 13]) (hborn : B.born = [])
+    {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
+    (h40 : g' 40 = alignedBase m0) {G o : Nat} (hG : G < outLenN m0 / 128)
+    (ho : o + n ≤ lenN m0)
+    (hbase : ∀ i < 4, g' (60 + i) = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + i * lenN m0 + o)) :
+    Fresh2 m0 d (Out S m0) B g' 10 := by
+  have hpre' := hpre
+  obtain ⟨-, ⟨hnR, -, -⟩, -⟩ := hpre'
+  obtain ⟨hb1, hb2, -⟩ := aligned_bounds (m0 := m0) (hashManyStack_eq S) hnR
+  have hn := hashManyStack_eq S
+  have hK : 280 ≤ max keccakFStack S := Nat.le_max_left _ _
+  have hbuf : ∀ i < 4, BufAt m0 (hashManyStack S) (g' (60 + i)) n := by
+    intro i hi
+    rw [hbase i hi]
+    exact input_buf hpre hG hn0 (by
+      have : i * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
+      omega)
+  have hrsE : B.rs = rsE ++ [(40, 3136), (60, n), (61, n), (62, n), (63, n)] := by
+    rw [hrs, frameC_rs]; simp
+  have hroE : ∀ r, r ∈ B.ro ↔ r ∈ [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13] := by
+    intro r; rw [hro]; simp [frameC, roE]
+  have hwin : ∀ r2 b2 n2, r2 ∉ B.ro → (B.regions g')[r2]? = some (b2, n2) →
+      (stackOf m0 (hashManyStack S)).toNat ≤ b2.toNat ∧
+        b2.toNat + n2 ≤ (stackOf m0 (hashManyStack S)).toNat + (hashManyStack S + 8) := by
+    intro r2 b2 n2 hr2 h2
+    obtain ⟨q, hq, rfl, rfl⟩ := region_of h2
+    have hs : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
+        (rspOf m0).toNat - hashManyStack S := by bv_omega
+    rw [hrsE] at hq
+    unfold stackOf
+    match r2, hq with
+    | 0, hq =>
+      simp only [rsE, List.cons_append, List.getElem?_cons_zero, Option.some.injEq] at hq
+      subst hq
+      dsimp only
+      have : (g' 17).toNat = (rspOf m0).toNat - 48 := by bv_omega
+      omega
+    | 9, hq =>
+      simp [rsE] at hq
+      subst hq
+      dsimp only
+      rw [h40]
+      omega
+    | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 10, _ | 11, _ | 12, _ | 13, _ =>
+      exact absurd ((hroE _).mpr (by decide)) hr2
+    | r + 14, hq => simp [rsE] at hq
+  intro r hr b' sz hb'
+  obtain ⟨q, hq, rfl, rfl⟩ := region_of hb'
+  have key : ∀ i < 4, q = (60 + i, n) →
+      Mapped d.dmem (g' q.1) q.2 ∧ NoWrap (g' q.1) q.2 ∧
+      (∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) →
+        (r ∉ B.ro ∨ r2 ∉ B.ro) → Apart (g' q.1) q.2 b2 n2) ∧
+      (r ∉ B.born → ∀ i < q.2, ¬Out S m0 (g' q.1 + BitVec.ofNat 64 i)) ∧
+      (r ∈ B.born → ∀ i < q.2, Out S m0 (g' q.1 + BitVec.ofNat 64 i) ∨
+        m0.dmem.get? (g' q.1 + BitVec.ofNat 64 i) = none) := by
+    intro i hi hqi
+    subst hqi
+    obtain ⟨hmap, hnw, hap⟩ := hbuf i hi
+    have hrro : r ∈ B.ro := by
+      rw [hrsE] at hq
+      rw [hroE]
+      match r, hq with
+      | 10, _ | 11, _ | 12, _ | 13, _ => decide
+      | 0, hq | 1, hq | 2, hq | 3, hq | 4, hq | 5, hq | 6, hq | 7, hq | 8, hq | 9, hq => omega
+      | r + 14, hq => simp [rsE] at hq
+    refine ⟨fun t ht => hk _ (hmap t ht), hnw, fun r2 b2 n2 _ h2 hor => ?_, fun _ t ht hO => ?_,
+      fun hb => by rw [hborn] at hb; cases hb⟩
+    · have hr2 : r2 ∉ B.ro := hor.resolve_left fun h => h hrro
+      obtain ⟨w1, w2⟩ := hwin r2 b2 n2 hr2 h2
+      exact apart_sub hap w1 w2
+    · unfold Out InRange stackOf at hO
+      unfold NoWrap Apart stackOf at *
+      bv_omega
+  rw [hrsE] at hq
+  match r, hq with
+  | 10, hq => exact key 0 (by decide) (by simpa [rsE] using hq.symm)
+  | 11, hq => exact key 1 (by decide) (by simpa [rsE] using hq.symm)
+  | 12, hq => exact key 2 (by decide) (by simpa [rsE] using hq.symm)
+  | 13, hq => exact key 3 (by decide) (by simpa [rsE] using hq.symm)
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ => omega
+  | r + 14, hq => simp [rsE] at hq
+
 /-- **Block `b` of the four inputs** as `blockC`'s new regions 10 to 13. -/
 theorem fresh_blocks (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
     (h40 : g' 40 = alignedBase m0) {G b : Nat} (hG : G < outLenN m0 / 128)
     (hb : 136 * (b + 1) ≤ lenN m0)
     (hbase : ∀ i < 4, g' (60 + i) = reg m0 .rdi + BitVec.ofNat 64 (4 * lenN m0 * G + i * lenN m0 + 136 * b)) :
-    Fresh2 m0 d (Out S m0) blockC g' 10 := by
-  have hpre' := hpre
-  obtain ⟨-, ⟨hnR, -, -⟩, -⟩ := hpre'
-  obtain ⟨hb1, hb2, -⟩ := aligned_bounds (m0 := m0) (hashManyStack_eq S) hnR
-  have hn := hashManyStack_eq S
-  have hK : 280 ≤ max keccakFStack S := Nat.le_max_left _ _
-  have hbuf : ∀ i < 4, BufAt m0 (hashManyStack S) (g' (60 + i)) 136 := by
-    intro i hi
-    rw [hbase i hi]
-    exact block_buf hpre hG (by
-      have : i * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
-      omega)
-  have hwin : ∀ r2 b2 n2, r2 ∉ blockC.ro → (blockC.regions g')[r2]? = some (b2, n2) →
-      (stackOf m0 (hashManyStack S)).toNat ≤ b2.toNat ∧
-        b2.toNat + n2 ≤ (stackOf m0 (hashManyStack S)).toNat + (hashManyStack S + 8) := by
-    intro r2 b2 n2 hro h2
-    obtain ⟨q, hq, rfl, rfl⟩ := region_of h2
-    have hs : (rspOf m0 - BitVec.ofNat 64 (hashManyStack S)).toNat =
-        (rspOf m0).toNat - hashManyStack S := by bv_omega
-    unfold stackOf
-    match r2, hq with
-    | 0, hq =>
-      simp only [blockC, blockRs, frameC_rs, rsE] at hq
-      cases hq
-      dsimp only
-      have : (g' 17).toNat = (rspOf m0).toNat - 48 := by bv_omega
-      omega
-    | 9, hq =>
-      simp only [blockC, blockRs, frameC_rs, rsE] at hq
-      cases hq
-      rw [h40]
-      omega
-    | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 10, _ | 11, _ | 12, _ | 13, _ =>
-      exact absurd (by decide) hro
-    | r + 14, hq => simp [blockC, blockRs, frameC_rs, rsE] at hq
-  intro r hr b' n hb'
-  obtain ⟨q, hq, rfl, rfl⟩ := region_of hb'
-  have key : ∀ i < 4, q = (60 + i, 136) →
-      Mapped d.dmem (g' q.1) q.2 ∧ NoWrap (g' q.1) q.2 ∧
-      (∀ r2 b2 n2, r2 ≠ r → (blockC.regions g')[r2]? = some (b2, n2) →
-        (r ∉ blockC.ro ∨ r2 ∉ blockC.ro) → Apart (g' q.1) q.2 b2 n2) ∧
-      (r ∉ blockC.born → ∀ i < q.2, ¬Out S m0 (g' q.1 + BitVec.ofNat 64 i)) ∧
-      (r ∈ blockC.born → ∀ i < q.2, Out S m0 (g' q.1 + BitVec.ofNat 64 i) ∨
-        m0.dmem.get? (g' q.1 + BitVec.ofNat 64 i) = none) := by
-    intro i hi hqi
-    subst hqi
-    obtain ⟨hmap, hnw, hap⟩ := hbuf i hi
-    have hro : r ∈ blockC.ro := by
-      match r, hq with
-      | 10, _ | 11, _ | 12, _ | 13, _ => decide
-      | 0, hq | 1, hq | 2, hq | 3, hq | 4, hq | 5, hq | 6, hq | 7, hq | 8, hq | 9, hq => omega
-      | r + 14, hq => simp [blockC, blockRs, frameC_rs, rsE] at hq
-    refine ⟨fun t ht => hk _ (hmap t ht), hnw, fun r2 b2 n2 _ h2 hor => ?_, fun _ t ht hO => ?_,
-      fun hb => by simp [blockC] at hb⟩
-    · have hr2 : r2 ∉ blockC.ro := hor.resolve_left fun h => h hro
-      obtain ⟨w1, w2⟩ := hwin r2 b2 n2 hr2 h2
-      exact apart_sub hap w1 w2
-    · unfold Out InRange stackOf at hO
-      unfold NoWrap Apart stackOf at *
-      bv_omega
-  match r, hq with
-  | 10, hq => exact key 0 (by decide) (by simpa [blockC, blockRs, frameC_rs, rsE] using hq.symm)
-  | 11, hq => exact key 1 (by decide) (by simpa [blockC, blockRs, frameC_rs, rsE] using hq.symm)
-  | 12, hq => exact key 2 (by decide) (by simpa [blockC, blockRs, frameC_rs, rsE] using hq.symm)
-  | 13, hq => exact key 3 (by decide) (by simpa [blockC, blockRs, frameC_rs, rsE] using hq.symm)
-  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ => omega
-  | r + 14, hq => simp [blockC, blockRs, frameC_rs, rsE] at hq
+    Fresh2 m0 d (Out S m0) blockC g' 10 :=
+  fresh_inputs hpre hk (n := 136) (by decide) rfl rfl rfl h17 h40 hG (by omega) hbase
 
 /-- `len / 136`, as the head computes it. -/
 theorem nblocks_eval (E : Env) :
