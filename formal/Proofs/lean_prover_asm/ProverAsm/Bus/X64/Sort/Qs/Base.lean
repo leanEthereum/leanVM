@@ -152,6 +152,11 @@ theorem ww_of_edgeOk2 [Kraken.Labels] {σ' : List (Nat × Sym)} {A B : Cut2} {p 
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
+theorem ww_of_tailOk [Kraken.Labels] {F : Nat} {A : Cut} {Sy : SState} {lim : List (Nat × Nat × Nat)}
+    (h : ProverAsm.Commit.X64.Finish.tailOk F A Sy lim = true) : writesWithin Sy lim = true := by
+  simp only [ProverAsm.Commit.X64.Finish.tailOk, Bool.and_eq_true] at h
+  exact h.1.2
+
 theorem ww_of_callOk2 [Kraken.Labels] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {res : List (Reg64 × Nat)} {resM lim clim cp : List (Nat × Nat × Nat)}
     (h : callOk2 σ' res resM A B p Sy lim clim cp = true) : writesWithin Sy lim = true := by

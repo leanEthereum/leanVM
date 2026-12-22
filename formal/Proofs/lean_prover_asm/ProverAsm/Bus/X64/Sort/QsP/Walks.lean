@@ -76,6 +76,16 @@ sym_walk wFe0 := run code (jumpTable code) cuts fe0.i fe0.S
 
 sym_walk wFeA := run code (jumpTable code) cuts feA.i feA.S
 
+/-! ## The leaves' registers -/
+
+theorem regsE1 : wEntry.S1.reg .rdi = some (.var 5) ∧ wEntry.S1.reg .rsi = some (.var 4) := ⟨rfl, rfl⟩
+theorem regsLp0 : wLp.S0.reg .rdi = some (.var 20) ∧ wLp.S0.reg .rsi = some (.var 21) := ⟨rfl, rfl⟩
+theorem regsLp1 : wLp.S1.reg .rdi = some (.var 20) ∧ wLp.S1.reg .rsi = some (vBOf (.var 20) (.var 21)) ∧
+    wLp.S1.reg .rdx = some (vCOf (.var 20) (.var 21)) ∧ wLp.S1.reg .rcx = some (q8Of (.var 21)) ∧
+    wLp.S1.reg .rsp = some (.ptr 0 0) := ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem pickLp : pick3 (rg wLp.S2 .rax) = true := by decide +kernel
+theorem raxM3 : wM3.S0.reg .rax = some (.bin .sub .W64 (.var 28) (.var 20)) := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okELp : edgeOk2 (σE) entry lp 1 wEntry.S0 (limF) = true := by decide +kernel

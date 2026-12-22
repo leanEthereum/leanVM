@@ -92,9 +92,60 @@ theorem frame_al (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP k S σ x
   have : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   omega
 
+/-- **`lp`'s regions**: `v[0]`, `v[4 (n / 8)]`, `v[7 (n / 8)]` of `cur`, after `pre`, born, read only. -/
+theorem lp_regOk (hpre : Pre rt S L σ xs m0) {g : Nat → BitVec 64} {pre cur : List T}
+    (hlen : (pre ++ cur).length = xs.length) (h33 : 33 ≤ cur.length)
+    (e20 : g 20 = off (reg m0 .rdi) (24 * pre.length))
+    (e25 : g 25 = off (reg m0 .rdi) (24 * pre.length) + BitVec.ofNat 64 (24 * (4 * (cur.length / 8))))
+    (e26 : g 26 = off (reg m0 .rdi) (24 * pre.length) + BitVec.ofNat 64 (24 * (7 * (cur.length / 8)))) :
+    ∀ r, 1 ≤ r → ∀ b n, (lp.regions g)[r]? = some (b, n) → RegOk 24 96 S σ xs m0 lp r b n := by
+  have hl' : pre.length + cur.length = xs.length := by simpa using hlen
+  have sl : ∀ j, j < cur.length → InSl 24 xs m0 (off (reg m0 .rdi) (24 * pre.length) + BitVec.ofNat 64 (24 * j)) 24 :=
+    fun j hj => ⟨24 * pre.length + 24 * j, by omega, by rw [off, addr_add]⟩
+  intro r hr b n hb
+  have hregs : (lp.regions g) = [(g 17, 104), (g 20, 24), (g 25, 24), (g 26, 24)] := rfl
+  rw [hregs] at hb
+  match r, hb with
+  | 1, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e20]; have := sl 0 (by omega); simpa using this) (by decide) (by decide)
+  | 2, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e25]; exact sl _ (by omega)) (by decide) (by decide)
+  | 3, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+    exact regOk_of_sl hpre (by rw [e26]; exact sl _ (by omega)) (by decide) (by decide)
+
+omit [Host] in
+/-- `lp`'s regions beyond the frame are read only. -/
+theorem lp_ro {g : Nat → BitVec 64} : ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (lp.regions g)[r]? = some (b, n) →
+    (lp.regions g)[r2]? = some (b2, n2) → (r ∉ lp.ro ∨ r2 ∉ lp.ro) → Apart b n b2 n2 := by
+  intro r r2 b n b2 n2 hr hr2 hne hb hb2 hro
+  have hregs : (lp.regions g) = [(g 17, 104), (g 20, 24), (g 25, 24), (g 26, 24)] := rfl
+  rw [hregs] at hb hb2
+  have h1 : r < 4 := by
+    by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
+  have h2 : r2 < 4 := by
+    by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb2; cases hb2
+  exfalso
+  simp only [lp] at hro
+  rcases hro with h | h <;> apply h <;> simp <;> omega
+
+/-- `lp`'s candidates, from its aliases. -/
+theorem lp_cand {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtP k S σ xs m0 lp P g st) {n : Nat}
+    (h21 : g 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
+    g 25 = g 20 + BitVec.ofNat 64 (24 * (4 * (n / 8))) ∧ g 26 = g 20 + BitVec.ofNat 64 (24 * (7 * (n / 8))) := by
+  have h2 := hA.m.aliases (vBOf (.var 20) (.var 21)) 2 0 (by decide)
+  have h3 := hA.m.aliases (vCOf (.var 20) (.var 21)) 3 0 (by decide)
+  have b2 : (lp.envAt k g st.data).base 2 = g 25 := rfl
+  have b3 : (lp.envAt k g st.data).base 3 = g 26 := rfl
+  rw [b2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h2
+  rw [b3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
+  exact ⟨h2.symm.trans (ev_vB (v := .var 20) rfl h21 hn), h3.symm.trans (ev_vC (v := .var 20) rfl h21 hn)⟩
+
 /-- **A leaf into `lp`**, its ghosts `σLp v n lim anc`: `cur` at `v`, of `n ≥ 33` elements after `pre`. -/
 theorem to_lp (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP k S σ xs m0 A P g st)
-    (hA0 : A.rs[0]? = some (17, 104)) (hAd : A.dirty = frD) {Sy : SState}
+    (hA0 : A.rs[0]? = some (17, 104)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, 96)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lp.i))
     {v n lim anc : Sym} {limW : List (Nat × Nat × Nat)} (hok : edgeOk2 (σLp v n lim anc) A lp 1 Sy limW = true)
     (hl : LimOk 24 96 xs m0 A g limW) {pre cur : List T} (hlen : (pre ++ cur).length = xs.length)
@@ -105,7 +156,6 @@ theorem to_lp (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP k S σ xs m
   set E := A.envAt k g st.data with hE
   set g' := gOf (σLp v n lim anc) E with hg'
   have hlb := len_bound hpre
-  have hend := slice_end hpre.1.1
   have hl' : pre.length + cur.length = xs.length := by simpa using hlen
   have hN : cur.length < 2 ^ 59 := by omega
   have e20 : g' 20 = off (reg m0 .rdi) (24 * pre.length) := hv
@@ -114,47 +164,21 @@ theorem to_lp (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) (hA : AtP k S σ xs m
     ev_vB hv hn hN
   have e26 : g' 26 = off (reg m0 .rdi) (24 * pre.length) + BitVec.ofNat 64 (24 * (7 * (cur.length / 8))) :=
     ev_vC hv hn hN
-  have sl : ∀ j, j < cur.length → InSl 24 xs m0 (off (reg m0 .rdi) (24 * pre.length) + BitVec.ofNat 64 (24 * j)) 24 :=
-    fun j hj => ⟨24 * pre.length + 24 * j, by omega, by rw [off, addr_add]⟩
-  have hregs : (lp.regions g') = [(g' 17, 104), (g' 20, 24), (g' 25, 24), (g' 26, 24)] := rfl
-  refine to_cut hpre hS hA hA0 hAd hm hpc hok hl rfl rfl rfl (fun r hr b nb hb => ?_)
-    (fun r r2 b nb b2 n2 hr hr2 hne hb hb2 hro => ?_) (fun q hq => ?_)
-    (fun q hq => bd0_ok (b := g' 17) rfl ?_ ?_ q hq) hP
-  · rw [hregs] at hb
-    match r, hb with
-    | 1, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e20]; have := sl 0 (by omega); simpa using this) (by decide) (by decide)
-    | 2, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e25]; exact sl _ (by omega)) (by decide) (by decide)
-    | 3, hb =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-      exact regOk_of_sl hpre (by rw [e26]; exact sl _ (by omega)) (by decide) (by decide)
-  · rw [hregs] at hb hb2
-    have h1 : r < 4 := by
-      by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
-    have h2 : r2 < 4 := by
-      by_contra h; rw [List.getElem?_eq_none (by simp; omega)] at hb2; cases hb2
-    exfalso
-    simp only [lp] at hro
-    rcases hro with h | h <;> apply h <;> simp <;> omega
-  · simp only [lp, List.mem_cons, List.not_mem_nil, or_false] at hq
-    have hb1 : (lp.envAt k g' st'.data).base 1 = g' 20 := rfl
-    have hb2 : (lp.envAt k g' st'.data).base 2 = g' 25 := rfl
-    have hb3 : (lp.envAt k g' st'.data).base 3 = g' 26 := rfl
-    rcases hq with rfl | rfl | rfl
-    · show g' 20 = _ + _
-      rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    · show (vBOf (.var 20) (.var 21)).eval (lp.envAt k g' st'.data) = _
-      rw [hb2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e25]
-      exact ev_vB (v := .var 20) e20 e21 hN
-    · show (vCOf (.var 20) (.var 21)).eval (lp.envAt k g' st'.data) = _
-      rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e26]
-      exact ev_vC (v := .var 20) e20 e21 hN
-  · exact (frame_al hpre hS hA).1
-  · exact (frame_al hpre hS hA).2
-
+  refine to_cut hpre hS hA hA0 hAd hm hpc hok hl rfl rfl rfl (lp_regOk hpre hlen h33 e20 e25 e26) lp_ro
+    (fun q hq => ?_) (fun q hq => bd0_ok (b := g' 17) rfl (frame_al hpre hS hA).1 (frame_al hpre hS hA).2 q hq) hP
+  simp only [lp, List.mem_cons, List.not_mem_nil, or_false] at hq
+  have hb1 : (lp.envAt k g' st'.data).base 1 = g' 20 := rfl
+  have hb2 : (lp.envAt k g' st'.data).base 2 = g' 25 := rfl
+  have hb3 : (lp.envAt k g' st'.data).base 3 = g' 26 := rfl
+  rcases hq with rfl | rfl | rfl
+  · show g' 20 = _ + _
+    rw [hb1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · show (vBOf (.var 20) (.var 21)).eval (lp.envAt k g' st'.data) = _
+    rw [hb2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e25]
+    exact ev_vB (v := .var 20) e20 e21 hN
+  · show (vCOf (.var 20) (.var 21)).eval (lp.envAt k g' st'.data) = _
+    rw [hb3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, e26]
+    exact ev_vC (v := .var 20) e20 e21 hN
 end
 
 end

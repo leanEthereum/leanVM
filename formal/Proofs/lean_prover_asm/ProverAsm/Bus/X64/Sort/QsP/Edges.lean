@@ -80,6 +80,15 @@ def σRqLp : List (Nat × Sym) := σLp (.var 42) (.var 43) (.var 22) (.var 41)
 /-- From `fe` to the loop's head: no ancestor pivot. -/
 def σFeLp (S : SState) : List (Nat × Sym) := σLp (rg S .r14) (rg S .rbx) (.var 22) (.lit 0)
 
+/-- The pivot's offset as the loop's head computes it below `64` elements: `v[0]`, `v[7 (n / 8)]` or `v[4 (n / 8)]`
+less `v`, by two `cmov`s. -/
+def pick3 (s : Sym) : Bool :=
+  match s with
+  | .bin .sub .W64 (.ite _ a (.ite _ b c)) d =>
+    decide (a = .var 20) && decide (b = vCOf (.var 20) (.var 21)) && decide (c = vBOf (.var 20) (.var 21)) &&
+      decide (d = .var 20)
+  | _ => false
+
 /-! ## The bytes the leaves write -/
 
 /-- The frame. -/
