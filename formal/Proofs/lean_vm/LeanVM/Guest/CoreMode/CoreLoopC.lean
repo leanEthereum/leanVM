@@ -1221,9 +1221,9 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
     have hCn : Ct s'.pc = semCt img K.E G (Cf.sm f) none := by
       rw [ct_callee hCt hsigK (by rw [hpe]; exact entOk_spec hentF)]
       simp [hcAt, hok.hcs]
-    -- the callee's semantic contract's entry set, written before the call
-    have hSemCall : SemPre img (Cf.sm f) s'.mem s'.fp := fun S hS y hy ↦ by
-      obtain ⟨hnp', -, hpre⟩ := hσ0.sem.call t f (entOk_spec hentF) hne (pre ++ evs) args rets (cs.map Ev.atom ++ es') vs S
+    -- the callee's semantic contract's entry set and its linked stream's run, written before the call
+    have hSemCall : SemPre img (Cf.sm f) s'.mem s'.fp := fun S hS ↦ ⟨fun y hy ↦ by
+      obtain ⟨hnp', -, hpre⟩ := hσ0.semCall t f (entOk_spec hentF) hne (pre ++ evs) args rets (cs.map Ev.atom ++ es') vs S
         (by rw [List.append_assoc, ← heq]; exact hb) hS
       have hwsA : wsAt img s'.fp args.length = args.map σ0 := by
         rw [wsAt_take hwsE (by omega) (by simp), List.map_append, List.take_left' (by simp)]
@@ -1232,7 +1232,12 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
       rw [← hrd] at this
       rcases this with h | h
       · exact (hWs1 y h.writtenC).mono hle'
-      · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle'
+      · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle',
+      lkPre_call hσ0 (entOk_spec hentF) hne (by rw [List.append_assoc, ← heq]; exact hb) hS hk1 hs.fp fun y hy ↦ by
+        rw [← hrd] at hy
+        rcases hy with h | h
+        · exact (hWs1 y h.writtenC).mono hle'
+        · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle'⟩
     refine .call fun hTE ↦ ⟨G, o, hsigK, by omega, ?_, ?_, hentry.w, ?_, ?_⟩
     · obtain ⟨u, hu⟩ := Mem.get_of_written (hentry.w 0 hG0)
       rw [hu, rd_get hκ hf' (by norm_num) hk0 hu, ht'r]
@@ -1388,7 +1393,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
         · -- the semantic contracts: what they gave before the call, and the callee's return set
           rcases semW_resume hevM2 hy with h | ⟨S, hS, hy'⟩
           · exact (hSm2 y h).mono hle0
-          · obtain ⟨hnp', hnr', -⟩ := hσ.sem.call t f (entOk_spec hentF) hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
+          · obtain ⟨hnp', hnr', -⟩ := hσ.semCall t f (entOk_spec hentF) hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
               (by rw [List.append_assoc]; exact hb2) hS
             refine (hSemR S hS y ?_).mono hm'
             rw [hnp', hnr', wsAt_eq (by simp) hwsE2, ← hrd2]
@@ -1479,7 +1484,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       exact preSet_of_entryP hs (parAt_app hP (by simp [hnp])) (linkM_of hκ hs0.agree hs0.fp hw1 hσ.gl) (fun m hm ↦ Mode.HW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl
         (hpre m hm)) (fun r hr ↦ Mode.RW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl (hpreR r hr))
         (fun q hq ↦ Mode.PW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl (entry_preP hH0 q hq))
-        (rdW_img hκ hs0.agree) (fun r hr x hx ↦ hSemE x (hσ.sem.xpre r hr x hx)) y hy
+        (rdW_img hκ hs0.agree) (fun r hr x hx ↦ xpre_own hσ (wsAt_eq (by simp) (hws0 hσ)) hSem0 hr hx) y hy
     · cases he
   · -- a step
     intro s i hi hpc hat hs0 hYs hsz _ henvK _ hjtR hT _ _ hh hres href Inv k
@@ -1681,9 +1686,9 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           refine (postAt_own hCt hok.hc).mpr ⟨?_, fun S hS y hy ↦ ?_⟩
           swap
           · -- the semantic contract's return set, by this last iteration
-            rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
+            rw [(hσ0.semOwn S hS).1, (hσ0.semOwn S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
               wsAt_eq (List.length_map _) (fun b hb' ↦ by rw [hm.fp]; exact hws0 hσ0 b hb')] at hy
-            rcases hσ0.sem.ret (pre ++ es) [] S hb hS y (by simpa using hy) with h | h | ⟨hn, hf⟩
+            rcases hσ0.semRet (pre ++ es) [] S hb hS y (by simpa using hy) with h | h | ⟨hn, hf⟩
             · exact W1 y h.writtenC
             · exact (hSm y (semW_quiet hevR h)).mono hm.le
             · exact faw_wrkR hok.fret harm hacc hi hci hAtF hm.le hm.fine hσ0.toHonB hb hn hf
@@ -1765,8 +1770,8 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           rw [hb, heq']; simp
         have hwsN : ∀ b < args.length, Rd img s'.fp (2 + b) = some (slotW (args.map σ0) b) := fun b hb' ↦ by
           rw [hfpS, hnargs b hb', slotW_get (by simpa using hb')]; simp
-        have hSemT : SemPre img (Cf.sm Cf.fn.id) s'.mem s'.fp := fun S hS y hy ↦ by
-          obtain ⟨hnp', -, hpre⟩ := hσ0.sem.tail _ _ _ _ S hbT hS
+        have hSemT : SemPre img (Cf.sm Cf.fn.id) s'.mem s'.fp := fun S hS ↦ ⟨fun y hy ↦ by
+          obtain ⟨hnp', -, hpre⟩ := hσ0.semTail _ _ _ _ S hbT hS
           rw [hnp', wsAt_eq (by simp) hwsN] at hy
           rcases hpre y hy with h | h | h
           · exact hWc y (writtenC_noAtom (e := Ev.inK c) (pre := pre ++ evs) (fun a h ↦ by cases h)
@@ -1781,7 +1786,9 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
                 rcases he with h | h | h
                 · exact .inl h
                 · exact .inr (.inl h)
-                · exact .inr (.inr (.inl h))) h
+                · exact .inr (.inr (.inl h))) h,
+          -- its linked stream's run: the next frame has this frame's header
+          lkPre_tail hσ0 hS (by rw [hfpS]; exact hn1) fun y hy ↦ hWc y (.inl (.inl hy))⟩
         -- the frame runs' cells at the tail call, where they are read again (`faTail`)
         have hfrT : faTail Cf = true → ∀ p run, Ev.atom (.frameAddr p run) ∈ pre ++ es → ∀ k < run.length,
             WrK s'.mem (cellAt σ0 p k) := fun hT p run hm k hk ↦
@@ -1796,13 +1803,13 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
             (preAt_own hCt hok.hc).mpr ⟨h.2.2.2.2, hSemT⟩⟩
           obtain ⟨hR, hSN⟩ := (postAt_own hCt hok.hc).mp hP
           refine (postAt_own hCt hok.hc).mpr ⟨h.2.2.2.1 m' h1' h2' h3' hA' hR, fun S hS y hy ↦ ?_⟩
-          obtain ⟨hnp', hnr', -⟩ := hσ0.sem.tail _ _ _ _ S hbT hS
-          rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
+          obtain ⟨hnp', hnr', -⟩ := hσ0.semTail _ _ _ _ S hbT hS
+          rw [(hσ0.semOwn S hS).1, (hσ0.semOwn S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
             wsAt_eq (List.length_map _) (fun b hb' ↦ by rw [hm.fp]; exact hws0 hσ0 b hb')] at hy
           have hPN : ParAt K.F.sig np (stOf m' s'.fp) (args.map σ0) :=
             (parAt_of (G := K.F.sig) hκ hf'.agree hf'.fp (fun o ho ↦ hentry.w o (hok.fsig ▸ ho))
               (by rw [← hargs]; exact hwsN)).mono (s := stOf s'.mem s'.fp) (s' := stOf m' s'.fp) h1' rfl
-          rcases hσ0.sem.ret (pre ++ es) [] S hb hS y (by simpa using hy) with h | h | ⟨hn, hf⟩
+          rcases hσ0.semRet (pre ++ es) [] S hb hS y (by simpa using hy) with h | h | ⟨hn, hf⟩
           rotate_left 2
           · -- a frame run cell guaranteed at return, within its run: written at the tail call
             have hne : Cf.H.fas ≠ [] := fun h0 ↦ by simp [faNeed, h0] at hn

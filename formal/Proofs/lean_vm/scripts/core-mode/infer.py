@@ -1442,9 +1442,9 @@ class Pass:
         if G.ghosts and 'obj' in F:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
-        elif G.ghosts and all(a[0] in ('link', 'fp', 'vg') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`), or its body values (`CoreMode.vgK`): its tail call
-            # names its own ghosts (`tailG`)
+        elif G.ghosts and all(a[0] in ('link', 'fp', 'vg', 'lk') for a in G.ghosts):
+            # a loop's caller's cells and frame (`CoreMode.loopGl`), its body values (`CoreMode.vgK`) or its linked
+            # stream (`CoreMode.lkK`): its tail call names its own ghosts (`tailG`)
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)

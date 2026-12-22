@@ -31,7 +31,10 @@ fact of `J`'s function holding at `J` on the reference memory.
 * `SemFnOk c`: the semantic contracts' obligations of a function (`CoreMode.SemF`) hold at every honest instance of it,
   its exempt runs among those its entry allows;
 * `GwFamOk c`: a family over the function's own parameter words as ghosts holds at a valuation agreeing below `GB` with
-  an honest instance's, its ghosts those words (`CoreMode.gwFam`).
+  an honest instance's, its ghosts those words (`CoreMode.gwFam`);
+* `LkFnOk c`: a function with a linked stream in sight (`CoreMode.lkFam`; `Core.lean`'s "Linked streams"): at every
+  honest instance, a word `M`, the one its own link names if it has one, at which its family's residuals hold, and
+  before each call of a function with a link the callee's run written.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -148,6 +151,37 @@ def GwFamOk (c : FnId × (Fn → List (CoreMode.CCell × ℕ) → CoreMode.CRes 
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ σ' : Val,
       (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) → CoreMode.ngB fn = true → ∀ G : CoreMode.HSig,
         CoreMode.GwR r.img G σ' → ∀ x, c.2 fn G.gw x = true → x.Holds σ'
+
+/-- **A linked stream's family** (`CoreMode.lkFam`), at every honest instance of its function whose header cell `1`
+holds its caller's frame, for core data of it with the registry's contracts: a word `M` such that
+
+* if the function has a linked stream (`FnReg.lkLoops`, its run's length `L`), its semantic contract has the link
+  `(h, D, L)`, of at least one hop, and `M` is the word that link names from the instance's frame (`CoreMode.LkAt`);
+  if it has none, its semantic contract has no link;
+* the family's residuals hold at any valuation agreeing below `GB` with the instance's whose ghost `v` is `M`;
+* at such a valuation with the instance's path, in a frame holding what the route reads of it, where the function's
+  own run at `M` (if it has one) is among its heap signature's preconditions: before a call of a function whose
+  contract has a link, that link is one hop more than a link from the instance's frame, and the run at the word it
+  names is written by the events before the call or given by a contract (`CoreMode.LkF.call`). -/
+def LkFnOk (c : FnId × (Fn → ℕ → CoreMode.CRes → Bool)) : Prop :=
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    I.t = .node c.1 σ bufs kids → ∀ Cf : CoreMode.CFun, coreProgram.find? c.1 = some Cf.fn →
+      Cf.sm = CoreMode.FnReg.semOf → r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ M : E,
+        (∀ L, CoreMode.FnReg.lkLoops.lookup c.1 = some L → ∃ S h D, CoreMode.FnReg.semOf c.1 = some S ∧
+          S.lk = some (h, D, L) ∧ h ≠ 0 ∧ CoreMode.LkAt r.img.read h I.fp D M) ∧
+        (CoreMode.FnReg.lkLoops.lookup c.1 = none → ∀ S, CoreMode.FnReg.semOf c.1 = some S → S.lk = none) ∧
+        ∀ σ' : Val, (∀ x : V, x.idx < CoreMode.GB → σ' x = σ x) →
+          (∀ v, CoreMode.GB ≤ v → σ' (.n v) = M → ∀ x, c.2 Cf.fn v x = true → x.Holds σ') ∧
+          (walk σ' Cf.fn.body = walk σ Cf.fn.body → CoreMode.HonB r.img Cf I.fp σ' →
+            (∀ L, CoreMode.FnReg.lkLoops.lookup c.1 = some L → ∀ j < L,
+              CoreMode.SigSet Cf.H.sig.pre Cf.H.sig.preR (Cf.fn.params.map σ' ++ CoreMode.ownG Cf.H.sig σ')
+                ((M * ofK (addressOfIndex j)).limb 0)) →
+            ∀ t f, Check.getF Cf.X.ents t = some f → f ≠ Cf.fn.id → ∀ pre args rets es vs S p,
+              walk σ' Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs → Cf.sm f = some S →
+              S.lk = some p → ∃ h, p.1 = h + 1 ∧ ∀ M', CoreMode.LkAt r.img.read h I.fp p.2.1 M' → ∀ j < p.2.2,
+                CoreMode.WrittenS Cf.sigOf Cf.H σ' (Cf.fn.params.map σ') pre
+                    ((M' * ofK (addressOfIndex j)).limb 0) ∨
+                  CoreMode.SemW Cf r.img.read σ' pre ((M' * ofK (addressOfIndex j)).limb 0))
 
 end
 

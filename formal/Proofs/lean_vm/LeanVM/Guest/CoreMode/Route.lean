@@ -14,6 +14,7 @@ public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.CoreMode.Gen.FrameTab
 import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.Bridge.ProgAlKeys
 public meta import LeanVM.Guest.KernelLit
 
@@ -458,17 +459,6 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
   unfold selGo cellB
   rw [h]
 
-/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
-obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
-the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
-noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
-  (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
-    match FnReg.semFns.lookup Cf.fn.id with
-    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
-        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK)
-    | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
-        en.all fun p ↦ (FnReg.semOf p.1).isNone
-
 /-- The numbers `l` as the bits of a number (`testBit_keyBits`). -/
 def keyBits : List ℕ → ℕ
   | [] => 0
@@ -492,6 +482,40 @@ theorem lookup_isSome_eq {β : Type} (l : List (ℕ × β)) (f : ℕ) : (l.looku
   | cons p l ih =>
     rw [List.map_cons, List.contains_cons, List.lookup_cons]
     cases f == p.1 <;> simp [ih]
+
+/-- The functions whose semantic contract has a linked stream (`SemC.lk`), as bits (`FnReg.sems`). -/
+kernel_lit lkSemBits : ℕ := keyBits ((FnReg.sems.filter fun p ↦ p.2.lk.isSome).map (·.1))
+
+/-- The functions with a linked stream's family, as bits (`FnReg.lkFams`). -/
+kernel_lit lkFamBits : ℕ := keyBits (FnReg.lkFams.map (·.1))
+
+/-- **A linked stream in sight has its family**: the function `f` is one with a linked stream's family
+(`FnReg.lkFams`, whose soundness gives the callee's run at each call, `LkF.call`), or neither it nor a callee `en` has
+a semantic contract with a link. -/
+noncomputable def lkCl (en : List (FnId × ℕ)) (f : FnId) : Bool :=
+  lkFamBits.testBit f || (!lkSemBits.testBit f && en.all fun p ↦ !lkSemBits.testBit p.1)
+
+/-- A semantic contract of a function off `lkSemBits` has no link. -/
+theorem lkSem_none {f : FnId} {S : SemC} (h : FnReg.semOf f = some S) (hb : lkSemBits.testBit f = false) :
+    S.lk = none := by
+  by_contra hne
+  have hm : (f, S) ∈ FnReg.sems := lookup_memL h
+  have hc : ((FnReg.sems.filter fun p ↦ p.2.lk.isSome).map (·.1)).contains f = true :=
+    List.contains_iff_mem.mpr (List.mem_map.mpr ⟨(f, S), List.mem_filter.mpr ⟨hm, by
+      simpa [Option.isSome_iff_ne_none] using hne⟩, rfl⟩)
+  rw [← lkSemBits_eq, testBit_keyBits, hc] at hb
+  cases hb
+
+/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
+obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), a linked stream in sight having its family (`lkCl`), or neither it nor a callee has one and no run of it is exempt. -/
+noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
+  (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
+    match FnReg.semFns.lookup Cf.fn.id with
+    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) && lkCl en Cf.fn.id
+    | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
+        en.all fun p ↦ (FnReg.semOf p.1).isNone
 
 /-- The functions with a semantic contract, as bits (`FnReg.sems`). -/
 kernel_lit semsBits : ℕ := keyBits (FnReg.sems.map (·.1))
@@ -582,9 +606,34 @@ theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bo
       (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) := by
   obtain ⟨j, -, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  refine ⟨hsb.2.1.1.1, hsb.2.1.1.2, hsb.2.1.2, fun q hq ↦ ?_⟩
-  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.2 q hq)
+  refine ⟨hsb.2.1.1.1.1, hsb.2.1.1.1.2, hsb.2.1.1.2, fun q hq ↦ ?_⟩
+  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.1.2 q hq)
   rwa [CRun.eqK_iff.mp he]
+
+/-- **No linked stream in sight**: a function with no linked stream's family has no semantic contract with a link,
+nor has a callee its context names (`lkCl`). -/
+theorem CfOk.lkNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.lkFams.lookup Cf.fn.id = none) :
+    (∀ S, Cf.sm Cf.fn.id = some S → S.lk = none) ∧
+      ∀ t g, Check.getF Cf.X.ents t = some g → ∀ S, Cf.sm g = some S → S.lk = none := by
+  cases hs : FnReg.semFns.lookup Cf.fn.id with
+  | none =>
+    obtain ⟨h1, h2, -, -⟩ := h.semNone hs
+    refine ⟨fun S hS ↦ ?_, fun t g hg S hS ↦ ?_⟩
+    · rw [h1] at hS
+      cases hS
+    · rw [h2 t g hg] at hS
+      cases hS
+  | some x =>
+    obtain ⟨j, -, -, -, -, hx, -, hsm, hsb⟩ := h
+    simp only [semB, hs, Bool.and_eq_true] at hsb
+    have hcl := hsb.2.2
+    have hfb : lkFamBits.testBit Cf.fn.id = false := by
+      rw [← lkFamBits_eq, testBit_keyBits, ← lookup_isSome_eq, hn]
+      rfl
+    simp only [lkCl, hfb, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at hcl
+    refine ⟨fun S hS ↦ lkSem_none (by rw [← hsm]; exact hS) hcl.1, fun t g hg S hS ↦ ?_⟩
+    rw [← hx] at hg
+    exact lkSem_none (by rw [← hsm]; exact hS) (hcl.2 _ (ctxOf_callee hg).1)
 
 /-- `main` has no semantic contract. -/
 theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by

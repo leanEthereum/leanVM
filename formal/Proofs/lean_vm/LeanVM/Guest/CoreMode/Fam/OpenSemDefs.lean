@@ -64,20 +64,20 @@ def oqC (base : ℕ) : ℕ := if base = 1 then 2 else 1
 /-- **A loop's contract**, over its slots `x, N, links, queries, n_last, zeros, coefs, tabs, cap, flags`: at entry the
 windows of the run before, at `links·x^c`; at return the folds the iterations from `x` on open. -/
 def oqLoopSem (base pd : ℕ) : SemC :=
-  ⟨10, 0, fun rd ws ↦ RunWinCells pd rd (ws.getD 2 0 * ws.getD 0 0 ^ oqC base) 0, oqTop (oqC base)⟩
+  ⟨10, 0, fun rd ws ↦ RunWinCells pd rd (ws.getD 2 0 * ws.getD 0 0 ^ oqC base) 0, oqTop (oqC base), none⟩
 
 /-- **`opening_first`'s contract**, over its slots `cap, flags, coefs, queries, links, tabs, n_last, zeros`: at entry
 the windows of the run at `links[0]`, none on a level's first path; at return `oqFirstAt`. -/
-def oqFirstSem (pd : ℕ) : SemC := ⟨8, 0, fun rd ws ↦ RunWinCells pd rd (ws.getD 4 0) 0, oqFirstAt pd⟩
+def oqFirstSem (pd : ℕ) : SemC := ⟨8, 0, fun rd ws ↦ RunWinCells pd rd (ws.getD 4 0) 0, oqFirstAt pd, none⟩
 
 /-- **`level0_row`'s contract**, over `coefs, query` and its two returned words: its query's fold cell at return. -/
-def l0RowSem : SemC := ⟨2, 2, fun _ _ _ ↦ False, fun _ ws y ↦ y = (ws.getD 1 0).limb 0 * addressOfIndex qFold⟩
+def l0RowSem : SemC := ⟨2, 2, fun _ _ _ ↦ False, fun _ ws y ↦ y = (ws.getD 1 0).limb 0 * addressOfIndex qFold, none⟩
 
 /-- **`level0_rows`' contract**, over `coefs, query0, query1` and its four returned words: its queries' fold cells
 at return. -/
 def l0RowsSem : SemC :=
   ⟨3, 4, fun _ _ _ ↦ False, fun _ ws y ↦
-    y = (ws.getD 1 0).limb 0 * addressOfIndex qFold ∨ y = (ws.getD 2 0).limb 0 * addressOfIndex qFold⟩
+    y = (ws.getD 1 0).limb 0 * addressOfIndex qFold ∨ y = (ws.getD 2 0).limb 0 * addressOfIndex qFold, none⟩
 
 /-- **A run exempt at entry**: the one cell `prev·g^o` of the previous path's run at a window offset `o` of a path
 of depth `pd`, `prev` the ghost slot `np` and the tie the next, while the tie's exponent is at least `1`. -/
