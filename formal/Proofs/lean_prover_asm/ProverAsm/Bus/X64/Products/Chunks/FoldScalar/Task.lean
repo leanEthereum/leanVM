@@ -5,15 +5,14 @@ public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Pool.FinishCounts.Head
 
 /-!
-# `fold_scalar`'s trampoline: a task (x86-64)
+# `fold_scalar`'s trampoline: a claim's hypotheses (x86-64)
 
-`task_step`: from the task loop's head (`LoopAt`) at task `t`, the head reads the view and the
-chain (`headEnv`), computes the task count by a 64- or a 32-bit `div` (`step_div`) and the chunk,
-and calls the window (`FoldWindowSpec`) on rows `t R ..` into the chunk; the window writes task
-`t`'s values there (`ChunksView.Done.step`); then the next task's head, or the epilogue after the
-last. The window's precondition (`FoldWindowPre`) comes from the claim's (`Hyp`): its environment
-read from the inputs, which no task writes; the constants and the GOT slots off the window's
-stack and its output; its stack inside the trampoline's.
+- `Hyp`: what a claim's run needs, `Ctx` with `FoldScalarJobSpec`'s hypotheses, the job's
+  invariant's and the runtime's; `Hyp.mem`, the words the trampoline reads; `Hyp.valsFit`, each
+  task's values fill its chunk.
+- `headEnv`: the task loop's head's environment, the frame and the words the head reads
+  (`headRo`), read-only; `Step` states its facts as lemmas.
+- Byte ranges of two or three words (`bytes16`, `bytes24`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.FoldScalarTramp
@@ -49,12 +48,17 @@ structure Hyp [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat
   rtat : RtAt rt σ m.dmem
   offrt : ∀ q, JF y inputs q ∨ scratchRet m S q → OffRt σ T tbs dtp lines q
 
+/-- The words the head reads, its environment's read-only regions `1` to `6`: `w0`'s two, the
+view, `a`'s, `b`'s two, `c`'s, `p`'s. -/
+def headRo (y : ChunksView) (a b c p : BitVec 64) : List (BitVec 64 × Nat) :=
+  [(y.w0, 16), (y.v, 24), (a, 8), (b, 16), (c, 8), (p, 8)]
+
 /-- The head's environment at `st`, task `t`: the frame from the call's return slot (RSP at its
 offset 8), the words the head reads; the quotient and the remainder of the length by the width;
 the return address after `b4`'s call. -/
-abbrev headEnv [Host] (k : Nat) (m : MachineData) (y : ChunksView) (a b c p : BitVec 64)
+def headEnv [Host] (k : Nat) (m : MachineData) (y : ChunksView) (a b c p : BitVec 64)
     (st : MachineData) : Env :=
-  { Env.ofMachine st [(stackBelow m 32, 40), (y.w0, 16), (y.v, 24), (a, 8), (b, 16), (c, 8), (p, 8)]
+  { Env.ofMachine st ((stackBelow m 32, 40) :: headRo y a b c p)
       (fun i ↦ if i = 0 then BitVec.ofNat 64 (y.len / y.width) else BitVec.ofNat 64 (y.len % y.width))
       (Host.addrOf (k + b4Offset + b4.length)).toBitVec with
     roRegions := [1, 2, 3, 4, 5, 6] }

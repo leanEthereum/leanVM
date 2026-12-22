@@ -140,7 +140,7 @@ theorem h3a_exit : h3a.exit = .fall := by decide +kernel
 theorem h3b_exit : h3b.exit = .fall := by decide +kernel
 
 /-- What `b4` leaves, whichever `div` the count came from. -/
-def CallOut (S : SState) (x : Exit) : Prop :=
+@[expose] def CallOut (S : SState) (x : Exit) : Prop :=
   x = .call ProverAsm.Bus.X64.Products.foldWindowLabel ∧ S.reg .rdi = some (.load 6 0 8) ∧
     S.reg .rsi = some (.bin .mul .W64 (.reg .rsi) (.load 5 0 8)) ∧ S.reg .rdx = some ptrS ∧
     S.reg .rcx = some lenS ∧ S.reg .rsp = some (.ptr 0 0) ∧
