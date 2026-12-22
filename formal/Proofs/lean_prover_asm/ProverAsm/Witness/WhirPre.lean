@@ -15,7 +15,9 @@ the default placement with 64 zero slices, the basis with no term.
 
 The memory is the bytes of a list of apart regions in groups (`groups`), with `ProverAsm.Witness.Commit`'s
 `storeAll`, runtime, pool and sponge, and its own labels (`labelsW`), which also place the read-only data
-(`openTables`, aligned as `tableAlign` says); the large buffers (the stack's words, the NTT's table, the
+(`openTables` and the callees' `calleeTables`, aligned as `tableAlign` says), `grind`'s closure vtable and
+`GLOBAL_PANIC_COUNT`; the callees' needs (`CalleesPre`) hold by `calleesPre_of`. The large buffers (the stack's
+words, the NTT's table, the
 tree's nodes) are stored as the specification's lists and never evaluated, only their lengths. The
 regions' apartness is decided on their addresses and sizes alone (`layGroups`).
 -/
@@ -31,22 +33,31 @@ open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Wh
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of mapped_inRange usizeAt_of
   length_flatMap_toBytes length_nttTables noWrap_of regionsApart_of rt sponge
   spongeBytes spongeBytes_state length_spongeBytes w z)
-open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign)
+open ProverAsm.Statement (TableAt BufAt TablesAt stackOf tableAlign ApartTables tableRegions RodataSafe)
 
 set_option maxRecDepth 100000
 
 /-! ## The labels -/
 
-/-- The read-only data's labels, in `openTables`' order. -/
-def tableLabels : List Label := openTables.map (·.1)
+/-- The read-only data: the opening's and its callees'. -/
+def allTables : List (Label × List UInt8) := openTables ++ calleeTables
 
-/-- The address of table `i`: `0x7000 + 0x40·i`. -/
-def tableAddr (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x7000 + 0x40 * i)
+/-- The read-only data's labels, in `allTables`' order. -/
+def tableLabels : List Label := allTables.map (·.1)
 
-/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, table `i` at `tableAddr i`, the others at `0`. -/
+/-- Table `i`. -/
+def tbl (i : Nat) : Label × List UInt8 := allTables.getD i ("", [])
+
+/-- The address of table `i`: `0x7000 + 0x100·i`. -/
+def tableAddr (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x7000 + 0x100 * i)
+
+/-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `grind`'s closure vtable at `0x6100`,
+`GLOBAL_PANIC_COUNT` at `0x6200`, table `i` at `tableAddr i`, the others at `0`. -/
 instance labelsW : Labels where
   label l := if l = topologyLabel then 0x2000 else if l = poolLabel then 0x3000
-    else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x40 * tableLabels.idxOf l) else 0
+    else if l = Statement.TranscriptTier.grindVtableLabel then 0x6100
+    else if l = Statement.TranscriptTier.panicCountLabel then 0x6200
+    else if l ∈ tableLabels then Int64.ofNat (0x7000 + 0x100 * tableLabels.idxOf l) else 0
   gotSlot _ := 0
 
 theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide
@@ -104,10 +115,15 @@ abbrev aStackBuf : BitVec 64 := 0x100000
 abbrev aEv : BitVec 64 := 0x200000
 abbrev aTb : BitVec 64 := 0x300000
 abbrev aNodes : BitVec 64 := 0x400000
-/-- The entry stacks: `open_batch_mixed_whir_stacked`'s (also the rounds'), and the recursive prover's,
+/-- The entry stacks: `open_batch_mixed_whir_stacked`'s and the recursive prover's,
 RSP `8` mod `16`. -/
 abbrev rspO : BitVec 64 := 0x1000008
 abbrev rspR : BitVec 64 := 0x1100008
+/-- The fragments' stack, RSP `0` mod `16`. -/
+abbrev rspF : BitVec 64 := 0x1200000
+/-- The thread's block of thread-local storage, `IN_TASK` at its offset `0`; the `tls_index`. -/
+abbrev tbW : BitVec 64 := 0x6400
+abbrev tlsW : BitVec 64 := 0x6300
 /-- The stack the entries are given: `openStack 0`. -/
 abbrev S0 : Nat := openStack 0
 
@@ -173,7 +189,8 @@ def groups : List (List Ent) := [
   -- 11: the stacks and their stack words: the claims' count `0` and the `RingSwitchOpen`; the
   -- `ProverState`.
   [(rspO - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspO 8, 16, w 0 ++ w aRing.toNat),
-    (rspR - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspR 8, 8, w aPs.toNat)],
+    (rspR - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8)), (off rspR 8, 8, w aPs.toNat),
+    (rspF - BitVec.ofNat 64 S0, S0 + 8, z (S0 + 8))],
   -- 12: the large buffers: the stack's words, the NTT's evaluations and tables, the tree's nodes.
   [(aStackBuf, 8192, stackW.flatMap K.toBytes), (aEv, 528, (nttEvals 11).flatMap K.toBytes),
     (aTb, 67584, (nttTables 11).flatMap K.toBytes),
@@ -182,7 +199,10 @@ def groups : List (List Ent) := [
   termsEnts (off aBasis 24),
   termsEnts (off aLanes 24),
   -- 15: the read-only data.
-  openTables.zipIdx.map fun ti ↦ (tableAddr ti.2, ti.1.2.length, ti.1.2)]
+  (List.range 22).map fun i ↦ (tableAddr i, (tbl i).2.length, (tbl i).2),
+  -- 16: `grind`'s closure vtable (its `call` slot `0`, the closure's label), `GLOBAL_PANIC_COUNT`,
+  -- the `tls_index` (offset `0`), `IN_TASK`.
+  [(0x6100, 48, z 48), (0x6200, 8, z 8), (tlsW, 16, z 16), (tbW, 1, [0])]]
 
 /-- An empty `Vec`'s regions. -/
 def emptyLay (a : BitVec 64) : List (BitVec 64 × Nat) := [(a, 8), (off a 8, 8), (off a 16, 8)]
@@ -218,12 +238,17 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   [(aLanes, 8), (off aLanes 8, 8), (off aLanes 16, 8)] ++ emptyLay (off aLanes 160) ++
     emptyLay (off aLanes 184) ++ emptyLay (off aLanes 208) ++
     [(off aLanes 232, 8), (off aLanes 240, 8), (aP, 24), (aW, 24)],
-  [(rspO - BitVec.ofNat 64 S0, S0 + 8), (off rspO 8, 16), (rspR - BitVec.ofNat 64 S0, S0 + 8), (off rspR 8, 8)],
+  [(rspO - BitVec.ofNat 64 S0, S0 + 8), (off rspO 8, 16), (rspR - BitVec.ofNat 64 S0, S0 + 8), (off rspR 8, 8),
+    (rspF - BitVec.ofNat 64 S0, S0 + 8)],
   [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)],
   termsLay (off aBasis 24),
   termsLay (off aLanes 24),
   [(tableAddr 0, 16), (tableAddr 1, 16), (tableAddr 2, 32), (tableAddr 3, 16), (tableAddr 4, 16),
-    (tableAddr 5, 32), (tableAddr 6, 8), (tableAddr 7, 8), (tableAddr 8, 8), (tableAddr 9, 8), (tableAddr 10, 8)]]
+    (tableAddr 5, 32), (tableAddr 6, 8), (tableAddr 7, 8), (tableAddr 8, 8), (tableAddr 9, 8), (tableAddr 10, 8),
+    (tableAddr 11, 192), (tableAddr 12, 32), (tableAddr 13, 32), (tableAddr 14, 32), (tableAddr 15, 8),
+    (tableAddr 16, 32), (tableAddr 17, 8), (tableAddr 18, 8), (tableAddr 19, 8), (tableAddr 20, 8),
+    (tableAddr 21, 8)],
+  [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1)]]
 
 /-- The regions. -/
 def ents : List Ent := groups.flatten
@@ -253,18 +278,23 @@ theorem length_flatMap_digest : ∀ xs : List Digest256, (xs.flatMap digestBytes
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   intro e he
-  simp only [ents, groups, emptyVec, termsEnts, List.flatten_cons, List.flatten_nil, List.append_nil,
-    List.cons_append, List.nil_append, List.mem_cons] at he
-  repeat' rcases he with rfl | he
-  all_goals first
-    | (obtain ⟨_, -, rfl⟩ := List.mem_map.mp he; rfl)
-    | simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_flatMap_E, length_flatMap_digest,
-        length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, stackW_len, slices0, List.length_append,
-        List.length_replicate, List.length_cons, List.length_nil, E.toBytes, K.toBytes]
+  obtain ⟨g, hg, he⟩ := List.mem_flatten.mp he
+  simp only [groups, List.mem_cons, List.not_mem_nil, or_false] at hg
+  rcases hg with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  case inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inr.inl =>
+    obtain ⟨_, -, rfl⟩ := List.mem_map.mp he
+    rfl
+  all_goals
+    simp only [emptyVec, termsEnts, List.cons_append, List.nil_append, List.mem_cons,
+      List.not_mem_nil, or_false] at he
+    repeat' rcases he with rfl | he
+  all_goals simp only [NativeRustc.length_wordBytes, length_flatMap_toBytes, length_flatMap_E,
+    length_flatMap_digest, length_nttTables, nttEvals_len, cutNodes_len, length_spongeBytes, stackW_len, slices0,
+    List.length_append, List.length_replicate, List.length_cons, List.length_nil, E.toBytes, K.toBytes]
 
 theorem lay_eq : groups.map (·.map fun e ↦ (e.1, e.2.1)) = layGroups := rfl
 
-theorem layOk' : LayOk layGroups.flatten := by heavy_decide
+theorem layOk' : LayOk layGroups.flatten := by decide +kernel
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by
   rw [ents, List.map_flatten, lay_eq]; exact layOk'
@@ -310,11 +340,10 @@ theorem emptyVecOf {α : Type} {a : BitVec 64} (size align : Nat) (elem : BitVec
   ⟨⟨0, h0, le_refl _, by decide⟩, h1, h2, by decide, ha, noWrap_of (by simp), fun _ h ↦ absurd h (by simp)⟩
 
 /-- A table at its label, held at its address. -/
-theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) {n : Nat} {l : Label} {bs bs' : List UInt8}
-    {a : BitVec 64} (h : HoldsAt dm a bs') (hb : bs' = bs) (ha : (label l).toBitVec = a)
-    (hw : a.toNat + bs.length ≤ 2 ^ 64) (hs : a.toNat + bs.length ≤ (stackOf m n).toNat)
-    (hal : a.toNat % tableAlign l = 0) : TableAt m n (l, bs) := by
-  subst hb
+theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) {n : Nat} {t : Label × List UInt8}
+    {a : BitVec 64} (h : HoldsAt dm a t.2) (ha : (label t.1).toBitVec = a)
+    (hw : a.toNat + t.2.length ≤ 2 ^ 64) (hs : a.toNat + t.2.length ≤ (stackOf m n).toNat)
+    (hal : a.toNat % tableAlign t.1 = 0) : TableAt m n t := by
   unfold TableAt BufAt
   rw [hd, ha]
   exact ⟨h, ⟨mapped_of h _ le_rfl, hw, Or.inl hs⟩, hal⟩
@@ -536,43 +565,137 @@ theorem taken_eq : oa.taken dm = owned0 := by
   rw [h1, h2, h3, h4, h5]
   decide
 
-/-- The read-only data at its labels, apart from `S0` bytes of stack below `m`'s RSP. -/
-theorem tablesAt (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rspO ∨ rspOf m = rspR) :
-    TablesAt m S0 openTables := by
+/-! ## The callees' needs -/
+
+theorem allTables_len : allTables.length = 22 := rfl
+
+/-- Table `i` is held at its address. -/
+theorem hold_table (i : Nat) (h : i < 22) : HoldsAt dm (tableAddr i) (tbl i).2 :=
+  hold_mem 15 (by decide) _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h, rfl⟩)
+
+/-- Table `i`'s label is its address, in `[0x7000, 0x9000)`, aligned. -/
+theorem table_facts : ∀ i < 22, (label (tbl i).1).toBitVec = tableAddr i ∧ 0x7000 ≤ (tableAddr i).toNat ∧
+    (tableAddr i).toNat + (tbl i).2.length ≤ 0x9000 ∧ (tableAddr i).toNat % tableAlign (tbl i).1 = 0 := by
+  decide +kernel
+
+theorem mem_tbl {t : Label × List UInt8} (ht : t ∈ allTables) : ∃ i < 22, tbl i = t := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+  exact ⟨i, allTables_len ▸ hi, by simp [tbl, hi]⟩
+
+/-- The tables of `ts`, all among `allTables`, at their labels below the stack. -/
+theorem tablesAt_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x9000 ≤ (stackOf m S0).toNat)
+    (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts, t ∈ allTables) : TablesAt m S0 ts := by
   intro t ht
-  have hs : (tableAddr 10).toNat + 32 ≤ (stackOf m S0).toNat := by
-    unfold stackOf; rcases hr with hr | hr <;> rw [hr] <;> decide
-  simp only [openTables, recTables, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-    or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  obtain ⟨i, hi, rfl⟩ := mem_tbl (hts t ht)
+  obtain ⟨hl, -, hb, hal⟩ := table_facts i hi
+  exact tableAt_of hd (hold_table i hi) hl (by omega) (by omega) hal
+
+/-- Regions below `0x6200` or from `0x9000` on are apart from the tables. -/
+theorem apartTables_of (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts, t ∈ allTables)
+    (rs : List (BitVec 64 × Nat))
+    (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6200 ∨ (0x9000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
+    ∀ r ∈ rs, ApartTables r.1 r.2 ts := by
+  intro r hr t ht
+  obtain ⟨i, hi, rfl⟩ := mem_tbl (hts t ht)
+  obtain ⟨hl, h1, h2, -⟩ := table_facts i hi
+  unfold Apart
+  rw [hl]
+  rcases h r hr with h' | ⟨h', -⟩ <;> omega
+
+theorem inRange_lt {a q : BitVec 64} {n : Nat} (h : InRange a n q) (hn : a.toNat + n ≤ 0x6500) :
+    q.toNat < 0x6500 := by
+  unfold InRange at h
+  rw [BitVec.toNat_sub] at h
+  have := q.isLt
+  omega
+
+theorem not_inRegions {q : BitVec 64} (hq : q.toNat < 0x6500) (rs : List (BitVec 64 × Nat))
+    (h : ∀ r ∈ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) : ¬ InRegions rs q := by
+  rintro ⟨r, hr, hin⟩
+  unfold InRange at hin
+  rw [BitVec.toNat_sub] at hin
+  have := r.1.isLt
+  rcases h r hr with h' | h' <;> omega
+
+/-- What `grind` reads besides its state is below `0x6500`. -/
+theorem shared_lt {q : BitVec 64} (h : Statement.TranscriptTier.GrindShared 0x4000 0x5000 1 tbW 0x6000 tlsW 0 dm q) :
+    q.toNat < 0x6500 := by
+  unfold Statement.TranscriptTier.GrindShared PoolMem at h
+  rcases h with ((h | h | ⟨i, hi, hw, -⟩) | h | h | h | h | h | h | h)
   all_goals first
-    | exact tableAt_of hd (hold 15 (by decide) 0 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 1 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 2 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 3 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 4 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 5 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 6 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 7 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 8 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 9 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
-    | exact tableAt_of hd (hold 15 (by decide) 10 (by decide)) (by decide) (by decide) (by decide)
-        (le_trans (by decide) hs) (by decide)
+    | exact inRange_lt h (by decide)
+    | (obtain rfl : i = 0 := by omega
+       exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans
+         hw.2) (by decide))
+
+/-- Regions apart from the pool (`0x4000`, `0x5000`) are none of the runtime's or the pool's. -/
+theorem rodataSafe_of (rs : List (BitVec 64 × Nat))
+    (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) : RodataSafe σ0 0x4000 0x5000 1 dm rs := by
+  intro r hr i hi
+  obtain ⟨hno, hp, hw⟩ := h r hr
+  refine ⟨fun h ↦ h, ?_⟩
+  rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+  · simp only [InRange, poolBytes] at hq; bv_omega
+  · simp only [InRange, workerBytes] at hq; bv_omega
+  · obtain rfl : j = 0 := by omega
+    have := (ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz
+    exact absurd this (by decide)
+
+/-- **The callees' needs** on a state of `dm` with `S0` bytes of stack above the tables, for the
+read-only data `ts` and the written regions `rs`. -/
+theorem calleesPre_of (m : MachineData) (hd : m.dmem = dm) (hs : 0x9000 ≤ (stackOf m S0).toNat)
+    (ts : List (Label × List UInt8)) (hts : ∀ t ∈ ts ++ calleeTables, t ∈ allTables) (rs : List (BitVec 64 × Nat))
+    (hrs : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x6200 ∨ (0x9000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
+    (hgr : ∀ r ∈ Statement.TranscriptTier.stackRegion m S0 :: tableRegions (ts ++ calleeTables) ++ rs,
+      r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64))
+    (hro : ∀ r ∈ tableRegions (ts ++ calleeTables) ++ [(Statement.TranscriptTier.panicCountAddr, 8),
+        (Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)],
+      r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
+        (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) :
+    CalleesPre S0 σ0 1 0x4000 0x5000 tbW 0x6000 tlsW 0 ts rs m := by
+  have hv := hold 16 (by decide) 0 (by decide)
+  have hp := hold 16 (by decide) 1 (by decide)
+  have ht := hold 16 (by decide) 2 (by decide)
+  have hi := hold 16 (by decide) 3 (by decide)
+  unfold CalleesPre
+  rw [hd]
+  refine ⟨⟨⟨0, ?_, rfl⟩, ?_, ?_⟩, ?_, tablesAt_of m hd hs _ hts, apartTables_of _ hts rs hrs,
+    rodataSafe_of _ hro, ?_,
+    mapped_of ht 16 (by decide),
+    ⟨ProverAsm.Witness.Commit.mapped_at ht 8 8 (by decide),
+      (ProverAsm.Witness.Commit.wordOf_at ht 8 8 (by decide)).trans (by decide)⟩,
+    ⟨ProverAsm.Witness.Commit.mapped_at hi 0 1 (by decide),
+      (ProverAsm.Witness.Commit.wordOf_at hi 0 1 (by decide)).trans (by decide)⟩,
+    fun q hq ↦ ⟨not_inRegions (shared_lt hq) _ hgr, fun h ↦ h⟩⟩
+  · rw [hd, show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
+    exact ⟨mapped_of hp 8 (by decide), (wordOf_hold 16 (by decide) 1 (by decide) (by decide)).trans (by decide)⟩
+  · rw [show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
+    refine ⟨noWrap_of (by decide), Or.inl ?_⟩
+    unfold stackOf at hs
+    have : (0x6200 : BitVec 64).toNat = 0x6200 := rfl
+    omega
+  · rw [show Statement.TranscriptTier.panicCountAddr = (0x6200 : BitVec 64) by decide]
+    refine regionsApart_of _ _ fun r hr r' hr' ↦ ?_
+    rw [List.mem_singleton] at hr
+    subst hr
+    have : (0x6200 : BitVec 64).toNat = 0x6200 := rfl
+    dsimp only
+    rcases hrs r' hr' with h | h <;> exact ⟨by decide, by omega, by omega⟩
+  · unfold Statement.TranscriptTier.RcAt
+    rw [show Statement.TranscriptTier.rcAddr = tableAddr 11 by decide]
+    exact hold_table 11 (by decide)
+  · rw [show addrOf Statement.TranscriptTier.grindVtableLabel = (0x6100 : BitVec 64) by decide]
+    exact ⟨ProverAsm.Witness.Commit.mapped_at hv 40 8 (by decide),
+      (ProverAsm.Witness.Commit.wordOf_at hv 40 8 (by decide)).trans (by decide)⟩
 
 /-- **`open_batch_mixed_whir_stacked`'s entry hypotheses hold together.** -/
-theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 0x6000 aSc line0 oa mO := by
+theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 aSc tlsW 0 line0 oa mO := by
   have hs := hold 11 (by decide) 1 (by decide)
-  refine ⟨rtPre mO stackOkO, poolReady, by decide, rfl, tablesAt mO rfl (Or.inl rfl), rfl, psAt, by decide, ladder_eq, rfl, stackVecAt,
+  refine ⟨rtPre mO stackOkO, poolReady, by decide, rfl,
+    calleesPre_of mO rfl (by decide) _ (fun _ h ↦ h) _ (by decide +kernel) (by decide +kernel)
+      (by decide +kernel), rfl, psAt, by decide, ladder_eq, rfl,
+    stackVecAt,
     by decide, by decide, by decide, rfl, dataAt, rfl, configAt, rfl,
     (wordOf_hold 11 (by decide) 1 (by decide) (n := 8) (by decide)).trans (by decide),
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
@@ -623,10 +746,18 @@ theorem basisAt0 : ProverAsm.Contract.Whir.BasisAt dm aBasis basis0 :=
       (by decide)⟩,
     termsAt_of _ fun e he ↦ hold_mem 13 (by decide) e he⟩
 
+/-- `recTables`' and the callees' read-only data are among `allTables`. -/
+theorem rec_tables : ∀ t ∈ recTables ++ calleeTables, t ∈ allTables := by
+  intro t ht
+  rcases List.mem_append.mp ht with h | h
+  · exact List.mem_append_left _ (List.mem_append_right _ h)
+  · exact List.mem_append_right _ h
+
 /-- **`recursive_prover_with_prepared_basis`'s entry hypotheses hold together.** -/
-theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 0x6000 aSc line0 ra mR := by
+theorem rec_pre : RecPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 aSc tlsW 0 line0 ra mR := by
   refine ⟨rtPre mR stackOkR, poolReady, by decide, rfl,
-    fun t ht ↦ tablesAt mR rfl (Or.inr rfl) t (List.mem_append_right _ ht), rfl, configAt, ladder_eq, by decide, rfl,
+    calleesPre_of mR rfl (by decide) _ rec_tables _ (by decide +kernel) (by decide +kernel)
+      (by decide +kernel), rfl, configAt, ladder_eq, by decide, rfl,
     stackVecAt, by decide, by decide, by decide, rfl, basisAt0, rfl, hold 9 (by decide) 3 (by decide), rfl, dataAt,
     (wordOf_hold 11 (by decide) 3 (by decide) (by decide)).trans (by decide), psAt,
     mapped_of (hold 11 (by decide) 3 (by decide)) 8 (by decide), fun _ h ↦ h, by decide, ?_, ?_⟩
@@ -654,10 +785,19 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
       (u 11 (by decide) rfl rfl (by decide)) (by decide)⟩,
     u 12 (by decide) rfl rfl (by decide), u 13 (by decide) rfl rfl (by decide), by decide, by decide⟩
 
+/-- The fragments' state: RSP `rspF`. -/
+def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
+
+theorem stackOkF : StackOk mF S0 :=
+  ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (by decide)⟩
+
 /-- **Level 0's rounds' entry hypotheses hold together.** -/
-theorem rounds_pre : RoundsPre rt S0 σ0 1 0x4000 0x5000 0x6000 aSc line0 roundsLoc lr0 terms0 sponge [] []
-    ⟨(1, 0), (8, 0), []⟩ mO :=
-  ⟨⟨rtPre mO stackOkO, poolReady, rfl, regions_of mO S0 _ (by decide) (by decide),
+theorem rounds_pre : RoundsPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 aSc tlsW 0 line0 roundsLoc lr0 terms0 sponge
+    [] [] ⟨(1, 0), (8, 0), []⟩ mF :=
+  ⟨⟨rtPre mF stackOkF, poolReady, by decide, rfl,
+      calleesPre_of mF rfl (by decide) _ (fun _ h ↦ h) _ (by decide +kernel) (by decide +kernel)
+      (by decide +kernel),
+      regions_of mF S0 _ (by decide) (by decide),
       ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil⟩,
       scratchPre _ (by decide)⟩,
     lanesAt, rfl, psAt, rfl, by decide, mapped_of (hold 10 (by decide) 14 (by decide)) 24 (by decide),
