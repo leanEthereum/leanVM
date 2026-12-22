@@ -161,6 +161,7 @@ theorem push_mem (he : Entry c) {t : Nat} (ht : t < 2) {A : Cut2} {g : Nat → B
       g 72 = slotsBuf g t + BitVec.ofNat 64 (8 * j) ∧
       (g 73).toNat = grpSize ((slotsM c t).length - j) ∧
       ScanK c (grpsBl g) g st'.data ∧ Prior c 2 g st'.data ∧ st'.data.df = false ∧
+      (∀ i < 24, Out c (g 74 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 74 + BitVec.ofNat 64 i)) ∧
       ∀ g' : Nat → BitVec 64, (∀ i ∈ [100, 101, 103, 105], g' i = g i) →
         g' 102 = BitVec.ofNat 64 (gs.length + 1) →
         g' 72 = slotsBuf g t +
@@ -276,7 +277,9 @@ theorem push_mem (he : Entry c) {t : Nat} (ht : t < 2) {A : Cut2} {g : Nat → B
   have ht64 : (Sym.lit t).eval env = BitVec.ofNat 64 t := rfl
   rw [ht64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hE0
   refine ⟨j, gs, hj, h71, hgd.len, hroom, hgd.start, h73, ⟨hk0.k, hrun', hk0.cw, hk0.cwLen, hk0.bw, hk0.bwLen⟩,
-    hp', hdf, fun g' e h102' h72' ↦ hgd.push hp ht hj (by omega) hnw hagS hagG hE0 hE1
+    hp', hdf, fun i hi ↦ hr.block_out hblk (by
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, toNat_add_ofNat _ _ (by omega), h74n]
+      omega), fun g' e h102' h72' ↦ hgd.push hp ht hj (by omega) hnw hagS hagG hE0 hE1
       (by rw [← h73]; exact hE2) e h102' h72'⟩
 
 end
