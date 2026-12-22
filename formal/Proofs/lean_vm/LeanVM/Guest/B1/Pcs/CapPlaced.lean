@@ -47,7 +47,7 @@ theorem pcs_cap_pure : coreProgram.PureIn
 
 /-- No witness hint below `pcs_cap`. -/
 theorem pcs_cap_noWit : NoWitG fn_idx% «pcs_cap» :=
-  noWitG_of_callee (j := idx% «pcs_tree__L1_L6») (g := fn_idx% «pcs_cap») (by decide +kernel)
+  noWitG_of_callee (j := idx% «pcs_cap_hints__L2») (g := fn_idx% «pcs_cap») (by decide +kernel)
 
 /-- Every computed hint below `pcs_cap` is pinned where it is made. -/
 theorem pcs_cap_exactFree : ExactFreeG fn_idx% «pcs_cap» :=
