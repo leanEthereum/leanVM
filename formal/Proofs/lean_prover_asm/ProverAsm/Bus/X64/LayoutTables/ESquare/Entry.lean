@@ -19,7 +19,7 @@ is new there (`fresh_out`). `PLd` keeps those values, as `GOk` over the entry's 
 The walk from `ld` to the return (`w`) is here too: its stored words' checks (`limb0_check` to `limb2_check`)
 read the entry walk's values, and a check reads walk states of its own module only. Each stored word, its ghosts
 replaced by those values (`substV` by `σLd`, after `Lin.norm` reads the double shifts) and the loads of `x` as
-variables 30 to 32 (`ldVars`, `back`), is by `Lin.checkN` `redS` of its pair: `c0` spread, `c2` spread, and
+variables 30 to 32 (`ldVars`, `back`), is by `Lin.checkN` `Lin.reduceShortS` of its pair: `c0` spread, `c2` spread, and
 the sum of `c1` and `c2` spread.
 -/
 
@@ -72,20 +72,20 @@ def hiS (a : Sym) : Sym := .bin .shr .W64 a (.lit 32)
 
 /-- **Limb 0**: `c0` squared. -/
 theorem limb0_check :
-    (back (storeT 0)).map (Lin.checkN 200 · (redS (spreadS (xS 0)) (spreadS (hiS (xS 0))))) =
+    (back (storeT 0)).map (Lin.checkN 200 · (Lin.reduceShortS (Lin.spreadS (xS 0)) (Lin.spreadS (hiS (xS 0))))) =
       some true := by
   decide +kernel
 
 /-- **Limb 1**: `c2` squared. -/
 theorem limb1_check :
-    (back (storeT 8)).map (Lin.checkN 200 · (redS (spreadS (xS 2)) (spreadS (hiS (xS 2))))) =
+    (back (storeT 8)).map (Lin.checkN 200 · (Lin.reduceShortS (Lin.spreadS (xS 2)) (Lin.spreadS (hiS (xS 2))))) =
       some true := by
   decide +kernel
 
 /-- **Limb 2**: `c1` squared plus `c2` squared. -/
 theorem limb2_check :
-    (back (storeT 16)).map (Lin.checkN 200 · (redS (xorS (spreadS (xS 1)) (spreadS (xS 2)))
-      (xorS (spreadS (hiS (xS 1))) (spreadS (hiS (xS 2)))))) = some true := by
+    (back (storeT 16)).map (Lin.checkN 200 · (Lin.reduceShortS (xorS (Lin.spreadS (xS 1)) (Lin.spreadS (xS 2)))
+      (xorS (Lin.spreadS (hiS (xS 1))) (Lin.spreadS (hiS (xS 2)))))) = some true := by
   decide +kernel
 
 /-- The return: to the return address, the callee-saved registers restored, the writes the frame's

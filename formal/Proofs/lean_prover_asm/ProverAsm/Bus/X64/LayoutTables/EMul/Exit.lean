@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.MulMul
 # `<E as Mul>::mul`: the reductions and the return
 
 The walk from `c6` (`w6`) sums the products' words, reduces the three pairs, two in vector lanes,
-stores the limbs at `out` and returns. Each stored word is `redS` of its pair (`limb0_check` to
+stores the limbs at `out` and returns. Each stored word is `Lin.reduceShortS` of its pair (`limb0_check` to
 `limb2_check`, by `Lin.check`), `reduce` without the high word's top bit, which a carry-less
 product of words leaves clear (`eval_redS`, `clmul_high63`); the pairs are Karatsuba's
 (`limbs_mul`). `emul_spec`: `<E as Mul>::mul` meets `EMulSpec`.
@@ -42,19 +42,19 @@ theorem store2 : ∀ t < 8, findWrite 1 (16 + t) w6.S0.mem = some (storeT 16, t)
 
 /-- **Limb 0**: `p0 + p1 + p2 + e3`, reduced. -/
 theorem limb0_check :
-    Lin.check 64 (storeT 0) (redS (xorS (xorS (xorS (.var 24) (.var 26)) (.var 28)) (.var 34))
+    Lin.check 64 (storeT 0) (Lin.reduceShortS (xorS (xorS (xorS (.var 24) (.var 26)) (.var 28)) (.var 34))
       (xorS (xorS (xorS (.var 25) (.var 27)) (.var 29)) (.var 35))) = true := by
   decide +kernel
 
 /-- **Limb 1**: `p0 + e1 + e3`, reduced. -/
 theorem limb1_check :
-    Lin.check 64 (storeT 8) (redS (xorS (xorS (.var 24) (.var 30)) (.var 34))
+    Lin.check 64 (storeT 8) (Lin.reduceShortS (xorS (xorS (.var 24) (.var 30)) (.var 34))
       (xorS (xorS (.var 25) (.var 31)) (.var 35))) = true := by
   decide +kernel
 
 /-- **Limb 2**: `p0 + p1 + e2`, reduced. -/
 theorem limb2_check :
-    Lin.check 64 (storeT 16) (redS (xorS (xorS (.var 24) (.var 26)) (.var 32))
+    Lin.check 64 (storeT 16) (Lin.reduceShortS (xorS (xorS (.var 24) (.var 26)) (.var 32))
       (xorS (xorS (.var 25) (.var 27)) (.var 33))) = true := by
   decide +kernel
 
