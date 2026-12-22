@@ -22,6 +22,13 @@ states them.
 * `tailMsg s blk`: the cells the tail `s` reads at `blk`, the cells after the pairs;
 * `keccakTailSem s`, `shakeTailSem s`: `pcs_keccak_tail__L{s}` and `pcs_shake_tail__L{s}` need them at entry;
 * `hashXpre`, `tailXpre s`: their runs exempt at entry, the pairs' cells `pcs_absorb` reads and a tail's cells.
+
+`pcs_pack` reads two lanes a cell at `lanes`, `n_g = g^n` cells. Its caller `pcs_statement` holds the lanes of its
+claims' hashes as strands of five, so its static signature does not state `pcs_pack`'s strands of two.
+
+* `packLanes lanes ng`: the lanes `pcs_pack` reads, `0` to `2 n - 1` at `lanes`;
+* `pcsPackSem`: `pcs_pack` needs them at entry; `packXpre`: its runs exempt at entry, the two strands of them;
+* `stmtStrand d`: strand `d` of the lanes `pcs_statement` reads, a run of its static signature.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -72,6 +79,23 @@ def hashXpre (q : CRun) : Bool :=
 def tailXpre (s : ℕ) (q : CRun) : Bool :=
   basesEqK q.base.bases [(1, 1)] && Nat.beq q.base.off 0 && Nat.beq q.stride 1 && q.lo.eqK (.num 0) &&
     q.hi.eqK (.num (tailCells s))
+
+/-- **The lanes `pcs_pack` reads**: lanes `0` to `2 n - 1` at `lanes`, where `ng = g^n`. -/
+def packLanes (lanes ng : E) (y : K) : Prop :=
+  ∃ n m, n < 2 ^ 62 ∧ ng = gen ^ n ∧ m < 2 * n ∧ y = lanes.limb 0 * addressOfIndex m
+
+/-- **`pcs_pack`'s contract**, over `lanes, cells, n_g`, returning no word: at entry the lanes it reads. -/
+def pcsPackSem : SemC := ⟨3, 0, fun _ ws ↦ packLanes (ws.getD 0 0) (ws.getD 2 0), fun _ _ _ ↦ False, none⟩
+
+/-- **`pcs_pack`'s run exempt at entry**: a strand of the lanes, `lanes·g^(off + 2 j)`, `off < 2`, `j` below `n_g`'s
+exponent (`lanes` the slot `0`, `n_g` the slot `2`). -/
+def packXpre (q : CRun) : Bool :=
+  basesEqK q.base.bases [(0, 1)] && Nat.blt q.base.off 2 && Nat.beq q.stride 2 && q.lo.eqK (.num 0) &&
+    q.hi.eqK (.val 2)
+
+/-- **`pcs_statement`'s strand `d` of the lanes at `hl`**: the lanes `hl·g^(d + 5 j)`, `j` at most `ksel`'s exponent
+(`hl` the slot `0`, `ksel` the slot `2`). -/
+def stmtStrand (d : ℕ) : CRun := ⟨⟨[(0, 1)], d⟩, 5, .num 0, .mono ⟨[(2, 1)], 1⟩⟩
 
 end
 
