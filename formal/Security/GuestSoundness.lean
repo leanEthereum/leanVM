@@ -8,7 +8,8 @@ public import Security.CostMachine
 
 What a valid execution of the guest program establishes of a node's statement and witness
 (`Spec/Guest/Node.lean`) is that the witnesses hold the claims, `NodeRelation`: its signatures, its
-DA digest, its children's proofs, and its deferred claim, the batching of its children's.
+leanPCS statements, its DA digest, its children's proofs, and its deferred claim, the batching of
+its children's.
 
 After the relation: the binding of the statement's digest (`StatementDigestBinds`), the batching's
 soundness (`BatchingSound`), and the guest decoder a program computes, with what its decoding
@@ -77,6 +78,17 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
+/-- **Every leanPCS statement is held**: every raw statement is the statement of its claims' bytes,
+in order (`LeanPcs.statement`, so of `1` to `LeanPcs.maxClaimsPerStatement` claims), and each of
+its claims' openings is accepted (`LeanPcs.verify`, on the claim's bytes and the opening); and the
+declared statements are a sub-multiset (`IsSubMultiset`) of the raw statements and the entries of
+the children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). -/
+def PcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
+  (∀ raw ∈ witness.pcsStatements, LeanPcs.statement (raw.2.map (·.1)) = some raw.1 ∧
+    ∀ opening ∈ raw.2, LeanPcs.verify opening.1 opening.2 = true) ∧
+  IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.1) ++
+    (witness.children.map (·.statement.claims.pcs)).flatten)
+
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
 `lean_ethereum.py`). -/
@@ -106,11 +118,12 @@ def DeferredClaimBatched (bytecode : List K) (iv : Digest256) (statement : NodeS
     witness.batchingHints = some statement.deferredClaim
 
 /-- **What the witness `witness` establishes of the statement `statement`**, for the guest
-program's bytecode `bytecode` and under the IV `iv`: the witnesses cover the claims (the four
+program's bytecode `bytecode` and under the IV `iv`: the witnesses cover the claims (the five
 conditions above). -/
 def NodeRelation (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
-  SignatureClaimsHeld statement witness ∧ DaDigestHeld statement witness ∧
+  SignatureClaimsHeld statement witness ∧ PcsStatementsHeld statement witness ∧
+    DaDigestHeld statement witness ∧
     ChildrenProven bytecode iv witness ∧ DeferredClaimBatched bytecode iv statement witness
 
 /-! ## What a proof of the guest program establishes, its witness named -/
@@ -122,8 +135,8 @@ structure Decoding where
   statement : NodeStatement
   witness : NodeWitness
 
-/-- **The candidate collisions** of two statements' digests: the pairs of inputs of the three
-hashes the digests compute, the outer one and the two claim lists'. The DA digest enters the
+/-- **The candidate collisions** of two statements' digests: the pairs of inputs of the four
+hashes the digests compute, the outer one and the three lists'. The DA digest enters the
 preimage as it is. -/
 def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
@@ -131,7 +144,9 @@ def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Dige
     (claimListPreimage LeanXmssClaim.bytes statement.claims.xmss,
       claimListPreimage LeanXmssClaim.bytes statement'.claims.xmss),
     (claimListPreimage LeanSphincsClaim.bytes statement.claims.sphincs,
-      claimListPreimage LeanSphincsClaim.bytes statement'.claims.sphincs)]
+      claimListPreimage LeanSphincsClaim.bytes statement'.claims.sphincs),
+    (claimListPreimage pcsStatementBytes statement.claims.pcs,
+      claimListPreimage pcsStatementBytes statement'.claims.pcs)]
 
 def Collides (input input' : List UInt8) : Prop :=
   input ≠ input' ∧ keccak256 input = keccak256 input'
@@ -204,12 +219,13 @@ instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeVa
 instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
 instance : Encode LeanDa.Symbol := .via fun s ↦ (s.lo, s.hi)
 instance : Encode Da.MatrixWitness := .via (·.rows)
-instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.daDigest)
+instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.pcs, c.daDigest)
 instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
 instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode NodeWitness := .via fun w ↦
-  (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.pcsStatements, w.daMatrix,
+    w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)

@@ -558,6 +558,25 @@ def statementWith (claims : List Bytes) : M (Option Bytes) :=
 
 end Statement
 
+/-! ## Version 1, over Keccak-f[1600] -/
+
+/-- The rate exponent of the claims of version `version`. -/
+def versionLogInvRate : Nat := 1
+
+/-- **The verifier of version `1`**: whether the opening `proof` of the claim that `bytes` encode is
+accepted at the rate exponent `versionLogInvRate` (`verifyBytesWith`). -/
+def verify (bytes proof : Bytes) : Bool :=
+  Id.run (verifyBytesWith (M := Id) keccakF1600 versionLogInvRate bytes proof)
+
+/-- A statement: the `40` bytes that stand for an ordered list of claims. -/
+abbrev Statement : Type := Vector UInt8 40
+
+/-- **The statement of a list of claims**, each given by its bytes (`statementWith`), as its `40`
+bytes. `none` unless there are `1` to `maxClaimsPerStatement` claims. -/
+def statement (claims : List Bytes) : Option Statement :=
+  (Id.run (statementWith (M := Id) keccakF1600 claims)).map fun bytes ↦
+    Vector.ofFn fun i ↦ bytes.getD i.val 0
+
 /-! ## The zero-knowledge layout
 
 Data of `2^n` words is committed inside a table of `2^(n+2)` words, `64` lanes of `2^(n-4)` cells,

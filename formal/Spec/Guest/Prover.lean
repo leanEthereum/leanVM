@@ -18,8 +18,8 @@ children's fresh claims (`c.freshClaim`; `childRead` replays each child's proof 
 deferring verifier), each child's carried claim (`c.statement.deferredClaim`), the batching's hints
 (`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
 blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
-(`daPick`). The raw signatures are taken in the witness's order, repeats included, where the
-deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
+(`daPick`). The raw signatures and the raw leanPCS statements are taken in the witness's order,
+repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
 prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
 scheme's own definitions over Keccak-f[1600].
 -/
@@ -325,6 +325,17 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
     [("sp_top_q", (spTopWindows.drop 1).flatMap fun w ↦
       (List.range' 1 w.1).map fun z ↦ indexWord (spTopBits top w / 2 ^ z))]
 
+/-! ## A raw leanPCS statement -/
+
+/-- A leanPCS statement's cells in a list, `16` bytes a cell (`pcsStatementBytes`): its five 8-byte
+words as two pairs, then the last beside a zero. -/
+def pcsStatementCells (statement : LeanPcs.Statement) : Entry :=
+  cellsOfBytes (pcsStatementBytes statement)
+
+/-- A raw leanPCS statement's hints: its cells (`pcs_statement_stub`). -/
+def pcsStatementHints (statement : LeanPcs.Statement) : List (String × Entry) :=
+  [("pcs_statement_stub", pcsStatementCells statement)]
+
 /-! ## LeanDA -/
 
 /-- A blob matrix's hints: the claim's membership challenge (`da_challenge`), the blob count
@@ -529,8 +540,9 @@ def daPick (s : NodeStatement) (w : NodeWitness) : Nat :=
     w.children.length
 
 /-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
-sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`) and the
-duplicates (`dup_claims`), each raw signature's slot (`raw_index`, `sp_raw_index`) and hints, each
+sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`: leanXMSS, leanSPHINCS, then
+the leanPCS statements) and the duplicates (`dup_claims`), each raw signature's slot (`raw_index`,
+`sp_raw_index`) and hints, each raw leanPCS statement's slot (`pcs_raw_index`) and hints, each
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
@@ -538,26 +550,35 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
+  let rawP := w.pcsStatements
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
+  let pr := coveragePlan s.claims.pcs (rawP.map (·.1)) (w.children.map (·.statement.claims.pcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
+      count s.claims.pcs.length, count pr.duplicates.length, count rawP.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
-  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
+  listPushes "claims" (s.claims.pcs.map pcsStatementCells) ++
+  (xr.duplicates.map xCells ++ sr.duplicates.map sCells ++
+    pr.duplicates.map pcsStatementCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
     ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
-  ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
+  (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
+    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.1) ++
+  (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
+    (fun (((c, xs), ss), ps) ↦
     ("child_meta",
-        [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
-      childSlotPushes xs ++ childSlotPushes ss ++
+        [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,
+          count c.statement.claims.pcs.length]) ::
+      childSlotPushes xs ++ childSlotPushes ss ++ childSlotPushes ps ++
       [("child_defer", c.statement.deferredClaim.toWords),
         ("child_da", digestCells c.statement.claims.daDigest)] ++
       childHints bytecode iv c) ++

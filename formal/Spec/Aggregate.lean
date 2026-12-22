@@ -10,10 +10,10 @@ What an aggregate proof proves and how it travels: the claims (`AggregateClaims`
 aggregation that makes a proof (`aggregate`: the node `assemble` builds, then the guest's prover).
 The proof's statement is a node's (`NodeStatement`, `Guest/Node.lean`): the claims, with the DA
 root as its digest, and the claim on the bytecode the node defers, which the receiver checks last.
-A node proves leanXMSS and leanSPHINCS signatures, a matrix of blobs and its children's proofs, all
-of the one guest program; it batches its children's claims on the bytecode with the ones their
-verifications raise into the one it defers (`Guest.Batch.prove`). The module holds an honest
-prover, so no soundness statement imports it.
+A node proves leanXMSS and leanSPHINCS signatures, leanPCS statements by their claims' openings, a
+matrix of blobs and its children's proofs, all of the one guest program; it batches its children's
+claims on the bytecode with the ones their verifications raise into the one it defers
+(`Guest.Batch.prove`). The module holds an honest prover, so no soundness statement imports it.
 -/
 
 @[expose] public section
@@ -108,11 +108,13 @@ def wordOfBytes (bytes : List UInt8) : E :=
 /-! ## The claims -/
 
 /-- **What an aggregate proof proves**: each leanXMSS and leanSPHINCS `(public key, message)` claim
-had a valid signature, and, with a DA commitment, that it is the root of a well-formed matrix of
-blobs. Each list is strictly sorted (`AggregateClaims.Sorted`). -/
+had a valid signature, each leanPCS statement is that of a list of claims (`LeanPcs.statement`)
+whose openings were all accepted (`LeanPcs.verify`), and, with a DA commitment, that it is the root
+of a well-formed matrix of blobs. Each list is strictly sorted (`AggregateClaims.Sorted`). -/
 structure AggregateClaims where
   xmss : List LeanXmssClaim
   sphincs : List LeanSphincsClaim
+  pcs : List LeanPcs.Statement
   /-- The DA root, `none` without blobs. -/
   daCommitment : Option (Vector UInt8 32)
   deriving DecidableEq
@@ -130,14 +132,18 @@ def StrictlySorted {α : Type} (key : α → List UInt8) : List α → Bool
   | a :: b :: rest => decide (key a < key b) && StrictlySorted key (b :: rest)
   | _ => true
 
+/-- Each list is strictly sorted: claims as their keys, leanPCS statements as their bytes. -/
 def AggregateClaims.Sorted (claims : AggregateClaims) : Bool :=
-  StrictlySorted LeanXmssClaim.key claims.xmss && StrictlySorted LeanSphincsClaim.key claims.sphincs
+  StrictlySorted LeanXmssClaim.key claims.xmss && StrictlySorted LeanSphincsClaim.key claims.sphincs &&
+    StrictlySorted (·.toList) claims.pcs
 
 /-- **The claims' bytes**: for leanXMSS, then leanSPHINCS, the count on eight little-endian bytes and
-each claim's key and message; then `0`, or `1` and the DA root. -/
+each claim's key and message; for leanPCS, the count on eight little-endian bytes and each
+statement's `40` bytes; then `0`, or `1` and the DA root. -/
 def AggregateClaims.toBytes (claims : AggregateClaims) : List UInt8 :=
   wordBytes claims.xmss.length.toUInt64 ++ claims.xmss.flatMap LeanXmssClaim.key ++
     wordBytes claims.sphincs.length.toUInt64 ++ claims.sphincs.flatMap LeanSphincsClaim.key ++
+    wordBytes claims.pcs.length.toUInt64 ++ claims.pcs.flatMap (·.toList) ++
     match claims.daCommitment with
     | none => [0]
     | some root => 1 :: root.toList
@@ -152,21 +158,31 @@ def claimsOfBytes {α : Type} (claim : Vector UInt8 40 → Vector UInt8 40 → �
     claim (Vector.ofFn fun j ↦ pair.getD j.val 0) (Vector.ofFn fun j ↦ pair.getD (40 + j.val) 0)
   pure (claims, rest)
 
+/-- A count and that many `40`-byte leanPCS statements off the front of `bytes`. -/
+def statementsOfBytes (bytes : List UInt8) : Option (List LeanPcs.Statement × List UInt8) := do
+  let (count, rest) ← takeBytes 8 bytes
+  let (statements, rest) ← takeBytes (ofLittleEndian count * 40) rest
+  let statements := (List.range (ofLittleEndian count)).map fun i ↦
+    Vector.ofFn fun j ↦ statements.getD (40 * i + j.val) 0
+  pure (statements, rest)
+
 /-- **The claims of their bytes**, `none` unless the bytes are exactly one encoding. -/
 def AggregateClaims.ofBytes (bytes : List UInt8) : Option AggregateClaims := do
   let (xmss, rest) ← claimsOfBytes (fun key message ↦ (⟨key⟩, ⟨message⟩)) bytes
   let (sphincs, rest) ← claimsOfBytes (fun key message ↦ (⟨key⟩, ⟨message⟩)) rest
+  let (pcs, rest) ← statementsOfBytes rest
   let daCommitment ← match rest with
     | [0] => some none
     | 1 :: root => if h : root.length = 32 then some (some ⟨root.toArray, by simpa using h⟩) else none
     | _ => none
-  pure ⟨xmss, sphincs, daCommitment⟩
+  pure ⟨xmss, sphincs, pcs, daCommitment⟩
 
 /-- **The statement's claims**: the lists, and the DA root as its digest (`daClaimDigest`, under
 its membership challenge), zeros without one. -/
 def AggregateClaims.nodeClaims (claims : AggregateClaims) : NodeClaims where
   xmss := claims.xmss
   sphincs := claims.sphincs
+  pcs := claims.pcs
   daDigest := match claims.daCommitment with
     | none => zeroDigest
     | some root =>
@@ -220,12 +236,14 @@ def AggregateProof.verify (proof : AggregateProof) (claims : AggregateClaims) : 
 /-! ## The aggregation -/
 
 /-- Why `aggregate` makes no proof: the request is invalid, a raw signature does not verify
-(`LeanXmss.verify`, `Sphincs.verify`), a child's claims are not sorted, its carried value is not the
+(`LeanXmss.verify`, `Sphincs.verify`), a raw leanPCS opening is not accepted (`LeanPcs.verify`), a
+child's claims are not sorted, its carried value is not the
 bytecode's at its point or its proof's announced sizes do not read (`announcedLayoutAndRate`), or
 the guest cannot prove the node, a child's bytecode point not read (`freshPoint`) included. -/
 inductive AggregateError where
   | invalidInput (reason : String)
   | invalidSignature
+  | invalidOpening
   | invalidChild
   | provingFailed
   deriving DecidableEq
@@ -258,8 +276,9 @@ def sortDedup {α : Type} (key : α → List UInt8) (list : List α) : List α :
     | rest => rest
   dedup (list.mergeSort fun a b ↦ decide (key a ≤ key b))
 
-/-- **The claims a node publishes of one scheme**: every claim its raw signatures and its children
-cover, sorted and without repeats, or, if some are requested, exactly those, each covered. -/
+/-- **The claims a node publishes of one list**: every claim `raw` (its raw signatures' claims, or
+its raw leanPCS statements) and its children cover, sorted and without repeats, or, if some are
+requested, exactly those, each covered. -/
 def published {α : Type} [DecidableEq α] (key : α → List UInt8) (raw : List α)
     (children : List (List α)) (requested : Option (List α)) : Except AggregateError (List α) :=
   let covered := sortDedup key (raw ++ children.flatten)
@@ -310,13 +329,17 @@ def child (iv : Digest256) (claims : AggregateClaims) (proof : AggregateProof) :
 /-- **The node an aggregation proves**: the claims it publishes, its statement and its witness, of
 the claims of `children` (each with its claims, at most `maxRecursions`), of the raw leanXMSS and
 leanSPHINCS signatures (in any order; of several on one claim, the first given is kept, valid or
-not), and of the blob matrix `blobs`, at the rate
-`2^-logInvRate` (`1` to `4`); the claims it publishes are `output`'s. The children's and the
-requested lists must be sorted, and the node within the size budget (`nodeWeight`). The checks run
-in this order, the first that fails giving the error. -/
+not), of the raw leanPCS statements `rawPcs`, each the ordered list of its claims, a claim as its
+bytes with its opening (in any order; of several with one statement, the first given is kept,
+its openings accepted or not), and of the blob matrix `blobs`, at the rate `2^-logInvRate` (`1` to
+`4`); the claims it publishes are `output`'s. The children's and the requested lists must be
+sorted, each raw leanPCS statement of `1` to `LeanPcs.maxClaimsPerStatement` claims, and the node
+within the size budget (`nodeWeight`). The checks run in this order, the first that fails giving
+the error. -/
 def assemble (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))
+    (rawPcs : List (List (Bytes × Proof)))
     (blobs : Option BlobMatrix) (output : OutputClaims) (logInvRate : Nat) :
     Except AggregateError (AggregateClaims × NodeStatement × NodeWitness) := do
   let requested := match output with
@@ -331,15 +354,23 @@ def assemble (children : List (AggregateClaims × AggregateProof))
     throw (.invalidInput "the requested claim lists are not strictly sorted")
   let rawXmss := sortDedup (fun (pk, message, _) ↦ LeanXmssClaim.key (pk, message)) rawXmss
   let rawSphincs := sortDedup (fun (pk, message, _) ↦ LeanSphincsClaim.key (pk, message)) rawSphincs
+  let some rawPcs := rawPcs.mapM fun openings ↦
+      (LeanPcs.statement (openings.map (·.1))).map (·, openings)
+    | throw (.invalidInput "a leanPCS statement takes 1 to 16 claims")
+  let rawPcs := sortDedup (fun (statement, _) ↦ statement.toList) rawPcs
   unless nodeWeight children.length ((blobs.map (·.rows.length)).getD 0) rawXmss.length
-      rawSphincs.length
-      (children.map fun (claims, _) ↦ claims.xmss.length + claims.sphincs.length).sum ≤ nodeBudget do
+      rawSphincs.length (rawPcs.map (·.2.length)).sum
+      (children.map fun (claims, _) ↦
+        claims.xmss.length + claims.sphincs.length + claims.pcs.length).sum ≤ nodeBudget do
     throw (.invalidInput "the node exceeds the size budget")
   let xmss ← published LeanXmssClaim.key (rawXmss.map fun (pk, message, _) ↦ (pk, message))
     (children.map (·.1.xmss)) (requested.map (·.xmss))
   let sphincs ← published LeanSphincsClaim.key (rawSphincs.map fun (pk, message, _) ↦ (pk, message))
     (children.map (·.1.sphincs)) (requested.map (·.sphincs))
-  if xmss = [] ∧ sphincs = [] ∧ daRoot = none then throw (.invalidInput "nothing to publish")
+  let pcs ← published (·.toList) (rawPcs.map (·.1)) (children.map (·.1.pcs))
+    (requested.map (·.pcs))
+  if xmss = [] ∧ sphincs = [] ∧ pcs = [] ∧ daRoot = none then
+    throw (.invalidInput "nothing to publish")
   let iv := deployedIv Guest.guestProgram
   unless children.all fun (_, proof) ↦ proof.deferredClaim.bytecodeValue =
       multilinearEval (guestBytecode.map ofK) proof.deferredClaim.bytecodePoint do
@@ -349,17 +380,21 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   unless rawXmss.all (fun (pk, message, σ) ↦ LeanXmss.verify pk message σ) &&
       rawSphincs.all fun (pk, message, σ) ↦ Sphincs.verify pk message σ do
     throw .invalidSignature
+  unless rawPcs.all fun (_, openings) ↦ openings.all fun (claim, proof) ↦
+      LeanPcs.verify claim proof do
+    throw .invalidOpening
   let some read := children.mapM fun (claims, proof) ↦ child iv claims proof
     | throw .provingFailed
   let (hints, deferredClaim) := if read = [] then (⟨[], 0⟩, honestClaim (List.replicate bytecodeVars 0))
     else Guest.Batch.prove bytecodeVars (guestBytecode.map ofK)
       (read.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩)
-  let claims : AggregateClaims := ⟨xmss, sphincs, daRoot⟩
+  let claims : AggregateClaims := ⟨xmss, sphincs, pcs, daRoot⟩
   let statement : NodeStatement := ⟨claims.nodeClaims, deferredClaim⟩
   let witness : NodeWitness := {
     children := read
     xmssSignatures := rawXmss.map fun (pk, message, σ) ↦ ((pk, message), σ)
     sphincsSignatures := rawSphincs.map fun (pk, message, σ) ↦ ((pk, message), σ)
+    pcsStatements := rawPcs
     daMatrix := blobs.map fun matrix ↦
       let root := BlobMatrix.commitment matrix
       (⟨root, LeanDa.membershipChallenge root⟩, matrix.witness)
@@ -368,15 +403,18 @@ def assemble (children : List (AggregateClaims × AggregateProof))
 
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
 `2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify
-fails in `assemble` (`invalidSignature`); a child whose proof does not verify fails there
+fails in `assemble` (`invalidSignature`), and so does a raw leanPCS opening that is not accepted
+(`invalidOpening`); a child whose proof does not verify fails there
 (`invalidChild`, `provingFailed`) or leaves the guest unable to prove the node (`provingFailed`),
 as does a proof-of-work search that finds no nonce below `Prover.grindTries`. -/
 def aggregate (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))
+    (rawPcs : List (List (Bytes × Proof)))
     (blobs : Option BlobMatrix) (output : OutputClaims) (logInvRate : Nat) :
     Except AggregateError (AggregateClaims × AggregateProof) := do
-  let (claims, statement, witness) ← assemble children rawXmss rawSphincs blobs output logInvRate
+  let (claims, statement, witness) ←
+    assemble children rawXmss rawSphincs rawPcs blobs output logInvRate
   let some proof := Id.run (Guest.guestProve (m := Id) keccakF1600 Guest.guestProgram statement
       witness logInvRate)
     | throw .provingFailed

@@ -72,6 +72,7 @@ def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
   let name := s!"plain n = {n}:"
   report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
   report failures s!"{name} the Rust's opening is accepted" (accepts claim proof)
+  report failures s!"{name} the verifier of version 1 accepts it" (LeanPcs.verify claim proof)
   let last := claim.length - 1
   report failures s!"{name} a changed value is rejected" (!accepts (flipAt claim last) proof)
   for i in [0, proof.length / 2, proof.length - 1] do
@@ -108,6 +109,8 @@ def statement (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
   let rust ← readBytes (dir ++ "/statement.bin")
   let lean := Id.run (statementWith (M := Id) keccakF1600 claims)
   report failures "statement: the two claims' statement is the Rust's" (lean == some rust)
+  report failures "statement: so is it as its 40 bytes"
+    ((LeanPcs.statement claims).map (·.toList) == some rust)
   report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
   report failures "statement: 17 claims have none"
     (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 17 claims[0]!))).isNone

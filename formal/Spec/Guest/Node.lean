@@ -4,22 +4,24 @@ public import Spec.Guest.Batching
 public import Spec.Schemes.LeanXmss
 public import Spec.Schemes.LeanSphincs
 public import Spec.Schemes.LeanDa
+public import Spec.Schemes.LeanPcsVerifier
 public import Spec.Data.Bytecode
 
 /-!
 # The leanISA guest program: a node's statement and witness
 
-A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, a DA
-digest, and a claim it defers on the guest program's bytecode) and witnesses (`NodeWitness`: raw
-signatures, a blob matrix, children carrying proofs, the batching's hints). Its public input is its
-statement's digest under an IV (`statementDigest`). The batching (`batch`) is
+A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, leanPCS
+statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
+(`NodeWitness`: raw signatures, raw leanPCS statements with their openings, a blob matrix, children
+carrying proofs, the batching's hints). Its public input is its statement's digest under an IV
+(`statementDigest`). The batching (`batch`) is
 `Batching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
 execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
 `Security/GuestSoundness.lean`'s.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
-`LeanDa.lean`'s.
+`LeanDa.lean`'s, and leanPCS `LeanPcsVerifier.lean`'s.
 -/
 
 @[expose] public section
@@ -47,11 +49,13 @@ structure DaClaim where
   membershipChallenge : E
   deriving DecidableEq, Inhabited
 
-/-- A node's claims: leanXMSS claims, leanSPHINCS claims, and its DA digest: a DA claim's
-`daClaimDigest`, or `zeroDigest` without one. -/
+/-- A node's claims: leanXMSS claims, leanSPHINCS claims, leanPCS statements, and its DA digest: a
+DA claim's `daClaimDigest`, or `zeroDigest` without one. -/
 structure NodeClaims where
   xmss : List LeanXmssClaim
   sphincs : List LeanSphincsClaim
+  /-- The statements of lists of leanPCS claims (`LeanPcs.statement`). -/
+  pcs : List LeanPcs.Statement
   daDigest : Digest256
 
 structure NodeStatement where
@@ -77,13 +81,18 @@ def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
   claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
+/-- **A leanPCS statement as the `48` bytes its list hashes**: its `40` bytes, then `8` zero
+bytes. -/
+def pcsStatementBytes (statement : LeanPcs.Statement) : List UInt8 :=
+  statement.toList ++ List.replicate 8 0
+
 def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     List UInt8 :=
   claims.flatMap claimBytes
 
 /-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`) or of
 leanSPHINCS claims (`LeanSphincsClaim.bytes`) (the guest program's `claim_list_digest`,
-`lean_ethereum.py`). -/
+`lean_ethereum.py`), or of leanPCS statements (`pcsStatementBytes`). -/
 def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     Digest256 :=
   keccak256 (claimListPreimage claimBytes claims)
@@ -105,12 +114,14 @@ def deferredBytes (words : List E) : List UInt8 :=
   bytes ++ List.replicate ((16 - bytes.length % 16) % 16) 0
 
 /-- The bytes `statementDigest iv statement` hashes: the IV, the leanXMSS and leanSPHINCS
-claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.toWords`,
-`deferredBytes`). Each list's digest binds its length through Keccak's padding. -/
+claims' digests, the leanPCS statements' digest, the DA digest, then the deferred claim's words
+(`BytecodeClaim.toWords`, `deferredBytes`). Each list's digest binds its length through Keccak's
+padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
     digestBytes (claimListDigest LeanXmssClaim.bytes statement.claims.xmss) ++
     digestBytes (claimListDigest LeanSphincsClaim.bytes statement.claims.sphincs) ++
+    digestBytes (claimListDigest pcsStatementBytes statement.claims.pcs) ++
     digestBytes statement.claims.daDigest ++
     deferredBytes statement.deferredClaim.toWords
 
@@ -149,6 +160,9 @@ structure NodeWitness where
   /-- The raw leanXMSS signatures, each with its claim. -/
   xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
+  /-- The raw leanPCS statements, each with its claims in order, each claim as its bytes
+  (`LeanPcs.claimBytes`) with its opening. -/
+  pcsStatements : List (LeanPcs.Statement × List (Bytes × Proof))
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints
@@ -159,9 +173,15 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- A node's weight on the size budget (`nodeBudget`). -/
-def nodeWeight (children blobRows xmss sphincs childClaims : Nat) : Nat :=
-  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + childClaims
+/-- A raw leanPCS opening's weight on the size budget. -/
+def rawPcsWeight : Nat := 8200
+
+/-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
+leanXMSS and leanSPHINCS signatures and raw leanPCS openings (over all its raw statements), and
+the number of entries of its children's three lists. -/
+def nodeWeight (children blobRows xmss sphincs pcsOpenings childClaims : Nat) : Nat :=
+  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawPcsWeight * pcsOpenings +
+    childClaims
 
 /-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/
 def nodeBudget : Nat := 200000
