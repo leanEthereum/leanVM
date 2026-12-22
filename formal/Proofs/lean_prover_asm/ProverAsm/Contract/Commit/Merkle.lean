@@ -224,10 +224,10 @@ structure Frames where
 /-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
 the runtime's contracts, with the tier's batch width `lanes`. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
-  new : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → NewSpec rt F.new lanes
-  absorb : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → AbsorbSpec rt F.absorb lanes
+  new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → NewSpec rt F.new lanes
+  absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
   complete : ∀ [Host], placed → CompleteSpec F.complete lanes
-  finish : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → FinishSpec rt F.finish lanes
+  finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes
 
 end ProverAsm.Contract.Commit.Merkle
 

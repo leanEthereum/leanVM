@@ -218,5 +218,6 @@ name = "ProverAsmRuntime"
 roots = []
 globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.MerkleSite",
+  "ProverAsm.Runtime.FirstDispatch",
   "ProverX64V3Clmul.Runtime.+"]
 

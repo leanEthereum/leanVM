@@ -591,18 +591,18 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `twiddle` is the specification's twiddle. -/
   twiddle : ∀ [Host], placed → TwiddleSpec
   /-- `standard` builds the table of `standard(dim)`. -/
-  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → StandardSpec rt F.standard
+  standard : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → RunLayersSpec F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
-  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → TransformSpec rt F.transform F.sink
+  transform : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → TransformSpec rt F.transform F.sink
   /-- `rows` reads the codeword's rows. -/
-  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RowsSpec rt F.rows
+  rows : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → RowsSpec rt F.rows
   /-- `commit_keeping` commits to the stack. -/
-  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  commit : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off →
     CommitSpec rt F.commit commitAt.1 commitAt.2 commitLoc
   /-- `ood_sample` takes the commitment's out-of-domain sample. -/
-  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → OodSpec rt F.ood oodAt.1 oodAt.2 oodLoc
+  ood : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → OodSpec rt F.ood oodAt.1 oodAt.2 oodLoc
 
 end
 
