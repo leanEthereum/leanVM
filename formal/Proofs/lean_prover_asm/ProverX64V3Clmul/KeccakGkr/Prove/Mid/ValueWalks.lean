@@ -37,8 +37,12 @@ end
 public section
 
 /-- `w1239`'s leaves: the stop (`n = 0`), `divq` (`n >> 32` not `0`), `divl`. -/
-theorem w1239_ok : w1239.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w1239.S1 lim0 = true := by
+theorem w1239_ok : w1239.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w1239.S1 lim0 = true ∧
+    writesWithin w1239.S1 [(0, 8, 1576)] = true := by
   heavy_decide
+/-- The divisions. -/
+theorem code_1250 : WitnessProve.code[1250]? = some (divDir .W64 .rdi) := by heavy_decide
+theorem code_1254 : WitnessProve.code[1254]? = some (divDir .W32 .rdi) := by heavy_decide
 theorem e1250 : edgeOkF 18 σDiv c1239 c1250 8 w1239.S1 lim0 = true := by heavy_decide
 theorem e1250_cov : (c1239.dirty ++ lim0).all (covered σDiv [] c1239 c1250) = true := by
   heavy_decide
@@ -51,11 +55,13 @@ theorem e1251_cov : (c1250.dirty ++ []).all (covered [] [] c1250 c1251) = true :
 theorem e1255d : edgeOkF 18 [] c1254 c1255 8 (afterDiv c1254.S) [] = true := by heavy_decide
 theorem e1255d_cov : (c1254.dirty ++ []).all (covered [] [] c1254 c1255) = true := by heavy_decide
 /-- `w1251`: the jump. -/
-theorem w1251_ok : writesWithin w1251.S0 lim0 = true := by heavy_decide
+theorem w1251_ok : writesWithin w1251.S0 lim0 = true ∧
+    writesWithin w1251.S0 [(0, 8, 1576)] = true := by heavy_decide
 theorem e1255 : edgeOkF 18 [] c1251 c1255 8 w1251.S0 lim0 = true := by heavy_decide
 theorem e1255_cov : (c1251.dirty ++ lim0).all (covered [] [] c1251 c1255) = true := by heavy_decide
 /-- `w1255`: the closures. -/
-theorem w1255_ok : writesWithin w1255.S0 lim0 = true := by heavy_decide
+theorem w1255_ok : writesWithin w1255.S0 lim0 = true ∧
+    writesWithin w1255.S0 [(0, 8, 1576)] = true := by heavy_decide
 theorem e1272 : edgeOkF 18 [] c1255 c1272 8 w1255.S0 lim0 = true := by heavy_decide
 theorem e1272_cov : (c1255.dirty ++ lim0).all (covered [] [] c1255 c1272) = true := by heavy_decide
 
