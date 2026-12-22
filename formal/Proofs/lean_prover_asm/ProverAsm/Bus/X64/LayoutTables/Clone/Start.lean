@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Entry
+public import ProverAsm.Bus.X64.LayoutTables.Col.Alloc
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Clone.Cuts
@@ -19,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables
 open ProverX64V3Clmul.Verifier.FieldEGlobal
+open ProverAsm.Bus.X64.LayoutTables.Col (zero_test apart_of_new newBlk_step)
 
 set_option Elab.async false
 
@@ -36,21 +38,6 @@ def Pm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Na
 def Pe [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ 0 < h ∧ RtOk rt σ0 m0 σ0 d
-
-theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
-  simp [BinOp.apply, low, ext]
-
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
-  simp [CmpOp.apply, low]
-
-/-- `testq %r, %r` with `je`: the branch is taken when the ghost is zero. -/
-theorem zero_test [Kraken.Labels] {env : Env} (j : Nat) {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
-    b = true ↔ env.vars j = 0 := by
-  rw [← h]
-  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.vars j) (env.vars j)) (BitVec.ofNat 64 0) = true ↔ _
-  rw [eq64, and64, beq_iff_eq]
-  rfl
 
 /-- An internal node's block is 640 bytes. -/
 theorem size_internal {d : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} {a : BitVec 64}
