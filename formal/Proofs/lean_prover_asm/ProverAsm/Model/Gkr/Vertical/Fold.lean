@@ -102,7 +102,7 @@ theorem foldPairs_loadL (r : E) (L : Nat → E) (g : Nat) :
   funext j p
   obtain ⟨j, hj⟩ := j
   obtain ⟨p, hp⟩ := p
-  simp only [foldPairs, memoGroup_eq, evenOdd, loadL, foldL, vmul, splat, Pi.add_apply]
+  simp only [foldPairs, evenOdd, loadL, foldL, vmul, splat, Pi.add_apply]
   by_cases hj4 : j < 4 <;> by_cases hp4 : p < 4 <;>
     simp only [hj4, hp4, dite_true, dite_false] <;>
     exact close _ _ _ _ (by omega) (by omega)
@@ -153,10 +153,12 @@ theorem foldStep_fst : ∀ (gs : List Nat) (acc : Array (Option Group) × Messag
     (gs.foldl (foldStep inputs rr eq ones t) acc).1.size = acc.1.size ∧
       (∀ g, g ∉ gs → (gs.foldl (foldStep inputs rr eq ones t) acc).1[g]? = acc.1[g]?) ∧
       (∀ g ∈ gs, covered (ones t) (16 * g) (16 * g + 16) = false → g < acc.1.size →
-        (gs.foldl (foldStep inputs rr eq ones t) acc).1[g]? = some (some (foldGroup inputs rr t g)))
-  | [], acc => ⟨rfl, fun _ _ ↦ rfl, fun _ h ↦ by simp at h⟩
+        (gs.foldl (foldStep inputs rr eq ones t) acc).1[g]? = some (some (foldGroup inputs rr t g))) ∧
+      (∀ g, covered (ones t) (16 * g) (16 * g + 16) = true →
+        (gs.foldl (foldStep inputs rr eq ones t) acc).1[g]? = acc.1[g]?)
+  | [], acc => ⟨rfl, fun _ _ ↦ rfl, fun _ h ↦ by simp at h, fun _ _ ↦ rfl⟩
   | g0 :: gs, acc => by
-    obtain ⟨hs, ho, hw⟩ := foldStep_fst gs (foldStep inputs rr eq ones t acc g0)
+    obtain ⟨hs, ho, hw, hcov⟩ := foldStep_fst gs (foldStep inputs rr eq ones t acc g0)
     have step_size : (foldStep inputs rr eq ones t acc g0).1.size = acc.1.size := by
       unfold foldStep; split <;> simp
     have step_other : ∀ g, g ≠ g0 → (foldStep inputs rr eq ones t acc g0).1[g]? = acc.1[g]? := by
@@ -164,8 +166,17 @@ theorem foldStep_fst : ∀ (gs : List Nat) (acc : Array (Option Group) × Messag
       unfold foldStep; split
       · rfl
       · simp [Array.set!_eq_setIfInBounds, Ne.symm hg]
+    have step_cov : ∀ g, covered (ones t) (16 * g) (16 * g + 16) = true →
+        (foldStep inputs rr eq ones t acc g0).1[g]? = acc.1[g]? := by
+      intro g hg
+      by_cases hg0 : g = g0
+      · subst hg0
+        unfold foldStep
+        simp only [hg, ↓reduceIte]
+      · exact step_other g hg0
     rw [List.foldl_cons]
-    refine ⟨by rw [hs, step_size], fun g hg ↦ ?_, fun g hg hc hlt ↦ ?_⟩
+    refine ⟨by rw [hs, step_size], fun g hg ↦ ?_, fun g hg hc hlt ↦ ?_,
+      fun g hg ↦ by rw [hcov g hg, step_cov g hg]⟩
     · rw [List.mem_cons, not_or] at hg
       rw [ho g hg.2, step_other g hg.1]
     · by_cases hgs : g ∈ gs
@@ -194,21 +205,24 @@ def vis (t : Fin 3) (L : List (Fin 3 × Nat)) : List Nat :=
 def contrib (t : Fin 3) (g : Nat) : Msg :=
   if covered (ones t) (16 * g) (16 * g + 16) then 0 else groupMsg eq g (foldGroup inputs rr t g)
 
-/-- **After some tasks, each tree's output holds every group they folded, and its message their
-messages.** -/
-theorem fold_inv (h3 : 3 ≤ eq.loBits) (L : List (Fin 3 × Nat)) (t : Fin 3) :
-    let st := L.foldl (foldTask inputs rr eq ones nOut) ⟨fun t ↦ Array.replicate (nOut t) none, 0⟩
+/-- The initial outputs: every group unwritten. -/
+def unwritten (nOut : Fin 3 → Nat) : FoldState := ⟨fun t ↦ Array.replicate (nOut t) none, 0⟩
+
+/-- **After some tasks, each tree's output holds every group they folded, and the unwritten groups
+where the identity's runs cover them.** -/
+theorem foldOuts_inv (L : List (Fin 3 × Nat)) (t : Fin 3) :
+    let st := L.foldl (foldTask inputs rr eq ones nOut) (unwritten nOut)
     (st.outs t).size = nOut t ∧
       (∀ g ∈ vis nOut t L, covered (ones t) (16 * g) (16 * g + 16) = false → g < nOut t →
         (st.outs t)[g]? = some (some (foldGroup inputs rr t g))) ∧
-      st.messages t = ((vis nOut t L).map (contrib inputs rr eq ones t)).sum := by
+      (∀ g, covered (ones t) (16 * g) (16 * g + 16) = true →
+        (st.outs t)[g]? = (Array.replicate (nOut t) none)[g]?) := by
   induction L using List.reverseRecOn with
-  | nil => exact ⟨by simp, fun _ h ↦ by simp [vis] at h, rfl⟩
+  | nil => exact ⟨by simp [unwritten], fun _ h ↦ by simp [vis] at h, fun _ _ ↦ rfl⟩
   | append_singleton L task ih =>
-    obtain ⟨hs, hw, hm⟩ := ih
+    obtain ⟨hs, hw, hcv⟩ := ih
     simp only [List.foldl_append, List.foldl_cons, List.foldl_nil]
-    generalize L.foldl (foldTask inputs rr eq ones nOut) ⟨fun t ↦ Array.replicate (nOut t) none, 0⟩ = st
-      at hs hw hm
+    generalize L.foldl (foldTask inputs rr eq ones nOut) (unwritten nOut) = st at hs hw hcv
     obtain ⟨u, first⟩ := task
     have hvis : vis nOut t (L ++ [(u, first)]) = vis nOut t L ++
         (if u = t then List.range' first (min (first + TASK) (nOut t) - first) else []) := by
@@ -217,20 +231,39 @@ theorem fold_inv (h3 : 3 ≤ eq.loBits) (L : List (Fin 3 × Nat)) (t : Fin 3) :
     by_cases hu : u = t
     · subst hu
       set gs := List.range' first (min (first + TASK) (nOut u) - first)
-      obtain ⟨fs, fo, fw⟩ := foldStep_fst inputs rr eq ones u gs (st.outs u, Message.new eq first)
+      obtain ⟨fs, fo, fw, fc⟩ := foldStep_fst inputs rr eq ones u gs (st.outs u, Message.new eq first)
       simp only [foldTask, Function.update_self, ↓reduceIte]
-      refine ⟨by rw [fs, hs], fun g hg hc hlt ↦ ?_, ?_⟩
-      · by_cases hgs : g ∈ gs
-        · exact fw g hgs hc (by rw [hs]; exact hlt)
-        · rw [fo g hgs]
-          exact hw g (by simpa [hgs] using hg) hc hlt
-      · rw [hm, Message.finish_eq, foldStep_snd, Message.value_foldl eq h3, Message.value_new, zero_add,
-          List.map_append, List.sum_append]
-        rfl
+      refine ⟨by rw [fs, hs], fun g hg hc hlt ↦ ?_, fun g hg ↦ by rw [fc g hg, hcv g hg]⟩
+      by_cases hgs : g ∈ gs
+      · exact fw g hgs hc (by rw [hs]; exact hlt)
+      · rw [fo g hgs]
+        exact hw g (by simpa [hgs] using hg) hc hlt
     · simp only [foldTask, hu, List.append_nil, Ne.symm hu, ne_eq, not_false_eq_true,
         Function.update_of_ne, ↓reduceIte]
-      refine ⟨hs, hw, ?_⟩
-      rw [← hm]
+      exact ⟨hs, hw, hcv⟩
+
+/-- **After some tasks, each tree's message is their groups' messages.** -/
+theorem foldMsgs_inv (h3 : 3 ≤ eq.loBits) (L : List (Fin 3 × Nat)) (t : Fin 3) :
+    (L.foldl (foldTask inputs rr eq ones nOut) (unwritten nOut)).messages t =
+      ((vis nOut t L).map (contrib inputs rr eq ones t)).sum := by
+  induction L using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton L task ih =>
+    simp only [List.foldl_append, List.foldl_cons, List.foldl_nil]
+    generalize L.foldl (foldTask inputs rr eq ones nOut) (unwritten nOut) = st at ih
+    obtain ⟨u, first⟩ := task
+    have hvis : vis nOut t (L ++ [(u, first)]) = vis nOut t L ++
+        (if u = t then List.range' first (min (first + TASK) (nOut t) - first) else []) := by
+      simp [vis, List.flatMap_append]
+    rw [hvis]
+    by_cases hu : u = t
+    · subst hu
+      simp only [foldTask, ↓reduceIte]
+      rw [ih, Message.finish_eq, foldStep_snd, Message.value_foldl eq h3, Message.value_new, zero_add,
+        List.map_append, List.sum_append]
+      rfl
+    · simp only [foldTask, hu, List.append_nil, Ne.symm hu, ↓reduceIte]
+      rw [← ih]
       funext i
       simp [add4]
 
@@ -254,6 +287,30 @@ theorem vis_tasks (t : Fin 3) :
   rw [show min (TASK * ((nOut t + TASK - 1) / TASK)) (nOut t) = nOut t by
     rw [show TASK = 32 from rfl]; omega] at hc
   fin_cases t <;> simpa using hc
+
+/-- A task's message: its groups' `add`s from a new message, the covered ones skipped. -/
+def taskMsg (u : Fin 3) (first : Nat) : Msg :=
+  ((List.range' first (min (first + TASK) (nOut u) - first)).foldl
+    (fun m g ↦ if covered (ones u) (16 * g) (16 * g + 16) then m else m.add eq g (foldGroup inputs rr u g))
+    (Message.new eq first)).finish eq
+
+/-- A task's messages: its own in its tree's slot, zero in the others'. -/
+def taskVec (task : Fin 3 × Nat) : Fin 3 → Msg :=
+  fun w ↦ if w = task.1 then taskMsg inputs rr eq ones nOut task.1 task.2 else 0
+
+theorem foldTask_messages (st : FoldState) (task : Fin 3 × Nat) :
+    (foldTask inputs rr eq ones nOut st task).messages = st.messages + taskVec inputs rr eq ones nOut task := by
+  funext w
+  simp only [foldTask, Pi.add_apply, taskVec, foldStep_snd]
+  rfl
+
+/-- **The tasks add their messages.** -/
+theorem foldl_messages : ∀ (L : List (Fin 3 × Nat)) (st : FoldState),
+    (L.foldl (foldTask inputs rr eq ones nOut) st).messages =
+      st.messages + (L.map (taskVec inputs rr eq ones nOut)).sum
+  | [], st => by simp
+  | task :: L, st => by
+    rw [List.foldl_cons, foldl_messages L, foldTask_messages, List.map_cons, List.sum_cons, add_assoc]
 
 end Dispatch
 
@@ -302,15 +359,17 @@ theorem fold_eq (inputs : Fin 3 → Input) (r : E) (vars : List E) (x : E) (t : 
         simp only [nOut] at hi; omega]
     simp only [Lf, foldL, h1, h2, CharTwo.add_self_eq_zero, mul_zero, add_zero]
   -- the state the tasks leave
-  have hinv := fold_inv inputs (splat r) eq ones nOut (SplitEq.three_le_loBits h3)
+  have hinv := foldOuts_inv inputs (splat r) eq ones nOut
     ((List.finRange 3).flatMap fun u ↦ (List.range ((nOut u + TASK - 1) / TASK)).map fun j ↦ (u, j * TASK)) t
-  rw [vis_tasks] at hinv
-  obtain ⟨hs, hw, hm⟩ := hinv
+  have hm := foldMsgs_inv inputs (splat r) eq ones nOut (SplitEq.three_le_loBits h3)
+    ((List.finRange 3).flatMap fun u ↦ (List.range ((nOut u + TASK - 1) / TASK)).map fun j ↦ (u, j * TASK)) t
+  rw [vis_tasks] at hinv hm
+  obtain ⟨hs, hw, -⟩ := hinv
   have hfold : fold inputs r eq = ((List.foldl (foldTask inputs (splat r) eq ones nOut)
-      ⟨fun t ↦ Array.replicate (nOut t) none, 0⟩ ((List.finRange 3).flatMap fun u ↦
+      (unwritten nOut) ((List.finRange 3).flatMap fun u ↦
         (List.range ((nOut u + TASK - 1) / TASK)).map fun j ↦ (u, j * TASK))).outs,
       (List.foldl (foldTask inputs (splat r) eq ones nOut)
-      ⟨fun t ↦ Array.replicate (nOut t) none, 0⟩ ((List.finRange 3).flatMap fun u ↦
+      (unwritten nOut) ((List.finRange 3).flatMap fun u ↦
         (List.range ((nOut u + TASK - 1) / TASK)).map fun j ↦ (u, j * TASK))).messages) := rfl
   -- the output rows are the folded table
   set R := toRows ((fold inputs r eq).1 t) (ones t)
@@ -364,6 +423,43 @@ theorem fold_eq (inputs : Fin 3 → Input) (r : E) (vars : List E) (x : E) (t : 
     simp only [hc]
     exact sum_groupMsg vars x Lf (nOut t) hN hone T fun i hi ↦
       foldStride_getD r (rowsOf (inputs t)) (4 * 2 ^ vars.length) (by omega) (by omega)
+
+/-! ## `fold` as its tasks -/
+
+/-- `fold`'s tasks: for each tree in order, a task per `TASK` of its output groups. -/
+def foldTasks (nOut : Fin 3 → Nat) : List (Fin 3 × Nat) :=
+  (List.finRange 3).flatMap fun u ↦ (List.range ((nOut u + TASK - 1) / TASK)).map fun j ↦ (u, j * TASK)
+
+/-- `fold`'s output groups per tree. -/
+def nOutOf (inputs : Fin 3 → Input) (t : Fin 3) : Nat := ((inputs t).len + 1) / 2
+
+/-- **`fold`'s outputs**: group `g` below `n_out` of tree `t` is the folded pairs, or unwritten where
+the identity's runs cover it. -/
+theorem fold_outs (inputs : Fin 3 → Input) (r : E) (eq : SplitEq) (t : Fin 3) {g : Nat}
+    (hg : g < nOutOf inputs t) :
+    ((fold inputs r eq).1 t)[g]? =
+      some (if covered (coarsen (inputs t).ones 1) (16 * g) (16 * g + 16) then none
+        else some (foldGroup inputs (splat r) t g)) := by
+  obtain ⟨hs, hw, hc⟩ := foldOuts_inv inputs (splat r) eq (fun u ↦ coarsen (inputs u).ones 1)
+    (nOutOf inputs) (foldTasks (nOutOf inputs)) t
+  rw [foldTasks, vis_tasks] at hw
+  show (((foldTasks (nOutOf inputs)).foldl (foldTask inputs (splat r) eq
+    (fun u ↦ coarsen (inputs u).ones 1) (nOutOf inputs)) (unwritten (nOutOf inputs))).outs t)[g]? = _
+  split
+  · rename_i hcov
+    rw [hc g hcov]
+    simp [hg]
+  · rename_i hcov
+    exact hw g (List.mem_range.mpr hg) (by simpa using hcov) hg
+
+/-- **`fold`'s messages are its tasks' messages, added.** -/
+theorem fold_messages (inputs : Fin 3 → Input) (r : E) (eq : SplitEq) :
+    (fold inputs r eq).2 = ((foldTasks (nOutOf inputs)).map
+      (taskVec inputs (splat r) eq (fun u ↦ coarsen (inputs u).ones 1) (nOutOf inputs))).sum := by
+  show ((foldTasks (nOutOf inputs)).foldl (foldTask inputs (splat r) eq
+    (fun u ↦ coarsen (inputs u).ones 1) (nOutOf inputs)) (unwritten (nOutOf inputs))).messages = _
+  rw [foldl_messages]
+  simp only [unwritten, zero_add]
 
 end ProverAsm.Model.Gkr.Vertical
 

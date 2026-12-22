@@ -74,25 +74,6 @@ def evenOdd (a b : F192x8) : F192x8 × F192x8 :=
 is `src[8p + j]`. -/
 def loadRuns (src : Nat → E) : Group := fun j p ↦ src (8 * p.1 + j.1)
 
-/-- A lane vector computed once, as a register holds it: the identity (`memo_eq`), which keeps the
-compiled checks from recomputing a vector at each read. -/
-def memo {n : Nat} (x : Fin n → E) : Fin n → E :=
-  let a := Array.ofFn x
-  fun i ↦ a.getD i.1 0
-
-/-- A group computed once (`memoGroup_eq`). -/
-def memoGroup (g : Group) : Group :=
-  let a := Array.ofFn fun j ↦ memo (g j)
-  fun j ↦ a.getD j.1 0
-
-theorem memo_eq {n : Nat} (x : Fin n → E) : memo x = x := by
-  funext i
-  simp [memo, Array.getD_eq_getD_getElem?]
-
-theorem memoGroup_eq (g : Group) : memoGroup g = g := by
-  funext j
-  simp [memoGroup, Array.getD_eq_getD_getElem?, memo_eq]
-
 /-- The identity group. -/
 def onesGroup : Group := fun _ _ ↦ 1
 
@@ -106,21 +87,21 @@ def covered (ones : List (Nat × Nat)) (s e : Nat) : Bool :=
   0 < i && e ≤ (ones.getD (i - 1) (0, 0)).2
 
 /-- `load`: group `g` of a row table, the identity past its end (both of the Rust's arms). -/
-def load (values : Array E) (g : Nat) : Group := memoGroup (loadRuns fun k ↦ values.getD (64 * g + k) 1)
+def load (values : Array E) (g : Nat) : Group := loadRuns fun k ↦ values.getD (64 * g + k) 1
 
 /-! ## The message kernel -/
 
 /-- `add_message`: the `eq`-weighted message terms of a half group's four pairs added to `acc`. The
 weight scales child 0's line, and with it every product. -/
 def addMessage (g : Fin 8 → F192x4) (eq : F192x4) (acc : Msg) : Msg :=
-  let a0 := memo (vmul eq (g 0))
-  let d0 := memo (vmul eq (g 0 + g 4))
-  let left0 := memo (vmul a0 (g 1))
-  let left2 := memo (vmul d0 (g 1 + g 5))
-  let left1 := memo (vmul (a0 + d0) (g 5) + left0 + left2)
-  let right0 := memo (vmul (g 2) (g 3))
-  let right2 := memo (vmul (g 2 + g 6) (g 3 + g 7))
-  let right1 := memo (vmul (g 6) (g 7) + right0 + right2)
+  let a0 := vmul eq (g 0)
+  let d0 := vmul eq (g 0 + g 4)
+  let left0 := vmul a0 (g 1)
+  let left2 := vmul d0 (g 1 + g 5)
+  let left1 := vmul (a0 + d0) (g 5) + left0 + left2
+  let right0 := vmul (g 2) (g 3)
+  let right2 := vmul (g 2 + g 6) (g 3 + g 7)
+  let right1 := vmul (g 6) (g 7) + right0 + right2
   let c0 := mulSum left0 right0
   let c4 := mulSum left2 right2
   let middle := mulSum left1 right1
@@ -160,14 +141,18 @@ def Message.finish (eq : SplitEq) (m : Message) : Msg := (Message.flush eq m).to
 /-- `TASK`: groups per parallel task. -/
 def TASK : Nat := 32
 
-/-- `message`: the round message of a row table, identity pairs skipped by whole groups. -/
-def message (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Msg :=
+/-- A task of `message`: the summands of its `TASK` groups from `task · TASK`, identity pairs
+skipped by whole groups (`vertical::message::{closure#0}`). -/
+def messageTask (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat) : Msg :=
   let groups := (values.size + 63) / 64
-  sumTasks ((groups + TASK - 1) / TASK) fun task ↦
-    let first := task * TASK
-    ((List.range' first (min (first + TASK) groups - first)).foldl
-      (fun m g ↦ if covered ones (16 * g) (16 * g + 16) then m else m.add eq g (load values g))
-      (Message.new eq first)).finish eq
+  let first := task * TASK
+  ((List.range' first (min (first + TASK) groups - first)).foldl
+    (fun m g ↦ if covered ones (16 * g) (16 * g + 16) then m else m.add eq g (load values g))
+    (Message.new eq first)).finish eq
+
+/-- `message`: the round message of a row table, its tasks' sums added. -/
+def message (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) : Msg :=
+  sumTasks (((values.size + 63) / 64 + TASK - 1) / TASK) (messageTask values ones eq)
 
 /-! ## The fold -/
 
@@ -176,7 +161,7 @@ sixteen rows make. -/
 def foldPairs (a b : Group) (r : F192x8) : Group :=
   let fold (g : Group) (c : Fin 4) : F192x8 :=
     g ⟨c.1, by omega⟩ + vmul r (g ⟨c.1, by omega⟩ + g ⟨4 + c.1, by omega⟩)
-  memoGroup fun j ↦
+  fun j ↦
     if h : j.1 < 4 then (evenOdd (fold a ⟨j.1, h⟩) (fold b ⟨j.1, h⟩)).1
     else (evenOdd (fold a ⟨j.1 - 4, by omega⟩) (fold b ⟨j.1 - 4, by omega⟩)).2
 

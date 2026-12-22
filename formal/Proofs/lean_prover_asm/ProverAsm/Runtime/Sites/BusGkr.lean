@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.Sites.Bus
 public import ProverAsm.Model.Gkr.Products.Fused
 public import ProverAsm.Model.Gkr.Products.Levels
+public import ProverAsm.Model.Gkr.Vertical.Fold
 
 /-!
 # The GKR products model's dispatch sites are the bus sites' tasks
@@ -24,6 +25,12 @@ the model's function:
   `sum_tasks` (`roundMessageScalar_site`).
 - `fold_and_message_scalar`: each task publishes its chunk of `foldEntry` (`fams_task`), and every
   tiling writes the model's folded rows and combines to the model's message (`fams_site`).
+- `vertical::message`: its tasks are `messageTask`, and every tiling combines to the model's
+  `message` (`verticalMessage_site`), so to the tree's round message (`verticalMessage_site_eq`).
+- `vertical::fold`: a task updates its tree's output groups by `vfoldSlot` (the folded pairs, the
+  group left alone where the identity's runs cover it) and adds its messages (`vfoldValue`); the
+  site's task list is the model's (`vfoldTasks_eq`), so every tiling writes the model's output
+  groups and combines to the model's messages (`verticalFold_site`).
 
 The model's facts about rows (`Rep`, `Sorted`) are the hypotheses under which a task's identity
 rows are the folds' values.
@@ -249,6 +256,102 @@ theorem fams_site {V : VerticalKernels} (r : E) (eq : SplitEq) (st : LayerState 
     refine sumTasks_congr fun i hi ↦ ?_
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
     rfl
+
+/-! ## `vertical::message` -/
+
+/-- **Every tiling of `vertical::message`'s tasks combines to the model's `message`.** -/
+theorem verticalMessage_site (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) {T : Nat}
+    {cs π : List Claim}
+    (ht : Tiles T 0 (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK) cs)
+    (hr : Reorder cs π) :
+    combine add4 0 T (runClaims (reduceClaim add4 (Vertical.messageTask values ones eq)) π fun _ ↦ 0) =
+      Vertical.message values ones eq :=
+  sumTasks_site _ ht hr
+
+/-- **Every tiling of `vertical::message`'s tasks combines to the tree's round message.** -/
+theorem verticalMessage_site_eq (v : Array E) (ones : List (Nat × Nat)) (vars : List E) (x : E)
+    (hrep : Rep v ones (2 * 2 ^ vars.length)) (h3 : 3 ≤ vars.length) {T : Nat} {cs π : List Claim}
+    (ht : Tiles T 0 (((v.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK) cs) (hr : Reorder cs π) :
+    combine add4 0 T (runClaims (reduceClaim add4 (Vertical.messageTask v ones (SplitEq.new vars))) π
+      fun _ ↦ 0) = msg4 (treeRound (fullT v (2 * 2 ^ vars.length)) (x :: vars)) := by
+  rw [verticalMessage_site v ones _ ht hr, Vertical.message_eq v ones vars x hrep h3]
+
+/-! ## `vertical::fold` -/
+
+/-- Addition in a commutative monoid is a commutative operation (XOR on the limbs). -/
+theorem commOp_add {M : Type} [AddCommMonoid M] : CommOp (fun a b : M ↦ a + b) 0 :=
+  ⟨add_assoc, add_comm, zero_add⟩
+
+theorem fold_add {M : Type} [AddCommMonoid M] : ∀ (l : List M) (a : M),
+    fold (fun a b ↦ a + b) a l = a + l.sum
+  | [], a => by simp [fold]
+  | x :: l, a => by rw [fold, List.foldl_cons, ← fold, fold_add l, List.sum_cons, add_assoc]
+
+/-- The output groups of tree `t` of `vertical::fold`: `n_out`, none past the three trees. -/
+def vNOut (inputs : Fin 3 → Vertical.Input) (t : Nat) : Nat :=
+  if h : t < 3 then Vertical.nOutOf inputs ⟨t, h⟩ else 0
+
+/-- A task's update of group `(t, g)`: the folded pairs, the group left alone where the identity's
+runs cover it. -/
+def vfoldSlot (inputs : Fin 3 → Vertical.Input) (r : E) (j : Nat × Nat)
+    (old : Option Vertical.Group) : Option Vertical.Group :=
+  if h : j.1 < 3 then
+    if Vertical.covered (coarsen (inputs ⟨j.1, h⟩).ones 1) (16 * j.2) (16 * j.2 + 16) then old
+    else some (Vertical.foldGroup inputs (Vertical.splat r) ⟨j.1, h⟩ j.2)
+  else old
+
+/-- A task's messages as the model's `taskVec`, by its tree and first group. -/
+def vfoldVec (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq) (task : Nat × Nat) :
+    Fin 3 → Msg :=
+  if h : task.1 < 3 then
+    Vertical.taskVec inputs (Vertical.splat r) eq (fun u ↦ coarsen (inputs u).ones 1)
+      (Vertical.nOutOf inputs) (⟨task.1, h⟩, task.2)
+  else 0
+
+/-- Task `i`'s messages. -/
+def vfoldValue (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq) (i : Nat) : Fin 3 → Msg :=
+  vfoldVec inputs r eq ((vfoldTasks (vNOut inputs)).getD i (0, 0))
+
+/-- **The site's task list is the model's**, its trees as numbers. -/
+theorem vfoldTasks_eq (inputs : Fin 3 → Vertical.Input) :
+    vfoldTasks (vNOut inputs) =
+      (Vertical.foldTasks (Vertical.nOutOf inputs)).map fun p ↦ (p.1.val, p.2) := by
+  simp only [vfoldTasks, Vertical.foldTasks,
+    show List.finRange 3 = [0, 1, 2] from rfl, show List.range 3 = [0, 1, 2] from rfl,
+    List.flatMap_cons, List.flatMap_nil, vNOut, Vertical.TASK]
+  simp [Function.comp_def, Nat.mul_comm]
+
+theorem map_range_getD {α γ : Type} (L : List α) (d : α) (f : α → γ) :
+    (List.range L.length).map (fun i ↦ f (L.getD i d)) = L.map f := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < L.length by simpa using h1)]
+
+/-- **Every tiling of `vertical::fold`'s tasks writes the model's output groups and combines to its
+messages.** -/
+theorem verticalFold_site (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq) {T : Nat}
+    {cs π : List Claim} (ht : Tiles T 0 (vfoldTasks (vNOut inputs)).length cs) (hr : Reorder cs π) :
+    let out := runClaims (pairEff (loopEff (mapOwn (vfoldOwn (vNOut inputs)) (vfoldSlot inputs r)))
+      (reduceClaim (fun a b ↦ a + b) (vfoldValue inputs r eq))) π (fun _ ↦ none, fun _ ↦ 0)
+    (∀ (t : Fin 3) (g : Nat), g < Vertical.nOutOf inputs t →
+        ((Vertical.fold inputs r eq).1 t)[g]? = some (out.1 (t.val, g))) ∧
+      combine (fun a b ↦ a + b) 0 T out.2 = (Vertical.fold inputs r eq).2 := by
+  intro out
+  obtain ⟨h1, h2⟩ := verticalFold_deterministic commOp_add (vNOut inputs) (vfoldSlot inputs r)
+    (vfoldValue inputs r eq) ht hr (fun _ ↦ none)
+  refine ⟨fun t g hg ↦ ?_, ?_⟩
+  · have hn : vNOut inputs t.val = Vertical.nOutOf inputs t := by simp [vNOut, t.2]
+    have e : out.1 (t.val, g) = vfoldSlot inputs r (t.val, g) none := by
+      simp only [out, h1, hn, t.2, hg, and_self, ↓reduceIte]
+    rw [e, Vertical.fold_outs inputs r eq t hg]
+    simp [vfoldSlot, t.2]
+  · rw [h2, fold_add, zero_add, Vertical.fold_messages,
+      show vfoldValue inputs r eq = fun i ↦ vfoldVec inputs r eq ((vfoldTasks (vNOut inputs)).getD i (0, 0))
+        from rfl, map_range_getD, vfoldTasks_eq, List.map_map]
+    congr 1
+    apply List.map_congr_left
+    intro p _
+    simp [vfoldVec, p.1.2]
 
 end
 
