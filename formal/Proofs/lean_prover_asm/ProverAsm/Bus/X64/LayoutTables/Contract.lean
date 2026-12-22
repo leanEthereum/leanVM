@@ -41,6 +41,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
+open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
 
 /-! ## `Vec` -/
 
@@ -290,6 +291,52 @@ def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop 
 /-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ColSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! colLabel) (ColPre rt S σ) (ColPost rt S σ)
+
+/-- `<verifier::layout::Flushes>::pair`. -/
+def pairLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes4pair"
+
+/-- `RawVec<Vec<Form>>::grow_one`, the verifier's: a `Vec<Form>` is 24 bytes aligned to 8. -/
+def formsGrowOneLabel : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtCs2L9M1WNSt1a_8verifier6layout4FormEE8grow_oneB16_"
+
+/-- `Flushes::pair(&mut self, push, pull)`'s precondition, with `S` bytes of stack and the runtime at `σ`: the
+direction flag clear; RDI a `Flushes` whose `push` (offset 0) has buffer `bP` and `lP` elements and whose `pull`
+(offset 24) has buffer `bL` and `lL`, each buffer's block (`24 · cap` bytes) below `2^63` bytes and live; RSI and
+RDX the 24 bytes of the `Vec<Form>`s moved in; the `Flushes`, the two moved `Vec`s, the stack and the two blocks
+pairwise apart, the first three not the runtime's and the `Flushes` apart from the runtime's GOT slots, which
+`RawVec::grow_one` reads. -/
+def PairPre (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m : MachineData) : Prop :=
+  let a := reg m .rdi
+  RtPre rt S σ m ∧ m.df = false ∧ VecHdrAt m.dmem a bP lP ∧ VecHdrAt m.dmem (off a 24) bL lL ∧
+    24 * bP.cap < 2 ^ 63 ∧ 24 * bL.cap < 2 ^ 63 ∧ BlocksLive σ m.dmem (bP.block 24 ++ bL.block 24) ∧
+    Mapped m.dmem (reg m .rsi) 24 ∧ Mapped m.dmem (reg m .rdx) 24 ∧
+    Statement.TranscriptTier.Disjoint ((a, 48) :: (reg m .rsi, 24) :: (reg m .rdx, 24) :: stackRegion m S ::
+      (bP.block 24 ++ bL.block 24)) ∧
+    NotOwned σ [(a, 48), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ GotApart a 48
+
+/-- `Flushes::pair`'s postcondition: the runtime goes to some `σ'`, memory changes only in the `Flushes`, the two
+old blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); `push` has buffer `bP'` and `lP + 1`
+elements, the old elements' bytes then the 24 bytes RSI pointed at, and `pull` likewise with RDX's; each new
+buffer's block below `2^63` bytes and live, the old blocks among the live ones replaced by the new
+(`LiveSwap`); each new buffer the old one or handed out of the runtime's memory, unmapped memory or either old
+block (the second `grow_one` may reuse what the first freed); the `Flushes` not the runtime's; the direction flag
+clear. The forms the moved bytes describe are not restated: what they own is apart from everything written. -/
+def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m m' : MachineData) : Prop :=
+  let a := reg m .rdi
+  let old := bP.block 24 ++ bL.block 24
+  ∃ σ' bP' bL', RtPost rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions old p) m m' ∧
+    VecHdrAt m'.dmem a bP' (lP + 1) ∧ VecHdrAt m'.dmem (off a 24) bL' (lL + 1) ∧
+    24 * bP'.cap < 2 ^ 63 ∧ 24 * bL'.cap < 2 ^ 63 ∧
+    BytesAt m'.dmem bP'.ptr (bytesOf m.dmem bP.ptr (24 * lP) ++ bytesOf m.dmem (reg m .rsi) 24) ∧
+    BytesAt m'.dmem bL'.ptr (bytesOf m.dmem bL.ptr (24 * lL) ++ bytesOf m.dmem (reg m .rdx) 24) ∧
+    BlocksLive σ' m'.dmem (bP'.block 24 ++ bL'.block 24) ∧ LiveSwap σ σ' old (bP'.block 24 ++ bL'.block 24) ∧
+    (bP' = bP ∨ ∀ b ∈ bP'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
+    (bL' = bL ∨ ∀ b ∈ bL'.block 24, Handed S σ σ' (InRegions old) m m' b.1 b.2) ∧
+    NotOwned σ' [(a, 48)] ∧ m'.df = false
+
+/-- **`Flushes::pair`'s contract**: a failed allocation in `grow_one` ends at a stop entry. -/
+def PairSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bP bL lP lL, SpecOrStop (Kraken.label! pairLabel) (PairPre rt S σ bP bL lP lL) (PairPost rt S σ bP bL lP lL)
 
 /-- `verifier::layout::tables`. -/
 def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
