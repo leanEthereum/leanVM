@@ -208,13 +208,22 @@ broadcast in YMM11 to YMM13 and at `192`, `160`, `128(%rsp)`, the shuffle table 
 /-- The twiddles, each broadcast. -/
 def bc (j : Nat) : List Sym := [.var j, .var j, .var j, .var j]
 
-/-- The loop's frame words. -/
-def loopW : List Write :=
-  suW ++ [⟨4, 16, 8, .var 31⟩, ⟨4, 640, 8, .bin .mul .W64 nS (.lit 8)⟩, ⟨4, 112, 8, .var 43⟩,
-    ⟨4, 104, 8, .var 45⟩, ⟨4, 480, 8, .var 46⟩, ⟨4, 576, 8, .var 50⟩, ⟨4, 616, 8, .var 51⟩, ⟨4, 632, 8, .var 52⟩,
-    ⟨4, 624, 8, .var 53⟩] ++
+/-- `8n`, a row's bytes. -/
+def nS8 : Sym := .bin .mul .W64 nS (.lit 8)
+
+/-- The group's frame words: the third twiddle (`8(%rsp)`), `8n`, the block's rows `1` and `3`,
+`chunks_exact`'s counters. -/
+def grpW : List Write :=
+  [⟨4, 16, 8, .var 31⟩, ⟨4, 640, 8, nS8⟩, ⟨4, 112, 8, .var 43⟩, ⟨4, 104, 8, .var 45⟩,
+    ⟨4, 576, 8, .var 50⟩, ⟨4, 616, 8, .var 51⟩, ⟨4, 632, 8, .var 52⟩, ⟨4, 624, 8, .var 53⟩]
+
+/-- The twiddles broadcast in the frame. -/
+def bcW : List Write :=
   (List.range 4).flatMap fun t =>
     [⟨4, 200 + 8 * t, 8, .var 29⟩, ⟨4, 168 + 8 * t, 8, .var 30⟩, ⟨4, 136 + 8 * t, 8, .var 31⟩]
+
+/-- The loop's frame words. -/
+def loopW : List Write := suW ++ grpW ++ [⟨4, 480, 8, .var 46⟩] ++ bcW
 
 def c193 : Cut2 where
   i := 193
@@ -228,6 +237,99 @@ def c193 : Cut2 where
   dirty := [(0, 0, 48), (4, 0, 680)]
   labels := labR
   ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
+
+/-! ## Eight lanes at a time
+
+At the inner loop's head `c306`, lane `c` (RDI, ghost `58`) next, with `c + 8 ≤ n`. The group's
+frame words, and its index (`312(%rsp)`, ghost `41`), `chunks_exact`'s first counter (`640(%rsp)`,
+`40`), the next group's source rows (`472(%rsp)`, `584(%rsp)` to `600(%rsp)`; ghosts `47`, `72` to
+`74`) and this group's (`248`, `120`, `240(%rsp)`; ghosts `61` to `63`), and the source's rows `2`
+and `3` at lane `c` (RAX, RCX; ghosts `59`, `60`). Without a source the code writes none of the
+source's: the templates with a source (`s`) hold the frame's source rows, those without do not.
+
+`c320` (with a source) and `c330` (without) are just before the loads: the block's rows' chunks of
+eight words from lane `c` are regions `13` to `16` (ghosts `64` to `67`), the source's regions `17`
+to `20` (ghosts `68` to `71`). `c405` (the second stage, twiddle `30`) and `c432` (the third,
+twiddle `31`) hold the 32 lanes of YMM0 to YMM7 in ghosts `80` to `111` (`gl`): YMM`2s` and
+YMM`2s+1` the chunk of row `s`. -/
+
+/-- The source's rows in the frame: the next group's and this group's. -/
+def srcW : List Write :=
+  [⟨4, 592, 8, .var 72⟩, ⟨4, 600, 8, .var 73⟩, ⟨4, 608, 8, .var 74⟩, ⟨4, 256, 8, .var 61⟩,
+    ⟨4, 128, 8, .var 62⟩, ⟨4, 248, 8, .var 63⟩]
+
+/-- The inner loop's frame words, with a source (`s`) or without. -/
+def w306 (s : Bool) : List Write :=
+  suW ++ grpW ++ [⟨4, 648, 8, .var 40⟩, ⟨4, 320, 8, .var 41⟩, ⟨4, 480, 8, .var 47⟩] ++
+    (if s then srcW else []) ++ bcW
+
+/-- The inner loop's registers. -/
+def regs306 : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40), (.r9, .var 30), (.r10, .var 31), (.r12, .var 29), (.r14, nS),
+    (.r11, .var 42), (.r15, .var 44), (.rbx, .var 46), (.rdi, .var 58), (.rax, .var 59),
+    (.rcx, .var 60)]
+
+/-- The twiddles broadcast and the shuffle table. -/
+def vr306 : List (RegMm × List Sym) := [(.mm11, bc 29), (.mm12, bc 30), (.mm13, bc 31), (.mm14, tabL)]
+
+def c306 (s : Bool) : Cut2 where
+  i := 306
+  rs := rs13
+  regs := regs306
+  vregs := vr306
+  words := w306 s
+  bounds := bnds
+  aliases := cellAl
+  dirty := [(0, 0, 48), (4, 0, 680)]
+  labels := labR
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
+
+/-- Row `b`'s chunk at lane `c`. -/
+def a8 (b : Nat) : Sym := .bin .add .W64 (.var b) (.bin .mul .W64 (.var 58) (.lit 8))
+
+/-- The block's rows' chunks, regions `13` to `16`. -/
+def rsD : List (Nat × Nat) := rs13 ++ [(64, 64), (65, 64), (66, 64), (67, 64)]
+def alD : List (Sym × Nat × Int) :=
+  cellAl ++ [(a8 42, 13, 0), (a8 43, 14, 0), (a8 44, 15, 0), (a8 45, 16, 0)]
+
+def c320 : Cut2 where
+  i := 320
+  rs := rsD ++ [(68, 64), (69, 64), (70, 64), (71, 64)]
+  regs := regs306
+  vregs := vr306
+  words := w306 true
+  bounds := bnds
+  aliases := alD ++ [(a8 46, 17, 0), (a8 61, 18, 0), (a8 62, 19, 0), (.var 59, 19, 0), (a8 63, 20, 0),
+    (.var 60, 20, 0)]
+  dirty := [(0, 0, 48), (4, 0, 680), (13, 0, 64), (14, 0, 64), (15, 0, 64), (16, 0, 64)]
+  labels := labR
+  born := [13, 14, 15, 16]
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 19, 20]
+
+def c330 : Cut2 where
+  i := 330
+  rs := rsD
+  regs := regs306
+  vregs := vr306
+  words := w306 false
+  bounds := bnds
+  aliases := alD
+  dirty := [(0, 0, 48), (4, 0, 680), (13, 0, 64), (14, 0, 64), (15, 0, 64), (16, 0, 64)]
+  labels := labR
+  born := [13, 14, 15, 16]
+  ro := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]
+
+/-- Lane `t` of YMM`m`. -/
+def gl (m t : Nat) : Sym := .var (80 + 4 * m + t)
+
+def ymmR : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5, .mm6, .mm7]
+
+/-- YMM0 to YMM7 in ghosts. -/
+def vrL : List (RegMm × List Sym) :=
+  (List.range 8).map fun m => (ymmR.getD m .mm0, (List.range 4).map (gl m))
+
+def c405 (s : Bool) : Cut2 := { c330 with i := 405, vregs := vr306 ++ vrL, words := w306 s }
+def c432 (s : Bool) : Cut2 := { c405 s with i := 432 }
 
 /-- The return's block (`.LBB636_183`). -/
 def c1431 : Cut2 where
@@ -245,7 +347,9 @@ def c1431 : Cut2 where
 def panics : List Nat := [109, 1441, 1447, 1454, 1458, 1464, 1470, 1476, 1482, 1486, 1489, 1496, 1500, 1505]
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [10, 11, 24, 30, 36, 78, 79, 97, 98, 102, 103, 116, 117, 193, 1431] ++ panics
+def cuts : List Nat :=
+  [10, 11, 24, 30, 36, 78, 79, 97, 98, 102, 103, 116, 117, 193, 229, 306, 320, 330, 405, 432, 1431] ++
+    panics
 
 end
 
