@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Commit.Spec
 public import Bridge.ProverAsm.Statement.Transcript.X64
 public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.ProverAsm.Statement.Tables
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Spec.Prover.Prove
 
 /-!
@@ -144,6 +145,13 @@ def Regrown (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : BitVec 
 `WORKER_ID` at `cell` holds some worker. -/
 def PoolReady [Labels] (T : Nat) (pool wp cell : BitVec 64) (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolAt pool wp T d ∧ ∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0
+
+/-- **No thread has panicked** (`TranscriptTier.NoPanics`), and `GLOBAL_PANIC_COUNT`, which the inlined mutex guards
+read (a nonzero count takes `panic_count::is_zero_slow_path`), is apart from the stack and from the regions `rs`
+the call writes. -/
+def PanicFree [Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  TranscriptTier.NoPanics m.dmem ∧ OffStack m S TranscriptTier.panicCountAddr 8 ∧
+    RegionsApart [(TranscriptTier.panicCountAddr, 8)] rs
 
 /-! ### The thread's scratch -/
 
@@ -461,8 +469,9 @@ ready for the window (`SinkJob.Ready`), takes every block of every size `transfo
 bytes `J` are apart from the stack, and its calls are admissible for every such size (`SinkAdmissible`, its
 writes apart from the arguments and the scratch). `defer_deep`, the second stack word in the Rust, is
 constant-folded to `true` (both callers, `encode_lane_major` and `encode_interleaved_with`, pass `true` where
-`REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and the code reads only entry RSP `+ 8`). The regions
-are apart, off the stack and none of the runtime's. -/
+`REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and the code reads only entry RSP `+ 8`). No thread has
+panicked, and the counter is apart from what the call and the sink write (`PanicFree`). The regions are apart, off
+the stack and none of the runtime's. -/
 def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
@@ -485,6 +494,8 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     Mapped m.dmem (reg m .rdi) 48 ∧
     Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb) ∧
     ScratchPre σ sc line (a.regions (reg m .rdi) (reg m .rsi) ev tb) m.dmem ∧
+    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ scratchRegions sc line) m ∧
+    (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
     ∀ k, a.BlockLog k → SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J
       (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ scratchRegions sc line)
 
@@ -617,7 +628,8 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 /-- `commit_keeping`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the scratch at
 `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
-and the result's fields. The message and the fields are apart, off the stack, none of the runtime's. -/
+and the result's fields; no thread has panicked (`PanicFree`). The message and the fields are apart, off the
+stack, none of the runtime's. -/
 def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
@@ -627,7 +639,7 @@ def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
-    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem
+    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
@@ -697,7 +709,8 @@ def OodLoc.regions (loc : OodLoc) (m : MachineData) (buf : BitVec 64) (cap0 stac
 `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
-mapped and apart from the arguments. The arguments are apart, off the stack, none of the runtime's. -/
+mapped and apart from the arguments; no thread has panicked (`PanicFree`). The arguments are apart, off the stack,
+none of the runtime's. -/
 def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
@@ -708,7 +721,7 @@ def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
-    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem
+    ScratchPre σ sc line (rs ++ loc.frame m) m.dmem ∧ PanicFree S (rs ++ loc.frame m ++ scratchRegions sc line) m
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table

@@ -16,11 +16,10 @@ public import ProverAsm.Witness.Commit
   (`ProductsIntoPre`) holds, a level of four scalars, its constant at its label (`ProverAsm.Witness.Commit`'s
   labels put every label but two at `0`).
 
-Entry states for `ProductsPre` and `TablePre` (the runtime, the pool, the scratch and the `ProverState` together)
-are open.
+`ProverAsm.Witness.BusEntry` has entry states for `ProductsPre` and `TablePre` on these leaves and tables.
 -/
 
-public section
+@[expose] public section
 
 namespace ProverAsm.Witness.Bus
 
@@ -54,17 +53,21 @@ theorem storesLevel_ones (k n : Nat) (h0 : 0 < k) (hk : k ≤ n) :
 /-- Nine leaves stored of sixteen, the rest a run of the identity. -/
 def leaves9 : LeafVecs := ⟨List.replicate 9 1, List.replicate 3 1, [1], [(9, 16)]⟩
 
-/-- **Three trees' leaves meet `prove_products_with`'s conditions together.** -/
-theorem leavesOf_exists : ∃ (D : Nat) (P : Fin 3 → Array E) (l : Fin 3 → LeafVecs),
-    (∀ t, LeavesOf (P t) D (l t)) ∧ D = LeanVM.log2Ceil (l 0).values.length := by
-  refine ⟨4, fun _ ↦ P16, fun _ ↦ leaves9, fun _ ↦ ⟨by simp [P16], storesLevel_ones 9 16 (by decide) (by decide),
-    fun _ ↦ ?_, fun _ ↦ ?_, by simp [leaves9], fun r hr ↦ ?_⟩, by decide⟩
+/-- Nine leaves stored of the sixteen identities, the rest a run. -/
+theorem leavesOf_P16 : LeavesOf P16 4 leaves9 := by
+  refine ⟨by simp [P16], storesLevel_ones 9 16 (by decide) (by decide), fun _ ↦ ?_, fun _ ↦ ?_, by simp [leaves9],
+    fun r hr ↦ ?_⟩
   · rw [treeLayers_P16_two]; exact storesLevel_ones 3 4 (by decide) (by decide)
   · rw [treeLayers_P16_four]; exact storesLevel_ones 1 1 (by decide) (by decide)
   · simp only [leaves9, List.mem_singleton] at hr
     subst hr
     refine ⟨by decide, fun p _ _ ↦ ?_⟩
     by_cases hp : p < 16 <;> simp [P16, Array.getD_eq_getD_getElem?, hp]
+
+/-- **Three trees' leaves meet `prove_products_with`'s conditions together.** -/
+theorem leavesOf_exists : ∃ (D : Nat) (P : Fin 3 → Array E) (l : Fin 3 → LeafVecs),
+    (∀ t, LeavesOf (P t) D (l t)) ∧ D = LeanVM.log2Ceil (l 0).values.length :=
+  ⟨4, fun _ ↦ P16, fun _ ↦ leaves9, fun _ ↦ leavesOf_P16, by decide⟩
 
 /-! ## Tables -/
 
@@ -77,23 +80,29 @@ def oneRow : TableInputData := ⟨0, [[0]], [1], [], 0⟩
 /-- The six tables. -/
 def six : List TableInputData := tall :: List.replicate 5 oneRow
 
+/-- The six tables' shapes, as `TablePre` takes them. -/
+theorem six_shape : ∀ t ∈ six, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧
+    (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := by
+  intro t ht
+  simp only [six, List.mem_cons, List.mem_replicate] at ht
+  rcases ht with rfl | ⟨-, rfl⟩
+  · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [tall]
+  · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [oneRow]
+
+/-- A point of four coordinates. -/
+def zeta4 : List E := List.replicate 4 0
+
+theorem six_n : (six.map (·.tau)).foldl max 0 ≤ zeta4.length := by
+  simp [six, tall, oneRow, zeta4]
+
 /-- **Six tables meet `table_sumcheck::prove`'s conditions together**, and their setup at a point of four
 coordinates holds the model's facts. -/
 theorem tables_exist : ∃ (ts : List TableInputData) (zeta : List E), ts.length = 6 ∧
     (∀ t ∈ ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
-    (ts.map (·.tau)).foldl max 0 ≤ zeta.length ∧ (setupOf zeta ts).Ok := by
-  have hshape : ∀ t ∈ six, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧
-      (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := by
-    intro t ht
-    simp only [six, List.mem_cons, List.mem_replicate] at ht
-    rcases ht with rfl | ⟨-, rfl⟩
-    · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [tall]
-    · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [oneRow]
-  have hn : (six.map (·.tau)).foldl max 0 ≤ (List.replicate 4 (0 : E)).length := by
-    simp [six, tall, oneRow]
-  exact ⟨six, _, rfl, hshape, hn,
-    (setupOf_ok _ six rfl (fun t ht ↦ ⟨(hshape t ht).2.2.1, (hshape t ht).2.2.2⟩) hn).1⟩
+    (ts.map (·.tau)).foldl max 0 ≤ zeta.length ∧ (setupOf zeta ts).Ok :=
+  ⟨six, zeta4, rfl, six_shape, six_n,
+    (setupOf_ok _ six rfl (fun t ht ↦ ⟨(six_shape t ht).2.2.1, (six_shape t ht).2.2.2⟩) six_n).1⟩
 
 /-! ## `products_into` -/
 
@@ -124,17 +133,14 @@ def sPi : MachineData :=
 
 /-- **`products_into`'s precondition holds** on a level of four scalars. -/
 theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
-  refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, fun r hr ↦ ?_, ?_⟩, rfl,
+  refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
     ⟨by unfold NoWrap; decide, holdPi 1 (by decide)⟩, rfl, mapped_of (holdPi 2 (by decide)) 24 (by decide),
     by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide⟩
   · exact mapped_of (holdPi 3 (by decide)) 8 (by decide)
   · simp only [productsIntoRodata, List.mem_singleton] at ht
     subst ht
-    exact ⟨holdPi 0 (by decide), by unfold NoWrap; decide, by decide⟩
-  · simp only [rodataRegions, productsIntoRodata, List.map_cons, List.map_nil, List.mem_singleton] at hr
-    subst hr
-    unfold OffStack NoWrap Apart
-    decide
+    exact ⟨holdPi 0 (by decide), ⟨mapped_of (holdPi 0 (by decide)) _ (by decide), by unfold NoWrap; decide,
+      by unfold Apart; decide⟩, by decide⟩
   · exact regionsApart_of _ _ (by decide)
 
 end ProverAsm.Witness.Bus
