@@ -203,6 +203,11 @@ theorem wAdv_S2 : wAdv.S2.reg .rsp = some (.ptr 0 8) ∧
     keepsAll wAdv.S2 [.rbx, .rcx, .r12] = true ∧ wAdv.S2.mem = [] := by
   heavy_decide
 
+/-- The two `div`s. -/
+theorem div32_at : code[41]? = some (divDir .W32 .r9) := by rfl
+
+theorem div64_at : code[31]? = some (divDir .W64 .r9) := by rfl
+
 theorem wT32_S0 : popped wT32.S0 = true ∧ popped wT32.S2 = true := by heavy_decide
 
 theorem wT64_S0 : popped wT64.S0 = true ∧ popped wT64.S2 = true := by heavy_decide
