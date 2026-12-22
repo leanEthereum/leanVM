@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.End.Keccak
 public import ProverAsm.Model.Execute.Count
+public import ProverAsm.Model.End.Replay
 
 /-!
 # The run's Keccak lanes, one per `KECCAK` row
@@ -98,16 +99,6 @@ theorem rows_keccak_of_witness {prog : LeanIsaProgram} {input : PublicInput}
   · cases h
 
 /-! ## The open work -/
-
-/-- **The replay's `KECCAK` steps are the statement's loop's** (proved in `Proofs/lean_vm` as
-`LeanVM.Prover.opCount_keccak_eq_execKeccaks`, `LeanVM/Prover/ReplayFacts.lean`, branch
-`prover-fv/b-replay-facts`, on a copy of `execKeccaks`; owner: the integration, which has
-`lean_prover_asm` reach it): on the execution `t` that `Exec.execute prog input adv` gives, the
-specification's replay of `t` has `execKeccaks prog input adv` `KECCAK` steps. -/
-def ReplayKeccaks (prog : LeanIsaProgram) (input : PublicInput) (adv : Exec.Advice)
-    (t : LeanVM.Semantics.Execution prog) : Prop :=
-  ∀ steps, runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps →
-    opCount steps .keccak = Execute.execKeccaks prog input adv
 
 /-- **`cpu::build`'s Keccak data, lane A's part** (owner: lane A, `cpu::build`): `KeccakBuildEnds`
 but the lanes' count. -/

@@ -50,6 +50,7 @@ defaultTargets = [
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
   "ProverX64V3ClmulPool",
+  "ProverX64V3ClmulField",
 ]
 
 [leanOptions]
@@ -404,6 +405,13 @@ globs = ["ProverAsm.Model.Hints.+"]
 name = "ProverX64V3ClmulCalib"
 roots = []
 globs = ["ProverX64V3Clmul.Calib.+"]
+
+# The `x86v3clmul` prover pin's out-of-line `F64` functions (`gf2_64.rs`: `frobenius`, `F64::inv`) against
+# `ProverAsm.FieldE`'s models, with the symbolic executor.
+[[lean_lib]]
+name = "ProverX64V3ClmulField"
+roots = []
+globs = ["ProverX64V3Clmul.Field.+"]
 
 # The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
 # input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
