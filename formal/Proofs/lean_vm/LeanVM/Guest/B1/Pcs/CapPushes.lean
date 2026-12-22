@@ -87,27 +87,30 @@ theorem pcsCapPushes_eq (height : ℕ) (ops : List Opening) :
 /-! ## Blocks in memory -/
 
 /-- The length of blocks one after another, by the offsets `off` of their starts. -/
-theorem length_flatMap_range_off {F : ℕ → List E} {off : ℕ → ℕ} (h0 : off 0 = 0)
-    (hs : ∀ c, off (c + 1) = off c + (F c).length) :
-    ∀ n, ((List.range n).flatMap F).length = off n
-  | 0 => h0.symm
-  | n + 1 => by
+theorem length_flatMap_range_off {F : ℕ → List E} {off : ℕ → ℕ} (h0 : off 0 = 0) :
+    ∀ n, (∀ c < n, off (c + 1) = off c + (F c).length) →
+      ((List.range n).flatMap F).length = off n
+  | 0, _ => h0.symm
+  | n + 1, hs => by
     rw [List.range_succ, List.flatMap_append, List.length_append,
-      length_flatMap_range_off h0 hs n, hs]
+      length_flatMap_range_off h0 n (fun c hc ↦ hs c (Nat.lt_succ_of_lt hc)),
+      hs n (Nat.lt_succ_self n)]
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
 /-- **Blocks one after another in memory**: the block `c` lies at the offset `off c`, the sum of
 the lengths before it. -/
 theorem readsAt_flatMap_range {rd : Reader} {p : E} {F : ℕ → List E} {off : ℕ → ℕ}
-    (h0 : off 0 = 0) (hs : ∀ c, off (c + 1) = off c + (F c).length) :
-    ∀ {n : ℕ}, ReadsAt rd p ((List.range n).flatMap F) →
-      ∀ c < n, ReadsAt rd (p * gen ^ off c) (F c)
-  | 0, _, c, hc => absurd hc (Nat.not_lt_zero c)
-  | n + 1, h, c, hc => by
+    (h0 : off 0 = 0) :
+    ∀ {n : ℕ}, (∀ c < n, off (c + 1) = off c + (F c).length) →
+      ReadsAt rd p ((List.range n).flatMap F) → ∀ c < n, ReadsAt rd (p * gen ^ off c) (F c)
+  | 0, _, _, c, hc => absurd hc (Nat.not_lt_zero c)
+  | n + 1, hs, h, c, hc => by
+    have hs' : ∀ c < n, off (c + 1) = off c + (F c).length :=
+      fun c hc ↦ hs c (Nat.lt_succ_of_lt hc)
     rw [List.range_succ, List.flatMap_append, readsAt_append,
-      length_flatMap_range_off h0 hs n] at h
+      length_flatMap_range_off h0 n hs'] at h
     rcases Nat.lt_succ_iff_lt_or_eq.mp hc with hlt | rfl
-    · exact readsAt_flatMap_range h0 hs h.1 c hlt
+    · exact readsAt_flatMap_range h0 hs' h.1 c hlt
     · simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using h.2
 
 /-! ## The entries' blocks -/
@@ -116,7 +119,7 @@ theorem readsAt_flatMap_range {rd : Reader} {p : E} {F : ℕ → List E} {off : 
 private theorem length_capLevel (height : ℕ) (ops : List Opening) (c : ℕ) :
     ((List.range (2 ^ c)).flatMap fun i ↦
       Prover.pcsNodeCells (Prover.pcsCapNode height ops (height - c) i)).length = 3 * 2 ^ c :=
-  length_flatMap_range_off (off := fun i ↦ 3 * i) rfl (fun _ ↦ rfl) _
+  length_flatMap_range_off (off := fun i ↦ 3 * i) rfl _ (fun _ _ ↦ rfl)
 
 private theorem capOff_succ (height : ℕ) (ops : List Opening) (c : ℕ) :
     3 * (2 ^ (c + 1) - 1) = 3 * (2 ^ c - 1) +
@@ -129,7 +132,8 @@ private theorem capOff_succ (height : ℕ) (ops : List Opening) (c : ℕ) :
 /-- **The `pcs_caps` entry has the three cells of each node** of the levels `0` to `cd`. -/
 theorem length_capCellsOf (height cd : ℕ) (ops : List Opening) :
     (capCellsOf height cd ops).length = 3 * (2 ^ (cd + 1) - 1) :=
-  length_flatMap_range_off (off := fun c ↦ 3 * (2 ^ c - 1)) rfl (capOff_succ height ops) _
+  length_flatMap_range_off (off := fun c ↦ 3 * (2 ^ c - 1)) rfl _
+    (fun c _ ↦ capOff_succ height ops c)
 
 private theorem two_pow_one_add (a : ℕ) : 2 ^ (1 + a) = 2 * 2 ^ a := by
   rw [Nat.add_comm, pow_succ, Nat.mul_comm]
@@ -153,7 +157,8 @@ private theorem capFlagsOf_eq (height cd : ℕ) (ops : List Opening) :
 theorem length_capFlagsOf (height cd : ℕ) (ops : List Opening) :
     (capFlagsOf height cd ops).length = 2 ^ (cd + 1) - 2 := by
   rw [capFlagsOf_eq, Nat.add_comm cd 1]
-  exact length_flatMap_range_off (off := fun a ↦ 2 ^ (1 + a) - 2) rfl (flagOff_succ height ops) _
+  exact length_flatMap_range_off (off := fun a ↦ 2 ^ (1 + a) - 2) rfl _
+    (fun a _ ↦ flagOff_succ height ops a)
 
 theorem length_capLeafCells (height cd : ℕ) (ops : List Opening) :
     (capLeafCells height cd ops).length = 3 * 2 ^ cd :=
@@ -167,8 +172,8 @@ theorem length_capLeafFlags (height cd : ℕ) (ops : List Opening) :
 theorem capCellsOf_leaves {rd : Reader} {p : E} {height cd : ℕ} {ops : List Opening}
     (h : ReadsAt rd p (capCellsOf height cd ops)) :
     ReadsAt rd (p * gen ^ (3 * (2 ^ cd - 1))) (capLeafCells height cd ops) :=
-  readsAt_flatMap_range (off := fun c ↦ 3 * (2 ^ c - 1)) rfl (capOff_succ height ops) h cd
-    (Nat.lt_succ_self cd)
+  readsAt_flatMap_range (off := fun c ↦ 3 * (2 ^ c - 1)) rfl
+    (fun c _ ↦ capOff_succ height ops c) h cd (Nat.lt_succ_self cd)
 
 /-- **The cap's leaves' flags in the `pcs_cap_active` entry at `p`**: after the levels above
 them. -/
@@ -177,8 +182,8 @@ theorem capFlagsOf_leaves {rd : Reader} {p : E} {height cd : ℕ} {ops : List Op
     ReadsAt rd (p * gen ^ (2 ^ cd - 2)) (capLeafFlags height cd ops) := by
   obtain ⟨a, rfl⟩ : ∃ a, cd = 1 + a := ⟨cd - 1, by omega⟩
   rw [capFlagsOf_eq] at h
-  exact readsAt_flatMap_range (off := fun a ↦ 2 ^ (1 + a) - 2) rfl (flagOff_succ height ops) h a
-    (by omega)
+  exact readsAt_flatMap_range (off := fun a ↦ 2 ^ (1 + a) - 2) rfl
+    (fun a _ ↦ flagOff_succ height ops a) h a (by omega)
 
 /-- The node `i` of the level `c`, in the `pcs_caps` entry at `p`: after the levels above it and
 the nodes before it. -/
@@ -186,9 +191,9 @@ theorem capCellsOf_node {rd : Reader} {p : E} {height cd : ℕ} {ops : List Open
     (h : ReadsAt rd p (capCellsOf height cd ops)) {c : ℕ} (hc : c ≤ cd) {i : ℕ} (hi : i < 2 ^ c) :
     ReadsAt rd (p * gen ^ (3 * (2 ^ c - 1 + i)))
       (Prover.pcsNodeCells (Prover.pcsCapNode height ops (height - c) i)) := by
-  have h1 := readsAt_flatMap_range (off := fun c ↦ 3 * (2 ^ c - 1)) rfl (capOff_succ height ops) h
-    c (by omega)
-  have h2 := readsAt_flatMap_range (off := fun i ↦ 3 * i) rfl (fun _ ↦ rfl) h1 i hi
+  have h1 := readsAt_flatMap_range (off := fun c ↦ 3 * (2 ^ c - 1)) rfl
+    (fun c _ ↦ capOff_succ height ops c) h c (by omega)
+  have h2 := readsAt_flatMap_range (off := fun i ↦ 3 * i) rfl (fun _ _ ↦ rfl) h1 i hi
   rwa [mul_assoc, ← pow_add, ← Nat.mul_add] at h2
 
 /-- The flag of the node `i` of the level `c` below the root, in the `pcs_cap_active` entry at
@@ -199,8 +204,8 @@ theorem capFlagsOf_flag {rd : Reader} {p : E} {height cd : ℕ} {ops : List Open
     LoadHolds rd p (2 ^ c - 2 + i) (if Prover.pcsCapFlag ops (height - c) i then 1 else 0) := by
   obtain ⟨a, rfl⟩ : ∃ a, c = 1 + a := ⟨c - 1, by omega⟩
   rw [capFlagsOf_eq] at h
-  have h1 := readsAt_flatMap_range (off := fun a ↦ 2 ^ (1 + a) - 2) rfl (flagOff_succ height ops) h
-    a (by omega)
+  have h1 := readsAt_flatMap_range (off := fun a ↦ 2 ^ (1 + a) - 2) rfl
+    (fun a _ ↦ flagOff_succ height ops a) h a (by omega)
   have h2 := h1 i (by rw [List.length_map, List.length_range]; exact hi)
   simp only [List.getElem_map, List.getElem_range] at h2
   exact (loadHolds_mul_gen_pow rd p _ i _).mp h2
