@@ -26,7 +26,7 @@ concurrent claims do not race and commute (`gPowers_confined`, `gPowers_raceFree
 `gPowers_commute`).
 
 The trampoline's contract assumes the job's invariant (`GPowersInv`: the environment's chain to
-the view through the explicit words `e + 8` and `v`, the buffer mapped, the constant `.LCPI731_0`
+the view through the explicit words `e + 8` and `v`, the buffer mapped, the constant `.LCPI766_0`
 holding its pinned bytes, all apart and not wrapping) and a stack and return address apart from the
 job's bytes (`GPowersJ`); the invariant reads no byte that a claim writes (`gPowers_invFrame`).
 
@@ -71,7 +71,7 @@ and the view's three words at `v`. -/
 def gPowersWords (data e v : BitVec 64) : List (BitVec 64) := [data, e + 8#64, v, v + 8#64, v + 16#64]
 
 /-- The trampoline's 16-byte constant (`.rodata.cst16`), which it reads by `vmovdqa`. -/
-def gPowersConst : Label := ".LCPI731_0"
+def gPowersConst : Label := ".LCPI766_0"
 
 /-- The constant's contents in the pinned assembly, little-endian: the bytes `0, 27, 54, 45, 108,
 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153`, byte `i` the carry-less product of `i` and
