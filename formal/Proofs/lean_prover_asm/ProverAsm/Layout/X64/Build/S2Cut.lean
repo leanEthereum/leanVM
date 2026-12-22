@@ -19,15 +19,18 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-! ## The dispatch's regions, from D1 on -/
 
-/-- The `Pool`'s region from D1 on (ghost 83, the word at `POOL`). -/
-abbrev rPool : Nat := 18
+/-- The `Pool`'s region from D1 on (ghost 83, the word at `POOL`), past S1's. -/
+abbrev rPool : Nat := rs1.length
 
 /-- `.LCPI325_0`'s region from D1 on (ghost 87). -/
-abbrev rLcpi0 : Nat := 19
+abbrev rLcpi0 : Nat := rPool + 1
 
 /-- The regions of D1's dispatch and after: S1's (`TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT` among them, 9 to 11),
-the `Pool` (`rPool`), `.LCPI325_0` (`rLcpi0`). D1's and later segments' own regions are from 20 on. -/
+the `Pool` (`rPool`), `.LCPI325_0` (`rLcpi0`). D1's and later segments' own regions are from `rD` on. -/
 def rsD : List (Nat × Nat) := rs1 ++ [(83, 640), (87, 16)]
+
+/-- The first region past the dispatch's. -/
+abbrev rD : Nat := rLcpi0 + 1
 
 /-- `IN_TASK`'s address: the thread's block of thread-local storage (ghost 23) plus its `@DTPOFF`. -/
 def inTaskS : Sym := .bin .add .W64 (.var 23) (.label inTaskDtpoff)
