@@ -343,6 +343,33 @@ def c253 : Cut2 :=
 def c267 : Cut2 :=
   base 267 [(.rbp, .var 55), (.r13, .var 31)]
     (bwWords ++ [⟨0, 208, 8, .var 60⟩, ⟨0, 216, 8, .var 61⟩, ⟨0, 224, 8, .var 62⟩])
+/-- A register of a leaf, `0` if unknown. -/
+def regOf (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
+
+/-- The frame's whole range: what the walks may write. -/
+def lim0 : List (Nat × Nat × Nat) := [(0, 0, 2008)]
+
+/-- The segment's `Vec`, written by `sample_vec`. -/
+def segRes : List (Nat × Nat × Nat) := [(0, 488, 35), (0, 496, 36), (0, 504, 37)]
+
+/-- `sample_vec`'s ranges: its `Vec` and the transcript. -/
+def segClim : List (Nat × Nat × Nat) := [(0, 488, 512), (3, 0, 288)]
+
+/-- The point's length and `output.instance`'s pointer. -/
+def σ94 : List (Nat × Sym) := [(40, lenS), (41, .load 4 8 8)]
+
+/-- The weights' length and pointer. -/
+def σ156 : List (Nat × Sym) := [(44, .load 4 40 8), (45, .load 4 32 8)]
+
+/-- `mu[0]`. -/
+def σ218 : List (Nat × Sym) := [(48, .load 8 16 8), (49, .load 8 0 8), (50, .load 8 8 8)]
+
+/-- `eq`'s `Vec`, written by `eq_table`. -/
+def eqRes : List (Nat × Nat × Nat) := [(0, 512, 51), (0, 520, 52), (0, 528, 53)]
+
+/-- `slot_weights`' `Vec`. -/
+def swRes : List (Nat × Nat × Nat) := [(0, 208, 60), (0, 216, 61), (0, 224, 62)]
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
