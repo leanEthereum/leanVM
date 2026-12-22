@@ -124,13 +124,8 @@ def chiKept : List Reg64 := [.rbx, .rsp, .rbp, .r9, .r10, .r11, .r12, .r13, .r14
 /-- The registers ι's loop keeps. -/
 def iotaKept : List Reg64 := [.rbx, .rsi, .rsp, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
-/-- A lane of YMM1 after `vpcmpeqd %ymm1, %ymm1, %ymm1`, as the executor writes it. -/
-def onesLane (j : Nat) : Sym :=
-  .bin .or .W64
-    (.un .trunc .W32 (.ite (.cmp .eq .W32 (.un .trunc .W32 (.vreg .mm1 j)) (.un .trunc .W32 (.vreg .mm1 j)))
-      (.lit 4294967295) (.lit 0)))
-    (.bin .shl .W64 (.ite (.cmp .eq .W32 (.bin .shr .W64 (.vreg .mm1 j) (.lit 32))
-      (.bin .shr .W64 (.vreg .mm1 j) (.lit 32))) (.lit 4294967295) (.lit 0)) (.lit 32))
+/-- A lane of YMM1 after `vpcmpeqd %ymm1, %ymm1, %ymm1`: all ones, as the executor writes it. -/
+def onesLane : Sym := .lit 18446744073709551615
 
 /-- What the lane loop's head walk leaves for lane `L`: one leaf at the word loop, no write, RSI and
 RDI lanes `L + 1` and `L + 2` of `u` plus 32, R8 zero, the other registers the template's. -/
@@ -183,7 +178,7 @@ theorem wI_regs1 : wI.S1.reg .rax = some (.bin .add .W64 (.lit 4096) (.var 30)) 
   decide +kernel
 
 theorem wRL_bytes : ∀ i < 64, findWrite 0 i wRL.S3.mem =
-    some (.bin .xor .W64 (onesLane (i / 8 % 4)) (.load 0 (8 * (i / 8)) 8), i % 8) := by
+    some (.bin .xor .W64 onesLane (.load 0 (8 * (i / 8)) 8), i % 8) := by
   decide +kernel
 
 theorem wRL_within : writesWithin wRL.S3 [(0, 0, 64)] = true := by decide +kernel
