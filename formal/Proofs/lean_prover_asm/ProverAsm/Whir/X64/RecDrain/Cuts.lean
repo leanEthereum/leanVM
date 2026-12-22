@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import ProverAsm.Whir.X64.FoldRows.Cuts
+public import ProverAsm.Field.F192Lanes
 public import ProverAsm.Whir.X64.RecDrain.Contract
 public import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
@@ -39,7 +40,8 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
-open ProverAsm.Whir.X64.FoldRows (tab0 tab1 tabV zS nibS shr60)
+open ProverAsm.Whir.X64.FoldRows (zS nibS shr60)
+open ProverAsm.Field.Lanes (tab0 tab1 tabV)
 
 set_option Elab.async false
 

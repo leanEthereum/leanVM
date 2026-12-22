@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Whir.X64.FoldRows.Alloc
-public import ProverAsm.Whir.X64.FoldRows.Field
+public import ProverAsm.Field.F192Lanes
 
 /-!
 # `fold_rows`: the loops' facts and the exit
@@ -13,6 +13,8 @@ the return, from a cut whose dirty ranges are the frame's, the result's or born
 -/
 
 namespace ProverAsm.Whir.X64.FoldRows
+
+open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir

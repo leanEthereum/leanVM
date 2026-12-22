@@ -27,7 +27,7 @@ def foldRowsLabel : Label := "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10whir_lanes9f
 /-- An `F192` at `a`. -/
 def EAt (d : DataMem) (a : BitVec 64) (x : E) : Prop := BytesAt d a x.toBytes
 
-/-- `.LCPI693_0`'s 16 bytes: `spill` of each nibble (`FoldRows.Field`). -/
+/-- `.LCPI693_0`'s 16 bytes: `spill` of each nibble (`ProverAsm.Field.Lanes.spill`). -/
 def shuffleA : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
 
 /-- The C function `fold_rows` calls through its GOT slot: `malloc` (`free` only on the unwinding

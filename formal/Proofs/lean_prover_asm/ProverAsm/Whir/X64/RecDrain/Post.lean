@@ -19,7 +19,8 @@ namespace ProverAsm.Whir.X64.RecDrain
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
-open ProverAsm.Whir.X64.FoldRows (lw0 lw1 lw2 shl64 mul64 add64 ult64 envAt_vars')
+open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 ult64 envAt_vars')
+open ProverAsm.Field.Lanes (lw0 lw1 lw2)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
 set_option Elab.async false

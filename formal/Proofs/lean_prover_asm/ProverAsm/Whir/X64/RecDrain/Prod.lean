@@ -17,10 +17,11 @@ cuts' memory holds them (`es_rows`), the facts kept along an edge that moves onl
 namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Whir.X64.FoldRows (lw0 lw1 lw2 add64 sub64 eq64 mul8 xor64 clmul64 clmulhi64 lw0_add
-  lw1_add lw2_add red pl ph zv red_asm spill mul_c0 mul_c1 mul_c2 cl ch xo zS tabV mask2 getD_of_lt
-  flatMap_toBytes_length)
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+  ProverAsm.Statement.Whir
+open ProverAsm.Whir.X64.FoldRows (add64 sub64 eq64 mul8 xor64 clmul64 clmulhi64 lw0_add lw1_add
+  lw2_add zv cl ch xo zS mask2 getD_of_lt flatMap_toBytes_length)
+open ProverAsm.Field.Lanes (lw0 lw1 lw2 red pl ph red_asm spill mul_c0 mul_c1 mul_c2 tabV)
 
 set_option Elab.async false
 

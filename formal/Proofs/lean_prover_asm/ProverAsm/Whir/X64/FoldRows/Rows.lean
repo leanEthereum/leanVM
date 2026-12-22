@@ -16,6 +16,8 @@ At the outputs' loop head (`ih_step`), the row `lo` read; the row `hi` read when
 
 namespace ProverAsm.Whir.X64.FoldRows
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk)

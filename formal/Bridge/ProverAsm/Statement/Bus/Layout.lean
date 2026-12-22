@@ -177,8 +177,9 @@ def tableRodata : List (Label × List UInt8) :=
     (".LCPI336_5", reduceNibbles), (".LCPI336_6", reduceNibbles ++ reduceNibbles),
     (".LCPI336_7", [1, 0, 0, 0]), (oneLabel, wordsLE [1, 0, 0])]
 
-/-- `gkr::products_into`'s constant (`.LCPI308_0`). -/
-def productsIntoRodata : List (Label × List UInt8) := [(".LCPI308_0", reduceNibbles ++ reduceNibbles)]
+/-- `gkr::products_into`'s constants: its own (`.LCPI308_0`) and its pool closure's (`.LCPI311_0`). -/
+def productsIntoRodata : List (Label × List UInt8) :=
+  [(".LCPI308_0", reduceNibbles ++ reduceNibbles), (".LCPI311_0", reduceNibbles ++ reduceNibbles)]
 
 end
 

@@ -14,6 +14,8 @@ chunk (`ih`), the next chunk (`oh`), or, no rows left, the `Vec` returned (`l2_s
 
 namespace ProverAsm.Whir.X64.FoldRows
 
+open ProverAsm.Field.Lanes
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt NewBlk cov_blk)

@@ -94,12 +94,12 @@ theorem entry_wf (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
 omit [Host] in
 theorem tab0_byte : ∀ i (h : i < 8), ProverAsm.Whir.X64.FoldRows.shuffleA[i]'(by
     simp [ProverAsm.Whir.X64.FoldRows.shuffleA]; omega) =
-    byteOf (BitVec.ofNat 64 ProverAsm.Whir.X64.FoldRows.tab0) i := by decide
+    byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab0) i := by decide
 
 omit [Host] in
 theorem tab1_byte : ∀ i (h : i < 8), ProverAsm.Whir.X64.FoldRows.shuffleA[8 + i]'(by
     simp [ProverAsm.Whir.X64.FoldRows.shuffleA]; omega) =
-    byteOf (BitVec.ofNat 64 ProverAsm.Whir.X64.FoldRows.tab1) i := by decide
+    byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab1) i := by decide
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :

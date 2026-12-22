@@ -16,10 +16,12 @@ coefficients (`h8_step`); to its second (`l28`): `c0, c1` reduced but for `z` (`
 namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+  ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64.Coarsen (rsp_sub RtAt unm_of_kept)
-open ProverAsm.Whir.X64.FoldRows (lw0 lw1 lw2 getD_of_lt σL2 mask1 mask2 red_but_z shuf_spill vecOk_setWidth
-  nib_lt nib_eval shr64 tabV spill xo xor64 add64 lw0_add lw1_add lw2_add)
+open ProverAsm.Whir.X64.FoldRows (getD_of_lt σL2 mask1 mask2 red_but_z vecOk_setWidth nib_lt
+  nib_eval shr64 xo xor64 add64 lw0_add lw1_add lw2_add)
+open ProverAsm.Field.Lanes (lw0 lw1 lw2 shuf_spill tabV spill)
 open ProverX64V3Clmul.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
 
 set_option Elab.async false

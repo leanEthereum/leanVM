@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Whir.X64.FoldRows.Rows
-public import ProverAsm.Whir.X64.FoldRows.Shuffle
+public import ProverAsm.Field.F192Lanes
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.FoldRows.Cuts
@@ -17,6 +17,8 @@ looked up in the table (`l1_step`, by `red_asm` and `shuf_spill`).
 -/
 
 namespace ProverAsm.Whir.X64.FoldRows
+
+open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir

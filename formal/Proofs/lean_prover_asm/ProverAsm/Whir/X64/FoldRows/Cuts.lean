@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
+public import ProverAsm.Field.F192Lanes
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirLanesFoldRows
 
 /-!
@@ -29,16 +30,12 @@ left; 29 the chunk; 30 to 35 the challenge's operands; 36 `3w`; 40 to 46 the out
 
 namespace ProverAsm.Whir.X64.FoldRows
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Field.Lanes
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- The table `.LCPI693_0`'s two words. -/
-def tab0 : Nat := 7815787534036572928
-def tab1 : Nat := 14112292170975327407
 
 /-- The label regions: `malloc`'s GOT slot and the table. -/
 def labs : List (Label × Nat) := [(gotLabel "malloc", 8), (".LCPI693_0", 16)]
@@ -231,9 +228,6 @@ def ib : Cut2 where
   ro := [2, 3, 4]
   bounds := alignW ++ [alignFact 4 16]
   aliases := outAl
-
-/-- The table's lanes. -/
-def tabV : List Sym := [.lit tab0, .lit tab1]
 
 def shr60 (x : Sym) : Sym := .bin .shr .W64 x (.lit 60)
 
