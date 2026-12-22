@@ -471,4 +471,56 @@ example : ((exec [vins (.vshufp .W32 (Y .mm5) (Y .mm0) (Y .mm1) (.int64 228))] s
       .lit 0x7777777788888888]) := by
   rfl
 
+/-! ## Atomics: `LOCK INC/DEC`, `LOCK CMPXCHG`, `XCHG` with memory, `PAUSE` -/
+
+/-- A 64- or 32-bit operation. -/
+def aop {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w op)
+
+/-- RDI at a 64-byte region, RBX 7. -/
+def startAt : SState := init [64] [(.rdi, .ptr 0 0), (.rbx, .lit 7)]
+
+/-- `lock incq 8(%rdi)`: the word plus one, ZF of it, CF kept. -/
+example : ((exec [aop (w := .W64) (.lock .inc (at_ 8))] startAt).map
+    (fun r => (loadSym r.1.mem 0 8 8, r.1.flags.zf, r.1.flags.cf))) =
+    some (.bin .add .W64 (.load 0 8 8) (.lit 1),
+      some (.cmp .eq .W64 (.bin .add .W64 (.load 0 8 8) (.lit 1)) (.lit 0)), some .flagCF) := by
+  rfl
+
+/-- `lock decl 8(%rdi)` at 32 bits. -/
+example : ((exec [aop (w := .W32) (.lock .dec (at_ 8))] startAt).map
+    (fun r => (loadSym r.1.mem 0 8 4, r.1.flags.zf))) =
+    some (.bin .sub .W32 (.load 0 8 4) (.lit 1),
+      some (.cmp .eq .W32 (.bin .sub .W32 (.load 0 8 4) (.lit 1)) (.lit 0))) := by
+  rfl
+
+/-- `xchgq %rbx, 16(%rdi)`: 7 into the word, the word into RBX; and at 32 bits. -/
+example : ((exec [aop (w := .W64) (.xchg (.mem (at_ 16)) (.low .rbx .W64))] startAt).map
+    (fun r => (loadSym r.1.mem 0 16 8, r.1.reg .rbx))) = some (.lit 7, some (.load 0 16 8)) := by
+  rfl
+
+example : ((exec [aop (w := .W32) (.xchg (.mem (at_ 16)) (.low .rbx .W32))] startAt).map
+    (fun r => (loadSym r.1.mem 0 16 4, r.1.reg .rbx))) = some (.lit 7, some (.load 0 16 4)) := by
+  rfl
+
+/-- `lock cmpxchgq %rbx, 24(%rdi)` with RAX the word just loaded (the exchange succeeds): RBX stored,
+ZF set, RAX kept. When RAX is not the word, the step is not followed. -/
+def startRax : SState := startAt.setReg .rax (some (.load 0 24 8))
+
+example : ((exec [aop (w := .W64) (.lock (.cmpxchg (.low .rbx .W64)) (at_ 24))] startRax).map
+    (fun r => (loadSym r.1.mem 0 24 8, r.1.flags.zf, r.1.reg .rax))) =
+    some (.lit 7, some (.lit true), some (.load 0 24 8)) := by
+  rfl
+
+example : exec [aop (w := .W64) (.lock (.cmpxchg (.low .rbx .W64)) (at_ 32))] startRax = none := by
+  rfl
+
+example : ((exec [aop (w := .W32) (.lock (.cmpxchg (.low .rbx .W32)) (at_ 24))]
+    (startAt.setReg .rax (some (.load 0 24 4)))).map (fun r => (loadSym r.1.mem 0 24 4, r.1.flags.zf))) =
+    some (.lit 7, some (.lit true)) := by
+  rfl
+
+/-- `pause` changes nothing. -/
+example : ((exec [aop (w := .W64) .pause] startAt).map (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
+  rfl
+
 end NativeRustcX64.Sym.Test.Ops
