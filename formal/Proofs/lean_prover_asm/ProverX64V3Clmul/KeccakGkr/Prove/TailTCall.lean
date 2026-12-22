@@ -103,7 +103,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     {nb : List Region} {sp' : Sponge} {pf' : List UInt8} {σ2 : RtState}
     (hpost : TCallPost c.rt N σc c.X lines (reg c.m0 .rdx) c.os (hT c pv) W F nb sp' pf' σ2 d d') :
     ∃ lines' pv', RunT c lines' (nb ++ bl') sp' pf' pv' σ2 d' := by
-  obtain ⟨hrp, -, hown, hkeep, harr, pv', hps, hpvG, lines', hdisp, hlinesG, hpsX, hnb⟩ := hpost
+  obtain ⟨hrp, -, hown, hkeep, harr, -, pv', hps, hpvG, lines', hdisp, hlinesG, hpsX, hnb⟩ := hpost
   have hla := h.frame.2.2.1
   have hGv : ∀ p, Gv σc c.X lines (hT c pv) F d p → Prov c p := fun p hp ↦ h.gv_prov hF hp
   have hProv : ∀ p, Prov c p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨ (oldLine c p ∨ ProofB c p) :=
