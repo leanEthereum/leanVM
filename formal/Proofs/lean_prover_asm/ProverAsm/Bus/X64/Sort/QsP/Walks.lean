@@ -36,6 +36,8 @@ sym_walk wM3 := run code (jumpTable code) cuts m3.i m3.S
 
 sym_walk wAn := run code (jumpTable code) cuts an.i an.S
 
+sym_walk wAnB := run code (jumpTable code) cuts anB.i anB.S
+
 sym_walk wPl0 := run code (jumpTable code) cuts pl0.i pl0.S
 
 sym_walk wPl1 := run code (jumpTable code) cuts pl1.i pl1.S
@@ -84,7 +86,9 @@ theorem okLpM3 : callOk2 ([]) [(.rax, 28)] [] lp m3 1 wLp.S1 (limF) [] [] = true
 theorem covLpM3 : (lp.dirty ++ limF ++ []).all (covered ([]) (exOf [(.rax, 28)] []) lp m3) = true := by
   decide +kernel
 theorem okLpAn : edgeOk2 (σPv wLp.S2) lp an 1 wLp.S2 (limF) = true := by decide +kernel
+theorem okLpAnB : edgeOk2 (σPv wLp.S2) lp anB 1 wLp.S2 (limF) = true := by decide +kernel
 theorem covLpAn : (lp.dirty ++ limF).all (covered (σPv wLp.S2) [] lp an) = true := by decide +kernel
+theorem covLpAnB : (lp.dirty ++ limF).all (covered (σPv wLp.S2) [] lp anB) = true := by decide +kernel
 theorem okLpPl0 : edgeOk2 (σPv wLp.S2) lp pl0 1 wLp.S2 (limF) = true := by decide +kernel
 theorem covLpPl0 : (lp.dirty ++ limF).all (covered (σPv wLp.S2) [] lp pl0) = true := by decide +kernel
 theorem okLpPl1 : edgeOk2 (σPv wLp.S2) lp pl1 1 wLp.S2 (limF) = true := by decide +kernel
@@ -92,7 +96,9 @@ theorem covLpPl1 : (lp.dirty ++ limF).all (covered (σPv wLp.S2) [] lp pl1) = tr
 theorem okLpPlA : edgeOk2 (σPv wLp.S2) lp plA 1 wLp.S2 (limF) = true := by decide +kernel
 theorem covLpPlA : (lp.dirty ++ limF).all (covered (σPv wLp.S2) [] lp plA) = true := by decide +kernel
 theorem okM3An : edgeOk2 (σPv wM3.S0) m3 an 1 wM3.S0 (limF) = true := by decide +kernel
+theorem okM3AnB : edgeOk2 (σPv wM3.S0) m3 anB 1 wM3.S0 (limF) = true := by decide +kernel
 theorem covM3An : (m3.dirty ++ limF).all (covered (σPv wM3.S0) [] m3 an) = true := by decide +kernel
+theorem covM3AnB : (m3.dirty ++ limF).all (covered (σPv wM3.S0) [] m3 anB) = true := by decide +kernel
 theorem okM3Pl0 : edgeOk2 (σPv wM3.S0) m3 pl0 1 wM3.S0 (limF) = true := by decide +kernel
 theorem covM3Pl0 : (m3.dirty ++ limF).all (covered (σPv wM3.S0) [] m3 pl0) = true := by decide +kernel
 theorem okM3Pl1 : edgeOk2 (σPv wM3.S0) m3 pl1 1 wM3.S0 (limF) = true := by decide +kernel
@@ -100,17 +106,29 @@ theorem covM3Pl1 : (m3.dirty ++ limF).all (covered (σPv wM3.S0) [] m3 pl1) = tr
 theorem okM3PlA : edgeOk2 (σPv wM3.S0) m3 plA 1 wM3.S0 (limF) = true := by decide +kernel
 theorem covM3PlA : (m3.dirty ++ limF).all (covered (σPv wM3.S0) [] m3 plA) = true := by decide +kernel
 theorem okAnPe0 : edgeOk2 ([]) an pe0 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPe0 : edgeOk2 ([]) anB pe0 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPe0 : (an.dirty ++ limF).all (covered ([]) [] an pe0) = true := by decide +kernel
+theorem covAnBPe0 : (anB.dirty ++ limF).all (covered ([]) [] anB pe0) = true := by decide +kernel
 theorem okAnPe1 : edgeOk2 ([]) an pe1 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPe1 : edgeOk2 ([]) anB pe1 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPe1 : (an.dirty ++ limF).all (covered ([]) [] an pe1) = true := by decide +kernel
+theorem covAnBPe1 : (anB.dirty ++ limF).all (covered ([]) [] anB pe1) = true := by decide +kernel
 theorem okAnPeA : edgeOk2 ([]) an peA 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPeA : edgeOk2 ([]) anB peA 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPeA : (an.dirty ++ limF).all (covered ([]) [] an peA) = true := by decide +kernel
+theorem covAnBPeA : (anB.dirty ++ limF).all (covered ([]) [] anB peA) = true := by decide +kernel
 theorem okAnPl0 : edgeOk2 ([]) an pl0 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPl0 : edgeOk2 ([]) anB pl0 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPl0 : (an.dirty ++ limF).all (covered ([]) [] an pl0) = true := by decide +kernel
+theorem covAnBPl0 : (anB.dirty ++ limF).all (covered ([]) [] anB pl0) = true := by decide +kernel
 theorem okAnPl1 : edgeOk2 ([]) an pl1 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPl1 : edgeOk2 ([]) anB pl1 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPl1 : (an.dirty ++ limF).all (covered ([]) [] an pl1) = true := by decide +kernel
+theorem covAnBPl1 : (anB.dirty ++ limF).all (covered ([]) [] anB pl1) = true := by decide +kernel
 theorem okAnPlA : edgeOk2 ([]) an plA 1 wAn.S0 (limF) = true := by decide +kernel
+theorem okAnBPlA : edgeOk2 ([]) anB plA 1 wAnB.S0 (limF) = true := by decide +kernel
 theorem covAnPlA : (an.dirty ++ limF).all (covered ([]) [] an plA) = true := by decide +kernel
+theorem covAnBPlA : (anB.dirty ++ limF).all (covered ([]) [] anB plA) = true := by decide +kernel
 theorem okPl0Ml : edgeOk2 (σIn wPl0.S0 .rax .rcx .rdx) pl0 mlS 1 wPl0.S0 (lim1 48) = true := by decide +kernel
 theorem covPl0Ml : (pl0.dirty ++ limF).all (covered (σIn wPl0.S0 .rax .rcx .rdx) [] pl0 mlS) = true := by decide +kernel
 theorem okPl1Ml : edgeOk2 (σIn wPl1.S0 .rax .rcx .rdx) pl1 mlS 1 wPl1.S0 (lim1 48) = true := by decide +kernel
@@ -174,7 +192,7 @@ theorem covTeAFeA : (teA.dirty ++ limF).all (covered (σFin wTeA.S1 .rax) [] teA
 theorem okFs0Rq : callOk2 (σRq wFs0.S1) [] [] fs0 rq 1 wFs0.S1 (lim1 24) [] [] = true := by decide +kernel
 theorem covFs0Rq : (fs0.dirty ++ limF ++ []).all (covered (σRq wFs0.S1) (exOf [] []) fs0 rq) = true := by
   decide +kernel
-theorem okFsARq : callOk2 (σRq wFsA.S1) [] [] fsA rq 1 wFsA.S1 (lim2 24) [] [] = true := by decide +kernel
+theorem okFsARq : callOk2 (σRq wFsA.S1) [] [] fsA rq 1 wFsA.S1 (lim2 24) [(1, 0, 24)] [] = true := by decide +kernel
 theorem covFsARq : (fsA.dirty ++ limF ++ []).all (covered (σRq wFsA.S1) (exOf [] []) fsA rq) = true := by
   decide +kernel
 theorem okRqLp : edgeOk2 (σRqLp) rq lp 1 wRq.S0 (limF) = true := by decide +kernel

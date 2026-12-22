@@ -17,7 +17,8 @@ ancestor pivot in R13 (ghost 23):
 
 - `lp` (50): the limit spent: `heapsort` (tail call); from `64` elements `median3_rec`, returning to `m3` (86); below,
   the median of `v[0]`, `v[4 (n / 8)]`, `v[7 (n / 8)]` (regions 1 to 3);
-- `an` (90): the pivot at offset RAX (ghost 24; region 1) against the ancestor pivot (region 2);
+- `an` (90): the pivot at offset RAX (ghost 24; region 1) against the ancestor pivot (region 2): outside the slice
+  the function was called on (`an`), or a pivot it placed (`anB`);
 - `pl` (94), `pe` (193): the pivot to `v[0]`, `v[1]` to the copy; the partition by `is_less(x, pivot)` or by
   `!is_less(pivot, x)`. `v[0..2)` is region 1; the pivot region 2 (`plA`, `peA`) or at `0` or `24` in region 1;
 - `ml` (124), `me` (223): a turn of the cyclic partition: the left count `k` (ghost 30), the gap and the next element
@@ -28,7 +29,8 @@ ancestor pivot in R13 (ghost 23):
   or region 1 (`fs0`, `fe0`); `fs` calls `quicksort` on the left part, returning to `rq` (188) with the pivot's
   address, the right part and its length (ghosts 41 to 43).
 
-The small sort is a tail call from the entry, `rq` and `fe`.
+The small sort is a tail call from the entry, `rq` and `fe`. The slice's regions are born (`born`): the function's outer
+memory holds the slice, which its recursive call writes.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsP
@@ -81,6 +83,7 @@ def lp : Cut2 where
   regs := loopR ++ [(.r13, .var 23)]
   words := pushW
   dirty := frD
+  born := [1, 2, 3]
   bounds := bd0
   ro := [1, 2, 3]
   aliases := [(.var 20, 1, 0), (vB, 2, 0), (vC, 3, 0)]
@@ -99,15 +102,22 @@ def m3 : Cut2 where
 def pvA : Sym := .bin .add .W64 (.var 20) (.var 24)
 
 /-- The ancestor pivot (region 2, R13) against the pivot (region 1). -/
-def an : Cut2 where
+def anC (ancBorn : Bool) : Cut2 where
   i := 90
   rs := rs0 ++ [(29, 24), (23, 24)]
   regs := loopR ++ [(.r13, .var 23), (.rax, .var 24)]
   words := pushW
   dirty := frD
+  born := if ancBorn then [1, 2] else [1]
   bounds := bd0
   ro := [1, 2]
   aliases := [(pvA, 1, 0), (.var 23, 2, 0)]
+
+/-- The ancestor pivot outside the slice the function was called on. -/
+def an : Cut2 := anC false
+
+/-- The ancestor pivot a pivot of the function's own, in its slice. -/
+def anB : Cut2 := anC true
 
 /-- The partition's start: `v[0..2)` region 1; the pivot region 2, or at `0` or `24` in region 1. -/
 def pl (r : Nat) (o : Int) : Cut2 where
@@ -116,6 +126,7 @@ def pl (r : Nat) (o : Int) : Cut2 where
   regs := loopR ++ [(.r13, .var 23), (.rax, .var 24)]
   words := pushW
   dirty := frD
+  born := if r = 2 then [1, 2] else [1]
   bounds := bd0
   aliases := [(.var 20, 1, 0), (pvA, r, o)]
 
@@ -130,6 +141,7 @@ def pe (r : Nat) (o : Int) : Cut2 where
   regs := loopR ++ [(.r13, .var 23), (.rax, .var 24)]
   words := pushW
   dirty := frD
+  born := if r = 2 then [1, 2] else [1]
   bounds := bd0
   aliases := [(.var 20, 1, 0), (pvA, r, o)]
 
@@ -156,6 +168,7 @@ def ml (same : Bool) : Cut2 where
     (.r11, .var 34), (.r10, .var 35)]
   words := ancW
   dirty := frD
+  born := if same then [1] else [1, 2]
   bounds := bd0
   aliases := turnAl same
 
@@ -170,6 +183,7 @@ def me (same : Bool) : Cut2 where
     (.r11, .var 34), (.r10, .var 35)]
   words := pushW
   dirty := frD
+  born := if same then [1] else [1, 2]
   bounds := bd0
   aliases := turnAl same
 
@@ -187,6 +201,7 @@ def tl (same : Bool) : Cut2 where
     (.r8, .var 38), (.r9, .var 39)]
   words := ancW
   dirty := frD
+  born := if same then [1] else [1, 2]
   bounds := bd0
   aliases := turnAl same ++ [(.var 37, 0, 8)]
 
@@ -201,6 +216,7 @@ def te (same : Bool) : Cut2 where
     (.r8, .var 38), (.r9, .var 39)]
   words := pushW
   dirty := frD
+  born := if same then [1] else [1, 2]
   bounds := bd0
   aliases := turnAl same ++ [(.var 37, 0, 8)]
 
@@ -217,6 +233,7 @@ def fs (zero : Bool) : Cut2 where
   regs := loopR ++ [(.rsi, .var 30)]
   words := ancW
   dirty := frD
+  born := if zero then [1] else [1, 2]
   bounds := bd0
   aliases := [(.var 20, 1, 0), (cntA, if zero then 1 else 2, 0)]
   ret := 188
@@ -240,6 +257,7 @@ def fe (zero : Bool) : Cut2 where
   regs := loopR ++ [(.rax, .var 30)]
   words := pushW
   dirty := frD
+  born := if zero then [1] else [1, 2]
   bounds := bd0
   aliases := [(.var 20, 1, 0), (cntA, if zero then 1 else 2, 0)]
 
