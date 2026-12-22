@@ -1,6 +1,5 @@
 import ProverAsm.Model.Table.Prove
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The table sumcheck on concrete tables
@@ -11,7 +10,7 @@ cancelling, at a point with a zero coordinate (both endpoints of `round_polynomi
 specification's forms are the Rust forms' monomials (`toForm`).
 -/
 
-fast_copy_modules_complete Spec.Prover.Table ProverAsm.Model.Table
+fast_copy_modules_complete ProverAsm.Model.Table
 
 namespace ProverAsm.Model.Table.Check
 

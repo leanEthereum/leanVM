@@ -6,9 +6,10 @@ public import ProverAsm.Model.Table.Form
 # A table's state and messages, as the Rust computes them
 
 The kernels of `table_sumcheck.rs` on eight-lane vectors: `F192x8` and `F64x8` are their lanes
-(`Vec8`, `K8`; in the AVX2 tier two `F192x4` halves, lanes `0..4` and `4..8`), and `Prod8`, an
-unreduced lane-wise accumulator, is its lanes' values (`Vec8`): `^` adds lane-wise,
-`reduce_lanes` is the identity on values and `reduce` sums the lanes.
+`0, …, 7` (`Vec8`, `K8`, lanes by number, those past `7` never read; in the AVX2 tier two `F192x4`
+halves, lanes `0..4` and `4..8`), and `Prod8`, an unreduced lane-wise accumulator, is its lanes'
+values (`Vec8`): `^` adds lane-wise, `reduce_lanes` is the identity on values and `reduce` sums the
+lanes.
 
 A table's state (`State`) is its vectors by index: per block of eight rows its `width` columns
 side by side, `state[b·width + c]` lane `l` the row `8b + l`, the blocks below the round's `half`
@@ -35,11 +36,11 @@ namespace ProverAsm.Model.Table
 
 open LeanVM.Parameters LeanVM.Prover
 
-/-- `F192x8` (and `Prod8`'s values): eight lanes. -/
-abbrev Vec8 := Fin 8 → E
+/-- `F192x8` (and `Prod8`'s values): lanes `0, …, 7`. -/
+abbrev Vec8 := Nat → E
 
-/-- `F64x8`: eight lanes. -/
-abbrev K8 := Fin 8 → K
+/-- `F64x8`: lanes `0, …, 7`. -/
+abbrev K8 := Nat → K
 
 /-- A table's state: its vectors by index. -/
 abbrev State := Nat → Vec8
@@ -47,17 +48,14 @@ abbrev State := Nat → Vec8
 /-- `F192x8::splat(0)`, `Prod8::ZERO`. -/
 def zero8 : Vec8 := fun _ ↦ 0
 
-/-- Lane `i` of a vector, `0` past the eighth (which the Rust never reads). -/
-def lane (v : Vec8) (i : Nat) : E := if h : i < 8 then v ⟨i, h⟩ else 0
-
 /-- `Prod8::reduce`: the sum of the lanes. -/
-def reduce (v : Vec8) : E := (List.finRange 8).foldl (fun acc l ↦ acc + v l) 0
+def reduce (v : Vec8) : E := (List.range 8).foldl (fun acc l ↦ acc + v l) 0
 
 /-- `load_k`: the eight values from row `i`. -/
-def loadK (col : Array K) (i : Nat) : K8 := fun l ↦ col.getD (i + l.val) 0
+def loadK (col : Array K) (i : Nat) : K8 := fun l ↦ col.getD (i + l) 0
 
 /-- `load_e`: the eight values from row `i`. -/
-def loadE (col : Array E) (i : Nat) : Vec8 := fun l ↦ col.getD (i + l.val) 0
+def loadE (col : Array E) (i : Nat) : Vec8 := fun l ↦ col.getD (i + l) 0
 
 /-- `TASK_BLOCKS`: blocks of eight rows per task of `expand`. -/
 def taskBlocks : Nat := 16
@@ -101,16 +99,16 @@ def finish (acc : Vec8 × Vec8) (constant : E) : E × E := (reduce acc.1 + const
 makes one block. -/
 def messageSmall (s : Summand) (state : State) (eqr : Array E) (half : Nat) (atOne : Bool) :
     E × E :=
-  let pad := fun (row : Nat → E) (l : Fin 8) ↦ if l.val < half then row l.val else 0
-  let lo := fun c ↦ pad fun i ↦ lane (state c) i
-  let hi := fun c ↦ pad fun i ↦ lane (state c) (half + i)
+  let pad := fun (row : Nat → E) (l : Nat) ↦ if l < half then row l else 0
+  let lo := fun c ↦ pad fun i ↦ state c i
+  let hi := fun c ↦ pad fun i ↦ state c (half + i)
   finish (blockMessage s.width lo hi (pad fun i ↦ eqr.getD i 0) atOne (zero8, zero8)) s.constant
 
 /-- `expand` below eight rows per half: every column padded to one vector, the state one vector
 per column, and both endpoints by `message_small`. -/
 def expandSmall (s : Summand) (cols : List (Array K)) (eqr : Array E) (half : Nat) :
     State × E × E × E :=
-  let vals := fun c ↦ fun l : Fin 8 ↦ (cols.getD c #[]).getD l.val 0
+  let vals := fun c l ↦ (cols.getD c #[]).getD l 0
   let state := entries s vals
   let m0 := messageSmall s state eqr half false
   let m1 := messageSmall s state eqr half true
@@ -129,14 +127,16 @@ def expandBlock (s : Summand) (cols : List (Array K)) (eqr : Array E) (half : Na
   let hiK := scratch s cols (8 * b + half)
   let lo := entries s loK
   let hi := entries s hiK
-  let (p0, p1, slope) := (s.groups.zipIdx).foldl (fun (p0, p1, slope) (g, i) ↦
-    (fun l ↦ p0 l + lo (2 + 2 * i) l * ofK (loK g.1 l),
-      fun l ↦ p1 l + hi (2 + 2 * i) l * ofK (hiK g.1 l),
-      fun l ↦ slope l + (lo (2 + 2 * i) l + hi (2 + 2 * i) l) * ofK (loK g.1 l + hiK g.1 l)))
+  -- `(p0, p1, slope)`, per group `g` (its index `gi.2`).
+  let ps := (s.groups.zipIdx).foldl (fun (ps : Vec8 × Vec8 × Vec8) (gi : (Nat × Lin) × Nat) ↦
+    (fun l ↦ ps.1 l + lo (2 + 2 * gi.2) l * ofK (loK gi.1.1 l),
+      fun l ↦ ps.2.1 l + hi (2 + 2 * gi.2) l * ofK (hiK gi.1.1 l),
+      fun l ↦ ps.2.2 l + (lo (2 + 2 * gi.2) l + hi (2 + 2 * gi.2) l) *
+        ofK (loK gi.1.1 l + hiK gi.1.1 l)))
     (zero8, zero8, zero8)
   let eq := loadE eqr (8 * b)
-  (fun l ↦ acc.1 l + (p0 l + lo 0 l) * eq l, fun l ↦ acc.2.1 l + (p1 l + hi 0 l) * eq l,
-    fun l ↦ acc.2.2 l + slope l * eq l)
+  (fun l ↦ acc.1 l + (ps.1 l + lo 0 l) * eq l, fun l ↦ acc.2.1 l + (ps.2.1 l + hi 0 l) * eq l,
+    fun l ↦ acc.2.2 l + ps.2.2 l * eq l)
 
 /-- `expand` from eight rows per half: the state, lower blocks then upper ones, and the message's
 three accumulators over the tasks in order, reduced. -/
@@ -163,16 +163,14 @@ upper; below, each vector's lower lanes folded with its upper ones by `interp`. 
 def foldSmall (width : Nat) (state : State) (r : E) (half : Nat) : State :=
   if half = 8 then fun v ↦ if v < width then fun l ↦ state v l + (state v l + state (v + width) l) * r
     else state v
-  else fun v ↦ fun l ↦
-    if l.val < half then lane (state v) l.val + r * (lane (state v) l.val + lane (state v) (l.val + half))
-    else state v l
+  else fun v l ↦ if l < half then state v l + r * (state v l + state v (l + half)) else state v l
 
 /-- One block of `fold_and_message`'s task: block `k` of the two lower quarters folded with the
 same block of the upper ones, and its terms of the next round's message. -/
 def foldBlock (s : Summand) (state : State) (r : E) (blocks : Nat) (eqr : Array E) (atOne : Bool)
     (k : Nat) (acc : Vec8 × Vec8) : Vec8 × Vec8 :=
   let w := s.width
-  let fold := fun (v : Nat) (l : Fin 8) ↦ state v l + (state v l + state (v + 2 * blocks * w) l) * r
+  let fold := fun (v l : Nat) ↦ state v l + (state v l + state (v + 2 * blocks * w) l) * r
   blockMessage w (fun c ↦ fold (k * w + c)) (fun c ↦ fold ((blocks + k) * w + c)) (loadE eqr (8 * k))
     atOne acc
 

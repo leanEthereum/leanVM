@@ -34,6 +34,7 @@ structure TableInput where
   tau : Nat
   cols : List (Array K)
   form : BusForm
+  deriving Inhabited
 
 /-- `Claims`: a table's point and its columns' evaluations there. -/
 structure Claims where
@@ -48,6 +49,7 @@ structure Table where
   cols : List (Array K)
   state : Option State
   nextMessage : Option (E × E)
+  deriving Inhabited
 
 /-- `Table::message`: the message of the round binding `m`, built by the last fold, or, in the
 table's first active round, from its expanded state, its sum added to `waiting`. -/
