@@ -20,8 +20,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 - `wkS3`: `drain`'s call; `wkJ3` from `cJ3`: the join, to `c4`.
 
 `leafD3Ok` checks every leaf of a walk: a stop call, an edge to a cut of D3 or to `c4`, or a call (`for_each`,
-`drain`, the futex wake through `syscall`'s GOT slot) returning to its cut, every write in the walk's ranges and every range of the source
-covered at the target.
+`drain`, the futex wake through `syscall`'s GOT slot) returning to its cut, every write in the walk's ranges and every
+range of the source covered at the target.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -96,22 +96,22 @@ sym_walk wkJ3 := run code jt cutsD3 cJ3.i cJ3.S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkD3_ok : leavesOk (run code jt cutsD3 cD3.i cD3.S) (leafD3Ok cD3) = true := by
-  rw [wkD3]; decide +kernel
+  rw [wkD3]; heavy_decide
 
 theorem wkWH3_ok : leavesOk (run code jt cutsD3 cWH3.i cWH3.S) (leafD3Ok cWH3) = true := by
-  rw [wkWH3]; decide +kernel
+  rw [wkWH3]; heavy_decide
 
 theorem wkWP3_ok : leavesOk (run code jt cutsD3 cWP3.i cWP3.S) (leafD3Ok cWP3) = true := by
-  rw [wkWP3]; decide +kernel
+  rw [wkWP3]; heavy_decide
 
 theorem wkWF3_ok : leavesOk (run code jt cutsD3 cWF3.i cWF3.S) (leafD3Ok cWF3) = true := by
-  rw [wkWF3]; decide +kernel
+  rw [wkWF3]; heavy_decide
 
 theorem wkS3_ok : leavesOk (run code jt cutsD3 cS3.i cS3.S) (leafD3Ok cS3) = true := by
-  rw [wkS3]; decide +kernel
+  rw [wkS3]; heavy_decide
 
 theorem wkJ3_ok : leavesOk (run code jt cutsD3 cJ3.i cJ3.S) (leafD3Ok cJ3) = true := by
-  rw [wkJ3]; decide +kernel
+  rw [wkJ3]; heavy_decide
 
 end
 

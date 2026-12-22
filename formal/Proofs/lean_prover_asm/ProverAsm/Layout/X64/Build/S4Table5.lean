@@ -31,19 +31,19 @@ sym_walk wkR5 := run code jt cuts4 (cR 5).i (cR 5).S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wkH5_ok : leavesOk (run code jt cuts4 (cH 5).i (cH 5).S) (leafS4Ok 5 (cH 5)) = true := by
-  rw [wkH5]; decide +kernel
+  rw [wkH5]; heavy_decide
 
 theorem wkN5_ok : leavesOk (run code jt cuts4 (cN 5).i (cN 5).S) (leafS4Ok 5 (cN 5)) = true := by
-  rw [wkN5]; decide +kernel
+  rw [wkN5]; heavy_decide
 
 theorem wkP5_ok : leavesOk (run code jt cuts4 (cP 5).i (cP 5).S) (leafS4Ok 5 (cP 5)) = true := by
-  rw [wkP5]; decide +kernel
+  rw [wkP5]; heavy_decide
 
 theorem wkFl5_ok : leavesOk (run code jt cuts4 (cFl 5).i (cFl 5).S) (leafS4Ok 5 (cFl 5)) = true := by
-  rw [wkFl5]; decide +kernel
+  rw [wkFl5]; heavy_decide
 
 theorem wkR5_ok : leavesOk (run code jt cuts4 (cR 5).i (cR 5).S) (leafS4Ok 5 (cR 5)) = true := by
-  rw [wkR5]; decide +kernel
+  rw [wkR5]; heavy_decide
 
 end
 

@@ -43,7 +43,7 @@ theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc pr
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
 theorem b_callee (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0)
+    (hx : LabHyp m0)
     {σ : RtState} (hσ : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {p : BitVec 64} (hp : InRegions (buildRegions (tb + dtpoff) m0) p) :
     ¬ σ.own p ∧ ¬ scratch d Sr p := by
@@ -100,7 +100,7 @@ of the cut's regions one of the start's, the runtime at `σ` owning only what th
 data memory then, its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer
 memory. -/
 theorem call_effB (h : BuildPre rt S σ0 T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0)
+    (hx : LabHyp m0)
     (hA : At2 k m0 8 (OutB S σ0 pool wp T sc (tb + dtpoff) m0) H A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (buildRegions (tb + dtpoff) m0) (b + BitVec.ofNat 64 i))

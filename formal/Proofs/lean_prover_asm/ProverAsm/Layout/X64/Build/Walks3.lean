@@ -85,13 +85,13 @@ def leavesOk (o : Option (List Leaf)) (f : Leaf → Bool) : Bool :=
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk3_ok : leavesOk (run code jt cuts3 c3.i c3.S) (leaf3Ok c3) = true := by
-  rw [wk3]; decide +kernel
+  rw [wk3]; heavy_decide
 
 theorem wk3L_ok : leavesOk (run code jt cuts3 c3L.i c3L.S) (leaf3Ok c3L) = true := by
-  rw [wk3L]; decide +kernel
+  rw [wk3L]; heavy_decide
 
 theorem wk3B_ok : leavesOk (run code jt cuts3 c3B.i c3B.S) (leaf3Ok c3B) = true := by
-  rw [wk3B]; decide +kernel
+  rw [wk3B]; heavy_decide
 
 end
 

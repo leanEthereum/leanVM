@@ -131,7 +131,7 @@ an outer memory `Out` apart from the cut's regions, any heap part `H` and facts 
 theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb tlsIndex dtpoff : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
     (h : BuildPre rt S σ T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m) (hS : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hx : LabHyp m) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + dtpoff) m) p)
     (hP : P (startG (tb + dtpoff) m) m) :

@@ -20,8 +20,7 @@ along the fragment and what the start set up (`RunB`: `RtK`, the start's live bl
 (`PM`), then `8` when `n = 0` or a block of `8 n` bytes handed out along the fragment (`PZ`); at `cT` ghost 23 is the
 thread's block of thread-local storage `tb` (`PT`).
 
-The steps take `LabHyp` (the vtables mapped, `POOL` not wrapping, `GLOBAL_PANIC_COUNT` apart from the frame and
-`IN_TASK`) as a hypothesis, until `BuildPre` states it.
+The steps take `LabHyp` (the vtables mapped) as a hypothesis, until `BuildPre` states it.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -168,7 +167,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
 theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hx : LabHyp tb dtpoff m0)
+    (hx : LabHyp m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) c0 (P0 m0)
       (startG (tb + dtpoff) m0) st) :
@@ -199,7 +198,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     have hw : writesWithin w0.S1 dirtyB = true := by
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2
-    have hrt := RunB.walk h hS8 hx hA hrs (runB_start h) hm (by decide) hw
+    have hrt := RunB.walk h hS8 hA hrs (runB_start h) hm (by decide) hw
     refine .done _ (.inr (.inl ⟨_, At2.next (B := cZ) (σ := (22, .lit 8) :: σ0) (p := 19) (lim := dirtyB)
       (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok (fresh2_none (by decide))
       (fun q hq => by simp [cZ] at hq) (aligned_at (B := cZ) (g' := gOf ((22, .lit 8) :: σ0) _) h hA rfl rfl rfl _) (fun a ha => .inl ?_) ?_⟩))
@@ -221,7 +220,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
     have hw := writes_of_callOk2 hok
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
-    have hrb := RunB.walk h hS8 hx hA hrs (runB_start h) hm (by decide) hw
+    have hrb := RunB.walk h hS8 hA hrs (runB_start h) hm (by decide) hw
     have hrt := hrb.1
     have hrdi : (reg st1.data .rdi).toNat = 8 * (nS.eval (c0.envAt k (startG (tb + dtpoff) m0) m0)).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
@@ -248,7 +247,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
           · obtain ⟨q, hq, -⟩ := ha; cases hq)
       · exact ha.elim
     · exact gC_gok σ0 [(.rax, 22)] [] _ st2.data j (by simp [exOf]; omega)
-    · exact hrb.call h hx hSr hk1 hrsp hpost fun b hb' => by
+    · exact hrb.call h hSr hk1 hrsp hpost fun b hb' => by
         rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
     · rcases hres with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
       · exact .inl h0'
@@ -260,7 +259,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
 theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hx : LabHyp tb dtpoff m0)
+    (hx : LabHyp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + dtpoff) m0) (fun _ _ => False) cM
       (PM rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) g st) :
@@ -278,7 +277,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have hw : writesWithin wM.S1 [] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
-  have hrb1 := RunB.walk h hS8 hx hA hrs hrb hm (by decide) hw
+  have hrb1 := RunB.walk h hS8 hA hrs hrb hm (by decide) hw
   have hg : gOf [] (cM.envAt k g st.data) = g := rfl
   refine .done _ (.inl ⟨_, At2.next (B := cZ) (σ := []) (p := 19) (lim := [])
     (H' := fun _ _ => False) (P' := PZ rt σs T pool wp cell sc tlsIndex k (tb + dtpoff) m0) hA hm hpc hok
@@ -303,7 +302,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
 `IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndex = tlsIndex`, whose module offset at `tlsIndex + 8` is `0`), so it
 returns the thread's block `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`addrOf inTaskDtpoff = dtpoff`) above it. -/
 theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc proveBuildLoc a m0)
-    (hx : LabHyp tb dtpoff m0)
+    (hx : LabHyp m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hti : addrOf inTaskTlsIndex = tlsIndex) (hdt : addrOf inTaskDtpoff = dtpoff)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -321,7 +320,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
   have hw := writes_of_callOk2 hok
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrsp := ProverAsm.Commit.X64.Keep.rsp_frag hA hrs hm rsp
-  have hrb1 := RunB.walk h hS8 hx hA hrs hrb hm (by decide) hw
+  have hrb1 := RunB.walk h hS8 hA hrs hrb hm (by decide) hw
   have hrt := hrb1.1
   have hrdi : reg st1.data .rdi = tlsIndex := by
     rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi, ← hti]
@@ -357,7 +356,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb tl
       hrsp hσ (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => ?_,
     aligned_at (B := cT) (g' := gC [] [(.rax, 23)] [] _ st2.data) h hA rfl rfl (hgC 17 (by decide)) _,
-    fun a ha => .inl ?_, ⟨⟨⟨hdf2, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ', hrb1.call h hx hSr hk1 hrsp hpost
+    fun a ha => .inl ?_, ⟨⟨⟨hdf2, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ', hrb1.call h hSr hk1 hrsp hpost
       fun b hb => hlive ▸ hb, ?_⟩, h23⟩⟩
   · -- `IN_TASK` at `tb + @DTPOFF`, region 4's base
     simp only [cT, List.mem_singleton] at hq

@@ -85,13 +85,13 @@ sym_walk wkF2 := run code jt cuts4 cF2.i cF2.S
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk4_ok : leavesOk (run code jt cuts4 (c4).i (c4).S) (leafS4Ok 0 (c4)) = true := by
-  rw [wk4]; decide +kernel
+  rw [wk4]; heavy_decide
 
 theorem wkF1_ok : leavesOk (run code jt cuts4 (cF1).i (cF1).S) (leafS4Ok 0 (cF1)) = true := by
-  rw [wkF1]; decide +kernel
+  rw [wkF1]; heavy_decide
 
 theorem wkF2_ok : leavesOk (run code jt cuts4 (cF2).i (cF2).S) (leafS4Ok 0 (cF2)) = true := by
-  rw [wkF2]; decide +kernel
+  rw [wkF2]; heavy_decide
 
 end
 
