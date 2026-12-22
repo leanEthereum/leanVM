@@ -106,6 +106,11 @@ HEAPC.update({k: 'a top-level dispatch whose arms return values' for k in fnrule
 HEAPC.update({k: "an empty pointer run of bounds that are no constants (`ptrROk`'s `empty`)"
               for k in fnrules.names('pcs_queries')})
 
+# (leanPCS's glued part: its dispatch's arms write a block of inverses that a later call reads below a loaded count; an
+# arm solved at its root bounds the count by the arm's constant, a residual the unsplit certificate does not hold)
+HEAPC.update({'pcs_glued': "an arm's residuals at its root that are not the unsplit certificate's (`sel-res`): the "
+                           "bound of a loaded count by the arm's constant"})
+
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
 
