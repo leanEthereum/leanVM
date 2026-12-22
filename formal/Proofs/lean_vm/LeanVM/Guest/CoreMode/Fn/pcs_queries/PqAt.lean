@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.PathFrames
 import LeanVM.Guest.B1.Whir.LqFrame
 import LeanVM.Guest.B1.Opening.QueriesSound
+import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.EndExecDefs
@@ -22,6 +23,8 @@ import LeanVM.Guest.Value.Bits
 /-!
 # The leanPCS paths at their honest instances
 
+* `pq_main_count`, `pq_loop_count`: the level's count `1 ≤ n < 512` at `pcs_queries` and at a loop iteration, with
+  `n_g` (the loop's `bound`) `g^n` and `n_last = g^(n - 1)`.
 * `pq_loop_at`: at a loop iteration's honest instance, at `xi = g^i`, a query marked `g^k`, `i ≤ k`, is the
   iteration's own or `i + 1 ≤ k`: its slot's record is marked `xi` (`oqSlot_sound`), and no two queries hold one mark.
 * `pq_tied`: at a loop iteration's honest instance, a tie other than the first's has a path before: `xi = g^j` with
@@ -39,6 +42,30 @@ open LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
 
 public section
+
+/-- **The level's count at `pcs_queries`**: `n_g = g^n`, `n_last = g^(n - 1)`, `1 ≤ n < 512`. -/
+theorem pq_main_count {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    (hQ : PqQ r I) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (hIt : I.t = .node (pqName base w) σ bufs kids) :
+    ∃ n, 1 ≤ n ∧ n < 512 ∧ σ pqmN = gen ^ n ∧ σ pqmNLast = gen ^ (n - 1) := by
+  obtain ⟨n, cd, hn1, hN, ⟨hn, -⟩, -⟩ := (hQ _ σ bufs kids hIt w hw1 hw4).1 base hb rfl
+  -- the instance's body: `n_last = n_g / g`
+  obtain ⟨⟨fm, hfm, -, hbm⟩, -⟩ := pcsQueries_shape hb hw1 hw4
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
+  obtain ⟨-, hbd⟩ := Res.holds_of_valid Res.fs_pos hv hfm
+  rw [hbm, pqMainT, holdsList_append] at hbd
+  simp only [pqMainA, pqMainRest, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hbd
+  obtain ⟨-, -, -, -, -, -, -, -, c7, m8, -⟩ := hbd
+  refine ⟨n, hn1, hn, hN, ?_⟩
+  rw [m8, c7, hN, show gen ^ n = gen ^ (n - 1) * gen by rw [← pow_succ, Nat.sub_add_cancel hn1], mul_assoc,
+    mul_comm gen, oqGInv_mul_gen, mul_one]
+
+/-- **The level's count at a loop iteration**: `bound = g^n`, `n_last = g^(n - 1)`, `1 ≤ n < 512`. -/
+theorem pq_loop_count {r : Ref} {I : Inst} (hQ : PqQ r I) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
+    {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node (pqLoopName base w) σ bufs kids) :
+    ∃ n, 1 ≤ n ∧ n < 512 ∧ σ pqBound = gen ^ n ∧ σ pqNLast = gen ^ (n - 1) := by
+  obtain ⟨n, cd, j, ws, folds, hN, hnl, ⟨hn, -⟩, -, -, hjn, -⟩ := (hQ _ σ bufs kids hIt w hw1 hw4).2.1 base hb rfl
+  exact ⟨n, by omega, hn, hN, hnl⟩
 
 /-- **A loop iteration's own query**: `n_last = g^(n - 1)`, and at `xi = g^i` a query marked `g^k`, `i ≤ k`, is the
 iteration's own or `i + 1 ≤ k`. -/

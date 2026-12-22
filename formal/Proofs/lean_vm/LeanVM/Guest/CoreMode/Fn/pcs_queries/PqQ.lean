@@ -191,10 +191,10 @@ queries, from its meaning at its own frame. -/
 theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     (hpre : PqPre r J) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
-    ∃ n cd, σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧
+    ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧
       MarksInj r.img.read (σ pqmQueries) n ∧ MarksCover r.img.read (σ pqmQueries) 0 n := by
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨n, cd, hN, hrec⟩ := hpre _ σ bufs kids hJt base hb w hw1 hw4 rfl
+  obtain ⟨n, cd, hn1, hN, hrec⟩ := hpre _ σ bufs kids hJt base hb w hw1 hw4 rfl
   obtain ⟨hn, hcd2, hcd8, hrecs, hT⟩ := id hrec
   -- the instance's body, in the program's relation, and a frame map naming its frame
   obtain ⟨⟨fm, hfm, hpm, -⟩, -⟩ := pcsQueries_shape hb hw1 hw4
@@ -210,7 +210,7 @@ theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.
   have hm := pcs_queries_sound pcsPath_bodySound_frames leafSound (1 - base) hw1 hw4 cd n hcd2 hcd8 (by omega) hκ r.img
     r.img.read rfl _ V hU (fun _ _ _ h ↦ h) fm σ _ _ _ _ _ retsJ (by rw [e1]; exact hfm) hpJ' hbJ hrecs hT
   obtain ⟨hinj, hcov⟩ := pq_marks hm (by show n < 2 ^ 64 - 1; omega)
-  exact ⟨n, cd, hN, hrec, hinj, hcov⟩
+  exact ⟨n, cd, hn1, hN, hrec, hinj, hcov⟩
 
 /-- **`pcs_queries` to its loop**: the call is entered, so `n ≥ 1`; the first iteration is at `xi = 1`, the links
 start after a record whose windows pointer is `0`, `n_last = g^(n - 1)`, and no path is walked yet. -/
@@ -367,7 +367,7 @@ theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
       rw [List.mem_singleton] at h
       subst h
       obtain rfl : fnI = fm := Option.some.inj (hfI.symm.trans hfm)
-      obtain ⟨n, cd, hN, hrec, hinj, -⟩ := (hQI _ σI bufsI kidsI hIt w hw1 hw4).1 base hb rfl
+      obtain ⟨n, cd, -, hN, hrec, hinj, -⟩ := (hQI _ σI bufsI kidsI hIt w hw1 hw4).1 base hb rfl
       rw [hbm] at hw hbI
       rw [hpl] at hpar
       exact pqQ_first hbI hw hc hct hpar hN hrec hinj
