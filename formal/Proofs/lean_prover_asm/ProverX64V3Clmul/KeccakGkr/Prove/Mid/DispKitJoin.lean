@@ -404,68 +404,12 @@ structure AtDone (K : DispSite) (k : Nat) (c : Call) (A : Cut2)
   regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c d0
   val : ∃ m m', Val σc lines σ' lines' m m' ∧
     ∀ q, ¬ DispW K c d0 q → st.data.dmem.get? q = m'.dmem.get? q
-  slots : ∀ s ∈ K.slots, WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
+  slots : ∀ s ∈ K.hslots, WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
   same : Kept d0.dmem st.data.dmem ∧ SameOutside d0.dmem st.data.dmem (fun q ↦ DispW K c d0 q ∨
     Bf q ∨ RtMem σc c.X.T lines d0.dmem q)
   away : ∀ nb, NewBlocks c σc lines d0 σ' lines' nb →
     Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' (nb ++ bl) σ' st.data
 
-/-- **A dispatch** (the kit's theorem `disp_spec` proves it): from the head, under `drain`'s contract on the published job (`Sd` bytes of
-stack for the claims, the site's precondition `PreD` from `AtDrain`) and the trampoline's (`Si`
-bytes, `PreI` from `AtTramp`), each in `DispPost`'s shape with the output's bytes `Bf` (bytes of
-the run's blocks, `bl`) and the site's facts `Val`, the machine reaches a stop entry or the
-dispatch's end. With no task the call does not run: `Val` must then hold of the head's memory
-(`hempty`). -/
-def DispSpec {code : List Directive} {K : DispSite} (_D : DispCode code K) (k : Nat) (c : Call)
-    (n Sd Si Sw : Nat) (Bf : BitVec 64 → Prop)
-    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
-      MachineData → MachineData → Prop)
-    (PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Si + 8 ≤ c.S → Sw + 8 ≤ c.S →
-  FutexWakeSpec Sw →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState),
-    (∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) →
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
-    (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
-    SpecOrStop (Kraken.label! K.tramp)
-      (fun m ↦ reg m .rdi = K.e c ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧
-        0 < n ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
-        WordAt m.dmem c.X.cell 8 c.X.w0 ∧ c.X.w0 < c.X.T ∧ PreI σc lines m)
-      (DispPost Si (fun _ ↦ False) Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val) →
-    (∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data) →
-    (n = 0 → Val σc lines σc lines st.data st.data) →
-    AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') st
-
-
-/-- **A dispatch's pool path** (`fold_reduce`'s, whose inline path is no trampoline call): as
-`DispSpec` without the trampoline, the machine reaches a stop entry, the dispatch's end after the
-join, or the inline path's head (`AtInl`, the registers `rs`), which the site goes on from. -/
-def DispSpecPool {code : List Directive} {K : DispSite} (_D : DispCode code K) (k : Nat) (c : Call)
-    (rs : List (Reg64 × Sym)) (n Sd Sw : Nat) (Bf : BitVec 64 → Prop)
-    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
-      MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  Placed code k → Entry c → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S → FutexWakeSpec Sw →
-  ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
-    (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
-    (σc : RtState) (st : MachineState),
-    (∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) →
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 m ∧ PreD σc lines m)
-      (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
-        Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
-    (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
-    AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') ∨
-      AtInl K k c rs st.data st') st
 end
 
 end
