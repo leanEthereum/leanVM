@@ -99,6 +99,30 @@ theorem wZ05_ok : callChk [(78, .ptr 8 0)] [(.rax, 201)] (cZ 0 5) (cM 1) 8 wZ05.
     [(.rdi, .lit 432)] = true := by
   decide +kernel
 
+/-- The leaves after `memset`: the coefficients' last element zero, the rest kept; after the last table its form
+written and the others kept. -/
+theorem wZ00_z : zeroOrKeep wZ00.S0 9 (24 * wd 0) (24 * wd 0 - 24) = true := by
+  decide +kernel
+
+theorem wZ01_z : zeroOrKeep wZ01.S0 9 (24 * wd 1) (24 * wd 1 - 24) = true := by
+  decide +kernel
+
+theorem wZ02_z : zeroOrKeep wZ02.S0 9 (24 * wd 2) (24 * wd 2 - 24) = true := by
+  decide +kernel
+
+theorem wZ03_z : zeroOrKeep wZ03.S0 9 (24 * wd 3) (24 * wd 3 - 24) = true := by
+  decide +kernel
+
+theorem wZ04_z : zeroOrKeep wZ04.S0 9 (24 * wd 4) (24 * wd 4 - 24) = true := by
+  decide +kernel
+
+theorem wZ05_z : zeroOrKeep wZ05.S0 9 (24 * wd 5) (24 * wd 5 - 24) = true := by
+  decide +kernel
+
+theorem wZ05_f : wordsChk wZ05.S0 true (blockW 5) = true ∧
+    wordsChk wZ05.S0 false (formW 5 (.ptr 9 0)) = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Balance.Forms
