@@ -45,20 +45,27 @@ def Sub (s t : Abs) : Prop :=
   (∀ x v, s.Has x v → t.Has x v) ∧
     ∀ x y, s.Conn x y → s.Touched x → t.Conn x y ∨ ∃ v, t.Has x v ∧ t.Has y v
 
+/-- The record a statement's memory is of itself (`Models.ofMem`): its values, and the classes of
+its unwritten cells. -/
+def memAbs (m : Exec.Mem) : Abs :=
+  ⟨fun x y ↦ m.get x = none ∧ m.SameClass x y, fun x v ↦ m.get x = some v, m.used⟩
+
 /-- **What the proof takes from the merge's success**, for a segment that ended with the events
 `E`, the own cells `ownEnd` and the own cells' links `ownLinks`: a record of the merge's memory
 after each prefix of its events (`segments.rs:401-422`), its own cells and their links installed
 first. -/
 structure MergeView (E : List Event) (own : Nat → Bool) (ownEnd : Nat → Cell)
-    (ownLinks : Nat → List Nat) where
+    (ownLinks : Nat → List Nat) (held : Nat × Nat) where
   record : List Event → Abs
   /-- An event adds its operation. -/
   step : ∀ evs e, evs ++ [e] <+: E →
     record (evs ++ [e]) = (e.op?.map ((record evs).add ·)).getD (record evs)
   /-- No cell is given two values: every replayed store and link succeeded. -/
   ok : ∀ evs, evs <+: E → (record evs).Ok
-  /-- A cell an `unwritten` event saw is unwritten where the merge replays the event. -/
-  unwritten : ∀ evs c, evs ++ [.unwritten c] <+: E → ∀ v, ¬ (record evs).Has c v
+  /-- A cell an `unwritten` event saw is unwritten where the merge replays the event, but in the
+  next segment's first frame (`held`), which holds its predicted arguments and is skipped. -/
+  unwritten : ∀ evs c, evs ++ [.unwritten c] <+: E → inRange held c = false →
+    ∀ v, ¬ (record evs).Has c v
   /-- The own cells as the segment ends, installed before the events. -/
   ownEnd : ∀ evs k, evs <+: E → own k = true → (ownEnd k).state = .written →
     (record evs).Has k (ownEnd k).word
@@ -67,15 +74,18 @@ structure MergeView (E : List Event) (own : Nat → Bool) (ownEnd : Nat → Cell
   ownLinks : ∀ evs k j, evs <+: E → own k = true → own j = true → j ∈ ownLinks k →
     (record evs).Conn k j
 
-/-- The context of a segment's simulation: the serial state at its first iteration, its final
-events and own cells, what the merge gives, and the shared table. -/
+/-- The context of a segment's simulation: the serial state at its first iteration and a
+statement's memory it is related to, its final events and own cells, what the merge gives, and
+the shared table. -/
 structure SegCtx (T : Type) where
   t : Mem T
+  σ : Exec.Mem
   E : List Event
   own : Nat → Bool
   ownEnd : Nat → Cell
   ownLinks : Nat → List Nat
-  view : MergeView E own ownEnd ownLinks
+  held : Nat × Nat
+  view : MergeView E own ownEnd ownLinks held
   shared : T
 
 /-- The segment holds an own cell it does not end with: written with another word than at its
@@ -123,9 +133,17 @@ structure SegSim (ctx : SegCtx T) (u : Mem T) (y : SegMem T) : Prop where
   /-- A cell the segment sees not written, not its own, holds the word `0`, as unwritten cells do
   serially. -/
   unwrittenZero : ∀ k, y.own k = false → (y.view k).state ≠ .written → (y.view k).word = 0
+  /-- A cell of the next segment's first frame the segment sees unwritten is unwritten serially,
+  and no serial link leads to it: the merge skips that frame, so this is not the merge's to say. -/
+  heldUnwritten : ∀ k, inRange ctx.held k = true → y.own k = false →
+    (y.view k).state = .unwritten → u.isWritten k = false
+  heldLinks : ∀ k j, inRange ctx.held k = true → y.own k = false →
+    (y.view k).state = .unwritten → k ∉ u.links j
   /-- An overlay cell's count only grows from its entry, and its key is listed. -/
   overMono : ∀ k o, y.seg.overlay k = some o → o.init ≤ o.cell.count
   overKeys : ∀ k o, y.seg.overlay k = some o → k ∈ y.seg.overlayKeys
+  /-- No own cell has an overlay entry. -/
+  overOwn : ∀ k o, y.seg.overlay k = some o → y.own k = false
   /-- The serial `used`: `t`'s, covering the cells the segment covered. -/
   used : u.used = max ctx.t.used y.seg.used
   /-- The serial highest count: `t`'s, the own cells', and the overlay cells'. -/
@@ -133,9 +151,11 @@ structure SegSim (ctx : SegCtx T) (u : Mem T) (y : SegMem T) : Prop where
   /-- No unwritten read serially: a segment's read of an unwritten cell gives up. -/
   reads : u.unwrittenReads = ctx.t.unwrittenReads
   /-- The serial memory as classes: a statement's memory, whose record is below the merge's
-  after the same events, and holds the segment's links. -/
+  after the same events, holds the segment's links, `t`'s record and its events' operations. -/
   spec : ∃ σ s, MemRel u σ ∧ Models σ s ∧ Sub s (ctx.view.record y.seg.events.toList) ∧
-    ∀ k j, j ∈ y.seg.links k → s.Conn k j
+    (∀ k j, j ∈ y.seg.links k → s.Conn k j) ∧ Sub (memAbs ctx.σ) s ∧
+    (∀ c v, Event.put c v ∈ y.seg.events.toList → s.Has c v) ∧
+    ∀ a b, Event.link a b ∈ y.seg.events.toList → s.Conn a b
   /-- The own ranges are the context's, and the segment ends with the context's own cells. -/
   own : y.own = ctx.own
   /-- Nothing past `used` on either side. -/
