@@ -7,6 +7,7 @@ defaultTargets = [
   "NativeRustcProverX64",
   "ProverAsmWitness",
   "ProverAsmHeavy",
+  "ProverAsmFast",
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
@@ -116,6 +117,11 @@ name = "ProverAsmWitness"
 globs = ["ProverAsm.Witness.+"]
 
 # `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
+# The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
+[[lean_lib]]
+name = "ProverAsmFast"
+roots = ["ProverAsm.Fast"]
+
 [[lean_lib]]
 name = "ProverAsmHeavy"
 roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]

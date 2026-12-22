@@ -1,6 +1,5 @@
 import ProverAsm.Model.Witness.Columns.Model
-import Fast.FieldCopy
-import Fast.Copy
+import ProverAsm.Fast
 
 /-!
 # The witness build on concrete runs
@@ -12,7 +11,7 @@ of `2^11` cells two blocks at every chunk size. Each check runs on the copies of
 specification's columns and of the model compiled with the fields' and Keccak's fast forms.
 -/
 
-fast_copy_modules_complete Spec.Prover.Columns ProverAsm.Model.Witness.Columns
+fast_copy_modules_complete ProverAsm.Model.Witness.Columns
 
 namespace ProverAsm.Model.Witness.Columns.Check
 
