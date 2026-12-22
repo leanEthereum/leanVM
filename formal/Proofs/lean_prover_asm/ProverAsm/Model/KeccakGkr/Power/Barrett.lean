@@ -57,9 +57,10 @@ def PowerField.ofModulus (m : Nat → Nat) : PowerField where
 /-! ## Binary polynomials in `GF(2)[X]` -/
 
 /-- No coefficient at or above `n`: degree below `n`. -/
-def Low (n : Nat) (p : (ZMod 2)[X]) : Prop := ∀ t, n ≤ t → p.coeff t = 0
+private def Low (n : Nat) (p : (ZMod 2)[X]) : Prop := ∀ t, n ≤ t → p.coeff t = 0
 
-theorem coeff_bitsAt (n p t : Nat) :
+/-- The coefficients of a binary polynomial are its bits. -/
+private theorem coeff_bitsAt (n p t : Nat) :
     (bitsAt n p (X : (ZMod 2)[X])).coeff t = if t < n ∧ p.testBit t then 1 else 0 := by
   rw [bitsAt_eq_sum, finsetSum_coeff]
   simp only [apply_ite (fun q : (ZMod 2)[X] ↦ q.coeff t), coeff_X_pow, coeff_zero]
@@ -72,11 +73,12 @@ theorem coeff_bitsAt (n p t : Nat) :
       simp [Ne.symm this]]
     simp [ht]
 
-theorem low_bitsAt (n p : Nat) : Low n (bitsAt n p (X : (ZMod 2)[X])) := fun t ht ↦ by
+/-- A polynomial of `n` bits has degree below `n`. -/
+private theorem low_bitsAt (n p : Nat) : Low n (bitsAt n p (X : (ZMod 2)[X])) := fun t ht ↦ by
   rw [coeff_bitsAt]; simp; omega
 
 /-- Two numbers below `2^n` with the same polynomial are equal. -/
-theorem eq_of_bitsAt_eq {n a b : Nat} (ha : a < 2 ^ n) (hb : b < 2 ^ n)
+private theorem eq_of_bitsAt_eq {n a b : Nat} (ha : a < 2 ^ n) (hb : b < 2 ^ n)
     (h : bitsAt n a (X : (ZMod 2)[X]) = bitsAt n b X) : a = b := by
   apply Nat.eq_of_testBit_eq
   intro t
@@ -88,13 +90,16 @@ theorem eq_of_bitsAt_eq {n a b : Nat} (ha : a < 2 ^ n) (hb : b < 2 ^ n)
   · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) (by omega))),
       Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hb (Nat.pow_le_pow_right (by decide) (by omega)))]
 
-theorem low_mono {m n : Nat} (h : m ≤ n) {p : (ZMod 2)[X]} (hp : Low m p) : Low n p :=
+/-- A degree bound holds above it. -/
+private theorem low_mono {m n : Nat} (h : m ≤ n) {p : (ZMod 2)[X]} (hp : Low m p) : Low n p :=
   fun t ht ↦ hp t (by omega)
 
-theorem low_add {n : Nat} {p q : (ZMod 2)[X]} (hp : Low n p) (hq : Low n q) : Low n (p + q) :=
+/-- A sum keeps a degree bound. -/
+private theorem low_add {n : Nat} {p q : (ZMod 2)[X]} (hp : Low n p) (hq : Low n q) : Low n (p + q) :=
   fun t ht ↦ by rw [coeff_add, hp t ht, hq t ht, add_zero]
 
-theorem low_X_pow_mul (k : Nat) {n : Nat} {p : (ZMod 2)[X]} (hp : Low n p) :
+/-- `X^k` raises a degree bound by `k`. -/
+private theorem low_X_pow_mul (k : Nat) {n : Nat} {p : (ZMod 2)[X]} (hp : Low n p) :
     Low (k + n) (X ^ k * p) := fun t ht ↦ by
   rw [coeff_X_pow_mul']
   split_ifs
@@ -102,7 +107,7 @@ theorem low_X_pow_mul (k : Nat) {n : Nat} {p : (ZMod 2)[X]} (hp : Low n p) :
   · rfl
 
 /-- A product of degrees below `n` and `m` has degree below `n + m - 1`. -/
-theorem low_mul {n m T : Nat} {p q : (ZMod 2)[X]} (hp : Low n p) (hq : Low m q) (hT : n + m ≤ T + 1)
+private theorem low_mul {n m T : Nat} {p q : (ZMod 2)[X]} (hp : Low n p) (hq : Low m q) (hT : n + m ≤ T + 1)
     : (p * q).coeff T = 0 := by
   rw [coeff_mul]
   refine Finset.sum_eq_zero fun ⟨i, j⟩ hij ↦ ?_
@@ -111,7 +116,8 @@ theorem low_mul {n m T : Nat} {p q : (ZMod 2)[X]} (hp : Low n p) (hq : Low m q) 
   · rw [hp i hi, zero_mul]
   · rw [hq j (by simp only at hij; omega), mul_zero]
 
-theorem low_wordsAt3 (w : Nat → Nat) : Low 192 (wordsAt 3 w (X : (ZMod 2)[X])) := by
+/-- Three words have degree below `192`. -/
+private theorem low_wordsAt3 (w : Nat → Nat) : Low 192 (wordsAt 3 w (X : (ZMod 2)[X])) := by
   simp only [wordsAt, Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
   exact low_add (low_add (low_mono (by decide) (low_X_pow_mul _ (low_bitsAt 64 _)))
     (low_mono (by decide) (low_X_pow_mul _ (low_bitsAt 64 _))))
@@ -122,7 +128,7 @@ private theorem two_eq_zero : (2 : (ZMod 2)[X]) = 0 := CharTwo.two_eq_zero
 /-! ## The long division -/
 
 /-- The modulus's words side by side are its polynomial. -/
-theorem bitsAt_modulusNat {m : Nat → Nat} (hm : Words 3 m) :
+private theorem bitsAt_modulusNat {m : Nat → Nat} (hm : Words 3 m) :
     bitsAt 192 (modulusNat m) (X : (ZMod 2)[X]) = wordsAt 3 m X := by
   have h0 := hm 0 (by decide)
   have h1 := hm 1 (by decide)
@@ -161,7 +167,7 @@ theorem bitsAt_modulusNat {m : Nat → Nat} (hm : Words 3 m) :
 
 /-- The loop's invariant with `n` bits left: the dividend is below `2^(192 + n)`, the recorded
 quotient bits are at `n` and above, below `192`, and `x^384 = (x^192 + B)·M + D`. -/
-structure DivInv (m : Nat) (n : Nat) (st : Nat × Nat) : Prop where
+private structure DivInv (m : Nat) (n : Nat) (st : Nat × Nat) : Prop where
   dividend_lt : st.1 < 2 ^ (192 + n)
   low_clear : ∀ i < n, st.2.testBit i = false
   quotient_lt : st.2 < 2 ^ 192
@@ -172,7 +178,8 @@ private theorem testBit_false_of_lt {a i k : Nat} (ha : a < 2 ^ k) (hi : k ≤ i
     a.testBit i = false :=
   Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) hi))
 
-theorem divInv_step {m n : Nat} (hm : m < 2 ^ 192) (hn : n < 192) {st : Nat × Nat}
+/-- One step keeps the invariant, with one bit fewer left. -/
+private theorem divInv_step {m n : Nat} (hm : m < 2 ^ 192) (hn : n < 192) {st : Nat × Nat}
     (h : DivInv m (n + 1) st) : DivInv m n (divStep m st (192 + n)) := by
   obtain ⟨hD, hlow, hB, heq⟩ := h
   by_cases hbit : st.1.testBit (192 + n)
@@ -214,7 +221,8 @@ theorem divInv_step {m n : Nat} (hm : m < 2 ^ 192) (hn : n < 192) {st : Nat × N
     · subst hi'; simpa using hbit
     · exact testBit_false_of_lt hD (show 192 + (n + 1) ≤ i by omega)
 
-theorem divInv_loop {m : Nat} (hm : m < 2 ^ 192) :
+/-- The loop keeps the invariant. -/
+private theorem divInv_loop {m : Nat} (hm : m < 2 ^ 192) :
     ∀ n ≤ 192, ∀ st, DivInv m n st → DivInv m 0 (divLoop m n st) := by
   intro n
   induction n with
@@ -222,7 +230,7 @@ theorem divInv_loop {m : Nat} (hm : m < 2 ^ 192) :
   | succ n ih => intro hn st h; exact ih (by omega) _ (divInv_step hm (by omega) h)
 
 /-- After the loop, `x^384 = (x^192 + B)·M + D` with `D` and `B` below `2^192`. -/
-theorem divLoop_inv {m : Nat} (hm : m < 2 ^ 192) : DivInv m 0 (divLoop m 193 (2 ^ 384, 0)) := by
+private theorem divLoop_inv {m : Nat} (hm : m < 2 ^ 192) : DivInv m 0 (divLoop m 193 (2 ^ 384, 0)) := by
   have hfirst : divStep m (2 ^ 384, 0) (192 + 192) = (m <<< 192, 0) := by
     show divStep m (2 ^ 384, 0) 384 = _
     simp only [divStep, Nat.testBit_two_pow_self, ite_true, Nat.one_shiftLeft, Nat.xor_self,

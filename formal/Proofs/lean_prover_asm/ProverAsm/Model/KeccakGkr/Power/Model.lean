@@ -13,8 +13,8 @@ row is laid out by word, word `k` of entry `j` at `k·width + j` (`get`).
 The kernels are the portable ones (`*_portable`); a slice is a function from its indices to its
 words. A loop writing each entry of a row once (`set` for `j < width`) is `setRow`.
 
-`PowerField::new`'s constants are fields here; `PowerField.Valid` states what the rest needs of
-them.
+`PowerField`'s constants are fields here; `PowerField.Valid` states what the kernels need of them,
+and `Barrett` models `PowerField::new` and proves that it gives them.
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Power

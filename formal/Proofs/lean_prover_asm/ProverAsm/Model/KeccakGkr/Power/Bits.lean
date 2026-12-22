@@ -38,6 +38,7 @@ private theorem foldl_range_ite (n p : Nat) (x y : R) :
       Finset.sum_range_succ]
     split <;> simp [add_assoc]
 
+/-- `bitsAt` is a sum. -/
 theorem bitsAt_eq_sum (n p : Nat) (x : R) :
     bitsAt n p x = ∑ t ∈ Finset.range n, if p.testBit t then x ^ t else 0 := by
   rw [bitsAt, foldl_range_ite, zero_add]
@@ -50,6 +51,7 @@ private theorem ite_xor [CharP R 2] (a b : Bool) (x : R) :
 theorem bitsAt_xor [CharP R 2] (n a b : Nat) (x : R) : bitsAt n (a ^^^ b) x = bitsAt n a x + bitsAt n b x := by
   simp only [bitsAt_eq_sum, Nat.testBit_xor, ite_xor, Finset.sum_add_distrib]
 
+/-- The zero polynomial is zero. -/
 theorem bitsAt_zero_poly (n : Nat) (x : R) : bitsAt n 0 x = 0 := by
   simp [bitsAt_eq_sum]
 

@@ -41,16 +41,16 @@ def quadTermAt (b y : Fin 4 → E) (c : E) : Fin 8 → E :=
 
 private theorem two_eq_zero : (2 : E) = 0 := CharTwo.two_eq_zero
 
+/-- A sum of words is words. -/
 theorem words_add {n : Nat} {a b : Nat → Nat} (ha : Words n a) (hb : Words n b) :
     Words n (add a b) := fun k hk ↦ Nat.xor_lt_two_pow (ha k hk) (hb k hk)
 
+/-- The value of a sum (`power::add`) is the sum of the values. -/
 theorem wordsAt_add (n : Nat) (a b : Nat → Nat) (s : E) :
     wordsAt n (add a b) s = wordsAt n a s + wordsAt n b s := wordsAt_xor n a b s
 
+/-- Zero is words. -/
 theorem words_zero (n : Nat) : Words n fun _ ↦ 0 := fun _ _ ↦ Nat.two_pow_pos _
-
-theorem words_mono {m n : Nat} (h : m ≤ n) {w : Nat → Nat} (hw : Words n w) : Words m w :=
-  fun k hk ↦ hw k (by omega)
 
 /-- Entry `j < width` of a row of `u64`s is three words. -/
 theorem words_get {width j : Nat} (hj : j < width) {row : Nat → Nat} (h : Words (3 * width) row) :
@@ -106,10 +106,12 @@ namespace PowerField
 
 variable {F : PowerField} {s : E}
 
-theorem quot_lt (hv : F.Valid s) {h : Nat} (hh : h < 2 ^ 64) : F.quot h < 2 ^ 64 :=
+/-- `reduce4`'s quotient of a word is a word. -/
+private theorem quot_lt (hv : F.Valid s) {h : Nat} (hh : h < 2 ^ 64) : F.quot h < 2 ^ 64 :=
   Nat.xor_lt_two_pow hh (mulWide_shiftRight_lt hh (hv.barrett_words 2 (by decide)))
 
-theorem words_rem (hv : F.Valid s) {h : Nat} (hh : h < 2 ^ 64) : Words 4 (F.rem h) :=
+/-- `reduce4`'s remainder term is four words. -/
+private theorem words_rem (hv : F.Valid s) {h : Nat} (hh : h < 2 ^ 64) : Words 4 (F.rem h) :=
   words_addMul (fun _ _ ↦ quot_lt hv hh) hv.modulus_words (words_zero 4)
 
 /-- **`reduce4` keeps the value**: Barrett's exact quotient times `x^192 + modulus`, which is
@@ -127,6 +129,7 @@ theorem reduce4_at (hv : F.Valid s) {p : Nat → Nat} (hp : p 3 < 2 ^ 64) :
     wordsAt_xor, wordsAt_succ 3 p]
   linear_combination htop - s ^ 192 * bitsAt 64 (p 3) s * two_eq_zero
 
+/-- `reduce4` gives three words. -/
 theorem words_reduce4 (hv : F.Valid s) {p : Nat → Nat} (hp : Words 4 p) :
     Words 3 (F.reduce4 p) := by
   intro k hk

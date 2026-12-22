@@ -43,16 +43,20 @@ def addMul (A B : Nat) (a b : Nat → Nat) (acc : Nat → Nat) : Nat → Nat :=
 
 /-! ## Values -/
 
+/-- The last word of `n + 1` is at `x^(64n)`. -/
 theorem wordsAt_succ (n : Nat) (w : Nat → Nat) (s : R) :
     wordsAt (n + 1) w s = wordsAt n w s + s ^ (64 * n) * bitsAt 64 (w n) s := by
   simp only [wordsAt, Finset.sum_range_succ]
 
+/-- No words are zero. -/
 theorem wordsAt_zero (w : Nat → Nat) (s : R) : wordsAt 0 w s = 0 := by
   simp [wordsAt]
 
+/-- One word is its polynomial. -/
 theorem wordsAt_one (w : Nat → Nat) (s : R) : wordsAt 1 w s = bitsAt 64 (w 0) s := by
   rw [wordsAt_succ, wordsAt_zero]; simp
 
+/-- Zero words are zero. -/
 theorem wordsAt_zero_words (n : Nat) (s : R) : wordsAt n (fun _ ↦ 0) s = 0 := by
   simp [wordsAt, bitsAt_zero_poly]
 
@@ -79,11 +83,6 @@ theorem wordsAt_xorAt [CharP R 2] {n i : Nat} (hi : i < n) (acc : Nat → Nat) (
     · simp [xorAt, hk]
   simp only [wordsAt, hterm, Finset.sum_add_distrib, Finset.sum_ite_eq',
     Finset.mem_range, hi, ite_true]
-
-/-- A word past the first `n` changes nothing. -/
-theorem wordsAt_xorAt_of_le {n i : Nat} (hi : n ≤ i) (acc : Nat → Nat) (x : Nat) (s : R) :
-    wordsAt n (xorAt acc i x) s = wordsAt n acc s :=
-  wordsAt_congr (fun k hk ↦ Function.update_of_ne (by omega) _ _) s
 
 /-- A product of two words, its low word plus `x^64` times its high word, at `s`. -/
 theorem bitsAt_mulWide [CharP R 2] {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (s : R) :
