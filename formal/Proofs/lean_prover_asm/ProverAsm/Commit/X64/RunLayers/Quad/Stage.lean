@@ -32,7 +32,7 @@ sym_walk w432n := run code (jumpTable code) cuts (c432 false).i (c432 false).S
 
 /-- **The second stage**: row `0`'s lanes, multiplied. -/
 def σS2 : List (Nat × Sym) :=
-  (List.range 2).flatMap fun h => (List.range 4).map fun t => (80 + 4 * h + t, mulQ 30 (gl h) (gl (2 + h)) t)
+  (List.range 2).flatMap fun h => (List.range 4).map fun t => (80 + 4 * h + t, mulQ (.var 30) (gl h) (gl (2 + h)) t)
 
 /-- The next eight lanes. -/
 def σ306 : List (Nat × Sym) :=
@@ -49,8 +49,8 @@ def outS (mul : Bool) (r w t : Nat) : Sym :=
   match r with
   | 0 => gl w t
   | 1 => mkBin .xor .W64 (gl w t) (gl (2 + w) t)
-  | 2 => if mul then mulQ 31 (gl (4 + w)) (gl (6 + w)) t else gl (4 + w) t
-  | _ => mkBin .xor .W64 (if mul then mulQ 31 (gl (4 + w)) (gl (6 + w)) t else gl (4 + w) t)
+  | 2 => if mul then mulQ (.var 31) (gl (4 + w)) (gl (6 + w)) t else gl (4 + w) t
+  | _ => mkBin .xor .W64 (if mul then mulQ (.var 31) (gl (4 + w)) (gl (6 + w)) t else gl (4 + w) t)
       (gl (6 + w) t)
 
 /-- The stores of a leaf: word `m` of row `r`'s chunk is `outS`. -/
@@ -106,7 +106,7 @@ theorem w432n_m : storesOk w432n.S1 true = true := by heavy_decide
 
 /-- The second stage's lanes: row `0`'s, the top of the pair `(0, 1)`. -/
 theorem sv_σS2 {w t : Nat} (hw : w < 2) (ht : t < 4) :
-    sv σS2 (80 + 4 * w + t) = mulQ 30 (gl w) (gl (2 + w)) t := by
+    sv σS2 (80 + 4 * w + t) = mulQ (.var 30) (gl w) (gl (2 + w)) t := by
   interval_cases w <;> interval_cases t <;> rfl
 
 theorem σS2_lo : ∀ q ∈ σS2, 80 ≤ q.1 := by decide
@@ -124,7 +124,7 @@ theorem S2L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Na
     rw [show 80 + 4 * (2 * 1 + w) + t = 80 + 4 * (2 + w) + t by ring] at e1
     simp only [↓reduceIte]
     show kOf (sv σS2 (80 + 4 * w + t)) E = _
-    rw [sv_σS2 hw ht, (bfly_mul ht hT).1]
+    rw [sv_σS2 hw ht, (bfly_mul (T := .var 30) ht hT).1]
     exact congrArg (·.1) (congrArg₂ (bfly (a.tws.getD 1 0)) e0 e1)
   · simp only [show r ≠ 0 by omega, ↓reduceIte]
     have hj : 88 ≤ 80 + 4 * (2 * r + w) + t := by omega
@@ -201,8 +201,8 @@ theorem outS_val [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : 
     rfl
   · cases mul with
     | true =>
-      show kOf (mulQ 31 (gl (4 + w)) (gl (6 + w)) t) E = _
-      rw [(bfly_mul (us := gl (4 + w)) (vs := gl (6 + w)) ht hT).1, e2, e3]
+      show kOf (mulQ (.var 31) (gl (4 + w)) (gl (6 + w)) t) E = _
+      rw [(bfly_mul (T := .var 31) (us := gl (4 + w)) (vs := gl (6 + w)) ht hT).1, e2, e3]
       rfl
     | false =>
       rw [hmul rfl]
@@ -211,8 +211,8 @@ theorem outS_val [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : 
       rw [e2, bfly_fst, zero_mul, add_zero]
   · cases mul with
     | true =>
-      show kOf (mkBin .xor .W64 (mulQ 31 (gl (4 + w)) (gl (6 + w)) t) (gl (6 + w) t)) E = _
-      rw [(bfly_mul (us := gl (4 + w)) (vs := gl (6 + w)) ht hT).2, e2, e3]
+      show kOf (mkBin .xor .W64 (mulQ (.var 31) (gl (4 + w)) (gl (6 + w)) t) (gl (6 + w) t)) E = _
+      rw [(bfly_mul (T := .var 31) (us := gl (4 + w)) (vs := gl (6 + w)) ht hT).2, e2, e3]
       rfl
     | false =>
       rw [hmul rfl]

@@ -1,9 +1,9 @@
 module
 
-public import ProverAsm.Commit.X64.RunLayers.Quad.Bfly
+public import ProverAsm.Commit.X64.RunLayers.Bfly
 public import ProverAsm.Commit.X64.RunLayers.Quad.Group
 public meta import ProverAsm.Commit.X64.RunLayers.Quad.Cuts
-public meta import ProverAsm.Commit.X64.RunLayers.Quad.Bfly
+public meta import ProverAsm.Commit.X64.RunLayers.Bfly
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.RunLayersClosure3
 
 /-!
@@ -43,9 +43,9 @@ def σS1 (b : Nat) (mul : Bool) : List (Nat × Sym) :=
   (List.range 2).flatMap fun p => (List.range 2).flatMap fun h => (List.range 4).flatMap fun t =>
     let us := ld b p h
     let vs := ld b (p + 2) h
-    [(80 + 4 * (2 * p + h) + t, if mul then mulQ 29 us vs t else us t),
+    [(80 + 4 * (2 * p + h) + t, if mul then mulQ (.var 29) us vs t else us t),
       (80 + 4 * (2 * p + h + 4) + t,
-        if mul then mkBin .xor .W64 (mulQ 29 us vs t) (vs t) else mkBin .xor .W64 (vs t) (us t))]
+        if mul then mkBin .xor .W64 (mulQ (.var 29) us vs t) (vs t) else mkBin .xor .W64 (vs t) (us t))]
 
 theorem e306_330 : edgeOkF 18 σ330 (c306 false) c330 13 w306n.S1 [] = true := by heavy_decide
 theorem e306_320 : edgeOkF 18 σ320 (c306 true) c320 13 w306s.S2 [] = true := by heavy_decide
@@ -91,9 +91,9 @@ theorem sv320 : ∀ r < 4, sv σ320 (64 + r) = a8 (42 + r) := by decide
 /-- The first stage's lanes: rows `p` and `p + 2`, each the top or the bottom of a butterfly. -/
 theorem sv_σS1 (b : Nat) (mul : Bool) {p w t : Nat} (hp : p < 2) (hw : w < 2) (ht : t < 4) :
     sv (σS1 b mul) (80 + 4 * (2 * p + w) + t) =
-        (if mul then mulQ 29 (ld b p w) (ld b (p + 2) w) t else ld b p w t) ∧
+        (if mul then mulQ (.var 29) (ld b p w) (ld b (p + 2) w) t else ld b p w t) ∧
       sv (σS1 b mul) (80 + 4 * (2 * (p + 2) + w) + t) =
-        (if mul then mkBin .xor .W64 (mulQ 29 (ld b p w) (ld b (p + 2) w) t) (ld b (p + 2) w t)
+        (if mul then mkBin .xor .W64 (mulQ (.var 29) (ld b p w) (ld b (p + 2) w) t) (ld b (p + 2) w t)
           else mkBin .xor .W64 (ld b (p + 2) w t) (ld b p w t)) := by
   interval_cases p <;> interval_cases w <;> interval_cases t <;> exact ⟨rfl, rfl⟩
 
@@ -132,7 +132,7 @@ theorem S1L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {b i c : 
     cases mul with
     | true =>
       simp only [↓reduceIte]
-      exact bfly_mul ht hT
+      exact bfly_mul (T := .var 29) ht hT
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte]
       rw [hmul rfl]

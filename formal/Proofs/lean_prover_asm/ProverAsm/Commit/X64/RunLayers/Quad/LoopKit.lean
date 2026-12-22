@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.Setup
-public import ProverAsm.Commit.X64.RunLayers.Quad.Bfly
+public import ProverAsm.Commit.X64.RunLayers.Bfly
 
 /-!
 # The radix-4 closure: the inner loop's facts
@@ -62,9 +62,6 @@ theorem grpOut_eq (a : QuadArgs) (d0 : DataMem) (i l : Nat) :
   simp
 
 /-! ## The loop's facts -/
-
-/-- A ghost as `K`. -/
-def kg (g : Nat → BitVec 64) (j : Nat) : K := K.ofLane (UInt64.ofBitVec (g j))
 
 section
 variable [Host]
