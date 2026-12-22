@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the 16 bytes below RSP and the return address, region 1 the 24
 bytes at `out` (RDI), region 2 `calloc`'s GOT slot. -/
 def entryS : SState :=
-  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.gotSlot "calloc", 2, 0)]).withKnownBytes
+  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.label "calloc@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "calloc")
 
 /-- The state at `calloc`'s return: region 0 as at entry, RSP 8 bytes into it, `out` in RBX. -/
@@ -45,7 +45,7 @@ def handleError : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 /-- The precondition, for the runtime `rt` with a stack budget `S` for `calloc` and its state `σ`:
 the runtime's precondition with 16 more bytes of stack, the direction flag clear, `out` data memory
 apart from the stack, and `calloc`'s GOT slot. -/
-def PadPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .rdi
   RtPre rt (S + 16) σ m ∧ m.df = false ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"]
@@ -97,7 +97,7 @@ theorem fill_regs : fill.out.reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
 
 theorem fail_exit : fail.exit = .call handleError := by decide +kernel
 
-theorem tst_eval [Labels] (m : MachineData) (regions : List (BitVec 64 × Nat))
+theorem tst_eval [Kraken.Labels] (m : MachineData) (regions : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (Env.ofMachine m regions vars ret) = (NativeRustcX64.reg m .rax == 0) := by
@@ -114,9 +114,9 @@ theorem handleError_stop : handleError ∈ stopEntries := by decide
 theorem sub_add_16 (r : BitVec 64) : r - 16#64 + BitVec.ofNat 64 16 = r :=
   BitVec.sub_add_cancel r 16#64
 
-variable [Labels]
+variable [Kraken.Labels]
 
-omit [Labels] in
+omit [Kraken.Labels] in
 /-- A write that does not cover byte `o + i` of region `r` leaves the newest write there. -/
 theorem findWrite_skip {r o i : Nat} {w : Write} {ws : List Write}
     (hw : ¬ (w.r = r ∧ w.off ≤ o + i ∧ o + i < w.off + w.n)) {v : Sym}
@@ -136,7 +136,7 @@ set_option maxHeartbeats 1000000 in
 /-- **The padding meets its contract**, using `calloc`'s (`CallocSpec`). -/
 theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat}
     (hcal : CallocSpec rt S) (σ : RtState) :
-    SpecOrStop (label entryLabel) (PadPre rt S σ) (PadPost rt S σ) := by
+    SpecOrStop (Kraken.label! entryLabel) (PadPre rt S σ) (PadPost rt S σ) := by
   intro m ⟨hrt, hdf, hom, honw, hoap, hgot⟩
   rw [hp.label entry_at, entry_eq]
   have hst := hrt.1
@@ -185,7 +185,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       (regions := [(rspOf m - 16#64, 24), (reg m .rdi, 24), (gotAddr "calloc", 8)])
       (vars := fun _ ↦ 0) (ret := ret1) (sregions := [24, 24, 8])
       (known := [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "calloc", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "calloc@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨(sub_add_16 _).symm, (BitVec.add_zero _).symm, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "calloc")
