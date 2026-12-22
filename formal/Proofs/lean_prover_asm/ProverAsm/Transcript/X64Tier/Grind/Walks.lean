@@ -10,9 +10,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 /-!
 # `grind`'s walks the later steps take
 
-The walks from `ground` on (`Cuts`). Each moves to the module whose proof evaluates its states when
+The walks from `grown` on (`Cuts`). Each moves to the module whose proof evaluates its states when
 that step is proved; `Entry` holds the entry's, `Head` the head's, `Window` the window head's,
-`Scan` the scan's, `Hit` the hit's, `Nonce` the nonce's store's.
+`Scan` the scan's, `Hit` the hit's, `Nonce` the nonce's store's, `Ground` the ground's.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -22,7 +22,6 @@ open ProverX64V3Clmul.Transcript.ProverStateGrind (code)
 
 set_option Elab.async false
 
-sym_walk wGround := run code (jumpTable code) cuts ground.i ground.S
 sym_walk wGrown := run code (jumpTable code) cuts grown.i grown.S
 sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 

@@ -173,6 +173,24 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.trans {rt : Runtime}
             (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
         · exact .inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), h⟩)
 
+/-- **More blocks freed**: a call that may hand back `f` may hand back any `f'` containing it. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.mono {rt : Runtime} {σ σ' : RtState}
+    {p wp cell : BitVec 64} {T : Nat} {sc : Scratches} {f f' : List (BitVec 64 × Nat)}
+    {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : DispatchRt rt σ σ' p wp cell T sc f lines' m m') (hf : ∀ b ∈ f, b ∈ f')
+    (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∉ f' → b ∈ σ'.live) :
+    DispatchRt rt σ σ' p wp cell T sc f' lines' m m' := by
+  obtain ⟨hrt, -, hready, hpm, hl, hn, ho⟩ := h
+  have hr : ∀ {q}, InRegions f q → InRegions f' q := fun ⟨r, hr, h⟩ ↦ ⟨r, hf r hr, h⟩
+  refine ⟨hrt, hlive, hready, hpm, fun i hi q hq ↦ (hl i hi q hq).imp_right hr,
+    fun b hb hnb q hq ↦ (hn b hb hnb q hq).imp_right hr, fun q hq ↦ ?_⟩
+  rcases ho q hq with h | h | ⟨r, hr', h⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · rcases List.mem_append.mp hr' with hr' | hr'
+    · exact .inr (.inr ⟨r, List.mem_append_left _ (hf r hr'), h⟩)
+    · exact .inr (.inr ⟨r, List.mem_append_right _ hr', h⟩)
+
 omit [Kraken.Labels] in
 /-- `q` is `a` plus its offset from `a`. -/
 theorem eq_add_off {a q : BitVec 64} : a + BitVec.ofNat 64 (q - a).toNat = q := by

@@ -268,10 +268,11 @@ def ground : Cut2 where
 def grown : Cut2 := { ground with i := 499, ret := 0 }
 
 /-- `.LBB151_88` (428): RSI the proof's length (ghost 40), the 24 bytes after the proof's bytes
-(region 2, ghost 41). -/
+(region 2, ghost 41), in the proof's old block or one the runtime handed out (born). -/
 def push : Cut2 where
   i := 428
   rs := rsH ++ [(41, 24)]
+  born := [2]
   dirty := [(0, 0, 672), (1, 0, 288)]
   words := hitWords
   regs := setRegsW [(.rbx, .var 38), (.r14, .ptr 1 0), (.rsi, .var 40)]
