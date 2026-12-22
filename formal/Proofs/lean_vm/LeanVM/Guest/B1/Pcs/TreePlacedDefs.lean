@@ -1,0 +1,55 @@
+/-
+  LeanVM.Guest.B1.Pcs.TreePlacedDefs
+
+  What `pcs_tree`'s placed lemma takes of `pcs_queries`' placed lemma.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Pcs.CapPushes
+public import LeanVM.Guest.B1.Pcs.Placed
+
+/-!
+# `pcs_queries`, placed: the statement `pcs_tree` takes
+
+`pcs_tree` hands `pcs_queries` three runs of the buffers above it, each at its honest final
+content: the cap's leaves, their flags and the eq table's last row. Everything else the call reads
+or writes is the level's (the tables, the query records), a layout `Lq` that `pcs_tree` passes
+through with the two words it got.
+
+* `QueriesPlacedW`: `pcs_queries`' placed lemma in that form, the paths' package's to prove.
+-/
+
+namespace LeanVM.Guest.B1.Pcs
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.B1.VerifySub (ptr)
+open LeanPcs
+
+@[expose] public section
+
+/-- **What the tree's placed lemma takes of `pcs_queries`** at level `i` of `2^n` words, on the
+phase `openings` and the fold challenges `alphas`: on any layout that holds `Lq`, what the call
+reads and writes of the level's memory, and the cap's leaves at `capE`, their flags at `flagsE` and
+the eq table's last row at `eqwE`, the call on those three runs, the query records `queries`, the
+tables `tabs` and the level's count of queries is complete, placed, by a tree of the leaf of its
+arm at that count that pops the queries' pushes and is exact at every node. -/
+def QueriesPlacedW (n i : ℕ) (openings : List Opening) (alphas : List E) (queries tabs : E)
+    (Lq : Main.Layout) : Prop :=
+  ∀ (capE flagsE eqwE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) →
+    (capE, capLeafCells (levelDepth n i) (levelCapDepth n i)
+      ((Prover.pcsOpenedQueries openings).map (·.1))) ∈ Lin →
+    (flagsE, capLeafFlags (levelDepth n i) (levelCapDepth n i)
+      ((Prover.pcsOpenedQueries openings).map (·.1))) ∈ Lin →
+    (eqwE, eqKernel alphas) ∈ Lin →
+    PlacedAt (queriesFn i (levelWindows n i)) Lin
+      [ptr capE, ptr flagsE, ptr eqwE, queries, tabs, gen ^ levelQueries n i] (Returns [0])
+      (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
+        [(5, levelQueries n i)])
+      (queryPushes (decide (i = 0)) (levelDepth n i) openings)
+
+end
+end LeanVM.Guest.B1.Pcs

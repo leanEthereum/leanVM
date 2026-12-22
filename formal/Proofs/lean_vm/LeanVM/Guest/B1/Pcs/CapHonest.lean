@@ -111,7 +111,7 @@ theorem pcs_cap_of_capMem {rd : Reader} {cap flags : E} {cd height : ℕ} {root 
     (hok : CapOk treeHash root (height - cd) height capK flagK) (hroot : flagK height 0)
     (hm : CapMem rd cap flags cd height capK flagK) :
     coreProgram.Rel rd fn_idx% «pcs_cap» [cap, flags, gen ^ 2 ^ cd] [] :=
-  pcs_cap_complete Nat.one_le_two_pow hm.root (capSteps_of_capMem hcd hok hroot hm)
+  pcs_cap_complete Nat.one_le_two_pow (capSteps_of_capMem hcd hok hroot hm)
 
 /-- **`pcs_cap` holds on the cap a walk's openings give**, laid in memory level by level: the
 labelling's nodes (`labelOf`), flagged where a path passes (`capFlag`). -/
