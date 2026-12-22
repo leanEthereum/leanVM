@@ -44,7 +44,7 @@ theorem c1431_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineSta
   have hsame : ∀ x, st'.data.dmem.get? x = st.data.dmem.get? x := fun x =>
     hm.sameOutside_within hA.wf hw x fun h => (not_inLim_nil h).elim
   refine ⟨h1, h2, ?_, fun x hx => (hsame x).trans (hb0.2 x hx), h3, (hm.df.trans rfl).trans hb0.1⟩
-  exact QRows.post (hrows.frame fun i _ => hsame _)
+  exact Shape.Rows.post (hrows.frame fun i _ => hsame _)
 
 end
 

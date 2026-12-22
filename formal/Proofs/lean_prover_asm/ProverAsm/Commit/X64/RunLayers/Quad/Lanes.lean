@@ -75,8 +75,8 @@ theorem c330_432m : (c330.dirty ++ []).all (covered (σS1 13 true) [] c330 (c432
 
 /-- The block's chunks at lane `c` under the edge `σ330` (or `σ320`, which extends it). -/
 theorem chunk_σ [Kraken.Labels] {a : QuadArgs} {σ : List (Nat × Sym)} (hσ : ∀ r < 4, sv σ (64 + r) = a8 (42 + r)) {E : Env}
-    {i c : Nat} (h58 : E.vars 58 = BitVec.ofNat 64 c) (h42 : E.vars 42 = qrow a 0 i)
-    (h43 : E.vars 43 = qrow a 1 i) (h44 : E.vars 44 = qrow a 2 i) (h45 : E.vars 45 = qrow a 3 i) :
+    {i c : Nat} (h58 : E.vars 58 = BitVec.ofNat 64 c) (h42 : E.vars 42 = a.shape.row 0 i)
+    (h43 : E.vars 43 = a.shape.row 1 i) (h44 : E.vars 44 = a.shape.row 2 i) (h45 : E.vars 45 = a.shape.row 3 i) :
     ChunkG a (gOf σ E) i c := fun r hr => by
   show (sv σ (64 + r)).eval E = _
   rw [hσ r hr]
@@ -148,7 +148,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           hL.of_eq fun j hj => hj.elim (fun hj => gOf_below hj (by decide))
             fun hj => gOf_above hj.1 (by decide),
           chunk_σ (E := E) sv330 h58 h42 h43 h44 h45, fun h => absurd h (by decide),
-          QRows.of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
+          rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
       · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
@@ -196,7 +196,7 @@ theorem c306_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {s 
           hL.of_eq fun j hj => hj.elim (fun hj => gOf_below hj (by decide))
             fun hj => gOf_above hj.1 (by decide),
           chunk_σ (E := E) sv320 h58 h42 h43 h44 h45, fun _ => hsrc,
-          QRows.of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
+          rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
             hrows⟩, hlt g' rfl rfl⟩))))
       · refine fresh_chunks h hS (hk hm) hR' (by decide) hi hc fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr

@@ -128,7 +128,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_229n hx)) rfl rfl rfl
       (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj =>
         gOf_below hj (by decide)) rfl rfl, i, hi, 0, by omega, by omega, ?_,
-        QRows.of_scr h hA.wf hm (writes_of_edgeOkF e193_229n) hscr hrows⟩,
+        rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_229n) hscr hrows⟩,
         hlt (gOf σ193n E) rfl rfl 5 (by decide) (by decide)⟩)⟩))
     unfold LaneG
     rw [hs]
@@ -142,7 +142,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_306n hx)) rfl rfl rfl
       (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj =>
         gOf_below hj (by decide)) rfl rfl, i, hi, 0, by omega, ?_,
-        QRows.of_scr h hA.wf hm (writes_of_edgeOkF e193_306n) hscr hrows⟩,
+        rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_306n) hscr hrows⟩,
         hlt (gOf σ193n E) rfl rfl 1 (by decide) (by decide)⟩)⟩))
     unfold LaneG
     rw [hs]
@@ -157,7 +157,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     rw [hs] at hsrc
     obtain ⟨e46, hfr⟩ := hsrc
     have e56 : E.vars 56 = BitVec.ofNat 64 a.n := h56
-    have hld : ∀ s, 1 ≤ s → s < 4 → (Sym.load 4 (584 + 8 * s) 8).eval E = srow a p s i :=
+    have hld : ∀ s, 1 ≤ s → s < 4 → (Sym.load 4 (584 + 8 * s) 8).eval E = a.shape.srow p s i :=
       fun s h1 h4 => frame_load hR4 (hfr s h1 h4)
     have hlane : LaneG a (gOf σ193s E) true i 0 := by
       unfold LaneG
@@ -165,13 +165,13 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
       refine ⟨h41, h42, h43, h44, h45, rfl, rfl, e46, ?_, hld 1 (by omega) (by omega),
         hld 2 (by omega) (by omega), hld 3 (by omega) (by omega), ?_, ?_, ?_, ?_, ?_⟩
       · show (plusN (.var 46)).eval E = _
-        rw [eval_plusN e56, show (Sym.var 46).eval E = g 46 from rfl, e46, srow_succ]
+        rw [eval_plusN e56, show (Sym.var 46).eval E = g 46 from rfl, e46, ← QuadArgs.shape_n, Shape.srow_succ]
       · show (plusN (.load 4 592 8)).eval E = _
-        rw [eval_plusN e56, hld 1 (by omega) (by omega), srow_succ]
+        rw [eval_plusN e56, hld 1 (by omega) (by omega), ← QuadArgs.shape_n, Shape.srow_succ]
       · show (plusN (.load 4 600 8)).eval E = _
-        rw [eval_plusN e56, hld 2 (by omega) (by omega), srow_succ]
+        rw [eval_plusN e56, hld 2 (by omega) (by omega), ← QuadArgs.shape_n, Shape.srow_succ]
       · show (plusN (.load 4 608 8)).eval E = _
-        rw [eval_plusN e56, hld 3 (by omega) (by omega), srow_succ]
+        rw [eval_plusN e56, hld 3 (by omega) (by omega), ← QuadArgs.shape_n, Shape.srow_succ]
       · exact (hld 2 (by omega) (by omega)).trans (by simp)
       · exact (hld 3 (by omega) (by omega)).trans (by simp)
     have hlow : ∀ j < 32, gOf σ193s E j = g j := fun j hj => gOf_below hj (by decide)
@@ -183,7 +183,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     refine .done _ (.inr (.inl ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_306s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_306s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0, by omega,
-        hlane, QRows.of_scr h hA.wf hm (writes_of_edgeOkF e193_306s) hscr hrows⟩,
+        hlane, rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_306s) hscr hrows⟩,
         hlt (gOf σ193s E) rfl rfl 1 (by decide) (by decide)⟩)⟩))
   · -- the tail, a source
     have c0' : CmpOp.apply .ult .W64 (g 56) (BitVec.ofNat 64 8) = true := by
@@ -193,7 +193,7 @@ theorem c193_step (hp : Placed code k) (h : QuadPre S a m0) (hS : 800 ≤ S) {g 
     refine .done _ (.inr (.inr ⟨true, Lone.At2.split (to_lp0 h hS hA hb0 hG hm hpc e193_229s hlim
       (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c193_229s hx)) rfl rfl rfl
       (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hq.of_low hb' hlow rfl rfl, i, hi, 0,
-        by omega, by omega, hlane, QRows.of_scr h hA.wf hm (writes_of_edgeOkF e193_229s) hscr hrows⟩,
+        by omega, by omega, hlane, rows_of_scr h hA.wf hm (writes_of_edgeOkF e193_229s) hscr hrows⟩,
         hlt (gOf σ193s E) rfl rfl 5 (by decide) (by decide)⟩)⟩))
 
 end

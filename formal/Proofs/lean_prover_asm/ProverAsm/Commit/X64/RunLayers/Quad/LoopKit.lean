@@ -9,7 +9,7 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.Bfly
 The inner loop takes group `i`'s lanes `c … c + 7`, from lane `c` at its head `c306`. Lane `l` of
 group `i` starts as the input's four words `xin a d0 i l r`, row `r` the group's row in slab `r`.
 The first stage (twiddle `0`) takes the pairs of rows `(0, 2)` and `(1, 3)` to `y1`; the second
-(twiddle `1`) the pair `(0, 1)`, the third (twiddle `2`) the pair `(2, 3)`: `grpOut` (`grpOut_eq`).
+(twiddle `1`) the pair `(0, 1)`, the third (twiddle `2`) the pair `(2, 3)`: `Shape.out` (`grpOut_eq`).
 
 - `QL` (`Inv.lean`): the facts every cut of the loop carries: `P11`, the twiddles, `quarter`
   (`55`), `num_ntts` (`56`);
@@ -43,7 +43,7 @@ theorem run4 (t : Array K) (x0 x1 x2 x3 : K) :
     List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
 
 /-- Row `r`'s word of lane `l` of group `i` in the input `d0`. -/
-def xin (a : QuadArgs) (d0 : DataMem) (i l r : Nat) : K := qinAt a d0 (r * a.q + i) l
+def xin (a : QuadArgs) (d0 : DataMem) (i l r : Nat) : K := a.shape.inAt d0 (r * a.q + i) l
 
 /-- Row `r`'s word of lane `l` of group `i` after the first stage. -/
 def y1 (a : QuadArgs) (d0 : DataMem) (i l r : Nat) : K :=
@@ -52,12 +52,12 @@ def y1 (a : QuadArgs) (d0 : DataMem) (i l r : Nat) : K :=
 
 /-- **A lane after the schedule**, from the first stage's words. -/
 theorem grpOut_eq (a : QuadArgs) (d0 : DataMem) (i l : Nat) :
-    grpOut a d0 i l =
+    a.shape.out d0 i l =
       [(bfly (a.tws.getD 1 0) (y1 a d0 i l 0) (y1 a d0 i l 1)).1,
         (bfly (a.tws.getD 1 0) (y1 a d0 i l 0) (y1 a d0 i l 1)).2,
         (bfly (a.tws.getD 2 0) (y1 a d0 i l 2) (y1 a d0 i l 3)).1,
         (bfly (a.tws.getD 2 0) (y1 a d0 i l 2) (y1 a d0 i l 3)).2] := by
-  simp only [grpOut, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
+  simp only [Shape.out, QuadArgs.shape, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons_append, run4, y1, xin]
   simp
 
@@ -74,22 +74,22 @@ rows in the block (`42` to `45`), lane `c` (`58`); with a source, its first row 
 group's (`47`), its other rows (`61` to `63`) and the next group's (`72` to `74`), its rows `2` and
 `3` at lane `c` (`59`, `60`); without, `46` and `47` zero. -/
 def LaneG (a : QuadArgs) (g : Nat → BitVec 64) (s : Bool) (i c : Nat) : Prop :=
-  g 41 = BitVec.ofNat 64 i ∧ g 42 = qrow a 0 i ∧ g 43 = qrow a 1 i ∧ g 44 = qrow a 2 i ∧
-    g 45 = qrow a 3 i ∧ g 58 = BitVec.ofNat 64 c ∧
+  g 41 = BitVec.ofNat 64 i ∧ g 42 = a.shape.row 0 i ∧ g 43 = a.shape.row 1 i ∧ g 44 = a.shape.row 2 i ∧
+    g 45 = a.shape.row 3 i ∧ g 58 = BitVec.ofNat 64 c ∧
     match a.src with
     | none => s = false ∧ g 46 = 0 ∧ g 47 = 0
-    | some (p, _) => s = true ∧ g 46 = srow a p 0 i ∧ g 47 = srow a p 0 (i + 1) ∧
-        g 61 = srow a p 1 i ∧ g 62 = srow a p 2 i ∧ g 63 = srow a p 3 i ∧
-        g 72 = srow a p 1 (i + 1) ∧ g 73 = srow a p 2 (i + 1) ∧ g 74 = srow a p 3 (i + 1) ∧
-        g 59 = srow a p 2 i + BitVec.ofNat 64 (8 * c) ∧ g 60 = srow a p 3 i + BitVec.ofNat 64 (8 * c)
+    | some (p, _) => s = true ∧ g 46 = a.shape.srow p 0 i ∧ g 47 = a.shape.srow p 0 (i + 1) ∧
+        g 61 = a.shape.srow p 1 i ∧ g 62 = a.shape.srow p 2 i ∧ g 63 = a.shape.srow p 3 i ∧
+        g 72 = a.shape.srow p 1 (i + 1) ∧ g 73 = a.shape.srow p 2 (i + 1) ∧ g 74 = a.shape.srow p 3 (i + 1) ∧
+        g 59 = a.shape.srow p 2 i + BitVec.ofNat 64 (8 * c) ∧ g 60 = a.shape.srow p 3 i + BitVec.ofNat 64 (8 * c)
 
 /-- The block's rows' chunks at lane `c` (regions `13` to `16`). -/
 def ChunkG (a : QuadArgs) (g : Nat → BitVec 64) (i c : Nat) : Prop :=
-  ∀ r < 4, g (64 + r) = qrow a r i + BitVec.ofNat 64 (8 * c)
+  ∀ r < 4, g (64 + r) = a.shape.row r i + BitVec.ofNat 64 (8 * c)
 
 /-- The source's rows' chunks at lane `c` (regions `17` to `20`). -/
 def SrcG (a : QuadArgs) (g : Nat → BitVec 64) (i c : Nat) : Prop :=
-  ∃ p len, a.src = some (p, len) ∧ ∀ r < 4, g (68 + r) = srow a p r i + BitVec.ofNat 64 (8 * c)
+  ∃ p len, a.src = some (p, len) ∧ ∀ r < 4, g (68 + r) = a.shape.srow p r i + BitVec.ofNat 64 (8 * c)
 
 /-- **The lanes after the first stage**: YMM`2r` and YMM`2r+1` hold row `r`'s eight. -/
 def S1L (a : QuadArgs) (d0 : DataMem) (g : Nat → BitVec 64) (i c : Nat) : Prop :=
@@ -106,30 +106,30 @@ def S2L (a : QuadArgs) (d0 : DataMem) (g : Nat → BitVec 64) (i c : Nat) : Prop
 /-- **The inner loop's head** (`c306`): group `i`, lane `c` next with `c + 8 ≤ n`. -/
 def P306 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  QL S a m0 g d ∧ ∃ i < a.q, ∃ c, c + 8 ≤ a.n ∧ LaneG a g s i c ∧ QRows a m0.dmem d.dmem i c
+  QL S a m0 g d ∧ ∃ i < a.q, ∃ c, c + 8 ≤ a.n ∧ LaneG a g s i c ∧ a.shape.Rows m0.dmem d.dmem i c
 
 /-- **Before the loads** (`c320`, `c330`): also the chunks. -/
 def P330 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   QL S a m0 g d ∧ ∃ i < a.q, ∃ c, c + 8 ≤ a.n ∧ LaneG a g s i c ∧ ChunkG a g i c ∧
-    (s = true → SrcG a g i c) ∧ QRows a m0.dmem d.dmem i c
+    (s = true → SrcG a g i c) ∧ a.shape.Rows m0.dmem d.dmem i c
 
 /-- **The second stage** (`c405`): the lanes after the first. -/
 def P405 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   QL S a m0 g d ∧ ∃ i < a.q, ∃ c, c + 8 ≤ a.n ∧ LaneG a g s i c ∧ ChunkG a g i c ∧
-    QRows a m0.dmem d.dmem i c ∧ S1L a m0.dmem g i c
+    a.shape.Rows m0.dmem d.dmem i c ∧ S1L a m0.dmem g i c
 
 /-- **The third stage** (`c432`): the lanes after the second. -/
 def P432 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   QL S a m0 g d ∧ ∃ i < a.q, ∃ c, c + 8 ≤ a.n ∧ LaneG a g s i c ∧ ChunkG a g i c ∧
-    QRows a m0.dmem d.dmem i c ∧ S2L a m0.dmem g i c
+    a.shape.Rows m0.dmem d.dmem i c ∧ S2L a m0.dmem g i c
 
 /-- **The tail's head** (`c229`): group `i`, lane `c` next with fewer than eight lanes left. -/
 def P229 (S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  QL S a m0 g d ∧ ∃ i < a.q, ∃ c ≤ a.n, a.n < c + 8 ∧ LaneG a g s i c ∧ QRows a m0.dmem d.dmem i c
+  QL S a m0 g d ∧ ∃ i < a.q, ∃ c ≤ a.n, a.n < c + 8 ∧ LaneG a g s i c ∧ a.shape.Rows m0.dmem d.dmem i c
 
 end
 
@@ -180,48 +180,6 @@ theorem μLane_lt {a : QuadArgs} {g g' : Nat → BitVec 64} {k k' c c' : Nat} (h
 
 
 
-/-! ## The chunks at lane `c` -/
-
-/-- The source's block: where it starts in the source. -/
-def srcBlk (a : QuadArgs) (p : BitVec 64) : BitVec 64 := p + BitVec.ofNat 64 (8 * a.start)
-
-/-- Row `r`'s chunk at lane `c`, as an offset into the block. -/
-theorem qrow_chunk (a : QuadArgs) (r i c : Nat) :
-    qrow a r i + BitVec.ofNat 64 (8 * c) = a.blk + BitVec.ofNat 64 (8 * ((r * a.q + i) * a.n + c)) := by
-  rw [qrow, addr_add, Nat.mul_add]
-
-/-- The source's row `r`'s chunk at lane `c`, as an offset into the source's block. -/
-theorem srow_chunk (a : QuadArgs) (p : BitVec 64) (r i c : Nat) :
-    srow a p r i + BitVec.ofNat 64 (8 * c) =
-      srcBlk a p + BitVec.ofNat 64 (8 * ((r * a.q + i) * a.n + c)) := by
-  rw [srow, srcBlk, addr_add, addr_add, ← Nat.mul_add, ← Nat.mul_add, Nat.add_assoc]
-
-/-- A chunk of eight words of row `r` of group `i` lies in a block of `be` words. -/
-theorem chunk_in (a : QuadArgs) {i c r : Nat} (hi : i < a.q) (hr : r < 4) (hc : c + 8 ≤ a.n) :
-    8 * ((r * a.q + i) * a.n + c) + 64 ≤ 8 * a.be := by
-  have := qword_in a (r := r * a.q + i) (l := c + 7) (slab_row_lt hr hi) (by omega)
-  omega
-
-/-- Two rows' chunks at the same lane are apart. -/
-theorem chunk_apart (a : QuadArgs) {i c r r2 : Nat} (hi : i < a.q) (hc : c + 8 ≤ a.n) (hne : r ≠ r2) :
-    8 * ((r * a.q + i) * a.n + c) + 64 ≤ 8 * ((r2 * a.q + i) * a.n + c) ∨
-      8 * ((r2 * a.q + i) * a.n + c) + 64 ≤ 8 * ((r * a.q + i) * a.n + c) := by
-  rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
-  · have h1 : r * a.q + i + 1 ≤ r2 * a.q + i := by
-      have := Nat.mul_le_mul_right a.q hlt
-      rw [Nat.succ_mul] at this
-      omega
-    have := Nat.mul_le_mul_right a.n h1
-    rw [Nat.succ_mul] at this
-    omega
-  · have h1 : r2 * a.q + i + 1 ≤ r * a.q + i := by
-      have := Nat.mul_le_mul_right a.q hlt
-      rw [Nat.succ_mul] at this
-      omega
-    have := Nat.mul_le_mul_right a.n h1
-    rw [Nat.succ_mul] at this
-    omega
-
 /-! ## The loop's regions -/
 
 section
@@ -229,11 +187,11 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- The source's block, in numbers: off the stack, not wrapping, apart from the block. -/
 theorem src_toNat (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
-    (srcBlk a p).toNat + 8 * a.be ≤ 2 ^ 64 ∧
-      ((srcBlk a p).toNat + 8 * a.be ≤ (rspOf m0).toNat - S ∨
-        (rspOf m0).toNat + 8 ≤ (srcBlk a p).toNat) ∧
-      Apart (srcBlk a p) (8 * a.be) a.blk (8 * a.be) ∧
-      Mapped m0.dmem (srcBlk a p) (8 * a.be) := by
+    (a.shape.srcBlk p).toNat + 8 * a.be ≤ 2 ^ 64 ∧
+      ((a.shape.srcBlk p).toNat + 8 * a.be ≤ (rspOf m0).toNat - S ∨
+        (rspOf m0).toNat + 8 ≤ (a.shape.srcBlk p).toNat) ∧
+      Apart (a.shape.srcBlk p) (8 * a.be) a.blk (8 * a.be) ∧
+      Mapped m0.dmem (a.shape.srcBlk p) (8 * a.be) := by
   obtain ⟨-, -, -, hm, ho, hap⟩ := src_some h hs
   rw [offStack_iff (stack_facts h).1] at ho
   exact ⟨ho.1, ho.2, hap, hm⟩
@@ -279,8 +237,8 @@ stack. -/
 theorem R13_apart_src (h : QuadPre S a m0) (hS : 800 ≤ S) {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (R13 a m0)[r]? = some (b, n)) (hr4 : r = 0 ∨ r = 4) {p : BitVec 64} {len : Nat}
     (hs : a.src = some (p, len)) {x : BitVec 64} {w : Nat}
-    (h1 : (srcBlk a p).toNat ≤ x.toNat)
-    (h2 : x.toNat + w ≤ (srcBlk a p).toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
+    (h1 : (a.shape.srcBlk p).toNat ≤ x.toNat)
+    (h2 : x.toNat + w ≤ (a.shape.srcBlk p).toNat + 8 * a.be) : Apart x w b n ∧ Apart b n x w := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, hso, -, -⟩ := src_toNat h hs
   have hg := frame_geom 680 (m0 := m0) (by omega)
@@ -307,7 +265,7 @@ theorem fresh_lp (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat → B
     (hcls : ∀ r b n, 13 ≤ r → (B.regions g)[r]? = some (b, n) →
       (r ∈ B.born ∧ r ∉ B.ro ∧ a.blk.toNat ≤ b.toNat ∧ b.toNat + n ≤ a.blk.toNat + 8 * a.be) ∨
       (r ∉ B.born ∧ r ∈ B.ro ∧ ∃ p len, a.src = some (p, len) ∧
-        (srcBlk a p).toNat ≤ b.toNat ∧ b.toNat + n ≤ (srcBlk a p).toNat + 8 * a.be))
+        (a.shape.srcBlk p).toNat ≤ b.toNat ∧ b.toNat + n ≤ (a.shape.srcBlk p).toNat + 8 * a.be))
     (hnn : ∀ r r2 b n b2 n2, 13 ≤ r → 13 ≤ r2 → r2 ≠ r → (B.regions g)[r]? = some (b, n) →
       (B.regions g)[r2]? = some (b2, n2) → r ∉ B.ro → r2 ∉ B.ro → Apart b n b2 n2) :
     Fresh2 m0 d (OutB S a m0) B g 13 := by
@@ -336,7 +294,7 @@ theorem fresh_lp (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat → B
       omega
   · obtain ⟨hsnw, hso, hap, hsm⟩ := src_toNat h hs
     have hx : ∀ i < n, b + BitVec.ofNat 64 i =
-        srcBlk a p + BitVec.ofNat 64 (b.toNat - (srcBlk a p).toNat + i) := fun i hi =>
+        a.shape.srcBlk p + BitVec.ofNat 64 (b.toNat - (a.shape.srcBlk p).toNat + i) := fun i hi =>
       BitVec.eq_of_toNat_eq (by
         rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
         omega)
@@ -369,31 +327,36 @@ theorem fresh_chunks (h : QuadPre S a m0) (hS : 800 ≤ S) {B : Cut2} {g : Nat �
     (hR : B.regions g = R13 a m0 ++ L) (hro : ∀ r < 13, r ≠ 0 → r ≠ 4 → r ∈ B.ro) {i c : Nat}
     (hi : i < a.q) (hc : c + 8 ≤ a.n)
     (hrg : ∀ r b n, 13 ≤ r → (B.regions g)[r]? = some (b, n) → n = 64 ∧
-      ((∃ j < 4, r = 13 + j ∧ r ∈ B.born ∧ r ∉ B.ro ∧ b = qrow a j i + BitVec.ofNat 64 (8 * c)) ∨
+      ((∃ j < 4, r = 13 + j ∧ r ∈ B.born ∧ r ∉ B.ro ∧ b = a.shape.row j i + BitVec.ofNat 64 (8 * c)) ∨
         (∃ j < 4, r = 17 + j ∧ r ∉ B.born ∧ r ∈ B.ro ∧
-          ∃ p len, a.src = some (p, len) ∧ b = srow a p j i + BitVec.ofNat 64 (8 * c)))) :
+          ∃ p len, a.src = some (p, len) ∧ b = a.shape.srow p j i + BitVec.ofNat 64 (8 * c)))) :
     Fresh2 m0 d (OutB S a m0) B g 13 := by
   have hnw := blk_nw h
-  have hbe : ∀ j < 4, (qrow a j i + BitVec.ofNat 64 (8 * c)).toNat =
+  have hbe : ∀ j < 4, (a.shape.row j i + BitVec.ofNat 64 (8 * c)).toNat =
       a.blk.toNat + 8 * ((j * a.q + i) * a.n + c) := fun j hj => by
-    have := chunk_in a hi hj hc
-    rw [qrow_chunk, toNat_add_ofNat _ _ (by omega)]
+    have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
+    simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
+    rw [Shape.row_chunk, QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk,
+      toNat_add_ofNat _ _ (by omega)]
   refine fresh_lp h hS hk hR hro (fun r b n hr hb => ?_) fun r r2 b n b2 n2 hr hr2 hne hb hb2 hro1 hro2 => ?_
   · obtain ⟨rfl, ⟨j, hj, rfl, hbr, hro', rfl⟩ | ⟨j, hj, rfl, hbr, hro', p, len, hs, rfl⟩⟩ :=
       hrg r b n hr hb
-    · have := chunk_in a hi hj hc
+    · have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
+      simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
       exact .inl ⟨hbr, hro', by rw [hbe j hj]; omega, by rw [hbe j hj]; omega⟩
     · obtain ⟨hsnw, -⟩ := src_toNat h hs
-      have := chunk_in a hi hj hc
-      have he : (srow a p j i + BitVec.ofNat 64 (8 * c)).toNat =
-          (srcBlk a p).toNat + 8 * ((j * a.q + i) * a.n + c) := by
-        rw [srow_chunk, toNat_add_ofNat _ _ (by omega)]
+      have := Shape.chunk_in (s := a.shape) (w := 8) hi hj hc (by decide)
+      simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_be] at this
+      have he : (a.shape.srow p j i + BitVec.ofNat 64 (8 * c)).toNat =
+          (a.shape.srcBlk p).toNat + 8 * ((j * a.q + i) * a.n + c) := by
+        rw [Shape.srow_chunk, QuadArgs.shape_q, QuadArgs.shape_n, toNat_add_ofNat _ _ (by omega)]
       exact .inr ⟨hbr, hro', p, len, hs, by rw [he]; omega, by rw [he]; omega⟩
   · obtain ⟨rfl, ⟨j, hj, rfl, -, -, rfl⟩ | ⟨j, hj, rfl, -, hro', -⟩⟩ := hrg r b n hr hb
     · obtain ⟨rfl, ⟨j2, hj2, rfl, -, -, rfl⟩ | ⟨j2, hj2, rfl, -, hro2', -⟩⟩ := hrg r2 b2 n2 hr2 hb2
       · unfold Apart
         rw [hbe j hj, hbe j2 hj2]
-        have := chunk_apart a (i := i) hi hc (show j ≠ j2 by omega)
+        have := Shape.chunk_apart (s := a.shape) (i := i) (w := 8) hi hc (show j ≠ j2 by omega)
+        simp only [QuadArgs.shape_q, QuadArgs.shape_n] at this
         omega
       · exact absurd hro2' hro2
     · exact absurd hro' hro1
@@ -441,10 +404,10 @@ theorem LaneG.of_eq {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : Lane
 
 /-- **A source row is not null**, its rows not empty. -/
 theorem srow_ne (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len))
-    {i j : Nat} (hi : i < a.q) (hj : j < 4) (hn : 0 < a.n) : srow a p j i ≠ 0 := by
+    {i j : Nat} (hi : i < a.q) (hj : j < 4) (hn : 0 < a.n) : a.shape.srow p j i ≠ 0 := by
   obtain ⟨hp0, hnw, rfl, -⟩ := src_some h hs
   obtain ⟨-, hbl, -, -⟩ := nums h
-  have hr := slab_row_lt hj hi
+  have hr := Shape.slab_row_lt hj hi
   have hm : (j * a.q + i) * a.n + a.n ≤ a.be := by
     have := Nat.mul_le_mul_right a.n (show j * a.q + i + 1 ≤ 4 * a.q by omega)
     rw [Nat.succ_mul] at this
@@ -454,7 +417,8 @@ theorem srow_ne (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = s
   have hp : 0 < p.toNat := Nat.pos_of_ne_zero fun h0 => hp0 (BitVec.eq_of_toNat_eq (by simpa using h0))
   intro h0
   have h1 := congrArg BitVec.toNat h0
-  rw [srow, toNat_add_ofNat _ _ (by omega)] at h1
+  rw [Shape.srow, QuadArgs.shape_start, QuadArgs.shape_q, QuadArgs.shape_n,
+    toNat_add_ofNat _ _ (by omega)] at h1
   simp at h1
   omega
 
@@ -528,15 +492,17 @@ theorem frames_scr (h : QuadPre S a m0) (hS : 800 ≤ S) {E : Env} {L : List (Bi
   scr_of_inLim h hS (by rw [hR]; rfl) (.inl (by rw [hR]; rfl)) hl hx
 
 /-- **The block where a leaf writes only scratch.** -/
-theorem QRows.of_scr (h : QuadPre S a m0) {E : Env} (hwf : E.WFRo) {Sy : SState}
+theorem rows_of_scr (h : QuadPre S a m0) {E : Env} (hwf : E.WFRo) {Sy : SState}
     {d' : MachineData} (hm : Match E Sy d') {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : ∀ x, InLim E lim x → scratch m0 S x) {d0 : DataMem}
-    {j c : Nat} (hq : QRows a d0 E.mem0 j c) : QRows a d0 d'.dmem j c := by
+    {j c : Nat} (hq : a.shape.Rows d0 E.mem0 j c) : a.shape.Rows d0 d'.dmem j c := by
   obtain ⟨hS0, -⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, -, hbo⟩ := pre_parts h
   have hnw := blk_nw h
   rw [offStack_iff hS0] at hbo
-  refine hq.frame fun i hi => hm.sameOutside_within hwf hw _ fun hx => ?_
+  refine hq.frame fun i hi => ?_
+  simp only [QuadArgs.shape_be, QuadArgs.shape_blk] at hi ⊢
+  refine hm.sameOutside_within hwf hw _ fun hx => ?_
   have hs := hl _ hx
   rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hs
   omega
@@ -551,14 +517,6 @@ theorem frame_load [Kraken.Labels] {E : Env} (hR4 : E.regions[4]? = some (fBase 
   exact ofNat_word hw
 
 omit [Host] in
-/-- Row `s` of the next group in the source: `n` words on. -/
-theorem srow_succ (a : QuadArgs) (p : BitVec 64) (s i : Nat) :
-    srow a p s i + BitVec.ofNat 64 (8 * a.n) = srow a p s (i + 1) := by
-  rw [srow, srow, BitVec.add_assoc, ← BitVec.ofNat_add]
-  congr 2
-  ring
-
-omit [Host] in
 /-- **Group `i`'s rows without a source.** -/
 theorem LaneG.src_false {g : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g false i c) :
     a.src = none ∧ g 46 = 0 ∧ g 47 = 0 := by
@@ -571,10 +529,10 @@ theorem LaneG.src_false {g : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g fals
 omit [Host] in
 /-- **Group `i`'s rows with a source.** -/
 theorem LaneG.src_true {g : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g true i c) :
-    ∃ p len, a.src = some (p, len) ∧ g 46 = srow a p 0 i ∧ g 47 = srow a p 0 (i + 1) ∧
-      g 61 = srow a p 1 i ∧ g 62 = srow a p 2 i ∧ g 63 = srow a p 3 i ∧
-      g 72 = srow a p 1 (i + 1) ∧ g 73 = srow a p 2 (i + 1) ∧ g 74 = srow a p 3 (i + 1) ∧
-      g 59 = srow a p 2 i + BitVec.ofNat 64 (8 * c) ∧ g 60 = srow a p 3 i + BitVec.ofNat 64 (8 * c) := by
+    ∃ p len, a.src = some (p, len) ∧ g 46 = a.shape.srow p 0 i ∧ g 47 = a.shape.srow p 0 (i + 1) ∧
+      g 61 = a.shape.srow p 1 i ∧ g 62 = a.shape.srow p 2 i ∧ g 63 = a.shape.srow p 3 i ∧
+      g 72 = a.shape.srow p 1 (i + 1) ∧ g 73 = a.shape.srow p 2 (i + 1) ∧ g 74 = a.shape.srow p 3 (i + 1) ∧
+      g 59 = a.shape.srow p 2 i + BitVec.ofNat 64 (8 * c) ∧ g 60 = a.shape.srow p 3 i + BitVec.ofNat 64 (8 * c) := by
   obtain ⟨-, -, -, -, -, -, hs⟩ := hL
   revert hs
   cases h : a.src with
@@ -605,19 +563,19 @@ theorem src_same (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
     (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
-    ∀ i < 8 * a.be, st.data.dmem.get? (srcBlk a p + BitVec.ofNat 64 i) =
-      m0.dmem.get? (srcBlk a p + BitVec.ofNat 64 i) := by
+    ∀ i < 8 * a.be, st.data.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 i) =
+      m0.dmem.get? (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hsnw, hso, hap, hsm⟩ := src_toNat h hs
   have hnw := blk_nw h
   have hg := frame_geom 680 (m0 := m0) (by omega)
   unfold Apart at hap
   intro i hi
-  have hx : (srcBlk a p + BitVec.ofNat 64 i).toNat = (srcBlk a p).toNat + i :=
+  have hx : (a.shape.srcBlk p + BitVec.ofNat 64 i).toNat = (a.shape.srcBlk p).toNat + i :=
     toNat_add_ofNat _ _ (by omega)
-  have hnb : ¬InRange a.blk (8 * a.be) (srcBlk a p + BitVec.ofNat 64 i) := by
+  have hnb : ¬InRange a.blk (8 * a.be) (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
     rw [inRange_iff hnw, hx]; omega
-  have hns : ¬scratch m0 S (srcBlk a p + BitVec.ofNat 64 i) := by
+  have hns : ¬scratch m0 S (a.shape.srcBlk p + BitVec.ofNat 64 i) := by
     rw [scratch_iff hS0, hx]; omega
   refine hA.frame _ fun hc => ?_
   rcases hc with hc | hc | hc | hc
@@ -635,16 +593,19 @@ omit [Host] in
 /-- **A word of the block's rows' chunks at lane `c`** (regions `13` to `16`), not yet done: the
 input's, without a source. -/
 theorem ld_blk [Kraken.Labels] {E : Env} {d0 : DataMem} {i c : Nat}
-    (hreg : ∀ s < 4, E.regions[13 + s]? = some (qrow a s i + BitVec.ofNat 64 (8 * c), 64))
-    (hrows : QRows a d0 E.mem0 i c) (hi : i < a.q) (hc : c + 8 ≤ a.n) (hs : a.src = none)
+    (hreg : ∀ s < 4, E.regions[13 + s]? = some (a.shape.row s i + BitVec.ofNat 64 (8 * c), 64))
+    (hrows : a.shape.Rows d0 E.mem0 i c) (hi : i < a.q) (hc : c + 8 ≤ a.n) (hs : a.src = none)
     {s h t : Nat} (hs4 : s < 4) (hh : h < 2) (ht : t < 4) :
     K.ofLane (UInt64.ofBitVec (E.load (13 + s) (32 * h + 8 * t) 8)) = xin a d0 i (c + 4 * h + t) s := by
-  rw [kAt_load (hreg s hs4), qrow_chunk, addr_add,
+  rw [kAt_load (hreg s hs4), Shape.row_chunk, QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk,
+    addr_add,
     show 8 * ((s * a.q + i) * a.n + c) + (32 * h + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * h + t))
       by ring]
-  have he := (hrows i hi (c + 4 * h + t) (by omega) s hs4).2 (by unfold Lone.Done; omega)
-  unfold qblkAt at he
-  rw [he, xin, qinAt, QuadArgs.inPtr, hs, Option.map_none, Option.getD_none, QuadArgs.blk, addr_add]
+  have he := (hrows i hi (c + 4 * h + t) (by simp only [QuadArgs.shape_n]; omega) s hs4).2
+    (by unfold Done; omega)
+  unfold Shape.blkAt at he
+  simp only [QuadArgs.shape_q, QuadArgs.shape_n, QuadArgs.shape_blk] at he
+  rw [he, xin, Shape.inAt, QuadArgs.shape_inPtr, QuadArgs.shape_start, QuadArgs.shape_n, QuadArgs.inPtr, hs, Option.map_none, Option.getD_none, QuadArgs.blk, addr_add]
   congr 2
   ring
 
@@ -654,23 +615,27 @@ theorem ld_src (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st)
     (hd : ∀ x, InLim (A.envAt k g st.data) A.dirty x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) {i c : Nat}
-    (hreg : ∀ s < 4, (A.regions g)[17 + s]? = some (srow a p s i + BitVec.ofNat 64 (8 * c), 64))
+    (hreg : ∀ s < 4, (A.regions g)[17 + s]? = some (a.shape.srow p s i + BitVec.ofNat 64 (8 * c), 64))
     (hi : i < a.q) (hc : c + 8 ≤ a.n) {s w t : Nat} (hs4 : s < 4) (hw4 : w < 2) (ht : t < 4) :
     K.ofLane (UInt64.ofBitVec ((A.envAt k g st.data).load (17 + s) (32 * w + 8 * t) 8)) =
       xin a m0.dmem i (c + 4 * w + t) s := by
-  rw [kAt_load (env := A.envAt k g st.data) (hreg s hs4), srow_chunk, addr_add,
+  rw [kAt_load (env := A.envAt k g st.data) (hreg s hs4), Shape.srow_chunk, QuadArgs.shape_q,
+    QuadArgs.shape_n, addr_add,
     show 8 * ((s * a.q + i) * a.n + c) + (32 * w + 8 * t) = 8 * ((s * a.q + i) * a.n + (c + 4 * w + t))
       by ring]
-  have hw := qword_in a (r := s * a.q + i) (l := c + 4 * w + t) (slab_row_lt hs4 hi) (by omega)
-  have he : kAt st.data.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) =
-      kAt m0.dmem (srcBlk a p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) := by
+  have hw := Shape.word_in (s := a.shape) (r := s * a.q + i) (l := c + 4 * w + t) (Shape.slab_row_lt hs4 hi)
+    (by simp only [QuadArgs.shape_n]; omega)
+  simp only [QuadArgs.shape_n, QuadArgs.shape_be] at hw
+  have he : kAt st.data.dmem (a.shape.srcBlk p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) =
+      kAt m0.dmem (a.shape.srcBlk p + BitVec.ofNat 64 (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)))) := by
     unfold kAt
     rw [wordOf_congr (d := m0.dmem) fun j hj => by
       have := src_same h hS hA hd hs (8 * ((s * a.q + i) * a.n + (c + 4 * w + t)) + j) (by omega)
       rw [← addr_add] at this
       exact this]
   show kAt st.data.dmem _ = _
-  rw [he, xin, qinAt, QuadArgs.inPtr, hs, Option.map_some, Option.getD_some, srcBlk, addr_add]
+  rw [he, xin, Shape.inAt, QuadArgs.shape_inPtr, QuadArgs.shape_start, QuadArgs.shape_n, QuadArgs.inPtr,
+    hs, Option.map_some, Option.getD_some, Shape.srcBlk, QuadArgs.shape_start, addr_add]
   congr 3
   ring
 

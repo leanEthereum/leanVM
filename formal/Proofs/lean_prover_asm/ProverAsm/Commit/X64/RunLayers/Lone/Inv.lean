@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Lone.Entry
+public import ProverAsm.Commit.X64.RunLayers.Rows
 
 /-!
 # The lone-layer closure: the block's invariant and the loops' facts
@@ -35,9 +36,6 @@ def blkAt (a : LoneArgs) (d : DataMem) (r l : Nat) : K :=
 def inAt (a : LoneArgs) (d : DataMem) (r l : Nat) : K :=
   kAt d (a.inPtr + BitVec.ofNat 64 (8 * (a.start + r * a.n + l)))
 
-/-- Lane `l` of row pair `r` is done at `(j, c)`: a row pair before `j`, or a lane before `c` of
-row pair `j`. -/
-def Done (j c r l : Nat) : Prop := r < j ∨ (r = j ∧ l < c)
 
 /-- **The block at `(j, c)`**: the done pairs of words hold their butterfly of the input `d0`'s, the
 others the input. -/
