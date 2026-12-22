@@ -29,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit LeanVM.Paramete
 /-- A slot job's claim, on the claims a dispatch of `n` tasks makes; nothing on the others. -/
 def slotGEff (y : SlotView) (n : Nat) (val : Nat → List E) (out : Nat → DataMem → DataMem)
     (c : Claim) (d : DataMem) : DataMem :=
-  if ClaimOf y.T n c then slotJobEff y val out c d else d
+  if c.start < c.stop ∧ c.stop ≤ n ∧ c.worker < y.T then slotJobEff y val out c d else d
 
 /-- The bytes a claim of a dispatch of `n` tasks writes. -/
 def slotGW (y : SlotView) (n : Nat) (outW : Nat → BitVec 64 → Prop) (c : Claim) (p : BitVec 64) :
@@ -61,8 +61,7 @@ namespace SlotView
 variable {y : SlotView}
 
 /-- A slot's bytes are in the slots' array. -/
-theorem slotB_in (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y.stride * y.T < 2 ^ 64)
-    {w : Nat} (hw : w < y.T) {p : BitVec 64} (h : y.SlotB w p) : y.Slots p := by
+theorem slotB_in (hst : 8 + 24 * y.k ≤ y.stride) {w : Nat} (hw : w < y.T) {p : BitVec 64} (h : y.SlotB w p) : y.Slots p := by
   have : y.stride * w + y.stride ≤ y.stride * y.T := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hw
   unfold SlotB slot InRange off at h
@@ -94,12 +93,20 @@ variable {y : SlotView} {n : Nat} {val : Nat → List E} {out : Nat → DataMem 
   {outW : Nat → BitVec 64 → Prop}
 
 /-- A byte a claim of a dispatch writes is a slot's or an output's. -/
-theorem slotGW_cases (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y.stride * y.T < 2 ^ 64)
+theorem slotGW_cases (hst : 8 + 24 * y.k ≤ y.stride)
     {c : Claim} {p : BitVec 64} (h : slotGW y n outW c p) :
     y.Slots p ∨ ∃ i < n, outW i p := by
   obtain ⟨hc, h | ⟨i, -, hi, hw⟩⟩ := h
-  · exact .inl (SlotView.slotB_in hst hnw hc.2.2 h)
+  · exact .inl (SlotView.slotB_in hst hc.2.2 h)
   · exact .inr ⟨i, by have := hc.2.1; omega, hw⟩
+
+theorem slotGEff_of {c : Claim} (hc : ClaimOf y.T n c) (d : DataMem) :
+    slotGEff y n val out c d = slotJobEff y val out c d :=
+  ite_eq_left hc
+
+theorem slotGEff_not {c : Claim} (hc : ¬ ClaimOf y.T n c) (d : DataMem) :
+    slotGEff y n val out c d = d :=
+  ite_eq_right hc
 
 theorem k_lt (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y.stride * y.T < 2 ^ 64)
     {w : Nat} (hw : w < y.T) : 8 + 24 * y.k < 2 ^ 64 := by
@@ -113,18 +120,16 @@ theorem slot_confined (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ∀ j < n, ¬ outW j (cell + BitVec.ofNat 64 i)) :
     Confined (slotGEff y n val out) (slotGW y n outW) (slotGW y n outW) cell := by
   refine ⟨fun c d p hp ↦ ?_, fun c d d' hdd p hp ↦ ?_, fun c i hi ↦ ?_⟩
-  · unfold slotGEff
-    split
-    · rename_i hc
+  · by_cases hc : ClaimOf y.T n c
+    · rw [slotGEff_of hc]
       exact slotJobEff_same (k_lt hst hnw hc.2.2) h c d fun hw ↦ hp ⟨hc, hw⟩
-    · rfl
-  · unfold slotGEff
-    rw [if_pos hp.1, if_pos hp.1]
+    · rw [slotGEff_not hc]
+  · rw [slotGEff_of hp.1, slotGEff_of hp.1]
     exact slotJobEff_agree (k_lt hst hnw hp.1.2.2) h c
-      (fun i q hw hs ↦ ha.slots i q hw (SlotView.slotB_in hst hnw hp.1.2.2 hs))
+      (fun i q hw hs ↦ ha.slots i q hw (SlotView.slotB_in hst hp.1.2.2 hs))
       (fun q hq ↦ hdd q (.inr ⟨hp.1, hq⟩)) hp.2
   · have hn : ¬ slotGW y n outW c (cell + BitVec.ofNat 64 i) := fun hw ↦ by
-      rcases slotGW_cases hst hnw hw with hs | ⟨j, hj, hw⟩
+      rcases slotGW_cases hst hw with hs | ⟨j, hj, hw⟩
       · exact (hcell i hi).1 hs
       · exact (hcell i hi).2 j hj hw
     exact ⟨hn, hn⟩
@@ -138,8 +143,8 @@ theorem slot_raceFree (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y
   have ⟨hc', hp'⟩ : slotGW y n outW c' p := hp'.elim id id
   rcases hp with hs | ⟨i, hi1, hi2, hoi⟩ <;> rcases hp' with hs' | ⟨j, hj1, hj2, hoj⟩
   · exact SlotView.slotB_apart hst hnw hc.2.2 hc'.2.2 hcc.1 hs hs'
-  · exact ha.slots j p hoj (SlotView.slotB_in hst hnw hc.2.2 hs)
-  · exact ha.slots i p hoi (SlotView.slotB_in hst hnw hc'.2.2 hs')
+  · exact ha.slots j p hoj (SlotView.slotB_in hst hc.2.2 hs)
+  · exact ha.slots i p hoi (SlotView.slotB_in hst hc'.2.2 hs')
   · exact ha.apart i j p (by rcases hcc.2 with h | h <;> omega) hoi hoj
 
 /-- **Concurrent claims of a dispatch commute.** -/
@@ -151,10 +156,9 @@ theorem slot_commute (hst : 8 + 24 * y.k ≤ y.stride) (hnw : y.slots.toNat + y.
 
 theorem slotGEff_kept (h : OutLocal out outW) (c : Claim) (d : DataMem) :
     Kept d (slotGEff y n val out c d) := by
-  unfold slotGEff
-  split
-  · exact slotJobEff_kept h c d
-  · exact fun _ hp ↦ hp
+  by_cases hc : ClaimOf y.T n c
+  · rw [slotGEff_of hc]; exact slotJobEff_kept h c d
+  · rw [slotGEff_not hc]; exact fun _ hp ↦ hp
 
 /-- **The job's invariant reads no byte a claim of a dispatch writes**: the outputs are in `W`, and
 neither the environment's words nor the `tls_index` are. -/
@@ -168,7 +172,7 @@ theorem slot_invFrame [Kraken.Labels] {P : DataMem → Prop} {inputs W : BitVec 
   intro d d' ⟨hI, hR, hRd, hap, hWs, hm⟩ hk hs
   obtain ⟨hwords, hsm, hsnw, hst, htls, htlsS⟩ := hI
   have hout : ∀ p, ¬ y.Slots p → ¬ W p → d'.get? p = d.get? p := fun p h1 h2 ↦
-    hs p fun ⟨c, hc⟩ ↦ (slotGW_cases hst hsnw hc).elim h1 fun ⟨i, hi, hw⟩ ↦ h2 (hW i hi p hw)
+    hs p fun ⟨c, hc⟩ ↦ (slotGW_cases hst hc).elim h1 fun ⟨i, hi, hw⟩ ↦ h2 (hW i hi p hw)
   refine ⟨⟨fun w hw ↦ ⟨(hwords w hw).1.of_agree fun i hi ↦
       hout _ ((hwords w hw).2.2 i hi) (hwW w hw i hi), (hwords w hw).2.1, (hwords w hw).2.2⟩,
     fun i hi ↦ hk _ (hsm i hi), hsnw, hst,

@@ -13,14 +13,14 @@ task's values `val i` at the buffer and `Q i` of the memory after (`TaskPost`). 
 contract (`RmsSpec`, `FamsSpec`, `VMessageSpec`, `VFoldSpec`) gives it.
 
 `OutsOk` ties the closure's other outputs to the job's effect: the bytes `Q i` states are `out i`'s,
-`out i` writes only them (`OutLocal`), and they lie in the job's `W`, not wrapping, pairwise apart and
+`out i` writes only them (`OutLocal`, `loc`), and they lie in the job's `W`, not wrapping, pairwise apart and
 nonempty.
 -/
 
 namespace ProverAsm.Bus.X64.Products
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open LeanVM.Parameters
+open LeanVM.Parameters ProverAsm.Statement.Bus
 
 @[expose] public section
 
@@ -40,7 +40,7 @@ the regions are in `W`, nonempty, not wrapping and pairwise apart; each value is
 structure OutsOk (y : SlotView) (tasks : Nat) (W : BitVec 64 → Prop) (val : Nat → List E)
     (out : Nat → DataMem → DataMem) (outs : Nat → List (BitVec 64 × Nat))
     (Q : Nat → DataMem → Prop) : Prop where
-  local : OutLocal out fun i p ↦ InRegions (outs i) p
+  loc : OutLocal out fun i p ↦ InRegions (outs i) p
   inW : ∀ i < tasks, ∀ p, InRegions (outs i) p → W p
   pos : ∀ i < tasks, ∀ r ∈ outs i, 0 < r.2
   noWrap : ∀ i < tasks, ∀ r ∈ outs i, NoWrap r.1 r.2
@@ -52,7 +52,7 @@ structure OutsOk (y : SlotView) (tasks : Nat) (W : BitVec 64 → Prop) (val : Na
 theorem outsOk_none (y : SlotView) (tasks : Nat) (W : BitVec 64 → Prop) (val : Nat → List E)
     (hlen : ∀ i < tasks, (val i).length = y.k) :
     OutsOk y tasks W val (fun _ d ↦ d) (fun _ ↦ []) (fun _ _ ↦ True) where
-  local := ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
+  loc := ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil,
     fun _ _ _ h ↦ h⟩
   inW _ _ _ h := absurd h.choose_spec.1 List.not_mem_nil
   pos _ _ _ h := absurd h List.not_mem_nil
