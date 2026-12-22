@@ -26,6 +26,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusLayoutOf",
+  "ProverAsmBusLayoutTables",
 ]
 
 [leanOptions]
@@ -157,6 +158,13 @@ globs = ["ProverAsm.Keccak.X64.+"]
 name = "ProverAsmBusLayoutOf"
 roots = []
 globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `verifier::layout::tables` and the verifier's code it calls against their contracts
+# (`ProverAsm/Bus/X64/LayoutTables*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutTables"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutTables.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

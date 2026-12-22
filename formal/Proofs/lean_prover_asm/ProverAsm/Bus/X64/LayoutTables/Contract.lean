@@ -1,0 +1,287 @@
+module
+
+public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.Bus.Layout
+public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import ProverAsm.Model.Layout.Verifier.Tables
+
+/-!
+# The contracts of `verifier::layout::tables` and its callees
+
+`verifier::layout::tables() -> Vec<Table>` and the verifier's code it calls (`Code/Verifier`, ingested as
+component C13), each stated against the Rust-shaped model of `Model/Layout/Verifier` (`tablesRs`, `col`,
+`FormRs.add`, ...). The field `E` is the verifier's `verifier::field::E`, three `u64` limbs `c0`, `c1`, `c2` at
+`0`, `8`, `16`, the model's `E` (`Spec/Field.lean`). Its product `<E as Mul>::mul` is the verifier's own portable
+code (`verifier::field::clmul`, integer and `vpmuludq` multiplies of masked words), not the prover's
+`primitives::field` product (`pclmulqdq`, inlined): the two share no machine code.
+
+The layouts, read off the pinned assembly (`col`, `drop_glue::<Table>`, `drop_glue::<Flushes>`, `tables`'s
+return):
+
+| type | bytes | fields |
+| --- | --- | --- |
+| `E` | 24 | `c0` 0, `c1` 8, `c2` 16 |
+| `Vec<T>`, `String` | 24 | capacity 0, pointer 8, length 16 |
+| `Form` (`BTreeMap<Vec<usize>, E>`) | 24 | the root node (`0` for none) 0, the root's height 8, the length 16 |
+| `LeafNode<Vec<usize>, E>` | 544 | `parent` 0, `keys` 8 (24 each, eleven), `vals` 272 (24 each), `parent_idx` 536 (`u16`), `len` 538 (`u16`) |
+| `InternalNode<Vec<usize>, E>` | 640 | the leaf's fields, `edges` 544 (8 each, twelve) |
+| `Flushes` | 48 | `push` 0, `pull` 24 (each a `Vec<Vec<Form>>`) |
+| `Table` | 104 | `columns` 0 (`Vec<String>`), `padding` 24 (`Vec<E>`), `flushes` 48, `opcode` 96 |
+
+A `Form`'s memory is its tree of nodes (`Node`): each node's address, its keys (each a `Vec<usize>` with its
+buffer) and values, and its children. The model's form is the tree's entries in order (`Node.entries`); the
+blocks the form owns are its nodes and its keys' buffers (`Node.blocks`).
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Bus.X64.LayoutTables
+
+open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
+
+/-! ## `Vec` -/
+
+/-- A `Vec`'s or `String`'s capacity and buffer. -/
+structure Buf where
+  cap : Nat
+  ptr : BitVec 64
+
+/-- The block a buffer of elements of `size` bytes owns: none for capacity `0`. -/
+def Buf.block (b : Buf) (size : Nat) : List (BitVec 64 × Nat) :=
+  if b.cap = 0 then [] else [(b.ptr, size * b.cap)]
+
+/-- A `Vec` at `a` with buffer `b` and `len ≤` capacity elements, the buffer nonzero and 8-byte aligned. -/
+def VecHdrAt (d : DataMem) (a : BitVec 64) (b : Buf) (len : Nat) : Prop :=
+  UsizeAt d a b.cap ∧ UsizeAt d (off a 8) b.ptr.toNat ∧ UsizeAt d (off a 16) len ∧ len ≤ b.cap ∧
+    b.cap < 2 ^ 63 ∧ b.ptr ≠ 0 ∧ b.ptr.toNat % 8 = 0
+
+/-- A `Vec<usize>` at `a` holding `xs`, in the buffer `b`. -/
+def UsizesAt (d : DataMem) (a : BitVec 64) (b : Buf) (xs : List Nat) : Prop :=
+  VecHdrAt d a b xs.length ∧ ∀ i (h : i < xs.length), UsizeAt d (off b.ptr (8 * i)) xs[i]
+
+/-- A `String` at `a` holding `s`, in the buffer `b`. -/
+def StringAt (d : DataMem) (a : BitVec 64) (b : Buf) (s : String) : Prop :=
+  UsizeAt d a b.cap ∧ UsizeAt d (off a 8) b.ptr.toNat ∧ UsizeAt d (off a 16) s.utf8ByteSize ∧
+    s.utf8ByteSize ≤ b.cap ∧ b.cap < 2 ^ 63 ∧ b.ptr ≠ 0 ∧ BytesAt d b.ptr s.toUTF8.toList
+
+/-! ## `Form` -/
+
+/-- A `BTreeMap<Vec<usize>, E>` node: its address, its keys (each its buffer, its monomial) and values, and its
+children (none for a leaf). -/
+inductive Node where
+  | mk (addr : BitVec 64) (keys : List (Buf × List Nat × E)) (edges : List Node)
+
+namespace Node
+
+def addr : Node → BitVec 64
+  | mk a _ _ => a
+
+/-- `c₀ ++ k₀ :: c₁ ++ k₁ :: … ++ cₙ`: children's entries around the keys. -/
+def weave {α : Type} : List (List α) → List α → List α
+  | c :: cs, k :: ks => c ++ k :: weave cs ks
+  | cs, _ => cs.flatten
+
+/-- The node's entries in key order. -/
+def entries : Node → List (List Nat × E)
+  | mk _ keys edges => weave (edges.attach.map fun ⟨c, _⟩ ↦ c.entries) (keys.map (·.2))
+
+/-- The node's bytes: a leaf's 544, an internal node's 640. -/
+def size (edges : List Node) : Nat := if edges = [] then 544 else 640
+
+/-- The blocks the subtree owns: its nodes and its keys' buffers. -/
+def blocks : Node → List (BitVec 64 × Nat)
+  | mk a keys edges => (a, size edges) :: keys.flatMap (·.1.block 8) ++
+      (edges.attach.map fun ⟨c, _⟩ ↦ c.blocks).flatten
+
+end Node
+
+/-- The node `n` at height `h`, its parent `par` (its address and the edge's index, none for the root): at most
+eleven keys, `len`, `parent` and (below the root) `parent_idx`; each key a `Vec<usize>` holding its monomial,
+each value its coefficient; a leaf at height `0`, otherwise one more child than keys, each at its edge, at
+height `h - 1`. -/
+def NodeAt (d : DataMem) (h : Nat) (par : Option (BitVec 64 × Nat)) : Node → Prop
+  | .mk a keys edges =>
+    keys.length ≤ 11 ∧ WordAt d (off a 538) 2 keys.length ∧
+    (match par with
+      | none => UsizeAt d a 0
+      | some (p, j) => UsizeAt d a p.toNat ∧ WordAt d (off a 536) 2 j) ∧
+    (∀ i (hi : i < keys.length),
+      UsizesAt d (off a (8 + 24 * i)) keys[i].1 keys[i].2.1 ∧ EsAt d (off a (272 + 24 * i)) [keys[i].2.2]) ∧
+    (h = 0 → edges = []) ∧
+    (0 < h → edges.length = keys.length + 1 ∧
+      ∀ j (hj : j < edges.length), UsizeAt d (off a (544 + 8 * j)) edges[j].addr.toNat ∧
+        NodeAt d (h - 1) (some (a, j)) edges[j])
+termination_by n => n
+decreasing_by
+  have := List.sizeOf_lt_of_mem (List.getElem_mem hj)
+  simp only [Node.mk.sizeOf_spec]
+  omega
+
+/-- **A `Form` at `a` holding `f`**, its tree `n` (none for an empty map): the root and its height, the length,
+and the tree's entries `f`'s terms. -/
+def FormAt (d : DataMem) (a : BitVec 64) (f : FormRs) : Option Node → Prop
+  | none => UsizeAt d a 0 ∧ UsizeAt d (off a 16) 0 ∧ f.terms = []
+  | some n => ∃ h, UsizeAt d a n.addr.toNat ∧ UsizeAt d (off a 8) h ∧ UsizeAt d (off a 16) f.terms.length ∧
+      NodeAt d h none n ∧ n.entries = f.terms
+
+/-- The blocks a form owns. -/
+def formBlocks : Option Node → List (BitVec 64 × Nat)
+  | none => []
+  | some n => n.blocks
+
+/-- A `Vec<Form>`'s memory: its buffer and each form's tree. -/
+structure FormsShape where
+  buf : Buf
+  forms : List (Option Node)
+
+def FormsShape.blocks (s : FormsShape) : List (BitVec 64 × Nat) :=
+  s.buf.block 24 ++ s.forms.flatMap formBlocks
+
+/-- A `Vec<Form>` at `a` holding `fs`. -/
+def FormsAt (d : DataMem) (a : BitVec 64) (fs : List FormRs) (s : FormsShape) : Prop :=
+  VecHdrAt d a s.buf fs.length ∧ s.forms.length = fs.length ∧
+    ∀ i (h : i < fs.length) (h' : i < s.forms.length), FormAt d (off s.buf.ptr (24 * i)) fs[i] s.forms[i]
+
+/-- A `Vec<Vec<Form>>`'s memory. -/
+structure FormssShape where
+  buf : Buf
+  rows : List FormsShape
+
+def FormssShape.blocks (s : FormssShape) : List (BitVec 64 × Nat) :=
+  s.buf.block 24 ++ s.rows.flatMap FormsShape.blocks
+
+/-- A `Vec<Vec<Form>>` at `a` holding `fss`. -/
+def FormssAt (d : DataMem) (a : BitVec 64) (fss : List (List FormRs)) (s : FormssShape) : Prop :=
+  VecHdrAt d a s.buf fss.length ∧ s.rows.length = fss.length ∧
+    ∀ i (h : i < fss.length) (h' : i < s.rows.length), FormsAt d (off s.buf.ptr (24 * i)) fss[i] s.rows[i]
+
+/-- A `Flushes`' memory: its pushes' and its pulls'. -/
+structure FlushesShape where
+  push : FormssShape
+  pull : FormssShape
+
+def FlushesShape.blocks (s : FlushesShape) : List (BitVec 64 × Nat) := s.push.blocks ++ s.pull.blocks
+
+/-- A `Flushes` at `a` holding `f`. -/
+def FlushesAt (d : DataMem) (a : BitVec 64) (f : FlushesRs) (s : FlushesShape) : Prop :=
+  FormssAt d a f.push s.push ∧ FormssAt d (off a 24) f.pull s.pull
+
+/-! ## `Table` -/
+
+/-- A `Table`'s memory: its columns' `Vec` and each name's buffer, its padding's buffer, its flushes'. -/
+structure TableShape where
+  columns : Buf
+  names : List Buf
+  padding : Buf
+  flushes : FlushesShape
+
+def TableShape.blocks (s : TableShape) : List (BitVec 64 × Nat) :=
+  s.columns.block 24 ++ s.names.flatMap (·.block 1) ++ s.padding.block 24 ++ s.flushes.blocks
+
+/-- A `Table` at `a` holding `t`. -/
+def TableAt (d : DataMem) (a : BitVec 64) (t : TableRs) (s : TableShape) : Prop :=
+  VecHdrAt d a s.columns t.columns.length ∧ s.names.length = t.columns.length ∧
+    (∀ i (h : i < t.columns.length) (h' : i < s.names.length),
+      StringAt d (off s.columns.ptr (24 * i)) s.names[i] t.columns[i]) ∧
+    VecHdrAt d (off a 24) s.padding t.padding.length ∧ EsAt d s.padding.ptr t.padding ∧
+    FlushesAt d (off a 48) t.flushes s.flushes ∧ UsizeAt d (off a 96) t.opcode
+
+/-- The `Vec<Table>`'s memory. -/
+structure TablesShape where
+  buf : Buf
+  tables : List TableShape
+
+def TablesShape.blocks (s : TablesShape) : List (BitVec 64 × Nat) :=
+  s.buf.block 104 ++ s.tables.flatMap TableShape.blocks
+
+/-- **A `Vec<Table>` at `a` holding `ts`.** -/
+def TablesAt (d : DataMem) (a : BitVec 64) (ts : List TableRs) (s : TablesShape) : Prop :=
+  VecHdrAt d a s.buf ts.length ∧ s.tables.length = ts.length ∧
+    ∀ i (h : i < ts.length) (h' : i < s.tables.length), TableAt d (off s.buf.ptr (104 * i)) ts[i] s.tables[i]
+
+/-! ## The heap a call hands out -/
+
+/-- The blocks `bs` were handed out by the call from `m` to `m'` (the runtime from `σ` to `σ'`): each is new,
+they are pairwise apart, and they are the new live blocks. -/
+def NewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List (BitVec 64 × Nat)) : Prop :=
+  (∀ b ∈ bs, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
+    bs.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ σ'.live = bs ++ σ.live
+
+/-! ## The contracts -/
+
+section
+variable [Host]
+
+/-- The C functions `tables`'s code calls through their GOT slots: `finish_grow`'s (`LayoutOf.reserveGot`),
+`memset` and `memmove`. -/
+def tablesGot : List Label := LayoutOf.reserveGot ++ ["memset", "memmove"]
+
+/-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: RDI the 24 bytes of the result, RSI
+and RDX the operands `x` and `y`; the result's bytes off the stack. -/
+def EMulPre (S : Nat) (x y : E) (m : MachineData) : Prop :=
+  StackOk m S ∧ EsAt m.dmem (reg m .rsi) [x] ∧ EsAt m.dmem (reg m .rdx) [y] ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    OffStack m S (reg m .rdi) 24
+
+/-- `<E as Mul>::mul`'s postcondition: the callee-saved registers kept, the product `x * y` at RDI, memory
+changed only there and on the scratch stack. -/
+def EMulPost (S : Nat) (x y : E) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ EsAt m'.dmem (reg m .rdi) [x * y] ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 24 p ∨ scratch m S p) ∧ Kept m.dmem m'.dmem
+
+/-- `<verifier::field::E as Mul>::mul`. -/
+def eMulLabel : Label := "_RNvXs5_NtCs2L9M1WNSt1a_8verifier5fieldNtB5_1ENtNtNtCskADBYZwJmSU_4core3ops5arith3Mul3mul"
+
+/-- **`<E as Mul>::mul`'s contract.** -/
+def EMulSpec (S : Nat) : Prop :=
+  ∀ x y, Spec (Kraken.label! eMulLabel) (EMulPre S x y) (EMulPost S x y)
+
+/-- `verifier::layout::col`. -/
+def colLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout3col"
+
+/-- `col(index, exponent)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RDI the 24 bytes of
+the result `Form` (neither the runtime's nor on the stack), RSI the column, RDX the exponent, `0` or `1` (as
+every call site passes it; the code computes `gpow` for no other); the return address not the runtime's; the
+GOT slot of `malloc`. -/
+def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ (reg m .rdx).toNat ≤ 1 ∧
+    Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
+    LayoutOf.GotOwn σ S [(reg m .rdi, 24)] ["malloc"] m
+
+/-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
+and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
+call's new live blocks. -/
+def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
+    FormAt m'.dmem (reg m .rdi) (col (reg m .rsi).toNat (reg m .rdx).toNat) (some n) ∧
+    NewBlocks S σ σ' m m' n.blocks
+
+/-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
+def ColSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! colLabel) (ColPre rt S σ) (ColPost rt S σ)
+
+/-- `verifier::layout::tables`. -/
+def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
+
+/-- `tables()`'s precondition: RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the
+stack; the return address not the runtime's; the GOT slots of `tablesGot`; the direction flag clear. -/
+def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    Regions σ m S [(reg m .rdi, 24)] ∧ LayoutOf.GotOwn σ S [(reg m .rdi, 24)] tablesGot m ∧ m.df = false
+
+/-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
+unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary
+freed). -/
+def TablesPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ TablesAt m'.dmem (reg m .rdi) tablesRs s ∧
+    NewBlocks S σ σ' m m' s.blocks ∧ m'.df = false
+
+/-- **`tables`' contract**: a failed allocation ends at a stop entry. -/
+def TablesSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! tablesLabel) (TablesPre rt S σ) (TablesPost rt S σ)
+
+end
+
+end ProverAsm.Bus.X64.LayoutTables
+
+end
