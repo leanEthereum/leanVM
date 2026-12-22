@@ -4,7 +4,6 @@ public import ProverX64V3Clmul.BitFold.Glue
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Entry
-import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 
 /-!
 # `BitFold::new`, x86v3clmul: the entry's step
@@ -74,14 +73,16 @@ public theorem rows_of_conds [Kraken.Labels] {env : Env} (h2 : rangeC.eval env =
     revert h2; cases BitVec.ult (x.ushiftRight 3 + 18446744073709551608#64) 121#64 <;> decide
   have hp : (low Width.W32 (x.ushiftRight 3).cpop == low Width.W32 1#64) = true := by
     revert h3; cases (low Width.W32 (x.ushiftRight 3).cpop == low Width.W32 1#64) <;> decide
-  have ha : x &&& 7#64 = 0#64 := by
-    simp only [low, Width.bits, Bool.not_eq_false', beq_iff_eq] at h4; bv_decide
+  have h8 : x.toNat % 8 = 0 := by
+    have h4' : x.setWidth 8 &&& 7#8 = 0#8 := by
+      simpa [low, Width.bits] using h4
+    have := congrArg BitVec.toNat h4'
+    rw [BitVec.toNat_and, BitVec.toNat_setWidth, show (7#8).toNat = 2 ^ 3 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod] at this
+    simp only [BitVec.toNat_ofNat] at this
+    omega
   have hy : (x.ushiftRight 3).toNat = x.toNat / 8 := by
     simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-  have h8 : x.toNat % 8 = 0 := by
-    have := congrArg BitVec.toNat ha
-    rw [BitVec.toNat_and, show (7#64).toNat = 2 ^ 3 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod] at this
-    simpa using this
   refine ⟨h8, ?_⟩
   have hlt := x.isLt
   have hrange : 8 ≤ x.toNat / 8 ∧ x.toNat / 8 < 129 := by
