@@ -461,6 +461,64 @@ theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     rw [Option.isNone_iff_eq_none.mp h] at hm
     cases hm
 
+/-! ## A callee's stack -/
+
+/-- A callee entered with RSP the local area's base `l` (`LocOk`) and `Sr` bytes of stack: its
+stack and return address are the function's, below its frame. -/
+theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
+    {x : BitVec 64} (hx : scratchRet d Sr x) :
+    scratchRet m0 S x ∧ x.toNat < (rspOf m0).toNat - 48 := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hl
+  unfold scratchRet at hx
+  rw [hd, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hx
+  rw [scratchRet_iff hs]
+  omega
+
+/-- A callee's scratch stack is outer memory. -/
+theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
+    {x : BitVec 64} (hx : scratch d Sr x) : Out σ0 S m0 x := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hl
+  unfold scratch at hx
+  rw [hd, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at hx
+  exact .inr ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩)
+
+/-- **A callee's runtime precondition**, entered with RSP the local area's base. -/
+theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
+    (hd : rspOf d = l) (hk : Kept m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  have hl' := hl
+  obtain ⟨-, hl1, hl2⟩ := hl'
+  refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
+    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
+  · have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
+        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - Sr + i - ((rspOf m0).toNat - S)) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
+        toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
+      omega
+    rw [he]
+    exact hk _ (hs.2.2 _ (by omega))
+  · obtain ⟨hsr, -⟩ := callee_stack hpre hSr hl hd hx
+    rcases hrt.2.2 x ho with h | h
+    · exact (pre_rt hpre).2.2.2.1 x hsr h
+    · obtain ⟨h1, h2⟩ := (scratchRet_iff hs).mp hsr
+      have hm : (m0.dmem.get? x).isSome := by
+        simpa using stack_mapped hs (b := x) (n := 1) h1 (by omega) 0 (by omega)
+      unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+
 /-! ## The `Leaves`' words -/
 
 /-- Tree `t`'s `ones` (its length at `88 + 96 t`, its buffer at `80 + 96 t`) and the first tree's
