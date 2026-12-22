@@ -27,9 +27,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Transpose
 /-- The registers the trampoline's loops keep across the transpose. -/
 def keptRegs : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r13, .r14]
 
-/-- The leaf `S` keeps the registers `rs`. -/
-def Keeps (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
-
 /-- **The composed source** of bit `c` of word `z` at `256` at the end: a word at `256` and a bit
 at the start. -/
 def chainSrc (z c : Nat) : Nat × Nat :=
@@ -72,10 +69,6 @@ theorem chainSrc_eq {z c : Nat} (hz : z < 64) (hc : c < 64) : chainSrc z c = (c,
   have := List.all_eq_true.mp (List.all_eq_true.mp transpose_ok z (List.mem_range.mpr hz)) c
     (List.mem_range.mpr hc)
   exact beq_iff_eq.mp this
-
-theorem keeps_get {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
-    S.reg r = some (.reg r) :=
-  beq_iff_eq.mp (List.all_eq_true.mp h r hr)
 
 section
 variable [Host]
@@ -139,7 +132,8 @@ theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : 
   · rw [kr r (List.mem_cons_of_mem _ hr)]
     exact hr1 r (keeps_get k1 hr)
   · rw [kr .r9 List.mem_cons_self, hm1.regs .r9 _ s0_keeps.2]
-    simp [Sym.eval, BinOp.apply, low_W64, ext_W64, Setting.env, Env.ofMachine]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rfl
   · exact hm5.df.trans (hm4.df.trans (hm3.df.trans (hm2.df.trans hm1.df)))
   · exact (((hm1.kept_ro (stage_wf h)).trans (hm2.kept_ro (stage_wf h1))).trans
       (hm3.kept_ro (stage_wf h2))).trans ((hm4.kept_ro (stage_wf h3)).trans (hm5.kept_ro (stage_wf h4)))

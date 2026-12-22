@@ -22,7 +22,7 @@ namespace ProverAsm.Witness.X64.Tramp.Slice
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Witness.X64.Lanes (Tpl align_bound)
-open ProverAsm.Witness.X64.Transpose (FrameRange word_of_loadInt)
+open ProverAsm.Witness.X64.Transpose (FrameRange word_of_loadInt Keeps keeps_get)
 
 @[expose] public section
 

@@ -61,9 +61,6 @@ variable (T : Setting)
 /-- The constants' labels, table `r` region `r + 1`. -/
 def labels : List (Label × Nat) := (T.tables.zipIdx 1).map fun p ↦ (p.1.1, p.2)
 
-/-- The constants' regions are read only. -/
-def ro : List Nat := List.range' 1 T.tables.length
-
 /-- The constants' known words. -/
 def words : List Write := (T.tables.zipIdx 1).flatMap fun p ↦ tableWords p.2 p.1.2.1
 
@@ -72,15 +69,18 @@ def bounds : List (Sym × Nat) :=
   [alignFact 0 16, alignFact 0 32] ++
     (T.tables.zipIdx 1).filterMap fun p ↦ if p.1.2.2 = 32 then some (alignFact p.2 32) else none
 
-/-- **A stage's template**: the frame, the constants, the registers `regs`, the vector registers
-`vregs`. -/
-def tpl (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) : Tpl where
-  sizes := T.frameSize :: T.tables.map (·.2.1.length)
-  ro := T.ro
+/-- **A template over the setting**: the frame, the constants, then read-only regions of sizes `xs`;
+the registers `regs`, the vector registers `vregs`, the aliases `aliases` and the known words
+`known` besides the constants'. -/
+def tpl (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) (xs : List Nat := [])
+    (aliases : List (Sym × Nat × Int) := []) (known : List Write := []) : Tpl where
+  sizes := T.frameSize :: (T.tables.map (·.2.1.length) ++ xs)
+  ro := List.range' 1 (T.tables.length + xs.length)
   regs := (.rsp, .ptr 0 0) :: regs
   labels := T.labels
   bounds := T.bounds
-  known := T.words
+  aliases := aliases
+  known := known ++ T.words
   vregs := vregs
 
 end Setting
@@ -117,22 +117,28 @@ def Setting.constRegions (T : Setting) : List (BitVec 64 × Nat) :=
 def Setting.regions (T : Setting) (m : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m, T.frameSize) :: T.constRegions
 
-/-- **The template's environment** at a machine state. -/
-def Setting.env (T : Setting) (m : MachineData) : Env :=
-  { Env.ofMachine m (T.regions m) with roRegions := T.ro }
+/-- **The template's environment** at a machine state, with the read-only regions `xs` after the
+constants and the ghosts `vars`. -/
+def Setting.env (T : Setting) (m : MachineData) (xs : List (BitVec 64 × Nat) := [])
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) : Env :=
+  (T.tpl [] [] (xs.map Prod.snd)).env m (T.regions m ++ xs) vars
 
 /-- **The constants in memory `d`**, apart from the frame at `f`. -/
 structure ConstsIn (T : Setting) (d : DataMem) (f : BitVec 64) : Prop where
   tables : TablesIn d T.tables
   apart : ∀ t ∈ T.tables, Apart f T.frameSize (tableAddr t) t.2.1.length
 
-/-- **A stage's start**: the machine state `m` is what `stageS T regs vregs` describes. -/
-structure StageOk (T : Setting) (m : MachineData) (regs : List (Reg64 × Sym) := [])
-    (vregs : List (RegMm × List Sym) := []) : Prop where
+/-- **The frame and the constants**: RSP `32`-aligned, the frame data memory, not wrapping, the
+constants in memory apart from it. -/
+structure FrameOk (T : Setting) (m : MachineData) : Prop where
   align : (rspOf m).toNat % 32 = 0
   frame : Mapped m.dmem (rspOf m) T.frameSize
   noWrap : (rspOf m).toNat + T.frameSize ≤ 2 ^ 64
   consts : ConstsIn T m.dmem (rspOf m)
+
+/-- **A stage's start**: the machine state `m` is what `stageS T regs vregs` describes. -/
+structure StageOk (T : Setting) (m : MachineData) (regs : List (Reg64 × Sym) := [])
+    (vregs : List (RegMm × List Sym) := []) : Prop extends FrameOk T m where
   regs : ∀ p ∈ regs, m.regs.get64 p.1 = symVal (rspOf m) p.2
   vregs : ∀ p ∈ vregs, ∀ j, 64 * j < 512 → lane64 (m.zmms.get512 p.1) j = symVal (rspOf m) (vlaneAt p.2 j)
 
@@ -148,6 +154,19 @@ end
 /-- The frame's bytes `[lo, hi)` from `f`. -/
 def FrameRange (f : BitVec 64) (lo hi : Nat) (a : BitVec 64) : Prop :=
   f.toNat + lo ≤ a.toNat ∧ a.toNat < f.toNat + hi
+
+/-- **A frame word outside the written range** is unchanged. -/
+theorem word_out {d d' : DataMem} {f : BitVec 64} {lo hi o : Nat}
+    (hs : SameOutside d d' (FrameRange f lo hi)) (hnw : f.toNat + o + 8 ≤ 2 ^ 64)
+    (ho : o + 8 ≤ lo ∨ hi ≤ o) : word d' (f + BitVec.ofNat 64 o) = word d (f + BitVec.ofNat 64 o) := by
+  have hc : ∀ i < 8, d'.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+      d.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ hs _ fun ⟨h1, h2⟩ ↦ by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (a := o) (by omega), Nat.mod_eq_of_lt (a := i) (by omega),
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h1 h2
+    omega
+  unfold word
+  rw [loadInt_congr hc]
 
 /-- What a stage's end must say: RSP the frame's base, the writes in the frame's bytes `[lo, hi)`. -/
 def EndOk (T : Setting) (S : SState) (lo hi : Nat) : Bool :=
@@ -230,22 +249,43 @@ public section
 
 variable [Kraken.Labels] {T : Setting}
 
-theorem env_regions (T : Setting) (m : MachineData) : (T.env m).regions = T.regions m := rfl
+variable {xs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
 
-theorem regions_zero (T : Setting) (m : MachineData) :
-    (T.env m).regions[0]? = some (rspOf m, T.frameSize) := rfl
+theorem regions_zero (T : Setting) (m : MachineData) (xs : List (BitVec 64 × Nat) := [])
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) :
+    (T.env m xs vars).regions[0]? = some (rspOf m, T.frameSize) := rfl
 
-theorem regions_succ (T : Setting) (m : MachineData) (r : Nat) :
-    (T.env m).regions[r + 1]? = T.constRegions[r]? := rfl
+theorem env_base_zero (T : Setting) (m : MachineData) (xs : List (BitVec 64 × Nat) := [])
+    (vars : Nat → BitVec 64 := fun _ ↦ 0) : (T.env m xs vars).base 0 = rspOf m := rfl
 
-theorem env_base_zero (T : Setting) (m : MachineData) : (T.env m).base 0 = rspOf m := rfl
+theorem constRegions_get (T : Setting) {r : Nat} {t : Table} (h : T.tables[r]? = some t) :
+    T.constRegions[r]? = some (tableAddr t, t.2.1.length) := by
+  simp [Setting.constRegions, h]
+
+theorem constRegions_length (T : Setting) : T.constRegions.length = T.tables.length := by
+  simp [Setting.constRegions]
+
+theorem env_regions_succ (T : Setting) (m : MachineData) {r : Nat} {t : Table}
+    (h : T.tables[r]? = some t) :
+    (T.env m xs vars).regions[r + 1]? = some (tableAddr t, t.2.1.length) := by
+  have hr : r < T.constRegions.length := by
+    rw [constRegions_length]; exact (List.getElem?_eq_some_iff.mp h).1
+  show (T.constRegions ++ xs)[r]? = _
+  rw [List.getElem?_append_left hr, constRegions_get T h]
+
+/-- Region `1 + n + i` of the environment, `n` the constants' count, is the `i`-th of `xs`. -/
+theorem env_regions_xs (T : Setting) (m : MachineData) (i : Nat) :
+    (T.env m xs vars).regions[T.tables.length + i + 1]? = xs[i]? := by
+  show (T.constRegions ++ xs)[T.tables.length + i]? = _
+  rw [List.getElem?_append_right (by rw [constRegions_length]; omega), constRegions_length,
+    Nat.add_sub_cancel_left]
 
 theorem env_base_succ (T : Setting) (m : MachineData) {r : Nat} {t : Table}
-    (h : T.tables[r]? = some t) : (T.env m).base (r + 1) = tableAddr t := by
-  simp [Env.base, Setting.env, Env.ofMachine, Setting.regions, Setting.constRegions, h]
+    (h : T.tables[r]? = some t) : (T.env m xs vars).base (r + 1) = tableAddr t :=
+  Env.base_eq (env_regions_succ T m h)
 
 theorem eval_symVal {m : MachineData} {s : Sym} (h : SymOk s = true) :
-    s.eval (T.env m) = symVal (rspOf m) s := by
+    s.eval (T.env m xs vars) = symVal (rspOf m) s := by
   unfold SymOk at h
   split at h
   · simp [Sym.eval, symVal, env_base_zero]
@@ -256,54 +296,73 @@ theorem ConstsIn.mapped {d : DataMem} {f : BitVec 64} (h : ConstsIn T d f) {t : 
     (ht : t ∈ T.tables) : Mapped d (tableAddr t) t.2.1.length := fun i hi ↦ by
   rw [(h.tables t ht).1 i hi]; rfl
 
-/-- **The template's environment is well formed.** -/
-theorem stage_wf {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
-    (h : StageOk T m regs vregs) : (T.env m).WFRo := by
-  refine Tpl.wf_of (t := T.tpl regs vregs) (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
-  · simp only [Setting.regions, Setting.constRegions, List.mem_cons, List.mem_map] at he
-    rcases he with rfl | ⟨t, ht, rfl⟩
+omit [Kraken.Labels] in
+theorem regionsOk_self : ∀ l : List (BitVec 64 × Nat), RegionsOk (l.map (·.2)) l
+  | [] => trivial
+  | _ :: l => ⟨rfl, regionsOk_self l⟩
+
+theorem regionsOk (T : Setting) (m : MachineData) (xs : List (BitVec 64 × Nat)) :
+    RegionsOk (T.frameSize :: (T.tables.map (·.2.1.length) ++ xs.map Prod.snd)) (T.regions m ++ xs) := by
+  have := regionsOk_self (T.regions m ++ xs)
+  simp only [Setting.regions, Setting.constRegions, List.cons_append, List.map_cons, List.map_append,
+    List.map_map] at this
+  exact this
+
+/-- **The environment is well formed**, the regions `xs` data memory, not wrapping, apart from the
+frame. -/
+theorem env_wf {m : MachineData} (h : FrameOk T m)
+    (hx : ∀ e ∈ xs, Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ Apart (rspOf m) T.frameSize e.1 e.2) :
+    (T.env m xs vars).WFRo := by
+  refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
+  · simp only [Setting.regions, Setting.constRegions, List.cons_append, List.mem_cons,
+      List.mem_append, List.mem_map] at he
+    rcases he with rfl | ⟨t, ht, rfl⟩ | he
     · exact ⟨h.frame, h.noWrap⟩
     · exact ⟨h.consts.mapped ht, (h.consts.tables t ht).2.1⟩
+    · exact ⟨(hx e he).1, (hx e he).2.1⟩
   · have hr0 : r = 0 := by
       refine Classical.byContradiction fun h0 ↦ hro ?_
       have hlt := (List.getElem?_eq_some_iff.mp hb).1
-      simp only [Setting.regions, Setting.constRegions, List.length_cons, List.length_map] at hlt
-      show r ∈ List.range' 1 T.tables.length
-      simp only [List.mem_range'_1]
+      simp only [Setting.regions, Setting.constRegions, List.cons_append, List.length_cons,
+        List.length_append, List.length_map] at hlt
+      show r ∈ List.range' 1 (T.tables.length + (xs.map Prod.snd).length)
+      simp only [List.mem_range'_1, List.length_map]
       omega
     subst hr0
     cases hb
     cases r' with
     | zero => exact absurd rfl hne
     | succ r' =>
-      have hb'' : T.constRegions[r']? = some (b', n') := hb'
-      simp only [Setting.constRegions, List.getElem?_map, Option.map_eq_some_iff] at hb''
-      obtain ⟨t, ht, he⟩ := hb''
-      cases he
-      exact h.consts.apart t (List.mem_of_getElem? ht)
+      have hb'' : (T.constRegions ++ xs)[r']? = some (b', n') := hb'
+      by_cases hr' : r' < T.constRegions.length
+      · rw [List.getElem?_append_left hr'] at hb''
+        simp only [Setting.constRegions, List.getElem?_map, Option.map_eq_some_iff] at hb''
+        obtain ⟨t, ht, he⟩ := hb''
+        cases he
+        exact h.consts.apart t (List.mem_of_getElem? ht)
+      · rw [List.getElem?_append_right (by omega)] at hb''
+        exact (hx _ (List.mem_of_getElem? hb'')).2.2
 
-theorem regionsOk (T : Setting) (m : MachineData) :
-    RegionsOk (T.frameSize :: T.tables.map (·.2.1.length)) (T.regions m) := by
-  refine ⟨rfl, ?_⟩
-  show RegionsOk (T.tables.map (·.2.1.length)) (T.tables.map fun t ↦ (tableAddr t, t.2.1.length))
-  generalize T.tables = ts
-  induction ts with
-  | nil => trivial
-  | cons t ts ih => exact ⟨rfl, ih⟩
-
-/-- **The template describes the stage's start.** -/
-theorem stage_match {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
-    (h : StageOk T m regs vregs) (hf : FormsOk regs vregs = true) :
-    Match (T.env m) (stageS T regs vregs) m := by
-  simp only [FormsOk, Bool.and_eq_true, List.all_eq_true] at hf
-  obtain ⟨hfr, hfv⟩ := hf
-  refine Tpl.match_of (t := T.tpl regs vregs) (vars := fun _ ↦ 0) (ret := 0) (regionsOk T m)
-    (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun p hp ↦ by cases hp) (fun w hw i hi ↦ ?_)
-    (fun p hp ↦ ?_)
+/-- **A template over the setting describes the machine**: its frame and constants, and the
+registers, aliases, known words and vector registers it gives besides. -/
+theorem tpl_match {m : MachineData} (h : FrameOk T m) {xs : List (BitVec 64 × Nat)}
+    {vars : Nat → BitVec 64} {regs : List (Reg64 × Sym)}
+    {vregs : List (RegMm × List Sym)} {aliases : List (Sym × Nat × Int)} {known : List Write}
+    (hregs : ∀ p ∈ regs, m.regs.get64 p.1 = p.2.eval (T.env m xs vars))
+    (haliases : ∀ p ∈ aliases, p.1.eval (T.env m xs vars) =
+      (T.env m xs vars).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hknown : ∀ w ∈ known, ∀ i < w.n,
+      m.dmem.get? ((T.env m xs vars).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        some (byteOf (w.v.eval (T.env m xs vars)) i))
+    (hv : ∀ p ∈ vregs, VecOk (T.env m xs vars) p.2 (m.zmms.get512 p.1)) :
+    Match (T.env m xs vars) (T.tpl regs vregs (xs.map Prod.snd) aliases known).S m := by
+  refine Tpl.match_of (t := T.tpl regs vregs (xs.map Prod.snd) aliases known) (vars := vars) (ret := 0)
+    (regionsOk T m xs) (fun p hp ↦ ?_) (fun p hp ↦ ?_) (fun p hp ↦ ?_) haliases (fun w hw i hi ↦ ?_)
+    hv
   · simp only [Setting.tpl, List.mem_cons] at hp
     rcases hp with rfl | hp
     · simp [Sym.eval, Tpl.env, Env.base, Env.ofMachine, Setting.regions, rspOf]
-    · rw [h.regs p hp]; exact (eval_symVal (hfr p hp)).symm
+    · exact hregs p hp
   · simp only [Setting.tpl, Setting.labels, List.mem_map] at hp
     obtain ⟨⟨t, r⟩, hm, rfl⟩ := hp
     obtain ⟨hr, ht⟩ := mem_zipIdx_one hm
@@ -323,21 +382,39 @@ theorem stage_match {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List
         obtain ⟨r, rfl⟩ : ∃ r', r = r' + 1 := ⟨r - 1, by omega⟩
         simp only [Nat.add_sub_cancel] at ht
         refine align_bound (r := r + 1) (k := 5) (by decide) ?_
-        show ((T.env m).base (r + 1)).toNat % 32 = 0
+        show ((T.env m xs vars).base (r + 1)).toNat % 32 = 0
         rw [env_base_succ T m ht]
         have := (h.consts.tables t (List.mem_of_getElem? ht)).2.2
         rwa [h32] at this
       · cases he
-  · simp only [Setting.tpl, Setting.words, List.mem_flatMap] at hw
+  · simp only [Setting.tpl, List.mem_append] at hw
+    rcases hw with hw | hw
+    · exact hknown w hw i hi
+    simp only [Setting.words, List.mem_flatMap] at hw
     obtain ⟨⟨t, r⟩, hm, hw⟩ := hw
     obtain ⟨hr, ht⟩ := mem_zipIdx_one hm
     obtain ⟨r, rfl⟩ : ∃ r', r = r' + 1 := ⟨r - 1, by omega⟩
     simp only [Nat.add_sub_cancel] at ht
     obtain ⟨k, rfl⟩ := mem_tableWords hw
-    show m.dmem.get? ((T.env m).base (r + 1) + BitVec.ofNat 64 (8 * k + i)) =
+    show m.dmem.get? ((T.env m xs vars).base (r + 1) + BitVec.ofNat 64 (8 * k + i)) =
       some (byteOf (BitVec.ofNat 64 (Nat.ofBytes (chunk t.2.1 k))) i)
     rw [env_base_succ T m ht, byteOf_ofBytes (chunk_length_le _ _) hi, chunk_getElem hi]
     exact (h.consts.tables t (List.mem_of_getElem? ht)).1 _ _
+
+/-- **The template's environment is well formed.** -/
+theorem stage_wf {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
+    (h : StageOk T m regs vregs) : (T.env m).WFRo :=
+  env_wf h.toFrameOk fun _ h ↦ by cases h
+
+/-- **The template describes the stage's start.** -/
+theorem stage_match {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
+    (h : StageOk T m regs vregs) (hf : FormsOk regs vregs = true) :
+    Match (T.env m) (stageS T regs vregs) m := by
+  simp only [FormsOk, Bool.and_eq_true, List.all_eq_true] at hf
+  obtain ⟨hfr, hfv⟩ := hf
+  refine tpl_match (xs := []) h.toFrameOk (fun p hp ↦ ?_) (fun p hp ↦ by cases hp)
+    (fun w hw ↦ by cases hw) (fun p hp ↦ ?_)
+  · rw [h.regs p hp]; exact (eval_symVal (hfr p hp)).symm
   · intro j hj
     rw [h.vregs p hp j hj]
     refine (eval_symVal ?_).symm
@@ -362,10 +439,10 @@ theorem word_start {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List 
     (fun _ _ _ ↦ rfl)).1
 
 /-- **A frame word at a leaf** is the leaf's symbolic load. -/
-theorem word_leaf {m : MachineData} {S : SState} {d : MachineData} (hwf : (T.env m).WFRo)
-    (hm : Match (T.env m) S d) {o : Nat} (ho : o + 8 ≤ T.frameSize) :
-    word d.dmem (rspOf m + BitVec.ofNat 64 o) = (loadSym S.mem 0 o 8).eval (T.env m) :=
-  word_of_loadInt (hm.loadSym_ro hwf (regions_zero T m) ho (by decide)).1
+theorem word_leaf {m : MachineData} {S : SState} {d : MachineData} (hwf : (T.env m xs vars).WFRo)
+    (hm : Match (T.env m xs vars) S d) {o : Nat} (ho : o + 8 ≤ T.frameSize) :
+    word d.dmem (rspOf m + BitVec.ofNat 64 o) = (loadSym S.mem 0 o 8).eval (T.env m xs vars) :=
+  word_of_loadInt (hm.loadSym_ro hwf (regions_zero T m xs vars) ho (by decide)).1
 
 /-- **A bit with a source** is the source's bit at the start. -/
 theorem bit_of_srcOf {m : MachineData} {regs : List (Reg64 × Sym)}
@@ -412,61 +489,45 @@ end
 
 public section
 
-variable [Host] {T : Setting}
+variable [Kraken.Labels] {T : Setting}
 
-/-- **A stage**: from a stage's start, the machine runs the walk to its single leaf at `j`, where the
-leaf describes the machine, RSP is the start's, the registers the leaf keeps are the start's, and
-memory outside the frame's bytes `[lo, hi)` is the start's. -/
-theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
-    {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
-    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
-    (hn : EndOk T S' lo hi = true) (hf : FormsOk regs vregs = true) {m : MachineData}
-    (h : StageOk T m regs vregs) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
-      Match (T.env m) S' st.data ∧ rspOf st.data = rspOf m ∧
-      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
+/-- **A leaf's end**: a leaf of a walk from a template over the setting with `EndOk` has RSP the
+start's and memory the start's outside the frame's bytes `[lo, hi)`. -/
+theorem end_of_leaf {xs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {m d : MachineData}
+    {S : SState} (hwf : (T.env m xs vars).WFRo) (hm : Match (T.env m xs vars) S d) {lo hi : Nat}
+    (hn : EndOk T S lo hi = true) :
+    rspOf d = rspOf m ∧ SameOutside m.dmem d.dmem (FrameRange (rspOf m) lo hi) := by
   simp only [EndOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hn
-  obtain ⟨⟨hrsp, hlim⟩, hhi⟩ := hn
-  have hwf := stage_wf h
-  refine walk_then hp hw hwf ⟨trivial, trivial⟩ rfl (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
-  obtain ⟨hm, -, hpc⟩ := hl
-  have hs : rspOf st.data = rspOf m := by
-    rw [rspOf, hm.regs .rsp _ hrsp]
+  obtain ⟨⟨hrsp, hlim⟩, -⟩ := hn
+  refine ⟨?_, (hm.sameOutside_within hwf hlim).mono fun a ⟨p, hp', b, sz, hb, h1, h2⟩ ↦ ?_⟩
+  · rw [rspOf, hm.regs .rsp _ hrsp]
     simp [Sym.eval, env_base_zero]
-  refine .done _ ⟨hpc, hm, hs, fun r hr ↦ hm.regs r _ hr, ?_⟩
-  refine (hm.sameOutside_within hwf hlim).mono fun a ⟨p, hp', b, sz, hb, h1, h2⟩ ↦ ?_
-  simp only [List.mem_singleton] at hp'
-  subst hp'
-  rw [regions_zero, Option.some.injEq, Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
-  exact ⟨h1, h2⟩
+  · simp only [List.mem_singleton] at hp'
+    subst hp'
+    change (T.env m xs vars).regions[0]? = some (b, sz) at hb
+    rw [regions_zero T m xs vars, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨h1, h2⟩
 
-/-- **A stage before another**: `stage_last`, and the next stage may start with the registers
-`regs'` and vector registers `vregs'`. -/
-theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
-    {vregs vregs' : List (RegMm × List Sym)} {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
-    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
-    (hn : NextOk T S' regs' vregs' lo hi = true) (hf : FormsOk regs vregs = true)
-    (hf' : FormsOk regs' vregs' = true) {m : MachineData} (h : StageOk T m regs vregs) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
-      Match (T.env m) S' st.data ∧ StageOk T st.data regs' vregs' ∧ rspOf st.data = rspOf m ∧
-      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
+/-- **A leaf is the next stage's start**: a leaf of a walk from a template over the setting with
+`NextOk` is `StageOk` for the next stage. -/
+theorem stageOk_of_leaf {xs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {m d : MachineData}
+    {S : SState} (h : FrameOk T m) (hwf : (T.env m xs vars).WFRo) (hm : Match (T.env m xs vars) S d)
+    {regs' : List (Reg64 × Sym)} {vregs' : List (RegMm × List Sym)} {lo hi : Nat}
+    (hn : NextOk T S regs' vregs' lo hi = true) (hf' : FormsOk regs' vregs' = true) :
+    StageOk T d regs' vregs' := by
   simp only [NextOk, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hn
   obtain ⟨⟨he, hr'⟩, hv'⟩ := hn
-  have he' := he
-  simp only [EndOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at he'
-  obtain ⟨-, hhi⟩ := he'
+  obtain ⟨hs, hso⟩ := end_of_leaf hwf hm he
+  have hhi : hi ≤ T.frameSize := by
+    simp only [EndOk, Bool.and_eq_true, decide_eq_true_eq] at he; exact he.2
   simp only [FormsOk, Bool.and_eq_true, List.all_eq_true] at hf'
   obtain ⟨hfr, hfv⟩ := hf'
-  refine (stage_last hp hw he hf h).mono fun st ⟨hpc, hm, hs, hr, hso⟩ ↦ ?_
-  have hwf := stage_wf h
-  have hk : Kept m.dmem st.data.dmem := hm.kept_ro hwf
-  have hev : ∀ s, SymOk s = true → s.eval (T.env m) = symVal (rspOf st.data) s := by
+  have hk : Kept m.dmem d.dmem := hm.kept_ro hwf
+  have hev : ∀ s, SymOk s = true → s.eval (T.env m xs vars) = symVal (rspOf d) s := by
     intro s hs'
     rw [eval_symVal hs', hs]
-  refine ⟨hpc, hm, ⟨?_, fun i hi' ↦ ?_, ?_, ?_, fun p hp' ↦ ?_, fun p hp' j' hj ↦ ?_⟩, hs, hr, hso⟩
+  refine ⟨⟨?_, fun i hi' ↦ ?_, ?_, ?_⟩, fun p hp' ↦ ?_, fun p hp' j' hj ↦ ?_⟩
   · rw [hs]; exact h.align
   · rw [hs]; exact hk _ (h.frame i hi')
   · rw [hs]; exact h.noWrap
@@ -481,6 +542,54 @@ theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
     | some s => exact hfv p hp' s (List.mem_of_getElem? hl)
 
 end
+
+public section
+
+variable [Host] {T : Setting}
+
+/-- **A stage**: from a stage's start, the machine runs the walk to its single leaf at `j`, where the
+leaf describes the machine, RSP is the start's, the registers the leaf keeps are the start's, and
+memory outside the frame's bytes `[lo, hi)` is the start's. -/
+theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
+    {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
+    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
+    (hn : EndOk T S' lo hi = true) (hf : FormsOk regs vregs = true) {m : MachineData}
+    (h : StageOk T m regs vregs) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+      Match (T.env m) S' st.data ∧ rspOf st.data = rspOf m ∧
+      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
+  have hwf := stage_wf h
+  refine walk_then hp hw hwf ⟨trivial, trivial⟩ rfl (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  obtain ⟨hs, hso⟩ := end_of_leaf hwf hm hn
+  exact .done _ ⟨hpc, hm, hs, fun r hr ↦ hm.regs r _ hr, hso⟩
+
+/-- **A stage before another**: `stage_last`, and the next stage may start with the registers
+`regs'` and vector registers `vregs'`. -/
+theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
+    {vregs vregs' : List (RegMm × List Sym)} {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
+    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
+    (hn : NextOk T S' regs' vregs' lo hi = true) (hf : FormsOk regs vregs = true)
+    (hf' : FormsOk regs' vregs' = true) {m : MachineData} (h : StageOk T m regs vregs) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+      Match (T.env m) S' st.data ∧ StageOk T st.data regs' vregs' ∧ rspOf st.data = rspOf m ∧
+      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
+  have he : EndOk T S' lo hi = true := by
+    simp only [NextOk, Bool.and_eq_true] at hn; exact hn.1.1
+  refine (stage_last hp hw he hf h).mono fun st ⟨hpc, hm, hs, hr, hso⟩ ↦ ?_
+  exact ⟨hpc, hm, stageOk_of_leaf h.toFrameOk (stage_wf h) hm hn hf', hs, hr, hso⟩
+
+end
+
+/-- The leaf `S` keeps the registers `rs`. -/
+@[expose] public def Keeps (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
+
+/-- A leaf that keeps the registers `rs` keeps each of them. -/
+public theorem keeps_get {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64}
+    (hr : r ∈ rs) : S.reg r = some (.reg r) :=
+  beq_iff_eq.mp (List.all_eq_true.mp h r hr)
 
 /-! ## Every bit of a stage has a source -/
 
