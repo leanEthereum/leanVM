@@ -43,7 +43,8 @@ def Prov (c : Call) (p : BitVec 64) : Prop :=
 the frame also writing and giving back the proof's old block; the new block's bytes `Prov`. -/
 structure RunT (c : Call) (lines : Nat → BitVec 64 × Nat) (bl : List Region) (sp' : Sponge)
     (pf' : List UInt8) (pv : VecHdr) (σc : RtState) (d : MachineData) : Prop where
-  frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σc (fun p ↦ Wr c p ∨ ProofB c p)
+  frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σc
+    (fun p ↦ Wr c p ∨ ProofB c p ∨ InRange (reg c.m0 .rdi) 48 p)
     (fun p ↦ oldLine c p ∨ ProofB c p) c.m0 d
   keep : ∀ b ∈ c.σ.live, 0 < b.2 → b ∉ c.h.proof.block 1 →
     (∀ i < c.X.T, b ≠ lineBlock (c.lines i)) → b ∈ σc.live
