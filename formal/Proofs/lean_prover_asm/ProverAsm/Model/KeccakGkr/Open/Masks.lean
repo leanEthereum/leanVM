@@ -140,6 +140,36 @@ theorem masks_fromCommitted {P : Nat} (hP : 5 ≤ P) {inputs : Array KeccakState
     show 16 * (q + 32 * g) / 512 = g by omega, show 16 * (q + 32 * g) % 512 / 64 = q / 4 by omega,
     show 16 * (q + 32 * g) % 64 / 16 = q % 4 by omega]
 
+/-! ## The padding block -/
+
+/-- **A word of the padding block**: every instance of a block past the inputs is the all-zero
+input, so each of its words is all zeros or all ones, by the bit of the zero input's state. -/
+theorem fromCommitted_padWord {P : Nat} (hP : 5 ≤ P) {inputs : Array KeccakState} {c : Buf} (hc : ColOf P inputs c) (fresh : Buf)
+    {r g j w : Nat} (hr : r ≤ 24) (hwg : (inputs.size + 511) / 512 ≤ g)
+    (hg : g < 2 ^ (P + 4) / 512) (hj : j < 1600) (hw : w < 8) :
+    ((fromCommitted ⟨P + 4, 12⟩ inputs.size c fresh).layer r g (8 * j + w)).toBitVec =
+      if bitOf (imageState zeroState r) j then BitVec.allOnes 64 else 0 := by
+  have hv : (Shape.mk (P + 4) 12).Valid :=
+    ⟨by show 9 ≤ P + 4; omega, by show 0 < 12; decide, by show 12 ∣ 24; decide⟩
+  apply BitVec.eq_of_getLsbD_eq
+  intro b hb
+  rw [fromCommitted_layer hv (inputs := inputs) (instances := inputs.size) (committed := c) fresh
+      (fun l hl x hx ↦ by
+        have := hc l (by omega) x (by
+          have h512 : (inputs.size + 511) / 512 * 512 ≤ 2 ^ (P + 4) := by
+            have : 512 ∣ 2 ^ (P + 4) := (Nat.pow_dvd_pow 2 (by omega : 9 ≤ P + 4) : 2 ^ 9 ∣ _)
+            obtain ⟨t, ht⟩ := this
+            rw [ht]; omega
+          omega)
+        rw [Nat.div_eq_of_lt hl, Nat.mul_zero, Nat.mod_eq_of_lt hl] at this
+        exact this)
+      (fun x hx ↦ inputOf_ge (by omega)) hr (by show g < 2 ^ (P + 4) / 512; exact hg) hj hw hb,
+    inputOf_ge (by omega)]
+  by_cases h : bitOf (imageState zeroState r) j = true
+  · rw [ite_eq_left h, BitVec.getLsbD_allOnes, h]
+    simp [hb]
+  · simp [h]
+
 end
 
 end ProverAsm.Model.KeccakGkr.Witness
