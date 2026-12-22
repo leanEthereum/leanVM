@@ -279,8 +279,6 @@ def cuts : List Nat := [10, 11, 109, 125, 239, 265, 294, 311]
 
 end
 
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
 sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
 sym_walk w22 := run code (jumpTable code) cuts c22.i c22.S
 sym_walk w45 := run code (jumpTable code) cuts c45.i c45.S

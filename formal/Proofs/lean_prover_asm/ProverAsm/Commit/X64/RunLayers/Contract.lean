@@ -152,8 +152,15 @@ def cells (a : LoneArgs) : List (BitVec 64 × BitVec 64) :=
     (a.env + 56#64, a.pHalf), (a.env + 64#64, a.pN), (a.pLayer, BitVec.ofNat 64 a.layer),
     (a.pGlobal, a.pSub), (a.pGlobal + 8#64, a.pNb), (a.pSub, BitVec.ofNat 64 a.sub),
     (a.pNb, BitVec.ofNat 64 a.nb), (a.pBe, BitVec.ofNat 64 a.be),
-    (a.pSrc, (a.src.map (·.1)).getD 0), (a.pSrc + 8#64, BitVec.ofNat 64 ((a.src.map (·.2)).getD 0)),
-    (a.pHalf, BitVec.ofNat 64 a.half), (a.pN, BitVec.ofNat 64 a.n)]
+    (a.pSrc, (a.src.map (·.1)).getD 0), (a.pHalf, BitVec.ofNat 64 a.half),
+    (a.pN, BitVec.ofNat 64 a.n)] ++
+    (a.src.map fun s ↦ (a.pSrc + 8#64, BitVec.ofNat 64 s.2)).toList
+
+/-- The captures' regions, each `(address, bytes)`: the captures, `layer`, `global`, `sub`,
+`num_blocks`, `block_elems`, `src` (an `Option<&[u64]>`, 16 bytes), `block_size_half`, `num_ntts`. -/
+def cellRegions (a : LoneArgs) : List (BitVec 64 × Nat) :=
+  [(a.env, 72), (a.pLayer, 8), (a.pGlobal, 16), (a.pSub, 8), (a.pNb, 8), (a.pBe, 8), (a.pSrc, 16),
+    (a.pHalf, 8), (a.pN, 8)]
 
 end LoneArgs
 
@@ -168,15 +175,15 @@ def TablesApart (p : BitVec 64) (n : Nat) (ts : List (Label × List UInt8)) : Pr
   ∀ t ∈ ts, Apart (Kraken.Labels.label! t.1).toBitVec t.2.length p n
 
 /-- The lone-layer closure's entry, with `S` bytes of stack: the direction flag clear, RSP `8` modulo
-`16`; RDI the captures, RSI the block; the captures' words, each off the stack and apart from the
-block; the table of `standard(N)` and `twiddle`'s data as `twiddle` needs them for
+`16`; RDI the captures, RSI the block; the captures' words (`src`'s length only when there is a
+source), their regions off the stack and apart from the block; the table of `standard(N)` and `twiddle`'s data as `twiddle` needs them for
 `twiddle(layer, sub · num_blocks + b)`; the shuffle table; `memcpy`'s GOT slot; the block, of
 `2 · half` rows of `n` words, in the buffer, off the stack; the source's block, apart from it. -/
 def LonePre (S : Nat) (a : LoneArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
   reg m .rdi = a.env ∧ (reg m .rsi).toNat = a.b ∧
-  (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat ∧ Mapped m.dmem c.1 8 ∧ OffStackL m S c.1 8 ∧
-    Apart c.1 8 a.blk (8 * a.be)) ∧
+  (∀ c ∈ a.cells, wordOf m.dmem c.1 8 = c.2.toNat) ∧
+  (∀ r ∈ a.cellRegions, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be)) ∧
   (∃ ev tb, NttAt m.dmem a.self ev tb a.N ∧
     (∀ r ∈ nttRegionsL a.self ev tb a.N, OffStackL m S r.1 r.2 ∧ Apart r.1 r.2 a.blk (8 * a.be))) ∧
   TablesAtL m S (twiddleTablesL ++ [(".LCPI637_0", layersShuffleBytes)]) ∧
