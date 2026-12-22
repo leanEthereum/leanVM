@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import Elf.X64.Sym.Run
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Runtime.Publish
+public import ProverAsm.Runtime.Fragment
 
 /-!
 # Calls that dispatch, one after the other
@@ -375,6 +376,73 @@ theorem _root_.ProverAsm.Statement.Commit.X64.DispatchRt.keep {rt : Runtime} {σ
   exact ⟨ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk hw (fun q h ↦ (hW q h).1) hgot, hlive,
     PoolReady.of_agree hready hk hag (fun _ hb ↦ hb) (fun _ hq ↦ .inl hq),
     fun q hq ↦ hpm q ((poolMem_congr harr q).mp hq), hl, hn, ho⟩
+
+/-! ## The frame off the live blocks -/
+
+omit [Kraken.Labels] in
+/-- **A frame stays off the live blocks** when every block live at `σ'` and not at `σ` has a byte, does not wrap,
+and holds only bytes of `R`, of which the frame holds none. -/
+theorem _root_.ProverAsm.Runtime.StackOffLive.of_new {σ σ' : RtState} {a : BitVec 64} {n : Nat}
+    {R : BitVec 64 → Prop} (h : StackOffLive σ a n) (hn : 0 < n) (hnw : NoWrap a n)
+    (hR : ∀ i < n, ¬ R (a + BitVec.ofNat 64 i))
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → 0 < b.2 ∧ NoWrap b.1 b.2 ∧ ∀ i < b.2, R (b.1 + BitVec.ofNat 64 i)) :
+    StackOffLive σ' a n := fun b hb => by
+  by_cases hold : b ∈ σ.live
+  · exact h b hold
+  obtain ⟨hpos, hbn, hbR⟩ := hnew b hb hold
+  unfold NoWrap at hnw hbn
+  unfold Apart
+  by_contra hc
+  rcases Nat.le_total a.toNat b.1.toNat with hab | hab
+  · have e : a + BitVec.ofNat 64 (b.1.toNat - a.toNat) = b.1 :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    have h0 := hbR 0 hpos
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, ← e] at h0
+    exact hR _ (by omega) h0
+  · have e : b.1 + BitVec.ofNat 64 (a.toNat - b.1.toNat) = a :=
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    have h0 := hbR _ (show a.toNat - b.1.toNat < b.2 by omega)
+    rw [e] at h0
+    exact hR 0 (by omega) (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h0)
+
+/-- **A frame stays off the live blocks across code that dispatches**: the blocks it hands out are of the memory
+the runtime could change or of the blocks `freed` (`DispatchRt`), of which the frame holds no byte, and have a
+byte (`LivePos`). -/
+theorem _root_.ProverAsm.Runtime.StackOffLive.of_dispatchRt {rt : Runtime} {σ σ' : RtState}
+    {p wp cell : BitVec 64} {T : Nat} {sc : Scratches} {freed : List (BitVec 64 × Nat)}
+    {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {a : BitVec 64} {n : Nat}
+    (h : StackOffLive σ a n) (hD : DispatchRt rt σ σ' p wp cell T sc freed lines' m m') (hn : 0 < n)
+    (hnw : NoWrap a n)
+    (hfr : ∀ i < n, ¬ RtMem σ T sc.lines m.dmem (a + BitVec.ofNat 64 i) ∧
+      ¬ InRegions freed (a + BitVec.ofNat 64 i))
+    (hpos : LivePos σ') : StackOffLive σ' a n :=
+  h.of_new (R := fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) hn hnw
+    (fun i hi hq => hq.elim (hfr i hi).1 (hfr i hi).2) fun b hb hnb =>
+    ⟨hpos b hb, (hD.1.2.1.2.2 b hb).2.1, fun i hi => hD.2.2.2.2.2.1 b hb hnb _
+      (inRange_add (by have := (hD.1.2.1.2.2 b hb).2.2.2; omega) hi)⟩
+
+/-- **The enclosing frame stays off the live blocks across code that dispatches** from the fragment's start, the
+blocks `freed` apart from the frame. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatch {rt : Runtime}
+    {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {S size : Nat}
+    {rs freed : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (hF : FragmentFrame σ pool wp cell T sc S size rs m) (hstk : StackOk m S) (hS : 8 ≤ S)
+    (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
+    (hfreed : ∀ q, Fragment.InFrag m size q → ¬ InRegions freed q) (hpos : LivePos σ') :
+    StackOffLive σ' (Fragment.fragBase m) (size + 8) :=
+  hF.stackOffLive.of_dispatchRt hD (Nat.succ_pos _) hF.noWrap (fun i hi => by
+    have hq : Fragment.InFrag m size (Fragment.fragBase m + BitVec.ofNat 64 i) := by
+      unfold Fragment.InFrag InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+    refine ⟨fun hr => ?_, hfreed _ hq⟩
+    rcases hr with ho | hu | ⟨j, hj, hl⟩
+    · exact (hF.byte hq).1 ho
+    · have := hF.isSome hstk hS hq
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+    · exact (hF.byte hq).2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩) hpos
 
 end
 
