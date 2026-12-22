@@ -191,18 +191,6 @@ abbrev DoneL (rt : Runtime) (S : Nat) (σ : RtState) (Le : T → T → Prop) (xs
     MachineState → Prop :=
   Done rt S σ PairAt 16 (List.Pairwise Le) xs m0
 
-omit [Host] in
-/-- The frame's dirty bytes, from a cut to the next, the frame's base kept. -/
-theorem frame_cov [Kraken.Labels] {F : Nat} {E E' : Env} {b : BitVec 64} {a : BitVec 64}
-    (h0 : E.regions[0]? = some (b, F + 8)) (h0' : E'.regions[0]? = some (b, F + 8))
-    (h : InLim E [(0, 0, F)] a) : InLim E' [(0, 0, F)] a := by
-  obtain ⟨q, hq, b1, n1, hb1, h1, h2⟩ := h
-  rw [List.mem_singleton] at hq
-  subst hq
-  rw [h0, Option.some.injEq, Prod.mk.injEq] at hb1
-  obtain ⟨rfl, rfl⟩ := hb1
-  exact ⟨_, List.mem_singleton_self _, _, _, h0', h1, h2⟩
-
 /-- The slice's length bound, elements of `16` bytes. -/
 theorem len59 (hpre : SortPre rt S σ PairAt 16 21 xs m0) : xs.length < 2 ^ 59 := by
   have := hpre.2.2.2.2.2.1; omega

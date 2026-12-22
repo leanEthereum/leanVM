@@ -87,20 +87,18 @@ theorem ev_lastS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : 24 * n < 2 
 
 end
 
-theorem le_trans' : ∀ a b c : T, elem.Le a b → elem.Le b c → elem.Le a c := fun _ _ _ h1 h2 => Nat.le_trans h1 h2
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
 /-- **A leaf at `rv`**, its two elements' regions new. -/
 theorem to_rv (hpre : Pre elem rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : AtP 24 k S xs m0 A P g st) (hd : A.dirty = [(0, 0, 0)])
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : AtP elem k S xs m0 A P g st) (hd : A.dirty = [(0, 0, 0)])
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + rv.i))
     {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ' A rv 1 Sy lim = true)
     (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InRange (reg m0 .rdi) (24 * xs.length) a)
     (h17 : gOf σ' (A.envAt k g st.data) 17 = g 17) (h5 : gOf σ' (A.envAt k g st.data) 5 = reg m0 .rdi)
     (hP : PRv rt σ xs m0 (gOf σ' (A.envAt k g st.data)) st'.data) :
-    AtP 24 k S xs m0 rv (PRv rt σ xs m0) (gOf σ' (A.envAt k g st.data)) st' := by
+    AtP elem k S xs m0 rv (PRv rt σ xs m0) (gOf σ' (A.envAt k g st.data)) st' := by
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   obtain ⟨-, -, -, j, hj, -, h24, h25, -, h26, h27⟩ := id hP
   have hrs : rv.regions (gOf σ' (A.envAt k g st.data)) =
@@ -160,26 +158,20 @@ theorem to_rv (hpre : Pre elem rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 64
 
 /-- **From `fin`**: a non-descending run returns; a strictly descending one is reversed. -/
 theorem fin_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP 24 k S xs m0 fin (PFin elem rt σ xs m0) g st) :
+    (hA : AtP elem k S xs m0 (fin elem.H) (PFin elem rt σ xs m0) g st) :
     Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨
-      ∃ g', AtP 24 k S xs m0 rv (PRv rt σ xs m0) g' st') st := by
-  obtain ⟨hb, h18, h19, hdesc, -⟩ := hA.p
-  have hv := hb.2.2
+      ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st') st := by
+  have hb := hA.p.1
   have hn := hpre.2.2.2.1
   have hlb := len_bound hpre
-  have k0 := kb_toNat hv (show 0 < xs.length by omega)
-  have k1 := kb_toNat hv (show 1 < xs.length by omega)
   have e5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   have e4 : g 4 = BitVec.ofNat 64 xs.length := (hA.fixed.regs .rsi).trans (rsi_eq hpre)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFin ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (fin_ret hpre hA hm hpc okFinRet wwFin0 hc.1))
-  · have hc1 : (SBool.not (.cmp .ult .W64 (.var 19) (.var 18))).eval (fin.envAt k g st.data) = false := hc.1
-    simp only [ev_not, ev_ult, ev_var, Coarsen.envAt_vars, h18, h19, k0, k1, Bool.not_eq_false',
-      decide_eq_true_eq] at hc1
-    have hb' := base_leaf hpre hA rfl hb hm wwFin1
-    have hd : Desc elem xs xs.length := hdesc hc1
-    let E := fin.envAt k g st.data
+  · exact .done _ (.inl (fin_ret hpre (Nat.zero_le S) hA hm hpc okFinRet wwFin0 hc.1))
+  · have hd := fin_desc hpre hA hc.1
+    have hb' := base_leaf hpre (Nat.zero_le S) hA rfl hb hm wwFin1 rfl
+    let E := (fin elem.H).envAt k g st.data
     have hend : endS.eval E = BitVec.ofNat 64 (24 * (xs.length / 2)) := ev_endS e4 hlb
     have hlast : lastS.eval E = BitVec.ofNat 64 (24 * (xs.length - 1)) := ev_lastS e4 hlb (by omega)
     refine .done _ (.inr ⟨_, to_rv hpre hA rfl hm hpc okFinRv (fun a h => absurd h (noLim (by decide))) rfl e5
@@ -192,7 +184,7 @@ theorem fin_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat �
 
 /-- The two swapped elements' bytes, and the slice's others, after a swap leaf. -/
 theorem swap_mem (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : AtP 24 k S xs m0 rv (PRv rt σ xs m0) g st) {Sy : SState}
+    (hA : AtP elem k S xs m0 rv (PRv rt σ xs m0) g st) {Sy : SState}
     (hm : Match (rv.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy swapLim = true)
     (hsw : (List.range 24).all (fun t => findWrite 1 t Sy.mem == some (.load 2 (8 * (t / 8)) 8, t % 8) &&
       findWrite 2 t Sy.mem == some (.load 1 (8 * (t / 8)) 8, t % 8)) = true) :
@@ -230,7 +222,7 @@ theorem swap_mem (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st st'
     rw [inRange_iff (by omega)]
     rcases hin a ha with ⟨t, ht, rfl⟩ | ⟨t, ht, rfl⟩ <;> rw [ad _ (by omega)] <;> omega
   have hso := hm.sameOutside_within hA.wf hw
-  have hmap := elems_mapped (K := elem) hv
+  have hmap := elems_mapped (C := elem) hv
   rw [revK_length] at hmap
   have hsome : ∀ o < 24 * xs.length, ∀ u, st.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 o) =
       some ((st.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 o)).getD u) := fun o ho u => by
@@ -274,9 +266,9 @@ theorem swap_mem (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st st'
 
 /-- **A swap of the reverse**: the next swap, or the return, the slice reversed. -/
 theorem rv_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP 24 k S xs m0 rv (PRv rt σ xs m0) g st) :
+    (hA : AtP elem k S xs m0 rv (PRv rt σ xs m0) g st) :
     Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨
-      ∃ g', AtP 24 k S xs m0 rv (PRv rt σ xs m0) g' st' ∧ (g 24).toNat < (g' 24).toNat) st := by
+      ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st' ∧ (g 24).toNat < (g' 24).toNat) st := by
   have hlb := len_bound hpre
   have hdesc := hA.p.2.2.1
   have hdf := hA.p.1
@@ -315,7 +307,8 @@ theorem rv_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat �
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc okRvRet
     exact .done _ (.inl (.inl ⟨e1, e2, post_of hpre (Nat.zero_le S) hA rfl rfl hlim e3 ((Coarsen.df_leaf hm).trans hdf)
       (hA.kept.trans (hm.kept_ro hA.wf)) e4 hinv hv (List.reverse_perm _)
-      (pairwise_reverse_of_adj (fun h => Nat.le_of_lt h) le_trans' hdesc)⟩))
+      (pairwise_reverse_of_adj (Lt := fun x y => ¬elem.Le y x) (fun h => Nat.le_of_lt (Nat.lt_of_not_le h))
+        elem.le_trans hdesc)⟩))
 
 end
 

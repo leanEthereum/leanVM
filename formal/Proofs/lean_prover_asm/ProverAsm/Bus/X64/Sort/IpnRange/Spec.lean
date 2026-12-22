@@ -43,21 +43,21 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Na
 /-- **Each cut's step.** -/
 theorem cut_step (hq : QuicksortSpec quicksortRangeLabel rt S PairAt 16 elem.Le 127) (hp : Placed code k)
     (hpre : Pre elem rt S σ xs m0) (n : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : AtP 16 k S xs m0 (node 16 tail n) (fact elem rt σ xs m0 (tfact rt σ xs m0) n) g st) :
+    (hA : AtP elem k S xs m0 (node elem tail n) (fact elem rt σ xs m0 (tfact rt σ xs m0) n) g st) :
     Eventually (step1 Host.exe) (Next elem k S rt σ xs m0 tail (tfact rt σ xs m0) tμ (μ tμ n g st.data)) st := by
   have h24 : ∀ g' : Nat → BitVec 64, (g' 24).toNat < 2 ^ 64 := fun g' => (g' 24).isLt
   match n, hA with
-  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (K := elem) (C := scanCode) hq hp hpre (by decide) hA
+  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre (Nat.zero_le S) (by decide) hA
   | 3, hA =>
     exact Eventually.mono (fin_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 - _ + 1 < 2 ^ 65; omega⟩
   | 4, hA =>
-    exact Eventually.mono (rv_step revCode hp hpre (Nat.zero_le S) (Lt := Lt) (R := frame) (fun h => Nat.le_of_lt h) le_trans' hA) fun st' h => by
+    exact Eventually.mono (rv_step revCode hp hpre (Nat.zero_le S) (Lt := Lt) (R := frame) lt_le elem.le_trans hA) fun st' h => by
       rcases h with h | ⟨g', h, hl⟩ | ⟨g', h⟩
       · exact .inl h
       · exact .inr ⟨4, g', h, by show 2 ^ 64 - _ + 1 < 2 ^ 64 - _ + 1; have := h24 g'; omega⟩
       · exact .inr ⟨5, g', h, by show 0 < 2 ^ 64 - _ + 1; omega⟩
-  | n + 5, hA => exact Eventually.mono (tl_step revCode hp hpre (Nat.zero_le S) (Lt := Lt) (R := frame) (fun h => Nat.le_of_lt h) le_trans' hA) fun _ h => .inl h
+  | n + 5, hA => exact Eventually.mono (tl_step revCode hp hpre (Nat.zero_le S) (Lt := Lt) (R := frame) lt_le elem.le_trans hA) fun _ h => .inl h
 
 /-- **`ipnsort<Range<usize>>` meets its contract**, given its `quicksort`'s for limits up to `127`. -/
 theorem ipnsort_spec (hp : Placed code k) (hq : QuicksortSpec quicksortRangeLabel rt S PairAt 16 elem.Le 127) :
@@ -65,7 +65,7 @@ theorem ipnsort_spec (hp : Placed code k) (hq : QuicksortSpec quicksortRangeLabe
   intro σ xs m0 hpre
   have hl : Kraken.label! ipnsortRangeLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  exact table_spec (C := scanCode) (K := elem) hp hpre (cut_step hq hp hpre)
+  exact table_spec (Cd := scanCode) hp hpre (Nat.zero_le S) (cut_step hq hp hpre)
 
 end
 

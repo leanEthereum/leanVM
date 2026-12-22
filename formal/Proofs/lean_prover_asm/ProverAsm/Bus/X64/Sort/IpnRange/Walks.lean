@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.IpnKey.Facts
+public import ProverAsm.Bus.X64.Sort.IpnKey.Key
 public import ProverAsm.Bus.X64.Sort.Ipn16Rev
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure0
 public import Elf.X64.Sym.WalkCmd
@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure0
 # `ipnsort<Range<usize>>`'s walks
 
 `build_leaves`' `ones.sort_unstable_by_key(|r| r.start)`, as the ingested code
-`ProverX64V3Clmul.Bus.Closure10Closure2Closure0.code`: 16-byte elements, the key the word at `0` (`elem`). The scan's
+`ProverX64V3Clmul.Bus.Closure10Closure2Closure0.code`: 16-byte elements, the key the word at `0` (`key`, its scan's compare `elem`). The scan's
 cuts are `IpnKey`'s (`scanCode`), the reverse's `Ipn16`'s (`revCode`), at directives 50 and 68.
 -/
 
@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The elements: `Range<usize>`, by `start`. -/
-def elem : KeyElem (Nat × Nat) 16 0 where
+def key : KeyElem (Nat × Nat) 16 0 where
   dflt := (0, 0)
   At := PairAt
   key x := x.1
@@ -38,8 +38,11 @@ def elem : KeyElem (Nat × Nat) 16 0 where
   mapped := pairAt_mapped
   hko := by decide
 
+/-- The scan's compare, by `start`. -/
+def elem : ScanElem (Nat × Nat) 16 := key.scan
+
 /-- The frame at the reverse: the return address alone. -/
-def frame : Ipn16.Frame := ⟨0, saved, retW, 50, 68⟩
+def frame : Ipn16.Frame := ⟨0, keySaved, keyRetW, 50, 68⟩
 
 /-- The reverse's cuts. -/
 abbrev rv : Cut2 := Ipn16.rv frame
@@ -50,15 +53,15 @@ abbrev tl : Cut2 := Ipn16.tl frame
 /-- The cuts' directives. -/
 def cuts : List Nat := [1, 9, 20, 33, 50, 68]
 
-sym_walk wEntry := run code jumpTargets cuts entry.i entry.S
+sym_walk wEntry := run code jumpTargets cuts (entry keyShape).i (entry keyShape).S
 
-sym_walk wC0 := run code jumpTargets cuts (c0 16).i (c0 16).S
+sym_walk wC0 := run code jumpTargets cuts (c0 keyShape 16).i (c0 keyShape 16).S
 
-sym_walk wDn := run code jumpTargets cuts dn.i dn.S
+sym_walk wDn := run code jumpTargets cuts (dn keyShape).i (dn keyShape).S
 
-sym_walk wUp := run code jumpTargets cuts up.i up.S
+sym_walk wUp := run code jumpTargets cuts (up keyShape).i (up keyShape).S
 
-sym_walk wFin := run code jumpTargets cuts fin.i fin.S
+sym_walk wFin := run code jumpTargets cuts (fin keyShape).i (fin keyShape).S
 
 sym_walk wRv := run code jumpTargets cuts rv.i rv.S
 
@@ -66,12 +69,12 @@ sym_walk wTl := run code jumpTargets cuts tl.i tl.S
 
 /-! ## The edges' checks, by the kernel on the walks' states -/
 
-theorem okFinRet : exitOk 0 fin.toCut wFin.S0 (.var 16) [] = true := by decide +kernel
-theorem okFinRv : edgeOk2 σ2 fin rv 1 wFin.S1 [] = true := by decide +kernel
+theorem okFinRet : exitOk elem.H.F (fin elem.H).toCut wFin.S0 (.var 16) [] = true := by decide +kernel
+theorem okFinRv : edgeOk2 σ2 (fin elem.H) rv 1 wFin.S1 [] = true := by decide +kernel
 theorem wwFin0 : writesWithin wFin.S0 [] = true := by decide +kernel
 theorem wwFin1 : writesWithin wFin.S1 [] = true := by decide +kernel
 /-- **The scan's code**, its walks checked by the kernel. -/
-def scanCode : ScanCode 16 0 where
+def scanCode : ScanCode elem where
   code := code
   jt := jumpTargets
   cuts := cuts

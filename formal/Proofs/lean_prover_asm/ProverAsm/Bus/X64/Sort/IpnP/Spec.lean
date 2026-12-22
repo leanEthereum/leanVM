@@ -39,11 +39,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 /-- **Each cut's step.** -/
 theorem cut_step (hq : QuicksortSpec quicksortLabel rt S TripleAt 24 elem.Le 127) (hp : Placed code k)
     (hpre : Pre elem rt S σ xs m0) (n : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : AtP 24 k S xs m0 (node 24 tail n) (fact elem rt σ xs m0 (tfact rt σ xs m0) n) g st) :
+    (hA : AtP elem k S xs m0 (node elem tail n) (fact elem rt σ xs m0 (tfact rt σ xs m0) n) g st) :
     Eventually (step1 Host.exe) (Next elem k S rt σ xs m0 tail (tfact rt σ xs m0) tμ (μ tμ n g st.data)) st := by
   have h24 : ∀ g' : Nat → BitVec 64, (g' 24).toNat < 2 ^ 64 := fun g' => (g' 24).isLt
   match n, hA with
-  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (K := elem) (C := scanCode) hq hp hpre (by decide) hA
+  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre (Nat.zero_le S) (by decide) hA
   | 3, hA =>
     exact Eventually.mono (fin_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 - _ < 2 ^ 65; omega⟩
@@ -57,7 +57,7 @@ theorem ipnsort_spec (hp : Placed code k) (hq : QuicksortSpec quicksortLabel rt 
   intro σ xs m0 hpre
   have hl : Kraken.label! ipnsortLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  exact table_spec (C := scanCode) (K := elem) hp hpre (cut_step hq hp hpre)
+  exact table_spec (Cd := scanCode) hp hpre (Nat.zero_le S) (cut_step hq hp hpre)
 
 end
 
