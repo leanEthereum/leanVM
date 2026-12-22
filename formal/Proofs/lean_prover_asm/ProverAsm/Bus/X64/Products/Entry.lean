@@ -31,7 +31,7 @@ set_option Elab.async false
 sym_walk wE := run code jumpTargets cuts entry.i entry.S
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tlsIndex dtpoff : BitVec 64}
   {sc : Scratches} {a : ProductsArgs} {m0 : MachineData} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 
 /-- The entry's label regions: the GOT slots, then the constants. -/
@@ -86,7 +86,7 @@ theorem g0_const {j : Nat} (hj : j < consts.length) : g0 m0 (24 + j) = addrOf co
 
 /-- **The entry's environment is well formed**: each region does not wrap and is data memory; the
 frame and the `Leaves`, the only writable ones, are apart from every other. -/
-theorem entry_wf (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) :
+theorem entry_wf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   have hs := pre_stack hpre
   have := hs.1
@@ -175,7 +175,7 @@ theorem entry_wf (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 �
       exact hr (by rw [hro]; exact List.mem_map.mpr ⟨r, List.mem_range.mpr hl, by omega⟩)
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S) :
+theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S) :
     At2 k m0 48 (Out σ0 S m0) H entry (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hs := pre_stack hpre
@@ -215,7 +215,7 @@ theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 �
       · exact const_not_out hpre hS hq hi
 
 /-- The realigned RSP is a local area's base. -/
-theorem locOk_realign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S) :
+theorem locOk_realign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S) :
     LocOk m0 (((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -
       BitVec.ofNat 64 3072) := by
   have hs := pre_stack hpre
@@ -253,7 +253,7 @@ theorem f_rs_length : f.toCut.rs.length = 24 := by
   simp [constRs, consts_length, baseRs]
 
 /-- **From the entry to the realignment.** -/
-theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+theorem entry_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Out σ0 S m0) (Hp S σ0 T pool wp sc a m0) f (fun g d => Base m0 g d) g st)
