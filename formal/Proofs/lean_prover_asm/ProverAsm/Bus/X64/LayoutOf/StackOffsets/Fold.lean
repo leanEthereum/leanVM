@@ -124,11 +124,12 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
       · exact .inl (.inl h)
       · exact .inr (Option.isNone_iff_eq_none.mp h)
 
-/-- **The fold's head**: the order's `j`th index, then the body; its bounds check ends at a stop. -/
+/-- **The fold's head**: the order's `j`th index, then the body at the same position; its bounds
+check ends at a stop. -/
 theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st') st := by
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' ∧ g' 33 = g 33) st := by
   obtain ⟨hdf, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
     hoffs, h34⟩ := hA.p
   have hn8 := len8 hpre
@@ -180,7 +181,7 @@ theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       σ1, hrt', hlive, hnb26.kept hk, hnb32.kept hk, h26z, h26a, h32z, h32a,
       heap_usizes hpre hS hA rfl hm hw (by decide) (by rw [order_length]; exact hnb26) hord,
       heap_usizes hpre hS hA rfl hm hw (by decide) (by rw [foldAt_length]; exact hnb32) hoffs,
-      h34⟩⟩)
+      h34⟩, rfl⟩)
   simp only [gq, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
   · rw [Env.base_eq (env := gq.envAt k (gOf σFG (f.envAt k g st.data)) st'.data)
