@@ -88,6 +88,28 @@ theorem vecEAt_reloc {a a' : BitVec 64} {xs : List LeanVM.Parameters.E} {b : Bit
     rw [hb1, BitVec.ofNat_add, add_add_ofNat]
     exact inRange_of_lt _ (by rw [← hcb]; nlinarith)
 
+/-- **A `Vec<[F192; 2]>` whose header moved** from `a` to `a'`: its elements lie in its block `b`
+(`48` bytes an entry), kept. -/
+theorem pairVecEAt_reloc {a a' : BitVec 64} {xs : List LeanVM.Parameters.E} {b : BitVec 64 × Nat}
+    (h : PairVecEAt R d a xs) (h0 : WordAt d a 8 b.2) (h1 : WordAt d (a + 8#64) 8 b.1.toNat)
+    (hhd : ∀ i < 24, R' (a' + BitVec.ofNat 64 i) ∧
+      d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
+    (hblk : ∀ p, InRange b.1 (48 * b.2) p → R' p ∧ d'.get? p = d.get? p) :
+    PairVecEAt R' d' a' xs := by
+  obtain ⟨cap, ptr, hc, hp, hl, hev, hlc, hcap, hne, hal, hnw, hel⟩ := h
+  have hcb : cap = b.2 := (wordAt_of_natAt hc).2.symm.trans h0.2
+  have hpb : ptr = b.1.toNat := (wordAt_of_natAt hp).2.symm.trans h1.2
+  have hsh : ∀ o, o + 8 ≤ 24 → ∀ i < 8, R' (at' (at' a' o) i) ∧
+      d'.get? (at' (at' a' o) i) = d.get? (at' (at' a o) i) := fun o ho i hi ↦ by
+    simp only [at', add_add_ofNat]; exact hhd _ (by omega)
+  refine ⟨cap, ptr, natAt_shift hc fun i hi ↦ ?_, natAt_shift hp (hsh 8 (by norm_num)),
+    natAt_shift hl (hsh 16 (by norm_num)), hev, hlc, hcap, hne, hal, hnw, fun i hi ↦ ?_⟩
+  · simp only [at']; exact hhd _ (by omega)
+  · refine f192At_on (hel i hi) fun j hj ↦ hblk _ ?_
+    have hb1 : b.1 = BitVec.ofNat 64 ptr := by rw [hpb]; simp
+    rw [hb1, BitVec.ofNat_add, add_add_ofNat]
+    exact inRange_of_lt _ (by rw [← hcb]; omega)
+
 /-- The 456 bytes of a `Claim` and its blocks: its layouts' read set. -/
 abbrev ClaimR (a : BitVec 64) (pb wb : BitVec 64 × Nat) (p : BitVec 64) : Prop :=
   InRange a 456 p ∨ InRegions (claimBlocks pb wb) p
