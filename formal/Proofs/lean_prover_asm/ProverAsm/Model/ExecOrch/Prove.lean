@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Model.Execute.Arms
+public import ProverAsm.Model.Execute.ErrSim
 public import ProverAsm.Model.Orch.End
 
 /-!
@@ -189,8 +189,11 @@ theorem prove_spec_ok {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable 
 the serial run:
 
 * `InvalidRate` (`INVALID_RATE`) exactly at a rate outside `1..=4`;
-* `UnconstrainedReads` (`UNCONSTRAINED_READS`) and `Execution` (a `FAULT_*`) only at a valid rate
-  where `Exec.execute` fails;
+* `UnconstrainedReads` (`UNCONSTRAINED_READS`) only at a valid rate where `Exec.execute` fails on
+  an unwritten cell (`Input.ReadsUnwritten`);
+* `Execution` (a `FAULT_*`, the fault's code `32` to `41`) only at a valid rate where
+  `Exec.execute` fails at the model's `pc` with a fault of that code, or on an unwritten cell
+  (`Input.FaultsWith`);
 * `WitnessOutOfRange` and a transcript (`OK`, `BUFFER_TOO_SMALL`, or `GRIND_FAILED` when the
   transcript's grind finds no nonce) only at a valid rate where `Exec.execute` gives an execution,
   the transcript `prove_execution`'s on an execution carrying it. -/
@@ -207,9 +210,12 @@ theorem prove_outcome {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable 
     let r := Orch.prove C program witness (pi.word0, pi.word1) ρ
     (r = .error (.invalidRate ρ) ↔ ¬(1 ≤ ρ ∧ ρ ≤ 4)) ∧
     (∀ cells, r = .error (.unconstrainedReads cells) →
-      (1 ≤ ρ ∧ ρ ≤ 4) ∧ ∃ f, Exec.execute prog pi adv = .error f) ∧
+      (1 ≤ ρ ∧ ρ ≤ 4) ∧ ∃ p c, Exec.execute prog pi adv = .error (p, .unwrittenRead c)) ∧
     (∀ err, r = .error (.execution err) →
-      (1 ≤ ρ ∧ ρ ≤ 4) ∧ ∃ f, Exec.execute prog pi adv = .error f) ∧
+      (1 ≤ ρ ∧ ρ ≤ 4) ∧ 32 ≤ err.fault.code ∧ err.fault.code ≤ 41 ∧
+        ((∃ f, Exec.execute prog pi adv = .error (err.pc, f) ∧
+            Execute.specCode f = some err.fault.code) ∨
+          ∃ p c, Exec.execute prog pi adv = .error (p, .unwrittenRead c))) ∧
     (∀ mu, r = .error (.witnessOutOfRange mu) →
       (1 ≤ ρ ∧ ρ ≤ 4) ∧ ∃ e, Exec.execute prog pi adv = .ok e) ∧
     (∀ out, r = .ok out → (1 ≤ ρ ∧ ρ ≤ 4) ∧ ∃ e, Exec.execute prog pi adv = .ok e ∧
@@ -238,8 +244,50 @@ theorem prove_outcome {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable 
       · obtain ⟨mu, hmu⟩ := hpe _ (hp.symm.trans h'); cases hmu
     | error f =>
       rw [hS] at h
-      refine ⟨⟨fun h' ↦ ?_, fun h' ↦ absurd hρ h'⟩, fun _ _ ↦ ⟨hρ, f, rfl⟩,
-        fun _ _ ↦ ⟨hρ, f, rfl⟩, fun mu h' ↦ ?_, fun out h' ↦ ?_⟩
+      obtain ⟨p, f⟩ := f
+      -- The model's run fails with a matching fault, or past an unwritten read.
+      have hE := Execute.executeOnce_simE (T := G) (pi := pi) hlog hC hP hstr hmf hw
+      rw [hS] at hE
+      revert hex hE
+      generalize Execute.executeOnce G plan witness (pi.word0, pi.word1) = r0
+      intro hex hE
+      refine ⟨⟨fun h' ↦ ?_, fun h' ↦ absurd hρ h'⟩, fun cells h' ↦ ?_, fun err h' ↦ ?_,
+        fun mu h' ↦ ?_, fun out h' ↦ ?_⟩
+      rotate_left
+      · -- `UnconstrainedReads`: the model ran, so the statement read an unwritten cell.
+        cases r0 with
+        | error e =>
+          dsimp only [ExecutesAs] at hex
+          rw [prove_eq_of C hρ (p := C.executeWith program witness (pi.word0, pi.word1)) rfl, hex]
+            at h'
+          cases h'
+        | ok x =>
+          obtain ⟨_, he, -⟩ | ⟨⟨c, hc⟩, -⟩ := hE
+          · cases he
+          · exact ⟨hρ, p, c, by rw [show f = .unwrittenRead c from hc]⟩
+      · -- `Execution`: the model's error, at the statement's `pc` with its fault's code.
+        have hcode : 32 ≤ err.fault.code ∧ err.fault.code ≤ 41 := by
+          cases err.fault <;> simp [Execute.Fault.code]
+        cases r0 with
+        | error e =>
+          dsimp only [ExecutesAs] at hex
+          rw [prove_eq_of C hρ (p := C.executeWith program witness (pi.word0, pi.word1)) rfl, hex]
+            at h'
+          dsimp only at h'
+          cases h'
+          obtain ⟨_, he, hm | ⟨hp, hc⟩⟩ | ⟨-, _, he, -⟩ := hE
+          · cases he; obtain ⟨c, hc⟩ := hm
+            exact ⟨hρ, hcode.1, hcode.2, .inr ⟨p, c, by rw [show f = .unwrittenRead c from hc]⟩⟩
+          · cases he; exact ⟨hρ, hcode.1, hcode.2, .inl ⟨f, by rw [hp], hc⟩⟩
+          · cases he
+        | ok x =>
+          obtain ⟨tr, htr⟩ := hex
+          rw [prove_eq_of C hρ htr] at h'
+          dsimp only at h'
+          simp only [Orch.proveExecution] at h'
+          split at h'
+          · cases h'
+          · split at h' <;> cases h'
       all_goals
         rcases h with ⟨err, he⟩ | ⟨cells, -, he⟩ <;> (have := he.symm.trans h'; cases this)
   · have h := prove_invalidRate C (program := program) (hints := witness)
