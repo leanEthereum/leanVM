@@ -1,11 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
-public import Elf.X64.Sym.WalkCmd
-public meta import Elf.X64.Sym.Cfg.Got
-public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
-public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
 
 /-!
 # `gkr::coarsen`'s cuts
@@ -21,7 +17,8 @@ below the return address. The `Vec` under construction is at `8(%rsp)`, the fram
 its capacity, pointer and length at 16, 24 and 32; `32(%rsp)` (offset 40) keeps RDI. Region 1 is the
 result's 24 bytes at RDI.
 
-The cuts, with their directives:
+The cuts, with their directives (each module that proves a cut's step runs its walk, `sym_walk`,
+whose leaves' states must be in the same module to reduce):
 
 - `entry` (0): the frame, the result, `malloc`'s GOT slot (region 2);
 - `h1` (11), `l1` (14): the first loop's head and the run it reads (region 3, read-only), RSI;
@@ -153,24 +150,6 @@ def t : Cut2 where
 
 /-- The cuts' directives. -/
 def cuts : List Nat := [11, 14, 30, 39, 41, 62]
-
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-
-sym_walk wH1 := run code (jumpTable code) cuts h1.i h1.S
-
-sym_walk wL1 := run code (jumpTable code) cuts l1.i l1.S
-
-sym_walk wPm := run code (jumpTable code) cuts pm.i pm.S
-
-sym_walk wBlk := run code (jumpTable code) cuts blk.i blk.S
-
-sym_walk wH2 := run code (jumpTable code) cuts h2.i h2.S
-
-sym_walk wL2 := run code (jumpTable code) cuts l2.i l2.S
-
-sym_walk wRv := run code (jumpTable code) cuts rv.i rv.S
-
-sym_walk wT := run code (jumpTable code) cuts t.i t.S
 
 end
 
