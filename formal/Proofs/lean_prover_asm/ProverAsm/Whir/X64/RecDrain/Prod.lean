@@ -191,6 +191,10 @@ end
 
 /-! ## The counters -/
 
+/-- The rows left, from R13. -/
+theorem negToNat {R : Nat} (h : R < 2 ^ 64) : (-(-BitVec.ofNat 64 R)).toNat = R := by
+  rw [BitVec.neg_neg, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
 /-- R13 one row on. -/
 theorem add_neg_one {R : Nat} (h : 1 ≤ R) :
     BinOp.apply .add .W64 (-BitVec.ofNat 64 R) (BitVec.ofNat 64 1) = -BitVec.ofNat 64 (R - 1) := by

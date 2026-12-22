@@ -62,7 +62,7 @@ theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g' st') st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, -⟩ := hA.p
   have hc : Std0 h15 = true := by decide +kernel
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
@@ -78,14 +78,14 @@ theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
       fun h => h.elim)
     ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
         (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', hSl, hAcc',
-      n15_c0 p0 p1 p2 e0 e1 e2, n15_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩⟩
+      n15_c0 p0 p1 p2 e0 e1 e2, n15_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩, rfl, rfl⟩
 
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
 theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g' st') st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hc : Std0 l115 = true := by decide +kernel
   set E0 := l115.envAt k g st.data with hE0
@@ -107,7 +107,7 @@ theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
         (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', hSl, hAcc',
       (red_but_z (lo := .var 64) (hi := .var 62) hs0).trans h0,
-      (red_but_z (lo := .var 65) (hi := .var 63) hs1).trans h1, h2⟩⟩
+      (red_but_z (lo := .var 65) (hi := .var 63) hs1).trans h1, h2⟩, rfl, rfl⟩
 
 
 /-- **A row's product added**: the next row, or the next chunk with the chunk's sum the slot's value,
@@ -116,8 +116,9 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st') ∨
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st') ∨
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧
+        (-(g' 48)).toNat + 1 = (-(g 48)).toNat) ∨
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' ∧ (g' 30).toNat = (g 30).toNat + 1) ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st') st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hLp0 := hLp
@@ -194,17 +195,19 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨hcm hm (by decide +kernel) hb', t, j + 1, hLp', hRw', hRB',
-        hSl, ⟨s2, s0, s1⟩, trivial⟩⟩)
-    simp only [h15, alRow, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl
-    · show BinOp.apply .add .W64 (gOf σNx8 E0 46) (gOf σNx8 E0 47) = _
-      rw [Env.base_eq (n := 24) (show (h15.envAt k (gOf σNx8 E0) st'.data).regions[10]? =
-        some (gOf σNx8 E0 52, 24) from rfl), add64, gl 46 (by decide), h46, e47, hRB'.1]
-      exact alias_row P.pp hst
-    · show BinOp.apply .add .W64 (gOf σNx8 E0 45) (gOf σNx8 E0 47) = _
-      rw [Env.base_eq (n := 24) (show (h15.envAt k (gOf σNx8 E0) st'.data).regions[11]? =
-        some (gOf σNx8 E0 53, 24) from rfl), add64, gl 45 (by decide), h45, e47, hRB'.2]
-      exact alias_row P.ep hst
+        hSl, ⟨s2, s0, s1⟩, trivial⟩, rfl, ?_⟩)
+    · simp only [h15, alRow, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · show BinOp.apply .add .W64 (gOf σNx8 E0 46) (gOf σNx8 E0 47) = _
+        rw [Env.base_eq (n := 24) (show (h15.envAt k (gOf σNx8 E0) st'.data).regions[10]? =
+          some (gOf σNx8 E0 52, 24) from rfl), add64, gl 46 (by decide), h46, e47, hRB'.1]
+        exact alias_row P.pp hst
+      · show BinOp.apply .add .W64 (gOf σNx8 E0 45) (gOf σNx8 E0 47) = _
+        rw [Env.base_eq (n := 24) (show (h15.envAt k (gOf σNx8 E0) st'.data).regions[11]? =
+          some (gOf σNx8 E0 53, 24) from rfl), add64, gl 45 (by decide), h45, e47, hRB'.2]
+        exact alias_row P.ep hst
+    · rw [hRw'.2.2.2.2, h48, negToNat (by unfold rowsOf at *; omega), negToNat (by unfold rowsOf at *; omega)]
+      omega
   · -- the claim's last chunk: the slot written back
     have hlast : t + 1 = c.stop := of_decide_eq_true (hnext.symm.trans hcd.1)
     have hR : rowsOf P.p.length t - j - 1 = 0 := by
@@ -250,7 +253,7 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
         fun h => h.elim)
       ⟨hcm hm (by decide +kernel) hb', t + 1, ⟨by omega, by omega, ?_, ?_, ?_, ?_, ?_,
         (gO 39 rfl).trans h39, (gO 40 rfl).trans h40, (gO 41 rfl).trans h41, (gO 42 rfl).trans h42,
-        (gO 43 rfl).trans h43, (gO 44 rfl).trans h44⟩, ?_⟩⟩))
+        (gO 43 rfl).trans h43, (gO 44 rfl).trans h44⟩, ?_⟩, ?_⟩))
     · simp only [oh, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl
       · show gOf σCh15 E0 39 = _ + BitVec.ofInt 64 (-8)
@@ -266,7 +269,9 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 49152) (g 34) = _; rw [h34]; exact n34
     · rw [slotSum_succ _ _ _ hst, show slotSum P.p P.eq (old m0 P c) c.start t = none from hSl]
       exact ⟨tag_merge _, s0.trans (by rw [hdc hR]), s1.trans (by rw [hdc hR]), s2.trans (by rw [hdc hR])⟩
-
+    · show (BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1)).toNat = (g 30).toNat + 1
+      rw [h30, n30, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+        Nat.mod_eq_of_lt (by omega)]
 
 end
 

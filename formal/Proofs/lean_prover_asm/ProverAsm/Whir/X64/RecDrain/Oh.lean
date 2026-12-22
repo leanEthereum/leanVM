@@ -89,8 +89,8 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st') ∨
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st') st := by
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30) ∨
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p
   obtain ⟨hst, htl, h30, h31, h32, h33, h34, h39, h40, h41, h42, h43, h44⟩ := hLp
   have hc : Std0 oh = true := by decide +kernel
@@ -217,7 +217,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc', trivial⟩⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc', trivial⟩, rfl⟩))
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · exact absurd (hq.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
@@ -239,7 +239,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', ⟨x, hx, hcx'⟩, hAcc', trivial⟩⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', ⟨x, hx, hcx'⟩, hAcc', trivial⟩, rfl⟩))
 
 end
 
