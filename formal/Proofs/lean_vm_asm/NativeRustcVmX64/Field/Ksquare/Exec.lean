@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Field.Parts
 public meta import NativeRustcVmX64.Field.Parts
 public import NativeRustcVmX64.Field.RustSym
-public import NativeRustcVmX64.Field.LinNorm
+public import Elf.X64.Sym.LinNorm
 public import NativeRustcVmX64.Field.Frame
 public meta import NativeRustcVmX64.Field.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.FieldKsquare
