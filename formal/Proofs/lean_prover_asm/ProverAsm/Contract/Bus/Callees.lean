@@ -146,12 +146,22 @@ def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc l
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)]
 
-/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks handed out during the call; memory
-changed only in the result, the runtime's memory and the stack. -/
+/-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
+buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
+there. -/
+def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) :
+    Prop :=
+  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) → LayoutAt d' a L
+
+/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
+fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
+take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
+stack. -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ KeepsLive σ σ' ∧
-    LayoutAt m'.dmem (reg m .rdi) (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+  ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ KeepsLive σ σ' ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
+    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

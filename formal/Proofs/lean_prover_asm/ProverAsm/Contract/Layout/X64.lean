@@ -97,15 +97,18 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (poo
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) (loc.frame m)
 
-/-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, its
-`mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory
-changed only in the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
+/-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
+from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
+of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), its `mu` at most
+`MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
+the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
-  ∃ σ', FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
+  ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    LayoutAt m'.dmem (loc.layout m) (loc.layoutRs m) ∧ (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
+    (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack
 
 /-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
 `layoutOf` at `loc.layout`, its `mu` above `MAX_STACKED_LOG`, and the result
