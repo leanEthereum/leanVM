@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "4d57efd365e2777954c5b2acd0b26034124ff3b3769680c77afe723bb59240a3"),
+        (14, "99f0fb79a29e6c5054d7ecfa032d397f0867a524451dba6fb7f5b0ca90cdaa46"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3830,10 +3830,13 @@ fn print_pcs_opening_costs() {
             [F192::ZERO, F192::ZERO],
         )
         .unwrap();
+        // Rows by table: XOR, MUL, SET, DEREF, JUMP, KECCAK.
+        let rows: Vec<usize> = (run.rows().iter().zip(base.rows()))
+            .map(|(rows, base)| rows - base)
+            .collect();
         eprintln!(
-            "n = {n}: claim and opening {} cycles, {} KECCAK rows, {} cells; the opening alone {} cycles, {} rows",
+            "n = {n}: claim and opening {} cycles, rows {rows:?}, {} cells; the opening alone {} cycles, {} KECCAK rows",
             run.cycles - base.cycles,
-            run.rows()[5],
             run.mem_used - base.mem_used,
             alone.cycles - base.cycles,
             alone.rows()[5],
@@ -3901,7 +3904,10 @@ fn pcs_claim_expected(claim: &PcsClaim) -> (Vec<F192>, Vec<F192>, Vec<F192>) {
         seed[2] + seed[3] * F192::new(0, 1, 0),
         seed[4],
     ]);
-    record.extend(lanes(&lean_pcs_verifier::h40(b"leanPCS-claim", &claim.encode())));
+    record.extend(lanes(&lean_pcs_verifier::h40(
+        lean_pcs_verifier::CLAIM_TAG,
+        &claim.encode(),
+    )));
     let point = claim.point.iter().map(|&x| from_scalar(x)).collect();
     let ood_point = lean_pcs_verifier::ood_point(claim.n() as u8, &root);
     (record, point, ood_point.into_iter().map(from_scalar).collect())
@@ -4036,7 +4042,7 @@ fn pcs_statement_is_the_native_statement() {
             hints.push("k", vec![count(k - 1)]);
             let hashes = claims
                 .iter()
-                .flat_map(|claim| lanes(&lean_pcs_verifier::h40(b"leanPCS-claim", &claim.encode())));
+                .flat_map(|claim| lanes(&lean_pcs_verifier::h40(lean_pcs_verifier::CLAIM_TAG, &claim.encode())));
             for (i, mut lane) in hashes.enumerate() {
                 if changed == Some(i) {
                     lane += F192::ONE;

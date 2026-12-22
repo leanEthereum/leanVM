@@ -960,6 +960,8 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_FOLD_0", fold_0);
     ph.set("PCS_FOLD", fold);
     ph.set("PCS_GRIND_ARMS", most(&|l| l.grind as usize) + 1);
+    // `pcs_queries` spells its ties' ranges for one to four windows.
+    assert!(most(&lean_pcs::PcsLevel::windows) <= 4);
     ph.set("PCS_WINDOWS", most(&lean_pcs::PcsLevel::windows));
     let least_cap = shapes.iter().flatten().map(|l| l.cap).min().unwrap();
     ph.set("PCS_CAP_MIN", least_cap);
@@ -1060,7 +1062,7 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_MAX_VARIABLES", pcs::MAX_VARIABLES);
     ph.set("PCS_MAX_CLAIMS", pcs::MAX_CLAIMS_PER_STATEMENT);
     // `h40`'s tags, padded to 32 bytes, two cells.
-    for (name, tag) in [("CLAIM", &b"leanPCS-claim"[..]), ("STATEMENT", b"leanPCS-statement")] {
+    for (name, tag) in [("CLAIM", pcs::CLAIM_TAG), ("STATEMENT", pcs::STATEMENT_TAG)] {
         let mut tag32 = [0; 32];
         tag32[..tag.len()].copy_from_slice(tag);
         ph.set(&format!("PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
@@ -1068,11 +1070,23 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     }
     // `ood_point`'s input is the tag, the version, n, the root and a coordinate's byte. The guest builds it at the
     // byte offsets of an 11-byte tag and a 40-byte root, and reads the claim at those of 24-byte elements.
-    let tag = b"leanPCS-ood";
+    let tag = pcs::OOD_TAG;
     assert!(tag.len() == 11 && pcs::DIGEST_BYTES == 40 && pcs::EXT_BYTES == 24);
     let mut head = [0; 16];
     head[..tag.len()].copy_from_slice(tag);
     head[tag.len()] = pcs::VERSION;
+    // The guest hashes the whole blocks of `tag32 || x` once and then one last block for each counter: the counter
+    // and Keccak's two padding bytes fit the last block with what is left of `x`, a claim or a statement's claim
+    // hashes.
+    let lengths = (pcs::MIN_VARIABLES..=pcs::MAX_VARIABLES)
+        .map(|n| 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (n + 2))
+        .chain((1..=pcs::MAX_CLAIMS_PER_STATEMENT).map(|k| pcs::STATEMENT_BYTES * k));
+    for length in lengths {
+        assert!(
+            (32 + length) % verifier::RATE + 2 <= verifier::RATE,
+            "an input of {length} bytes"
+        );
+    }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
     ph.set("PCS_OOD_LEN", tag.len() + 2 + pcs::DIGEST_BYTES + 1);
 }

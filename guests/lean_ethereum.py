@@ -626,7 +626,6 @@ PCS_TIE_FIRST = 0
 PCS_TIE_CAP = 1
 PCS_TIE_SAME = 2
 PCS_TIE_LEVEL = 3
-PCS_TIES = PCS_TIE_LEVEL + QW * PCS_WINDOWS
 
 # ---------------------------------- LeanDA ------------------------------------------
 # Blob and cell widths are fixed. The blob count is hinted and bounded by DA_MAX_ROWS;
@@ -2156,6 +2155,66 @@ def open_stacked(m_idx: Const, rate_sel, fs0, target, commit_root_0, commit_root
 # equal to what its bytes rebuild. GEN ** 8 is x^8: it moves a K value one byte up inside its limb.
 
 
+@inline
+def sponge_blocks(msg, blocks: Const, last: Const):
+    # Keccak-f over the first `blocks` whole blocks, one at least, of the message cells msg, cell i its bytes 16 i to
+    # 16 i + 16, with no padding added: block k reads the nine cells from 17 k / 2 in the layout of its parity, XORed
+    # into the state the block before it wrote. Returns the last state, written in the odd layout if `last` is 1,
+    # where its first three cells are lanes 0 to 4, else in the even one.
+    for k in unroll(0, blocks):
+        at = const(17 * k // 2)
+        nxt = StackBuf(KECCAK_STATE)
+        if const(k + 1 == blocks):
+            out = last
+        else:
+            out = const((k + 1) % 2)
+        if const(k == 0):
+            keccak_row([msg[0], msg[1], msg[2], msg[3], msg[4], msg[5], msg[6], msg[7], msg[8]], nxt, out_odd=out, state=1)
+        else:
+            tail = StackBuf(4)
+            for j in unroll(0, 4):
+                tail[j] = st[4 + j] + msg[at + 4 + j]
+            keccak_row([st[0] + msg[at], st[1] + msg[at + 1], st[2] + msg[at + 2], st[3] + msg[at + 3], tail[0], tail[1], tail[2], tail[3], st[8] + msg[at + 8]], nxt, cap=st[9:13], odd=k % 2, out_odd=out, state=1)
+        st = nxt
+    return st
+
+
+@inline
+def keccak_last(st, msg, blocks: Const, cells: Const, length: Const, counter: Const):
+    # The Keccak-256 digest of a message of `length` bytes and one more, the byte `counter`: the message's `blocks`
+    # whole blocks are in the state st (`sponge_blocks`, written in the layout of the next block), none when blocks
+    # is 0, and the last block is its remaining cells of msg, the first `cells` of which hold the message, then the
+    # counter and the padding, which fit it.
+    at = const(17 * blocks // 2)
+    close = const(136 * (blocks + 1) - 1)
+    blk = StackBuf(9)
+    for j in unroll(0, 9):
+        if const((at + j) // cells == 0):
+            if const(blocks == 0):
+                v = msg[at + j]
+            else:
+                v = st[j] + msg[at + j]
+        else:
+            if const(blocks == 0):
+                v = 0
+            else:
+                v = st[j]
+        if const(counter != 0):
+            if const(at + j == length // 16):
+                v = v + const(counter * 2 ** (8 * (length % 16)))
+        if const(at + j == (length + 1) // 16):
+            v = v + const(2 ** (8 * ((length + 1) % 16)))
+        if const(at + j == close // 16):
+            v = v + const(2 ** (8 * (close % 16) + 7))
+        blk[j] = v
+    digest = StackBuf(2)
+    if const(blocks == 0):
+        keccak_row([blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8]], digest, two=1)
+    else:
+        keccak_row([blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8]], digest, cap=st[9:13], odd=blocks % 2, two=1)
+    return digest
+
+
 def pcs_lane(tabs, x):
     # A lane x, asserted in K, and its pieces by bytes: (x, bytes 0..3, 3..8, 0..6, 6..8).
     w = StackBuf(8)
@@ -2237,10 +2296,9 @@ def pcs_claim_hashes(cells, carry, tabs, el, n: Const):
     blocks = const((90 + 24 * n) // 136 + 1)         # SHAKE256's blocks
     close_cell = const((17 * blocks - 1) // 2)       # the cell of the last block's last byte
     # The byte after the claim, byte 2 of its last lane, and SHAKE's last byte.
-    unit = const(2 ** (16 + 64 * (1 - n % 2)))
     pad = const(31 * 2 ** (16 + 64 * (1 - n % 2)))
     close = const(2 ** (63 + 64 * ((17 * blocks - 1) % 2)))
-    # The claim tag, the claim's cells, the last cell with counter 1, then SHAKE's cells from `last` on.
+    # The claim tag, the claim's cells, a spare cell, then SHAKE's cells from `last` on.
     msg = StackBuf(PCS_MSG_CELLS)
     msg[0] = PCS_CLAIM_TAG_0
     msg[1] = PCS_CLAIM_TAG_1
@@ -2257,7 +2315,6 @@ def pcs_claim_hashes(cells, carry, tabs, el, n: Const):
         msg[last] = carry[GEN ** 0] + Y_TOWER * p
         msg[last + 1] = q + Y_TOWER * r
         msg[last + 2] = s
-    msg[last + 3] = msg[last + 2] + unit
     if const(close_cell == last):
         msg[last + 4] = msg[last + 2] + pad + close
     else:
@@ -2265,10 +2322,11 @@ def pcs_claim_hashes(cells, carry, tabs, el, n: Const):
         for j in unroll(1, close_cell - last):
             msg[last + 4 + j] = 0
         msg[close_cell + 4] = close
-    d0 = StackBuf(2)
-    keccak_cells(msg[0:last + 3], d0, len=const(123 + 24 * n))
-    d1 = StackBuf(2)
-    keccak_cells([msg[k + k // (last + 2)] for k in unroll(0, last + 3)], d1, len=const(123 + 24 * n))
+    # The claim hash's two Keccak-256 hashes, of the tag, the claim and a counter byte, share their whole blocks.
+    whole = const((122 + 24 * n) // 136)
+    shared = sponge_blocks(msg, whole, whole % 2)
+    d0 = keccak_last(shared, msg, whole, last + 3, 122 + 24 * n, 0)
+    d1 = keccak_last(shared, msg, whole, last + 3, 122 + 24 * n, 1)
     # SHAKE256 is the sponge with its own padding, written as data: cell k of its input is msg[2 + k], and from `last`
     # on msg[4 + k]. An odd count of blocks ends halfway into a cell, which `keccak_cells` cannot stop at: its last
     # block is a row of its own, on the state of the blocks before.
@@ -2368,22 +2426,24 @@ def pcs_statement(hl, slot, k: Const):
     half = const(5 * k // 2)
     cells = HeapBuf(PCS_STMT_CELLS)
     pcs_pack(hl, cells, GEN ** half)
-    # The tag, the whole cells of the hashes, then the last cell with counter 0 and with counter 1.
-    msg = StackBuf(PCS_STMT_CELLS + 4)
+    # The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd. The two hashes
+    # share their whole blocks.
+    msg = StackBuf(PCS_STMT_CELLS + 3)
     msg[0] = PCS_STATEMENT_TAG_0
     msg[1] = PCS_STATEMENT_TAG_1
     for i in unroll(0, half):
         msg[2 + i] = cells[GEN ** i]
     if const(k % 2 == 1):
         msg[half + 2] = hl[GEN ** (5 * k - 1)]
-        msg[half + 3] = msg[half + 2] + Y_TOWER
+    whole = const((32 + 40 * k) // 136)
+    filled = const(half + 2 + k % 2)
+    if const(whole == 0):
+        d0 = keccak_last(msg, msg, 0, filled, 32 + 40 * k, 0)
+        d1 = keccak_last(msg, msg, 0, filled, 32 + 40 * k, 1)
     else:
-        msg[half + 2] = 0
-        msg[half + 3] = 1
-    d0 = StackBuf(2)
-    keccak_cells(msg[0:half + 3], d0, len=const(33 + 40 * k))
-    d1 = StackBuf(2)
-    keccak_cells([msg[j + j // (half + 2)] for j in unroll(0, half + 3)], d1, len=const(33 + 40 * k))
+        shared = sponge_blocks(msg, whole, whole % 2)
+        d0 = keccak_last(shared, msg, whole, filled, 32 + 40 * k, 0)
+        d1 = keccak_last(shared, msg, whole, filled, 32 + 40 * k, 1)
     l4, l5 = split_limbs(d1[0])
     slot[GEN ** 0] = d0[0]
     slot[GEN] = d0[1]
@@ -4392,26 +4452,6 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
 # `pcs_tree`: a hinted cap (`pcs_cap`), then each query's row hashed up its path into it (`pcs_queries`).
 
 
-@inline
-def shake_blocks(msg, blocks: Const):
-    # SHAKE256-320's permutations over a padded message of `blocks` blocks, an even count, cell i of msg its bytes
-    # 16 i to 16 i + 16: block k reads the nine cells from 17 k / 2 in the layout of its parity, XORed into the
-    # state the block before it wrote. Returns the last state, written in the odd layout, so its first three cells
-    # are the digest's.
-    for k in unroll(0, blocks):
-        at = const(17 * k // 2)
-        nxt = StackBuf(KECCAK_STATE)
-        if const(k == 0):
-            keccak_row([msg[0], msg[1], msg[2], msg[3], msg[4], msg[5], msg[6], msg[7], msg[8]], nxt, out_odd=1, state=1)
-        else:
-            tail = StackBuf(4)
-            for j in unroll(0, 4):
-                tail[j] = st[4 + j] + msg[at + 4 + j]
-            keccak_row([st[0] + msg[at], st[1] + msg[at + 1], st[2] + msg[at + 2], st[3] + msg[at + 3], tail[0], tail[1], tail[2], tail[3], st[8] + msg[at + 8]], nxt, cap=st[9:13], odd=k % 2, out_odd=(k + 1) % 2 + (k + 1) // blocks, state=1)
-        st = nxt
-    return st
-
-
 def pcs_leaf0(eqw, query):
     # A level-0 row: its 2^PCS_FOLD_0 lanes of K hinted, packed two a cell, which proves each in K, and hashed, the
     # padding's two bytes in cells of their own. Leaves in the query's fold cell the row folded at the level's
@@ -4423,7 +4463,7 @@ def pcs_leaf0(eqw, query):
         msg[jb] = pack64x2(row[2 * jb], row[2 * jb + 1])
     msg[LANES_0 // 2] = PCS_PAD
     msg[LANES_0 // 2 + 1] = PCS_CLOSE_HI
-    st = shake_blocks(msg, 4)
+    st = sponge_blocks(msg, 4, 1)
     query[GEN ** Q_FOLD] = level0_fold(row, eqw, LANES_0, 0)
     leaf = addr(st)
     return leaf
@@ -4438,7 +4478,7 @@ def pcs_leaf1(eqw, query):
     cells[PCS_ROW_CELLS] = PCS_PAD
     cells[PCS_ROW_CELLS + 1] = 0
     cells[PCS_ROW_CELLS + 2] = PCS_CLOSE_HI
-    st = shake_blocks(cells, 6)
+    st = sponge_blocks(cells, 6, 1)
     row = StackBuf(PCS_ROW)
     for p in unroll(0, PCS_ROW // 2):
         lo, hi = split_limbs(cells[3 * p + 1])
@@ -4507,16 +4547,17 @@ def shake_part(node, a: Const):
     return p
 
 
+@inline
 def pcs_walk(leaf, wins, rec, w: Const):
     # A path's first w windows from its leaf's node, each window's order bits a dispatch; their runs into rec.
     # Returns a pointer to the node above them, the leaf's for none.
-    node = leaf
-    for i in unroll(0, w):
-        window = wins[GEN ** i]
-        run = match(log(window), range(0, PCS_WINDOW_ARMS), lambda k: shake_window(node, k))
-        rec[GEN ** i] = run
-        node = run * GEN ** PCS_TOP
-    return node
+    up = leaf
+    for v in unroll(0, w):
+        window = wins[GEN ** v]
+        walked = match(log(window), range(0, PCS_WINDOW_ARMS), lambda k: shake_window(up, k))
+        rec[GEN ** v] = walked
+        up = walked * GEN ** PCS_TOP
+    return up
 
 
 def pcs_same_digest(n0, n1, n2, s0, s1, s2):
@@ -4531,33 +4572,33 @@ def pcs_same_digest(n0, n1, n2, s0, s1, s2):
 
 
 @inline
-def pcs_parted(owins, wins, tabs, wi, above: Const, b: Const):
-    # The position of windows `wins` follows that of `owins`, and they part at bit b of window wi = g^i: the same
-    # `above` windows above it, the cap leaf's index the last of them, and the same bits of it above b, which is 0
-    # there and 1 here (`exponent_tables`' split tables). Returns g^(the window's bits above b).
-    for j in unroll(1, above + 1):
-        assert wins[wi * GEN ** j] == owins[wi * GEN ** j]
-    there = tabs * owins[wi]
-    here = tabs * wins[wi]
+def pcs_parted(owins, wins, tabs, i: Const, above: Const, b: Const):
+    # The position of windows `wins` follows that of `owins`, and they part at bit b of window i: the same `above`
+    # windows above it, the cap leaf's index the last of them, and the same bits of it above b, which is 0 there
+    # and 1 here (`exponent_tables`' split tables). Returns g^(the window's bits above b).
+    for j in unroll(i + 1, i + 1 + above):
+        assert wins[GEN ** j] == owins[GEN ** j]
+    there = tabs * owins[GEN ** i]
+    here = tabs * wins[GEN ** i]
     upper = here[GEN ** (SPLIT_TAB + SPLIT_TAB_LEN + 2 ** QW * b)]
     assert upper == there[GEN ** (SPLIT_TAB + 2 ** QW * b)]
     return upper
 
 
 @inline
-def pcs_reach(leaf, rec, prev, cap, flags, wsel, c: Const):
-    # A path no earlier one meets below the cap: the first of all, c = PCS_TIE_FIRST, with a record before it whose
-    # windows pointer is 0, or one whose cap leaf's index is above that of the path before. It is hashed whole, up
-    # to its cap leaf, no earlier position's: the leaf's flag, which the cap check carries to the root, and its
-    # digest, which the path's top node must be.
+def pcs_reach(leaf, rec, prev, cap, flags, c: Const, w: Const):
+    # A path of w windows that no earlier one meets below the cap: the first of all, c = PCS_TIE_FIRST, with a
+    # record before it whose windows pointer is 0, or one whose cap leaf's index is above that of the path before.
+    # It is hashed whole, up to its cap leaf, no earlier position's: the leaf's flag, which the cap check carries to
+    # the root, and its digest, which the path's top node must be.
     wins = rec[GEN ** REC_WINS]
-    index = wins[wsel * GEN]
+    index = wins[GEN ** w]
     if const(c == PCS_TIE_FIRST):
         assert prev[GEN ** REC_WINS] == 0
     else:
         pwins = prev[GEN ** REC_WINS]
-        assert log(pwins[wsel * GEN]) < log(index)
-    top = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_walk(leaf, wins, rec, w + 1))
+        assert log(pwins[GEN ** w]) < log(index)
+    top = pcs_walk(leaf, wins, rec, w)
     flag = flags * index
     flag[GEN ** 0] = 1
     node = cap * index ** 3
@@ -4567,72 +4608,69 @@ def pcs_reach(leaf, rec, prev, cap, flags, wsel, c: Const):
     return
 
 
-def pcs_same(leaf, rec, prev, wsel):
-    # A path at the position of the one before it, prev: its windows, its row's fold and its leaf's node are the
-    # other's. It hashes no level.
+@inline
+def pcs_same(leaf, rec, prev, w: Const):
+    # A path of w windows at the position of the one before it, prev: its windows, the cap leaf's index the last,
+    # its row's fold and its leaf's node are the other's. It hashes no level.
     wins = rec[GEN ** REC_WINS]
     pwins = prev[GEN ** REC_WINS]
-    n_wins = wsel * GEN ** 2
-    for xj in mul_range(1, n_wins):
-        assert wins[xj] == pwins[xj]
+    for j in unroll(0, w + 1):
+        assert wins[GEN ** j] == pwins[GEN ** j]
     assert rec[GEN ** REC_FOLD] == prev[GEN ** REC_FOLD]
     pleaf = prev[GEN ** REC_LEAF]
     for j in unroll(0, 3):
         assert leaf[GEN ** j] == pleaf[GEN ** j]
-    rec[GEN ** REC_REST] = (wsel * GEN) ** QW
+    rec[GEN ** REC_REST] = GEN ** (QW * w)
     return
 
 
 @inline
-def pcs_merge(leaf, rec, prev, links, xi, tabs, wsel, d: Const):
-    # A path that parts from the one before it, prev, d levels below the cap's leaves, at bit b of its window `above`
-    # windows below the last: there the path before goes left and this one right, so this one's node at that level
-    # is the sibling of an earlier path's, and from there up the two paths are one. It is hashed up to that node
-    # only, whole windows then the bits below b of the window (`shake_part`). The earlier path whose sibling the
-    # node is, the owner, is hinted: an earlier one, hashed past that level, at a position this one parts from at
-    # the same bit. Its sibling there is this node.
+def pcs_merge(leaf, rec, prev, links, xi, tabs, d: Const, w: Const):
+    # A path of w windows that parts from the one before it, prev, d levels below the cap's leaves, at bit b of
+    # window i: there the path before goes left and this one right, so this one's node at that level is the sibling
+    # of an earlier path's, and from there up the two paths are one. It is hashed up to that node only, i windows
+    # then the bits below b of the next (`shake_part`). The earlier path whose sibling the node is, the owner, is
+    # hinted: an earlier one, hashed past that level, at a position this one parts from at the same bit. Its sibling
+    # there is this node.
     above = const(d // QW)
+    i = const(w - 1 - above)
     b = const(QW - 1 - d % QW)
-    if const(above == 0):
-        wi = wsel
-    else:
-        wi = wsel / GEN ** above
     wins = rec[GEN ** REC_WINS]
-    upper = pcs_parted(prev[GEN ** REC_WINS], wins, tabs, wi, above + 1, b)
+    upper = pcs_parted(prev[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
     owner = hint_witness("pcs_owners")
     assert log(owner) < log(xi)
     orec = links * (owner * GEN) ** PCS_REC
     reach = StackBuf(1)
     reach[0] = GEN ** d
     assert log(orec[GEN ** REC_REST]) < log(reach[0] * GEN)
-    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, wi, above + 1, b)
-    node = match(log(wi), range(0, PCS_WINDOWS), lambda w: pcs_walk(leaf, wins, rec, w))
+    again = pcs_parted(orec[GEN ** REC_WINS], wins, tabs, i, above + 1, b)
+    node = pcs_walk(leaf, wins, rec, i)
     if const(b != 0):
         if const(b + 1 == QW):
-            part = wins[wi] * INV_GEN * INV_GEN
+            part = wins[GEN ** i] * INV_GEN * INV_GEN
         else:
             power = upper
             for sq in unroll(0, b + 1):
                 power = power * power
-            part = wins[wi] / power * INV_GEN * INV_GEN
+            part = wins[GEN ** i] / power * INV_GEN * INV_GEN
         run = match(log(part), range(0, PCS_PART_ARMS), lambda a: shake_part(node, a))
-        rec[wi] = run
+        rec[GEN ** i] = run
         node = run * GEN ** (PCS_BLK * b)
-    orun = orec[wi]
+    orun = orec[GEN ** i]
     sib = const(PCS_BLK * b + PCS_SIB)
     pcs_same_digest(node[GEN ** 0], node[GEN ** 1], node[GEN ** 2], orun[GEN ** sib], orun[GEN ** (sib + 2)], orun[GEN ** (sib + 1)])
     rec[GEN ** REC_REST] = GEN ** (d + 1)
     return
 
 
-def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, wsel, c: Const):
-    # A query's path from its leaf's node, by its tie c to the path before it in position order, prev.
+def pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c: Const, w: Const):
+    # A query's path of w windows from its leaf's node, by its tie c to the path before it in position order, prev.
     if const(c // 2 == 0):
-        pcs_reach(leaf, rec, prev, cap, flags, wsel, c)
+        pcs_reach(leaf, rec, prev, cap, flags, c, w)
     elif const(c == PCS_TIE_SAME):
-        pcs_same(leaf, rec, prev, wsel)
+        pcs_same(leaf, rec, prev, w)
     else:
-        pcs_merge(leaf, rec, prev, links, xi, tabs, wsel, c - PCS_TIE_LEVEL)
+        pcs_merge(leaf, rec, prev, links, xi, tabs, c - PCS_TIE_LEVEL, w)
     return 0
 
 
@@ -4677,19 +4715,18 @@ def pcs_cap(cap, flags, nodes_g):
     return
 
 
-def pcs_queries(cap, flags, eqw, queries, tabs, n_g, wsel, base: Const):
+def pcs_queries(cap, flags, eqw, queries, tabs, n_g, base: Const, w: Const):
     # A level's n_g = g^n queries, each opened once (`open_query`), in the order of their positions: its row hashed
-    # (`pcs_leaf0` at level 0, base = 1), then its path, of wsel = g^(windows - 1) windows below the cap, by its
-    # hinted tie g^tie to the path before it (`pcs_path`), below PCS_TIE_LEVEL + QW windows. A path's record
-    # follows the one before it in links, the first one's a record whose windows pointer is 0.
+    # (`pcs_leaf0` at level 0, base = 1), then its path, of w windows below the cap, by its hinted tie g^met to the
+    # path before it (`pcs_path`), below PCS_TIE_LEVEL + QW w, a literal for each w. A path's record follows the
+    # one before it in links, the first one's a record whose windows pointer is 0.
     links = HeapBuf((n_g * GEN) ** PCS_REC)
     links[GEN ** REC_WINS] = 0
     n_last = n_g * INV_GEN
-    ties = wsel ** QW * GEN ** (PCS_TIE_LEVEL + QW)
     for xi in mul_range(1, n_g):
         prev = links * xi ** PCS_REC
         rec = prev * GEN ** PCS_REC
-        query, tie = open_query(queries, n_last, xi)
+        query, met = open_query(queries, n_last, xi)
         if const(base == 1):
             leaf = pcs_leaf0(eqw, query)
         else:
@@ -4697,9 +4734,19 @@ def pcs_queries(cap, flags, eqw, queries, tabs, n_g, wsel, base: Const):
         rec[GEN ** REC_WINS] = query[GEN ** Q_WINS]
         rec[GEN ** REC_FOLD] = query[GEN ** Q_FOLD]
         rec[GEN ** REC_LEAF] = leaf
-        assert log(tie) < log(ties)
-        tied = match(log(tie), range(0, PCS_TIES), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, wsel, c))
-    return
+        if const(w == 1):
+            assert log(met) < 9
+            tied = match(log(met), range(0, 9), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 1))
+        elif const(w == 2):
+            assert log(met) < 15
+            tied = match(log(met), range(0, 15), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 2))
+        elif const(w == 3):
+            assert log(met) < 21
+            tied = match(log(met), range(0, 21), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 3))
+        else:
+            assert log(met) < 27
+            tied = match(log(met), range(0, 27), lambda c: pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags, c, 4))
+    return 0
 
 
 def pcs_tree(queries, alphas, tabs, n_g, nodes_g, capsel, wsel, base: Const, folds: Const):
@@ -4713,7 +4760,9 @@ def pcs_tree(queries, alphas, tabs, n_g, nodes_g, capsel, wsel, base: Const, fol
     eqw = eqs * GEN ** (2 ** folds - 2)
     hinted = match(log(capsel), range(0, PCS_CAPS), lambda c: pcs_cap_hints(cap, flags, c + PCS_CAP_MIN))
     pcs_cap(cap, flags, nodes_g)
-    pcs_queries(cap * nodes_g ** 3, flags * nodes_g, eqw, queries, tabs, n_g, wsel, base)
+    leaves = cap * nodes_g ** 3
+    reached = flags * nodes_g
+    opened = match(log(wsel), range(0, PCS_WINDOWS), lambda w: pcs_queries(leaves, reached, eqw, queries, tabs, n_g, base, w + 1))
     return cap[GEN ** 3], cap[GEN ** 4], cap[GEN ** 5]
 
 
@@ -4911,6 +4960,12 @@ def pcs_basis_row(pts, row, invs, scale, mu_g):
     return sc[mu_g], after, zero
 
 
+def pcs_residual_slow(queries, pts, lam, zero, batches_g, rest_g, mu: Const, yr: Const):
+    # `level_residual_slow` on a level of mu variables, its challenges the mu cells at pts: the last yr of them are
+    # the run that function takes second.
+    return level_residual_slow(queries, pts, pts * GEN ** (mu - yr), lam, zero, batches_g, rest_g, mu - yr, yr, mu * (mu + 1) // 2)
+
+
 def pcs_glued(lv, ls, pts, pts1, acc):
     # A level's glued claims at the closing point, whose coordinates after the level's folds are at pts, 1 + them at
     # pts1: its out-of-domain claim's eq weight times lam, and its query batch's weight (`level_residual`, or
@@ -4932,7 +4987,7 @@ def pcs_glued(lv, ls, pts, pts1, acc):
     filled = match(log(musel), range(0, PCS_MUS), lambda m: pcs_vanish_invs(invs, m + PCS_MU_MIN))
     scaled, after, zero = pcs_basis_row(pts, row, invs, scale, mu_g)
     h, h_fold = match(log(musel), range(0, PCS_MUS), lambda m: level_residual(queries, row, lam_inv, qb, qr, m + PCS_MU_MIN))
-    slow = match(log(musel), range(0, PCS_MUS), lambda m: level_residual_slow(queries, pts, pts * GEN ** (m + PCS_MU_MIN - PCS_SLOW_YR[m]), lam, zero, qb, qr, m + PCS_MU_MIN - PCS_SLOW_YR[m], PCS_SLOW_YR[m], (m + PCS_MU_MIN) * (m + PCS_MU_MIN + 1) // 2))
+    slow = match(log(musel), range(0, PCS_MUS), lambda m: pcs_residual_slow(queries, pts, lam, zero, qb, qr, m + PCS_MU_MIN, PCS_SLOW_YR[m]))
     eq_prefix_chain(oc, lam, ood, pts1, mu_g)
     acc[GEN ** 2] = acc[GEN ** 0] + scaled * h + slow + oc[mu_g]
     acc[GEN ** 3] = acc[GEN ** 1] + scale * after * h_fold
