@@ -142,4 +142,66 @@ example : (exec blkMem startMem).map (fun r => (r.1.vreg .mm3).map (·.length)) 
   rw [blkMem_exec]
   rfl
 
+/-! ## `PDEP`, `PEXT` and `VPSHUFB` by any mask -/
+
+/-- `PDEP`/`PEXT %rcx, %rbx, %rax` at width `w` (`rcx` the mask, `rbx` the source). -/
+def bitsDir (w : Width) (pext : Bool) : Directive :=
+  .instr (.regular .W64 w (if pext then .pext (.low .rax w) (.low .rbx w) (.reg (.low .rcx w))
+    else .pdep (.low .rax w) (.low .rbx w) (.reg (.low .rcx w))))
+
+/-- A start state with RBX and RCX literal. -/
+def startBits (src mask : Nat) : SState :=
+  (init [] [(.rbx, .lit src), (.rcx, .lit mask)])
+
+/-- Deposit the low bits of the source at the set bits of the mask, in order; extract them back.
+The values are an independent bit-by-bit computation. -/
+example : ((exec [bitsDir .W64 false] (startBits 0x0123456789abcdef 0xf0f000ffff000f0f)).map
+    (·.1.reg .rax)) = some (some (.lit 0x809000abcd000e0f)) := by
+  rfl
+
+example : ((exec [bitsDir .W64 true] (startBits 0x0123456789abcdef 0xf0f000ffff000f0f)).map
+    (·.1.reg .rax)) = some (some (.lit 0x26789df)) := by
+  rfl
+
+/-- At width 32 the operands are the low 32 bits and the result is zero-extended. -/
+example : ((exec [bitsDir .W32 false] (startBits 0x0123456789abcdef 0xabcd0000f0f000ff)).map
+    (·.1.reg .rax)) = some (some (.lit 0xc0d000ef)) := by
+  rfl
+
+example : ((exec [bitsDir .W32 true] (startBits 0x0123456789abcdef 0xabcd0000f0f000ff)).map
+    (·.1.reg .rax)) = some (some (.lit 0x8aef)) := by
+  rfl
+
+/-- The table's and the mask's 256 bits as lanes, bytes as `VPSHUFB` indexes them: the mask has
+bytes with the top bit set (zero), with the top bit and a low nibble (`0x8f`, `0xff`, `0x90`), and
+nibbles above 15 (`0x13`, `0x1f`, `0x40`, `0x7f`), over two 128-bit lanes. -/
+def tabLanes : List Sym := [.lit 0x39501a7fee0eb782, .lit 0x6e067f34c27ef0be,
+  .lit 0xe3472451c75d8fd0, .lit 0x55546e6b02004340]
+
+def maskLanes : List Sym := [.lit 0xff1f13038f800f00, .lit 0x02017f4009080707,
+  .lit 0x050000900c0d0e0f, .lit 0xf00201800b0a3020]
+
+/-- The shuffle's lanes, from the symbolic byte formula, on literal lanes: each byte of the result
+is the table byte in its own 128-bit lane that the mask byte's low nibble picks, zero where the
+mask byte's top bit is set. Independent of the executor: computed byte by byte. -/
+example : (mkLanes 4 (shufLaneSym tabLanes maskLanes)) =
+    [.lit 0x006eeeee00006e82, .lit 0x0eb76e82f0be3939, .lit 0x24d0d0006b6e5455,
+      .lit 0x005d8f000200d0d0] := by
+  rfl
+
+/-- The literal-mask path gives the same lanes. -/
+example : shufLanes 4 tabLanes maskLanes = mkLanes 4 (shufLane tabLanes
+    [0xff1f13038f800f00, 0x02017f4009080707, 0x050000900c0d0e0f, 0xf00201800b0a3020]) := by
+  rfl
+
+/-- A mask with an unknown lane is followed: the other lanes are exact, the unknown one a formula. -/
+def startShuf : SState :=
+  ((init [] []).setVReg .mm0 tabLanes).setVReg .mm1
+    [.var 0, .lit 0x02017f4009080707, .lit 0x050000900c0d0e0f, .lit 0xf00201800b0a3020]
+
+example : ((exec [vins (.vpshufb (Y .mm2) (Y .mm0) (Y .mm1))] startShuf).map
+    (fun r => ((r.1.vreg .mm2).map (·.length), (r.1.vreg .mm2).map (·.getD 1 (.lit 0))))) =
+    some (some 4, some (.lit 0x0eb76e82f0be3939)) := by
+  rfl
+
 end NativeRustcX64.Sym.Test.Ops

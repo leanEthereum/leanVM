@@ -1303,9 +1303,11 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | psrl n dst count => exact ok_lshift false n hwf hm h p _
   | vpshufb dst src1 src2 =>
     refine vex2_ok (fun a mk => a.shuffleBytes mk) (fun la lm r a mk hr ha hmk => ?_) hwf hm h p
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at hr
-    obtain ⟨ms, hms, rfl⟩ := hr
-    exact vecOk_shuffleBytes ha hmk hms
+    cases hr
+    unfold shufLanes
+    cases hl : litLanes (mkLanes (vlanes w) (vlaneAt lm)) with
+    | some ms => exact vecOk_shuffleBytes ha hmk hl
+    | none => exact vecOk_shuffleBytesSym ha hmk
   | pshufb dst src => exact ok_pshufb hwf hm h p
   | pshufd dst src imm =>
     exact leg1i_ok (fun k a => a.shuffleDwords k)

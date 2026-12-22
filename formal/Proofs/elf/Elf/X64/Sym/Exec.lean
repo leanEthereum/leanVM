@@ -846,6 +846,14 @@ def shiftX (op : BinOp) (dst : Reg w) (src : RegOrMem w) (cnt : Reg w) (S : SSta
   let S' ← S.setR dst (mkBin op w a n)
   fall S'
 
+/-- `PDEP`/`PEXT dst, src, mask`; the flags unchanged. -/
+def bitsX (op : BinOp) (dst src : Reg w) (mask : RegOrMem w) (S : SState) :
+    Option (SState × Exit) := do
+  let m ← S.readRM mask
+  let a ← S.getR src
+  let S' ← S.setR dst (mkBin op w a m)
+  fall S'
+
 /-- `RORX dst, src, imm`; the flags unchanged. -/
 def rorx (dst : Reg w) (src : RegOrMem w) (imm : ConstExpr) (S : SState) :
     Option (SState × Exit) := do
@@ -933,6 +941,8 @@ def stepOp : {w : Width} → Operation w → SState → Option (SState × Exit)
   | _, .shrx dst src cnt, S => Step.shiftX .shr dst src cnt S
   | _, .sarx dst src cnt, S => Step.shiftX .sar dst src cnt S
   | _, .rorx dst src imm, S => Step.rorx dst src imm S
+  | _, .pdep dst src mask, S => Step.bitsX .pdep dst src mask S
+  | _, .pext dst src mask, S => Step.bitsX .pext dst src mask S
   | _, .andn dst src1 src2, S => Step.andn dst src1 src2 S
   | _, .mulx hi lo src, S => Step.mulx hi lo src S
   | _, .popcnt dst src, S => Step.count .popcnt dst src S
@@ -1057,6 +1067,31 @@ def shufLane (a : List Sym) (ms : List Nat) (j : Nat) : Sym :=
       else mkBin .ror .W64 (vlaneAt a (k / 8)) (.lit (8 * (k % 8)))
     else shufBytesLane a ms j
   | none => shufBytesLane a ms j
+
+/-- The conditional chain `idx = n - 1 ? f (n - 1) : idx = n - 2 ? ... : 0`: `f idx` for `idx < n`. -/
+def pickByte (idx : Sym) (f : Nat → Sym) : Nat → Sym
+  | 0 => .lit 0
+  | n + 1 => mkIte (mkCmp .eq .W64 idx (.lit n)) (f n) (pickByte idx f n)
+
+/-- Byte `p` of a byte shuffle of the table lanes `a` by any mask lanes `m`, zero-extended: zero where
+the mask byte's top bit is set, else the table byte its low four bits pick in the 16-byte block. -/
+def shufByteSym (a m : List Sym) (p : Nat) : Sym :=
+  let mb := laneByte m p
+  mkIte (mkCmp .ult .W64 mb (.lit 128))
+    (pickByte (mkBin .and .W64 mb (.lit 15)) (fun t => laneByte a (16 * (p / 16) + t)) 16) (.lit 0)
+
+/-- Lane `j` of a byte shuffle by any mask lanes: its bytes put in place. -/
+def shufLaneSym (a m : List Sym) (j : Nat) : Sym :=
+  (List.range 8).foldl
+    (fun acc t => mkBin .or .W64 acc (mkBin .shl .W64 (shufByteSym a m (8 * j + t)) (.lit (8 * t))))
+    (.lit 0)
+
+/-- The lanes of a byte shuffle of `a` by the mask lanes `m`: the literal-mask lanes (`shufLane`)
+where the mask is literal, else `shufLaneSym`. -/
+def shufLanes (k : Nat) (a m : List Sym) : List Sym :=
+  match litLanes (mkLanes k (vlaneAt m)) with
+  | some ms => mkLanes k (shufLane a ms)
+  | none => mkLanes k (shufLaneSym a m)
 
 /-- The bitwise function of three 64-bit values whose truth table is `imm`
 (`BitVec.ternaryLogic`): bit `4x + 2y + z` of `imm` is the output for the input bits `x`, `y`, `z`. -/
@@ -1479,9 +1514,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vpsrl n dst src count, S => VStep.vshift false n dst src count S
   | _, .psll n dst count, S => VStep.lshift true n dst count S
   | _, .psrl n dst count, S => VStep.lshift false n dst count S
-  | w, .vpshufb dst src1 src2, S => VStep.vex2 (fun a m => do
-      let ms ← litLanes (mkLanes (vlanes w) (vlaneAt m))
-      some (mkLanes (vlanes w) (shufLane a ms))) dst src1 src2 S
+  | w, .vpshufb dst src1 src2, S => VStep.vex2 (fun a m => some (shufLanes (vlanes w) a m)) dst src1 src2 S
   | _, .pshufb dst src, S => VStep.pshufb dst src S
   | w, .pshufd dst src imm, S => VStep.leg1 (fun a => withImm imm fun k => some (ofDwords (vlanes w) fun i =>
       dword a (4 * (i / 4) + (k.toNat >>> (2 * (i % 4))) % 4))) dst src S

@@ -436,6 +436,132 @@ theorem VecOk.replaceLow {w : AvxWidth} {ls old : List Sym} {x : BitVec w.bits} 
       show w.bits + (64 * j + i - w.bits) = 64 * j + i by omega]
 
 
+/-! ## Byte shuffles by any mask -/
+
+/-- Byte `k` of a vector, zero-extended, is the executor's `laneByte`. -/
+theorem eval_laneByte {w : Nat} {a : List Sym} {x : BitVec w} (ha : VecOk env a x) {k : Nat}
+    (hk : 8 * k + 8 ≤ w) : (laneByte a k).eval env = (x.lane 8 k).setWidth 64 := by
+  have hl := ha (k / 8) (by omega)
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [laneByte, eval_mkBytes, bytesOf, BitVec.getLsbD_ofNat, Nat.testBit_mod_two_pow,
+    Nat.testBit_div_two_pow, BitVec.testBit_toNat, ← hl, getLsbD_lane64,
+    BitVec.getLsbD_setWidth, BitVec.lane, BitVec.getLsbD_extractLsb']
+  by_cases h8 : i < 8
+  · simp [hi, h8, show i + 8 * (k % 8) < 64 by omega,
+      show 64 * (k / 8) + (i + 8 * (k % 8)) = 8 * k + i by omega]
+  · simp [h8]
+
+/-- The chain of conditionals picks `f v`, where `v` is the value of the index, below `n`. -/
+theorem eval_pickByte (idx : Sym) (f : Nat → Sym) (v : Nat) (hv : (idx.eval env).toNat = v) :
+    ∀ n, n ≤ 16 → (pickByte idx f n).eval env = if v < n then (f v).eval env else 0#64
+  | 0, _ => by simp [pickByte, Sym.eval]
+  | n + 1, hn => by
+    rw [pickByte, eval_mkIte, eval_mkCmp, eval_pickByte idx f v hv n (by omega)]
+    simp only [CmpOp.apply, low_W64, Sym.eval]
+    by_cases h : v = n
+    · subst h
+      have : idx.eval env = BitVec.ofNat 64 v := by
+        apply BitVec.eq_of_toNat_eq
+        rw [hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      simp [this]
+    · have : ¬ (idx.eval env = BitVec.ofNat 64 n) := by
+        intro h'
+        apply h
+        rw [← hv, h', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      simp [this, show (v < n + 1 ↔ v < n) by omega]
+
+/-- Byte `p` of a byte shuffle by any mask: the executor's `shufByteSym`, zero-extended. -/
+theorem eval_shufByteSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
+    (ha : VecOk env la x) (hm : VecOk env lm m) {p : Nat} (hp : 8 * p + 8 ≤ w.bits) :
+    (shufByteSym la lm p).eval env = ((x.shuffleBytes m).lane 8 p).setWidth 64 := by
+  have hw : w.bits % 128 = 0 := by cases w <;> rfl
+  have hl : (x.shuffleBytes m).lane 8 p =
+      if (m.lane 8 p).msb then 0#8 else x.lane 8 (16 * (p / 16) + (m.lane 8 p).toNat % 16) := by
+    rw [BitVec.shuffleBytes, lane_ofLanes w .W8 _ _ p (by simp only [LaneWidth.bits]; omega)]
+  have hmb := eval_laneByte hm hp
+  have hlt : (m.lane 8 p).toNat < 256 := (m.lane 8 p).isLt
+  have hv : ((laneByte lm p).eval env &&& (Sym.lit 15).eval env).toNat = (m.lane 8 p).toNat % 16 := by
+    rw [hmb, BitVec.toNat_and]
+    have e15 : (15 : Nat) % 2 ^ 64 = 15 := Nat.mod_eq_of_lt (by decide)
+    have e0 : (Sym.lit 15).eval env = BitVec.ofNat 64 15 := rfl
+    have e1 : (m.lane 8 p).toNat % 2 ^ 64 = (m.lane 8 p).toNat := Nat.mod_eq_of_lt (by omega)
+    have h4 : ∀ n : Nat, n &&& 15 = n % 16 := fun n => Nat.and_two_pow_sub_one_eq_mod n 4
+    simp only [e0, BitVec.toNat_setWidth, BitVec.toNat_ofNat, e15, e1, h4]
+  have hpick := eval_pickByte (env := env) (mkBin .and .W64 (laneByte lm p) (.lit 15))
+    (fun t => laneByte la (16 * (p / 16) + t)) ((m.lane 8 p).toNat % 16)
+    (by rw [eval_mkBin]; simpa [BinOp.apply] using hv) 16 (Nat.le_refl 16)
+  have hidx : 16 * (p / 16) + (m.lane 8 p).toNat % 16 < w.bits / 8 := by omega
+  unfold shufByteSym
+  rw [eval_mkIte, eval_mkCmp, hpick, ite_pos (Nat.mod_lt _ (by decide)),
+    eval_laneByte ha (k := 16 * (p / 16) + (m.lane 8 p).toNat % 16) (by omega), hl]
+  have e1 : (m.lane 8 p).toNat % 2 ^ 64 = (m.lane 8 p).toNat := Nat.mod_eq_of_lt (by omega)
+  have e128 : 128 % 2 ^ 64 = 128 := Nat.mod_eq_of_lt (by decide)
+  simp only [CmpOp.apply, low_W64, hmb, Sym.eval, BitVec.ult, BitVec.toNat_setWidth,
+    BitVec.toNat_ofNat, e1, e128]
+  by_cases h : (m.lane 8 p).toNat < 128
+  · have : (m.lane 8 p).msb = false := by
+      rw [BitVec.msb_eq_decide]; simp; omega
+    simp [h, this]
+  · have : (m.lane 8 p).msb = true := by
+      rw [BitVec.msb_eq_decide]; simp; omega
+    simp [h, this]
+
+/-- **A byte shuffle by any mask** (`VPSHUFB`): its lanes are the executor's `shufLaneSym`. -/
+theorem vecOk_shuffleBytesSym {w : AvxWidth} {la lm : List Sym} {x m : BitVec w.bits}
+    (ha : VecOk env la x) (hm : VecOk env lm m) :
+    VecOk env (mkLanes (vlanes w) (shufLaneSym la lm)) (x.shuffleBytes m) := by
+  have hk : w.bits = 64 * vlanes w := bits_eq_lanes w
+  refine VecOk.mkLanes (vlanes w) hk fun j hj => ?_
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have step : ∀ (L : List Nat) (acc : Sym), (∀ t ∈ L, t < 8) →
+      ((L.foldl (fun acc t => mkBin .or .W64 acc
+        (mkBin .shl .W64 (shufByteSym la lm (8 * j + t)) (.lit (8 * t)))) acc).eval env).getLsbD i =
+      ((acc.eval env).getLsbD i || L.any fun t =>
+        decide (8 * t ≤ i) && decide (i - 8 * t < 8) &&
+          ((x.shuffleBytes m).lane 8 (8 * j + t)).getLsbD (i - 8 * t)) := by
+    intro L
+    induction L with
+    | nil => intro acc _; simp
+    | cons t L ih =>
+      intro acc hL
+      rw [List.foldl_cons, ih _ (fun t' h => hL t' (List.mem_cons_of_mem _ h)), List.any_cons,
+        ← Bool.or_assoc]
+      congr 1
+      have ht := hL t List.mem_cons_self
+      rw [eval_mkBin, eval_mkBin]
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
+        eval_shufByteSym ha hm (p := 8 * j + t) (by omega), Sym.eval, BitVec.getLsbD_setWidth]
+      rw [shiftCount_lit .W64 _ (by show 8 * t < 64; omega)]
+      by_cases h1 : 8 * t ≤ i
+      · by_cases h2 : i - 8 * t < 8
+        · simp [h1, h2, hi, show i - 8 * t < 64 by omega, show ¬ i < 8 * t by omega]
+        · simp [h1, h2, hi, BitVec.getLsbD_of_ge _ _ (show 8 ≤ i - 8 * t by omega)]
+      · simp [h1, hi, show i < 8 * t by omega]
+  have hbit : ∀ q b, b < 8 → (x.shuffleBytes m).getLsbD (8 * q + b) =
+      ((x.shuffleBytes m).lane 8 q).getLsbD b := by
+    intro q b hb
+    rw [BitVec.lane, BitVec.getLsbD_extractLsb', decide_eq_true hb, Bool.true_and]
+  symm
+  unfold shufLaneSym
+  rw [step _ _ (fun t h => List.mem_range.mp h), show (Sym.lit 0).eval env = 0#64 from rfl,
+    BitVec.getLsbD_zero, Bool.false_or, getLsbD_lane64, decide_eq_true hi, Bool.true_and,
+    show 64 * j + i = 8 * (8 * j + i / 8) + i % 8 by omega, hbit _ _ (by omega)]
+  apply Bool.eq_iff_iff.mpr
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨t, ht, hb⟩
+    have ht := List.mem_range.mp ht
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨⟨h1, h2⟩, h3⟩ := hb
+    rw [show i / 8 = t by omega, show i % 8 = i - 8 * t by omega]
+    exact h3
+  · intro hb
+    refine ⟨i / 8, List.mem_range.mpr (by omega), ?_⟩
+    simp only [Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨⟨by omega, by omega⟩, by rw [show i - 8 * (i / 8) = i % 8 by omega]; exact hb⟩
+
 /-! ## Lanes of 64 bits -/
 
 /-- `n` lanes, each of `a` mapped. -/
