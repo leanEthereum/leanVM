@@ -256,6 +256,15 @@ segment goes into `MergeInvG` (Step.lean), proved at the start and kept by the s
 - `hheldW`: a held cell written in `m` is written serially with its word
 - `htpages : t.1.used ≤ t.1.pages * page` (`MemRel.pages`)
 
+**E2c (`E2c.lean`, done)**: `mergeView` builds the `MergeView` from the replay's success, with
+record `mergeRecord m.1 g.2.1` (so `hR0e`, `hR0v` hold by `absOf`'s definition). Its hypotheses,
+left to discharge in `mergeInv_step`: E2b's `hl` (links of `mergeMem0'` join linked cells of `m`),
+`hr` (each such link is reached back), `hs` (a put event into a held cell stores the word `m`
+holds there), and `hown` (an own cell written at the segment's end is written in `mergeMem0'`
+with that word). `hl`/`hr` for the own links need segment facts no lemma states yet: an own cell
+with segment links is linked at the segment's end, and links between own cells go both ways (a
+`Preserves` over `SegMem`, like SegE3's planned segment-walk invariant).
+
 **Group M: Machine**: `hspec` (from `SegSim.spec` at the walk's end), `hE2`, `hR0e`, `hR0v`
 (E2c with SegE2b's E2b), `hsim`, `hrun`, `hks` (D), `hoff`, `hkeep` (`runSegs_get`).
 
