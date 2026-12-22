@@ -11,14 +11,14 @@ names = {"LICENSE", *licenses}
 for filename in sys.argv[1:]:
     if zipfile.is_zipfile(filename):
         with zipfile.ZipFile(filename) as archive:
-            found = {PurePosixPath(path).name: archive.read(path) for path in archive.namelist()
+            found = {(PurePosixPath(path).name, archive.read(path)) for path in archive.namelist()
                      if PurePosixPath(path).name in names}
     else:
         with tarfile.open(filename) as archive:
-            found = {PurePosixPath(entry.name).name: archive.extractfile(entry).read() for entry in archive
+            found = {(PurePosixPath(entry.name).name, archive.extractfile(entry).read()) for entry in archive
                      if entry.isfile() and PurePosixPath(entry.name).name in names}
-    if found.get("LICENSE") == b"".join(licenses.values()):
+    if ("LICENSE", b"".join(licenses.values())) in found:
         continue
     for name, content in licenses.items():
-        if found.get(name) != content:
+        if (name, content) not in found:
             sys.exit(f"{filename}: missing or incorrect {name}")
