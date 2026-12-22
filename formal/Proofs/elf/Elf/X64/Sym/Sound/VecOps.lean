@@ -75,6 +75,29 @@ theorem vex2_ok {w : AvxWidth} (f : w.type → w.type → w.type)
   exact hm.readV hwf hb p fun b hb' => hm.readV hwf ha p fun a ha' =>
     hm.writeV hwf hS (hF la lb r a b hr ha' hb') p fun _ hm' => done_fall hm'
 
+/-- **The zero idiom** `VXORPS r, r, r` is sound: `x ^^^ x` is zero, whatever `x` is. -/
+theorem xorSelf_ok {w : AvxWidth} {dst : AvxDst w} {src1 src2 : AvxRegOrMem w} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.xorSelf dst src1 src2 S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a ^^^ b) p (fun m' => .done ⟨m', p.upper⟩)))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  unfold VStep.xorSelf at h
+  split at h
+  · rename_i r1 r2
+    split at h
+    · rename_i hr
+      subst hr
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨S₁, hS, h⟩ := h
+      cases h
+      have hz : VecOk env [] (m.zmms.get r1 ^^^ m.zmms.get r1) := fun j _ => by
+        rw [BitVec.xor_self]
+        simp [lane64, vlaneAt, Sym.eval]
+      exact hm.writeV hwf hS hz p fun _ hm' => done_fall hm'
+    · cases h
+  · cases h
+
 /-- **A VEX instruction of one source** is sound when its lanes are those of its value `f a`. -/
 theorem vex1_ok {w : AvxWidth} (f : w.type → w.type) {F : List Sym → Option (List Sym)}
     (hF : ∀ (la r : List Sym) (a : w.type), F la = some r → VecOk env la a → VecOk env r (f a))
@@ -777,7 +800,17 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | por dst src =>
     exact leg2_ok (· ||| ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_or _ hk ha hb) hwf hm h p
   | vxorp n dst src1 src2 =>
-    exact vex2_ok (· ^^^ ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_xor _ hk ha hb) hwf hm h p
+    change (match VStep.xorSelf dst src1 src2 S with
+      | some r => some r
+      | none => VStep.vex2 _ dst src1 src2 S) = some (S', x) at h
+    cases hx : VStep.xorSelf dst src1 src2 S with
+    | some r =>
+      rw [hx] at h
+      cases h
+      exact xorSelf_ok hwf hm hx p
+    | none =>
+      rw [hx] at h
+      exact vex2_ok (· ^^^ ·) (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_xor _ hk ha hb) hwf hm h p
   | pandn dst src =>
     exact leg2_ok (fun b a => ~~~b &&& a)
       (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_andn _ hk ha hb) hwf hm h p
