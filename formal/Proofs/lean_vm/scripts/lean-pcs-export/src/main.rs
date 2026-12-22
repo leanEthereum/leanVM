@@ -1,14 +1,20 @@
-//! `leanvm-export-lean-pcs <output dir>`: leanPCS's openings, written to the files `cli/LeanPcsDiff.lean` reads
+//! `leanvm-export-lean-pcs <output dir> [n...]`: leanPCS's openings, written to the files `cli/LeanPcsDiff.lean` reads
 //! (`scripts/export-lean-pcs-rust.sh`, which documents them).
 
 use lean_pcs_prover::{commit, open, zk};
 use lean_pcs_verifier::zk::{data_index, hides, point as table_point};
-use lean_pcs_verifier::{PcsClaim, statement, verify};
+use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, statement, verify};
 use primitives::field::F64;
 use rand::rand_core::{CryptoRng, RngCore};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::path::Path;
 use verifier::E;
+
+const SEED: u64 = 0x01ea_49c5;
+
+/// The sizes `n` of the plain openings when neither the arguments nor `LEAN_PCS_SIZES` name any: the smallest size
+/// with 2, with 3 and with 4 levels.
+const DEFAULT_SIZES: &str = "16 17 22";
 
 /// An rng that keeps every word it gives.
 struct Recorder {
@@ -54,17 +60,45 @@ fn write_opening(dir: &Path, (claim, proof): &(PcsClaim, Vec<u8>)) {
     write(dir, "proof.bin", proof);
 }
 
-fn main() {
-    let out = Path::new(&std::env::args().nth(1).expect("an output directory")).to_path_buf();
-    let mut rng = StdRng::seed_from_u64(0x1ea4_9c5);
+/// The sizes named by `args`, or else by `LEAN_PCS_SIZES`, or else [`DEFAULT_SIZES`].
+fn sizes(args: impl Iterator<Item = String>) -> Vec<usize> {
+    let mut names: Vec<String> = args.collect();
+    if names.is_empty() {
+        let list = std::env::var("LEAN_PCS_SIZES").unwrap_or_default();
+        let list = if list.trim().is_empty() { DEFAULT_SIZES } else { &list };
+        names = list.split_whitespace().map(String::from).collect();
+    }
+    names
+        .iter()
+        .map(|name| match name.parse() {
+            Ok(n) if (MIN_VARIABLES..=MAX_VARIABLES).contains(&n) => n,
+            _ => panic!("a size from {MIN_VARIABLES} to {MAX_VARIABLES}: {name}"),
+        })
+        .collect()
+}
 
-    // Plain mode: 2^16 words at the rate exponent 1.
-    let plain = out.join("plain");
-    std::fs::create_dir_all(&plain).unwrap();
-    let words: Vec<F64> = (0..1 << 16).map(|_| F64(rng.random())).collect();
-    let point: Vec<E> = (0..16).map(|_| element(&mut rng)).collect();
-    let plain_opening = open(commit(words), &point);
-    write_opening(&plain, &plain_opening);
+/// Writes the opening of `2^n` words at a point to `out/plain/<n>/` and returns its claim.
+fn plain(out: &Path, n: usize) -> PcsClaim {
+    let mut rng = StdRng::seed_from_u64(SEED + n as u64);
+    let words: Vec<F64> = (0..1usize << n).map(|_| F64(rng.random())).collect();
+    let point: Vec<E> = (0..n).map(|_| element(&mut rng)).collect();
+    let opening = open(commit(words), &point);
+    let dir = out.join("plain").join(n.to_string());
+    std::fs::create_dir_all(&dir).unwrap();
+    write_opening(&dir, &opening);
+    opening.0
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let out = Path::new(&args.next().expect("an output directory")).to_path_buf();
+    let sizes = sizes(args);
+
+    // Plain mode, at the rate exponent 1: one size at a time. The first size's claim goes in the statement.
+    let claims: Vec<PcsClaim> = sizes.iter().map(|&n| plain(&out, n)).collect();
+    let size_lines: String = sizes.iter().map(|n| format!("{n}\n")).collect();
+    std::fs::write(out.join("sizes.txt"), size_lines).unwrap();
+    let mut rng = StdRng::seed_from_u64(SEED);
 
     // Zero-knowledge layout: 2^16 data words in a table of 2^18. The masks are the words the commitment draws, a
     // table of 2^18 per attempt: `masks.bin` holds the last attempt's.
@@ -97,7 +131,7 @@ fn main() {
     write(&zk_dir, "table_point.bin", &elements_bytes(&table_point(&p)));
     write_opening(&zk_dir, &opening);
 
-    let claims = [plain_opening.0, opening.0];
+    let claims = [claims[0].clone(), opening.0];
     write(&out, "statement.bin", &statement(&claims).expect("two claims"));
 
     // The points `hides` is asked about and its verdict: `hides.txt`, a `0` or `1` per line, for the files `point-*.bin`.

@@ -11,15 +11,16 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 `lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
 which documents the files) and checks, at the rate exponent 1:
 
-* **plain**, 2^16 words: the verifier (`verifyBytesWith`) accepts the Rust's claim and proof and
-  rejects each of a proof with a byte changed and the claim with its value changed;
+* **plain**, `2^n` words for each `n` of `sizes.txt`: the claim is of `n` variables, and the
+  verifier (`verifyBytesWith`) accepts the Rust's claim and proof and rejects each of a proof with a
+  byte changed and the claim with its value changed;
 * **zero-knowledge layout**, 2^16 data words in a table of 2^18: `Zk.table` of the data and the
   masks the Rust drew is the table it committed (so `Zk.dataWord` is `zk::data_index`); `Zk.point`
   is `zk::point`; `Zk.hides` is `zk::hides` on each point of `hides.txt`; and the verifier accepts
   the Rust's claim and proof.
 
-Then the statement (`statementWith`) of the two claims, plain then zero-knowledge, is the Rust's
-(`statement.bin`).
+Then the statement (`statementWith`) of two claims, the plain one of the first size then the
+zero-knowledge one, is the Rust's (`statement.bin`).
 
 The exit code is `0` when every check passes. Not a proof: evidence that the statement's verifier is
 the crate's.
@@ -64,15 +65,17 @@ def withTime {α : Type} (name : String) (x : IO α) : IO α := do
 def flipAt (bytes : List UInt8) (i : Nat) : List UInt8 :=
   bytes.mapIdx fun j b ↦ if j = i then b ^^^ 1 else b
 
-/-- Plain mode. -/
-def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
+/-- Plain mode at `2^n` words. -/
+def plain (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
   let claim ← readBytes (dir ++ "/claim.bin")
   let proof ← readBytes (dir ++ "/proof.bin")
-  report failures "plain: the Rust's opening is accepted" (accepts claim proof)
+  let name := s!"plain n = {n}:"
+  report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
+  report failures s!"{name} the Rust's opening is accepted" (accepts claim proof)
   let last := claim.length - 1
-  report failures "plain: a changed value is rejected" (!accepts (flipAt claim last) proof)
+  report failures s!"{name} a changed value is rejected" (!accepts (flipAt claim last) proof)
   for i in [0, proof.length / 2, proof.length - 1] do
-    report failures s!"plain: proof byte {i} changed is rejected" (!accepts claim (flipAt proof i))
+    report failures s!"{name} proof byte {i} changed is rejected" (!accepts claim (flipAt proof i))
 
 /-- The zero-knowledge layout. -/
 def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
@@ -99,9 +102,9 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   -- the opening
   report failures "zk: the Rust's opening is accepted" (accepts claim proof)
 
-/-- The statement of the two claims, in Lean, against the Rust's. -/
-def statement (failures : IO.Ref Nat) (dir : String) : IO Unit := do
-  let claims ← [dir ++ "/plain/claim.bin", dir ++ "/zk/claim.bin"].mapM readBytes
+/-- The statement of the two claims, the plain one of size `n`, in Lean, against the Rust's. -/
+def statement (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO Unit := do
+  let claims ← [dir ++ s!"/plain/{n}/claim.bin", dir ++ "/zk/claim.bin"].mapM readBytes
   let rust ← readBytes (dir ++ "/statement.bin")
   let lean := Id.run (statementWith (M := Id) keccakF1600 claims)
   report failures "statement: the two claims' statement is the Rust's" (lean == some rust)
@@ -112,9 +115,14 @@ def statement (failures : IO.Ref Nat) (dir : String) : IO Unit := do
 def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.eprintln "usage: lean-pcs-diff <dir>"; return 2
   let failures ← IO.mkRef 0
-  withTime "plain" (plain failures (dir ++ "/plain"))
+  let lines := ((← IO.FS.readFile (dir ++ "/sizes.txt")).splitOn "\n").filter (· != "")
+  let sizes := lines.filterMap String.toNat?
+  let first :: _ := sizes | do IO.eprintln "sizes.txt names no size"; return 1
+  report failures "sizes.txt holds sizes alone" (sizes.length == lines.length)
+  for n in sizes do
+    withTime s!"plain n = {n}" (plain failures (dir ++ s!"/plain/{n}") n)
   withTime "zero-knowledge" (zeroKnowledge failures (dir ++ "/zk"))
-  withTime "statement" (statement failures dir)
+  withTime "statement" (statement failures dir first)
   return if (← failures.get) = 0 then 0 else 1
 
 end LeanPcsDiff
