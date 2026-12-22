@@ -21,8 +21,19 @@
 
 | Hypothesis | Statement | Discharged by | Open |
 |---|---|---|---|
-| `hScript` | where `Exec.execute` gives `t` at a rate in `1..=4` and the model makes the transcript `S`, `LeanVM.Prover.prove` over Keccak-f[1600] in `Id` is the run of `S` from the seed | `modelProve_eq_specProve_all`'s second conclusion, with `F := keccakF1600`, `m := Id`, on its hypotheses | that the execution has a witness (`witness? prog input t = some W`) wherever the model makes a transcript; `witness?` refuses a committed size past `maxCommitted`, a failed `buildLayout`, or a trace without the public boundary, where the statement's proof is `none` |
+| `hScript` | where `Exec.execute` gives `t` at a rate in `1..=4` and the model makes the transcript `S`, `LeanVM.Prover.prove` over Keccak-f[1600] in `Id` is the run of `S` from the seed | `modelProve_eq_specProve_all`'s second conclusion, with `F := keccakF1600`, `m := Id`, on its hypotheses | that the execution has a witness (`witness? prog input t = some W`) wherever the model makes a transcript: see below |
 | `hfit` | where `Exec.execute` gives `t` and `execute_with` the run `exec`, a witness of `t` makes `exec`'s stack fit (`LayoutFits`) | lane A's `layout_of` against `buildLayout` (the `LayoutFits` row above, stated from the witness) | yes, lane A |
+
+`witness?` refuses an execution on four grounds. None of them is a case where `cpu::prove` makes bytes and the statement none:
+
+| Ground | On an execution `Exec.execute` returns | By |
+|---|---|---|
+| the public boundary fails (`boundaryOK`) | never: the memory holds the public input at words `0` and `1`, and has `2^1` to `2^28` words | `execute_sound` (`Proofs/lean_vm/LeanVM/Prover/ExecuteSound.lean`), not required by this library |
+| the replay does not end in the final state (`runSteps`) | never: `run` takes the initial registers to the final ones in `t.stepCount` steps | `execute_sound` and `runSteps_eq` (`Proofs/lean_vm/LeanVM/Prover/Witness.lean`), not required by this library |
+| `buildLayout` refuses the sizes | never, for fewer than `2^30` instructions and `2^30` steps | `buildLayout_some` (`ProverAsm/Model/End/WitnessFits.lean`) |
+| the committed size passes `maxCommitted` | exactly when the layout's stack log-size passes `maxLogStack`, where `prove_execution` returns `WITNESS_OUT_OF_RANGE` | `committed_le_iff_stackLog`, `witness?_isSome_iff` (`WitnessFits.lean`); the stack log-size is `mu` by lane A's `layoutOf_eq` on the run's sizes |
+
+`witness?_isSome_iff` takes the boundary, the replay, at most `2^30` steps and the tables' rows equal to their opcodes' counts (`opCount_traceSteps` and the rows' lemmas of `Proofs/lean_vm/LeanVM/Prover/Witness.lean`) as hypotheses. Still open: requiring `lean_vm`'s lemmas here, and lane A's equality of `mu` with the stack log-size at the statement's sizes.
 
 Merging `proveBytes_spec` into the shim's `ProveSpec` (`ProverAsm/Model/Shim/Output.lean`, branch `prover-fv/b-shim`) waits on the Kraken pin: `b-shim`'s end statement (`Bridge/ProverAsm/Statement`) needs `Kraken.X64.WP`, which `b-orch`'s pin lacks, until `prover-fv/main` takes Bridge's port.
 
