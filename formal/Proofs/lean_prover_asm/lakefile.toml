@@ -153,7 +153,6 @@ globs = ["ProverAsm.Witness.+"]
 name = "ProverAsmFast"
 roots = ["ProverAsm.Fast"]
 
-# `heavy_decide`, the tactic every heavy decidable check of the package closes with, and its test.
 [[lean_lib]]
 name = "ProverAsmHeavy"
 roots = ["ProverAsm.Heavy", "ProverAsm.HeavyTest"]
