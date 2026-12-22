@@ -134,14 +134,14 @@ def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (siz
     (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
     PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
 
-/-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
-model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
-during the call and the one new live block (none for no sizes), then the model's log-size; the
-direction flag clear. -/
+/-- `stack_offsets`' return: memory changes only in the result (`RtPost`), which the runtime is not
+given (`NoGift`); the result holds the model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p`
+a block of `8 n` bytes handed out during the call and the one new live block (none for no sizes),
+then the model's log-size; the direction flag clear. -/
 def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := sizes.length
-  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧
+  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧ NoGift σ σ' m ∧
     VecUsizesAt m'.dmem a p (stackOffsetsRs sizes).1 ∧ UsizeAt m'.dmem a n ∧
     UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
     (n = 0 ∧ σ'.live = σ.live ∨
