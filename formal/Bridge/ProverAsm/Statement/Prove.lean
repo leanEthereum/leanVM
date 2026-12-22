@@ -7,18 +7,34 @@ public import Bridge.ProverAsm.Statement.Runtime
 # End statements of the pinned prover's entry points (draft)
 
 `ProveCorrect`: on an x86-64 host holding the pinned assembly (`formal/Bridge/rustc_prover`, tier
-`x86v3clmul`), under the runtime's contracts, `leanvm_prover_prove(args, out)` called on a valid
-input either returns, with `out` holding the bytes of `LeanVM.Prover.prove` with Keccak-f[1600] in
-`Id` on the execution `Exec.execute` gives (`Ok`), or an error when that is `none` (`Err`), or stops
-on an allocation failure. `ExecuteCorrect`: `leanvm_prover_execute(args, out)` returns with `out`
-holding `Exec.execute`'s execution, or an error when it fails.
+`x86v3clmul`), under the runtime's contracts, `uint32_t leanvm_prover_prove(input, output)` called
+on an input that spells a valid `x` (`InputAt`, `ValidInput`) returns a status (`ProveOutcome`):
 
-The input is a program, its advice (`main`'s frame, the hints by pc, the witness streams), the
-public input and the rate, laid out as `Layout.lean` states. It is valid (`ValidInput`) where the
-statement's executor and the deployed one agree (`Spec/Prover/Execute.lean`, its module doc): a
-program of fewer than `2^30` instructions that all decode, hints at pcs inside the program and of
-the shapes the compiler emits, no print hint, and streams of distinct names; and a public input
-whose words have a zero top limb.
+- `OK` (`0`): the buffer holds `Input.proof`'s bytes, `LeanVM.Prover.prove` with Keccak-f[1600] in
+  `Id` on the execution `Exec.execute` gives, and `length` their count;
+- `BUFFER_TOO_SMALL` (`3`): the statement's prover makes a proof longer than the capacity, and
+  `length` is its length;
+- `INVALID_RATE` (`16`): exactly when the rate is not `1` to `4`;
+- `UNCONSTRAINED_READS` (`17`): `Exec.execute` fails on an unwritten cell;
+- `WITNESS_OUT_OF_RANGE`, `GRIND_FAILED` (`18`, `19`): `Exec.execute` gives an execution and the
+  statement's prover makes no proof;
+- a fault (`32` to `41`): `Exec.execute` fails, with that fault at the pc `fault_pc` holds, or on an
+  unwritten cell, which the deployed executor reads as zero and runs on from;
+- `ALLOC_FAILED` (`4`), or the run stops at the allocation error handler: an allocation failed.
+
+`BAD_INPUT` (`1`) and `BAD_PROGRAM` (`2`) are not among the outcomes: an input that spells a valid
+`x` never gets them. The converse, that an input spelling no valid `x` gets one of them, is not
+stated.
+
+`ExecuteCorrect`: `leanvm_prover_execute(input, output)` on the same inputs returns `OK` with the
+buffer holding `executionWords` of `Exec.execute`'s execution, or, when `Exec.execute` fails on an
+unwritten cell, an execution with unconstrained reads; `BUFFER_TOO_SMALL` with the length those
+words need; a fault as for `prove`; or an allocation failure (`ExecuteOutcome`).
+
+A valid input (`ValidInput`) is one where the statement's executor and the deployed one agree
+(`Spec/Prover/Execute.lean`, its module doc): a program of fewer than `2^30` instructions that all
+decode, hints at pcs inside the program, one list a pc, of the shapes the compiler emits, and
+streams of distinct names. An input spells it (`InputAt`) only if each of its fields fits its word.
 
 The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
 `RtPre`). The placement of the pinned functions on the host (`placed`) and the stack the entries
@@ -35,14 +51,6 @@ open LeanVM.Prover.Exec LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Lean
 
 /-! ## The input -/
 
-/-- What a prove or an execute is called on: the program, its advice, the public input and the
-rate `2^-rho` (read by `prove` only). -/
-structure Input where
-  prog : LeanIsaProgram
-  adv : Advice
-  input : PublicInput
-  rho : Nat
-
 /-- A hint of a shape the compiler emits, on which the two executors agree: bit and digit counts of
 at most `64` where the deployed executor shifts by them unchecked, at most `192` bits where it
 checks them against a word, and one to three limbs. -/
@@ -57,9 +65,8 @@ def Hint.Shaped : Hint → Prop
 
 /-- **A valid input**: where the deployed executor and `Exec.execute` agree. The program has fewer
 than `2^30` instructions, all of which decode (their offsets have logarithms below `2^28`); the
-hints sit at pcs inside the program, one list a pc, each of a compiled shape; the streams have
-distinct names; and the public input's two words have their top limb zero, as `PublicInput.word0`
-and `word1` give them. -/
+hints sit at pcs inside the program, one list a pc, each of a compiled shape; and the streams have
+distinct names. The rate is not part of it: `prove` reports an invalid one (`INVALID_RATE`). -/
 def ValidInput (x : Input) : Prop :=
   x.prog.logSize < 30 ∧
     (∀ i, (decode (x.prog.instructions i)).isSome) ∧
@@ -79,48 +86,63 @@ def Input.proof (x : Input) : Option Proof :=
   | .ok t => Id.run (LeanVM.Prover.prove (m := Id) keccakF1600 x.prog x.input t x.rho)
   | .error _ => none
 
-/-! ## The outputs -/
+/-- The rate is one `prove` accepts. -/
+def Input.RateOk (x : Input) : Prop := 1 ≤ x.rho ∧ x.rho ≤ 4
 
-/-- The tag of `Ok` in both entries' results, the niche the pinned compiler picked in the first
-word: `2^64 - 1`. -/
-def okTag : Nat := 2 ^ 64 - 1
+/-! ## The statuses -/
 
-/-- `Result<(Vec<u8>, isa::Stats), ProveError>` at `out`, 104 bytes, as `r` says: for a proof, the
-tag `okTag` at `0` and the proof's bytes, a `Vec<u8>`, at `8` (the run's `Stats` at `32` are any);
-for no proof, any other first word (a `ProveError`). -/
-def ProveOutAt (d : DataMem) (out : BitVec 64) : Option Proof → Prop
-  | some bytes => NatAt (fun _ ↦ True) d out 8 okTag ∧
-      VecAt (fun _ ↦ True) 1 1 (fun d p b ↦ BytesAt d p [b]) d (at' out 8) bytes
-  | none => ∃ w, NatAt (fun _ ↦ True) d out 8 w ∧ w ≠ okTag
+/-- A fault's status (`FAULT_*`, `32` to `41`); none for an unwritten read, which the deployed
+executor does not fault on, or an instruction that does not decode, which a valid input has none
+of. -/
+def faultStatus : Fault → Option Nat
+  | .conflict .. => some 32
+  | .wildPointer .. => some 33
+  | .notInK .. => some 34
+  | .notAGPower .. => some 35
+  | .backSolveThroughZero => some 36
+  | .witness .. => some 37
+  | .outOfMemory => some 38
+  | .haltOutsideMain .. => some 39
+  | .stepLimit => some 40
+  | .keccakInput => some 41
+  | .unwrittenRead .. => none
+  | .badInstruction => none
 
-/-- The cells of a page, `cpu::execute::PAGE`. -/
-def pageCells : Nat := 2 ^ 16
+/-- `Exec.execute` fails on an unwritten cell. -/
+def Input.ReadsUnwritten (x : Input) : Prop :=
+  ∃ pc c, x.execution = .error (pc, .unwrittenRead c)
 
-/-- A memory image of `2^κ` cells (`cpu::Memory`, 32 bytes at `a`): its pages, a `Vec` of page
-addresses at `0`, each `2^16` cells of 32 bytes, a cell's word its first 24 (`execute::Cell`,
-`repr(C)`), and its length `2^κ` at `24`. A cell past the last page holds `0`. -/
-def MemoryAt (d : DataMem) (a : BitVec 64) (κ : Nat) (img : MemoryImage κ) : Prop :=
-  NatAt (fun _ ↦ True) d (at' a 24) 8 (2 ^ κ) ∧
-    ∃ pages : List Nat, VecAt (fun _ ↦ True) 8 8 (fun d p v ↦ NatAt (fun _ ↦ True) d p 8 v) d a
-        pages ∧
-      ∀ i : Fin (2 ^ κ),
-        match pages[i.val / pageCells]? with
-        | some page =>
-          F192At (fun _ ↦ True) d (BitVec.ofNat 64 (page + 32 * (i.val % pageCells))) (img i)
-        | none => img i = 0
+/-- **A fault status `s`**, with `fault_pc` holding `faultPc`: `Exec.execute` fails with the fault
+of status `s` at `faultPc`, or on an unwritten cell, past which the deployed executor ran on. -/
+def Input.FaultsWith (x : Input) (s faultPc : Nat) : Prop :=
+  32 ≤ s ∧ s ≤ 41 ∧
+    ((∃ pc f, x.execution = .error (pc, f) ∧ faultStatus f = some s ∧ faultPc = pc) ∨
+      x.ReadsUnwritten)
 
-/-- `Result<Execution, ExecError>` at `out`, 296 bytes, as `r` says: for an execution `t`, an
-`Execution` at `out` whose memory (at `0`) is `t`'s image, with no unconstrained read (an empty
-`Vec<u32>` at `32`) and `t`'s steps (`cycles`, at `280`); for a failure, the tag `okTag` at `0`
-(an `ExecError` at `8`), or an `Execution` that records an unconstrained read, which the deployed
-executor reads as zero where `Exec.execute` fails. The trace is any. -/
-def ExecuteOutAt {prog : LeanIsaProgram} (d : DataMem) (out : BitVec 64) :
-    Except (Nat × Fault) (Execution prog) → Prop
-  | .ok t => MemoryAt d out t.logMemorySize t.memory ∧
-      VecAt (fun _ ↦ True) 4 4 (U32At (fun _ ↦ True)) d (at' out 32) [] ∧
-      NatAt (fun _ ↦ True) d (at' out 280) 8 t.stepCount
-  | .error _ => NatAt (fun _ ↦ True) d out 8 okTag ∨
-      ∃ reads, reads ≠ [] ∧ VecAt (fun _ ↦ True) 4 4 (U32At (fun _ ↦ True)) d (at' out 32) reads
+/-- **What `leanvm_prover_prove` may return**, as status `s`, with the output's struct at `outp`
+and the buffer `buf` of `cap` bytes in the memory `d` after the call. -/
+def ProveOutcome (x : Input) (outp buf : BitVec 64) (cap : Nat) (d : DataMem) (s : Nat) : Prop :=
+  (s = 0 ∧ ∃ bytes, x.proof = some bytes ∧ OutputWritten d outp bytes.length 0 ∧
+    BytesAt d buf bytes) ∨
+  (s = 3 ∧ ∃ bytes, x.proof = some bytes ∧ cap < bytes.length ∧
+    OutputWritten d outp bytes.length 0) ∨
+  s = 4 ∨
+  (s = 16 ∧ ¬ x.RateOk ∧ OutputWritten d outp 0 0) ∨
+  (s = 17 ∧ x.RateOk ∧ x.ReadsUnwritten ∧ OutputWritten d outp 0 0) ∨
+  ((s = 18 ∨ s = 19) ∧ x.RateOk ∧ (∃ t, x.execution = .ok t) ∧ x.proof = none ∧
+    OutputWritten d outp 0 0) ∨
+  (x.RateOk ∧ ∃ faultPc, x.FaultsWith s faultPc ∧ OutputWritten d outp 0 faultPc)
+
+/-- **What `leanvm_prover_execute` may return**, as status `s`, with the output's struct at
+`outp` and the buffer `buf` of `cap` words in the memory `d` after the call. -/
+def ExecuteOutcome (x : Input) (outp buf : BitVec 64) (cap : Nat) (d : DataMem) (s : Nat) : Prop :=
+  (s = 0 ∧ ∃ ws, OutputWritten d outp ws.length 0 ∧ WordsAt (fun _ ↦ True) d buf ws ∧
+    ((∃ t, x.execution = .ok t ∧ ws = executionWords t) ∨
+      (x.ReadsUnwritten ∧ ws.getD 2 0 ≠ 0))) ∨
+  (s = 3 ∧ ∃ n, cap < n ∧ OutputWritten d outp n 0 ∧
+    ((∃ t, x.execution = .ok t ∧ n = (executionWords t).length) ∨ x.ReadsUnwritten)) ∨
+  s = 4 ∨
+  (∃ faultPc, x.FaultsWith s faultPc ∧ OutputWritten d outp 0 faultPc)
 
 /-! ## The host and the runtime -/
 
@@ -152,38 +174,46 @@ def proveLabel : Label := "leanvm_prover_prove"
 /-- The `execute` entry's label. -/
 def executeLabel : Label := "leanvm_prover_execute"
 
-/-- The common premises of both entries at `initState`, entered with `args` in RDI and `out` in
-RSI, `retAddr` at RSP: the arguments and the program they point to hold `x` in the region `R`; `out`
-is `outLen` bytes of data memory; the stack is `stackSize` bytes below RSP; and `R`, `out` and the
-stack are apart from each other and from the memory `own` the runtime owns. -/
-def EntryPre [Host] (stackSize outLen : Nat) (x : Input) (R : BitVec 64 → Prop)
-    (own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64) : Prop :=
-  let args := reg initState .rdi
-  let out := reg initState .rsi
-  (∃ progPtr, ArgsAt R initState.dmem args progPtr x.adv.streams x.input x.rho ∧
-    progPtr.toNat % 8 = 0 ∧ progPtr ≠ 0 ∧ ProgramAt R initState.dmem progPtr x.prog x.adv) ∧
-    args.toNat % 8 = 0 ∧
-    Mapped initState.dmem out outLen ∧ NoWrap out outLen ∧ out.toNat % 8 = 0 ∧
+/-- The status an entry returns: the low 32 bits of RAX (`uint32_t`). -/
+def status (m : MachineData) : Nat := (reg m .rax).toNat % 2 ^ 32
+
+/-- The memory an entry may write besides the stack, the runtime's and memory unmapped at entry:
+the output's words `2` and `3`, and its buffer of `cap` units of `unit` bytes. -/
+def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
+  InRange (at' outp 16) 16 p ∨ InRange buf (unit * cap) p
+
+/-- The common premises of both entries at `initState`, entered with the input at RDI and the
+output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
+struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
+RSP; the runtime's contracts hold, the runtime owning `own`; and the input, the output's struct,
+the buffer, the stack and `own` are apart. -/
+def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
+    (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
+  let inp := reg initState .rdi
+  let outp := reg initState .rsi
+  let stack := fun p ↦ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p
+  InputAt R initState.dmem inp x ∧ OutputAt initState.dmem outp buf cap unit ∧
     StackOk initState stackSize ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
     RuntimeOk initState own ∧
-    (∀ p, R p → ¬ InRange out outLen p ∧
-      ¬ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p ∧ ¬ own p) ∧
-    (∀ p, InRange out outLen p →
-      ¬ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p ∧ ¬ own p)
+    (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
+    (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
+    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p)
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
-return address popped, in a state `m` where `post` holds of the memory, the callee-saved registers
-and the mapped memory are kept, and memory changed only in `out`, the stack, the runtime's memory
-and memory unmapped at entry (the heap it allocates); or it stops at an allocation failure. -/
-def Returns [Host] (entry : Label) (stackSize outLen : Nat) (own : BitVec 64 → Prop)
-    (initState : MachineData) (retAddr : Int64) (post : DataMem → Prop) : Prop :=
+return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
+memory kept, and memory changed only in the output's written words and buffer, the stack, the
+runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an allocation
+failure. -/
+def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
+    (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
+    (post : MachineData → Prop) : Prop :=
   Eventually (step1 Host.exe)
     (fun st ↦
-      (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data.dmem ∧
+      (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data ∧
         Saved initState st.data ∧
         SameOutside initState.dmem st.data.dmem (fun p ↦
-          InRange (reg initState .rsi) outLen p ∨
+          OutRegion (reg initState .rsi) buf cap unit p ∨
             InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨
             (initState.dmem.get? p).isNone)) ∨
       AtAllocFailure st)
@@ -192,25 +222,27 @@ def Returns [Host] (entry : Label) (stackSize outLen : Nat) (own : BitVec 64 →
 /-! ## The end statements -/
 
 /-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
-(`placed`) and under the runtime's contracts (`rt`): called on a valid input, it returns with `out`
-holding `Ok` and the bytes of `Input.proof` when the statement's prover makes a proof, an `Err`
-when it makes none; or it stops on an allocation failure. -/
+(`placed`) and under the runtime's contracts: called on an input that spells a valid `x` with a
+rate below `2^32`, it returns one of `ProveOutcome`'s statuses (never `BAD_INPUT` or
+`BAD_PROGRAM`), or it stops on an allocation failure. -/
 def ProveCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
-    (R own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre stackSize 104 x R own initState retAddr),
-    Returns proveLabel stackSize 104 own initState retAddr
-      (fun d ↦ ProveOutAt d (reg initState .rsi) x.proof)
+  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x) (_hRate : x.rho < 2 ^ 32)
+    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
+    (retAddr : Int64) (_hPre : EntryPre stackSize 1 x R own buf cap initState retAddr),
+    Returns proveLabel stackSize 1 own buf cap initState retAddr
+      (fun m ↦ ProveOutcome x (reg initState .rsi) buf cap m.dmem (status m))
 
-/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime: called on
-a valid input, it returns with `out` holding the execution `Exec.execute` gives, or an error when it
-fails; or it stops on an allocation failure. -/
+/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime: called
+on an input that spells a valid `x` and a buffer of fewer than `2^32` words, it returns one of
+`ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`), or it stops on an allocation
+failure. -/
 def ExecuteCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
   ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
-    (R own : BitVec 64 → Prop) (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre stackSize 296 x R own initState retAddr),
-    Returns executeLabel stackSize 296 own initState retAddr
-      (fun d ↦ ExecuteOutAt d (reg initState .rsi) x.execution)
+    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
+    (initState : MachineData) (retAddr : Int64)
+    (_hPre : EntryPre stackSize 8 x R own buf cap initState retAddr),
+    Returns executeLabel stackSize 8 own buf cap initState retAddr
+      (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m))
 
 /-- **The end statements of the pinned prover.** -/
 structure Theorems (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop where
