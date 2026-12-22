@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Cuts
-public import ProverAsm.Bus.X64.Balance.Forms.Call
+public import ProverAsm.Bus.X64.Balance.Call
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
@@ -63,12 +63,18 @@ def Blocks (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
-/-- What every cut of this part has: the blocks it allocated, the current side's `Lc` (newest first, the side's
-forms' block last) before the older sides' `Lo`, and its own facts `Q` on them. -/
+/-- **The state's facts**: the runtime at `σ`, the entry's data memory kept, the part before's facts on a snapshot,
+the blocks `L` this part allocated, the inputs as at the entry. -/
+def StateOk (σ : RtState) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  RtAt rt σ0 m0 σ d ∧ Kept m0.dmem d.dmem ∧ Snap X S m0 σ g d.dmem L ∧ Blocks σ0 m0 σ d L ∧
+    InputsKept a m0 d.dmem
+
+/-- What every cut of this part has: the state's facts with the blocks it allocated, the current side's `Lc`
+(newest first, the side's forms' block last) before the older sides' `Lo`, and its own facts `Q` on them. -/
 def Base (Q : List (BitVec 64 × Nat) → List (BitVec 64 × Nat) → (Nat → BitVec 64) → DataMem → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧
-    ∃ σ Lc Lo, RtAt rt σ0 m0 σ d ∧ Snap X S m0 σ g d.dmem (Lc ++ Lo) ∧ Blocks σ0 m0 σ d (Lc ++ Lo) ∧ Q Lc Lo g d.dmem
+  d.df = false ∧ g 29 = BitVec.ofNat 64 (stackArg m0 7) ∧
+    ∃ σ Lc Lo, StateOk rt S σ0 m0 a X σ (Lc ++ Lo) g d ∧ Q Lc Lo g d.dmem
 
 /-- **The start's facts** (3467), as the part before gives them: `X` on the current state. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -132,9 +138,11 @@ def PZ (s t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
     ∃ Lt, Lc = (g 200, 24 * wd t) :: Lt ++ [(g (78 + s), 432)] ∧ CurOk d Lt g t ∧ (g 200).toNat % 8 = 0 ∧
       BytesAt d (g 200) (List.replicate (24 * wd t - 24) 0)
 
-/-- **At the sides loop's head** (`cD 0`): the three sides finished. -/
+/-- **At the sides loop's head** (`cD 0`): the three sides finished; the claims' `Vec` empty (capacity `0`, buffer
+`8`, length `0`, ghosts 34 to 36). -/
 def PD : (Nat → BitVec 64) → MachineData → Prop :=
-  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g 3 ∧ Lc = []
+  Base rt S σ0 m0 a X fun Lc Lo g d => SidesOk d Lo g 3 ∧ Lc = [] ∧
+    g 34 = 0 ∧ g 35 = BitVec.ofNat 64 8 ∧ g 36 = 0
 
 end
 

@@ -72,8 +72,11 @@ def inW : List Write := loopW.filter fun w => !(ownSlots.map (· + 8)).contains 
 /-- The words every cut has: `baseW` (the GOT slots, the stack arguments, the pushes) and `inW`. -/
 def fBaseW : List Write := baseW ++ inW
 
-/-- Stack argument 7 as the spans' address: before `fBaseW`, so that a load of it reads the pointer. -/
+/-- Stack argument 7 as the spans' address, in place of its word `var 29`, so that a load of it reads the pointer. -/
 def spansP : Write := slotW 2512 (.ptr 7 0)
+
+/-- The words with the spans' address: `fBaseW` with `spansP` for stack argument 7's word. -/
+def spW : List Write := spansP :: spansW ++ fBaseW.filter (·.off != 2520)
 
 /-- The claims' `Vec`: capacity `0`, buffer `8`, length `0`. -/
 def claimsW : List Write := [slotW 248 (.lit 0), slotW 256 (.lit 8), slotW 264 (.lit 0)]
@@ -124,21 +127,22 @@ def cM (s : Nat) : Cut2 :=
     i := mallocRets.getD s 0
     rs := if s = 0 then c0.rs else rsSp
     regs := [(.rsp, .ptr 0 8), (.rax, .var 201)]
-    words := (if s = 0 then [] else spansP :: spansW) ++ fBaseW ++ claimsW ++ doneW s
+    words := (if s = 0 then fBaseW else spW) ++ claimsW ++ doneW s
     dirty := dirtyF
     ro := if s = 0 then c0.ro else c0.ro ++ [7]
     ret := (allocRets.getD s []).getD 0 0 }
 
 /-- The words of the cuts with the spans and the forms' block, `t` tables finished. -/
 def blkW (s t : Nat) : List Write :=
-  spansP :: spansW ++ fBaseW ++ claimsW ++ doneW s ++ blockW t
+  spW ++ claimsW ++ doneW s ++ blockW t
 
-/-- **Side `s`'s forms' block** (region 8, born, 432 bytes), RBX its address. -/
+/-- **Side `s`'s forms' block** (region 8, born, 432 bytes), RAX its address (the null test's fall-through, before
+`mov %rax, %rbx`). -/
 def cB (s : Nat) : Cut2 :=
   { c0 with
     i := blockAt.getD s 0
     rs := rsBlk s
-    regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 8 0)]
+    regs := [(.rsp, .ptr 0 8), (.rax, .ptr 8 0)]
     words := blkW s 0
     dirty := dirtyBlk
     ro := c0.ro ++ [7]

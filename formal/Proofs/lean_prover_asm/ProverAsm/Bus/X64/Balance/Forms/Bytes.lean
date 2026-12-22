@@ -53,6 +53,7 @@ theorem stack_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec
     (by rw [hlo]; omega) (by rw [hlo]; omega)
   exact hpre.1.2.2 i hi
 
+omit [Kraken.Labels] in
 /-- A byte of the entry's data memory, none of the runtime's then, is not where the blocks come from. -/
 theorem not_src {p : BitVec 64} (hm : (m0.dmem.get? p).isSome) (hn : ¬σ0.own p) : ¬(σ0.own p ∨ Unm m0 p) :=
   fun h => h.elim hn fun hu => by unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
@@ -100,7 +101,7 @@ theorem RegOk.bytes (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     exact ⟨hno, .inr fun hs => not_src (stack_entry h hs).1 (stack_entry h hs).2 hsrc⟩
 
 /-- **A byte a leaf writes** is `Below` the pushes and on the entry's stack, or a block's. -/
-theorem lim_byte (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hreg : RegOk σ0 S m0 A E g L)
+theorem lim_byte [Host] (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) (hreg : RegOk σ0 S m0 A E g L)
     {lim : List (Nat × Nat × Nat)} (hl : LimOk A E lim = true) {k : Nat} {p : BitVec 64}
     (hp : InLim (A.envAt k g d) lim p) : (Below S m0 p ∧ scratchRet m0 S p) ∨ InBlk L p := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
@@ -147,7 +148,7 @@ theorem leaf_rt [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop
     rcases lim_byte h hS hreg hl hp with ⟨-, hs⟩ | hb
     · exact hpre.2.2.2.2.2 l hls i hi hs
     · have hm8 : (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome := by
-        rw [bytesAt_of_word hw8 i (by simp [hi])]; rfl
+        rw [WordAt.get? hw8 hi]; rfl
       exact not_src hm8 (hno i hi) (blk_byte hB hb).1
 
 /-- **The inputs across a leaf** that writes `LimOk` ranges. -/
@@ -160,11 +161,10 @@ theorem leaf_inputs [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → 
     (hw : writesWithin Sy lim = true) (hl : LimOk A E lim = true) : InputsKept a m0 st'.data.dmem := by
   intro p hp
   obtain ⟨-, hno, -, hsc, hmp⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
-  rw [hm.sameOutside_within hA.wf hw p fun hl' => ?_]
-  · exact hin p hp
-  · rcases lim_byte h hS hreg hl hl' with ⟨-, hs⟩ | hb
-    · exact hsc hs
-    · exact not_src hmp hno (blk_byte hB hb).1
+  refine (hm.sameOutside_within hA.wf hw p fun hl' => ?_).trans (hin p hp)
+  rcases lim_byte h hS hreg hl hl' with ⟨-, hs⟩ | hb
+  · exact hsc hs
+  · exact not_src hmp hno (blk_byte hB hb).1
 
 end
 
