@@ -132,7 +132,7 @@ def c3B : Cut2 where
 /-- **D3's start** (1856), `write_committed`'s `run`: RAX `&304(%rsp)`, RBX and RBP as at `c3B` (213, 212), R12 the
 rows, R13 the padding block's buffer if any (ghost 211), R15 the blocks; the padding's `Vec` at `160(%rsp)` (its
 capacity, `-1` for none, ghost 206), `848(%rsp)` (buffer or `0`, 207; length, 208), `296(%rsp)` and `2136(%rsp)` the
-rounded rows' log (214), `304(%rsp)` the depth `12`. -/
+rounded rows' log (214), `304(%rsp)` the depth `12`; the serial `for_each` returns to 2009. -/
 def cD3 : Cut2 where
   i := 1856
   rs := rs3
@@ -146,6 +146,7 @@ def cD3 : Cut2 where
   born := c3.born
   labels := labs1
   ro := c3.ro
+  ret := 2009
 
 /-- S3's cuts' directives. -/
 def cuts3 : List Nat := [1781, 1829, 1856] ++ stopSites
