@@ -129,6 +129,28 @@ structure Ok (x : Ctx) : Prop where
   /-- The column is off the claim's stack and the runtime. -/
   colOff : ∀ p, InRange x.col (8 * (x.slots * x.n)) p →
     ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+  colMapped : Mapped x.m0.dmem x.col (8 * (x.slots * x.n))
+  /-- The padding lanes (`PadOk`): `512` words per slot, not wrapping, apart from the column, off
+  the claim's stack and the runtime, holding the model's padding block. -/
+  padLen_eq : x.padLen = 512 * x.slots
+  slotsPos : 0 < x.slots
+  padNoWrap : NoWrap x.pad (8 * x.padLen)
+  padMapped : Mapped x.m0.dmem x.pad (8 * x.padLen)
+  colPad : Apart x.col (8 * (x.slots * x.n)) x.pad (8 * x.padLen)
+  padOff : ∀ p, InRange x.pad (8 * x.padLen) p →
+    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+  padVal : ∀ s < x.slots, ∀ i < 512,
+    WordAt x.m0.dmem (x.pad + BitVec.ofNat 64 (8 * (512 * s + i))) 8
+      ((ProverAsm.Model.KeccakGkr.Witness.blockLanesInto x.shape.depth #[] none
+        ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (s * 512 + i)).toNat
+  pdNoWrap : NoWrap x.pd 16
+  cpNoWrap : NoWrap x.cp 24
+  /-- The model's shape. -/
+  valid : x.shape.Valid
+  slots_eq : x.slots = x.shape.slots
+  n_eq : x.n = x.shape.n
+  nBlocks_eq : x.nBlocks = x.shape.nBlocks
+  written_eq : x.written = (x.nInputs + 511) / 512
 
 end
 
@@ -280,6 +302,16 @@ theorem RtNow.frame {x : Ctx} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩, hlive, hown⟩
+
+/-- A byte between the claim's stack's bottom and its return address is on it. -/
+theorem Ok.stackOf {x : Ctx} (hx : Ok x) {a : BitVec 64} (h1 : x.lo.toNat ≤ a.toNat)
+    (h2 : a.toNat < x.rsp0.toNat + 8) : scratchRet x.m0 x.S a := by
+  have hlo := hx.lo_toNat
+  have hst := hx.stack
+  unfold StackOk at hst
+  simp only [scratchRet, InRange, Ctx.rsp0, Ctx.lo] at *
+  rw [BitVec.toNat_sub]
+  omega
 
 /-- A byte of the claim's stack is off the runtime. -/
 theorem Ok.stackOff {x : Ctx} (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
@@ -469,6 +501,35 @@ def ColDone (x : Ctx) (a b : Nat) (d : DataMem) : Prop :=
   ∀ t, a ≤ t → t < b → ∀ s < x.slots, ∀ i < 512,
     WordAt d (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t + i))) 8
       (colVal x (s * x.n + 512 * t + i)).toNat
+
+/-- **A GOT slot as the loader's**: the word the runtime's `GotSlots` gives, as `GotAt`'s bytes. -/
+theorem bytesAt_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) :
+    BytesAt d a (Int.toBytes 8 v.toInt) := fun i hi ↦ by
+  have hi' : i < 8 := by simpa only [Int.toBytes_length] using hi
+  have hv := Sym.toBytes_setWidth v 8 i hi'
+  simp only [BitVec.setWidth_eq] at hv
+  rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hv
+  rw [hv, WordAt.byte h hi', byteOf_eq]
+
+/-- A word from its bytes, as a cut's known word states them. -/
+theorem wordAt_of_known {d : DataMem} {a v : BitVec 64} {o : Nat}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf v i)) :
+    WordAt d (a + BitVec.ofNat 64 o) 8 v.toNat :=
+  wordAt_of_digits (by have := v.isLt; simpa using this) fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, h i hi, byteOf_eq]
+
+/-- Byte `i` of a range is in it. -/
+theorem inRange_add {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+/-- **Bytes of a word that stayed**: two memories with the same word at `a`, both mapped there,
+agree on its bytes. -/
+theorem byte_of_word_eq {d d' : DataMem} {a : BitVec 64} (h : Mapped d a 8) (h' : Mapped d' a 8)
+    (he : wordOf d' a 8 = wordOf d a 8) {i : Nat} (hi : i < 8) :
+    d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := by
+  rw [WordAt.byte (v := wordOf d a 8) ⟨h', he⟩ hi, WordAt.byte (v := wordOf d a 8) ⟨h, rfl⟩ hi]
 
 /-- A byte of a column word of block `t < nBlocks` is the column's. -/
 theorem Ok.colWord_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {t s i j : Nat} (ht : t < x.nBlocks)
