@@ -51,6 +51,12 @@ theorem bigBlocks_eq (nc : ℕ) : bigBlocks nc = 16 * nc := by
 theorem groupBlocks_eq (nc : ℕ) : groupBlocks nc = 2 * nc := by
   simp only [groupBlocks, claimGroup, rate]; omega
 
+/-- Cell `c` of entry `j` among `n` entries of `nc` cells is one of their `nc · n` cells. -/
+theorem cell_lt {nc j n c : ℕ} (hj : j < n) (hc : c < nc) : nc * j + c < nc * n :=
+  calc nc * j + c < nc * j + nc := Nat.add_lt_add_left hc _
+    _ = nc * (j + 1) := (Nat.mul_succ nc j).symm
+    _ ≤ nc * n := Nat.mul_le_mul_left _ hj
+
 /-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells of `n` claims at

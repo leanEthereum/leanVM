@@ -26,6 +26,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
+variable {nc : ℕ} {W : ListFns}
+
 /-- The names of `child_claim_list_digest`. Branch `br`: `0` the gap walk, `1` the hinted indices. -/
 inductive CcdName where
   | e | reg | base | lim | ng | b | g | r | mono | d0 | d1
@@ -57,14 +59,14 @@ def ccdWalk (br : ℕ) (f : FnId) : List (Cmd CcdName) :=
     .eq (.v .d0) (.v (.res br 0)), .eq (.v .d1) (.v (.res br 1))]
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`.** -/
-def ccdRef : Func CcdName where
+def ccdRef (W : ListFns) : Func CcdName where
   params := [.e, .reg, .base, .lim, .ng]
   body := [.ifNz (.add (.v .ng) (.const (word 1 0)))
       (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])
       [.call fn_idx% «list_split» (fun rd => coreProgram.Rel rd fn_idx% «list_split») [.v .ng]
           [.v .b, .v .g, .v .r],
-        .ifNz (.add (.v .mono) (.const (word 2 0))) (ccdWalk 0 fn_idx% «child_claim_list_mono»)
-          (ccdWalk 1 fn_idx% «child_claim_list_any»)]]
+        .ifNz (.add (.v .mono) (.const (word 2 0))) (ccdWalk 0 W.mono)
+          (ccdWalk 1 W.any)]]
   rets := [.v .d0, .v .d1]
 
 theorem ccdWalk_fwd {rd : Reader} {ρ : CcdName → E} {br : ℕ} {f : FnId}

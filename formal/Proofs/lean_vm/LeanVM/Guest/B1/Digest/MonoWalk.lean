@@ -20,8 +20,8 @@ import Mathlib.Tactic.Ring
 Claim `j` of a frame moves the walk's slot `P` on by its hinted gap `g^e`, `e < 2^32` (read
 through: `load_gpow`), and sits at slot `P + e + j`. From an offset `O` the slots `os` strictly
 increase in `[O, O')` (`MonoWalk O os O'`), each marked in the region's coverage slot, its
-`CLAIM_CELLS` cells read at `entries · g^(CLAIM_CELLS o)` (`MonoAt`). Record `q` of a chain,
-`chain · g^(MONO_REC q)` (`monoRecAt`), holds the walk's slot and entry at an offset (`RecOk`) and
+`CLAIM_CELLS` cells read at `entries · g^(CLAIM_CELLS o)` (`MonoAt nc`). Record `q` of a chain,
+`chain · g^(MONO_REC q)` (`monoRecAt`), holds the walk's slot and entry at an offset (`RecOk nc`) and
 the cells of the sponge after the claims before it (`RecState`).
 
 `monoClaims_at` walks a frame's claims, `frame_step` a frame, `monoFrames` a frame loop,
@@ -41,6 +41,8 @@ open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
+
+variable {nc : ℕ} {W : ListFns}
 
 /-! ## Walks -/
 
@@ -107,33 +109,33 @@ variable {rd : Reader}
 
 /-- **The claims of a walk**: claim `j` at slot `os j`, the mark in the region's coverage slot, its
 `CLAIM_CELLS` cells at `entries · g^(CLAIM_CELLS · os j)`. -/
-def MonoAt (rd : Reader) (region entries mark : E) (os : List ℕ) (cells : List E) : Prop :=
-  cells.length = claimCells * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
-    ∀ c < claimCells, LoadHolds rd entries (claimCells * os.getD j 0 + c)
-      (cells.getD (claimCells * j + c) 0)
+def MonoAt (nc : ℕ) (rd : Reader) (region entries mark : E) (os : List ℕ) (cells : List E) : Prop :=
+  cells.length = nc * os.length ∧ ∀ j < os.length, LoadHolds rd region (os.getD j 0) mark ∧
+    ∀ c < nc, LoadHolds rd entries (nc * os.getD j 0 + c)
+      (cells.getD (nc * j + c) 0)
 
-theorem monoAt_nil (rd : Reader) (region entries mark : E) : MonoAt rd region entries mark [] [] :=
+theorem monoAt_nil (rd : Reader) (region entries mark : E) : MonoAt nc rd region entries mark [] [] :=
   ⟨rfl, fun _ h => absurd h (by simp)⟩
 
 theorem monoAt_append {region entries mark : E} {os os' : List ℕ} {cells cells' : List E}
-    (h1 : MonoAt rd region entries mark os cells) (h2 : MonoAt rd region entries mark os' cells') :
-    MonoAt rd region entries mark (os ++ os') (cells ++ cells') := by
+    (h1 : MonoAt nc rd region entries mark os cells) (h2 : MonoAt nc rd region entries mark os' cells') :
+    MonoAt nc rd region entries mark (os ++ os') (cells ++ cells') := by
   obtain ⟨l1, c1⟩ := h1
   obtain ⟨l2, c2⟩ := h2
   unfold MonoAt
-  simp only [claimCells] at l1 l2 c1 c2 ⊢
   refine ⟨by rw [List.length_append, List.length_append, l1, l2]; ring, fun j hj => ?_⟩
   rw [List.length_append] at hj
   by_cases hj1 : j < os.length
   · rw [getD_app_left _ _ _ hj1]
     refine ⟨(c1 j hj1).1, fun c hc => ?_⟩
-    rw [getD_app_left cells cells' (i := claimCells * j + c) _ (by simp only [claimCells]; omega)]
+    rw [getD_app_left cells cells' (i := nc * j + c) _ (by rw [l1]; exact cell_lt hj1 hc)]
     exact (c1 j hj1).2 c hc
   · rw [getD_app_right os os' (i := j) _ (by omega)]
     obtain ⟨h1, h2⟩ := c2 (j - os.length) (by omega)
     refine ⟨h1, fun c hc => ?_⟩
-    rw [getD_app_right cells cells' (i := claimCells * j + c) _ (by simp only [claimCells]; omega),
-      show claimCells * j + c - cells.length = claimCells * (j - os.length) + c by simp only [claimCells]; omega]
+    have hle : nc * os.length ≤ nc * j := Nat.mul_le_mul_left _ (by omega)
+    rw [getD_app_right cells cells' (i := nc * j + c) _ (by omega),
+      show nc * j + c - cells.length = nc * (j - os.length) + c by rw [Nat.mul_sub]; omega]
     exact h2 c hc
 
 /-- A pointer loaded through is nonzero. -/
@@ -150,18 +152,18 @@ theorem ne_zero_of_load (hm : MemOk rd) {p v : E} {o : ℕ} (h : LoadHolds rd p 
 `entries · g^(CLAIM_CELLS O)`, `G` claims (`MonoClaimAt`) sit at slots `os` walking from `O` to
 `P + G`, the walk's pointers then at `P`. -/
 theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps cells : List E}
-    {G O : ℕ} (hl : cells.length = claimCells * G)
-    (hcl : ∀ j < G, MonoClaimAt rd cov0 ent0 mark gaps j cells) (hc0 : cov0 = region * gen ^ O)
-    (he0 : ent0 = entries * gen ^ (claimCells * O)) :
+    {G O : ℕ} (hl : cells.length = nc * G)
+    (hcl : ∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells) (hc0 : cov0 = region * gen ^ O)
+    (he0 : ent0 = entries * gen ^ (nc * O)) :
     ∃ (os : List ℕ) (P : ℕ), os.length = G ∧ MonoWalk O os (P + G) ∧
-      covW cov0 gaps G = region * gen ^ P ∧ entW ent0 gaps G = entries * gen ^ (claimCells * P) ∧
-      MonoAt rd region entries mark os cells ∧
-      ∀ i < G, entW ent0 gaps (i + 1) * gen ^ (claimCells * i) = entries * gen ^ (claimCells * os.getD i 0) := by
+      covW cov0 gaps G = region * gen ^ P ∧ entW nc ent0 gaps G = entries * gen ^ (nc * P) ∧
+      MonoAt nc rd region entries mark os cells ∧
+      ∀ i < G, entW nc ent0 gaps (i + 1) * gen ^ (nc * i) = entries * gen ^ (nc * os.getD i 0) := by
   have aux : ∀ j ≤ G, ∃ (os : List ℕ) (P : ℕ), os.length = j ∧ MonoWalk O os (P + j) ∧
-      covW cov0 gaps j = region * gen ^ P ∧ entW ent0 gaps j = entries * gen ^ (claimCells * P) ∧
-      ∀ i < j, (LoadHolds rd region (os.getD i 0) mark ∧ ∀ c < claimCells,
-        LoadHolds rd entries (claimCells * os.getD i 0 + c) (cells.getD (claimCells * i + c) 0)) ∧
-        entW ent0 gaps (i + 1) * gen ^ (claimCells * i) = entries * gen ^ (claimCells * os.getD i 0) := by
+      covW cov0 gaps j = region * gen ^ P ∧ entW nc ent0 gaps j = entries * gen ^ (nc * P) ∧
+      ∀ i < j, (LoadHolds rd region (os.getD i 0) mark ∧ ∀ c < nc,
+        LoadHolds rd entries (nc * os.getD i 0 + c) (cells.getD (nc * i + c) 0)) ∧
+        entW nc ent0 gaps (i + 1) * gen ^ (nc * i) = entries * gen ^ (nc * os.getD i 0) := by
     intro j
     induction j with
     | zero => exact fun _ => ⟨[], O, rfl, by simpa using monoWalk_nil O, hc0, he0,
@@ -173,7 +175,7 @@ theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps 
       obtain ⟨e, he, hg⟩ := load_gpow hm ht
       have hcov : covW cov0 gaps (j + 1) = region * gen ^ (P + e) := by
         rw [covW, hcv, hg, pow_add, mul_assoc]
-      have hent : entW ent0 gaps (j + 1) = entries * gen ^ (claimCells * (P + e)) := by
+      have hent : entW nc ent0 gaps (j + 1) = entries * gen ^ (nc * (P + e)) := by
         rw [entW, hev, hg, mul_assoc, ← pow_mul', ← pow_add, Nat.mul_add]
       refine ⟨os ++ [P + e + j], P + e, by simp [hlen], ?_, hcov, hent, fun i hi => ?_⟩
       · have := monoWalk_append hw (monoWalk_single (O := P + j) he)
@@ -188,10 +190,10 @@ theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps 
             simpa using hmk
           · have := hcells c hc
             rw [hent, loadHolds_mul_gen_pow,
-              show claimCells * (P + e) + (claimCells * j + c) = claimCells * (P + e + j) + c by ring]
+              show nc * (P + e) + (nc * j + c) = nc * (P + e + j) + c by ring]
               at this
             simpa using this
-          · rw [hent, mul_assoc, ← pow_add, show claimCells * (P + e) + claimCells * j = claimCells * (P + e + j) by
+          · rw [hent, mul_assoc, ← pow_add, show nc * (P + e) + nc * j = nc * (P + e + j) by
               ring]
             rfl
   obtain ⟨os, P, hlen, hw, hcv, hev, hcl'⟩ := aux G le_rfl
@@ -215,9 +217,9 @@ theorem monoRecAt_add (chain : E) (a q : ℕ) :
 
 /-- **A record holds the walk's slot and entry at offset `O`**: `region · g^O` and
 `entries · g^(CLAIM_CELLS O)` in its cells `KECCAK_STATE` and the next. -/
-def RecOk (rd : Reader) (rec region entries : E) (O : ℕ) : Prop :=
+def RecOk (nc : ℕ) (rd : Reader) (rec region entries : E) (O : ℕ) : Prop :=
   LoadHolds rd rec keccakState (region * gen ^ O) ∧
-    LoadHolds rd rec (keccakState + 1) (entries * gen ^ (claimCells * O))
+    LoadHolds rd rec (keccakState + 1) (entries * gen ^ (nc * O))
 
 private theorem load_next {rec v : E} {o : ℕ} (h : LoadHolds rd rec (monoRec + o) v) :
     LoadHolds rd (rec * gen ^ monoRec) o v :=
@@ -228,20 +230,20 @@ private theorem load_next {rec v : E} {o : ℕ} (h : LoadHolds rd rec (monoRec +
 /-- **One frame**, its record `rec`: from the walk's pointers at `O` and the state the hash
 continues, its `G` claims walk to `O'`, the next record `rec · g^MONO_REC` holds the walk's pointers
 at `O'` and the state after the claims' `nb` blocks. -/
-theorem frame_core (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb)
+theorem frame_core (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (nc * G) = rate * nb)
     (hnb : 0 < nb) {rec cov0 ent0 mark region entries : E} {init : List E} {O n : ℕ}
     {pre : List UInt8} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre))
-    (hc0 : cov0 = region * gen ^ O) (he0 : ent0 = entries * gen ^ (claimCells * O))
-    {gaps cells : List E} (hl : cells.length = claimCells * G)
-    (hcl : ∀ j < G, MonoClaimAt rd cov0 ent0 mark gaps j cells)
+    (hc0 : cov0 = region * gen ^ O) (he0 : ent0 = entries * gen ^ (nc * O))
+    {gaps cells : List E} (hl : cells.length = nc * G)
+    (hcl : ∀ j < G, MonoClaimAt nc rd cov0 ent0 mark gaps j cells)
     (hcG : LoadHolds rd rec (monoRec + keccakState) (covW cov0 gaps G * gen ^ G))
     (heE : LoadHolds rd rec (monoRec + keccakState + 1)
-      (entW ent0 gaps G * gen ^ (claimCells * G)))
+      (entW nc ent0 gaps G * gen ^ (nc * G)))
     {out : List E} (hch : ChainR init cells nb false out)
     (ht : RecAt rd (rec * gen ^ monoRec) out) :
     ∃ (os : List ℕ) (O' : ℕ), os.length = G ∧ MonoWalk O os O' ∧
-      MonoAt rd region entries mark os cells ∧ RecOk rd (rec * gen ^ monoRec) region entries O' ∧
+      MonoAt nc rd region entries mark os cells ∧ RecOk nc rd (rec * gen ^ monoRec) region entries O' ∧
       RecState rd (rec * gen ^ monoRec) (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)) ∧
       (pre ++ cellsBytes cells).length = rate * (n + nb) := by
   obtain ⟨os, P, hlen, hw, hcv, hev, hat, -⟩ := monoClaims_at hm hl hcl hc0 he0
@@ -252,15 +254,15 @@ theorem frame_core (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
   · rw [RecState, ← hS.eq_stateCells ht.1]; exact ht
 
 /-- **A frame of a frame loop** (`MonoFrameM`) at counter `g^q`, from record `q`. -/
-theorem frame_step (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb)
-    (hnb : 0 < nb) {cG cE : E} (hcG : cG = gen ^ G) (hcE : cE = gen ^ (claimCells * G))
+theorem frame_step (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (nc * G) = rate * nb)
+    (hnb : 0 < nb) {cG cE : E} (hcG : cG = gen ^ G) (hcE : cE = gen ^ (nc * G))
     {chain mark region entries : E} {q O n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hf : MonoFrameM G nb cG cE rd chain mark (gen ^ q))
-    (hr : RecOk rd (monoRecAt chain q) region entries O)
+    (hf : MonoFrameM nc G nb cG cE rd chain mark (gen ^ q))
+    (hr : RecOk nc rd (monoRecAt chain q) region entries O)
     (ht : RecState rd (monoRecAt chain q) (absorbChunks n zeroState pre)) :
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = G ∧ MonoWalk O os O' ∧
-      MonoAt rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
-      RecOk rd (monoRecAt chain (q + 1)) region entries O' ∧
+      MonoAt nc rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
+      RecOk nc rd (monoRecAt chain (q + 1)) region entries O' ∧
       RecState rd (monoRecAt chain (q + 1)) (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)) ∧
       (pre ++ cellsBytes cells).length = rate * (n + nb) := by
   subst hcG hcE
@@ -276,19 +278,19 @@ theorem frame_step (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
 
 /-- **A frame loop's frames** `k ≤ j < M` from record `k`: after `d` of them, the walk to `O`, the
 record `k + d` at `O` and its state, and every record `k + d'`, `d' ≤ d`, at an offset at most `O`. -/
-theorem monoFrames (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb)
-    (hnb : 0 < nb) {cG cE : E} (hcG : cG = gen ^ G) (hcE : cE = gen ^ (claimCells * G))
+theorem monoFrames (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (nc * G) = rate * nb)
+    (hnb : 0 < nb) {cG cE : E} (hcG : cG = gen ^ G) (hcE : cE = gen ^ (nc * G))
     {chain mark region entries : E} {k M O0 n0 : ℕ} {pre : List UInt8}
     (hpre0 : pre.length = rate * n0)
-    (hstep : ∀ j, k ≤ j → j < M → MonoFrameM G nb cG cE rd chain mark (gen ^ j))
-    (hr0 : RecOk rd (monoRecAt chain k) region entries O0)
+    (hstep : ∀ j, k ≤ j → j < M → MonoFrameM nc G nb cG cE rd chain mark (gen ^ j))
+    (hr0 : RecOk nc rd (monoRecAt chain k) region entries O0)
     (ht0 : RecState rd (monoRecAt chain k) (absorbChunks n0 zeroState pre)) :
     ∀ d, k + d ≤ M → ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = G * d ∧
-      MonoWalk O0 os O ∧ MonoAt rd region entries mark os cells ∧
-      (∀ x ∈ cells, x.limb 2 = 0) ∧ RecOk rd (monoRecAt chain (k + d)) region entries O ∧
+      MonoWalk O0 os O ∧ MonoAt nc rd region entries mark os cells ∧
+      (∀ x ∈ cells, x.limb 2 = 0) ∧ RecOk nc rd (monoRecAt chain (k + d)) region entries O ∧
       RecState rd (monoRecAt chain (k + d)) (absorbChunks (n0 + nb * d) zeroState (pre ++ cellsBytes cells)) ∧
       (pre ++ cellsBytes cells).length = rate * (n0 + nb * d) ∧
-      ∀ d' ≤ d, ∃ O' ≤ O, RecOk rd (monoRecAt chain (k + d')) region entries O' := by
+      ∀ d' ≤ d, ∃ O' ≤ O, RecOk nc rd (monoRecAt chain (k + d')) region entries O' := by
   intro d
   induction d with
   | zero =>
@@ -323,10 +325,10 @@ state after `pre`: `k` claims walking from `O` to `O'`, their digest after `pre`
 `region · g^O' = q · reg` for a `q` range checked against `limit`. -/
 theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
     {rec reg mark limit d0 d1 region entries : E} {O n : ℕ} {pre : List UInt8}
-    (h : MonoLastM k rd [rec, reg, mark, limit] [d0, d1]) (hr : RecOk rd rec region entries O)
+    (h : MonoLastM nc k rd [rec, reg, mark, limit] [d0, d1]) (hr : RecOk nc rd rec region entries O)
     (hpre : pre.length = rate * n) (ht : RecState rd rec (absorbChunks n zeroState pre)) :
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = k ∧ MonoWalk O os O' ∧
-      MonoAt rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
+      MonoAt nc rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
       [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
       ∃ q, region * gen ^ O' = q * reg ∧ RangeChecked rd q limit := by
   obtain ⟨init, hst, cov0, ent0, hc, he, h⟩ := h
@@ -346,10 +348,10 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
     obtain ⟨os, P, hlen, hw, hcv, -, hat, -⟩ := monoClaims_at hm hl hcl hc0 (loadHolds_unique (he hk0) hr.2)
     refine ⟨os, cells, P + k, hlen, hw, hat, ChainR.pad_tops h0 (by rw [hl]) hch, ?_, q, ?_, hrc⟩
     · have := ChainR.digest hpre h0 (cells := cells)
-        (len := 16 * (claimCells * k)) (le_of_eq (by rw [hl]))
+        (len := 16 * (nc * k)) (le_of_eq (by rw [hl]))
         (getD_cellsBytes_of_le (le_of_eq (by rw [hl]))) hch rfl
       rw [this, List.take_of_length_le (by simp [digestCells]),
-        show 16 * (claimCells * k) = (cellsBytes cells).length by simp [hl], List.take_length]
+        show 16 * (nc * k) = (cellsBytes cells).length by simp [hl], List.take_length]
     · rw [← hq, hcv, word_two_pow hk, mul_assoc, ← pow_add]
 
 /-! ## The walk's end -/
@@ -357,7 +359,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
 /-- **The walk's end is the bound's exponent**: with a claim marked (so `region ≠ 0`),
 `region · g^O = q · region`, `q` range checked against `limit`, put `limit = g^L`, `O ≤ L`. -/
 theorem monoEnd (hm : MemOk rd) {region entries mark limit q : E} {os : List ℕ} {cells : List E}
-    {O : ℕ} (hat : MonoAt rd region entries mark os cells) (hpos : 0 < os.length)
+    {O : ℕ} (hat : MonoAt nc rd region entries mark os cells) (hpos : 0 < os.length)
     (hO : O < 2 ^ 64 - 1) (hb : region * gen ^ O = q * region) (hrc : RangeChecked rd q limit) :
     ∃ L < 2 ^ 33, limit = gen ^ L ∧ O ≤ L := by
   have hr0 := ne_zero_of_load hm (hat.2 0 hpos).1
@@ -369,7 +371,7 @@ theorem monoEnd (hm : MemOk rd) {region entries mark limit q : E} {os : List ℕ
 
 /-- **Every slot lies below the log of `limit`.** -/
 theorem monoSlots (hm : MemOk rd) {region entries mark limit q : E} {os : List ℕ} {cells : List E}
-    {O0 O : ℕ} (hw : MonoWalk O0 os O) (hat : MonoAt rd region entries mark os cells)
+    {O0 O : ℕ} (hw : MonoWalk O0 os O) (hat : MonoAt nc rd region entries mark os cells)
     (hO : O < 2 ^ 64 - 1) (hb : region * gen ^ O = q * region) (hrc : RangeChecked rd q limit) :
     ∀ j < os.length, SlotBelow limit (os.getD j 0) := by
   intro j hj
@@ -399,29 +401,32 @@ private theorem loop_steps {k b : ℕ} (hb : b < 2 ^ 32) (hkb : k ≤ b) {P : �
     have := gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp h0)
     omega
 
-private theorem bigB : 16 * (claimCells * claimBig) = rate * bigBlocks := rfl
-private theorem groupB : 16 * (claimCells * claimGroup) = rate * groupBlocks := rfl
+private theorem bigB : 16 * (nc * claimBig) = rate * (bigBlocks nc) := by
+  rw [bigBlocks_eq]; simp only [claimBig, rate]; omega
+private theorem groupB : 16 * (nc * claimGroup) = rate * (groupBlocks nc) := by
+  rw [groupBlocks_eq]; simp only [claimGroup, rate]; omega
 
 /-- **`child_claim_list_mono` at its record chain `chain`**, its calls the program's: `bigs = g^a`,
 `groups = g^b`, `rest = g^c`; the `CLAIM_BIG a + CLAIM_GROUP b + c` claims walked from slot `0` to
 `O`, marked `base` in the coverage slots from `region`, their cells from `entries`; their digest;
 every record `1 ≤ q ≤ a + b` at an offset at most `O`; and `region · g^O = q · region`, `q` range
 checked against `limit`. -/
-theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
+theorem monoBody_walk (hW : W ∈ listFnsAll) (hm : MemOk rd) {C : CallRel}
     (hC : ∀ f args rets, C f args rets → coreProgram.Rel rd f args rets)
     {chain e reg base lim b g r d0 d1 : E}
-    (h : MonoBodyAt C rd chain [e, reg, base, lim, b, g, r] [d0, d1]) :
+    (h : MonoBodyAt W C rd chain [e, reg, base, lim, b, g, r] [d0, d1]) :
     ∃ a bb c, a < 2 ^ 32 ∧ b = gen ^ a ∧ bb < 2 ^ 32 ∧ g = gen ^ bb ∧ c < claimGroup ∧ r = gen ^ c ∧
       ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = claimBig * a + claimGroup * bb + c ∧
-        MonoWalk 0 os O ∧ MonoAt rd reg e base os cells ∧
+        MonoWalk 0 os O ∧ MonoAt W.cells rd reg e base os cells ∧
         (∀ x ∈ cells, x.limb 2 = 0) ∧ [d0, d1] = digestCells (keccak256 (cellsBytes cells)) ∧
-        (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O' ≤ O, RecOk rd (monoRecAt chain q) reg e O') ∧
+        (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O' ≤ O, RecOk W.cells rd (monoRecAt chain q) reg e O') ∧
         ∃ q, reg * gen ^ O = q * reg ∧ RangeChecked rd q lim := by
   obtain ⟨hz, hreg, he, -, hl0, -, hl1, ⟨c, hc, hr', hcall⟩, ⟨tb, htb⟩, tg, htg⟩ := h
+  have hnc : 1 ≤ W.cells := ListFns.cells_pos W hW
   obtain ⟨a, ha, rfl⟩ := load_gpow hm htb
   obtain ⟨bb, hbb, rfl⟩ := load_gpow hm htg
   -- record `0`: the zero state, the walk at slot `0`
-  have hr0 : RecOk rd (monoRecAt chain 0) reg e 0 := by
+  have hr0 : RecOk W.cells rd (monoRecAt chain 0) reg e 0 := by
     rw [monoRecAt_zero]
     refine ⟨?_, ?_⟩
     · rw [pow_zero, mul_one]; exact hreg
@@ -432,22 +437,22 @@ theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
     rw [monoRecAt_zero, RecState, ← hS]
     exact hz
   have hstep1 := loop_steps (k := 0) ha (by omega) fun hne =>
-    (child_claim_list_mono_loop0_iff rd 0 (gen ^ a) chain base).mp (by
+    (child_claim_list_mono_loop0_iff hW rd 0 (gen ^ a) chain base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl0 hne))
   obtain ⟨os2, c2, O2, hlen2, hw2, hat2, htp2, hr2, ht2, hp2, hall2⟩ :=
-    monoFrames hm bigB (by decide) cBig_eq eBig_eq (pre := []) rfl hstep1 hr0 ht0 a (by omega)
+    monoFrames hm bigB (by rw [bigBlocks_eq]; omega) cBig_eq (eBig_eq hW) (pre := []) rfl hstep1 hr0 ht0 a (by omega)
   rw [Nat.zero_add] at hr2 ht2
   have hstep2 := loop_steps (k := 0) hbb (by omega) fun hne =>
-    (child_claim_list_mono_loop1_iff rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
+    (child_claim_list_mono_loop1_iff hW rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl1 hne))
   rw [← monoRecAt_zero (monoRecAt chain a)] at hr2 ht2
   obtain ⟨os3, c3, O3, hlen3, hw3, hat3, htp3, hr3, ht3, hp3, hall3⟩ :=
-    monoFrames hm groupB (by decide) cGroup_eq eGroup_eq hp2 hstep2 hr2 ht2 bb (by omega)
+    monoFrames hm groupB (by rw [groupBlocks_eq]; omega) cGroup_eq (eGroup_eq hW) hp2 hstep2 hr2 ht2 bb (by omega)
   rw [Nat.zero_add] at hr3 ht3
   have hlast' : chain * (gen ^ a) ^ monoRec * (gen ^ bb) ^ monoRec =
       monoRecAt (monoRecAt chain a) bb := rfl
   rw [hlast'] at hcall
-  have hml := (ml_iff rd c hc _ _).mp (hC _ _ _ hcall)
+  have hml := (ml_iff hW rd c hc _ _).mp (hC _ _ _ hcall)
   obtain ⟨os4, c4, O4, hlen4, hw4, hat4, htp4, hd4, hq4⟩ :=
     monoLast_walk hm (lt_trans hc (by decide)) hml hr3 hp3 ht3
   refine ⟨a, bb, c, ha, rfl, hbb, rfl, hc, by rw [hr', gen_pow_eq_ofK], os2 ++ os3 ++ os4, c2 ++ c3 ++ c4, O4,
@@ -466,12 +471,12 @@ theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
 
 /-- **`child_claim_list_mono`** on the core relation: its arguments, and `monoBody_walk` at some
 record chain. -/
-theorem child_claim_list_mono_walk {args rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «child_claim_list_mono» args rets) :
+theorem child_claim_list_mono_walk (hW : W ∈ listFnsAll) {args rets : List E}
+    (h : coreProgram.Rel rd W.mono args rets) :
     ∃ entries region base limit bigs groups rest d0 d1 chain,
       args = [entries, region, base, limit, bigs, groups, rest] ∧ rets = [d0, d1] ∧
-      MonoBodyAt (coreProgram.Rel rd) rd chain args rets := by
-  obtain ⟨chain, hb⟩ := child_claim_list_mono_fwd h
+      MonoBodyAt W (coreProgram.Rel rd) rd chain args rets := by
+  obtain ⟨chain, hb⟩ := child_claim_list_mono_fwd hW h
   match args, rets, hb with
   | [e, reg, base, lim, b, g, r], [d0, d1], hb => exact ⟨e, reg, base, lim, b, g, r, d0, d1, chain, rfl, rfl, hb⟩
 
