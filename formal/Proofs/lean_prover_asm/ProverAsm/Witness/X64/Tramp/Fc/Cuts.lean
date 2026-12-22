@@ -26,7 +26,7 @@ head on:
 - `9`, from the gather to the slot's read only, the task's slot in the array (ghost `39`, 16
   bytes: the block's first round's address and the stride in words).
 
-The other ghosts: `25` the task, `28` the claim's end, `29` the frame word `4096·t + 24`; `30` the
+The other ghosts: `25` the task, `26` the closure's address, `28` the claim's end, `29` the frame word `4096·t + 24`; `30` the
 slots' array; `32` the inputs, `33` the state, `34` `u` (the three allocations); `35` the slot's
 base, `36` its stride, `37` `depth`; `38` the round, `40` to `46` the round loop's frame words
 (`roundWords`, `chiWords`).
@@ -95,8 +95,9 @@ def σ10 : List (Nat × Sym) :=
   [(20, .bin .sub .W64 (.bin .and .W64 (.ptr 0 0) (.lit 18446744073709551584)) (.lit 1416)),
    (21, .load 1 0 8)]
 
-/-- The closure's pointers, as ghosts: each its region's base. -/
-def baseAliases : List (Sym × Nat × Int) := [(.var 22, 6, 0), (.var 23, 7, 0), (.var 24, 8, 0)]
+/-- The closure's address and its pointers, as ghosts: each its region's base. -/
+def baseAliases : List (Sym × Nat × Int) :=
+  [(.var 26, 5, 0), (.var 22, 6, 0), (.var 23, 7, 0), (.var 24, 8, 0)]
 
 /-- The closure's words `16`, `24`, `32` (`&n`, `&depth`, `&slots`). -/
 def envWords : List Write := [⟨5, 16, 8, .var 22⟩, ⟨5, 24, 8, .var 23⟩, ⟨5, 32, 8, .var 24⟩]
@@ -104,11 +105,12 @@ def envWords : List Write := [⟨5, 16, 8, .var 22⟩, ⟨5, 24, 8, .var 23⟩, 
 /-- The frame's words the task loop keeps (region offsets: the code's plus 8): the claim's end,
 the closure, `4096·t + 24`, the panic location. -/
 def loopWords : List Write :=
-  [⟨4, 168, 8, .var 28⟩, ⟨4, 80, 8, .ptr 5 0⟩, ⟨4, 72, 8, .var 29⟩, ⟨4, 64, 8, .label panicLoc⟩]
+  [⟨4, 168, 8, .var 28⟩, ⟨4, 80, 8, .var 26⟩, ⟨4, 72, 8, .var 29⟩, ⟨4, 64, 8, .label panicLoc⟩]
 
 /-- The common fields of the cuts from the head on. -/
 def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat := 0)
-    (rs : List (Nat × Nat) := rs9) (aliases : List (Sym × Nat × Int) := []) : Cut2 where
+    (rs : List (Nat × Nat) := rs9) (aliases : List (Sym × Nat × Int) := [])
+    (ro : List Nat := [1, 2, 3, 5, 6, 7, 8]) : Cut2 where
   i := i
   rs := rs
   regs := [(.rsp, .ptr 4 8), (.rbp, .ptr 0 40)] ++ regs
@@ -117,17 +119,26 @@ def base (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat 
   aliases := baseAliases ++ aliases
   dirty := [(0, 0, 48), (4, 0, 1416)]
   labels := labs
-  ro := [1, 2, 3, 5, 6, 7, 8] ++ (if rs.length = 10 then [9] else [])
+  ro := ro
   ret := ret
 
 /-- **The task loop's head** (directive `44`): RSI the task, RAX `calloc`, the swap loops' frame
 pointers. -/
 def head : Cut2 := base 44 ([(.rsi, .var 25), (.rax, .label "calloc")] ++ swapRegs) [] 49
 
+/-- The closure's address and the words it points to, as the loads that reach them. -/
+def headAliases : List (Sym × Nat × Int) :=
+  [(.var 26, 5, 0), (.load 5 16 8, 6, 0), (.load 5 24 8, 7, 0), (.load 5 32 8, 8, 0)]
+
+/-- **The head, first reached** from `c10`: the closure's words not yet known, its pointers
+reached by the aliases of the loads. `head` adds the words (`At2.reshape`). -/
+def head0 : Cut2 :=
+  { head with words := savedWords ++ gotWords2 ++ loopWords, aliases := headAliases }
+
 /-- The edge to the head from `c10`. -/
 def σH : List (Nat × Sym) :=
-  [(22, .load 5 16 8), (23, .load 5 24 8), (24, .load 5 32 8), (25, .var 4), (28, .var 3),
-   (29, .bin .or .W64 (.bin .shl .W64 (.var 4) (.lit 12)) (.lit 24))]
+  [(22, .load 5 16 8), (23, .load 5 24 8), (24, .load 5 32 8), (25, .var 4), (26, .load 1 0 8),
+   (28, .var 3), (29, .bin .or .W64 (.bin .shl .W64 (.var 4) (.lit 12)) (.lit 24))]
 
 /-- **After the inputs' allocation** (directive `49`): RAX the inputs, RBX the task. -/
 def c49 : Cut2 := base 49 ([(.rax, .var 32), (.rbx, .var 25)] ++ swapRegs) []
@@ -142,12 +153,12 @@ def slotWords : List Write := [⟨8, 8, 8, .var 30⟩]
 frame's offset `32`, the task's slot a region. -/
 def c52 : Cut2 :=
   base 52 ((.rbx, .var 25) :: swapRegs) (⟨4, 40, 8, .var 32⟩ :: slotWords) 0 rs10
-    [(slotAddr, 9, 0)]
+    [(slotAddr, 9, 0)] [1, 2, 3, 5, 6, 7, 8, 9]
 
 /-- **The gather's end** (directive `120`): as at its start. -/
 def c120 : Cut2 :=
   base 120 ((.rbx, .var 25) :: swapRegs) (⟨4, 40, 8, .var 32⟩ :: slotWords) 141 rs10
-    [(slotAddr, 9, 0)]
+    [(slotAddr, 9, 0)] [1, 2, 3, 5, 6, 7, 8, 9]
 
 /-- The task's frame words after the slot's read: the inputs, `depth`, the slot's base and
 stride. -/
