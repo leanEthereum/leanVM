@@ -373,9 +373,9 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
   · -- the callees read the caller's words and the buffers
     simp only [gluedKids, List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl | rfl | rfl | rfl
-    · exact regionL_append hj
-    · exact regionL_append hj
-    · exact regionL_append hj
+    · exact regionL_of_append hj
+    · exact regionL_of_append hj
+    · exact regionL_of_append hj
     · exact Or.inl hj
     · rcases regionL_cons_iff hj with h | h
       · exact Or.inr (regionL_entry

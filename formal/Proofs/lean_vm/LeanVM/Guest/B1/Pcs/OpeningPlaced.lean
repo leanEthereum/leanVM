@@ -307,8 +307,8 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
   · -- the callees read the caller's words and the buffers
     simp only [openingKids, List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl
-    · exact regionL_append hj
-    · exact regionL_append hj
+    · exact regionL_of_append hj
+    · exact regionL_of_append hj
   · simp only [openingKids, List.mem_cons, List.not_mem_nil, or_false] at hk
     rcases hk with rfl | rfl
     · exact Main.memL_append.mpr ⟨hB, hLin⟩
