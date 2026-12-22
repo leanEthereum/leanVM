@@ -46,26 +46,55 @@ def _xpre(k):
     return loads(k), runs
 
 
-# Off until the rows of `CoreMode/Fam/PcsGluedLoop.lean` are registered and the solver matches a callee's run over the
-# loaded words with the own run over their ghosts (`ghost` below; `CoreMode.vgSub` takes one cell today, not a run).
-SEMANTIC = False
+SEMANTIC = True
 SEM_XPRE = {'pcs_glued': (lambda: _xpre('pcs_glued'))} if SEMANTIC else {}
 
 
-def ghost(k, r):
-    """`CoreMode.vgSub`: a callee's run over the loaded words is the own run over their ghosts, the same run."""
+def _unghost(k, r):
+    """`CoreMode.vgRn`: a residual `sub` or `subR`, alone or `under` conditions, with each ghost named by the loaded
+    word it is; `None` for another kind."""
     I = fnrules.I
-    if not SEMANTIC or I.callee(k) != 'pcs_glued':
-        return False
-    if r[0] == 'under':
-        r = r[2]
-    if r[0] != 'subR':
-        return False
     at = {I.GB + j: v for j, v in enumerate(loads(k))}
     mono = lambda m: I.mk(tuple((at.get(b, b), e) for b, e in m[0]), m[1])
     idx = lambda i: i if i[0] == 'num' else ('val', at.get(i[1], i[1])) if i[0] == 'val' else ('mono', mono(i[1]))
-    (q, S, lo, hi), (Q, S2, lo2, hi2) = r[1], r[2]
-    return S == S2 and I.mk(*q) == mono(Q) and lo == idx(lo2) and hi == idx(hi2)
+    rn = lambda R: (mono(R[0]), R[1], idx(R[2]), idx(R[3]))
+    if r[0] == 'under':
+        u = _unghost(k, r[2])
+        return None if u is None else ('under', r[1], u)
+    if r[0] == 'subR':
+        return ('subR', rn(r[1]), rn(r[2]))
+    if r[0] == 'sub':
+        return ('sub', mono(r[1]), rn(r[2]))
+    return None
+
+
+def ghost(k, r):
+    """`CoreMode.vgSub`: a callee's run over the loaded words is the own run over their ghosts, the same run; or a
+    cell or a run inside an own run over the ghosts, where the residual over the loaded words is one of the function's
+    ghost-free families (the level's row: `fn/pcs_shape.py`'s `fam`)."""
+    I = fnrules.I
+    if not SEMANTIC or I.callee(k) != 'pcs_glued':
+        return False
+    u = _unghost(k, r)
+    if u is None:
+        return False
+    b = u[2] if u[0] == 'under' else u
+    if b[0] == 'subR' and (I.mk(*b[1][0]), b[1][1], b[1][2], b[1][3]) == (I.mk(*b[2][0]), b[2][1], b[2][2], b[2][3]):
+        return True
+    return fnrules.some('fam', k, u)
+
+
+def sub(k, c):
+    """A cell at `pts`, at `pts1` or at the out-of-domain point: one of the own run below `mu_g`'s exponent, the
+    residual stated under the site's path (the arm of `musel` bounds the cell's index)."""
+    I = fnrules.I
+    if not SEMANTIC or I.callee(k) != 'pcs_glued':
+        return None
+    params = I.CORE['pcs_glued'][0]
+    bs, off = c
+    if tuple(bs) not in [((b, 1),) for b in (I.GB + 1, params[2], params[3])]:
+        return None
+    return ('under', None, ('sub', c, ((tuple(bs), 0), 1, ('num', 0), ('val', I.GB + 2))))
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
