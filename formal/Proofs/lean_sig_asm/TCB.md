@@ -203,7 +203,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 | `rustc` and the musl targets | `formal/Bridge/rustc/rust-toolchain.toml` | pinned |
 | Compiler flags, crate metadata, path remapping, entry crate | `formal/Bridge/rustc/build.sh` | pinned |
 | Assembly | `formal/Bridge/rustc/SHA256SUMS`, checked by `build.sh --check` and by `bindings/proved_sphincs/build.rs` | pinned |
-| Kraken | `formal/Bridge/lakefile.toml`, `formal/Proofs/elf/lakefile.toml`, `formal/Proofs/lean_sig_asm/lakefile.toml` | pinned by commit, on the fork `codygunton/kraken` (branch `leanvm/union-next2`: upstream `afdb3e72e` and branches not merged upstream, `formal/Proofs/elf/README.md`) |
+| Kraken | `formal/Bridge/lakefile.toml`, `formal/Proofs/elf/lakefile.toml`, `formal/Proofs/lean_sig_asm/lakefile.toml` | pinned by commit, on the fork `codygunton/kraken` (branch `leanvm/union`: upstream `afdb3e72e` and branches not merged upstream, `formal/Proofs/elf/README.md`) |
 | Lean and the Lean libraries | `lean-toolchain`, `lake-manifest.json` | pinned |
 | `formal/Spec` | path dependency | moves with the repository |
 | `formal/Proofs/fast` | path dependency | moves with the repository |
