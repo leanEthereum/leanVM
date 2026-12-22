@@ -60,6 +60,10 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmBusLayoutOf",
+  "ProverAsmBusCoarsen",
+  "ProverAsmMerkleFinishX64",
+  "ProverAsmMerkleAbsorbX64",
 ]
 
 [leanOptions]
@@ -192,6 +196,34 @@ globs = ["ProverAsm.Model.Keccak.+"]
 name = "ProverAsmKeccakX64"
 roots = []
 globs = ["ProverAsm.Keccak.X64.+"]
+
+# `cpu::layout::layout_of`'s machine code against its contract (`ProverAsm/Bus/X64/LayoutOf*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLayoutOf"
+roots = []
+globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+
+# `gkr::coarsen`'s machine code against its contract (`ProverAsm/Bus/X64/Coarsen*`), through the symbolic
+# executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusCoarsen"
+roots = []
+globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# `MerkleBuilder::finish`'s machine code and its tail callee `drop_in_place::<Progress>` against their
+# contracts (`ProverAsm/Commit/X64/Finish*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmMerkleFinishX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Finish.+"]
+
+# `MerkleBuilder::absorb`'s machine code against its contract (`ProverAsm/Commit/X64/Absorb*`), through the
+# symbolic executor's cuts, its callees by their contracts.
+[[lean_lib]]
+name = "ProverAsmMerkleAbsorbX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Absorb.+"]
 
 [[lean_lib]]
 name = "ProverAsmModelNtt"

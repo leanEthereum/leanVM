@@ -18,7 +18,7 @@ lanes copied (`PadPost`); `run_site` asks for them as the bytes of `runVal`, the
 - `pad_word`: a padding block's word, the padding lanes' word of its slot, is the model's column
   word at an instance past the inputs;
 - `decodeInputs_block`: the instances a block task reads are the model's `blockInputs`;
-- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`ProverAsm.Runtime.WordAt.byte`), are the bytes
+- `colBlock_bytes`: block `g`'s words of the column, each a `WordAt` (`WordAt.byte`), are the bytes
   `wordByte` that `blocksEff` writes.
 -/
 
@@ -29,6 +29,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.KeccakGkr
 open ProverAsm.Model.KeccakGkr.Witness
 
 @[expose] public section
+
+/-! ## Bytes of a word -/
 
 /-- **Block `g` of a column, word by word**: if each of block `g`'s words of every slot holds `f`,
 every byte of block `g`'s ranges of the column is `wordByte` of `f`. -/
