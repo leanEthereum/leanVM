@@ -56,5 +56,11 @@ elab "ingest_x64_vm " ns:str path:str : command =>
   Ingest.elaborateModule x64 ns.getString path.getString "rustc_vm/vm/asm/vm-x86_64.s" #["leanvm"]
     (some "rustc_vm/ingest/vm-names.txt") (zeroAlignsFile := some vmZeroAligns)
 
+/-- One function of the `x86v3clmul` prover pin (`rustc_prover/build.sh` writes the assembly, `rustc_prover/ingest/
+wrappers.sh` the alignment table), in `ProverX64V3Clmul.<dir>.<short>`. -/
+elab "ingest_x64_prover " dir:str fnSym:str short:str : command =>
+  Ingest.elaborateFnFrom x64 "rustc_prover/shim/asm/prover-x86v3clmul.s" "rustc_prover/ingest/prover-x86_64.aligns"
+    "ProverX64V3Clmul" dir.getString fnSym.getString short.getString
+
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>
   Ingest.elaborateSingleFn x64 stem.getString "x86_64" ns.getString dir.getString fnSym.getString short.getString

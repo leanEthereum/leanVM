@@ -726,4 +726,74 @@ printf 'module\n-- \377\npublic import Spec.LeanSphincs\n' | stmt_x64 "$TMP/bad_
 NAME="invalid UTF-8" EXPECT="X64.lean:2: not valid UTF-8" \
   expect_reject statement-scan.py "$TMP/bad_utf8"
 
+# 9. The prover's transcript: its statements in `Bridge` may import its ingested programs, never a proof over
+#    them, and the root theorems of a block, `ProverAsm/Transcript/X64.lean` in `Proofs/lean_prover_asm` beside
+#    `Bridge/ProverAsm/Statement/Transcript/`, need owners as `SphincsAsm/X64.lean` does.
+make_prover_tree() {
+  local d="$1"
+  make_tree "$d"
+  mkdir -p "$d/Bridge/ProverAsm/Statement/Transcript" "$d/Bridge/NativeRustcProverX64/Transcript/Code" \
+    "$d/Proofs/lean_prover_asm/ProverAsm/Transcript" "$d/Proofs/lean_prover_asm/NativeRustcProverX64/Transcript/Proof"
+  cat > "$d/Proofs/lean_prover_asm/lakefile.toml" <<'EOF'
+name = "lean_prover_asm"
+[[require]]
+name = "spec"
+path = "../../Spec"
+[[require]]
+name = "bridge"
+path = "../../Bridge"
+[[require]]
+name = "elf"
+path = "../elf"
+[[require]]
+name = "lean_sig_asm"
+path = "../lean_sig_asm"
+[[lean_lib]]
+name = "ProverAsm"
+roots = ["ProverAsm.Transcript.X64"]
+[[lean_lib]]
+name = "NativeRustcProverX64"
+roots = []
+globs = ["NativeRustcProverX64.Transcript.Proof.+"]
+EOF
+  echo "module" > "$d/Bridge/NativeRustcProverX64/Transcript/Code/New.lean"
+  echo "module" > "$d/Proofs/lean_prover_asm/NativeRustcProverX64/Transcript/Proof/New.lean"
+  cat > "$d/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean" <<'EOF'
+module
+public import Bridge.ProverAsm.Statement.Transcript.X64
+EOF
+}
+prover_stmt_x64() {
+  cat > "$1/Bridge/ProverAsm/Statement/Transcript/X64.lean"
+}
+
+mkdir -p "$TMP/pa_repo/formal" "$TMP/pa_repo/.github"
+make_prover_tree "$TMP/pa_repo/formal"
+prover_stmt_x64 "$TMP/pa_repo/formal" <<'EOF'
+module
+public import Spec.LeanSphincs
+public import Bridge.NativeRustcProverX64.Transcript.Code.New
+def Foo : Prop := True
+EOF
+cat > "$TMP/pa_repo/.github/CODEOWNERS" <<'EOF'
+/formal/Bridge/ @owner
+/formal/Proofs/lean_prover_asm/ProverAsm/ @owner
+EOF
+NAME="the prover's transcript: a statement that imports an ingested program, a block's root theorems covered" \
+  expect_accept statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS" "$TMP/pa_repo/formal"
+
+grep -v 'Proofs' "$TMP/pa_repo/.github/CODEOWNERS" > "$TMP/pa_repo/.github/CODEOWNERS.missing-root"
+NAME="--codeowners: missing the root theorems of a block" \
+  EXPECT="statement/guard file \`formal/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS.missing-root" "$TMP/pa_repo/formal"
+
+make_prover_tree "$TMP/pa_proof"
+prover_stmt_x64 "$TMP/pa_proof" <<'EOF'
+module
+public import NativeRustcProverX64.Transcript.Proof.New
+EOF
+NAME="the prover's transcript: a statement that imports a proof" \
+  EXPECT="X64.lean:2: statement module forbids \`import NativeRustcProverX64.Transcript.Proof.New\`" \
+  expect_reject statement-scan.py "$TMP/pa_proof"
+
 echo "ALL SCANNER TESTS PASSED"
