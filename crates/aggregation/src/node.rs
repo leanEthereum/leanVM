@@ -28,8 +28,11 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
-/// The weight of a raw leanPCS opening in a node's size budget.
-pub const RAW_PCS_WEIGHT: usize = 8200;
+/// The weight of a raw leanPCS opening in a node's size budget: a sixteenth of it, so that a statement of the most
+/// claims fits one node. The test `print_pcs_opening_costs` prints what an opening of each size takes of the guest's
+/// run.
+pub const RAW_PCS_WEIGHT: usize = 12_500;
+const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= 200_000);
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
