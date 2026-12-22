@@ -96,11 +96,8 @@ private theorem high63 (a b : BitVec 64) : (clmul a b).2 >>> 63 = 0#64 := by
   rfl
 
 private theorem eval_reduceShort [Kraken.Labels] (E : Env) (lo hi : Sym) (h : hi.eval E >>> 63 = 0#64) :
-    (reduceShort lo hi).eval E = reduce (lo.eval E) (hi.eval E) := by
-  simp only [reduceShort, xorS, Sym.eval, Lin.xor_apply, eval_shrS E _ (show 61 < 64 by decide),
-    eval_shrS E _ (show 60 < 64 by decide), eval_shlS E _ (show 1 < 64 by decide),
-    eval_shlS E _ (show 3 < 64 by decide), eval_shlS E _ (show 4 < 64 by decide),
-    reduce, h, BitVec.zero_xor]
+    (Lin.reduceShortS lo hi).eval E = reduce (lo.eval E) (hi.eval E) :=
+  (Lin.eval_reduceShortS E lo hi h).trans (Lin.eval_reduceS E lo hi)
 
 private theorem squareSum0 (a b c d : BitVec 64) :
     a ^^^ b ^^^ c ^^^ d = a ^^^ (d ^^^ b ^^^ c) := by ac_rfl
