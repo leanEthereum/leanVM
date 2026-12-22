@@ -159,7 +159,8 @@ theorem RegionOk.not_callee (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (
 
 omit [Host] in
 theorem ww_of_callOk2 {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
-    {lim clim : List (Nat × Nat × Nat)} (h : callOk2 σ' [] [] A B p Sy lim clim [] = true) :
+    {res : List (Reg64 × Nat)} {resM lim clim cp : List (Nat × Nat × Nat)}
+    (h : callOk2 σ' res resM A B p Sy lim clim cp = true) :
     writesWithin Sy lim = true ∧ σ'.all (fun q => decide (18 ≤ q.1)) = true := by
   simp only [callOk2, Bool.and_eq_true] at h
   exact ⟨h.1.1.1.1.2, h.1.1.1.1.1.1.1.1.1.1.1⟩

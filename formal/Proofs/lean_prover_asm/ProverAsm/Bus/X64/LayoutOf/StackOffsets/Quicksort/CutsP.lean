@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Cuts
 
 The loop from directive 25 (`lp`), above `32` words, `v` at ghost 22 and `n` at ghost 23:
 
-- the limit `0`: eager `drift::sort` (`d0`, then the return);
+- the limit `0`: eager `drift::sort` (`dc`, its call; `d0`, then the return);
 - the pivot: below `64` words the median of three words, after their bounds checks (`md`); from `64`
   `median3_rec` (`m3r`); then `pk`, its word at ghost 26; an ancestor pivot is read (`an`, `an1`);
 - the first partition (`pivot_goes_left` false): the unrolled loop's head and first bounds check
@@ -84,6 +84,18 @@ def m3r : Cut2 where
   ro := ro0
   aliases := clos2 ++ [(.var 53, 3, 0)]
 
+/-- At the limit `0` (directive 606): eager `drift::sort`'s call. -/
+def dc : Cut2 where
+  i := 606
+  rs := rs0
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 3), (.r14, .var 23)]
+  words := wordsL
+  dirty := [(0, 0, 128)]
+  labels := labels0
+  ro := ro0
+  aliases := clos2
+  ret := 615
+
 /-- After eager `drift::sort` (the limit `0`): the frame. -/
 def d0 : Cut2 where
   i := 615
@@ -103,7 +115,7 @@ def pk : Cut2 where
   labels := labels0
   ro := ro0
   aliases := clos2 ++ [(.var 26, 5, 0)]
-  ret := 360
+  ret := 270
 
 /-- The limit less one, as the code keeps it in 32 bits. -/
 def lim1S : Sym := .bin .sub .W32 (.var 25) (.lit 1)

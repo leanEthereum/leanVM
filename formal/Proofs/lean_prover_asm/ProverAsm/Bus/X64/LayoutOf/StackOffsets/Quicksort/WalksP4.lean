@@ -64,7 +64,7 @@ theorem okW16W16 : edgeOkF 18 σW16W16 w16 w16 5 wW16.S0 (writable w16) = true :
 theorem okW16Eq0 : edgeOkF 18 [] w16 eq0 5 wW16.S1 (writable w16) = true := by
   decide +kernel
 
-theorem okW16Rq : callOk2 [] [] [] w16 rq 5 wW16.S3 (writable w16) [] [] = true := by
+theorem okW16Rq : callOk2 [] [] [] w16 rq 5 wW16.S3 (writable w16) [(5, 0, 128), (6, 0, 128)] [] = true := by
   decide +kernel
 
 theorem okW16W4 : edgeOkF 18 σW16W4 w16 w4 5 wW16.S5 (writable w16) = true := by
@@ -79,7 +79,7 @@ theorem okW4W4 : edgeOkF 18 σW4W4 w4 w4 5 wW4.S0 (writable w4) = true := by
 theorem okW4Eq0 : edgeOkF 18 [] w4 eq0 5 wW4.S1 (writable w4) = true := by
   decide +kernel
 
-theorem okW4Rq : callOk2 [] [] [] w4 rq 5 wW4.S3 (writable w4) [] [] = true := by
+theorem okW4Rq : callOk2 [] [] [] w4 rq 5 wW4.S3 (writable w4) [(5, 0, 32), (6, 0, 32)] [] = true := by
   decide +kernel
 
 theorem okW4W1 : edgeOkF 18 σW4W1 w4 w1 5 wW4.S4 (writable w4) = true := by
@@ -91,7 +91,7 @@ theorem okW1W1 : edgeOkF 18 σW1W1 w1 w1 5 wW1.S0 (writable w1) = true := by
 theorem okW1Eq0 : edgeOkF 18 [] w1 eq0 5 wW1.S1 (writable w1) = true := by
   decide +kernel
 
-theorem okW1Rq : callOk2 [] [] [] w1 rq 5 wW1.S3 (writable w1) [] [] = true := by
+theorem okW1Rq : callOk2 [] [] [] w1 rq 5 wW1.S3 (writable w1) [(5, 0, 8), (6, 0, 8)] [] = true := by
   decide +kernel
 
 theorem okRqLp : edgeOkF 18 σRqLp rq lp 5 wRq.S0 (writable rq) = true := by
@@ -146,6 +146,68 @@ theorem okX1Lp : edgeOkF 18 σX1Lp x1 lp 5 wX1.S2 (writable x1) = true := by
   decide +kernel
 
 theorem okX1Ss : edgeOkF 18 σX1Ss x1 ss 5 wX1.S3 (writable x1) = true := by
+  decide +kernel
+
+/-! ## The leaves' writes: the frame and the regions each writes -/
+
+theorem wrCp1 : writesWithin wCp1.S0 [(0, 0, 128)] = true ∧
+    writesWithin wCp1.S1 [(0, 0, 128)] = true ∧
+    writesWithin wCp1.S2 [(0, 0, 128)] = true ∧
+    writesWithin wCp1.S3 [(0, 0, 128)] = true ∧
+    writesWithin wCp1.S4 [(0, 0, 128)] = true ∧
+    writesWithin wCp1.S5 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrW16 : writesWithin wW16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wW16.S1 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wW16.S2 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wW16.S3 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wW16.S4 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wW16.S5 [(0, 0, 128), (6, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrW4 : writesWithin wW4.S0 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wW4.S1 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wW4.S2 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wW4.S3 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wW4.S4 [(0, 0, 128), (6, 0, 32)] = true := by
+  decide +kernel
+
+theorem wrW1 : writesWithin wW1.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wW1.S1 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wW1.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wW1.S3 [(0, 0, 128), (6, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrRq : writesWithin wRq.S0 [(0, 0, 128)] = true ∧
+    writesWithin wRq.S1 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrCp2 : writesWithin wCp2.S0 [(0, 0, 128)] = true ∧
+    writesWithin wCp2.S1 [(0, 0, 128)] = true ∧
+    writesWithin wCp2.S2 [(0, 0, 128)] = true ∧
+    writesWithin wCp2.S3 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrX16 : writesWithin wX16.S0 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wX16.S1 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wX16.S2 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wX16.S3 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wX16.S4 [(0, 0, 128), (6, 0, 128)] = true ∧
+    writesWithin wX16.S5 [(0, 0, 128), (6, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrX4 : writesWithin wX4.S0 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wX4.S1 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wX4.S2 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wX4.S3 [(0, 0, 128), (6, 0, 32)] = true ∧
+    writesWithin wX4.S4 [(0, 0, 128), (6, 0, 32)] = true := by
+  decide +kernel
+
+theorem wrX1 : writesWithin wX1.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wX1.S1 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wX1.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wX1.S3 [(0, 0, 128), (6, 0, 8)] = true := by
   decide +kernel
 
 end

@@ -63,7 +63,7 @@ theorem okQ3Q4 : edgeOkF 18 σQ3Q4 q3 q4 11 wQ3.S1 (writable q3) = true := by
 theorem okQ4A0 : edgeOkF 18 σQ4A0 q4 a0 5 wQ4.S0 (writable q4) = true := by
   decide +kernel
 
-theorem okQ4Cp1 : callOk2 σQ4Cp1 [] [] q4 cp1 5 wQ4.S1 (writable q4) [] [] = true := by
+theorem okQ4Cp1 : callOk2 σQ4Cp1 [] [] q4 cp1 5 wQ4.S1 (writable q4) [(5, 0, 32), (11, 0, 8)] [] = true := by
   decide +kernel
 
 theorem okQ4Pv : edgeOkF 18 σQ4Pv q4 pv 5 wQ4.S2 (writable q4) = true := by
@@ -81,13 +81,13 @@ theorem okB1Q5 : edgeOkF 18 σB1Q5 b1 q5 8 wB1.S0 (writable b1) = true := by
 theorem okQ5B0 : edgeOkF 18 σQ5B0 q5 b0 5 wQ5.S0 (writable q5) = true := by
   decide +kernel
 
-theorem okQ5Cp1 : callOk2 σQ5Cp1 [] [] q5 cp1 5 wQ5.S1 (writable q5) [] [] = true := by
+theorem okQ5Cp1 : callOk2 σQ5Cp1 [] [] q5 cp1 5 wQ5.S1 (writable q5) [(5, 0, 8), (8, 0, 8)] [] = true := by
   decide +kernel
 
 theorem okQ5Pv : edgeOkF 18 σQ5Pv q5 pv 5 wQ5.S2 (writable q5) = true := by
   decide +kernel
 
-theorem okPvCp1 : callOk2 [] [] [] pv cp1 5 wPv.S0 (writable pv) [] [] = true := by
+theorem okPvCp1 : callOk2 [] [] [] pv cp1 5 wPv.S0 (writable pv) [(5, 0, 8), (6, 0, 8)] [] = true := by
   decide +kernel
 
 theorem okPvPv : edgeOkF 18 σPvPv pv pv 5 wPv.S1 (writable pv) = true := by
@@ -97,6 +97,52 @@ theorem okPvB0 : edgeOkF 18 σPvB0 pv b0 5 wPv.S3 (writable pv) = true := by
   decide +kernel
 
 theorem okPvA0 : edgeOkF 18 σPvA0 pv a0 5 wPv.S5 (writable pv) = true := by
+  decide +kernel
+
+/-! ## The leaves' writes: the frame and the regions each writes -/
+
+theorem wrA0 : writesWithin wA0.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrA1 : writesWithin wA1.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrQ1 : writesWithin wQ1.S0 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ1.S1 [(0, 0, 128), (11, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrQ2 : writesWithin wQ2.S0 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ2.S1 [(0, 0, 128), (11, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrQ3 : writesWithin wQ3.S0 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ3.S1 [(0, 0, 128), (11, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrQ4 : writesWithin wQ4.S0 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ4.S1 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ4.S2 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ4.S3 [(0, 0, 128), (11, 0, 8)] = true ∧
+    writesWithin wQ4.S4 [(0, 0, 128), (11, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrB0 : writesWithin wB0.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrB1 : writesWithin wB1.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrQ5 : writesWithin wQ5.S0 [(0, 0, 128), (8, 0, 8)] = true ∧
+    writesWithin wQ5.S1 [(0, 0, 128), (8, 0, 8)] = true ∧
+    writesWithin wQ5.S2 [(0, 0, 128), (8, 0, 8)] = true := by
+  decide +kernel
+
+theorem wrPv : writesWithin wPv.S0 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wPv.S1 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wPv.S2 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wPv.S3 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wPv.S4 [(0, 0, 128), (6, 0, 8)] = true ∧
+    writesWithin wPv.S5 [(0, 0, 128), (6, 0, 8)] = true := by
   decide +kernel
 
 end

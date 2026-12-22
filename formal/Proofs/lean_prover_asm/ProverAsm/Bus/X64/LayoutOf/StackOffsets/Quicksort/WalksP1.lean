@@ -29,6 +29,8 @@ sym_walk wMd := run code (jumpTable code) cuts md.i md.S
 
 sym_walk wM3r := run code (jumpTable code) cuts m3r.i m3r.S
 
+sym_walk wDc := run code (jumpTable code) cuts dc.i dc.S
+
 sym_walk wD0 := run code (jumpTable code) cuts d0.i d0.S
 
 sym_walk wPk := run code (jumpTable code) cuts pk.i pk.S
@@ -39,10 +41,13 @@ sym_walk wAn1 := run code (jumpTable code) cuts an1.i an1.S
 
 /-! ## The edges' checks -/
 
-theorem okLpD0 : callOk2 [] [] [] lp d0 1 wLp.S0 (writable lp) [] [] = true := by
+theorem okLpDc : edgeOkF 18 [] lp dc 5 wLp.S0 (writable lp) = true := by
   decide +kernel
 
-theorem okLpM3 : callOk2 σLpM3 [(Reg64.rax, 26)] [] lp m3r 5 wLp.S1 (writable lp) [] [] = true := by
+theorem okDcD0 : callOk2 [] [] [] dc d0 1 wDc.S0 (writable dc) [] [] = true := by
+  decide +kernel
+
+theorem okLpM3 : callOk2 σLpM3 [(Reg64.rax, 26)] [] lp m3r 5 wLp.S1 (writable lp) [(5, 0, 8), (6, 0, 8), (7, 0, 8)] [] = true := by
   decide +kernel
 
 theorem okLpMd : edgeOkF 18 σLpMd lp md 8 wLp.S3 (writable lp) = true := by
@@ -85,6 +90,57 @@ theorem okAn1B0 : edgeOkF 18 σAn1B0 an1 b0 5 wAn1.S5 (writable an1) = true := b
   decide +kernel
 
 theorem okAn1Pv : edgeOkF 18 σAn1Pv an1 pv 5 wAn1.S3 (writable an1) = true := by
+  decide +kernel
+
+/-! ## The calls' arguments -/
+
+theorem argsDcD0 : Args wDc.S0 (.var 22) (.var 23) (.var 3) (.var 2) ∧ wDc.S0.reg .r8 = some (.lit 1) ∧
+    wDc.S0.reg .r9 = some (.load 2 0 8) := by decide +kernel
+
+theorem argsLpM3 : Args wLp.S1 (.var 22) vBS vCS nq ∧ wLp.S1.reg .r8 = some (.load 2 0 8) := by
+  decide +kernel
+
+/-! ## The leaves' writes: the frame and the regions each writes -/
+
+theorem wrLp : writesWithin wLp.S0 [(0, 0, 128)] = true ∧
+    writesWithin wLp.S1 [(0, 0, 128)] = true ∧
+    writesWithin wLp.S2 [(0, 0, 128)] = true ∧
+    writesWithin wLp.S3 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrDc : writesWithin wDc.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrMd : writesWithin wMd.S0 [(0, 0, 128)] = true ∧
+    writesWithin wMd.S1 [(0, 0, 128)] = true ∧
+    writesWithin wMd.S2 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrM3r : writesWithin wM3r.S0 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrPk : writesWithin wPk.S0 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S1 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S2 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S3 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S4 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S5 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S6 [(0, 0, 128)] = true ∧
+    writesWithin wPk.S7 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrAn : writesWithin wAn.S0 [(0, 0, 128)] = true ∧
+    writesWithin wAn.S1 [(0, 0, 128)] = true := by
+  decide +kernel
+
+theorem wrAn1 : writesWithin wAn1.S0 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S1 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S2 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S3 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S4 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S5 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S6 [(0, 0, 128)] = true ∧
+    writesWithin wAn1.S7 [(0, 0, 128)] = true := by
   decide +kernel
 
 end

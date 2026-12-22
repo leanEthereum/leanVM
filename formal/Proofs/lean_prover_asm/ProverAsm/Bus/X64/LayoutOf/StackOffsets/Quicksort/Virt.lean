@@ -104,6 +104,56 @@ theorem vs_of_within (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {a m : N
   rw [inRange_iff (by rw [hn]; omega), hn]
   omega
 
+/-- **`cur`'s range, the scratch's and the function's own ranges**: each off the entry's stack, none
+the runtime's, pairwise apart; the last ones the precondition's. -/
+theorem cur_rs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : List Nat}
+    (h0 : 0 < cur.length) (hperm : (A ++ cur ++ B).Perm xs) :
+    (∀ x ∈ (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0,
+      x ∈ rsAll sizes xs sp e c m0) ∧
+    (∀ x ∈ (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
+      (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0, RangeOk σ S m0 x) ∧
+    ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
+      (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0).Pairwise
+      fun x y => Apart x.1 x.2 y.1 y.2 := by
+  obtain ⟨hall, hpw⟩ := rsAll_ok hpre
+  have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
+  simp only [List.length_append] at hlen
+  have wv := within_v hpre (a := A.length) (m := cur.length) h0 (by omega)
+  have htail : ((reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0).Sublist
+      ((reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) :=
+    List.Sublist.cons_cons _ (List.sublist_append_left _ _)
+  have hin : ∀ x ∈ (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0,
+      x ∈ rsAll sizes xs sp e c m0 := fun x hx => List.mem_cons_of_mem _ (htail.subset hx)
+  have hsub := List.pairwise_cons.mp hpw
+  refine ⟨hin, fun x hx => ?_, List.pairwise_cons.mpr ⟨fun y hy => wv.apart ⟨le_rfl, le_rfl⟩
+    (hsub.1 y (htail.subset hy)), hsub.2.sublist htail⟩⟩
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact (hall _ (List.mem_cons_self ..)).sub wv
+  · exact hall x (hin x hx)
+
+/-- **The GOT slot**, apart from `cur`'s range and the precondition's other ranges `rs`, off a stack
+of `S'` bytes below `d`'s RSP. -/
+theorem got_cur (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : List Nat}
+    (h0 : 0 < cur.length) (hperm : (A ++ cur ++ B).Perm xs) {d : MachineData}
+    (hkeep : Keeps σ S m0 d.dmem) {S' : Nat}
+    (hst : Apart (gotAddr "memcpy") 8 (rspOf d - BitVec.ofNat 64 S') (S' + 8))
+    {rs : List (BitVec 64 × Nat)}
+    (hrs : ∀ x ∈ rs, x = (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ∨
+      x ∈ rsAll sizes xs sp e c m0) : GotOwn σ S' rs sortGot d := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hgot, hgown⟩, -⟩ := pre_parts hpre
+  have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
+  simp only [List.length_append] at hlen
+  have wv := within_v hpre (a := A.length) (m := cur.length) h0 (by omega)
+  refine ⟨GotAt.transport hgot (fun l hl i hi => ?_) (fun l hl => ?_) (fun l hl a ha => ?_), hgown⟩
+  · obtain rfl : l = "memcpy" := by simpa [sortGot] using hl
+    exact hkeep _ (got_mine hpre hi)
+  · obtain rfl : l = "memcpy" := by simpa [sortGot] using hl
+    exact hst
+  · rcases hrs a ha with rfl | ha
+    · exact Within.apart (x := (gotAddr l, 8)) (y := (gotAddr l, 8)) ⟨le_rfl, le_rfl⟩ wv
+        ((hgot.1 l hl).2.2.2 _ (List.mem_cons_self ..))
+    · exact (hgot.1 l hl).2.2.2 a ha
+
 /-- **The entry state the small sort sees from the loop.** -/
 theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem}
     (hk : Kept m0.dmem d) (hinv : rt.Inv σ d) (hkeep : Keeps σ S m0 d) {A cur B : List Nat}
@@ -111,8 +161,7 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
     (hperm : (A ++ cur ++ B).Perm xs) :
     QuicksortPre rt S σ 0 sizes cur e c sp
       (virt m0 (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)) (BitVec.ofNat 64 cur.length) d) := by
-  obtain ⟨hrt, -, hn, hlt, hnd, hms, hk48, h48, -, -, -, -, -, ⟨hgot, hgown⟩, hdf⟩ := pre_parts hpre
-  obtain ⟨hall, hpw⟩ := rsAll_ok hpre
+  obtain ⟨hrt, -, hn, hlt, hnd, hms, hk48, h48, -, -, -, -, -, ⟨hgot, -⟩, hdf⟩ := pre_parts hpre
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
   simp only [List.length_append] at hlen
   have hcur : ∀ x ∈ cur, x ∈ xs := fun x hx => hperm.mem_iff.mp (by simp [hx])
@@ -120,48 +169,24 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
   unfold NoWrap at hnwv
   rw [hn] at hnwv
   have hn64 : cur.length < 2 ^ 64 := by omega
-  have wv := within_v hpre (a := A.length) (m := cur.length) h0 (by omega)
   set m' := virt m0 (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)) (BitVec.ofNat 64 cur.length) d
-  -- the regions: `cur`'s range in place of `v`'s
-  have htail : ((reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0).Sublist
-      ((reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: (rsMine sizes sp e c m0 ++ ancRegion (reg m0 .r9))) :=
-    List.Sublist.cons_cons _ (List.sublist_append_left _ _)
-  have hin : ∀ x ∈ (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0,
-      x ∈ rsAll sizes xs sp e c m0 := fun x hx => List.mem_cons_of_mem _ (htail.subset hx)
-  have hrs : ∀ x ∈ (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
-      (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0, RangeOk σ S m0 x := by
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact (hall _ (List.mem_cons_self ..)).sub wv
-    · exact hall x (hin x hx)
-  have hsub := List.pairwise_cons.mp hpw
-  have hpw' : ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
-      (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0).Pairwise
-      fun x y => Apart x.1 x.2 y.1 y.2 :=
-    List.pairwise_cons.mpr ⟨fun y hy => wv.apart ⟨le_rfl, le_rfl⟩ (hsub.1 y (htail.subset hy)),
-      hsub.2.sublist htail⟩
+  obtain ⟨hin, hrs, hpw'⟩ := cur_rs hpre h0 hperm
   have hanc : ancRegion (0 : BitVec 64) = [] := by simp [ancRegion]
   have hreg : Regions σ m' S ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
       (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0 ++ ancRegion (0 : BitVec 64)) := by
     rw [hanc, List.append_nil]
     exact ⟨hrs, hpw'⟩
-  have hgot' : GotAt m' S ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
+  have hgot' : GotOwn σ S ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
       (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0 ++ ancRegion (0 : BitVec 64))
-      sortGot := by
+      sortGot m' := by
     rw [hanc, List.append_nil]
-    refine GotAt.transport hgot (fun l hl i hi => ?_) (fun l hl => (hgot.1 l hl).2.2.1)
-      (fun l hl a ha => ?_)
-    · obtain rfl : l = "memcpy" := by simpa [sortGot] using hl
-      exact hkeep _ (got_mine hpre hi)
-    · rcases List.mem_cons.mp ha with rfl | ha
-      · exact Within.apart (x := (gotAddr l, 8)) (y := (gotAddr l, 8)) ⟨le_rfl, le_rfl⟩ wv
-          ((hgot.1 l hl).2.2.2 _ (List.mem_cons_self ..))
-      · exact (hgot.1 l hl).2.2.2 a (hin a ha)
+    exact got_cur hpre h0 hperm (d := m') hkeep (hgot.1 "memcpy" (by simp [sortGot])).2.2.1
+      fun x hx => (List.mem_cons.mp hx).imp (fun h => h) (hin x)
   refine ⟨⟨⟨hrt.1.1, hrt.1.2.1, fun i hi => hk _ (hrt.1.2.2 i hi)⟩, hinv, hrt.2.2.1, hrt.2.2.2⟩,
     (UsizesAt.split (UsizesAt.split hv).1).2, ?_, fun x hx => hlt x (hcur x hx), ?_,
     fun i hi => hk _ (hms i hi), by show cur.length ≤ (reg m0 .rcx).toNat; omega, h48,
     by show (0 : BitVec 64).toNat % 2 ^ 32 ≤ 0; rfl, stackArg_of hpre hkeep, clos_of hpre hkeep,
-    .inl rfl, hreg, ⟨hgot', hgown⟩, hdf⟩
+    .inl rfl, hreg, hgot', hdf⟩
   · show (BitVec.ofNat 64 cur.length).toNat = cur.length
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
   · have := (hperm.nodup_iff.mpr hnd)
