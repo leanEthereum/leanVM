@@ -409,6 +409,39 @@ theorem fillRel_built : FillRel .set (envF 0) argsF dmF dmF := by
     subst hw'
     decide
 
+/-! ## `TABLES`' buffers in `Table::fill`'s entry state -/
+
+/-- `TABLES`' buffers in `dmF`: the two built `Vec`s' at `0x1000000` and `0x2000000`, `2^16` words each. -/
+theorem gPowBlocks_dmF : gPowBlocks dmF = [(0x1000000, 8 * 2 ^ 16), (0x2000000, 8 * 2 ^ 16)] := by
+  have h48 : wordOf dmF (0x7000 + 48#64) 4 = 0 := (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)
+  have c0 : wordOf dmF (off 0x7000 0) 8 = 2 ^ 16 :=
+    ProverAsm.Witness.LayoutBuild.wordOf_ws h_gpt 0 _ (by decide) rfl (by decide) (by decide)
+  have c8 : wordOf dmF (off 0x7000 8) 8 = 0x1000000 :=
+    ProverAsm.Witness.LayoutBuild.wordOf_ws h_gpt 1 _ (by decide) rfl (by decide) (by decide)
+  have c24 : wordOf dmF (off 0x7000 24) 8 = 2 ^ 16 :=
+    ProverAsm.Witness.LayoutBuild.wordOf_ws h_gpt 3 _ (by decide) rfl (by decide) (by decide)
+  have c32 : wordOf dmF (off 0x7000 32) 8 = 0x2000000 :=
+    ProverAsm.Witness.LayoutBuild.wordOf_ws h_gpt 4 _ (by decide) rfl (by decide) (by decide)
+  rw [gPowBlocks, addr_gpt]
+  show (if wordOf dmF (0x7000 + 48#64) 4 = 0 then (List.range 2).map (fun k ↦
+      (BitVec.ofNat 64 (wordOf dmF (off 0x7000 (24 * k + 8)) 8), 8 * wordOf dmF (off 0x7000 (24 * k)) 8))
+    else []) = _
+  simp only [h48, ↓reduceIte, show List.range 2 = [0, 1] from rfl, List.map_cons, List.map_nil, Nat.mul_zero,
+    Nat.zero_add, Nat.mul_one, c0, c8, c24, c32]
+  rfl
+
+/-- **`Table::fill`'s entry state's conditions on `TABLES`' buffers hold of a built `TABLES`**: with `dmF`'s memory
+and RSP at `0x800000`, both buffers are off the stack's `8` bytes and the return address, and no byte the context
+determines (`argsF.reads`, none) is in them. -/
+theorem tableFillPre_blocks (m : MachineData) (hd : m.dmem = dmF) (hr : rspOf m = 0x800000) :
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m 8 b.1 b.2) ∧ ∀ p, argsF.reads p → ¬ InRegions (gPowBlocks m.dmem) p := by
+  refine ⟨fun b hb ↦ ?_, fun _ h ↦ h.elim⟩
+  rw [hd, gPowBlocks_dmF] at hb
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+  unfold OffStack NoWrap Apart
+  rw [hr]
+  rcases hb with rfl | rfl <;> decide
+
 end ProverAsm.Witness.TableFill
 
 end

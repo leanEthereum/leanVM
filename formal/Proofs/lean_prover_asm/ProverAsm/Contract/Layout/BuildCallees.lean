@@ -319,10 +319,11 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 `sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `tlsIndex` and its `IN_TASK` at `tb + dtpoff` clear; the
 table's receiver; one window per committed column, each empty or of the height; the context and the windows'
 slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
-pool's, a scratch's, the GOT's, `IN_TASK`'s or `TABLES`'; the windows and `filled` pairwise apart, off the stack, none
+pool's, a scratch's, the GOT's, `IN_TASK`'s, `TABLES`' or its buffers'; the windows and `filled` pairwise apart, off the stack, none
 of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
-constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too; no thread has panicked;
+constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too (so apart from
+the environment the fill writes in its frame before it dispatches); no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -343,11 +344,13 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
-      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + dtpoff) 1 p ∧ ¬ InRange gt 56 p) ∧
+      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + dtpoff) 1 p ∧ ¬ InRange gt 56 p ∧
+      ¬ InRegions (gPowBlocks m.dmem) p) ∧
     Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     PanicFree S (ws ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
@@ -452,10 +455,11 @@ def fillClosureRegions (kind : TableKind) (y : FillEnv) : List (BitVec 64 × Nat
   | _ => [(y.clo, 16), (y.cs, 8)]
 
 /-- The environment's bytes: its five words, the height's and the count's words, the padding block (`RUN` words a
-column), the windows' array (16 bytes a column), the closure's. -/
+column), the windows' array (16 bytes a column), the context's fields (`FillCtxAt`'s 96 bytes, which `FillEnvAt`'s
+trace word and `JUMP`'s closure's copies read; `filled`, at `96`, is the fill's), the closure's. -/
 def fillEnvRegions (kind : TableKind) (y : FillEnv) : List (BitVec 64 × Nat) :=
   [(y.data, 40), (y.hp, 8), (y.pad, 8 * ProverAsm.Model.Witness.Tables.runRows * kind.nCommittedColumns), (y.np, 8),
-    (y.wo, 16 * kind.nCommittedColumns)] ++ fillClosureRegions kind y
+    (y.wo, 16 * kind.nCommittedColumns), (y.ctx, 96)] ++ fillClosureRegions kind y
 
 /-- The environment as the fill writes it before its dispatch: the five addresses; the height; the table's rows'
 count; the context's trace at `ta`; the closure; column `c` of the padding block `RUN` copies of the padding row's
@@ -526,6 +530,24 @@ buffers and at the windows, where both hold the model's columns. Anchoring both 
 def FillSame [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (d0 d d' : DataMem) : Prop :=
   d = d' ∨ FillRel kind y a d0 d ∧ FillRel kind y a d0 d' ∧
     ∀ q, InRegions (fillColRegions kind a) q → d.get? q = d'.get? q
+
+theorem fillSame_refl [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
+    (d : DataMem) : FillSame kind y a d0 d d :=
+  .inl rfl
+
+theorem fillSame_symm [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' : DataMem}
+    (h : FillSame kind y a d0 d d') : FillSame kind y a d0 d' d := by
+  rcases h with rfl | ⟨h1, h2, hw⟩
+  · exact .inl rfl
+  · exact .inr ⟨h2, h1, fun q hq ↦ (hw q hq).symm⟩
+
+theorem fillSame_trans [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 d d' d'' : DataMem}
+    (h : FillSame kind y a d0 d d') (h' : FillSame kind y a d0 d' d'') : FillSame kind y a d0 d d'' := by
+  rcases h with rfl | ⟨h1, h2, hw⟩
+  · exact h'
+  · rcases h' with rfl | ⟨-, h3, hw'⟩
+    · exact .inr ⟨h1, h2, hw⟩
+    · exact .inr ⟨h1, h3, fun q hq ↦ (hw q hq).trans (hw' q hq)⟩
 
 /-- **A fill's job's invariant** in the dispatch from `d0`: the environment (`FillEnvAt`); the context (`FillCtxAt`),
 determined by the bytes `reads`; one window per committed column, each empty or of the height; the read-only data
