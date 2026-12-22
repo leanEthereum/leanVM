@@ -51,7 +51,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
 def blobLP : List Stmt :=
   blobLPre ⧺ [.callIf (.n (val% «da_verify_loop0» "s5#2")) fn_idx% «da_verify_loop0» (.n (val% «da_verify_loop0» "s5#4") :: (List.range 3).map fun k => V.n (k + (val% «da_verify_loop0» "bound")))]
 
-theorem blobL_body_split : Fn.body (coreProgram.getD idx% «da_verify_loop0» default) = blobLP ⧺ [.ret []] := by
+theorem blobL_body_split : Fn.body (fn% «da_verify_loop0») = blobLP ⧺ [.ret []] := by
   rw [dv_loops_body.1, blobLP, List.append_assoc]
   rfl
 
@@ -153,7 +153,7 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
       [gen ^ (i + 1), gen ^ r, gen ^ bw, gen ^ bT] := by
     show [gen ^ i * word 2 0, gen ^ r, gen ^ bw, gen ^ bT] = _
     rw [word_gen, gen_pow_mul_gen]
-  have hpar : (coreProgram.getD idx% «da_verify_loop0» default).params = (List.range 4).map V.n :=
+  have hpar : (fn% «da_verify_loop0»).params = (List.range 4).map V.n :=
     params_of_shape dv_loops_shape.1.1 dv_loops_shape.1.2
   have hreg' : ∀ {j : ℕ}, j < 4 * 2 ^ L → RegionL Lin (bT + j) := fun hj =>
     regionL_of_mem hTm (by rw [length_rootsCells]; exact hj)

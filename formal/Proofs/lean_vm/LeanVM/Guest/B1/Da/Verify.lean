@@ -74,7 +74,7 @@ theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad
     loop_stepF (dv_loops_idx.2) hshape h
   refine ⟨fun N roots nb hN ↦ ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «da_pad_loop0» default).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
+  have hpar : (fn% «da_pad_loop0»).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
       V.n (val% «da_pad_loop0» "n_blob_g")] := by
     rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
@@ -141,7 +141,7 @@ theorem b_stepW {C : CallRel} {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {x : E} {
   set σ := Vm fn_idx% «da_verify_loop0» (x :: ps) [] with hσ
   refine ⟨fun N wt roots hN ↦ ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (coreProgram.getD idx% «da_verify_loop0» default).params = [V.n (val% «da_verify_loop0» "xi"), V.n (val% «da_verify_loop0» "bound"), V.n (val% «da_verify_loop0» "weights"),
+  have hpar : (fn% «da_verify_loop0»).params = [V.n (val% «da_verify_loop0» "xi"), V.n (val% «da_verify_loop0» "bound"), V.n (val% «da_verify_loop0» "weights"),
       V.n (val% «da_verify_loop0» "roots")] := by
     rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps

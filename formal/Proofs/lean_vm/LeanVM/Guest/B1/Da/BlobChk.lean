@@ -19,14 +19,14 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
 
 theorem blob_ok : blobOk fn% «da_verify_blob» = true := by decide +kernel
 
-theorem c_ok : cOk (coreProgram.getD idx% «da_verify_blob_loop0» default) = true := by decide +kernel
+theorem c_ok : cOk fn% «da_verify_blob_loop0» = true := by decide +kernel
 
 theorem find_da_verify_blob :
     coreProgram.find? fn_idx% «da_verify_blob» = some fn% «da_verify_blob» :=
   find% «da_verify_blob»
 
-theorem c_idx : coreProgram.find? fn_idx% «da_verify_blob_loop0» = some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
-  find_of_idx
+theorem c_idx : coreProgram.find? fn_idx% «da_verify_blob_loop0» = some fn% «da_verify_blob_loop0» :=
+  find% «da_verify_blob_loop0»
 
 end
 end LeanVM.Guest.B1.Da
