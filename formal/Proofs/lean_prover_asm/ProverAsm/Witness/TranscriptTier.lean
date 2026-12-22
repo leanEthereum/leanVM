@@ -385,13 +385,14 @@ theorem tableAt_of {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x700000
     (hn : n ≤ stackBytes) {t : Label × List UInt8} {a : BitVec 64}
     (k : Nat) (hseg : segs[k]? = some (a, t.2)) (ha : (Kraken.label! t.1).toBitVec = a)
     (hno : a.toNat + t.2.length ≤ 2 ^ 64)
-    (hap : a.toNat + t.2.length ≤ 0x70000000 - stackBytes) : TableAt m n t := by
+    (hap : a.toNat + t.2.length ≤ 0x70000000 - stackBytes)
+    (halign : a.toNat % tableAlign t.1 = 0) : TableAt m n t := by
   have hn' : n ≤ 4096 := hn
   have hst : (stackOf m n).toNat = 0x70000000 - n := by
     unfold stackOf; rw [hr]; bv_omega
   rw [TableAt, BufAt, ha, hd]
-  exact ⟨holdsIdx k hseg, mapped_of (holdsIdx k hseg) (Nat.le_refl _), hno,
-    Or.inl (by rw [hst]; simp only [stackBytes] at hap; omega)⟩
+  exact ⟨holdsIdx k hseg, ⟨mapped_of (holdsIdx k hseg) (Nat.le_refl _), hno,
+    Or.inl (by rw [hst]; simp only [stackBytes] at hap; omega)⟩, halign⟩
 
 /-- `first_nonce`'s tables, at their addresses in `labels`. -/
 theorem tablesAt {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000#64) {n : Nat}
@@ -399,11 +400,11 @@ theorem tablesAt {m : MachineData} (hd : m.dmem = dm) (hr : rspOf m = 0x70000000
   intro t ht
   simp only [firstNonceTables, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl
-  · exact tableAt_of hd hr hn 2 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 3 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 4 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 5 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide)
-  · exact tableAt_of hd hr hn 6 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 2 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 3 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 4 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 5 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
+  · exact tableAt_of hd hr hn 6 rfl (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
 
 set_option maxHeartbeats 4000000 in
 theorem grind_claim_pre : GrindClaimPre env0 template0 0 17 0 0 0 1 mC := by

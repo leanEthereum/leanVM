@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the return address at RSP, region 1 the 40 bytes of the cell at
 RDI, region 2 `free`'s GOT slot, holding `free`'s address. -/
 def entryS : SState :=
-  (init [8, 40, 8] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)] [] [] [(.gotSlot "free", 2, 0)]).withKnownBytes
+  (init [8, 40, 8] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "free")
 
 /-- The test of the capacity: the branch to the `ret` is taken when it is zero. -/
@@ -167,7 +167,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       (regions := [(stackBelow m 0, 0 + 8), (reg m .rdi, 40), (gotAddr "free", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [8, 40, 8])
       (known := [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "free", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "free@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨((frame_rsp (m := m) 0 0).trans (BitVec.add_zero _)).symm, (BitVec.add_zero _).symm, trivial⟩
       trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "free")
