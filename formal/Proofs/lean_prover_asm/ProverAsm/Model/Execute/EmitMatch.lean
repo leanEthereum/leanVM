@@ -109,25 +109,27 @@ def InsOf : LeanIsaInstruction → Exec.Op → Prop
   | _, _ => False
 
 /-- **What `lean_vm`'s soundness of the executor gives of a step**, from the state `u` its
-instruction runs from to the state `v` it gives, against the statement's step `st` of the re-run on
-the final image `img` (`2^κ` cells, indexed by `memIdx`) of the program `prog` decoded as `C`:
+instruction runs from, against the statement's step `st` of the re-run on the final image `img`
+(`2^κ` cells, indexed by `memIdx`) of the program `prog` decoded as `C`:
 
-* `step`: `st` is `⟨g^pc, g^fp, pc, ins⟩` of `u` (`step_spec`'s `exec`, `traceSteps`);
+* `step`: `st` is `⟨g^pc, g^fp, pc, ins⟩` of `u` (`traceSteps`, `runSteps_eq`);
+* `pcLt`: `pc` lies in the program;
 * `ins`: the instruction at `pc` decodes to `C`'s (`decode_ok`, `ctx_of_spec`);
-* `readU`, `readV`: a cell `u` or `v` holds a value of holds it in the image (`Final.get`, the
-  memories growing to the final one, `loop_spec`'s `le`);
-* `used`: `v`'s cells lie in the image (`image_log`: `used ≤ 2^κ`);
-* `idx`: `memIdx` indexes `g^c` at `c`, for the image's cells (`powIndex`, `GInj`);
-* `pcLt`: `pc` lies in the program. -/
+* `readU`: a cell `u` holds a value of holds it in the image (`Final.get`, the memories growing to
+  the final one, `loop_spec`'s `le`);
+* `exec`: the instruction runs on the image from `⟨g^pc, g^fp⟩` (`step_spec`'s `exec` on the
+  final image, `final_image`);
+* `idxSound`, `κle`: `memIdx` indexes a word at `i` only if it is `g^i`, and the image has at most
+  `2^28` cells (`powIndex`, `image_log`). -/
 structure PartFacts (prog : LeanIsaProgram) (C : Exec.Ctx) (memIdx : Std.HashMap UInt64 Nat)
-    {κ : Nat} (img : MemoryImage κ) (u v : Exec.St) (st : Step) : Prop where
+    {κ : Nat} (img : MemoryImage κ) (u : Exec.St) (st : Step) : Prop where
   step : st = ⟨g ^ u.pc, g ^ u.fp, u.pc, Trace.insAt prog u.pc⟩
   pcLt : u.pc < 2 ^ prog.logSize
   ins : ∀ op, C.ops[u.pc]? = some op → InsOf (Trace.insAt prog u.pc) op
   readU : ∀ c x, u.mem.get c = some x → ∃ h : c < 2 ^ κ, img ⟨c, h⟩ = x
-  readV : ∀ c x, v.mem.get c = some x → ∃ h : c < 2 ^ κ, img ⟨c, h⟩ = x
-  used : v.mem.used ≤ 2 ^ κ
-  idx : ∀ c (h : c < 2 ^ κ), Extraction.gLogIn memIdx κ (g ^ c) = some ⟨c, h⟩
+  exec : (executeWith (readIn memIdx img) ⟨g ^ u.pc, g ^ u.fp⟩ (Trace.insAt prog u.pc)).isSome
+  idxSound : ∀ x i, Extraction.gLogIn memIdx κ x = some i → g ^ i.val = x
+  κle : κ ≤ 28
 
 /-! ## The arms -/
 
@@ -149,8 +151,9 @@ structure EmitArms (T : Type) [GPowTable T] [LawfulGPowTable T] : Prop where
   emit : ∀ {names : Array String} {C : Exec.Ctx} {plan : Plan} {ks : Array KeccakState} {m : Mem T}
     {r : Run} {u v : Exec.St} {op : Op} {op' : Exec.Op} {x : Mem T × Run × Array KeccakState}
     {prog : LeanIsaProgram} {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
-    {st : Step}, plan.prog[r.pc]? = some op → OpRel op op' → StRelG names C m r u →
-    Exec.runOp C u op' = .ok v → runOp plan ks m r op = .ok x → PartFacts prog C memIdx img u v st →
+    {st : Step}, plan.prog.size ≤ 2 ^ 29 → plan.prog[r.pc]? = some op → C.ops[u.pc]? = some op' →
+    OpRel op op' → StRelG names C m r u →
+    Exec.runOp C u op' = .ok v → runOp plan ks m r op = .ok x → PartFacts prog C memIdx img u st →
     Trace.Matches memIdx img prog (plan.prog.map Op.toTables) st (emitOf prog m r op)
 
 /-! ## The loop -/
@@ -178,7 +181,7 @@ theorem walkStep_split (hg : GInj) (A : Arms T) {names : Array String} {C : Exec
     (hw : walkStep plan ks m r = .ok (m', r', ks')) {u v : Exec.St}
     (hsp : stepSplit C s = .ok (u, v)) :
     ∃ (m1 : Mem T) (r1 : Run) (op : Op) (op' : Exec.Op) (x : Mem T × Run × Array KeccakState),
-      plan.prog[r1.pc]? = some op ∧ OpRel op op' ∧ StRelG names C m1 r1 u ∧
+      plan.prog[r1.pc]? = some op ∧ C.ops[u.pc]? = some op' ∧ OpRel op op' ∧ StRelG names C m1 r1 u ∧
       Exec.runOp C u op' = .ok v ∧ runOp plan ks m1 r1 op = .ok x ∧
       stepEmit plan prog m r = emitOf prog m1 r1 op := by
   have hpcs : r.pc = s.pc := h.1.pc
@@ -233,7 +236,9 @@ theorem walkStep_split (hg : GInj) (A : Arms T) {names : Array String} {C : Exec
       · rw [hx] at hw; cases hw
       · exact ⟨x, rfl⟩
   obtain ⟨x, hx⟩ := hrun
-  refine ⟨_, r2, plan.prog[r.pc], C.ops[s.pc]'(hP.size ▸ hpcs ▸ hpc), x, hop, ?_, h2, hs2, hx, ?_⟩
+  have hu : u.pc = s.pc := by rw [← h1.1.pc, f1, hpcs]
+  refine ⟨_, r2, plan.prog[r.pc], C.ops[s.pc]'(hP.size ▸ hpcs ▸ hpc), x, hop, ?_, ?_, h2, hs2, hx, ?_⟩
+  · rw [hu]; exact Array.getElem?_eq_getElem _
   · have e : C.ops[r.pc]'(hP.size ▸ hpc) = C.ops[s.pc]'(hP.size ▸ hpcs ▸ hpc) := by simp only [hpcs]
     rw [← e]; exact hrel
   · unfold stepEmit; rw [hfrom]; dsimp only; rw [hopR]
@@ -247,7 +252,7 @@ theorem walkEmits_matches (hg : GInj) (A : Arms T) (EA : EmitArms T) {names : Ar
     ∀ (n : Nat) {ks : Array KeccakState} {m : Mem T} {r : Run} {s : Exec.St},
       StRelG names C m r s → s.steps + n = maxSteps →
       ∀ {parts : List (Exec.St × Exec.St)}, loopParts C n s = .ok parts →
-      ∀ {steps : List Step}, List.Forall₂ (fun p st ↦ PartFacts prog C memIdx img p.1 p.2 st)
+      ∀ {steps : List Step}, List.Forall₂ (fun p st ↦ PartFacts prog C memIdx img p.1 st)
         parts steps →
       List.Forall₂ (Trace.Matches memIdx img prog (plan.prog.map Op.toTables)) steps
         (walkEmits plan prog .never ks m r)
@@ -292,7 +297,7 @@ theorem walkEmits_matches (hg : GInj) (A : Arms T) (EA : EmitArms T) {names : Ar
       rw [step_eq_split, hsp] at hS
       simp only [Except.map] at hS
       obtain ⟨⟨m', r', ks'⟩, hw, hrel⟩ := hS
-      obtain ⟨m1, r1, op, op', x, hop, hor, h1, hu, hx, he⟩ :=
+      obtain ⟨m1, r1, op, op', x, hop, hC, hor, h1, hu, hx, he⟩ :=
         walkStep_split (prog := prog) hg A hP hsz h hpc' hw hsp
       rw [walkEmits_eq_step hH hreach hw, he]
       have hs' : v.steps + 1 = (s.steps + 1) := by
@@ -300,7 +305,7 @@ theorem walkEmits_matches (hg : GInj) (A : Arms T) (EA : EmitArms T) {names : Ar
         have e1 : r'.steps = v.steps + 1 := hrel.1.steps
         have e2 : r.steps = s.steps := h.1.steps
         omega
-      exact .cons (EA.emit hop hor h1 hu hx hfact)
+      exact .cons (EA.emit hsz hop hC hor h1 hu hx hfact)
         (walkEmits_matches hg A EA hP hsz hpos n hrel (by simp only at hs' ⊢; omega) hrest hfacts)
 
 end
