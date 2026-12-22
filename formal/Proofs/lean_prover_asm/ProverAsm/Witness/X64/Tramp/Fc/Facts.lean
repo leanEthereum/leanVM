@@ -138,6 +138,8 @@ structure Ok (x : Ctx) : Prop where
   colOff : ∀ p, InRange x.cm (200 * x.n) p →
     ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
   colExt : Apart x.cm (200 * x.n) x.ext (8 * (25 * (12800 * x.written)))
+  /-- Each slot's two words do not wrap. -/
+  slotNoWrap : ∀ t < x.written, NoWrap (x.arr + BitVec.ofNat 64 (16 * t)) 16
 
 end
 

@@ -54,6 +54,16 @@ theorem wHead_cov :
   decide +kernel
 
 sym_walk w49 := run code (jumpTable code) cuts c49.i c49.S
+
+/-! The inputs' allocation's check: the walk from `c49` to the gather (`c52`), or to
+`handle_error`. -/
+
+theorem w49_within : writesWithin w49.S1 [(4, 40, 48)] = true := by decide +kernel
+theorem w49_edge : edgeOkF 18 σ52 c49 c52 9 w49.S1 [(4, 40, 48)] = true := by decide +kernel
+theorem w49_cov : (c49.dirty ++ [(4, 40, 48)]).all (covered σ52 [] c49 c52) = true := by
+  decide +kernel
+theorem w49_rsp : w49.S0.reg .rsp = some (.ptr 4 8) := by decide +kernel
+
 sym_walk w120 := run code (jumpTable code) cuts c120.i c120.S
 sym_walk w141 := run code (jumpTable code) cuts c141.i c141.S
 sym_walk w147 := run code (jumpTable code) cuts c147.i c147.S

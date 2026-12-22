@@ -150,10 +150,14 @@ def slotAddr : Sym := .bin .add .W64 (.var 30) (.bin .shl .W64 (.var 25) (.lit 4
 def slotWords : List Write := [⟨8, 8, 8, .var 30⟩]
 
 /-- **The gather's start** (directive `52`, `gather_spec`'s): RBX the task, the inputs at the
-frame's offset `32`, the task's slot a region. -/
+frame's offset `32`, the task's slot a region (the slots' array the ghost `30`). -/
 def c52 : Cut2 :=
-  base 52 ((.rbx, .var 25) :: swapRegs) (⟨4, 40, 8, .var 32⟩ :: slotWords) 0 rs10
+  base 52 ((.rbx, .var 25) :: swapRegs) [⟨4, 40, 8, .var 32⟩] 0 rs10
     [(slotAddr, 9, 0)] [1, 2, 3, 5, 6, 7, 8, 9]
+
+/-- The edge to `c52`: the slots' array, the task's slot. -/
+def σ52 : List (Nat × Sym) :=
+  [(30, .load 8 8 8), (39, .bin .add .W64 (.load 8 8 8) (.bin .shl .W64 (.var 25) (.lit 4)))]
 
 /-- **The gather's end** (directive `120`): as at its start. -/
 def c120 : Cut2 :=

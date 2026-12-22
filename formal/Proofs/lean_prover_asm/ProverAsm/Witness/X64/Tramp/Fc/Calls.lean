@@ -78,28 +78,32 @@ theorem gC_rax {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j i : Nat
   · subst h; simp
   · simp only [List.find?, show (j == i) = false from by simp [Ne.symm h], h, ↓reduceIte]
 
-/-- **The aliases and the frame's bound of a cut from the head on**, from the ghosts' meanings. -/
-theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs = rs9)
-    (hal : B.aliases = baseAliases ++ []) (hbd : B.bounds = [frameAlign]) {g : Nat → BitVec 64}
-    (hb : BaseG x g) {d : MachineData} :
+/-- **The aliases and the frame's bound of a cut from the head on**, from the ghosts' meanings: its
+first nine regions the head's, its aliases the closure's (`baseAliases`) and `al`, which hold. -/
+theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs.take 9 = rs9)
+    {al : List (Sym × Nat × Int)} (hal : B.aliases = baseAliases ++ al)
+    (hbd : B.bounds = [frameAlign]) {g : Nat → BitVec 64} (hb : BaseG x g) {d : MachineData}
+    (hal' : ∀ q ∈ al, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2) :
     (∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) =
       (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
     (∀ q ∈ B.bounds, (q.1.eval (B.envAt k g d)).toNat < q.2) := by
   obtain ⟨⟨f20, f21⟩, f26, -, -, -, -⟩ := hb
   have base : ∀ r, r < 9 → (B.envAt k g d).base r = g (rs9[r]!).1 := fun r hr ↦ by
     show (((B.regions g)[r]?).map (·.1)).getD 0 = _
-    rw [Cut.regions_get, hrs]
+    rw [Cut.regions_get, ← List.getElem?_take_of_lt (j := 9) hr, hrs]
     match r, hr with
     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ => rfl
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
-  · rw [hal] at hq
-    simp only [baseAliases, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl <;>
-      simp only [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    · rw [base 5 (by decide)]; show g 26 = g 21; rw [f26, f21]
-    · rw [base 6 (by decide)]; rfl
-    · rw [base 7 (by decide)]; rfl
-    · rw [base 8 (by decide)]; rfl
+  · rw [hal, List.mem_append] at hq
+    rcases hq with hq | hq
+    · simp only [baseAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl <;>
+        simp only [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      · rw [base 5 (by decide)]; show g 26 = g 21; rw [f26, f21]
+      · rw [base 6 (by decide)]; rfl
+      · rw [base 7 (by decide)]; rfl
+      · rw [base 8 (by decide)]; rfl
+    · exact hal' q hq
   · rw [hbd, List.mem_singleton] at hq
     subst hq
     show (((B.envAt k g d).base 4 + BitVec.ofInt 64 8) &&& BitVec.ofNat 64 31).toNat < 1
@@ -175,7 +179,8 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
     exact ⟨⟨(e 20 (by omega)).trans f20, (e 21 (by omega)).trans f21⟩, (e 26 (by omega)).trans f26,
       (e 22 (by omega)).trans f22, (e 23 (by omega)).trans f23, (e 24 (by omega)).trans f24,
       (e 28 (by omega)).trans f28⟩
-  have hab := base_aliases_bounds (k := k) (d := st2.data) hx hBrs hBal hBbd hb'
+  have hab := base_aliases_bounds (k := k) (d := st2.data) hx (by rw [hBrs]; rfl) hBal hBbd hb'
+    (fun q hq ↦ by cases hq)
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = 102400 := by
     rw [hrdi, hrsi]; rfl
   have hfr : Fresh2 x.m0 st2.data x.Out B (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
