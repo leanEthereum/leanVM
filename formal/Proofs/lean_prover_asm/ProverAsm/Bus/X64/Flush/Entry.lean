@@ -59,7 +59,7 @@ def sProg : Program := ⸨prog|
   movq 488(%rdi), %rcx
   movq 40(%rcx), %rsi
   cmpq %rsi, %rax
-  jae .LBB404_2
+  jae .LMessageFlush_2
   movq 32(%rcx), %rcx
   leaq (%rax,%rax,2), %rax⸩
 
@@ -138,7 +138,8 @@ set_option maxHeartbeats 1000000 in
 zeroed (`zst`), the twelve registers the loads wrote unchanged. -/
 theorem z_spec [Kraken.Labels] (n : Fin 13 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop)
-    (hm : ∀ k : BitVec 64, (Mem.loadInt s.dmem (s.regs.rdi.toBitVec + k) 32).isSome)
+    (hm : ∀ k ∈ ([0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352] : List (BitVec 64)),
+      (Mem.loadInt s.dmem (s.regs.rdi.toBitVec + k) 32).isSome)
     (hal : s.regs.rdi.toBitVec.toNat % 32 = 0)
     (hpost : ∀ z : RegZmms, z.zmm4 = s.zmms.zmm4 → z.zmm3 = s.zmms.zmm3 → z.zmm6 = s.zmms.zmm6 →
       z.zmm8 = s.zmms.zmm8 → z.zmm7 = s.zmms.zmm7 → z.zmm9 = s.zmms.zmm9 → z.zmm10 = s.zmms.zmm10 →
@@ -153,7 +154,7 @@ theorem z_spec [Kraken.Labels] (n : Fin 13 → Nat) (s : MachineData) (pc : Int6
     (refine All_storeAvx' (by rw [hA]; decide)
       (by
         repeat apply isSome_loadInt_storeInt _ _ (by decide)
-        exact hm _) ?_)
+        exact hm _ (by decide)) ?_)
     (field_step_e [BitVec.xor_self, take_zero_256])
   rw [Directives.interp]
   simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at hpost
@@ -177,17 +178,17 @@ theorem cmp_carry {a b : BitVec 64} (h : a.toNat < b.toNat) :
 
 set_option maxHeartbeats 1000000 in
 /-- **The scalars.** With the block `blk` at RDI + 480, `eq`'s address `e` at RDI + 488, `hi`'s buffer `p` and
-length `len` at `e + 32` and `e + 40`, and `blk < len`, the seven directives end with `p` in RCX and `3 blk` in RAX, the
-other general registers, the vector registers and memory unchanged. -/
+length `len` at `e + 32` and `e + 40`, and `blk < len`, the seven directives end with `p` in RCX, `3 blk` in RAX and
+`len` in RSI, the other general registers, the vector registers and memory unchanged. -/
 theorem s_spec [Kraken.Labels] (n : Fin 7 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (blk e p len : BitVec 64)
     (hb : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 480) 8 = some (blk.toNat : Int))
     (he : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 488) 8 = some (e.toNat : Int))
     (hl : Mem.loadInt s.dmem (e + 40) 8 = some (len.toNat : Int))
     (hp : Mem.loadInt s.dmem (e + 32) 8 = some (p.toNat : Int)) (hlt : blk.toNat < len.toNat)
-    (hpost : ∀ (regs : Reg64s) (st : StatusFlags), regs.rax.toBitVec = blk * 3 → regs.rcx.toBitVec = p →
-      (∀ r : Reg64, r ≠ .rax → r ≠ .rcx → r ≠ .rsi → regs.get64 r = s.regs.get64 r) →
-      (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc) { s with regs := regs, status := st }).All post) :
+    (hpost : ∀ st : StatusFlags, (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)
+      { s with regs := { s.regs with rax := .ofBitVec (blk * 3), rcx := .ofBitVec p, rsi := .ofBitVec len },
+               status := st }).All post) :
     (Directives.interp (List.zipWith Kraken.Sized.mk sProg (List.ofFn n)) s pc ret).All post := by
   simp only [sProg, List.ofFn_succ, List.ofFn_zero, List.zipWith_cons_cons, List.zipWith_nil_left]
   iterate 7
@@ -195,7 +196,7 @@ theorem s_spec [Kraken.Labels] (n : Fin 7 → Nat) (s : MachineData) (pc : Int64
       StatusFlags.from_result, cmp_carry hlt]
   rw [Directives.interp]
   simp only [List.ofFn_succ, List.ofFn_zero, List.foldl_cons, List.foldl_nil] at hpost
-  exact hpost _ _ rfl rfl fun r h1 h2 h3 ↦ by cases r <;> first | exact absurd rfl ‹_› | rfl
+  exact hpost _
 
 /-- **The return.** With the return address's eight bytes `v` at RSP, `vzeroupper` and `ret` go to it, RSP 8 up. -/
 theorem t_spec [Kraken.Labels] (n : Fin 2 → Nat) (s : MachineData) (pc : Int64)
