@@ -146,6 +146,13 @@ name = "print-transcript-code-x64"
 root = "PrintTranscriptCodeX64"
 srcDir = "cli"
 
+# The tables of the statement's rodata contracts (`Bridge/ProverAsm/Statement`), printed for `rodata.sh --check`, which
+# compares with the pinned assembly's data.
+[[lean_exe]]
+name = "dump-tables"
+root = "DumpTables"
+srcDir = "cli"
+
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]
 name = "check-transcript-kat"
