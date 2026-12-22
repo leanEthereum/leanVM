@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Products.Step
+public import ProverAsm.Bus.X64.Products.Stops
 public import ProverAsm.Bus.X64.Products.E.Facts
 public import ProverAsm.Bus.X64.Products.E.Walks
 public import ProverAsm.Bus.X64.Coarsen.Exit
@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Leaf
 /-!
 # `gkr::prove_products_with`: `E`'s steps
 
-- `stop_at`: a leaf at a call of a stop entry (9044, 9106) reaches the stop;
+- `stop_at`: a leaf at a call of a stop entry (9044, 9106) reaches the stop (`panic_leaf`);
 - the `Leaves`' ghosts and `D` an edge gives (`σL` first): `onesG_σL`, `D_σL`;
 - `f_j0`: from `f`, the first `ones` empty, to `j0`;
 - `f_pm0`: from `f`, the first `ones` nonempty, `malloc(16 n)` to `c0.pmC`.
@@ -56,23 +56,8 @@ theorem stop_at (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 8 0))
     {d : Nat} (hd : d = 9044 ∨ d = 9106) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) AtStop st' := by
-  obtain ⟨hl64, hl1, hl2⟩ := hA.p.1.loc
-  have hr : rspOf st'.data = g 24 := by
-    rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
-    show (A.envAt k g st.data).base 8 + BitVec.ofInt 64 0 = _
-    rw [hAs.base (by omega)]
-    exact BitVec.add_zero _
-  have h9 : (A.envAt k g st.data).regions[9]? = some (g 25, 8) := hAs.region g (by omega)
-  have hmap : Mapped st'.data.dmem (rspOf st'.data - 8#64) 8 := fun i hi => by
-    rw [hr, show g 24 - 8#64 = g 25 from hA.p.1.ret.symm]
-    exact hm.kept_ro hA.wf _ (hA.wf.mapped 9 _ _ h9 i hi)
-  have h8 : 8 ≤ (rspOf st'.data).toNat := by have := (pre_stack hpre).1; rw [hr]; omega
-  rcases hd with rfl | rfl
-  · exact stop_call hp wStop9044 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop9106 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+    Eventually (step1 Host.exe) AtStop st' :=
+  panic_leaf hp hpre hS hAs hA hm hrsp (by rcases hd with rfl | rfl <;> decide) hpc
 
 /-- A standard cut's region 1 is the `Leaves`. -/
 theorem leaves_r1 {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) (d : MachineData) :

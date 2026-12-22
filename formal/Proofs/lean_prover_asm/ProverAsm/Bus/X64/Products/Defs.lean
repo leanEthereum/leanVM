@@ -629,10 +629,12 @@ def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : P
 /-- **`next_level`'s job** (trampoline `5`): chunks of `512` products, the level `cur` at `cp`,
 reached by the chain `w0 → a`, `a → h`, `h → cp`, `h + 8 → |cur|` (`h`'s two words not wrapping
 around); task `t`'s products those of the four-tuples of its chunk (`products_into` through a
-stage, then `memcpy` and streaming stores). -/
+stage, then `memcpy` and streaming stores). The inputs are none of the constants' bytes
+(`products_into` reads its constants apart from its input slice). -/
 def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : ChunksView) vt (a h cp : BitVec 64) (cur : List E) inputs,
     y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)] → NoWrap h 16 →
+    (∀ p, inputs p → ¬ RodataBytes p) →
     y.width = 512 → y.dst.toNat % 8 = 0 → 4 * y.len ≤ cur.length → 24 * cur.length < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 5 y vt (fun d ↦ EsAt d cp cur) inputs fun t ↦
       (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA
