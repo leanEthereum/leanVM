@@ -510,6 +510,47 @@ theorem merkle_obligations {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat 
     fun _ _ h ↦ merkleView_same h,
     fun _ _ _ _ _ ht hp hd ↦ Ctx.sim_orderL hs (merkleView_reads hH) ht hp hd⟩
 
+/-! ## What the instantiation of `SimulatesL` owes
+
+The deep pass's machine proof fixes `Out`, `OutFlags`, `Loc` and `cstep` when it proves
+`SimulatesL`. The sink's lemmas over `RepL` (`MerkleSiteRepL.lean`) take two properties of that
+choice, which it proves of its definitions. -/
+
+/-- The places of a dispatch's start with the blocks `done` begun (`Ctx.Run.pcs_eq`): done once begun
+or past the tree's blocks, else at the first step. -/
+def Ctx.pcsOf (cx : Ctx) (done : Nat → Bool) : Nat → AbsorbPc :=
+  fun t ↦ if done t = true ∨ cx.G0 ≤ t then .done else .start (t * 2 ^ cx.sh.b) (cx.rows t)
+
+/-- **`Out` reads the places only at `F`**: every byte outside `F` that `RepL` gives as `Out` of the
+places is the same for all places. -/
+def MerkleOutOk (F : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8) : Prop :=
+  ∀ a b q, ¬ F q → Out a q = Out b q
+
+/-- **The flags are the blocks begun**: memory that represents a dispatch's start with the blocks
+`done` begun holds, once the flags are allocated (the `Once` word `0`), `n` of them (the count at
+`+296`), flag `g` the byte `1` if `done g` and `0` if not; before, the `Once` word `3` and no block
+begun. -/
+def MerkleFlagsOk {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
+    (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop)
+    (n : Nat) : Prop :=
+  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+    (OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 0 ∧
+      WordAt d (p + BitVec.ofNat 64 mbFlagsLen) 8 n ∧
+      ∀ g < n, d.get? (flagsPtr p d + BitVec.ofNat 64 g) = some (if done g then 1 else 0)) ∧
+    (¬ OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 3 ∧ ∀ g, done g = false)
+
+/-- **The flags' block is a block of the dispatch's allocator**: in memory that represents a
+dispatch's start, once the flags are allocated, their block is mapped, does not wrap around and lies
+inside `Arena`. -/
+def MerkleFlagsAt {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
+    (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
+    (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) :
+    Prop :=
+  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+    OnceDone p d → Mapped d (flagsPtr p d) (flagsLen p d) ∧ NoWrap (flagsPtr p d) (flagsLen p d) ∧
+      ∀ i < flagsLen p d, Arena (flagsPtr p d + BitVec.ofNat 64 i)
+
 end
 
 end ProverAsm.Runtime
