@@ -167,6 +167,20 @@ theorem leaf_placedF_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
 def leafPops (i : ℕ) (row : List K) : List Pop :=
   [("pcs_rows", LeanVM.Guest.Prover.leafCells (decide (i = 0)) row)]
 
+/-- **The leaf's address atom holds at the honest frame**, on a memory that holds the run's words
+behind the address: `pcs_leaf_rel`'s hypothesis. -/
+theorem leafAddr_of_readsAt {rd : Reader} {i : ℕ} {eqw query p : E} {row : List K} {ws : List E}
+    (h : ReadsAt rd p (leafRunW i row)) (hp : IsInK p) :
+    (Atom.frameAddr (.n (leafAddrV i)) ((List.range 13).map fun c ↦ V.n (leafOut i + c))).Holds rd
+      (leafVal i eqw query p row ws) := by
+  have hrun : (leafRunW i row).length = 13 := by simp [leafRunW]
+  refine ⟨by rw [leafVal_addr]; exact hp, fun c hc w hw ↦ ?_⟩
+  have hc13 : c < 13 := by simpa using hc
+  have hcr : c < (leafRunW i row).length := by rw [hrun]; exact hc13
+  rw [leafVal_addr] at hw
+  rw [Option.some.inj (hw.symm.trans (h c hcr).2), List.getElem_map, List.getElem_range,
+    leafVal_run hc13, List.getD_eq_getElem _ _ hcr]
+
 /-- **Level `i`'s leaf function, placed**: on the eq table's words `ws` at `eqwE` and the fold
 cell of the record at `queryE`, which holds the row's fold against `ws`. -/
 theorem pcs_leaf_placedF (i : ℕ) {row : List K}
