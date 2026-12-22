@@ -172,7 +172,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb tlsIndex dtpoff sc pr
       fun hfr => (hF.byte hfr).2 hreg⟩
   · obtain ⟨⟨hnw, hap⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    have hro := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 (panicCountAddr, 8) (by simp) j hj
+    have hro := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (panicCountAddr, 8) (by simp) j hj
     refine ⟨hro.1, fun hs => ?_, fun hfr => hpf _ ⟨_, List.mem_singleton_self _, hq⟩
       ⟨_, List.mem_singleton_self _, hfr⟩⟩
     exact Fragment.not_apart hnw (by unfold NoWrap; rw [hsub]; omega) hq hs hap
