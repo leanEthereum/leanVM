@@ -190,7 +190,7 @@ theorem align_ok (he : Entry c) {env : Env} {n : Nat} (h0 : env.regions[0]? = so
 handed out. -/
 theorem weights_same (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (hH : ∀ a, H g a → False)
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (hH : ∀ a, H g a → Heapish c a)
     (hd : ∀ q ∈ A.dirty, ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) → q.2.2 ≤ n ∧
       ((b = c.base ∧ n = frameSize + 8) ∨ ∀ i < n, Heapish c (b + BitVec.ofNat 64 i))) :
     ∀ i < 24 * c.len, st.data.dmem.get? (c.w + BitVec.ofNat 64 i) =
@@ -208,7 +208,7 @@ theorem weights_same (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → P
     · obtain ⟨t, ht, hteq⟩ := addr_of_range (b := b) (a := c.w + BitVec.ofNat 64 i) (n := sz)
         (by omega) (by omega)
       exact heapish_not_clean (hheap t ht) hwc hi hteq.symm
-  · exact hH _ h
+  · exact heapish_not_clean (hH _ h) hwc hi rfl
   · exact hwc.2.2 i hi h
   · have := hwc.2.1 i hi
     unfold Unm at h

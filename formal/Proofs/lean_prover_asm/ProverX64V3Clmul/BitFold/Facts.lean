@@ -119,6 +119,7 @@ structure Pn (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g32 : g 32 = c.w + BitVec.ofNat 64 (192 * ((g 28).toNat / 24 + 1))
   g34 : g 34 = BitVec.ofNat 64 (24 * c.nc)
   g35 : g 35 = c.w + BitVec.ofNat 64 (192 * c.nc)
+  g29 : g 29 = g 26 + BitVec.ofNat 64 (64 * (g 28).toNat)
   nibs : NibsAt c (g 26) (g 28).toNat d.dmem
 
 /-! ## The table of cuts -/

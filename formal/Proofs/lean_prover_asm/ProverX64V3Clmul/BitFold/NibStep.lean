@@ -318,7 +318,7 @@ theorem alloc2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       ⟨σ', by rw [hg 26 (by decide), hg 21 (by decide)]; exact hrt1⟩,
       by rw [hg 21 (by decide)]; exact htabs, by rw [g28]; simpa using hpos,
       by rw [g28, g30]; rfl, by rw [g24, g28]; simp, by rw [g32, g28]; simp, g34,
-      by rw [g35], by rw [g28]; intro e he'; simp at he'⟩
+      by rw [g35], by rw [g29, g28, hg 26 (by decide)]; simp, by rw [g28]; intro e he'; simp at he'⟩
   · show 24 * (gOf σN0 E 22).toNat - (gOf σN0 E 28).toNat < 800000
     rw [hg 22 (by decide), hP.g22, BitVec.toNat_ofNat]
     omega

@@ -278,7 +278,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
   have hb5 : (tab.envAt k g st.data).base 5 = c.w + BitVec.ofNat 64 (192 * (g 23).toNat) := by
     rw [Env.base_eq (show (tab.envAt k g st.data).regions[5]? = some (g 24, 192) from rfl), hP.g24]
   have hw := weights_load (env := tab.envAt k g st.data) hP.jlt hP.rows he.wbytes hb5
-    (weights_same he hA (fun _ h => h) (tab_dirty hA))
+    (weights_same he hA (fun _ h => h.elim) (tab_dirty hA))
   have h40 : (tab.envAt k g st.data).vars 40 = BitVec.ofNat 64 (g 40).toNat := by
     show g 40 = _
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

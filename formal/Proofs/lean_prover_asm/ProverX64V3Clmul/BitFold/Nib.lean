@@ -55,6 +55,11 @@ def σNj : List (Nat × Sym) :=
 /-- The return's ranges: the frame, the result, the entry. -/
 def limR : List (Nat × Nat × Nat) := [(0, 0, 6560), (1, 0, 56), (6, 0, 64)]
 
+/-- The result's words at the return: `n_chunks`, the tables' block, `n_chunks`, the nibble
+vector's capacity, block and length, `n_chunks`. -/
+def outWords : List (Nat × Sym) :=
+  [(0, .var 22), (8, .var 21), (16, .var 22), (24, .var 34), (32, .var 26), (40, e1), (48, .var 22)]
+
 /-- The leaf writes byte `i` of table `h` of the entry as `laneSym`. -/
 def nibsOk (S : SState) : Bool :=
   (List.range 8).all fun q ↦ (List.range 8).all fun i ↦
@@ -89,7 +94,10 @@ public theorem ok_nib :
     nibsOk wNib.S1 = true ∧
     edgeOkF 18 σNo nib nib 6 wNib.S2 [(0, 0, 6560), (6, 0, 64)] = true ∧
     [(0, 0, 6560)].all (covered σNo [] nib nib) = true ∧
-    nibsOk wNib.S2 = true := by
+    nibsOk wNib.S2 = true ∧ writesWithin wNib.S0 limR = true ∧
+    writesWithin wNib.S1 [(0, 0, 6560), (6, 0, 64)] = true ∧
+    writesWithin wNib.S2 [(0, 0, 6560), (6, 0, 64)] = true ∧
+    (∀ q ∈ outWords, ∀ i < 8, findWrite 1 (q.1 + i) wNib.S0.mem = some (q.2, i)) := by
   heavy_decide
 
 end ProverX64V3Clmul.BitFold
