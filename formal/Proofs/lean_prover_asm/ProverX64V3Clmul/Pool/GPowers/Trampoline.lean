@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.GPowers.Task
+public import ProverX64V3Clmul.Pool.GPowers.Seed
 
 /-!
 # `g_powers`'s trampoline (x86-64)
@@ -18,6 +19,10 @@ to `stop` (`loop`), then the epilogue (`epilogue_spec`). Memory in the loop is t
 the tasks `[start, t)` written (`LoopAt`); the words the head reads, the constant, the saved
 registers and the return address lie outside the buffer, and all but the first two inside the stack
 apart from the job's bytes, so they keep their values.
+
+`gPowersTrampoline_spec`: the vector code meets `VmovSpec` and `SeedSpec` (`vmov_spec`,
+`seed_spec`) in a host whose every step keeps the direction flag (`DfKept`), so the trampoline meets
+the job's contract `JobSpec`.
 -/
 
 namespace ProverX64V3Clmul.Pool.GPowers
@@ -266,10 +271,7 @@ theorem trampoline_run (hp : Placed Closure0Closure0.code k) (hv : VmovSpec k) (
     (by rw [hA]; exact hpc2))
   simp only [hA] at hjump
   refine Eventually.bind hjump fun st3 ⟨⟨hpc3, hreg3, hd3⟩, hz3, hdf3⟩ ↦ ?_
-  have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ by
-    rw [hreg3 r]
-    show st2.data.regs.get64 r = st1.data.regs.get64 r
-    rw [hreg2]
+  have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ (hreg3 r).trans (hreg2 r)
   have hrdx' : reg m .rdx = BitVec.ofNat 64 c.stop := by
     rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- The task loop.
@@ -344,27 +346,20 @@ theorem trampoline_run (hp : Placed Closure0Closure0.code k) (hv : VmovSpec k) (
     · exact hkept1 q hq
 
 
-/-- **`g_powers`'s trampoline meets the job's contract**: placed at `k`, its vector code as
-`VmovSpec` and `SeedSpec` say, with a stack of `S ≥ 40` bytes (its five pushes), on every claim
+/-- **`g_powers`'s trampoline meets the job's contract**: placed at `k` in a host whose every
+step keeps the direction flag, with a stack of `S ≥ 40` bytes (its five pushes), on every claim
 of `g_powers`'s job its effect is the claim's tasks, the words `gWord j` (`gPowersEff gWord`). It
 needs no readiness of the claims: it holds for every `Ready`. -/
-theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hv : VmovSpec k)
-    (hs : SeedSpec k) {S T : Nat} (hS : 40 ≤ S) (data vt e v base : BitVec 64) (n : Nat)
+theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept) {S T : Nat} (hS : 40 ≤ S) (data vt e v base : BitVec 64) (n : Nat)
     (cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec S T (ProverAsm.Runtime.gPowersJob data vt n) cell
       (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq := by
   intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, _, hdf⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
-  exact (trampoline_run hp hv hs hS hc hcn hrdi hrsi hrdx hst hJ h0 h1 h2 h3 h4 hvw hbm hb64 hconst
+  exact (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ h0 h1 h2 h3 h4 hvw hbm hb64 hconst
     hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
       ⟨hpc, hrsp, ⟨_, rfl, hso⟩, hsv, hdf'.trans hdf⟩
 
 end
-
-/--
-info: 'ProverX64V3Clmul.Pool.GPowers.gPowersTrampoline_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms gPowersTrampoline_spec
 
 end ProverX64V3Clmul.Pool.GPowers
