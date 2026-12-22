@@ -9,8 +9,7 @@ public import ProverAsm.Model.End.Prove
 
 `laneAStages_of`: the end theorem's `LaneAStages` (`ProverAsm.Model.End`) at lane A's relation
 `busRelA`, from the field groups' theorems (`layout_contracts`, `commit_of`, `busMoves_of`,
-`busFollows_of`, `table_of`, `openBatch_of`). `verifierShapes_of`: the end theorem's
-`VerifierShapes`, of every witness (`busShape_of`, `tableShape_of`).
+`busFollows_of`, `table_of`, `openBatch_of`).
 
 `ModelsA` gathers that the orchestration's callees are lane A's models; `RunA` the facts of the
 run and of the models still open, each a named statement of its owner.
@@ -112,12 +111,6 @@ theorem laneAStages_of (C : Callees T) {blk : Layout.Block → T.Block}
       tableFollows := htf
       openBatch := openBatch_of C threads nLanes chunkOf hM.open_ hW hR.stack hR.aligned hR.ladder
         hR.project }
-
-/-- **The verifier's phases' shapes** (`VerifierShapes`) of every witness. -/
-theorem verifierShapes_of {prog : LeanIsaProgram} {input : PublicInput}
-    {t : LeanVM.Semantics.Execution prog} {W : LeanVM.Prover.Witness}
-    (hW : witness? prog input t = some W) : VerifierShapes W :=
-  ⟨busShape_of hW, tableShape_of hW⟩
 
 end
 

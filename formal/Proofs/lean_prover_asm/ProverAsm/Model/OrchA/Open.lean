@@ -121,13 +121,12 @@ theorem openBatch_of (C : Callees T) (threads nLanes : Nat) (chunkOf : Nat → N
     (hproj : ∀ point descs B, Whir.StackOpen.BasisOf q W.layout.stackLog W.layout point descs B →
       Whir.StackOpen.ProjectSpec B.terms threads q) :
     ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
-      ∀ point slices, slices.length = 64 →
-        point.length = (W.layout.placement qkeccak).variableCount →
-        C.openBatch W.layout.stackLog ρ q points
+      ∀ point slices, point.length = (W.layout.placement qkeccak).variableCount →
+        slices.length = 64 → C.openBatch W.layout.stackLog ρ q points
             ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
           (ringFast point slices).bind fun r ↦
             openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs) := by
-  intro points descs hrel point slices _ hpt
+  intro points descs hrel point slices hpt _
   obtain ⟨config, hcfg⟩ := hlad
   set μ := W.layout.stackLog
   have h6 : 6 ≤ μ := le_trans (by decide) (minLogStack_le hW)
