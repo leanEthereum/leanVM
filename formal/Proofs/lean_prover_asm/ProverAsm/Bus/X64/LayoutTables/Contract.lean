@@ -357,11 +357,11 @@ def ColPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
 
 /-- `col(index, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack
 and what was unmapped; the result holds `col index exponent`, a one-entry tree whose node and key buffer are the
-call's new live blocks; the direction flag clear. -/
+call's new live blocks; the result not the runtime's; the direction flag clear. -/
 def ColPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     FormAt m'.dmem (reg m .rdi) (col (reg m .rsi).toNat (reg m .rdx).toNat) (some n) ∧
-    NewBlocks S σ σ' m m' n.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' n.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 /-- **`col`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ColSpec (rt : Runtime) (S : Nat) : Prop :=
@@ -386,11 +386,11 @@ def ProdPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
 
 /-- `prod(a, b, exponent)`'s postcondition: memory changed only in the result, the runtime's memory, the stack and
 what was unmapped; the result holds `prod a b exponent`, a one-entry tree whose node and key buffer are the call's
-new live blocks; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear. -/
 def ProdPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     FormAt m'.dmem (reg m .rdi) (prod (reg m .rsi).toNat (reg m .rdx).toNat (reg m .rcx).toNat) (some n) ∧
-    NewBlocks S σ σ' m m' n.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' n.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 /-- **`prod`'s contract**: a failed allocation ends at `handle_alloc_error`, a stop entry. -/
 def ProdSpec (rt : Runtime) (S : Nat) : Prop :=

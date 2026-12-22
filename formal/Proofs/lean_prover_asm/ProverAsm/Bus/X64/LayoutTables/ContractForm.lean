@@ -74,7 +74,7 @@ def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : O
 blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the result holds `f.add g`, its tree
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
 memory or the old trees, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`);
-the direction flag clear. -/
+the three forms not the runtime's; the direction flag clear. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
@@ -84,7 +84,7 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
     (HeightsAt m.dmem (reg m .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
-    m'.df = false
+    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
 
@@ -126,10 +126,10 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
 
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), the call's new
-live blocks; the direction flag clear. -/
+live blocks; the result not the runtime's; the direction flag clear. -/
 def ConcatFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
-    NewBlocks S σ σ' m m' sh.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
@@ -207,10 +207,11 @@ def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : Li
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<String>` holding `cs` (buffer `b`, each name's buffer `names[i]`), its blocks the call's
-new live blocks; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear. -/
 def NamedPost (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (m m' : MachineData) : Prop :=
   ∃ σ' b names, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ ColumnsAt m'.dmem (reg m .rdi) cs b names ∧
-    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
+    m'.df = false
 
 end
 
