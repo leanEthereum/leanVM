@@ -74,6 +74,7 @@ defaultTargets = [
   "ProverAsmContractLayout",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
+  "ProverAsmBusSort",
 ]
 
 [leanOptions]
@@ -648,6 +649,13 @@ globs = ["ProverAsm.Contract.Layout.+"]
 name = "ProverAsmModelSort"
 roots = []
 globs = ["ProverAsm.Model.Sort.+"]
+
+# The prover's slice sorts' machine code against their contracts (`ProverAsm/Bus/X64/Sort*`), through the
+# symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusSort"
+roots = []
+globs = ["ProverAsm.Bus.X64.Sort.+"]
 
 # The prover's slice sorts' contracts (`ProverAsm/Contract/Sort`): `prove_balance`'s and `split_stack`'s.
 [[lean_lib]]
