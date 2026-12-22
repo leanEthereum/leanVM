@@ -37,6 +37,9 @@ inductive BinOp
   /-- Parallel bit deposit and extract (`PDEP`, `PEXT`; Kraken's `BitVec.pdep`, `BitVec.pext`): the
   first operand is the source, the second the mask. -/
   | pdep | pext
+  /-- The low bits of the first operand below the index given by the second's low byte; all of them
+  from the width (`BZHI`). -/
+  | bzhi
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
@@ -56,6 +59,8 @@ inductive UnOp
   | bytes (t n : Nat)
   /-- The set bits (`POPCNT`) and the leading zeros (`LZCNT`) of the low bits of the width. -/
   | popcnt | clz
+  /-- The trailing zeros (`TZCNT`) of the low bits of the width. -/
+  | ctz
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A comparison of a given width. -/
