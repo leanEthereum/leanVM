@@ -53,7 +53,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 /-- **The bytecode's length as the walks see it**: ghost 27, `2^logBytecode · 16`. -/
 theorem len_ghost (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     (startG m0 27).toNat = 2 ^ a.L.logBytecode * 16 := by
-  obtain ⟨-, -, -, -, -, -, hmapA, hin, -, hlen, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, hmapA, hin, -, -, hlen, -⟩ := h
   obtain ⟨-, -, -, -, -, -, -, -, -, h5, -⟩ := hin
   rw [arg_toNat hmapA (k := 4) (by decide), h5, hlen]
   rfl
