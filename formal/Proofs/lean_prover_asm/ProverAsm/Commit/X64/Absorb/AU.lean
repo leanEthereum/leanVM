@@ -22,6 +22,7 @@ open ProverAsm.Bus.X64.Coarsen (rsp_sub df_leaf)
 open ProverAsm.Statement (TablesAt TableAt BufAt tableRegions stackOf)
 open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack hashManyTables)
 open LeanVM.Parameters
+open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
 set_option Elab.async false
 

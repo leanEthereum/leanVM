@@ -6,6 +6,7 @@ public import NativeRustc.Bytes
 public import NativeProver.Transcript.Bytes
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Witness.TranscriptTier
+public import ProverAsm.Contract.Commit.Layout
 
 /-!
 # The commitment's preconditions hold together
@@ -38,6 +39,7 @@ namespace ProverAsm.Witness.Commit
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash XmssAsm.Witness ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Transcript
+open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 
 set_option maxRecDepth 100000
 
@@ -132,24 +134,6 @@ theorem mapped_inRange {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a
 
 theorem usizeAt_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : HoldsAt d a (wordBytes n.toUInt64))
     (hn : n < 2 ^ 64) : UsizeAt d a n := ⟨hn, h⟩
-
-theorem length_flatMap_toBytes : ∀ xs : List K, (xs.flatMap K.toBytes).length = 8 * xs.length
-  | [] => rfl
-  | x :: xs => by
-    rw [List.flatMap_cons, List.length_append, length_flatMap_toBytes xs, K.toBytes,
-      NativeRustc.length_wordBytes, List.length_cons]
-    omega
-
-theorem length_nttTables (dim : Nat) : (nttTables dim).length = 768 * dim := by
-  have h : ∀ l : List Nat, (l.flatMap (nttTable dim)).length = 768 * l.length := by
-    intro l
-    induction l with
-    | nil => rfl
-    | cons i l ih =>
-      rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
-      simp [nttTable]
-      omega
-  simpa [nttTables] using h (List.range dim)
 
 theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, evalRow]
 

@@ -19,6 +19,7 @@ namespace ProverAsm.Model.Merkle
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open LeanVM.Protocol.KeccakHash ProverAsm.Model.Ntt
+open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
 variable (π : KeccakState → KeccakState)
 
