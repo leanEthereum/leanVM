@@ -17,9 +17,9 @@ public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 The searches of `CarryDefs.lean` (`kOf`, `kIn`, `nzOf`, `tabNz`, `selTabB`, `ptrOk`) and `constExpS` are monotone in the
 events they scan and the values they are given (`*_mono`), so a search that succeeds over a sub-spine succeeds over the
 spine, and over every statement's context, which extends the body's spine (`allB_ctx`). A site check at the hints gives
-its family's (`siteC_of`, `siteNz_of`, `siteExp_of`, `siteG_of`, `siteM_of`, `siteB_of`, through `tab_all`), and the
+its family's (`siteC_of`, `siteNz_of`, `siteExp_of`, `siteG_of`, `siteM_of`, through `tab_all`), and the
 walk every site's and atom's (`allB_sites`): `downH_carryG`, `downH_carryNz`, `downH_carryExp`,
-`downH_term`, `downH_gl`, `downH_mono`, `downH_any`.
+`downH_term`, `downH_gl`, `downH_mono`, `downH_links`.
 -/
 
 namespace LeanVM.Guest.Res
@@ -320,23 +320,6 @@ theorem siteM_of {R : List (FnId × List FnId)} {T : NTab (List ℕ)} (hT : tabI
   simpa only [Bool.or_assoc] using
     tab_all hT (φ := id) (P := fun cs : List FnId ↦ cs.contains fn.id || (fn.id == f && fn.loop)) (fun _ ↦ id) h
 
-theorem siteB_of {L : Link} {T : NTab Unit} (hT : tabIn L.fams T (fun _ ↦ ()) = true)
-    (h : siteBH T L.o fn fn.id f f = true) :
-    (!(L.fams.any (·.1 == f)) || fn.id == L.o || (fn.id == f && fn.loop)) = true := by
-  simp only [siteBH, Bool.or_eq_true] at h ⊢
-  rcases h with (he | hk) | hl
-  · refine .inl (.inl ?_)
-    rw [Bool.not_eq_true', Bool.eq_false_iff]
-    intro ha
-    obtain ⟨c, hc, hcf⟩ := List.any_eq_true.mp ha
-    have hm := List.all_eq_true.mp hT c hc
-    rw [beq_iff_eq.mp hcf, List.contains_iff_mem] at hm
-    rw [List.isEmpty_iff] at he
-    rw [he] at hm
-    exact List.not_mem_nil hm
-  · exact .inl (.inr (by rw [Nat.eq_of_beq_eq_true hk]; exact beq_self_eq_true _))
-  · exact .inr hl
-
 end
 
 /-! ## Each family from the walk -/
@@ -392,11 +375,11 @@ private theorem siteD_parts {spA : List Atom} {kv : List V} {spN spX : List Ev} 
     {args : List V} {c : ℕ} (h : siteD D fn spA kv spN spX k f args c = true) :
     siteCH D.carried fn spA c args = true ∧ siteNzH D.cnz kv spN c args = true ∧
       siteExpH D.exp fn spX c args = true ∧ siteGH D.term fn k f c = true ∧ siteMH D.gl fn k f c = true ∧
-      siteGH D.mono fn k f c = true ∧ siteBH D.any D.anyO fn k f c = true := by
+      siteGH D.mono fn k f c = true := by
   unfold siteD at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6⟩
 
 /-- A family's check of every call site, from the walk. -/
 private theorem sites_of {p : FnId → List V → List V → Bool}
@@ -487,12 +470,26 @@ theorem downH_gl {R : List (FnId × List FnId)} (hT : tabIn R D.gl id = true)
 theorem downH_mono {R : List (FnId × FnId)} (hT : tabIn R D.mono id = true) (h : downH D fn w = true) :
     callersG R fn = true := by
   unfold callersG
-  exact sites_of (fun _ _ _ hd ↦ siteG_of hT (siteD_parts hd).2.2.2.2.2.1) h
+  exact sites_of (fun _ _ _ hd ↦ siteG_of hT (siteD_parts hd).2.2.2.2.2) h
 
-theorem downH_any {L : Link} (hT : tabIn L.fams D.any (fun _ ↦ ()) = true) (ho : D.anyO = L.o)
-    (h : downH D fn w = true) : callersB L fn = true := by
+/-- The callers' check of links whose `(callee, caller)` pairs the table of `callersG`'s lists holds. -/
+theorem downH_links {Ls : List Link} (hT : ∀ L ∈ Ls, tabIn L.callerPairs D.mono id = true)
+    (h : downH D fn w = true) : callersL Ls fn = true := by
+  unfold callersL
+  rw [List.all_eq_true]
+  intro L hL
   unfold callersB
-  exact sites_of (fun _ _ _ hd ↦ siteB_of hT (ho ▸ (siteD_parts hd).2.2.2.2.2.2)) h
+  refine sites_of (fun f _ _ hd ↦ ?_) h
+  have hp := siteG_of (hT L hL) (siteD_parts hd).2.2.2.2.2
+  simp only [Link.callerPairs, List.all_map, List.all_eq_true, Function.comp_apply, Bool.or_eq_true, bne_iff_ne,
+    ne_eq, Bool.not_eq_true', Bool.eq_false_iff, List.any_eq_true, not_exists, not_and] at hp ⊢
+  by_cases hf : ∃ F ∈ L.fams, F.1 = f
+  · obtain ⟨F, hF, hFf⟩ := hf
+    rcases hp F hF with (h1 | h1) | h1
+    · exact absurd hFf h1
+    · exact .inl (.inr h1)
+    · exact .inr h1
+  · exact .inl (.inl fun F hF hFf ↦ hf ⟨F, hF, beq_iff_eq.mp hFf⟩)
 
 end
 

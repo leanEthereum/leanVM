@@ -62,8 +62,9 @@ def carried : List (FnId × ℕ × Kd) :=
     (fn_idx% «main_loop6», 9, .inK), (fn_idx% «main_loop7», 5, .tab), (fn_idx% «verify_sub», 4, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L0_L34», 1, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L16_L34», 1, .tab), (fn_idx% «certify_placement», 1, .tab),
-    (fn_idx% «verify_tables», 8, .tab), (fn_idx% «claim_list_chain», 0, .inK),
-    (fn_idx% «claim_list_digest», 0, .inK)]
+    (fn_idx% «verify_tables», 8, .tab), (fn_idx% «claim_list_chain__L5», 0, .inK),
+    (fn_idx% «claim_list_digest__L5», 0, .inK), (fn_idx% «claim_list_chain__L3», 0, .inK),
+    (fn_idx% «claim_list_digest__L3», 0, .inK)]
 
 /-- A function's carried values of a fact, and its loop counter for `K`. -/
 def cvars (fn : Fn) (kd : Kd) : List V :=

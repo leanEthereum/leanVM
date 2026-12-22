@@ -2,7 +2,7 @@
   LeanVM.Guest.EndExecCoreLink
 
   The caller's cells the core route links to slots (`CFun.gl`, of `glOk`'s family) at the honest
-  instances: `anyLink`'s callees, their caller's entries and bound cells.
+  instances: the callees of `anyLinks`' links, their caller's entries and bound cells.
 -/
 
 module
@@ -19,8 +19,8 @@ import Std.Tactic.BVDecide.Normalize.Prop
 # The caller's linked cells, sound
 
 `glF_inst`: at an honest instance of core data whose links are of `glOk`'s ghost-free family, its
-frame's header names its caller's frame, whose linked cells hold the slots' words: for a callee of
-`anyLink` (its checks `LinkOk`), cell `2` its entries parameter and cell `5` its bound parameter times `g`
+frame's header names its caller's frame, whose linked cells hold the slots' words: for a callee of a link of
+`anyLinks` (its checks `LinkOk`), cell `2` its entries parameter and cell `5` its bound parameter times `g`
 (`linkQ_all`).
 -/
 
@@ -41,9 +41,9 @@ theorem rd_hdr {r : Ref} {I : Inst} {a : ℕ} (hdr1 : r.img.read (addressOfIndex
 theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {Cf : CFun}
     (hf : coreProgram.find? f = some Cf.fn) (hpN : Cf.fn.params = (List.range Cf.fn.params.length).map V.n)
-    (hL : LinkOk Res.anyLink)
-    (h : (Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.id == F.1 &&
-      decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)])) = true)
+    (hL : ∀ L ∈ Res.anyLinks, LinkOk L)
+    (h : (Cf.gl.isEmpty ||
+      Res.linkFam Res.anyLinks Cf.fn fun F ↦ decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)])) = true)
     (hdr1 : r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2) (ws0 : List E) :
     CoreMode.GlF r.img Cf.gl I.fp (Cf.fn.params.map σ ++ ws0) := by
   intro d b k hmem
@@ -51,10 +51,10 @@ theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   · rw [List.isEmpty_iff] at h
     rw [h] at hmem
     cases hmem
-  obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
-  obtain ⟨hname, hgl⟩ := hFe
+  obtain ⟨L, hLm, F, hF, hname, hgl⟩ := Res.linkFam_spec h
+  rw [decide_eq_true_eq] at hgl
   have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
+  have hL := hL L hLm
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal
@@ -79,22 +79,22 @@ theorem glF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     simp only [CoreMode.LinkW, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte]
     rw [hm5, hsl _ h2, B1.word_gen, ← pow_one LeanVM.Protocol.Verifier.gen, Value.gen_pow_eq_ofK]
 
-/-- **A loop callee of `anyLink`'s linked cells at an honest instance** (`GlF`, `alGl`'s links), its ghost word its
+/-- **A loop callee of a link of `anyLinks`' linked cells at an honest instance** (`GlF`, `alGl`'s links), its ghost word its
 caller's frame address `a`: cell `2` its entries parameter, cell `5` its bound parameter times `g` (`linkQ_all`). -/
 theorem alGlF_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {Cf : CFun}
     (hf : coreProgram.find? f = some Cf.fn) (hpN : Cf.fn.params = (List.range Cf.fn.params.length).map V.n)
-    (hL : LinkOk Res.anyLink)
-    (h : (Res.anyLink.fams.any fun F ↦ Cf.fn.id == F.1 &&
-      decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) = true)
+    (hL : ∀ L ∈ Res.anyLinks, LinkOk L)
+    (h : Res.linkFam Res.anyLinks Cf.fn
+      (fun F ↦ decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) = true)
     (hdr1 : r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2) (hgh : Cf.H.sig.ghosts = 1)
     (hnp : Cf.fn.params.length < CoreMode.GB) :
     ∃ a, CoreMode.GlF r.img Cf.gl I.fp (Cf.fn.params.map (CoreMode.setG σ [ofK (Parameters.g ^ a)]) ++
       CoreMode.ownG Cf.H.sig (CoreMode.setG σ [ofK (Parameters.g ^ a)])) := by
-  obtain ⟨F, hF, hFe⟩ := List.any_eq_true.mp h
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hFe
-  obtain ⟨hname, hgl⟩ := hFe
+  obtain ⟨L, hLm, F, hF, hname, hgl⟩ := Res.linkFam_spec h
+  rw [decide_eq_true_eq] at hgl
   have hn : F.1 = f := hname.symm.trans (Program.id_of_find? hf)
+  have hL := hL L hLm
   have hcal := hL.fams F hF
   unfold Res.calleeB at hcal
   rw [hn, hf] at hcal

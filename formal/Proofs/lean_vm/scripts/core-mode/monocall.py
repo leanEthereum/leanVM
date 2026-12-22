@@ -1,7 +1,7 @@
 """Writes `Guest/CoreMode/Gen/MonoWalkOk.lean`: the callers' check of `child_claim_list_mono` and its callees over
 the whole program (`Res.monoCallers`, from the ranges `down.py` checks, `Gen/Down{k}.lean`) and the gap walk's
-other checks (`EndExec.MonoOk`, `mono_ok`), which the core route's `ml` family reads. `--check` writes nothing
-and fails when a file differs.
+other checks at each entry size (`EndExec.MonoOk W`, `mono_ok`), which the core route's `ml` family reads. `--check`
+writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/monocall.py [--check]"""
 import sys, os
 
@@ -31,10 +31,18 @@ def render():
     t.append('/-- **The callers\' check of `monoCallers`, every function.** -/\n'
              'theorem monoCallers_all : RangeOk (fun _ fn => callersG monoCallers fn) 0 coreProgram.length := by\n'
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
-    t.append('/-- **The gap walk\'s checks.** -/\ntheorem mono_ok : MonoOk where\n'
-             '  idx := by decide +kernel\n  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
-             '  loop1 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
-             '  callers := rangeOk_all monoCallers_all\n\nend\n\nend LeanVM.Guest.EndExec\n')
+    # the entry sizes compiled, as `B1.Digest.listFnsAll` lists them (`listFns{cells}`)
+    import fnrules
+    sizes = fnrules.rule('claim_list_chain').SIZES
+    for cc in sizes:
+        t.append('/-- **The gap walk\'s checks** at `%d` cells an entry. -/\n'
+                 'theorem mono_ok%d : MonoOk B1.Digest.listFns%d where\n'
+                 '  idx := by decide +kernel\n  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
+                 '  loop1 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
+                 '  callers := rangeOk_all monoCallers_all\n\n' % (cc, cc, cc))
+    t.append('/-- **The gap walk\'s checks**, at every entry size. -/\n'
+             'theorem mono_ok : ∀ W ∈ B1.Digest.listFnsAll, MonoOk W :=\n  B1.Digest.forall_listFnsAll %s\n\n'
+             'end\n\nend LeanVM.Guest.EndExec\n' % ' '.join('mono_ok%d' % cc for cc in sizes))
     files[mod] = ''.join(t)
     return {os.path.join(OUT, m.split('.')[-1] + '.lean'): v for m, v in files.items()}
 

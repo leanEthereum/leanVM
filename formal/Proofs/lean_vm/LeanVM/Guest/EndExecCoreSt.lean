@@ -79,11 +79,11 @@ theorem stK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ} (hk : stK fn = some p) : CoreM
   exact hmk _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 
 /-- **A frame loop is not of the families `ml`, `st`.** -/
-theorem cmK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.mlK fn = none := by
+theorem cmK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.mlK fn = none := by
   have hm : ∀ n ∈ CoreMode.FnReg.cmLoops.map (·.1), CoreMode.FnReg.mlLoops.lookup n = none := by decide +kernel
   exact hm _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 
-theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.stK fn = none := by
+theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.stK fn = none := by
   have hm : ∀ n ∈ CoreMode.FnReg.cmLoops.map (·.1), CoreMode.stLoops.lookup n = none := by decide +kernel
   exact hm _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 

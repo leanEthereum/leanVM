@@ -107,8 +107,7 @@ def count_parts(g, OPS):
     return [
         dict(mod='VsCountData', key=2,
              head=(0, 'The instruction counts of `verify_sub`\'s and `child_claim_list_digest`\'s static callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'
-                   'public import LeanVM.Guest.B1.Digest.ChildListDefs\npublic import LeanVM.Guest.B1.Digest.MonoDefs\n'),
+                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'),
              names=['/-- The core indices of %s. -/\ndef omJ : List ℕ := %s\n'
                     % (', '.join('`%s`' % n for n in vs), lst(g.by[n] for n in vsJ)),
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],

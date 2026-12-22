@@ -72,6 +72,13 @@ theorem tabOk.all {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)}
     (h : tabOk L t φ = true) : tabIn L t φ = true :=
   (Bool.and_eq_true _ _ ▸ h).1
 
+/-- A table that holds a list holds each of its entries' lists. -/
+theorem tabIn_of_subset {α β : Type} [BEq α] {L L' : List (FnId × β)} {t : NTab α} {φ : β → α}
+    (hL : ∀ c ∈ L', c ∈ L) (h : tabIn L t φ = true) : tabIn L' t φ = true := by
+  unfold tabIn at h ⊢
+  rw [List.all_eq_true] at h ⊢
+  exact fun c hc ↦ h c (hL c hc)
+
 /-- A payload under a function is an entry's of that function. -/
 theorem tabOk.mem {α β : Type} [BEq α] [LawfulBEq α] {L : List (FnId × β)} {t : NTab α} {φ : β → α}
     (h : tabOk L t φ = true) {g : FnId} {i : α} (hi : i ∈ t.at g) : ∃ c ∈ L, c.1 = g ∧ φ c.2 = i := by

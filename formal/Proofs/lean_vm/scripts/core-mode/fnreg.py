@@ -33,12 +33,13 @@ KINDS = {
             'the parameters whose nonzero values the core route\'s residuals are (`CoreMode.coreNzs`)'),
     'stCallers': ('Data', 'List (FnId × FnId)', None,
                   'the callees whose facts are carried, and their callers (`Res.termCallers`, `Res.callersG`)'),
-    'mlLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ))', 'EndExec.MlLoopOk',
-                'the specializations of a ghost family over a caller\'s table: function, index, entry, first gap, the gaps\' '
-                'stride, the parameter bounding the reads, the caller\'s cells linked (`CoreMode.mlK`)'),
-    'cmLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ)', 'EndExec.CmLoopOk',
-                'the frame loops over a caller\'s table: function, claims a frame, entry, first gap, the gaps\' stride, the '
-                'caller\'s cells linked (`CoreMode.cmK`)'),
+    'mlLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ))', 'EndExec.MlLoopOk',
+                'the specializations of a ghost family over a caller\'s table: function, index, an entry\'s cells, entry, '
+                'first gap, the gaps\' stride, the parameter bounding the reads, the caller\'s cells linked '
+                '(`CoreMode.mlK`)'),
+    'cmLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ)', 'EndExec.CmLoopOk',
+                'the frame loops over a caller\'s table: function, entries a frame, an entry\'s cells, entry, first gap, '
+                'the gaps\' stride, the caller\'s cells linked (`CoreMode.cmK`)'),
     'glCallers': ('Data', 'List (FnId × List FnId)', None,
                   'the callees whose facts are carried, and their callers (`Res.glCallers`, `Res.callersM`)'),
     'expCarry': ('Data', 'List (FnId × ℕ × ℕ × ℕ)', None,

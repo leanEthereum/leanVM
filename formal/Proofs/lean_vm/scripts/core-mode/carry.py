@@ -377,7 +377,8 @@ def lists():
     F = functions()
     carried, up, own, bad = nz_lists(F)
     if bad:
-        sys.exit('carry: the nonzero facts\' check fails:\n  ' + '\n  '.join(map(str, bad)))
+        # under `regen-guest.sh --keep-going`, reported: the walks of the functions named fail in Lean
+        genfiles.keep_going('carry: the nonzero facts\' check fails:\n  ' + '\n  '.join(map(str, bad)))
     assert 'main' not in carried
     names = dict(coredata.name_strings(os.path.join(resgen.ROOT, 'Data'))[0])
     kc = [(names[f], p, k) for f, p, k in lean_carried(os.path.join(resgen.ROOT, 'CoreMode', 'Fam', 'CarryDefs.lean'))]

@@ -309,16 +309,17 @@ files:
   `Budget/MvCount.lean` (the claim list's chain loops, `da_pad_loop0`) and `Count/Instances.lean`,
   `verify_sub`'s `Count/VsBound.lean` and `Count/VsWords.lean`. Editing such a callee's cost can
   force an edit there, in its caller's files.
-* The claim lists: `scripts/core-mode/monocall.py` writes the checks of `child_claim_list_mono` and
-  its callees (`EndExec.MonoOk`'s fields, over `Fn/child_claim_list_mono/`), and `anylink.py` the
-  links of `child_claim_list_any` (its origin and parameters read from the rule file, `ANY_ORIGIN`,
-  `ANY_PARAMS`); the shared `CoreRes.lean`, `CoreResG.lean`, `Fam/LinkDefs.lean` and
+* The claim lists, compiled at each entry size (`B1.Digest.listFnsAll`): `scripts/core-mode/monocall.py`
+  writes the checks of `child_claim_list_mono` and its callees at each size (`EndExec.MonoOk`'s fields,
+  over `Fn/child_claim_list_mono/`), and `anylink.py` the links of `child_claim_list_any`, one a size
+  (their origins and parameters read from the rule file, `ANY_ORIGIN`, `ANY_PARAMS`); the shared
+  `CoreRes.lean`, `CoreResG.lean`, `Fam/LinkDefs.lean` and
   `EndExecCoreLink.lean` read their callers' cells `2` (the entries parameter) and `5` (the bound
   times `g`), so a change to that frame layout is an edit there.
 * `Fam/CarryDefs.lean`'s `carried`: the callees whose parameters carry a fact down (`main_loop0`,
   `main_loop1`, `main_loop6`, `main_loop7`, `verify_sub`, two `log2_ceil_in_the_exponent`
-  specializations, `certify_placement`, `verify_tables`, `claim_list_chain`, `claim_list_digest`), by
-  parameter position.
+  specializations, `certify_placement`, `verify_tables`, `claim_list_chain` and `claim_list_digest` at each
+  entry size), by parameter position.
 * The ranges the facts carried to callees split the functions into (`resgen.py`'s `DOWN_RANGES`,
   which `down.py` checks, every family in one walk of each body, and `carry.py`, `termcall.py`,
   `monocall.py` and `anylink.py` chain): each from a function named by stable name to the next, the

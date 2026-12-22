@@ -15,7 +15,7 @@ public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
 # The facts carried to callees, in one walk
 
 The families' checks (the carried and nonzero facts `Res.carryG`, `Res.carryNzG`, the exponent bounds
-`CoreMode.carryExpB`, the callers' `Res.callersG`, `Res.callersM`, `Res.callersB`) each walk a whole body and search
+`CoreMode.carryExpB`, the callers' `Res.callersG`, `Res.callersM`) each walk a whole body and search
 its whole spine. `downH` walks it once (`allB`), at the generator's hints (`DownHints`, `Fam/TabDefs.lean`): each
 search over the sub-spine the hints name, each list of functions read through its table (`DownT`, each table pinned to its
 list by `tabOk`). At an atom it checks the carried facts' heap witness and a dynamic allocation's size, at a call site
@@ -90,15 +90,9 @@ callee, a loop. -/
 noncomputable def siteMH (T : NTab (List ℕ)) (fn : Fn) (k : ℕ) (f : FnId) (c : ℕ) : Bool :=
   (T.at c).all fun cs ↦ cs.contains k || (fn.id == f && fn.loop)
 
-/-- **`callersB`'s check of a site by the table of its link's callees**: the callee not linked, or `k` the caller's
-index `o`, or `fn` the callee, a loop. -/
-noncomputable def siteBH (T : NTab Unit) (o : ℕ) (fn : Fn) (k : ℕ) (f : FnId) (c : ℕ) : Bool :=
-  (T.at c).isEmpty || Nat.beq k o || (fn.id == f && fn.loop)
-
 /-! ## Every family in one walk -/
 
-/-- **The tables the families read**, each pinned to its list by `tabOk` (`Gen/DownTab.lean`), and the index of the
-linked callees' caller. -/
+/-- **The tables the families read**, each pinned to its list by `tabOk` (`Gen/DownTab.lean`). -/
 structure DownT where
   carried : NTab (ℕ × Kd)
   cnz : NTab ℕ
@@ -108,8 +102,6 @@ structure DownT where
   term : NTab ℕ
   gl : NTab (List ℕ)
   mono : NTab ℕ
-  any : NTab Unit
-  anyO : ℕ
 
 /-- **A function's hints**: the sub-spines of the carried facts' searches (over `Bridge.spine`), of the nonzero facts'
 and of the exponent bounds' (over `Memory.spineE`), each a bitset. -/
@@ -122,7 +114,7 @@ structure DownHints where
 noncomputable def siteD (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId)
     (args : List V) (c : ℕ) : Bool :=
   siteCH D.carried fn spA c args && siteNzH D.cnz kv spN c args && siteExpH D.exp fn spX c args &&
-    siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c && siteBH D.any D.anyO fn k f c
+    siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c
 
 /-- A dynamic allocation's size nonzero in `K`. -/
 noncomputable def nzAtom (kv : List V) (sp : List Ev) : Atom → Bool
@@ -232,7 +224,7 @@ noncomputable def siteExpHA (A : List (List (List Ev))) (T : NTab (ℕ × ℕ ×
 noncomputable def siteDA (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT) (fn : Fn)
     (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId) (args : List V) (c : ℕ) : Bool :=
   siteCHA C D.carried fn spA c args && siteNzH D.cnz kv spN c args && siteExpHA A D.exp fn spX c args &&
-    siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c && siteBH D.any D.anyO fn k f c
+    siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c
 
 theorem siteDA_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId)
     (args : List V) :

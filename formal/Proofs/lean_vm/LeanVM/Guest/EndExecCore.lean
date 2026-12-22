@@ -681,7 +681,8 @@ theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true)
 theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
     (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
-    (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
+    (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j)
+    (hLk : ∀ L ∈ Res.anyLinks, LinkOk L) :
     CoreHonAll Ks (XOf Y) := by
   intro r hr K hK Cf hCf hent s i hon' hi hpc
   obtain ⟨f, hf, hcode, hentry, -⟩ := certs.fn K hK
@@ -880,7 +881,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
               (fun x hx ↦ gwFam_inst hr hI hIt hfind (fun v hv ↦ CoreMode.setG_eq hv) hng (CoreMode.gwR_setG hgs) hx)
               (fun x hx ↦ by rw [CoreMode.vgSub_none hvk] at hx; cases hx)
           · rw [List.isEmpty_iff.mp hgle] at h; cases h
-      · -- a loop callee of `anyLink`: its ghost word its caller's frame address
+      · -- a loop callee of a link of `anyLinks`: its ghost word its caller's frame address
         simp only [CoreMode.alGl, Bool.and_eq_true, Nat.beq_eq] at hal
         obtain ⟨⟨⟨hany, hgh⟩, hng⟩, hgw0⟩ := hal
         have hnp : Cf.fn.params.length < CoreMode.GB := (CoreMode.ngB_spec hng).1.1

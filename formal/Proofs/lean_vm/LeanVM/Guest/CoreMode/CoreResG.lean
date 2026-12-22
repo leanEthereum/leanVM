@@ -164,14 +164,14 @@ noncomputable def resOk (Cf : CFun) : Bool := Cf.H.res.all (resFamG Cf.fn Cf.xc 
 /-- **The ghost family's links** (`ml`): its caller's cells as its function's data says (`mlK`: the entries table
 its one ghost slot, the bound its parameter `limit`); it names no ghost value. -/
 noncomputable def mlGl (Cf : CFun) : Bool :=
-  (mlK Cf.fn).any (fun p ↦ decide (Cf.gl = p.2.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 1 && ngB Cf.fn
+  (mlK Cf.fn).any (fun p ↦ decide (Cf.gl = p.2.2.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 1 && ngB Cf.fn
 
-/-- **A loop callee of `anyLink`'s links**: its caller's cell `2` its entries parameter, cell `5` its bound parameter
-times `g` (`anyLink`'s), its caller's frame address its one ghost slot, after its parameters; it names no ghost
-value. -/
+/-- **A loop callee of one of `anyLinks`' links**: its caller's cell `2` its entries parameter, cell `5` its bound
+parameter times `g` (the link's), its caller's frame address its one ghost slot, after its parameters; it names no
+ghost value. -/
 noncomputable def alGl (Cf : CFun) : Bool :=
-  Res.anyLink.fams.any (fun F ↦ Cf.fn.id == F.1 &&
-    decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) &&
+  Res.linkFam Res.anyLinks Cf.fn
+      (fun F ↦ decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1), (0, Cf.fn.params.length, 0)])) &&
     Nat.beq Cf.H.sig.ghosts 1 && ngB Cf.fn && Cf.H.sig.gw.isEmpty
 
 /-- **Own parameter words as the ghost slots** (`HSig.gw`): ghost `j` the word at the `j`-th cell, one per ghost, over
@@ -208,13 +208,15 @@ theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : g
     hci] at h2
   exact Option.some.inj h2
 
-/-- **`glOk` of a function no ghost family names** (`cmK`, `stK`, `mlK` none): no linked cell, or `anyLink`'s, with
-no ghost; or its own parameter words as its ghost slots (`gwSlots`); or a loop callee of `anyLink` (`alGl`). -/
+/-- **`glOk` of a function no ghost family names** (`cmK`, `stK`, `mlK` none): no linked cell, or a link's of
+`anyLinks`, with no ghost; or its own parameter words as its ghost slots (`gwSlots`); or a loop callee of one of
+`anyLinks` (`alGl`). -/
 noncomputable def glTail (Cf : CFun) : Bool :=
-  ((Cf.gl.isEmpty || Res.anyLink.fams.any fun F ↦ Cf.fn.id == F.1 && decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
+  ((Cf.gl.isEmpty ||
+      Res.linkFam Res.anyLinks Cf.fn fun F ↦ decide (Cf.gl = [(2, F.2.1, 0), (5, F.2.2, 1)]))
     && Nat.beq Cf.H.sig.ghosts 0 && Cf.H.sig.gw.isEmpty) || (Cf.gl.isEmpty && gwSlots Cf) || alGl Cf
 
-/-- **The caller's cells linked** (`CFun.gl`), of a family: none, or those of a callee of `anyLink` (a read of
+/-- **The caller's cells linked** (`CFun.gl`), of a family: none, or those of a callee of one of `anyLinks` (a read of
 its caller's entries table, `Fam/LinkDefs.lean`): the caller's cell `2` its entries parameter, cell `5` its bound
 parameter times `g`, with no ghost slot, or for a loop the same and its caller's frame address its one ghost slot
 (`alGl`); for a ghost family specialization its function's (`mlGl`); for a stream-cursor loop its caller's

@@ -261,7 +261,7 @@ LeanVM/Guest/B1/KeccakGkr/LayerCLift1.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/LayerCSpec.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/PlainCompleteIn.lean keccak_plain_rounds__L
 LeanVM/Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
+LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono__L
 LeanVM/Guest/CoreMode/Fn/column_selector/ResCs.lean column_selector__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@GlLQ gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@gll_next gkr_layer__L_loop0
@@ -379,8 +379,7 @@ LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs_eq gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopParams_eq gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@gl_idx gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glParams_eq gkr_layer__L
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@monoSite_of child_claim_list_mono
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@nzVal_ml0 child_claim_list_mono_last__L0
+LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean child_claim_list_mono__L
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResMR.lean child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStL.lean@LayQ keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@stArgs keccak_layer__L

@@ -17,8 +17,8 @@ public import LeanVM.Guest.Memory.SizeTotal
 /-!
 # Linking a callee's parameters to its caller's frame
 
-A callee reads `[pE]·[x]^4`, `x` range-checked against its parameter `pL`, and the residual asks
-that this lie inside its caller's table: the run of four cells from `[[1]·g^2]·g^(4j)`, `j` below the
+A callee reads `[pE]·[x]^C`, `C` the cells of an entry, `x` range-checked against its parameter `pL`, and the
+residual asks that this lie inside its caller's table: the run of `C` cells from `[[1]·g^2]·g^(C j)`, `j` below the
 exponent of `[[1]·g^5]`, header cell `1` naming the caller's frame. A `Link` names the
 callees (`fams`: function, the indices of `pE` and `pL` among its parameters) and their caller `o`,
 whose cell `2` holds its entries parameter `uE` and cell `5` its bound `uL = w · c`, `c = g`; the
@@ -27,8 +27,8 @@ callees get `uE` and `w`. A loop callee passes them on along its tail calls.
 The checks: `originB` (the caller: its cells, the bound's atoms on every path, its call sites of the
 callees passing `uE` and `w`, each a site of its plumbing); `calleeB` (each callee: `pE` and `pL` no
 loop counter, a loop not calling itself before its tail); `callersB` (a function calling a callee
-is the caller, or the callee itself, a loop); `callersG`, `callersM` the same against `(callee, caller)` and
-`(callee, callers)` pairs.
+is the caller, or the callee itself, a loop), `callersL` of several links; `callersG`, `callersM` the same against
+`(callee, caller)` and `(callee, callers)` pairs, a link's being `Link.callerPairs`.
 -/
 
 namespace LeanVM.Guest.Res
@@ -79,6 +79,24 @@ noncomputable def calleeB (F : FnId × ℕ × ℕ) : Bool :=
 loop. -/
 noncomputable def callersB (L : Link) (fn : Fn) : Bool :=
   sitesB (fun f _ _ => !(L.fams.any (·.1 == f)) || fn.id == L.o || (fn.id == f && fn.loop)) fn.body
+
+/-- A callee of one of the links `Ls`, its entry `F` there (the indices of its entries and bound parameters) passing
+`p`. -/
+noncomputable def linkFam (Ls : List Link) (fn : Fn) (p : FnId × ℕ × ℕ → Bool) : Bool :=
+  Ls.any fun L => L.fams.any fun F => fn.id == F.1 && p F
+
+theorem linkFam_spec {Ls : List Link} {fn : Fn} {p : FnId × ℕ × ℕ → Bool} (h : linkFam Ls fn p = true) :
+    ∃ L ∈ Ls, ∃ F ∈ L.fams, fn.id = F.1 ∧ p F = true := by
+  obtain ⟨L, hL, hF⟩ := List.any_eq_true.mp h
+  obtain ⟨F, hF, hp⟩ := List.any_eq_true.mp hF
+  rw [Bool.and_eq_true, beq_iff_eq] at hp
+  exact ⟨L, hL, F, hF, hp⟩
+
+/-- **The callers' check of one function**, of each of several links. -/
+noncomputable def callersL (Ls : List Link) (fn : Fn) : Bool := Ls.all fun L => callersB L fn
+
+/-- A link's callees, each with the link's caller: its `(callee, caller)` pairs. -/
+def Link.callerPairs (L : Link) : List (FnId × FnId) := L.fams.map fun F => (F.1, L.o)
 
 /-- **The callers' check of one function** against `(callee, caller)` pairs: a call of a listed
 callee is its caller's, or its own, a loop. -/

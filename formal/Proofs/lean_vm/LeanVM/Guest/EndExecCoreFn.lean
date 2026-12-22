@@ -95,24 +95,24 @@ def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
 /-- **A ghost family specialization's reads and links** (`CoreMode.mlK`) at every honest instance whose header cell `1`
 holds its caller's frame: ghost words at which its reads (`CoreMode.mlSub`) hold, and its caller's cells linked as its
 entry says (`CoreMode.mlGl`) holding there. -/
-def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
+def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
       r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
         (∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = c.2.2.2.2.2.2 → Cf.H.sig.ghosts = 1 →
+        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = c.2.2.2.2.2.2.2 → Cf.H.sig.ghosts = 1 →
           CoreMode.GlF r.img Cf.gl I.fp
             (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
 
 /-- **A frame loop's reads and links** (`CoreMode.cmK`) at every honest instance whose header cell `1` holds its
 caller's frame: ghost words at which its reads (`CoreMode.cmSub`) hold, and its caller's cells linked as its entry
 says (`CoreMode.cmGl`) holding there. -/
-def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
+def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
       r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
         (∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = CoreMode.loopGl Cf.fn.params.length c.2.2.2.2.2 →
+        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = CoreMode.loopGl Cf.fn.params.length c.2.2.2.2.2.2 →
           Cf.H.sig.ghosts = 3 → CoreMode.GlF r.img Cf.gl I.fp
             (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
 

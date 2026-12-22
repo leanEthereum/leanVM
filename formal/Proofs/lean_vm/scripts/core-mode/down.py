@@ -4,7 +4,7 @@ body (`Res.downH`, `CoreMode/Fam/DownDefs.lean`) at its hints (`carrywit.py`): t
 `DownTab.lean`), each range's walk (`Down{k}.lean`, `resgen.DOWN_RANGES`), which imports only definitions, and each
 family's range theorems (`DownOk.lean`): the carried and nonzero facts (`Res.carryG`, `Res.carryNzG`), the exponent
 bounds (`CoreMode.carryExpB`, its list from `termcall.py`), and the callers' checks of `termCallers`, `glCallers`,
-`monoCallers` and `anyLink`, which the families' aggregates (`CarryOk`, `ExpCarry`, `TermCallers`, `GlCallers`,
+`monoCallers` and `anyLinks`, which the families' aggregates (`CarryOk`, `ExpCarry`, `TermCallers`, `GlCallers`,
 `MonoWalkOk`, `AnyLinkOk`) chain.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/down.py [--check]"""
@@ -33,8 +33,9 @@ FAMS = [('carry', 'carryG', 'downH_carryG (D := downT) (tabOk.all carriedT_ok)')
         ('expCarry', 'CoreMode.carryExpB CoreMode.FnReg.expCarry', 'downH_carryExp (D := downT) expCarryT_ok'),
         ('termCallers', 'callersG termCallers', 'downH_term (D := downT) termT_ok'),
         ('glCallers', 'callersM glCallers', 'downH_gl (D := downT) glT_ok'),
-        ('monoCallers', 'callersG monoCallers', 'downH_mono (D := downT) monoT_ok'),
-        ('anyCallers', 'callersB anyLink', 'downH_any (D := downT) anyT_ok rfl')]
+        ('monoCallers', 'callersG monoCallers',
+         'downH_mono (D := downT) (tabIn_of_subset (fun _ h ↦ List.mem_append_left _ h) monoT_ok)'),
+        ('anyCallers', 'callersL anyLinks', 'downH_links (D := downT) anyPairs_ok')]
 
 
 def ntab(entries, val):
@@ -130,13 +131,14 @@ def render():
              'namespace LeanVM.Guest.Res\n\n@[expose] public section\n\n'
              '/-- `termCallers` by function index. -/\nkernel_lit termT : NTab ℕ := NTab.ofNamedK id termCallers\n\n'
              '/-- `glCallers` by function index. -/\nkernel_lit glT : NTab (List ℕ) := NTab.ofNamedK id glCallers\n\n'
-             '/-- `monoCallers` by function index. -/\nkernel_lit monoT : NTab ℕ := NTab.ofNamedK id monoCallers\n\n'
-             '/-- `anyLink`\'s callees by function index. -/\n'
-             'kernel_lit anyT : NTab Unit := NTab.ofNamedK (fun _ ↦ ()) anyLink.fams\n\n'
+             '/-- The claim lists\' callees with their callers: the gap walks\' (`monoCallers`) and the links\' of\n'
+             '`anyLinks`. -/\n'
+             'noncomputable def listCallers : List (FnId × FnId) := monoCallers ++ anyLinks.flatMap Link.callerPairs\n\n'
+             '/-- `listCallers` by function index. -/\nkernel_lit monoT : NTab ℕ := NTab.ofNamedK id listCallers\n\n'
              '/-- **The tables of the facts carried to callees**: the generator\'s, pinned to their lists by `tabOk`, and\n'
              'the callers\' lists\' built from them by the kernel once (`kernel_lit`). -/\n'
              'noncomputable def downT : DownT :=\n'
-             '  ⟨carriedT, carriedNzT, nzUpT, ownNzT, expCarryT, termT, glT, monoT, anyT, anyLink.o⟩\n\n'
+             '  ⟨carriedT, carriedNzT, nzUpT, ownNzT, expCarryT, termT, glT, monoT⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n')
     files[mod] = ''.join(t)
     ok = [header('LeanVM.Guest.CoreMode.Gen.DownOk', 'Each family carried to callees, by range, from its walk.')]
@@ -149,7 +151,10 @@ def render():
                       '  rw [show downT.%s = %sT by rw [downT], ← %sT_eq, NTab.ofNamedK_eq]; exact ofNamed_all _ _\n\n'
                       % (f, l, f, phi, f, f, f)
                       for f, l, phi in (('term', 'termCallers', 'id'), ('gl', 'glCallers', 'id'),
-                                        ('mono', 'monoCallers', 'id'), ('any', 'anyLink.fams', '(fun _ ↦ ())'))))
+                                        ('mono', 'listCallers', 'id'))) +
+              '/-- The table of the claim lists\' callers holds each link\'s pairs. -/\n'
+              'theorem anyPairs_ok : ∀ L ∈ anyLinks, tabIn L.callerPairs downT.mono id = true := fun L hL ↦\n'
+              '  tabIn_of_subset (fun _ h ↦ List.mem_append_right _ (List.mem_flatMap.mpr ⟨L, hL, h⟩)) monoT_ok\n\n')
     wins = resgen.down_windows()
     for k, (a, m) in enumerate(resgen.down_ranges()):
         mod = 'LeanVM.Guest.CoreMode.Gen.Down%d' % k
