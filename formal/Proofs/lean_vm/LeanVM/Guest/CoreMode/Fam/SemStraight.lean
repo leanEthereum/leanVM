@@ -18,8 +18,8 @@ A body of atoms, calls and conditional calls before its `ret` has one path, whos
 * `call_mem_slEvs`: a call event is a call statement's, or a conditional call's whose condition is not zero;
 * `straight_atom`: its atoms hold where its path's events do;
 * `straight_semF`: the obligations, where the contracts of the functions it calls need no cell at entry, no run is
-  exempt from the static checks, and each cell of the return set is an atom's write or in the return set of a call
-  event.
+  exempt from the static checks, and each cell of the return set is written by an event of the path or is in the
+  semantic return set of a call event.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -68,8 +68,9 @@ theorem straight_atom {rd : Reader} {body pre : List Stmt} {vs0 : List V} (hst :
 
 /-- **A straight-line body's obligations**, its statements `pre` before `ret vs0`, its contract `S`: where the
 contract of each function it calls, its own included, has the call's slot counts and needs no cell at entry (`hcall`),
-no run is exempt from the static checks, and each cell of the return set is an atom's write or in the return set of a
-call event (`hret`). -/
+no run is exempt from the static checks, and each cell of the return set is written by an event of the path (`EvWS`:
+an atom's write, `atom_mem_slEvs`, or a cell or run a call's heap signature guarantees) or is in the semantic return
+set of a call event (`hret`). -/
 theorem straight_semF {rd : Reader} {Cf : CFun} {pre : List Stmt} {vs0 : List V} {S : SemC}
     (hst : pre.all Stmt.straight = true) (hbody : Cf.fn.body = pre ++ [.ret vs0])
     (hsm : Cf.sm Cf.fn.id = some S) (hnp : S.np = Cf.fn.params.length) (hnr : S.nr = vs0.length)
@@ -77,7 +78,7 @@ theorem straight_semF {rd : Reader} {Cf : CFun} {pre : List Stmt} {vs0 : List V}
       S'.np = args.length ∧ S'.nr = rets.length ∧ ∀ y, ¬ S'.pre rd (args.map σ) y)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hret : ∀ y, S.post rd (Cf.fn.params.map σ ++ vs0.map σ) y →
-      (∃ a, Stmt.atom a ∈ pre ∧ Writes σ a y) ∨
+      (∃ e ∈ pre.flatMap (slEvs σ), EvWS Cf.sigOf σ e y) ∨
         ∃ g args rets S', Ev.call g args rets ∈ pre.flatMap (slEvs σ) ∧ Cf.sm g = some S' ∧
           S'.post rd ((args ++ rets).map σ) y) :
     SemF Cf rd σ := by
@@ -112,8 +113,8 @@ theorem straight_semF {rd : Reader} {Cf : CFun} {pre : List Stmt} {vs0 : List V}
     rw [hsm, Option.some.injEq] at hT
     subst hT
     obtain ⟨rfl, rfl⟩ := hw hwk
-    rcases hret y hy with ⟨a, ha, hwr⟩ | ⟨g, args, rets, S', he, hS', hp⟩
-    · exact .inl (.inr ⟨.atom a, atom_mem_slEvs ha, hwr⟩)
+    rcases hret y hy with ⟨e, he, hwr⟩ | ⟨g, args, rets, S', he, hS', hp⟩
+    · exact .inl (.inr ⟨e, he, hwr⟩)
     · exact .inr (.inl (.inr ⟨g, args, rets, S', he, hS', hp⟩))
 
 end
