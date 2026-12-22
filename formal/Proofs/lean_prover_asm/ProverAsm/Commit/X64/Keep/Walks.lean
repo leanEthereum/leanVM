@@ -361,6 +361,27 @@ theorem wT_ok : (edgeOk2 [] cT cL 4 wT.S0 [(0, 1272, 1312)] = true ∧ writesWit
       (cT.dirty ++ limT ++ climC).all (covered (σC 0) [] cT cC) = true) := by
   decide +kernel
 
+/-! ### The plan keeping nothing: `free` from `cFr`, `memcpy` from `cF` -/
+
+/-- `wFr`'s one leaf, `free`'s call of the window's buffer (ghost 42), RSP the callees' return slot. -/
+theorem wFr_regs : wFr.S0.reg .rdi = some (.var 42) ∧ wFr.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- **`free`'s call to `cF`**: no result, the callees' return slot written. -/
+theorem wFr_ok : callOk2 [] [] [] cFr cF 4 wFr.S0 [(0, 0, 8)] [] [] = true ∧
+    writesWithin wFr.S0 [(0, 0, 8)] = true ∧ (cFr.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] cFr cF) = true := by
+  decide +kernel
+
+/-- `wF`'s one leaf, `memcpy` of the builder at `1344` (RSI) to `480` (RDI), `328` bytes (RDX). -/
+theorem wF_regs : wF.S0.reg .rdi = some (.ptr 0 488) ∧ wF.S0.reg .rsi = some (.ptr 0 1352) ∧
+    wF.S0.reg .rdx = some (.lit 328) ∧ wF.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+
+/-- **`wF`'s `memcpy` call to `cC2`**, writing what `wT`'s leaves but the loop's write. -/
+theorem wF_ok : callOk2 [] [] [] cF cC2 4 wF.S0 limT climC [] = true ∧ writesWithin wF.S0 limT = true ∧
+    (cF.dirty ++ limT ++ climC).all (covered [] [] cF cC2) = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Commit.X64.Keep
