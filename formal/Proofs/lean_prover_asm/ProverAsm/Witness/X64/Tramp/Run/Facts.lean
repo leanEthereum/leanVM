@@ -512,15 +512,6 @@ def ColDone (x : Ctx) (a b : Nat) (d : DataMem) : Prop :=
     WordAt d (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t + i))) 8
       (colVal x (s * x.n + 512 * t + i)).toNat
 
-/-- **A GOT slot as the loader's**: the word the runtime's `GotSlots` gives, as `GotAt`'s bytes. -/
-theorem bytesAt_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) :
-    BytesAt d a (Int.toBytes 8 v.toInt) := fun i hi ↦ by
-  have hi' : i < 8 := by simpa only [Int.toBytes_length] using hi
-  have hv := Sym.toBytes_setWidth v 8 i hi'
-  simp only [BitVec.setWidth_eq] at hv
-  rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hv
-  rw [hv, WordAt.byte h hi', byteOf_eq]
-
 /-- A word from its bytes, as a cut's known word states them. -/
 theorem wordAt_of_known {d : DataMem} {a v : BitVec 64} {o : Nat}
     (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf v i)) :

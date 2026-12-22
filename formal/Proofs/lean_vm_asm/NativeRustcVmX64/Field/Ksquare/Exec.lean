@@ -27,7 +27,7 @@ set_option Elab.async false
 sym_part r := exec b0 (frameS 0)
 
 public theorem c : (r.out.reg .rax).map (fun v ↦ Lin.checkN 200 v
-    (reduceS (spreadS (.reg .rdi)) (spreadS (shrS (.reg .rdi) 32)))) = some true := by
+    (Lin.reduceS (Lin.spreadS (.reg .rdi)) (Lin.spreadS (shrS (.reg .rdi) 32)))) = some true := by
   decide +kernel
 
 public theorem exit_eq : r.exit = .ret (.load 0 0 8) := by decide +kernel
