@@ -30,6 +30,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrClmul",
   "ProverAsmModelKeccakGkrStage",
+  "ProverAsmModelExecute",
 ]
 
 [leanOptions]
@@ -326,3 +327,9 @@ globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
 name = "ProverAsmModelKeccakGkrStage"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]
+
+# The executor's model (`cpu/execute.rs`, the serial path) and its equivalence to `Exec.execute`.
+[[lean_lib]]
+name = "ProverAsmModelExecute"
+roots = []
+globs = ["ProverAsm.Model.Execute.+"]
