@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier LeanVM.Parameters
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.Field.Powers (gOf_keep gOf_given)
@@ -53,12 +54,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState} {D : BitVec 64 → Prop}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d1 d2 : MachineData}
 
 /-- **The run across a runtime call** from `d1` (RSP `128` below the entry's) that gives back
 nothing of the run's: its scratch stack is below the frame. -/
-theorem Run.call (hpre : SwPre rt S σ D sh c pp wp first count m0)
+theorem Run.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hf : Frame rt σ σc (W S D m0) D m0 d1) (hr : rspOf d1 = rspOf m0 - BitVec.ofNat 64 frameBytes)
     {G : BitVec 64 → Prop} (hpost : RtPost rt S σc σ2 G d1 d2)
     (hG : ∀ p, G p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p) :
@@ -68,7 +70,7 @@ theorem Run.call (hpre : SwPre rt S σ D sh c pp wp first count m0)
 
 /-- **A block of the run keeps its bytes** across a runtime call from `d1` that gives back none of
 them. -/
-theorem block_keep (hpre : SwPre rt S σ D sh c pp wp first count m0)
+theorem block_keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hf : Frame rt σ σc (W S D m0) D m0 d1) (hr : rspOf d1 = rspOf m0 - BitVec.ofNat 64 frameBytes)
     {G : BitVec 64 → Prop} (hpost : RtPost rt S σc σ2 G d1 d2) {b : BitVec 64 × Nat}
     (hb : b ∈ σc.live) (hborn : ∀ p, InRange b.1 b.2 p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p)
@@ -106,7 +108,7 @@ theorem base_regions {A : Cut} (hArs : A.rs = baseRs) {g : Nat → BitVec 64}
     show (2 : Nat) = Reg64.rcx.idx from rfl, hfix.regs .rcx, hl.malloc, hl.free, hl.table]
 
 /-- **The base regions are data memory at the entry.** -/
-theorem base_mapped0 (hpre : SwPre rt S σ D sh c pp wp first count m0) {A : Cut}
+theorem base_mapped0 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) {A : Cut}
     (hArs : A.rs = baseRs) {g : Nat → BitVec 64} (hfix : Fixed m0 frameBytes g) (hl : Labs g)
     {r : Nat} {b : BitVec 64} {n : Nat} (hb : (A.regions g)[r]? = some (b, n)) {i : Nat}
     (hi : i < n) : (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
@@ -132,13 +134,15 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 /-- **`malloc`'s call**: from a cut over the base regions with `EqF`, a walk's call leaf of
 `malloc(24 · len)` (back at `43`) under `σs`, which gives `slot_log` and keeps the other ghosts;
 `malloc`'s contract, then `mC` with `PM`. -/
-theorem call_malloc (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocSpec rt S)
+theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hmal : MallocSpec rt S)
     {A : Cut2} (hArs : A.rs = baseRs) (hAb : A.born = [])
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH A P g st) (hE : EqF rt S σ D m0 sh c g st.data)
@@ -288,7 +292,7 @@ theorem slotLog_deep {sh : Shape} (h : 24 < sh.depth) : sh.slotLog = 0 := by
     LeanVM.bitLength]
 
 /-- **From `eC`**: `depth ≤ 24` to the division's cut, else `malloc(1536)` (`slot_log = 0`). -/
-theorem edgeE (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocSpec rt S)
+theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ D m0 sh c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -345,7 +349,7 @@ theorem edgeE (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocS
       rw [ok_wE_malloc.2.2.2]; rfl
 
 /-- **From `d1C`**: `malloc(1536 << slot_log)`. -/
-theorem edgeD1 (hpre : SwPre rt S σ D sh c pp wp first count m0) (hmal : MallocSpec rt S)
+theorem edgeD1 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ D m0 sh c) g st) :
     Eventually (step1 Host.exe)

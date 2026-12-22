@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier LeanVM.Parameters
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.Field.Powers (gOf_keep gOf_given)
@@ -44,7 +45,8 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop} {sh : Shape}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 
 omit [Kraken.Labels] in
@@ -57,7 +59,7 @@ theorem inRange_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64)
 
 /-- **A byte the run's blocks hold is not the frame's**: it was the runtime's, unmapped or `D`'s at
 the entry. -/
-theorem born_not_fr (hpre : SwPre rt S σ D sh c pp wp first count m0) {p : BitVec 64}
+theorem born_not_fr (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) {p : BitVec 64}
     (h : σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p) : ¬ Fr m0 p := fun hf ↦ by
   have hs := frame_scratchRet hpre.rt.1 hf
   rcases h with h | h | h
@@ -76,7 +78,8 @@ theorem Run.noWrap {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b
   exact (hf.2.2.1.2.2 b (hbl b hb).1).2.1
 
 /-- **`eq`'s entries where only the frame changes.** -/
-theorem eqv_step (hpre : SwPre rt S σ D sh c pp wp first count m0) {bl : List (BitVec 64 × Nat)}
+theorem eqv_step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {bl : List (BitVec 64 × Nat)}
     (h : Run rt S σ D m0 bl d) {b : BitVec 64} {N : Nat} (hb : (b, 24 * N) ∈ bl)
     {f : Nat → E} (hv : ∀ x < N, EAt d.dmem (b + BitVec.ofNat 64 (24 * x)) (f x))
     (hs : SameOutside d.dmem d'.dmem (Fr m0)) :
@@ -89,7 +92,8 @@ theorem eqv_step (hpre : SwPre rt S σ D sh c pp wp first count m0) {bl : List (
     exact hs _ (born_not_fr hpre ((hbl _ hb).2 _ (inRange_add (by omega) (by simp at hnw; omega))))
 
 /-- **`EqF` across a walk that writes the frame**, the ghosts `18` to `23` kept. -/
-theorem EqF.step (hpre : SwPre rt S σ D sh c pp wp first count m0) {g g' : Nat → BitVec 64}
+theorem EqF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {g g' : Nat → BitVec 64}
     (h : EqF rt S σ D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 23 → g' j = g j)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) (hs : SameOutside d.dmem d'.dmem (Fr m0)) :
     EqF rt S σ D m0 sh c g' d' := by
@@ -106,11 +110,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 /-- **The division**: from `d0C`, `divb %r15b` as one step, to `d1C` with AL `24 / depth`. -/
-theorem edgeD (hpre : SwPre rt S σ D sh c pp wp first count m0)
+theorem edgeD (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ D m0 sh c) g st) :
     Eventually (step1 Host.exe)

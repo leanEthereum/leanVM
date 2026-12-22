@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi get?_of_wordAt apart_of_notIn)
 
@@ -47,7 +48,8 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop} {sh : Shape}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 theorem g0_labs : Labs (g0 m0) := by
@@ -55,12 +57,13 @@ theorem g0_labs : Labs (g0 m0) := by
     (show entryG _ _ _ _ = _; unfold entryG; rw [dite_eq_left ⟨by decide, by decide⟩]; rfl)
 
 /-- The stack the call gives, as numbers. -/
-theorem stack_toNat (hpre : SwPre rt S σ D sh c pp wp first count m0) :
+theorem stack_toNat (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) :
     (rspOf m0 - BitVec.ofNat 64 (S + frameBytes)).toNat = (rspOf m0).toNat - (S + frameBytes) :=
   toNat_sub_of_le hpre.rt.1.1
 
 /-- **A range of the precondition is no outer memory.** -/
-theorem Area.not_out (hpre : SwPre rt S σ D sh c pp wp first count m0) {a : BitVec 64} {n : Nat}
+theorem Area.not_out (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {a : BitVec 64} {n : Nat}
     (h : Area S σ D m0 a n) {i : Nat} (hi : i < n) : ¬ Out S σ D m0 (a + BitVec.ofNat 64 i) := by
   rintro (h' | h' | h')
   · exact (h.2.2.2.2 i hi).1 h'
@@ -76,7 +79,7 @@ theorem Area.not_out (hpre : SwPre rt S σ D sh c pp wp first count m0) {a : Bit
   · exact (h.2.2.2.2 i hi).2 h'
 
 /-- **A GOT slot is no outer memory.** -/
-theorem got_not_out (hpre : SwPre rt S σ D sh c pp wp first count m0) {l : Label}
+theorem got_not_out (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) {l : Label}
     (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : ¬ Out S σ D m0 (gotAddr l + BitVec.ofNat 64 i) := by
   rintro (h' | h' | h')
   · exact (hpre.rt.2.2.2.2.1.1 l hl).2.2 i hi h'
@@ -89,7 +92,7 @@ theorem got_not_out (hpre : SwPre rt S σ D sh c pp wp first count m0) {l : Labe
   · exact hpre.dNotGot l hl i hi h'
 
 /-- **The frame is no outer memory.** -/
-theorem frame_not_out (hpre : SwPre rt S σ D sh c pp wp first count m0) {p : BitVec 64}
+theorem frame_not_out (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 frameBytes) (frameBytes + 8) p) :
     ¬ Out S σ D m0 p := by
   have hT := hpre.rt.1.1
@@ -117,13 +120,14 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop} {sh : Shape}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 theorem g0_low {j : Nat} (hj : j < 18) : g0 m0 j = fixedG m0 frameBytes j := entryG_low hj
 
 /-- **The entry**: the caller's state at `slot_weights`' address is at the entry cut. -/
-theorem at_entry (hpre : SwPre rt S σ D sh c pp wp first count m0) :
+theorem at_entry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) :
     At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hlab : Labs (g0 m0) := g0_labs
   obtain ⟨F, hF⟩ : ∃ F, F = rspOf m0 - BitVec.ofNat 64 frameBytes := ⟨_, rfl⟩
@@ -211,17 +215,17 @@ theorem at_entry (hpre : SwPre rt S σ D sh c pp wp first count m0) :
       List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl <;> simp only at hi
     · show m0.dmem.get? ((entryC.envAt k (g0 m0) m0).base 3 + BitVec.ofNat 64 (0 + i)) =
-        some (byteOf (Kraken.Labels.label! "malloc").toBitVec i)
-      rw [hb3, Nat.zero_add, get?_of_wordAt (hgs.1 "malloc" hm).1 hi, byteOf, Nat.pow_mul]
+        some (Sym.byteOf (Kraken.Labels.label! "malloc").toBitVec i)
+      rw [hb3, Nat.zero_add, get?_of_wordAt (hgs.1 "malloc" hm).1 hi, Sym.byteOf, Nat.pow_mul]
     · show m0.dmem.get? ((entryC.envAt k (g0 m0) m0).base 4 + BitVec.ofNat 64 (0 + i)) =
-        some (byteOf (Kraken.Labels.label! "free").toBitVec i)
-      rw [hb4, Nat.zero_add, get?_of_wordAt (hgs.1 "free" hf).1 hi, byteOf, Nat.pow_mul]
+        some (Sym.byteOf (Kraken.Labels.label! "free").toBitVec i)
+      rw [hb4, Nat.zero_add, get?_of_wordAt (hgs.1 "free" hf).1 hi, Sym.byteOf, Nat.pow_mul]
     · show m0.dmem.get? ((entryC.envAt k (g0 m0) m0).base 5 + BitVec.ofNat 64 (0 + i)) =
-        some (byteOf (BitVec.ofNat 64 gSpillLo) i)
+        some (Sym.byteOf (BitVec.ofNat 64 gSpillLo) i)
       rw [hb5, Nat.zero_add, get?_of_wordAt hpre.table (by omega), spillWord_eq]
       interval_cases i <;> decide
     · show m0.dmem.get? ((entryC.envAt k (g0 m0) m0).base 5 + BitVec.ofNat 64 (8 + i)) =
-        some (byteOf (BitVec.ofNat 64 gSpillHi) i)
+        some (Sym.byteOf (BitVec.ofNat 64 gSpillHi) i)
       rw [hb5, get?_of_wordAt hpre.table (by omega), spillWord_eq]
       interval_cases i <;> decide
   · -- The regions are no outer memory.

@@ -23,6 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier LeanVM.Parameters
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.Field.Powers (gOf_keep gOf_given apart_of_ne)
@@ -65,7 +66,8 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 
 omit [Kraken.Labels] in
@@ -93,7 +95,7 @@ theorem Run.block {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b 
   exact ⟨(hf.2.2.1.2.2 b (hbl b hb).1).1, (hf.2.2.1.2.2 b (hbl b hb).1).2.1, (hbl b hb).2⟩
 
 /-- **Entries of a block keep their values** where the writes miss the frame and a block apart. -/
-theorem entries_keep (hpre : SwPre rt S σ D sh c pp wp first count m0)
+theorem entries_keep (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {bl : List (BitVec 64 × Nat)} (h : Run rt S σ D m0 bl d) {b : BitVec 64} {N : Nat}
     (hb : (b, 24 * N) ∈ bl) {b1 : BitVec 64} {n1 : Nat} (hap : Apart b (24 * N) b1 n1)
     (hnw1 : NoWrap b1 n1) {f : Nat → E}
@@ -118,7 +120,8 @@ theorem entries_keep (hpre : SwPre rt S σ D sh c pp wp first count m0)
 
 /-- **`LoopF` across a walk** that writes the frame and the output's block, the ghosts `18` to `25`
 kept. -/
-theorem LoopF.step (hpre : SwPre rt S σ D sh c pp wp first count m0) {g g' : Nat → BitVec 64}
+theorem LoopF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {g g' : Nat → BitVec 64}
     (h : LoopF rt S σ D m0 sh c g d) (hg : ∀ j, 18 ≤ j → j ≤ 25 → g' j = g j)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk) (hW : ∀ p, Wk p → Fr m0 p ∨ Hb sh g p) :

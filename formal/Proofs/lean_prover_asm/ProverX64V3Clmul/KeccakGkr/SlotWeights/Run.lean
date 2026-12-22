@@ -21,6 +21,7 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -89,8 +90,8 @@ theorem Frame.drop_gift {G' : BitVec 64 → Prop} (hf : Frame rt σ σc W0 (fun 
     · exact .inr (.inr h')
     · exact h p h'
 
-variable {S : Nat} {D : BitVec 64 → Prop} {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64}
-  {first count : Nat}
+variable {S Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
+  {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat}
 
 omit [Kraken.Labels] in
 /-- The frame's bytes are on the entry's stack, with the return address. -/
@@ -115,7 +116,8 @@ theorem frame_scratch (hs : StackOk m0 (S + frameBytes)) {p : BitVec 64} (hp : F
 
 /-- **A run of the function's own code**: from `d` to `d'`, mapped memory kept and the writes in
 the frame or in the run's blocks. -/
-theorem Run.step (hpre : SwPre rt S σ D sh c pp wp first count m0) {bl : List (BitVec 64 × Nat)}
+theorem Run.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {bl : List (BitVec 64 × Nat)}
     (h : Run rt S σ D m0 bl d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk)
     (hW : ∀ p, Wk p → Fr m0 p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) : Run rt S σ D m0 bl d' := by

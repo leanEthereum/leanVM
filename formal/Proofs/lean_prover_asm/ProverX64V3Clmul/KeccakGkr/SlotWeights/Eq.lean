@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Entry
-public import ProverAsm.Runtime.LibcWitness.Bcmp
+public import ProverAsm.Runtime.Word
 public import ProverX64V3Clmul.Mle.EqEval.Facts
 
 /-!
@@ -22,18 +22,13 @@ namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
+open ProverX64V3Clmul.Mle.FillTab (Disp)
 open LeanVM.Protocol.Verifier LeanVM.Parameters
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- `eq_table`'s point: the claim's past `pack_vars`. -/
-abbrev rOf (sh : Shape) (c : KeccakClaim) : List E := c.point.drop sh.packVars
-
-/-- `eq`'s length. -/
-abbrev nOf (sh : Shape) (c : KeccakClaim) : Nat := 2 ^ (rOf sh c).length
 
 /-- **After `eq_table`**: the labels, the run with `eq`'s table live, the direction flag, `eq`'s
 `Vec` (ghosts `21` to `23`) and its entries. -/
@@ -53,7 +48,8 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop} {sh : Shape}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d : MachineData}
 
 omit [Kraken.Labels] in
@@ -71,21 +67,9 @@ theorem EAt.of_agree {d d' : DataMem} {a : BitVec 64} {e : E} (h : EAt d a e)
   have := hw 0 (by decide) _ (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-omit [Kraken.Labels] in
-/-- A word in memory is the word `wordOf` reads. -/
-theorem word_of_wordAt {dm : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt dm a 8 v) :
-    word dm a = BitVec.ofNat 64 v := by
-  have hget : ∀ i < 8, dm.get? (a + BitVec.ofNat 64 i) =
-      some ((dm.get? (a + BitVec.ofNat 64 i)).getD 0) := fun i hi ↦ by
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (h.1 i hi)
-    rw [hy]
-    rfl
-  unfold word
-  rw [loadInt_of_get? dm a 8 _ hget, Option.getD_some, ofBytes_natCast, BitVec.ofInt_natCast,
-    ← ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes, h.2]
-
 /-- **A range of the precondition keeps its bytes** while memory changes only in the frame. -/
-theorem Area.same (hpre : SwPre rt S σ D sh c pp wp first count m0) {a : BitVec 64} {n : Nat}
+theorem Area.same (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {a : BitVec 64} {n : Nat}
     (h : Area S σ D m0 a n) (hs : SameOutside m0.dmem d.dmem (Fr m0)) {i : Nat} (hi : i < n) :
     d.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
   refine hs _ fun hf ↦ ?_
@@ -103,7 +87,8 @@ theorem Area.same (hpre : SwPre rt S σ D sh c pp wp first count m0) {a : BitVec
   omega
 
 /-- A word of a range of the precondition, while memory changes only in the frame. -/
-theorem Area.wordAt (hpre : SwPre rt S σ D sh c pp wp first count m0) {a : BitVec 64} {n : Nat}
+theorem Area.wordAt (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    {a : BitVec 64} {n : Nat}
     (h : Area S σ D m0 a n) (hs : SameOutside m0.dmem d.dmem (Fr m0)) {o v : Nat} (ho : o + 8 ≤ n)
     (hw : WordAt m0.dmem (a + BitVec.ofNat 64 o) 8 v) : WordAt d.dmem (a + BitVec.ofNat 64 o) 8 v :=
   hw.of_agree fun i hi ↦ by
@@ -133,7 +118,8 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {D : BitVec 64 → Prop}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+  {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 
@@ -163,8 +149,10 @@ theorem scratch_below {dd : MachineData} (hT : S + frameBytes ≤ (rspOf m0).toN
 
 /-- **From the entry to `eq_table`'s return**: past the slice check (else a stop), `eq_table`'s
 contract at the call, then the cut after it. -/
-theorem edgeEntry (hpre : SwPre rt S σ D sh c pp wp first count m0)
-    (hp : Placed OpenSlotWeights.code k) (heq : EqCall rt S σ D m0) {g : Nat → BitVec 64}
+theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
+    (hp : Placed OpenSlotWeights.code k)
+    (heq : EqCall rt S σ D m0 sh c pp)
+    {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ D m0 sh c) g' st') st := by
@@ -257,9 +245,10 @@ theorem edgeEntry (hpre : SwPre rt S σ D sh c pp wp first count m0)
   have hso1 : SameOutside m0.dmem st1.data.dmem (Fr m0) :=
     (hso0.trans (hm.sameOutside_within hA.wf ok_entry.2.1)).mono fun a h ↦ h.elim id
       (inLim_fr (cu := entryC.toCut) rfl hA.fixed hT' (by simp [lim0]))
-  have hPc : EqCallPre rt S σ D m0 (rOf sh c) st1.data := by
+  have hPc : EqCallPre rt S σ D m0 sh c pp st1.data := by
     refine ⟨RtPre.of_push (j := frameBytes) hpre.rt hrsp1 hk1 hso1, by rw [hm.df]; exact hdf,
-      ?_, by rw [hrdi1, hrsp1, ← h17], hrdx1, by rw [hrl]; exact hpre.eqLen, ?_, hso1, hrsp1⟩
+      ?_, by rw [hrdi1, hrsp1, ← h17], hrdx1, by rw [hrl]; exact hpre.eqLen, hn4.2, hrsi1, ?_,
+      hso1, hk1, hrsp1⟩
     · rw [hrsp1, toNat_sub_of_le hT']
       have := hpre.rsp16
       unfold frameBytes at *
@@ -283,7 +272,7 @@ theorem edgeEntry (hpre : SwPre rt S σ D sh c pp wp first count m0)
     rw [← h17, inRange_num rfl (by rw [h17n]; unfold frameBytes at *; omega)]
     unfold frameBytes
     omega
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (heq (rOf sh c)) hPc rfl ok_entry.1
+  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc heq hPc rfl ok_entry.1
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ D a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, hlive, hown⟩ := hq
