@@ -3,6 +3,8 @@ module
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Bus.Layout
 public import Bridge.ProverAsm.Statement.RawVec
+public import Bridge.ProverAsm.Statement.Tables
+public import Common.Clmul.Rust
 public import ProverAsm.Model.Layout.Verifier.Tables
 
 /-!
@@ -213,6 +215,45 @@ def NewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (bs : List (BitV
 
 section
 variable [Host]
+
+/-- `verifier::field::clmul`. -/
+def clmulLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier5field5clmul"
+
+/-- `clmul`'s constants `.LCPI1155_*`, as the pinned assembly holds them: the byte reversal of each
+word (`_0`), the low nibble mask (`_1`), the reversals of a nibble into the high and the low nibble
+(`_2`, `_3`), and the bit classes mod 4 its vector products mask with (`_4` to `_12`). -/
+def clmulRodata : List (Label × List UInt8) :=
+  let c0 := 0x1111111111111111; let c1 := 0x2222222222222222; let c2 := 0x4444444444444444
+  let c3 := 0x8888888888888888
+  [(".LCPI1155_0", [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]),
+    (".LCPI1155_1", List.replicate 16 15),
+    (".LCPI1155_2", [0, 128, 64, 192, 32, 160, 96, 224, 16, 144, 80, 208, 48, 176, 112, 240]),
+    (".LCPI1155_3", [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]),
+    (".LCPI1155_4", wordsLE [c1, c1, c1, c0]), (".LCPI1155_5", wordsLE [c0, c0, c0, c2]),
+    (".LCPI1155_6", wordsLE [c1, c0, c2, c1]), (".LCPI1155_7", wordsLE [c2, c2, c0, c2]),
+    (".LCPI1155_8", wordsLE [c2, c1, c3, c0]), (".LCPI1155_9", wordsLE [c0, c3, c1, c3]),
+    (".LCPI1155_10", wordsLE [c3, c2, c2, c1]), (".LCPI1155_11", wordsLE [c3]),
+    (".LCPI1155_12", wordsLE [c1, c0, c2, c3])]
+
+/-- The constants `clmul` reads with an aligned 16-byte move (`vmovdqa`). -/
+def clmulAligned : List Label := [".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3"]
+
+/-- `clmul(a, b)`'s precondition, with `S` bytes of stack: RDI and RSI the words `a` and `b`; its
+constants at their labels, apart from the stack, those of `clmulAligned` 16-byte aligned. -/
+def ClmulPre (S : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ Statement.TablesAt m S clmulRodata ∧
+    ∀ l ∈ clmulAligned, (Kraken.label! l).toBitVec.toNat % 16 = 0
+
+/-- `clmul`'s postcondition: the callee-saved registers kept; RAX and RDX the low and the high word of
+the carry-less product of `a` and `b` (`NativeRustcVm.Field.clmul`, the Rust transcribed); memory changed
+only on the scratch stack; the direction flag kept. -/
+def ClmulPost (S : Nat) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ reg m' .rax = (NativeRustcVm.Field.clmul (reg m .rdi) (reg m .rsi)).1 ∧
+    reg m' .rdx = (NativeRustcVm.Field.clmul (reg m .rdi) (reg m .rsi)).2 ∧
+    SameOutside m.dmem m'.dmem (scratch m S) ∧ m'.df = m.df
+
+/-- **`clmul`'s contract.** -/
+def ClmulSpec (S : Nat) : Prop := Spec (Kraken.label! clmulLabel) (ClmulPre S) (ClmulPost S)
 
 /-- `<E as Mul>::mul(out, a, b)`'s precondition, with `S` bytes of stack: RDI the 24 bytes of the result, RSI
 and RDX the operands `x` and `y`; the three off the stack. -/
