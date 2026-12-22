@@ -2227,6 +2227,57 @@ theorem vecOk_cmpeq64 {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
 
 /-! ## Every vector instruction -/
 
+omit [Kraken.Labels] in
+/-- A vector of `n` lanes is zero when each lane is. -/
+theorem eq_zero_iff_lanes {n : Nat} (x : BitVec (64 * n)) :
+    x = 0#(64 * n) ↔ ∀ j < n, lane64 x j = 0#64 := by
+  constructor
+  · rintro rfl j _
+    simp [lane64]
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have hj : i / 64 < n := by omega
+    have := congrArg (fun v => v.getLsbD (i % 64)) (h _ hj)
+    simp only [getLsbD_lane64, show i % 64 < 64 by omega, decide_true, Bool.true_and,
+      show 64 * (i / 64) + i % 64 = i by omega, BitVec.getLsbD_zero] at this
+    simp [this]
+
+/-- A conjunction's value is the conjuncts' `all`. -/
+theorem eval_foldr_and (P : Nat → SBool) (l : List Nat) :
+    (l.foldr (fun j acc => SBool.and (P j) acc) (.lit true)).eval env = l.all fun j => (P j).eval env := by
+  induction l with
+  | nil => rfl
+  | cons j l ih => simp only [List.foldr_cons, SBool.eval, ih, List.all_cons]
+
+/-- **`allZero` of a vector's lanes** is its zero test. -/
+theorem eval_allZero {k : Nat} (n : Nat) (hk : k = 64 * n) {ls : List Sym} {x : BitVec k}
+    (h : VecOk env ls x) : (allZero n ls).eval env = (x == 0#k) := by
+  subst hk
+  unfold allZero
+  rw [eval_foldr_and, Bool.eq_iff_iff, List.all_eq_true, beq_iff_eq, eq_zero_iff_lanes]
+  simp only [List.mem_range, SBool.eval, CmpOp.apply, low_W64, Sym.eval, beq_iff_eq]
+  refine forall_congr' fun j => imp_congr_right fun hj => ?_
+  rw [h j (by omega)]
+
+/-- **`VPTEST`** is sound: its flags are Kraken's. -/
+theorem ok_ptest {w : AvxWidth} {a b : AvxRegOrMem w} {S S' : SState} {x : Exit} {m : MachineData}
+    (hwf : env.WFRo) (hm : Match env S m) (h : VStep.ptest a b S = some (S', x)) (p : Std.Rco Int64) :
+    (b.interp m p (fun vb s => a.interp s p (fun va s =>
+      (fun m' => Kraken.Effects.done ⟨m', p.upper⟩)
+        { s with status := { cf := ~~~va &&& vb == 0, pf := false, af := false,
+                             zf := va &&& vb == 0, sf := false, of := false } }))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.ptest, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨lb, hb, la, ha, rfl, rfl⟩ := h
+  have hk := bits_eq_lanes w
+  exact hm.readV hwf hb p fun vb hvb => hm.readV hwf ha p fun va hva =>
+    done_fall (hm.setFlags _ ⟨fun c hc => by
+        cases hc; exact (eval_allZero _ hk (vecOk_andn _ hk hva hvb)).symm,
+      fun c hc => by cases hc; exact (eval_allZero _ hk (vecOk_and _ hk hva hvb)).symm,
+      fun c hc => by cases hc; rfl, fun c hc => by cases hc; rfl⟩)
+
 /-- The bitwise operations' lanes, as the executor's shapes read them. -/
 theorem vecOk_zip {w : AvxWidth} (f : Sym → Sym → Sym) (g : w.type → w.type → w.type)
     (hfg : ∀ (la lb : List Sym) (a b : w.type), VecOk env la a → VecOk env lb b →
@@ -2443,6 +2494,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
     cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | exact ok_pinsrd hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
   | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
+  | vptest a b => exact ok_ptest hwf hm h p
   | _ => cases h
 
 end
