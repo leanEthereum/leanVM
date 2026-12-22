@@ -291,22 +291,23 @@ theorem regions_rsF (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) H c P g st) {
 
 
 
-/-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
-frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
-theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
+/-- **A byte is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
+frame, the result or a born region, when it is neither the stack arguments' nor the result's, none of the runtime's,
+off the stack, not outer memory and data memory at the entry. -/
+theorem byte_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
     (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
-      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
+      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64}
+    (hreg : ¬InRegions [(off (rspOf m0) 8, 64), (reg m0 .rdi, 120)] p) (hown : ¬σ0.own p)
+    (hret : ¬scratchRet m0 S p) (hout : ¬Out σ0 S pool wp T sc m0 p) (hmap : (m0.dmem.get? p).isSome) :
     st.data.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   have hnu : ¬Unm m0 p := fun hu => by
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none] at hu
     rw [hu] at hmap
     cases hmap
-  have hout := input_not_out h hp
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
   refine hA.frame p fun hx => ?_
@@ -349,6 +350,98 @@ theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
     · exact hnu hu
   · exact hout hx
   · exact hnu hx
+
+/-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
+frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
+theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc m0) (Hp σ0 m0) c P g st) {rest : List (Nat × Nat)}
+    (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
+    (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
+      (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
+    st.data.dmem.get? p = m0.dmem.get? p := by
+  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  refine byte_kept h hS hA hrs hl hd (fun ⟨r, hr, hq⟩ => hreg ⟨r, ?_, hq⟩) hown hret (input_not_out h hp) hmap
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact List.mem_cons_self
+  · exact List.mem_cons_of_mem _ List.mem_cons_self
+
+end
+
+/-! ## The entry's regions past the result: the sides' blocks and the tables -/
+
+/-- The regions `BalancePre` names before the sides' blocks: the stack arguments, the result, the `ProverState`'s. -/
+def preRs (m0 : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) :=
+  balanceArgs m0 ++ (reg m0 .rdi, 120) :: a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))
+
+/-- A byte of a range is in no range apart from it. -/
+theorem not_inRange_of_apart {b b' p : BitVec 64} {n n' : Nat} (hap : Apart b n b' n') (hnw : NoWrap b n)
+    (hnw' : NoWrap b' n') (hp : InRange b' n' p) : ¬InRange b n p := fun hq => by
+  rw [inRange_iff hnw] at hq
+  rw [inRange_iff hnw'] at hp
+  unfold Apart at hap
+  omega
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
+
+/-- **The entry's regions**, the sides' blocks and the tables among them. -/
+theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
+      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
+  exact hreg
+
+/-- The tables' regions are apart from the regions before them. -/
+theorem tables_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}
+    (hx : x ∈ preRs m0 a ++ balanceBlocks m0 a)
+    (hy : y ∈ ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) : Apart x.1 x.2 y.1 y.2 :=
+  (List.pairwise_append.mp (pre_regs h).2).2.2 x hx y hy
+
+/-- The sides' blocks are apart from the regions before them. -/
+theorem blocks_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}
+    (hx : x ∈ preRs m0 a) (hy : y ∈ balanceBlocks m0 a) : Apart x.1 x.2 y.1 y.2 :=
+  (List.pairwise_append.mp (List.pairwise_append.mp (pre_regs h).2).1).2.2 x hx y hy
+
+/-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
+theorem offStack_callee (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {b : BitVec 64} {n : Nat} (ho : OffStack m0 S b n) :
+    OffStack d Sr b n := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  refine ⟨ho.1, ?_⟩
+  have h2 := ho.2
+  unfold Apart at h2 ⊢
+  rw [hd, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
+  rw [toNat_sub_ofNat hS0] at h2
+  omega
+
+/-- **A range off the entry's stack is apart from a frame slot** below the return address. -/
+theorem offStack_slot (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {b : BitVec 64} {n : Nat}
+    (ho : OffStack m0 S b n) {o w : Nat} (how : o + w ≤ fsz + 8) :
+    Apart b n (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o) w := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hfz : fsz = 2464 := rfl
+  have h2 := ho.2
+  unfold Apart at h2 ⊢
+  rw [toNat_sub_ofNat hS0] at h2
+  rw [toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
+  omega
+
+/-- A byte of a range off the entry's stack is not on it. -/
+theorem offStack_not_ret (h : BalancePre rt S σ0 T pool wp cell sc a m0) {b : BitVec 64} {n : Nat}
+    (ho : OffStack m0 S b n) {i : Nat} (hi : i < n) : ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts h
+  have hnw := ho.1
+  have h2 := ho.2
+  unfold NoWrap at hnw
+  unfold Apart at h2
+  rw [toNat_sub_ofNat hS0] at h2
+  unfold scratchRet
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0, toNat_add_ofNat _ _ (by omega)]
+  omega
 
 end
 

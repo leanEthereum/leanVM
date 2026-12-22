@@ -249,11 +249,11 @@ theorem start_regions_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : 
     have hl' : l ∈ gotSyms := List.mem_of_getElem? hl
     exact .inr (hrt.2.2.2.2.2 l (List.Sublist.subset (by decide) hl') i hi)
 
-/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
-of the pool's. -/
-theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+/-- **A byte is not outer memory** when it is none of the runtime's, of the scratches', of the pool's, off the
+stack and data memory at the entry. -/
+theorem not_out_of {p : BitVec 64} (hown : ¬σ0.own p) (hsc : ¬InRegions (sc.regions T) p)
+    (hpool : ¬PoolMem pool wp T m0.dmem p) (hret : ¬scratchRet m0 S p) (hmap : (m0.dmem.get? p).isSome) :
     ¬Out σ0 S pool wp T sc m0 p := by
-  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   have hS : ∀ n ≤ S + 8, ¬InRange (rspOf m0 - BitVec.ofNat 64 S) n p := fun n hn hi =>
     hret (Nat.lt_of_lt_of_le hi hn)
   rintro (ho | hi | ⟨hd, -⟩)
@@ -270,6 +270,13 @@ theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitV
       · exact ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
     · exact hown ho
     · rw [Option.isNone_iff_eq_none] at hu; rw [hu] at hmap; cases hmap
+
+/-- **An input is not outer memory**: none of the runtime's, off the stack, none of the scratches', mapped, none
+of the pool's. -/
+theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    ¬Out σ0 S pool wp T sc m0 p := by
+  obtain ⟨-, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  exact not_out_of hown hsc hpool hret hmap
 
 end
 
