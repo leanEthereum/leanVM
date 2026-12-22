@@ -30,7 +30,9 @@ The cuts, with their directives:
 - `head` (42): before form `i`, R12 the forms left (ghost 34), R14 the length so far (ghost 33);
   `clone_subtree` returns to 51;
 - `cl` (51): after `clone_subtree`, its result's words (ghosts 36, 37, 38) at the frame's offset 24;
-- `uw` (52): a nonempty form with a root `0`, which no tree has; `unwrap_failed` (a stop) returns to 55;
+- `uw` (52, `.LLayoutFormSpecExtend_7`): a nonempty form with a root `0`, which no tree has; `callq unwrap_failed`
+  (54), which is `-> !`: its return address is 55, the `ud2` after the call, never reached; the step from `uw` ends
+  in that call's stop leaf (`uw_step`);
 - `res` (63): after `do_reserve_and_handle`, R12 the count `n` (ghost 34);
 - `done` (69): R14 the final length (ghost 33).
 
@@ -93,7 +95,8 @@ def head : Cut2 := loopCut 42 51 []
 /-- After `clone_subtree`: its result's words at the frame's offset 24. -/
 def cl : Cut2 := loopCut 51 0 [⟨0, 24, 8, .var 36⟩, ⟨0, 32, 8, .var 37⟩, ⟨0, 40, 8, .var 38⟩]
 
-/-- A nonempty form with a root `0`; `unwrap_failed` returns to 55. -/
+/-- A nonempty form with a root `0` (`.LLayoutFormSpecExtend_7`, 52); its leaf calls `unwrap_failed` (`-> !`, a
+stop entry) at 54, whose return address is the unreachable `ud2` at 55. -/
 def uw : Cut2 := loopCut 52 55 []
 
 /-- After `do_reserve_and_handle`: the `Vec` (R13), the source's end (RBX), its start (R15), the count (R12). -/

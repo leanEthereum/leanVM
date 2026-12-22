@@ -177,9 +177,10 @@ block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Ve
 fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
 none for an empty form); the new buffer the old one or handed out of the runtime's memory, unmapped memory or the
 old block; the live blocks the old ones with the old buffer replaced by the new and the clones' blocks added, those
-handed out of the runtime's memory, unmapped memory or the old block (which the runtime may take back when the
-buffer grows); the new buffer and the clones' blocks pairwise apart; the
-`Vec` not the runtime's; the direction flag clear. -/
+handed out of the runtime's memory, unmapped memory or the old block. The old block (`Handed`'s `G`) gives bytes
+only once it is no longer live in `σ'`: the runtime takes it back when the buffer grows. While it stays the buffer
+(`b' = b`), the clones' blocks are pairwise apart from it, so none of their bytes is one of its. The new buffer
+and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear. -/
 def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi
