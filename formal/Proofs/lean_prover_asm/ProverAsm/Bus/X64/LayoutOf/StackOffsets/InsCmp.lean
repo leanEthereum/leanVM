@@ -94,13 +94,15 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat}
   {sp : BitVec 64} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **The return's postcondition**, from a cut whose only dirty range is the frame's 48 bytes:
-`v` holds `L`, a sorted permutation of `xs`. -/
+/-- **The return's postcondition**, from a cut whose only dirty range is the frame's 48 bytes and an
+exit that writes only the slice besides: `v` holds `L`, a sorted permutation of `xs`. -/
 theorem post_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c P g st) (hrs0 : c.rs[0]? = some (17, 56))
-    (hd : c.dirty = [(0, 0, 48)]) {d : MachineData} (hsv : Saved m0 d) (hdf : d.df = false)
-    (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ []) q ∨
+    (hd : c.dirty = [(0, 0, 48)]) {lim : List (Nat × Nat × Nat)}
+    (hlim : ∀ a, InLim (c.envAt k g st.data) lim a → InRange (reg m0 .rdi) (8 * xs.length) a)
+    {d : MachineData} (hsv : Saved m0 d) (hdf : d.df = false)
+    (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hs m0 xs.length g q ∨ Out S m0 q ∨ Unm m0 q))
     (hinv : rt.Inv σ d.dmem) {L : List Nat} (hv : UsizesAt d.dmem (reg m0 .rdi) L)
     (hperm : L.Perm xs) (hsort : L.Pairwise (KeyLe sizes)) : SortPost rt S σ sizes xs m0 d := by
@@ -109,7 +111,10 @@ theorem post_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   refine ⟨σ, L, ⟨hsv, hinv, hrt.2.2.1, hso.mono fun a h => ?_, fun a h => .inl h⟩,
     fun a ha ho => ?_, rfl, hv, hperm, hsort, hdf⟩
   · rcases h with h | h | h | h
-    · rw [hd, List.append_nil] at h
+    · rw [hd] at h
+      rcases inLim_append.mp h with h | h
+      swap
+      · exact .inr (.inr (.inl (hlim a h)))
       obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
       rw [List.mem_singleton] at hq
       subst hq
@@ -199,7 +204,8 @@ theorem c_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := []) (by decide +kernel)
     have hs := hdone hn
     rw [hlast, ← hlen, List.take_of_length_le le_rfl] at hs
-    exact .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS hA rfl rfl e3 ((Coarsen.df_leaf hm).trans hdf)
+    exact .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS hA rfl rfl (lim := [])
+      (fun a ⟨_, hq, _⟩ => by cases hq) e3 ((Coarsen.df_leaf hm).trans hdf)
       e4 hinv' hv' hperm hs⟩))
   · -- the next step
     have hw : writesWithin wC.S1 [] = true := by decide +kernel
