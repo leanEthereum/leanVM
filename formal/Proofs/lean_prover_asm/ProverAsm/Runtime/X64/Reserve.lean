@@ -490,7 +490,8 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
     exact (stack_okR hpre (a := a) (by omega) (by omega)).2.1 ho
 
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
-theorem entry_stepR (hp : Placed code k) (hfg : FgSpec rt Sf size) (hS : Sf + 48 ≤ S)
+theorem entry_stepR (hp : Placed code k) (hfg : FgSpec FinishGrow.fgSym rt Sf size)
+    (hS : Sf + 48 ≤ S)
     (hsize : 0 < size) (hpre : ReservePreFor size 8 true rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
@@ -877,7 +878,7 @@ end
 /-- **`do_reserve_and_handle` of `lean_vm_core` meets `ReserveSpecFor`** for elements of any
 positive size aligned to `8`, given `finish_grow`'s contract with 48 bytes less of stack. -/
 theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf size : Nat}
-    (hfg : FgSpec rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 0 < size) :
+    (hfg : FgSpec FinishGrow.fgSym rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 0 < size) :
     ReserveSpecFor coreReserveSym size 8 true rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! coreReserveSym = Host.addrOf k from hp.label (j := 0) rfl]

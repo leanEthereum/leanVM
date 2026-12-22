@@ -3,6 +3,9 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Relabel
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverAsm.Statement.RawVec
@@ -10,6 +13,9 @@ public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
+public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
+public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow2
+public meta import Elf.X64.Sym.Relabel
 
 /-!
 # `finish_grow` of `lean_vm_core`, by its cuts
@@ -24,8 +30,12 @@ here: the precondition asks the size to be at least `8` (`do_reserve_and_handle`
 elements, 8 of one byte).
 
 The cuts: the entry (the frame of 80 bytes, `out`, the GOT slots of `malloc` and `realloc`), `mal`
-before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec` is the one
-`do_reserve_and_handle`'s proof calls it under.
+before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec sym` is the
+one `do_reserve_and_handle`'s proof calls it under.
+
+The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels renamed
+(`fg_spec_relabel`): its walks are the original's (`run_relabel`). The verifier's copy is one
+(`verifier_copy`, `fg_spec_verifier`).
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrow
@@ -214,9 +224,9 @@ def FgPost [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : 
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
         σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
 
-/-- **`finish_grow`'s contract**, for every runtime state. -/
-def FgSpec [Host] (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! fgSym) (FgPre rt S size σ) (FgPost rt S size σ)
+/-- **`finish_grow`'s contract**, at the copy `sym`, for every runtime state. -/
+def FgSpec [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPost rt S size σ)
 
 end
 
@@ -299,6 +309,7 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 : MachineData}
+  {ρ : Label → Label}
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, the old
 block. -/
@@ -852,7 +863,8 @@ theorem old_bytes {d : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside m0.d
 
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
 the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
-theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S)
     (hpre : FgPre rt S size σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
@@ -866,7 +878,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
   have hb1 : (entry.envAt k (g0 m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   have hcap : ∀ {b : Bool}, (cZero (.var 4)).eval (entry.envAt k (g0 m0) m0) = b →
       b = decide (reg m0 .rsi = 0) := fun h => by rw [cZero_spec h]; rw [← hg4]; rfl
-  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code) wEntry
+  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code) wEntry rfl)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- the dangling block of size 0
@@ -979,7 +992,8 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 80 
     exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl hw⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 ≤ S)
+theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S)
     (hpre : FgPre rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
     Eventually (step1 Host.exe)
@@ -989,7 +1003,8 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 80 �
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   obtain ⟨hdf, hc0, hb, hinv0, hgs0⟩ := hA.p
   have hold := old_of_eq (size := size) hc0
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wMal ⟨rfl, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code) wMal rfl) ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st1 ⟨hm, hc, hpc⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
@@ -1072,13 +1087,15 @@ theorem post_done (hpre : FgPre rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g :
   exact hby j hj
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+    (hpre : FgPre rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
@@ -1097,13 +1114,15 @@ theorem postR_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size 
       (by decide +kernel) (.inl hw0))
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
+    (hpre : FgPre rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
@@ -1123,17 +1142,46 @@ theorem postM_step (hp : Placed code k) (hS : 80 ≤ S) (hpre : FgPre rt S size 
 
 end
 
-/-- **`finish_grow` meets its contract**, given the allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
-    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) : FgSpec rt S size := by
+/-- **Every copy of `finish_grow` meets its contract**, given the allocator's: a copy is
+`lean_vm_core`'s code with its labels renamed by `ρ`, at the symbol `ρ fgSym`. -/
+theorem fg_spec_relabel [Host] (ρ : Label → Label) {k : Nat} (hp : Placed (code.map (relabel ρ)) k)
+    {rt : Runtime} {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S) : FgSpec (ρ fgSym) rt S size := by
   intro σ0 m0 hpre
-  rw [show Kraken.label! fgSym = Host.addrOf k from hp.label (j := 0) rfl]
+  rw [show Kraken.label! (ρ fgSym) = Host.addrOf k from hp.label (j := 0) rfl]
   refine Eventually.bind (entry_step hp hre hS hpre) fun st h => ?_
   rcases h with h | ⟨g, h⟩ | ⟨g, h⟩
   · exact .done _ h
   · exact Eventually.bind (mal_step hp hmal hS hpre h) fun _ ⟨_, h'⟩ =>
       postM_step hp (by omega) hpre h'
   · exact postR_step hp (by omega) hpre h
+
+/-- **`finish_grow` of `lean_vm_core` meets its contract**, given the allocator's. -/
+theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FgSpec fgSym rt S size :=
+  fg_spec_relabel id (by rwa [map_relabel_id]) hmal hre hS
+
+/-! ## The verifier's copy -/
+
+/-- `finish_grow`'s symbol in the verifier. -/
+def verifierFgSym : Label :=
+  "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCs2L9M1WNSt1a_8verifier"
+
+/-- **The verifier's `finish_grow` is `lean_vm_core`'s**, its labels renamed. -/
+theorem verifier_copy :
+    ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code =
+        code.map (relabel (relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code)) ∧
+      relabelOf code ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code fgSym = verifierFgSym := by
+  heavy_decide
+
+/-- **`finish_grow` of the verifier meets its contract**, given the allocator's. -/
+theorem fg_spec_verifier [Host] {k : Nat}
+    (hp : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    FgSpec verifierFgSym rt S size := by
+  rw [← verifier_copy.2]
+  exact fg_spec_relabel _ (verifier_copy.1 ▸ hp) hmal hre hS
 
 end
 
