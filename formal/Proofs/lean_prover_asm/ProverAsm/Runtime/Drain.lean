@@ -35,6 +35,20 @@ theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 →
     InvFrame.runClaims h hw hk cs (eff c d)
       (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
+/-! A job whose claims need no readiness of their own takes `Ready := fun _ _ ↦ True`: its
+obligations hold outright. -/
+
+theorem readyFrame_true (W : Claim → BitVec 64 → Prop) : ReadyFrame (fun _ _ ↦ True) W :=
+  fun _ _ _ _ _ _ ↦ trivial
+
+theorem readySteps_true {L : Type} (steps : Claim → List (DataMem × L → DataMem × L)) :
+    ReadySteps (fun _ _ ↦ True) steps :=
+  fun _ _ _ _ _ _ _ _ ↦ trivial
+
+theorem allReady_true (T : Nat) (job : Job) (c : Nat) (d : DataMem) :
+    AllReady T job c (fun _ _ ↦ True) d :=
+  fun _ _ _ ↦ trivial
+
 /-- Equality is a renaming of no block, for claims that do not allocate. -/
 theorem upToBlocks_eq (eff : Claim → DataMem → DataMem) :
     UpToBlocks eff Eq (fun _ _ ↦ False) (fun _ ↦ False) :=
@@ -50,7 +64,8 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧ Saved m m' := by
+          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)) ∧
+      Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, ht, hr, hs, hso⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
     ht.pairwise hr _), hso⟩, hsv⟩
