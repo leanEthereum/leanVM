@@ -63,12 +63,15 @@ def tableSquare (v : BitVec 64) : BitVec 64 := ProverAsm.Field.reduce (softClmul
 def frobeniusBasis (k i : Nat) : BitVec 64 :=
   (List.range k).foldl (fun v _ ↦ tableSquare v) (1#64 <<< i)
 
-/-- `frobenius_table`'s `table[p][n]`: the `xor` of `basis[4p + b]` over the set bits `b` of `n`;
-`0` at `n = 0`, which the loop over `n` skips. -/
-def frobeniusEntry (k p n : Nat) : BitVec 64 :=
+/-- `frobenius_table`'s loop over `p` and `n`, on a basis `basis`: `table[p][n]` is the `xor` of
+`basis[4p + b]` over the set bits `b` of `n`; `0` at `n = 0`, which the loop over `n` skips. -/
+def frobeniusEntryOf (basis : Nat → BitVec 64) (p n : Nat) : BitVec 64 :=
   if n = 0 then 0#64 else
     (List.range 4).foldl
-      (fun t b ↦ if (n >>> b) &&& 1 != 0 then t ^^^ frobeniusBasis k (4 * p + b) else t) 0#64
+      (fun t b ↦ if (n >>> b) &&& 1 != 0 then t ^^^ basis (4 * p + b) else t) 0#64
+
+/-- `frobenius_table`'s `table[p][n]`, on its basis `frobeniusBasis k`. -/
+def frobeniusEntry (k p n : Nat) : BitVec 64 := frobeniusEntryOf (frobeniusBasis k) p n
 
 /-- `FROBENIUS[_]` for `k` squarings, as `frobenius` reads it, flattened (`as_flattened`): entry
 `16 p + n` is `table[p][n]`. -/
@@ -192,7 +195,7 @@ theorem kOf_frobeniusEntry (k p n : Nat) :
       cases n.testBit m
       · simp
       · simp [kOf_xor]
-  rw [frobeniusEntry]
+  rw [frobeniusEntry, frobeniusEntryOf]
   split
   · subst_vars
     simp [kOf_zero]

@@ -11,15 +11,54 @@ public meta import Common.Clmul.Rust
 
 `gf2_64.rs`'s static `FROBENIUS` holds `frobenius_table(k)` for `k = 6, 12, 24`, which the compiler
 evaluates: the binary holds the 3 × 256 words here (`frobeniusLit6`, `frobeniusLit12`,
-`frobeniusLit24`, each flattened as `frobenius` reads it). Each is checked against the model's
-`frobeniusTable k`, which builds the table as the Rust's `const fn` does (`frobeniusTable_6`,
-`frobeniusTable_12`, `frobeniusTable_24`), so a machine proof that reads the static's bytes reads
-`frobeniusTable k`. The checks sit in this module alone, so their cost does not reach the proofs.
+`frobeniusLit24`, each flattened as `frobenius` reads it). Each is the model's `frobeniusTable k`,
+which builds the table as the Rust's `const fn` does (`frobeniusTable_6`, `frobeniusTable_12`,
+`frobeniusTable_24`), so a machine proof that reads the static's bytes reads `frobeniusTable k`.
+
+A table is checked in two steps, so the squarings run once per basis word rather than once per
+entry: its 64 basis words (`frobeniusBasisLit6`, …, checked by `frobeniusBasis_6`, …), then its
+256 entries as `xor`s of those words (`frobeniusEntryOf_6`, …), joined by
+`frobeniusTable_of_basis`. The checks sit in this module alone, so their cost does not reach the
+proofs.
 -/
 
 namespace ProverAsm.FieldE
 
 @[expose] public section
+
+/-- An entry reads the basis at words `4p + b`, `b < 4`, only. -/
+theorem frobeniusEntryOf_congr {B B' : Nat → BitVec 64} (h : ∀ j < 64, B j = B' j) {p : Nat}
+    (hp : p < 16) (n : Nat) : frobeniusEntryOf B p n = frobeniusEntryOf B' p n := by
+  simp only [frobeniusEntryOf, show List.range 4 = [0, 1, 2, 3] from rfl, List.foldl_cons,
+    List.foldl_nil, h (4 * p + 0) (by omega), h (4 * p + 1) (by omega), h (4 * p + 2) (by omega),
+    h (4 * p + 3) (by omega)]
+
+/-- A table entry from the checked basis words and the checked `xor`s of them. -/
+theorem frobeniusTable_of_basis {k : Nat} {basis : List (BitVec 64)} {i : Fin 256}
+    {w : BitVec 64} (hb : ∀ j < 64, frobeniusBasis k j = basis.getD j 0#64)
+    (he : frobeniusEntryOf (fun j ↦ basis.getD j 0#64) (i.val / 16) (i.val % 16) = w) :
+    frobeniusTable k i.val = w := by
+  rw [frobeniusTable, frobeniusEntry, frobeniusEntryOf_congr hb (by omega)]
+  exact he
+
+/-- `frobenius_table(6)`'s `basis`: word `i` is `x^i` squared 6 times. -/
+def frobeniusBasisLit6 : List (BitVec 64) := [
+  0x0000000000000001#64, 0x000000000000001b#64, 0x0000000000000145#64, 0x0000000000001db7#64,
+  0x0000000000011011#64, 0x00000000001ab1ab#64, 0x0000000001514515#64, 0x000000001c6db6c7#64,
+  0x0000000101000101#64, 0x0000001b1b001b1b#64, 0x0000014445014445#64, 0x00001daab71daab7#64,
+  0x0001110110110111#64, 0x001aab1ab1ab1aab#64, 0x0150145145145015#64, 0x1c71db6db6db71c7#64,
+  0x000100000001001a#64, 0x001b0000001b015e#64, 0x0145000001451cf2#64, 0x1db700001db60da6#64,
+  0x10110001100aa1a1#64, 0xb1ab001ab0e0f5e0#64, 0x451501515829efb9#64, 0xb6c71c6cababb6c9#64,
+  0x0100011a1b1a011a#64, 0x1b001a5f445e1a5e#64, 0x450159efabf359e9#64, 0xb71cbbb71cbabbb9#64,
+  0x100baa100bb1aa0a#64, 0xb0fb0fb0fa450ef5#64, 0x5965965978b78b7e#64, 0xb6db6db7c71c71d3#64,
+  0x0000001a00000144#64, 0x0000015e00001dac#64, 0x00001cf200011154#64, 0x00010da6001aac1c#64,
+  0x001ba1ba01505504#64, 0x014bf4be1c77076c#64, 0x1d3cf3d300514414#64, 0x1d6db7dd076dadc7#64,
+  0x1a001b5f4401441a#64, 0x5e0142efac1dad45#64, 0xf21dfeb7551149f6#64, 0xa7161d1606ad0a09#64,
+  0xa0eb1eea544fee41#64, 0xe8d43ac91a51a459#64, 0xf29e358259658b6b#64, 0xaab0aab1b6da7096#64,
+  0x015e0144001a1ce8#64, 0x1cf21dac015f0cf8#64, 0x0da711541ce9bd53#64, 0xa1a0ac1d0cecf85d#64,
+  0xf5ee551fbc9d4f5d#64, 0xefa50626e8995e1c#64, 0xb7975932f4f4f3dc#64, 0x1d76b1eff5f5b7dd#64,
+  0x1b4543b0eee81b44#64, 0x43b1e258aaf943b7#64, 0xe24311a60755e24b#64, 0x10eca5ba460f10ed#64,
+  0xb89a98b89a98b894#64, 0x84d2e784d2e784c5#64, 0xe6ce6ce6ce6ce798#64, 0x71c71c71c71c6d30#64]
 
 /-- `FROBENIUS[0]`, `frobenius_table(6)` flattened: word `16 p + n` is the image under
 `v ↦ v^(2^6)` of the nibble value `n` at nibble `p`. -/
@@ -89,9 +128,39 @@ def frobeniusLit6 : List (BitVec 64) := [
   0x71c71c71c71c6d30#64, 0xc95d84c95d84d5a4#64, 0xf515fbf515fbe9f5#64, 0x4d8f634d8f635161#64,
   0x9709709709708aa8#64, 0x2f93e82f93e8323c#64, 0x13db9713db970e6d#64, 0xab410fab410fb6f9#64]
 
-/-- **`FROBENIUS[0]` holds these words.** -/
-theorem frobeniusTable_6 : ∀ i : Fin 256, frobeniusTable 6 i = frobeniusLit6.getD i 0#64 := by
+/-- The 6 squarings of each basis word, evaluated once. -/
+theorem frobeniusBasis_6 :
+    ∀ i : Fin 64, frobeniusBasis 6 i = frobeniusBasisLit6.getD i 0#64 := by
   heavy_decide
+
+/-- The 256 words from the basis words, by `xor` alone. -/
+theorem frobeniusEntryOf_6 : ∀ i : Fin 256,
+    frobeniusEntryOf (fun j ↦ frobeniusBasisLit6.getD j 0#64) (i.val / 16) (i.val % 16) =
+      frobeniusLit6.getD i 0#64 := by
+  heavy_decide
+
+/-- **`FROBENIUS[0]` holds these words.** -/
+theorem frobeniusTable_6 (i : Fin 256) : frobeniusTable 6 i = frobeniusLit6.getD i 0#64 :=
+  frobeniusTable_of_basis (fun j hj ↦ frobeniusBasis_6 ⟨j, hj⟩) (frobeniusEntryOf_6 i)
+
+/-- `frobenius_table(12)`'s `basis`: word `i` is `x^i` squared 12 times. -/
+def frobeniusBasisLit12 : List (BitVec 64) := [
+  0x0000000000000001#64, 0x0000000000010dbc#64, 0x0000000100514550#64, 0x00010deeff7bf8c0#64,
+  0x000011011011111b#64, 0x11d7617607b1dce4#64, 0x5555155e522c4b1c#64, 0x1631292a1c9f84e3#64,
+  0x010001011a1a015e#64, 0xbd0cab0bf4085307#64, 0x1b092fc78d4a92cc#64, 0xaa644ef5214e1933#64,
+  0xbbaeaefb0aefad57#64, 0xe43e44f979305954#64, 0x1b8c364e2acb3ea9#64, 0x561ccc67eda76752#64,
+  0x015f0144001a114f#64, 0x445ee5eabcc242bf#64, 0xe57b0736bbb206f8#64, 0xb373c9b4cbe1050c#64,
+  0x5de6169f2a042197#64, 0x51672bd10edcebf4#64, 0xaeaccde5b65a03f4#64, 0x1296200a09b00106#64,
+  0xb1f5ff4fef4a10f8#64, 0xe1d05dd65db07ce2#64, 0x08f1751da0f6108a#64, 0x47d926f7609fbc70#64,
+  0x19f597357389f35d#64, 0xeb1dd296cdc81342#64, 0xfe8d58626364ccd8#64, 0xfb158250634e68ca#64,
+  0x001aad43011ba1e5#64, 0x072754d2ba610092#64, 0xf4e1fc1f0da85fe2#64, 0x43a5cbedf476997a#64,
+  0x58ef84b301d323dd#64, 0xe908555fe27aff8a#64, 0xe733937176ccb6ba#64, 0x5be47e1b933a0004#64,
+  0xa8281dcc1edb9d09#64, 0xa724985522b07693#64, 0xab4e8c973ef53e10#64, 0x017c0a29f13ea029#64,
+  0xee0eba33776948e1#64, 0x159ed7cc87332324#64, 0x1b2b9fdc6c0106b8#64, 0xb1354b529b2f1fce#64,
+  0xe34916e80106e21d#64, 0x5d46226b778013f2#64, 0x0d4d2e01b93c3e99#64, 0xba5a5b5314e3e3f4#64,
+  0x42c7520ec7ab5c2f#64, 0xb8953a557963fe5e#64, 0xa5c02c8e288b13dc#64, 0x5064273fd63eefa1#64,
+  0x08d946ec8fc267fa#64, 0xaf365cc41b7ec893#64, 0x4ae64c2c6a6fca99#64, 0xfc119453420af7f9#64,
+  0x141fd37afd918d6d#64, 0x701088c46f9af78a#64, 0x15b20af9d42dfb05#64, 0x2fb3f46c2e8e9f4b#64]
 
 /-- `FROBENIUS[1]`, `frobenius_table(12)` flattened: word `16 p + n` is the image under
 `v ↦ v^(2^12)` of the nibble value `n` at nibble `p`. -/
@@ -161,9 +230,39 @@ def frobeniusLit12 : List (BitVec 64) := [
   0x2fb3f46c2e8e9f4b#64, 0x3bac2716d31f1226#64, 0x5fa37ca8411468c1#64, 0x4bbcafd2bc85e5ac#64,
   0x3a01fe95faa3644e#64, 0x2e1e2def0732e923#64, 0x4a117651953993c4#64, 0x5e0ea52b68a81ea9#64]
 
-/-- **`FROBENIUS[1]` holds these words.** -/
-theorem frobeniusTable_12 : ∀ i : Fin 256, frobeniusTable 12 i = frobeniusLit12.getD i 0#64 := by
+/-- The 12 squarings of each basis word, evaluated once. -/
+theorem frobeniusBasis_12 :
+    ∀ i : Fin 64, frobeniusBasis 12 i = frobeniusBasisLit12.getD i 0#64 := by
   heavy_decide
+
+/-- The 256 words from the basis words, by `xor` alone. -/
+theorem frobeniusEntryOf_12 : ∀ i : Fin 256,
+    frobeniusEntryOf (fun j ↦ frobeniusBasisLit12.getD j 0#64) (i.val / 16) (i.val % 16) =
+      frobeniusLit12.getD i 0#64 := by
+  heavy_decide
+
+/-- **`FROBENIUS[1]` holds these words.** -/
+theorem frobeniusTable_12 (i : Fin 256) : frobeniusTable 12 i = frobeniusLit12.getD i 0#64 :=
+  frobeniusTable_of_basis (fun j hj ↦ frobeniusBasis_12 ⟨j, hj⟩) (frobeniusEntryOf_12 i)
+
+/-- `frobenius_table(24)`'s `basis`: word `i` is `x^i` squared 24 times. -/
+def frobeniusBasisLit24 : List (BitVec 64) := [
+  0x0000000000000001#64, 0xb6d535c542116f62#64, 0xa6df6baa62f965f5#64, 0x43cd877666280ea1#64,
+  0xb9df3947cea0ffe7#64, 0x4914ca4044188719#64, 0xa464732dc19282c6#64, 0xec96d1ac82c47367#64,
+  0xe1882807248fe588#64, 0xfc1a74c733a2f5ce#64, 0xa6cb1bf736b8b15a#64, 0x14653a240571ca31#64,
+  0xfdb09cb587733b25#64, 0x46c5665415338185#64, 0x5b728acb7e18bf24#64, 0x1257c0c0b80081b1#64,
+  0x180d86953ed141c6#64, 0xe06f8f94a60c099a#64, 0x057559a993a621d2#64, 0xf408ef20a6150f53#64,
+  0xa8cf33f758b117d9#64, 0xacf62233c752936b#64, 0x1aa0c8aa21e868b1#64, 0x41a67bea48154f88#64,
+  0x4078a203d933b2fb#64, 0xb51a884114c4c406#64, 0xb0ca74af9ddceaba#64, 0x445906cc1b9df1d7#64,
+  0xb8e2c62a83fe72bc#64, 0xb2742e7042f855e6#64, 0x5e2daac030063501#64, 0xef02464aaaee8fda#64,
+  0x1894566cd1db8abf#64, 0x1cfb812967e0982c#64, 0x5815db51c7409bb5#64, 0x0c9bf1bc7f419d3b#64,
+  0x40af82bea9dcfbdf#64, 0xae61e4f8225cbfac#64, 0x42a407d61b527d44#64, 0xa29cb4f70f88b348#64,
+  0xbb873206766557dc#64, 0xf2e0718188856671#64, 0xfb6217d82d696368#64, 0x17154418a5f2df6b#64,
+  0x19abf8476286efad#64, 0xe6b745293487b654#64, 0xa05dacccd1e55af7#64, 0xb84b2e5ea00bdf72#64,
+  0xe140c4c3e9685529#64, 0xa1677e826d63972c#64, 0xb7bb4dba96d1b055#64, 0xa57dbc91a477184e#64,
+  0xf65627fd92f2ee19#64, 0x5653da05085f0fd4#64, 0xb0f4ec8a54da267e#64, 0xe9456e4a6400d965#64,
+  0xf1c2493f64d82fa6#64, 0xbc742c85a4163f88#64, 0xa76993f07a0c934e#64, 0x0a2457f6a0c2a0f1#64,
+  0xa91c6b79afba701a#64, 0xdaf08329bf64efdc#64, 0x5f435439f188e7a9#64, 0xc62c939204e23462#64]
 
 /-- `FROBENIUS[2]`, `frobenius_table(24)` flattened: word `16 p + n` is the image under
 `v ↦ v^(2^24)` of the nibble value `n` at nibble `p`. -/
@@ -233,9 +332,20 @@ def frobeniusLit24 : List (BitVec 64) := [
   0xc62c939204e23462#64, 0x6f30f8ebab584478#64, 0x1cdc10bbbb86dbbe#64, 0xb5c07bc2143caba4#64,
   0x996fc7abf56ad3cb#64, 0x3073acd25ad0a3d1#64, 0x439f44824a0e3c17#64, 0xea832ffbe5b44c0d#64]
 
-/-- **`FROBENIUS[2]` holds these words.** -/
-theorem frobeniusTable_24 : ∀ i : Fin 256, frobeniusTable 24 i = frobeniusLit24.getD i 0#64 := by
+/-- The 24 squarings of each basis word, evaluated once. -/
+theorem frobeniusBasis_24 :
+    ∀ i : Fin 64, frobeniusBasis 24 i = frobeniusBasisLit24.getD i 0#64 := by
   heavy_decide
+
+/-- The 256 words from the basis words, by `xor` alone. -/
+theorem frobeniusEntryOf_24 : ∀ i : Fin 256,
+    frobeniusEntryOf (fun j ↦ frobeniusBasisLit24.getD j 0#64) (i.val / 16) (i.val % 16) =
+      frobeniusLit24.getD i 0#64 := by
+  heavy_decide
+
+/-- **`FROBENIUS[2]` holds these words.** -/
+theorem frobeniusTable_24 (i : Fin 256) : frobeniusTable 24 i = frobeniusLit24.getD i 0#64 :=
+  frobeniusTable_of_basis (fun j hj ↦ frobeniusBasis_24 ⟨j, hj⟩) (frobeniusEntryOf_24 i)
 
 end
 
