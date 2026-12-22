@@ -258,6 +258,69 @@ theorem val_loads (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → 
     load_at hb10 (BitVec.add_zero _) (hmo.word hx rw_mem (o := 0) (by simp) (BitVec.add_zero _)
       hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)⟩
 
+/-- **The lane loop's entry** at lane `0`, from a cut `A` whose regions from `.L…_13` hold: the
+new region `14` (the lane's word of the buffer) and the aliases, given `PL` and the edge. -/
+theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st)
+    {S : SState} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 192))
+    (hok : edgeOk2 σ192 A c192 14 S lim = true)
+    (hcov : (A.dirty ++ lim).all (covered σ192 [] A c192) = true)
+    (e17 : gOf σ192 (A.envAt k g st.data) 17 = x.fb) (e5 : gOf σ192 (A.envAt k g st.data) 5 = x.a)
+    (e18 : gOf σ192 (A.envAt k g st.data) 18 = gotAddr "memcpy")
+    (e19 : gOf σ192 (A.envAt k g st.data) 19 = gotAddr "memset")
+    (e30 : gOf σ192 (A.envAt k g st.data) 30 = g 30)
+    (e47 : gOf σ192 (A.envAt k g st.data) 47 = 0#64)
+    (hP : PL x (gOf σ192 (A.envAt k g st.data)) st'.data) :
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' := by
+  refine ⟨gOf σ192 (A.envAt k g st.data), ?_⟩
+  obtain ⟨⟨hHG', hVG', -, -, -, hmo', -⟩, -, -, -, e55', -, -, -, -, l, len, hIn, hle, e54, -⟩ := id hP
+  have h0 := hx.tlsT
+  have e55 : (gOf σ192 (A.envAt k g st.data)) 55 = l.1 := by rw [e55', e47, e54]; simp
+  have hcpos := hx.chunk_pos
+  obtain ⟨σ1, hrt1, hF1, -, hF1'⟩ := hIn
+  have hl1 : 1 ≤ l.2 := by have := hF1.2.2.2.1.2; omega
+  have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF1.2.2.2.2.2.2.1
+  have hmapL : Mapped st'.data.dmem l.1 (lineBytes * l.2) := hF1.2.2.2.2.2.2.2.1
+  refine hA.next (S := S) (B := c192) (σ := σ192) (p := 14) (lim := lim) hm hpc hok ?_ ?_
+    (fun q hq ↦ by simp [c192, base] at hq)
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) hcov (H' := Hh x (gOf σ192 (A.envAt k g st.data))) fun a h ↦ by
+      unfold Hh at h ⊢; rwa [e30]) hP
+  · intro r hr b n hb
+    obtain ⟨q, hq, rfl, rfl⟩ := regions_some hb
+    rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
+    iterate 9 exact absurd hr (by decide)
+    rcases r with _ | _ | _ | _ | _ | _ | r
+    iterate 5 exact absurd hr (by decide)
+    · simp [c192, base, rsV, rsH, rs0] at hq
+      subst hq
+      dsimp only
+      rw [show (gOf σ192 (A.envAt k g st.data)) 55 = l.1 from e55]
+      have hlb : ∀ i < 8, InRange (lineBlock l).1 (lineBlock l).2 (l.1 + BitVec.ofNat 64 i) :=
+        fun i hi ↦ inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
+      refine ⟨fun i hi ↦ hmapL i (by unfold lineBytes; omega), by unfold NoWrap; omega,
+        fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (by decide) h, fun _ i hi ↦ ?_⟩
+      · obtain ⟨q2, hq2, -, -⟩ := regions_some hb2
+        have hr2 : r2 < 14 := by
+          rcases Nat.lt_or_ge r2 15 with h | h
+          · omega
+          · rw [List.getElem?_eq_none (by simp [c192, base, rsV, rsH, rs0]; omega)] at hq2
+            cases hq2
+        obtain ⟨hn2, hnot⟩ := linesNotV hx (c := c192) rfl hHG' hVG' e17 e5 e18 e19 hrt1 hF1' hr2 hb2
+        exact apart_of_ne (by decide) hn2 fun i hi j hj e ↦ hnot j hj (e ▸ hlb i hi)
+      · exact (hF1'.linesOut h0 (hlb i hi)).imp id Option.isNone_iff_eq_none.mp
+    · simp [c192, base, rsV, rsH, rs0] at hq
+  · intro q hq
+    rw [show c192.aliases = aliasesV ++ [lwAlias] from rfl, List.mem_append] at hq
+    rcases hq with hq | hq
+    · exact aliasesV_eval (c := c192) hx rfl hHG' hVG' hmo' q hq
+    · rw [List.mem_singleton] at hq
+      subst hq
+      have hb14 : (c192.envAt k (gOf σ192 (A.envAt k g st.data)) st'.data).regions[14]? = some ((gOf σ192 (A.envAt k g st.data)) 55, 8) := rfl
+      show (gOf σ192 (A.envAt k g st.data)) 54 + (gOf σ192 (A.envAt k g st.data)) 47 * BitVec.ofNat 64 8 = (c192.envAt k (gOf σ192 (A.envAt k g st.data)) st'.data).base 14 + BitVec.ofInt 64 0
+      rw [Env.base_eq hb14, e47, e54, show (gOf σ192 (A.envAt k g st.data)) 55 = l.1 from e55, BitVec.zero_mul, BitVec.add_zero,
+        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+
 /-- **`.L…_13` to the lane loop**, with lines enough for the tile: the borrow taken. -/
 theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {st' : MachineState}
@@ -270,7 +333,6 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨l, len, σ, hrtA, hF0, hot, hfacts⟩ := (rtNow_iff hx).mp hrt
   let env := c98.envAt k g st.data
   let g' := gOf σ192 env
-  refine ⟨g', ?_⟩
   have h0 := hx.tlsT
   have hok := w98_3
   have hwi : writesWithin w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
@@ -318,7 +380,6 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
         omega) hflag
   have hIn : RtIn x st'.data l len (2 ^ 64 - 1) :=
     RtIn.frame' hx ⟨σ, hrtA, hF0, hot, hfacts⟩ hk hW (fun p hp ↦ (hWf p hp).elim .inl (.inr ∘ .inr)) hF1
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have e17 : g' 17 = x.fb := (g17_eq hA : g 17 = x.fb)
   have e5 : g' 5 = x.a := (hA.fixed.regs .rdi : g 5 = _)
   have e18 : g' 18 = gotAddr "memcpy" :=
@@ -329,11 +390,9 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have e55 : g' 55 = l.1 := hptr
   have e54 : g' 54 = l.1 := hptr
   have e47 : g' 47 = 0#64 := rfl
-  have hl1 : 1 ≤ l.2 := by omega
   have hmo' := hmo.trans hx hW hfoot
   have hHG' : HG x g' := hHG
   have hVG' : VG x g' := hVG
-  have hmapL : Mapped st'.data.dmem l.1 (lineBytes * l.2) := hF1.2.2.2.2.2.2.2.1
   have hP : PL x g' st'.data := by
     refine ⟨⟨hHG', hVG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo', hm.df.trans hdf⟩,
       htr, hrw, by rw [e47]; exact Nat.lt_of_le_of_lt (Nat.zero_le _) hgeom.1, ?_, rfl, ?_, ?_, ?_,
@@ -349,47 +408,7 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     · show v53S.eval env = v49S.eval env - _
       simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
       rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
-  refine hA.next (S := w98.S3) (B := c192) (σ := σ192) (p := 14) (lim := [(0, 16, 128), (8, 0, 8)])
-    hm hpc hok ?_ ?_ (fun q hq ↦ by simp [c192, base] at hq)
-    (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_3_cov (H' := Hh x g') fun a h ↦ by
-      unfold Hh at h ⊢; rwa [e30]) hP
-  · intro r hr b n hb
-    obtain ⟨q, hq, rfl, rfl⟩ := regions_some hb
-    rcases r with _ | _ | _ | _ | _ | _ | _ | _ | _ | r
-    iterate 9 exact absurd hr (by decide)
-    rcases r with _ | _ | _ | _ | _ | _ | r
-    iterate 5 exact absurd hr (by decide)
-    · simp [c192, base, rsV, rsH, rs0] at hq
-      subst hq
-      dsimp only
-      rw [show gOf σ192 (c98.envAt k g st.data) 55 = l.1 from e55]
-      have hlb : ∀ i < 8, InRange (lineBlock l).1 (lineBlock l).2 (l.1 + BitVec.ofNat 64 i) :=
-        fun i hi ↦ inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
-      refine ⟨fun i hi ↦ hmapL i (by unfold lineBytes; omega), by unfold NoWrap; omega,
-        fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (by decide) h, fun _ i hi ↦ ?_⟩
-      · obtain ⟨q2, hq2, -, -⟩ := regions_some hb2
-        have hr2 : r2 < 14 := by
-          rcases Nat.lt_or_ge r2 15 with h | h
-          · omega
-          · rw [List.getElem?_eq_none (by simp [c192, base, rsV, rsH, rs0]; omega)] at hq2
-            cases hq2
-        have hb2' : (c192.regions g')[r2]? = some (b2, n2) := hb2
-        obtain ⟨hn2, hnot⟩ := linesNotV hx (c := c192) rfl hHG' hVG' e17 e5 e18 e19 hIn.choose_spec.1
-          hIn.choose_spec.2.2.2 hr2 hb2'
-        exact apart_of_ne (by decide) hn2 fun i hi j hj e ↦ hnot j hj (e ▸ hlb i hi)
-      · obtain ⟨σ1, -, -, -, hF1'⟩ := hIn
-        exact (hF1'.linesOut h0 (hlb i hi)).imp id Option.isNone_iff_eq_none.mp
-    · simp [c192, base, rsV, rsH, rs0] at hq
-  · intro q hq
-    rw [show c192.aliases = aliasesV ++ [lwAlias] from rfl, List.mem_append] at hq
-    rcases hq with hq | hq
-    · exact aliasesV_eval (c := c192) hx rfl hHG' hVG' hmo' q hq
-    · rw [List.mem_singleton] at hq
-      subst hq
-      have hb14 : (c192.envAt k g' st'.data).regions[14]? = some (g' 55, 8) := rfl
-      show g' 54 + g' 47 * BitVec.ofNat 64 8 = (c192.envAt k g' st'.data).base 14 + BitVec.ofInt 64 0
-      rw [Env.base_eq hb14, e47, e54, e55, BitVec.zero_mul, BitVec.add_zero,
-        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact enter192 hx hA hm hpc hok w98_3_cov e17 e5 e18 e19 e30 e47 hP
 
 end
 
