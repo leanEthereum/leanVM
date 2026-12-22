@@ -1,7 +1,7 @@
 module
 
 public import Spec.Prover.Prove
-public import ProverAsm.Model.Orch.Script
+public import ProverAsm.Script.Basic
 
 /-!
 # The honest script's phases, split at the orchestration's samples

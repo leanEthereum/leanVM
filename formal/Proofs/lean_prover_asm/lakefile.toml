@@ -29,6 +29,7 @@ defaultTargets = [
   "ProverAsmScript",
   "ProverAsmModelKeccakGkrOpen",
   "ProverAsmModelKeccakGkrClmul",
+  "ProverAsmModelKeccakGkrStage",
 ]
 
 [leanOptions]
@@ -318,3 +319,10 @@ globs = ["ProverAsm.Model.KeccakGkr.Open.+"]
 name = "ProverAsmModelKeccakGkrClmul"
 roots = []
 globs = ["ProverAsm.Model.KeccakGkr.Clmul.+"]
+
+# The Keccak GKR stage joined from its models (the opening's `Witness::prove`, the layer's
+# `prove_layer`), and the orchestration's `KeccakStageSpec` from their end statements.
+[[lean_lib]]
+name = "ProverAsmModelKeccakGkrStage"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Stage.+"]

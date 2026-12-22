@@ -1,7 +1,7 @@
 module
 
 public import Spec.Prover.Prove
-public import ProverAsm.Model.Orch.Script
+public import ProverAsm.Script.Basic
 
 /-!
 # The orchestration of the prover, as the Rust runs it
@@ -106,14 +106,14 @@ def Layout.window (l : Layout T) (col : Nat) : Nat × Nat :=
   let p := (l.placements.getD col none).getD default
   (p.index, p.variableCount)
 
-/-- `keccak_gkr::Shape`, as `keccak::shape` builds it: the steps and the rounds between two
-committed states. -/
+/-- `keccak_gkr::Shape`: `log2` of the instances and the rounds between two committed states. -/
 structure Shape where
-  steps : Nat
+  nLog : Nat
   depth : Nat
 
-/-- `keccak::shape`. -/
-def shape (nSteps : Nat) : Shape := ⟨nSteps, keccakDepth⟩
+/-- **`keccak::shape`** (`Shape::new(n_steps, KECCAK_DEPTH)`): the steps rounded up to a block of
+`2^keccakMinStepsLog`, then to a power of two. -/
+def shape (nSteps : Nat) : Shape := ⟨max (LeanVM.log2Ceil nSteps) keccakMinStepsLog, keccakDepth⟩
 
 /-- `keccak::Reduction`: what the Keccak reduction needs beside the committed column. -/
 structure Reduction where
@@ -175,7 +175,7 @@ structure OutputClaim where
   inst : List E
   weights : List E
   value : E
-  blockWeights : List E
+  blockWeights : Array E
 
 /-- `keccak_gkr::Opening`: the committed block's `64` bit slices at `point`. -/
 structure Opening where
@@ -251,8 +251,9 @@ structure Callees where
     List (List (Option (Nat × Nat))) → List (Nat × Nat) → Script (BusProof)
   /-- `table_sumcheck::prove`. -/
   tableSumcheck : List TableInput → List E → Script (List TableClaims)
-  /-- `verifier::keccak::input_weights`. -/
-  inputWeights : List E → List E
+  /-- `verifier::keccak::input_weights`: the weights per slot of `q_keccak` and bit,
+  `64·slot + z`. -/
+  inputWeights : List E → Array E
   /-- `keccak_gkr::Witness::from_committed`. -/
   fromCommitted : Shape → Nat → Array K → T.KeccakWitness
   /-- `keccak_gkr::Witness::prove`. -/
