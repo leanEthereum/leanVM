@@ -24,10 +24,6 @@ open ProverAsm.Statement.Commit (UsizeAt)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)}
-  {d0 : MachineData}
-
-omit [Kraken.Labels] in
 /-- A byte in `n` bytes of a `capBl` block of `size`-byte entries, `len ≤ cap` of them, is in the
 block. -/
 theorem capBl_byte {a cap : BitVec 64} {size len : Nat} (hl : len ≤ cap.toNat) {p : BitVec 64}
@@ -43,6 +39,9 @@ theorem capBl_byte {a cap : BitVec 64} {size len : Nat} (hl : len ≤ cap.toNat)
     unfold InRange at hp ⊢
     have : size * len ≤ size * cap.toNat := Nat.mul_le_mul_left _ hl
     omega
+
+variable [Host] {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)}
+  {d0 : MachineData}
 
 /-- **A byte the job reads**: a frame byte from region `0`'s `104`, a byte of a block of the run,
 or a read byte of the entry. -/
@@ -125,11 +124,7 @@ theorem sumsR_cases (he : Entry c) (hp883 : P883 c g d0) (hf : FoldsT c g tns d0
     rw [← e, this]
     rfl
 
-end
-
-public section
-
-variable [Host] {k : Nat} {c : Call} {g : Nat → BitVec 64} {tns : List (BitVec 64 × BitVec 64)}
+variable {k : Nat}
 
 /-- **The calls' precondition at the call's entry** `m`, RSP `8` into the frame's region, `S`
 bytes of stack within the call's, memory as the publication left it (`PubKeep`). -/

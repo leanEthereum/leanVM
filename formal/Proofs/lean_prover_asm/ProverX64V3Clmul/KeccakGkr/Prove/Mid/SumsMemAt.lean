@@ -24,9 +24,8 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-omit [Host] in
 /-- `K2`'s slot is region `0`'s `312`–`320`: the `8` bytes from `o` miss it. -/
-theorem offK2 [Kraken.Labels] (he : Entry c) {o : Nat} (ho : o + 8 ≤ 2016)
+theorem offK2 (he : Entry c) {o : Nat} (ho : o + 8 ≤ 2016)
     (h : o + 8 ≤ 312 ∨ 320 ≤ o) : ∀ i < 8, OffSlots K2 c (o + i) := fun i hi s hs ↦ by
   simp only [K2, List.mem_singleton] at hs
   subst hs
@@ -34,7 +33,7 @@ theorem offK2 [Kraken.Labels] (he : Entry c) {o : Nat} (ho : o + 8 ≤ 2016)
 
 omit [Host] in
 /-- A `KAt` slice, its bytes copied. -/
-theorem sliceK_copy [Kraken.Labels] {R : BitVec 64 → Prop} {d d' : DataMem} {a : Nat}
+theorem sliceK_copy {R : BitVec 64 → Prop} {d d' : DataMem} {a : Nat}
     {xs : List LeanVM.Parameters.K} (h : SliceAt 8 8 (KAt R) d a xs)
     (hag : ∀ i < xs.length, ∀ j < 8, d'.get? (BitVec.ofNat 64 (a + 8 * i) + BitVec.ofNat 64 j) =
       d.get? (BitVec.ofNat 64 (a + 8 * i) + BitVec.ofNat 64 j)) :
@@ -42,7 +41,7 @@ theorem sliceK_copy [Kraken.Labels] {R : BitVec 64 → Prop} {d d' : DataMem} {a
   ⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ ProverX64V3Clmul.KeccakGkr.Prove.natAt_copy (h.2.2.2 i hi)
     (hag i hi)⟩
 
-variable [Kraken.Labels] {g : Nat → BitVec 64} {st : MachineState}
+variable {g : Nat → BitVec 64} {st : MachineState}
   {tns : List (BitVec 64 × BitVec 64)} {lines : Nat → BitVec 64 × Nat} {σc : RtState}
   {sl : List (Nat × Nat × DVal)} {m : DataMem}
 
