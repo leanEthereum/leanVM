@@ -285,6 +285,40 @@ theorem sameNet_eval {a b : Sym} (h : sameNet a b = true) : a.eval env = b.eval 
     exact h2
   · cases h
 
+
+omit [Kraken.Labels] in
+theorem clmul64 (x y : BitVec 64) : BinOp.apply .clmul .W64 x y = pl x y := by
+  simp [BinOp.apply, ext, pl]
+
+omit [Kraken.Labels] in
+theorem clmulhi64 (x y : BitVec 64) : BinOp.apply .clmulhi .W64 x y = ph x y := by
+  simp [BinOp.apply, ext, ph]
+
+/-- A limb of an `E` element. -/
+def lwk (k : Nat) (e : LeanVM.Parameters.E) : BitVec 64 :=
+  match k with
+  | 0 => lw0 e
+  | 1 => lw1 e
+  | _ => lw2 e
+
+/-- **A coefficient's network reduced** is the limb of the product. -/
+theorem net_red {k : Nat} (hk : k < 3) {x y : Nat → Sym} {X Y : LeanVM.Parameters.E}
+    (hx : ∀ m < 3, (x m).eval env = lwk m X) (hy : ∀ m < 3, (y m).eval env = lwk m Y) :
+    red ((net k cl x y).eval env) ((net k ch x y).eval env) = lwk k (X * Y) := by
+  have x0 := hx 0 (by decide); have x1 := hx 1 (by decide); have x2 := hx 2 (by decide)
+  have y0 := hy 0 (by decide); have y1 := hy 1 (by decide); have y2 := hy 2 (by decide)
+  simp only [lwk] at x0 x1 x2 y0 y1 y2
+  match k, hk with
+  | 0, _ =>
+    simp only [net, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, x0, x1, x2, y0, y1, y2, lwk]
+    rw [mul_c0]
+  | 1, _ =>
+    simp only [net, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, x0, x1, x2, y0, y1, y2, lwk]
+    rw [mul_c1]
+  | 2, _ =>
+    simp only [net, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, x0, x1, x2, y0, y1, y2, lwk]
+    rw [mul_c2]
+
 end
 
 end

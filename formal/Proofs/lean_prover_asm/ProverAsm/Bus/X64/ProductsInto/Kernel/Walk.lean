@@ -30,20 +30,32 @@ def wordIn (S : SState) (r k : Nat) : Option Sym :=
   | some (v, 0) => some v
   | _ => none
 
-/-- `a·b`'s reductions: `p1`'s ghosts from `q1`'s. -/
-def redsP1 : List (Nat × Nat × List Sym × Nat) :=
-  redsOf 20 92 68 ++ redsOf 24 96 72 ++ redsOf 28 100 104 ++ redsOf 32 108 80 ++ redsOf 36 112 84 ++
-    redsOf 40 76 88
+/-- A product's stage: per coefficient `m` of half `h`, its reduced lanes' ghosts or words from
+`g`, its unreduced vectors' ghosts from `x` (lanes `0, 2`) and `y` (lanes `1, 3`). -/
+abbrev Stage := List (Nat × Nat × Nat × Nat × Nat)
 
-/-- `c·d`'s reductions: `p2`'s ghosts from `q2`'s. -/
-def redsP2 : List (Nat × Nat × List Sym × Nat) :=
-  redsOf 44 92 68 ++ redsOf 48 96 100 ++ redsOf 52 104 108 ++ redsOf 56 72 76 ++ redsOf 64 112 80 ++
-    redsOf 60 84 88
+/-- A stage's unreduced vectors. -/
+def vecsOf (st : Stage) : List (Nat × Nat × Nat × Bool) :=
+  st.flatMap fun e => [(e.2.2.2.1, e.2.1, e.2.2.1, false), (e.2.2.2.2, e.2.1, e.2.2.1, true)]
 
-/-- The result's reductions: its words from `q3`'s ghosts. -/
-def redsOut : List (Nat × Nat × List Sym × Nat) :=
-  redsOf 0 92 68 ++ redsOf 4 96 72 ++ redsOf 8 100 104 ++ redsOf 12 108 76 ++ redsOf 16 112 80 ++
-    redsOf 20 84 88
+/-- A stage's reductions. -/
+def redsSt (st : Stage) : List (Nat × Nat × List Sym × Nat) :=
+  st.flatMap fun e => redsOf e.1 e.2.2.2.1 e.2.2.2.2
+
+/-- `a·b`: `p1`'s ghosts from `q1`'s. -/
+def st1 : Stage :=
+  [(20, 0, 0, 92, 68), (24, 1, 0, 96, 72), (28, 2, 0, 100, 104), (32, 0, 1, 108, 80),
+    (36, 1, 1, 112, 84), (40, 2, 1, 76, 88)]
+
+/-- `c·d`: `p2`'s ghosts from `q2`'s. -/
+def st2 : Stage :=
+  [(44, 0, 0, 92, 68), (48, 1, 0, 96, 100), (52, 2, 0, 104, 108), (56, 0, 1, 72, 76),
+    (64, 1, 1, 112, 80), (60, 2, 1, 84, 88)]
+
+/-- `(a·b)·(c·d)`: the result's words from `q3`'s ghosts. -/
+def st3 : Stage :=
+  [(0, 0, 0, 92, 68), (4, 1, 0, 96, 72), (8, 2, 0, 100, 104), (12, 0, 1, 108, 76),
+    (16, 1, 1, 112, 80), (20, 2, 1, 84, 88)]
 
 /-- `a·b`'s ghosts, limb `m` of half `h`. -/
 def abG (h m : Nat) : Nat := 20 + 4 * (3 * h + m)
@@ -53,22 +65,6 @@ def cdG (h m : Nat) : Nat := [44, 48, 52, 56, 64, 60].getD (3 * h + m) 0
 
 /-- Limb `m` of lane `i` of half `h` of the operand at region `r`. -/
 def ld (r h i m : Nat) : Sym := .load r (96 * h + 32 * m + 8 * i) 8
-
-/-- The unreduced vectors: ghosts from, coefficient, half, odd lanes. -/
-def vecsQ1 : List (Nat × Nat × Nat × Bool) :=
-  [(68, 0, 0, true), (72, 1, 0, true), (76, 2, 1, false), (80, 0, 1, true), (84, 1, 1, true),
-    (88, 2, 1, true), (92, 0, 0, false), (96, 1, 0, false), (100, 2, 0, false), (104, 2, 0, true),
-    (108, 0, 1, false), (112, 1, 1, false)]
-
-def vecsQ2 : List (Nat × Nat × Nat × Bool) :=
-  [(68, 0, 0, true), (72, 0, 1, false), (76, 0, 1, true), (80, 1, 1, true), (84, 2, 1, false),
-    (88, 2, 1, true), (92, 0, 0, false), (96, 1, 0, false), (100, 1, 0, true), (104, 2, 0, false),
-    (108, 2, 0, true), (112, 1, 1, false)]
-
-def vecsQ3 : List (Nat × Nat × Nat × Bool) :=
-  [(92, 0, 0, false), (68, 0, 0, true), (96, 1, 0, false), (72, 1, 0, true), (100, 2, 0, false),
-    (104, 2, 0, true), (108, 0, 1, false), (76, 0, 1, true), (112, 1, 1, false), (80, 1, 1, true),
-    (84, 2, 1, false), (88, 2, 1, true)]
 
 end
 
@@ -89,15 +85,15 @@ theorem okP1Q2 : edgeOk2 (σOf wP1.S0 q2) p1 q2 7 wP1.S0 [(0, 0, 392)] = true :=
 theorem okQ2P2 : edgeOk2 (σOf wQ2.S0 p2) q2 p2 7 wQ2.S0 [(0, 0, 392)] = true := by decide +kernel
 theorem okP2Q3 : edgeOk2 (σOf wP2.S0 q3) p2 q3 7 wP2.S0 [(0, 0, 392)] = true := by decide +kernel
 
-theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) redsP1 = true := by decide +kernel
-theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) redsP2 = true := by decide +kernel
-theorem redOut : redOk (wordIn wQ3.S0 1) redsOut = true := by decide +kernel
+theorem redP1 : redOk (fun g => List.lookup g (σOf wQ1.S0 p1)) (redsSt st1) = true := by decide +kernel
+theorem redP2 : redOk (fun g => List.lookup g (σOf wQ2.S0 p2)) (redsSt st2) = true := by decide +kernel
+theorem redOut : redOk (wordIn wQ3.S0 1) (redsSt st3) = true := by decide +kernel
 
-theorem prodQ1 : prodOk (fun g => List.lookup g (σOf wE.S0 q1)) vecsQ1 (ld 2) (ld 3) = true := by
+theorem prodQ1 : prodOk (fun g => List.lookup g (σOf wE.S0 q1)) (vecsOf st1) (ld 2) (ld 3) = true := by
   decide +kernel
-theorem prodQ2 : prodOk (fun g => List.lookup g (σOf wP1.S0 q2)) vecsQ2 (ld 4) (ld 5) = true := by
+theorem prodQ2 : prodOk (fun g => List.lookup g (σOf wP1.S0 q2)) (vecsOf st2) (ld 4) (ld 5) = true := by
   decide +kernel
-theorem prodQ3 : prodOk (fun g => List.lookup g (σOf wP2.S0 q3)) vecsQ3
+theorem prodQ3 : prodOk (fun g => List.lookup g (σOf wP2.S0 q3)) (vecsOf st3)
     (fun h i m => .var (abG h m + i)) (fun h i m => .var (cdG h m + i)) = true := by
   decide +kernel
 
