@@ -308,6 +308,54 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     rwa [← List.append_assoc]
   exact (std_cov hpre hS hAs hBs hgg hb hlim h').imp_right fun h => h.imp_right .inl
 
+/-- A runtime call's footprint, entered at `d1` with `Sr` bytes of stack: the runtime's memory, the
+callee's stack and what was not data memory. -/
+abbrev RtFoot (σ : RtState) (Sr : Nat) (d1 : MachineData) (x : BitVec 64) : Prop :=
+  σ.own x ∨ scratch d1 Sr x ∨ (d1.dmem.get? x).isNone
+
+/-- **A runtime call's effect** (`RtPost`), entered from the local area's base with the runtime at
+`σ`: `CallEff` with footprint `RtFoot`, the bytes it is given (`G`) in the leaf's call ranges `clim`;
+the runtime at `σ'` after it, when what it may now own besides was the runtime's or not data memory
+at the entry (`hG'`). The cut's regions apart from the footprint are the caller's (`hap`). -/
+theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
+    {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x)
+    (hG' : ∀ x, G x → σ0.own x ∨ Unm m0 x)
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
+    {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) (Out σ0 S m0) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
+      RtAt rt σ0 m0 σ' st2.data := by
+  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
+    unfold Unm
+    cases h0 : m0.dmem.get? x
+    · rfl
+    · have := hk1 x (by rw [h0]; rfl)
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
+  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
+    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
+  · rcases h with h | h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inl (.inr (.inl h)))
+    · exact .inl (hG x h)
+    · exact .inr (.inl (.inr (.inr h)))
+  · rcases h with h | h | h
+    · exact (hrt.2.2 x h).imp_left .inl
+    · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
+    · exact .inr (unm x h)
+  · rcases hown x h with h | h | h
+    · exact hrt.2.2 x h
+    · exact .inr (unm x h)
+    · exact hG' x h
+
 end
 
 end
