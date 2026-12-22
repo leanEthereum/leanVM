@@ -205,6 +205,50 @@ theorem vecOk_subLanes {w : AvxWidth} {n : Width} {la lb r : List Sym} {a b : Bi
   · exact VecOk.zipL (vlanes w) hk _ (· - ·) eval_sub64
       (fun j hj => lane_packedBinOp .W64 _ a b h j (lt_lanes hj)) ha hb
 
+theorem setWidth32_mul (u v : Sym) :
+    ((mkBin .mul .W32 u v).eval env).setWidth 32 =
+      (u.eval env).setWidth 32 * (v.eval env).setWidth 32 := by
+  rw [eval_mkBin]
+  simp only [BinOp.apply, ext, low]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_setWidth, show i < 64 by omega, hi, decide_true, Bool.true_and]
+
+/-- `VPMULLD`'s lanes. -/
+theorem vecOk_mulLanes {w : AvxWidth} {n : Width} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : mulLanes n (vlanes w) la lb = some r) (ha : VecOk env la a) (hb : VecOk env lb b)
+    (h : n.toLaneWidth.bits < w.bits) :
+    VecOk env r (BitVec.packedBinOp n.toLaneWidth (· * ·) a b h) := by
+  have hk := bits_eq_lanes w
+  cases n <;> simp only [mulLanes, Option.some.injEq, reduceCtorEq] at hF
+  subst hF
+  exact VecOk.ofDwords (vlanes w) hk fun k hk' => by
+    rw [setWidth32_mul, ← ha.dw32 (by omega), ← hb.dw32 (by omega)]
+    exact lane_packedBinOp .W32 _ a b h k (lt_dwords hk')
+
+theorem eval_maxuDword (x y : Sym) :
+    ((maxuDword x y).eval env).setWidth 32 =
+      if ((x.eval env).setWidth 32).ult ((y.eval env).setWidth 32) then (y.eval env).setWidth 32
+      else (x.eval env).setWidth 32 := by
+  unfold maxuDword
+  rw [eval_mkIte, eval_mkCmp]
+  simp only [CmpOp.apply, low]
+  by_cases hc : ((x.eval env).setWidth Width.W32.bits).ult ((y.eval env).setWidth Width.W32.bits)
+  · simp [hc]
+  · simp [hc]
+
+/-- `VPMAXUD`'s lanes. -/
+theorem vecOk_maxu32 {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
+    (hF : some (zip32 (vlanes w) maxuDword la lb) = some r) (ha : VecOk env la a)
+    (hb : VecOk env lb b) (h : Width.W32.toLaneWidth.bits < w.bits) :
+    VecOk env r (BitVec.packedBinOp Width.W32.toLaneWidth
+      (fun x y => if x.ult y then y else x) a b h) := by
+  cases hF
+  exact VecOk.ofDwords (vlanes w) (bits_eq_lanes w) fun k hk' => by
+    rw [eval_maxuDword, ← ha.dw32 (by have := bits_eq_lanes w; omega),
+      ← hb.dw32 (by have := bits_eq_lanes w; omega)]
+    exact lane_packedBinOp .W32 _ a b h k (lt_dwords hk')
+
 /-- `VPADD`'s and `PADD`'s lanes, of qwords or dwords. -/
 theorem vecOk_addLanes {w : AvxWidth} {n : Width} {la lb r : List Sym} {a b : BitVec w.bits}
     (hF : addLanes n (vlanes w) la lb = some r) (ha : VecOk env la a) (hb : VecOk env lb b)
@@ -593,6 +637,50 @@ theorem vecOk_clmulQwords {w : AvxWidth} (imm : BitVec 8) {la lb : List Sym} {a 
     rw [clmul_hi]
     rfl
 
+omit [Kraken.Labels] in
+/-- Byte `p` of an unpack of words is the byte `unpackWByte` picks. -/
+theorem lane8_unpackW16 {w : AvxWidth} (high : Bool) (a b : BitVec w.bits)
+    (h : Width.W16.toLaneWidth.bits ≤ w.bits) {p : Nat} (hp : 8 * p + 8 ≤ w.bits) :
+    (BitVec.unpack Width.W16.toLaneWidth high a b h).lane 8 p =
+      (if (p / 2) % 2 = 0 then a else b).lane 8
+        (16 * (p / 16) + (if high then 8 else 0) + 2 * (p % 16 / 4) + p % 2) := by
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  have key : (BitVec.unpack Width.W16.toLaneWidth high a b h).lane 16 (p / 2) =
+      (if (p / 2) % 2 = 0 then a else b).lane 16
+        (8 * (p / 2 / 8) + (if high then 4 else 0) + (p / 2) % 8 / 2) := by
+    rw [BitVec.unpack, lane_ofLanes w .W16 _ h (p / 2) (by simp only [LaneWidth.bits]; omega)]
+    simp only [LaneWidth.bits, beq_iff_eq, Nat.reduceDiv, Nat.reduceMul]
+  apply BitVec.eq_of_getLsbD_eq
+  intro t ht
+  have hb := getLsbD_eq_lane16 (BitVec.unpack Width.W16.toLaneWidth high a b h) (8 * p + t)
+  rw [decide_eq_true (by omega : 8 * p + t < w.bits), Bool.true_and,
+    show (8 * p + t) / 16 = p / 2 by omega, key] at hb
+  simp only [BitVec.lane, BitVec.getLsbD_extractLsb', ht, decide_true, Bool.true_and] at hb ⊢
+  rw [hb]
+  have hb16 : (8 * p + t) % 16 < 16 := Nat.mod_lt _ (by decide)
+  simp only [hb16, decide_true, Bool.true_and]
+  split
+  · cases high <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] <;>
+      congr 1 <;> omega
+  · cases high <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] <;>
+      congr 1 <;> omega
+
+/-- `VPUNPCKLWD`'s and `VPUNPCKHWD`'s lanes. -/
+theorem vecOk_unpackW16 {w : AvxWidth} {high : Bool} {la lb r : List Sym}
+    {a b : BitVec w.bits} (hF : unpackLanes high .W16 (vlanes w) la lb = some r)
+    (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W16.toLaneWidth.bits ≤ w.bits) :
+    VecOk env r (BitVec.unpack Width.W16.toLaneWidth high a b h) := by
+  simp only [unpackLanes, Option.some.injEq] at hF
+  subst hF
+  refine vecOk_assemble fun p hp => ?_
+  rw [lane8_unpackW16 high a b h hp, unpackWByte]
+  have hw128 : w.bits % 128 = 0 := by cases w <;> rfl
+  have hs : 8 * (16 * (p / 16) + (if high then 8 else 0) + 2 * (p % 16 / 4) + p % 2) + 8 ≤ w.bits := by
+    cases high <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+  split
+  · exact eval_laneByte ha hs
+  · exact eval_laneByte hb hs
+
 /-- `VPUNPCKLQDQ`'s and `VPUNPCKHQDQ`'s lanes. -/
 theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : List Sym}
     {a b : BitVec w.bits} (hF : unpackLanes high n (vlanes w) la lb = some r)
@@ -600,7 +688,11 @@ theorem vecOk_unpackLanes {w : AvxWidth} {high : Bool} {n : Width} {la lb r : Li
     VecOk env r (BitVec.unpack n.toLaneWidth high a b h) := by
   have hk := bits_eq_lanes w
   have hn : vlanes w % 2 = 0 := by cases w <;> rfl
-  cases n <;> simp only [unpackLanes, Option.some.injEq, reduceCtorEq] at hF
+  by_cases h16 : n = .W16
+  · subst h16
+    exact vecOk_unpackW16 hF ha hb h
+  cases n <;> first | exact absurd rfl h16 | skip
+  all_goals simp only [unpackLanes, Option.some.injEq, reduceCtorEq] at hF
   subst hF
   refine VecOk.mkLanes (vlanes w) hk fun i hi => ?_
   rw [lane64_eq_lane, BitVec.unpack, lane_ofLanes w .W64 _ _ i (lt_lanes hi)]
@@ -859,6 +951,41 @@ theorem ok_pextrq {dst : Dst .W64} {src : AvxReg .W128} {imm : ConstExpr} {S S' 
   simp only [ext_W64, BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq]
   exact h0.symm
 
+/-- A dword, as the executor reads it, is zero-extended. -/
+theorem eval_dword_ext (env : Env) (ls : List Sym) (k : Nat) :
+    (dword ls k).eval env = ext .W32 (((dword ls k).eval env).setWidth 32) := by
+  unfold dword
+  rcases Nat.mod_two_eq_zero_or_one k with h | h
+  · rw [h, eval_halfLane0, ext32_setWidth]
+  · rw [h, eval_halfLane1]
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [ext, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight]
+    by_cases h32 : i < 32
+    · simp [h32, hi]
+    · simp [h32, show 32 + i ≥ 64 by omega, BitVec.getLsbD_of_ge, hi]
+
+theorem ok_pextrd {dst : Dst .W32} {src : AvxReg .W128} {imm : ConstExpr} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.pextrd dst src imm S = some (S', x)) (p : Std.Rco Int64) :
+    (m.set dst (((m.zmms.get src).lane 32
+        (((imm.interp! p).toBitVec.take 8).toNat % (128 / Width.W32.bits))).zeroExtend _) p
+      (fun m' => .done ⟨m', p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.pextrd, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨ls, hls, k, hk, S₁, hS, h⟩ := h
+  cases h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  have hi : ((i : ConstExpr).interp! p) = i := rfl
+  have ha := hm.getV hls
+  refine hm.writeDst hwf hS ?_ p fun _ hm' => done_fall hm'
+  rw [hi]
+  simp only [Width.bits, Nat.reduceDiv, BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq]
+  rw [← dw32_eq_lane, ha.dw32 (by
+    have : (i.toBitVec.take 8).toNat % 4 < 4 := Nat.mod_lt _ (by decide)
+    show 32 * ((i.toBitVec.take 8).toNat % 4) + 32 ≤ 128; omega)]
+  exact eval_dword_ext env _ _
+
 theorem ok_vmovq {w : AvxWidth} {dst src : AvxReg w} {S S' : SState} {x : Exit} {m : MachineData}
     (p : Std.Rco Int64) (hm : Match env S m) (h : VStep.movq dst src S = some (S', x)) :
     (Kraken.Effects.done ⟨m.setAvxReg dst (((m.zmms.get src).take 64).zeroExtend _),
@@ -1023,6 +1150,31 @@ theorem ok_pinsrq {dst src1 : AvxReg .W128} {src2 : RegOrMem .W64} {imm : ConstE
   by_cases hh : j = (i.toBitVec.take 8).toNat % 2
   · simp [hh]
   · simp [hh, hl]
+
+theorem ok_pinsrd {dst src1 : AvxReg .W128} {src2 : RegOrMem .W32} {imm : ConstExpr}
+    {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.pinsrd dst src1 src2 imm S = some (S', x)) (p : Std.Rco Int64) :
+    (src2.interp m p (fun v s => .done ⟨s.setAvxReg dst
+      (BitVec.ofLanes .W128 .W32 fun ⟨i, _⟩ =>
+        if i == ((imm.interp! p).toBitVec.take 8).toNat % (128 / Width.W32.bits) then v.zeroExtend _
+        else (s.zmms.get src1).lane _ i), p.upper⟩)).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.pinsrd, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨v, hv, ls, hls, k, hk, rfl, rfl⟩ := h
+  obtain ⟨i, rfl, rfl⟩ := imm8_spec hk
+  refine hm.readRM hwf hv p (done_fall (hm.setAvxReg dst (ls := ofDwords 2 _) ?_ (by
+    simp only [ofDwords, length_mkLanes]; exact Nat.le_refl _)))
+  have ha := hm.getV hls
+  refine VecOk.ofDwords 2 rfl fun j hj => ?_
+  rw [dw32_eq_lane, lane_ofLanes .W128 .W32 _ _ j (by show j < 128 / 32; omega)]
+  have hi : ((i : ConstExpr).interp! p) = i := rfl
+  simp only [hi, Width.bits, Nat.reduceDiv, LaneWidth.bits]
+  by_cases hh : j = (i.toBitVec.take 8).toNat % 4
+  · simp [hh]
+    rfl
+  · simp only [hh, beq_iff_eq, ↓reduceIte]
+    rw [← dw32_eq_lane, ha.dw32 (by show 32 * j + 32 ≤ 128; omega)]
 
 omit [Kraken.Labels] in
 /-- Adding a qword at lane `i`, which is clear, to a vector. -/
@@ -1299,6 +1451,52 @@ theorem ok_bcastw {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem .W128} {S S
   cases h
   exact hm.readLow16 hwf hu p
     (hm.writeV hwf hS (vecOk_bcastw u _ rfl hl) p fun _ hm' => done_fall hm')
+
+/-- **The low dword of a vector operand is Kraken's** (`AvxRegOrMem.interpLow .W32`). -/
+theorem Match.readLow32 (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {o : AvxRegOrMem w}
+    {u : Sym} (h : S.readLow32 o = some u) (p : Std.Rco Int64)
+    {ret : Width.W32.type → MachineData → Effects} {post : MachineState → Prop}
+    (hret : (ret (low .W32 (u.eval env)) m).All post) : (o.interpLow .W32 m p ret).All post := by
+  cases o with
+  | avx r =>
+    simp only [SState.readLow32, Option.map_eq_some_iff] at h
+    obtain ⟨ls, hls, rfl⟩ := h
+    show (ret ((m.zmms.get r).take 32) m).All post
+    have h0 := hm.getV hls 0 (by have := bits_ge_64 w; omega)
+    rw [show (m.zmms.get r).take 32 = low .W32 (lane64 (m.zmms.get r) 0) by
+      apply BitVec.eq_of_getLsbD_eq
+      intro i hi
+      simp only [low, getLsbD_lane64, BitVec.getLsbD_setWidth, BitVec.take,
+        BitVec.getLsbD_extractLsb', hi, decide_true, Bool.true_and, Nat.mul_zero, Nat.zero_add,
+        show i < 64 by omega], h0]
+    exact hret
+  | mem a =>
+    simp only [SState.readLow32, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨xa, hxa, hv⟩ := h
+    exact load_All (w := .W32) hm hwf (hm.addr hxa p).symm hv fun _ => hret
+
+/-- `VPBROADCASTD`'s lanes. -/
+theorem vecOk_bcastd {w : AvxWidth} (u : Sym) (y : BitVec 32) (hy : low .W32 (u.eval env) = y)
+    (h : Width.W32.toLaneWidth.bits ≤ w.bits) :
+    VecOk env (ofDwords (vlanes w) fun _ => u)
+      (BitVec.ofLanes w Width.W32.toLaneWidth (fun _ => y.cast (by rfl)) h) :=
+  VecOk.ofDwords (vlanes w) (bits_eq_lanes w) fun k hk => by
+    rw [dw32_ofLanes w _ h (by have := bits_eq_lanes w; omega)]
+    simpa [low] using hy.symm
+
+theorem ok_bcastd {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem .W128} {S S' : SState}
+    {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
+    (h : VStep.bcastd dst src S = some (S', x)) (p : Std.Rco Int64)
+    (hl : Width.W32.toLaneWidth.bits ≤ w.bits) :
+    (src.interpLow .W32 m p (fun y s =>
+      s.setAvx dst (BitVec.ofLanes w Width.W32.toLaneWidth (fun _ => y.cast (by rfl)) hl) p
+        (fun m' => .done ⟨m', p.upper⟩))).All
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.bcastd, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨u, hu, S₁, hS, h⟩ := h
+  cases h
+  exact hm.readLow32 hwf hu p
+    (hm.writeV hwf hS (vecOk_bcastd u _ rfl hl) p fun _ hm' => done_fall hm')
 
 /-- `VMOVSD`'s lanes between registers: the low qword of the second source, the rest of the first. -/
 theorem vecOk_merge64 {w : AvxWidth} {l1 l2 : List Sym} {a b : BitVec w.bits}
@@ -1789,7 +1987,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | vmovOut n dst src | movOut n dst src => exact ok_vmovOut n hwf hm h p
   | vmovq dst src => exact ok_vmovq p hm h
   | @vpextr n dw dst src imm =>
-    cases n <;> cases dw <;> first | exact ok_pextrq hwf hm h p | cases h
+    cases n <;> cases dw <;> first | exact ok_pextrq hwf hm h p | exact ok_pextrd hwf hm h p | cases h
   | vzeroupper =>
     cases h
     exact done_fall hm.zeroUpper
@@ -1833,6 +2031,12 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | pandn dst src =>
     exact leg2_ok (fun b a => ~~~b &&& a)
       (vecOk_zip _ _ fun _ _ _ _ ha hb => vecOk_andn _ hk ha hb) hwf hm h p
+  | vpmull n dst src1 src2 =>
+    exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_mulLanes hr ha hb _) hwf hm h p
+  | vpmaxu n dst src1 src2 =>
+    cases n with
+    | W32 => exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_maxu32 hr ha hb _) hwf hm h p
+    | _ => cases h
   | vpsub n dst src1 src2 =>
     exact vex2_ok _ (fun _ _ _ _ _ hr ha hb => vecOk_subLanes hr ha hb _) hwf hm h p
   | vpcmpgt n dst src1 src2 =>
@@ -1890,9 +2094,9 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | vpbroadcast n dst src =>
     cases n with
     | W64 => exact ok_bcastq hwf hm h p _
+    | W32 => exact ok_bcastd hwf hm h p _
     | W16 => exact ok_bcastw hwf hm h p _
     | W8 => exact ok_bcastb hwf hm h p _
-    | _ => cases h
   | vpcmpeq n dst src1 src2 =>
     unfold stepAvx at h
     simp only [] at h
@@ -1955,7 +2159,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | vbroadcastsd dst src => exact ok_bcastq hwf hm h p _
   | vmovddup dst src => exact ok_bcastq hwf hm h p _
   | @vpinsr n sw dst src1 src2 imm =>
-    cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | cases h
+    cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | exact ok_pinsrd hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
   | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
   | _ => cases h
