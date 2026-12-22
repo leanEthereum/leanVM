@@ -191,9 +191,9 @@ budget `calls` of the stack its callees use. -/
 abbrev openStack (calls : Nat) : Nat := openFrame + 8 + calls
 
 /-- The read-only data the opening's callees read: `ProverState::grind`'s (`firstNonceTables`, the
-round constants among them, which `duplex` reads too) and `twiddle`'s (`twiddleTables`), which
-`standard` and `transform` call. -/
-def calleeTables : List (Label × List UInt8) := Keccak.firstNonceTables ++ twiddleTables
+round constants among them, which `duplex` reads too), `twiddle`'s (`twiddleTables`), which
+`standard` and `transform` call, and `FROBENIUS`, which `F64::inv` reads (`frobeniusTables`). -/
+def calleeTables : List (Label × List UInt8) := Keccak.firstNonceTables ++ twiddleTables ++ frobeniusTables
 
 /-- **What the opening and its callees need of the shared state**, with `S` bytes of stack, the
 read-only data `ts` of the code itself, and the regions `rs` the code writes: `GLOBAL_PANIC_COUNT`

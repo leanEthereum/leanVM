@@ -229,12 +229,42 @@ def reduceShuffleBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 18
 /-- The 32 bytes the closures of `run_layers` read with `vmovdqa`: `reduceShuffleBytes` in both lanes. -/
 def layersShuffleBytes : List UInt8 := reduceShuffleBytes ++ reduceShuffleBytes
 
-/-- `standard(dim)`'s read-only data, assembly lines 243153 to 243258 and 310878: the powers `2^0` to `2^47` four
+/-- The label of `gf2_64::FROBENIUS`, the static `F64::inv` passes to `gf2_64::frobenius`. -/
+def frobeniusLabel : Label := "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS"
+
+/-- The square in `GF(2^64)` modulo `x^64 + x^4 + x^3 + x + 1` of the word `a < 2^64`: bit `i` of `a` at bit `2i`,
+then each bit `64 + i` from the top folded down by `x^64 = x^4 + x^3 + x + 1`. -/
+def gf64Square (a : Nat) : Nat :=
+  let sq := (List.range 64).foldl (fun acc i ↦ if a.testBit i then acc ||| 2 ^ (2 * i) else acc) 0
+  (List.range 64).reverse.foldl
+    (fun acc i ↦ if acc.testBit (64 + i) then acc ^^^ (0x1000000000000001b <<< i) else acc) sq
+
+/-- `frobenius_table(k)`'s basis, as `gf2_64.rs` builds it: word `j < 64` is `x^j` squared `k` times. -/
+def frobeniusBasis (k : Nat) : List Nat :=
+  (List.range 64).map fun j ↦ (List.range k).foldl (fun v _ ↦ gf64Square v) (2 ^ j)
+
+/-- `frobenius_table(k)` flattened, `table[p][n]` at `16 p + n`: the `xor` of the basis words `4p + b` for the
+bits `b < 4` of `n`, the `k`-th Frobenius power of nibble `n` at nibble position `p`. -/
+def frobeniusTable (k : Nat) : List Nat :=
+  let basis := frobeniusBasis k
+  (List.range 256).map fun idx ↦
+    (List.range 4).foldl (fun acc b ↦ if (idx % 16).testBit b then acc ^^^ basis.getD (4 * (idx / 16) + b) 0 else acc) 0
+
+/-- `FROBENIUS`'s 6144 bytes: `frobenius_table(6)`, `(12)` and `(24)`, 256 little-endian words each, as the
+compiler evaluates the `const fn` (`rodata.sh` compares them with the pinned assembly's data). -/
+def frobeniusBytes : List UInt8 :=
+  [6, 12, 24].flatMap fun k ↦ (frobeniusTable k).flatMap fun v ↦ wordBytes v.toUInt64
+
+/-- The tables `F64::inv`, which `standard` calls, reads beside `.LCPI747_0`: `FROBENIUS` (`frobeniusBytes`), whose
+three tables' addresses it passes to `gf2_64::frobenius`; 8-byte aligned in the assembly, read with unaligned moves. -/
+def frobeniusTables : List (Label × List UInt8) := [(frobeniusLabel, frobeniusBytes)]
+
+/-- `standard(dim)`'s constant pools, assembly lines 243153 to 243258 and 310878: the powers `2^0` to `2^47` four
 a table (`.LCPI615_0` to `.LCPI615_11`) and the lane indices `[0, 1, 2, 3]` (`.LCPI615_12`), 32-byte aligned
 (`vmovaps`, `vmovdqa`); the words `1`, `4`, `8`, `12`, `63`, `16` (`.LCPI615_13`, `.LCPI615_14`, `.LCPI615_16` to
-`.LCPI615_19`, `vpbroadcastq`); `nibbleReduceBytes` at `.LCPI615_15` and at `F64::inv`'s `.LCPI747_0`, 16-byte
-aligned. -/
-def standardTables : List (Label × List UInt8) :=
+`.LCPI615_19`, `vpbroadcastq`); `nibbleReduceBytes` at `.LCPI615_15` and at `F64::inv`'s product lookup
+`.LCPI747_0` (lane B's `spillBytes`), 16-byte aligned. -/
+def standardPools : List (Label × List UInt8) :=
   [(".LCPI615_0", [1, 2, 4, 8].flatMap wordBytes), (".LCPI615_1", [16, 32, 64, 128].flatMap wordBytes),
     (".LCPI615_2", [256, 512, 1024, 2048].flatMap wordBytes),
     (".LCPI615_3", [4096, 8192, 16384, 32768].flatMap wordBytes),
@@ -249,6 +279,10 @@ def standardTables : List (Label × List UInt8) :=
     (".LCPI615_12", [0, 1, 2, 3].flatMap wordBytes), (".LCPI615_13", wordBytes 1), (".LCPI615_14", wordBytes 4),
     (".LCPI615_16", wordBytes 8), (".LCPI615_17", wordBytes 12), (".LCPI615_18", wordBytes 63),
     (".LCPI615_19", wordBytes 16), (".LCPI615_15", nibbleReduceBytes), (".LCPI747_0", nibbleReduceBytes)]
+
+/-- `standard(dim)`'s read-only data: its constant pools and `F64::inv`'s (`standardPools`), and `FROBENIUS`
+(`frobeniusTables`). -/
+def standardTables : List (Label × List UInt8) := standardPools ++ frobeniusTables
 
 /-- The read-only data of `run_layers` and the code that calls it: `twiddle`'s, and the shuffle table each of
 `run_layers`' three closures reads (`.LCPI635_0`, `.LCPI636_0`, `.LCPI637_0`, 32-byte aligned; assembly lines
@@ -284,10 +318,12 @@ def TwiddleSpec [Host] : Prop :=
 
 /-! ## `AdditiveNttF64::standard` -/
 
-/-- `standard(dim)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the result's 48 bytes at RDI
+/-- `standard(dim)`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `malloc`, `memcpy` and `F64::inv` need): the runtime at `σ`, the result's 48 bytes at RDI
 mapped, `1 ≤ dim ≤ 63` in RSI; its read-only data at its labels (`standardTables`). The result and the tables are
 apart, off the stack and not the runtime's. -/
 def StandardPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ TablesAt m S standardTables ∧
     Regions σ m S ((reg m .rdi, nttBytes) :: tableRegions standardTables) ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
@@ -327,11 +363,13 @@ def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
-stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`).
+stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); the direction
+flag clear (it calls `memcpy`) and RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
 buffer. -/
 def RunLayersPre [Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
@@ -538,7 +576,8 @@ def TransformArgs.claimReady (a : TransformArgs) (j : SinkJob) (k : Nat) (c : Cl
 def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataMem → DataMem :=
   j.eff (a.firstRow + i * 2 ^ k) (blockRows a.N a.start a.numNtts k a.lane (a.firstRow + i * 2 ^ k))
 
-/-- `transform`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+/-- `transform`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`); the result's 48 bytes at RDI; the table of `standard(N)` at RSI; the window at RDX over
 `windowRows` rows, aligned, inside the domain: the whole domain, `2^N` rows, or half of it when the plan
 rebuilds from the lanes (`RebuildsFromLanes`, with the pool's `T` threads), as the callers pass it
@@ -558,6 +597,7 @@ def TransformPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (poo
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
   let k := a.blockLog T
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ j.Ready a.firstRow a.windowRows m.dmem ∧
   (∀ p, scratchRet m S p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
@@ -626,7 +666,8 @@ def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : N
   [(reg m .rdi, 24), (reg m .rdx, codewordBytes), (reg m .rcx, 8 * msgLen), (reg m .r9, 8 * nPos)] ++
     (CodewordBuf m.dmem (reg m .rdx)).toList ++ nttRegions (reg m .rsi) ev tb N
 
-/-- `rows`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers' scratches
+/-- `rows`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the System V
+ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers' scratches
 `sc`; the result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
@@ -634,7 +675,7 @@ the regions, none of the runtime's or the pool's (`RodataSafe`). -/
 def RowsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb N ∧
     CodewordAt m.dmem (reg m .rdx) N start numNtts lane msg ∧
     (reg m .r8).toNat = msg.length ∧ KsAt m.dmem (reg m .rcx) msg ∧
@@ -718,7 +759,8 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
   [(loc.root m, 32), (loc.ntt m, nttBytes), (loc.codeword m, codewordBytes), (loc.rowWords m, 8),
     (loc.tree m, cutTreeBytes)]
 
-/-- `commit_keeping`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+/-- `commit_keeping`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
 `1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields; the live-ins; `twiddle`'s tables; no thread has panicked (`PanicFree`); the tables and
@@ -728,6 +770,7 @@ def CommitPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool w
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
@@ -812,7 +855,8 @@ def oodTables : List (Label × List UInt8) :=
     (".LCPI758_1", reduceShuffleBytes), (".LCPI759_0", layersShuffleBytes), (".LCPI761_0", reduceShuffleBytes),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", wordBytes 1 ++ List.replicate 16 0)]
 
-/-- `ood_sample`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+/-- `ood_sample`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
 challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
 stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
@@ -823,6 +867,7 @@ def OodPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp c
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
     ProofBytesAt m.dmem (loc.ps m) buf proof ∧ (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
