@@ -303,7 +303,7 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
       rw [hrsi1, hfr, hcsN]
       omega
   refine At2.call hA hm hpc (frobenius64_spec hpF (frobeniusTable (sqCount j))) hPre hi hok
-    (Rc := InRange (stackBelow st1.data 88) 88) fun st2 ⟨hrax, hso, hsv⟩ ↦ ?_
+    (Rc := InRange (stackBelow st1.data 88) 88) fun st2 ⟨hrax, hso, hsv, hdf2⟩ ↦ ?_
   have hg17 : gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data 17 = g 17 := gC_low hσ hr (by decide)
   have hg19 : gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data 19 = g 19 := gC_low hσ hr (by decide)
   have hg18 : gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data 18 = g 18 := gC_low hσ hr (by decide)
@@ -318,12 +318,12 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
     fun a h ↦ .inl (covered_all (ex := exOf [(.rax, r)] []) (gC_gok _ _ _ _ _) hcv
       (h.elim id False.elim)),
     by rw [hg18]; exact hA.p.1, by rw [hg19]; exact hA.p.2.1, hP st2.data ?_,
-    ((hA.p.2.2.2.trans (hm.sameOutside_within hA.wf hw)).trans hso).mono fun a h ↦
+    ((hA.p.2.2.2.1.trans (hm.sameOutside_within hA.wf hw)).trans hso).mono fun a h ↦
       h.elim (fun h ↦ h.elim id (lim0_stack hL hrsA hA.fixed.base)) fun h ↦ out_stack (by
         unfold Out
         change InRange (stackBelow st1.data 88) 88 a at h
         unfold stackBelow at h
-        rwa [hcs] at h)⟩
+        rwa [hcs] at h), hdf2.trans (hm.df.trans hA.p.2.2.2.2)⟩
   · unfold Out
     unfold stackBelow at h
     rwa [hcs] at h

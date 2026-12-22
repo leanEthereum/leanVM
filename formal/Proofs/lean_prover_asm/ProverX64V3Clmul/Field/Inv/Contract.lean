@@ -16,7 +16,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 Its stack (`invStack`): its own 88 bytes (two pushes, 72 bytes of locals), a call's return address
 and `frobenius`'s 88. The statics are apart from it. It keeps the callee-saved registers and
-memory outside its stack.
+memory outside its stack and the direction flag.
 -/
 
 namespace ProverX64V3Clmul.Field.Inv
@@ -62,10 +62,11 @@ def InvPre [Kraken.Labels] (m : MachineData) : Prop :=
     Apart (stackBelow m invStack) (invStack + 8) (addrOf spillLabel) 16
 
 /-- `F64::inv`'s postcondition: `inv64` of RDI in RAX, memory the same outside its stack, the
-callee-saved registers and data memory kept. -/
+callee-saved registers, data memory and the direction flag kept. -/
 def InvPost (m m' : MachineData) : Prop :=
   reg m' .rax = inv64 (reg m .rdi) ∧
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m invStack) invStack) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (InRange (stackBelow m invStack) invStack) ∧ Saved m m' ∧
+    m'.df = m.df
 
 end
 

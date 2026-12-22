@@ -324,8 +324,9 @@ theorem exit_step (hpre : InvPre m0) (hp : Placed code k) {g : Nat → BitVec 64
     have := ok_w12.1
     simp only [exitOk, Bool.and_eq_true] at this
     exact this.2
-  refine .done _ ⟨h1, h2, ?_, (hA.p.2.2.2.trans (hm.sameOutside_within hA.wf hw)).mono
-    fun q h ↦ h.elim id (lim0_stack (layout_of hpre) rfl hA.fixed.base), h3⟩
+  refine .done _ ⟨h1, h2, ?_, (hA.p.2.2.2.1.trans (hm.sameOutside_within hA.wf hw)).mono
+    fun q h ↦ h.elim id (lim0_stack (layout_of hpre) rfl hA.fixed.base), h3,
+    hm.df.trans hA.p.2.2.2.2⟩
   · have hr : reg st'.data .rax = (sqT (.var 39)).eval (c12.envAt k g st.data) :=
       hm.regs .rax _ ok_w12.2
     apply ProverX64V3Clmul.Pool.GPowers.kOf_injective
@@ -377,7 +378,7 @@ theorem at_entry (hpre : InvPre m0) :
   refine At2.entry2 ⟨fun r b n h ↦ ?_, fun r b n h i hi ↦ ?_, fun r r' b b' n n' hr hne h h' ↦ ?_⟩
     (fun w hw i hi ↦ ?_) (fun r b n h ↦ regions_apart hpre entryC_rs
       (by rw [h17]; exact BitVec.sub_add_cancel _ _) g0_18 g0_19 r b n h)
-    ⟨g0_18, g0_19, (fun _ h ↦ nomatch h), SameOutside.refl _ _⟩
+    ⟨g0_18, g0_19, (fun _ h ↦ nomatch h), SameOutside.refl _ _, rfl⟩
   · rw [hreg] at h
     match r, h with
     | 0, h =>

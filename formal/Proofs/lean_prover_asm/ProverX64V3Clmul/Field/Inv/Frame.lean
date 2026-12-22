@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Field.Inv.Exec
 
 The facts at every cut (`Facts m0 x l`): ghosts 18 and 19 are the addresses of `FROBENIUS` and of
 the lookup, each ghost `j` of `l` is `x^e` in `K` for its exponent `e` (`x` the argument), and
-memory is the entry's outside the function's stack (`F64::inv`'s and `frobenius`'s). The outer
+memory is the entry's outside the function's stack (`F64::inv`'s and `frobenius`'s), and the
+direction flag is the entry's. The outer
 memory (`Out`) is the callee's stack, the 88 bytes below the frame. `Layout` is what the bounds need of the entry: RSP is `8`
 modulo `16`, the lookup 16-aligned.
 
@@ -31,12 +32,13 @@ def Out (m0 : MachineData) (a : BitVec 64) : Prop :=
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The facts at a cut: ghosts 18 and 19 the addresses of `FROBENIUS` and of the lookup, ghost
-`p.1` the power `x^p.2` in `K` for `p ∈ l`, memory the entry's outside the stack. -/
+`p.1` the power `x^p.2` in `K` for `p ∈ l`, memory the entry's outside the stack, the direction
+flag the entry's. -/
 def Facts [Kraken.Labels] (m0 : MachineData) (x : BitVec 64) (l : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d ↦ g 18 = addrOf frobLabel ∧ g 19 = addrOf spillLabel ∧
     (∀ p ∈ l, kOf (g p.1) = kOf x ^ p.2) ∧
-    SameOutside m0.dmem d.dmem (InRange (stackBelow m0 invStack) invStack)
+    SameOutside m0.dmem d.dmem (InRange (stackBelow m0 invStack) invStack) ∧ d.df = m0.df
 
 /-- The entry's alignment and room. -/
 structure Layout [Kraken.Labels] (m0 : MachineData) : Prop where
@@ -197,9 +199,9 @@ theorem op_next (hL : Layout m0) {A B : Cut2} {la lb : List (Nat × Nat)} {g : N
   exact hA.next hm hpc hok (fresh2_none (by rw [hrs]; rfl)) (by rw [hal]; intro q hq; cases hq) hb
     (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) hcv (h.elim id False.elim)))
     ⟨by rw [h18]; exact hA.p.1, by rw [h19]; exact hA.p.2.1, hP,
-      (hA.p.2.2.2.trans (hm.sameOutside_within hA.wf (by
+      (hA.p.2.2.2.1.trans (hm.sameOutside_within hA.wf (by
         simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2))).mono fun a h ↦
-        h.elim id (lim0_stack hL hrsA hA.fixed.base)⟩
+        h.elim id (lim0_stack hL hrsA hA.fixed.base), hm.df.trans hA.p.2.2.2.2⟩
 
 /-! ## The values -/
 
