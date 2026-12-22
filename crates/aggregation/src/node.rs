@@ -36,9 +36,10 @@ pub const RAW_PCS_WEIGHT: usize = 8200;
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the statements this node verifies, in any order, each an ordered list of 1 to
-///   [`lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs: its statement
-///   ([`lean_pcs_verifier::statement`]) is attested if [`lean_pcs_verifier::verify`] accepts every opening.
+/// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
+///   [`lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
+///   ([`lean_pcs_verifier::statement`]). [`lean_pcs_verifier::verify`] must accept every opening. The guest does not
+///   verify them yet, so a proof does not attest the statement.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
@@ -47,8 +48,8 @@ pub const RAW_PCS_WEIGHT: usize = 8200;
 ///   leanSPHINCS claim, [`RAW_PCS_WEIGHT`] a raw leanPCS opening,
 ///   `1` a child's claim of any list.
 ///
-/// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
-/// order is the one used, valid or not.
+/// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of
+/// openings under one statement, the first in the given order is the one used, valid or not.
 ///
 /// # WARNING
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.

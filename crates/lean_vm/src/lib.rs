@@ -4,6 +4,9 @@
 //! - LeanDA (PQ blobs)
 //! - leanPCS openings, under the statements of lists of their claims
 //!
+//! The guest does not verify leanPCS openings yet: [`aggregate`] checks them, but a proof does not attest the
+//! statements it carries.
+//!
 //! `cpu_tiers` adds the prover's CPU tiers (`crates/tiers`), which `cargo vendor` cannot copy.
 //!
 //! Example: [`crates/lean_vm/tests/api.rs`](https://github.com/leanEthereum/leanVM/blob/main/crates/lean_vm/tests/api.rs).
@@ -43,9 +46,9 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the statements this node verifies, in any order, each an ordered list of 1 to
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs: its statement ([`lean_pcs::statement`]) is
-///   attested if [`lean_pcs::verify`] accepts every opening.
+/// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
+///   ([`lean_pcs::statement`]). [`lean_pcs::verify`] must accept every opening.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix::build`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
@@ -63,6 +66,8 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// As [`setup`] does, when it has not run.
 ///
 /// # WARNING
+/// - A proof does not attest its leanPCS statements: the guest does not verify the openings yet, only this function
+///   does, on the raw ones.
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
@@ -102,7 +107,7 @@ pub mod lean_sphincs {
 }
 
 /// leanPCS, a polynomial commitment on leanVM's WHIR: the verifier of an opening, and the statement of a list of claims,
-/// which an aggregate proof attests.
+/// which an aggregate proof carries.
 pub mod lean_pcs {
     pub use lean_pcs_verifier::{
         Commitment, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, STATEMENT_BYTES, Statement,

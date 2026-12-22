@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and leanSPHINCS claims (`(pubkey, message)` pairs), LeanDA blob encoding claims, and child proofs. The repository also holds leanPCS, a polynomial commitment on leanVM's WHIR, used on its own (`crates/lean_pcs`).
+A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and leanSPHINCS claims (`(pubkey, message)` pairs), leanPCS statements (each the 40-byte hash of a list of claims), LeanDA blob encoding claims, and child proofs. leanPCS is a polynomial commitment on leanVM's WHIR, also used on its own (`crates/lean_pcs`).
 
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
@@ -24,7 +24,7 @@ Everything else, leaves first (the shared crates):
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
-| `lean_pcs/verifier`, `lean_pcs/prover` (`lean_pcs_verifier`, `lean_pcs_prover`) | leanPCS: the verifier, whose test `whir_table` derives its query and fold-grind tables, and the prover, with the zero-knowledge layout (`zk`) |
+| `lean_pcs/verifier`, `lean_pcs/prover` (`lean_pcs_verifier`, `lean_pcs_prover`) | leanPCS: the verifier, with the statement of a list of claims and a test `whir_table` that derives its query and fold-grind tables, and the prover, with the zero-knowledge layout (`zk`) |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
@@ -51,7 +51,7 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **leanPCS's verifier** (`crates/lean_pcs/verifier`): its Lean, `formal/Spec/Schemes/LeanPcsVerifier.lean`, in the same PR; `formal/check-all.sh`'s `lean-pcs-diff` step runs it on the Rust's openings. Nothing is proved of leanPCS, and its prover has no Lean. A change to its parameters (`params.rs`, which `print_whir_query_table` prints): the Lean `queryTable` and `foldGrindingTable`, which the Rust test `whir_table` reads. A change to `crates/prover/pcs` must keep both leanVM's proofs and leanPCS's bytes (`lean_pcs_prover`'s pinned-bytes tests).
+- **leanPCS's verifier** (`crates/lean_pcs/verifier`): `aggregation` computes statements with it and verifies raw openings with its `verify`, and its Lean, `formal/Spec/Schemes/LeanPcsVerifier.lean`, in the same PR; `formal/check-all.sh`'s `lean-pcs-diff` step runs it on the Rust's openings. Nothing is proved of leanPCS, and its prover has no Lean. A change to its parameters (`params.rs`, which `print_whir_query_table` prints): the Lean `queryTable` and `foldGrindingTable`, which the Rust test `whir_table` reads. A change to `crates/prover/pcs` must keep both leanVM's proofs and leanPCS's bytes (`lean_pcs_prover`'s pinned-bytes tests).
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
@@ -89,12 +89,13 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 ## Benchmarking
 
 ```bash
-cargo leanvm-bench aggregate --xmss <n> --sphincs <n> --blobs <b>
+cargo leanvm-bench aggregate --xmss <n> --sphincs <n> --pcs <n> --blobs <b>
 cargo leanvm-bench recursion --n <children> --xmss-per-leaf <n>
 cargo leanvm-bench fibonacci --n <steps>
 cargo leanvm-bench sign --xmss <n> --sphincs <n>
 ```
 
+- `--pcs` (at most 16) counts leanPCS openings, aggregated under one statement.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. A leanXMSS key is pruned (`bench/src/signing.rs`): the specification's key is too slow to generate. `--json` prints its times as Bencher Metric Format.
@@ -133,11 +134,12 @@ The Rust verifier:
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
 - Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
-- `aggregate` verifies its raw signatures natively (`AggregateError::InvalidSignature`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
+- `aggregate` verifies its raw signatures and raw leanPCS openings natively (`AggregateError::InvalidSignature`, `AggregateError::InvalidOpening`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
+- `verify_lean_pcs_statement` is a stub: only `aggregate` verifies leanPCS openings, so a proof does not attest its leanPCS statements.
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.

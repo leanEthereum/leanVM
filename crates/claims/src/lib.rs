@@ -13,9 +13,12 @@ pub type LeanSphincsClaim = (LeanSphincsPublicKey, lean_sphincs::Message);
 /// The statement of a list of leanPCS claims (`lean_pcs_verifier::statement`).
 pub type LeanPcsStatement = [u8; 40];
 
-/// What an aggregate proof proves: every `(pubkey, message)` claim of two lists, one of leanXMSS and one of
-/// leanSPHINCS, had a valid signature, every claim of each leanPCS
-/// statement has an opening that `lean_pcs_verifier::verify` accepts, and, optionally, a commitment is the root of a well-formed matrix of blobs (`lean_da::BlobMatrix`).
+/// The claims of an aggregate proof. It proves that every `(pubkey, message)` claim of two lists, one of leanXMSS and
+/// one of leanSPHINCS, had a valid signature, and, optionally, that a commitment is the root of a well-formed matrix of
+/// blobs (`lean_da::BlobMatrix`).
+///
+/// It also carries a list of leanPCS statements. The guest does not verify their openings yet, so the proof does not
+/// attest them.
 ///
 /// Each list is strictly sorted (so without duplicates), and may be empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

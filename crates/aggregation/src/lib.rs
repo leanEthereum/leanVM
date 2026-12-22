@@ -1,4 +1,5 @@
-//! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
+//! Recursive aggregation of signature claims, leanPCS statements and LeanDA blobs, proved by
+//! [`dispatch::TieredProver`].
 //!
 //! One bytecode (`guests/lean_ethereum.py`) serves every node of an aggregation tree.
 //!
@@ -16,13 +17,15 @@
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
-//! A node also verifies leanPCS statements, each of an ordered list of claims with their openings, and publishes them
-//! in one more list, with its own region of slots.
+//! A node also takes leanPCS statements, each of an ordered list of claims with their openings, and publishes them
+//! in one more list, with its own region of slots. The guest does not verify the openings yet: [`aggregate`] checks the
+//! raw ones natively, and a proof does not attest the statements it carries.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
-//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
-//! five cells, a claim's root, P and message, 80 bytes in all, which a signature's check
-//! writes from the key and message it verifies.
+//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A signature
+//! slot holds five cells, a claim's root, P and message, 80 bytes in all, which a signature's
+//! check writes from the key and message it verifies. A leanPCS slot holds three cells, a
+//! statement's 40 bytes.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
