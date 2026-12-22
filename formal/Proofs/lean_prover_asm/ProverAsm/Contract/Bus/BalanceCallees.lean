@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Callees
-public import ProverAsm.Model.Bus.Leaves.Build
+public import ProverAsm.Model.Bus.Leaves.Apart
 public import ProverAsm.Runtime.GPowersSite
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
@@ -242,7 +242,7 @@ def LevelsDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 count; and where they are. The environment `data` holds the captures' address `c`, whose four words are the
 addresses of the tasks' `Vec` (`tv`), the groups' (`gv`), the columns' (`cv`) and the level pointers' table
 (`pv`); `tp`, `gp`, `cp` their buffers; `bps g` group `g`'s blocks' buffer, `tps g j` its block `j`'s terms'; `cs`
-the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `inputs` the bytes that
+the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `ins` the regions that
 hold all of it but the output. -/
 structure LeavesJob where
   tasks : List (Nat × Nat × Nat)
@@ -262,11 +262,14 @@ structure LeavesJob where
   tps : Nat → Nat → BitVec 64
   cs : List (BitVec 64)
   bases : Nat → Nat → BitVec 64
-  inputs : BitVec 64 → Prop
+  ins : List (BitVec 64 × Nat)
 
 namespace LeavesJob
 
 variable (y : LeavesJob)
+
+/-- The bytes that hold what the job reads: those of the regions `ins`. -/
+def inputs (p : BitVec 64) : Prop := Statement.Commit.X64.InRegions y.ins p
 
 /-- Level `l`'s length of side `s`: its leaves, fours or sixteens. -/
 def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
@@ -274,8 +277,8 @@ def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
 /-- The output's bytes: every level's buffer of every side. -/
 def Out (p : BitVec 64) : Prop := ∃ l < 3, ∃ s < 3, InRange (y.bases l s) (24 * y.levelLen l s) p
 
-/-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns and the level
-pointers. -/
+/-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns, the level
+pointers, `F192::ONE` and `products_into`'s constants. -/
 def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
@@ -289,16 +292,28 @@ def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
       ∀ j (h' : j < y.groups[g].length), LeafBlockAt d (off (y.bps g) (88 * j)) (y.tps g j) y.groups[g][j]) ∧
     UsizeAt d (off y.cv 8) y.cp.toNat ∧ UsizeAt d (off y.cv 16) y.cols.length ∧ ColsAt d y.cp y.cs y.cols ∧
     (∀ l < 3, ∀ s < 3, UsizeAt d (off y.pv (24 * l + 8 * s)) (y.bases l s).toNat) ∧
-    BytesAt d (addrOf oneLabel) (1 : E).toBytes
+    BytesAt d (addrOf oneLabel) (1 : E).toBytes ∧ ∀ t ∈ productsIntoRodata, BytesAt d (addrOf t.1) t.2
 
 end LeavesJob
 
-/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the output's
-buffers mapped, not wrapping around, apart from each other and from `inputs`, none of them `F192::ONE`'s bytes. -/
+/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the input regions
+mapped and not wrapping around (none of their bytes the runtime's: they are the job's bytes, `LeavesJ`, which a
+claim's precondition puts off the runtime, `JobSpec`'s `OffRt`); `F192::ONE`'s bytes and `products_into`'s
+constants among `inputs`, not wrapping around, the constants aligned (`products_into`'s `RodataPre`); the output's
+buffers mapped, not wrapping around, 8-aligned
+(`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
+(`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
+`next_multiple_of(16)` does not overflow (`Model.Bus.Leaves.group_rows`). -/
 def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
   y.ReadsAt d ∧ (∀ d', (∀ p, y.inputs p → d'.get? p = d.get? p) → y.ReadsAt d') ∧
+    (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧
+    NoWrap (addrOf oneLabel) 24 ∧
+    (∀ t ∈ productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, y.inputs (addrOf t.1 + BitVec.ofNat 64 i)) ∧
+    TasksFit y.tasks y.groups y.lens ∧ (∀ grp ∈ y.groups, ∀ blk ∈ grp, blk.rows + 15 < 2 ^ 64) ∧
     ∀ l < 3, ∀ s < 3, Mapped d (y.bases l s) (24 * y.levelLen l s) ∧ NoWrap (y.bases l s) (24 * y.levelLen l s) ∧
+      (y.bases l s).toNat % 8 = 0 ∧
       ∀ l' < 3, ∀ s' < 3, (l, s) ≠ (l', s') →
         Apart (y.bases l s) (24 * y.levelLen l s) (y.bases l' s') (24 * y.levelLen l' s')
 
@@ -321,21 +336,28 @@ def noLevels (lens : Nat → Nat) : Levels :=
   ⟨fun s ↦ Array.replicate (lens s) none, fun s ↦ Array.replicate (lens s / 4) none,
     fun s ↦ Array.replicate (lens s / 16) none⟩
 
-/-- Task `t`: the slots the model's `runTask` writes on fresh levels, into their sides' buffers. -/
+/-- Task `t`: the slots the model's `runTask` writes on fresh levels, into their sides' buffers. `build_leaves`'
+tasks write apart (`Model.Bus.Leaves.buildLeaves_tasksApart`). -/
 def leavesTask (y : LeavesJob) (t : Nat) (d : DataMem) : DataMem :=
   let lv := runTask (y.cols.map List.toArray).toArray y.groups (noLevels y.lens) (y.tasks.getD t (0, 0, 0))
   (List.range 3).foldl (fun d s ↦ slotsWrite (y.bases 2 s) (lv.sixteens s)
     (slotsWrite (y.bases 1 s) (lv.fours s) (slotsWrite (y.bases 0 s) (lv.values s) d))) d
+
+/-- **Every group's first block is not `onto`**: a task's first block of a chunk fills the whole chunk, so every
+slot the closure copies out of its stages is written (`Model.Bus.Leaves.group_written`: the Rust's
+`assume_init_ref` and `stream.copy` read only written slots, and `slotsWrite` writes every slot they copy).
+`build_leaves`' groups meet it (`Model.Bus.Leaves.buildLeaves_groupsFilled`). -/
+def LeavesFilled (y : LeavesJob) : Prop := ∀ grp ∈ y.groups, GroupFilled grp
 
 /-- A claim's effect: its tasks in order. -/
 def leavesEff (y : LeavesJob) : Claim → DataMem → DataMem := loopEff (leavesTask y)
 
 /-- **`build_leaves`' job meets the pool's contract** with `S` bytes of stack, on every pool, job and readiness: a
 claim writes its tasks' slots (`leavesEff`), stopping where the Rust panics (an index out of bounds, a slice past a
-stage). -/
+stage), each group's first block not `onto` (`LeavesFilled`). -/
 def BuildLeavesJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
-  ∀ T tbs y vt Ready, JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
-    (fun _ ↦ [])
+  ∀ T tbs y vt Ready, LeavesFilled y →
+    JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq (fun _ ↦ [])
 
 end ProverAsm.Contract.Bus.BalanceCallees
 
