@@ -172,12 +172,121 @@ theorem front_keep (h : ∀ j < 60, g' j = g j) {t j : Nat} {x : E} (hLp : Lp P 
     h 50 (by decide), h 51 (by decide), h 52 (by decide), h 53 (by decide)] at *
   exact ⟨hLp, hRw, hRB, hAcc, hb⟩
 
-theorem sl8_keep {m0 : MachineData} (h : ∀ j < 60, g' j = g j) {t : Nat} (hs : Sl8 m0 P c g t) : Sl8 m0 P c g' t := by
+omit [Kraken.Labels] in
+/-- **The chunks' loop's facts**, kept where the ghosts below `45` are. -/
+theorem lp_keep (h : ∀ j < 45, g' j = g j) {t : Nat} (hLp : Lp P c g t) (hb : Bases P c g) :
+    Lp P c g' t ∧ Bases P c g' := by
+  simp only [Lp, Bases, h 20 (by decide), h 21 (by decide), h 22 (by decide), h 23 (by decide),
+    h 24 (by decide), h 25 (by decide), h 26 (by decide), h 30 (by decide), h 31 (by decide),
+    h 32 (by decide), h 33 (by decide), h 34 (by decide), h 39 (by decide), h 40 (by decide),
+    h 41 (by decide), h 42 (by decide), h 43 (by decide), h 44 (by decide)] at *
+  exact ⟨hLp, hb⟩
+
+theorem sl8_keep {m0 : MachineData} (h : ∀ j < 45, g' j = g j) {t : Nat} (hs : Sl8 m0 P c g t) : Sl8 m0 P c g' t := by
   obtain ⟨x, hx, h35, h36, h37, h38⟩ := hs
   exact ⟨x, hx, by rw [h 35 (by decide)]; exact h35, (h 36 (by decide)).trans h36,
     (h 37 (by decide)).trans h37, (h 38 (by decide)).trans h38⟩
 
 end
+
+/-! ## The counters -/
+
+/-- R13 one row on. -/
+theorem add_neg_one {R : Nat} (h : 1 ≤ R) :
+    BinOp.apply .add .W64 (-BitVec.ofNat 64 R) (BitVec.ofNat 64 1) = -BitVec.ofNat 64 (R - 1) := by
+  obtain ⟨R', rfl⟩ : ∃ R', R = R' + 1 := ⟨R - 1, by omega⟩
+  rw [add64, BitVec.ofNat_add, Nat.add_sub_cancel]
+  ring
+
+/-- R13 at `0`: no rows left. -/
+theorem negR_eq_zero {R : Nat} (h : R < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (-BitVec.ofNat 64 R) (BitVec.ofNat 64 0) = decide (R = 0) := by
+  rw [eq64]
+  by_cases hR : R = 0
+  · subst hR; rfl
+  · rw [decide_eq_false hR, beq_eq_false_iff_ne]
+    intro h0
+    have h1 := congrArg BitVec.toNat (_root_.neg_eq_zero.mp h0)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h] at h1
+    exact hR (h1.trans rfl)
+
+/-- The chunk past `t` against `stop`. -/
+theorem next_eq {t n : Nat} {x : BitVec 64} (ht : t + 1 < 2 ^ 64) (hx : x.toNat = n) :
+    CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 t) (BitVec.ofNat 64 1)) x =
+      decide (t + 1 = n) := by
+  rw [eq64, add64, ← BitVec.ofNat_add]
+  by_cases h : t + 1 = n
+  · rw [decide_eq_true h, beq_iff_eq]
+    apply BitVec.eq_of_toNat_eq
+    rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht, h]
+  · rw [decide_eq_false h, beq_eq_false_iff_ne]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht] at this
+    exact h this
+
+/-- **The chunks' multiples, one chunk on.** -/
+theorem chunk_next {t s : Nat} (hst : s ≤ t) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 t) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (t + 1) ∧
+    BinOp.apply .add .W64 (BitVec.ofNat 64 2048) (BitVec.ofNat 64 (2048 * (t + 1))) =
+      BitVec.ofNat 64 (2048 * (t + 1 + 1)) ∧
+    BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709549568) (-BitVec.ofNat 64 (2048 * t)) =
+      -BitVec.ofNat 64 (2048 * (t + 1)) ∧
+    BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709502464) (-BitVec.ofNat 64 (49152 * t)) =
+      -BitVec.ofNat 64 (49152 * (t + 1)) ∧
+    BinOp.apply .add .W64 (BitVec.ofNat 64 49152) (BitVec.ofNat 64 (49152 * (t - s))) =
+      BitVec.ofNat 64 (49152 * (t + 1 - s)) := by
+  have m1 : BitVec.ofNat 64 18446744073709549568 = -BitVec.ofNat 64 2048 := by decide
+  have m2 : BitVec.ofNat 64 18446744073709502464 = -BitVec.ofNat 64 49152 := by decide
+  refine ⟨by rw [add64, ← BitVec.ofNat_add], ?_, ?_, ?_, ?_⟩
+  · rw [add64, ← BitVec.ofNat_add, show 2048 + 2048 * (t + 1) = 2048 * (t + 1 + 1) by ring]
+  · rw [add64, m1, show 2048 * (t + 1) = 2048 + 2048 * t by ring, BitVec.ofNat_add]; ring
+  · rw [add64, m2, show 49152 * (t + 1) = 49152 + 49152 * t by ring, BitVec.ofNat_add]; ring
+  · rw [add64, ← BitVec.ofNat_add, show 49152 + 49152 * (t - s) = 49152 * (t + 1 - s) by omega]
+
+/-- The offset one row on. -/
+theorem off_next {s j : Nat} :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BitVec.ofNat 64 (49152 * s + 16 + 24 * j)) =
+      BitVec.ofNat 64 (49152 * s + 16 + 24 * (j + 1)) := by
+  rw [add64, ← BitVec.ofNat_add, show 24 + (49152 * s + 16 + 24 * j) = 49152 * s + 16 + 24 * (j + 1) by ring]
+
+/-- A row's base one row on. -/
+theorem base_next (q : BitVec 64) {i : Nat} :
+    BinOp.apply .add .W64 (q + BitVec.ofNat 64 (24 * i)) (BitVec.ofNat 64 24) =
+      q + BitVec.ofNat 64 (24 * (i + 1)) := by
+  rw [add64, BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * i + 24 = 24 * (i + 1) by ring]
+
+/-- **The row's alias**: its pointer plus the offset, `16` past its base. -/
+theorem alias_row (q : BitVec 64) {s t j : Nat} (h : s ≤ t) :
+    q + BitVec.ofNat 64 (49152 * (t - s)) + BitVec.ofNat 64 (49152 * s + 16 + 24 * j) =
+      q + BitVec.ofNat 64 (24 * (chunkLo t + j)) + BitVec.ofInt 64 16 := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc,
+    show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, ← BitVec.ofNat_add]
+  congr 2
+  unfold chunkLo roundChunk
+  omega
+
+private theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) :
+    BitVec.setWidth 8 (v.replaceLow y) = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
+  simp only [hi, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simp [hi, show i < 64 by omega]
+  exact h
+
+/-- **The slot's tag set** (`movb $1, %r9b`): its low bit `1`. -/
+theorem tag_merge (y : BitVec 64) : (BinOp.apply .merge .W8 y (BitVec.ofNat 64 1)).toNat % 2 = 1 := by
+  have h : BitVec.setWidth 8 (BinOp.apply .merge .W8 y (BitVec.ofNat 64 1)) = 1#8 := by
+    show BitVec.setWidth 8 (y.replaceLow (low .W8 (BitVec.ofNat 64 1))) = _
+    rw [setWidth_replaceLow]
+    rfl
+  have h2 := congrArg BitVec.toNat h
+  rw [BitVec.toNat_setWidth] at h2
+  simp only [BitVec.toNat_ofNat] at h2
+  omega
 
 /-! ## The rows in the cuts' memory -/
 

@@ -89,7 +89,7 @@ theorem h8_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       fun h => h.elim)
     ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-        (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', sl8_keep g60 hSl, hAcc',
+        (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', sl8_keep (fun i hi => g60 i (by omega)) hSl, hAcc',
       n8_c0 p0 p1 p2 e0 e1 e2, n8_c1 p0 p1 p2 e0 e1 e2, n_c2 p0 p1 p2 e0 e1 e2⟩⟩
 
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
@@ -117,7 +117,7 @@ theorem l18_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
       fun h => h.elim)
     ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-        (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', sl8_keep g60 hSl, hAcc',
+        (by decide) hrt, hlive⟩, hb'⟩, t, j, hLp', hRw', hRB', sl8_keep (fun i hi => g60 i (by omega)) hSl, hAcc',
       (red_but_z (lo := .var 64) (hi := .var 62) hs0).trans h0,
       (red_but_z (lo := .var 65) (hi := .var 63) hs1).trans h1, h2⟩⟩
 
