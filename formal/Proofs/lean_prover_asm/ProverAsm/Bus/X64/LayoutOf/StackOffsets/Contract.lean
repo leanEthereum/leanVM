@@ -49,9 +49,9 @@ def driftsortLabel : Label :=
 /-- The C functions `stack_offsets` calls through their GOT slots. -/
 def stackOffsetsGot : List Label := ["malloc", "calloc", "free"]
 
-/-- The C functions `driftsort_main` calls through their GOT slots (its buffer, above `512`
-elements). -/
-def driftsortGot : List Label := ["malloc", "free"]
+/-- The C functions `driftsort_main` calls through their GOT slots: `malloc` and `free` for its buffer
+(above `512` elements), `memcpy` in its callees `quicksort` and `drift::sort`. -/
+def driftsortGot : List Label := ["malloc", "free", "memcpy"]
 
 /-! ## The sort -/
 
