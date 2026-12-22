@@ -43,6 +43,7 @@ defaultTargets = [
   "ProverAsmModelExecute",
   "ProverAsmModelKeccakGkrPower",
   "ProverAsmModelHints",
+  "ProverAsmModelKeccakVerifier",
 ]
 
 [leanOptions]
@@ -385,3 +386,10 @@ globs = ["ProverAsm.Model.Hints.+"]
 name = "ProverX64V3ClmulCalib"
 roots = []
 globs = ["ProverX64V3Clmul.Calib.+"]
+
+# The verifier crate's Keccak helpers the prover calls (`keccak::{along, layer_point, output_weights,
+# input_slice_weights}`), Rust-shaped, and their equivalence to `Spec/Verifier/Keccak.lean`.
+[[lean_lib]]
+name = "ProverAsmModelKeccakVerifier"
+roots = []
+globs = ["ProverAsm.Model.KeccakGkr.Verifier.+"]
