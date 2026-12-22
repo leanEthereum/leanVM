@@ -907,14 +907,16 @@ wrap; the pool's memory and the statics a dispatch reads are off the `S` bytes o
 and the return address, none of the runtime's, and apart from the frame and the regions `rs` the fragment
 writes (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
 `Regions` ask of the frame's slots they are given); the `S` bytes of stack below RSP and the return address are
-in no worker's scratch (a callee writes them, and the pool's next dispatch reads the scratches, `PoolReady`). -/
+in no worker's scratch (a callee writes them, and the pool's next dispatch reads the scratches, `PoolReady`); the
+frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment writes, such as a
+`Vec`'s buffer it appends to, does not alias the frame's slots). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let f := rspOf m - BitVec.ofNat 64 8
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
     NoWrap (addrOf topologyLabel) 20 ∧ SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
-    GotApart f (size + 8) ∧ ∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p
+    GotApart f (size + 8) ∧ (∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p) ∧ StackOffLive σ f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
 the message's address and word count, `log_n`, `log_inv_rate`, and the result's fields, the commitment's root

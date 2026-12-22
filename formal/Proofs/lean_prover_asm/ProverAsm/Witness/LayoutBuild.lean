@@ -681,13 +681,18 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_,
     by rw [addr_topology]; exact noWrap_of (by decide), ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega)⟩
+    fun p hp ↦ notScB (by have := inRange_bound rsp8 hp (by decide); omega), fun b hb ↦ ?_⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
     exact sharedApart_regions poolLay staticLay (fun _ ↦ poolMemB_in) (fun _ ↦ statics_in addr_topology addr_pool)
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
+  · simp only [σB, List.mem_singleton] at hb
+    subst hb
+    unfold Apart
+    rw [rsp8]
+    decide
 
 theorem stackB : StackOk sB 8 := by
   refine ⟨by decide, by decide, ?_⟩

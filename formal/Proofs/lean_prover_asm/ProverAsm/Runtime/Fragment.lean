@@ -102,7 +102,12 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {p : BitVec 64} (hp : scratchRet m Sf p) :
     ¬ InRegions (sc.regions T) p :=
-  h.2.2.2.2.2.2.2 p hp
+  h.2.2.2.2.2.2.2.1 p hp
+
+/-- The frame with the return slot is off every live heap block. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : StackOffLive σ (fragBase m) (size + 8) :=
+  h.2.2.2.2.2.2.2.2
 
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff
