@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Field.Frobenius
-public import ProverAsm.Runtime.GPowersSite
+public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 /-!
 # `F64::inv`'s contract on x86-64
@@ -11,19 +11,19 @@ public import ProverAsm.Runtime.GPowersSite
 
 - `FROBENIUS`, its three tables of 256 words (`frobeniusTable 6`, `12`, `24`, each 2048 bytes,
   `FrobeniusAt`), whose addresses it passes to `gf2_64::frobenius`;
-- `.LCPI747_0`, the product's 16-byte lookup (byte `c` is `c · 27`'s low word, the bytes of
-  `gPowersConstWord`), which it reads by `vmovdqa`: 16-aligned.
+- `.LCPI747_0`, the product's 16-byte lookup (`spillBytes`: byte `c` is `c · 27`'s low word),
+  which it reads by `vmovdqa`: 16-aligned.
 
 Its stack (`invStack`): its own 88 bytes (two pushes, 72 bytes of locals), a call's return address
 and `frobenius`'s 88. The statics are apart from it. It keeps the callee-saved registers and
-memory outside its stack.
+memory outside its stack (and outside what was not data memory at its entry).
 -/
 
 namespace ProverX64V3Clmul.Field.Inv
 
 open NativeRustcX64 ProverAsm.FieldE ProverX64V3Clmul.Field.Frobenius
 open ProverX64V3Clmul.Calib.Frobenius (TableAt)
-open ProverAsm.Runtime (WordAt addrOf gPowersConstWord)
+open ProverAsm.Runtime (addrOf)
 
 @[expose] public section
 
@@ -39,6 +39,10 @@ def frobLabel : Label := "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf
 /-- The label of the product's lookup. -/
 def spillLabel : Label := ".LCPI747_0"
 
+/-- The lookup's bytes in the pinned assembly: byte `c` is the low byte of `c · 27`, carry-less. -/
+def spillBytes : List UInt8 :=
+  [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
+
 /-- The squarings of `FROBENIUS[j]`: 6, 12, 24. -/
 def sqCount (j : Nat) : Nat := 6 * 2 ^ j
 
@@ -46,21 +50,24 @@ def sqCount (j : Nat) : Nat := 6 * 2 ^ j
 def FrobeniusAt (d : DataMem) (a : BitVec 64) : Prop :=
   ∀ j < 3, TableAt d (a + BitVec.ofNat 64 (2048 * j)) (tableVec (frobeniusTable (sqCount j)))
 
-/-- `F64::inv`'s precondition: its stack; `FROBENIUS` and the lookup in memory, not wrapping
+/-- `F64::inv`'s precondition: its stack, RSP `8` modulo `16` as the System V ABI has it at a
+function's entry (the code stores to its locals by `vmovdqa`); `FROBENIUS` and the lookup in memory, not wrapping
 around, the lookup 16-aligned, both apart from the stack and its return address. -/
 def InvPre [Kraken.Labels] (m : MachineData) : Prop :=
-  StackOk m invStack ∧
+  StackOk m invStack ∧ (rspOf m).toNat % 16 = 8 ∧
     FrobeniusAt m.dmem (addrOf frobLabel) ∧ NoWrap (addrOf frobLabel) 6144 ∧
     Apart (stackBelow m invStack) (invStack + 8) (addrOf frobLabel) 6144 ∧
-    WordAt m.dmem (addrOf spillLabel) 16 gPowersConstWord ∧ (addrOf spillLabel).toNat % 16 = 0 ∧
+    BytesAt m.dmem (addrOf spillLabel) spillBytes ∧ (addrOf spillLabel).toNat % 16 = 0 ∧
     NoWrap (addrOf spillLabel) 16 ∧
     Apart (stackBelow m invStack) (invStack + 8) (addrOf spillLabel) 16
 
-/-- `F64::inv`'s postcondition: `inv64` of RDI in RAX, memory the same outside its stack, the
-callee-saved registers and data memory kept. -/
+/-- `F64::inv`'s postcondition: `inv64` of RDI in RAX, memory the same outside its stack and
+outside what was not data memory, the callee-saved registers and data memory kept. -/
 def InvPost (m m' : MachineData) : Prop :=
   reg m' .rax = inv64 (reg m .rdi) ∧
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m invStack) invStack) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem
+      (fun a ↦ InRange (stackBelow m invStack) invStack a ∨ (m.dmem.get? a).isNone) ∧
+    Saved m m'
 
 end
 
