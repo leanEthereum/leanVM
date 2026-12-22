@@ -16,6 +16,7 @@ defaultTargets = [
   "ProverAsmTranscriptX64Tier",
   "ProverAsmModelNtt",
   "ProverAsmModelMerkle",
+  "ProverAsmMerkleX64",
   "ProverAsmModelLayout",
   "ProverAsmModelWitness",
   "ProverAsmModelRingSwitch",
@@ -246,6 +247,13 @@ globs = ["ProverAsm.Model.Ntt.+"]
 name = "ProverAsmModelMerkle"
 roots = []
 globs = ["ProverAsm.Model.Merkle.+"]
+
+# What the Merkle builder's machine proofs share (`ProverAsm/Commit/X64/{Digests,Arith,Mem}.lean`): digests
+# in memory, the machine's arithmetic, byte ranges and a callee's stack.
+[[lean_lib]]
+name = "ProverAsmMerkleX64"
+roots = []
+globs = ["ProverAsm.Commit.X64.Digests", "ProverAsm.Commit.X64.Arith", "ProverAsm.Commit.X64.Mem"]
 
 [[lean_lib]]
 name = "ProverAsmModelLayout"
