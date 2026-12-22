@@ -29,6 +29,7 @@ sampled at (`skQueries`).
   scalars and `levelCount n` phases, phase `i` of `levelQueries n i` openings, each a leaf of
   `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
   `2^(levelDepth n i)`;
+* `openQueryCount_le`, `whirOpen_queryCount`: such a run opens at most `492` queries;
 * `length_skelBytes_le`, **`length_proofOfRead_le`**: the bytes of the proof written from such a
   run, at most `openBytesBound n`, itself at most `804656`.
 -/
@@ -320,6 +321,31 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
   have := hs.1.1
   rw [hw, hr] at this
   omega
+
+/-- The queries of an opening of `2^n` words, over its levels. -/
+def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum
+
+theorem openQueryCountCheck_all :
+    (List.range' 16 17).all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
+
+/-- **An opening of `2^n` words has at most `492` queries**, over its levels, for `16 ≤ n ≤ 32`. -/
+theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 492 :=
+  of_decide_eq_true
+    (List.all_eq_true.mp openQueryCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+
+/-- **A typed run of the opening of `2^n` words opens `openQueryCount n` queries**, over the phases
+it takes. -/
+theorem whirOpen_queryCount (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
+    (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
+    {xs : List E} {os : List (List Opening)} {a : E × OpenEnd} {st' : TypedState}
+    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
+      ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
+    ∃ used : List (List Opening), os = used ++ st'.openings ∧
+      (used.map List.length).sum = openQueryCount n := by
+  obtain ⟨-, used, h2, h3, h4⟩ := whirOpen_reads H F h16 h32 hrun
+  refine ⟨used, h2, congrArg List.sum (List.ext_getElem (by simp [h3]) fun i hi _ ↦ ?_)⟩
+  have hi' : i < used.length := by simpa using hi
+  rw [List.getElem_map, List.getElem_map, List.getElem_range, (h4 i hi').1]
 
 /-! ## The bytes -/
 
