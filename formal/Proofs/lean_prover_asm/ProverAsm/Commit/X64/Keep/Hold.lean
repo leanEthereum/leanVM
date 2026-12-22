@@ -228,6 +228,26 @@ theorem nttAt_agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttA
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 32 (by decide) v8'
   · rw [ProverAsm.Commit.X64.Finish.off_off]; exact hp 40 (by decide) v16'
 
+/-- **The table at its slot survives a change of memory** that writes only `Writes` of its slot, its buffers handed
+out along the fragment. -/
+theorem nttAt_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
+    (hf : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
+      FreshK σ0 σ m0 r d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
+    (hk0 : Kept m0.dmem d.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) :
+    NttAt d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
+  have hF := h.2.2.1
+  have hnw : NoWrap (frameAt m0 1712) nttBytes := by
+    have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+    show (frameAt m0 1712).toNat + 48 ≤ 2 ^ 64
+    rw [show (frameAt m0 1712).toNat = (rspOf m0).toNat + 1712 from toNat_add_ofNat _ _ (by omega)]
+    omega
+  refine nttAt_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact .inl ha
+  · exact .inr ⟨r, hr, ha⟩
+
 /-- **The table survives a change of memory** that writes only `Writes` of its slot, the runtime keeping its
 blocks live. -/
 theorem NttK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
@@ -235,17 +255,7 @@ theorem NttK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttK σ0 m0 σ' d' := by
   obtain ⟨ev, tb, hN, hf⟩ := hn
-  have hF := h.2.2.1
-  have hnw : NoWrap (frameAt m0 1712) nttBytes := by
-    have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-    show (frameAt m0 1712).toNat + 48 ≤ 2 ^ 64
-    rw [show (frameAt m0 1712).toNat = (rspOf m0).toNat + 1712 from toNat_add_ofNat _ _ (by omega)]
-    omega
-  refine ⟨ev, tb, nttAt_agree hN hnw fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_,
-    fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
-  rcases List.mem_cons.mp hr with rfl | hr
-  · exact .inl ha
-  · exact .inr ⟨r, hr, ha⟩
+  exact ⟨ev, tb, nttAt_same h hS hN hf hrt hk0 hs hW, fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk⟩
 
 end
 

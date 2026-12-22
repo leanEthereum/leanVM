@@ -159,19 +159,38 @@ theorem rsp_call {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cel
   rw [hd, Fragment.fragBase_toNat h8]
   omega
 
-/-- **The table off the lines**: `NttK`, each buffer off the scratches' lines. -/
-def NttL (σ0 : RtState) (m0 : MachineData) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
-    (d : MachineData) : Prop :=
+/-- **The table apart from the window's buffer** `buf`: `NttK`, each buffer apart from `buf`. -/
+def NttA (σ0 : RtState) (m0 : MachineData) (σ : RtState) (buf : BitVec 64 × Nat) (d : MachineData) : Prop :=
   ∃ ev tb, NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧
     ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
-      FreshK σ0 σ m0 r d ∧ OffLines T lines r
+      FreshK σ0 σ m0 r d ∧ Apart buf.1 buf.2 r.1 r.2
+
+/-- **The table apart from the window's buffer survives a change of memory** that writes only `Writes` of its slot,
+the runtime keeping its blocks live. -/
+theorem NttA.same {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    {σ σ' : RtState} {d d' : MachineData} {buf : BitVec 64 × Nat} (hn : NttA σ0 m0 σ buf d)
+    (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem)
+    (hl : KeepsLive σ σ') {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttA σ0 m0 σ' buf d' := by
+  obtain ⟨ev, tb, hN, hf⟩ := hn
+  exact ⟨ev, tb, nttAt_same h hS hN (fun r hr hn => (hf r hr hn).1) hrt hk0 hs hW,
+    fun r hr hn => ⟨(hf r hr hn).1.keep (hl _ (hf r hr hn).1.1) hk, (hf r hr hn).2⟩⟩
+
+/-- **The table off the lines and apart from the window's buffer** `buf`: `NttA`, each buffer off the scratches'
+lines. -/
+def NttL (σ0 : RtState) (m0 : MachineData) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (buf : BitVec 64 × Nat) (d : MachineData) : Prop :=
+  ∃ ev tb, NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧
+    ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
+      FreshK σ0 σ m0 r d ∧ OffLines T lines r ∧ Apart buf.1 buf.2 r.1 r.2
 
 /-- The table before the first dispatch is off the start's lines. -/
-theorem NttK.lines {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {m0 d : MachineData}
-    (hready : PoolReady σ0 T pool wp cell sc m0.dmem) (hla : LiveApart σ0 m0.dmem) (h : NttK σ0 m0 σ d) :
-    NttL σ0 m0 σ T sc.lines d := by
+theorem NttA.lines {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {m0 d : MachineData}
+    {buf : BitVec 64 × Nat} (hready : PoolReady σ0 T pool wp cell sc m0.dmem) (hla : LiveApart σ0 m0.dmem)
+    (h : NttA σ0 m0 σ buf d) : NttL σ0 m0 σ T sc.lines buf d := by
   obtain ⟨ev, tb, hN, hf⟩ := h
-  exact ⟨ev, tb, hN, fun r hr hn => ⟨hf r hr hn, offLines_start hready hla (hf r hr hn)⟩⟩
+  exact ⟨ev, tb, hN, fun r hr hn => ⟨(hf r hr hn).1, offLines_start hready hla (hf r hr hn).1, (hf r hr hn).2⟩⟩
 
 end
 
