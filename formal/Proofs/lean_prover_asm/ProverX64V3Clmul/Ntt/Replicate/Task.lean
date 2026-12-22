@@ -176,8 +176,9 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
       (by rw [hax, hcx, hq]) (by rw [hax, hcx, hr])) fun s2 hs2 ↦ ?_
     obtain ⟨hp2, hm2⟩ := hs2
     exact after_div h hp hmc hd p32n.run p32n_exit
-      (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [SBool.eval, hrem, h0]) p32z.run p32s.run (.inr p32z_exit) (.inr p32s_exit)
-      paths_at.2.2.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.2.2.2 copy32n.run copy_ok.2.2.1 copy32z.run copy_ok.2.2.2
+      (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [SBool.eval, hrem, h0])
+      p32z.run p32s.run (.inr p32z_exit) (.inr p32s_exit) paths_at.2.2.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.2.2.1
+      paths_at.2.2.2.2.2.2.2.2.2 copy32n.run copy_ok.2.2.1 copy32z.run copy_ok.2.2.2
       to_skip_ok.2 hm2 (by rw [hp2]; congr 1)
   · -- The 64-bit `div`.
     have hok := pre64_ok
@@ -206,7 +207,8 @@ theorem task_step (hmc : MemcpySpec R.S) {t : Nat} {st : MachineState} (hd : R.H
       (by rw [hax, hcx, hq]) (by rw [hax, hcx, hr])) fun s2 hs2 ↦ ?_
     obtain ⟨hp2, hm2⟩ := hs2
     exact after_div h hp hmc hd p64n.run p64n_exit
-      (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [hrem, h0]) p64z.run p64s.run (.inl p64z_exit)
+      (fun h0 q hq ↦ by simp only [List.mem_singleton] at hq; subst hq; simp [hrem, h0])
+      p64z.run p64s.run (.inl p64z_exit)
       (.inl p64s_exit) paths_at.2.2.2.2.1 paths_at.2.2.2.2.2.1 paths_at.2.2.2.2.2.2.1 copy64n.run copy_ok.1
       copy64z.run copy_ok.2.1 to_skip_ok.1 hm2 (by rw [hp2]; congr 1)
 

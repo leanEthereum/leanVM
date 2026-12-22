@@ -63,7 +63,8 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
   · -- All eight lanes padding.
     have hok := ent8_ok
     simp only [fullOk, Bool.and_eq_true, beq_iff_eq] at hok
-    refine part_then hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_) entry_paths.2.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_) entry_paths.2.1 Run.match0 rfl
+      fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_singleton] at hq
@@ -76,7 +77,8 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
     have hok := ent0_ok
     have hx := hok
     simp only [unpadOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_then hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_) entry_paths.2.2 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_) entry_paths.2.2 Run.match0 rfl
+      fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -90,7 +92,8 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
     have hok := entP_ok
     have hx := hok
     simp only [padOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_then hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_) entry_paths.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
+    refine part_then hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_) entry_paths.1 Run.match0 rfl
+      fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

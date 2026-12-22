@@ -150,7 +150,8 @@ theorem memInv_copy {t : Nat} (htlo : R.lo ≤ t) (hthi : t < R.hi) (hns : ¬R.c
   have hst := stk_noWrap h
   have hw := win_noWrap h
   have hd := copyDst_toNat h ht
-  have hbytes : NativeRustcX64.bytesOf d0 (R.c.copySrc t) (8 * R.c.len t) = NativeRustcX64.bytesOf R.m0.dmem (R.c.copySrc t) (8 * R.c.len t) := by
+  have hbytes : NativeRustcX64.bytesOf d0 (R.c.copySrc t) (8 * R.c.len t) =
+      NativeRustcX64.bytesOf R.m0.dmem (R.c.copySrc t) (8 * R.c.len t) := by
     unfold NativeRustcX64.bytesOf
     apply List.map_congr_left
     intro i hi
