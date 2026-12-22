@@ -190,8 +190,9 @@ theorem w699_ok : writesWithin w699s.S0 limMu = true ∧ writesWithin w699s.S0 l
 /-- A push's leaf writes group `(k, 72, 73)`: the table `k` at `0`, the slice's pointer at `8`
 (ghost `72`), its length at `16` (ghost `73`). -/
 @[expose] public def PushW (S : SState) (k : Nat) : Bool :=
-  (List.range 8).all fun t ↦ findWrite 8 t S.mem == some (.lit k, t) &&
-    findWrite 8 (8 + t) S.mem == some (.var 72, t) && findWrite 8 (16 + t) S.mem == some (.var 73, t)
+  (List.range 8).all fun t ↦ decide (findWrite 8 t S.mem = some (.lit k, t)) &&
+    decide (findWrite 8 (8 + t) S.mem = some (.var 72, t)) &&
+    decide (findWrite 8 (16 + t) S.mem = some (.var 73, t))
 
 theorem w605_ok : writesWithin w605s.S0 limG = true ∧ writesWithin w605s.S1 limG = true ∧
     writesWithin w605s.S2 limG = true ∧ PushW w605s.S0 0 = true ∧ PushW w605s.S1 0 = true ∧
