@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Col.Entry
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
@@ -69,23 +70,6 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-! ## Words and tests -/
-
-omit [Host] in
-theorem and64 (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
-  simp [BinOp.apply, low, ext]
-
-omit [Host] in
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
-  simp [CmpOp.apply, low]
-
-/-- `testq %r, %r` with `je`: the branch is taken when the ghost is zero. -/
-theorem zero_test {env : Env} (j : Nat) {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
-    b = true ↔ env.vars j = 0 := by
-  rw [← h]
-  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.vars j) (env.vars j)) (BitVec.ofNat 64 0) = true ↔ _
-  rw [eq64, and64, beq_iff_eq]
-  rfl
 
 omit [Host] in
 /-- The `E` of an `E`'s limbs. -/
@@ -158,19 +142,6 @@ theorem blk_ok {σ : RtState} {d d' : MachineData} (hrt : RtOk rt σ0 m0 σ d) {
     n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i) :=
   ⟨hn, hrt.1.2.2.2 _ hl, fun i hi => (hnb.2.2 i hi).2⟩
 
-omit [Host] in
-/-- A block `NewBlk` gives is not the runtime's after a call that owns only what its caller's
-runtime owned and what was not data memory. -/
-theorem newBlk_step {σ σ' : RtState} {d d' : MachineData} {b : BitVec 64} {n : Nat}
-    (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
-    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
-  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
-    rcases hown _ ho with h' | h'
-    · exact (h.2.2 i hi).2 h'
-    · have := h.1 i hi
-      rw [Option.isNone_iff_eq_none.mp h'] at this
-      cases this⟩⟩
-
 /-- A new block's byte is not on the stack. -/
 theorem newBlk_not_stack (hpre : ColPre rt S σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64}
     {n : Nat} (h : NewBlk σ0 m0 σ d b n) {i : Nat} (hi : i < n) :
@@ -193,7 +164,7 @@ theorem post1_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 21 ≠ 0 := fun h => by
-      have := (zero_test 21 hc.1).mpr h
+      have := (zero_test (.var 21) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -265,8 +236,8 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the exponent `0`: `E::ONE`
     have hz : (reg m0 .rdx).toNat = 0 := by
-      have := (zero_test 3 hc.1).mp rfl
-      rw [envAt_vars', h3] at this
+      have : g 3 = 0 := (zero_test (.var 3) hc.1).mp rfl
+      rw [h3] at this
       rw [this]; rfl
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     refine .done _ ⟨_, hA.next (B := pow) hm hpc (σ := [(23, .lit 1), (24, .lit 0), (25, .lit 0)]) (p := 6)
@@ -280,7 +251,7 @@ theorem blk1_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 64 ≤ S
   · -- the exponent `1`: `E::ONE * E::GEN`
     have hz : (reg m0 .rdx).toNat = 1 := by
       have h0 : g 3 ≠ 0 := fun h => by
-        have := (zero_test 3 hc.1).mpr h
+        have := (zero_test (.var 3) hc.1).mpr h
         cases this
       rw [h3] at h0
       have : (reg m0 .rdx).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq h)
@@ -491,7 +462,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     · exact .inl h
     · exact .inr h
     · exact h.elim
-  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := newBlk_step (hnb.kept hk1) hpost.1.2 hown2
+  have hnb2 : NewBlk σ0 m0 σ2 st2.data (g 21) 8 := (hnb.kept hk1).step hpost.1.2 hown2
   refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
       (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
@@ -549,7 +520,7 @@ theorem post2_step (hp : Placed code k) (hpre : ColPre rt S σ0 m0) (hS : 64 ≤
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · have h0 : g 22 ≠ 0 := fun h => by
-      have := (zero_test 22 hc.1).mpr h
+      have := (zero_test (.var 22) hc.1).mpr h
       cases this
     obtain ⟨-, hl, hnb, h8'⟩ := hcase.resolve_left fun h => h0 h.1
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>

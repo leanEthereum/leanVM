@@ -343,6 +343,110 @@ theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
+omit [Kraken.Labels] in
+/-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
+not data memory. -/
+theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
+    (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone) : NewBlk σ0 m0 σ' d' b n :=
+  ⟨fun i hi => hk _ (h.1 i hi), h.2.1, fun i hi => ⟨(h.2.2 i hi).1, fun ho => by
+    rcases hown _ ho with h' | h'
+    · exact (h.2.2 i hi).2 h'
+    · have := h.1 i hi
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      cases this⟩⟩
+
+/-! ## A callee's stack, below a frame of `fsz` bytes -/
+
+section
+variable {S Sr fsz : Nat}
+
+/-- The stack's bytes are data memory at the entry and not the runtime's. -/
+theorem rtPre_stack_ok (h : RtPre rt S σ0 m0) {a : BitVec 64} (ha : scratchRet m0 S a) :
+    (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
+  have hS0 := h.1.1
+  have hlo := rsp_sub (x := rspOf m0) hS0
+  have h1 := h.1.2.1
+  refine ⟨?_, h.2.2.2.1 a ha⟩
+  unfold scratchRet at ha
+  rw [inRange_iff (by rw [hlo]; omega), hlo] at ha
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+    (by omega) (by omega)
+  exact h.1.2.2 i hi
+
+/-- A callee's stack and return address, entered `fsz` bytes below the entry's RSP with `Sr` bytes,
+are the function's stack, below the frame's return address. -/
+theorem rtPre_callee_stack (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
+    scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz + 8 := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratchRet at ha ⊢
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- A callee's scratch stack, entered `fsz` bytes below the entry's RSP: the stack below the frame. -/
+theorem rtPre_callee_scratch (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
+    InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) a ∧ scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - fsz := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  unfold scratch at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - fsz - Sr :=
+    by rw [rsp_sub (by omega), hf]
+  rw [inRange_iff (by omega), h3] at ha
+  refine ⟨?_, ?_, by omega⟩
+  · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+  · unfold scratchRet
+    rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+    omega
+
+/-- **A callee's stack is there**, entered `fsz` bytes below the entry's RSP. -/
+theorem rtPre_callee_stackOk (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
+  have hS0 := h.1.1
+  have hS1 := h.1.2.1
+  have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
+  refine ⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩
+  have := hk _ (h.1.2.2 (S - fsz - Sr + i) (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
+      toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hf]; omega), rsp_sub (by omega), hf]
+    omega
+  rwa [he] at this
+
+/-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP, the runtime at `σ`. -/
+theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) (hrt : RtOk rt σ0 m0 σ d) :
+    RtPre rt Sr σ d := by
+  refine ⟨rtPre_callee_stackOk h hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi hs => h.2.2.2.2.2 l hl i hi (rtPre_callee_stack h hSr hd hs).1⟩
+  obtain ⟨hm, hn⟩ := rtPre_stack_ok h (rtPre_callee_stack h hSr hd ha).1
+  rcases hrt.2 a ho with h' | h'
+  · exact hn h'
+  · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+
+/-- The runtime after an allocator's call that the caller gives nothing: what it owns, the entry's or
+what was not data memory then. -/
+theorem RtOk.of_post {σ' : RtState} (hk0 : Kept m0.dmem d.dmem)
+    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) : RtOk rt σ0 m0 σ' d' := by
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
+  rcases hpost.2.2.2.2.1 a h with h | h | h
+  · exact hrt.2 a h
+  · exact .inr (unm_of_kept hk0 h)
+  · exact h.elim
+
+end
+
 end
 
 end ProverAsm.Bus.X64.LayoutTables

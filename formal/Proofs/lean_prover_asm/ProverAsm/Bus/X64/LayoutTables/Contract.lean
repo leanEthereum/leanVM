@@ -183,11 +183,14 @@ structure TableShape where
 def TableShape.blocks (s : TableShape) : List (BitVec 64 × Nat) :=
   s.columns.block 24 ++ s.names.flatMap (·.block 1) ++ s.padding.block 24 ++ s.flushes.blocks
 
+/-- A `Vec<String>` at `a` holding the names `cs`, in the buffer `b`, each name in its buffer `names[i]`. -/
+def ColumnsAt (d : DataMem) (a : BitVec 64) (cs : List String) (b : Buf) (names : List Buf) : Prop :=
+  VecHdrAt d a b cs.length ∧ names.length = cs.length ∧
+    ∀ i (h : i < cs.length) (h' : i < names.length), StringAt d (off b.ptr (24 * i)) names[i] cs[i]
+
 /-- A `Table` at `a` holding `t`. -/
 def TableAt (d : DataMem) (a : BitVec 64) (t : TableRs) (s : TableShape) : Prop :=
-  VecHdrAt d a s.columns t.columns.length ∧ s.names.length = t.columns.length ∧
-    (∀ i (h : i < t.columns.length) (h' : i < s.names.length),
-      StringAt d (off s.columns.ptr (24 * i)) s.names[i] t.columns[i]) ∧
+  ColumnsAt d a t.columns s.columns s.names ∧
     VecHdrAt d (off a 24) s.padding t.padding.length ∧ EsAt d s.padding.ptr t.padding ∧
     FlushesAt d (off a 48) t.flushes s.flushes ∧ UsizeAt d (off a 96) t.opcode
 
@@ -404,13 +407,13 @@ variable [Host]
 /-- `verifier::layout::tables`. -/
 def tablesLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout6tables"
 
-/-- `tables()`'s precondition: RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the
-stack; the return address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants,
-which `col` and `<E as Mul>::mul` read, as `ColPre` has them; its own constants (`tablesRodata`), at their labels
-apart from the stack, aligned as `tableAlign` has them, none of them the runtime's. The runtime's GOT slots are
-`RtPre`'s. -/
+/-- `tables()`'s precondition: RSP 8 past a multiple of 16 (the ABI's; the body moves 16-byte values to the
+stack aligned); RDI the 24 bytes of the returned `Vec<Table>`, neither the runtime's nor on the stack; the return
+address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN` and `clmul`'s constants, which `col` and
+`<E as Mul>::mul` read, as `ColPre` has them; its own constants (`tablesRodata`), at their labels apart from the
+stack, aligned as `tableAlign` has them, none of them the runtime's. The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+  RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
     ConstsAt σ S [(reg m .rdi, 24)] [(oneLabel, eNew 1 0 0), (genLabel, eGen)] m ∧ Statement.TablesAt m S clmulRodata ∧
     (∀ t ∈ clmulRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧

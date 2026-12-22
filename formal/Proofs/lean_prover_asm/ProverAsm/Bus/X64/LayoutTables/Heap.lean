@@ -103,7 +103,8 @@ theorem WordAt.move {n v : Nat} (h : WordAt d a n v) (hs : Same d d' a a' n) : W
 theorem VecHdrAt.move {b : Buf} {len : Nat} (h : VecHdrAt d a b len) (hs : Same d d' a a' 24) :
     VecHdrAt d' a' b len :=
   let ⟨h0, h8, h16, hr⟩ := h
-  ⟨UsizeAt.move h0 (hs.head (by omega)), UsizeAt.move h8 (hs.sub (k := 8) (by omega)), UsizeAt.move h16 (hs.sub (k := 16) (by omega)), hr⟩
+  ⟨UsizeAt.move h0 (hs.head (by omega)), UsizeAt.move h8 (hs.sub (k := 8) (by omega)),
+    UsizeAt.move h16 (hs.sub (k := 16) (by omega)), hr⟩
 
 theorem esBytes_length (xs : List E) : (xs.flatMap E.toBytes).length = 24 * xs.length := by
   induction xs with
@@ -211,19 +212,24 @@ theorem FlushesAt.move {f : FlushesRs} {s : FlushesShape} (h : FlushesAt d a f s
 
 /-! ## Tables -/
 
+/-- Column names copied: the `Vec<String>`'s 24 bytes moved, the buffer's and the names' blocks unchanged. -/
+theorem ColumnsAt.move {cs : List String} {b : Buf} {names : List Buf} (h : ColumnsAt d a cs b names)
+    (hs : Same d d' a a' 24) (hb : Agree d d' (b.block 24 ++ names.flatMap (·.block 1))) :
+    ColumnsAt d' a' cs b names := by
+  obtain ⟨hc, hnl, hn⟩ := h
+  exact ⟨hc.move hs, hnl, fun i hi hi' => (hn i hi hi').move
+    (Same.of_agree (hb.mono fun r hr => List.mem_append_left _ hr) fun _ hj => Buf.inElem hc.2.2.2.1 hi hj)
+    (hb.mono fun r hr => List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hr⟩))⟩
+
 /-- **A `Table` copied byte for byte** to `a'`, its blocks unchanged, is the same `Table` at `a'`. -/
 theorem TableAt.move {t : TableRs} {s : TableShape} (h : TableAt d a t s) (hs : Same d d' a a' 104)
     (hb : Agree d d' s.blocks) : TableAt d' a' t s := by
-  obtain ⟨hc, hnl, hn, hp, hpe, hf, ho⟩ := h
+  obtain ⟨hc, hp, hpe, hf, ho⟩ := h
   unfold TableShape.blocks at hb
-  refine ⟨hc.move (hs.head (by omega)), hnl, fun i hi hi' => (hn i hi hi').move
-      (Same.of_agree (hb.mono fun r hr => by simp [hr]) fun _ hj => Buf.inElem hc.2.2.2.1 hi hj)
-      (hb.mono fun r hr => ?_),
+  exact ⟨hc.move (hs.head (by omega)) (hb.mono fun r hr => by simp only [List.mem_append] at hr ⊢; tauto),
     hp.move (hs.sub (k := 24) (by omega)), EsAt.agree hpe hp.2.2.2.1 (hb.mono fun r hr => by simp [hr]),
     hf.move (hs.sub (k := 48) (by omega)) (hb.mono fun r hr => by simp [hr]),
     UsizeAt.move ho (hs.sub (k := 96) (by omega))⟩
-  simp only [List.mem_append, List.mem_flatMap]
-  exact .inl (.inl (.inr ⟨_, List.getElem_mem hi', hr⟩))
 
 /-- **A `Vec<Table>` copied** to `a'`, its blocks unchanged. -/
 theorem TablesAt.move {ts : List TableRs} {s : TablesShape} (h : TablesAt d a ts s) (hs : Same d d' a a' 24)

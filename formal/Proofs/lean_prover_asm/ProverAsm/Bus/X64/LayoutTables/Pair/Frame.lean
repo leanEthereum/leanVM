@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Facts
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `pair`: the function's bytes and `grow_one`'s call
@@ -148,17 +149,6 @@ theorem word_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8
   word_of_bytes fun i hi => by
     rw [WordAt.byte h hi, byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv,
       show 256 ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
-
-omit [Host] in
-/-- A load of 8 mapped bytes is the machine's word there. -/
-theorem load_word [Kraken.Labels] {env : Env} {r off : Nat}
-    (hmap : Mapped env.mem0 (env.base r + BitVec.ofNat 64 off) 8) :
-    env.load r off 8 = word env.mem0 (env.base r + BitVec.ofNat 64 off) :=
-  (word_of_bytes fun i hi => by
-    rw [byteOf_load hi le_rfl, ← addr_add]
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap i hi)
-    rw [hy]
-    rfl).symm
 
 /-! ## Cuts' regions -/
 

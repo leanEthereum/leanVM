@@ -10,6 +10,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `verifier::layout::tables`' cuts
@@ -121,7 +123,7 @@ def entry : Cut2 := Cut2.entryGot 2064 [(5, 24)] gotSyms 11
 
 
 /-- The cuts' directives. -/
-def cuts : List Nat := [11, 3566, 3583, 3592, 3594]
+def cuts : List Nat := [11, 3566, 3583, 3592, 3594, 4283]
 
 /-! ## Phase H: the six `Table`s into the result's buffer -/
 
@@ -144,9 +146,11 @@ def wordsH : List Write :=
 /-- RSP 8 into the frame, 16-aligned: every frame offset 8 past a multiple of 16 is (the body's aligned moves). -/
 def alignedH : List (Sym × Nat) := (List.range 129).map fun j => alignFactAt 0 (16 * j + 8) 16
 
-/-- A cut of phase H at `i`, with registers `regs` and the extra regions `extra` (born). -/
-def cutH (i : Nat) (regs : List (Reg64 × Sym)) (extra : List (Nat × Nat) := []) : Cut2 where
+/-- A cut of phase H at `i`, with registers `regs` and the extra regions `extra` (born); its walk's call returns
+to `ret`. -/
+def cutH (i : Nat) (regs : List (Reg64 × Sym)) (extra : List (Nat × Nat) := []) (ret : Nat := 0) : Cut2 where
   i := i
+  ret := ret
   rs := rsH ++ extra
   regs := (.rsp, .ptr 0 8) :: regs
   words := wordsH
@@ -156,14 +160,19 @@ def cutH (i : Nat) (regs : List (Reg64 × Sym)) (extra : List (Nat × Nat) := []
   born := 6 :: (extra.zipIdx.map fun (_, j) => 7 + j)
   bounds := alignedH
 
-/-- `.LBB1172_343`: the temporaries freed, the six `Table`s on the stack. -/
+/-- `.LBB1172_343`: the temporaries freed, the six `Table`s on the stack; `malloc` returns to 3583. -/
 def h343 : Cut2 :=
   cutH 3566 [(.rbp, .var 7), (.rbx, .var 1), (.r12, .var 12), (.r13, .var 13), (.r14, .var 14), (.r15, .var 15)]
+    (ret := 3583)
 
 /-- After `malloc(24 · len)` for JUMP's padding: RAX the block (ghost 23), R15 the length (24), RBX its bytes
-(25). -/
+(25); `memset` returns to 3592. -/
 def hMal : Cut2 :=
   cutH 3583 [(.rax, .var 23), (.r15, .var 24), (.rbx, .var 25), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)]
+    (ret := 3592)
+
+/-- `.LBB1172_470`: `malloc` failed; `handle_error` (a stop entry) returns to 4287. -/
+def hErr : Cut2 := cutH 4283 [(.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)] (ret := 4287)
 
 /-- After `memset` of the padding's first `len - 1` elements: R14 the block, R15 the length, RBX its bytes. -/
 def hSet : Cut2 :=
@@ -174,7 +183,6 @@ def h347 : Cut2 :=
   cutH 3594 [(.rax, .ptr 7 0), (.r14, .var 23), (.r15, .var 24), (.rbp, .var 7), (.r12, .var 12), (.r13, .var 13)]
       [(26, 24)]
 
-end
 
 sym_walk wEntry := run code jt cuts entry.i entry.S
 
@@ -186,29 +194,85 @@ sym_walk wHSet := run code jt cuts hSet.i hSet.S
 
 sym_walk wH347 := run code jt cuts h347.i h347.S
 
+sym_walk wHErr := run code jt cuts hErr.i hErr.S
+
 /-! ## Phase H's edges -/
 
-/-- JUMP's column count (ghost 24) and the padding's bytes (25), as the code reads and computes them. -/
-def σHMal : List (Nat × Sym) := [(24, .load 0 888 8), (25, (wH343.S1.reg .rbx).getD (.lit 0))]
+/-- JUMP's padding's bytes, `24 · len` with `len` JUMP's column count at the frame's 888, as the code computes
+them (`leaq (,%r15,8), %rax; leaq (%rax,%rax,2), %rbx`). -/
+def padBytes : Sym :=
+  .bin .add .W64 (.bin .mul .W64 (.load 0 888 8) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.load 0 888 8) (.lit 8)) (.lit 2))
+
+/-- JUMP's column count (ghost 24) and the padding's bytes (25). -/
+def σHMal : List (Nat × Sym) := [(24, .load 0 888 8), (25, padBytes)]
+
+/-- `malloc`'s leaf from `h343`: RSP the frame's base, RDI (and RBX) the padding's bytes. -/
+theorem h343_regs : wH343.S1.reg .rsp = some (.ptr 0 0) ∧ wH343.S1.reg .rdi = some padBytes ∧
+    wH343.S1.reg .rbx = some padBytes := by
+  decide +kernel
 
 /-- **`malloc` for JUMP's padding**, from `h343` to `hMal`. -/
 theorem h343_call : callOk2 σHMal [(.rax, 23)] [] h343 hMal 7 wH343.S1 [(0, 0, 2064)] [] [] = true := by
   decide +kernel
 
-/-- **One column**: the padding's only element, from `hMal` to `h347`. -/
-theorem hMal_edge : edgeOk2 [(26, .var 23)] hMal h347 7 wHMal.S1 [(0, 0, 2064)] = true := by decide +kernel
+/-- **`malloc` failed**, from `hMal` to `hErr`. -/
+theorem hMal_err : edgeOk2 [] hMal hErr 7 wHMal.S0 [(0, 0, 2064)] = true := by decide +kernel
 
 /-- **`memset` of the padding's first elements**, from `hMal` to `hSet`. -/
 theorem hMal_call : callOk2 [] [] [] hMal hSet 7 wHMal.S2 [(0, 0, 2064)] [] [] = true := by decide +kernel
 
-/-- **The padding's last element**, from `hSet` to `h347`. -/
-theorem hSet_edge :
-    edgeOk2 [(26, (wHSet.S0.reg .rax).getD (.lit 0))] hSet h347 7 wHSet.S0 [(0, 0, 2064)] = true := by
+/-- `memset`'s leaf from `hMal`: RSP the frame's base, RDI the block, RSI `0`, RDX the padding's bytes less one
+element. -/
+theorem hMal_regs : wHMal.S2.reg .rsp = some (.ptr 0 0) ∧ wHMal.S2.reg .rdi = some (.var 23) ∧
+    wHMal.S2.reg .rsi = some (.lit 0) ∧
+    wHMal.S2.reg .rdx = some (.bin .add .W64 (.var 25) (.lit 18446744073709551592)) := by
   decide +kernel
+
+/-- The padding's last element: the block (ghost 23) plus its bytes (25) less 24. -/
+def lastElt : Sym := .bin .add .W64 (.lit 18446744073709551592) (.bin .add .W64 (.var 23) (.var 25))
+
+/-- **The padding's last element**, from `hSet` to `h347`. -/
+theorem hSet_edge : edgeOk2 [(26, lastElt)] hSet h347 7 wHSet.S0 [(0, 0, 2064)] = true := by decide +kernel
 
 /-- **The return**: the six `Table`s copied into the result's buffer, the result's header, the last element. -/
 theorem h347_exit :
     exitOk 2064 h347.toCut wH347.S0 (.var 16) [(0, 0, 2064), (6, 0, 624), (1, 0, 24), (7, 0, 24)] = true := by
   decide +kernel
+
+/-! ## Phase H's leaves -/
+
+/-- The records phase H reads off the frame (offset, bytes): the XOR, MUL, SET, DEREF and KECCAK `Table`s, JUMP's
+columns, and JUMP's flushes at `fo` (280 at `h343`, 440 once the code has moved them). -/
+def recsH (fo : Nat) : List (Nat × Nat) :=
+  [(1176, 104), (1032, 104), (920, 104), (88, 104), (1832, 104), (872, 24), (fo, 48)]
+
+/-- **`malloc`'s leaf from `h343`** moves JUMP's flushes from 280 to 440 and leaves the other records alone. -/
+theorem h343_writes :
+    (copied wH343.S1 0 440 0 280 6 && ((recsH 280).take 6).all fun q => untouched wH343.S1 0 q.1 q.2) = true := by
+  decide +kernel
+
+/-- **`memset`'s leaf from `hMal`** leaves the records alone. -/
+theorem hMal_writes : ((recsH 440).all fun q => untouched wHMal.S2 0 q.1 q.2) = true := by decide +kernel
+
+/-- **The leaf from `hSet`** writes nothing. -/
+theorem hSet_within : writesWithin wHSet.S0 [] = true := by decide +kernel
+
+/-- The records the return's leaf copies into the result's buffer (to, from the frame, words): the five `Table`s,
+JUMP's columns and JUMP's flushes. -/
+def copiesExit : List (Nat × Nat × Nat) :=
+  [(0, 1176, 13), (104, 1032, 13), (208, 920, 13), (312, 88, 13), (416, 872, 3), (464, 440, 6), (520, 1832, 13)]
+
+/-- The words the return's leaf writes (region, offset, value): JUMP's padding's header and its opcode, the result's
+header, the padding's last element. -/
+def wordsExit : List (Nat × Nat × Sym) :=
+  [(6, 440, .var 24), (6, 448, .var 23), (6, 456, .var 24), (6, 512, .lit 4), (1, 0, .lit 6), (1, 8, .ptr 6 0),
+    (1, 16, .lit 6), (7, 0, .lit 0), (7, 8, .lit 0), (7, 16, .lit 0)]
+
+/-- **The return's leaf**: its copies and its words. -/
+theorem h347_writes : copiesExit.all (fun c => copied wH347.S0 6 c.1 0 c.2.1 c.2.2) = true ∧
+    wordsExit.all (fun w => wrote wH347.S0 w.1 w.2.1 w.2.2) = true := by
+  decide +kernel
+
+end
 
 end ProverAsm.Bus.X64.LayoutTables.Tables
