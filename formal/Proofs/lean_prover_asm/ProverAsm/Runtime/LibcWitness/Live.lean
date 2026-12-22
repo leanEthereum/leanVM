@@ -295,8 +295,11 @@ theorem poolPre_live : PoolPre liveP liveW 2 0 0 σL mL.dmem := by
   · have := inBlk_iff.mp (poolMem_live hq)
     unfold DispatchStatics at hs
     rw [host_topo, host_pool] at hs
-    rcases hs with h | h | h <;> rw [inRange_iff (by decide)] at h <;>
-      simp only [topoW, poolW, BitVec.toNat_ofNat] at h <;> omega
+    rcases hs with h | h | h <;> rw [inRange_iff (by decide)] at h
+    · simp only [topoW, BitVec.toNat_ofNat] at h; omega
+    · simp only [poolW, BitVec.toNat_ofNat] at h; omega
+    · have : (0 : BitVec 64).toNat = 0 := rfl
+      omega
   · have := inBlk_iff.mp (poolMem_live hq)
     have := statics_toNat (.inr (.inr hs))
     omega
