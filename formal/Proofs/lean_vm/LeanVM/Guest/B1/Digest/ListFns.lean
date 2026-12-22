@@ -196,5 +196,14 @@ theorem ListFns.cells_pos : ∀ W ∈ listFnsAll, 1 ≤ W.cells :=
 theorem ListFns.cells_le : ∀ W ∈ listFnsAll, W.cells ≤ claimCells :=
   forall_listFnsAll (by decide) (by decide)
 
+/-- A size has seventeen `claim_list_last`. -/
+theorem ListFns.length_last : ∀ W ∈ listFnsAll, W.last.length = 17 := forall_listFnsAll rfl rfl
+
+/-- A size has seventeen `child_claim_list_last`. -/
+theorem ListFns.length_childLast : ∀ W ∈ listFnsAll, W.childLast.length = 17 := forall_listFnsAll rfl rfl
+
+/-- A size has seventeen `child_claim_list_mono_last`. -/
+theorem ListFns.length_monoLast : ∀ W ∈ listFnsAll, W.monoLast.length = 17 := forall_listFnsAll rfl rfl
+
 end
 end LeanVM.Guest.B1.Digest
