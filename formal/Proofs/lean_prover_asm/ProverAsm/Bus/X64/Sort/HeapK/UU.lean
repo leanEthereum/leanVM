@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.HeapK.Code
+public import ProverAsm.Bus.X64.Sort.HeapK.Spec
+public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Coarsen.Facts
 public import ProverAsm.Contract.Sort.Unstable
 public import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt5
@@ -20,7 +21,7 @@ pushes (RBP, R15, R14, RBX), the node in RCX, the heap's length in RDX, the chil
 namespace ProverAsm.Bus.X64.Sort.HeapK.UU
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Sort
 open ProverX64V3Clmul.Std.UsizeUsizeLt5
 
 set_option Elab.async false
@@ -43,7 +44,7 @@ def shape : Shape where
   iSf2 := 40
   iC7 := 58
 
-open ProverAsm.Model.Sort (LexLe)
+open ProverAsm.Model.Sort (LexLe lexLe_total lexLe_trans)
 
 /-- `is_less(node, child)`, lexicographic, as the byte the code computes. -/
 def lexU : Sym := InsUU.lessF (.load 1 0 8) (.load 1 8 8) (.load 2 0 8) (.load 2 8 8)
@@ -165,6 +166,13 @@ def C : Code shape PairAt LexLe where
   wSf2 := ⟨_, wSf2, okG0⟩
   wC7 := ⟨_, _, _, _, _, wC7, okC0, okC1, okC2, okC3, okC4, swC2, swC3, swC4⟩
 
+/-- **`heapsort<(usize, usize)>` meets its contract** from one element on, with 56 bytes of stack. -/
+theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 56 ≤ S) :
+    UnstableSpec heapsortUULabel rt S PairAt 16 1 n1 LexLe :=
+  HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS pairAt_local pairAt_mapped pairAt_moves lexLe_total lexLe_trans
+
 end
+
+#guard_axioms heapsort_spec
 
 end ProverAsm.Bus.X64.Sort.HeapK.UU

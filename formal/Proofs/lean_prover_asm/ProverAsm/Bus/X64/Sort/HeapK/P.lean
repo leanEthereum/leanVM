@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.HeapK.Code
+public import ProverAsm.Bus.X64.Sort.HeapK.Spec
+public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Coarsen.Facts
 public import ProverAsm.Contract.Sort.Unstable
 public import Bridge.ProverX64V3Clmul.Code.Witness.SplitStackClosure1Closure04
@@ -20,7 +21,7 @@ no push, the node in RDX, the heap's length in RCX, the child picked in R8.
 namespace ProverAsm.Bus.X64.Sort.HeapK.P
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Sort
 open ProverX64V3Clmul.Witness.SplitStackClosure1Closure04
 
 set_option Elab.async false
@@ -158,6 +159,13 @@ def C : Code shape TripleAt LeP where
   wSf2 := ⟨_, wSf2, okG0⟩
   wC7 := ⟨_, _, _, _, _, wC7, okC0, okC1, okC2, okC3, okC4, swC2, swC3, swC4⟩
 
+/-- **`heapsort<(usize, Placement)>` meets its contract** from one element on, with 24 bytes of stack. -/
+theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 24 ≤ S) :
+    UnstableSpec heapsortLabel rt S TripleAt 24 1 n1 LeP :=
+  HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS tripleAt_local tripleAt_mapped tripleAt_moves (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
+
 end
+
+#guard_axioms heapsort_spec
 
 end ProverAsm.Bus.X64.Sort.HeapK.P
