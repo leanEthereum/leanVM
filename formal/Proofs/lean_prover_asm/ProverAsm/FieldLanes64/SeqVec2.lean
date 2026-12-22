@@ -105,15 +105,15 @@ theorem reduceHalves256_vec2 (e o : BitVec 256) (h1 h2 h3 h4) :
               (BitVec.unpack (w := .W256) .W64 true e o h1) h3 ^^^
             BitVec.unpack (w := .W256) .W64 true e o h1) h4 ^^^
         (BitVec.unpack (w := .W256) .W64 false e o h1 ^^^
-          BitVec.shuffleBytes (w := .W256) gSpill256
+          BitVec.shuffleBytes (w := .W256) (gSpillTable .W256)
             (BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x >>> 60)
               (BitVec.unpack (w := .W256) .W64 true e o h1) h2))) ^^^
       (BitVec.packedBinOp (simdW := .W256) .W64 (fun x1 x2 ↦ x1 + x2)
           (BitVec.unpack (w := .W256) .W64 true e o h1)
           (BitVec.unpack (w := .W256) .W64 true e o h1) h3 ^^^
         BitVec.unpack (w := .W256) .W64 true e o h1) =
-      reduceHalves256 e o := by
-  rw [packedBinOp_add_self, reduceHalves256, reduceLanes256]
+      reduceHalves (w := .W256) e o := by
+  rw [packedBinOp_add_self, reduceHalves, reduceLanes]
   exact reduce_shape01 _ _ _ _ h4
 
 /-- `reduce_lanes256(d, hi)` with `hi` from `pshufd d, 238`, as this site schedules it. -/
@@ -127,7 +127,7 @@ theorem reduceLanes256_vec2 (d : BitVec 256) (h1 h2 h3 h4) :
             (BitVec.shuffleDwords (w := .W256) d 238#8)
             (BitVec.shuffleDwords (w := .W256) d 238#8) h3 ^^^
           BitVec.shuffleDwords (w := .W256) d 238#8) h4 ^^^
-        (d ^^^ BitVec.shuffleBytes (w := .W256) gSpill256
+        (d ^^^ BitVec.shuffleBytes (w := .W256) (gSpillTable .W256)
           (BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x >>> 60)
             (BitVec.shuffleDwords (w := .W256) d 238#8) h2))) =
       reduceLanes256 d (BitVec.unpack (w := .W256) .W64 true d d h1) := by
@@ -144,7 +144,7 @@ theorem mulVec2_spec [Kraken.Labels] (n : Fin 37 → Nat) (s : MachineData) (pc 
     (h9 : s.zmms.get (⸨reg| %ymm9 ⸩) = pack2 fun i ↦ (b i).c0)
     (h1 : s.zmms.get (⸨reg| %ymm1 ⸩) = pack2 fun i ↦ (b i).c1)
     (h2 : s.zmms.get (⸨reg| %ymm2 ⸩) = pack2 fun i ↦ (b i).c2)
-    (h15 : s.zmms.get (⸨reg| %ymm15 ⸩) = gSpill256)
+    (h15 : s.zmms.get (⸨reg| %ymm15 ⸩) = (gSpillTable .W256))
     (hpost : ∀ z : RegZmms,
       (∀ r : RegMm, r ≠ .mm1 → r ≠ .mm2 → r ≠ .mm6 → r ≠ .mm9 → r ≠ .mm10 → r ≠ .mm11 →
         r ≠ .mm12 → r ≠ .mm13 → r ≠ .mm14 → z.get512 r = s.zmms.get512 r) →
@@ -175,9 +175,9 @@ theorem mulVec2_spec [Kraken.Labels] (n : Fin 37 → Nat) (s : MachineData) (pc 
   simp only [mul2, mulVec2, F192.mk.injEq, RegZmms.get, RegZmms.get512, AvxReg.base,
     AvxWidth.bits, take_zeroExtend_256]
   refine ⟨congrArg (BitVec.lane 64 _) ((reduceHalves256_vec2 _ _ _ _ _ _).trans
-      (congrArg₂ reduceHalves256 ?_ ?_)),
+      (congrArg₂ (reduceHalves (w := .W256)) ?_ ?_)),
     congrArg (BitVec.lane 64 _) ((reduceHalves256_vec2 _ _ _ _ _ _).trans
-      (congrArg₂ reduceHalves256 ?_ ?_)),
+      (congrArg₂ (reduceHalves (w := .W256)) ?_ ?_)),
     congrArg (BitVec.lane 64 _) ((reduceLanes256_vec2 _ _ _ _ _).trans
       (congrArg (fun d : BitVec 256 ↦ reduceLanes256 d
         (BitVec.unpack (w := .W256) .W64 true d d (by decide))) ?_))⟩

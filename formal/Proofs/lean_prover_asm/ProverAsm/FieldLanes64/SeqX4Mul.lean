@@ -128,7 +128,7 @@ theorem reduce_shape' (L G H P : BitVec 256) (h : LaneWidth.W64.bits < AvxWidth.
 `z = (hi + hi) ^ hi`. -/
 theorem reduceHalves256_asm (e o : BitVec 256) (h1 h2 h3 h4) :
     ((BitVec.unpack (w := .W256) .W64 false e o h1 ^^^
-          BitVec.shuffleBytes (w := .W256) gSpill256
+          BitVec.shuffleBytes (w := .W256) (gSpillTable .W256)
             (BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x >>> 60)
               (BitVec.unpack (w := .W256) .W64 true e o h1) h2)) ^^^
         BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x <<< 3)
@@ -140,8 +140,8 @@ theorem reduceHalves256_asm (e o : BitVec 256) (h1 h2 h3 h4) :
           (BitVec.unpack (w := .W256) .W64 true e o h1)
           (BitVec.unpack (w := .W256) .W64 true e o h1) h3 ^^^
         BitVec.unpack (w := .W256) .W64 true e o h1) =
-      reduceHalves256 e o := by
-  rw [packedBinOp_add_self, reduceHalves256, reduceLanes256]
+      reduceHalves (w := .W256) e o := by
+  rw [packedBinOp_add_self, reduceHalves, reduceLanes]
   exact reduce_shape _ _ _ _ h4
 
 /-- `reduceHalves256_asm` with the other `xor` order of the third coefficient. -/
@@ -151,7 +151,7 @@ theorem reduceHalves256_asm' (e o : BitVec 256) (h1 h2 h3 h4) :
               (BitVec.unpack (w := .W256) .W64 true e o h1)
               (BitVec.unpack (w := .W256) .W64 true e o h1) h3 ^^^
             BitVec.unpack (w := .W256) .W64 true e o h1) h4 ^^^
-        (BitVec.shuffleBytes (w := .W256) gSpill256
+        (BitVec.shuffleBytes (w := .W256) (gSpillTable .W256)
             (BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x >>> 60)
               (BitVec.unpack (w := .W256) .W64 true e o h1) h2) ^^^
           BitVec.unpack (w := .W256) .W64 false e o h1)) ^^^
@@ -159,8 +159,8 @@ theorem reduceHalves256_asm' (e o : BitVec 256) (h1 h2 h3 h4) :
           (BitVec.unpack (w := .W256) .W64 true e o h1)
           (BitVec.unpack (w := .W256) .W64 true e o h1) h3 ^^^
         BitVec.unpack (w := .W256) .W64 true e o h1) =
-      reduceHalves256 e o := by
-  rw [packedBinOp_add_self, reduceHalves256, reduceLanes256]
+      reduceHalves (w := .W256) e o := by
+  rw [packedBinOp_add_self, reduceHalves, reduceLanes]
   exact reduce_shape' _ _ _ _ h4
 
 /-- **The product's three registers**: `F192x4.mul ⟨a⟩ ⟨b⟩`, lane `i` of which is `E`'s product of
@@ -175,7 +175,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
     (hb0 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2336) 32 = some (b 0).toInt)
     (hb1 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2368) 32 = some (b 1).toInt)
     (hb2 : Mem.loadInt s.dmem (s.regs.rsp.toBitVec + 2400) 32 = some (b 2).toInt)
-    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI366_1").toBitVec 32 = some gSpill256.toInt)
+    (ht : Mem.loadInt s.dmem (Kraken.label! ".LCPI366_1").toBitVec 32 = some (gSpillTable .W256).toInt)
     (htal : isAligned 32 (Kraken.label! ".LCPI366_1").toBitVec = true)
     (hmem : s.dmem =⋆ Owned 32 (s.regs.rsp.toBitVec + 64) ⋆
       (Owned 32 (s.regs.rsp.toBitVec + 32) ⋆ (Owned 32 (s.regs.rsp.toBitVec + 128) ⋆ R)))
@@ -265,7 +265,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
       first
         | refine (reduceHalves256_asm _ _ _ _ _ _).trans ?_
         | refine (reduceHalves256_asm' _ _ _ _ _ _).trans ?_
-      refine congrArg₂ reduceHalves256 ?_ ?_
+      refine congrArg₂ (reduceHalves (w := .W256)) ?_ ?_
     all_goals ac_rfl
   · intro r h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
     cases r <;> first | exact absurd rfl ‹_› | (simp only [RegZmms.get512]; exact rfl)
