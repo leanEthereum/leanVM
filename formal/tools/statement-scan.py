@@ -125,12 +125,14 @@ BRIDGE_CODE = (
     "Bridge.NativeRustcProverArm.Transcript.Code.",
 )
 # The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
-# and from the ingestion.
+# and from the ingestion. `Parts` is the prover pin's `wrappers.sh` script that asks the ingestion how it splits
+# each function.
 BRIDGE_INGEST = {
     "Bridge.RustcIngest.Core",
     "Bridge.RustcIngest.Command",
     "Bridge.RustcIngest.X64",
     "Bridge.RustcIngest.Arm",
+    "Bridge.rustc_prover.ingest.Parts",
 }
 BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 
