@@ -92,7 +92,8 @@ structure LaneAStages (C : Callees T) (logBytecode : Nat) (program : T.Program) 
     FollowsUpTo (fun ev tc ↦ tc = claimsOf ev) (tableVerifier W.layout a xi)
       (C.tableSumcheck (tableInputs w.layout.taus b (C.columns w) tableSpans xi) b.point)
   openBatch : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
-    ∀ point slices, slices.length = 64 → C.openBatch W.layout.stackLog ρ w.q points
+    ∀ point slices, point.length = (W.layout.placement qkeccak).variableCount →
+      slices.length = 64 → C.openBatch W.layout.stackLog ρ w.q points
         ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
       (ringFast point slices).bind fun r ↦
         openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs)

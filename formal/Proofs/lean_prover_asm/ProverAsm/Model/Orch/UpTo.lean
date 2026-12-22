@@ -137,7 +137,8 @@ structure Stages (C : Callees T) (logBytecode : Nat) (program : T.Program) (w : 
       FollowsUpTo (fun k o ↦ o = openingOf k) (keccakVerifier W.layout ev zs)
         (w.keccakReduction.prove C (qKeccakOf w) (outputClaimOf C zs (claimsOf ev)))
   openBatch : ∀ points descs, List.Forall₂ (StackRel W.layout W.layout.stackLog) points descs →
-    ∀ point slices, slices.length = 64 → C.openBatch W.layout.stackLog ρ w.q points
+    ∀ point slices, point.length = (W.layout.placement qkeccak).variableCount →
+      slices.length = 64 → C.openBatch W.layout.stackLog ρ w.q points
         ⟨(W.layout.placement qkeccak).index, [⟨point, some slices⟩]⟩ =
       (ringFast point slices).bind fun r ↦
         openingFast W.layout.stackLog ρ W.stack (r.claim W.layout :: descs)
@@ -206,7 +207,9 @@ theorem proveScript_agree_honestScript (C : Callees T) {logBytecode : Nat} {prog
   subst k' k''
   -- the stacked opening
   rw [tail_eq C h.placements hL k
-    (fun p d hpd ↦ h.openBatch p d hpd k.1 k.2 (vreturns_verifyKeccak_slices hkr).2) ood hood b bp
+    (fun p d hpd ↦ h.openBatch p d hpd k.1 k.2
+      (by rw [(vreturns_verifyKeccak_slices hkr).1, (buildLayout_framework hB).2.2])
+      (vreturns_verifyKeccak_slices hkr).2) ood hood b bp
     (h.busClaims b bp hrel).1 (h.busShape b hb) ev hshape r]
   exact Agree.refl _ _
 
