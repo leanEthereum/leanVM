@@ -97,11 +97,18 @@ theorem e1597_cov : (c1590.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] [])
 theorem w1590_ok : w1590.S1.reg .rsp = some (.ptr 0 8) ∧ w1590.S1.reg .rdi = some (.var 114) ∧
     writesWithin w1590.S0 lim0 = true ∧ writesWithin w1590.S1 lim0 = true := by
   heavy_decide
+/-- Both leaves' writes stay below the first claim's `mu` (code `1560`). -/
+theorem w1590_mu : writesWithin w1590.S1 [(0, 8, 1576)] = true ∧
+    writesWithin w1590.S0 [(0, 8, 1576)] = true := by
+  heavy_decide
 
 /-! ### `1597` -/
 
 theorem e1598b : edgeOkF 18 σTab c1597 c1598 8 w1597.S0 lim0 = true := by heavy_decide
 theorem e1598b_cov : (c1597.dirty ++ lim0).all (covered σTab [] c1597 c1598) = true := by
+  heavy_decide
+theorem w1597_ok : writesWithin w1597.S0 lim0 = true ∧
+    writesWithin w1597.S0 [(0, 8, 1576)] = true := by
   heavy_decide
 
 /-! ### `1598` -/
@@ -120,6 +127,10 @@ theorem w1598_ok : w1598.S2.reg .rsp = some (.ptr 0 8) ∧ w1598.S2.reg .rdi = s
     w1598.S2.reg .rsi = some (.ptr 3 0) ∧ writesWithin w1598.S1 lim0 = true ∧
     writesWithin w1598.S2 lim0 = true := by
   heavy_decide
+/-- The panic's leaf at RSP `16` into the frame; the other two leaves' writes below `mu`. -/
+theorem w1598_mu : w1598.S0.reg .rsp = some (.ptr 0 16) ∧
+    writesWithin w1598.S1 [(0, 8, 1576)] = true ∧ writesWithin w1598.S2 [(0, 8, 1576)] = true := by
+  heavy_decide
 
 /-! ### `1608` -/
 
@@ -127,6 +138,9 @@ theorem e1610b : edgeOkF 18 (σCount w1608.S0) c1608 c1610 9 w1608.S0 lim0 = tru
   heavy_decide
 theorem e1610b_cov : (c1608.dirty ++ lim0).all (covered (σCount w1608.S0) [] c1608 c1610) =
     true := by
+  heavy_decide
+theorem w1608_ok : writesWithin w1608.S0 lim0 = true ∧
+    writesWithin w1608.S0 [(0, 8, 1576)] = true := by
   heavy_decide
 
 /-! ### `1610`, the count `k` -/
