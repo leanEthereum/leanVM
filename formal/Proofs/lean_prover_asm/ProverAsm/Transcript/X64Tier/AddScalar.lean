@@ -1,0 +1,804 @@
+module
+
+public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
+public import Elf.X64.Sym.Cfg.At
+public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Transcript.X64Tier.Common
+public meta import Elf.X64.Sym.Cfg.At
+public meta import Elf.X64.Sym.WalkCmd
+public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
+public meta import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
+public meta import NativeRustcProverX64.Transcript.Proof.ObserveExec
+
+/-!
+# `ProverState::add_scalar` of the x86v3clmul tier
+
+**`add_scalar_spec`**: the ingested `add_scalar(ps, &x)`, placed, meets `AddScalarSpec` given
+`DuplexSpec` and `ReserveSpec`, on an entry whose return address is not the runtime's
+(`RetFree`).
+
+The function, by its cuts (`Elf.X64.Sym.Cfg`), its frame the 368 bytes from `frameSize` below the
+entry's RSP (region 0: the scratch stack, `duplex`'s output at 304, the four pushed registers from
+328, the return address at 360), the `ProverState` at RDI (region 1) and the scalar at RSI
+(region 2). The scalar's limbs are read into R14, R15 and R12 (ghosts 19 to 21) before anything is
+called.
+
+- `entry`, `afterDuplex`, `join`: `observe` inlined, as in `Observe.lean`; from `join` the walk
+  stops at the store at the symbolic lane `4 c`, and goes on per `c < 4` (`wStore0` to `wStore3`):
+  the scalar stored, the count incremented, then the proof's room tested: with fewer than 24 bytes
+  free, the call of `do_reserve_and_handle` (`grown`), else `slot`;
+- `grown`: after `do_reserve_and_handle`, a `SpecOrStop` (`at_ret`), with the 24 bytes after the
+  proof's bytes in its block (region 3, ghost 22), the length reloaded, `slot`;
+- `slot` (`.LBB148_6`): RSI the proof's length (ghost 23), the block's pointer loaded: the scalar's
+  bytes stored at region 3 (the alias of pointer plus length), the length increased by 24, the
+  return.
+
+`Mid` is the state of the run at `grown` and `slot`, after the proof's block is grown or found
+large enough: the runtime at `σ'`, the proof's `Vec` with room for the scalar, the rest of the
+`ProverState` as at the entry.
+-/
+
+namespace ProverAsm.Transcript.X64Tier.AddScalar
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open NativeRustcX64.Hasher NativeProver.Transcript
+open NativeRustcProverX64.Transcript.Observe (stored getD_memByte)
+open ProverX64V3Clmul.Transcript.ProverStateAddScalar (code)
+
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+@[expose] public section
+
+/-! ## The cuts -/
+
+/-- The frame below the entry's RSP: four pushes, a 24-byte frame, the call of `duplex`'s
+return address and stack. -/
+abbrev frameSize : Nat := 56 + 8 + duplexStack
+
+/-- The frame's words: the pushed RBX, R12, R14 and R15, the return address. -/
+def words : List Write :=
+  [⟨0, 328, 8, .var Reg64.rbx.idx⟩, ⟨0, 336, 8, .var Reg64.r12.idx⟩,
+    ⟨0, 344, 8, .var Reg64.r14.idx⟩, ⟨0, 352, 8, .var Reg64.r15.idx⟩, ⟨0, 360, 8, .var 16⟩]
+
+/-- The entry: the frame, the `ProverState` at RDI, the scalar at RSI; the call of `duplex`
+returns to directive 18. -/
+def entry : Cut := Cut.entry frameSize [(Reg64.rdi.idx, psSize), (Reg64.rsi.idx, scalarSize)] 18
+
+/-- After `duplex`: RBX the `ProverState`, R14, R15, R12 the scalar's limbs (ghosts 19 to 21),
+RSP at 304. -/
+def afterDuplex : Cut where
+  i := 18
+  rs := [(17, frameSize + 8), (Reg64.rdi.idx, psSize), (Reg64.rsi.idx, scalarSize)]
+  regs := [(.rbx, .ptr 1 0), (.r14, .var 19), (.r15, .var 20), (.r12, .var 21),
+    (.rsp, .ptr 0 304), (.rbp, .var Reg64.rbp.idx), (.r13, .var Reg64.r13.idx)]
+  words := words
+
+/-- `.LBB148_3`: RDI the count (ghost 18); the call of `do_reserve_and_handle` returns to
+directive 60. -/
+def join : Cut := { afterDuplex with i := 19, regs := (.rdi, .var 18) :: afterDuplex.regs, ret := 60 }
+
+/-- After `do_reserve_and_handle`: the 24 bytes after the proof's bytes (region 3, ghost 22). -/
+def grown : Cut := { afterDuplex with i := 60, rs := afterDuplex.rs ++ [(22, scalarSize)] }
+
+/-- `.LBB148_6`: RSI the proof's length (ghost 23), the block's pointer plus the length region 3. -/
+def slot : Cut where
+  i := 33
+  rs := grown.rs
+  regs := (.rsi, .var 23) :: afterDuplex.regs
+  words := words
+  aliases := [(.bin .add .W64 (.load 1 248 8) (.var 23), 3, 0)]
+
+/-- The cuts of the walks: `join`, `slot`, and the labels of the two panics. -/
+def cuts : List Nat := [19, 33, 46, 51]
+
+/-- The state where the walk from `join` stops, at the store. -/
+def stuck : SState :=
+  match (run code (jumpTable code) cuts join.i join.S).bind (·.getLast?) with
+  | some lf => lf.S
+  | none => init []
+
+/-- At the store with `c` scalars waiting: RDI the lane index `4 c`. -/
+def storeS (c : Nat) : SState := stuck.setReg .rdi (some (.lit (4 * c)))
+
+end
+
+sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
+sym_walk wDuplex := run code (jumpTable code) cuts afterDuplex.i afterDuplex.S
+sym_walk wJoin := run code (jumpTable code) cuts join.i join.S
+sym_walk wStore0 := run code (jumpTable code) [33] 23 (storeS 0)
+sym_walk wStore1 := run code (jumpTable code) [33] 23 (storeS 1)
+sym_walk wStore2 := run code (jumpTable code) [33] 23 (storeS 2)
+sym_walk wStore3 := run code (jumpTable code) [33] 23 (storeS 3)
+sym_walk wGrown := run code (jumpTable code) [33] grown.i grown.S
+sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
+
+
+public section
+
+/-! ## The call -/
+
+/-- A call of `add_scalar`: the runtime and the stack its callees take, the runtime's state, the
+sponge, the proof's bytes, the openings and their heap, the scalar, the entry state. -/
+structure Call where
+  rt : Runtime
+  S : Nat
+  σ : RtState
+  sponge : Sponge
+  proof : List UInt8
+  openings : List (List UInt8)
+  h : PsHeap
+  x : E
+  m0 : MachineData
+
+namespace Call
+
+/-- The call's stack. -/
+abbrev n (c : Call) : Nat := addScalarStack c.S
+
+/-- The `ProverState`'s address. -/
+abbrev ps (c : Call) : BitVec 64 := reg c.m0 .rdi
+
+/-- The proof's block at the entry. -/
+abbrev old (c : Call) : List Region := c.h.proof.block 1
+
+/-- The call's stack region. -/
+abbrev stk (c : Call) : Region := stackRegion c.m0 c.n
+
+end Call
+
+/-- The return address is none of the runtime's bytes (the review's `scratchRet` in `RtPre`). -/
+def RetFree (σ : RtState) (m : MachineData) : Prop := ∀ p, InRange (rspOf m) 8 p → ¬σ.own p
+
+/-! ## The facts at each cut -/
+
+/-- The scalar's limbs in ghosts 19 to 21, byte by byte. -/
+def Limbs (x : E) (g : Nat → BitVec 64) : Prop :=
+  ∀ t < 8, byteOf (g 19) t = x.toBytes.getD t 0 ∧ byteOf (g 20) t = x.toBytes.getD (8 + t) 0 ∧
+    byteOf (g 21) t = x.toBytes.getD (16 + t) 0
+
+/-- Before the proof's block is grown: memory as at the entry but in the frame's scratch stack
+(ghost 17 its base) and the Fiat-Shamir state (ghost 5). -/
+def Fine (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  SameOutside m0.dmem d.dmem fun a => InRange (g 17) frameSize a ∨ InRange (g 5) stateSize a
+
+/-- What a run may change: `RtPost`'s, the caller giving the `ProverState` and the proof's old
+block. -/
+def X (c : Call) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop :=
+  c.σ.own a ∨ scratch c.m0 c.n a ∨ (InRange c.ps psSize a ∨ InRegions c.old a ∨ False) ∨
+    (c.m0.dmem.get? a).isNone
+
+/-- After `duplex`: the state of the `duplexed` sponge, the limbs, nothing else written. -/
+def Pd (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  FsAt d.dmem (g 5) (duplexed c.sponge) ∧ Limbs c.x g ∧ Fine c.m0 g d
+
+/-- At `join`: the state of a sponge whose `observe` is `sponge`'s, with `c < 4` scalars waiting
+(ghost 18), the limbs, nothing else written. -/
+def Pj (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (∃ s, FsAt d.dmem (g 5) s ∧ s.pending.length = (g 18).toNat ∧
+    observed s c.x = observed c.sponge c.x) ∧ (g 18).toNat < 4 ∧ Limbs c.x g ∧ Fine c.m0 g d
+
+/-- **The run with room for the scalar**: the runtime at `σ'`, the proof's `Vec` (capacity and
+pointer `pv`) holding the proof with 24 bytes free, the state `observed`, the rest of the
+`ProverState` as at the entry. -/
+structure Mid (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
+  inv : c.rt.Inv σ' d.dmem
+  liveApart : LiveApart σ'
+  own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
+    InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p
+  swap : LiveSwap c.σ σ' c.old (pv.block 1)
+  moved : Moved c.n c.σ σ' c.m0 d c.old (pv.block 1)
+  fs : FsAt d.dmem c.ps (observed c.sponge c.x)
+  vec : BytesVecAt σ' d.dmem (c.ps + BitVec.ofNat 64 proofOff) pv c.proof
+  room : c.proof.length + scalarSize ≤ pv.cap.toNat
+  openings : VecHdrAt d.dmem (c.ps + BitVec.ofNat 64 openingsOff) c.h.openings c.openings.length
+  oblocks : BlocksLive σ' d.dmem (c.h.openings.block vecSize)
+  slotsLen : c.h.slots.length = c.openings.length
+  slots : ∀ i (hi : i < c.openings.length) (hs : i < c.h.slots.length),
+    BytesVecAt σ' d.dmem (c.h.openings.ptr + BitVec.ofNat 64 (vecSize * i)) c.h.slots[i]
+      c.openings[i]
+  disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
+
+/-- At `grown`: `Mid`, region 3 the 24 bytes after the proof's, the limbs. -/
+def Pg (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  (∃ σ' pv, Mid c σ' pv d ∧ g 22 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧ Limbs c.x g
+
+/-- At `slot`: `grown`'s facts, the proof's length (ghost 23). -/
+def Pt (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Pg c g d ∧ g 23 = BitVec.ofNat 64 c.proof.length
+
+/-- The blocks of the openings: their `Vec`'s and each opening's. -/
+abbrev Call.oblocks (c : Call) : List Region :=
+  c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1)
+
+/-- The openings of the `ProverState`, as at the entry: their `Vec`, its block, each opening's
+`Vec<u8>`. -/
+def OpenAt (c : Call) (σ : RtState) (d : DataMem) : Prop :=
+  VecHdrAt d (c.ps + BitVec.ofNat 64 openingsOff) c.h.openings c.openings.length ∧
+    BlocksLive σ d (c.h.openings.block vecSize) ∧
+    ∀ i (hi : i < c.openings.length) (hs : i < c.h.slots.length),
+      BytesVecAt σ d (c.h.openings.ptr + BitVec.ofNat 64 (vecSize * i)) c.h.slots[i] c.openings[i]
+
+/-- A block of a `Vec` with a byte is its only block. -/
+theorem VecHdr.block_of_lt {hv : VecHdr} {size n : Nat} (h : n < hv.cap.toNat) :
+    hv.block size = [(hv.ptr, size * hv.cap.toNat)] := by
+  have : hv.cap ≠ 0 := fun h0 => by rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at h; omega
+  simp only [VecHdr.block, ite_eq_right this]
+
+/-- **The openings where memory did not change**: outside their header and blocks. -/
+theorem OpenAt.keep {c : Call} {σ : RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    (h : OpenAt c σ d) (hk : Kept d d') (hs : SameOutside d d' R)
+    (hR : ∀ a, R a → ¬InRange (c.ps + BitVec.ofNat 64 openingsOff) vecSize a ∧
+      ∀ b ∈ c.oblocks, ¬InRange b.1 b.2 a) : OpenAt c σ d' := by
+  obtain ⟨ho, hob, hsl⟩ := h
+  have hVS : vecSize = 24 := rfl
+  refine ⟨VecHdrAt.keep ho hs fun i hi hr =>
+    (hR _ hr).1 (inRange_add (c.ps + BitVec.ofNat 64 openingsOff) hi),
+    BlocksLive.keep hob hk, fun i hi hsi => ?_⟩
+  have hle := ho.2.2.2
+  have hob' := VecHdr.block_of_lt (size := vecSize) (show i < c.h.openings.cap.toNat by omega)
+  have hsi' := hsl i hi hsi
+  refine BytesVecAt.keep hsi' hk hs (fun j hj hr => ?_) (fun j hj hr => ?_)
+  · rw [addr_add] at hr
+    refine (hR _ hr).2 (c.h.openings.ptr, vecSize * c.h.openings.cap.toNat)
+      (List.mem_append_left _ (by rw [hob']; exact List.mem_singleton_self _))
+      (inRange_add c.h.openings.ptr (n := vecSize * c.h.openings.cap.toNat) ?_)
+    rw [hVS] at hj ⊢
+    omega
+  · have hle' := hsi'.1.2.2.2
+    have hsb := VecHdr.block_of_lt (size := 1) (show j < c.h.slots[i].cap.toNat by omega)
+    refine (hR _ hr).2 (c.h.slots[i].ptr, 1 * c.h.slots[i].cap.toNat)
+      (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem _,
+        by rw [hsb]; exact List.mem_singleton_self _⟩))
+      (inRange_add c.h.slots[i].ptr (n := 1 * c.h.slots[i].cap.toNat) (by omega))
+
+/-- The openings, their blocks still live. -/
+theorem OpenAt.relive {c : Call} {σ σ' : RtState} {d : DataMem} (h : OpenAt c σ d)
+    (hl : ∀ b ∈ c.oblocks, b ∈ σ'.live) : OpenAt c σ' d :=
+  ⟨h.1, fun b hb => ⟨hl b (List.mem_append_left _ hb), (h.2.1 b hb).2⟩, fun i hi hsi =>
+    ⟨(h.2.2 i hi hsi).1, fun b hb => ⟨hl b (List.mem_append_right _ (List.mem_flatMap.mpr
+      ⟨_, List.getElem_mem _, hb⟩)), ((h.2.2 i hi hsi).2.1 b hb).2⟩, (h.2.2 i hi hsi).2.2⟩⟩
+
+/-- **The proof's `Vec` where memory did not change**: outside its header and its block. -/
+theorem BytesVecAt.keep_proof {σ : RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    {a : BitVec 64} {hv : VecHdr} {bytes : List UInt8} (h : BytesVecAt σ d a hv bytes)
+    (hk : Kept d d') (hs : SameOutside d d' R)
+    (hR : ∀ p, R p → ¬InRange a vecSize p ∧ ∀ b ∈ hv.block 1, ¬InRange b.1 b.2 p) :
+    BytesVecAt σ d' a hv bytes := by
+  refine BytesVecAt.keep h hk hs (fun i hi hr => (hR _ hr).1 (inRange_add a hi))
+    (fun i hi hr => ?_)
+  have hle := h.1.2.2.2
+  have hb := VecHdr.block_of_lt (size := 1) (show i < hv.cap.toNat by omega)
+  exact (hR _ hr).2 (hv.ptr, 1 * hv.cap.toNat) (by rw [hb]; exact List.mem_singleton_self _)
+    (inRange_add hv.ptr (n := 1 * hv.cap.toNat) (by omega))
+
+/-- **The entry's facts**, from `AddScalarPre` and `RetFree`, by name. -/
+structure Entry [Kraken.Labels] (c : Call) : Prop where
+  stack : StackOk c.m0 c.n
+  inv : c.rt.Inv c.σ c.m0.dmem
+  liveApart : LiveApart c.σ
+  scr : ∀ p, scratch c.m0 c.n p → ¬c.σ.own p
+  ret : RetFree c.σ c.m0
+  ps : ProverStateAt c.σ c.m0.dmem c.ps c.sponge c.proof c.openings c.h
+  disj : Statement.TranscriptTier.Disjoint (stackRegion c.m0 c.n ::
+    [(Statement.TranscriptTier.rcAddr, rcSize), (reg c.m0 .rsi, scalarSize)] ++
+    (c.ps, psSize) :: c.h.blocks)
+  notOwned : NotOwned c.σ ((c.ps, psSize) :: [(Statement.TranscriptTier.rcAddr, rcSize), (reg c.m0 .rsi, scalarSize)])
+  rc : RcAt c.m0.dmem
+  ground : c.sponge.ground = none
+  x : BytesAt c.m0.dmem (reg c.m0 .rsi) c.x.toBytes
+
+namespace Entry
+
+variable [Kraken.Labels] {c : Call} (he : Entry c)
+include he
+
+/-- The regions of the entry, apart. -/
+theorem geo : NoWrap c.stk.1 c.stk.2 ∧ NoWrap (reg c.m0 .rsi) scalarSize ∧
+    NoWrap c.ps psSize ∧ Apart c.stk.1 c.stk.2 Statement.TranscriptTier.rcAddr rcSize ∧
+    Apart c.stk.1 c.stk.2 (reg c.m0 .rsi) scalarSize ∧
+    Apart c.stk.1 c.stk.2 c.ps psSize ∧
+    Apart Statement.TranscriptTier.rcAddr rcSize c.ps psSize ∧
+    Apart (reg c.m0 .rsi) scalarSize c.ps psSize ∧ NoWrap Statement.TranscriptTier.rcAddr rcSize ∧
+    Apart Statement.TranscriptTier.rcAddr rcSize (reg c.m0 .rsi) scalarSize ∧
+    (∀ b ∈ c.h.blocks, Apart c.stk.1 c.stk.2 b.1 b.2 ∧
+      Apart (reg c.m0 .rsi) scalarSize b.1 b.2) := by
+  have h := he.disj
+  simp only [Statement.TranscriptTier.Disjoint, List.cons_append, List.nil_append,
+    List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at h
+  obtain ⟨⟨nS, nR, nX, nP, -⟩, ⟨aSR, aSX, aSP, aSB⟩, ⟨aRX, aRP, -⟩, ⟨aXP, aXB⟩, -⟩ := h
+  exact ⟨nS, nX, nP, aSR, aSX, aSP, aRP, aXP, nR, aRX, fun b hb => ⟨aSB b hb, aXB b hb⟩⟩
+
+/-- The `ProverState`'s bytes are none of the runtime's. -/
+theorem psNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i) := fun _ hi =>
+  he.notOwned _ ⟨_, List.mem_cons_self .., inRange_add c.ps hi⟩
+
+/-- The scalar's bytes are none of the runtime's. -/
+theorem xNO : ∀ i < scalarSize, ¬c.σ.own (reg c.m0 .rsi + BitVec.ofNat 64 i) := fun _ hi =>
+  he.notOwned _ ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)),
+    inRange_add _ hi⟩
+
+/-- The `ProverState`'s blocks are apart from it. -/
+theorem psBlocks : ∀ b ∈ c.h.blocks, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2 := fun b hb =>
+  ⟨Disjoint.head_apart he.ps.2.2.2.2.2.2 b hb,
+    Disjoint.noWrap he.ps.2.2.2.2.2.2 b (List.mem_cons_of_mem _ hb)⟩
+
+omit [Kraken.Labels] he in
+/-- The proof's block at the entry is one of the `ProverState`'s blocks. -/
+theorem old_mem : ∀ b ∈ c.old, b ∈ c.h.blocks := fun b hb => by
+  simp only [PsHeap.blocks, List.mem_append]
+  exact .inl (.inl hb)
+
+/-- The `ProverState`'s bytes are mapped. -/
+theorem psMap : Mapped c.m0.dmem c.ps psSize := fun i hi => by
+  obtain ⟨hfs, ⟨⟨h0, h8, h16, -⟩, -⟩, ⟨o0, o8, o16, -⟩, -⟩ := he.ps
+  have hPO : proofOff = 240 := rfl
+  have hOO : openingsOff = 264 := rfl
+  have hPS : psSize = 288 := rfl
+  have e8 : ∀ (a : BitVec 64) (j : Nat), a + 8#64 + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (8 + j) :=
+    fun a j => by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+  have e16 : ∀ (a : BitVec 64) (j : Nat),
+      a + 16#64 + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (16 + j) :=
+    fun a j => by rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
+  by_cases h1 : i < 240
+  · exact FsAt.mapped hfs i h1
+  by_cases h2 : i < 248
+  · have := h0.1 (i - 240) (by omega)
+    rwa [addr_add, hPO, show 240 + (i - 240) = i by omega] at this
+  by_cases h3 : i < 256
+  · have := h8.1 (i - 248) (by omega)
+    rwa [e8, addr_add, hPO, show 240 + (8 + (i - 248)) = i by omega] at this
+  by_cases h4 : i < 264
+  · have := h16.1 (i - 256) (by omega)
+    rwa [e16, addr_add, hPO, show 240 + (16 + (i - 256)) = i by omega] at this
+  by_cases h5 : i < 272
+  · have := o0.1 (i - 264) (by omega)
+    rwa [addr_add, hOO, show 264 + (i - 264) = i by omega] at this
+  by_cases h6 : i < 280
+  · have := o8.1 (i - 272) (by omega)
+    rwa [e8, addr_add, hOO, show 264 + (8 + (i - 272)) = i by omega] at this
+  · have := o16.1 (i - 280) (by omega)
+    rwa [e16, addr_add, hOO, show 264 + (16 + (i - 280)) = i by omega] at this
+
+/-- The stack's bytes, the return address's included, are none of the runtime's. -/
+theorem stkNO : ∀ p, InRange c.stk.1 c.stk.2 p → ¬c.σ.own p := fun p hp => by
+  have hS := he.stack
+  have hn := hS.1
+  unfold InRange at hp
+  by_cases h : (p - c.stk.1).toNat < c.n
+  · exact he.scr p h
+  · refine he.ret p ?_
+    unfold InRange
+    simp only [stackRegion] at hp h
+    have := hS.2.1
+    have := (rspOf c.m0).isLt
+    rw [BitVec.toNat_sub, BitVec.toNat_sub, BitVec.toNat_ofNat] at *
+    omega
+
+/-- **Outside the blocks**: a byte of the stack or of the Fiat-Shamir state is in no block of the
+`ProverState` and not in its two `Vec`s' headers. -/
+theorem avoid (p : BitVec 64) (hp : InRange c.stk.1 c.stk.2 p ∨ InRange c.ps stateSize p) :
+    (∀ b ∈ c.h.blocks, ¬InRange b.1 b.2 p) ∧
+      ¬InRange (c.ps + BitVec.ofNat 64 proofOff) (2 * vecSize) p := by
+  obtain ⟨nS, -, nP, -, -, aSP, -, -, -, -, aB⟩ := he.geo
+  have hPS : psSize = 288 := rfl
+  have hPO : proofOff = 240 := rfl
+  have hVS : vecSize = 24 := rfl
+  have hSS : stateSize = 240 := rfl
+  rcases hp with hp | hp
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hp
+    refine ⟨fun b hb => not_inRange_of_apart (aB b hb).1 nS (he.psBlocks b hb).2 hj, ?_⟩
+    exact not_inRange_of_apart (Apart.sub aSP.symm (a' := c.ps + BitVec.ofNat 64 proofOff)
+      (n' := 2 * vecSize) (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nP; omega)]; omega)
+      (by rw [toNat_add_ofNat _ _ (by unfold NoWrap at nP; omega)]; omega)).symm
+      nS (by unfold NoWrap at nP ⊢; rw [toNat_add_ofNat _ _ (by omega)]; omega) hj
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hp
+    exact ⟨fun b hb => not_inRange_of_apart (he.psBlocks b hb).1 nP (he.psBlocks b hb).2
+      (by omega), not_inRange_off nP (by omega) (by omega) (.inl (by omega))⟩
+
+/-- The frame lies in the stack. -/
+theorem frame_stk {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) :
+    c.stk.1.toNat ≤ (g 17).toNat ∧ (g 17).toNat + (frameSize + 8) ≤ c.stk.1.toNat + c.stk.2 := by
+  have hS := he.stack
+  have := hS.1
+  have := hS.2.1
+  have hn : frameSize ≤ c.n := by simp only [Call.n, addScalarStack, frameSize]; omega
+  rw [hf.base_eq]
+  simp only [stackRegion, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  have := (rspOf c.m0).isLt
+  omega
+
+/-- A byte of the frame is one of the stack's. -/
+theorem frame_in {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {a : BitVec 64} {n : Nat}
+    (hn : n ≤ frameSize + 8) (h : InRange (g 17) n a) : InRange c.stk.1 c.stk.2 a := by
+  have ⟨h1, h2⟩ := he.frame_stk hf
+  obtain ⟨j, hj, rfl⟩ := InRange.exists h
+  unfold InRange
+  rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by have := he.geo.1; unfold NoWrap at this; omega)]
+  omega
+
+/-- What runs before the proof's block is grown write: the stack or the Fiat-Shamir state. -/
+theorem fine_in {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {a : BitVec 64}
+    (h : InRange (g 17) frameSize a ∨ InRange (g 5) stateSize a) :
+    InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a :=
+  h.imp (he.frame_in hf (by omega)) fun h => by
+    have h5 : g 5 = c.ps := hf.regs .rdi
+    rwa [h5] at h
+
+end Entry
+
+section
+variable [Host] {k : Nat}
+
+/-- `add_scalar` returned from the entry as `AddScalarSpec` says, or stopped. -/
+def Done (c : Call) (st : MachineState) : Prop :=
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    AddScalarPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.x c.m0 st.data) ∨ AtStop st
+
+
+/-- The ranges the walk from `slot` writes: the proof's length, the scalar's bytes. -/
+abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 24)]
+
+/-- **From `slot`**: the scalar's bytes stored after the proof's, the length increased by 24, the
+return, as `AddScalarPost` says. -/
+theorem slot_spec (hp : Placed code k) {c : Call}
+    (hpsNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i))
+    (hpsMap : Mapped c.m0.dmem c.ps psSize)
+    (hpsOld : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st) :
+    Eventually (step1 Host.exe) (Done c) st := by
+  obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hlimbs⟩, hg23⟩ := hA.p
+  have hwf := hA.wf
+  have h5 : g 5 = c.ps := hA.fixed.regs .rdi
+  refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc (lim := slotLim) (by decide +kernel)
+  obtain ⟨-, hs⟩ := hA.leaf hm (lim := slotLim) (by decide +kernel)
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept hwf
+  -- The geometry: the `ProverState` (region 1), the 24 bytes after the proof's (region 3).
+  have hPS : psSize = 288 := rfl
+  have hXS : scalarSize = 24 := rfl
+  have nw1g : NoWrap (g 5) psSize := hwf.noWrap 1 _ _ rfl
+  have nw1 : NoWrap c.ps psSize := h5 ▸ nw1g
+  obtain ⟨hhdr, hblk, hbytes⟩ := mid.vec
+  have hroom := mid.room
+  have hcap0 : pv.cap ≠ 0 := fun h0 => by rw [h0] at hroom; simp at hroom
+  have hpvb : pv.block 1 = [(pv.ptr, 1 * pv.cap.toNat)] := by simp only [VecHdr.block, ite_eq_right hcap0]
+  have hpvL := hblk _ (by rw [hpvb]; exact List.mem_singleton_self _)
+  have nwB : NoWrap pv.ptr pv.cap.toNat := by simpa using hpvL.2.2
+  have hlenN : (BitVec.ofNat 64 c.proof.length).toNat = c.proof.length :=
+    by have := pv.cap.isLt; rw [BitVec.toNat_ofNat]; omega
+  -- The writes lie in the `ProverState` or in the proof's block.
+  have hslot : ∀ a, InRange (g 22) scalarSize a → InRange pv.ptr pv.cap.toNat a := fun a h =>
+    InRange.of_off (hg22 ▸ h) (by omega) nwB
+  have hRc : ∀ a, InLim (slot.envAt k g st.data) slotLim a →
+      (∃ j, 256 ≤ j ∧ j < 264 ∧ a = c.ps + BitVec.ofNat 64 j) ∨ InRange (g 22) scalarSize a :=
+    fun a h => by
+      rcases inLim_cons h with h | h
+      · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+        rw [List.mem_singleton] at hq
+        subst hq
+        have hb' : some (g 5, psSize) = some (b, sz) := hb
+        obtain ⟨rfl, -⟩ : g 5 = b ∧ psSize = sz := by simpa using hb'
+        refine .inl ⟨a.toNat - (g 5).toNat, by simp only at h1; omega, by simp only at h2; omega, ?_⟩
+        rw [← h5]
+        apply BitVec.eq_of_toNat_eq
+        unfold NoWrap at nw1g
+        simp only at h1 h2
+        rw [toNat_add_ofNat _ _ (by omega)]
+        omega
+      · exact .inr (inLim_single rfl (hwf.noWrap 3 _ _ rfl) h)
+  -- Bytes of the `ProverState` the walk does not write, and of blocks apart from it and the
+  -- proof's.
+  have n1 : ∀ {lo hi j : Nat}, avoid slot 1 lo hi slotLim = true → lo ≤ j → j < hi →
+      hi ≤ psSize → ¬InLim (slot.envAt k g st.data) slotLim (c.ps + BitVec.ofNat 64 j) :=
+    fun hav h1 h2 hhi => h5 ▸ not_inLim hwf rfl hhi hav h1 h2
+  have nB : ∀ {b : BitVec 64} {n : Nat}, NoWrap b n → Apart b n c.ps psSize →
+      Apart b n pv.ptr pv.cap.toNat → ∀ i < n,
+        ¬InLim (slot.envAt k g st.data) slotLim (b + BitVec.ofNat 64 i) := by
+    intro b n hnw ha hb i hi h
+    rcases hRc _ h with ⟨j, -, hj, he⟩ | h
+    · exact not_inRange_of_apart ha hnw nw1 hi (he ▸ inRange_add c.ps (by omega))
+    · exact not_inRange_of_apart hb hnw nwB hi (hslot _ h)
+  have hPO : proofOff = 240 := rfl
+  have hOO : openingsOff = 264 := rfl
+  have hVS : vecSize = 24 := rfl
+  -- What the walk stores: the length, then the scalar's limbs in region 3.
+  have hfw1 : ∀ j < 8, findWrite 1 (256 + j) wSlot.S0.mem =
+      some (.bin .add .W64 (.lit 24) (.var 23), j) := by decide +kernel
+  have hfw3 : ∀ j < 24, findWrite 3 j wSlot.S0.mem =
+      some (if j < 8 then .var 19 else if j < 16 then .var 20 else .var 21, j % 8) := by
+    decide +kernel
+  have hlenW : WordAt st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff + 16#64) 8
+      (c.proof ++ c.x.toBytes).length := by
+    have hw := wordAt_of_bytes (d := st'.data.dmem) (a := c.ps + BitVec.ofNat 64 256)
+      (w := BitVec.ofNat 64 24 + g 23) fun j hj => by
+        rw [addr_add, ← h5, hm.mem 1 (g 5) psSize rfl (256 + j) (by omega)]
+        unfold memByte
+        rw [hfw1 j hj]
+        simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+        rfl
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, hPO]
+    convert hw using 1
+    rw [List.length_append, length_toBytes, hg23, BitVec.toNat_add, BitVec.toNat_ofNat,
+      BitVec.toNat_ofNat]
+    have := pv.cap.isLt
+    omega
+  have hxW : BytesAt st'.data.dmem (pv.ptr + BitVec.ofNat 64 c.proof.length) c.x.toBytes := by
+    intro j hj
+    rw [length_toBytes] at hj
+    rw [← hg22, hm.mem 3 (g 22) scalarSize rfl j hj]
+    unfold memByte
+    rw [hfw3 j hj]
+    simp only [Option.some.injEq]
+    rw [List.getElem_eq_getD 0]
+    by_cases ha : j < 8
+    · rw [ite_pos' ha, Nat.mod_eq_of_lt ha]
+      exact (hlimbs j ha).1
+    · rw [ite_neg' ha]
+      by_cases hb : j < 16
+      · obtain ⟨t, rfl⟩ : ∃ t, j = 8 + t := ⟨j - 8, by omega⟩
+        rw [ite_pos' hb, show (8 + t) % 8 = t by omega]
+        exact (hlimbs t (by omega)).2.1
+      · obtain ⟨t, rfl⟩ : ∃ t, j = 16 + t := ⟨j - 16, by omega⟩
+        rw [ite_neg' hb, show (16 + t) % 8 = t by omega]
+        exact (hlimbs t (by omega)).2.2
+  -- The blocks after the `ProverState`: the proof's, the openings', each opening's.
+  have hdisj := mid.disj
+  have hdP := Disjoint.head_apart hdisj
+  have hdB := (show Disjoint ((c.ps, psSize) :: (pv.block 1 ++
+      (c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1)))) by
+    simpa [PsHeap.blocks, List.append_assoc] using hdisj) |> Disjoint.append_apart
+  have hmemP : ∀ r ∈ c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1),
+      r ∈ ({ c.h with proof := pv } : PsHeap).blocks := fun r hr => by
+    simp only [PsHeap.blocks, List.append_assoc, List.mem_append] at hr ⊢
+    exact .inr hr
+  -- A byte of a block other than the proof's is not written.
+  have nO : ∀ r ∈ c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1), ∀ i < r.2,
+      ¬InLim (slot.envAt k g st.data) slotLim (r.1 + BitVec.ofNat 64 i) := fun r hr =>
+    nB (Disjoint.noWrap hdisj r (List.mem_cons_of_mem _ (hmemP r hr)))
+      (hdP r (hmemP r hr)).symm (by
+        have := hdB _ (by rw [hpvb]; exact List.mem_singleton_self _) r hr
+        exact Apart.symm (by simpa only [Nat.one_mul] using this))
+  refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, mid.liveApart, ?so, ?own⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW,
+    ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh, BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl,
+    hdisj⟩,
+    mid.swap, ?moved⟩
+  case inv =>
+    refine c.rt.inv_frame σ' _ _ mid.inv fun p hp => hs p fun hR => ?_
+    rcases hRc p hR with ⟨j, hj1, hj2, rfl⟩ | h
+    · rcases mid.own _ hp with h | h | h | ⟨r, hr, h⟩
+      · exact hpsNO j (by omega) h
+      · have := hpsMap j (by omega)
+        rw [Option.isNone_iff_eq_none] at h
+        rw [h] at this
+        exact absurd this (by decide)
+      · exact not_inRange_off nw1 (by omega) (by omega) (.inr (by omega)) h
+      · exact not_inRange_of_apart (hpsOld r hr).1 nw1 (hpsOld r hr).2 (by omega) h
+    · obtain ⟨i, hi, rfl⟩ := InRange.exists (hslot p h)
+      exact mid.liveApart _ ((mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _)))
+        i (by simpa using hi) hp
+  case so =>
+    refine hsame.mono fun p h => h.elim id fun h => ?_
+    rcases hRc p h with ⟨j, -, hj, rfl⟩ | h
+    · exact .inr (.inr (.inl (.inl (inRange_add c.ps (by omega)))))
+    · rcases mid.moved with he | hh
+      · have hmem : (pv.ptr, 1 * pv.cap.toNat) ∈ c.old := by
+          rw [← he, hpvb]
+          exact List.mem_singleton_self _
+        exact .inr (.inr (.inl (.inr (.inl ⟨_, hmem, by simp only [Nat.one_mul]; exact hslot p h⟩))))
+      · obtain ⟨i, hi, rfl⟩ := InRange.exists (hslot p h)
+        have := ((hh _ (by rw [hpvb]; exact List.mem_singleton_self _)).2.2 i (by simpa using hi)).1
+        rcases this with h' | h' | h'
+        · exact .inl h'
+        · exact .inr (.inr (.inr h'))
+        · exact .inr (.inr (.inl (.inr (.inl h'))))
+  case own =>
+    intro p hp
+    rcases mid.own p hp with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl (InRange.of_off h (by decide) nw1)))
+    · exact .inr (.inr (.inr (.inl h)))
+  case fs =>
+    exact FsAt.keep mid.fs hs fun i hi => n1 (lo := 0) (hi := stateSize) (by decide +kernel)
+      (Nat.zero_le _) hi (by decide)
+  case cap =>
+    exact WordAt.keep hhdr.1 hs fun i hi => by
+      rw [addr_add]
+      exact n1 (lo := 240) (hi := 248) (by decide +kernel) (by omega) (by omega) (by decide)
+  case ptr =>
+    exact WordAt.keep hhdr.2.1 hs fun i hi => by
+      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]
+      exact n1 (lo := 248) (hi := 256) (by decide +kernel) (by omega) (by omega) (by decide)
+  case le =>
+    rw [List.length_append, length_toBytes]
+    exact hroom
+  case bytes =>
+    refine BytesAt.append (BytesAt.keep hbytes hs fun i hi hR => ?_) hxW
+    have hiC : i < pv.cap.toNat := by omega
+    rcases hRc _ hR with ⟨j, -, hj, he⟩ | h
+    · have hmem : (pv.ptr, 1 * pv.cap.toNat) ∈ ({ c.h with proof := pv } : PsHeap).blocks := by
+        simp [PsHeap.blocks, hpvb]
+      have hap : Apart pv.ptr pv.cap.toNat c.ps psSize := by
+        have := Apart.symm (hdP _ hmem)
+        simpa only [Nat.one_mul] using this
+      refine not_inRange_of_apart hap nwB nw1 hiC ?_
+      rw [he]
+      exact inRange_add c.ps (by omega)
+    · change (pv.ptr + BitVec.ofNat 64 i - g 22).toNat < scalarSize at h
+      unfold NoWrap at nwB
+      rw [hg22, BitVec.toNat_sub, toNat_add_ofNat _ i (by omega),
+        toNat_add_ofNat _ c.proof.length (by omega)] at h
+      omega
+  case oh =>
+    exact VecHdrAt.keep mid.openings hs fun i hi => by
+      rw [addr_add]
+      exact n1 (lo := 264) (hi := 288) (by decide +kernel) (by omega) (by omega) (by decide)
+  case sl =>
+    intro i hi hsl
+    have hle := (mid.openings).2.2.2
+    have hoc : c.h.openings.cap ≠ 0 := fun h0 => by
+      rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at hle
+      omega
+    have hob : c.h.openings.block vecSize =
+        [(c.h.openings.ptr, vecSize * c.h.openings.cap.toNat)] := by
+      simp only [VecHdr.block, ite_eq_right hoc]
+    have hsi := mid.slots i hi hsl
+    refine BytesVecAt.keep hsi hk hs (fun j hj => ?_) (fun j hj => ?_)
+    · rw [addr_add]
+      exact nO (c.h.openings.ptr, vecSize * c.h.openings.cap.toNat)
+        (List.mem_append_left _ (by rw [hob]; exact List.mem_singleton_self _)) _ (by
+          show vecSize * i + j < vecSize * c.h.openings.cap.toNat
+          rw [hVS] at hj ⊢
+          omega)
+    · have hle' := hsi.1.2.2.2
+      have hsc : (c.h.slots[i]).cap ≠ 0 := fun h0 => by
+        rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at hle'
+        omega
+      have hsb : (c.h.slots[i]).block 1 = [((c.h.slots[i]).ptr, 1 * (c.h.slots[i]).cap.toNat)] := by
+        simp only [VecHdr.block, ite_eq_right hsc]
+      exact nO ((c.h.slots[i]).ptr, 1 * (c.h.slots[i]).cap.toNat)
+        (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem _,
+          by rw [hsb]; exact List.mem_singleton_self _⟩)) _ (by show j < 1 * _; omega)
+  case moved =>
+    exact mid.moved.imp id fun hh b hb => let h' := hh b hb
+      ⟨fun i hi => hk _ (h'.1 i hi), h'.2.1, h'.2.2⟩
+
+
+omit [Host] in
+/-- `Mid` reads the machine state's memory only. -/
+theorem Mid.congr {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
+    (h : d'.dmem = d.dmem) (hm : Mid c σ' pv d) : Mid c σ' pv d' where
+  inv := by rw [h]; exact hm.inv
+  liveApart := hm.liveApart
+  own := hm.own
+  swap := hm.swap
+  moved := hm.moved.imp id fun hh b hb => ⟨by rw [h]; exact (hh b hb).1, (hh b hb).2⟩
+  fs := by rw [h]; exact hm.fs
+  vec := by rw [h]; exact hm.vec
+  room := hm.room
+  openings := by rw [h]; exact hm.openings
+  oblocks := by rw [h]; exact hm.oblocks
+  slotsLen := hm.slotsLen
+  slots := by rw [h]; exact hm.slots
+  disj := hm.disj
+
+omit [Host] in
+/-- The proof's pointer and length, as an environment over the `ProverState` (region 1) loads
+them. -/
+theorem Mid.loads {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData} (hm : Mid c σ' pv d)
+    [Kraken.Labels] {E : Env} (hd : E.mem0 = d.dmem) (hb : E.base 1 = c.ps) :
+    E.load 1 248 8 = pv.ptr ∧ E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
+  obtain ⟨⟨-, h8, h16, -⟩, -⟩ := hm.vec
+  have e8 : c.ps + BitVec.ofNat 64 proofOff + 8#64 = E.base 1 + BitVec.ofNat 64 248 := by
+    rw [hb, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+  have e16 : c.ps + BitVec.ofNat 64 proofOff + 16#64 = E.base 1 + BitVec.ofNat 64 256 := by
+    rw [hb, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
+  rw [e8, ← hd] at h8
+  rw [e16, ← hd] at h16
+  refine ⟨?_, load_of_wordAt h16⟩
+  rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- **From `grown`**: the length reloaded, `slot`. -/
+theorem grown_spec (hp : Placed code k) {c : Call}
+    (hpsNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i))
+    (hpsMap : Mapped c.m0.dmem c.ps psSize)
+    (hpsOld : ∀ b ∈ c.old, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st) :
+    Eventually (step1 Host.exe) (Done c) st := by
+  obtain ⟨⟨σ', pv, mid, hg22⟩, hlimbs⟩ := hA.p
+  have h5 : g 5 = c.ps := hA.fixed.regs .rdi
+  refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq hA.wf rfl
+  have hl := mid.loads (E := grown.envAt k g st.data) rfl h5
+  refine slot_spec hp hpsNO hpsMap hpsOld (hA.next (B := slot) hm hpc (σ := [(23, .load 1 256 8)])
+    (p := 4) (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => ?_)
+    (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
+    ⟨⟨⟨σ', pv, mid.congr hd, hg22⟩, hlimbs⟩, hl.2⟩)
+  simp only [slot, List.mem_singleton] at hq
+  subst hq
+  have hl' := (mid.congr hd).loads (E := slot.envAt k (gOf [(23, .load 1 256 8)]
+    (grown.envAt k g st.data)) st'.data) rfl h5
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  rw [hl'.1]
+  show pv.ptr + gOf [(23, .load 1 256 8)] (grown.envAt k g st.data) 23 =
+    gOf [(23, .load 1 256 8)] (grown.envAt k g st.data) 22 + BitVec.ofInt 64 0
+  rw [show gOf [(23, .load 1 256 8)] (grown.envAt k g st.data) 22 = g 22 from rfl, hg22,
+    show gOf [(23, .load 1 256 8)] (grown.envAt k g st.data) 23 =
+      (grown.envAt k g st.data).load 1 256 8 from rfl, hl.2, show BitVec.ofInt 64 0 = 0#64 from rfl,
+    BitVec.add_zero]
+
+/-- The condition of the proof's room test (`jbe .LBB148_5`): fewer than 24 bytes free. -/
+abbrev full : SBool :=
+  (SBool.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)).or
+    (SBool.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
+
+/-- The store's writes to the state: the limbs (ghosts 19 to 21) and the tag at lane `4 c`, the
+count. -/
+abbrev storedAt (c : Nat) (j : Nat) : Option (Sym × Nat) :=
+  stored (.bin .add .W64 (.load 1 232 8) (.lit 1)) (.var 19) (.var 20) (.var 21) c j
+
+/-- **At the store's end, before the room test**: from `join` with `c` scalars waiting, the store
+leaves the state `observed`, the rest of the `ProverState` as at the entry, and memory as at the
+entry outside the stack and the state. -/
+theorem stored_facts {c : Call} (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At k c.m0 frameSize join (X c) (Pj c) g st) {cc : Nat} (hcc : (g 18).toNat = cc)
+    {S : SState} {st' : MachineState} (hm : Match (join.envAt k g st.data) S st'.data)
+    {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true)
+    (hlim1 : ∀ a, InLim (join.envAt k g st.data) lim a →
+      InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a)
+    (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j) :
+    Kept c.m0.dmem st'.data.dmem ∧
+    SameOutside c.m0.dmem st'.data.dmem
+      (fun a => InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a) ∧
+    FsAt st'.data.dmem c.ps (observed c.sponge c.x) ∧
+    BytesVecAt c.σ st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof ∧
+    BytesVecAt c.σ st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof ∧
+    OpenAt c c.σ st'.data.dmem ∧ Limbs c.x g := by
+  obtain ⟨⟨s, hfs, hlen, hobs⟩, hc4, hlimbs, hfine⟩ := hA.p
+  rw [hcc] at hlen hc4
+  have h5 : g 5 = c.ps := hA.fixed.regs .rdi
+  obtain ⟨hk, hs⟩ := hA.leaf hm hlim
+  have hfine0 : SameOutside c.m0.dmem st.data.dmem
+      (fun a => InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a) :=
+    hfine.mono fun a h => he.fine_in hA.fixed h
+  have hfine' : SameOutside c.m0.dmem st'.data.dmem
+      (fun a => InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a) :=
+    (hfine0.trans hs).mono fun a h => h.elim id (hlim1 a)
+  have hav : ∀ p, (InRange c.stk.1 c.stk.2 p ∨ InRange c.ps stateSize p) →
+      ¬InRange (c.ps + BitVec.ofNat 64 proofOff) vecSize p ∧ ∀ b ∈ c.old, ¬InRange b.1 b.2 p :=
+    fun p hp => ⟨fun h => (he.avoid p hp).2 (InRange.mono h (by decide)),
+      fun b hb => (he.avoid p hp).1 b (Entry.old_mem b hb)⟩
+  have hkst : Kept c.m0.dmem st.data.dmem := hA.kept
+  refine ⟨hk, hfine', ?_, BytesVecAt.keep_proof he.ps.2.1 hkst hfine0 hav,
+    BytesVecAt.keep_proof he.ps.2.1 hk hfine' hav, ?_, hlimbs⟩
+  · have hxl : c.x.toBytes.length = 24 := length_toBytes c.x
+    rw [← h5, ← hobs]
+    exact fsAt_stored hm hA.wf rfl (by decide) hfs hlen hc4 hfw (fun t ht => (hlimbs t ht).1)
+      (fun t ht => (hlimbs t ht).2.1) (fun t ht => (hlimbs t ht).2.2)
+  · refine OpenAt.keep ⟨he.ps.2.2.1, he.ps.2.2.2.1, he.ps.2.2.2.2.2.1⟩ hk hfine'
+      fun p hp => ⟨fun h => (he.avoid p hp).2 ?_, fun b hb => (he.avoid p hp).1 b ?_⟩
+    · obtain ⟨j, hj, rfl⟩ := InRange.exists h
+      rw [addr_add]
+      have nP := he.geo.2.2.1
+      unfold NoWrap at nP
+      have hPS : psSize = 288 := rfl
+      have hPO : proofOff = 240 := rfl
+      have hOO : openingsOff = 264 := rfl
+      have hVS : vecSize = 24 := rfl
+      unfold InRange
+      rw [BitVec.toNat_sub, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
+      omega
+    · simp only [Call.oblocks, List.mem_append] at hb
+      simp only [PsHeap.blocks, List.mem_append]
+      rcases hb with hb | hb
+      · exact .inl (.inr hb)
+      · exact .inr hb
+end
+
+end
+
+end ProverAsm.Transcript.X64Tier.AddScalar

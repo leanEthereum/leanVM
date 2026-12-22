@@ -136,52 +136,21 @@ theorem done_of_store {sponge : Sponge} {x : E} {m0 : MachineData} {g : Nat → 
   have hb17 : g 17 = rspOf m0 - BitVec.ofNat 64 observeStack := hA.fixed.base_eq
   have hnw1 : NoWrap (g 5) stateSize := hwf.noWrap 1 (g 5) stateSize rfl
   have hnw17 : NoWrap (g 17) (observeStack + 8) := hwf.noWrap 0 (g 17) _ rfl
-  obtain ⟨B, hB, hat⟩ := hfs
-  have henv1 : FsAt (join.envAt k g st.data).mem0 ((join.envAt k g st.data).base 1) s :=
-    ⟨B, hB, hat⟩
+  have hxE : BytesAt (join.envAt k g st.data).mem0 ((join.envAt k g st.data).base 2) x.toBytes := hx
   have hxl : x.toBytes.length = 24 := length_toBytes x
-  refine ⟨hpc', hrsp, ⟨bytesOf st'.data.dmem (g 5) 240, ?_, ?_⟩, ?_, hsaved⟩
-  · rw [← hobs]
-    refine stateBytes_stored (env := join.envAt k g st.data)
-      (count := .bin .add .W64 (.load 1 232 8) (.lit 1)) (x0 := .load 2 0 8) (x1 := .load 2 8 8)
-      (x2 := .load 2 16 8) hB hlen hc4 (fun j hj => ?_) ?_
-      (fun t ht => ?_) (fun t ht => ?_) (fun t ht => ?_)
-    · rw [hm.mem 1 (g 5) 240 rfl j hj, getD_memByte, hfw j hj]
-      refine congrArg _ ?_
-      show (st.data.dmem.get? (g 5 + BitVec.ofNat 64 j)).getD 0 = _
-      rw [hat j (by rw [length_stateBytes hB]; exact hj), List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by rw [length_stateBytes hB]; exact hj)]
-    · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [load_count henv1, hlen]
-      show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1)
-      rw [BitVec.ofNat_add]
-    · show byteOf ((join.envAt k g st.data).load 2 0 8) t = _
-      rw [byteOf_load ht (by omega)]
-      show (st.data.dmem.get? (g 4 + BitVec.ofNat 64 (0 + t))).getD 0 = _
-      rw [hx (0 + t) (by rw [hxl]; omega), List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by rw [hxl]; omega)]
-      simp only [Nat.zero_add]
-    · show byteOf ((join.envAt k g st.data).load 2 8 8) t = _
-      rw [byteOf_load ht (by omega)]
-      show (st.data.dmem.get? (g 4 + BitVec.ofNat 64 (8 + t))).getD 0 = _
-      rw [hx (8 + t) (by rw [hxl]; omega), List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by rw [hxl]; omega)]
-    · show byteOf ((join.envAt k g st.data).load 2 16 8) t = _
-      rw [byteOf_load ht (by omega)]
-      show (st.data.dmem.get? (g 4 + BitVec.ofNat 64 (16 + t))).getD 0 = _
-      rw [hx (16 + t) (by rw [hxl]; omega), List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by rw [hxl]; omega)]
-  · rw [← hfs5]
-    exact bytesAt_bytesOf fun i hi => hm.kept hwf _ (hwf.mapped 1 (g 5) 240 rfl i hi)
-  · refine hsame.mono fun a h => ?_
-    rw [← hfs5]
-    rcases h with (h | h) | h
-    · exact .inl h
-    · refine .inr ?_
-      unfold scratch
-      rw [← hb17]
-      exact h
-    · exact .inl (inLim_single rfl hnw1 h)
+  refine ⟨hpc', hrsp, hfs5 ▸ hobs ▸ fsAt_stored hm hwf rfl (le_refl _) hfs hlen hc4 hfw
+    (fun t ht => (byteOf_load_bytes (o := 0) hxE ht (by omega)).trans (by rw [Nat.zero_add]))
+    (fun t ht => byteOf_load_bytes (o := 8) hxE ht (by omega))
+    (fun t ht => byteOf_load_bytes (o := 16) hxE ht (by omega)), ?_, hsaved⟩
+  refine hsame.mono fun a h => ?_
+  rw [← hfs5]
+  rcases h with (h | h) | h
+  · exact .inl h
+  · refine .inr ?_
+    unfold scratch
+    rw [← hb17]
+    exact h
+  · exact .inl (inLim_single rfl hnw1 h)
 
 
 omit [Host] in
