@@ -82,7 +82,7 @@ theorem groupMsg_ones (eq : SplitEq) (g : Nat) : groupMsg eq g onesGroup = 0 := 
 /-- `load` is the logical group of the stored entries. -/
 theorem load_eq (v : Array E) (g : Nat) : load v g = loadL (fun i ↦ v.getD i 1) g := by
   funext j p
-  simp only [load, memoGroup_eq, loadRuns, loadL]
+  simp only [load, loadRuns, loadL]
   rw [Nat.add_assoc]
 
 /-! ## The message -/

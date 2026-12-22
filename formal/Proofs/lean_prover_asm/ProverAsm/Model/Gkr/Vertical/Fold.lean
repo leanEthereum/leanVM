@@ -102,7 +102,7 @@ theorem foldPairs_loadL (r : E) (L : Nat → E) (g : Nat) :
   funext j p
   obtain ⟨j, hj⟩ := j
   obtain ⟨p, hp⟩ := p
-  simp only [foldPairs, memoGroup_eq, evenOdd, loadL, foldL, vmul, splat, Pi.add_apply]
+  simp only [foldPairs, evenOdd, loadL, foldL, vmul, splat, Pi.add_apply]
   by_cases hj4 : j < 4 <;> by_cases hp4 : p < 4 <;>
     simp only [hj4, hp4, dite_true, dite_false] <;>
     exact close _ _ _ _ (by omega) (by omega)
