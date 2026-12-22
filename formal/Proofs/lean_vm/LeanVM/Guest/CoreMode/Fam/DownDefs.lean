@@ -76,8 +76,8 @@ noncomputable def siteNzH (T : NTab ℕ) (kv : List V) (sp : List Ev) (c : ℕ) 
 noncomputable def siteExpH (T : NTab (ℕ × ℕ × ℕ)) (fn : Fn) (sp : List Ev) (c : ℕ) (args : List V) : Bool :=
   (T.at c).all fun e ↦ match args[e.1]? with
     | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || CoreMode.armExpB a e.2.1 e.2.2 fn.body ||
-        CoreMode.rcExpS a e.2.1 e.2.2 sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
-          Nat.ble e'.2.2 e.2.2
+        CoreMode.rcExpS a e.2.1 e.2.2 sp || CoreMode.mulExpS a e.2.1 e.2.2 sp ||
+        (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 && Nat.ble e'.2.2 e.2.2
     | none => false
 
 /-- **`callersG`'s check of a site by the table of its list**: the index `k` of `fn` that of each caller of the
@@ -216,8 +216,8 @@ noncomputable def siteExpHA (A : List (List (List Ev))) (T : NTab (ℕ × ℕ ×
     (args : List V) : Bool :=
   (T.at c).all fun e ↦ match args[e.1]? with
     | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || (A.any fun B ↦ B.all fun sp ↦ CoreMode.copyExpS a e.2.1 e.2.2 sp) ||
-        CoreMode.rcExpS a e.2.1 e.2.2 sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
-          Nat.ble e'.2.2 e.2.2
+        CoreMode.rcExpS a e.2.1 e.2.2 sp || CoreMode.mulExpS a e.2.1 e.2.2 sp ||
+        (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 && Nat.ble e'.2.2 e.2.2
     | none => false
 
 /-- `siteD` with the top-level arms' spines `A` and calls `C` listed. -/
