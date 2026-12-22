@@ -28,7 +28,8 @@ theorem dsteps_cur {en : List Ev} {st st' : MSt} {nb : ℕ} (h : st'.cur = st.cu
 
 /-- **The invariant across a change of the check's state alone**, the track grown. -/
 theorem WInv.cong {en : List Ev} {nb nxt : ℕ} {st st' : MSt} {a a' : Track}
-    (hI : X.WInv en nb nxt st a) (hcur : st'.cur = st.cur) (hbq : st'.bq.length + st.cq.length = st.bq.length + st'.cq.length)
+    (hI : X.WInv en nb nxt st a) (hcur : st'.cur = st.cur)
+    (hbq : st'.bq.length + st.cq.length = st.bq.length + st'.cq.length)
     (hhq : st'.hq = []) (hg : LeanVM.Compiler.Grows a a') (hn : a'.next = a.next) (hc : a'.cur = a.cur)
     (hm : MInv X.M X.fp st' a') : X.WInv en nb nxt st' a' where
   minv := hm
@@ -100,7 +101,7 @@ theorem Ok.noHint (hX : X.Ok) {p : ℕ} (hp : p < X.l.code.size) (h : (hintsAt X
     (a : Track) : LeanVM.Prover.Exec.HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + p]?).getD []) a := by
   rw [hX.hints p hp]
   have : X.l.code[p].hints = [] := by
-    simp only [hintsAt, cx, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem hp,
+    simp only [hintsAt, cx, Lowered.hintsAt, Array.getElem?_eq_getElem hp,
       Option.map_some, Option.getD_some, List.isEmpty_iff] at h
     exact h
   simp [this, LeanVM.Prover.Exec.HintsAt]

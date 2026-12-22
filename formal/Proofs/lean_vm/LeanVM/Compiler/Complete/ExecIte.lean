@@ -305,7 +305,8 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
             unfold retRegs; rw [show X.L = X.Γ.L from rfl, hd, hf]; rfl
           rw [hrr, Option.some.injEq] at hr
           obtain ⟨h1, h2⟩ := Registers.mk.inj hr
-          exact ⟨rpc, rfp, h1.symm, h2.symm, hb1, hb2⟩) a a2 hhint (hW _ hcnd.1.1.1.1) (hW _ hcnd.1.1.1.2) (hW _ hcnd.1.1.2) with
+          exact ⟨rpc, rfp, h1.symm, h2.symm, hb1, hb2⟩) a a2 hhint (hW _ hcnd.1.1.1.1) (hW _ hcnd.1.1.1.2)
+            (hW _ hcnd.1.1.2) with
         ⟨hfalse, -⟩ | ⟨d, fv, pc', fp', ⟨hk, hd, hf⟩, e1, e2, hseg⟩
       · exact hfalse.elim
       · have hrr : retRegs X.L (addressOfIndex X.fp) = some ⟨d.limb 0, fv.limb 0⟩ := by

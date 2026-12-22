@@ -15,9 +15,9 @@ public import LeanVM.Compiler.Complete.PathOps
 # The path's `HeapBuf` hints
 
 The modedness check pairs the `HeapBuf` hints fired with the core `HeapBuf` atoms passed only when
-both are there (`pairQ`), so a hint hoisted before its atom is paired later on. A tracked walk
+both are there (`pairQ`), so a hint that comes before its atom is paired later on. A tracked walk
 needs the pairing when the hint fires. `pbL` lists the `HeapBuf` hints `σ`'s path through a placed
-block fires, in order; `chkL_bufs`: on a block the check accepts, the hints fired and the atoms
+block fires, in order; `bufs_pair`: on a block the check accepts, the hints fired and the atoms
 passed pair up beyond the queues (`BQ`, for any continuation), or, on a path that returns, pair up
 exactly (`CQ`); after a callee frame's reservation (`MSt.res`) no `HeapBuf` hint fires.
 -/
@@ -1029,7 +1029,8 @@ theorem look_loopNext (h : List LHint) (callee : FnId) (nfp entry oc one : Cell)
               have hbe : bufHints [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []] = [] := by
                 split <;> rfl
               refine ⟨fun hf => ?_, fun hf => ?_⟩
-              · refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []], ?_, ?_⟩
+              · refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []],
+                  ?_, ?_⟩
                 · rw [walk_atoms, walk_fall_cons hw1, pre_pre]
                 · rw [bufHints_append, hbe]
                   simpa [pbS, bufsAt] using hb'
@@ -1413,7 +1414,8 @@ theorem look_stagesNil : LSt cx σ [] := by
   intro pos cms st st' cs' h hns
   simp only [chkStages, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  refine ⟨fun _ => ⟨by simp, fun v hv => hv, [], by rw [pre_nil], by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩,
+  refine ⟨fun _ => ⟨by simp, fun v hv => hv, [], by rw [pre_nil],
+    by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩,
     fun h => by simp [opsStages] at h⟩
 
 theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt))}
@@ -1440,7 +1442,8 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
       by_cases hf : (opsArms σ xv pas arms 0).2 = true
       · obtain ⟨w, hw, E1, hE1, hb1⟩ := haf hf
         have hbj : BQ cx.locs cx.pk st (joinAll st ws) (pbArms cx σ xv pas arms 0 pos) (bufHints E1) := by
-          simpa using ((BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_fresh st)).trans hb1).trans (bq_join (hall w hw) hw)
+          simpa using ((BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_fresh st)).trans hb1).trans
+            (bq_join (hall w hw) hw)
         have hwc : walk σ (Stmt.match_ xv arms :: cms0) = (walk σ cms0).pre E1 := walk_fall_cons (hw1.trans hE1)
         have hns1 : NS (walk σ cms0) := by rw [hwc, ns_pre] at hns; exact hns
         obtain ⟨hsf, hsr⟩ := hsts (pos + armsSize pas) cms0 (joinAll st ws) st' cs' h hns1
@@ -1496,7 +1499,8 @@ theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List
       obtain ⟨as, rfl, hb⟩ := drain_bq h1
       have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) = some (.match_ xv arms, rest) := by
         rw [ctrlSplit_atoms]; rfl
-      have hb0 : BQ cx.locs cx.pk st ((st2.add join).add entry) (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) := by
+      have hb0 : BQ cx.locs cx.pk st ((st2.add join).add entry) (IW.bufsOf (hintsAt cx pos))
+          (bufHints (atomsEv as)) := by
         simpa using ((hb.trans (fireH_bq h2)).qeq_right (qeq_add _ _)).qeq_right (qeq_add _ _)
       have hns1 : NS (walk σ (Stmt.match_ xv arms :: rest)) := by rw [walk_atoms, ns_pre] at hns; exact hns
       obtain ⟨hsf, hsr⟩ := hst (pos + 3) _ _ st' cs' hc hns1
@@ -1505,7 +1509,8 @@ theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List
             (Stmt.match_ xv arms :: rest).drop stages.length,
             (opsStages σ stages ((Stmt.match_ xv arms :: rest).take stages.length)).2) := by
         simp only [opsS, hcs]
-      have ep : pbS cx σ (.chain h join x entry one sfp firsts stages) (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) pos =
+      have ep : pbS cx σ (.chain h join x entry one sfp firsts stages)
+          (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) pos =
           bufsAt cx pos ++ pbStages cx σ stages ((Stmt.match_ xv arms :: rest).take stages.length) (pos + 3) := by
         simp only [pbS, hcs]
       rw [eo, ep]

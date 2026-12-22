@@ -186,7 +186,8 @@ theorem WInv.call (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Trac
 
 theorem stepsKids_get (P : Core.Program) (id : List ℕ) :
     ∀ (c : ℕ) (ks : List Memory.Tree) (i : ℕ) (k : Memory.Tree), ks[i]? = some k →
-      (Memory.Tree.stepsKids P id c ks).drop i = k.steps P (id ++ [c + i]) :: (Memory.Tree.stepsKids P id (c + i + 1) (ks.drop (i + 1)))
+      (Memory.Tree.stepsKids P id c ks).drop i = k.steps P (id ++ [c + i]) ::
+        (Memory.Tree.stepsKids P id (c + i + 1) (ks.drop (i + 1)))
   | c, [], i, k, h => by simp at h
   | c, k0 :: ks, 0, k, h => by
       simp only [List.getElem?_cons_zero, Option.some.injEq] at h

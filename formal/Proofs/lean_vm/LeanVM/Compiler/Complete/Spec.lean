@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Compiler.Sound.Spec
-public import LeanVM.Compiler.Complete.Scoped
+public import LeanVM.Compiler.Place
+public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Compiler.Complete.Cells
 public import LeanVM.Compiler.Complete.Count
 public import LeanVM.Core.RunCount
@@ -36,10 +37,10 @@ memory that holds the right words. As for soundness, the proof is split at the i
   instance's own frame (`Ψ`, its cells from `2` to the frame size: values, constants, jump
   targets, frame pointers and their products, the self pointer buffer) and the headers its callees
   get (`kh`). `FrameOK` says a memory holds them, with the header, the callees' frames and the loop
-  helper's tail frame. `FrameConsistentStmt` (proved by the placement side): for a scoped function
-  there is such a frame family, the words of the values the path reads are the values' words, and
-  on every memory holding it whose reads agree with the path's events the instructions' meaning
-  holds.
+  helper's tail frame. The check of a placed function (`Check/Complete/Frame/Final.lean`) gives
+  it: there is such a frame family,
+  the words of the values the path reads are the values' words, and on every memory holding it whose reads agree with
+  the path's events the instructions' meaning holds.
 * **The run** (`FnCompleteStmt`): from the instructions' meaning, a counted run from the entry to
   the return registers (`main`: the final ones), at most `pathOps` instructions of each opcode
   besides the callees'.
@@ -206,6 +207,34 @@ end
 
 end Cpl
 
+/-- A power of the generator is not zero. -/
+theorem ofK_addr_ne_zero (e : ℕ) : ofK (addressOfIndex e) ≠ 0 := by
+  intro h0
+  have h2 : addressOfIndex e = 0 := ofK_injective (h0.trans ofK_zero.symm)
+  rw [addressOfIndex] at h2
+  exact pow_ne_zero _ (by decide) h2
+
+/-- The calls of a path in two parts. -/
+theorem calls_append' (a b : List Ev) : calls (a ++ b) = calls a ++ calls b := by
+  simp [calls, List.filterMap_append]
+
+/-- The callee a fused dispatch picks on the path. -/
+theorem pick_out {σ : Val} {x : V} {args rets : List V} : ∀ (k : ℕ) (fs : List FnId)
+    (o : Out), pick σ x args rets k fs = o → o ≠ .stuck →
+    ∃ j, ∃ hj : j < fs.length, σ x = ofK (addressOfIndex (k + j)) ∧
+      o = .fall [.call fs[j] args rets]
+  | _, [], _, h, hs => by
+    rw [pick] at h
+    exact absurd h.symm hs
+  | k, f :: fs, o, h, hs => by
+    rw [pick] at h
+    split at h
+    · next hx =>
+      subst h
+      exact ⟨0, by simp, by simpa using hx, rfl⟩
+    · obtain ⟨j, hj, h1, h2⟩ := pick_out (k + 1) fs o h hs
+      exact ⟨j + 1, by simp; omega, by rw [h1]; congr 2; omega, by simpa using h2⟩
+
 /-! ## A compiled program's functions -/
 
 namespace World
@@ -213,15 +242,18 @@ namespace World
 variable {κ : ℕ} (W : World κ)
 
 /-- The program on another memory, of any size. -/
-def withL {κ' : ℕ} (L : MemoryImage κ') : World κ' := ⟨W.p, W.fns, W.slots, W.logSize, W.hl, L, W.U⟩
+def withL {κ' : ℕ} (L : MemoryImage κ') : World κ' := ⟨W.p, W.placed, W.slots, W.logSize, W.hl, L, W.U⟩
+
+variable {W} in
+/-- A program compiled is compiled whatever the memory. -/
+theorem _root_.LeanVM.Compiler.World.Compiled.withL (h : W.Compiled) {κ' : ℕ} (L : MemoryImage κ') :
+    (withL W L).Compiled :=
+  ⟨h.main, h.noTables, h.nodup, h.mainNoLoop, h.names, h.fills, h.consts, h.size, h.fn⟩
 
 /-- Function `g`'s code in the program: its entry and frame in the layout. The contracts are not
 read by the completeness side. -/
 def cplSite (g : FnId) : Site κ :=
   ⟨W.L, W.layout, W.ent g, W.layout.frame.getD g 0, fun _ _ => True, fun _ _ => True⟩
-
-/-- `pf` is the program's placement of `tf`. -/
-def PlacedAs (tf : TracedFn) (pf : Placed) : Prop := pf ∈ W.placed ∧ pf.fn.id = tf.core.id
 
 /-- **The instructions' meaning of an instance's path**: function `tf`, placed as `pf`, at frame
 `fp` with valuation `σ`, its callees `kids` in call order. A function but `main` ends at its
@@ -297,7 +329,7 @@ noncomputable def armSels (σ : Val) (x : V) : ℕ → List (List Stmt) → List
   | j, a :: as => if σ x = ofK (addressOfIndex j) then pathSels σ a else armSels σ x (j + 1) as
 end
 
-/-- **The values the placed path of `σ` reads**: those the core path names (`namedOf`: the
+/-- **The values the placed path of `σ` reads**: those the core path names (the
 parameters, the events' values, the returned values), the range checks' temporaries, and the
 selectors (which `walk` names in no event). -/
 noncomputable def readsP (params : List V) (body : List Stmt) (σ : Val) (es : List Ev)
@@ -332,42 +364,6 @@ def FrameCongr (tf : TracedFn) (pf : Placed) (FS : Val → FrameSpec) : Prop :=
   ∀ σ σ', (∀ v, v ∉ Stmt.tmpsList tf.core.body → σ' v = σ v) →
     (∀ n, (∀ t ∈ Stmt.tmpsList tf.core.body, cellP pf.locs t ≠ some n) → (FS σ').Ψ n = (FS σ).Ψ n) ∧
     (FS σ').kh = (FS σ).kh
-
-/-! ## The statements -/
-
-/-- **P5, frames**: every value of a scoped function placed in a cell is in the frame, past the
-header. -/
-def PlaceInFrameStmt : Prop :=
-  ∀ (loops : Loops) (sigs : FMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
-    placeFn loops sigs t tf = .ok (pf, t') → Scoped tf →
-    ∀ v n, cellP pf.locs v = some n → 2 ≤ n ∧ n < pf.fn.frameSize
-
-/-- **Placement pairs the placed body with the core body**, for a scoped function. -/
-def PlaceAlignedStmt : Prop :=
-  ∀ (loops : Loops) (sigs : FMap (ℕ × ℕ)) (t t' : Tables) (tf : TracedFn) (pf : Placed),
-    placeFn loops sigs t tf = .ok (pf, t') → Scoped tf → Aligned tf pf
-
-/-- **The frame of an instance is consistent** (the placement side): for a scoped function
-placed as `pf`, at a frame `fp` (`main`'s at `0`) whose frame addresses point into it, with callee
-frames `kfps` and header `hdr`, there is a frame family over the valuations, chosen before any
-memory (of any size) and blind to the temporaries' words, such that on every path whose events
-hold on some reader its words hold the values the path reads, and on every memory holding the
-frame whose reads agree with the path's events, with the jump tables written and the callees'
-runs, the instructions of the path have their meaning. -/
-def FrameConsistentStmt : Prop :=
-  ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
-  TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
-  ∃ FS : Val → FrameSpec, FrameCongr tf pf FS ∧
-    ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
-      (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
-      (∀ rd : Reader, (∀ e ∈ es, e.Holds rd σ) →
-        FrameClauses (loopTable W.p) tf pf fp σ es vs hdr (FS σ)) ∧
-      ∀ {κ : ℕ} (L : MemoryImage κ) (ck : List (Opcode → ℕ)),
-        FrameOK L (loopTable W.p) tf pf.fn.frameSize fp (FS σ) σ es kfps hdr →
-        (∀ e ∈ es, e.Holds L.read σ) → JTHolds L W.layout W.slots →
-        World.KidsRunP (World.withL W L) σ es kfps ck →
-        World.CplBody (World.withL W L) tf pf fp σ (kfps.zip ck)
 
 /-! ## Counts -/
 
@@ -512,7 +508,7 @@ def PathOpsStmt : Prop :=
 
 /-! ## The interface between the frame side and the run side
 
-`FrameConsistentStmt`'s second half is split per placed statement of the path, not at "the frame
+That the instructions mean the path (`CplBody`) is split per placed statement of the path, not at "the frame
 family exists / the code runs": proving `CplBody` needs, for each instruction, the word the frame
 family put in each cell it reads and which memory each `DEREF` reads, which only the construction
 of the family knows. `PathWords` says it: by recursion with `cplL`'s cursor, for every placed
@@ -523,7 +519,7 @@ of `K` that go the way the core path goes: conditions and selectors are `σ`'s, 
 meant, frame pointer cells hold `g^fp`, a call of index `i` is the path's call `i`, entered, of
 that callee, and jumps to the callee's entry at the callee frame `kfps[i]` and gives it the header
 `kh i` (the return pc and this frame, or this frame's header for a tail call). The frame side
-proves `FrameWordsStmt`, the run side `PathRunStmt`; together they give `FrameConsistentStmt`. -/
+proves `PathWords` of a function that passes the check; with the path's run it gives `FSOk`. -/
 
 section Words
 
@@ -696,37 +692,6 @@ def PathWords {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (fp 
     (AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize) (calls es)
     pf.fn.body tf.core.body 0 ((List.range kfps.length).zip kfps) (fun _ => False)
     (fun _ _ _ => False) (tf.core.id ≠ 1) (tf.core.id = 1)
-
-/-- **(Frame side)** The frame family's words describe every path whose events hold on some
-reader, a loop helper's last callee frame (its next iteration's) right after its own, a
-function's header (but `main`'s) in `K`. -/
-def FrameWordsStmt : Prop :=
-  ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, Scoped tf → ∀ pf, World.PlacedAs W tf pf →
-  TmpsApart tf pf → NoSelfCall tf →
-  ∀ (fp : ℕ), (tf.core.id = 1 → fp = 0) → ∀ (kfps : List ℕ) (hdr : E × E),
-  ∃ FS : Val → FrameSpec, FrameCongr tf pf FS ∧
-    ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
-      (∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0))) →
-      (∀ rd : Reader, (∀ e ∈ es, e.Holds rd σ) →
-        FrameClauses (loopTable W.p) tf pf fp σ es vs hdr (FS σ)) ∧
-      (kfps.length = (calls es).length →
-        (isLoopName tf.name = true → ∀ kfp, kfps.getLast? = some kfp →
-          kfp = fp + pf.fn.frameSize) →
-        (tf.core.id ≠ 1 → IsInK hdr.1 ∧ IsInK hdr.2) →
-        (∃ rd : Reader, ∀ e ∈ es, e.Holds rd σ) →
-        PathWords W tf pf fp σ es kfps hdr (FS σ))
-
-/-- **(Run side)** The path's frame words, on a memory holding the frame, give the instructions'
-meaning. -/
-def PathRunStmt : Prop :=
-  ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ tf ∈ W.p, ∀ pf, World.PlacedAs W tf pf →
-  ∀ (fp : ℕ) (σ : Val) (es : List Ev) (kfps : List ℕ) (hdr : E × E) (FS : FrameSpec),
-    PathWords W tf pf fp σ es kfps hdr FS →
-    ∀ {κ : ℕ} (L : MemoryImage κ) (ck : List (Opcode → ℕ)),
-      FrameOK L (loopTable W.p) tf pf.fn.frameSize fp FS σ es kfps hdr →
-      (∀ e ∈ es, e.Holds L.read σ) → JTHolds L W.layout W.slots →
-      World.KidsRunP (World.withL W L) σ es kfps ck →
-      World.CplBody (World.withL W L) tf pf fp σ (kfps.zip ck)
 
 end
 end LeanVM.Compiler.Complete

@@ -138,12 +138,11 @@ variable {X : IW} {ck : List (Opcode → ℕ)}
 /-- The resolved offsets of the function's instructions are below `2^28` (`checkCode`). -/
 theorem Env.offs (hX : X.Ok) (hE : X.Env ck) {pos : ℕ} {o : LOp}
     (ho : (blockOps X.pf.fn.body 0)[pos]? = some o) : offsetsOkB (X.Γ.R o) = true := by
-  obtain ⟨p, a, hp, hWp, hW, hs, -⟩ := hE.comp
-  have hnd := nodup_of_checked hW
+  obtain ⟨a, hp, -⟩ := hE.comp
+  have hWc := hE.chk.compiled
+  have hnd := hWc.nodup
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
-  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.id]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
-    rw [sigTable_self hnd htf]; exact hE.hoist
-  obtain ⟨-, hoff⟩ := code_table hp hWp hW hs hpa hl
+  obtain ⟨-, hoff⟩ := code_table hp hWc hpa hE.hinted.ops
   obtain ⟨hp', he, -⟩ := hX.code ho
   have := hoff pos hp'
   rw [he] at this
@@ -440,7 +439,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       cur := hI4.cur
       entry := by
         intro tf htf hname c' hc'
-        obtain rfl : tf = X.tf := eq_of_name (nodup_of_checked (hE.comp.choose_spec.choose_spec.2.2.1))
+        obtain rfl : tf = X.tf := eq_of_name hE.chk.compiled.nodup
           htf htfX (by rw [hname, hJn])
         rw [hJk, show kfp + c' = X.fp + (X.frame + c') by rw [hkfpv]; omega]
         rcases entryS_cases hc' with hlt | ⟨-, h2', h3'⟩ | ⟨-, rfl⟩

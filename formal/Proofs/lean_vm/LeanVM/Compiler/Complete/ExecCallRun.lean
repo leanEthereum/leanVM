@@ -295,7 +295,8 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
     (∀ s < X.W.slots.size, a1.W (X.W.layout.tablesBase + s)) →
     ∃ a2, TSeg X.prog X.L X.C (os.length + 1) (X.pc0 + pos) X.fp a (X.pc0 + (pos + 1 + os.length)) X.fp a2 ∧
       LeanVM.Compiler.Grows a1 a2 ∧ a2.next = a1.next ∧ a2.cur = a1.cur ∧ MInv X.M X.fp st' a2 ∧
-      ∀ i < os.length + 1, ∃ b1 b2 op, X.C.ops[X.pc0 + (pos + i)]? = some op ∧ LeanVM.Prover.Exec.OpAt X.M X.fp b1 op b2 ∧
+      ∀ i < os.length + 1, ∃ b1 b2 op, X.C.ops[X.pc0 + (pos + i)]? = some op ∧
+        LeanVM.Prover.Exec.OpAt X.M X.fp b1 op b2 ∧
         LeanVM.Compiler.Grows b2 a2 := by
   intro o os
   induction os generalizing o with

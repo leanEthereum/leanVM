@@ -22,14 +22,12 @@ public import LeanVM.Guest.Memory.PlacedBytes
 /-!
 # The executor's completeness on the back end's programs
 
-`ProgramExecCompleteStmt`: for a program `p` the back end's pipeline accepts (`compileTraced p =
-.ok a`, its world `withConstTable p` accepted by the checked back end, so every function passes
-`fnCheck`'s modedness check), and every core run `T` of `main` valid on a memory `M` with the
-hypotheses of `program_complete_traced`, if there are words `X` (`ExecHyps`), each at a word of the
-run's data or header and `M`'s word there (the words its hints write: the executor writes every one,
-read later or not, where the honest memory holds only what something reads), such that for each
-choice `ν` of the range checks' temporaries at which the honest memory extended by `X` is
-consistent (`Guest.Memory.HonestX`), the re-chosen run `T'` is
+`ProgramExecCompleteStmt`: for a checked program (`World.Checked`, so every function passes the
+modedness check) and its code with hints `a` (`World.Hoists`), and every core run `T` of `main` valid on a memory `M`
+with the hypotheses of `program_complete_traced`, if there are words `X` (`ExecHyps`), each at a word of the run's data or
+header and `M`'s word there (the words its hints write: the executor writes every one, read later or not, where the
+honest memory holds only what something reads), such that for each choice `ν` of the range checks' temporaries at which
+the honest memory extended by `X` is consistent (`Guest.Memory.HonestX`), the re-chosen run `T'` is
 
 * (a) moded (`Tree.Moded`),
 * (b) exact (`Tree.Exact`) on the extended memory (`Guest.Memory.honestX`),
@@ -49,7 +47,7 @@ of the extended honest memory: the temporaries re-chosen with `X` joining the wo
 cut into statements, each on any memory covering the honest writes (`Guest.Memory.Covers`):
 
 * **B** `HintTableStmt`: the assembled program decodes, and the executor's table of hints at a
-  function's instruction is that of the function's hoisted code, resolved.
+  function's instruction is that of the function's code, resolved.
 * **C** `ReserveStmt`: each reservation an instance makes (its `HeapBuf`s, its callees' frames)
   finds its base cell holding the bump pointer where the honest memory puts it, and reserves the
   words the honest memory gives it (`ResVal`).
@@ -191,7 +189,8 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
 /-- **A placed write keeps the reference's bytes past its value** at a state agreeing with the
 reference, each output cell written there or the reference's word there zero past the value
 (`Guest.Memory.placed_bytes_ok`). -/
-theorem keccakPlacedOk_of {M : ℕ → E} {s : LeanVM.Prover.Exec.St} {out : ℕ} {f : KeccakFlags} (hag : LeanVM.Prover.Exec.Agree s.mem M)
+theorem keccakPlacedOk_of {M : ℕ → E} {s : LeanVM.Prover.Exec.St} {out : ℕ} {f : KeccakFlags}
+    (hag : LeanVM.Prover.Exec.Agree s.mem M)
     (h : ∀ c, f.place = some c → ∀ j < placedCells c, s.mem.written (s.fp + (out + j)) = false →
       LeanVM.Guest.Memory.PastZero c.val j (M (s.fp + (out + j)))) :
     LeanVM.Prover.Exec.KeccakPlacedOk M s out f := by
@@ -242,9 +241,7 @@ theorem placed_of_opIn {cx : MCx} {cur : Option Atom} {st st' : MSt} {o : LOp}
 
 /-- **The executor's completeness on the back end's programs.** -/
 def ProgramExecCompleteStmt : Prop :=
-  ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
-    ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
-    compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
+  ∀ (a : Assembled) {κ₀ : ℕ} (W : World κ₀), W.Hoists a → W.Checked →
     ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
     ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →
@@ -346,18 +343,16 @@ end Vals
 /-! ## The pieces -/
 
 /-- **B. The hint table**: the assembled program's instructions decode; the executor's hints at
-the jump tables' instructions are none, and at instruction `i` of a function those of its hoisted
-code (`hoistFn` on its placed function, as `compileTraced` runs it), resolved at the layout. -/
+the jump tables' instructions are none, and at instruction `i` of a function those of its hinted
+code (`World.Hinted`), resolved at the layout. -/
 def HintTableStmt : Prop :=
-  ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
-    ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
-    compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
+  ∀ (a : Assembled) {κ₀ : ℕ} (W : World κ₀), W.Hoists a → W.Checked →
     (∀ i, LeanVM.Prover.Exec.Decodable ((a.program W.logSize W.hl).instructions i)) ∧
     ∀ (streams : List (String × List (List E))) (C : LeanVM.Prover.Exec.Ctx),
       LeanVM.Prover.Exec.Ctx.of (a.program W.logSize W.hl) (advOf a streams) = .ok C →
       (∀ i < W.slots.size, C.hints[i]? = some []) ∧
       ∀ tf ∈ W.p, ∀ pf, World.PlacedAs W tf pf →
-        ∃ l, hoistFn (((sigTable W.p)[tf.core.id]?).map (·.1) |>.getD 0) pf.fn = .ok l ∧
+        ∃ l, W.Hinted pf l ∧
           ∀ i (h : i < l.code.size), C.hints[W.ent tf.core.id + i]? =
             some (l.code[i].hints.map fun lh =>
               execHint (resolveHint W.layout (W.layout.frame.getD tf.core.id 0) lh))
@@ -404,7 +399,7 @@ frame and reserves the callee's block: a call site's loop count that of the call
 (`LoopRes`), a dispatch's callee no loop helper. The frame words of the values involved are
 hypotheses (the frame family's). -/
 def ReserveStmt : Prop :=
-  ∀ {κ₀ : ℕ} (W : World κ₀), compileChecked W.p = .ok (W.fns, W.slots) →
+  ∀ {κ₀ : ℕ} (W : World κ₀), W.Checked →
     ∀ (hdr : E × E) (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
     ∀ L : MemoryImage (logMem (T.total W.fsB)), LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
@@ -472,9 +467,7 @@ the initial registers to the final ones is tracked from the public input's cells
 at `main`'s frame and the streams' starts. -/
 def TrackedRunStmt : Prop :=
   HintTableStmt → ReserveStmt → HintWordsStmt →
-  ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
-    ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
-    compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
+  ∀ (a : Assembled) {κ₀ : ℕ} (W : World κ₀), W.Hoists a → W.Checked →
     ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
     ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →

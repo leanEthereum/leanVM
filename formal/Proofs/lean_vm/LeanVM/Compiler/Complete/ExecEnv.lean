@@ -17,7 +17,7 @@ public import LeanVM.Compiler.Complete.ExecFin
 `IW.Env X ck`: the instance `X` is a running instance of a run of an accepted program, with the
 hypotheses of `FnTrackedStmt` (B, C, D/E, its memory covering the honest writes, the run moded,
 exact, its pops the streams), its
-function checked (`modedB`), its callees counted by `ck` running (`KidsRunP`), each entered
+function's code hinted (`World.Hinted`), its callees counted by `ck` running (`KidsRunP`), each entered
 callee tracked at any place (`FnTrackedStmt`'s callee hypothesis), and (but `main`) its return
 registers within the program and the cells.
 
@@ -39,9 +39,8 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   hB : HintTableStmt
   hC : ReserveStmt
   hD : HintWordsStmt
-  comp : ∃ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a ∧
-    X.W.p = withConstTable p ∧ compileChecked X.W.p = .ok (X.W.fns, X.W.slots) ∧
-    a.size = 2 ^ X.W.logSize ∧
+  chk : X.W.Checked
+  comp : ∃ a : Assembled, X.W.Hoists a ∧
     LeanVM.Prover.Exec.Ctx.of (a.program X.W.logSize X.W.hl) (advOf a X.streams) = .ok X.C
   main : X.T.name = 1
   honest : ∃ rd, HonestAt X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.W.cellB rd [] []
@@ -58,8 +57,8 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   dynBufs : DynBufsPow X.W.core X.T
   inst : X.I ∈ honestInsts X.W.core X.W.fsB X.W.hdrB X.hdr X.T
   fnOf : X.W.fnOf X.f = some (X.tf, X.pf)
-  hoist : hoistFn (sigOf X.tf).1 X.pf.fn = .ok X.l
-  checked : modedB X.tf X.pf = true
+  hinted : X.W.Hinted X.pf X.l
+  hints : ∀ i (h : i < X.l.code.size), X.C.hints[X.pc0 + i]? = some (X.l.code[i].hints.map X.xh)
   node : X.I.t = .node X.f X.σ X.bufs X.kids
   walk : walk X.σ X.tf.core.body = .ret X.es X.vs
   /-- The frame on the memory: its header, cells and callee frames. -/

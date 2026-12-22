@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Sound.Main
 # The run of a function
 
 `fnComplete` closes emission's completeness over a compiled program: a function's placement is
-one of the program's (`fnAt_of_placedAs`), its code is loaded at its entry in the program's own
+one of the program's (`fnAt_of_placedAs`, `Sound/Program.lean`), its code is loaded at its entry in the program's own
 site (`cplSite_eq`, `loaded_of_assemble`), its body's instructions are its placed body's
 (`FnAt.code`), so `block_runs` runs it; the body ends at the frame's return or, for `main`, at
 the closing jump, whose target is the final registers (`halt_final`).
@@ -26,53 +26,78 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-variable {κ : ℕ} {W : World κ}
+/-! ## The loop table -/
 
-/-- **The program's placement of a function is a function of the compiled program**, its code
-and slots as `FnAt` says. -/
-theorem fnAt_of_placedAs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
-    (hpa : World.PlacedAs W tf pf) : ∃ pre post f, FnAt W tf pf pre post f := by
-  obtain ⟨placed, tables, hpp, hfns, hfill, hshared⟩ := lowerProgram_ok hW.1
-  obtain ⟨-, -, hnd, -, hpf⟩ := placeProgram_ok hpp
-  obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
-  obtain ⟨hlen, hget⟩ := forall₂_getElem hall
-  have hplaced : W.placed = placed := by simp [World.placed, hpp]
-  obtain ⟨hmem, hname⟩ := hpa
-  rw [hplaced] at hmem
-  obtain ⟨i, hi', rfl⟩ := List.mem_iff_getElem.mp hmem
-  have hi : i < W.p.length := hlen ▸ hi'
-  obtain ⟨ti, ti', hplace, hle⟩ := hget i hi hi'
-  have hpn := placeFn_name hplace
-  obtain rfl : W.p[i] = tf :=
-    eq_of_name hnd (List.getElem_mem hi) htf (by rw [← hpn.1, hname])
-  have hsplit : W.fns = (placed.take i).map (fun pf => (emitFn pf.fn).1) ++
-      (emitFn placed[i].fn).1 :: (placed.drop (i + 1)).map (fun pf => (emitFn pf.fn).1) := by
-    have e : placed = placed.take i ++ placed[i] :: placed.drop (i + 1) := by
-      rw [← List.drop_eq_getElem_cons hi', List.take_append_drop]
-    rw [hfns]
-    conv_lhs => rw [e]
-    rw [List.map_append, List.map_cons]
-  obtain ⟨pre', f', hs', hname', hcode, -, hframe⟩ := withTables_split W.slots hsplit
-  refine ⟨pre', _, f', List.getElem_mem hi, ⟨ti, ti', hplace, hshared.of_le hle⟩, hs', ?_, ?_, ?_,
-    ?_, ?_⟩
-  · rw [hname']
-    exact hpn.1
-  · rw [hcode]
-    exact emitFn_ops _
-  · intro x hx
-    refine hfill x ?_
-    simp only [fillsOf, List.mem_flatMap]
-    refine ⟨placed[i], List.getElem_mem hi', ?_⟩
-    rw [emitFn_fills, hpn.1]
-    exact hx
-  · have : (emitFn placed[i].fn).1.frameSize = placed[i].fn.frameSize := rfl
-    have := hpn.2
-    omega
-  · have hnd' : (placed.map (·.fn.id)).Nodup := by rw [forall₂_names hall]; exact hnd
-    have := find?_of_nodup (fun pf : Placed => pf.fn.id) placed placed[i] hnd'
-      (List.getElem_mem hi')
-    simp only [World.locs, hplaced]
-    rw [← hpn.1, this]
+theorem loopTable_go_name : ∀ (fns : List TracedFn) (t : Loops) (g : FnId) (x : LoopInfo),
+    (fns.foldl (fun table tf => if isLoopName tf.name then
+      table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? = some x →
+    t[g]? = some x ∨ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true
+  | [], _, _, _, h => Or.inl h
+  | tf :: fns, t, g, x, h => by
+      rw [List.foldl_cons] at h
+      rcases loopTable_go_name fns _ g x h with h' | ⟨tf', htf', hid, hl⟩
+      · split at h'
+        · next hl =>
+          rw [KMap.getElem?_insert] at h'
+          split at h'
+          · next he => exact Or.inr ⟨tf, List.mem_cons_self, he.symm, hl⟩
+          · exact Or.inl h'
+        · exact Or.inl h'
+      · exact Or.inr ⟨tf', List.mem_cons_of_mem _ htf', hid, hl⟩
+
+/-- **A function the loop table has is a loop helper by its name**, the functions' ids being
+distinct. -/
+theorem isLoopName_of_registered {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup)
+    {tf : TracedFn} (htf : tf ∈ fns)
+    (h : ((loopTable fns)[tf.core.id]?).any (·.registered) = true) : isLoopName tf.name = true := by
+  cases hx : (loopTable fns)[tf.core.id]? with
+  | none => rw [hx] at h; cases h
+  | some x =>
+    unfold loopTable at hx
+    rcases loopTable_go_name fns {} _ x hx with h' | ⟨tf', htf', hid, hl⟩
+    · simp at h'
+    · rw [← List.inj_on_of_nodup_map hnd htf' htf hid]
+      exact hl
+
+theorem loopTable_go_contains : ∀ (fns : List TracedFn) (t : Loops) (g : FnId),
+    (t.contains g = true ∨ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true) →
+    (fns.foldl (fun table tf => if isLoopName tf.name then
+      table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t).contains g = true
+  | [], _, _, h => h.resolve_right (by simp)
+  | tf :: fns, t, g, h => by
+      rw [List.foldl_cons]
+      refine loopTable_go_contains fns _ g ?_
+      rcases h with h | ⟨tf', htf', hid, hl⟩
+      · left
+        split
+        · rw [KMap.contains_eq_isSome, KMap.getElem?_insert]
+          split
+          · rfl
+          · exact h
+        · exact h
+      · rcases List.mem_cons.mp htf' with rfl | htf'
+        · left
+          rw [ite_eq_left hl, KMap.contains_eq_isSome, KMap.getElem?_insert, ite_eq_left hid.symm]
+          rfl
+        · exact Or.inr ⟨tf', htf', hid, hl⟩
+
+/-- **The loop table has a function exactly when a function of that id is a loop helper by its
+name.** -/
+theorem loopTable_contains {fns : List TracedFn} {g : FnId} :
+    (loopTable fns).contains g = true ↔ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true := by
+  constructor
+  · intro h
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h
+    unfold loopTable at hx
+    rcases loopTable_go_name fns {} g x hx with h' | h'
+    · simp at h'
+    · exact h'
+  · intro h
+    exact loopTable_go_contains fns {} g (Or.inr h)
+
+/-! ## A function's run -/
+
+variable {κ : ℕ} {W : World κ}
 
 /-- A function's site in the program is the one its code is loaded at. -/
 theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : List Lowered}
@@ -88,12 +113,22 @@ theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : L
   rw [hent, hfr]
   rfl
 
+/-- **A registered loop helper's frame in the layout is its placed frame**: `main` is no loop
+helper. -/
+theorem frame_of_loopH (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (_ : tf ∈ W.p)
+    (hpa : World.PlacedAs W tf pf)
+    (hreg : ((loopTable W.p)[tf.core.id]?).any (·.registered) = true) :
+    (World.cplSite W tf.core.id).frame = pf.fn.frameSize :=
+  World.layout_frame_fn hW hpa fun h => by
+    rw [h, hW.mainNoLoop] at hreg
+    cases hreg
+
 /-- `main`'s closing jump goes to the halting slot. -/
 theorem halt_final (hW : W.Compiled) {d : E}
     (hd : d = OffsetInstruction.immediateWord (W.layout.pow W.layout.sentinel) 0 0) :
     d.limb 0 = W.prog.pcFinal := by
   have hsize : W.layout.sentinel = 2 ^ W.logSize - 1 := by
-    have h2 := hW.2
+    have h2 := hW.size
     rw [assemble_def, assembleAt_size] at h2
     rw [World.layout, layoutOf, layout_sentinel, h2]
   have hlt : 2 ^ W.logSize - 1 < u128Bound := by
@@ -108,7 +143,7 @@ theorem halt_final (hW : W.Compiled) {d : E}
 theorem fnComplete (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) : World.FnComplete W tf := by
   intro pf hpa fp hmain σ kids hcb
   obtain ⟨pre, post, f, hat⟩ := fnAt_of_placedAs hW htf hpa
-  have hL := loaded_of_assemble W.L (World.nodup hW) hat.split W.hl hW.2 (fun _ _ => True)
+  have hL := loaded_of_assemble W.L (World.nodup hW) hat.split W.hl hW.size (fun _ _ => True)
     (fun _ _ => True)
   rw [← cplSite_eq hW hat] at hL
   have hcode : CodeAt (opsOf f.code) 0 (blockOps pf.fn.body 0) := by

@@ -55,7 +55,7 @@ def StartP (σ : Val) (st : ℕ) (args : List V) : Prop :=
 /-- The constants `env` hold under `σ`. -/
 def EnvHolds (σ : Val) (env : List (V × E)) : Prop := ∀ q ∈ env, σ q.1 = q.2
 
-/-- What `start_sound` concludes of an outcome: if its events hold, its calls of `f` start at
+/-- What `startL_sound` concludes of an outcome: if its events hold, its calls of `f` start at
 `g^st`. -/
 def StartOut (rd : Reader) (σ : Val) (f : FnId) (st : ℕ) (o : Out) : Prop :=
   (∀ e ∈ o.evs, e.Holds rd σ) → ∀ args rets, Ev.call f args rets ∈ o.evs → StartP σ st args
@@ -213,7 +213,7 @@ theorem skip_mem_of_calls {es : List Ev} {j : ℕ} {c : Call} (hc : (calls es)[j
 /-- The `add` atoms `ads` hold under `σ`. -/
 def AddsHold (σ : Val) (ads : List (V × V × V)) : Prop := ∀ q ∈ ads, σ q.1 = σ q.2.1 + σ q.2.2
 
-/-- What `skip_sound` concludes of an outcome: if its events hold, its untaken calls of `f` pass
+/-- What `skipL_sound` concludes of an outcome: if its events hold, its untaken calls of `f` pass
 as their second argument the constant `g^s` for `st = some s`, and there are none for
 `st = none`. -/
 def SkipOut (rd : Reader) (σ : Val) (f : FnId) (st : Option ℕ) (o : Out) : Prop :=
@@ -516,7 +516,7 @@ variable {κ₀ : ℕ} {W : World κ₀}
 
 /-- **A function of a checked program is a loop helper exactly when the loop table has it**: a
 loop helper by its source is one by its name (`FnConds.loopNamed`), which the table holds. -/
-theorem core_loop_eq (hc : compileChecked W.p = .ok (W.fns, W.slots)) (g : FnId) :
+theorem core_loop_eq (hc : W.Checked) (g : FnId) :
     W.core.loop g = (loopTable W.p).contains g := by
   rcases hf : W.core.find? g with _ | fn
   · rw [show W.core.loop g = false by simp [Program.loop, hf], eq_comm, Bool.eq_false_iff]
@@ -526,22 +526,22 @@ theorem core_loop_eq (hc : compileChecked W.p = .ok (W.fns, W.slots)) (g : FnId)
     have := List.find?_eq_none.mp hf tf.core (List.mem_map_of_mem htf)
     simp [hid] at this
   · obtain ⟨tf, htf, rfl, hid⟩ := core_find hf
-    rw [Program.loop_of_find? hf, ← ((compileChecked_ok hc).2 W rfl tf htf).loopNamed]
+    rw [Program.loop_of_find? hf, ← (hc.conds tf htf).loopNamed]
     cases hn : isLoopName tf.name
     · rw [eq_comm, Bool.eq_false_iff]
       intro hg
       obtain ⟨tf', htf', hid', hl'⟩ := loopTable_contains.mp hg
-      rw [eq_of_name (nodup_of_checked hc) htf' htf (hid'.trans hid.symm), hn] at hl'
+      rw [eq_of_name hc.compiled.nodup htf' htf (hid'.trans hid.symm), hn] at hl'
       cases hl'
     · exact (loopTable_contains.mpr ⟨tf, htf, hid, hn⟩).symm
 
 /-- A function the loop table lacks is no loop helper of a checked program. -/
-theorem core_loop_false (hc : compileChecked W.p = .ok (W.fns, W.slots)) {g : FnId}
+theorem core_loop_false (hc : W.Checked) {g : FnId}
     (hg : (loopTable W.p).contains g = false) : W.core.loop g = false := by
   rw [core_loop_eq hc, hg]
 
 /-- **A loop helper's path ends at its closing call**, taken or not. -/
-theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : TracedFn}
+theorem loop_last_self (hc : W.Checked) {tf : TracedFn}
     (htf : tf ∈ W.p) (hl : W.core.loop tf.core.id = true) {σ : Val} {es : List Ev}
     {vs : List V} (hw : walk σ tf.core.body = .ret es vs) :
     ∃ en e cl, es = en ++ [e] ∧ e.call? = some cl ∧ cl.f = tf.core.id := by
@@ -549,10 +549,10 @@ theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : Tr
     rcases hf : W.core.find? tf.core.id with _ | fn
     · simp [Program.loop, hf] at hl
     · obtain ⟨tf', htf', rfl, hid⟩ := core_find hf
-      obtain rfl : tf' = tf := eq_of_name (nodup_of_checked hc) htf' htf hid
+      obtain rfl : tf' = tf := eq_of_name hc.compiled.nodup htf' htf hid
       rw [← Program.loop_of_find? hf]
       exact hl
-  have hfn := (compileChecked_loop hc W rfl tf htf).1
+  have hfn := hc.loopFn tf htf
   unfold loopFnB at hfn
   rw [htl, Bool.not_true, Bool.false_or] at hfn
   rcases hli : (loopTable W.p)[tf.core.id]? with _ | li
@@ -579,11 +579,11 @@ theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : Tr
 
 /-- **A checked program's dispatches**: a fused dispatch calls no loop helper, through at most
 `maxCells` slots. -/
-theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : TracedFn}
+theorem dispatch_static (hc : W.Checked) {tf : TracedFn}
     (htf : tf ∈ W.p) {pf : Placed} (hpa : World.PlacedAs W tf pf) {d : List FnId × Cell × Cell}
     (hd : d ∈ dispatchSites pf.fn.body) :
     (∀ g ∈ d.1, W.core.loop g = false) ∧ d.1.length ≤ LeanVM.Prover.Exec.maxCells := by
-  have hL := ((compileChecked_loop hc W rfl tf htf).2 pf hpa)
+  have hL := hc.loop tf htf pf hpa
   simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hL
   have hd' := (hL.1.2 d hd).1
   simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
@@ -593,7 +593,7 @@ theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : T
 /-- **The reservation of a checked program's call is its callee's run**: in the context of
 `ReserveStmt`'s call clause, the call site's loop count is the callee run's (`LoopRes`), for a
 call taken or not (an untaken call's callee run is its phantom, of no iterations). -/
-theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr : E × E}
+theorem loopRes_of_checked (hc : W.Checked) {hdr : E × E}
     {rd : Reader} {T : Tree} (h : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
     {L : MemoryImage (logMem (T.total W.fsB))}
     (hL : LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
@@ -618,7 +618,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   rw [ht] at hv
   obtain ⟨fn, hf, -, es', vs', hw', -, hes, hkv⟩ := hv
   obtain ⟨tf', htf', rfl, hname'⟩ := core_find hf
-  obtain rfl : tf = tf' := (eq_of_name (nodup_of_checked hc) htf' htf (hname'.trans hname.symm)).symm
+  obtain rfl : tf = tf' := (eq_of_name hc.compiled.nodup htf' htf (hname'.trans hname.symm)).symm
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ : es = es' ∧ vs = vs' := by simpa using hw'
   -- the callee's run, or its phantom for an untaken call
@@ -640,10 +640,10 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   have hloop := core_loop_eq hc c.f
   obtain ⟨tf2, htf2, rfl, hname2⟩ := core_find hf2
   -- the checks
-  have hsites := ((compileChecked_loop hc W rfl tf htf).2 pf hpa)
+  have hsites := hc.loop tf htf pf hpa
   simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hsites
   have hsite := (hsites.1.1 cs hcs).1
-  have hfn := (compileChecked_loop hc W rfl tf2 htf2).1
+  have hfn := hc.loopFn tf2 htf2
   unfold LoopRes
   unfold siteOk at hsite
   rcases hcl0 : cs.loop with _ | cnt

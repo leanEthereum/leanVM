@@ -455,7 +455,7 @@ theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb :
 
 theorem hintsAt_eq (X : IW) {pos : ℕ} (hpos : pos < X.l.code.size) :
     hintsAt X.cx pos = X.l.code[pos].hints := by
-  simp [hintsAt, cx, hpos]
+  simp [hintsAt, cx, Lowered.hintsAt, hpos]
 
 /-- The core hint a core placed hint fires with (`firedOk`). -/
 theorem firedOk_at {cx : MCx} {hs1 hs2 : List LHint} {rh : RHint} {fired : List Core.Hint}

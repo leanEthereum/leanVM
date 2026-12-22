@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Complete.ExecTrack
 /-!
 # One instance's tracked walk
 
-An instance `I` of function `tf` (placed as `pf`, its hoisted code `l`) at frame `I.fp` runs on a
+An instance `I` of function `tf` (placed as `pf`, its code with its hints `l`) at frame `I.fp` runs on a
 memory `L` covering the honest writes of the run `T` (the honest memory extended by its hints'
 words), with the executor's table `C`. The walk goes along the placed
 body (`cplL`, the instructions' meaning on `L`), the modedness check (`chkL`) and the core path
@@ -44,7 +44,7 @@ open LeanVM.Guest.Memory (splice)
 @[expose] public section
 
 /-- **One instance's walk**: the run and the memory it runs on, the executor's table and streams,
-the instance and its function, placed and hoisted, its path, and its place in the run's steps and
+the instance and its function, placed and with its hints, its path, and its place in the run's steps and
 pops. -/
 structure IW where
   κ₀ : ℕ
@@ -102,7 +102,7 @@ noncomputable abbrev Γ : Site (logMem (X.T.total X.W.fsB)) := World.cplSite (Wo
 /-- The modedness check's context (`modedB`'s). -/
 def cx : MCx :=
   ⟨X.pf.locs, (blockCells X.pf.locs ({}, {}) X.tf.core.body).1,
-    (blockCells X.pf.locs ({}, {}) X.tf.core.body).2, X.l.code.map (·.hints),
+    (blockCells X.pf.locs ({}, {}) X.tf.core.body).2, X.l.hintsAt,
     constPow X.tf.core.body⟩
 
 /-- The executor's hint of a hint of the function. -/
@@ -132,7 +132,7 @@ def CAOk (H : List LHint) : Prop :=
 /-! ## What the walk assumes -/
 
 /-- **What the walk of one instance assumes**: the executor's table at the function's code
-(its instructions, the hoisted hints resolved), the code loaded, the instance in the run, its
+(its instructions, the hints resolved), the code loaded, the instance in the run, its
 values' words in its frame, the run moded, exact, its pops the streams, its heap runs within
 the memory, D/E and C's reservations of the instance's `HeapBuf`s. -/
 structure Ok : Prop where
@@ -146,7 +146,7 @@ structure Ok : Prop where
     LeanVM.Prover.Exec.OpOf (X.prog.instructions ⟨i, hi⟩) X.C.ops[i]
   /-- The jump tables within the memory. -/
   tablesU : ∀ s < X.W.slots.size, X.W.layout.tablesBase + s < X.U
-  /-- The executor's hints at each instruction of the function are the hoisted code's. -/
+  /-- The executor's hints at each instruction of the function are the ones its code has. -/
   hints : ∀ pos (h : pos < X.l.code.size), X.C.hints[X.pc0 + pos]? = some (X.l.code[pos].hints.map X.xh)
   /-- The program holds the code from the entry. -/
   loaded : Loaded X.prog X.Γ (X.l.code.toList.map (·.op))

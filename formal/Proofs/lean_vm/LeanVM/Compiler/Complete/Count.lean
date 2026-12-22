@@ -32,6 +32,13 @@ def ctrlSplit : List Stmt → Option (Stmt × List Stmt)
   | .atom _ :: cs => ctrlSplit cs
   | s :: cs => some (s, cs)
 
+/-- The cursor at a control statement after a core statement that is not an atom. -/
+theorem ctrlSplit_ctl {s : Stmt} (hs : ∀ a, s ≠ .atom a) (cs : List Stmt) :
+    ctrlSplit (s :: cs) = some (s, cs) := by
+  cases s with
+  | atom a => exact absurd rfl (hs a)
+  | _ => rfl
+
 /-- The opcode a labelled instruction assembles to. -/
 def lopCode : LOp → Opcode
   | .mulNextFrame .. => .mulNative

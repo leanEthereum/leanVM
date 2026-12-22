@@ -17,7 +17,7 @@ its callees' entries. `ts_chain_env`: CtlStmt's chain clause, `ts_chain` with it
 so bounded. `ts_disp`: CtlStmt's dispatch clause: the check's state through the dispatch
 (`disp_parse`), its head's hints then the shared frame's reservation (`Ok.resSel_hintAt`, C's
 dispatch part), its stores, header and table read (`dispatchPre_fold`), the jump to the picked
-callee's entry (its slot's word on the honest memory, `jt_honestB`), the callee's run (its
+callee's entry (its slot's word on the honest memory), the callee's run (its
 `InstTracked` from the instance's environment) and the returned words read back (`Ok.call_post`).
 -/
 
@@ -32,13 +32,12 @@ namespace IW
 variable {X : IW} {ck : List (Opcode → ℕ)}
 
 /-- **A jump table a function reads is within the slots**, a dispatch's slots its callees'
-entries (the checked back end's `tablesB`). -/
+entries (`World.Checked.tables`). -/
 theorem Env.tables (hE : X.Env ck) {t : ℕ × List (Option FnId)} (ht : t ∈ tablesOf X.pf.fn.body) :
     t.1 + t.2.length ≤ X.W.slots.size ∧
       ∀ i f, t.2[i]? = some (some f) → X.W.slots[t.1 + i]? = some (.entry f) := by
-  obtain ⟨p, a, hp, hWp, hW, hs, -⟩ := hE.comp
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
-  have hb := List.all_eq_true.mp (compileChecked_slots hW X.W rfl X.tf htf X.pf hpa) t ht
+  have hb := List.all_eq_true.mp (hE.chk.tables X.tf htf X.pf hpa) t ht
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hb
   refine ⟨hb.1, fun i f hi => ?_⟩
   have hm : (some f, i) ∈ t.2.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
@@ -251,12 +250,11 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   obtain ⟨hkfp, hks1⟩ := ksOf_cons hks
   obtain ⟨k, hkk, hkn, hkv⟩ := (kidsValid_getW hE.kidsValid).2 _ cl hcj
   obtain ⟨htfX, hname, hpa, -⟩ := fnOf_spec hE.fnOf
-  obtain ⟨p0, a0, hp0, hWp0, hW0, hs0, -⟩ := hE.comp
-  have hl0 := (compileChecked_ok hW0).1
-  obtain ⟨hsz0, -⟩ := compileTraced_program hp0 hWp0 hl0
-  have hWc : X.W.Compiled := compiled_of_checked hW0 (hsz0.symm.trans hs0)
+  have hW0 := hE.chk
+  have hWc := hW0.compiled
   have hstat := dispatch_static hW0 htfX hpa hds
-  obtain ⟨hdok, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧ callees.contains X.tf.core.id = false := by
+  obtain ⟨hdok, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧
+      callees.contains X.tf.core.id = false := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hl
     simpa using hl.1.2 _ hds
@@ -312,7 +310,8 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hsel : X.SelIn x first := ⟨j, hMx, by omega⟩
   -- the reservation (C)
   obtain ⟨rd0, hH0⟩ := hE.honest
-  have hresv := ((hE.hC X.W hW0 X.hdr rd0 X.T hE.main hH0 X.L hE.covers hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids hX.node X.tf
+  have hresv := ((hE.hC X.W hW0 X.hdr rd0 X.T hE.main hH0 X.L hE.covers hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids
+    hX.node X.tf
     htfX hname X.pf hpa X.es X.vs hX.walk).2 nc cl k _ hcj hkk hkp).2 rfl (callees, nfp, x) hds j
     (List.getElem?_eq_getElem hj) (hstat.1 _ (List.getElem_mem hj)) (by have := hstat.2; simp only at this; omega)
     (by rw [← hJfp]; exact hnfpM) hMx
@@ -466,7 +465,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hJn : J.t.name = callees[j] := by rw [hJt]; rfl
   have hJm : J.t.name ≠ 1 := by
     rw [hJn]; exact no_main_call hWc htfX hX.walk cl (List.mem_of_getElem? hcj)
-  have hnd := nodup_of_checked hW0
+  have hnd := hWc.nodup
   have hcur5 : st5.cur = none := by
     have := (show SameQ s2 ({ s2 with res := true }.add nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans hq5
     rw [this.2.1, (fireH_cur h2).1]; exact drain_cur h1

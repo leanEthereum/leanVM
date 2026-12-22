@@ -144,7 +144,7 @@ variable {X : IW} {ck : List (Opcode → ℕ)}
 theorem Env.not_last (hX : X.Ok) (hE : X.Env ck) {en1 : List Ev} {e : Ev} {cl : Call}
     (he : e.call? = some cl) (hpfx : en1 ++ [e] <+: X.es) (hf : cl.f ≠ X.f)
     (hl : X.W.core.loop X.f = true) : (calls en1).length + 1 < X.kids.length := by
-  obtain ⟨p, a, -, -, hc, -, -⟩ := hE.comp
+  have hc := hE.chk
   obtain ⟨htf, -, -, -⟩ := fnOf_spec hE.fnOf
   obtain ⟨en0, e0, cl0, hes, he0, hf0⟩ := loop_last_self hc htf hl hX.walk
   rw [(kidsValid_getW hE.kidsValid).1]
@@ -247,13 +247,12 @@ theorem Ok.kid_preId (hX : X.Ok) (en : List Ev) :
 /-- **A function's entry is within the program.** -/
 theorem Env.ent_lt (hX : X.Ok) (hE : X.Env ck) {tf : TracedFn} (htf : tf ∈ X.W.p) :
     X.W.ent tf.core.id < X.C.ops.size := by
-  obtain ⟨p, a, hp, hWp, hW, hs, hCtx⟩ := hE.comp
-  have hl0 := (compileChecked_ok hW).1
-  obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
-  have hWc : X.W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
+  obtain ⟨a, hp, hCtx⟩ := hE.comp
+  have hW := hE.chk
+  have hWc := hW.compiled
   obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hWc htf
-  obtain ⟨l, hl, -⟩ := ((hE.hB p a hp X.W hWp hW hs).2 X.streams X.C hCtx).2 tf htf pf hpa
-  obtain ⟨hload, -⟩ := code_table hp hWp hW hs hpa hl
+  obtain ⟨l, hl, -⟩ := ((hE.hB a X.W hp hW).2 X.streams X.C hCtx).2 tf htf pf hpa
+  obtain ⟨hload, -⟩ := code_table hp hWc hpa hl.ops
   have hf := (hload X.L).fits
   have e : (World.cplSite (World.withL X.W X.L) tf.core.id).pc0 = X.W.ent tf.core.id := rfl
   rw [e] at hf
@@ -292,7 +291,7 @@ theorem Ok.call_res (hX : X.Ok) (hE : X.Env ck) {en : List Ev} {e : Ev} {cl : Ca
       X.M (X.fp + c.args[i]) = X.σ cl.args[i]) :
     ResVal X.M X.U X.fp (X.nxtOf X.bufs.length (calls en).length) (k.block X.W.fsB X.W.core.loop)
       (X.xh (callRes c)) := by
-  obtain ⟨p, a, hp, hWp, hW, hs, -⟩ := hE.comp
+  have hW := hE.chk
   obtain ⟨rd0, hH⟩ := hE.honest
   obtain ⟨htf, hname, hpa, -⟩ := fnOf_spec hE.fnOf
   have hcj := calls_getElem_of_prefix he hpfx
@@ -435,7 +434,8 @@ theorem kss_headD {nc : ℕ} {k : Tree} (hk : X.kids[nc]? = some k) :
   rw [stepsKids_get _ _ 0 _ _ k hk]
   simp
 
-theorem kps_headD {nc : ℕ} {k : Tree} (hk : X.kids[nc]? = some k) : (X.kps.drop nc).headD [] = k.pops X.W.core X.rd := by
+theorem kps_headD {nc : ℕ} {k : Tree} (hk : X.kids[nc]? = some k) :
+    (X.kps.drop nc).headD [] = k.pops X.W.core X.rd := by
   unfold kps
   rw [popsKids_get _ _ _ _ k hk]
   rfl
@@ -608,7 +608,8 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       by_cases hz : X.σ cv = 0
       · obtain ⟨hpf, hpk⟩ := PathK.stmt (E := [.inK cv, .skip c.callee args]) hp (by rw [walk1]; simp [hz])
         rw [show [Ev.inK cv, .skip c.callee args] = [.inK cv] ++ [.skip c.callee args] from rfl, hpfK] at hpf hpk
-        have hI := hEn X hX _ _ _ st2 a2 (.inK cv) hI2 hcur2 ((List.prefix_append _ _).trans hpf) rfl (fun x h => by cases h) (by
+        have hI := hEn X hX _ _ _ st2 a2 (.inK cv) hI2 hcur2 ((List.prefix_append _ _).trans hpf) rfl
+          (fun x h => by cases h) (by
             intro v hv cc hcc
             simp only [Ev.names, Ev.uses, List.mem_singleton] at hv
             subst hv
@@ -619,7 +620,8 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       · obtain ⟨hpf, hpk⟩ := PathK.stmt (E := [.inK cv, .call c.callee args []]) hp (by rw [walk1]; simp [hz])
         rw [show [Ev.inK cv, .call c.callee args []] = [.inK cv] ++ [.call c.callee args []] from rfl, hpfK]
           at hpf hpk
-        have hI := hEn X hX _ _ _ st2 a2 (.inK cv) hI2 hcur2 ((List.prefix_append _ _).trans hpf) rfl (fun x h => by cases h) (by
+        have hI := hEn X hX _ _ _ st2 a2 (.inK cv) hI2 hcur2 ((List.prefix_append _ _).trans hpf) rfl
+          (fun x h => by cases h) (by
             intro v hv cc hcc
             simp only [Ev.names, Ev.uses, List.mem_singleton] at hv
             subst hv
@@ -671,7 +673,8 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
   have hargs : ∀ i (hi : i < cl.args.length) (hi' : i < c.args.length),
       X.M (X.fp + c.args[i]) = X.σ cl.args[i] := by
     intro i hi hi'
-    obtain ⟨hsrc, -, v3, hv3, hr⟩ := Ok.tail_store hX htl hatP hseg hkf hkle (off := argBase + i) (src := c.args[i]) (mode := .cell) (by
+    obtain ⟨hsrc, -, v3, hv3, hr⟩ := Ok.tail_store hX htl hatP hseg hkf hkle (off := argBase + i) (src := c.args[i])
+      (mode := .cell) (by
       simp only [callTail, List.mem_append, List.mem_map]
       exact Or.inl ⟨(c.args[i], i), List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hi'), rfl⟩)
     have e1 : X.L.read (g ^ (J.fp + (argBase + i))) = some (X.σ cl.args[i]) :=
@@ -827,14 +830,11 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     obtain rfl : pc' = X.W.ent c.callee := gpow_inj (by omega) (by omega) e1
     obtain rfl : fp' = J.fp := gpow_inj (by omega) (by omega) e2
     have hJn : J.t.name = c.callee := by rw [hJt, ← hg]; rfl
-    obtain ⟨p0, a0, hp0, hWp0, hW0, hs0, -⟩ := hE.comp
-    have hl0 := (compileChecked_ok hW0).1
-    obtain ⟨hsz0, -⟩ := compileTraced_program hp0 hWp0 hl0
-    have hWc : X.W.Compiled := compiled_of_checked hW0 (hsz0.symm.trans hs0)
+    have hWc := hE.chk.compiled
     obtain ⟨htfX, -, -, -⟩ := fnOf_spec hE.fnOf
     have hJm : J.t.name ≠ 1 := by
       rw [hJn, ← hcf]; exact no_main_call hWc htfX hX.walk cl (List.mem_of_getElem? hcj)
-    have hnd := nodup_of_checked hW0
+    have hnd := hWc.nodup
     have hsto : ∀ off, (off = 0 ∨ off = 1 ∨ (c.loop.isSome = true ∧ off = 2 + c.args.length) ∨
         st4.hasH c.nfp off = true) → (storesSt c st4).hasH c.nfp off = true := by
       intro off hoff
@@ -888,7 +888,8 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
             (hsto _ (Or.inr (Or.inr (Or.inl ⟨hls, rfl⟩))))
       tables := hI4.tables
       written := hpre'
-      ret := fun _ => ⟨X.pc0 + (pos + (callPre c).length + 1), X.fp, by rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
+      ret := fun _ => ⟨X.pc0 + (pos + (callPre c).length + 1), X.fp,
+        by rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
         by have := hX.next_lt hatJ; omega, hX.fp_lt⟩ }
     obtain ⟨post1, hplace⟩ := hX.kid_place he hpfx1 hkk
     obtain ⟨post2, hpplace⟩ := hX.kid_pplace he hpfx1 hkk

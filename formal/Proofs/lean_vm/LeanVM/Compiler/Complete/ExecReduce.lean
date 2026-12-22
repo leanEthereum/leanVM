@@ -51,10 +51,10 @@ theorem run_steps_le_counts {κ : ℕ} {prog : LeanIsaProgram} {M : MemoryImage 
 /-- **The executor's completeness on the back end's programs, from its pieces.** -/
 theorem program_exec_complete_of (hB : HintTableStmt) (hC : ReserveStmt) (hD : HintWordsStmt)
     (hA : TrackedRunStmt) : ProgramExecCompleteStmt := by
-  intro p a hp κ₀ W hWp hW hs keyed hdr T M hR streams hE input h0 h1
-  have hdec := (hB p a hp W hWp hW hs).1
+  intro a κ₀ W hp hW keyed hdr T M hR streams hE input h0 h1
+  have hdec := (hB a W hp hW).1
   obtain ⟨ν, L, c, hc, hcle, hr0, hr1, hmf, ht⟩ :=
-    hA hB hC hD p a hp W hWp hW hs keyed hdr T M hR streams hE
+    hA hB hC hD a W hp hW keyed hdr T M hR streams hE
   have htot : (reT W T ν).total W.fsB = T.total W.fsB := total_retemp _ _
   have hbud := hE.budget ν
   obtain ⟨n, hn, hcn⟩ := hc

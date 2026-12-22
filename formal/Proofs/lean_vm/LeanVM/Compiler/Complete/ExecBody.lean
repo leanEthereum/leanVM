@@ -15,8 +15,7 @@ public import LeanVM.Compiler.Complete.ExecIte
 `Run.lean`'s structural induction, tracked: a block is a statement then a block (`tl_cons`) or
 empty (`tl_nil`); an instruction (`ts_op`) and a return (`ts_ret`) are tracked by A1's statements;
 a branch runs tracked given its two blocks, a chain given its arms' blocks, and the calls, a loop
-helper's closing call, a fused dispatch and `main`'s end as given (`Hite`, `Hchain`, `Hcall`,
-`Hloop`, `Hdisp`, `Hhalt`).
+helper's closing call, a fused dispatch and `main`'s end as given.
 -/
 
 namespace LeanVM.Compiler.Complete

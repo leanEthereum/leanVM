@@ -77,13 +77,9 @@ theorem TSeg.final_le {n pc fp pc' fp' : ℕ} {a a' : Track}
 end Lemmas
 
 /-- `a.mainFrame` is `main`'s frame in the layout. -/
-theorem mainFrame_eq {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a)
-    {κ₀ : ℕ} {W : World κ₀} (hp : W.p = withConstTable p)
-    (hl : lowerProgram W.p = .ok (W.fns, W.slots)) :
+theorem mainFrame_eq {κ₀ : ℕ} {W : World κ₀} {a : Assembled} (h : W.Hoists a) :
     a.mainFrame = W.layout.frame.getD 1 0 := by
-  obtain ⟨fns, slots, fns', hlo, hk, rfl⟩ := compileTraced_code h
-  rw [← hp, hl] at hlo
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hlo)
+  obtain ⟨fns', -, rfl, hk⟩ := h.parts
   have hd := map_dropHints_of_opsKey hk
   have key : ∀ fs : List Lowered, (assemble fs W.slots).mainFrame =
       (layout (withTables fs W.slots).1 (withTables fs W.slots).2).1.frame.getD 1 0 := by
@@ -102,11 +98,10 @@ theorem mainFrame_eq {p : List TracedFn} {a : Assembled} (h : compileTraced p = 
 
 /-- **The whole tracked run**, from the instances' and the prologue's. -/
 theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt := by
-  intro hB hC hD p a hp κ₀ W hWp hW hs keyed hdr T M hR streams hE
-  obtain ⟨hsz, hprog⟩ := compileTraced_program hp hWp (compileChecked_ok hW).1
-  have hP' : a.program W.logSize W.hl = W.prog := hprog W.logSize W.hl
-  have hWc : W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
-  have hCond := (compileChecked_ok hW).2 W rfl
+  intro hB hC hD a κ₀ W hp hW keyed hdr T M hR streams hE
+  have hP' : a.program W.logSize W.hl = W.prog := hp.program.2 W.logSize W.hl
+  have hWc := hW.compiled
+  have hCond := hW.conds
   obtain ⟨X, hXw, hXe⟩ := hE.ext
   obtain ⟨ν, rd, hH, hHX⟩ := honestAt_of_coreX hWc hCond (hdrB_keeps W) hR.valid hR.bufs hR.placed
     hR.loads hR.hdr0 hR.hdr1 hR.size hR.eqns X hXw
@@ -144,7 +139,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
       · exact absurd hnm (loop_ne_main hWc htf hl)
     have hfsB : W.fsB 1 = W.layout.frame.getD 1 0 := World.fsB_of_find ⟨tf, htf, hnm⟩
     have hmf : a.mainFrame = (reT W T ν).block W.fsB W.core.loop := by
-      rw [mainFrame_eq hp hWp (compileChecked_ok hW).1, hTc, block_node]
+      rw [mainFrame_eq hp, hTc, block_node]
       simp only [nodeBlock, hloop, Bool.false_eq_true, ↓reduceIte, add_zero, hfsB]
     have hmfT : a.mainFrame ≤ (reT W T ν).total W.fsB := by
       rw [hmf, hTc, block_node, total_node]
@@ -163,12 +158,12 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
         simp only [nodeBlock, hloop, Bool.false_eq_true, ↓reduceIte, add_zero]
       rw [this]; exact hR.frame
     · intro C n hCtx hrun
-      have hpro := ((hB p a hp W hWp hW hs).2 streams C hCtx).1
+      have hpro := ((hB a W hp hW).2 streams C hCtx).1
       rw [hP'] at hCtx hrun ⊢
       set a0 : Track := ⟨(· < 2), a.mainFrame, fun _ ↦ 0⟩ with ha0
       have hseg := hseg0 (advOf a streams) C hCtx hpro a0
       have hIt' : I.t = .node 1 σ bufs kids := by rw [hIt, hTc]
-      have hIT := inst_tracked (T := reT W T ν) hA hB hC hD hp hWp hW hs
+      have hIT := inst_tracked (T := reT W T ν) hA hB hC hD hp hW
         (by rw [reT, name_retemp]; exact hR.main) hH hL hκ (by rw [htot]; exact hR.total28) hm (hE.placed ν) hx hst
         (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) 1 σ bufs
         kids hIt' [] [] []

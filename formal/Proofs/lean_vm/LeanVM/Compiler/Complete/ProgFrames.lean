@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Compiler.Complete.ProgJt
 public import LeanVM.Compiler.Complete.PathRun
-public import LeanVM.Compiler.Complete.FrameWordsDone
 public import LeanVM.Compiler.Complete.Consts
 
 /-!
@@ -17,13 +16,11 @@ public import LeanVM.Compiler.Complete.Consts
 
 `FHB W`: an instance of `f` at frame `fp` holds the frame its placement's frame family `famB`
 asks (`FrameOK`), and its `frameAddr`s point at their cells. `famB_ok`: under the per-function
-conditions, `famB` is a frame family `FrameConsistentStmt` gives (`frameConsistent_of_words
-frameWords`). `frame_covers`: on any memory covering the honest writes at the back end's data (the
-honest memory, or an extension of it), every running
-instance holds `FHB`: its own cells are the family's words, its header the caller's `hdrB` (of
-`K` but for `main`), each callee's frame its header, its arguments (a running callee's family
-words at its parameters' cells, a phantom's written ones) and a registered loop helper's own
-pointer, and a loop helper's last callee frame right after its own.
+conditions, `famB` is a frame family `FnConds.frame` gives. `frame_covers`: on any memory covering the honest writes at
+the back end's data (the honest memory, or an extension of it), every running instance holds `FHB`: its own cells are
+the family's words, its header the caller's `hdrB` (of `K` but for `main`), each callee's frame its header, its
+arguments (a running callee's family words at its parameters' cells, a phantom's written ones) and a registered loop
+helper's own pointer, and a loop helper's last callee frame right after its own.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -43,13 +40,11 @@ section
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-/-- **The frame family of the back end's data is one `FrameConsistentStmt` gives.** -/
-theorem famB_ok (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hC : FnConds W tf)
+/-- **The frame family of the back end's data is one `FnConds.frame` gives.** -/
+theorem famB_ok {tf : TracedFn} (hC : FnConds W tf)
     {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     (kfps : List ℕ) (hdr : E × E) : FSOk W tf pf fp kfps hdr (W.famB tf pf fp kfps hdr) := by
-  have hex : ∃ FS, FSOk W tf pf fp kfps hdr FS :=
-    frameConsistent_of_words frameWords W hW tf htf hC.isScoped pf hpa (hC.tmps pf hpa) hC.noSelf
-      fp hfp kfps hdr
+  have hex : ∃ FS, FSOk W tf pf fp kfps hdr FS := hC.frame pf hpa fp hfp kfps hdr
   unfold World.famB
   split
   · next h => exact Classical.choose_spec h
@@ -272,7 +267,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       rw [this]
       unfold World.cellB
       rw [(fnOf_spec hfo').2.2.2]
-    have hok := famB_ok hW htf' (hC tf' htf') hpa'
+    have hok := famB_ok (hC tf' htf') hpa'
       (fun h => hmJ.resolve_left (fun h' => h' h)) J.kidFps J.hdr
     exact ⟨es', vs', hw', hev, hk, hadd, (hok.2 σ' es' vs' hw' hadd).1 _ hev⟩
   obtain ⟨es', vs', hw', hev, hk, hadd, hcl⟩ := inst hI htf ht
@@ -394,7 +389,7 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     simp only [Tree.name]
     rw [fsB_fn hW htf hpa hmn]
   · intro c hc x hx hk
-    have hCo := lowerProgram_consts hW.1
+    have hCo := hW.consts
     have hpar := insts_consts (rd := rd) (fs := W.fsB) (lp := W.core.loop)
       (H := W.hdrB) hCo T _ hdr hH.toHonest.valid
       (by rw [hT, ConstsOk.main hCo]; intro x hx; cases hx) I hI

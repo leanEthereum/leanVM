@@ -17,7 +17,7 @@ public import LeanVM.Compiler.Complete.ExecOpStep
 # An instance's run tracked
 
 `ok_of_env`: an instance in its run (`IW.Env`) at its place in the run's steps and pops holds
-`IW.Ok`: the hoisted code laid out (`code_table`), the executor's table and hints (B), the frame
+`IW.Ok`: the code laid out (`code_table`), the executor's table and hints (B), the frame
 words (the frame family on the memory covering the honest writes, `famB_ok`, `frame_covers`; a heap pointer kept
 shifted has its `frameAddr` on the path before it, `ptrsB_path`, so its cell holds the frame's
 address, `famB_addrShift`), C's reservations, D/E, the instance's steps and pops woven with its
@@ -38,34 +38,6 @@ open LeanVM.Guest.Memory (splice)
 @[expose] public section
 
 /-! ## Lemmas -/
-
-theorem sigTable_some : ∀ (p : List TracedFn) (m : FMap (ℕ × ℕ)) (g : FnId),
-    ((m[g]?).isSome ∨ ∃ tf ∈ p, tf.core.id = g) →
-    ((p.foldl (fun m tf => m.insert tf.core.id (sigOf tf)) m)[g]?).isSome
-  | [], m, g, h => by simpa using h
-  | tf :: p, m, g, h => by
-      refine sigTable_some p _ g ?_
-      rcases h with h | ⟨tf', htf', hn⟩
-      · left
-        rw [KMap.getElem?_insert]
-        split
-        · rfl
-        · exact h
-      · rcases List.mem_cons.mp htf' with rfl | htf'
-        · left
-          rw [KMap.getElem?_insert]
-          split
-          · rfl
-          · next hne => exact absurd hn.symm hne
-        · exact Or.inr ⟨tf', htf', hn⟩
-
-/-- A function's signature in the program's table is its own. -/
-theorem sigTable_self {p : List TracedFn} (hnd : (p.map (·.core.id)).Nodup) {tf : TracedFn}
-    (htf : tf ∈ p) : (sigTable p)[tf.core.id]? = some (sigOf tf) := by
-  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (sigTable_some p {} tf.core.id (Or.inr ⟨tf, htf, rfl⟩))
-  have hs' : (sigTable p)[tf.core.id]? = some s := hs
-  obtain ⟨tf', htf', hn, rfl⟩ := sigTable_get hs'
-  rw [hs', eq_of_name hnd htf' htf hn]
 
 mutual
 /-- The steps of a tree at call path `id` are its subtree's. -/
@@ -271,20 +243,17 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     (hplace : ∃ post, X.T.steps X.W.core [] = X.pre ++ X.I.t.steps X.W.core X.id ++ post)
     (hpplace : ∃ post, X.T.pops X.W.core X.rd = X.pops ++ X.I.t.pops X.W.core X.rd ++ post)
     (hpreId : ∀ s ∈ X.pre, ¬ X.id <+: s.id) : X.Ok := by
-  obtain ⟨p, a, hp, hWp, hW, hs, hCtx⟩ := hE.comp
+  obtain ⟨a, hp, hCtx⟩ := hE.comp
+  have hW := hE.chk
   obtain ⟨rd0, hH⟩ := hE.honest
-  have hl0 := (compileChecked_ok hW).1
-  obtain ⟨hsz, hprog⟩ := compileTraced_program hp hWp hl0
-  have hP' : a.program X.W.logSize X.W.hl = X.W.prog := hprog X.W.logSize X.W.hl
-  have hWc : X.W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
-  have hCond := (compileChecked_ok hW).2 X.W rfl
-  have hnd := nodup_of_checked hW
+  have hP' : a.program X.W.logSize X.W.hl = X.W.prog := hp.program.2 X.W.logSize X.W.hl
+  have hWc := hW.compiled
+  have hCond := hW.conds
+  have hnd := hWc.nodup
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
   have hCtx' : Ctx.of X.W.prog (advOf a X.streams) = .ok X.C := by rw [← hP']; exact hCtx
   obtain ⟨hops, hspec⟩ := ctx_of_spec hCtx'
-  have hl : hoistFn (((sigTable X.W.p)[X.tf.core.id]?).map (·.1) |>.getD 0) X.pf.fn = .ok X.l := by
-    rw [sigTable_self hnd htf]; exact hE.hoist
-  obtain ⟨hload, hoff⟩ := code_table hp hWp hW hs hpa hl
+  obtain ⟨hload, hoff⟩ := code_table hp hWc hpa hE.hinted.ops
   have hL := hload X.L
   have hI := hE.inst
   -- the instance's evaluation on the memory
@@ -377,13 +346,10 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       · rw [hTc] at hv0; exact hv0.elim
     hints := by
       intro pos hpos
-      obtain ⟨l', hl', hh⟩ := ((hE.hB p a hp X.W hWp hW hs).2 X.streams X.C hCtx).2 X.tf htf X.pf hpa
-      rw [hl] at hl'
-      obtain rfl := Except.ok.inj hl'
-      exact hh pos hpos
+      exact hE.hints pos hpos
     loaded := hL
     codeOps := by
-      have hk := congrArg (fun q => q.2.1.toList) (hoistFn_ops hE.hoist)
+      have hk := congrArg (fun q => q.2.1.toList) (hE.hinted.ops)
       simp only [opsKey, Array.toList_map] at hk
       rw [hk]
       exact emitFn_ops _
@@ -404,14 +370,14 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     shifted := by
       intro a' v hav hpv n e hl
       have hptrs : ptrsB X.tf X.pf = true := by
-        have := hE.checked
+        have := hE.hinted.moded X.tf htf hpa.2
         simp only [modedB, Bool.and_eq_true] at this
         exact this.1
       obtain ⟨run, hfa⟩ := ptrsB_path hptrs hE.walk hav hpv hl
-      obtain ⟨h2, hn, he, hΨ⟩ := famB_addrShift hWc htf (hCond X.tf htf) hpa hmain0 X.I.kidFps X.I.hdr
+      obtain ⟨h2, hn, he, hΨ⟩ := famB_addrShift (hCond X.tf htf) hpa hmain0 X.I.kidFps X.I.hdr
         hE.walk haddr ⟨X.rd, hholds⟩ hfa hl
-      obtain ⟨ti, ti', hpl⟩ := placed_of hWc htf hpa
-      obtain ⟨r0, rs, rfl, hr0⟩ := placeFn_addrBase hpl (walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa)) hl
+      obtain ⟨r0, rs, rfl, hr0⟩ := ((hCond X.tf htf).runs X.pf hpa _ _
+        (walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa))).1.addrBase hl
       have hq : (v, r0) ∈ addrs X.es := List.mem_filterMap.mpr ⟨_, hfa, rfl⟩
       have hσv := haddr _ hq
       simp only at hσv
@@ -431,8 +397,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
         | cons r rs => exact ⟨r, rs, rfl⟩
       have hatom : Atom.frameAddr p (r :: rs) ∈ atomsOfL X.tf.core.body :=
         walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa)
-      obtain ⟨ti, ti', hpl⟩ := placed_of hWc htf hpa
-      obtain ⟨b, hb⟩ := placeFn_runs hpl hatom
+      obtain ⟨⟨b, hb, -⟩, -⟩ := (hCond X.tf htf).runs X.pf hpa _ _ hatom
       have hq : (p, r) ∈ addrs X.es := List.mem_filterMap.mpr ⟨_, hfa, rfl⟩
       have hσp := haddr _ hq
       have hr0 : cellP X.pf.locs r = some b := by
@@ -534,13 +499,11 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k <
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/
 theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
-  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T L streams C hT hH hLc h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
+  intro hB hC hD a κ₀ W hp hW hdr rd T L streams C hT hH hLc h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
     bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
-  have hl0 := (compileChecked_ok hW).1
-  obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
-  have hWc : W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
-  have hCond := (compileChecked_ok hW).2 W rfl
-  have hnd := nodup_of_checked hW
+  have hWc := hW.compiled
+  have hCond := hW.conds
+  have hnd := hWc.nodup
   -- the instance's function and path
   obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core L.read args rets := by
     rcases hLc.inst_good hH.toHonest hI with hg | ⟨f', σ', hph⟩
@@ -551,11 +514,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
   obtain ⟨tf, htf, rfl, hnm⟩ := core_find hf
   subst hnm
   obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hWc htf
-  obtain ⟨l, hl', -⟩ := ((hB p a hp W hWp hW hs).2 streams C hCtx).2 tf htf pf hpa
-  have hl : hoistFn (sigOf tf).1 pf.fn = .ok l := by
-    have := hl'
-    rw [sigTable_self hnd htf] at this
-    exact this
+  obtain ⟨l, hl, hints⟩ := ((hB a W hp hW).2 streams C hCtx).2 tf htf pf hpa
   have hfm : tf.core.id = 1 → I.fp = 0 := fun h =>
     ((insts_facts hWc T _ hdr hH.toHonest.valid I hI).2 (by rw [hIt]; exact h)).1
   have hmain_params : tf.core.id = 1 → tf.core.params = [] := by
@@ -615,10 +574,10 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     exact hcf i' c kfp hc hkfp ht
   -- the instance's walk
   let X : IW := ⟨κ₀, W, hdr, T, L, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops⟩
-  have hlp := compileChecked_loop hW W rfl tf htf
   have hE : X.Env ck := {
     hB := hB, hC := hC, hD := hD
-    comp := ⟨p, a, hp, hWp, hW, hs, hCtx⟩
+    chk := hW
+    comp := ⟨a, hp, hCtx⟩
     main := hT
     honest := ⟨rd, hH⟩
     covers := hLc
@@ -632,13 +591,13 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     dynBufs := hdy
     inst := hI
     fnOf := hfo
-    hoist := hl
-    checked := compileChecked_moded hW W rfl tf htf pf hpa
+    hinted := hl
+    hints := hints
     node := hIt
     walk := hw
     frame := hfok
-    loopFn := hlp.1
-    loopOk := hlp.2 pf hpa
+    loopFn := hW.loopFn tf htf
+    loopOk := hW.loop tf htf pf hpa
     kidsValid := hkv
     ckLen := (by simp [hck] : ck.length = (calls es).length)
     kidsRun := hK
@@ -647,12 +606,12 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
   have hX : X.Ok := IW.ok_of_env hE hplace hpplace hpreId
   -- the instructions' meaning on the memory
   have hcb : World.CplBody (World.withL W L) tf pf I.fp σ (I.kidFps.zip ck) :=
-    ((famB_ok hWc htf (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 L ck hfok
+    ((famB_ok (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 L ck hfok
       hholds (jt_covers hWc hT hH hLc) hK
   -- the check of the body from the entry state
-  have hmod := compileChecked_moded hW W rfl tf htf pf hpa
-  simp only [modedB, hl, Bool.and_eq_true, beq_iff_eq] at hmod
-  obtain ⟨-, -, hchk0⟩ := hmod
+  have hmod := hl.moded tf htf hpa.2
+  simp only [modedB, Bool.and_eq_true] at hmod
+  obtain ⟨-, hchk0⟩ := hmod
   obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp hchk0
   have hchk : chkL X.cx X.pf.fn.body 0 0 X.tf.core.body (entryS X.tf) = some st' := hst'
   have hrest := entryS_rest tf

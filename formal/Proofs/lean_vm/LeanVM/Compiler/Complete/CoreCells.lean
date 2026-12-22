@@ -7,9 +7,9 @@
 
 module
 
+public import LeanVM.Compiler.Complete.Tmps
 public import LeanVM.Compiler.Complete.ProgramCore
 public import LeanVM.Compiler.Complete.ProgFrames
-public import LeanVM.Compiler.Complete.InFrameFn
 
 /-!
 # The back end's cells at a core run
@@ -176,8 +176,7 @@ theorem cert_lt (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
   split at ht
   · next fn hf =>
     obtain ⟨tf, pf, htf, rfl, hfo, hpa, hn⟩ := temp_cellP hW hC hf ht
-    obtain ⟨ti, ti', hpl⟩ := placed_of hW htf hpa
-    obtain ⟨hb1, hb2⟩ := placeFn_inFrame _ _ _ _ tf pf hpl (hC tf htf).isScoped t _ hn
+    obtain ⟨hb1, hb2⟩ := (hC tf htf).tmpIn pf hpa t ht _ hn
     have hle := frame_le_fsB hW htf hpa
     rw [(fnOf_spec hfo).2.1] at hle
     exact ⟨hb1, lt_of_lt_of_le hb2 hle⟩

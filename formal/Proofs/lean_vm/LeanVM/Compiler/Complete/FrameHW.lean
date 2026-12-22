@@ -19,8 +19,8 @@ cell `n` of the frame `fp` below `size`; then a `SET` holds when its cell's word
 an `XOR`/`MUL` when its words add or multiply, a `DEREF` when the memory reads the word at the
 address its pointer word gives (a load, a callee frame cell, a jump table slot), a copy into the
 next frame when the memory holds the product there, a `KECCAK` when its words are related; the
-calls' segments when the callee frames hold their cells. The frame side's per-instruction relation
-`OpW` gives them for the walk's instance (`FrameOp.lean`, `opOK_instOf`).
+calls' segments when the callee frames hold their cells. The check of a placed function
+(`Check/Complete/Frame/`) gives them for its atoms.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -256,7 +256,8 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one pos 
     {args : List Cell} {consts : List (ℕ × ℕ × ℕ × ℕ)} (hs : 2 ≤ size) (hen : entry < size)
     (hnfp : nfp < size) (hone : one < size) (h1 : w one = 1)
     (hent : w entry = OffsetInstruction.immediateWord
-      (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.2)
+      (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.1
+      (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.2)
     (hargs : ∀ k (hk : k < args.length), consts.lookup k = none → args[k] < size ∧
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (fp + (Γ.frame + (argBase + k)))) = some (w args[k]))
@@ -298,7 +299,8 @@ theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp joinCell x entry first pos
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (kfp + (argBase + k))) = some (w args[k]))
     (hjw : w joinCell = OffsetInstruction.immediateWord
-      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).1 (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2.1
+      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).1
+      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2.1
       (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2.2)
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (kfp + 0)) = some (w joinCell) ∧

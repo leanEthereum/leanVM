@@ -76,14 +76,14 @@ theorem jt_fetch_all (hW : W.Compiled) :
     have hentry := layout_entry (withTables W.fns W.slots).2 hndw
       (pre := [_]) (f := { m with frameSize := m.frameSize + W.slots.size }) (post := rest) hsplit0
     have hgt := assemble_size_gt W.fns W.slots
-    rw [hsplit0, hW.2] at hgt
+    rw [hsplit0, hW.size] at hgt
     simp only [List.nil_append, totalSize_cons, Array.size_map, Array.size_zipIdx] at hgt
     refine ⟨?_, fun s hs => by omega, fun {s k} hsk => ?_⟩
     · rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmname]
       rw [show m.id = ({ m with frameSize := m.frameSize + W.slots.size }  : Lowered).id from rfl,
         hentry]
       simp [totalSize]
-    · have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.2 W.Pre W.Post
+    · have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.size W.Pre W.Post
       have hslt := (Array.getElem?_eq_some_iff.mp hsk).1
       have hf := hL.fetch s (by simpa [opsOf] using hslt)
       obtain ⟨hlt', hget⟩ := Array.getElem?_eq_some_iff.mp hsk

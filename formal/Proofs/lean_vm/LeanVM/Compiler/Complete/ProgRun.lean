@@ -48,11 +48,11 @@ theorem cplRun_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (keyed : 
   have htt : tf = tf' := eq_of_name (placed_names hW).2 htf htf' hn'.symm
   subst htt
   have hCt := hC tf htf
-  have hok := famB_ok hW htf hCt hpa hm kfps hdr
+  have hok := famB_ok hCt hpa hm kfps hdr
   obtain ⟨hcl, hrun⟩ := hok.2 σ es vs hw haddr
   have hcl' := hcl L.read hev
   have hbody := hrun L ck hfok hev hJT hK
-  obtain ⟨r, c, hr, hrunC, hle⟩ := fnCompleteStmt (World.withL W L) hW tf htf pf hpa fp hm σ
+  obtain ⟨r, c, hr, hrunC, hle⟩ := fnCompleteStmt (World.withL W L) (hW.withL L) tf htf pf hpa fp hm σ
     (kfps.zip ck) hbody
   have hlen : kfps.length = ck.length := by rw [hfok.len, hK.1]
   have hzip : (kfps.zip ck).map Prod.snd = ck := List.map_snd_zip (by omega)

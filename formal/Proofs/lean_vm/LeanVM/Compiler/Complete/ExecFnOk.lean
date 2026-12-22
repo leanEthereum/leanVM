@@ -1,8 +1,8 @@
 /-
   LeanVM.Compiler.Complete.ExecFnOk
 
-  What one instance's tracked walk assumes (`IW.Ok`), built from the pipeline (`compileTraced`,
-  `hoistFn`), the pieces B, C and D/E, and the honest memory of a run.
+  What one instance's tracked walk assumes (`IW.Ok`), built from the code with its hints
+  (`World.Hoists`), the pieces B, C and D/E, and the honest memory of a run.
 -/
 
 module
@@ -17,9 +17,9 @@ public import LeanVM.Compiler.Complete.Reserve
 /-!
 # The walk's assumptions at an instance
 
-* The hoisted code (`hoistFn`, as `compileTraced` runs it) is laid out in the assembled program at
-  the function's entry (`code_table`): loaded there, its instructions' offsets below `2^28` (the
-  pipeline's `checkCode`), so the executor's instruction at each is the labelled one (`lopOf_exec`).
+* The code with its hints (`World.Hoists`) is laid out in the assembled program at
+  the function's entry (`code_table`): loaded there, its instructions' offsets below `2^28` (a field
+  of `World.Hoists`), so the executor's instruction at each is the labelled one (`lopOf_exec`).
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -139,33 +139,19 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-/-- **The hoisted code of a function is laid out at its entry**: the program holds it there (on
+/-- **The code of a function is laid out at its entry**: the program holds it there (on
 any memory), and its instructions' offsets are below `2^28`. -/
-theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .ok a)
-    (hWp : W.p = withConstTable p) (hW : compileChecked W.p = .ok (W.fns, W.slots))
-    (hs : a.size = 2 ^ W.logSize) {tf : TracedFn} {pf : Placed} (hpa : World.PlacedAs W tf pf)
+theorem code_table {a : Assembled} (hp : W.Hoists a) (hWc : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (hpa : World.PlacedAs W tf pf)
     {l : Lowered}
-    (hl : hoistFn (((sigTable W.p)[tf.core.id]?).map (·.1) |>.getD 0) pf.fn = .ok l) :
+    (hl : opsKey l = opsKey (emitFn pf.fn).1) :
     (∀ {κ : ℕ} (L : MemoryImage κ), Loaded W.prog (World.cplSite (World.withL W L) tf.core.id)
       (l.code.toList.map (·.op))) ∧
     ∀ i (hi : i < l.code.size), offsetsOkB (resolveOp W.layout (W.ent tf.core.id)
       (W.layout.frame.getD tf.core.id 0) l.code[i].op) = true := by
-  obtain ⟨r, fns', hlp, hho, ha⟩ := compileTraced_parts hp
-  rw [← hWp] at hlp hho
-  have hl0 := (compileChecked_ok hW).1
-  have hlr : lowerProgram W.p = .ok (r.1.map fun pf => (emitFn pf.fn).1, r.2) := by
-    rw [lowerProgram_eq, hlp]
-    rfl
-  rw [hl0] at hlr
-  obtain ⟨hfns, hslots⟩ := Prod.mk.inj (Except.ok.inj hlr)
-  obtain ⟨t, hpp⟩ := lowerPlaced_ok hlp
-  have hplaced : W.placed = r.1 := by simp [World.placed, hpp]
-  have hko : fns'.map opsKey = W.fns.map opsKey := by
-    rw [hoistFns_ops hho, hfns, List.map_map, List.map_map]
-    rfl
+  have hs := hp.size_eq hWc
+  obtain ⟨fns', hho, ha, hko⟩ := hp.parts
   have hwt := withTables_opsKey hko W.slots
-  rw [← hslots] at ha
-  have hWc : W.Compiled := ⟨hl0, by rw [← (compileTraced_program hp hWp hl0).1]; exact hs⟩
   have hnd : ((withTables fns' W.slots).1.map (·.id)).Nodup := by
     rw [names_of_opsKey hwt.1]
     exact World.nodup hWc
@@ -174,13 +160,27 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
     rw [layout_opsKey hwt.1, hwt.2]
     rfl
   obtain ⟨hpm, hpn⟩ := hpa
-  rw [hplaced] at hpm
-  obtain ⟨l', hlm, hlh⟩ := hoistFns_mem hho pf.fn (List.mem_map_of_mem hpm)
-  rw [hpn, hl] at hlh
-  obtain rfl : l = l' := Except.ok.inj hlh
+  obtain ⟨l', hlm, hlh⟩ := hinted_mem hho pf hpm
+  have hk : l.code.map (·.op) = l'.code.map (·.op) := congrArg (·.2.1) (hl.trans hlh.ops.symm)
+  have hkl : l.code.toList.map (·.op) = l'.code.toList.map (·.op) := by
+    simpa only [Array.toList_map] using congrArg Array.toList hk
+  suffices hs' : (∀ {κ : ℕ} (L : MemoryImage κ), Loaded W.prog (World.cplSite (World.withL W L) tf.core.id)
+      (l'.code.toList.map (·.op))) ∧
+      ∀ i (hi : i < l'.code.size), offsetsOkB (resolveOp W.layout (W.ent tf.core.id)
+        (W.layout.frame.getD tf.core.id 0) l'.code[i].op) = true by
+    refine ⟨fun L => hkl ▸ hs'.1 L, fun i hi => ?_⟩
+    have hz : l.code.size = l'.code.size := by simpa using congrArg Array.size hk
+    have he : l.code[i].op = (l'.code[i]'(hz ▸ hi)).op := by
+      have := congrArg (·[i]?) hk
+      simpa [hi, hz ▸ hi] using this
+    rw [he]
+    exact hs'.2 i _
+  clear hk hkl hl
+  clear l
+  rename' l' => l
   have hln : l.id = tf.core.id := by
     rw [← hpn]
-    exact congrArg (·.1) (hoistFn_ops hl)
+    exact congrArg (·.1) hlh.ops
   obtain ⟨S, hSm⟩ := withTables_mem W.slots hlm
   obtain ⟨preH, postH, hsp⟩ := List.append_of_mem hSm
   have hent := layout_entry (withTables fns' W.slots).2 hnd hsp
@@ -198,7 +198,7 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
   have hsize : (assemble fns' W.slots).size = 2 ^ W.logSize := by rw [← ha]; exact hs
   have hprog : (assemble fns' W.slots).program W.logSize W.hl = W.prog := by
     rw [← ha]
-    exact (compileTraced_program hp hWp hl0).2 W.logSize W.hl
+    exact hp.program.2 W.logSize W.hl
   refine ⟨fun {κ} L => ?_, fun i hi => ?_⟩
   · have hL := loaded_of_assemble L hnd hsp W.hl hsize (fun _ _ => True) (fun _ _ => True)
     rw [hprog] at hL
@@ -231,7 +231,7 @@ theorem code_table {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .
       simp only [resolvedFn, List.mem_map]
       refine ⟨l.code[i], by simp, ?_⟩
       rw [hE, hlay, hWfr]
-    exact Array.all_eq_true_iff_forall_mem.mp (compileTraced_offsets hp) _ (Array.mem_toList_iff.mp hmem)
+    exact Array.all_eq_true_iff_forall_mem.mp hp.offsets _ (Array.mem_toList_iff.mp hmem)
 
 end
 end LeanVM.Compiler.Complete

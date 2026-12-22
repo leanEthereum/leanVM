@@ -15,7 +15,7 @@ public import LeanVM.Compiler.Complete.ExecWalk
 
 The reference run's step at an instruction of the function is the instruction's meaning on the
 honest memory (`Holds`, `JumpAt`, from `cplS`); the executor's instruction there is the labelled
-one (`IW.Ok.ops`) and its hints the hoisted code's (`IW.Ok.hints`). What the executor needs of the
+one (`IW.Ok.ops`) and its hints the ones the code has (`IW.Ok.hints`). What the executor needs of the
 track comes from the modedness check's state (`MInv`, `opIn_sound`, `lhintIn_sound`) and, for an
 instruction the check ties to a core atom or a hint reading heap bits, from (a) through the
 invariant that every address the steps so far wrote is on the track.
@@ -57,7 +57,7 @@ theorem Ok.readF (hX : X.Ok) {o : ℕ} {v : E} (ho : o < 2 ^ 28)
   rw [show addressOfIndex X.fp * addressOfIndex o = g ^ (X.fp + o) by rw [pow_add]] at h
   exact hX.read (by omega) h
 
-/-- The instruction at `pos` of the placed body is the hoisted code's, loaded. -/
+/-- The instruction at `pos` of the placed body is the code's, loaded. -/
 theorem Ok.code (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o) :
     ∃ hp : pos < X.l.code.size, X.l.code[pos].op = o ∧
       X.prog.fetch (addressOfIndex (X.pc0 + pos)) = some (X.Γ.R o).toLeanIsaInstruction ∧

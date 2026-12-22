@@ -2,7 +2,7 @@
   LeanVM.Compiler.Complete.PathRun
 
   The run side of the frame: the frame words of a path (`PathWords`), on a memory holding the
-  frame, give the instructions' meaning (`CplBody`); with the frame side, the frame is consistent.
+  frame, give the instructions' meaning (`CplBody`).
 -/
 
 module
@@ -394,63 +394,6 @@ theorem retRegs_of {κ : ℕ} {L : MemoryImage κ} {a : ℕ} {h : E × E}
     (h0 : L.read (addressOfIndex (a + 0)) = some h.1) (h1 : L.read (addressOfIndex (a + 1)) = some h.2) :
     retRegs L (addressOfIndex a) = some ⟨h.1.limb 0, h.2.limb 0⟩ := by
   simp only [retRegs, idx_mul, h0, h1, Option.bind_some, Option.map_some]
-
-/-- **(Run side) The path's frame words give its instructions' meaning.** -/
-theorem pathRunStmt : PathRunStmt := by
-  intro κ₀ W _ tf _ pf _ fp σ es kfps hdr FS hw κ L ck hok hev hjt hkr
-  have hlen : ck.length = kfps.length := hkr.1.trans hok.len.symm
-  have hA : AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize κ L := by
-    refine ⟨fun n hn => ?_, hok, fun i c kfp h1 h2 h3 => (hkr.2 i c kfp h1 h2 h3).2, hev, hjt⟩
-    rcases n with _ | _ | n
-    · simpa [fwd] using hok.hdr0
-    · simpa [fwd] using hok.hdr1
-    · simpa [fwd] using hok.own (n + 2) (by omega) hn
-  have hx : RunCtx (World.withL W L).prog (World.cplSite W tf.core.id) L fp hdr FS
-      (AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize) (calls es) (KRof kfps ck) := by
-    refine ⟨hA, retRegs_of hok.hdr0 hok.hdr1, ?_⟩
-    rintro i kfp ks kids ⟨m, hks, rfl⟩
-    have hm : m < ((List.range kfps.length).zip kfps).length := by
-      by_contra hc
-      rw [List.drop_eq_nil_of_le (by omega)] at hks
-      exact List.cons_ne_nil _ _ hks
-    have hm' : m < kfps.length := by simpa using hm
-    rw [List.drop_eq_getElem_cons hm] at hks
-    simp only [List.getElem_zip, List.getElem_range, List.cons.injEq, Prod.mk.injEq] at hks
-    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hks
-    have hz : i < (kfps.zip ck).length := by simp [hlen, hm']
-    obtain ⟨c, hc⟩ : ∃ c, (calls es)[i]? = some c :=
-      ⟨_, List.getElem?_eq_getElem (by rw [← hok.len]; exact hm')⟩
-    have hkf : kfps[i]? = some kfps[i] := List.getElem?_eq_getElem hm'
-    obtain ⟨hk0, hk1, -, -⟩ := hok.kid i c _ hc hkf
-    refine ⟨ck[i]'(by omega), _, ?_, ⟨i + 1, rfl, rfl⟩, retRegs_of hk0 hk1,
-      fun callee ⟨c', hc', hf, ht⟩ => ?_⟩
-    · rw [List.drop_eq_getElem_cons hz]
-      simp
-    obtain ⟨⟨r, hr⟩, -⟩ := hkr.2 i c' _ hc' hkf ht
-    subst hf
-    have e : ck.getD i 0 = ck[i]'(by omega) := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < ck.length by omega)]
-    rw [e] at hr
-    exact ⟨r, hr⟩
-  exact block_w hx pf.fn.body tf.core.body 0 _ _ _ _ _ _ _ _ ⟨0, rfl, rfl⟩ (fun _ _ _ h => h)
-    (fun _ _ _ _ _ h => h) hw
-
-/-! ## The frame is consistent -/
-
-/-- **`FrameConsistentStmt` from its two sides.** -/
-theorem frameConsistent_of (hW : FrameWordsStmt) (hR : PathRunStmt) : FrameConsistentStmt := by
-  intro κ₀ W hc tf htf hsc pf hpl hta hns fp hfp kfps hdr
-  obtain ⟨FS, hcg, h⟩ := hW W hc tf htf hsc pf hpl hta hns fp hfp kfps hdr
-  refine ⟨FS, hcg, fun σ es vs hw ha => ⟨(h σ es vs hw ha).1, fun L ck hok hev hjt hk => ?_⟩⟩
-  exact hR W hc tf htf pf hpl fp σ es kfps hdr (FS σ)
-    ((h σ es vs hw ha).2 hok.len hok.tail hok.hdrK ⟨L.read, hev⟩) L ck hok hev hjt hk
-
-/-- **The frame is consistent, given the frame side.** -/
-theorem frameConsistent_of_words (hW : FrameWordsStmt) : FrameConsistentStmt :=
-  frameConsistent_of hW pathRunStmt
-
-/-- info: 'LeanVM.Compiler.Complete.pathRunStmt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms pathRunStmt
 
 end
 end LeanVM.Compiler.Complete

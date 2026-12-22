@@ -13,15 +13,14 @@ public import LeanVM.Guest.Memory.DischargeX
 /-!
 # `HonestAt` from a core run
 
-`Memory.honestAt_retemp` (`Memory/Discharge.lean`) builds `HonestAt` from a placed run loading in
-its data, at cells `C` given with facts about them. It is applied here at the cells `cellsT`: the
+`honestAt_of_coreX` gives `HonestAt` of a run of the core program, at the cells `cellsT`: the
 back end's cells off the temporaries' cells (`cellsK`), and at each temporary's cell the instance's
 own value of it, so that every re-choice of the temporaries keeps them right. Its hypotheses:
 
 * the cells fit and agree (`cellsOk_T`), at the instances of a run, whose functions are the
   program's and of which only the root is `main`'s (`insts_facts`);
 * a `frameAddr` run's cells hold its values (`FrameClauses.cell` of the frame family, at cells
-  placement makes consecutive, `placeFn_runs`), none a temporary's (`TmpsApart.apart`);
+  placement makes consecutive, `FnConds.runs`), none a temporary's (`TmpsApart.apart`);
 * a temporary's cells hold only it, the others are kept (`CoreCells.lean`).
 
 Then the back end's own cells `cellsB` of the re-chosen tree are among `cellsT`'s: at a temporary's
@@ -156,7 +155,7 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
     have hev : I.t.events W.core = es := by rw [ht]; exact Memory.events_node hf hw
     have hmain : tf.core.id = 1 → I.fp = 0 := fun h =>
       ((insts_facts hW T _ hdr hv I hI).2 (by rw [ht]; exact hname ▸ h)).1
-    have hok := famB_ok hW htf (hC tf htf) hpa hmain I.kidFps I.hdr
+    have hok := famB_ok (hC tf htf) hpa hmain I.kidFps I.hdr
     have haddr : ∀ q ∈ addrs es,
         σ q.1 = ofK (addressOfIndex (I.fp + (cellP pf.locs q.2).getD 0)) := by
       intro q hq
@@ -172,13 +171,15 @@ theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : R
 /-! ## A `frameAddr` pointer kept shifted -/
 
 /-- **A `frameAddr` pointer the path takes, kept shifted, is the frame's own pointer cell shifted
-by its run's first cell** (`placeFn_addrBase`): the frame words give that cell the frame's
+by its run's first cell** (`RunIn.addrBase`): the frame words give that cell the frame's
 address, as the path's address of the run (`addrs`) and the shifted word (`FrameClauses.shifted`)
 ask. -/
-theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables}
+theorem FrameClauses.addrShift {loops : Loops}
     {tf : TracedFn} {pf : Placed} {fp : ℕ} {σ : Val} {es : List Ev} {vs : List V} {hdr : E × E}
     {FS : FrameSpec} (hF : FrameClauses loops tf pf fp σ es vs hdr FS)
-    (hpl : placeFn loops' sigs t tf = .ok (pf, t')) (hsc : Scoped tf)
+    (hr : ∀ p run, Atom.frameAddr p run ∈ atomsOfL tf.core.body →
+      RunIn p run pf.locs ∧ ∀ n e, pf.locs[p]? = some (.shifted n e) →
+        2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize)
     (hw : walk σ tf.core.body = .ret es vs)
     (haddr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
     {p : V} {run : List V} (hfa : Ev.atom (.frameAddr p run) ∈ es) {n e : ℕ}
@@ -186,16 +187,16 @@ theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : FMap (ℕ × ℕ)}
     2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize ∧ FS.Ψ n = ofK (addressOfIndex fp) := by
   have ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body :=
     walk_atomsK (σ := σ) tf.core.body (by rw [hw]; simpa [Out.evs] using hfa)
-  obtain ⟨r0, rs, rfl, hr0⟩ := placeFn_addrBase hpl ha hl
+  obtain ⟨hrun, hin⟩ := hr p run ha
+  obtain ⟨r0, rs, rfl, hr0⟩ := hrun.addrBase hl
   have hc0 : cellP pf.locs r0 = some e := by simp [cellP, hr0]
   have hσ := haddr (p, r0) (List.mem_filterMap.mpr ⟨_, hfa, rfl⟩)
   rw [hc0, Option.getD_some] at hσ
   have hsh := hF.shifted p (by
     simp only [readsP, List.mem_append, List.mem_flatMap]
     exact Or.inl (Or.inl (Or.inl (Or.inr ⟨_, hfa, by simp [Ev.uses, atomUses]⟩)))) n e hl
-  have hcells := (placeFn_cells hpl (scoped_retShort hsc)).1 p _ hl
-  have he := placeFn_inFrame _ _ _ _ _ _ hpl hsc r0 e hc0
-  refine ⟨hcells.1, hcells.2, he.2, ?_⟩
+  obtain ⟨h2, hn, he⟩ := hin n e hl
+  refine ⟨h2, hn, he, ?_⟩
   have hne : ofK (addressOfIndex e) ≠ 0 := ofK_addr_ne_zero e
   apply mul_right_cancel₀ hne
   rw [← hsh, hσ, ← ofK_mul]
@@ -203,7 +204,7 @@ theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : FMap (ℕ × ℕ)}
 
 /-- **`FrameClauses.addrShift` of the back end's frame family**: a `frameAddr` pointer the path
 takes, kept shifted by `e` from cell `n`, has cell `n` hold the frame's address. -/
-theorem famB_addrShift (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hC : FnConds W tf)
+theorem famB_addrShift {tf : TracedFn} (hC : FnConds W tf)
     {pf : Placed} (hpa : World.PlacedAs W tf pf) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     (kfps : List ℕ) (hdr : E × E) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ tf.core.body = .ret es vs)
@@ -213,10 +214,8 @@ theorem famB_addrShift (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hC 
     2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize ∧
       (W.famB tf pf fp kfps hdr σ).Ψ n = ofK (addressOfIndex fp) := by
   obtain ⟨rd, hes⟩ := hrd
-  have hF := ((famB_ok hW htf hC hpa hfp kfps hdr).2 σ es vs hw haddr).1 rd hes
-  obtain ⟨pre, post, f, hat⟩ := fnAt_of_placedAs hW htf hpa
-  obtain ⟨ti, ti', hpl, -⟩ := hat.placed
-  exact hF.addrShift hpl hC.isScoped hw haddr hfa hl
+  have hF := ((famB_ok hC hpa hfp kfps hdr).2 σ es vs hw haddr).1 rd hes
+  exact hF.addrShift (hC.runs pf hpa) hw haddr hfa hl
 
 /-! ## The cells given to the discharge -/
 
@@ -308,8 +307,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     have haes : Ev.atom (.frameAddr p (r :: rs)) ∈ es := hev ▸ ha'
     have hatom : Atom.frameAddr p (r :: rs) ∈ atomsOfL tf.core.body :=
       walk_atomsK (σ := σ) _ (by rw [hw]; exact haes)
-    obtain ⟨ti, ti', hpl⟩ := placed_of hW htf hpa
-    obtain ⟨b, hb'⟩ := placeFn_runs hpl hatom
+    obtain ⟨⟨b, hb', -⟩, -⟩ := (hC tf htf).runs pf hpa _ _ hatom
     have hb0 : W.cellB f r = b := by
       unfold World.cellB
       rw [hlocs]

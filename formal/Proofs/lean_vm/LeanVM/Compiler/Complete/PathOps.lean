@@ -15,10 +15,10 @@ public import LeanVM.Compiler.Complete.Spec
 `opsL` follows `σ`'s path through a placed block, `pmL` takes the most over every path, both
 read with the core block through `ctrlSplit`. On an aligned placement (`alL`), a path that falls
 through a block is within the block's falling maximum and one that returns within its returning
-maximum (`l_bound`); a path that falls through a block is one on which the core block falls
+maximum; a path that falls through a block is one on which the core block falls
 through too, so a path on which the core body returns is a returning path of the placed body
-(`pathOps_le_ret`). For a separately counted function, the arms of its top-level chains are not in
-`pmaxP`: the arm a path takes adds its own count through `armsCost` (`top_bound`).
+(`pathOpsStmt`). For a separately counted function, the arms of its top-level chains are not in
+`pmaxP`: the arm a path takes adds its own count through `armsCost`.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -859,7 +859,7 @@ theorem tOk : ∀ ps : List PStmt, TOk (σ := σ) acs ps
 
 end B
 
-/-- **(The counts)** `pathOps_le`. -/
+/-- **A path's count is within the path maxima.** -/
 theorem pathOpsStmt : PathOpsStmt := by
   intro tf pf hal keyed hnd σ es vs hw op
   have hns : NS (walk σ tf.core.body) := by rw [hw]; trivial

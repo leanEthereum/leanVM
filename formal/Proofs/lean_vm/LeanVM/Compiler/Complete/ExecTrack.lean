@@ -89,16 +89,14 @@ def InstTracked (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List
 
 end Inst
 
-/-- **A. An instance's run is tracked if its callees' are**: for a program the pipeline accepts,
+/-- **A. An instance's run is tracked if its callees' are**: for a checked program and its code with hints,
 given B, C and D/E, on a memory `L` covering the honest writes of a run `T` of `main` that is
 moded, exact on `L`, whose pops on `L` are the streams and whose heap hint runs are within the
 memory, with the executor's table `C` of the program and the advice, every running instance `I` is
 tracked at any place, if each of its entered callees `J` is at any place. -/
 def FnTrackedStmt : Prop :=
   HintTableStmt → ReserveStmt → HintWordsStmt →
-  ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
-    ∀ {κ₀ : ℕ} (W : World κ₀), W.p = withConstTable p →
-    compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
+  ∀ (a : Assembled) {κ₀ : ℕ} (W : World κ₀), W.Hoists a → W.Checked →
     ∀ (hdr : E × E) (rd : Reader) (T : Tree) (L : MemoryImage (logMem (T.total W.fsB)))
       (streams : List (String × List (List E))) (C : LeanVM.Prover.Exec.Ctx), T.name = 1 →
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
@@ -117,9 +115,8 @@ def FnTrackedStmt : Prop :=
 /-- **F. Every running instance's run is tracked**, by induction on the words its subtree
 allocates, from A. -/
 theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt)
-    (hD : HintWordsStmt) {p : List TracedFn} {a : Assembled} (hp : compileTraced p = .ok a)
-    {κ₀ : ℕ} {W : World κ₀} (hWp : W.p = withConstTable p) (hW : compileChecked W.p = .ok (W.fns, W.slots))
-    (hs : a.size = 2 ^ W.logSize) {hdr : E × E} {rd : Reader} {T : Tree}
+    (hD : HintWordsStmt) {a : Assembled} {κ₀ : ℕ} {W : World κ₀} (hp : W.Hoists a) (hW : W.Checked)
+    {hdr : E × E} {rd : Reader} {T : Tree}
     {L : MemoryImage (logMem (T.total W.fsB))}
     {streams : List (String × List (List E))} {C : LeanVM.Prover.Exec.Ctx} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
@@ -134,7 +131,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
       ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ id pre pops, InstTracked W T L C I id pre pops
   | 0, _, _, hn, _, _, _, _, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, f, σ, bufs, kids, hIt, id, pre, pops => by
-      refine hA hB hC hD p a hp W hWp hW hs hdr rd T L streams C hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
+      refine hA hB hC hD a W hp hW hdr rd T L streams C hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
         bufs kids hIt id pre pops fun i k J hk hJ hJt _ hnode pre' pops' => ?_
       obtain ⟨g, σ', bufs', kids', rfl⟩ := hnode
       have h2 : 2 ≤ W.fsB f := by
@@ -145,7 +142,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
         rw [hIt] at hn
         rw [hJt]
         omega
-      exact inst_tracked hA hB hC hD hp hWp hW hs hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
+      exact inst_tracked hA hB hC hD hp hW hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
         kids' hJt (id ++ [i]) pre' pops'
 
 end

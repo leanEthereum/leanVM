@@ -2,7 +2,7 @@
   LeanVM.Compiler.Complete.ExecTable
 
   Piece B of the executor's completeness on the back end's programs: the assembled program
-  decodes, and the executor's table of hints is the hoisted code's, resolved (`hint_table`).
+  decodes, and the executor's table of hints is the code's, resolved (`hint_table`).
 -/
 
 module
@@ -15,12 +15,12 @@ public import LeanVM.Compiler.Complete.ExecSpec
 `hint_table : HintTableStmt`.
 
 * Decoding: every instruction of the statement's program is one of the assembled code or the
-  padding (`instructionAtPc_mem`), and `compileTraced` checked every frame offset of the code
-  below `2^28` (`compileTraced_offsets`), which is what `Decodable` asks (`decodable_of_offsets`).
+  padding (`instructionAtPc_mem`), and every frame offset of the code is below
+  `2^28` (`World.Hoists.offsets`), which is what `Decodable` asks (`decodable_of_offsets`).
 * Hints: `assembleAt` lists a function's hints at its instructions' pcs in increasing order
   (`hintsFrom`, `assembleAt_hints`); `Ctx.of` writes them into an array of empty lists, so the
-  entry at a pc is the hints listed at it, or none (`fold_set_ne`, `fold_set_eq`). The hoisted
-  functions have the code, names and frame sizes of the world's (`hoistFns_ops`), so the same
+  entry at a pc is the hints listed at it, or none (`fold_set_ne`, `fold_set_eq`). The functions
+  with their hints have the code, names and frame sizes of the world's (`World.Hoists.parts`), so the same
   layout (`layout_opsKey`): a function's hints sit at its entry `W.ent`, resolved at its frame
   size; the jump tables' `SET`s carry none.
 -/
@@ -31,57 +31,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
-/-! ## The pipeline -/
-
-theorem compileTraced_parts {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a) :
-    ∃ r fns, lowerPlaced (withConstTable p) = .ok r ∧
-      hoistFns (sigTable (withConstTable p)) (r.1.map (·.fn)) = .ok fns ∧ a = assemble fns r.2 := by
-  unfold compileTraced at h
-  split at h
-  · cases h
-  · next r hl =>
-    split at h
-    · cases h
-    · next fns hf =>
-      split at h
-      · cases h
-      · exact ⟨r, fns, hl, hf, (checkCode_ok h).1⟩
-
-theorem lowerPlaced_ok {p : List TracedFn} {r : List Placed × Array KVal}
-    (h : lowerPlaced p = .ok r) : ∃ t, placeProgram p = .ok (r.1, t) := by
-  unfold lowerPlaced at h
-  split at h
-  · cases h
-  · split at h
-    · cases h
-    · next fns tables hp =>
-      refine ⟨tables, ?_⟩
-      have e : fns = r.1 := by
-        revert h
-        dsimp only
-        split
-        · intro h; cases h
-        · intro h; cases h; rfl
-      rw [← e]
-      exact hp
-
-theorem hoistFns_mem {sigs : FMap (ℕ × ℕ)} :
-    ∀ {pfs : List PFn} {fns : List Lowered}, hoistFns sigs pfs = .ok fns → ∀ pf ∈ pfs,
-      ∃ l ∈ fns, hoistFn (((sigs[pf.id]?).map (·.1)).getD 0) pf = .ok l
-  | [], _, _, _, hpf => absurd hpf (by simp)
-  | q :: pfs, fns, h, pf, hpf => by
-      unfold hoistFns at h
-      split at h
-      · cases h
-      · next l hl =>
-        split at h
-        · cases h
-        · next ls hls =>
-          cases h
-          rcases List.mem_cons.mp hpf with rfl | hpf
-          · exact ⟨l, by simp, hl⟩
-          · obtain ⟨l', hl', h'⟩ := hoistFns_mem hls pf hpf
-            exact ⟨l', by simp [hl'], h'⟩
+/-- A placed function has its hinted code among the assembled ones. -/
+theorem hinted_mem {κ₀ : ℕ} {W : World κ₀} : ∀ {pfs : List Placed} {fns : List Lowered},
+    List.Forall₂ W.Hinted pfs fns → ∀ pf ∈ pfs, ∃ l ∈ fns, W.Hinted pf l
+  | _, _, .nil, _, h => absurd h (by simp)
+  | _, _, .cons h hs, pf, hpf => by
+      rcases List.mem_cons.mp hpf with rfl | hpf
+      · exact ⟨_, by simp, h⟩
+      · obtain ⟨l, hl, h'⟩ := hinted_mem hs pf hpf
+        exact ⟨l, by simp [hl], h'⟩
 
 /-! ## Layout of functions with the same code -/
 
@@ -241,15 +199,15 @@ theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = tru
     unfold keccakInOff
     split_ifs <;> omega
 
-/-- **The program `compileTraced` assembles decodes**, at any size. -/
-theorem compileTraced_decodable {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a)
+/-- **The program decodes**, at any size. -/
+theorem hoists_decodable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} (h : W.Hoists a)
     {logSize : ℕ} (hl : logSize ≤ maxLogBytecode) (i : Fin (2 ^ logSize)) :
     LeanVM.Prover.Exec.Decodable ((a.program logSize hl).instructions i) := by
   obtain ⟨x, hx, he⟩ := program_mem a hl i
   rw [he]
   apply decodable_of_offsets
   rcases hx with hx | rfl
-  · exact Array.all_eq_true_iff_forall_mem.mp (compileTraced_offsets h) x (Array.mem_toList_iff.mp hx)
+  · exact Array.all_eq_true_iff_forall_mem.mp h.offsets x (Array.mem_toList_iff.mp hx)
   · rfl
 
 /-! ## The assembled hints -/
@@ -447,24 +405,13 @@ theorem table_at {F : Array (List XHint) → ℕ × List XHint → Array (List X
 
 /-- **B. The hint table.** -/
 theorem hint_table : HintTableStmt := by
-  intro p a hp κ₀ W hWp hW hs
-  refine ⟨compileTraced_decodable hp W.hl, ?_⟩
-  obtain ⟨r, fns', hlp, hho, ha⟩ := compileTraced_parts hp
-  rw [← hWp] at hlp hho
-  have hl := (compileChecked_ok hW).1
-  have hlr : lowerProgram W.p = .ok (r.1.map fun pf => (emitFn pf.fn).1, r.2) := by
-    rw [lowerProgram_eq, hlp]
-    rfl
-  rw [hl] at hlr
-  obtain ⟨hfns, hslots⟩ := Prod.mk.inj (Except.ok.inj hlr)
-  obtain ⟨t, hpp⟩ := lowerPlaced_ok hlp
-  have hplaced : W.placed = r.1 := by simp [World.placed, hpp]
-  have hko : fns'.map opsKey = W.fns.map opsKey := by
-    rw [hoistFns_ops hho, hfns, List.map_map, List.map_map]
-    rfl
+  intro a κ₀ W hp hW
+  refine ⟨hoists_decodable hp W.hl, ?_⟩
+  have hWc := hW.compiled
+  have hs := hp.size_eq hWc
+  obtain ⟨fns', hho, ha, hko⟩ := hp.parts
   have hwt := withTables_opsKey hko W.slots
-  rw [← hslots] at ha
-  -- the laid out hoisted functions
+  -- the laid out functions
   generalize hHs : (withTables fns' W.slots).1 = Hs at hwt
   have hlay : layout Hs (withTables fns' W.slots).2 = layout (withTables W.fns W.slots).1
       (withTables W.fns W.slots).2 := by
@@ -474,7 +421,6 @@ theorem hint_table : HintTableStmt := by
   have hasm : a = assembleAt (layout Hs (withTables fns' W.slots).2).1
       (layout Hs (withTables fns' W.slots).2).2 Hs := by
     rw [ha, assemble_def, hHs]
-  have hWc : W.Compiled := ⟨hl, by rw [← (compileTraced_program hp hWp hl).1]; exact hs⟩
   have hnd : (Hs.map (·.id)).Nodup := by
     rw [names_of_opsKey hwt.1]
     exact World.nodup hWc
@@ -497,15 +443,12 @@ theorem hint_table : HintTableStmt := by
   · -- the jump tables' `SET`s
     have hne : fns' ≠ [] := by
       intro h0
-      have hp0 := (placeProgram_ok hpp).1
-      have hn := (placed_names hWc).1
-      rw [hplaced] at hn
-      have hr : r.1 = [] := by
+      have hp0 := hWc.main
+      have hr : W.placed = [] := by
         have := congrArg List.length hko
-        rw [h0, hfns] at this
+        rw [h0, World.fns] at this
         simpa [eq_comm] using this
-      rw [hr] at hn
-      rw [← hn] at hp0
+      rw [← hWc.names, hr] at hp0
       simp at hp0
     obtain ⟨m, rest, rfl⟩ := List.exists_cons_of_ne_nil hne
     have hsne : W.slots.isEmpty = false := by
@@ -538,13 +481,11 @@ theorem hint_table : HintTableStmt := by
       ite_eq_left (by omega)]
   · -- a function's instructions
     obtain ⟨hpm, hpn⟩ := hpa
-    rw [hplaced] at hpm
-    obtain ⟨l, hlm, hlh⟩ := hoistFns_mem hho pf.fn (List.mem_map_of_mem hpm)
-    rw [hpn] at hlh
+    obtain ⟨l, hlm, hlh⟩ := hinted_mem hho pf hpm
     refine ⟨l, hlh, fun i hi => ?_⟩
     have hln : l.id = tf.core.id := by
       rw [← hpn]
-      exact congrArg (·.1) (hoistFn_ops hlh)
+      exact congrArg (·.1) hlh.ops
     obtain ⟨S, hSm⟩ := withTables_mem W.slots hlm
     rw [hHs] at hSm
     obtain ⟨preH, postH, hsp⟩ := List.append_of_mem hSm
