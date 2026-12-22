@@ -41,7 +41,7 @@ variable [Kraken.Labels]
 
 /-- State `j` before the 4-way Keccak-f of block `b` of group `G`: the block XORed into the state
 the first `b` blocks absorbed. -/
-def preState (m0 : MachineData) (G b j : Nat) : LeanVM.Semantics.KeccakState :=
+@[irreducible] def preState (m0 : MachineData) (G b j : Nat) : LeanVM.Semantics.KeccakState :=
   xorRate (absorbBlocks keccakF (inputJ m0 G j) b (stW m0)) (blockOf (inputJ m0 G j) (b * rate))
 
 /-- **At the 4-way Keccak-f's head**: block `b` of group `G`, its states' lanes (`preState`) at
