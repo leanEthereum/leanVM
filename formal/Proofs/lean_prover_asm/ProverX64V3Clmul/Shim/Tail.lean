@@ -209,6 +209,28 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (buf_leaf he hrs hA.fixed (by rfl) hsame hlen hb)⟩
   exact (steady_buf' he hi).calm.1 (hfreshG _ hG)
 
+/-- **The first loop's program drop**, then the return. -/
+theorem wfreed_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
+    (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L1 false) (LF C c x r false r.bl) g s) :
+    Eventually (step1 Host.exe) (Final C c x) s := by
+  refine At2.walk hp hA wWfreed1 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
+    (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
+      dropped_final1 he hr hp h
+
+/-- **The second loop's program drop**, then the return. -/
+theorem wfreed_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k)
+    (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lWfreed L2 true) (LF C c x r true r.bl) g s) :
+    Eventually (step1 Host.exe) (Final C c x) s := by
+  refine At2.walk hp hA wWfreed2 ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  exact (wfreed_call he hr hdrop hA hm hpc rfl (by heavy_decide) (by heavy_decide)
+    (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ ⟨_, h⟩ ↦
+      dropped_final2 he hr hp h
+
 end
 
 end
