@@ -66,6 +66,7 @@ defaultTargets = [
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusBalanceCallees",
   "ProverAsmRuntimeX64",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -243,6 +244,13 @@ globs = ["ProverAsm.Bus.X64.LayoutTables.+"]
 name = "ProverAsmBusCoarsen"
 roots = []
 globs = ["ProverAsm.Bus.X64.Coarsen.+"]
+
+# The machine code of `leaf::prove_balance`'s small callees against their contracts
+# (`ProverAsm/Bus/X64/BalanceCallees*`, `Contract.Bus.BalanceCallees`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusBalanceCallees"
+roots = []
+globs = ["ProverAsm.Bus.X64.BalanceCallees.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.
