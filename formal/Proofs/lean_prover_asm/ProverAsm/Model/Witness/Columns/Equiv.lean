@@ -239,8 +239,8 @@ theorem get_replicate_none (q s n m : Nat) (buf : Buf) (p : Nat) :
   · exact hrr m _
 
 /-- **The witness build is the specification's**: at the verifier's layout `L` of the rows' sizes,
-with every table's column `fill t i` the one `colsOf` holds and the run's data agreeing with the
-rows, `build` succeeds at every chunk size `chunk` of the memory fill's parallel loop, its columns
+with every table's column `fill t i` with a window the one `colsOf` holds (`FillsTables`: the `KECCAK`
+input lanes' are not read) and the run's data agreeing with the rows, `build` succeeds at every chunk size `chunk` of the memory fill's parallel loop, its columns
 (`Witness::columns`) are `colsOf`'s, the specification's stack is its committed words
 zero-padded to `2^stackLog`, and those are the layout's `stackLanes` lanes of `2^(stackLog - 6)`
 words. -/
@@ -248,7 +248,7 @@ theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     (r : Run) (hr : RunAgrees img acc r) (fill : Nat → Nat → Array K)
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     (chunk : Nat) (hchunk : 0 < chunk) :
     ∃ w, build chunk fill r (StackLayout.ofLayout L) = some w ∧
       w.columns (StackLayout.ofLayout L) = colsOf img acc L.tableLogHeights ∧
@@ -359,7 +359,18 @@ theorem build_eq {κ : Nat} (img : MemoryImage κ) (acc : Rows) (bytecode : List
     fun t ht i hi j hj _ ↦ by
       obtain ⟨h1, -, h3⟩ := tableIndexOf_base ht hi
       simp only [tableWin, hwin] at hj ⊢
-      rw [hwt _ h3 j hj, hfill t ht i hi, colsOf_table img acc _ ht hi]
+      have hk : ¬ (t = opKeccak ∧ keccakIn ≤ i ∧ i < keccakOut) := by
+        rintro ⟨rfl, hi1, hi2⟩
+        rw [keccakIn_eq] at hi1
+        rw [keccakOut_eq] at hi2
+        rw [show globalColumnBases.getD opKeccak 0 = 73 from rfl] at hj
+        have hnb : 73 + i ∉ blockColsOf (kappasOf L) :=
+          fun h ↦ ((mem_blockColsOf_layout L _).mp h).2.2 ⟨by omega, by omega⟩
+        unfold buildWinOf at hj
+        simp only [show ¬ (73 ≤ 73 + i ∧ 73 + i < 87) by omega, show ¬ (116 ≤ 73 + i ∧ 73 + i < 152) by omega,
+          show ¬ (152 ≤ 73 + i ∧ 73 + i < 179) by omega, hnb, false_and, ↓reduceIte, Win.empty] at hj
+        omega
+      rw [hwt _ h3 j hj, hfill t ht i hi hk, colsOf_table img acc _ ht hi]
   generalize hbC : fillTables bB W fill = bC at stC covC
   -- the memory image's columns
   have hTD : ∀ i < r.mem.len, MemTarget (target L (colsOf img acc L.tableLogHeights)) bC W

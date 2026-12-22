@@ -33,7 +33,7 @@ that call frees (`DropTraceSpec`, stated here).
   `TableKind.fill` (`tableFill`), is a witness, the `Witness` holds it (`Stages.WitnessAt`): its stack and words,
   the layout, `log_mem`, the reduction's `n_log`, depth and steps. The model's `build` is none where the Rust
   panics (an `assert!`, an index) and where it leaves a slot unwritten; at the verifier's layout of a run it is a
-  witness at every chunk size (`Columns.build_eq`, with the specification's columns, which `tableFill` gives on
+  witness at every chunk size (`Columns.build_eq`, with the specification's columns, which `tableFill` gives (`FillsTables`) on
 every column with a window: `Model.Witness.Tables.Check`). The execution's memory pages, their `Vec`, the unconstrained
   reads' and the blocks' buffers are freed (`taken`).
 - **Callees** whose contracts are hypotheses: lane B's (`GPowersJobSpec`, the trampoline of `g_powers`' dispatch at
