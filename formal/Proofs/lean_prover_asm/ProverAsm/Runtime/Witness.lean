@@ -247,11 +247,13 @@ theorem jobHyps :
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       InvFrame (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ False) ∧
       ReadyFrame (fun _ _ ↦ True) (fun _ _ ↦ False) ∧
+      InvSame Eq (fun d ↦ Mapped d 0x4200#64 8) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
       FreeFrame (fun _ d ↦ d) (fun d ↦ Mapped d 0x4200#64 8) (fun _ _ ↦ True) (fun _ ↦ False) ∧
       RaceFree (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) ∧
       AtomicWords (fun _ ↦ False) ∧ CommuteUpTo (σ := DataMem) Eq (fun _ d ↦ d) :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    fun _ _ h hk _ i hi ↦ hk _ (h i hi), readyFrame_true _, freeFrame_none _ _ _,
+    fun _ _ h hk _ i hi ↦ hk _ (h i hi), readyFrame_true _, invSame_eq _, readySame_eq _,
+    freeFrame_none _ _ _,
     fun _ _ _ _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ ↦ rfl⟩
 
 /-- A renaming of one allocated block: two states are the same when they agree outside the 8 bytes
@@ -266,6 +268,13 @@ theorem upToBlock :
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ h p h1 h2 ↦ (h p h1 h2).symm,
     fun _ _ _ h h' p h1 h2 ↦ (h p h1 h2).trans (h' p h1 h2), fun _ _ _ h ↦ h,
     fun _ _ h p h1 _ _ ↦ h p (fun h' ↦ h1 (.inl h')) (fun h' ↦ h1 (.inr h'))⟩
+
+/-- The renaming keeps an invariant that reads no byte of the two places: the job's environment
+word mapped. -/
+theorem invSame_block : InvSame sameBlock (fun d ↦ Mapped d 0x4200#64 8) :=
+  fun d d' h hm i hi ↦ by
+    rw [← h _ (by unfold InRange; bv_omega) (by unfold InRange; bv_omega)]
+    exact hm i hi
 
 theorem sameBlock_ne : ¬ ∀ d d', sameBlock d d' → d = d' := by
   intro h
@@ -283,11 +292,13 @@ theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       ReadySteps (L := Unit) (fun _ _ ↦ True) (fun _ ↦ [id]) ∧
+      InvSame Eq (fun _ ↦ True) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    readySteps_true _, fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
+    readySteps_true _, invSame_eq _, readySame_eq _,
+    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
     linearizable_one fun _ _ ↦ rfl⟩
 
 /-! ### A job that is not linearizable
