@@ -141,6 +141,77 @@ theorem AtDisp.fillInv (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R d
       | (rw [fb_off hpre (by omega)]; omega)
       | (rw [FillDbl.addr_ofNat_add, fb_off hpre (by omega)]; omega)
 
+/-- A byte not shared is in no scratch. -/
+theorem not_inScratch {X : Disp} {ls : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64}
+    (h : ¬ X.Shared ls d q) : ∀ i < X.T, ¬ InScratch (scratchCell (X.tbs i) X.off) (ls i) q :=
+  fun i hi hin ↦ h (Disp.shared_iff.mpr (hin.elim
+    (fun hc ↦ .inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, hc⟩)))))) fun hl ↦ .inr ⟨i, hi, hl⟩))
+
+/-- **The job's bytes and the callees' stack are off the runtime's state.** -/
+theorem AtDisp.offRt (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R dz st)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {q : BitVec 64}
+    (hq : FillJ (layout m0 lo hi R r) q ∨ scratchRet m0 S q) :
+    OffRt σc X.T X.tbs X.off linesc q := by
+  have hmid := h.mid
+  have hla := hmid.frame.2.2.1
+  have hgs := hmid.frame.2.2.2.2.2
+  have hlen : (r.take 10).length = 10 := by simp; have := h.n16; omega
+  have hdl : (r.drop 10).length = r.length - 10 := by simp
+  have hstack : ∀ q, scratchRet m0 S q → OffRt σc X.T X.tbs X.off linesc q := fun q hq ↦ by
+    obtain ⟨-, h2, h3, h4⟩ := hmid.stack hpre hq
+    exact ⟨h2, h4, not_inScratch h3⟩
+  have htab : ∀ {a : BitVec 64} {rr : List E}, Table σ m0 X σc linesc dz a rr →
+      ∀ q, InRange a (24 * 2 ^ rr.length) q → OffRt σc X.T X.tbs X.off linesc q := fun ht q hq ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact ⟨hla.1 _ ht.live j hj, gotApart_byte (hgs.2.1 _ ht.live) (hla.2.2 _ ht.live).2.1 hj,
+      not_inScratch (hmid.born_not_shared hpre (ht.born j hj) fun ⟨i', hi', hin⟩ ↦
+        ht.offLines i' hi' j hj hin)⟩
+  rcases hq with ((hq | hq | ⟨w, hw, hq⟩ | hq) | hq)
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
+    exact ⟨hmid.not_own h1 h2 h3, gotApart_byte hpre.out.2.2.2.1 hpre.out.2.1 hj,
+      not_inScratch (hmid.not_shared h1 h2 h3)⟩
+  · rcases hq with hq | hq
+    · exact htab h.high q (by rwa [hdl])
+    · exact htab h.low q (by rwa [hlen])
+  · exact hstack q (layout_word_byte hpre hw hq).2
+  · have hs : X.Shared linesc dz q := .inr (.inr (.inr (.inr (.inr hq))))
+    obtain ⟨h1, h2⟩ := hmid.disp.own q hs
+    refine ⟨h1, h2, fun i' hi' hin ↦ hin.elim (fun hc ↦ ?_) fun hl ↦ ?_⟩
+    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+      exact hmid.disp.constCell i' hi' j hj hc
+    · exact hmid.disp.linesApart i' hi' q hl (.inr (.inr (.inr (.inr (.inr (.inr hq))))))
+  · exact hstack q hq
+
+/-- **The callees' stack holds none of the job's bytes.** -/
+theorem AtDisp.stack_not_J (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R dz st)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {m : MachineData} (hrsp : rspOf m = fb m0)
+    {T : Nat} (hT : T + levelBytes ≤ S) {q : BitVec 64} (hq : scratchRet m T q) :
+    ¬ FillJ (layout m0 lo hi R r) q := by
+  obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
+  unfold levelBytes at hS hT
+  have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  have hq0 := hpre.callee_scratchRet hrsp hT hq
+  have hlt : q.toNat < (fb m0).toNat + 8 := by
+    rw [KeccakGkr.scratchRet_iff (by rw [hrsp, hfb]; omega) (by rw [hrsp, hfb]; omega), hrsp] at hq
+    exact hq.2
+  have hlen : (r.take 10).length = 10 := by simp; have := h.n16; omega
+  have hdl : (r.drop 10).length = r.length - 10 := by simp
+  have htab : ∀ {a : BitVec 64} {rr : List E}, Table σ m0 X σc linesc dz a rr →
+      ¬ InRange a (24 * 2 ^ rr.length) q := fun ht hin ↦ by
+    obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
+    exact hpre.born_not_stack (he ▸ ht.born j hj) hq0
+  rintro (hJ | hJ | ⟨w, hw, hJ⟩ | hJ)
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hJ
+    exact (hpre.out.byte hpre hj).2 hq0
+  · rcases hJ with hJ | hJ
+    · exact htab h.high (by rwa [hdl])
+    · exact htab h.low (by rwa [hlen])
+  · have := (layout_word_byte hpre hw hJ).1
+    rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at this
+    omega
+  · exact (h.mid.stack hpre hq0).2.2.1 (.inr (.inr (.inr (.inr (.inr hJ)))))
+
 end
 
 end ProverX64V3Clmul.Mle.FillTab
