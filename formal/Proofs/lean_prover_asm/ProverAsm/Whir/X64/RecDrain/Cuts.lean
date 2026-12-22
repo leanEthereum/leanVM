@@ -208,9 +208,9 @@ def l28 : Cut2 where
   labels := labsAt
   ro := ro0
 
-/-- In the loop `.LBB677_15`: RDI the offset (47), RCX the sum's high limb (49). -/
+/-- In the loop `.LBB677_15`: RBX `stop`, RDI the offset (47), RCX the sum's high limb (49). -/
 def regs15 : List (Reg64 × Sym) :=
-  [(.rsp, .ptr 0 8), (.r14, .var 30), (.r15, .var 31), (.r12, .var 32), (.r11, .var 33),
+  [(.rsp, .ptr 0 8), (.rbx, .var 3), (.r14, .var 30), (.r15, .var 31), (.r12, .var 32), (.r11, .var 33),
     (.rbp, .var 34), (.rcx, .var 49), (.rdx, .var 45), (.rsi, .var 46), (.rdi, .var 47),
     (.r13, .var 48)]
 

@@ -217,7 +217,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc'⟩⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', cur_none hcur h0, hAcc', trivial⟩⟩))
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
   · exact absurd (hq.symm.trans hcd.1) Bool.false_ne_true
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
@@ -239,7 +239,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         fun h => h.elim)
       ⟨⟨(df_leaf hm).trans hdf, ⟨σ1, rtAt_lim hpre hS hA hc hb hm (lim := []) (by decide +kernel)
-          (by decide) hrt, hlive⟩, hb'⟩, t, 0, x, hLp', hRw', hRowB', hx, hcx', hAcc'⟩⟩))
+          (by decide) hrt, hlive⟩, hb'⟩, t, 0, hLp', hRw', hRowB', ⟨x, hx, hcx'⟩, hAcc', trivial⟩⟩))
 
 end
 
