@@ -103,6 +103,19 @@ theorem args : FillArgs R.st R.len R.t0 R.oct := h.2.2.2.1
 
 theorem len_eq : R.len = 64 * R.rows := (args h).1
 
+theorem stageAt : StageAt R.m0.dmem (reg R.m0 .rdi) R.st := h.2.1
+
+theorem rowWords_lt : R.st.rowWords < 2 ^ 64 := (stageAt h).2.2.2.2.2.2.2.2.2.2
+
+/-- The octet's lanes' indices are below `2^64`. -/
+theorem oct_lt : 8 * R.oct + 8 < 2 ^ 64 := by
+  have := (args h).2.1
+  have := rowWords_lt h
+  simp only [oct] at *
+  omega
+
+theorem logStep_lt : R.st.logStep < 64 := (args h).2.2.2.1
+
 theorem len_lt : 8 * R.len < 2 ^ 63 := h.2.2.2.2.2.1
 
 theorem s_noWrap : R.s.toNat + 8 * R.len ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.1
