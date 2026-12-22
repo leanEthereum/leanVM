@@ -494,7 +494,7 @@ theorem AppendInv.of_blocks {k : RowKind} {L : AppendLayout} {σ : RtState} {d :
     AppendInv k L d := by
   obtain ⟨hf, hsrc⟩ := hb.fits hl
   have lt : ∀ {a : BitVec 64} {n : Nat}, (∃ b ∈ σ.live, InBlock b a n) → n < 2 ^ 64 :=
-    fun ⟨b, hb', hi⟩ ↦ hi.lt (hl b hb').2.1 (hl b hb').2.2
+    fun ⟨b, hb', hi⟩ ↦ hi.lt (hl b hb').2.1 (hl b hb').2.2.1
   refine ⟨henv, fun i h0 hi ↦ ?_, hsrc, fun t ht ↦ lt (hb.src t ht), fun t ht ↦ lt (hb.offs t ht),
     hf, hap⟩
   have hc := hb.chunk _ (hf.chunk i h0 hi)

@@ -333,7 +333,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
       exact (hfree _ (by rw [e]; exact Nat.le_refl _) (by rw [e]; omega)).1
     · simp only [grant, List.mem_cons] at hb
       rcases hb with rfl | hb
-      · exact ⟨hmap3, hqn, hne⟩
+      · exact ⟨hmap3, hqn, hne, by omega⟩
       · exact ⟨fun i hi' => hk3 _ ((hpre.2.2.1.2.2 b hb).1 i hi'), (hpre.2.2.1.2.2 b hb).2⟩
   · refine gotSlots_post (σ' := grant σ q n) (m' := st3.data) (G := fun _ => False) hpre.2.2.2.2.1 hpre.2.2.2.2.2
       (fun p hp' => hsame3 p fun ho => hp' (.inl ho)) (fun _ _ _ _ h => h) (fun _ h => .inl h.1)
