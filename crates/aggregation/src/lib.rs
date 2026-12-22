@@ -51,6 +51,8 @@ mod error;
 mod guest;
 mod hints;
 mod node;
+#[cfg(any(test, feature = "signers-cache"))]
+pub mod pcs_openings_cache;
 mod placeholders;
 mod proof;
 #[cfg(any(test, feature = "signers-cache"))]

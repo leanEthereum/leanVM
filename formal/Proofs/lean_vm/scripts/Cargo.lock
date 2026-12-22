@@ -162,6 +162,7 @@ dependencies = [
  "isa",
  "keccak256",
  "lean_da",
+ "lean_pcs_prover",
  "lean_pcs_verifier",
  "lean_sphincs",
  "lean_vm_core",

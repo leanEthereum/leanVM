@@ -18,6 +18,7 @@ lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_da.workspace = true
 lean_pcs_verifier.workspace = true
+lean_pcs_prover = { workspace = true, optional = true }
 # The protocol's structure (bus blocks, stacking, the stacked bytecode), from the prover.
 lean_vm_core.workspace = true
 # The prover, in the fastest CPU tier the build holds.
@@ -28,8 +29,8 @@ rand = { workspace = true, optional = true }
 tracing.workspace = true
 
 [features]
-# `signers_cache`: cached benchmark signers, for tests and the CLI.
-signers-cache = ["dep:rand"]
+# `signers_cache` and `pcs_openings_cache`: cached benchmark signers and leanPCS openings, for tests and the CLI.
+signers-cache = ["dep:rand", "dep:lean_pcs_prover"]
 
 [dev-dependencies]
 lean_pcs_prover.workspace = true
