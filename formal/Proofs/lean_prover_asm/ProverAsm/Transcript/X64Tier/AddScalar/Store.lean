@@ -207,7 +207,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     simp only [Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [hσ22]
-    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 => ?_⟩
+    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 _ => ?_⟩
     · rw [addr_add]
       exact hoL.2.1 _ (by simp only [scalarSize] at hi; omega)
     · have hr2 : r2 < 3 := by

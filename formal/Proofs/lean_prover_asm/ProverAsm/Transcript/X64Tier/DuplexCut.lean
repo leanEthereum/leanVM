@@ -307,7 +307,7 @@ theorem table_kept (hpre : DuplexPre sponge m0) {d : DataMem} {g : Nat → BitVe
 omit [Kraken.Labels] in
 /-- A write of a walk within the frame's first 296 bytes is in `Xd`. -/
 theorem xd_of_lim {c : Cut} (hc0 : (c.rs[0]?) = some (17, 304)) {g : Nat → BitVec 64}
-    {d : MachineData} {ret : BitVec 64} (hwf : (c.env g d ret).WF) {g' : Nat → BitVec 64}
+    {d : MachineData} {ret : BitVec 64} (hwf : (c.env g d ret).WFRo) {g' : Nat → BitVec 64}
     (h17 : g' 17 = g 17) (h4 : fsG g' = fsG g) (h5 : outG g' = outG g) {a : BitVec 64}
     (ha : Xd g a ∨ InLim (c.env g d ret) lim0 a) : Xd g' a := by
   have hr : (c.env g d ret).regions[0]? = some (g 17, 304) := by
@@ -338,7 +338,7 @@ theorem round_edge {A B : Cut} {j : Nat} {g : Nat → BitVec 64} {st st' : Machi
   obtain ⟨-, hg18, hlanes, hpar⟩ := hA.p
   have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
-    exact hok.1.1.1.1.1
+    exact hok.1.1.1.1.1.1
   have hb2 : (A.envAt k g st.data).base 2 = rcAt := (cut_base2 hAr _ _ _).trans hg18
   have hrc : (A.envAt k g st.data).load 2 (8 * j) 8 = (keccakRC.getD j 0).toBitVec :=
     NativeRustcX64.KeccakF.load_rc (by rw [hb2]; exact table_kept hpre hA.fixed hA.frame) (by omega)
@@ -411,7 +411,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
   set E := entry.envAt k (fixedG m0 296) m0
   have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
     simp only [edgeOk, Bool.and_eq_true] at hok
-    exact hok.1.1.1.1.1
+    exact hok.1.1.1.1.1.1
   have hg : ∀ i < 18, gOf σ E i = fixedG m0 296 i := fun i hi => by
     simp only [gOf, fixed_sv hfx hi]
     rfl
@@ -444,7 +444,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
     | 2, _, hb =>
       cases hb
       rw [hg18]
-      refine ⟨hrmap, nR, fun r2 b2 n2 hne hb2 => ?_⟩
+      refine ⟨hrmap, nR, fun r2 b2 n2 hne hb2 _ => ?_⟩
       rw [hr] at hb2
       match r2, hne, hb2 with
       | 0, _, hb2 => cases hb2; rw [h17]; exact aSR.symm
@@ -455,7 +455,7 @@ theorem entry_edge {st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
     | 3, _, hb =>
       cases hb
       rw [h5]
-      refine ⟨hpre.2.2.2.1, nO, fun r2 b2 n2 hne hb2 => ?_⟩
+      refine ⟨hpre.2.2.2.1, nO, fun r2 b2 n2 hne hb2 _ => ?_⟩
       rw [hr] at hb2
       match r2, hne, hb2 with
       | 0, _, hb2 => cases hb2; rw [h17]; exact aSO.symm

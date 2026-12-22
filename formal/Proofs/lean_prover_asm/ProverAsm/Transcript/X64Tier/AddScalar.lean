@@ -197,8 +197,9 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
         false_imp_iff, implies_true, List.Pairwise.nil, and_true]
       rw [h5, h4]
       exact ⟨⟨aFP, aFX⟩, Apart.symm aXP⟩
+  replace hwf := hwf.toWFRo
   have hA : At k c.m0 frameSize entry (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
-    At.entry hwf.toWFRo trivial
+    At.entry hwf trivial
   have hfsE : FsAt (entry.envAt k g c.m0).mem0 ((entry.envAt k g c.m0).base 1) c.sponge := hfs
   have hxE : BytesAt (entry.envAt k g c.m0).mem0 ((entry.envAt k g c.m0).base 2) c.x.toBytes := hx
   have htag := load_tag hfsE he.ground

@@ -203,8 +203,9 @@ theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
         false_imp_iff, implies_true, List.Pairwise.nil, and_true]
       rw [h5, h4]
       exact ⟨⟨aFP, aFX⟩, Apart.symm aXP⟩
+  replace hwf := hwf.toWFRo
   have hA0 : At k c.m0 frameSize entry0 (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
-    At.entry hwf.toWFRo trivial
+    At.entry hwf trivial
   have hA : At k c.m0 frameSize entry (X c) (fun _ _ => True) g ⟨c.m0, Host.addrOf k⟩ :=
     { hA0 with
       m := by

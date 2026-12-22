@@ -239,7 +239,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
     · rw [hrsp1, toNat_add_ofNat _ _ (by omega)]
       omega
     · rw [hbase1]
-      exact fun i hi => hm.kept hwf _ (hwf.mapped 0 _ _ hr0 i (by omega))
+      exact fun i hi => hm.kept_ro hwf _ (hwf.mapped 0 _ _ hr0 i (by omega))
     · exact BytesAt.keep he.rc hfine1 fun i hi h => by
         rcases h with h | h
         · exact not_inRange_of_apart (Apart.symm aFR) nR nwF hi (InRange.mono h (by omega))
@@ -248,7 +248,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
       rw [hrdi1]
       intro i hi
       rw [addr_add]
-      exact hm.kept hwf _ (hwf.mapped 0 _ _ hr0 (336 + i) (by omega))
+      exact hm.kept_ro hwf _ (hwf.mapped 0 _ _ hr0 (336 + i) (by omega))
     · have hoN : (c.base + BitVec.ofNat 64 336).toNat = c.base.toNat + 336 :=
         toNat_add_ofNat _ _ (by omega)
       have hsr : stackRegion st1.data duplexStack = (c.base, 304) := by
@@ -264,7 +264,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
   case bd =>
     have hfx : σ.all (fun q => decide (18 ≤ q.1)) = true := by
       simp only [callOk, Bool.and_eq_true] at hok
-      exact hok.1.1.1.1.1.1
+      exact hok.1.1.1.1.1.1.1
     have h17' : gCall σ [] (A.envAt k g st.data) st2.data 17 = c.base := by
       show (sv σ 17).eval _ = _
       rw [fixed_sv hfx (by decide)]

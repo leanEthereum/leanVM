@@ -59,7 +59,7 @@ theorem slot_spec (hp : Placed code k) {c : Call}
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
   obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc (lim := slotLim) (by decide +kernel)
   obtain ⟨-, hs⟩ := hA.leaf hm (lim := slotLim) (by decide +kernel)
-  have hk : Kept st.data.dmem st'.data.dmem := hm.kept hwf
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hwf
   -- The geometry: the `ProverState` (region 1), the 24 bytes after the proof's (region 3).
   have hPS : psSize = 288 := rfl
   have hXS : scalarSize = 24 := rfl
@@ -315,7 +315,7 @@ theorem grown_spec (hp : Placed code k) {c : Call}
   obtain ⟨⟨σ', pv, mid, hg22⟩, hlimbs⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq hA.wf rfl
+  have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hl := mid.loads (E := grown.envAt k g st.data) rfl h5
   refine slot_spec hp hpsNO hpsMap hpsOld (hA.next (B := slot) hm hpc (σ := [(23, .load 1 256 8)])
     (p := 4) (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => ?_)

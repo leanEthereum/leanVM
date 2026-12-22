@@ -198,7 +198,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     simp only [Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [hσ24]
-    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 => ?_⟩
+    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 _ => ?_⟩
     · rw [addr_add]
       exact hoL.2.1 _ (by simp only [digestSize] at hi; omega)
     · have hr2 : r2 < 3 := by
@@ -550,7 +550,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     simp only [Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [hg22]
-    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 => ?_⟩
+    refine ⟨fun i hi => ?_, by unfold NoWrap at nwB ⊢; omega, fun r2 b2 n2 hne hb2 _ => ?_⟩
     · rw [addr_add]
       exact hpvL.2.1 _ (by simp only; omega)
     · have hr2 : r2 < 3 := by
@@ -576,7 +576,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         rw [h4]
         exact aSlot (hnew he.clear_ra (show 0 < digestSize by decide))
   refine grown_spec hp he.psNO he.psMap (fun b hb => he.psBlocks b (Entry.old_mem b hb))
-    (at_ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
+    (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
       (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨σ', pv, hMid, hg22⟩)
   case hR =>
     intro w hw r' b nA hb hr j hj

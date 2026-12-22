@@ -368,7 +368,7 @@ variable [Kraken.Labels]
 whose frame and `ProverState` are the entry's. -/
 theorem Fine.step {c : Call} {env : Env} {d d' : MachineData} (hf : Fine c d)
     (h0 : env.regions[0]? = some (c.base, frameSize + 8)) (h1 : env.regions[1]? = some (c.ps, psSize))
-    (hwf : env.WF) (hs : SameOutside d.dmem d'.dmem (InLim env [(0, 0, frameSize), (1, 0, stateSize)])) :
+    (hwf : env.WFRo) (hs : SameOutside d.dmem d'.dmem (InLim env [(0, 0, frameSize), (1, 0, stateSize)])) :
     Fine c d' := by
   have n0 := hwf.noWrap 0 _ _ h0
   have n1 := hwf.noWrap 1 _ _ h1
