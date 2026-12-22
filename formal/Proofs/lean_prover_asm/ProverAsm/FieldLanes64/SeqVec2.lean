@@ -130,8 +130,8 @@ theorem reduceLanes256_vec2 (d : BitVec 256) (h1 h2 h3 h4) :
         (d ^^^ BitVec.shuffleBytes (w := .W256) (gSpillTable .W256)
           (BitVec.mapLanes (simdW := .W256) .W64 (fun x ↦ x >>> 60)
             (BitVec.shuffleDwords (w := .W256) d 238#8) h2))) =
-      reduceLanes256 d (BitVec.unpack (w := .W256) .W64 true d d h1) := by
-  rw [packedBinOp_add_self, reduceLanes256, shuffleDwords_238_unpack d h1]
+      reduceLanes (w := .W256) d (BitVec.unpack (w := .W256) .W64 true d d h1) := by
+  rw [packedBinOp_add_self, reduceLanes, shuffleDwords_238_unpack d h1]
   exact reduce_shape2 _ _ _ _ h4
 
 /-- **The two products**: element `i` of `ymm1` (qwords `2 i`, `2 i + 1`) and `ymm2` (qword
@@ -179,7 +179,7 @@ theorem mulVec2_spec [Kraken.Labels] (n : Fin 37 → Nat) (s : MachineData) (pc 
     congrArg (BitVec.lane 64 _) ((reduceHalves256_vec2 _ _ _ _ _ _).trans
       (congrArg₂ (reduceHalves (w := .W256)) ?_ ?_)),
     congrArg (BitVec.lane 64 _) ((reduceLanes256_vec2 _ _ _ _ _).trans
-      (congrArg (fun d : BitVec 256 ↦ reduceLanes256 d
+      (congrArg (fun d : BitVec 256 ↦ reduceLanes (w := .W256) d
         (BitVec.unpack (w := .W256) .W64 true d d (by decide))) ?_))⟩
   all_goals
     simp only [karatsubaVec2, FieldLanes.fold, Matrix.cons_val_zero, Matrix.cons_val_one,
