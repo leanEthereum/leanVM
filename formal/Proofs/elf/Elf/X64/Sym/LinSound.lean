@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Field.Lin
+public import Elf.X64.Sym.Lin
 
 /-!
 # `Lin.check` is sound (x86-64)
@@ -11,7 +11,7 @@ its entry), given the products' forms are their factors' (`Valid`). `eval_eq_of_
 second bit-reversed.
 -/
 
-namespace NativeRustcVmX64.Field.Lin
+namespace NativeRustcX64.Sym.Lin
 
 open NativeRustcX64 NativeRustcX64.Sym
 
@@ -524,4 +524,4 @@ end
 
 end
 
-end NativeRustcVmX64.Field.Lin
+end NativeRustcX64.Sym.Lin

@@ -18,7 +18,7 @@ the products of `tbl`, each a pair of forms, identified up to the order of the f
 check makes the values equal in every environment.
 -/
 
-namespace NativeRustcVmX64.Field.Lin
+namespace NativeRustcX64.Sym.Lin
 
 open NativeRustcX64 NativeRustcX64.Sym
 
@@ -183,4 +183,4 @@ end
 
 end
 
-end NativeRustcVmX64.Field.Lin
+end NativeRustcX64.Sym.Lin
