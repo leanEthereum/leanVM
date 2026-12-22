@@ -1,0 +1,191 @@
+module
+
+public import Elf.X64.Sym
+public import ProverX64V3Clmul.Pool.Basic
+public meta import ProverX64V3Clmul.Pool.Basic
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+public import ProverX64V3Clmul.KeccakGkr.Skip.CofactorExec
+public import ProverX64V3Clmul.KeccakGkr.Skip.GetExec
+public import ProverAsm.Model.KeccakGkr.Clmul.Basis
+
+namespace ProverX64V3Clmul.KeccakGkr.Skip
+
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
+open ProverX64V3Clmul.Pool (slice)
+
+@[expose] public section
+
+/-! ## The run's words, written short -/
+
+namespace AM
+
+def x2 (a b : Sym) : Sym := .bin .xor .W64 a b
+/-- `a` times word `k` of the group's weight, at region `gr`: the product's low and high words. -/
+def cl (gr : Nat) (a : Sym) (k : Nat) : Sym := .bin .clmul .W64 a (.load gr (8 * k) 8)
+def ch (gr : Nat) (a : Sym) (k : Nat) : Sym := .bin .clmulhi .W64 a (.load gr (8 * k) 8)
+/-- A word split into its two dwords and put back together (`vpblendd`'s dword lanes). -/
+def sp (x : Sym) : Sym :=
+  .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32))
+/-- Word `t` of the totals, at region `tr`. -/
+def tt (tr t : Nat) : Sym := .load tr (8 * t) 8
+def z : Sym := .lit 0
+
+/-- `get`'s four words as the slot's loads leave them (`get_eval`): `halfS 0 0` and
+`halfS k 0 ⊕ halfS (k - 1) 1`. -/
+def g : Nat → Sym
+  | 0 => halfS 0 0
+  | k + 1 => x2 (halfS (k + 1) 0) (halfS k 1)
+
+end AM
+
+open AM in
+/-- The seven words both reductions store, total word `t` at `8 t` of region `tr`, newest first,
+for `get`'s words in region 0 and the group's weight in region `gr`. -/
+def amWords (gr tr : Nat) : List Sym :=
+  let cl := cl gr; let ch := ch gr; let tt := tt tr
+  [x2 (tt 6) (ch (g 3) 2),
+  x2 (x2 z (tt 5)) (x2 (x2 (x2 z (sp (ch (g 2) 2))) (sp (ch (g 3) 1))) (sp (cl (g 3) 2))),
+  x2 (x2 z (tt 4)) (x2 (x2 (x2 (x2 (sp (ch (g 1) 2)) (sp (ch (g 2) 1))) (sp (cl (g 2) 2)))
+    (sp (ch (g 3) 0))) (sp (cl (g 3) 1))),
+  x2 (x2 (sp (ch (g 0) 2)) (tt 3)) (x2 (x2 (x2 (x2 (sp (ch (g 1) 1)) (sp (cl (g 1) 2)))
+    (sp (ch (g 2) 0))) (sp (cl (g 2) 1))) (sp (cl (g 3) 0))),
+  x2 (x2 z (tt 2)) (x2 (x2 (x2 (x2 (sp (ch (g 0) 1)) (sp (cl (g 0) 2))) (sp (sp (ch (g 1) 0))))
+    (sp (cl (g 1) 1))) (sp (cl (g 2) 0))),
+  x2 (x2 (cl (g 1) 0) (cl (g 0) 1)) (x2 (ch (g 0) 0) (tt 1)),
+  x2 (tt 0) (cl (g 0) 0)]
+
+/-- The stores of `amWords` at region `tr`. -/
+def amMem (gr tr : Nat) : List Write :=
+  (List.range 7).reverse.zipWith (fun t v ↦ ⟨tr, 8 * t, 8, v⟩) (amWords gr tr)
+
+/-! ## The first reduction, `b130`: group `0`, slot `i < 64 ? i : 128` (RDI) -/
+
+/-- RDI's slot, times `128`. -/
+def slot0S : Sym :=
+  .bin .shl .W64 (.ite (.cmp .ult .W64 (.reg .rdi) (.lit 64)) (.reg .rdi) (.lit 128)) (.lit 7)
+
+/-- `R15` plus it: the slot's sums. -/
+def acc0S : Sym := mkAdd64 (.reg .r15) (mkBin .mul .W64 slot0S (.lit 1))
+
+/-- The group's weight: `groups.ptr + 24 RAX`, the vector's header at region 2. -/
+def grp0S : Sym :=
+  mkAdd64 (.load 2 8 8) (mkBin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax)
+    (.lit 2))) (.lit 8))
+
+/-- At `b130`: region 0 the slot's sums, region 1 the stack (`&groups` at `RSP + 32`), region 2
+`groups`' header, region 3 the group's weight (all four read-only), region 4 the slot's totals at
+RDX. -/
+def red0S : SState :=
+  initRo [0, 1, 2, 3] [128, 40, 24, 24, 56] [(.rsp, .ptr 1 0)] [] []
+    [(acc0S, 0, 0), (.load 1 32 8, 2, 0), (grp0S, 3, 0), (.reg .rdx, 4, 0)]
+
+/-! ## The second reduction, `b133`: group `1`, slot `i < 64 ? 64 + i : 129` (RDX) -/
+
+def slot1S : Sym :=
+  .bin .shl .W64 (.ite (.not (.cmp .ult .W64 (.reg .rdx) (.lit 64))) (.lit 129)
+    (.bin .add .W64 (.reg .rdx) (.lit 64))) (.lit 7)
+
+def acc1S : Sym := mkAdd64 (.reg .r15) (mkBin .mul .W64 slot1S (.lit 1))
+
+/-- The group's weight: `groups.ptr + 24 R12`, the vector's header at RAX (region 2). -/
+def grp1S : Sym :=
+  mkAdd64 (.load 2 8 8) (mkBin .mul .W64 (.bin .add .W64 (.reg .r12) (.bin .mul .W64 (.reg .r12)
+    (.lit 2))) (.lit 8))
+
+/-- At `b133`: region 0 the slot's sums, region 2 `groups`' header at RAX, region 3 the group's
+weight (read-only), region 1 the stack (the totals' cursor at `RSP + 16`), region 4 the totals. -/
+def red1S : SState :=
+  initRo [0, 2, 3] [128, 24, 24, 24, 56] [(.rsp, .ptr 1 0)] [] []
+    [(acc1S, 0, 0), (.reg .rax, 2, 0), (grp1S, 3, 0), (.load 1 16 8, 4, 0)]
+
+end
+
+set_option Elab.async false
+
+sym_part red0 := exec b130 red0S
+sym_part red1 := exec b133 red1S
+
+public section
+
+theorem red0_out : red0.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 56) (.reg .rdx))
+      (.reg .r13))) ".LSkipClmulSkipBlockClosure1_56" ∧
+    red0.out.mem = amMem 3 4 ∧
+    red0.out.reg .rdi = some (.bin .add .W64 (.reg .rdi) (.lit 1)) ∧
+    red0.out.reg .rdx = some (.bin .add .W64 (.lit 56) (.reg .rdx)) ∧
+    red0.out.reg .rcx = some (.reg .r13) ∧
+    ∀ r ∈ [.rax, .rsp, .rbp, .r13, .r15], red0.out.reg r = some ((red0S.reg r).getD (.reg r)) := by
+  decide +kernel
+
+theorem red1_out : red1.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 56) (.load 1 16 8))
+      (.reg .r13))) ".LSkipClmulSkipBlockClosure1_152" ∧
+    red1.out.mem = ⟨1, 16, 8, .bin .add .W64 (.lit 56) (.load 1 16 8)⟩ :: amMem 3 4 ∧
+    red1.out.reg .rdx = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
+    red1.out.reg .rbx = some (.bin .add .W64 (.lit 56) (.load 1 16 8)) ∧
+    ∀ r ∈ [.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15],
+      red1.out.reg r = some ((red1S.reg r).getD (.reg r)) := by
+  decide +kernel
+
+open ProverAsm.Model.KeccakGkr.Clmul
+
+/-- **`add_mul` of four words by three**, word by word: total word `t` plus the products'
+low words at `i + k = t` and high words at `i + k + 1 = t`. -/
+theorem addMul43 (tot a b : ℕ → BitVec 64) :
+    let L := fun i k ↦ lo (BitVec.clmul (a i) (b k))
+    let H := fun i k ↦ hi (BitVec.clmul (a i) (b k))
+    addMul 4 3 tot a b 0 = tot 0 ^^^ L 0 0 ∧
+    addMul 4 3 tot a b 1 = tot 1 ^^^ L 0 1 ^^^ L 1 0 ^^^ H 0 0 ∧
+    addMul 4 3 tot a b 2 = tot 2 ^^^ L 0 2 ^^^ L 1 1 ^^^ L 2 0 ^^^ H 0 1 ^^^ H 1 0 ∧
+    addMul 4 3 tot a b 3 = tot 3 ^^^ L 1 2 ^^^ L 2 1 ^^^ L 3 0 ^^^ H 0 2 ^^^ H 1 1 ^^^ H 2 0 ∧
+    addMul 4 3 tot a b 4 = tot 4 ^^^ L 2 2 ^^^ L 3 1 ^^^ H 1 2 ^^^ H 2 1 ^^^ H 3 0 ∧
+    addMul 4 3 tot a b 5 = tot 5 ^^^ L 3 2 ^^^ H 2 2 ^^^ H 3 1 ∧
+    addMul 4 3 tot a b 6 = tot 6 ^^^ H 3 2 := by
+  intro L H
+  simp only [addMul, List.range_succ, List.range_zero, List.nil_append,
+    Function.update_apply]
+  simp only [L, H]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp <;> ac_rfl
+
+theorem sp_eval [Kraken.Labels] (env : Env) (x : Sym) : (AM.sp x).eval env = x.eval env := by
+  simp only [AM.sp, Sym.eval, UnOp.apply, BinOp.apply]
+  generalize x.eval env = v
+  simp [ext, low, Width.bits, shiftCount, shiftMask]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hi64 : i < 64 := hi
+  by_cases h : i < 32
+  · simp [h, hi64]
+  · simp only [h, hi64, show 32 + (i - 32) = i by omega, BitVec.getLsbD_or, BitVec.getLsbD_setWidth,
+      BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, decide_true, decide_false]
+    simp [hi64]
+
+/-- **The run's stores are `add_mul`'s words**: with `get`'s words `a` in the registers as `gsum`
+leaves them, the group's weight `b` in region 0 and the totals `tot` in region 1, the store at
+`8 t` is word `t` of `addMul 4 3 tot a b`. -/
+theorem amWords_eval [Kraken.Labels] {env : Env} {gr tr : Nat} {tot a b : ℕ → BitVec 64}
+    (ha : ∀ k < 4, (AM.g k).eval env = a k) (hb : ∀ k < 3, env.load gr (8 * k) 8 = b k)
+    (ht : ∀ t < 7, env.load tr (8 * t) 8 = tot t) :
+    ∀ t < 7, ((amWords gr tr).getD (6 - t) AM.z).eval env = addMul 4 3 tot a b t := by
+  have ha0 := ha 0 (by omega); have ha1 := ha 1 (by omega); have ha2 := ha 2 (by omega)
+  have ha3 := ha 3 (by omega)
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := addMul43 tot a b
+  have hb0 : env.load gr 0 8 = b 0 := hb 0 (by omega)
+  have hb1 : env.load gr 8 8 = b 1 := hb 1 (by omega)
+  have hb2 : env.load gr 16 8 = b 2 := hb 2 (by omega)
+  have ht0 : env.load tr 0 8 = tot 0 := ht 0 (by omega)
+  have ht1 : env.load tr 8 8 = tot 1 := ht 1 (by omega)
+  have ht2 : env.load tr 16 8 = tot 2 := ht 2 (by omega)
+  have ht3 : env.load tr 24 8 = tot 3 := ht 3 (by omega)
+  have ht4 : env.load tr 32 8 = tot 4 := ht 4 (by omega)
+  have ht5 : env.load tr 40 8 = tot 5 := ht 5 (by omega)
+  have ht6 : env.load tr 48 8 = tot 6 := ht 6 (by omega)
+  intro t htl
+  interval_cases t <;>
+  simp only [amWords, Nat.reduceSub, List.getD_cons_succ, List.getD_cons_zero] <;>
+  simp only [AM.x2, AM.cl, AM.ch, AM.tt, AM.z, sp_eval, Nat.mul_zero, Nat.mul_one, Nat.reduceMul, Sym.eval, apply_xor64, apply_clmul, apply_clmulhi, ha0, ha1, ha2, ha3, hb0, hb1, hb2,
+    ht0, ht1, ht2, ht3, ht4, ht5, ht6, h0, h1, h2, h3, h4, h5, h6] <;>
+  ac_rfl
+
+end
+
+end ProverX64V3Clmul.KeccakGkr.Skip
