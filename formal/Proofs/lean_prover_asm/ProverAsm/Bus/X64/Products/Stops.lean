@@ -10,14 +10,14 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 /-!
 # `gkr::prove_products_with`'s calls of stop entries
 
-The panics' calls of stop entries (`panicSites`) are stops of the walks of `R`, `BIN`, `CH` and
-`BL`, since their return addresses are not the cuts' `ret`: `slice_index_fail` (8792, 8740, 8823,
-8925; `BL`'s 8676, 8712), `assert_failed` (8809), `panic_fmt` (8816, 8749, 8771; 8684, 8778),
-`panic_bounds_check` (9061, 8938; 8857, 8869), `handle_alloc_error` (8785, 8930), and `BL`'s
-`result::unwrap_failed` (8704, 8722), `handle_error` (8862, 8916, 8943) and `resume_unwind` (8911).
-From a state at one of them whose 8 bytes below RSP are data memory, the call's own walk from `stopS`
-reaches the stop entry (`panic_site`); so does a walk's leaf there, RSP the local area's base
-(`stop_leaf`, `panic_leaf`).
+The panics' calls of stop entries (`panicSites`) are stops of the walks of `E`, `R`, `BIN`, `CH`,
+`BL` and `RL`, since their return addresses are not the cuts' `ret`: `slice_index_fail` (8792,
+8740, 8823, 8925; `BL`'s 8676, 8712; `RL`'s 9251), `assert_failed` (8809), `panic_fmt` (8816, 8749,
+8771; 8684, 8778; 9239; `E`'s 9044), `panic_bounds_check` (9061, 8938; 8857, 8869),
+`handle_alloc_error` (8785, 8930), `result::unwrap_failed` (8704, 8722; 9264, 9274), `handle_error`
+(8862, 8916, 8943; 8951; `E`'s 9106) and `resume_unwind` (8911; 9327). From a state at one of them
+whose 8 bytes below RSP are data memory, the call's own walk from `stopS` reaches the stop entry
+(`panic_site`); so does a walk's leaf there, RSP the local area's base (`stop_leaf`, `panic_leaf`).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -30,9 +30,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The panics' calls of stop entries in `R`, `BIN`, `CH` and `BL`. -/
-def panicSites : List Nat := [8792, 8809, 8816, 9061, 8740, 8749, 8771, 8785, 8938, 8823, 8925, 8930,
-  8676, 8684, 8704, 8712, 8722, 8778, 8857, 8862, 8869, 8911, 8916, 8943]
+/-- The panics' calls of stop entries in `E`, `R`, `BIN`, `CH`, `BL` and `RL`. -/
+def panicSites : List Nat :=
+  [8792, 8809, 8816, 9061, 8740, 8749, 8771, 8785, 8938, 8823, 8925, 8930, 8676, 8684, 8704, 8712,
+    8722, 8778, 8857, 8862, 8869, 8911, 8916, 8943, 8951, 9239, 9251, 9264, 9274, 9327, 9044, 9106]
 
 sym_walk wStop8792 := run code jumpTargets [] 8792 stopS
 sym_walk wStop8809 := run code jumpTargets [] 8809 stopS
@@ -58,8 +59,22 @@ sym_walk wStop8869 := run code jumpTargets [] 8869 stopS
 sym_walk wStop8911 := run code jumpTargets [] 8911 stopS
 sym_walk wStop8916 := run code jumpTargets [] 8916 stopS
 sym_walk wStop8943 := run code jumpTargets [] 8943 stopS
+sym_walk wStop8951 := run code jumpTargets [] 8951 stopS
+sym_walk wStop9239 := run code jumpTargets [] 9239 stopS
+sym_walk wStop9251 := run code jumpTargets [] 9251 stopS
+sym_walk wStop9264 := run code jumpTargets [] 9264 stopS
+sym_walk wStop9274 := run code jumpTargets [] 9274 stopS
+sym_walk wStop9327 := run code jumpTargets [] 9327 stopS
+sym_walk wStop9044 := run code jumpTargets [] 9044 stopS
+sym_walk wStop9106 := run code jumpTargets [] 9106 stopS
 
 end
+
+set_option hygiene false in
+/-- A site's case of `panic_site`: its walk ends at a call of a stop entry. -/
+local macro "site" w:ident : tactic =>
+  `(tactic| exact stop_call hp $w (fun lf hlf => by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap)
 
 public section
 
@@ -72,55 +87,41 @@ theorem panic_site (hp : Placed code k) {d : Nat} (hd : d ∈ panicSites) {st : 
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
     Eventually (step1 Host.exe) AtStop st := by
   simp only [panicSites, List.mem_cons, List.not_mem_nil, or_false] at hd
-  rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact stop_call hp wStop8792 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8809 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8816 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop9061 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8740 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8749 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8771 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8785 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8938 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8823 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8925 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8930 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8676 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8684 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8704 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8712 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8722 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8778 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8857 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8862 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8869 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8911 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8916 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-  · exact stop_call hp wStop8943 (fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+  rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl
+  · site wStop8792
+  · site wStop8809
+  · site wStop8816
+  · site wStop9061
+  · site wStop8740
+  · site wStop8749
+  · site wStop8771
+  · site wStop8785
+  · site wStop8938
+  · site wStop8823
+  · site wStop8925
+  · site wStop8930
+  · site wStop8676
+  · site wStop8684
+  · site wStop8704
+  · site wStop8712
+  · site wStop8722
+  · site wStop8778
+  · site wStop8857
+  · site wStop8862
+  · site wStop8869
+  · site wStop8911
+  · site wStop8916
+  · site wStop8943
+  · site wStop8951
+  · site wStop9239
+  · site wStop9251
+  · site wStop9264
+  · site wStop9274
+  · site wStop9327
+  · site wStop9044
+  · site wStop9106
 
 /-- **A leaf at a stop**, RSP the local area's base: from a site whose state reaches a stop when the 8
 bytes below RSP are data memory (`hs`), the run reaches it (the return slot is data memory). -/
