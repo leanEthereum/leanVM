@@ -101,7 +101,7 @@ theorem levelKid_ood {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 <
 /-- **The windows' pointers the positions' arm leaves in the query records**, the arm entered at
 `p` with the helper's loop `loop`: position `k`'s is into the run of squeeze `k / (192 / d)`'s
 decoder. -/
-def levelWinPtrs (n i : ℕ) (loop : FnId) (p : ℕ) : List E :=
+noncomputable def levelWinPtrs (n i : ℕ) (loop : FnId) (p : ℕ) : List E :=
   (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
     qwPtrAt LeanVM.Guest.B2C.cert (Whir.dqwName (levelDepth n i) (levelCapDepth n i))
       (lpDecPos LeanVM.Guest.B2C.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
