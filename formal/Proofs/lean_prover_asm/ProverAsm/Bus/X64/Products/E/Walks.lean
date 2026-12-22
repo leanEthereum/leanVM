@@ -27,10 +27,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-! The calls of stop entries: `panic_fmt` (9044), `handle_error` (9106). -/
-sym_walk wStop9044 := run code jumpTargets [] 9044 stopS
-sym_walk wStop9106 := run code jumpTargets [] 9106 stopS
-
 sym_walk wkF := run code jumpTargets stops f.i f.S
 
 sym_walk wkPm0 := run code jumpTargets stops c0.pmC.i c0.pmC.S
