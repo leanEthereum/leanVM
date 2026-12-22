@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Walks
-public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Lanes.Walks
 
 /-!
@@ -12,53 +11,15 @@ five stages (`ProverAsm.Witness.X64.Lanes.Walks`). Each output bit of each is on
 (`srcOf`, checked for every bit: `w8_src`, ...), so the frame's 64 words at `96` at the commit are
 a fixed permutation of the bits of its 64 words at `704` at the swaps' start:
 
-- `chainSrc z c`: the source of bit `c` of word `z` at the commit, the stages' sources composed;
 - `swaps_spec`: the machine runs from the swaps' start to the commit, where bit `c` of word `z` at
-  frame offset `96` is bit `(chainSrc z c).2` of the start's word at `(chainSrc z c).1`.
+  frame offset `96` is bit `(chainSrc z c).2` of the start's word at `(chainSrc z c).1` (the
+  stages' sources composed, `Walks`); the registers `keepRegs` kept, RCX the frame word at `48`
+  and the frame word at `88` the start's RSI.
 -/
 
 namespace ProverAsm.Witness.X64.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closure1
-
-@[expose] public section
-
-/-- Every bit of the 64 words from `base` in the leaf `S` has a source, a word of the frame from
-`704` to `1216`. -/
-def SrcAll (S : SState) (base : Nat) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match srcOf S (base + 8 * z) c with
-    | some (r, o', c') => r == 0 && decide (704 ≤ o') && decide (o' < 1216) && o' % 8 == 0 && decide (c' < 64)
-    | none => false
-
-/-- A stage's source, as a word index from `704` and a bit. -/
-def srcW (S : SState) (base z c : Nat) : Nat × Nat :=
-  match srcOf S (base + 8 * z) c with
-  | some (_, o', c') => ((o' - 704) / 8, c')
-  | none => (0, 0)
-
-/-- **The composed source** of bit `c` of word `z` at the commit, as a word from `704` at the
-swaps' start and a bit. -/
-def chainSrc (z c : Nat) : Nat × Nat :=
-  let p := srcW wFix.S0 96 z c
-  let p := srcW w1.S0 704 p.1 p.2
-  let p := srcW w2.S0 704 p.1 p.2
-  let p := srcW w4.S0 704 p.1 p.2
-  srcW w8.S0 704 p.1 p.2
-
-end
-
-theorem w8_next : NextOk w8.S0 832 0 704 1216 = true := by heavy_decide
-theorem w4_next : NextOk w4.S0 768 0 704 1216 = true := by heavy_decide
-theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by heavy_decide
-theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by heavy_decide
-theorem wFix_end : EndOk wFix.S0 88 1216 = true := by heavy_decide
-
-theorem w8_src : SrcAll w8.S0 704 = true := by heavy_decide
-theorem w4_src : SrcAll w4.S0 704 = true := by heavy_decide
-theorem w2_src : SrcAll w2.S0 704 = true := by heavy_decide
-theorem w1_src : SrcAll w1.S0 704 = true := by heavy_decide
-theorem wFix_src : SrcAll wFix.S0 96 = true := by heavy_decide
 
 public section
 
@@ -93,39 +54,76 @@ theorem stage_bits {m d : MachineData} {S : SState} {rc : Int} {di base : Nat}
 
 end
 
+public section
+
+/-- A leaf that keeps the registers `rs` keeps each of them. -/
+theorem keeps_reg {S : SState} {rs : List Reg64} (h : Keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
+    S.reg r = some (.reg r) := by
+  exact beq_iff_eq.mp (List.all_eq_true.mp h r hr)
+
+/-- **A frame word below the written range** is unchanged. -/
+theorem word_below {d d' : DataMem} {f : BitVec 64} {lo hi o : Nat}
+    (hs : SameOutside d d' (FrameRange f lo hi)) (hnw : f.toNat + hi ≤ 2 ^ 64) (hl : lo ≤ hi)
+    (ho : o + 8 ≤ lo) : word d' (f + BitVec.ofNat 64 o) = word d (f + BitVec.ofNat 64 o) := by
+  have hc : ∀ i < 8, d'.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+      d.get? (f + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦ hs _ fun ⟨h1, _⟩ ↦ by
+    rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (a := o) (by omega), Nat.mod_eq_of_lt (a := i) (by omega),
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h1
+    omega
+  unfold word
+  rw [loadInt_congr hc]
+
+end
+
 section
 variable [Host]
 
 /-- **The swaps, the fix and `transpose4`**: from the swap loop's head for `j = 8` (`257`), the
 machine reaches the commit (`508`), where bit `c` of the frame word `z` at `96` is the source bit
-`chainSrc z c` of the frame words at `704` at the start; RSP and the registers every stage keeps
-are the start's, and memory outside the frame's bytes `[88, 1216)` is the start's. -/
+`chainSrc z c` of the frame words at `704` at the start; RSP and the registers `keepRegs` are the
+start's, RCX the start's frame word at `48`, the frame word at `88` the start's RSI, and memory
+outside the frame's bytes `[88, 1216)` is the start's. -/
 public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : StageOk m 960 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 508) ∧ rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (96 + 8 * z))).getLsbD c =
         (word m.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * (chainSrc z c).1))).getLsbD
           (chainSrc z c).2) ∧
+      (∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r) ∧
+      st.data.regs.get64 .rcx = word m.dmem (rspOf m + BitVec.ofNat 64 48) ∧
+      word st.data.dmem (rspOf m + BitVec.ofNat 64 88) = m.regs.get64 .rsi ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216)) ⟨m, Host.addrOf (k + 257)⟩ := by
   refine (stage_step hp w8 w8_next h).bind fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
-  obtain ⟨hpc1, hm1, h1, hs1, -, ho1⟩ := hst1
+  obtain ⟨hpc1, hm1, h1, hs1, hr1, ho1⟩ := hst1
   simp only at hpc1; subst hpc1
   refine (stage_step hp w4 w4_next h1).bind fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
-  obtain ⟨hpc2, hm2, h2, hs2, -, ho2⟩ := hst2
+  obtain ⟨hpc2, hm2, h2, hs2, hr2, ho2⟩ := hst2
   simp only at hpc2; subst hpc2
   refine (stage_step hp w2 w2_next h2).bind fun st3 hst3 ↦ ?_
   obtain ⟨d3, pc3⟩ := st3
-  obtain ⟨hpc3, hm3, h3, hs3, -, ho3⟩ := hst3
+  obtain ⟨hpc3, hm3, h3, hs3, hr3, ho3⟩ := hst3
   simp only at hpc3; subst hpc3
   refine (stage_step hp w1 w1_next h3).bind fun st4 hst4 ↦ ?_
   obtain ⟨d4, pc4⟩ := st4
-  obtain ⟨hpc4, hm4, h4, hs4, -, ho4⟩ := hst4
+  obtain ⟨hpc4, hm4, h4, hs4, hr4, ho4⟩ := hst4
   simp only at hpc4; subst hpc4
   refine (stage_last hp wFix wFix_end h4).mono fun st hst ↦ ?_
-  obtain ⟨hpc5, hm5, hs5, -, ho5⟩ := hst
-  simp only at hs1 hs2 hs3 hs4
-  refine ⟨hpc5, by rw [hs5, hs4, hs3, hs2, hs1], fun z hz c hc ↦ ?_, ?_⟩
+  obtain ⟨hpc5, hm5, hs5, hr5, ho5⟩ := hst
+  simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
+  obtain ⟨hk5, hrcx, h88⟩ := wFix_regs
+  have hnw : (rspOf m).toNat + 1216 ≤ 2 ^ 64 := by have := h.noWrap; simp only [frameSize] at this; omega
+  -- The registers every stage keeps.
+  have hkeep : ∀ r ∈ keepRegs, st.data.regs.get64 r = m.regs.get64 r := fun r hr ↦ by
+    rw [hr5 r (keeps_reg hk5 hr), hr4 r (keeps_reg w1_keeps hr), hr3 r (keeps_reg w2_keeps hr),
+      hr2 r (keeps_reg w4_keeps hr), hr1 r (keeps_reg w8_keeps hr)]
+  -- Memory at the fix's start: the start's outside the swaps' frame words.
+  have ho4' : SameOutside m.dmem d4.dmem (FrameRange (rspOf m) 704 1216) := by
+    rw [hs1] at ho2; rw [hs2, hs1] at ho3; rw [hs3, hs2, hs1] at ho4
+    exact (((ho1.trans ho2).trans ho3).trans ho4).mono fun a ha ↦ by
+      simp only [FrameRange] at ha ⊢; omega
+  refine ⟨hpc5, by rw [hs5, hs4, hs3, hs2, hs1], fun z hz c hc ↦ ?_, hkeep, ?_, ?_, ?_⟩
   · obtain ⟨-, a1, b1⟩ := srcAll_get wFix_src hz hc
     obtain ⟨-, a2, b2⟩ := srcAll_get w1_src a1 b1
     obtain ⟨-, a3, b3⟩ := srcAll_get w2_src a2 b2
@@ -141,9 +139,16 @@ public theorem swaps_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : 
     rw [hs2, hs1] at e3
     rw [hs1] at e2
     exact e5.trans (e4.trans (e3.trans (e2.trans e1)))
-  · simp only at ho1 ho2 ho3 ho4
-    rw [hs1] at ho2; rw [hs2, hs1] at ho3; rw [hs3, hs2, hs1] at ho4; rw [hs4, hs3, hs2, hs1] at ho5
-    refine (((ho1.trans ho2).trans ho3).trans ho4 |>.trans ho5).mono fun a ha ↦ ?_
+  · rw [hm5.regs .rcx _ hrcx, show (Sym.load 0 48 8).eval (stageEnv d4) = (stageEnv d4).load 0 48 8
+      from rfl, ← word_start h4 (by decide), hs4, hs3, hs2, hs1]
+    exact word_below ho4' hnw (by decide) (by decide)
+  · have hF : rspOf d4 = rspOf m := by rw [hs4, hs3, hs2, hs1]
+    rw [← hF, word_leaf (stage_wf h4) hm5 (by decide), h88]
+    show d4.regs.get64 .rsi = _
+    rw [hr4 .rsi (keeps_reg w1_keeps (by simp [keepRegs])), hr3 .rsi (keeps_reg w2_keeps (by simp [keepRegs])),
+      hr2 .rsi (keeps_reg w4_keeps (by simp [keepRegs])), hr1 .rsi (keeps_reg w8_keeps (by simp [keepRegs]))]
+  · rw [show rspOf d4 = rspOf m by rw [hs4, hs3, hs2, hs1]] at ho5
+    refine (ho4'.trans ho5).mono fun a ha ↦ ?_
     simp only [FrameRange] at ha ⊢
     omega
 

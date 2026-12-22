@@ -17,7 +17,10 @@ by `vmovsd`/`vmovlhps` pairs and `transpose4`, and reaches the swap loop's head 
 - `GatherOk m`: the machine state `m` is what `gS` describes;
 - `gather_spec`: the machine reaches the swap loop's head with the next stage's start
   (`StageOk _ 960 0`), where bit `c` of the frame word `z` at `704` is the source bit `gatherSrc z c`
-  of the rows; RSP is the start's, and memory outside the frame's bytes `[96, 1216)` is the start's.
+  of the rows; RSP, RAX, R14 and the callee-saved rest are the start's, RSI is `RAX + 1`, and memory
+  outside the frame's bytes `[96, 1216)` is the start's.
+
+The template `gS`, the walk `wG` and its checks are in `Walks`.
 -/
 
 namespace ProverAsm.Witness.X64.Lanes
@@ -25,16 +28,6 @@ namespace ProverAsm.Witness.X64.Lanes
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closure1
 
 @[expose] public section
-
-/-- The rows' size: 64 rows of a word, `64` bytes apart. -/
-def rowsSize : Nat := 4040
-
-/-- **The gather's template.** -/
-def gS : SState :=
-  { initRo [1, 2, 3, 4, 5] [frameSize, 32, 8, 8, 8, rowsSize]
-      [(.rsp, .ptr 0 0), (.rax, .var 18), (.r14, .var 19)] constLabels
-      [alignFact 0 16, alignFact 0 32, alignFact 1 32] [(rowsAddr, 5, 0)] with
-    known := ⟨0, 64, 8, .var 27⟩ :: constWords, vregs := [(.mm9, mask8Lanes)] }
 
 section
 variable [Kraken.Labels]
@@ -70,31 +63,6 @@ structure GatherOk (m : MachineData) : Prop where
 end
 
 end
-
-/-- Every bit of the 64 frame words from `704` in the gather's leaf `S` has a source, a row. -/
-@[expose] public def GSrcAll (S : SState) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match srcOf S (704 + 8 * z) c with
-    | some (r, o', c') => r == 5 && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
-    | none => false
-
-/-- The gather's source of bit `c` of frame word `z` from `704`: a row and a bit. -/
-@[expose] public def gatherSrc (S : SState) (z c : Nat) : Nat × Nat :=
-  match srcOf S (704 + 8 * z) c with
-  | some (_, o', c') => (o' / 64, c')
-  | none => (0, 0)
-
--- One declaration at a time, to bound the memory of this module's kernel checks.
-set_option Elab.async false
-
-public section
-
-sym_walk wG := run code (jumpTable code) [257] 54 gS
-
-end
-
-theorem wG_next : NextOk wG.S0 960 0 96 1216 = true := by heavy_decide
-theorem wG_src : GSrcAll wG.S0 = true := by heavy_decide
 
 public section
 
@@ -260,6 +228,9 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (704 + 8 * z))).getLsbD c =
         (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * (gatherSrc wG.S0 z c).1))).getLsbD
           (gatherSrc wG.S0 z c).2) ∧
+      st.data.regs.get64 .rax = m.regs.get64 .rax ∧ st.data.regs.get64 .r14 = m.regs.get64 .r14 ∧
+      st.data.regs.get64 .rsi = m.regs.get64 .rax + 1#64 ∧
+      (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 96 1216))
       ⟨m, Host.addrOf (k + gatherAt)⟩ := by
   have hn := wG_next
@@ -278,8 +249,10 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
       subst hp'
       cases hb
       exact ⟨h1, h2⟩
+  obtain ⟨hrax, hr14, hrsi, hkeep⟩ := wG_regs
   refine .done _ ⟨hpc, hm, ⟨?_, fun i hi' ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩, hs,
-    fun z hz c hc ↦ gather_bit h hm hz hc, hso⟩
+    fun z hz c hc ↦ gather_bit h hm hz hc, hm.regs _ _ hrax, hm.regs _ _ hr14, ?_,
+    fun r hr ↦ hm.regs r _ (keeps_reg hkeep hr), hso⟩
   · rw [hs]; exact h.align
   · rw [hs]; exact hk _ (h.frame i hi')
   · rw [hs]; exact h.noWrap
@@ -293,6 +266,9 @@ public theorem gather_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h :
     all_goals first
       | (simp [mask8Lanes, vlaneAt, Sym.eval]; done)
       | (rw [ite_eq_right (by omega)]; rfl)
+  · rw [hm.regs _ _ hrsi]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rfl
 
 end
 
