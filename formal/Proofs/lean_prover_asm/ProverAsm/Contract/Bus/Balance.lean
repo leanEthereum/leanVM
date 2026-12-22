@@ -49,7 +49,7 @@ open ProverAsm.Statement.Bus.X64 ProverAsm.Model.Bus.Balance
 def proveBalanceLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf13prove_balance"
 
 /-- `gkr::coarsen`. -/
-def coarsenLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr7coarsen"
+@[expose] def coarsenLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3gkr7coarsen"
 
 /-! ## Blocks in memory -/
 

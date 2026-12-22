@@ -94,7 +94,8 @@ theorem pm_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
-      ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g' st') st := by
+      ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, hpos, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -113,14 +114,15 @@ theorem pm_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
         .inr)
       ⟨(df_leaf hm).trans hdf, hpos, σ1,
         rtAt_leaf (lim := []) hpre hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt,
-        h0, hl, hnb', h16⟩⟩)
+        h0, hl, hnb', h16⟩, rfl⟩)
 
 /-- **The first run stored**: the `Vec` of capacity 4 and length 1, at the second loop's head. -/
 theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st') st := by
+      ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, ⟨j, hj, hpos, hout⟩, σ1, hrt, h0, hl, hnb, h16⟩ := hA.p
   have hS0 := (stack_facts hpre).1
   have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
@@ -156,7 +158,7 @@ theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS :
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => cov_blk (σ := σB) (ex := []) (B := h2) (r := 2) (fun _ _ => rfl) (by decide +kernel) (by decide +kernel)
       hb2 (Hb := Hp σ0 m0 (gOf σB (blk.envAt k g st.data))) (fun i hi => (hnb.2.2 i hi).1) h) .inr)
-    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+    ⟨(df_leaf hm).trans hdf, j, hj, hpos, σ1, hrt', ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rfl⟩
   · rw [e25, e27]; exact hl
   · rw [e25, e27]; exact hnb'
   · rw [e25, show outOf ones j = [((g 23).toNat, (g 24).toNat)] from hout]

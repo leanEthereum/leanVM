@@ -132,6 +132,16 @@ theorem post_of (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec
     · exact .inl h
     · exact .inr (.inl h)
 
+/-- The number of runs read at a cut: from the next run's address, ghost 20. -/
+def jOf (m0 : MachineData) (g : Nat → BitVec 64) : Nat := (g 20 - reg m0 .rsi).toNat / 16
+
+theorem jOf_eq (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {j : Nat}
+    (hj : j ≤ ones.length) (h20 : g 20 = reg m0 .rsi + BitVec.ofNat 64 (16 * j)) : jOf m0 g = j := by
+  have := len16 hpre
+  unfold jOf
+  rw [h20, add_sub_cancel_left, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  omega
+
 /-- Where a run of `coarsen` ends: the return with `CoarsenPost`, or a stop entry. -/
 def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (ones : List (Nat × Nat)) (m0 : MachineData)
     (st : MachineState) : Prop :=

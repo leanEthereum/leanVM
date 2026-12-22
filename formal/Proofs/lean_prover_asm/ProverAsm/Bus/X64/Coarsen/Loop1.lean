@@ -384,8 +384,10 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g' st') ∨
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g' st')) st := by
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g + 1) ∨
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g + 1)) st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hdf, hrt, j, hj, hpos, h21, hout⟩ := hA.p
@@ -426,7 +428,8 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
       ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre hS hA rfl rfl hm (by decide +kernel)
-        (by decide +kernel) hrt, j + 1, hj, ⟨hpos.1, hg20⟩, ?_, ?_⟩⟩)
+        (by decide +kernel) hrt, j + 1, hj, ⟨hpos.1, hg20⟩, ?_, ?_⟩,
+      by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le h20]⟩)
     · show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (g 21)).toNat = _
       rw [add64, BitVec.toNat_add, BitVec.toNat_ofNat]
       have := (g 21).isLt
@@ -458,7 +461,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       (σ := σM) (res := [(.rax, 22)]) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
+      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le h20]⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
     refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))

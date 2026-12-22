@@ -104,9 +104,12 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st') ∨
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st') ∨
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 m0 ones) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g + 1) ∨
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g + 1) ∨
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 m0 ones) g' st' ∧
+        jOf m0 g' = jOf m0 g + 1) ∨ AtStop st') st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h96 := rsp_sub (x := rspOf m0) (n := 96) (by omega)
@@ -129,7 +132,7 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
       (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩⟩)
+      ⟨(df_leaf hm).trans hdf, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)
     have hv' := hv.frame hpre (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
       fun a ha => (not_inLim_nil ha).elim
     have hout : outOf ones (j + 1) = outOf ones j := by
@@ -167,7 +170,7 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
       ⟨(df_leaf hm).trans hdf, j, hj, ⟨hpos.1, hg20⟩,
-        ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt26, ?_, e32⟩⟩))
+        ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt26, ?_, e32⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩))
     · simp only [t, List.mem_singleton] at hq
       subst hq
       show BinOp.apply .add .W64 (g 25) (BinOp.apply .shl .W64 (g 26) (BitVec.ofNat 64 4)) =
@@ -273,7 +276,7 @@ theorem l2_step (hp : Placed code k) (hres : LayoutOf.ReserveSpec rt Sr) (hSr : 
       (clim := [(0, 16, 32)]) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 25) (16 * (g 27).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩)))
+      (by decide +kernel) ?_) fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)))
         fun h => .inr (.inr (.inr h))
     intro st2 ⟨σ', cap', p', hpost, hna, hc', hp', hlen', hcap', hp0', hp8', hH, hby, hlive, hdf2⟩
     simp only [hrdi, hrsi, hrdx, hr8, show (BitVec.ofNat 64 16).toNat = 16 from rfl,
