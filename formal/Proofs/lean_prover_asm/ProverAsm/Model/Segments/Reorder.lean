@@ -45,7 +45,7 @@ def Equiv (m m' : Mem) : Prop :=
 
 /-- The memory's classes are well formed, and `used` covers its written and linked cells. -/
 structure Good (m : Mem) : Prop where
-  wf : m.WF
+  wf : ProverAsm.SpecMem.WF m
   above : ∀ c, m.used ≤ c → m.get c = none ∧ m.clsOf c = none
 
 theorem Equiv.refl (m : Mem) : m.Equiv m := ⟨fun _ ↦ rfl, rfl, fun _ _ _ _ ↦ Iff.rfl⟩
@@ -75,7 +75,7 @@ end LeanVM.Prover.Exec.Mem
 
 namespace ProverAsm.Model.Segments
 
-open LeanVM LeanVM.Parameters LeanVM.Prover Exec.Mem Relation
+open LeanVM LeanVM.Parameters LeanVM.Prover Exec.Mem ProverAsm.SpecMem Relation
 open ProverAsm.Model.Execute (specDerefCell LinkResult LinkGroup)
 
 @[expose] public section

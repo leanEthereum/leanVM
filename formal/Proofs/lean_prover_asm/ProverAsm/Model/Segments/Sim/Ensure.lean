@@ -62,10 +62,10 @@ def absEnsure (s : Abs) (c : Nat) : Abs := { s with used := max s.used (c + 1) }
 theorem models_ensure {m : Exec.Mem} {s : Abs} (h : Models m s) (c : Nat) :
     Models (m.ensure c) (absEnsure s c) where
   good := ⟨h.good.wf.ensure c, fun x hx ↦ by
-    rw [Exec.Mem.ensure_used] at hx
+    rw [SpecMem.ensure_used] at hx
     exact h.good.above x (by omega)⟩
   get x v := h.get x v
-  used := by rw [Exec.Mem.ensure_used, h.used]; rfl
+  used := by rw [SpecMem.ensure_used, h.used]; rfl
   cls x y hx := h.cls x y hx
 
 end Sim

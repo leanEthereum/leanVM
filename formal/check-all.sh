@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the seven proof
-# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`, `lean_prover_asm`) as
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the eight proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_vm_asm`, `lean_prover_asm`,
+# `prover_end`) as
 # .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
@@ -9,8 +10,8 @@
 # the pinned assembly (`Bridge/rustc/build.sh --check`, `Bridge/rustc_vm/build.sh --check`). `lake build` at the root runs it.
 #
 #   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [lean_vm_asm]
-#     [lean_prover_asm] [leanvm]
-#   (default: all eight; `lean` is the first seven, the first three built together first, and `vectors` is `leanvm`)
+#     [lean_prover_asm] [prover_end] [leanvm]
+#   (default: all nine; `lean` is the first eight, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -544,6 +545,27 @@ lean_prover_asm() {
   fast_check Proofs/lean_prover_asm
   if wants lean_sig_asm || wants lean_vm_asm; then replay Proofs/lean_prover_asm; else replay Bridge Proofs/lean_prover_asm; fi
 }
+# The prover's end package (`prover_end`): the hypotheses of `lean_prover_asm`'s end theorems that `lean_vm` proves,
+# discharged where both are in scope. Its workspace requires both by path and builds into their directories, so it runs
+# after their builds and their checks; its modules import neither Kraken nor the executor's model, only the
+# specification's side of `lean_prover_asm` (`ProverAsm/Model/End/Replay.lean`).
+prover_end() {
+  local axioms_in=""
+  if wants together || wants lean_vm || wants lean_prover_asm; then wait_bg; fi
+  no_escapes Proofs/prover_end
+  lakefiles
+  statement_scan
+  cache_get Proofs/prover_end
+  build Proofs/prover_end 'ProverEnd'
+  axioms Proofs/prover_end ProverEnd.Replay ProverEnd.execKeccaks_eq ProverEnd.replayKeccaks_of_execute \
+    ProverEnd.replayFactsOf
+  axioms Proofs/prover_end ProverEnd.Opening ProverEnd.accepts_of_follows ProverEnd.accepts_opening \
+    ProverEnd.accepts_opening_leanIsa ProverEnd.restClaims_eq
+  axioms Proofs/prover_end ProverEnd.End ProverEnd.specSide
+  axioms Proofs/prover_end ProverEnd.Complete ProverEnd.modelCompleteness ProverEnd.machineBytes_eq_proof
+  axioms Proofs/prover_end ProverEnd.Choice ProverEnd.validChoice_of_execute
+  replay Proofs/prover_end
+}
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
   leanvm-execute guest-run aggregate-diff test-runs)
@@ -706,16 +728,17 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the ten Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm prover_end) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_vm_asm lean_prover_asm prover_end
+  leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -726,7 +749,8 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | lean_prover_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | lean_vm_asm | lean_prover_asm | prover_end | leanvm)
+      "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done
