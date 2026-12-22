@@ -1,7 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime
-public import ProverAsm.Runtime.Order
+public import ProverAsm.Runtime.Drain
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty

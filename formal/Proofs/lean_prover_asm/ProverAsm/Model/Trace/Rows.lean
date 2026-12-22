@@ -90,6 +90,12 @@ def runTask [Row α] (dst : Array (Array α)) (t : Array α × Array UInt32 × N
   (t.1.foldl (fun (acc : Array (Array α) × Nat) row ↦
     (write acc.1 acc.2 (Row.advance t.2.1 row), acc.2 + 1)) (dst, t.2.2)).1
 
+/-- The capacity `append` writes into: the chunks resized to `stop.div_ceil(CHUNK)`
+(`resize_with`), each chunk's rows then unwritten capacity (`default`) up to `chunk` rows. -/
+def capacity [Inhabited α] (chunks : Array (Array α)) (stop : Nat) : Array (Array α) :=
+  (chunks ++ Array.replicate ((stop + chunk - 1) / chunk - chunks.size) #[]).map
+    fun (c : Array α) ↦ c ++ Array.replicate (chunk - c.size) default
+
 /-- `Rows::append`: the parts' chunks as tasks; the chunks resized to `end.div_ceil(CHUNK)`; each
 chunk's capacity, its rows then `chunk` rows of unwritten capacity (`default`); the tasks run in
 order (`parallel::for_each`, its writes disjoint); each chunk from `len >> CHUNK_LOG` on set to its
@@ -98,8 +104,7 @@ def append [Row α] [Inhabited α] (self : Rows α) (parts : List (β × Array U
     (rows : β → Rows α) : Rows α :=
   let t := tasks self.len parts rows
   let chunks := self.chunks ++ Array.replicate ((t.2 + chunk - 1) / chunk - self.chunks.size) #[]
-  let dst := chunks.map fun c ↦ c ++ Array.replicate (chunk - c.size) default
-  let dst := t.1.foldl runTask dst
+  let dst := t.1.foldl runTask (capacity self.chunks t.2)
   let skip := self.len >>> chunkLog
   ⟨dst.mapIdx fun c d ↦
     d.take (if c < skip then chunks[c]!.size else min (t.2 - c * chunk) chunk), t.2⟩
@@ -362,7 +367,7 @@ theorem Holds.append [Row α] [Inhabited α] {r : Rows α} {l : List α} (h : r.
     (r.append parts rows).Holds (l ++ appended parts rows) := by
   obtain ⟨hlen, hsize, hc⟩ := h
   obtain ⟨hstop, hts⟩ := tasks_spec r.len parts rows
-  simp only [Rows.append]
+  simp only [Rows.append, capacity]
   generalize tasks r.len parts rows = t at hstop hts ⊢
   generalize appended parts rows = seq at hstop hts ⊢
   generalize hN : (t.2 + chunk - 1) / chunk = N

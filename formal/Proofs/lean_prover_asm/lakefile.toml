@@ -25,6 +25,7 @@ defaultTargets = [
   "ProverAsmModelKeccakGkrEval",
   "ProverAsmModelOrch",
   "ProverAsmModelTrace",
+  "ProverAsmRuntimeSchemas",
 ]
 
 [leanOptions]
@@ -285,3 +286,11 @@ globs = ["ProverAsm.Model.Orch.+"]
 name = "ProverAsmModelTrace"
 roots = []
 globs = ["ProverAsm.Model.Trace.+"]
+
+# The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
+# level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
+[[lean_lib]]
+name = "ProverAsmRuntimeSchemas"
+roots = []
+globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
+  "ProverAsm.Runtime.Sites.+"]

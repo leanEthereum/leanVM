@@ -19,37 +19,40 @@ namespace ProverAsm.Model.Trace
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Prover (Step countReads addrsIn opTableIdx)
-open ProverAsm.Model.Witness.Tables (countReadsN Entry Entries stepEntries entriesOf)
+open ProverAsm.Model.Witness.Tables (countReadsN Entry Entries stepEntries entriesOf Op)
 
 @[expose] public section
 
 /-! ## A row records an entry -/
 
 /-- A trace row records entry `e`: its `pc` and `fp` are the indices of the step's, the
-instruction at `pc` is the step's, its bytecode count and its counts are the entry's exponents. -/
-structure RecordsEntry (prog : LeanIsaProgram) (rpc rfp rbc : UInt32) (rcounts : List UInt32)
-    (e : Entry) : Prop where
+instruction at `pc` is the step's, its bytecode count and its counts are the entry's exponents;
+`pc` lies in the program and the cells the fill reads at `code[pc]`'s offsets in memory. -/
+structure RecordsEntry (κ : Nat) (prog : LeanIsaProgram) (code : Array Op) (rpc rfp rbc : UInt32)
+    (rcounts : List UInt32) (e : Entry) : Prop where
   pc : gAt rpc = e.step.pc
   fp : gAt rfp = e.step.fp
   ins : insAt prog rpc.toNat = e.step.ins
   bc : rbc.toNat = e.bc
   counts : ∀ j (hj : j < rcounts.length), rcounts[j].toNat = e.reads.getD j 0
+  pcLt : rpc.toNat < 2 ^ prog.logSize
+  inMem : ∀ o ∈ (code.getD rpc.toNat default).readOffsets, rfp.toNat + o < 2 ^ κ
 
 /-- The recorded tables record the entries' tables `tabs`, row by row; a `KECCAK` row's fills the
 statement's. -/
 def RowSet.Records (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) (rs : RowSet) (tabs : Array (Array Entry)) : Prop :=
-  List.Forall₂ (fun (r : Xrow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead [r.ra, r.rb, r.rc] e)
+    (prog : LeanIsaProgram) (code : Array Op) (rs : RowSet) (tabs : Array (Array Entry)) : Prop :=
+  List.Forall₂ (fun (r : Xrow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead [r.ra, r.rb, r.rc] e)
       rs.xor.toList (tabs.getD 0 #[]).toList ∧
-  List.Forall₂ (fun (r : Xrow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead [r.ra, r.rb, r.rc] e)
+  List.Forall₂ (fun (r : Xrow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead [r.ra, r.rb, r.rc] e)
       rs.mul.toList (tabs.getD 1 #[]).toList ∧
-  List.Forall₂ (fun (r : Srow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead [r.r] e)
+  List.Forall₂ (fun (r : Srow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead [r.r] e)
       rs.set.toList (tabs.getD 2 #[]).toList ∧
-  List.Forall₂ (fun (r : Drow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead [r.r1, r.r2, r.r3] e)
+  List.Forall₂ (fun (r : Drow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead [r.r1, r.r2, r.r3] e)
       rs.deref.toList (tabs.getD 3 #[]).toList ∧
-  List.Forall₂ (fun (r : Jrow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead [r.rc, r.rd, r.rf] e)
+  List.Forall₂ (fun (r : Jrow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead [r.rc, r.rd, r.rf] e)
       rs.jump.toList (tabs.getD 4 #[]).toList ∧
-  List.Forall₂ (fun (r : Krow) e ↦ RecordsEntry prog r.pc r.fp r.bytecodeRead r.r.toList e ∧
+  List.Forall₂ (fun (r : Krow) e ↦ RecordsEntry κ prog code r.pc r.fp r.bytecodeRead r.r.toList e ∧
       r.fills = stepFills memIdx img e.step.fp e.step.ins)
       rs.keccak.toList (tabs.getD 5 #[]).toList
 
@@ -135,10 +138,10 @@ theorem getD_toArray_map_toNat (ks : List UInt32) (j : Nat) :
 
 /-- The trace's state records the entries, its counters below `R` and `S`. -/
 structure AgreesE (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) (s : Rec) (acc : Entries) (R S : Nat) : Prop where
+    (prog : LeanIsaProgram) (code : Array Op) (s : Rec) (acc : Entries) (R S : Nat) : Prop where
   wf : s.rows.WF
   size : acc.tabs.size = 6
-  tabs : s.rows.Records memIdx img prog acc.tabs
+  tabs : s.rows.Records memIdx img prog code acc.tabs
   mem : acc.mem = s.memCount.map UInt32.toNat
   bc : acc.bc = s.bytecodeCount.map UInt32.toNat
   memLe : ∀ x ∈ s.memCount, x.toNat ≤ R
@@ -146,11 +149,11 @@ structure AgreesE (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImag
 
 /-- One step keeps the record. -/
 theorem AgreesE.step {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
-    {prog : LeanIsaProgram} {s : Rec} {acc : Entries} {R S : Nat}
-    (h : AgreesE memIdx img prog s acc R S) {st : Step} {e : Emit}
-    (hm : Matches memIdx img prog st e) (hR : R + e.cells.length < 2 ^ 32)
+    {prog : LeanIsaProgram} {code : Array Op} {s : Rec} {acc : Entries} {R S : Nat}
+    (h : AgreesE memIdx img prog code s acc R S) {st : Step} {e : Emit}
+    (hm : Matches memIdx img prog code st e) (hR : R + e.cells.length < 2 ^ 32)
     (hS : S + 1 < 2 ^ 32) :
-    AgreesE memIdx img prog (s.step e) (stepEntries memIdx img acc st) (R + e.cells.length)
+    AgreesE memIdx img prog code (s.step e) (stepEntries memIdx img acc st) (R + e.cells.length)
       (S + 1) := by
   obtain ⟨rows, bc, mc⟩ := s
   obtain ⟨tabs, mem, bcN⟩ := acc
@@ -169,10 +172,10 @@ theorem AgreesE.step {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryI
   rw [hins] at hfills ⊢
   -- the entry and the row of the step
   have hrec : ∀ c : List UInt32, (∀ j (hj : j < c.length), c[j] = ks.getD j 0) →
-      RecordsEntry prog e.pc e.fp (bc.getD e.pc.toNat 0) c
+      RecordsEntry κ prog code e.pc e.fp (bc.getD e.pc.toNat 0) c
         ⟨st, #[] ++ (ks.map UInt32.toNat).toArray, (bc.getD e.pc.toNat 0).toNat⟩ :=
     fun c hc ↦ ⟨hm.pc.symm, hm.fp.symm, hm.insAt.trans hins.symm, rfl, fun j hj ↦ by
-      rw [hc j hj, getD_toArray_map_toNat]⟩
+      rw [hc j hj, getD_toArray_map_toNat], hm.pcLt, hm.inMem⟩
   have h3 : ∀ j (hj : j < [ks.getD 0 0, ks.getD 1 0, ks.getD 2 0].length),
       [ks.getD 0 0, ks.getD 1 0, ks.getD 2 0][j] = ks.getD j 0 := fun j hj ↦ by
     simp only [List.length_cons, List.length_nil] at hj
@@ -225,8 +228,8 @@ theorem AgreesE.step {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryI
     · exact (hfills (by rw [hie]; rfl)).trans (by rw [hm.fp, hie]; exact congrArg _ (hins.trans hie).symm)
 
 theorem agreesE_init (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) :
-    AgreesE memIdx img prog
+    (prog : LeanIsaProgram) (code : Array Op) :
+    AgreesE memIdx img prog code
       ⟨RowSet.new, Array.replicate (2 ^ prog.logSize) 0, Array.replicate (2 ^ κ) 0⟩
       ⟨Array.replicate 6 #[], Array.replicate (2 ^ κ) 0, Array.replicate (2 ^ prog.logSize) 0⟩
       0 0 := by
@@ -235,11 +238,11 @@ theorem agreesE_init (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryI
   exact ⟨.nil, .nil, .nil, .nil, .nil, .nil⟩
 
 theorem AgreesE.record {memIdx : Std.HashMap UInt64 Nat} {κ : Nat} {img : MemoryImage κ}
-    {prog : LeanIsaProgram} :
+    {prog : LeanIsaProgram} {code : Array Op} :
     ∀ {steps : List Step} {emits : List Emit} {s : Rec} {acc : Entries} {R S : Nat},
-      AgreesE memIdx img prog s acc R S → List.Forall₂ (Matches memIdx img prog) steps emits →
+      AgreesE memIdx img prog code s acc R S → List.Forall₂ (Matches memIdx img prog code) steps emits →
       R + (emits.map (·.cells.length)).sum < 2 ^ 32 → S + emits.length < 2 ^ 32 →
-      AgreesE memIdx img prog (record emits s) (steps.foldl (stepEntries memIdx img) acc)
+      AgreesE memIdx img prog code (record emits s) (steps.foldl (stepEntries memIdx img) acc)
         (R + (emits.map (·.cells.length)).sum) (S + emits.length)
   | _, _, _, _, _, _, h, .nil, _, _ => by simpa [Trace.record] using h
   | _, e :: _, _, _, _, _, h, .cons hm hrest, hR, hS => by
@@ -254,15 +257,15 @@ entry `x` of the run's table of its opcode (`entriesOf`, `RowSet.Records`), and 
 slots' counters are the entries', as `u32` exponents; each buffer holds its rows. The reads and
 the steps number fewer than `2^32`, so no counter wraps. -/
 theorem record_entries (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ)
-    (prog : LeanIsaProgram) (steps : Array Step) (emits : List Emit)
-    (hm : List.Forall₂ (Matches memIdx img prog) steps.toList emits)
+    (prog : LeanIsaProgram) (code : Array Op) (steps : Array Step) (emits : List Emit)
+    (hm : List.Forall₂ (Matches memIdx img prog code) steps.toList emits)
     (hR : (emits.map (·.cells.length)).sum < 2 ^ 32) (hS : emits.length < 2 ^ 32) :
     let s := record emits
       ⟨RowSet.new, Array.replicate (2 ^ prog.logSize) 0, Array.replicate (2 ^ κ) 0⟩
     let E := entriesOf memIdx img prog.logSize steps
-    s.rows.Records memIdx img prog E.tabs ∧ E.mem = s.memCount.map UInt32.toNat ∧
+    s.rows.Records memIdx img prog code E.tabs ∧ E.mem = s.memCount.map UInt32.toNat ∧
       E.bc = s.bytecodeCount.map UInt32.toNat ∧ s.rows.WF := by
-  have h := (agreesE_init memIdx img prog).record hm (by omega) (by omega)
+  have h := (agreesE_init memIdx img prog code).record hm (by omega) (by omega)
   simp only [entriesOf, ← Array.foldl_toList]
   exact ⟨h.tabs, h.mem, h.bc, h.wf⟩
 
