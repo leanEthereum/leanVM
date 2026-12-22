@@ -761,10 +761,11 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun σ' hag hvg hB' ↦ by
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
+        obtain ⟨hxpre, hxpost, hfa, hreq, hposts⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
-          (by simpa [Program.id_of_find? hfind] using hreq) σ'
+          (by simpa [Program.id_of_find? hfind] using hreq)
+          (by simpa [Program.id_of_find? hfind] using hposts) σ'
           hag hvg
           (by rw [hfpL]; exact hB')
       | none =>
