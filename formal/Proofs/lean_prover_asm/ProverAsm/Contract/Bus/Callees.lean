@@ -367,7 +367,7 @@ def LeaveGroupsPost (R : LaneReps) (rt : Runtime) (S : Nat) (σ : RtState) (st :
       m m' ∧
     (∀ b ∈ σ.live, b ≠ (vp, 24 * vcap) → b ∈ σ'.live) ∧
     LayerAt R m'.dmem (reg m .rdi) vp' vcap' (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
-    ((vp', vcap') = (vp, vcap) ∨ Owned S σ σ' m m' vp' (24 * vcap'))
+    ((vp', vcap') = (vp, vcap) ∨ Owned S σ σ' (InRange vp (24 * vcap)) m m' vp' (24 * vcap'))
 
 /-- **`leave_groups`' contract**, with the lanes' meaning `R`. -/
 def LeaveGroupsSpec [Host] (R : LaneReps) (rt : Runtime) (S : Nat) : Prop :=

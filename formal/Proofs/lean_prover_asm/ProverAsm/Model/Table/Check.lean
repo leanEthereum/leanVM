@@ -69,8 +69,9 @@ def zeta (n : Nat) : List E := (List.range n).map fun i ↦ if i = 2 then 0 else
 #guard check [5, 2, 4, 0, 1, 3] (zeta 5)
 /-! ## The kernels over several tasks
 
-`expand` over two tasks (`2^8` rows per half) and `fold_and_message` over two (`2^10`), against the
-message summed row by row (the Rust tests' `naive_message`). -/
+`expand` over two tasks (`2^8` rows per half) and `fold_and_message` over two (`2^10`; `expand`'s
+state feeds it, its own message is compared at `2^8`), against the message summed row by row (the
+Rust tests' `naive_message`). -/
 
 /-- `[Σ eq·P(end), Σ eq·Q(lo + hi)]` over the rows below `half`, row by row. -/
 def naive (s : Summand) (cols : List (Array E)) (eqr : Array E) (half : Nat) (atOne : Bool) :
@@ -88,19 +89,22 @@ def kcols (rows : Nat) : List (Array K) :=
 
 def point (m : Nat) : List E := (List.range m).map fun i ↦ scalar (700 + i)
 
-/-- `expand` on `2^(m + 1)` rows, then one fold at `r`: both endpoints and the folded message at
-`atOne`. -/
-def kernelCheck (m : Nat) (r : E) (atOne : Bool) : Bool :=
+/-- `expand` on `2^(m + 1)` rows, then one fold at `r`: both endpoints (if `expandToo`) and the
+folded message at `atOne`. -/
+def kernelCheck (m : Nat) (r : E) (atOne expandToo : Bool) : Bool :=
   let half := 2 ^ m
   let eqr := eqTable (point m)
   let ecols := (kcols (2 * half)).map (·.map ofK)
   let (state, p0, p1, q) := expand summand (kcols (2 * half)) eqr half
   let eqr' := eqTable (point (m - 1))
   let folded := ecols.map fun col ↦ foldHigh r col
-  (p0, q) == naive summand ecols eqr half false && (p1, q) == naive summand ecols eqr half true &&
+  (!expandToo || (p0, q) == naive summand ecols eqr half false &&
+      (p1, q) == naive summand ecols eqr half true) &&
     (foldAndMessage summand state r half eqr' atOne).2 == naive summand folded eqr' (half / 2) atOne
 
-#guard kernelCheck 8 (scalar 41) true
-#guard kernelCheck 10 (scalar 42) false
+#guard kernelCheck 8 (scalar 41) true true
+-- At `2^10` rows per half (eight tasks of `expand`, two of `fold_and_message`) the endpoints are not
+-- compared again: the message by `naive` costs as much as the kernels.
+#guard kernelCheck 10 (scalar 42) false false
 
 end ProverAsm.Model.Table.Check

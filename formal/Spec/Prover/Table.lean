@@ -139,16 +139,20 @@ def tableSigmas (e : List E) (logs : List Nat) (terms : Array (List (List Nat ×
   Array.ofFn (n := 6) fun t ↦
     tableSigma e (logs.foldl max 0) (logs.getD t 0) (terms.getD t []) (F0.getD t #[])
 
+/-- **The rounds of the table sumcheck** at the point `zeta`, over `n = max_t τ_t` coordinates,
+from every table's columns `F0` and weight one, the tables' polynomials `terms`: the challenges,
+in the order received, and the final state. -/
+def tableRounds (zeta : List E) (logs : List Nat) (terms : Array (List (List Nat × E)))
+    (F0 : Array (Array (Array E))) : Script (List E × TableState) :=
+  sumcheckBy (tableRound zeta logs terms (tableSigmas zeta logs terms F0)) (tableFold zeta logs)
+    (List.replicate (logs.foldl max 0) none) ⟨F0, Array.replicate 6 1, logs.foldl max 0⟩
+
 /-- **The table phase, executable.** From the instance's columns `cols` (indexed by global
 column), the tables' log-heights `logs` and the bus's result: receive `ξ`, run the rounds, send
 every table's evaluations. -/
 def tableFast (cols : Array (Array K)) (logs : List Nat) (bus : BusResult) : Script Unit :=
-  let F0 := tableInit cols
   Script.sampleE.bind fun xi ↦
-    let terms := tableTermsOf xi bus
-    let sigma := tableSigmas bus.point logs terms F0
-    (sumcheckBy (tableRound bus.point logs terms sigma) (tableFold bus.point logs)
-      (List.replicate (logs.foldl max 0) none) ⟨F0, Array.replicate 6 1, logs.foldl max 0⟩).bind
+    (tableRounds bus.point logs (tableTermsOf xi bus) (tableInit cols)).bind
       fun r ↦ Script.sendList (tableEvals r.2)
 
 end LeanVM.Prover

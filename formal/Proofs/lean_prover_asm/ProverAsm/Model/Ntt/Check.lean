@@ -1,10 +1,11 @@
 import ProverAsm.Model.Ntt.Fused
+import ProverAsm.Model.Ntt.HatFast
 import ProverAsm.Fast
 
 /-!
 # The NTT model on concrete inputs
 
-The twiddles of `standard(6)` against `hatAt`, `radix8` against its seven twiddles, and
+The twiddles of `standard(6)` against `hatAt` (`hatAtFast`, which reads the table as a literal), `radix8` against its seven twiddles, and
 `run_layers` (fused sweeps) and the layers one at a time against the specification's `ntt`. Each
 check takes `standard(6)` as an argument, computed once where the check is run, and runs on the
 copies of the specification's NTT and of the model compiled with the fields' fast forms.
@@ -29,7 +30,7 @@ def buf5 : Buf := fun p l ↦ (msg5 l).getD (p % 2 ^ 5) 0
 
 def twiddles (t : AdditiveNtt) : Bool :=
   (List.range 6).all fun layer ↦ (List.range (2 ^ layer)).all fun b ↦
-    t.twiddle layer b == hatAt (6 - layer - 1) (b * 2 ^ (6 - layer - 1 + 1))
+    t.twiddle layer b == hatAtFast (6 - layer - 1) (b * 2 ^ (6 - layer - 1 + 1))
 
 def radix8s (t : AdditiveNtt) : Bool :=
   (List.range 4).all fun layer ↦ (List.range (2 ^ layer)).all fun b ↦
@@ -40,14 +41,14 @@ def radix8s (t : AdditiveNtt) : Bool :=
 
 /-- `run_layers` from layer `2` on `2^6` rows (two radix-4 sweeps) and the layers one at a time. -/
 def transforms (t : AdditiveNtt) : Bool :=
-  let tws := nttTwiddles 6 4
+  let tws := nttTwiddlesFast 6 4
   (List.range 3).all fun l ↦
     let spec := (ntt tws 4 2 (msg l)).toList
     (col 6 (runLayers t 6 2 buf) l).toList == spec && (col 6 (transformFrom t 6 2 buf) l).toList == spec
 
 /-- `run_layers` from layer `1` (a radix-8 sweep, then a radix-4 one). -/
 def transforms5 (t : AdditiveNtt) : Bool :=
-  let tws := nttTwiddles 6 5
+  let tws := nttTwiddlesFast 6 5
   (List.range 2).all fun l ↦ (col 6 (runLayers t 6 1 buf5) l).toList == (ntt tws 5 1 (msg5 l)).toList
 
 #guard let t := AdditiveNtt.standard 6; twiddles t && radix8s t && transforms t && transforms5 t

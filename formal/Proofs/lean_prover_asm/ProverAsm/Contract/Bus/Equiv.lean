@@ -21,8 +21,8 @@ make those moves, on the values the contracts' memory holds:
 - `productsInto_spec`: the model's `products_into` forms the level two above (`mulPairsA` twice).
 - `represents_busFormTerms`, `prove_spec`: a table's summand as monomials (`busFormTerms`) represents the
   model's `Summand.new` of its `BusForm`, and the model's `prove` on the inputs makes `tableSumcheckA`'s moves,
-  to every table's evaluations in order (the model's `rounds_eq` and `claims_eq`); `claimsOf_eq`: its claims are
-  `tableClaim`'s at its point.
+  to every table's claims `tableClaim` at the point the rounds bind, the challenges reversed (`rounds_eq_chi`, the
+  model's `rounds_eq` with the point tracked, and `claims_eq`, `claimsOf_eq`).
 -/
 
 public section
@@ -229,48 +229,64 @@ theorem claimsOf_eq (chi : List E) :
     simp only [ProverAsm.Model.Table.Script.bind_assoc]
     rfl
 
-/-- The claims' evaluations, in order, are sent, and are the value. -/
-theorem claimsOf_evals (chi : List E) (ts : List ProverAsm.Model.Table.Table) :
-    (ProverAsm.Model.Table.claimsOf chi ts).bind (fun cs ↦ .ret (cs.flatMap (·.evals))) =
-      (Script.sendList (ts.flatMap (ProverAsm.Model.Table.evalsOf chi))).bind
-        fun _ ↦ .ret (ts.flatMap (ProverAsm.Model.Table.evalsOf chi)) := by
-  rw [claimsOf_eq, ProverAsm.Model.Table.Script.bind_assoc]
-  simp only [ProverAsm.Model.Gkr.script_ret_bind, List.flatMap_map]
+theorem set_replicate (a : E) (acc : List E) :
+    ∀ left, (List.replicate (left + 1) (0 : E) ++ acc).set left a = List.replicate left 0 ++ a :: acc
+  | 0 => rfl
+  | l + 1 => by
+    rw [List.replicate_succ, List.cons_append, List.set_cons_succ, set_replicate a acc l]
+    rfl
 
-/-- The model's rounds are the specification's sumcheck, for continuations of any type (the model's `rounds_eq`
-for `Unit`, with the same proof). -/
-theorem rounds_eq_any {S : ProverAsm.Model.Table.Setup} (hS : S.Ok) {γ : Type} :
-    ∀ (left : Nat) (d : ProverAsm.Model.Table.Driver) (st : TableState), ProverAsm.Model.Table.Rel S left d st →
+/-- The model's rounds are the specification's sumcheck, for continuations of any type, the point the rounds bind
+the challenges reversed (the model's `rounds_eq`, with the point tracked). -/
+theorem rounds_eq_chi {S : ProverAsm.Model.Table.Setup} (hS : S.Ok) {γ : Type} :
+    ∀ (left : Nat) (d : ProverAsm.Model.Table.Driver) (st : TableState) (acc : List E),
+    ProverAsm.Model.Table.Rel S left d st → d.chi = List.replicate left 0 ++ acc →
     ∀ (K : ProverAsm.Model.Table.Driver → Script γ) (K' : List E × TableState → Script γ),
-      (∀ d' st' cs, ProverAsm.Model.Table.Rel S 0 d' st' → K d' = K' (cs, st')) →
+      (∀ d' st' cs, ProverAsm.Model.Table.Rel S 0 d' st' → d'.chi = cs.reverse ++ acc → K d' = K' (cs, st')) →
       (ProverAsm.Model.Table.rounds S.zeta left d).bind K =
         (sumcheckBy (tableRound S.zeta S.logs S.terms S.sigma) (tableFold S.zeta S.logs)
           (List.replicate left none) st).bind K'
-  | 0, d, st, hR, K, K', hK => hK d st [] hR
-  | left + 1, d, st, hR, K, K', hK => by
+  | 0, d, st, acc, hR, hc, K, K', hK => hK d st [] hR (by simpa using hc)
+  | left + 1, d, st, acc, hR, hc, K, K', hK => by
     obtain ⟨hwire, hnext⟩ := ProverAsm.Model.Table.round_step hS hR
     simp only [ProverAsm.Model.Table.rounds, List.replicate_succ, sumcheckBy,
       ProverAsm.Model.Table.Script.bind_assoc, ProverAsm.Model.Table.round_eq, hwire]
     refine congrArg _ (funext fun _ ↦ congrArg Script.sample (funext fun rk ↦ ?_))
-    exact rounds_eq_any hS left _ _ (hnext rk) K (fun r ↦ K' (rk :: r.1, r.2))
-      (fun d' st' cs h ↦ hK d' st' (rk :: cs) h)
+    refine rounds_eq_chi hS left _ _ (rk :: acc) (hnext rk) ?_ K (fun r ↦ K' (rk :: r.1, r.2))
+      (fun d' st' cs h hc' ↦ hK d' st' (rk :: cs) h (by rw [hc']; simp))
+    show d.chi.set left rk = _
+    rw [hc, set_replicate]
 
-/-- **The model's table sumcheck makes `tableSumcheckA`'s moves**, to every table's evaluations in order, under
-`table_sumcheck::prove`'s preconditions: six tables, each column `2^τ` words, the products over the columns, the
-point covering the tallest table. -/
+/-- **The model's table sumcheck makes `tableSumcheckA`'s moves**, to every table's claims at the point the rounds
+bind (`tableClaim`), under `table_sumcheck::prove`'s preconditions: six tables, each column `2^τ` words, the
+products over the columns, the point covering the tallest table. -/
 theorem prove_spec (zeta : List E) (ts : List TableInputData) (hlen : ts.length = 6)
     (hshape : ∀ t ∈ ts, (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length)
     (hn : (ts.map (·.tau)).foldl max 0 ≤ zeta.length) :
-    (ProverAsm.Model.Table.prove (ts.map toInput) zeta).bind (fun cs ↦ .ret (cs.flatMap (·.evals))) =
-      tableSumcheckA zeta ts := by
+    ProverAsm.Model.Table.prove (ts.map toInput) zeta =
+      (tableSumcheckA zeta ts).bind fun r ↦
+        .ret (ts.map fun t ↦ (⟨(tableClaim r.1 t).1, (tableClaim r.1 t).2⟩ : ProverAsm.Model.Table.Claims)) := by
   obtain ⟨hS, hI⟩ := setupOf_ok zeta ts hlen hshape hn
   unfold ProverAsm.Model.Table.prove
-  simp only [hI.n, ProverAsm.Model.Table.Script.bind_assoc]
-  exact rounds_eq_any hS _ _ _ (ProverAsm.Model.Table.rel_init hS hI)
-    (fun d ↦ (ProverAsm.Model.Table.claimsOf d.chi d.tables).bind fun cs ↦ .ret (cs.flatMap (·.evals)))
-    (fun r ↦ (Script.sendList (tableEvals r.2)).bind fun _ ↦ .ret (tableEvals r.2))
-    fun d' st' _ h ↦ by rw [claimsOf_evals, ProverAsm.Model.Table.claims_eq hS h]
+  simp only [hI.n, tableSumcheckA, tableRounds, ProverAsm.Model.Table.Script.bind_assoc,
+    ProverAsm.Model.Gkr.script_ret_bind]
+  refine rounds_eq_chi hS _ _ _ [] (ProverAsm.Model.Table.rel_init hS hI) (List.append_nil _).symm
+    (fun d ↦ ProverAsm.Model.Table.claimsOf d.chi d.tables) _ fun d' st' cs h hc ↦ ?_
+  rw [claimsOf_eq, ProverAsm.Model.Table.claims_eq hS h, hc, List.append_nil]
+  refine congrArg _ (funext fun _ ↦ congrArg Script.ret ?_)
+  apply List.ext_getElem (by simp [h.length, hlen])
+  intro i h1 h2
+  have hi : i < 6 := by simpa [hlen] using h2
+  have hT := h.table i hi
+  have h1' : i < d'.tables.length := by simpa using h1
+  have hd : d'.tables[i] = d'.tables.getD i default := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1']; rfl
+  have ht : ts[i]'(by omega) = ts.getD i default := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
+  simp only [List.getElem_map, hd, ht, ProverAsm.Model.Table.evalsOf, tableClaim, hT.tau, hT.cols]
+  simp [setupOf, ProverAsm.Model.Table.Setup.h, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (show i < ts.length by omega), List.map_map, Function.comp_def]
 
 end ProverAsm.Contract.Bus
 
