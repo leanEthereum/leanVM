@@ -37,6 +37,9 @@ abbrev aRsP (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (Bi
 the GOT. -/
 def absorbGot : List Label := ["memcpy", "memset"]
 
+/-- `absorb`'s GOT slots are the runtime's. -/
+theorem absorbGot_runtime : ∀ l ∈ absorbGot, l ∈ runtimeSyms := by decide
+
 /-- The builder's buffers (its regions but itself), which `absorb`'s callees write. -/
 abbrev Xa (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) : BitVec 64 → Prop :=

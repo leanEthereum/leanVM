@@ -258,9 +258,9 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [l312]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w8
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.1 w8P274a (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.2.1 w8P274b (by simp [stopEntries]) hpc hm,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf w8_noRet.2.2 w8P286 (by simp [stopEntries]) hpc hm,
+  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.1 w8P274a hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.1 w8P274b hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w8_noRet.2.2 w8P286 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the `Once` word `3`: `OnceLock::initialize`
     have hfp : fp = none := by

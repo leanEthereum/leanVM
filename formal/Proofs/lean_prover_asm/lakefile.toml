@@ -565,8 +565,9 @@ name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
 
-# The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`).
+# The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`),
+# and what its machine proofs share (`Digests`: digests in memory).
 [[lean_lib]]
 name = "ProverAsmMerkleX64"
 roots = []
-globs = ["ProverAsm.Commit.X64.Merkle.+"]
+globs = ["ProverAsm.Commit.X64.Merkle.+", "ProverAsm.Commit.X64.Digests"]

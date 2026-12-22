@@ -42,8 +42,9 @@ theorem PS.of_eq [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : 
     {st : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt S σ0 m0 X Y st fp done first xs g d)
     (he : ∀ j, j ≤ 25 → g' j = g j) : PS rt S σ0 m0 X Y st fp done first xs g' d := by
-  obtain ⟨hd, hdf, hsh, hbl, ⟨σ, fp', a, b, c, e, f, hn, i⟩, hkx⟩ := h
-  refine ⟨by rw [he 25 le_rfl]; exact hd, hdf, hsh.of_eq fun j _ hj => he j (by omega),
+  obtain ⟨hd, h24, hdf, hsh, hbl, ⟨σ, fp', a, b, c, e, f, hn, i⟩, hkx⟩ := h
+  refine ⟨by rw [he 25 le_rfl]; exact hd, fun f0 hf0 => by rw [he 24 (by omega)]; exact h24 f0 hf0, hdf,
+    hsh.of_eq fun j _ hj => he j (by omega),
     hbl.of_eq (he 20 (by omega)) (he 24 (by omega)) (he 25 le_rfl), ⟨σ, fp', a, b, c, e, ?_, fun h0 => ?_, i⟩, hkx⟩
   · rw [he 25 le_rfl]; exact f
   · rw [he 24 (by omega)]; exact hn h0
@@ -65,7 +66,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
         (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
   have hrt := apre_rt h
-  obtain ⟨-, -, ⟨h22, h21, h20, h23, hmul, -⟩, ⟨hpow, -, -, -, -⟩, -, -⟩ := hA0.p
+  obtain ⟨-, -, -, ⟨h22, h21, h20, h23, hmul, -⟩, ⟨hpow, -, -, -, -⟩, -, -⟩ := hA0.p
   have hL := apre_lenB h
   have hrb : 0 < st.leaves.rowBytes := (apre_leaf h).1
   have hn0 : 0 < (g 20).toNat := by rw [hpow]; exact Nat.two_pow_pos _
@@ -88,7 +89,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
   have elow : ∀ j, j < 40 → g1 j = g j := fun j hj => by rw [← hg1, setG_ne (by omega), setG_ne (by omega)]
   have e40 : g1 40 = BitVec.ofNat 64 (R / C) := by rw [← hg1, setG_ne (by decide), setG_eq]
   have e41 : g1 41 = BitVec.ofNat 64 (R % C) := by rw [← hg1, setG_eq]
-  obtain ⟨hd, hdf, hsh, hbl, hon, hkx⟩ := hA.p
+  obtain ⟨hd, h24f, hdf, hsh, hbl, hon, hkx⟩ := hA.p
   -- the builder's words the walk reads
   have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
   have hb1 : (cS.envAt k g1 s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
@@ -131,7 +132,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     intro Sy s hm hpc hok hw hc0'
     have hso := same_leaf hrt hS hA rfl hm hw
     have hPS : PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs g1 s.data :=
-      ⟨hd, (df_leaf hm).trans hdf, hsh, hbl, hon.of_same hrt hso (hm.kept_ro hA.wf) (once_off h) rfl,
+      ⟨hd, h24f, (df_leaf hm).trans hdf, hsh, hbl, hon.of_same hrt hso (hm.kept_ro hA.wf) (once_off h) rfl,
         fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩
     refine .done _ (.inr ⟨_, .inr (hA.nextF (B := c28) hm hpc (k0 := 18) (σ := σ28) (p := 3) (lim := limF) hok
       (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -150,7 +151,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         ← hR]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leaf h hS hSl hspec hA hm hc.1 hpc).mono fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
-    fun s ⟨hm, _, hpc⟩ => panic_walk hp hA.wf wS_noRet wSP313 (by simp [stopEntries]) hpc hm,
+    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wS_noRet wSP313 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
     obtain ⟨d, pc⟩ := s
@@ -172,7 +173,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (div_at hp code155) hm
+    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact low32_ne hC32 hC0)
       (by rw [hrax, hr13, hq32]; exact e40) (by rw [hrax, hr13, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     exact hnext hms (hps.trans rfl) e155_ok e155_ww (hcutT _ hc.2.2.1 rfl)
@@ -189,7 +190,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (div_at hp code116) hm
+    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact ofNat_ne (by omega) hC0)
       (by rw [hrax, hr13, hq.1]; exact e40) (by rw [hrax, hr13, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD116 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms

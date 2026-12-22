@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wX := run code (jumpTable code) cuts cX.i cX.S
 sym_walk wXP303 := run code (jumpTable code) cuts 303 wX.S0
 sym_walk wS := run code (jumpTable code) cuts cS.i cS.S
-sym_walk wD116 := run code (jumpTable code) cuts 117 (afterDiv wS.S3)
+sym_walk wD116 := run code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3)
 sym_walk wSP313 := run code (jumpTable code) cuts 313 wS.S1
 
 theorem wX_noRet : stFree none wX.S0 = true := by decide +kernel
@@ -73,8 +73,8 @@ theorem cS_free41 : stFree (some 41) cS.S = true := by decide +kernel
 def σ28 : List (Nat × Sym) :=
   [(30, .bin .and .W32 (.un .trunc .W32 (.load 1 320 8)) (.lit 63)), (31, .bin .mul .W64 (.load 1 8 8) (.var 23)),
     (32, .load 1 320 8)]
-theorem e155_ok : edgeOkF 18 σ28 cS c28 3 (afterDiv wS.S2) limF = true := by decide +kernel
-theorem e155_ww : writesWithin (afterDiv wS.S2) limF = true := by decide +kernel
+theorem e155_ok : edgeOkF 18 σ28 cS c28 3 (afterDiv 40 41 wS.S2) limF = true := by decide +kernel
+theorem e155_ww : writesWithin (afterDiv 40 41 wS.S2) limF = true := by decide +kernel
 theorem e116_ok : edgeOkF 18 σ28 cS c28 3 wD116.S0 limF = true := by decide +kernel
 theorem e116_ww : writesWithin wD116.S0 limF = true := by decide +kernel
 theorem e28_cov : (cS.dirty ++ limF).all (covered σ28 [] cS c28) = true := by decide +kernel

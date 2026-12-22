@@ -3,6 +3,7 @@ module
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Model.Merkle.Complete.Written
 public import Native.Keccak.Lanes
+public import ProverAsm.Commit.X64.Digests
 
 /-!
 # `MerkleBuilder::absorb`: `LeafHasher::hash`'s contract on the model
@@ -11,7 +12,8 @@ public import Native.Keccak.Lanes
 its state's 200 bytes as lanes and the rows' bytes. On the builder's hasher these are the model's: the state
 `BuilderAt` holds is the zero prefix's (`lanesOf_stateBytes`), and leaf `i` of the rows' bytes is the model's
 hash of row `i` of `rowsOf` (`leafDigest_row`). The model's `hashLeaves` sets exactly the block's leaves
-(`hashLeaves_nodes`); the contract's bytes are read a digest at a time (`bytesAt_flatMap_range`).
+(`hashLeaves_nodes`); the contract's bytes are read a digest at a time (`bytesAt_flatMap_range`), and read back
+(`bytesOf_of_bytesAt`, `Digests`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -44,15 +46,6 @@ theorem bytesAt_flatMap_range {d : DataMem} {a : BitVec 64} {f : Nat → List UI
       show w * i + t - w * i = t by omega, List.getElem?_append_left ht]
   rw [List.getElem?_eq_getElem hlt, List.getElem?_eq_getElem ht] at hget
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, h _ hlt, Option.some.inj hget]
-
-/-- The bytes memory holds are what `bytesOf` reads. -/
-theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {l : List UInt8} (h : BytesAt d a l) :
-    bytesOf d a l.length = l := by
-  apply List.ext_getElem (by simp [bytesOf])
-  intro i h1 h2
-  simp only [bytesOf, List.getElem_map, List.getElem_range]
-  rw [h i h2]
-  rfl
 
 variable {π : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState}
 

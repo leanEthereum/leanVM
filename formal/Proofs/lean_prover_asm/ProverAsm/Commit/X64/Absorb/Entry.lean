@@ -26,8 +26,8 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk wD27 := run code (jumpTable code) cuts 28 (afterDiv wEntry.S2)
-sym_walk wD33 := run code (jumpTable code) cuts 34 (afterDiv wEntry.S1)
+sym_walk wD27 := run code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2)
+sym_walk wD33 := run code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1)
 sym_walk wEP := run code (jumpTable code) cuts 318 wEntry.S0
 
 /-- The divisions' operands: the rows' bytes `8 · len` (RCX shifted) by the row's (the builder's word at `8`),
