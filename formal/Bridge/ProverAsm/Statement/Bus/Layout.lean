@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 
 /-!
 # The bus's values in memory
@@ -17,16 +18,23 @@ and the table sumcheck take and return:
   `Vec<F192>` at `0`, `prods` a `Vec<(usize, usize, F192)>` at `24`, 40 bytes a product, `constant` at `48`) at
   `0`; `cols` (a `&[&[F64]]`, its address and length) at `72`; `tau` at `88`.
 - `ClaimsAt`: a `table_sumcheck::Claims`, 48 bytes: `chi` at `0`, `evals` at `24`, each a `Vec<F192>`.
-- `ProverStateAt`: a `fiat_shamir_prover::ProverState`, its sponge (`Transcript.X64.StateAt`) and its proof's
-  bytes (`Commit.ProofBytesAt`).
+- `RodataAt`: the read-only constants a function loads (`.rodata.cst*`), each at its label, aligned as the
+  aligned loads (`vmovdqa`, which faults on a misaligned address) need.
+
+The `ProverState` is the transcript's (`TranscriptTier.ProverStateAt`), whose contracts the entry points call
+(`add_scalar`, `FiatShamirState::duplex`).
 
 Words are little-endian. The predicates name the buffers' addresses, which the contracts' footprints use.
+
+**At the H2 rebase.** `EsAt`, `VecEAt`, `RangesAt`, `ProdsAt` and `ColsAt` duplicate lane B's
+`Statement/Layout.lean` (`VecAt R size align elem` and its element predicates): switch to lane B's then, as
+`Commit/Layout.lean` does.
 -/
 
 namespace ProverAsm.Statement.Bus
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Protocol.Compile ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit.X64 LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -141,15 +149,48 @@ abbrev claimsBytes : Nat := 48
 def ClaimsAt (d : DataMem) (p cp ep : BitVec 64) (chi evals : List E) : Prop :=
   VecEAt d p cp chi ∧ VecEAt d (off p 24) ep evals
 
-/-! ## The prover's transcript -/
+/-! ## Read-only constants -/
 
-/-- Bytes of a `ProverState`. -/
-abbrev proverStateBytes : Nat := 288
+/-- A read-only constant a function loads: its label, its bytes and the alignment its loads need (`1` for an
+unaligned load). -/
+structure Rodata where
+  label : Label
+  bytes : List UInt8
+  align : Nat
 
-/-- **The `ProverState` at `ps`**: its sponge is a state of `sponge` with no grind's challenge waiting, and its
-proof so far is `proof`, in the buffer at `buf`. -/
-def ProverStateAt (d : DataMem) (ps buf : BitVec 64) (sponge : Sponge) (proof : List UInt8) : Prop :=
-  Transcript.X64.StateAt d ps sponge ∧ sponge.ground = none ∧ ProofBytesAt d ps buf proof
+/-- The constants `ts` hold their bytes at their labels, aligned, not wrapping around. -/
+def RodataAt [Labels] (d : DataMem) (ts : List Rodata) : Prop :=
+  ∀ t ∈ ts, BytesAt d (label t.label).toBitVec t.bytes ∧ NoWrap (label t.label).toBitVec t.bytes.length ∧
+    (label t.label).toBitVec.toNat % t.align = 0
+
+/-- The constants' regions. -/
+def rodataRegions [Labels] (ts : List Rodata) : List (BitVec 64 × Nat) :=
+  ts.map fun t ↦ ((label t.label).toBitVec, t.bytes.length)
+
+/-- The little-endian bytes of the words `ws`. -/
+def wordsLE (ws : List Nat) : List UInt8 := ws.flatMap fun w ↦ wordBytes w.toUInt64
+
+/-- The sixteen-byte lookup table (`vpshufb`) the field library's carry-less product reduces with, as the pinned
+assembly holds it. -/
+def reduceNibbles : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- `gkr::prove_products_with`'s constants (`.LCPI384_*`). -/
+def productsRodata : List Rodata :=
+  [⟨".LCPI384_0", wordsLE [0, 0, 8, 0], 32⟩, ⟨".LCPI384_1", wordsLE [8, 0, 0, 8], 32⟩,
+    ⟨".LCPI384_2", wordsLE [0, 8], 16⟩, ⟨".LCPI384_3", wordsLE [0, 8, 0, 0], 32⟩,
+    ⟨".LCPI384_4", wordsLE [0, 0, 1, 0], 1⟩, ⟨".LCPI384_5", reduceNibbles ++ reduceNibbles, 32⟩,
+    ⟨".LCPI384_6", reduceNibbles, 16⟩, ⟨".LCPI384_7", wordsLE [0, 0, 1, 0], 32⟩,
+    ⟨".LCPI384_8", wordsLE [1], 1⟩]
+
+/-- `table_sumcheck::prove`'s constants (`.LCPI336_*`). -/
+def tableRodata : List Rodata :=
+  [⟨".LCPI336_0", wordsLE [1, 2, 3, 4], 32⟩, ⟨".LCPI336_1", wordsLE [4], 1⟩,
+    ⟨".LCPI336_2", wordsLE [2 ^ 63], 1⟩, ⟨".LCPI336_3", wordsLE [8], 1⟩,
+    ⟨".LCPI336_5", reduceNibbles, 16⟩, ⟨".LCPI336_6", reduceNibbles ++ reduceNibbles, 32⟩,
+    ⟨".LCPI336_7", [1, 0, 0, 0], 1⟩]
+
+/-- `gkr::products_into`'s constant (`.LCPI308_0`). -/
+def productsIntoRodata : List Rodata := [⟨".LCPI308_0", reduceNibbles ++ reduceNibbles, 32⟩]
 
 end
 
