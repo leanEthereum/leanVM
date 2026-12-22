@@ -170,37 +170,40 @@ theorem buf_toNat (h : LonePre S a m0) (hS : 400 ≤ S) {i : Nat} (hi : i < 224)
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- **A leaf's call of the row tail's first `memcpy`** (to `c168`), from a cut whose first regions
-are `R13`'s: the leaf zeroes the frame's buffer at offset `72` and copies the top row's tail
-(`n mod 4` words at `src`) there. -/
-theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
-    (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+/-- **A leaf's call of `memcpy` into the frame's buffer** at offset `72`, to a row-tail cut `B`, from a
+cut whose first regions are `R13`'s: the leaf zeroes the buffer's 32 bytes, then `memcpy` copies
+`L ≤ 32` bytes of the block at `p` there. `B`'s facts given the block as before the call and the
+buffer: the block's bytes, then zeros. -/
+theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+    (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
     (hG : G11 a m0 g) (hR : ∀ r < 13, (A.regions g)[r]? = (R13 a m0)[r]?)
-    (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n, ¬Out S m0 (b + BitVec.ofNat 64 i))
-    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" 168))
+    (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
+      ∀ i < n, ¬Out S m0 (b + BitVec.ofNat 64 i))
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i0 : Nat}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i0)) (hBi : B.i = i0)
+    (hBrs : B.rs = rs13) (hBal : B.aliases = cellAl) (hBbd : B.bounds = bnds)
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ [] [] A c168 13 Sy lim [(4, 72, 104)] [] = true)
+    (hok : callOk2 σ [] [] A B 13 Sy lim [(4, 72, 104)] [] = true)
     (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
     (hcov : ∀ d2 : MachineData, ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ [(4, 72, 104)]) x →
-      InLim (c168.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) c168.dirty x ∨
+      InLim (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) B.dirty x ∨
         InRange a.blk (8 * a.be) x)
-    (hlow : ∀ d2 : MachineData, ∀ i < 53, gC σ [] [] (A.envAt k g st.data) d2 i = g i)
+    (hlow : ∀ d2 : MachineData, ∀ i < 29, gC σ [] [] (A.envAt k g st.data) d2 i = g i)
     {src len : Sym} (hrsp : Sy.reg .rsp = some (.ptr 4 0)) (hrdi : Sy.reg .rdi = some (.ptr 4 72))
     (hrsi : Sy.reg .rsi = some src) (hrdx : Sy.reg .rdx = some len)
     (hzw : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) Sy.mem = some (.lit 0, u))
-    {j : Nat} (hj : j < a.half) (hmul : MulG a g) (hrow : MulRow a g j) (htw : a.tw ≠ 0)
-    (hr4 : 0 < a.n % 4) (hrows : Rows a m0.dmem st1.data.dmem j (4 * (a.n / 4)))
-    (hsrc : src.eval (A.envAt k g st.data) =
-      a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4))))
-    (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n % 4)))
-    (h53 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 53 =
-      a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n)))
-    (h54 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 54 = src.eval (A.envAt k g st.data)) :
-    Eventually (step1 Host.exe)
-      (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g' s) st1 := by
+    {o L : Nat} (hL0 : 0 < L) (hL : L ≤ 32) (hoL : o + L ≤ 8 * a.be)
+    (hsrc : src.eval (A.envAt k g st.data) = a.blk + BitVec.ofNat 64 o)
+    (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 L)
+    (hQ : ∀ d2 : MachineData, LoneBase S a m0 d2 → G11 a m0 (gC σ [] [] (A.envAt k g st.data) d2) →
+      (∀ i < 8 * a.be, d2.dmem.get? (a.blk + BitVec.ofNat 64 i) =
+        st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) →
+      (∀ i < 32, d2.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
+        if i < L then d2.dmem.get? (a.blk + BitVec.ofNat 64 o + BitVec.ofNat 64 i) else some 0) →
+      Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) B Q g' s) st1 := by
   let E := A.envAt k g st.data
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, -, -, hbm, hbo⟩ := pre_parts h
@@ -208,9 +211,6 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   have hg := frame_geom (m0 := m0) (by omega)
   rw [offStack_iff hS0] at hbo
   have hbe := (nums a h).1
-  have hjn := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
-  rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm a.half a.n] at hjn
-  have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
   have h4 : (A.regions g)[4]? = some (fBase m0, 296) := by rw [hR 4 (by omega)]; rfl
   have hE4 : E.base 4 = fBase m0 := by
     show (((A.regions g)[4]?).map (·.1)).getD 0 = _
@@ -229,16 +229,16 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     rw [hE4]
     rfl
   have hrsi1 : NativeRustcX64.reg st1.data .rsi =
-      a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4))) := by
+      a.blk + BitVec.ofNat 64 o := by
     rw [NativeRustcX64.reg, hm.regs .rsi src hrsi]
     exact hsrc
-  have hnl : 8 * (a.n % 4) < 2 ^ 64 := by omega
-  have hrdx1 : (NativeRustcX64.reg st1.data .rdx).toNat = 8 * (a.n % 4) := by
+  have hnl : L < 2 ^ 64 := by omega
+  have hrdx1 : (NativeRustcX64.reg st1.data .rdx).toNat = L := by
     rw [NativeRustcX64.reg, hm.regs .rdx len hrdx]
     show (len.eval E).toNat = _
     rw [hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl]
-  have hst : (a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4)))).toNat =
-      a.blk.toNat + 8 * (j * a.n + 4 * (a.n / 4)) := toNat_add_ofNat _ _ (by omega)
+  have hst : (a.blk + BitVec.ofNat 64 o).toNat =
+      a.blk.toNat + o := toNat_add_ofNat _ _ (by omega)
   have hdt : (fBase m0 + BitVec.ofNat 64 72).toNat = (fBase m0).toNat + 72 :=
     toNat_add_ofNat _ _ (by omega)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
@@ -254,7 +254,7 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     · unfold NoWrap; omega
     · unfold Apart; omega
     · unfold Apart; omega
-  refine Eventually.mono (hA.call (B := c168) hm hpc hmc hPc rfl (σ := σ) (res := []) (resM := [])
+  refine Eventually.mono (hA.call (B := B) hm hpc hmc hPc hBi (σ := σ) (res := []) (resM := [])
     (p := 13) (lim := lim) (clim := [(4, 72, 104)]) (cp := [])
     (Rc := fun x => scratch st1.data Sm x) hok fun st2 hq => ?_) fun s hs => ⟨_, hs⟩
   obtain ⟨⟨⟨d, ⟨-, hby, hsa, hsv⟩, hsd⟩, hkept⟩, hdf2⟩ := hq
@@ -263,14 +263,14 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   rw [hrdi1, hrdx1] at hsa
   let g2 := gC σ [] [] E st2.data
   have hlow2 := hlow st2.data
-  have hG2 := G11_of hG fun i hi => hlow2 i (by omega)
-  have hR2 : c168.regions g2 = R13 a m0 :=
-    rs13_R rfl ((hlow2 17 (by omega)).trans hA.fixed.base_eq)
+  have hG2 := G11_of hG fun i hi => hlow2 i hi
+  have hR2 : B.regions g2 = R13 a m0 :=
+    rs13_R hBrs ((hlow2 17 (by omega)).trans hA.fixed.base_eq)
       ((hlow2 5 (by omega)).trans ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1)) hG2
   have hout : ∀ x, scratch st1.data Sm x → Out S m0 x := fun x hx =>
     scratch_out h hS hrsp1 (by omega) hx
-  have hbuf : ∀ x, InRange (fBase m0 + BitVec.ofNat 64 72) (8 * (a.n % 4)) x →
-      (fBase m0).toNat + 72 ≤ x.toNat ∧ x.toNat < (fBase m0).toNat + 72 + 8 * (a.n % 4) :=
+  have hbuf : ∀ x, InRange (fBase m0 + BitVec.ofNat 64 72) (L) x →
+      (fBase m0).toNat + 72 ≤ x.toNat ∧ x.toNat < (fBase m0).toNat + 72 + L :=
     fun x hx => by rw [inRange_iff (by omega), hdt] at hx; omega
   have hb2 : LoneBase S a m0 st2.data := ⟨hdf2, (hb1.2.trans (hsa.trans hsd)).mono fun x hx =>
     hx.elim id fun hx => hx.elim (fun hx => .inr (by
@@ -293,19 +293,16 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
   refine ⟨⟨(hsa.trans hsd).mono fun x hx => hx.elim (fun hx => .inl ?_) fun hx => .inr (.inl hx),
       fun x hx => .inl (.inl (hout x hx)),
       fun r b n hr i hi hx => hnout r b n hr i hi (hout _ hx), hkept, fun r hr => hsv.1 r hr⟩,
-    (fun c hc => by cases hc), fresh2_none (by decide),
-    by rw [show c168.aliases = cellAl from rfl]; exact cellAl_ok h (fun r _ => by rw [hR2]) hb2,
-    bnds_ok h hS (base_of hR2 4) (base_of hR2 3),
+    (fun c hc => by cases hc), fresh2_none (by rw [hBrs]; decide),
+    by rw [hBal]; exact cellAl_ok h (fun r _ => by rw [hR2]) hb2,
+    by rw [hBbd]; exact bnds_ok h hS (base_of hR2 4) (base_of hR2 3),
     (fun x hx => hx.elim (fun hx => (hcov st2.data x hx).elim .inl fun hx => .inr (.inl hx))
       (fun hx => .inr (.inl hx))),
-    ⟨hb2, hG2⟩, hmul.of_low fun i hi => hlow2 i (by omega), htw, hr4, j, hj,
-    hrow.of_low fun i hi => hlow2 i (by omega), h53 st2.data, (h54 st2.data).trans hsrc,
-    hrows.frame fun i hi => hblk2 i hi, fun i hi => ?_⟩
+    hQ st2.data hb2 hG2 hblk2 fun i hi => ?_⟩
   · have := hbuf x hx
     exact ⟨(4, 72, 104), List.mem_singleton_self _, fBase m0, 296, by
       show (A.regions g)[4]? = _; exact h4, by dsimp only; omega, by dsimp only; omega⟩
-  · rw [(h54 st2.data).trans hsrc]
-    have hb2i : (fBase m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase m0).toNat + 72 + i :=
+  · have hb2i : (fBase m0 + BitVec.ofNat 64 (72 + i)).toNat = (fBase m0).toNat + 72 + i :=
       buf_toNat h hS (by omega)
     have hd2 : st2.data.dmem.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) =
         d.get? (fBase m0 + BitVec.ofNat 64 (72 + i)) :=
@@ -315,10 +312,10 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
     · rename_i hi8
       rw [show fBase m0 + BitVec.ofNat 64 (72 + i) = fBase m0 + BitVec.ofNat 64 72 + BitVec.ofNat 64 i
         by rw [addr_add], hby i (by simp [NativeRustcX64.bytesOf]; omega), addr_add,
-        hblk2 (8 * (j * a.n + 4 * (a.n / 4)) + i) (by omega)]
+        hblk2 (o + i) (by omega)]
       simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
       obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp
-        (hk1 _ (hbm (8 * (j * a.n + 4 * (a.n / 4)) + i) (by omega)))
+        (hk1 _ (hbm (o + i) (by omega)))
       rw [addr_add, hv]
       rfl
     · rename_i hi8
@@ -328,6 +325,52 @@ theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
       rw [addr_add, show 72 + 8 * (i / 8) + i % 8 = 72 + i by omega] at hz
       rw [hz]
       simp [Sym.eval, byteOf]
+
+
+/-- **A leaf's call of the row tail's first `memcpy`** (to `c168`), from a cut whose first regions
+are `R13`'s: the leaf zeroes the frame's buffer at offset `72` and copies the top row's tail
+(`n mod 4` words at `src`) there. -/
+theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+    (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
+    (hG : G11 a m0 g) (hR : ∀ r < 13, (A.regions g)[r]? = (R13 a m0)[r]?)
+    (hnout : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
+      ∀ i < n, ¬Out S m0 (b + BitVec.ofNat 64 i))
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" 168))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ [] [] A c168 13 Sy lim [(4, 72, 104)] [] = true)
+    (hlim : ∀ x, InLim (A.envAt k g st.data) lim x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x)
+    (hcov : ∀ d2 : MachineData, ∀ x, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ [(4, 72, 104)]) x →
+      InLim (c168.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) c168.dirty x ∨
+        InRange a.blk (8 * a.be) x)
+    (hlow : ∀ d2 : MachineData, ∀ i < 53, gC σ [] [] (A.envAt k g st.data) d2 i = g i)
+    {src len : Sym} (hrsp : Sy.reg .rsp = some (.ptr 4 0)) (hrdi : Sy.reg .rdi = some (.ptr 4 72))
+    (hrsi : Sy.reg .rsi = some src) (hrdx : Sy.reg .rdx = some len)
+    (hzw : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) Sy.mem = some (.lit 0, u))
+    {j : Nat} (hj : j < a.half) (hmul : MulG a g) (hrow : MulRow a g j) (htw : a.tw ≠ 0)
+    (hr4 : 0 < a.n % 4) (hrows : Rows a m0.dmem st1.data.dmem j (4 * (a.n / 4)))
+    (hsrc : src.eval (A.envAt k g st.data) =
+      a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4))))
+    (hlen : len.eval (A.envAt k g st.data) = BitVec.ofNat 64 (8 * (a.n % 4)))
+    (h53 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 53 =
+      a.blk + BitVec.ofNat 64 (8 * ((a.half + j) * a.n)))
+    (h54 : ∀ d2, gC σ [] [] (A.envAt k g st.data) d2 54 = src.eval (A.envAt k g st.data)) :
+    Eventually (step1 Host.exe)
+      (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g' s) st1 := by
+  have hbe := (nums a h).1
+  have hjn := Nat.mul_le_mul_right a.n (show j + 1 ≤ a.half by omega)
+  rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm a.half a.n] at hjn
+  have hn4 : 4 * (a.n / 4) + a.n % 4 = a.n := by omega
+  refine buf_call hmc hSm h hS hA hb hG hR hnout hm hpc rfl rfl rfl rfl hok hlim hcov
+    (fun d2 i hi => hlow d2 i (by omega)) hrsp hrdi hrsi hrdx hzw (by omega) (by omega) (by omega) hsrc hlen
+    fun d2 hb2 hG2 hblk2 hbuf => ?_
+  have hlow2 := hlow d2
+  refine ⟨⟨hb2, hG2⟩, hmul.of_low fun i hi => hlow2 i (by omega), htw, hr4, j, hj,
+    hrow.of_low fun i hi => hlow2 i (by omega), h53 d2, (h54 d2).trans hsrc,
+    hrows.frame fun i hi => hblk2 i hi, fun i hi => ?_⟩
+  rw [hbuf i hi, (h54 d2).trans hsrc, addr_add]
 
 end
 
