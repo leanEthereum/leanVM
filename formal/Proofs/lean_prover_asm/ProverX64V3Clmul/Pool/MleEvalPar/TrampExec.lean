@@ -88,4 +88,103 @@ sym_part q11 := exec b11 frS
 sym_part q12 := exec b12 frS
 sym_part q13 := exec b13 exitS
 
+@[expose] public section
+
+/-- `WORKER_ID · width`, the remaining slots `len - WORKER_ID · width`, and the chunk's length
+`min (len - WORKER_ID · width) width`, as `b1` computes them. -/
+def prodS : Sym := .bin .mul .W64 (.load 3 0 8) (.load 2 8 8)
+def remS : Sym := .bin .sub .W64 (.load 2 16 8) prodS
+def minS : Sym := .ite (.not (.cmp .ult .W64 remS (.load 2 8 8))) (.load 2 8 8) remS
+
+/-- The registers every part keeps but where it says otherwise. -/
+def keepsAll (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
+
+end
+
+public section
+
+theorem e0_out : e0.exit = .call "__tls_get_addr@PLT" ∧ e0.out.reg .rbx = some (.reg .rdx) ∧
+    e0.out.reg .rdi = some (.label ProverAsm.Runtime.mleTlsIndex) ∧ e0.out.reg .rsp = some (.ptr 0 8) ∧
+    e0.out.reg .r12 = some (.load 1 0 8) ∧ e0.out.reg .r14 = some (.ptr 1 0) ∧
+    e0.out.reg .r15 = some (.reg .rsi) ∧ keepsAll e0.out [.rbp, .r13] = true ∧
+    e0.out.mem = [⟨0, 8, 8, .retAddr⟩, ⟨0, 104, 8, .reg .rbx⟩, ⟨0, 112, 8, .reg .r12⟩,
+      ⟨0, 120, 8, .reg .r13⟩, ⟨0, 128, 8, .reg .r14⟩, ⟨0, 136, 8, .reg .r15⟩,
+      ⟨0, 144, 8, .reg .rbp⟩] := by decide +kernel
+
+theorem p1_out : p1.exit = .cond (.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)) label_10 ∧
+    p1.out.reg .rax = some prodS ∧ keepsAll p1.out [.rbx, .rbp, .r13, .r15] = true ∧
+    p1.out.reg .rsp = some (.ptr 0 16) ∧ p1.out.reg .r12 = some (.ptr 2 0) ∧
+    p1.out.reg .r14 = some (.ptr 1 0) ∧ p1.out.mem = [] := by decide +kernel
+
+theorem p2_exit : p2.exit = .cond (.not (.cmp .ult .W64 (.reg .r15) (.reg .rbx))) label_9 := by
+  decide +kernel
+
+theorem p3_exit : p3.exit =
+    .cond (.cmp .eq .W8 (.bin .and .W8 (.load 5 0 8) (.lit 1)) (.lit 0)) label_3 := by
+  decide +kernel
+
+theorem p4_out : p4.exit = .call ProverAsm.Runtime.mleEval ∧ p4.out.reg .rdx = some (.reg .r15) ∧
+    p4.out.reg .rsi = some (.load 4 0 8) ∧ p4.out.reg .rdi = some (.ptr 0 32) ∧
+    p4.out.reg .rsp = some (.ptr 0 8) ∧ p4.out.reg .rbp = some (.load 5 0 8) ∧
+    p4.out.reg .r12 = some slotA ∧ p4.out.reg .r13 = some (.load 5 24 8) ∧
+    p4.out.reg .r14 = some (.load 4 0 8) ∧ keepsAll p4.out [.rbx, .r15] = true ∧
+    p4.out.mem = [⟨0, 8, 8, .retAddr⟩, ⟨0, 24, 8, .load 5 16 8⟩, ⟨0, 16, 8, .load 5 8 8⟩,
+      ⟨0, 72, 8, .bin .add .W64 (.reg .r15) (.lit 1)⟩, ⟨5, 0, 8, .lit 0⟩] := by decide +kernel
+
+theorem p7_out : p7.exit = .call ProverAsm.Runtime.mleEval ∧ p7.out.reg .rdx = some (.reg .r15) ∧
+    p7.out.reg .rsi = some (.load 4 0 8) ∧ p7.out.reg .rdi = some (.ptr 0 80) ∧
+    p7.out.reg .rsp = some (.ptr 0 8) ∧ p7.out.reg .rbp = some (.load 5 0 8) ∧
+    p7.out.reg .r12 = some slotA ∧ p7.out.reg .r13 = some (.load 5 24 8) ∧
+    p7.out.reg .r14 = some (.load 4 0 8) ∧ keepsAll p7.out [.rbx, .r15] = true ∧
+    p7.out.mem = [⟨0, 8, 8, .retAddr⟩, ⟨0, 72, 8, .bin .add .W64 (.reg .r15) (.lit 1)⟩,
+      ⟨5, 0, 8, .lit 0⟩] := by decide +kernel
+
+theorem q5_out : q5.exit = .cond (.not (.cmp .eq .W64 (.load 0 72 8) (.reg .rbx))) label_6 ∧
+    q5.out.reg .rdx = some (.load 0 72 8) ∧ q5.out.reg .rsp = some (.ptr 0 16) ∧
+    q5.out.reg .rbp = some (.lit 1) ∧
+    q5.out.reg .r13 = some (.bin .xor .W64 (.reg .r13) (.load 0 48 8)) ∧
+    keepsAll q5.out [.rbx, .r12, .r14, .r15] = true ∧ q5.out.mem = [] ∧
+    q5.out.vreg .mm0 = some [.bin .xor .W64 (.load 0 16 8) (.load 0 32 8),
+      .bin .xor .W64 (.load 0 24 8) (.load 0 40 8)] := by decide +kernel
+
+theorem q6_out : q6.exit = .jump label_9 ∧ q6.out = noneS := by decide +kernel
+
+theorem q8_out : q8.exit = .cond (.cmp .eq .W64 (.load 0 72 8) (.reg .rbx)) label_9 ∧
+    q8.out.reg .rdx = some (.load 0 72 8) ∧ q8.out.reg .rsp = some (.ptr 0 16) ∧
+    q8.out.reg .rbp = some (.lit 1) ∧ q8.out.reg .r13 = some (.load 0 96 8) ∧
+    keepsAll q8.out [.rbx, .r12, .r14, .r15] = true ∧ q8.out.mem = [] ∧
+    q8.out.vreg .mm0 = some [.load 0 80 8, .load 0 88 8] := by decide +kernel
+
+theorem q9_out : q9.exit = .fall ∧ q9.out.reg .rsp = some (.ptr 0 16) ∧
+    q9.out.reg .r15 = some (.ptr 0 32) ∧
+    keepsAll q9.out [.rdx, .rbx, .rbp, .r12, .r13, .r14] = true ∧
+    q9.out.mem = [⟨0, 64, 8, .reg .r12⟩] ∧ q9.out.vregs = [] := by decide +kernel
+
+theorem q10_out : q10.exit = .call ProverAsm.Runtime.mleEval ∧ q10.out.reg .rsi = some (.reg .r14) ∧
+    q10.out.reg .rdi = some (.ptr 0 32) ∧ q10.out.reg .rsp = some (.ptr 0 8) ∧
+    q10.out.reg .r12 = some (.bin .add .W64 (.reg .rdx) (.lit 1)) ∧
+    keepsAll q10.out [.rdx, .rbx, .rbp, .r13, .r14] = true ∧
+    q10.out.mem = [⟨0, 8, 8, .retAddr⟩, ⟨0, 24, 8, .vreg .mm0 1⟩, ⟨0, 16, 8, .vreg .mm0 0⟩] := by
+  decide +kernel
+
+theorem q11_out : q11.exit = .cond (.not (.cmp .eq .W64 (.reg .rbx) (.reg .r12))) label_7 ∧
+    q11.out.reg .rdx = some (.reg .r12) ∧ q11.out.reg .rsp = some (.ptr 0 16) ∧
+    q11.out.reg .r13 = some (.bin .xor .W64 (.reg .r13) (.load 0 48 8)) ∧
+    keepsAll q11.out [.rbx, .rbp, .r12, .r14, .r15] = true ∧ q11.out.mem = [] ∧
+    q11.out.vreg .mm0 = some [.bin .xor .W64 (.load 0 16 8) (.load 0 32 8),
+      .bin .xor .W64 (.load 0 24 8) (.load 0 40 8)] := by decide +kernel
+
+theorem q12_out : q12.exit = .fall ∧ q12.out.reg .rsp = some (.ptr 0 16) ∧
+    q12.out.reg .r12 = some (.load 0 64 8) ∧ keepsAll q12.out [.rbx, .rbp, .r13, .r14, .r15] = true ∧
+    q12.out.mem = [] ∧ q12.out.vregs = [] := by decide +kernel
+
+theorem q13_out : q13.exit = .ret (.load 0 152 8) ∧ q13.out.reg .rbx = some (.load 0 104 8) ∧
+    q13.out.reg .rsp = some (.ptr 0 160) ∧ q13.out.reg .rbp = some (.load 0 144 8) ∧
+    q13.out.reg .r12 = some (.load 0 112 8) ∧ q13.out.reg .r13 = some (.load 0 120 8) ∧
+    q13.out.reg .r14 = some (.load 0 128 8) ∧ q13.out.reg .r15 = some (.load 0 136 8) ∧
+    q13.out.mem = [⟨1, 24, 8, .reg .r13⟩, ⟨1, 16, 8, .vreg .mm0 1⟩, ⟨1, 8, 8, .vreg .mm0 0⟩,
+      ⟨1, 0, 8, .reg .rbp⟩] := by decide +kernel
+
+end
+
 end ProverX64V3Clmul.Pool.MleEvalPar

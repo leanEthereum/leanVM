@@ -139,8 +139,9 @@ structure MleOk (y : MleLayout) : Prop where
 
 /-- The job's invariant: the environment's words and the byte `low_vars`, the layout's conditions,
 the slots and the tables mapped, the constant mapped and 16-aligned, the `tls_index` of `WORKER_ID`
-(offset `0`, local-dynamic) mapped, and the words, the byte, the constant and the `tls_index` not
-wrapping around and apart from the slots. -/
+(offset `0`, local-dynamic) mapped, the words, the byte, the constant and the `tls_index` not
+wrapping around and apart from the slots, and the groups of words the code reads together (the
+environment, the view, the captures, the vectors' headers) not wrapping around. -/
 structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   lv_byte : WordAt d y.lvp 1 y.lv
@@ -159,6 +160,8 @@ structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
   tls_noWrap : NoWrap (addrOf mleTlsIndex) 16
   tls_off : WordAt d (addrOf mleTlsIndex + 8#64) 8 0
   tls_apart : ∀ i < 16, ¬ y.Slots (addrOf mleTlsIndex + BitVec.ofNat 64 i)
+  groups_noWrap : y.data.toNat + 16 ≤ 2 ^ 64 ∧ y.s.toNat + 24 ≤ 2 ^ 64 ∧ y.mc.toNat + 40 ≤ 2 ^ 64 ∧
+    y.highV.toNat + 24 ≤ 2 ^ 64 ∧ y.lowV.toNat + 24 ≤ 2 ^ 64
 
 /-- The job's bytes, which the trampoline's stack must not hold, and which are not the runtime's:
 those the invariant names, and the running thread's `WORKER_ID` at `cell`, which the trampoline
@@ -350,7 +353,27 @@ theorem mle_invFrame [Kraken.Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW
     h.const_apart, fun i hi ↦ hk _ (h.tls_mapped i hi), h.tls_noWrap,
     h.tls_off.of_agree fun i hi ↦ hout _ (by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact h.tls_apart (8 + i) (by omega)), h.tls_apart⟩
+      exact h.tls_apart (8 + i) (by omega)), h.tls_apart, h.groups_noWrap⟩
+
+/-- The invariant reads only the words, the byte `low_vars` and the `tls_index` (and what it
+needs mapped): a memory that keeps mapped memory mapped and agrees on those bytes keeps it. -/
+theorem MleInv.of_agree [Kraken.Labels] {y : MleLayout} {d d' : DataMem} (h : MleInv y d)
+    (hk : Kept d d')
+    (ha : ∀ p, ((∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
+      InRange (addrOf mleTlsIndex) 16 p) → d'.get? p = d.get? p) : MleInv y d' := by
+  have hin : ∀ (a : BitVec 64) (n i : Nat), i < n → InRange a n (a + BitVec.ofNat 64 i) :=
+    fun a n i hi ↦ by
+      rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+  exact ⟨fun w hw ↦ (h.words w hw).of_agree fun i hi ↦ ha _ (.inl ⟨w, hw, hin _ _ _ hi⟩),
+    h.lv_byte.of_agree fun i hi ↦ ha _ (.inr (.inl (hin _ _ _ hi))),
+    h.ok, fun i hi ↦ hk _ (h.slots_mapped i hi), fun i hi ↦ hk _ (h.high_mapped i hi),
+    fun i hi ↦ hk _ (h.low_mapped i hi), fun i hi ↦ hk _ (h.table_mapped i hi),
+    fun i hi ↦ hk _ (h.const_mapped i hi), h.const_aligned, h.words_apart, h.lv_apart,
+    h.const_apart, fun i hi ↦ hk _ (h.tls_mapped i hi), h.tls_noWrap,
+    h.tls_off.of_agree fun i hi ↦ ha _ (.inr (.inr (by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hin _ _ _ (by omega)))), h.tls_apart, h.groups_noWrap⟩
 
 theorem mle_commute (ev : DataMem → Nat → BitVec 192) {y : MleLayout} {cell : BitVec 64}
     (hev : EvLocal y ev)
