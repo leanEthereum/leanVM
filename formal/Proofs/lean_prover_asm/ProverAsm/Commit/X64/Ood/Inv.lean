@@ -74,6 +74,15 @@ abbrev vtR : List (BitVec 64 × Nat) :=
 abbrev argRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
   proveOodLoc.regions m0 buf cap0 n ++ ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]
 
+/-- `OodPre`'s regions but the `ProverState`: the proof's block, the stack, the claim, the tables, the vtables, the
+round constants. -/
+abbrev restRegions (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) : List (BitVec 64 × Nat) :=
+  [(buf, cap0), (proveOodLoc.stack m0, 8 * n), (proveOodLoc.claim m0, stackClaimBytes)] ++
+    ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR]
+
+theorem argRegions_eq (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) :
+    argRegions m0 buf cap0 n = (proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 n := rfl
+
 /-- **A region of the arguments holds no byte of the callees' return slot**: it is off the stack. -/
 theorem retSlot_not (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length) {a : BitVec 64}
