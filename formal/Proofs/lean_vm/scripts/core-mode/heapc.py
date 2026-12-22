@@ -290,6 +290,14 @@ def hasFU(F, a, j):
     return any(p[0] == a and not p[1][0] and p[1][1] <= j and p[1][1] < CAPE for p in F)
 
 
+def hasFL(F, a, j):
+    return any(p[1] == a and not p[0][0] and j <= p[0][1] < CAPE for p in F)
+
+
+def hasFN(F, a, j):
+    return hasFU(F, a, j) or hasFL(F, a, j)
+
+
 def expOf(bs, k):
     for k2, e in bs:
         if k2 == k:
@@ -1013,7 +1021,7 @@ def reqG(X, st, ma, g, args, ws, i):
 
 
 def armSkip(X, st, mx, j, ws, i):
-    if i < len(ws) and ws[i][0] == 'skip' and j < CAPE and hasFU(X.facts(st.env, ws[i][1]), mx, j):
+    if i < len(ws) and ws[i][0] == 'skip' and j < CAPE and hasFN(X.facts(st.env, ws[i][1]), mx, j):
         return i + 1
     return None
 
