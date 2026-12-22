@@ -206,19 +206,6 @@ theorem cur_nodup (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : 
     (hperm : (A ++ cur ++ B).Perm xs) : cur.Nodup :=
   (List.nodup_append.mp (List.nodup_append.mp (hperm.nodup_iff.mpr (pre_parts hpre).2.2.2.2.1)).1).2.1
 
-/-- A callee's stack, `S'` bytes below the frame's base, is apart from the GOT slot. -/
-theorem got_callee (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) :
-    Apart (gotAddr "memcpy") 8 (rspOf d - BitVec.ofNat 64 S') (S' + 8) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hgot, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h := (hgot.1 "memcpy" (by simp [sortGot])).2.2.1
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
-  unfold Apart at h ⊢
-  rw [Coarsen.rsp_sub hS0] at h
-  rw [hd, Coarsen.rsp_sub (by rw [h128]; omega), h128]
-  omega
-
 /-- **Eager `drift::sort`'s precondition** on `cur`, the scratch, the closure `e` in R9. -/
 theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
@@ -234,7 +221,7 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
   have hnwv := (v_region hpre).1.1
   unfold NoWrap at hnwv
   rw [hn] at hnwv
-  obtain ⟨hin, hrs, hpw⟩ := cur_rs hpre h0 hperm
+  obtain ⟨hrs, hpw⟩ := cur_rs hpre h0 hperm
   have hsub : [(reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length),
       (reg m0 .rdx, 8 * (reg m0 .rcx).toNat), (sp, 8 * sizes.length), (e, 8), (c, 16)].Sublist
       ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
@@ -242,16 +229,11 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
     .cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (List.nil_sublist _)))))
   unfold DriftSortPre
   simp only [hrdi, hrsi, hrdx, hrcx, hr9]
-  refine ⟨callee_rtPre hpre hS' hd hk hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
+  refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
     fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk _ (hms i hi),
     by omega, h48, fun _ => hr8, clos_of hpre hkeep,
-    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub),
-    got_cur hpre h0 hperm hkeep (got_callee hpre hS' hd) fun x hx => ?_, hdf, ?_⟩
+    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  · rcases List.mem_cons.mp hx with rfl | hx
-    · exact .inl rfl
-    · exact .inr (hin x (List.Sublist.subset (.cons_cons _ (.cons_cons _ (.cons_cons _
-        (.cons_cons _ (List.nil_sublist _))))) hx))
   · have := v_end hpre
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
@@ -276,7 +258,7 @@ theorem median3_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat
   have hnwv := (v_region hpre).1.1
   unfold NoWrap at hnwv
   rw [hn] at hnwv
-  obtain ⟨-, hrs, hpw⟩ := cur_rs hpre (by omega) hperm
+  obtain ⟨hrs, hpw⟩ := cur_rs hpre (by omega) hperm
   have hsub : [(reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length),
       (sp, 8 * sizes.length), (e, 8), (c, 16)].Sublist
       ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
@@ -286,7 +268,7 @@ theorem median3_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   unfold Median3Pre
   simp only [hrcx, hr8, hq]
-  refine ⟨callee_rtPre hpre hS' hd hk hinv, (UsizesAt.split (UsizesAt.split hv).1).2,
+  refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2,
     fun x hx => (cur_word hpre hperm hx).1, by omega, fun p hp => ?_, clos_of hpre hkeep,
     sizes_of hpre hkeep,
     callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf⟩
