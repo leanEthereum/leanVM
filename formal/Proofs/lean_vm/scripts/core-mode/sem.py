@@ -76,9 +76,15 @@ def lk_ghost(sig, k):
 
 
 def lk_value(k):
-    """The value number of `k`'s linked stream's ghost, for a rule file's `sub` hook, which states a read as a cell of
-    the run `lk_run`; None before `k`'s own signature is inferred."""
+    """The value number of `k`'s linked stream's ghost; None before `k`'s own signature is inferred."""
     return I.GB + LK_SLOT[k] if k in LK_SLOT else None
+
+
+def lk_res_run(k):
+    """`k`'s linked stream's run as a residual states it, `[ghost]·[0, L)` over the ghost's value, for a rule file's
+    `sub` hook, which states a read as a cell of it; None before `k`'s own signature is inferred."""
+    v = lk_value(k)
+    return None if v is None else ((((v, 1),), 0), 1, ('num', 0), ('num', lk_len(k)))
 
 
 def lean(k, np, nr=0):

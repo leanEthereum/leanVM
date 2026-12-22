@@ -21,6 +21,14 @@ CONTRACTS = {
 # (`sem.py`), the run `[0, PCS_STREAM_CAP)` at the word the contract's link names (`CoreMode.Own.pcs_shape.sems`).
 LK_LOOPS = {'pcs_open_loop0': fnrules.guest_const('PCS_STREAM_CAP')}
 
+
+def arg_bound(k, x):
+    """The exponent bound, plus one, of the level count less one (`final[0]`), where it bounds a loop's runs: below
+    `PCS_MAX_LEVELS` at every size, a residual of the rows family (`fn/pcs_shape.py`'s `fam`)."""
+    if fnrules.I.callee(k) == 'pcs_open' and x == fnrules.val('pcs_open', 'final[0]'):
+        return fnrules.guest_const('PCS_MAX_LEVELS')
+    return None
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
