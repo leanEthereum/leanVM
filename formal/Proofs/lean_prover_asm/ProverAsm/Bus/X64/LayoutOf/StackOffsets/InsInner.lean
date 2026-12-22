@@ -225,6 +225,109 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
       rw [inRange_iff hnw, addr_add, toNat_add_ofNat _ _ (by omega)]
       omega
 
+
+/-- **The inner loop's read**: `v[h - 1]` and the two bounds checks, then the sizes' words. -/
+theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+    (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+      ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' ∧
+        g' 19 = g 19 ∧ g' 26 = g 26) st := by
+  obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
+  have hIn' := hIn
+  obtain ⟨⟨hi1, hin, h19, h20, h21, hperm, hsort⟩, -, hqi, h26, h22, htmp, hbig⟩ := hIn
+  have hlen : L.length = xs.length := hperm.length_eq
+  have hlenH : (holeAt L q i (L.getD q 0)).length = xs.length := by
+    rw [holeAt_length (by omega) (by omega), hlen]
+  have hb2 : (Ins.k.envAt k g st.data).regions[2]? = some (g 31, 24) := rfl
+  have hb1 : (Ins.k.envAt k g st.data).regions[1]? = some (reg m0 .rdx, 16) := by
+    show some (g 3, 16) = _; rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]
+  obtain ⟨hcl0, hcl8⟩ := closure_at hpre hS hA rfl rfl
+  have hl18 : (Ins.k.envAt k g st.data).load 1 8 8 = BitVec.ofNat 64 sizes.length :=
+    Coarsen.load_usize hb1 hcl8
+  have hl10 : (Ins.k.envAt k g st.data).load 1 0 8 = sp := by
+    have := Coarsen.load_usize (off := 0) hb1 (by
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hcl0)
+    rw [this, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hget : (holeAt L q i (L.getD q 0)).getD (q - 1) 0 = L.getD (q - 1) 0 :=
+    holeAt_get_lt (by omega) (by omega) (by omega)
+  have hl2 : (Ins.k.envAt k g st.data).load 2 0 8 = BitVec.ofNat 64 (L.getD (q - 1) 0) := by
+    refine Coarsen.load_usize hb2 ?_
+    show UsizeAt st.data.dmem _ _
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h31, ← hget, getD_eq (by omega)]
+    exact hv.2 (q - 1) (by omega)
+  have hLp : L.getD (q - 1) 0 < 2 ^ 64 := by
+    have := (hv.2 (q - 1) (by omega)).1
+    rwa [← getD_eq (by omega), hget] at this
+  have hsn : sizes.length < 2 ^ 64 := hcl8.1
+  have hsz := sizes_at hpre hS hA rfl rfl
+  have hnws := hsz.1
+  unfold NoWrap at hnws
+  have e22 : g 22 = BitVec.ofNat 64 (L.getD i 0) :=
+    BitVec.eq_of_toNat_eq (by rw [h22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK ⟨rfl, rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ =>
+    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    fun st' ⟨hm, hc, hpc⟩ =>
+    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  have hw : writesWithin wK.S2 [] = true := by decide +kernel
+  obtain ⟨hinv', hv'⟩ := leaf_fr hpre hS hA rfl hm hw (by decide) hinv hlenH hv
+  have hlt : L.getD (q - 1) 0 < sizes.length := by
+    have := hc.1
+    simp only [SBool.eval, Sym.eval, ultW, hl2, hl18, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLp,
+      Nat.mod_eq_of_lt hsn] at this
+    simpa using this
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have e28 : gOf σKJ (Ins.k.envAt k g st.data) 28 = sp + BitVec.ofNat 64 (8 * L.getD i 0) := by
+    show BinOp.apply .add .W64 ((Ins.k.envAt k g st.data).load 1 0 8)
+      (BinOp.apply .mul .W64 (g 22) (BitVec.ofNat 64 8)) = _
+    rw [addW, mulW, hl10, e22, mul8_ofNat' (by omega)]
+  have e29 : gOf σKJ (Ins.k.envAt k g st.data) 29 = sp + BitVec.ofNat 64 (8 * L.getD (q - 1) 0) := by
+    show BinOp.apply .add .W64 ((Ins.k.envAt k g st.data).load 1 0 8)
+      (BinOp.apply .mul .W64 ((Ins.k.envAt k g st.data).load 2 0 8) (BitVec.ofNat 64 8)) = _
+    rw [addW, mulW, hl10, hl2, mul8_ofNat' (by omega)]
+  refine .done _ (.inr ⟨_, hA.next (B := j) hm hpc (σ := σKJ) (p := 2) (lim := [])
+    (by decide +kernel)
+    (fresh_ins hpre hS hk (show some (g 17, 56) = _ by rw [base17 hA])
+      (show some (g 3, 16) = _ by rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx])
+      rfl (fun r b n hr hb => ?_) (fun r r2 b n b2 n2 hr hr2 hne hb hb2 => ?_))
+    (fun q hq => ?_) (fun q hq => by cases hq)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
+      .inr)
+    ⟨⟨(Coarsen.df_leaf hm).trans hdf, hinv', h18⟩, i, L, q, hIn', hq1, hv',
+      ofNat_toNat_of hLp hl2, hlt, hl10,
+      by show gOf σKJ (Ins.k.envAt k g st.data) 28 = sp + g 22 * BitVec.ofNat 64 8
+         rw [e28, e22, mul8_ofNat' (by omega)],
+      by show gOf σKJ (Ins.k.envAt k g st.data) 29 = sp + (Ins.k.envAt k g st.data).load 2 0 8 * BitVec.ofNat 64 8
+         rw [e29, hl2, mul8_ofNat' (by omega)]⟩, rfl, rfl⟩)
+  · have hr4 := regions_lt (B := j.toCut) hb
+    have : r = 2 ∨ r = 3 := by simp [j, rs0] at hr4; omega
+    rcases this with rfl | rfl
+    · have hb' : (some (gOf σKJ (Ins.k.envAt k g st.data) 28, 8) : Option (BitVec 64 × Nat)) =
+        some (b, n) := hb
+      rw [e28, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      exact ⟨by decide, (sp, 8 * sizes.length), by simp [areas], _, by omega, rfl⟩
+    · have hb' : (some (gOf σKJ (Ins.k.envAt k g st.data) 29, 8) : Option (BitVec 64 × Nat)) =
+        some (b, n) := hb
+      rw [e29, Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      exact ⟨by decide, (sp, 8 * sizes.length), by simp [areas], _, by omega, rfl⟩
+  · have h1 := regions_lt (B := j.toCut) hb
+    have h2' := regions_lt (B := j.toCut) hb2
+    simp [j, rs0] at h1 h2'
+    refine ⟨?_, ?_⟩ <;> simp [j] <;> omega
+  · simp only [j, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · rw [Env.base_eq (env := j.envAt k (gOf σKJ (Ins.k.envAt k g st.data)) st'.data)
+        (b := gOf σKJ (Ins.k.envAt k g st.data) 28) (n := 8) rfl,
+        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      rfl
+    · rw [Env.base_eq (env := j.envAt k (gOf σKJ (Ins.k.envAt k g st.data)) st'.data)
+        (b := gOf σKJ (Ins.k.envAt k g st.data) 29) (n := 8) rfl,
+        show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      rfl
+
 end
 
 end
