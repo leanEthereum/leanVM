@@ -202,6 +202,7 @@ structure AtDrain (K : DispSite) (k : Nat) (c : Call) (n Sd : Nat) (d0 : Machine
   join : JoinAt c.X.p st.data.dmem
   pool : ∀ i < poolBytes, ¬ ProverX64V3Clmul.Runtime.PubOff i →
     st.data.dmem.get? (c.X.p + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.p + BitVec.ofNat 64 i)
+  arr : ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → st.data.dmem.get? q = d0.dmem.get? q
   keep : PubKeep K c K.slots d0 st.data.dmem
   regs : ∀ r ∈ K.callRegs, reg st.data r.1 = r.2.eval c d0
 

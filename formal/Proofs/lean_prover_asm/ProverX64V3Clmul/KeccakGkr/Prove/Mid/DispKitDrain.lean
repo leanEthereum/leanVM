@@ -28,11 +28,11 @@ open ProverAsm.Statement.TranscriptTier (Region)
 def callS : SState := init [2016] [(.rsp, .ptr 0 16)]
 
 /-- **The call's one leaf**: `drain` called with RDI `pR`, returning to `back`; the return address
-pushed at region `0`'s `8`, nothing else written; `kr` kept. -/
+pushed at region `0`'s `8`, nothing else written; `pR` and `kr` kept. -/
 def callOk (pR : Reg64) (kr : List Reg64) (back : Nat) : List Leaf → Bool
   | [lf] => decide (lf.conds = []) && decide (lf.stop = .call drainLabel back) &&
       decide (lf.S.reg .rdi = some (.reg pR)) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      decide (lf.S.mem = [⟨0, 8, 8, .retAddr⟩]) && writesIn [0] lf.S && keepsAll lf.S kr
+      decide (lf.S.mem = [⟨0, 8, 8, .retAddr⟩]) && writesIn [0] lf.S && keepsAll lf.S (pR :: kr)
   | _ => false
 
 /-- **The site's `callRegs`**: each kept (`kr`) and named by the head's walk (`rs`). -/
@@ -117,7 +117,8 @@ theorem call_step (hp : Placed code k) (he : Entry c)
     (hcr : callRegsOk K rs kr = true) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S)
     {v : Reg64 → BitVec 64} (hv : ∀ r ∈ rs, v r.1 = r.2.eval (DispSite.headEnv c sh.data))
     {st : MachineState} (h : AtWokenK K k c pR kr call n sh.data v st) :
-    Eventually (step1 Host.exe) (AtDrain K k c n Sd sh.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
+      reg st'.data pR = c.X.p ∧ ∀ r ∈ kr, reg st'.data r = v r) st := by
   have hrun := hh.away.run
   have hdisp := hrun.disp
   have PP := hdisp.pool hT
@@ -170,8 +171,9 @@ theorem call_step (hp : Placed code k) (he : Entry c)
     show c.base + BitVec.ofInt 64 8 = c.base + 8#64
     rfl)
   have hrdim : reg st'.data .rdi = c.X.p := (hm'.regs .rdi _ hrdi).trans h.pool
-  have kp : ∀ r ∈ kr, reg st'.data r = reg st.data r :=
+  have kp0 : ∀ r ∈ pR :: kr, reg st'.data r = reg st.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
+  have kp : ∀ r ∈ kr, reg st'.data r = reg st.data r := fun r hr ↦ kp0 r (List.mem_cons_of_mem _ hr)
   have hsh : ∀ q, c.X.Shared lines sh.data.dmem q →
       ¬ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q) → q ≠ c.X.it →
       st'.data.dmem.get? q = sh.data.dmem.get? q := fun q a b e ↦ hM'.keep.shared he hrun a b e
@@ -235,8 +237,9 @@ theorem call_step (hp : Placed code k) (he : Entry c)
     JoinAt.of_lock hpa hM'.keep.kept hM'.pool
       (fun i hi ↦ hstat _ (.inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))))
       hdisp.pub.panicNw hM'.entry hM'.exited hM'.lock
-  refine .done _ ⟨hpc1, hrspm, hret, hret1, hT, hpre, hrdim, hjoin, hM'.pool, hM'.keep,
-    fun r hr ↦ ?_⟩
+  have hpR : reg st'.data pR = c.X.p := (kp0 pR (by simp)).trans h.pool
+  refine .done _ ⟨⟨hpc1, hrspm, hret, hret1, hT, hpre, hrdim, hjoin, hM'.pool, hM'.arr, hM'.keep,
+    fun r hr ↦ ?_⟩, hpR, fun r hr ↦ (kp r hr).trans (h.kept r hr)⟩
   have hc := List.all_eq_true.mp hcr r hr
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨x, hx, rfl⟩, hs'⟩ := hc

@@ -13,8 +13,8 @@ condition of `bad` has the other outcome, every reached leaf passes `good` (`lea
 
 The conditions are the ones the three dispatches' code tests, in the walks' regions: the lock's
 (`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`), the join's
-`CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `1`
-the `Pool`, `2` `GLOBAL_PANIC_COUNT`).
+`CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `2`
+the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -44,10 +44,10 @@ def cOnce : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 
 /-- The dispatch lock's `cmpxchg` succeeded (region `3` the `Pool`). -/
 def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 3 536 4)
 
-/-- A panic in progress (region `2` `GLOBAL_PANIC_COUNT`). -/
-def cGpc : SBool :=
-  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1))
-    (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0)).not
+/-- A panic in progress (region `r` `GLOBAL_PANIC_COUNT`). -/
+def cGpc (r : Nat) : SBool :=
+  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load r 0 8) (.lit 1))
+    (.bin .shl .W64 (.load r 0 8) (.lit 1))) (.lit 0)).not
 
 /-- A lock poisoned: the byte at region `r`'s `o`. -/
 def cPoison (r o : Nat) : SBool :=
@@ -63,7 +63,7 @@ def c24 : SBool := (SBool.cmp .eq .W64 wBytes (.lit 24)).not
 /-- The lock's slow paths: `POOL` not initialized, a panic, the lock poisoned, no worker, one
 worker, the lock taken. -/
 def lockBad : List (SBool × Bool) :=
-  [(cOnce, true), (cGpc, true), (cPoison 3 540, true), (cLen0, true), (c24, false), (cLock, false)]
+  [(cOnce, true), (cGpc 2, true), (cPoison 3 540, true), (cLen0, true), (c24, false), (cLock, false)]
 
 /-- `entry`'s `cmpxchg` succeeded: `entry` is still RAX (region `0` the `Pool`). -/
 def cCas : SBool := .cmp .eq .W64 (.reg .rax) (.load 0 256 8)
@@ -75,19 +75,19 @@ def cExitJ : SBool := .cmp .eq .W64 (.load 0 384 8)
 /-- The `CLOSED` loop's other ways: a failed `cmpxchg`, `exited` short of the joined count. -/
 def closeBad : List (SBool × Bool) := [(cCas, false), (cExitJ, false)]
 
-/-- The panic lock taken (region `1` the `Pool`). -/
-def cPl : SBool := .cmp .eq .W32 (.lit 0) (.load 1 544 4)
+/-- The panic lock taken (region `2` the `Pool`). -/
+def cPl : SBool := .cmp .eq .W32 (.lit 0) (.load 2 544 4)
 
 /-- The dispatch lock contended. -/
-def cL2 : SBool := .cmp .eq .W32 (.load 1 536 4) (.lit 2)
+def cL2 : SBool := .cmp .eq .W32 (.load 2 536 4) (.lit 2)
 
 /-- No payload. -/
-def cNp : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 1 552 8) (.load 1 552 8)) (.lit 0)
+def cNp : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 2 552 8) (.load 2 552 8)) (.lit 0)
 
-/-- The locks' release's slow paths: a panic, the panic lock poisoned or taken, the dispatch lock
-contended, a payload. -/
+/-- The locks' release's slow paths (region `2` the `Pool`, `3` `GLOBAL_PANIC_COUNT`): a panic, the
+panic lock poisoned or taken, the dispatch lock contended, a payload. -/
 def unlockBad : List (SBool × Bool) :=
-  [(cGpc, true), (cPoison 1 548, true), (cPl, false), (cL2, true), (cNp, false)]
+  [(cGpc 3, true), (cPoison 2 548, true), (cPl, false), (cL2, true), (cNp, false)]
 
 end
 
