@@ -314,11 +314,11 @@ theorem pqIter_sound {pw : PathWitness} (hpw : PathBodySound pw) (hleaf : LeafSo
   rw [hname] at hcall
   simp only [pqPathArgs, List.map_cons, List.map_nil] at hcall
   have hct : c < pcsTies w := by
-    show c < pcsTieLevel + qw * w
+    show c < 3 + qw * w
     rw [qw_eq]
     exact hc'
   have h27 : pcsTies w ≤ 27 := by
-    show pcsTieLevel + qw * w ≤ 27
+    show 3 + qw * w ≤ 27
     rw [qw_eq]
     omega
   have hlog : logGT (τ pqTie) (pcsTies w) = c := by
