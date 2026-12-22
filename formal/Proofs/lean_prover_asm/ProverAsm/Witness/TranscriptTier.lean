@@ -344,6 +344,19 @@ theorem gotSlots (e : UInt64) : GotSlots σ1 (dmT e) := by
     rw [toNat_gotAddrT hl]
     omega
 
+/-- The `n` bytes from `a`, above the runtime's GOT slots (the 13 words from `0x1800`), hold none
+of them. -/
+theorem gotApart_above {a n : Nat} (ha : 0x1868 ≤ a) (hn : a + n ≤ 2 ^ 63) :
+    GotApart (BitVec.ofNat 64 a) n := by
+  intro l hl i hi hr
+  have := runtimeSyms_idxOf_lt l hl
+  have hgl := toNat_gotAddrT hl
+  simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
+  omega
+
+theorem gotApart_ps : GotApart (BitVec.ofNat 64 psA) psSize :=
+  gotApart_above (by decide) (by decide)
+
 theorem rtPre {e : UInt64} (m : MachineData) (hd : m.dmem = dmT e) (hr : rspOf m = 0x6FFFFFF8#64) {n : Nat}
     (hn : n ≤ stackBytes) : RtPre trivialRuntime n σ1 m := by
   refine ⟨stackOk_dm m hd hr hn, trivial,
@@ -422,16 +435,17 @@ theorem observe_pre : ObservePre sponge0 0 mO :=
   ⟨rfl, stackOk_dm _ rfl rfl (by decide), rcAt, fsAt, rfl, holdsIdx 21 rfl, by disj⟩
 
 theorem add_scalar_pre : AddScalarPre trivialRuntime 16 σ1 sponge0 [] [] h0 0 mO :=
-  ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
-    holdsIdx 21 rfl⟩
+  ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, rcAt, rfl, holdsIdx 21 rfl⟩
 
 theorem add_root_pre :
     AddRootPre trivialRuntime 16 σ1 sponge0 [] [] h0 (Vector.replicate 4 0) mR :=
-  ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, rcAt, rfl,
-    holdsIdx 22 rfl⟩
+  ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, rcAt, rfl, holdsIdx 22 rfl⟩
 
 theorem into_proof_pre : IntoProofPre trivialRuntime 16 σ1 sponge0 [] [] h0 mI :=
-  ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h⟩, outMapped⟩
+  ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
+    gotApart_ps⟩, outMapped, gotApart_above (a := outA) (by decide) (by decide)⟩
 
 /-- The grind closure's environment in `dm`. -/
 def env0 : GrindEnv :=
@@ -654,15 +668,15 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj,
-    fun _ _ h ↦ h⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
+    fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩, topologyAt e, hpool,
     ⟨by rw [vtable_eq, claim_eq]; exact wordIdx 8 rfl rfl, by rw [vtable_eq]; unfold NoWrap; decide⟩, tlsMapped, wordIdx 24 rfl rfl,
     wordAt1 (holdsIdx 25 rfl), mapped_of (holdsIdx 26 rfl) (by rw [NativeRustc.length_wordBytes]),
     vtable_off_pool he, fun q hq ↦ ⟨?_, fun h ↦ h⟩⟩
   rw [hforb]
-  unfold GrindShared PoolMem at hq
+  unfold GrindShared DispatchShared DispatchStatics PoolMem at hq
   rw [topo_eq, pool_eq, panic_eq, vtable_eq] at hq
-  rcases hq with (hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq | hq | hq | hq | hq
+  rcases hq with ((hq | hq | ⟨i, hi, -, hq⟩) | hq | hq | hq) | hq | hq | hq | hq
   · exact not_inRegions_of (BitVec.ofNat 64 poolA, poolBytes) hq _ (by decide +kernel)
   · have hq' : InRange (BitVec.ofNat 64 wpA) 48 q := by
       unfold InRange at hq ⊢; simp only [workerBytes] at hq; omega
@@ -676,11 +690,11 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1)
         (by decide +kernel)
   · exact not_inRegions_of (0x1600#64, 24) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1780#64, 16) hq _ (by decide +kernel)
+  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1700#64, 8) hq _ (by decide +kernel)
   · exact not_inRegions_of (0x1500#64, 48) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tlsA, 16) hq _ (by decide +kernel)
   · exact not_inRegions_of (BitVec.ofNat 64 tbA + 0, 1) hq _ (by decide +kernel)
-  · exact not_inRegions_of (BitVec.ofNat 64 cellA, 8) hq _ (by decide +kernel)
 
 /-- **`grind`'s precondition holds on one thread**, with the thread's block at `tbA`, `IN_TASK`
 at its offset `0`, and the pool's parameters unused. -/

@@ -12,9 +12,10 @@ had no data memory (`Unm`). Every region that is not born is apart from `Out`; a
 (`Cut2.born`) is outer memory or was not data memory at the entry (an allocator's block); a label region's base is its label.
 
 The rules: `At2.entry2` from the call (label regions placed at their labels, `Cut2.entry`),
-`At2.walk`, `At2.next` a leaf at a cut (`edgeOk2`), `At2.exit` a `ret` leaf, `At2.call`
-(`Elf.X64.Sym.Cfg.Call2`) a callee's contract at a call leaf. `At2.arg` gives a pointer argument's
-facts for a callee's precondition, `Cfg.spec2` a function as a table of cuts.
+`At2.walk`, `At2.next` a leaf at a cut (`edgeOk2`), `At2.next_out` one that drops regions,
+`At2.exit` a `ret` leaf, `At2.call` (`Elf.X64.Sym.Cfg.Call2`) a callee's contract at a call leaf.
+`At2.arg` gives a pointer argument's facts for a callee's precondition, `Cfg.spec2` a function as a
+table of cuts.
 
 Ported from `X86.Cfg.Sim2` and `X86.Cfg.Sim2Kit` of Tom Wambsgans's pull request 909.
 -/
@@ -59,8 +60,10 @@ theorem At2.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List N
     Eventually (step1 Host.exe) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
-/-- **A leaf at a cut**: at `B` under `σ`, given `B`'s new regions and facts. -/
-theorem At2.next (hA : At2 k m0 fsz Out H A P g st)
+/-- **A leaf at a cut, dropping regions**: at `B` under `σ`, given `B`'s new regions and facts; a
+byte `A` may have changed lies in `B`'s dirty ranges, its heap part or the outer memory (a region
+`B` drops, such as a callee's return address's slot). -/
+theorem At2.next_out (hA : At2 k m0 fsz Out H A P g st)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p S lim = true)
@@ -71,7 +74,7 @@ theorem At2.next (hA : At2 k m0 fsz Out H A P g st)
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
-        H' (gOf σ (A.envAt k g st.data)) a)
+        H' (gOf σ (A.envAt k g st.data)) a ∨ Out a)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' := by
   simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -91,13 +94,34 @@ theorem At2.next (hA : At2 k m0 fsz Out H A P g st)
       (fun p hp => vregOk_eval hv hm (List.all_eq_true.mp hvr p hp)) hbd,
     hA.kept.trans hk, ?_, outer_inherit hv hA.outer hinh hbo hfr,
     born_inherit hv hA.born hinh hbo hfr, hP⟩
+  have cov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g st.data)) a ∨ Out a ∨ Unm m0 a := fun a h =>
+    (hcov a h).elim .inl fun h => .inr (h.imp id .inl)
   refine (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono fun a h => ?_
   rcases h with (h | h | h | h) | h
-  · exact (hcov a (.inl (inLim_append.mpr (.inl h)))).elim .inl fun h => .inr (.inl h)
-  · exact (hcov a (.inr h)).elim .inl fun h => .inr (.inl h)
+  · exact cov a (.inl (inLim_append.mpr (.inl h)))
+  · exact cov a (.inr h)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr h))
-  · exact (hcov a (.inl (inLim_append.mpr (.inr h)))).elim .inl fun h => .inr (.inl h)
+  · exact cov a (.inl (inLim_append.mpr (.inr h)))
+
+/-- **A leaf at a cut**: at `B` under `σ`, given `B`'s new regions and facts. -/
+theorem At2.next (hA : At2 k m0 fsz Out H A P g st)
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p S lim = true)
+    (hfr : Fresh2 m0 st'.data Out B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ H g a →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
+        H' (gOf σ (A.envAt k g st.data)) a)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' :=
+  hA.next_out hm hpc hok hfr hal hbd (fun a h => (hcov a h).imp_right .inl) hP
 
 /-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
 theorem At2.exit (hA : At2 k m0 fsz Out H A P g st)
@@ -124,13 +148,14 @@ end
 /-! ## The entry -/
 
 /-- The entry's cut: `Cut.entry`'s regions `rest`, then label regions `(l, size)` (the `j`th's base
-ghost `18 + j`), their words `lw`. -/
+ghost `18 + j`), their words `lw`, the facts `bd` (a label's alignment). -/
 def Cut2.entry (fsz : Nat) (rest : List (Nat × Nat)) (labs : List (Label × Nat))
-    (lw : List Write) (ret : Nat := 0) (ro : List Nat := []) : Cut2 :=
+    (lw : List Write) (ret : Nat := 0) (ro : List Nat := []) (bd : List (Sym × Nat) := []) : Cut2 :=
   { Cut.entry fsz (rest ++ labs.mapIdx fun j q => (18 + j, q.2)) ret with
     words := ⟨0, fsz, 8, .var 16⟩ :: lw
     labels := labs.mapIdx fun j q => (q.1, 1 + rest.length + j)
-    ro := ro }
+    ro := ro
+    bounds := bd }
 
 /-- The entry's ghosts: the fixed ones, label `j`'s base (ghost `18 + j`) its label. -/
 def entryG [Kraken.Labels] (m0 : MachineData) (fsz : Nat) (labs : List (Label × Nat))
@@ -148,23 +173,26 @@ theorem entryG_low {m0 : MachineData} {fsz : Nat} {labs : List (Label × Nat)} {
 
 /-- **The entry**: the caller's state at the function's address is at the entry cut, given the
 environment's well-formedness, the label words' bytes, the regions apart from the outer memory and
-the function's facts. -/
-theorem At2.entry2 {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)}
-    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat} {Out : BitVec 64 → Prop}
+the facts `bd` and the function's facts. -/
+theorem At2.entry2b {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)}
+    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat} {bd : List (Sym × Nat)}
+    {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hwf : ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).WFRo)
+    (hwf : ((Cut2.entry fsz rest labs lw ret ro bd).envAt k (entryG m0 fsz labs) m0).WFRo)
     (hk : ∀ w ∈ lw, ∀ i < w.n,
-      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).base
+      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret ro bd).envAt k (entryG m0 fsz labs) m0).base
         w.r + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0))
+      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret ro bd).envAt k (entryG m0 fsz labs) m0))
         i))
     (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
-      ((Cut2.entry fsz rest labs lw ret ro).regions (entryG m0 fsz labs))[r]? = some (b, n) →
+      ((Cut2.entry fsz rest labs lw ret ro bd).regions (entryG m0 fsz labs))[r]? = some (b, n) →
       ∀ i < n, ¬Out (b + BitVec.ofNat 64 i))
+    (hbd : ∀ q ∈ bd,
+      (q.1.eval ((Cut2.entry fsz rest labs lw ret ro bd).envAt k (entryG m0 fsz labs) m0)).toNat < q.2)
     (hP : P (entryG m0 fsz labs) m0) :
-    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret ro) P (entryG m0 fsz labs)
+    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret ro bd) P (entryG m0 fsz labs)
       ⟨m0, Host.addrOf k⟩ := by
-  let c := Cut2.entry fsz rest labs lw ret ro
+  let c := Cut2.entry fsz rest labs lw ret ro bd
   let g := entryG m0 fsz labs
   have hlow : ∀ j < 18, g j = fixedG m0 fsz j := fun j hj => entryG_low hj
   have hb : g 17 + BitVec.ofNat 64 fsz = rspOf m0 := by
@@ -178,7 +206,7 @@ theorem At2.entry2 {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat ×
       hlow 16 (by decide), hb⟩
   refine ⟨rfl, hfix, hwf, Cut2.match_of (fun p hp => ?_) (fun w hw i hi => ?_)
     (fun p hp => ?_) (fun p hp => (by cases hp)) (fun p hp => (by cases hp))
-    (fun p hp => (by cases hp)), Kept.refl _, SameOutside.refl _ _,
+    hbd, Kept.refl _, SameOutside.refl _ _,
     fun r b n hr _ => hout r b n hr, fun r hr => (by cases hr), hP⟩
   · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hp
     by_cases hr : r = .rsp
@@ -220,6 +248,24 @@ theorem At2.entry2 {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat ×
     unfold entryG
     rw [dite_eq_left ⟨by omega, by omega⟩]
     simp only [show 18 + j - 18 = j by omega]
+
+/-- **The entry** without facts. -/
+theorem At2.entry2 {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × Nat)}
+    {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hwf : ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).WFRo)
+    (hk : ∀ w ∈ lw, ∀ i < w.n,
+      m0.dmem.get? (((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0).base
+        w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval ((Cut2.entry fsz rest labs lw ret ro).envAt k (entryG m0 fsz labs) m0))
+        i))
+    (hout : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      ((Cut2.entry fsz rest labs lw ret ro).regions (entryG m0 fsz labs))[r]? = some (b, n) →
+      ∀ i < n, ¬Out (b + BitVec.ofNat 64 i))
+    (hP : P (entryG m0 fsz labs) m0) :
+    At2 k m0 fsz Out H (Cut2.entry fsz rest labs lw ret ro) P (entryG m0 fsz labs)
+      ⟨m0, Host.addrOf k⟩ :=
+  At2.entry2b (bd := []) hwf hk hout (fun _ hq => by cases hq) hP
 
 variable {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}

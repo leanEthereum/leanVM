@@ -217,10 +217,11 @@ def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : L
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
-block; the direction flag clear. -/
+block; the direction flag clear. It gives the runtime nothing (`NoGift`). -/
 def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
-  ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
+  ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
+    KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
 

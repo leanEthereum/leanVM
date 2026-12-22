@@ -153,6 +153,12 @@ def RtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitV
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone) ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
 
+/-- The call gives the runtime nothing: at its return the runtime owns only what it owned or what
+was unmapped at its entry `m`. A contract whose `RtPost` names bytes `G` that the call only writes
+(an out word, a static it initializes), not a block handed back to the allocator, adds this. -/
+def NoGift (σ σ' : RtState) (m : MachineData) : Prop :=
+  ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone
+
 /-- The runtime keeps every live heap block live. -/
 def KeepsLive (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, b ∈ σ'.live
 
