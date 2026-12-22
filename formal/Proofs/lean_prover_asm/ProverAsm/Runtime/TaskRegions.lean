@@ -304,14 +304,12 @@ theorem regionsEff_whole (f : Nat → DataMem → DataMem) (n w : Nat) (d : Data
     regionsEff f n ⟨0, n, w⟩ d = tasksRun f n d := by
   rw [regionsEff, loopEff, TaskRegions.tasksRun_eq, Nat.sub_zero]
 
-/-- The bytes that `drain`'s postcondition leaves unstated: the scratch stack and the counter. -/
-def DrainFrame (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
-  scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q
-
-/-- Memory after a dispatch: the tasks run in order, outside the scratch stack and the counter;
-the callee-saved registers are kept. -/
-def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧ Saved m m' ∧ m'.df = false
+/-- Memory after a dispatch: the tasks run in order, outside `DrainFrame`; the callee-saved
+registers are kept. -/
+def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (σ : RtState) (T : Nat)
+    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧
+    Saved m m' ∧ m'.df = false
 
 /-- **An invariant that reads only bytes apart from the tasks' regions** reads no byte that a
 claim writes: it holds of every memory that agrees with one where it holds on the bytes `U` and
@@ -335,23 +333,25 @@ theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-      (RegionsPost f n S) := by
+      (RegionsPost f n S σ T lines) := by
   have he := regions_commute h
   intro m hP
   refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob
     (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
     (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
-  rintro st ⟨hpc, hsp, hpost⟩
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), runClaims_regions (hn ▸ ht)]
+  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), runClaims_regions (hn ▸ ht)]
 
 end
 

@@ -401,14 +401,15 @@ theorem slotVals_runClaims (ev : DataMem → Nat → BitVec 192) {y : MleLayout}
 
 /-! ## The site -/
 
-/-- The slots after the dispatch: no byte outside the slots changes, outside the scratch stack and
-the counter, and, when the slots are outside those, their values combine (XOR in worker order) to
+/-- The slots after the dispatch: no byte outside the slots changes, outside `drain`'s unstated
+bytes (`DrainFrame`), and, when the slots are outside those, their values combine (XOR in worker
+order) to
 their combine before `drain` XOR the values of the rows `0` to `rows`, read from `m`'s tables; the
 callee-saved registers are kept. -/
-def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (m m' : MachineData) :
-    Prop :=
-  (∀ p, ¬ DrainFrame S m p → ¬ y.Slots p → m'.dmem.get? p = m.dmem.get? p) ∧
-    ((∀ p, y.Slots p → ¬ DrainFrame S m p) →
+def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (σ : RtState)
+    (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
+  (∀ p, ¬ DrainFrame S σ y.T lines m p → ¬ y.Slots p → m'.dmem.get? p = m.dmem.get? p) ∧
+    ((∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p) →
       combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
         combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m.dmem) ^^^
           fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem))) ∧
@@ -426,19 +427,20 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y) (fun _ _ ↦ True) (mleEff ev y) Eq) :
-    Spec (Kraken.label! drainLabel)
+    SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
         (∀ p, MleJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y p)
-      (MlePost ev y S) := by
+      (MlePost ev y S σ lines) := by
   have he := mle_commute ev hev hcell hok
   intro m hP
   refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines (upToBlocks_eq _) hjob (mle_confined ev hev hcell hok)
     (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, hP.2.2⟩).mono ?_
-  rintro st ⟨hpc, hsp, hpost⟩
+  refine fun st hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
   refine ⟨hpc, hsp, ?_⟩
   obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
   have hcs : ∀ c ∈ cs, ClaimOf y.T y.rows c := ht.claimOf
@@ -452,13 +454,15 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       intro d' hc q hq
       rw [runClaims, ih _ (fun c' h ↦ hc c' (List.mem_cons_of_mem _ h)) q hq, get?_mleEff,
         ite_eq_right fun h ↦ hq (slot_in hok (hc c (List.mem_cons_self ..)).2.2 h.2)]
-  refine ⟨fun p hp hs ↦ by rw [hso p fun h ↦ hp (h.imp_right (·.resolve_right id)), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
+  refine ⟨fun p hp hs ↦ by
+    rw [hso p fun h ↦ hp (show DrainFrame S σ y.T lines m p from
+      h.imp_right (·.imp_right (·.resolve_left id))), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
   have hvals : slotVals y st.data.dmem = slotVals y (runClaims (mleEff ev y) cs m.dmem) := by
     funext w
     simp only [slotVals]
     split
     · refine slotVal_congr fun i hi ↦ hso _ (fun h ↦ hf _ (slot_in hok (by assumption) ?_)
-        (h.imp_right (·.resolve_right id)))
+        (show DrainFrame S σ y.T lines m _ from h.imp_right (·.imp_right (·.resolve_left id))))
       exact inRange_slot (by omega)
     · rfl
   rw [hvals, slotVals_runClaims ev hok hev m.dmem cs m.dmem hcs (fun _ _ ↦ rfl),
@@ -468,8 +472,9 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
 
 /-- **From empty slots**, the slots' values combine to the XOR of every row's value: the
 dispatcher clears every slot's tag before `drain`. -/
-theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S : Nat}
-    {m m' : MachineData} (h : MlePost ev y S m m') (hf : ∀ p, y.Slots p → ¬ DrainFrame S m p)
+theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S : Nat} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (h : MlePost ev y S σ lines m m')
+    (hf : ∀ p, y.Slots p → ¬ DrainFrame S σ y.T lines m p)
     (hempty : ∀ w < y.T, wordOf m.dmem (y.slot w) 8 % 2 = 0) :
     combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
       fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem)) := by
@@ -482,6 +487,68 @@ theorem mle_site_empty {ev : DataMem → Nat → BitVec 192} {y : MleLayout} {S 
   rw [h.2.1 hf, h0, combine, fold_const (commOp_xor 192)]
   exact (commOp_xor 192).e_op _
 
+<<<<<<< HEAD
+||||||| dd734fad7d
+/-! ## The model
+
+The link to `ProverAsm.Mle`'s `mle_eval_par` model needs the field library (`FieldE`), on another
+branch, and lands after it is merged. With `F192.toBV` the 192-bit word of an `F192`, `ev` is the row
+evaluation's value read from memory,
+
+```text
+ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
+  (FieldE.dotBaseYmm (weights8At d wp W8) (chunksAt d (tp + 8·(i·2^lv)) W8)).reduce)
+```
+
+(`EvLocal` from `wordOf_congr` on the three tables), and the statement is
+
+```text
+theorem mle_site_model … (h : MlePost ev y S m m') (hf : …) (hempty : …)
+    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
+      F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
+    (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))
+    (htable : ∀ k < y.tl, wordOf m.dmem (y.tp + 8·k) 8 = (table.getD k 0).lane.toNat)
+    (hL : y.lv = min point.length mleLowVars) (htl : y.tl = table.size) … :
+    (F192.ofBV (combine (· ^^^ ·) 0 y.T (slotVals y m'.dmem))).toE =
+      mleK (padTable table point.length) point
+```
+
+by `mle_site_empty`, `FieldE.toE_mul`, `FieldE.toE_dotBase`, `fold` as `mapReduce` (XOR is `E`'s
+addition: `FieldE.toE_add`), and `mleEvalPar_eq`; under any schedule of the pool,
+`mleEvalPar_sched`.
+-/
+
+=======
+/-! ## The model
+
+The link to `ProverAsm.Mle`'s `mle_eval_par` model needs the field library (`FieldE`), on another
+branch, and lands after it is merged. With `F192.toBV` the 192-bit word of an `F192`, `ev` is the row
+evaluation's value read from memory,
+
+```text
+ev d i = F192.toBV (FieldE.mul (F192.ofBV (word192 d (hp + 24·i)))
+  (FieldE.dotBaseYmm (weights8At d wp W8) (chunksAt d (tp + 8·(i·2^lv)) W8)).reduce)
+```
+
+(`EvLocal` from `wordOf_congr` on the three tables), and the statement is
+
+```text
+theorem mle_site_model … (h : MlePost ev y S σ lines m m') (hf : …) (hempty : …)
+    (hhigh : ∀ k < y.H, word192 m.dmem (y.hp + 24·k) =
+      F192.toBV (F192.ofE ((eqTableM threads (point.drop L)).getD k 0)))
+    (hlow : weights8At m.dmem y.wp y.W8 = packedEq threads (point.take L))
+    (htable : ∀ k < y.tl, wordOf m.dmem (y.tp + 8·k) 8 = (table.getD k 0).lane.toNat)
+    (hL : y.lv = min point.length mleLowVars) (htl : y.tl = table.size) … :
+    (F192.ofBV (combine (· ^^^ ·) 0 y.T (slotVals y m'.dmem))).toE =
+      mleK (padTable table point.length) point
+```
+
+by `mle_site_empty`, `FieldE.toE_mul`, `FieldE.toE_dotBase`, `fold` as `mapReduce` (XOR is `E`'s
+addition: `FieldE.toE_add`), and `mleEvalPar_eq`; under any schedule of the pool,
+`mleEvalPar_sched`.
+-/
+
+>>>>>>> cody/prover-fv/b-int
 end
 
 end ProverAsm.Runtime

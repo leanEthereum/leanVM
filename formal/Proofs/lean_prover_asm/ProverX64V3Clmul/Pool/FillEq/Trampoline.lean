@@ -318,22 +318,23 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
 effect is the claim's tasks, the entries `fillByte fieldMul` (`fillEff fieldMul`). It needs no
 readiness of the claims: it holds for every `Ready`. It writes only the output and its stack, off
 the runtime's state (`OffRt`), so the runtime's state and the workers' scratches stay as they were
-(`DrainRt` with `σ` and `lines`). -/
+(`RtStep` to `σ` and `lines`). -/
 theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
+  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, hrt, htls, hoff⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
-    fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ ⟨hpc, hrsp, ⟨⟨_, rfl, hso⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+    fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
   -- Memory changed only in the output and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
     rw [hso p fun h ↦ hp (Or.inr (by
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
-  exact ProverX64V3Clmul.Runtime.drainRt_of_offRt hrt htls hsv.2 hW hoff
+  exact ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff
 
 end
 
