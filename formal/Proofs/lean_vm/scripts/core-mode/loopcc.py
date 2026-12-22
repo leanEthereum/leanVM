@@ -61,11 +61,6 @@ def infer_one(k, S):
         raise No('no self cell')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
-    # `CoreMode.LoopOkC.rdFree`: a range check or `touch` reads memory only where the loop guarantees no pointer run (a
-    # `frameAddr`'s cells are written at the tail call, `CoreMode.faTail`, which the frame walk checks)
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
-    if mem_read and G['postLP']:
-        raise No('memory read')
     # `CoreMode.tailPass`: the parameters' cells the tail call passes on unchanged
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)

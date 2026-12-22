@@ -77,13 +77,14 @@ theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) (hn : r.
   obtain ⟨tab, T, hT, hspec, hmc, hms⟩ := G.certs.spec
   obtain ⟨t, he, hv, -, -, -, -, hsz⟩ := execute_complete_guest (prog := guestProgram) (Ks := Ks) (Km := Km)
     (E0 := E0)
-    (Ct := CoreMode.ctOfS r.img tab E0 T) (Q := guestQ tab E0 T r.img) (X := X r) (Pro := Pro r) hκ hn hr.valid guest_decodable hmain
+    (Ct := CoreMode.ctOfS r.img tab E0 T) (A := InRef r.img) (Q := guestQ tab E0 T r.img) (X := X r) (Pro := Pro r)
+    hκ hn hr.valid guest_decodable hmain
     (fun C hC ↦ progOk_of G.certs hC)
     (fun C hC K hK ↦ frameSpec_guest (hspec K hK) hC rfl ((progOk_of G.certs hC).ok K hK) r.img (OnRun X r)
       hκ (fun s h ↦ ⟨r.n, h.2.2⟩) (fun Cf hCf he ↦ G.core r hr K hK Cf (hT Cf hCf) he)
       (fun Cf hCf he ↦ G.placed r hr K hK Cf (hT Cf hCf) he)
       (fun s op s1 s' hY hop e1 hm e ↦ G.usedOp r hr C hC s op s1 s' hY hop e1 hm e))
-    (ctOfS_none (hspec Km G.certs.main) hmc hms r.img)
+    (ctOfS_none (hspec Km G.certs.main) hmc hms r.img) (fun s hX hs ↦ ⟨hs.agree, G.used r hr s hX⟩)
     (fun C hC ↦
       { hint := fun s hX hs hon pre h post hp s1 e hm hin ↦ by
           have hh : h ∈ (C.hints[s.pc]?).getD [] := by rw [hp]; simp
