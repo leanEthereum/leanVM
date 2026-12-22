@@ -107,6 +107,12 @@ def vecVecFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
 def vecVecReads (d : DataMem) (a : BitVec 64) : List HeapBlock :=
   if fieldOf d a 2 = 0 then [] else [(ptrOf d a 1, 24 * fieldOf d a 2)]
 
+/-- **A `Vec` at `a` whose drop reads its elements holds no more than its capacity** (Rust's
+`len ≤ cap`). Then a `Vec` with elements owns its buffer, the block that holds what the drop reads,
+which it frees after them: without it, the elements could lie in a block the drop already freed,
+which `free` may overwrite. -/
+def VecOk (d : DataMem) (a : BitVec 64) : Prop := fieldOf d a 2 ≤ fieldOf d a 0
+
 /-- `k` values of `stride` bytes from `a`, each's addresses `f`. -/
 def fieldsFree (stride k : Nat) (a : BitVec 64) (f : BitVec 64 → List (BitVec 64)) :
     List (BitVec 64) :=
@@ -134,6 +140,13 @@ def rowsFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) := vecVecFree d a
 def rowSetFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) := fieldsFree 32 6 a (rowsFree d)
 
 def rowSetReads (d : DataMem) (a : BitVec 64) : List HeapBlock := fieldsReads 32 6 a (vecVecReads d)
+
+/-- `k` values of `stride` bytes from `a`, each a `Vec<Vec<T>>` first, each `VecOk`. -/
+def FieldsOk (stride k : Nat) (d : DataMem) (a : BitVec 64) : Prop :=
+  ∀ j < k, VecOk d (a + BitVec.ofNat 64 (stride * j))
+
+/-- Each of a `RowSet`'s six `Rows` within its chunks' capacity. -/
+def RowSetOk (d : DataMem) (a : BitVec 64) : Prop := FieldsOk 32 6 d a
 
 /-- `Run`: two `Vec`s at `0` and `24`, the `RowSet` at `48`, `prof: Option<Vec<u64>>`
 at `240`. -/
@@ -214,6 +227,9 @@ def executionReads (d : DataMem) (a : BitVec 64) : List HeapBlock :=
   (if fieldOf d a 2 = 0 then [] else [(ptrOf d a 1, 8 * fieldOf d a 2)]) ++
     rowSetReads d (a + 56#64)
 
+/-- The pages' `Vec` and the trace's `Rows` within their capacities. -/
+def ExecutionOk (d : DataMem) (a : BitVec 64) : Prop := VecOk d a ∧ RowSetOk d (a + 56#64)
+
 /-! ### `prove_execution`'s and `keccak_gkr`'s values -/
 
 /-- `[Vec<F192>; 2]`. -/
@@ -259,23 +275,23 @@ def witnessReads (d : DataMem) (a : BitVec 64) : List HeapBlock :=
 variable [Host]
 
 def RowsDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceRowsRows.entryLabel 24
-  (fun _ _ ↦ True) rowsFree vecVecReads
+  VecOk rowsFree vecVecReads
 def RowSetDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184
-  (fun _ _ ↦ True) rowSetFree rowSetReads
+  RowSetOk rowSetFree rowSetReads
 def RunDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteRunRun.entryLabel 256
-  (fun _ _ ↦ True) runFree fun d a ↦ rowSetReads d (a + 48#64)
+  (fun d a ↦ RowSetOk d (a + 48#64)) runFree fun d a ↦ rowSetReads d (a + 48#64)
 def ExecResultDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecErrorResult2.entryLabel 48
   (fun _ _ ↦ True) execResultFree fun _ _ ↦ []
 def SegmentDropSpec := GlueSpec ProverX64V3Clmul.Execute.SegmentsSegmentSegment.entryLabel 208
   SegOk segFree segReads
 def ExecutionDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteExecutionExecution.entryLabel 264
-  (fun _ _ ↦ True) executionFree executionReads
+  ExecutionOk executionFree executionReads
 def VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec.entryLabel 24
-  (fun _ _ ↦ True) vecVecFree vecVecReads
+  VecOk vecVecFree vecVecReads
 def VecVec2DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec2.entryLabel 48
-  (fun _ _ ↦ True) (vecVecsFree 2) (vecVecsReads 2)
+  (FieldsOk 24 2) (vecVecsFree 2) (vecVecsReads 2)
 def VecVec3DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec3.entryLabel 72
-  (fun _ _ ↦ True) (vecVecsFree 3) (vecVecsReads 3)
+  (FieldsOk 24 3) (vecVecsFree 3) (vecVecsReads 3)
 def Vec2DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec2.entryLabel 40
   (fun _ _ ↦ True) vec2Free fun _ _ ↦ []
 def EnumerateDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Enumerate.entryLabel 280
@@ -283,7 +299,7 @@ def EnumerateDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Enumerate.en
 def OutputClaimDropSpec := GlueSpec ProverX64V3Clmul.KeccakGkr.KeccakGkrOutputClaimOutputClaim.entryLabel
   64 (fun _ _ ↦ True) outputClaimFree fun _ _ ↦ []
 def WitnessDropSpec := GlueSpec ProverX64V3Clmul.KeccakGkr.WitnessWitnessWitness.entryLabel 40
-  (fun _ _ ↦ True) witnessFree witnessReads
+  VecOk witnessFree witnessReads
 
 /-- **`HashMap<u32, Cell>`'s drop** (`RawTableInner::drop_inner_table`'s instance), on the table's
 control bytes (RDI) and bucket mask (RSI); no caller object. -/
