@@ -304,10 +304,17 @@ def constInt : ConstExpr → Option Int64
   | .int64 k => some k
   | _ => none
 
-/-- A position-independent symbolic constant. -/
+/-- A position-independent symbolic constant: an immediate, a label, or a sum of them. A sum is a
+label plus a constant addend, as `lea SCRATCH@DTPOFF+8(%rax), %rax` has it: an `R_X86_64_DTPOFF32`
+relocation with addend `8`, for which the linker writes the label's value plus `8`, so the address is
+base + label + 8 (Kraken's `ConstExpr.interp!` adds the two). -/
 def constSym : ConstExpr → Option Sym
   | .int64 k => some (.lit k.toBitVec.toNat)
   | .label l => some (.label l)
+  | .add a b => do
+    let x ← constSym a
+    let y ← constSym b
+    some (.bin .add .W64 x y)
   | _ => none
 
 /-- Only a value known to be a label can be an indirect control target. -/

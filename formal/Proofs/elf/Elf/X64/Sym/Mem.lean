@@ -508,8 +508,15 @@ theorem ofInt_index (x : BitVec 64) (n : Nat) :
 /-- Symbolic constants denote exactly Kraken's constants. -/
 theorem eval_constSym {c : ConstExpr} {x : Sym} (h : constSym c = some x)
     (p : Std.Rco Int64) : x.eval env = (c.interp! p).toBitVec := by
-  cases c <;> cases h
-  all_goals first | exact eval_lit_toNat env _ | rfl
+  induction c generalizing x with
+  | add a b iha ihb =>
+    simp only [constSym, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨xa, ha, xb, hb, rfl⟩ := h
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ConstExpr.interp!, Int64.toBitVec_add,
+      iha ha, ihb hb]
+  | _ =>
+    cases h
+    all_goals first | exact eval_lit_toNat env _ | rfl
 
 /-- **An address operand is Kraken's** (64-bit addresses). -/
 theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x)
