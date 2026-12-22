@@ -33,10 +33,10 @@ theorem dv_loops_idx :
   ⟨find_of_idx, find_of_idx⟩
 
 theorem find_da_weights : coreProgram.find? fn_idx% «da_weights» = some fn% «da_weights» :=
-  coreProgram_find?_at (j := idx% «da_weights») rfl
+  find% «da_weights»
 
 theorem find_da_pad : coreProgram.find? fn_idx% «da_pad» = some fn% «da_pad» :=
-  coreProgram_find?_at (j := idx% «da_pad») rfl
+  find% «da_pad»
 
 end
 end LeanVM.Guest.B1.Da

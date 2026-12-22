@@ -23,7 +23,7 @@ theorem c_ok : cOk (coreProgram.getD idx% «da_verify_blob_loop0» default) = tr
 
 theorem find_da_verify_blob :
     coreProgram.find? fn_idx% «da_verify_blob» = some fn% «da_verify_blob» :=
-  coreProgram_find?_at (j := idx% «da_verify_blob») rfl
+  find% «da_verify_blob»
 
 theorem c_idx : coreProgram.find? fn_idx% «da_verify_blob_loop0» = some (coreProgram.getD idx% «da_verify_blob_loop0» default) :=
   find_of_idx

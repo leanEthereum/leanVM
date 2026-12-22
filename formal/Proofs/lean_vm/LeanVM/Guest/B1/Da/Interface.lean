@@ -115,39 +115,39 @@ def da_levels_sound_Spec : Prop :=
 
 theorem find_da_verify :
     coreProgram.find? fn_idx% «da_verify» = some fn% «da_verify» :=
-  coreProgram_find?_at (j := idx% «da_verify») rfl
+  find% «da_verify»
 
 theorem find_da_padding :
     coreProgram.find? fn_idx% «da_padding» = some fn% «da_padding» :=
-  coreProgram_find?_at (j := idx% «da_padding») rfl
+  find% «da_padding»
 
 theorem find_da_verify_cell :
     coreProgram.find? fn_idx% «da_verify_cell» = some fn% «da_verify_cell» :=
-  coreProgram_find?_at (j := idx% «da_verify_cell») rfl
+  find% «da_verify_cell»
 
 theorem find_da_vector :
     coreProgram.find? fn_idx% «da_vector» = some fn% «da_vector» :=
-  coreProgram_find?_at (j := idx% «da_vector») rfl
+  find% «da_vector»
 
 theorem find_da_column_offsets :
     coreProgram.find? fn_idx% «da_column_offsets» = some fn% «da_column_offsets» :=
-  coreProgram_find?_at (j := idx% «da_column_offsets») rfl
+  find% «da_column_offsets»
 
 theorem find_da_expand_L6_L7 :
     coreProgram.find? fn_idx% «da_expand__L6_L7» = some fn% «da_expand__L6_L7» :=
-  coreProgram_find?_at (j := idx% «da_expand__L6_L7») rfl
+  find% «da_expand__L6_L7»
 
 theorem find_da_factors_L13_L7_L0 :
     coreProgram.find? fn_idx% «da_factors__L13_L7_L0» = some fn% «da_factors__L13_L7_L0» :=
-  coreProgram_find?_at (j := idx% «da_factors__L13_L7_L0») rfl
+  find% «da_factors__L13_L7_L0»
 
 theorem find_da_expand_L13_L7 :
     coreProgram.find? fn_idx% «da_expand__L13_L7» = some fn% «da_expand__L13_L7» :=
-  coreProgram_find?_at (j := idx% «da_expand__L13_L7») rfl
+  find% «da_expand__L13_L7»
 
 theorem find_da_factors_L6_L7_L128 :
     coreProgram.find? fn_idx% «da_factors__L6_L7_L128» = some fn% «da_factors__L6_L7_L128» :=
-  coreProgram_find?_at (j := idx% «da_factors__L6_L7_L128») rfl
+  find% «da_factors__L6_L7_L128»
 
 end
 end LeanVM.Guest.B1.Da
