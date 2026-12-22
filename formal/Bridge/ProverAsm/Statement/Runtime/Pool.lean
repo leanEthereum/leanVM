@@ -204,18 +204,20 @@ def DrainPostAnyOrder (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract with an effect up to a renaming of the blocks it allocates, confined to footprints, whose
 claims interleave only at atomic read-modify-writes (`fetch_add` with `AcqRel`) of the aligned words
-`L`, and whose interleavings are linearizable (`Linearizable`: each is, up to the renaming, the run
-of whole claims in some order), `drain` meets `DrainPre` and `DrainPostAnyOrder`. The claims'
+`L`, and whose interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to
+the renaming, the run of whole claims in some order), `drain`, entered with memory in `Pre`, meets
+`DrainPre` and `DrainPostAnyOrder`. The claims'
 non-atomic accesses to shared memory must be ordered by the chain of those read-modify-writes
 (`formal/Proofs/lean_prover_asm/TCB-runtime.md`). -/
 def DrainSpecLinearizable [Host] (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : List (BitVec 64))
-    (steps : Claim → List (DataMem → DataMem)),
+    (steps : Claim → List (DataMem → DataMem)) (Pre : DataMem → Prop),
     UpToBlocks eff Same B P → JobSpec S job cell eff Same → Confined eff W R cell →
-      (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Same steps eff T →
-      Spec (label drainLabel) (DrainPre S T job cell c w0) (DrainPostAnyOrder S T job c eff Same)
+      (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps eff T →
+      Spec (label drainLabel) (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem)
+        (DrainPostAnyOrder S T job c eff Same)
 
 /-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent
 claims commute (`DrainSpecRaceFree`) and linearizable jobs (`DrainSpecLinearizable`). -/

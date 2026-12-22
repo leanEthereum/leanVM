@@ -152,10 +152,10 @@ theorem workerSteps_one {σ : Type} (steps : Claim → List (σ → σ)) {c n : 
     omega
   simp [workerSteps, hf]
 
-/-- **A job on one worker is linearizable**, in index order. -/
+/-- **A job on one worker is linearizable** from every state, in index order. -/
 theorem linearizable_one {σ : Type} {steps : Claim → List (σ → σ)} {eff : Claim → σ → σ}
-    (h : ∀ c d, runSteps (steps c) d = eff c d) : Linearizable Eq steps eff 1 :=
-  ⟨h, fun _ _ cs ht ι hι d ↦ ⟨cs, List.Perm.refl cs, by
+    (h : ∀ c d, runSteps (steps c) d = eff c d) : Linearizable (fun _ ↦ True) Eq steps eff 1 :=
+  ⟨h, fun _ _ cs ht ι hι d _ ↦ ⟨cs, List.Perm.refl cs, by
     rw [workerSteps_one steps ht] at hι
     rw [hι.single, runSteps_flatMap h]⟩⟩
 

@@ -13,8 +13,8 @@ What a dispatch of the thread pool does to the tasks `[0, n)`, with no machine i
   ranges are concurrent (`Concurrent`); their effects may commute (`Commute`), or commute up to a
   relation (`CommuteUpTo`);
 - a claim may be cut into steps at its atomic read-modify-writes (`runSteps`), and the workers'
-  steps interleave (`Interleaving`, `workerSteps`); a job is linearizable (`Linearizable`) when every
-  interleaving of its steps is, up to a relation, the run of whole claims in some order.
+  steps interleave (`Interleaving`, `workerSteps`); a job is linearizable from some states (`Linearizable`) when every
+  interleaving of its steps from them is, up to a relation, the run of whole claims in some order.
 
 The pool's contract (`Runtime/Pool.lean`) is stated with them. This module imports nothing, so the
 determinism schemas (`ProverAsm.Runtime`'s `ProverAsmRuntimeSchemas`) read it without Kraken.
@@ -79,14 +79,16 @@ def workerSteps {σ : Type} (steps : Claim → List (σ → σ)) (T : Nat) (cs :
     List (List (σ → σ)) :=
   (List.range T).map fun w ↦ (cs.filter (·.worker == w)).flatMap steps
 
-/-- **A linearizable job.** Each claim is cut into steps (`steps`), which run one after the other
-are the claim's effect; a step ends at an atomic read-modify-write of the job. Every interleaving
-of the workers' steps, for every tiling of the tasks from `c` to `n` among `T` workers, ends, up to
-`Same`, where the whole claims run one after the other in some order end. -/
-def Linearizable {σ : Type} (Same : σ → σ → Prop) (steps : Claim → List (σ → σ))
-    (eff : Claim → σ → σ) (T : Nat) : Prop :=
+/-- **A linearizable job from the states `Pre`.** Each claim is cut into steps (`steps`), which run
+one after the other are the claim's effect; a step ends at an atomic read-modify-write of the job.
+From every state with `Pre`, every interleaving of the workers' steps, for every tiling of the tasks
+from `c` to `n` among `T` workers, ends, up to `Same`, where the whole claims run one after the other
+in some order end. `Pre` is what the job needs of the memory it starts from (a fresh builder, for a
+job whose atomics count arrivals from zero). -/
+def Linearizable {σ : Type} (Pre : σ → Prop) (Same : σ → σ → Prop)
+    (steps : Claim → List (σ → σ)) (eff : Claim → σ → σ) (T : Nat) : Prop :=
   (∀ c d, runSteps (steps c) d = eff c d) ∧
-    ∀ c n cs, Tiles T c n cs → ∀ ι, Interleaving (workerSteps steps T cs) ι → ∀ d,
+    ∀ c n cs, Tiles T c n cs → ∀ ι, Interleaving (workerSteps steps T cs) ι → ∀ d, Pre d →
       ∃ π, π.Perm cs ∧ Same (runSteps ι d) (runClaims eff π d)
 
 end
