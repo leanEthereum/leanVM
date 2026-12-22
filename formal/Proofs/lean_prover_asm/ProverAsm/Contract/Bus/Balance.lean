@@ -152,7 +152,8 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
 scratch at `sc` holding `line` (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs in memory, in the
 bytes `inputs`, apart from the scratch, which no write of the call may reach (the inputs'
 predicates read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at
-least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); the direction flag clear.
+least the framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked
+(`PanicFree`); the direction flag clear.
 The regions are apart, off the stack, none of the runtime's. -/
 def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : BalanceArgs) (m : MachineData) : Prop :=
@@ -164,7 +165,7 @@ def BalancePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool 
     a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧
-    Regions σ m S rs ∧ ScratchPre σ sc line rs m.dmem ∧
+    Regions σ m S rs ∧ ScratchPre σ sc line rs m.dmem ∧ PanicFree S (rs ++ scratchRegions sc line) m ∧
     ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (scratchRegions sc line) p ∧
       ¬ scratch m S p ∧ (m.dmem.get? p).isSome
 
@@ -182,7 +183,8 @@ def BalancePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : Bit
         some (bp, sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc line (InRegions ((reg m .rdi, 120) :: a.ps.regions ps)) a.ps.proofBlock
       m m' ∧
-    PsPost S σ σ' ps a.ps sp' bytes m m' ∧ BusProofAt m'.dmem (reg m .rdi) bp
+    PsPost S σ σ' (InRegions (a.ps.proofBlock ++ [lineBlock line])) ps a.ps sp' bytes m m' ∧
+    BusProofAt m'.dmem (reg m .rdi) bp
 
 /-- **`prove_balance`'s contract**, on a pool of `T` threads. -/
 def BalanceSpec [Host] (rt : Runtime) (S : Nat) (cell sc : BitVec 64) : Prop :=
@@ -204,19 +206,20 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-! ## `gkr::coarsen` -/
 
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX. The pinned code has the shift folded in, `1` (it reads no RCX). -/
+the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
+`1` (it reads no RCX). -/
 def CoarsenPre (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
+  m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
     Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
-block. -/
+block; the direction flag clear. -/
 def CoarsenPost (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat)) (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
-  ∃ σ' p cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
+  ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    Owned S σ σ' m m' p (16 * cap)
+    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

@@ -28,8 +28,10 @@ specification's scripts (`Bus/Spec.lean`). A run may end at a panic or abort ent
 The entry points append to the proof through the transcript's out-of-line `add_scalar` and `duplex`, whose
 contracts (`TranscriptTier`) take the whole `ProverState` (`TranscriptTier.ProverStateAt`: its sponge, its proof,
 its openings and their heap blocks) and the round constants (`RcAt`); a contract here keeps the openings and moves
-the proof's block as those do (`TranscriptTier.Moved`). Each entry point reads its `.rodata.cst*` constants
-(`RodataAt`), some by aligned loads, and starts and returns with the direction flag clear (System V).
+the proof's block as those do (`TranscriptTier.Moved`), the new block possibly made of blocks the call freed (`PsPost`,
+`Owned`). Each entry point reads its `.rodata.cst*` constants (`TablesAt`, `Statement/Tables.lean`), some by aligned
+loads, reads `GLOBAL_PANIC_COUNT` in its inlined mutex guards (`PanicFree`), and starts and returns with the direction
+flag clear (System V).
 
 The contracts whose arguments or result only the Rust-shaped models describe (`leaf::prove_balance` with
 `build_leaves` inlined, on `Block`s of `Coord`s and returning `BusForm`s; the callees `gkr::coarsen`,
@@ -65,9 +67,11 @@ def productsIntoLabel : Label := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3
 /-! ## What the contracts share -/
 
 /-- The `n` bytes from `p` are the result's own: none (`n = 0`, a `Vec` that never allocated), or within a heap
-block handed out during the call and live after it. -/
-def Owned (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, n ≤ k ∧ Fresh S σ σ' m m' p k
+block live after the call that the call handed out from the runtime's memory, unmapped memory or `G`, the blocks the
+call freed (`Handed`; a block freed and allocated again may be the same block). -/
+def Owned (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData) (p : BitVec 64) (n : Nat) :
+    Prop :=
+  n = 0 ∨ ∃ k, n ≤ k ∧ Handed S σ σ' G m m' p k ∧ (p, k) ∈ σ'.live
 
 /-- The transcript an entry point is handed: the sponge, the proof so far, the openings and the `ProverState`'s
 heap blocks (`TranscriptTier.PsHeap`). -/
@@ -91,16 +95,17 @@ def PsPre [Labels] (σ : RtState) (ps : BitVec 64) (t : PsArgs) (d : DataMem) : 
     TranscriptTier.RcAt d
 
 /-- **The transcript after a call**: the `ProverState` at `ps` holds the sponge `sp'`, the proof `t.proof ++ bytes`
-and the same openings, its proof's block the old one or one the call handed out in its place
-(`TranscriptTier.Moved`). -/
-def PsPost (S : Nat) (σ σ' : RtState) (ps : BitVec 64) (t : PsArgs) (sp' : Sponge) (bytes : List UInt8)
-    (m m' : MachineData) : Prop :=
+and the same openings, its proof's block the old one or one the call handed out in its place from the runtime's
+memory, unmapped memory or `G`, the blocks the call freed (`TranscriptTier.Moved` with `G` for the old block). -/
+def PsPost (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (ps : BitVec 64) (t : PsArgs) (sp' : Sponge)
+    (bytes : List UInt8) (m m' : MachineData) : Prop :=
   ∃ pv, TranscriptTier.ProverStateAt σ' m'.dmem ps sp' (t.proof ++ bytes) t.openings { t.heap with proof := pv } ∧
-    TranscriptTier.Moved S σ σ' m m' t.proofBlock (pv.block 1)
+    (pv.block 1 = t.proofBlock ∨ ∀ b ∈ pv.block 1, Handed S σ σ' G m m' b.1 b.2)
 
-/-- An entry point's constants: in place and apart from the stack and from the regions `rs`. -/
-def RodataPre [Labels] (S : Nat) (ts : List Rodata) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
-  RodataAt m.dmem ts ∧ (∀ r ∈ rodataRegions ts, OffStack m S r.1 r.2) ∧ RegionsApart (rodataRegions ts) rs
+/-- An entry point's constants: in place, aligned and apart from the stack (`TablesAt`) and from the regions `rs`. -/
+def RodataPre [Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) (m : MachineData) :
+    Prop :=
+  TablesAt m S ts ∧ RegionsApart (tableRegions ts) rs
 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the thread's scratch's old lines, the live blocks are apart from the
@@ -133,12 +138,17 @@ def ProductsArgs.taken (a : ProductsArgs) : List (BitVec 64 × Nat) :=
 def ProductsArgs.regions (a : ProductsArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m .rdi, productsBytes), (reg m .rsi, 3 * leavesBytes)] ++ a.ps.regions (reg m .rdx) ++ a.taken
 
+/-- The bytes `prove_products_with` may free before it allocates: the leaves' blocks, the proof's block and the
+scratch's old lines. -/
+def ProductsArgs.freed (a : ProductsArgs) (line : BitVec 64 × Nat) : BitVec 64 → Prop :=
+  InRegions (a.taken ++ a.ps.proofBlock ++ [lineBlock line])
+
 /-- `prove_products_with`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the thread's
 scratch at `sc` holding `line` (`ScratchPre`); the result's 96 bytes at RDI mapped; at RSI the three `Leaves`, tree
-`t`'s at `96·t`, holding the leaves of the product tree of `P t` (`LeavesOf`), in live heap blocks; `D` the first
-tree's depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place
-(`RodataPre`); the direction flag clear. The regions are apart, off the stack, none of the runtime's. When the push
-and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
+`t`'s at `96·t`, holding the leaves of the product tree of `P t` (`LeavesOf`), in live heap blocks; `D` the first tree's
+depth, `log2Ceil` of its stored leaves; at RDX the `ProverState` (`PsPre`); the constants in place (`RodataPre`); no
+thread panicked (`PanicFree`); the direction flag clear. The regions are apart, off the stack, none of the runtime's.
+When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : ProductsArgs) (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
@@ -146,21 +156,22 @@ def ProductsPre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
     (∀ b ∈ a.taken, b ∈ σ.live) ∧ a.D = LeanVM.log2Ceil (a.leaves 0).values.length ∧
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m) m ∧
+    PanicFree S (a.regions m ++ scratchRegions sc line) m ∧
     Regions σ m S (a.regions m) ∧ ScratchPre σ sc line (a.regions m) m.dmem
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
-values there, which the result holds, its point in a fresh heap block; the transcript after it (`PsPost`); the
-leaves' blocks taken back, every other live block but the proof's and the scratch's old lines kept, the scratch
-after it (`ScratchPost`); memory changed only in the result, the `Leaves`, the `ProverState` and its blocks, the
-leaves' buffers and where code that dispatches may write; the direction flag clear. -/
+values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
+others); the transcript after it (`PsPost`); the leaves' blocks taken back, every other live block but the proof's and
+the scratch's old lines kept, the scratch after it (`ScratchPost`); memory changed only in the result, the `Leaves`, the
+`ProverState` and its blocks, the leaves' buffers and where code that dispatches may write; the direction flag clear. -/
 def ProductsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : ProductsArgs) (m m' : MachineData) : Prop :=
   ∃ σ' point values sp' bytes zp zcap,
     transcriptRun (productsA a.D a.P) a.ps.sponge = some ((point, values), sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc line (InRegions (a.regions m)) (a.taken ++ a.ps.proofBlock) m m' ∧
-    PsPost S σ σ' (reg m .rdx) a.ps sp' bytes m m' ∧
+    PsPost S σ σ' (a.freed line) (reg m .rdx) a.ps sp' bytes m m' ∧
     ProductsAt m'.dmem (reg m .rdi) zp point values ∧ UsizeAt m'.dmem (reg m .rdi) zcap ∧
-    Owned S σ σ' m m' zp (24 * zcap)
+    Owned S σ σ' (a.freed line) m m' zp (24 * zcap)
 
 /-- **`prove_products_with`'s contract**, on a pool of `T` threads. -/
 def ProductsSpec [Host] (rt : Runtime) (S : Nat) (cell sc : BitVec 64) : Prop :=
@@ -216,12 +227,16 @@ def TableArgs.regions (a : TableArgs) (m : MachineData) : List (BitVec 64 × Nat
   a.written m ++ [(reg m .rsi, 6 * tableInputBytes), (reg m .rdx, 24 * a.zeta.length)] ++
     (a.bufs.zip a.ts).flatMap fun bt ↦ bt.1.regions bt.2
 
+/-- The bytes `table_sumcheck::prove` may free before it allocates: the proof's block and the scratch's old lines. -/
+def TableArgs.freed (a : TableArgs) (line : BitVec 64 × Nat) : BitVec 64 → Prop :=
+  InRegions (a.ps.proofBlock ++ [lineBlock line])
+
 /-- `table_sumcheck::prove`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up, the thread's
-scratch at `sc` holding `line` (`ScratchPre`); the result's 24 bytes at RDI mapped; at RSI the six `TableInput`s,
-input `t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its
-products over its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the
-constants in place (`RodataPre`); the direction flag clear. The regions are apart, off the stack, none of the
-runtime's. -/
+scratch at `sc` holding `line` (`ScratchPre`); the result's 24 bytes at RDI mapped; at RSI the six `TableInput`s, input
+`t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
+its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
+(`RodataPre`); no thread panicked (`PanicFree`); the direction flag clear. The regions are apart, off the stack, none of
+the runtime's. -/
 def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TableArgs) (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ Mapped m.dmem (reg m .rdi) 24 ∧
@@ -232,26 +247,28 @@ def TablePre [Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
+    PanicFree S (a.regions m ++ scratchRegions sc line) m ∧
     Regions σ m S (a.regions m) ∧ ScratchPre σ sc line (a.regions m) m.dmem
 
-/-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi`
-its rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at
-`chi[..τ_t]`; the result is a `Vec` of six `Claims` in fresh heap blocks, table `t`'s `tableClaim chi`; the
-transcript after it (`PsPost`); every live block but the proof's and the scratch's old lines kept, the scratch
-after it (`ScratchPost`); memory changed only in the result, the `ProverState` and its blocks and where code that
-dispatches may write; the direction flag clear. -/
+/-- `table_sumcheck::prove`'s return: the transcript ran the table sumcheck (`tableSumcheckA`) to the point `chi` its
+rounds bound and the evaluations it sent, which are, in table order, each table's columns' evaluations at `chi[..τ_t]`;
+the result is a `Vec` of six `Claims` in heap blocks it handed out (`Owned`), table `t`'s `tableClaim chi`; the
+transcript after it (`PsPost`); every live block but the proof's and the scratch's old lines kept, the scratch after it
+(`ScratchPost`); memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
+write; the direction flag clear. -/
 def TablePost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp sc : BitVec 64)
     (line : BitVec 64 × Nat) (a : TableArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chi evals sp' bytes vp vcap,
     transcriptRun (tableSumcheckA a.zeta a.ts) a.ps.sponge = some ((chi, evals), sp', bytes) ∧ m'.df = false ∧
     FreesPost rt S σ σ' pool wp T sc line (InRegions (a.written m)) a.ps.proofBlock m m' ∧
-    PsPost S σ σ' (reg m .r8) a.ps sp' bytes m m' ∧ evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
-    VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧ Owned S σ σ' m m' vp (claimsBytes * vcap) ∧
+    PsPost S σ σ' (a.freed line) (reg m .r8) a.ps sp' bytes m m' ∧ evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
+    VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
+    Owned S σ σ' (a.freed line) m m' vp (claimsBytes * vcap) ∧
     ∀ i < 6, ∃ cp ccap ep ecap,
       ClaimsAt m'.dmem (off vp (claimsBytes * i)) cp ep (tableClaim chi (a.ts.getD i default)).1
         (tableClaim chi (a.ts.getD i default)).2 ∧
-      UsizeAt m'.dmem (off vp (claimsBytes * i)) ccap ∧ Owned S σ σ' m m' cp (24 * ccap) ∧
-      UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ Owned S σ σ' m m' ep (24 * ecap)
+      UsizeAt m'.dmem (off vp (claimsBytes * i)) ccap ∧ Owned S σ σ' (a.freed line) m m' cp (24 * ccap) ∧
+      UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ Owned S σ σ' (a.freed line) m m' ep (24 * ecap)
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads. -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell sc : BitVec 64) : Prop :=
