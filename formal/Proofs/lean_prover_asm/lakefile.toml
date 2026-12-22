@@ -7,6 +7,7 @@ defaultTargets = [
   "NativeRustcProverX64",
   "ProverAsmWitness",
   "ProverAsmHeavy",
+  "ProverAsmRuntimeSchemas",
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
   "ProverAsmModelKeccak",
@@ -177,7 +178,17 @@ globs = ["ProverAsm.Model.Whir.+"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
+# The thread pool's determinism schemas and their instances on lane B's dispatch sites, at the model
+# level. They read only `Bridge.ProverAsm.Statement.Runtime.Claims`, which imports nothing: no Kraken.
+[[lean_lib]]
+name = "ProverAsmRuntimeSchemas"
+roots = []
+globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runtime.GPowers",
+  "ProverAsm.Runtime.Sites.+"]
+
+# The runtime's lemmas on machine states: `drain`'s contract in index order, the footprints, and the
+# witnesses that the contracts' hypotheses hold together.
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.+"]
+globs = ["ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Footprint", "ProverAsm.Runtime.Witness"]

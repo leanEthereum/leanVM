@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.Order
+public import ProverAsm.Runtime.Drain
 
 /-!
 # Disjoint writes commute
