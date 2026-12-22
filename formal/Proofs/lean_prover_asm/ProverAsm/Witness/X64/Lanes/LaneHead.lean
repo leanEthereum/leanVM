@@ -43,9 +43,8 @@ theorem vecOk_mask8 [Kraken.Labels] {env : Env} {x : BitVec 512}
   intro j hj
   rw [hy j hj]
   rcases j with _ | _ | _ | _ | j
-  all_goals first
-    | (simp [mask8Lanes, vlaneAt, Sym.eval]; done)
-    | (rw [ite_eq_right (by omega)]; rfl)
+  all_goals simp [mask8Lanes, vlaneAt, Sym.eval]
+  omega
 
 namespace Call.Ok
 

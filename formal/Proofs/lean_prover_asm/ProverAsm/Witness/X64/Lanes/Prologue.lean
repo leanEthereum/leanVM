@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Call
+import Mathlib.Data.BitVec
+import Mathlib.Tactic.Ring
 
 /-!
 # The `lanes` closure's prologue on the machine
@@ -66,9 +68,7 @@ theorem ymm9_of_vregs [Kraken.Labels] {env : Env} {x : BitVec 512}
   intro j hj
   rw [hv j hj]
   rcases j with _ | _ | _ | _ | j
-  all_goals first
-    | (simp [mask8Lanes, vlaneAt, Sym.eval]; done)
-    | (rw [ite_eq_right (by omega)]; rfl)
+  all_goals simp [mask8Lanes, vlaneAt, Sym.eval]
 
 namespace Call.Ok
 
@@ -115,7 +115,7 @@ theorem pEnv_wf : (pEnv c).WFRo := by
     rcases hr with rfl | rfl <;> rcases r' with _ | _ | _ | r' <;>
       simp only [pRegions, List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
         Prod.mk.injEq, List.getElem?_nil, reduceCtorEq] at hb hb' <;>
-      (try obtain ⟨rfl, rfl⟩ := hb) <;> (try obtain ⟨rfl, rfl⟩ := hb')
+      obtain ⟨rfl, rfl⟩ := hb <;> obtain ⟨rfl, rfl⟩ := hb'
     · exact absurd rfl hne
     · unfold Apart; omega
     · exact h5 _ _ (by omega) (by omega) (by decide)
@@ -190,8 +190,6 @@ theorem rdx_eq : c.m0.regs.get64 .rdx = BitVec.ofNat 64 c.mm := by
   apply BitVec.eq_of_toNat_eq
   rw [h.rdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [← h.rdx]; exact BitVec.isLt _)]
 
-theorem mm_lt : c.mm < 2 ^ 64 := by rw [← h.rdx]; exact BitVec.isLt _
-
 theorem pEnv_x : (pEnv c).vars 82 = BitVec.ofNat 64 c.mm := h.rdx_eq
 
 omit h in
@@ -229,29 +227,25 @@ theorem prologue_words {d : MachineData} (hm : Match (pEnv c) wP.S0 d) :
     WordAt d.dmem (c.F + 32#64) 8 (BitVec.ofNat 64 (25 * c.mm)).toNat ∧
     WordAt d.dmem (c.F + 48#64) 8 c.cp.toNat ∧ WordAt d.dmem (c.F + 56#64) 8 c.gp.toNat ∧
     WordAt d.dmem (c.F + 64#64) 8 c.st.toNat ∧ c.LaneWords 0 d := by
-  have hmm := h.mm_lt
   obtain ⟨w8, w16, w32, w48, w56, w64⟩ := wP_frame
   have e16 : (Sym.bin .mul .W64 (.var 82) (.lit 200)).eval (pEnv c) = BitVec.ofNat 64 (8 * c.s 0) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [h.pEnv_x]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Call.s, Width.bits, Nat.reducePow, Nat.reduceMod]
-    omega
+    rw [h.pEnv_x, Call.s, ← BitVec.ofNat_mul]
+    congr 1
+    ring
   have e8 : (Sym.bin .mul .W64 (.var 82) (.lit 18446744073709551416)).eval (pEnv c) =
       -BitVec.ofNat 64 (8 * c.s 0) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [h.pEnv_x]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_neg, Call.s, Width.bits,
-      Nat.reducePow, Nat.reduceMod]
-    omega
+    rw [h.pEnv_x, Call.s, show BitVec.ofNat 64 18446744073709551416 = -BitVec.ofNat 64 200 by decide,
+      BitVec.mul_neg, ← BitVec.ofNat_mul]
+    congr 2
+    ring
   have e32 : mm25S.eval (pEnv c) = BitVec.ofNat 64 (25 * c.mm) := by
     simp only [mm25S, Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [h.pEnv_x]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_mul, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits, Nat.reducePow,
-      Nat.reduceMod]
-    omega
+    simp only [← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+    congr 1
+    ring
   have f32 := prologue_frame hm (by decide) w32
   have f48 := prologue_frame hm (by decide) w48
   have f56 := prologue_frame hm (by decide) w56
