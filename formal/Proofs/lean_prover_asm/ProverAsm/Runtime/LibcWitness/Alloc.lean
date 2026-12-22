@@ -60,7 +60,7 @@ theorem liveApart_sub {σ : RtState} {d : DataMem} (h : LiveApart σ d)
 
 theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots σ d)
     {l : List (BitVec 64 × Nat)} (hl : l.Sublist σ.live) : GotSlots ⟨σ.own, l⟩ d :=
-  ⟨h.1, fun b hb => h.2 b (hl.subset hb)⟩
+  ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 section
 variable [Host] {k S : Nat}

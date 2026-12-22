@@ -25,7 +25,7 @@ def LinkGroup (sm : Exec.Mem) (a b x : Nat) : Prop :=
 structure LinkResult (sm sm' : Exec.Mem) (a b kk : Nat) : Prop where
   used : sm'.used = max sm.used (max a b + 1)
   get : ∀ x, sm'.get x = sm.get x
-  wf : sm'.WF
+  wf : SpecMem.WF sm'
   inG : ∀ x, LinkGroup sm a b x → sm'.clsOf x = some kk
   outG : ∀ x, ¬ LinkGroup sm a b x → sm'.clsOf x = sm.clsOf x
   outNe : ∀ x, ¬ LinkGroup sm a b x → sm'.clsOf x ≠ some kk
@@ -34,11 +34,11 @@ structure LinkResult (sm sm' : Exec.Mem) (a b kk : Nat) : Prop where
 
 namespace LinkResult
 
-open Exec.Mem
+open Exec.Mem ProverAsm.SpecMem
 
 variable {sm : Exec.Mem} {a b : Nat}
 
-theorem pending_of_cls (hw : sm.WF) {x i : Nat} (hx : sm.clsOf x = some i) (hg : sm.get x = none) :
+theorem pending_of_cls (hw : SpecMem.WF sm) {x i : Nat} (hx : sm.clsOf x = some i) (hg : sm.get x = none) :
     (sm.vals[i]?).join = none ∧ i < sm.vals.size :=
   ⟨by rw [← get_of_clsOf hx, hg], (hw.cls x i hx).1⟩
 
@@ -53,7 +53,7 @@ def fresh (sm : Exec.Mem) (a b : Nat) : Exec.Mem :=
   { linked0 sm a b with vals := sm.vals.push none, members := sm.members.push #[] }
 
 /-- A link that keeps every cell's value and the classes' values. -/
-theorem get_of_cellD {sm sm' : Exec.Mem} (hw : sm.WF) {x : Nat}
+theorem get_of_cellD {sm sm' : Exec.Mem} (hw : SpecMem.WF sm) {x : Nat}
     (hv : ∀ k, k < sm.vals.size → sm'.vals[k]? = sm.vals[k]?) (hx : sm'.cellD x = sm.cellD x) :
     sm'.get x = sm.get x := by
   rw [get_eq, get_eq, hx]
@@ -68,7 +68,7 @@ theorem get_of_cls {sm sm' : Exec.Mem} {x k : Nat} (hx : sm'.clsOf x = some k)
   rw [get_of_clsOf hx, hk, hg]
 
 /-- Joining a free cell to the class of a cell `b` of class `j`. -/
-theorem of_join {sm : Exec.Mem} (hw : sm.WF) {a b j : Nat} (ha : sm.get a = none)
+theorem of_join {sm : Exec.Mem} (hw : SpecMem.WF sm) {a b j : Nat} (ha : sm.get a = none)
     (hca : sm.clsOf a = none) (hb : sm.get b = none) (hcb : sm.clsOf b = some j) :
     LinkResult sm ((linked0 sm a b).join a j) a b j := by
   obtain ⟨hjv, hjs⟩ := pending_of_cls hw hcb hb
@@ -103,7 +103,7 @@ theorem of_join {sm : Exec.Mem} (hw : sm.WF) {a b j : Nat} (ha : sm.get a = none
     exact (not_group_cls hx e).2 hcb
 
 /-- Joining a free cell `b` to the class of a cell `a` of class `i`. -/
-theorem of_join' {sm : Exec.Mem} (hw : sm.WF) {a b i : Nat} (ha : sm.get a = none)
+theorem of_join' {sm : Exec.Mem} (hw : SpecMem.WF sm) {a b i : Nat} (ha : sm.get a = none)
     (hca : sm.clsOf a = some i) (hb : sm.get b = none) (hcb : sm.clsOf b = none) :
     LinkResult sm ((linked0 sm a b).join b i) a b i := by
   obtain ⟨hiv, his⟩ := pending_of_cls hw hca ha
@@ -154,7 +154,7 @@ theorem symm {sm sm' : Exec.Mem} {a b kk : Nat} (h : LinkResult sm sm' b a kk) :
 
 /-- Merging class `j` (of `b`) into class `i` (of `a`), from a memory `L` with `sm`'s cells and
 classes. -/
-theorem of_merge {sm L : Exec.Mem} (hw : sm.WF) {a b i j : Nat} (hij : i ≠ j)
+theorem of_merge {sm L : Exec.Mem} (hw : SpecMem.WF sm) {a b i j : Nat} (hij : i ≠ j)
     (hLc : L.cells = sm.cells) (hLv : L.vals = sm.vals) (hLm : L.members = sm.members)
     (hLu : L.used = max sm.used (max a b + 1))
     (ha : sm.get a = none) (hca : sm.clsOf a = some i) (hb : sm.get b = none)
@@ -163,7 +163,7 @@ theorem of_merge {sm L : Exec.Mem} (hw : sm.WF) {a b i j : Nat} (hij : i ≠ j)
   obtain ⟨hjv, _⟩ := pending_of_cls hw hcb hb
   have hLcls : ∀ x, L.clsOf x = sm.clsOf x := fun x ↦ by unfold clsOf cellD; rw [hLc]
   have hLcd : ∀ x, L.cellD x = sm.cellD x := fun x ↦ by unfold cellD; rw [hLc]
-  have hw0 : L.WF := {
+  have hw0 : SpecMem.WF L := {
     size := by rw [hLm, hLv]; exact hw.size
     cls := fun x k hk ↦ by rw [hLcls] at hk; rw [hLv, hLm]; exact hw.cls x k hk
     mem := fun k x hx ↦ by rw [hLm] at hx; rw [hLcls]; exact hw.mem k x hx }
@@ -198,7 +198,7 @@ theorem of_merge {sm L : Exec.Mem} (hw : sm.WF) {a b i j : Nat} (hij : i ≠ j)
     · exact (not_group_cls hx e).1 hca
 
 /-- The statement's link, case by case. -/
-theorem of_link (hw : sm.WF) (ha : sm.get a = none) (hb : sm.get b = none) :
+theorem of_link (hw : SpecMem.WF sm) (ha : sm.get a = none) (hb : sm.get b = none) :
     ∃ kk, LinkResult sm (sm.link a b) a b kk := by
   rw [link_eq]
   rcases hca : sm.clsOf a with _ | i <;> rcases hcb : sm.clsOf b with _ | j <;> dsimp only
@@ -211,7 +211,7 @@ theorem of_link (hw : sm.WF) (ha : sm.get a = none) (hb : sm.get b = none) :
     have hfm : ∀ k, (fresh sm a b).members[k]?.getD #[] =
         if k = sm.vals.size then #[] else sm.members[k]?.getD #[] := by
       intro k; simp only [fresh, Array.getElem?_push, ← hw.size]; split_ifs <;> rfl
-    have hwM : (fresh sm a b).WF := {
+    have hwM : SpecMem.WF (fresh sm a b) := {
       size := by simp [fresh, hw.size]
       cls := fun x k hk ↦ by
         rw [hfr] at hk
@@ -224,9 +224,9 @@ theorem of_link (hw : sm.WF) (ha : sm.get a = none) (hb : sm.get b = none) :
         · simp at hx
         · exact hw.mem k x hx }
     have hk : sm.vals.size < (fresh sm a b).vals.size := by simp [fresh]
-    have hwA : ((fresh sm a b).join a sm.vals.size).WF :=
+    have hwA : SpecMem.WF ((fresh sm a b).join a sm.vals.size) :=
       hwM.join hk (fun k hk' ↦ by rw [hfr, hca] at hk'; cases hk')
-    have hwB : (((fresh sm a b).join a sm.vals.size).join b sm.vals.size).WF :=
+    have hwB : SpecMem.WF (((fresh sm a b).join a sm.vals.size).join b sm.vals.size) :=
       hwA.join (by rw [join_vals]; exact hk) (fun k hk' ↦ by
         rw [clsOf_join, hfr] at hk'
         split_ifs at hk' with hba
@@ -353,7 +353,7 @@ end Mem
 
 namespace MemRel
 
-open Exec.Mem
+open Exec.Mem ProverAsm.SpecMem
 
 variable {T : Type} {rm : Mem T} {sm : Exec.Mem}
 

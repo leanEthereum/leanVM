@@ -24,7 +24,7 @@ open Kraken.X64 Kraken.X64.Parser LeanVM.Parameters ProverAsm.Lanes ProverAsm.Fi
 
 @[expose] public section
 
-/-- `lean_vm_core::gkr::prove_products_with`, lines 135885 to 135921 of the pinned
+/-- `lean_vm_core::gkr::prove_products_with`, lines 144790 to 144826 of the pinned
 `prover-x86v3clmul.s`: `mul_vec2` of `a` (packed coefficients in `ymm5`, `ymm7`, `ymm8`) and `b`
 (in `ymm9`, `ymm1`, `ymm2`), the coefficients of `y^0` and `y^1` to `ymm1`, that of `y^2` to
 `ymm2`. -/

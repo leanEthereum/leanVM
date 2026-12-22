@@ -8,8 +8,13 @@ import Mathlib.Tactic.SplitIfs
 
 Lemmas on `Exec.Mem` (`formal/Spec/Prover/Execute.lean`): its cells read through `cellD`, which
 reads a cell past the array as `free`; the effect of `setCell`, `ensure`, `put`, `join`, `merge`
-and `link` on them; and the invariant `Exec.Mem.WF` of its link classes (each class's member list
-holds exactly its cells), which `join` and `merge` keep.
+and `link` on them; and the invariant `ProverAsm.SpecMem.WF` of its link classes (each class's
+member list holds exactly its cells), which `join` and `merge` keep.
+
+`WF`, its lemmas and the lemmas `lean_vm` proves under the same names in `LeanVM.Prover.Exec.Mem`
+(`get_eq`, `ensure_*`, `join_*`, `merge_*`, `setCell_*`, `Proofs/lean_vm/LeanVM/Prover/ExecuteMem.lean`)
+are in `ProverAsm.SpecMem`, so that a module can import this one beside `lean_vm`'s
+(`Proofs/prover_end`).
 -/
 
 namespace LeanVM.Prover.Exec.Mem
@@ -33,10 +38,12 @@ def clsOf (m : Mem) (c : Nat) : Option Nat := (m.cellD c).cls?
 def Pending (m : Mem) (c : Nat) : Prop := ∃ k, m.clsOf c = some k ∧ (m.vals[k]?).join = none
 
 /-- The classes' member lists hold exactly their cells. -/
-structure WF (m : Mem) : Prop where
+structure _root_.ProverAsm.SpecMem.WF (m : Mem) : Prop where
   size : m.members.size = m.vals.size
   cls : ∀ c k, m.clsOf c = some k → k < m.vals.size ∧ c ∈ m.members[k]?.getD #[]
   mem : ∀ k c, c ∈ m.members[k]?.getD #[] → m.clsOf c = some k
+
+open ProverAsm.SpecMem
 
 theorem cls?_eq_some {x : Cell} {k : Nat} : x.cls? = some k ↔ x = .cls k := by
   cases x <;> simp [Cell.cls?]
@@ -44,7 +51,7 @@ theorem cls?_eq_some {x : Cell} {k : Nat} : x.cls? = some k ↔ x = .cls k := by
 theorem clsOf_eq_some {m : Mem} {c k : Nat} : m.clsOf c = some k ↔ m.cellD c = .cls k :=
   cls?_eq_some
 
-theorem get_eq (m : Mem) (c : Nat) :
+theorem _root_.ProverAsm.SpecMem.get_eq (m : Mem) (c : Nat) :
     m.get c = match m.cellD c with
       | .lit v => some v
       | .cls k => (m.vals[k]?).join
@@ -65,15 +72,15 @@ theorem written_eq (m : Mem) (c : Nat) : m.written c = (m.get c).isSome := rfl
 
 /-! ## `ensure` -/
 
-theorem ensure_cells (m : Mem) (a : Nat) : (m.ensure a).cells = m.cells := rfl
-theorem ensure_vals (m : Mem) (a : Nat) : (m.ensure a).vals = m.vals := rfl
+theorem _root_.ProverAsm.SpecMem.ensure_cells (m : Mem) (a : Nat) : (m.ensure a).cells = m.cells := rfl
+theorem _root_.ProverAsm.SpecMem.ensure_vals (m : Mem) (a : Nat) : (m.ensure a).vals = m.vals := rfl
 theorem ensure_members (m : Mem) (a : Nat) : (m.ensure a).members = m.members := rfl
-theorem ensure_used (m : Mem) (a : Nat) : (m.ensure a).used = max m.used (a + 1) := rfl
+theorem _root_.ProverAsm.SpecMem.ensure_used (m : Mem) (a : Nat) : (m.ensure a).used = max m.used (a + 1) := rfl
 theorem cellD_ensure (m : Mem) (a c : Nat) : (m.ensure a).cellD c = m.cellD c := rfl
 theorem clsOf_ensure (m : Mem) (a c : Nat) : (m.ensure a).clsOf c = m.clsOf c := rfl
 theorem get_ensure (m : Mem) (a c : Nat) : (m.ensure a).get c = m.get c := rfl
 
-theorem WF.ensure {m : Mem} (h : WF m) (a : Nat) : WF (m.ensure a) := ⟨h.size, h.cls, h.mem⟩
+theorem _root_.ProverAsm.SpecMem.WF.ensure {m : Mem} (h : WF m) (a : Nat) : WF (m.ensure a) := ⟨h.size, h.cls, h.mem⟩
 
 /-! ## `setCell` -/
 
@@ -102,9 +109,9 @@ theorem clsOf_setCell (m : Mem) (c : Nat) (x : Cell) (i : Nat) :
     (m.setCell c x).clsOf i = if i = c then x.cls? else m.clsOf i := by
   unfold clsOf; rw [cellD_setCell]; split_ifs <;> rfl
 
-theorem setCell_vals (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).vals = m.vals := rfl
-theorem setCell_members (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).members = m.members := rfl
-theorem setCell_used (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).used = m.used := rfl
+theorem _root_.ProverAsm.SpecMem.setCell_vals (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).vals = m.vals := rfl
+theorem _root_.ProverAsm.SpecMem.setCell_members (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).members = m.members := rfl
+theorem _root_.ProverAsm.SpecMem.setCell_used (m : Mem) (c : Nat) (x : Cell) : (m.setCell c x).used = m.used := rfl
 
 /-! ## `put` -/
 
@@ -238,7 +245,7 @@ theorem setVal_get (m : Mem) (k : Nat) (o : Option E) (i : Nat) :
     · subst hjk; by_cases hj : j < m.vals.size <;> simp [hj]
     · simp [Ne.symm hjk, hjk]
 
-theorem WF.setVal {m : Mem} (h : WF m) (k : Nat) (o : Option E) : WF (m.setVal k o) where
+theorem _root_.ProverAsm.SpecMem.WF.setVal {m : Mem} (h : WF m) (k : Nat) (o : Option E) : WF (m.setVal k o) where
   size := by unfold Mem.setVal; simp [h.size]
   cls c j hc := by
     rw [setVal_clsOf] at hc
@@ -247,7 +254,7 @@ theorem WF.setVal {m : Mem} (h : WF m) (k : Nat) (o : Option E) : WF (m.setVal k
   mem j c hc := h.mem j c hc
 
 /-- `setCell c` with a literal on a cell in no class keeps the classes. -/
-theorem WF.setCell_lit {m : Mem} (h : WF m) {c : Nat} (hc : m.clsOf c = none) (v : E) :
+theorem _root_.ProverAsm.SpecMem.WF.setCell_lit {m : Mem} (h : WF m) {c : Nat} (hc : m.clsOf c = none) (v : E) :
     WF (m.setCell c (.lit v)) where
   size := h.size
   cls i k hi := by
@@ -277,14 +284,14 @@ theorem cellD_join (m : Mem) (c i x : Nat) :
     (m.join c i).cellD x = if x = c then .cls i else m.cellD x := by
   rw [join_eq]; exact cellD_setCell m c _ x
 
-theorem join_vals (m : Mem) (c i : Nat) : (m.join c i).vals = m.vals := by
+theorem _root_.ProverAsm.SpecMem.join_vals (m : Mem) (c i : Nat) : (m.join c i).vals = m.vals := by
   rw [join_eq]; rfl
 
-theorem join_members (m : Mem) (c i : Nat) :
+theorem _root_.ProverAsm.SpecMem.join_members (m : Mem) (c i : Nat) :
     (m.join c i).members = m.members.modify i (·.push c) := by
   rw [join_eq]
 
-theorem join_used (m : Mem) (c i : Nat) : (m.join c i).used = m.used := by
+theorem _root_.ProverAsm.SpecMem.join_used (m : Mem) (c i : Nat) : (m.join c i).used = m.used := by
   rw [join_eq]; rfl
 
 theorem getD_modify {α : Type} (xs : Array (Array α)) (i k : Nat) (f : Array α → Array α) :
@@ -299,7 +306,7 @@ theorem getD_modify {α : Type} (xs : Array (Array α)) (i k : Nat) (f : Array �
   · simp [hik]
 
 /-- `join c i` with `i` a class: `c` joins class `i`. -/
-theorem WF.join {m : Mem} (h : WF m) {c i : Nat} (hi : i < m.vals.size)
+theorem _root_.ProverAsm.SpecMem.WF.join {m : Mem} (h : WF m) {c i : Nat} (hi : i < m.vals.size)
     (hc : ∀ k, m.clsOf c = some k → k = i) : WF (m.join c i) where
   size := by rw [join_members, join_vals, Array.size_modify, h.size]
   cls x k hx := by
@@ -379,7 +386,7 @@ theorem foldl_mergeStep (i j : Nat) (hij : i ≠ j) :
           ite_eq_right (fun h ↦ hj h.2 : ¬(x ∈ x :: L ∧ _))]
     · simp [hx]
 
-theorem merge_eq (m : Mem) (i j : Nat) : m.merge i j =
+theorem _root_.ProverAsm.SpecMem.merge_eq (m : Mem) (i j : Nat) : m.merge i j =
     ⟨(m.members[j]?.getD #[]).foldl (mergeStep i j) m.cells, m.vals,
       (m.members.set! j #[]).modify i (· ++ m.members[j]?.getD #[]), m.links, m.used⟩ := by
   obtain ⟨cells, vals, members, links, used⟩ := m
@@ -406,10 +413,10 @@ theorem cellD_merge_of_ne (m : Mem) {i j x : Nat} (hij : i ≠ j) (hx : m.clsOf 
   rw [← Array.foldl_toList, foldl_mergeStep i j hij]
   exact ite_eq_right fun h ↦ hx h.2
 
-theorem merge_vals (m : Mem) (i j : Nat) : (m.merge i j).vals = m.vals := by
+theorem _root_.ProverAsm.SpecMem.merge_vals (m : Mem) (i j : Nat) : (m.merge i j).vals = m.vals := by
   rw [merge_eq]
 
-theorem merge_used (m : Mem) (i j : Nat) : (m.merge i j).used = m.used := by
+theorem _root_.ProverAsm.SpecMem.merge_used (m : Mem) (i j : Nat) : (m.merge i j).used = m.used := by
   rw [merge_eq]
 
 theorem merge_members_getD (m : Mem) (i j k : Nat) (hij : i ≠ j) (hi : i < m.members.size) :
@@ -426,7 +433,7 @@ theorem merge_members_getD (m : Mem) (i j k : Nat) (hij : i ≠ j) (hi : i < m.m
       by_cases hj : k < m.members.size <;> simp [hki, Ne.symm hki, hj]
     · simp [hki, hkj, Ne.symm hki, Ne.symm hkj]
 
-theorem WF.merge {m : Mem} (h : WF m) {i j : Nat} (hij : i ≠ j) (hi : i < m.vals.size) :
+theorem _root_.ProverAsm.SpecMem.WF.merge {m : Mem} (h : WF m) {i j : Nat} (hij : i ≠ j) (hi : i < m.vals.size) :
     WF (m.merge i j) where
   size := by rw [merge_eq]; simp [h.size]
   cls x k hx := by
@@ -481,7 +488,7 @@ theorem linked0_vals (m : Mem) (a b : Nat) : (linked0 m a b).vals = m.vals := rf
 theorem linked0_members (m : Mem) (a b : Nat) : (linked0 m a b).members = m.members := rfl
 theorem linked0_used (m : Mem) (a b : Nat) : (linked0 m a b).used = max m.used (max a b + 1) := rfl
 
-theorem WF.linked0 {m : Mem} (h : WF m) (a b : Nat) : WF (Mem.linked0 m a b) :=
+theorem _root_.ProverAsm.SpecMem.WF.linked0 {m : Mem} (h : WF m) (a b : Nat) : WF (Mem.linked0 m a b) :=
   ⟨h.size, h.cls, h.mem⟩
 
 end
