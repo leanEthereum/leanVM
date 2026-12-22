@@ -925,12 +925,18 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
 slots, with the pool's memory and the statics a dispatch reads apart from it, the message, the result's fields,
 the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up with the workers' scratches `sc`; the message `msg` of
 `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
-`logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
+`logN - 6 + ρ ≤ 57`; the result's fields mapped; the frame's slots mapped and apart from the message
 and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
 the jobs `transform` publishes (`commitVtables`, `transformVtables`); the round constants, which `keccak_f` reads when the
 fragment hashes the tree (`RcAt`); no thread has panicked (`PanicFree`); the tables, the round constants and
 the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
-constants are apart, off the stack, none of the runtime's. -/
+constants are apart, off the stack, none of the runtime's.
+
+The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
+by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
+`(held · msg_rows) · num_ntts` does, and only a count above `2^61 - 1` stops (`handle_error`). With `63`,
+`logN = 7`, `ρ = 57` and `row_words = 64` give `2^58 · 64 = 2^64`. The count wraps to `0`, no `malloc` runs, and
+`transform` is called on a 0-word window with no stop. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
@@ -940,7 +946,7 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
     VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ TranscriptTier.RcAt m.dmem ∧
-    KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
+    KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 57 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧

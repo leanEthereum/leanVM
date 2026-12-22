@@ -78,7 +78,8 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, -, -, -, hN, -, -⟩ := start_vals h
   have hρ : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have h63 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 63 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have h63 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 63 :=
+    Nat.le_trans h.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by decide)
   have hrs : cN.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs st.data
   obtain ⟨rdi, rsi, rsp⟩ := wN_std_regs
