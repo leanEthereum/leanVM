@@ -47,7 +47,7 @@ variable [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
 
 /-- The pivot's region and offset in a partition's start (`pl r o`, `pe r o`): `v[0]` or `v[1]` in region 1, or
 region 2. -/
-def PosOk (r : Nat) (o : Int) (i : Nat) : Prop := (r = 2 ∧ 2 ≤ i) ∨ (r = 1 ∧ o = 24 * (i : Int) ∧ i ≤ 1)
+def PosOk (r : Nat) (o : Int) (i : Nat) : Prop := (r = 2 ∧ o = 0 ∧ 2 ≤ i) ∨ (r = 1 ∧ o = 24 * (i : Int) ∧ i ≤ 1)
 
 /-- At `pl r o`. -/
 def PPl (r : Nat) (o : Int) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
