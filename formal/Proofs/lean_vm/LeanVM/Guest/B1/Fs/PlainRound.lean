@@ -61,7 +61,7 @@ theorem plain_round_holdsP (P : Program)
 abbrev plain_round_Spec : Prop := plain_round_SpecP coreProgram
 
 theorem find_plain_round : coreProgram.find? fn_idx% «plain_round» = some fn% «plain_round» :=
-  coreProgram_find?_at (j := idx% «plain_round») rfl
+  find% «plain_round»
 
 instance finds_plain_round : Finds coreProgram fn_idx% «plain_round» Fn.«plain_round».core :=
   ⟨find_plain_round⟩
