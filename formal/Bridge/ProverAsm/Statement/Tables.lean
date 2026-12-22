@@ -85,14 +85,19 @@ def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Pro
 def tableRegions (ts : List (Label × List UInt8)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ ((Kraken.label! t.1).toBitVec, t.2.length)
 
-/-- **The regions of `dyn Fn` vtables**, each `(vtable, closure)` of `vs` (`VtablesAt`): the vtable's whole object,
-`vtableCall + 8` bytes (`drop`, `size`, `align`, `call_once`, `call_mut`, `call`; the pinned assembly's
-`.size …, 48`, as `.Lanon.8452a034753561ef8dfe2924a1481160.188` at assembly line 454732). The pool's `drain` reads
-only the `call` word of a job's vtable (`movq 40(%r13), %r13`, assembly line 234243), and a sink's caller only that
-word too (`callq *40(%r8)`). A contract whose code reads a vtable after a call that allocates or dispatches takes
-these regions as read-only data (`Regions`, `RodataSafe`), as it does its tables. -/
-def vtableRegions (vs : List (Label × Label)) : List (BitVec 64 × Nat) :=
-  vs.map fun v ↦ (addrOf v.1, vtableCall + 8)
+/-- **The regions of vtables**, each `(vtable, bytes)` of `vs`: the vtable's whole object, its byte count the pinned
+assembly's `.size` of its label. A contract whose code reads a vtable after a call that allocates or dispatches
+takes these regions as read-only data (`Regions`, `RodataSafe`), as it does its tables. -/
+def vtableRegions (vs : List (Label × Nat)) : List (BitVec 64 × Nat) :=
+  vs.map fun v ↦ (addrOf v.1, v.2)
+
+/-- **`dyn Fn` vtables with their sizes**, each `(vtable, closure)` of `vs` (`VtablesAt`): `vtableCall + 8` bytes
+(`drop`, `size`, `align`, `call_once`, `call_mut`, `call`; the pinned assembly's `.size …, 48`, as
+`.Lanon.8452a034753561ef8dfe2924a1481160.188` at assembly line 454732). The pool's `drain` reads only the `call` word
+of a job's vtable (`movq 40(%r13), %r13`, assembly line 234243), and a sink's caller only that word too
+(`callq *40(%r8)`). -/
+def dispatchVtables (vs : List (Label × Label)) : List (Label × Nat) :=
+  vs.map fun v ↦ (v.1, vtableCall + 8)
 
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
