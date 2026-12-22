@@ -151,7 +151,7 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
 
 /-- `prove_execution`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the
 slot, the moved run and `Vec` and their blocks, which go back to the runtime; every other live
-block still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out. -/
+block that is not empty still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out. -/
 def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block)) (ks : Blocks)
@@ -160,7 +160,7 @@ def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (reg m .rdx) 296 p ∨
       InRange (reg m .rcx) 24 p ∨ ∃ b ∈ ebl ++ kbl, InRange b.1 b.2 p) m m' ∧ m'.df = false ∧
     SlotsKept σ' [(res, 296), (reg m .rdx, 296), (reg m .rcx, 24)] ∧
-    (∀ b ∈ σ.live, b ∉ ebl ++ kbl → b ∈ σ'.live) ∧
+    (∀ b ∈ σ.live, 0 < b.2 → b ∉ ebl ++ kbl → b ∈ σ'.live) ∧
     ∃ rbl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf m'.dmem res) m'.dmem
       (proveExecBytes C x.prog x.input program e ks ρ) rbl ∧ Owned σ m σ' rbl

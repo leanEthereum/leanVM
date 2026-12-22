@@ -75,7 +75,8 @@ theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : Data
     (ha : ∀ b ∈ todo, ∀ i < b.2, dh.get? (b.1 + BitVec.ofNat 64 i) = dh'.get? (b.1 + BitVec.ofNat 64 i)) :
     Rt c todo dh' d :=
   let ⟨σ, hn, ht⟩ := h
-  ⟨σ, hn, ht.1, fun b hb ↦ let ⟨h1, h2, h3⟩ := ht.2 b hb; ⟨h1, h2, fun i hi ↦ (h3 i hi).trans (ha b hb i hi)⟩⟩
+  ⟨σ, hn, ht.1, fun b hb ↦ let ⟨h1, h2, h3, h4⟩ := ht.2 b hb
+    ⟨h1, h2, fun i hi ↦ (h3 i hi).trans (ha b hb i hi), h4⟩⟩
 
 /-- **The facts past `cpu::prove`**: the runtime with the blocks `pend` then the witness's and the
 program's to give back, in `dp` (the memory right after the call, which agrees with `start`'s on the

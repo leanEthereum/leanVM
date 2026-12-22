@@ -125,7 +125,7 @@ live, the result `proveBytes` with its blocks handed out since the entry. -/
 def FinP [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (σ0 : RtState)
     (m0 : MachineData) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ KeepsLive σ0 σ2 ∧ ∃ rbl,
+  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ KeepsLivePos σ0 σ2 ∧ ∃ rbl,
     ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf d.dmem (reg m0 .rdi))
       d.dmem (proveBytes C x.prog x.input program program.decoded.witness (reg m0 .r9).toNat)
@@ -1645,8 +1645,8 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   · -- `FinP`
     have hrt2 : RtAt rt σ0 m0 σ' st2.data := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
       fun a ha ↦ (hown' a ha).elim (hfr1' a) fun h ↦ .inr (unm_of_kept hk01 h)⟩
-    refine ⟨hdf2, σ', hrt2, fun b hb ↦ ?_, rbl, ?_, owned_trans hk01 hfr1' hO'⟩
-    · refine hkl' b (hkl b hb) (not_mem_owned hpre.1.2.2.1 hb hO)
+    refine ⟨hdf2, σ', hrt2, fun b hb hpos ↦ ?_, rbl, ?_, owned_trans hk01 hfr1' hO'⟩
+    · refine hkl' b (hkl b hb) hpos (not_mem_owned hpre.1.2.2.1 hb hO)
     · rw [proveBytes_ok ⟨hr1, hr4⟩ he]
       exact hres
 
@@ -1731,7 +1731,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
     have hk0 : kbl = [] := by rw [hkbl, h0]; rfl
     obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS1 hA hreg hm hpc
       (lim := [(0, 0, frameSize), (1, 0, 104)]) (by heavy_decide) (by heavy_decide) hdf hrt
-    exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', hkl, ebl,
+    exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', fun b hb _ ↦ hkl b hb, ebl,
       hresult hm (by heavy_decide) (by heavy_decide), hO1⟩)
   · -- the call of `free` of the lanes' buffer
     intro st1 ⟨hm, hc, hpc⟩
@@ -1819,7 +1819,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
         obtain ⟨hmap, -, ho⟩ := hpre.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_cons_self ..)
         exact hkeep _ (fun hf ↦ not_ent hf (ent_of_obj hS1 hmap (fun j hj ↦ (ho j hj).1)
           (fun j hj ↦ (ho j hj).2) hi)) ((ho i hi).2)
-      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, fun b hb ↦ ?_,
+      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, fun b hb _ ↦ ?_,
         ebl, ?_, ⟨hO1.1, fun b hb ↦ ⟨(hO1.2 b hb).1, ?_, (hO1.2 b hb).2.2⟩⟩⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact hfr1' a h

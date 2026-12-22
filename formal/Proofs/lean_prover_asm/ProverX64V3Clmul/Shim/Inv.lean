@@ -65,10 +65,11 @@ its memory fresh. -/
 def RtNow [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
   c.rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d ∧ ∀ a, σ.own a → c.Fresh a
 
-/-- **The blocks to give back**: distinct, live at `σ`, fresh, and in `d` as in `dh`. -/
+/-- **The blocks to give back**: distinct, live at `σ`, fresh, in `d` as in `dh`, and not
+empty. -/
 def TodoOk (c : Ctx) (σ : RtState) (todo : List HeapBlock) (dh d : DataMem) : Prop :=
   todo.Nodup ∧ ∀ b ∈ todo, b ∈ σ.live ∧ FreshB c b ∧
-    ∀ i < b.2, d.get? (b.1 + BitVec.ofNat 64 i) = dh.get? (b.1 + BitVec.ofNat 64 i)
+    (∀ i < b.2, d.get? (b.1 + BitVec.ofNat 64 i) = dh.get? (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2
 
 /-- **The runtime along the entry**: some state, the blocks `todo` to give back. -/
 def Rt [Kraken.Labels] (c : Ctx) (todo : List HeapBlock) (dh d : DataMem) : Prop :=
@@ -109,8 +110,8 @@ theorem RtNow.frame {σ : RtState} {d d' : DataMem} (h : RtNow c σ d) (hk : Kep
 theorem TodoOk.frame {σ : RtState} {todo : List HeapBlock} {dh d d' : DataMem}
     (h : TodoOk c σ todo dh d) (hs : CalmDiff c d d') : TodoOk c σ todo dh d' := by
   refine ⟨h.1, fun b hb ↦ ?_⟩
-  obtain ⟨hl, hf, hd⟩ := h.2 b hb
-  refine ⟨hl, hf, fun i hi ↦ ?_⟩
+  obtain ⟨hl, hf, hd, hpos⟩ := h.2 b hb
+  refine ⟨hl, hf, fun i hi ↦ ?_, hpos⟩
   rw [← hd i hi]
   exact Classical.byContradiction fun hne ↦ (hs _ hne).1 (hf i hi)
 
@@ -194,8 +195,8 @@ theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : Ma
       subst h
       exact (List.Nodup.not_mem_erase ht.1) hb'
     have hb'm : b' ∈ todo := List.mem_of_mem_erase hb'
-    obtain ⟨hl', hf', hd'⟩ := ht.2 b' hb'm
-    refine ⟨by rw [hlive]; exact (List.mem_erase_of_ne hne).mpr hl', hf', fun i hi ↦ ?_⟩
+    obtain ⟨hl', hf', hd', hpos'⟩ := ht.2 b' hb'm
+    refine ⟨by rw [hlive]; exact (List.mem_erase_of_ne hne).mpr hl', hf', fun i hi ↦ ?_, hpos'⟩
     rw [← hd' i hi]
     refine hso _ fun h ↦ ?_
     rcases h with h | h | h | h

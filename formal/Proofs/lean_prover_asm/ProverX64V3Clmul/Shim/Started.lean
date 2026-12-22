@@ -153,7 +153,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
     fresh_of_new hn1 hk1 ((hown.2 b hb).2.2 i hi)
   have htodo : TodoOk c σ'
       (bl ++ wBlocks d (fieldOf d c.res 28) (fieldOf d c.res 29) (fieldOf d c.res 27)) d d :=
-    ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl⟩⟩
+    ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl, (hown.2 b hb).1⟩⟩
   refine ⟨⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, program, bl, bs, d, fieldOf d c.res 28,
     fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ?_, hbl, hprog, hslice, hwlen,
     ⟨hle, hcap⟩, LibcWitness.wordOf_lt _ _, hshape, hfresh, hown.1⟩,
