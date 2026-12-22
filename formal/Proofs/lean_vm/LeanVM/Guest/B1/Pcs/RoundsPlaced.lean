@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.B1.Pcs.PowerAt
 public import LeanVM.Guest.B1.Pcs.ClosingAt
+public import LeanVM.Guest.B1.Pcs.FoldRoundsAt
 public import LeanVM.Guest.B2C.RunsFit
 import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.Budget.PcsLeafWords
@@ -17,16 +18,19 @@ public import LeanVM.Guest.Budget.PcsLeafWords
 /-!
 # The rounds' functions, placed as leaves
 
-`pcs_power` is a leaf of `levelShp`, `pcs_closing` an arm of `finalShp`'s closing dispatch. Their
-trees pop nothing and are exact at every node. `pcs_power`'s words are within its leaf's bound by
-the words certificate (`Shp.leaf_total_le`), `pcs_closing`'s exact words by the kernel's comparison
-with it (`Count.closing_words_le`).
+`pcs_power` is a leaf of `levelShp`, `pcs_closing` an arm of `finalShp`'s closing dispatch,
+`pcs_fold_rounds` an arm of both shapes' fold dispatch. Their trees pop nothing and are exact at
+every node. `pcs_power`'s words are within its leaf's bound by the words certificate
+(`Shp.leaf_total_le`), the other two's exact words by the kernel's comparison with it
+(`Count.closing_words_le`, `Count.foldRounds_words_le`).
 
 * `placedAt_of_leaf`: a leaf's `PlacedAt` from its completeness popping nothing, exact at every
   node, within words at most the leaf's bound;
 * `pcs_power_placed`: `pcs_power` at `[x, g^n]`, `n < 2^PCS_Q_BITS`, returns `x^n`;
 * `pcs_closing_placed`: the closing rounds of `i + 1` variables, on the rounds a `foldRun` at zero
-  bits accepts, return a pointer to the last sponge's run and the last claim.
+  bits accepts, return a pointer to the last sponge's run and the last claim;
+* `pcs_fold_rounds_placed`: the fold rounds at `b` grinding bits, on the rounds a `foldRun` accepts,
+  return a pointer to the last sponge's run, the cursor past the rounds and the last claim.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -80,6 +84,34 @@ theorem pcs_closing_placed {i : ℕ} (hi : i < 5) {rounds : List (E × E × E)} 
   obtain ⟨v, hv, hle⟩ := closing_words_le hi
   exact placedAt_of_leaf hv hle (fun _ h ↦ absurd h List.not_mem_nil)
     (pcs_closing_completeAt LeanVM.Guest.B2C.runsFit _ (closingArm_mem hi) 16 hlen hrun hS hcur htl)
+
+/-- The arm `b` of the fold dispatch, with its loop, is `foldRoundsTable`'s entry of `b` bits. -/
+theorem foldArm_mem {b : ℕ} (hb : b < 17) :
+    (b, pcsFoldArms.getD b 0, pcsFoldLoops.getD b 0) ∈ foldRoundsTable := by
+  interval_cases b <;> decide
+
+/-- **`pcs_fold_rounds`, placed**: the arm `b` of the fold dispatch, on at least one round that
+`foldRun` accepts at `b` bits from the sponge `S` and `claim`. The caller's words hold the sponge's
+cells at `fsE`, the rounds' words at `curE`, their challenges at `alE` and, when the level grinds,
+the exponent table at `sqE`. -/
+theorem pcs_fold_rounds_placed {b : ℕ} (hb : b < 17) {rounds : List (E × E × E)}
+    {S : KeccakState} {claim : E} {out : List E × E × KeccakState} {fsE curE alE sqE : ℕ}
+    {Lin : Layout} (hne : rounds ≠ []) (hlen : rounds.length < 2 ^ 32)
+    (hrun : foldRun b rounds S claim = some out) (hS : (fsE, cellsList S) ∈ Lin)
+    (hcur : (curE, foldWords b rounds) ∈ Lin) (hal : (alE, out.1) ∈ Lin)
+    (hsq : b ≠ 0 → (sqE, expTabAllWords) ∈ Lin) :
+    PlacedAt (pcsFoldArms.getD b 0) Lin
+      [VerifySub.ptr fsE, VerifySub.ptr curE, claim, VerifySub.ptr alE,
+        VerifySub.ptr sqE * gen ^ winTabAt, gen ^ rounds.length]
+      (RunOut out.2.2 [] [VerifySub.ptr (curE + roundLen b * rounds.length), out.2.1])
+      (armShp pcsFoldArms b [(5, rounds.length)]) [] := by
+  obtain ⟨v, hv, hle⟩ := foldRounds_words_le hb (n := rounds.length)
+    (List.length_pos_iff.mpr hne) (by omega)
+  refine placedAt_of_leaf hv hle (fun q hq ↦ ?_)
+    (pcs_fold_rounds_completeAt LeanVM.Guest.B2C.runsFit _ (foldArm_mem hb) (by norm_num) hne hlen
+      hrun hS hcur hal hsq)
+  rw [List.mem_singleton.mp hq]
+  exact gen_pow_eq_ofK _
 
 end
 end LeanVM.Guest.B1.Pcs
