@@ -514,6 +514,50 @@ theorem p2_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
       match c, hc with
       | 0, _ | 1, _ | 2, _ | 3, _ => simp [Nat.add_assoc]
 
+omit [Host] in
+/-- A half's scalars left: four or eight. -/
+theorem QH.four {k0 j fl : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (h : QH n identity values r base m0 k0 j fl g d) : 4 ≤ (g 45).toNat := by
+  have := h.left; have := h.more; have := h.sl.sz; omega
+
+/-- **The row's store**: its four scalars at the frame's 296; a half too short is not reached. -/
+theorem st_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 440 (Out S n m0) NoH FoldWindow.st (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g' st') st := by
+  obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
+  have hf0 := hA.fixed
+  have h4 := hq.four
+  refine At2.walk hp hA (cuts := cuts) (jt := jt) wSt ⟨rfl, trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · have c1 := hc.1
+    change (CmpOp.apply .ult .W64 (g 45) (BitVec.ofNat 64 3) || CmpOp.apply .eq .W64 (g 45) (BitVec.ofNat 64 3)) = true at c1
+    rw [le64] at c1
+    simp only [decide_eq_true_eq] at c1
+    exact absurd c1 (by show ¬ _ ≤ 3; omega)
+  · let env := FoldWindow.st.envAt k g st.data
+    have hk1 : [18, 19, 20, 21, 22, 23, 24, 27].all (fun j => σSt.lookup j == none) = true := by decide
+    obtain ⟨-, -, -, h27⟩ := hB.keep (σ := σSt) (env := env) rfl (edgeOk2_low eSt) hk1
+    have e : ∀ i, gOf σSt env i = g i := fun i => gOf_keep rfl
+    obtain ⟨-, -, -, hvx⟩ := hq.it
+    obtain ⟨h41, h42⟩ := hvx f2
+    refine .done _ ⟨_, lstep hI hS hA rfl rfl rfl rfl hm hpc (A := FoldWindow.st) (B := st2) eSt hk1
+      (fresh2_none (by decide)) (fun _ q hq' => ?_) (fun q hq' => by cases hq') fun hk => ?_⟩
+    · simp only [st2, al1, al0, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq'
+      rcases hq' with rfl | rfl | rfl
+      · exact al0_ok (c := st2) rfl h27 _ (List.mem_singleton_self _)
+      · show gOf σSt env 41 = (st2.envAt k _ st'.data).base 10 + BitVec.ofInt 64 0
+        rw [base_rs (rs := rs1) rfl (by decide), show rs1[10].1 = 25 from rfl, e, e,
+          show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h41, hq.b1.2.1]
+      · show gOf σSt env 42 = (st2.envAt k _ st'.data).base 11 + BitVec.ofInt 64 0
+        rw [base_rs (rs := rs1) rfl (by decide), show rs1[11].1 = 26 from rfl, e, e,
+          show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h42, hq.b1.2.2]
+    · obtain ⟨hd, hs⟩ := hq.mem hI (by omega) hf0 hk
+      have hg : gOf σSt env = g := funext e
+      rw [hg]
+      exact ⟨k0, j, hq.keep (fun i _ => rfl) hd hs hq.it, f2, hlt, h48, hv⟩
+
 end
 
 end
