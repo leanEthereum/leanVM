@@ -677,7 +677,8 @@ precondition asks), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness and `Inv` kept by the steps of the dispatch's `n`
-tasks' claims in the states a run invariant covers (`ReadySteps`). The race-free route allocates no block
+tasks' claims in the states a run invariant covers (`ReadySteps`), and `Inv` framed by the footprints and the
+blocks the claims allocate (`InvFrameB`). The race-free route allocates no block
 (`B` empty): `drain`'s race-free contract takes `Confined`. -/
 def SinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
@@ -693,7 +694,7 @@ def SinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (ce
     ((∃ A, (∀ d p, ¬ B d p) ∧ RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧
         ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
-        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n)
+        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧ InvFrameB Inv W B)
 
 /-! ## `AdditiveNttF64::transform` -/
 

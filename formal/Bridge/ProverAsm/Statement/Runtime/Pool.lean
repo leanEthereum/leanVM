@@ -201,6 +201,13 @@ to the claims' footprints `W` that keeps mapped memory mapped. -/
 def InvFrame (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
   ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c, W c p) → Inv d'
 
+/-- The job's invariant reads no byte that a claim writes, the blocks claims allocate included
+(`ConfinedB`'s `B`): it survives a change of memory confined to the footprints `W` and to the blocks
+`B d'` of the memory after it, that keeps mapped memory mapped. -/
+def InvFrameB (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop) :
+    Prop :=
+  ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ (∃ c, W c p) ∨ B d' p) → Inv d'
+
 /-- A claim's readiness survives the other claims' writes: a change of memory confined to the
 footprints `W` of claims on ranges disjoint from it, that keeps mapped memory mapped, keeps it. -/
 def ReadyFrame (Ready : Claim → DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
@@ -432,8 +439,8 @@ def DrainPostAnyOrder [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat)
 /-- **The pool's dispatch contract for linearizable jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
-renaming of the blocks it allocates, confined to footprints that the invariant does not read, whose
-steps keep each other claim's readiness and the invariant in the states a run invariant from `Pre`
+renaming of the blocks it allocates, confined to footprints and to the blocks it allocates, neither of
+which the invariant reads, whose steps keep each other claim's readiness and the invariant in the states a run invariant from `Pre`
 covers, with an invariant and a readiness that the renaming keeps,
 whose claims interleave only at their atomic accesses to the aligned 8-byte words `L`, and whose
 interleavings from the states `Pre` are linearizable (`Linearizable`: each is, up to the renaming,
@@ -463,7 +470,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)),
     UpToBlocks eff Same B P → JobSpec rt S T tbs off job cell Inv J Ready eff Same H →
       HeapReads J H →
-      Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
+      ConfinedB eff W R B cell → InvFrameB Inv W B → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ w ∈ L, w.toNat % 8 = 0) → Linearizable Pre Same steps l0 eff T →
       SpecOrStop (Kraken.label! drainLabel)

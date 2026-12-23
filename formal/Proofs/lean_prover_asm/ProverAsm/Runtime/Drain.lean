@@ -47,6 +47,11 @@ theorem readySteps_true {L : Type} (Pre : DataMem → Prop) (l0 : Claim → L)
   ⟨fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial,
     fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩
 
+/-- An invariant that holds of every memory is framed by any footprints and blocks. -/
+theorem invFrameB_true (W : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop) :
+    InvFrameB (fun _ ↦ True) W B :=
+  fun _ _ _ _ _ ↦ trivial
+
 /-- Equality keeps every invariant and every readiness. -/
 theorem invSame_eq (Inv : DataMem → Prop) : InvSame Eq Inv := fun _ _ h hi ↦ h ▸ hi
 
