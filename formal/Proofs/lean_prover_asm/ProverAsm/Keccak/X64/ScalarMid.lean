@@ -84,9 +84,9 @@ public theorem runM11 : run code (jumpTable code) cuts 251 (mid 11).S =
 
 /-- Each second round's leaf but the last is the loop's head a round further. -/
 public theorem chkM : ∀ k < 11, EdgeChk (σM k) (mid k) (head (k + 1)) (outM k) (8 * (2 * k + 1)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The last leaf returns with the state's lanes the last round's. -/
-public theorem chkX : ExitChk (outM 11) := by heavy_decide
+public theorem chkX : ExitChk (outM 11) := by decide +kernel
 
 end ProverAsm.Keccak.X64.Scalar
