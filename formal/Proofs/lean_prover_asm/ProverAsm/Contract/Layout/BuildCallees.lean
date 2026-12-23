@@ -299,10 +299,9 @@ def ctx (kind : TableKind) : FillCtx :=
 def out : Array (Array K) :=
   a.windows.toArray.map fun w ↦ if w.2 = 0 then #[] else Array.replicate a.height 0
 
-/-- The nonempty windows' bytes. An empty window (`&mut []`) is dropped: a region of `0` bytes constrains nothing
-(`InRegions`), and the fill never writes an empty window, while its address is any (a dangling pointer), which
-`Apart` and `OffStack` would constrain. -/
-def regions : List (BitVec 64 × Nat) := (a.windows.filter (·.2 ≠ 0)).map fun w ↦ (w.1, 8 * w.2)
+/-- The windows' bytes. An empty window (`&mut []`, its address any: a dangling pointer) is a region of `0`
+bytes, which `TableFillPre` drops (`RegionsNonempty`). -/
+def regions : List (BitVec 64 × Nat) := a.windows.map fun w ↦ (w.1, 8 * w.2)
 
 end FillArgs
 
@@ -338,11 +337,11 @@ table's receiver; one window per committed column (a nonempty window not of the 
 context's 96 bytes, the windows' slices, the trace's word of the table's rows' count and the padding row's words
 (the fill reads them before it dispatches), the first two not wrapping around, among the bytes `reads`, which
 determine the context and the slices and are none of the runtime's, the stack's, the windows', `filled`'s, `IN_TASK`'s, the pool's, a scratch's, the GOT's,
-`TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
-scratches, and so are the jobs' vtables and `TABLES`' initializer's
+`TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, the
+nonempty ones pairwise apart, off the stack, none of the runtime's (`RegionsNonempty`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's), and so is
-the `tls_index` (`__tls_get_addr` reads it after the fill wrote its frame); the scratches off the stack (the dispatch
-writes the frame and the pool's next one reads them); the fills' read-only data, `Cell::UNWRITTEN`, the round
+the `tls_index` (`__tls_get_addr` reads it after the fill wrote its frame); the scratches holding a byte off the
+stack (`RegionsOffStack`: the dispatch writes the frame and the pool's next one reads them); the fills' read-only data, `Cell::UNWRITTEN`, the round
 constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from `ws`, its buffers too (so apart from
 the environment the fill writes in its frame before it dispatches); no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
@@ -369,9 +368,8 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
-    Regions σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧ (∀ r ∈ ws, Mapped m.dmem r.1 r.2) ∧
-    ScratchPre T sc (ws ++ vt) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    RegionsNonempty σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    (∀ r ∈ ws, Mapped m.dmem r.1 r.2) ∧ ScratchPre T sc (ws ++ vt) ∧ RegionsOffStack m S (sc.regions T) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧

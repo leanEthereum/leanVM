@@ -122,6 +122,69 @@ theorem rs3_class {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec
   · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
     cases hrb'
 
+/-- **The call's outer bytes are none of `cPd t`'s regions**: what code that dispatches may write but the `Pool`,
+the windows (bytes of blocks of `B` handed out along the fragment, `W`) and `TABLES`. -/
+theorem fill4_ap (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {t : Nat}
+    {Out : BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 Out (fun _ _ => False) (cPd t) P g st)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {σ : RtState} {d : MachineData} (hb31 : Blocks3 σs T sc m0 g σ d) {Sl : Nat} {sc' : Scratches}
+    (hdm : ∀ q, DispatchMem Sl σ pool wp T sc' d q → ¬ Fragment.InFrag m0 2888 q ∧
+      ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) q ∧ ¬ InRegions buildRod q ∧
+      ∀ b, FreshB σs T sc (tkB a) σ m0 b d → ¬ InRange b.1 b.2 q)
+    {B : Bufs} {W : BitVec 64 → Prop}
+    (hwinB : ∀ q, W q → ∃ x, FreshB σs T sc [] σ m0 x d ∧ x ∈ M.ba.blocks B ∧ InRange x.1 x.2 q)
+    (hpw : ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: M.ba.blocks B).Pairwise BlockApart) :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), ((cPd t).envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬ ((DispatchMem Sl σ pool wp T sc' d (b + BitVec.ofNat 64 i) ∧
+        ¬ InRange pool 640 (b + BitVec.ofNat 64 i)) ∨ W (b + BitVec.ofNat 64 i) ∨
+        InRange (addrOf gPowTablesLabel) 56 (b + BitVec.ofNat 64 i)) := by
+  intro r b n hrb i hi hrc
+  obtain ⟨hO, hI, hW, hng3⟩ := hb31
+  rcases hrc with ⟨hd, hp⟩ | hq | hq
+  · obtain ⟨-, hbr, hrod, hfb⟩ := hdm _ hd
+    have hnil : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ tkB a := fun _ h => absurd h List.not_mem_nil
+    rcases rs3_class hA rfl rfl hg h83 h87 h165 hrb hi with hc | hc | hc | hc
+    · exact hbr hc
+    · exact hp hc
+    · exact hrod hc
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with e | e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+      · exact hfb _ (hO.mono hnil) (inR _ hi)
+      · exact hfb _ (hI.mono hnil) (inR _ hi)
+      · exact hfb _ (hW.mono hnil) (inR _ hi)
+  · obtain ⟨x, hx, hxb, hin⟩ := hwinB _ hq
+    by_cases hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
+    · obtain ⟨ho, hs, -, hl⟩ := rs3_start h hS8 hA rfl rfl hg h83 h87 h165 hr hrb hi
+      obtain ⟨j, hj, he'⟩ := inRange_eq hin
+      rw [he'] at ho hs hl
+      rcases hx.1.2.2.2.2 j hj with hown | hu | ⟨y, hy, hiny⟩
+      · exact ho hown
+      · unfold Unm at hu
+        rw [Option.isNone_iff_eq_none.mp hu] at hs
+        cases hs
+      · rw [List.append_nil] at hy
+        exact hl y hy hiny
+    · have hrb' := hrb
+      rw [show ((cPd t).envAt k g st.data).regions = (cPd t).regions g from rfl, Cut.regions_get,
+        show (cPd t).rs = rs3 from rfl] at hrb'
+      rcases (show r = 21 ∨ r = 22 ∨ r = 24 by omega) with rfl | rfl | rfl
+      · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+        obtain ⟨rfl, rfl⟩ := hrb'
+        exact (List.pairwise_cons.mp hpw).1 x (by simp only [List.mem_cons]; exact .inr (.inr hxb)) _
+          (inR _ hi) hin
+      · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+        obtain ⟨rfl, rfl⟩ := hrb'
+        exact (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).1 x
+          (by simp only [List.mem_cons]; exact .inr hxb) _ (inR _ hi) hin
+      · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+        obtain ⟨rfl, rfl⟩ := hrb'
+        exact (List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2).1 x
+          hxb _ (inR _ hi) hin
+  · exact tables_rs3 h hS8 hA rfl rfl hg h83 h87 h165 ⟨hO, hI, hW, hng3⟩ hrb hi hq
+
 /-- **`fill`'s return with the `Pool` between two dispatches** (`PoolAt`) is at `cFl t`: `cFlP t` with `wPool`'s
 words. -/
 theorem cFl_of_pool {t : Nat} {g : Nat → BitVec 64} {st : MachineState} {Out : BitVec 64 → Prop}
@@ -209,12 +272,15 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   have hwin : ∀ q, InRegions fa.regions q → ∃ i < tableWidths.getD t 0, (tableWin M.wins t i).len ≠ 0 ∧
       InRange (winAddr st1.data.dmem (g 173) t i) (8 * (tableWin M.wins t i).len) q := by
     rintro q ⟨r, hr, hin⟩
-    simp only [FillArgs.regions, List.mem_map, List.mem_filter] at hr
-    obtain ⟨w, ⟨hw, hne⟩, rfl⟩ := hr
+    simp only [FillArgs.regions, List.mem_map] at hr
+    obtain ⟨w, hw, rfl⟩ := hr
     rw [hws] at hw
     simp only [winsOf, List.mem_map, List.mem_range] at hw
     obtain ⟨i, hi, rfl⟩ := hw
-    exact ⟨i, nc_width ht ▸ hi, by simpa using hne, hin⟩
+    refine ⟨i, nc_width ht ▸ hi, fun h0 => ?_, hin⟩
+    unfold InRange at hin
+    dsimp only at hin
+    omega
   -- a byte of a nonempty window is in a buffer's block handed out
   have hwinB : ∀ q, InRegions fa.regions q → ∃ x, FreshB σs T sc [] σ m0 x st1.data ∧
       x ∈ M.ba.blocks (fillsTo M.b M.wins M.fill t) ∧ InRange x.1 x.2 q := by
@@ -297,52 +363,7 @@ theorem fill4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
       · exact .inr hu
       · exact .inl (.inl (line_outB h hl))
     · exact .inl (.inr (.inr hq))
-  have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), ((cPd t).envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬ Rc (b + BitVec.ofNat 64 i) := by
-    intro r b n hrb i hi hrc
-    obtain ⟨hO, hI, hW, hng3⟩ := hb31
-    rcases hrc with ⟨hd, hp⟩ | hq | hq
-    · obtain ⟨-, hbr, hrod, hfb⟩ := hdm _ hd
-      have hnil : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ tkB a := fun _ h => absurd h List.not_mem_nil
-      rcases rs3_class hA rfl rfl hg h83 h87 h165 hrb hi with hc | hc | hc | hc
-      · exact hbr hc
-      · exact hp hc
-      · exact hrod hc
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-        rcases hc with e | e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
-        · exact hfb _ (hO.mono hnil) (inR _ hi)
-        · exact hfb _ (hI.mono hnil) (inR _ hi)
-        · exact hfb _ (hW.mono hnil) (inR _ hi)
-    · obtain ⟨x, hx, hxb, hin⟩ := hwinB _ hq
-      have hpw := hB41.2.2.1
-      by_cases hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24
-      · obtain ⟨ho, hs, -, hl⟩ := rs3_start h hS8 hA rfl rfl hg h83 h87 h165 hr hrb hi
-        obtain ⟨j, hj, he'⟩ := inRange_eq hin
-        rw [he'] at ho hs hl
-        rcases hx.1.2.2.2.2 j hj with hown | hu | ⟨y, hy, hiny⟩
-        · exact ho hown
-        · unfold Unm at hu
-          rw [Option.isNone_iff_eq_none.mp hu] at hs
-          cases hs
-        · rw [List.append_nil] at hy
-          exact hl y hy hiny
-      · have hrb' := hrb
-        rw [show ((cPd t).envAt k g st.data).regions = (cPd t).regions g from rfl, Cut.regions_get,
-          show (cPd t).rs = rs3 from rfl] at hrb'
-        rcases (show r = 21 ∨ r = 22 ∨ r = 24 by omega) with rfl | rfl | rfl
-        · rw [rs3_21, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-          obtain ⟨rfl, rfl⟩ := hrb'
-          exact (List.pairwise_cons.mp hpw).1 x (by simp only [List.mem_cons]; exact .inr (.inr hxb)) _
-            (inR _ hi) hin
-        · rw [rs3_22, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-          obtain ⟨rfl, rfl⟩ := hrb'
-          exact (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).1 x
-            (by simp only [List.mem_cons]; exact .inr hxb) _ (inR _ hi) hin
-        · rw [rs3_24, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
-          obtain ⟨rfl, rfl⟩ := hrb'
-          exact (List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2).1 x
-            hxb _ (inR _ hi) hin
-    · exact tables_rs3 h hS8 hA rfl rfl hg h83 h87 h165 ⟨hO, hI, hW, hng3⟩ hrb hi hq
+  have hap := fill4_ap (M := M) h hS8 hA hg h83 h87 h165 hb31 hdm hwinB hB41.2.2.1
   refine ⟨⟨hframe, hrc, hap, hk12, hsv.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _),
     alias3 hA rfl rfl (B := cFlP t) rfl (fun j hj => he j (by omega)) h87'' h165'' st2.data,
     bounds3 h hA (B := cFlP t) rfl (he 17 (by omega)) h87'' st2.data, fun q hq => ?_, ?_, hrt.2.2.1.2.1.pool⟩
