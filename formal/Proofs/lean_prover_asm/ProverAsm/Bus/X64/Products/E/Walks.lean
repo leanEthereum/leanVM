@@ -67,6 +67,32 @@ theorem okFPm0 :
     callOk2 (σL ++ [(26, dS)]) [(.rax, 28)] [] f c0.pmC 24 wkF.S4 [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
   heavy_decide
 
+/-- `j0 → j1`, the second `ones` empty: its dangling block. -/
+theorem okJ0J1 : edgeOk2 [(421, onesLen 1), (38, .lit 8)] j0 j1 24 wkJ0.S0 [(8, 0, 3072)] = true := by
+  heavy_decide
+
+/-- At `j0`'s `malloc` leaf: RSP 8 below the local area's base, RDI `16 n1`. -/
+theorem wkJ0_S1_rsp : wkJ0.S1.reg .rsp = some (.ptr 8 (-8)) := by decide +kernel
+theorem wkJ0_S1_rdi : wkJ0.S1.reg .rdi = some (shl4 (onesLen 1)) := by decide +kernel
+
+/-- `j0 → c1.pmC`: `malloc(16 n1)`, its block (ghost 38) in RAX. -/
+theorem okJ0Pm1 : callOk2 [(421, onesLen 1), (425, onesPtr 1)] [(.rax, 38)] [] j0 c1.pmC 24 wkJ0.S1
+    [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
+  heavy_decide
+
+/-- `j1 → j2`, the third `ones` empty: its dangling block. -/
+theorem okJ1J2 : edgeOk2 [(422, onesLen 2), (39, .lit 8)] j1 j2 24 wkJ1.S0 [(8, 0, 3072)] = true := by
+  heavy_decide
+
+/-- At `j1`'s `malloc` leaf: RSP 8 below the local area's base, RDI `16 n2`. -/
+theorem wkJ1_S1_rsp : wkJ1.S1.reg .rsp = some (.ptr 8 (-8)) := by decide +kernel
+theorem wkJ1_S1_rdi : wkJ1.S1.reg .rdi = some (shl4 (onesLen 2)) := by decide +kernel
+
+/-- `j1 → c2.pmC`: `malloc(16 n2)`, its block (ghost 39) in RAX. -/
+theorem okJ1Pm2 : callOk2 [(422, onesLen 2), (426, onesPtr 2)] [(.rax, 39)] [] j1 c2.pmC 24 wkJ1.S1
+    [(8, 0, 3072), (9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.E
