@@ -66,11 +66,6 @@ end
 section
 variable [Host]
 
-/-- `TABLES`' 56 bytes in `d` are the start's, if `TABLES` was built then. -/
-def TabKeep (m0 d : MachineData) : Prop :=
-  TablesBuilt m0.dmem → ∀ i < 56, d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-    m0.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i)
-
 /-- **The facts at the stop** (`c8`): S1's (`PB`), the `Pool` at ghost 83, `TABLES` kept if built (`TabKeep`), the
 moved `mem_used` (ghost 271); the runtime after the dispatches, `a.taken` freed (`DispatchRt`), `TABLES`' buffers
 (`GPowTablesAt`); the `Witness`' blocks handed out (from the start's runtime, unmapped memory or the start's scratch lines); the trace at `536(%rsp)`, its blocks live, it and they apart and
