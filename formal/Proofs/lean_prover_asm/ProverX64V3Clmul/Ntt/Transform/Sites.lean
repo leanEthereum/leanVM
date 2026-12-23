@@ -30,7 +30,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.DispKit
 open ProverAsm.Statement.Commit.X64 (transposeLaneMajorVtableLabel deepInPlaceVtableLabel handOverVtableLabel
-  transformVtables)
+  gatheredRunVtableLabel transformVtables)
 
 @[expose] public section
 
@@ -114,10 +114,44 @@ def hoK : DispSite where
   headRegs := []
   itO := 16
 
+/-- The gathered pass's batch's bit, RBX's low byte (`sete` at 593) merged into R13's (610). -/
+def gaB : Sym := .bin .merge .W8 (.reg .r13) (.un .trunc .W8 (.reg .rbx))
+
+/-- **A gathered pass's dispatch** (`GatheredPass::run`, from directive 602, inside the passes'
+loop): `IN_TASK`'s address at `(%rsp)` (offset `16`, stored at 440, before the loop), the panic
+flag at `8(%rsp)` (`24`), no lock slot (the release takes the lock from the `Pool`, 683). The head
+computes the task count, R14 shifted right by `3` for a `Lanes` pass (RBX's low byte), into R13
+(612); the inline path skips the call when R15 (the batch) exceeds R14 (723), and its call returns
+to 729, a jump to the clear (452). R12 (the pass's layers) is kept for the end, where R9 is the
+pass's first layer (`96(%rsp)`, offset `112`) plus R12. The join keeps `CLOSED` in RBP (634). -/
+def gaK : DispSite where
+  head := 602
+  inl := 722
+  back := 660
+  tback := 729
+  clear := 452
+  done := 457
+  fsz := kfsz
+  itS := .load 0 16 8
+  nS := .bin .shr .W64 (.reg .r14) (.un .trunc .W32 (.bin .add .W64 gaB (.bin .mul .W64 gaB (.lit 2))))
+  data := 224
+  vt := gatheredRunVtableLabel
+  tramp := trampOf gatheredRunVtableLabel
+  slots := [(24, 4, .zero)]
+  hslots := []
+  callRegs := [(.r12, .kept .r12)]
+  outRegs := [(.r9, .addW .r12 112)]
+  headRegs := []
+  itO := 16
+  nC := .reg .r13
+  cI := (SBool.cmp .ult .W64 (.reg .r15) (.reg .r14)).not.and (SBool.cmp .eq .W64 (.reg .r15) (.reg .r14)).not
+  zR := [(.r14, .reg .r14), (.r15, .reg .r15)]
+
 /-- The records' numbers pass the kit's checks on them. -/
 theorem sites_ok : (dataOk tpK && slotsOk tpK && hslotsOk tpK && itOk tpK []) = true ∧
     (dataOk dpK && slotsOk dpK && hslotsOk dpK && itOk dpK []) = true ∧
-    (dataOk hoK && slotsOk hoK && hslotsOk hoK && itOk hoK []) = true := by
+    (dataOk hoK && slotsOk hoK && hslotsOk hoK && itOk hoK []) = true ∧
+    (dataOk gaK && slotsOk gaK && hslotsOk gaK && itOk gaK [.r12] && itH gaK) = true := by
   decide +kernel
 
 end
