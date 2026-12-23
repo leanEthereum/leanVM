@@ -36,7 +36,8 @@ theorem frame_noPR (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     (hS8 : 8 ≤ S) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) :
     ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := by
   have hF := h.2.2.1
-  rintro (hr | ⟨i, hi, hc⟩)
+  intro hr
+  rcases PoolReads.cases hr with hr | ⟨i, hi, hc⟩
   · exact (hF.2.2.2.2.1.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hq⟩
   · exact (frame_facts h hS8 hq).2.2.2.2
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩

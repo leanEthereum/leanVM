@@ -238,6 +238,14 @@ theorem PoolReads.of_dispatchReads {p wp : BitVec 64} {T : Nat} {cell : BitVec 6
     {off : Nat} {d : DataMem} {q : BitVec 64} (h : DispatchReads p wp T cell d q) : PoolReads p wp T cell tbs off d q :=
   h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_right .inl
 
+/-- A byte the pool reads (`PoolReads`) is one a dispatch reads (`DispatchReads`) or a byte of a `SCRATCH` cell. -/
+theorem PoolReads.cases {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
+    {d : DataMem} {q : BitVec 64} (h : PoolReads p wp T cell tbs off d q) :
+    DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q := by
+  rcases h with h | h | h | h | h | h
+  exacts [.inl (.inl h), .inl (.inr (.inl h)), .inl (.inr (.inr (.inl h))), .inl (.inr (.inr (.inr (.inl h)))),
+    .inl (.inr (.inr (.inr (.inr h)))), .inr h]
+
 /-- The bytes the pool reads in memory that agrees on the workers' array are those it reads before. -/
 theorem PoolReads.congr {p wp : BitVec 64} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
     {d d' : DataMem} (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) {q : BitVec 64}
