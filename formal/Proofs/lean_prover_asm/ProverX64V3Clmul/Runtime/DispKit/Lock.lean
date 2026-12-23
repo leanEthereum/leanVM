@@ -7,8 +7,9 @@ public import ProverX64V3Clmul.Runtime.DispKit.Walk
 
 From `POOL`'s test (`AtPool`, two tasks and two threads) a site's code takes `POOL` (initialized),
 the dispatch lock (free), reads `GLOBAL_PANIC_COUNT` (`0`) and the poison byte (clear), writes the
-job's words (the environment, region `0`'s `DispSite.data`; the vtable `DispSite.vt`; the task
-count `DispSite.nS`), the counters `0`, the generation, the lock, and in the frame the slots of
+job's words (the environment, region `0`'s `DispSite.data`, or the register `DispSite.dataR` that
+holds it from before the head; the vtable `DispSite.vt`; the task count `DispSite.nS`), the
+counters `0`, the generation, the lock, and in the frame the slots of
 `DispSite.slots` the head did not write (the lock's address, the "was panicking" flag `0`), then
 reads the workers' count and goes to the wake loop's setup (`AtLockK`).
 
@@ -46,6 +47,13 @@ def lockSym : DVal → Option Sym
 
 end DVal
 
+/-- The job's word the lock writes, in `lockS`'s regions: the register `DispSite.dataR`, else the
+address `.ptr 0 data`. -/
+def DispSite.dataSym (K : DispSite) : Sym :=
+  match K.dataR with
+  | some r => .reg r
+  | none => .ptr 0 K.data
+
 /-- The `w` bytes at region `0`'s `o` lie in the frame's `(K.fsz - 8)` bytes above the calls' slot and in
 none of the site's slots. -/
 def frameFree (K : DispSite) (o w : Nat) : Bool :=
@@ -81,10 +89,10 @@ def unwritten (r o w : Nat) (mem : List Write) : Bool :=
 
 /-- **The lock's good leaf**, at the wake loop's setup `wake0`: RSP region `0`'s `16`; `pR` the
 `Pool`, `lim` its workers' bytes; writes in the frame and the `Pool` only; in the `Pool` only the
-publication's offsets, the job's words, the counters `0` and the lock `1`; in the frame only the
-calls' slot and the slots the head did not write, those with their values (`lockSlotOk`); the
-head's slots unwritten; the registers `kr` kept; with `cSet`, `cR` `CLOSED` (`2^63`, for the
-join: `DispCode.cSet`). -/
+publication's offsets, the job's words (the environment `DispSite.dataSym`), the counters `0` and
+the lock `1`; in the frame only the calls' slot and the slots the head did not write, those with
+their values (`lockSlotOk`); the head's slots unwritten; the registers `kr` kept; with `cSet`,
+`cR` `CLOSED` (`2^63`, for the join: `DispCode.cSet`). -/
 def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : List Reg64)
     (wake0 : Nat) (cR : Reg64) (cSet : Bool) (lf : Leaf) : Bool :=
   let S := lf.S
@@ -92,7 +100,7 @@ def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : Li
     decide (S.reg pR = some (.load 1 0 8)) && decide (S.reg lim = some wBytes) &&
     writesIn [0, 3] S &&
     keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] S.mem &&
-    wroteAt 3 512 8 (.ptr 0 K.data) S.mem && wroteAt 3 520 8 (.label K.vt) S.mem &&
+    wroteAt 3 512 8 K.dataSym S.mem && wroteAt 3 520 8 (.label K.vt) S.mem &&
     wroteAt 3 528 8 K.nC S.mem && wroteAt 3 128 8 (.lit 0) S.mem &&
     wroteAt 3 256 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
     wroteAt 3 536 4 (.lit 1) S.mem &&
@@ -570,10 +578,15 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
         (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2 hq hin
     exact (hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, .inr (.inl hq)⟩))) hnP).trans
       (hpool q (.inr (.inl hq)))
-  · have := hw8 (o := 512) (v := .ptr 0 K.data) hb3 (by decide) w512
-    rwa [show (Sym.ptr 0 K.data).eval env = K.e c from by
-      show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
-      rw [BitVec.ofInt_natCast]] at this
+  · have hd : K.dataSym.eval env = K.e c := by
+      unfold DispSite.dataSym
+      cases hr : K.dataR with
+      | some r => exact h.dat r hr
+      | none =>
+        show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
+        rw [BitVec.ofInt_natCast]
+    have := hw8 (o := 512) (v := K.dataSym) hb3 (by decide) w512
+    rwa [hd] at this
   · exact hw8 (o := 520) (v := .label K.vt) hb3 (by decide) w520
   · have := hw8 (o := 528) (v := K.nC) hb3 (by decide) w528
     rwa [hnS, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnLt] at this

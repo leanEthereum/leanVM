@@ -173,6 +173,11 @@ structure DispSite where
   /-- The registers the inline path's test reads, with their values in the head's state (among
   the head's walk's `rs`). -/
   zR : List (Reg64 × Sym) := []
+  /-- The register that holds the job's environment (`e`, region `0`'s `data`) at `POOL`'s test,
+  set before the head: the lock's walk writes the job's word from it (`lockGood`), and the head's
+  leaf to `POOL`'s test names its value (`dataROk`). None: the lock's walk computes the address
+  (`.ptr 0 data`). -/
+  dataR : Option Reg64 := none
 
 namespace DVal
 
@@ -384,6 +389,15 @@ def sym (K : DispSite) : DVal → Option Sym
 
 end DVal
 
+/-- **The job's environment register** (`DispSite.dataR`) at the head's leaf `S` to `POOL`'s test:
+the address `.ptr 0 data`, or a register the head's cut states holds it (`headRegs` with
+`.lea data`, so `AtHeadK.regs`). -/
+def dataROk (K : DispSite) (S : SState) : Bool :=
+  match K.dataR with
+  | none => true
+  | some r => decide (S.reg r = some (.ptr 0 K.data)) ||
+      K.headRegs.any fun q ↦ decide (q.2 = .lea K.data) && decide (S.reg r = some (.reg q.1))
+
 /-- **A head leaf's checks**: RSP region `0`'s `16`; writes in the frame and `IN_TASK` only;
 `IN_TASK` set; the frame's bytes but the low `16` and the slots unwritten; the head's slots
 written with their values (a whole word, or `0`); the registers `rs`. -/
@@ -427,13 +441,16 @@ structure HeadCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × S
   cT_eval : ∀ (env : Env) (perf eff : Nat), env.load 2 0 8 = BitVec.ofNat 64 perf →
     env.load 2 8 8 = BitVec.ofNat 64 eff → cT.eval env = decide ((eff + perf) % 2 ^ 64 < 2)
   ok : leafOk K rs s2 = true ∧ leafOk K rs s3 = true ∧ leafOk K rs s4 = true
+  /-- The job's environment register at `POOL`'s test (`DispSite.dataR`). -/
+  okD : dataROk K s4 = true := by decide
 
 end
 
 section
 variable [Host]
 
-/-- **At `POOL`'s test** (`H.pool`), two tasks and two threads at least: as `AtInl`. -/
+/-- **At `POOL`'s test** (`H.pool`), two tasks and two threads at least: as `AtInl`, and the job's
+environment in `DispSite.dataR`. -/
 structure AtPool {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)}
     (H : HeadCode code K rs) (k : Nat) (c : DispCtx) (n : Nat) (d0 : MachineData)
     (st : MachineState) : Prop where
@@ -446,6 +463,8 @@ structure AtPool {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym
   pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
     st.data.dmem.get? q = d0.dmem.get? q
   regs : ∀ r ∈ rs, reg st.data r.1 = r.2.eval (K.headEnv c d0)
+  /-- The job's environment in `DispSite.dataR`. -/
+  dat : ∀ r, K.dataR = some r → reg st.data r = K.e c
 
 end
 
@@ -640,6 +659,23 @@ theorem leaf_post {d : MachineData} (hI : HeadInv K c σc lines d) (hdf : d.df =
     subst h1
     exact (hI.pool hT).itApart hq
 
+/-- **The job's environment register** at a head leaf passing `dataROk`. -/
+theorem dat_of_dataROk {st : MachineState} (h : AtHeadK K k c σc lines n st) {S : SState}
+    (hok : dataROk K S = true) {d' : MachineData} (hm : Match (K.headEnv c st.data) S d') :
+    ∀ r, K.dataR = some r → reg d' r = K.e c := by
+  intro r hr
+  unfold dataROk at hok
+  rw [hr] at hok
+  simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.and_eq_true] at hok
+  rcases hok with hp | ⟨q, hq, hq2, hqr⟩
+  · refine (hm.regs r _ hp).trans ?_
+    show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
+    rw [BitVec.ofInt_natCast]
+  · refine (hm.regs r _ hqr).trans ?_
+    show reg st.data q.1 = _
+    rw [h.regs q hq, hq2]
+    rfl
+
 /-- **The head**: from `AtHeadK`, `IN_TASK` clear and `TOPOLOGY` initialized, to the inline path
 (fewer than two tasks or threads) or `POOL`'s test. -/
 theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineState}
@@ -740,7 +776,7 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     have h2 := of_decide_eq_false hc2
     obtain ⟨g1, g2, g3, g4, g5⟩ := leaf_post hI hdf hit hwf ok4 hm'
     have hle : (eff + perf) % 2 ^ 64 ≤ eff + perf := Nat.mod_le _ _
-    exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, g5⟩)
+    exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, g5, dat_of_dataROk h H.okD hm'⟩)
 
 end
 
