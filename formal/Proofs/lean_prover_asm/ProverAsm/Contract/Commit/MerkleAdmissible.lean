@@ -19,7 +19,7 @@ counters and `Arena`):
   reads `R` all but the worker's cell (`eff_agree`);
 - `InvFrame`, `InvSame`, `ReadySame`, `FreeFrame`;
 - `Linearizable` from the window's readiness: every block at its first step and the rest quiet, a dispatch's
-  start (`mpre_of_window`), as `merkle_obligations` gives it;
+  start (`quiet_of_window`), as `merkle_obligations` gives it;
 - `ReadySteps` with the run invariant `MQ`: `Inv`, a representation from the window's first task with every
   task outside the window quiet, each task held by one claim at most. A claim's step either skips (another
   claim holds its task) or represents the model's step (`simulates`); the other claims' blocks stay at their
@@ -54,10 +54,10 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 
 /-! ## The block effect is the claims' -/
 
-/-- A one-task claim's steps: its task's `130` steps. -/
+/-- A one-task claim's steps: its task's `131` steps. -/
 theorem mStepsL_one (first i w : Nat) :
     Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first ⟨i, i + 1, w⟩ =
-      List.replicate 130 (cstep cx p base uptr N cut Arena (fun _ ↦ a) ⟨0, 0, 0⟩ (first + i)) := by
+      List.replicate 131 (cstep cx p base uptr N cut Arena (fun _ ↦ a) ⟨0, 0, 0⟩ (first + i)) := by
   simp [Ctx.mStepsL, claimLabels, claimTasks]
   rfl
 
@@ -122,7 +122,7 @@ theorem merkleRead_not_hdrW {d : DataMem} {q : BitVec 64}
     subst hii
     exact hn ⟨by unfold mbFlagsPtr; omega, by unfold mbOnce; omega⟩
   · exact not_inRange_both (h0r _ (List.mem_cons_of_mem _ List.mem_cons_self)) hw0 hw2 hq0
-      (inRange_sub hw2 (by omega) hr)
+      (InRange.of_off hw2 (by omega) hr)
   · exact not_inRange_both (h0r _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_right _ (hmT t ht))))) hw0 (hwt t ht) hq0 hr
 
@@ -140,10 +140,10 @@ theorem cstep_snd_ne (c : Claim) {t t' : Nat} (h : t' ≠ t) (s : DataMem × MLo
     (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).2 t' = s.2 t' := by
   unfold cstep
   split
-  · simp [setAt, h]
+  · simp [setLoc, h]
   · split
     · rfl
-    · simp [setAt, h]
+    · simp [setLoc, h]
 
 /-- **A step of the window's claims from the run invariant**: it skips, when another claim holds its task,
 or represents the model's step, no other claim holding the task, each task held by one claim at most. -/
@@ -201,8 +201,348 @@ theorem step_cases (hL : Layout p base uptr N cut Arena Free)
       rw [hc c1 hh1, hc c2 hh2]
     · exact h1 c1 c2 t1 ((hent c1 t1 hh1).1 e) ((hent c2 t1 hh2).1 e)
 
+/-! ## The window's start -/
+
+/-- A task of the window of `wt` tasks from `first0`, `wt ∣ first0`, has the window's index. -/
+theorem div_window {first0 wt t : Nat} (hw0 : 0 < wt) (hw : wt ∣ first0) (h1 : first0 ≤ t)
+    (h2 : t < first0 + wt) : t / wt = first0 / wt := by
+  obtain ⟨q, rfl⟩ := hw
+  rw [Nat.mul_div_cancel_left _ hw0]
+  have e : t = (t - wt * q) + wt * q := by omega
+  rw [e, Nat.add_mul_div_left _ _ hw0, Nat.div_eq_of_lt (by omega), Nat.zero_add]
+
+/-- A task with the window's index is one of the window's. -/
+theorem window_of_div {first0 wt t : Nat} (hw0 : 0 < wt) (hw : wt ∣ first0) (h : t / wt = first0 / wt) :
+    first0 ≤ t ∧ t < first0 + wt := by
+  obtain ⟨q, rfl⟩ := hw
+  rw [Nat.mul_div_cancel_left _ hw0] at h
+  have e := Nat.div_add_mod t wt
+  have hm := Nat.mod_lt t hw0
+  rw [h] at e
+  omega
+
+/-- A claim's block is `first + i` for one of its tasks `i`. -/
+theorem mem_claimBlocks {first t : Nat} {c : Claim} (h : t ∈ Ctx.claimBlocks first c) :
+    ∃ i, c.start ≤ i ∧ i < c.stop ∧ t = first + i := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp h
+  rw [claimTasks, List.mem_range'_1] at hi
+  exact ⟨i, hi.1, by omega, rfl⟩
+
+/-- Block `i` of the window from task `first0`: its first row's task. -/
+theorem row_div {aT : TransformArgs} {first0 : Nat} (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b) (i : Nat) :
+    (aT.firstRow + i * 2 ^ cx.sh.b) / 2 ^ cx.sh.b = first0 + i := by
+  rw [hfirst, ← Nat.add_mul, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
+
+/-- **The window's readiness is a quiet start**: memory with every block of the window at its first step (its
+`Pre`) represents a run with every task at its first step or done, the window's ones by their blocks' `Pre`
+(`atStart_det`), the others by the first block's. -/
+theorem quiet_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat → List K → DataMem → DataMem}
+    {aT : TransformArgs} {first0 wt : Nat} {blk blkR : Nat → List K}
+    (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b) (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt)
+    (hw : wt ∣ first0) {d : DataMem}
+    (h : (merkleJob p base units uptr N cut lh tabs Arena Free eff
+      (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b blkR d) :
+    ∃ d0 x, Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x ∧ Quiet x.2 := by
+  dsimp only [SinkJob.Ready, merkleJob] at h
+  obtain ⟨-, -, hpre⟩ := h
+  rw [hwt] at hpre
+  obtain ⟨-, d0, x, hR, -, hout⟩ := hpre 0 hw0
+  rw [row_div hfirst 0, Nat.add_zero] at hout
+  refine ⟨d0, x, hR, fun t ↦ ?_⟩
+  by_cases ht : t / wt = first0 / wt
+  · -- a task of the window: at its first step, by its block's `Pre`
+    obtain ⟨h1, h2⟩ := window_of_div hw0 hw ht
+    obtain ⟨-, d1, y, hRy, hy, -⟩ := hpre (t - first0) (by omega)
+    rw [row_div hfirst, Nat.add_sub_cancel' h1] at hy
+    exact .inl ((atStart_det hL hRy hR (lt_of_atStart hRy hy)).mp hy)
+  · exact hout t ht
+
+/-! ## The run invariant -/
+
+/-- A byte of the flags' block of memory a run represents is one of `Arena`. -/
+theorem arena_of_flagsBlk {first : Nat} {d0 d : DataMem} {ls : Claim → MLoc} {x : Conf}
+    (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) {q : BitVec 64} (hB : FlagsBlk p d q) :
+    Arena q := by
+  rw [eq_add_of_inRange hB.2]
+  exact (hR.2.2.2.1 hB.1).2.1 _ hB.2
+
+/-- **The run invariant holds at the window's start**, every claim at its first state. -/
+theorem mq_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat → List K → DataMem → DataMem}
+    {aT : TransformArgs} {first0 wt : Nat} {blk blkR : Nat → List K}
+    (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b) (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt)
+    (hw : wt ∣ first0) {d : DataMem}
+    (h : (merkleJob p base units uptr N cut lh tabs Arena Free eff
+      (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b blkR d) :
+    MQ cx p base units uptr N cut lh tabs Arena Free first0 wt (d, l0) := by
+  have hi : MerkleInv p base units uptr N cut lh tabs Arena Free d := by
+    dsimp only [SinkJob.Ready, merkleJob] at h; exact h.1
+  obtain ⟨d0, x, hR, hq⟩ := quiet_of_window hL hfirst hwt hw0 hw h
+  obtain ⟨h1, h2, h3, h4, -, h6⟩ := hR
+  exact ⟨hi, d0, x, ⟨h1, h2, h3, h4, loc_l0 hq, h6⟩, fun t _ ↦ hq t, fun c _ t h ↦ absurd h (held_l0 c t)⟩
+
+/-- **A step of the window's claims is represented**: by the same configuration when it skips, else by the
+model's step of its task; the other tasks keep their places, each task held by one claim at most. -/
+theorem step_rep (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 : Nat} {c : Claim} {t : Nat}
+    (ht : t ∈ Ctx.claimBlocks first0 c) {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) (h1 : HoldOne s.2) :
+    ∃ x', Rep cx p base uptr N cut d0 Arena Free first0
+        (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s) x' ∧
+      HoldOne (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s).2 ∧
+      ∀ β, β ≠ t → x'.2 β = x.2 β := by
+  obtain ⟨d, ls⟩ := s
+  rcases step_cases hL hfa ht hR h1 with e | ⟨hR', h1'⟩
+  · exact ⟨x, by rw [e]; exact hR, by rw [e]; exact h1, fun _ _ ↦ rfl⟩
+  · exact ⟨_, hR', h1', fun _ hβ ↦ Ctx.advStep_other x hβ⟩
+
+/-- **A claim's step keeps the sink's invariant**, in memory a run represents: it writes the header words, the
+nodes and counters and the flags' block, which is the one before (in `Arena`) or the `G0` bytes at `a`
+(in `Arena`); the invariant reads none of them. -/
+theorem inv_step (hL : Layout p base uptr N cut Arena Free) (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    {first : Nat} {c : Claim} {t : Nat} {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free s.1)
+    (hR : Rep cx p base uptr N cut d0 Arena Free first s x) :
+    MerkleInv p base units uptr N cut lh tabs Arena Free
+      (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s).1 := by
+  show MerkleInv p base units uptr N cut lh tabs Arena Free
+    (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t (s.1, s.2 c)).1
+  refine inv_of_read hi (cstep_kept cx p base uptr N cut Arena (fun _ ↦ a) c t (s.1, s.2 c)) fun q hq ↦
+    (cstep_foot hL hfa c t (s.1, s.2 c)).1 q (merkleRead_not_hdrW hi hq) (merkleRead_not_inBuilder hi hq)
+      fun hB ↦ ?_
+  have hA : ¬ Arena q := (hi.1 q (merkleRead_own hq)).1
+  rcases cstep_flagsBlk hL hfa c t (s.1, s.2 c) hB with hB | ⟨i, hi', rfl⟩
+  · obtain ⟨d, ls⟩ := s
+    exact hA (arena_of_flagsBlk hR hB)
+  · exact hA (hfa i hi')
+
+/-- **A step of the window's claims keeps the run invariant.** -/
+theorem mq_step (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 wt : Nat} (hw0 : 0 < wt)
+    (hw : wt ∣ first0) {c : Claim} (hc : c.stop ≤ wt) {t : Nat} (ht : t ∈ Ctx.claimBlocks first0 c)
+    {s : DataMem × (Claim → MLoc)} (hQ : MQ cx p base units uptr N cut lh tabs Arena Free first0 wt s) :
+    MQ cx p base units uptr N cut lh tabs Arena Free first0 wt
+      (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s) := by
+  obtain ⟨hi, d0, x, hR, hout, h1⟩ := hQ
+  obtain ⟨x', hR', h1', hx'⟩ := step_rep hL hfa ht hR h1
+  obtain ⟨i, -, hi2, rfl⟩ := mem_claimBlocks ht
+  have htw : (first0 + i) / wt = first0 / wt := div_window hw0 hw (by omega) (by omega)
+  refine ⟨inv_step hL hfa.2 hi hR, d0, x', hR', fun t' ht' ↦ ?_, h1'⟩
+  rw [hx' t' fun e ↦ ht' (by rw [e]; exact htw)]
+  exact hout t' ht'
+
+/-- **A step of a window's claim keeps the readiness of a claim on a range apart**: each of its blocks stays at
+its first step (its task is not the step's), so not done, fitting (the header words the invariant fixes, and the
+flags' count once allocated) and with its `Pre` (the run invariant's representation, quiet outside the window).
+-/
+theorem ready_step (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hN : N = 2 ^ cx.sh.h)
+    {eff : Nat → List K → DataMem → DataMem} {aT : TransformArgs} {first0 wt : Nat} {blk : Nat → List K}
+    (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b) (hw0 : 0 < wt) (hw : wt ∣ first0) {c c' : Claim}
+    (hc : c.stop ≤ wt) (hc' : c'.stop ≤ wt) (hap : RangesApart c c') {t : Nat}
+    (ht : t ∈ Ctx.claimBlocks first0 c') {s : DataMem × (Claim → MLoc)}
+    (hQ : MQ cx p base units uptr N cut lh tabs Arena Free first0 wt s)
+    (hr : aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free eff
+      (MerklePre cx p base uptr N cut Arena Free wt blk)) cx.sh.b c s.1) :
+    aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free eff
+      (MerklePre cx p base uptr N cut Arena Free wt blk)) cx.sh.b c
+      (liftStep c' (cstep cx p base uptr N cut Arena (fun _ ↦ a) c' t) s).1 := by
+  obtain ⟨d, ls⟩ := s
+  have hi' := (mq_step hL hfa hw0 hw hc' ht hQ).1
+  obtain ⟨hi, d0, x, hR, hout, h1⟩ := hQ
+  obtain ⟨x', hR', -, hx'⟩ := step_rep hL hfa ht hR h1
+  obtain ⟨j', hj1, hj2, rfl⟩ := mem_claimBlocks ht
+  generalize liftStep c' (cstep cx p base uptr N cut Arena (fun _ ↦ a) c' (first0 + j')) (d, ls) = s'
+    at hi' hR' ⊢
+  obtain ⟨d', ls'⟩ := s'
+  dsimp only [TransformArgs.claimReady, merkleJob] at hr hi' ⊢
+  intro i h1 h2
+  obtain ⟨-, hfit, hxs, d1, y, hRy, hy, -⟩ := hr i h1 h2
+  rw [row_div hfirst] at hy
+  have hne : first0 + i ≠ first0 + j' := by unfold RangesApart at hap; omega
+  have hx2 : AtStart (x'.2 (first0 + i)) := by
+    rw [hx' _ hne]; exact (atStart_det hL hRy hR (lt_of_atStart hRy hy)).mp hy
+  have hlv := (inv_leaves hi').trans hN
+  have htw : (first0 + i) / wt = first0 / wt := div_window hw0 hw (by omega) (by omega)
+  refine ⟨fun hd ↦ ?_, ?_, hxs, d0, x', rep_canon hR', by rw [row_div hfirst]; exact hx2, fun t' ht' ↦ ?_⟩
+  · have := ((merkleDone_iff_at hL hR' hlv _).mp hd).2
+    rw [row_div hfirst] at this
+    exact this hx2
+  · obtain ⟨a1, a2, a3, -, a5⟩ := (hfit : MerkleFits p cx.sh.b _ _ d)
+    refine ⟨?_, a2, ?_, fun ho ↦ ?_, ?_⟩
+    · rw [inv_rows hi']; rwa [inv_rows hi] at a1
+    · rw [inv_leaves hi']; rwa [inv_leaves hi] at a3
+    · have hlen : flagsLen p d' = cx.G0 := (len_word hL.hdr hR' ((onceDone_iff hL.hdr hR').mp ho)).2
+      rw [hlen, hlv, ← G0_mul cx,
+        Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
+    · rw [inv_cut hi']; rwa [inv_cut hi] at a5
+  · rw [row_div hfirst, htw] at ht'
+    have hj : (first0 + j') / wt = first0 / wt := div_window hw0 hw (by omega) (by omega)
+    rw [hx' t' fun e ↦ ht' (by rw [e]; exact hj)]
+    exact hout t' ht'
+
+/-! ## The workers' scratch cells -/
+
+include cx in
+/-- **A change confined to the scratch cells `Free` is a renaming**, the flags, once allocated, in `Arena`, which
+is off `Free` as the header is. -/
+theorem same_of_free (hL : Layout p base uptr N cut Arena Free) (hAF : ∀ q, Arena q → ¬ Free q)
+    {d d' : DataMem} (hfl : OnceDone p d → FlagsIn p Arena d) (hs : SameOutside d d' Free) :
+    MerkleSame p Arena Free d d' := by
+  have hh : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) :=
+    fun i hi ↦ hs _ (hL.hdr i hi).2.2
+  obtain ⟨-, e2, -, e4, -⟩ := hdr_words (cx := cx) (Arena := Arena) hh
+  refine ⟨fun q _ h _ ↦ (hs q h).symm, fun i hi _ ↦ (hh i hi).symm,
+    fun i hi ↦ by rw [hh _ (by unfold mbFlagsPtr mbBytes; omega)], fun ho i hi ↦ ?_, fun _ ↦ e4.symm⟩
+  rw [e2]
+  exact (hs _ (hAF _ ((hfl ho).2 i hi))).symm
+
+/-! ## The sink's calls are admissible -/
+
+/-- **Decision 8's frame of the invariant**: `InvFrameB` of lane A's `a-drainB` (a176ca3f5a, which
+`DrainSpecLinearizable` and `SinkAdmissible`'s linearizable branch take there with `ConfinedB`), for the
+footprints and blocks of `merkle_sinkAdmissible`: the invariant survives a change of memory confined to the
+header words, the nodes and counters and the bytes of `Arena` in the flags' block of the memory after it.
+Stated out in full: the statement this branch builds on has no `InvFrameB`. -/
+theorem merkle_invFrameB {d d' : DataMem} (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d)
+    (hk : Kept d d')
+    (hs : SameOutside d d' fun q ↦ (∃ _ : Claim, HdrW p q ∨ InBuilder base uptr N cut q) ∨
+      (FlagsBlk p d' q ∧ Arena q)) :
+    MerkleInv p base units uptr N cut lh tabs Arena Free d' :=
+  inv_of_read hi hk fun q hq ↦ hs q fun h ↦ h.elim
+    (fun ⟨_, hw⟩ ↦ hw.elim (merkleRead_not_hdrW hi hq) (merkleRead_not_inBuilder hi hq))
+    fun h ↦ (hi.1 q (merkleRead_own hq)).1 h.2
+
+/-- **The Merkle sink's calls on the window are admissible** (`SinkAdmissible`, its linearizable branch), the
+window of `wt` blocks of `2^b` rows from task `first0` (`wt ∣ first0`), the flags placed at `a` in `Arena`
+(ruling (c): the window's words), for a builder laid out as the steps need (`Layout`) of `N = 2^h` leaves; the
+job's bytes `J` holding the header words and the nodes and counters, off the runtime and the regions `rs`; the
+heap `H` holding the flags' block in `Arena`; the worker's cell off the header, the nodes and counters and
+`Arena`; the scratch cells `Free` off the nodes and counters and `Arena`. The blocks `B` the claims allocate
+are the bytes of `Arena` in the flags' block; `P` is `Arena`, `Free` and the flags' pointer; the footprints are
+the header words and the nodes and counters, the reads all but the cell. `merkle_invFrameB` gives decision 8's
+extra clause for the same choice. -/
+theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+    (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
+    (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
+    (hAF : ∀ q, Arena q → ¬ Free q) (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
+    (hN : N = 2 ^ cx.sh.h) (hk : k = cx.sh.b) (hfirst : aT.firstRow = first0 * 2 ^ cx.sh.b)
+    (hwt : aT.windowRows / 2 ^ cx.sh.b = wt) (hw0 : 0 < wt) (hw : wt ∣ first0)
+    (hJ : ∀ q, HdrW p q ∨ InBuilder base uptr N cut q → J q ∧ ¬ InRegions rs q)
+    (hJrt : ∀ q, J q → OffRt σ T sc.tbs sc.off sc.lines q)
+    (hH : ∀ d q, FlagsBlk p d q → Arena q → ∃ b ∈ H d, InRange b.1 b.2 q)
+    (hcell : ∀ i < 8, ¬ Hdr p (cell + BitVec.ofNat 64 i) ∧
+      ¬ InBuilder base uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i)) :
+    SinkAdmissible σ T sc cell
+      (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) k)
+      (MerkleSame p Arena Free)
+      ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows k blkR)
+      (MerkleInv p base units uptr N cut lh tabs Arena Free) J H
+      (aT.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
+        (MerklePre cx p base uptr N cut Arena Free wt blk)) k) Free rs wt := by
+  subst hk
+  have hEff := claimEff_eq (cx := cx) (p := p) (base := base) (units := units) (uptr := uptr) (N := N)
+    (cut := cut) (lh := lh) (tabs := tabs) (Arena := Arena) (Free := Free) (a := a) (wt := wt) (blk := blk)
+    aT hfirst
+  have hEffF : claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) cx.sh.b) =
+      fun c d ↦ (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0 c) (d, l0 c)).1 :=
+    funext₂ hEff
+  -- the worker's cell is off the header, the nodes and counters and `Arena`
+  have hc : ∀ q, InRange cell 8 q → ¬ Hdr p q ∧ ¬ InBuilder base uptr N cut q ∧ ¬ Arena q := fun q hr ↦ by
+    have := hcell _ hr
+    rwa [← eq_add_of_inRange hr] at this
+  have hHdrF : ∀ q, Hdr p q → ¬ Free q := fun q ⟨i, hi, e⟩ ↦ by rw [e]; exact (hL.hdr i hi).2.2
+  -- the linearizable branch: the site's obligations from the window's quiet start
+  have hlin : Linearizable ((merkleJob p base units uptr N cut lh tabs Arena Free
+      (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)).Ready
+        aT.firstRow aT.windowRows cx.sh.b blkR) (MerkleSame p Arena Free)
+      (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0) l0
+      (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
+        (merkleEff cx p base uptr N cut Arena a) (MerklePre cx p base uptr N cut Arena Free wt blk)) cx.sh.b)) T := by
+    rw [hEffF]
+    refine ⟨fun _ _ ↦ rfl, fun c n cs ht ι hι d hd ↦ ?_⟩
+    obtain ⟨d0, x, hR, hq⟩ := quiet_of_window hL hfirst hwt hw0 hw hd
+    obtain ⟨hob, -, -⟩ := merkle_obligations (cx := cx) (d0 := d0) (first := first0)
+      (fun i hi ↦ ⟨(hL.hdr i hi).2.1, (hL.hdr i hi).2.2⟩) (simulates hL fun _ ↦ hfa) heldOk l0 held_l0 T
+    exact hob.2 c n cs ht ι hι d (mpre_of_quiet hR hq)
+  refine ⟨fun d q ↦ FlagsBlk p d q ∧ Arena q, fun q ↦ Arena q ∨ Free q ∨ PtrWord p q,
+    fun _ q ↦ HdrW p q ∨ InBuilder base uptr N cut q, fun _ q ↦ ¬ InRange cell 8 q,
+    ⟨MerkleSame.refl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun c d d' h ↦ ?_,
+      fun d d' h q _ _ hP ↦ h.outside q (fun h' ↦ hP (.inl h')) (fun h' ↦ hP (.inr (.inl h')))
+        fun h' ↦ hP (.inr (.inr h'))⟩,
+    ⟨fun c d q hq ↦ ?_, fun c d d' h q hq ↦ ?_, fun c i hi ↦ ⟨fun hW ↦ ?_, fun hR ↦ hR (inRange_add hi)⟩⟩,
+    fun d q h ↦ hH d q h.1 h.2,
+    fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q fun ⟨_, hw⟩ ↦
+      hw.elim (merkleRead_not_hdrW hi hq) (merkleRead_not_inBuilder hi hq),
+    merkle_invSame base units uptr N cut lh tabs,
+    merkle_readySame base units uptr N cut lh tabs _ (Pre := MerklePre cx p base uptr N cut Arena Free wt blk)
+      (fun _ _ _ _ h hp ↦ merklePre_same hL hF h hp) aT cx.sh.b,
+    ⟨fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q (hi.1 q (merkleRead_own hq)).2.1,
+      fun c d d' hr _ hs ↦ ?_, fun c d d' hs q hq ↦ ?_⟩,
+    hJrt, fun _ q hq ↦ hJ q hq,
+    .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, hlin,
+      MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
+      fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
+      fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩⟩
+  · -- `congr`
+    rw [hEff, hEff]; exact eff_same hL hF hfa first0 c h
+  · -- a claim writes its footprint and the flags' block of `Arena`
+    beta_reduce at hq
+    rw [hEff] at hq ⊢
+    by_cases hB : FlagsBlk p (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0 c)
+      (d, l0 c)).1 q
+    · have hA : ¬ Arena q := fun ha ↦ hq (.inr ⟨hB, ha⟩)
+      by_cases hg : MerkleInst.Good cx p Arena d
+      · rcases eff_flagsBlk_cases hL hfa.2 first0 c d hB with hB0 | ⟨i, hi, rfl⟩
+        · refine absurd ?_ hA
+          rw [eq_add_of_inRange hB0.2]
+          exact (hg hB0.1).1.2 _ hB0.2
+        · exact absurd (hfa.2 i hi) hA
+      · show (runSteps ((claimLabels first0 c).map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c))
+          (d, fun _ ↦ none)).1.get? q = d.get? q
+        rw [steps_bad hg c]
+    · exact eff_footB hL hfa.2 first0 c d q fun h ↦ h.elim (fun h ↦ hq (.inl (.inl h)))
+        fun h ↦ h.elim (fun h ↦ hq (.inl (.inr h))) hB
+  · -- what a claim writes depends only on all but the cell
+    rw [hEff, hEff]
+    refine eff_agree (X := fun q ↦ ¬ InRange cell 8 q) (fun q hh hr ↦ (hc q hr).1 hh)
+      (fun q hb hr ↦ (hc q hr).2.1 hb) (fun q ha hr ↦ (hc q hr).2.2 ha) first0 c (fun q hq ↦ h q (.inl hq)) q
+      fun hr ↦ ?_
+    rcases hq with hq | hq
+    · exact (hc q hr).1 (hdr_of_hdrW hq)
+    · exact (hc q hr).2.1 hq
+  · rcases hW with hW | hW
+    · exact (hcell i hi).1 (hdr_of_hdrW hW)
+    · exact (hcell i hi).2.1 hW
+  · -- `FreeFrame`'s readiness: a change of the scratch cells is a renaming, the flags in `Arena` (`Pre`)
+    by_cases hcs : c.start < c.stop
+    · have hr' := hr
+      dsimp only [TransformArgs.claimReady, merkleJob] at hr'
+      obtain ⟨-, -, -, d0, x, hR, -⟩ := hr' c.start le_rfl hcs
+      exact merkle_readySame base units uptr N cut lh tabs _ (Pre := MerklePre cx p base uptr N cut Arena Free wt blk)
+        (fun _ _ _ _ h hp ↦ merklePre_same hL hF h hp)
+        aT cx.sh.b c d d' (same_of_free (cx := cx) hL hAF (fun ho ↦ ⟨(hR.2.2.2.1 ho).1, (hR.2.2.2.1 ho).2.1⟩) hs) hr
+    · intro i h1 h2; omega
+  · -- what a claim writes outside the scratch cells does not depend on them
+    rw [hEff, hEff]
+    exact eff_agree (X := fun q ↦ ¬ Free q) (fun q hh ↦ hHdrF q hh) hF hAF first0 c
+      (fun q hq ↦ (hs q hq).symm) q hq
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hf
+    exact mq_step hL hfa hw0 hw hc (Ctx.mem_claimBlocks_of_labels ht) hs
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hf
+    exact ready_step hL hfa hN hfirst hw0 hw hc hc' hap (Ctx.mem_claimBlocks_of_labels ht) hs hr
+
 end
 
 end
+
+#guard_axioms quiet_of_window
+#guard_axioms mq_step
+#guard_axioms ready_step
+#guard_axioms merkle_invFrameB
+#guard_axioms merkle_sinkAdmissible
 
 end ProverAsm.Contract.Commit.Merkle

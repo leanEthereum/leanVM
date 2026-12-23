@@ -9,7 +9,10 @@ The deep pass's tasks absorb their blocks concurrently (`Commit/Merkle.lean`). A
 sequence of atomic steps (`AbsorbPc`, `absorbStep`), cut where `Builder.absorb` and `complete` touch
 memory another task can see:
 
-- `start`: the block's leaves hashed and, in a cut tree, its groups climbed to the cut: node writes
+- `start`: the claim (`Progress::claim`'s `swap` of the block's flag): nothing in the model's builder,
+  which has no block flags; the task is then `claimed`. The flag's `swap` is an atomic access, after
+  which other tasks step, so the claim is its own step.
+- `claimed`: the block's leaves hashed and, in a cut tree, its groups climbed to the cut: node writes
   of the block's own subtree (`hashLeaves`, `climb`).
 - `node`: `complete`'s climb of `n` nodes of a level, writes of their own parents only; or a whole
   level's climb to the root.
@@ -17,8 +20,7 @@ memory another task can see:
   this is the unit's last arrival, which then climbs the unit (`node` again), reading the nodes the
   other arrivals wrote.
 
-The claim (`Progress::claim`) is not a step: the model's builder has no block flags, and the claims'
-`swap`s only assert distinct blocks, which the dispatch's tiling gives.
+The claims' `swap`s only assert distinct blocks, which the dispatch's tiling gives.
 
 `runTrace` runs the steps of the tasks a list names, one at a time on one store. A task's steps
 alone are `Builder.absorb` (`runAbsorb_start`), and the blocks' tasks one after the other are
@@ -33,11 +35,12 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder LeanVM.Parameters Lea
 
 @[expose] public section
 
-/-- Where an absorb is: before its first step, before `complete`'s climb of `n` nodes of `level`
-from `first` (with `fuel`), before the arrival of `n` nodes of `level` from `first` at their unit,
-or finished. -/
+/-- Where an absorb is: before its first step (the claim), claimed before the block's leaves, before
+`complete`'s climb of `n` nodes of `level` from `first` (with `fuel`), before the arrival of `n` nodes
+of `level` from `first` at their unit, or finished. -/
 inductive AbsorbPc where
   | start (first : Nat) (rows : List (List UInt8))
+  | claimed (first : Nat) (rows : List (List UInt8))
   | node (fuel level first n : Nat)
   | arrive (fuel level first n : Nat)
   | done
@@ -46,7 +49,8 @@ variable (π : KeccakState → KeccakState)
 
 /-- One atomic step of an absorb: the store after it and where the absorb is then. -/
 def absorbStep : AbsorbPc → Builder → Builder × AbsorbPc
-  | .start first rows, st =>
+  | .start first rows, st => (st, .claimed first rows)
+  | .claimed first rows, st =>
     let n := rows.length
     let st := st.hashLeaves π first rows
     if st.cut = 0 then (st, .node 64 0 first n)
@@ -96,9 +100,9 @@ theorem runAbsorb_node : ∀ (fuel : Nat) (st : Builder) (level first n k : Nat)
 
 /-- **An absorb's steps, alone, are `Builder.absorb`.** -/
 theorem runAbsorb_start (st : Builder) (first : Nat) (rows : List (List UInt8)) {k : Nat}
-    (hk : 130 ≤ k) : runAbsorb π k (.start first rows) st = (st.absorb π first rows, .done) := by
-  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-  rw [runAbsorb]
+    (hk : 131 ≤ k) : runAbsorb π k (.start first rows) st = (st.absorb π first rows, .done) := by
+  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 2 := ⟨k - 2, by omega⟩
+  rw [runAbsorb, runAbsorb]
   simp only [absorbStep, Builder.absorb]
   split
   · exact runAbsorb_node π 64 _ _ _ _ k' (by omega)
@@ -143,12 +147,12 @@ theorem runTrace_replicate (i : Nat) : ∀ (k : Nat) (pcs : Nat → AbsorbPc) (s
     · simp [h]
     · simp [h]
 
-/-- **The blocks' tasks one after the other are `absorbAll`**: 130 steps of each block of `l` in
+/-- **The blocks' tasks one after the other are `absorbAll`**: 131 steps of each block of `l` in
 turn, the blocks distinct. Every sequential order is an allowed interleaving. -/
 theorem runTrace_sequential (b : Nat) (rows : Nat → List (List UInt8)) :
     ∀ (l : List Nat) (pcs : Nat → AbsorbPc) (st : Builder), l.Nodup →
       (∀ k ∈ l, pcs k = .start (k * 2 ^ b) (rows k)) →
-      (runTrace π (l.flatMap fun k ↦ List.replicate 130 k) pcs st).1 = absorbAll π b rows l st
+      (runTrace π (l.flatMap fun k ↦ List.replicate 131 k) pcs st).1 = absorbAll π b rows l st
   | [], _, _, _, _ => rfl
   | k :: l, pcs, st, hnd, hpcs => by
     rw [List.flatMap_cons, runTrace_append, runTrace_replicate, absorbAll_cons]
