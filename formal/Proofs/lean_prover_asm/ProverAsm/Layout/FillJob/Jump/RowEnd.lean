@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Jump.RowStepsT
+public import ProverAsm.Layout.FillJob.Jump.WalksEnd8
 public import ProverAsm.Layout.FillJob.Jump.RowStepsO
 public import ProverAsm.Layout.FillJob.Jump.BackSteps
 
@@ -11,7 +12,7 @@ After lookup 8 (`bytecode_read`'s `g_at`, from `cG8`, `cZ8` or `cM8`) the walk s
 buffer's row `j` (`row_end_buf`: the buffer `fwd (j + 1)`), takes the row's condition `c` (`oc`'s cell) into the
 running product (`c = 0` keeps it, else it is multiplied by `c`, `mulR`), then goes on to the next row's head (`cR`,
 `to_R`) or, at the block's last row, calls `F64::inv` on the product (`cV`, `to_V`). The edges' ghosts are the
-checks `end_cX8_n` of `Jump.Walks`.
+checks `end_cX8_n` of `Jump.WalksEnd8`.
 -/
 
 namespace ProverAsm.Layout.FillJob.Jump
@@ -433,16 +434,20 @@ theorem step_cG8 (hp : Placed code k) (hJ : Start J) {Sc : Nat} (hinv : InvTable
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wG8 ⟨rfl, trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cG8_0
+  · have hst := stores_cG8_0
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cG8_0
     exact end_V hinv hSc hiS hJ (.inl rfl) loop_cG8 hA hm hpc edge_cG8_cV_0 hst hkp hrdi hrsp hw (born_nil rfl)
       hRI hD hCl hv (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cG8_1
+  · have hst := stores_cG8_1
+    obtain ⟨hkp, hsv, hw⟩ := end_cG8_1
     exact end_R (.inl rfl) hJ loop_cG8 rfl hA hm hpc edge_cG8_cR_1 key_cG8_cR_1 hst hkp hsv hw hRI hD hCl hv
       (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cG8_2
+  · have hst := stores_cG8_2
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cG8_2
     exact end_V hinv hSc hiS hJ (.inl rfl) loop_cG8 hA hm hpc edge_cG8_cV_2 hst hkp hrdi hrsp hw (born_nil rfl)
       hRI hD hCl hv (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cG8_3
+  · have hst := stores_cG8_3
+    obtain ⟨hkp, hsv, hw⟩ := end_cG8_3
     exact end_R (.inl rfl) hJ loop_cG8 rfl hA hm hpc edge_cG8_cR_3 key_cG8_cR_3 hst hkp hsv hw hRI hD hCl hv
       (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
 
@@ -467,16 +472,20 @@ theorem step_cZ8 (hp : Placed code k) (hJ : Start J) {Sc : Nat} (hinv : InvTable
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wZ8 ⟨rfl, trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cZ8_0
+  · have hst := stores_cZ8_0
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cZ8_0
     exact end_V hinv hSc hiS hJ (.inr (.inl rfl)) loop_cZ8 hA hm hpc edge_cZ8_cV_0 hst hkp hrdi hrsp hw hb13
       hRI hD hCl hv (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cZ8_1
+  · have hst := stores_cZ8_1
+    obtain ⟨hkp, hsv, hw⟩ := end_cZ8_1
     exact end_R (.inr (.inl rfl)) hJ loop_cZ8 rfl hA hm hpc edge_cZ8_cR_1 key_cZ8_cR_1 hst hkp hsv hw hRI hD hCl hv
       (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cZ8_2
+  · have hst := stores_cZ8_2
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cZ8_2
     exact end_V hinv hSc hiS hJ (.inr (.inl rfl)) loop_cZ8 hA hm hpc edge_cZ8_cV_2 hst hkp hrdi hrsp hw hb13
       hRI hD hCl hv (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cZ8_3
+  · have hst := stores_cZ8_3
+    obtain ⟨hkp, hsv, hw⟩ := end_cZ8_3
     exact end_R (.inr (.inl rfl)) hJ loop_cZ8 rfl hA hm hpc edge_cZ8_cR_3 key_cZ8_cR_3 hst hkp hsv hw hRI hD hCl hv
       (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
 
@@ -494,16 +503,20 @@ theorem step_cM8 (hp : Placed code k) (hJ : Start J) {Sc : Nat} (hinv : InvTable
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wM8 ⟨rfl, trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cM8_0
+  · have hst := stores_cM8_0
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cM8_0
     exact end_V hinv hSc hiS hJ (.inr (.inr rfl)) loop_cM8 hA hm hpc edge_cM8_cV_0 hst hkp hrdi hrsp hw (born_nil rfl)
       hRI hD hCl hv (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cM8_1
+  · have hst := stores_cM8_1
+    obtain ⟨hkp, hsv, hw⟩ := end_cM8_1
     exact end_R (.inr (.inr rfl)) hJ loop_cM8 rfl hA hm hpc edge_cM8_cR_1 key_cM8_cR_1 hst hkp hsv hw hRI hD hCl hv
       (hx0 (of_decide_eq_true (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hrdi, hrsp, hw⟩ := end_cM8_2
+  · have hst := stores_cM8_2
+    obtain ⟨hkp, hrdi, hrsp, hw⟩ := end_cM8_2
     exact end_V hinv hSc hiS hJ (.inr (.inr rfl)) loop_cM8 hA hm hpc edge_cM8_cV_2 hst hkp hrdi hrsp hw (born_nil rfl)
       hRI hD hCl hv (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_true (te.symm.trans hc.1))
-  · obtain ⟨hst, hkp, hsv, hw⟩ := end_cM8_3
+  · have hst := stores_cM8_3
+    obtain ⟨hkp, hsv, hw⟩ := end_cM8_3
     exact end_R (.inr (.inr rfl)) hJ loop_cM8 rfl hA hm hpc edge_cM8_cR_3 key_cM8_cR_3 hst hkp hsv hw hRI hD hCl hv
       (hx1 (of_decide_eq_false (tz.symm.trans hc.2.1))) (of_decide_eq_false (te.symm.trans hc.1))
 

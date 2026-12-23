@@ -21,7 +21,7 @@ public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
 /-!
 # `JUMP`'s block closure: the walks between its cuts (`Layout.FillJob.Jump.Cuts`)
 
-One walk from each cut. Each ends at cuts, at the calls of `clmul`, `OnceLock::initialize` and `F64::inv`, or at
+One walk from each cut but lookup 8's (`Jump.WalksEnd8`). Each ends at cuts, at the calls of `clmul`, `OnceLock::initialize` and `F64::inv`, or at
 the calls of `panic_bounds_check` and `panic_fmt` (an index out of bounds, an `Op` that is no `JUMP`).
 
 Then each edge between cuts, a walk's leaf at a cut (`edgeOk2`) or a call's return to one (`callOk2`: `clmul`'s
@@ -80,10 +80,7 @@ sym_walk wZ7 := run code jt cuts cZ7.i cZ7.S
 sym_walk wT7 := run code jt cuts cT7.i cT7.S
 sym_walk wM7 := run code jt cuts cM7.i cM7.S
 sym_walk wI7 := run code jt cuts cI7.i cI7.S
-sym_walk wZ8 := run code jt cuts cZ8.i cZ8.S
-sym_walk wG8 := run code jt cuts cG8.i cG8.S
 sym_walk wT8 := run code jt cuts cT8.i cT8.S
-sym_walk wM8 := run code jt cuts cM8.i cM8.S
 sym_walk wI8 := run code jt cuts cI8.i cI8.S
 sym_walk wC0 := run code jt cuts cC0.i cC0.S
 sym_walk wC1 := run code jt cuts cC1.i cC1.S
@@ -272,45 +269,9 @@ theorem edge_cM7_cZ8_3 : edgeOk2 (mkσ edgeCap [] cM7 cZ8 wM7.S3) cM7 cZ8 13 wM7
 theorem edge_cM7_cT8_6 : edgeOk2 (mkσ edgeCap [] cM7 cT8 wM7.S6) cM7 cT8 13 wM7.S6 dirtyAll = true := by decide +kernel
 theorem edge_cI7_cZ7_1 : edgeOk2 (mkσ edgeCap [] cI7 cZ7 wI7.S1) cI7 cZ7 13 wI7.S1 dirtyAll = true := by decide +kernel
 theorem edge_cI7_cT7_4 : edgeOk2 (mkσ edgeCap [] cI7 cT7 wI7.S4) cI7 cT7 13 wI7.S4 dirtyAll = true := by decide +kernel
-theorem edge_cZ8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cZ8_cR_1 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true := by
-  decide +kernel
-theorem key_cZ8_cR_1 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S1) = true := by decide +kernel
-theorem edge_cZ8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cZ8_cR_3 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true := by
-  decide +kernel
-theorem key_cZ8_cR_3 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S3) = true := by decide +kernel
-theorem edge_cG8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S0) [(.rax, 100)] [] cG8 cV 10 wG8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cG8_cR_1 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S1) cG8 cR 10 wG8.S1 dirtyAll = true := by
-  decide +kernel
-theorem key_cG8_cR_1 : keysOk (mkσ edgeCap [] cG8 cR wG8.S1) = true := by decide +kernel
-theorem edge_cG8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cG8 cV wG8.S2) [(.rax, 100)] [] cG8 cV 10 wG8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cG8_cR_3 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S3) cG8 cR 10 wG8.S3 dirtyAll = true := by
-  decide +kernel
-theorem key_cG8_cR_3 : keysOk (mkσ edgeCap [] cG8 cR wG8.S3) = true := by decide +kernel
 theorem edge_cT8_cM8_0 :
     callOk2 (mkσ edgeCap [100, 102] cT8 cM8 wT8.S0) [(.rax, 100), (.rdx, 102)] [] cT8 cM8 13 wT8.S0 dirtyAll [] [] = true := by
   decide +kernel
-theorem edge_cM8_cV_0 :
-    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cM8_cR_1 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true := by
-  decide +kernel
-theorem key_cM8_cR_1 : keysOk (mkσ edgeCap [] cM8 cR wM8.S1) = true := by decide +kernel
-theorem edge_cM8_cV_2 :
-    callOk2 (mkσ edgeCap [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true := by
-  decide +kernel
-theorem edge_cM8_cR_3 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true := by
-  decide +kernel
-theorem key_cM8_cR_3 : keysOk (mkσ edgeCap [] cM8 cR wM8.S3) = true := by decide +kernel
 theorem edge_cI8_cZ8_1 : edgeOk2 (mkσ edgeCap [] cI8 cZ8 wI8.S1) cI8 cZ8 13 wI8.S1 dirtyAll = true := by decide +kernel
 theorem edge_cI8_cT8_4 : edgeOk2 (mkσ edgeCap [] cI8 cT8 wI8.S4) cI8 cT8 13 wI8.S4 dirtyAll = true := by decide +kernel
 theorem edge_cC0_cC1_0 : edgeOk2 (mkσ edgeCap [] cC0 cC1 wC0.S0) cC0 cC1 13 wC0.S0 dirtyAll = true := by decide +kernel
@@ -368,7 +329,6 @@ theorem kp_cC4 : svKeep (mkσ edgeCap [] cC4 cC5 wC4.S0)
     (rowG ++ [200, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 227, 228] ++ 17 :: keepG) = true := by
   decide +kernel
 theorem wb_cC4 : writesWithin wC4.S0 [(0, 8, bufOff + 8)] = true := by decide +kernel
-
 
 /-! ## The panic blocks (`Jump.StepKit`) -/
 
@@ -941,7 +901,6 @@ theorem lk_cI8_4 : svIs (mkσ edgeCap [] cI8 cT8 wI8.S4) (ren [(17, 17), (18, 18
 theorem st_cI8 : wI8.S0.reg .rsp = some (.ptr 0 8) ∧ wI8.S2.reg .rsp = some (.ptr 0 8) ∧ wI8.S3.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
-
 /-! ## The `Op`'s load's leaves and the cells' (`Jump.RowStepsO`)
 
 `o_cC1`, `o_cC0`: the `Op`'s load's leaves at the zero cell's load and at the page's load, `c3_cC5`, `c3_cC4`: the
@@ -1056,72 +1015,6 @@ theorem lk_cT7_0 : svIs (mkσ edgeCap [100, 102] cT7 cM7 wT7.S0) (ren [(17, 17),
 theorem lk_cT8_0 : svIs (mkσ edgeCap [100, 102] cT8 cM8 wT8.S0) (ren [(17, 17), (18, 18), (19, 19), (20, 20), (21, 21), (22, 22), (23, 23), (24, 24), (25, 25), (26, 26), (27, 27), (33, 33), (34, 34), (103, 103), (112, 112), (114, 114), (115, 115), (200, 200), (201, 201), (202, 202), (203, 203), (204, 204), (205, 205), (206, 206), (207, 207), (208, 208), (209, 209), (210, 210), (213, 213), (214, 214), (215, 215), (216, 216), (217, 217), (220, 220), (221, 221), (222, 222), (223, 223), (224, 224), (225, 225), (226, 226), (227, 227), (228, 228), (229, 229)]) = true ∧
     wT8.S0.reg .rdi = some (.load 13 0 8) ∧ wT8.S0.reg .rsi = some (.load 14 0 8) ∧
     wT8.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin wT8.S0 [(0, 0, bufOff + 8)] = true := by
-  decide +kernel
-
-/-! ## The row's end: its stores, then the loop's head or `F64::inv`'s call
-
-`end_cX_n`: lookup 8's cut's leaf `n`, the row's 14 values stored at row `j` (ghost 27), the ghosts kept, the next row
-and the running product (at `cR`), RDI the product (at `F64::inv`'s call). -/
-
-theorem end_cG8_0 : Block.storesOk wG8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [100] cG8 cV wG8.S0) (17 :: keepG ++ [220]) = true ∧
-    wG8.S0.reg .rdi = some (.var 229) ∧ wG8.S0.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wG8.S0 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cG8_1 : Block.storesOk wG8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [] cG8 cR wG8.S1) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cG8 cR wG8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
-    writesWithin wG8.S1 [(0, 8, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cG8_2 : Block.storesOk wG8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [100] cG8 cV wG8.S2) (17 :: keepG ++ [220]) = true ∧
-    wG8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wG8.S2.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wG8.S2 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cG8_3 : Block.storesOk wG8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [] cG8 cR wG8.S3) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cG8 cR wG8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
-    writesWithin wG8.S3 [(0, 8, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cZ8_0 : Block.storesOk wZ8.S0.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [100] cZ8 cV wZ8.S0) (17 :: keepG ++ [220]) = true ∧
-    wZ8.S0.reg .rdi = some (.var 229) ∧ wZ8.S0.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wZ8.S0 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cZ8_1 : Block.storesOk wZ8.S1.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [] cZ8 cR wZ8.S1) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cZ8 cR wZ8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
-    writesWithin wZ8.S1 [(0, 8, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cZ8_2 : Block.storesOk wZ8.S2.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [100] cZ8 cV wZ8.S2) (17 :: keepG ++ [220]) = true ∧
-    wZ8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wZ8.S2.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wZ8.S2 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cZ8_3 : Block.storesOk wZ8.S3.mem 0 352 (.var 27) (rowVals (.load 13 0 8)) = true ∧
-    svKeep (mkσ edgeCap [] cZ8 cR wZ8.S3) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cZ8 cR wZ8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
-    writesWithin wZ8.S3 [(0, 8, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cM8_0 : Block.storesOk wM8.S0.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
-    svKeep (mkσ edgeCap [100] cM8 cV wM8.S0) (17 :: keepG ++ [220]) = true ∧
-    wM8.S0.reg .rdi = some (.var 229) ∧ wM8.S0.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wM8.S0 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cM8_1 : Block.storesOk wM8.S1.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
-    svKeep (mkσ edgeCap [] cM8 cR wM8.S1) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cM8 cR wM8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
-    writesWithin wM8.S1 [(0, 8, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cM8_2 : Block.storesOk wM8.S2.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
-    svKeep (mkσ edgeCap [100] cM8 cV wM8.S2) (17 :: keepG ++ [220]) = true ∧
-    wM8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wM8.S2.reg .rsp = some (.ptr 0 0) ∧
-    writesWithin wM8.S2 [(0, 0, frameSize + 8)] = true := by
-  decide +kernel
-theorem end_cM8_3 : Block.storesOk wM8.S3.mem 0 352 (.var 27) (rowVals (redS (.var 100) (.var 102))) = true ∧
-    svKeep (mkσ edgeCap [] cM8 cR wM8.S3) (17 :: keepG ++ [220, 225]) = true ∧
-    svIs (mkσ edgeCap [] cM8 cR wM8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, mulR 9 (.var 229) (.var 228))] = true ∧
-    writesWithin wM8.S3 [(0, 8, frameSize + 8)] = true := by
   decide +kernel
 
 end
