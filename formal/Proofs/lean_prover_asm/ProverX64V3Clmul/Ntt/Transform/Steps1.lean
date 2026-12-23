@@ -87,7 +87,7 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 /-- The base part at `c106`: `B0` and `deep` (ghost `22`). -/
 theorem baseF_106 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) : baseF c 106 g d :=
-  ⟨by decide, h, fun _ => h22, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
+  ⟨by decide, h, fun _ => h22, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega⟩
 

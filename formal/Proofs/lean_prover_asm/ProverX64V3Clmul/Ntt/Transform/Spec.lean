@@ -77,6 +77,7 @@ theorem Pre.at66 (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64} {s : Mac
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
   refine { hA with p := ⟨⟨by decide, ⟨hdf, h21, h29⟩, fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
+    fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),

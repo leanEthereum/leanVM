@@ -75,7 +75,7 @@ structure B0 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData
 
 /-- **The base part of the fact at cut `j`** (but `c926`): `B0`; the plan's numbers as the code computes them,
 from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`), `L2 / num_ntts` at `c157`
-(`24`), `deep_start` (`26`), `max_g` (`27`); the source's tag `3` or `1` at `c430` and `c439` (ghost `32`), `3`
+(`24`), `max(par_log, log_d ∸ deep)` (`25`), `deep_start` (`26`), `max_g` (`27`); the source's tag `3` or `1` at `c430` and `c439` (ghost `32`), `3`
 only with a gathered pass to run (`start < deep_start`'s bound, ghosts `2`, `25`), which `c439` has; the tag `0`
 once the gathered passes ran (`c816`, ghost `33`), `0` or `1` at `c820`; the new tag `0` at `c842` (ghost `34`);
 past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred. -/
@@ -84,6 +84,7 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
   g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
   g23 : 140 ≤ j → (g 23).toNat = parLog c.T c.a.N
   g24 : j = 157 → g 24 = BitVec.ofNat 64 (l2Words / c.a.numNtts)
+  g25 : 157 ≤ j → (g 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start)
   g26 : 157 ≤ j → (g 26).toNat = c.plan.deepStart
   g27 : 180 ≤ j → (g 27).toNat = c.plan.maxG
   t32 : (j = 430 ∨ j = 439) → g 32 = 3#64 ∨ g 32 = 1#64
@@ -102,9 +103,9 @@ def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : Mach
 /-- `BaseAt` reads the ghosts up to `40` only. -/
 theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : BaseAt c j g d) (he : ∀ n < 41, g' n = g n) : BaseAt c j g' d := by
-  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h26, h27, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10⟩ := h
   have e : ∀ n, n < 41 → g' n = g n := he
-  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
       e 33 (by decide), e 34 (by decide), e 40 (by decide)] <;> assumption
@@ -168,9 +169,65 @@ theorem walkW_of_lim {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     simp only at h1 h2
     omega
 
-/-- **A leaf at a cut** of the walks, from a `baseT` cut `A` to a `baseT` cut `B` with the same
-regions, along an edge of `pmEdges` the plan takes, under `σ` naming ghosts from `20` on: `B` with its
+/-- A cut of the walks laid out as `baseT`'s: the entry's regions and the stack argument's, the frame
+dirty below the return address, the stack argument's alias, no bounds (`baseT`, and `baseT` with a call's
+return directive). -/
+structure BaseLike (A : Cut2) : Prop where
+  rs : A.rs = entry.rs ++ [stkR]
+  dirty : A.dirty = [(0, 0, 624)]
+  aliases : A.aliases = stkA
+  bounds : A.bounds = []
+
+omit [Host] in
+theorem baseT_like {t : Sym} {i : Nat} {r : List (Reg64 × Sym)} {w : List Write} : BaseLike (baseT t i r w) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+omit [Host] in
+theorem BaseLike.plain {A : Cut2} (h : BaseLike A) : Plain A :=
+  ⟨by rw [h.rs]; rfl, by rw [h.rs]; rfl, fun q hq => by rw [h.dirty] at hq; exact List.mem_singleton.mp hq⟩
+
+/-- **A leaf at a cut** of the walks, from a `BaseLike` cut `A` to a `BaseLike` cut `B` (the same
+regions), along an edge of `pmEdges` the plan takes, under `σ` naming ghosts from `20` on: `B` with its
 fact, given its base part. -/
+theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A) (hBl : BaseLike B) {i j : Nat}
+    {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
+    (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
+    (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B 7 S lim = true) (hlim : LimOk lim)
+    (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
+    (hB : baseF c j (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) (gOf σ (A.envAt k g st.data)) st' := by
+  let E := A.envAt k g st.data
+  have hp : Plain A := hAl.plain
+  have hl : ∀ n < 20, gOf σ E n = g n := fun n hn => gOf_low hσ E hn
+  have hw : writesWithin S lim = true := by
+    simp only [edgeOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.2
+  refine Call.next hA hp hBl.plain hBl.dirty hm hpc hok hlim (fresh2_none (by rw [hBl.rs]; decide)) (fun q hq => ?_)
+    (fun q hq => by rw [hBl.bounds] at hq; cases hq) ⟨hB, ?_⟩
+  · rw [hBl.aliases] at hq
+    simp only [stkA, List.mem_singleton] at hq
+    subst hq
+    have hal := hA.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hAl.aliases, hAl.bounds]; rfl)
+    have e0 : ∀ (B : Cut2) (g' : Nat → BitVec 64) (d : MachineData), B.rs = entry.rs ++ [stkR] →
+        (B.envAt k g' d).base 0 = g' 17 ∧ (B.envAt k g' d).base 6 = g' 19 := fun B g' d h => by
+      refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
+        · show (B.regions g')[_]? = _
+          rw [Cut.regions_get, h]
+          rfl
+    obtain ⟨a0, a6⟩ := e0 A g st.data hAl.rs
+    obtain ⟨b0, b6⟩ := e0 B (gOf σ E) st'.data hBl.rs
+    show (B.envAt k (gOf σ E) st'.data).base 0 + BitVec.ofInt 64 632 = _
+    rw [b0, b6, hl 17 (by decide), hl 19 (by decide)]
+    have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
+    rwa [a0, a6] at this
+  · exact hPM.frame i j g _ st.data st'.data (.inr ⟨hE, hEk⟩) hl
+      ((hm.sameOutside_within hA.wf hw).mono fun a h => walkW_of_lim hA hp hlim h)
+      (hm.kept_ro hA.wf) hA.p.2
+
+/-- **A leaf at a cut** of the walks, from a `baseT` cut to a `baseT` cut (`Call.stepG`). -/
 theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB : List (Reg64 × Sym)}
     {wA wB : List Write} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     (hA : At2 k c.m0 fsz c.Out (c.heap i) (baseT t i rA wA) (fact c PM i) g st)
@@ -181,34 +238,8 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
     (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ ((baseT t i rA wA).envAt k g st.data)) st'.data) :
     At2 k c.m0 fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
-      (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' := by
-  let E := (baseT t i rA wA).envAt k g st.data
-  have hp : Plain (baseT t i rA wA) := ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩
-  have hp' : Plain (baseT t' j rB wB) := ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩
-  have hl : ∀ n < 20, gOf σ E n = g n := fun n hn => gOf_low hσ E hn
-  have hw : writesWithin S lim = true := by
-    simp only [edgeOk2, Bool.and_eq_true] at hok
-    exact hok.1.1.2
-  refine Call.next hA hp hp' rfl hm hpc hok hlim (fresh2_none (le_refl _)) (fun q hq => ?_)
-    (fun q hq => by simp [baseT] at hq) ⟨hB, ?_⟩
-  · simp only [baseT, stkA, List.mem_singleton] at hq
-    subst hq
-    have hal := hA.m.aliases (.ptr 0 632) 6 0 rfl
-    have e0 : ∀ (B : Cut2) (g' : Nat → BitVec 64) (d : MachineData), B.rs = entry.rs ++ [stkR] →
-        (B.envAt k g' d).base 0 = g' 17 ∧ (B.envAt k g' d).base 6 = g' 19 := fun B g' d h => by
-      refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
-        · show (B.regions g')[_]? = _
-          rw [Cut.regions_get, h]
-          rfl
-    obtain ⟨a0, a6⟩ := e0 (baseT t i rA wA) g st.data rfl
-    obtain ⟨b0, b6⟩ := e0 (baseT t' j rB wB) (gOf σ E) st'.data rfl
-    show ((baseT t' j rB wB).envAt k (gOf σ E) st'.data).base 0 + BitVec.ofInt 64 632 = _
-    rw [b0, b6, hl 17 (by decide), hl 19 (by decide)]
-    have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
-    rwa [a0, a6] at this
-  · exact hPM.frame i j g _ st.data st'.data (.inr ⟨hE, hEk⟩) hl
-      ((hm.sameOutside_within hA.wf hw).mono fun a h => walkW_of_lim hA hp hlim h)
-      (hm.kept_ro hA.wf) hA.p.2
+      (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
+  Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim hσ hE hEk hB
 
 /-- **A ghost from `41` on set** at a cut, the fact kept: the base part names none of them, and the
 phase-memory part keeps the ghosts below `20`. -/
