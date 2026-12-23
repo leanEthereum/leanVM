@@ -48,10 +48,11 @@ def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   cut3 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born ret dirty task
 
 /-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, the layers'
-`Vec`s' copy (`IN_TASK`'s address is `cut3`'s). -/
+`Vec`s' copy, `1712` the address of the local `1472` (`IN_TASK`'s address is `cut3`'s). -/
 def wLoop : List Write :=
   [⟨8, 64, 8, v 3⟩, ⟨8, 600, 8, .bin .add .W64 (v 3) (.lit 8)⟩,
-    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ wCp
+    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩,
+    ⟨8, 1712, 8, .ptr 8 1472⟩] ++ wCp
 
 /-- In the binary layer: the point's cap and pointer, the layer below. -/
 def wBin : List Write := wLoop ++ [⟨8, 80, 8, v 150⟩, ⟨8, 32, 8, v 151⟩]
