@@ -15,7 +15,7 @@ The closure (`KeccakTable::fill`'s, `FillClosureAt .keccak`): the block's input 
 row `j` of the block's lanes `ctx.keccak_inputs[l · h + 32 t + j]` (`h` the height) at `3592 + 200 j`; copied to the
 outputs at `9992` (`memcpy`); the outputs permuted four at a time (`keccak_f_many`'s AVX2 loop, `Keccak.Perm`: the
 four states interleaved at `1760`, permuted, scattered back), the rest one at a time (`keccak_f`); then each row
-written (`.LClosure0Closure2_48`). The rows' cuts are not here yet.
+written (`.LClosure0Closure2_48`, its cuts `Keccak.RowCuts`).
 
 The regions, every cut: 0 the frame; 1 the closure (16 bytes: `ctx`, the height's word); 2 `ctx`'s 96 bytes; 3 the
 height's word; 4 `TABLES`' 56 bytes (a label region); 5 and 6 the GOT's `memset` and `memcpy` words (label regions).
@@ -151,11 +151,8 @@ def cK (k : Nat) : Cut2 := frameCut 1022 (regsOv [(.rdi, .ptr 0 (10000 + 200 * k
 def cKr (k : Nat) : Cut2 :=
   frameCut 1026 (regsOv [(.r14, .ptr 0 (10000 + 200 * (k + 1)))]) (keepWs ++ postWs ++ ctxWs)
 
-/-- The rows' loop's head (`.LClosure0Closure2_48`). -/
-def cW : Cut2 := frameCut 1034 (regsOv []) (keepWs ++ postWs ++ ctxWs)
-
-/-- The cuts' directives, `FillPieces.keccakTl` among them. -/
-def cuts : List Nat := [82, 99, 189, 288, 405, 412, 418, 502, 941, 1003, 1022, 1026, 1034, 2481]
+/-- The cuts' directives, the rows' (`Keccak.RowCuts`) and `FillPieces.keccakTl` among them. -/
+def cuts : List Nat := [82, 99, 189, 288, 405, 412, 418, 502, 941, 1003, 1022, 1026, 1034, 1175, 1196, 1200, 1221, 1234, 1241, 1248, 1256, 1264, 1272, 1280, 1288, 1296, 1304, 1312, 1332, 1336, 1356, 1381, 1385, 1405, 1430, 1434, 1455, 1481, 1485, 1506, 1532, 1536, 1557, 1583, 1587, 1608, 1634, 1638, 1659, 1685, 1689, 1710, 1736, 1740, 1761, 1787, 1791, 1812, 1838, 1842, 1862, 1864, 1882, 1961, 2011, 2026, 2052, 2241, 2266, 2290, 2294, 2314, 2323, 2405, 2426, 2430, 2434, 2438, 2442, 2446, 2450, 2454, 2458, 2462, 2466, 2470, 2474, 2481]
 
 end
 
