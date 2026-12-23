@@ -9,9 +9,9 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 # `KECCAK`'s block closure: the walks between its cuts (`Layout.FillJob.Keccak.Cuts`)
 
 One walk from each cut before the rows' (`Keccak.RowWalks*`) but `cP`, the 4-way Keccak-f loop's head, which
-`Keccak.loop_ok.permute_spec` runs, and `cG 32`, which no run reaches: `cL 31`'s leaf back to the gather's head
-needs R9, `10000(%rsp)` after row 31, to differ from the rows' end `3600 + 200 n` (ghost 1125, `n ≤ 32` the block's
-rows), so `n = 32` refutes it. Each ends at cuts, at the calls of `memset`, `memcpy` (through the GOT) and
+`Keccak.loop_ok.permute_spec` runs, and `cG 32` and `cGr 8`, which no run reaches: `cL 31`'s leaf back to the
+gather's head needs R9, `10000(%rsp)` after row 31, to differ from the rows' end `3600 + 200 n` (ghost 1125, `n ≤ 32`
+the block's rows), and `cA 7`'s to the groups' head a ninth group of four states. Each ends at cuts, at the calls of `memset`, `memcpy` (through the GOT) and
 `keccak_f`, or at the calls of `panic_bounds_check` (a lane's index out of the input lanes).
 
 Then each leaf at a cut, an edge (`edgeOk2`), checked here with the walks' states (`edge_A_B_j`, `j` the leaf's
@@ -116,7 +116,6 @@ sym_walk wGr6 := run code jt cuts (cGr 6).i (cGr 6).S
 sym_walk wM1_6 := run code jt cuts (cM1 6).i (cM1 6).S
 sym_walk wA6 := run code jt cuts (cA 6).i (cA 6).S
 sym_walk wGr7 := run code jt cuts (cGr 7).i (cGr 7).S
-sym_walk wGr8 := run code jt cuts (cGr 8).i (cGr 8).S
 sym_walk wM1_7 := run code jt cuts (cM1 7).i (cM1 7).S
 sym_walk wA7 := run code jt cuts (cA 7).i (cA 7).S
 sym_walk wR := run code jt cuts cR.i cR.S
@@ -304,8 +303,6 @@ theorem edge_cA6_cGr7_0 : edgeOk2 (kσ (cA 6) (cGr 7) wA6.S0) (cA 6) (cGr 7) (pO
 theorem edge_cA6_cR_1 : edgeOk2 (kσ (cA 6) cR wA6.S0) (cA 6) cR (pOf edgeCap (cA 6) cR) wA6.S0 dirtyAll = true := by
   decide +kernel
 theorem edge_cM1_7_cP7_0 : edgeOk2 (kσ (cM1 7) (cP 7) wM1_7.S0) (cM1 7) (cP 7) (pOf edgeCap (cM1 7) (cP 7)) wM1_7.S0 dirtyAll = true := by
-  decide +kernel
-theorem edge_cA7_cGr8_0 : edgeOk2 (kσ (cA 7) (cGr 8) wA7.S0) (cA 7) (cGr 8) (pOf edgeCap (cA 7) (cGr 8)) wA7.S0 dirtyAll = true := by
   decide +kernel
 theorem edge_cA7_cR_1 : edgeOk2 (kσ (cA 7) cR wA7.S0) (cA 7) cR (pOf edgeCap (cA 7) cR) wA7.S0 dirtyAll = true := by
   decide +kernel
