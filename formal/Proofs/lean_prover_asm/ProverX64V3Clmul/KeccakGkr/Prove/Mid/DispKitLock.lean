@@ -155,7 +155,7 @@ theorem shared_it [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp}
   exact Or.inl (Or.inr (Or.inl (by unfold InRange; simp)))
 
 /-- The frame byte at region `0`'s `o` is in none of the site's slots. -/
-def OffSlots (K : DispSite) (c : Call) (o : Nat) : Prop :=
+@[expose] def OffSlots (K : DispSite) (c : Call) (o : Nat) : Prop :=
   ∀ s ∈ K.slots, ¬InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 (c.base + BitVec.ofNat 64 o)
 
 /-- **A frame byte from offset `16`, off the site's slots, is none of the dispatch's writes.** -/
