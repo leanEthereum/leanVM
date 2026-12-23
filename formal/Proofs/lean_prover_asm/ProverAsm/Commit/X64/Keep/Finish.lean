@@ -189,7 +189,7 @@ theorem builderAt_copy {lanes : Nat} {st : Builder} {np up : BitVec 64} {ups : L
     exact ⟨Copied.wordAt hc (by decide) hw, Copied.usize hc (by decide) h288, Copied.usize hc (by decide) h296, hm⟩
 
 /-- A builder's regions: itself and the regions of its buffers, which do not depend on where it is. -/
-theorem builderRegions_eq (p p' : BitVec 64) (np up : BitVec 64) (ups : List (BitVec 64))
+theorem builderRegions_cons (p p' : BitVec 64) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (st : Builder) :
     builderRegions p np up ups fp st = (p, builderBytes) :: (builderRegions p' np up ups fp st).tail := by
   simp only [builderRegions, List.cons_append, List.tail_cons]
@@ -378,7 +378,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     hk1 _ (hF.2.2.1.shift hon i hi)
   have hpre : FinishPre rt Sf lanes σ stB np up ups fp s1.data := by
     unfold FinishPre
-    rw [hrdi, hrsi, builderRegions_eq (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
+    rw [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
     exact ⟨rtPre_dispatch h hSf hrt1 hk1 hrsp, hdf, builderAt_copy hB1344 fun i hi => hcopy i hi,
       hframe (by decide), hframe (by decide),
       finish_regions (msg := msg) h hSf hrt1 hrsp hpw fun r hr => ⟨hpos' r hr, (hbr' r hr).1, (hbr' r hr).2.2.1⟩,
@@ -392,7 +392,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   obtain ⟨σ', t', np', hft', hpost, hno, htree, n, hnl', hnn, hhand, hkeep, hnew⟩ := hq
   rw [hft, Option.some.injEq] at hft'
   subst hft'
-  simp only [hrdi, hrsi, builderRegions_eq (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
+  simp only [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
     at hpost hno htree hkeep
   have hk12 : Kept s1.data.dmem st2.data.dmem := hpost.1.2
   -- what `finish` writes: the tree's slot and `FinW`

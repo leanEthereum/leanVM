@@ -138,12 +138,12 @@ noncomputable def cstep (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 6
     DataMem × MLoc :=
   match s.2 t with
   | some pc =>
-    ((memStep cx base uptr N cut pc s.1).1, setLoc s.2 t (some (memStep cx base uptr N cut pc s.1).2))
+    ((memStep cx base uptr N cut pc s.1).1, setAt s.2 t (some (memStep cx base uptr N cut pc s.1).2))
   | none =>
     if Skip cx p Arena s.1 t then s
     else
       ((memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t)) (claimMem cx p fa s.1 t)).1,
-        setLoc s.2 t
+        setAt s.2 t
           (some (memStep cx base uptr N cut (.start (t * 2 ^ cx.sh.b) (cx.rows t))
             (claimMem cx p fa s.1 t)).2))
 
