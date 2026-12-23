@@ -862,6 +862,18 @@ def redS (lo hi : Sym) : Sym :=
   .bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (.bin .add .W64 (sS hi) (sS hi)) lo)
     (.bin .xor .W64 (.bin .shl .W64 (sS hi) (.lit 4)) (.bin .mul .W64 (sS hi) (.lit 8)))) (sS hi)
 
+
+/-- The taken indicator `bitK (c != 0)` of the cell `c` in ghost 228, as `setne` writes it. -/
+def bitS : Sym :=
+  .bin .merge .W8 (.lit 0)
+    (.ite (.not (.cmp .eq .W64 (.bin .and .W64 (.var 228) (.var 228)) (.lit 0))) (.lit 1) (.lit 0))
+
+/-- The row's 14 values as the row's end stores them, `v` the last lookup's: the lookups' slots, the cells, the
+running product, the taken indicator. -/
+def rowVals (v : Sym) : List Sym :=
+  [.var 209, .var 208, .var 207, .var 206, .var 205, .var 228, .var 227, .var 201, .var 115, .var 112, .var 114, v,
+    .var 229, bitS]
+
 end
 
 end ProverAsm.Layout.FillJob.Jump
