@@ -26,6 +26,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.TranscriptTier (panicCountAddr)
+open ProverAsm.Statement (vtableRegions tlsIndexRegions)
 open ProverAsm.Statement.Build.X64
 open ProverAsm.Commit.X64.Keep (RtK)
 
@@ -50,23 +51,26 @@ theorem readsB_of {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scrat
   · exact .inr h
 
 /-- The bytes the fragment reads of what its start set up: `PoolReads` (`ReadsB`), the `tls_index` at
-`addrOf inTaskTlsIndexLabel` that `__tls_get_addr` reads, and the tables and constants (`buildRod`) that the fragment and its
-callees read (`.LCPI325_0` in `g_powers`' dispatch, `block_lanes_into`'s tables, the fills'). -/
+`addrOf inTaskTlsIndexLabel` that `__tls_get_addr` reads, the vtables of the jobs and the tables (`buildVtables`,
+`drain` reads a job's) and the tables and constants (`buildRod`) that the fragment and its callees read
+(`.LCPI325_0` in `g_powers`' dispatch, `block_lanes_into`'s tables, the fills'). -/
 def KeptBytes (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches)
     (d : DataMem) (q : BitVec 64) : Prop :=
-  ReadsB pool wp T cell sc d q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q ∨ InRegions buildRod q
+  ReadsB pool wp T cell sc d q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q ∨
+    InRegions (vtableRegions buildVtables ++ buildRod) q
 
 /-- `.LCPI325_0`'s bytes are among `buildRod`'s. -/
-theorem lcpi_rod {q : BitVec 64} (h : InRange (addrOf ".LCPI325_0") 16 q) : InRegions buildRod q := by
+theorem lcpi_rod {q : BitVec 64} (h : InRange (addrOf ".LCPI325_0") 16 q) :
+    InRegions (vtableRegions buildVtables ++ buildRod) q := by
   have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
-  exact ⟨_, List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
-    ((Kraken.label! t.1).toBitVec, t.2.length)) hts), h⟩
+  exact ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
+    ((Kraken.label! t.1).toBitVec, t.2.length)) hts)), h⟩
 
-/-- `buildRod`'s regions are among `BuildPre`'s read-only ones (`RodataSafe`'s). -/
-theorem rod_ro {r : BitVec 64 × Nat} (hr : r ∈ buildRod) :
+/-- The vtables' and `buildRod`'s regions are among `BuildPre`'s read-only ones (`RodataSafe`'s). -/
+theorem rod_ro {r : BitVec 64 × Nat} (hr : r ∈ vtableRegions buildVtables ++ buildRod) :
     r ∈ ProverAsm.Statement.tableRegions (buildTables ++ blockLanesTables ++ runRodata ++
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables) ++
       (ProverAsm.Statement.vtableRegions buildVtables ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ++
@@ -170,11 +174,11 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
         fun j hj hm hR => hR (hs _ (.inr ⟨i, hi, inR _ hj⟩) hm),
-      fun h => hkl _ (hlive h), hdisj, fun q hq ho => ?_⟩
+      fun h => hkl _ (hlive h), hdisj, fun q hq => ⟨fun ho => ?_, (hnown q hq).2⟩⟩
     rcases hown q ho with ho | hn
-    · exact hnown q hq ho
+    · exact (hnown q hq).1 ho
     · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      have := hsa.2.2.2.2.2.2.2.2 j hj
+      have := hsa.2.2.2.2.2.2.2.2.1 j hj
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
 
@@ -207,7 +211,7 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)))), hin⟩⟩
   · have hreg : InRegions (sc.regions T) q :=
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    exact ⟨((h.2.2.2.2.1).2.2.2 i hi).2.2.2 q hq, fun hs => hF.stackScratch hstk hs hreg,
+    exact ⟨((h.2.2.2.2.1).2.2.2 i hi).2.2.2 q hq |>.1, fun hs => hF.stackScratch hstk hs hreg,
       fun hfr => (hF.byte hfr).2 hreg, fun hin => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hreg
         ⟨_, List.mem_append_left _ hIt, hin⟩⟩
   · -- the `tls_index`, one of `BuildPre`'s regions
@@ -230,9 +234,13 @@ theorem ready_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · refine Fragment.not_apart hnw hnwS hq ?_ hap
       rw [inRange_iff hnwS, hsub]
       omega
-  · -- a table or constant, one of `BuildPre`'s read-only regions
+  · -- a vtable, a table or a constant, one of `BuildPre`'s read-only regions
     obtain ⟨r, hr, hq⟩ := hq
-    obtain ⟨-, -, hap, hby⟩ := lab_rod h hS (List.mem_append_right _ hr)
+    have hr' : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod := by
+      rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_append_left _ (List.mem_append_left _ hr)
+      · exact List.mem_append_right _ hr
+    obtain ⟨-, -, hap, hby⟩ := lab_rod h hS hr'
       (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r (rod_ro hr)).1
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact ⟨(hby j hj).1, (hby j hj).2, fun hfr => hap _ ⟨_, List.mem_cons_self, hfr⟩

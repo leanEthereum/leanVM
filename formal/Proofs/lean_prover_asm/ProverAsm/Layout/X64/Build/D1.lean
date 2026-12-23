@@ -40,13 +40,16 @@ set_option Elab.async false
 section
 variable [Host]
 
-/-- The dispatch's facts, the runtime along the fragment `R`: `PT`'s with `R` for `RunB`; the `Pool` (ghost 83)
-at `pool`, the workers (86) at `wp`, `TOPOLOGY`'s counts (84, 85) adding to `T`; `.LCPI325_0`'s base (87) its
-label. -/
+/-- The dispatch's facts, the runtime along the fragment `R`: `PT`'s with `R` for `RunB`, but the buffer only empty
+when `n = 0`; the `Pool` (ghost 83) at `pool`, the workers (86) at `wp`, `TOPOLOGY`'s counts (84, 85) adding to `T`;
+`.LCPI325_0`'s base (87) its label.
+
+The buffer's disjunct is `PT`'s weakened for `drain`: a zero-size block may be a scratch's empty line, which `drain`
+may drop from the live blocks (`RtStep`). Strengthen it back once live blocks are nonempty (`a-rtdecide`). -/
 def PR (R : RtState → MachineData → Prop) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ((PB k it m0 g d ∧ ∃ σ, R σ d ∧
-    ((g 26 = 0 ∧ g 22 = 8) ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)) ∧ g 23 = tb) ∧
+    (g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)) ∧ g 23 = tb) ∧
     g 83 = pool ∧ g 86 = wp ∧ (g 84).toNat + (g 85).toNat = T ∧ g 87 = addrOf ".LCPI325_0"
 
 /-- The facts from `cD` on: `PR` with `RunB`. -/
@@ -74,25 +77,23 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
-/-- A byte of `labR`'s regions is none of the pool's memory. -/
-theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64} (hq : InRange (addrOf x.1) x.2.2 q)
-    (hp : PoolMem pool wp T m0.dmem q) : False := by
-  have hsa := h.frame.sharedApart.1 q hp
-  have ro : ∀ r, r ∈ ProverAsm.Statement.vtableRegions buildVtables → InRange r.1 r.2 q → False :=
-    fun r hr hin => by
-      obtain ⟨j, hj, rfl⟩ := inRange_eq hin
-      exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
-        (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr)))).2 j hj).2 hp
+/-- **A byte of `labR`'s regions** is one of the statics a dispatch reads (`TOPOLOGY`'s 20 bytes, `POOL`'s 12,
+`GLOBAL_PANIC_COUNT`) or of the vtables and tables the fragment keeps. -/
+theorem lab_in {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64}
+    (hq : InRange (addrOf x.1) x.2.2 q) :
+    (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q) ∨
+    InRegions (ProverAsm.Statement.vtableRegions buildVtables ++ buildRod) q := by
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
-      InRange (addrOf l) 56 q → False := fun l hl hin =>
-    ro (addrOf l, 56) (List.mem_map_of_mem (f := fun v : Label × Nat => (addrOf v.1, v.2))
-      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l => (l, 56)) hl)))) hin
+      InRange (addrOf l) 56 q → InRegions (ProverAsm.Statement.vtableRegions buildVtables ++ buildRod) q :=
+    fun l hl hin => ⟨(addrOf l, 56), List.mem_append_left _ (List.mem_map_of_mem
+      (f := fun v : Label × Nat => (addrOf v.1, v.2))
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l => (l, 56)) hl)))), hin⟩
   simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact hsa (.inl hq)
-  · exact hsa (.inr (.inl hq))
-  · exact hsa (.inr (.inr (.inr hq)))
+  · exact .inl (.inl hq)
+  · exact .inl (.inr (.inl hq))
+  · exact .inl (.inr (.inr hq))
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
     have hts : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
         buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
@@ -101,12 +102,21 @@ theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
         (List.mem_append_left _ (List.mem_append_left _
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
     have hlen : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
-    obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-    have := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
-        ((Kraken.label! t.1).toBitVec, t.2.length)) hts)))).2 j (by rw [hlen]; exact hj)
-    exact this.2 hp
-  all_goals exact vt _ (by simp) hq
+    refine .inr ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem
+      (f := fun t : Label × List UInt8 => ((Kraken.label! t.1).toBitVec, t.2.length)) hts)), ?_⟩
+    dsimp only
+    rw [hlen]
+    exact hq
+  all_goals exact .inr (vt _ (by simp) hq)
+
+/-- A byte of `labR`'s regions is none of the pool's memory. -/
+theorem lab_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64} (hq : InRange (addrOf x.1) x.2.2 q)
+    (hp : PoolMem pool wp T m0.dmem q) : False := by
+  rcases lab_in hx hq with hs | ⟨r, hr, hin⟩
+  · exact h.frame.sharedApart.1 q hp (hs.imp_right fun hs => hs.imp_right .inr)
+  · obtain ⟨j, hj, rfl⟩ := inRange_eq hin
+    exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r (rod_ro hr)).2 j hj).2 hp
 
 /-- **The `Pool`'s bytes are none of S1's regions** at the start. -/
 theorem pool_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
@@ -467,7 +477,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · rw [hg2 26 (by decide)]; exact hB.2.2.2.2.2
     · rw [hg2 22 (by decide), hg2 26 (by decide)]
       rcases hbuf with h0 | hf
-      · exact .inl h0
+      · exact .inl h0.1
       · exact .inr (hf.keep hf.1 (hm.kept_ro hA'.wf))
     · rw [hg2 23 (by decide)]; exact h23
     · rw [h84, h85, hperf, heff, hT]
@@ -561,10 +571,16 @@ def ReadyKeptW (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratche
   ∀ q, KeptBytes pool wp T cell sc m0.dmem q → ¬ PoolW pool wp T m0.dmem q → (m0.dmem.get? q).isSome →
     d.dmem.get? q = m0.dmem.get? q
 
-/-- **The runtime along a dispatch**: `RunB` with the pool's memory written. -/
+/-- **The start's live blocks live**, but a scratch's empty line, which a `drain` may drop (`RtStep`). Weaker than
+`KeepsLive` for zero-size blocks only: strengthen it back once live blocks are nonempty (`a-rtdecide`). -/
+def LiveKept (σs σ : RtState) (T : Nat) (sc : Scratches) : Prop :=
+  ∀ b ∈ σs.live, b ∈ σ.live ∨ ∃ i < T, b = lineBlock (sc.lines i) ∧ (sc.lines i).2 = 0
+
+/-- **The runtime along a dispatch**: `RunB` with the pool's memory written, the start's live blocks live but the
+scratches' empty lines (`LiveKept`); after a `drain` too (`RunW.drain`). -/
 def RunW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ KeepsLive σs σ ∧ ReadyKeptW pool wp T cell sc m0 d
+  RtK rt σs T sc m0 σ d ∧ LiveKept σs σ T sc ∧ ReadyKeptW pool wp T cell sc m0 d
 
 end
 
@@ -585,18 +601,26 @@ def PWt (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc 
 variable {R R' : RtState → MachineData → Prop} {σs : RtState} {T : Nat} {pool wp : BitVec 64} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
+/-- **`PR` across a step to a runtime `σ'`** that keeps the ghosts below `88`, `R'` holding at `σ'` with the buffer. -/
+theorem PR.move (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j) (hdf : d'.df = d.df)
+    {σ' : RtState} (hr : R' σ' d')
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) d') :
+    PR R' σs T pool wp k tb it m0 g' d' := by
+  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, -⟩, h23⟩, h83, h86, hT, h87⟩ := hP
+  refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
+    by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
+    by rw [he 26 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
+    by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
+  rw [he 22 (by omega), he 26 (by omega)]
+  exact hbuf
+
 /-- **`PR` across a step** that keeps the ghosts below `88` and data memory, from `R` to `R'`. -/
 theorem PR.step (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
     (hdf : d'.df = d.df) (hk : Kept d.dmem d'.dmem) (hr : ∀ σ, R σ d → R' σ d') :
     PR R' σs T pool wp k tb it m0 g' d' := by
-  obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, σ, hrb, hbuf⟩, h23⟩, h83, h86, hT, h87⟩ := hP
-  refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
-    by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, σ, hr σ hrb, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
-    by rw [he 83 (by omega)]; exact h83, by rw [he 86 (by omega)]; exact h86,
-    by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
-  rw [he 22 (by omega), he 26 (by omega)]
-  exact hbuf.imp id fun hf => hf.keep hf.1 hk
+  obtain ⟨⟨⟨-, σ, hrb, hbuf⟩, -⟩, -⟩ := id hP
+  exact hP.move he hdf (hr σ hrb) (hbuf.imp id fun hf => hf.keep hf.1 hk)
 
 end
 
@@ -694,7 +718,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- `RunB` is `RunW`. -/
 theorem RunB.toW {σ : RtState} {d : MachineData} (hr : RunB rt σs T pool wp cell sc m0 σ d) :
     RunW rt σs T pool wp cell sc m0 σ d :=
-  ⟨hr.1, hr.2.1, fun q hq _ hs => hr.2.2 q hq hs⟩
+  ⟨hr.1, fun b hb => .inl (hr.2.1 b hb), fun q hq _ hs => hr.2.2 q hq hs⟩
 
 omit [Host] in
 /-- A byte of `PoolW` is the pool's memory. -/

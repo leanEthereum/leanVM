@@ -32,9 +32,6 @@ def runVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.20"
 def forEachRunLabel : Label :=
   "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness3runs_0E0BG_"
 
-/-- `parallel::drain`. -/
-def drainLabel : Label := "_RNvCsbEINLP2WzYj_8parallel5drain"
-
 /-- `run`'s job's environment (1858 to 1877, each `+ 8`): `q_keccak`'s window (`320(%rsp)`), the rounded rows
 (`328`), `50` (`336`), the blocks (`816`), no extent (`2192`, `-1`), the environment's words at `1344` (the blocks'
 address, the `Blocks`' buffer, the rows, the depth's address, the extent's, the window's, the padding's) and its
