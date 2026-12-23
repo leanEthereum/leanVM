@@ -208,7 +208,6 @@ impl<'a> Transcript<'a> {
     /// and its hashes `hash_leaf` and `hash_pair`. Each leaf is `leaf_words - row_words` zeros, then the row the proof
     /// carries. A replay hashes too, to record the paths. Every query is below `2^height`, as sampling makes it: a
     /// larger one would open the leaf at its residue.
-    #[allow(clippy::too_many_arguments)]
     pub fn open_merkle<D: Copy + PartialEq + From<[u8; N]>, const N: usize>(
         &mut self,
         root: D,
