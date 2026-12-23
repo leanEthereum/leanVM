@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.Rebase
 public import Elf.X64.Sym.Cfg.At
+public import Elf.X64.Sym.Cfg.Acc
 
 /-!
 # A 4-way Keccak-f loop, run by run

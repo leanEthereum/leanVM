@@ -164,7 +164,7 @@ end
 executor computed, and branches as `exitB k`. -/
 public theorem specB [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 12) {env : Env}
     (hwf : env.WFRo) {m : MachineData} (hm : Match env (startB k) m) :
-    Eventually (step1 Host.exe) (fun st => Match env (outB k) st.data ∧
+    Eventually (step1Env env Host.exe) (fun st => Match env (outB k) st.data ∧
       PcOk env (exitB k) (Host.addrOf (p + fullOff + 194 + blkB.length)) st)
       ⟨m, Host.addrOf (p + fullOff + 194)⟩ := by
   have hb : blkB.IsInfixAt code (fullOff + 194) := by
@@ -177,7 +177,7 @@ public theorem specB [Host] {p : Nat} (hp : Placed code p) {k : Nat} (hk : k < 1
     have h' := congrArg List.length h
     rw [blkB, List.length_drop, fullBlk_length] at h'
     exact absurd h' (by decide)
-  have := exec_sound_ro (hb.trans hp.1 hne) (runB k hk) hwf (fun _ h => nomatch h) hm
+  have := exec_soundE (hb.trans hp.1 hne) (runB k hk) hwf (fun _ h => nomatch h) hm
   simpa only [Nat.add_assoc] using this
 
 end ProverAsm.Keccak.X64.Full
