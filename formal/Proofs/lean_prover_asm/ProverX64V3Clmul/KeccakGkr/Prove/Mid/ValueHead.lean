@@ -48,7 +48,7 @@ theorem cTv_eval (env : Env) (perf eff : Nat) (hp : env.load 2 0 8 = BitVec.ofNa
   rfl
 
 /-- **`fold_reduce`'s head walk.** -/
-def valueHead : HeadCode WitnessProve.code valueSite [] where
+@[expose] def valueHead : HeadCode WitnessProve.code valueSite [] where
   jt := jt
   cuts := headCuts
   sIT := 2385
