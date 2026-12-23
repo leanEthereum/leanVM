@@ -17,8 +17,8 @@ public import ProverAsm.Heavy
 - `wk3L` from `c3L` (`Walks3L`): the loop again (`c3L`), or past it as `w3`;
 - `wk3B` from `c3B` (`Walks3B`): `block_lanes_into`'s result read, to `cD3`.
 
-Each walk is its own module and its check is decided on the compiled walk; the states are shared
-(`sym_walk_shared`).
+Each walk is its own module and its check is the kernel's on the walk's literal leaves (`rw` by the walk, then
+`decide +kernel`); the states are shared (`sym_walk_shared`).
 
 Each leaf's edge gives its target's ghosts from the leaf (`σ3L`, `σ3D`): the registers and frame words the target
 names, as the leaf holds them.
@@ -109,7 +109,7 @@ def leavesOk (o : Option (List Leaf)) (f : Leaf → Bool) : Bool :=
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk3_ok : leavesOk (run code jt cuts3 c3.i c3.S) (leaf3Ok c3) = true := by
-  heavy_decide
+  rw [wk3]; decide +kernel
 
 end
 

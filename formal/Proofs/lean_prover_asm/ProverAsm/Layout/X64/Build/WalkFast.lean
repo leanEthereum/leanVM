@@ -3,7 +3,6 @@ module
 public import ProverAsm.Layout.X64.Build.D2Cuts
 public import ProverAsm.Layout.X64.Build.WalkOk
 public import Elf.X64.Sym.Cfg.EdgeFast
-public import ProverAsm.Keccak.X64.HashMany.CallFast
 
 /-!
 # `split_stack`'s and D2's walk checks, and their forms for the kernel
@@ -11,7 +10,7 @@ public import ProverAsm.Keccak.X64.HashMany.CallFast
 `walkOkS` (S2's allocations), `walkOkB` (its placements) and `walkOkD` (D2) check every leaf of a cut's walk
 (`leafOkS`, `leafOkB`, `leafOkD`). The kernel checks them (`decide +kernel`) in their fast forms `walkOkSF`,
 `walkOkBF`, `walkOkDF`: each edge's words by `edgeOkF 93` (every edge ghost from 93 on), else by `edgeOk2`, a call
-by `callOkF` (`ProverAsm.Keccak.X64.HashMany`), else by `callOk2`, and
+with no results by `callOkF 93`, else by `callOk2`, and
 `walkOkS_of_F`, `walkOkB_of_F`, `walkOkD_of_F` give the checks back.
 -/
 
@@ -129,7 +128,52 @@ theorem walkOkS_of_F {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} (h : wal
     exact List.all_eq_true.mpr fun lf hl => leafOkS_of_F (List.all_eq_true.mp h lf hl)
   · cases h
 
-/-- `callOkB` with the call by `callOkF` (one overlap search a word) first. -/
+/-- `cwordOk2` for a call with no results, its kept words by `wordOkF`. -/
+def cwordOkF (k0 : Nat) (σ : List (Nat × Sym)) (A B : Cut) (S : SState) (clim : List (Nat × Nat × Nat)) (p : Nat)
+    (w : Write) : Bool :=
+  (decide (w.r < p) && decide (w.off + w.n ≤ sizeAt B w.r) && wordOkF k0 σ A B S w &&
+    match rmap σ [] A B w.r with
+    | some r' => avoid A r' w.off (w.off + w.n) clim
+    | none => false) ||
+  (decide (p ≤ w.r) && copyWord σ [] A B S [] w) || resWord σ [] [] [] A B p w
+
+/-- `callOk2` for a call with no results and no copies, its kept words by `cwordOkF`, `σ`'s ghosts all from
+`k0 ≥ 18`. -/
+def callOkF (k0 : Nat) (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)
+    (lim clim : List (Nat × Nat × Nat)) : Bool :=
+  (Nat.ble 18 k0 && σ.all (fun q => Nat.ble k0 q.1)) &&
+    B.regs.all (cregOk2 σ [] [] A.toCut B.toCut S) && B.vregs.isEmpty &&
+    B.words.all (cwordOkF k0 σ A.toCut B.toCut S clim p) &&
+    inherits σ [] A.toCut B.toCut p && roOk σ [] A.toCut B.toCut p && writesWithin S lim &&
+    bornOk σ [] A B p && labelsOk σ [] A B && newDirty B p && newRw B p
+
+theorem cwordOk2_of_F {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut} {S : SState} {clim : List (Nat × Nat × Nat)}
+    {p : Nat} (hk : σ.all (fun q => Nat.ble k0 q.1) = true) {w : Write} (h : cwordOkF k0 σ A B S clim p w = true) :
+    cwordOk2 σ [] [] A B S clim [] p w = true := by
+  unfold cwordOkF at h
+  unfold cwordOk2
+  simp only [exOf, List.map_nil, List.append_nil, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
+  rcases h with (⟨⟨⟨ha, hb⟩, hc⟩, hm⟩ | h) | h
+  · exact Or.inl (Or.inl ⟨⟨⟨ha, hb⟩, wordOk_of_wordOkF hk hc⟩, hm⟩)
+  · exact Or.inl (Or.inr h)
+  · exact Or.inr h
+
+/-- **The fast call check implies `callOk2`** (no results, no copies). -/
+theorem callOk2_of_F {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
+    {lim clim : List (Nat × Nat × Nat)} (h : callOkF k0 σ A B p S lim clim = true) :
+    callOk2 σ [] [] A B p S lim clim [] = true := by
+  unfold callOkF at h
+  unfold callOk2
+  simp only [exOf, List.map_nil, List.append_nil, List.all_nil, Bool.and_true, Bool.and_eq_true] at h ⊢
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h18, hk⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
+  refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨List.all_eq_true.mpr fun q hq => ?_, h2⟩, h3⟩,
+    List.all_eq_true.mpr fun w hw => cwordOk2_of_F hk (List.all_eq_true.mp h4 w hw)⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩,
+    h10⟩, h11⟩
+  have := List.all_eq_true.mp hk q hq
+  simp only [Nat.ble_eq] at h18 this
+  simpa using (by omega : 18 ≤ q.1)
+
+/-- `callOkB` with the call by `callOkF 93` first when it has no results. -/
 def callOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (l : Label) (r : Nat) (S : SState) :
     Bool :=
   r == A.ret && match tgt r with
@@ -137,7 +181,7 @@ def callOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × 
         let σ := σB e S
         let ex := exOf e.res e.resM
         let p := pB σ ex A e.B
-        (Keccak.X64.HashMany.callOkF σ e.res e.resM A e.B p S lim e.clim [] ||
+        ((e.res.isEmpty && e.resM.isEmpty && callOkF 93 σ A e.B p S lim e.clim) ||
             callOk2 σ e.res e.resM A e.B p S lim e.clim []) &&
           (covL A p (A.dirty ++ e.clim)).all (covered σ ex A e.B)
     | none => false
@@ -152,11 +196,15 @@ theorem callOkB_of_F {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat ×
   split at h2
   · rename_i e he
     rw [he]
-    simp only [Bool.and_eq_true, Bool.or_eq_true] at h2 ⊢
-    exact ⟨h2.1, h2.2.1.elim Keccak.X64.HashMany.callOk2_of_callOkF id, h2.2.2⟩
+    simp only [Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff] at h2 ⊢
+    refine ⟨h2.1, ?_, h2.2.2⟩
+    rcases h2.2.1 with ⟨⟨hr, hm⟩, hf⟩ | hc
+    · rw [hr, hm] at hf ⊢
+      exact callOk2_of_F hf
+    · exact hc
   · cases h2
 
-/-- `leafOkB` with each edge by `edgeOkF 93` first, each call by `callOkF` first. -/
+/-- `leafOkB` with each edge by `edgeOkF 93` first, each call with no results by `callOkF 93` first. -/
 def leafOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i =>

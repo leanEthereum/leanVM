@@ -36,7 +36,7 @@ def stopOk (d : Nat) : Bool :=
 
 /-- Every stop site's walk reaches only calls of stop entries. -/
 theorem stops_ok : stopSites.all stopOk = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

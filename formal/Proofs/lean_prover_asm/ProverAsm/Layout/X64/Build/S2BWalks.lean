@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.X64.Build.WalkFast
+public import ProverAsm.Layout.X64.Build.S2BChk
 
 /-!
 # `split_stack` (S2), its placements: the single cuts' walk checks
@@ -17,8 +17,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-theorem w829P_ok : walkOkB c829P tgt829 = true :=
-  walkOkB_of_F (by decide +kernel)
+/-- `c829P`'s walk, with the scan's start's check `f829` (`walkOkBG`). -/
+theorem w829P_ok : walkOkBG c829P tgt829 f829 = true := by
+  decide +kernel
 theorem w907_ok : walkOkB c907 tgt907 = true :=
   walkOkB_of_F (by decide +kernel)
 theorem wSort_ok : walkOkB cSort tgtSort = true :=
