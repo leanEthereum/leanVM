@@ -40,8 +40,8 @@ every column with a window: `Model.Witness.Tables.Check`). The execution's memor
   directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
   `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
   `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
-  branch states it). The runtime's (`Contracts`) are the end theorem's. The other callees' contracts, and `BuildSpec`,
-  which takes them all, are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
+  branch states it). The other callees' contracts, and `BuildSpec`, which takes them all and the runtime's
+  (`Contracts`), are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
   called: the pool is set up between two dispatches (`PoolReady`), its locks free.
 -/
 
