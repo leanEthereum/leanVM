@@ -39,144 +39,127 @@ abbrev rMC3 : GRecs := { named := true, fl := some flM3 }
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **`memory_cols(address, cnt, &[v])`** from a cut `A` of G (no blocks besides the result's buffer) to `B`, JUMP's
-`Flushes` `f` at the frame's 280, the address `fA` the one form, at the frame's 408 (height `0`), the column `v` at
-the frame's 200: `f` with the row `memory_cols` appends. -/
+omit [Host] in
+/-- One word, a slice of one. -/
+theorem natsAt_one {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) : NatsAt d a [v] := fun i hi => by
+  obtain rfl : i = 0 := by simpa using hi
+  simpa [off] using h
+
+/-- **`memory_cols(address, cnt, columns)`**, from a cut `A` of G (no blocks besides the result's buffer) to `B`: the
+records `r0` (the `Flushes` `f` at the frame's `r0.fo`, no vector), the forms `fs0`, then the address `fA` at the
+frame's `oa` (height `0`), the columns `cs` at the frame's `oc`: `f` with the row `memory_cols` appends, the address
+freed (`g_rows`). -/
 theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true)
     (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs.take 10) (hAl : A.labels = labsG) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) (hborn : ∀ j ∈ A.born, j = 6)
     (h6 : ∀ g, (A.regions g)[6]? = some (g 22, 624)) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
-    {f : FlushesRs} {fA : FormRs} {cnt v : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {r0 : GRecs} {f : FlushesRs} (hfl0 : r0.fl = some f) {fs0 : List (Nat × FormRs)}
+    {fA : FormRs} {oa oc cnt : Nat} {cs : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call memoryColsLabel B.i))
-    (hF : GFacts rt σ0 m0 n { named := true, fl := some f, fs := [(408, fA)] } [] g st1.data)
+    (hF : GFacts rt σ0 m0 n { r0 with fs := fs0 ++ [(oa, fA)] } [] g st1.data)
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
+    (hw : ∀ w ∈ [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
+    (hwp : [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A B 10 Sy lim
-      ([(280, 48), (408, 24), (200, 8)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
-    (hcv : (A.dirty ++ lim ++ [(280, 48), (408, 24), (200, 8)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (coveredP [] (exOf [] []) A B 10) = true)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 280))
-    (hrsi : Sy.reg .rsi = some (.ptr 0 408)) (hrcx : Sy.reg .rcx = some (.ptr 0 200))
-    (hrdx : (reg st1.data .rdx).toNat = cnt) (hr8 : (reg st1.data .r8).toNat = 1)
-    (hv : UsizeAt st1.data.dmem (off (fr0 m0) 200) v) (hH : UsizeAt st1.data.dmem (off (fr0 m0) 416) 0) :
+      ([(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
+    (hcv : (A.dirty ++ lim ++ [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)].map fun w : Nat × Nat =>
+      (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) A B 10) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 r0.fo))
+    (hrsi : Sy.reg .rsi = some (.ptr 0 oa)) (hrcx : Sy.reg .rcx = some (.ptr 0 oc))
+    (hrdx : (reg st1.data .rdx).toNat = cnt) (hr8 : (reg st1.data .r8).toNat = cs.length)
+    (hv : NatsAt st1.data.dmem (off (fr0 m0) oc) cs) (hH : UsizeAt st1.data.dmem (off (fr0 m0) (oa + 8)) 0)
+    (hrec : ∀ q ∈ ({ r0 with fl := none, fs := fs0 } : GRecs).recs,
+      ∀ w ∈ [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
+    (hrec2 : ∀ q ∈ ({ r0 with fl := none, fs := fs0 } : GRecs).recs, q.1 + q.2 ≤ 2072)
+    (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
-      (GFacts rt σ0 m0 n { named := true, fl := some (f.memoryCols fA cnt [v]) } []) g' st2) st1 := by
+      (GFacts rt σ0 m0 n { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →
       reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o hr => by
     rw [show reg st1.data r = _ from hm.regs r _ hr]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 ((o : Nat) : Int) = _
     rw [BitVec.ofInt_natCast, Env.base_eq hb0]
-  have hrdi1 := hreg .rdi 280 hrdi
-  have hrsi1 := hreg .rsi 408 hrsi
-  have hrcx1 := hreg .rcx 200 hrcx
-  -- the records' shape: one form
-  have hshape : ∀ s, GAt { named := true, fl := some f, fs := [(408, fA)] } st1.data.dmem (fr0 m0) s →
-      ∃ t0, s.forms = [t0] ∧ s.vecs = [] ∧ s.forms.getD 0 none = t0 := fun s hat => by
-    obtain ⟨t0, ht0⟩ := List.length_eq_one_iff.mp hat.2.2.2.1
-    exact ⟨t0, ht0, List.length_eq_zero_iff.mp hat.1.2.1, by rw [ht0]; rfl⟩
-  refine Eventually.mono (g_callG (Sr := memoryColsStack Sr 0) (l := memoryColsLabel) (B := B) (σs := [])
-    (res := []) (padF := fun _ => []) (rk := { named := true })
-    (r' := { named := true, fl := some (f.memoryCols fA cnt [v]) }) (ws := [(280, 48), (408, 24), (200, 8)])
+  have hrdi1 := hreg .rdi _ hrdi
+  have hrsi1 := hreg .rsi oa hrsi
+  have hrcx1 := hreg .rcx oc hrcx
+  -- the records' shape: the address last
+  have hsplit : ∀ s, GAt { r0 with fs := fs0 ++ [(oa, fA)] } st1.data.dmem (fr0 m0) s →
+      GAt { r0 with fs := fs0 } st1.data.dmem (fr0 m0) { s with forms := s.forms.take fs0.length } ∧
+        FormAt st1.data.dmem (off (fr0 m0) oa) fA ((s.forms.drop fs0.length).headD none) ∧
+        s.blocks { r0 with fs := fs0 ++ [(oa, fA)] } = GShape.blocks { r0 with fs := fs0 }
+          { s with forms := s.forms.take fs0.length } ++ formBlocks ((s.forms.drop fs0.length).headD none) :=
+    fun s hat => by
+      obtain ⟨hat0, hl, hts, hbs⟩ := GAt.split (rk := { r0 with fs := fs0 }) hat
+      obtain ⟨t, ht⟩ := List.length_eq_one_iff.mp hl
+      have := hts 0 (by simp) (by simp [ht])
+      simp only [ht] at this hbs ⊢
+      exact ⟨hat0, this, by simpa using hbs⟩
+  have hkeep : ∀ s, GAt { r0 with fs := fs0 } st1.data.dmem (fr0 m0) s →
+      GAt { r0 with fl := none, fs := fs0 } st1.data.dmem (fr0 m0) s := fun s h =>
+    ⟨h.1, h.2.1, fun _ h => by simp at h, h.2.2.2⟩
+  refine g_rows (S' := memoryColsStack Sr 0) (l := memoryColsLabel)
     (Pc := fun σ s => MemoryColsPre rt (memoryColsStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length
-      f.pull.length fA (s.forms.getD 0 none) [v])
+      f.pull.length fA ((s.forms.drop fs0.length).headD none) cs)
     (Qc := fun σ s => MemoryColsPost rt (memoryColsStack Sr 0) σ s.fl.push.buf s.fl.pull.buf f.push.length
-      f.pull.length fA (s.forms.getD 0 none) [v])
-    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl hBal hBb hbn hA hm hpc hF
-    (by decide) hok hcv hrsp (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
-    (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
-    fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
+      f.pull.length fA ((s.forms.drop fs0.length).headD none) cs)
+    (r := { r0 with fs := fs0 ++ [(oa, fA)] })
+    (rk := { r0 with fl := none, fs := fs0 }) (push := (rowOf (({} : FlushesRs).memoryCols fA cnt cs)).1)
+    (pull := (rowOf (({} : FlushesRs).memoryCols fA cnt cs)).2)
+    (X := fun s => formBlocks ((s.forms.drop fs0.length).headD none))
+    (sk := fun s => { s with forms := s.forms.take fs0.length }) (ws := [(oa, 24), (oc, 8 * cs.length)])
+    (fun σ s => hmc _ 0 σ _ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn hfl0 rfl rfl rfl hA hm hpc
+    hF (fun s hat => ?_) (fun s hat j hj b sz hb i hi => ?_) (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2
+    hg (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_) (fun σ s d2 hq => ?_)
+  · -- the records the call keeps
+    obtain ⟨hat0, -, hbs⟩ := hsplit s hat
+    refine ⟨hkeep _ hat0, ?_⟩
+    rw [hbs]
+    refine List.perm_iff_count.mpr fun a => ?_
+    simp [GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hfl0, List.count_append]
+    omega
+  · -- the born region: the result's buffer
+    obtain rfl := hborn j hj
+    rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨_, List.mem_cons_self, inRange_add hi⟩
   · -- `memory_cols`' precondition
-    obtain ⟨t0, hst, hv0, hge⟩ := hshape s hat
-    obtain ⟨-, -, hfl, -, hfs⟩ := hat
-    obtain ⟨hfl, hcap⟩ := hfl f rfl
-    have hfA : FormAt st1.data.dmem (off (fr0 m0) 408) fA t0 := by
-      have := (hfs 0 (by simp) (by simp [hst])).1
-      simpa [hst] using this
-    let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0
-    let rest := (g 22, 624) :: (tabsBlocks s.t ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
-      s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks)
-    have hL : ([] ++ (g 22, 624) :: s.blocks { named := true, fl := some f, fs := [(408, fA)] }).Perm
-        (bl ++ rest) := List.perm_iff_count.mpr fun a => by
-      simp [bl, rest, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hst, List.count_append,
+    obtain ⟨hat0, hfA, hbs⟩ := hsplit s hat
+    obtain ⟨hfl, hcap⟩ := hat.2.2.1 f hfl0
+    let tA := (s.forms.drop fs0.length).headD none
+    let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks tA
+    let rest := (g 22, 624) :: (rowsBlocks s.fl ++
+      GShape.blocks { r0 with fl := none, fs := fs0 } { s with forms := s.forms.take fs0.length })
+    have hL : ([] ++ (g 22, 624) :: s.blocks { r0 with fs := fs0 ++ [(oa, fA)] }).Perm (bl ++ rest) := by
+      rw [List.nil_append, hbs]
+      refine List.perm_iff_count.mpr fun a => ?_
+      simp [bl, rest, tA, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hfl0, List.count_append,
         List.count_cons]
       omega
-    have hsub : ∀ x ∈ bl, x ∈ [] ++ (g 22, 624) :: s.blocks { named := true, fl := some f, fs := [(408, fA)] } :=
+    have hsub : ∀ x ∈ bl, x ∈ [] ++ (g 22, 624) :: s.blocks { r0 with fs := fs0 ++ [(oa, fA)] } :=
       fun x hx => hL.mem_iff.mpr (List.mem_append_left _ hx)
     have hbp : bl.Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 :=
       ((hL.pairwise_iff fun {a b} h => apart_symm h).mp (live_pairwise hrt hperm)).sublist
         (List.sublist_append_left _ _)
     obtain ⟨hE, hSelf, hArgs, hCon⟩ := flushesArgs_of hpre hSr hrt hrsp1 hk0 hdf hrod
-      (ws := [(280, 48), (408, 24), (200, 8)]) (by decide) (by decide) hfl hcap (bl := formBlocks t0)
+      (ws := [(r0.fo, 48), (oa, 24), (oc, 8 * cs.length)]) hw hwp hfl hcap (bl := formBlocks tA)
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩)
       (fun x hx => formBlocks_pos hx) hbp
-    show MemoryColsPre rt (memoryColsStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length f.pull.length fA
-      (s.forms.getD 0 none) [v] st1.data
-    rw [hge]
+    show MemoryColsPre rt (memoryColsStack Sr 0) 0 σ s.fl.push.buf s.fl.pull.buf f.push.length f.pull.length fA tA
+      cs st1.data
     unfold MemoryColsPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, fun i hi => ?_, hr8, hArgs, hCon⟩
-    · obtain rfl : i = 0 := by omega
-      rw [Term.off_add]
-      exact hH
-    · obtain rfl : i = 0 := by simpa using hi
-      rw [Term.off_add]
-      exact hv
-  · -- the call takes JUMP's `Flushes`' buffers and the address, keeps its rows, the tables and the columns
-    obtain ⟨t0, hst, hv0, hge⟩ := hshape s hat
-    obtain ⟨⟨ht, -, -⟩, hcol, hfl, -, -⟩ := hat
-    obtain ⟨hfl, -⟩ := hfl f rfl
-    let gone := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0
-    let Y := s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks
-    have hgo : ∀ {a}, InRegions (s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24) a → InRegions gone a :=
-      fun h => h.imp fun y hy => ⟨List.mem_append_left _ hy.1, hy.2⟩
-    refine ⟨{ s with forms := [] }, gone, Y, ⟨⟨ht, by simp [hv0], fun i h => absurd h (Nat.not_lt_zero _)⟩, hcol,
-      fun f hf => absurd hf (by simp), rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩,
-      List.perm_iff_count.mpr fun a => ?_, fun j hj b sz hb i hi => ?_, fun σ d2 hq => ?_⟩
-    · simp [gone, Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hst, List.count_append]
-      omega
-    · obtain rfl := hborn j hj
-      rw [h6, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      exact ⟨_, List.mem_cons_self, inRange_add hi⟩
-    beta_reduce at hq
-    rw [hge] at hq
-    obtain ⟨σ', bP', bL', sP, sL, hpost, hvP, hvL, hcP, hcL, hbyP, hbyL, hfP, hfL, hrest⟩ := hq
-    dsimp only at hrest
-    obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
-    refine ⟨σ', bP'.block 24 ++ bL'.block 24 ++ (sP.blocks ++ sL.blocks), _, hpost, fun a h => ?_,
-      fun a h hg => ?_, ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩, fun b hb i hi => ?_,
-      hdf2, fun hagY hat2 => ?_⟩
-    · rcases h with h | h
-      · exact .inl ⟨(280, 48), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
-      · exact .inr h
-    · rcases h with h | h
-      · exact hno a ⟨(reg st1.data .rdi, 48), List.mem_cons_self, h⟩
-      · exact absurd h hg
-    · rcases List.mem_append.mp hb with hb | hb
-      · rcases List.mem_append.mp hb with hb | hb
-        · rcases hbP with rfl | hbP
-          · exact .inr (.inr (hgo ⟨b, List.mem_append_left _ hb, inRange_add hi⟩))
-          · exact ((hbP b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
-        · rcases hbL with rfl | hbL
-          · exact .inr (.inr (hgo ⟨b, List.mem_append_right _ hb, inRange_add hi⟩))
-          · exact ((hbL b hb).2.2 i hi).1.imp_right (Or.imp_right hgo)
-      · exact ((hfr b hb).2.2 i hi).1.imp_right (Or.imp_right fun h =>
-          h.imp fun y hy => ⟨List.mem_append_right _ hy.1, hy.2⟩)
-    · -- JUMP's `Flushes` with its new row
-      rw [hrdx] at hfP hfL
-      rw [hrdi1] at hvP hvL
-      have hfl2 := hfl.pair (d' := d2.dmem) (FormssAt.mapped hfl.1) (FormssAt.mapped hfl.2) hagY hvP hvL hbyP hbyL
-        hfP hfL
-      refine ⟨⟨s.t, s.cols, s.names, ⟨⟨bP', s.fl.push.rows ++ [sP]⟩, ⟨bL', s.fl.pull.rows ++ [sL]⟩⟩, [], s.vecs⟩,
-        ⟨hat2.1, hat2.2.1, fun f' hf => ?_, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, ?_⟩
-      · obtain rfl := Option.some.inj hf
-        exact ⟨hfl2, hcP, hcL⟩
-      · refine List.perm_iff_count.mpr fun a => ?_
-        simp [Y, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, List.count_append]
-        omega
+    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hArgs, hCon⟩
+    obtain rfl : i = 0 := by omega
+    rw [Term.off_add]
+    exact hH
+  · -- `memory_cols`' postcondition, its row
+    simp only [MemoryColsPost, hrdx, hrdi1] at hq
+    exact hq
 
 /-! ## `memory_cols(prod(fp, o_c, 0), …)` -/
 
@@ -327,8 +310,10 @@ theorem gD8_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memory
   have hr8 : (reg st1.data .r8).toNat = 1 := by
     rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr6]
     rfl
-  exact g_memCols hmc hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) hA hm hpc hF
-    hrod gD8_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 hv hH
+  exact g_memCols (fs0 := []) (r0 := rBC) (oa := 408) (oc := 200) (cs := [5]) hmc hSr hpre hA0
+    (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) rfl hA hm hpc hF hrod (by decide)
+    (by decide) gD8_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 (natsAt_one hv) hH
+    (by decide) (by decide)
 
 /-! ## `memory_cols(prod(fp, o_d, 0), …)` -/
 
@@ -479,8 +464,10 @@ theorem gD9_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memory
   have hr8 : (reg st1.data .r8).toNat = 1 := by
     rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr6]
     rfl
-  exact g_memCols hmc hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) hA hm hpc hF
-    hrod gD9_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 hv hH
+  exact g_memCols (fs0 := []) (r0 := rMC1) (oa := 408) (oc := 200) (cs := [6]) hmc hSr hpre hA0
+    (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) rfl hA hm hpc hF hrod (by decide)
+    (by decide) gD9_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 (natsAt_one hv) hH
+    (by decide) (by decide)
 
 /-! ## `memory_cols(prod(fp, o_f, 0), …)` -/
 
@@ -631,8 +618,10 @@ theorem gD10_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memor
   have hr8 : (reg st1.data .r8).toNat = 1 := by
     rw [show reg st1.data .r8 = _ from hm.regs .r8 _ hr6]
     rfl
-  exact g_memCols hmc hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) hA hm hpc hF
-    hrod gD10_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 hv hH
+  exact g_memCols (fs0 := []) (r0 := rMC2) (oa := 408) (oc := 200) (cs := [7]) hmc hSr hpre hA0
+    (by decide) rfl rfl rfl rfl rfl (by decide) (by decide) (fun _ => rfl) rfl hA hm hpc hF hrod (by decide)
+    (by decide) gD10_call (by decide) hr1 hr2 hr3 hr5 hrdx hr8 (natsAt_one hv) hH
+    (by decide) (by decide)
 
 end
 
