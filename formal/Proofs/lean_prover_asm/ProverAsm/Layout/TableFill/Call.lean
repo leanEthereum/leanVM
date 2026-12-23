@@ -101,6 +101,8 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
     FillCtxAt d c.ctx c.kind c.a ∧ WindowsAt d c.wsl c.a.windows
   readsMapped : ∀ p, c.a.reads p → (c.m0.dmem.get? p).isSome
   keccakIn : c.kind = .keccak → 25 * c.a.height ≤ c.a.inputs.size
+  winsH : ∀ w ∈ c.a.windows, w.2 = 0 ∨ w.2 = c.a.height
+  rowsLe : fillRows c.kind c.a.trace ≤ c.a.height
   readsOff : ∀ p, c.a.reads p → ¬ c.σ.own p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p ∧
     ¬ PoolMem c.pool c.wp c.T c.m0.dmem p ∧ ¬ InRegions (c.sc.regions c.T) p ∧ GotApart p 1 ∧
     ¬ InRange gtA 56 p ∧ ¬ InRegions (gPowBlocks c.m0.dmem) p
@@ -160,9 +162,9 @@ theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T 
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m0 : MachineData}
     (h : TableFillPre rt S σ T pool wp cell tb sc kind a m0) : Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43⟩ := h
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43⟩
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45⟩
 
 end
 
