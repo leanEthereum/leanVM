@@ -1340,14 +1340,265 @@ theorem wC9_call :
         (.lit 8)) 8) := by
   decide +kernel
 
-/-- **Site 9's walks store the row's fifteen values** at `344(%rsp)` (region 0's `352`), column `c`'s at `256 c + 8 j`;
-RSP the frame's. -/
-theorem w9_stores :
-    Block.storesOk wG9.S0.mem 0 352 (.var 26) (rowS (.load 7 0 8)) = true ∧
-      Block.storesOk wR9.S0.mem 0 352 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true ∧
-      Block.storesOk wLo9.S0.mem 0 352 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true ∧
-      wG9.S0.reg .rsp = some (.ptr 0 8) ∧ wR9.S0.reg .rsp = some (.ptr 0 8) ∧ wLo9.S0.reg .rsp = some (.ptr 0 8) := by
+/-! ## Site 9's row stores, column by column (one kernel check each) -/
+
+/-- Fifteen columns' facts. -/
+theorem cols15 {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3) (h4 : P 4) (h5 : P 5) (h6 : P 6)
+    (h7 : P 7) (h8 : P 8) (h9 : P 9) (h10 : P 10) (h11 : P 11) (h12 : P 12) (h13 : P 13) (h14 : P 14) :
+    ∀ c < 15, P c := by
+  intro c hc
+  rcases (by omega : c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 ∨ c = 4 ∨ c = 5 ∨ c = 6 ∨ c = 7 ∨ c = 8 ∨ c = 9 ∨ c = 10 ∨
+    c = 11 ∨ c = 12 ∨ c = 13 ∨ c = 14) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+
+theorem wG9_c0 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 0) (.var 26)
+      ((rowS (.load 7 0 8)).getD 0 (.lit 0)) k) = true := by
   decide +kernel
+
+theorem wG9_c1 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 1) (.var 26)
+      ((rowS (.load 7 0 8)).getD 1 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c2 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 2) (.var 26)
+      ((rowS (.load 7 0 8)).getD 2 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c3 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 3) (.var 26)
+      ((rowS (.load 7 0 8)).getD 3 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c4 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 4) (.var 26)
+      ((rowS (.load 7 0 8)).getD 4 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c5 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 5) (.var 26)
+      ((rowS (.load 7 0 8)).getD 5 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c6 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 6) (.var 26)
+      ((rowS (.load 7 0 8)).getD 6 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c7 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 7) (.var 26)
+      ((rowS (.load 7 0 8)).getD 7 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c8 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 8) (.var 26)
+      ((rowS (.load 7 0 8)).getD 8 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c9 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 9) (.var 26)
+      ((rowS (.load 7 0 8)).getD 9 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c10 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 10) (.var 26)
+      ((rowS (.load 7 0 8)).getD 10 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c11 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 11) (.var 26)
+      ((rowS (.load 7 0 8)).getD 11 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c12 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 12) (.var 26)
+      ((rowS (.load 7 0 8)).getD 12 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c13 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 13) (.var 26)
+      ((rowS (.load 7 0 8)).getD 13 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wG9_c14 :
+    ((List.range 32).all fun k => Block.slotOk wG9.S0.mem 0 (352 + 256 * 14) (.var 26)
+      ((rowS (.load 7 0 8)).getD 14 (.lit 0)) k) = true := by
+  decide +kernel
+
+/-- **Site 9's walk from `gpow[x]`'s load stores the row's fifteen values** at `344(%rsp)` (region 0's `352`), column
+`c`'s at `256 c + 8 j`; RSP the frame's. -/
+theorem wG9_stores :
+    Block.storesOk wG9.S0.mem 0 352 (.var 26) (rowS (.load 7 0 8)) = true ∧
+      wG9.S0.reg .rsp = some (.ptr 0 8) :=
+  ⟨Block.storesOk_of_cols (cols15 wG9_c0 wG9_c1 wG9_c2 wG9_c3 wG9_c4 wG9_c5 wG9_c6 wG9_c7
+    wG9_c8 wG9_c9 wG9_c10 wG9_c11 wG9_c12 wG9_c13 wG9_c14), by decide +kernel⟩
+
+theorem wR9_c0 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 0) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 0 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c1 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 1) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 1 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c2 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 2) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 2 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c3 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 3) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 3 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c4 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 4) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 4 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c5 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 5) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 5 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c6 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 6) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 6 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c7 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 7) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 7 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c8 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 8) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 8 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c9 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 9) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 9 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c10 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 10) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 10 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c11 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 11) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 11 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c12 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 12) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 12 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c13 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 13) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 13 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wR9_c14 :
+    ((List.range 32).all fun k => Block.slotOk wR9.S0.mem 0 (352 + 256 * 14) (.var 26)
+      ((rowS (Block.redS (.var 44) (.var 45))).getD 14 (.lit 0)) k) = true := by
+  decide +kernel
+
+/-- **Site 9's walk after `clmul` stores the row's fifteen values** at `344(%rsp)` (region 0's `352`), column
+`c`'s at `256 c + 8 j`; RSP the frame's. -/
+theorem wR9_stores :
+    Block.storesOk wR9.S0.mem 0 352 (.var 26) (rowS (Block.redS (.var 44) (.var 45))) = true ∧
+      wR9.S0.reg .rsp = some (.ptr 0 8) :=
+  ⟨Block.storesOk_of_cols (cols15 wR9_c0 wR9_c1 wR9_c2 wR9_c3 wR9_c4 wR9_c5 wR9_c6 wR9_c7
+    wR9_c8 wR9_c9 wR9_c10 wR9_c11 wR9_c12 wR9_c13 wR9_c14), by decide +kernel⟩
+
+theorem wLo9_c0 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 0) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 0 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c1 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 1) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 1 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c2 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 2) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 2 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c3 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 3) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 3 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c4 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 4) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 4 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c5 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 5) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 5 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c6 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 6) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 6 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c7 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 7) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 7 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c8 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 8) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 8 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c9 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 9) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 9 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c10 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 10) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 10 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c11 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 11) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 11 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c12 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 12) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 12 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c13 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 13) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 13 (.lit 0)) k) = true := by
+  decide +kernel
+
+theorem wLo9_c14 :
+    ((List.range 32).all fun k => Block.slotOk wLo9.S0.mem 0 (352 + 256 * 14) (.var 26)
+      ((rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)).getD 14 (.lit 0)) k) = true := by
+  decide +kernel
+
+/-- **Site 9's walk from `TABLES[0][x]`'s load stores the row's fifteen values** at `344(%rsp)` (region 0's `352`),
+column `c`'s at `256 c + 8 j`; RSP the frame's. -/
+theorem wLo9_stores :
+    Block.storesOk wLo9.S0.mem 0 352 (.var 26) (rowS (.loadx 7 0 (.bin .mul .W64 (.var 50) (.lit 8)) 8)) = true ∧
+      wLo9.S0.reg .rsp = some (.ptr 0 8) :=
+  ⟨Block.storesOk_of_cols (cols15 wLo9_c0 wLo9_c1 wLo9_c2 wLo9_c3 wLo9_c4 wLo9_c5 wLo9_c6 wLo9_c7
+    wLo9_c8 wLo9_c9 wLo9_c10 wLo9_c11 wLo9_c12 wLo9_c13 wLo9_c14), by decide +kernel⟩
 
 end
 
