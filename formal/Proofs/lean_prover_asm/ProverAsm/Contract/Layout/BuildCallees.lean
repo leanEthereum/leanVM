@@ -329,6 +329,13 @@ def SelfAt (d : DataMem) (a : BitVec 64) : TableKind → Prop
   | .arith isXor => BytesAt d a [boolByte isXor]
   | _ => True
 
+/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
+constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
+def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowInitVtableLabel, 40)]
+
 /-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
 round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
 the placed image alone (the prover's placement proves it for the concrete image). -/
@@ -361,7 +368,8 @@ the round constants, `TABLES`' initializer's vtable, `TABLES`' 56 bytes and its 
 the workers' scratches (`OffRt`, as `drain`'s and the trampolines' contracts ask of the job's bytes and heap), off
 the stack and apart from `ws`, the read-only data not wrapping around and apart from `TABLES`' 56 bytes
 (`FillRodataPlaced`, the placed image's): the statics by the placed image, the buffers because no scratch line is one of them (before `TABLES` is
-built, `gPowBlocks m` is empty, so the buffers' half is vacuous); the pool's memory and the statics a
+built, `gPowBlocks m` is empty, so the buffers' half is vacuous); `TABLES`' buffers apart from the fills' read-only data
+(`fillRodata`; vacuous before `TABLES` is built); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
@@ -399,7 +407,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
           (addrOf gPowInitVtableLabel, 40), (gt, 56)] ++ gPowBlocks m.dmem) p →
       OffRt σ T sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
-    FillRodataPlaced ∧
+    FillRodataPlaced ∧ RegionsApart (gPowBlocks m.dmem) fillRodata ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
 /-- A byte the context determines is not `IN_TASK`'s: `IN_TASK`'s byte is among `TableFillPre`'s `ws`. -/
@@ -531,13 +539,6 @@ def FillEnvAt (d : DataMem) (kind : TableKind) (y : FillEnv) (a : FillArgs) : Pr
       (List.replicate ProverAsm.Model.Witness.Tables.runRows (kind.padding.getD c 0))) ∧
     ∀ i (h : i < a.windows.length), ProverAsm.Runtime.WordAt d (off y.wo (16 * i)) 1 (if a.windows[i].2 = 0 then 0 else 1) ∧
       (a.windows[i].2 ≠ 0 → UsizeAt d (off y.wo (16 * i + 8)) a.windows[i].1.toNat)
-
-/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
-constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
-def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
-    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
-      (addrOf gPowInitVtableLabel, 40)]
 
 /-- The bytes a fill's claims read: the environment's (`fillEnvRegions`, every byte `FillEnvAt` states), the
 context's (the bytes `reads`, which determine `FillCtxAt`), the read-only data (`fillRodata`: the tables, the round

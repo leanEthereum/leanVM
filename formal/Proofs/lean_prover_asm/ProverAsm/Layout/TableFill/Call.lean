@@ -123,6 +123,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
         (addrOf gPowInitVtableLabel, 40), (gtA, 56)] ++ gPowBlocks c.m0.dmem) p →
     OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.lines p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p
   rodNw : FillRodataPlaced
+  gbRod : RegionsApart (gPowBlocks c.m0.dmem) fillRodata
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
 
 /-- `TableFillPre` gives the entry's facts. -/
@@ -130,9 +131,9 @@ theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T 
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m0 : MachineData}
     (h : TableFillPre rt S σ T pool wp cell tb sc kind a m0) : Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41⟩ := h
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41⟩
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42⟩
 
 end
 
