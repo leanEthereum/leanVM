@@ -11,15 +11,15 @@ but five segments, each from a cut to a cut (`SegSpec`):
 | segment | from | to | what runs |
 | --- | --- | --- | --- |
 | `transpose` | `c291` | `c427` | the transpose's dispatch (the kit's site `tpK`) |
-| `gathered` | `c602` | `c457` | a gathered pass's dispatch, inside the passes' loop (`Ntt.Transform.Walks3`) |
+| `gathered` | `c602` | `c457` | a gathered pass's dispatch (`gaK`), inside the passes' loop (`Ntt.Transform.Walks3`) |
 | `withMessage` | `c926` | `c1158` | `DeepPass::with_message`'s call, returning to 927, which jumps to 1158 |
 | `deep` | `c1022` | `c1158` | the deep pass's dispatch (`dpK`) |
 | `handOver` | `c1231` | `c1417` | the hand-over's dispatch (`hoK`), its inline path calling the sink |
 
 They are hypotheses of the proof (`Segments`), each a proof obligation: the kit's `disp_specK` (the
-transpose, the deep pass, sites `tpK`, `dpK` of `Ntt.Transform.Sites`) or `disp_spec_poolK` (the
-hand-over, `hoK`) with the jobs' contracts (`Contract.Commit.TransformJobs`) and the walks of the sites'
-code (`Ntt.Transform.SegAll`) and the gathered pass's dispatch over `GatheredRunSpec`.
+transpose, a gathered pass, the deep pass, sites `tpK`, `gaK`, `dpK` of `Ntt.Transform.Sites`) or
+`disp_spec_poolK` (the hand-over, `hoK`) with the jobs' contracts (`Contract.Commit.TransformJobs`) and
+the walks of the sites' code (`Ntt.Transform.SegAll`).
 
 `with_message`'s segment is unreachable (`seg_withMessage`): directive 919 enters `c926` only with the
 source `Rows` (tag `2`, R14), and the new tag at `c842` is `0` (`Replicas`), so the cut proof's fact at

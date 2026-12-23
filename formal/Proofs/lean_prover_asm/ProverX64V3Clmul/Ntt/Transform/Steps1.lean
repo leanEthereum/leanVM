@@ -172,7 +172,7 @@ theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 106) c106 (fact c PM 106) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA1 hm hpc hok
-      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide)
+      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_106 (B0.next hB0 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
         (by simp only [gOf, sv, hσ, List.lookup, beq_self_eq_true, Option.getD_some]; exact hv))⟩)
   have hl2 : ∀ {n}, l2Words < n → ¬ c.a.N - c.a.start ≤ fit l3Words n → deepFit c.a.N n c.a.start = 1 :=

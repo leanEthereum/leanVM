@@ -15,8 +15,8 @@ The fact at each cut of `transform` (`fact`) is a base part (`baseF`) and a phas
   no run reaches it (`seg_withMessage`).
 - **The phase-memory part** is about memory: the runtime, the window and the dispatches' state. It is a
   parameter here. `PMOk` states what the walks need of it: a walk's writes to the frame and the source
-  keep it (`PMOk.frame`), along the edges `pmEdges` and at one cut while the ghosts change. It also
-  holds after the entry walk (`PMOk.entry`).
+  keep it (`PMOk.frame`), along the edges `pmEdges` the plan takes (`Call.EdgeOk`) and at one cut while
+  the ghosts change. It also holds after the entry walk (`PMOk.entry`).
 
 `Call.step` is a leaf at a cut of the walks, where both cuts are `baseT` cuts with the same regions:
 the machine is at the next cut with its fact, given the next cut's base part.
@@ -44,13 +44,27 @@ def pmEdges : List (Nat × Nat) :=
 address and the source's `32`. -/
 def WalkW (g : Nat → BitVec 64) (p : BitVec 64) : Prop := InRange (g 17) 624 p ∨ InRange (g 8) 32 p
 
+/-- **The plan takes the edge from `i` to `j`**: the four edges that skip a phase only when the plan
+skips it. Past the transpose to the gathered passes (`157` to `430`) when the first gathered pass reads
+the lanes; past the gathered passes (`430` to `820`) when there are none; past `replicate` (`820` to
+`842`) when a gathered pass took the source (`start < deep_start`); past the deep pass (`842` to `1160`)
+when there is none. Every other edge: always. -/
+def Call.EdgeOk [Kraken.Labels] (c : Call) (i j : Nat) : Prop :=
+  if (i, j) = (157, 430) then c.plan.readsLanes = true
+  else if (i, j) = (430, 820) then ¬ c.a.start < c.plan.deepStart
+  else if (i, j) = (820, 842) then c.a.start < c.plan.deepStart
+  else if (i, j) = (842, 1160) then c.plan.hasDeep = false
+  else True
+
 /-- **What the walks need of the phase-memory part `PM`**: a walk's writes keep it along an edge
-of `pmEdges` or at one cut, while ghosts from `20` on change. The entry walk leaves it at `c66`,
-where memory is as at the entry outside the frame. -/
+of `pmEdges` the plan takes (`Call.EdgeOk`) or at one cut, while ghosts from `20` on change. The entry
+walk leaves it at `c66`, where memory is as at the entry outside the frame and every byte mapped at the
+entry still mapped (`Kept`). -/
 structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
-  frame : ∀ i j g g' d d', (i = j ∨ (i, j) ∈ pmEdges) → (∀ n < 20, g' n = g n) →
+  frame : ∀ i j g g' d d', (i = j ∨ ((i, j) ∈ pmEdges ∧ c.EdgeOk i j)) → (∀ n < 20, g' n = g n) →
     SameOutside d.dmem d'.dmem (WalkW g) → Kept d.dmem d'.dmem → PM i g d → PM j g' d'
-  entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d → PM 66 g d
+  entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d →
+    Kept c.m0.dmem d.dmem → PM 66 g d
 
 /-- **The base part common to the cuts from `c66` on**: the direction flag clear, `log_d` (ghost `21`)
 `N`, `num_ntts` (ghost `29`). -/
@@ -155,8 +169,8 @@ theorem walkW_of_lim {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     omega
 
 /-- **A leaf at a cut** of the walks, from a `baseT` cut `A` to a `baseT` cut `B` with the same
-regions, along an edge of `pmEdges`, under `σ` naming ghosts from `20` on: `B` with its fact, given its
-base part. -/
+regions, along an edge of `pmEdges` the plan takes, under `σ` naming ghosts from `20` on: `B` with its
+fact, given its base part. -/
 theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB : List (Reg64 × Sym)}
     {wA wB : List Write} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     (hA : At2 k c.m0 fsz c.Out (c.heap i) (baseT t i rA wA) (fact c PM i) g st)
@@ -164,7 +178,7 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
     (hpc : st'.pc = Host.addrOf (k + j))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ (baseT t i rA wA) (baseT t' j rB wB) 7 S lim = true) (hlim : LimOk lim)
-    (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges)
+    (hσ : σ.all (fun q => decide (20 ≤ q.1)) = true) (hE : (i, j) ∈ pmEdges) (hEk : c.EdgeOk i j)
     (hB : baseF c j (gOf σ ((baseT t i rA wA).envAt k g st.data)) st'.data) :
     At2 k c.m0 fsz c.Out (c.heap j) (baseT t' j rB wB) (fact c PM j)
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' := by
@@ -192,7 +206,7 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
     rw [b0, b6, hl 17 (by decide), hl 19 (by decide)]
     have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
     rwa [a0, a6] at this
-  · exact hPM.frame i j g _ st.data st'.data (.inr hE) hl
+  · exact hPM.frame i j g _ st.data st'.data (.inr ⟨hE, hEk⟩) hl
       ((hm.sameOutside_within hA.wf hw).mono fun a h => walkW_of_lim hA hp hlim h)
       (hm.kept_ro hA.wf) hA.p.2
 

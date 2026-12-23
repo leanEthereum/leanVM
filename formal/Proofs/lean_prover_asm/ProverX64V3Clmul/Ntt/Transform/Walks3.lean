@@ -67,6 +67,51 @@ theorem w491_3 : edgeOk2 (σ602 w491.S3) c461 c602 7 w491.S3 limS = true := by d
 theorem w491_4 : edgeOk2 (σ602 w491.S4) c461 c602 7 w491.S4 limS = true := by decide +kernel
 theorem w491_5 : edgeOk2 (σ602 w491.S5) c461 c602 7 w491.S5 limS = true := by decide +kernel
 
+/-! ## The pass's batch at `c602` -/
+
+/-- A byte merged into a word is its low byte. -/
+theorem replaceLow8 (x : BitVec 64) (v : BitVec 8) : (x.replaceLow v).toNat % 256 = v.toNat := by
+  have h : (x.replaceLow v).setWidth 8 = v := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp [BitVec.replaceLow, BitVec.drop, hi, show i < 64 by omega]
+    rw [BitVec.getElem_append]
+    simp [hi]
+  have := congrArg BitVec.toNat h
+  rwa [BitVec.toNat_setWidth] at this
+
+/-- The batch's registers at a leaf: R15 `8` or `1` and RBX's low byte `1` or `0` under one test. -/
+def tagOk (S : SState) : Bool :=
+  match regV S .r15, regV S .rbx with
+  | .ite c (.lit 8) (.lit 1), .bin .merge .W8 _ (.ite c' (.lit 1) (.lit 0)) => decide (c' = c)
+  | _, _ => false
+
+/-- **The pass's batch** at a leaf with `tagOk`: RBX's low byte `1` and R15 `8`, or `0` and `1`
+(the ghosts `85`, `86` of `σ602`, `Ntt.Transform.GaTag`). -/
+theorem tag_of_ok [Kraken.Labels] {S : SState} (h : tagOk S = true) (env : Env) :
+    (((regV S .rbx).eval env).toNat % 256 = 1 ∧ (regV S .r15).eval env = 8#64) ∨
+      (((regV S .rbx).eval env).toNat % 256 = 0 ∧ (regV S .r15).eval env = 1#64) := by
+  unfold tagOk at h
+  split at h
+  next c x c' h15 hbx =>
+    rw [h15, hbx]
+    simp only [decide_eq_true_eq] at h
+    subst h
+    show ((x.eval env).replaceLow (low .W8 (if c'.eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))).toNat % 256 = 1 ∧
+        (if c'.eval env then BitVec.ofNat 64 8 else BitVec.ofNat 64 1) = 8#64 ∨
+      ((x.eval env).replaceLow (low .W8 (if c'.eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))).toNat % 256 = 0 ∧
+        (if c'.eval env then BitVec.ofNat 64 8 else BitVec.ofNat 64 1) = 1#64
+    rw [replaceLow8]
+    cases c'.eval env
+    · exact .inr ⟨rfl, rfl⟩
+    · exact .inl ⟨rfl, rfl⟩
+  next => exact absurd h Bool.false_ne_true
+
+/-- Each leaf into `c602` has `tagOk`. -/
+theorem w602_tag : [w486.S0, w486.S1, w486.S2, w486.S3, w486.S4, w486.S5, w491.S0, w491.S1, w491.S2,
+    w491.S3, w491.S4, w491.S5].all tagOk = true := by
+  decide +kernel
+
 /-! ## A pass's end (`c457`): the next pass (`c461`) or the passes' end (`c816`) -/
 
 sym_walk w457 := run code jt gCuts c457.i c457.S
