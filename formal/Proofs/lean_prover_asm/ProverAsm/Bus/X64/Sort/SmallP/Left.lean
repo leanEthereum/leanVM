@@ -391,102 +391,103 @@ theorem tmp_src [Kraken.Labels] {E : Env} (h26 : E.vars 26 = E.load 1 16 8) :
   · rfl
   · exact h26
 
-/-- **`tmp` into the hole at `p - 1`**: the step's list, its first `i + 1` sorted, in the scratch. -/
-theorem fillL (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+/-- **`tmp` into the hole at `p - 1`** of a half's step `i`, the half from the scratch's element `o`: the step's
+list, its first `i + 1` sorted, in the scratch. -/
+theorem fillC (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState} (hA : AtP k S xs m0 A P g st)
-    (hA0 : A.rs[0]? = some fr) (hm : Match (A.envAt k g st.data) Sy st'.data) {t n lo i p p0 : Nat} {L R : List T}
-    (hr1 : (A.envAt k g st.data).regions[1]? = some (el (reg m0 .rdi) i, 24))
-    (hr2 : (A.envAt k g st.data).regions[2]? = some (el (sp m0) t, n)) (hpos : 24 * t + lo = 24 * (p - 1))
+    (hA0 : A.rs[0]? = some fr) (hm : Match (A.envAt k g st.data) Sy st'.data) {t n lo o i p : Nat} {src L : List T}
+    (hr1 : (A.envAt k g st.data).regions[1]? = some (el (reg m0 .rdi) (o + i), 24))
+    (hr2 : (A.envAt k g st.data).regions[2]? = some (el (sp m0) t, n)) (hpos : 24 * t + lo = 24 * (o + (p - 1)))
     (hn : lo + 24 ≤ n) (hw : writesWithin Sy (frD ++ [(2, lo, lo + 24)]) = true) (hcp : cpW Sy 2 lo tmpW = true)
     (hdf : st.data.df = false) (hinv : rt.Inv σ st.data.dmem) (hv : EAt st.data (reg m0 .rdi) xs)
     (h26 : (A.envAt k g st.data).vars 26 = (A.envAt k g st.data).load 1 16 8)
-    (hI : Ins (srcL xs) L i) (hi : i < hl xs) (hp1 : 1 ≤ p) (hpi : p ≤ i)
-    (hsc : EAt st.data (el (sp m0) 0) ((holeAt L (p - 1) i (L.getD (p - 1) default)).take (i + 1)))
+    (hI : Ins src L i) (hil : i < src.length) (hoi : o + i < xs.length)
+    (hsg : src.getD i default = xs.getD (o + i) default) (hM : 24 * (o + i + 1) ≤ 1152) (hp1 : 1 ≤ p) (hpi : p ≤ i)
+    (hsc : EAt st.data (el (sp m0) o) ((holeAt L (p - 1) i (L.getD (p - 1) default)).take (i + 1)))
     (hlt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2)
-    (hle : 1 < p → (L.getD (p - 2) default).2.2 ≤ (L.getD i default).2.2) (hP0 : P0 xs p0) (hp0i : p0 ≤ i)
-    (hIR : Ins (srcR xs) R p0) (hscR : EAt st.data (el (sp m0) (hl xs)) (R.take p0)) :
-    LeftDone rt σ xs m0 i p0 (holeAt L (p - 1) i (L.getD i default)) R st'.data ∧
+    (hle : 1 < p → (L.getD (p - 2) default).2.2 ≤ (L.getD i default).2.2) :
+    Base rt σ st'.data ∧ EAt st'.data (reg m0 .rdi) xs ∧ Ins src (holeAt L (p - 1) i (L.getD i default)) (i + 1) ∧
+      EAt st'.data (el (sp m0) o) ((holeAt L (p - 1) i (L.getD i default)).take (i + 1)) ∧
+      SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) (frD ++ [(2, lo, lo + 24)])) ∧
       ∀ a, InLim (A.envAt k g st.data) [(2, lo, lo + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
-  have h32 := hpre.2
-  have hh : hl xs = xs.length / 2 := rfl
-  have hsl := srcL_length hpre
-  have hLl : L.length = hl xs := hI.1.trans hsl
+  have hLl : L.length = src.length := hI.1
   have h0 := env0 hA hA0 (d := st.data)
-  have hRp : 24 * (hl xs + (R.take p0).length) ≤ 1152 := by
-    have := List.length_take_le' p0 R
-    rw [hIR.1, srcR_length] at this
-    omega
   have hpt : 24 * t + (lo + 24) ≤ 1152 := by omega
   obtain ⟨hb, hv', hso, hrest⟩ := ins_leaf hpre hSt hA hA0 hm hr2 hpt hw hdf hinv hv
-  have hxi : xs.getD i default = L.getD i default := by
-    rw [ins_get hI (by omega), srcL_get (by omega), Nat.zero_add]
+  have hxi : xs.getD (o + i) default = L.getD i default := by rw [ins_get hI hil, hsg]
   have hx : TripleAt (A.envAt k g st.data).mem0 ((A.envAt k g st.data).base 1 + BitVec.ofNat 64 0)
-      (L.getD i default) := by rw [Env.base_eq hr1, ← hxi]; exact elem_at hv (by omega)
+      (L.getD i default) := by rw [Env.base_eq hr1, ← hxi]; exact elem_at hv hoi
   have hput := put_elem tripleAt_moves tripleAt_mapped hm hr2 hcp hn (tmp_src h26) hx
   have hHl := holeAt_take_length (y := L.getD (p - 1) default) (show p - 1 ≤ i by omega) (show i < L.length by omega)
-  have ea : el (sp m0) t + BitVec.ofNat 64 lo = el (el (sp m0) 0) (p - 1) := by
-    rw [el_el, Nat.zero_add]
-    show sp m0 + BitVec.ofNat 64 (24 * t) + BitVec.ofNat 64 lo = sp m0 + BitVec.ofNat 64 (24 * (p - 1))
+  have ea : el (sp m0) t + BitVec.ofNat 64 lo = el (el (sp m0) o) (p - 1) := by
+    rw [el_el]
+    show sp m0 + BitVec.ofNat 64 (24 * t) + BitVec.ofNat 64 lo = sp m0 + BitVec.ofNat 64 (24 * (o + (p - 1)))
     rw [addr_add, hpos]
   rw [ea] at hput
-  have hsc' := sp_eat_at hpre hSt h0 hr2 (o := 0) (j := p - 1) (by omega) hso (by rw [hHl]; omega) (by omega) hsc hput
+  have hsc' := sp_eat_at hpre hSt h0 hr2 (o := o) (j := p - 1) (by omega) hso (by rw [hHl]; omega) (by omega) hsc
+    hput
   rw [holeAt_take_set (by omega) (by omega)] at hsc'
-  refine ⟨⟨hb, hv', ins_step (by rw [hsl]; omega) hI (by omega) (fun h => ?_) hlt, hsc', hi, hP0, hp0i, hIR,
-    sp_eat_keep hpre hSt h0 hr2 hpt hso hRp (.inr (by omega)) hscR⟩, hrest⟩
+  refine ⟨hb, hv', ins_step hil hI (by omega) (fun h => ?_) hlt, hsc', hso, hrest⟩
   rw [show p - 1 - 1 = p - 2 by omega]
   exact hle (by omega)
 
-/-- **The hole one place left**: the scratch's `[p - 2]` to `[p - 1]`, `tmp` below it. -/
-theorem moveL (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+/-- **The hole one place left** in a half's step `i`, the half from the scratch's element `o`: the scratch's
+`[p - 2]` to `[p - 1]`, `tmp` below it. -/
+theorem moveC (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState} (hA : AtP k S xs m0 A P g st)
-    (hA0 : A.rs[0]? = some fr) (hm : Match (A.envAt k g st.data) Sy st'.data) {n i p p0 : Nat} {L R : List T}
-    (hr2 : (A.envAt k g st.data).regions[2]? = some (el (sp m0) (p - 2), n)) (hn : 48 ≤ n)
+    (hA0 : A.rs[0]? = some fr) (hm : Match (A.envAt k g st.data) Sy st'.data) {n o i p : Nat} {L : List T}
+    (hr2 : (A.envAt k g st.data).regions[2]? = some (el (sp m0) (o + (p - 2)), n)) (hn : 48 ≤ n)
     (hw : writesWithin Sy (frD ++ [(2, 24, 48)]) = true) (hcp : cpW Sy 2 24 (ldW 2) = true)
     (hdf : st.data.df = false) (hinv : rt.Inv σ st.data.dmem) (hv : EAt st.data (reg m0 .rdi) xs)
-    (hI : Ins (srcL xs) L i) (hi1 : 1 ≤ i) (hi : i < hl xs) (hp2 : 2 ≤ p) (hpi : p ≤ i)
-    (hsc : EAt st.data (el (sp m0) 0) ((holeAt L (p - 1) i (L.getD (p - 1) default)).take (i + 1)))
+    (hil : i < L.length) (hM : 24 * (o + i + 1) ≤ 1152) (hp2 : 2 ≤ p) (hpi : p ≤ i)
+    (hsc : EAt st.data (el (sp m0) o) ((holeAt L (p - 1) i (L.getD (p - 1) default)).take (i + 1)))
     (hlt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2)
-    (hbelow : (L.getD i default).2.2 < (L.getD (p - 2) default).2.2) (hP0 : P0 xs p0) (hp0i : p0 ≤ i)
-    (hIR : Ins (srcR xs) R p0) (hscR : EAt st.data (el (sp m0) (hl xs)) (R.take p0)) :
-    LeftHole rt σ xs m0 i (p - 1) p0 L R st'.data ∧
+    (hbelow : (L.getD i default).2.2 < (L.getD (p - 2) default).2.2) :
+    Base rt σ st'.data ∧ EAt st'.data (reg m0 .rdi) xs ∧
+      EAt st'.data (el (sp m0) o) ((holeAt L (p - 1 - 1) i (L.getD (p - 1 - 1) default)).take (i + 1)) ∧
+      (∀ r, p - 1 - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2) ∧
+      SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) (frD ++ [(2, 24, 48)])) ∧
       ∀ a, InLim (A.envAt k g st.data) [(2, 24, 48)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
-  have h32 := hpre.2
-  have hh : hl xs = xs.length / 2 := rfl
-  have hsl := srcL_length hpre
-  have hLl : L.length = hl xs := hI.1.trans hsl
   have h0 := env0 hA hA0 (d := st.data)
-  have hRp : 24 * (hl xs + (R.take p0).length) ≤ 1152 := by
-    have := List.length_take_le' p0 R
-    rw [hIR.1, srcR_length] at this
-    omega
-  have hpt : 24 * (p - 2) + (24 + 24) ≤ 1152 := by omega
+  have hpt : 24 * (o + (p - 2)) + (24 + 24) ≤ 1152 := by omega
   obtain ⟨hb, hv', hso, hrest⟩ := ins_leaf hpre hSt hA hA0 hm hr2 hpt hw hdf hinv hv
-  have hHl := holeAt_take_length (y := L.getD (p - 1) default) (show p - 1 ≤ i by omega) (show i < L.length by omega)
+  have hHl := holeAt_take_length (y := L.getD (p - 1) default) (show p - 1 ≤ i by omega) hil
   -- the scratch's `[p - 2]`: `L[p - 2]`
   have hx : TripleAt (A.envAt k g st.data).mem0 ((A.envAt k g st.data).base 2 + BitVec.ofNat 64 0)
       (L.getD (p - 2) default) := by
     have := hsc (p - 2) (by omega)
-    rw [← getD_eq (by omega), holeAt_take_get (by omega) (by omega) (by omega)] at this
+    rw [← getD_eq (by omega), holeAt_take_get (by omega) (by omega) hil] at this
     rw [Env.base_eq hr2, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-    have e : off (el (sp m0) 0) (24 * (p - 2)) = el (sp m0) (p - 2) := by
-      show el (el (sp m0) 0) (p - 2) = _; rw [el_el, Nat.zero_add]
+    have e : off (el (sp m0) o) (24 * (p - 2)) = el (sp m0) (o + (p - 2)) := el_el _ _ _
     rw [e] at this
     exact this
   have hput := put_elem tripleAt_moves tripleAt_mapped hm hr2 hcp (by omega)
     (fun w _ => by rw [Nat.zero_add]; rfl) hx
-  have ea : el (sp m0) (p - 2) + BitVec.ofNat 64 24 = el (el (sp m0) 0) (p - 1) := by
+  have ea : el (sp m0) (o + (p - 2)) + BitVec.ofNat 64 24 = el (el (sp m0) o) (p - 1) := by
     rw [el_succ, el_el]; congr 1; omega
   rw [ea] at hput
-  have hsc' := sp_eat_at hpre hSt h0 hr2 (o := 0) (j := p - 1) (lo := 24) (by omega) hso (by rw [hHl]; omega)
+  have hsc' := sp_eat_at hpre hSt h0 hr2 (o := o) (j := p - 1) (lo := 24) (by omega) hso (by rw [hHl]; omega)
     (by omega) hsc hput
-  rw [holeAt_take_set (by omega) (by omega), show p - 2 = p - 1 - 1 by omega,
-    holeAt_shift (by omega) (by omega) (by omega)] at hsc'
-  refine ⟨⟨hb, hv', hI, hi1, hi, by omega, by omega, hsc', fun r h1 h2 => ?_, hP0, hp0i, hIR,
-    sp_eat_keep hpre hSt h0 hr2 hpt hso hRp (.inr (by omega)) hscR⟩, hrest⟩
+  rw [holeAt_take_set (by omega) hil, show p - 2 = p - 1 - 1 by omega, holeAt_shift (by omega) (by omega) hil] at hsc'
+  refine ⟨hb, hv', hsc', fun r h1 h2 => ?_, hso, hrest⟩
   rcases Nat.lt_or_ge r (p - 1) with h | h
-  · obtain rfl : r = p - 2 := by omega
+  · obtain rfl : r = p - 1 - 1 := by omega
+    rw [show p - 1 - 1 = p - 2 by omega]
     exact hbelow
   · exact hlt r h h2
+
+/-- The right half's presorted part kept by a leaf that writes the scratch's left half. -/
+theorem keepR (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {t n lo : Nat}
+    (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[2]? = some (el (sp m0) t, n))
+    (hlo : 24 * t + (lo + 24) ≤ 24 * hl xs) {d d' : DataMem}
+    (hso : SameOutside d d' (InLim E (frD ++ [(2, lo, lo + 24)]))) {p0 : Nat} {R : List T}
+    (hIR : Ins (srcR xs) R p0) (hscR : ElemsAt TripleAt 24 d (el (sp m0) (hl xs)) (R.take p0)) :
+    ElemsAt TripleAt 24 d' (el (sp m0) (hl xs)) (R.take p0) := by
+  have h32 := hpre.2
+  have hh : hl xs = xs.length / 2 := rfl
+  have := List.length_take_le' p0 R
+  rw [hIR.1, srcR_length] at this
+  exact sp_eat_keep hpre hSt h0 hr (by omega) hso (by omega) (.inr (by omega)) hscR
 
 /-- **From the left half's inner loop**, the hole at `p - 1 ≥ 1`: `tmp` below the scratch's `[p - 2]`, the hole one
 place left (to `0`, `lz`); else `tmp` into it, and the next element, the right half's head or the merge. -/
@@ -531,13 +532,27 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     rw [ev_var, Coarsen.envAt_vars, g23, Nat.zero_add]
   have h11 : (subL (.var 25) 24).eval (lb.envAt k g st.data) = BitVec.ofNat 64 (24 * (p - 1)) := by
     rw [ev_subL, ev_var, hr25]; exact ofNat_pred (by omega)
+  have h0 := env0 hA (A := lb) rfl (d := st.data)
   have fill : ∀ {Sy : SState} {st' : MachineState}, Match (lb.envAt k g st.data) Sy st'.data →
       writesWithin Sy (frD ++ [(2, 24, 24 + 24)]) = true → cpW Sy 2 24 tmpW = true →
       (L.getD (p - 2) default).2.2 ≤ (L.getD i default).2.2 →
       LeftDone rt σ xs m0 i p0 (holeAt L (p - 1) i (L.getD i default)) R st'.data ∧
-        ∀ a, InLim (lb.envAt k g st.data) [(2, 24, 24 + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a :=
-    fun hm hw hcp hle => fillL hpre hSt hA rfl hm (t := p - 2) r1 r2 (by omega) (by decide) hw hcp hdf hinv hv
-      (hr26.trans k1.symm) hI (by omega) hp1 hpi hsc hlt (fun _ => hle) hP0 hp0i hIR hscR
+        ∀ a, InLim (lb.envAt k g st.data) [(2, 24, 24 + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
+    intro Sy st' hm hw hcp hle
+    obtain ⟨hb, hv', hI', hsc', hso, hrest⟩ := fillC hpre hSt hA rfl hm (o := 0) (t := p - 2)
+      (by rw [Nat.zero_add]; exact r1) r2 (by omega) (by decide) hw hcp hdf hinv hv (hr26.trans k1.symm) hI
+      (by omega) (by omega) (srcL_get (by omega)) (by omega) hp1 hpi hsc hlt (fun _ => hle)
+    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, hp0i, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
+  have move : ∀ {Sy : SState} {st' : MachineState}, Match (lb.envAt k g st.data) Sy st'.data →
+      writesWithin Sy (frD ++ [(2, 24, 48)]) = true → cpW Sy 2 24 (ldW 2) = true →
+      (L.getD i default).2.2 < (L.getD (p - 2) default).2.2 →
+      LeftHole rt σ xs m0 i (p - 1) p0 L R st'.data ∧
+        ∀ a, InLim (lb.envAt k g st.data) [(2, 24, 48)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
+    intro Sy st' hm hw hcp hbl
+    obtain ⟨hb, hv', hsc', hlt', hso, hrest⟩ := moveC hpre hSt hA rfl hm (o := 0) (by rw [Nat.zero_add]; exact r2)
+      (by decide) hw hcp hdf hinv hv (by omega) (by omega) hp2 hpi hsc hlt hbl
+    exact ⟨⟨hb, hv', hI, hi1, by omega, by omega, by omega, hsc', hlt', hP0, hp0i, hIR,
+      keepR hpre hSt h0 r2 (lo := 24) (by omega) hso hIR hscR⟩, hrest⟩
   have hin : (64 - i) * 2048 ≤ inner 5 g := by simp only [inner, hg22]; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLb ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -549,8 +564,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     dsimp only at c2
     rw [c_p2 hr25 (by omega) (by omega), decide_eq_true_eq] at c1
     rw [ck, decide_eq_true_eq] at c2
-    obtain ⟨hH, hrest⟩ := moveL hpre hSt hA rfl hm r2 (by decide) (ww_edge okLbLz) cLb0 hdf hinv hv hI hi1
-      (by omega) hp2 hpi hsc hlt c2 hP0 hp0i hIR hscR
+    obtain ⟨hH, hrest⟩ := move hm (ww_edge okLbLz) cLb0 c2
     subst c1
     obtain ⟨g', hA', h22⟩ := left_to_lz hpre hSt hA rfl rfl hm hpc okLbLz rLb0 hrest g21 g22 g29 h10 h11 g26 hH
     have hμ : μ 6 g' st'.data < μ 5 g st.data :=
@@ -563,8 +577,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
     dsimp only at c2
     rw [c_p2 hr25 (by omega) (by omega), decide_eq_false_iff_not] at c1
     rw [ck, decide_eq_true_eq] at c2
-    obtain ⟨hH, hrest⟩ := moveL hpre hSt hA rfl hm r2 (by decide) (ww_edge okLbLb) cLb0 hdf hinv hv hI hi1
-      (by omega) hp2 hpi hsc hlt c2 hP0 hp0i hIR hscR
+    obtain ⟨hH, hrest⟩ := move hm (ww_edge okLbLb) cLb0 c2
     obtain ⟨g', hA', h22, h25⟩ := left_to_lb hpre hSt hA rfl rfl hm hpc okLbLb rLb0 hrest g21 g22 g29 h10 h11 g26 hH
       (by omega)
     have hμ : μ 5 g' st'.data < μ 5 g st.data := μ_inner (n := 5) (n' := 5) rfl
@@ -630,12 +643,16 @@ theorem lz_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ 
   have hr22 : (lz.envAt k g st.data).vars 22 = BitVec.ofNat 64 i := g22
   have hr26 : (lz.envAt k g st.data).vars 26 = BitVec.ofNat 64 (L.getD i default).2.2 := g26
   have hg22 : (g 22).toNat = i := by rw [g22, toNat_small (by omega)]
+  have h0 := env0 hA (A := lz) rfl (d := st.data)
   have fill : ∀ {Sy : SState} {st' : MachineState}, Match (lz.envAt k g st.data) Sy st'.data →
       writesWithin Sy (frD ++ [(2, 0, 0 + 24)]) = true → cpW Sy 2 0 tmpW = true →
       LeftDone rt σ xs m0 i p0 (holeAt L (1 - 1) i (L.getD i default)) R st'.data ∧
-        ∀ a, InLim (lz.envAt k g st.data) [(2, 0, 0 + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a :=
-    fun hm hw hcp => fillL hpre hSt hA rfl hm (t := 0) r1 r2 (by omega) (by decide) hw hcp hdf hinv hv
-      (hr26.trans k1.symm) hI (by omega) hp1 hpi hsc hlt (fun h => absurd h (by decide)) hP0 hp0i hIR hscR
+        ∀ a, InLim (lz.envAt k g st.data) [(2, 0, 0 + 24)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
+    intro Sy st' hm hw hcp
+    obtain ⟨hb, hv', hI', hsc', hso, hrest⟩ := fillC hpre hSt hA rfl hm (o := 0) (t := 0) (p := 1)
+      (by rw [Nat.zero_add]; exact r1) r2 (by omega) (by decide) hw hcp hdf hinv hv (hr26.trans k1.symm) hI
+      (by omega) (by omega) (srcL_get (by omega)) (by omega) hp1 hpi hsc hlt (fun h => absurd h (by decide))
+    exact ⟨⟨hb, hv', hI', hsc', by omega, hP0, hp0i, hIR, keepR hpre hSt h0 r2 (by omega) hso hIR hscR⟩, hrest⟩
   have hin : (64 - i) * 2048 ≤ inner 6 g := by simp only [inner, hg22]; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wLz ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
