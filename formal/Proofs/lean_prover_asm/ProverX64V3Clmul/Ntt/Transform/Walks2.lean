@@ -150,6 +150,18 @@ theorem w430_0 : edgeOk2 [(33, .var 32)] c430 c820 7 w430.S0 limF = true := by
 theorem w430_1 : callOk2 [] [(.rax, 30)] [] c430 c439 7 w430.S1 limF [] [] = true := by
   decide +kernel
 
+theorem w430_cov : (c430.dirty ++ limF ++ []).all (covered [] (exOf [(.rax, 30)] []) c430 c439) = true := by
+  decide +kernel
+
+/-- `w430`'s leaves' conditions: to `c820` when `max(par_log, log_d - deep)` (ghost `25`) is at most `start`, else
+`__tls_get_addr`'s call. -/
+def cond430 : SBool := .or (.cmp .ult .W64 (.var 25) (.var 2)) (.cmp .eq .W64 (.var 25) (.var 2))
+
+theorem w430_leaves : run code jt cuts c430.i c430.S =
+    some [⟨[(cond430, true)], w430.S0, .at 820⟩, ⟨[(cond430, false)], w430.S1, .call "__tls_get_addr@PLT" 439⟩] := by
+  rw [w430]
+  decide +kernel
+
 sym_walk w816 := run code jt cuts c816.i c816.S
 
 theorem w816_0 : edgeOk2 [] c816 c820 7 w816.S0 limF = true := by
