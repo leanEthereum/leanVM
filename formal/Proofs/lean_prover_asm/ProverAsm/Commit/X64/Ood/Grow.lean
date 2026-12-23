@@ -396,7 +396,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
       (fun i hi q hq ⟨r, hr, hin⟩ => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
       (fun b hb hnb q hq => ?_) (fun q hq => ?_)
-    · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (Or.imp_left (hD.2.2.2.1 q))
+    · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (hD.2.2.2.1 q)
       have ho := hpr0 q hq0
       rcases hw' with hw' | hw' | hw' | ⟨r, hr, hin⟩
       · exact (hrt.2.2.2.1 q hw').elim ho.1 fun hu => by
