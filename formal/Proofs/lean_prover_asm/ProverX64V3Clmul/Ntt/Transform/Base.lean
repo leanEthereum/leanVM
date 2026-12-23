@@ -40,6 +40,10 @@ def pmEdges : List (Nat × Nat) :=
   [(66, 106), (106, 140), (140, 157), (157, 180), (157, 430), (180, 196), (427, 430), (430, 820),
     (816, 820), (820, 842), (841, 842), (842, 1160), (1158, 1160)]
 
+/-- The calls of `__tls_get_addr` from cut to cut: the transpose's, the gathered passes', the deep pass's
+and the hand-over's dispatches' heads. -/
+def tlsEdges : List (Nat × Nat) := [(196, 291), (430, 439), (842, 1022), (1160, 1231)]
+
 /-- The bytes a walk of `transform` writes, at the ghosts `g`: the frame's `624` bytes below the return
 address and the source's `32`. -/
 def WalkW (g : Nat → BitVec 64) (p : BitVec 64) : Prop := InRange (g 17) 624 p ∨ InRange (g 8) 32 p
@@ -59,12 +63,16 @@ def Call.EdgeOk [Kraken.Labels] (c : Call) (i j : Nat) : Prop :=
 /-- **What the walks need of the phase-memory part `PM`**: a walk's writes keep it along an edge
 of `pmEdges` the plan takes (`Call.EdgeOk`) or at one cut, while ghosts from `20` on change. The entry
 walk leaves it at `c66`, where memory is as at the entry outside the frame and every byte mapped at the
-entry still mapped (`Kept`). -/
+entry still mapped (`Kept`). At a call of `__tls_get_addr` (`tlsEdges`, RSP the frame's base) it gives the
+runtime's precondition for its runtime `σ`, and survives any `RtPost` from `σ` that keeps the live blocks. -/
 structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
   frame : ∀ i j g g' d d', (i = j ∨ ((i, j) ∈ pmEdges ∧ c.EdgeOk i j)) → (∀ n < 20, g' n = g n) →
     SameOutside d.dmem d'.dmem (WalkW g) → Kept d.dmem d'.dmem → PM i g d → PM j g' d'
   entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d →
     Kept c.m0.dmem d.dmem → PM 66 g d
+  tls : ∀ i j g g' d, (i, j) ∈ tlsEdges → (∀ n < 20, g' n = g n) → PM i g d → rspOf d = g 17 →
+    ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧ ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' →
+      σ'.live = σ.live → PM j g' d'
 
 /-- **The base part common to the cuts from `c66` on**: the direction flag clear, `log_d` (ghost `21`)
 `N`, `num_ntts` (ghost `29`). -/
