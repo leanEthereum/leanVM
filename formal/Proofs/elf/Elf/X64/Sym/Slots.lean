@@ -126,6 +126,18 @@ theorem memByte_append_some {L ws : List Write} {r i : Nat} {b : BitVec 64} {v :
   rw [findWrite_append, h]
   rfl
 
+omit [Kraken.Labels] in
+/-- A value below `B` times a scale `s` does not wrap when `s * (B - 1)` does not. -/
+theorem toNat_mul_lit {X : BitVec 64} {s B : Nat} (hx : X.toNat < B) (hB : s * (B - 1) < 2 ^ 64) :
+    (X * BitVec.ofNat 64 s).toNat = s * X.toNat := by
+  simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+  rcases Nat.eq_zero_or_pos X.toNat with h0 | h0
+  · rw [h0]
+    simp
+  · have h1 : s ≤ s * (B - 1) := Nat.le_mul_of_pos_right _ (by omega)
+    have h2 : s * X.toNat ≤ s * (B - 1) := Nat.mul_le_mul_left _ (by omega)
+    rw [Nat.mod_eq_of_lt (show s < 2 ^ 64 by omega), Nat.mul_comm, Nat.mod_eq_of_lt (by omega)]
+
 theorem idxScale_spec {i x : Sym} {s B : Nat} (h : idxScale i = (x, s))
     (hx : (x.eval env).toNat < B) (hB : s * (B - 1) < 2 ^ 64) :
     (i.eval env).toNat = s * (x.eval env).toNat := by
@@ -134,14 +146,8 @@ theorem idxScale_spec {i x : Sym} {s B : Nat} (h : idxScale i = (x, s))
   · rename_i x' s'
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
-    rcases Nat.eq_zero_or_pos (x'.eval env).toNat with h0 | h0
-    · rw [h0]
-      simp
-    · have h1 : s' ≤ s' * (B - 1) := Nat.le_mul_of_pos_right _ (by omega)
-      have h2 : s' * (x'.eval env).toNat ≤ s' * (B - 1) := Nat.mul_le_mul_left _ (by omega)
-      rw [Nat.mod_eq_of_lt (show s' < 2 ^ 64 by omega), Nat.mul_comm,
-        Nat.mod_eq_of_lt (by omega)]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    exact toNat_mul_lit hx hB
   · rename_i x' j
     split at h
     · rename_i hj
@@ -152,6 +158,18 @@ theorem idxScale_spec {i x : Sym} {s B : Nat} (h : idxScale i = (x, s))
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hc, BitVec.toNat_shiftLeft,
         Nat.shiftLeft_eq]
       rw [Nat.mod_eq_of_lt (by rw [Nat.mul_comm]; omega), Nat.mul_comm]
+    · simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      rw [Nat.one_mul]
+  · rename_i x' s' y' s''
+    split at h
+    · rename_i hs
+      subst hs
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at hx ⊢
+      rw [← BitVec.add_mul]
+      exact toNat_mul_lit hx hB
     · simp only [Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [Nat.one_mul]
@@ -218,6 +236,26 @@ theorem Match.slots2 (hm : Match env S m) (hwf : env.WFRo) {p q x : Sym} {d : In
     rw [← he, BitVec.add_comm (p.eval env), BitVec.add_assoc, BitVec.add_comm (p.eval env),
       ← BitVec.add_assoc]
 
+theorem Match.slots3 (hm : Match env S m) (hwf : env.WFRo) {p q x : Sym} {d : Int}
+    {n r o s B : Nat} (h : S.slots3 p q d n = some (r, o, x, s, B)) :
+    ∃ b sz, env.regions[r]? = some (b, sz) ∧ n ≤ s ∧ 0 < n ∧ o + s * (B - 1) + n ≤ sz ∧
+      (x.eval env).toNat < B ∧
+      p.eval env + q.eval env + BitVec.ofInt 64 d =
+        b + BitVec.ofNat 64 (o + s * (x.eval env).toNat) := by
+  unfold SState.slots3 at h
+  split at h
+  · rename_i res hres
+    cases h
+    exact hm.slots2 hwf hres
+  · split at h
+    · rename_i p' i
+      obtain ⟨b, sz, hb, h1, h2, h3, h4, he⟩ := hm.slotsAt hwf h
+      refine ⟨b, sz, hb, h1, h2, h3, h4, ?_⟩
+      rw [← he]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+      ac_rfl
+    · cases h
+
 /-- An indexed access the executor places as slots: its region, and its address for the bounded
 value's value. -/
 theorem Match.slots (hm : Match env S m) (hwf : env.WFRo) {a x : Sym} {n r o s B : Nat}
@@ -227,12 +265,12 @@ theorem Match.slots (hm : Match env S m) (hwf : env.WFRo) {a x : Sym} {n r o s B
   unfold SState.slots at h
   split at h
   · rename_i p q c
-    obtain ⟨b, sz, hb, h1, h2, h3, h4, he⟩ := hm.slots2 hwf h
+    obtain ⟨b, sz, hb, h1, h2, h3, h4, he⟩ := hm.slots3 hwf h
     refine ⟨b, sz, hb, h1, h2, h3, h4, ?_⟩
     rw [← he]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ofInt_litInt]
   · rename_i p q _
-    obtain ⟨b, sz, hb, h1, h2, h3, h4, he⟩ := hm.slots2 hwf h
+    obtain ⟨b, sz, hb, h1, h2, h3, h4, he⟩ := hm.slots3 hwf h
     refine ⟨b, sz, hb, h1, h2, h3, h4, ?_⟩
     rw [← he]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
