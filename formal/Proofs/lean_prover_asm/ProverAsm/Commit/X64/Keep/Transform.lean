@@ -119,7 +119,7 @@ def SinkClauses (Sr : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (
       (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
       (a.regions (frameAt m0 480) (frameAt m0 1712) ev tb ++ ProverAsm.Statement.tableRegions transformTables ++
-        sc.regions T) ∧
+        sc.regions T) (a.windowRows / 2 ^ k) ∧
     HeapReads Jb H ∧ HeapPre Sr σ T sc.tbs sc.off sc.lines H d
 
 /-- **`J` at `transform`'s call gives the sink's clauses**, for the window `w` of `2^b`, entered at the frame's

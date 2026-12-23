@@ -41,9 +41,11 @@ obligations hold outright. -/
 theorem readyFrame_true (W : Claim → BitVec 64 → Prop) : ReadyFrame (fun _ _ ↦ True) W :=
   fun _ _ _ _ _ _ ↦ trivial
 
-theorem readySteps_true {L : Type} (steps : Claim → List (DataMem × L → DataMem × L)) :
-    ReadySteps (fun _ _ ↦ True) steps :=
-  fun _ _ _ _ _ _ _ _ ↦ trivial
+theorem readySteps_true {L : Type} (Pre : DataMem → Prop) (l0 : Claim → L)
+    (steps : Claim → List (DataMem × L → DataMem × L)) (n : Nat) :
+    ReadySteps Pre (fun _ ↦ True) l0 (fun _ _ ↦ True) steps n :=
+  ⟨fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial,
+    fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩
 
 /-- Equality keeps every invariant and every readiness. -/
 theorem invSame_eq (Inv : DataMem → Prop) : InvSame Eq Inv := fun _ _ h hi ↦ h ▸ hi
