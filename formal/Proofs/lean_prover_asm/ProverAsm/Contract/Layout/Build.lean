@@ -387,7 +387,11 @@ jobs it and the tables' fills publish, of the tables and of `TABLES`' initialize
 stack and apart from the frame, `buildReads`, the blocks, the vtables and the `tls_index`; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
 the counter none of the runtime's or the pool's (`RodataSafe`, the vtables and the `tls_index` among them); the layout has a placement
 for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
-(`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`. -/
+(`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`; and no placement for
+the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
+hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
+`q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
+writes no input lane, as `tableFill` says. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -422,7 +426,8 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
     PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
-    a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs
+    a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
+    ∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

@@ -945,7 +945,12 @@ theorem build_pre :
       (agreeB hd h_pl 5040 (by rw [length_ws]; rfl) (by decide)),
     inputsB, ?_, ?_, ?_, ?_, tablesRcB sB rfl 136 _ (fun _ h ↦ h) (Or.inl (by decide)), rcAtB, gpowB,
     by rw [addr_gpow]; decide, vtablesB, tableVtablesAtB, fillVtablesB, gPowInitB, gPowTablesB,
-    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl⟩
+    by rw [addr_gpt]; unfold OffStack NoWrap Apart; decide, ?_, panicB, rodataB, by rw [nColumns_210]; rfl,
+    fun c h1 h2 ↦ by
+      show pls.getD c none = none
+      simp only [pls, List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_right (by simp; omega), List.getElem?_replicate]
+      split <;> rfl⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReads]
