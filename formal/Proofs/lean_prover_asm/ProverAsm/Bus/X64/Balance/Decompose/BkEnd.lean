@@ -53,7 +53,8 @@ theorem blocks_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
     (hend : BitVec.ofNat 64 40 + g 85 =
       g (57 + 7 * s) + (g (58 + 7 * s) + g (58 + 7 * s) * BitVec.ofNat 64 4) * BitVec.ofNat 64 8) :
     b + 1 = (sideBlks a s).length := by
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hP
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+    hbf⟩ := hP
   obtain ⟨hb, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   obtain ⟨-, hX2, -⟩ := hsd s hs
@@ -68,9 +69,12 @@ theorem blocks_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
 /-- **A side's end with no jobs**: `PH s b` at the blocks' last (`b + 1` their count) and no jobs (ghost 83 zero)
 gives `PDec (s + 1)`. -/
 theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).length) {g : Nat → BitVec 64}
-    {d : MachineData} (h83 : g 83 = 0) (hP : PH rt S σ0 m0 a s b g d) : PDec rt S σ0 m0 a (s + 1) g d := by
-  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, L, hB,
-    hC, hF, hO, hQ⟩ := hP
+    {d : MachineData} (h83 : g 83 = 0) (h84 : g 84 = 0) (hP : PH rt S σ0 m0 a s b g d) :
+    PDec rt S σ0 m0 a (s + 1) g d := by
+  have hW : jobsW g = [] := by simp only [jobsW, h84, ↓reduceIte]
+  obtain ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun, hT, -, L,
+    hB, hC, hF, hO, hQ⟩ := hP
+  rw [hW] at hT hB
   obtain ⟨-, -, -, -, -, -, -, hFs, hJ, -⟩ := hQ
   rw [hlen] at hFs hJ
   have hj : (blocksRun a (w, beta, zeta) s cs (sideBlks a s).length).2 = [] :=
@@ -78,7 +82,8 @@ theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).l
   have hlen' := sidesRun_length hrun
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL,
     fs ++ [(blocksRun a (w, beta, zeta) s cs (sideBlks a s).length).1], cs, sp', bytes', sidesRun_succ_done hj hrun,
-    hT, L, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2, fun h3 => hO (s + 1) (by omega) h3⟩
+    hT, wFree_nil, L, hB, hC, fun l hl => ?_, fun l h1 h2 => hO l (by omega) h2,
+    fun h3 => hO (s + 1) (by omega) h3⟩
   rw [List.getD_eq_getElem?_getD]
   rcases Nat.lt_or_ge l s with hl' | hl'
   · rw [List.getElem?_append_left (by omega), ← List.getD_eq_getElem?_getD]
@@ -101,6 +106,7 @@ theorem cS_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (hm : Match ((cH s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cS s).i))
     (hok : cHSChk s Sy = true)
     (h83 : (SBool.cmp .eq .W64 (.var 83) (.lit 0)).eval ((cH s).envAt k g st.data) = true)
+    (h84 : (SBool.cmp .eq .W64 (.var 84) (.lit 0)).eval ((cH s).envAt k g st.data) = true)
     (hend : (SBool.cmp .eq .W64 (addS (.lit 40) (.var 85))
       (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
         ((cH s).envAt k g st.data) = true) :
@@ -117,12 +123,14 @@ theorem cS_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have hlen := blocks_done h hs hP hend'
   refine hA.next (σ := []) (p := 7) (lim := limO) hm hpc he (fresh2_none (by rw [cS_rs]; decide))
     (fun q hq => by rw [cS_aliases] at hq; cases hq) (fun q hq => ?_) (fun x hx => ?_)
-    (pdec_succ_done hs hlen (cond_true h83)
-      (psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun _ _ => rfl)
+    (pdec_succ_done hs hlen (cond_true h83) (cond_true h84)
+      (psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hP hm hw (fun _ _ => rfl) rfl
         fun _ _ _ L _ hB hag hq => by
           obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9, q10⟩ := hq
-          have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
-          exact ⟨q1, q2, q3, q4, q5, q6, q7, q8.keep hnw hag, q9.keep hnw hag, q10⟩))
+          have hnw := hB.nw
+          exact ⟨q1, q2, q3, q4, q5, q6, q7,
+            q8.keep (fun x hx => hnw x (List.mem_append_right _ hx)) fun q hq => hag q hq.right,
+            q9.keep hnw hag fun x hx => List.mem_append_left _ hx, q10⟩))
   · rw [cS_bounds] at hq
     exact alignD_ok h hS (region0 (cS_rs0 s) (base17 hA)) q hq
   · rcases hx with hx | hx

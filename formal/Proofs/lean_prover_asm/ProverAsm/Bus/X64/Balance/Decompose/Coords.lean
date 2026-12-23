@@ -80,7 +80,7 @@ def KFacts (s b i j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (
 
 /-- **At a framework block's coordinate** (`cK s`). -/
 def PK (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (KFacts m0 a s b i i)
+  PSide rt S σ0 m0 a s jobsW (KFacts m0 a s b i i)
 
 end
 
@@ -132,7 +132,8 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   have g95 : g' 95 = BinOp.apply .add .W64 (g 91) (BinOp.apply .shl .W64 (g 92) (BitVec.ofNat 64 5)) := rfl
   have hlt : ∀ j < 91, g' j = g j := fun j hj => if h85 : j = 85 then h85 ▸ g85 else gne j h85 (by omega) (by omega)
   have hin : InputsKept a m0 st.data.dmem := hA.p.2.1
-  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hA.p
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -, hbf⟩ :=
+    hA.p
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   have h85' : g 85 = off (sideBlocks m0 s).1 (40 * b) := by rw [h85, (hsd s hs).1]
@@ -172,8 +173,9 @@ theorem cK_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     exact ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩) hA.p hdm hm.df
   have hP' : PK rt S σ0 m0 a s b 0 g' st'.data :=
     PSide.keep h (by omega) hP1 hP1.1 hP1.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
-      (fun j hj => hlt j (by omega)) fun σ r cs L hDS hB hLk hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      (fun j hj => hlt j (by omega)) (jobsW_ghosts (hlt 82 (by decide)) (hlt 84 (by decide)))
+      fun σ r cs L hDS hB hLk hq => by
+        have hnw := hB.nw
         obtain ⟨-, -, h56, -⟩ := hDS
         unfold KFacts
         rw [blkOf_eq hb]

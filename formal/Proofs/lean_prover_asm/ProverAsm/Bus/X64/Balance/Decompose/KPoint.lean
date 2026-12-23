@@ -146,7 +146,7 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At the claims' scan's head at `κ > 0`** (`cQh s`), after claim `q`. -/
 def PQh (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ 0 < (blkOf a s b).kappa ∧ q < cs.length ∧ g 125 = off (g 35) (56 * q) ∧
       NoClaim cs (kCol a s b i) (kPt a r s b) (q + 1)
 
@@ -154,7 +154,7 @@ def PQh (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 coordinates (its buffer ghost 126) and its first `t` `ζ`'s; RDX `16 + 24 t` (ghost 127), the coordinates' addresses
 128 and 129, the coordinates left 130. -/
 def PPt (s b i q t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ ∃ hq : q < cs.length, g 125 = off (g 35) (56 * q) ∧
       NoClaim cs (kCol a s b i) (kPt a r s b) q ∧ cs[q].column = kCol a s b i ∧
       cs[q].point.length = (blkOf a s b).kappa ∧ VecEAt d.dmem (g 125) (g 126) cs[q].point ∧
@@ -167,7 +167,8 @@ end
 /-- `CFacts` on ghosts that agree below 97. -/
 theorem CFacts.ghosts [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i : Nat} (hs : s < 3)
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
-    {d : MachineData} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hg : ∀ j < 97, g' j = g j) (h : CFacts m0 a s b i r cs L g d) :
+    {d : MachineData} (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2) (hg : ∀ j < 97, g' j = g j)
+    (h : CFacts m0 a s b i r cs L g d) :
     CFacts m0 a s b i r cs L g' d :=
   ⟨h.1.ghosts hs hnw (fun j hj => hg j (by omega)), h.2.1, (congrArg BitVec.toNat (hg 96 (by decide))).trans h.2.2⟩
 
@@ -301,7 +302,7 @@ theorem cPt_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
       rwa [Nat.mul_zero, off_zero, ← g129] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         obtain ⟨hc, hk, hq, h125, hn⟩ := hq
         obtain ⟨hv, hin, l16, l24⟩ := hp hC hq h125 hdm.symm
         have h93 := hc.1.2.2.2.2.2.1
@@ -454,13 +455,14 @@ theorem cPt_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
     · show RgOk _ _ _ _ _ _ _ _ _ (g' 128) 24 _
       rw [e128]
-      exact pt_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB0 hin0 (by omega)
+      exact pt_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB0
+        (hin0.mono fun _ hx => List.mem_append_right _ hx) (by omega)
     · show RgOk _ _ _ _ _ _ _ _ _ (g' 129) 24 _
       rw [e129]
       exact zeta_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hD0 (by omega)
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, by simpa only [hd] using hq.2⟩)
       hA.p hdm hm.df (fun j hj => gne j (by omega)) fun _ r cs L hD hB _ hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         obtain ⟨ht1, e128, e129⟩ := hnext hq
         obtain ⟨hc, hq, h125, hn, hcol, hlen, hv, hin, ht, h127, h128, h129, h130, hpre⟩ := hq
         have ht' : t < cs[q].point.length := by omega
@@ -587,10 +589,10 @@ theorem cQh_end (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      have hnw := hB.nw
       obtain ⟨hc, -, hq, h125, hn⟩ := hq
       have hlen : q + 1 = cs.length := by
-        rw [qh_end hC.1 h125 hq (inBlks_lt hnw hC.2.2.1 (by omega))] at hend
+        rw [qh_end hC.1 h125 hq (inBlks_lt hnw hC.append.2.2.1 (by omega))] at hend
         exact of_decide_eq_true hend
       have h83 := hc.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), by rw [← hlen]; exact hn, Nat.zero_le _, ?_, ?_,
@@ -625,7 +627,7 @@ theorem cQ_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
       rw [qh_end hC.1 h125 hq (inBlks_lt hnw hC.2.2.1 (by omega))] at hend
       exact Nat.lt_of_le_of_ne hq (of_decide_eq_false hend)
   obtain ⟨-, σ, r0, cs0, L0, hB0, hC0, -, hq0⟩ := PSide.parts hA.p
-  have hnw0 : ∀ x ∈ L0, NoWrap x.1 x.2 := fun x hx => (hB0.2 x hx).2.1.2.1
+  have hnw0 := hB0.nw
   refine kq_next h hS hA hm hpc hok (by decide) (fun r h1 h2 => by
       have : r = 8 := by simp at h2; omega
       subst this; simp) (gne 17 (by decide)) (gne 5 (by decide))
@@ -639,9 +641,9 @@ theorem cQ_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     simpa using this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         obtain ⟨hc, hk, hq, h125, hn⟩ := hq
-        exact ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), hk, hlt hnw hC hq h125,
+        exact ⟨hc.ghosts hs hnw (fun j hj => gne j (by omega)), hk, hlt hnw hC.append hq h125,
           (by show g' 125 = off (g' 35) _; rw [g125 h125, gne 35 (by decide)]), hn⟩
 
 /-- **`cQh s`'s walk**: the jobs' scan (`PJh s b i 0`, the claims' end) or the next claim (`PQ s b i (q + 1)`). -/

@@ -56,21 +56,52 @@ def FormIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (f : BusF
 def FormsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (b : BitVec 64) (fs : Array BusForm) : Prop :=
   (b, 432) ∈ L ∧ fs.size = 6 ∧ ∀ t (h : t < fs.size), FormIn d L (off b (72 * t)) fs[t]
 
+theorem InBlks.mono {L L' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : InBlks L p n)
+    (hL : ∀ x ∈ L, x ∈ L') : InBlks L' p n :=
+  h.imp id fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
+
+/-- **The claims within more blocks.** -/
+theorem ClaimsIn.mono {d : DataMem} {L L' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
+    (h : ClaimsIn d L g cs) (hL : ∀ x ∈ L, x ∈ L') : ClaimsIn d L' g cs :=
+  ⟨h.1, h.2.1, h.2.2.1.mono hL, fun i hi => have hc := h.2.2.2 i hi
+    ⟨hc.1.imp fun _ hp => ⟨hp.1, hp.2.mono hL⟩, hc.2⟩⟩
+
+theorem ClaimsIn.append {d : DataMem} {L M : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {cs : List ColumnClaim}
+    (h : ClaimsIn d L g cs) : ClaimsIn d (M ++ L) g cs :=
+  h.mono fun _ hx => List.mem_append_right _ hx
+
 theorem FormIn.busFormAt {d : DataMem} {L : List (BitVec 64 × Nat)} {a : BitVec 64} {f : BusForm}
     (h : FormIn d L a f) : BusFormAt d a f :=
   ⟨h.1.elim fun p hp => ⟨p, hp.1⟩, h.2.1.elim fun p hp => ⟨p, hp.1, hp.2.1⟩, h.2.2⟩
 
 /-- **The jobs** `js` in the `Vec` at ghosts 82 (buffer), 83 (length), 84 (capacity): dangling (`8`) at capacity
-`0`, else a block of `L`. -/
-def JobsAt (d : DataMem) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (js : List (Nat × Nat)) : Prop :=
-  (g 83).toNat = js.length ∧ js.length ≤ (g 84).toNat ∧ PairsAt d (g 82) js ∧
-    (g 84 = 0 ∧ g 82 = BitVec.ofNat 64 8 ∨ (g 82, 16 * (g 84).toNat) ∈ L)
+`0`, else the block `jobsW`. -/
+def JobsAt (d : DataMem) (g : Nat → BitVec 64) (js : List (Nat × Nat)) : Prop :=
+  (g 83).toNat = js.length ∧ js.length ≤ (g 84).toNat ∧ PairsAt d (g 82) js ∧ (g 84 = 0 → g 82 = BitVec.ofNat 64 8)
+
+/-- **The jobs' block**, at a nonzero capacity: the blocks the blocks loop writes. -/
+def jobsW (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := if g 84 = 0 then [] else [(g 82, 16 * (g 84).toNat)]
+
+theorem jobsW_ghosts {g g' : Nat → BitVec 64} (h82 : g' 82 = g 82) (h84 : g' 84 = g 84) : jobsW g' = jobsW g := by
+  rw [jobsW, jobsW, h82, h84]
+
+/-- No block written: the sides loop's head's. -/
+def noW (_ : Nat → BitVec 64) : List (BitVec 64 × Nat) := []
+
+/-- **The blocks `W` hold none of the bytes `DecStatic` reads.** -/
+def WFree (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (W : List (BitVec 64 × Nat)) : Prop :=
+  ∀ x ∈ staticRegs a w zeta g, ∀ i < x.2, ¬InBlk W (x.1 + BitVec.ofNat 64 i)
+
+theorem not_inBlk_nil {q : BitVec 64} : ¬InBlk [] q := fun ⟨_, hx, _⟩ => nomatch hx
+
+theorem wFree_nil {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64} : WFree a w zeta g [] :=
+  fun _ _ _ _ => not_inBlk_nil
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
-/-- **What every cut of side `s`'s pass has**, with its own facts `Q`. -/
-def PSide (s : Nat)
+/-- **What every cut of side `s`'s pass has**, with the blocks `W g` it may write and its own facts `Q`. -/
+def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
@@ -78,13 +109,14 @@ def PSide (s : Nat)
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
         transcriptRun (sidesRun a (w, beta, zeta) s) sp = some ((fs, cs), sp', bytes') ∧
-        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d ∧
-        ∃ L, Blocks σ0 m0 σ d L ∧ ClaimsIn d.dmem L g cs ∧ (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
+        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d (InBlk (W g)) ∧ WFree a w zeta g (W g) ∧
+        ∃ L, Blocks σ0 m0 σ d (W g ++ L) ∧ ClaimsIn d.dmem L g cs ∧
+          (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
 
 /-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms, if a side, still `BusForm::new`'s. -/
 def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun _ _ L g d => s < 3 → SideOk d.dmem L (g (78 + s))
+  PSide rt S σ0 m0 a s noW fun _ _ L g d => s < 3 → SideOk d.dmem L (g (78 + s))
 
 /-- **The blocks loop's facts at block `b` of side `s`, the forms and the jobs `acc r cs`**: `b` a block (ghost 81),
 its address (85) `b` blocks into the side's (57 + 7 s); `ζ`'s length the layout's `μ`; `owners[s]`' buffer and length
@@ -97,16 +129,16 @@ def BlkFacts (s b : Nat) (acc : List E × E × List E → List ColumnClaim → A
     r.2.2.length = (sideLay a s).mu ∧ (g 89).toNat = (sideOwners a s).length ∧ b < (sideOwners a s).length ∧
     (∀ d', InputsKept a m0 d' → ∀ i (h : i < (sideOwners a s).length),
       OptPairAt d' (off (g 88) (24 * i)) (sideOwners a s)[i]) ∧
-    FormsIn d.dmem L (g (78 + s)) (acc r cs).1 ∧ JobsAt d.dmem L g (acc r cs).2 ∧
+    FormsIn d.dmem L (g (78 + s)) (acc r cs).1 ∧ JobsAt d.dmem g (acc r cs).2 ∧
     (g 88).toNat % 8 = 0
 
 /-- **At block `b` of side `s`** (`cBk s`), its first `b` passes done. -/
 def PBk (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (BlkFacts m0 a s b fun r cs => blocksRun a r s cs b)
+  PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b fun r cs => blocksRun a r s cs b)
 
 /-- **At the blocks loop's head after block `b`** (`cH s`), its first `b + 1` passes done. -/
 def PH (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1))
+  PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b fun r cs => blocksRun a r s cs (b + 1))
 
 end
 
@@ -133,25 +165,26 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
+  rw [← List.append_nil bytes] at hT
   refine ⟨hdf, hin, hag, σ, hrt, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, [], [], sp, [], rfl,
-    by rwa [List.append_nil], Lo, hbl,
+    hT.weaken fun _ hq => not_inBlk_nil hq, wFree_nil, Lo, hbl,
     ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩, fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
-theorem PSide.same {s : Nat}
+theorem PSide.same {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     (hQ : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
-    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSide rt S σ0 m0 a s Q g d)
-    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSide rt S σ0 m0 a s Q g d' := by
-  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, L, h10, h11,
-    h12, h13, hq⟩ := h
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSide rt S σ0 m0 a s W Q g d)
+    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSide rt S σ0 m0 a s W Q g d' := by
+  obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+    h11, h12, h13, hq⟩ := h
   obtain ⟨r, z, st, df, dm⟩ := d'
   obtain ⟨r0, z0, st0, df0, dm0⟩ := d
   simp only at hm hdf
   subst hm hdf
-  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, L, h10, h11,
-    h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
+  exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
+    h11, h12, h13, hQ _ _ _ _ ⟨r0, z0, st0, df, dm⟩ _ rfl hq⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PDec` reads nothing else. -/
 theorem PDec.same {s : Nat} {g : Nat → BitVec 64} {d d' : MachineData} (h : PDec rt S σ0 m0 a s g d)

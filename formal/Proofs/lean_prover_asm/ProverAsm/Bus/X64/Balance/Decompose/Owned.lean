@@ -42,7 +42,7 @@ def OwnFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L 
 
 /-- **At an owned block** (`cOw s`). -/
 def POw (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (OwnFacts m0 a s b)
+  PSide rt S σ0 m0 a s jobsW (OwnFacts m0 a s b)
 
 /-- **At an owned block's offset**: `OwnFacts`, ghost 98 the owner's table. -/
 def OfFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -52,7 +52,7 @@ def OfFacts (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L :
 
 /-- **At an owned block's offset** (`cOf s`). -/
 def POf (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s (OfFacts m0 a s b)
+  PSide rt S σ0 m0 a s jobsW (OfFacts m0 a s b)
 
 end
 
@@ -60,12 +60,12 @@ end
 theorem blkFacts_keep {m0 : MachineData} {a : BalanceArgs} {s b : Nat}
     {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)} (hs : s < 3) {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (hg : ∀ j < 91, g' j = g j) (hnw : ∀ x ∈ L, NoWrap x.1 x.2)
-    (hLk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) (hq : BlkFacts m0 a s b acc r cs L g d) :
+    (hg : ∀ j < 91, g' j = g j) (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2)
+    (hLk : ∀ q, InBlk (jobsW g ++ L) q → d'.dmem.get? q = d.dmem.get? q) (hq : BlkFacts m0 a s b acc r cs L g d) :
     BlkFacts m0 a s b acc r cs L g' d' := by
   obtain ⟨q1, q2, q3, q4, q5, q6, q7, hF, hJ, q10⟩ := hq
-  have hF' := hF.keep hnw hLk
-  have hJ' := hJ.keep hnw hLk
+  have hF' := hF.keep (fun x hx => hnw x (List.mem_append_right _ hx)) fun q hq => hLk q hq.right
+  have hJ' := hJ.keep hnw hLk fun x hx => List.mem_append_left _ hx
   simp only [BlkFacts, JobsAt, hg 81 (by omega), hg 85 (by omega), hg (57 + 7 * s) (by omega), hg 89 (by omega),
     hg 88 (by omega), hg (78 + s) (by omega), hg 82 (by omega), hg 83 (by omega), hg 84 (by omega)]
   exact ⟨q1, q2, q3, q4, q5, q6, q7, hF', hJ', q10⟩
@@ -101,7 +101,8 @@ theorem cOw_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have g132 : g' 132 = g 90 + BitVec.ofNat 64 8 := by
     show BinOp.apply .add .W64 (g 90) (BitVec.ofNat 64 8) = _
     simp only [BinOp.apply, low_W64, ext_W64]
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hA.p
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+    hbf⟩ := hA.p
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -, -, h88⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   obtain ⟨hX, -, -, -, -, -, -, -, h44, -⟩ := hsd s hs
@@ -118,7 +119,7 @@ theorem cOw_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hP2 := blk_ghosts h hs hP1 (g' := g') fun j hj => gne j (by omega)
   have hP' : POw rt S σ0 m0 a s b g' st'.data :=
     PSide.keep h (by omega) hP2 hP2.1 hP2.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
-      (fun _ _ => rfl) fun _ _ _ _ _ _ _ hq' =>
+      (fun _ _ => rfl) rfl fun _ _ _ _ _ _ _ hq' =>
         ⟨hq', hoffb, (t, c), by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbo, Option.getD_some, hq]⟩
   have hin' : InputsKept a m0 st'.data.dmem := hP'.2.1
   have hk' : Kept m0.dmem st'.data.dmem := by rw [hdm]; exact hA.kept
@@ -215,7 +216,8 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hlt : ∀ j < 91, g' j = g j := fun j hj => gne j (by omega) (by omega) (by omega)
   have hbase : ∀ r, env.base r = ((((cOw s).regions g)[r]?).map (·.1)).getD 0 := fun _ => rfl
   have hin : InputsKept a m0 st.data.dmem := hA.p.2.1
-  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hof⟩ := hA.p
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -, hof⟩ :=
+    hA.p
   obtain ⟨⟨hb, h81, h85, -, -, hbo, hown, -, -, h88⟩, hoffb, q, hq⟩ := hof
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   obtain ⟨hX, -, -, -, -, -, -, hHo, -, -⟩ := hsd s hs
@@ -269,8 +271,8 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (by decide)).kept hk'
   have hP' : POf rt S σ0 m0 a s b g' st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (c := cOw s) rfl (base17 hA)) hA.p hm hw (fun j hj => hlt j (by omega))
-      fun σ r cs L hDS hB hLk hq' => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      (jobsW_ghosts (hlt 82 (by decide)) (hlt 84 (by decide))) fun σ r cs L hDS hB hLk hq' => by
+        have hnw := hB.nw
         exact ⟨blkFacts_keep hs hlt hnw hLk hq'.1, hoffb, t, c,
           by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbo, Option.getD_some, hq], g98⟩
   have hin' : InputsKept a m0 st'.data.dmem := hP'.2.1

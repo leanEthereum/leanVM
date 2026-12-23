@@ -145,7 +145,8 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   obtain ⟨⟨he, hcv⟩, hmem⟩ := hok
   have hP := hA.p
   have hdm : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hP
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+    hbf⟩ := hP
   obtain ⟨hb, h81, h85, -, -, hbo, hown, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   have h85' : g 85 = off (sideBlocks m0 s).1 (40 * b) := by rw [h85, (hsd s hs).1]
@@ -157,7 +158,7 @@ theorem cH_skip (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     exact hal.symm
   have hP' : PH rt S σ0 m0 a s b g st.data :=
     PSide.keep h (by omega) hA.p hA.p.1 hin (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
-      (fun _ _ => rfl) fun _ r cs _ _ _ _ hq => by
+      (fun _ _ => rfl) rfl fun _ r cs _ _ _ _ hq => by
         obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := hq
         refine ⟨q1, q2, q3, q4, q5, q6, q7, ?_⟩
         beta_reduce at q8 q9 ⊢

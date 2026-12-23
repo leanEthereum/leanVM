@@ -164,10 +164,10 @@ theorem fresh_bk {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hlen : B.
 /-- **The blocks loop's facts on other ghosts** that agree below 91. -/
 theorem blk_ghosts (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
     {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)} (hs : s < 3)
-    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s (BlkFacts m0 a s b acc) g d)
-    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s (BlkFacts m0 a s b acc) g' d :=
+    {g g' : Nat → BitVec 64} {d : MachineData} (hP : PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b acc) g d)
+    (hg : ∀ j < 91, g' j = g j) : PSide rt S σ0 m0 a s jobsW (BlkFacts m0 a s b acc) g' d :=
   PSide.keep h (by omega) hP hP.1 hP.2.1 (fun _ h => h) (fun _ h => h) (fun _ hne => absurd rfl hne)
-    (fun j hj => hg j (by omega)) fun _ _ _ _ _ _ _ hq => by
+    (fun j hj => hg j (by omega)) (jobsW_ghosts (hg 82 (by omega)) (hg 84 (by omega))) fun _ _ _ _ _ _ _ hq => by
       simp only [BlkFacts, JobsAt, hg 81 (by omega), hg 85 (by omega), hg (57 + 7 * s) (by omega),
         hg 89 (by omega), hg 88 (by omega), hg (78 + s) (by omega), hg 82 (by omega), hg 83 (by omega),
         hg 84 (by omega)]
@@ -241,6 +241,7 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     exact Nat.pos_of_ne_zero fun h0 => h58 (BitVec.eq_of_toNat_eq h0)
   have hP' : PBk rt S σ0 m0 a s 0 (gOf (σO s) ((cO s).envAt k g st.data)) st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (cO_rs0 s) (base17 hA)) hA.p hm hw hlt
+      (by simp only [jobsW, noW]; rfl)
       fun σ r cs L hDS hB hLk hq => by
         obtain ⟨-, -, h56', -, -, -, -, -, hsd', -⟩ := hDS
         obtain ⟨-, h58', -, -, -, -, -, -, -, h45⟩ := hsd' s hs
@@ -262,7 +263,7 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         · rw [hlt _ (by omega)]
           exact formsIn_new hnw (SideOk.keep hnw hLk (hq hs))
         · exact ⟨rfl, Nat.zero_le _, ⟨by unfold NoWrap; exact (by decide : (8 : Nat) + 16 * 0 ≤ 2 ^ 64),
-            fun i hi => absurd hi (Nat.not_lt_zero _)⟩, .inl ⟨rfl, rfl⟩⟩
+            fun i hi => absurd hi (Nat.not_lt_zero _)⟩, fun _ => rfl⟩
         · show (((cO s).envAt k g st.data).load 7 (24 * s + 8) 8).toNat % 8 = 0
           rw [hl88]
           exact hp8
@@ -317,7 +318,8 @@ theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs 
     {st : MachineState}
     (hB : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s b) g st) :
     ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g' st := by
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hB.p
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+    hbf⟩ := hB.p
   obtain ⟨hlen, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   have e : off (sideBlocks m0 s).1 (40 * b) = g 85 := by rw [h85, (hsd s hs).1]

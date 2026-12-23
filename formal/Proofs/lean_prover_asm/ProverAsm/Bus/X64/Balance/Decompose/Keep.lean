@@ -8,10 +8,11 @@ public import ProverAsm.Bus.X64.Balance.Forms.Keep
 # `prove_balance`'s decomposition: the facts across a step
 
 The facts of a side's pass (`PSide`) read the inputs, the runtime's state, the blocks handed out since the entry
-(`DecStatic`'s and `DecLive`'s, the `ProverState`'s) and the blocks `L` this part allocated (the claims', the
-forms'). A step that writes only the entry's stack keeps all of them (`PSide.keep`): no such byte is the runtime's
-at the entry, so none is a block's (`newBlk_kept`, `blk_kept`). In a memory that agrees on `L`, the claims, the
-forms and the jobs within `L` hold (`ClaimsIn.keep`, `FormsIn.keep`, `JobsAt.keep`).
+(`DecStatic`'s and `DecLive`'s, the `ProverState`'s) and the blocks this part allocated (`W g ++ L`: the jobs', the
+claims', the forms'). A step that writes only the entry's stack and the blocks `W g` keeps all of them but `W g`'s
+bytes (`PSide.keepW`): no byte of the stack is the runtime's at the entry, so none is a block's (`blk_kept`), and
+`W g` is apart from the others. In a memory that agrees on `L`, the claims, the forms and the jobs within `L` hold
+(`ClaimsIn.keep`, `FormsIn.keep`, `JobsAt.keep`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -116,14 +117,17 @@ theorem ClaimsIn.keep {g : Nat → BitVec 64} {cs : List ColumnClaim} (h : Claim
   have hlt := inBlks_lt hnw hb (by omega)
   exact ClaimIn.keep hnw hag hb (o := 56 * i) (toNat_off (by omega)) (by omega) (hc i hi)
 
-/-- **The jobs**, in a memory that agrees on `L`. -/
-theorem JobsAt.keep {g : Nat → BitVec 64} {js : List (Nat × Nat)} (h : JobsAt d L g js) : JobsAt d' L g js := by
+/-- **The jobs**, in a memory that agrees on `L`, their block among `L`. -/
+theorem JobsAt.keep {g : Nat → BitVec 64} {js : List (Nat × Nat)} (hj : ∀ x ∈ jobsW g, x ∈ L)
+    (h : JobsAt d g js) : JobsAt d' g js := by
   obtain ⟨h83, h84, ⟨hnp, hp⟩, hb⟩ := h
   refine ⟨h83, h84, ⟨hnp, fun i hi => ?_⟩, hb⟩
-  rcases hb with ⟨h0, -⟩ | hb
+  by_cases h0 : g 84 = 0
   · have : js.length ≤ 0 := by simpa [h0] using h84
     omega
-  · have hB : InBlks L (g 82) (16 * (g 84).toNat) := .inr ⟨_, hb, le_rfl, le_rfl⟩
+  · have hB : InBlks L (g 82) (16 * (g 84).toNat) :=
+      .inr ⟨(g 82, 16 * (g 84).toNat), hj _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]), le_rfl,
+        le_rfl⟩
     have hlt := inBlks_lt hnw hB (by omega)
     exact ⟨usize_in hnw hag hB (o := 16 * i) (toNat_off (by omega)) (by omega) (hp i hi).1,
       usize_in hnw hag hB (o := 16 * i + 8) (toNat_off (by omega)) (by omega) (hp i hi).2⟩
@@ -134,17 +138,27 @@ theorem SideOk.keep {b : BitVec 64} (h : SideOk d L b) : SideOk d' L b :=
 
 end
 
+/-- The blocks after the written ones. -/
+theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.right {σ0 : RtState} {m0 : MachineData} {σ : RtState}
+    {d : MachineData} {W L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d (W ++ L)) : Blocks σ0 m0 σ d L :=
+  ⟨(List.pairwise_append.1 hB.1).2.1, fun x hx => hB.2 x (List.mem_append_right _ hx)⟩
+
+/-- The blocks don't wrap. -/
+theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.nw {σ0 : RtState} {m0 : MachineData} {σ : RtState}
+    {d : MachineData} {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx =>
+  (hB.2 x hx).2.1.2.1
+
+theorem _root_.ProverAsm.Bus.X64.Balance.Forms.InBlk.right {W L : List (BitVec 64 × Nat)} {q : BitVec 64}
+    (h : InBlk L q) : InBlk (W ++ L) q :=
+  h.imp fun _ hx => ⟨List.mem_append_right _ hx.1, hx.2⟩
+
+theorem _root_.ProverAsm.Bus.X64.Balance.Forms.InBlk.left {W L : List (BitVec 64 × Nat)} {q : BitVec 64}
+    (h : InBlk W q) : InBlk (W ++ L) q :=
+  h.imp fun _ hx => ⟨List.mem_append_left _ hx.1, hx.2⟩
+
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
-
-/-- **A block handed out since the entry is kept** by a step that writes only the entry's stack. -/
-theorem newBlk_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) {σ : RtState} {d d' : MachineData}
-    (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p) (b : BitVec 64) :
-    BlkKept σ0 m0 σ σ d d' b := fun _ _ hnb i hi =>
-  ⟨Classical.byContradiction fun hne => by
-    have hs := hchg _ hne
-    exact not_src (stack_entry h hs).1 (stack_entry h hs).2 (hnb.2.2 i hi).1, (hnb.2.2 i hi).2⟩
 
 /-- **The blocks `L` are kept** by a step that writes only the entry's stack. -/
 theorem blk_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) {σ : RtState} {d d' : MachineData}
@@ -155,38 +169,60 @@ theorem blk_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     have hs := hchg _ hne
     exact not_src (stack_entry h hs).1 (stack_entry h hs).2 (blk_byte hB hq).1
 
-/-- **A side's facts across a step that writes only the entry's stack**: the inputs and the runtime's state given
-after it, data memory kept, the ghosts below 81 kept; the cut's own facts `Q` to `Q'` with the blocks kept. -/
-theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
+/-- **A side's facts across a step that writes only the entry's stack and the blocks `W g`**: the inputs and the
+runtime's state given after it, data memory kept, the ghosts below 81 kept, the written blocks `W' g'` the same; the
+cut's own facts `Q` to `Q'` with the blocks `L` kept. No byte the step writes is one `DecStatic` reads, the
+transcript's or one of `L`'s: the stack's are none of the runtime's at the entry, so none of a block's; `W g`'s are
+none of `DecStatic`'s or the transcript's (`WFree`, `DecTranscript`) and apart from `L`'s (`Blocks`). -/
+theorem PSide.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
+    {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
-      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s Q g d)
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s W Q g d)
     (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d')
-    (hk : Kept d.dmem d'.dmem) (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
-    (hg : ∀ j < 81, g' j = g j)
-    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d → Blocks σ0 m0 σ d L →
+    (hk : Kept d.dmem d'.dmem)
+    (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p ∨ InBlk (W g) p)
+    (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d → Blocks σ0 m0 σ d (W g ++ L) →
       (∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
-    PSide rt S σ0 m0 a s Q' g' d' := by
+    PSide rt S σ0 m0 a s W' Q' g' d' := by
   obtain ⟨-, -, hag, σ, hrt0, hk0, w, beta, zeta, sp, bytes, hM, hS, hL, fs, cs, sp', bytes', hrun,
-    ⟨pv, hps, hgr, hpb, hpr⟩, L, hB, hC, hF, hO, hq⟩ := hP
-  have hbk := newBlk_kept h (σ := σ) hchg
-  have hLk := blk_kept h hB hchg
-  have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
-  have hsame : SameOutside d.dmem d'.dmem (scratchRet m0 S) := fun p hp =>
+    ⟨pv, hps, hgr, hpb, hpr⟩, hWf, L, hB, hC, hF, hO, hq⟩ := hP
+  -- a byte handed out since the entry, outside `W g`, is kept
+  have hsrc : ∀ q, (σ0.own q ∨ Unm m0 q) → ¬InBlk (W g) q → d'.dmem.get? q = d.dmem.get? q := fun q hq hw =>
+    Classical.byContradiction fun hne => (hchg q hne).elim
+      (fun hs => not_src (stack_entry h hs).1 (stack_entry h hs).2 hq) hw
+  have hBL : Blocks σ0 m0 σ d L := hB.right
+  have hLk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
+    hsrc q (blk_byte hBL hq).1 fun ⟨x, hx, hx1, hx2⟩ => by
+      obtain ⟨y, hy, hy1, hy2⟩ := hq
+      have := (List.pairwise_append.1 hB.1).2.2 x hx y hy
+      unfold Apart at this
+      omega
+  have hnw := hBL.nw
+  have hS' : DecStatic a σ0 m0 w beta zeta σ g d' := hS.frame (fun _ h => h) hk
+    (fun _ _ _ _ hnb i hi => (hnb.2.2 i hi).2) fun x hx i hi => by
+      rcases hS.held x hx with h0 | ⟨k, hn, -, -, -, hnew⟩
+      · omega
+      · exact hsrc _ (hnew i (by omega)).1 (hWf x hx i hi)
+  have hsame : SameOutside d.dmem d'.dmem fun p => scratchRet m0 S p ∨ InBlk (W g) p := fun p hp =>
     Classical.byContradiction fun hne => hp (hchg p hne)
   refine ⟨hdf, hin, fun k hk8 => (hg _ (by omega)).trans (hag k hk8), σ, hrt σ hrt0, hk0.trans hk, w, beta, zeta,
-    sp, bytes, hM, (hS.keep (fun _ h => h) hk fun b _ => hbk b).ghosts fun j _ hj => hg j (by omega),
-    fun j hj => ?_, fs, cs, sp', bytes', hrun, ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, L,
-    hB.step (fun _ h => h) hk fun x hx i hi => (hB.2 x hx).2.1.2.2 i hi |>.2, ?_, fun l hl => ?_,
+    sp, bytes, hM, hS'.ghosts fun j _ hj => hg j (by omega), fun j hj => ?_, fs, cs, sp', bytes', hrun,
+    ⟨pv, ?_, hgr, ?_, fun p hp => ?_⟩, fun x hx i hi => ?_, L,
+    by rw [hW]; exact hB.step (fun _ h => h) hk fun x hx i hi => ((hB.2 x hx).2.1.2.2 i hi).2, ?_, fun l hl => ?_,
     fun l h1 h2 => ?_, hQ σ (w, beta, zeta) cs L hS hB hLk hq⟩
   · obtain ⟨n, hn, hlv, hnb⟩ := hL j hj
     have hj81 : j < 81 := by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega
     exact ⟨n, hn, by rw [hg j hj81]; exact hlv, by rw [hg j hj81]; exact hnb.kept hk⟩
   · rw [hg 30 (by decide)]
-    exact ProverStateAt.keep hps (fun _ h => h) hk hsame fun p hp => (hpr p hp).2.1
+    exact ProverStateAt.keep hps (fun _ h => h) hk hsame fun p hp hR =>
+      hR.elim (hpr p hp).2.1 (hpr p hp).2.2.2
   · exact hpb.imp id fun hpb b hb => ⟨(hpb b hb).1, (hpb b hb).2.kept hk⟩
   · rw [hg 30 (by decide)] at hp
-    obtain ⟨h1, h2, h3⟩ := hpr p hp
-    exact ⟨h1, h2, hk _ h3⟩
+    obtain ⟨h1, h2, h3, h4⟩ := hpr p hp
+    exact ⟨h1, h2, hk _ h3, by rw [hW]; exact h4⟩
+  · rw [hW]
+    exact hWf x (by rwa [staticRegs_ghosts fun j _ hj => hg j (by omega)] at hx) i hi
   · obtain ⟨h36, h34, hb, hc⟩ := ClaimsIn.keep hnw hLk hC
     exact ⟨by rw [hg 36 (by decide)]; exact h36, by rw [hg 34 (by decide)]; exact h34,
       by rw [hg 35 (by decide)]; exact hb, by rw [hg 35 (by decide)]; exact hc⟩
@@ -194,6 +230,21 @@ theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
     exact (hF l hl).keep hnw hLk
   · rw [hg (78 + l) (by omega)]
     exact SideOk.keep hnw hLk (hO l h1 h2)
+
+/-- **A side's facts across a step that writes only the entry's stack**: `PSide.keepW`, the blocks `W g ++ L` kept.
+-/
+theorem PSide.keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
+    {W W' : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
+      Prop} {g g' : Nat → BitVec 64} {d d' : MachineData} (hs : s ≤ 3) (hP : PSide rt S σ0 m0 a s W Q g d)
+    (hdf : d'.df = false) (hin : InputsKept a m0 d'.dmem) (hrt : ∀ σ, RtAt rt σ0 m0 σ d → RtAt rt σ0 m0 σ d')
+    (hk : Kept d.dmem d'.dmem) (hchg : ∀ p, d'.dmem.get? p ≠ d.dmem.get? p → scratchRet m0 S p)
+    (hg : ∀ j < 81, g' j = g j) (hW : W' g' = W g)
+    (hQ : ∀ σ r cs L, DecStatic a σ0 m0 r.1 r.2.1 r.2.2 σ g d → Blocks σ0 m0 σ d (W g ++ L) →
+      (∀ q, InBlk (W g ++ L) q → d'.dmem.get? q = d.dmem.get? q) → Q r cs L g d → Q' r cs L g' d') :
+    PSide rt S σ0 m0 a s W' Q' g' d' :=
+  PSide.keepW h hs hP hdf hin hrt hk (fun p hne => .inl (hchg p hne)) hg hW fun σ r cs L hDS hB _ hq =>
+    hQ σ r cs L hDS hB (blk_kept h hB hchg) hq
 
 end
 

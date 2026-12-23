@@ -141,13 +141,13 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At the claims' scan's head at `κ = 0`** (`cQ0h s`), after claim `q`. -/
 def PQ0h (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ (blkOf a s b).kappa = 0 ∧ q < cs.length ∧ g 124 = BitVec.ofNat 64 (56 * q) ∧
       NoClaim cs (kCol a s b i) (kPt a r s b) (q + 1)
 
 /-- **At job `j`** (`cJ s`), region 8. -/
 def PJ (s b i j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ NoClaim cs (kCol a s b i) (kPt a r s b) cs.length ∧
       j < (kJobs a r s cs b i).length ∧ g 122 = BitVec.ofNat 64 (16 * ((kJobs a r s cs b i).length - j)) ∧
       g 123 = off (g 82) (16 * j) ∧ (kCol a s b i, (blkOf a s b).kappa) ∉ (kJobs a r s cs b i).take j
@@ -179,8 +179,8 @@ theorem claim_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 
 
 omit [Host] in
 /-- Job `j`'s column and `κ`, region 8 at its address. -/
-theorem job_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
-    {js : List (Nat × Nat)} {j : Nat} (hJ : JobsAt d L g js) (hj : j < js.length)
+theorem job_loads [Kraken.Labels] {env : Env} {d : DataMem} {g : Nat → BitVec 64}
+    {js : List (Nat × Nat)} {j : Nat} (hJ : JobsAt d g js) (hj : j < js.length)
     (hb : env.base 8 = off (g 82) (16 * j)) (hd : env.mem0 = d) :
     (env.load 8 0 8).toNat = js[j].1 ∧ (env.load 8 8 8).toNat = js[j].2 := by
   obtain ⟨h0, h8⟩ := hJ.2.2.1.2 j hj
@@ -294,10 +294,10 @@ theorem cQ0h_end (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      have hnw := hB.nw
       obtain ⟨hc, -, hq, h124, hn⟩ := hq
       have hlen : q + 1 = cs.length := by
-        rw [q0h_end hC.1 h124 hq (claims_le hnw hC)] at hend
+        rw [q0h_end hC.1 h124 hq (claims_le hnw hC.append)] at hend
         exact of_decide_eq_true hend
       have h83 := hc.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
@@ -323,7 +323,7 @@ theorem cQ0_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     sv_eval_of (fun q hq he => by simp only [σQ0n, List.mem_cons, List.not_mem_nil, or_false] at hq
                                   rcases hq with rfl | rfl <;> simp at he <;> omega) _
   obtain ⟨-, σ, r0, cs0, L0, hB0, hC0, -, hq0⟩ := PSide.parts hA.p
-  have hnw0 : ∀ x ∈ L0, NoWrap x.1 x.2 := fun x hx => (hB0.2 x hx).2.1.2.1
+  have hnw0 := hB0.nw
   have hlt : ∀ {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {d : DataMem}, (∀ x ∈ L, NoWrap x.1 x.2) →
       ClaimsIn d L g cs → q < cs.length → g 124 = BitVec.ofNat 64 (56 * q) → q + 1 < cs.length := fun hnw hC hq h124 => by
     rw [q0h_end hC.1 h124 hq (claims_le hnw hC)] at hend
@@ -355,10 +355,10 @@ theorem cQ0_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     simpa using this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gne j (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         obtain ⟨hc, hk0, hq, h124, hn⟩ := hq
         refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
-            (congrArg BitVec.toNat (gne 96 (by decide))).trans hc.2.2⟩, hk0, hlt hnw hC hq h124, ?_, ?_, hn⟩
+            (congrArg BitVec.toNat (gne 96 (by decide))).trans hc.2.2⟩, hk0, hlt hnw hC.append hq h124, ?_, ?_, hn⟩
         · show BinOp.apply .add .W64 (BitVec.ofNat 64 56) (g 124) = _
           simp only [BinOp.apply, low_W64, ext_W64, h124, ← BitVec.ofNat_add]
           congr 1
@@ -396,13 +396,15 @@ theorem cQ0h_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell s
 omit [Host] in
 /-- The jobs' buffer, with a job, a block of `L`. -/
 theorem jobs_blk {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {js : List (Nat × Nat)}
-    (hJ : JobsAt d L g js) (hp : 0 < js.length) : InBlks L (g 82) (16 * (g 84).toNat) := by
-  rcases hJ.2.2.2 with ⟨h0, -⟩ | hx
+    (hJ : JobsAt d g js) (hp : 0 < js.length) : InBlks (jobsW g ++ L) (g 82) (16 * (g 84).toNat) := by
+  by_cases h0 : g 84 = 0
   · have := hJ.2.1
     rw [h0] at this
     have : js.length ≤ 0 := this
     omega
-  · exact .inr ⟨_, hx, le_rfl, le_rfl⟩
+  · exact .inr ⟨(g 82, 16 * (g 84).toNat),
+      List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]), le_rfl,
+      le_rfl⟩
 
 /-- **Job `j`**: from the jobs' scan's head, bytes left (ghost 122 nonzero), to `cJ s`; `PJh s b i j` to
 `PJ s b i j`. Region 8, the job, is born. -/
@@ -426,7 +428,7 @@ theorem cJ_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
   · obtain rfl : j' = 0 := by simpa using hj
     rw [hg]
     obtain ⟨hc, -, hj, h122', h123, -⟩ := hq0
-    have hJ : JobsAt _ L0 g (kJobs a r0 s cs0 b i) := hc.1.1.2.2.2.2.2.2.2.2.1
+    have hJ : JobsAt _ g (kJobs a r0 s cs0 b i) := hc.1.1.2.2.2.2.2.2.2.2.1
     have hj' := hlt hj h122'
     have := heap_region (pool := pool) (wp := wp) (T := T) (sc := sc) h hS hB0 (jobs_blk hJ (by omega))
       (o := 16 * j) (m := 16) (by have := hJ.2.1; omega) (by decide)
@@ -460,9 +462,9 @@ theorem cJh_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gne j (by omega)) fun _ r cs L _ hB _ hq => by
-      have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      have hnw := hB.nw
       obtain ⟨hc, hn, hj, h122, h123, hnot⟩ := hq
-      have hJ : JobsAt _ L g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
+      have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
       obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) hJ hj
         (cut_base (n := 16) rfl |>.trans h123) hdm.symm
       refine ⟨⟨hc.1.ghosts hs hnw (fun j hj => gne j (by omega)), hc.2.1, 
@@ -493,7 +495,7 @@ theorem cJ_match (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨⟨KFacts.dmem hd hq.1.1, hq.1.2⟩, hq.2⟩) hA.p hdm hm.df
     (fun _ _ => rfl) fun _ r cs L _ _ _ hq => by
       obtain ⟨hc, -, hj, -, h123, -⟩ := hq
-      have hJ : JobsAt _ L g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
+      have hJ : JobsAt _ g (kJobs a r s cs b i) := hc.1.1.2.2.2.2.2.2.2.2.1
       obtain ⟨l0, l8⟩ := job_loads (env := (cJ s).envAt k g st.data) (d := st'.data.dmem) hJ hj
         (cut_base (n := 16) rfl |>.trans h123) hdm.symm
       refine kq_done hc (.inr ?_)

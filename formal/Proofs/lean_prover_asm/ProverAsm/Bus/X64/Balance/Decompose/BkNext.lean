@@ -123,7 +123,8 @@ theorem cBk_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     have hv : ((cH s).envAt k g st.data).vars = g := rfl
     simpa only [Sym.eval, BinOp.apply, low_W64, ext_W64, Balance.sv, hv] using this
   have hP := hA.p
-  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hP
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, -, L, -, -, -, -,
+    hbf⟩ := hP
   obtain ⟨hb, h81, h85, -, h89', hbo, hown, -, -, h88⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
   obtain ⟨hX, hX2, -⟩ := hsd s hs
@@ -139,12 +140,15 @@ theorem cBk_next (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have h90' : g' 90 = off (g 88) (24 * (b + 1)) := by rw [g90, off24 t81]
   have hP' : PBk rt S σ0 m0 a s (b + 1) g' st'.data :=
     psideO_leaf h hS (by omega) hA (region0 (cH_rs0 s) (base17 hA)) hA.p hm hw hlt
+      (jobsW_ghosts (gN_of (by decide) (by decide) (by decide)) (gN_of (by decide) (by decide) (by decide)))
       fun σ r cs L hDS hB hLk hq => by
         obtain ⟨-, -, -, hmu, -, -, -, hF, hJ, -⟩ := hq
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
-        have hJ' := hJ.keep hnw hLk
+        have hnw := hB.nw
+        have hJ' := hJ.keep hnw hLk fun x hx => List.mem_append_left _ hx
         refine ⟨hb1, t81, ?_, hmu, by rw [e89]; exact h89', hb1o, fun d' hd' i hi => by rw [e88]; exact hown d' hd' i hi,
-          by rw [hlt _ (by omega)]; exact hF.keep hnw hLk, ?_, by rw [e88]; exact h88⟩
+          by rw [hlt _ (by omega)]
+             exact hF.keep (fun x hx => hnw x (List.mem_append_right _ hx)) fun q hq => hLk q hq.right, ?_,
+          by rw [e88]; exact h88⟩
         · rw [h85', hlt _ (by omega), hX]
         · unfold JobsAt at hJ' ⊢
           rw [show g' 82 = g 82 from gN_of (by decide) (by decide) (by decide),

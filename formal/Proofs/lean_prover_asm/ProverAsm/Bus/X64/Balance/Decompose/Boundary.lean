@@ -116,7 +116,7 @@ theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0
       { a.ps.heap with proof := pv }.blocks) p →
       ¬(σS.own p ∨ dS.get? p = none ∨ Below S m0 p) := by
     intro p hp hR
-    obtain ⟨h1, h2, h3⟩ := hpr p (h30 ▸ hp)
+    obtain ⟨h1, h2, h3, -⟩ := hpr p (h30 ▸ hp)
     rcases hR with hR | hR | hR
     · exact h1 hR
     · rw [hR] at h3; cases h3
@@ -126,15 +126,15 @@ theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0
       omega
   have hsame : SameOutside dS d.dmem fun p => σS.own p ∨ dS.get? p = none ∨ Below S m0 p := fun p hp =>
     Classical.byContradiction fun hne => hp (hc p hne)
-  refine ⟨w, beta, zeta, sp, bytes, hM, ((hS.keep hl hk fun b _ => hb b).ghosts hgX),
+  refine ⟨w, beta, zeta, sp, bytes, hM, ((hS.keep hl hk fun x _ => hb x.1).ghosts hgX),
     ⟨pv, h30 ▸ ProverStateAt.keep hP hl hk hsame fun p hp => hkeep p (h30 ▸ hp), hgr, ?_, fun p hp => ?_⟩,
     fun j hj => ?_⟩
   · refine hpb.imp id fun hpb b hb' => ?_
     obtain ⟨hlv, hm, hnw, hnew⟩ := hpb b hb'
     have hkb := hb b.1 b.2 hlv ⟨hm, hnw, hnew⟩
     exact ⟨hl _ hlv, fun i hi => hk _ (hm i hi), hnw, fun i hi => ⟨(hnew i hi).1, (hkb i hi).2⟩⟩
-  · obtain ⟨h1, h2, h3⟩ := hpr p (h30 ▸ hp)
-    refine ⟨fun hown => (ho p hown).elim h1 fun h0 => ?_, h2, hk _ h3⟩
+  · obtain ⟨h1, h2, h3, -⟩ := hpr p (h30 ▸ hp)
+    refine ⟨fun hown => (ho p hown).elim h1 fun h0 => ?_, h2, hk _ h3, id⟩
     rw [h0] at h3
     cases h3
   · have hjX : XGhost j := by

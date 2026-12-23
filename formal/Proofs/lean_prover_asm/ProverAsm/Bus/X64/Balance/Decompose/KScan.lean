@@ -71,19 +71,19 @@ def CFacts (s b i : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L 
 
 /-- **At claim `q` of the claims' scan at `κ = 0`** (`cQ0 s`): its offset ghost 124, its address 125. -/
 def PQ0 (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ (blkOf a s b).kappa = 0 ∧ q < cs.length ∧ g 124 = BitVec.ofNat 64 (56 * q) ∧
       g 125 = off (g 35) (56 * q) ∧ NoClaim cs (kCol a s b i) (kPt a r s b) q
 
 /-- **At claim `q` of the claims' scan at `κ > 0`** (`cQ s`): its address ghost 125. -/
 def PQ (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ 0 < (blkOf a s b).kappa ∧ q < cs.length ∧ g 125 = off (g 35) (56 * q) ∧
       NoClaim cs (kCol a s b i) (kPt a r s b) q
 
 /-- **At job `j` of the jobs' scan** (`cJh s`): no claim a match; the bytes left ghost 122, the job's address 123. -/
 def PJh (s b i j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSide rt S σ0 m0 a s fun r cs L g d =>
+  PSide rt S σ0 m0 a s jobsW fun r cs L g d =>
     CFacts m0 a s b i r cs L g d ∧ NoClaim cs (kCol a s b i) (kPt a r s b) cs.length ∧
       j ≤ (kJobs a r s cs b i).length ∧ g 122 = BitVec.ofNat 64 (16 * ((kJobs a r s cs b i).length - j)) ∧
       g 123 = off (g 82) (16 * j) ∧ (kCol a s b i, (blkOf a s b).kappa) ∉ (kJobs a r s cs b i).take j
@@ -93,7 +93,7 @@ end
 /-- `KFacts` on ghosts that agree below 96. -/
 theorem KFacts.ghosts [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i j : Nat} (hs : s < 3)
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
-    {d : MachineData} (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hg : ∀ j < 96, g' j = g j)
+    {d : MachineData} (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2) (hg : ∀ j < 96, g' j = g j)
     (h : KFacts m0 a s b i j r cs L g d) : KFacts m0 a s b i j r cs L g' d := by
   obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11⟩ := h
   refine ⟨blkFacts_keep hs (fun j hj => hg j (by omega)) hnw (fun _ _ => rfl) q1, q2, q3, q4, ?_, ?_, ?_, ?_, ?_, ?_,
@@ -121,7 +121,7 @@ theorem newBlk_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz
 theorem heap_region (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {σ : RtState} {d : MachineData}
     {L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d L) {p : BitVec 64} {n o m : Nat} (hp : InBlks L p n)
     (hom : o + m ≤ n) (hm : 0 < m) : RgOk σ0 S pool wp T sc a m0 d.dmem (off p o) m true := by
-  have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+  have hnw := hB.nw
   have hlt := inBlks_lt hnw hp (by omega)
   rcases hp with h0 | ⟨x, hx, h1, h2⟩
   · omega
@@ -151,7 +151,7 @@ theorem kv_col {s b i : Nat} {g : Nat → BitVec 64} {st : MachineState} {r : Li
 /-- The facts at `cKv s` carried to a scan's cut: ghosts below 96 kept, 96 the coordinate's column. -/
 theorem kv_cfacts {s b i : Nat} (hs : s < 3) {g g' : Nat → BitVec 64} {st : MachineState}
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {d : MachineData}
-    (hnw : ∀ x ∈ L, NoWrap x.1 x.2) (hg : ∀ j < 96, g' j = g j)
+    (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2) (hg : ∀ j < 96, g' j = g j)
     (h96 : g' 96 = ((cKv s).envAt k g st.data).load 8 8 8) (hin : InputsKept a m0 st.data.dmem)
     (hq : KFacts m0 a s b i i r cs L g d ∧ ∃ c, colOf ((blkOf a s b).coords.getD i .index) = some c) :
     CFacts m0 a s b i r cs L g' d :=
@@ -187,7 +187,7 @@ theorem cJh_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     (fun j hj => absurd hj (by simp)) fun hdm => ?_
   exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
     (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-      have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+      have hnw := hB.nw
       have hcs : cs = [] := List.eq_nil_of_length_eq_zero (by rw [← hC.1]; exact h36)
       have h83 := hq.1.1.2.2.2.2.2.2.2.2.1.1
       refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, by rw [hcs]; intro c hc; simp at hc,
@@ -229,7 +229,7 @@ theorem cQ0_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     rwa [off_zero] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, ?_, ?_, rfl, ?_, by simp [NoClaim]⟩
         · rw [← hq.1.2.2.2.2.2.1, h93']; rfl
         · rw [← hC.1]; omega
@@ -263,7 +263,7 @@ theorem cQ_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     rwa [off_zero] at this
   · exact PSide.quiet h hs (fun _ _ _ _ _ _ hd hq => ⟨KFacts.dmem hd hq.1, hq.2⟩) hA.p hdm hm.df
       (fun j hj => gOf_kv hσ rfl (by omega)) fun _ r cs L _ hB hC hq => by
-        have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
+        have hnw := hB.nw
         refine ⟨kv_cfacts hs hnw (fun j hj => gOf_kv hσ rfl hj) rfl hin hq, ?_, ?_, ?_, by simp [NoClaim]⟩
         · rw [← hq.1.2.2.2.2.2.1]
           exact Nat.pos_of_ne_zero fun h0 => h93' (BitVec.eq_of_toNat_eq h0)
