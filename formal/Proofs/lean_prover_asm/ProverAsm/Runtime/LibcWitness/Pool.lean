@@ -173,7 +173,8 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
     hout _ fun hr => hstk _ hr (slot_scratchRet hpre.1 hi')
   refine Eventually.mono (ret1 hp (i := 21) rfl (by simp [topor]) e_topor rfl rfl rfl (by decide)
     hpc1 (stackOk_zero hpre.1) (Match.reg_eq hm hm1 rfl rfl) hslot)
-    fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_⟩
+    fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_,
+      fun p _ hu => by rw [h3, hout p (not_inRange_of_unm hmap hu)]; exact hu⟩
   · have hx : ExtInv σ st2.data.dmem := hi.ext.mono (fun _ _ h => h) fun p hr => by
       rw [h3, hout p (not_inRange_rsv (by decide) hr)]
     refine ⟨(Match.saved hm hm1 hwf rfl (by decide)).trans h5,
@@ -422,7 +423,11 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
       hpre.2.2.1.2.1, hpre.2.2.1.2.2⟩ (fun p hp' => by rw [h3]; exact hk2 p hp'), fun p hp' => ?_,
     fun _ h => .inl h.1, hgot⟩,
     fun _ h => .inl h.1, fun _ h => h, ?_, fun q hq => ?_, fun q hq b hb hqb => ?_,
-    fun _ h1 h2 => absurd h2 (by omega)⟩
+    fun _ h1 h2 => absurd h2 (by omega),
+    fun p _ hu => by
+      rw [h3, hout p (not_inRange_of_unm hmapP hu) (not_inRange_of_unm (fun i hi' => (harea i hi').2) hu)
+        (not_inRange_of_unm hfm hu)]
+      exact hu⟩
   · have hno : ¬ σ.own p := fun h => hp' (.inl h)
     rw [h3]
     exact hout p (fun hr => hp' (.inr (.inr (.inl (by rw [hpool]; exact hr)))))
