@@ -41,14 +41,14 @@ theorem dp_seg {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVe
   have hr13 : st.data.regs.get64 .r13 = g 41 := hA.m.regs .r13 _ rfl
   have hh : AtHeadK dpK k c σc lines n st :=
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
-      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inr (.inl (by decide))⟩
+      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inr (.inl (by decide)), .inl rfl⟩
   refine (disp_specK dpD dpI k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
     st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
   rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)
   · exact .inl (hQ _ hs)
   · have hpc : pc' = Host.addrOf (k + dpK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (by decide) (fun p hp ↦ ?_) (hheap g)
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ h) (by decide) (fun p hp ↦ ?_) (hheap g)
       (hout g d' ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp

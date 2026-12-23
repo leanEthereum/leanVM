@@ -115,9 +115,9 @@ def hoK : DispSite where
   itO := 16
 
 /-- The records' numbers pass the kit's checks on them. -/
-theorem sites_ok : (dataOk tpK && slotsOk tpK && hslotsOk tpK && itOk tpK) = true ∧
-    (dataOk dpK && slotsOk dpK && hslotsOk dpK && itOk dpK) = true ∧
-    (dataOk hoK && slotsOk hoK && hslotsOk hoK && itOk hoK) = true := by
+theorem sites_ok : (dataOk tpK && slotsOk tpK && hslotsOk tpK && itOk tpK []) = true ∧
+    (dataOk dpK && slotsOk dpK && hslotsOk dpK && itOk dpK []) = true ∧
+    (dataOk hoK && slotsOk hoK && hslotsOk hoK && itOk hoK []) = true := by
   decide +kernel
 
 end

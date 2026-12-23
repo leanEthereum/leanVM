@@ -265,33 +265,37 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
     MachineData → MachineData → Prop}
   {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
   {c : DispCtx} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {n Sd Sw : Nat}
-  {t : Sym} {iA iB : Nat} {rA rB : List (Reg64 × Sym)} {ws : List Write}
+  {t : Sym} {iA iB : Nat} {rA rB : List (Reg64 × Sym)} {wsA wsB : List Write}
 
-/-- **Across a dispatch the kit runs**, from `transform`'s cut `baseT t iA rA ws` at its head to the
-cut `baseT t iB rB ws` at its end, with the same ghosts: the registers `rB` as the end has them,
-the heap part kept, the facts `P'`. -/
-theorem kit_hop (hA : At2 k m0 fsz Out H (baseT t iA rA ws) P g st)
+/-- **Across a dispatch the kit runs**, from `transform`'s cut `baseT t iA rA wsA` at its head to the
+cut `baseT t iB rB wsB` at its end (`wsB` among `wsA`), with the same ghosts: the registers `rB` as
+the end has them, the heap part kept, the facts `P'`. -/
+theorem kit_hop (hA : At2 k m0 fsz Out H (baseT t iA rA wsA) P g st)
     (hK : KitAt K k Out Bf Val PreD g (g 8) c σc lines n Sd Sw st.data)
     (hd : AtDoneK K k c σc lines Bf Val st.data σ' lines' st') (hdone : K.done = iB)
-    (hws : wordsOk K (baseT t iA rA ws).words = true)
-    (hrB : ∀ p ∈ rB, st'.data.regs.get64 p.1 = p.2.eval ((baseT t iB rB ws).envAt k g st'.data))
+    (hsub : ∀ w ∈ wsB, w ∈ wsA) (hws : wordsOk K (baseT t iB rB wsB).words = true)
+    (hrB : ∀ p ∈ rB, st'.data.regs.get64 p.1 = p.2.eval ((baseT t iB rB wsB).envAt k g st'.data))
     (hH : ∀ a, H g a → H' g a) (hP : P' g st'.data) :
-    At2 k m0 fsz Out H' (baseT t iB rB ws) P' g st' := by
-  have hb0 : ((baseT t iA rA ws).envAt k g st.data).regions[0]? = some (g 17, 632) := rfl
+    At2 k m0 fsz Out H' (baseT t iB rB wsB) P' g st' := by
+  have hb0 : ((baseT t iA rA wsA).envAt k g st.data).regions[0]? = some (g 17, 632) := rfl
   have hnw : (g 17).toNat + 632 ≤ 2 ^ 64 := hA.wf.noWrap 0 _ _ hb0
-  have hb5 : ((baseT t iA rA ws).envAt k g st.data).base 5 = addrOf topologyLabel :=
+  have hb5 : ((baseT t iA rA wsA).envAt k g st.data).base 5 = addrOf topologyLabel :=
     hA.m.labels topologyLabel 5 rfl
   refine At2.hop hA rfl rfl rfl
     (fun p hp ↦ (show ∀ p ∈ entry.labels, entry.labels.lookup p.1 = some p.2 by decide) p hp)
     (fun q hq ↦ (show ∀ q ∈ stkA, stkA.lookup q.1 = some q.2 ∧ Sym.pure q.1 = true by decide) q hq)
     rfl rfl (by rw [hd.pc, hdone]; rfl)
-    (fun p hp ↦ ?_) (fun w hw ↦ ⟨hw, ?_⟩) (W := KitW K c σc lines Bf st.data) (fun w hw i hi ↦ ?_)
+    (fun p hp ↦ ?_) (fun w hw ↦ ⟨?_, ?_⟩) (W := KitW K c σc lines Bf st.data) (fun w hw i hi ↦ ?_)
     hd.same.1 hd.same.2 (fun a ha ↦ ?_) hP
   · rcases List.mem_cons.mp hp with rfl | hp
     · show rspOf st'.data = _
       rw [hd.rsp, hK.base, kbase_16]
       rfl
     · exact hrB p hp
+  · simp only [baseT, List.mem_append] at hw ⊢
+    rcases hw with hw | hw
+    · exact .inl hw
+    · exact .inr (hsub w hw)
   · have := List.all_eq_true.mp hws w hw
     simp only [Bool.and_eq_true] at this
     exact this.1

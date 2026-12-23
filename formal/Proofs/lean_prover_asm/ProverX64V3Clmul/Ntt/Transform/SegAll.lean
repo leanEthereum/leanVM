@@ -1,0 +1,52 @@
+module
+
+public import ProverX64V3Clmul.Ntt.Transform.SegTp
+public import ProverX64V3Clmul.Ntt.Transform.SegDp
+public import ProverX64V3Clmul.Ntt.Transform.SegHo
+
+/-!
+# `transform`'s segments
+
+`segments_of`: `Segments` from the three dispatches the kit runs (`tp_seg`, `dp_seg`, `ho_seg`), each
+with its site's output bytes, facts and preconditions, and the two segments proved elsewhere: the
+gathered passes (`c439` to `c816`) and `with_message`'s call (`c926` to `c1158`).
+-/
+
+namespace ProverX64V3Clmul.Ntt.Transform
+
+open NativeRustcX64 hiding rcAddr
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.DispKit
+open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
+
+@[expose] public section
+
+variable [Host]
+
+/-- **`transform`'s segments**, for the facts at the dispatches' heads that give the kit's and the
+facts at their ends that follow from the kit's, the heap part kept across them. -/
+theorem segments_of {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
+    {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
+    (hQ : ∀ st, AtStop st → Q st)
+    {BfT BfD BfH : BitVec 64 → Prop}
+    {ValT ValD ValH : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop}
+    {PreDT PreIT PreDD PreID PreDH : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    (hinT : ∀ g d, fact 291 g d → KitIn tpK k Out BfT ValT PreDT PreIT g (g 8) d)
+    (houtT : ∀ g d, KitDone tpK k Out BfT ValT PreDT g (g 8) d → fact 427 g d)
+    (hheapT : ∀ g a, heap 291 g a → heap 427 g a)
+    (hinD : ∀ g d, fact 1022 g d → KitIn dpK k Out BfD ValD PreDD PreID g (g 8) d)
+    (houtD : ∀ g d, KitDone dpK k Out BfD ValD PreDD g (g 8) d → fact 1158 g d)
+    (hheapD : ∀ g a, heap 1022 g a → heap 1158 g a)
+    (hinH : ∀ g d, fact 1231 g d → KitInP hoK k Out BfH ValH PreDH g (g 8) d)
+    (houtH : ∀ g d, KitDone hoK k Out BfH ValH PreDH g (g 8) d → fact 1417 g d)
+    (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a) (hinl : HoInlSpec k Out BfH ValH PreDH)
+    (hgath : SegSpec k m0 Out heap fact Q c439 c816)
+    (hwm : SegSpec k m0 Out heap fact Q c926 c1158) :
+    Segments k m0 Out heap fact Q :=
+  ⟨tp_seg hp hinT houtT hheapT hQ, hgath, hwm, dp_seg hp hinD houtD hheapD hQ,
+    ho_seg hp hinH houtH hheapH hQ hinl⟩
+
+end
+
+end ProverX64V3Clmul.Ntt.Transform
