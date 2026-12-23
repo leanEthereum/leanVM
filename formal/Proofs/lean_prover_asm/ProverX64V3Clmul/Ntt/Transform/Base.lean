@@ -78,14 +78,16 @@ structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
     Kept c.m0.dmem d.dmem → PM 66 g d
 
 /-- **What the calls of `__tls_get_addr` need of the phase-memory part `PM`** (`tlsEdges`, RSP the frame's
-base): the runtime's precondition for its runtime `σ`, and `PM` at the next cut after any `RtPost` from `σ`
-that keeps the live blocks. -/
+base): the runtime's precondition for its runtime `σ`, which owns only what the entry's did, what was not data
+memory then or a worker's scratch line (a dispatch hands one back); `IN_TASK`'s `tls_index`'s offset word `0`;
+and `PM` at the next cut, the ghosts below `20` kept, after any `RtPost` from `σ` that keeps the live blocks. -/
 structure PMTls [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
-  tls : ∀ i j g g' d, (i, j) ∈ tlsEdges → (∀ n < 20, g' n = g n) → PM i g d → rspOf d = g 17 →
+  tls : ∀ i j g d, (i, j) ∈ tlsEdges → PM i g d → rspOf d = g 17 →
     ∃ σ, RtPre c.rt (c.S - fsz) σ d ∧
       (∀ p, σ.own p → c.σ.own p ∨ Unm c.m0 p ∨ InRegions (c.sc.blocks c.T) p) ∧
       WordAt d.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-      ∀ σ' d', RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' → σ'.live = σ.live → PM j g' d'
+      ∀ g' σ' d', (∀ n < 20, g' n = g n) → RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) d d' →
+        σ'.live = σ.live → PM j g' d'
 
 /-- **The base part common to the cuts from `c66` on**: the direction flag clear, `log_d` (ghost `21`)
 `N`, `num_ntts` (ghost `29`). -/
@@ -103,7 +105,7 @@ past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass i
 transpose (`c180` to `c291`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
 closure's words (ghosts `62` to `69`, `78`, `79`), the thread's block of thread-local storage in RAX (ghost `30`,
 the dispatcher's, `__tls_get_addr`'s result) and the task count in R14 (ghost `31`, the message's rows by the
-tile's); at `c196`, the window's rows (ghost `28`). -/
+tile's); at `c196`, the window's rows (ghost `28`) and words (`39`). -/
 structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   b0 : B0 c g d
   g22 : 106 ≤ j → (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start
@@ -128,7 +130,7 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
     (g 68).toNat = c.a.numNtts * 2 ^ (c.a.N - c.a.start) ∧ g 69 = c.a.msgPtr ∧
     (g 78).toNat = c.a.msg.length ∧ (g 79).toNat = c.a.numNtts ∧ g 30 = c.sc.tbs 0 ∧
     (g 31).toNat = 2 ^ (c.a.N - c.a.start) / ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start))
-  g28 : j = 196 → (g 28).toNat = c.a.windowRows
+  g28 : j = 196 → (g 28).toNat = c.a.windowRows ∧ (g 39).toNat = c.a.windowRows * c.a.numNtts
 
 /-- **The base part of the fact at cut `j`**: none at `c926`, which no run reaches. -/
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -141,7 +143,7 @@ theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVe
   obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp, h28⟩ := h
   have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n := he
   refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_, ?_⟩ <;>
-    simp only [e 2 (by decide), e 21 (by decide), e 28 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
+    simp only [e 2 (by decide), e 21 (by decide), e 28 (by decide), e 39 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 30 (by decide),
       e 31 (by decide), e 32 (by decide),
       e 33 (by decide), e 34 (by decide), e 40 (by decide), e 62 (by decide), e 63 (by decide),

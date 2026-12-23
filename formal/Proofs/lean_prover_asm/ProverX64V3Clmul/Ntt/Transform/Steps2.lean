@@ -463,15 +463,17 @@ theorem lt32_of_or {L n : BitVec 64} (h : (L ||| n) >>> 32 = 0#64) : n.toNat < 2
   simp at this
   omega
 
-/-- The base part at `c196`: `c180`'s, the plan not reading the lanes, the window's rows (ghost `28`). -/
+/-- The base part at `c196`: `c180`'s, the plan not reading the lanes, the window's rows (ghost `28`) and words
+(`39`). -/
 theorem baseF_196 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) (h23 : (g 23).toNat = parLog c.T c.a.N)
     (h25 : (g 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start))
     (h26 : (g 26).toNat = c.plan.deepStart) (h27 : (g 27).toNat = c.plan.maxG)
-    (hrl : c.plan.readsLanes = false) (h28 : (g 28).toNat = c.a.windowRows) : baseF c 196 g d :=
+    (hrl : c.plan.readsLanes = false) (h28 : (g 28).toNat = c.a.windowRows)
+    (h39 : (g 39).toNat = c.a.windowRows * c.a.numNtts) : baseF c 196 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega, fun _ => h28⟩
+    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega, fun _ => ⟨h28, h39⟩⟩
 
 /-- **From `c180`**: to `c196`, the window's length divided by `num_ntts` (`divl` at 195 when both are below
 `2^32`, else `divq` at 190). -/
@@ -513,8 +515,15 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
   have eg : ∀ j, j < 52 → g1 j = g j := fun j hj => by
     simp only [g1]
     rw [setG_ne (by omega), setG_ne (by omega), setG_ne (by omega), setG_ne (by omega)]
+  -- the window's length, `windowRows · num_ntts` words
+  obtain ⟨ev, tb, -, -, hwin, -⟩ := hp.args
+  have hL : L = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts) :=
+    Call.win_load hp hA ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ rfl (o := 8) (by decide) hwin.2.1
+  have hLlt : c.a.windowRows * c.a.numNtts < 2 ^ 64 := hwin.2.1.1
+  have hn29 : (g 29).toNat = c.a.numNtts := hB.num
+  have hrows : c.a.windowRows * c.a.numNtts / c.a.numNtts = c.a.windowRows := Nat.mul_div_cancel _ hn0
   have go : ∀ {S : SState} {s : MachineState} {q : Nat}, 52 ≤ q → Match E S s.data →
-      s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q)] c180 c196 7 S limF = true →
+      s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q), (39, .load 1 8 8)] c180 c196 7 S limF = true →
       (E.vars q).toNat = c.a.windowRows →
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) s :=
@@ -528,14 +537,12 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
         (by rw [gOf_none rfl]; show (g1 26).toNat = _; rw [eg 26 (by decide)]; exact h26)
         (by rw [gOf_none rfl]; show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact h27)
         (hb.rl (by decide) (by decide))
-        (by simp only [gOf, sv, List.lookup, beq_self_eq_true, Option.getD_some]; exact h28))⟩)
-  -- the window's length, `windowRows · num_ntts` words
-  obtain ⟨ev, tb, -, -, hwin, -⟩ := hp.args
-  have hL : L = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts) :=
-    Call.win_load hp hA ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ rfl (o := 8) (by decide) hwin.2.1
-  have hLlt : c.a.windowRows * c.a.numNtts < 2 ^ 64 := hwin.2.1.1
-  have hn29 : (g 29).toNat = c.a.numNtts := hB.num
-  have hrows : c.a.windowRows * c.a.numNtts / c.a.numNtts = c.a.windowRows := Nat.mul_div_cancel _ hn0
+        (by simp only [gOf, sv, List.lookup, beq_self_eq_true, Option.getD_some]; exact h28)
+        (by
+          simp only [gOf, sv, List.lookup, show (39 == 28) = false from rfl, beq_self_eq_true, Option.getD_some]
+          rw [eE]
+          show L.toNat = _
+          rw [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLlt]))⟩)
   obtain ⟨-, -, -, -, r0, rax0, rdx0, rcx0, r1, rax1, rdx1, rcx1⟩ := w106_regs
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w180 ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
