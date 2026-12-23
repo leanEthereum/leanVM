@@ -22,8 +22,7 @@ its stack, and the point's and the constants' areas (`Area`) at its entry; the r
 namespace ProverX64V3Clmul.Mle.PackedEq
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor DispParts mleDisp inTaskDtpoff inTaskTlsIndex
-  vtLabel)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor DispParts mleDisp vtLabel)
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.EqEval (EsAt spillWord)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
@@ -268,8 +267,8 @@ after them: their values, alignments and areas. -/
 theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {A V ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
     (h : DispParts rt S0 σ T pool wp cell sc (A ++ (tableRegions oodTables ++ V)) ro m0)
-    (ht : TablesAt m0 S0 oodTables) (hit : (sc.tbs 0 + addrOf inTaskDtpoff, 1) ∈ A)
-    (htl : (addrOf inTaskTlsIndex, 16) ∈ A) :
+    (ht : TablesAt m0 S0 oodTables) (hit : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ A)
+    (htl : (addrOf inTaskTlsIndexLabel, 16) ∈ A) :
     WordAt m0.dmem (addrOf oneConst) 16 1 ∧
       Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 (addrOf oneConst) 16 ∧
       WordAt m0.dmem (addrOf spill32) 32 spill32Word ∧ (addrOf spill32).toNat % 32 = 0 ∧
@@ -281,7 +280,7 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
     (List.pairwise_append.mp hp.2.1).1
   -- A table is none of the four shared regions.
   have hne : ∀ x ∈ tableRegions oodTables, 0 < x.2 → x.2 ≠ vtableCall + 8 → x ≠ (addrOf fillConst, 32) →
-      x ≠ (sc.tbs 0 + addrOf inTaskDtpoff, 1) ∧ x ≠ (addrOf inTaskTlsIndex, 16) ∧
+      x ≠ (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∧ x ≠ (addrOf inTaskTlsIndexLabel, 16) ∧
         x ≠ (addrOf vtLabel, vtableCall + 8) ∧ x ≠ (addrOf fillConst, 32) := fun x hx h0 hv hc ↦
     ⟨fun e ↦ ne_of_apart (hp.2.2 _ hit x (List.mem_append_left _ hx)) (by simp) e.symm,
       fun e ↦ ne_of_apart (hp.2.2 _ htl x (List.mem_append_left _ hx)) (by simp) e.symm,
@@ -321,16 +320,16 @@ theorem consts_of_parts {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool
 mapped. -/
 theorem area_of_arg {rt : Runtime} {S0 : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {A Tl R ro : List (BitVec 64 × Nat)} {m0 : MachineData} {w0 : Nat}
-    (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ Tl ++ R) ro m0)
-    (htl : (addrOf inTaskTlsIndex, 16) ∈ Tl) (hvt : (addrOf vtLabel, vtableCall + 8) ∈ R)
+    (h : DispParts rt S0 σ T pool wp cell sc (A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Tl ++ R) ro m0)
+    (htl : (addrOf inTaskTlsIndexLabel, 16) ∈ Tl) (hvt : (addrOf vtLabel, vtableCall + 8) ∈ R)
     (hc : (addrOf fillConst, 32) ∈ R) {r : BitVec 64 × Nat} (hr : r ∈ A) (hpos : 0 < r.2) {n : Nat}
     (hn : n ≤ r.2) (hm : Mapped m0.dmem r.1 n) :
     Area S0 σ (mleDisp T pool wp cell w0 sc) sc.lines m0 r.1 n := by
   have hp := List.pairwise_append.mp h.regions.2
   have hp1 := List.pairwise_append.mp hp.1
   have hp2 := List.pairwise_append.mp hp1.1
-  have hrA : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] := List.mem_append_left _ hr
-  have hrB : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoff, 1)] ++ Tl := List.mem_append_left _ hrA
+  have hrA : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := List.mem_append_left _ hr
+  have hrB : r ∈ A ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Tl := List.mem_append_left _ hrA
   exact h.area (List.mem_append_left _ hrB)
     (ne_of_apart (hp2.2.2 r hr _ (List.mem_singleton_self _)) hpos)
     (ne_of_apart (hp1.2.2 r hrA _ htl) hpos)

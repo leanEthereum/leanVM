@@ -41,11 +41,11 @@ open ProverX64V3Clmul.Runtime (retOf_congr addr_of_sub')
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 304
 
 /-- The end of a run of `mle_eval_par` from `m0`: back with `MleEvalParPost`, or at a stop. -/
-def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m0 : MachineData) (st : MachineState) :
     Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    MleEvalParPost rt S σ T pool wp cell dtpoff sc table point m0 st.data) ∨ AtStop st
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨ AtStop st
 
 /-- **At the call of `packed_eq`**: RSP the frame's base, the low table's place `F + 152` in RDI, the
 point in RSI and at `F + 32`, `low_vars = min(n, 10)` in RDX and at `F + 64`, the table in RBX,
@@ -125,7 +125,7 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {table : List K} {point : List E}
+  {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E}
   {m : MachineData}
 
 /-- **A walk to a call of a stop entry** ends at the stop. -/
@@ -156,18 +156,18 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
 /-- **The empty table's return**: memory changed only on the stack and in the result's 24 bytes,
 which hold zero, the callee-saved registers and the mapped memory kept: `MleEvalParPost`, with no
 dispatch (the runtime's state, the pool and `IN_TASK` the entry's). -/
-theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff sc table point m)
+theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (hnil : table = []) {m' : MachineData} (hsv : Saved m m') (hdf : m'.df = false)
     (hso : SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q))
     (hzero : ∀ i < 24, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some 0) :
-    MleEvalParPost rt S σ T pool wp cell dtpoff sc table point m m' := by
-  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin, -⟩ := hpre
+    MleEvalParPost rt S σ T pool wp cell sc table point m m' := by
+  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin⟩ := hpre
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have hscr : ∀ q, scratch m S q → scratchRet m S q := fun _ h ↦ scratchRet_of_scratch h
   -- The result's region: first of the regions.
   have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
-      [(sc.tbs 0 + dtpoff, 1)] ++ tlsIndexRegions [tlsIndex] ++
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
     fun q hq ↦ ⟨(reg m .rdi, 24), by simp [mleRegions], hq⟩
   have hown : ∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q := fun q hq ho ↦ by
@@ -206,12 +206,12 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff 
       · exact Fragment.not_scratchRet_of_offStack hstk (hss _ hmem) hq (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
-  have hitR := hrg.1 (sc.tbs 0 + dtpoff, 1) (by simp)
+  have hitR := hrg.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
   have hpw := hrg.2
   simp only [mleRegions, List.cons_append, List.pairwise_cons] at hpw
-  have hap : Apart (reg m .rdi) 24 (sc.tbs 0 + dtpoff) 1 := hpw.1 (sc.tbs 0 + dtpoff, 1) (by simp)
-  have hit : WordAt m'.dmem (sc.tbs 0 + dtpoff) 1 0 := hin.of_agree fun i hi ↦ hso _ fun h ↦ by
-    have hq : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff + BitVec.ofNat 64 i) :=
+  have hap : Apart (reg m .rdi) 24 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := hpw.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
+  have hit : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := hin.of_agree fun i hi ↦ hso _ fun h ↦ by
+    have hq : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 i) :=
       inRange_of_lt hi
     rcases h with hs | hr
     · exact Fragment.not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
@@ -234,15 +234,15 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff 
 `PAR_THRESHOLD` meets the contract through `mle_eval` (`MleEvalSpec`), and the rest reaches the call
 of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
 theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
-    (hEval : MleEvalSpec rt S cell tb off tlsIndex dtpoff) (hS : 304 ≤ S) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell tlsIndex dtpoff sc table point m)
+    (hEval : MleEvalSpec rt S cell tb off) (hS : 304 ≤ S) (htb : sc.tbs 0 = tb)
+    (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (cont : ∀ st, AtPacked k m st →
-      Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell dtpoff sc table point m) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell dtpoff sc table point m)
+      Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m)
       ⟨m, Kraken.label! mleEvalParLabel⟩ := by
   rw [show mleEvalParLabel = entryLabel from rfl, hp.label entry_at, show entryOffset = 0 from rfl]
   have hpre0 := hpre
-  obtain ⟨hdf0, -, hrt, -, -, hlen, -, hpl, hle, hmap, -, -, -, hrg, -, -, -, -, -, -, -, -⟩ := hpre
+  obtain ⟨hdf0, -, hrt, -, -, hlen, -, hpl, hle, hmap, -, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre
   have hst := hrt.1
   have hS0 := hst.1
   have hR8 := hst.2.1

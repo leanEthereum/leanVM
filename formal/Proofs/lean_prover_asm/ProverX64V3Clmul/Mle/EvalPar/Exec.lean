@@ -44,8 +44,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearMleEval
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
-open ProverX64V3Clmul.Mle.FillTab (inTaskTlsIndex inTaskDtpoff)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel)
 
 @[expose] public section
 
@@ -74,7 +73,7 @@ def topoS : SState :=
 
 /-- After `__tls_get_addr`: region 1 `TOPOLOGY`, region 2 `IN_TASK` (RAX plus its `@DTPOFF`). -/
 def taskS : SState := initRo [1] [frameBytes, 20, 1] [(.rsp, .ptr 0 8)] [(topologyLabel, 1)] []
-  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoff), 2, 0)]
+  [(.bin .add .W64 (.reg .rax) (.label inTaskDtpoffLabel), 2, 0)]
 
 /-- At `POOL` (`.LBB750_55`'s test): region 1 `POOL`'s 12 bytes, region 2 `GLOBAL_PANIC_COUNT`,
 region 3 the `Pool` (at `POOL`'s word). -/
