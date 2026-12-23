@@ -195,17 +195,21 @@ def σC304c : List (Nat × Sym) :=
 def σC348t : List (Nat × Sym) :=
   [(108, (.bin .and .W64 (.var 104) (.lit 18446744073709551552)))]
 
-/-- `c348` to `c360` (wC348.S1). -/
+/-- `c348` to `c360` (wC348.S1), and the streamed 64 bytes' destination and source (ghosts 105, 106). -/
 def σC348l : List (Nat × Sym) :=
   [(107, (.lit 0)),
     (108, (.bin .and .W64 (.var 104) (.lit 18446744073709551552))),
     (109, (.bin .add .W64 (.var 43) (.var 103))),
     (110, (.bin .add .W64 (.var 103) (.ptr 0 128))),
-    (111, (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 103) (.var 43))))]
+    (111, (.bin .add .W64 (.lit 32) (.bin .add .W64 (.var 103) (.var 43)))),
+    (105, (.bin .add .W64 (.var 43) (.var 103))),
+    (106, (.bin .add .W64 (.var 103) (.ptr 0 96)))]
 
-/-- `c360` to `c360` (wC360.S0). -/
+/-- `c360` to `c360` (wC360.S0), the next 64 bytes' destination and source. -/
 def σC360l : List (Nat × Sym) :=
-  [(107, (.bin .add .W64 (.lit 64) (.var 107)))]
+  [(107, (.bin .add .W64 (.lit 64) (.var 107))),
+    (105, (.bin .add .W64 (.lit 64) (.var 105))),
+    (106, (.bin .add .W64 (.lit 64) (.var 106)))]
 
 /-- `c360` to `c55` (wC360.S0). -/
 def σC360t : List (Nat × Sym) :=
@@ -265,6 +269,26 @@ theorem cC55 : callOk2 σcC55 [] [] c55 c65 12 wC55.S0 limC [] [] = true := by d
 theorem xJ5 : exitOk 440 j5.toCut wJ5.S0 (.var 16) limS = true := by decide +kernel
 theorem xC65 : exitOk 440 c65.toCut wC65.S0 (.var 16) limS = true := by decide +kernel
 
+
+/-- A walk to a call writes the frame only below its stage, and the callee's return address. -/
+def lowW (S : SState) : Bool :=
+  S.mem.all fun w => (w.r == 0 && decide (w.off + w.n ≤ 96)) || (w.r == 9 && decide (w.off + w.n ≤ 8))
+
+/-- The calls' arguments: RSP the callee's return slot, RDI, RSI, RDX. -/
+theorem aSt2 : wSt2.S0.reg .rsp = some (.ptr 0 (-8)) ∧ wSt2.S0.reg .rdi = some (.var 46) ∧
+    wSt2.S0.reg .rsi = some (.ptr 0 296) ∧
+    wSt2.S0.reg .rdx = some (.bin .add .W64 (.bin .shl .W64 (.var 48) (.lit 3))
+      (.bin .mul .W64 (.bin .shl .W64 (.var 48) (.lit 3)) (.lit 2))) := by decide +kernel
+theorem aC328 : wC328.S0.reg .rsp = some (.ptr 0 (-8)) ∧ wC328.S0.reg .rdi = some (.var 43) ∧
+    wC328.S0.reg .rsi = some (.ptr 0 96) ∧ wC328.S0.reg .rdx = σcC328.lookup 103 := by decide +kernel
+theorem aC55 : wC55.S0.reg .rsp = some (.ptr 0 (-8)) ∧
+    wC55.S0.reg .rdi = some (.bin .add .W64 (.bin .or .W64 (.var 108) (.var 103)) (.var 43)) ∧
+    wC55.S0.reg .rsi = some (.bin .add .W64 (.lit 96) (.bin .add .W64 (.ptr 0 0) (.bin .or .W64 (.var 108) (.var 103)))) ∧
+    wC55.S0.reg .rdx = some (.bin .and .W32 (.var 104) (.lit 56)) := by decide +kernel
+
+theorem lSt2 : lowW wSt2.S0 = true := by decide +kernel
+theorem lC328 : lowW wC328.S0 = true := by decide +kernel
+theorem lC55 : lowW wC55.S0 = true := by decide +kernel
 
 /-- No edge sets the ghosts `Bs` keeps. -/
 theorem keepAll : [σH7, σH8, σH8n, σH8r, σN22r, σN22p, σN22r', σN22p', σPkr, σPkr', σR18s, σR18w, σSt, σC304h, σC304c, σC348t, σC348l, σC360l, σC360t, σC65, σcSt2, σcC328, σcC55].all (fun σ =>
