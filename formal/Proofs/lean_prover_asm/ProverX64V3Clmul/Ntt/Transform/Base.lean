@@ -40,6 +40,11 @@ def pmEdges : List (Nat × Nat) :=
   [(66, 106), (106, 140), (140, 157), (157, 180), (157, 430), (180, 196), (427, 430), (430, 820),
     (816, 820), (820, 842), (841, 842), (842, 1160), (1158, 1160)]
 
+/-- An edge of `pmEdges` joins two cuts. -/
+theorem pmEdges_ne {i j : Nat} (h : (i, j) ∈ pmEdges) : i ≠ j := by
+  simp only [pmEdges, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
+  omega
+
 /-- The calls of `__tls_get_addr` from cut to cut: the transpose's, the gathered passes', the deep pass's
 and the hand-over's dispatches' heads. -/
 def tlsEdges : List (Nat × Nat) := [(196, 291), (430, 439), (842, 1022), (1160, 1231)]
@@ -61,11 +66,13 @@ def Call.EdgeOk [Kraken.Labels] (c : Call) (i j : Nat) : Prop :=
   else True
 
 /-- **What the walks need of the phase-memory part `PM`**: a walk's writes keep it along an edge
-of `pmEdges` the plan takes (`Call.EdgeOk`) or at one cut, while ghosts from `20` on change. The entry
+of `pmEdges` the plan takes (`Call.EdgeOk`), while ghosts from `20` on change, or at one cut, while ghosts
+from `20` on but `80` to `86` (the gathered passes' layer, which the part at their cuts names) change. The entry
 walk leaves it at `c66`, where memory is as at the entry outside the frame and every byte mapped at the
 entry still mapped (`Kept`). -/
 structure PMOk [Kraken.Labels] (c : Call) (PM : PMem) : Prop where
-  frame : ∀ i j g g' d d', (i = j ∨ ((i, j) ∈ pmEdges ∧ c.EdgeOk i j)) → (∀ n < 20, g' n = g n) →
+  frame : ∀ i j g g' d d', (i = j ∨ ((i, j) ∈ pmEdges ∧ c.EdgeOk i j)) →
+    (∀ n, n < 20 ∨ (i = j ∧ 80 ≤ n ∧ n < 87) → g' n = g n) →
     SameOutside d.dmem d'.dmem (WalkW g) → Kept d.dmem d'.dmem → PM i g d → PM j g' d'
   entry : Pre c → ∀ g d, g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz → g 8 = reg c.m0 .r8 → c.Fr0 d →
     Kept c.m0.dmem d.dmem → PM 66 g d
@@ -121,11 +128,12 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   j ≠ 926 ∧ BaseAt c j g d
 
-/-- `BaseAt` reads the ghosts up to `40` and from `62` to `79` only. -/
+/-- `BaseAt` reads the ghosts up to `40`, from `62` to `69`, `78` and `79` only. -/
 theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
-    (h : BaseAt c j g d) (he : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 80) → g' n = g n) : BaseAt c j g' d := by
+    (h : BaseAt c j g d) (he : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n) :
+    BaseAt c j g' d := by
   obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp⟩ := h
-  have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 80) → g' n = g n := he
+  have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 → g' n = g n := he
   refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_⟩ <;>
     simp only [e 2 (by decide), e 21 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 32 (by decide),
@@ -246,7 +254,8 @@ theorem Call.stepG {PM : PMem} (hPM : PMOk c PM) {A B : Cut2} (hAl : BaseLike A)
     rw [b0, b6, hl 17 (by decide), hl 19 (by decide)]
     have : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 := hal
     rwa [a0, a6] at this
-  · exact hPM.frame i j g _ st.data st'.data (.inr ⟨hE, hEk⟩) hl
+  · exact hPM.frame i j g _ st.data st'.data (.inr ⟨hE, hEk⟩)
+      (fun n hn => hn.elim (hl n) fun ⟨hij, _⟩ => absurd hij (pmEdges_ne hE))
       ((hm.sameOutside_within hA.wf hw).mono fun a h => walkW_of_lim hA hp hlim h)
       (hm.kept_ro hA.wf) hA.p.2
 
@@ -264,11 +273,11 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
   Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim hσ hE hEk hB
 
-/-- **A ghost from `41` to `61` or from `80` on set** at a cut, the fact kept: the base part names none of
-them, and the phase-memory part keeps the ghosts below `20`. -/
+/-- **A ghost from `41` to `61`, from `70` to `77` or from `87` on set** at a cut, the fact kept: the base
+part names none of them, and the phase-memory part keeps the ghosts below `20` and, at one cut, `80` to `86`. -/
 theorem Call.upd {PM : PMem} (hPM : PMOk c PM) {A : Cut2} {i j : Nat} {x : BitVec 64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
-    (hj : 41 ≤ j ∧ (j < 62 ∨ 80 ≤ j)) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
+    (hj : 41 ≤ j ∧ (j < 62 ∨ (70 ≤ j ∧ j < 78) ∨ 87 ≤ j)) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
     At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
   refine At2.update hA (by omega) hrs hS (fun _ => Iff.rfl)
     ⟨⟨hA.p.1.1, hA.p.1.2.of_low fun n hn => setG_ne (by omega)⟩, ?_⟩

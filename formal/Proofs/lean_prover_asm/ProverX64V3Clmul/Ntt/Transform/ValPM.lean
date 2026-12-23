@@ -330,7 +330,7 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
 theorem pm_ok : PMOk c c.pm where
   frame := by
     rintro i j g g' d d' hE hg hs hk ⟨h, h17, h8, hP⟩
-    refine ⟨h, (hg 17 (by decide)).trans h17, (hg 8 (by decide)).trans h8, ?_⟩
+    refine ⟨h, (hg 17 (.inl (by decide))).trans h17, (hg 8 (.inl (by decide))).trans h8, ?_⟩
     have hP' := Call.PhN.walk h h17 h8 hs hk _ hP
     rcases hE with rfl | ⟨hE, hok⟩
     · exact hP'
