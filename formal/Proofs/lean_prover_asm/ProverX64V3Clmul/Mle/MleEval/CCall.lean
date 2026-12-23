@@ -55,6 +55,7 @@ structure AtC35 [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
   r13 : reg st.data .r13 = BitVec.ofNat 64 (lowOf (reg m0 .r8).toNat)
   r15 : reg st.data .r15 = reg m0 .rdx
   df : st.data.df = false
+  len : (reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat
   push : ∀ j < 6, WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 (112 + 8 * j)) 8
     (reg m0 (FoldLadder.pushedAt j)).toNat
   ret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
@@ -303,6 +304,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     r13 := (hreg2 .r13 (by simp)).trans ((hreg1 _ _ h13C).trans hlvS)
     r15 := (hreg2 .r15 (by simp)).trans ((hkc' .r15 (by simp)).trans H.r15)
     df := hdf2
+    len := H.len
     push := fun j hj ↦ keepD (by omega) (by omega) (by omega) (H.push j hj)
     ret := fun j hj ↦ by
       have ht : (rspOf m0 + BitVec.ofNat 64 j).toNat = Rs + j :=

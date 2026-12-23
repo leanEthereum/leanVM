@@ -136,6 +136,75 @@ theorem rtMem_of_newLine {σ' : RtState} {d d' : DataMem} (hD : DispAt X σ' Lc 
   · exact absurd (.inr (.inl h)) (hD.linesApart i hi q hq)
   · exact .inr (.inr h)
 
+/-- The entry's stack and return address are mapped. -/
+theorem stack_mapped (hrt : RtPre rt S σ m0) {q : BitVec 64} (hq : scratchRet m0 S q) :
+    (m0.dmem.get? q).isSome := by
+  have := hrt.1.2.2 _ hq
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+/-- **The entry's stack is none of the runtime's** during the run. -/
+theorem CRun.stack_own (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
+    (hsh0 : ∀ q, scratchRet m0 S q → ¬ X.Shared L0 m0.dmem q) {q : BitVec 64}
+    (hq : scratchRet m0 S q) : ¬ σc.own q := fun ho ↦ by
+  have hm := stack_mapped hrt hq
+  rcases C.frame.2.2.2.2.1 q ho with h | h | (h | h | h)
+  · exact hrt.2.2.2.1 q hq h
+  · exact KeccakGkr.not_isNone_of_isSome hm h
+  · exact hsh0 q hq (.inl (.inr (.inr h)))
+  · exact hrt.2.2.2.1 q hq h
+  · exact KeccakGkr.not_isNone_of_isSome hm h
+
+/-- **The dispatch's shared bytes are off the entry's stack** during the run. -/
+theorem CRun.shared_off (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
+    (hsh0 : ∀ q, scratchRet m0 S q → ¬ X.Shared L0 m0.dmem q) {q : BitVec 64}
+    (hq : X.Shared Lc m.dmem q) : ¬ scratchRet m0 S q := fun hs ↦ by
+  rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
+  · exact hsh0 q hs (Disp.shared_iff.mpr (.inl ((Disp.fixed_congr C.arr q).mp hf)))
+  · rcases C.newLines i hi q hl with h | h | ⟨j, hj, h⟩
+    · exact hrt.2.2.2.1 q hs h
+    · exact KeccakGkr.not_isNone_of_isSome (stack_mapped hrt hs) h
+    · exact hsh0 q hs (.inl (.inr (.inr ⟨j, hj, h⟩)))
+
+/-- **The runtime's precondition during the run**, `d` bytes below the entry's RSP with `T'` of its
+stack. -/
+theorem CRun.rtPre (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
+    (hsh0 : ∀ q, scratchRet m0 S q → ¬ X.Shared L0 m0.dmem q) {T' d : Nat}
+    (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 d) (hT : T' + d ≤ S) : RtPre rt T' σc m :=
+  EqTab.RtPre.of_frame_below hrt C.frame hr hT fun q hg hs ↦ by
+    rcases hg with h | h | h
+    · exact hsh0 q hs (.inl (.inr (.inr h)))
+    · exact hrt.2.2.2.1 q hs h
+    · exact KeccakGkr.not_isNone_of_isSome (stack_mapped hrt hs) h
+
+/-- **A walk's writes on the entry's stack** keep the run's state. -/
+theorem CRun.walk (C : CRun rt S σ X L0 m0 σc Lc m) (hrt : RtPre rt S σ m0)
+    (hsh0 : ∀ q, scratchRet m0 S q → ¬ X.Shared L0 m0.dmem q) {Wr : BitVec 64 → Prop}
+    (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem Wr) (hWr : ∀ q, Wr q → scratch m0 S q) :
+    CRun rt S σ X L0 m0 σc Lc m' := by
+  have F : Frame rt σc σc Wr (fun _ ↦ False) m m' :=
+    EqTab.frame_of_rtAt (EqTab.rtAt_of_frame C.frame) hk hs
+      (fun q hq ↦ C.stack_own hrt hsh0 (FillTab.scratchRet_of_scratch (hWr q hq)))
+      fun l hl i hi hq ↦ hrt.2.2.2.2.2 l hl i hi (FillTab.scratchRet_of_scratch (hWr _ hq))
+  exact C.step F (fun q hq ↦ .inl (.inl (hWr q hq))) (fun _ h ↦ h.elim)
+    (fun q hq ↦ ⟨fun hw ↦ C.shared_off hrt hsh0 hq (FillTab.scratchRet_of_scratch (hWr q hw)), id⟩)
+    C.live fun i hi hpos ↦ (C.disp.tls i hi).2.1 hpos
+
+omit [Kraken.Labels] in
+/-- The weights read only their block. -/
+theorem weightsAt_congr {d d' : DataMem} {wp : BitVec 64} {W8 : Nat}
+    (hd : ∀ i < 192 * W8, d'.get? (wp + BitVec.ofNat 64 i) = d.get? (wp + BitVec.ofNat 64 i)) :
+    weightsAt d' wp W8 = weightsAt d wp W8 := by
+  refine List.map_congr_left fun c hc ↦ ?_
+  rw [List.mem_range] at hc
+  have hr : ∀ off, off + 8 ≤ 192 * W8 →
+      word64 d' (wp + BitVec.ofNat 64 off) = word64 d (wp + BitVec.ofNat 64 off) := fun off h ↦ by
+    have hw : wordOf d' (wp + BitVec.ofNat 64 off) 8 = wordOf d (wp + BitVec.ofNat 64 off) 8 :=
+      ProverAsm.Runtime.wordOf_congr fun j hj ↦ by
+        rw [FillDbl.addr_ofNat_add]; exact hd _ (by omega)
+    unfold word64
+    rw [hw]
+  congr 1 <;> funext q <;> exact hr _ (by have := q.isLt; omega)
+
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
 theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
