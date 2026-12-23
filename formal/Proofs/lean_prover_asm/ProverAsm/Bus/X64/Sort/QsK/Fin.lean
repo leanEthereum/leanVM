@@ -421,7 +421,8 @@ theorem fn_regOk {Le : T → T → Prop} (hpre : Pre Le rt S L σ xs m0) {eq zer
 /-- **After the partition by `is_less`**: the pivot back to the count and the call of `quicksort` on the left part,
 back at `rq`, the left part sorted, the loop's prefix now ending with the pivot; or a stop. -/
 theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
-    (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L') (hq : QuicksortSpec C.lQ rt S' PairAt 16 C.Le L')
+    (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L')
+    (hq : 0 < L → QuicksortSpec C.lQ rt S' PairAt 16 C.Le L')
     {zero : Bool} (hA : AtK s k S σ xs m0 (fnC s false zero) (PFn C rt S L σ xs m0 false zero) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', AtK s k S σ xs m0 (rq s)
       (PRq C.Le rt S L σ xs m0 (g 21).toNat) g' st') ∨ AtStop st') st := by
@@ -542,7 +543,7 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     have hv20 : reg st1.data .rdi = off (reg m0 .rdi) (16 * pre.length) := (hm.regs .rdi _ rdi).trans e20
     have t20 : (g 20).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by rw [e20, tv]
     refine call_at (B := rq s) (P' := PRq C.Le rt S L σ xs m0 (g 21).toNat) hpre hS hS' hA hA0 hAd hregs hP.now rfl
-      rfl hb0 rfl hm hrsp hpc (hq σc Lft) hPc rfl hok hl (G := G) hG (fun r b n hr hb i hi hGi => ?_)
+      rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lft) hPc rfl hok hl (G := G) hG (fun r b n hr hb i hi hGi => ?_)
       (fun a ha => ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
     · -- a region the call writes: `v[0]`, in its written ranges
       have hb' : E.regions[r]? = some (b, n) := hr

@@ -28,12 +28,13 @@ theorem posOf_mem (i : Nat) : ((posOf i).1, (posOf i).2) ∈ [((1 : Nat), (0 : I
   · split <;> simp
 
 section
-variable [Host] {rt : Runtime} {S S' L L' k n1 : Nat} {σ : RtState} {xs : List T} {m0 : MachineData} {s : Shape}
+variable [Host] {rt : Runtime} {S S' L L' k n0 n1 : Nat} {σ : RtState} {xs : List T} {m0 : MachineData} {s : Shape}
 
 /-- **The loop**: from the loop's head on fewer than `n` elements, the function's end, a stop or the small sort. -/
 theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
-    (hp : Placed C.code k) (hn1 : xs.length ≤ n1) (hheap : UnstableSpec C.lH rt S PairAt 16 0 n1 C.Le)
-    (hm3 : Median3Spec C.lM rt S' PairAt 16) (hL' : L - 1 ≤ L') (hq : QuicksortSpec C.lQ rt S' PairAt 16 C.Le L') :
+    (hp : Placed C.code k) (hn0 : n0 ≤ 33) (hn1 : xs.length ≤ n1)
+    (hheap : UnstableSpec C.lH rt S PairAt 16 n0 n1 C.Le) (hm3 : Median3Spec C.lM rt S' PairAt 16) (hL' : L - 1 ≤ L')
+    (hq : 0 < L → QuicksortSpec C.lQ rt S' PairAt 16 C.Le L') :
     ∀ (n : Nat) (g : Nat → BitVec 64) (st : MachineState), (g 21).toNat < n →
       AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st →
       Eventually (step1 Host.exe) (fun st => DoneP PairAt 16 C.Le rt S σ xs m0 st ∨
@@ -74,7 +75,7 @@ theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS
       rintro st1 (⟨born, g1, hA1, e1⟩ | ⟨i, g1, hA1, e1⟩)
       · exact (an_step C hs hpre hS hp hA1).bind fun st2 ⟨eq, i, g2, hA2, e2⟩ => part eq i g2 st2 hA2 (e2.trans e1)
       · exact part false i g1 st1 (AtQ.withP hA1 (Piv.mono (fun _ _ _ h => ⟨h, fun h => nomatch h⟩) hA1.p)) e1
-    refine (lp_step C hs hpre hS' hp hn1 hheap hm3 hA).bind fun st1 h => ?_
+    refine (lp_step C hs hpre hS' hp hn0 hn1 hheap hm3 hA).bind fun st1 h => ?_
     rcases h with hd | ⟨g1, hA1, e1⟩ | hpv
     · exact .done _ (.inl hd)
     · exact (m3_step C hs hpre hS hp hA1).bind fun st2 h => piv st2 (by rw [← e1]; exact h)

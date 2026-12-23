@@ -264,7 +264,8 @@ theorem pl_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S
 /-- **The loop's head**: the limit spent, `heapsort`'s tail call; from `64` elements, `median3_rec`; else the pivot
 the median of the candidates, to the ancestor test or a partition's start. -/
 theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
-    (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1) (hheap : UnstableSpec C.lH rt S PairAt 16 0 n1 C.Le)
+    (hp : Placed C.code k) {n0 n1 : Nat} (hn0 : n0 ≤ 33) (hn1 : xs.length ≤ n1)
+    (hheap : UnstableSpec C.lH rt S PairAt 16 n0 n1 C.Le)
     (hm3 : Median3Spec C.lM rt S' PairAt 16)
     (hA : AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st) :
     Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k (g 21)) st := by
@@ -316,7 +317,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl0
     have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm hw' hfr hlen' hv
     exact Eventually.mono (tail_sort pairAt_local pairAt_mapped (by decide) hheap hpre hA hm hpc htail (hrtf hrt) hv'
-      hperm hdone ((hm.regs .rdi _ hrdi).trans e20) ((hm.regs .rsi _ hrsi).trans e21) (Nat.zero_le _) (by omega)
+      hperm hdone ((hm.regs .rdi _ hrdi).trans e20) ((hm.regs .rsi _ hrsi).trans e21) (by omega) (by omega)
       ((Coarsen.df_leaf hm).trans hdf)) fun _ h => .inl h
   | call l i =>
     -- `median3_rec`
