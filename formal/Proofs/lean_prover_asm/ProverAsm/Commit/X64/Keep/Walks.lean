@@ -316,9 +316,9 @@ def σT : List (Nat × Sym) := [(48, .bin .sub .W64 (.var 48) (.lit 1))]
 /-- The writes of `wL`: the callees' return slot, the stack argument, the source and the window. -/
 def limL : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 8, 16), (0, 248, 280), (0, 328, 361)]
 
-/-- What `transform` writes of the frame: its result at `480` (`488`) and, through the sink, the builder at
-`1344` (`1352`). -/
-def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 1352, 1680)]
+/-- What `transform` writes of the frame: its result at `480` (`488`), its source at `240` (`248`) and, through the
+sink, the builder at `1344` (`1352`). -/
+def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 248, 280), (0, 1352, 1680)]
 
 /-- **`transform`'s call to `cT`**: no register or memory result, R15 one window fewer. -/
 theorem wL_ok : callOk2 σT [] [] cL cT 4 wL.S0 limL climL [] = true ∧

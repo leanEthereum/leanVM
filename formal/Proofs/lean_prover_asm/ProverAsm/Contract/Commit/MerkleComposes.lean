@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Commit.MerklePre
+public import ProverAsm.Contract.Commit.MerkleAdmissible
 public import ProverAsm.Contract.Commit.TransformJobs
 
 /-!
@@ -51,23 +51,19 @@ def merkleJ (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
     (tabs : List (BitVec 64 × List UInt8)) (q : BitVec 64) : Prop :=
   MerkleOwn p base units uptr N cut tabs q ∨ HdrW p q
 
-/-- **The Merkle sink's heap**: the flags' block once allocated. -/
-def merkleHeap (p : BitVec 64) (d : DataMem) : List (BitVec 64 × Nat) :=
-  if wordOf d (p + BitVec.ofNat 64 mbOnce) 4 = 0 then [(flagsPtr p d, flagsLen p d)] else []
-
 section
 variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
   {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop}
   {a : BitVec 64}
 
-theorem mem_merkleHeap {d : DataMem} {b : BitVec 64 × Nat} :
+theorem mem_merkleHeap_iff {d : DataMem} {b : BitVec 64 × Nat} :
     b ∈ merkleHeap p d ↔ OnceDone p d ∧ b = (flagsPtr p d, flagsLen p d) := by
   unfold merkleHeap OnceDone
   split <;> simp_all
 
 theorem heapAt_merkleHeap {d : DataMem} {q : BitVec 64} : HeapAt (merkleHeap p) d q ↔ FlagsBlk p d q :=
-  ⟨fun ⟨b, hb, hin⟩ ↦ by obtain ⟨ho, rfl⟩ := mem_merkleHeap.mp hb; exact ⟨ho, hin⟩,
-    fun ⟨ho, hin⟩ ↦ ⟨_, mem_merkleHeap.mpr ⟨ho, rfl⟩, hin⟩⟩
+  ⟨fun ⟨b, hb, hin⟩ ↦ by obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hb; exact ⟨ho, hin⟩,
+    fun ⟨ho, hin⟩ ↦ ⟨_, mem_merkleHeap_iff.mpr ⟨ho, rfl⟩, hin⟩⟩
 
 theorem flagsBlk_of_newHeap {m m' : DataMem} {q : BitVec 64} (h : NewHeap (merkleHeap p) m m' q) :
     FlagsBlk p m' q :=
@@ -76,7 +72,7 @@ theorem flagsBlk_of_newHeap {m m' : DataMem} {q : BitVec 64} (h : NewHeap (merkl
 
 theorem newHeap_of {m m' : DataMem} {q : BitVec 64} (h' : FlagsBlk p m' q) (h : ¬ FlagsBlk p m q) :
     NewHeap (merkleHeap p) m m' q :=
-  ⟨_, mem_merkleHeap.mpr ⟨h'.1, rfl⟩, fun hb ↦ h (heapAt_merkleHeap.mp ⟨_, hb, h'.2⟩), h'.2⟩
+  ⟨_, mem_merkleHeap_iff.mpr ⟨h'.1, rfl⟩, fun hb ↦ h (heapAt_merkleHeap.mp ⟨_, hb, h'.2⟩), h'.2⟩
 
 /-- A header word a claim writes is a header byte. -/
 theorem hdr_of_hdrW' {q : BitVec 64} (h : HdrW p q) : Hdr p q :=
