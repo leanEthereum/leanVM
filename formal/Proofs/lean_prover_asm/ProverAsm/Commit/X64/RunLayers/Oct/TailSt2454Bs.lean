@@ -27,7 +27,7 @@ theorem kOBs : ((run code jtT (cutsFor (c2454B true).ret) (c2454B true).i (c2454
     (fun lf => retB (c2454B true) lf.stop && (DeadT (tA true) true [4, 5, 6, 7] lf.conds ||
       stLive (tA true) true (c2454B true) 1 σS (.var 114) [4] (List.range 8) [5, 6, 7] lf)) = true := by
   rw [wOBs]
-  heavy_decide
+  decide +kernel
 
 end
 

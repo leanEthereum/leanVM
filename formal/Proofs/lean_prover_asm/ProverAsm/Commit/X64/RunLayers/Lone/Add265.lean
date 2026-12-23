@@ -42,25 +42,25 @@ def σ265_311 : List (Nat × Sym) := [(72, top16S), (73, bot16S), (78, top16S), 
 def σ265_294 : List (Nat × Sym) := [(72, top16S), (73, bot16S), (74, .lit 0),
   (75, .bin .sub .W64 (.var 41) (.var 40)), (76, top16S), (77, bot16S)]
 
-theorem e265_265 : edgeOkF 18 σ265_265 c265 c265 13 w265.S0 [(14, 0, 128)] = true := by heavy_decide
-theorem x265_1 : exitOk 48 c265.toCut w265.S1 (.var 16) [(14, 0, 128)] = true := by heavy_decide
-theorem e265_239 : edgeOkF 18 σNext c265 c239 13 w265.S2 [(14, 0, 128)] = true := by heavy_decide
-theorem e265_311 : edgeOkF 18 σ265_311 c265 c311 13 w265.S3 [(14, 0, 128)] = true := by heavy_decide
-theorem e265_294 : edgeOkF 18 σ265_294 c265 c294 13 w265.S4 [(14, 0, 128)] = true := by heavy_decide
+theorem e265_265 : edgeOkF 18 σ265_265 c265 c265 13 w265.S0 [(14, 0, 128)] = true := by decide +kernel
+theorem x265_1 : exitOk 48 c265.toCut w265.S1 (.var 16) [(14, 0, 128)] = true := by decide +kernel
+theorem e265_239 : edgeOkF 18 σNext c265 c239 13 w265.S2 [(14, 0, 128)] = true := by decide +kernel
+theorem e265_311 : edgeOkF 18 σ265_311 c265 c311 13 w265.S3 [(14, 0, 128)] = true := by decide +kernel
+theorem e265_294 : edgeOkF 18 σ265_294 c265 c294 13 w265.S4 [(14, 0, 128)] = true := by decide +kernel
 theorem c265_265 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_265 [] c265 c265) = true := by decide
 theorem c265_239 : [(0, 0, 48), (4, 0, 296)].all (covered σNext [] c265 c239) = true := by decide
 theorem c265_311 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_311 [] c265 c311) = true := by decide
 theorem c265_294 : [(0, 0, 48), (4, 0, 296)].all (covered σ265_294 [] c265 c294) = true := by decide
 theorem w265_0 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S0.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w265_1 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S1.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w265_2 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S2.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w265_3 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S3.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w265_4 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S4.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

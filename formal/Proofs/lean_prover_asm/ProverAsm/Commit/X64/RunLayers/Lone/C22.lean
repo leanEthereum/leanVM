@@ -167,15 +167,15 @@ def σAdd (blk : Sym) : List (Nat × Sym) :=
 def σ45 : List (Nat × Sym) :=
   [(34, .bin .mul .W64 (.var 4) (.load 7 0 8)), (35, .load 1 48 8), (36, .load 1 24 8)]
 
-theorem e22_109 : edgeOkF 18 (σMul blkS) c22 c109 13 w22.S6 [(4, 0, 296)] = true := by heavy_decide
-theorem e22_239 : edgeOkF 18 (σAdd blkS) c22 c239 13 w22.S5 [(4, 0, 296)] = true := by heavy_decide
+theorem e22_109 : edgeOkF 18 (σMul blkS) c22 c109 13 w22.S6 [(4, 0, 296)] = true := by decide +kernel
+theorem e22_239 : edgeOkF 18 (σAdd blkS) c22 c239 13 w22.S5 [(4, 0, 296)] = true := by decide +kernel
 theorem c22_109 : (c22.dirty ++ [(4, 0, 296)]).all (covered (σMul blkS) [] c22 c109) = true := by decide
 theorem c22_239 : (c22.dirty ++ [(4, 0, 296)]).all (covered (σAdd blkS) [] c22 c239) = true := by decide
-theorem e22_45 : callOk2 σ45 [] [] c22 c45 13 w22.S10 [(4, 0, 8)] [] [] = true := by heavy_decide
+theorem e22_45 : callOk2 σ45 [] [] c22 c45 13 w22.S10 [(4, 0, 8)] [] [] = true := by decide +kernel
 theorem c22_45 : (c22.dirty ++ [(4, 0, 8)] ++ []).all (covered σ45 (exOf [] []) c22 c45) = true := by
   decide
-theorem x22_3 : exitOk 48 c22.toCut w22.S3 (.var 16) [(4, 0, 296)] = true := by heavy_decide
-theorem x22_4 : exitOk 48 c22.toCut w22.S4 (.var 16) [(4, 0, 296)] = true := by heavy_decide
+theorem x22_3 : exitOk 48 c22.toCut w22.S3 (.var 16) [(4, 0, 296)] = true := by decide +kernel
+theorem x22_4 : exitOk 48 c22.toCut w22.S4 (.var 16) [(4, 0, 296)] = true := by decide +kernel
 
 /-! ## The loops' numbers from a leaf -/
 
@@ -423,7 +423,7 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm
     unfold Apart at hsap
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hb1 : LoneBase S a m0 st1.data := base_step (lim := [(4, 0, 8)]) hb0 rfl rfl hA.wf hm
-      (by heavy_decide) fun x hx => .inr (scr_of_inLim h hS
+      (by decide +kernel) fun x hx => .inr (scr_of_inLim h hS
         (by show (c22.regions g)[0]? = _; rw [hR]; rfl)
         (.inl (by show (c22.regions g)[4]? = _; rw [hR]; rfl)) (by decide) hx)
     have hrsp1 : rspOf st1.data = fBase 296 m0 := by

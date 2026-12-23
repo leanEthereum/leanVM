@@ -23,29 +23,29 @@ sym_walk w977n := run code (jumpTable code) cuts (c977 false).i (c977 false).S
 sym_walk w977s := run code (jumpTable code) cuts (c977 true).i (c977 true).S
 
 theorem e977nm : edgeOkF 18 (laneσ y458 f458 w977n.S0) (c977 false) (c458 false) 14 w977n.S0
-    [(4, 0, 1384)] = true := by heavy_decide
+    [(4, 0, 1384)] = true := by decide +kernel
 theorem c977nm : ((c977 false).dirty ++ [(4, 0, 1384)]).all
-    (covered (laneσ y458 f458 w977n.S0) [] (c977 false) (c458 false)) = true := by heavy_decide
+    (covered (laneσ y458 f458 w977n.S0) [] (c977 false) (c458 false)) = true := by decide +kernel
 theorem l977nm : (laneL y458 f458).all (entryOk 200 radix8Schedule 8 (laneL y977 f977) (ghS 200)
-    (laneσ y458 f458 w977n.S0) twS (fz 6 true)) = true := by heavy_decide
+    (laneσ y458 f458 w977n.S0) twS (fz 6 true)) = true := by decide +kernel
 theorem e977nk : edgeOkF 18 (laneσ y458 f458 w977n.S1) (c977 false) (c458 false) 14 w977n.S1
-    [(4, 0, 1384)] = true := by heavy_decide
+    [(4, 0, 1384)] = true := by decide +kernel
 theorem c977nk : ((c977 false).dirty ++ [(4, 0, 1384)]).all
-    (covered (laneσ y458 f458 w977n.S1) [] (c977 false) (c458 false)) = true := by heavy_decide
+    (covered (laneσ y458 f458 w977n.S1) [] (c977 false) (c458 false)) = true := by decide +kernel
 theorem l977nk : (laneL y458 f458).all (entryOk 200 radix8Schedule 8 (laneL y977 f977) (ghS 200)
-    (laneσ y458 f458 w977n.S1) twS (fz 6 false)) = true := by heavy_decide
+    (laneσ y458 f458 w977n.S1) twS (fz 6 false)) = true := by decide +kernel
 theorem e977sm : edgeOkF 18 (laneσ y458 f458 w977s.S0) (c977 true) (c458 true) 14 w977s.S0
-    [(4, 0, 1384)] = true := by heavy_decide
+    [(4, 0, 1384)] = true := by decide +kernel
 theorem c977sm : ((c977 true).dirty ++ [(4, 0, 1384)]).all
-    (covered (laneσ y458 f458 w977s.S0) [] (c977 true) (c458 true)) = true := by heavy_decide
+    (covered (laneσ y458 f458 w977s.S0) [] (c977 true) (c458 true)) = true := by decide +kernel
 theorem l977sm : (laneL y458 f458).all (entryOk 200 radix8Schedule 8 (laneL y977 f977) (ghS 200)
-    (laneσ y458 f458 w977s.S0) twS (fz 6 true)) = true := by heavy_decide
+    (laneσ y458 f458 w977s.S0) twS (fz 6 true)) = true := by decide +kernel
 theorem e977sk : edgeOkF 18 (laneσ y458 f458 w977s.S1) (c977 true) (c458 true) 14 w977s.S1
-    [(4, 0, 1384)] = true := by heavy_decide
+    [(4, 0, 1384)] = true := by decide +kernel
 theorem c977sk : ((c977 true).dirty ++ [(4, 0, 1384)]).all
-    (covered (laneσ y458 f458 w977s.S1) [] (c977 true) (c458 true)) = true := by heavy_decide
+    (covered (laneσ y458 f458 w977s.S1) [] (c977 true) (c458 true)) = true := by decide +kernel
 theorem l977sk : (laneL y458 f458).all (entryOk 200 radix8Schedule 8 (laneL y977 f977) (ghS 200)
-    (laneσ y458 f458 w977s.S1) twS (fz 6 false)) = true := by heavy_decide
+    (laneσ y458 f458 w977s.S1) twS (fz 6 false)) = true := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}

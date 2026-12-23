@@ -40,7 +40,7 @@ def P22 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d :
 
 omit [Host] in
 theorem e11 : callOk2 [] [(.rax, 29)] [] c11 c22 13 w11.S0 [(4, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 omit [Host] in
 theorem c11c : (c11.dirty ++ [(4, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 29)] []) c11 c22) =
@@ -72,7 +72,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpec) (h : LonePre S a m0) (
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let E := c11.envAt k g st.data
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hb1 := base_step (lim := [(4, 0, 8)]) hb0 rfl rfl hA.wf hm (by heavy_decide)
+  have hb1 := base_step (lim := [(4, 0, 8)]) hb0 rfl rfl hA.wf hm (by decide +kernel)
     fun x hx => .inr (scr_of_inLim h hS (by rw [show E.regions = _ from hR]; rfl)
       (.inl (by rw [show E.regions = _ from hR]; rfl)) (by decide) hx)
   obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := w11_regs

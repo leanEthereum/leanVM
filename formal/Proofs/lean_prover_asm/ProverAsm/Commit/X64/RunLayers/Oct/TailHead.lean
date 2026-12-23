@@ -61,12 +61,12 @@ theorem k367s : ((run code jtT (cutsFor (c367 true).ret) (c367 true).i
     (c367 true).S).getD []).all (fun lf => retB (c367 true) lf.stop &&
       (Dead0 true (List.range 8) lf.conds || hdLive true lf)) = true := by
   rw [w367s]
-  heavy_decide
+  decide +kernel
 theorem k367n : ((run code jtT (cutsFor (c367 false).ret) (c367 false).i
     (c367 false).S).getD []).all (fun lf => retB (c367 false) lf.stop &&
       (Dead0 false (List.range 8) lf.conds || hdLive false lf)) = true := by
   rw [w367n]
-  heavy_decide
+  decide +kernel
 
 /-- The tail's ghosts, read for every count. -/
 theorem rd367 (s : Bool) :

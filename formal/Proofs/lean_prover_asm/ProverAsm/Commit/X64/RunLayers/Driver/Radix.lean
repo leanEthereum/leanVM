@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Driver.Cuts
 public import ProverAsm.Model.Ntt.Fused
-public import ProverAsm.Heavy
 public meta import ProverAsm.Model.Ntt.Fused
 public meta import ProverAsm.Commit.X64.RunLayers.Driver.Cuts
 
@@ -45,7 +44,7 @@ theorem radSym_eval_of [Kraken.Labels] (env : Env) (x : Sym) : (radSym x).eval e
 
 /-- The code's radix, below `64` layers left, decided. -/
 theorem radOf_small : ∀ d : Fin 64, radOf (BitVec.ofNat 64 d.val) = BitVec.ofNat 64 (radixLayers d.val) := by
-  heavy_decide
+  decide +kernel
 
 /-- **The code's radix is the model's**, below `64` layers left. -/
 theorem radSym_eval [Kraken.Labels] (env : Env) {x : Sym} {d : Nat} (hx : x.eval env = BitVec.ofNat 64 d)
@@ -62,11 +61,11 @@ def shOf (x : BitVec 64) : BitVec 64 := BinOp.apply .and .W32 (UnOp.apply .trunc
 def nbOf (x y : BitVec 64) : BitVec 64 :=
   BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .sub .W32 (UnOp.apply .trunc .W32 x) y)
 
-theorem shOf_small : ∀ d : Fin 64, shOf (BitVec.ofNat 64 d.val) = BitVec.ofNat 64 d.val := by heavy_decide
+theorem shOf_small : ∀ d : Fin 64, shOf (BitVec.ofNat 64 d.val) = BitVec.ofNat 64 d.val := by decide +kernel
 
 theorem nbOf_small : ∀ L o : Fin 64, o.val ≤ L.val →
     nbOf (BitVec.ofNat 64 L.val) (BitVec.ofNat 64 o.val) = BitVec.ofNat 64 (2 ^ (L.val - o.val)) := by
-  heavy_decide
+  decide +kernel
 
 end
 

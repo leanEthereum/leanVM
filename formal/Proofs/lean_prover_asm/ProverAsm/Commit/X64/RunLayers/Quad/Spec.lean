@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.Stage
 public import ProverAsm.Commit.X64.RunLayers.Quad.TailHead
 public import ProverAsm.Commit.X64.RunLayers.Quad.TailStages
 public import ProverAsm.Commit.X64.RunLayers.Quad.TailStores
+public import ProverAsm.Heavy
 
 /-!
 # The radix-4 closure's contract

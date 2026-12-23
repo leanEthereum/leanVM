@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Driver.Entry
 public import ProverAsm.Commit.X64.RunLayers.Memcpy
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.ReplaceLow
 public meta import Elf.X64.Sym.Cfg.EdgeFast

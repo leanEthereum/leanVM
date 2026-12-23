@@ -28,7 +28,7 @@ theorem kT2411s : ((run code jtT (cutsFor 0) (tlCut 2411 true y2411 f2411).i
     (tlCut 2411 true y2411 f2411).S).getD []).all (fun lf => retB (tlCut 2411 true y2411 f2411) lf.stop &&
       outLive true [] lf) = true := by
   rw [wT2411s]
-  heavy_decide
+  decide +kernel
 
 end
 

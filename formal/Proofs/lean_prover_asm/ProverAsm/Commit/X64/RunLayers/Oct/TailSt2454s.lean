@@ -27,7 +27,7 @@ theorem kO2454s : ((run code jtT (cutsFor (c2454 true).ret) (c2454 true).i (c245
     (fun lf => retB (c2454 true) lf.stop && (DeadT (tA true) true [1, 2, 3] lf.conds ||
       stLive (tA true) true (c2454 true) 0 σS len0 [] [] (List.range 8) lf)) = true := by
   rw [wO2454s]
-  heavy_decide
+  decide +kernel
 
 end
 

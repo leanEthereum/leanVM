@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Lone.Add311
 public import ProverAsm.Commit.X64.RunLayers.Lone.Mul109
 public import ProverAsm.Commit.X64.RunLayers.Lone.MulTail
+public import ProverAsm.Heavy
 
 /-!
 # The lone-layer closure's contract

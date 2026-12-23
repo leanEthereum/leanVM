@@ -27,7 +27,7 @@ theorem kL14n : ((run code jtT (cutsFor (cL false 14).ret) (cL false 14).i
     (cL false 14).S).getD []).all (fun lf => retB (cL false 14) lf.stop && (Dead false [1, 2, 3] lf.conds ||
       ldLive false (cL false 14) (c1982 false) 16 (σL false 14) (σL false 14) (a8 (rowV false 8)) (.var 111) (List.range 8) [] lf)) = true := by
   rw [wL14n]
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -50,13 +50,13 @@ def σ98s (s : Sym) : List (Nat × Sym) :=
     (51, .load 15 0 8), (52, .load 15 8 8)]
 
 theorem e98_167n : edgeOkF 18 (σ98s (.lit 0)) c98 c167 14 w98.S1 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e98_135n : edgeOkF 18 (σ98s (.lit 0)) c98 c135 14 w98.S2 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e98_167s : edgeOkF 18 (σ98s srcS) c98 c167 14 w98.S5 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e98_135s : edgeOkF 18 (σ98s srcS) c98 c135 14 w98.S6 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem c98_167n : (c98.dirty ++ [(4, 0, 1384)]).all (covered (σ98s (.lit 0)) [] c98 c167) = true := by
   decide
 theorem c98_135n : (c98.dirty ++ [(4, 0, 1384)]).all (covered (σ98s (.lit 0)) [] c98 c135) = true := by
@@ -66,16 +66,16 @@ theorem c98_167s : (c98.dirty ++ [(4, 0, 1384)]).all (covered (σ98s srcS) [] c9
 theorem c98_135s : (c98.dirty ++ [(4, 0, 1384)]).all (covered (σ98s srcS) [] c98 c135) = true := by
   decide
 
-theorem e135 : edgeOkF 18 [] c135 c136 14 (divS c135 53 54) [] = true := by heavy_decide
-theorem e167 : edgeOkF 18 [] c167 c168 14 (divS c167 53 54) [] = true := by heavy_decide
-theorem e162 : edgeOkF 18 [] c162 c163 14 (divS c162 55 56) [] = true := by heavy_decide
-theorem e181 : edgeOkF 18 [] c181 c182 14 (divS c181 55 56) [] = true := by heavy_decide
+theorem e135 : edgeOkF 18 [] c135 c136 14 (divS c135 53 54) [] = true := by decide +kernel
+theorem e167 : edgeOkF 18 [] c167 c168 14 (divS c167 53 54) [] = true := by decide +kernel
+theorem e162 : edgeOkF 18 [] c162 c163 14 (divS c162 55 56) [] = true := by decide +kernel
+theorem e181 : edgeOkF 18 [] c181 c182 14 (divS c181 55 56) [] = true := by decide +kernel
 
-theorem e136_181 : edgeOkF 18 [] c136 c181 14 w136.S9 [] = true := by heavy_decide
-theorem e136_162 : edgeOkF 18 [] c136 c162 14 w136.S10 [] = true := by heavy_decide
-theorem e168_181 : edgeOkF 18 [] c168 c181 14 w168.S8 [] = true := by heavy_decide
-theorem e168_162 : edgeOkF 18 [] c168 c162 14 w168.S9 [] = true := by heavy_decide
-theorem e163_182 : edgeOkF 18 [] c163 c182 14 w163.S0 [] = true := by heavy_decide
+theorem e136_181 : edgeOkF 18 [] c136 c181 14 w136.S9 [] = true := by decide +kernel
+theorem e136_162 : edgeOkF 18 [] c136 c162 14 w136.S10 [] = true := by decide +kernel
+theorem e168_181 : edgeOkF 18 [] c168 c181 14 w168.S8 [] = true := by decide +kernel
+theorem e168_162 : edgeOkF 18 [] c168 c162 14 w168.S9 [] = true := by decide +kernel
+theorem e163_182 : edgeOkF 18 [] c163 c182 14 w163.S0 [] = true := by decide +kernel
 
 /-- The edge into the loop's head: group `0`, its rows, the counters. -/
 def σ302 : List (Nat × Sym) :=
@@ -84,10 +84,10 @@ def σ302 : List (Nat × Sym) :=
     (66, plusSlabs blkS 6), (67, plusSlabs blkS 7), (68, cntS), (69, cntS), (70, cntS), (71, cntS),
     (72, cntS), (73, cntS), (74, cntS), (75, cntS)]
 
-theorem e182_2940n : edgeOkF 18 [] c182 c2940 14 w182.S0 [(4, 0, 1384)] = true := by heavy_decide
-theorem e182_302n : edgeOkF 18 σ302 c182 c302 14 w182.S1 [(4, 0, 1384)] = true := by heavy_decide
-theorem e182_302s : edgeOkF 18 σ302 c182 c302 14 w182.S2 [(4, 0, 1384)] = true := by heavy_decide
-theorem e182_2940s : edgeOkF 18 [] c182 c2940 14 w182.S3 [(4, 0, 1384)] = true := by heavy_decide
+theorem e182_2940n : edgeOkF 18 [] c182 c2940 14 w182.S0 [(4, 0, 1384)] = true := by decide +kernel
+theorem e182_302n : edgeOkF 18 σ302 c182 c302 14 w182.S1 [(4, 0, 1384)] = true := by decide +kernel
+theorem e182_302s : edgeOkF 18 σ302 c182 c302 14 w182.S2 [(4, 0, 1384)] = true := by decide +kernel
+theorem e182_2940s : edgeOkF 18 [] c182 c2940 14 w182.S3 [(4, 0, 1384)] = true := by decide +kernel
 theorem c182_302 : (c182.dirty ++ [(4, 0, 1384)]).all (covered σ302 [] c182 c302) = true := by decide
 theorem c182_2940 : (c182.dirty ++ [(4, 0, 1384)]).all (covered [] [] c182 c2940) = true := by decide
 /-- The source's rows the loop's head finds in the frame, written by `c182`'s leaf with a source. -/

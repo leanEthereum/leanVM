@@ -35,9 +35,9 @@ def σ239_294 : List (Nat × Sym) :=
 def σ239_311 : List (Nat × Sym) :=
   [(72, .var 38), (73, bot38S), (78, .var 38), (79, bot38S), (80, .var 31), (81, .lit 0)]
 
-theorem e239_265 : edgeOkF 18 σ239_265 c239 c265 13 w239.S3 [] = true := by heavy_decide
-theorem e239_294 : edgeOkF 18 σ239_294 c239 c294 13 w239.S4 [] = true := by heavy_decide
-theorem e239_311 : edgeOkF 18 σ239_311 c239 c311 13 w239.S5 [] = true := by heavy_decide
+theorem e239_265 : edgeOkF 18 σ239_265 c239 c265 13 w239.S3 [] = true := by decide +kernel
+theorem e239_294 : edgeOkF 18 σ239_294 c239 c294 13 w239.S4 [] = true := by decide +kernel
+theorem e239_311 : edgeOkF 18 σ239_311 c239 c311 13 w239.S5 [] = true := by decide +kernel
 theorem c239_265 : (c239.dirty ++ []).all (covered σ239_265 [] c239 c265) = true := by decide
 theorem c239_294 : (c239.dirty ++ []).all (covered σ239_294 [] c239 c294) = true := by decide
 theorem c239_311 : (c239.dirty ++ []).all (covered σ239_311 [] c239 c311) = true := by decide
@@ -139,7 +139,7 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       (by rw [e73]; show (g 38).toNat + 128 ≤ _; omega) (by rw [e73]; omega), fun q hq => ?_,
       ⟨⟨hb', hG'⟩, hadd.of_low hl, htw, j, hj, 0, hrow.of_low hl, rfl, by omega,
       by show g 38 = g 38 + _; simp, by show g 37 = g 38 + _; exact hrow.2.2, by
-        show g 40 = _; rw [hadd.2.2.2.1]; simp, e73, hsame hm (by heavy_decide)⟩,
+        show g 40 = _; rw [hadd.2.2.2.1]; simp, e73, hsame hm (by decide +kernel)⟩,
       by
         unfold μ265 μHead
         refine rowM_same (hl 30 (by omega)) ?_ (by omega)
@@ -184,7 +184,7 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       by show (0#64 : BitVec 64) = _; rw [hn16],
       by show g 41 = _; rw [hadd.2.2.2.2.1, hn16]; rfl,
       by show g 38 = g 38 + _; rw [hn16]; simp, e77,
-      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩,
+      by show g 38 = g 38 + _; simp, e73, hsame hm (by decide +kernel)⟩,
       by unfold μ294 μHead; exact rowM_same (hl 30 (by omega)) (by omega) (by omega)⟩
     rcases List.mem_append.mp hq with hq | hq
     · exact cellAl_ok h hR' hb' q hq
@@ -224,7 +224,7 @@ theorem c239_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
       by show (0#64 : BitVec 64) = _; rw [hn4],
       by show g 31 = _; rw [hadd.1, hn4]; rfl,
       by show g 38 = g 38 + _; rw [hn4]; simp, e79,
-      by show g 38 = g 38 + _; simp, e73, hsame hm (by heavy_decide)⟩,
+      by show g 38 = g 38 + _; simp, e73, hsame hm (by decide +kernel)⟩,
       by unfold μ311 μHead; exact rowM_same (hl 30 (by omega)) (by omega) (by omega)⟩
     rcases List.mem_append.mp hq with hq | hq
     · exact cellAl_ok h hR' hb' q hq

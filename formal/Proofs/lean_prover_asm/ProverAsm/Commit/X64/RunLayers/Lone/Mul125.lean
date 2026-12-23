@@ -42,13 +42,13 @@ def σ125_168 : List (Nat × Sym) :=
   [(53, .bin .add .W64 (.var 47) (.bin .mul .W64 (.var 52) (.lit 8))), (54, tail52S)]
 
 theorem e125_125 : edgeOkF 18 σ125_125 c125 c125 13 w125.S1 [(13, 0, 32), (14, 0, 32)] = true := by
-  heavy_decide
+  decide +kernel
 theorem x125_2 : exitOk 48 c125.toCut w125.S2 (.var 16) [(13, 0, 32), (14, 0, 32)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e125_109 : edgeOkF 18 σNext c125 c109 13 w125.S3 [(13, 0, 32), (14, 0, 32)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e125_168 : callOk2 σ125_168 [] [] c125 c168 13 w125.S4
-    [(4, 0, 296), (13, 0, 32), (14, 0, 32)] [(4, 72, 104)] [] = true := by heavy_decide
+    [(4, 0, 296), (13, 0, 32), (14, 0, 32)] [(4, 72, 104)] [] = true := by decide +kernel
 theorem c125_125 : [(0, 0, 48), (4, 0, 296)].all (covered σ125_125 [] c125 c125) = true := by decide
 theorem c125_109 : [(0, 0, 48), (4, 0, 296)].all (covered σNext [] c125 c109) = true := by decide
 theorem c125_168 : [(0, 0, 48), (4, 0, 296), (4, 72, 104)].all
@@ -57,25 +57,25 @@ theorem s125_168 : (c125.dirty ++ [(4, 0, 296), (13, 0, 32), (14, 0, 32)] ++ [(4
     (fun q => [(0, 0, 48), (4, 0, 296), (4, 72, 104)].contains q ||
       [(13, 0, 32), (14, 0, 32)].contains q) = true := by decide
 theorem r125_168 : w125.S4.reg .rsp = some (.ptr 4 0) ∧ w125.S4.reg .rdi = some (.ptr 4 72) ∧
-    w125.S4.reg .rsi = some tail52S ∧ w125.S4.reg .rdx = some (.var 45) := by heavy_decide
+    w125.S4.reg .rsi = some tail52S ∧ w125.S4.reg .rdx = some (.var 45) := by decide +kernel
 theorem z125_168 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w125.S4.mem = some (.lit 0, u) := by
-  heavy_decide
+  decide +kernel
 theorem t125_1 : ∀ t < 4, ∀ u < 8, findWrite 13 (8 * t + u) w125.S1.mem = some (mulTopS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem b125_1 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w125.S1.mem = some (mulBotS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem t125_2 : ∀ t < 4, ∀ u < 8, findWrite 13 (8 * t + u) w125.S2.mem = some (mulTopS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem b125_2 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w125.S2.mem = some (mulBotS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem t125_3 : ∀ t < 4, ∀ u < 8, findWrite 13 (8 * t + u) w125.S3.mem = some (mulTopS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem b125_3 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w125.S3.mem = some (mulBotS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem t125_4 : ∀ t < 4, ∀ u < 8, findWrite 13 (8 * t + u) w125.S4.mem = some (mulTopS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem b125_4 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w125.S4.mem = some (mulBotS t, u) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

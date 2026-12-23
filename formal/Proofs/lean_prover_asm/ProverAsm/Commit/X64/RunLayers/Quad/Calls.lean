@@ -50,13 +50,13 @@ def σ24 : List (Nat × Sym) := [(32, .load 1 8 8), (33, gbS), (34, .load 1 16 8
 
 omit [Host] in
 theorem e11 : callOk2 σ24 [(.rax, 29)] [] c11 c24 13 w11.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e24 : callOk2 [] [(.rax, 30)] [] c24 c30 13 w24.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e30 : callOk2 [] [(.rax, 31)] [] c30 c36 13 w30.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem c11c : (c11.dirty ++ [(4, 0, 680)] ++ []).all (covered σ24 (exOf [(.rax, 29)] []) c11 c24) =
     true := by decide

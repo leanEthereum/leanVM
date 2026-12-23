@@ -44,13 +44,13 @@ def σ193s : List (Nat × Sym) :=
     (74, plusN (.load 4 608 8))]
 
 theorem e193_229n : edgeOkF 18 σ193n c193 (c229 false) 13 w193.S1 [(4, 0, 680)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e193_306n : edgeOkF 18 σ193n c193 (c306 false) 13 w193.S2 [(4, 0, 680)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e193_306s : edgeOkF 18 σ193s c193 (c306 true) 13 w193.S7 [(4, 0, 680)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e193_229s : edgeOkF 18 σ193s c193 (c229 true) 13 w193.S8 [(4, 0, 680)] = true := by
-  heavy_decide
+  decide +kernel
 theorem c193_306n : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193n [] c193 (c306 false)) = true := by decide
 theorem c193_306s : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193s [] c193 (c306 true)) = true := by decide
 theorem c193_229n : (c193.dirty ++ [(4, 0, 680)]).all (covered σ193n [] c193 (c229 false)) = true := by

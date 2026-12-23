@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Oct.Twiddle
 public import ProverAsm.Commit.X64.RunLayers.Oct.Stop
-public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.RunLayers.Lone.AddKit
 public import NativeRustcX64.Hasher.Bytes
 public meta import ProverAsm.Commit.X64.RunLayers.Oct.Cuts
@@ -75,7 +74,7 @@ theorem row_vals : ∀ n < 64, ∀ l < 64, l + 3 ≤ n →
         BitVec.ofNat 64 (l + 2) ∧
       BinOp.apply .sub .W64 (BitVec.ofNat 64 n) (i'B (BitVec.ofNat 64 n) (BitVec.ofNat 64 l)) =
         BitVec.ofNat 64 (l + 3) := by
-  heavy_decide
+  decide +kernel
 
 /-- A `usize` is its word. -/
 theorem wordOf_usize {d : DataMem} {p : BitVec 64} {n : Nat} (h : UsizeAt d p n) : wordOf d p 8 = n := by
@@ -112,13 +111,13 @@ def P78 (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : 
 
 omit [Host] in
 theorem e11 : callOk2 σ66 [(.rax, 30)] [] c11 c66 14 w11.S4 [(4, 0, 1384)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e66 : callOk2 [] [(.rax, 31)] [] c66 c71 14 w66.S0 [(4, 0, 1384)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e71 : callOk2 [] [(.rax, 32)] [] c71 c78 14 w71.S0 [(4, 0, 1384)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem c11c : (c11.dirty ++ [(4, 0, 1384)] ++ []).all (covered σ66 (exOf [(.rax, 30)] []) c11 c66) =
     true := by decide

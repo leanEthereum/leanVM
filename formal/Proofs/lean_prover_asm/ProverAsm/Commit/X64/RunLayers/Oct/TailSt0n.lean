@@ -27,7 +27,7 @@ theorem kS0n : ((run code jtT (cutsFor (cS false 0).ret) (cS false 0).i (cS fals
     (fun lf => retB (cS false 0) lf.stop && (DeadT (tS false) false [1, 2, 3] lf.conds ||
       stLive (tS false) false (cS false 0) 2 [] len2 [] [] (List.range 8) lf)) = true := by
   rw [wS0n]
-  heavy_decide
+  decide +kernel
 
 end
 

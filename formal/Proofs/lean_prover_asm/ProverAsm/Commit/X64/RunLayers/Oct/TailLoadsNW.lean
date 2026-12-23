@@ -28,7 +28,7 @@ theorem kWn : ((run code jtT (cutsFor (cW false).ret) (cW false).i (cW false).S)
       ldLive false (cW false) (c1982 false) 1 (σWhole false 0) (σIn false) (a84 (rowV false 0)) (.var 114)
         [0, 1, 2, 3, 4] [0, 1, 2, 3, 5, 6, 7] lf)) = true := by
   rw [wWn]
-  heavy_decide
+  decide +kernel
 
 end
 

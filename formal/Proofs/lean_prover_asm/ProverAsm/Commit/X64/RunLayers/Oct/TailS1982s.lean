@@ -28,7 +28,7 @@ theorem kT1982s : ((run code jtT (cutsFor 0) (tlCut 1982 true yIn (halfF 15)).i
     (tlCut 1982 true yIn (halfF 15)).S).getD []).all (fun lf => retB (tlCut 1982 true yIn (halfF 15)) lf.stop &&
       tlLive true 1982 yIn (halfF 15) [] [(2045, y2045, f2045, []), (2102, y2102, f2102, [])] lf) = true := by
   rw [wT1982s]
-  heavy_decide
+  decide +kernel
 
 end
 
