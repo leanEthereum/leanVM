@@ -9,6 +9,9 @@ module
 public import LeanVM.Guest.CoreMode.Fn.pcs_claim.Data
 public import LeanVM.Guest.CoreMode.Fn.pcs_claim.Walk
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
+public import LeanVM.Guest.B1.Pcs.HashShape
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Tactic.Ring
@@ -54,25 +57,23 @@ theorem ends_walk {body : List Stmt} (h : endsB body = true) {es : List Ev} {vs 
   simp only [endsB, Bool.and_eq_true] at h
   exact walk_body h.2 ((stmtsEqb_sound h.1) ▸ hw)
 
-/-- A top-level atom of the body is an event of its path. -/
-theorem atom_ev {body : List Stmt} {a : Atom} (h : hasB body.dropLast (.atom a) = true) {es : List Ev}
-    (hw : walk σ body.dropLast = .fall es) : Ev.atom a ∈ es := by
+/-- A top-level atom of a block is an event of its path. -/
+theorem atom_ev {l : List Stmt} {a : Atom} (h : hasB l (.atom a) = true) {es : List Ev} (hw : walk σ l = .fall es) :
+    Ev.atom a ∈ es := by
   obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
 
-/-- A top-level call of the body is an event of its path. -/
-theorem call_ev {body : List Stmt} {f : FnId} {args rets : List V}
-    (h : hasB body.dropLast (.call f args rets) = true) {es : List Ev} (hw : walk σ body.dropLast = .fall es) :
-    Ev.call f args rets ∈ es := by
+/-- A top-level call of a block is an event of its path. -/
+theorem call_ev {l : List Stmt} {f : FnId} {args rets : List V} (h : hasB l (.call f args rets) = true)
+    {es : List Ev} (hw : walk σ l = .fall es) : Ev.call f args rets ∈ es := by
   obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
 
-/-- A top-level conditional call of the body whose guard is not `0` is an event of its path. -/
-theorem callIf_ev {body : List Stmt} {c : V} {f : FnId} {args : List V}
-    (h : hasB body.dropLast (.callIf c f args) = true) (hc : σ c ≠ 0) {es : List Ev}
-    (hw : walk σ body.dropLast = .fall es) : Ev.call f args [] ∈ es := by
+/-- A top-level conditional call of a block whose guard is not `0` is an event of its path. -/
+theorem callIf_ev {l : List Stmt} {c : V} {f : FnId} {args : List V} (h : hasB l (.callIf c f args) = true)
+    (hc : σ c ≠ 0) {es : List Ev} (hw : walk σ l = .fall es) : Ev.call f args [] ∈ es := by
   obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; simp [hc])
@@ -290,6 +291,453 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
         show σ (.n 4) * (gen ^ j * gen ^ j) * gen ^ j = σ (.n 4) * gen ^ (3 * j) by
           rw [show 3 * j = j + j + j by omega, pow_add, pow_add]; ring]
       exact hcells
+
+/-! ## The points' loop -/
+
+/-- What `loop1_semF` reads of `pcs_claim_loop1`. -/
+@[expose] def loop1B (f : Fn) : Bool :=
+  f.params == [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] && endsB f.body &&
+    (callsL f.body.dropLast == [(fn_idx% «pcs_ood_coordinate», [.n 5, .n 6, .n 7, .n 8, .n 9, .n 0], [.n 13]),
+      (fn_idx% «pcs_claim_loop1», [.n 19, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9], [])])
+
+theorem loop1_facts : (coreProgram.find? (fn_idx% «pcs_claim_loop1»)).any loop1B = true := by decide +kernel
+
+/-- **The points' loop's obligations**: its run exempt at entry and its tail call's entry set are its own entry set. -/
+theorem loop1_semF {Cf : CFun} {rd : Reader}
+    (hfind : coreProgram.find? (fn_idx% «pcs_claim_loop1») = some Cf.fn) (hsm : Cf.sm Cf.fn.id = some loop1Sem)
+    (hsmc : Cf.sm (fn_idx% «pcs_ood_coordinate») = none) (hxpre : ∀ q ∈ Cf.xpre, q = loop1Xpre)
+    (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
+  have hb : loop1B Cf.fn = true := by simpa [hfind] using loop1_facts
+  simp only [loop1B, Bool.and_eq_true, beq_iff_eq] at hb
+  obtain ⟨⟨hp, he⟩, hc⟩ := hb
+  have hid : Cf.fn.id = fn_idx% «pcs_claim_loop1» := Program.id_of_find? hfind
+  have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7),
+      σ (.n 8), σ (.n 9)] := by rw [hp]; rfl
+  have hne : fn_idx% «pcs_ood_coordinate» ≠ Cf.fn.id := by rw [hid]; decide
+  have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
+      g = fn_idx% «pcs_ood_coordinate» ∨ g = Cf.fn.id ∧
+        args = [.n 19, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] ∧ rets = [] := fun hw hev ↦ by
+    have := walk_calls _ (ends_walk he hw).1 hev
+    rw [hc] at this
+    simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at this
+    rw [hid]
+    exact this.imp_left (·.1)
+  refine
+    { own := fun S hS ↦ ?_
+      call := fun t g _ hg pre args rets es vs S hw hS ↦ ?_
+      tail := fun pre args es vs S hw hS ↦ ?_
+      ret := fun es vs S hw hS y hy ↦ ?_
+      xpre := fun q hq y hy ↦ ?_
+      xpost := fun es vs _ q hq ↦ (by rw [hxpost] at hq; cases hq) }
+  · rw [hsm, Option.some.injEq] at hS
+    subst hS
+    exact ⟨by rw [hp]; rfl, fun es vs hw ↦ by rw [(ends_walk he hw).2]; rfl⟩
+  · rcases hcall hw (List.mem_append_right _ List.mem_cons_self) with rfl | ⟨h, -⟩
+    · rw [hsmc] at hS
+      cases hS
+    · exact absurd h hg
+  · rcases hcall hw (List.mem_append_right _ List.mem_cons_self) with h | ⟨-, rfl, -⟩
+    · exact absurd h.symm hne
+    · rw [hsm, Option.some.injEq] at hS
+      subst hS
+      refine ⟨rfl, rfl, fun y hy ↦ .inr (.inl (.inl ⟨_, hsm, ?_⟩))⟩
+      change ∃ n < capE, σ (.n 1) = gen ^ n ∧ ∃ j < n, y = (σ (.n 3)).limb 0 * addressOfIndex (j + 1) at hy
+      change ∃ n < capE, (Cf.fn.params.map σ).getD 1 0 = gen ^ n ∧ ∃ j < n,
+        y = ((Cf.fn.params.map σ).getD 3 0).limb 0 * addressOfIndex (j + 1)
+      rw [hps]
+      exact hy
+  · rw [hsm, Option.some.injEq] at hS
+    subst hS
+    exact hy.elim
+  · obtain rfl := hxpre q hq
+    obtain ⟨ylo, yhi, j, -, hhi, -, hj, rfl⟩ := hy
+    simp only [loop1Xpre, idxC, baseC] at hhi ⊢
+    have h1 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 1 = σ (.n 1) := by rw [hps]; rfl
+    have h3 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 3 = σ (.n 3) := by rw [hps]; rfl
+    simp only [CCell.valW, prodW, pow_one, mul_one, one_mul, h1, h3] at hhi ⊢
+    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one] at hhi
+    obtain ⟨hyE, hng⟩ := rep_spec hhi
+    refine .inl ⟨_, hsm, ?_⟩
+    change ∃ n < capE, (Cf.fn.params.map σ).getD 1 0 = gen ^ n ∧ ∃ j < n,
+      _ = ((Cf.fn.params.map σ).getD 3 0).limb 0 * addressOfIndex (j + 1)
+    rw [hps]
+    refine ⟨yhi, hyE, by rw [gen_pow_eq_ofK]; exact hng, j, hj, ?_⟩
+    change (σ (.n 3) * ofK (addressOfIndex 1) * ofK (addressOfIndex j)).limb 0 =
+      (σ (.n 3)).limb 0 * addressOfIndex (j + 1)
+    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add,
+      Nat.add_comm 1 j]
+
+/-! ## `pcs_claim` -/
+
+/-- A `match` of a block: the arm its selector's word names is walked. -/
+theorem walkArms_arm {x : V} : ∀ (arms : List (List Stmt)) (j : ℕ) {es : List Ev}, walkArms σ x j arms = .fall es →
+    ∃ r < arms.length, σ x = ofK (addressOfIndex (j + r)) ∧ walk σ (arms.getD r []) = .fall es
+  | [], _, _, h => by simp [walkArms] at h
+  | a :: as, j, es, h => by
+    unfold walkArms at h
+    split_ifs at h with hx
+    · exact ⟨0, by simp, hx, h⟩
+    · obtain ⟨r, hr, hσ, hw⟩ := walkArms_arm as (j + 1) h
+      exact ⟨r + 1, by simpa using hr, by rw [hσ, show j + 1 + r = j + (r + 1) by omega], by simpa using hw⟩
+
+/-- An arm sets the value `v` to the word `w`: a copy of a constant. -/
+@[expose] def pinB (arm : List Stmt) (v : ℕ) (w : E) : Bool :=
+  arm.any fun
+    | .atom (.copy d s) => d == .n v && hasB arm (.atom (.const s w))
+    | _ => false
+
+theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm v w = true) {es : List Ev}
+    (hw : walk σ arm = .fall es) (hh : ∀ e ∈ es, e.Holds rd σ) : σ (.n v) = w := by
+  obtain ⟨st, hst, h⟩ := List.any_eq_true.mp h
+  split at h
+  · rename_i d s
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨rfl, hc⟩ := h
+    have hcp : Ev.atom (.copy (.n v) s) ∈ es := by
+      obtain ⟨es1, h1, hsub⟩ := walk_mem hw hst
+      simp only [walk1, Out.fall.injEq] at h1
+      exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
+    have e1 : σ (.n v) = σ s := hh _ hcp
+    have e2 : σ s = w := hh _ (atom_ev hc hw)
+    exact e1.trans e2
+  · cases h
+
+/-- Arm `r` of `pcs_claim`'s `match` on the size `n = 16 + r`: the parity and `claimShape n`'s words. -/
+@[expose] def armB (r : ℕ) (arm : List Stmt) : Bool :=
+  hasB arm (.atom (.const (.n 102) (word ((16 + r) % 2) 0))) &&
+    pinB arm 107 ((B1.Pcs.claimShape (16 + r)).getD 0 0) && pinB arm 109 ((B1.Pcs.claimShape (16 + r)).getD 2 0) &&
+    pinB arm 111 ((B1.Pcs.claimShape (16 + r)).getD 3 0) && pinB arm 113 ((B1.Pcs.claimShape (16 + r)).getD 4 0) &&
+    pinB arm 115 ((B1.Pcs.claimShape (16 + r)).getD 5 0) && pinB arm 117 ((B1.Pcs.claimShape (16 + r)).getD 6 0)
+
+/-- `pcs_claim`'s `match` on the size, at its place in the body. -/
+@[expose] def matchB (l : List Stmt) : Bool :=
+  match l[81]? with
+  | some (Stmt.match_ x arms) => x == V.n 0 && arms.length == 17 &&
+      (List.range 17).all fun r ↦ armB r (arms.getD r [])
+  | _ => false
+
+/-- The calls of `pcs_claim`. -/
+@[expose] def claimCalls : List CallT :=
+  [(fn_idx% «pcs_lane», [.n 1, .n 14], [.n 19, .n 20, .n 21, .n 22, .n 23]),
+    (fn_idx% «pcs_lane», [.n 1, .n 15], [.n 28, .n 29, .n 30, .n 31, .n 32]),
+    (fn_idx% «pcs_lane», [.n 1, .n 16], [.n 37, .n 38, .n 39, .n 40, .n 41]),
+    (fn_idx% «pcs_lane», [.n 1, .n 17], [.n 46, .n 47, .n 48, .n 49, .n 50]),
+    (fn_idx% «pcs_lane», [.n 1, .n 18], [.n 55, .n 56, .n 57, .n 58, .n 59]),
+    (fn_idx% «pcs_claim_loop0», [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9], []),
+    (fn_idx% «pcs_odd_value», [.n 1, .n 229, .n 223, .n 224], []),
+    (fn_idx% «pcs_keccak», [.n 6, .n 111, .n 113, .n 103, .n 104], [.n 231, .n 232, .n 233]),
+    (fn_idx% «pcs_shake», [.n 235, .n 115, .n 117, .n 105], [.n 236, .n 237, .n 238]),
+    (fn_idx% «pcs_claim_loop1»,
+      [.n 287, .n 65, .n 2, .n 5, .n 3, .n 1, .n 266, .n 275, .n 284, .n 61], [])]
+
+/-- The statements `claim_semF` reads before the first hash. -/
+@[expose] def claim95 : List Stmt :=
+  [Stmt.atom (.load (.n 7) (.n 6) 0), .atom (.load (.n 8) (.n 6) 1), .atom (.load (.n 80) (.n 6) 2),
+      .atom (.load (.n 89) (.n 6) 3), .atom (.const (.n 64) (word 65536 0)), .atom (.mul (.n 65) (.n 0) (.n 64)),
+      .atom (.const (.n 218) (word 1 0)), .atom (.add (.n 219) (.n 218) (.n 107)),
+      .atom (.const (.n 220) (word 1 0)), .atom (.const (.n 221) (word 4 0)),
+      .atom (.mul (.n 222) (.n 6) (.n 221)),
+      .callIf (.n 219) (fn_idx% «pcs_claim_loop0») [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9],
+      .atom (.mul (.n 224) (.n 6) (.n 109)), .atom (.const (.n 225) (word 1 0)),
+      .atom (.add (.n 226) (.n 102) (.n 225)),
+      .ite (.n 226) [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
+          .atom (.mul (.n 229) (.n 227) (.n 228)),
+          .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []]
+        [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)]]
+
+/-- The statements between the two hashes. -/
+@[expose] def claim98 : List Stmt := [.atom (.const (.n 234) (word 4 0)), .atom (.mul (.n 235) (.n 6) (.n 234))]
+
+/-- What `claim_semF` reads of `pcs_claim`'s body before its `ret`. -/
+@[expose] def claimB (f : Fn) : Bool :=
+  endsB f.body && matchB f.body.dropLast && (callsL f.body.dropLast == claimCalls) &&
+    claim95.all (hasB (f.body.dropLast.take 95)) && claim98.all (hasB (f.body.dropLast.take 98))
+
+theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = true := by decide +kernel
+
+/-- No call of `g` among the first `k` statements. -/
+@[expose] def freshB (l : List Stmt) (k : ℕ) (g : FnId) : Bool := (callsL (l.take k)).all fun c ↦ c.1 != g
+
+theorem claim_fresh : (coreProgram.find? (fn_idx% «pcs_claim»)).any (fun f ↦
+    freshB f.body.dropLast 95 (fn_idx% «pcs_keccak») && freshB f.body.dropLast 95 (fn_idx% «pcs_shake») &&
+      freshB f.body.dropLast 98 (fn_idx% «pcs_shake») &&
+      freshB f.body.dropLast 95 (fn_idx% «pcs_claim_loop1»)) = true := by decide +kernel
+
+/-- **The events of the first `k` statements come before a later call.** -/
+theorem before_call {l : List Stmt} {k : ℕ} {g : FnId} (hf : freshB l k g = true) {pre es : List Ev}
+    {args rets : List V} (hw : walk σ l = .fall (pre ++ Ev.call g args rets :: es)) :
+    ∃ eA, walk σ (l.take k) = .fall eA ∧ ∀ e ∈ eA, e ∈ pre := by
+  obtain ⟨eA, eB, hA, h⟩ := walk_take hw k
+  refine ⟨eA, hA, (CoreMode.Own.opening_queries.prefix_of_mem h fun hm ↦ ?_).1⟩
+  have := List.all_eq_true.mp hf _ (walk_calls _ hA hm)
+  simp at this
+
+/-- A cell past a moved pointer. -/
+theorem limb_gen_mul (x : E) (a b : ℕ) :
+    (x * gen ^ a).limb 0 * addressOfIndex b = x.limb 0 * addressOfIndex (a + b) := by
+  rw [gen_pow_eq_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+/-- **`pcs_claim`'s obligations**: it owes the hashes their message and the points' loop its elements. -/
+theorem claim_semF {Cf : CFun} {rd : Reader} (hfind : coreProgram.find? (fn_idx% «pcs_claim») = some Cf.fn)
+    (hsm : Cf.sm Cf.fn.id = none) (hlane : Cf.sm (fn_idx% «pcs_lane») = none)
+    (h0 : Cf.sm (fn_idx% «pcs_claim_loop0») = some loop0Sem) (hodd : Cf.sm (fn_idx% «pcs_odd_value») = some oddSem)
+    (hk : Cf.sm (fn_idx% «pcs_keccak») = some pcsKeccakSem) (hs : Cf.sm (fn_idx% «pcs_shake») = some pcsShakeSem)
+    (h1 : Cf.sm (fn_idx% «pcs_claim_loop1») = some loop1Sem) (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
+    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
+  have hb : claimB Cf.fn = true := by simpa [hfind] using claim_facts
+  have hfr := claim_fresh
+  simp only [hfind, Option.any_some, Bool.and_eq_true] at hfr
+  obtain ⟨⟨⟨frk, frs⟩, frs'⟩, fr1⟩ := hfr
+  simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
+  obtain ⟨⟨⟨⟨he, hm⟩, hc⟩, hat95⟩, hat98⟩ := hb
+  have h95 : ∀ {s : Stmt}, s ∈ claim95 → hasB (Cf.fn.body.dropLast.take 95) s = true :=
+    fun h ↦ List.all_eq_true.mp hat95 _ h
+  have hid : Cf.fn.id = fn_idx% «pcs_claim» := Program.id_of_find? hfind
+  refine
+    { own := fun S hS ↦ (by rw [hsm] at hS; cases hS)
+      call := fun t g _ _ pre args rets es vs S hw hS ↦ ?_
+      tail := fun pre args es vs S _ hS ↦ (by rw [hsm] at hS; cases hS)
+      ret := fun es vs S _ hS ↦ (by rw [hsm] at hS; cases hS)
+      xpre := fun q hq ↦ (by rw [hxpre] at hq; cases hq)
+      xpost := fun es vs _ q hq ↦ (by rw [hxpost] at hq; cases hq) }
+  obtain ⟨hf, -⟩ := ends_walk he hw
+  have hev := hholds _ _ hw
+  have hmemc : (g, args, rets) ∈ claimCalls :=
+    hc ▸ walk_calls _ hf (List.mem_append_right _ List.mem_cons_self)
+  -- the arm of the size
+  have hsize : ∀ {eA : List Ev} {k : ℕ}, 81 < k → walk σ (Cf.fn.body.dropLast.take k) = .fall eA →
+      (∀ e ∈ eA, e.Holds rd σ) → ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 102) = word ((16 + r) % 2) 0 ∧
+        σ (.n 107) = (B1.Pcs.claimShape (16 + r)).getD 0 0 ∧ σ (.n 109) = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
+        σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧ σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
+        σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧ σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+    intro eA k hk81 hA hh
+    unfold matchB at hm
+    split at hm
+    · rename_i x arms heq
+      simp only [Bool.and_eq_true, beq_iff_eq] at hm
+      obtain ⟨⟨rfl, hlen⟩, harms⟩ := hm
+      have hmem : Stmt.match_ (.n 0) arms ∈ Cf.fn.body.dropLast.take k :=
+        List.mem_of_getElem? (i := 81) (by rw [List.getElem?_take_of_lt hk81]; exact heq)
+      obtain ⟨es1, hw1, hsub⟩ := walk_mem hA hmem
+      rw [walk1] at hw1
+      obtain ⟨r, hr, hσ, hwa⟩ := walkArms_arm arms 0 hw1
+      rw [hlen] at hr
+      rw [Nat.zero_add, ← gen_pow_eq_ofK] at hσ
+      have ha := List.all_eq_true.mp harms r (List.mem_range.mpr hr)
+      simp only [armB, Bool.and_eq_true] at ha
+      obtain ⟨⟨⟨⟨⟨⟨a2, a7⟩, a9⟩, a11⟩, a13⟩, a15⟩, a17⟩ := ha
+      have hha : ∀ e ∈ es1, e.Holds rd σ := fun e he ↦ hh e (hsub e he)
+      exact ⟨r, hr, hσ, hha _ (atom_ev a2 hwa), pin_val a7 hwa hha, pin_val a9 hwa hha, pin_val a11 hwa hha,
+        pin_val a13 hwa hha, pin_val a15 hwa hha, pin_val a17 hwa hha⟩
+    · cases hm
+  -- the three calls with an entry set
+  have main : ∀ {k : ℕ}, 95 ≤ k → freshB Cf.fn.body.dropLast k g = true →
+      ∃ r < 17, (∀ t < 2 * ((16 + r) / 2 + 1),
+          SemW Cf rd σ pre ((σ (.n 5)).limb 0 * addressOfIndex t)) ∧
+        (∀ t ≤ (11 + 3 * (16 + r)) / 2 + 2, WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre
+            ((σ (.n 6)).limb 0 * addressOfIndex t) ∨
+          SemW Cf rd σ pre ((σ (.n 6)).limb 0 * addressOfIndex t)) ∧
+        σ (.n 65) = gen ^ (16 + r) ∧ σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
+        σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧ σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
+        σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+    intro k hk95 hfresh
+    obtain ⟨eA, hA, hsub⟩ := before_call hfresh hf
+    have hh : ∀ e ∈ eA, e.Holds rd σ := fun e he ↦ hev e (List.mem_append_left _ (hsub e he))
+    have h95' : ∀ {eC : List Ev}, walk σ (Cf.fn.body.dropLast.take 95) = .fall eC → ∀ e ∈ eC, e ∈ eA := by
+      intro eC hC e he
+      obtain ⟨eC', eD, hC', h⟩ := walk_take hA 95
+      rw [List.take_take, Nat.min_eq_left hk95, hC, Out.fall.injEq] at hC'
+      rw [h, ← hC']
+      exact List.mem_append_left _ he
+    obtain ⟨eC, eD, hC, -⟩ := walk_take hA 95
+    rw [List.take_take, Nat.min_eq_left hk95] at hC
+    have hsubC := h95' hC
+    have hhC : ∀ e ∈ eC, e.Holds rd σ := fun e he ↦ hh e (hsubC e he)
+    obtain ⟨r, hr, e0, e102, e107, e109, e111, e113, e115, e117⟩ := hsize (by omega) hC hhC
+    have inpre : ∀ e ∈ eC, e ∈ pre := fun e he ↦ hsub e (hsubC e he)
+    have at' : ∀ {a : Atom}, Stmt.atom a ∈ claim95 → Ev.atom a ∈ eC := fun h ↦ atom_ev (h95 h) hC
+    have e64 : σ (.n 64) = word 65536 0 := hhC _ (at' (a := .const (.n 64) (word 65536 0)) (by simp [claim95]))
+    have e65 : σ (.n 65) = σ (.n 0) * σ (.n 64) := hhC _ (at' (a := .mul (.n 65) (.n 0) (.n 64)) (by simp [claim95]))
+    have e218 : σ (.n 218) = word 1 0 := hhC _ (at' (a := .const (.n 218) (word 1 0)) (by simp [claim95]))
+    have e219 : σ (.n 219) = σ (.n 218) + σ (.n 107) :=
+      hhC _ (at' (a := .add (.n 219) (.n 218) (.n 107)) (by simp [claim95]))
+    have e220 : σ (.n 220) = word 1 0 := hhC _ (at' (a := .const (.n 220) (word 1 0)) (by simp [claim95]))
+    have e221 : σ (.n 221) = word 4 0 := hhC _ (at' (a := .const (.n 221) (word 4 0)) (by simp [claim95]))
+    have e222 : σ (.n 222) = σ (.n 6) * σ (.n 221) :=
+      hhC _ (at' (a := .mul (.n 222) (.n 6) (.n 221)) (by simp [claim95]))
+    have e224 : σ (.n 224) = σ (.n 6) * σ (.n 109) :=
+      hhC _ (at' (a := .mul (.n 224) (.n 6) (.n 109)) (by simp [claim95]))
+    have e225 : σ (.n 225) = word 1 0 := hhC _ (at' (a := .const (.n 225) (word 1 0)) (by simp [claim95]))
+    have e226 : σ (.n 226) = σ (.n 102) + σ (.n 225) :=
+      hhC _ (at' (a := .add (.n 226) (.n 102) (.n 225)) (by simp [claim95]))
+    set n := 16 + r with hn
+    have hg4 : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by omega)
+    have h65 : σ (.n 65) = gen ^ n := by
+      rw [e65, e64, e0, show word 65536 0 = gen ^ 16 from word_two_pow (a := 16) (by omega), ← pow_add, hn,
+        Nat.add_comm]
+    have h107 : σ (.n 107) = gen ^ (n / 2 + 1) := by
+      rw [e107]
+      exact word_two_pow (a := n / 2 + 1) (by omega)
+    have h109 : σ (.n 109) = gen ^ ((11 + 3 * n) / 2) := by
+      rw [e109]
+      have h := B1.Pcs.claimShape_head (n := n) (by omega)
+      have := congrArg (·.getD 2 0) h
+      simpa [B1.Pcs.claimShape] using this
+    have h219 : σ (.n 219) ≠ 0 := by
+      rw [e219, e218, word_one, h107, ne_eq, e_add_eq_zero_iff]
+      intro h
+      have := (gen_pow_eq_one_iff (a := n / 2 + 1) (lt_trans (by omega : n / 2 + 1 < 64) (by decide))).mp h.symm
+      omega
+    have c0 : Ev.call (fn_idx% «pcs_claim_loop0») [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9] [] ∈ eC :=
+      callIf_ev (h95 (by simp [claim95])) h219 hC
+    have loop0 : ∀ y, (∃ j, j < n / 2 + 1 ∧ pairCells (σ (.n 5) * gen ^ (2 * j)) (σ (.n 222) * gen ^ (3 * j)) y) →
+        SemW Cf rd σ pre y := by
+      rintro y ⟨j, hj, hcells⟩
+      refine .inr ⟨_, _, _, loop0Sem, inpre _ c0, h0, 0, n / 2 + 1, by omega,
+        lt_trans (by omega : n / 2 + 1 < 64) (by decide), ?_, h107, j, Nat.zero_le _, hj, hcells⟩
+      change σ (.n 220) = gen ^ 0
+      rw [e220, word_one, pow_zero]
+    refine ⟨r, hr, fun t ht ↦ ?_, fun t ht ↦ ?_, h65, e111, e113, e115, e117⟩
+    · refine loop0 _ ⟨t / 2, by omega, .inl ⟨t % 2, Nat.mod_lt _ (by decide), ?_⟩⟩
+      rw [limb_gen_mul, Nat.div_add_mod]
+    · have store : ∀ {d p : V} {off : ℕ}, Ev.atom (.load d p off) ∈ eC →
+          WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre (cellAt σ p off) := fun h ↦ stored (inpre _ h)
+      by_cases t4 : t < 4
+      · obtain rfl | rfl | rfl | rfl : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 := by omega
+        · exact .inl (store (at' (a := .load (.n 7) (.n 6) 0) (by simp [claim95])))
+        · exact .inl (store (at' (a := .load (.n 8) (.n 6) 1) (by simp [claim95])))
+        · exact .inl (store (at' (a := .load (.n 80) (.n 6) 2) (by simp [claim95])))
+        · exact .inl (store (at' (a := .load (.n 89) (.n 6) 3) (by simp [claim95])))
+      by_cases tp : t < 3 * (n / 2 + 1) + 4
+      · refine .inr (loop0 _ ⟨(t - 4) / 3, by omega, .inr ⟨(t - 4) % 3, Nat.mod_lt _ (by decide), ?_⟩⟩)
+        rw [e222, e221, hg4, mul_assoc, ← pow_add, limb_gen_mul]
+        congr 2
+        omega
+      -- the last cells, by the parity
+      have hmemI : Stmt.ite (.n 226)
+          [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
+            .atom (.mul (.n 229) (.n 227) (.n 228)),
+            .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []]
+          [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)] ∈
+            Cf.fn.body.dropLast.take 95 := hasB_mem (h95 (by simp [claim95]))
+      obtain ⟨es1, hw1, hsub1⟩ := walk_mem hC hmemI
+      rw [walk1] at hw1
+      rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
+      · have h226 : σ (.n 226) ≠ 0 := by
+          rw [e226, e102, hpar, e225, word_zero, word_one, zero_add]
+          exact one_ne_zero
+        rw [ite_eq_right h226] at hw1
+        have ht2 : t = (11 + 3 * n) / 2 + 2 := by omega
+        have hl : Ev.atom (.load (.n 230) (.n 224) 2) ∈ es1 := by
+          cases hb : walk σ [.atom (.load (.n 230) (.n 223) 0), .atom (.load (.n 230) (.n 224) 2)] with
+          | fall eb =>
+            rw [hb] at hw1
+            simp only [Out.pre, Out.fall.injEq] at hw1
+            rw [← hw1]
+            exact List.mem_append_right _ (atom_ev (by decide) hb)
+          | ret _ _ => simp [walk, walk1, Out.seq, Out.pre] at hb
+          | stuck => simp [walk, walk1, Out.seq, Out.pre] at hb
+        have := stored (sigOf := Cf.sigOf) (H := Cf.H) (ws0 := Cf.fn.params.map σ) (σ := σ)
+          (inpre _ (hsub1 _ hl))
+        rw [cellAt, e224, h109, limb_gen_mul] at this
+        exact .inl (ht2 ▸ this)
+      · have h226 : σ (.n 226) = 0 := by
+          rw [e226, e102, hpar, e225, e_add_eq_zero_iff]
+        rw [ite_eq_left h226] at hw1
+        have hl : Ev.call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] [] ∈ es1 := by
+          cases hb : walk σ [.atom (.mul (.n 227) (.n 5) (.n 65)), .atom (.const (.n 228) (word 2 0)),
+              .atom (.mul (.n 229) (.n 227) (.n 228)),
+              .call (fn_idx% «pcs_odd_value») [.n 1, .n 229, .n 223, .n 224] []] with
+          | fall eb =>
+            rw [hb] at hw1
+            simp only [Out.pre, Out.fall.injEq] at hw1
+            rw [← hw1]
+            exact List.mem_append_right _ (call_ev (by decide) hb)
+          | ret _ _ => simp [walk, walk1, Out.seq, Out.pre] at hb
+          | stuck => simp [walk, walk1, Out.seq, Out.pre] at hb
+        refine .inr (.inr ⟨_, _, _, oddSem, inpre _ (hsub1 _ hl), hodd, .inr ⟨t - (11 + 3 * n) / 2, by omega, ?_⟩⟩)
+        change (σ (.n 6)).limb 0 * addressOfIndex t =
+          (σ (.n 224)).limb 0 * addressOfIndex (t - (11 + 3 * n) / 2)
+        rw [e224, h109, limb_gen_mul]
+        congr 2
+        omega
+  simp only [claimCalls, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmemc
+  rcases hmemc with h | h | h | h | h | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+    ⟨rfl, rfl, rfl⟩
+  iterate 5
+    · obtain ⟨rfl, -, -⟩ := h
+      rw [hlane] at hS
+      cases hS
+  · rw [h0, Option.some.injEq] at hS
+    subst hS
+    exact ⟨rfl, rfl, fun y hy ↦ hy.elim⟩
+  · rw [hodd, Option.some.injEq] at hS
+    subst hS
+    exact ⟨rfl, rfl, fun y hy ↦ hy.elim⟩
+  · -- Keccak-256's message
+    rw [hk, Option.some.injEq] at hS
+    subst hS
+    refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
+    obtain ⟨p, s, i, hp, hst, hpv, hsv, hi, rfl⟩ := hy
+    change σ (.n 111) = gen ^ p at hpv
+    change σ (.n 113) = gen ^ s at hsv
+    obtain ⟨r, hr, -, msg, -, e111, e113, -, -⟩ := main (le_refl 95) frk
+    have ok := B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
+    obtain ⟨⟨-, hp64, -⟩, hlast, -, -, -, -, -, hsel, -⟩ := ok
+    have ep : p = B1.Pcs.claimWhole (16 + r) / 2 := by
+      refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
+      rw [e111]
+      exact word_two_pow hp64
+    have es' : s = B1.Pcs.claimSel (16 + r) := by
+      refine gen_pow_inj (lt_trans hst (by decide)) (lt_trans hsel (by decide)) (hsv.symm.trans ?_)
+      rw [e113]
+      exact word_two_pow hsel
+    rw [ep, es', hlast] at hi
+    refine msg i (le_trans hi ?_)
+    unfold B1.Pcs.claimLast
+    omega
+  · -- SHAKE256's message, two cells past
+    rw [hs, Option.some.injEq] at hS
+    subst hS
+    refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
+    obtain ⟨p, s, i, hp, hst, hpv, hsv, hi, rfl⟩ := hy
+    change σ (.n 115) = gen ^ p at hpv
+    change σ (.n 117) = gen ^ s at hsv
+    obtain ⟨r, hr, -, msg, -, -, -, e115, e117⟩ := main (le_refl 95) frs
+    obtain ⟨-, -, ⟨-, hp64, -⟩, hlast, -, -, -, -, hsel⟩ := B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
+    obtain ⟨eA, hA, hsub⟩ := before_call frs' hf
+    have h234 : σ (.n 234) = word 4 0 :=
+      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.const (.n 234) (word 4 0)))
+        (by simp [claim98])) hA)))
+    have h235 : σ (.n 235) = σ (.n 6) * σ (.n 234) :=
+      hev _ (List.mem_append_left _ (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.mul (.n 235) (.n 6) (.n 234)))
+        (by simp [claim98])) hA)))
+    have ep : p = B1.Pcs.claimShakeWhole (16 + r) / 2 := by
+      refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
+      rw [e115]
+      exact word_two_pow hp64
+    have es' : s = B1.Pcs.claimShakeSel (16 + r) := by
+      refine gen_pow_inj (lt_trans hst (by decide)) (lt_trans hsel (by decide)) (hsv.symm.trans ?_)
+      rw [e117]
+      exact word_two_pow hsel
+    rw [ep, es', hlast] at hi
+    change WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre ((σ (.n 235)).limb 0 * addressOfIndex i) ∨
+      SemW Cf rd σ pre ((σ (.n 235)).limb 0 * addressOfIndex i)
+    rw [h235, h234, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega), limb_gen_mul]
+    refine msg (2 + i) ?_
+    unfold B1.Pcs.claimLast at hi
+    omega
+  · -- the points' loop's elements
+    rw [h1, Option.some.injEq] at hS
+    subst hS
+    refine ⟨rfl, rfl, fun y hy ↦ .inr ?_⟩
+    obtain ⟨m, hm', hng, j, hj, rfl⟩ := hy
+    change σ (.n 65) = gen ^ m at hng
+    change SemW Cf rd σ pre ((σ (.n 5)).limb 0 * addressOfIndex (j + 1))
+    obtain ⟨r, hr, el, -, h65, -⟩ := main (by omega : 95 ≤ 95) fr1
+    have : m = 16 + r := gen_pow_inj (lt_trans hm' (by decide)) (lt_trans (by omega : 16 + r < 64) (by decide))
+      (hng.symm.trans h65)
+    exact el (j + 1) (by omega)
 
 end
 
