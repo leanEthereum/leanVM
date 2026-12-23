@@ -86,8 +86,8 @@ def _value(k):
 
 
 def sub(k, c):
-    """The value's cell among the odd elements the pairs' loop wrote, `el[2 j + 1]` (an even `n`; an odd `n`'s is
-    `pcs_odd_value`'s)."""
+    """The value's read for an even `n`, `el[n + 1]`: a cell among the second elements of the pairs the pairs' loop
+    wrote, `el[2 j + 1]`, stated under the site's path (the parity's branch). An odd `n` does not read it."""
     if k != 'pcs_claim' or c != _value(k):
         return None
     el, pairs = _els(k)
@@ -100,8 +100,8 @@ def _parity(k):
 
 
 def fam(k, r):
-    """`CoreMode.Own.pcs_claim.fams`: the value's read among the loop's elements, where the parity's guard is not `0`;
-    the range checks' bounds on the size (`nsel`, `ng`, the loop's bound)."""
+    """`CoreMode.Own.pcs_claim.fams`: the value's read among the pairs' second elements, where the parity's guard is
+    not `0` (an even size); the range checks' bounds on the size (`nsel`, `ng`, the loop's bound)."""
     if k != 'pcs_claim':
         return False
     g, r = (r[1], r[2]) if r[0] == 'under' else ((), r)
@@ -113,7 +113,7 @@ def fam(k, r):
         return False
     a, n = r[1], r[2][1]
     return (a == ('val', nsel) and n == PCS_N_SIZES) or (a == ('val', _size(k)) and n == arg_bound(k, _size(k))) or \
-        (a == ('mono', (((nsel, 1),), PCS_MIN_VARIABLES)) and PCS_N_SIZES + PCS_MIN_VARIABLES <= n)
+        (a == ('mono', (((nsel, 1),), PCS_MIN_VARIABLES)) and PCS_N_SIZES + PCS_MIN_VARIABLES <= n < 2 ** 62)
 
 
 # the points' loop reads `el[b·g]`, which the pairs' loop's two interleaved runs wrote: no static run of the caller
