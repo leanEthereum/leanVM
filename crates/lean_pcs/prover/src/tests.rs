@@ -1,17 +1,14 @@
 use std::collections::BTreeSet;
 
 use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION, config,
-    ood_point, replay, shake256_320, verify, verify_with,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION, config, replay,
+    shake256_320, verify, verify_with,
 };
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig};
 
 use crate::{Committed, commit, open};
-
-/// Sizes of two and of three levels.
-const SIZES: [usize; 3] = [16, 17, 20];
 
 fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
     (0..n).map(|_| E::from(rng.random::<F192>())).collect()
@@ -29,42 +26,6 @@ fn prove(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let (claim, proof) = open(committed, &point(n, &mut rng));
     assert_eq!(claim.commitment, commitment);
     (claim, proof)
-}
-
-#[test]
-fn an_honest_opening_verifies() {
-    for n in SIZES {
-        let (claim, proof) = prove(n, n as u64);
-        assert!(verify(&claim, &proof), "n = {n}");
-    }
-}
-
-/// A truncated proof and a changed byte are rejected, and so is a byte that no step reads, between the scalars and
-/// the Merkle openings.
-#[test]
-fn a_changed_proof_is_rejected() {
-    let config = config(17).unwrap();
-    let (claim, proof) = prove(17, 7);
-    let proof_len = proof.len();
-    assert!(!verify(&claim, &proof[..proof_len - 1]), "a truncated proof");
-    // A round, another, bytes in the middle and at the end.
-    for position in [0, 2 * EXT_BYTES, proof_len / 2, proof_len - 300, proof_len - 1] {
-        let mut changed = proof.clone();
-        changed[position] ^= 1;
-        assert!(!verify(&claim, &changed), "byte {position}");
-    }
-    // Each level sends two scalars a fold and a nonce for its queries, each level before the last a root of two
-    // scalars and an out-of-domain value, and the last one its polynomial and two scalars a variable of it. A level
-    // with a fold grind sends a nonce a fold too.
-    let levels = config.folds.iter().zip(&config.fold_grinding_bits);
-    let rounds: usize = levels.map(|(fold, &bits)| 1 + (2 + usize::from(bits > 0)) * fold).sum();
-    let last_vars = 17 - config.folds.iter().sum::<usize>();
-    let scalars = rounds + 3 * (config.folds.len() - 1) + (1 << last_vars) + 2 * last_vars;
-    let at = EXT_BYTES * scalars;
-    assert_eq!(
-        verify_with(&claim, &config, &[&proof[..at], &[0], &proof[at..]].concat()),
-        Err(VerifierError::ProofNotConsumed)
-    );
 }
 
 /// The root the path climbs to.
@@ -174,7 +135,8 @@ fn a_replay_is_what_the_verifier_reads() {
 }
 
 /// The replay accepts exactly what the verifier does, on a truncated, extended or changed proof, and a rejected one
-/// leaves nothing to the next replay.
+/// leaves nothing to the next replay. A byte that no step reads, between the scalars and the Merkle openings, is
+/// rejected too.
 #[test]
 fn a_replay_rejects_what_the_verifier_rejects() {
     let (claim, proof) = prove(16, 43);
@@ -200,6 +162,14 @@ fn a_replay_rejects_what_the_verifier_rejects() {
         bad[at] ^= 1;
         reject(&bad, &format!("byte {at}"));
     }
+    assert_eq!(
+        verify_with(
+            &claim,
+            &config(16).unwrap(),
+            &[&proof[..scalars], &[0], &proof[scalars..]].concat()
+        ),
+        Err(VerifierError::ProofNotConsumed)
+    );
 }
 
 /// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's.
@@ -306,33 +276,13 @@ fn a_malformed_claim_does_not_decode() {
     }
 }
 
-/// Pins the Keccak-256 digests of the out-of-domain point at the zero root and of the claims and proofs for fixed
-/// inputs.
-#[test]
-fn the_bytes_are_pinned() {
-    let samples: Vec<u8> = (ood_point(16, &Digest([0; DIGEST_BYTES])).iter())
-        .flat_map(|x| x.to_bytes())
-        .collect();
-    assert_eq!(
-        hex(&samples),
-        "dd1a6382bad54aa88cc682c50bc43220f6a80f7a8c52a22d87066b98ee29d9de"
-    );
-    let (claim, proof) = prove(16, 0x5EED);
-    assert_eq!(
-        hex(&claim.encode()),
-        "f23338d0a65a4b36fe40af1c79eb88f446d64f0c6bbdf551bcd88f795459ecaf"
-    );
-    assert_eq!(
-        hex(&proof),
-        "2e452ba0042c157b2a017cd460f82b57d5d8a8f0ece81d673dcf4f9a87df4947"
-    );
-}
-
 /// The digests of the commitment, of the claim and of the proof of random words of `2^n` at a random point.
 fn digests(n: usize) -> [String; 3] {
     let mut rng = StdRng::seed_from_u64(0xB17E5 + n as u64);
     let committed = commit(words(n, &mut rng));
+    let public = committed.commitment();
     let (claim, proof) = open(committed, &point(n, &mut rng));
+    assert_eq!(claim.commitment, public);
     assert!(verify(&claim, &proof));
     let commitment = [&claim.commitment.root.0[..], &claim.commitment.ood.to_bytes()].concat();
     [hex(&commitment), hex(&claim.encode()), hex(&proof)]
