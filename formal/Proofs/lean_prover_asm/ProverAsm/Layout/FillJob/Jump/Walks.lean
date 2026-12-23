@@ -7,6 +7,16 @@ public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Jump.Cuts
+public import Elf.X64.Sym.Cfg.Div
+public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Layout.FillJob.Block.Buf
+public import ProverAsm.Layout.FillJob.Block.Mul
+public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public meta import Elf.X64.Sym.Cfg.Div
+public meta import Elf.X64.Sym.Cfg.Rt
+public meta import ProverAsm.Layout.FillJob.Block.Buf
+public meta import ProverAsm.Layout.FillJob.Block.Mul
+public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
 
 /-!
 # `JUMP`'s block closure: the walks between its cuts (`Layout.FillJob.Jump.Cuts`)
@@ -22,7 +32,9 @@ here with the walks' states (`edge_A_B_j`, `j` the leaf's state), under the ghos
 namespace ProverAsm.Layout.FillJob.Jump
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Contract.Layout.FillJobJump (code bufOff)
+open ProverAsm.Contract.Layout.FillJobJump (code bufOff frameSize)
+open ProverAsm.Layout.FillJob.Block (slotOk mulR)
+open ProverAsm.Bus.X64.LayoutTables (untouched)
 
 set_option Elab.async false
 
@@ -331,6 +343,44 @@ theorem kp_cC4 : svKeep (mkσ [] cC4 cC5 wC4.S0)
     (rowG ++ [200, 112, 113, 114, 115, 201, 205, 206, 207, 208, 209, 227, 228] ++ 17 :: keepG) = true := by
   heavy_decide
 theorem wb_cC4 : writesWithin wC4.S0 [(0, 8, bufOff + 8)] = true := by heavy_decide
+
+
+/-! ## The panic blocks (`Jump.StepKit`) -/
+
+sym_walk wS931 := run code jt [] 931 stopS
+sym_walk wS943 := run code jt [] 943 stopS
+sym_walk wP897 := run code jt cuts 897 wR.S3
+
+/-- The head's leaf at `panic_fmt`'s block does not read the return address. -/
+theorem wR3_free : stFree none wR.S3 = true := by heavy_decide
+
+/-! ## The backward pass's leaves: their ghosts and writes (`Jump.BackSteps`) -/
+
+/-- Row `RSI - 1`'s word in column `W`, and its condition (column `5`). -/
+abbrev xW : Sym := .loadx 0 3416 (.bin .mul .W64 (.var 106) (.lit 8)) 8
+abbrev xC : Sym := .loadx 0 1624 (.bin .mul .W64 (.var 106) (.lit 8)) 8
+
+/-- RSI less one. -/
+abbrev rsiS : Sym := .bin .sub .W64 (.var 106) (.lit 1)
+
+theorem wB_writes : (writesWithin wB.S0 [(0, 0, frameSize + 8)] && writesWithin wB.S1 [(0, 0, frameSize + 8)] &&
+    writesWithin wV.S0 [(0, 0, frameSize + 8)]) = true := by heavy_decide
+
+theorem wB_slots : ((List.range 33).all (slotOk wB.S0.mem 0 3416 (.var 106) (.lit 0)) &&
+    (List.range 33).all (slotOk wB.S1.mem 0 3416 (.var 106) (mulR 9 xW (.var 100)))) = true := by heavy_decide
+
+theorem wB_untouched : (untouched wB.S0 0 352 3064 && untouched wB.S0 0 3680 256 && untouched wB.S1 0 352 3064 &&
+    untouched wB.S1 0 3680 256 && untouched wV.S0 0 352 3584) = true := by heavy_decide
+
+theorem σB0 : (svKeep (mkσ [] cB cB wB.S0) (17 :: keepG) && svKeep (mkσ [] cB cE wB.S0) (17 :: keepG) &&
+    svIs (mkσ [] cB cB wB.S0) [(106, rsiS), (100, .var 100)]) = true := by heavy_decide
+
+theorem σB1 : (svKeep (mkσ [] cB cB wB.S1) (17 :: keepG) && svKeep (mkσ [] cB cE wB.S1) (17 :: keepG) &&
+    svIs (mkσ [] cB cB wB.S1) [(106, rsiS), (100, mulR 9 (.var 100) xC)]) = true := by heavy_decide
+
+theorem σV : svIs (mkσ [] cV cB wV.S0)
+    (((17 :: keepG).erase 103).map (fun x => (x, .var x)) ++ [(103, .var 217), (106, .var 220), (100, .var 100)]) =
+      true := by heavy_decide
 
 end
 

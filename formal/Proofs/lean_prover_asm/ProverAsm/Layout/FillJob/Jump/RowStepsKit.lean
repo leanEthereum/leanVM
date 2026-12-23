@@ -82,18 +82,9 @@ structure RowCut (c : Cut2) : Prop where
 theorem reads_same (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
     (h22 : g 22 = addrOf gPowTablesLabel) {p : BitVec 64} (hp : Rd J p) :
-    st.data.dmem.get? p = J.m0.dmem.get? p := by
-  refine hA.frame p fun h => ?_
-  rcases h with h | h | h | h
-  · rcases dirty_cases hA hc.r0 hc.r5 hc.dirty h22 hJ.frame_noWrap hJ.t56_noWrap h with hf | hT
-    · exact hp.not_frame hJ hf
-    · exact hp.not_t56 hJ hT
-  · exact h
-  · exact hp.not_out hJ h
-  · have hs := hp.isSome hJ
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at hs
-    cases hs
+    st.data.dmem.get? p = J.m0.dmem.get? p :=
+  have ⟨_, hpre⟩ := hJ.pre
+  reads_same_pre hpre hJ.s8 hA hc.r0 hc.r5 hc.dirty h22 hp.fillReads (hp.not_t56 hJ)
 
 /-- **A byte of a region but the frame and `TABLES`**, not born and data memory at the start: the start's. -/
 theorem reg_same {c : Cut2} (hc : RowCut c) {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -229,27 +220,6 @@ theorem common_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitV
     hm.df.trans hdf, fun x hx => (hkg x hx).trans (hk x hx)⟩
 
 /-! ## The ghosts an edge gives -/
-
-/-- The ghosts an edge keeps: ghost 17 (the frame's base) and the start's (`keepG`). -/
-def keepOk (σ : List (Nat × Sym)) : Bool := svKeep σ (17 :: keepG)
-
-
-omit [Host] in
-theorem gOf_of_sv [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
-    gOf σ env x = e.eval env := by
-  unfold gOf
-  rw [h]
-
-omit [Host] in
-theorem gOf_svIs [Kraken.Labels] {σ : List (Nat × Sym)} {l : List (Nat × Sym)} (h : svIs σ l = true) {env : Env}
-    {x : Nat} {e : Sym} (hx : (x, e) ∈ l) : gOf σ env x = e.eval env :=
-  gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h _ hx))
-
-/-- **An edge keeps the start's ghosts.** -/
-theorem gOf_keep {σ : List (Nat × Sym)} (h : keepOk σ = true) {c : Cut2} {kk : Nat}
-    {g : Nat → BitVec 64} {d : MachineData} {x : Nat} (hx : x ∈ 17 :: keepG) :
-    gOf σ (c.envAt kk g d) x = g x :=
-  gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h x hx))
 
 /-! ## New regions -/
 
