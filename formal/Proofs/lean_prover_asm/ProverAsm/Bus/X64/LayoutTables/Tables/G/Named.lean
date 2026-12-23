@@ -63,7 +63,7 @@ theorem jump_ro (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtS
       rw [List.getElem?_eq_getElem (by rw [hJN]; exact hi14), List.getElem?_eq_getElem (by rw [hJR]; exact hi14)]
         at this
       simpa using this
-    have hbuf := (hT _ hm').2.1
+    have hbuf := (hT _ hm').2
     have hown := hTo _ hm'
     rw [hl] at hbuf hown
     exact hro hbuf hown

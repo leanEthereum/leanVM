@@ -120,7 +120,7 @@ theorem lcpi_facts (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
 /-- **`.LCPI1181_0` is the function's to read.** -/
 theorem lcpi_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     {i : Nat} (hi : i < 32) : Mine (old bP bL) σ0 S m0 (lcpiAddr + BitVec.ofNat 64 i) := by
-  obtain ⟨⟨-, ⟨hmap, hnw, hap⟩, -⟩, hapr, hown⟩ := lcpi_facts h
+  obtain ⟨⟨-, hmap, hnw, hap⟩, hapr, hown⟩ := lcpi_facts h
   have hl : (wordsLE [0, 0, 8, 0]).length = 32 := by decide
   rw [hl] at hmap hnw hap
   exact mine_of_region hC hmap ⟨hnw, hap⟩ hown (fun j hj => not_old_of_apart h hnw
@@ -233,7 +233,7 @@ theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : 
         Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       rw [h20]
-      exact ⟨by decide, (lcpi_facts h).1.2.1.2.1, fun j hj => lcpi_mine h hC hj⟩
+      exact ⟨by decide, (lcpi_facts h).1.2.2.1, fun j hj => lcpi_mine h hC hj⟩
   · simp only [List.mem_singleton] at hi
     subst hi
     rw [hr 1 (by decide)] at hb
@@ -256,7 +256,7 @@ theorem lcpi_bound (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
   rw [hb, (base0 hA hc).2.2.2.2.2.2, show lcpiAddr + BitVec.ofInt 64 0 = lcpiAddr from BitVec.add_zero _]
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
   rw [show (BitVec.ofNat 64 31).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  have := (lcpi_facts h).1.2.2
+  have := (lcpi_facts h).1.1.2
   have e : lcpiAddr = (Kraken.label! (lcpi, wordsLE [0, 0, 8, 0]).1).toBitVec := rfl
   rw [e]
   have h32 : Statement.tableAlign (lcpi, wordsLE [0, 0, 8, 0]).1 = 32 := by decide

@@ -163,7 +163,7 @@ theorem entry_step (hp : Placed code k) (hpre : ESquarePre S x m0) (hS : 48 ≤ 
       (BitVec.ofNat 64 15)).toNat < 1
     have hb : (ld.envAt k (gOf σLd env) st'.data).base 1 = cst := h18
     rw [and15_toNat, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, hb]
-    have hal : cst.toNat % Statement.tableAlign ".LCPI1161_0" = 0 := (cst_at hpre).2.2
+    have hal : cst.toNat % Statement.tableAlign ".LCPI1161_0" = 0 := (cst_at hpre).1.2
     have : Statement.tableAlign ".LCPI1161_0" = 16 := by decide
     rw [this] at hal
     omega
