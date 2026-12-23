@@ -110,8 +110,8 @@ theorem vecEmpty {d : DataMem} {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a
 theorem rowsEmpty {α : Type} (size : Nat) (rowAt : DataMem → BitVec 64 → α → Prop) {d : DataMem}
     {a b : BitVec 64} {l : List Nat} (h : HoldsAt d a (l.flatMap w)) (k : Nat) (hk : k + 3 < l.length)
     (hb : b = a + BitVec.ofNat 64 (8 * k)) (h0 : l[k] = 0) (h1 : l[k + 1] = 8) (h2 : l[k + 2] = 0)
-    (h3 : l[k + 3] = 0) : RowsAt size rowAt d b #[] :=
-  ⟨usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0, vecEmpty h k (by omega) hb h0 h1 h2,
+    (h3 : l[k + 3] = 0) (hw : NoWrap b 32) : RowsAt size rowAt d b #[] :=
+  ⟨hw, usz_ws h (k + 3) 0 hk (addr_step hb 3) h3 (by decide), 8, 0, vecEmpty h k (by omega) hb h0 h1 h2,
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 theorem holds_z {d : DataMem} {a b : BitVec 64} {n : Nat} (h : HoldsAt d a (z n)) (j k : Nat) (hjk : j + k ≤ n)
@@ -627,19 +627,25 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
     (hly : HoldsAt d (rsp + 2432#64) (layWs.flatMap w)) : argsB.At proveBuildLoc sB d := by
   rw [BuildArgs.At, exec_sB]
-  refine ⟨⟨⟨usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
-      vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+  refine ⟨⟨⟨by unfold NoWrap; decide, usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide),
+      vecEmpty hex 0 (by decide) (by decide) (by decide) (by decide) (by decide), by unfold NoWrap; decide,
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
     usz_ws hex 0 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 4 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 5 _ (by decide) (by decide) (by decide) (by decide),
     usz_ws hex 6 _ (by decide) (by decide) (by decide) (by decide),
-    ⟨rowsEmpty _ _ hex 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 19 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 23 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
-      rowsEmpty _ _ hex 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    ⟨rowsEmpty _ _ hex 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 19 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 23 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
+      rowsEmpty _ _ hex 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by unfold NoWrap; decide),
       ⟨bc, ⟨1, usz_ws hex 31 _ (by decide) (by decide) (by decide) (by decide),
         usz_ws hex 32 _ (by decide) (by decide) (by decide) (by decide),
         usz_ws hex 33 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide, by decide,
@@ -655,7 +661,8 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
       usz_ws hpg 2 _ (by decide) (by decide) (by decide) (by decide), by decide, by decide, by decide,
       by decide⟩, fun i hi ↦ ?_⟩
     obtain rfl : i = 0 := by simpa [argsB] using hi
-    exact ⟨holds_z hins 0 1 (by decide) (by decide), wordAt_z hins 4 4 (by decide) (by decide),
+    exact ⟨mapped_of hins 48 (by decide), by unfold NoWrap; decide, holds_z hins 0 1 (by decide) (by decide),
+      wordAt_z hins 4 4 (by decide) (by decide),
       wordAt_z hins 8 4 (by decide) (by decide), wordAt_z hins 12 4 (by decide) (by decide)⟩
   · exact ⟨vecEmpty hbk 0 (by decide) (by decide) (by decide) (by decide) (by decide),
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
