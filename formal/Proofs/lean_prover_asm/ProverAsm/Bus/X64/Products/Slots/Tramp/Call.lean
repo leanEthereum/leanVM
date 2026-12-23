@@ -191,7 +191,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
       have hby' : BytesAt st.data.dmem (Kraken.label! tb.1).toBitVec tb.2 := fun j hj ↦ by
         rw [hJsame _ (.inr (.inl (hin j hj))) (hx.ap _ (.inr (hin j hj))).1 (hx.ap _ (.inr (hin j hj))).2]
         exact hby j hj
-      refine ⟨hby', ⟨fun j hj ↦ by rw [hby' j hj]; rfl, hnw, ?_⟩, hal⟩
+      refine ⟨⟨hby', hal⟩, fun j hj ↦ by rw [hby' j hj]; rfl, hnw, ?_⟩
       unfold stackOf
       exact apart_symm (apart_of_not_inRange hstkNW (by omega) (rodata_pos tb htb) fun j hj hin' ↦
         hx.J _ (hretRet _ (hstkIn _ hin')) (.inr (.inl (hin j hj))))

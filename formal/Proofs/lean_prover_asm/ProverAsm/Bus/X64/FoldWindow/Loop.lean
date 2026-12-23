@@ -107,7 +107,7 @@ theorem alignC_ok (hI : Inp S identity values r base n m0) {c : Cut2} (hc : c.rs
       (lab (cTabs.getD j default).1).toNat % 32 = 0 := fun j hj => by
     have ht : cTabs.getD j default ∈ cTabs := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [cTabs]; omega)]; exact List.getElem_mem _
-    have ha := (table_at hI ht).1.2.2
+    have ha := (table_at hI ht).1.1.2
     have e : tableAlign (cTabs.getD j default).1 = 32 := by
       match j, hj with
       | 0, _ | 1, _ | 2, _ | 3, _ => decide

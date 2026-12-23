@@ -773,7 +773,7 @@ theorem psPre_keep {σ σ' : RtState} {d d' : DataMem} (h : PsPre σ (reg m0 .rd
   refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep_regions hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
     fun i hi => (hs _ (hR _ ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
       ProverAsm.Transcript.X64Tier.inRange_add _ (hlen ▸ hi)⟩ (by rw [hrc i hi]; rfl))).trans (hrc i hi)⟩
-  obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+  obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
   exact hR _ ⟨r, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hr)),
     ProverAsm.Transcript.X64Tier.inRange_add _ hj⟩ (ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP r hr j hj)
 
@@ -812,7 +812,7 @@ theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : Bit
     (hx : σ0.own x ∨ Unm m0 x) : ¬RodataBytes x := by
   rintro ⟨r, hr, hxr⟩
   obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxr
   rcases hx with h | h
   · exact (hno i hi).1 h
   · have := hm i hi
@@ -827,7 +827,7 @@ theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
     {inputs : BitVec 64 → Prop} (hin : ∀ p, inputs p → InRegions bs p) : ∀ p, inputs p → ¬RodataBytes p := by
   intro p hp
   obtain ⟨b, hb', hpb⟩ := hin p hp
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hpb
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hpb
   exact not_rodata hpre ((hb b hb').2.2 i hi).1
 
 /-- **The transcript across writes to the stack.** -/

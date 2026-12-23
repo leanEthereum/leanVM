@@ -171,8 +171,8 @@ theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m
     have hby4 : BytesAt st4.data.dmem (Kraken.label! tb.1).toBitVec tb.2 := fun i hi ↦ by
       rw [hJsame _ (.inr (.inl (hrb i hi))) (hx.ap _ (.inr (hrb i hi)))]
       exact hby i hi
-    refine ⟨hby4, ⟨fun i hi ↦ by rw [hby4 i hi]; rfl, hnw,
-      apart_of_bytes hnw hstk4 (productsInto_pos tb htb) (by omega) fun i hi h ↦ ?_⟩, hal⟩
+    refine ⟨⟨hby4, hal⟩, fun i hi ↦ by rw [hby4 i hi]; rfl, hnw,
+      apart_of_bytes hnw hstk4 (productsInto_pos tb htb) (by omega) fun i hi h ↦ ?_⟩
     exact hJoff4 _ (.inr (.inl (hrb i hi))) h
   have hRA : RegionsApart (tableRegions productsIntoRodata) [(sl, 24 * (4 * nOf y t)), (sg, 24 * nOf y t)] := by
     intro q ⟨r, hr, hqr⟩ ⟨x, hx', hqx⟩
