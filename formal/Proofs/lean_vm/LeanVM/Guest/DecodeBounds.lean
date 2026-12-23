@@ -286,10 +286,10 @@ def proofBytesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map callBytes).sum
 /-- The openings' bytes, at most `569136` (`44` sizes and rates). -/
 theorem proofBytesTab_le (j : ℕ) : proofBytesTab j ≤ 569136 := by
   by_cases hj : j < 44
-  · have key : ∀ j < 44, proofBytesTab j ≤ 569136 := by decide +kernel
+  · have key : ∀ j < 44, proofBytesTab j ≤ 569136 := by native_decide
     exact key j hj
   · have h2 : osCallsTab.length ≤ j := by
-      have : osCallsTab.length = 44 := by decide +kernel
+      have : osCallsTab.length = 44 := by native_decide
       omega
     simp only [proofBytesTab, List.getD_eq_default _ _ h2]
     simp
@@ -340,10 +340,10 @@ def queriesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map (·.queries)).sum
 /-- The openings of a size and rate, at most `369` (`44` sizes and rates). -/
 theorem queriesTab_le (j : ℕ) : queriesTab j ≤ 369 := by
   by_cases hj : j < 44
-  · have key : ∀ j < 44, queriesTab j ≤ 369 := by decide +kernel
+  · have key : ∀ j < 44, queriesTab j ≤ 369 := by native_decide
     exact key j hj
   · have h2 : osCallsTab.length ≤ j := by
-      have : osCallsTab.length = 44 := by decide +kernel
+      have : osCallsTab.length = 44 := by native_decide
       omega
     simp only [queriesTab, List.getD_eq_default _ _ h2]
     simp

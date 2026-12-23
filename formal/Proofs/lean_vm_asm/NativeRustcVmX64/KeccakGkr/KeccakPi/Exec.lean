@@ -39,14 +39,14 @@ set_option Elab.async false
 
 sym_part r := exec b0 (frameS 0)
 
-public theorem rax_eq : r.out.reg .rax = some piS := by decide +kernel
+public theorem rax_eq : r.out.reg .rax = some piS := by native_decide
 
-public theorem exit_eq : r.exit = .ret (.load 0 0 8) := by decide +kernel
+public theorem exit_eq : r.exit = .ret (.load 0 0 8) := by native_decide
 
-public theorem rsp_eq : r.out.reg .rsp = some (.ptr 0 ((0 + 8 : Nat) : Int)) := by decide +kernel
+public theorem rsp_eq : r.out.reg .rsp = some (.ptr 0 ((0 + 8 : Nat) : Int)) := by native_decide
 
-public theorem keeps_eq : keeps (frameS 0) r.out = true := by decide +kernel
+public theorem keeps_eq : keeps (frameS 0) r.out = true := by native_decide
 
-public theorem mem_eq : r.out.mem = [] := by decide +kernel
+public theorem mem_eq : r.out.mem = [] := by native_decide
 
 end NativeRustcVmX64.KeccakGkr.KeccakPi

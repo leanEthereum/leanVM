@@ -41,7 +41,7 @@ theorem regions_wf {d : Mem 64} {sb c : BitVec 64} {n : Nat} (hsm : Mapped d sb 
   have hs := toNat_slot hcn hn
   unfold NoWrap claimsBytes columnClaimBytes columnClaimValueOff pointCap claimCap at hcn
   unfold Apart claimsBytes columnClaimBytes columnClaimValueOff pointCap claimCap at hcs
-  have hcm8 : Mapped d c 8 := NativeRustcVm.Mapped.mono hcm (by decide)
+  have hcm8 : Mapped d c 8 := NativeRustcVm.Mapped.mono hcm (by native_decide)
   have hsl : Mapped d (slot c n) 904 :=
     NativeRustcVm.Mapped.sub hcm (show 8 + 904 * n + 904 ≤ claimsBytes by
       unfold claimsBytes columnClaimBytes columnClaimValueOff pointCap claimCap; omega)

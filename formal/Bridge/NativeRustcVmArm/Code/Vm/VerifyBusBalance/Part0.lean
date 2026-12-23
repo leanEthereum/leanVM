@@ -1,6 +1,7 @@
 module
 
 public import Kraken.AArch64.Syntax
+public meta import Kraken.AArch64.Syntax
 public meta import Bridge.RustcIngest.Arm
 
 /-!

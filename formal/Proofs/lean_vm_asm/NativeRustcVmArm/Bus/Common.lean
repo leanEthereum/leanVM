@@ -388,7 +388,7 @@ theorem KeepRegs.of_block [Labels] {L : List XReg} {m m' : MachineData}
   keep_reg hm (beq_iff_eq.mp (List.all_eq_true.mp h r hr))
 
 theorem KeepRegs.get {L : List XReg} {m m' : MachineData} (h : KeepRegs L m m') {r : XReg}
-    (hr : r ∈ L := by decide) : m'.regs.getXReg r = m.regs.getXReg r := h r hr
+    (hr : r ∈ L := by native_decide) : m'.regs.getXReg r = m.regs.getXReg r := h r hr
 
 /-- Nothing is in an empty range. -/
 theorem not_inRange_zero (a p : BitVec 64) : ¬InRange a 0 p := fun h ↦ by

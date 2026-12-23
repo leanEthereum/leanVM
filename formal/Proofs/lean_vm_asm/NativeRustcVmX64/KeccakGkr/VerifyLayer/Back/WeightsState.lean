@@ -99,7 +99,7 @@ theorem weights_outs (g : Geo m) : ∀ q, wWeights m q → outs m q := by
     · exact .inl h
     · refine .inr (.inr ?_)
       have hn := g.hs
-      have ha : (off (sA m) eqOff).toNat = (sA m).toNat + 161280 := g.sa (by decide)
+      have ha : (off (sA m) eqOff).toNat = (sA m).toNat + 161280 := g.sa (by native_decide)
       have hl := g.lN
       change InRange (lA m) 124416 q
       rw [Sym.inRange_iff (by omega)]
@@ -108,7 +108,7 @@ theorem weights_outs (g : Geo m) : ∀ q, wWeights m q → outs m q := by
       omega
   · refine .inr (.inr ?_)
     have hn := g.hs
-    have ha : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by decide)
+    have ha : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by native_decide)
     have hl := g.lN
     change InRange (lA m) 124416 q
     rw [Sym.inRange_iff (by omega)]
@@ -122,7 +122,7 @@ theorem weight_body {d : MachineData} (hb : Body m (wFront m) 8 d) : Body m (wWe
 theorem weight_range (g : Geo m) {p : BitVec 64} {o n : Nat} (h : o + n ≤ 38400)
     (hn : 0 < n) (hp : InRange (off (wScratch m) o) n p) : InRange (wScratch m) 38400 p := by
   have hg := g.hs
-  have hbase : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by decide)
+  have hbase : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by native_decide)
   have he : (off (wScratch m) o).toNat = (sA m).toNat + 76800 + o := by
     rw [off, NativeRustcVm.addr_add_add, g.sa (by omega)]
     omega
@@ -136,12 +136,12 @@ theorem wPhase_frame (g : Geo m) {d d' : DataMem} (h : SameOutside d d' (wPhase 
   intro i hi
   apply h
   have hq := g.fa (o := o + i) (by omega)
-  have ha : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by decide)
+  have ha : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by native_decide)
   have hbase := g.fbN
   have hn := g.hs
   have hs := g.hss
   have ht := g.top
-  have hsa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by decide)
+  have hsa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by native_decide)
   rintro ((hw | hw) | hw)
   · unfold wLocal at hw
     rw [off, hq, hbase] at hw
@@ -165,8 +165,8 @@ theorem weights_ts [Labels] {a : NativeRustcVm.Region} {s s' : TState} {c : Kecc
   have hn := g.hN
   have htop := g.top
   have hbase := g.fbN
-  have ha : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by decide)
-  have hsa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by decide)
+  have ha : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by native_decide)
+  have hsa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by native_decide)
   have hl := g.lN
   have hsb := g.sbN
   have hstack : (stackBelow m verifyLayerStack).toNat + verifyLayerStack ≤ 2 ^ 64 := by
@@ -224,8 +224,8 @@ theorem WRun.localStep (g : Geo m) {d d' : MachineData} {before : DataMem} {lp :
     (hn : n ≤ 1600) : WRun m before lp b n d' := by
   refine ⟨hb, fun q hq ↦ hk _ (h.mapped _ hq),
     fun q hq ↦ (hs _ (fun h ↦ hq (.inl (.inl h)))).trans (h.kept q hq),
-    (wLocal_frame g hs (o := 136) (n := 8) (by decide) (by decide)).word h.base (by decide),
-    h64.word h.zptr (by decide), ?_⟩
+    (wLocal_frame g hs (o := 136) (n := 8) (by native_decide) (by native_decide)).word h.base (by native_decide),
+    h64.word h.zptr (by native_decide), ?_⟩
   intro i hi
   apply NativeRustcVm.BytesAt.of_sameOutside (h.filled i hi) hs
   intro j hj
@@ -237,14 +237,14 @@ theorem WRun.localStep (g : Geo m) {d d' : MachineData} {before : DataMem} {lp :
 theorem WRun.beta (g : Geo m) {d : MachineData} {before : DataMem} {lp : Array EW}
     {b : EW} {n : Nat} (h : WRun m before lp b n d) (hIn : WInputs m lp b before) :
     EWAt d.dmem (off (wBase m) 552) b :=
-  (wPhase_frame g h.kept (by decide) (show 552 + 24 ≤ 3928 by decide) (.inr (by decide))).bytes
+  (wPhase_frame g h.kept (by native_decide) (show 552 + 24 ≤ 3928 by native_decide) (.inr (by native_decide))).bytes
     hIn.beta (by rw [NativeRustcVm.length_ewBytes])
 
 theorem WRun.lane (g : Geo m) {d : MachineData} {before : DataMem} {lp : Array EW}
     {b : EW} {n : Nat} (h : WRun m before lp b n d) (hIn : WInputs m lp b before) {i : Nat}
     (hi : i < 32) : EWAt d.dmem (off (wBase m) (laneSlot i)) ((laneEq lp).getD i 0) := by
   have hl := laneEq_size hIn.size
-  have hrep := (wPhase_frame g h.kept (by decide) (show 576 + 768 ≤ 3928 by decide) (.inr (by decide))).ews
+  have hrep := (wPhase_frame g h.kept (by native_decide) (show 576 + 768 ≤ 3928 by native_decide) (.inr (by native_decide))).ews
     hIn.lane (by rw [Array.length_toList, hl])
   have he := hrep.getElem (i := i) (by simpa only [Array.length_toList, hl] using hi)
   have hi' : i < (laneEq lp).size := hl ▸ hi
@@ -270,8 +270,8 @@ theorem WRun.slice (g : Geo m) {d : MachineData} {before : DataMem} {lp : Array 
       (sA m).toNat + (161280 + 24 * z + j) := by
     rw [off, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add, g.sa (by omega)]
     omega
-  have hwa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by decide)
-  have hf : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by decide)
+  have hwa : (wScratch m).toNat = (sA m).toNat + 76800 := g.sa (by native_decide)
+  have hf : (off (wBase m) 136).toNat = (rspOf m).toNat - 3920 + 136 := g.fa (by native_decide)
   have hN := g.hN
   have htop := g.top
   rcases hq with (hq | hq) | hq

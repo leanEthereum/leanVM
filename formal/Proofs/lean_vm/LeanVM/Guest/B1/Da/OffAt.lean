@@ -55,7 +55,7 @@ variable {rd : Reader}
 theorem offLoops_body : ∀ b < 7, stmtsEqb (Fn.body (coreProgram.getD
     (idx% «da_column_offsets_loop0» + b) default))
     ((offLoopA b).map Stmt.atom ++ tailAt (offLoopName b) 30 3) = true := by
-  decide +kernel
+  native_decide
 
 theorem find_off {b : ℕ} (hb : b < 7) :
     coreProgram.find? (offLoopName b) = some (coreProgram.getD (idx% «da_column_offsets_loop0» + b)
@@ -162,7 +162,7 @@ def offCOk : Bool :=
   decide (offP.filterMap Stmt.allocSz = offAllocs) && decide (offP.filterMap Main.Stmt.callS = offCalls) &&
   offP.all B1.noLoadIte
 
-theorem off_cok : offCOk = true := by decide +kernel
+theorem off_cok : offCOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da
@@ -356,7 +356,7 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
       fs (offLoopName b)).sum = offKB fs SK := rfl
   rw [show 945 = offSizes.sum from rfl, ← hKB]
   refine (completeAt_flatOutDTB (fs := fs) (cert := cert) find_da_column_offsets
-    (by rw [Program.loop_of_find? find_da_column_offsets]; decide +kernel) 16 Lin [gen ^ c]
+    (by rw [Program.loop_of_find? find_da_column_offsets]; native_decide) 16 Lin [gen ^ c]
     (fun fp ↦ [ofK (addressOfIndex (fp + fs fn_idx% «da_column_offsets»))]) (offOut Z) hb hflat haddr
     offSizes (fun _ ↦ offOwn Z) (fun _ ↦ .cons (by simp [offCells]) (by simp [stepCells, List.range_succ]))
     (fun fp ↦ ⟨fp + fs fn_idx% «da_column_offsets», by rw [gen_pow_eq_ofK], by

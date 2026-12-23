@@ -120,14 +120,14 @@ def owinOk (k : ℕ) : Bool :=
     K.ofBits (owScaleW k).1 * K.ofBits (2 ^ owFrom k) == K.ofBits (2 ^ p.2.toBit)
 
 theorem owins_ok : outWinsHi.length = owN ∧ ∀ k < owN, owinOk k = true := by
-  decide +kernel
+  native_decide
 
 /-- The first `25` windows are the lanes. -/
 theorem outWins_eq : outWins = (List.range 25).map (fun l ↦ (l, ⟨l, 0, 64, 0⟩)) ++ outWinsHi := by
-  decide +kernel
+  native_decide
 
 theorem outWins_bound : ∀ p ∈ outWins, 64 * p.2.slot + p.2.fromBit + p.2.len ≤ keccakBits := by
-  decide +kernel
+  native_decide
 
 /-! ## Sums of the equality weights over bit blocks -/
 
@@ -289,7 +289,7 @@ theorem firstWeight_eq (loc words : List E) (hl : loc.length = 11) :
   have h6 : (loc.take 6).length = 6 := by simp [hl]
   obtain ⟨hn, hok⟩ := owins_ok
   rw [firstWeights, show keccakBits = (keccakOutputWeights words).length from hlen.symm,
-    dot_eqKernel loc _ (by rw [hlen, hl]; decide), hlen, hsum]
+    dot_eqKernel loc _ (by rw [hlen, hl]; native_decide), hlen, hsum]
   rw [sum_owLanes _ _ fun k hk ↦ by
     have := hok k hk; simp only [owinOk, Bool.and_eq_true, decide_eq_true_eq] at this; omega]
   rw [outWins_eq, List.map_append, List.sum_append, mul_add]

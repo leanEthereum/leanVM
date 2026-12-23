@@ -79,7 +79,7 @@ theorem junk_no_field : ∀ q < 2, ∀ r < 128, spJunk q r = true → ∀ s < 39
     ¬(spCellQ (spE s + i) = q ∧ spCellR (spE s + i) = r) := by
   have h : ((List.range 2).all fun q => (List.range 128).all fun r => !spJunk q r ||
       (List.range 39).all fun s => (List.range (spN s)).all fun i =>
-        !(spCellQ (spE s + i) == q && spCellR (spE s + i) == r)) = true := by decide +kernel
+        !(spCellQ (spE s + i) == q && spCellR (spE s + i) == r)) = true := by native_decide
   intro q hq r hr hj s hs i hi
   have h' := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) r
     (List.mem_range.mpr hr)
@@ -94,7 +94,7 @@ theorem used_in_field : ∀ q < 2, ∀ r < 128, spJunk q r = false → ∃ s < 3
       (List.range 39).any fun s => decide (spE s ≤ spTpos q r) &&
         decide (spTpos q r < spE s + spN s) && decide (spTpos q r < 216) &&
         spCellQ (spTpos q r) == q && spCellR (spTpos q r) == r) = true := by
-    decide +kernel
+    native_decide
   intro q hq r hr hj
   have h' := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) r
     (List.mem_range.mpr hr)
@@ -120,7 +120,7 @@ theorem testBit_slice (N a w r : ℕ) :
 theorem junk_key : ∀ r < 128, ((((decide (40 ≤ r ∧ r < 46) ^^ decide (49 ≤ r ∧ r < 56)) ^^
     decide (85 ≤ r ∧ r < 88)) ^^ decide (88 ≤ r ∧ r < 120)) ^^ decide (120 ≤ r ∧ r < 128)) =
     spJunk 1 r := by
-  decide +kernel
+  native_decide
 
 theorem spJ1_bit {N : ℕ} (hN : N < 2 ^ 128) (r : ℕ) : (spJ1 N).testBit r = (spJunk 1 r && N.testBit r) := by
   rw [spJ1]
@@ -248,7 +248,7 @@ def spLastOkB (q s : ℕ) : Bool :=
   | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
 
 theorem spLastOkAll : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOkB q s = true := by
-  decide +kernel
+  native_decide
 
 theorem spLastOk_spec {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true) :
     (match spAccLast q s with

@@ -101,7 +101,7 @@ theorem level5 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
     (hpc : st.pc = Host.addrOf (k0 + b36Offset)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   refine rung hp cs c b36_in_code (by simp [b36]) (b36_next ▸ cbz_b37 ▸ b37_in_code)
-    run_b36 (after_eq run_b36 ▸ ok_b36) (by decide) (by decide +kernel)
+    run_b36 (after_eq run_b36 ▸ ok_b36) (by native_decide) (by native_decide)
     b38_in_code (by simp [b38]) run_b38 (after_eq run_b38 ▸ ok_b38) hh hc hpc ?_ ?_
   · intro st' s' w' hm hmu hk hpc'
     have e := hm.x27
@@ -120,7 +120,7 @@ theorem level4 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
     (hpc : st.pc = Host.addrOf (k0 + b29Offset)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   refine rung hp cs c b29_in_code (by simp [b29]) (b29_next ▸ cbz_b30 ▸ b30_in_code)
-    run_b29 (after_eq run_b29 ▸ ok_b29) (by decide) (by decide +kernel)
+    run_b29 (after_eq run_b29 ▸ ok_b29) (by native_decide) (by native_decide)
     b31_in_code (by simp [b31]) run_b31 (after_eq run_b31 ▸ ok_b31) hh hc hpc ?_ ?_
   · intro st' s' w' hm hmu hk hpc'
     exact final_stage hp cs.fl c b32_in_code (by simp [b32]) run_b32 (after_eq run_b32 ▸ ok_b32)
@@ -128,7 +128,7 @@ theorem level4 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
   · intro st' s' w' hm hmu hk hpc'
     rw [hp.label (j := b33Offset) label_23_at] at hpc'
     exact advance hp cs c b33_in_code (by simp [b33]) run_b33 (after_eq run_b33 ▸ ok_b33)
-      (by decide) b33_next b34_in_code (by simp [b34]) (b34_next ▸ cbz_b35 ▸ b35_in_code)
+      (by native_decide) b33_next b34_in_code (by simp [b34]) (b34_next ▸ cbz_b35 ▸ b35_in_code)
       run_b34 (after_eq run_b34 ▸ ok_b34) hm hmu hk hpc'
       fun st'' hpc'' _ _ hh' hc' ↦ level5 hp cs c hh' hc' (by
         rw [b34_next] at hpc''; exact hpc'')
@@ -140,7 +140,7 @@ theorem level3 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
     (hpc : st.pc = Host.addrOf (k0 + b22Offset)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   refine rung hp cs c b22_in_code (by simp [b22]) (b22_next ▸ cbz_b23 ▸ b23_in_code)
-    run_b22 (after_eq run_b22 ▸ ok_b22) (by decide) (by decide +kernel)
+    run_b22 (after_eq run_b22 ▸ ok_b22) (by native_decide) (by native_decide)
     b24_in_code (by simp [b24]) run_b24 (after_eq run_b24 ▸ ok_b24) hh hc hpc ?_ ?_
   · intro st' s' w' hm hmu hk hpc'
     exact final_stage hp cs.fl c b25_in_code (by simp [b25]) run_b25 (after_eq run_b25 ▸ ok_b25)
@@ -148,7 +148,7 @@ theorem level3 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
   · intro st' s' w' hm hmu hk hpc'
     rw [hp.label (j := b26Offset) label_18_at] at hpc'
     exact advance hp cs c b26_in_code (by simp [b26]) run_b26 (after_eq run_b26 ▸ ok_b26)
-      (by decide) b26_next b27_in_code (by simp [b27]) (b27_next ▸ cbz_b28 ▸ b28_in_code)
+      (by native_decide) b26_next b27_in_code (by simp [b27]) (b27_next ▸ cbz_b28 ▸ b28_in_code)
       run_b27 (after_eq run_b27 ▸ ok_b27) hm hmu hk hpc'
       fun st'' hpc'' _ _ hh' hc' ↦ level4 hp cs c hh' hc' (by
         rw [b27_next] at hpc''; exact hpc'')

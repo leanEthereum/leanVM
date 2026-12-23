@@ -62,7 +62,7 @@ noncomputable def glsChk (o : ℕ) : Bool :=
     ((glcLsBody o).dropLast.filterMap Main.Stmt.addrS).isEmpty &&
     ((glcLsBody o).dropLast.filterMap Stmt.loadS).isEmpty
 
-theorem gls_chk : ∀ o < 2, glsChk o = true := by decide +kernel
+theorem gls_chk : ∀ o < 2, glsChk o = true := by native_decide
 
 /-- `gkr_layers__L{o}`'s loop as a callee: entered iff `n ≠ 0`, the layers `0 .. 4n - 1`. -/
 noncomputable def glsLoopKid (S : KeccakState) (xs : List E) (o n eL eR eP ec et : ℕ) (stream : E) :

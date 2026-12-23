@@ -193,7 +193,7 @@ theorem ladder_folds (μ logInvRate : ℕ) (levels : List Whir.Level)
   · have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
         ∀ levels, Whir.ladder μ r = some levels →
           (levels.all fun l ↦ decide (l.fold ≤ 6)) = true := by
-      decide +kernel
+      native_decide
     have hk := key μ (Nat.lt_succ_of_le hadm.2.1) logInvRate (Nat.lt_succ_of_le hadm.2.2.2)
       hadm levels h
     simpa using hk
@@ -412,7 +412,7 @@ theorem allQ_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Diges
 /-- `TAG` is nine bytes. -/
 theorem versionTag_length : versionTag.length = 9 := by
   rw [versionTag, String.length_toList_toUTF8]
-  decide
+  native_decide
 
 theorem allQ_seedRun (prog : LeanIsaProgram) (input : PublicInput) :
     AllQueriesSatisfy ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run callKeccak256 callKeccakF1600)
@@ -712,7 +712,7 @@ theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicI
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 50975 := by decide +kernel
+  have hc : leanVmCost = 50975 := by native_decide
   rw [hc] at h
   exact h
 

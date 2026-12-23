@@ -95,7 +95,7 @@ def vtAirT (t : ℕ) : List Stmt :=
 
 theorem vtAirT_check : ∀ t < 6,
     stmtsEqb (vtAirT t) ((vtAt (vtAirD.getD t (0, 0)).1).take 5) = true := by
-  decide +kernel
+  native_decide
 
 /-- Evaluation `k`'s statements evaluation alone does not settle. -/
 def vtEvRest (k : ℕ) : List Stmt :=
@@ -117,11 +117,11 @@ def vtFTagT : ℕ × ℕ → List Stmt
 
 theorem vtF_cover : stmtsEqb (((vtPre.drop vtFLo).take (vtFHi - vtFLo)).filter
     (fun s ↦ !(autoB s || rdFpw s))) (vtFTags.flatMap vtFTagT) = true := by
-  simp only [vtPre_drop]; decide +kernel
+  simp only [vtPre_drop]; native_decide
 
 theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < vtNEv) ∨ (q.1 = 1 ∧ q.2 < vtNPerm) ∨
     q = (2, 0) ∨ (q.1 = 3 ∧ q.2 < 6) := by
-  decide +kernel
+  native_decide
 
 /-- No store goes through the pointer `.n p`. -/
 def noStoreB (p : ℕ) : Bool :=
@@ -137,11 +137,11 @@ theorem not_mem_vtSL {p : ℕ} (h : noStoreB p = true) (d : V) (off : ℕ) :
 theorem vtF_noStore : noStoreB (val% «verify_tables» "fp_w") = true ∧
     noStoreB (val% «verify_tables» "cursor@2") = true ∧
     ∀ t < 6, noStoreB (vtAirX t + 1) = true ∧ noStoreB (vtAirX t + 3) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtF_loadsBelow :
     loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@2", vtNEv)] = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Tables

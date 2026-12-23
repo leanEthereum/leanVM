@@ -99,7 +99,7 @@ theorem part_keep16 {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : Mac
     (hbl : bl.length ≤ 56) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (off (fb m0) 0) 8 q ∨
       NativeRustcVm.InRange (off (fb m0) 16) 8 q)) : Part d' L bl m0 i := by
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hb : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
@@ -130,7 +130,7 @@ theorem finish (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ BusLayoutPost L bl m0 st'.data) st := by
   have hst := hpre.1
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hmb : bl.length ≤ 56 := hpre.2.2.2.2.2.1
   have hrsp := hst.1
@@ -138,7 +138,7 @@ theorem finish (hp : Placed code k)
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 1968 := stackBelow_toNat (by omega)
   have hO : InOk m0 (reg m0 .rdi) optBusLayoutBytes busLayoutStack :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hOB : optBusLayoutBytes = 976 := by decide
+  have hOB : optBusLayoutBytes = 976 := by native_decide
   rw [hOB] at hO
   have hOn : (reg m0 .rdi).toNat + 976 ≤ 2 ^ 64 := hO.1.2
   have hA : NativeRustcVm.Apart (reg m0 .rdi) 976 (fb m0) (1968 + 8) :=

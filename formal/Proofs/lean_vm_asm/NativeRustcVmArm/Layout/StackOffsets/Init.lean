@@ -84,7 +84,7 @@ theorem lsr3 (v : BitVec 64) : (UnOp.apply (.ubfm 3 63) .W64 v).toNat = v.toNat 
   simp [BitVec.extractLsb'_toNat, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega
 
-theorem and_mask : ∀ x : Fin 159, x.val &&& 4611686018427387900 = x.val / 4 * 4 := by decide
+theorem and_mask : ∀ x : Fin 159, x.val &&& 4611686018427387900 = x.val / 4 * 4 := by native_decide
 
 theorem shl3_toNat (x : BitVec 64) (h : x.toNat < 2 ^ 61) :
     (shiftW .LSL x 3).toNat = 8 * x.toNat := by
@@ -137,7 +137,7 @@ theorem step11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 928)
   obtain ⟨hk, hw, hv⟩ := after_eq run_b11 ▸ b11_facts
   have hfr := Fr.of_ords hS (o := 8 * j) (len := 8) (by omega) hI.init.fr hm hm' hwf hk hw
   have hsame := same_of_region hm' hwf (r := 0) rfl hw
-  have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by decide) hv
+  have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) hv
   have he := regs_eq_of hm hm' (.X10 :: initRegs) rfl
   have hords : Ords m0 (j + 1) st'.data.dmem := hI.init.ords.step (ob_noWrap hS) (by omega)
     hsame fun t h1 h2 ↦ by
@@ -233,10 +233,10 @@ theorem step8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 928)
   obtain ⟨hk, hw, hv0, hv1, hv2, hv3⟩ := after_eq run_b8 ▸ b8_facts
   have hfr := Fr.of_ords hS (o := 32 * q) (len := 32) (by omega) hI.init.fr hm hm' hwf hk hw
   have hsame := same_of_region hm' hwf (r := 0) rfl hw
-  have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by decide) hv0
-  have w1 := Match.wordAt_write hm' (r := 0) (o := 8) rfl (by decide) hv1
-  have w2 := Match.wordAt_write hm' (r := 0) (o := 16) rfl (by decide) hv2
-  have w3 := Match.wordAt_write hm' (r := 0) (o := 24) rfl (by decide) hv3
+  have w0 := Match.wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) hv0
+  have w1 := Match.wordAt_write hm' (r := 0) (o := 8) rfl (by native_decide) hv1
+  have w2 := Match.wordAt_write hm' (r := 0) (o := 16) rfl (by native_decide) hv2
+  have w3 := Match.wordAt_write hm' (r := 0) (o := 24) rfl (by native_decide) hv3
   have h12 : (st.data.regs.getXReg .X12).toBitVec.toNat = 4 * q + 1 := hI.x12
   have e0 : UInt64.ofBitVec ((Sym.bin .sub .W64 (.reg .X12) (.lit 1)).eval
       (Env.ofMachine st.data [(ob m0 + BitVec.ofNat 64 (32 * q), 32)])) = (4 * q).toUInt64 :=
@@ -348,7 +348,7 @@ theorem l7 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 928) (hn : n
           (st.data.regs.getXReg .X8).toBitVec) (BitVec.ofNat 64 1))
           (BitVec.ofNat 64 4611686018427387900)).toNat = n m0 / 4 * 4 := by
         simp only [BinOp.apply, Sym.low_W64, Sym.ext_W64] at hb ⊢
-        rw [BitVec.toNat_and, hb, lit_toNat (by decide)]
+        rw [BitVec.toNat_and, hb, lit_toNat (by native_decide)]
         exact and_mask ⟨n m0, by omega⟩
       refine loop8 hp hS hn (q := 0) hpc' ⟨hI', by omega, ?_, ?_, ?_, ?_, ?_⟩
       · show (st'.data.regs.getXReg .X8).toBitVec.toNat = _
@@ -408,7 +408,7 @@ theorem l4 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 928) (hn : n
         sym_simp
         simp only [Env.ofMachine_regs]
         simp only [BinOp.apply, Sym.low_W64, Sym.ext_W64] at h8
-        rw [ult_dec h8 (lit_toNat (by decide)), beq_dec h8 (lit_toNat (by decide))]
+        rw [ult_dec h8 (lit_toNat (by native_decide)), beq_dec h8 (lit_toNat (by native_decide))]
         by_cases hc : 3 < n m0 <;> simp [hc] <;> omega)
       by_cases h4 : 3 < n m0
       · refine l7 hp hS hn ((hy h4).trans (lbl_6 hp)) hI' h4 ?_ ?_
@@ -456,7 +456,7 @@ theorem init_spec (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 928)
       obtain ⟨hy, hno⟩ := pc_of (P := n m0 = 0) hpc' (by
         sym_simp
         simp only [Env.ofMachine_regs]
-        exact beq_dec h21 (lit_toNat (by decide)))
+        exact beq_dec h21 (lit_toNat (by native_decide)))
       by_cases h0 : n m0 = 0
       · exact l6 hp hS ((hy h0).trans (lbl_5 hp)) hI h0
       · exact Eventually.bind (l4 hp hS hn (hno h0) hI (by omega)) fun s h ↦ l12 hp hS h

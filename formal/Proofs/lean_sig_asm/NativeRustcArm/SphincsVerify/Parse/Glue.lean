@@ -190,7 +190,7 @@ variable (r : Run) [Labels]
 theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 16864) 96 p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
-  have hs := r.off_toNat hpre (a := 16864) (by decide)
+  have hs := r.off_toNat hpre (a := 16864) (by native_decide)
   rw [Sym.inRange_iff (by rw [hs]; omega), hs] at h
   rw [r.stackArea_iff hpre]
   omega

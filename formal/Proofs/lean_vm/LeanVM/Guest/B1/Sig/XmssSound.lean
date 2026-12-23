@@ -163,7 +163,7 @@ def xRn (ρ : XName → E) : ℕ := kToNat ((ρ (.rnd 1)).limb 0)
 
 /-- The leaf index the check reads: `his[0]`. -/
 def xIndexOf (ρ : XName → E) : LeafIndex :=
-  ⟨kToNat ((ρ (.his 0)).limb 0) % lifetime, Nat.mod_lt _ (by decide)⟩
+  ⟨kToNat ((ρ (.his 0)).limb 0) % lifetime, Nat.mod_lt _ (by native_decide)⟩
 
 /-- The signature the check reads: at the leaf index it reads. -/
 def xSigOf (ρ : XName → E) : Signature := sigOfHint ρ (xIndexOf ρ).val (xRn ρ)
@@ -218,7 +218,7 @@ theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ
     exact sigBytes_index _ _ _ _
   have hcl : LeanXmssClaim.bytes (pk, msg) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
     simp only [LeanXmssClaim.bytes, claimBytes, hpkroot, hpkp, hmsg]
-  refine ⟨h, rn, e, he, hw, ho, hrn, by simpa using hhis 0 (by decide), ?_, ?_⟩
+  refine ⟨h, rn, e, he, hw, ho, hrn, by simpa using hhis 0 (by native_decide), ?_, ?_⟩
   · intro i hi
     rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
     exact hload i hi
@@ -236,7 +236,7 @@ theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ
     · rw [hpkp, hsig, sigBytes_value hR20 hcv i.2]
       exact hchains i i.2
     · rw [hpkp]
-      rw [xNodeVal, ite_eq_left (by decide)]
+      rw [xNodeVal, ite_eq_left (by native_decide)]
       exact hleaf
     · rw [hpkp, hsig, sigBytes_sibling hR20 hcv hsb hz]
       exact hnodes z hz
@@ -261,10 +261,10 @@ theorem xHintOf_bytes {ρ : XName → E} {h : Hint} {rn : ℕ} (hw : h.Words (fu
   have hl1 : (xHintOf ρ).l1 = h.l1 := by simp only [xHintOf, hw.l1]; exact kp _ ho.l1
   refine ⟨?_, ?_, ?_⟩
   · simp [Hint.rootBytes, hrt, hl0, hl1]
-  · simp [Hint.pBytes, hp 0 (by decide), hp 1 (by decide), hp 2 (by decide), hp 3 (by decide),
-      hp 4 (by decide)]
-  · simp [Hint.msgBytes, hm 0 (by decide), hm 1 (by decide), hm 2 (by decide), hm 3 (by decide),
-      hm 4 (by decide)]
+  · simp [Hint.pBytes, hp 0 (by native_decide), hp 1 (by native_decide), hp 2 (by native_decide), hp 3 (by native_decide),
+      hp 4 (by native_decide)]
+  · simp [Hint.msgBytes, hm 0 (by native_decide), hm 1 (by native_decide), hm 2 (by native_decide), hm 3 (by native_decide),
+      hm 4 (by native_decide)]
 
 /-- **`verify_lean_xmss` is sound**: the check's readers. -/
 theorem xmssRef_out {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :

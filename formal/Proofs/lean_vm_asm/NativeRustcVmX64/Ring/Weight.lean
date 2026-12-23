@@ -29,7 +29,7 @@ private theorem setupFacts :
       (∀ j < 8, findWrite 0 (80 + j) U.mem = some (.reg .r12, j)) ∧
       U.reg .r13 = some boundQ ∧ U.reg .r12 = some (.reg .r12) := by
   unfold Writes
-  decide +kernel
+  native_decide
 
 private theorem startFacts :
     let U := after b12 stk
@@ -40,7 +40,7 @@ private theorem startFacts :
       U.reg .rbp = some (ptr 8) ∧ U.reg .rbx = some (ptr 88) ∧ U.reg .r15 = some (ptr 168) ∧
       U.reg .rsi = some (.lit 0) ∧ U.reg .rdx = some (.lit 0) ∧ U.reg .rcx = some (.lit 0) := by
   unfold Writes
-  decide +kernel
+  native_decide
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -82,7 +82,7 @@ private theorem turns (hp : Placed code k) (h : RingWeightPre m)
     change reg s.data .rbx &&& reg s.data .rbx = _
     rw [BitVec.and_self, rbx_n]
   simp only [PcOk] at pc1
-  rw [eval_cmp_eq, branch, eval_lit, ofNat_beq qbound (by decide)] at pc1
+  rw [eval_cmp_eq, branch, eval_lit, ofNat_beq qbound (by native_decide)] at pc1
   obtain ⟨yes, no⟩ := pc_cond pc1
   by_cases nq0 : nQ m = 0
   · exact emptyQPath hp h hsq ((yes (by simp [nq0])).trans (hp.label label_15_at)) hf1 hnr nq0 r12_1 bytes cptr hOut hP1
@@ -113,7 +113,7 @@ private theorem turns (hp : Placed code k) (h : RingWeightPre m)
       have c : reg s2.data .rcx = 0 := hm2.regs _ _ cx2
       rw [total, a, b, c, tZero]; rfl
     exact normalPath hp h hmul hsq hmN (pc2.trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; rfl)))
-      ⟨hf2, by decide, hP2, keepWord bytes (fun _ _ _ ↦ hk2 _ (by omega)),
+      ⟨hf2, by native_decide, hP2, keepWord bytes (fun _ _ _ ↦ hk2 _ (by omega)),
         keepWord cptr (fun _ _ _ ↦ hk2 _ (by omega)), keepWord hOut (fun _ _ _ ↦ hk2 _ (by omega)), hLen,
         keepWord hQ (fun _ _ _ ↦ hk2 _ (by omega)), hm2.regs _ _ di2, (hm2.regs _ _ r12_2).trans r12_1,
         (hm2.regs _ _ r13_2).trans r13_1, hm2.regs _ _ bp2, hm2.regs _ _ bx2, hm2.regs _ _ r15_2, hzero⟩

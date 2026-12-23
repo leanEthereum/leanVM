@@ -313,7 +313,7 @@ theorem At.armC (hat : W.At σ pad A At d0 pr prevV) {i a r : ℕ} (hi : i < oqN
       rw [Nat.mul_add_mod]
       rcases (by omega : 8 + 6 * (a - 1) + r < 385 ∨ 8 + 6 * (a - 1) + r = 385) with h | h
       · rw [Nat.mod_eq_of_lt h]; omega
-      · rw [h]; decide
+      · rw [h]; native_decide
   obtain ⟨k, e, hk, h7⟩ := e
   rw [e, hat.winv (by omega), valWin, ite_neg' h7]
 

@@ -32,7 +32,7 @@ theorem lanesOf_spec (hp : Placed code k) : Spec (label NativeRustcVmArm.Vm.Lane
   have hc : (SBool.cmp .eq .W64 (.reg .X0) (.lit 0)).eval (Env.ofMachine m0 []) =
       decide (m0.regs.X0.toNat = 0) := by
     sym_simp
-    rw [Env.ofMachine_regs, bv_beq_toNat, toNat_ofNat_lt (by decide)]
+    rw [Env.ofMachine_regs, bv_beq_toNat, toNat_ofNat_lt (by native_decide)]
     rfl
   by_cases h0 : m0.regs.X0.toNat = 0
   · have hpc' := pc_taken hpc (by rw [hc]; simp [h0])

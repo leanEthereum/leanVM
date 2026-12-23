@@ -62,27 +62,27 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
   refine exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 wf (fun _ _ ↦ rfl)
     (match_body fr _) fun st hm pc ↦ ?_
   obtain ⟨mid, w, keep, di, si, r12', cx⟩ := ok_b5
-  obtain ⟨fr', hs⟩ := stepLocal c fr wf hm mid (lo := 8) (hi := 8) (by decide) (by decide)
+  obtain ⟨fr', hs⟩ := stepLocal c fr wf hm mid (lo := 8) (hi := 8) (by native_decide) (by native_decide)
     (fun w' hmem ↦ by obtain ⟨i, hi, hh⟩ := w w' hmem; exact ⟨i, by simp_all, hh⟩)
   have keepF {o : Nat} {bs : List UInt8} (ho : 8 ≤ o) (hh : o + bs.length ≤ 2240)
       (hb : NativeRustcVm.BytesAt d.dmem (loc m0 o) bs) :=
-    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by decide) (by decide) hs ho (.inr ⟨ho, hh⟩) hb
+    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by native_decide) (by native_decide) hs ho (.inr ⟨ho, hh⟩) hb
   have step5di : reg st.data .rdi = reg m0 .rdi := (rv hm di).trans (by simpa using fixedWord fx.locals.index)
   have step5si : reg st.data .rsi = loc m0 1664 := (rv hm si).trans r12
   have step5cx : reg st.data .rcx = loc m0 96 := (rv hm cx).trans (EachRow.eval_ptr0 96)
   have step5dx : (reg st.data .rdx).toNat = ws.size :=
     (congrArg BitVec.toNat (keep_reg hm keep (by simp))).trans hlen
   have hw5 : NativeRustcVm.WordsAt st.data.dmem (loc m0 1664) ws.toList :=
-    keepF (bs := ws.toList.flatMap NativeRustcVm.wordBytes) (by decide)
+    keepF (bs := ws.toList.flatMap NativeRustcVm.wordBytes) (by native_decide)
       (by rw [NativeRustcVm.length_wordsBytes, Array.length_toList]; change ws.size ≤ 64 at sz; omega) hws
   have p5 : LanesOfPre st.data := by
     unfold LanesOfPre
     rw [step5si, step5cx, step5dx]
     have hz : ws.size ≤ laneCap := sz
-    refine ⟨fr'.stackOk c.geo (by decide), hz, fr'.whirIn_frame c.geo (by decide) (by change ws.size ≤ 64 at sz; change _ ≤ 2224; omega) (by decide),
-      fr'.whirIn_frame c.geo (by decide) (by decide) (by decide), ?_⟩
+    refine ⟨fr'.stackOk c.geo (by native_decide), hz, fr'.whirIn_frame c.geo (by native_decide) (by change ws.size ≤ 64 at sz; change _ ≤ 2224; omega) (by native_decide),
+      fr'.whirIn_frame c.geo (by native_decide) (by native_decide) (by native_decide), ?_⟩
     unfold Apart
-    rw [c.geo.addr (o := 96) (by decide), c.geo.addr (o := 1664) (by decide)]
+    rw [c.geo.addr (o := 96) (by native_decide), c.geo.addr (o := 1664) (by native_decide)]
     exact .inl (by change _ + 96 + 1536 ≤ _ + 1664; omega)
   refine call_then pc hlanes p5 fun st1 pc1 sp1 post ↦ ?_
   have ws' : wordSlice st.data (reg st.data .rsi) (reg st.data .rdx).toNat = ws := by
@@ -92,21 +92,21 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
   unfold LanesOfPost at post'
   rw [step5di, ws', step5cx] at post'
   obtain ⟨hlen1, lanes, hchange, saved1⟩ := post'
-  obtain ⟨fr1, hs1⟩ := stepCall c (lo := 96) (hi := 1632) (s := lanesOfStack) (by decide) (by decide)
-    fr' (by decide) sp1 saved1 (fun _ hq ↦ hchange _ fun he ↦ hq (by
+  obtain ⟨fr1, hs1⟩ := stepCall c (lo := 96) (hi := 1632) (s := lanesOfStack) (by native_decide) (by native_decide)
+    fr' (by native_decide) sp1 saved1 (fun _ hq ↦ hchange _ fun he ↦ hq (by
       rcases he with ⟨r, hr, hp⟩ | he
       · simp only [List.mem_singleton] at hr; subst r; exact .inl hp
       · exact .inr he))
   have fx5 := keepFixed (fun ho hn hb ↦ keepF (by omega) (by omega) hb) fx
-  have fx1 := keepFixed (keep_before c (s := 40) (by decide) (by decide) (by decide) hs1) fx5
-  have vals1 := keep_acc c (by decide) (by decide) hs1 (keep_acc c (by decide) (by decide) hs vals)
+  have fx1 := keepFixed (keep_before c (s := 40) (by native_decide) (by native_decide) (by native_decide) hs1) fx5
+  have vals1 := keep_acc c (by native_decide) (by native_decide) hs1 (keep_acc c (by native_decide) (by native_decide) hs vals)
   have regs1 := (regs.block hm (fun r hr ↦ keeps_reg keep (by simp [hr]))).call saved1
   have laneReg := (saved1.1 .r12 rfl).trans ((rv hm r12').trans (EachRow.eval_ptr0 96))
   have wf1 := read_frame c fr1 (Host.addrOf (k + b6Offset + b6.length)).toBitVec
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) exit_b6 wf1 (fun _ _ ↦ rfl)
     (pc1.trans (by rw [Nat.add_assoc, b5_next])) (match_body fr1 _) fun st2 hm2 pc2 ↦ ?_
   obtain ⟨mid2, w2, keep2, di2, si2, dx2, cx2, r82⟩ := ok_b6
-  obtain ⟨fr2, hs2⟩ := stepLocal c fr1 wf1 hm2 mid2 (lo := 8) (hi := 8) (by decide) (by decide)
+  obtain ⟨fr2, hs2⟩ := stepLocal c fr1 wf1 hm2 mid2 (lo := 8) (hi := 8) (by native_decide) (by native_decide)
     (fun w' hmem ↦ by obtain ⟨i, hi, hh⟩ := w2 w' hmem; exact ⟨i, by simp_all, hh⟩)
   have step6di := (rv hm2 di2).trans (EachRow.eval_ptr0 1640)
   have step6si := (rv hm2 si2).trans laneReg
@@ -118,13 +118,13 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
   have p6 : FoldRowPre st2.data := by
     unfold FoldRowPre
     rw [step6di, step6si, step6dx, step6cx, step6r8]
-    exact ⟨fr2.stackOk c.geo (by decide), fr2.whirIn_frame c.geo (by decide) (by decide) (by decide),
-      fr2.whirIn_frame c.geo (by decide) (by decide) (by decide), fr2.whirIn_input c.geo inp (by decide),
-      frameApart c inp (by decide) (by decide), frameApartLocal c (by decide) (by decide) (by decide) (by decide) (.inr (by decide)),
-      frameApart c inp (by decide) (by decide), c.alphaLen, hln⟩
+    exact ⟨fr2.stackOk c.geo (by native_decide), fr2.whirIn_frame c.geo (by native_decide) (by native_decide) (by native_decide),
+      fr2.whirIn_frame c.geo (by native_decide) (by native_decide) (by native_decide), fr2.whirIn_input c.geo inp (by native_decide),
+      frameApart c inp (by native_decide) (by native_decide), frameApartLocal c (by native_decide) (by native_decide) (by native_decide) (by native_decide) (.inr (by native_decide)),
+      frameApart c inp (by native_decide) (by native_decide), c.alphaLen, hln⟩
   have lanes2 : NativeRustcVm.EWsAt st2.data.dmem (loc m0 96) (lanesOf (reg m0 .rdi).toNat ws).toList :=
-    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by decide) (by decide) hs2 (by decide)
-      (.inr ⟨by decide, by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; change _ ≤ 2240; change _ ≤ 64 at hln; omega⟩) lanes
+    EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by native_decide) (by native_decide) hs2 (by native_decide)
+      (.inr ⟨by native_decide, by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; change _ ≤ 2240; change _ ≤ 64 at hln; omega⟩) lanes
   have hlSlice : ewSlice st2.data (reg st2.data .rsi) (reg st2.data .rdx).toNat = lanesOf (reg m0 .rdi).toNat ws := by
     unfold ewSlice
     rw [step6si, step6dx, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt lanes2, Array.toArray_toList]
@@ -138,26 +138,26 @@ theorem fold_leaf (hp : Placed code k) (c : Ctx a q rows m0)
   obtain ⟨hv, hchange3, sv3⟩ := post3
   rw [step6di, hlSlice, hpSlice] at hv
   rw [step6di, step6si] at hchange3
-  obtain ⟨fr3, hs3⟩ := stepCall c (lo := 96) (hi := 1664) (s := foldRowStack) (by decide) (by decide)
-    fr2 (by decide) sp3 sv3 (fun p hp ↦ hchange3 p fun hw ↦ hp (by
+  obtain ⟨fr3, hs3⟩ := stepCall c (lo := 96) (hi := 1664) (s := foldRowStack) (by native_decide) (by native_decide)
+    fr2 (by native_decide) sp3 sv3 (fun p hp ↦ hchange3 p fun hw ↦ hp (by
       rcases hw with ⟨r, hr, hq⟩ | hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl
         · have hn : NativeRustcVm.NoWrap (loc m0 96) 1568 :=
             (fr2.whirIn_frame c.geo (o := 96) (c := 1568) (N' := foldRowStack)
-              (by decide) (by decide) (by decide)).1.2
+              (by native_decide) (by native_decide) (by native_decide)).1.2
           have hq' : NativeRustcVm.InRange (off (loc m0 96) 1544) 24 p := by
             rw [off_off]
             exact hq
           exact .inl (inRange_of_off hn (by decide : 1544 + 24 ≤ 1568) hq')
         · exact .inl (inRange_mono hq (by decide : lanesBytes ≤ 1568))
       · exact .inr hq))
-  have fx2 := keepFixed (fun ho hn hb ↦ EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by decide) (by decide)
+  have fx2 := keepFixed (fun ho hn hb ↦ EachRow.keep_frame c.geo (lo := 8) (hi := 8) (by native_decide) (by native_decide)
     hs2 (by omega) (.inr ⟨by omega, by change _ ≤ 2240; omega⟩) hb) fx1
   exact at_pc (pc3.trans (by rw [Nat.add_assoc, b6_next])) <| cont _
-    ⟨fr3, keepFixed (keep_before c (s := 40) (by decide) (by decide) (by decide) hs3) fx2,
+    ⟨fr3, keepFixed (keep_before c (s := 40) (by native_decide) (by native_decide) (by native_decide) hs3) fx2,
       (regs1.block hm2 (fun r hr ↦ keeps_reg keep2 (by simp [loopRegs, hr]))).call sv3,
-      keep_acc c (by decide) (by decide) hs3 (keep_acc c (by decide) (by decide) hs2 vals1), hv, pos, run⟩
+      keep_acc c (by native_decide) (by native_decide) hs3 (keep_acc c (by native_decide) (by native_decide) hs2 vals1), hv, pos, run⟩
 
 end
 end NativeRustcVmX64.Whir.EachRowOfNextLevel

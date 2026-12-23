@@ -47,10 +47,10 @@ theorem rmfeProject_length : rmfeProject.length = 16 := by rw [rmfeProject_eq]; 
   76314673122000, 70368744177664]
 
 theorem rmfeEmbedW_eq : rmfeEmbedW = rmfeEmbedWLit := by
-  rw [rmfeEmbedW, rmfeEmbed_eq]; decide +kernel
+  rw [rmfeEmbedW, rmfeEmbed_eq]; native_decide
 
 theorem rmfeProjectW_eq : rmfeProjectW = rmfeProjectWLit := by
-  rw [rmfeProjectW, rmfeProject_eq]; decide +kernel
+  rw [rmfeProjectW, rmfeProject_eq]; native_decide
 
 /-- A word's bit below `64` is its value's. -/
 theorem testBitW_eq (w : UInt64) {b : ℕ} (hb : b < 64) : testBitW w b = w.toNat.testBit b := by

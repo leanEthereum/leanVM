@@ -31,8 +31,8 @@ theorem exit_worker (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
     have he : loc m0 (F + j) = rspOf m0 + BitVec.ofNat 64 j := NativeRustcVmX64.Field.frame_add F j
     rw [← he]
     exact frameNotOut c (by change 2224 + j < 2240; omega)
-  obtain ⟨hpc, hrsp, hsv, hsame⟩ := fr.exit c.geo wf hm pc (by simp [hmem]) (by decide)
-    (by intro r hr; cases r <;> simp_all [calleeSaved, slots]) (by decide) hret
+  obtain ⟨hpc, hrsp, hsv, hsame⟩ := fr.exit c.geo wf hm pc (by simp [hmem]) (by native_decide)
+    (by intro r hr; cases r <;> simp_all [calleeSaved, slots]) (by native_decide) hret
   refine .done _ ⟨hpc, hrsp, ?_, ?_, ?_, hsv⟩
   · rw [← remaining_tag (rows := rows) (m0 := m0)]
     unfold OkAl boolRet at hal ⊢
@@ -128,8 +128,8 @@ private theorem prologue (c : Ctx a q rows m0) {d : MachineData} {ret : BitVec 6
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
       have wb : w.off + w.n ≤ F := by
         rcases hi with rfl | rfl | rfl
-        · exact Nat.le_trans (show w.off + w.n ≤ 8 from hhi) (by decide)
-        · exact Nat.le_trans (show w.off + w.n ≤ 96 from hhi) (by decide)
+        · exact Nat.le_trans (show w.off + w.n ≤ 8 from hhi) (by native_decide)
+        · exact Nat.le_trans (show w.off + w.n ≤ 96 from hhi) (by native_decide)
         · exact hhi
       have hr0 : w.r = 0 := by rcases hi with rfl | rfl | rfl <;> exact hr
       rw [hr0] at hb
@@ -141,7 +141,7 @@ private theorem prologue (c : Ctx a q rows m0) {d : MachineData} {ret : BitVec 6
       have := c.geo.le
       omega)
   have wr : ∀ p ∈ slots, ∀ i < 8,
-      findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by decide +kernel
+      findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by native_decide
   exact ⟨⟨(rv hm (by decide : (after b0 entryS).reg .rsp = some (.ptr 0 0))).trans (EachRow.eval_ptr0 0),
     fun p hp ↦ hm.bytesAt_write (r := 0) rfl (by have := (slot_bounds p hp).2; omega) (wr p hp),
     (fun p hp ↦ hs p (fun h ↦ hp (.inl h))), hm.kept wf⟩, hs⟩
@@ -155,7 +155,7 @@ private theorem inlineInit (hp : Placed code k) (c : Ctx a q rows m0) {d : Machi
   refine exec_then (infix_of b1_in_code (by simp [b1]) hp) exit_b1 wf nofun
     (match_body fr 0) fun st hm pc ↦ ?_
   obtain ⟨mid, ws, keep, ax⟩ := ok_b1
-  obtain ⟨fr', hs⟩ := stepLocal c fr wf hm mid (lo := 96) (hi := 1632) (by decide) (by decide)
+  obtain ⟨fr', hs⟩ := stepLocal c fr wf hm mid (lo := 96) (hi := 1632) (by native_decide) (by native_decide)
     (fun w hmem ↦ by obtain ⟨i, hi, hh⟩ := ws w hmem; exact ⟨i, by simp_all, hh⟩)
   have test : emptyC.eval (envAt m0 d []) = decide (count m0 = 0) := by
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg d .r15) (reg d .r15)) 0#64 = _
@@ -176,11 +176,11 @@ private theorem inlineInit (hp : Placed code k) (c : Ctx a q rows m0) {d : Machi
       exact merge_one_mod _
     · rw [hrun] at hx
       cases hx
-      exact keep_acc c (by decide) (by decide) hs vals
+      exact keep_acc c (by native_decide) (by native_decide) hs vals
   · simp only [decide_eq_false hn, Bool.false_eq_true, ↓reduceIte] at pc
     exact at_pc (pc.trans (by rw [Nat.add_assoc, b1_next]))
-      (cont _ fr' (keepLocals (keep_before c (by decide) (by decide) (by decide) hs) ls)
-        ((keep_reg hm keep (by simp)).trans r15) (by omega) (keep_acc c (by decide) (by decide) hs vals))
+      (cont _ fr' (keepLocals (keep_before c (by native_decide) (by native_decide) (by native_decide) hs) ls)
+        ((keep_reg hm keep (by simp)).trans r15) (by omega) (keep_acc c (by native_decide) (by native_decide) hs vals))
 
 /-- The prologue's `memset`, next the inline lane initialization and the zero-query branch. -/
 theorem enter (hp : Placed code k) (c : Ctx a q rows m0)
@@ -199,32 +199,32 @@ theorem enter (hp : Placed code k) (c : Ctx a q rows m0)
       NativeRustcVm.WordAt st.data.dmem (loc m0 o) (UInt64.ofBitVec (reg m0 r)) :=
     wordAt_write hm (r := 0) (o := o) (b := fb m0) (sz := frameBytes) (v := .reg r) rfl h hw
   have locs : Locals m0 st.data :=
-    ⟨wr (o := 56) (by decide) w56, wr (o := 64) (by decide) w64, wr (o := 72) (by decide) w72,
-      wr (o := 80) (by decide) w80, wr (o := 88) (by decide) w88⟩
+    ⟨wr (o := 56) (by native_decide) w56, wr (o := 64) (by native_decide) w64, wr (o := 72) (by native_decide) w72,
+      wr (o := 80) (by native_decide) w80, wr (o := 88) (by native_decide) w88⟩
   have di' := (rv hm di).trans (EachRow.eval_ptr0 1664)
   have dx' : reg st.data .rdx = 512#64 := rv hm dx
   have pre : MemsetPre st.data := by
     unfold MemsetPre
     rw [di', dx']
-    have hin := fr.whirIn_frame c.geo (o := 1664) (c := 512) (N' := 0) (by decide) (by decide) (by decide)
-    exact ⟨fr.stackOk c.geo (by decide), hin.1.1, hin.1.2, by simpa [OffStack, stackBelow] using hin.2⟩
+    have hin := fr.whirIn_frame c.geo (o := 1664) (c := 512) (N' := 0) (by native_decide) (by native_decide) (by native_decide)
+    exact ⟨fr.stackOk c.geo (by native_decide), hin.1.1, hin.1.2, by simpa [OffStack, stackBelow] using hin.2⟩
   refine call_then pc hset pre fun st' pc' sp' post ↦ ?_
   have hch := post.2.2.1
   rw [di', dx'] at hch
-  obtain ⟨fr', hs⟩ := stepCall c (lo := 1664) (hi := 2176) (s := 0) (by decide) (by decide)
-    fr (by decide) sp' post.2.2.2 (fun p hp ↦ hch p fun h ↦ hp (.inl h))
+  obtain ⟨fr', hs⟩ := stepCall c (lo := 1664) (hi := 2176) (s := 0) (by native_decide) (by native_decide)
+    fr (by native_decide) sp' post.2.2.2 (fun p hp ↦ hch p fun h ↦ hp (.inl h))
   have l' := keepLocals (fun ho hh hb ↦
-    keep_before c (s := 56) (by decide) (by decide) (by decide) hs ho (by omega) hb) locs
+    keep_before c (s := 56) (by native_decide) (by native_decide) (by native_decide) hs ho (by omega) hb) locs
   have r15' : reg st'.data .r15 = reg m0 .rdx := (post.2.2.2.1 _ rfl).trans (rv hm r15)
   have init : Acc m0 m0 (0, 1) := ⟨c.pre.2.2.2.2.1, c.pre.2.2.2.2.2.1⟩
-  have init' := keep_acc c (lo := 8) (hi := F) (by decide) (by decide)
+  have init' := keep_acc c (lo := 8) (hi := F) (by native_decide) (by native_decide)
     (fun p hp ↦ hs0 p (fun h ↦ hp (by
       rw [c.geo.stack_iff] at h
       rw [c.geo.hit_iff (by decide : 8 ≤ F) le_rfl]
       have := c.geo.sp
       have := c.geo.le
       omega))) init
-  have vals := keep_acc c (by decide) (by decide) hs init'
+  have vals := keep_acc c (by native_decide) (by native_decide) hs init'
   exact at_pc (pc'.trans (by rw [Nat.add_assoc, b0_next])) (inlineInit hp c fr' l' r15' vals cont)
 
 end

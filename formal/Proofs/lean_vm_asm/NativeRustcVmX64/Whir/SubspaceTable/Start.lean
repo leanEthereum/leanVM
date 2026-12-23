@@ -74,7 +74,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
   refine exec_at (hb9 hp) run_b9 hwf (fun _ _ ↦ rfl) hpc hfr.mid_match fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hsp1, hw1⟩, hw1'⟩ := after_eq run_b9 ▸ b9_call
   have hrsp1 := rsp_call hm1 hsp1
-  refine Frame.call hkinv hfr hS hlek (L := 552) (by decide)
+  refine Frame.call hkinv hfr hS hlek (L := 552) (by native_decide)
     (fun p hp' ↦ ⟨by have := (hsl p hp').1; omega, (hsl p hp').2⟩) (out_one hout) hwf
     hfr.mid_match hm1 hpc1 hk1 hsp1 hw1
     (stackOk_callee hS (fun p h ↦ hm1.kept hwf p (hfr.kept p h)) hrsp1 hlek)
@@ -119,10 +119,10 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
     fun hap hl h ↦ bytesAt_block hm3 hwf3 rfl hl
       (fun w hw ↦ ⟨(hw3 w hw).1, by have := (hw3' w hw); have := (hw3 w hw).2; omega⟩) h
   have htab3 : PairsAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 56) (tableAt (muOf m0) 0) := by
-    have h56 := wordAt_of_write hm3 (r := 0) (o := 56) rfl (by decide) hv56
+    have h56 := wordAt_of_write hm3 (r := 0) (o := 56) rfl (by native_decide) hv56
     rw [eval_lit] at h56
     refine pairs_zero h56 ?_
-    have := wordAt_of_write hm3 (r := 0) (o := 64) rfl (by decide) hv64
+    have := wordAt_of_write hm3 (r := 0) (o := 64) rfl (by native_decide) hv64
     rw [eval_reg, Env.ofMachine_regs, show st2.data.regs.get64 .rax = _ from hinv,
       UInt64.ofBitVec_toBitVec] at this
     rw [addr_add]
@@ -138,7 +138,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
     rcases hR with rfl | rfl <;> exact Match.reg_eq hfr2.mid_match hm3 rfl rfl
   simp only [PcOk] at hpc3
   rw [eval_test, eval_reg, Env.ofMachine_regs, show st2.data.regs.get64 .rbx = _ from hrbx_2,
-    ofNat_beq hmu64 (by decide)] at hpc3
+    ofNat_beq hmu64 (by native_decide)] at hpc3
   obtain ⟨hT3, hF3⟩ := Arrays.pc_cond hpc3
   by_cases h0 : muOf m0 = 0
   · refine .done _ (.inr ⟨(hT3 (by rw [decide_eq_true_eq]; exact h0)).trans
@@ -165,10 +165,10 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
   have hrbx_3 : reg st3.data .rbx = reg m0 .rsi :=
     (e3 .rbx (by simp)).trans ((e2 .rbx (by simp)).trans hI.rbx)
   have hmu4 : WordAt st4.data.dmem (fbOf m0 + BitVec.ofNat 64 24) (.ofBitVec (reg m0 .rsi)) := by
-    have := wordAt_of_write hm4 (r := 0) (o := 24) rfl (by decide) hv24
+    have := wordAt_of_write hm4 (r := 0) (o := 24) rfl (by native_decide) hv24
     rwa [eval_reg, Env.ofMachine_regs, show st3.data.regs.get64 .rbx = _ from hrbx_3] at this
   have hmu8 : WordAt st4.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (.ofNat (8 * muOf m0)) := by
-    have := wordAt_of_write hm4 (r := 0) (o := 16) rfl (by decide) hv16
+    have := wordAt_of_write hm4 (r := 0) (o := 16) rfl (by native_decide) hv16
     simp only [mu8S, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at this
     rw [show st3.data.regs.get64 .rbx = _ from hrbx_3, mu8_eval] at this
     exact wordAt_ofNat this

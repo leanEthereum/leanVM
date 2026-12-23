@@ -87,7 +87,7 @@ theorem tailRef_sem (rd : Reader) (args rets : List E) :
 
 /-- **`claim_list_tail`'s core function is linked to `tailRef`**, calls included. -/
 theorem tail_linked : LinkedC Fn.«claim_list_tail».core tailRef = true := by
-  decide +kernel
+  native_decide
 
 private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (Cmd TlName)) :
     ∀ l : List ℕ, (∀ x ∈ l, Cmd.CallsOk C rd (f x)) → Cmd.CallsOkArms C rd (l.map f)

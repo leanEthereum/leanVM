@@ -101,12 +101,12 @@ theorem vtShAT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShA t)).take 15).filter (fu
     [.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (vtShV t)) (.n (val% «verify_tables» "kb[2]" + t))),
       .atom (.rangeCheck (.n (vtShV t + 1)) (.n (vtShV t + 3)) (.n (vtShV t + 4)) (.n (vtShV t + 5))
         (.n (vtShV t + 2)))] = true := by
-  decide +kernel
+  native_decide
 
 theorem vtShCT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShC t)).take 4).filter (fun s ↦ !autoB s))
     [.call fn_idx% «shared_selector_tables» [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
       .n (vtShZ t + 2), .n (vtShLen t)] []] = true := by
-  decide +kernel
+  native_decide
 
 local notation "σv" => vtσ rd w args
 

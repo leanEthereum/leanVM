@@ -59,7 +59,7 @@ public section
 /-- The predicate decides in the kernel on literal words. -/
 example : IsInK (E.ofLimbs (K.ofBits 7) 0 0) ∧ ¬ IsInK (E.ofLimbs (K.ofBits 7) 1 0) ∧
     ¬ IsInK (E.ofLimbs (K.ofBits 7) 0 1) := by
-  decide +kernel
+  native_decide
 
 /-! ### Field structure -/
 
@@ -109,12 +109,12 @@ public section
 /-- CompPoly's product and the statement's agree in the kernel on a full-length operand. -/
 example : (K.ofBits 0xDEADBEEFCAFEBABE).toBF * (K.ofBits 0x0123456789ABCDEF).toBF =
     (K.ofBits 0xDEADBEEFCAFEBABE * K.ofBits 0x0123456789ABCDEF).toBF := by
-  decide +kernel
+  native_decide
 
 /-- … and on the reduction's edge: the top bit times `x`. -/
 example : (K.ofBits 0x8000000000000000).toBF * (K.ofBits 2).toBF =
     (K.ofBits 0x1B).toBF := by
-  decide +kernel
+  native_decide
 
 /-! ### `E` -/
 
@@ -172,7 +172,7 @@ public section
 
 /-- `gpow k` is bit `k` for `k < 64`, checked in the kernel. -/
 example : ∀ k < 64, addressOfIndex k = K.ofBitVec (1#64 <<< k) := by
-  have h : ∀ k < 64, K.ofBits (powLoopN 64 1 2 k) = K.ofBitVec (1#64 <<< k) := by decide +kernel
+  have h : ∀ k < 64, K.ofBits (powLoopN 64 1 2 k) = K.ofBitVec (1#64 <<< k) := by native_decide
   intro k hk
   show g ^ k = _
   rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 k (by omega)]
@@ -185,7 +185,7 @@ example : ∀ k < 64, addressOfIndex k = K.ofBitVec (1#64 <<< k) := by
 example : (g ^ 3) ^ ((2 ^ 64 - 1) / 3) = 1 := by
   rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 3 (by norm_num),
     K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]
-  decide +kernel
+  native_decide
 
 /-- `gpow` wraps at the order: `g^(2^64 - 1) = g^0`. -/
 example : addressOfIndex (2 ^ 64 - 1) = addressOfIndex 0 := by
@@ -215,7 +215,7 @@ public section
 /-- `OP_XOR = 1, OP_MUL = 2, OP_SET = 4, OP_DEREF = 8, OP_JUMP = 16, OP_KECCAK = 32`. -/
 example : Opcode.xor.busCode = 0x01 ∧ Opcode.mulNative.busCode = K.ofBits 0x02 ∧ Opcode.setConstant.busCode = K.ofBits 0x04 ∧
     Opcode.deref.busCode = K.ofBits 0x08 ∧ Opcode.jump.busCode = K.ofBits 0x10 ∧ Opcode.keccak.busCode = K.ofBits 0x20 := by
-  decide +kernel
+  native_decide
 
 /-- The codes are the six lowest addresses, in order. -/
 example : ∀ o : Opcode, o.busCode = addressOfIndex (Opcode.ctorIdx o) := by
@@ -228,13 +228,13 @@ example : Opcode.deref.busCode ≠ Opcode.jump.busCode :=
 /-! ### Caps -/
 
 example : minLogMem = 1 ∧ maxLogMem = 30 ∧ maxLogRows = 30 ∧ maxLogBytecode = 30 := by
-  decide
+  native_decide
 
 /-- The floor is below the cap: the smallest announcement is admissible. -/
-example : minLogMem ≤ maxLogMem := by decide
+example : minLogMem ≤ maxLogMem := by native_decide
 
 /-- Every cap keeps its address space inside the order of `g`, which `gLog?_spec` needs. -/
-example : maxLogMem < 64 ∧ maxLogBytecode < 64 := by decide
+example : maxLogMem < 64 ∧ maxLogBytecode < 64 := by native_decide
 
 end
 

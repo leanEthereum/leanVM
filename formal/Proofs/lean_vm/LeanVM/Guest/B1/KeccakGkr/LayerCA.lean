@@ -82,9 +82,9 @@ theorem secA_kernel {first : ℕ} (hf : first < 2) :
       (prodTab first).all (fun p ↦ decide (p.a < p.fb)) = true ∧
       Atom.const (.n (zeroV first)) 0 ∈ atomsL (secA1 first) ∧
       Atom.const (.n (zeroV first + 1)) 0 ∈ atomsL (secA1 first) := by
-  interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, by decide +kernel⟩
+  interval_cases first <;> exact ⟨by native_decide, by native_decide, by native_decide,
+    by native_decide, by native_decide, by native_decide, by native_decide, by native_decide,
+    by native_decide, by native_decide⟩
 
 theorem atomsL_append (A B : List Stmt) : atomsL (A ++ B) = atomsL A ++ atomsL B := by
   simp [atomsL, List.filterMap_append]
@@ -217,7 +217,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
       exact fun _ ↦ hw rfl
   obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
   obtain ⟨hrd, hsp, hacc', hpad, -⟩ := prodT_sound (C := C) hch0 hacc hallP
-    (by interval_cases first <;> decide) ⟨p, hp, _, by simpa using hpe⟩ hs hP
+    (by interval_cases first <;> native_decide) ⟨p, hp, _, by simpa using hpe⟩ hs hP
   have hprodE : (prodTab first).map (fun p ↦ σ (.n p.a)) = prod := by
     apply List.ext_getElem (by simp [hl, hpl])
     intro k h1 h2

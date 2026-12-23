@@ -44,7 +44,7 @@ def b6Ok : Bool :=
       keeps S [.rax, .rbx, .rcx, .rbp, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
   | none => false
 
-theorem b6Ok_eq : b6Ok = true := by decide +kernel
+theorem b6Ok_eq : b6Ok = true := by native_decide
 
 /-- Turn `j`'s start: RSI `2 j`, RDX `4 j`. -/
 def loopInit (j : Nat) : SState :=
@@ -63,7 +63,7 @@ def loopOk (j : Nat) : Bool :=
       Run.noWriteIn S 0 (2736 + 2 * j) && Run.noWriteIn S (2738 + 2 * j) (3862 - 2 * j)
   | none => false
 
-theorem loopOk_all : ∀ j < 40, loopOk j = true := by decide +kernel
+theorem loopOk_all : ∀ j < 40, loopOk j = true := by native_decide
 
 /-- `b8` then `b9`, from the frame: the sum `t` of the 80 bytes at `2736`, written at `640`, the
 branch on it; then the digits copied to `72`, the chains' registers, the jump to the chains. -/
@@ -91,7 +91,7 @@ def sumOk : Bool :=
     | none => false
   | none => false
 
-theorem sumOk_eq : sumOk = true := by decide +kernel
+theorem sumOk_eq : sumOk = true := by native_decide
 
 end
 

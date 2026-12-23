@@ -59,7 +59,7 @@ theorem osLanes_ne_zero {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
   simp only [osLanesChk, allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_mul, osMul] at h2
   obtain ⟨-, m7, -⟩ := h2
   have hl : σ (.n osLanesV) ≠ 0 := fun h0 ↦ by
-    rw [c4, gw_eq (by decide), h0, mul_zero] at m5
+    rw [c4, gw_eq (by native_decide), h0, mul_zero] at m5
     exact gen_pow_ne_zero _ m5
   have hs : σ (.n (osSpread c)) ≠ 0 := by
     rw [osSpread, osLanes_squares hsq c.laneLog le_rfl]
@@ -92,12 +92,12 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
   obtain ⟨a1, m7, a2⟩ := h2
   -- `zeros = g^z`, `z < 32`, and `lanes[0] = g^(64 - z)`
   obtain ⟨z, hz, hzeros⟩ := (rangeCheck_gen_iff hκ L (σ (.n (osZeros c))) (K := zeroLanesCap)
-    (by decide) (le_trans (by decide) (Nat.pow_le_pow_right (by norm_num) hκ6)) (by decide)).mp
-    ⟨_, _, _, by rw [← hrd]; exact rc1, by rw [← rc2, c6, gw_eq (by decide)]; exact word_two_pow (by decide),
+    (by native_decide) (le_trans (by native_decide) (Nat.pow_le_pow_right (by norm_num) hκ6)) (by native_decide)).mp
+    ⟨_, _, _, by rw [← hrd]; exact rc1, by rw [← rc2, c6, gw_eq (by native_decide)]; exact word_two_pow (by native_decide),
       by rw [← hrd]; exact rc3⟩
   have hz' : z < 32 := hz
   have hlan : σ (.n osLanesV) = gen ^ (64 - z) := by
-    rw [c4, gw_eq (by decide), hzeros, show lanes0 = z + (64 - z) by simp only [lanes0]; omega,
+    rw [c4, gw_eq (by native_decide), hzeros, show lanes0 = z + (64 - z) by simp only [lanes0]; omega,
       pow_add] at m5
     exact (mul_left_cancel₀ (gen_pow_ne_zero z) m5).symm
   -- `spread = g^(n·L)`
@@ -110,7 +110,7 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
   obtain ⟨⟨e', he', hover⟩, -⟩ :=
     (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a2)
   have e1 : placed + 2 ^ c.laneLog - 1 = e + (64 - z) * 2 ^ c.laneLog := by
-    rw [m2, c1, gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hL (by decide))), hg,
+    rw [m2, c1, gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hL (by native_decide))), hg,
       hrest, hsp, ← pow_add, ← pow_add] at m3
     have := gen_pow_inj (by omega) (by omega) m3
     omega

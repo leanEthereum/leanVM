@@ -179,24 +179,24 @@ theorem reads_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have ar : 24 * arity m0 ≤ 96 := arity_le h
   have hx := xs_le hi.size
-  refine read_step hp h hrs (o := 1544) (je := b7Offset) (by decide) (by decide) hi.fr hi.args hi.claim hi.ts
-    b5_in_code (by decide) b6_in_code (by decide) (by decide) (by decide) run_b5 (bit := true) run_b6
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  refine read_step hp h hrs (o := 1544) (je := b7Offset) (by native_decide) (by native_decide) hi.fr hi.args hi.claim hi.ts
+    b5_in_code (by native_decide) b6_in_code (by native_decide) (by native_decide) (by native_decide) run_b5 (bit := true) run_b6
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (fun he ↦ by rw [hi.run, gkrChildren, he]; rfl) fun p0 s1 m1 hr0 hf1 ha1 hc1 hp0 ht1 hk1 ↦ ?_
   have hl0 : p0.toList.length = arity m0 := Array.length_toList.trans (readScalars_size hr0)
-  refine read_step hp h hrs (o := 1640) (je := b9Offset) (by decide) (by decide) hf1 ha1 hc1 ht1
-    b7_in_code (by decide) b8_in_code (by decide) (by decide) (by decide) run_b7 (bit := false) run_b8
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  refine read_step hp h hrs (o := 1640) (je := b9Offset) (by native_decide) (by native_decide) hf1 ha1 hc1 ht1
+    b7_in_code (by native_decide) b8_in_code (by native_decide) (by native_decide) (by native_decide) run_b7 (bit := false) run_b8
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (fun he ↦ by rw [hi.run, gkrChildren, hr0, Option.bind_some, he]; rfl)
     fun p1 s2 m2 hr1 hf2 ha2 hc2 hp1 ht2 hk2 ↦ ?_
   have hl1 : p1.toList.length = arity m0 := Array.length_toList.trans (readScalars_size hr1)
-  refine read_step hp h hrs (o := 1736) (je := b11Offset) (by decide) (by decide) hf2 ha2 hc2 ht2
-    b9_in_code (by decide) b10_in_code (by decide) (by decide) (by decide) run_b9 (bit := false) run_b10
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  refine read_step hp h hrs (o := 1736) (je := b11Offset) (by native_decide) (by native_decide) hf2 ha2 hc2 ht2
+    b9_in_code (by native_decide) b10_in_code (by native_decide) (by native_decide) (by native_decide) run_b9 (bit := false) run_b10
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (fun he ↦ by rw [hi.run, gkrChildren, hr0, Option.bind_some, hr1, Option.bind_some, he]; rfl)
     fun p2 s3 m3 hr2 hf3 ha3 hc3 hp2 ht3 hk3 ↦ ?_
-  have xi := hk3.ew (by decide) (.inr (by omega))
-    (hk2.ew (by decide) (.inr (by omega)) (hk1.ew (by decide) (.inr (by omega)) hi.xi))
+  have xi := hk3.ew (by native_decide) (.inr (by omega))
+    (hk2.ew (by native_decide) (.inr (by omega)) (hk1.ew (by native_decide) (.inr (by omega)) hi.xi))
   have xsAt := hk3.ews (by omega) (.inl (by omega))
     (hk2.ews (by omega) (.inl (by omega)) (hk1.ews (by omega) (.inl (by omega)) hi.xsAt))
   have p0At := hk3.ews (by rw [hl0]; omega) (.inl (by rw [hl0]; omega))

@@ -14,7 +14,7 @@ theorem keep_slots (h : P m0) {N o n : Nat} (hf : TFr m0 m)
     (hl : 1712+N ≤ ringTargetStack) (hw : o+n ≤ 1632) {W : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m N) N q ∨ W q)
     (hW : ∀ q, W q → InRange (atF m0 o) n q) (hc : Saved m m') : TFr m0 m' :=
-  hf.callIn (outs' := fun _ ↦ False) h.hN hl (Nat.le_trans hw (by decide)) keep_cs
+  hf.callIn (outs' := fun _ ↦ False) h.hN hl (Nat.le_trans hw (by native_decide)) keep_cs
     (fun p hp ↦ ⟨slots_le p hp, .inr (hw.trans (slots_ge p hp))⟩) (fun _ hx ↦ hx.elim) (fun _ hx ↦ hx.elim)
     hc (NativeRustcVm.SameOutside.mono hs fun q hx ↦ hx.elim Or.inl (fun hq ↦ .inr (.inl (hW q hq))))
 
@@ -29,7 +29,7 @@ theorem ctx_call (h : P m0) (b : EvalCtx m0 m) {N o n : Nat} (hN : 1712+N ≤ ri
     (hw : ∀ q, W q → InRange (atF m0 o) n q) (hk : ∀ i < 1536, ¬ W (atF m0 48 + BitVec.ofNat 64 i))
     (hc : Saved m m') : EvalCtx m0 m' :=
   ⟨keep_slots h b.fr hN ho hs hw hc, by rw [hc.1 .X19 rfl]; exact b.x19, by rw [hc.1 .X20 rfl]; exact b.x20,
-    keep_call h b.fr hN b.images (n := 1536) (by rw [NativeRustcVm.length_ewsBytes, imgs_length]) (by decide) hs hk⟩
+    keep_call h b.fr hN b.images (n := 1536) (by rw [NativeRustcVm.length_ewsBytes, imgs_length]) (by native_decide) hs hk⟩
 
 /-- The arithmetic blocks write only the scratch, not the ordered image array. -/
 theorem eval_block [Labels] (h : P m0) (b : EvalCtx m0 m) {S : SState} (hm : Match (envT m0 m) S m')
@@ -38,7 +38,7 @@ theorem eval_block [Labels] (h : P m0) (b : EvalCtx m0 m) {S : SState} (hm : Mat
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off+w.n ≤ 1632 ∧ (w.off+w.n ≤ 48 ∨ 1584 ≤ w.off)) : EvalCtx m0 m' :=
   ⟨fr_block h b.fr hm hsp h27 h28 (fun w hw' ↦ ⟨(hw w hw').1, (hw w hw').2.1⟩),
     (hm.regs .X19 _ h19).trans b.x19, (hm.regs .X20 _ h20).trans b.x20,
-    keep_block h b.fr hm b.images (n := 1536) (by rw [NativeRustcVm.length_ewsBytes, imgs_length]) (by decide)
+    keep_block h b.fr hm b.images (n := 1536) (by rw [NativeRustcVm.length_ewsBytes, imgs_length]) (by native_decide)
       (fun w hh ↦ ⟨(hw w hh).1, (hw w hh).2.2⟩)⟩
 
 /-- A witness copied by three limb stores into the scratch area. -/
@@ -66,10 +66,10 @@ theorem call_sq (h : P m0) (b : EvalCtx m0 m)
       SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m ewSqIterStack) ewSqIterStack q ∨
         InRange (atF m0 a) 24 q ∨ InRange (atF m0 c) 24 q) →
       Eventually (step1 Host.exe) R ⟨m',next⟩) : Eventually (step1 Host.exe) R ⟨m,pc⟩ := by
-  have hN : 1712 + ewSqIterStack ≤ ringTargetStack := by decide
+  have hN : 1712 + ewSqIterStack ≤ ringTargetStack := by native_decide
   have argA := h.argF b.fr ha hN
   have argC := h.argF b.fr hc hN
-  refine call_then hpc hs ⟨b.fr.stackOk h.st (by decide) hN, e0 ▸ argA.1, e0 ▸ argA.2, e2 ▸ argC.1, e2 ▸ argC.2⟩
+  refine call_then hpc hs ⟨b.fr.stackOk h.st (by native_decide) hN, e0 ▸ argA.1, e0 ▸ argA.2, e2 ▸ argC.1, e2 ▸ argC.2⟩
     fun st hpc' hq ↦ ?_
   have he := hq.1 x (e2 ▸ hx)
   rw [e0,e1] at he
@@ -104,22 +104,22 @@ theorem step_poly (h : P m0) (b : EvalCtx m0 m)
     (fun w hw' ↦ by
       rw [hw] at hw'
       simp only [List.mem_cons,List.not_mem_nil,or_false] at hw'
-      rcases hw' with rfl | rfl | rfl <;> decide)
-  have hzc : NativeRustcVm.EWAt st.data.dmem (atF m0 24) z := copy_scratch hm (src := 1608) (dst := 24) (by decide) hw hz
+      rcases hw' with rfl | rfl | rfl <;> native_decide)
+  have hzc : NativeRustcVm.EWAt st.data.dmem (atF m0 24) z := copy_scratch hm (src := 1608) (dst := 24) (by native_decide) hw hz
   have e0 : st.data.regs.X0.toBitVec = atF m0 1608 := (hm.regs .X0 (.ptr 0 1608) h0).trans (eval_ptr m0 m 1608)
   have e1 : st.data.regs.X1.toBitVec = atF m0 48 := (hm.regs .X1 (.ptr 0 48) h1).trans (eval_ptr m0 m 48)
   have e2 : st.data.regs.X2.toNat = 64 := congrArg BitVec.toNat (hm.regs .X2 _ h2)
   have e3 : st.data.regs.X3.toBitVec = atF m0 24 := (hm.regs .X3 (.ptr 0 24) h3).trans (eval_ptr m0 m 24)
-  have hn : 1712 + polyEvalStack ≤ ringTargetStack := by decide
-  have pa := h.argF hb.fr (lo := 48) (n := 1536) (by decide) hn
-  have po := h.argF hb.fr (lo := 1608) (n := 24) (by decide) hn
-  have pz := h.argF hb.fr (lo := 24) (n := 24) (by decide) hn
+  have hn : 1712 + polyEvalStack ≤ ringTargetStack := by native_decide
+  have pa := h.argF hb.fr (lo := 48) (n := 1536) (by native_decide) hn
+  have po := h.argF hb.fr (lo := 1608) (n := 24) (by native_decide) hn
+  have pz := h.argF hb.fr (lo := 24) (n := 24) (by native_decide) hn
   have hpre : PolyEvalPre st.data := by
     unfold PolyEvalPre SliceOk
     rw [e0,e1,e2,e3]
-    exact ⟨hb.fr.stackOk h.st (by decide) hn, by decide, pa, po.1,po.2,pz.1,pz.2,
-      apart_frame_range h (by decide) (by decide) (.inr (by decide)),
-      apart_frame_range h (by decide) (by decide) (.inr (by decide))⟩
+    exact ⟨hb.fr.stackOk h.st (by native_decide) hn, by native_decide, pa, po.1,po.2,pz.1,pz.2,
+      apart_frame_range h (by native_decide) (by native_decide) (.inr (by native_decide)),
+      apart_frame_range h (by native_decide) (by native_decide) (.inr (by native_decide))⟩
   refine call_then hpc hs hpre fun st' hpc' hq ↦ ?_
   have hh : SameOutside st.data.dmem st'.data.dmem fun q ↦ InRange (stackBelow st.data polyEvalStack) polyEvalStack q ∨
       InRange (atF m0 1608) 24 q := by
@@ -128,9 +128,9 @@ theorem step_poly (h : P m0) (b : EvalCtx m0 m)
     rw [e0]
     exact fun hh ↦ hq' (hh.elim Or.inr Or.inl)
   have hb' := ctx_call h hb hn (by decide : 1608+24 ≤ 1632) hh (fun _ h ↦ h)
-    (fun j hj ↦ avoid_range h (o := 48) (n := 1536) (lo := 1608) (k := 24) (by decide) (by decide) (.inl (by decide)) hj) hq.2.2
-  have hz' := keep_call h hb.fr hn hzc (n := 24) (NativeRustcVm.length_ewBytes _).le (by decide) hh
-    (fun j hj ↦ avoid_range h (o := 24) (n := 24) (lo := 1608) (k := 24) (by decide) (by decide) (.inl (by decide)) hj)
+    (fun j hj ↦ avoid_range h (o := 48) (n := 1536) (lo := 1608) (k := 24) (by native_decide) (by native_decide) (.inl (by native_decide)) hj) hq.2.2
+  have hz' := keep_call h hb.fr hn hzc (n := 24) (NativeRustcVm.length_ewBytes _).le (by native_decide) hh
+    (fun j hj ↦ avoid_range h (o := 24) (n := 24) (lo := 1608) (k := 24) (by native_decide) (by native_decide) (.inl (by native_decide)) hj)
   have hout := hq.1
   unfold slice at hout
   rw [e0,e1,e2,e3,NativeRustcVm.ewOf_of_ewAt hzc,
@@ -163,24 +163,24 @@ theorem step_sq2 (h : P m0) (b : EvalCtx m0 m)
     change (st.data.regs.getXReg .X1).toBitVec.toNat = _
     rw [hm.regs .X1 (.lit count) h1]
     exact Nat.mod_eq_of_lt hcnt
-  refine call_sq h hb hs (a := 1584) (c := 1608) (lo := 1584) (n := 48) (by decide) (by decide)
-    (by decide) ?_ ?_ hpc ((hm.regs .X0 (.ptr 0 1584) h0).trans (eval_ptr m0 m 1584)) e1
+  refine call_sq h hb hs (a := 1584) (c := 1608) (lo := 1584) (n := 48) (by native_decide) (by native_decide)
+    (by native_decide) ?_ ?_ hpc ((hm.regs .X0 (.ptr 0 1584) h0).trans (eval_ptr m0 m 1584)) e1
     ((hm.regs .X2 (.ptr 0 1608) h2).trans (eval_ptr m0 m 1608)) (by rw [hd]; exact hx)
     fun m' hC hy hc hh ↦ ?_
   · intro q hq
     rcases hq with hq | hq
-    · exact range_sub h (a := 1584) (b := 0) (by decide) (by decide) hq
-    · exact range_sub h (a := 1584) (b := 24) (by decide) (by decide) hq
+    · exact range_sub h (a := 1584) (b := 0) (by native_decide) (by native_decide) hq
+    · exact range_sub h (a := 1584) (b := 24) (by native_decide) (by native_decide) hq
   · intro j hj
     rintro (hh | hh)
-    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1584+24 ≤ 1712) (.inl (by decide)) hj hh
-    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by decide)) hj hh
+    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1584+24 ≤ 1712) (.inl (by native_decide)) hj hh
+    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by native_decide)) hj hh
   · refine cont m' hC ?_ hy fun r hr ↦ (hc r hr).trans (UInt64.toBitVec_inj.mp (hm.regs r _ (hrg r hr)))
-    refine keep_call h hb.fr (by decide) (n := 24) (by rw [hd]; exact hz)
-      (NativeRustcVm.length_ewBytes _).le (by decide) hh fun j hj hh' ↦ ?_
+    refine keep_call h hb.fr (by native_decide) (n := 24) (by rw [hd]; exact hz)
+      (NativeRustcVm.length_ewBytes _).le (by native_decide) hh fun j hj hh' ↦ ?_
     rcases hh' with hh' | hh'
-    · exact avoid_range h (by decide : 24+24 ≤ 1712) (by decide : 1584+24 ≤ 1712) (.inl (by decide)) hj hh'
-    · exact avoid_range h (by decide : 24+24 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by decide)) hj hh'
+    · exact avoid_range h (by decide : 24+24 ≤ 1712) (by decide : 1584+24 ≤ 1712) (.inl (by native_decide)) hj hh'
+    · exact avoid_range h (by decide : 24+24 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by native_decide)) hj hh'
 
 theorem step_mul (h : P m0) (b : EvalCtx m0 m)
     (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
@@ -209,11 +209,11 @@ theorem step_mul (h : P m0) (b : EvalCtx m0 m)
     · simpa [Sym.eval, BinOp.apply, Env.ofMachine_regs,b.x20] using hm.regs .X1 _ h1
     · simpa [Sym.eval, Env.ofMachine_regs,b.x20] using hm.regs .X1 _ h1
   have e2 : st.data.regs.X2.toBitVec = atF m0 1584 := (hm.regs .X2 (.ptr 0 1584) h2).trans (eval_ptr m0 m 1584)
-  have hn : 1712+ewMulStack ≤ ringTargetStack := by decide
-  have a0 := h.argF hb.fr (lo := 0) (n := 24) (by decide) hn
-  have a1 := h.argExt hb.fr h.f h.fs (lo := 24*p) (n := 24) (by omega) (by decide) hn
-  have a2 := h.argF hb.fr (lo := 1584) (n := 24) (by decide) hn
-  refine call_then hpc hs ⟨hb.fr.stackOk h.st (by decide) hn,e0 ▸ a0.1,e0 ▸ a0.2,e1 ▸ a1.1,e1 ▸ a1.2,e2 ▸ a2.1,e2 ▸ a2.2⟩
+  have hn : 1712+ewMulStack ≤ ringTargetStack := by native_decide
+  have a0 := h.argF hb.fr (lo := 0) (n := 24) (by native_decide) hn
+  have a1 := h.argExt hb.fr h.f h.fs (lo := 24*p) (n := 24) (by omega) (by native_decide) hn
+  have a2 := h.argF hb.fr (lo := 1584) (n := 24) (by native_decide) hn
+  refine call_then hpc hs ⟨hb.fr.stackOk h.st (by native_decide) hn,e0 ▸ a0.1,e0 ▸ a0.2,e1 ▸ a1.1,e1 ▸ a1.2,e2 ▸ a2.1,e2 ▸ a2.2⟩
     fun st' hpc' hq ↦ ?_
   have hf : NativeRustcVm.EWAt st.data.dmem st.data.regs.X1.toBitVec ((fl m0).getD p 0) := by
     rw [e1,fl_get hp]
@@ -227,9 +227,9 @@ theorem step_mul (h : P m0) (b : EvalCtx m0 m)
     rw [e0]
     exact fun hh ↦ hq' (hh.elim Or.inr Or.inl)
   have hb' := ctx_call h hb hn (by decide : 0+24 ≤ 1632) hh (fun _ h ↦ h)
-    (fun j hj ↦ avoid_range h (o := 48) (n := 1536) (lo := 0) (k := 24) (by decide) (by decide) (.inr (by decide)) hj) hq.2.2
+    (fun j hj ↦ avoid_range h (o := 48) (n := 1536) (lo := 0) (k := 24) (by native_decide) (by native_decide) (.inr (by native_decide)) hj) hq.2.2
   have hz' := keep_call h hb.fr hn (o := 24) (n := 24) (by rw [hd]; exact hz) (NativeRustcVm.length_ewBytes _).le
-    (by decide) hh (fun j hj ↦ avoid_range h (o := 24) (n := 24) (lo := 0) (k := 24) (by decide) (by decide) (.inr (by decide)) hj)
+    (by native_decide) hh (fun j hj ↦ avoid_range h (o := 24) (n := 24) (lo := 0) (k := 24) (by native_decide) (by native_decide) (.inr (by native_decide)) hj)
   cases st' with
   | mk d pc =>
     cases hpc'

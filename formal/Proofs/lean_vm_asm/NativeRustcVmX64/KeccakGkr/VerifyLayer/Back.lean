@@ -53,7 +53,7 @@ theorem back_run (hp : Placed code k)
     h6.slicePtr h6.tape fun df hb hw hpw ht hf ↦ ?_
   have keepW {o : Nat} {w : UInt64} (h1 : 112 ≤ o) (h2 : o + 8 ≤ 3928)
       (h3 : o + 8 ≤ 136 ∨ 144 ≤ o) (hw : WordAt dl.dmem (backLoc m o) w) :
-      WordAt df.dmem (backLoc m o) w := (hf o 8 h1 h2 h3).word hw (by decide)
+      WordAt df.dmem (backLoc m o) w := (hf o 8 h1 h2 h3).word hw (by native_decide)
   have hb' : Body m (outs m) 8 df := ⟨hb.fr, NativeRustcVm.SameOutside.mono hb.same fun q hq ↦
     hq.elim .inl (fun hq ↦ .inr (weights_outs (geo_of hpre) q hq))⟩
   refine tail hp hpre hmul hlt hmemcpy hext h6.live.cap hr7 {
@@ -61,23 +61,23 @@ theorem back_run (hp : Placed code k)
     tape := ht
     chi := hw
     chiPtr := hpw
-    scratch := keepW (by decide) (by decide) (by decide) h6.live.args.scratch
-    claim := keepW (by decide) (by decide) (by decide) h6.live.args.claim
-    weights := keepW (by decide) (by decide) (by decide) h6.live.args.weights
-    point := keepW (by decide) (by decide) (by decide) h6.live.args.point
-    muPtr := keepW (by decide) (by decide) (by decide) h6.live.args.mu
-    pointCount := by rw [h6.live.psz]; exact keepW (by decide) (by decide) (by decide) h6.live.pointCount
-    mu := (hf 2352 392 (by decide) (by decide) (by decide)).buf h6.live.mu
-    pt := (hf 1368 720 (by decide) (by decide) (by decide)).ews h6.live.point (by
+    scratch := keepW (by native_decide) (by native_decide) (by native_decide) h6.live.args.scratch
+    claim := keepW (by native_decide) (by native_decide) (by native_decide) h6.live.args.claim
+    weights := keepW (by native_decide) (by native_decide) (by native_decide) h6.live.args.weights
+    point := keepW (by native_decide) (by native_decide) (by native_decide) h6.live.args.point
+    muPtr := keepW (by native_decide) (by native_decide) (by native_decide) h6.live.args.mu
+    pointCount := by rw [h6.live.psz]; exact keepW (by native_decide) (by native_decide) (by native_decide) h6.live.pointCount
+    mu := (hf 2352 392 (by native_decide) (by native_decide) (by native_decide)).buf h6.live.mu
+    pt := (hf 1368 720 (by native_decide) (by native_decide) (by native_decide)).ews h6.live.point (by
       simpa using Nat.mul_le_mul_left 24 h6.live.cap)
-    beta := (hf 552 24 (by decide) (by decide) (by decide)).ew h6.beta
-    t0Lo := keepW (by decide) (by decide) (by decide) h6.t0Lo
-    t0Mid := keepW (by decide) (by decide) (by decide) h6.t0Mid
-    t0Hi := keepW (by decide) (by decide) (by decide) h6.t0Hi
-    t1Lo := keepW (by decide) (by decide) (by decide) h6.t1Lo
-    t1Mid := keepW (by decide) (by decide) (by decide) h6.t1Mid
-    t1Hi := keepW (by decide) (by decide) (by decide) h6.t1Hi
-    t2 := (hf 264 24 (by decide) (by decide) (by decide)).ew h6.t2 }
+    beta := (hf 552 24 (by native_decide) (by native_decide) (by native_decide)).ew h6.beta
+    t0Lo := keepW (by native_decide) (by native_decide) (by native_decide) h6.t0Lo
+    t0Mid := keepW (by native_decide) (by native_decide) (by native_decide) h6.t0Mid
+    t0Hi := keepW (by native_decide) (by native_decide) (by native_decide) h6.t0Hi
+    t1Lo := keepW (by native_decide) (by native_decide) (by native_decide) h6.t1Lo
+    t1Mid := keepW (by native_decide) (by native_decide) (by native_decide) h6.t1Mid
+    t1Hi := keepW (by native_decide) (by native_decide) (by native_decide) h6.t1Hi
+    t2 := (hf 264 24 (by native_decide) (by native_decide) (by native_decide)).ew h6.t2 }
 
 end
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

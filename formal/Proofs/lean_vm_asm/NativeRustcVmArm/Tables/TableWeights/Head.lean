@@ -50,7 +50,7 @@ theorem adjust (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
     fun v hv pcv ↦ ?_
   have x20 : rg v.data .X20 = rg st.data .X20 :=
     (hv.regs .X20 (.ptr 1 0) rfl).trans ((eval_ptr (i := 1) rfl).trans p.cursor.x20.symm)
-  have hvp := keepHead hst p hv hwf (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  have hvp := keepHead hst p hv hwf (by native_decide) (by native_decide) (by native_decide)
     rfl rfl x20 (hv.regs .X21 _ rfl)
   have x24 : rg v.data .X24 = (ch m0 c).c1.toBitVec :=
     (hv.regs .X24 (.load 1 8 8) rfl).trans (inputLoad (m0 := m0) hpt 1)
@@ -73,7 +73,7 @@ theorem adjust (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
       refine (hu.regs .X21 (.ptr 1 16) rfl).trans ?_
       change off (off (ep m0) (24 * c)) 16 = rg v.data .X21
       rw [hvp.cursor.x21, off_off]
-    have hup := keepHead hst hvp hu hwe (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    have hup := keepHead hst hvp hu hwe (by native_decide) (by native_decide) (by native_decide)
       rfl rfl (hu.regs .X20 _ rfl) x21
     simp only [PcOk] at pcu
     refine cont u (pcu.trans (by rw [Nat.add_assoc, b2_next])) hup
@@ -95,7 +95,7 @@ theorem adjust (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
     have hwv := wfFrame hst hvp.live.frame.kept
     refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwv pc11
       (matchFrame hst hvp.live.frame) fun u hu pcu ↦ ?_
-    have hup := keepHead hst hvp hu hwv (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    have hup := keepHead hst hvp hu hwv (by native_decide) (by native_decide) (by native_decide)
       rfl rfl (hu.regs .X20 _ rfl) (hu.regs .X21 _ rfl)
     simp only [PcOk] at pcu
     have he0 := E_none (m0 := m0) h

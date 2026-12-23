@@ -217,7 +217,7 @@ def gkrReads : ℕ → ℕ → ℕ
 def gkrReadsBound : ℕ := gkrReads 36 0
 
 /-- The GKR walk over at most `36` levels reads at most `gkrReadsBound`. -/
-theorem gkrReads_le : ∀ D ≤ 36, gkrReads D 0 ≤ gkrReadsBound := by decide
+theorem gkrReads_le : ∀ D ≤ 36, gkrReads D 0 ≤ gkrReadsBound := by native_decide
 
 /-- The bus phase. -/
 def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + 1
@@ -454,7 +454,7 @@ theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     intro x hx
     simp only [keccakVirtualColumns, List.mem_map] at hx
     obtain ⟨_, -, rfl⟩ := hx
-    have : 5 ≤ globalColumnBases.getD opKeccak 0 := by decide
+    have : 5 ≤ globalColumnBases.getD opKeccak 0 := by native_decide
     omega
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
   simp only [List.getElem_zipWith] at hcol
@@ -522,10 +522,10 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
     Reads (verifyKeccak logSteps inst output inputs) (keccakReads 27 30) fun _ ↦ True := by
   have hL : (inst.drop 4).length + keccakSegmentBits ≤ 27 := by
     simp only [List.length_drop, keccakSegmentBits]
-    have : log2Ceil keccakSegments = 1 := by decide
+    have : log2Ceil keccakSegments = 1 := by native_decide
     omega
   have hr3 : roundReads 3 = 2 := rfl
-  have hs : qkeccakSlotBits = 6 := by decide
+  have hs : qkeccakSlotBits = 6 := by native_decide
   unfold verifyKeccak
   refine Reads.seq (Reads.sampleN _) (fun segment hseg ↦
       Reads.seq Reads.readE (fun committed _ ↦ ?_) ?_) ?_
@@ -681,7 +681,7 @@ theorem ladder_reads (μ logInvRate : ℕ) (levels : List Whir.Level)
   by_cases hadm : Whir.Admissible μ logInvRate
   · have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
         ∀ levels, Whir.ladder μ r = some levels → whirReads μ levels ≤ whirReadsBound := by
-      decide +kernel
+      native_decide
     exact key μ (Nat.lt_succ_of_le hadm.2.1) logInvRate (Nat.lt_succ_of_le hadm.2.2.2)
       hadm levels h
   · simp [Whir.ladder, hadm] at h
@@ -731,7 +731,7 @@ theorem reads_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : Lis
 end Phases
 
 /-- The reads, evaluated: at most `8192`. -/
-theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by decide +kernel
+theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by native_decide
 
 /-- **The deferring verifier reads at most `8192` scalars of a child's proof.** -/
 theorem childStream_le (bytecode : List K) (iv : Digest256) (child : Node.Child) :

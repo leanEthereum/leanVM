@@ -41,11 +41,11 @@ theorem keeps_inpIndexD : ∀ (j : ℕ) (d : Dict), Keeps [tagInp] d (inpIndexD 
     rw [inpIndexD]
     split_ifs
     · exact keeps_inpIndexD j d
-    · exact (Keeps.set (by decide) List.mem_cons_self _ _ _).trans (keeps_inpIndexD j _)
+    · exact (Keeps.set (by native_decide) List.mem_cons_self _ _ _).trans (keeps_inpIndexD j _)
 
 theorem sameNodes_inpIndexD (j : ℕ) (d : Dict) (k : ℕ) :
     (inpIndexD j d).get (tagKey tagNode k) = d.get (tagKey tagNode k) :=
-  keeps_inpIndexD j d tagNode (by decide) (by decide) k
+  keeps_inpIndexD j d tagNode (by native_decide) (by native_decide) k
 
 theorem nodeD_inpIndexD (j : ℕ) (d : Dict) : nodeD (inpIndexD j d) = nodeD d := by
   funext i
@@ -64,9 +64,9 @@ theorem inpIndexD_some : ∀ (j : ℕ) (d : Dict) (k : ℕ),
       · exact .inr ⟨i, h0, by omega, hk, h⟩
     · set d' := d.set (tagKey tagInp (d.get (nodeKey j 1))) (j + 1)
       have hn : ∀ i, d'.get (nodeKey i 1) = d.get (nodeKey i 1) := fun i ↦
-        get_set_ne_tag d (by decide) (by decide) (by decide) _ _ _
+        get_set_ne_tag d (by native_decide) (by native_decide) (by native_decide) _ _ _
       rcases inpIndexD_some j d' k with h | ⟨i, h0, hi, hk, h⟩
-      · rw [h, get_set_tagKey d (by decide) (by decide)]
+      · rw [h, get_set_tagKey d (by native_decide) (by native_decide)]
         by_cases hk : k = d.get (nodeKey j 1)
         · exact .inr ⟨j, by omega, by omega, hk.symm, by simp [hk]⟩
         · exact .inl (by simp [hk])
@@ -88,13 +88,13 @@ theorem get_inpIndexD {d : Dict} {n : ℕ} (hw : WF d n) :
     · omega
     · set d'' := d'.set (tagKey tagInp (d'.get (nodeKey j 1))) (j + 1)
       have hn'' : ∀ a, d''.get (nodeKey a 1) = d'.get (nodeKey a 1) := fun a ↦
-        get_set_ne_tag d' (by decide) (by decide) (by decide) _ _ _
-      have hd'' : nodeD d'' = nodeD d' := nodeD_set (by decide) (by decide) _ _ _
+        get_set_ne_tag d' (by native_decide) (by native_decide) (by native_decide) _ _ _
+      have hd'' : nodeD d'' = nodeD d' := nodeD_set (by native_decide) (by native_decide) _ _ _
       rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
       · exact get_inpIndexD hw j d'' (by omega) (hd''.trans hd)
           (fun a ha han ↦ (hn'' a).trans (hk a ha han)) i h0 hi
       · rcases inpIndexD_some i d'' (d.get (nodeKey i 1)) with h | ⟨a, ha, hai, hka, h⟩
-        · rw [h, get_set_tagKey d' (by decide) (by decide), hk i h0 (by omega)]
+        · rw [h, get_set_tagKey d' (by native_decide) (by native_decide), hk i h0 (by omega)]
           simp
         · rw [hn'', hk a ha (by omega)] at hka
           exact absurd (hraw a ha (by omega) i h0 (by omega) hka) (by omega)
@@ -203,7 +203,7 @@ theorem walkD_sound {d : Dict} {n : ℕ} (hw : WF d n) (hf : Fresh d tagInp) {d'
     have hR : rate = 136 := rfl
     have hl : data.length < rate := by
       rw [Nat.div_eq_zero_iff] at hk
-      exact hk.resolve_left (by decide)
+      exact hk.resolve_left (by native_decide)
     have hp := RpmVcv.length_padBlock data hl
     obtain ⟨hj, hb⟩ := pathBytesD_pathStepD hw hf hd (by rw [hp]; rfl) h
     refine ⟨hj, ?_⟩
@@ -306,7 +306,7 @@ theorem walkD_complete {d : Dict} {n : ℕ} (hw : WF d n) {d' : Dict} (hd : d' =
     have hR : rate = 136 := rfl
     have hl : data.length < rate := by
       rw [Nat.div_eq_zero_iff] at hk
-      exact hk.resolve_left (by decide)
+      exact hk.resolve_left (by native_decide)
     have hp := RpmVcv.length_padBlock data hl
     rw [keccakPadded, hk] at he
     simp only [Nat.mul_zero, List.take_zero, List.drop_zero, List.nil_append] at he

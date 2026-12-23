@@ -44,7 +44,7 @@ private theorem restore (hp : Placed code k) (h : KeccakOpenPre a s inst first c
   obtain ⟨hwf, hm0⟩ := frame_match h H.fixed.body
   have ln : env.load 0 104 8 = BitVec.ofNat 64 (v + 1) := load_word H.next
   refine exec_at (b17_in_code.trans hp.1 (by simp [b17])) word17 hwf hpc hm0 fun u hm hpU ↦ .done _ ?_
-  have hb := H.fixed.body.of_block hm0 hm hwf rfl all_slots (by decide)
+  have hb := H.fixed.body.of_block hm0 hm hwf rfl all_slots (by native_decide)
   have hd : u.data.dmem = st.data.dmem := hm.dmem_eq hwf rfl
   have F := H.fixed.advance h (hiw.trans wordCount.symm) hs hin hb
     (by rw [hd]; exact fun _ hh ↦ hh) (by rw [hd]; exact fun _ _ ↦ rfl)
@@ -81,12 +81,12 @@ private theorem word_step (hp : Placed code k) (h : KeccakOpenPre a s inst first
   have F' := F.advance h (hiw.trans wordCount.symm) hs hin Y.body hk
     (NativeRustcVm.SameOutside.mono hw (fun _ z ↦ .inl z))
   have S' := S.keep_bits h hw
-  have Ix' := word_keep_bits h (by decide) Ix hw
+  have Ix' := word_keep_bits h (by native_decide) Ix hw
   let env := frameEnv m y.data
   obtain ⟨hwf, hm0⟩ := frame_match h Y.body
   have li : env.load 0 120 8 = BitVec.ofNat 64 v := load_word Ix'
   refine exec_at (b27_in_code.trans hp.1 (by simp [b27])) word27 hwf hpcY hm0 fun z mz hpZ ↦ ?_
-  have bZ := Y.body.of_block hm0 mz hwf rfl all_slots (by decide)
+  have bZ := Y.body.of_block hm0 mz hwf rfl all_slots (by native_decide)
   have dZ : z.data.dmem = y.data.dmem := mz.dmem_eq hwf rfl
   have FZ := F'.advance h (hiw.trans wordCount.symm) hs hin bZ
     (by rw [dZ]; exact fun _ hh ↦ hh) (by rw [dZ]; exact fun _ _ ↦ rfl)
@@ -124,7 +124,7 @@ private theorem word_step (hp : Placed code k) (h : KeccakOpenPre a s inst first
     obtain ⟨wfW, hmW⟩ := frame_match h W.body
     refine exec_at (b34_in_code.trans hp.1 (by simp [b34])) word34 wfW hpW hmW
       fun out mo hpo ↦ .done _ ?_
-    have hb := W.body.of_block hmW mo wfW rfl all_slots (by decide)
+    have hb := W.body.of_block hmW mo wfW rfl all_slots (by native_decide)
     have hd : out.data.dmem = w.data.dmem := mo.dmem_eq wfW rfl
     have fO := fW.advance h (hiw.trans wordCount.symm) hs hin hb
       (by rw [hd]; exact fun _ hh ↦ hh) (by rw [hd]; exact fun _ _ ↦ rfl)
@@ -170,7 +170,7 @@ theorem windows_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
       Fixed a m t p sl gamma value iw slots inputs u.data ∧ Check.Ready m gamma value u.data ∧
       EWsAt u.data.dmem (comRowA m) (addInputWindows gamma iw slots row).toList) st := by
   have hiw : iw.size = 27 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  exact loop hp h hmul hkmul hiw hs hin hrow 0 (by decide) hpc
+  exact loop hp h hmul hkmul hiw hs hin hrow 0 (by native_decide) hpc
     ⟨⟨H.body, H.data, H.w56, H.w64, H.w72, H.w88, H.w112, H.iw, H.slots, H.inputRow⟩,
       congrArg UInt64.toBitVec H.x9, H.x22, H.row⟩
 

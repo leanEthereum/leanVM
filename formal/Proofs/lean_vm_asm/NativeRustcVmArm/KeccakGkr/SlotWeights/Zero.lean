@@ -90,7 +90,7 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
   have mm := Bus.match_frame h.stack frame_le rfl p.frame.sp
   refine exec_then (b1_in_code.trans hp.1 (by simp [b1])) e1 fw mm fun st hm hpc ↦ ?_
   have hb : Body m0 st.data := Fr.ofBlockW p.frame mm hm fw rfl rfl (by simp) rfl frame_le hn savedSlots_le
-    (fun w hw ↦ Or.inl (by revert w; decide))
+    (fun w hw ↦ Or.inl (by revert w; native_decide))
   have hz : SBool.eval (Env.ofMachine m [(fb m0, 368)]) (.not (.cmp .eq .W64 (.reg .X0) (.lit 1))) = false := by
     sym_simp
     rw [Env.ofMachine_regs, show m.regs.getXReg .X0 = 1 from p.x0]
@@ -107,15 +107,15 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
         (fun w hw ↦ Or.inl (by simp at hw; subst w; simp))
   have hs : NativeRustcVm.WordAt st.data.dmem (localAddr m0 64) m0.regs.X3 := by
     have e : NativeRustcVm.Layout.Same m.dmem st.data.dmem (localAddr m0 64) 8 := by
-      simpa only [NativeRustcVm.addr_add_add] using hsame.sub (o := 48) (k := 8) (by decide)
-    exact NativeRustcVm.Layout.WordAt.of_same p.slotAddr e (by decide)
+      simpa only [NativeRustcVm.addr_add_add] using hsame.sub (o := 48) (k := 8) (by native_decide)
+    exact NativeRustcVm.Layout.WordAt.of_same p.slotAddr e (by native_decide)
   have ksz : (eqKernel segment).size = 2 := by rw [NativeVm.Math.Keccak.eqKernel_size, h.segSize]; rfl
   have hk : NativeRustcVm.EWsAt st.data.dmem (localAddr m0 80) (eqKernel segment).toList := by
     have e : NativeRustcVm.Layout.Same m.dmem st.data.dmem (localAddr m0 80) 48 := by
-      simpa only [NativeRustcVm.addr_add_add] using hsame.sub (o := 64) (k := 48) (by decide)
+      simpa only [NativeRustcVm.addr_add_add] using hsame.sub (o := 64) (k := 48) (by native_decide)
     exact NativeRustcVm.Layout.BytesAt.of_same p.kernel e (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, ksz])
-  have ht := Bus.wordAt_write hm (r := 0) (o := 8) (v := .reg .X0) rfl (by decide) (by decide)
+  have ht := Bus.wordAt_write hm (r := 0) (o := 8) (v := .reg .X0) rfl (by native_decide) (by native_decide)
   have ht1 : NativeRustcVm.WordAt st.data.dmem (localAddr m0 8) 1 := by
     simpa only [Sym.eval, Env.ofMachine_regs, show m.regs.getXReg .X0 = 1 from p.x0,
       UInt64.ofBitVec_toBitVec] using ht
@@ -135,13 +135,13 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
   have hmatch : Match env zeroS st.data := Bus.Gkr.match_frameW h.stack frame_le rfl hb.sp r22
   have sl : env.load 0 64 8 = (slotsA m0) := load_word hs
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) e2 hwf pc1 hmatch fun st2 hm2 pc2 ↦ ?_
-  have hw := zero_writes hm2 (by decide)
+  have hw := zero_writes hm2 (by native_decide)
   have hb2 : Body m0 st2.data := Fr.ofBlockW hb hmatch hm2 hwf rfl rfl (by simp) rfl frame_le hn savedSlots_le
     (fun w hw' ↦ by
       rcases hw w hw' with ⟨hw1, hw2⟩ | ⟨hw1, hw2⟩
       · exact Or.inl ⟨hw1, by omega, fun q hq ↦ Or.inl (Nat.le_trans hw2 (by
           simp only [savedSlots, List.mem_cons, List.not_mem_nil, or_false] at hq
-          rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide))⟩
+          rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide))⟩
       · refine Or.inr ⟨by omega, fun b n hbn ↦ ?_⟩
         rw [hw1] at hbn
         have e : b = rowA m0 ∧ n = 1536 := by
@@ -149,18 +149,18 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
           simpa using hbn.symm
         obtain ⟨rfl, rfl⟩ := e
         exact ⟨hw2, fun _ hj ↦ NativeRustcVm.inRange_add hj (by have := (row_ok h).2; omega)⟩)
-  have w8 := kept_word hm2 hwf (o := 8) (by decide) (by decide) ht1
-  have w64 := kept_word hm2 hwf (o := 64) (by decide) (by decide) hs
+  have w8 := kept_word hm2 hwf (o := 8) (by native_decide) (by native_decide) ht1
+  have w64 := kept_word hm2 hwf (o := 64) (by native_decide) (by native_decide) hs
   have w16 := zero_word hm2 (o := 16) (v := .bin .add .W64 (.load 0 64 8) (.lit 600))
-    rfl (by decide) (by decide +kernel)
+    rfl (by native_decide) (by native_decide)
   have w24 := zero_word hm2 (o := 24) (v := .bin .sub .W64 whole (.lit 25))
-    rfl (by decide) (by decide +kernel)
-  have w32 := zero_word hm2 (o := 32) (v := .ptr 1 16) rfl (by decide) (by decide +kernel)
+    rfl (by native_decide) (by native_decide)
+  have w32 := zero_word hm2 (o := 32) (v := .ptr 1 16) rfl (by native_decide) (by native_decide)
   have w40 := zero_word hm2 (o := 40)
     (v := .bin .add .W64 (.bin .mul .W64 whole (.lit 24)) (.load 0 64 8))
-    rfl (by decide) (by decide +kernel)
-  have w48 := zero_word hm2 (o := 48) (v := whole) rfl (by decide) (by decide +kernel)
-  have w56 := zero_word hm2 (o := 56) (v := remainder) rfl (by decide) (by decide +kernel)
+    rfl (by native_decide) (by native_decide)
+  have w48 := zero_word hm2 (o := 48) (v := whole) rfl (by native_decide) (by native_decide)
+  have w56 := zero_word hm2 (o := 56) (v := remainder) rfl (by native_decide) (by native_decide)
   have hkeep : NativeRustcVm.Layout.Same st.data.dmem st2.data.dmem (localAddr m0 80) 48 :=
     NativeRustcVm.Layout.Same.of_sameOutside (hm2.sameOutside hwf) fun i hi ↦ by
       rw [NativeRustcVm.addr_add_add]
@@ -187,7 +187,7 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
         simp only [whole, remainder]
         sym_simp
         rw [reg23]
-        rcases h.slotSizes with e | e <;> rw [e] <;> decide
+        rcases h.slotSizes with e | e <;> rw [e] <;> native_decide
       rw [he, UInt64.ofBitVec_toBitVec] at w24
       exact w24
     · exact w32
@@ -203,14 +203,14 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
         simp only [whole, remainder]
         sym_simp
         rw [reg23]
-        rcases h.slotSizes with e | e <;> rw [e] <;> decide
+        rcases h.slotSizes with e | e <;> rw [e] <;> native_decide
       rw [he, UInt64.ofBitVec_toBitVec] at w48
       exact w48
     · have he : remainder.eval env = 0#64 := by
         simp only [remainder]
         sym_simp
         rw [reg23]
-        rcases h.slotSizes with e | e <;> rw [e] <;> decide
+        rcases h.slotSizes with e | e <;> rw [e] <;> native_decide
       rw [he] at w56
       exact w56
     · exact w64
@@ -224,7 +224,7 @@ theorem initializeRow (hp : Placed code k) (h : Context m0 segment weights slots
     change NativeRustcVm.EWAt st2.data.dmem (cell (rowA m0) i)
       ((NativeRustcVm.KeccakGkr.slotRowPrefix (eqKernel segment) weights slots 0).getD i 0)
     rw [slotRowPrefix_zero _ _ _ hi]
-    exact row_zeros hm2 rfl (by decide +kernel) i hi
+    exact row_zeros hm2 rfl (by native_decide) i hi
 
 end
 

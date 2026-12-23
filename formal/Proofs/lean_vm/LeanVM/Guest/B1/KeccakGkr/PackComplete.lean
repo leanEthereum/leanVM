@@ -260,16 +260,16 @@ def pack8S : List Atom :=
   ((List.range 8).map fun q ↦ Atom.load (.n (pkC q + 15)) (.n 13) q) ++
     [.load (.n 363) (.n 5) 1, .load (.n 365) (.n 5) 12, .load (.n 362) (.n 5) 23]
 
-theorem pack8_chk : Fwd.chk 5 pack8Pre = some 371 := by decide +kernel
+theorem pack8_chk : Fwd.chk 5 pack8Pre = some 371 := by native_decide
 
-theorem pack8_stores : storesOf 5 pack8Pre = pack8S := by decide +kernel
+theorem pack8_stores : storesOf 5 pack8Pre = pack8S := by native_decide
 
 theorem pack8S_round : ∀ q < 8, Atom.load (.n (pkB q)) (.n 9) q ∉ pack8S ∧
     Atom.load (.n (pkB q + 1)) (.n 15) (2 * q) ∉ pack8S ∧
     Atom.load (.n (pkB q + 10)) (.n 15) (2 * q + 1) ∉ pack8S ∧
-    Atom.load (.n (pkC q + 15)) (.n 13) q ∈ pack8S ∧ pkB q + 18 < pkC q := by decide +kernel
+    Atom.load (.n (pkC q + 15)) (.n 13) q ∈ pack8S ∧ pkB q + 18 < pkC q := by native_decide
 
-theorem pack8S_head : ∀ j < 5, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by decide +kernel
+theorem pack8S_head : ∀ j < 5, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by native_decide
 
 theorem pk8_mem_roundS {q : ℕ} (hq : q < 8) : ∀ s ∈ pkRound q, s ∈ pack8Pre := fun _ ha ↦
   List.mem_append_left _ (List.mem_append_right _
@@ -321,24 +321,24 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   have gT : ∀ a, Stmt.atom a ∈ pk8Tail → Good rd pack8S w σ a := fun a ha ↦
     g _ (List.mem_append_right _ ha)
   -- the head
-  have e5 : σ (.n 5) = σ (.n 2) * σ (.n 0) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e6 : σ (.n 6) = σ (.n 0) * σ (.n 0) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e7 : σ (.n 7) = σ (.n 6) * σ (.n 6) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e8 : σ (.n 8) = σ (.n 7) * σ (.n 7) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e9 : σ (.n 9) = σ (.n 3) * σ (.n 8) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e10 : σ (.n 10) = σ (.n 0) * σ (.n 0) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e11 : σ (.n 11) = σ (.n 10) * σ (.n 10) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e12 : σ (.n 12) = σ (.n 11) * σ (.n 11) := good_mul (by decide) (gH _ (by simp [pk8Head]))
-  have e13 : σ (.n 13) = σ (.n 4) * σ (.n 12) := good_mul (by decide) (gH _ (by simp [pk8Head]))
+  have e5 : σ (.n 5) = σ (.n 2) * σ (.n 0) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e6 : σ (.n 6) = σ (.n 0) * σ (.n 0) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e7 : σ (.n 7) = σ (.n 6) * σ (.n 6) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e8 : σ (.n 8) = σ (.n 7) * σ (.n 7) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e9 : σ (.n 9) = σ (.n 3) * σ (.n 8) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e10 : σ (.n 10) = σ (.n 0) * σ (.n 0) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e11 : σ (.n 11) = σ (.n 10) * σ (.n 10) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e12 : σ (.n 12) = σ (.n 11) * σ (.n 11) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
+  have e13 : σ (.n 13) = σ (.n 4) * σ (.n 12) := good_mul (by native_decide) (gH _ (by simp [pk8Head]))
   have v5 : σ (.n 5) = rec * x := by rw [e5, p2, p0]
   have v9 : σ (.n 9) = pp * x ^ 8 := by rw [e9, p3, gen_pow_eight_of _ _ _ _ e6 e7 e8, p0]
   have v13 : σ (.n 13) = pt * x ^ 8 := by rw [e13, p4, gen_pow_eight_of _ _ _ _ e10 e11 e12, p0]
   have v14 : σ (.n 14) = t := load_val (gH (.load (.n 14) (.n 5) 0) (by simp [pk8Head]))
-    (by decide) (by rw [v5]; exact L0)
+    (by native_decide) (by rw [v5]; exact L0)
   have v15 : σ (.n 15) = cur := load_val (gH (.load (.n 15) (.n 5) 11) (by simp [pk8Head]))
-    (by decide) (by rw [v5]; exact L11)
+    (by native_decide) (by rw [v5]; exact L11)
   have v16 : σ (.n 16) = claim := load_val (gH (.load (.n 16) (.n 5) 22) (by simp [pk8Head]))
-    (by decide) (by rw [v5]; exact L22)
+    (by native_decide) (by rw [v5]; exact L22)
   -- the first round's loads and padding run
   have g0 : ∀ s ∈ pkPre 0, GoodS rd pack8S w σ s := fun s hs ↦
     g s (pk8_mem_roundS (q := 0) (by norm_num) s (packRound_mem.2.2.1 s hs))
@@ -417,14 +417,14 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
     have := gT (.frameAddr (.n 363) (vRun 340 13)) (by simp [pk8Tail, addrT])
     simpa [Good, hw] using this
   have e364 : σ (.n 364) = word 65536 0 := gT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
-  have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := good_mul (by native_decide) (gT _ (by simp [pk8Tail]))
   have v365 : σ (.n 365) = cur * gen ^ 16 := by
-    rw [e365, e364, v15, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)]
+    rw [e365, e364, v15, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by native_decide)]
   have e366 : σ (.n 366) = word 2 0 := gT (.const (.n 366) (word 2 0)) (by simp [pk8Tail])
-  have e367 : σ (.n 367) = σ (.n 0) * σ (.n 366) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have e367 : σ (.n 367) = σ (.n 0) * σ (.n 366) := good_mul (by native_decide) (gT _ (by simp [pk8Tail]))
   have e368 : σ (.n 368) = σ (.n 367) + σ (.n 1) := gT (.add (.n 368) (.n 367) (.n 1)) (by simp [pk8Tail])
   have e369 : σ (.n 369) = word 2 0 := gT (.const (.n 369) (word 2 0)) (by simp [pk8Tail])
-  have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := good_mul (by native_decide) (gT _ (by simp [pk8Tail]))
   refine ⟨σ, by rw [p0, p1, p2, p3, p4], ?_, v5, v9, v13, by rw [v14]; exact L0,
     by rw [v15]; exact L11, e363, by rw [e368, e367, e366, p0, p1, word_gen],
     by rw [e370, e369, p0, word_gen]⟩
@@ -434,18 +434,18 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
     · have hm := ha
       simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact holds_mul (by decide) (gH _ hm)
-      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L0)
-      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L11)
-      · exact VerifySub.holds_read (by decide) (gH _ hm) (by rw [v5]; exact L22)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact holds_mul (by native_decide) (gH _ hm)
+      · exact VerifySub.holds_read (by native_decide) (gH _ hm) (by rw [v5]; exact L0)
+      · exact VerifySub.holds_read (by native_decide) (gH _ hm) (by rw [v5]; exact L11)
+      · exact VerifySub.holds_read (by native_decide) (gH _ hm) (by rw [v5]; exact L22)
     · obtain ⟨_, hm, ha⟩ := List.mem_flatten.1 ha
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hm
       exact kq q (List.mem_range.1 hq) a ha
@@ -453,16 +453,16 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
     simp only [pk8Tail, addrT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact frameAddr_of_stateAt (by simp) (by rw [e363]; exact hst) (runOf_cells kr)
-    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, e363]; exact L1)
+    · exact VerifySub.holds_store (by native_decide) (gT _ hm) (by rw [v5, e363]; exact L1)
     · exact e364
-    · exact holds_mul (by decide) (gT _ hm)
-    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, v365]; exact L12)
-    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, kl]; exact L23)
+    · exact holds_mul (by native_decide) (gT _ hm)
+    · exact VerifySub.holds_store (by native_decide) (gT _ hm) (by rw [v5, v365]; exact L12)
+    · exact VerifySub.holds_store (by native_decide) (gT _ hm) (by rw [v5, kl]; exact L23)
     · exact e366
-    · exact holds_mul (by decide) (gT _ hm)
+    · exact holds_mul (by native_decide) (gT _ hm)
     · exact e368
     · exact e369
-    · exact holds_mul (by decide) (gT _ hm)
+    · exact holds_mul (by native_decide) (gT _ hm)
 
 /-! ## The remainder loop's block -/
 
@@ -482,12 +482,12 @@ def packRemS : List Atom :=
   [.load (.n 53) (.n 54) 0, .load (.n 56) (.n 5) 1, .load (.n 58) (.n 5) 12,
     .load (.n 65) (.n 5) 23]
 
-theorem packRem_chk : Fwd.chk 5 packRemPre = some 71 := by decide +kernel
+theorem packRem_chk : Fwd.chk 5 packRemPre = some 71 := by native_decide
 
-theorem packRem_stores : storesOf 5 packRemPre = packRemS := by decide +kernel
+theorem packRem_stores : storesOf 5 packRemPre = packRemS := by native_decide
 
 theorem packRemS_head : ∀ j < 5, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
-  decide +kernel
+  native_decide
 
 set_option maxRecDepth 20000 in
 /-- **The remainder loop's block, completely**: an honest iteration at `x`, and an oracle giving
@@ -515,16 +515,16 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have p3 : σ (.n 3) = pp := pq 3 (by norm_num)
   have p4 : σ (.n 4) = pt := pq 4 (by norm_num)
   have gA : ∀ a, Stmt.atom a ∈ packRemPre → Good rd packRemS w σ a := fun a ha ↦ g _ ha
-  have e5 : σ (.n 5) = σ (.n 2) * σ (.n 0) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have e6 : σ (.n 6) = σ (.n 3) * σ (.n 0) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e5 : σ (.n 5) = σ (.n 2) * σ (.n 0) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
+  have e6 : σ (.n 6) = σ (.n 3) * σ (.n 0) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have v5 : σ (.n 5) = rec * x := by rw [e5, p2, p0]
   have v6 : σ (.n 6) = pp * x := by rw [e6, p3, p0]
   have v7 : σ (.n 7) = r := load_val (gA (.load (.n 7) (.n 6) 0) (by simp [packRemPre]))
-    (by decide) (by rw [v6]; exact lr)
+    (by native_decide) (by rw [v6]; exact lr)
   have v8 : σ (.n 8) = t := load_val (gA (.load (.n 8) (.n 5) 0) (by simp [packRemPre]))
-    (by decide) (by rw [v5]; exact L0)
+    (by native_decide) (by rw [v5]; exact L0)
   have v9 : σ (.n 9) = cur := load_val (gA (.load (.n 9) (.n 5) 11) (by simp [packRemPre]))
-    (by decide) (by rw [v5]; exact L11)
+    (by native_decide) (by rw [v5]; exact L11)
   have m1 : ∀ s ∈ fsNextT (.n 9) 0 10, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hs))))))
@@ -534,9 +534,9 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have mc : ∀ s ∈ challengeT (.n 38) (.n 39) 51, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr hs)
   obtain ⟨v10, -, H1⟩ := fsNext_complete (C := fun _ _ _ ↦ True) (fun s hs ↦ g s (m1 s hs))
-    (by decide) (by rw [v9]; exact lg1)
+    (by native_decide) (by rw [v9]; exact lg1)
   obtain ⟨v19, -, H2⟩ := fsNext_complete (C := fun _ _ _ ↦ True) (fun s hs ↦ g s (m2 s hs))
-    (by decide) (by rw [v9]; exact lg2)
+    (by native_decide) (by rw [v9]; exact lg2)
   have H1' := ((holdsList_atoms (fsNextT_atoms (.n 9) 0 10) True (fun _ ↦ False)).1 (H1 trivial)).1
   have H2' := ((holdsList_atoms (fsNextT_atoms (.n 9) 1 19) True (fun _ ↦ False)).1 (H2 trivial)).1
   have pk1 : FsPackOk σ (.n (9 + 1)) (9 + 1 + 1) dsObserve := (fsNextT_facts (rd := rd) (σ := σ) H1').2
@@ -584,37 +584,37 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
     intro a ha
     have hm := mc _ ha
     simp only [challengeT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl <;> exact holds_of_pure (by decide) (gA _ hm)
+    rcases ha with rfl | rfl | rfl <;> exact holds_of_pure (by native_decide) (gA _ hm)
   obtain ⟨q1, q2, -⟩ := sq2_run (b := 9) (z := 34) (c := 38) pk1 pk2 hz hcap hk (challengeT_facts HC)
   rw [show (9 + 1 : ℕ) = 10 from rfl, show (9 + 10 : ℕ) = 19 from rfl, v10, v19] at q1 q2
   replace q1 : σ (.n 53) = _ := q1
   -- the round's arithmetic and the next record
-  have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have v54 : σ (.n 54) = pt * x := by rw [e54, p4, p0]
   have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := gA (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
   have e56 : σ (.n 56) = tN := by
     have := gA (.frameAddr (.n 56) (vRun 38 13)) (by simp [packRemPre, addrT])
     simpa [Good, hw] using this
   have e57 : σ (.n 57) = word 4 0 := gA (.const (.n 57) (word 4 0)) (by simp [packRemPre])
-  have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have v58 : σ (.n 58) = cur * gen ^ 2 := by
-    rw [e58, e57, v9, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)]
+    rw [e58, e57, v9, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by native_decide)]
   have v59 : σ (.n 59) = claim := load_val (gA (.load (.n 59) (.n 5) 22) (by simp [packRemPre]))
-    (by decide) (by rw [v5]; exact L22)
-  have e60 : σ (.n 60) = σ (.n 55) * σ (.n 10) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+    (by native_decide) (by rw [v5]; exact L22)
+  have e60 : σ (.n 60) = σ (.n 55) * σ (.n 10) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have e61 : σ (.n 61) = σ (.n 59) + σ (.n 60) := gA (.add (.n 61) (.n 59) (.n 60)) (by simp [packRemPre])
-  have e62 : σ (.n 62) = σ (.n 53) * σ (.n 53) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e62 : σ (.n 62) = σ (.n 53) * σ (.n 53) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have e63 : σ (.n 63) = σ (.n 7) + σ (.n 62) := gA (.add (.n 63) (.n 7) (.n 62)) (by simp [packRemPre])
-  have e64 : σ (.n 64) = σ (.n 63) * σ (.n 19) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e64 : σ (.n 64) = σ (.n 63) * σ (.n 19) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have e65 : σ (.n 65) = σ (.n 61) + σ (.n 64) := gA (.add (.n 65) (.n 61) (.n 64)) (by simp [packRemPre])
   have v65 : σ (.n 65) = (eqRound ⟨T, []⟩ g1 g2 r claim).2.1 := by
     rw [e65, e64, e63, e62, e61, e60, e55, v59, v7, v10, v19, q1]
     rfl
   have e66 : σ (.n 66) = word 2 0 := gA (.const (.n 66) (word 2 0)) (by simp [packRemPre])
-  have e67 : σ (.n 67) = σ (.n 0) * σ (.n 66) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e67 : σ (.n 67) = σ (.n 0) * σ (.n 66) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   have e68 : σ (.n 68) = σ (.n 67) + σ (.n 1) := gA (.add (.n 68) (.n 67) (.n 1)) (by simp [packRemPre])
   have e69 : σ (.n 69) = word 2 0 := gA (.const (.n 69) (word 2 0)) (by simp [packRemPre])
-  have e70 : σ (.n 70) = σ (.n 0) * σ (.n 69) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e70 : σ (.n 70) = σ (.n 0) * σ (.n 69) := good_mul (by native_decide) (gA _ (by simp [packRemPre]))
   refine ⟨σ, by rw [p0, p1, p2, p3, p4], ?_, v5, v6, v54, by rw [v8]; exact L0,
     by rw [v9]; exact L11, e56, by rw [e68, e67, e66, p0, p1, word_gen],
     by rw [e70, e69, p0, word_gen]⟩
@@ -624,11 +624,11 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   rcases ha with (((((((ha | ha) | ha) | ha) | ha) | ha) | ha) | ha)
   · simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact holds_mul (by decide) (gA _ hm)
-    · exact holds_mul (by decide) (gA _ hm)
-    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v6]; exact lr)
-    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L0)
-    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L11)
+    · exact holds_mul (by native_decide) (gA _ hm)
+    · exact holds_mul (by native_decide) (gA _ hm)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v6]; exact lr)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v5]; exact L0)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v5]; exact L11)
   · exact H1' a ha
   · exact H2' a ha
   · simp only [stLoadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
@@ -647,13 +647,13 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   · simp only [addrT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals try exact holds_of_pure (by decide) (gA _ hm)
-    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v54, q1]; exact lch)
+    all_goals try exact holds_of_pure (by native_decide) (gA _ hm)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v54, q1]; exact lch)
     · exact frameAddr_of_stateAt (by simp) (by rw [e56]; exact hst) (runOf_cells q2)
-    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, e56]; exact L1)
-    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v58]; exact L12)
-    · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L22)
-    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v65]; exact L23)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v5, e56]; exact L1)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v5, v58]; exact L12)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v5]; exact L22)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v5, v65]; exact L23)
 
 end
 end LeanVM.Guest.B1.VerifySub

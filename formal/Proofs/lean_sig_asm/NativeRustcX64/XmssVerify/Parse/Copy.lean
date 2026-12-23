@@ -52,7 +52,7 @@ theorem load_beReg (r : Run) [Labels] {m : MachineData}
   rfl
 
 /-- `b2` ends where `b3` starts. -/
-theorem b2_end : b2Offset + b2.length = b3Offset := by decide +kernel
+theorem b2_end : b2Offset + b2.length = b3Offset := by native_decide
 
 variable (r : Run) [Host]
 
@@ -76,22 +76,22 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
       h13.trans (by rw [eval_ptr rfl]; simp), trivial⟩
   refine exec_then_ro hk run_b2 hwf (fun _ _ ↦ by rw [Nat.add_assoc, b2_end]; rfl) hm
     fun st hm₁ hpc ↦ ?_
-  have hc₁ := atCall_of_block r hpre hF rfl rfl hm₁ hwf rfl (by decide)
+  have hc₁ := atCall_of_block r hpre hF rfl rfl hm₁ hwf rfl (by native_decide)
   -- the bytes after the block
   have h160₁ := bytesAt_of_block r hpre rfl rfl hm₁ hwf (by rw [length_keyMem]; omega) h160
-    (by rw [length_keyMem]; decide)
+    (by rw [length_keyMem]; native_decide)
   have h12₁ := bytesAt_of_block r hpre rfl rfl hm₁ hwf (by simp [be32, length_u32Bytes]) h12e
-    (by simp only [be32, List.length_reverse, length_u32Bytes]; decide)
+    (by simp only [be32, List.length_reverse, length_u32Bytes]; native_decide)
   have h16₁ := bytesAt_of_block r hpre rfl rfl hm₁ hwf (by rw [length_wordBytes]; omega) h16
-    (by rw [length_wordBytes]; decide)
+    (by rw [length_wordBytes]; native_decide)
   have hch₁ := bytesAt_of_block r hpre rfl rfl hm₁ hwf (by rw [hl (by omega)]; omega) hch
-    (by rw [hl (by omega)]; decide)
+    (by rw [hl (by omega)]; native_decide)
   have hpath₁ : BytesAt st.data.dmem (r.off 1136) (slice r.sigB 1624 640) :=
-    bytesAt_copiesLoads hm₁ (r := 0) (o := 1136) (r' := 5) (o' := 1624) (n := 640) rfl (by decide)
-      (by decide +kernel) (hl (by omega)) (hsig 1624 640 (by omega))
+    bytesAt_copiesLoads hm₁ (r := 0) (o := 1136) (r' := 5) (o' := 1624) (n := 640) rfl (by native_decide)
+      (by native_decide) (hl (by omega)) (hsig 1624 640 (by omega))
   have hrand₁ : BytesAt st.data.dmem (r.off 6580) (slice r.sigB 4 20) :=
-    bytesAt_copiesLoads hm₁ (r := 0) (o := 6580) (r' := 5) (o' := 4) (n := 20) rfl (by decide)
-      (by decide) (hl (by omega)) (hsig 4 20 (by omega))
+    bytesAt_copiesLoads hm₁ (r := 0) (o := 6580) (r' := 5) (o' := 4) (n := 20) rfl (by native_decide)
+      (by native_decide) (hl (by omega)) (hsig 4 20 (by omega))
   have hbe : (List.range 4).map (byteOf ((Sym.load 0 12 4).eval
       (envIn r m (fun _ ↦ 0) (r.pc b3Offset).toBitVec))) = be32 r.e := by
     apply List.ext_getElem (by simp [be32, length_u32Bytes])
@@ -99,7 +99,7 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
     simp only [List.length_map, List.length_range] at ht
     simp only [List.getElem_map, List.getElem_range]
     show byteOf (Env.load _ 0 12 4) t = _
-    rw [byteOf_load ht (by decide)]
+    rw [byteOf_load ht (by native_decide)]
     show (m.dmem.get? (r.off (12 + t))).getD 0 = _
     rw [← Run.off_add, h12e t (by simp [be32, length_u32Bytes, ht])]
     rfl
@@ -112,13 +112,13 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
           (envIn r m (fun _ ↦ 0) (r.pc b3Offset).toBitVec))) from rfl,
       bswap_reverse, hbe, be32, List.reverse_reverse] at h
   have he₁ := he (bytesAt_write_val hm₁ (r := 0) (b := r.base) (sz := frameRegion) (o := 6576)
-    (n := 4) rfl (by decide) (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 12 4))) (by decide))
+    (n := 4) rfl (by native_decide) (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 12 4))) (by native_decide))
   have h276₁ := he (bytesAt_write_val hm₁ (r := 0) (b := r.base) (sz := frameRegion) (o := 276)
-    (n := 4) rfl (by decide) (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 12 4))) (by decide))
+    (n := 4) rfl (by native_decide) (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 12 4))) (by native_decide))
   -- the call
   have h0 : Run.RegIs st.data .rdi (r.off 4976) := (hm₁.regs .rdi _ rfl).trans (eval_base r rfl _)
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := (hm₁.regs .rsi _ rfl).trans (eval_base r rfl _)
-  have h2 : (reg st.data .rdx).toNat = 1600 := toNat_of_lit hm₁ rfl (by decide)
+  have h2 : (reg st.data .rdx).toNat = 1600 := toNat_of_lit hm₁ rfl (by native_decide)
   refine call_then hpc hc.memcpy (r.memcpy_pre hpre hc₁ h0 h1 h2 (by omega) (by omega) (by omega))
     fun st₂ hpc₂ hsp₂ hQ ↦ ?_
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out h0 h1 h2 hQ
@@ -164,14 +164,14 @@ theorem assemble_path (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : 
     ⟨h14, trivial⟩ trivial trivial trivial
   refine exec_then hk run_b3 hwf (fun _ _ ↦ by simp only [Run.pc, Nat.add_assoc]; rfl) hm
     fun st hm₁ hpc ↦ ?_
-  have hc₁ := Run.AtCall.of_match r hpre hF hm₁ hwf rfl (by decide)
+  have hc₁ := Run.AtCall.of_match r hpre hF hm₁ hwf rfl (by native_decide)
   have kept : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 → BytesAt m.dmem (r.off o) bs →
       Run.noWriteIn _ o bs.length = true → BytesAt st.data.dmem (r.off o) bs :=
     fun ho h hn ↦ r.bytesAt_kept hpre hm₁ hwf ho h hn
-  have hpath₁ := kept (by rw [hl (by omega)]; omega) hpath (by rw [hl (by omega)]; decide)
+  have hpath₁ := kept (by rw [hl (by omega)]; omega) hpath (by rw [hl (by omega)]; native_decide)
   have h0 : Run.RegIs st.data .rdi (r.off 4336) := regIs_ptr hm₁ rfl
   have h1 : Run.RegIs st.data .rsi (r.off 1136) := regIs_ptr hm₁ rfl
-  have h2 : (reg st.data .rdx).toNat = 640 := toNat_of_lit hm₁ rfl (by decide)
+  have h2 : (reg st.data .rdx).toNat = 640 := toNat_of_lit hm₁ rfl (by native_decide)
   refine call_then hpc hc.memcpy (r.memcpy_pre hpre hc₁ h0 h1 h2 (by omega) (by omega) (by omega))
     fun st₂ hpc₂ hsp₂ hQ ↦ ?_
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out h0 h1 h2 hQ
@@ -188,19 +188,19 @@ theorem assemble_path (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : 
   refine .done _ ⟨by simp only [Run.pc, Nat.add_assoc]; rfl,
     r.frame_of_call hpre hc₁ hS hsp₂ (by omega) (Nat.zero_le _) hout,
     ⟨⟨keep (by rw [length_keyMem]; omega) (by rw [length_keyMem]; omega) h160
-          (by rw [length_keyMem]; decide),
+          (by rw [length_keyMem]; native_decide),
         keep (by simp [be32, length_u32Bytes]) (by simp [be32, length_u32Bytes]) h12e
-          (by simp only [be32, List.length_reverse, length_u32Bytes]; decide),
+          (by simp only [be32, List.length_reverse, length_u32Bytes]; native_decide),
         keep (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; omega) h16
-          (by rw [length_wordBytes]; decide)⟩,
+          (by rw [length_wordBytes]; native_decide)⟩,
       keep (by rw [length_u32Bytes]; omega) (by rw [length_u32Bytes]; omega) he
-        (by rw [length_u32Bytes]; decide),
+        (by rw [length_u32Bytes]; native_decide),
       keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hrand
-        (by rw [hl (by omega)]; decide),
+        (by rw [hl (by omega)]; native_decide),
       keep (by rw [length_u32Bytes]; omega) (by rw [length_u32Bytes]; omega) h276
-        (by rw [length_u32Bytes]; decide)⟩,
+        (by rw [length_u32Bytes]; native_decide)⟩,
     keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hch
-      (by rw [hl (by omega)]; decide), hB,
+      (by rw [hl (by omega)]; native_decide), hB,
     ⟨RegIs.of_saved hS rfl (regIs_reg hm₁ rfl h13), RegIs.of_saved hS rfl (regIs_reg hm₁ rfl h12),
       RegIs.of_saved hS rfl (regIs_reg hm₁ rfl hbx),
       RegIs.of_saved hS rfl (regIs_reg hm₁ rfl h15)⟩,

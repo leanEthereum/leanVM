@@ -112,39 +112,39 @@ theorem spNameIdx_spec {x : SphName} {j : ℕ} (h : spNameIdx x = some j) :
     j < spWordsSize ∧ spWordName j = some x := by
   cases x <;> simp only [spNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
     reduceCtorEq] at h
-  case bb => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
+  case bb => subst h; exact ⟨by native_decide, by native_decide⟩
   case h i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 13, i < spWordsSize ∧ spWordName i = some (.h i)) i hi
+    exact (by native_decide : ∀ i < 13, i < spWordsSize ∧ spWordName i = some (.h i)) i hi
   case rnd i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 2, 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.rnd i)) i hi
+    exact (by native_decide : ∀ i < 2, 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.rnd i)) i hi
   case edge i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 8, 2 ≤ i → 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.edge i))
+    exact (by native_decide : ∀ i < 8, 2 ≤ i → 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.edge i))
       i hi.2 hi.1
   case hx i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 14, 21 + i < spWordsSize ∧ spWordName (21 + i) = some (.hx i)) i hi
+    exact (by native_decide : ∀ i < 14, 21 + i < spWordsSize ∧ spWordName (21 + i) = some (.hx i)) i hi
   case signed l i =>
     obtain ⟨⟨hl, hi⟩, rfl⟩ := h
-    exact (by decide +kernel : ∀ l < 3, ∀ i < 2, 35 + 2 * l + i < spWordsSize ∧
+    exact (by native_decide : ∀ l < 3, ∀ i < 2, 35 + 2 * l + i < spWordsSize ∧
       spWordName (35 + 2 * l + i) = some (.signed l i)) l hl i hi
   case leaf l i =>
     obtain ⟨⟨hl, hi⟩, rfl⟩ := h
-    exact (by decide +kernel : ∀ l < 3, ∀ i < 2, 42 + 2 * l + i < spWordsSize ∧
+    exact (by native_decide : ∀ l < 3, ∀ i < 2, 42 + 2 * l + i < spWordsSize ∧
       spWordName (42 + 2 * l + i) = some (.leaf l i)) l hl i hi
   case fsec ch i =>
     obtain ⟨⟨hc, hi⟩, rfl⟩ := h
-    exact (by decide +kernel : ∀ c < 17, ∀ i < 2, 48 + 2 * c + i < spWordsSize ∧
+    exact (by native_decide : ∀ c < 17, ∀ i < 2, 48 + 2 * c + i < spWordsSize ∧
       spWordName (48 + 2 * c + i) = some (.fsec c i)) ch hc i hi
   case fsib ch k =>
     obtain ⟨⟨hc, hk⟩, rfl⟩ := h
-    exact (by decide +kernel : ∀ c < 17, ∀ k < 20, 82 + 20 * c + k < spWordsSize ∧
+    exact (by native_decide : ∀ c < 17, ∀ k < 20, 82 + 20 * c + k < spWordsSize ∧
       spWordName (82 + 20 * c + k) = some (.fsib c k)) ch hc k hk
   case sib l k =>
     obtain ⟨⟨hl, hk⟩, rfl⟩ := h
-    exact (by decide +kernel : ∀ l < 3, ∀ k < 2 * Sphincs.layerHeights.getD l 0,
+    exact (by native_decide : ∀ l < 3, ∀ k < 2 * Sphincs.layerHeights.getD l 0,
       422 + 10 * l + k < spWordsSize ∧ spWordName (422 + 10 * l + k) = some (.sib l k)) l hl k hk
 
 /-- The layer table's entries are the names they are read at. -/
@@ -152,24 +152,24 @@ theorem slNameIdx_spec {x : LName} {j : ℕ} (h : slNameIdx x = some j) :
     j < slWordsSize ∧ slWordName j = some x := by
   cases x <;> simp only [slNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
     reduceCtorEq] at h
-  case lo => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
-  case lw => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
+  case lo => subst h; exact ⟨by native_decide, by native_decide⟩
+  case lw => subst h; exact ⟨by native_decide, by native_decide⟩
   case dig i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 40, i < slWordsSize ∧ slWordName i = some (.dig i)) i hi
+    exact (by native_decide : ∀ i < 40, i < slWordsSize ∧ slWordName i = some (.dig i)) i hi
   case ctr i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 4, 40 + i < slWordsSize ∧ slWordName (40 + i) = some (.ctr i)) i hi
+    exact (by native_decide : ∀ i < 4, 40 + i < slWordsSize ∧ slWordName (40 + i) = some (.ctr i)) i hi
   case vals i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 4, 46 + i < slWordsSize ∧ slWordName (46 + i) = some (.vals i)) i hi
+    exact (by native_decide : ∀ i < 4, 46 + i < slWordsSize ∧ slWordName (46 + i) = some (.vals i)) i hi
   case st i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 48, 1 ≤ i → 49 + i < slWordsSize ∧
+    exact (by native_decide : ∀ i < 48, 1 ≤ i → 49 + i < slWordsSize ∧
       slWordName (49 + i) = some (.st i)) i hi.2 hi.1
   case start i =>
     obtain ⟨hi, rfl⟩ := h
-    exact (by decide +kernel : ∀ i < 80, 97 + i < slWordsSize ∧ slWordName (97 + i) = some (.start i)) i hi
+    exact (by native_decide : ∀ i < 80, 97 + i < slWordsSize ∧ slWordName (97 + i) = some (.start i)) i hi
 
 /-! ## The readers -/
 
@@ -259,17 +259,17 @@ theorem spLayer_names {l : ℕ} (hl : l < 3) :
     (∀ t ∈ spLayerArgs l, ∀ x ∈ tmNames t, (spNameIdx x).isSome) ∧
       ∀ x ∈ spLayerRetNames l, (spNameIdx x).isSome := by
   have h : ∀ l < 3, ((spLayerArgs l).all fun t ↦ (tmNames t).all fun x ↦ (spNameIdx x).isSome) &&
-      (spLayerRetNames l).all (fun x ↦ (spNameIdx x).isSome) = true := by decide
+      (spLayerRetNames l).all (fun x ↦ (spNameIdx x).isSome) = true := by native_decide
   have h' := h l hl
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h'
   exact ⟨h'.1, h'.2⟩
 
 /-- The grid's cells a chain reads hold only names the table holds. -/
-theorem slSt_names : ∀ k < 49, ∀ x ∈ tmNames (slSt k), (slNameIdx x).isSome := by decide
+theorem slSt_names : ∀ k < 49, ∀ x ∈ tmNames (slSt k), (slNameIdx x).isSome := by native_decide
 
 /-- The grid cells a chain's value is placed over lie below `49`. -/
 theorem slGridIndex_lt :
-    ∀ i < 40, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 49 := by decide
+    ∀ i < 40, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 49 := by native_decide
 
 section Eq
 
@@ -329,7 +329,7 @@ theorem slLogA_eq {x : LName} (hx : (slNameIdx x).isSome) {b : ℕ} (hb : b ≤ 
 omit hd in
 include hdl in
 theorem slDigitA_eq {i : ℕ} (hi : i < 40) : slDigitA T τ i = spDigit (ml.rho τ) i :=
-  slLogA_eq hdl hT τ (by simp [slNameIdx, hi]) (by decide)
+  slLogA_eq hdl hT τ (by simp [slNameIdx, hi]) (by native_decide)
 
 omit hd in
 include hdl in

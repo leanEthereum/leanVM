@@ -36,7 +36,7 @@ theorem oqName_eq (base folds leaf pd : ℕ) :
 /-- Every entry's index is its shape's numbers'. -/
 theorem oq_names : ∀ e ∈ openingQueriesLoops, e.2.2.2.key ∈ openingQueriesS.map (·.1) ∧
     e.1 = specId openingQueriesS e.2.2.2.key := by
-  decide +kernel
+  native_decide
 
 /-- The entry of the numbers `k`. -/
 def oqEntryK (k : List ℕ) : Option (FnId × FnId × FnId × OqShape) :=

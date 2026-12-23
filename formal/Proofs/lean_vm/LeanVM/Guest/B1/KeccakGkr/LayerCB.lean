@@ -48,17 +48,17 @@ def rmfeCheckP (o : ℕ) : Bool :=
   | none => false
 
 theorem rmfeCheckP_true {o : ℕ} (ho : LayOff o) : rmfeCheckP o = true := by
-  rcases ho with rfl | rfl <;> decide +kernel
+  rcases ho with rfl | rfl <;> native_decide
 
 theorem rmfePure_kernel {o : ℕ} (ho : LayOff o) :
     (rmfePure o).all isAtom = true ∧ resid (atomsL (rmfePure o)) = [] := by
-  rcases ho with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
+  rcases ho with rfl | rfl <;> exact ⟨by native_decide, by native_decide⟩
 
 theorem rmfe_kernel {o : ℕ} (ho : LayOff o) : (rmfeBlockT o).all isAtom = true ∧
     resid (atomsL (rmfeBlockT o)) =
       (List.range 16).map (fun i ↦ .load (.n (o + rmfeStores.getD i 0)) (.n (valf% «keccak_layer» "out")) (6 + i)) ++
         [.load (.n (o + 563)) (.n (valf% «keccak_layer» "out")) 1] := by
-  rcases ho with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
+  rcases ho with rfl | rfl <;> exact ⟨by native_decide, by native_decide⟩
 
 /-- **The values the block stores**: the instance weights at `s`, and their sum. -/
 theorem rmfe_vals {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx))
@@ -114,8 +114,8 @@ theorem rmfe_complete {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.id
 theorem point_kernel {first : ℕ} (hf : first < 2) :
     (pointT (layOff first)).all isAtom = true ∧ resid (atomsL (pointT (layOff first))) = [] := by
   interval_cases first
-  · exact ⟨by decide +kernel, by decide +kernel⟩
-  · exact ⟨by decide +kernel, by decide +kernel⟩
+  · exact ⟨by native_decide, by native_decide⟩
+  · exact ⟨by native_decide, by native_decide⟩
 
 /-- **The point, completely**: the section holds by its equations. -/
 theorem point_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n v.idx))
@@ -132,8 +132,8 @@ def hornerS (first : ℕ) : List Stmt :=
 theorem horner_kernel {first : ℕ} (hf : first < 2) :
     (hornerS first).all isAtom = true ∧ resid (atomsL (hornerS first)) = [] := by
   interval_cases first
-  · exact ⟨by decide +kernel, by decide +kernel⟩
-  · exact ⟨by decide +kernel, by decide +kernel⟩
+  · exact ⟨by native_decide, by native_decide⟩
+  · exact ⟨by native_decide, by native_decide⟩
 
 /-- **The product at `s`, completely**: the chain holds by its equations. -/
 theorem horner_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n v.idx))

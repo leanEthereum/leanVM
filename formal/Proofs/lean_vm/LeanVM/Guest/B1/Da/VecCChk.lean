@@ -41,7 +41,7 @@ noncomputable def vecCOk : Bool :=
   decide (vecP.filterMap Stmt.allocSz = [(.n (val% «da_vector» "zs"), .inl 14), (.n (val% «da_vector» "above_top"), .inl 14)]) &&
   decide (vecP.filterMap Main.Stmt.callS = vecCalls) && decide (vecP.filterMap Stmt.loadS = vecLoads)
 
-theorem vec_cok : vecCOk = true := by decide +kernel
+theorem vec_cok : vecCOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da

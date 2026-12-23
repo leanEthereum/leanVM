@@ -31,7 +31,7 @@ def PastZero (c j : ℕ) (w : E) : Prop :=
   ∀ p < 16, ¬(2 * c ≤ 16 * j + p ∧ 16 * j + p < 2 * c + keccakValueBytes) → (cellBytes w)[p]? = some 0
 
 theorem cellBytes_zero : cellBytes 0 = List.replicate 16 0 := by
-  decide
+  native_decide
 
 /-- A cell's prior word as the placed write finds it: its own word, or zero with its word zero past
 the value. -/

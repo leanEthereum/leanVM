@@ -69,12 +69,12 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
     (rd := rd)
   have p12 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "chi")) = ptr B.chi := vtAB_param (by norm_num)
   have cOne0 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "s52#0")) = 1 :=
-    (vt_constAt hl (pos% «verify_tables» "s52#0") (by decide +kernel)).trans word_one
+    (vt_constAt hl (pos% «verify_tables» "s52#0") (by native_decide)).trans word_one
   have cOne2 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "s52#2")) = 1 :=
-    (vt_constAt hl (pos% «verify_tables» "s52#2") (by decide +kernel)).trans word_one
+    (vt_constAt hl (pos% «verify_tables» "s52#2") (by native_decide)).trans word_one
   refine ⟨hV, fun s hs' ↦ dispOk_of_vsh (hV s hs') (vtPre_dispSmall hs'), vtAB_rets h hs hn hS₀ M,
     vtAB_sizes hs M, vtAB_loads h hs hn hS₀ M, ?_, ?_, ?_⟩
-  · rw [vt_addAt hl (pos% «verify_tables» "s52#1") (d := .n (val% «verify_tables» "s52#1")) (x := .n (val% «verify_tables» "s52#0")) (y := .n (val% «verify_tables» "g_zc_n")) (by decide +kernel), cOne0, z0]
+  · rw [vt_addAt hl (pos% «verify_tables» "s52#1") (d := .n (val% «verify_tables» "s52#1")) (x := .n (val% «verify_tables» "s52#0")) (y := .n (val% «verify_tables» "g_zc_n")) (by native_decide), cOne0, z0]
   · rw [cOne2, z0, e53, e59, e54]
     rfl
   · rw [e69, p12, e59, vtAB_z1Ptr hs M, z0]

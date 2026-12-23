@@ -44,7 +44,7 @@ theorem op_shr_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
 
 /-- A digest is below `2^192`. -/
 theorem digest_lt (d : HashSig.Digest) : d.toNat < 2 ^ 192 :=
-  Nat.lt_of_lt_of_le d.isLt (Nat.pow_le_pow_right (by omega) (by decide))
+  Nat.lt_of_lt_of_le d.isLt (Nat.pow_le_pow_right (by omega) (by native_decide))
 
 /-! ## A value's bytes -/
 

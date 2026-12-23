@@ -445,7 +445,7 @@ theorem gen_pow_ordG : gen ^ ordG = 1 := by
   rw [gen_pow_eq_ofK, Parameters.addressOfIndex, show ordG = orderOf g from orderOf_g.symm,
     pow_orderOf_eq_one, ofK_one]
 
-theorem ordG_pos : 0 < ordG := Nat.sub_pos_of_lt (Nat.one_lt_two_pow (by decide))
+theorem ordG_pos : 0 < ordG := Nat.sub_pos_of_lt (Nat.one_lt_two_pow (by native_decide))
 
 /-- A forward branch whose blocks have no `ret` holds, then its continuation. -/
 theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : List Stmt)

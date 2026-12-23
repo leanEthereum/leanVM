@@ -181,7 +181,7 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
 theorem vsGinvBus_mul : vsGinvBus * gen ^ 20 = 1 := by
   rw [show vsGinvBus = ofK (K.ofBits 14347465658197868555) by rw [vsGinvBus, word_eOfNat]; rfl,
     gen_pow_eq_ofK, ← ofK_mul,
-    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
+    show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by native_decide]
   exact map_one (algebraMap K E)
 
 theorem word_g33 : word 8589934592 0 = gen ^ 33 := by
@@ -302,7 +302,7 @@ theorem vsFpwT_holds (hz : PadRunOk σ 7) {s1 : Fs}
       rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, e]
       exact hld i hi
   -- the slot weights, the last level of `fp_tree`
-  obtain ⟨hW, h⟩ := eqtreeT_last (rs := slots) (by decide) hsl (fun t ht ↦ by
+  obtain ⟨hW, h⟩ := eqtreeT_last (rs := slots) (by native_decide) hsl (fun t ht ↦ by
     rw [Nat.zero_add, List.getD_eq_getElem _ _ (by omega)]
     exact hpt t (by omega)) h
   -- `β`

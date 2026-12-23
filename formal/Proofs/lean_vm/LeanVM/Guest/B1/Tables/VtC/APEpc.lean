@@ -36,7 +36,7 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 @[expose] public section
 
 theorem eprr_dload : ∀ n < 33, dloadCheck (eqPrefixRunRevNames.getD n 0) [n + 1, n, n, n] = true := by
-  decide +kernel
+  native_decide
 
 section
 variable {rd : Reader} {R : ℕ → Prop}
@@ -67,7 +67,7 @@ def epcrPre : List Stmt :=
 theorem epcr_body : Fn.body fn% «eq_prefix_chain_rev» = epcrPre ⧺ [.ret []] := by
   rw [B1.eq_prefix_chain_rev_body]; rfl
 
-theorem epcr_flat : epcrPre.all Stmt.flat = true := by decide +kernel
+theorem epcr_flat : epcrPre.all Stmt.flat = true := by native_decide
 
 /-- **`eq_prefix_chain_rev` loads from `R`.** -/
 theorem eq_prefix_chain_rev_relIn {rd : Reader} {R : ℕ → Prop} {chain out src b1 : E} {n : ℕ}
@@ -127,9 +127,9 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
   intro fp
   have hnμ := vtAB_n_le hs
   set L := H.epcL B fs fp with hL
-  have hpe : fn_idx% «eq_prefix_chain_rev» ∈ vtPureKidS := by decide
+  have hpe : fn_idx% «eq_prefix_chain_rev» ∈ vtPureKidS := by native_decide
   have hex : ExactOk fn_idx% «eq_prefix_chain_rev» :=
-    .free (exactFreeG_of_callee (j := idx% «verify_tables») (by decide +kernel))
+    .free (exactFreeG_of_callee (j := idx% «verify_tables») (by native_decide))
   have m0 : (H.ownJ fs fp 129, H.ownW0 B 129) ∈ L := List.mem_cons_self
   have m1 : (B.chi, H.chiW) ∈ L := List.mem_cons_of_mem _ List.mem_cons_self
   have m2 : (H.ownJ fs fp 128, H.ownW0 B 128) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -169,7 +169,7 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
       (ptrIn_lay m3 (by simp; omega)) hrel0
   have hD := completeAtDTB_of_relIn_onR (fs := fs) (cert := cert) vt_kids_pure hpe (κ := κ) (Lin := L)
     (B := W.Kf fn_idx% «eq_prefix_chain_rev») (R := RegionL L) (fun _ h ↦ h)
-    (fun rd _ _ t r hn hv hb ↦ W.hKf _ (List.mem_append_right _ hpe) (by decide) (by decide) (by decide) rd t _ r hn hv hb)
+    (fun rd _ _ t r hn hv hb ↦ W.hKf _ (List.mem_append_right _ hpe) (by native_decide) (by native_decide) (by native_decide) rd t _ r hn hv hb)
     hrel
   show CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ L)
     [ptr (H.ownJ fs fp 129), ptr B.chi, ptr (H.ownJ fs fp 128), ptr (H.ownJ fs fp 16), gen ^ H.n]

@@ -148,7 +148,7 @@ theorem lay (h : P m0) : Lay m0 224 NE (rsE m0) := by
   have hwin : Mapped m0.dmem (wA m0 + BitVec.ofNat 64 32) 8 := fun i hi ↦ by
     rw [NativeRustcVm.addr_add_add]
     exact h.w.1.1 _ (by have := h.hdr; simp only [programHeader] at this; omega)
-  refine ⟨hst, by decide, by decide, ⟨⟨h.o.1.1, h.o.1.2, h.o.2⟩,
+  refine ⟨hst, by native_decide, by native_decide, ⟨⟨h.o.1.1, h.o.1.2, h.o.2⟩,
     ⟨hwin, ?_, ?_⟩, ⟨?_, ?_, ?_⟩, ⟨h.l.1.1, h.l.1.2, h.l.2⟩, ⟨h.s.1.1, h.s.1.2, h.s.2⟩, trivial⟩, ?_⟩
   · have := h.w.1.2; have := h.hdr
     unfold NoWrap at *; simp only [programHeader] at *; omega

@@ -52,7 +52,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem word_eight : word 8 0 = gen ^ 3 := word_two_pow (a := 3) (by decide)
+theorem word_eight : word 8 0 = gen ^ 3 := word_two_pow (a := 3) (by native_decide)
 
 /-- The round's polynomial at `y`, in the guest's Horner form. -/
 theorem round4_eval (c0 c2 c3 claim y : E) :
@@ -100,7 +100,7 @@ def l10Body : List Stmt :=
   l10Atoms ⧺ [.callIf (.n 86) fn_idx% «verify_tables_loop0» [.n 88, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 theorem l10_atomsB : l10Atoms.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
-  decide +kernel
+  native_decide
 
 theorem l10_atoms : AllAtoms l10Atoms := fun s hs ↦ by
   have := List.all_eq_true.mp l10_atomsB s hs
@@ -110,7 +110,7 @@ noncomputable def l10Check : Bool :=
   fnIs coreProgram (fn_idx% «verify_tables_loop0») ((List.range 5).map V.n)
     l10Body
 
-theorem l10Check_eq : l10Check = true := by decide +kernel
+theorem l10Check_eq : l10Check = true := by native_decide
 
 theorem l10Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables_loop0» = some fn ∧
     fn.params = (List.range 5).map V.n ∧ fn.body = l10Body := by

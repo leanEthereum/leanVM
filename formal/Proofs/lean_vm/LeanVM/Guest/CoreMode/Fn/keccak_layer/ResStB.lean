@@ -48,10 +48,10 @@ theorem loop_atoms_top {first : ℕ} (hf : first < 2) (rem : Bool) {fn : Fn}
     (topAtoms fn.body).contains (.mul (.n 5) (.n 2) (.n 0)) = true ∧
       (topAtoms fn.body).contains (.load (loopCur rem) (.n 5) 11) = true := by
   interval_cases first <;> cases rem
-  · rw [Option.some.inj (hfn.symm.trans find_pack8_458)]; decide +kernel
-  · rw [Option.some.inj (hfn.symm.trans find_packRem_459)]; decide +kernel
-  · rw [Option.some.inj (hfn.symm.trans find_pack8_456)]; decide +kernel
-  · rw [Option.some.inj (hfn.symm.trans find_packRem_457)]; decide +kernel
+  · rw [Option.some.inj (hfn.symm.trans find_pack8_458)]; native_decide
+  · rw [Option.some.inj (hfn.symm.trans find_packRem_459)]; native_decide
+  · rw [Option.some.inj (hfn.symm.trans find_pack8_456)]; native_decide
+  · rw [Option.some.inj (hfn.symm.trans find_packRem_457)]; native_decide
 
 end
 

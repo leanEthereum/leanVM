@@ -113,11 +113,11 @@ def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
 def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map vcol := by
-  decide +kernel
+  native_decide
 
 theorem vcol_lt (j : ℕ) : vcol j = 116 + j := by
   unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 116 by decide +kernel]
+  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 116 by native_decide]
 
 variable (h : ℕ)
 
@@ -138,7 +138,7 @@ structure VirtualReading (Wire : β → ColumnClaim → Prop) (qk : β → ℕ �
 
 /-! ## The batch of the table's claims -/
 
-theorem claims_consts : keccakOutputWords = 36 ∧ keccakInputWords = 27 := by decide
+theorem claims_consts : keccakOutputWords = 36 ∧ keccakInputWords = 27 := by native_decide
 
 /-- The output words' weights: the first `keccakOutputWords` powers of `rWord`. -/
 abbrev outWeights (rWord : E) : List E :=
@@ -291,8 +291,8 @@ theorem batch_escape {δ μ : ℕ → E} {P : Prop}
   by_cases hP : P
   · by_cases hz : ∀ u < keccakOutputWords + keccakInputWords, δ u = 0
     · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.2.1).trans
-        (powSum_escape (by decide) fun hm ↦ hq ⟨hz, hm, hP⟩)
-    · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.1).trans (powSum_escape (by decide) hz)
+        (powSum_escape (by native_decide) fun hm ↦ hq ⟨hz, hm, hP⟩)
+    · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.1).trans (powSum_escape (by native_decide) hz)
   · exact (avgE_mono fun c ↦ indE_mono (q := False) fun h ↦ hP h.2.2).trans
       ((avgE_le_of_le fun c ↦ (indE_of_not not_false).le).trans zero_le)
 
@@ -374,7 +374,7 @@ def PhaseOut (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K)
   (r.2.1.length = h + 6 ∧ r.2.2.length = 64) ∧
     Doomed C (fun q ↦ (∀ c ∈ r.1, Wire q c) ∧ slicesTrue h (qk q) r.2.1 r.2.2) hist
 
-theorem keccakInw_sub : keccakInw - keccakOut = 36 := by decide +kernel
+theorem keccakInw_sub : keccakInw - keccakOut = 36 := by native_decide
 
 /-- The batch's claims of a claim list, at its virtual claims. -/
 abbrev outOf (claims : List ColumnClaim) : List E :=

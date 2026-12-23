@@ -182,134 +182,134 @@ namespace LeanVMTests.Guest.Bytecode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
-example : Data.functions.length = fn_count% := by decide +kernel
+example : Data.functions.length = fn_count% := by native_decide
 
-example : Data.codeLen = (Data.functions.map (·.instructionCount)).sum := by decide +kernel
+example : Data.codeLen = (Data.functions.map (·.instructionCount)).sum := by native_decide
 
 /-- `sp_layer`, the leanSPHINCS layer. -/
-noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_layer»]'(by decide +kernel)
+noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_layer»]'(by native_decide)
 
 theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
 example : spLayer.name = "sp_layer" ∧ spLayer.instructionCount = 12804 ∧ spLayer.chunks.length = 7 := by
-  decide +kernel
+  native_decide
 
 /-- Its first instruction, `SET fp[16] = 9223372036854810629`, a constant in limb `0`. -/
 example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 16
     9223372036854810629 0 0).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 0) (by native_decide) rfl (by native_decide)
 
 /-- Its last, the return `JUMP if fp[54] ≠ 0: pc = fp[0], fp = fp[1]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12803)) = some (OffsetInstruction.jump 54 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12803) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12803) (by native_decide) rfl (by native_decide)
 
 /-- A value step: the slots `fp[5]` and `fp[30]` read as the input's value bytes (`val`), its
 value placed at byte `0` of the fresh cells from `fp[49]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 41)) =
     some (OffsetInstruction.keccak 2 52 4 55 55 53 55 49 5 30
         (.mk { val := true, place := some 0 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 41) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 41) (by native_decide) rfl (by native_decide)
 
 /-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[63]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1714)) =
     some (OffsetInstruction.keccak 2 3 688 55 55 53 55 63 686 54
         (.mk { val := true, place := some 7 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 1714) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 1714) (by native_decide) rfl (by native_decide)
 
 /-- A key's first block, its slots `fp[231]` and `fp[233]` feeding its input (`val`), writing its
 thirteen cells from `fp[2255]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12746)) =
     some (OffsetInstruction.keccak 2 2334 4 55 59 63 55 2255 231 233
         (.mk { outOdd := true, val := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12746) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12746) (by native_decide) rfl (by native_decide)
 
 /-- A later block, reading the odd layout over the zero slots at `fp[55]` and writing its
 thirteen cells from `fp[2320]` in the even layout. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12796)) =
     some (OffsetInstruction.keccak 2371 2372 2373 2374 2375 2379 2316 2320 55 55
         (.mk { odd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12796) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12796) (by native_decide) rfl (by native_decide)
 
 /-- Its last `KECCAK`, a placed digest in the even layout, its value placed at byte `0` of the
 cells from `fp[2253]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12800)) =
     some (OffsetInstruction.keccak 2380 2381 2322 2323 2324 2382 2329 2253 55 55
         (.mk { place := some 0 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12800) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12800) (by native_decide) rfl (by native_decide)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
 noncomputable abbrev stmtDigest : CompiledFunction :=
-  Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
+  Data.functions[fn_idx% «statement_digest»]'(by native_decide)
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
 example : stmtDigest.name = "statement_digest" ∧
     stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 188 := by
-  decide +kernel
+  native_decide
 
 /-- Its first instruction, `SET fp[57] = 1`. -/
 example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 57 1
     0 0).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 0) (by native_decide) rfl (by native_decide)
 
 /-- Its last, the return `JUMP if fp[57] ≠ 0: pc = fp[0], fp = fp[1]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some (OffsetInstruction.jump 57 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 187) (by native_decide) rfl (by native_decide)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
 slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
     some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 138) (by native_decide) rfl (by native_decide)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
 `fp[262]`, writing the digest's two cells from `fp[158]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
     some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 184) (by native_decide) rfl (by native_decide)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
     .cell).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
-    (by decide +kernel)
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by native_decide) rfl
+    (by native_decide)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
 (`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[89]`. -/
 example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 125)) =
     some (OffsetInstruction.keccak 77 78 88 82 91 96 92 89 92 92
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by decide +kernel) rfl
-    (by decide +kernel)
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by native_decide) rfl
+    (by native_decide)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
 table's first slot, to its target's power of `g`. -/
 example : ∃ k t, guestProgram.fetch (addressOfIndex 0) = some (OffsetInstruction.set Data.mainCells
     k 0 0).toLeanIsaInstruction ∧ Data.jtTrie.get Data.mainCells = some t ∧ Data.powTree.find k = some t := by
-  obtain ⟨k, t, h, hj, hp⟩ := Mode.f0_slot (i := 0) (by decide +kernel)
-  exact ⟨k, t, guest_fetch_of (f := Data.f0) (mem_functions (j := 0) rfl) (i := 0) (by decide +kernel) rfl h,
+  obtain ⟨k, t, h, hj, hp⟩ := Mode.f0_slot (i := 0) (by native_decide)
+  exact ⟨k, t, guest_fetch_of (f := Data.f0) (mem_functions (j := 0) rfl) (i := 0) (by native_decide) rfl h,
     hj, hp⟩
 
 /-- The last slot is padding. -/
 example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
     OffsetInstruction.padding.toLeanIsaInstruction :=
-  guest_fetch_pad (by decide) (by decide)
+  guest_fetch_pad (by native_decide) (by native_decide)
 
 /-- The code list agrees with `instructionAt`. -/
 example : stmtDigest.code[187]? = some (OffsetInstruction.jump 57 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
-      (by decide +kernel)]
-  decide +kernel
+      (by native_decide)]
+  native_decide
 
 /-! ### `KECCAK`'s cells in offset form -/
 
 /-- `sp_layer`'s value step reads its cells at these offsets. -/
 example : keccakIns 2 52 4 55 55 53 55 5 30 =
-    [2, 52, 4, 55, 55, 56, 57, 58, 53, 55, 56, 57, 58, 5, 6, 30, 31] := by decide
+    [2, 52, 4, 55, 55, 56, 57, 58, 53, 55, 56, 57, 58, 5, 6, 30, 31] := by native_decide
 
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
@@ -335,7 +335,7 @@ example : ({ val := true, place := some 4 } : KeccakFlagBits).valid = true ∧
     ({ two := true, outOdd := true } : KeccakFlagBits).valid = false ∧
     ({ place := some 0, outOdd := true } : KeccakFlagBits).valid = false ∧
     ({ odd := true, val := true, state := true } : KeccakFlagBits).valid = false := by
-  decide
+  native_decide
 
 end LeanVMTests.Guest.Bytecode
 
@@ -544,17 +544,17 @@ def hashIns : OffsetInstruction :=
   .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, two := true })
 
 /-- `statement_digest`, compiled. -/
-noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
+noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by native_decide)
 
 theorem hash_mem : hashFn ∈ Data.functions := List.getElem_mem _
 
 theorem hash_name : hashFn.name = "statement_digest" := by
-  decide +kernel
+  native_decide
 
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
     (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 184) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
-  decide +kernel
+  native_decide
 
 /-- **`statement_digest`'s contract**: a halting run entering it, on the run from `(g^0, 1)`,
 returns, in fewer steps, its last `KECCAK` having held. -/
@@ -565,7 +565,7 @@ theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
   obtain ⟨h0, henv, hb, hmem, hkind⟩ := he
-  have hctx : Ctx F0 κ fp := ⟨trivial, fun h ↦ absurd h (by decide), hκ⟩
+  have hctx : Ctx F0 κ fp := ⟨trivial, fun h ↦ absurd h (by native_decide), hκ⟩
   have hentry : hashFn.entryPc + s.start = hashFn.entryPc := by rw [h0]; rfl
   have hrun := exec_sound hctx (guest_fetches hash_mem) hs
     (EnvHolds.nil.sub henv) (hentry ▸ h)
@@ -594,18 +594,18 @@ theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl ad
   | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
 
 /-- `shared_selector_tables`, compiled. -/
-noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
+noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by native_decide)
 
 /-- `verify_keccak`, compiled. -/
-noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
+noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by native_decide)
 
 theorem names : selTabs.name = "shared_selector_tables" ∧ verifyKeccak.name = "verify_keccak" := by
-  decide +kernel
+  native_decide
 
 open LeanVM.Guest.Check in
 /-- `r_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[21]`, the selector of the dispatch on
 `log(r_g)` over four arms: `g^e` with `e < 4`. -/
-theorem r_g_bound : selBound (bookOf selTabs) selFuel 21 = some 4 := by decide +kernel
+theorem r_g_bound : selBound (bookOf selTabs) selFuel 21 = some 4 := by native_decide
 
 open LeanVM.Guest.Check in
 /-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
@@ -615,7 +615,7 @@ private theorem rem_g_bounds :
       selBound (bookOf verifyKeccak) selFuel 35 = some 2 ∧
       selBound (bookOf verifyKeccak) selFuel 34 = none := by
   rw [bookOf, ← fileAll_eq]
-  decide +kernel
+  native_decide
 
 open LeanVM.Guest.Check in
 /-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[39]`, the remainder of a
@@ -676,7 +676,7 @@ example (v : E) (hints : BatchingHints) :
 
 /-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
 example : nodeWeight 16 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 ≤ nodeBudget := by
-  decide
+  native_decide
 
 end
 
@@ -719,15 +719,15 @@ def loopFn : CompiledFunction :=
 
 def fns : List CompiledFunction := [mainFn, sevenFn, loopFn]
 
-def tiny : LeanIsaProgram := assemble fns 5 (by decide)
+def tiny : LeanIsaProgram := assemble fns 5 (by native_decide)
 
-theorem fns_consecutive : consecutive 0 fns 16 = true := by decide
+theorem fns_consecutive : consecutive 0 fns 16 = true := by native_decide
 
 theorem tiny_fetch {f : CompiledFunction} (hf : f ∈ fns) (pc : ℕ) (ins : OffsetInstruction) (hlo :
     f.entryPc ≤ pc)
     (hhi : pc - f.entryPc < f.instructionCount) (hins : f.instructionAt (pc - f.entryPc) = ins) :
     tiny.fetch (addressOfIndex pc) = some ins.toLeanIsaInstruction :=
-  assemble_fetch_of fns_consecutive (by decide) hf hhi (by omega) hins
+  assemble_fetch_of fns_consecutive (by native_decide) hf hhi (by omega) hins
 
 theorem main_mem : mainFn ∈ fns := by simp [fns]
 theorem seven_mem : sevenFn ∈ fns := by simp [fns]
@@ -735,23 +735,23 @@ theorem loop_mem : loopFn ∈ fns := by simp [fns]
 
 /-- `fetch% f pc ins`: instruction `pc` of `tiny`, in function `f`, is `ins`. -/
 macro "fetch% " mem:term:max pc:term:max ins:term:max : term =>
-  `(tiny_fetch $mem $pc $ins (by decide +kernel) (by decide +kernel) (by decide +kernel))
+  `(tiny_fetch $mem $pc $ins (by native_decide) (by native_decide) (by native_decide))
 
 theorem tiny_pc {pc : ℕ} (h : pc < 31) : pc < 2 ^ tiny.logSize - 1 := h
 
 /-! ### Constants -/
 
 theorem limb_imm_one : (OffsetInstruction.immediateWord 1 0 0).limb 0 = addressOfIndex 0 :=
-    by decide +kernel
-theorem imm_one_ne_zero : OffsetInstruction.immediateWord 1 0 0 ≠ 0 := by decide +kernel
+    by native_decide
+theorem imm_one_ne_zero : OffsetInstruction.immediateWord 1 0 0 ≠ 0 := by native_decide
 theorem limb_imm_seven : (OffsetInstruction.immediateWord 0x80 0 0).limb 0 = addressOfIndex 7 :=
-    by decide +kernel
+    by native_decide
 theorem limb_imm_ten : (OffsetInstruction.immediateWord 0x400 0 0).limb 0 = addressOfIndex 10 :=
-    by decide +kernel
+    by native_decide
 theorem limb_imm_final : (OffsetInstruction.immediateWord 0x80000000 0 0).limb 0 = tiny.pcFinal :=
-    by decide +kernel
+    by native_decide
 theorem isInK_imm (k : ℕ) : IsInK (OffsetInstruction.immediateWord k 0 0) := by
-  have : K.ofBits 0 = 0 := by decide
+  have : K.ofBits 0 = 0 := by native_decide
   simp [IsInK, OffsetInstruction.immediateWord, this]
 
 section
@@ -766,11 +766,11 @@ theorem seven_spec :
         (OffsetInstruction.immediateWord 7 0 0)) := by
   intro fp k _ h
   obtain ⟨k, rfl, h7, h⟩ := h.fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
-      (tiny_pc (by decide)) rfl
+      (tiny_pc (by native_decide)) rfl
   obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
-      (tiny_pc (by decide)) rfl
+      (tiny_pc (by native_decide)) rfl
   obtain ⟨k, rfl, r, hr, h⟩ := h.ret (fetch% seven_mem 9 (.jump 3 0 1))
-      (tiny_pc (by decide)) h3 imm_one_ne_zero
+      (tiny_pc (by native_decide)) h3 imm_one_ne_zero
   exact ⟨k, by omega, r, hr, h7, h⟩
 
 /-- `main` calls `seven` at the frame `fp[2]`, whose `fp[2]` is then `7`. -/
@@ -778,16 +778,16 @@ theorem main_sound {k : ℕ} (h : Safe tiny L k ⟨addressOfIndex 0, 1⟩) :
     ∃ p, L.read (1 * addressOfIndex 2) = some p ∧ L.read (p.limb 0 * addressOfIndex 2) = some
         (OffsetInstruction.immediateWord 7 0 0) := by
   obtain ⟨k, rfl, h3, h⟩ := h.fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
-      (tiny_pc (by decide)) rfl
+      (tiny_pc (by native_decide)) rfl
   obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
-      (tiny_pc (by decide)) rfl
+      (tiny_pc (by native_decide)) rfl
   obtain ⟨k, rfl, ⟨p, _, hp, -, -, hfp⟩, h⟩ :=
-    h.fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
+    h.fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by native_decide)) rfl
   obtain ⟨k, rfl, ⟨p', _, hp', -, -, hpc⟩, h⟩ :=
-    h.fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by decide)) rfl
+    h.fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by native_decide)) rfl
   obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
   obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-    h.jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide))
+    h.jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by native_decide))
   obtain rfl : c = _ := Option.some.inj (hc.symm.trans h3)
   obtain rfl : d = _ := Option.some.inj (hd.symm.trans h4)
   obtain rfl : p = f := Option.some.inj (hp.symm.trans hf)
@@ -804,27 +804,27 @@ example {fp p : K} {k : ℕ} (h3 : L.read (fp * addressOfIndex 3) = some
         addressOfIndex 2) = some (ofK p))
     (h : Safe tiny L k ⟨addressOfIndex 4, fp⟩) : ∃ k', k = k' + 1 ∧ Safe tiny L k' ⟨addressOfIndex
         7, p⟩ :=
-  h.jumpTo (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide)) h3 imm_one_ne_zero h4 h2
+  h.jumpTo (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by native_decide)) h3 imm_one_ne_zero h4 h2
 
 /-- `loop` returns from every frame, by strong induction through its tail call. -/
 theorem loop_spec : FunSpec tiny L 10 (fun _ ↦ True) (fun _ ↦ True) := by
   refine funSpec_induction (ι := Unit) (entry := fun _ ↦ 10) (P := fun _ _ ↦ True)
     (Q := fun _ _ ↦ True) (fun n ih _ fp k hk _ h ↦ ?_) ()
   obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-    h.jump (fetch% loop_mem 10 (.jump 2 0 1)) (tiny_pc (by decide))
+    h.jump (fetch% loop_mem 10 (.jump 2 0 1)) (tiny_pc (by native_decide))
   by_cases hc0 : c = 0
   · rw [ite_eq_left hc0] at h
     obtain ⟨k, rfl, ⟨q, v0, hq, -, h0, hq0⟩, h⟩ :=
-      h.fallThrough (fetch% loop_mem 11 (.deref 3 0 0 .cell)) (tiny_pc (by decide)) rfl
+      h.fallThrough (fetch% loop_mem 11 (.deref 3 0 0 .cell)) (tiny_pc (by native_decide)) rfl
     obtain ⟨k, rfl, ⟨q', v1, hq', -, h1, hq1⟩, h⟩ :=
-      h.fallThrough (fetch% loop_mem 12 (.deref 3 1 1 .cell)) (tiny_pc (by decide)) rfl
+      h.fallThrough (fetch% loop_mem 12 (.deref 3 1 1 .cell)) (tiny_pc (by native_decide)) rfl
     obtain rfl : q = q' := Option.some.inj (hq.symm.trans hq')
     obtain ⟨k, rfl, h4, h⟩ := h.fallThrough (fetch% loop_mem 13 (.set 4 0x400 0 0))
-        (tiny_pc (by decide)) rfl
+        (tiny_pc (by native_decide)) rfl
     obtain ⟨k, rfl, h5, h⟩ := h.fallThrough (fetch% loop_mem 14 (.set 5 1 0 0))
-        (tiny_pc (by decide)) rfl
+        (tiny_pc (by native_decide)) rfl
     obtain ⟨k, r, rfl, ⟨c, d, f, hc, hd, hf, -, -, -, rfl⟩, h⟩ :=
-      h.jump (fetch% loop_mem 15 (.jump 5 4 3)) (tiny_pc (by decide))
+      h.jump (fetch% loop_mem 15 (.jump 5 4 3)) (tiny_pc (by native_decide))
     obtain rfl : c = _ := Option.some.inj (hc.symm.trans h5)
     obtain rfl : d = _ := Option.some.inj (hd.symm.trans h4)
     obtain rfl : q = f := Option.some.inj (hq.symm.trans hf)
@@ -854,28 +854,28 @@ theorem main_complete {p : K} {w : E} (h0 : L.read (1 * addressOfIndex 0) = some
   have hseven : Returns tiny L 7 p := by
     refine ⟨⟨addressOfIndex 5, 1⟩, retRegs_of_ofK hp0 hp1, ?_⟩
     refine (reach_fallThrough (fetch% seven_mem 7 (.set 2 7 0 0))
-        (tiny_pc (by decide)) rfl hp2).trans ?_
+        (tiny_pc (by native_decide)) rfl hp2).trans ?_
     refine (reach_fallThrough (fetch% seven_mem 8 (.set 3 1 0 0))
-        (tiny_pc (by decide)) rfl hp3).trans ?_
+        (tiny_pc (by native_decide)) rfl hp3).trans ?_
     exact reach_ret (fetch% seven_mem 9 (.jump 3 0 1))
-        (tiny_pc (by decide)) hp3 (isInK_imm 1) imm_one_ne_zero hp0
+        (tiny_pc (by native_decide)) hp3 (isInK_imm 1) imm_one_ne_zero hp0
       (hK _) hp1 (hK _) (retRegs_of_ofK hp0 hp1)
   refine (reach_fallThrough (fetch% main_mem 0 (.set 3 1 0 0))
-      (tiny_pc (by decide)) rfl h3).trans ?_
+      (tiny_pc (by native_decide)) rfl h3).trans ?_
   refine (reach_fallThrough (fetch% main_mem 1 (.set 4 0x80 0 0))
-      (tiny_pc (by decide)) rfl h4).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by decide)) rfl
+      (tiny_pc (by native_decide)) rfl h4).trans ?_
+  refine (reach_fallThrough (fetch% main_mem 2 (.deref 2 1 0 .fp)) (tiny_pc (by native_decide)) rfl
     ⟨ofK p, w, h2, hK p, h0, by simpa [derefSource] using hp1⟩).trans ?_
-  refine (reach_fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by decide)) rfl
+  refine (reach_fallThrough (fetch% main_mem 3 (.deref 2 0 0 .pc)) (tiny_pc (by native_decide)) rfl
     ⟨ofK p, w, h2, hK p, h0, by simpa [derefSource_pc] using hp0⟩).trans ?_
-  refine (reach_jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by decide))
+  refine (reach_jump (fetch% main_mem 4 (.jump 3 4 2)) (tiny_pc (by native_decide))
     ⟨_, _, _, h3, h4, h2, isInK_imm 1, isInK_imm _, hK p, rfl⟩).trans ?_
   have hpl : (ofK p).limb 0 = p := by simp
   rw [ite_eq_right imm_one_ne_zero, limb_imm_seven, hpl]
   refine (hseven.reach (retRegs_of_ofK hp0 hp1)).trans ?_
   refine (reach_fallThrough (fetch% main_mem 5 (.set 5 0x80000000 0 0))
-      (tiny_pc (by decide)) rfl h5).trans ?_
-  refine (reach_jump (fetch% main_mem 6 (.jump 3 5 3)) (tiny_pc (by decide))
+      (tiny_pc (by native_decide)) rfl h5).trans ?_
+  refine (reach_jump (fetch% main_mem 6 (.jump 3 5 3)) (tiny_pc (by native_decide))
     ⟨_, _, _, h3, h5, h3, isInK_imm 1, isInK_imm _, isInK_imm 1, rfl⟩).trans ?_
   rw [ite_eq_right imm_one_ne_zero, limb_imm_final, limb_imm_one, addressOfIndex, pow_zero]
   exact Reach.refl _
@@ -897,7 +897,7 @@ open LeanVM.Guest.Packed
 example : (nat_hex% "0" : ℕ) = 0 := rfl
 example : (nat_hex% "fF" : ℕ) = 255 := rfl
 example : (nat_hex% "123456789abcdef0123456789ABCDEF0f" : ℕ) =
-    0x123456789abcdef0123456789ABCDEF0f := by decide
+    0x123456789abcdef0123456789ABCDEF0f := by native_decide
 
 -- Long enough to be read in halves.
 #guard (nat_hex% "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd" : ℕ) =
@@ -911,9 +911,9 @@ example : (nat_hex% "1_0" : ℕ) = 16 := rfl
 #guard_msgs in
 example : (nat_hex% "1é" : ℕ) = 16 := rfl
 
-example : lane 0x9a3c 4 2 = 0xa := by decide +kernel
-example : lanesEq 4 [0xc, 0x3, 0xa, 0x9] 0x9a3c = true := by decide +kernel
-example : lanesEq 4 [0xc, 0x3] 0x9a3c = false := by decide +kernel
+example : lane 0x9a3c 4 2 = 0xa := by native_decide
+example : lanesEq 4 [0xc, 0x3, 0xa, 0x9] 0x9a3c = true := by native_decide
+example : lanesEq 4 [0xc, 0x3] 0x9a3c = false := by native_decide
 
 end LeanVMTests.Guest.Packed
 
@@ -942,9 +942,9 @@ open LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
 /-- `verify_merkle_cap__L2`, the function the mutants are checked against. -/
 noncomputable abbrev f := Fn.«verify_merkle_cap__L2».core
 
-example : Linked f (capRef 2) = true := by decide +kernel
+example : Linked f (capRef 2) = true := by native_decide
 
-example : Linked f (capRef 3) = false := by decide +kernel
+example : Linked f (capRef 3) = false := by native_decide
 
 /-- The reference function at depth `d` (2 unless given), its commands changed by `g`. -/
 def mutant (g : List (Cmd CapName) → List (Cmd CapName)) (d : ℕ := 2) : Func CapName :=
@@ -960,23 +960,23 @@ def renameTm (r : CapName → CapName) : Tm CapName → Tm CapName
 /-- A command changed where it stands at the top of the body. -/
 def mapCmd (g : Cmd CapName → Cmd CapName) : List (Cmd CapName) → List (Cmd CapName) := List.map g
 
-example : Linked f (mutant List.tail) = false := by decide +kernel
+example : Linked f (mutant List.tail) = false := by native_decide
 
 example : Linked f (mutant (mapCmd fun
     | .hash2 l0 l1 r0 r1 o0 o1 => .hash2 r0 r1 l0 l1 o0 o1
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (mapCmd fun
     | .load d p off => .load (renameTm (fun x => if x = .runs 1 then .runs 0 else x) d) p off
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (mapCmd fun
     | .ifNz c z n => .ifNz c n z
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
     | .ifNz c _ n => .ifNz c [] n
-    | c => c) 4) = false := by decide +kernel
+    | c => c) 4) = false := by native_decide
 
 /-! ### Assertions, range checks, `KECCAK` and `match` -/
 
@@ -1024,67 +1024,67 @@ def fm (g : List Stmt → List Stmt) : Fn := { f with body := g f.body }
 /-- The inferred map. -/
 def m : Map N := infer f r
 
-example : Linked f r = true := by decide +kernel
+example : Linked f r = true := by native_decide
 
-example : ownersAt m [(2, .x), (7, .m)] = true := by decide +kernel
+example : ownersAt m [(2, .x), (7, .m)] = true := by native_decide
 
-example : ownersAt m [(7, .x)] = false := by decide +kernel
+example : ownersAt m [(7, .x)] = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .match_ c [z, n] => .match_ c [n, z]
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .match_ c [z, _] => .match_ c [z]
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .match_ c [z, n] => .match_ c [z, n, n]
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .match_ _ as => .match_ (.v .a) as
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .range x y t1 t2 _ => .range x y t1 t2 (.const (word 4 0))
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .range x y t1 t2 k => .range y x t1 t2 k
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
-example : Linked f (mutant List.dropLast) = false := by decide +kernel
+example : Linked f (mutant List.dropLast) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .keccak ms os _ => .keccak ms os { odd := true, two := true }
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .keccak (i :: ms) os fl => .keccak (i :: ms.map fun _ => .v .b) os fl
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .keccak ms os fl => .keccak ms (os ++ os) fl
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
-example : (Map.ofList (m.ent.set 7 (.v .m, false)) : Map N).check f r = false := by decide +kernel
+example : (Map.ofList (m.ent.set 7 (.v .m, false)) : Map N).check f r = false := by native_decide
 
 example : (Map.ofList (m.ent.set 3 (.const (word 4 0), false)) : Map N).check f r = false := by
-  decide +kernel
+  native_decide
 
 /-- A core `const` before the `ret`, pinning the parameter `a`. -/
 example : Linked (fm fun b => b.take 6 ++ [.atom (.const (.n 0) (word 7 0))] ++ b.drop 6) r =
-    false := by decide +kernel
+    false := by native_decide
 
 example : Linked f (mutant (List.map fun
     | .keccak ms os _ => .keccak ms os { val := true, two := true }
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 /-- The assertion's second operand changed. -/
 example : Linked f (mutant (List.map fun
     | .eq x _ => .eq x (.v .a)
-    | c => c)) = false := by decide +kernel
+    | c => c)) = false := by native_decide
 
 /-- A hint at value `k`. -/
 def hintS (k : Nat) : Stmt := .atom (.hint (.witness "w" (.stack [.n k])))
@@ -1094,35 +1094,35 @@ ones. -/
 def two : Fn := ⟨0, [.n 0], [hintS 1, hintS 2, .ret [.n 1, .n 2]]⟩
 
 example : (Map.ofList [(.v .a, true), (.v .x, true), (.v .x, true)] : Map N).check two
-    ⟨[.a], [], [.v .x, .v .x]⟩ = false := by decide +kernel
+    ⟨[.a], [], [.v .x, .v .x]⟩ = false := by native_decide
 
 /-- A value defined in one arm of a `match`, or one block of a branch, read after the join. -/
 example : Linked ⟨0, [.n 0], [.match_ (.n 0) [[.atom (.const (.n 1) (word 1 0))], []],
     .ret [.n 1]]⟩ (⟨[.a], [.match_ (.v .a) [[], []]], [.const (word 1 0)]⟩ : Func N) = false := by
-  decide +kernel
+  native_decide
 
 example : Linked ⟨0, [.n 0], [.ite (.n 0) [.atom (.const (.n 1) (word 1 0))] [],
     .ret [.n 1]]⟩ (⟨[.a], [.ifNz (.v .a) [] []], [.const (word 1 0)]⟩ : Func N) = false := by
-  decide +kernel
+  native_decide
 
 /-- A core value that is not `V.n k`. -/
 example : Linked ⟨0, [.n 0], [.ret [⟨[], 1, 0⟩]]⟩ (⟨[.a], [], [.v .a]⟩ : Func N) = false := by
-  decide +kernel
+  native_decide
 
 /-- A hint first read by an assertion is named there. -/
 example : Linked ⟨0, [.n 0], [hintS 1, .atom (.assertEq (.n 1) (.n 0)), .ret [.n 1]]⟩
-    (⟨[.a], [.eq (.v .x) (.v .a)], [.v .x]⟩ : Func N) = true := by decide +kernel
+    (⟨[.a], [.eq (.v .x) (.v .a)], [.v .x]⟩ : Func N) = true := by native_decide
 
 /-! Accepted, and equal in meaning: the range check's two read words exchanged (both are names
 the check binds), the hint dropped (it constrains nothing), statements after the `ret`. -/
 
 example : Linked f (mutant (List.map fun
     | .range x y t1 t2 k => .range x y t2 t1 k
-    | c => c)) = true := by decide +kernel
+    | c => c)) = true := by native_decide
 
-example : Linked (fm List.tail) r = true := by decide +kernel
+example : Linked (fm List.tail) r = true := by native_decide
 
-example : Linked (fm (· ++ [.atom (.const (.n 9) (word 7 0))])) r = true := by decide +kernel
+example : Linked (fm (· ++ [.atom (.const (.n 9) (word 7 0))])) r = true := by native_decide
 
 /-! ### In pieces -/
 
@@ -1134,18 +1134,18 @@ def P : List (List Stmt) := cutAt [3] f.body
 def Q : List (List (Cmd N)) := cutAt [1] r.body
 
 example : (m.segOk K0 15 (P.getD 0 []) (Q.getD 0 []) &&
-    m.body 15 (P.getD 1 []) (Q.getD 1 []) r.rets) = true := by decide +kernel
+    m.body 15 (P.getD 1 []) (Q.getD 1 []) r.rets) = true := by native_decide
 
 /-- A boundary claiming value `7` known, which the first piece does not define. -/
-example : m.segOk K0 255 (P.getD 0 []) (Q.getD 0 []) = false := by decide +kernel
+example : m.segOk K0 255 (P.getD 0 []) (Q.getD 0 []) = false := by native_decide
 
 /-- The commands cut one late, and one early. -/
-example : m.segOk K0 15 (P.getD 0 []) ((cutAt [2] r.body).getD 0 []) = false := by decide +kernel
+example : m.segOk K0 15 (P.getD 0 []) ((cutAt [2] r.body).getD 0 []) = false := by native_decide
 
-example : m.segOk K0 15 (P.getD 0 []) ((cutAt [0] r.body).getD 0 []) = false := by decide +kernel
+example : m.segOk K0 15 (P.getD 0 []) ((cutAt [0] r.body).getD 0 []) = false := by native_decide
 
 /-- The body cut one late. -/
-example : m.segOk K0 15 ((cutAt [4] f.body).getD 0 []) (Q.getD 0 []) = false := by decide +kernel
+example : m.segOk K0 15 ((cutAt [4] f.body).getD 0 []) (Q.getD 0 []) = false := by native_decide
 
 /-- A function whose second piece reads a value the boundary drops: defined, but not an owner. -/
 def f2 : Fn where
@@ -1160,12 +1160,12 @@ def r2 : Func N where
   body := [.range (.v .x) (.v .y) (.v .t1) (.v .t2) (.const (word 2 0))]
   rets := [.v .x]
 
-example : Linked f2 r2 = true := by decide +kernel
+example : Linked f2 r2 = true := by native_decide
 
-example : (infer f2 r2).segOk 3 3 ((cutAt [1] f2.body).getD 0 []) [] = true := by decide +kernel
+example : (infer f2 r2).segOk 3 3 ((cutAt [1] f2.body).getD 0 []) [] = true := by native_decide
 
 example : (infer f2 r2).body 3 ((cutAt [1] f2.body).getD 1 []) r2.body r2.rets = false := by
-  decide +kernel
+  native_decide
 
 end Mini
 
@@ -1212,13 +1212,13 @@ def r (o0 : Tm SN := .v (.o 0)) (o1 : Tm SN := .v (.o 1)) : Func SN where
   body := sponge (fun j => .v (.tk j)) ((List.range 9).map (.v <| .msg ·)) 9 [o0, o1]
   rets := [.v (.o 0), .v (.o 1)]
 
-example : Linked f r = true := by decide +kernel
+example : Linked f r = true := by native_decide
 
 /-- The last padding byte changed. -/
-example : Linked (f (word 0 1)) r = false := by decide +kernel
+example : Linked (f (word 0 1)) r = false := by native_decide
 
 /-- The outputs swapped. -/
-example : Linked f (r (.v (.o 1)) (.v (.o 0))) = false := by decide +kernel
+example : Linked f (r (.v (.o 1)) (.v (.o 0))) = false := by native_decide
 
 end Sponge
 
@@ -1399,9 +1399,9 @@ noncomputable def toyA : Choices := ⟨[2, 3], [{}, { pre := [.const 4 1 0 0], c
 noncomputable def toyX : Ctx := { entry := 100, main := false, pows := .leaf, entries := [], halt := 0, tblBase := 0 }
 def toyCode : List OffsetInstruction := [.set 3 0 0 0, .set 4 1 0 0, .mul 4 3 2, .jump 4 0 1]
 
-example : emitOk toyX toyFn toyA toyCode = true := by decide +kernel
-example : freshOk toyX toyFn toyA = true := by decide +kernel
-example : emitOk toyX toyFn toyA [.set 3 0 0 0, .set 4 1 0 0, .mul 3 4 5, .jump 4 0 1] = false := by decide +kernel
+example : emitOk toyX toyFn toyA toyCode = true := by native_decide
+example : freshOk toyX toyFn toyA = true := by native_decide
+example : emitOk toyX toyFn toyA [.set 3 0 0 0, .set 4 1 0 0, .mul 3 4 5, .jump 4 0 1] = false := by native_decide
 
 noncomputable def iteFn : Fn := ⟨0, [⟨[], 0, 0⟩], [.ite ⟨[], 0, 0⟩ [.atom (.const ⟨[], 0, 1⟩ 0)] [], .ret []]⟩
 noncomputable def iteA : Choices :=
@@ -1410,8 +1410,8 @@ noncomputable def iteX : Ctx :=
   { entry := 100, main := false, pows := .node 7 106 .leaf .leaf, entries := [], halt := 0, tblBase := 0 }
 def iteCode : List OffsetInstruction :=
   [.set 4 1 0 0, .deref 5 0 0 .fp, .deref 5 0 6 .cell, .set 7 7 0 0, .jump 2 7 6, .set 3 0 0 0, .jump 4 0 1]
-example : emitOk iteX iteFn iteA iteCode = true := by decide +kernel
-example : freshOk iteX iteFn iteA = true := by decide +kernel
+example : emitOk iteX iteFn iteA iteCode = true := by native_decide
+example : freshOk iteX iteFn iteA = true := by native_decide
 
 end
 
@@ -1443,7 +1443,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 
 example : max 0 (LeanVM.log2Ceil 5) = 3 ∧ max 4 (LeanVM.log2Ceil 5) = 4 ∧ LeanVM.log2Ceil 8 = 3 ∧
     LeanVM.log2Ceil 0 = 0 := by
-  decide
+  native_decide
 -- For `W = 5` the guest's product `(E(W mod 2^L) + E(W))·(E(W) + E(2^L))` vanishes at `L = 3`
 -- and not at `L = 2`: so `L = 3` passes the upper bound and the minimality (at
 -- `L - 1 = 2`), `L = 2` fails the upper bound, and `L = 4` fails the minimality (at `L - 1 = 3`).
@@ -1458,7 +1458,7 @@ def sizes : ℕ → ℕ := fun i ↦ [3, 5, 5, 2].getD i 0
 #guard (List.range 4).mergeSort (stackLe sizes) = [1, 2, 0, 3]
 
 example : [1, 2, 0, 3] = (List.range 4).mergeSort (stackLe sizes) :=
-  eq_mergeSort_of_adjacent sizes (by decide) fun i h ↦ by
+  eq_mergeSort_of_adjacent sizes (by native_decide) fun i h ↦ by
     have hi : i < 3 := by simp at h; omega
     interval_cases i <;> simp [sizes]
 
@@ -1746,8 +1746,8 @@ open LeanVM.Guest LeanVM.Guest.Data
 
 #guard logSize = Manifest.logSize
 #guard codeLen = Manifest.codeLen
-example : functions.length = Manifest.functionCount := by decide +kernel
-example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kernel
+example : functions.length = Manifest.functionCount := by native_decide
+example : (functions.map (·.instructionCount)).sum = codeLen := by native_decide
 
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize

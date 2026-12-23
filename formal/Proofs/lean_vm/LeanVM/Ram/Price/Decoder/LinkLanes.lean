@@ -48,8 +48,8 @@ theorem tagKey_c0_le {t : ℕ} (ht : t < 256) (x : K) :
 /-- **The index**: `465`. -/
 theorem indexRC_le {d : Dict} (hd : LanesSmall d) {n : ℕ} (hn : n < 64) (a : K) :
     indexRC.price d n a ≤ 465 := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) a
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 a)).1
+  have h1 := tagKey_c0_le (t := tagLanes) (by native_decide) a
+  have h2 := (dict_lane_le (t := tagLanes) (by native_decide) (laneCode_lt64 a)).1
   have hv := hd a
   have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hn
   rw [indexRC.price_eq]
@@ -93,8 +93,8 @@ theorem fetchRC_le {d : Dict} (hd : LanesSmall d) (prog : LeanIsaProgram)
 /-- **The logarithm**: `306` and the fallback's price. -/
 theorem dlRC_le {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) (x : K) : dlRC.price d dl₀ pdl₀ x ≤ 306 + Dl := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) x
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 x)).1
+  have h1 := tagKey_c0_le (t := tagLanes) (by native_decide) x
+  have h2 := (dict_lane_le (t := tagLanes) (by native_decide) (laneCode_lt64 x)).1
   have hv := hd x
   have h3 := hdl x
   rw [dlRC.price_eq]
@@ -109,8 +109,8 @@ theorem dlRC_le {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl�
 theorem dlRC_le_hit {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} {x : K}
     {k : ℕ} (hk : d.get (tagKey tagLanes (laneCode x)) = k + 1) :
     dlRC.price d dl₀ pdl₀ x ≤ 306 := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) x
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 x)).1
+  have h1 := tagKey_c0_le (t := tagLanes) (by native_decide) x
+  have h2 := (dict_lane_le (t := tagLanes) (by native_decide) (laneCode_lt64 x)).1
   have hv := hd x
   rw [dlRC.price_eq, hk]
   rw [hk] at hv

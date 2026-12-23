@@ -344,7 +344,7 @@ theorem find_l0 : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some fn
   coreProgram_find?_at (j := idx% «aggregate_claims_loop0») rfl
 
 theorem l0_loop : coreProgram.loop fn_idx% «aggregate_claims_loop0» = true := by
-  rw [Program.loop_of_find? find_l0]; decide +kernel
+  rw [Program.loop_of_find? find_l0]; native_decide
 
 /-- A pinned value of `aggregate_claims_loop0`, by its place in `l0PinVs`. -/
 def l0V (i : ℕ) : V := l0PinVs.getD i default
@@ -374,23 +374,23 @@ theorem l0_shape : (fn% «aggregate_claims_loop0»).body =
   rw [l0P, hl, List.dropLast_concat, hl', List.dropLast_concat, List.append_assoc]
   rfl
 
-theorem l0P_straight : l0P.all Stmt.straight = true := by decide +kernel
+theorem l0P_straight : l0P.all Stmt.straight = true := by native_decide
 
-theorem l0P_flat : l0P.all Core.Stmt.flat = true := by decide +kernel
+theorem l0P_flat : l0P.all Core.Stmt.flat = true := by native_decide
 
-theorem l0P_noLoadIte : l0P.all B1.noLoadIte = true := by decide +kernel
+theorem l0P_noLoadIte : l0P.all B1.noLoadIte = true := by native_decide
 
-theorem l0P_allocs : l0P.filterMap Stmt.allocSz = [] := by decide +kernel
+theorem l0P_allocs : l0P.filterMap Stmt.allocSz = [] := by native_decide
 
 theorem l0P_addrs : l0P.filterMap Stmt.addrS =
     [(l0V 8, .n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0"))] := by
-  decide +kernel
+  native_decide
 
-theorem l0P_calls : l0P.filterMap Stmt.callS = [] := by decide +kernel
+theorem l0P_calls : l0P.filterMap Stmt.callS = [] := by native_decide
 
 theorem l0_run :
     Atom.frameAddr (l0V 8) l0Cells ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims_loop0»).body := by
-  decide +kernel
+  native_decide
 
 theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
 
@@ -405,7 +405,7 @@ def l0LoadPtrs : List (V × ℕ × ℕ) :=
 def l0LoadOk (q : V × ℕ) : Bool :=
   l0LoadPtrs.any fun e ↦ q.1 == e.1 && decide (e.2.1 ≤ q.2) && decide (q.2 < e.2.2)
 
-theorem l0P_loads : (l0P.filterMap Stmt.loadS).all l0LoadOk = true := by decide +kernel
+theorem l0P_loads : (l0P.filterMap Stmt.loadS).all l0LoadOk = true := by native_decide
 
 theorem callSF_straight (σ : Val) : ∀ {pre : List Stmt}, pre.all Stmt.straight = true →
     pre.filterMap (Stmt.callSF σ) = pre.filterMap Stmt.callS
@@ -468,7 +468,7 @@ def l0Sites : List Atom := [.hint (.limbs (l0V 11) [l0V 12]), .hint (.limbs (l0V
 /-- `aggregate_claims_loop0`'s computed hints pass `pinsAll`, but `l0Sites`. -/
 theorem l0_pinned : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ l0Sites)) pinsAll []
     (fn% «aggregate_claims_loop0»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- The valuation holds `l0Sites` exact: each top limb the low limb of its word times `y`. -/
 def l0Q (σ : Val) : Prop :=

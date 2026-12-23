@@ -60,39 +60,39 @@ theorem ok_b0 : (after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (after b0 entryS) sl
     (after b0 entryS).reg .X26 = some (.lit 8) ∧
     (after b0 entryS).reg .X27 = some (.load 0 272 8) ∧
     (after b0 entryS).reg .X29 = some (.lit 0) := by
-  rw [Bus.after_eq run_b0]; decide
+  rw [Bus.after_eq run_b0]; native_decide
 
 theorem ok_b1 : (after b1 tabS).sp = .ptr 0 0 ∧ (after b1 tabS).mem = [] ∧
     keeps (after b1 tabS) [.X19, .X20, .X21, .X22, .X24, .X26, .X27, .X29] = true ∧
     (after b1 tabS).reg .X28 = some (.load 1 8 8) := by
-  rw [Bus.after_eq run_b1]; decide
+  rw [Bus.after_eq run_b1]; native_decide
 
 theorem ok_b2 : (after b2 evS).sp = .ptr 0 0 ∧
     (after b2 evS).mem = [⟨1, 728, 8, .reg .X28⟩] ∧ keeps (after b2 evS) cs = true ∧
     (after b2 evS).reg .X0 = some (.load 0 48 8) ∧
     (after b2 evS).reg .X1 = some (.bin .add .W64 (.reg .X27) (.lit 736)) ∧
     (after b2 evS).reg .X2 = some (.reg .X28) := by
-  rw [Bus.after_eq run_b2]; decide
+  rw [Bus.after_eq run_b2]; native_decide
 
 theorem ok_b3 : (after b3 sF).sp = .ptr 0 0 ∧ (after b3 sF).mem = [] ∧
     keeps (after b3 sF) cs = true := by
-  rw [Bus.after_eq run_b3]; decide
+  rw [Bus.after_eq run_b3]; native_decide
 
 theorem ok_b4 : evalArgs (after b4 formS) 0 (.lit 8) ∧ (after b4 formS).mem = [] ∧
     keeps (after b4 formS) (.X23 :: lr) = true := by
-  rw [Bus.after_eq run_b4]; decide
+  rw [Bus.after_eq run_b4]; native_decide
 
 theorem ok_b5 : evalArgs (after b5 formS) 7912 (.reg .X25) ∧
     (after b5 formS).mem = [⟨0, 72, 8, .load 0 168 8⟩, ⟨0, 64, 8, .load 0 160 8⟩,
       ⟨0, 56, 8, .load 0 152 8⟩] ∧
     keeps (after b5 formS) (.X23 :: lr) = true := by
-  rw [Bus.after_eq run_b5]; decide
+  rw [Bus.after_eq run_b5]; native_decide
 
 theorem ok_b6 : evalArgs (after b6 formS) 15824 (.reg .X25) ∧
     (after b6 formS).mem = [⟨0, 96, 8, .load 0 168 8⟩, ⟨0, 88, 8, .load 0 160 8⟩,
       ⟨0, 80, 8, .load 0 152 8⟩] ∧
     keeps (after b6 formS) lr = true ∧ (after b6 formS).reg .X23 = some (.ptr 0 56) := by
-  rw [Bus.after_eq run_b6]; decide
+  rw [Bus.after_eq run_b6]; native_decide
 
 theorem ok_b7 : (after b7 dotFormsS).sp = .ptr 0 0 ∧
     (after b7 dotFormsS).mem = [⟨0, 120, 8, .load 0 168 8⟩, ⟨0, 112, 8, .load 0 160 8⟩,
@@ -103,14 +103,14 @@ theorem ok_b7 : (after b7 dotFormsS).sp = .ptr 0 0 ∧
     (after b7 dotFormsS).reg .X2 = some (.lit 3) ∧
     (after b7 dotFormsS).reg .X3 = some (.ptr 0 56) ∧
     (after b7 dotFormsS).reg .X4 = some (.lit 3) := by
-  rw [Bus.after_eq run_b7]; decide
+  rw [Bus.after_eq run_b7]; native_decide
 
 theorem ok_b8 : (after b8 sF).sp = .ptr 0 0 ∧ (after b8 sF).mem = [] ∧
     keeps (after b8 sF) cs = true ∧
     (after b8 sF).reg .X0 = some (.ptr 0 128) ∧
     (after b8 sF).reg .X1 = some (.reg .X20) ∧
     (after b8 sF).reg .X2 = some (.ptr 0 152) := by
-  rw [Bus.after_eq run_b8]; decide
+  rw [Bus.after_eq run_b8]; native_decide
 
 theorem ok_b9 : (after b9 ptS).sp = .ptr 0 0 ∧
     (after b9 ptS).mem = [⟨1, 0, 8, .lit 0⟩] ∧
@@ -123,11 +123,11 @@ theorem ok_b9 : (after b9 ptS).sp = .ptr 0 0 ∧
     (after b9 ptS).reg .X28 = some (.load 0 128 8) ∧
     (after b9 ptS).reg .X23 = some (.load 0 136 8) ∧
     (after b9 ptS).reg .X25 = some (.load 0 144 8) := by
-  rw [Bus.after_eq run_b9]; decide
+  rw [Bus.after_eq run_b9]; native_decide
 
 theorem ok_b10 : (after b10 sF).sp = .ptr 0 0 ∧ (after b10 sF).mem = [] ∧
     keeps (after b10 sF) cs = true := by
-  rw [Bus.after_eq run_b10]; decide
+  rw [Bus.after_eq run_b10]; native_decide
 
 theorem ok_b11 : (after b11 sF).sp = .ptr 0 0 ∧ (after b11 sF).mem = [] ∧
     (after b11 sF).reg .X19 = some (.bin .eor .W64 (.reg .X28) (.reg .X19)) ∧
@@ -138,7 +138,7 @@ theorem ok_b11 : (after b11 sF).sp = .ptr 0 0 ∧ (after b11 sF).mem = [] ∧
     (after b11 sF).reg .X26 = some (.bin .add .W64 (.reg .X26) (.lit 32)) ∧
     (after b11 sF).reg .X27 = some (.bin .add .W64 (.reg .X27) (.lit 4024)) ∧
     (after b11 sF).reg .X29 = some (.bin .eor .W64 (.reg .X25) (.reg .X29)) := by
-  rw [Bus.after_eq run_b11]; decide
+  rw [Bus.after_eq run_b11]; native_decide
 
 theorem ok_b12 : (after b12 outS).sp = .ptr 0 0 ∧
     (∀ w ∈ (after b12 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
@@ -146,14 +146,14 @@ theorem ok_b12 : (after b12 outS).sp = .ptr 0 0 ∧
     loadSym (after b12 outS).mem 1 8 8 = .reg .X19 ∧
     loadSym (after b12 outS).mem 1 16 8 = .reg .X24 ∧
     loadSym (after b12 outS).mem 1 24 8 = .reg .X29 := by
-  rw [Bus.after_eq run_b12]; decide
+  rw [Bus.after_eq run_b12]; native_decide
 
 theorem ok_b13 : (after b13 outS).sp = .ptr 0 0 ∧
     (after b13 outS).mem = [⟨1, 0, 8, .lit 0⟩] := by
-  rw [Bus.after_eq run_b13]; decide
+  rw [Bus.after_eq run_b13]; native_decide
 
 theorem ok_b14 : exitOk (after b14 sF) 272 slots [] = true ∧ (after b14 sF).mem = [] := by
-  rw [Bus.after_eq run_b14]; decide
+  rw [Bus.after_eq run_b14]; native_decide
 
 /-! ## Places and labels -/
 

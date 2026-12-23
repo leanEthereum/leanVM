@@ -164,7 +164,7 @@ noncomputable def vtEvRestL : List Stmt := (flatIte vtPreB).map fixNe
 theorem vtEvL_split : vtEvL = vtEvA ++ vtEvRestL := by
   rw [vtEvL, vtEvA, vtEvRestL, ← List.map_append, ← flatIte_append, vtPreA, vtPreB, List.take_append_drop]
 
-theorem vtA_chk : chk 16 vtEvA = some (val% «verify_tables» "x@6") := by unfold vtEvA vtPreA; decide +kernel
+theorem vtA_chk : chk 16 vtEvA = some (val% «verify_tables» "x@6") := by unfold vtEvA vtPreA; native_decide
 
 theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A).bind fun c' ↦ chk c' B
   | _, [], _ => rfl
@@ -189,7 +189,7 @@ theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.len
 /-- The range checks' reads of the prefix. -/
 noncomputable def vtAux (i : ℕ) : Bool := (auxIdx vtEvA).contains i
 
-theorem vtA_dead : vtEvA.all (deadS vtAux) = true := by unfold vtEvA vtPreA vtAux; decide +kernel
+theorem vtA_dead : vtEvA.all (deadS vtAux) = true := by unfold vtEvA vtPreA vtAux; native_decide
 
 theorem vtA_auxs : ∀ i ∈ auxIdx vtEvA, vtAux i = true := fun i hi ↦ by
   simp [vtAux, hi]
@@ -302,7 +302,7 @@ theorem flatCalls_vals {σ : Val} : ∀ {pre : List Stmt} {c : Call}, c ∈ flat
 /-- The prefix's calls name values below `x@6` and no range check's read. -/
 theorem vtA_callVals : vtPreA.all (fun s ↦ !callB s || s.vals.all fun v ↦ decide (v.idx <
     (val% «verify_tables» "x@6")) && !vtAux v.idx) =
-    true := by unfold vtPreA vtAux; decide +kernel
+    true := by unfold vtPreA vtAux; native_decide
 
 end
 end LeanVM.Guest.B1.Tables

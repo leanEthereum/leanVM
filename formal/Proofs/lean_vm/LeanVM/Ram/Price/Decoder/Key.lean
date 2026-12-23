@@ -200,7 +200,7 @@ theorem limbs_callAddr_le {k : CallKey} (hk : KeyOk k) (hw : k.2.1.length + k.2.
   have hl := callAddr_lt hk hw
   generalize k.2.1.length + k.2.2.length = w at *
   apply Price.limbs_le (m := 3 * w + 7 + 1) (by omega)
-  rw [callAddr, tagKey_eq (by decide)]
+  rw [callAddr, tagKey_eq (by native_decide)]
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) (mul256_lt hl)
 
 end

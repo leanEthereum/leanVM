@@ -138,7 +138,7 @@ theorem depth_le {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 
 
 /-- The machine's size mask extracts the even part for each of the deployed block counts. -/
 theorem and62 (n : Nat) (h : n = 49 ∨ n = 56) : n &&& 62 = 2 * (n / 2) := by
-  rcases h with rfl | rfl <;> decide
+  rcases h with rfl | rfl <;> native_decide
 
 end
 

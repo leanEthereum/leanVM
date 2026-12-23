@@ -32,7 +32,7 @@ end
 
 public section
 
-theorem mul_le : 272 + ewMulStack ≤ N := by rw [N_eq]; decide
+theorem mul_le : 272 + ewMulStack ≤ N := by rw [N_eq]; native_decide
 
 variable {heights : Array Nat} {forms : Array (Array FormW)} {m0 : MachineData} {s : TState}
 
@@ -63,7 +63,7 @@ theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hS := Pre.stack h
   have hN := spN h
   refine Bus.Gkr.Fr.runBlock hS (by rw [N_eq]; omega) rfl H.fr (hb8 hp) run_b8 ok_b8.2.1 ok_b8.1
-    (by decide) (by decide) fun st fr8 hd8 hm8 hpc ↦ ?_
+    (by native_decide) (by native_decide) fun st fr8 hd8 hm8 hpc ↦ ?_
   have ha : Match (E0 m0 m) (after b8 sF) st.data := by rw [Bus.after_eq run_b8]; exact hm8
   obtain ⟨-, -, kr, r0, r1, r2⟩ := ok_b8
   have it : It a m0 i f o xs s' st.data :=
@@ -80,9 +80,9 @@ theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have wrd := Bus.Fr.readable fr8 wr.1
   have hpre : EWMulPre st.data := by
     rw [EWMulPre, e0, e1, e2]
-    have ho := Bus.local_ok (o := 128) (n := 24) hS mul_le (by decide) fr8.kept fr8.sp
+    have ho := Bus.local_ok (o := 128) (n := 24) hS mul_le (by native_decide) fr8.kept fr8.sp
     exact ⟨fr8.stackOk hS rfl mul_le, ho.1, ho.2, wrd, Bus.Fr.offStack fr8 hS wr.2.1 mul_le,
-      Bus.local_ok hS mul_le (by decide) fr8.kept fr8.sp⟩
+      Bus.local_ok hS mul_le (by native_decide) fr8.kept fr8.sp⟩
   have wt_eq : wt m0 i = ewOf m0.dmem (wp m0 + BitVec.ofNat 64 (24 * i)) := by
     rw [wt, wts, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
       List.getElem?_eq_getElem (by simp [nTables, NativeVm.Math.Tables.tablesW_size]; omega),
@@ -96,7 +96,7 @@ theorem mul_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       retOf st.data = Host.addrOf (k + b9Offset) :=
     ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, b8_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 272 + BitVec.ofNat 64 128) 24 q)
-    (o := 128) (n := 24) fr8 hN mul_le (fun _ h ↦ nomatch h) (by decide) (by decide)
+    (o := 128) (n := 24) fr8 hN mul_le (fun _ h ↦ nomatch h) (by native_decide) (by native_decide)
     (outs_frame h) (fun q hq ↦ .inr hq) hmul hpc' hpre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hw ↦ by rwa [e0, or_comm] at hw),
       hq.2.2⟩) fun m2 fr2 q2 _ hs2 ↦ ?_
@@ -123,7 +123,7 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨m, Host.addrOf (k + b11Offset)⟩ := by
   have hS := Pre.stack h
   refine Bus.Gkr.Fr.runBlock hS (by rw [N_eq]; omega) rfl E.fr (hb11 hp) run_b11 ok_b11.2.1
-    ok_b11.1 (by decide) (by decide) fun st fr11 hd11 ha hpc ↦ ?_
+    ok_b11.1 (by native_decide) (by native_decide) fun st fr11 hd11 ha hpc ↦ ?_
   have ha' : Match (E0 m0 m) (after b11 sF) st.data := by rw [Bus.after_eq run_b11]; exact ha
   obtain ⟨-, -, r19, r20, r21, r22, r24, r26, r27, r29⟩ := ok_b11
   have hx26 : (rg m .X26).toNat = 8 + 32 * i := by
@@ -170,7 +170,7 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       show rg m .X27 + _ = _
       rw [E.x27, evi, evi, NativeRustcVm.addr_add_add,
         show tableEvalBytes * i + 4024 = tableEvalBytes * (i + 1) by
-          rw [show tableEvalBytes = 4024 by decide]; ring]
+          rw [show tableEvalBytes = 4024 by native_decide]; ring]
     · have e := Bus.eval_eor (E0 m0 m) .X28 (.reg .X19) f.c0 (congrArg UInt64.toBitVec E.x19)
       rw [← rv ha' r19] at e
       change st.data.regs.X19 = m.regs.X28 ^^^ f.c0 at e

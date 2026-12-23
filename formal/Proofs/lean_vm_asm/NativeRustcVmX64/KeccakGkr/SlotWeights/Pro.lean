@@ -46,9 +46,9 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (fun _ _ ↦ rfl) hm0 fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, hmem1, hbx, h14, h13, h12, hdi, hsi, hdx, hcx⟩ := ok_b0
   have hf1 : Frame m0 frameBytes savedSlots 0 st1.data :=
-    Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by native_decide)
   have hsp1 : rspOf st1.data = fb m0 := by rw [hf1.sp, off_zero]
-  have hs1 := sameOutside_low hwf0 hm1 (r := 0) rfl (show frameBytes ≤ 360 by decide) hmem1
+  have hs1 := sameOutside_low hwf0 hm1 (r := 0) rfl (show frameBytes ≤ 360 by native_decide) hmem1
   have hctx1 : Ctx m0 0 st1.data :=
     ⟨hf1, fun q hq ↦ hs1 q (fun hw ↦ hq (Or.inr (frame_in_stack h hw)))⟩
   have hslot1 : reg st1.data .r12 = slA m0 := hm1.regs _ _ h12
@@ -66,7 +66,7 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
   have hcx1 : (reg st1.data .rcx).toNat = 2 := by
     rw [show reg st1.data .rcx = 2#64 from hm1.regs _ _ hcx]
     rfl
-  have hbudget : frameBytes + eqKernelStack ≤ slotWeightsStack := by decide
+  have hbudget : frameBytes + eqKernelStack ≤ slotWeightsStack := by native_decide
   have hfnw := (frame_ok h hf1.kept).2
   have hspn := stackBelow_toNat (m := m0) (n := slotWeightsStack) h.st.1
   have hfbn := stackBelow_toNat (m := m0) (n := frameBytes) (by have := h.st.1; omega)
@@ -84,9 +84,9 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     rw [hdi1, hsi1, hdx1, hcx1]
     have hpok := h.pointOk
     rw [h.segSize] at hpok
-    refine ⟨stackOk_callee h.st hf1.kept hsp1 hbudget, by decide,
+    refine ⟨stackOk_callee h.st hf1.kept hsp1 hbudget, by native_decide,
       ⟨⟨Mapped.keeps hpok.1 hf1.kept, hpok.2⟩, ?_⟩,
-      ⟨⟨mapped_off (frame_ok h hf1.kept).1 (by decide), ?_⟩, ?_⟩, ?_⟩
+      ⟨⟨mapped_off (frame_ok h hf1.kept).1 (by native_decide), ?_⟩, ?_⟩, ?_⟩
     · unfold NativeRustcX64.Apart
       rw [hkn, hsp1, hfbn]
       omega
@@ -113,7 +113,7 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
       exact not_inRange_of_apart h.pointStack (noWrap_stackBelow h.st) hpN
         (inRange_mono (frame_in_stack h hq) (by omega)) hpR
   refine call_then hpc1 heq hpre1 fun st2 hpc2 hrsp2 ⟨hpost, hchg, hsv2⟩ ↦ ?_
-  simp only [hsi1, hcx1, show 2 ^ 1 ≤ 2 by decide, ite_true] at hpost
+  simp only [hsi1, hcx1, show 2 ^ 1 ≤ 2 by native_decide, ite_true] at hpost
   obtain ⟨hok, _, hker⟩ := hpost
   have hs : slice st1.data (reg st1.data .rdi) (reg st1.data .rsi) = segment := by
     unfold slice
@@ -141,7 +141,7 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
       (fun j hj ↦ hsafe _ (by omega) (by omega))
   have hctx2 : Ctx m0 8 st2.data := hctx1.step hf2 hchg fun q hq ↦ Or.inr (by
     rcases hq with hq | hq
-    · exact frame_in_stack h (off_in (hfnw.mono (by decide)) (by decide) hq)
+    · exact frame_in_stack h (off_in (hfnw.mono (by native_decide)) (by native_decide) hq)
     · exact (hcal _ hq).1)
   have hwf2 := wf_frame h hf2.kept (ret := 0)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf2 nofun
@@ -153,13 +153,13 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     exact ⟨hr, by omega⟩
   have hl56 : FWord m0 st3.data 88 1#64 := by
     simpa only [Sym.eval, show (frameEnv m0 st2.data frameBytes []).regs .rax = 1#64 from hok]
-      using fw_write (o := 88) (v := .reg .rax) hm3 (by decide) hw56
+      using fw_write (o := 88) (v := .reg .rax) hm3 (by native_decide) hw56
   have hker3 : EWsAt st3.data.dmem (off (fb m0) 40) (eqKernel segment).toList :=
     NativeRustcVm.Transcript.bytesAt_congr hker fun j hj ↦ by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList,
         NativeVm.Math.Keccak.eqKernel_size, h.segSize] at hj
       rw [NativeRustcVm.Transcript.off_add]
-      exact hm3.get?_mem0 hwf2 (not_written0 hwf2 hm3 (by decide) (by omega) fun w hw _ ↦
+      exact hm3.get?_mem0 hwf2 (not_written0 hwf2 hm3 (by native_decide) (by omega) fun w hw _ ↦
         Or.inr (by have := (hmem3 w hw).2.1; omega))
   have hcond : ((SBool.cmp .eq .W64 (.reg .rax) (.lit 1)).not).eval
       (frameEnv m0 st2.data frameBytes [] (fun _ ↦ 0) 0) = false := by

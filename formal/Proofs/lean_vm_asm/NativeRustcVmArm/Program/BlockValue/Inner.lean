@@ -71,7 +71,7 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
       Eventually (step1 Host.exe) (Goal m0) ⟨st, Host.addrOf (k + b9Offset)⟩ := by
   intro kk
   induction kk with
-  | zero => intro P s st hW; exact absurd hW.hk.1 (by decide)
+  | zero => intro P s st hW; exact absurd hW.hk.1 (by native_decide)
   | succ kk ih =>
     intro P s st hW hnext hnone
     have hb := hW.ps.cm.base
@@ -87,7 +87,7 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
     set idx := (P &&& 0xffff).toNat with hidx
     have hidx16 : idx < 2 ^ 16 := by
       rw [hidx, UInt64.toNat_and]
-      exact lt_of_le_of_lt Nat.and_le_right (by decide)
+      exact lt_of_le_of_lt Nat.and_le_right (by native_decide)
     have hP : (st.regs.getXReg .X10).toBitVec = P.toBitVec := congrArg UInt64.toBitVec hW.x10
     have h13 : (s1.data.regs.getXReg .X13).toBitVec = BitVec.ofNat 64 idx := by
       rw [hm1.regs .X13 _ rfl]
@@ -107,7 +107,7 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
     simp only [PcOk] at hpc1
     rw [hc] at hpc1
     have hb1 : Base m0 s1.data := hb.of_keep hfr1 fun r hr ↦ e1 r (by simp at hr; rcases hr with
-      rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
     by_cases hbig : lN m0 ≤ idx
     · simp only [hbig, decide_true, ↓reduceIte] at hpc1
       rw [hp.label (j := b20Offset) label_15_at] at hpc1
@@ -118,11 +118,11 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
     -- `b10`: the weight, the next position
     have hwf := wf_low h hfr1 hil
     have hm : Match (Env.ofMachine s1.data [(lA m0 + BitVec.ofNat 64 (24 * idx), 24)]) lowS s1.data :=
-      match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl trivial trivial trivial
+      match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl trivial trivial trivial
         ⟨by
           show lIdx.eval _ = lA m0 + BitVec.ofNat 64 (24 * idx) + BitVec.ofInt 64 0
           rw [lIdx_eval (j := idx) (by omega) (congrArg UInt64.toBitVec hb1.x4) h13
-            (by rw [Env.ofMachine_regs, e1 .X29 (by decide)]; exact congrArg UInt64.toBitVec hW.ps.cm.x29)]
+            (by rw [Env.ofMachine_regs, e1 .X29 (by native_decide)]; exact congrArg UInt64.toBitVec hW.ps.cm.x29)]
           simp, trivial⟩
     refine exec_at (inf hp b10_in_code (by simp [b10])) run_b10 hwf hpc1 hm fun s2 hm2 hpc2 ↦ ?_
     have hk2 := after_eq run_b10 ▸ b10_keeps
@@ -133,9 +133,9 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
       intro r hr
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-        rfl | rfl | rfl <;> exact (Match.reg_eq hm hm2 rfl rfl).trans (e1 _ (by decide))
+        rfl | rfl | rfl <;> exact (Match.reg_eq hm hm2 rfl rfl).trans (e1 _ (by native_decide))
     have e11 : s2.data.regs.X11 = st.regs.X11 :=
-      (Match.reg_eq (r := .X11) hm hm2 rfl rfl).trans (e1 _ (by decide))
+      (Match.reg_eq (r := .X11) hm hm2 rfl rfl).trans (e1 _ (by native_decide))
     have hw := rd_low h hfr1 hil
     have l0 : (Env.ofMachine s1.data [(lA m0 + BitVec.ofNat 64 (24 * idx), 24)]).load 0 0 8 =
         (lw m0 idx).c0.toBitVec := by
@@ -154,17 +154,17 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
       · apply UInt64.toBitVec_inj.mp
         rw [show s2.data.regs.X8.toBitVec = _ from hm2.regs .X8 _ rfl]
         sym_simp
-        rw [l0, Env.ofMachine_regs, e1 .X8 (by decide),
+        rw [l0, Env.ofMachine_regs, e1 .X8 (by native_decide),
           show st.regs.getXReg .X8 = s.c0 from hW.ps.x8]; rfl
       · apply UInt64.toBitVec_inj.mp
         rw [show s2.data.regs.X21.toBitVec = _ from hm2.regs .X21 _ rfl]
         sym_simp
-        rw [l8, Env.ofMachine_regs, e1 .X21 (by decide),
+        rw [l8, Env.ofMachine_regs, e1 .X21 (by native_decide),
           show st.regs.getXReg .X21 = s.c1 from hW.ps.x21]; rfl
       · apply UInt64.toBitVec_inj.mp
         rw [show s2.data.regs.X20.toBitVec = _ from hm2.regs .X20 _ rfl]
         sym_simp
-        rw [l16, Env.ofMachine_regs, e1 .X20 (by decide),
+        rw [l16, Env.ofMachine_regs, e1 .X20 (by native_decide),
           show st.regs.getXReg .X20 = s.c2 from hW.ps.x20]; rfl
     have hps : PSt m0 cnt i a B v left (s + lw m0 idx) s2.data :=
       hW.ps.keep hfr2 (hd2.trans hd1) e2
@@ -173,11 +173,11 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
         wordSum (lowOf m0) (P >>> 16) kk (s + lw m0 idx) := by
       simp only [wordSum, ← hidx, getL, hil, ↓reduceIte, Option.bind_some]
     have h12 : (s1.data.regs.getXReg .X12).toBitVec.toNat = kk + 1 := by
-      rw [e1 .X12 (by decide)]; exact hW.x12
+      rw [e1 .X12 (by native_decide)]; exact hW.x12
     have hc2 : (SBool.cmp .eq .W64 (.reg .X12) (.lit 1)).not.eval
         (Env.ofMachine s1.data [(lA m0 + BitVec.ofNat 64 (24 * idx), 24)]) = decide (kk ≠ 0) := by
       sym_simp
-      rw [Env.ofMachine_regs, bv_beq_toNat, h12, toNat_ofNat_lt (by decide)]
+      rw [Env.ofMachine_regs, bv_beq_toNat, h12, toNat_ofNat_lt (by native_decide)]
       by_cases hh : kk = 0 <;> simp [hh]
     simp only [PcOk] at hpc2
     rw [hc2] at hpc2
@@ -195,7 +195,7 @@ theorem inner (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i a : Nat}
         rw [show s2.data.regs.X10.toBitVec = _ from hm2.regs .X10 _ rfl]
         rw [show (Sym.un (.ubfm 16 63) .W64 (.reg .X10)).eval (Env.ofMachine s1.data
           [(lA m0 + BitVec.ofNat 64 (24 * idx), 24)]) = UnOp.apply (.ubfm 16 63) .W64
-            (s1.data.regs.getXReg .X10).toBitVec from rfl, e1 .X10 (by decide),
+            (s1.data.regs.getXReg .X10).toBitVec from rfl, e1 .X10 (by native_decide),
           show st.regs.getXReg .X10 = P from hW.x10, lsr16]
       · rw [e11]; exact hW.x11
       · show (s2.data.regs.getXReg .X12).toBitVec.toNat = kk

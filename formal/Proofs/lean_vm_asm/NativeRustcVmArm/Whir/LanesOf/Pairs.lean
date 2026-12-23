@@ -31,7 +31,7 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
   have hm : Match (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * (3 * i)), 24),
       (outOf m0 + BitVec.ofNat 64 (24 * i), 24)]) tripleS st :=
     match_ofMachine
-      ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+      ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by
         show st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (3 * i)) + BitVec.ofNat 64 16
         rw [hL.x9, addr_add, show 8 * (3 * i) + 16 = 24 * i + 16 by omega],
@@ -43,8 +43,8 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
   have hk := after_eq run_b3 ▸ b3_keeps
   have hfr := hb.fr.of_lanes hpre hm hm' hwf rfl hk.1 (c := i) rfl le_rfl hk.2 (by omega)
   have hsame := same_region hm' hwf (r := 1) rfl hk.2
-  have w0 := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by decide) (v0 := .load 0 0 8)
-    (v1 := .load 0 8 8) (v2 := .load 0 16 8) (by decide) (by decide) (by decide)
+  have w0 := Match.ewAt_write hm' (r := 1) (o := 0) rfl (by native_decide) (v0 := .load 0 0 8)
+    (v1 := .load 0 8 8) (v2 := .load 0 16 8) (by native_decide) (by native_decide) (by native_decide)
   rw [load_eval hpre hb.fr (t := 0) rfl (by omega), load_eval hpre hb.fr (t := 1) rfl (by omega),
     load_eval hpre hb.fr (t := 2) rfl (by omega), NativeRustcVm.addr_add_zero, show 3 * i + 0 = 3 * i by omega,
     show 24 * i = 24 * (i + 0) by omega] at w0
@@ -61,7 +61,7 @@ theorem cp_step (hp : Placed code k) {m0 : MachineData} (hpre : LanesOfPre m0) {
       (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * (3 * i)), 24),
         (outOf m0 + BitVec.ofNat 64 (24 * i), 24)])) = decide (i + 1 ≠ nOf m0) := by
     sym_simp
-    rw [Env.ofMachine_regs, bv_beq_toNat, h8, toNat_ofNat_lt (by decide)]
+    rw [Env.ofMachine_regs, bv_beq_toNat, h8, toNat_ofNat_lt (by native_decide)]
     by_cases h : i + 1 = nOf m0 <;> simp [h] <;> omega
   by_cases hlast : i + 1 = nOf m0
   · have hpc' := pc_fall hpc (by rw [hc]; simp [hlast])

@@ -253,7 +253,7 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     obtain ⟨⟨rfl, hoff⟩, hu⟩ := hc
     rw [hf]
     simp only [Sym.eval, Option.some.injEq]
-    rw [byteOf_trunc16_zext _ hu, byteOf_load hu (by decide), hoff, ← addr_add, h i hi]
+    rw [byteOf_trunc16_zext _ hu, byteOf_load hu (by native_decide), hoff, ← addr_add, h i hi]
     rfl
   · cases hc
 
@@ -374,7 +374,7 @@ theorem Low4.of_eq {v v' : BitVec 64} {bs : List UInt8} (h : Low4 v bs) (he : v'
 theorem Low4.load [Labels] {env : Env} {r o : Nat} {bs : List UInt8} (hl : bs.length = 4)
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) bs) : Low4 (env.load r o 4) bs := by
   refine ⟨hl, fun t ht ↦ ?_⟩
-  rw [byteOf_load ht (by decide), ← addr_add, h t (by omega), List.getD_eq_getElem?_getD,
+  rw [byteOf_load ht (by native_decide), ← addr_add, h t (by omega), List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem (by omega)]
 
 /-! ## Registers kept -/

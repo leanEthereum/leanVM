@@ -54,14 +54,14 @@ theorem slotLaneFactor_sum (segments slots : Array EW) (lane : Nat) :
 theorem slotLaneFactor_one (segments slots : Array EW) (lane : Nat) (hs : slots.size = 25) :
     slotLaneFactor segments slots lane = segments.getD 0 0 * slots.getD lane 0 := by
   apply toE_injective
-  rw [slotLaneFactor_sum, hs, show 25 / 25 = 1 by decide, sum_range_one, toE_mul]
+  rw [slotLaneFactor_sum, hs, show 25 / 25 = 1 by native_decide, sum_range_one, toE_mul]
   simp only [Nat.mul_zero, Nat.zero_add]
 
 theorem slotLaneFactor_two (segments slots : Array EW) (lane : Nat) (hs : slots.size = 50) :
     slotLaneFactor segments slots lane =
       segments.getD 0 0 * slots.getD lane 0 + segments.getD 1 0 * slots.getD (25 + lane) 0 := by
   apply toE_injective
-  rw [slotLaneFactor_sum, hs, show 50 / 25 = 1 + 1 by decide, sum_range_succ, sum_range_one]
+  rw [slotLaneFactor_sum, hs, show 50 / 25 = 1 + 1 by native_decide, sum_range_succ, sum_range_one]
   simp only [toE_add, toE_mul, Nat.mul_zero, Nat.zero_add, Nat.mul_one]
 
 theorem slotRowPrefix_size (segments weights slots : Array EW) (n : Nat) :

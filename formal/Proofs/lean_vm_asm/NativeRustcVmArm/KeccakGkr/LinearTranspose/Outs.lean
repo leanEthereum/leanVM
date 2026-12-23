@@ -47,21 +47,21 @@ private theorem colOffsets {s : MachineData} {l : Nat} (h : OutRegs m0 s l) :
   have hl := h.lt
   change nextOff.eval env = _ ∧ prevOff.eval env = _
   simp only [nextOff, prevOff, r1, r5, q5, Sym.eval, SBool.eval, he8, he12, he13, he14, he15, he16]
-  interval_cases l <;> decide +kernel
+  interval_cases l <;> native_decide
 
 private theorem out_setup (hp : Placed code k) {s : MachineState}
     (hc : s.pc = Host.addrOf (k + b15Offset)) (h : ColDone m0 ws .four s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b16Offset) ∧ OutHead m0 ws 0 s'.data) s := by
   refine exec_at (b15_in_code.trans hp.1 (by simp [b15])) e15 (Env.wf_nil _) hc (match_nil _)
     fun s' hm hc' ↦ .done _ ⟨hc', ?_⟩
-  have hb := h.ctx.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by decide +kernel)
+  have hb := h.ctx.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by native_decide)
   have hd := hm.dmem_eq (Env.wf_nil _) rfl
   have h9 := hm.regs .X9 _ rfl; have h10 := hm.regs .X10 _ rfl; have h11 := hm.regs .X11 _ rfl
   sym_simp at h9 h10 h11
   have he19 : (Env.ofMachine s.data []).regs .X19 = cA m0 := congrArg UInt64.toBitVec h.ctx.x19
   have he21 : (Env.ofMachine s.data []).regs .X21 = gA m0 := congrArg UInt64.toBitVec h.ctx.x21
   have he20 : (Env.ofMachine s.data []).regs .X20 = oA m0 := congrArg UInt64.toBitVec h.ctx.x20
-  refine ⟨⟨hb, by decide, hm.regs .X8 _ rfl, ?_, ?_, ?_, hm.regs .X12 _ rfl, hm.regs .X13 _ rfl,
+  refine ⟨⟨hb, by native_decide, hm.regs .X8 _ rfl, ?_, ?_, ?_, hm.regs .X12 _ rfl, hm.regs .X13 _ rfl,
     hm.regs .X14 _ rfl, hm.regs .X15 _ rfl, hm.regs .X16 _ rfl, (hm.regs .X19 _ rfl).trans he19⟩,
     ⟨by rw [hd]; exact h.mem.g, by rw [hd]; exact h.mem.c, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩⟩
   · exact h9.trans (congrArg (· + 16#64) he19)
@@ -73,13 +73,13 @@ private theorem out_head (hp : Placed code k) {l : Nat} {s : MachineState}
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b17Offset) ∧ Out m0 ws l 0 s'.data) s := by
   refine exec_at (b16_in_code.trans hp.1 (by simp [b16])) e16 (Env.wf_nil _) hc (match_nil _)
     fun s' hm hc' ↦ .done _ ⟨hc', ?_⟩
-  have hb := h.regs.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by decide +kernel)
-  have hr := h.regs.keep hb (KeccakGkr.Match.regs_keep (match_nil _) hm _ (by decide +kernel))
+  have hb := h.regs.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by native_decide)
+  have hr := h.regs.keep hb (KeccakGkr.Match.regs_keep (match_nil _) hm _ (by native_decide))
   have hd := hm.dmem_eq (Env.wf_nil _) rfl
   have h17 := hm.regs .X17 (.bin .add .W64 nextOff (.reg .X9)) rfl
   have h18 := hm.regs .X18 (.bin .add .W64 (.reg .X19) prevOff) rfl
   have ⟨eN, eP⟩ := colOffsets h.regs
-  refine ⟨hr, by rw [Nat.add_zero]; exact h.mem.keep hd, by decide,
+  refine ⟨hr, by rw [Nat.add_zero]; exact h.mem.keep hd, by native_decide,
     (hm.regs .X0 (.reg .X11) rfl).trans h.regs.x11, (hm.regs .X1 (.reg .X10) rfl).trans h.regs.x10,
     hm.regs .X2 (.lit 1) rfl, ?_, ?_⟩
   · refine h17.trans ?_
@@ -121,7 +121,7 @@ private theorem out_next (hp : Placed code k) {l : Nat} {s : MachineState}
   have hl := hr.lt
   refine exec_at (b18_in_code.trans hp.1 (by simp [b18])) e18 (Env.wf_nil _) hc (match_nil _)
     fun s' hm hc' ↦ ?_
-  have hb := hr.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by decide +kernel)
+  have hb := hr.body.of_block (match_nil _) hm (Env.wf_nil _) rfl free_ok (by native_decide)
   have hd := hm.dmem_eq (Env.wf_nil _) rfl
   have e8 : (Env.ofMachine s.data []).regs .X8 = BitVec.ofNat 64 l := hr.x8
   have h8 := hm.regs .X8 _ rfl

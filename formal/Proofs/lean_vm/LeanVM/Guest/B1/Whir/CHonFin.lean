@@ -67,7 +67,7 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
   set f := osTailRounds (k + 1) 0 c.yrLog s0 with hf
   have hsf1 : f.2.Sf c := osTailRounds_sf (k + 1) c.yrLog 0 s0 hsf0
   have kj : k + 2 + 4 * c.yrLog ≤ f.2.k := osTailRounds_k4 (k + 1) c.yrLog 0 s0
-  have hcap : 2 ≤ yrLogCap := by decide
+  have hcap : 2 ≤ yrLogCap := by native_decide
   have e1 : osFinTch c = k + 1 := rfl
   have e2 : (osFinSt c).k = f.2.k + (yrLogCap - c.yrLog) := rfl
   have e3 : (osFinSt c).claim = f.2.claim := rfl

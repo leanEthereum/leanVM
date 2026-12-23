@@ -53,7 +53,7 @@ theorem slot_facts {v : List UInt8} (hv : v.length = 20) :
       (slotCell v 0).limb 2 = 0 ∧ (slotCell v 1).limb 2 = 0 :=
   ⟨(bytesCells_slot hv).1, (bytesCells_slot hv).2, slotCell_limb2 _ _, slotCell_limb2 _ _⟩
 
-theorem placedCells_zero : placedCells (placeAt 0) = 2 := by decide
+theorem placedCells_zero : placedCells (placeAt 0) = 2 := by native_decide
 
 theorem length_slotCell_placed (v : List UInt8) (hv : v.length = 20) :
     placedBytes (placeAt 0) [slotCell v 0, slotCell v 1] = v := (slot_facts hv).1

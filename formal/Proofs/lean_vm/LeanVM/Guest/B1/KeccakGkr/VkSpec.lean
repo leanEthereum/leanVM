@@ -97,8 +97,8 @@ theorem runsTo_keccakLayers_nil (L : ℕ) (c : KeccakClaim) (s : Fs) :
     RunsTo (keccakLayers L [] c) s [] c s := runsTo_ret _ _
 
 theorem keccakSegments_eq : keccakSegments = 2 := rfl
-theorem keccakSegmentBits_eq : keccakSegmentBits = 1 := by decide
-theorem qkeccakSlotBits_eq' : qkeccakSlotBits = 6 := by decide
+theorem keccakSegmentBits_eq : keccakSegmentBits = 1 := by native_decide
+theorem qkeccakSlotBits_eq' : qkeccakSlotBits = 6 := by native_decide
 
 /-- The weights `verifyKeccak` checks the slices against, at the opening's point `point`. -/
 def vkWeights (τ : ℕ) (inst : List E) (inputs : List E × E) (first claim : KeccakClaim) (gamma : E)

@@ -57,7 +57,7 @@ theorem tableCells_eq : Memory.tableCells = Data.f0.code.filterMap setCell? := b
 
 set_option maxRecDepth 100000 in
 theorem f0_all_set : Data.f0.code.all (fun ins ↦ (setCell? ins).isSome) = true := by
-  decide +kernel
+  native_decide
 
 theorem f0_mem : Data.f0 ∈ Data.functions := List.mem_cons_self
 

@@ -112,7 +112,7 @@ private theorem loadLeft [Labels] {env : Env} {S : SState} {d : MachineData} {r 
     (hw : words S 0 (leftArg r o)) : EWAt d.dmem (off a 16) (1 + x) := by
   have ⟨h0, h1, h2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hx
   rw [off_off] at h1 h2
-  have he := NativeRustcVmX64.Arrays.ewAt_of_writes hm (o := 16) ha (by decide)
+  have he := NativeRustcVmX64.Arrays.ewAt_of_writes hm (o := 16) ha (by native_decide)
     (hw (16, c0PlusOne r o) (by simp [leftArg]))
     (hw (24, .load r (o + 8) 8) (by simp [leftArg])) (hw (32, .load r (o + 16) 8) (by simp [leftArg]))
   simp only [c0PlusOne, Sym.eval, BinOp.apply, low_W64, ext_W64, loadLimb hb h0, loadLimb hb h1, loadLimb hb h2] at he
@@ -165,14 +165,14 @@ private theorem mulLocal (g : Geo m) (hmul : MulSpec) {st : MachineState} (fr : 
       EWAt st2.data.dmem (off (fb m) 40) (x * y) → NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (stk m) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) →
       Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
-  have hc : F + ewMulStack ≤ N := by decide
+  have hc : F + ewMulStack ≤ N := by native_decide
   have hsp : rspOf st.data = fb m := by rw [fr.frame.sp, off_zero]
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
     rw [hRdi, hRsi, hRdx]
     exact ⟨stackOk_callee g.stack fr.frame.kept hsp hc,
-      g.localArg fr hc (by decide) (by decide), g.inputArg fr hc ha hsa,
-      g.localArg fr hc (by decide) (by decide)⟩
+      g.localArg fr hc (by native_decide) (by native_decide), g.inputArg fr hc ha hsa,
+      g.localArg fr hc (by native_decide) (by native_decide)⟩
   refine callLocal g fr hc (by decide : 40 + 24 ≤ 64) hmul hp hpre
     (fun d' hq ↦ ⟨by rw [← hRdi]; exact hq.2.1, hq.2.2⟩) fun d' fr' hq hs hsv ↦ ?_
   have hv := hq.1
@@ -244,19 +244,19 @@ private theorem squareStep (hp : Placed code k) (g : Geo m) (hsq : SquareSpec) {
   have hW : ∀ q, Written _ _ q → NativeRustcVm.InRange (fb m) F q ∨ dsts m q := fun q hq ↦ (g.writtenPair wf
     (fun w h ↦ (hw w h).imp (fun h' ↦ ⟨h'.1, h'.2.trans (by decide : 40 ≤ F)⟩) id) (q := q) hq).imp id Or.inl
   obtain ⟨fr1, _⟩ := fr.block g.stack frame_le wf mm hm slots_le hW
-  have hwGen := copyEW mm (r := 2) (o := 0) (t := 0) (j := 16) rfl rfl (by decide)
+  have hwGen := copyEW mm (r := 2) (o := 0) (t := 0) (j := 16) rfl rfl (by native_decide)
     (by rw [off_zero]; exact hgen) hwriteGen
-  have hwAcc := copyEW mm (r := 0) (o := 40) (t := 1) (j := 0) rfl rfl (by decide) hacc hwriteAcc
+  have hwAcc := copyEW mm (r := 0) (o := 40) (t := 1) (j := 0) rfl rfl (by native_decide) hacc hwriteAcc
   have hwAcc' : EWAt st1.data.dmem (out m) (fold m (i + 1)).1 := by rwa [off_zero] at hwAcc
   have hdi : reg st1.data .rdi = scratch m := (mm.regs _ _ (hregs (.rdi, .reg .rbx) (by simp))).trans hr.rbx
   have hsi : reg st1.data .rsi = off (fb m) 16 := (mm.regs _ _ (hregs (.rsi, .reg .r12) (by simp))).trans hr.r12
-  have hc : F + ewSquareStack ≤ N := by decide
+  have hc : F + ewSquareStack ≤ N := by native_decide
   have hsp : rspOf st1.data = fb m := by rw [fr1.frame.sp, off_zero]
   have hpre : EWSquarePre st1.data := by
     unfold EWSquarePre
     rw [hdi, hsi]
     exact ⟨stackOk_callee g.stack fr1.frame.kept hsp hc,
-      g.inputArg fr1 hc ⟨g.tmp.1, g.tmp.2.1⟩ g.tmp.2.2, g.localArg fr1 hc (by decide) (by decide)⟩
+      g.inputArg fr1 hc ⟨g.tmp.1, g.tmp.2.1⟩ g.tmp.2.2, g.localArg fr1 hc (by native_decide) (by native_decide)⟩
   refine Fr.call g.stack frame_le (c := 0) (lo := 0) (len := 0) (by omega) (by simpa using hc)
     (fun p hp ↦ ⟨Nat.zero_le _, Nat.zero_le _, slots_le p hp⟩) (by omega)
     (fun _ hq ↦ g.outside_frame hq) (X := NativeRustcVm.InRange (scratch m) 24)

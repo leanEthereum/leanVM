@@ -82,10 +82,10 @@ end
 
 set_option Elab.async false
 
-public theorem group0_ok : chainOk 0 0 b4Offset t4 group0 = true := by decide +kernel
-public theorem group1_ok : chainOk 1 0 b7Offset t7 group1 = true := by decide +kernel
-public theorem group2_ok : chainOk 2 0 b14Offset t14 group2 = true := by decide +kernel
-public theorem group3_ok : chainOk 3 0 b20Offset t20 group3 = true := by decide +kernel
-public theorem group4_ok : chainOk 4 0 b29Offset t29 group4 = true := by decide +kernel
+public theorem group0_ok : chainOk 0 0 b4Offset t4 group0 = true := by native_decide
+public theorem group1_ok : chainOk 1 0 b7Offset t7 group1 = true := by native_decide
+public theorem group2_ok : chainOk 2 0 b14Offset t14 group2 = true := by native_decide
+public theorem group3_ok : chainOk 3 0 b20Offset t20 group3 = true := by native_decide
+public theorem group4_ok : chainOk 4 0 b29Offset t29 group4 = true := by native_decide
 
 end NativeRustcVmX64.Whir.NovelEval

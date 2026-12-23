@@ -82,7 +82,7 @@ def hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
 /-- The public point at the verifier's layout is the line point of the memory columns. -/
 theorem publicPoint_eq (prog : LeanIsaProgram) (s : Sizes) (r : E) :
     publicPoint (verifierLayout prog s) r = (linePoint s.logMem_pos r).toList := by
-  have hp := placement_committed prog s (memCol 0) (by decide)
+  have hp := placement_committed prog s (memCol 0) (by native_decide)
   rw [refCol_memCol] at hp
   have hv : ((verifierLayout prog s).placement memory0).variableCount = s.logMem := by
     rw [show memory0 = ((0 : Fin 4) : ℕ) from rfl, hp]

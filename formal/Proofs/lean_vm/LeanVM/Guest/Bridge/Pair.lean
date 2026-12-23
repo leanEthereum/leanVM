@@ -133,7 +133,7 @@ theorem walk1_noRet : ∀ (s : Stmt), noRet [s] = true → ∀ es vs, walk1 σ s
   | .call .., _, _, _ => by simp [walk1]
   | .callIf .., _, _, _ => by simp [walk1]
   | .dispatch x fs args rets, _, es, vs => by rw [walk1]; exact pick_ne_ret fs 0
-  | .ret _, h, _, _ => absurd (show (false && true) = true from h) (by decide)
+  | .ret _, h, _, _ => absurd (show (false && true) = true from h) (by native_decide)
 
 theorem walk_noRet : ∀ (ss : List Stmt), noRet ss = true → ∀ es vs, walk σ ss ≠ .ret es vs
   | [], _, _, _ => by simp [walk]

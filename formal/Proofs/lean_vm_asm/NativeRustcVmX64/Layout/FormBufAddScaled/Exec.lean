@@ -61,12 +61,12 @@ public theorem b1_entry : (∀ p ∈ slots, p.1 + 8 ≤ 80 ∧
     (after b1 (after b0 entryS)).reg .r15 = some (.reg .rsi) ∧
     (after b1 (after b0 entryS)).reg .r12 = some (.reg .rdi) ∧
     (after b1 (after b0 entryS)).reg .r13 = some (.ptr 0 16) := by
-  decide +kernel
+  native_decide
 
 public theorem b7_ret : (after b7 (after b0 entryS)).reg .rsp = some (.ptr 0 ((80 + 8 : Nat) : Int)) ∧
     keeps (frameS 80) (after b7 (after b0 entryS)) = true ∧ (after b7 (after b0 entryS)).mem = [] ∧
     (after b7 (after b0 entryS)).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by
-  decide +kernel
+  native_decide
 
 public theorem b2_call : keepsRegs termS (after b2 termS) (freeRegs slots) = true ∧
     keepsRegs termS (after b2 termS) [.rbx, .r12, .r13, .r14, .r15] = true ∧
@@ -74,7 +74,7 @@ public theorem b2_call : keepsRegs termS (after b2 termS) (freeRegs slots) = tru
     (∀ w ∈ (after b2 termS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 termS).reg .rdi = some (.reg .r13) ∧ (after b2 termS).reg .rsi = some (.reg .rbx) ∧
     (after b2 termS).reg .rdx = some (.ptr 1 8) := by
-  decide +kernel
+  native_decide
 
 public theorem b3_call : keepsRegs (midS 80) (after b3 (midS 80)) (freeRegs slots) = true ∧
     keepsRegs (midS 80) (after b3 (midS 80)) [.rbx, .r12, .r13, .r14, .r15] = true ∧
@@ -83,22 +83,22 @@ public theorem b3_call : keepsRegs (midS 80) (after b3 (midS 80)) (freeRegs slot
     (after b3 (midS 80)).reg .rdi = some (.reg .r12) ∧
     (after b3 (midS 80)).reg .rsi = some (.reg .r15) ∧
     (after b3 (midS 80)).reg .rdx = some (.reg .r13) := by
-  decide +kernel
+  native_decide
 
 public theorem b4_facts : keepsAll regsS (after b4 regsS) (freeRegs slots) = true ∧
     keepsRegs regsS (after b4 regsS) [.rax, .rbx, .r12, .r13, .r14, .r15] = true := by
-  decide +kernel
+  native_decide
 
 public theorem b5_facts : keepsAll regsS (after b5 regsS) (freeRegs slots) = true ∧
     keepsRegs regsS (after b5 regsS) [.rax, .rbx, .r12, .r13] = true ∧
     (after b5 regsS).reg .r15 = some (.bin .add .W64 (.lit 32) (.reg .r15)) ∧
     (after b5 regsS).reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 18446744073709551584)) := by
-  decide +kernel
+  native_decide
 
 public theorem b6_restores : restores slots 80 (after b6 (midS 80)) = true ∧
     (after b6 (midS 80)).mem = [] ∧ (after b6 (midS 80)).reg .rax = some (.reg .rax) := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 40 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 40 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by native_decide
 
 end NativeRustcVmX64.Layout.FormBufAddScaled

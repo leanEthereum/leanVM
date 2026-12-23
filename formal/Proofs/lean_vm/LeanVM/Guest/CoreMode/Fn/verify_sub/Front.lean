@@ -160,7 +160,7 @@ theorem vk_room {d g t τ : ℕ} (hd : d < 34) (hg : g ≤ 2 + Child.gkrReads d 
   have h2 : vkWords τ ≤ vkWords CoreMode.Own.verify_keccak.vkTauMax := by unfold vkWords; omega
   have h3 : 14 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) +
       vkWords CoreMode.Own.verify_keccak.vkTauMax ≤ 8192 := by
-    decide +kernel
+    native_decide
   omega
 
 /-- **The front's sponges are carried**: the bus's GKR walk starts from a state with nothing

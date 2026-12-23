@@ -67,9 +67,9 @@ sym_block run_b1 := exec b1 fillS
 sym_block run_b4 := exec b4 copyS
 sym_block run_b5 := exec b5 retS
 
-public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-public theorem slots_ge : ∀ p ∈ slots, 1696 ≤ p.1 := by decide
-public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by native_decide
+public theorem slots_ge : ∀ p ∈ slots, 1696 ≤ p.1 := by native_decide
+public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 public theorem b0_facts : ProOk F 0 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
@@ -77,7 +77,7 @@ public theorem b0_facts : ProOk F 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rsi = some (.lit 0) ∧ (after b0 entryS).reg .rdx = some (.lit 1096) ∧
     (after b0 entryS).reg .rbx = some (.reg .rdi) ∧ (after b0 entryS).reg .r14 = some (.reg .rcx) ∧
     (after b0 entryS).reg .r12 = some (.reg .rsi) ∧ (after b0 entryS).reg .r15 = some (.reg .rdx) := by
-  decide +kernel
+  native_decide
 
 public theorem b1_facts : MidOk F 8 slots (after b1 fillS) = true ∧
     (∀ w ∈ (after b1 fillS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
@@ -85,7 +85,7 @@ public theorem b1_facts : MidOk F 8 slots (after b1 fillS) = true ∧
       some (colSym (srcOf c), i)) ∧
     (after b1 fillS).reg .rax = some (.load 1 40 8) ∧
     (after b1 fillS).reg .rcx = some (.lit 80) ∧ Keeps (after b1 fillS) [.rbx] = true := by
-  decide +kernel
+  native_decide
 
 public theorem b1_exit : exec b1 fillS = some (after b1 fillS, .cond (.lit false) label_3) :=
   run_b1.trans (by rw [after_eq run_b1])
@@ -95,22 +95,22 @@ public theorem align_exec (S : SState) : exec b2 S = some (S, .fall) := rfl
 
 public theorem loop_exec : ∀ j : Fin 17,
     exec b3 (loopS j) = some (after b3 (loopS j), .cond (.lit (j.val + 1 < 17)) label_2) := by
-  decide +kernel
+  native_decide
 
 public theorem loop_facts : ∀ j : Fin 17, let sy := after b3 (loopS j)
     MidOk F 8 slots sy = true ∧
     (∀ w ∈ sy.mem, w.r = 0 ∧ 608 + 64 * j.val ≤ w.off ∧ w.off + w.n ≤ 608 + 64 * (j.val + 1)) ∧
     (∀ c < 8, ∀ i < 8, findWrite 0 (608 + 64 * j.val + 8 * c + i) sy.mem = some (.reg .rax, i)) ∧
     sy.reg .rcx = some (.lit (80 + 8 * (j.val + 1))) ∧ Keeps sy [.rax, .rbx] = true := by
-  decide +kernel
+  native_decide
 
 public theorem b4_facts : MidOk F 0 slots (after b4 copyS) = true ∧
     (∀ w ∈ (after b4 copyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b4 copyS).reg .rdi = some (.reg .rbx) ∧
     (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit 1680) := by
-  decide +kernel
+  native_decide
 
 public theorem b5_facts : EpiOk F slots (after b5 retS) = true ∧ (after b5 retS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Layout.ColumnKappas

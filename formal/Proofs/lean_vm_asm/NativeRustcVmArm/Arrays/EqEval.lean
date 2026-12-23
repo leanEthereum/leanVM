@@ -63,7 +63,7 @@ private theorem frame_env {m0 m : MachineData} {a : BitVec 64}
     (h : StackOk m0 S) (hf : Fr m0 m) (hr : Readable m0 a 24)
     (ho : OffStack m0 a 24 S) : (Env.ofMachine m [(fb m0, 144), (a, 24)]).WF :=
   Env.wf_of ⟨hf.readable (frame_readable h), hf.readable hr, trivial⟩
-    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (apart_frame ho (by decide) h.2.1)))
+    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (apart_frame ho (by native_decide) h.2.1)))
 
 private theorem frame_match [Labels] {m0 m : MachineData} {a : BitVec 64} {r : XReg}
     (h : StackOk m0 S) (hf : Fr m0 m) (hr : (m.regs.getXReg r).toBitVec = a) :
@@ -79,13 +79,13 @@ private theorem scratch [Labels] {m0 m m' : MachineData} {a : BitVec 64} {A B : 
     (hwf : (Env.ofMachine m [(fb m0, 144), (a, 24)]).WF)
     (hk : Whir.keepsRegs A B (Whir.freeRegs slots) = true)
     (hw : ∀ w ∈ B.mem, w.r = 0 ∧ w.off + w.n ≤ 96) : Fr m0 m' :=
-  hf.of_block h0 h1 hwf rfl hk (r := 0) rfl (by decide) hw
-    (fun p hp ↦ .inr (inRange_frame_sub hS (F := 144) (by decide) (o := 0) (n := 96) (by decide)
+  hf.of_block h0 h1 hwf rfl hk (r := 0) rfl (by native_decide) hw
+    (fun p hp ↦ .inr (inRange_frame_sub hS (F := 144) (by native_decide) (o := 0) (n := 96) (by native_decide)
       (by simpa only [NativeRustcVm.addr_add_zero] using hp)))
     (fun q hq j hj ↦ by
-      have hg : 96 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by revert q; decide
-      have hn := not_inRange_slot hS (F := 144) (by decide) (o := 0) (n := 96)
-        (by decide) hg.2 hj (.inl hg.1)
+      have hg : 96 ≤ q.1 ∧ q.1 + 8 ≤ 144 := by revert q; native_decide
+      have hn := not_inRange_slot hS (F := 144) (by native_decide) (o := 0) (n := 96)
+        (by native_decide) hg.2 hj (.inl hg.1)
       simpa only [NativeRustcVm.addr_add_zero] using hn)
 
 private theorem word_keep [Labels] {m0 m m' : MachineData} {a : BitVec 64} {B : SState}
@@ -117,7 +117,7 @@ private theorem frameArg {m0 m : MachineData} (hS : StackOk m0 S) (hf : Fr m0 m)
     (hle : o + 24 ≤ 144) : Readable m (fb m0 + BitVec.ofNat 64 o) 24 ∧
       OffStack m (fb m0 + BitVec.ofNat 64 o) 24 ewMulStack := by
   refine ⟨hf.readable (Readable.sub (frame_readable hS) hle), ?_⟩
-  have hsize : 144 + ewMulStack ≤ S := by decide
+  have hsize : 144 + ewMulStack ≤ S := by native_decide
   have hN : S ≤ m0.regs.SP.toNat := hS.2.1
   have he : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
   have ht := m0.regs.SP.toBitVec.isLt
@@ -143,7 +143,7 @@ private theorem finish (hp : Placed code k) (h : EqEvalPre m0) {st : MachineStat
   obtain ⟨hsaved, h30⟩ := hf.ret (rs := [(m0.regs.X0.toBitVec, 24)]) hu hwf (by simp [slots]) b4_restores.1
   obtain ⟨l0, l1, l2⟩ := load_ew (env := env) (r := 0) (o := 8) hv
   have hw := KeccakGkr.Match.ewAt_write hu (r := 1) (o := 0) rfl (by decide : 0 + 24 ≤ 24)
-    (v0 := .load 0 8 8) (v1 := .load 0 16 8) (v2 := .load 0 24 8) (by decide) (by decide) (by decide)
+    (v0 := .load 0 8 8) (v1 := .load 0 16 8) (v2 := .load 0 24 8) (by native_decide) (by native_decide) (by native_decide)
   refine ⟨hpu.trans (by simp [retOf, h30]), ?_, ?_, hsaved⟩
   · rw [eqEval_eq_acc]
     simpa only [Sym.eval, l0, l1, l2, UInt64.ofBitVec_toBitVec, NativeRustcVm.addr_add_zero] using hw
@@ -206,7 +206,7 @@ private theorem split_placed (hp : Placed code k) :
     b2a.IsInfixAt Host.prog (k + b2Offset) ∧ b2b.IsInfixAt Host.prog (k + b2Offset + b2a.length) ∧
       b2c.IsInfixAt Host.prog (k + b2Offset + b2a.length + b2b.length) := by
   have h := b2_in_code.trans hp.1 (by simp [b2])
-  rw [show b2 = b2a ++ b2b ++ b2c by decide] at h
+  rw [show b2 = b2a ++ b2b ++ b2c by native_decide] at h
   exact ⟨h.append.1.append.1, h.append.1.append.2, by simpa only [List.length_append, Nat.add_assoc] using h.append.2⟩
 
 omit [Host] in
@@ -219,7 +219,7 @@ private theorem factor_write [Labels] {m0 b c : MachineData} {left : BitVec 64} 
     EWAt c.dmem (fb m0 + BitVec.ofNat 64 72) (1 + x + z) := by
   have hw := KeccakGkr.Match.ewAt_write hc (r := 0) (o := 72) rfl (by decide : 72 + 24 ≤ 144)
     (v0 := .reg .X10) (v1 := .reg .X8) (v2 := .bin .eor .W64 (.reg .X12) (.load 1 16 8))
-    (by decide) (by decide) (by decide)
+    (by native_decide) (by native_decide) (by native_decide)
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at hw
   change EWAt c.dmem (fb m0 + BitVec.ofNat 64 72)
     ⟨UInt64.ofBitVec (b.regs.getXReg .X10).toBitVec, UInt64.ofBitVec (b.regs.getXReg .X8).toBitVec,
@@ -249,13 +249,13 @@ private theorem multiply (hp : Placed code k) (h : EqEvalPre m0)
     Eventually (step1 Host.exe) (fun u ↦ Goal m0 u ∨ (i + 1 < cnt m0 ∧
       u.pc = Host.addrOf (k + b2Offset) ∧ Inv m0 (i + 1) u.data)) c := by
   have hS := h.1
-  have hsize : 144 + ewMulStack ≤ S := by decide
+  have hsize : 144 + ewMulStack ≤ S := by native_decide
   have hpre : EWMulPre c.data := by
     unfold EWMulPre
     rw [arg0, arg1, arg2]
-    obtain ⟨r0, s0⟩ := frameArg hS fc (o := 8) (by decide)
-    obtain ⟨r1, s1⟩ := frameArg hS fc (o := 32) (by decide)
-    obtain ⟨r2, s2⟩ := frameArg hS fc (o := 72) (by decide)
+    obtain ⟨r0, s0⟩ := frameArg hS fc (o := 8) (by native_decide)
+    obtain ⟨r1, s1⟩ := frameArg hS fc (o := 32) (by native_decide)
+    obtain ⟨r2, s2⟩ := frameArg hS fc (o := 72) (by native_decide)
     exact ⟨fc.stackOk hS rfl hsize, r0, s0, r1, s1, r2, s2⟩
   refine call_then hpc hmul hpre fun v hret ⟨hmul', hm', hsv⟩ ↦ ?_
   rw [arg0, arg1, arg2] at hmul'
@@ -308,14 +308,14 @@ private theorem step (hp : Placed code k) (h : EqEvalPre m0)
     exact elem_at hS hs.frame hL.1 hL.2 hiL
   obtain ⟨xl0, xl1, _⟩ := load_ew (env := ea) (r := 1) (o := 0) xa
   have a0 := Sumcheck.Match.wordAt_write ha (r := 0) (o := 32) rfl (by decide : 32 + 8 ≤ 144)
-    (v := .load 0 8 8) (by decide)
+    (v := .load 0 8 8) (by native_decide)
   have a1 := Sumcheck.Match.wordAt_write ha (r := 0) (o := 40) rfl (by decide : 40 + 8 ≤ 144)
-    (v := .load 0 16 8) (by decide)
+    (v := .load 0 16 8) (by native_decide)
   simp only [Sym.eval, al0, al1, UInt64.ofBitVec_toBitVec] at a0 a1
   have a2 : WordAt a.data.dmem (fb m0 + BitVec.ofNat 64 24) (acc m0 i).c2 := by
     obtain ⟨_, _, h2⟩ := NativeRustcVm.ewAt_iff.mp hs.value
     rw [NativeRustcVm.addr_add_add] at h2
-    exact word_keep ha wa (by decide : 24 + 8 ≤ 32) (by decide) (fun w hw ↦
+    exact word_keep ha wa (by decide : 24 + 8 ≤ 32) (by native_decide) (fun w hw ↦
       ⟨(b2a_keeps.2 w hw).1, (b2a_keeps.2 w hw).2.1⟩) h2
   have ar := (congrArg UInt64.toBitVec (Match.reg_eq ma ha (r := .X20) rfl rfl)).trans hs.right
   -- All three right limbs; complete the accumulator copy and XOR the low and middle limbs.
@@ -326,12 +326,12 @@ private theorem step (hp : Placed code k) (h : EqEvalPre m0)
   rw [← after_eq run_b2b] at hb
   have fb' := scratch hS fa mb hb wb b2b_keeps.1 (fun w hw ↦ ⟨(b2b_keeps.2 w hw).1, by
     have := (b2b_keeps.2 w hw).2.2; omega⟩)
-  have b0 := word_keep hb wb (by decide : 32 + 8 ≤ 48) (by decide)
+  have b0 := word_keep hb wb (by decide : 32 + 8 ≤ 48) (by native_decide)
     (fun w hw ↦ ⟨(b2b_keeps.2 w hw).1, (b2b_keeps.2 w hw).2.1⟩) a0
-  have b1 := word_keep hb wb (by decide : 40 + 8 ≤ 48) (by decide)
+  have b1 := word_keep hb wb (by decide : 40 + 8 ≤ 48) (by native_decide)
     (fun w hw ↦ ⟨(b2b_keeps.2 w hw).1, (b2b_keeps.2 w hw).2.1⟩) a1
   have b2 := Sumcheck.Match.wordAt_write hb (r := 0) (o := 48) rfl (by decide : 48 + 8 ≤ 144)
-    (v := .reg .X10) (by decide)
+    (v := .reg .X10) (by native_decide)
   have ha2 : (a.data.regs.getXReg .X10).toBitVec = (acc m0 i).c2.toBitVec :=
     (ha.regs .X10 (.load 0 24 8) rfl).trans al2
   change WordAt b.data.dmem (fb m0 + BitVec.ofNat 64 48)
@@ -367,8 +367,8 @@ private theorem step (hp : Placed code k) (h : EqEvalPre m0)
     fun w hw ↦ ⟨(b2c_keeps.2 w hw).1, (b2c_keeps.2 w hw).2.1⟩
   have hcopy : EWAt c.data.dmem (fb m0 + BitVec.ofNat 64 32) (acc m0 i) := by
     rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
-    exact ⟨word_keep hc wc (by decide) (by decide) keep b0,
-      word_keep hc wc (by decide) (by decide) keep b1, word_keep hc wc (by decide) (by decide) keep b2⟩
+    exact ⟨word_keep hc wc (by native_decide) (by native_decide) keep b0,
+      word_keep hc wc (by native_decide) (by native_decide) keep b1, word_keep hc wc (by native_decide) (by native_decide) keep b2⟩
   have xc : EWAt b.data.dmem (left + BitVec.ofNat 64 0) x := by
     rw [NativeRustcVm.addr_add_zero]
     exact elem_at hS fb' hL.1 hL.2 hiL
@@ -421,10 +421,10 @@ theorem eqEval_spec (hp : Placed code k)
   obtain ⟨hwf, hm⟩ := Arrays.entry_match h.1 (by decide : 144 ≤ S) rfl
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun t ht hpc ↦ ?_
   rw [← after_eq run_b0] at ht
-  have hf : Fr m0 t.data := Frame.of_entry h.1 (by decide) hwf ht rfl entry_frame.1 entry_frame.2.2 entry_frame.2.1
+  have hf : Fr m0 t.data := Frame.of_entry h.1 (by native_decide) hwf ht rfl entry_frame.1 entry_frame.2.2 entry_frame.2.1
   have ha : EWAt t.data.dmem (fb m0 + BitVec.ofNat 64 8) (acc m0 0) :=
-    KeccakGkr.Match.ewAt_write ht (r := 0) (o := 8) rfl (by decide)
-      (v0 := .lit 1) (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
+    KeccakGkr.Match.ewAt_write ht (r := 0) (o := 8) rfl (by native_decide)
+      (v0 := .lit 1) (v1 := .lit 0) (v2 := .lit 0) (by native_decide) (by native_decide) (by native_decide)
   have ho : t.data.regs.X19 = m0.regs.X0 := UInt64.toBitVec_inj.mp (ht.regs .X19 (.reg .X0) rfl)
   let nS := Sym.ite (.cmp .ult .W64 (.reg .X4) (.reg .X2)) (.reg .X4) (.reg .X2)
   have hn : (nS.eval (Arrays.frameEnv m0 m0 144)).toNat = cnt m0 := by

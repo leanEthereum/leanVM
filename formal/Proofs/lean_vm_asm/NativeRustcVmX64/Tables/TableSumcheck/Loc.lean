@@ -141,7 +141,7 @@ theorem Bd.loc (h : TableSumcheckPre a s heights bus m0) {d d' : MachineData} {o
       obtain ⟨j, hj, rfl⟩ := hw q hw'
       exact inRange_off_self (by omega) (by omega))
   have hcs : ∀ r, calleeSaved r = true → slots.any (·.2 == r) = true := by
-    intro r; cases r <;> decide
+    intro r; cases r <;> native_decide
   refine ⟨⟨⟨?_, fun p hp ↦ ?_, fun j hj ↦ ?_, kept_trans hb.fr.kept (hm.kept hwf),
     fun r hr hsl ↦ by rw [hcs r hr] at hsl; cases hsl⟩, fun q hq ↦ ?_⟩, hso⟩
   · show d'.regs.get64 .rsp = _

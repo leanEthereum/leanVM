@@ -34,7 +34,7 @@ theorem flatMemoryFrom_le {n : ℕ} (f : Fin n → E) (pf : Fin n → ℕ) {c : 
   | k + 1, i, hk => by
     have ih := flatMemoryFrom_le f pf tail hn h k (i + 1) (by omega)
     have := op_lt_le_word (a := i) hn
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     have := h ⟨i, by omega⟩
     rw [flatMemoryFrom.c0.price_eq, dite_eq_left_of_eq_true (by simp; omega)]
     simp only [show n - (i + 1) < n - i by omega, ↓reduceIte, flatE.c0.price_eq]

@@ -32,16 +32,16 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 /-- The round constant bits of a step's segment are the positions `2^i - 1` of `iotaIdx`. -/
 theorem iota_bits : ∀ s < 12, ∀ m < 2,
     (List.range 64).filter (fun z ↦ (keccakRC.getD (12 * (m + 1) - s - 1) 0).toNat.testBit z) =
-      (iotaIdx s m).map (fun i ↦ 2 ^ i - 1) := by decide +kernel
+      (iotaIdx s m).map (fun i ↦ 2 ^ i - 1) := by native_decide
 
-theorem iotaIdx_ne : ∀ s < 12, ∀ m < 2, iotaIdx s m ≠ [] := by decide +kernel
+theorem iotaIdx_ne : ∀ s < 12, ∀ m < 2, iotaIdx s m ≠ [] := by native_decide
 
 theorem iotaIdx_sub : ∀ s < 12, ∀ m < 2, ∀ i ∈ iotaIdx s m, i ∈ iotaUsed s ∧ i < 7 := by
-  decide +kernel
+  native_decide
 
 /-- The word of `g^22`, a claim record's size (`KC_SIZE`). -/
 theorem word_g22 : word 4194304 0 = gen ^ 22 := by
-  rw [show (4194304 : ℕ) = 2 ^ 22 from rfl]; exact word_two_pow (by decide)
+  rw [show (4194304 : ℕ) = 2 ^ 22 from rfl]; exact word_two_pow (by native_decide)
 
 /-! ## Chains of additions -/
 
@@ -170,7 +170,7 @@ theorem iotaUsed_lt {s i : ℕ} (hi : i ∈ iotaUsed s) : i < 7 :=
 
 /-- The windows' words are output words. -/
 theorem owinWord_lt : ∀ k < owinWord.length, owinWord.getD k 0 < keccakOutputWords := by
-  decide +kernel
+  native_decide
 
 theorem owinsAt_lt {z k : ℕ} (hk : k ∈ owinsAt z) : k < owinWord.length :=
   List.mem_range.1 (List.mem_filter.1 hk).1
@@ -195,7 +195,7 @@ theorem flip0T_holds {i b : ℕ} (hi : i < 7) {cs : List E} (hcsL : cs.length = 
       (((owinsAt (2 ^ i - 1)).take j).map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum := by
     intro j
     induction j with
-    | zero => intro _; simpa using hload (by decide) l0
+    | zero => intro _; simpa using hload (by native_decide) l0
     | succ j ih =>
       intro hj
       have hb := hall j (by omega)
@@ -332,7 +332,7 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
   simp only [List.map_cons, List.map_nil, z0, z1, word_zero, hyg, h28, h42, hcl, hout, hio] at hm
   simp only [MeaningKeccakLayer] at hm
   obtain ⟨xs, c', S', t', hxs, hrun, htok, hcr', hrets⟩ := hm S ht (τ - 3) s c 0
-    (by omega) (by omega) rfl rfl rfl hcr0 (fun h ↦ absurd h (by decide)) rfl
+    (by omega) (by omega) rfl rfl rfl hcr0 (fun h ↦ absurd h (by native_decide)) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun
   have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT, stepTailSz, hs0, ↓reduceIte]
   simp only [List.cons.injEq, and_true] at hrets

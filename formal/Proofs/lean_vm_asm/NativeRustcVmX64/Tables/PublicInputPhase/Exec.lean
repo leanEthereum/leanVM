@@ -69,63 +69,63 @@ sym_block run_b13 := exec b13 (stO 8)
 
 public theorem ok_b0 : ProOk F 0 slots (after b0 (stO F)) = true ∧ In0 (after b0 (stO F)) ∧
     RegsAre (after b0 (stO F)) [(.rbx, .reg .rcx), (.r15, .reg .rdx), (.r14, .reg .rsi),
-      (.rsi, .reg .rdi), (.rdi, .ptr 0 64)] := by decide +kernel
+      (.rsi, .reg .rdi), (.rdi, .ptr 0 64)] := by native_decide
 
 public theorem ok_b1 : MidOk F 0 slots (after b1 setS) = true ∧ In0 (after b1 setS) ∧
     RegsAre (after b1 setS) [(.rdi, .ptr 0 136), (.rsi, .lit 0), (.rdx, .lit 720),
-      (.rbx, .reg .rbx), (.r14, .reg .r14), (.r15, .reg .r15)] := by decide +kernel
+      (.rbx, .reg .rbx), (.r14, .reg .r14), (.r15, .reg .r15)] := by native_decide
 
 public theorem ok_b2 : MidOk F 0 slots (after b2 (stO 8)) = true ∧ In0 (after b2 (stO 8)) ∧
     RegsAre (after b2 (stO 8)) [(.rdi, .reg .r14), (.rsi, .lit 0), (.rbx, .reg .rbx),
-      (.r14, .reg .r14), (.r15, .reg .r15)] := by decide +kernel
+      (.r14, .reg .r14), (.r15, .reg .r15)] := by native_decide
 
 @[expose] public def lenSym : Sym := .bin .add .W64 (.reg .rax)
   (.ite (.cmp .ult .W64 (.reg .rax) (.lit 1)) (.lit 1) (.lit 0))
 
 public theorem ok_b3 : MidOk F 8 slots (after b3 (stO 8)) = true ∧ (after b3 (stO 8)).mem = [] ∧
-    RegsAre (after b3 (stO 8)) [(.r14, lenSym), (.rbx, .reg .rbx), (.r15, .reg .r15)] := by decide +kernel
+    RegsAre (after b3 (stO 8)) [(.r14, lenSym), (.rbx, .reg .rbx), (.r15, .reg .r15)] := by native_decide
 
 public theorem ok_b4 : MidOk F 0 slots (after b4 pubS) = true ∧ In0 (after b4 pubS) ∧
     RegsAre (after b4 pubS) ((.r15, .reg .r15) :: mleRegs .r13) ∧
     WrW (after b4 pubS) (mleWords 0 ++ [(112, .load 0 64 8),
       (120, .load 0 72 8), (128, .load 0 80 8)]) ∧
     (∀ w ∈ (after b4 pubS).mem, w.off + w.n ≤ 64 ∨ 112 ≤ w.off ∧ w.off + w.n ≤ 136) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b7 : MidOk F 0 slots (after b7 pubS) = true ∧ In0 (after b7 pubS) ∧
     RegsAre (after b7 pubS) (mleRegs .r15) ∧ WrW (after b7 pubS) (mleWords 1) ∧
-    (∀ w ∈ (after b7 pubS).mem, w.off + w.n ≤ 64) := by decide +kernel
+    (∀ w ∈ (after b7 pubS).mem, w.off + w.n ≤ 64) := by native_decide
 
 public theorem ok_b5 : MidOk F 0 slots (after b5 (stO 8)) = true ∧ In0 (after b5 (stO 8)) ∧
-    RegsAre (after b5 (stO 8)) ((.r12, .lit 0) :: pushRegs 0 (.reg .r13)) := by decide +kernel
+    RegsAre (after b5 (stO 8)) ((.r12, .lit 0) :: pushRegs 0 (.reg .r13)) := by native_decide
 
 public theorem ok_b8 : MidOk F 0 slots (after b8 (stO 8)) = true ∧ In0 (after b8 (stO 8)) ∧
-    RegsAre (after b8 (stO 8)) (pushRegs 1 (.reg .r15)) := by decide +kernel
+    RegsAre (after b8 (stO 8)) (pushRegs 1 (.reg .r15)) := by native_decide
 
 public theorem ok_b10 : MidOk F 0 slots (after b10 (stO 8)) = true ∧ In0 (after b10 (stO 8)) ∧
-    RegsAre (after b10 (stO 8)) (pushRegs 2 (.label zeroLabel)) := by decide +kernel
+    RegsAre (after b10 (stO 8)) (pushRegs 2 (.label zeroLabel)) := by native_decide
 
 public theorem ok_b6 : MidOk F 8 slots (after b6 (stO 8)) = true ∧ (after b6 (stO 8)).mem = [] ∧
     RegsAre (after b6 (stO 8)) [(.rbx, .reg .rbx), (.r12, .reg .r12), (.r14, .reg .r14),
-      (.r15, .reg .r15)] := by decide +kernel
+      (.r15, .reg .r15)] := by native_decide
 
 public theorem retSlotCalls :
     (∀ w ∈ (after b1 setS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (∀ w ∈ (after b2 (stO 8)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (∀ w ∈ (after b5 (stO 8)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (∀ w ∈ (after b8 (stO 8)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (∀ w ∈ (after b10 (stO 8)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by decide +kernel
+    (∀ w ∈ (after b10 (stO 8)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by native_decide
 
 public theorem ok_b9 : MidOk F 8 slots (after b9 (stO 8)) = true ∧ (after b9 (stO 8)).mem = [] ∧
-    RegsAre (after b9 (stO 8)) [(.rbx, .reg .rbx), (.r14, .reg .r14)] := by decide +kernel
+    RegsAre (after b9 (stO 8)) [(.rbx, .reg .rbx), (.r14, .reg .r14)] := by native_decide
 
 public theorem ok_b11 : MidOk F 8 slots (after b11 (stO 8)) = true ∧ (after b11 (stO 8)).mem = [] ∧
-    RegsAre (after b11 (stO 8)) [(.r12, .un .trunc .W32 (.reg .rax))] := by decide +kernel
+    RegsAre (after b11 (stO 8)) [(.r12, .un .trunc .W32 (.reg .rax))] := by native_decide
 
 public theorem ok_b12 : MidOk F 8 slots (after b12 (stO 8)) = true ∧ (after b12 (stO 8)).mem = [] ∧
-    RegsAre (after b12 (stO 8)) [(.r12, .lit 0)] := by decide +kernel
+    RegsAre (after b12 (stO 8)) [(.r12, .lit 0)] := by native_decide
 
 public theorem ok_b13 : EpiOk F slots (after b13 (stO 8)) = true ∧ (after b13 (stO 8)).mem = [] ∧
-    RegsAre (after b13 (stO 8)) [(.rax, .un .trunc .W32 (.reg .r12))] := by decide +kernel
+    RegsAre (after b13 (stO 8)) [(.rax, .un .trunc .W32 (.reg .r12))] := by native_decide
 
 end NativeRustcVmX64.Tables.PublicInputPhase

@@ -60,8 +60,8 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
   have hd := S.d_bounds hbl
   have hτ := S.tau_bounds hbl
   have hn : S.nT ≤ 30 := S.nT_le hbl
-  have hcap : Coverage.childStreamCap = 8192 := by decide +kernel
-  have hq : qkeccakSlotBits = 6 := by decide +kernel
+  have hcap : Coverage.childStreamCap = 8192 := by native_decide
+  have hq : qkeccakSlotBits = 6 := by native_decide
   have hct : S.ctab.length = 64 := by
     rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])
       (by simp [S.rchs_length, ringMapWidth])]
@@ -79,7 +79,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
   · simp [Tables.vtIdxcW]
   · rw [S.kc_point_length]; omega
   · simp only [ChildSegs.rhoW, List.length_append, List.length_take, vs_squeezeN_length]; omega
-  · simp only [ChildSegs.kcWs, List.length_append, kcCs_length, kcEs_length]; decide +kernel
+  · simp only [ChildSegs.kcWs, List.length_append, kcCs_length, kcEs_length]; native_decide
 
 /-- **The deferred claim's words**: the bus point's first `logBytecode` coordinates, then the slot point and
 `verify_tables`' bytecode value. -/
@@ -121,7 +121,7 @@ theorem vsArgs_iv (iv : Digest256) (c : Child) (sqE outE : ℕ) :
   simp only [vsArgs, List.getD_cons_zero, List.getD_cons_succ, Prod.mk.eta]
 
 theorem squeeze_fs_le : ∀ f ∈ squeezeNames, B2C.fs f ≤ Count.wSB f := by
-  rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
+  rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; native_decide
 
 /-- **`squeeze_point_from`'s arm within the dispatch's bound** at the deployed frames. -/
 theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
@@ -133,7 +133,7 @@ theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
 
 theorem kc_le : B2C.fs fn_idx% «keccak_claims» ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
   rw [show Count.vsWordsOs.Kst = Count.wSB from rfl]
-  rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
+  rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; native_decide
 
 /-- **The slots' and `verify_keccak`'s bounds** at the deployed instance, `open_stacked`'s at the stack log `μ`. -/
 noncomputable def vsSlotB (μ : ℕ) : ℕ → ℕ
@@ -211,7 +211,7 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
   obtain ⟨-, hxsT, -, hlT⟩ := T.H_run (T.s4_pend hbl)
   have hwl : T.H.words.length = T.xsT.length := by rw [hxsT]
   have hcew : T.H.cewAt + Tables.nColEvals = T.xsT.length := by
-    have hCE : Tables.nColEvals = Tables.vtNW := by decide +kernel
+    have hCE : Tables.nColEvals = Tables.vtNW := by native_decide
     have hn : T.H.n = T.nT := rfl
     unfold Tables.VtHonest.cewAt
     omega

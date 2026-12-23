@@ -187,7 +187,7 @@ theorem spInner_eval {z : ℕ} (hz : z < 2 ^ 8) (v : ℕ) :
 /-- The low half's number lemma: node `z`'s address, over the arms' bits. -/
 theorem spf_low_num : ∀ z < 6, ∀ ch < 17, ∀ hb < 32, ∀ b' < 2 ^ (5 - z),
     spBeWord (hb * 2 ^ (5 - z)) ^^^ (z * 2 ^ 40 ^^^ spBeWord (ch * 2 ^ (10 - z) + b')) =
-      z * 2 ^ 40 + spBeWord (ch * 2 ^ (10 - z) + (hb * 2 ^ (5 - z) + b')) := by decide +kernel
+      z * 2 ^ 40 + spBeWord (ch * 2 ^ (10 - z) + (hb * 2 ^ (5 - z) + b')) := by native_decide
 
 /-- **A low node's address cell** `kp + fq[z] + (z x^40 + BE32(ch 2^(10-z) + b >> z))`, with
 `fq[z] = BE32(hb 2^(5-z))`: node `z`'s address at the leaf index `32 hb + b`. -/
@@ -436,8 +436,8 @@ theorem spf_tree_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
       Cmd.SatList rd ρ (spForsLowArm ch (spfArm ρ (2 * ch))) ∧
       Cmd.SatList rd ρ (spForsHighArm ch (spfArm ρ (2 * ch + 1))) := by
   simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨hlo, hl⟩ := spf_match_arm (by decide) h.1
-  obtain ⟨hho, hh⟩ := spf_match_arm (by decide) h.2
+  obtain ⟨hlo, hl⟩ := spf_match_arm (by native_decide) h.1
+  obtain ⟨hho, hh⟩ := spf_match_arm (by native_decide) h.2
   exact ⟨hlo, hho, hl, hh⟩
 
 /-- **A FORS tree reaches its root**: with its cells the FORS tree address's, the leaf over the
@@ -473,7 +473,7 @@ theorem sp_fors_tree {ch : ℕ} (hch : ch < 17) {P : List UInt8} {tree leaf : �
   · have hroot : spfNode ρ ch Sphincs.forsTreeHeight = spfRoot ρ ch := by
       unfold spfNode
       rw [ite_eq_left rfl]
-    have hc0 : spfCur ρ ch 0 = spfNode ρ ch 0 := (hcur 0 (by decide)).symm
+    have hc0 : spfCur ρ ch 0 = spfNode ρ ch 0 := (hcur 0 (by native_decide)).symm
     rw [hc0, ← hroot]
     refine spf_climb_of_nodes (cur := spfNode ρ ch) (sib := spfSib ρ ch) Sphincs.forsTreeHeight fun z hz => ?_
     rw [spf_forsNode_kstep hA.len _ _ _ _ _ (by rw [hcur z hz]; exact hlen z), hcur z hz]
@@ -524,7 +524,7 @@ theorem spf_gridValue_congr {st st' : ℕ → E} {i : ℕ}
 
 /-- The grid's cells a value reads are among the stream's. -/
 theorem spf_grid_in : ∀ i < 17, 2 ≤ i → ∀ k < (42 + 20 * i) / 16 - gridStart + placedCells (gridPlace i),
-    k < 20 := by decide
+    k < 20 := by native_decide
 
 theorem spf_streamGrid_getD (ρ : SphName → E) {k : ℕ} (hk : k < 20) :
     (streamGrid ρ spRgTm spRootsLast).getD k 0 = (spRgTm k).eval ρ := by
@@ -570,7 +570,7 @@ theorem spf_grid_bytes (hE : SpEdges ρ) :
       (List.range 15).flatMap (fun j => spfRoot ρ (j + 2)) ++ 1 :: List.replicate 1 0 := by
   set G := streamGrid ρ spRgTm spRootsLast with hG
   have hlen : G.length = 20 := by
-    rw [hG, length_streamGrid (by decide)]
+    rw [hG, length_streamGrid (by native_decide)]
     rfl
   have h1 := gridValues_bytes G (n := 17) (by omega)
   have h2 : ∀ j < 15, gridValue (fun k => G.getD k 0) (j + 2) = spfRoot ρ (j + 2) := fun j hj => by
@@ -605,8 +605,8 @@ theorem sp_fors_key {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tre
   rw [spForsKey_eq] at hk
   have hvb : ((List.range 15).flatMap fun j => spfRoot ρ (j + 2)).length + 40 = 20 * 17 := by
     rw [length_flatMap_range (k := 20) (fun j => length_spfRoot_grid (by omega))]
-  have h := streamHash_value (B := 3) (last := spRootsLast) (n := 17) (z := 1) (by norm_num) (by decide)
-    (by decide) (spf_grid_bytes hE) hvb (by norm_num) (by norm_num) rfl hk
+  have h := streamHash_value (B := 3) (last := spRootsLast) (n := 17) (z := 1) (by norm_num) (by native_decide)
+    (by native_decide) (spf_grid_bytes hE) hvb (by norm_num) (by norm_num) rfl hk
   rw [hA.pre_key] at h
   rw [show (17 : ℕ) = 15 + 2 from rfl, spf_flatMap_range, spfRoot_zero, spfRoot_one]
   simp only [List.append_assoc] at h ⊢
@@ -625,7 +625,7 @@ theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (h
     (Cmd.satList_unroll _ _ _).mp hts ch (Nat.zero_le _) hch
   have hch : Sphincs.OverPermutation.chunks (spForsBytes ρ) ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes) =
       (List.range 17).map (spfOpen ρ) :=
-    chunks_flatMap (f := spfOpen ρ) (by decide) length_spfOpen 17
+    chunks_flatMap (f := spfOpen ρ) (by native_decide) length_spfOpen 17
   have hroot : ∀ ch < 17, Id.run (do
       let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0
         (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) ((spfOpen ρ ch).take HashSig.valueBytes)
@@ -636,7 +636,7 @@ theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (h
     obtain ⟨h0, h1⟩ := sp_fors_tree hc hA (htrees ch hc)
     have hl : (spfSec ρ ch).length = HashSig.valueBytes := length_slotValue _ _
     rw [spfOpen, List.take_left' hl, List.drop_left' hl,
-      chunks_flatMap (f := spfSib ρ ch) (k := HashSig.valueBytes) (by decide) (fun _ => length_slotValue _ _),
+      chunks_flatMap (f := spfSib ρ ch) (k := HashSig.valueBytes) (by native_decide) (fun _ => length_slotValue _ _),
       Id.run_bind, h0]
     exact h1
   have hroots : Id.run (((spIndicesN (spfArm ρ)).zip (Sphincs.OverPermutation.chunks (spForsBytes ρ)

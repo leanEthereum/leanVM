@@ -19,7 +19,7 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 
 @[expose] public section
 
-theorem functions_lengthC : Data.functions.length = nFns := by decide +kernel
+theorem functions_lengthC : Data.functions.length = nFns := by native_decide
 
 theorem fnOf_memC {j : ℕ} (h : j < nFns) : fnOf j ∈ Data.functions := by
   unfold fnOf

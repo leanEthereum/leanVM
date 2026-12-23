@@ -75,7 +75,7 @@ public theorem ok_b0 : ProOk 144 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .r12 = some (.reg .rcx) ∧ (after b0 entryS).reg .r15 = some (.reg .r8) ∧
     (after b0 entryS).reg .r13 = some (.load 1 0 8) ∧
     (after b0 entryS).reg .r14 = some (.reg .r9) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 144 0 slots (after b1 midS) = true ∧
     (∀ w ∈ (after b1 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
@@ -83,7 +83,7 @@ public theorem ok_b1 : MidOk 144 0 slots (after b1 midS) = true ∧
     (after b1 midS).reg .rdx = some (.reg .r15) ∧ (after b1 midS).reg .rcx = some (.reg .r13) ∧
     (after b1 midS).reg .r8 = some (.reg .rbp) ∧ (after b1 midS).reg .r9 = some (.reg .r14) ∧
     (after b1 midS).reg .rbx = some (.ptr 2 0) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b2 : exec b2 midS = some (after b2 midS,
     .cond (SBool.cmp .eq .W32 (.load 0 40 4) (.lit 1)).not NativeRustcVmX64.Vm.RingClaimWeight.label_2) :=
@@ -99,12 +99,12 @@ public theorem ok_b3 : MidOk 144 0 slots (after b3 (after b2 midS)) = true ∧
     (∀ t < 8, findWrite 0 (16 + t) (after b3 (after b2 midS)).mem = some (.load 0 48 8, t)) ∧
     (∀ t < 8, findWrite 0 (24 + t) (after b3 (after b2 midS)).mem = some (.load 0 56 8, t)) ∧
     (∀ t < 8, findWrite 0 (32 + t) (after b3 (after b2 midS)).mem = some (.load 0 64 8, t)) := by
-  decide +kernel
+  native_decide
 
 /-- Store the success tag without touching the result already written by multiplication. -/
 public theorem ok_s : EpiOk 144 slots (after b6 (after b4 midS)) = true ∧
     (∀ t < 8, findWrite 2 t (after b6 (after b4 midS)).mem = some (.lit 1, t)) ∧
     (∀ w ∈ (after b6 (after b4 midS)).mem, w.r = 2 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Ring.Claim

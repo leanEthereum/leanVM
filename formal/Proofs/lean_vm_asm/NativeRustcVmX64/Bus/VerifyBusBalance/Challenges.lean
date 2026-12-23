@@ -33,7 +33,7 @@ private theorem depth_fits (h : VerifyBusBalancePre a s0 L m0) : (pushL L).depth
     intro s hs
     simp [fwRows] at hs
     rcases hs with rfl | rfl | rfl
-    · decide
+    · native_decide
     · exact (pre_lay h).log_memory_le
     · exact (pre_lay h).log_bytecode_le) (pre_lay h).heights_le
   have hlen : sizes.length = 59 := by
@@ -233,7 +233,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨mid1, hw1, -, di1, si1, dx1, r121, regs1⟩ := ok_b9
   have F1 : St m0 80 st1.data := A.fr.blk hS wf1 hm1 mid1 (fun _ hq ↦ wr0 hS hw1 (by omega) hq)
   have K1 : KeepIv layoutIv m0 d.dmem st1.data.dmem :=
-    keepIv_block' wf1 hm1 (writesIn_of_mid mid1) (by decide) keep_b9
+    keepIv_block' wf1 hm1 (writesIn_of_mid mid1) (by native_decide) keep_b9
   have T1 := kt rfl wf1 hm1 hw1 (by omega) A.ts
   have D1 : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ di1).trans A.x13
   have S1 : reg st1.data .rsi = loc m0 1920 := (hm1.regs .rsi _ si1).trans (eval_ptr0 1920)
@@ -252,7 +252,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [D1, S1, N1]
     refine ⟨cal_stack h F1 (by omega) le_samp, cal_rc h F1 (by omega) le_samp, T1,
       cal_tok h F1 (by omega) le_samp, cal_local h F1 (by omega) le_samp (by omega) (by omega),
-      cal_got h F1 (by omega) le_samp (by decide) ?_⟩
+      cal_got h F1 (by omega) le_samp (by native_decide) ?_⟩
     intro l hl b hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl
@@ -269,8 +269,8 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   rw [show sampleChallenge.run s1 = some (s1.sponge.squeeze.1,
     {s1 with sponge := s1.sponge.squeeze.2}) from rfl, Option.bind_some] at wp
   have K2 : KeepIv layoutIv m0 d.dmem m2.dmem := K1.trans
-    (keepIv_call hS F1.frame.sp (by omega) le_samp H2 (by decide) (by decide) fun j hj hq ↦
-      hq.elim (notLocalIv h (by omega) (by decide) (by decide) j hj) (termKeep _ (by decide) j hj))
+    (keepIv_call hS F1.frame.sp (by omega) le_samp H2 (by native_decide) (by native_decide) fun j hj hq ↦
+      hq.elim (notLocalIv h (by omega) (by native_decide) (by native_decide) j hj) (termKeep _ (by native_decide) j hj))
   have R2 : ∀ r ∈ [.rbp, .r14, .r15], reg m2 r = reg d r := fun r hr ↦
     (C2 r (cs_saved r (live_cs r hr)).1).trans (regs1.reg hm1 (sub3 (by simp) r hr))
   have X2 : reg m2 .r13 = reg m0 .rdi := (C2 .r13 rfl).trans ((regs1.reg hm1 (by simp)).trans A.x13)
@@ -282,9 +282,9 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (match_got h "memset" (by simp) F2) fun st3 hm3 pc3 ↦ ?_
   obtain ⟨mid3, hw3, di3, -, dx3, r133, bx3, regs3⟩ := ok_b10
   have F3 : St m0 80 st3.data := F2.blk hS wf3 hm3 mid3 (fun _ hq ↦ wr0 hS hw3 (by omega) hq)
-  have K3 := K2.trans (keepIv_block wf3 hm3 (writesIn_of_mid mid3) hw3.reg0 (by decide) (by decide))
+  have K3 := K2.trans (keepIv_block wf3 hm3 (writesIn_of_mid mid3) hw3.reg0 (by native_decide) (by native_decide))
   have SL3 : KeepIv slotIv m0 m2.dmem st3.data.dmem :=
-    keepIv_block wf3 hm3 (writesIn_of_mid mid3) hw3.reg0 (by decide) (by decide)
+    keepIv_block wf3 hm3 (writesIn_of_mid mid3) hw3.reg0 (by native_decide) (by native_decide)
   have T3 := kt rfl wf3 hm3 hw3 (by omega) T2
   have D3 : reg st3.data .rdi = loc m0 3752 := (hm3.regs .rdi _ di3).trans (eval_ptr0 3752)
   have N3 : (reg st3.data .rdx).toNat = 384 := by
@@ -304,10 +304,10 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     have hh := cal_local h F3 (by omega) le_mem (j := 3752) (n := 384) (by omega) (by omega)
     exact ⟨cal_stack h F3 (by omega) le_mem, hh.1, hh.2.1, loc_apart hS (by omega) (by omega) (by omega)⟩
   · exact NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ hq' ↦ by rw [D3, N3] at hq'; exact .inr hq'
-  have K4 := K3.trans (keepIv_call hS F3.frame.sp (by omega) le_mem H4 (by decide) (by decide)
-    (notLocalIv h (by omega) (by decide) (by decide)))
-  have SL4 := SL3.trans (keepIv_call hS F3.frame.sp (by omega) le_mem H4 (by decide) (by decide)
-    (notLocalIv h (by omega) (by decide) (by decide)))
+  have K4 := K3.trans (keepIv_call hS F3.frame.sp (by omega) le_mem H4 (by native_decide) (by native_decide)
+    (notLocalIv h (by omega) (by native_decide) (by native_decide)))
+  have SL4 := SL3.trans (keepIv_call hS F3.frame.sp (by omega) le_mem H4 (by native_decide) (by native_decide)
+    (notLocalIv h (by omega) (by native_decide) (by native_decide)))
   have T4 := call_keep_ts h F3 le_mem (by omega) Q4.2.2.2.2 H4 T3
   rw [next_addr b10_next]
   -- `b11`: `eq_kernel` of the slot point into the weights.
@@ -316,8 +316,8 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (match_fS F4) fun st5 hm5 pc5 ↦ ?_
   obtain ⟨mid5, hw5, di5, si5, dx5, cx5, regs5⟩ := ok_b11
   have F5 : St m0 80 st5.data := F4.blk hS wf5 hm5 mid5 (fun _ hq ↦ wr0 hS hw5 (by omega) hq)
-  have K5 := K4.trans (keepIv_block wf5 hm5 (writesIn_of_mid mid5) hw5.reg0 (by decide) (by decide))
-  have SL5 := SL4.trans (keepIv_block wf5 hm5 (writesIn_of_mid mid5) hw5.reg0 (by decide) (by decide))
+  have K5 := K4.trans (keepIv_block wf5 hm5 (writesIn_of_mid mid5) hw5.reg0 (by native_decide) (by native_decide))
+  have SL5 := SL4.trans (keepIv_block wf5 hm5 (writesIn_of_mid mid5) hw5.reg0 (by native_decide) (by native_decide))
   have T5 := kt rfl wf5 hm5 hw5 (by omega) T4
   have D5 : reg st5.data .rdi = loc m0 1920 := (hm5.regs .rdi _ di5).trans ((C4 .r12 rfl).trans Q3)
   have S5 : (reg st5.data .rsi).toNat = 4 := by
@@ -330,7 +330,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (regs5.reg hm5 (live_cs r hr)).trans ((C4 r (cs_saved r (live_cs r hr)).1).trans (R3 r hr))
   have sp5 : NativeRustcVm.EWsAt st5.data.dmem (loc m0 1920) sp.toList :=
     NativeRustcVm.Tables.EWsAt.of_same Hsp2
-      (SL5.sameIn (lo := 1920) (hi := 2016) (n := 96) (by decide) (by omega) (by omega)) (by simp [spn])
+      (SL5.sameIn (lo := 1920) (hi := 2016) (n := 96) (by native_decide) (by omega) (by omega)) (by simp [spn])
   have sl5 : slice st5.data (loc m0 1920) (reg st5.data .rsi) = sp := by
     unfold slice
     rw [S5, ← spn, ← Array.length_toList (xs := sp), NativeRustcVm.ewsOf_of_ewsAt sp5,
@@ -345,13 +345,13 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     fun m6 F6 Q6 H6 C6 ↦ ?_
   · unfold EqKernelPre SliceOk
     rw [D5, S5, X5, N5]
-    exact ⟨cal_stack h F5 (by omega) hle5, by decide,
+    exact ⟨cal_stack h F5 (by omega) hle5, by native_decide,
       cal_localIn h F5 (by omega) hle5 (by omega) (by omega),
       cal_localIn h F5 (by omega) hle5 (by omega) (by omega),
       loc_apart hS (by omega) (by omega) (by omega)⟩
   obtain ⟨hk6, -, -⟩ := Q6
   rw [S5, N5] at hk6
-  simp only [show (2 : Nat) ^ 4 ≤ 16 from by decide, ↓reduceIte] at hk6
+  simp only [show (2 : Nat) ^ 4 ≤ 16 from by native_decide, ↓reduceIte] at hk6
   rw [D5, sl5, X5] at hk6
   obtain ⟨ax6, -, W6⟩ := hk6
   have wn : (eqKernel sp).size = 16 := by rw [NativeRustcVm.size_eqKernel, spn]; rfl
@@ -359,10 +359,10 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     kept_call h F5.frame.sp (by omega) hle5 F6 (fun _ hq ↦ loc_stack hS (by omega) hq) H6
   have T6 : TStateAt m6.dmem (reg m0 .rdi) a s1 :=
     call_keep_ts h F5 hle5 (by omega) Kp6 H6 T5
-  have K6 := K5.trans (keepIv_call hS F5.frame.sp (by omega) hle5 H6 (by decide) (by decide)
-    (notLocalIv h (by omega) (by decide) (by decide)))
-  have SL6 := SL5.trans (keepIv_call hS F5.frame.sp (by omega) hle5 H6 (by decide) (by decide)
-    (notLocalIv h (by omega) (by decide) (by decide)))
+  have K6 := K5.trans (keepIv_call hS F5.frame.sp (by omega) hle5 H6 (by native_decide) (by native_decide)
+    (notLocalIv h (by omega) (by native_decide) (by native_decide)))
+  have SL6 := SL5.trans (keepIv_call hS F5.frame.sp (by omega) hle5 H6 (by native_decide) (by native_decide)
+    (notLocalIv h (by omega) (by native_decide) (by native_decide)))
   have B6 : reg m6 .rbx = reg m0 .rdi := (C6 .rbx rfl).trans B5
   have R6 : ∀ r ∈ [.rbp, .r14, .r15], reg m6 r = reg d r := fun r hr ↦
     (C6 r (cs_saved r (live_cs r hr)).1).trans (R5 r hr)
@@ -379,11 +379,11 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have F8 : St m0 80 st8.data := F7.blk hS wf8 hm8 mid8 (fun _ hq ↦ wr0 hS hw8 (by omega) hq)
   have E7' : KeepIv slotIv m0 m6.dmem d7.dmem := KeepIv.rfl' E7
   have K8 := (K6.trans (KeepIv.rfl' E7)).trans
-    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by decide) (by decide))
+    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by native_decide) (by native_decide))
   have SL8 := (SL6.trans E7').trans
-    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by decide) (by decide))
+    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by native_decide) (by native_decide))
   have WT8 : KeepIv weightIv m0 m6.dmem st8.data.dmem := (KeepIv.rfl' E7).trans
-    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by decide) (by decide))
+    (keepIv_block wf8 hm8 (writesIn_of_mid mid8) hw8.reg0 (by native_decide) (by native_decide))
   have T8 := kt rfl wf8 hm8 hw8 (by omega) (E7 ▸ T6)
   have D8 : reg st8.data .rdi = loc m0 2064 := (hm8.regs .rdi _ di8).trans (eval_ptr0 2064)
   have S8 : reg st8.data .rsi = reg m0 .rdi :=
@@ -392,7 +392,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (regs8.reg hm8 (live_cs r hr)).trans ((R7 r (cs_saved r (live_cs r hr)).2).trans (R6 r hr))
   have B8 : reg st8.data .rbx = reg m0 .rdi :=
     (regs8.reg hm8 (by simp [cs])).trans ((R7 .rbx (by simp [nsp])).trans B6)
-  have small : spongeBytes ≤ tstateBytes := by decide
+  have small : spongeBytes ≤ tstateBytes := by native_decide
   have Rs : ∀ q, NativeRustcVm.InRange (reg m0 .rdi) spongeBytes q → U q :=
     fun _ hq ↦ inRange_mono hq small
   simp only [PcOk] at pc8
@@ -412,7 +412,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         (NativeRustcVm.Apart.mono_right ht.1.symm le_rfl (by omega)).symm,
         (NativeRustcVm.Apart.mono_right ht.2.2.symm le_rfl (by omega)).symm⟩, T8.sponge,
       hl.1, hl.2.1, NativeRustcVm.Apart.mono_right hl.2.2.1 le_rfl (by omega), hl.2.2.2.2.2,
-      hl.2.2.2.2.1, cal_got h F8 (by omega) le_sq (by decide) ?_⟩
+      hl.2.2.2.2.1, cal_got h F8 (by omega) le_sq (by native_decide) ?_⟩
     intro l hl' b hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl
@@ -445,9 +445,9 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         simp only [decide_eq_true_eq] at this ⊢
         omega
     · exact hq.elim (notLocalIv h (by omega) hlt hap j hj) (fun hs ↦ termKeep _ hlt j hj (Rs _ hs))
-  have K9 := K8.trans (keepSq layoutIv (by decide) (by decide) (by decide))
-  have SL9 := SL8.trans (keepSq slotIv (by decide) (by decide) (by decide))
-  have WT9 := WT8.trans (keepSq weightIv (by decide) (by decide) (by decide))
+  have K9 := K8.trans (keepSq layoutIv (by native_decide) (by native_decide) (by native_decide))
+  have SL9 := SL8.trans (keepSq slotIv (by native_decide) (by native_decide) (by native_decide))
+  have WT9 := WT8.trans (keepSq weightIv (by native_decide) (by native_decide) (by native_decide))
   have B9 : reg m9 .rbx = reg m0 .rdi := (C9 .rbx rfl).trans B8
   have R9 : ∀ r ∈ [.rbp, .r14, .r15], reg m9 r = reg d r := fun r hr ↦
     (C9 r (cs_saved r (live_cs r hr)).1).trans (R8 r hr)
@@ -458,11 +458,11 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (match_copy h F9) fun st10 hm10 pc10 ↦ ?_
   obtain ⟨mid10, hw10, di10, si10, dx10, r1310, regs10⟩ := ok_b14
   have F10 : St m0 80 st10.data := F9.blk hS wf10 hm10 mid10 (fun _ hq ↦ wr0 hS hw10 (by omega) hq)
-  have K10 := K9.trans (keepIv_block' wf10 hm10 (writesIn_of_mid mid10) (by decide) keep_b14)
-  have SL10 := SL9.trans (keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by decide) (by decide))
-  have WT10 := WT9.trans (keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by decide) (by decide))
+  have K10 := K9.trans (keepIv_block' wf10 hm10 (writesIn_of_mid mid10) (by native_decide) keep_b14)
+  have SL10 := SL9.trans (keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by native_decide) (by native_decide))
+  have WT10 := WT9.trans (keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by native_decide) (by native_decide))
   have BT10 : KeepIv betaIv m0 m9.dmem st10.data.dmem :=
-    keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by decide) (by decide)
+    keepIv_block wf10 hm10 (writesIn_of_mid mid10) hw10.reg0 (by native_decide) (by native_decide)
   have T10 := kt rfl wf10 hm10 hw10 (by omega) T9
   have D10 : reg st10.data .rdi = loc m0 2168 := (hm10.regs .rdi _ di10).trans (eval_ptr0 2168)
   have S10 : reg st10.data .rsi = loc m0 408 := (hm10.regs .rsi _ si10).trans (eval_ptr0 408)
@@ -483,10 +483,10 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
         have := List.all_eq_true.mp hlt p hp
         simp only [decide_eq_true_eq] at this ⊢
         omega) hge (notLocalIv h (by omega) hlt hap)
-  have K11 := K10.trans (mcKeep layoutIv (by decide) (by decide) (by decide))
-  have SL11 := SL10.trans (mcKeep slotIv (by decide) (by decide) (by decide))
-  have WT11 := WT10.trans (mcKeep weightIv (by decide) (by decide) (by decide))
-  have BT11 := BT10.trans (mcKeep betaIv (by decide) (by decide) (by decide))
+  have K11 := K10.trans (mcKeep layoutIv (by native_decide) (by native_decide) (by native_decide))
+  have SL11 := SL10.trans (mcKeep slotIv (by native_decide) (by native_decide) (by native_decide))
+  have WT11 := WT10.trans (mcKeep weightIv (by native_decide) (by native_decide) (by native_decide))
+  have BT11 := BT10.trans (mcKeep betaIv (by native_decide) (by native_decide) (by native_decide))
   have T11 := call_keep_ts h F10 le_mem (by omega) J11 H11 T10
   have B11 : reg m11 .rbx = reg m0 .rdi := (C11 .rbx rfl).trans B10
   have P11 : reg m11 .r13 = loc m0 2168 := (C11 .r13 rfl).trans P10
@@ -499,13 +499,13 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (match_fS F11) fun st12 hm12 pc12 ↦ ?_
   obtain ⟨mid12, hw12, -, di12, si12, dx12, cx12, regs12⟩ := ok_b15
   have F12 : St m0 80 st12.data := F11.blk hS wf12 hm12 mid12 (fun _ hq ↦ wr0 hS hw12 (by omega) hq)
-  have K12 := K11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by decide) (by decide +kernel))
-  have SL12 := SL11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by decide) (by decide +kernel))
-  have WT12 := WT11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by decide) (by decide +kernel))
-  have BT12 := BT11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by decide) (by decide +kernel))
+  have K12 := K11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by native_decide) (by native_decide))
+  have SL12 := SL11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by native_decide) (by native_decide))
+  have WT12 := WT11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by native_decide) (by native_decide))
+  have BT12 := BT11.trans (keepIv_block' wf12 hm12 (writesIn_of_mid mid12) (by native_decide) (by native_decide))
   have T12 := kt rfl wf12 hm12 hw12 (by omega) T11
   have hT12 : NativeRustcVm.WordAt st12.data.dmem (loc m0 128) (UInt64.ofBitVec (reg m0 .rdi)) := by
-    have hv := wordAt_write hm12 (r := 0) (o := 128) (v := .reg .rbx) rfl (by decide) (by decide)
+    have hv := wordAt_write hm12 (r := 0) (o := 128) (v := .reg .rbx) rfl (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt st12.data.dmem (loc m0 128) (UInt64.ofBitVec (reg m11 .rbx)) at hv
     rwa [B11] at hv
   have D12 : reg st12.data .rdi = loc m0 408 := (hm12.regs .rdi _ di12).trans (eval_ptr0 408)
@@ -513,7 +513,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have X12 : reg st12.data .rcx = loc m0 2088 := (hm12.regs .rcx _ cx12).trans (eval_ptr0 2088)
   have dep11 : NativeRustcVm.WordAt m11.dmem (loc m0 112) (pushL L).depth.toUInt64 :=
     NativeRustcVm.Layout.WordAt.of_same A.wordDepth
-      (K11.sameIn (lo := 96) (hi := 120) (n := 8) (by decide) (by omega) (by omega)) le_rfl
+      (K11.sameIn (lo := 96) (hi := 120) (n := 8) (by native_decide) (by omega) (by omega)) le_rfl
   have N12 : (reg st12.data .rdx).toNat = (pushL L).depth := by
     rw [show reg st12.data .rdx = _ from (hm12.regs .rdx _ dx12).trans (load_loc dep11),
       UInt64.toNat_toBitVec, UInt64.toNat_ofNat_of_lt']
@@ -543,7 +543,7 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       cal_tok h F12 (by omega) le_gkr, hdep,
       cal_local h F12 (by omega) le_gkr (by omega) (by omega),
       cal_local h F12 (by omega) le_gkr (by omega) (by omega), loc_apart hS (by omega) (by omega) (by omega),
-      cal_got h F12 (by omega) le_gkr (by decide) ?_⟩
+      cal_got h F12 (by omega) le_gkr (by native_decide) ?_⟩
     intro l hl b hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl | rfl
@@ -567,11 +567,11 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       · exact termKeep _ hlt j hj hq
       · rw [gb] at hq
         exact notLocalIv h (by omega) hlt hb j hj hq
-  have K13 := K12.trans (keepGkr layoutIv (by decide) (by decide) (by decide) (by decide))
-  have SL13 := SL12.trans (keepGkr slotIv (by decide) (by decide) (by decide) (by decide))
-  have WT13 := WT12.trans (keepGkr weightIv (by decide) (by decide) (by decide) (by decide))
-  have BT13 := BT12.trans (keepGkr betaIv (by decide) (by decide) (by decide) (by decide))
-  have TK13 := keepGkr [(128, 136)] (by decide) (by decide) (by decide) (by decide)
+  have K13 := K12.trans (keepGkr layoutIv (by native_decide) (by native_decide) (by native_decide) (by native_decide))
+  have SL13 := SL12.trans (keepGkr slotIv (by native_decide) (by native_decide) (by native_decide) (by native_decide))
+  have WT13 := WT12.trans (keepGkr weightIv (by native_decide) (by native_decide) (by native_decide) (by native_decide))
+  have BT13 := BT12.trans (keepGkr betaIv (by native_decide) (by native_decide) (by native_decide) (by native_decide))
+  have TK13 := keepGkr [(128, 136)] (by native_decide) (by native_decide) (by native_decide) (by native_decide)
   have R13 : ∀ r ∈ [.rbp, .r14, .r15], reg m13 r = reg d r := fun r hr ↦
     (C13 r (cs_saved r (live_cs r hr)).1).trans
       ((regs12.reg hm12 (live_cs r hr)).trans (R11 r hr))
@@ -621,27 +621,27 @@ theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       run := hrun
       sm := {
         wordCl := NativeRustcVm.Layout.WordAt.of_same A.wordCl
-          (kr.sameIn (lo := 96) (hi := 120) (n := 8) (by decide) (by omega) (by omega)) le_rfl
+          (kr.sameIn (lo := 96) (hi := 120) (n := 8) (by native_decide) (by omega) (by omega)) le_rfl
         wordBus := NativeRustcVm.Layout.WordAt.of_same A.wordBus
-          (kr.sameIn (lo := 96) (hi := 120) (n := 8) (by decide) (by omega) (by omega)) le_rfl
+          (kr.sameIn (lo := 96) (hi := 120) (n := 8) (by native_decide) (by omega) (by omega)) le_rfl
         wordT := NativeRustcVm.Layout.WordAt.of_same hT12
-          (kt'.sameIn (lo := 128) (hi := 136) (n := 8) (by decide) (by omega) (by omega)) le_rfl
+          (kt'.sameIn (lo := 128) (hi := 136) (n := 8) (by native_decide) (by omega) (by omega)) le_rfl
         push := BusLayoutWAt.of_same A.push
-          (kr.sameIn (lo := 4136) (hi := 7040) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
+          (kr.sameIn (lo := 4136) (hi := 7040) (by native_decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
         pull := BusLayoutWAt.of_same A.pull
-          (kr.sameIn (lo := 4136) (hi := 7040) (by decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
+          (kr.sameIn (lo := 4136) (hi := 7040) (by native_decide) (by omega) (by rw [busLayoutBytes_eq]; omega))
         count := BusLayoutWAt.of_same A.count
-          (kr.sameIn (lo := 4136) (hi := 7040) (by decide) (by omega) (by rw [busLayoutBytes_eq]))
+          (kr.sameIn (lo := 4136) (hi := 7040) (by native_decide) (by omega) (by rw [busLayoutBytes_eq]))
         weights := NativeRustcVm.Tables.EWsAt.of_same W6
-          (kw.sameIn (lo := 3752) (hi := 4136) (n := 384) (by decide) (by omega) (by omega))
+          (kw.sameIn (lo := 3752) (hi := 4136) (n := 384) (by native_decide) (by omega) (by omega))
           (by simp [wn])
         wsz := wn
         slot := NativeRustcVm.Tables.EWsAt.of_same Hsp2
-          (ks.sameIn (lo := 1920) (hi := 2016) (n := 96) (by decide) (by omega) (by omega))
+          (ks.sameIn (lo := 1920) (hi := 2016) (n := 96) (by native_decide) (by omega) (by omega))
           (by simp [spn])
         ssz := spn
         betaAt := NativeRustcVm.Layout.EWAt.of_same Be9
-          (kb.sameIn (lo := 2064) (hi := 2088) (n := 24) (by decide) (by omega) (by omega)) le_rfl
+          (kb.sameIn (lo := 2064) (hi := 2088) (n := 24) (by native_decide) (by omega) (by omega)) le_rfl
         gkr := E ▸ hG }
       x13 := ((R15 .r13 (by simp [cs])).trans (R14 .r13 (by simp [nsp]))).trans P13
       x14 := (Rfin .r14 (by simp)).trans A.x14

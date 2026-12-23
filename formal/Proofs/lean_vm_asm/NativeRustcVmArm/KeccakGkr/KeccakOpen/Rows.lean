@@ -94,10 +94,10 @@ private theorem row_footprint (b : Bool) {ss : MachineData}
 private theorem keep_slot_call (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
     (b : Bool) (hc : Changes st st' slotWeightsStack (rowDst b m0) 1536) (hsv : Saved st st') :
     Body m0 st' ∧ RowKeep m0 st st' := by
-  obtain ⟨hb', hs⟩ := row_call_frame h hb (r := ewsRegion (rowDst b m0) 64) (by decide) hc hsv
+  obtain ⟨hb', hs⟩ := row_call_frame h hb (r := ewsRegion (rowDst b m0) 64) (by native_decide) hc hsv
     (fun _ hp ↦ Or.inr (row_dst_in b hp))
   exact ⟨hb', hsv.2.2, hs, fun o ho _ hp ↦ local_call_keep hb hp
-    (by simp [liveOffsets] at ho; omega) (N := slotWeightsStack) (by decide) hc
+    (by simp [liveOffsets] at ho; omega) (N := slotWeightsStack) (by native_decide) hc
     (fun _ hq ↦ hq.elim (fun hq ↦ Or.inr ⟨_, mem_rows, row_dst_in b hq⟩) Or.inl) h⟩
 
 private theorem keep_eq_call (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
@@ -106,21 +106,21 @@ private theorem keep_eq_call (h : KeccakOpenPre a s inst first claim iw m0) (hb 
   row_keep_64 h mem_eq (fun _ hq ↦ hq) hn hd hc fun q hq ↦
     hq.elim (fun hp ↦ Or.inr fun hq' ↦ NativeRustcVm.Apart.not_inRange (eq_rows_apart h)
       (Areas.ok (pre_areas h) (Or.inl mem_eq)).2 (Areas.ok (pre_areas h) (Or.inl mem_rows)).2
-      hq' (row_dst_in b hp)) (fun hp ↦ Or.inl (hb.stack_in h.1 (by decide) hp))
+      hq' (row_dst_in b hp)) (fun hp ↦ Or.inl (hb.stack_in h.1 (by native_decide) hp))
 
 private theorem keep_inputs_call (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
     {xs : Array EW} (hn : xs.size = 64) (hd : EWsAt st.dmem (inRowA m0) xs.toList)
     (hc : Changes st st' slotWeightsStack (comRowA m0) 1536) : EWsAt st'.dmem (inRowA m0) xs.toList := by
   have hnw : NoWrap (inRowA m0) 3072 := (Areas.ok (pre_areas h) (Or.inl mem_rows)).2
-  have hn0 := NativeRustcVm.NoWrap.sub hnw (show 0 + 1536 ≤ 3072 by decide)
-  have hn1 := NativeRustcVm.NoWrap.sub hnw (show 1536 + 1536 ≤ 3072 by decide)
-  have hp := apart_in hnw (o := 0) (n := 1536) (o' := 1536) (n' := 1536) (by decide) (by decide)
+  have hn0 := NativeRustcVm.NoWrap.sub hnw (show 0 + 1536 ≤ 3072 by native_decide)
+  have hn1 := NativeRustcVm.NoWrap.sub hnw (show 1536 + 1536 ≤ 3072 by native_decide)
+  have hp := apart_in hnw (o := 0) (n := 1536) (o' := 1536) (n' := 1536) (by native_decide) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hn0 hp
   have he : inRowA m0 + 1536#64 = comRowA m0 := NativeRustcVm.addr_add_add ..
   rw [he] at hn1 hp
   exact row_keep_64 h mem_rows (fun _ hq ↦ row_dst_in false hq) hn hd hc fun _ hq ↦
     hq.elim (fun hh ↦ Or.inr fun hq' ↦ NativeRustcVm.Apart.not_inRange hp hn0 hn1 hq' hh)
-      (fun hh ↦ Or.inl (hb.stack_in h.1 (by decide) hh))
+      (fun hh ↦ Or.inl (hb.stack_in h.1 (by native_decide) hh))
 
 private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
     (hsw : ∀ g w sl, Spec (Labels.label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
@@ -137,8 +137,8 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   have h32 : (Env.ofMachine u.data [(fbA m0, 448)]).load 0 32 8 = off m0.regs.X4.toBitVec 424 :=
     (load_word (I.words (32, _) (by simp [rowKeepWords]))).trans (UInt64.toBitVec_ofBitVec _)
   refine exec_at (b12_in_code.trans hp.1 (by simp [b12])) e12 wf hpc hm fun v hv pcv ↦ ?_
-  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by decide) (by decide +kernel)
-  have keepv := keep_local h hv wf hstack (by decide +kernel)
+  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by native_decide) (by native_decide)
+  have keepv := keep_local h hv wf hstack (by native_decide)
   have hev := row_keep_64 h mem_eq (fun _ hq ↦ hq) hs I.eq hstack (fun _ hq ↦ Or.inl hq)
   have hargs : RowArgs false m0 v.data inst.size := by
     constructor
@@ -175,13 +175,13 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   simp only [PcOk, b13_length, b13Length] at pcz
   sym_simp at pcz
   simp only [Env.ofMachine_regs, hr'] at pcz
-  rw [ite_eq_right (by decide)] at pcz
-  have hbz := hbw.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by decide)
+  rw [ite_eq_right (by native_decide)] at pcz
+  have hbz := hbw.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by native_decide)
   have hd : z.data.dmem = w.data.dmem := hz.dmem_eq (Env.wf_nil _) rfl
-  have kv := KeccakGkr.Match.regs_keep hm hv (.X19 :: .X28 :: liveRegs) (by decide)
-  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz (.X21 :: .X19 :: .X28 :: liveRegs) (by decide)
+  have kv := KeccakGkr.Match.regs_keep hm hv (.X19 :: .X28 :: liveRegs) (by native_decide)
+  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz (.X21 :: .X19 :: .X28 :: liveRegs) (by native_decide)
   have keep (r : XReg) (hr : r ∈ .X19 :: .X28 :: liveRegs) : z.data.regs.getXReg r = u.data.regs.getXReg r := by
-    rw [kz r (List.mem_cons_of_mem _ hr), hsv.1 r (by revert r hr; decide), kv r hr]
+    rw [kz r (List.mem_cons_of_mem _ hr), hsv.1 r (by revert r hr; native_decide), kv r hr]
   have regs : RowRegs m0 u.data := ⟨I.x20, I.x22, I.x23, I.x25⟩
   refine .done _ ⟨pcz, hbz, keepv.trans (keepw.trans (RowKeep.of_dmem hd)),
     regs.keep (fun r hr ↦ keep r (by simp [hr])), hd ▸ hew, hd ▸ hrow,
@@ -199,8 +199,8 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
       BothRowsAt m0 base inst.size first claim p value v.data) u := by
   obtain ⟨wf, hm⟩ := row_frame_match h.1 I.body
   refine exec_at (b14_in_code.trans hp.1 (by simp [b14])) e14 wf hpc hm fun v hv pcv ↦ ?_
-  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by decide) (by decide +kernel)
-  have keepv := keep_local h hv wf hstack (by decide +kernel)
+  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by native_decide) (by native_decide)
+  have keepv := keep_local h hv wf hstack (by native_decide)
   have hev := row_keep_64 h mem_eq (fun _ hq ↦ hq) hs I.eq hstack (fun _ hq ↦ Or.inl hq)
   have sz : (inputRow inst.size claim p).size = 64 := NativeVm.Math.Keccak.slotRow_size ..
   have hiv := row_keep_64 h mem_rows (fun _ hq ↦ row_dst_in false hq) sz I.row hstack (fun _ hq ↦ Or.inl hq)
@@ -229,7 +229,7 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
       rw [hv.regs .X5 _ rfl]; sym_simp; rw [Env.ofMachine_regs, h20]; rfl
   have w96 : WordAt v.data.dmem (loc m0 96) (UInt64.ofBitVec (comRowA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 96)
-      (v := .bin .add .W64 (.reg .X20) (.lit 164352)) rfl (by decide) (by decide +kernel)
+      (v := .bin .add .W64 (.reg .X20) (.lit 164352)) rfl (by native_decide) (by native_decide)
     have he : (Sym.bin .add .W64 (.reg .X20) (.lit 164352)).eval (Env.ofMachine u.data [(fbA m0, 448)]) =
         comRowA m0 := by
       sym_simp
@@ -244,7 +244,7 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
   have hew := keep_eq_call h hbv true hs hev hc
   have hiw := keep_inputs_call h hbv sz hiv hc
   have keepW {o : Nat} {x : UInt64} (ho : o + 8 ≤ 448) (hw : WordAt v.data.dmem (loc m0 o) x) :
-      WordAt w.data.dmem (loc m0 o) x := local_call_keep hbv hw ho (N := slotWeightsStack) (by decide) hc
+      WordAt w.data.dmem (loc m0 o) x := local_call_keep hbv hw ho (N := slotWeightsStack) (by native_decide) hc
     (fun _ hq ↦ hq.elim (fun hq ↦ Or.inr ⟨_, mem_rows, row_dst_in true hq⟩) Or.inl) h
   have hr' : (w.data.regs.getXReg .X0).toBitVec = 1#64 := congrArg UInt64.toBitVec hr
   refine exec_at (b15_in_code.trans hp.1 (by simp [b15])) e15 (Env.wf_nil _) pcw (match_nil _)
@@ -252,15 +252,15 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
   simp only [PcOk, b15_length, b15Length] at pcz
   sym_simp at pcz
   simp only [Env.ofMachine_regs, hr'] at pcz
-  rw [ite_eq_right (by decide)] at pcz
-  have hbz := hbw.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by decide)
+  rw [ite_eq_right (by native_decide)] at pcz
+  have hbz := hbw.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by native_decide)
   have hd : z.data.dmem = w.data.dmem := hz.dmem_eq (Env.wf_nil _) rfl
-  have kv := KeccakGkr.Match.regs_keep hm hv liveRegs (by decide)
-  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz liveRegs (by decide)
+  have kv := KeccakGkr.Match.regs_keep hm hv liveRegs (by native_decide)
+  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz liveRegs (by native_decide)
   have regs := I.regs.keep (y := z.data) fun r hr ↦ by
-    rw [kz r hr, hsv.1 r (by revert r hr; decide), kv r hr]
+    rw [kz r hr, hsv.1 r (by revert r hr; native_decide), kv r hr]
   exact .done _ ⟨pcz, hbz, I.kept.trans (keepv.trans (keepw.trans (RowKeep.of_dmem hd))),
-    regs, hd ▸ hew, hd ▸ hiw, hd ▸ hrow, hd ▸ keepW (by decide) w96⟩
+    regs, hd ▸ hew, hd ▸ hiw, hd ▸ hrow, hd ▸ keepW (by native_decide) w96⟩
 
 private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
     {base : MachineData} {u : MachineState} (hpc : u.pc = Host.addrOf (k + b16Offset))
@@ -271,8 +271,8 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
         (committedRow inst.size first p) v.data) u := by
   obtain ⟨wf, hm⟩ := row_frame_match h.1 I.body
   refine exec_at (b16_in_code.trans hp.1 (by simp [b16])) e16 wf hpc hm fun v hv pcv ↦ ?_
-  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by decide) (by decide +kernel)
-  have keep := I.kept.trans (keep_local h hv wf hstack (by decide +kernel))
+  obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by native_decide) (by native_decide)
+  have keep := I.kept.trans (keep_local h hv wf hstack (by native_decide))
   obtain ⟨hts, hout⟩ := row_keep_live h K.ts K.out keep.kept keep.same
   have hn := (row_preFacts h).instSize
   have hs : (slotKernel inst.size p).size = 64 := slot_kernel_size (hn.symm ▸ K.pointSize)
@@ -294,18 +294,18 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     change EWsAt v.data.dmem (iwA m0 + BitVec.ofNat 64 0) iw.toList at hw'
     rwa [NativeRustcVm.addr_add_zero] at hw'
   have hno := (frame_ok h.1 frame_le).2.1
-  have w96 := row_word_keep hv wf hno I.w96 (by decide) (by decide +kernel)
+  have w96 := row_word_keep hv wf hno I.w96 (by native_decide) (by native_decide)
   have w56 : WordAt v.data.dmem (loc m0 56) (UInt64.ofBitVec (off (oA m0) 8)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 56) (v := .reg .X25) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     exact (show (u.data.regs.getXReg .X25).toBitVec = _ from I.regs.x25) ▸ hw
   have w64 : WordAt v.data.dmem (loc m0 64) (UInt64.ofBitVec (oA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 64) (v := .reg .X23) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     exact (show (u.data.regs.getXReg .X23).toBitVec = _ from I.regs.x23) ▸ hw
   have w72 : WordAt v.data.dmem (loc m0 72) (UInt64.ofBitVec (iwA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 72)
-      (v := .bin .add .W64 (.reg .X20) (.lit 166752)) rfl (by decide) (by decide +kernel)
+      (v := .bin .add .W64 (.reg .X20) (.lit 166752)) rfl (by native_decide) (by native_decide)
     have he : (Sym.bin .add .W64 (.reg .X20) (.lit 166752)).eval (Env.ofMachine u.data [(fbA m0, 448)]) =
         iwA m0 := by
       sym_simp
@@ -314,26 +314,26 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     rwa [he] at hw
   have w88 : WordAt v.data.dmem (loc m0 88) (UInt64.ofBitVec (eqA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 88) (v := .reg .X22) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     exact (show (u.data.regs.getXReg .X22).toBitVec = _ from I.regs.x22) ▸ hw
   have pc' : v.pc = Host.addrOf (k + b18Offset) := by
     simp only [PcOk] at pcv
     exact pcv.trans (hp.label (j := b18Offset) label_10_at)
-  have regs := I.regs.keep (KeccakGkr.Match.regs_keep hm hv liveRegs (by decide))
+  have regs := I.regs.keep (KeccakGkr.Match.regs_keep hm hv liveRegs (by native_decide))
   have mem {o : Nat} {x : UInt64} (ho : o ∈ liveOffsets) (hw : (o, x) ∈ rowKeepWords m0 gamma value) :=
     keep.word o ho (K.words (o, x) hw)
   refine .done _ ⟨pc', hbv, ?_, valueReg hv .X9 rfl rfl, regs.x22, regs.x23, regs.x25,
-    w56, w64, w72, w88, mem (o := 112) (by decide) (by simp [rowKeepWords]),
+    w56, w64, w72, w88, mem (o := 112) (by native_decide) (by simp [rowKeepWords]),
     hiw, hev, hir, hcr⟩
-  refine ⟨hts, hout, K.pointSize, mem (o := 8) (by decide) (by simp [rowKeepWords]),
-    mem (o := 16) (by decide) (by simp [rowKeepWords]),
-    mem (o := 24) (by decide) (by simp [rowKeepWords]), mem (o := 32) (by decide) (by simp [rowKeepWords]),
-    mem (o := 40) (by decide) (by simp [rowKeepWords]), mem (o := 48) (by decide) (by simp [rowKeepWords]),
+  refine ⟨hts, hout, K.pointSize, mem (o := 8) (by native_decide) (by simp [rowKeepWords]),
+    mem (o := 16) (by native_decide) (by simp [rowKeepWords]),
+    mem (o := 24) (by native_decide) (by simp [rowKeepWords]), mem (o := 32) (by native_decide) (by simp [rowKeepWords]),
+    mem (o := 40) (by native_decide) (by simp [rowKeepWords]), mem (o := 48) (by native_decide) (by simp [rowKeepWords]),
     w96,
-    mem (o := 128) (by decide) (by simp [rowKeepWords]), mem (o := 136) (by decide) (by simp [rowKeepWords]), ?_⟩
+    mem (o := 128) (by native_decide) (by simp [rowKeepWords]), mem (o := 136) (by native_decide) (by simp [rowKeepWords]), ?_⟩
   rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
-  exact ⟨mem (o := 328) (by decide) (by simp [rowKeepWords]),
-    mem (o := 336) (by decide) (by simp [rowKeepWords]), mem (o := 344) (by decide) (by simp [rowKeepWords])⟩
+  exact ⟨mem (o := 328) (by native_decide) (by simp [rowKeepWords]),
+    mem (o := 336) (by native_decide) (by simp [rowKeepWords]), mem (o := 344) (by native_decide) (by simp [rowKeepWords])⟩
 
 /-- Initialize the equality kernel and the two rows before updating the committed row. -/
 public theorem rows_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)

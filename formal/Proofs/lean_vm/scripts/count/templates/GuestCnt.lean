@@ -30,10 +30,10 @@ noncomputable def cntOmOk (j : ℕ) (pl : B2C.Plumb) : Bool :=
   | some q => Vec.le q.2 (Vec.add pl.pmax (cntArmJ j)) && Vec.le (Vec.add pl.pmax (cntArmJ j)) q.2
   | none => true
 
-theorem cntOm_walk : walkOk cntOmOk 0 (Data.plumbs.drop 1) = true := by decide +kernel
+theorem cntOm_walk : walkOk cntOmOk 0 (Data.plumbs.drop 1) = true := by native_decide
 
 theorem cnt_plumbs_length : Data.plumbs.length = coreProgram.length + 1 := by
-  rw [coreProgram_length]; decide +kernel
+  rw [coreProgram_length]; native_decide
 
 theorem cnt_name_xmss {j : ℕ} (hj : j < coreProgram.length) :
     coreProgram[j].id = @XN@ ↔ j = @XJ@ := by

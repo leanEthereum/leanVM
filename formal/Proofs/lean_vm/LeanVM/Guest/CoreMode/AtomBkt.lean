@@ -87,7 +87,7 @@ theorem findSome?_filter_of {α β : Type} {p : α → Bool} {f : α → Option 
     cases hp : p a
     · cases hf : f a with
       | none => exact findSome?_filter_of h l
-      | some _ => exact absurd (h a (by rw [hf]; rfl)) (by rw [hp]; decide)
+      | some _ => exact absurd (h a (by rw [hf]; rfl)) (by rw [hp]; native_decide)
     · simp only [↓reduceIte, List.findSome?_cons, findSome?_filter_of h l]
 
 theorem any_filter_of {α : Type} {p f : α → Bool} (h : ∀ a, f a = true → p a = true) :
@@ -98,7 +98,7 @@ theorem any_filter_of {α : Type} {p f : α → Bool} (h : ∀ a, f a = true →
     cases hp : p a
     · cases hf : f a
       · exact any_filter_of h l
-      · exact absurd (h a hf) (by rw [hp]; decide)
+      · exact absurd (h a hf) (by rw [hp]; native_decide)
     · simp only [↓reduceIte, List.any_cons, any_filter_of h l]
 
 /-- A scan that finds only atoms of key `v.idx` finds in `v`'s bucket what it finds in `as`. -/

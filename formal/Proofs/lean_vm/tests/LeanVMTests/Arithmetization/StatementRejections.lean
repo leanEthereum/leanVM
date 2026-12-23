@@ -41,7 +41,7 @@ balance. -/
 example : ¬ BalancedPair (walkW kOut 1 g wrongCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kOut 1 g wrongCnt fun _ ↦ wrongCnt_of_ge]
   sends_closed
-  decide +kernel
+  native_decide
 
 /-- The finalize counts of a read count `0` at cell `2`: the first `SET_CONSTANT` row's read
 pulls and pushes `(g^2, 0, x)`, the product row's read is then the first, and the cell is
@@ -59,31 +59,31 @@ theorem zero_mem_balanced :
   rw [mem_balanced_iff kOut 0 1 zeroCnt fun _ ↦ zeroCnt_of_ge]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 theorem zero_state_balanced :
     BalancedPair (walkW kOut 0 1 zeroCnt) StatePull.toRaw StatePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
-    memT_filter _ _ _ StatePush.toRaw.name (by decide) (by decide),
-    memT_filter _ _ _ StatePull.toRaw.name (by decide) (by decide),
-    bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
-    bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
+    memT_filter _ _ _ StatePush.toRaw.name (by native_decide) (by native_decide),
+    memT_filter _ _ _ StatePull.toRaw.name (by native_decide) (by native_decide),
+    bcT_filter _ StatePush.toRaw.name (by native_decide) (by native_decide),
+    bcT_filter _ StatePull.toRaw.name (by native_decide) (by native_decide)]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 theorem zero_bytecode_balanced :
     BalancedPair (walkW kOut 0 1 zeroCnt) BytecodePull.toRaw BytecodePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
-    memT_filter _ _ _ BytecodePush.toRaw.name (by decide) (by decide),
-    memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
+    memT_filter _ _ _ BytecodePush.toRaw.name (by native_decide) (by native_decide),
+    memT_filter _ _ _ BytecodePull.toRaw.name (by native_decide) (by native_decide)]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 /-- The count product is load-bearing: the zero-count witness satisfies every other conjunct
 of `SatisfiedBy` and fails `CountsNonzero` (§6.2 "The count product"). -/
@@ -107,11 +107,11 @@ theorem zero_count_witness :
     fun h ↦ by
       have hmem : tableAt (walkW kOut 0 1 zeroCnt) 2 ∈ (walkW kOut 0 1 zeroCnt).tables.take 6 := by
         rw [List.mem_take_iff_getElem]
-        exact ⟨2, by rw [← (walkW kOut 0 1 zeroCnt).same_length]; decide, rfl⟩
+        exact ⟨2, by rw [← (walkW kOut 0 1 zeroCnt).same_length]; native_decide, rfl⟩
       have h2 := h _ hmem
       rw [table_interactions_eq, walk_table2, tableAt_component] at h2
       revert h2
-      decide +kernel⟩
+      native_decide⟩
 
 /-- A wrong output word: word `0` plus one, a canonical word, written consistently in the
 `KECCAK` row and in its first output cell of the image (cell `25`). -/
@@ -122,12 +122,12 @@ theorem kRow_wrong_not_valid : ¬ KeccakRowValid (kRow wrongOut) := by
   rintro ⟨h, -⟩
   have h0 := h 0
   rw [keccak_golden] at h0
-  exact absurd h0 (by decide +kernel)
+  exact absurd h0 (by native_decide)
 
 /-- The permutation is checked (§8.6): the wrong output word fails `KeccakTableValid`. -/
 theorem wrong_lane_not_valid : ¬ KeccakTableValid (walkW wrongOut 1 g memCnt) := fun h ↦
   kRow_wrong_not_valid (by
-    have hv := h 0 (by rw [keccakRows, walk_table5]; decide)
+    have hv := h 0 (by rw [keccakRows, walk_table5]; native_decide)
     simp only [keccakRows, walk_table5, List.map_singleton, List.getElem_singleton, rawRow,
       keccakRowAt_toElements] at hv
     exact hv)
@@ -137,31 +137,31 @@ theorem wrong_mem_balanced :
   rw [mem_balanced_iff wrongOut 1 g memCnt fun _ ↦ memCnt_of_ge]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 theorem wrong_state_balanced :
     BalancedPair (walkW wrongOut 1 g memCnt) StatePull.toRaw StatePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
-    memT_filter _ _ _ StatePush.toRaw.name (by decide) (by decide),
-    memT_filter _ _ _ StatePull.toRaw.name (by decide) (by decide),
-    bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
-    bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
+    memT_filter _ _ _ StatePush.toRaw.name (by native_decide) (by native_decide),
+    memT_filter _ _ _ StatePull.toRaw.name (by native_decide) (by native_decide),
+    bcT_filter _ StatePush.toRaw.name (by native_decide) (by native_decide),
+    bcT_filter _ StatePull.toRaw.name (by native_decide) (by native_decide)]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 theorem wrong_bytecode_balanced :
     BalancedPair (walkW wrongOut 1 g memCnt) BytecodePull.toRaw BytecodePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
-    memT_filter _ _ _ BytecodePush.toRaw.name (by decide) (by decide),
-    memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
+    memT_filter _ _ _ BytecodePush.toRaw.name (by native_decide) (by native_decide),
+    memT_filter _ _ _ BytecodePull.toRaw.name (by native_decide) (by native_decide)]
   sends_closed
   perm_as_lists
-  decide +kernel
+  native_decide
 
 /-- The permutation is the Keccak reduction's alone (§8.6): the witness with the wrong output
 word, consistent in the row and in the image, satisfies every other conjunct of `SatisfiedBy`
@@ -185,7 +185,7 @@ theorem wrong_lane_witness :
       simp only [List.take_succ_cons, List.take_zero, List.forall_mem_cons, List.not_mem_nil,
         IsEmpty.forall_iff, implies_true, and_true]
       sends_closed
-      decide +kernel),
+      native_decide),
     walk_caps wrongOut 1 g memCnt, walk_indexColumns wrongOut 1 g memCnt,
     walk_seedRows wrongOut 1 g memCnt, walk_bytecodeRows wrongOut 1 g memCnt,
     walk_word0 wrongOut 1 g memCnt, walk_word1 wrongOut 1 g memCnt, wrong_lane_not_valid⟩
@@ -203,11 +203,11 @@ example : ¬ (memComponent 16).FixedRowsMatch (List.ofFn memRowArrShift) := fun 
   have h0 := (show (List.ofFn memRowArrShift).length = (UInt64.ofNat (2 ^ 16)).toNat ∧
     ∀ i (hi : i < (List.ofFn memRowArrShift).length), (memMode 16).FixedAt
       (UInt64.ofNat i) (fromElements (Air.Flat.rowPrefix (size MemRow)
-        (List.ofFn memRowArrShift)[i])) from h).2 0 (by rw [List.length_ofFn]; decide)
-  rw [memMode_fixedAt (by decide), List.getElem_ofFn, memRowArrShift,
+        (List.ofFn memRowArrShift)[i])) from h).2 0 (by rw [List.length_ofFn]; native_decide)
+  rw [memMode_fixedAt (by native_decide), List.getElem_ofFn, memRowArrShift,
     fromElements_rowPrefix_rawRow] at h0
   revert h0
-  decide +kernel
+  native_decide
 
 /-- The bytecode block with slot `1`'s row in slot `0`. -/
 def bcRowsWrong : List (Array K) :=
@@ -221,16 +221,16 @@ example : ¬ (bytecodeComponent walkProg).FixedRowsMatch bcRowsWrong := fun h �
   have h0 := (show bcRowsWrong.length = (UInt64.ofNat (2 ^ walkProg.logSize)).toNat ∧
     ∀ i (hi : i < bcRowsWrong.length), (bytecodeMode walkProg).FixedAt (UInt64.ofNat i)
       (fromElements (Air.Flat.rowPrefix (size BytecodeRow) bcRowsWrong[i])) from h).2 0
-    (by rw [bcRowsWrong, List.length_ofFn]; decide)
-  rw [bytecodeMode_fixedAt walkProg (by decide)] at h0
-  have e : bcRowsWrong[0]'(by rw [bcRowsWrong, List.length_ofFn]; decide) =
+    (by rw [bcRowsWrong, List.length_ofFn]; native_decide)
+  rw [bytecodeMode_fixedAt walkProg (by native_decide)] at h0
+  have e : bcRowsWrong[0]'(by rw [bcRowsWrong, List.length_ofFn]; native_decide) =
       rawRow (bytecodeRowOf walkProg 1 (bcCntFin 0)) := by
     simp only [bcRowsWrong, List.getElem_ofFn]
     rfl
   rw [e, fromElements_rowPrefix_rawRow] at h0
   have := congrArg BytecodeRow.idx h0
   revert this
-  decide +kernel
+  native_decide
 
 /-- The public words are checked (§8.2): `input₀ = 3` in place of `1` fails `word0_eq`. -/
 example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ (walkW kOut 1 g memCnt) :=
@@ -239,7 +239,7 @@ example : ¬ SatisfiedBy walkProg ⟨![K.ofBits 3, 0, K.ofBits 2, 0]⟩ (walkW k
     rw [walk_word0] at h0
     have h1 := congrArg (fun o : Option E ↦ (o.getD 0).limb 0) h0
     revert h1
-    decide +kernel
+    native_decide
 
 /-- A three-row `SET_CONSTANT` table, not a power of two. -/
 def setT3 : Air.Flat.Table K :=
@@ -255,14 +255,14 @@ example : Caps heightW := by
   refine mkW_caps _ _ fun t ht ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · rw [memT_table, List.length_ofFn]; decide
-  · rw [show bcT.table = bcRows by dsimp only [bcT, ownTable], bcRows, List.length_ofFn]; decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · rw [memT_table, List.length_ofFn]; native_decide
+  · rw [show bcT.table = bcRows by dsimp only [bcT, ownTable], bcRows, List.length_ofFn]; native_decide
 
 /-- Four `KECCAK` rows, the honest row repeated. -/
 def kT4 : Air.Flat.Table K :=
@@ -277,13 +277,13 @@ example : Caps floorW := by
   refine mkW_caps _ _ fun t ht ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
-  · rw [memT_table, List.length_ofFn]; decide
-  · rw [show bcT.table = bcRows by dsimp only [bcT, ownTable], bcRows, List.length_ofFn]; decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · native_decide
+  · rw [memT_table, List.length_ofFn]; native_decide
+  · rw [show bcT.table = bcRows by dsimp only [bcT, ownTable], bcRows, List.length_ofFn]; native_decide
 
 end LeanVMTests.Arithmetization.Statement

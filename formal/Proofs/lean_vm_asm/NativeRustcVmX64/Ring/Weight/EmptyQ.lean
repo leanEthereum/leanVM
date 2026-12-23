@@ -27,7 +27,7 @@ private theorem initCert : MidOk F 8 slots (after b21 stk) = true ∧ (after b21
     (after b21 stk).reg .rbx = some (ptr 88) ∧ (after b21 stk).reg .rbp = some (.lit 0) ∧
     (after b21 stk).reg .r12 = some (.reg .r12) ∧ (after b21 stk).reg .rsi = some (.lit 0) ∧
     (after b21 stk).reg .rdx = some (.lit 0) ∧ (after b21 stk).reg .rcx = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 private theorem setupCert :
     let S := after b22 (coefWin .rbp)
@@ -39,14 +39,14 @@ private theorem setupCert :
       S.reg .r13 = some (.load 1 0 8) ∧ S.reg .r14 = some (.load 0 72 8) ∧
       S.reg .r15 = some (ptr 192) := by
   unfold Writes Stores
-  decide +kernel
+  native_decide
 
 private theorem recurCert :
     let S := after b25 stk
     MidOk F 8 slots S = true ∧ S.mem = [] ∧ S.reg .rbx = some (.reg .rbx) ∧
       S.reg .rbp = some stepIndex ∧ S.reg .r12 = some (.load 0 80 8) ∧
       S.reg .rsi = some sum0 ∧ S.reg .rdx = some sum1 ∧ S.reg .rcx = some sum2 := by
-  decide +kernel
+  native_decide
 
 private structure EmptyInv (m : MachineData) (n : Nat) (d : MachineData) : Prop where
   frame : Ctx m 8 d
@@ -79,7 +79,7 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
   have hCoeff : ArrOk m (cPtr m) 64 N := h.2.2.2.2.1
   let rs := [(off (cPtr m) (24 * n), 24)]
   have hwf : (E m s.data rs 0).WF := wfWin (ret := 0) h I.frame hCoeff.1 hCoeff.2
-    (o := 24 * n) (k := 24) (by omega) (by decide)
+    (o := 24 * n) (k := 24) (by omega) (by native_decide)
   have hm : Match (E m s.data rs 0) (coefWin .rbp) s.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨I.frame.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
     change reg s.data .r12 + reg s.data .rbp = off (cPtr m) (24 * n) + BitVec.ofInt 64 0
@@ -99,13 +99,13 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
   have coef0 : reg s'.data .r13 = (C m n).c0.toBitVec := by
     exact (hm'.regs .r13 _ h13).trans hl.1
   have coef1 : localWord m s'.data 32 (C m n).c1.toBitVec := by
-    have H := storedWord hm' (by decide) hc1
+    have H := storedWord hm' (by native_decide) hc1
     rwa [eval_load, show (E m s.data rs 0).load 1 8 8 = _ from hl.2.1] at H
   have coef2 : localWord m s'.data 40 (C m n).c2.toBitVec := by
-    have H := storedWord hm' (by decide) hc2
+    have H := storedWord hm' (by native_decide) hc2
     rwa [eval_load, show (E m s.data rs 0).load 1 16 8 = _ from hl.2.2] at H
   have sum : localEW m s'.data 48 (T m n) := by
-    have H := stored hm' (by decide) hsum
+    have H := stored hm' (by native_decide) hsum
     exact I.sum ▸ H
   have bytes := keepWord I.bytes (fun j hj he ↦ keep22 j ⟨hj, by omega⟩)
   have ptrC := keepWord I.coeffPtr (fun j hj he ↦ keep22 j ⟨by omega, by omega⟩)
@@ -158,7 +158,7 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
     omega
   have hout : localWord m fin.data 128 (out m) := by simpa only [localWord, hdmem] using h128
   simp only [PcOk] at hfin
-  rw [eval_not, eval_cmp_eq, hIndex, eval_lit, ofNat_beq (by omega) (by decide)] at hfin
+  rw [eval_not, eval_cmp_eq, hIndex, eval_lit, ofNat_beq (by omega) (by native_decide)] at hfin
   obtain ⟨yes, no⟩ := pc_cond hfin
   by_cases he : n + 1 = 64
   · have he' : 24 * (n + 1) = 1536 := by omega
@@ -179,7 +179,7 @@ private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b22Offset)) (I : EmptyInv m 0 s.data) :
     Eventually (step1 Host.exe) (EmptyDone m k) s := by
   refine Sym.loop (fun t st ↦ st.pc = Host.addrOf (k + b22Offset) ∧
-      ∃ n, n < 64 ∧ t = 64 - n ∧ EmptyInv m n st.data) ?_ ⟨hpc, 0, by decide, rfl, I⟩
+      ∃ n, n < 64 ∧ t = 64 - n ∧ EmptyInv m n st.data) ?_ ⟨hpc, 0, by native_decide, rfl, I⟩
   intro t st ⟨hpc, n, hn, hT, hi⟩
   refine (oneTurn hp h hsq hnr hnq hn hpc hi).mono fun u hu ↦ ?_
   rcases hu with hu | ⟨hpc', nt, hi'⟩

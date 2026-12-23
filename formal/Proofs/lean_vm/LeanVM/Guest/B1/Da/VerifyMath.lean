@@ -132,7 +132,7 @@ theorem keccak_eq (l : List UInt8) :
 theorem countCells_bytes_all :
     (List.range (LeanDa.maxRows + 1)).all
       (fun r => decide (cellsBytes [word r 0, 0] = (LeanDa.countBytes r).toList)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The count's cells are its word**: the cell holding `r` and a zero cell, for `r ≤ maxRows`. -/
 theorem countCells_bytes {r : ℕ} (hr : r ≤ LeanDa.maxRows) :

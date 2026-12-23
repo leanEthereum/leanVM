@@ -102,10 +102,10 @@ theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
 
 /-! ## The target -/
 
-theorem vsVirtN_eq : vsVirtN = 63 := by decide +kernel
+theorem vsVirtN_eq : vsVirtN = 63 := by native_decide
 
 theorem vsBatched_eq : vsBatched = 149 := by
-  rw [vsBatched, vsVirtN_eq]; decide
+  rw [vsBatched, vsVirtN_eq]; native_decide
 
 theorem vsKept_eq (i : ℕ) : vsKept i = if i < 115 then i else i + 63 := by
   rw [vsKept, vsVirtN_eq]

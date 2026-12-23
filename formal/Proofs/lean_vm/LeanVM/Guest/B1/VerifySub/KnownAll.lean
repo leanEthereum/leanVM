@@ -39,7 +39,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 theorem vsFront_le_dimsAt : (vsHeadT ++ vsReadsT ++ vsSizesT).length ≤ End.vsDimsAt := by
-  decide +kernel
+  native_decide
 
 theorem vsT_front : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT) ++ (vsPushT ++ vsRootsT ++
     vsPlaceT ++ vsOodT ++ vsDepthT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++
@@ -52,7 +52,7 @@ theorem vsKnown_holds {κ : ℕ} (L : MemoryImage κ) (h16 : minLogMem ≤ κ) (
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
     ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds L.read (σ (.n End.vsKb)) i (ofK (addressOfIndex e)) := by
-  have hk := vsKnown_of L h16 h32 hrd (Tables.certify_placement_holds (h32.trans (by decide)) L rd hrd)
+  have hk := vsKnown_of L h16 h32 hrd (Tables.certify_placement_holds (h32.trans (by native_decide)) L rd hrd)
     σ (hrd ▸ hexp) h
   intro i hi
   obtain ⟨e, he, hl⟩ := hk i hi
@@ -65,7 +65,7 @@ theorem vsDimsKnown0_holds {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem �
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsDimsAt)
       True (fun _ ↦ True)) :
     ∃ e < 34, LoadHolds L.read (σ (.n End.vsDims)) 0 (ofK (addressOfIndex e)) := by
-  have hκ : κ ≤ 32 := h32.trans (by decide)
+  have hκ : κ ≤ 32 := h32.trans (by native_decide)
   have hle : CallRel.Le (coreProgram.Rel rd) (coreProgram.Rel rd) := fun _ _ _ h ↦ h
   rw [show Fn.body fn% «verify_sub» = vsT from vs_body, vsT_front, List.take_append,
     List.take_of_length_le vsFront_le_dimsAt, holdsList_append, holdsList_append,

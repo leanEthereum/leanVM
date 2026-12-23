@@ -50,12 +50,12 @@ theorem hash_pre (r : Run) (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o
     (hn : n < 136) (ho : o + 32 ≤ 16936) (hd : d + n ≤ 16936) : HashPre m := by
   simp only [HashPre]
   rw [h2, show reg m .rdi = r.off o from h0, show reg m .rsi = r.off d from h1]
-  have hN : hashStack ≤ wotsLeafStack := by decide
+  have hN : hashStack ≤ wotsLeafStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 ho
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hc.2.2.2 hd
   exact ⟨hn, r.stackOk hpre hc hN, r.rcAt hpre hc hN, m2, w2, m1, w1,
     r.apart_off_below hpre hc hd hN, r.apart_off_below hpre hc ho hN,
-    r.gotAt hpre hc hN (by decide) (by intro l _ a ha; simp at ha)⟩
+    r.gotAt hpre hc hN (by native_decide) (by intro l _ a ha; simp at ha)⟩
 
 omit [Labels] in
 /-- **After `keccak256::hash(o, d, n)`**: the 32 bytes at `o` the digest, the rest kept. -/
@@ -77,18 +77,18 @@ theorem hash_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : C
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b30Offset ∧ Hashed r st.data)
       ⟨m, r.pc b29Offset⟩ := by
   obtain ⟨hF, hI, h14, hbx, hbp, hB⟩ := hA
-  refine Run.frameCall r hp hpre b29_in_code (j' := b30Offset) b29_next run_b29 (by decide) rfl
+  refine Run.frameCall r hp hpre b29_in_code (j' := b30Offset) b29_next run_b29 (by native_decide) rfl
     ⟨hF, hI⟩ (knownOK_ptr h14 (knownOK_nil m _)) hc.2.2.2.2.2 fun m₁ hm₁ hc₁ hI₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ (y := .rdi) (o := 768) rfl
   have r1 := regIs_ptr hm₁ (y := .rsi) (o := 8344) rfl
-  have r2 := rdx_lit hm₁ (c := 120) rfl (by decide)
+  have r2 := rdx_lit hm₁ (c := 120) rfl (by native_decide)
   have hl := length_hmsgInput r
   have hbs : BytesAt m₁.dmem (r.off 8344) r.hmsgInput :=
-    hkb 8344 _ (by rw [hl]; omega) (by rw [hl]; decide) hB
+    hkb 8344 _ (by rw [hl]; omega) (by rw [hl]; native_decide) hB
   refine ⟨hash_pre r hpre hc₁ r0 r1 r2 (by omega) (by omega) (by omega), fun m₂ hsp hQ ↦ ?_⟩
   obtain ⟨hB', hout, hS⟩ := hash_out r r0 r1 r2 hQ
   have hK₂ := Keep.of_call hpre hc₁ hI₁ hS hsp (a := 768) (n := 32) (N := hashStack)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have e : bytesOf m₁.dmem (r.off 8344) 120 = r.hmsgInput := by
     have := bytesOf_of_bytesAt hbs
     rwa [hl] at this
@@ -102,10 +102,10 @@ theorem align_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b31Offset ∧ LoopInv r (hdigest r) 0 st.data)
       ⟨m, r.pc b30Offset⟩ := by
   obtain ⟨hK, hbp, hbx, hD⟩ := hH
-  refine Run.frameFall r hp hpre b30_in_code (j' := b31Offset) b30_next (by decide) run_b30
-    (by decide) rfl hK (knownOK_nil m _) fun m₁ hm₁ hK₁ hkb ↦ ?_
-  exact .done _ ⟨rfl, by decide, hK₁, regIs_keep hm₁ rfl hbp, regIs_keep hm₁ rfl hbx,
-    hkb 768 _ (by rw [length_hdigest]; omega) (by rw [length_hdigest]; decide) hD,
+  refine Run.frameFall r hp hpre b30_in_code (j' := b31Offset) b30_next (by native_decide) run_b30
+    (by native_decide) rfl hK (knownOK_nil m _) fun m₁ hm₁ hK₁ hkb ↦ ?_
+  exact .done _ ⟨rfl, by native_decide, hK₁, regIs_keep hm₁ rfl hbp, regIs_keep hm₁ rfl hbx,
+    hkb 768 _ (by rw [length_hdigest]; omega) (by rw [length_hdigest]; native_decide) hD,
     fun i hi ↦ absurd hi (by rw [length_leavesBytes]; omega)⟩
 
 end

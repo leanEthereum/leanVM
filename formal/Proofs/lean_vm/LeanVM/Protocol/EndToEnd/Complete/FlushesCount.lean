@@ -51,7 +51,7 @@ theorem refCountColumns : ∀ t : Fin 6,
       rw [Bool.eq_iff_iff, String.startsWith_string_iff, List.isPrefixOf_iff_prefix]
     rw [counts_eq 5]
     simp only [Table.countColumns, h]
-    decide +kernel
+    native_decide
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

@@ -76,7 +76,7 @@ theorem step0 {ds : List Directive} {kk : Nat} {Sy1 : SState} {x : Exit} {st : M
       B m0 8 st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   run0 hst hk hx hret hpc hb (match0 hb) hok fun st' hm' hpc' hb' ↦
-    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hst (by decide)) hmem)
+    cont st' hm' hpc' hb' (hm'.dmem_eq (fr_wf0 hb hst (by native_decide)) hmem)
 
 /-- `b12`: the sort's arguments. -/
 theorem l12 (hp : Placed code k) (hst : StackOk m0 944) {st : MachineState}
@@ -118,9 +118,9 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hS, hw0, hrdx', hK⟩ := ok_b11
   have hb' : B m0 8 st'.data :=
-    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 880) (by omega) (by decide) slots_ge slots_le
+    hI.init.b.of_sub hst (by native_decide) hwf hm' hS (L := 880) (by omega) (by native_decide) slots_ge slots_le
   have hsame := sub_same hwf hm' hS
-  have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hw0 t ht)
+  have hw := wordAt_write hm' (r := 0) (o := 0) rfl (by native_decide) (fun t ht ↦ by simpa using hw0 t ht)
   rw [u64_of (addReg_eval hI.rcx hI.rdx (by omega)), off_zero] at hw
   have hords : Ords m0 (c + j + 1) st'.data.dmem := by
     refine hI.init.ords.write hst (c := 1) (by omega) ?_ fun i hi ↦ ?_
@@ -133,7 +133,7 @@ theorem step11 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {
       [(off (stackBelow m0 928) (16 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)).toNat = n m0 - c := hI.rax
   have hdx1 := addLit_eval (r := .rdx) (k := 1)
     (env := Env.ofMachine st.data [(off (stackBelow m0 928) (16 + 8 * (c + j)), 8)] (fun _ ↦ 0) 0)
-    hI.rdx (by omega) (by decide)
+    hI.rdx (by omega) (by native_decide)
   simp only [PcOk] at hpc'
   obtain ⟨hy, hno⟩ := pc_of (P := n m0 - c ≠ j + 1) hpc' (by
     rw [SBool.eval, eq_eval, hrax, hdx1, decide_not])
@@ -205,14 +205,14 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hS, h0, hmid, h7, hrcx, hr13, hK⟩ := ok_b8
   have hb' : B m0 8 st'.data :=
-    hI.init.b.of_sub hst (by decide) hwf hm' hS (L := 880) (by omega) (by decide) slots_ge slots_le
+    hI.init.b.of_sub hst (by native_decide) hwf hm' hS (L := 880) (by omega) (by native_decide) slots_ge slots_le
   have hsame := sub_same hwf hm' hS
   have e : (st.data.regs.get64 .rcx).toNat = 8 * q := hI.rcx
   have hval : ∀ i < 8, WordAt st'.data.dmem (off (off (stackBelow m0 928) (16 + 64 * q)) (8 * i))
       (8 * q + i).toUInt64 := by
     intro i hi
     rcases (show i = 0 ∨ i ∈ [1, 2, 3, 4, 5, 6] ∨ i = 7 by simp; omega) with rfl | hmem | rfl
-    · have := wordAt_write hm' (r := 0) (o := 8 * 0) rfl (by decide)
+    · have := wordAt_write hm' (r := 0) (o := 8 * 0) rfl (by native_decide)
         (fun t ht ↦ by simpa using h0 t ht)
       rwa [u64_of (show ((Sym.reg .rcx).eval (Env.ofMachine st.data
         [(off (stackBelow m0 928) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 0 from e)]
@@ -220,9 +220,9 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q
     · have hi' : 1 ≤ i ∧ i ≤ 6 := by simp at hmem; omega
       have := wordAt_write hm' (r := 0) (o := 8 * i) rfl (by omega) (hmid i hmem)
       rwa [u64_of (addLit_eval e (by omega) (by omega))] at this
-    · have := wordAt_write hm' (r := 0) (o := 8 * 7) rfl (by decide)
+    · have := wordAt_write hm' (r := 0) (o := 8 * 7) rfl (by native_decide)
         (fun t ht ↦ by simpa using h7 t ht)
-      rwa [u64_of (litAdd_eval e (by omega) (by decide))] at this
+      rwa [u64_of (litAdd_eval e (by omega) (by native_decide))] at this
   have hords : Ords m0 (8 * q + 8) st'.data.dmem := by
     refine hI.init.ords.write hst (c := 8) (by omega) ?_ fun i hi ↦ ?_
     · rw [ob_add, show 16 + 8 * (8 * q) = 16 + 64 * q by omega]; exact hsame
@@ -231,7 +231,7 @@ theorem step8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q
   have hinit : Init m0 (8 * (q + 1)) st'.data := hI.init.step hb' hK' hords (by omega)
   have e8 : ((Sym.bin .add .W64 (.reg .rcx) (.lit 8)).eval (Env.ofMachine st.data
       [(off (stackBelow m0 928) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = 8 * q + 8 :=
-    addLit_eval e (by omega) (by decide)
+    addLit_eval e (by omega) (by native_decide)
   have edx : ((Sym.reg .rdx).eval (Env.ofMachine st.data
       [(off (stackBelow m0 928) (16 + 64 * q), 64)] (fun _ ↦ 0) 0)).toNat = n m0 / 8 * 8 := hI.rdx
   have hrcx' : (reg st'.data .rcx).toNat = 8 * (q + 1) := by

@@ -16,7 +16,7 @@ public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {g0 : GkrStateW} {m0 : MachineData} {k : Nat}
 
 theorem two_pow_le (h : GkrStepPre a s0 g0 m0) : 2 ^ (reg m0 .rsi).toNat ≤ 4 := by
-  rcases pre_step h with e | e <;> rw [e] <;> decide
+  rcases pre_step h with e | e <;> rw [e] <;> native_decide
 
 /-- **A round of the children**: `read_scalars(t, frame + o, 2^step)` from the call, then the test
 of its result (`b6`, at `j`). -/
@@ -63,7 +63,7 @@ theorem rs_round (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     refine ⟨c16.stackOk hat hle, c16.rcAt hat hle, hts, c16.tstateOk hat hle,
       outFb h fr hle (by omega) (by omega), got_atC h (by omega) fr hle ?_⟩
     intro l hl b hb
-    have hl := (show (["memcpy"] : List Label).Sublist ["memcpy", "memset"] by decide).subset hl
+    have hl := (show (["memcpy"] : List Label).Sublist ["memcpy", "memset"] by native_decide).subset hl
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl | rfl
     · exact ((pre_got h).1 l hl).2.2.2 _ (by simp)
@@ -176,7 +176,7 @@ theorem ch_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   unfold gkrChildren at hrun
   refine read_child hp h hrs (infix_of b5_in_code (by simp [b5]) hp)
     (infix_of b6_in_code (by simp [b6]) hp) b5_next (show b6Offset + 2 = b7Offset from rfl)
-    exit_b5 hm5 hw5 hs5 st.r13 hd5 hx5 hk5 (by decide) (by decide) st.fr st.regs st.ts st.gs
+    exit_b5 hm5 hw5 hs5 st.r13 hd5 hx5 hk5 (by native_decide) (by native_decide) st.fr st.regs st.ts st.gs
     (fun hf ↦ by rw [hrun, hf]; rfl) fun d1 y0 s3 hy0 f1 r1 e0 t1 g1 k1 ↦ ?_
   rw [hy0, Option.bind_some] at hrun
   obtain ⟨hm7, hw7, hd7, hs7, hx7, hk7⟩ := ok_b7
@@ -184,7 +184,7 @@ theorem ch_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     simpa only [b8_eq] using infix_of b8_in_code (by simp [b8]) hp
   refine read_child hp h hrs (infix_of b7_in_code (by simp [b7]) hp)
     h8 b7_next (show b8Offset + 2 = b9Offset from rfl)
-    exit_b7 hm7 hw7 hs7 (eval_ptr0 1832) hd7 hx7 hk7 (by decide) (by decide) f1 r1 t1 g1
+    exit_b7 hm7 hw7 hs7 (eval_ptr0 1832) hd7 hx7 hk7 (by native_decide) (by native_decide) f1 r1 t1 g1
     (fun hf ↦ by rw [hrun, hf]; rfl) fun d2 y1 s4 hy1 f2 r2 e1 t2 g2 k2 ↦ ?_
   rw [hy1, Option.bind_some] at hrun
   obtain ⟨hm9, hw9, hd9, hs9, hx9, hk9⟩ := ok_b9
@@ -192,7 +192,7 @@ theorem ch_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     simpa only [b10_eq] using infix_of b10_in_code (by simp [b10]) hp
   refine read_child hp h hrs (infix_of b9_in_code (by simp [b9]) hp)
     h10 b9_next (show b10Offset + 2 = b11Offset from rfl)
-    exit_b9 hm9 hw9 hs9 (eval_ptr0 1928) hd9 hx9 hk9 (by decide) (by decide) f2 r2 t2 g2
+    exit_b9 hm9 hw9 hs9 (eval_ptr0 1928) hd9 hx9 hk9 (by native_decide) (by native_decide) f2 r2 t2 g2
     (fun hf ↦ by rw [hrun, hf]; rfl) fun d3 y2 s5 hy2 f3 r3 e2 t3 g3 k3 ↦ ?_
   rw [hy2, Option.bind_some] at hrun
   have hz0 := readScalars_size hy0
@@ -203,18 +203,18 @@ theorem ch_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       NativeRustcVm.BytesAt d.dmem (off (fb m0) o) bs →
       NativeRustcVm.BytesAt d3.dmem (off (fb m0) o) bs := fun ho hb he ↦
     k3 ho (by omega) (.inl (by omega)) (k2 ho (by omega) (.inl (by omega)) (k1 ho (by omega) (.inl hb) he))
-  refine cont d3 c cl xs y0 y1 y2 s5 ⟨f3, r3, keep (by decide) (by simp [NativeRustcVm.length_ewBytes]) st.combiner,
-    keep (by decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl120,
-    keep (by decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl112,
-    keep (by decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl104,
-    keep (by decide) (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) st.hxs,
+  refine cont d3 c cl xs y0 y1 y2 s5 ⟨f3, r3, keep (by native_decide) (by simp [NativeRustcVm.length_ewBytes]) st.combiner,
+    keep (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl120,
+    keep (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl112,
+    keep (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) st.cl104,
+    keep (by native_decide) (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) st.hxs,
     st.size, ?_, ?_, e2, hz0, hz1, hz2, t3, g3, hrun⟩
   · have hb : (y0.toList.flatMap NativeRustcVm.ewBytes).length ≤ 96 := by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hz0]; omega
-    exact k3 (by decide) (by omega) (.inl (by omega)) (k2 (by decide) (by omega) (.inl (by omega)) e0)
+    exact k3 (by native_decide) (by omega) (.inl (by omega)) (k2 (by native_decide) (by omega) (.inl (by omega)) e0)
   · have hb : (y1.toList.flatMap NativeRustcVm.ewBytes).length ≤ 96 := by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hz1]; omega
-    exact k3 (by decide) (by omega) (.inl (by omega)) e1
+    exact k3 (by native_decide) (by omega) (.inl (by omega)) e1
 
 end
 end NativeRustcVmX64.Bus.GkrStep

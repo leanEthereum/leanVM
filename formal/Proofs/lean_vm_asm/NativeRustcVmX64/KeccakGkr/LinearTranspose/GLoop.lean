@@ -76,7 +76,7 @@ theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
       rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hE⟩
       · exact Or.inr ⟨32 - (t + 1), by omega, t + 1, rfl, hlt, hpc', hI'⟩
       · exact Or.inl ⟨hpc', hE⟩)
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 /-- **The lane loop**: from lane `0`'s head, `g` complete. -/
 theorem lanes_loop (hp : Placed code k) (h : PreOk m0 ws)
@@ -90,7 +90,7 @@ theorem lanes_loop (hp : Placed code k) (h : PreOk m0 ws)
           rcases h' with ⟨hlt, hpc', hI'⟩ | h'
           · exact Or.inr ⟨25 - (l + 1), by omega, l + 1, rfl, hlt, hpc', hI'⟩
           · exact Or.inl h')
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 end
 

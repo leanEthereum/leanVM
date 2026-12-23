@@ -145,12 +145,12 @@ theorem Opening.keep (h : KeccakOpenPre a s inst first claim iw m) (hs : State m
     have he : off (oA m) 0 = oA m := NativeRustcVm.addr_add_zero _
     refine ⟨⟨hp0, ?_, hout.keep h.1 hs ?_ hp2⟩, hsl, hout.keep h.1 hs ?_ hse⟩
     · rw [← he]
-      exact hout.keep h.1 hs (by rw [NativeRustcVm.length_wordBytes]; decide) (he.symm ▸ hp1)
+      exact hout.keep h.1 hs (by rw [NativeRustcVm.length_wordBytes]; native_decide) (he.symm ▸ hp1)
     · rw [NativeRustcVm.length_ewsBytes]
       change p.toList.length ≤ 36 at hp0
       change 8 + 24 * p.toList.length ≤ 2408
       omega
-    · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]; decide
+    · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]; native_decide
 
 end
 

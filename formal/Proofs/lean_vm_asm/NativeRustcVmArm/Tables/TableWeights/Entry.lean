@@ -35,8 +35,8 @@ private theorem setupNonempty (hp : Placed code k) (hst : StackOk m0 tableWeight
     exact bootMem _ (by have := j.isLt; omega)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf pc (matchSetup hst f x1)
     fun u hu pcu ↦ ?_
-  have hf := f.keepBlock hst hu hwf (by decide +kernel)
-  have hw := w.keepBlock hf hst hu hwf (by decide +kernel)
+  have hf := f.keepBlock hst hu hwf (by native_decide)
+  have hw := w.keepBlock hf hst hu hwf (by native_decide)
   have hend : fw m0 u.data 64 = endPt m0 := by
     rw [wordAfter hu hwf (by decide : 64 + 8 ≤ F)]
     change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (rg st.data .X5) 24#64) (rg st.data .X4) = _
@@ -53,11 +53,11 @@ private theorem setupNonempty (hp : Placed code k) (hst : StackOk m0 tableWeight
     intro p hp'
     simp only [setup, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact (wordAfter hu hwf (o := 24) (by decide)).trans (heightsLoad 4)
-    · exact (wordAfter hu hwf (o := 32) (by decide)).trans (heightsLoad 3)
-    · exact (wordAfter hu hwf (o := 40) (by decide)).trans (heightsLoad 2)
-    · exact (wordAfter hu hwf (o := 48) (by decide)).trans (heightsLoad 1)
-    · exact (wordAfter hu hwf (o := 56) (by decide)).trans (heightsLoad 0)
+    · exact (wordAfter hu hwf (o := 24) (by native_decide)).trans (heightsLoad 4)
+    · exact (wordAfter hu hwf (o := 32) (by native_decide)).trans (heightsLoad 3)
+    · exact (wordAfter hu hwf (o := 40) (by native_decide)).trans (heightsLoad 2)
+    · exact (wordAfter hu hwf (o := 48) (by native_decide)).trans (heightsLoad 1)
+    · exact (wordAfter hu hwf (o := 56) (by native_decide)).trans (heightsLoad 0)
     · exact hend
   have hcur : Cursor m0 0 0 u.data := by
     refine ⟨?_, ?_, hu.regs .X22 (.lit 0) rfl⟩
@@ -77,18 +77,18 @@ theorem entry (hp : Placed code k) (hpre : TableWeightsPre m0) {R : MachineState
   have hh := hpre.2.2.2.1
   have hwf : (EnvAt m0 m0 [(heights m0, 48)]).WF := wfRead hs (fun _ x ↦ x) hh.1 hh.2.1
   have hm : Match (EnvAt m0 m0 [(heights m0, 48)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by native_decide), rfl, nofun, trivial⟩
       frameBase_add.symm ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   rw [hp.label (j := b0Offset) entry_at]
   refine exec_at (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf rfl hm fun st' hm' hc ↦ ?_
   have f : Live m0 st'.data := by
-    refine ⟨Frame.of_prologue hwf hm' (by decide +kernel) slots_le,
-      blockSame hs hm' hwf (by decide +kernel), ?_⟩
+    refine ⟨Frame.of_prologue hwf hm' (by native_decide) slots_le,
+      blockSame hs hm' hwf (by native_decide), ?_⟩
     intro p hp'
     simp only [fixed, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl
-    · exact wordAfter hm' hwf (o := 16) (by decide)
-    · exact wordAfter hm' hwf (o := 72) (by decide)
+    · exact wordAfter hm' hwf (o := 16) (by native_decide)
+    · exact wordAfter hm' hwf (o := 72) (by native_decide)
   have w : Weights m0 0 0 st'.data := by
     refine weightsBlock (fmap hs f.frame.kept) fun i l ↦ ?_
     have hb : weightOff i + 8 * l.val + 8 ≤ F := by
@@ -97,12 +97,12 @@ theorem entry (hp : Placed code k) (hpre : TableWeightsPre m0) {R : MachineState
       have := l.isLt
       omega
     have hw : ∀ i : Fin 6, ∀ l : Fin 3,
-        wload (after b0 entryS) (weightOff i + 8 * l.val) = .lit (if l.val = 0 then 1 else 0) := by decide +kernel
+        wload (after b0 entryS) (weightOff i + 8 * l.val) = .lit (if l.val = 0 then 1 else 0) := by native_decide
     rw [wordAfter hm' hwf hb, ← after_eq run_b0, hw i l]
     simp only [Nat.not_lt_zero, ↓reduceIte, W_zero]
     fin_cases l <;> rfl
   have isZero : (SBool.cmp .eq .W64 (.reg .X5) (.lit 0)).eval (EnvAt m0 m0 [(heights m0, 48)]) =
-      decide (n m0 = 0) := cmp_eq_lit _ _ (by decide)
+      decide (n m0 = 0) := cmp_eq_lit _ _ (by native_decide)
   simp only [PcOk, isZero] at hc
   by_cases hn : n m0 = 0
   · have pc' : st'.pc = Host.addrOf (k + b12Offset) := by

@@ -6,6 +6,7 @@ public import NativeRustcVmArm.Spec.Whir
 public import NativeRustcVmArm.Sumcheck.Common
 public import NativeRustcVm.Whir.Sample
 public import NativeRustcVm.Transcript.Update
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # Calls from a frame holding a `TState`
@@ -173,7 +174,7 @@ theorem spec_with [NativeRustcArm.Host] {e : Int64} {P : MachineData → Prop}
   intro m hpc
   exact Eventually.mono (h m hpc.1) fun _ hh ↦ ⟨hh.1, hh.2, hpc.2⟩
 
-theorem sponge_le' : spongeBytes ≤ tstateBytes := by decide
+theorem sponge_le' : spongeBytes ≤ tstateBytes := by native_decide
 
 /-- Squeeze the transcript's sponge, storing the three-limb challenge in the caller's frame. -/
 theorem tsqueezeWrites [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}

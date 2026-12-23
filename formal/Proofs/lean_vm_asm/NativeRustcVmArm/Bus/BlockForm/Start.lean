@@ -73,7 +73,7 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
           exact base_add_eq.symm) trivial trivial trivial trivial
   rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 hm0 fun st1 hm1 hpc1 ↦ ?_
-  have hf1 : Frame m st1.data := Fr.ofPrologue hN frame_le hm1 hwf0 rfl (by decide) slots_le (by decide) (by decide)
+  have hf1 : Frame m st1.data := Fr.ofPrologue hN frame_le hm1 hwf0 rfl (by native_decide) slots_le (by native_decide) (by native_decide)
   have k19 : st1.data.regs.getXReg .X19 = m.regs.X4 := mov_reg hm1 (r' := .X4) rfl
   have k20 : st1.data.regs.getXReg .X20 = m.regs.X2 := mov_reg hm1 (r' := .X2) rfl
   have k21 : st1.data.regs.getXReg .X21 = m.regs.X1 := mov_reg hm1 (r' := .X1) rfl
@@ -84,7 +84,7 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
   have s1' : st1.data.regs.X1.toBitVec = m.regs.X3.toBitVec := congrArg UInt64.toBitVec (mov_reg hm1 (r := .X1) (r' := .X3) rfl)
   have n1 : st1.data.regs.X2.toNat = 24 := by
     rw [← UInt64.toNat_toBitVec, show st1.data.regs.X2.toBitVec = 24#64 from hm1.regs .X2 _ rfl]; rfl
-  have hr1 := local_readable hS hf1 (o := 2) (n := 24) (by decide)
+  have hr1 := local_readable hS hf1 (o := 2) (n := 24) (by native_decide)
   have hb : Readable m m.regs.X3.toBitVec 24 := hBeta.1
   have hba : OffStack m m.regs.X3.toBitVec 24 blockFormStack := hBeta.2
   have ha1 : Apart (localAddr m 2) 24 m.regs.X3.toBitVec 24 := by
@@ -101,11 +101,11 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
     have hr := Bus.frame_mapped hS frame_le
     have hlocal : InRange (base m 96) 96 (m.regs.X3.toBitVec + BitVec.ofNat 64 i) := by
       obtain ⟨w, hw, b, sz, he, hlo, hhi⟩ := hq
-      have hw0 : w.r = 0 := (show ∀ w ∈ (after b0 s0).mem, w.r = 0 by decide) w hw
+      have hw0 : w.r = 0 := (show ∀ w ∈ (after b0 s0).mem, w.r = 0 by native_decide) w hw
       rw [hw0] at he
       cases he
       rw [Sym.inRange_iff hr.2]
-      have hw1 := (show ∀ w ∈ (after b0 s0).mem, w.off + w.n ≤ 96 by decide) w hw
+      have hw1 := (show ∀ w ∈ (after b0 s0).mem, w.off + w.n ≤ 96 by native_decide) w hw
       omega
     exact NativeRustcVm.Apart.not_inRange_add (apart_frame hN frame_le hba)
       hb.2 (Bus.frame_mapped hS frame_le).2 hi hlocal
@@ -120,8 +120,8 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
   have hwf2 := Bus.wf_frame2 hS frame_le hf2.kept hFo.1 hFo.2
   have hm2 := match_output hS hf2 ho
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2 rfl hm2 fun st3 hm3 hpc3 ↦ ?_
-  have hf3 := Fr.ofBlockW hf2 hm2 hm3 hwf2 rfl rfl (ofBlock_keep (by decide)) rfl frame_le hN slots_le
-    (fun w h ↦ output_write hFo.1 ((show ∀ w ∈ (after b1 s1).mem, w.r = 1 ∧ w.off + w.n ≤ formBufBytes by decide) w h))
+  have hf3 := Fr.ofBlockW hf2 hm2 hm3 hwf2 rfl rfl (ofBlock_keep (by native_decide)) rfl frame_le hN slots_le
+    (fun w h ↦ output_write hFo.1 ((show ∀ w ∈ (after b1 s1).mem, w.r = 1 ∧ w.off + w.n ≤ formBufBytes by native_decide) w h))
   have K3 : KeepRegs [.X19, .X20, .X21, .X22] m2 st3.data := KeepRegs.of_block' hm2 hm3 rfl
   have d3 : st3.data.regs.X0.toBitVec = off (output m) 14 := by
     change (st3.data.regs.getXReg .X0).toBitVec = _
@@ -131,9 +131,9 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
     simpa [Sym.eval] using hm3.regs .X1 _ rfl
   have n3 : st3.data.regs.X2.toNat = 26 := by
     rw [← UInt64.toNat_toBitVec, show st3.data.regs.X2.toBitVec = 26#64 from hm3.regs .X2 _ rfl]; rfl
-  have hsrc3 : Readable st3.data (base m 96) 26 := by simpa using local_readable hS hf3 (o := 0) (n := 26) (by decide)
+  have hsrc3 : Readable st3.data (base m 96) 26 := by simpa using local_readable hS hf3 (o := 0) (n := 26) (by native_decide)
   have hdest3 := slice_readable (Bus.Fr.readable hf3 hFo.1) (by decide : 0 < 26) (by decide : 14 + 26 ≤ formBufBytes)
-  have hroom : 40 ≤ formBufBytes := by decide
+  have hroom : 40 ≤ formBufBytes := by native_decide
   have hnout : (output m).toNat + formBufBytes ≤ 2 ^ 64 := hFo.1.2
   have hnout' : NoWrap (output m) formBufBytes := hFo.1.2
   have houtNat : (off (output m) 14).toNat = (output m).toNat + 14 := by
@@ -162,8 +162,8 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
   have hm4 : Match (Env.ofMachine m4 [(base m 96, 96), (output m, formBufBytes)]) s2 m4 :=
     match_output hS hf4 (by rw [K4 _ (by simp), ho])
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf4 rfl hm4 fun st5 hm5 hpc5 ↦ ?_
-  have hf5 := Fr.ofBlockW hf4 hm4 hm5 hwf4 rfl rfl (ofBlock_keep (by decide)) rfl frame_le hN slots_le
-    (fun w h ↦ output_write hFo.1 ((show ∀ w ∈ (after b2 s2).mem, w.r = 1 ∧ w.off + w.n ≤ formBufBytes by decide) w h))
+  have hf5 := Fr.ofBlockW hf4 hm4 hm5 hwf4 rfl rfl (ofBlock_keep (by native_decide)) rfl frame_le hN slots_le
+    (fun w h ↦ output_write hFo.1 ((show ∀ w ∈ (after b2 s2).mem, w.r = 1 ∧ w.off + w.n ≤ formBufBytes by native_decide) w h))
   have K5 : KeepRegs [.X19, .X20, .X21, .X22] m2 st5.data := K4.trans (KeepRegs.of_block' hm4 hm5 rfl)
   have hx22 : m4.regs.getXReg .X22 = m.regs.X0 := by rw [K4 _ (by simp), cs2 _ rfl, k22]
   have hpc5' := (pc_of_cond hpc5).2 (by
@@ -178,10 +178,10 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
   · rw [K5 _ (by simp), cs2 _ rfl, k22]
   · have hs3 : SameOutside m2.dmem st3.data.dmem (InRange (off (output m) 8) 6) :=
       same_of_writes_in hm3 hwf2 (r := 1) (lo := 8) (hi := 14) rfl hFo.1.2
-        (by decide) (by decide) (by decide)
+        (by native_decide) (by native_decide) (by native_decide)
     have hs5 : SameOutside m4.dmem st5.data.dmem (InRange (off (output m) 0) 8) :=
       same_of_writes_in hm5 hwf4 (r := 1) (lo := 0) (hi := 8) rfl hFo.1.2
-        (by decide) (by decide) (by decide)
+        (by native_decide) (by native_decide) (by native_decide)
     have h8 : (off (output m) 8).toNat = (output m).toNat + 8 :=
       NativeRustcVm.toNat_add_ofNat (by omega)
     have hc : NativeRustcVm.EWAt st5.data.dmem (off (output m) 16)
@@ -201,7 +201,7 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
               rw [h8] at hq
               omega
             · apply inRange_local (F := 96) (N := 96) (o := 2) (n := 24)
-                (frame_le.trans hN) le_rfl (by decide)
+                (frame_le.trans hN) le_rfl (by native_decide)
               apply NativeRustcVm.inRange_add hi
               have hh : (localAddr m 2).toNat + 24 ≤ 2 ^ 64 := hr1.2
               omega)]
@@ -219,14 +219,14 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
           omega)]
         exact h4
       rw [NativeRustcVm.ewAt_iff] at hb1 ⊢
-      exact ⟨by simpa using wordAt_transfer hmove (o := 0) (by decide) (by simpa using hb1.1),
-        by simpa [off, NativeRustcVm.addr_add_add] using wordAt_transfer hmove (o := 8) (by decide) hb1.2.1,
-        by simpa [off, NativeRustcVm.addr_add_add] using wordAt_transfer hmove (o := 16) (by decide) hb1.2.2⟩
+      exact ⟨by simpa using wordAt_transfer hmove (o := 0) (by native_decide) (by simpa using hb1.1),
+        by simpa [off, NativeRustcVm.addr_add_add] using wordAt_transfer hmove (o := 8) (by native_decide) hb1.2.1,
+        by simpa [off, NativeRustcVm.addr_add_add] using wordAt_transfer hmove (o := 16) (by native_decide) hb1.2.2⟩
     have hdeg : NativeRustcVm.BytesAt st3.data.dmem (off (output m) 8) (NativeRustcVm.shortBytes 0) := by
-      have h := hm3.bytesAt_write (r := 1) (o := 8) (n := 2) (v := .lit 0) rfl (by decide) (by decide)
+      have h := hm3.bytesAt_write (r := 1) (o := 8) (n := 2) (v := .lit 0) rfl (by native_decide) (by native_decide)
       simp only [Sym.eval] at h
       change NativeRustcVm.BytesAt _ _ ((List.range 2).map (byteOf (0 : BitVec 64))) at h
-      rwa [show (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 by decide] at h
+      rwa [show (List.range 2).map (byteOf (0 : BitVec 64)) = NativeRustcVm.shortBytes 0 by native_decide] at h
     have hdegN : NativeRustcVm.NoWrap (off (output m) 8) (NativeRustcVm.shortBytes 0).length := by
       change (off (output m) 8).toNat + 2 ≤ 2 ^ 64
       omega
@@ -240,12 +240,12 @@ theorem start (hp : Placed code k) (hmcp : Copy) {m : MachineData} (hpre : Block
       hdegN (by change (output m + BitVec.ofNat 64 0).toNat + 8 ≤ 2 ^ 64
                 rw [add_zero']; omega)
     rw [show g m 0 = FormW.const (NativeRustcVm.ewOf m.dmem m.regs.X3.toBitVec) from bf_zero _ _ _]
-    refine ⟨show 1 ≤ formCap by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ formCap by native_decide, ?_, fun i hi ↦ ?_⟩
     · change NativeRustcVm.WordAt st5.data.dmem (output m) 1
-      simpa [Sym.eval] using wordAt_write hm5 (r := 1) (o := 0) (v := .lit 1) rfl (by decide) (by decide)
+      simpa [Sym.eval] using wordAt_write hm5 (r := 1) (o := 0) (v := .lit 1) rfl (by native_decide) (by native_decide)
     · have h : i = 0 := by simpa [FormW.const] using hi
       subst i
-      exact ⟨show 0 ≤ 2 by decide, by simpa [off, FormW.const] using hdeg5, nofun, nofun,
+      exact ⟨show 0 ≤ 2 by native_decide, by simpa [off, FormW.const] using hdeg5, nofun, nofun,
         by simpa [off, NativeRustcVm.addr_add_add, FormW.const] using hc⟩
 
 end

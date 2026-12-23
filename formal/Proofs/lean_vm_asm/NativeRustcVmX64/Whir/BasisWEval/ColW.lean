@@ -39,7 +39,7 @@ private theorem In.cw_wf (h : In m0 ba b v) {d : MachineData} {ret : BitVec 64}
     rcases hp with rfl | rfl | rfl
     · exact h.claimIn hi
     · exact h.placeIn hc
-    · exact WhirIn.mono' hL (show 24 ≤ layoutBytes by decide)
+    · exact WhirIn.mono' hL (show 24 ≤ layoutBytes by native_decide)
   · refine .cons ?_ (List.pairwise_pair.mpr hpL)
     intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -92,7 +92,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     hm hmid (fun w hw ↦ (hws w hw).1) fun st1 hm1 hc1 hf1 ↦ ?_)
   have b1 := ha.outer.base.block hf1 hwf hm1 hmid hmiss (by simp) (by simp) (by simp)
   have o1 := ha.outer.block b1 hwf hm1 hmid hmiss (by simp) (by simp) (by simp)
-  have s1 := ha.scale.block hwf hm1 hmid (by decide) hmiss (by simp) (by simp) (by simp)
+  have s1 := ha.scale.block hwf hm1 hmid (by native_decide) hmiss (by simp) (by simp) (by simp)
   have hb : CmpOp.apply .ult .W64 (v.cs[i].point.toList.length.toUInt64.toBitVec) 37#64 = true := by
     simp only [CmpOp.apply, low_W64, ult_ofNat (by decide : 37 < 2 ^ 64), toNat_bv_toUInt64 len64]
     exact decide_eq_true (by omega)
@@ -108,20 +108,20 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
   have edx := (reg_eval hm1 hrdx).trans (load_ofMachine (r := 2) (o := 16) rfl hpp.2.2.2.2)
   have e9 := (reg_eval hm1 hr9).trans l16
   have a0 : stackArg st1.data 0 = reg m0 .rdx :=
-    stackArg_of hf1 (FW.wrote hm1 (by decide) w8 ha.outer.base.w40.load)
+    stackArg_of hf1 (FW.wrote hm1 (by native_decide) w8 ha.outer.base.w40.load)
   have a1 : stackArg st1.data 1 = reg m0 .rcx :=
-    stackArg_of hf1 (FW.wrote hm1 (by decide) w16 ha.outer.base.w48.load)
+    stackArg_of hf1 (FW.wrote hm1 (by native_decide) w16 ha.outer.base.w48.load)
   have hle : 336 + columnWeightStack ≤ basisWEvalStack := stack_le.2.2.1
   have hpre : ColumnWeightPre st1.data := by
-    refine ⟨h.stackOk_at hf1 (by decide) hle, h.argsOk hf1, ?_, ?_, ?_, ?_⟩
+    refine ⟨h.stackOk_at hf1 (by native_decide) hle, h.argsOk hf1, ?_, ?_, ?_, ?_⟩
     · unfold SliceOk
       rw [ecx, e8, toNat_bv_toUInt64 len64]
-      exact h.argIn hf1 (by decide) hle (WhirIn.sub (h.claimIn hi) (by omega))
-    · rw [a0, a1]; exact h.argIn hf1 (by decide) hle h.point
+      exact h.argIn hf1 (by native_decide) hle (WhirIn.sub (h.claimIn hi) (by omega))
+    · rw [a0, a1]; exact h.argIn hf1 (by native_decide) hle h.point
     · rw [edi]; exact h.optOut hf1 hle
     · rw [e8, toNat_bv_toUInt64 len64]; omega
   refine Fr.call (c := 0) (Nc := columnWeightStack) (lo := 200) (len := 32)
-    (X := NativeRustcVm.InRange (off (fb m0) 200) 32) h.stackOk N_ge (by decide) hle slots_c0 (by decide)
+    (X := NativeRustcVm.InRange (off (fb m0) 200) 32) h.stackOk N_ge (by native_decide) hle slots_c0 (by native_decide)
     (fun _ hx ↦ hx.elim) (fun _ hx ↦ .inr hx) hcw hf1 hc1 hpre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hq ↦ by
       rw [edi] at hq; exact hq.elim Or.inr Or.inl), hq.2.2⟩) fun m2 hf2 hq2 hk2 hs2 ↦ ?_
@@ -143,10 +143,10 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
   rw [ep, ept, ex, e9, toNat_bv_toUInt64 hLa.stack_log_lt, edi] at hq
   have hout : NativeRustcVm.Transcript.OptEWAt m2.dmem (off (fb m0) 200) (some w) := hq
   obtain ⟨tag, weight⟩ := optSome hout
-  have o2 := o1.call hf2 hk2 (by decide) (by decide) (by decide)
-  have sc2 := s1.call hk2 (by decide) (by decide) (.inl (by decide))
-  have f2 := (ha.w56.block hwf hm1 hmid (by decide) (by decide)).call hk2
-    (by decide) (by decide) (.inl (by decide))
+  have o2 := o1.call hf2 hk2 (by native_decide) (by native_decide) (by native_decide)
+  have sc2 := s1.call hk2 (by native_decide) (by native_decide) (.inl (by native_decide))
+  have f2 := (ha.w56.block hwf hm1 hmid (by native_decide) (by native_decide)).call hk2
+    (by native_decide) (by native_decide) (.inl (by native_decide))
   have cs2 r hr hcs := (hs2 r hcs).trans (keeps_reg hm1 hk hr)
   have r142 : reg m2 .r14 = off (cA ba i) 16 := (hs2 .r14 rfl).trans (reg_eval hm1 hr14)
   have rbx2 := (hs2 .rbx rfl).trans ((reg_eval hm1 hrbx).trans ha.rsi)
@@ -169,15 +169,15 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
       (match_body hf3 ⟨rfl, trivial⟩) m8 (fun w hw ↦ (ws8 w hw).1) fun st4 hm4 hc4 hf4 ↦ ?_)
   have b4 := o3.base.block hf4 wf8 hm4 m8 miss8 (by simp) (by simp) (by simp)
   have o4 := o3.block b4 wf8 hm4 m8 miss8 (by simp) (by simp) (by simp)
-  have f4 := f3.block wf8 hm4 m8 (by decide) (by decide)
-  have msc8 : missWs [176, 184, 192] (after b18 (bodyS 24)) = true := by rw [after_eq run_b18]; decide +kernel
-  have e4 := sc3.block wf8 hm4 m8 (by decide) msc8 (by simp) (by simp) (by simp)
-  have w4 := FE.wrote hm4 (by decide) w0 w1 w2 t0.load t1.load t2.load
-  refine h.mul_call hmul hc4 hf4 (o := 104) (a := 176) (b' := 264) (by decide) (by decide) (by decide)
+  have f4 := f3.block wf8 hm4 m8 (by native_decide) (by native_decide)
+  have msc8 : missWs [176, 184, 192] (after b18 (bodyS 24)) = true := by rw [after_eq run_b18]; native_decide
+  have e4 := sc3.block wf8 hm4 m8 (by native_decide) msc8 (by simp) (by simp) (by simp)
+  have w4 := FE.wrote hm4 (by native_decide) w0 w1 w2 t0.load t1.load t2.load
+  refine h.mul_call hmul hc4 hf4 (o := 104) (a := 176) (b' := 264) (by native_decide) (by native_decide) (by native_decide)
     ((reg_eval hm4 di8).trans (eval_ptr0 104)) ((reg_eval hm4 si8).trans (eval_ptr0 176))
     ((reg_eval hm4 dx8).trans (eval_ptr0 264)) e4 w4 fun m5 hf5 hp5 hk5 hs5 ↦ ?_
-  have o5 := o4.call hf5 hk5 (by decide) (by decide) (by decide)
-  have f5 := f4.call hk5 (by decide) (by decide) (.inl (by decide))
+  have o5 := o4.call hf5 hk5 (by native_decide) (by native_decide) (by native_decide)
+  have f5 := f4.call hk5 (by native_decide) (by native_decide) (.inl (by native_decide))
   have kr r hr hcs := (hs5 r hcs).trans ((keeps_reg hm4 hk8 hr).trans (keeps_reg hm3 hk7 hr))
   have r155 := (kr .r15 (by simp) rfl).trans ((cs2 .r15 (by simp) rfl).trans ha.r15)
   have r135 := (kr .r13 (by simp) rfl).trans ((cs2 .r13 (by simp) rfl).trans ha.r13)
@@ -197,7 +197,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
   have push := dot_push_c b.scales (ws v (xpt m0) i) w
   have sum6 : Acc m0 ba b (ws v (xpt m0) (i + 1)) st6.data := by
     rw [hw]
-    exact ⟨FW.wrote hm6 (by decide) w56 ((xor_eval (env := envB m0 m5 [] 0) (a := .load 0 56 8) (b := .load 0 104 8) f5.load p0.load).trans (congrArg UInt64.toBitVec push.1.symm)),
+    exact ⟨FW.wrote hm6 (by native_decide) w56 ((xor_eval (env := envB m0 m5 [] 0) (a := .load 0 56 8) (b := .load 0 104 8) f5.load p0.load).trans (congrArg UInt64.toBitVec push.1.symm)),
       (reg_eval hm6 r159).trans ((xor_eval (env := envB m0 m5 [] 0) (a := .reg .r15) (b := .load 0 112 8) r155 p1.load).trans (congrArg UInt64.toBitVec push.2.1.symm)),
       (reg_eval hm6 r139).trans ((xor_eval (env := envB m0 m5 [] 0) (a := .reg .r13) (b := .load 0 120 8) r135 p2.load).trans (congrArg UInt64.toBitVec push.2.2.symm)),
       (by rw [Array.size_push]; exact (keeps_reg hm6 hk9 (by simp)).trans rbp5)⟩

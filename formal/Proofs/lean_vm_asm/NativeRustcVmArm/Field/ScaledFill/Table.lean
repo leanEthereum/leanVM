@@ -115,7 +115,7 @@ theorem done_switch (m : MachineData) {t : Nat} (ht : t < 2) : done m (t + 1) 0 
 theorem slots_all (r : XReg) (h : calleeSaved r = true) : r ∈ ScaledFill.slots.map (·.2) := by
   cases r <;> simp_all [calleeSaved, ScaledFill.slots]
 
-theorem slots_bound : ∀ p ∈ ScaledFill.slots, 112 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by decide
+theorem slots_bound : ∀ p ∈ ScaledFill.slots, 112 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by native_decide
 
 theorem tab_readable {m s : MachineData} (h : ScaledFillPre m) (hk : Kept m.dmem s.dmem)
     {j : Nat} (hj : j < 33) : Readable s (tab m j) 1536 := by
@@ -193,9 +193,9 @@ theorem Loc.keep {m : MachineData} {t : Nat} {d d' : DataMem} (h : Loc m t d)
     rw [NativeRustcVm.length_wordBytes] at hi
     rw [addr_add, hs _ (by omega), ← addr_add]
     exact hw i (by rwa [NativeRustcVm.length_wordBytes])
-  exact ⟨by simpa using keep (off := 0) (by decide) (by simpa using h.desc),
+  exact ⟨by simpa using keep (off := 0) (by native_decide) (by simpa using h.desc),
     fun i hi => keep (by omega) (h.ptr i hi), fun i hi => keep (by omega) (h.count i hi),
-    keep (by decide) h.c0, keep (by decide) h.c2⟩
+    keep (by native_decide) h.c0, keep (by native_decide) h.c2⟩
 
 theorem Built.keep {m : MachineData} {t k : Nat} {d d' : DataMem} (h : Built m t k d)
     {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
@@ -204,7 +204,7 @@ theorem Built.keep {m : MachineData} {t k : Nat} {d d' : DataMem} (h : Built m t
   obtain ⟨hz, hb⟩ := h j hj
   refine ⟨hz, NativeRustcVm.BytesAt.of_sameOutside hb hs fun i hi => hr j hj _ ?_⟩
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hz] at hi
-  exact NativeRustcVm.inRange_add hi (by decide)
+  exact NativeRustcVm.inRange_add hi (by native_decide)
 
 private theorem wordOk_spec {S : SState} {o : Nat} {f : Form} (h : wordOk S o f = true) :
     ∃ v, written 0 o S v ∧ checkF 40 v f = true := by
@@ -268,7 +268,7 @@ theorem lower_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
   have hm : Match e lowerS s.data := match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
     ⟨h.x15.trans (BitVec.add_zero _).symm, h.x17, h.x13, h.x14, trivial⟩ trivial trivial trivial
   obtain ⟨hsp, hw, hx2, hx15, hx17, hx18, hx13, hx14, hp0, hp1, hp2, hsh0, hsh1, hsh2, hentries⟩ := lower_facts
-  refine exec_at (hbi hp b4_in_code (by decide)) lower_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_,
+  refine exec_at (hbi hp b4_in_code (by native_decide)) lower_run hwf hpc hm fun s' hs hpc' => .done _ ⟨?_, ?_,
     Match.sp_eq hm hs hsp, hs.kept hwf, ?_⟩
   · change s'.pc = Host.addrOf (k + b4Offset + b4.length) at hpc'
     rw [hpc', Nat.add_assoc, b4_next]
@@ -311,7 +311,7 @@ theorem lower_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
 omit hp [Host] in
 private theorem or32 {i : Nat} (hi : i < 32) :
     BitVec.ofNat 64 i ||| 32#64 = BitVec.ofNat 64 (32 + i) := by
-  interval_cases i <;> decide
+  interval_cases i <;> native_decide
 
 /-- One upper iteration reads the lower cell, adds the power and writes the paired upper cell. -/
 theorem upper_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState} {j i : Nat}
@@ -344,7 +344,7 @@ theorem upper_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64,
       show e.regs .X18 = _ from h.x18]
     exact (BitVec.ofNat_add (n := 64) i 1).symm
-  refine exec_at (hbi hp b5_in_code (by decide)) upper_run hwf hpc hm fun s' hs hpc' => .done _ ?_
+  refine exec_at (hbi hp b5_in_code (by native_decide)) upper_run hwf hpc hm fun s' hs hpc' => .done _ ?_
   have hbranch : s'.pc = if i + 1 < 32 then Host.addrOf (k + b5Offset) else Host.addrOf (k + b6Offset) := by
     have he : (SBool.not (.cmp .eq .W64 nextIndex (.lit 32))).eval e = decide (i + 1 < 32) := by
       change (!(CmpOp.apply .eq .W64 (nextIndex.eval e) 32#64)) = _
@@ -370,9 +370,9 @@ theorem upper_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
   have hlo1 : e.load 0 8 8 = low.c1.toBitVec := load_word hold.limb1
   have hlo2 : e.load 0 16 8 = low.c2.toBitVec := load_word hold.limb2
   have hv : EWAt s'.data.dmem (cell m j (32 + i)) (low + p) := by
-    have ea := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by decide) ha
-    have eb := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by decide) hb
-    have ec := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by decide) hc
+    have ea := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by native_decide) ha
+    have eb := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by native_decide) hb
+    have ec := wordAt_write hs (r := 1) (n := 24) (a := cell m j (32 + i)) rfl (by native_decide) hc
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hlo0, hlo1, hlo2,
       show e.regs .X11 = p.c0.toBitVec from congrArg UInt64.toBitVec h.p0,
       show e.regs .X12 = p.c1.toBitVec from congrArg UInt64.toBitVec h.p1,
@@ -447,7 +447,7 @@ theorem table_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
   have hw : w < 33 := by dsimp [w]; omega
   let q := (limbAcc (mono m t) j).2
   refine Eventually.bind (lower_step hp hpre ht hj hpc h) fun s1 ⟨hc1, hu1, hsp1, hk1, hs1⟩ => ?_
-  refine Eventually.bind (upper_loop hp hpre hw (i := 0) (by decide)
+  refine Eventually.bind (upper_loop hp hpre hw (i := 0) (by native_decide)
     (fun p hmap => hk1 p (h.body.kept p hmap)) hc1 hu1) fun s2 ⟨hc2, hu2, hsp2, hk2, hs2⟩ => ?_
   have hs : SameOutside s.data.dmem s2.data.dmem (InRange (tab m w) 1536) :=
     fun p h => (hs2 p h).trans (hs1 p h)
@@ -457,12 +457,12 @@ theorem table_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
   have hb : B m s2.data := h.body.transfer hsp (fun p hmap => hk2 p (hk1 p hmap)) hs
     (fun p h => Or.inl (tab_subset hw le_rfl h)) (fun o _ ho => hframe o ho)
   let e := Arrays.frameEnv m s2.data 208
-  obtain ⟨hwf, _⟩ := hb.exit_match hpre.1 (by decide) (by decide)
+  obtain ⟨hwf, _⟩ := hb.exit_match hpre.1 (by native_decide) (by native_decide)
   have hm : Match e tableEndS s2.data := match_ofMachine
-    ⟨rfl, fun _ => frame_aligned hpre.1 (by decide) (by decide), trivial⟩
+    ⟨rfl, fun _ => frame_aligned hpre.1 (by native_decide) (by native_decide), trivial⟩
     (hsp.trans (BitVec.add_zero _).symm) ⟨hu2.x13, trivial⟩ trivial trivial trivial
   obtain ⟨hSP, hmem, h15, h17, h13, h14, h3, h2, h1⟩ := tableEnd_facts
-  refine exec_at (hbi hp b6_in_code (by decide)) tableEnd_run hwf hc2 hm fun s' hm' hc' => .done _ ?_
+  refine exec_at (hbi hp b6_in_code (by native_decide)) tableEnd_run hwf hc2 hm fun s' hm' hc' => .done _ ?_
   have hdm : s'.data.dmem = s2.data.dmem := hm'.dmem_eq hwf hmem
   have hstop := word_keep h.stop hs fun i hi => by rw [addr_add]; exact hframe _ (by omega)
   have hstopload : (loadWord 40).eval e = tab m (11 * t + 11) :=
@@ -514,7 +514,7 @@ theorem table_step {m : MachineData} (hpre : ScaledFillPre m) {s : MachineState}
       intro o v ho hv i hi
       rw [addr_add, hfr _ (by rw [NativeRustcVm.length_wordBytes] at hi; omega), ← addr_add]
       exact hv i hi
-    refine ⟨hb', h.loc.keep hfr, keep (by decide) h.tag, keep (by decide) h.c1, hdm.symm ▸ hstop,
+    refine ⟨hb', h.loc.keep hfr, keep (by native_decide) h.tag, keep (by native_decide) h.c1, hdm.symm ▸ hstop,
       ?_, (hm'.regs _ _ h15).trans ha15, (hm'.regs _ _ h17).trans ha17, hm'.regs _ _ h13,
       (hm'.regs _ _ h14).trans hu2.x14, ?_, ?_, ?_⟩
     · intro l hl

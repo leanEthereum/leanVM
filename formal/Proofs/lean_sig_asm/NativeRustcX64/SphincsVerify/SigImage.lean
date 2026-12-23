@@ -51,25 +51,25 @@ theorem sigParts {d : DataMem} {a : BitVec 64} {sb : List UInt8} (hsb : sb.lengt
   have q0 : BytesAt d (a + BitVec.ofNat 64 0) (slice sb 4564 100) := by
     rw [show a + BitVec.ofNat 64 0 = a by simp]; exact (bytesAt_split h).1
   obtain ⟨-, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide)] at h
+  rw [ls _ _ (by native_decide)] at h
   obtain ⟨q1, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   obtain ⟨q2, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   obtain ⟨-, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   obtain ⟨-, h⟩ := bytesAt_split h
   rw [lo, Sym.addr_add] at h
   obtain ⟨c0, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   obtain ⟨k0, h⟩ := bytesAt_split h
-  rw [lr _ (by decide), Sym.addr_add] at h
+  rw [lr _ (by native_decide), Sym.addr_add] at h
   obtain ⟨c1, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   obtain ⟨k1, h⟩ := bytesAt_split h
-  rw [lr _ (by decide), Sym.addr_add] at h
+  rw [lr _ (by native_decide), Sym.addr_add] at h
   obtain ⟨c2, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by native_decide), Sym.addr_add] at h
   exact ⟨q0, q1, q2, c0, k0, c1, k1, c2, h⟩
 
 end

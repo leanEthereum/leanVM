@@ -82,7 +82,7 @@ include h in
 private theorem apart_frame {r : Region} (hr : Apart (stackBelow m0 N) (N + 8) r.addr r.size) :
     Apart (fbA m0) (F + 8) r.addr r.size := by
   have hS := h.stack.1
-  have hFN : F ≤ N := by decide
+  have hFN : F ≤ N := by native_decide
   have hF := hFN.trans hS
   apply hr.mono _ _ (Nat.le_refl _) (Nat.le_refl _)
   · rw [stackBelow_toNat hS, stackBelow_toNat hF]
@@ -93,7 +93,7 @@ private theorem apart_frame {r : Region} (hr : Apart (stackBelow m0 N) (N + 8) r
 include h in
 private theorem fr_ok (hb : BodyAt m0 o d) :
     Mapped d.dmem (fbA m0) (F + 8) ∧ NoWrap (fbA m0) (F + 8) :=
-  ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, frame_noWrap h.stack (by decide)⟩
+  ⟨Mapped.keeps (frame_mapped h.stack (by native_decide)) hb.fr.kept, frame_noWrap h.stack (by native_decide)⟩
 
 include h in
 theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 27) {ret : BitVec 64} :
@@ -116,7 +116,7 @@ include h in
 theorem windows_kept (hb : BodyAt m0 o d) : InputWindowsAt d := by
   apply bytesAt_congr h.windows
   intro i hi
-  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by native_decide
   rw [hlen] at hi
   have hn : inputWindowsRegion.addr.toNat + 1728 ≤ 2 ^ 64 := (windows_ok h).2
   have hq : InRange inputWindowsRegion.addr 1728 (off inputWindowsRegion.addr i) :=
@@ -156,7 +156,7 @@ theorem frame_stack_writes {os : List (BitVec 64 × Nat)} {ret : BitVec 64} {S :
   have hO := hle _ ho
   apply hq (Or.inl ⟨w.off, ho, ?_⟩)
   rw [show j = w.off + (j - w.off) by omega, ← off_off]
-  exact inRange_off_self (by omega) (by decide)
+  exact inRange_off_self (by omega) (by native_decide)
 
 include h in
 theorem call_stack_writes {W : List Nat} (hb : BodyAt m0 0 d) {C : Nat} (hC : F + C ≤ N)
@@ -177,15 +177,15 @@ theorem mul_body (hb : BodyAt m0 0 d) {o : Nat} (ho : o + 24 ≤ 400)
     (hs : SameOutside d.dmem d'.dmem
       (fun p ↦ InRange (off (fbA m0) o) 24 p ∨ InRange (stackBelow d ewMulStack) ewMulStack p)) :
     Body m0 d' := by
-  have hn : NoWrap (fbA m0) (F + 8) := frame_noWrap h.stack (by decide)
+  have hn : NoWrap (fbA m0) (F + 8) := frame_noWrap h.stack (by native_decide)
   refine hb.call h.stack (by decide : F + ewMulStack ≤ N) hsv hrsp (hs.mono fun _ hp ↦ hp.symm) ?_
   intro p hp
-  refine ⟨frame_inside h.stack (off_in (hn.mono (by decide)) (ho.trans (by decide)) hp), ?_⟩
+  refine ⟨frame_inside h.stack (off_in (hn.mono (by native_decide)) (ho.trans (by native_decide)) hp), ?_⟩
   have hno : (fbA m0).toNat + 456 ≤ 2 ^ 64 := hn
-  have hna := hn.sub (show o + 24 ≤ F + 8 from ho.trans (by decide))
+  have hna := hn.sub (show o + 24 ≤ F + 8 from ho.trans (by native_decide))
   rw [inRange_iff' hna, toNat_off (by omega)] at hp
   intro hp'
-  have hnb := hn.sub (show 400 + 56 ≤ F + 8 by decide)
+  have hnb := hn.sub (show 400 + 56 ≤ F + 8 by native_decide)
   rw [inRange_iff' hnb, toNat_off (by omega)] at hp'
   omega
 
@@ -195,12 +195,12 @@ theorem mul_changes (hb : BodyAt m0 0 d) {o : Nat} {W : List Nat} (ho : o + 24 �
     (hs : SameOutside d.dmem d'.dmem
       (fun p ↦ InRange (off (fbA m0) o) 24 p ∨ InRange (stackBelow d ewMulStack) ewMulStack p)) :
     SameOutside d.dmem d'.dmem (StackChanged m0 W) := by
-  have hn : NoWrap (fbA m0) (F + 8) := frame_noWrap h.stack (by decide)
+  have hn : NoWrap (fbA m0) (F + 8) := frame_noWrap h.stack (by native_decide)
   have hno : (fbA m0).toNat + 456 ≤ 2 ^ 64 := hn
   have he : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   refine hs.mono fun p hp ↦ ?_
   rcases hp with hp | hp
-  · rw [inRange_iff' (hn.sub (show o + 24 ≤ F + 8 from ho.trans (by decide))), toNat_off (by omega)] at hp
+  · rw [inRange_iff' (hn.sub (show o + 24 ≤ F + 8 from ho.trans (by native_decide))), toNat_off (by omega)] at hp
     have cell (i : Nat) (hi : o + i ∈ W) (hlo : (fbA m0).toNat + (o + i) ≤ p.toNat)
         (hhi : p.toNat < (fbA m0).toNat + (o + i) + 8) : StackChanged m0 W p := by
       refine Or.inl ⟨o + i, hi, ?_⟩
@@ -219,7 +219,7 @@ theorem keep_word {W : List Nat} (hs : SameOutside d.dmem d'.dmem (Changed m0 W)
     (hle : ∀ i ∈ W, i + 8 ≤ F + 8)
     {o : Nat} (ho : o + 16 ≤ F + 8) (hmiss : ∀ i ∈ W, i + 8 ≤ o + 8 ∨ o + 16 ≤ i)
     {v : BitVec 64} (hw : frameWord m0 d o v) : frameWord m0 d' o v := by
-  have hn := frame_noWrap h.stack (F := F) (by decide)
+  have hn := frame_noWrap h.stack (F := F) (by native_decide)
   have hN : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := hn
   have ha := apart_frame h (Areas.apart_stack h.areas row_mem).symm
   apply bytesAt_congr hw
@@ -230,7 +230,7 @@ theorem keep_word {W : List Nat} (hs : SameOutside d.dmem d'.dmem (Changed m0 W)
   apply hs
   rintro (hc | ⟨j, hj, hqj⟩ | ⟨_, hh⟩)
   · apply not_inRange_of_apart ha hn (row_ok h).2 hq
-    apply off_in (row_ok h).2 (show 1536 + 1536 ≤ rowsBytes by decide)
+    apply off_in (row_ok h).2 (show 1536 + 1536 ≤ rowsBytes by native_decide)
     simpa only [off_off] using hc
   · have hj' := hmiss j hj
     have hji := hle j hj
@@ -280,7 +280,7 @@ theorem widen {W : List Nat} (hs : SameOutside d.dmem d'.dmem (Changed m0 W))
     (hs.elim (fun ⟨i, hi, hq⟩ ↦ Or.inl ⟨i, hW i hi, hq⟩) Or.inr)
 
 omit [Labels] in
-theorem temp_miss : ∀ i ∈ temporaries, i + 8 ≤ 456 := by decide
+theorem temp_miss : ∀ i ∈ temporaries, i + 8 ≤ 456 := by native_decide
 
 include h in
 theorem keep_fixed (hs : SameOutside d.dmem d'.dmem (Changed m0 temporaries))
@@ -292,8 +292,8 @@ include h in
 theorem outside_stack {W : List Nat} (hW : ∀ i ∈ W, i + 8 ≤ F) {q : BitVec 64}
     (hq : StackChanged m0 W q) : InRange (stackBelow m0 N) (N + 8) q := by
   rcases hq with ⟨i, hi, hq⟩ | ⟨hq, _⟩
-  · exact inRange_mono (inRange_frame_stack h.stack.2.1 h.stack.1 (by decide)
-      (off_in ((frame_noWrap h.stack (F := F) (by decide)).mono (by omega)) (hW i hi) hq)) (by omega)
+  · exact inRange_mono (inRange_frame_stack h.stack.2.1 h.stack.1 (by native_decide)
+      (off_in ((frame_noWrap h.stack (F := F) (by native_decide)).mono (by omega)) (hW i hi) hq)) (by omega)
   · exact inRange_mono hq (by omega)
 
 include h in
@@ -304,9 +304,9 @@ theorem keep_row {W : List Nat} {row : Array EW} (hW : ∀ i ∈ W, i + 8 ≤ F)
   apply bytesAt_congr hw
   intro i hi
   rw [length_ewsBytes, Array.length_toList, hsize] at hi
-  have hq : InRange (committedA m0) 1536 (off (committedA m0) i) := inRange_off_self hi (by decide)
+  have hq : InRange (committedA m0) 1536 (off (committedA m0) i) := inRange_off_self hi (by native_decide)
   have hq' : InRange (inputsA m0) rowsBytes (off (committedA m0) i) := by
-    apply off_in (row_ok h).2 (show 1536 + 1536 ≤ rowsBytes by decide)
+    apply off_in (row_ok h).2 (show 1536 + 1536 ≤ rowsBytes by native_decide)
     simpa only [off_off] using hq
   exact hs _ fun hh ↦ not_inRange_of_apart ha (row_ok h).2 (noWrap_stackBelow h.stack) hq'
     (outside_stack h hW hh)
@@ -375,43 +375,43 @@ theorem keep_ready (h0 : Ready a inst claim x m0 d) (hb : Body m0 d')
     rw [off_add]
     have hi' : i < bs.length := hi
     have hr : InRange (oA m0) outBytes (off (oA m0) (offst + i)) :=
-      inRange_off_self (by omega) (by decide)
+      inRange_off_self (by omega) (by native_decide)
     exact keep_external h (wr_ok h out_mem) (Areas.apart_stack h.areas out_mem).symm (row_sub h hoa) hs hr
   obtain ⟨⟨hp0, hp1, hp2⟩, hsl, hslAt⟩ := h0.out
   have ho : NativeRustcVm.KeccakGkr.KeccakOutAt d'.dmem (oA m0) x.pt x.sl := by
     refine ⟨⟨hp0, ?_, ?_⟩, hsl, ?_⟩
     · rw [← off_zero (oA m0)] at hp1 ⊢
-      exact keepOut hp1 (by rw [length_wordBytes]; decide)
+      exact keepOut hp1 (by rw [length_wordBytes]; native_decide)
     · exact keepOut hp2 (by rw [length_ewsBytes]; change _ ≤ 2408; change _ ≤ 36 at hp0; omega)
-    · exact keepOut hslAt (by rw [length_ewsBytes, Array.length_toList, hsl]; decide)
+    · exact keepOut hslAt (by rw [length_ewsBytes, Array.length_toList, hsl]; native_decide)
   have hinputs : EWsAt d'.dmem (inputsA m0) (x.inputsRow inst claim).toList := by
     apply bytesAt_congr h0.inputs
     intro i hi
     rw [length_ewsBytes, Array.length_toList, NativeVm.Math.Keccak.slotRow_size] at hi
     have hq : InRange (inputsA m0) rowsBytes (off (inputsA m0) i) :=
-      inRange_off_self (by change i < 3072; omega) (by decide)
+      inRange_off_self (by change i < 3072; omega) (by native_decide)
     apply hs
     intro hh
     rcases hh with hh | hh
     · have hlt : i < 1536 := hi
       have hj := (inRange_off_iff (b := inputsA m0) (o := 1536) (n := 1536) (j := i)
-        (by omega) (by decide)).mp (show InRange (off (inputsA m0) 1536) 1536 _ from
+        (by omega) (by native_decide)).mp (show InRange (off (inputsA m0) 1536) 1536 _ from
           by simpa only [off_off] using hh)
       omega
     · exact not_inRange_of_apart (Areas.apart_stack h.areas row_mem) (row_ok h).2
         (noWrap_stackBelow h.stack) hq (outside_stack h (by decide : ∀ i ∈ temporaries, i + 8 ≤ F) hh)
   refine ⟨hb, ht, ho, h0.ptSize, hinputs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact keep_fixed h hs (by decide) (by decide) h0.ptPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.committedPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.packSize
-  · exact keep_fixed h hs (by decide) (by decide) h0.claimPoint
-  · exact keep_local_ew h hs temp_miss (o := 248) (by decide) (by decide) h0.gamma
-  · exact keep_fixed h hs (by decide) (by decide) h0.claimPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.inputsPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.slicesPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.instSize
-  · exact keep_fixed h hs (by decide) (by decide) h0.instPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.value2
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.ptPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.committedPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.packSize
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.claimPoint
+  · exact keep_local_ew h hs temp_miss (o := 248) (by native_decide) (by native_decide) h0.gamma
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.claimPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.inputsPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.slicesPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.instSize
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.instPtr
+  · exact keep_fixed h hs (by native_decide) (by native_decide) h0.value2
 
 end
 

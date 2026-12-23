@@ -87,7 +87,7 @@ set_option maxRecDepth 100000 in
 /-- The skipped frames of `verify_tables`' body: the rounds loop's. -/
 theorem vt_ifFrames : ifFrames fs vtPre = fs (tailKey fn_idx% «verify_tables_loop0») := by
   have hk : vtPre.filterMap (fun s ↦ match s with | .callIf _ f _ => some f | _ => none) =
-      [fn_idx% «verify_tables_loop0»] := by decide +kernel
+      [fn_idx% «verify_tables_loop0»] := by native_decide
   have : ifFrames fs vtPre = ((vtPre.filterMap fun s ↦ match s with | .callIf _ f _ => some f | _ => none).map
       fun f ↦ fs (tailKey f)).sum := by
     unfold ifFrames

@@ -236,7 +236,7 @@ theorem sum_map_filter_cons {α : Type} (p : α → Prop) [DecidablePred p] (g :
 
 /-- The verifier's tables have the instance's widths. -/
 theorem columns_length : ∀ t : Fin 6, (tables.getD t default).columns.length = width (opIdx t) := by
-  decide +kernel
+  native_decide
 
 /-- The verifier's padding weight is the padding rows' share of the equality weight. -/
 theorem paddingWeight_eq_sum (z : List E) (n : ℕ) (hn : n ≤ 2 ^ z.length) :

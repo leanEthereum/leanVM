@@ -94,9 +94,9 @@ theorem le8_eval {r o : Nat} {w : UInt64}
     (le8 r o).eval env = w.toBitVec := by
   have e : ∀ i, i < 8 → env.load r (o + i) 1 = (w.toBitVec >>> (8 * i)) &&& 255#64 :=
     fun i hi ↦ load1_of_wordAt h hi
-  have e0 : env.load r o 1 = (w.toBitVec >>> (8 * 0)) &&& 255#64 := e 0 (by decide)
-  simp only [le8, Sym.eval, e0, e 1 (by decide), e 2 (by decide), e 3 (by decide),
-    e 4 (by decide), e 5 (by decide), e 6 (by decide), e 7 (by decide)]
+  have e0 : env.load r o 1 = (w.toBitVec >>> (8 * 0)) &&& 255#64 := e 0 (by native_decide)
+  simp only [le8, Sym.eval, e0, e 1 (by native_decide), e 2 (by native_decide), e 3 (by native_decide),
+    e 4 (by native_decide), e 5 (by native_decide), e 6 (by native_decide), e 7 (by native_decide)]
   exact le8_bv w.toBitVec
 
 /-- **Eight bytes of a word in a machine state's region, combined**: the word. -/

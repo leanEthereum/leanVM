@@ -55,7 +55,7 @@ theorem kn_columnKappas_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x 
   intro x hx
   unfold columnKappas at hx
   rw [List.mem_append] at hx
-  have hq : qkeccakSlotBits = 6 := by decide
+  have hq : qkeccakSlotBits = 6 := by native_decide
   rcases hx with hx | hx
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
@@ -63,7 +63,7 @@ theorem kn_columnKappas_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x 
     · omega
     · omega
     · omega
-    · decide
+    · native_decide
     · have := kn_hs_lt hh opKeccak; rw [hq]; omega
   · rw [List.mem_flatMap] at hx
     obtain ⟨t, -, ht⟩ := hx
@@ -84,7 +84,7 @@ theorem kn_stackTotal_lt {kappas : List ℕ} (hl : kappas.length = Tables.nGloba
     · simp only [Option.getD_some]; exact hk z (List.mem_of_getElem? hc))
   have hlen : (Tables.committedKappas kappas).length ≤ 225 := by
     simp only [Tables.committedKappas, Tables.committedCols, List.length_map]
-    exact (List.length_filter_le _ _).trans (by simp only [List.length_range, hl]; decide +kernel)
+    exact (List.length_filter_le _ _).trans (by simp only [List.length_range, hl]; native_decide)
   simp only [List.length_map, smul_eq_mul] at hle
   unfold Tables.stackTotal
   calc _ ≤ _ := hle
@@ -116,7 +116,7 @@ theorem colKappa_probe :
       Tables.colKappaAdj 36 = 0 ∧ Tables.colKappaSrc 44 = 5 ∧ Tables.colKappaAdj 44 = 0 ∧
       Tables.colKappaSrc 59 = 6 ∧ Tables.colKappaAdj 59 = 0 ∧ Tables.colKappaSrc 73 = 7 ∧
       Tables.colKappaAdj 73 = 0 := by
-  decide +kernel
+  native_decide
 
 /-- **The placement and the stack's log**: the base's table entries are powers
 `g^τ_t`, and the stack at most `2^30` puts every committed column's log below `31`. -/
@@ -169,14 +169,14 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
   obtain ⟨h0, h1, h2, h3, h4, h5, rfl⟩ : ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
     match hs, (hsl : hs.length = 6) with
     | [h0, h1, h2, h3, h4, h5], _ => exact ⟨_, _, _, _, _, _, rfl⟩
-  have k0 := kc 0 (by decide)
-  have k4 := kc 5 (by decide)
-  have k5 := kc 6 (by decide)
-  have k18 := kc 21 (by decide)
-  have k31 := kc 36 (by decide)
-  have k38 := kc 44 (by decide)
-  have k52 := kc 59 (by decide)
-  have k66 := kc 73 (by decide)
+  have k0 := kc 0 (by native_decide)
+  have k4 := kc 5 (by native_decide)
+  have k5 := kc 6 (by native_decide)
+  have k18 := kc 21 (by native_decide)
+  have k31 := kc 36 (by native_decide)
+  have k38 := kc 44 (by native_decide)
+  have k52 := kc 59 (by native_decide)
+  have k66 := kc 73 (by native_decide)
   obtain ⟨s0, a0, s4, a4, s5, a5, s18, a18, s31, a31, s38, a38, s52, a52, s66, a66⟩ := colKappa_probe
   simp only [s0, a0, s4, a4, s5, a5, s18, a18, s31, a31, s38, a38, s52, a52, s66, a66,
     List.getD_cons_succ, List.getD_cons_zero, Nat.add_zero] at k0 k4 k5 k18 k31 k38 k52 k66
@@ -200,7 +200,7 @@ theorem kb_bounds {p : E} {logMem : ℕ} {hs : List ℕ} (hl : hs.length = Table
     have hr := hkb i (by simp; omega)
     simp only [← gen_pow_eq_ofK]
     interval_cases i
-    · exact ⟨0, by decide, by simpa using hr⟩
+    · exact ⟨0, by native_decide, by simpa using hr⟩
     · exact ⟨logMem, by show logMem < 31; omega, by simpa using hr⟩
     · exact ⟨h0, by show h0 < 31; omega, by simpa using hr⟩
     · exact ⟨h1, by show h1 < 31; omega, by simpa using hr⟩
@@ -209,16 +209,16 @@ theorem kb_bounds {p : E} {logMem : ℕ} {hs : List ℕ} (hl : hs.length = Table
     · exact ⟨h4, by show h4 < 31; omega, by simpa using hr⟩
     · exact ⟨h5', by show h5' < 25; omega, by simpa using hr⟩
 
-theorem vsHeadT_noRet : Stmt.noRetList vsHeadT = true := by decide +kernel
+theorem vsHeadT_noRet : Stmt.noRetList vsHeadT = true := by native_decide
 
-theorem vsReadsT_noRet : Stmt.noRetList vsReadsT = true := by decide +kernel
+theorem vsReadsT_noRet : Stmt.noRetList vsReadsT = true := by native_decide
 
-theorem vsPushT_noRet : Stmt.noRetList vsPushT = true := by decide +kernel
+theorem vsPushT_noRet : Stmt.noRetList vsPushT = true := by native_decide
 
-theorem vsRootsT_noRet : Stmt.noRetList vsRootsT = true := by decide +kernel
+theorem vsRootsT_noRet : Stmt.noRetList vsRootsT = true := by native_decide
 
 theorem vsPre_length : (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT ++ vsPlaceT).length ≤
-    End.vsKbAt := by decide +kernel
+    End.vsKbAt := by native_decide
 
 theorem vsT_pre : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT ++ vsPlaceT) ++
     (vsOodT ++ vsDepthT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++ vsTailT) := by
@@ -232,7 +232,7 @@ theorem vsKnown_of {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ) (h
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
     ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n (val% «verify_sub» "kappa_base"))) i (ofK (addressOfIndex e)) := by
-  have hκ : κ ≤ 32 := h32.trans (by decide)
+  have hκ : κ ≤ 32 := h32.trans (by native_decide)
   have hκ6 : 6 ≤ κ := by
     have hm := mem_size hκ L (n := 34) (by norm_num) fun j hj ↦ ⟨_, hrd ▸ hexp.1 j hj⟩
     by_contra hlt

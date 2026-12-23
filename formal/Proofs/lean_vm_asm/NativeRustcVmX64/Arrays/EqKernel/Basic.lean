@@ -77,7 +77,7 @@ variable {m0 : MachineData}
 /-- A byte of the frame is not one of `out`'s. -/
 theorem frame_not_out (hpre : EqKernelPre m0) {j : Nat} (hj : j < 120) :
     ¬InRange (out m0) (24 * len m0) (fb m0 + BitVec.ofNat 64 j) :=
-  offStack_frame hpre.1 (by decide) hpre.2.2.2.1.1.2 hpre.2.2.2.1.2 j hj
+  offStack_frame hpre.1 (by native_decide) hpre.2.2.2.1.1.2 hpre.2.2.2.1.2 j hj
 
 /-- Bytes of an element of `out` are `out`'s. -/
 theorem in_out {O : BitVec 64} {L y : Nat} {q : BitVec 64} (hO : NoWrap O (24 * L))

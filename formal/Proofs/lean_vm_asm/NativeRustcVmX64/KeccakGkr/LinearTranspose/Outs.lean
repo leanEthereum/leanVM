@@ -60,8 +60,8 @@ public section
 
 variable {ws : Array EW} {m0 : MachineData}
 
-theorem ca_lt (l : Nat) : ca l < 5 := Nat.mod_lt _ (by decide)
-theorem cb_lt (l : Nat) : cb l < 5 := Nat.mod_lt _ (by decide)
+theorem ca_lt (l : Nat) : ca l < 5 := Nat.mod_lt _ (by native_decide)
+theorem cb_lt (l : Nat) : cb l < 5 := Nat.mod_lt _ (by native_decide)
 theorem ca_ne_cb (l : Nat) : ca l ≠ cb l := by unfold ca cb; omega
 
 /-- **A block without memory accesses** keeps the output phase's context. -/
@@ -94,7 +94,7 @@ theorem out_start (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     (atoms_eq hm' hat (by simp))
   simp only [PcOk] at hpc'
   refine .done _ ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b15_next),
-    ⟨⟨hc, by decide, hm'.regs .rcx _ hrcx, hm'.regs .rsi _ hrsi, hm'.regs .rdi _ hrdi, ?_, ?_⟩,
+    ⟨⟨hc, by native_decide, hm'.regs .rcx _ hrcx, hm'.regs .rsi _ hrsi, hm'.regs .rdi _ hrdi, ?_, ?_⟩,
       hd ▸ hI.g, hd ▸ hI.c, fun i hi ↦ absurd hi (by omega)⟩⟩
   · rw [Nat.mul_zero, off_zero]; exact (atoms_eq hm' hat (by simp)).trans hI.rbx
   · rw [Nat.mul_zero, off_zero]; exact (atoms_eq hm' hat (by simp)).trans hI.rbp
@@ -133,7 +133,7 @@ theorem lane_cols (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
   have hc := hI.regs.ctx.of_regs h hm' hreg (atoms_eq hm' hat (by simp))
   simp only [PcOk] at hpc'
   refine .done _ ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b16_next),
-    ⟨⟨hI.regs.keep hc fun r hr ↦ ?_, hd ▸ hI.g, hd ▸ hI.c, hd ▸ hI.o⟩, by decide,
+    ⟨⟨hI.regs.keep hc fun r hr ↦ ?_, hd ▸ hI.g, hd ▸ hI.c, hd ▸ hI.o⟩, by native_decide,
       hm'.regs .r9 _ hr9, hm'.regs .r8 _ hr8, ?_, ?_, by rw [hd]; exact hI.o⟩⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl

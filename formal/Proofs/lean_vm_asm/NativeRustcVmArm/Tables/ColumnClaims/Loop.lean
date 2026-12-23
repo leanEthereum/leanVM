@@ -130,9 +130,9 @@ end
 
 public section
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
-theorem F_le : 80 ≤ tableColumnClaimsStack := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by native_decide
+theorem F_le : 80 ≤ tableColumnClaimsStack := by native_decide
 theorem le_push : 80 + pushClaimStack ≤ tableColumnClaimsStack := Nat.le_refl _
 theorem evalsBytes_eq : tableEvalsBytes = 24144 := by
   rw [tableEvalsBytes, nTables_eq_six]

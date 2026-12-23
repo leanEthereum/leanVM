@@ -39,7 +39,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 theorem vs_pinnedSites :
     Stmt.blockNextOk (fun a ↦ isComputed a && !decide (a ∈ vsLimbHints)) pinsInverse
       (fn% «verify_sub»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- **A node of flat shape whose function's computed hints are pinned but those `p2` holds of is exact** when the
 atoms `p2` holds of are and each of its callees' predicates gives it. -/
@@ -83,7 +83,7 @@ theorem vsPsE_every {P : ℕ → Reader → Tree → Prop} (hPE : ∀ j ∈ vsSl
   intro P' hP' t ht
   simp only [vsPsE, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hP'
   rcases hP' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | exact ht | exact hPE _ (by decide) rd t ht
+    first | exact ht | exact hPE _ (by native_decide) rd t ht
 
 /-- **`verify_sub` is complete on an honest child, exact at every node**: on its facts `VsRunFacts`, from the
 slots' and `verify_keccak`'s `KidOk` (`hk`) by exact trees (`hPE`), the lift obligations `VsObl` and a

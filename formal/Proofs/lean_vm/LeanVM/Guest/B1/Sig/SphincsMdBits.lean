@@ -67,8 +67,8 @@ theorem sp_fors_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
       ρ (.acc (spCellOf ch) (2 * ch + 1)) =
         (spAccTerm (spCellOf ch) (2 * ch + 1) (spMdBits ch 1 (spFwArm ρ (2 * ch + 1)) (spCellOf ch))).eval ρ := by
   simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨hlo, hl⟩ := sp_match_arm (by decide) h.1
-  obtain ⟨hho, hh⟩ := sp_match_arm (by decide) h.2
+  obtain ⟨hlo, hl⟩ := sp_match_arm (by native_decide) h.1
+  obtain ⟨hho, hh⟩ := sp_match_arm (by native_decide) h.2
   simp only [spForsLowArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Tm.eval] at hl
   simp only [spForsHighArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
@@ -87,9 +87,9 @@ def spLastOk (q s : ℕ) : Bool :=
   | none => (List.range s).all fun j => !spWrites q j
   | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
 
-theorem spLastOk_all : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOk q s = true := by decide +kernel
+theorem spLastOk_all : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOk q s = true := by native_decide
 
-theorem spCrosses_eq : ∀ ch < 17, spCrosses ch = ((10 * ch + 9) / 128 != 10 * ch / 128) := by decide
+theorem spCrosses_eq : ∀ ch < 17, spCrosses ch = ((10 * ch + 9) / 128 != 10 * ch / 128) := by native_decide
 
 /-- **An accumulator is its constants' sum**: when each step writing cell `q` adds its constant
 `c s` to the accumulator before it, and the others' constants are zero. -/
@@ -212,10 +212,10 @@ theorem sp_acc_eqs (hs : Cmd.SatList rd ρ sphincsRef) :
 
 /-! ## The hinted bits -/
 
-theorem spBound64_eq : bound64W = ofK (addressOfIndex 63) := by decide +kernel
-theorem spBound128_eq : bound128W = ofK (addressOfIndex 127) := by decide +kernel
-theorem spBound8_eq : bound8W = ofK (addressOfIndex 7) := by decide +kernel
-theorem spBound256_eq : bound256W = ofK (addressOfIndex 255) := by decide +kernel
+theorem spBound64_eq : bound64W = ofK (addressOfIndex 63) := by native_decide
+theorem spBound128_eq : bound128W = ofK (addressOfIndex 127) := by native_decide
+theorem spBound8_eq : bound8W = ofK (addressOfIndex 7) := by native_decide
+theorem spBound256_eq : bound256W = ofK (addressOfIndex 255) := by native_decide
 
 /-- **A range check below `n ≤ 256`** on a memory image: `x` is `g` to its exponent, below `n`. -/
 theorem sp_range_sound {rd : Reader} (hr : ImageReader rd) {x y t1 t2 : E} {n : ℕ} (hn1 : 1 ≤ n)
@@ -223,7 +223,7 @@ theorem sp_range_sound {rd : Reader} (hr : ImageReader rd) {x y t1 t2 : E} {n : 
     (h2 : LoadHolds rd y 0 t2) : logG x n < n ∧ x = ofK (addressOfIndex (logG x n)) := by
   obtain ⟨κ, -, h32, L, rfl⟩ := hr
   have h64 : κ < 64 := by omega
-  have hp : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) h32
+  have hp : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) h32
   obtain ⟨hx, r1⟩ := h1
   obtain ⟨hy, r2⟩ := h2
   rw [addressOfIndex, pow_zero, mul_one] at r1 r2
@@ -305,7 +305,7 @@ theorem testBit_shift_false {a w n p : ℕ} (ha : a < 2 ^ w) (h : p < n ∨ n + 
   rw [Nat.testBit_two_pow_mul]
   rcases h with h | h
   · rw [decide_eq_false (by omega), Bool.false_and]
-  · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) (by omega))),
+  · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le ha (Nat.pow_le_pow_right (by native_decide) (by omega))),
       Bool.and_false]
 
 /-- The fields use none of the bits the hinted loads fill: they are bits `0` to `4`, `8` to `32` and
@@ -314,7 +314,7 @@ theorem spUsed : ∀ s < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s →
     t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t := by
   have h : ((List.range 39).all fun s => (List.range 216).all fun t =>
       !(decide (spE s ≤ t) && decide (t < spE s + spN s)) ||
-        decide (t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t)) = true := by decide +kernel
+        decide (t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t)) = true := by native_decide
   intro s hs t ht h1 h2
   have h' := List.all_eq_true.mp (List.all_eq_true.mp h s (List.mem_range.mpr hs)) t
     (List.mem_range.mpr ht)

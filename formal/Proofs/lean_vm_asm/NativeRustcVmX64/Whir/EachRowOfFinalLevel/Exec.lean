@@ -64,14 +64,14 @@ theorem b0_ok : (after b0 entryS).reg .rsp = some (.ptr 0 0) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
     (∀ p ∈ [(48, .reg .rdi), (56, .reg .r8), (64, .reg .r9), (72, .reg .rsi), (80, .reg .rcx)],
       StoreWord (after b0 entryS) p) := by
-  rw [after_eq run_b0]; decide
+  rw [after_eq run_b0]; native_decide
 
 theorem b1_ok : (after b1 closureS).reg .rsp = some (.ptr 0 8) ∧
     (after b1 closureS).mem.all (fun w ↦ w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 1680)) = true ∧
     (∀ p ∈ [(8, qBytesSym), (16, .load 1 16 8), (24, tabPtrSym), (32, .load 1 8 8), (40, .load 1 0 8)],
       StoreWord (after b1 closureS) p) ∧
     (∀ p ∈ [48, 56, 64, 72, 80], firstOverlap 0 p 8 (after b1 closureS).mem = none) := by
-  rw [after_eq run_b1]; decide +kernel
+  rw [after_eq run_b1]; native_decide
 
 end
 

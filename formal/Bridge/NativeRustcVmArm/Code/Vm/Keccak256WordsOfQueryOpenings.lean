@@ -5,6 +5,11 @@ public import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part
 public import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part1
 public import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part2
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Names
+public meta import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part0
+public meta import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part1
+public meta import Bridge.NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings.Part2
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.Arm
 
 /-!

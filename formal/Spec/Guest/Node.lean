@@ -5,6 +5,7 @@ public import Spec.Schemes.LeanXmss
 public import Spec.Schemes.LeanSphincs
 public import Spec.Schemes.LeanDa
 public import Spec.Data.Bytecode
+public meta import Spec.LeanIsa
 
 /-!
 # The leanISA guest program: a node's statement and witness
@@ -180,7 +181,7 @@ blocks, joined. Irreducible, so that elaboration never unfolds the whole code. -
 /-- **The deployed leanISA guest program**: `2^19` slots, the guest's instructions from pc `0`, then
 the padding `SET fp[0] = 0`. -/
 def guestProgram : LeanVM.Semantics.LeanIsaProgram :=
-  ⟨19, by decide, fun i ↦ guestCode.getD i.val (.setConstant (Data.a 0) (Data.k 0 0 0))⟩
+  ⟨19, by native_decide, fun i ↦ guestCode.getD i.val (.setConstant (Data.a 0) (Data.k 0 0 0))⟩
 
 end LeanVM.Guest
 

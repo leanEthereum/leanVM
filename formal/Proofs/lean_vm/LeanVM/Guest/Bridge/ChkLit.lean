@@ -38,9 +38,9 @@ macro "bridge_chk% " k:ident "[" cs:ident,* "]" ex:term:max fast:("fast")? lit:(
   let b ← if fast.isSome then `(true) else `(false)
   let pf ← if lit.isSome then
       `(Bridge.fnChkJc_of_L $(fnDot k `alignLit_eq) (c := $(fnDot k `idx)) rfl
-        (by rw [← Bridge.fnChkJcL.kc_eq]; decide +kernel))
+        (by rw [← Bridge.fnChkJcL.kc_eq]; native_decide))
     else
-      `(Bridge.fnChkJc_of_K (fast := $b) (c := $(fnDot k `idx)) rfl (by decide +kernel))
+      `(Bridge.fnChkJc_of_K (fast := $b) (c := $(fnDot k `idx)) rfl (by native_decide))
   `(theorem $(fnDot k `chk) :
         Bridge.FnChk alignCtx fs core plumb code.code $(fnDot k `advice) [$idx,*] $ex cert.locs ∧
           Bridge.jcDataD plumb fs (cert.withPows Data.powTree) $ex core code.code ($(fnDot k `idx) == 1) = true :=

@@ -131,10 +131,10 @@ public section
 variable [Labels] {inst segment outputWeights : Array EW} {m0 d : MachineData}
 
 omit [Labels] in
-theorem stack_eq : firstClaimStack = 1624 := by decide
+theorem stack_eq : firstClaimStack = 1624 := by native_decide
 
 omit [Labels] in
-theorem slots_le : ∀ p ∈ slots, 1280 ≤ p.1 ∧ p.1 + 8 ≤ 1328 := by decide
+theorem slots_le : ∀ p ∈ slots, 1280 ≤ p.1 ∧ p.1 + 8 ≤ 1328 := by native_decide
 
 omit [Labels] in
 theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 1328 := fun p hp ↦ (slots_le p hp).2
@@ -289,8 +289,8 @@ theorem wf_body (h : PreOk inst segment outputWeights m0) (hk : Kept m0.dmem d.d
   have := (nums h).r1; have := (nums h).r2
   have h1 := argA_toNat h
   have h2 := fbA_toNat h
-  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hk,
-    frame_noWrap h.st (by rw [stack_eq]; decide)⟩ (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
+  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; native_decide)) hk,
+    frame_noWrap h.st (by rw [stack_eq]; native_decide)⟩ (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
   · rw [List.mem_singleton] at hx
     subst hx
     exact ⟨Mapped.keeps h.args.1 hk, by show (argA m0).toNat + 16 ≤ 2 ^ 64; omega⟩
@@ -430,7 +430,7 @@ theorem keep_touch (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMe
     (hle : o + bs.length ≤ 1336) (hd : o + bs.length ≤ lo ∨ hi ≤ o)
     (hb : NativeRustcVm.BytesAt d₁ (off (fbA m0) o) bs) : NativeRustcVm.BytesAt d₂ (off (fbA m0) o) bs :=
   keep_loc hs (fun i hi' ⟨j, hj, hj', e⟩ ↦ by
-    have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide)) hj
+    have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; native_decide)) hj
       (show o + i < 1328 + 8 by omega) e
     omega) hb
 
@@ -486,14 +486,14 @@ theorem touch_stk (h : PreOk inst segment outputWeights m0) {W : Nat → Prop}
     (hW : ∀ j, W j → j < 1328) {q : BitVec 64} (hq : Touch (fbA m0) (1328 + 8) W q) :
     Stk m0 q := by
   obtain ⟨j, -, hj, rfl⟩ := hq
-  exact frame_stk h (inRange_off_self (hW j hj) (by decide))
+  exact frame_stk h (inRange_off_self (hW j hj) (by native_decide))
 
 /-- A frame byte a block touched is in `Out`. -/
 theorem touch_out (h : PreOk inst segment outputWeights m0) {W : Nat → Prop}
     (hW : ∀ j, W j → j < 1328) {q : BitVec 64} (hq : Touch (fbA m0) (1328 + 8) W q) :
     Out m0 q := by
   obtain ⟨j, -, hj, rfl⟩ := hq
-  exact frame_out h (inRange_off_self (hW j hj) (by decide))
+  exact frame_out h (inRange_off_self (hW j hj) (by native_decide))
 
 /-- The bit weights' bytes are not the stack's. -/
 theorem w_not_stk (h : PreOk inst segment outputWeights m0) {q : BitVec 64}

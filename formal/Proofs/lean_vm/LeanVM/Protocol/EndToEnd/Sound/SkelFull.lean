@@ -66,7 +66,7 @@ theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
   refine ⟨?_, fun _ _ ↦ trivial⟩
   -- The proof of work empties the context before the positions' samples.
   exact (Skel.bind (skel_readScalars _).1 fun folded _ _ ↦
-    SkelAt.grindProofOfWork_bind (by decide) (SkelAt.finalQueries _ _ _ fun qs rows ↦
+    SkelAt.grindProofOfWork_bind (by native_decide) (SkelAt.finalQueries _ _ _ fun qs rows ↦
       (((skel_require _).bind fun _ _ ↦ (skel_sumcheck 3 _ _).bind fun _ _ ↦
         (skel_require _).bind fun _ _ ↦ SkelP.ret (Q := fun _ : List E ↦ True) trivial).mono
         (sk' := skSum 3 (List.replicate (logN - s.alphas.length) false))

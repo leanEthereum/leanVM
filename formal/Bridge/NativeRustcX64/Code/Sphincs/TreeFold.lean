@@ -3,6 +3,9 @@ module
 public import Bridge.NativeRustcX64.Code.Sphincs.TreeFold.Names
 public import Kraken.X64.Syntax
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcX64.Code.Sphincs.TreeFold.Names
+public meta import Kraken.X64.Syntax
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 
 /-!

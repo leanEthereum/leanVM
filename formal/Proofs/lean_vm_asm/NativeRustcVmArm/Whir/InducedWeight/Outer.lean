@@ -80,18 +80,18 @@ private theorem factors (hp : Placed code k)
     natCast_toUInt64_toNat (by have hh : (what m j).toList.length ≤ 31 := h.values.1; omega)
   refine exec_at (inf hp b8_in_code (by simp [b8])) run_b8 wf pc8 mt fun s1 mat1 pc1 ↦ ?_
   have hb8 := after_eq run_b8 ▸ b8_keeps
-  have hf1 := block_fr hS.1 h.fr mt mat1 wf rfl hb8.1 (o := 0) region0 (by decide) (by decide)
+  have hf1 := block_fr hS.1 h.fr mt mat1 wf rfl hb8.1 (o := 0) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb8.2 w hw).1, (hb8.2 w hw).2.2⟩)
-  have hk := block_keep wf mat1 rfl hS.1 (o := 0) (lo := 8) (hi := 1112) region0 (by decide) (by decide)
+  have hk := block_keep wf mat1 rfl hS.1 (o := 0) (lo := 8) (hi := 1112) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb8.2 w hw).1, Or.inl (by have := (hb8.2 w hw).2.1; omega)⟩)
   have hrun : Running m s1.data j :=
     ⟨hf1, h.fx.keep (fun i hi hi' ↦ hk i hi (by omega)), h.hj, (mat1.regs .X23 _ rfl).trans h.qp,
       (sumReg_congr (UInt64.toBitVec_inj.mp (mat1.regs .X21 _ rfl)) (UInt64.toBitVec_inj.mp (mat1.regs .X19 _ rfl))
         (UInt64.toBitVec_inj.mp (mat1.regs .X29 _ rfl))).trans h.sum,
-      hk.ew (by decide) (by decide) h.power, hk.what (by decide) (by decide) h.values⟩
+      hk.ew (by native_decide) (by native_decide) h.power, hk.what (by native_decide) (by native_decide) h.values⟩
   have hd : C m s1.data 1112 (prod m j 0) := by
-    have hw := KeccakGkr.Match.ewAt_write mat1 (r := 0) (o := 1112) rfl (by decide)
-      (v0 := .load 0 1088 8) (v1 := .load 0 1096 8) (v2 := .load 0 1104 8) (by decide) (by decide) (by decide)
+    have hw := KeccakGkr.Match.ewAt_write mat1 (r := 0) (o := 1112) rfl (by native_decide)
+      (v0 := .load 0 1088 8) (v1 := .load 0 1096 8) (v2 := .load 0 1104 8) (by native_decide) (by native_decide) (by native_decide)
     sym_simp at hw
     rw [h0, h1, h2] at hw
     unfold prod; rw [indProd_zero]; exact hw
@@ -123,7 +123,7 @@ private theorem factors (hp : Placed code k)
       ⟨hf2, hrun.fx.keep (dmem_keep hd2), hrun.hj, (mat2.regs .X23 _ rfl).trans hrun.qp,
         (sumReg_congr (UInt64.toBitVec_inj.mp (mat2.regs .X21 _ rfl)) (UInt64.toBitVec_inj.mp (mat2.regs .X19 _ rfl))
           (UInt64.toBitVec_inj.mp (mat2.regs .X29 _ rfl))).trans hrun.sum,
-        (dmem_keep hd2).ew (lo := 1088) (hi := 1112) (by decide) (by decide) hrun.power,
+        (dmem_keep hd2).ew (lo := 1088) (hi := 1112) (by native_decide) (by native_decide) hrun.power,
         by rw [hd2]; exact hrun.values⟩
     have pc10 : s2.pc = Host.addrOf (k + b10Offset) := by simpa only [PcOk, Nat.add_assoc, b9_next] using pc2
     refine inner_run hp hkmul hmul hS (j := j) (i := 0) pc10 ⟨hr2, by omega, ?_, ?_, ?_, ?_⟩
@@ -131,7 +131,7 @@ private theorem factors (hp : Placed code k)
     · refine (mat2.regs .X25 _ rfl).trans ?_
       sym_simp; rw [hwp]; rfl
     · rw [show s2.data.regs.X22 = s1.data.regs.X22 from UInt64.toBitVec_inj.mp (mat2.regs .X22 _ rfl), hx22, Nat.sub_zero]
-    · exact (dmem_keep hd2).ew (lo := 1112) (hi := 1136) (by decide) (by decide) hd
+    · exact (dmem_keep hd2).ew (lo := 1112) (hi := 1136) (by native_decide) (by native_decide) hd
 
 /-- Read the next query and form its product. -/
 theorem outer_product (hp : Placed code k)
@@ -149,7 +149,7 @@ theorem outer_product (hp : Placed code k)
   have wf : e.WF := Env.wf_of ⟨⟨fun i hi ↦ h.fr.kept _ (hm i hi), hn⟩, h.fr.readable hqin.1, trivial⟩
     (List.pairwise_pair.mpr (apart_frame hqin.2 stk.1 hS.2.1).symm)
   have mt : Match e queryS s.data := match_ofMachine
-    ⟨rfl, fun _ ↦ frame_aligned hS stk.1 rfl, rfl, fun h ↦ absurd h (by decide), trivial⟩
+    ⟨rfl, fun _ ↦ frame_aligned hS stk.1 rfl, rfl, fun h ↦ absurd h (by native_decide), trivial⟩
     (by rw [h.fr.sp]; simp [Sym.eval])
     ⟨by change s.data.regs.X23.toBitVec = qa m j + 0#64; rw [h.qp, BitVec.add_zero], trivial⟩ trivial trivial trivial
   have ht := loadW (env := e) rfl rfl h.fx.tn
@@ -174,21 +174,21 @@ theorem outer_product (hp : Placed code k)
     refine ⟨hf1.stackOk hS rfl hA, ?_⟩
     rw [h0, h1, h2, hnum]
     have hl := h.fx.size
-    refine ⟨hl, frameIn hS hf1 (o := 80) (by omega) hA, frameIn hS hf1 (o := 576) (by decide) hA, ?_⟩
+    refine ⟨hl, frameIn hS hf1 (o := 80) (by omega) hA, frameIn hS hf1 (o := 576) (by native_decide) hA, ?_⟩
     exact (NativeRustcVm.apart_of_le hn (o := 80) (n := 16 * (table m).size) (o' := 576) (n' := 256)
-      (by omega) (by decide) (Or.inl (by omega))).symm
+      (by omega) (by native_decide) (Or.inl (by omega))).symm
   refine call_then pc1 hsat pre1 fun s2 pc2 ⟨hv, hc, hs⟩ ↦ ?_
   have htval : (pairsOf s1.data.dmem s1.data.regs.X1.toBitVec s1.data.regs.X2.toNat).toArray = table m := by
     rw [h1, h2, hnum, hd1]
     exact congrArg List.toArray (pairsOf_of_pairsAt h.fx.items)
   rw [h0, htval, h3] at hv
   rw [h0] at hc
-  have hf2 := call_out hS hf1 hA (o := 576) (n := 256) (by decide) hc hs
-  have keep : Keep m s1.data s2.data 8 576 := call_keep hS hf1 hA (o := 576) (n := 256) (by decide) (by decide) (by decide) hc
-  have kp : Keep m s1.data s2.data 1088 1112 := call_keep hS hf1 hA (o := 576) (n := 256) (by decide) (by decide) (by decide) hc
+  have hf2 := call_out hS hf1 hA (o := 576) (n := 256) (by native_decide) hc hs
+  have keep : Keep m s1.data s2.data 8 576 := call_keep hS hf1 hA (o := 576) (n := 256) (by native_decide) (by native_decide) (by native_decide) hc
+  have kp : Keep m s1.data s2.data 1088 1112 := call_keep hS hf1 hA (o := 576) (n := 256) (by native_decide) (by native_decide) (by native_decide) hc
   refine factors hp hkmul hmul hpre pc2 ⟨hf2, (h.fx.keep (dmem_keep hd1)).keep keep, h.hj,
     (congrArg UInt64.toBitVec (hs.1 .X23 rfl)).trans hx23, ?_,
-    kp.ew (by decide) (by decide) ((dmem_keep hd1).ew (lo := 1088) (hi := 1112) (by decide) (by decide) h.power), hv⟩
+    kp.ew (by native_decide) (by native_decide) ((dmem_keep hd1).ew (lo := 1088) (hi := 1112) (by native_decide) (by native_decide) h.power), hv⟩
   exact (sumReg_congr ((hs.1 .X21 rfl).trans (UInt64.toBitVec_inj.mp (mat1.regs .X21 _ rfl)))
     ((hs.1 .X19 rfl).trans (UInt64.toBitVec_inj.mp (mat1.regs .X19 _ rfl)))
     ((hs.1 .X29 rfl).trans (UInt64.toBitVec_inj.mp (mat1.regs .X29 _ rfl)))).trans h.sum
@@ -234,8 +234,8 @@ theorem sum_step (hp : Placed code k)
   have pre1 : EWMulPre s1.data := by
     refine ⟨hf1.stackOk hS rfl hmu, ?_⟩
     rw [hx0, hx1, hx2]
-    have p0 := frameIn hS hf1 (o := 1136) (n := 24) (by decide) hmu
-    have p1 := frameIn hS hf1 (o := 1088) (n := 24) (by decide) hmu
+    have p0 := frameIn hS hf1 (o := 1136) (n := 24) (by native_decide) hmu
+    have p1 := frameIn hS hf1 (o := 1088) (n := 24) (by native_decide) hmu
     have p2 := extIn hS hf1 hmu hpre.2.2.2.1
     exact ⟨p0.1, p0.2, p1.1, p1.2, p2.1, p2.2⟩
   have hl : EWAt s1.data.dmem m.regs.X4.toBitVec (lambda m) := by
@@ -246,13 +246,13 @@ theorem sum_step (hp : Placed code k)
     rw [← hx]
     exact NativeRustcVm.ewAt_of_mapped (h.run.fr.readable hlambdaIn.1).1
   refine call_then pc1 hmul pre1 fun s2 pc2 ⟨hm2, hc2, hs2⟩ ↦ ?_
-  have hp2 := hm2 _ _ (by rw [hx1]; exact (dmem_keep hd1).ew (lo := 1088) (hi := 1112) (by decide) (by decide) h.run.power)
+  have hp2 := hm2 _ _ (by rw [hx1]; exact (dmem_keep hd1).ew (lo := 1088) (hi := 1112) (by native_decide) (by native_decide) h.run.power)
     (by rw [hx2]; exact hl)
   rw [hx0, ← show (tot m (j + 1)).2 = (tot m j).2 * lambda m from congrArg Prod.snd htot] at hp2
   rw [hx0] at hc2
   have hc2 := changes_out hc2
-  have hf2 := call_out hS hf1 hmu (o := 1136) (n := 24) (by decide) hc2 hs2
-  have hk12 : Keep m s1.data s2.data 8 576 := call_keep hS hf1 hmu (o := 1136) (n := 24) (by decide) (by decide) (by decide) hc2
+  have hf2 := call_out hS hf1 hmu (o := 1136) (n := 24) (by native_decide) hc2 hs2
+  have hk12 : Keep m s1.data s2.data 8 576 := call_keep hS hf1 hmu (o := 1136) (n := 24) (by native_decide) (by native_decide) (by native_decide) hc2
   have hfx := (h.run.fx.keep (dmem_keep hd1)).keep hk12
   have hqp : s2.data.regs.X23.toBitVec = qa m (j + 1) :=
     (congrArg UInt64.toBitVec (hs2.1 .X23 rfl)).trans ((mat1.regs .X23 _ rfl).trans h.run.qp)
@@ -263,9 +263,9 @@ theorem sum_step (hp : Placed code k)
   have hend := loadW (env := e2) rfl rfl hfx.qe
   refine exec_at (inf hp b6_in_code (by simp [b6])) run_b6 wf2 pc2 mt2 fun s3 mat3 pc3 ↦ ?_
   have hb6 := after_eq run_b6 ▸ b6_keeps
-  have hf3 := block_fr hS hf2 mt2 mat3 wf2 rfl hb6.1 (o := 0) region0 (by decide) (by decide)
+  have hf3 := block_fr hS hf2 mt2 mat3 wf2 rfl hb6.1 (o := 0) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb6.2 w hw).1, (hb6.2 w hw).2.2⟩)
-  have hk := block_keep wf2 mat3 rfl hS (o := 0) (lo := 8) (hi := 576) region0 (by decide) (by decide)
+  have hk := block_keep wf2 mat3 rfl hS (o := 0) (lo := 8) (hi := 576) region0 (by native_decide) (by native_decide)
     (fun w hw ↦ ⟨(hb6.2 w hw).1, Or.inl (by have := (hb6.2 w hw).2.1; omega)⟩)
   have hsu3 := (sumReg_congr (UInt64.toBitVec_inj.mp (mat3.regs .X21 _ rfl)) (UInt64.toBitVec_inj.mp (mat3.regs .X19 _ rfl))
     (UInt64.toBitVec_inj.mp (mat3.regs .X29 _ rfl))).trans hsu
@@ -275,14 +275,14 @@ theorem sum_step (hp : Placed code k)
   change s3.pc = (if (s2.data.regs.X23.toBitVec == qa m (count m)) = true then _ else _) at pc3
   rw [hqp, end_query hpre h.run.hj] at pc3
   by_cases he : j + 1 = count m
-  · refine Eventually.done _ (.inl ⟨?_, hf3, hk.word (by decide) (by decide) hfx.out, ?_⟩)
+  · refine Eventually.done _ (.inl ⟨?_, hf3, hk.word (by native_decide) (by native_decide) hfx.out, ?_⟩)
     · simpa only [he, decide_true, ↓reduceIte, hp.label (j := b17Offset) label_8_at] using pc3
     · rw [← he]; exact hsu3
   · refine Eventually.done _ (.inr ⟨?_, hf3, hfx.keep hk, by have := h.run.hj; omega,
       (mat3.regs .X23 _ rfl).trans hqp, hsu3, ?_⟩)
     · simpa only [he, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b6_next] using pc3
-    · have h' := KeccakGkr.Match.ewAt_write mat3 (r := 0) (o := 1088) rfl (by decide)
-        (v0 := .load 0 1136 8) (v1 := .load 0 1144 8) (v2 := .load 0 1152 8) (by decide) (by decide) (by decide)
+    · have h' := KeccakGkr.Match.ewAt_write mat3 (r := 0) (o := 1088) rfl (by native_decide)
+        (v0 := .load 0 1136 8) (v1 := .load 0 1144 8) (v2 := .load 0 1152 8) (by native_decide) (by native_decide) (by native_decide)
       sym_simp at h'
       rw [hw0, hw1, hw2] at h'
       exact h'

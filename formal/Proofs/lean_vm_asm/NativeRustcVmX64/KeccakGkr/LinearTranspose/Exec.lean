@@ -132,7 +132,7 @@ theorem ok_b0 : ProOk 64 8 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .r15 = some (.reg .rsi) ∧ (after b0 entryS).reg .r12 = some (.reg .rdi) ∧
     (after b0 entryS).reg .rbp = some (.reg .rsi) ∧
     (after b0 entryS).reg .r13 = some (.lit 0) := by
-  rw [after_eq e0]; decide +kernel
+  rw [after_eq e0]; native_decide
 
 theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .fall) := e0.trans (by rw [after_eq e0])
 
@@ -140,7 +140,7 @@ theorem ok_b1 : MidOk 64 0 slots (after b1 callS) = true ∧
     (∀ w ∈ (after b1 callS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b1 callS).reg .rdi = some (.reg .r13) ∧
     atoms (after b1 callS) [.r12, .r13, .r14, .r15, .rbx, .rbp] = true := by
-  rw [after_eq e1]; decide +kernel
+  rw [after_eq e1]; native_decide
 
 theorem exit_b1 : exec b1 callS = some (after b1 callS,
     .call NativeRustcVmX64.Vm.KeccakPi.entryLabel) := e1.trans (by rw [after_eq e1])
@@ -152,7 +152,7 @@ theorem ok_b2 : MidOk 64 8 slots (after b2 rhoS) = true ∧ (after b2 rhoS).mem 
         (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 9))) ∧
     (after b2 rhoS).reg .rdx = some (.lit 0) ∧
     atoms (after b2 rhoS) [.r12, .r13, .r14, .r15, .rbx, .rbp] = true := by
-  rw [after_eq e2]; decide +kernel
+  rw [after_eq e2]; native_decide
 
 theorem exit_b2 : exec b2 rhoS = some (after b2 rhoS, .fall) := e2.trans (by rw [after_eq e2])
 
@@ -168,7 +168,7 @@ theorem ok_b3 : (after b3 copyS).reg .rsp = some (.reg .rsp) ∧
       findWrite 1 (24 + t) (after b3 copyS).mem = some (.loadx 0 0 (bytePosS (.bin .add .W64 (.reg .rcx) (.lit 1))) 8, t) ∧
       findWrite 1 (32 + t) (after b3 copyS).mem = some (.loadx 0 8 (bytePosS (.bin .add .W64 (.reg .rcx) (.lit 1))) 8, t) ∧
       findWrite 1 (40 + t) (after b3 copyS).mem = some (.loadx 0 16 (bytePosS (.bin .add .W64 (.reg .rcx) (.lit 1))) 8, t)) := by
-  rw [after_eq e3]; decide +kernel
+  rw [after_eq e3]; native_decide
 
 theorem exit_b3 : exec b3 copyS = some (after b3 copyS,
     .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 48) (.reg .rdx)) (.lit 1536)).not
@@ -178,7 +178,7 @@ theorem ok_b4 : regOk (after b4 regsS) = true ∧
     atoms (after b4 regsS) [.r12, .r14, .rbp, .rbx] = true ∧
     (after b4 regsS).reg .r13 = some (.bin .add .W64 (.reg .r13) (.lit 1)) ∧
     (after b4 regsS).reg .r15 = some (.bin .add .W64 (.lit 1536) (.reg .r15)) := by
-  rw [after_eq e4]; decide +kernel
+  rw [after_eq e4]; native_decide
 
 theorem exit_b4 : exec b4 regsS = some (after b4 regsS,
     .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.lit 1)) (.lit 25)).not
@@ -192,11 +192,11 @@ theorem ok_zero : ∀ b ∈ [b5, b7, b9, b11, b13], (exec b regsS).map (fun p �
   intro b hb
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl | rfl
-  · rw [e5]; decide +kernel
-  · rw [e7]; decide +kernel
-  · rw [e9]; decide +kernel
-  · rw [e11]; decide +kernel
-  · rw [e13]; decide +kernel
+  · rw [e5]; native_decide
+  · rw [e7]; native_decide
+  · rw [e9]; native_decide
+  · rw [e11]; native_decide
+  · rw [e13]; native_decide
 
 theorem ok_cols : (exec b6 (colS 0)).map (fun p ↦ (colOk 0 p.1, p.2)) = some (true, .cond
       (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.reg .rax)) (.lit 1536)).not
@@ -213,12 +213,12 @@ theorem ok_cols : (exec b6 (colS 0)).map (fun p ↦ (colOk 0 p.1, p.2)) = some (
     (exec b14 (colS 4)).map (fun p ↦ (colOk 4 p.1, p.2)) = some (true, .cond
       (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.reg .rax)) (.lit 1536)).not
       NativeRustcVmX64.Vm.LinearTranspose.label_13) := by
-  rw [e6, e8, e10, e12, e14]; decide +kernel
+  rw [e6, e8, e10, e12, e14]; native_decide
 
 theorem ok_b15 : regOk (after b15 regsS) = true ∧ atoms (after b15 regsS) [.r14, .rbp, .rbx] = true ∧
     (after b15 regsS).reg .rsi = some (.lit 14757395258967641293) ∧
     (after b15 regsS).reg .rdi = some (.lit 6144) ∧ (after b15 regsS).reg .rcx = some (.lit 0) := by
-  rw [after_eq e15]; decide +kernel
+  rw [after_eq e15]; native_decide
 
 theorem exit_b15 : exec b15 regsS = some (after b15 regsS, .fall) := e15.trans (by rw [after_eq e15])
 
@@ -229,7 +229,7 @@ theorem ok_b16 : ∀ l, l < 25 → (exec b16 (s16 l)).map (fun p ↦ (p.2, regOk
     p.1.reg .r8 == some (.lit 16) && p.1.reg .r9 == some (.lit 1) &&
     isAddLit (p.1.reg .rdx) .r14 (1536 * ((l % 5 + 1) % 5)) &&
     isAddLit (p.1.reg .rax) .r14 (1536 * ((l % 5 + 4) % 5)))) = some (.fall, true) := by
-  decide +kernel
+  native_decide
 
 theorem ok_b17 : (after b17 outS).reg .rsp = some (.reg .rsp) ∧
     atoms (after b17 outS) [.rdx, .rsi, .rdi, .rcx, .r14, .rbp, .rbx] = true ∧
@@ -240,7 +240,7 @@ theorem ok_b17 : (after b17 outS).reg .rsp = some (.reg .rsp) ∧
     (∀ t < 8, findWrite 3 t (after b17 outS).mem = some (outW 0, t) ∧
       findWrite 3 (8 + t) (after b17 outS).mem = some (outW 8, t) ∧
       findWrite 3 (16 + t) (after b17 outS).mem = some (outW 16, t)) := by
-  rw [after_eq e17]; decide +kernel
+  rw [after_eq e17]; native_decide
 
 theorem exit_b17 : exec b17 outS = some (after b17 outS,
     .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.reg .r8)) (.lit 1552)).not
@@ -251,14 +251,14 @@ theorem ok_b18 : regOk (after b18 regsS) = true ∧
     (after b18 regsS).reg .rcx = some (.bin .add .W64 (.reg .rcx) (.lit 1)) ∧
     (after b18 regsS).reg .rbx = some (.bin .add .W64 (.lit 1536) (.reg .rbx)) ∧
     (after b18 regsS).reg .rbp = some (.bin .add .W64 (.lit 1536) (.reg .rbp)) := by
-  rw [after_eq e18]; decide +kernel
+  rw [after_eq e18]; native_decide
 
 theorem exit_b18 : exec b18 regsS = some (after b18 regsS,
     .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 25)).not
       NativeRustcVmX64.Vm.LinearTranspose.label_16) := e18.trans (by rw [after_eq e18])
 
 theorem ok_b19 : EpiOk 64 slots (after b19 callS) = true ∧ (after b19 callS).mem = [] := by
-  rw [after_eq e19]; decide +kernel
+  rw [after_eq e19]; native_decide
 
 theorem exit_b19 : exec b19 callS = some (after b19 callS, .ret (.load 0 64 8)) :=
   e19.trans (by rw [after_eq e19])

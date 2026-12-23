@@ -30,21 +30,21 @@ theorem pushKeys (rows : List ℕ) :
   have e : (vtPushBlocks rows).map Hints.blockKey = (vtPushBlocks []).map Hints.blockKey := by
     simp only [vtPushBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
-  decide +kernel
+  native_decide
 
 theorem pullKeys (rows : List ℕ) :
     [0, 1, 2] ++ (vtPullBlocks rows).map Hints.blockKey = keysP := by
   have e : (vtPullBlocks rows).map Hints.blockKey = (vtPullBlocks []).map Hints.blockKey := by
     simp only [vtPullBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
-  decide +kernel
+  native_decide
 
 theorem countKeys (rows : List ℕ) : (vtCountBlocks rows).map Hints.blockKey = keysC := by
   have e : (vtCountBlocks rows).map Hints.blockKey = (vtCountBlocks []).map Hints.blockKey := by
     simp only [vtCountBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
   simp only [vtCountBlocks, vt_countColumns]
-  decide +kernel
+  native_decide
 
 /-- A side's groups' run heads, its blocks sorted by offset. -/
 theorem runHeads_blockOrder (κs : List ℕ) {m : ℕ} (st kg : ℕ → ℕ) (c : ℕ) (grp : ℕ → ℕ) (hst0 : st 0 = 0)
@@ -54,9 +54,9 @@ theorem runHeads_blockOrder (κs : List ℕ) {m : ℕ} (st kg : ℕ → ℕ) (c 
     Hints.runHeads ((Hints.blockOrder κs).map grp) = ((List.range m).mergeSort (stackLe kg)).map (c + ·) :=
   runHeads_sortOff κs st kg c grp (fun i => (stackOffsets κs).1.getD i 0) hst0 hstm hmono hκ hgrp fun _ _ => rfl
 
-theorem nSideBlocks_eq : nSideBlocks = 59 := by decide +kernel
+theorem nSideBlocks_eq : nSideBlocks = 59 := by native_decide
 
-theorem nCountBlocks_eq : bgsC nCountGroups = nCountBlocks ∧ nCountBlocks = 49 := by decide +kernel
+theorem nCountBlocks_eq : bgsC nCountGroups = nCountBlocks ∧ nCountBlocks = 49 := by native_decide
 
 theorem bgs_le {j : ℕ} (hj : j < nSideGroups) : bgs (j + 1) ≤ nSideBlocks :=
   st_le_of bgs bgs_lt (show j + 1 ≤ nSideGroups by omega) le_rfl
@@ -77,7 +77,7 @@ theorem kapC_grp (lm : ℕ) (τ : ℕ → ℕ) : ∀ j < 6, ∀ x, bgsC j ≤ x 
   intro j hj x h1 h2
   have hx : x < nCountBlocks := lt_of_lt_of_le h2 (bgsC_le hj)
   obtain ⟨e1, e2⟩ := srcC_eq j hj x hx h1 h2
-  rw [show countBlock0 = 118 by decide +kernel, show countGroup0 = 18 by decide +kernel] at e1 e2
+  rw [show countBlock0 = 118 by native_decide, show countGroup0 = 18 by native_decide] at e1 e2
   rw [← vt_kapC lm τ (nCountBlocks_eq.2 ▸ hx), show vtG0 2 + j = 18 + j by simp [vtG0], vtKg, vtKap, vtKap, e1, e2]
   rfl
 
@@ -143,7 +143,7 @@ theorem blockGroupOrder_eq {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : ℕ) {
   rw [vt_layout_logMemory, vt_layout_logBytecode bc lm rows hbc, hpu, hpl, hco, sP, sQ, sC, pushKeys, pullKeys,
     countKeys]
   simp only [List.foldl_cons, List.foldl_nil, List.nil_append, k0, Nat.zero_add]
-  rw [k9, show nSideGroups = 9 by decide +kernel, hP, hQ, hC, vtGOrdW_eq, List.map_map, List.map_map, List.map_map]
+  rw [k9, show nSideGroups = 9 by native_decide, hP, hQ, hC, vtGOrdW_eq, List.map_map, List.map_map, List.map_map]
   have hc : ∀ (s c : ℕ), c + vtGm s ≤ 24 → (vtOrd lm (vtHt rows) s).map (Hints.count ∘ (c + ·)) =
       (vtOrd lm (vtHt rows) s).map (fun j => gen ^ (c + j)) := fun s c hcs =>
     List.map_congr_left fun j hj => by

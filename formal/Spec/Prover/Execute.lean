@@ -598,7 +598,7 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
             m
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
-              Nat.mod_lt _ (by decide)⟩)) m
+              Nat.mod_lt _ (by native_decide)⟩)) m
       return cells.foldl Mem.ensure m
     pure { s with pc := s.pc + 1 }
 

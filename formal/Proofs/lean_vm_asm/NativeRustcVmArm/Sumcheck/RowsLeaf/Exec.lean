@@ -90,64 +90,64 @@ sym_block run_b30 := exec b30 regS
 
 public theorem ok_b0 : Ok rowsS (after b0 rowsS) ∧ (after b0 rowsS).mem = [] ∧
     (after b0 rowsS).reg .X8 = some (.load 0 24 8) ∧ Keep (after b0 rowsS) [.X1, .X2] := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : Ok rowsS (after b1 rowsS) ∧ (after b1 rowsS).mem = [] ∧
     (after b1 rowsS).reg .X9 = some (.load 0 16 8) ∧
     (after b1 rowsS).reg .X10 = some (x8 (.reg .X8)) ∧ (after b1 rowsS).reg .X8 = some (.lit 0) ∧
     (after b1 rowsS).reg .X0 = some (.ptr 0 0) ∧ Keep (after b1 rowsS) [.X1, .X2] := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : Ok scanS (after b2 scanS) ∧ (after b2 scanS).mem = [] ∧
     Keep (after b2 scanS) [.X0, .X1, .X2, .X8, .X9, .X10] := by
-  decide +kernel
+  native_decide
 public theorem ok_b3 : Ok regS (after b3 regS) ∧ (after b3 regS).mem = [] ∧
     (after b3 regS).reg .X10 = some (.bin .sub .W64 (.reg .X10) (.lit 8)) ∧
     (after b3 regS).reg .X8 = some (.bin .add .W64 (.reg .X8) (.lit 1)) ∧
     Keep (after b3 regS) [.X0, .X1, .X2, .X9] := by
-  decide +kernel
-public theorem ok_b4 : Ok regS (after b4 regS) ∧ (after b4 regS).mem = [] := by decide +kernel
+  native_decide
+public theorem ok_b4 : Ok regS (after b4 regS) ∧ (after b4 regS).mem = [] := by native_decide
 public theorem ok_b5 : Ok rowsS (after b5 rowsS) ∧ (after b5 rowsS).mem = [] ∧
     (after b5 rowsS).reg .X10 = some (.load 0 32 8) ∧ (after b5 rowsS).reg .X9 = some (.load 0 40 8) ∧
     (after b5 rowsS).reg .X1 = some (.bin .add .W64 (.load 0 32 8) (.load 0 40 8)) ∧
     (after b5 rowsS).reg .X0 = some (.ptr 0 0) ∧ Keep (after b5 rowsS) [.X2, .X8] := by
-  decide +kernel
+  native_decide
 public theorem ok_b6 : Ok regS (after b6 regS) ∧ (after b6 regS).mem = [] ∧
     Keep (after b6 regS) [.X0, .X1, .X2, .X8, .X9, .X10] := by
-  decide +kernel
+  native_decide
 public theorem ok_set : Ok rowsS setS ∧ setS.mem = [] ∧
     setS.reg .X13 = some (.load 0 0 8) ∧
     setS.reg .X11 = some (.bin .sub .W64 (.lit 0) (.un (.shift .LSL 3) .W64 (.reg .X9))) ∧
     setS.reg .X8 = some (.lit 0) ∧ setS.reg .X0 = some (.lit 1) ∧
     setS.reg .X12 = some (.bin .add .W64 (.load 0 0 8) (.bin .sub .W64 stopS (x8 (.reg .X10)))) ∧
     setS.reg .X10 = some (x8 (.reg .X10)) ∧ Keep setS [.X1, .X2, .X9] := by
-  decide +kernel
+  native_decide
 public theorem ok_b23 : Ok regS (after b23 regS) ∧ (after b23 regS).mem = [] ∧
     Keep (after b23 regS) [.X0, .X1, .X2, .X8, .X9, .X10, .X11, .X12] := by
-  decide +kernel
+  native_decide
 public theorem ok_b24 : Ok regS (after b24 regS) ∧ (after b24 regS).mem = [] ∧
     Keep (after b24 regS) [.X0, .X1, .X2, .X8, .X9, .X10, .X11, .X12] := by
-  decide +kernel
+  native_decide
 public theorem ok_b25 : Ok copyS (after b25 copyS) ∧
     (∀ t < 8, findWrite 1 (0 + t) (after b25 copyS).mem = some (le8 0 0, t)) ∧
     (∀ w ∈ (after b25 copyS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) ∧
     (after b25 copyS).reg .X11 = some (.bin .add .W64 (.reg .X11) (.lit 8)) ∧
     (after b25 copyS).reg .X8 = some (.bin .add .W64 (.reg .X8) (.lit 1)) ∧
     Keep (after b25 copyS) [.X0, .X1, .X2, .X9, .X10, .X12] := by
-  decide +kernel
+  native_decide
 public theorem ok_b22 : Ok zeroS (after b22 zeroS) ∧
     (∀ t < 8, findWrite 0 (0 + t) (after b22 zeroS).mem = some (.lit 0, t)) ∧
     (∀ w ∈ (after b22 zeroS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b22 zeroS).reg .X11 = some (.bin .add .W64 (.reg .X11) (.lit 8)) ∧
     (after b22 zeroS).reg .X8 = some (.bin .add .W64 (.reg .X8) (.lit 1)) ∧
     Keep (after b22 zeroS) [.X0, .X1, .X2, .X9, .X10, .X12] := by
-  decide +kernel
+  native_decide
 public theorem ok_b26 : Ok regS (after b26 regS) ∧ (after b26 regS).mem = [] ∧
-    Keep (after b26 regS) [.X0, .X1] := by decide +kernel
+    Keep (after b26 regS) [.X0, .X1] := by native_decide
 public theorem ok_b10 : Ok regS (after b11 (after b10 regS)) ∧ (after b11 (after b10 regS)).mem = [] ∧
-    (after b11 (after b10 regS)).reg .X0 = some (.lit 0) := by decide +kernel
+    (after b11 (after b10 regS)).reg .X0 = some (.lit 0) := by native_decide
 public theorem ok_b11 : Ok regS (after b11 regS) ∧ (after b11 regS).mem = [] ∧
-    Keep (after b11 regS) [.X0, .X1] := by decide +kernel
+    Keep (after b11 regS) [.X0, .X1] := by native_decide
 public theorem ok_b30 : Ok regS (after b30 regS) ∧ (after b30 regS).mem = [] ∧
-    (after b30 regS).reg .X0 = some (.lit 1) ∧ Keep (after b30 regS) [.X1] := by decide +kernel
+    (after b30 regS).reg .X0 = some (.lit 1) ∧ Keep (after b30 regS) [.X1] := by native_decide
 
 public theorem exit_b0 : exec b0 rowsS = some (after b0 rowsS,
     .cond (.cmp .eq .W64 (.load 0 24 8) (.lit 0)) NativeRustcVmArm.Vm.RowsLeaf.label_9) :=

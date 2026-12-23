@@ -59,12 +59,12 @@ def l5Seg (ex es : ℕ) (px ps : List Pop) (defer : List E) (da : E × E) : List
 
 theorem l5_popS : (l5Pre ++ [l5Tail]).filterMap Stmt.popS = [some ("child_meta", .stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]), none, none,
     some ("child_defer", .heap (.n (val% «main_loop4» "carried")) 0 24), some ("child_da", .heap (.n (val% «main_loop4» "child_da")) 0 2), none, none] := by
-  decide +kernel
+  native_decide
 
 theorem l5_chk : l5Pre.all Digest.Stmt.flat = true ∧ monoIs (atomsIn l5Pre) (.n (val% «main_loop4» "carried")) (.n (val% «main_loop4» "child_carried")) (.n (val% «main_loop4» "xc")) 24 = true ∧
     monoIs (atomsIn l5Pre) (.n (val% «main_loop4» "child_da")) (.n (val% «main_loop4» "da_digests")) (.n (val% «main_loop4» "xc")) 2 = true ∧ genMulOk (atomsIn l5Pre) (.n (val% «main_loop4» "s20#4")) (.n (val% «main_loop4» "xc")) = true ∧
     genMulOk (atomsIn l5Pre) (.n (val% «main_loop4» "s20#1")) (.n (val% «main_loop4» "xc")) = true ∧ (atomsIn l5Pre).any (isAddAt (.n (val% «main_loop4» "s20#2")) (.n (val% «main_loop4» "s20#1")) (.n (val% «main_loop4» "bound"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- A heap destination through `g^a` of a run the memory holds reads the run. -/
 theorem l5_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L : List E} (h : ReadsAt rd (gen ^ a) L) :
@@ -136,7 +136,7 @@ theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.Matr
         t.Valid coreProgram rd args rets → t.pops coreProgram rd = daPopsW z w)
       (dvB fs SB SK w.rows.length (wLog w)) := by
   have hr1 := hw.1
-  have hr : w.rows.length ≤ 1024 := le_trans hw.2.1 (by decide)
+  have hr : w.rows.length ≤ 1024 := le_trans hw.2.1 (by native_decide)
   have hL : 2 ^ wLog w = LeanDa.maxRows := rfl
   have hsl := wSyms_len hw
   rw [opens_eq hw]
@@ -580,10 +580,10 @@ theorem l6_chk : l6Pre.all Digest.Stmt.flat = true ∧
     genMulOk (atomsIn l6Pre) (.n (val% «main_loop5» "s3#1")) (.n (val% «main_loop5» "xc")) = true ∧
     (atomsIn l6Pre).any (isAddAt (.n (val% «main_loop5» "s3#2")) (.n (val% «main_loop5» "s3#1"))
       (.n (val% «main_loop5» "#0[1]"))) = true := by
-  decide +kernel
+  native_decide
 
 /-- `main_loop5`'s body pops no entry. -/
-theorem l6_popS : (l6Pre ++ [l6Tail]).filterMap Stmt.popS = [none, none] := by decide +kernel
+theorem l6_popS : (l6Pre ++ [l6Tail]).filterMap Stmt.popS = [none, none] := by native_decide
 
 /-- **A valid tree of `L6From` pops the children's `verify_sub` entries in order**, `verify_sub`'s trees popping
 `pv` stream by stream. -/

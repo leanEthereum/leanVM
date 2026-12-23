@@ -60,19 +60,19 @@ theorem ClaimCore.keep {m0 L w sp pt tv beta d d'} (h : ClaimCore m0 L w sp pt t
   have hp : BufEWAt d' (off (loc m0 2088) 72) busPointCap pt.toList := by
     rw [off_off]
     exact NativeRustcVm.Layout.BufEWAt.of_same (by simpa only [off_off] using h.gkr.point)
-      (hs' (o := 2160) (n := 1520) (by decide) (by decide)) (by decide)
-  exact ⟨NativeRustcVm.Layout.WordAt.of_same h.wordBus (hs.sameIn i0 (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.wordT (hs.sameIn i1 (by decide) (by decide)) le_rfl,
-    BusLayoutWAt.of_same h.push (hs' (by decide) (by decide)),
-    BusLayoutWAt.of_same h.pull (hs' (by decide) (by decide)),
-    BusLayoutWAt.of_same h.count (hs' (by decide) (by decide)),
-    NativeRustcVm.Tables.EWsAt.of_same h.weights (hs' (n := 384) (by decide) (by decide))
+      (hs' (o := 2160) (n := 1520) (by native_decide) (by native_decide)) (by native_decide)
+  exact ⟨NativeRustcVm.Layout.WordAt.of_same h.wordBus (hs.sameIn i0 (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.WordAt.of_same h.wordT (hs.sameIn i1 (by native_decide) (by native_decide)) le_rfl,
+    BusLayoutWAt.of_same h.push (hs' (by native_decide) (by native_decide)),
+    BusLayoutWAt.of_same h.pull (hs' (by native_decide) (by native_decide)),
+    BusLayoutWAt.of_same h.count (hs' (by native_decide) (by native_decide)),
+    NativeRustcVm.Tables.EWsAt.of_same h.weights (hs' (n := 384) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.wsz]), h.wsz,
-    NativeRustcVm.Tables.EWsAt.of_same h.slot (hs' (n := 96) (by decide) (by decide))
+    NativeRustcVm.Tables.EWsAt.of_same h.slot (hs' (n := 96) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.ssz]), h.ssz,
-    NativeRustcVm.Layout.EWAt.of_same h.betaAt (hs' (n := 24) (by decide) (by decide)) le_rfl,
+    NativeRustcVm.Layout.EWAt.of_same h.betaAt (hs' (n := 24) (by native_decide) (by native_decide)) le_rfl,
     ⟨h.gkr.values_size, NativeRustcVm.Tables.EWsAt.of_same h.gkr.values
-      (hs' (n := 72) (by decide) (by decide)) (by rw [Array.length_toList, h.gkr.values_size]), hp⟩⟩
+      (hs' (n := 72) (by native_decide) (by native_decide)) (by rw [Array.length_toList, h.gkr.values_size]), hp⟩⟩
 
 /-- The registers through the pushes: the two point-prefix lengths, the point and `t`. -/
 structure ClaimRegs (m0 : MachineData) (L : LayoutW) (pt : Array EW) (d : MachineData) : Prop where
@@ -114,16 +114,16 @@ theorem ClaimMem.keep {m0 L w sp pt tv mem beta mf bf d d'}
     ClaimMem m0 L w sp pt tv mem beta mf bf d' := by
   have hc : KeepIv coreIv m0 d d' := fun j ⟨p, hp, hl, hh⟩ ↦ hs j ⟨p, List.mem_append_left _ hp, hl, hh⟩
   exact ⟨h.toClaimCore.keep hc,
-    NativeRustcVm.Layout.WordAt.of_same h.wordCl (hs.sameIn (lo := 96) (hi := 104) (by simp) (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.pointLen (hs.sameIn (lo := 112) (hi := 128) (by simp) (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.pointPtr (hs.sameIn (lo := 112) (hi := 128) (by simp) (by decide) (by decide)) le_rfl,
+    NativeRustcVm.Layout.WordAt.of_same h.wordCl (hs.sameIn (lo := 96) (hi := 104) (by simp) (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.WordAt.of_same h.pointLen (hs.sameIn (lo := 112) (hi := 128) (by simp) (by native_decide) (by native_decide)) le_rfl,
+    NativeRustcVm.Layout.WordAt.of_same h.pointPtr (hs.sameIn (lo := 112) (hi := 128) (by simp) (by native_decide) (by native_decide)) le_rfl,
     NativeRustcVm.Tables.EWsAt.of_same h.memory
-      (hs.sameIn (lo := 336) (hi := 408) (n := 72) (by simp) (by decide) (by decide))
+      (hs.sameIn (lo := 336) (hi := 408) (n := 72) (by simp) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.msz]), h.msz,
     NativeRustcVm.Layout.EWAt.of_same h.mfAt
-      (hs.sameIn (lo := 192) (hi := 240) (n := 24) (by simp) (by decide) (by decide)) le_rfl,
+      (hs.sameIn (lo := 192) (hi := 240) (n := 24) (by simp) (by native_decide) (by native_decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same h.bfAt
-      (hs.sameIn (lo := 192) (hi := 240) (n := 24) (by simp) (by decide) (by decide)) le_rfl⟩
+      (hs.sameIn (lo := 192) (hi := 240) (n := 24) (by simp) (by native_decide) (by native_decide)) le_rfl⟩
 
 structure ClSt (a : NativeRustcVm.Region) (L : LayoutW) (m0 : MachineData) (w sp pt tv mem : Array EW)
     (beta mf bf : EW) (s : TState) (claims : Array ColumnClaimW) (d : MachineData) : Prop where
@@ -188,7 +188,7 @@ theorem clOutFrame (h : VerifyBusBalancePre a s0 L m0) {j : Nat} (hj : j < 7088)
     ¬outs m0 (loc m0 j) := by
   intro ho
   exact outs_not_frame h _ ho (by
-    have hh := loc_inR (pre_stack h) (o := 0) (n := 7096) (Nat.zero_le j) (by omega) (by decide)
+    have hh := loc_inR (pre_stack h) (o := 0) (n := 7096) (Nat.zero_le j) (by omega) (by native_decide)
     simpa only [loc, off_zero] using hh)
 
 /-- The transcript and a local interval are the only non-stack writes of a scalar call. -/

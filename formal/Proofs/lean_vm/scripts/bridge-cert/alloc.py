@@ -611,10 +611,10 @@ def gen():
             if not pair.windowed(ctxs[k][2]):
                 # the function's checks by index from its `FnChk` and jump cells' check (`bridge_chk%`) at once, which
                 # every family's assembly reads (`pair.by_index`)
-                body.append(f'theorem len{j} : Data.adviceFn{j}.2.1 = Fn.«{k}».code.instructionCount := by decide +kernel\n')
+                body.append(f'theorem len{j} : Data.adviceFn{j}.2.1 = Fn.«{k}».code.instructionCount := by native_decide\n')
                 body.append(f'theorem bok{j} : Bridge.AllocJ {j} ∧ Bridge.FrJ {j} ∧ Bridge.WitJ {j} ∧ Bridge.PairJ {j} ∧ '
                             f'Bridge.jcData {j} = true := Bridge.bridgeJ_of_fnChk Checked.code{j} Checked.core{j} Checked.cert{j} '
-                            f'{pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».chk.1 Fn.«{k}».chk.2 (by decide) len{j}\n')
+                            f'{pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».chk.1 Fn.«{k}».chk.2 (by native_decide) len{j}\n')
                 continue
             body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
                         f'Bridge.ProgAl.tab{j} rfl {fe} {pair.link_facts(k, ctxs[k][2], ["frOk"])}\n')

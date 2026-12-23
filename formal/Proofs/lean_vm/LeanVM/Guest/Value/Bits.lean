@@ -75,7 +75,7 @@ theorem bitsVal_testBit {N n : ℕ} (hN : N < 2 ^ n) : bitsVal N.testBit n = N :
   rw [testBit_bitsVal]
   by_cases hi : i < n
   · simp [hi]
-  · simp [hi, Nat.testBit_lt_two_pow (lt_of_lt_of_le hN (Nat.pow_le_pow_right (by decide)
+  · simp [hi, Nat.testBit_lt_two_pow (lt_of_lt_of_le hN (Nat.pow_le_pow_right (by native_decide)
       (Nat.le_of_not_lt hi)))]
 
 /-- Bits that agree below `n` have the same integer. -/
@@ -190,7 +190,7 @@ theorem gen_pow_inj {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1)
 theorem gen_pow_eq_one_iff {a : ℕ} (ha : a < 2 ^ 64 - 1) : gen ^ a = 1 ↔ a = 0 := by
   constructor
   · intro h
-    exact gen_pow_inj ha (by decide) (h.trans (pow_zero gen).symm)
+    exact gen_pow_inj ha (by native_decide) (h.trans (pow_zero gen).symm)
   · rintro rfl
     exact pow_zero gen
 
@@ -206,7 +206,7 @@ theorem g_power_of_word_spec {n : ℕ} (hn : n ≤ 63) {b : ℕ → E} (hb : ∀
     exact Finset.sum_congr rfl fun j hj ↦ by
       rw [Nat.zero_add, coordBasis_of_lt (by have := Finset.mem_range.mp hj; omega)]
   obtain ⟨N, hN, hv, hbits⟩ := bits_of_reconstruct hb hsum
-  have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by decide) (by omega))
+  have hN64 : N < 2 ^ 64 := lt_of_lt_of_le hN (Nat.pow_le_pow_right (by native_decide) (by omega))
   rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hN64] at hv
   subst hv
   have hk : kToNat ((eOfNat N).limb 0) = N := by
@@ -265,7 +265,7 @@ theorem verify_log2_ceil_sound {W L floor : ℕ} (hW : W < 2 ^ 64) (hL : L < 64)
     (h3 : L ≠ floor → L ≠ 0 →
       (eOfNat (W % 2 ^ (L - 1)) + eOfNat W) * (eOfNat W + eOfNat (2 ^ (L - 1))) ≠ 0) :
     L = max floor (log2Ceil W) := by
-  have hpow : ∀ j, j < 64 → 2 ^ j < 2 ^ 64 := fun j hj ↦ Nat.pow_lt_pow_right (by decide) hj
+  have hpow : ∀ j, j < 64 → 2 ^ j < 2 ^ 64 := fun j hj ↦ Nat.pow_lt_pow_right (by native_decide) hj
   refine log2Ceil_certified hfl ?_ ?_
   · rcases mul_eq_zero.mp h2 with h | h
     · exact le_of_lt ((high_eq_zero_iff hW).mp h)

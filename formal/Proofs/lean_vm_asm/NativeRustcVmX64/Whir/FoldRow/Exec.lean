@@ -65,8 +65,8 @@ public theorem entry_writes : (∀ p ∈ slots, p.1 + 8 ≤ frameBytes ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after prologue entryS).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after prologue entryS).reg r = some (.reg r)) ∧
     (∀ w ∈ (after prologue entryS).mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes) ∧
-    (after prologue entryS).reg .rsp = some (.ptr 0 8) := by decide +kernel
+    (after prologue entryS).reg .rsp = some (.ptr 0 8) := by native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 96 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide
+public theorem slots_ok : ∀ p ∈ slots, 96 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by native_decide
 
 end NativeRustcVmX64.Whir.FoldRow

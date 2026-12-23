@@ -180,7 +180,7 @@ theorem ok_call (t : RelRegOrMem) : OpOk env (.call t : Operation w) := by
     have := env.ret.isLt
     omega
   obtain ⟨hl8, -⟩ := hm₂.loadOne hwf
-    (SState.storeAt_loadOne hS (slots_mkSub64 _ _ _ _) (by decide)) (by decide)
+    (SState.storeAt_loadOne hS (slots_mkSub64 _ _ _ _) (by native_decide)) (by native_decide)
   rw [← hm₂.regs .rsp _ hreg, eval_mkBytes] at hl8
   change _ = some ((bytesOf env.ret 0 8).toNat : Int) at hl8
   rw [hb] at hl8

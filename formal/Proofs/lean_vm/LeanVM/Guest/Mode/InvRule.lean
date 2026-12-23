@@ -48,7 +48,7 @@ theorem Below.main_fp {Ks : List Cert} {Km : Cert} {m : Mem} {a : Act} {rest : L
     (h : Below Ct Q Ks Km m a rest) (hm : a.K.F.main = true) : a.fp = 0 := by
   rcases rest with _ | ⟨b, rest⟩
   · exact h.2.2
-  · exact absurd hm (by rw [h.1]; decide)
+  · exact absurd hm (by rw [h.1]; native_decide)
 
 /-- **A step in the frame**: the top activation at another offset. -/
 theorem stack_move {Ks : List Cert} {Km : Cert} {s s' : St} {a : Act} {rest : List Act}

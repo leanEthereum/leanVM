@@ -27,7 +27,7 @@ private theorem mul_arg {m c : MachineData} {a : BitVec 64} (hS : StackOk m mleS
     (hsp : rspOf c = fb m) (hk : Kept m.dmem c.dmem) (h : MulArg m a) : EWArgOk c a ewMulStack := by
   rcases h with ⟨o, h₁, h₂, rfl⟩ | ⟨hr, ho⟩
   · exact ewArgOk_local hS call_le h₁ h₂ hsp hk
-  · exact ewArgOk_offStack hS call_le (by decide) hsp hk hr ho
+  · exact ewArgOk_offStack hS call_le (by native_decide) hsp hk hr ho
 
 variable [Host] {p : Nat}
 
@@ -64,13 +64,13 @@ private theorem mul_local (hmul : MulSpec) {m : MachineData} {s : MachineState}
   have hB' : reg c.data .rdx = b := (hc.regs .rdx _ h₂).trans hz
   have hcsp : rspOf c.data = fb m := (hc.regs .rsp _ hsp).trans (ptr0 (env := env) (r := 0) rfl)
   have hl := fun q hq ↦ hc.kept hwf q (hb.kept q hq)
-  have hcs := callStackOk hS call_le (F := 1760) (by decide) hcsp hl
+  have hcs := callStackOk hS call_le (F := 1760) (by native_decide) hcsp hl
   have hca := mul_arg hS hcsp hl ha
   have hcb := mul_arg hS hcsp hl hB
-  have hco := ewArgOk_offStack hS call_le (F := 1760) (C := ewMulStack) (by decide) hcsp hl ho.1 ho.2
+  have hco := ewArgOk_offStack hS call_le (F := 1760) (C := ewMulStack) (by native_decide) hcsp hl ho.1 ho.2
   have hframe : (fb m).toNat + 1768 ≤ 2 ^ 64 := frame_noWrap (stackOk_mono hS frame_le)
   have hpush : ∀ q, Written env S q → InRange (fb m) 8 q :=
-    fun _ h ↦ written_region0 rfl hwf (by decide) hw h
+    fun _ h ↦ written_region0 rfl hwf (by native_decide) hw h
   have hbefore {x : BitVec 64} (hx : EWArgOk c.data x ewMulStack) : ewOf c.data.dmem x = ewOf s.data.dmem x := by
     have hret : Apart x 24 (fb m) 8 := by
       have hh := hx.2.2
@@ -83,7 +83,7 @@ private theorem mul_local (hmul : MulSpec) {m : MachineData} {s : MachineState}
     exact not_inRange_of_apart hret hx.2.1 (by unfold NoWrap; omega) hl (hpush _ hw')
   have hslt : ∀ x ∈ mleSlots, 112 ≤ x.1 ∧ x.1 + 8 ≤ 1760 := fun x hx ↦
     ⟨by have := (slots_ok x hx).1; omega, (slots_ok x hx).2⟩
-  refine Body.callEW (L := 112) hmul hb hS call_le (by decide) (by decide) hslt hwf hm hc hcp
+  refine Body.callEW (L := 112) hmul hb hS call_le (by native_decide) (by native_decide) hslt hwf hm hc hcp
     (by rw [free_slots]; rfl) hsp (fun x hx ↦ ⟨(hw x hx).1, by have := (hw x hx).2; omega⟩)
     (fun hRsp hKept hStack ↦ by
       rw [EWMulPre, hd, hA, hB']
@@ -114,16 +114,16 @@ private theorem mul_local (hmul : MulSpec) {m : MachineData} {s : MachineState}
       · intro hh
         exact not_inRange_above hl (by omega) (hpush _ hh)
     · have hOut : Apart (out m) 24 (atOff (fb m) o) 24 :=
-        apart_symm (frame_off hS (by omega) (by decide) ho.2)
+        apart_symm (frame_off hS (by omega) (by native_decide) ho.2)
       refine NativeRustcVm.ewOf_congr fun l hl ↦ ?_
       have hret : Apart (out m) 24 (fb m) 8 := by
-        have ha := frame_off hS (o := 0) (n := 8) (by decide) (by decide) ho.2
+        have ha := frame_off hS (o := 0) (n := 8) (by native_decide) (by native_decide) ho.2
         simpa only [atOff, add_ofNat_zero] using apart_symm ha
       refine (hchange _ ?_).trans (hc.get?_mem0 hwf ?_)
       · intro hh
         rcases hh with hh | hh
         · rw [hd] at hh
-          exact not_inRange_of_apart hOut ho.1.2 (frame_piece hS hb.kept (by omega) (by decide)).2 hl hh
+          exact not_inRange_of_apart hOut ho.1.2 (frame_piece hS hb.kept (by omega) (by native_decide)).2 hl hh
         · exact not_inRange_of_apart (apart_mono hco.2.2 (Nat.le_add_right _ _)) ho.1.2
             (by
               have hs := hcs.1
@@ -141,7 +141,7 @@ private theorem sum_val {m s t : MachineData} {S : SState}
     (h₁ : stored S 1 8 (.bin .xor .W64 (.load 0 24 8) (.load 0 96 8)))
     (h₂ : stored S 1 16 (.bin .xor .W64 (.load 0 32 8) (.load 0 104 8))) :
     EWAt t.dmem (out m) (y + x) := by
-  have hv := triple hm (r := 1) (o := 0) rfl (by decide) h₀ h₁ h₂
+  have hv := triple hm (r := 1) (o := 0) rfl (by native_decide) h₀ h₁ h₂
   simp only [atOff, add_ofNat_zero, eval_xor, eval_load, ewArg_xor] at hv
   have ex := ewOf_loads (sumEnv m s) 0 16
   have ey := ewOf_loads (sumEnv m s) 0 88
@@ -171,13 +171,13 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
   have hk : k < 64 := Nat.lt_trans hI.hk hI.lt
   have hpoint : Readable m (coord m k) 24 := elem_mapped hP.1 (fun _ h ↦ h) hI.hk
   have hpointOff := elem_offStack hP.1 hP.2 hI.hk
-  have h0 := frame_piece hS hI.fr.body.kept (o := 0) (n := 112) (by decide) (by decide)
+  have h0 := frame_piece hS hI.fr.body.kept (o := 0) (n := 112) (by native_decide) (by native_decide)
   have a01 := frame_apart hS (o := 0) (n := 112) (o' := 112 + k) (n' := 1)
-    (by omega) (by omega) (by decide) (by decide)
-  have a02 := frame_off hS (o := 0) (n := 112) (by decide) (by decide) hpointOff
+    (by omega) (by omega) (by native_decide) (by native_decide)
+  have a02 := frame_off hS (o := 0) (n := 112) (by native_decide) (by native_decide) hpointOff
   simp only [atOff, add_ofNat_zero] at h0 a01 a02
-  have hwf : env.WF := wf3 h0 (frame_piece hS hI.fr.body.kept (by omega) (by decide))
-    (elem_mapped hP.1 hI.fr.body.kept hI.hk) a01 a02 (frame_off hS (by omega) (by decide) hpointOff)
+  have hwf : env.WF := wf3 h0 (frame_piece hS hI.fr.body.kept (by omega) (by native_decide))
+    (elem_mapped hP.1 hI.fr.body.kept hI.hk) a01 a02 (frame_off hS (by omega) (by native_decide) hpointOff)
   have hm : Match env prepS s.data := match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
     ⟨hI.fr.body.rsp, hI.r14.trans (ptr0 (env := env) (r := 1) rfl).symm,
       hI.rbp.trans (ptr0 (env := env) (r := 2) rfl).symm, trivial⟩ trivial trivial trivial
@@ -221,7 +221,7 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
     rw [frame_add_nat hS h₂] at hl hh
     rcases hx with rfl | rfl <;> dsimp only at hl hh <;> omega
   have hf : t.data.dmem.get? (flag m k) = some 0 := by
-    have h := byte_of_write ht (r := 1) (o := 0) (v := 0) rfl (by decide) (by decide)
+    have h := byte_of_write ht (r := 1) (o := 0) (v := 0) rfl (by native_decide) (by native_decide)
     rw [show byteOf 0#64 0 = 0 from rfl] at h
     simpa only [atOff, add_ofNat_zero] using h
   have hpendVal : ewOf t.data.dmem (pending m k) = ewOf s.data.dmem (pending m k) := by
@@ -231,7 +231,7 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
   have hPk : ewOf s.data.dmem (coord m k) = (pts m)[k]'(by simpa only [NativeRustcVm.length_ewsOf] using hI.hk) :=
     elem_of_apart hI.fr.body.same hS hP.1.2 hP.2 (apart_symm hAP) ho.1.2 hI.hk
   have htemp : ewOf t.data.dmem (atOff (fb m) 16) = 1 + ewOf s.data.dmem (coord m k) := by
-    have hv := NativeRustcVm.ewOf_of_ewAt (triple ht (r := 0) (o := 16) rfl (by decide)
+    have hv := NativeRustcVm.ewOf_of_ewAt (triple ht (r := 0) (o := 16) rfl (by native_decide)
       (by decide : stored _ _ _ (.bin .xor .W64 (.load 2 0 8) (.lit 1)))
       (by decide : stored _ _ _ (.load 2 8 8)) (by decide : stored _ _ _ (.load 2 16 8)))
     have he := ewOf_loads env 2 0
@@ -241,7 +241,7 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
     rfl
   have hout : ewOf t.data.dmem (out m) = ewOf s.data.dmem (out m) := by
     have hoff : Apart (atOff (fb m) 0) 1768 (out m) 24 :=
-      frame_off hS (by decide) (by decide) ho.2
+      frame_off hS (by native_decide) (by native_decide) ho.2
     simp only [atOff, add_ofNat_zero] at hoff
     unfold Apart at hoff
     refine NativeRustcVm.ewOf_congr fun j hj ↦ ht.get?_mem0 hwf fun hw ↦ ?_
@@ -251,13 +251,13 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
     unfold NoWrap at hn
     rw [toNat_add_ofNat _ _ (by omega)] at hl hh
     rcases hx with rfl | rfl <;> dsimp only at hl hh <;> omega
-  have hregs := regs_eq_of hm ht (rs := calleeRegs) (by decide)
+  have hregs := regs_eq_of hm ht (rs := calleeRegs) (by native_decide)
   have hnext : p + b9Offset + prep.length + firstCall.length = p + b10Offset := by
     rw [Nat.add_assoc (p + b9Offset), show prep.length + firstCall.length = b9.length from rfl,
       Nat.add_assoc, b9_next]
-  refine mul_local hmul hS ho hb hpt hsplit.2 run_firstCall rfl rfl rfl rfl (by decide)
-    (by decide) (o := 88) (by decide) (by decide)
-    (.inl ⟨176 + 24 * k, by omega, by omega, rfl⟩) (.inl ⟨16, by decide, by decide, rfl⟩)
+  refine mul_local hmul hS ho hb hpt hsplit.2 run_firstCall rfl rfl rfl rfl (by native_decide)
+    (by native_decide) (o := 88) (by native_decide) (by native_decide)
+    (.inl ⟨176 + 24 * k, by omega, by omega, rfl⟩) (.inl ⟨16, by native_decide, by native_decide, rfl⟩)
     (eval_ptr (r := 0) rfl)
     ((hregs .r15 (mem_calleeRegs rfl)).trans hI.r15) ((hregs .r12 (mem_calleeRegs rfl)).trans hI.fr.r12)
     fun u hup hu hprod1 hregs1 hkeep1 hout1 ↦ ?_
@@ -266,7 +266,7 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
   have hreg1 (r : Reg64) (hr : calleeSaved r = true) : reg u.data r = reg s.data r :=
     (hregs1 r hr).trans (hregs r (mem_calleeRegs hr))
   refine mul_local hmul hS ho hu hup (place hp b10_in_code) run_secondCall rfl rfl rfl rfl
-    (by decide) (by decide) (o := 16) (by decide) (by decide)
+    (by native_decide) (by native_decide) (o := 16) (by native_decide) (by native_decide)
     (.inr ho) (.inr ⟨hpoint, hpointOff⟩)
     ((hreg1 .r12 rfl).trans hI.fr.r12) ((hreg1 .rbx rfl).trans hI.fr.rbx)
     ((hreg1 .rbp rfl).trans hI.rbp) fun v hvp hv hprod2 hregs2 hkeep2 _ ↦ ?_
@@ -285,12 +285,12 @@ theorem pair_step (hp : Placed code p) (hmul : MulSpec) {m : MachineData} {i k :
     ⟨hv.rsp, ((hreg2 .rbx rfl).trans hI.fr.rbx).trans (ptr0 (env := env') (r := 1) rfl).symm, trivial⟩
     trivial trivial trivial
   refine exec_at (place hp b11_in_code) run_sum hwf' (by intro l h; cases h) hvp' hm' fun z hz hzp ↦ ?_
-  have hzbody := body_out (r := 1) hS ho hv hz hwf' rfl (Match.reg_eq hm' hz (r := .rsp) rfl rfl) rfl (by decide)
-  have hzval := sum_val hz hprod2 hprod1' (by decide) (by decide) (by decide)
+  have hzbody := body_out (r := 1) hS ho hv hz hwf' rfl (Match.reg_eq hm' hz (r := .rsp) rfl rfl) rfl (by native_decide)
+  have hzval := sum_val hz hprod2 hprod1' (by native_decide) (by native_decide) (by native_decide)
   have hzkeep : ∀ j, 40 ≤ j → j < 1768 → (j < 88 ∨ 112 ≤ j) →
       z.data.dmem.get? (atOff (fb m) j) = t.data.dmem.get? (atOff (fb m) j) := by
     intro j h₁ h₂ h₃
-    rw [out_frame_keep (r := 1) hS ho hz hwf' rfl rfl (by decide) h₂,
+    rw [out_frame_keep (r := 1) hS ho hz hwf' rfl rfl (by native_decide) h₂,
       hkeep2 j (by omega) h₂ (by omega), hkeep1 j (by omega) h₂ h₃]
   have hzflag : z.data.dmem.get? (flag m k) = some 0 := by
     rw [hzkeep (112 + k) (by omega) (by omega) (by omega)]

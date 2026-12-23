@@ -129,7 +129,7 @@ theorem mul {env : Env} {st : MachineState} {next : Int64} {o p q : Nat} {x y : 
     (cont : ∀ z, z.pc = next → State m orig gamma value z.data → EWAt z.data.dmem (loc m o) (x * y) →
       SameOutside st.data.dmem z.data.dmem (Clobber m st.data ewMulStack o) → Eventually (step1 Host.exe) R z) :
     Eventually (step1 Host.exe) R st := by
-  have hle : F + ewMulStack ≤ N := by decide
+  have hle : F + ewMulStack ≤ N := by native_decide
   have hpre : EWMulPre st.data := by
     refine ⟨hs.body.stackOk h.1 rfl hle, ?_⟩
     rw [ho, h1, h2]
@@ -196,15 +196,15 @@ theorem mle {env : Env} {st : MachineState} {next : Int64} {b c : BitVec 64} {xs
     (h4 : st.data.regs.X4.toBitVec = c) (h5 : st.data.regs.X5.toNat = ys.size)
     (cont : ∀ z, z.pc = next → State m orig gamma value z.data → EWAt z.data.dmem (loc m 304) (multilinearEval xs ys) →
       Eventually (step1 Host.exe) R z) : Eventually (step1 Host.exe) R st := by
-  have hle : F + mleStack ≤ N := by decide
+  have hle : F + mleStack ≤ N := by native_decide
   obtain ⟨hx, ex⟩ := sx.args h.1 hs hle h2 h3
   obtain ⟨hy, ey⟩ := sy.args h.1 hs hle h4 h5
   have hf := frameArg h.1 hs.body hle (by decide : 304 + 24 ≤ F)
   have hpre : MleOfMultilinearEvalPre st.data := by
     refine ⟨hs.body.stackOk h.1 rfl hle, h1, h5 ▸ hlen, hx, hy, ?_⟩
     rw [ho, h2, h3, h4, h5]
-    exact ⟨hf.1, hf.2, sx.frameApart h.1 (by decide), sy.frameApart h.1 (by decide)⟩
-  refine leaf h hs hle (by decide) (by decide) hpc spec hpre (fun _ hz ↦ ?_)
+    exact ⟨hf.1, hf.2, sx.frameApart h.1 (by native_decide), sy.frameApart h.1 (by native_decide)⟩
+  refine leaf h hs hle (by native_decide) (by native_decide) hpc spec hpre (fun _ hz ↦ ?_)
     (fun z hz hs' hv _ ↦ cont z hz hs' hv)
   exact ⟨by simpa only [ho, ex, ey] using hz.1,
     show Changes st.data _ mleStack (loc m 304) 24 from ho ▸ hz.2.1, hz.2.2⟩

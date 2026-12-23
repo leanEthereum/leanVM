@@ -31,20 +31,20 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
   let V := frontV SL m0 i 0
   let p := fpl SL i
   have hpl := fw_place h hif
-  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 968; omega) (by decide)
+  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * i + 16 ≤ 968; omega) (by native_decide)
   have hfp := h.fp (by omega : 0 < nA m0)
-  have hinF : In m0 fa 24 := In.sub hfp (by omega) (by decide)
+  have hinF : In m0 fa 24 := In.sub hfp (by omega) (by native_decide)
   have hwf : e.WFRo := wfRo h hst.fr.kept (by
     intro q hq; simp only [rs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
     · exact h.argsIn.1
     · exact hinP.1
     · exact hinF.1)
-  have h15 := hst.hd.reg (r := .r15) (i := 7) (by decide)
-  have h13 := hst.hd.reg (r := .r13) (i := 21) (by decide)
-  have h14 := hst.hd.reg (r := .r14) (i := 22) (by decide)
-  have h11 := hst.hd.reg (r := .r11) (i := 8) (by decide)
-  have h8 := hst.hd.reg (r := .rdi) (i := 9) (by decide)
+  have h15 := hst.hd.reg (r := .r15) (i := 7) (by native_decide)
+  have h13 := hst.hd.reg (r := .r13) (i := 21) (by native_decide)
+  have h14 := hst.hd.reg (r := .r14) (i := 22) (by native_decide)
+  have h11 := hst.hd.reg (r := .r11) (i := 8) (by native_decide)
+  have h8 := hst.hd.reg (r := .rdi) (i := 9) (by native_decide)
   have hm : Match e knownS m := hst.mt ⟨rfl, rfl, rfl, rfl, trivial⟩ trivial trivial
     (allOf_append argAliases_ok ⟨by
       change m.regs.get64 .r15 + m.regs.get64 .r13 = pa + 0#64
@@ -70,19 +70,19 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
   have hpv := loadEW (e := e) (r := 3) (j := 0) (x := (fpsA m0).getD i 0) (by
     change NativeRustcVm.EWAt m.dmem (off fa 0) _
     rw [off_zero]; exact hv)
-  have hb0 : e.load 0 104 8 = (betaA m0).c0.toBitVec := hst.hd.load (r := 0) (o := 104) (i := 10) (by decide)
-  have hb1 : e.load 0 96 8 = (betaA m0).c1.toBitVec := hst.hd.load (r := 0) (o := 96) (i := 11) (by decide)
-  have hb2 : e.load 0 88 8 = (betaA m0).c2.toBitVec := hst.hd.load (r := 0) (o := 88) (i := 12) (by decide)
+  have hb0 : e.load 0 104 8 = (betaA m0).c0.toBitVec := hst.hd.load (r := 0) (o := 104) (i := 10) (by native_decide)
+  have hb1 : e.load 0 96 8 = (betaA m0).c1.toBitVec := hst.hd.load (r := 0) (o := 96) (i := 11) (by native_decide)
+  have hb2 : e.load 0 88 8 = (betaA m0).c2.toBitVec := hst.hd.load (r := 0) (o := 88) (i := 12) (by native_decide)
   have hr : exec b2 knownS = some (selKnown.out, .call eqLabel) := selKnown.run
   refine St.run h (rest := rs) (sz := [296, 80, 16, 24]) (vs := fun _ ↦ 0) (ret := ret)
     (D0 := knownHead) (D' := KPart) (o' := 0) rfl
     (infix_of b2_in_code (by simp [b2]) hp) hr (fun _ _ ↦ rfl) hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (hst.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     fun st hm' hpc hs hfresh ↦ ?_
   obtain ⟨gdi, gsi, gdx, gcx, gr8⟩ := selector_words (m0 := m0) hm' (z := .lit 0) (d := Rg .rdi)
     (j := 192) rfl (show e.regs .rdi = 8#64 from h8) rfl
-    (hst.arg h noWrites_outs (i := 8) (by decide)) (show e.regs .r11 = stackArg m0 7 from h11)
+    (hst.arg h noWrites_outs (i := 8) (by native_decide)) (show e.regs .r11 = stackArg m0 7 from h11)
     x0 x1 hpl.1 hpl.2.1 rfl rfl rfl rfl rfl
   have hl : Holds [(fb m0, F + 8)] (choiceV V (fpsBeta m0 i)) KLocals st.data := by
     refine holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_nil _ _ _)))
@@ -99,7 +99,7 @@ private theorem known_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (
     have hn : q.2 < 26 := (by decide : ∀ q ∈ KPart, q.2 < 26) q hq
     simp only [choiceV, show q.2 ≠ 26 by omega, show q.2 ≠ 27 by omega, show q.2 ≠ 28 by omega, ↓reduceIte]
     rfl) hl
-  refine call_selector h hee hs' hpc (by decide) (by decide) (by decide) gdi gsi gdx gcx gr8
+  refine call_selector h hee hs' hpc (by native_decide) (by native_decide) (by native_decide) gdi gsi gdx gcx gr8
     fun d hd hx' ↦ .done _ ⟨?_, hd, hx'⟩
   change Host.addrOf (k + b2Offset + b2.length) = _
   rw [Nat.add_assoc, b2_next]
@@ -117,9 +117,9 @@ private theorem known_mul (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hmu
   let V := frontV SL m0 i 0
   have hr : exec b3 fS = some (mulKnown.out, .call mulLabel) := mulKnown.run
   refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := ret) (D' := KPart ++ KLocals) (o' := 0) rfl
-    (infix_of b3_in_code (by simp [b3]) hp) hr (fun _ _ ↦ rfl) hst.fr hst.same hst.hd (by decide)
-    (wfRo h hst.fr.kept (by simp)) hst.mt_frame (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun st hm hpc hs hfresh ↦ ?_
+    (infix_of b3_in_code (by simp [b3]) hp) hr (fun _ _ ↦ rfl) hst.fr hst.same hst.hd (by native_decide)
+    (wfRo h hst.fr.kept (by simp)) hst.mt_frame (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun st hm hpc hs hfresh ↦ ?_
   have gdi : reg st.data .rdi = off (fb m0) 168 := hm.regs .rdi _ rfl
   have gsi : reg st.data .rsi = off (fb m0) 192 := hm.regs .rsi _ rfl
   have gdx : reg st.data .rdx = off (fb m0) 32 := hm.regs .rdx _ rfl
@@ -128,9 +128,9 @@ private theorem known_mul (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hmu
     let e' := envRo m0 st.data [] 0
     change NativeRustcVm.ewOf e'.mem0 (e'.base 0 + 32#64) = _
     rw [NativeRustcVmX64.Arrays.ewOf_loads e' 0 32]
-    have r0 := hst.hd.reg (r := .r12) (i := 26) (by decide)
-    have r1 := hst.hd.reg (r := .rbx) (i := 27) (by decide)
-    have r2 := hst.hd.reg (r := .rbp) (i := 28) (by decide)
+    have r0 := hst.hd.reg (r := .r12) (i := 26) (by native_decide)
+    have r1 := hst.hd.reg (r := .rbx) (i := 27) (by native_decide)
+    have r2 := hst.hd.reg (r := .rbp) (i := 28) (by native_decide)
     have c0 := hfresh (Lw 24) (Rg .r12) rfl (by rfl)
     have c1 := hfresh (Lw 32) (Rg .rbx) rfl (by rfl)
     have c2 := hfresh (Lw 40) (Rg .rbp) rfl (by rfl)
@@ -139,7 +139,7 @@ private theorem known_mul (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hmu
     intro n hn
     apply hm.get?_mem0_ro (wfRo h hst.fr.kept (by simp))
     rintro ⟨w, hw, b, sz, hb, h1, h2⟩
-    have hw' : ∀ w ∈ mulKnown.out.mem, w.r = 0 ∧ w.off + w.n ≤ 56 := by decide +kernel
+    have hw' : ∀ w ∈ mulKnown.out.mem, w.r = 0 ∧ w.off + w.n ≤ 56 := by native_decide
     obtain ⟨hr, hlo⟩ := hw' _ hw
     rw [hr] at hb
     change some (fb m0, 296) = some (b, sz) at hb
@@ -154,10 +154,10 @@ private theorem known_mul (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hmu
   have hs' := St.sub hs (D' := KPart) (fun _ hp ↦ List.mem_append_left _ hp)
   have hP : EWMulPre st.data := by
     refine ⟨hs'.stackOk h le_mul, ?_, ?_, ?_⟩
-    · rw [gdi]; exact hs'.slotArg h le_mul (by decide) (by decide)
-    · rw [gsi]; exact hs'.slotArg h le_mul (by decide) (by decide)
-    · rw [gdx]; exact hs'.slotArg h le_mul (by decide) (by decide)
-  refine St.call h hs' le_mul (lo := 168) (n := 24) (by decide) (by decide) hmul hpc hP
+    · rw [gdi]; exact hs'.slotArg h le_mul (by native_decide) (by native_decide)
+    · rw [gsi]; exact hs'.slotArg h le_mul (by native_decide) (by native_decide)
+    · rw [gdx]; exact hs'.slotArg h le_mul (by native_decide) (by native_decide)
+  refine St.call h hs' le_mul (lo := 168) (n := 24) (by native_decide) (by native_decide) hmul hpc hP
     (W := noWrites) (fun _ h ↦ h.elim)
     (fun d hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hR ↦ hR.elim
       (fun hr ↦ .inr (.inl (gdi ▸ hr))) Or.inl), hq.2.2⟩) fun d hd hq ↦ ?_
@@ -190,17 +190,17 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hr : exec b4 aS = some (stepKnown.out, .cond cKnown label_2) := stepKnown.run
   refine St.run h (rest := rs) (sz := [296, 80]) (vs := fun _ ↦ 0) (ret := 0)
     (D0 := KPart) (D' := knownFixed) (o' := 8) rfl
-    (infix_of b4_in_code (by simp [b4]) hp) hr nofun hst.fr hst.same (hst.hd.reg0 (by decide) rfl)
-    (by decide) (wfRo h hst.fr.kept (by intro q hq; cases List.mem_singleton.mp hq; exact h.argsIn.1))
-    (hst.mt ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun st _ hpc hh hfresh ↦ ?_
+    (infix_of b4_in_code (by simp [b4]) hp) hr nofun hst.fr hst.same (hst.hd.reg0 (by native_decide) rfl)
+    (by native_decide) (wfRo h hst.fr.kept (by intro q hq; cases List.mem_singleton.mp hq; exact h.argsIn.1))
+    (hst.mt ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun st _ hpc hh hfresh ↦ ?_
   have hlim : cA SL m0 ≤ 3 := Nat.le_trans (Nat.min_le_right _ _) h.fw.1
-  have h13 := hst.hd.reg (r := .r13) (i := 21) (by decide)
-  have h14 := hst.hd.reg (r := .r14) (i := 22) (by decide)
-  have hb : (Lw 8).eval e = BitVec.ofNat 64 (16 * cA SL m0) := hst.hd.load (r := 0) (o := 16) (i := 19) (by decide)
-  have hb0 : e.load 0 128 8 = (knA SL m0 i).c0.toBitVec := hst.hd.load (r := 0) (o := 128) (i := 13) (by decide)
-  have hb1 : e.load 0 112 8 = (knA SL m0 i).c1.toBitVec := hst.hd.load (r := 0) (o := 112) (i := 14) (by decide)
-  have hb2 : e.load 0 120 8 = (knA SL m0 i).c2.toBitVec := hst.hd.load (r := 0) (o := 120) (i := 15) (by decide)
+  have h13 := hst.hd.reg (r := .r13) (i := 21) (by native_decide)
+  have h14 := hst.hd.reg (r := .r14) (i := 22) (by native_decide)
+  have hb : (Lw 8).eval e = BitVec.ofNat 64 (16 * cA SL m0) := hst.hd.load (r := 0) (o := 16) (i := 19) (by native_decide)
+  have hb0 : e.load 0 128 8 = (knA SL m0 i).c0.toBitVec := hst.hd.load (r := 0) (o := 128) (i := 13) (by native_decide)
+  have hb1 : e.load 0 112 8 = (knA SL m0 i).c1.toBitVec := hst.hd.load (r := 0) (o := 112) (i := 14) (by native_decide)
+  have hb2 : e.load 0 120 8 = (knA SL m0 i).c2.toBitVec := hst.hd.load (r := 0) (o := 120) (i := 15) (by native_decide)
   have hprod := loadEW (e := e) (r := 0) (j := 168) hmul
   have hstep : knA SL m0 (i + 1) = knA SL m0 i + fsel SL (ptA m0) i * fpsBeta m0 i :=
     knownN_succ SL (ptA m0) (fpsA m0) (betaA m0) i
@@ -241,7 +241,7 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       change U (e.load 0 120 8 ^^^ e.load 0 184 8) = (knA SL m0 (i + 1)).c2
       rw [hb2, hprod.2.2, hstep, add_c2, ← UInt64.toBitVec_xor]
     · rw [hfresh (Rg .r11) (bits 1 56) rfl (by rfl)]
-      exact congrArg U (hst.arg h noWrites_outs (i := 7) (by decide))
+      exact congrArg U (hst.arg h noWrites_outs (i := 7) (by native_decide))
     · exact hfresh (Rg .rdi) (.lit 8) rfl (by rfl)
   have hadd := St.add hh (V' := W) (fun q hq ↦ by
     have hmem : q.2 ∈ [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 19] :=
@@ -251,13 +251,13 @@ private theorem known_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   simp only [PcOk] at hpc
   rw [hMore] at hpc
   by_cases hn : i + 1 = cA SL m0
-  · refine .done _ (.inr ⟨?_, hn, hadd.sub (D' := knownAfter) (by decide)⟩)
+  · refine .done _ (.inr ⟨?_, hn, hadd.sub (D' := knownAfter) (by native_decide)⟩)
     have hc : decide (i + 1 ≠ cA SL m0) = false := decide_eq_false (not_not_intro hn)
     rw [hc] at hpc
     change st.pc = Host.addrOf (k + b4Offset + b4.length) at hpc
     rw [hpc]
     rw [Nat.add_assoc, b4_next]
-  · refine .done _ (.inl ⟨?_, by omega, hadd.sub (D' := knownHead) (by decide)⟩)
+  · refine .done _ (.inl ⟨?_, by omega, hadd.sub (D' := knownHead) (by native_decide)⟩)
     rw [hpc, decide_eq_true hn]; exact hp.label label_2_at
 
 theorem known_turn (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec)

@@ -41,7 +41,7 @@ theorem shMd_eq :
 /-- The FORS openings, tree by tree. -/
 theorem forsOpenings_eq : σ.forsOpenings = (List.range 17).map (shOpen σ) := by
   rw [← shFors_chunks, Sphincs.Bridge.overPermutationChunks_eq, length_forsSig,
-    Sphincs.Bridge.chunks_take _ _ _ _ (by decide)]
+    Sphincs.Bridge.chunks_take _ _ _ _ (by native_decide)]
   rfl
 
 /-- A FORS opening's siblings. -/
@@ -61,7 +61,7 @@ theorem layer_eq {l : ℕ} (hl : l < 3) : σ.layer l = shPart σ l := by
   · simp [Sphincs.Signature.layer, shPart, shSig, Sphincs.layerBytes, Sphincs.layerHeights, Sphincs.forsOpeningBytes,
       Sphincs.forsTreeCount, Sphincs.forsTreeHeight, Sphincs.chainCount, HashSig.valueBytes, List.drop_drop,
       List.range_succ]
-    decide
+    native_decide
 
 /-- A layer's path's siblings. -/
 theorem path_eq {l : ℕ} (hl : l < 3) :
@@ -182,7 +182,7 @@ theorem shValues_eq {l : ℕ} (hl : l < 3) :
     rw [show 4 + Sphincs.chainCount * HashSig.valueBytes - 4 = 800 from rfl]
     simp only [List.length_take, List.length_drop]
     split_ifs at hlen <;> omega
-  rw [this, Sphincs.Bridge.chunks_take _ _ _ _ (by decide)]
+  rw [this, Sphincs.Bridge.chunks_take _ _ _ _ (by native_decide)]
   rfl
 
 /-- A layer's chains' ends, in the statement's chunks and chains. -/

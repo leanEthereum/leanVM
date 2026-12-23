@@ -103,12 +103,12 @@ theorem stack_le : 320 + ewMulStack ≤ basisWEvalStack ∧
     336 ≤ basisWEvalStack := by
   unfold basisWEvalStack layoutWPlacementStack; omega
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 /-- The prologue's placement call writes no additional frame bytes. -/
-theorem slots_c16 : ∀ p ∈ slots, 16 ≤ p.1 ∧ 24 + 0 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by decide
+theorem slots_c16 : ∀ p ∈ slots, 16 ≤ p.1 ∧ 24 + 0 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by native_decide
 /-- The weight callees write one 32-byte option below the saved slots. -/
-theorem slots_c0 : ∀ p ∈ slots, 0 ≤ p.1 ∧ 200 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by decide
+theorem slots_c0 : ∀ p ∈ slots, 0 ≤ p.1 ∧ 200 + 32 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by native_decide
 
 theorem In.stackOk [Labels] (h : In m0 ba b v) : StackOk m0 basisWEvalStack := h.pre.1
 
@@ -316,10 +316,10 @@ theorem placement_lt {d : Mem 64} {a : BitVec 64} {L : LayoutW} (h : LayoutWAt d
     (L.placement c).variableCount < 2 ^ 64 ∧ (L.placement c).index < 2 ^ 64 := by
   unfold LayoutW.placement
   cases hc : L.placements[c]? with
-  | none => exact ⟨by decide, by decide⟩
+  | none => exact ⟨by native_decide, by decide⟩
   | some o =>
     cases o with
-    | none => exact ⟨by decide, by decide⟩
+    | none => exact ⟨by native_decide, by decide⟩
     | some p =>
       obtain ⟨hc', he⟩ := Array.getElem?_eq_some_iff.mp hc
       have := h.placements c hc'

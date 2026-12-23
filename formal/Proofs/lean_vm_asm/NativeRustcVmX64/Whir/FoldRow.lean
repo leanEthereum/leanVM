@@ -20,29 +20,29 @@ public section
 abbrev Post (m : MachineData) (s : MachineState) : Prop :=
   s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ FoldRowPost m s.data
 
-private theorem keep_b11 : keepsAll bodyS (after b11 bodyS) (freeRegs slots) = true := by decide +kernel
+private theorem keep_b11 : keepsAll bodyS (after b11 bodyS) (freeRegs slots) = true := by native_decide
 private theorem ret_b14 : restores slots frameBytes (after b14 bodyS) = true ∧
-    (after b14 bodyS).mem = [] := by decide +kernel
+    (after b14 bodyS).mem = [] := by native_decide
 
 private theorem copy_b12 :
     keepsRegs copyS (after b12 copyS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b12 copyS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b12 copyS).mem = some (.load 2 0 8, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b12 copyS).mem = some (.load 2 8 8, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) (after b12 copyS).mem = some (.load 2 16 8, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (16 + i) (after b12 copyS).mem = some (.load 2 16 8, i)) := by native_decide
 
 private theorem zero_b13 :
     keepsRegs zeroS (after b13 zeroS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b13 zeroS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b13 zeroS).mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b13 zeroS).mem = some (.lit 0, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) (after b13 zeroS).mem = some (.lit 0, i)) := by decide +kernel
+    (∀ i < 8, findWrite 1 (16 + i) (after b13 zeroS).mem = some (.lit 0, i)) := by native_decide
 
 private theorem save_writes :
     keepsRegs bodyS (after saveArgs bodyS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after saveArgs bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 0 (8 + i) (after saveArgs bodyS).mem = some (.reg .rdi, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) (after saveArgs bodyS).mem = some (.reg .rsi, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (16 + i) (after saveArgs bodyS).mem = some (.reg .rsi, i)) := by native_decide
 
 private def endExpr : Sym := .bin .add .W64 (.reg .rcx)
   (.bin .mul .W64 (.bin .add .W64 (.reg .r8) (.bin .mul .W64 (.reg .r8) (.lit 2))) (.lit 8))
@@ -50,7 +50,7 @@ private def endExpr : Sym := .bin .add .W64 (.reg .rcx)
 private theorem end_write :
     keepsRegs bodyS (after b1 bodyS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b1 bodyS).mem, w.r = 0 ∧ 24 ≤ w.off ∧ w.off + w.n ≤ 32) ∧
-    (∀ i < 8, findWrite 0 (24 + i) (after b1 bodyS).mem = some (endExpr, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (24 + i) (after b1 bodyS).mem = some (endExpr, i)) := by native_decide
 
 variable [Host] {k : Nat} {m : MachineData}
 
@@ -61,7 +61,7 @@ private theorem spillResult {st d : MachineData} {S₀ S₁ : SState} {rs : List
     (hm' : Match (Env.ofMachine st ((fb m, 152) :: (o m, 24) :: rs)) S₁ d)
     (hk : keepsRegs S₀ S₁ (.rsp :: freeRegs slots) = true)
     (hw : ∀ w ∈ S₁.mem, w.r = 1 ∧ w.off + w.n ≤ 24) : Fr m d := by
-  refine hf.of_write hm hm' hwf rfl hk (r := 1) rfl (by decide) hw
+  refine hf.of_write hm hm' hwf rfl hk (r := 1) rfl (by native_decide) hw
     (fun p hp ↦ .inl ⟨⟨o m, 24⟩, by simp only [List.mem_cons, true_or], hp⟩) ?_
   intro q hq i hi hp
   rw [addr_add] at hp
@@ -111,7 +111,7 @@ private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
     refine exec_at (b13_in_code.trans hp.1 (by simp [b13])) run_b13 hw (by intro l h; cases h)
       ((hT (by simp [hz])).trans (hp.label label_9_at)) hm0 fun s1 hm1 hc ↦ ?_
     obtain ⟨hkr, hwr, v0, v1, v2⟩ := after_eq run_b13 ▸ zero_b13
-    have hv := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by decide) v0 v1 v2
+    have hv := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by native_decide) v0 v1 v2
     refine epilogue hp h (by simpa only [PcOk, Nat.add_assoc, b13_next] using hc)
       (spillResult h hf hw hm0 hm1 hkr hwr) ?_
     rw [result_eq h, hz, ite_eq_left rfl]
@@ -128,7 +128,7 @@ private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
         rcases hr with rfl | rfl
         · exact hnOut.symm
         · exact hV.symm,
-        List.pairwise_pair.mpr (Arrays.apart_mono h.ov (by change 24 ≤ NativeRustcVm.Whir.lanesBytes; decide))⟩)
+        List.pairwise_pair.mpr (Arrays.apart_mono h.ov (by change 24 ≤ NativeRustcVm.Whir.lanesBytes; native_decide))⟩)
     have hm0 : Match e (init [152, 24, 24] [(.rsp, .ptr 0 8)]) s.data :=
       match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hf.rsp, trivial⟩ trivial trivial trivial
     have hmOut : Match e ((init [152, 24, 24] [(.rsp, .ptr 0 8)]).withKnownBytes 0 8 8 (.ptr 1 0)) s.data := by
@@ -142,10 +142,10 @@ private theorem finish (hp : Placed code k) (h : Inputs m) {st : MachineState}
     refine exec_at (b12_in_code.trans hp.1 (by simp [b12])) run_b12 hw (by intro l h; cases h)
       (hF (by simp [hz])) hm0 fun s1 hm1 hc ↦ ?_
     obtain ⟨hkr, hwr, w0, w1, w2⟩ := after_eq run_b12 ▸ copy_b12
-    have hv := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by decide) w0 w1 w2
+    have hv := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by native_decide) w0 w1 w2
     have h0 : EWAt s.data.dmem (a m) (lanes m (rn m) 0) := by
       rw [he, ← BitVec.add_zero (a m)]
-      exact hd.vecAt 0 (by decide)
+      exact hd.vecAt 0 (by native_decide)
     obtain ⟨c0, c1, c2⟩ := NativeRustcVm.ewAt_iff.mp h0
     have v0 : e.load 2 0 8 = _ := load_word (show WordAt s.data.dmem (a m + 0#64) _ by
       rw [BitVec.add_zero]; exact c0)
@@ -173,7 +173,7 @@ theorem foldRow_spec (hp : Placed code k)
   have hf : Fr m s.data := Frame.of_entry h.stk frame_le hm h3 h0 h1 h2
   have hkeep (r : Reg64) (hr : (after prologue entryS).reg r = some (.reg r)) :
       reg s.data r = reg m r := hm.regs r (.reg r) (after_eq run_prologue ▸ hr)
-  have hkVec := get?_of_frame hm hwf0 rfl (fun w hw ↦ ⟨(h2 w hw).1, (h2 w hw).2.trans (by decide)⟩)
+  have hkVec := get?_of_frame hm hwf0 rfl (fun w hw ↦ ⟨(h2 w hw).1, (h2 w hw).2.trans (by native_decide)⟩)
     h.stk frame_le h.vec.2 h.vec.1.2
   have hinit : LanesAt m m.dmem (lanes m 0) := by
     intro j hj
@@ -183,17 +183,17 @@ theorem foldRow_spec (hp : Placed code k)
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
   refine exec_at hparts.2 run_saveArgs hwf (by intro l h; cases h) hs hf.mid_match fun s1 hm1 hc1 ↦ ?_
   obtain ⟨hkr, hwr, w0, w1⟩ := after_eq run_saveArgs ▸ save_writes
-  have hf1 := Fr.writeLocal h hf hm1 hkr (L := 24) (by decide) hwr
-  have hl1 := LanesAt.frame h hf hlanes hm1 (L := 24) (by decide) hwr
+  have hf1 := Fr.writeLocal h hf hm1 hkr (L := 24) (by native_decide) hwr
+  have hl1 := LanesAt.frame h hf hlanes hm1 (L := 24) (by native_decide) hwr
   have ho : Local m s1.data 8 (o m) := by
-    have hh := wordAt_of_write hm1 (r := 0) (o := 8) rfl (by decide) w0
+    have hh := wordAt_of_write hm1 (r := 0) (o := 8) rfl (by native_decide) w0
     rwa [eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .rdi = _ from hkeep .rdi rfl] at hh
   have hv : Local m s1.data 16 (a m) := by
-    have hh := wordAt_of_write hm1 (r := 0) (o := 16) rfl (by decide) w1
+    have hh := wordAt_of_write hm1 (r := 0) (o := 16) rfl (by native_decide) w1
     rwa [eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .rsi = _ from hkeep .rsi rfl] at hh
   have hcnt : reg s1.data .rdx = reg m .rdx := (hm1.regs .rdx (.reg .rdx) rfl).trans (hkeep .rdx rfl)
   have ha := hkeep .r8 rfl
-  simp only [PcOk, Nat.add_assoc, show (b0.take 8).length + (b0.drop 8).length = b0.length by decide, b0_next] at hc1
+  simp only [PcOk, Nat.add_assoc, show (b0.take 8).length + (b0.drop 8).length = b0.length by native_decide, b0_next] at hc1
   rw [eval_test, eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .r8 = _ from ha,
     bv_beq_toNat, BitVec.toNat_ofNat] at hc1
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hc1
@@ -207,12 +207,12 @@ theorem foldRow_spec (hp : Placed code k)
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf1 (by intro l h; cases h) hpc1 hf1.mid_match
     fun s2 hm2 hc2 ↦ ?_
   obtain ⟨hkr, hwr, hw⟩ := after_eq run_b1 ▸ end_write
-  have hf2 := Fr.writeLocal h hf1 hm2 hkr (L := 32) (by decide) (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)
+  have hf2 := Fr.writeLocal h hf1 hm2 hkr (L := 32) (by native_decide) (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)
   have hkeep' (r : Reg64) (hr : (after saveArgs bodyS).reg r = some (.reg r))
       (hs : (after prologue entryS).reg r = some (.reg r)) : reg s1.data r = reg m r :=
     (hm1.regs r (.reg r) (after_eq run_saveArgs ▸ hr)).trans (hkeep r hs)
   have hed : Local m s2.data 24 (challenge m (rn m)) := by
-    have hh := wordAt_of_write hm2 (r := 0) (o := 24) rfl (by decide) hw
+    have hh := wordAt_of_write hm2 (r := 0) (o := 24) rfl (by native_decide) hw
     simp only [endExpr, eval_add, eval_mul, eval_reg, eval_lit, Env.ofMachine_regs,
       show s1.data.regs.get64 .rcx = _ from hkeep' .rcx rfl rfl,
       show s1.data.regs.get64 .r8 = _ from hkeep' .r8 rfl rfl, Arrays.ewBytesIndex] at hh
@@ -234,8 +234,8 @@ theorem foldRow_spec (hp : Placed code k)
     change reg m .rdx = BitVec.ofNat 64 (reg m .rdx).toNat
     simp
   have hi : RInv m 0 s2.data :=
-    ⟨⟨⟨hf2, hl (by decide) ho, hl (by decide) hv⟩, hed, hr14⟩, Nat.pos_of_ne_zero hz, hrc, hrn,
-      LanesAt.frame h hf1 hl1 hm2 (L := 32) (by decide) (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)⟩
+    ⟨⟨⟨hf2, hl (by native_decide) ho, hl (by native_decide) hv⟩, hed, hr14⟩, Nat.pos_of_ne_zero hz, hrc, hrn,
+      LanesAt.frame h hf1 hl1 hm2 (L := 32) (by native_decide) (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)⟩
   exact (rounds hp hmul h (hc2.trans (hp.label label_2_at)) hi).bind fun s3 ⟨hc3, hd⟩ ↦
     finish hp h hc3 hd
 

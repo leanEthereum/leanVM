@@ -65,7 +65,7 @@ theorem reduce_of (L R : BitVec 64) :
   have hv : R >>> 1 ^^^ (R >>> 1 >>> 63 ^^^ R >>> 1 >>> 61 ^^^ R >>> 1 >>> 60) =
       (R >>> 62 ^^^ R >>> 61) ^^^ R >>> 1 := by
     simp only [← BitVec.shiftRight_add, Nat.reduceAdd,
-      BitVec.ushiftRight_eq_zero (show 64 ≤ 64 by decide), BitVec.zero_xor]
+      BitVec.ushiftRight_eq_zero (show 64 ≤ 64 by native_decide), BitVec.zero_xor]
     ac_rfl
   simp only [NativeRustcVm.Field.reduce, hv]
   ac_rfl
@@ -92,6 +92,6 @@ macro_rules
       NativeRustcVmArm.Field.lsl_apply, NativeRustcVmArm.Field.lsr_apply,
       NativeRustcVmArm.Field.and_apply, NativeRustcVmArm.Field.orr_apply,
       NativeRustcVmArm.Field.eor_apply, NativeRustcVmArm.Field.mul_apply,
-      NativeRustcVmArm.Field.ubfm_lsr _ _ (show 62 < 64 by decide)] $[$loc]?)
+      NativeRustcVmArm.Field.ubfm_lsr _ _ (show 62 < 64 by native_decide)] $[$loc]?)
 
 end NativeRustcVmArm.Field

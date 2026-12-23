@@ -57,7 +57,7 @@ private theorem chunkedR_eq (C : ℕ) : ∀ cs n, chunkedR C cs n = chunked C cs
 theorem functions_wellChunked : Data.functions.all (fun f ↦ chunked chunkSize f.chunks f.instructionCount) = true := by
   have h : ListK.allK Data.functions
       (fun f ↦ chunkedR chunkSize f.chunks f.instructionCount) = true := by
-    decide +kernel
+    native_decide
   simpa only [ListK.allK_eq, chunkedR_eq] using h
 
 end

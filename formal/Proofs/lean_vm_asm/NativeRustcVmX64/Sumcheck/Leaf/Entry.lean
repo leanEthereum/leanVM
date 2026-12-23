@@ -42,9 +42,9 @@ theorem Geo.rowsWF (g : Geo a rows m0 P) {d : MachineData} {ret : BitVec 64} (h 
   have hm : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 48 := by
     -- Only these words are read, but the descriptor's symbolic region is the whole structure.
     exact g.mRows
-  exact frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by decide)) h.fr.kept, g.fnw⟩
+  exact frame_wf ⟨Mapped.keeps (frame_mapped g.stk (by native_decide)) h.fr.kept, g.fnw⟩
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst x; exact ⟨Mapped.keeps hm h.fr.kept, g.nwR⟩)
-    (List.pairwise_pair.mpr (apart_frame g.apR g.stk.1 (by decide)).symm)
+    (List.pairwise_pair.mpr (apart_frame g.apR g.stk.1 (by native_decide)).symm)
 
 /-- A load from the descriptor sees its entry value. -/
 theorem Geo.rowsLoad (g : Geo a rows m0 P) {d : MachineData} (h : Cm m0 8 d) {o : Nat}
@@ -71,7 +71,7 @@ private theorem lanes_zero {d : Mem 64} {w : Nat → UInt64}
     min_eq_left (show 8 ≤ 200 - 8 * i by omega),
     show LeanVM.Protocol.KeccakHash.wordBytes 0 = List.replicate 8 0 from rfl] using hs
 
-private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decide
+private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by native_decide
 
 variable [Host] {c0 : Nat}
 
@@ -84,9 +84,9 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   let ret := (Host.addrOf (c0 + b0Offset + b0.length)).toBitVec
   let env := frameEnv m0 m0 336 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret
   have hg := g.got.1 "memset" (by simp)
-  have hwf : env.WF := frame_wf ⟨frame_mapped g.stk (by decide), g.fnw⟩
+  have hwf : env.WF := frame_wf ⟨frame_mapped g.stk (by native_decide), g.fnw⟩
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst x; exact ⟨g.got.mapped (by simp), hg.2.1⟩)
-    (List.pairwise_pair.mpr (apart_frame hg.2.2.1 g.stk.1 (by decide)).symm)
+    (List.pairwise_pair.mpr (apart_frame hg.2.2.1 g.stk.1 (by native_decide)).symm)
   have hm : Match env entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
@@ -115,9 +115,9 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   have hpre : MemsetPre st1.data := by
     unfold MemsetPre
     rw [hrdi, hrdx, hsp]
-    refine ⟨stackOk_callee g.stk hf1.kept hsp (by decide),
-      mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) hf1.kept) (by omega), g.lanes_nw, ?_⟩
-    have := g.off_toNat (j := 88) (by decide)
+    refine ⟨stackOk_callee g.stk hf1.kept hsp (by native_decide),
+      mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) hf1.kept) (by omega), g.lanes_nw, ?_⟩
+    have := g.off_toNat (j := 88) (by native_decide)
     unfold Apart; omega
   refine call_then hpc1 hms hpre fun st2 hpc2 hsp2 ⟨_, hz, hso, hsv⟩ ↦ ?_
   rw [hrdi, hrdx, hrsi] at hz
@@ -143,7 +143,7 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   have hr3 := keepR hm2 hm3 hk rowsS_some
   have hf3 := Frame.of_block hf2 hwf2 hm3 hmid slots_le
   have hso3 := sameOutside_low hwf2 hm3 (r := 0) rfl (hi := 24) (by omega)
-    (by rw [hmem3]; decide)
+    (by rw [hmem3]; native_decide)
   have hc3 : Cm m0 8 st3.data := ⟨hf3, fun q hq ↦
     (hso3 q (fun h ↦ hq (g.stk_in (inRange_mono h (by omega))))).trans (hc2.so q hq)⟩
   have hb : nbk rows = 0 ↔ 8 * wid rows ≤ 135 := by simp only [nbk]; omega
@@ -162,9 +162,9 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
       exact htest.trans (hp.label label_2_at)
   · refine lanes_keep (fun j hj hj' ↦ hso3 _ ?_) (lanes_zero hz)
     rw [show stackBelow m0 336 = off (fb m0) 0 from (off_zero _).symm]
-    rw [inRange_off_iff (by omega) (by decide)]; omega
-  · have hw := wordAt_write hm3 (r := 0) (o := 16) rfl (by decide) (v := nbP)
-      (by rw [hmem3]; decide)
+    rw [inRange_off_iff (by omega) (by native_decide)]; omega
+  · have hw := wordAt_write hm3 (r := 0) (o := 16) rfl (by native_decide) (v := nbP)
+      (by rw [hmem3]; native_decide)
     have hv : nbP.eval (frameEnv m0 st2.data 336 [(reg m0 .rcx, 48)]) = BitVec.ofNat 64 (nbk rows) := by
       show nbF (reg st2.data .r14) = _
       rw [hr14, nb_val _ (by omega)]
@@ -176,9 +176,9 @@ theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
   · rw [hr3 .r15 rfl, show reg st2.data .r15 = reg st1.data .r15 from hsv.1 .r15 rfl,
       show reg st1.data .r15 = reg m0 .rsi from hm1.regs .r15 _ h15, ← g.rsi]
     simp
-  · exact (hm3.regs .rbx _ hbx).trans (g.rowsLoad hc2 (by decide) g.w40)
-  · exact (hm3.regs .rsi _ hsi3).trans (g.rowsLoad hc2 (by decide) g.w8)
-  · exact (hm3.regs .rcx _ hcx).trans (g.rowsLoad hc2 (by decide) g.w32)
+  · exact (hm3.regs .rbx _ hbx).trans (g.rowsLoad hc2 (by native_decide) g.w40)
+  · exact (hm3.regs .rsi _ hsi3).trans (g.rowsLoad hc2 (by native_decide) g.w8)
+  · exact (hm3.regs .rcx _ hcx).trans (g.rowsLoad hc2 (by native_decide) g.w32)
 
 end
 

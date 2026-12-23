@@ -52,7 +52,7 @@ set_option maxRecDepth 100000 in
 their callees' bounds. -/
 theorem vtWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
     (fun op => Nat.beq (vtWForm (ωArmFast op) (kuSBFast op) (kuSKFast op)) (kcVtW op)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_tables`' weight bound at the deployed instance**: its closed form (`vtWeightB_form`) at the
 lookups by index. -/
@@ -65,7 +65,7 @@ theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
 private theorem termWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
     (fun op => Nat.beq (termWForm (ωArmFast op) (kuSBFast op) fsFast (krVl15A op) (krVrswA op))
       (kcTermW op)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The terminal's weight bound at the deployed instance**: its closed form (`termW_form`) at the search
 tree's lookups. -/

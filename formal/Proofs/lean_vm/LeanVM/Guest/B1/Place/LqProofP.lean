@@ -226,8 +226,8 @@ theorem eqTreeA_complete {C : CallRel} {rd : Reader} {σ : Val} {al : List E} {n
   have v10 : σ (.n 10) = word 1 0 + al[0] := by rw [hv 2 (by simp [eqVals]), ← hα]; rfl
   have hk : al.take 1 = [al[0]] := by
     rw [List.take_add_one, List.take_zero, List.getElem?_eq_getElem (by omega)]; rfl
-  have r0 := hrow 0 (by omega) 0 (by decide)
-  have r1 := hrow 0 (by omega) 1 (by decide)
+  have r0 := hrow 0 (by omega) 0 (by native_decide)
+  have r1 := hrow 0 (by omega) 1 (by native_decide)
   rw [hk] at r0 r1
   simp only [eqKernel, List.foldl_cons, List.foldl_nil, List.map_cons, List.map_nil, one_mul,
     List.cons_append, List.nil_append, List.getD_cons_zero, List.getD_cons_succ] at r0 r1
@@ -442,13 +442,13 @@ theorem mc_noWit : ∀ p ∈ merkleCapNames, NoWitG p.1 := by
   intro p hp
   simp only [merkleCapNames, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L2») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L3») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L4») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L5») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L6») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L7») (by decide +kernel)
-  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L8») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L2») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L3») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L4») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L5») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L6») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L7») (by native_decide)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L8») (by native_decide)
 
 theorem mc_noWit_of_kind {cd : ℕ} (hK : osKindOf (merkleCapName cd) = some (.cap cd)) :
     NoWitG (merkleCapName cd) := by
@@ -584,7 +584,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     · have := Nat.mod_lt q (show 0 < 2 by omega); omega
     · omega
   have hNle : N ≤ q := by rw [hNdef, lqIters]; split <;> omega
-  have hcap11 : ligPosCap ≤ 2 ^ 11 := by decide
+  have hcap11 : ligPosCap ≤ 2 ^ 11 := by native_decide
   have hκ2 : (2 : ℕ) ^ 11 ≤ 2 ^ κ := Nat.pow_le_pow_right (by omega) hκ
   have hf7 : 2 ^ folds ≤ 2 ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
   have hf2 : 2 ≤ 2 ^ folds := Nat.le_self_pow (by omega) 2
@@ -1002,7 +1002,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
 /-- Every entry of `lqTable` folds as many challenges as its `opening_queries`, by the kernel. -/
 theorem lqTable_folds : ∀ e ∈ lqTable,
     (lqOqS e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1).folds = e.2.2.2.1 := by
-  decide +kernel
+  native_decide
 
 /-- **`level_queries` is complete placed with its pops at every specialization, by exactly `lqN`
 words, every node satisfying `Qn`**, its `opening_queries` placed so: `Qn` at its nodes, and at every node of a

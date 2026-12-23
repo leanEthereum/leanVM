@@ -51,12 +51,12 @@ end
 theorem plAt_same {d d' : Mem 64} {a : BitVec 64} {p : Option Placement}
     (h : PlacementWAt d a p) (hs : Same d d' a 24) : PlacementWAt d' a p := by
   cases p with
-  | none => exact WordAt.of_same (n := 24) h hs (by decide)
+  | none => exact WordAt.of_same (n := 24) h hs (by native_decide)
   | some q =>
     obtain ⟨h0, h1, h2, h3, h4⟩ := h
-    exact ⟨WordAt.of_same h0 hs (by decide), h1, h2,
-      WordAt.of_same h3 (hs.sub (o := 8) (k := 8) (by decide)) (Nat.le_refl _),
-      WordAt.of_same h4 (hs.sub (o := 16) (k := 8) (by decide)) (Nat.le_refl _)⟩
+    exact ⟨WordAt.of_same h0 hs (by native_decide), h1, h2,
+      WordAt.of_same h3 (hs.sub (o := 8) (k := 8) (by native_decide)) (Nat.le_refl _),
+      WordAt.of_same h4 (hs.sub (o := 16) (k := 8) (by native_decide)) (Nat.le_refl _)⟩
 
 theorem not_both {a b p : BitVec 64} {n m : Nat} (hA : Apart a n b m) (ha : NoWrap a n)
     (hb : NoWrap b m) (h1 : InRange a n p) (h2 : InRange b m p) : False := by
@@ -153,7 +153,7 @@ theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
       Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     have := pl_in hF hc hin
-    exact ⟨.inl this, not_top_of_apart hF.stack (by decide) hF.po hF.pr.2 this⟩
+    exact ⟨.inl this, not_top_of_apart hF.stack (by native_decide) hF.po hF.pr.2 this⟩
   have hs := Layout.same_of_region hm1 hwf (r := 0) (b := pp m0 + BitVec.ofNat 64 (24 * c))
     (sz := 24) rfl w21
   have n0 := Layout.Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) f0
@@ -197,7 +197,7 @@ theorem store24 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   simp only [PcOk] at hpc1
   sym_simp at hpc1
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
-    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
+    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by native_decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
   by_cases hl : c + 1 = 210
   · have hpc2 := pc_of (t (by simp [hl])) (show k + NativeRustcVmArm.Vm.PlacementsOf.b24Offset + b24.length = k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b24_next])
@@ -239,7 +239,7 @@ theorem store27 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
       Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     have := pl_in hF hc hin
-    exact ⟨.inl this, not_top_of_apart hF.stack (by decide) hF.po hF.pr.2 this⟩
+    exact ⟨.inl this, not_top_of_apart hF.stack (by native_decide) hF.po hF.pr.2 this⟩
   have hs := Layout.same_of_region hm1 hwf (r := 0) (b := pp m0 + BitVec.ofNat 64 (24 * c))
     (sz := 24) rfl w21
   have n0 := Layout.Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) f0
@@ -283,7 +283,7 @@ theorem store27 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   simp only [PcOk] at hpc1
   sym_simp at hpc1
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
-    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
+    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by native_decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
   by_cases hl : c + 1 = 210
   · refine .done _ (.inr ⟨hl, pc_of (t (by simp [hl])) (show k + (NativeRustcVmArm.Vm.PlacementsOf.b27Offset + 1) + b27b.length = k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset from by rw [show b27b.length = 6 from rfl, Nat.add_assoc, Nat.add_assoc, ← NativeRustcVmArm.Vm.PlacementsOf.b27_next]; rfl), ?_⟩)
@@ -319,7 +319,7 @@ theorem store20 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
       Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     have := pl_in hF hc hin
-    exact ⟨.inl this, not_top_of_apart hF.stack (by decide) hF.po hF.pr.2 this⟩
+    exact ⟨.inl this, not_top_of_apart hF.stack (by native_decide) hF.po hF.pr.2 this⟩
   have hs := Layout.same_of_region hm1 hwf (r := 0) (b := pp m0 + BitVec.ofNat 64 (24 * c))
     (sz := 24) rfl w27
   have n0 := Layout.Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) f0
@@ -349,7 +349,7 @@ theorem store20 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
   simp only [PcOk] at hpc1
   sym_simp at hpc1
   rw [e9, show BitVec.ofNat 64 c + 1#64 = BitVec.ofNat 64 (c + 1) from
-    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by decide)] at hpc1
+    (BitVec.ofNat_add _ _).symm, ofNat_beq' (by omega) (by native_decide)] at hpc1
   obtain ⟨f, t⟩ := Arrays.pc_cond hpc1
   by_cases hl : c + 1 = 210
   · refine .done _ (.inr ⟨hl, (f (by simp [hl])).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b28Offset) NativeRustcVmArm.Vm.PlacementsOf.label_22_at), ?_⟩)

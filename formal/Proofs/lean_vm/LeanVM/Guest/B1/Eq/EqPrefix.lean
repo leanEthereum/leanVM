@@ -177,7 +177,7 @@ private theorem eq_prefix_run_found :
     coreRunB (idxs% «eq_prefix_run__L» 0 41) (eqPrefixRunNames.getD · 0)
     (shapeB [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"),
       .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")] epBody) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`eq_prefix_run`'s core IR is its meaning**, every specialization. -/
 theorem eq_prefix_run_holds : eq_prefix_run_Spec := fun n hn ↦
@@ -195,7 +195,7 @@ theorem eq_prefix_chain_body : Fn.body fn% «eq_prefix_chain» =
       .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")], .ret []] := by
   kernel_rfl
 
-theorem word_g40 : word 1099511627776 0 = gen ^ 40 := word_two_pow (a := 40) (by decide)
+theorem word_g40 : word 1099511627776 0 = gen ^ 40 := word_two_pow (a := 40) (by native_decide)
 
 /-- **`eq_prefix_chain`'s core IR is its meaning.** -/
 theorem eq_prefix_chain_holds : eq_prefix_chain_Spec := by

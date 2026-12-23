@@ -42,13 +42,13 @@ def btTbl (n : ℕ) : List (ℕ × ℕ) :=
   (0, btN n) :: (List.range (btN n)).flatMap fun k ↦
     [(btPe k, 32 * k + 2 ^ btW n k - 1), (btPg k, 16 * k + 1)]
 
-theorem bt_loads : ∀ n < 34, (btPre n).all (loadsViaB (btTbl n)) = true := by decide +kernel
+theorem bt_loads : ∀ n < 34, (btPre n).all (loadsViaB (btTbl n)) = true := by native_decide
 
-theorem bt_flat : ∀ n < 34, (btPre n).all Stmt.flat = true := by decide +kernel
+theorem bt_flat : ∀ n < 34, (btPre n).all Stmt.flat = true := by native_decide
 
-theorem bt_noLoadIte : ∀ n < 34, (btPre n).all noLoadIte = true := by decide +kernel
+theorem bt_noLoadIte : ∀ n < 34, (btPre n).all noLoadIte = true := by native_decide
 
-theorem bt_noCall : ∀ n < 34, (btPre n).all noCallSB = true := by decide +kernel
+theorem bt_noCall : ∀ n < 34, (btPre n).all noCallSB = true := by native_decide
 
 section
 variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}

@@ -65,8 +65,8 @@ theorem exit_none (hp : Placed code k) (h : TableTermsPre a s heights forms m0) 
     rw [Bus.after_eq run_b13]; exact hm1
   obtain ⟨hsp, hmem⟩ := ok_b13
   have hfr1 := fr_block (szs := [272, 32]) hfr (spN h) hm hm1' hwf hsp rfl (hout_one fun _ hi ↦ out_outs hi)
-    (by rw [Bus.after_eq run_b13]; decide)
-  have h0 : loadSym (after b13 outS).mem 1 0 8 = .lit 0 := by rw [hmem]; decide
+    (by rw [Bus.after_eq run_b13]; native_decide)
+  have h0 : loadSym (after b13 outS).mem 1 0 8 = .lit 0 := by rw [hmem]; native_decide
   have hw0 : NativeRustcVm.WordAt st.data.dmem m0.regs.X0.toBitVec 0 := by
     have := wordAt_of_load hm1' hwf (r := 1) (o := 0) rfl (by omega) h0
     rw [NativeRustcVm.addr_add_zero] at this
@@ -89,7 +89,7 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [Bus.after_eq run_b12]; exact hm1
   obtain ⟨hsp, hin, l0, l8, l16, l24⟩ := ok_b12
   have hfr1 := fr_block (szs := [272, 32]) H.fr (spN h) hm hm1' hwf hsp rfl (hout_one fun _ hi ↦ out_outs hi)
-    (by rw [Bus.after_eq run_b12]; decide)
+    (by rw [Bus.after_eq run_b12]; native_decide)
   have ho := Pre.out h
   have hwr : ∀ q, Written (E1 m0 m m0.regs.X0.toBitVec 32) (after b12 outS) q →
       InRange m0.regs.X0.toBitVec 32 q :=

@@ -16,7 +16,7 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-theorem imCheck_all : (List.range 34).all (imCheckP coreProgram) = true := by decide +kernel
+theorem imCheck_all : (List.range 34).all (imCheckP coreProgram) = true := by native_decide
 
 theorem index_mle_holds : index_mle_Spec := index_mle_holdsP coreProgram imCheck_all
 

@@ -48,23 +48,23 @@ theorem CheckLive.keep {m : MachineData} {c : KeccakClaimW} {pt lp t : Array EW}
     CheckLive m c ch pt lp t v d' := by
   have low {o : Nat} {w : UInt64} (h1 : 40 ≤ o) (h2 : o + 8 ≤ 72)
       (hw : WordAt d (backLoc m o) w) : WordAt d' (backLoc m o) w :=
-    (hlo.sub (n' := 8) h1 h2).word hw (by decide)
+    (hlo.sub (n' := 8) h1 h2).word hw (by native_decide)
   have high {o : Nat} {w : UInt64} (h1 : 96 ≤ o) (h2 : o + 8 ≤ 2744)
       (hw : WordAt d (backLoc m o) w) : WordAt d' (backLoc m o) w :=
-    (hhi.sub (n' := 8) h1 h2).word hw (by decide)
-  refine ⟨⟨⟨low (by decide) (by decide) h.back.args.oldWeights,
-      high (by decide) (by decide) h.back.args.tape, high (by decide) (by decide) h.back.args.scratch,
-      high (by decide) (by decide) h.back.args.claim, high (by decide) (by decide) h.back.args.weights,
-      high (by decide) (by decide) h.back.args.point, high (by decide) (by decide) h.back.args.mu⟩,
-      (hhi.sub (o' := 2352) (n' := 392) (by decide) (by decide)).buf h.back.mu,
-      (hhi.sub (o' := 288) (n' := 24) (by decide) (by decide)).ew h.back.kappa,
-      (hhi.sub (o' := 1368) (n' := 720) (by decide) (by decide)).ews h.back.point
+    (hhi.sub (n' := 8) h1 h2).word hw (by native_decide)
+  refine ⟨⟨⟨low (by native_decide) (by native_decide) h.back.args.oldWeights,
+      high (by native_decide) (by native_decide) h.back.args.tape, high (by native_decide) (by native_decide) h.back.args.scratch,
+      high (by native_decide) (by native_decide) h.back.args.claim, high (by native_decide) (by native_decide) h.back.args.weights,
+      high (by native_decide) (by native_decide) h.back.args.point, high (by native_decide) (by native_decide) h.back.args.mu⟩,
+      (hhi.sub (o' := 2352) (n' := 392) (by native_decide) (by native_decide)).buf h.back.mu,
+      (hhi.sub (o' := 288) (n' := 24) (by native_decide) (by native_decide)).ew h.back.kappa,
+      (hhi.sub (o' := 1368) (n' := 720) (by native_decide) (by native_decide)).ews h.back.point
         (by simpa using Nat.mul_le_mul_left 24 h.back.cap), h.back.psz, h.back.cap,
-      high (by decide) (by decide) h.back.pointCount⟩,
-    (hhi.sub (o' := 216) (n' := 72) (by decide) (by decide)).ews h.values (by simp [h.tsz]), h.tsz,
-    (hhi.sub (o' := 576) (n' := 768) (by decide) (by decide)).ews h.lanes (by simp [hl]), hs,
-    low (by decide) (by decide) h.slicePtr, low (by decide) (by decide) h.v0,
-    low (by decide) (by decide) h.v1, high (by decide) (by decide) h.v2⟩
+      high (by native_decide) (by native_decide) h.back.pointCount⟩,
+    (hhi.sub (o' := 216) (n' := 72) (by native_decide) (by native_decide)).ews h.values (by simp [h.tsz]), h.tsz,
+    (hhi.sub (o' := 576) (n' := 768) (by native_decide) (by native_decide)).ews h.lanes (by simp [hl]), hs,
+    low (by native_decide) (by native_decide) h.slicePtr, low (by native_decide) (by native_decide) h.v0,
+    low (by native_decide) (by native_decide) h.v1, high (by native_decide) (by native_decide) h.v2⟩
 
 end
 

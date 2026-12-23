@@ -42,16 +42,16 @@ variable {ρ : XName → E} {h : Hint} {r : E} {rn e : ℕ}
 theorem xKeyC0_bytes (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) :
     cellBytes ((xC0 : Tm XName).eval ρ) = h.pBytes.take 16 := by
   have e1 : ρ (.h 0) + word (2 ^ 32) 0 * ρ (.h 1) = word (h.p 0 + 2 ^ 32 * h.p 1) 0 :=
-    hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide)
+    hw.pack_p ho (i := 0) (j := 1) (by native_decide) (by native_decide)
   have e2 : ρ (.h 2) + word (2 ^ 32) 0 * ρ (.h 3) = word (h.p 2 + 2 ^ 32 * h.p 3) 0 :=
-    hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide)
+    hw.pack_p ho (i := 2) (j := 3) (by native_decide) (by native_decide)
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
   have hc : (xC0 : Tm XName).eval ρ = cellOf (h.p 0 + 2 ^ 32 * h.p 1) (h.p 2 + 2 ^ 32 * h.p 3) := by
     simp only [xC0, xh, xPow, kn, Tm.eval]
     rw [e1, e2, ← y_word, pack_y]
-  have b1 : h.p 0 + 2 ^ 32 * h.p 1 < 2 ^ 64 := by have := p 0 (by decide); have := p 1 (by decide); omega
-  have b2 : h.p 2 + 2 ^ 32 * h.p 3 < 2 ^ 64 := by have := p 2 (by decide); have := p 3 (by decide); omega
-  rw [hc, cellBytes_cellOf b1 b2, leBytes_pack32 (p 0 (by decide)), leBytes_pack32 (p 2 (by decide)),
+  have b1 : h.p 0 + 2 ^ 32 * h.p 1 < 2 ^ 64 := by have := p 0 (by native_decide); have := p 1 (by native_decide); omega
+  have b2 : h.p 2 + 2 ^ 32 * h.p 3 < 2 ^ 64 := by have := p 2 (by native_decide); have := p 3 (by native_decide); omega
+  rw [hc, cellBytes_cellOf b1 b2, leBytes_pack32 (p 0 (by native_decide)), leBytes_pack32 (p 2 (by native_decide)),
     Hint.pBytes, show ∀ A B C D E : List UInt8, A ++ B ++ C ++ D ++ E = (A ++ B ++ C ++ D) ++ E from
       fun _ _ _ _ _ ↦ rfl, List.take_left' (by simp)]
   simp only [List.append_assoc]
@@ -60,12 +60,12 @@ theorem xKeyC0_bytes (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) :
 theorem xB_eval {he : e < 2 ^ 32} (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
     (xB 3 : Tm XName).eval ρ = word (e / 2 ^ 24 % 256) 0 ∧
       (xB 2 : Tm XName).eval ρ = word (e / 2 ^ 16 % 256) 0 := by
-  have h3 : ρ (.his 3) = word (e / 2 ^ 24) 0 := hhis 3 (by decide)
-  have h2 : ρ (.his 2) = word (e / 2 ^ 16) 0 := hhis 2 (by decide)
+  have h3 : ρ (.his 3) = word (e / 2 ^ 24) 0 := hhis 3 (by native_decide)
+  have h2 : ρ (.his 2) = word (e / 2 ^ 16) 0 := hhis 2 (by native_decide)
   have hlt : e / 2 ^ 24 < 256 := by omega
   constructor
   · simp only [xB, ↓reduceIte, xHis, Tm.eval, h3, Nat.mod_eq_of_lt hlt]
-  · simp only [xB, show (2 : ℕ) ≠ 3 by decide, ↓reduceIte, xHis, xPow, kn, Tm.eval, h2, h3,
+  · simp only [xB, show (2 : ℕ) ≠ 3 by native_decide, ↓reduceIte, xHis, xPow, kn, Tm.eval, h2, h3,
       word_two_pow_eq_gen (s := 8) (by norm_num)]
     have := byte_word (x := e / 2 ^ 16) (by omega)
     rw [Nat.div_div_eq_div_mul] at this
@@ -78,8 +78,8 @@ theorem xTpk_word (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e 
     (xTpk : Tm XName).eval ρ =
       wordN (h.p 4 + 2 ^ 104 * 1 + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)) := by
   obtain ⟨hb3, hb2⟩ := xB_eval (he := he) hhis
-  have p4 : h.p 4 < 2 ^ 32 := ho.p 4 (by decide)
-  have hp4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by decide)
+  have p4 : h.p 4 < 2 ^ 32 := ho.p 4 (by native_decide)
+  have hp4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by native_decide)
   have htc : (xTc : Tm XName).eval ρ =
       wordN (h.p 4 + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)) := by
     simp only [xTc, xh, yT, Tm.eval, hb3, hb2, hp4, xPow, kn,
@@ -100,8 +100,8 @@ theorem xKeyKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e /
     (xKp : Tm XName).eval ρ = wordN (kpNum e) := by
   have := kp_word he (his := fun k ↦ word (e / 2 ^ (8 * k)) 0) fun k ↦ rfl
   rw [← this]
-  simp only [xKp, xB, show (1 : ℕ) ≠ 3 by decide, show (0 : ℕ) ≠ 3 by decide, ↓reduceIte, xHis, xPow, kn,
-    Tm.eval, hhis 0 (by decide), hhis 1 (by decide), hhis 2 (by decide), word_two_pow_eq_gen (s := 8) (by norm_num)]
+  simp only [xKp, xB, show (1 : ℕ) ≠ 3 by native_decide, show (0 : ℕ) ≠ 3 by native_decide, ↓reduceIte, xHis, xPow, kn,
+    Tm.eval, hhis 0 (by native_decide), hhis 1 (by native_decide), hhis 2 (by native_decide), word_two_pow_eq_gen (s := 8) (by norm_num)]
   exact congrArg _ (mul_comm _ _)
 
 /-- **The key's row prefix**: `P ‖ address 0 0 1 e`. -/
@@ -109,7 +109,7 @@ theorem xKey_pre (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e <
     (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
     thPre ((xC0 : Tm XName).eval ρ) ((xTpk : Tm XName).eval ρ) ((xKp : Tm XName).eval ρ) =
       h.pBytes ++ address 0 0 1 e := by
-  have p4 : h.p 4 < 2 ^ 32 := ho.p 4 (by decide)
+  have p4 : h.p 4 < 2 ^ 32 := ho.p 4 (by native_decide)
   exact thPre_address (xKeyC0_bytes ho hw)
     (tcell_thPre (pBytes_drop h) p4 (by norm_num) (xTpk_word ho hw he hhis))
     (kpAddr_bytes (xKeyKp_word he hhis))
@@ -150,7 +150,7 @@ theorem xGrid_tail {g0 g1 : ℕ} (hg0 : g0 < 2 ^ 64) (hg1 : g1 < 2 ^ 16) (h0 : �
   rw [xGrid_last hg1 h0 h1, cellBytes_cellOf hg0 (by omega), hl,
     List.drop_append, List.drop_eq_nil_of_le (by simp), List.nil_append, length_leBytes,
     show 10 - 8 = 2 from rfl, List.drop_left' (by simp)]
-  decide
+  native_decide
 
 /-! ## The key's value -/
 

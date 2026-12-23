@@ -25,7 +25,7 @@ theorem gcRc_of_lowDef {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2 := by
   intro v hv e he
   obtain ⟨a, b, c⟩ := rc_complete_low hlow (K := 2 ^ v)
-    (Nat.pow_le_pow_right (by decide) (by omega)) he
+    (Nat.pow_le_pow_right (by native_decide) (by omega)) he
   refine ⟨_, _, _, by rw [gen_pow_eq_ofK]; exact a, ?_, c⟩
   rw [wBound_eq hv, gen_pow_eq_ofK, gen_pow_eq_ofK]
   exact b

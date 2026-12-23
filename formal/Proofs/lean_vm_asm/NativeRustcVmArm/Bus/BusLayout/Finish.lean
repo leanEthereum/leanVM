@@ -41,13 +41,13 @@ theorem finish (hp : Placed code k)
     Eventually (step1 Host.exe) (Post L bl m0) st := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hF' : 2000 ≤ m0.regs.SP.toNat := by omega
   have hn := pre_n hpre
   have hbl : bl.length ≤ 56 := hpre.2.2.2.2.2.1
   have hO : InOk m0 m0.regs.X0.toBitVec optBusLayoutBytes busLayoutStack :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hOB : optBusLayoutBytes = 976 := by decide
+  have hOB : optBusLayoutBytes = 976 := by native_decide
   have hOn : m0.regs.X0.toBitVec.toNat + 976 ≤ 2 ^ 64 := by
     have := hO.1.2; unfold NoWrap at this; rwa [hOB] at this
   have hfb : (fb m0).toNat = m0.regs.SP.toNat - 2000 := base_toNat hF'
@@ -65,21 +65,21 @@ theorem finish (hp : Placed code k)
   refine exec_at (infix_of b20_in_code (by simp [b20]) hp) run_b20 hwf hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   have hfr1 : Frm m0 st1.data :=
-    frm_block (lo := 960) (hi := 968) hN hE.fr hm hm1 hwf rfl (ofBlock_keep (by decide))
-      (by decide) (by decide)
+    frm_block (lo := 960) (hi := 968) hN hE.fr hm hm1 hwf rfl (ofBlock_keep (by native_decide))
+      (by native_decide) (by native_decide)
   have h880 : WordAt st1.data.dmem (fa m0 960) (nf m0).toUInt64 := by
-    have h := Bus.wordAt_write hm1 (r := 0) (o := 960) (v := .reg .X9) rfl (by omega) (by decide)
+    have h := Bus.wordAt_write hm1 (r := 0) (o := 960) (v := .reg .X9) rfl (by omega) (by native_decide)
     rw [show UInt64.ofBitVec ((Sym.reg .X9).eval (Env.ofMachine st.data [(fb m0, 2000)])) =
         (nf m0).toUInt64 by
       apply UInt64.toNat_inj.mp
       rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (lt_of_le_of_lt (show nf m0 ≤ 3 from hpre.2.1)
-        (by decide))]
+        (by native_decide))]
       show (st.data.regs.getXReg .X9).toBitVec.toNat = _
       rw [UInt64.toNat_toBitVec, hE.x9]] at h
     exact h
   have hpart1 : Part st1.data.dmem L bl m0 (nf m0 + bl.length) :=
     part_move hE.part le_rfl hn hbl fun ho ho' h ↦
-      keep_out (lo := 960) (hi := 968) hm1 hwf rfl hF' (by decide) (by decide) (by decide)
+      keep_out (lo := 960) (hi := 968) hm1 hwf rfl hF' (by native_decide) (by native_decide) (by native_decide)
         (by omega) ho h
   have hBL : ∀ rows, BusLayoutWAt st1.data.dmem (fa m0 952)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := fun rows ↦
@@ -142,15 +142,15 @@ theorem finish (hp : Placed code k)
   refine exec_at (infix_of b21_in_code (by simp [b21]) hp) run_b21 hwf3 rfl hm3
     fun st3 hm3' hpc3 ↦ ?_
   have hfr3 : Frm m0 st3.data :=
-    Fr.ofBlockW hfr2 hm3 hm3' hwf3 rfl rfl (ofBlock_keep (by decide)) rfl hF hN slots_le
+    Fr.ofBlockW hfr2 hm3 hm3' hwf3 rfl rfl (ofBlock_keep (by native_decide)) rfl hF hN slots_le
       fun w hw ↦ writeOk_two' (fun i hi ↦ by
         show InRange m0.regs.X0.toBitVec optBusLayoutBytes _
         exact NativeRustcVm.inRange_add (by rw [hOB]; omega) (by rw [hOB]; omega))
-        (.inr (by revert w; decide))
-  have htag := Bus.wordAt_write hm3' (r := 1) (o := 0) (v := .lit 1) rfl (by omega) (by decide)
+        (.inr (by revert w; native_decide))
+  have htag := Bus.wordAt_write hm3' (r := 1) (o := 0) (v := .lit 1) rfl (by omega) (by native_decide)
   rw [add_zero'] at htag
   have hs3 := same_of_writes_in hm3' hwf3 (r := 1) (lo := 0) (hi := 8) rfl (by omega) (by omega)
-    le_rfl (by decide)
+    le_rfl (by native_decide)
   have hBL3 : ∀ rows, BusLayoutWAt st3.data.dmem (off m0.regs.X0.toBitVec 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := fun rows ↦
     busLayoutWAt_transfer (fun i hi x hx ↦ by
@@ -170,7 +170,7 @@ theorem finish (hp : Placed code k)
   simp only [PcOk] at hpc3
   refine exec_at (infix_of b22_in_code (by simp [b22]) hp) run_b22 hwf4 hpc3 hm4
     fun st4 hm4' hpc4 ↦ ?_
-  obtain ⟨hret, hsaved⟩ := hfr3.exit hm4' hwf4 (by decide)
+  obtain ⟨hret, hsaved⟩ := hfr3.exit hm4' hwf4 (by native_decide)
   have hd4 : st4.data.dmem = st3.data.dmem := hm4'.dmem_eq hwf4 rfl
   refine .done _ ⟨by simp only [PcOk] at hpc4; rw [hpc4, hret], fun rows ↦ ?_, ?_, hsaved⟩
   · rw [hd4]

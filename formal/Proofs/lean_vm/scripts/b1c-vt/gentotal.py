@@ -76,7 +76,7 @@ def haves(ps):
     """`have` lines for the atoms at positions ps, and the names of their equations."""
     L, eqs, holds = [], [], []
     for p in sorted(ps):
-        L.append(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)')
+        L.append(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by native_decide)')
         op, args = parse_atom(IR[p])
         if op == 'load':
             assert args[1] == W_BASE, (p, args)
@@ -264,13 +264,13 @@ def vtPushPadData : List (ℕ × ℕ × ℕ × List (ℕ × ℕ)) :=
     body.append(f'''/-- **The push side's total.** -/
 theorem vt_push_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {push_total}) = σ (.n {fw0}) + σ (.n {pad0}) + (1 + σ (.n {sel0})) + σ (.n {leaf0}) := by
-''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)'
+''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by native_decide)'
         for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) + '\n' +
         '  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) +
         '\n  rw [' + ', '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()), reverse=True)) + ', word_one]\n')
     body.append(f'''/-- `push_padding`'s selector sum is the running sum's copy. -/
 theorem vt_push_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel0}) = σ (.n {SEL0_SRC}) := by
-  have a := h.atomAt {SEL0_POS} {atom_text(SEL0_POS)} (by decide +kernel)
+  have a := h.atomAt {SEL0_POS} {atom_text(SEL0_POS)} (by native_decide)
   simpa only [Atom.Holds] using a
 ''')
     write('PushPad', "`verify_tables`' push side's padding sum and total: the tables' blocks' padding terms, the\n  selector sum and the GKR leaf value.",
@@ -360,7 +360,7 @@ def gen_rest():
     totQ = (f'''/-- **The pull side's total.** -/
 theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {pull_total}) = σ (.n {fw1}) + σ (.n {pad0}) + (1 + σ (.n {sel1})) + σ (.n {leaf1}) := by
-''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
+''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by native_decide)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
         '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', word_one]\n')
     write('PullTotal', "`verify_tables`' pull side total: its framework blocks' fingerprints (with the final memory and\n  bytecode counts), the push side's padding sum, the selector sum and the GKR pull value.",
@@ -383,12 +383,12 @@ theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     body.append(f'''/-- **The count side's total.** -/
 theorem vt_count_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {count_total}) = σ (.n {pad2}) + (1 + σ (.n {sel2})) + σ (.n {leaf2}) := by
-''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
+''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by native_decide)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
         '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', word_one]\n')
     body.append(f'''/-- The count side's selector sum is the running sum's copy. -/
 theorem vt_count_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel2}) = σ (.n {SEL2_SRC}) := by
-  have a := h.atomAt {SEL2_POS} {atom_text(SEL2_POS)} (by decide +kernel)
+  have a := h.atomAt {SEL2_POS} {atom_text(SEL2_POS)} (by native_decide)
   simpa only [Atom.Holds] using a
 ''')
     write('CountTotal', "`verify_tables`' count side total: the padding sum over its blocks (counts alone, at `β = 0`),\n  the selector sum and the GKR count value.",

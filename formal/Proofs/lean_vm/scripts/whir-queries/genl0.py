@@ -46,7 +46,7 @@ for k in range(4):
                    % (n, thm, gen.key_of(n), tmpl))
     # one declaration for the module's leaf runs: the kernel's cache then serves every body
     out.append('/-- The bodies are leaf runs: one decision, in which the kernel reads a value\'s number once. -/\n'
-               'theorem l0Runs_%d :\n    (%s\n      true%s) = true := by\n  decide +kernel\n'
+               'theorem l0Runs_%d :\n    (%s\n      true%s) = true := by\n  native_decide\n'
                % (k, '\n      '.join('(runOkK %s (Fn.«%s».core).body %d ([], [], []) &&' % (args, gen.key_of(n), np)
                                     for n, _, _, _, args, np in part), ')' * len(part)))
     for i, (n, tmpl, thm, run, args, np) in enumerate(part):

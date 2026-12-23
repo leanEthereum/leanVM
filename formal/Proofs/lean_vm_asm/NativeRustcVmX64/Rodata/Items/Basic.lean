@@ -4,6 +4,9 @@ public import NativeRustcVmX64.Rodata
 public import Bridge.Elf.ElfWitness
 public import Bridge.NativeRustcVmX64.Code.Vm
 public import Bridge.Elf.X64.Data
+public meta import NativeRustcVmX64.Rodata
+public meta import Bridge.NativeRustcVmX64.Code.Vm
+public meta import Bridge.Elf.ElfWitness
 
 /-!
 # The data labels of the program
@@ -20,6 +23,6 @@ set_option Elab.async false
 
 /-- The read-only data's labels are the items', in order. -/
 public theorem labels_rodata : NativeRustc.ElfWitness.progLabels Vm.rodata = Item.all.map itemLabel := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Rodata

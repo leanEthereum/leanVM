@@ -348,7 +348,7 @@ noncomputable def glChk (p o : ℕ) : Bool :=
       .const (.n (glOne p + 2)) (word 1 0)] &&
   (glFn p o).body.dropLast.all gwNoDisp
 
-theorem gl_chk : ∀ p < 4, ∀ o < 2, glChk p o = true := by decide +kernel
+theorem gl_chk : ∀ p < 4, ∀ o < 2, glChk p o = true := by native_decide
 
 /-- **`gkr_layer__L{p}_L{o}` within `glWB` at `x_m = g^m`.** -/
 theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
@@ -421,7 +421,7 @@ noncomputable def glslChk (o : ℕ) : Bool :=
     (glcLsLBody o).dropLast.all gwNoDisp
 
 theorem gl_last_chk : ∀ o < 2, (∀ r < 4, glLastChk r o = true) ∧ glslChk o = true := by
-  decide +kernel
+  native_decide
 
 /-- The layer calls' frames: each entered, `gkr_layer__L{p}_L{o}` at `x_m = σ hd[3]`. -/
 theorem glc_calls_W {Kg : ℕ → ℕ → ℕ}
@@ -521,7 +521,7 @@ theorem glsl_total {Kg : ℕ → ℕ → ℕ}
 /-- `gkr_layers__L{o}`'s statements before its `ret`. -/
 theorem gls_split (o : ℕ) : glcLsBody o = (glcLsBody o).dropLast ⧺ [.ret [.n (valf% «gkr_layers» "s3#0")]] := rfl
 
-theorem gls_flat : ∀ o < 2, (glcLsBody o).dropLast.all Stmt.flat = true := by decide +kernel
+theorem gls_flat : ∀ o < 2, (glcLsBody o).dropLast.all Stmt.flat = true := by native_decide
 
 theorem gls_alloc (o : ℕ) : (glcLsBody o).dropLast.filterMap Main.Stmt.allocSz = [] := rfl
 

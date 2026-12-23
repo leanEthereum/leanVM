@@ -106,9 +106,9 @@ theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → Bit
     unfold WriteArea
     rw [Sym.inRange_iff (by rw [ho (a := 16) (by omega)]; omega),
       Sym.inRange_iff (by rw [ho (a := 456) (by omega)]; omega),
-      Sym.inRange_iff (by rw [ho (a := copyAt) (by decide)]; unfold copyAt; omega),
-      Sym.inRange_iff (by rw [ho (a := digitsAt) (by decide)]; unfold digitsAt; omega),
-      ho (a := 16) (by omega), ho (a := 456) (by omega), ho (a := copyAt) (by decide), ho (a := digitsAt) (by decide)]
+      Sym.inRange_iff (by rw [ho (a := copyAt) (by native_decide)]; unfold copyAt; omega),
+      Sym.inRange_iff (by rw [ho (a := digitsAt) (by native_decide)]; unfold digitsAt; omega),
+      ho (a := 16) (by omega), ho (a := 456) (by omega), ho (a := copyAt) (by native_decide), ho (a := digitsAt) (by native_decide)]
     simp only [copyAt, digitsAt] at hwr ⊢
     omega
   · rw [hr'] at hr
@@ -130,9 +130,9 @@ theorem bytesAt_area (hpre : r.Pre) {m m' : MachineData}
   unfold WriteArea at hW
   rw [Sym.inRange_iff (by rw [hoff (a := 16) (by omega)]; omega),
     Sym.inRange_iff (by rw [hoff (a := 456) (by omega)]; omega),
-    Sym.inRange_iff (by rw [hoff (a := copyAt) (by decide)]; unfold copyAt; omega),
-    Sym.inRange_iff (by rw [hoff (a := digitsAt) (by decide)]; unfold digitsAt; omega),
-    hoff (a := 16) (by omega), hoff (a := 456) (by omega), hoff (a := copyAt) (by decide), hoff (a := digitsAt) (by decide),
+    Sym.inRange_iff (by rw [hoff (a := copyAt) (by native_decide)]; unfold copyAt; omega),
+    Sym.inRange_iff (by rw [hoff (a := digitsAt) (by native_decide)]; unfold digitsAt; omega),
+    hoff (a := 16) (by omega), hoff (a := 456) (by omega), hoff (a := copyAt) (by native_decide), hoff (a := digitsAt) (by native_decide),
     hi'] at hW
   simp only [copyAt, digitsAt] at hd hW
   omega

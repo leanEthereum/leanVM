@@ -99,10 +99,10 @@ variable {m st st' : MachineData}
 
 theorem stk : 1296 ≤ inducedWeightStack ∧ 1296 + subspaceTableStack ≤ inducedWeightStack ∧
     1296 + subspaceAtTableStack ≤ inducedWeightStack ∧ 1296 + ewMulStack ≤ inducedWeightStack ∧
-    1296 + kmulStack ≤ inducedWeightStack := by decide
+    1296 + kmulStack ≤ inducedWeightStack := by native_decide
 
-theorem slots_hi : ∀ q ∈ slots, q.1 + 8 ≤ 1296 := by decide
-theorem slots_lo : ∀ q ∈ slots, 1200 ≤ q.1 := by decide
+theorem slots_hi : ∀ q ∈ slots, q.1 + 8 ≤ 1296 := by native_decide
+theorem slots_lo : ∀ q ∈ slots, 1200 ≤ q.1 := by native_decide
 
 theorem Keep.bytes {lo hi o : Nat} {bs : List UInt8} (h : Keep m st st' lo hi)
     (ho : lo ≤ o) (hh : o + bs.length ≤ hi) (hv : NativeRustcVm.BytesAt st.dmem (a m o) bs) :
@@ -143,11 +143,11 @@ theorem Keep.what {lo hi : Nat} {xs : List UInt64} (h : Keep m st st' lo hi)
   rw [NativeRustcVm.length_wordsBytes]; omega
 
 theorem Fixed.keep (h : Fixed m st) (hk : Keep m st st' 8 576) : Fixed m st' :=
-  ⟨hk.word (by decide) (by decide) h.out, hk.word (by decide) (by decide) h.wp,
-    hk.word (by decide) (by decide) h.pp, hk.word (by decide) (by decide) h.tn,
-    hk.word (by decide) (by decide) h.tp, hk.word (by decide) (by decide) h.qe,
-    hk.word (by decide) (by decide) h.lp, hk.word (by decide) (by decide) h.pn, h.size,
-    hk.pairs (by decide) (by change 80 + 16 * (table m).size ≤ 576; have := h.size; omega) h.items⟩
+  ⟨hk.word (by native_decide) (by native_decide) h.out, hk.word (by native_decide) (by native_decide) h.wp,
+    hk.word (by native_decide) (by native_decide) h.pp, hk.word (by native_decide) (by native_decide) h.tn,
+    hk.word (by native_decide) (by native_decide) h.tp, hk.word (by native_decide) (by native_decide) h.qe,
+    hk.word (by native_decide) (by native_decide) h.lp, hk.word (by native_decide) (by native_decide) h.pn, h.size,
+    hk.pairs (by native_decide) (by change 80 + 16 * (table m).size ≤ 576; have := h.size; omega) h.items⟩
 
 theorem frameIn (hS : StackOk m inducedWeightStack) (hf : Fr m st)
     {o n N : Nat} (hle : o + n ≤ 1296) (hN : 1296 + N ≤ inducedWeightStack) :
@@ -183,7 +183,7 @@ theorem changes_out {a' : BitVec 64} {n N : Nat} (h : Changes st st' N a' n) :
 theorem call_out (hS : StackOk m inducedWeightStack) (hf : Fr m st) {N o n : Nat}
     (hN : 1296 + N ≤ inducedWeightStack) (ho : o + n ≤ 1200)
     (hc : ChangesIn st st' N [⟨a m o, n⟩]) (hs : Saved st st') : Fr m st' :=
-  hf.call_out hS hN (Nat.le_trans ho (by decide))
+  hf.call_out hS hN (Nat.le_trans ho (by native_decide))
     (fun q hq ↦ ⟨ho.trans (slots_lo q hq), slots_hi q hq⟩) hc hs
 
 theorem call_keep (hS : StackOk m inducedWeightStack) (hf : Fr m st) {N o n lo hi : Nat}
@@ -216,8 +216,8 @@ theorem block_fr [Labels] {env : Env} {S₀ S₁ : SState} (hS : StackOk m induc
     {o n w : Nat} (hr : env.regions[0]? = some (a m o, n)) (hw : w ≤ n) (ho : o + w ≤ 1200)
     (hmem : ∀ v ∈ S₁.mem, v.r = 0 ∧ v.off + v.n ≤ w) : Fr m st' :=
   hf.of_block hm₀ hm₁ hwf hd hk hr hw hmem
-    (fun _ h ↦ .inr (inRange_frame_sub hS stk.1 (ho.trans (by decide)) h))
-    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (ho.trans (by decide))
+    (fun _ h ↦ .inr (inRange_frame_sub hS stk.1 (ho.trans (by native_decide)) h))
+    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (ho.trans (by native_decide))
       (slots_hi q hq) hi (.inl (ho.trans (slots_lo q hq))))
 
 theorem block_keep [Labels] {env : Env} {S₁ : SState} (hwf : env.WF) (hm : Match env S₁ st')

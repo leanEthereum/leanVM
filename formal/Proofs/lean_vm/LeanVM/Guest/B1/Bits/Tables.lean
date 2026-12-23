@@ -127,7 +127,7 @@ theorem getElem_nibRuns {R : Type} [Monoid R] (b : R) (J j u : ℕ) (hj : j < J)
 
 /-! ## The table's words -/
 
-private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by decide +kernel
+private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by native_decide
 
 /-- A bus block group's side (`SIDE_GROUP_START`, `[0, 9, 18, 24]`). -/
 def groupSide (gi : ℕ) : ℕ := if gi < 9 then 0 else if gi < 18 then 1 else 2
@@ -186,7 +186,7 @@ private def etListN : List ℕ :=
   squaresN 34 2 ++ nibRunsN 2 9 ++ powRunN (Pow.gpowM rankStride) 34 1 ++ (List.range 24).map groupSide
 
 private theorem etListK_eq : etListK = etListN.map K.ofBits := by
-  have hp : K.ofBits (Pow.gpowM rankStride) = g ^ rankStride := Pow.ofBits_gpowM (by decide)
+  have hp : K.ofBits (Pow.gpowM rankStride) = g ^ rankStride := Pow.ofBits_gpowM (by native_decide)
   rw [etListN, List.map_append, List.map_append, List.map_append, squaresN_map, nibRunsN_map,
     powRunN_map, hp, K.ofBits_one, List.map_map]
   rfl
@@ -229,11 +229,11 @@ def etWordsN : List ℕ := [
   0x38f142cc9e337bb0, 0xcea9886f0839dba3, 0xb12e6db10e45b101, 0x400000006c1db6c7, 0x56d6035836ee002d, 0x1addc13401451044,
   0x992aa2a8a80869bc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
 
-theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel
+theorem length_etWordsN : etWordsN.length = 236 := by native_decide
 
 /-- **The folded words are the honest values**, decided by the kernel. -/
 theorem etWordsN_eq : etWordsN.map K.ofBits = etListK := by
-  rw [etListK_eq, show etWordsN = etListN by decide +kernel]
+  rw [etListK_eq, show etWordsN = etListN by native_decide]
 
 theorem length_etListK : etListK.length = 236 := by rw [← etWordsN_eq, List.length_map]; rfl
 
@@ -315,9 +315,9 @@ theorem expTables_iff_words (rd : Reader) (q : E) :
       rw [etListK_side gi hg, ← eOfNat]
       unfold groupSide
       split_ifs with s0 s1
-      · exact h4 0 (by decide) gi (by simp [sideGroupStart]) (by simp [sideGroupStart]; omega)
-      · exact h4 1 (by decide) gi (by simp [sideGroupStart]; omega) (by simp [sideGroupStart]; omega)
-      · exact h4 2 (by decide) gi (by simp [sideGroupStart]; omega) (by simp [sideGroupStart]; omega)
+      · exact h4 0 (by native_decide) gi (by simp [sideGroupStart]) (by simp [sideGroupStart]; omega)
+      · exact h4 1 (by native_decide) gi (by simp [sideGroupStart]; omega) (by simp [sideGroupStart]; omega)
+      · exact h4 2 (by native_decide) gi (by simp [sideGroupStart]; omega) (by simp [sideGroupStart]; omega)
   · intro h
     refine ⟨fun j hj ↦ ?_, fun j hj u hu ↦ ?_, fun k hk ↦ ?_, fun s hs gi h1 h2 ↦ ?_⟩
     · have := h j (by omega)
@@ -338,15 +338,15 @@ theorem expTables_iff_words (rd : Reader) (q : E) :
 
 /-- The small powers of `g` as words: `g^k` is the bit `k` below `64`, and `g^64` is `27`. -/
 private theorem gpowM_small : ∀ k < 65, Pow.gpowM k = if k < 64 then 2 ^ k else 27 := by
-  decide +kernel
+  native_decide
 
 theorem eOfNat_two_pow {k : ℕ} (hk : k < 64) : eOfNat (2 ^ k) = gen ^ k := by
   have h : Pow.gpowM k = 2 ^ k := (gpowM_small k (by omega)).trans (ite_pos' hk)
-  rw [← h, eOfNat, Pow.ofBits_gpowM (lt_trans hk (by decide)), ← gen_pow_eq_ofK]
+  rw [← h, eOfNat, Pow.ofBits_gpowM (lt_trans hk (by native_decide)), ← gen_pow_eq_ofK]
 
 theorem eOfNat_gen_pow_64 : eOfNat 27 = gen ^ 64 := by
-  have h : Pow.gpowM 64 = 27 := (gpowM_small 64 (by decide)).trans (ite_neg' (Nat.lt_irrefl 64))
-  rw [← h, eOfNat, Pow.ofBits_gpowM (by decide), ← gen_pow_eq_ofK]
+  have h : Pow.gpowM 64 = 27 := (gpowM_small 64 (by native_decide)).trans (ite_neg' (Nat.lt_irrefl 64))
+  rw [← h, eOfNat, Pow.ofBits_gpowM (by native_decide), ← gen_pow_eq_ofK]
 
 /-- The split section's word `m` past its start, folded: bit `m / 64 % 6` of the window `m % 64`,
 in the first table below `384`, in the second from there. -/

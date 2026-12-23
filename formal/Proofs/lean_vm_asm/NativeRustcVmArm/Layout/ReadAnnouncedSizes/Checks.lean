@@ -225,42 +225,42 @@ theorem checks (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 
   have hsz := hM.size
   obtain ⟨-, -, k3, m3, k4, m4, k5, m5, k6, m6, k7, m7, k8, m8, k9, m9, k10, m10, -⟩ := read_checks_keep
   refine high_check (infix_of b3_in_code (by simp [b3]) hp) run_b3 k3 m3 rfl hpre
-    hpc hM (hM.word (i := 0) (by decide)).2.1 (hM.word (i := 0) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 0) (by native_decide)).2.1 (hM.word (i := 0) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h0 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b4Offset) := hpc
   refine high_check (infix_of b4_in_code (by simp [b4]) hp) run_b4 k4 m4 rfl hpre
-    hpc hM (hM.word (i := 1) (by decide)).2.1 (hM.word (i := 1) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 1) (by native_decide)).2.1 (hM.word (i := 1) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h1 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b5Offset) := hpc
   refine high_check (infix_of b5_in_code (by simp [b5]) hp) run_b5 k5 m5 rfl hpre
-    hpc hM (hM.word (i := 2) (by decide)).2.1 (hM.word (i := 2) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 2) (by native_decide)).2.1 (hM.word (i := 2) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h2 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b6Offset) := hpc
   refine high_check (infix_of b6_in_code (by simp [b6]) hp) run_b6 k6 m6 rfl hpre
-    hpc hM (hM.word (i := 3) (by decide)).2.1 (hM.word (i := 3) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 3) (by native_decide)).2.1 (hM.word (i := 3) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h3 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b7Offset) := hpc
   refine high_check (infix_of b7_in_code (by simp [b7]) hp) run_b7 k7 m7 rfl hpre
-    hpc hM (hM.word (i := 4) (by decide)).2.1 (hM.word (i := 4) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 4) (by native_decide)).2.1 (hM.word (i := 4) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h4 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b8Offset) := hpc
   refine high_check (infix_of b8_in_code (by simp [b8]) hp) run_b8 k8 m8 rfl hpre
-    hpc hM (hM.word (i := 5) (by decide)).2.1 (hM.word (i := 5) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 5) (by native_decide)).2.1 (hM.word (i := 5) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h5 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b9Offset) := hpc
   refine high_check (infix_of b9_in_code (by simp [b9]) hp) run_b9 k9 m9 rfl hpre
-    hpc hM (hM.word (i := 6) (by decide)).2.1 (hM.word (i := 6) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 6) (by native_decide)).2.1 (hM.word (i := 6) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h6 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b10Offset) := hpc
   refine high_check (infix_of b10_in_code (by simp [b10]) hp) run_b10 k10 m10 rfl hpre
-    hpc hM (hM.word (i := 7) (by decide)).2.1 (hM.word (i := 7) (by decide)).2.2 (fun s' hpc' hM' hv ↦
+    hpc hM (hM.word (i := 7) (by native_decide)).2.1 (hM.word (i := 7) (by native_decide)).2.2 (fun s' hpc' hM' hv ↦
       fail15 hp hpre (hpc'.trans (lbl_12 hp)) hM'.fr (run_none_high hrs (by omega) hv))
     fun st hpc hM h7 ↦ ?_
   replace hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.ReadAnnouncedSizes.b11Offset) := hpc

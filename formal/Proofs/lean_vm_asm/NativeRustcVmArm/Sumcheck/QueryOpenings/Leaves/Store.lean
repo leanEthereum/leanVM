@@ -45,7 +45,7 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
   let e := frameEnv m0 st.data frameBytes [(nd, 40)]
   have hnd : nd = off (merkle m0) (1808 + 40 * i) := off_off _ _ _
   have hbnd : (1808 + 40 * i) + 40 ≤ merkleBytes := by have hmB : merkleBytes = 19888 := rfl; omega
-  have hndN : NoWrap nd 40 := by rw [hnd]; exact leafNwOff hm.2.1 hbnd (by decide)
+  have hndN : NoWrap nd 40 := by rw [hnd]; exact leafNwOff hm.2.1 hbnd (by native_decide)
   have hndNat : nd.toNat = (merkle m0).toNat + (1808 + 40 * i) := by
     rw [hnd]
     apply toNat_off
@@ -60,7 +60,7 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
       (by rw [hndNat]; exact Nat.add_le_add_left hbnd _)))
   have hbase : e.base 1 = nd := Env.base_ofMachine _ _ _ (r := 1) (n := 40) rfl
   have hmatch : Match e leafStoreS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by native_decide), rfl, nofun, trivial⟩
       (hb.frame.sp.trans (eval_ptr rfl).symm)
       ⟨by show st.data.regs.X24.toBitVec = (Sym.ptr 1 8).eval e
           rw [h24, Sym.eval, hbase]; rfl, trivial⟩ trivial trivial trivial
@@ -70,13 +70,13 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
   have hsd := sameOutside_region hwf hm1 (r := 1) (b := nd) (N := 40) rfl
     (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
   have hsub : ∀ p, InRange nd 40 p → InRange (leafNodes m0) 9040 p := by
-    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by decide) (by decide)
+    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by native_decide) (by native_decide)
     exact fun _ hh ↦ inRange_of_off hN (by omega) hh
   have hfr := hb.frame.of_block hwf hm1 hmid slots_le
   have hb1 : BodyAt m0 st1.data := ⟨hfr, NativeRustcVm.SameOutside.trans hb.same hsd |>.mono
     (fun _ hh ↦ hh.elim id fun hq ↦ leafWrites_work h (Or.inr (Or.inr (hsub _ hq))))⟩
   have hKey : WordAt st1.data.dmem nd node.key := by
-    have hw := wordAt_write hm1 (r := 1) (b := nd) (sz := 40) (o := 0) rfl (by decide) hwk
+    have hw := wordAt_write hm1 (r := 1) (b := nd) (sz := 40) (o := 0) rfl (by native_decide) hwk
     rw [off_zero] at hw
     exact hk ▸ hw
   have readD (j : Nat) (hj : j < 4) : e.load 0 (80 + 8 * j) 8 = node.digest[j].toBitVec := by
@@ -97,10 +97,10 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
     have hj4 : j < 4 := by simpa using hj
     rw [Vector.getElem_toList]
     interval_cases j
-    · exact putD 0 (by decide) hw0
-    · exact putD 1 (by decide) hw1
-    · exact putD 2 (by decide) hw2
-    · exact putD 3 (by decide) hw3
+    · exact putD 0 (by native_decide) hw0
+    · exact putD 1 (by native_decide) hw1
+    · exact putD 2 (by native_decide) hw2
+    · exact putD 3 (by native_decide) hw3
   have hidx : st1.data.regs.X4.toBitVec = BitVec.ofNat 64 (i + 1) := (hm1.regs _ _ h4).trans h25
   have hnext' : st1.data.regs.X24.toBitVec = off (leafSlot m0 (i + 1)) 8 := by
     have he : st1.data.regs.X24.toBitVec = (Sym.ptr 1 48).eval e := hm1.regs _ _ hnext

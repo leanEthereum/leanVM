@@ -47,7 +47,7 @@ def decLadderOK (μ ρ : ℕ) : Bool :=
 theorem decLadderOK_all :
     (List.range 15).all (fun i ↦ (List.range 4).all fun r ↦ decLadderOK (16 + i) (r + 1)) =
       true := by
-  decide +kernel
+  native_decide
 
 /-- The ladder's shapes at every admissible stack and rate. -/
 theorem ladder_facts {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
@@ -77,22 +77,22 @@ theorem ladder_facts {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
 theorem levelsFrom_le : ∀ (f rem pf pr red : ℕ), rem ≤ 64 → pf ≤ 8 → red ≤ 8 →
     pr + 8 * f ≤ 2 ^ 32 → Whir.levelsFrom.c0.price f rem pf pr red ≤ 600 * f + 200
   | 0, rem, pf, pr, red, _, _, _, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [Whir.levelsFrom.c0.price_eq]
     simp only [Nat.rec_zero]
     kit_omega [dec_atoms]
   | f + 1, rem, pf, pr, red, hrem, hpf, hred, hpr => by
     have ih := levelsFrom_le f (rem - min Whir.subsequentFold rem) (min Whir.subsequentFold rem)
       (pr + pf - red) Whir.subsequentReduction (by omega)
-      (by unfold Whir.subsequentFold; omega) (by decide) (by omega)
+      (by unfold Whir.subsequentFold; omega) (by native_decide) (by omega)
     have := op_eq0_le_word (a := f + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := f + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .lessThan) (a := Whir.residualMaxLog) (b := rem) (by decide)
+    have := op_le_word (o := .truncatedSubtract) (a := f + 1) (b := 1) (by omega) (by native_decide)
+    have := op_le_word (o := .lessThan) (a := Whir.residualMaxLog) (b := rem) (by native_decide)
       (by omega)
     have := op_le_word (o := .add) (a := pr) (b := pf) (by omega) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := pr + pf) (b := red) (by omega) (by omega)
     have := op_le_word (o := .lessThan) (a := rem) (b := Whir.subsequentFold) (by omega)
-      (by decide)
+      (by native_decide)
     have := op_le_word (o := .truncatedSubtract) (a := rem) (b := min Whir.subsequentFold rem)
       (by omega) (by omega)
     rw [Whir.levelsFrom.c0.price_eq]
@@ -105,9 +105,9 @@ theorem levelsFrom_le : ∀ (f rem pf pr red : ℕ), rem ≤ 64 → pf ≤ 8 →
 theorem ladderShape_le {μ ρ : ℕ} (hμ : μ ≤ 30) (hρ : ρ ≤ 4) :
     Whir.ladderShape.c0.price μ ρ ≤ 20000 := by
   have := op_le_word (o := .truncatedSubtract) (a := μ) (b := Whir.initialFold) (by omega)
-    (by decide)
+    (by native_decide)
   have := levelsFrom_le μ (μ - Whir.initialFold) Whir.initialFold ρ Whir.initialReduction
-    (by omega) (by decide) (by decide) (by omega)
+    (by omega) (by native_decide) (by native_decide) (by omega)
   rw [Whir.ladderShape.c0.price_eq]
   kit_omega [dec_atoms]
 
@@ -118,15 +118,15 @@ theorem ladder_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : Whir.ladder.c0.pri
   obtain ⟨h1, h2, h3, h4⟩ := h'
   unfold Whir.minLogStack at h1
   unfold Whir.maxLogStack at h2
-  have hqt : Whir.queryTable.c0.price ≤ 20000 := by decide +kernel
+  have hqt : Whir.queryTable.c0.price ≤ 20000 := by native_decide
   have := ladderShape_le (μ := μ) (ρ := ρ) (by omega) (by omega)
-  have := op_le_word (o := .lessThan) (a := μ) (b := Whir.minLogStack) (by omega) (by decide)
-  have := op_le_word (o := .lessThan) (a := Whir.maxLogStack) (b := μ) (by decide) (by omega)
-  have := op_le_word (o := .lessThan) (a := ρ) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .lessThan) (a := 4) (b := ρ) (by decide) (by omega)
-  have := op_le_word (o := .truncatedSubtract) (a := ρ) (b := 1) (by omega) (by decide)
+  have := op_le_word (o := .lessThan) (a := μ) (b := Whir.minLogStack) (by omega) (by native_decide)
+  have := op_le_word (o := .lessThan) (a := Whir.maxLogStack) (b := μ) (by native_decide) (by omega)
+  have := op_le_word (o := .lessThan) (a := ρ) (b := 1) (by omega) (by native_decide)
+  have := op_le_word (o := .lessThan) (a := 4) (b := ρ) (by native_decide) (by omega)
+  have := op_le_word (o := .truncatedSubtract) (a := ρ) (b := 1) (by omega) (by native_decide)
   have := op_le_word (o := .truncatedSubtract) (a := μ) (b := Whir.minLogStack) (by omega)
-    (by decide)
+    (by native_decide)
   have := (getD_le Whir.queryTable (i := ρ - 1) (by omega) []).trans (nth_mono (i' := 3) (by omega))
   have := (getD_le (Whir.queryTable.getD (ρ - 1) []) (i := μ - Whir.minLogStack) (by omega)
     []).trans (nth_mono (i' := 14) (by unfold Whir.minLogStack; omega))

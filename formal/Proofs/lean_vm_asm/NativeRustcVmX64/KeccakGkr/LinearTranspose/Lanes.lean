@@ -64,7 +64,7 @@ public section
 variable {ws : Array EW} {m0 : MachineData}
 
 theorem pi_lt {l : Nat} (hl : l < 25) : keccakPi l < 25 := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 /-- The frame is the stack: `Out`. -/
 theorem frame_out {q : BitVec 64}
@@ -102,12 +102,12 @@ theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
     fun st1 hm1 hpc1 ↦ .done _ ⟨by simp only [PcOk] at hpc1; rw [hpc1, Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b0_next, ?_⟩
   obtain ⟨hpro, hws1, hrbx, hr14, hr15, hr12, hrbp, hr13⟩ := ok_b0
   have hf1 : Frame m0 64 slots 8 st1.data :=
-    Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
+    Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by native_decide)
   have hs1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem
       (NativeRustcVm.InRange (stackBelow m0 64) 64) :=
-    sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws1
+    sameOutside_low hwf0 hm1 (r := 0) rfl (by native_decide) hws1
   refine ⟨⟨hf1, fun q hq ↦ hs1 q fun h' ↦ hq (frame_out h'), hm1.regs .r12 _ hr12,
-    hm1.regs .r14 _ hr14⟩, by decide, hm1.regs .r13 _ hr13, ?_, hm1.regs .rbp _ hrbp,
+    hm1.regs .r14 _ hr14⟩, by native_decide, hm1.regs .r13 _ hr13, ?_, hm1.regs .rbp _ hrbp,
     hm1.regs .rbx _ hrbx, fun i hi ↦ absurd hi (by omega)⟩
   rw [Nat.mul_zero, off_zero]
   exact hm1.regs .r15 _ hr15
@@ -131,7 +131,7 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
   have hf1 : Frame m0 64 slots 0 st1.data := Frame.of_block hI.ctx.frame hwf hm1 hmid1 slots_le
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
       (NativeRustcVm.InRange (stackBelow m0 64) 8) :=
-    sameOutside_low hwf hm1 (r := 0) rfl (by decide) hws1
+    sameOutside_low hwf hm1 (r := 0) rfl (by native_decide) hws1
   have hsp1 : rspOf st1.data = stackBelow m0 64 := by rw [hf1.sp, off_zero]
   have hX7 : reg st1.data .rdi = BitVec.ofNat 64 l := (hm1.regs .rdi _ hrdi).trans hI.r13
   have hat : ∀ r ∈ [Reg64.r12, .r13, .r14, .r15, .rbx, .rbp], reg st1.data r = reg st.data r :=
@@ -144,7 +144,7 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
     Frame.call_at hf1 hsv2 hrsp2 (R := fun _ ↦ False) (fun q _ ↦ by rw [hd2]) (fun _ _ _ _ h ↦ h)
       (fun _ _ h ↦ h)
   have hso2 : NativeRustcVm.SameOutside m0.dmem st2.data.dmem (Out m0) := fun q hq ↦ by
-    rw [hd2, hs1 q fun h' ↦ hq (frame_out (inRange_mono h' (by decide)))]
+    rw [hd2, hs1 q fun h' ↦ hq (frame_out (inRange_mono h' (by native_decide)))]
     exact hI.ctx.same q hq
   have hreg2 : ∀ r ∈ [Reg64.r12, .r13, .r14, .r15, .rbx, .rbp], reg st2.data r = reg st.data r :=
     fun r hr ↦ (hsv2.1 r (by simp at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)).trans
@@ -180,7 +180,7 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
       BitVec.ofNat 64 (rho l) :=
     load_rho rfl (rho_at h hso2) hl
   simp only [PcOk] at hpc3
-  refine .done _ ⟨hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b2_next), ⟨⟨hf3, hd3 ▸ hso2, ?_, ?_⟩, hl, by decide,
+  refine .done _ ⟨hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b2_next), ⟨⟨hf3, hd3 ▸ hso2, ?_, ?_⟩, hl, by native_decide,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · exact (hreg3 .r12 (by simp)).trans hI.ctx.r12
   · exact (hreg3 .r14 (by simp)).trans hI.ctx.r14
@@ -195,7 +195,7 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
     apply BitVec.eq_of_toNat_eq
     have hpl := pi_lt hl
     rw [toNat_ext, BitVec.toNat_shiftLeft, low, BitVec.toNat_setWidth,
-      show shiftCount .W32 (BitVec.ofNat 64 9) = 9 by decide,
+      show shiftCount .W32 (BitVec.ofNat 64 9) = 9 by native_decide,
       BitVec.toNat_add, BitVec.toNat_mul,
       show (st2.data.regs.get64 .rax).toNat = keccakPi l from hpi2, Nat.shiftLeft_eq,
       BitVec.toNat_ofNat]

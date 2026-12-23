@@ -41,14 +41,14 @@ sym_block run_b2 := exec b2 exitS
 public theorem ok_b0 : ProOk 16 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rdi = some (.ptr 1 0) ∧ (after b0 entryS).reg .rbx = some (.ptr 1 0) ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 16) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : MidOk 16 0 slots (after b1 midS) = true ∧
     (∀ w ∈ (after b1 midS).mem, w.r = 0 ∧ w.off + w.n ≤ 16) ∧
     (after b1 midS).reg .rdi = some (.reg .rbx) ∧ (after b1 midS).reg .rbx = some (.reg .rbx) := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : EpiOk 16 slots (after b2 exitS) = true ∧
     (∀ t < 8, findWrite 1 (328 + t) (after b2 exitS).mem = some (.lit 0, t)) ∧
     (∀ w ∈ (after b2 exitS).mem, w.r = 1 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 336) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Transcript.Duplex

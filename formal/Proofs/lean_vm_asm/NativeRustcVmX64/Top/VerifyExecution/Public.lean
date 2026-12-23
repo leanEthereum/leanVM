@@ -50,7 +50,7 @@ private theorem pubIn [Labels] {a : Region} {m0 d : MachineData} (h : AtCall m0 
     have := g.pS
     omega
   · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨NativeRustcVm.Apart.symm g.tp, (g.apartWP (by decide) (by decide)).symm⟩
+    exact ⟨NativeRustcVm.Apart.symm g.tp, (g.apartWP (by native_decide) (by native_decide)).symm⟩
 
 variable [Host] {k : Nat}
 
@@ -75,8 +75,8 @@ theorem callPublic (hp : Placed code k)
     (cont : KeccakCont k a m0 bus L rate ood) :
     Eventually (step1 Host.exe)
       (Done a m0 ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood cs ev).run s)) st := by
-  have hN : publicInputPhaseStack ≤ 17568 := by decide
-  refine callBlock hp g h b12_in_code (by simp [b12]) exit_b12 ok_b12.1 (by decide) (by decide) hpc
+  have hN : publicInputPhaseStack ≤ 17568 := by native_decide
+  refine callBlock hp g h b12_in_code (by simp [b12]) exit_b12 ok_b12.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1m hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hrcx, hkr⟩ := ok_b12
   have kr : ∀ r ∈ [Reg64.r13, .r14, .rbp], reg st1.data r = reg st.data r :=
@@ -87,24 +87,24 @@ theorem callPublic (hp : Placed code k)
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workClaimsOff := (hm1.regs .rcx _ hrcx).trans hr14
   have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
-    fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
-  have hts1 := g.keepT hts hk1m hs1 (by decide) (by decide)
-  have hL1 := NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW (by decide))
-  have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by decide))
+    fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by native_decide) hle (Or.inr (Nat.zero_le _))
+  have hts1 := g.keepT hts hk1m hs1 (by native_decide) (by native_decide)
+  have hL1 := NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW (by native_decide))
+  have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by native_decide))
   have hP1 : NativeRustcVm.WordsAt st1.data.dmem (reg m0 .rcx) P.toList :=
     g.keepRO hC.same (by rw [Vector.length_toList]; exact ⟨g.pN, g.pS, g.tp.symm, g.pw⟩) hP
   have hpre : PublicInputPhasePre a s L P cs st1.data := by
     unfold PublicInputPhasePre
     simp only [eRdi, eRsi, eRdx, eRcx]
     refine ⟨hC.stackOk g hN, hC.rcAt g hN, hts1, hC.tstateOk g hN,
-      hC.outOk g (by decide) (by decide) hN, hcl1, ⟨hC.readable g (by decide) (by decide),
-        hC.offStack g (by decide) (by decide) hN, ?_⟩, hL1, hvc, pubIn hC g hN, hP1, ?_⟩
+      hC.outOk g (by native_decide) (by native_decide) hN, hcl1, ⟨hC.readable g (by native_decide) (by native_decide),
+        hC.offStack g (by native_decide) (by native_decide) hN, ?_⟩, hL1, hvc, pubIn hC g hN, hP1, ?_⟩
     · simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
-      exact ⟨g.apartWT (by decide) (by decide), g.apartW (by decide) (by decide) (by decide)⟩
-    · refine ⟨?_, hC.rodataAt g hN, g.rt, g.wRod (by decide) (by decide)⟩
+      exact ⟨g.apartWT (by native_decide) (by native_decide), g.apartW (by native_decide) (by native_decide) (by native_decide)⟩
+    · refine ⟨?_, hC.rodataAt g hN, g.rt, g.wRod (by native_decide) (by native_decide)⟩
       apply hC.got g hN
       simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
-      exact ⟨covT, covA, g.covW (by decide) (by decide), g.covW (by decide) (by decide), covP, covRc⟩
+      exact ⟨covT, covA, g.covW (by native_decide) (by native_decide), g.covW (by native_decide) (by native_decide), covP, covRc⟩
   refine call_then hpc1 (hpi a s L P cs) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hnext, hch, hsv⟩ := hpost
   simp only [eRdi, eRcx] at hres hnext hch
@@ -114,17 +114,17 @@ theorem callPublic (hp : Placed code k)
       Chg m0 40 workClaimsOff workKeccakOff q := by
     rintro q (hq | hq | hq)
     · exact Or.inr (g.inT hq)
-    · have hb := g.inW (by decide) (by decide) hq
+    · have hb := g.inW (by native_decide) (by native_decide) hq
       rw [Nat.add_assoc, show workClaimsOff + claimsBytes = workKeccakOff from rfl] at hb
       exact Or.inl (Or.inr hb)
     · exact hC.chgS g hN hq 40 workClaimsOff workKeccakOff
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
-  have h2 := hC.ret g hsv hrsp2 hch' (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch' (by native_decide) (by native_decide) hR
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workClaimsOff workKeccakOff) :=
-    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
+    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
   have hsW2 : ∀ {o n : Nat}, o + n ≤ workClaimsOff →
       NativeRustcVm.Layout.Same st.data.dmem st2.data.dmem (off (reg m0 .r8) o) n :=
-    fun hle ↦ g.keep hs2 (by decide) (hle.trans (by decide)) (Or.inl hle)
+    fun hle ↦ g.keep hs2 (by native_decide) (hle.trans (by native_decide)) (Or.inl hle)
   simp only [hfits, decide_true, Bool.and_true] at hok
   rw [walkPublic, run_bind_eq]
   generalize he : (publicInputPhase L P).run s = r at hok hres hnext ⊢
@@ -139,14 +139,14 @@ theorem callPublic (hp : Placed code k)
     ((hk .r13 (by simp)).trans (hsv.1 .r13 rfl)).trans (kr .r13 (by simp))
   have hrate3 := (congrArg BitVec.toNat krate).trans hrate
   exact cont h3 (hpc3.trans (by rw [Nat.add_assoc, b13_next])) hrate3
-    (by rw [hd]; exact g.keepFrame hs2 (by decide) (by decide) (by decide) hn)
-    (by rw [hd]; exact hbus.of_same (hsW2 (by decide +kernel)))
+    (by rw [hd]; exact g.keepFrame hs2 (by native_decide) (by native_decide) (by native_decide) hn)
+    (by rw [hd]; exact hbus.of_same (hsW2 (by native_decide)))
     (by rw [hd]; exact hnext _ _ hr) (by rw [hroots']; exact hroots)
     ⟨by rw [hroots']; exact hop.1, hop.2⟩
-    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW2 (by decide)))
-    (by rw [hd]; exact NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW2 (by decide +kernel))) hk1 hk2
+    (by rw [hd]; exact NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW2 (by native_decide)))
+    (by rw [hd]; exact NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW2 (by native_decide))) hk1 hk2
     (by rw [hd]; exact hres _ _ hr hfits)
-    (by rw [hd]; exact NativeRustcVm.Top.OodAt.of_same hood (hsW2 (by decide)))
+    (by rw [hd]; exact NativeRustcVm.Top.OodAt.of_same hood (hsW2 (by native_decide)))
 
 end
 end NativeRustcVmX64.Top.VerifyExecution

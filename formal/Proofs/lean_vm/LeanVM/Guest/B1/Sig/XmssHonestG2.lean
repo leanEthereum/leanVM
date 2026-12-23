@@ -151,7 +151,7 @@ theorem xh_placeAt_chainEndAt {i : ℕ} (hi : 2 ≤ i) : placeAt (chainEndAt i) 
   simp only [placeAt, chainEndAt, gridPlace, show i / 2 ≠ 0 by omega, ↓reduceIte]
   omega
 
-theorem xh_placeAt_zero : placeAt 0 = 0 := by decide
+theorem xh_placeAt_zero : placeAt 0 = 0 := by native_decide
 
 theorem xh_placedCells_zero : placedCells 0 = 2 := by
   simp [placedCells, placedCellsAt, keccakValueBytes]

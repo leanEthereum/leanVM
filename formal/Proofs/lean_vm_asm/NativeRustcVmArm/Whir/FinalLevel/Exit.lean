@@ -38,7 +38,7 @@ theorem exit3 (hp : Placed code k) (c : Ctx a s0 level ba b w m0) {st : MachineS
   have hwf := c.fwf hf
   refine exec_at (inf hp b43_in_code (by simp [b43])) run_b43 hwf hpc (c.fmatch hf)
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hret, hsv⟩ := hf.exit hm1 hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hf.exit hm1 hwf (by native_decide)
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have hX0 : st1.data.regs.X0 = st.data.regs.X0 := reg_of hm1 (r := .X0) rfl rfl
   refine .done _ ⟨hpc1.trans hret, by rw [hX0]; exact hx0, by rw [hd]; exact hn, ?_, hsv⟩
@@ -63,7 +63,7 @@ theorem exit2 (hp : Placed code k) (c : Ctx a s0 level ba b w m0) {st : MachineS
     Fr.ofBlock hf (c.fmatch hf) hm1 hwf rfl rfl rfl (fun _ h ↦ by cases h)
   refine exec_at (inf hp b43_in_code (by simp [b43])) (exec_after run_b42 run_b43z) hwf hpc1 hm1
     fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hret, hsv⟩ := hf.exit hm2 hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hf.exit hm2 hwf (by native_decide)
   have hd2 : st2.data.dmem = st.data.dmem := hm2.dmem_eq hwf rfl
   have hX0 : st2.data.regs.X0 = 0 := reg_of hm2 (r := .X0) rfl rfl
   refine .done _ ⟨hpc2.trans hret, ?_, ?_, ?_, hsv⟩

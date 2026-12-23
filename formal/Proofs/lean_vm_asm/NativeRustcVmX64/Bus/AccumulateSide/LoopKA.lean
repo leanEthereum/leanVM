@@ -34,8 +34,8 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
     rcases hp' with rfl | rfl
     · exact h.argsIn.1
     · exact h.beta.1)
-  have hb : env.load 1 48 8 = stackArg m0 6 := hst.arg h noWrites_outs (i := 6) (by decide)
-  have hpF : env.load 1 16 8 = stackArg m0 2 := hst.arg h noWrites_outs (i := 2) (by decide)
+  have hb : env.load 1 48 8 = stackArg m0 6 := hst.arg h noWrites_outs (i := 6) (by native_decide)
+  have hpF : env.load 1 16 8 = stackArg m0 2 := hst.arg h noWrites_outs (i := 2) (by native_decide)
   have hbetaAt : NativeRustcVm.EWAt m.dmem (stackArg m0 6) (betaA m0) :=
     hst.ew_at_input h noWrites_outs h.beta (NativeRustcVm.ewAt_of_mapped h.beta.1.1.1)
   have hbeta := loadEW (e := env) (r := 2) (j := 0) (x := betaA m0) (by
@@ -49,11 +49,11 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
   refine St.run h (rest := rs) (sz := [296, 80, 24]) (vs := fun _ ↦ 0) (ret := 0)
     (D0 := entrySpill) (D' := D) (o' := 8) rfl
     (infix_of b1_in_code (by simp [b1]) hp) hr nofun hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm
-    (by decide +kernel) (by decide +kernel) (by decide)
-    (by decide +kernel) fun st _ hpc hh hfresh ↦ ?_
+    (hst.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm
+    (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) fun st _ hpc hh hfresh ↦ ?_
   have hmin : (Lw 8).eval env = BitVec.ofNat 64 (cA SL m0) :=
-    hst.hd.load (r := 0) (o := 16) (i := 20) (by decide)
+    hst.hd.load (r := 0) (o := 16) (i := 20) (by native_decide)
   have new : Holds [(fb m0, F + 8)] V (betaSpill ++ [(Lw 8, 19)] ++ knownCursor ++ knownSum) st.data := by
     refine holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_cons ?_
       (holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_nil _ _ _)))))))))
@@ -72,7 +72,7 @@ theorem known_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : Machin
     · exact hfresh (Rg .rax) (.lit 0) rfl (by rfl)
     · exact hfresh (Rg .rdx) (.lit 0) rfl (by rfl)
     · exact hfresh (Rg .rcx) (.lit 0) rfl (by rfl)
-  refine .done _ ⟨?_, St.sub (D' := knownHead) (St.add hh (V' := V) (fun _ _ ↦ rfl) new) (by decide)⟩
+  refine .done _ ⟨?_, St.sub (D' := knownHead) (St.add hh (V' := V) (fun _ _ ↦ rfl) new) (by native_decide)⟩
   rw [hpc]
   rw [Nat.add_assoc, b1_next]
 
@@ -101,7 +101,7 @@ theorem call_selector (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
   have ha : Apart (reg st.data .rdi) 24 (stackArg m0 7) (24 * (stackArg m0 8).toNat) := by
     rw [hdi]; exact h.slotSliceApart h.pt.1 (by omega)
   have hP := eqAbove_pre (hs.stackOk h le_ee) h.pn (hs.sliceOk h le_ee h.pt.1)
-    (hs.sb8 h (by decide +kernel)) hout hge ha hsi hcx hr8
+    (hs.sb8 h (by native_decide)) hout hge ha hsi hcx hr8
   refine St.call h hs le_ee hj' hD hee hpc hP (W := noWrites) (fun _ h ↦ h.elim)
     (fun d hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hR ↦ hR.elim
       (fun hr ↦ .inr (.inl (hdi ▸ hr))) Or.inl), hq.2.2⟩) fun d hs' hq ↦ ?_

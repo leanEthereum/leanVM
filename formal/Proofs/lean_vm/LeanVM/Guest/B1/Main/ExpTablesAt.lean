@@ -63,7 +63,7 @@ private theorem et_lists :
     (etAs.map Stmt.atom).filterMap Main.Stmt.callS = [] ∧
     (etAs.map Stmt.atom).filterMap B1.Stmt.loadS =
       (List.range lit% B1.expTabN).map (fun t => (V.n (val% «exponent_tables» "g_squares"), etOff t)) := by
-  decide +kernel
+  native_decide
 
 /-- The table's first word at `fp`. -/
 abbrev etB (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «exponent_tables»
@@ -104,7 +104,7 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
     (R := R) (D := fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% B1.expTabN) (Dk := fun _ => False) (N := 0)
     (fp := fp) (args := []) (rets := [gen ^ etB fs fp])
     coreProgram_wf find_exponent_tables (Or.inl (by
-      rw [Program.loop_of_find? find_exponent_tables]; decide +kernel)) hp hw hr
+      rw [Program.loop_of_find? find_exponent_tables]; native_decide)) hp hw hr
     (slEvs_holds fun s hs => by
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hs
       exact hat a ha)

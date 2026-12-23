@@ -233,7 +233,7 @@ theorem written_frame (hpre : r.Pre) {env : Env}
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 6600) (by decide)
+  have hs := r.off_toNat hpre (a := 6600) (by native_decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, h0] at hr
@@ -267,7 +267,7 @@ theorem atCall_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {en
     hF.1 (hmem ▸ hm.sameOutside_ro hwf) (written_frame r hpre h0 h1 hw) (hmem ▸ hm.kept_ro hwf)
   refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
   rw [rspOf, hm.regs .rsp _ hsp, eval_ptr h0]
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
   bv_omega
 
 /-- **Frame bytes a block does not write** (`Run.noWriteIn`) are kept, in an environment whose

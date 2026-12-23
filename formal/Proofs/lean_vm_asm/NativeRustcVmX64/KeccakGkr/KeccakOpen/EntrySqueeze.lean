@@ -26,10 +26,10 @@ theorem arg_alias {env : Env} (h0 : env.base 0 = fbA m0) (h1 : env.base 1 = (arg
 
 theorem args_wf (h : PreOk a s inst first claim iw m0) {d : MachineData} (hb : Body m0 d)
     {ret : BitVec 64} : (frameEnv m0 d F (argPairs m0) (fun _ ↦ 0) ret).WF := by
-  have hn := frame_noWrap h.stack (F := F) (by decide)
+  have hn := frame_noWrap h.stack (F := F) (by native_decide)
   have ha := h.args.2
   have hr : (rspOf m0 + 8#64).toNat = (rspOf m0).toNat + 8 := NativeRustcVm.toNat_add_ofNat (by omega)
-  refine frame_wf ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, hn⟩ ?_
+  refine frame_wf ⟨Mapped.keeps (frame_mapped h.stack (by native_decide)) hb.fr.kept, hn⟩ ?_
     (List.pairwise_pair.mpr ?_)
   · intro r hr'
     rcases List.mem_singleton.mp hr' with rfl
@@ -39,7 +39,7 @@ theorem args_wf (h : PreOk a s inst first claim iw m0) {d : MachineData} (hb : B
     unfold NativeRustcVm.Apart
     rw [hr, (context h).fr]
     have := h.stack.1
-    have : F ≤ N := by decide
+    have : F ≤ N := by native_decide
     omega
 
 theorem args_match {d : MachineData} (hb : Body m0 d) {ret : BitVec 64} :
@@ -61,7 +61,7 @@ theorem args_load (h : PreOk a s inst first claim iw m0) {d : MachineData} (hb :
     off (rspOf m0 + 8#64) (8 * i + j) from off_add _ _ _]
   apply read_kept h hb.same (r := argsRegion m0 3) (by simp [reads])
   change NativeRustcVm.InRange (rspOf m0 + 8#64) 24 (off (rspOf m0 + 8#64) (8 * i + j))
-  exact inRange_off_self (by omega) (by decide)
+  exact inRange_off_self (by omega) (by native_decide)
 
 end
 

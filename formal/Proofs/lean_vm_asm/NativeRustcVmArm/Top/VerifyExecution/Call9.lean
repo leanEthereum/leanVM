@@ -50,7 +50,7 @@ theorem call9 (hp : Placed code k)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkRing (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood cs kp ks).run s)) st := by
-  have hN : ringSwitchStack ≤ 17984 := by decide
+  have hN : ringSwitchStack ≤ 17984 := by native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb16 hp) run_b16 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b16 (by simp)

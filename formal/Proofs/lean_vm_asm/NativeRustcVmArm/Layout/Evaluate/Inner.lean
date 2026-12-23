@@ -152,12 +152,12 @@ private theorem call_product
       Eventually (step1 Host.exe) (Advance k f m0 i j) s) :
     Eventually (step1 Host.exe) (Advance k f m0 i j) st := by
   refine call_then hpc hmul
-    (hR.ctx.fr.ewMulPre hF.stack (by decide) (by decide) (by decide) (by decide) (by decide) h0 h1 h2)
+    (hR.ctx.fr.ewMulPre hF.stack (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide) h0 h1 h2)
     fun st' hpc' ⟨hprod, hchanges, hsv⟩ ↦ ?_
   have hchange : Changes st.data st'.data ewMulStack (loc m0 16) 24 := by
     rw [← h0]; exact hchanges
   have hctx := Ctx.callMul hF.stack hR.ctx hchange hsv
-  have hr : ∀ r ∈ outer, calleeSaved r = true := by decide
+  have hr : ∀ r ∈ outer, calleeSaved r = true := by native_decide
   have hR' := hR.mono hctx fun r h ↦ hsv.1 r (hr r h)
   rw [h0, h1, h2] at hprod
   have hprod' : EWAt st'.data.dmem (loc m0 16) (part (rw0 m0) (f[i]'hR.lt) (j + 1)) := by
@@ -179,7 +179,7 @@ theorem inner_step (hp : Placed code k)
   have hd := hT.degree_le
   let c := (f[i]'hi).cols[j]
   have hc : c < 2 ^ 16 := hT.cols_lt j hj
-  obtain ⟨hcr, hco⟩ := hF.termInfo hI.ctx hi (o := 2 + 2 * j) (n := 2) (by omega) (by decide)
+  obtain ⟨hcr, hco⟩ := hF.termInfo hI.ctx hi (o := 2 + 2 * j) (n := 2) (by omega) (by native_decide)
   let env := Env.ofMachine st.data [(fb m0, 192), (colAddr m0 i j, 2)]
   have hwf : env.WF := suffix_wf hF.stack hI.ctx hcr hco
   have hm : Match env colS st.data := by
@@ -211,7 +211,7 @@ theorem inner_step (hp : Placed code k)
   have hcopy : EWAt st'.data.dmem (loc m0 40) (part (rw0 m0) (f[i]'hi) j) := by
     obtain ⟨h0, h1, h2⟩ := readEW (rs := [(fb m0, 192), (colAddr m0 i j, 2)])
       (r := 0) (o := 16) (n := 192) rfl hI.acc
-    exact storeEW hm' (r := 0) rfl (by decide)
+    exact storeEW hm' (r := 0) rfl (by native_decide)
       (after_eq run_b7 ▸ ha) (after_eq run_b7 ▸ hb) (after_eq run_b7 ▸ hz) h0 h1 h2
   have hlen : env.regs .X20 = BitVec.ofNat 64 m0.regs.X4.toNat := by
     change st.data.regs.X20.toBitVec = _
@@ -258,7 +258,7 @@ theorem inner_step (hp : Placed code k)
       have hw : EWAt st1.data.dmem (addr + 0#64) ((rw0 m0).getD c 0) := by
         rw [BitVec.add_zero]; exact hrow
       obtain ⟨e0, e1, e2⟩ := readEW (rs := [(fb m0, 192), (addr, 24)]) (r := 1) (o := 0) (n := 24) rfl hw
-      exact storeEW hm2 (r := 0) rfl (by decide)
+      exact storeEW hm2 (r := 0) rfl (by native_decide)
         (after_eq run_b5b ▸ h0) (after_eq run_b5b ▸ h1) (after_eq run_b5b ▸ h2) e0 e1 e2
     refine call_product hmul hF hpc2 hR2 hj
       ((congrArg UInt64.toBitVec (hregs .X19 (by simp [inner]))).trans hcount)
@@ -283,7 +283,7 @@ theorem inner_step (hp : Placed code k)
     have hcopy' := keepCopy hm1' (after_eq run_b8 ▸ hmiss) hcopy
     have hv : EWAt st1.data.dmem (loc m0 72) ((rw0 m0).getD c 0) := by
       rw [getD_of_ge (by rwa [size_rw0])]
-      exact storeEW hm1' (r := 0) rfl (by decide)
+      exact storeEW hm1' (r := 0) rfl (by native_decide)
         (after_eq run_b8 ▸ h0) (after_eq run_b8 ▸ h1) (after_eq run_b8 ▸ h2) rfl rfl rfl
     refine call_product hmul hF hpc1 hR1 hj
       ((congrArg UInt64.toBitVec (hr1 .X19 (by simp [inner]))).trans hcount)

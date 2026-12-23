@@ -36,7 +36,7 @@ theorem ksquare_spec [Host] {k : Nat} (hp : Placed code k) :
   refine .done _ ⟨hpc, hsp, ?_, hso, hsv⟩
   obtain ⟨v, hv, hcv⟩ := Option.map_eq_some_iff.mp c
   refine (hm.regs .rax v hv).trans ((Lin.eval_eq_of_checkN _ hcv).trans ?_)
-  rw [eval_reduceS, eval_spreadS, eval_spreadS, eval_shrS _ _ (by decide),
+  rw [eval_reduceS, eval_spreadS, eval_spreadS, eval_shrS _ _ (by native_decide),
     ← NativeRustcVm.Field.ksquare, NativeRustcVm.Field.ksquare_eq]
   rfl
 

@@ -183,9 +183,9 @@ theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z v
         show (frameEnv m0 st.data 560 _ (fun _ ↦ 0) ret).load 1 8 8 = scA m0 + BitVec.ofInt 64 0
         rw [hload, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
   refine h.runOut hp b23_in_code (List.cons_ne_nil _ _) hpc hok (hwf _) (hm _) run_b23 (o := 0)
-    (by decide +kernel) (i := 2) rfl (fun q hq ↦ .inr (.inl (inRange_mono hq (by omega))))
-    (by decide +kernel) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
-  have hN : 560 + powersStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+    (by native_decide) (i := 2) rfl (fun q hq ↦ .inr (.inl (inRange_mono hq (by omega))))
+    (by native_decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
+  have hN : 560 + powersStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have e_si : reg st1.data .rsi = off (scA m0) 8 := by
     rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ rfl, eval_add64]
     show (frameEnv m0 st.data 560 _ (fun _ ↦ 0) _).load 1 8 8 + _ = _
@@ -203,7 +203,7 @@ theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z v
   -- the count word
   have hscw1 : NativeRustcVm.WordAt st1.data.dmem (scA m0) (cntOf layout cs).toUInt64 := by
     have := wordAt_write hm1 (r := 2) (b := scA m0) (sz := 8) rfl (o := 0) (by omega)
-      (v := .reg .r13) (by decide +kernel)
+      (v := .reg .r13) (by native_decide)
     rw [off_zero] at this
     rw [← ofBitVec_eq (x := reg st.data .r13) hA.r13]
     exact this
@@ -212,16 +212,16 @@ theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z v
     (fun q hq ↦ hq.elim (fun h' ↦ .inl (h.frame_stack h'))
       fun h' ↦ .inr (.inl (inRange_mono h' (by omega)))) hs1
   have hfw1 : FW st1.data.dmem m0 (fwL m0) := by
-    have hw := FW.block_os (hwf _) hm1 rfl hA.fw [48, 56, 64] rfl (by decide +kernel)
-    have ht := fw_write hm1 (o := 80) (by decide) (v := .reg .rbx) (by decide +kernel)
-    have hr := fw_write hm1 (o := 112) (by decide) (v := .reg .r15) (by decide +kernel)
+    have hw := FW.block_os (hwf _) hm1 rfl hA.fw [48, 56, 64] rfl (by native_decide)
+    have ht := fw_write hm1 (o := 80) (by native_decide) (v := .reg .rbx) (by native_decide)
+    have hr := fw_write hm1 (o := 112) (by native_decide) (v := .reg .r15) (by native_decide)
     exact FW.cons (hw.get (by simp [fwSq])) (FW.cons (hw.get (by simp [fwSq]))
       (FW.cons (hw.get (by simp [fwSq]))
         (FW.cons (hA.rbx ▸ ht) (FW.cons (hA.r15 ▸ hr) (FW.nil _ _)))))
-  have hw1 := FW.block_os (hwf _) hm1 rfl (fw_ew.mpr hA.challenge) [344, 352, 360] rfl (by decide +kernel)
+  have hw1 := FW.block_os (hwf _) hm1 rfl (fw_ew.mpr hA.challenge) [344, 352, 360] rfl (by native_decide)
   have hscale := NativeRustcVm.ewOf_of_ewAt (fw_ew.mp hw1)
   have hpre : PowersPre st1.data := by
-    obtain ⟨hl, hn, ha⟩ := h.ew_arg_local hok1 (o := 344) (by decide) (by decide) hN
+    obtain ⟨hl, hn, ha⟩ := h.ew_arg_local hok1 (o := 344) (by native_decide) (by native_decide) hN
     refine ⟨hok1.stackOk h hN, ⟨⟨?_, ?_⟩, ?_⟩, ⟨⟨e_di ▸ hl, e_di ▸ hn⟩, e_di ▸ ha⟩, ?_⟩
     · rw [e_si, e_dx]
       exact mapped_off (Mapped.keeps h.so.1.1 hok1.fr.kept) hsc8
@@ -270,7 +270,7 @@ theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z v
     · exact h.outs_not_stack (.inr (.inl hq0)) (h.callee_stack (Ok.sp hok1) hN hq).1
   have rr : ∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r := hsv.1
   refine cont st2 (hpc2.trans (by rw [Nat.add_assoc, b23_next]))
-    ⟨hok2, ⟨hts2, hscw2, hews⟩, hfw1.call hfs2 (le_of_map [48, 56, 64, 80, 112] rfl (by decide)),
+    ⟨hok2, ⟨hts2, hscw2, hews⟩, hfw1.call hfs2 (le_of_map [48, 56, 64, 80, 112] rfl (by native_decide)),
       (rr .rbx rfl).trans e_bx, (rr .r15 rfl).trans e_15,
       by rw [rr .r12 rfl, regKeep hm1 .r12 rfl]; exact hA.r12,
       by rw [rr .r14 rfl, regKeep hm1 .r14 rfl]; exact hA.r14,

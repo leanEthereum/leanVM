@@ -50,30 +50,30 @@ sym_block run_b26 := exec b26 (after b19 (after b23 s23))
 
 public theorem b15_label : label_8Offset = b11Offset ∧ label_13Offset = b18Offset ∧
     label_15Offset = b20Offset ∧ label_14Offset = b19Offset ∧ label_19Offset = b26Offset := by
-  decide
+  native_decide
 
 public theorem b22_mem : ∀ w ∈ s22.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off + w.n ≤ 528 := by
-  decide +kernel
+  native_decide
 
-public theorem b22_keeps : KeepsS s22 := by decide +kernel
+public theorem b22_keeps : KeepsS s22 := by native_decide
 
 public theorem b22_regs : s22.reg .X0 = some (.ptr 0 426) ∧ s22.reg .X1 = some (.ptr 0 1840) ∧
     s22.reg .X2 = some (.lit 20) ∧ s22.reg .X21 = some (.lit 20) ∧ s22.reg .X23 = some (.ptr 0 1840) ∧
     s22.reg .X24 = some (.lit 20) ∧ s22.reg .X25 = some (.lit 42) := by
-  decide +kernel
+  native_decide
 
-public theorem b22_cov : covers s22.mem 0 520 8 (.lit 42) = true := by decide +kernel
+public theorem b22_cov : covers s22.mem 0 520 8 (.lit 42) = true := by native_decide
 
 public theorem b26_mem : ∀ w ∈ s26.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off + w.n ≤ 528 := by
-  decide +kernel
+  native_decide
 
-public theorem b26_keeps : KeepsS s26 := by decide +kernel
+public theorem b26_keeps : KeepsS s26 := by native_decide
 
 public theorem b26_regs : s26.reg .X0 = some (.ptr 0 1896) ∧ s26.reg .X1 = some (.ptr 0 184) ∧
     s26.reg .X2 = some (.lit 200) ∧ s26.reg .X21 = some (.lit 0) ∧ s26.reg .X25 = some (.lit 62) ∧
     s26.reg .X24 = some (.lit 20) := by
-  decide +kernel
+  native_decide
 
-public theorem b26_cov : covers s26.mem 0 520 8 (.lit 62) = true := by decide +kernel
+public theorem b26_cov : covers s26.mem 0 520 8 (.lit 62) = true := by native_decide
 
 end NativeRustcArm.WotsLeaf

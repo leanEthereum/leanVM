@@ -77,9 +77,9 @@ theorem call_hash
   have hf := h.frame
   have hn : climbLevelStack ≤ m0.regs.SP.toNat := hst.2.1
   have hspN : st.data.regs.SP.toNat = m0.regs.SP.toNat - 208 := by
-    rw [← UInt64.toNat_toBitVec, hf.sp, frameBase_toNat hn (by decide)]
+    rw [← UInt64.toNat_toBitVec, hf.sp, frameBase_toNat hn (by native_decide)]
   have hcs : stackBelow st.data hashPairStack = stackBelow m0 climbLevelStack := by
-    have := stackBelow_frame (n := climbLevelStack) hf.sp hn (by decide)
+    have := stackBelow_frame (n := climbLevelStack) hf.sp hn (by native_decide)
     exact this
   have hrcOut : ∀ q, Out m0 q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
     rintro q (hq | hq | hq) hr
@@ -87,7 +87,7 @@ theorem call_hash
     · exact not_inRange_of_apart (Apart.symm' A.tR) hrc.2.1 A.tnw hr hq
     · exact not_inRange_of_apart hrc.2.2 hrc.2.1 (by rw [N_eq]; exact g.snw) hr hq
   have hfm : Mapped st.data.dmem (fb m0) 208 :=
-    Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf.kept
+    Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hf.kept
   have hargs : ∀ {x : BitVec 64} {D : LeanVM.Protocol.Digest256}, ArgOk m0 st.data x D →
       Mapped st.data.dmem x 32 ∧ NativeRustcVm.NoWrap x 32 ∧
         NativeRustcVm.Apart x 32 (stackBelow st.data hashPairStack) hashPairStack :=
@@ -98,8 +98,8 @@ theorem call_hash
     obtain ⟨hLm, hLn, hLa⟩ := hargs hL
     obtain ⟨hRm, hRn, hRa⟩ := hargs hR
     rw [hx0]
-    refine ⟨stackOk_callee hst hf.kept hf.sp (by decide) (by decide) (by decide),
-      RcAt.callee hrc (rc_keep h.same hrcOut) hn (by decide) hspN (by decide), hLm, hLn, hRm, hRn,
+    refine ⟨stackOk_callee hst hf.kept hf.sp (by native_decide) (by native_decide) (by native_decide),
+      RcAt.callee hrc (rc_keep h.same hrcOut) hn (by native_decide) hspN (by native_decide), hLm, hLn, hRm, hRn,
       mapped_off hfm (by omega), g.noWrap (by omega), hLa, hRa, ?_, ?_⟩
     · rw [hcs, hashPairStack_eq]
       have := g.le
@@ -132,7 +132,7 @@ theorem call_hash
       NativeRustcVm.InRange (stackBelow m0 climbLevelStack) climbLevelStack q := by
     rintro q (hq | hq)
     · exact g.in_stack (by omega) hq
-    · exact inRange_mono hq (by decide)
+    · exact inRange_mono hq (by native_decide)
   have hm : Mem0 m0 a ps s' st'.data := by
     refine ⟨Frame.call_slots hf hsv hso
         (fun p hp i hi ↦ notR _ (Or.inr (by have := slots_ge p hp; omega))
@@ -178,16 +178,16 @@ theorem call_back
   have hp : BackDigestPre a s' st.data := by
     unfold BackDigestPre
     rw [hx1, hx0]
-    exact ⟨stackOk_callee hst hf.kept hf.sp (by decide) (by decide) (by decide), h.ts,
-      TStateOk.callee htok hf.sp hn (by decide) (by decide),
-      OutOk.frame hst (by decide) (by decide) hf.sp hf.kept (by decide) htok hrc⟩
+    exact ⟨stackOk_callee hst hf.kept hf.sp (by native_decide) (by native_decide) (by native_decide), h.ts,
+      TStateOk.callee htok hf.sp hn (by native_decide) (by native_decide),
+      OutOk.frame hst (by native_decide) (by native_decide) hf.sp hf.kept (by native_decide) htok hrc⟩
   refine call_then hpc (hbd a s') hp fun st' hpc' ⟨hopt, hnext, hso, hsv⟩ ↦ ?_
   rw [hx0] at hopt hso
   rw [hx1] at hnext hso
   have hbs : ∀ q, NativeRustcVm.InRange (stackBelow st.data backDigestStack) backDigestStack q →
       NativeRustcVm.InRange (stackBelow m0 climbLevelStack) climbLevelStack q ∧
         ¬ NativeRustcVm.InRange (fb m0) 208 q :=
-    fun q hq ↦ inRange_callee hf.sp hn (by decide) (by decide) hq
+    fun q hq ↦ inRange_callee hf.sp hn (by native_decide) (by native_decide) hq
   have notR : ∀ j, (j < 40 ∨ 80 ≤ j) → j < 208 →
       ¬ (NativeRustcVm.InRange (off (fb m0) 40) 40 (off (fb m0) j) ∨
         NativeRustcVm.InRange m0.regs.X0.toBitVec tstateBytes (off (fb m0) j) ∨
@@ -232,7 +232,7 @@ omit [Host] in
 /-- The frame's environment alone is well formed. -/
 theorem wf0 (hst : StackOk m0 climbLevelStack) {d : MachineData} (hf : Frame m0 208 slots d) :
     (frameEnv m0 d 208 []).WF :=
-  Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf.kept,
+  Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hf.kept,
     frame_noWrap (m := m0) (F := 208) (by have := hst.2.1; rw [N_eq] at this; omega)⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
@@ -240,7 +240,7 @@ omit [Host] in
 /-- `frS` describes the frame. -/
 theorem match_frS [Labels] (hst : StackOk m0 climbLevelStack) {d : MachineData}
     (hf : Frame m0 208 slots d) : Match (frameEnv m0 d 208 []) frS d :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
     (by rw [hf.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
 
 /-- **The end** (`b17`): X1 = X19, the epilogue, from a state `S` of the frame's environment. -/

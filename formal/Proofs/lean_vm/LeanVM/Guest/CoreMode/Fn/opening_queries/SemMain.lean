@@ -69,7 +69,7 @@ theorem oqXpost_cells {ws : List E} {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n
   have hhv : CCell.valW (slotW ws) { bases := [(7, 1)], off := 1 } = ofK (addressOfIndex n) := by
     simp only [CCell.valW, prodW, pow_one, mul_one, hnl]
     rw [← Value.gen_eq_ofK, ← pow_succ, show n - 1 + 1 = n by omega, Value.gen_pow_eq_ofK]
-  rw [hhv, rep_of (lt_of_le_of_lt hn (by decide)), Option.some.injEq] at hhi
+  rw [hhv, rep_of (lt_of_le_of_lt hn (by native_decide)), Option.some.injEq] at hhi
   subst hhi
   refine ⟨j, hj1, hyeq.trans ?_⟩
   simp only [CCell.valW, prodW, pow_one, one_mul, mul_one]

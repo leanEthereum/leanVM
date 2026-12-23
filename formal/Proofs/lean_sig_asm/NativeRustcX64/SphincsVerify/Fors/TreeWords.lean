@@ -117,7 +117,7 @@ theorem toNat_or32 (x y : BitVec 64) :
 
 theorem shl10 : ∀ c < 17, (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c))
     (BitVec.ofNat 64 10)).toNat = c * 1024 := by
-  decide +kernel
+  native_decide
 
 /-- **The leaf's index word**, as `b34` computes it. -/
 theorem bytes_leafIndex {c l : Nat} (hc : c < 17) (hl : l < 1024) :
@@ -182,7 +182,7 @@ theorem shl_clW (x p : BitVec 64) (z : Nat) :
 theorem shl_cl : ∀ c < 17, ∀ z < 10,
     (BinOp.apply .shl .W32 (BitVec.ofNat 64 c) (clW 0 z)).toNat =
       c * 2 ^ (9 - z) := by
-  decide +kernel
+  native_decide
 
 /-- **The node's index word**, as `b40` computes it. -/
 theorem bytes_nodeIndex {c z l : Nat} (p : BitVec 64) (hc : c < 17) (hz : z < 10) (hl : l < 1024) :
@@ -249,7 +249,7 @@ theorem trunc_zext (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) :
   apply BitVec.eq_of_toNat_eq
   have e : Width.W32.bits = 32 := rfl
   have h1 : x.toNat % 2 ^ w.bits < 2 ^ 32 :=
-    Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by decide) hw)
+    Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by native_decide) hw)
   rw [toNat_low, toNat_ext, BitVec.toNat_setWidth, toNat_low, e,
     Nat.mod_eq_of_lt h1, Nat.mod_mod]
 
@@ -265,11 +265,11 @@ theorem bytes_take4 (x : BitVec 64) :
   rw [← List.map_take, List.take_range]
   rfl
 
-theorem bytes_zero4 : (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = be32 0 := by decide
+theorem bytes_zero4 : (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = be32 0 := by native_decide
 
-theorem bytes_zero1 : (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] := by decide
+theorem bytes_zero1 : (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] := by native_decide
 
-theorem bytes_three1 : (List.range 1).map (byteOf (BitVec.ofNat 64 3)) = [3] := by decide
+theorem bytes_three1 : (List.range 1).map (byteOf (BitVec.ofNat 64 3)) = [3] := by native_decide
 
 /-- **An address in its pieces**: the layer byte, the tree, the type, the key pair, the two
 words. -/

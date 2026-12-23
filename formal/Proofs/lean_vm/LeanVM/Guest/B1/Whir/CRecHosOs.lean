@@ -73,7 +73,7 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
     sqE xs os w s' roots' hrun hcaps Lin hLin hfs0 etabs hTabs hLsq hRsq
   have h20 : 20 ≤ μ := h1
   have hlanes : committedLanes placed μ ≤ 2 ^ Whir.initialFold :=
-    committedLanes_le hhi (le_trans (by decide) h20)
+    committedLanes_le hhi (le_trans (by native_decide) h20)
   obtain ⟨cfg, Ls, hR, hst⟩ := Whir.honRunS_of h1 h2 h3 h4 hlanes hrun hcaps
   have hm : μ - Whir.minOpenLog < 11 := hR.m11
   have hS0 := (hR.osHonest_sp (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi

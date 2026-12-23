@@ -46,19 +46,19 @@ public theorem ok_b0 : ProOk 32 8 slots (after b0 entryS) = true ∧
     (∀ i < 8, findWrite 1 (336 + i) (after b0 entryS).mem = some (.lit 0, i)) ∧
     (∀ w ∈ (after b0 entryS).mem,
       (w.r = 0 ∧ w.off + w.n ≤ 32) ∨ (w.r = 1 ∧ 336 ≤ w.off ∧ w.off + w.n ≤ 344)) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : ReturnOk (.load 1 344 8) (.load 1 352 8) (.load 1 360 8)
-    (after b1 groundS) := by decide +kernel
+    (after b1 groundS) := by native_decide
 
 public theorem ok_b2 : MidOk 32 0 slots (after b2 callS) = true ∧
     (∀ w ∈ (after b2 callS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 callS).reg .rdi = some (.reg .rsi) ∧
     (after b2 callS).reg .r14 = some (.reg .rsi) ∧
-    (after b2 callS).reg .rbx = some (.reg .rbx) := by decide +kernel
+    (after b2 callS).reg .rbx = some (.reg .rbx) := by native_decide
 
 public theorem ok_b3 : ReturnOk (.bin .xor .W64 (.load 1 0 8) (.load 1 24 8))
     (.bin .xor .W64 (.load 1 24 8) (.load 1 8 8)) (.load 1 16 8)
-    (after b3 duplexS) := by decide +kernel
+    (after b3 duplexS) := by native_decide
 
 end NativeRustcVmX64.Transcript.Squeeze

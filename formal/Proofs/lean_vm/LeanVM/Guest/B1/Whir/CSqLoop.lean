@@ -250,7 +250,7 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth
   have hprv : powRes X (osPowDigits (192 / lv.depth)) X = X ^ (192 / lv.depth) := by
     rw [show powRes X (osPowDigits (192 / lv.depth)) X = powRes X (osPowDigits (192 / lv.depth)) (X ^ 1)
       by rw [pow_one], powRes_eq, hpw]
-  have hg1 : gw 1 = gen := by rw [gw_eq (by decide), pow_one]
+  have hg1 : gw 1 = gen := by rw [gw_eq (by native_decide), pow_one]
   refine ⟨σ, ?_, ?_, h5, ?_, ?_, ?_, h6, h33⟩
   · simp [osParams, List.range_succ, h0, h1, h2, h3, h4]
   · rw [allOk_append]

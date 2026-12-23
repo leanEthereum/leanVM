@@ -728,22 +728,22 @@ def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × Stri
     imports := imports ++ [arch.syntaxModule]
   let names := (List.range blocks.size).map (s!"b{·}")
   let mut metadata := s!"def codeLength : Nat := {f.prog.size}\n\n"
-  let mut lemmas := "public theorem code_length : code.length = codeLength := by decide +kernel\n\n"
+  let mut lemmas := "public theorem code_length : code.length = codeLength := by native_decide\n\n"
   for h : k in [0:blocks.size] do
     let (s, e) := blocks[k]
     metadata := metadata ++ s!"def b{k}Offset : Nat := {s}\n\ndef b{k}Length : Nat := {e - s}\n\ndef b{k}End : Nat := {e}\n\n"
     lemmas := lemmas ++
-      s!"public theorem b{k}_in_code : b{k}.IsInfixAt code b{k}Offset :=\n  List.isInfixAt_flatten_of (i := {k}) rfl (by decide +kernel)\n\n" ++
-      s!"public theorem b{k}_length : b{k}.length = b{k}Length := by decide +kernel\n\n" ++
-      s!"public theorem b{k}_end : b{k}Offset + b{k}.length = b{k}End := by decide +kernel\n\n"
+      s!"public theorem b{k}_in_code : b{k}.IsInfixAt code b{k}Offset :=\n  List.isInfixAt_flatten_of (i := {k}) rfl (by native_decide)\n\n" ++
+      s!"public theorem b{k}_length : b{k}.length = b{k}Length := by native_decide\n\n" ++
+      s!"public theorem b{k}_end : b{k}Offset + b{k}.length = b{k}End := by native_decide\n\n"
     if k + 1 < blocks.size then
       lemmas := lemmas ++
-        s!"public theorem b{k}_next : b{k}Offset + b{k}.length = b{k + 1}Offset := by decide +kernel\n\n"
+        s!"public theorem b{k}_next : b{k}Offset + b{k}.length = b{k + 1}Offset := by native_decide\n\n"
   for (name, _, offset) in labels do
     let offsetName := labelOffsetName name
     metadata := metadata ++ s!"def {offsetName} : Nat := {offset}\n\n"
     lemmas := lemmas ++
-      s!"public theorem {labelFactName name} : code[{offsetName}]? = some (.label {name}) := by decide +kernel\n\n"
+      s!"public theorem {labelFactName name} : code[{offsetName}]? = some (.label {name}) := by native_decide\n\n"
   let doc := s!"# {docFn}\n\nIts basic blocks `b0` to `b{blocks.size - 1}`, its code `code` and each block's index in it (`b<k>_in_code`)."
   files := files.push (modPath mod,
     header doc (imports ++ [arch.infixModule]) ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++ blockSrc ++
@@ -907,7 +907,7 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       let starts := blockStarts arch f.prog
       offLemmas := offLemmas ++
         s!"@[expose] public def {f.short}.programOffset : Nat := {off}\n\n" ++
-        s!"public theorem {f.short}.code_at : {n}.code.IsInfixAt {ns}.code {f.short}.programOffset :=\n  List.isInfixAt_flatten_of (i := {p}) rfl (by decide +kernel)\n\n"
+        s!"public theorem {f.short}.code_at : {n}.code.IsInfixAt {ns}.code {f.short}.programOffset :=\n  List.isInfixAt_flatten_of (i := {p}) rfl (by native_decide)\n\n"
       for h : k in [0:starts.size] do
         offLemmas := offLemmas ++
           s!"public theorem {f.short}.b{k}_at : {n}.b{k}.IsInfixAt {ns}.code ({f.short}.programOffset + {n}.b{k}Offset) :=\n  {n}.b{k}_in_code.trans {f.short}.code_at (List.cons_ne_nil _ _)\n\n"
@@ -919,9 +919,9 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       s!"@[expose] public def trapsOffset : Nat := {trapOff}\n\n" ++
       s!"@[expose] public def rodataOffset : Nat := {dataOff}\n\n" ++
       s!"@[expose] public def programLength : Nat := {total}\n\n" ++
-      s!"public theorem traps_at : {ns}.traps.IsInfixAt {ns}.code trapsOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size}) rfl (by decide +kernel)\n\n" ++
-      s!"public theorem rodata_at : {ns}.rodata.IsInfixAt {ns}.code rodataOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size + 1}) rfl (by decide +kernel)\n\n" ++
-      s!"public theorem code_length : {ns}.code.length = programLength := by decide +kernel\n\n"
+      s!"public theorem traps_at : {ns}.traps.IsInfixAt {ns}.code trapsOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size}) rfl (by native_decide)\n\n" ++
+      s!"public theorem rodata_at : {ns}.rodata.IsInfixAt {ns}.code rodataOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size + 1}) rfl (by native_decide)\n\n" ++
+      s!"public theorem code_length : {ns}.code.length = programLength := by native_decide\n\n"
     let doc := s!"# Where each block of `{entryOf s.name}`'s program is\n\n" ++
       s!"Each core function's and each block's index in `{ns}.code` (`<Fn>.code_at`, `<Fn>.b<k>_at`), the traps' and the data's."
     files := files.push (modPath s!"{schemeMod}.Offsets",
@@ -950,7 +950,7 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       if idents.contains id then throw <| IO.userError s!"{s.name}: two labels named {id}"
       idents := idents.push id
       labLemmas := labLemmas ++
-        s!"public theorem label_{id} : {ns}.code.findIdx? (· = .label {l.quote}) = some {idx} := by decide +kernel\n\n"
+        s!"public theorem label_{id} : {ns}.code.findIdx? (· = .label {l.quote}) = some {idx} := by native_decide\n\n"
     let doc := s!"# Where each label of `{entryOf s.name}`'s program is\n\n" ++
       s!"For each label, the index of its `.label` directive in `{ns}.code`, its only one (`label_<l>`, the label's\n" ++
       s!"name without `.L`)."

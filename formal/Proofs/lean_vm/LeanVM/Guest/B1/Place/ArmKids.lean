@@ -404,7 +404,7 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
   have h64 : ∀ k < (osLvA c l).queries, H.qs l k < 2 ^ 64 := fun k hk ↦ by
     obtain ⟨j, hj, hjk, -⟩ := hpath k hk
     rw [hjk]
-    exact lt_of_lt_of_le (H.ops_lt l hl j hj) (Nat.pow_le_pow_right (by decide) (by omega))
+    exact lt_of_lt_of_le (H.ops_lt l hl j hj) (Nat.pow_le_pow_right (by native_decide) (by omega))
   refine ⟨fun x ↦ if h : ∃ k, k < (osLvA c l).queries ∧ eOfNat (H.qs l k) = x then
     (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + h.choose) 0 else 0, fun k hk ↦ ?_⟩
   rw [osPos_word H hl hF.2.2.2.2.1 hF.2.2.2.2.2.1 hk]
@@ -828,7 +828,7 @@ theorem arm_yr : ∀ m < 11, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).l
   rw [osCfgR_levels_length]
   change (osCfg m).yrLevel + 1 = osNLevels m
   revert m
-  decide +kernel
+  native_decide
 
 /-! ## A call's words and results -/
 
@@ -952,7 +952,7 @@ theorem osOwnQ_length {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (Lis
     (osOwnQ fs cert (osCfgR m ri) own fps).length = (own.getD osIxQposA []).length := by
   have hW := osOwnQ_lenW hown
   have hP := armPos_ok m hm ri hri
-  have hF : qWins ≤ qFold := by decide
+  have hF : qWins ≤ qFold := by native_decide
   simp only [osOwnQ, List.length_append, List.length_take, List.length_drop, qbpA_length]
   omega
 
@@ -961,7 +961,7 @@ theorem osOwnQ_take {m ri : ℕ} (_hm : m < 11) (_hri : ri < 4) {own : List (Lis
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).take qWins = (own.getD osIxQposA []).take qWins := by
   have hW := osOwnQ_lenW hown
-  have hF : qWins ≤ qFold := by decide
+  have hF : qWins ≤ qFold := by native_decide
   rw [osOwnQ, List.append_assoc, List.take_left' (by rw [List.length_take]; omega)]
 
 /-- The queries' cells: the honest data's from the marks on. -/
@@ -970,8 +970,8 @@ theorem osOwnQ_drop {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List 
     (osOwnQ fs cert (osCfgR m ri) own fps).drop qMark = (own.getD osIxQposA []).drop qMark := by
   have hW := osOwnQ_lenW hown
   have hP := armPos_ok m hm ri hri
-  have hF : qWins ≤ qFold := by decide
-  have hM : qWins + qWins ≤ qMark := by decide
+  have hF : qWins ≤ qFold := by native_decide
+  have hM : qWins + qWins ≤ qMark := by native_decide
   have hl : ((own.getD osIxQposA []).take qWins ++
       qbpA (osCfgR m ri) (fun l ↦ winPtrsA fs cert (osCfgR m ri) l (fps.getD (osLpIx (osCfgR m ri) l) 0))).length =
       qWins + osPosTotal (osCfgR m ri) := by

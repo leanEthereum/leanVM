@@ -93,10 +93,10 @@ private theorem keccakWriteApart (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N
   simp only [keccakWritten, NativeRustcVm.disjoint_cons_iff, List.mem_cons,
     List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq, NativeRustcVm.disjoint_nil,
     false_implies, implies_true, and_true]
-  exact ⟨⟨(h.tstateOk g hN).1.symm, (h.offStack g (by decide) (by decide) hN).symm,
-    (h.offStack g (by decide) (by decide) hN).symm⟩,
-    ⟨(g.apartWT (by decide) (by decide)).symm, (g.apartWT (by decide) (by decide)).symm⟩,
-    g.apartW (by decide) (by decide) (by decide)⟩
+  exact ⟨⟨(h.tstateOk g hN).1.symm, (h.offStack g (by native_decide) (by native_decide) hN).symm,
+    (h.offStack g (by native_decide) (by native_decide) hN).symm⟩,
+    ⟨(g.apartWT (by native_decide) (by native_decide)).symm, (g.apartWT (by native_decide) (by native_decide)).symm⟩,
+    g.apartW (by native_decide) (by native_decide) (by native_decide)⟩
 
 private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
     (ha : Ap x n a.addr a.size) (he : Ap x n (off m0.regs.X4.toBitVec 159480) 24144)

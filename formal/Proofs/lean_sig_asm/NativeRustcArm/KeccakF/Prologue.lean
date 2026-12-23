@@ -34,7 +34,7 @@ theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
     Env.wf_of ⟨⟨hstk.2.2, frame_noWrap hstk⟩, ⟨hmap, hnw⟩, trivial⟩
       (List.pairwise_pair.mpr hap.symm)
   have hm : Match env startPro m0 :=
-    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by
         simp only [Sym.eval, Env.base_ofMachine_eq, frame, stackBelow, keccakFStack]
         simp)
@@ -44,57 +44,57 @@ theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
       env.load 1 off 8 = (Keccak.lane (stAfter m0 0) j).toBitVec :=
     fun j hoff hj => load_lane' hoff hj
   have hl0 : env.load 1 0 8 = (Keccak.lane (stAfter m0 0) 0).toBitVec :=
-    hl 0 rfl (by decide)
+    hl 0 rfl (by native_decide)
   have hl1 : env.load 1 8 8 = (Keccak.lane (stAfter m0 0) 1).toBitVec :=
-    hl 1 rfl (by decide)
+    hl 1 rfl (by native_decide)
   have hl2 : env.load 1 16 8 = (Keccak.lane (stAfter m0 0) 2).toBitVec :=
-    hl 2 rfl (by decide)
+    hl 2 rfl (by native_decide)
   have hl3 : env.load 1 24 8 = (Keccak.lane (stAfter m0 0) 3).toBitVec :=
-    hl 3 rfl (by decide)
+    hl 3 rfl (by native_decide)
   have hl4 : env.load 1 32 8 = (Keccak.lane (stAfter m0 0) 4).toBitVec :=
-    hl 4 rfl (by decide)
+    hl 4 rfl (by native_decide)
   have hl5 : env.load 1 40 8 = (Keccak.lane (stAfter m0 0) 5).toBitVec :=
-    hl 5 rfl (by decide)
+    hl 5 rfl (by native_decide)
   have hl6 : env.load 1 48 8 = (Keccak.lane (stAfter m0 0) 6).toBitVec :=
-    hl 6 rfl (by decide)
+    hl 6 rfl (by native_decide)
   have hl7 : env.load 1 56 8 = (Keccak.lane (stAfter m0 0) 7).toBitVec :=
-    hl 7 rfl (by decide)
+    hl 7 rfl (by native_decide)
   have hl8 : env.load 1 64 8 = (Keccak.lane (stAfter m0 0) 8).toBitVec :=
-    hl 8 rfl (by decide)
+    hl 8 rfl (by native_decide)
   have hl9 : env.load 1 72 8 = (Keccak.lane (stAfter m0 0) 9).toBitVec :=
-    hl 9 rfl (by decide)
+    hl 9 rfl (by native_decide)
   have hl10 : env.load 1 80 8 = (Keccak.lane (stAfter m0 0) 10).toBitVec :=
-    hl 10 rfl (by decide)
+    hl 10 rfl (by native_decide)
   have hl11 : env.load 1 88 8 = (Keccak.lane (stAfter m0 0) 11).toBitVec :=
-    hl 11 rfl (by decide)
+    hl 11 rfl (by native_decide)
   have hl12 : env.load 1 96 8 = (Keccak.lane (stAfter m0 0) 12).toBitVec :=
-    hl 12 rfl (by decide)
+    hl 12 rfl (by native_decide)
   have hl13 : env.load 1 104 8 = (Keccak.lane (stAfter m0 0) 13).toBitVec :=
-    hl 13 rfl (by decide)
+    hl 13 rfl (by native_decide)
   have hl14 : env.load 1 112 8 = (Keccak.lane (stAfter m0 0) 14).toBitVec :=
-    hl 14 rfl (by decide)
+    hl 14 rfl (by native_decide)
   have hl15 : env.load 1 120 8 = (Keccak.lane (stAfter m0 0) 15).toBitVec :=
-    hl 15 rfl (by decide)
+    hl 15 rfl (by native_decide)
   have hl16 : env.load 1 128 8 = (Keccak.lane (stAfter m0 0) 16).toBitVec :=
-    hl 16 rfl (by decide)
+    hl 16 rfl (by native_decide)
   have hl17 : env.load 1 136 8 = (Keccak.lane (stAfter m0 0) 17).toBitVec :=
-    hl 17 rfl (by decide)
+    hl 17 rfl (by native_decide)
   have hl18 : env.load 1 144 8 = (Keccak.lane (stAfter m0 0) 18).toBitVec :=
-    hl 18 rfl (by decide)
+    hl 18 rfl (by native_decide)
   have hl19 : env.load 1 152 8 = (Keccak.lane (stAfter m0 0) 19).toBitVec :=
-    hl 19 rfl (by decide)
+    hl 19 rfl (by native_decide)
   have hl20 : env.load 1 160 8 = (Keccak.lane (stAfter m0 0) 20).toBitVec :=
-    hl 20 rfl (by decide)
+    hl 20 rfl (by native_decide)
   have hl21 : env.load 1 168 8 = (Keccak.lane (stAfter m0 0) 21).toBitVec :=
-    hl 21 rfl (by decide)
+    hl 21 rfl (by native_decide)
   have hl22 : env.load 1 176 8 = (Keccak.lane (stAfter m0 0) 22).toBitVec :=
-    hl 22 rfl (by decide)
+    hl 22 rfl (by native_decide)
   have hl23 : env.load 1 184 8 = (Keccak.lane (stAfter m0 0) 23).toBitVec :=
-    hl 23 rfl (by decide)
+    hl 23 rfl (by native_decide)
   have hl24 : env.load 1 192 8 = (Keccak.lane (stAfter m0 0) 24).toBitVec :=
-    hl 24 rfl (by decide)
+    hl 24 rfl (by native_decide)
   refine exec_then hk prologue hwf hm fun st hm' hpc => .done _ ⟨?_, hpc⟩
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, Match.reg_eq hm hm' rfl rfl, same_region hm' hwf hb0 (by decide),
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, Match.reg_eq hm hm' rfl rfl, same_region hm' hwf hb0 (by native_decide),
     hm'.kept hwf⟩
   · rw [hm'.sp]
     simp only [Sym.eval]
@@ -108,7 +108,7 @@ theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
       sym_simp
       simp only [hl4, hl6, hl8, hl9, hl11, hl12, hl13, hl14, hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
-    · refine wordAt_of_eq (wordAt_write hm' hb0 (by decide) rfl) ?_
+    · refine wordAt_of_eq (wordAt_write hm' hb0 (by native_decide) rfl) ?_
       sym_simp
       simp only [hl0, hl1, hl2, hl3, hl5, hl7, hl10]
   · refine ⟨?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
@@ -118,7 +118,7 @@ theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
       simp only [hl0, hl1, hl2, hl3, hl4, hl5, hl6, hl7, hl8, hl9, hl10, hl11, hl12, hl13, hl14, hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24, par, UInt64.toBitVec_xor, Nat.reduceAdd]
       ac_rfl
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
-      refine wordAt_of_eq (wordAt_write hm' hb0 (by decide) rfl) ?_
+      refine wordAt_of_eq (wordAt_write hm' hb0 (by native_decide) rfl) ?_
     all_goals sym_simp
     · simp [Env.base, env]
       rfl

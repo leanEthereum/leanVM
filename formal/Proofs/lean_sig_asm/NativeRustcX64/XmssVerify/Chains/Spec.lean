@@ -58,7 +58,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
       Eventually (step1 Host.exe)
         (fun st ↦ st.pc = r.pc b45Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data)
         ⟨m, r.pc b12Offset⟩
-  | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
+  | 0, _, _, _, hn, _, _, _, _ => absurd hn (by native_decide)
   | n + 1, i, m, hin, _, hF, hK, hf, hax => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
@@ -105,7 +105,7 @@ open Chains in
 `AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b45`. -/
 public theorem chains_spec [Host] : ChainsSpec := by
   intro x r hp hc hpre m ⟨hx, hF, hI, hCar, h12e, hdig, h0, h13, h12, hbp, h15⟩
-  exact chains_loop hp hc hpre hx 80 0 rfl (by decide) hF
+  exact chains_loop hp hc hpre hx 80 0 rfl (by native_decide) hF
     ⟨hI, h12e, hdig, fun _ h ↦ absurd h (by simp), hCar⟩ ⟨hbp, h12, h13, h15⟩ h0
 
 end NativeRustcX64.XmssVerifyProof

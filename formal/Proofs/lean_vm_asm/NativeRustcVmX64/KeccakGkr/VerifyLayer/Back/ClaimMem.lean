@@ -64,8 +64,8 @@ theorem claimCall (h : VerifyLayerPre a s c m)
       InRange (off (cA m) o) n q ∨ InRange (stackBelow call sk) sk q)) :
     TailOutputs m a ch pt lp t beta s6 d' ∧ FrSame m call.dmem d'.dmem 8 3912 := by
   have g := geo_of h
-  have cx := ctx h (F := 3920) (by decide)
-  have ha := hb.at_ h (fun _ h ↦ h) (by decide)
+  have cx := ctx h (F := 3920) (by native_decide)
+  have ha := hb.at_ h (fun _ h ↦ h) (by native_decide)
   have hk' : 3920 - 0 + sk ≤ 5240 := stack_eq ▸ hk
   have hs' : SameOutside call.dmem d'.dmem (fun q ↦
       InRange (stackBelow call sk) sk q ∨ InRange (off (cA m) o) n q) :=
@@ -73,18 +73,18 @@ theorem claimCall (h : VerifyLayerPre a s c m)
   have hP : ∀ q, InRange (off (cA m) o) n q ∨ InRange (stackBelow call sk) sk q →
       InRange (stackBelow m verifyLayerStack) verifyLayerStack q ∨ InRange (cA m) 1144 q :=
     fun q hq ↦ hq.elim (fun hq ↦ .inr (claim_range g hn hq)) (fun hq ↦ .inl (cx.inRange_callee ha hk hq).1)
-  refine ⟨⟨Body.call g (W := outs m) (fun _ h ↦ h) hb (by decide) hsv hsp hk' hs'
+  refine ⟨⟨Body.call g (W := outs m) (fun _ h ↦ h) hb (by native_decide) hsv hsp hk' hs'
     (fun q hq ↦ .inl (.inr (.inl (claim_range g hn hq)))),
     tailTape h ht hsv.2 hs (fun q hq ↦ (hP q hq).elim .inl (fun h ↦ .inr (.inl h))),
     keepTailWeights h _ hw hs hP⟩, ?_⟩
-  refine frSame_call g hb hk' hs' (by decide) (by decide) ?_
+  refine frSame_call g hb hk' hs' (by native_decide) (by native_decide) ?_
   intro q hq hq'
   have hQ := claim_range g hn hq
-  have hA := claimLocalApart g (o := 0) (n := 1144) (l := 8) (j := 3912) (by decide) (by decide) (by decide)
+  have hA := claimLocalApart g (o := 0) (n := 1144) (l := 8) (j := 3912) (by native_decide) (by native_decide) (by native_decide)
   rw [NativeRustcVm.Transcript.off_zero] at hA
   exact NativeRustcVm.Transcript.not_inRange_of_apart hA g.hc (by
     change (localAddr m 8).toNat + 3912 ≤ 2 ^ 64
-    rw [g.fa (o := 8) (by decide)]; have := g.top; omega) hQ hq'
+    rw [g.fa (o := 8) (by native_decide)]; have := g.top; omega) hQ hq'
 
 omit [Host] in
 /-- A claim write does not affect a disjoint part of the same claim. -/

@@ -66,7 +66,7 @@ example : (univ.filter fun x : ZMod 5 ↦
       x * (![0, 0, 1] : Fin 3 → ZMod 5) 2) =
     (![1, 0, 0] : Fin 3 → ZMod 5) 0 + x * ((![1, 0, 0] : Fin 3 → ZMod 5) 1 +
       x * (![1, 0, 0] : Fin 3 → ZMod 5) 2)).card ≤ 2 :=
-  card_quadratic_eq_le _ _ (by decide)
+  card_quadratic_eq_le _ _ (by native_decide)
 
 -- Negative control: equal quadratics agree everywhere.
 #guard (univ.filter fun x : ZMod 5 ↦
@@ -116,8 +116,8 @@ private theorem cw_isInterleavedCodeword :
   intro r
   fin_cases r
   · refine ReedSolomon.mem_code_iff_eval.mpr ⟨X + C 1, ?_, fun x ↦ ?_⟩
-    · rw [degree_X_add_C]; decide
-    · fin_cases x <;> simp [dom3, cw] <;> decide
+    · rw [degree_X_add_C]; native_decide
+    · fin_cases x <;> simp [dom3, cw] <;> native_decide
   · have h0 : cw 1 = 0 := by funext x; fin_cases x <;> rfl
     exact h0 ▸ (ReedSolomon.code dom3 2).zero_mem
 
@@ -129,7 +129,7 @@ example : cw ∈ iList (ReedSolomon.code dom3 2) 2 word := by
 /-- It is not in the list at threshold `3`: the words differ at the last coordinate. -/
 example : cw ∉ iList (ReedSolomon.code dom3 2) 3 word := by
   rw [mem_iList, isClose_iff_le_card_agreeSet]
-  exact fun h ↦ absurd h.2 (by decide)
+  exact fun h ↦ absurd h.2 (by native_decide)
 
 /-- The relative-radius list at `γ = 1/3` asks for `2` agreements out of `3`. -/
 example : radiusThreshold 3 (1 / 3) = 2 := by
@@ -140,20 +140,20 @@ example : radiusThreshold 3 (1 / 3) = 2 := by
 example (U V : Fin 2 → Fin 3 → ZMod 5) (hU : IsInterleavedCodeword (ReedSolomon.code dom3 2) U)
     (hV : IsInterleavedCodeword (ReedSolomon.code dom3 2) V)
     (h : AgreeOn U V {0, 1}) : U = V :=
-  eq_of_isInterleavedCodeword_of_agreeOn dom3 hU hV _ (by decide) h
+  eq_of_isInterleavedCodeword_of_agreeOn dom3 hU hV _ (by native_decide) h
 
 /-- **Negative control.** One agreement does not determine a line. -/
 example : ¬ ∀ u ∈ ReedSolomon.code dom3 2, ∀ v ∈ ReedSolomon.code dom3 2,
     ∀ S : Finset (Fin 3), 1 ≤ S.card → (∀ x ∈ S, u x = v x) → u = v := by
   intro h
   have hX : (fun x ↦ dom3 x) ∈ ReedSolomon.code dom3 2 :=
-    ReedSolomon.mem_code_iff_eval.mpr ⟨X, by rw [degree_X]; decide, fun x ↦ by simp⟩
+    ReedSolomon.mem_code_iff_eval.mpr ⟨X, by rw [degree_X]; native_decide, fun x ↦ by simp⟩
   have h2X : (fun x ↦ 2 * dom3 x) ∈ ReedSolomon.code dom3 2 :=
     ReedSolomon.mem_code_iff_eval.mpr ⟨C 2 * X, by
-      rw [degree_C_mul_X (by decide)]; decide, fun x ↦ by simp⟩
-  have := congrFun (h _ hX _ h2X {0} (by decide) (by simp [dom3])) 1
+      rw [degree_C_mul_X (by native_decide)]; native_decide, fun x ↦ by simp⟩
+  have := congrFun (h _ hX _ h2X {0} (by native_decide) (by simp [dom3])) 1
   revert this
-  decide
+  native_decide
 
 end
 
@@ -178,7 +178,7 @@ private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 private def pairs : Fin 2 → Finset (Fin 4) := ![{0, 1}, {2, 3}]
 
 example : (univ : Finset (Fin 2)).card ≤ jl (Fintype.card (Fin 4)) 2 0 :=
-  card_le_jl (univ : Finset (Fin 2)) pairs 2 0 (by decide) (by decide) (by simp)
+  card_le_jl (univ : Finset (Fin 2)) pairs 2 0 (by native_decide) (by native_decide) (by simp)
 
 #guard jl 4 2 0 = 2
 
@@ -193,7 +193,7 @@ private def dom4 : Fin 4 ↪ ZMod 5 := ⟨![0, 1, 2, 3], by decide⟩
 members at ArkLib's Johnson threshold, which is `3`. -/
 example (O : Fin 2 → Fin 4 → ZMod 5) :
     ((iList (ReedSolomon.code dom4 2) ⌈johnsonAgreement 4 1 (1 / 4) * 4⌉₊ O).card : ℝ) ≤ 4 := by
-  have h := card_iList_johnsonAgreement_le dom4 (D := 1) (η := 1 / 4) (by decide) (by decide)
+  have h := card_iList_johnsonAgreement_le dom4 (D := 1) (η := 1 / 4) (by native_decide) (by native_decide)
     (by norm_num) O
   have hρ : johnsonRhoMinus 4 1 = 1 / 4 := by norm_num [johnsonRhoMinus]
   rw [hρ, sqrt_quarter] at h

@@ -66,11 +66,11 @@ private theorem squeeze_pre (h : GkrStepPre a s0 g0 m0) {d : MachineData} (fr : 
     (hout : reg d .rdi = off (fb m0) 1712) (ht : reg d .rsi = reg m0 .rdi)
     (hts : TStateAt d.dmem (reg m0 .rdi) a s0) : SqueezePre s0.sponge d := by
   have hl := le16 (X := squeezeStack) (by simp)
-  have cx := ctxF h 2080 (Nat.le_trans (by decide) N_ge)
-  have ha := atC h (by decide) fr
+  have cx := ctxF h 2080 (Nat.le_trans (by native_decide) N_ge)
+  have ha := atC h (by native_decide) fr
   have tok := cx.tstateOk ha hl
   have hs := hts.footprint.1
-  have ho := outFb h fr hl (o := 1712) (n := 24) (by decide) (by decide)
+  have ho := outFb h fr hl (o := 1712) (n := 24) (by native_decide) (by native_decide)
   unfold SqueezePre
   rw [hout, ht]
   refine ⟨cx.stackOk ha hl, cx.rcAt ha hl,
@@ -86,7 +86,7 @@ private theorem squeeze_pre (h : GkrStepPre a s0 g0 m0) {d : MachineData} (fr : 
       (Nat.add_le_add_left (by decide : spongeBytes ≤ tstateBytes) _)).symm
   · exact NativeRustcVm.Apart.mono_right ho.2.2.1 (Nat.le_refl _)
       (Nat.add_le_add_left (by decide : spongeBytes ≤ tstateBytes) _)
-  · apply got_atC h (by decide) fr hl
+  · apply got_atC h (by native_decide) fr hl
     intro l hl b hb
     have hl' : l ∈ (["memcpy", "memset"] : List Label) := by simpa using Or.inl (show l = "memcpy" by simpa using hl)
     have hp := ((pre_got h).1 l hl').2.2.2
@@ -94,7 +94,7 @@ private theorem squeeze_pre (h : GkrStepPre a s0 g0 m0) {d : MachineData} (fr : 
     rcases hb with rfl | rfl | rfl
     · exact NativeRustcVm.Apart.mono_right (hp (reg m0 .rdi, tstateBytes) (by simp))
         (Nat.le_refl _) (Nat.add_le_add_left (by decide : spongeBytes ≤ tstateBytes) _)
-    · exact got_apart_frame (pre_got h) h.1 hl' N_ge (by change 1712 + 24 ≤ 2096; decide)
+    · exact got_apart_frame (pre_got h) h.1 hl' N_ge (by change 1712 + 24 ≤ 2096; native_decide)
     · exact hp _ (by simp)
 
 /-- The prologue squeezes a challenge and evaluates the three current values at it. -/
@@ -110,7 +110,7 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   let out := off (fb m0) 2024
   let s1 : TState := {s0 with sponge := s0.sponge.squeeze.2}
   let cx := ctxF h 2096 N_ge
-  let c16 := ctxF h 2080 (Nat.le_trans (by decide) N_ge)
+  let c16 := ctxF h 2080 (Nat.le_trans (by native_decide) N_ge)
   have hS := pre_stack h
   have wf := wf0 h (d := m0) (fun _ e ↦ e) (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hmatch : Match (frameEnv m0 m0 2096 [] (fun _ ↦ 0)
@@ -131,8 +131,8 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have hl := le16 (X := squeezeStack) (by simp)
   refine fr.call (c := 16) (Nc := squeezeStack) (lo := 1712) (len := 24)
     (X := fun q ↦ NativeRustcVm.InRange cb 24 q ∨ NativeRustcVm.InRange t spongeBytes q)
-    hS N_ge (by decide) hl (slots_call (by decide) (by decide)) (by decide) (outs_not_frame h)
-    (fun _ hq ↦ hq.elim .inr fun ht ↦ .inl (.inl (inRange_mono ht (by decide))))
+    hS N_ge (by native_decide) hl (slots_call (by native_decide) (by native_decide)) (by native_decide) (outs_not_frame h)
+    (fun _ hq ↦ hq.elim .inr fun ht ↦ .inl (.inl (inRange_mono ht (by native_decide))))
     (hsq s0.sponge) hpc (squeeze_pre h fr hdi' hsi' hts) (fun d q ↦ ⟨?_, q.2.2.2⟩)
     fun m1 fr1 hq1 hs1 hcs1 ↦ ?_
   · have hs := q.2.2.1
@@ -145,16 +145,16 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     refine hts.with_sponge hsave.2 (R := NativeRustcVm.InRange (stackBelow m0 gkrStepStack) gkrStepStack)
       (fun _ hq ↦ cx.stack_not_t hq) (fun q hq ↦ hs1 q ?_) hsp
     rintro (hc | hc | hc)
-    · exact hq (.inr (calleeStack h (by decide) fr hl hc))
+    · exact hq (.inr (calleeStack h (by native_decide) fr hl hc))
     · exact hq (.inr (fbo_stack h (by decide : 1712 + 24 ≤ 2096) hc))
     · obtain ⟨j, hj, hw, e⟩ := touch_of_inRange (o := 0) (n := spongeBytes) hts.footprint.1.2
-        (by change 0 + spongeBytes ≤ tstateBytes; decide) (by rwa [off_zero])
+        (by change 0 + spongeBytes ≤ tstateBytes; native_decide) (by rwa [off_zero])
       exact hq (.inl ⟨j, hj, hw.2, e⟩)
   have hgs1 := gsKeep h hs1 (fun _ hq ↦ by
     rcases hq with hq | hq | hq
-    · exact .inl (calleeStack h (by decide) fr hl hq)
+    · exact .inl (calleeStack h (by native_decide) fr hl hq)
     · exact .inl (fbo_stack h (by decide : 1712 + 24 ≤ 2096) hq)
-    · exact .inr (inRange_mono hq (by decide))) hgs
+    · exact .inr (inRange_mono hq (by native_decide))) hgs
   have hb1 : reg m1 .rbx = p := (hcs1 .rbx rfl).trans (rv hm hbx)
   have ht1 : reg m1 .r15 = t := (hcs1 .r15 rfl).trans (rv hm h15)
   have hn1 : reg m1 .r14 = reg m0 .rsi := (hcs1 .r14 rfl).trans (rv hm h14)
@@ -179,27 +179,27 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have edx : reg st1.data .rdx = 3#64 := rv hm1 hdx1
   have ecx : reg st1.data .rcx = cb := (rv hm1 hcx1).trans hc1
   have hl2 := le16 (X := polyEvalStack) (by simp)
-  have ha2 := atC h (by decide) fr2
+  have ha2 := atC h (by native_decide) fr2
   have hok := c16.outOk ha2 hl2 (pre_gk h)
   have hpa : Apart out 24 p 72 := Apart.symm' (cx.apart_of_stack
     (NativeRustcVm.Apart.mono_right (Apart.symm' (pre_gk h).2.2.2.2.1)
-      (Nat.le_refl _) (Nat.add_le_add_left (by decide : 72 ≤ gkrStateBytes) _)).symm (by decide))
+      (Nat.le_refl _) (Nat.add_le_add_left (by decide : 72 ≤ gkrStateBytes) _)).symm (by native_decide))
   have hp0 : PolyEvalPre st1.data := by
     unfold PolyEvalPre SliceOk EWResultOk EWResultApart
     rw [edi, esi, edx, ecx]
     change StackOk _ _ ∧ 1 ≤ 3 ∧ (Readable _ _ 72 ∧ OffStack _ _ 72 _) ∧ _
-    have ha := readFb h fr2 hl2 (o := 1712) (n := 24) (by decide) (by decide)
-    exact ⟨c16.stackOk ha2 hl2, by decide, ⟨⟨fun i hi ↦ hok.1 i (by have := hi; change i < 1592; omega),
+    have ha := readFb h fr2 hl2 (o := 1712) (n := 24) (by native_decide) (by native_decide)
+    exact ⟨c16.stackOk ha2 hl2, by native_decide, ⟨⟨fun i hi ↦ hok.1 i (by have := hi; change i < 1592; omega),
       by
         have hnw : p.toNat + 1592 ≤ 2 ^ 64 := hok.2.1
         change p.toNat + 72 ≤ 2 ^ 64
         omega⟩,
       (NativeRustcVm.Apart.mono_right (Apart.symm' hok.2.2.2.2.1) (Nat.le_refl _)
         (Nat.add_le_add_left (by decide : 72 ≤ gkrStateBytes) _)).symm⟩,
-      ha.1, ha.2, readFb h fr2 hl2 (by decide) (by decide), hpa, apartFb h (by decide) (by decide) (.inr (by decide))⟩
+      ha.1, ha.2, readFb h fr2 hl2 (by native_decide) (by native_decide), hpa, apartFb h (by native_decide) (by native_decide) (.inr (by native_decide))⟩
   refine fr2.call (c := 16) (Nc := polyEvalStack) (lo := 2024) (len := 24)
-    (X := NativeRustcVm.InRange out 24) hS N_ge (by decide) hl2 (slots_call (by decide) (by decide))
-    (by decide) (outs_not_frame h) (fun _ ↦ .inr) hpe hpc1 hp0 (fun d q ↦ ⟨?_, q.2.2⟩)
+    (X := NativeRustcVm.InRange out 24) hS N_ge (by native_decide) hl2 (slots_call (by native_decide) (by native_decide))
+    (by native_decide) (outs_not_frame h) (fun _ ↦ .inr) hpe hpc1 hp0 (fun d q ↦ ⟨?_, q.2.2⟩)
     fun m2 fr3 hq2 hs3 hcs3 ↦ ?_
   · have hs := q.2.1
     rw [edi] at hs
@@ -212,10 +212,10 @@ theorem pre_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   rw [edi, hval, ecx, NativeRustcVm.ewOf_of_ewAt hcb2] at hv
   have hs3' : ∀ q, NativeRustcVm.InRange (stackBelow st1.data polyEvalStack) polyEvalStack q ∨
       NativeRustcVm.InRange out 24 q → NativeRustcVm.InRange (stackBelow m0 gkrStepStack) gkrStepStack q :=
-    fun _ hq ↦ hq.elim (calleeStack h (by decide) fr2 hl2) (fbo_stack h (by decide : 2024 + 24 ≤ 2096))
+    fun _ hq ↦ hq.elim (calleeStack h (by native_decide) fr2 hl2) (fbo_stack h (by decide : 2024 + 24 ≤ 2096))
   exact at_pc (next_pc b1_next) (cont m2 ⟨fr3, (hcs3 .rbx rfl).trans hb2, (hcs3 .r14 rfl).trans hn2,
     (hcs3 .r15 rfl).trans ht2, (hcs3 .r13 rfl).trans ((rv hm1 h13).trans (eval_ptr0 2024)),
-    keepLocalEW h fr2 hl2 hs3 (by decide) (by decide) (by decide) (.inl (by decide)) hcb2,
+    keepLocalEW h fr2 hl2 hs3 (by native_decide) (by native_decide) (by native_decide) (.inl (by native_decide)) hcb2,
     hv, tsKeep h hq2.2.2.2 hs3 (fun q hq ↦ .inl (hs3' q hq)) hts2,
     gsKeep h hs3 (fun q hq ↦ .inl (hs3' q hq)) hgs2⟩)
 

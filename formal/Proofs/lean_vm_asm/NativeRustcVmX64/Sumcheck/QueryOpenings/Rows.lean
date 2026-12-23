@@ -112,7 +112,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root 
     rw [hl88, show st.data.regs.get64 .rax = _ from h.rax, ← BitVec.ofNat_mul]
     exact mulC_small _ _ (by omega) (by omega)
       (show root.row * 8 * (PQ Q).length < 2 ^ 64 by
-        rw [Nat.mul_comm root.row 8]; exact lt_of_le_of_lt hnB (by decide))
+        rw [Nat.mul_comm root.row 8]; exact lt_of_le_of_lt hnB (by native_decide))
   simp only [PcOk, hc11, Bool.false_eq_true, ↓reduceIte] at hpc1
   -- `b12`: the bytes left.
   have hts1 : TStateAt st1.data.dmem (tQ m0) a s := by rw [hd1]; exact h.ts
@@ -236,9 +236,9 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root 
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st2.data.regs.get64 .r15 = _ from (regK hm2' hR12 .r15 rfl rfl).trans hr151,
       ← u64_ofNat, show BitVec.ofNat 64 226 = (226 : Nat).toUInt64.toBitVec from rfl,
-      ult_u64 (by omega) (by decide), u64_ofNat,
+      ult_u64 (by omega) (by native_decide), u64_ofNat,
       show (Nat.toUInt64 226).toBitVec = BitVec.ofNat 64 226 from rfl,
-      ofNat_eq_iff (by omega) (by decide)]
+      ofNat_eq_iff (by omega) (by native_decide)]
     by_cases h230 : (PQ Q).length = 226 <;> simp [h230]; omega
   simp only [PcOk, hc13, Bool.false_eq_true, ↓reduceIte] at hpc3
   -- `b14`: the `Rows` in the frame.
@@ -337,7 +337,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root 
       (envQ m0 st3.data [] 0) = decide ((PQ Q).length = 0) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
       BitVec.and_self, Env.ofMachine_regs]
-    rw [show st3.data.regs.get64 .rdx = _ from hrdx3, ofNat_eq_iff (by omega) (by decide)]
+    rw [show st3.data.regs.get64 .rdx = _ from hrdx3, ofNat_eq_iff (by omega) (by native_decide)]
   simp only [PcOk, hc14] at hpc4
   by_cases h0 : (PQ Q).length = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true (decide_eq_true h0))] at hpc4

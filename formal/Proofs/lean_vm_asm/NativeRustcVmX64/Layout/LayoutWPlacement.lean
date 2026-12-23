@@ -105,7 +105,7 @@ theorem layoutWPlacement_spec (hp : Placed code k) (L : LayoutW) :
     obtain ⟨h1, hvc, hix, hwvc, hwix⟩ := hP
     have h0 : env.load 0 128 8 = 1#64 := hload0 h1
     have hc : ¬SBool.eval env (.cmp .eq .W64 (.load 0 128 8) (.lit 0)) = true := by
-      rw [Arrays.eval_cmp_eq, Arrays.eval_load, Arrays.eval_lit, h0]; decide
+      rw [Arrays.eval_cmp_eq, Arrays.eval_load, Arrays.eval_lit, h0]; native_decide
     have hpc2 := hF hc
     rw [NativeRustcVmX64.Vm.LayoutWPlacement.b0_length] at hpc2
     rw [NativeRustcVm.Transcript.off_off] at hwvc hwix

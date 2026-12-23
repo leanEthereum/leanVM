@@ -63,9 +63,9 @@ noncomputable def extraOk (j : ℕ) : Bool :=
     (Stmt.usesList (coreOf j).body)
 
 /-- **Every function's hint-only cells are fresh.** -/
-theorem extraOk_all : ∀ j < nFns, extraOk j = true := by decide +kernel
+theorem extraOk_all : ∀ j < nFns, extraOk j = true := by native_decide
 
-theorem extraOf_zero : Bridge.extraOf 0 = [] := by decide +kernel
+theorem extraOf_zero : Bridge.extraOf 0 = [] := by native_decide
 
 /-- What `extraOkB` says of a function with hint-only cells. -/
 structure ExtraSpec (ex : List (ℕ × ℕ)) (j : ℕ) (locs plumb : List ℕ) (n : ℕ) (atoms : List Core.Atom)

@@ -121,15 +121,15 @@ def claimFor (mode : Option E) (c : List E) : E :=
 /-! ### The announcement -/
 
 /-- Four `XOR` instructions. -/
-def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
+def prog4 : LeanIsaProgram := ⟨2, by native_decide, fun _ ↦ .xor 0 0 0⟩
 
 /-- Row counts with tables as tall as the memory, and others not powers of two: heights
 `2^16, 2^3, 2^16, 2^4, 2^16, 2^16`. -/
-def s₁ : Sizes := ⟨16, by decide, ![65536, 5, 40000, 9, 65536, 50000]⟩
+def s₁ : Sizes := ⟨16, by native_decide, ![65536, 5, 40000, 9, 65536, 50000]⟩
 
 /-- The sizes are admissible for the program (their stacked size is `24 ≤ 30`). -/
 theorem admissible_s₁ : s₁.Admissible prog4 := by
-  refine ⟨by decide, by decide, by decide, max_le ?_ (by decide)⟩
+  refine ⟨by native_decide, by native_decide, by native_decide, max_le ?_ (by native_decide)⟩
   refine Nat.clog_le_of_le_pow ?_
   have hsum : (blocks prog4 s₁).total =
       (committedColumns.map fun c ↦ 2 ^ kappa prog4 s₁ c).sum := by
@@ -138,12 +138,12 @@ theorem admissible_s₁ : s₁.Admissible prog4 := by
     exact congrArg List.sum
       (List.ofFn_getElem_eq_map (stackOrder prog4 s₁) fun c ↦ 2 ^ kappa prog4 s₁ c)
   rw [hsum]
-  decide +kernel
+  native_decide
 
 /-- The announcement's completeness at a concrete program, sizes and rate. -/
 example : Follows (fun cs' _ b ↦ cs' = [] ∧ b = (verifierLayout prog4 s₁, 2))
     (Script.sendList (announce s₁ 2)) (readAnnouncedSizes (bytecodeWords prog4)) [] :=
-  follows_readSizes prog4 admissible_s₁ ⟨by decide, by decide⟩ []
+  follows_readSizes prog4 admissible_s₁ ⟨by native_decide, by decide⟩ []
 
 -- The honest announcement returns the verifier's layout; the rate `5` is rejected.
 #guard (feed (readAnnouncedSizes (bytecodeWords prog4)) (announce s₁ 2)).map (·.2) == some 2
@@ -419,11 +419,11 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.grindThenSample_leanVmProgram' depends on 
 /-! ### What is load-bearing -/
 
 /-- A proof of work of `65` bits is not allowed at `64`. -/
-example : ¬ MovesOK G64 True (VerifierProgram.grindProofOfWork 65) := fun h ↦ absurd h.1 (by decide)
+example : ¬ MovesOK G64 True (VerifierProgram.grindProofOfWork 65) := fun h ↦ absurd h.1 (by native_decide)
 
 /-- WHIR's query proof of work is allowed at `64`. -/
 example : MovesOK G64 True (VerifierProgram.grindProofOfWork Whir.queryGrindingBits) :=
-  Moves.grindP fun _ ↦ by decide
+  Moves.grindP fun _ ↦ by native_decide
 
 /-- A proof of work ending a program whose returns admit no follower is not followed by a
 challenge. -/
@@ -439,10 +439,10 @@ example : ¬ MovesOK (fun _ ↦ False) False (commitStack 28 1 64) := by
   intro h
   obtain ⟨level, rest, hd⟩ : ∃ level rest, Whir.ladder 28 1 = some (level :: rest) := by
     cases hd : Whir.ladder 28 1 with
-    | none => exact absurd hd (by decide)
+    | none => exact absurd hd (by native_decide)
     | some l =>
       cases l with
-      | nil => exact absurd hd (by decide)
+      | nil => exact absurd hd (by native_decide)
       | cons level rest => exact ⟨level, rest, rfl⟩
   unfold commitStack at h
   rw [hd] at h

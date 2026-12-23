@@ -130,30 +130,30 @@ theorem pushPrepIn (j : Fin 5) : (pushPrepCode j).IsInfixAt code (pushPrepOff j)
   · exact b25_in_code
 
 theorem runPrep (j : Fin 5) : exec (prepCode j) (prepS j) = some (after (prepCode j) (prepS j), .call mulLabel) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem runSecond (j : Fin 5) :
     exec (secondCode j) secondS = some (after (secondCode j) secondS, .call mulLabel) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem runSum (j : Fin 5) : exec (sumCode j) outS = some (after (sumCode j) outS, exitOf (sumCode j) outS) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem runTest (j : Fin 4) : exec (testCode j) frameS = some (after (testCode j) frameS, exitOf (testCode j) frameS) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem runPushPrep (j : Fin 5) :
     exec (pushPrepCode j) frameS = some (after (pushPrepCode j) frameS, exitOf (pushPrepCode j) frameS) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem runPush (j : Fin 5) : exec b4 (pushS j) = some (after b4 (pushS j), exitOf b4 (pushS j)) := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem prepNext (j : Fin 5) : prepOff j + (prepCode j).length = secondOff j := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 theorem secondNext (j : Fin 5) : secondOff j + (secondCode j).length = sumOff j := by
-  fin_cases j <;> decide +kernel
+  fin_cases j <;> native_decide
 
 end
 

@@ -91,8 +91,8 @@ private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L
     · exact ok_b10
     · exact ok_b5
     · exact ok_b8
-  refine Bus.Gkr.Fr.runBlock hS1 le_N rfl hi.fr hin hex (by rcases limb with _ | (_ | _) <;> decide)
-    (by rcases limb with _ | (_ | _) <;> decide) (by rcases limb with _ | (_ | _) <;> decide) (by decide)
+  refine Bus.Gkr.Fr.runBlock hS1 le_N rfl hi.fr hin hex (by rcases limb with _ | (_ | _) <;> native_decide)
+    (by rcases limb with _ | (_ | _) <;> native_decide) (by rcases limb with _ | (_ | _) <;> native_decide) (by native_decide)
     fun st hf hd hm hpc ↦ ?_
   rw [hnext] at hpc
   have h0 : st.data.regs.X0.toBitVec = m0.regs.X3.toBitVec := by
@@ -100,7 +100,7 @@ private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L
   have h1 : st.data.regs.X1.toNat = colOf limb := by
     change (st.data.regs.getXReg .X1).toBitVec.toNat = _
     rw [Bus.Gkr.reg_lit hm (hr (.X1, .lit (colOf limb)) (by simp)), BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
-    rcases limb with _ | (_ | _) <;> decide
+    rcases limb with _ | (_ | _) <;> native_decide
   have h2 : st.data.regs.X2.toBitVec = base m0 896 + 32#64 := by
     rw [show st.data.regs.X2 = st.data.regs.getXReg .X2 from rfl,
       hm.regs .X2 _ (hr (.X2, .ptr 0 32) (by simp)), eval_ptr0]
@@ -119,7 +119,7 @@ private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L
       exact ⟨⟨by rw [hd]; exact hv.mapped, hro.noWrap .zero⟩,
         Bus.Fr.offStack hf hS1 (hro.apart .zero) le_push, hcr .zero⟩
     | some second =>
-      obtain ⟨hR, hO⟩ := Bus.local_ok (o := 776) (n := 24) hS1 le_push (by decide) hf.kept hf.sp
+      obtain ⟨hR, hO⟩ := Bus.local_ok (o := 776) (n := 24) hS1 le_push (by native_decide) hf.kept hf.sp
       refine ⟨hR, hO, ?_⟩
       have hn := m0.regs.SP.toNat_lt
       have hb := base_toNat (m0 := m0) (F := 896) (le_trans le_N hS.2.1)
@@ -135,7 +135,7 @@ private theorem push_here (hp : Placed code k) (hpre : PublicInputPhasePre a s L
   · rw [hcs .X20 rfl, Bus.Gkr.reg_of hm (hr (.X20, .reg .X20) (by simp)), hi.args.x20]
   · rw [hcs .X21 rfl, Bus.Gkr.reg_of hm (hr (.X21, .reg .X21) (by simp)), hi.args.x21]
   · refine Bus.Gkr.keep_frame hf.sp (le_trans le_push hS.2.1) hs
-      (by rw [NativeRustcVm.length_ewBytes]; decide) (fun i hi' hq' ↦ ?_) (by rw [hd]; exact hch)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide) (fun i hi' hq' ↦ ?_) (by rw [hd]; exact hch)
     rw [NativeRustcVm.length_ewBytes] at hi'
     exact NativeRustcVm.Apart.not_inRange hap hco.2.1 hF hq'
       (NativeRustcVm.inRange_add (by omega) (by omega))
@@ -168,8 +168,8 @@ private theorem push_limb (hp : Placed code k) (hpre : PublicInputPhasePre a s L
     by_cases h : cur.size < claimCap <;> simp only [h, ite_true, ite_false, decide_true, decide_false] at hq ⊢
     · exact hq.1
     · exact hq
-  refine branch_push (pub := pub) (cs := cs) hS hi.kept hf hin hs (by cases second <;> decide)
-    (by cases second <;> decide) (by cases second <;> decide) (by cases second <;> decide) hx
+  refine branch_push (pub := pub) (cs := cs) hS hi.kept hf hin hs (by cases second <;> native_decide)
+    (by cases second <;> native_decide) (by cases second <;> native_decide) (by cases second <;> native_decide) hx
     fun st hf' hd hr hpc ↦ ?_
   by_cases hfit : cur.size < claimCap
   · have hnext : k + afterPush (.some second) + (branchBlock second).length = k + nextLimb second := by
@@ -210,7 +210,7 @@ public theorem append_claims (hp : Placed code k) (hpre : PublicInputPhasePre a 
   have hz0 : NativeRustcVm.EWAt m0.dmem (rodataAddr .zero) (0 : EW) := hro.bytesAt .zero
   have hz : NativeRustcVm.EWAt m4.dmem (rodataAddr .zero) (0 : EW) :=
     NativeRustcVm.Layout.EWAt.of_same hz0 (input_same hS h4.same (hro.noWrap .zero) (hro.apart .zero)
-      (htr .zero).symm hts.footprint.1.2 (hcr .zero).symm hco.2.1) (by decide)
+      (htr .zero).symm hts.footprint.1.2 (hcr .zero).symm hco.2.1) (by native_decide)
   refine push_here hp hpre hpush none h4 hz hc4 hp4 fun m5 hf hq _ hts' _ _ ↦ ?_
   have happ (x y z : ColumnClaimW) : ((cs.push x).push y).push z = cs ++ #[x, y, z] := by
     apply Array.toList_inj.mp

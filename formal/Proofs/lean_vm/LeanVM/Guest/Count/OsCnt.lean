@@ -52,7 +52,7 @@ open LeanVM.Guest.B1.Whir
 /-- The opcodes, in `Opcode`'s order. -/
 def opsL : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .keccak]
 
-theorem mem_opsL (op : Opcode) : op ∈ opsL := by cases op <;> decide
+theorem mem_opsL (op : Opcode) : op ∈ opsL := by cases op <;> native_decide
 
 /-- A callee with the exponents an arm passes it, one assignment per rate and level. -/
 abbrev KidA : Type := FnId × List (List (ℕ × ℕ))
@@ -233,7 +233,7 @@ theorem osCntOk {m : ℕ} (h : osCntOkB m = true) (op : Opcode) :
 /-- `main_loop2`, whose arms are counted apart, is outside `level_queries`' closure. -/
 theorem lq_xmss : (coreProgram[wIdx fn_idx% main_loop2]?).map Fn.id = some (fn_idx% main_loop2) ∧
     wIdx fn_idx% main_loop2 ∉ krLqJ :=
-  ⟨wNameB_spec (by decide +kernel), by decide +kernel⟩
+  ⟨wNameB_spec (by native_decide), by native_decide⟩
 
 /-- **A checked callee's tree within `wSBos`, on arguments the arm passes it, weighs at most
 `kidW`.** -/

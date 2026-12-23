@@ -73,7 +73,7 @@ theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) (hn : r.
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hmain : r.adv.mainFrame < maxCells := by
     show Data.adviceMainFrame < maxCells
-    decide
+    native_decide
   obtain ⟨tab, T, hT, hspec, hmc, hms⟩ := G.certs.spec
   obtain ⟨t, he, hv, -, -, -, -, hsz⟩ := execute_complete_guest (prog := guestProgram) (Ks := Ks) (Km := Km)
     (E0 := E0)

@@ -136,7 +136,7 @@ theorem tapeSqueeze (g : CallGeometry (s := s) m d a inst values n o) {tr : TSta
   · rintro (h | h | h)
     · exact hq (.inr (.inl h))
     · obtain ⟨j, hj, hj', he⟩ := NativeRustcVm.Transcript.touch_of_inRange (o := 0)
-        (n := NativeRustcVm.Transcript.spongeBytes) htr.footprint.1.2 (by change 368 ≤ 728; decide)
+        (n := NativeRustcVm.Transcript.spongeBytes) htr.footprint.1.2 (by change 368 ≤ 728; native_decide)
         (by rwa [NativeRustcVm.Transcript.off_zero])
       exact hq (.inl ⟨j, hj, hj'.2, he⟩)
     · exact hq (.inr (.inr h))

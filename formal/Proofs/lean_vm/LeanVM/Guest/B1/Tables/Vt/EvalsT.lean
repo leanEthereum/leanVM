@@ -163,20 +163,20 @@ theorem vtEval_check : ∀ k < vtNEv,
     stmtsEqb (vtEvalT (vtEvalData.getD k (0, 0)).2 k)
       ((vtAt (vtEvalData.getD k (0, 0)).1).take (vtEvalT (vtEvalData.getD k (0, 0)).2 k).length) =
       true := by
-  decide +kernel
+  native_decide
 
 theorem vtCap_check : stmtsEqb vtCapT ((vtAt vtCapAt).take 5) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtPerm_check : ∀ j < vtNPerm,
     stmtsEqb [vtPermT j] ((vtAt (vtPermData.getD j (0, 0)).1).take 1) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtLast_check : stmtsEqb [vtLastT] ((vtAt vtLastAt).take 1) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtPtr_check : stmtsEqb [vtPtrT] ((vtAt vtPtrAt).take 1) = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Tables

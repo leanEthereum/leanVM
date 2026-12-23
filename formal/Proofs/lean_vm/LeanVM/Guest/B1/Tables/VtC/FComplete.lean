@@ -80,10 +80,10 @@ def vtAirRest (t : ℕ) : List Stmt :=
 
 theorem vtAirT_rest : ∀ t < 6,
     stmtsEqb ((vtAirT t).filter fun s ↦ !autoB s) (vtAirRest t) = true := by
-  decide +kernel
+  native_decide
 
 theorem vtAirX_gt : ∀ t < 6, val% «verify_tables» "zc_peq" < vtAirX t ∧ val% «verify_tables» "zc_cprod" < vtAirX t ∧
-    val% «verify_tables» "g_zc_n" < vtAirX t ∧ vtTauV t < vtAirX t := by decide
+    val% «verify_tables» "g_zc_n" < vtAirX t ∧ vtTauV t < vtAirX t := by native_decide
 
 /-- Table `t`'s weight block's equations: `x = g^n/g^τ`, the pointers `cprod·x`, `peq·g^τ`. -/
 theorem vtF_airGood (hl : args.length = 16) {t : ℕ} (ht : t < 6) :
@@ -187,8 +187,8 @@ theorem vtF_ev (hl : args.length = 16) {evs : List E}
 /-- The padding run's zeros. -/
 theorem vtF_z (hl : args.length = 16) :
     vtσ rd w args (.n vtZ) = 0 ∧ vtσ rd w args (.n (vtZ + 1)) = 0 :=
-  ⟨(vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]") (by decide +kernel)).trans word_zero,
-    (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]") (by decide +kernel)).trans word_zero⟩
+  ⟨(vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]") (by native_decide)).trans word_zero,
+    (vt_constAt hl (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[2]") (by native_decide)).trans word_zero⟩
 
 /-- Permutation `j`'s rate cells, the evaluations' `fs_pack` cells, are `KECCAK` cells. -/
 theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
@@ -200,7 +200,7 @@ theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
     or_false] at hv'
   obtain ⟨b, ⟨i, hi, rfl⟩, hb⟩ := hv'
   have hk : 4 * j + i < vtNEv := by
-    have : 4 * vtNPerm ≤ vtNEv := by decide
+    have : 4 * vtNPerm ≤ vtNEv := by native_decide
     omega
   have h := vtc_packTopM (rd := rd) (wo := w) hl (x := .n (vtEvB (4 * j + i))) (b := vtEvB (4 * j + i) + 1)
     (t := dsObserve) (by simp) (vtF_packMem hk)
@@ -208,7 +208,7 @@ theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
   · exact h.1
   · exact h.2
 
-theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
+theorem vtF_spNoStore : noStoreB vtSp = true := by native_decide
 
 /-- **The permutations' state cells are `KECCAK` cells**, the first's read through the table
 sumcheck's sponge pointer from a memory holding `KECCAK` cells. -/
@@ -350,7 +350,7 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel termsPure)
 theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take (vtLastAt - vtFLo))
     ((vtPre.drop vtFLo).take (vtFHi - vtFLo) ⧺ [.atom (.assertEq (.n (val% «verify_tables» "air_acc@6")) (.n (val% «verify_tables» "claim")))]) =
       true := by
-  simp only [vtPre_drop]; decide +kernel
+  simp only [vtPre_drop]; native_decide
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}

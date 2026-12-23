@@ -152,9 +152,9 @@ def l5Kind : Stmt → Bool
   | .call .. => true
   | _ => false
 
-theorem l5_kinds : l5Pre.all l5Kind = true := by decide +kernel
+theorem l5_kinds : l5Pre.all l5Kind = true := by native_decide
 
-theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by decide
+theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by native_decide
 
 theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
   simp [l5Body]

@@ -118,8 +118,8 @@ private theorem entry (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFill
   refine exec_then hb e0.run he (by rw [hx]; nofun) hm fun st hm' hpc ↦ ?_
   rw [hx] at hpc
   simp only [PcOk] at hpc
-  have hl : label_1Offset = b3Offset := by decide
-  have hsame := same01 hm' he (k0 := 280) (k1 := 0) (by decide) (by decide) (fun w h ↦ Or.inl (hwr _ h))
+  have hl : label_1Offset = b3Offset := by native_decide
+  have hsame := same01 hm' he (k0 := 280) (k1 := 0) (by native_decide) (by native_decide) (fun w h ↦ Or.inl (hwr _ h))
   have hbody : B m0 st.data :=
     ⟨hm'.regs .rsp _ hsp, fun p hp' ↦ hm'.bytesAt_write (r := 0) rfl
       (by have := slots_ok p hp'; omega) (hslots p hp'),
@@ -168,7 +168,7 @@ private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : Scal
   refine exec_at (S' := (head3 t).1) (x := (head3 t).2) hb h3 he
     (by rw [x3]; nofun) hpc hm fun s hm1 hp1 ↦ ?_
   rw [x3] at hp1
-  simp only [PcOk, eval_test, hl hn, show ((11 : UInt64).toBitVec == 0#64) = false by decide,
+  simp only [PcOk, eval_test, hl hn, show ((11 : UInt64).toBitVec == 0#64) = false by native_decide,
     Bool.false_eq_true, ↓reduceIte] at hp1
   refine exec_at (S' := (head4 t).1) (x := (head4 t).2) (hb4 hp) h4 he
     (by rw [x4]; nofun) (by rw [hp1, Nat.add_assoc, b3_next]) hm1 fun s' hm2 hp2 ↦ ?_
@@ -182,9 +182,9 @@ private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : Scal
     have hc : ((Sym.bin .mul .W64 (.load 0 (192 + 16 * t) 8) (.lit 2)).eval E) = 22#64 := by
       change BinOp.apply .mul .W64 ((Sym.load 0 (192 + 16 * t) 8).eval E) 2#64 = _
       rw [hl hn]
-      decide
-    rw [eval_add, hl ha, UInt64.toBitVec_ofBitVec, eval_shl_lit _ (by decide), eval_add, hc, hl hn,
-      show (((11 : UInt64).toBitVec + 22#64) <<< 9) = 16896#64 by decide]
+      native_decide
+    rw [eval_add, hl ha, UInt64.toBitVec_ofBitVec, eval_shl_lit _ (by native_decide), eval_add, hc, hl hn,
+      show (((11 : UInt64).toBitVec + 22#64) <<< 9) = 16896#64 by native_decide]
     rw [addr_add]
     exact addr_eq (by omega)
   have keptLo {o : Nat} {w : UInt64} (h : o + 8 ≤ 24)
@@ -202,16 +202,16 @@ private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : Scal
   rw [limit] at h64
   have e24 : (Sym.reg .rdx).eval E = (mono m0 t).c1.toBitVec := hi.rdx
   rw [e24, UInt64.ofBitVec_toBitVec] at h24
-  refine .done _ ⟨by rw [hp2, Nat.add_assoc, b4_next], move_body hpre hi.body hm2 he hw (by decide) sp,
-    ⟨keptLo (by decide) hi.w8, keptLo (by decide) hi.w16, h24, h56, h64,
-      keep_descs hpre hm2 he hw (by decide) hi.descs⟩, ht, by decide, p8, ?_,
+  refine .done _ ⟨by rw [hp2, Nat.add_assoc, b4_next], move_body hpre hi.body hm2 he hw (by native_decide) sp,
+    ⟨keptLo (by native_decide) hi.w8, keptLo (by native_decide) hi.w16, h24, h56, h64,
+      keep_descs hpre hm2 he hw (by native_decide) hi.descs⟩, ht, by native_decide, p8, ?_,
     (hm2.regs .r9 _ r9).trans (hl hi.w16), (hm2.regs .r13 _ r13).trans hi.rdx,
     (hm2.regs .r10 _ r10).trans (hl hi.w8), hi.sizes, ?_⟩
   · show s'.data.regs.get64 .rbp = _
     rw [hm2.regs .rbp _ bp, eval_add, hl ha, UInt64.toBitVec_ofBitVec, eval_lit]
     rfl
   · intro j hj
-    exact keep_table hpre hm2 he hw (by decide) (by omega)
+    exact keep_table hpre hm2 he hw (by native_decide) (by omega)
       (by rw [Array.length_toList]; exact hi.sizes j (by omega)) (hi.tabs j (by omega))
 
 private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
@@ -221,12 +221,12 @@ private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : Scale
   let E := frameEnv m0 st.data 280
   have he : E.WF := hi.body.wf hpre.1 le_rfl
   have hm : Match E (midS 280) st.data := hi.body.mid_match
-  have h8 : exec b8 (midS 280) = some (midS 280, .jump label_6) := by decide +kernel
+  have h8 : exec b8 (midS 280) = some (midS 280, .jump label_6) := by native_decide
   have hb8 := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hb2 := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hx, hcx, hdx, hr, hw, w8, w16⟩ := switch_cert
   refine exec_at hb8 h8 he (by intro l h; cases h) hpc hm fun s hm1 hp1 ↦ ?_
-  have hl6 : label_6Offset = b2Offset := by decide
+  have hl6 : label_6Offset = b2Offset := by native_decide
   refine exec_at hb2 sw.run he (by rw [hx]; nofun) (by simpa only [hl6] using hp1.trans (hp.label label_6_at))
     hm1 fun s' hm2 hp2 ↦ ?_
   have ld : ∀ {o : Nat} {w : UInt64}, WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 o) w →
@@ -239,17 +239,17 @@ private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : Scale
   rw [ld hi.loc.w24, UInt64.ofBitVec_toBitVec] at l8
   rw [ld hi.loc.w8, UInt64.ofBitVec_toBitVec] at l16
   have ht := hi.t3
-  refine .done _ ⟨?_, move_body hpre hi.body hm2 he hw (by decide) hr,
-    keep_descs hpre hm2 he hw (by decide) hi.loc.descs, l8, l16, ?_,
+  refine .done _ ⟨?_, move_body hpre hi.body hm2 he hw (by native_decide) hr,
+    keep_descs hpre hm2 he hw (by native_decide) hi.loc.descs, l8, l16, ?_,
     (hm2.regs .rcx _ hcx).trans hn, ?_, ?_⟩
   · rw [hx] at hp2
     simp only [PcOk, eval_cmp_eq, hn, eval_lit] at hp2
     by_cases h : t + 1 = 3
-    · have hl : label_7Offset = b9Offset := by decide
-      rw [h, show (BitVec.ofNat 64 3 == BitVec.ofNat 64 3) = true by decide, ite_eq_left rfl] at hp2
+    · have hl : label_7Offset = b9Offset := by native_decide
+      rw [h, show (BitVec.ofNat 64 3 == BitVec.ofNat 64 3) = true by native_decide, ite_eq_left rfl] at hp2
       simpa only [h, ↓reduceIte, hl] using hp2.trans (hp.label label_7_at)
     · have e : (BitVec.ofNat 64 (t + 1) == BitVec.ofNat 64 3) = false := by
-        rw [beq_ofNat _ (by decide), toNat_ofNat_lt (by omega)]
+        rw [beq_ofNat _ (by native_decide), toNat_ofNat_lt (by omega)]
         exact decide_eq_false h
       rw [e] at hp2
       simpa only [Bool.false_eq_true, ↓reduceIte, h, Nat.add_assoc, b2_next] using hp2
@@ -263,7 +263,7 @@ private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : Scale
     exact hi.sizes j (by omega)
   · intro j hj
     rw [done_next]
-    exact keep_table hpre hm2 he hw (by decide) (by omega)
+    exact keep_table hpre hm2 he hw (by native_decide) (by omega)
       (by rw [Array.length_toList]; exact hi.sizes j (by omega)) (hi.tabs j (by omega))
 
 private theorem run_tables (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)

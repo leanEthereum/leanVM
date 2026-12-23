@@ -163,9 +163,9 @@ theorem pad_completeAtB {SK : FnId → ℕ}
   have hN : 2 ^ L ≤ 1024 := le_trans (Nat.pow_le_pow_right (by norm_num) hL) (by norm_num)
   have hd : 2 ^ L - r < ordG := by unfold ordG; omega
   refine ((completeAt_flatDepRet (fs := fs) (cert := cert) find_da_pad
-    (by rw [Program.loop_of_find? find_da_pad]; decide +kernel) 16 [(bT, rootsCells r L syms)]
-    [gen ^ bT, gen ^ r, gen ^ (2 ^ L - r)] (fun _ _ => []) [] pad_body (by decide) (by decide)
-    (by decide) [] (fun _ => []) (fun _ => .nil) (fun _ => padKids r L syms bT)
+    (by rw [Program.loop_of_find? find_da_pad]; native_decide) 16 [(bT, rootsCells r L syms)]
+    [gen ^ bT, gen ^ r, gen ^ (2 ^ L - r)] (fun _ _ => []) [] pad_body (by native_decide) (by native_decide)
+    (by native_decide) [] (fun _ => []) (fun _ => .nil) (fun _ => padKids r L syms bT)
     [fn_idx% «da_pad_loop0»]
     [if 2 ^ L - r ≠ 0 then (2 ^ L - r) * iterK fs SK fn_idx% «da_pad_loop0» + fs fn_idx% «da_pad_loop0»
       else fs fn_idx% «da_pad_loop0»] [fun _ => True] (padQ (2 ^ L - r))

@@ -16,28 +16,28 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 @[expose] public section
 
 theorem armLv_0 : ∀ ri < 4, ∀ l < (osCfgR 0 ri).levels.length, LvFacts (osCfgR 0 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_1 : ∀ ri < 4, ∀ l < (osCfgR 1 ri).levels.length, LvFacts (osCfgR 1 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_2 : ∀ ri < 4, ∀ l < (osCfgR 2 ri).levels.length, LvFacts (osCfgR 2 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_3 : ∀ ri < 4, ∀ l < (osCfgR 3 ri).levels.length, LvFacts (osCfgR 3 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_4 : ∀ ri < 4, ∀ l < (osCfgR 4 ri).levels.length, LvFacts (osCfgR 4 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_5 : ∀ ri < 4, ∀ l < (osCfgR 5 ri).levels.length, LvFacts (osCfgR 5 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_6 : ∀ ri < 4, ∀ l < (osCfgR 6 ri).levels.length, LvFacts (osCfgR 6 ri) l := by
-  decide +kernel
+  native_decide
 
 theorem armLv_7 : ∀ ri < 4, ∀ l < (osCfgR 7 ri).levels.length, LvFacts (osCfgR 7 ri) l := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Arm

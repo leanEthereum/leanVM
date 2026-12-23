@@ -21,7 +21,7 @@ section
 variable [Labels]
 
 omit [Labels] in
-private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by decide
+private theorem rowsS_some : ∀ r ∈ allRegs, (rowsS.reg r).isSome := by native_decide
 
 private theorem bounds (g : Geo a rows m0 P) :
     kk m0 < 2 ^ 64 ∧ 8 * rows.row < 2 ^ 64 ∧ rows.bytes.length < 2 ^ 64 ∧
@@ -89,7 +89,7 @@ theorem shortPath (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState
         (if CmpOp.apply .mulC .W64 (reg st.data .r13) (row2.eval env) then 1#64 else 0#64))) 0#64)) = false
     rw [hb', ho]
     simp only [Bool.false_eq_true, ↓reduceIte, CmpOp.apply, BinOp.apply, low8_merge, low_ext]
-    decide
+    native_decide
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf nofun hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid, hmem, hk, hdx, hdi, h8, h9⟩ := ok_b2
@@ -113,7 +113,7 @@ theorem shortPath (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState
   · exact (hr2 .r8 rfl).trans ((hm1.regs .r8 _ h8).trans hs)
   · exact (hr2 .rdx rfl).trans ((hm1.regs .rdx _ hdx).trans hstop)
   · exact (hr2 .rdi rfl).trans ((hm1.regs .rdi _ hdi).trans hstart)
-  · exact (hr2 .r9 rfl).trans ((hm1.regs .r9 _ h9).trans (g.rowsLoad h.cm (by decide) g.w0))
+  · exact (hr2 .r9 rfl).trans ((hm1.regs .r9 _ h9).trans (g.rowsLoad h.cm (by native_decide) g.w0))
   · exact (hr2 .r12 rfl).trans ((hr .r12 rfl).trans h.r12)
   · exact (hr2 .r14 rfl).trans ((hr .r14 rfl).trans h.r14)
   · exact (hr2 .r15 rfl).trans ((hr .r15 rfl).trans h.r15)
@@ -208,51 +208,51 @@ theorem fullSetup (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf nofun hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid1, hmW1, hk1, hdx1, _, h81, h91⟩ := ok_b4
-  have hc1 := lowBlock g h.cm hwf hm1 hmid1 (n := 72) (by decide) (by rw [hmW1]; decide)
+  have hc1 := lowBlock g h.cm hwf hm1 hmid1 (n := 72) (by native_decide) (by rw [hmW1]; native_decide)
   have hr1 := keepR hm hm1 hk1 rowsS_some
   have hnb1 := word_keep (bytes_keep hwf hm1 (mid_writes hmid1) (lo := 16) (hi := 24)
-    (by decide) (by rw [hmW1]; decide)) h.nb
+    (by native_decide) (by rw [hmW1]; native_decide)) h.nb
   have hln1 := lanes_keep (bytes_keep hwf hm1 (mid_writes hmid1) (lo := 88) (hi := 288)
-    (by decide) (by rw [hmW1]; decide)) h.ln
+    (by native_decide) (by rw [hmW1]; native_decide)) h.ln
   have hv : (Sym.un .trunc .W8 ovf4).eval e = 0#64 := by
     show UnOp.apply .trunc .W8 (ovf4.eval e) = _
     rw [hov]
     simp only [UnOp.apply, BinOp.apply, low8_merge]
-    decide
+    native_decide
   have hov1 : st1.data.dmem.get? (off (fb m0) 15) = some 0 := by
-    have hw := hm1.bytesAt_write (r := 0) (o := 15) (n := 1) rfl (by decide)
-      (v := .un .trunc .W8 ovf4) (by rw [hmW1]; decide)
+    have hw := hm1.bytesAt_write (r := 0) (o := 15) (n := 1) rfl (by native_decide)
+      (v := .un .trunc .W8 ovf4) (by rw [hmW1]; native_decide)
     rw [hv] at hw
-    have hh := hw 0 (by decide)
+    have hh := hw 0 (by native_decide)
     change st1.data.dmem.get? (off (off (fb m0) 15) 0) = some 0 at hh
     rwa [off_zero] at hh
-  have hkr1 := storedWord hm1 (o := 48) (by decide) (by rw [hmW1]; decide)
+  have hkr1 := storedWord hm1 (o := 48) (by native_decide) (by rw [hmW1]; native_decide)
     (hkr.trans (toBitVec_toUInt64 _).symm)
-  have hstp1 := storedWord hm1 (o := 32) (by decide) (by rw [hmW1]; decide)
+  have hstp1 := storedWord hm1 (o := 32) (by native_decide) (by rw [hmW1]; native_decide)
     (hstop.trans (toBitVec_toUInt64 _).symm)
-  have hsta1 := storedWord hm1 (o := 40) (by decide) (by rw [hmW1]; decide)
+  have hsta1 := storedWord hm1 (o := 40) (by native_decide) (by rw [hmW1]; native_decide)
     (hstart.trans (toBitVec_toUInt64 _).symm)
-  have hbl1 := storedWord hm1 (o := 56) (v := .reg .rsi) (by decide) (by rw [hmW1]; decide)
+  have hbl1 := storedWord hm1 (o := 56) (v := .reg .rsi) (by native_decide) (by rw [hmW1]; native_decide)
     (h.rsi.trans (toBitVec_toUInt64 _).symm)
-  have hrow1 := storedWord hm1 (o := 64) (by decide) (by rw [hmW1]; decide)
+  have hrow1 := storedWord hm1 (o := 64) (by native_decide) (by rw [hmW1]; native_decide)
     (hrow.trans (toBitVec_toUInt64 _).symm)
   have hp1 := pcc hpc1 (b := true) (show (!(CmpOp.apply .eq .W8 (al4.eval e) 1#64)) = true by rw [ha]; rfl)
   simp only [↓reduceIte] at hp1
   have h81' : reg st1.data .r8 = BitVec.ofNat 64 (8 * rows.row) := (hm1.regs .r8 _ h81).trans hrow
   have h91' : reg st1.data .r9 = BitVec.ofNat 64 (stop rows (kk m0)) := (hm1.regs .r9 _ h91).trans hstop
   have hp1' : reg st1.data .rdx = P :=
-    (hm1.regs .rdx _ hdx1).trans (g.rowsLoad h.cm (by decide) g.w0)
+    (hm1.regs .rdx _ hdx1).trans (g.rowsLoad h.cm (by native_decide) g.w0)
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) exit_b9 (hc1.wf0 g) nofun
     (hp1.trans (hp.label label_6_at)) hc1.match0 fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hmid2, hmW2, hk2⟩ := ok_b9
   have hwf2 := hc1.wf0 g
-  have hc2 := lowBlock g hc1 hwf2 hm2 hmid2 (n := 80) (by decide) (by rw [hmW2]; decide)
+  have hc2 := lowBlock g hc1 hwf2 hm2 hmid2 (n := 80) (by native_decide) (by rw [hmW2]; native_decide)
   have hr2 := keepR hc1.match0 hm2 hk2 bodyS_some
   have hkeep2 := bytes_keep hwf2 hm2 (mid_writes hmid2) (lo := 15) (hi := 72)
-    (by decide) (by rw [hmW2]; decide)
+    (by native_decide) (by rw [hmW2]; native_decide)
   have hln2 := lanes_keep (bytes_keep hwf2 hm2 (mid_writes hmid2) (lo := 88) (hi := 288)
-    (by decide) (by rw [hmW2]; decide)) hln1
-  have hlen2 := storedWord hm2 (o := 72) (v := .reg .r14) (by decide) (by rw [hmW2]; decide)
+    (by native_decide) (by rw [hmW2]; native_decide)) hln1
+  have hlen2 := storedWord hm2 (o := 72) (v := .reg .r14) (by native_decide) (by rw [hmW2]; native_decide)
     (((hr1 .r14 rfl).trans h.r14).trans (toBitVec_toUInt64 _).symm)
   have hp2 := pcc hpc2 (b := true) (by
     show (!(CmpOp.apply .ult .W64 (reg st1.data .r9) (reg st1.data .r8))) = true
@@ -268,12 +268,12 @@ theorem fullSetup (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState
     (hp2.trans (hp.label label_10_at)) hc2.match0 fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hmid3, hmW3, hk3, hbp3, h123, h133, h143⟩ := ok_b14
   have hwf3 := hc2.wf0 g
-  have hc3 := lowBlock g hc2 hwf3 hm3 hmid3 (n := 88) (by decide) (by rw [hmW3]; decide)
+  have hc3 := lowBlock g hc2 hwf3 hm3 hmid3 (n := 88) (by native_decide) (by rw [hmW3]; native_decide)
   have hr3 := keepR hc2.match0 hm3 hk3 bodyS_some
   have hkeep3 := bytes_keep hwf3 hm3 (mid_writes hmid3) (lo := 32) (hi := 80)
-    (by decide) (by rw [hmW3]; decide)
+    (by native_decide) (by rw [hmW3]; native_decide)
   have hkeep3' := bytes_keep hwf3 hm3 (mid_writes hmid3) (lo := 15) (hi := 24)
-    (by decide) (by rw [hmW3]; decide)
+    (by native_decide) (by rw [hmW3]; native_decide)
   have hslots {o : Nat} {w : UInt64} (ho : 32 ≤ o) (hh : o + 8 ≤ 72)
       (hw : NativeRustcVm.WordAt st1.data.dmem (off (fb m0) o) w) :
       NativeRustcVm.WordAt st3.data.dmem (off (fb m0) o) w :=
@@ -283,22 +283,22 @@ theorem fullSetup (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState
   have hout2 := (hr2 .r12 rfl).trans ((hr1 .r12 rfl).trans h.r12)
   have hsl : Sl rows m0 P st3.data.dmem := by
     refine ⟨word_keep (fun j hj hj' ↦ (hkeep3' j (by omega) (by omega)).trans
-      (hkeep2 j (by omega) (by omega))) hnb1, ?_, hslots (by decide) (by decide) hstp1,
-      hslots (by decide) (by decide) hsta1, hslots (by decide) (by decide) hkr1,
-      hslots (by decide) (by decide) hbl1, hslots (by decide) (by decide) hrow1,
+      (hkeep2 j (by omega) (by omega))) hnb1, ?_, hslots (by native_decide) (by native_decide) hstp1,
+      hslots (by native_decide) (by native_decide) hsta1, hslots (by native_decide) (by native_decide) hkr1,
+      hslots (by native_decide) (by native_decide) hbl1, hslots (by native_decide) (by native_decide) hrow1,
       word_keep (fun j hj hj' ↦ hkeep3 j (by omega) (by omega)) hlen2, ?_, ?_⟩
-    · exact storedWord hm3 (o := 24) (v := .reg .rdx) (by decide) (by rw [hmW3]; decide)
+    · exact storedWord hm3 (o := 24) (v := .reg .rdx) (by native_decide) (by rw [hmW3]; native_decide)
         (hP2.trans (UInt64.toBitVec_ofBitVec _).symm)
-    · exact storedWord hm3 (o := 80) (v := .reg .r12) (by decide) (by rw [hmW3]; decide)
+    · exact storedWord hm3 (o := 80) (v := .reg .r12) (by native_decide) (by rw [hmW3]; native_decide)
         (hout2.trans (UInt64.toBitVec_ofBitVec _).symm)
-    · rw [hkeep3' 15 (by decide) (by decide), hkeep2 15 (by decide) (by decide), hov1]
+    · rw [hkeep3' 15 (by native_decide) (by native_decide), hkeep2 15 (by native_decide) (by native_decide), hov1]
   have hz2 := (hr2 .rbx rfl).trans ((hr1 .rbx rfl).trans h.rbx)
   refine .done _ ⟨hpc3.trans (hp.label label_12_at), ⟨hc3, hsl, ?_, hm3.regs .r14 _ h143, ?_, ?_,
     (hr3 .r15 rfl).trans ((hr2 .r15 rfl).trans ((hr1 .r15 rfl).trans h.r15)),
     (hr3 .rbx rfl).trans hz2, (hr3 .r8 rfl).trans ((hr2 .r8 rfl).trans h81'),
     hm3.regs .r12 _ h123⟩⟩
   · exact lanes_keep (bytes_keep hwf3 hm3 (mid_writes hmid3) (lo := 88) (hi := 288)
-      (by decide) (by rw [hmW3]; decide)) hln2
+      (by native_decide) (by rw [hmW3]; native_decide)) hln2
   · rw [show reg st3.data .r13 = _ from hm3.regs .r13 _ h133]
     show UnOp.apply .neg .W64 (BinOp.apply .mul .W64 (reg st2.data .rbx) 8#64) = _
     rw [hz2, mul_ofNat, Nat.mul_comm rows.zeros]

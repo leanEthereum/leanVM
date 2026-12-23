@@ -162,7 +162,7 @@ theorem osLoopTailA_val {C : CallRel} {σ : Val} {k : ℕ} (h : AllOk C rd σ (o
     σ (.n (k + 2)) = σ (.n 0) * gen + σ (.n 1) ∧ σ (.n (k + 4)) = σ (.n 0) * gen := by
   simp only [osLoopTailA, osCst, osMul, osAdd, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at h
   obtain ⟨h0, h1, h2, h3, h4⟩ := h
-  have hg : gw 1 = gen := by rw [gw_eq (by decide), pow_one]
+  have hg : gw 1 = gen := by rw [gw_eq (by native_decide), pow_one]
   refine ⟨?_, ?_⟩
   · rw [h2, h1, h0, hg]
   · rw [h4, h3, hg]

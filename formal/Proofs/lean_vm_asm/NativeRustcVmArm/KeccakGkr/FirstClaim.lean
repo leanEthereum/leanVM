@@ -42,7 +42,7 @@ theorem firstClaim_spec (hp : Placed code k)
   have hl : Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FirstClaim.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.FirstClaim.entryOffset) NativeRustcVmArm.Vm.FirstClaim.entry_at
   rw [hl]
   refine (prologue hp hpre).bind fun _ ⟨hpc, hI⟩ ↦ ?_
-  refine (w_loop hp hpre hkmul 0 (by decide) (by simpa using hpc) hI).bind
+  refine (w_loop hp hpre hkmul 0 (by native_decide) (by simpa using hpc) hI).bind
     fun st ⟨hpc, hb, ha, hw⟩ ↦ ?_
   have hw' : ElemsAt st.data.dmem (firstWeights m0) ((keccakOutputWeights output).getD · 0) 1600 := by
     rw [NativeVm.Math.Keccak.keccakOutputWeights_wordsPrefix]

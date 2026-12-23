@@ -29,7 +29,7 @@ private theorem scalKeep {d d' : Mem 64} {pt tv w sp : Array EW} {beta : EW}
     ClaimCore m0 L w sp pt tv beta d' ∧ WordAt d' (loc m0 96) (UInt64.ofBitVec (reg m0 .rcx)) :=
   ⟨(⟨sm.wordBus, sm.wordT, sm.push, sm.pull, sm.count, sm.weights, sm.wsz, sm.slot, sm.ssz, sm.betaAt, sm.gkr⟩ : ClaimCore m0 L w sp pt tv beta d).keep
     (fun j ⟨p, hp, hl, hh⟩ ↦ hk j ⟨p, List.mem_append_left _ hp, hl, hh⟩),
-    NativeRustcVm.Layout.WordAt.of_same sm.wordCl (hk.sameIn (lo := 96) (hi := 104) (by simp) (by decide) (by decide)) le_rfl⟩
+    NativeRustcVm.Layout.WordAt.of_same sm.wordCl (hk.sameIn (lo := 96) (hi := 104) (by simp) (by native_decide) (by native_decide)) le_rfl⟩
 
 private abbrev safeLen : Sym := .ite (.cmp .ult .W64 (.load 0 2160 8) (.lit 64)) (.load 0 2160 8) (.lit 0)
 private abbrev safePoint : Sym := .ite (.cmp .ult .W64 (.load 0 2160 8) (.lit 64)) (.reg .r13) (.lit 8)
@@ -60,14 +60,14 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have psz := C.psz
   have lm := (pre_lay h).log_memory_le
   have lb := (pre_lay h).log_bytecode_le
-  have hw : W0 80 408 (after b20 (fS 88)) := by decide
-  have hm : Mid 80 (after b20 (fS 88)) := by decide
+  have hw : W0 80 408 (after b20 (fS 88)) := by native_decide
+  have hm : Mid 80 (after b20 (fS 88)) := by native_decide
   refine claimBlock h (infix_of b20_in_code (by simp [b20]) hp) run_b20 (after_eq run_b20 ▸ hm)
-    (after_eq run_b20 ▸ hw) (by decide) A.fr fun t hf ht hs htpc ↦ ?_
+    (after_eq run_b20 ▸ hw) (by native_decide) A.fr fun t hf ht hs htpc ↦ ?_
   let env := frameEnv m0 d 7088 [] (fun _ ↦ 0) (Host.addrOf (k + b20Offset + b20.length)).toBitVec
   have wf : env.WF := wf0 h A.fr.frame.kept
   have k₁ : KeepIv scalIv m0 d.dmem t.data.dmem := keepIv_block' wf ht
-    (writesIn_of_mid (after_eq run_b20 ▸ hm)) (by decide) (by decide)
+    (writesIn_of_mid (after_eq run_b20 ▸ hm)) (by native_decide) (by native_decide)
   have hts := ts_keep h (ht.kept wf) hs (fun _ hx ↦ .inl (frame_stack hS hx)) A.ts
   have eL : env.load 0 2160 8 = pt.size.toUInt64.toBitVec := load_loc C.ptn
   have eSmall : CmpOp.apply .ult .W64 (env.load 0 2160 8) 64#64 = true := by
@@ -93,7 +93,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     cases hc : CmpOp.apply .ult .W64 L.logMemory.toUInt64.toBitVec pt.size.toUInt64.toBitVec <;>
       rw [hc] at h <;> exact h
   have pointLen : WordAt t.data.dmem (loc m0 112) pt.size.toUInt64 := by
-    have hw := wordAt_write ht (r := 0) (o := 112) (v := safeLen) rfl (by decide) (by decide)
+    have hw := wordAt_write ht (r := 0) (o := 112) (v := safeLen) rfl (by native_decide) (by native_decide)
     change WordAt t.data.dmem (loc m0 112) (UInt64.ofBitVec (safeLen.eval env)) at hw
     rwa [eLen, UInt64.ofBitVec_toBitVec] at hw
   have trArg : (Sym.load 0 128 8).eval env = reg m0 .rdi := by
@@ -107,13 +107,13 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   have eo : reg t.data .rsi = loc m0 336 := (ht.regs _ _ rfl).trans (eval_ptr0 336)
   have en : (reg t.data .rdx).toNat = 3 := by rw [show reg t.data .rdx = _ from ht.regs _ (.lit 3) rfl]; rfl
   have hle : 7088 - 80 + readScalarsStack ≤ NN := le_rss
-  refine callF h (c := 80) (Nc := readScalarsStack) (lo := 336) (len := 72) (by decide) hle (by decide)
+  refine callF h (c := 80) (Nc := readScalarsStack) (lo := 336) (len := 72) (by native_decide) hle (by native_decide)
     (X := LocalT m0 336 72) (fun _ hx ↦ hx.elim .inr (fun ht ↦ .inl (.inl ht)))
     (hrss s) hf htpc ?_ ?_ fun u hu hq hsame hsv ↦ ?_
   · unfold ReadScalarsPre
     rw [et, eo, en]
-    exact ⟨cal_stack h hf (by decide) hle, cal_rc h hf (by decide) hle, hts,
-      cal_tok h hf (by decide) hle, cal_local h hf (by decide) hle (by decide) (by decide), scalarGot h hf hle (by decide)⟩
+    exact ⟨cal_stack h hf (by native_decide) hle, cal_rc h hf (by native_decide) hle, hts,
+      cal_tok h hf (by native_decide) hle, cal_local h hf (by native_decide) hle (by native_decide) (by native_decide), scalarGot h hf hle (by native_decide)⟩
   · intro u hq
     refine ⟨NativeRustcVm.SameOutside.mono hq.2.2.2.1 fun _ hx ↦ ?_, hq.2.2.2.2⟩
     rw [et, eo, en] at hx
@@ -123,16 +123,16 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     rw [en, eo] at hMem
     rw [en, et] at hTs
     have k₂ : KeepIv (scalIv ++ [(112, 120)]) m0 t.data.dmem u.dmem :=
-      keepLocalT h hf.frame.sp (by decide) hle hsame (by decide) (by decide) (by decide) (by decide)
+      keepLocalT h hf.frame.sp (by native_decide) hle hsame (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     have ⟨Cu, clu⟩ := scalKeep A.sm (k₁.trans fun j ⟨p, hp, hl, hh⟩ ↦ k₂ j ⟨p, List.mem_append_left _ hp, hl, hh⟩)
     have pointLenu := NativeRustcVm.Layout.WordAt.of_same pointLen
-      (k₂.sameIn (lo := 112) (hi := 120) (by simp) (by decide) (by decide)) le_rfl
+      (k₂.sameIn (lo := 112) (hi := 120) (by simp) (by native_decide) (by native_decide)) le_rfl
     have ru := regs.keep (fun r hr ↦ hsv r (claimRegs_saved r hr).1)
     rw [Nat.add_assoc, b20_next]
     cases hread : (readScalars 3).run s with
     | none =>
       have hal : boolRet u = 0 := by rw [hread] at hAl; exact hAl
-      refine phaseTest hp h b21_in_code (by simp [b21]) b21_next run_b21 (by decide) hu
+      refine phaseTest hp h b21_in_code (by simp [b21]) b21_next run_b21 (by native_decide) hu
         (fun _ ↦ by rw [A.run, tailRun, hread]; rfl) fun _ _ _ _ he ↦ ?_
       change alZ.eval _ = false at he
       rw [alZ_true hal] at he
@@ -143,7 +143,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       have msz := NativeRustcVm.Sumcheck.readScalars_size hread
       have C₁ : BeforeCounters m0 L w sp pt tv mem beta u.dmem := ⟨Cu, clu, pointLenu, hMem _ _ hread, msz⟩
       have ts₁ : TStateAt u.dmem (reg m0 .rdi) a s1 := hTs _ _ hread
-      refine testAlPhase hp h b21_in_code (by simp [b21]) b21_next run_b21 (by decide) hu hal fun z hz hd hk ↦ ?_
+      refine testAlPhase hp h b21_in_code (by simp [b21]) b21_next run_b21 (by native_decide) hu hal fun z hz hd hk ↦ ?_
       exact counters_spec hp h hrs hpc hext67 next hz (hd ▸ C₁)
         (ru.keep (fun r hr ↦ hk r (claimRegs_saved r hr).2.2)) (hd ▸ ts₁)
         (by rw [CounterRun, A.run, tailRun, hread]; rfl)

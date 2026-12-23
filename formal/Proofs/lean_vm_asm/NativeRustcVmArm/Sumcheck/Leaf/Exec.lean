@@ -64,7 +64,7 @@ public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .X2 = some (.lit 200) ∧ (after b0 entryS).reg .X20 = some (.reg .X0) ∧
     (after b0 entryS).reg .X21 = some (.reg .X1) ∧ (after b0 entryS).reg .X22 = some (.reg .X4) ∧
     (after b0 entryS).reg .X23 = some (.reg .X3) ∧ (after b0 entryS).reg .X29 = some (.reg .X2) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b155 : exec b155 outS = some (after b155 outS, .ret) :=
   run_b155.trans (by rw [after_eq run_b155])
@@ -74,7 +74,7 @@ public theorem ok_b155 : EpiOk 352 slots (after b155 outS) = true ∧
     (∀ i < 4, ∀ t < 8, findWrite 1 (8 * i + t) (after b155 outS).mem =
       some (.load 0 (56 + 8 * i) 8, t)) ∧
     (after b155 outS).reg .X30 = some (.load 0 264 8) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_padInit : exec padInit frameS = some (after padInit frameS, .fall) :=
   run_padInit.trans (by rw [after_eq run_padInit])
@@ -86,7 +86,7 @@ public theorem ok_padInit : MidOk slots (after padInit frameS) = true ∧
     (after padInit frameS).reg .X9 = some (padMask (.reg .X29)) ∧
     (after padInit frameS).reg .X11 = some (.ptr 0 56) ∧
     (after padInit frameS).reg .X20 = some (.reg .X20) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_padOne : exec padOne oneS = some (after padOne oneS, .fall) :=
   run_padOne.trans (by rw [after_eq run_padOne])
@@ -96,7 +96,7 @@ public theorem ok_padOne : keeps oneS (after padOne oneS) = true ∧
     (∀ w ∈ (after padOne oneS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after padOne oneS).reg .X0 = some (.reg .X0) ∧
     (after padOne oneS).reg .X20 = some (.reg .X20) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_padCall : exec padCall frameS =
     some (after padCall frameS, .call NativeRustcVmArm.Vm.KeccakF.entryLabel) :=
@@ -107,6 +107,6 @@ public theorem ok_padCall : MidOk slots (after padCall frameS) = true ∧
     (∀ w ∈ (after padCall frameS).mem, w.r = 0 ∧ 184 ≤ w.off ∧ w.off + w.n ≤ 192) ∧
     (after padCall frameS).reg .X0 = some (.reg .X0) ∧
     (after padCall frameS).reg .X20 = some (.reg .X20) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Sumcheck.Leaf

@@ -56,28 +56,28 @@ theorem listElementOrDefault_of_trie {α : Type} {L : List α} {t : Trie α} (ht
 
 /-- **`fsNAt` is `B2C.fsN`.** -/
 theorem fsNAt_eq (c : ℕ) : fsNAt c = B2C.fsN c := by
-  have h := getF_buildT_of_length (d := 11) (L := Data.frameSizes) (by decide +kernel) c
+  have h := getF_buildT_of_length (d := 11) (L := Data.frameSizes) (by native_decide) c
   rw [fsNAt, B2C.fsN, fsAt, ← idxSizes_eq, h, List.getD_eq_getElem?_getD]
 
 /-- `fnOf j` from its entry in `idxFns`. -/
 theorem fnOf_of_idx {j : ℕ} {f : CompiledFunction} (h : (getF idxFns j).getD default = f) : fnOf j = f :=
-  (listElementOrDefault_of_trie idxFns_eq (by decide +kernel) j default).trans h
+  (listElementOrDefault_of_trie idxFns_eq (by native_decide) j default).trans h
 
 /-- `coreOf (j + 1)` from its entry in `idxCores` (whose root, `__jump_tables`', is no function's). -/
 theorem coreOf_of_idx {j : ℕ} {cf : Core.Fn} (h : (getF idxCores (j + 1)).getD default = cf) :
     coreOf (j + 1) = cf := by
-  rw [← h, ← listElementOrDefault_of_trie idxCores_eq (by decide +kernel), coreOf, Nat.add_sub_cancel]
+  rw [← h, ← listElementOrDefault_of_trie idxCores_eq (by native_decide), coreOf, Nat.add_sub_cancel]
   rfl
 
 /-- `certOf j` from its entry in `idxCerts`. -/
 theorem certOf_of_idx {j : ℕ} {C : Check.Cert} (h : (getF idxCerts j).getD default = C) :
     certOf j = C.withPows Data.powTree := by
-  rw [← h, ← listElementOrDefault_of_trie idxCerts_eq (by decide +kernel)]
+  rw [← h, ← listElementOrDefault_of_trie idxCerts_eq (by native_decide)]
   rfl
 
 /-- `B2C.plumbOf j` from its entry in `idxPlumbs`. -/
 theorem plumbOf_of_idx {j : ℕ} {p : B2C.Plumb} (h : (getF idxPlumbs j).getD {} = p) : B2C.plumbOf j = p :=
-  (listElementOrDefault_of_trie idxPlumbs_eq (by decide +kernel) j {}).trans h
+  (listElementOrDefault_of_trie idxPlumbs_eq (by native_decide) j {}).trans h
 
 /-- `B2C.fsN j` from `fsNAt j`. -/
 theorem fsN_of_idx {j n : ℕ} (h : fsNAt j = n) : B2C.fsN j = n :=

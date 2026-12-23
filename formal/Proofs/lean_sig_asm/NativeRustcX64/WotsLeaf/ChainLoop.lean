@@ -60,26 +60,26 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
   refine blk_c r hp b6_in_code (List.cons_ne_nil _ _) run_b6 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hout := Run.written_two hm1 hwf hpre (Run.env2_region0 _ _ _) (Run.env2_region1 _ _ _)
-    (a := 536) (n := 12) (by decide) (by decide +kernel)
+    (a := 536) (n := 12) (by native_decide) (by native_decide)
   have hsp : rspOf st.data = r.base := by
     rw [rspOf, hm1.regs .rsp _ rfl]
     show r.off 0 + BitVec.ofInt 64 0 = r.base
     rw [off_add_ofInt_c 0 (b := 0) (by simp), off_zero'_c]
   have hF1 : r.Frame st.data :=
     Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 hsp hout
-      (fun _ hp ↦ hp.elim (r.inRange_off hpre (a := 536) (n := 12) (by decide))
+      (fun _ hp ↦ hp.elim (r.inRange_off hpre (a := 536) (n := 12) (by native_decide))
         (r.inRange_off hpre (a := 1560 + 20 * i) (n := 20) (by omega)))
       (hm1.kept hwf)
   have hK1 : r.ChainKeep x st.data :=
     Run.ChainKeep.of_out hx hK hout
-      (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by decide) ho (by omega))
+      (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by native_decide) ho (by omega))
         (r.not_inRange_off hpre (by omega) ho (by omega)))
   have hkeep : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 2372 →
       (o + bs.length ≤ 536 ∨ 548 ≤ o) → (o + bs.length ≤ 1560 + 20 * i ∨ 1560 + 20 * i + 20 ≤ o) →
       BytesAt m.dmem (r.off o) bs → BytesAt st.data.dmem (r.off o) bs :=
     fun {o} {bs} ho h1 h2 h ↦ bytesAt_of_sameOutside h hout fun j hj hp ↦ by
       rw [Run.off_add] at hp
-      exact hp.elim (r.not_inRange_off hpre (by decide) (by omega) (by omega))
+      exact hp.elim (r.not_inRange_off hpre (by native_decide) (by omega) (by omega))
         (r.not_inRange_off hpre (by omega) (by omega) (by omega))
   have hE1 : BytesAt st.data.dmem (r.off 1560) E :=
     hkeep (by omega) (by omega) (by omega) hEb
@@ -87,8 +87,8 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]; omega) h160
   have hslot : BytesAt st.data.dmem (r.off (1560 + 20 * i)) e := by
     have := copy20_c hm1 (k := 1) (b := r.off (1560 + 20 * i)) (sz := 20)
-      (Run.env2_region1 _ _ _) (o := 0) (by omega) (k' := 0) (o' := 112) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) he (by
+      (Run.env2_region1 _ _ _) (o := 0) (by omega) (k' := 0) (o' := 112) (by native_decide)
+      (by native_decide) (by native_decide) he (by
         show BytesAt m.dmem (r.off 0 + BitVec.ofNat 64 112) e
         rw [Run.off_add, Nat.zero_add]
         exact h112)
@@ -112,7 +112,7 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     rw [load0_word h160]
     simp only [BinOp.apply, low_W64, ext_W64, CmpOp.apply]
     rw [show (i.toUInt64.toBitVec) = BitVec.ofNat 64 i from rfl, ofNat_succ,
-      beq_ofNat (by omega) (by decide)]
+      beq_ofNat (by omega) (by native_decide)]
   have hpc' : st.pc = if decide (i + 1 = 40) = true then Labels.label ".LWotsLeaf_23"
       else r.pcAt b7Offset := by
     rw [← hcond]
@@ -199,7 +199,7 @@ theorem chains_loop (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre
       Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (r.k + b42Offset) ∧ r.AtEnds x st.data)
         ⟨m, r.pcAt b7Offset⟩
-  | 0, _, _, _, hn, _ => absurd hn (by decide)
+  | 0, _, _, _, hn, _ => absurd hn (by native_decide)
   | n + 1, i, m, hin, _, h => by
     have hi : i < 40 := by omega
     refine chain_body hp hc hpre hx hd hi (length_endsTo r x (by omega)) h ?_ ?_
@@ -217,7 +217,7 @@ theorem chainsSpec : ChainsSpec := by
   intro x r hp hc hpre m ⟨hx, hd, hF, hK, hrax, hrbx, hr12, hr14⟩
   have h : r.LoopIn x 0 (r.endsTo x 0) m :=
     ⟨hF, hK, fun j hj ↦ absurd hj (by simp [Run.endsTo]), rfl, hrax, hrbx, hr12, hr14⟩
-  exact chains_loop hp hc hpre hx hd 40 0 rfl (by decide) h
+  exact chains_loop hp hc hpre hx hd 40 0 rfl (by native_decide) h
 
 end
 

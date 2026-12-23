@@ -51,12 +51,12 @@ theorem products_step (hp : Placed code k)
   have hla := hinput m0.regs.X1 (by simp)
   have hoo := hinput m0.regs.X2 (by simp)
   have hba := hinput m0.regs.X3 (by simp)
-  have hmulS : 112 + ewMulStack ≤ glueLevelStack := by decide
-  have hsqS : 112 + ewSquareStack ≤ glueLevelStack := by decide
+  have hmulS : 112 + ewMulStack ≤ glueLevelStack := by native_decide
+  have hsqS : 112 + ewSquareStack ≤ glueLevelStack := by native_decide
   have hpre1 : EWMulPre st.data := by
-    refine ⟨h.frame.stackOk hs (by decide) hmulS, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [h.x0]; exact readable_scratch h.frame hs (by decide)
-    · rw [h.x0]; exact offStack_scratch h.frame hs (by decide) hmulS
+    refine ⟨h.frame.stackOk hs (by native_decide) hmulS, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [h.x0]; exact readable_scratch h.frame hs (by native_decide)
+    · rw [h.x0]; exact offStack_scratch h.frame hs (by native_decide) hmulS
     · rw [h.x1]; exact h.frame.readable hla.1.1
     · rw [h.x1]; exact h.frame.offStack hs hmulS hla.1.2
     · rw [h.x2]; exact h.frame.readable hoo.1.1
@@ -69,14 +69,14 @@ theorem products_step (hp : Placed code k)
     · rw [h.x2]; exact keep_input h.frame hs hoo.1 hw.1.2 hoo.2
   have hc1 := hpost1.2.1
   rw [h.x0] at hc1
-  have hf1 := frame_scratch_call h.frame hs (by decide) hmulS hc1 hpost1.2.2
-  have ha1 := scratch_agree h.frame hs hw (by decide) hmulS hc1
+  have hf1 := frame_scratch_call h.frame hs (by native_decide) hmulS hc1 hpost1.2.2
+  have ha1 := scratch_agree h.frame hs hw (by native_decide) hmulS hc1
   rw [hret] at hpc1
   have hk2 := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   let env2 := Env.ofMachine m1 [(fb m0, 112)]
   refine exec_at hk2 run_b2 (wf_frame hf1 hs) hpc1 (match_frame hf1 hs) fun st2 hm2 hpc2 ↦ ?_
   have hd2 : st2.data.dmem = m1.dmem := hm2.dmem_eq (wf_frame hf1 hs) rfl
-  have hf2 := Frame.of_regs hf1 (match_frame hf1 hs) hm2 (wf_frame hf1 hs) rfl (by decide) rfl
+  have hf2 := Frame.of_regs hf1 (match_frame hf1 hs) hm2 (wf_frame hf1 hs) rfl (by native_decide) rfl
   have x02 : st2.data.regs.X0.toBitVec = atFrame m0 24 := hm2.regs .X0 _ rfl
   have keep2 {r} (hr : calleeSaved r = true) (hr' : (after b2 frameS).reg r = some (.reg r)) :
       st2.data.regs.getXReg r = st.data.regs.getXReg r := by
@@ -102,9 +102,9 @@ theorem products_step (hp : Placed code k)
       BitVec.xor_comm _ s.claim.c1.toBitVec, BitVec.xor_comm _ s.claim.c2.toBitVec]
     rfl
   have hpre2 : EWSquarePre st2.data := by
-    refine ⟨hf2.stackOk hs (by decide) hsqS, ?_, ?_, ?_, ?_⟩
-    · rw [x02]; exact readable_scratch hf2 hs (by decide)
-    · rw [x02]; exact offStack_scratch hf2 hs (by decide) hsqS
+    refine ⟨hf2.stackOk hs (by native_decide) hsqS, ?_, ?_, ?_, ?_⟩
+    · rw [x02]; exact readable_scratch hf2 hs (by native_decide)
+    · rw [x02]; exact offStack_scratch hf2 hs (by native_decide) hsqS
     · rw [x12]; exact hf2.readable hla.1.1
     · rw [x12]; exact hf2.offStack hs hsqS hla.1.2
   simp only [PcOk, Nat.add_assoc, b2_next] at hpc2
@@ -114,13 +114,13 @@ theorem products_step (hp : Placed code k)
     rw [← x02]; apply hpost2.1; rw [x12]; exact keep_input hf2 hs hla.1 hw.1.2 hla.2
   have hc2 := hpost2.2.1
   rw [x02] at hc2
-  have hf3 := frame_scratch_call hf2 hs (by decide) hsqS hc2 hpost2.2.2
-  have ha2 := scratch_agree hf2 hs hw (by decide) hsqS hc2
+  have hf3 := frame_scratch_call hf2 hs (by native_decide) hsqS hc2 hpost2.2.2
+  have ha2 := scratch_agree hf2 hs hw (by native_decide) hsqS hc2
   rw [hpc2.2] at hpc3
   have hk3 := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk3 run_b3 (wf_frame hf3 hs) hpc3 (match_frame hf3 hs) fun st3 hm3 hpc4 ↦ ?_
   have hd3 := hm3.dmem_eq (wf_frame hf3 hs) rfl
-  have hf4 := Frame.of_regs hf3 (match_frame hf3 hs) hm3 (wf_frame hf3 hs) rfl (by decide) rfl
+  have hf4 := Frame.of_regs hf3 (match_frame hf3 hs) hm3 (wf_frame hf3 hs) rfl (by native_decide) rfl
   have x03 : st3.data.regs.X0.toBitVec = atFrame m0 0 := hm3.regs .X0 _ rfl
   have x13 : st3.data.regs.X1.toBitVec = atFrame m0 24 := hm3.regs .X1 _ rfl
   have keep3 {r} (hr : calleeSaved r = true) (hr' : (after b3 frameS).reg r = some (.reg r)) :
@@ -131,11 +131,11 @@ theorem products_step (hp : Placed code k)
     (rv hm3 (r := .X2) rfl).trans ((keep_call_reg hpost2.2.2 (r := .X19) rfl).trans
       ((keep2 (r := .X19) rfl rfl).trans h.x19))
   have hpre3 : EWMulPre st3.data := by
-    refine ⟨hf4.stackOk hs (by decide) hmulS, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [x03]; exact readable_scratch (o := 0) hf4 hs (by decide)
-    · rw [x03]; exact offStack_scratch (o := 0) (n := 24) hf4 hs (by decide) hmulS
-    · rw [x13]; exact readable_scratch hf4 hs (by decide)
-    · rw [x13]; exact offStack_scratch hf4 hs (by decide) hmulS
+    refine ⟨hf4.stackOk hs (by native_decide) hmulS, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [x03]; exact readable_scratch (o := 0) hf4 hs (by native_decide)
+    · rw [x03]; exact offStack_scratch (o := 0) (n := 24) hf4 hs (by native_decide) hmulS
+    · rw [x13]; exact readable_scratch hf4 hs (by native_decide)
+    · rw [x13]; exact offStack_scratch hf4 hs (by native_decide) hmulS
     · rw [x23]; exact hf4.readable hba.1.1
     · rw [x23]; exact hf4.offStack hs hmulS hba.1.2
   simp only [PcOk, Nat.add_assoc, b3_next] at hpc4
@@ -148,8 +148,8 @@ theorem products_step (hp : Placed code k)
     · rw [x23]; exact keep_input hf4 hs hba.1 hw.1.2 hba.2
   have hc3 := hpost3.2.1
   rw [x03] at hc3
-  have hf5 := frame_scratch_call (o := 0) hf4 hs (by decide) hmulS hc3 hpost3.2.2
-  have ha3 := scratch_agree (o := 0) hf4 hs hw (by decide) hmulS hc3
+  have hf5 := frame_scratch_call (o := 0) hf4 hs (by native_decide) hmulS hc3 hpost3.2.2
+  have ha3 := scratch_agree (o := 0) hf4 hs hw (by native_decide) hmulS hc3
   rw [hpc5, hpc4.2]
   refine cont m3 ⟨hf5, ?_, ?_, hp3, ?_, ?_⟩
   · rw [hd2] at ha2

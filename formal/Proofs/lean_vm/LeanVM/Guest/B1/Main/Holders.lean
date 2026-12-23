@@ -678,7 +678,7 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
     rw [hown, loadHolds_gen_pow_iff, Nat.add_zero] at l0
     rw [hown, loadHolds_gen_pow_iff] at l1
     have hcw : Da.CountWords rd (tabsW σ) := fun v hv =>
-      MF.bytes v (lt_of_le_of_lt hv (by decide))
+      MF.bytes v (lt_of_le_of_lt hv (by native_decide))
     obtain ⟨root, z, hop, hrets⟩ := cw.da _ hcall hcw
     simp only [digestCells, List.cons_append, List.nil_append, List.cons.injEq] at hrets
     obtain ⟨r0, r1, r2, -⟩ := hrets
@@ -697,7 +697,7 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
         rw [r0, r1, r2]; rfl,
       cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]
     simp [Keccak.cellBytes, E.toBytes, List.append_assoc]
-    decide +kernel
+    native_decide
   · have hd0 : lg σ 7 = 0 := by omega
     have hdec : (decWit σ rd wX wS wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]

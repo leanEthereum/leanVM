@@ -280,7 +280,7 @@ theorem qCalls_of {rd : Reader} {C : CallRel} {σ : Val} (hcal : Callees rd C σ
   refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc, fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_⟩
   obtain ⟨hmem, -, -, -, hspd, hcd2, hcd8, hcdd⟩ := id hsh
   have hpdd : sh.pd + lv.capDepth = lv.depth := by rw [hspd]; omega
-  exact hcal.oq _ hmem V hU lv.capDepth lv.queries hcd2 hcd8 hq0 (lt_of_le_of_lt hq11 (by decide)) args
+  exact hcal.oq _ hmem V hU lv.capDepth lv.queries hcd2 hcd8 hq0 (lt_of_le_of_lt hq11 (by native_decide)) args
     hc h7 (by rw [hpdd]; exact hrec) hst
 
 theorem drop_cons_getD {l : List OsLv} {k : ℕ} {lv : OsLv} {rest : List OsLv}
@@ -301,7 +301,7 @@ theorem lvFin_of {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir
     LvFin c lv lv' := by
   have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _, _,
     h4, h5, h6, h7, h8, _, _, h9⟩ := h
-  exact ⟨h4, h5, h6, h7, h3, le_trans (by decide) h1, h8, h2, hqu, h9, vanish_val hv, vanish_inv hv⟩
+  exact ⟨h4, h5, h6, h7, h3, le_trans (by native_decide) h1, h8, h2, hqu, h9, vanish_val hv, vanish_inv hv⟩
 
 /-- **The levels' facts and callees** from the checked facts and the rows at the rate's
 selector. -/
@@ -387,7 +387,7 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     rw [Nat.zero_add] at hm
     have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       hlr, _⟩ := hm
-    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 (le_trans (by decide) h1)
+    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 (le_trans (by native_decide) h1)
       hlr.2.1 hlr.2.2 hB hR (hle _ _ _ hc)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm

@@ -98,10 +98,10 @@ theorem stLoop_found {first : ℕ} (hf : first < 2) (rem : Bool) :
     ∃ fn, coreProgram.find? (stLoop first rem) = some fn ∧ fn.params = loopParams ∧ fn.loop = true ∧
       Res.endOfFn fn = some none ∧ Stmt.blockCallees (loopBody fn) = [] := by
   interval_cases first <;> cases rem
-  · exact ⟨_, find_pack8_458, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_459, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_pack8_456, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_457, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_pack8_458, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, find_packRem_459, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, find_pack8_456, rfl, by native_decide, by native_decide, by native_decide⟩
+  · exact ⟨_, find_packRem_457, rfl, by native_decide, by native_decide, by native_decide⟩
 
 /-- A loop returns nothing. -/
 theorem stLoop_rets {first : ℕ} (hf : first < 2) (rem : Bool) {args rets : List E}
@@ -157,15 +157,15 @@ variable {r : Ref}
 /-! ## The layer's calls -/
 
 theorem layIdx_eq {first : ℕ} (hf : first < 2) : idxOf (layerName first) = some (layIdx first) := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layIdx_facts {first : ℕ} (hf : first < 2) :
     cellJ (layIdx first) (.n (valf% «keccak_layer» "stream")) = 12 ∧ 12 < fsN (layIdx first) ∧ (coreOf (layIdx first)).loop = false := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 /-- **The layer calls its loops only at their sites.** -/
 theorem lay_sites {first : ℕ} (hf : first < 2) : Res.sitesB (laySiteP first) (coreOf (layIdx first)).body = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 /-- Each loop's site in the layer's plumbing. -/
 theorem lay_site {first : ℕ} (hf : first < 2) (rem : Bool) {c : Call} (ha : c.args = stArgs (layOff first) rem)
@@ -173,10 +173,10 @@ theorem lay_site {first : ℕ} (hf : first < 2) (rem : Bool) {c : Call} (ha : c.
   unfold siteOf
   rw [ha, hr]
   refine Option.isSome_iff_exists.mp ?_
-  interval_cases first <;> cases rem <;> decide +kernel
+  interval_cases first <;> cases rem <;> native_decide
 
 theorem packSetupT_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (packSetupT (layOff first) first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 /-- **The layer's pack rounds' setup**: the first record's cursor `47` words past the layer's, the
 eight-round loop's call, the remainder loop's record, the counters' `1`. -/
@@ -230,7 +230,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     exact ⟨a, j, n, q, h1, h2, h3, h4, hj', h6, h7, h8⟩
   -- the caller: the layer, or the loop's tail
   have hmem : (stLoop first rem, layerName first) ∈ Res.termCallers := by
-    interval_cases first <;> cases rem <;> decide
+    interval_cases first <;> cases rem <;> native_decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Program.id_of_find? hfI
@@ -331,7 +331,7 @@ theorem loopQ_all (hr : r.Ok) (hLay : LayQAll) :
   intro f σ bufs kids hJt first hf rem hfL
   have hn := hm _ _ _ _ hJt
   subst hn
-  interval_cases first <;> cases rem <;> exact absurd hfL (by decide)
+  interval_cases first <;> cases rem <;> exact absurd hfL (by native_decide)
 
 end
 

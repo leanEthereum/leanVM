@@ -22,7 +22,7 @@ private theorem finish (h : RingCoefficientsPre m) (hp : Placed code k) {st : Ma
   have hin : Match (frameEnv m st.data 304 []) plain st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) run_b19 hwf nofun hpc hin fun fin hm hf ↦ ?_
-  obtain ⟨hsv, hsp⟩ := hc.frame.epilogue hwf hm (by decide +kernel)
+  obtain ⟨hsv, hsp⟩ := hc.frame.epilogue hwf hm (by native_decide)
   have hs : SameOutside st.data.dmem fin.data.dmem (fun _ ↦ False) := by
     intro q _
     exact hm.get?_mem0 hwf (by rintro ⟨w, hw, _⟩; cases hw)
@@ -48,7 +48,7 @@ private theorem turns (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : M
     intro p hp7 st hpc hc hb hg hr
     have he : p = 7 := by omega
     subst p
-    refine turn h hp hmul hsq (by decide) hpc hc hb hg hr fun fin hf hc _ _ hr ↦ ?_
+    refine turn h hp hmul hsq (by native_decide) hpc hc hb hg hr fun fin hf hc _ _ hr ↦ ?_
     exact finish h hp (by simpa only [ite_eq_right (by decide : ¬7 < 7)] using hf) hc hr
   | succ n ih =>
     intro p hp7 st hpc hc hb hg hr

@@ -140,7 +140,7 @@ theorem local_mul_keep (hb : Body m0 st) {o dst n : Nat} {bs : List UInt8}
   · unfold stackBelow at hq
     rw [hb.sp] at hq
     exact not_inRange_below (by
-      have hN : ewMulStack < 1024 := by decide
+      have hN : ewMulStack < 1024 := by native_decide
       omega) hq
 
 end

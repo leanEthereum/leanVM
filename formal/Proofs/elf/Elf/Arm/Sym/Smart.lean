@@ -60,9 +60,9 @@ theorem page_add_lo12 (x : BitVec 64) :
   have h1 : BitVec.ofNat 64 pageMask = 0xFFFFFFFFFFFFF000#64 := rfl
   rw [h1, BitVec.add_eq_or_of_and_eq_zero]
   · rw [← BitVec.and_or_distrib_left]
-    have : (0xFFFFFFFFFFFFF000#64 ||| 0xFFF#64) = BitVec.allOnes 64 := by decide
+    have : (0xFFFFFFFFFFFFF000#64 ||| 0xFFF#64) = BitVec.allOnes 64 := by native_decide
     rw [this, BitVec.and_allOnes]
-  · have : (0xFFFFFFFFFFFFF000#64 &&& 0xFFF#64) = 0#64 := by decide
+  · have : (0xFFFFFFFFFFFFF000#64 &&& 0xFFF#64) = 0#64 := by native_decide
     rw [BitVec.and_assoc, BitVec.and_comm (0xFFFFFFFFFFFFF000#64), ← BitVec.and_assoc,
       ← BitVec.and_assoc, BitVec.and_self, BitVec.and_assoc, BitVec.and_comm (0xFFF#64), this,
       BitVec.and_zero]
@@ -152,7 +152,7 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
       (env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i))).getD 0)
     simp only [List.length_map, List.length_range] at h1
     have h2 : (256 : Int) ^ n ≤ 2 ^ 32 :=
-      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by decide) n h
+      (show ∀ k, k ≤ 4 → (256 : Int) ^ k ≤ 2 ^ 32 by native_decide) n h
     omega
   | bin op w x y =>
     cases w
@@ -165,7 +165,7 @@ theorem clean32_lt {a : Sym} (h : a.clean32 = true) : (a.eval env).toNat < 2 ^ 3
     | bytes t n =>
       have h : n ≤ 4 := of_decide_eq_true h
       simp only [Sym.eval, UnOp.apply, bytesOf, BitVec.toNat_ofNat]
-      have : 2 ^ (8 * n) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
+      have : 2 ^ (8 * n) ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) (by omega)
       have := Nat.mod_lt ((x.eval env).toNat / 2 ^ (8 * t)) (Nat.two_pow_pos (8 * n))
       omega
     | _ =>

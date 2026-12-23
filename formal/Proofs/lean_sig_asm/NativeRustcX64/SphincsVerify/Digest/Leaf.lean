@@ -62,7 +62,7 @@ theorem bit_eq (x : UInt8) (s : Nat) :
   simp only [BitVec.toNat_and, BitVec.toNat_ushiftRight, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
     Nat.shiftRight_eq_div_pow, UInt8.toNat_toBitVec]
   rw [show (1 : BitVec 64).toNat = 1 from rfl, Nat.and_one_is_mod]
-  have : x.toNat / 2 ^ s % 2 < 2 := Nat.mod_lt _ (by decide)
+  have : x.toNat / 2 ^ s % 2 < 2 := Nat.mod_lt _ (by native_decide)
   rw [Nat.mod_eq_of_lt (show x.toNat < 2 ^ 64 by omega)]
   omega
 
@@ -86,7 +86,7 @@ local macro "leaf_turn" : tactic =>
       List.foldl_cons, List.foldl_nil]
     simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
       add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
-    simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
+    simp (disch := native_decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
       BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
       Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
       BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]

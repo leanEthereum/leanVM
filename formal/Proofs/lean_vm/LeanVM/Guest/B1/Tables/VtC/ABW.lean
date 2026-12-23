@@ -52,7 +52,7 @@ def dispSmallB : Stmt → Bool
   | .dispatch _ fs _ _ => decide (fs.length < 64)
   | _ => true
 
-theorem vtChunk_dispSmall : ∀ i < 18, (vtChunk i).all dispSmallB = true := by decide +kernel
+theorem vtChunk_dispSmall : ∀ i < 18, (vtChunk i).all dispSmallB = true := by native_decide
 
 theorem vtPre_dispSmall {s : Stmt} (hs : s ∈ vtPre) : dispSmallB s = true := by
   obtain ⟨l, hl, hsl⟩ := List.mem_flatten.mp hs
@@ -83,7 +83,7 @@ theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
       .inr (.n (val% «verify_tables» "offset_bits@2~0")),
       .inr (.n (val% «verify_tables» "offset_bits@3~0"))] : List (ℕ ⊕ V)) ++
       List.replicate 105 (Sum.inl 9 : ℕ ⊕ V) ++ ([.inl 105, .inl 35, .inl 34, .inl 35] : List (ℕ ⊕ V)) := by
-  decide +kernel
+  native_decide
 
 section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
@@ -117,9 +117,9 @@ theorem vtAB_sizes (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
   rw [hm1, vt_allocSz]
   simp only [List.map_append, hsh, List.map_cons, List.map_nil, List.map_replicate, Sum.elim_inl,
     Sum.elim_inr, id]
-  rw [hb (val% «verify_tables» "offset_bits@1~0") (pos% «verify_tables» "offset_bits@1~0") (by decide +kernel),
-      hb (val% «verify_tables» "offset_bits@2~0") (pos% «verify_tables» "offset_bits@2~0") (by decide +kernel),
-      hb (val% «verify_tables» "offset_bits@3~0") (pos% «verify_tables» "offset_bits@3~0") (by decide +kernel),
+  rw [hb (val% «verify_tables» "offset_bits@1~0") (pos% «verify_tables» "offset_bits@1~0") (by native_decide),
+      hb (val% «verify_tables» "offset_bits@2~0") (pos% «verify_tables» "offset_bits@2~0") (by native_decide),
+      hb (val% «verify_tables» "offset_bits@3~0") (pos% «verify_tables» "offset_bits@3~0") (by native_decide),
     vtAB_param (i := 5) (by norm_num)]
   simp only [VtHonest.args, List.getD_cons_succ, List.getD_cons_zero]
   rw [logG_gen_pow (e := H.μ) (by have := hs.hμ33; unfold VtHonest.μ; omega)]
@@ -135,11 +135,11 @@ theorem vtAB_leaves (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     rw [vtAB_param (by norm_num)]
     exact M.linR (q := (B.leaves, H.values)) (by simp [VtHonest.linLAt, VtHonest.linL])
   have hll := hs.hll
-  exact ⟨(vt_readAt hl (pos% «verify_tables» "s32.u0.s5#0") (by decide +kernel) (by decide +kernel) (vt_readsGetD m
+  exact ⟨(vt_readAt hl (pos% «verify_tables» "s32.u0.s5#0") (by native_decide) (by native_decide) (vt_readsGetD m
       (by omega))).1,
-    (vt_readAt hl (pos% «verify_tables» "s32.u1.s5#0") (by decide +kernel) (by decide +kernel) (vt_readsGetD m
+    (vt_readAt hl (pos% «verify_tables» "s32.u1.s5#0") (by native_decide) (by native_decide) (vt_readsGetD m
     (by omega))).1,
-    (vt_readAt hl (pos% «verify_tables» "s32.u2.s5#0") (by decide +kernel) (by decide +kernel) (vt_readsGetD m
+    (vt_readAt hl (pos% «verify_tables» "s32.u2.s5#0") (by native_decide) (by native_decide) (vt_readsGetD m
     (by omega))).1⟩
 
 /-- `zeta1`'s pointer: own buffer `16`. -/
@@ -274,7 +274,7 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
       interval_cases i
       exacts [cellsOfState_limb2 _ false 8, cellsOfState_limb2 _ false 9, cellsOfState_limb2 _ false 10,
         cellsOfState_limb2 _ false 11, cellsOfState_limb2 _ false 12]⟩
-  have j1 : vtNPerm - 1 < vtNPerm := by decide
+  have j1 : vtNPerm - 1 < vtNPerm := by native_decide
   have hin : ∀ v ∈ rateIns 4 (vtRate (4 * (vtNPerm - 1)) 4) vtZ ++ vtStateIn (vtNPerm - 1), (σh v).limb 2 = 0 :=
     fun v hv ↦ by
       rcases List.mem_append.mp hv with h' | h'
@@ -286,7 +286,7 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
     (outs := vRun (vtPermData.getD (vtNPerm - 1) (0, 0)).2 13) (z := vtZ) _ (vtPerm_check _ j1)
     (by rw [List.length_append, length_rateIns (by norm_num) (by simp [vtRate, vtCells, List.range_succ])]
         simp [vtStateIn]) (vtF_z hl) hin v ?_
-  simp only [vtStateIn, show vtNPerm ≠ 0 by decide, ↓reduceIte, vRun, List.mem_map, List.mem_range] at hv ⊢
+  simp only [vtStateIn, show vtNPerm ≠ 0 by native_decide, ↓reduceIte, vRun, List.mem_map, List.mem_range] at hv ⊢
   obtain ⟨i, hi, rfl⟩ := hv
   exact ⟨8 + i, by omega, by rw [Nat.add_assoc]⟩
 
@@ -298,7 +298,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hl : (H.args B).length = 16 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
-  have hz := vt_padRunS hS (by decide)
+  have hz := vt_padRunS hS (by native_decide)
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)
@@ -309,7 +309,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
       .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
           .n (val% «verify_tables» "nxt[12]@52")] ++ zeroSlots vtZ) (vRun vtLastOut 13) fsFlags)]
-              (by decide +kernel) fun s hs _ ↦ by
+              (by native_decide) fun s hs _ ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
     exact vtZt_perm hl hst)
@@ -320,7 +320,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have e61' : σh (.n (val% «verify_tables» "challenge@2")) = H.rm := e61
   have ePtr : σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
     have g := vt_goodAt (rd := rd) (w := vtWb H cert fs fp) hl vtPtrAt
-      (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) (by decide +kernel)
+      (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) (by native_decide)
     simp only [GoodS, fixNe, Good] at g
     rw [g]; exact (vtWb_frames H cert fs fp).2
   have hfa : ∀ k < 13, LoadHolds rd (σh (.n vtPtr)) k (σh (.n (vtLastOut + k))) := by
@@ -342,7 +342,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     have := vt_readsGetD m (k := c) (by simp [VtHonest.pcW]; omega)
     rw [loadHolds_mul_gen_pow] at this
     simp only [List.length_append, List.length_replicate, h.hx5] at this
-    rw [vtAB_param (i := 11) (by norm_num), ← show 5 + nColEvals = nPooled by decide]
+    rw [vtAB_param (i := 11) (by norm_num), ← show 5 + nColEvals = nPooled by native_decide]
     exact this
   have e2 : σh (.n (val% «verify_tables» "pi_0")) = (digestHalves H.pi).1 := vtAB_param (by norm_num)
   have e3 : σh (.n (val% «verify_tables» "pi_1")) = (digestHalves H.pi).2 := vtAB_param (by norm_num)

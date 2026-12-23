@@ -39,7 +39,7 @@ theorem gen_pow_add_one {odd : ℕ} (h : odd ≤ 1) : gen ^ odd + 1 = 0 ↔ odd 
     by_contra hne
     obtain rfl : odd = 1 := by omega
     have h1 : gen ^ 1 = gen ^ 0 := by rw [pow_zero]; exact e_add_eq_zero_iff.mp h0
-    exact absurd (gen_pow_inj (by norm_num) (by norm_num) h1) (by decide)
+    exact absurd (gen_pow_inj (by norm_num) (by norm_num) h1) (by native_decide)
   · rintro rfl; rw [pow_zero]; exact e_add_self 1
 
 /-! ## Callees in sequence -/

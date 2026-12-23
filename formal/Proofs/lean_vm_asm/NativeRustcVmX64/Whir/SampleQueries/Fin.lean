@@ -63,29 +63,29 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hn : nOf m r ≤ r := Nat.min_le_right ..
   let qs' := qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList
   have hlen : qs'.length = qs.length + nOf m r := by simp [qs', chunk_size]
-  refine exec_at (Transcript.infix_of b12_in_code (by decide) hp) run_b12 hwf (fun _ hl ↦ nomatch hl)
+  refine exec_at (Transcript.infix_of b12_in_code (by native_decide) hp) run_b12 hwf (fun _ hl ↦ nomatch hl)
     hpc hc.body.mid fun d hm hpc' ↦ ?_
   rw [← after_eq run_b12] at hm
-  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by decide) (by decide)
+  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by native_decide) (by native_decide)
   have vrcx : reg d.data .rcx = u (r - nOf m r) := by
-    have he := hm.regs .rcx (.bin .sub .W64 (.load 0 24 8) (.load 0 56 8)) (by decide)
+    have he := hm.regs .rcx (.bin .sub .W64 (.load 0 24 8) (.load 0 56 8)) (by native_decide)
     change reg d.data .rcx = (env m st.data).load 0 24 8 - (env m st.data).load 0 56 8 at he
     rw [he, hrl, hnl, usub hn]
   have vrax : reg d.data .rax = u (j + 1) := by
-    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by decide)
+    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by native_decide)
     change reg d.data .rax = (env m st.data).load 0 16 8 + 1#64 at he
     rw [he, hjl, uinc]
   have vr14 : reg d.data .r14 = u qs'.length := by
-    have he := hm.regs .r14 (.bin .sub .W64 (.reg .r14) (.lit 1)) (by decide)
+    have he := hm.regs .r14 (.bin .sub .W64 (.reg .r14) (.lit 1)) (by native_decide)
     change reg d.data .r14 = reg st.data .r14 - 1#64 at he
     rw [he, hh.index, ← uinc, hlen]
     bv_omega
   have hh' : Outer m a s0 (j + 1) (r - nOf m r) (sq s).2 qs' d.data := by
-    refine ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by decide)).trans hc.out,
-      (hm.regs _ (.reg .r15) (by decide)).trans hc.dep,
-      (hm.regs _ (.load 0 32 8) (by decide)).trans hpl,
-      (hm.regs _ (.load 0 48 8) (by decide)).trans hfl,
-      (hm.regs _ (.load 0 40 8) (by decide)).trans htl,
+    refine ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by native_decide)).trans hc.out,
+      (hm.regs _ (.reg .r15) (by native_decide)).trans hc.dep,
+      (hm.regs _ (.load 0 32 8) (by native_decide)).trans hpl,
+      (hm.regs _ (.load 0 48 8) (by native_decide)).trans hfl,
+      (hm.regs _ (.load 0 40 8) (by native_decide)).trans htl,
       hd.symm ▸ hc.locPer, hd.symm ▸ hc.locT, hd.symm ▸ hc.locFuel⟩,
       vrax, vrcx, vr14, by omega, by omega, hd.symm ▸ hc.ts, ?_, auxP_next hmodel hj hr⟩
     rw [hd]
@@ -99,12 +99,12 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       simpa only [hj', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false,
         Nat.add_assoc, b12_next] using hpc'
     have hwf' : (env m d.data).WF := (context h).wf0 hb.fr.kept
-    refine exec_at (Transcript.infix_of b13_in_code (by decide) hp) run_b13 hwf' (fun _ hl ↦ nomatch hl)
+    refine exec_at (Transcript.infix_of b13_in_code (by native_decide) hp) run_b13 hwf' (fun _ hl ↦ nomatch hl)
       hfall hb.mid fun e hm' hpe ↦ .done _ ?_
     rw [← after_eq run_b13] at hm'
-    obtain ⟨hbe, hde⟩ := noWrites h hb hwf' hm' (by decide) (by decide)
+    obtain ⟨hbe, hde⟩ := noWrites h hb hwf' hm' (by native_decide) (by native_decide)
     have keep : ∀ t ∈ [Reg64.rbx, .r15, .rbp, .r12, .r13, .rax, .rcx, .r14], reg e.data t = reg d.data t :=
-      fun t ht ↦ hm'.regs _ _ (kept_spec (by decide) ht)
+      fun t ht ↦ hm'.regs _ _ (kept_spec (by native_decide) ht)
     have hpe' : e.pc = Labels.label label_14 := hpe
     exact ⟨by simpa only [hj', ite_true] using hpe', ⟨hbe,
       ⟨(keep .rbx (by simp)).trans hh'.static.out, (keep .r15 (by simp)).trans hh'.static.dep,
@@ -132,25 +132,25 @@ theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hjl : (env m st.data).load 0 16 8 = u j := Transcript.load_ofMachine rfl hc.locJ
   have hnl : (env m st.data).load 0 56 8 = 0#64 := Transcript.load_ofMachine rfl hh.n
   have hcnt : count m ≤ 226 := count_le h
-  refine exec_at (Transcript.infix_of b15_in_code (by decide) hp) run_b15 hwf (fun _ hl ↦ nomatch hl)
+  refine exec_at (Transcript.infix_of b15_in_code (by native_decide) hp) run_b15 hwf (fun _ hl ↦ nomatch hl)
     (hpc.trans (hp.label label_10_at)) hc.body.mid fun d hm hpc' ↦ .done _ ?_
   rw [← after_eq run_b15] at hm
-  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by decide) (by decide)
+  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by native_decide) (by native_decide)
   have vrcx : reg d.data .rcx = u r := by
-    have he := hm.regs .rcx (.bin .sub .W64 (.reg .rcx) (.load 0 56 8)) (by decide)
+    have he := hm.regs .rcx (.bin .sub .W64 (.reg .rcx) (.load 0 56 8)) (by native_decide)
     change reg d.data .rcx = reg st.data .rcx - (env m st.data).load 0 56 8 at he
     rw [he, hnl, BitVec.sub_zero, hh.rem]
   have vrax : reg d.data .rax = u (j + 1) := by
-    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by decide)
+    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by native_decide)
     change reg d.data .rax = (env m st.data).load 0 16 8 + 1#64 at he
     rw [he, hjl, uinc]
-  refine ⟨?_, ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by decide)).trans hc.out,
-      (hm.regs _ (.reg .r15) (by decide)).trans hc.dep,
-      (hm.regs _ (.reg .rbp) (by decide)).trans hh.rbp,
-      (hm.regs _ (.reg .r12) (by decide)).trans hh.r12,
-      (hm.regs _ (.reg .r13) (by decide)).trans hh.r13,
+  refine ⟨?_, ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by native_decide)).trans hc.out,
+      (hm.regs _ (.reg .r15) (by native_decide)).trans hc.dep,
+      (hm.regs _ (.reg .rbp) (by native_decide)).trans hh.rbp,
+      (hm.regs _ (.reg .r12) (by native_decide)).trans hh.r12,
+      (hm.regs _ (.reg .r13) (by native_decide)).trans hh.r13,
       hd.symm ▸ hc.locPer, hd.symm ▸ hc.locT, hd.symm ▸ hc.locFuel⟩,
-    vrax, vrcx, (hm.regs _ (.reg .r14) (by decide)).trans hh.r14, by omega, htot,
+    vrax, vrcx, (hm.regs _ (.reg .r14) (by native_decide)).trans hh.r14, by omega, htot,
     hd.symm ▸ hc.ts, hd.symm ▸ hh.buf, ?_⟩⟩
   · change d.pc = (if !((env m st.data).load 0 16 8 + 1#64 == reg st.data .r12) then
       Labels.label label_4 else Host.addrOf (k + b15Offset + b15.length)) at hpc'

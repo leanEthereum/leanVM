@@ -108,11 +108,11 @@ theorem stack_eq : linearTransposeStack = 64 := rfl
 
 theorem all_slots : ∀ r, calleeSaved r = true → slots.any (·.2 == r) = true := by
   intro r hr
-  cases r <;> simp only [calleeSaved] at hr <;> first | exact absurd hr (by decide) | decide
+  cases r <;> simp only [calleeSaved] at hr <;> first | exact absurd hr (by native_decide) | native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 64 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 64 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 16 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 16 ≤ p.1 := by native_decide
 
 theorem stack_side {a r n : Nat} (h : a + n ≤ r - 64 ∨ r - 64 + (64 + 8) ≤ a) (h64 : 64 ≤ r) :
     a + n ≤ r - 64 ∨ r + 8 ≤ a := by omega
@@ -173,7 +173,7 @@ theorem Frame.keep {o : Nat} (hf : Frame m0 64 slots o d) (hk : Kept d.dmem d'.d
     (hnw : NativeRustcVm.NoWrap (stackBelow m0 64) (64 + 8)) : Frame m0 64 slots o d' := by
   have hnw' : (stackBelow m0 64).toNat + (64 + 8) ≤ 2 ^ 64 := hnw
   refine ⟨hrsp.trans hf.sp, fun p hp ↦ ?_, fun j hj ↦ ?_, kept_trans hf.kept hk,
-    fun r hr hsl ↦ absurd (all_slots r hr) (by rw [hsl]; decide)⟩
+    fun r hr hsl ↦ absurd (all_slots r hr) (by rw [hsl]; native_decide)⟩
   · refine bytesAt_congr (hf.slot p hp) fun i hi ↦ ?_
     have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
     rw [NativeRustcVm.Transcript.off_add]
@@ -201,15 +201,15 @@ theorem w_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem 
 
 /-! ## `KECCAK_RHO` -/
 
-theorem rhoBytes_length : rhoBytes.length = 100 := by decide
+theorem rhoBytes_length : rhoBytes.length = 100 := by native_decide
 
 theorem rho_lt {l : Nat} (hl : l < 25) : keccakRhoW.getD l 0 < 64 := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 theorem rho_word {l : Nat} (hl : l < 25) :
     BitVec.ofInt 64 (Int.ofBytes ((List.range 4).map fun i ↦ rhoBytes.getD (4 * l + i) 0)) =
       BitVec.ofNat 64 (keccakRhoW.getD l 0) := by
-  interval_cases l <;> decide
+  interval_cases l <;> native_decide
 
 /-- `KECCAK_RHO` in a state changed only in `Out`. -/
 theorem rho_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) :
@@ -280,7 +280,7 @@ theorem cF_eq (ws : Array EW) {x z : Nat} (hz : z < 64) :
 theorem oF_eq (ws : Array EW) {l z : Nat} (hz : z < 64) :
     oF ws (64 * l + z) =
       gF ws (64 * l + z) + cF ws (64 * ca l + z) + cF ws (64 * cb l + (z + 1) % 64) := by
-  have h1 : (z + 1) % 64 < 64 := Nat.mod_lt _ (by decide)
+  have h1 : (z + 1) % 64 < 64 := Nat.mod_lt _ (by native_decide)
   simp only [oF, gF, cF, NativeRustcVm.KeccakGkr.outW]
   rw [show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega,
     show (64 * ca l + z) / 64 = ca l by omega, show (64 * ca l + z) % 64 = z by omega,
@@ -316,7 +316,7 @@ theorem out_list {D : DataMem} {a : BitVec 64} (h : ElemsAt D a (oF ws) 1600) :
   rw [Array.length_toList, NativeRustcVm.KeccakGkr.linearTranspose_size']
   intro i hi
   obtain ⟨l, z, hz, rfl⟩ : ∃ l z, z < 64 ∧ i = 64 * l + z :=
-    ⟨i / 64, i % 64, Nat.mod_lt _ (by decide), by omega⟩
+    ⟨i / 64, i % 64, Nat.mod_lt _ (by native_decide), by omega⟩
   have e : (keccakLinearTranspose ws).toList.getD (64 * l + z) 0 = oF ws (64 * l + z) := by
     rw [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?,
       NativeRustcVm.KeccakGkr.linearTranspose_getD' ws (by omega) hz, oF,

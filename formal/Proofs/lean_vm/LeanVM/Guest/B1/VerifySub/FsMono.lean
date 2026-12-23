@@ -107,7 +107,7 @@ theorem vs_bound_le (hb3 : b 3 ≤ fs fn_idx% «certify_placement» + Tables.cpS
     (hkc : fs fn_idx% «keccak_claims» ≤ W.Kst fn_idx% «keccak_claims») (hτ : τ ≤ 32) :
     fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs μ τ W.Krho W.Bg W.B14 W.vbg b).sum ≤
       vsBoundAt W Bvk μ r := by
-  have hs : vsSizes.sum ≤ vsOwnBufs := by decide
+  have hs : vsSizes.sum ≤ vsOwnBufs := by native_decide
   have := forall₂_sum_le (vsBsE_le W (Bvk := Bvk) (r := r) hb3 hb7 hb10 hb12 hb13 hspf hkc hτ)
   unfold vsBoundAt
   omega

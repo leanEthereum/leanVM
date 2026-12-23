@@ -29,9 +29,9 @@ private theorem turnNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < rou
     (more : ∀ d, i + 1 < size m (r + 1) → Turn m r (i + 1) d →
       Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨st, Host.addrOf (k + b5Offset)⟩ := by
-  refine exec_then (b5_in_code.trans hp.1 (by decide)) run_b5 (Env.wf_nil st) (match_nil st)
+  refine exec_then (b5_in_code.trans hp.1 (by native_decide)) run_b5 (Env.wf_nil st) (match_nil st)
     fun s hm pc ↦ ?_
-  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by decide +kernel) rfl
+  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by native_decide) rfl
   have hd : s.data.dmem = st.dmem := hm.dmem_eq (Env.wf_nil st) rfl
   have h20 : s.data.regs.X20.toBitVec = lanes m := (hm.regs .X20 (.reg .X20) rfl).trans h.v
   have h19 : s.data.regs.X19.toBitVec = out m := (hm.regs .X19 (.reg .X19) rfl).trans h.o
@@ -107,9 +107,9 @@ private theorem firstTurn (hp : Placed code k) (h : Fr m st)
     (cont : ∀ d, Turn m r 0 d → Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩)
     (hprev : ∀ j < laneCap, ewOf st.dmem (lanePtr m j) = rowAt m r j) :
     Eventually (step1 Host.exe) Q ⟨st, Host.addrOf (k + b4Offset)⟩ := by
-  refine exec_then (b4_in_code.trans hp.1 (by decide)) run_b4 (Env.wf_nil st) (match_nil st)
+  refine exec_then (b4_in_code.trans hp.1 (by native_decide)) run_b4 (Env.wf_nil st) (match_nil st)
     fun s hm pc ↦ ?_
-  have hf := h.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by decide +kernel) rfl
+  have hf := h.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by native_decide) rfl
   have hd := hm.dmem_eq (Env.wf_nil st) rfl
   have hs := hm.regs .X25 _ rfl
   have ht := hm.regs .X26 _ rfl
@@ -135,14 +135,14 @@ private theorem roundHead (hp : Placed code k) (pre : FoldRowPre m)
       d.regs.X23.toBitVec = alphaPtr m (rounds m) →
       Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨st, Host.addrOf (k + b3Offset)⟩ := by
-  refine exec_then (b3_in_code.trans hp.1 (by decide)) run_b3 (Env.wf_nil st) (match_nil st)
+  refine exec_then (b3_in_code.trans hp.1 (by native_decide)) run_b3 (Env.wf_nil st) (match_nil st)
     fun s hm pc ↦ ?_
-  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by decide +kernel) rfl
+  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by native_decide) rfl
   have hd := hm.dmem_eq (Env.wf_nil st) rfl
   have h21 := hm.regs .X21 _ rfl
   sym_simp at h21
   change s.data.regs.X21.toBitVec = evalUBFM (w := .W64) st.regs.X21.toBitVec 1 63 at h21
-  rw [NativeRustcVmArm.Sumcheck.evalUBFM_lsr _ (by decide)] at h21
+  rw [NativeRustcVmArm.Sumcheck.evalUBFM_lsr _ (by native_decide)] at h21
   have hn : s.data.regs.X21.toNat = size m (r + 1) := by
     have hn' : st.regs.X21.toBitVec.toNat = size m r := h.n
     change s.data.regs.X21.toBitVec.toNat = count m >>> (r + 1)
@@ -155,7 +155,7 @@ private theorem roundHead (hp : Placed code k) (pre : FoldRowPre m)
   sym_simp at pc
   change s.pc = (if evalUBFM (w := .W64) st.regs.X21.toBitVec 1 63 == 0#64 then
     Labels.label label_2 else Host.addrOf (k + b3Offset + b3.length)) at pc
-  rw [NativeRustcVmArm.Sumcheck.evalUBFM_lsr _ (by decide), ← h21, bv_beq_toNat] at pc
+  rw [NativeRustcVmArm.Sumcheck.evalUBFM_lsr _ (by native_decide), ← h21, bv_beq_toNat] at pc
   have hn' : s.data.regs.X21.toBitVec.toNat = size m (r + 1) := hn
   rw [hn'] at pc
   by_cases hz : size m (r + 1) = 0
@@ -179,9 +179,9 @@ private theorem roundNext (hp : Placed code k) (pre : FoldRowPre m) (hr : r < ro
       d.regs.X23.toBitVec = alphaPtr m (rounds m) →
       Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b3Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨st, Host.addrOf (k + b2Offset)⟩ := by
-  refine exec_then (b2_in_code.trans hp.1 (by decide)) run_b2 (Env.wf_nil st) (match_nil st)
+  refine exec_then (b2_in_code.trans hp.1 (by native_decide)) run_b2 (Env.wf_nil st) (match_nil st)
     fun s hm pc ↦ ?_
-  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by decide +kernel) rfl
+  have hf := h.fr.of_regs (match_nil st) hm (Env.wf_nil st) rfl (by native_decide) rfl
   have hd := hm.dmem_eq (Env.wf_nil st) rfl
   have hround : Round m (r + 1) s.data := ⟨hf,
     (hm.regs .X20 (.reg .X20) rfl).trans h.v, (hm.regs .X19 (.reg .X19) rfl).trans h.o,
@@ -232,7 +232,7 @@ theorem toResult (hp : Placed code k) (pre : FoldRowPre m)
   have hm : Match E entryS m := match_ofMachine ⟨rfl, fun _ ↦ frame_aligned pre.1 stackFrame rfl, trivial⟩
     (by change m.regs.SP.toBitVec = m.regs.SP.toBitVec - 144#64 + 144#64; rw [BitVec.sub_add_cancel])
     trivial trivial trivial trivial
-  refine exec_then (b0_in_code.trans hp.1 (by decide)) run_b0 hwf hm fun s h pc ↦ ?_
+  refine exec_then (b0_in_code.trans hp.1 (by native_decide)) run_b0 hwf hm fun s h pc ↦ ?_
   have hf : Fr m s.data := Frame.of_entry pre.1 stackFrame hwf h rfl b0_frame.1 b0_frame.2.2 b0_frame.2.1
   have hs := same_region h hwf (r := 0) rfl b0_frame.2.1
   have hround : Round m 0 s.data := ⟨hf, h.regs .X20 (.reg .X1) rfl, h.regs .X19 (.reg .X0) rfl,
@@ -254,9 +254,9 @@ theorem toResult (hp : Placed code k) (pre : FoldRowPre m)
     have hb : s.pc = Host.addrOf (k + b1Offset) := by simpa [hz, hnext] using pc
     have h3 := h.regs .X3 (.reg .X3) rfl
     have h4 := h.regs .X4 (.reg .X4) rfl
-    refine exec_at (b1_in_code.trans hp.1 (by decide)) run_b1 (Env.wf_nil s.data) hb (match_nil s.data)
+    refine exec_at (b1_in_code.trans hp.1 (by native_decide)) run_b1 (Env.wf_nil s.data) hb (match_nil s.data)
       fun t ht tp ↦ ?_
-    have f := hf.of_regs (match_nil s.data) ht (Env.wf_nil s.data) rfl (by decide +kernel) rfl
+    have f := hf.of_regs (match_nil s.data) ht (Env.wf_nil s.data) rfl (by native_decide) rfl
     have hd := ht.dmem_eq (Env.wf_nil s.data) rfl
     have ha := ht.regs .X22 (.reg .X3) rfl
     have he := ht.regs .X23 _ rfl

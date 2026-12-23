@@ -61,7 +61,7 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     by_contra hc
     have := Nat.mul_le_mul_left (2 ^ (4 - w)) (not_lt.mp hc)
     omega
-  have hcap : 2 ^ w < capE := lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) hw4.2) (by decide)
+  have hcap : 2 ^ w < capE := lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) hw4.2) (by native_decide)
   have hcap0 : 0 < capE := by unfold capE; omega
   rw [csSub]
   show CoreMode.RunSet (vw σ) _ _ _ _ _

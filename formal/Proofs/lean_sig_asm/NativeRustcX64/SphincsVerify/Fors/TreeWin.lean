@@ -108,7 +108,7 @@ theorem matchW {m : MachineData} (hF : r.Frame m) {n0 o2 : Nat} {vars : Nat → 
     ⟨Run.alias8 r,
     by
       show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-      rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+      rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
       bv_omega, haliases⟩
 
 /-- The places a block's writes (`winWrites`) cover are in the stack area off the saved
@@ -119,7 +119,7 @@ theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 �
     ∀ p, Sym.Written (envW r n0 o2 m vars ret) S p →
       r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 16888) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by native_decide)
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
   have h2 := r.off_toNat hpre (a := o2) (by omega)
   rintro p ⟨w, hwm, b, sz, hr, h1, h2'⟩
@@ -166,7 +166,7 @@ theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n
   refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
   rw [rspOf, hm.regs .rsp _ hsp]
   show r.base + BitVec.ofInt 64 (-8) + 8#64 = r.base
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
   bv_omega
 
 /-- **Bytes a block with a window does not write are kept**: the frame's bytes at `o`, where no

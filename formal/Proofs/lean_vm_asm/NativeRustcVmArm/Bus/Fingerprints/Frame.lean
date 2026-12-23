@@ -67,9 +67,9 @@ theorem pre {m : MachineData} (h : FingerprintsPre m) : Pre m := by
 
 theorem frame_le : 400 ≤ N := by unfold N fingerprintsStack; omega
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 400 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 400 := by native_decide
 
-theorem hcallee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem hcallee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem nw {m : MachineData} (h : Pre m) : NoWrap (fb m) 400 :=
   base_noWrap (Nat.le_trans frame_le h.stack.2.1)

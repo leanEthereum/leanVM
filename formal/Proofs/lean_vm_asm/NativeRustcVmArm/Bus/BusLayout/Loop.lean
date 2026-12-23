@@ -29,7 +29,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b20Offset) ∧ PEnd L bl m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b14Offset) ∧ PInv L bl m0 (j + 1) st'.data)) st := by
   have hS := hpre.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hn := pre_n hpre
   have hlt := hI.lt
   -- `b14`: size and offset `j`.
@@ -45,7 +45,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
         rw [UInt64.toNat_toBitVec, hI.x8]; omega, trivial⟩ trivial
   refine exec_at (infix_of b14_in_code (by simp [b14]) hp) run_b14 hwf hpc hm
     fun st1 hm1 hpc1 ↦ ?_
-  have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
+  have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have K1 : Bus.KeepRegs [.X8, .X9, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st.data st1.data :=
     KeepRegs.of_block' hm hm1 rfl

@@ -111,7 +111,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
       · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
         have hk' := List.mem_range.mp hk
         have hk13 := lt_of_lt_of_le hk' (kWritten_le f)
-        have hfin : (⟨k % 13, Nat.mod_lt _ (by decide)⟩ : Fin 13) = ⟨k, hk13⟩ :=
+        have hfin : (⟨k % 13, Nat.mod_lt _ (by native_decide)⟩ : Fin 13) = ⟨k, hk13⟩ :=
           Fin.ext (Nat.mod_eq_of_lt hk13)
         rw [hfin]
         exact hrdo k _ (by omega) (hall ⟨k, hk13⟩ hk')

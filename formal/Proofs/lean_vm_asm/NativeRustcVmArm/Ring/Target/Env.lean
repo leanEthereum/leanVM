@@ -27,7 +27,7 @@ theorem P.intro (h : RingTargetPre m0) : P m0 :=
 theorem P.hN (h : P m0) : ringTargetStack ≤ m0.regs.SP.toNat := h.st.2.1
 
 theorem P.frame (h : P m0) : Readable m0 (fb m0) 1712 :=
-  ⟨frame_mapped h.st (by decide), base_noWrap (Nat.le_trans (by decide) h.hN)⟩
+  ⟨frame_mapped h.st (by native_decide), base_noWrap (Nat.le_trans (by native_decide) h.hN)⟩
 
 theorem P.atF_nat (h : P m0) {lo : Nat} (hl : lo ≤ 1712) :
     (atF m0 lo).toNat = m0.regs.SP.toNat - 1712 + lo := by
@@ -77,7 +77,7 @@ theorem P.inputEW (h : P m0) (hf : TFr m0 m) {a : BitVec 64} {n o : Nat}
   rw [h.input hf hr ha ho i hi']
   exact NativeRustcVm.ewAt_of_mapped (NativeRustcVm.Mapped.sub hr.1 ho) i hi
 
-theorem slots_le : ∀ a ∈ slots, a.1+8 ≤ 1712 := by decide
+theorem slots_le : ∀ a ∈ slots, a.1+8 ≤ 1712 := by native_decide
 
 
 theorem eval_ptr [Labels] (m0 m : MachineData) (o : Nat) :
@@ -91,15 +91,15 @@ theorem range_sub (h : P m0) {a b n k : Nat} {q : BitVec 64}
   change InRange (fb m0 + BitVec.ofNat 64 (a+b)) n q at hq
   rw [← NativeRustcVm.addr_add_add] at hq
   exact NativeRustcVm.InRange.of_sub hq (NativeRustcVm.NoWrap.sub h.frame.2 ha) hb
-theorem slots_ge : ∀ a ∈ slots, 1632 ≤ a.1 := by decide
+theorem slots_ge : ∀ a ∈ slots, 1632 ≤ a.1 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem env_wf (h : P m0) (hf : TFr m0 m) : (envT m0 m).WF :=
   Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (h.frame.1 i hi), h.frame.2⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 theorem env_match [Labels] (h : P m0) (hf : TFr m0 m) : Match (envT m0 m) midT m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by native_decide), trivial⟩
     (by simpa [Sym.eval] using hf.sp) trivial trivial trivial trivial
 
 theorem imgs_length : (imgs m0).toList.length = 64 := by simp [arr, coeffCount]
@@ -139,7 +139,7 @@ theorem fr_block [Labels] (h : P m0) (hf : TFr m0 m) {S : SState} (hm : Match (e
     (fun r hr ↦ by
       rcases (show r = .X27 ∨ r = .X28 by simpa [keep] using hr) with rfl | rfl
       · exact ⟨_, rfl, h27⟩
-      · exact ⟨_, rfl, h28⟩) rfl (by decide) h.hN slots_le fun w hw' ↦ by
+      · exact ⟨_, rfl, h28⟩) rfl (by native_decide) h.hN slots_le fun w hw' ↦ by
     obtain ⟨hr, hb⟩ := hw w hw'
     exact .inl ⟨hr, by omega, fun a ha ↦ .inl (by have := slots_ge a ha; omega)⟩
 
@@ -150,7 +150,7 @@ theorem keep_call (h : P m0) (hf : TFr m0 m) {N o n : Nat} {bs : List UInt8}
     (hw : ∀ i < n, ¬ W (atF m0 o + BitVec.ofNat 64 i)) : NativeRustcVm.BytesAt m'.dmem (atF m0 o) bs := by
   refine NativeRustcVm.BytesAt.of_sameOutside hv hs fun i hi hw' ↦ ?_
   rcases hw' with hh | hh
-  · have hstack := hf.stackOk h.st (by decide) hN
+  · have hstack := hf.stackOk h.st (by native_decide) hN
     have hN' := h.hN
     rw [Sym.inRange_iff (noWrap_stackBelow hstack), stackBelow_eq hf.sp (by omega),
       base_toNat (by omega), NativeRustcVm.addr_add_add, h.atF_nat (by omega)] at hh

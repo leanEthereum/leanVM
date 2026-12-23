@@ -218,14 +218,14 @@ theorem window_apart {a b : BitVec 64} {n o l M : Nat} (h : Apart a n b M)
 
 theorem lay0 (h : ProgramBlockValuePre m0) : Lay m0 144 NB (rs0 m0) := by
   obtain ⟨hst, -, -, ⟨hc, hcs⟩, ⟨ho, hos⟩, hco, -⟩ := h
-  exact ⟨hst, by decide, by decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩, trivial⟩,
+  exact ⟨hst, by native_decide, by native_decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩, trivial⟩,
     List.pairwise_pair.mpr hco⟩
 
 theorem layW (h : ProgramBlockValuePre m0) {j : Nat} (hj : j < wN m0) : Lay m0 144 NB (rsW m0 j) := by
   have hj' : j < (reg m0 .rdx).toNat := hj
   obtain ⟨hst, ⟨hw, hws⟩, -, ⟨hc, hcs⟩, ⟨ho, hos⟩, hco, hcw, -, how, -⟩ := h
-  obtain ⟨hm, hnw, ht⟩ := window (m0 := m0) hw.1 hw.2 (o := 8 * j) (l := 8) (by omega) (by decide)
-  refine ⟨hst, by decide, by decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩,
+  obtain ⟨hm, hnw, ht⟩ := window (m0 := m0) hw.1 hw.2 (o := 8 * j) (l := 8) (by omega) (by native_decide)
+  refine ⟨hst, by native_decide, by native_decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩,
     ⟨hm, hnw, window_apart hws ht (by omega)⟩, trivial⟩, ?_⟩
   refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.pairwise_singleton _ _))
   · intro e he
@@ -242,8 +242,8 @@ theorem layL (h : ProgramBlockValuePre m0) {j : Nat} (hj : j < lN m0) : Lay m0 1
   have hj' : j < (reg m0 .r9).toNat := hj
   obtain ⟨hst, -, ⟨hl, hls⟩, ⟨hc, hcs⟩, ⟨ho, hos⟩, hco, -, hcl, -, hol⟩ := h
   obtain ⟨hm, hnw, ht⟩ := window (m0 := m0) hl.1 hl.2 (o := 24 * j) (l := 24) (by omega)
-    (by decide)
-  refine ⟨hst, by decide, by decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩,
+    (by native_decide)
+  refine ⟨hst, by native_decide, by native_decide, ⟨⟨hc.1, hc.2, hcs⟩, ⟨ho.1, ho.2, hos⟩,
     ⟨hm, hnw, window_apart hls ht (by omega)⟩, trivial⟩, ?_⟩
   refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.pairwise_singleton _ _))
   · intro e he
@@ -365,7 +365,7 @@ theorem cell_keep (hm : Match env S m') (hb : env.regions[1]? = some (c, 8))
 theorem cell_write (hm : Match env S m') (hb : env.regions[1]? = some (c, 8)) {v : Sym}
     (hw : ∀ i < 8, findWrite 1 i S.mem = some (v, i)) :
     WordAt m'.dmem c (UInt64.ofBitVec (v.eval env)) := by
-  have := NativeRustcVmX64.Transcript.wordAt_write hm (o := 0) hb (by decide)
+  have := NativeRustcVmX64.Transcript.wordAt_write hm (o := 0) hb (by native_decide)
     fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi
   rwa [NativeRustcVm.Transcript.off, NativeRustcVm.addr_add_zero] at this
 

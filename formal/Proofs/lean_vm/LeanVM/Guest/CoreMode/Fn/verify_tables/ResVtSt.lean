@@ -30,7 +30,7 @@ open LeanVM.Protocol.Verifier (gen)
 public section
 
 theorem vt_idx : idxOf fn_idx% «verify_tables» = some (fn_idx% «verify_tables») := by
-  decide +kernel
+  native_decide
 
 section
 

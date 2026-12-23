@@ -246,9 +246,9 @@ def columnSelectorS : SpecTab := spec% «column_selector»
 /-- `padding_weight__L{j}`. -/
 def paddingWeightS : SpecTab := spec% «padding_weight»
 
-theorem openingQueriesS_ok : openingQueriesS.Ok := by decide +kernel
-theorem levelPositionsS_ok : levelPositionsS.Ok := by decide +kernel
-theorem levelResidualS_ok : levelResidualS.Ok := by decide +kernel
+theorem openingQueriesS_ok : openingQueriesS.Ok := by native_decide
+theorem levelPositionsS_ok : levelPositionsS.Ok := by native_decide
+theorem levelResidualS_ok : levelResidualS.Ok := by native_decide
 
 /-- `open_stacked__L{m}`. -/
 def openStackedName (m : ℕ) : FnId := specId openStackedS [m]

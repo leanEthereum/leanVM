@@ -295,9 +295,9 @@ theorem memset_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
       rw [h1] at hz
-      have hkc : KC r st.data st₂.data a n := kc_of hpre hA ha (by decide) hout
+      have hkc : KC r st.data st₂.data a n := kc_of hpre hA ha (by native_decide) hout
       exact pc_at hpc₂ (k _ (r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ha; omega)
-        (by decide) hout) (hK hKm ha hkc) hS hkc hz)
+        (by native_decide) hout) (hK hKm ha hkc) hS hkc hz)
 
 /-- **`memcpy(a, b, n)`** at a call, then on at `next` with the copy. -/
 theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
@@ -314,9 +314,9 @@ theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
   call_then hpc hc.1 (r.memcpy_pre hpre hA h0 h1 h2 (by unfold Scratch at ha; omega) hb hd)
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hB, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
-      have hkc : KC r st.data st₂.data a n := kc_of hpre hA ha (by decide) hout
+      have hkc : KC r st.data st₂.data a n := kc_of hpre hA ha (by native_decide) hout
       exact pc_at hpc₂ (k _ (r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ha; omega)
-        (by decide) hout) (hK hKm ha hkc) hS hkc hB)
+        (by native_decide) hout) (hK hKm ha hkc) hS hkc hB)
 
 /-- **`Hasher::update(a, b, n)`** at a call, the hasher at `a` having absorbed `x`, then on at
 `next`. -/
@@ -336,8 +336,8 @@ theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (r.update_pre hpre hA h0 h1 h2 (by unfold Scratch at ha; omega) hb hd hH.holds_some)
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hAx, hout, hS⟩ := r.update_out h0 h1 h2 hpost
-      have hkc : KC r st.data st₂.data a 344 := kc_of hpre hA ha (by decide) hout
-      have hF := r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ha; omega) (by decide) hout
+      have hkc : KC r st.data st₂.data a 344 := kc_of hpre hA ha (by native_decide) hout
+      have hF := r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ha; omega) (by native_decide) hout
       have hA' := hAx x hH.holds
       rw [← hl, bytesOf_of_bytesAt hbs] at hA'
       exact pc_at hpc₂ (k _ hF (hK hKm ha hkc) hS hkc
@@ -360,9 +360,9 @@ theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hB, hout, hS⟩ := r.finalize_out h0 h1 hpost
       rw [Keccak.finalize_eq hH.holds] at hB
-      have hkc : KC r st.data st₂.data o 32 := kc_of hpre hA ho (by decide) hout
+      have hkc : KC r st.data st₂.data o 32 := kc_of hpre hA ho (by native_decide) hout
       exact pc_at hpc₂ (k _ (r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ho; omega)
-        (by decide) hout) (hK hKm ho hkc) hS hkc hB)
+        (by native_decide) hout) (hK hKm ho hkc) hS hkc hB)
 
 /-- **`keccak_f(a)`** at a call, then on at `next`. -/
 theorem keccakF_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
@@ -377,9 +377,9 @@ theorem keccakF_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
   call_then hpc hc.2.2.2.2.1 (r.keccakF_pre hpre hA h0 (by unfold Scratch at ha; omega))
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hB, hout, hS⟩ := r.keccakF_out h0 hpost
-      have hkc : KC r st.data st₂.data a 200 := kc_of hpre hA ha (by decide) hout
+      have hkc : KC r st.data st₂.data a 200 := kc_of hpre hA ha (by native_decide) hout
       exact pc_at hpc₂ (k _ (r.frame_of_call hpre hA hS hrsp (by unfold Scratch at ha; omega)
-        (by decide) hout) (hK hKm ha hkc) hS hkc hB)
+        (by native_decide) hout) (hK hKm ha hkc) hS hkc hB)
 
 end
 

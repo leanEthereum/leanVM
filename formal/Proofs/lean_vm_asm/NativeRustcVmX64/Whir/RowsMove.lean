@@ -41,7 +41,7 @@ theorem rowsAt_move {d d' : Mem 64} {r r' m : BitVec 64} {a : Region} {rows : Ro
     (ha : Same d d' a.addr a.size) (hm : Same d d' m (8 * queryCap)) : RowsAt d' r' a m rows := by
   obtain ⟨⟨p, hp0, hp, hl, hb, hin⟩, h16, h24, ⟨hle, hps⟩, h32, h40, hwl, hbl⟩ := h
   have w0 : ∀ u : UInt64, WordAt d r u → WordAt d' r' u := fun u hu ↦ by
-    simpa [off] using hw 0 (by decide) u (by simpa [off] using hu)
+    simpa [off] using hw 0 (by native_decide) u (by simpa [off] using hu)
   exact ⟨⟨p, hp0, w0 _ hp, hw 1 (by omega) _ hl, bytesAt_area hb hin ha, hin⟩,
     hw 2 (by omega) _ h16, hw 3 (by omega) _ h24,
     ⟨hle, Tables.WordsAt.of_same hps hm (by omega)⟩, hw 4 (by omega) _ h32,

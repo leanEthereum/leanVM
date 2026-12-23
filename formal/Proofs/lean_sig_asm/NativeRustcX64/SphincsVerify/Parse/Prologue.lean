@@ -67,7 +67,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
           trivial trivial
           ⟨r.alias8, by
             show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-            rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+            rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
             bv_omega,
           by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr],
           by simp [Sym.eval, Env.base, regsPk, Run.frameRegs, gotAddr], trivial⟩
@@ -80,7 +80,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
   refine exec_then_ro hk run_b0 hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
   have h0 : (envExt r.m0 (regsPk r) (fun _ ↦ 0) 0).regions[0]? = some (r.base, 16944) := rfl
   have hF : r.Frame st.data := by
-    refine ⟨?_, ?_, (hm'.sameOutside_ro hwf).mono (written_stack r hpre h0 rfl (by decide)),
+    refine ⟨?_, ?_, (hm'.sameOutside_ro hwf).mono (written_stack r hpre h0 rfl (by native_decide)),
       hm'.kept_ro hwf⟩
     · rw [rspOf, hm'.regs .rsp _ rfl]
       simp [Sym.eval, Env.base]
@@ -88,16 +88,16 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
       simp only [List.length_map, List.length_cons, List.length_nil] at hi
       rw [off_add, Run.off]
       interval_cases i
-      · exact bytesAt_reg hm' h0 (o := 16888) (x := .rbx) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 16896) (x := .r12) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 16904) (x := .r13) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 16912) (x := .r14) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 16920) (x := .r15) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 16928) (x := .rbp) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16888) (x := .rbx) (by native_decide) (by native_decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16896) (x := .r12) (by native_decide) (by native_decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16904) (x := .r13) (by native_decide) (by native_decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16912) (x := .r14) (by native_decide) (by native_decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16920) (x := .r15) (by native_decide) (by native_decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16928) (x := .rbp) (by native_decide) (by native_decide) rfl
   have hmp : BytesAt st.data.dmem (r.off 32) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
-    bytesAt_reg hm' h0 (o := 32) (x := .rsi) (by decide) (by decide) rfl
+    bytesAt_reg hm' h0 (o := 32) (x := .rsi) (by native_decide) (by native_decide) rfl
   have hpk : BytesAt st.data.dmem (r.off 40) r.pkB :=
-    copy hm' (r := 0) (o := 40) (r' := 4) (o' := 0) (n := 40) h0 (by decide) (by decide) r.hpk
+    copy hm' (r := 0) (o := 40) (r' := 4) (o' := 0) (n := 40) h0 (by native_decide) (by native_decide) r.hpk
       (by simpa [Env.base, regsPk, Run.frameRegs] using (r.pk_pre hpre).1)
   refine ⟨pc_next r hpc rfl, hF,
     ⟨⟨NativeRustc.length_wordBytes _, hmp⟩, ⟨r.hpk, hpk⟩, trivial⟩,

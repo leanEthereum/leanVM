@@ -95,8 +95,8 @@ theorem frm_block [Labels] {m0 st st' : MachineData} {S S' : SState}
     (hhi : hi ≤ 1920)
     (hall : (S'.mem.all fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) =
       true) : Frm m0 st' := by
-  have hsl : ∀ p ∈ slots, 1920 ≤ p.1 := by decide
-  refine Fr.ofBlockW hfr hm hm' hwf rfl hsp hkeep rfl (by decide) hN slots_le fun w hw ↦ ?_
+  have hsl : ∀ p ∈ slots, 1920 ≤ p.1 := by native_decide
+  refine Fr.ofBlockW hfr hm hm' hwf rfl hsp hkeep rfl (by native_decide) hN slots_le fun w hw ↦ ?_
   have := List.all_eq_true.mp hall w hw
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact .inl ⟨this.1.1, by omega, fun p hp ↦ .inl (by have := hsl p hp; omega)⟩
@@ -159,44 +159,44 @@ structure PEnd (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
 /-! ## The blocks' writes -/
 
 theorem b12_depth : ∀ t < 8, findWrite 0 (952 + t) (Bus.after b12 sF).mem = some (.reg .X1, t) := by
-  rw [Bus.after_eq run_b12]; decide +kernel
+  rw [Bus.after_eq run_b12]; native_decide
 
 theorem b12_count : ∀ t < 8, findWrite 0 (1016 + t) (Bus.after b12 sF).mem = some (.lit 0, t) := by
-  rw [Bus.after_eq run_b12]; decide +kernel
+  rw [Bus.after_eq run_b12]; native_decide
 
 theorem b12_mem : ((Bus.after b12 sF).mem.all fun w ↦
     w.r == 0 && decide (952 ≤ w.off) && decide (w.off + w.n ≤ 1920)) = true := by
-  rw [Bus.after_eq run_b12]; decide +kernel
+  rw [Bus.after_eq run_b12]; native_decide
 
 theorem b16_lo : ∀ j < 3, ∀ t < 8, findWrite 0 (968 + 16 * j + t) (Bus.after b16 sF16).mem =
     some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X13) (.load 0 (968 + 16 * j) 8), t) := by
-  rw [Bus.after_eq run_b16]; decide +kernel
+  rw [Bus.after_eq run_b16]; native_decide
 
 theorem b16_hi : ∀ j < 3, ∀ t < 8, findWrite 0 (968 + 16 * j + 8 + t) (Bus.after b16 sF16).mem =
     some (.ite (.cmp .eq .W64 (.reg .X9) (.lit j)) (.reg .X12) (.load 0 (968 + 16 * j + 8) 8),
       t) := by
-  rw [Bus.after_eq run_b16]; decide +kernel
+  rw [Bus.after_eq run_b16]; native_decide
 
 theorem b16_mem : ((Bus.after b16 sF16).mem.all fun w ↦
     w.r == 0 && decide (968 ≤ w.off) && decide (w.off + w.n ≤ 1016)) = true := by
-  rw [Bus.after_eq run_b16]; decide +kernel
+  rw [Bus.after_eq run_b16]; native_decide
 
 theorem b18_lo : ∀ j < 56, ∀ t < 8, findWrite 0 (1024 + 16 * j + t) (Bus.after b18 sT).mem =
     some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X13) (.load 0 (1024 + 16 * j) 8), t) := by
-  rw [Bus.after_eq run_b18]; decide +kernel
+  rw [Bus.after_eq run_b18]; native_decide
 
 theorem b18_hi : ∀ j < 56, ∀ t < 8, findWrite 0 (1024 + 16 * j + 8 + t) (Bus.after b18 sT).mem =
     some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X12) (.load 0 (1024 + 16 * j + 8) 8),
       t) := by
-  rw [Bus.after_eq run_b18]; decide +kernel
+  rw [Bus.after_eq run_b18]; native_decide
 
 theorem b18_count : ∀ t < 8, findWrite 0 (1016 + t) (Bus.after b18 sT).mem =
     some (.bin .add .W64 (.reg .X14) (.lit 1), t) := by
-  rw [Bus.after_eq run_b18]; decide +kernel
+  rw [Bus.after_eq run_b18]; native_decide
 
 theorem b18_mem : ((Bus.after b18 sT).mem.all fun w ↦
     w.r == 0 && decide (1016 ≤ w.off) && decide (w.off + w.n ≤ 1920)) = true := by
-  rw [Bus.after_eq run_b18]; decide +kernel
+  rw [Bus.after_eq run_b18]; native_decide
 
 end
 

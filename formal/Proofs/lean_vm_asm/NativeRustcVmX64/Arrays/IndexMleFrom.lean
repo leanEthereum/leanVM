@@ -39,7 +39,7 @@ private theorem finish (hp : Placed code k) (g : Geo m) {st : MachineState} (h :
 private theorem oneAt {d : MachineData} {S : SState}
     (hm : Match (frameEnv m m F [(out m, 24)] (fun _ ↦ 0) 0) S d)
     (h : words S 1 [(0, .lit 1), (8, .lit 0), (16, .lit 0)]) : EWAt d.dmem (out m) 1 := by
-  have he := NativeRustcVmX64.Arrays.ewAt_of_writes hm (r := 1) (o := 0) rfl (by decide)
+  have he := NativeRustcVmX64.Arrays.ewAt_of_writes hm (r := 1) (o := 0) rfl (by native_decide)
     (h (0, .lit 1) (by simp)) (h (8, .lit 0) (by simp)) (h (16, .lit 0) (by simp))
   change EWAt d.dmem (off (out m) 0) 1 at he
   rwa [off_zero] at he
@@ -99,7 +99,7 @@ theorem indexMleFrom_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SquareSpe
   obtain ⟨hT, hF⟩ := NativeRustcVmX64.Arrays.pc_cond hp1
   by_cases hz : len m = 0
   · exact emptyReturn hp g hwf mm1 ((hT (by rw [htest, decide_eq_true hz])).trans (hp.label label_4_at)) hz
-  · have hpc1 := hF (by rw [htest, decide_eq_false hz]; decide)
+  · have hpc1 := hF (by rw [htest, decide_eq_false hz]; native_decide)
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf nofun
       (hpc1.trans (by rw [Nat.add_assoc]; rfl)) mm1 fun st2 mm2 hp2 ↦ ?_
     obtain ⟨hpro, hw, hr⟩ := after_eq run_b1 ▸ ok_b1
@@ -115,7 +115,7 @@ theorem indexMleFrom_spec (hp : Placed code k) (hmul : MulSpec) (hsq : SquareSpe
       · exact NativeRustcVm.Apart.not_inRange_add g.tmp.2.2 g.tmp.2.1 (noWrap_stackBelow g.stack) hj
           (inRange_mono (g.frame_in hq) (by omega))
       · exact NativeRustcVm.Apart.not_inRange_add (Apart.symm' g.dstTmp) g.tmp.2.1 g.dst.2.1 hj hq
-    have hA2 := oneAt mm2 (S := after b1 (after b0 entryS)) (by rw [after_eq run_b1]; decide +kernel)
+    have hA2 := oneAt mm2 (S := after b1 (after b0 entryS)) (by rw [after_eq run_b1]; native_decide)
     have hI : Inv m 0 st2.data := by
       refine ⟨fr2, Nat.pos_of_ne_zero hz, ?_, ?_, hA2, hgen⟩
       · exact ⟨mm2.regs _ _ (hr (.rbx, .reg .rsi) (by simp)), mm2.regs _ _ (hr (.r14, .reg .rdi) (by simp)),

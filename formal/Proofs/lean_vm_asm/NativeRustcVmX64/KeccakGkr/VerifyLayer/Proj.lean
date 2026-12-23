@@ -76,13 +76,13 @@ theorem projBit : ∀ i < 16, ∀ j < 47,
     CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (rmfeProjectW.getD i 0).toBitVec (bitJ j))
       (BitVec.ofNat 64 0) = !testBitW (rmfeProjectW.getD i 0) j := by
   rw [NativeVm.Equiv.rmfeProjectW_eq]
-  decide +kernel
+  native_decide
 
 theorem projBit' : ∀ i < 16, ∀ j < 47,
     CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (bitJ j) (rmfeProjectW.getD i 0).toBitVec)
       (BitVec.ofNat 64 0) = !testBitW (rmfeProjectW.getD i 0) j := by
   rw [NativeVm.Equiv.rmfeProjectW_eq]
-  decide +kernel
+  native_decide
 
 theorem eq0 {x : BitVec 64} (h : CmpOp.apply .eq .W64 x (BitVec.ofNat 64 0) = true) : x = 0#64 := by
   simpa [CmpOp.apply] using h
@@ -173,7 +173,7 @@ theorem fload8 {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → 
 theorem Body.claim_first [Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
     (hb : Body m0 (wFront m0) o d) : ClaimAt d.dmem (cA m0) c := by
   have g := geo_of hpre
-  have he : (off (sA m0) 161280).toNat = (sA m0).toNat + 161280 := g.sa (by decide)
+  have he : (off (sA m0) 161280).toNat = (sA m0).toNat + 161280 := g.sa (by native_decide)
   have hs := g.hs; have ht := g.ht; have hcs := g.hcs; have htc := g.htc; have hsc := g.hcsc
   have hN := g.hN; have htop := g.top; have hsb := g.sbN
   have keep : ∀ {i : Nat} {bs : List UInt8}, i + bs.length ≤ 1144 →
@@ -206,9 +206,9 @@ theorem Body.claim_first [Labels] (hpre : VerifyLayerPre a s c m0) {o : Nat} {d 
       (c.point.toList.flatMap NativeRustcVm.ewBytes) := by
     rw [show off (cA m0) 424 = _ from ePoint.symm]
     exact hps
-  refine ⟨?_, ⟨hm, keep (i := 24) (by rw [NativeRustcVm.length_wordBytes]; decide) hmn, ?_⟩,
-    ⟨hp, keep (i := 416) (by rw [NativeRustcVm.length_wordBytes]; decide) hpn, ?_⟩⟩
-  · simpa [off, NativeRustcVm.EWAt] using keep (i := 0) (by rw [NativeRustcVm.length_ewBytes]; decide) hv'
+  refine ⟨?_, ⟨hm, keep (i := 24) (by rw [NativeRustcVm.length_wordBytes]; native_decide) hmn, ?_⟩,
+    ⟨hp, keep (i := 416) (by rw [NativeRustcVm.length_wordBytes]; native_decide) hpn, ?_⟩⟩
+  · simpa [off, NativeRustcVm.EWAt] using keep (i := 0) (by rw [NativeRustcVm.length_ewBytes]; native_decide) hv'
   · have hh := keep (i := 32) (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList]; omega) hms'
     change NativeRustcVm.EWsAt _ (off (cA m0) 24 + 8#64) _
     rw [eMu]
@@ -264,29 +264,29 @@ theorem projStart [Host] {k : Nat} (hp : Placed code k) (hpre : VerifyLayerPre a
     apply BitVec.eq_of_toNat_eq
     rw [NativeRustcVm.toNat_sub_ofNat hp4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by
       have := (reg m0 .rsi).isLt; omega)]
-  refine Body.blk (o' := 8) (geo_of hpre) h.frame hwf (blk hp b3_in_code (by decide)) e3
-    (fun _ h ↦ nomatch h) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) (geo_of hpre) h.frame hwf (blk hp b3_in_code (by native_decide)) e3
+    (fun _ h ↦ nomatch h) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
-  have e : st.pc = Host.addrOf (k + b8Offset) := hpc.trans (lbl hp b8_in_code (by decide))
+  have e : st.pc = Host.addrOf (k + b8Offset) := hpc.trans (lbl hp b8_in_code (by native_decide))
   obtain ⟨d', pc⟩ := st
   dsimp only at e
   subst pc
-  have hprod := (frSame_blk hwf hm' (by decide +kernel) (o := 2744) (n := 1128)
-    (by decide) (by decide +kernel)).ews h.product (by rw [Array.length_toList, hsize]; decide)
-  have hscratch := (frSame_blk hwf hm' (by decide +kernel) (o := 112) (n := 8)
-    (by decide) (by decide +kernel)).word h.scratch (by decide)
-  refine cont d' ⟨⟨hb, tape_blk hpre hwf hm' (by decide +kernel) (by decide +kernel) h.tape, hprod,
+  have hprod := (frSame_blk hwf hm' (by native_decide) (o := 2744) (n := 1128)
+    (by native_decide) (by native_decide)).ews h.product (by rw [Array.length_toList, hsize]; native_decide)
+  have hscratch := (frSame_blk hwf hm' (by native_decide) (o := 112) (n := 8)
+    (by native_decide) (by native_decide)).word h.scratch (by native_decide)
+  refine cont d' ⟨⟨hb, tape_blk hpre hwf hm' (by native_decide) (by native_decide) h.tape, hprod,
     ?_, ?_, ?_, ?_, ?_, ?_, hscratch, ?_, ?_, hsize⟩, ?_, ?_, ?_, ?_, ?_, by decide⟩
-  · have hh := frameWordWrite hm' (o := 40) (v := .reg .rbp) (by decide) (by decide +kernel)
+  · have hh := frameWordWrite hm' (o := 40) (v := .reg .rbp) (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (reg d .rbp)) at hh
     rwa [h.step] at hh
   · have hh := frameWordWrite hm' (o := 48) (v := .bin .add .W64 (.lit 18446744073709551612) (.reg .r12))
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec ((-4#64) + reg d .r12)) at hh
     rwa [h.log, hpack] at hh
   · have hh := frameWordWrite hm' (o := 56)
       (v := .ite (.not (.cmp .ult .W64 (.load 1 24 8) (.lit 17))) (.lit 0) (.load 1 24 8))
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (if !(CmpOp.apply .ult .W64 (E.load 1 24 8) 17#64)
       then 0#64 else E.load 1 24 8)) at hh
     rw [hcmp] at hh
@@ -294,25 +294,25 @@ theorem projStart [Host] {k : Nat} (hp : Placed code k) (hpre : VerifyLayerPre a
     exact hh
   · have hh := frameWordWrite hm' (o := 96)
       (v := .ite (.cmp .ult .W64 (.load 1 24 8) (.lit 17)) (.bin .add .W64 (.reg .r14) (.lit 32)) (.lit 8))
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (if CmpOp.apply .ult .W64 (E.load 1 24 8) 17#64
       then reg d .r14 + 32#64 else 8#64)) at hh
     simpa only [hcmp, h.claim, ↓reduceIte] using hh
   · have hh := frameWordWrite hm' (o := 120)
       (v := .ite (.cmp .ult .W64 (.load 1 24 8) (.lit 17))
         (.bin .add .W64 (.bin .add .W64 (.reg .r14) (.lit 32)) (.lit 16))
-        (.bin .add .W64 (.lit 8) (.lit 16))) (by decide) (by decide +kernel)
+        (.bin .add .W64 (.lit 8) (.lit 16))) (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (if CmpOp.apply .ult .W64 (E.load 1 24 8) 17#64
       then reg d .r14 + 32#64 + 16#64 else 24#64)) at hh
     rw [hcmp, h.claim, BitVec.add_assoc] at hh
     exact hh
-  · have hh := frameWordWrite hm' (o := 104) (v := .reg .r13) (by decide) (by decide +kernel)
+  · have hh := frameWordWrite hm' (o := 104) (v := .reg .r13) (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (reg d .r13)) at hh
     rwa [h.tapeReg] at hh
-  · have hh := frameWordWrite hm' (o := 128) (v := .reg .r14) (by decide) (by decide +kernel)
+  · have hh := frameWordWrite hm' (o := 128) (v := .reg .r14) (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (reg d .r14)) at hh
     rwa [h.claim] at hh
-  · have hh := frameWordWrite hm' (o := 208) (v := .bin .add .W64 (.reg .r14) (.lit 24)) (by decide) (by decide +kernel)
+  · have hh := frameWordWrite hm' (o := 208) (v := .bin .add .W64 (.reg .r14) (.lit 24)) (by native_decide) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (reg d .r14 + 24#64)) at hh
     rwa [h.claim] at hh
   · exact hm'.regs .r15 _ rfl
@@ -325,7 +325,7 @@ theorem projStart [Host] {k : Nat} (hp : Placed code k) (hpre : VerifyLayerPre a
     rw [hcmp] at hr
     simpa only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, hload, BitVec.ofNat_mul, Nat.mul_comm] using hr
   · exact hm'.regs .rbx _ rfl
-  · refine ⟨0, frameWordWrite hm' (o := 64) (v := .lit 0) (by decide) (by decide +kernel), ?_⟩
+  · refine ⟨0, frameWordWrite hm' (o := 64) (v := .lit 0) (by native_decide) (by native_decide), ?_⟩
     rw [show reg d' .rbp = 0#64 from hm'.regs .rbp _ rfl,
       show reg d' .r14 = 0#64 from hm'.regs .r14 _ rfl, xs_zero]
     rfl

@@ -59,7 +59,7 @@ def ok5 : Bool :=
       keptRegs.all (fun p ↦ S.reg p.1 == some p.2)
   | none => false
 
-theorem ok5_true : ok5 = true := by decide +kernel
+theorem ok5_true : ok5 = true := by native_decide
 
 /-! ## `b6`: the digits' loop -/
 
@@ -92,7 +92,7 @@ def loopOk (j : Nat) : Bool :=
       inArea S && Run.frameWrites S
   | none => false
 
-theorem loopOk_all : ∀ j < 20, loopOk j = true := by decide +kernel
+theorem loopOk_all : ∀ j < 20, loopOk j = true := by native_decide
 
 /-! ## `b7`: the sum of the digits -/
 
@@ -113,7 +113,7 @@ def ok7 : Bool :=
       S.reg .X29 == some (.ptr 0 6512) && inArea S && Run.frameWrites S
   | _ => false
 
-theorem ok7_true : ok7 = true := by decide +kernel
+theorem ok7_true : ok7 = true := by native_decide
 
 /-- **What `ok7_true` says**: the sum `t` of the 80 digits' loads, a branch on its being `160`. -/
 theorem ok7_spec : ∃ (S : SState) (t : Sym),
@@ -153,7 +153,7 @@ def ok8 : Bool :=
       Run.frameWrites S
   | none => false
 
-theorem ok8_true : ok8 = true := by decide +kernel
+theorem ok8_true : ok8 = true := by native_decide
 
 end
 

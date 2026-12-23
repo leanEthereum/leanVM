@@ -85,7 +85,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
   have x11 : (st1.data.regs.getXReg .X11).toBitVec = BitVec.ofNat 64 c := by rw [g10, hw10]
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [hw10, ofNat_ult' (by omega) (by decide)] at hpc1
+  rw [hw10, ofNat_ult' (by omega) (by native_decide)] at hpc1
   have hpc2 := pc_of ((Arrays.pc_cond hpc1).2 (by simp; omega))
     (show k + NativeRustcVmArm.Vm.PlacementsOf.b15Offset + b15.length = k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b15_next])
   -- `b16`: its offset
@@ -206,7 +206,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
     · exact keep (by omega) (by omega) (hd1 ▸ hI.sizes q h)
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [e22, ofNat_beq' (by omega) (by decide)] at hpc3
+  rw [e22, ofNat_beq' (by omega) (by native_decide)] at hpc3
   obtain ⟨f3, t3⟩ := Arrays.pc_cond hpc3
   by_cases hlast : i + 1 = 108
   · refine .done _ (.inr ⟨hlast, pc_of (t3 (by simp; omega)) rfl, ?_⟩)
@@ -230,7 +230,7 @@ theorem to3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Machin
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I3 m0 0 s.data) st := by
   have hb := hI.body
   have hn : blockList.length = 108 := blockList_length
-  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := hb.exit_match hF.stack (by native_decide) (by native_decide)
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hb1 : Bd m0 st1.data := hb.of_block hm hm1 hwf rfl (Arrays.after_eq run_b17 ▸ b17_keep)
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl

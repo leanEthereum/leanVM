@@ -549,7 +549,7 @@ example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.
 
 /-- A 70-bit proof of work passes on a zero lane: the predicate tests one 64-bit lane, so for
 `b > 64` its success fraction is `2^-64`, and the discount is `2^-min(b, 64)`. -/
-example : powOk 70 0 = true := by decide
+example : powOk 70 0 = true := by native_decide
 
 /-- Extraction from no answers gives the zero row of the width. -/
 example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by

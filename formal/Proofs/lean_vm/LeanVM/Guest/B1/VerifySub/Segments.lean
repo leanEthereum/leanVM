@@ -156,7 +156,7 @@ theorem readSizes_inv {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     simp only [List.headD_cons, hrows, e7] at hL' hr hst ⊢
     have hcond := hL'
     unfold buildLayout minLogMem maxLogMem at hcond
-    rw [hbl, show log2Strict (2 ^ 23) = some 23 by decide] at hcond
+    rw [hbl, show log2Strict (2 ^ 23) = some 23 by native_decide] at hcond
     simp only at hcond
     split at hcond
     · rename_i hc

@@ -297,7 +297,7 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
     (∃ y t1 t2 : E, LoadHolds L.read x 0 t1 ∧ ofK (addressOfIndex (K - 1)) = x * y ∧ LoadHolds L.read y 0 t2) ↔
       ∃ e < K, x = ofK (addressOfIndex e) := by
   have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
   constructor
   · rintro ⟨y, t1, t2, ⟨hx, h1⟩, hk, ⟨hy, h2⟩⟩
     rw [addressOfIndex, pow_zero, mul_one] at h1 h2

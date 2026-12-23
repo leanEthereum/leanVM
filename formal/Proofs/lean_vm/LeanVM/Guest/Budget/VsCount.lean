@@ -148,7 +148,7 @@ theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 4) :
 theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
     B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
-  rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
+  rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> native_decide), hv]
 
 theorem squeezeName_eq {j : ℕ} (hj : j < 11) :
     B1.VerifySub.squeezeNames.getD j 0 = vsStNames.getD (6 + j) 0 := by
@@ -203,7 +203,7 @@ def vsBs0 : List ℕ :=
 /-- `vsCountT` is the frame's weight and `vsWs` at the three ratio-bounded callees' words. -/
 theorem vsCountT_eq (op : Opcode) : ∀ c < 11, (omT op).getD 0 0 +
     (vsWs op c vsBs0).sum = (vsCountT op).getD c 0 := by
-  cases op <;> decide +kernel
+  cases op <;> native_decide
 
 theorem vsWs_mono (op : Opcode) (c : ℕ) {Bs Bs' : List ℕ} (h6 : Bs.getD 6 0 ≤ Bs'.getD 6 0)
     (h8 : Bs.getD 8 0 ≤ Bs'.getD 8 0) (h10 : Bs.getD 10 0 ≤ Bs'.getD 10 0) :

@@ -49,9 +49,9 @@ theorem ptWords_off (ch : EW) : ∀ p ∈ ptWords ch, ∃ j < 93, p.1 = 32 + 8 *
   intro p hp
   simp only [ptWords, ptTail, List.mem_cons, List.mem_map, List.mem_range] at hp
   rcases hp with rfl | rfl | rfl | ⟨j, hj, rfl⟩
-  · exact ⟨0, by decide, rfl⟩
-  · exact ⟨1, by decide, rfl⟩
-  · exact ⟨2, by decide, rfl⟩
+  · exact ⟨0, by native_decide, rfl⟩
+  · exact ⟨1, by native_decide, rfl⟩
+  · exact ⟨2, by native_decide, rfl⟩
   · exact ⟨j + 3, by omega, by simp only; omega⟩
 
 /-- The frame holds the challenge followed by the necessary zero coordinates. -/
@@ -83,11 +83,11 @@ theorem ewsAt_pt {d : DataMem} {b : BitVec 64} {ch : EW} (h : Bus.FrameWords d b
     exact ⟨word _ (3 * i) (by omega) (by omega), word _ (3 * i + 1) (by omega) (by omega),
       word _ (3 * i + 2) (by omega) (by omega)⟩
 
-theorem le_squeeze : 896 + squeezeStack ≤ publicInputPhaseStack := by decide
-theorem le_mle : 896 + mleStack ≤ publicInputPhaseStack := by decide
-theorem le_push : 896 + pushClaimStack ≤ publicInputPhaseStack := by decide
-theorem le_place : 896 + layoutWPlacementStack ≤ publicInputPhaseStack := by decide
-theorem le_N : 896 ≤ publicInputPhaseStack := by decide
+theorem le_squeeze : 896 + squeezeStack ≤ publicInputPhaseStack := by native_decide
+theorem le_mle : 896 + mleStack ≤ publicInputPhaseStack := by native_decide
+theorem le_push : 896 + pushClaimStack ≤ publicInputPhaseStack := by native_decide
+theorem le_place : 896 + layoutWPlacementStack ≤ publicInputPhaseStack := by native_decide
+theorem le_N : 896 ≤ publicInputPhaseStack := by native_decide
 
 /-- Two disjoint subranges of the frame have disjoint addresses. -/
 theorem local_apart {m : MachineData} (h : 896 ≤ m.regs.SP.toNat) {o n p l : Nat}
@@ -122,21 +122,21 @@ theorem mle_call
         (fun q ↦ InRange (stackBelow st.data mleStack) mleStack q ∨ InRange (base m1 896 + 776#64) 24 q) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hl0 := Bus.local_ok (o := 776) (n := 24) hS le_mle (by decide) hfr.kept hfr.sp
-  have hl2 := Bus.local_ok (o := 800) (n := 48) hS le_mle (by decide) hfr.kept hfr.sp
-  have hl4 := Bus.local_ok (o := 8) (n := 24) hS le_mle (by decide) hfr.kept hfr.sp
+  have hl0 := Bus.local_ok (o := 776) (n := 24) hS le_mle (by native_decide) hfr.kept hfr.sp
+  have hl2 := Bus.local_ok (o := 800) (n := 48) hS le_mle (by native_decide) hfr.kept hfr.sp
+  have hl4 := Bus.local_ok (o := 8) (n := 24) hS le_mle (by native_decide) hfr.kept hfr.sp
   have hN : 896 ≤ m1.regs.SP.toNat := le_trans le_N hS.2.1
   have hpre : MleOfMultilinearEvalPre st.data := by
-    refine ⟨hfr.stackOk hS rfl le_mle, UInt64.toNat_inj.mp (h1.trans h3.symm), by rw [h5]; decide,
+    refine ⟨hfr.stackOk hS rfl le_mle, UInt64.toNat_inj.mp (h1.trans h3.symm), by rw [h5]; native_decide,
       ?_, ?_, ?_, ?_, ?_, ?_⟩
     · unfold SliceOk; rw [h2, h3]; exact hl2
     · unfold SliceOk; rw [h4, h5]; exact hl4
     · rw [h0]; exact hl0.1
     · rw [h0]; exact hl0.2
-    · rw [h0, h2, h3]; exact local_apart hN (by decide) (by decide) (.inl (by decide))
-    · rw [h0, h4, h5]; exact local_apart hN (by decide) (by decide) (.inr (by decide))
+    · rw [h0, h2, h3]; exact local_apart hN (by native_decide) (by native_decide) (.inl (by native_decide))
+    · rw [h0, h4, h5]; exact local_apart hN (by native_decide) (by native_decide) (.inr (by native_decide))
   refine Bus.Gkr.Fr.callLocal (o := 776) (n := 24) hfr hS.2.1 le_mle keep_callee
-    (by decide) (by decide) (fun _ h ↦ h.elim) (fun _ h ↦ .inr h) hmle hpc hpre ?_
+    (by native_decide) (by native_decide) (fun _ h ↦ h.elim) (fun _ h ↦ .inr h) hmle hpc hpre ?_
     fun m2 hfr2 hq hcs hs ↦ ?_
   · intro m' hq
     have hs := hq.2.1

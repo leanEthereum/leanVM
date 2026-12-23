@@ -49,7 +49,7 @@ theorem tablePhase_spec (hp : Placed code k)
     tstate_keep c (fun _ h ↦ c.inRange_frame (Bus.Written.inRange rfl c.noWrap_fr hmem0 h))
       hts0 (hm0.kept hwf) (hm0.sameOutside hwf)
   have hle_q : 176 + squeezeStack ≤ tablePhaseStack := by unfold tablePhaseStack; omega
-  refine squeeze_call (o := 8) c hsq hf0 hor hle_q keep_callee (by decide) (by decide) hof
+  refine squeeze_call (o := 8) c hsq hf0 hor hle_q keep_callee (by native_decide) (by native_decide) hof
     (fun _ h ↦ .inl h) hpc (reg_ptr hm0 g0) (congrArg UInt64.toBitVec (Bus.Gkr.reg_of hm0 g1)) hts1
     fun mq hfq htsq hξ hcsq _ ↦ ?_
   have hxq : Args m0 mq := ⟨(hcsq .X19 rfl).trans (Bus.Gkr.reg_of hm0 g19),
@@ -57,10 +57,10 @@ theorem tablePhase_spec (hp : Placed code k)
     (hcsq .X22 rfl).trans (Bus.Gkr.reg_of hm0 g22)⟩
   -- The powers buffer is zeroed without changing the saved challenge or transcript.
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfq (b1_in_code.trans hp.1 (by simp [b1])) run_b1 rfl rfl
-    (by decide) (by decide) fun stz hfz hdz hmz hpcz ↦ ?_
+    (by native_decide) (by native_decide) fun stz hfz hdz hmz hpcz ↦ ?_
   obtain ⟨hkz, gz0, gz2⟩ := ok_b1
   rw [Bus.after_eq run_b1] at hkz gz0 gz2
-  refine memset_call (o := 32) (n := 72) hms hS hfz N_ge keep_callee (by decide) (by decide)
+  refine memset_call (o := 32) (n := 72) hms hS hfz N_ge keep_callee (by native_decide) (by native_decide)
     hof hpcz (reg_ptr hmz gz0) (congrArg BitVec.toNat (Bus.Gkr.reg_lit hmz gz2))
     fun mz hfrz _ hcsz hsz hkzmem ↦ ?_
   have hx : Args m0 mz := ⟨
@@ -72,9 +72,9 @@ theorem tablePhase_spec (hp : Placed code k)
     refine NativeRustcVm.BytesAt.of_sameOutside (by rw [hdz]; exact hξ) hsz fun i hi ↦ ?_
     rw [NativeRustcVm.length_ewBytes] at hi
     rw [loc, NativeRustcVm.addr_add_add]
-    exact Bus.Gkr.not_loc (by omega) (by decide) (show 8 + i < 176 by omega) (.inl (by omega))
+    exact Bus.Gkr.not_loc (by omega) (by native_decide) (show 8 + i < 176 by omega) (.inl (by omega))
   have htsz : TStateAt mz.dmem m0.regs.X0.toBitVec a { s with sponge := s.sponge.squeeze.2 } :=
-    tstate_keep c (fun _ h ↦ local_in_stack c (by decide) h) (by rwa [hdz])
+    tstate_keep c (fun _ h ↦ local_in_stack c (by native_decide) h) (by rwa [hdz])
       hkzmem hsz
   exact tail hp hpow hdot hsum hpre hfrz hx hξz htsz
 

@@ -81,7 +81,7 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
   set mu := logN - s.alphas.length with hmu
   have h1 := RunsTo.toW (runsTo_readN F fold) R
   rw [hfl] at h1
-  have hb1 : Whir.queryGrindingBits ≠ 0 := by decide
+  have hb1 : Whir.queryGrindingBits ≠ 0 := by native_decide
   have h2 := RunsToG.toW (runsToG_grind hb1 _ nn hok1) R
   set S := (F.absorbAll fold dsObserve).nonceState nn with hS
   have h3 : RunsW (Fs.CarriesGround S (challengeOf S))

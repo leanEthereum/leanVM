@@ -80,7 +80,7 @@ theorem exit19 (hp : Placed code k) (h : ProgramBlockValuePre m0) {s : St} {st :
     · exact ⟨_, h13, rfl⟩
     · exact ⟨_, h14, rfl⟩
     · exact ⟨_, h15, rfl⟩
-  · have w0 := wordAt_write hm (r := 2) (o := 0) rfl (by decide)
+  · have w0 := wordAt_write hm (r := 2) (o := 0) rfl (by native_decide)
       fun u hu ↦ by rw [Nat.zero_add]; exact htag u hu
     rw [off, NativeRustcVm.addr_add_zero] at w0
     rcases hI with ⟨hn, h6⟩ | ⟨v, n, hs, h6, hv, -⟩
@@ -131,9 +131,9 @@ omit [Host] in
 theorem out21 [Labels] {m m' : MachineData} {s : St}
     (hm : Match (envS m0 m 144 (rs0 m0) (vv m0 s) 0) (after b22 t21) m') :
     EWAt m'.dmem (off (oA m0) 8) (ewArg s.b0 s.b1 s.b2) := by
-  have w8 := wordAt_write hm (r := 2) (o := 8) rfl (by decide) fun u hu ↦ (f_outW u hu).1
-  have w16 := wordAt_write hm (r := 2) (o := 16) rfl (by decide) fun u hu ↦ (f_outW u hu).2.1
-  have w24 := wordAt_write hm (r := 2) (o := 24) rfl (by decide) fun u hu ↦ (f_outW u hu).2.2
+  have w8 := wordAt_write hm (r := 2) (o := 8) rfl (by native_decide) fun u hu ↦ (f_outW u hu).1
+  have w16 := wordAt_write hm (r := 2) (o := 16) rfl (by native_decide) fun u hu ↦ (f_outW u hu).2.1
+  have w24 := wordAt_write hm (r := 2) (o := 24) rfl (by native_decide) fun u hu ↦ (f_outW u hu).2.2
   refine NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_, ?_⟩
   · rw [off, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add]
     exact w16

@@ -76,8 +76,8 @@ public theorem exit_b2 : exec b2 bodyS = some (after b2 bodyS, .ret) :=
 public theorem ok_b0 : keeps tsS (after b0 tsS) = true ∧ (after b0 tsS).mem = [] ∧
     (after b0 tsS).reg .X8 = some (.bin .sub .W64 (.load 0 376 8) (.lit 32)) ∧
     (∀ r ∈ allXRegs, r ≠ .X8 → (after b0 tsS).reg r = tsS.reg r) := by
-  decide +kernel
-public theorem body_b2 : BodyOk (after b2 bodyS) := by decide +kernel
-public theorem none_b1 : NoneOk (after b1 noneS) := by decide +kernel
+  native_decide
+public theorem body_b2 : BodyOk (after b2 bodyS) := by native_decide
+public theorem none_b1 : NoneOk (after b1 noneS) := by native_decide
 
 end NativeRustcVmArm.Transcript.BackDigest

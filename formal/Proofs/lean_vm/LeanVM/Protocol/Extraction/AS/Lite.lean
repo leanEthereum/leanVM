@@ -41,10 +41,10 @@ def tableWidthsL : List ℕ := [15, 15, 8, 15, 14, 137]
 /-- The tables' push counts. -/
 def pushCountsL : List ℕ := [5, 5, 3, 5, 6, 32]
 
-theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
+theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by native_decide
 
 theorem pushCountsL_eq : tables.map (fun t ↦ t.flushes.push.length) = pushCountsL := by
-  decide +kernel
+  native_decide
 
 /-- The skeleton of the first `k` tables' reads. -/
 def skTablesL (k : ℕ) : List Op := (tableWidthsL.take k).flatMap fun w ↦ List.replicate w .read

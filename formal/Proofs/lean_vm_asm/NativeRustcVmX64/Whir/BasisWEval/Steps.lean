@@ -271,7 +271,7 @@ theorem tag_false [Labels] {d : MachineData} {rest : List (BitVec 64 × Nat)} {r
       show NativeRustcVm.WordAt d.dmem (off (fb m0) 200) 1
       exact h)
   simp only [cTag, SBool.eval, Sym.eval, this]
-  decide
+  native_decide
 theorem In.cScale [Labels] (h : In m0 ba b v) {d : MachineData} {j : Nat}
     (hr : reg d .rbp = sA ba (min j ba.count)) (hc : reg d .rcx = sA ba ba.count) :
     cScale.eval (envB m0 d [] 0) = decide (ba.count ≤ j) := by
@@ -321,8 +321,8 @@ theorem Outer.block [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (Bit
     (hmid : MidOk 336 o' slots S = true) {ls : List Nat} (hmiss : missWs ls S = true)
     (h32 : 32 ∈ ls) (h64 : 64 ∈ ls) (h232 : 232 ∈ ls) : Outer m0 ba o' d' := by
   have hw := missWs_spec hmiss
-  exact ⟨hb, h.w32.block hwf hm hmid (by decide) (hw _ h32),
-    h.w64.block hwf hm hmid (by decide) (hw _ h64), h.w232.block hwf hm hmid (by decide) (hw _ h232)⟩
+  exact ⟨hb, h.w32.block hwf hm hmid (by native_decide) (hw _ h32),
+    h.w64.block hwf hm hmid (by native_decide) (hw _ h64), h.w232.block hwf hm hmid (by native_decide) (hw _ h232)⟩
 
 theorem Outer.nil [Labels] {o o' : Nat} {d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (h : Outer m0 ba o d) (hf : Fb m0 o' d')
@@ -335,8 +335,8 @@ theorem Outer.call {o o' c lo len : Nat} {d d' : MachineData} (h : Outer m0 ba o
     (hk : ∀ j, c ≤ j → j < 336 + 8 → (j < lo ∨ lo + len ≤ j) →
       d'.dmem.get? (off (fb m0) j) = d.dmem.get? (off (fb m0) j))
     (hc : c ≤ 32) (hlo : 80 ≤ lo) (hhi : lo + len ≤ 232) : Outer m0 ba o' d' :=
-  ⟨h.base.call hf hk (by omega) (.inl hlo), h.w32.call hk hc (by decide) (.inl (by omega)),
-    h.w64.call hk (by omega) (by decide) (.inl (by omega)), h.w232.call hk (by omega) (by decide) (.inr hhi)⟩
+  ⟨h.base.call hf hk (by omega) (.inl hlo), h.w32.call hk hc (by native_decide) (.inl (by omega)),
+    h.w64.call hk (by omega) (by native_decide) (.inl (by omega)), h.w232.call hk (by omega) (by native_decide) (.inr hhi)⟩
 
 /-- A cubic element at a frame offset above the callee's return word. -/
 theorem In.localArg [Labels] (h : In m0 ba b v) {d : MachineData} {c o : Nat} (hf : Fb m0 c d)
@@ -372,14 +372,14 @@ theorem In.mul_call [Host] (h : In m0 ba b v)
   have hP : EWMulPre st.data := by
     unfold EWMulPre
     rw [hrdi, hrsi, hrdx]
-    exact ⟨h.stackOk_at hf (by decide) hle, h.localArg hf ho.1 (by omega) hle,
+    exact ⟨h.stackOk_at hf (by native_decide) hle, h.localArg hf ho.1 (by omega) hle,
       h.localArg hf ha.1 ha.2 hle, h.localArg hf hb.1 hb.2 hle⟩
   have hslt (p : Nat × Reg64) (hp : p ∈ slots) : 16 ≤ p.1 ∧ o + 24 ≤ p.1 ∧ p.1 + 8 ≤ 336 := by
     have hg := (by decide : ∀ p ∈ slots, 288 ≤ p.1) p hp
     have hl := slots_le p hp
     exact ⟨by omega, by omega, hl⟩
   refine Fr.call (c := 16) (Nc := ewMulStack) (lo := o) (len := 24)
-    (X := NativeRustcVm.InRange (off (fb m0) o) 24) h.stackOk N_ge (by decide) hle hslt (by omega)
+    (X := NativeRustcVm.InRange (off (fb m0) o) 24) h.stackOk N_ge (by native_decide) hle hslt (by omega)
     (fun _ hx ↦ hx.elim) (fun _ hq ↦ .inr hq) hmul hf hpc hP
     (fun _ hq ↦ ⟨fun q hq' ↦ hq.2.1 q (by
       rw [hrdi]; exact fun hq'' ↦ hq' (hq''.elim Or.inr Or.inl)), hq.2.2⟩)

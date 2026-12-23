@@ -42,7 +42,7 @@ private theorem ofLittleEndian_byte (d : List UInt8) (j : Nat) :
       have : ofLittleEndian (x :: d) / 2 ^ (8 * (j + 1)) = ofLittleEndian d / 2 ^ (8 * j) := by
         rw [show 8 * (j + 1) = 8 + 8 * j by omega, Nat.pow_add, ← Nat.div_div_eq_div_mul]
         simp only [ofLittleEndian, List.foldr_cons]
-        rw [show (2 : Nat) ^ 8 = 256 from rfl, Nat.add_mul_div_left _ _ (by decide),
+        rw [show (2 : Nat) ^ 8 = 256 from rfl, Nat.add_mul_div_left _ _ (by native_decide),
           Nat.div_eq_of_lt hx, Nat.zero_add]
       rw [this, ih]; simp
 
@@ -95,7 +95,7 @@ private theorem truncate_ofNat (N : Nat) :
   apply BitVec.eq_of_toNat_eq
   simp only [HashSig.truncateHash, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat,
     Nat.shiftRight_zero, HashSig.digestBits]
-  exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide))
+  exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by native_decide))
 
 private theorem keccakHash_eq (x : List UInt8) :
     Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 x) =
@@ -104,7 +104,7 @@ private theorem keccakHash_eq (x : List UInt8) :
 private theorem valueBytesOf_truncate_keccak (x : List UInt8) :
     valueBytesOf (HashSig.truncateHash (BitVec.ofNat 256 (ofLittleEndian (keccak x)))) = (keccak x).take 20 := by
   rw [truncate_ofNat]
-  exact littleEndianBytes_ofNat 20 _ (by rw [length_keccak]; decide)
+  exact littleEndianBytes_ofNat 20 _ (by rw [length_keccak]; native_decide)
 
 private theorem valueBytesOf_th (P : BitVec 160) (A x : List UInt8) :
     valueBytesOf (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A x)) = HashSig.th (valueBytesOf P) A x := by
@@ -205,8 +205,8 @@ private theorem valueBytesOf_inj {a b : HashSig.Digest} (h : valueBytesOf a = va
       simp only [show n % 8 < 8 by omega, decide_true, Bool.true_and]
       congr 1; omega
     rw [key, key b.toNat, e]
-  · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) (by omega))),
-      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hb (Nat.pow_le_pow_right (by decide) (by omega)))]
+  · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le ha (Nat.pow_le_pow_right (by native_decide) (by omega))),
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hb (Nat.pow_le_pow_right (by native_decide) (by omega)))]
 
 private theorem ofLittleEndian_lt (d : List UInt8) : ofLittleEndian d < 256 ^ d.length := by
   induction d with

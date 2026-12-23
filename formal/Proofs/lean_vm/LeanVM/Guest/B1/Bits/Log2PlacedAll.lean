@@ -30,10 +30,10 @@ open LeanVM.Protocol.Verifier (gen)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem loop_lce_L0 : coreProgram.loop fn_idx% «log2_ceil_in_the_exponent__L0_L34» = false := by
-  rw [Program.loop_of_find? find_lce_L0]; decide +kernel
+  rw [Program.loop_of_find? find_lce_L0]; native_decide
 
 theorem loop_lce_L16 : coreProgram.loop fn_idx% «log2_ceil_in_the_exponent__L16_L34» = false := by
-  rw [Program.loop_of_find? find_lce_L16]; decide +kernel
+  rw [Program.loop_of_find? find_lce_L16]; native_decide
 
 /-- **`log2_ceil_in_the_exponent__L0_L34`, placed, bounded and exact.** -/
 theorem log2_L0_completeAtBE (κ : ℕ) (hκ6 : 6 ≤ κ) (N sqE : ℕ) (hN : N < 2 ^ 34)

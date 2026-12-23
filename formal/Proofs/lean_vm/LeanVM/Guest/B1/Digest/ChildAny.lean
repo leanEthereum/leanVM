@@ -57,7 +57,7 @@ noncomputable def anMap : Map AnName := an_map%
 
 /-- **`child_claim_list_any`'s core function is linked to `anyRef`**, calls included. -/
 theorem an_linked : anMap.checkC Fn.«child_claim_list_any».core anyRef = true := by
-  decide +kernel
+  native_decide
 
 private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (Cmd AnName)) :
     ∀ l : List ℕ, (∀ x ∈ l, Cmd.CallsOk C rd (f x)) → Cmd.CallsOkArms C rd (l.map f)
@@ -68,7 +68,7 @@ theorem an_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd anyRef.bo
   refine ⟨trivial, ?_⟩
   show Cmd.CallsOk _ rd (zeroLoads (.v AnName.chain) ++ _)
   rw [Cmd.callsOk_append]
-  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+  exact ⟨Cmd.callsOk_of_noCalls _ (by native_decide), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     callsOkArms_map _ _ fun k hk => ⟨ccl_iff rd k (List.mem_range.mp hk), trivial⟩, trivial, trivial, trivial⟩
 

@@ -51,7 +51,7 @@ theorem two_pow_30 : (2 : ℕ) ^ 30 = 4 * J := by norm_num [J]
 /-- Reading the address of a cell of the image gives the cell. -/
 theorem read_img (fin : K) (n : ℕ) (hn : n < 2 ^ 30) :
     (img fin).read (addressOfIndex n) = some (img fin ⟨n, hn⟩) :=
-  MemoryImage.read_gpow (by decide) (img fin) ⟨n, hn⟩
+  MemoryImage.read_gpow (by native_decide) (img fin) ⟨n, hn⟩
 
 /-- Cell `4 j` of the image holds `g`: the operand of the `SET_CONSTANT`. -/
 theorem img_cell0 (fin : K) (j : ℕ) (hj : j < J) :
@@ -283,7 +283,7 @@ theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
   have hJ : 0 < J := by unfold J; omega
   refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 41 * J + 1⟩,
     ⟨?_, run_full prog sh⟩, ?_⟩
-  · refine ⟨by show minLogMem ≤ 30; decide, by show 30 ≤ maxLogMem; decide, ?_, ?_⟩
+  · refine ⟨by show minLogMem ≤ 30; native_decide, by show 30 ≤ maxLogMem; native_decide, ?_, ?_⟩
     · show (img prog.pcFinal).read (addressOfIndex 0) = some (E.ofLimbs g 0 0)
       have hc : img prog.pcFinal ⟨0, by norm_num⟩ = ofK g := img_cell0 prog.pcFinal 0 hJ
       rw [read_img prog.pcFinal 0 (by norm_num), hc, ofK_eq_ofLimbs]
@@ -424,7 +424,7 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
 /-- A program of `2^11` slots with the shape: `SET_CONSTANT [g^0] g` in slots `0 … 40`, the `JUMP`
 in slot `41`, and `SET_CONSTANT` elsewhere, the sentinel included. -/
 def shapeProg : LeanIsaProgram :=
-  ⟨11, by decide, fun i ↦
+  ⟨11, by native_decide, fun i ↦
     if (i : ℕ) = 41 then .jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) (ofK g)⟩
 
 /-- It has the shape. -/
@@ -438,7 +438,7 @@ theorem shapeProg_shape : Shape shapeProg where
     have h := shapeProg.fetch_gpow ⟨41, by show 41 < 2 ^ 11; norm_num⟩
     rw [h]
     simp [shapeProg]
-  big := by decide
+  big := by native_decide
 
 /-- **The row cap is load-bearing.** A program with a valid execution that no witness of
 `SatisfiedBy` represents; its run has more than `2^30` rows of some opcode, so
@@ -481,7 +481,7 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 theorem bad_trace_complete :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace :=
-  constraintCompleteness badTrace_valid (by decide)
+  constraintCompleteness badTrace_valid (by native_decide)
 
 /-- The run has one row, a `JUMP`, and none of any other opcode. -/
 theorem badTrace_runRows (op : Opcode) :
@@ -505,7 +505,7 @@ theorem bad_trace_witness_rows :
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace ∧
       (tableAt w 0).table.length = 0 ∧ (tableAt w 4).table.length = 1 := by
   obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid
-    fun op ↦ (badTrace_runRows op).trans_le (by split_ifs <;> decide)
+    fun op ↦ (badTrace_runRows op).trans_le (by split_ifs <;> native_decide)
   refine ⟨w, hs, hr, ?_, ?_⟩
   · have h := (hlen 0).trans (badTrace_runRows _)
     simp only [tableOpcode, tableOpcodes] at h
@@ -540,17 +540,17 @@ local notation "d₀" => (addressOfIndex 2047 : K)
 /-- Data whose `"mem"` table is an image's names that image, at its memory log-size `16`. -/
 example (data : ProverData K) (h : memRows data = imageRows (badImage d₀)) :
     imageOf data = ⟨16, badImage d₀⟩ :=
-  imageOf_of_memRows h (by decide)
+  imageOf_of_memRows h (by native_decide)
 
 /-- Such data has the `2^κ` rows of its image: it is well shaped. -/
 example (data : ProverData K) (h : memRows data = imageRows (badImage d₀)) :
     WellShapedData data :=
-  wellShaped_of_memRows h (by decide)
+  wellShaped_of_memRows h (by native_decide)
 
 /-- The witness of the skeletons names its image: Clean derives its `"mem"` table from the
 memory block. -/
 example (S : List Skel) (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
-    imageOf (skelWitness jumpProg badInput (badImage d₀) S (by decide) hrows).data =
+    imageOf (skelWitness jumpProg badInput (badImage d₀) S (by native_decide) hrows).data =
       ⟨16, badImage d₀⟩ :=
   imageOf_skelWitness _ _ _ _ _ _
 
@@ -560,12 +560,12 @@ example (data : ProverData K) (h : memRows data = imageRows (fun _ : Fin (2 ^ 33
     (imageOf data).1 = maxLogMem := by
   show min (Nat.log 2 (memRows data).size) maxLogMem = _
   rw [h, imageRows, Array.size_ofFn, Nat.log_pow (by norm_num)]
-  decide
+  native_decide
 
 example (data : ProverData K) (h : memRows data = imageRows (fun _ : Fin (2 ^ 33) ↦ (0 : E))) :
     (imageOf data).1 ≠ 33 := by
   show min (Nat.log 2 (memRows data).size) maxLogMem ≠ 33
   rw [h, imageRows, Array.size_ofFn, Nat.log_pow (by norm_num)]
-  decide
+  native_decide
 
 end LeanVMTests.Arithmetization.Completeness.Witness

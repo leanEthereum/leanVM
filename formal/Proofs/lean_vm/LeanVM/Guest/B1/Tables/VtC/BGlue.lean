@@ -39,7 +39,7 @@ open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 /-- No store goes through `fp_w`. -/
 theorem vtSL_no13 : vtSL.all (fun a ↦ match a with
     | .load _ p _ => !decide (p = .n (val% «verify_tables» "fp_w"))
-    | _ => true) = true := by decide +kernel
+    | _ => true) = true := by native_decide
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}

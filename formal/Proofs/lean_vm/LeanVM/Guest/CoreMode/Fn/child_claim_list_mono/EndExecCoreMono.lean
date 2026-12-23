@@ -134,7 +134,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     rw [hg1, hm5, gen_pow_eq_ofK]
     exact rep_of hcap
   have hb : ∀ i < G, cmGap + cmStride * i < CoreMode.GB := fun i hi ↦ by
-    have : cmGap + cmStride * 135 < CoreMode.GB := by decide
+    have : cmGap + cmStride * 135 < CoreMode.GB := by native_decide
     have := Nat.mul_le_mul_left cmStride (show i ≤ 135 by omega)
     omega
   have hrdw : ∀ jj < G, ∃ o < L, vw (setG σ gs) cmEnt * ((List.range (jj + 1)).map fun i =>
@@ -145,7 +145,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (cmGap + cmStride * i) ^ claimCells) =
         (List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells :=
       List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
-    rw [hσ' _ (by decide), hp]
+    rw [hσ' _ (by native_decide), hp]
     exact he
   match x, hx with
   | .sub c q, hx =>
@@ -184,10 +184,10 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   have hlim : CoreMode.rep ((idxC (.val (valf% «child_claim_list_mono_last» "limit_g"))).valW (vw (setG σ gs))) =
       some L := by
     simp only [idxC, valW_baseC]
-    rw [hσ' _ (by decide), hlim3, gen_pow_eq_ofK]
+    rw [hσ' _ (by native_decide), hlim3, gen_pow_eq_ofK]
     exact rep_of hcap
   have hb : ∀ i < k, mlGap + mlStride * i < CoreMode.GB := fun i hi ↦ by
-    have : mlGap + mlStride * 16 < CoreMode.GB := by decide
+    have : mlGap + mlStride * 16 < CoreMode.GB := by native_decide
     have := Nat.mul_le_mul_left mlStride (show i ≤ 16 by omega)
     omega
   have hrdw : ∀ jj < k, ∃ o < L, vw (setG σ gs) mlEnt * ((List.range (jj + 1)).map fun i =>
@@ -198,7 +198,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (mlGap + mlStride * i) ^ claimCells) =
         (List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i)) ^ claimCells :=
       List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
-    rw [hσ' _ (by decide), hp]
+    rw [hσ' _ (by native_decide), hp]
     exact he
   match x, hx with
   | .sub c q, hx =>
@@ -267,7 +267,7 @@ theorem mlGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
     simp only [CoreMode.LinkW, show (5 : ℕ) ≠ 0 by omega, ↓reduceIte, CoreMode.slotW, pow_zero]
     rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp [hlen]), List.getElem?_map, hp3]
     simp only [Option.map_some, Option.getD_some]
-    rw [hm5, setG_eq (show (V.n (valf% «child_claim_list_mono_last» "limit_g")).idx < CoreMode.GB by decide)]
+    rw [hm5, setG_eq (show (V.n (valf% «child_claim_list_mono_last» "limit_g")).idx < CoreMode.GB by native_decide)]
     simp
 
 end

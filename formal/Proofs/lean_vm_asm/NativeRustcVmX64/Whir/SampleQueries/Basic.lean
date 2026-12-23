@@ -90,7 +90,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m d d' : MachineData}
 omit [Labels] in
 theorem hF : 144 ≤ sampleQueriesStack := Nat.le_add_right _ _
 omit [Labels] in
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by native_decide
 
 theorem stack (h : SampleQueriesPre a s m) : StackOk m sampleQueriesStack := h.1.1
 
@@ -194,11 +194,11 @@ theorem Challenge.frame (h : SampleQueriesPre a s m) {s' : TState} {j r L : Nat}
     (hc : Challenge m a j r s' d) : Challenge m a j r s' d' := by
   have hn : (samplerFrame m).toNat + 152 ≤ 2 ^ 64 := (context h).fnw
   refine ⟨hf, hb.trans hc.out, hd.trans hc.dep, (context h).ts_frame hk (by omega) hs hc.ts, ?_,
-    local_keep hs hc.locJ (fun _ hi ↦ low_miss h hL (by decide) hi),
-    local_keep hs hc.locRem (fun _ hi ↦ low_miss h (by omega : L ≤ 24) (by decide) hi),
-    local_keep hs hc.locPer (fun _ hi ↦ low_miss h (by omega : L ≤ 32) (by decide) hi),
-    local_keep hs hc.locT (fun _ hi ↦ low_miss h (by omega : L ≤ 40) (by decide) hi),
-    local_keep hs hc.locFuel (fun _ hi ↦ low_miss h (by omega : L ≤ 48) (by decide) hi)⟩
+    local_keep hs hc.locJ (fun _ hi ↦ low_miss h hL (by native_decide) hi),
+    local_keep hs hc.locRem (fun _ hi ↦ low_miss h (by omega : L ≤ 24) (by native_decide) hi),
+    local_keep hs hc.locPer (fun _ hi ↦ low_miss h (by omega : L ≤ 32) (by native_decide) hi),
+    local_keep hs hc.locT (fun _ hi ↦ low_miss h (by omega : L ≤ 40) (by native_decide) hi),
+    local_keep hs hc.locFuel (fun _ hi ↦ low_miss h (by omega : L ≤ 48) (by native_decide) hi)⟩
   apply NativeRustcVm.BytesAt.of_sameOutside hc.x hs
   intro i hi hq
   rw [NativeRustcVm.length_ewBytes] at hi
@@ -220,9 +220,9 @@ theorem Challenge.output (h : SampleQueriesPre a s m) {s' : TState} {j r : Nat}
     exact c.ofr _ (.inl hq) (inRange_off_self (by omega) (by omega))
   have ht := hc.ts.frame hk (fun q hq ↦ ⟨NativeRustcVm.Apart.not_inRange
     (outOk h).2.2.1 (outOk h).2.1 c.fp.1.2 hq, c.oa q (.inl hq)⟩) hs
-  refine ⟨hf, hb.trans hc.out, hd.trans hc.dep, ht, ?_, keep (by decide) hc.locJ,
-    keep (by decide) hc.locRem, keep (by decide) hc.locPer, keep (by decide) hc.locT,
-    keep (by decide) hc.locFuel⟩
+  refine ⟨hf, hb.trans hc.out, hd.trans hc.dep, ht, ?_, keep (by native_decide) hc.locJ,
+    keep (by native_decide) hc.locRem, keep (by native_decide) hc.locPer, keep (by native_decide) hc.locT,
+    keep (by native_decide) hc.locFuel⟩
   apply NativeRustcVm.BytesAt.of_sameOutside hc.x hs
   intro i hi hq
   rw [NativeRustcVm.length_ewBytes] at hi

@@ -43,12 +43,12 @@ theorem fail12 (hp : Placed code k) (h : P m0) {st : MachineState}
   obtain ⟨-, -, -, -, -, hk12, hall12, hw12⟩ := f_b12
   refine exec_at hk run_b12 hwf hpc hm₀ fun st' hm hpc' ↦ ?_
   rw [← after_eq run_b12] at hm
-  have hfr' := out_block h hfr hm₀ hm hwf rfl hk12 rfl (by decide) hall12
+  have hfr' := out_block h hfr hm₀ hm hwf rfl hk12 rfl (by native_decide) hall12
   refine exit14 hp h (hpc'.trans (by
     rw [show Labels.label label_10 = Host.addrOf (k + b14Offset) from
       hp.label (j := b14Offset) label_10_at])) hfr' ?_
   rw [hres]
-  have := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 0)
+  have := Match.wordAt_write hm (r := 1) (o := 0) rfl (by native_decide) (v := .lit 0)
     fun i hi ↦ by rw [Nat.zero_add]; exact hw12 i hi
   rw [NativeRustcVm.addr_add_zero] at this
   exact this
@@ -106,16 +106,16 @@ private theorem start4 (hp : Placed code k) (h : P m0) {st : MachineState}
   rw [← after_eq run_b4] at hm
   have hfr' := frame_write h hfr hm₀ hm hwf hk4 (by decide : 24 ≤ 128)
     (fun w hw ↦ ⟨(hall4 w hw).1, (hall4 w hw).2.2⟩)
-  have hout' := fword_keep h hm hwf (lo := 16) (hi := 24) (by decide) (by decide) hall4
-    (by decide) (.inl (by decide)) hout
+  have hout' := fword_keep h hm hwf (lo := 16) (hi := 24) (by native_decide) (by native_decide) hall4
+    (by native_decide) (.inl (by native_decide)) hout
   have hcur : WordAt s.data.dmem (fb m0 + BitVec.ofNat 64 16) programHeader.toUInt64 :=
-    Match.wordAt_write hm (r := 0) (o := 16) rfl (by decide) (v := .lit 5) hw4
+    Match.wordAt_write hm (r := 0) (o := 16) rfl (by native_decide) (v := .lit 5) hw4
   have hlow' := area_keep h hm hwf
-    (fun w hw ↦ ⟨(hall4 w hw).1, Nat.zero_le _, Nat.le_trans (hall4 w hw).2.2 (by decide)⟩)
+    (fun w hw ↦ ⟨(hall4 w hw).1, Nat.zero_le _, Nat.le_trans (hall4 w hw).2.2 (by native_decide)⟩)
     h.l.1 h.l.2 (by rw [NativeRustcVm.length_ewsBytes]; exact hlw) hlow
   have h23 : s.data.regs.X23.toBitVec = hA m0 := by
     show (s.data.regs.getXReg .X23).toBitVec = _
-    rw [hm.regs .X23 (.bin .add .W64 (.bin .mul .W64 (.reg .X24) (.lit 24)) (.reg .X23)) (by decide)]
+    rw [hm.regs .X23 (.bin .add .W64 (.bin .mul .W64 (.reg .X24) (.lit 24)) (.reg .X23)) (by native_decide)]
     sym_simp
     change st.data.regs.X24.toBitVec * 24#64 + st.data.regs.X23.toBitVec = _
     rw [hx23, BitVec.add_comm]
@@ -162,7 +162,7 @@ private theorem start2 (hp : Placed code k) (h : P m0)
   rw [← after_eq run_b2] at hm
   have hfrc := frame_write h hfr hm₀ hm hwf hk2 (by decide : 16 ≤ 128) hall2
   have hout : WordAt mc.data.dmem (fb m0 + BitVec.ofNat 64 8) m0.regs.X0 := by
-    have hw := Match.wordAt_write hm (r := 0) (o := 8) rfl (by decide) (v := .ptr 1 0) hw2
+    have hw := Match.wordAt_write hm (r := 0) (o := 8) rfl (by native_decide) (v := .ptr 1 0) hw2
     simpa [Sym.eval] using hw
   have hmin := min13 (env := Env.ofMachine st.data [(fb m0, 224), (oA m0, 32)]) (n := pN m0)
     (congrArg UInt64.toNat hx4)
@@ -174,7 +174,7 @@ private theorem start2 (hp : Placed code k) (h : P m0)
   have a1 : mc.data.regs.X1.toNat = lowN m0 := (congrArg BitVec.toNat (hm.regs .X1 _ rfl)).trans hminN
   have a2 : mc.data.regs.X2 = m0.regs.X5 := (UInt64.toBitVec_inj.mp (hm.regs .X2 _ rfl)).trans hx5
   have a3 : mc.data.regs.X3 = m0.regs.X6 := (UInt64.toBitVec_inj.mp (hm.regs .X3 _ rfl)).trans hx6
-  have hle : 224 + eqKernelScaledStack ≤ NE := by decide
+  have hle : 224 + eqKernelScaledStack ≤ NE := by native_decide
   have hlp : 24 * lowN m0 ≤ 24 * pN m0 := Nat.mul_le_mul_left _ lowN_le_pN
   have hptc : SliceOk mc.data mc.data.regs.X0 mc.data.regs.X1 eqKernelScaledStack := by
     unfold SliceOk
@@ -209,7 +209,7 @@ private theorem start2 (hp : Placed code k) (h : P m0)
     have he := point_same h hfrc (j := 0) (c := lowN m0) (by simp)
     simp only [Nat.mul_zero, NativeRustcVm.addr_add_zero] at he
     rwa [he] at hlow
-  have hout' := word_call_keep h hfrc hle (o := 8) (by decide)
+  have hout' := word_call_keep h hfrc hle (o := 8) (by native_decide)
     (R := fun p ↦ InRange (lA m0) nL p ∨ InRange (sA m0) nS p)
     (NativeRustcVm.SameOutside.mono hsame (fun _ hg ↦
       hg.elim (fun h' ↦ .inl (.inl h')) (fun h' ↦ h'.elim (fun h' ↦ .inl (.inr h')) .inr)))
@@ -277,7 +277,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
   have hx5 : st1.data.regs.X5 = m0.regs.X5 := Match.reg_eq hm0 hm1 (r := .X5) rfl rfl
   have hx6 : st1.data.regs.X6 = m0.regs.X6 := Match.reg_eq hm0 hm1 (r := .X6) rfl rfl
   rw [show ((Env.ofMachine m0 [(fb m0, 224)]).regs XReg.X4).ult 64#64 = decide (pN m0 < 64) from
-    toBitVec_ult_ofNat (w := m0.regs.X4) (n := 64) (by decide)] at hpc1
+    toBitVec_ult_ofNat (w := m0.regs.X4) (n := 64) (by native_decide)] at hpc1
   by_cases h64 : pN m0 < 64
   swap
   · simp only [h64, decide_false, Bool.not_false, ↓reduceIte] at hpc1

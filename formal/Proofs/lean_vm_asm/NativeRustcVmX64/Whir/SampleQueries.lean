@@ -23,12 +23,12 @@ private theorem guard (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       d.pc = (if r = 0 then Labels.label label_14 else Host.addrOf (k + b6Offset)) ∧
       Outer m a s0 j r s qs d.data) st := by
   have hwf : (frameEnv m st.data 144 []).WF := (context h).wf0 hh.body.fr.kept
-  refine exec_at (Transcript.infix_of b5_in_code (by decide) hp) run_b5 hwf (fun _ hl ↦ nomatch hl)
+  refine exec_at (Transcript.infix_of b5_in_code (by native_decide) hp) run_b5 hwf (fun _ hl ↦ nomatch hl)
     (hpc.trans (hp.label label_4_at)) hh.body.mid fun d hm hpc' ↦ .done _ ?_
   rw [← after_eq run_b5] at hm
-  obtain ⟨hb, hd⟩ := noWrites h hh.body hwf hm (by decide) (by decide)
+  obtain ⟨hb, hd⟩ := noWrites h hh.body hwf hm (by native_decide) (by native_decide)
   have keep : ∀ t ∈ [Reg64.rbx, .r15, .rbp, .r12, .r13, .rax, .rcx, .r14], reg d.data t = reg st.data t :=
-    fun t ht ↦ hm.regs _ _ (kept_spec (by decide) ht)
+    fun t ht ↦ hm.regs _ _ (kept_spec (by native_decide) ht)
   refine ⟨?_, ⟨hb,
     ⟨(keep .rbx (by simp)).trans hh.static.out, (keep .r15 (by simp)).trans hh.static.dep,
       (keep .rbp (by simp)).trans hh.static.regPer, (keep .r12 (by simp)).trans hh.static.fuel,

@@ -71,14 +71,14 @@ theorem sponge_tagKey_price_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * 25
   have h2 : (k <<< 8) ^^^ t < 2 ^ (64 * 26) :=
     xor_lt_pow h1 (lt_pow (show t < 2 ^ 8 by omega) (by norm_num))
   have h3 : (k <<< 8) &&& t < 2 ^ (64 * 26) := lt_of_le_of_lt Nat.and_le_left h1
-  have := limbs_le (by decide) h1
-  have := limbs_le (by decide) h2
-  have := limbs_le (by decide) h3
-  have := limbs_le (by decide) (xor_lt_pow h2 h3)
-  have := limbs_le (m := 26) (by decide) (lt_pow hk (by norm_num))
-  have := limbs_le (m := 1) (by decide) (lt_pow (show t < 2 ^ 8 by omega)
+  have := limbs_le (by native_decide) h1
+  have := limbs_le (by native_decide) h2
+  have := limbs_le (by native_decide) h3
+  have := limbs_le (by native_decide) (xor_lt_pow h2 h3)
+  have := limbs_le (m := 26) (by native_decide) (lt_pow hk (by norm_num))
+  have := limbs_le (m := 1) (by native_decide) (lt_pow (show t < 2 ^ 8 by omega)
     (by norm_num))
-  have : limbs 8 = 1 := limbs_eq_one (by decide)
+  have : limbs 8 = 1 := limbs_eq_one (by native_decide)
   rw [Auto.LeanVM.Ram.tagKey.c0.price_eq]
   simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, body, leaf, A,
     gTagKey]
@@ -94,7 +94,7 @@ theorem unpackState_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
       (lt_of_le_of_lt (Nat.and_le_left (m := 18446744073709551615)) h1)
     have := limbs_le (m := 25) (by omega) hn
     have := limbs_le (m := 1) (by omega) (show 64 * (i : ℕ) < 2 ^ 64 by omega)
-    have : limbs 18446744073709551615 = 1 := limbs_eq_one (by decide)
+    have : limbs 18446744073709551615 = 1 := limbs_eq_one (by native_decide)
     have := op_le_word (o := .multiply) (a := 64) (b := i) (by omega) (by omega)
     have e1 : op .shiftRight n (64 * (i : ℕ)) ≤ 43 := by
       simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
@@ -124,17 +124,17 @@ theorem fwdD_price_le {d : Dict} (hd : FwdOK d) (x : KeccakState) :
     fwdD.c0.price d x ≤ 22000 := by
   have hx := packState_lt x
   have hp := packLanes_price_le x.toList (by simp)
-  have ht := sponge_tagKey_price_le (t := tagFwd) (by decide) hx
+  have ht := sponge_tagKey_price_le (t := tagFwd) (by native_decide) hx
   have hg := dictGet_le (k := tagKey tagFwd (packState x))
-    (lt_pow_of_le (tagKey_succ_le (by decide) hx) (by norm_num [keyLimbs]))
+    (lt_pow_of_le (tagKey_succ_le (by native_decide) hx) (by norm_num [keyLimbs]))
   have hv : d.get (tagKey tagFwd (packState x)) < 2 ^ (64 * 26) :=
     lt_pow_of_le (hd (packState x)) (by norm_num)
   have l1 := limbs_le (by omega) hv
   have l2 := limbs_le (by omega) (lt_of_le_of_lt (Nat.sub_le _ 1) hv)
   have l3 := limbs_le (m := 26) (by omega)
     (show d.get (tagKey tagFwd (packState x)) ^^^ 0 < _ by rw [Nat.xor_zero]; exact hv)
-  have : limbs 0 = 1 := limbs_eq_one (by decide)
-  have : limbs 1 = 1 := limbs_eq_one (by decide)
+  have : limbs 0 = 1 := limbs_eq_one (by native_decide)
+  have : limbs 1 = 1 := limbs_eq_one (by native_decide)
   have e1 : op .equal (d.get (tagKey tagFwd (packState x))) 0 ≤ 47 := by
     simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
   have e2 : op .truncatedSubtract (d.get (tagKey tagFwd (packState x))) 1 ≤ 44 := by
@@ -237,7 +237,7 @@ theorem absorbD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK sp) (
   have h1 := (length_le sp.pending (by have := h.1; omega)).trans (loop_mono h.1 le_rfl)
   have h2 := (append_le [(x, tag)] sp.pending).trans (loop_mono h.1 le_rfl)
   have h3 := op_le_word (o := .equal) (a := sp.pending.length) (b := rateScalars)
-    (by have := h.1; omega) (by decide)
+    (by have := h.1; omega) (by native_decide)
   have h4 := duplexD_price_le hd h
   rw [absorbD.c0.price_eq]
   split_ifs
@@ -303,7 +303,7 @@ theorem absorbNonceD_price_le {d : Dict} (hd : FwdOK d) {sp : Sponge} (h : SpOK 
   rw [absorbNonceD.c0.price_eq]
   rcases hv : absorbD d sp n dsPowNonce with _ | v
   · dsimp only; kit_omega [sponge_atoms]
-  · have := duplexD_price_le hd (spOK_of_absorbD h (by decide) hv)
+  · have := duplexD_price_le hd (spOK_of_absorbD h (by native_decide) hv)
     dsimp only
     rcases duplexD d v with _ | w <;> dsimp only
     · kit_omega [sponge_atoms]
@@ -349,7 +349,7 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
         · simp [skelReplayD, ht, hg, hv] at h
         · simp only [skelReplayD, ht, hg, hv, Option.map_eq_some_iff] at h
           obtain ⟨r', h', rfl⟩ := h
-          exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbD h0 (by decide) hv)
+          exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbD h0 (by native_decide) hv)
       · simp [skelReplayD, ht, hg] at h
     | sample =>
       simp only [skelReplayD] at h
@@ -379,7 +379,7 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
         simp only [skelReplayD, ht0, hg, hv, hu, Option.map_eq_some_iff] at h
         obtain ⟨r', h', rfl⟩ := h
         exact skelReplayD_spOK sk _ _ r' h'
-          (spOK_of_absorbD (spOK_of_absorbD h0 (by decide) hv) (by decide) hu)
+          (spOK_of_absorbD (spOK_of_absorbD h0 (by native_decide) hv) (by native_decide) hu)
       · simp [skelReplayD, ht0, hg] at h
     | query i depth count =>
       rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
@@ -419,16 +419,16 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 /-! ## Small constants -/
 
 theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
-  have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
+  have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by native_decide)
   rw [Fin.ofNat.c0.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
     LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price input ≤ 863 := by
-  have := finOfNat4_price_le (a := 0) (by decide)
-  have := finOfNat4_price_le (a := 1) (by decide)
-  have := finOfNat4_price_le (a := 2) (by decide)
-  have := finOfNat4_price_le (a := 3) (by decide)
+  have := finOfNat4_price_le (a := 0) (by native_decide)
+  have := finOfNat4_price_le (a := 1) (by native_decide)
+  have := finOfNat4_price_le (a := 2) (by native_decide)
+  have := finOfNat4_price_le (a := 3) (by native_decide)
   rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
 
 /-! ## The bytecode's words -/
@@ -444,13 +444,13 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
   | keccak om otail ob8 ocap oout ox flags =>
     have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
-      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by native_decide)
       rw [Fin.ofNat.c1.price_eq]; price_omega
-    have := h2 0 (by decide); have := h2 1 (by decide)
-    have := finOfNat4_price_le (a := 0) (by decide)
-    have := finOfNat4_price_le (a := 1) (by decide)
-    have := finOfNat4_price_le (a := 2) (by decide)
-    have := finOfNat4_price_le (a := 3) (by decide)
+    have := h2 0 (by native_decide); have := h2 1 (by native_decide)
+    have := finOfNat4_price_le (a := 0) (by native_decide)
+    have := finOfNat4_price_le (a := 1) (by native_decide)
+    have := finOfNat4_price_le (a := 2) (by native_decide)
+    have := finOfNat4_price_le (a := 3) (by native_decide)
     have := flagBitsNat_price_le flags.toKeccakFlagBits
     have := op_le_word (o := .bitwiseAnd)
       ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))
@@ -472,7 +472,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     Nat.pow_lt_pow_right (by norm_num) (by unfold maxLogBytecode at hℓ; omega)
   have e1 : op .shiftLeft 1 prog.logSize ≤ 22 := by
     have : limbs (1 <<< prog.logSize) = 1 := limbs_eq_one (by rw [Nat.one_shiftLeft]; exact hN)
-    have : limbs 1 = 1 := limbs_eq_one (by decide)
+    have : limbs 1 = 1 := limbs_eq_one (by native_decide)
     have : limbs prog.logSize = 1 := limbs_eq_one (by unfold maxLogBytecode at hℓ; omega)
     simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval]
     price_omega
@@ -557,14 +557,14 @@ theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α �
     (h : ∀ x, pf x ≤ c) : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
       List.modifyTailIdx.go.c0.price f pf n l ≤ loop n 0 + c + step
   | 0, l, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     have := h l
     rw [List.modifyTailIdx.go.c0.price_eq]
     simp only [Nat.rec_zero, loop]
     kit_omega
   | n + 1, l, hn => by
     have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by native_decide)
     rw [List.modifyTailIdx.go.c0.price_eq]
     cases l with
     | nil => simp only [loop_succ]; simp only [loop]; kit_omega

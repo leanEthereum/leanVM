@@ -110,7 +110,7 @@ theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
   have hn : nzs = (List.range B1.Whir.ligNSizes).flatMap fun m ↦
       [(B1.openStackedName m, V.n B1.Whir.osGTotal),
         (B1.openStackedName m, V.n (B1.Whir.osSpread (B1.Whir.osCfg m)))] := by
-    decide +kernel
+    native_decide
   intro c hc
   rw [hn] at hc
   obtain ⟨m, hm, hc⟩ := List.mem_flatMap.mp hc

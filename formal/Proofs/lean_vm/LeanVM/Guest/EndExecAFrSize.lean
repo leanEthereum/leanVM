@@ -715,9 +715,9 @@ theorem frameSize_alignA : FrameSize alignA := by
           addressOfIndex e0 * si = 1 ∧ guardOk sp' b a1 e0 = true := by
         rcases hstart with ⟨⟨h1, rfl⟩, h3⟩ | ⟨⟨h1, rfl⟩, h3⟩
         · refine ⟨0, h1, ?_, h3⟩
-          decide +kernel
+          native_decide
         · refine ⟨1, h1, ?_, h3⟩
-          decide +kernel
+          native_decide
       obtain ⟨w0, hw0, rfl⟩ := spConst_spec hsc
       have hσa0 : e.σ a0 = ofK (addressOfIndex e0) := hsp _ hw0
       -- the end at the stop cell

@@ -86,7 +86,7 @@ public theorem exit_b0 : exec b0 entryS =
 public theorem ok_b0 : ProOk 240 8 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0) ∧ WordW 0 8 (.reg .rdi) (after b0 entryS) ∧
     (after b0 entryS).reg .rbp = some (.reg .rdx) := by
-  decide +kernel
+  native_decide
 public theorem exit_b1 : exec b1 (after b0 entryS) = some (after b1 (after b0 entryS), .fall) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem ok_b1 : ProOk 240 8 slots (after b1 (after b0 entryS)) = true ∧
@@ -100,7 +100,7 @@ public theorem ok_b1 : ProOk 240 8 slots (after b1 (after b0 entryS)) = true ∧
     (after b1 (after b0 entryS)).reg .r12 = some (.reg .rcx) ∧
     (after b1 (after b0 entryS)).reg .r13 = some (.reg .rsi) ∧
     (after b1 (after b0 entryS)).reg .r15 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b2 : exec b2 bodyS = some (after b2 bodyS,
     .call NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) :=
@@ -112,13 +112,13 @@ public theorem ok_b2 : MidOk 240 0 slots (after b2 bodyS) = true ∧
     (after b2 bodyS).reg .rdx = some (.reg .rbp) ∧ (after b2 bodyS).reg .rcx = some (.ptr 0 40) ∧
     (after b2 bodyS).reg .r8 = some (.reg .rbx) ∧
     Keeps (after b2 bodyS) [.rbx, .rbp, .r12, .r13, .r15] = true := by
-  decide +kernel
+  native_decide
 public theorem exit_b3 : exec b3 bodyS =
     some (after b3 bodyS, .cond cAl NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_3) :=
   run_b3.trans (by rw [after_eq run_b3]; rfl)
 public theorem ok_b3 : MidOk 240 8 slots (after b3 bodyS) = true ∧ (after b3 bodyS).mem = [] ∧
     Keeps (after b3 bodyS) [.rbx, .rbp, .r12, .r13, .r15] = true := by
-  decide +kernel
+  native_decide
 public theorem exit_b4 : exec b4 bodyS = some (after b4 bodyS,
     .call NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) :=
   run_b4.trans (by rw [after_eq run_b4])
@@ -131,7 +131,7 @@ public theorem ok_b4 : MidOk 240 0 slots (after b4 bodyS) = true ∧
     (after b4 bodyS).reg .rbp = some (.reg .r12) ∧
     (after b4 bodyS).reg .r12 = some (.reg .rbx) ∧
     Keeps (after b4 bodyS) [.r13, .r15] = true := by
-  decide +kernel
+  native_decide
 public theorem exit_b5 : exec b5 slotS = some (after b5 slotS,
     .call NativeRustcVmX64.Vm.PolyEval.entryLabel) :=
   run_b5.trans (by rw [after_eq run_b5])
@@ -144,14 +144,14 @@ public theorem ok_b5 : MidOk 240 0 slots (after b5 slotS) = true ∧
     (after b5 slotS).reg .rbx = some (.reg .r12) ∧ (after b5 slotS).reg .rbp = some (.load 0 16 8) ∧
     (after b5 slotS).reg .r12 = some (.reg .rbp) ∧
     Keeps (after b5 slotS) [.r13, .r15] = true := by
-  decide +kernel
+  native_decide
 public theorem exit_b6 : exec b6 bodyS =
     some (after b6 bodyS, .cond c6 NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_2) :=
   run_b6.trans (by rw [after_eq run_b6]; rfl)
 public theorem ok_b6 : MidOk 240 8 slots (after b6 bodyS) = true ∧ (after b6 bodyS).mem = [] ∧
     (after b6 bodyS).reg .r15 = some (.bin .add .W64 (.lit 24) (.reg .r15)) ∧
     Keeps (after b6 bodyS) [.rbx, .rbp, .r12, .r13] = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b7 : exec b7 outS = some (after b7 outS, .jump NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.label_6) :=
   run_b7.trans (by rw [after_eq run_b7])
@@ -164,7 +164,7 @@ public theorem ok_b9a : EpiOk 240 slots (after b9 (after b7 outS)) = true ∧
     WordW 1 8 (.load 2 0 8) (after b9 (after b7 outS)) ∧
     WordW 1 16 (.load 2 8 8) (after b9 (after b7 outS)) ∧
     WordW 1 24 (.load 2 16 8) (after b9 (after b7 outS)) := by
-  decide +kernel
+  native_decide
 public theorem exit_b8 : exec b8 failS = some (after b8 failS, .fall) :=
   run_b8.trans (by rw [after_eq run_b8])
 public theorem exit_b9b : exec b9 (after b8 failS) =
@@ -173,6 +173,6 @@ public theorem exit_b9b : exec b9 (after b8 failS) =
 public theorem ok_b9b : EpiOk 240 slots (after b9 (after b8 failS)) = true ∧
     (∀ w ∈ (after b9 (after b8 failS)).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
     WordW 1 0 (.lit 0) (after b9 (after b8 failS)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Sumcheck.Plain

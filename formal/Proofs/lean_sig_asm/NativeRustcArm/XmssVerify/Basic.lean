@@ -12,6 +12,8 @@ public import NativeRustcArm.Callees
 public import NativeRustc.Xmss.SigMem
 public import Bridge.NativeRustcArm.Code.Xmss
 public import Bridge.NativeRustcArm.Code.Xmss.XmssVerify
+public meta import Bridge.NativeRustcArm.Code.Xmss
+public meta import NativeRustc.Xmss.Model
 
 /-!
 # `xmss_verify` on AArch64: its map, its frame, its regions
@@ -291,7 +293,7 @@ end Run
 /-- The table rustc's data holds at `framedContextLabel` is `FRAME`. -/
 theorem framedContext_data :
     dataAt framedContextLabel NativeRustcArm.Xmss.rodata = some frame := by
-  decide +kernel
+  native_decide
 
 /-! ## The callees and the regions -/
 

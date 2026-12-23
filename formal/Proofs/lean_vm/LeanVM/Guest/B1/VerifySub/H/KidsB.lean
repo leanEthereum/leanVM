@@ -39,7 +39,7 @@ theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)
   exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
 theorem vs_gpw_pure : coreProgram.PureIn [fn_idx% «g_power_of_word»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 /-- **`g_power_of_word`, placed, within its words.** -/
 theorem vs_gpw_completeAtB (κ : ℕ) (Lin : Main.Layout) {n : ℕ} (hn : n < 2 ^ 6) {Bg : ℕ}

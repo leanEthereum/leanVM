@@ -89,8 +89,8 @@ private theorem sample_call
   have hts : TStateAt st'.data.dmem (tA m0) a s := by
     rw [hm'.dmem_eq hwf hmem]
     exact h.ts_frame h.ts hb.fr.kept hb.fo
-  refine tsqueeze h.ctx hsq hf' (by rw [stack_eq]; decide) (fun _ h ↦ by cases h) slots_le
-    (hpc _ hc) (o := 56) (by decide) (by decide) hx0 hx1 hts fun m2 hf2 ht hc' hk' ↦ ?_
+  refine tsqueeze h.ctx hsq hf' (by rw [stack_eq]; native_decide) (fun _ h ↦ by cases h) slots_le
+    (hpc _ hc) (o := 56) (by native_decide) (by native_decide) hx0 hx1 hts fun m2 hf2 ht hc' hk' ↦ ?_
   exact cont m2 ⟨hf2, ht, hc', fun r hr ↦ (hk' r hr).trans ((rv hm' (hsaved r hr)).trans rfl)⟩
 
 private theorem atB11 {st st' : MachineData} (hb : Base cs m0 st)
@@ -136,7 +136,7 @@ theorem sample_b5 (hp : Placed code k)
     omega
   simp only [PcOk] at hpc1
   sym_simp at hpc1
-  rw [hx8, hsum, toBitVec_ult_ofNat (by decide),
+  rw [hx8, hsum, toBitVec_ult_ofNat (by native_decide),
     natCast_toUInt64_toNat (show placedOf layout cs cs.size + 2 < 2 ^ 64 by omega)] at hpc1
   have hne : ((placedOf layout cs cs.size + 2).toUInt64.toBitVec == BitVec.ofNat 64 512) =
       false := by
@@ -170,7 +170,7 @@ theorem sample_b5 (hp : Placed code k)
   sym_simp at hpc7
   have hx27 : (Env.ofMachine m2 []).regs .X27 = (placedOf layout cs cs.size + 2).toUInt64.toBitVec :=
     congrArg UInt64.toBitVec hc27
-  rw [hx27, toBitVec_ult_ofNat (by decide),
+  rw [hx27, toBitVec_ult_ofNat (by native_decide),
     natCast_toUInt64_toNat (show placedOf layout cs cs.size + 2 < 2 ^ 64 by omega)] at hpc7
   have hb7 : (decide (placedOf layout cs cs.size + 2 < 162) ||
       ((placedOf layout cs cs.size + 2).toUInt64.toBitVec == 162#64)) = true := by

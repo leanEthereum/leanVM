@@ -100,8 +100,8 @@ theorem recAt_of_recL {rd : Reader} {rb : ℕ} {cur : E} {rp : ℕ → E} {lo hi
   have l0 := row 0 0 (by simp [recL])
   have l1 := row 1 11 (by simp [recL])
   have l2 := row 2 22 (by simp [recL])
-  simp only [e, recField, ↓reduceIte, show (1 : ℕ) ≠ 0 by decide, show (2 : ℕ) ≠ 0 by decide,
-    show (2 : ℕ) ≠ 1 by decide] at l0 l1 l2
+  simp only [e, recField, ↓reduceIte, show (1 : ℕ) ≠ 0 by native_decide, show (2 : ℕ) ≠ 0 by native_decide,
+    show (2 : ℕ) ≠ 1 by native_decide] at l0 l1 l2
   exact ⟨l0, l1, l2⟩
 
 /-- **Records `lo + 1 ..= hi` from records `lo ..= hi`**, the state pointers agreeing past `lo`. -/
@@ -233,10 +233,10 @@ theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgr
   simpa using this
 
 theorem packLoop_loop {first : ℕ} (hf : first < 2) : coreProgram.loop (packLoopName first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem remLoop_loop {first : ℕ} (hf : first < 2) : coreProgram.loop (remLoopName first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem packLoop_exactOk (first : ℕ) : ExactOk (packLoopName first) := by
   unfold packLoopName
@@ -258,11 +258,11 @@ theorem packRem_run : Stmt.atom (.frameAddr (.n 56) (vRun 38 13)) ∈ packRemPre
 
 theorem pack8_kernel : pack8Pre.filterMap Main.Stmt.addrS = [(.n 363, .n 340)] ∧
     pack8Pre.filterMap Main.Stmt.allocSz = [] ∧ pack8Pre.all noLoadIte = true := by
-  decide +kernel
+  native_decide
 
 theorem packRem_kernel : packRemPre.filterMap Main.Stmt.addrS = [(.n 56, .n 38)] ∧
     packRemPre.filterMap Main.Stmt.allocSz = [] ∧ packRemPre.all noLoadIte = true := by
-  decide +kernel
+  native_decide
 
 /-- The eight-round loop's loads: the record, the state, the coordinates, the stream, the
 challenges. -/
@@ -271,7 +271,7 @@ def pack8LoadOk (q : V × ℕ) : Bool :=
     (decide (q.1 = .n 14) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 9) && decide (q.2 < 8)) ||
     (decide (q.1 = .n 15) && decide (q.2 < 16)) || (decide (q.1 = .n 13) && decide (q.2 < 8))
 
-theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := by decide +kernel
+theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := by native_decide
 
 /-- The remainder loop's loads. -/
 def packRemLoadOk (q : V × ℕ) : Bool :=
@@ -279,7 +279,7 @@ def packRemLoadOk (q : V × ℕ) : Bool :=
     (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 6) && decide (q.2 = 0)) ||
     (decide (q.1 = .n 9) && decide (q.2 < 2)) || (decide (q.1 = .n 54) && decide (q.2 = 0))
 
-theorem packRem_loads : (packRemPre.filterMap Stmt.loadS).all packRemLoadOk = true := by decide +kernel
+theorem packRem_loads : (packRemPre.filterMap Stmt.loadS).all packRemLoadOk = true := by native_decide
 
 /-! ## An iteration -/
 

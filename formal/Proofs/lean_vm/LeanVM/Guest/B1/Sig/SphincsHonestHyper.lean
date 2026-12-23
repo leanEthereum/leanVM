@@ -275,7 +275,7 @@ theorem curOut_facts (hk : (shKey pk m σ l).length = 20) (z : ℕ) :
 
 theorem acc_low {l : ℕ} (hl : l < 2) :
     (spAccEq 1 (34 + l) (shWin pk m σ l * 2 ^ (80 - 8 * l))).Sat rd (sphHonest pk m σ rd bb p) := by
-  have hw : spWrites 1 (34 + l) = true := by interval_cases l <;> decide
+  have hw : spWrites 1 (34 + l) = true := by interval_cases l <;> native_decide
   have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) (q := 1) (s := 34 + l)
     (by norm_num) (by omega) hw
   have hk : shKv pk m σ (34 + l) = shWin pk m σ l := (shWin_kv (by omega)).symm
@@ -331,7 +331,7 @@ theorem lowArm_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
 
 /-! ## The top root in the digest input's cells -/
 
-theorem hyper_frame_word : wordN spFrame0 = word (2 ^ 32 * (spFrame0 / 2 ^ 32)) 0 := by decide +kernel
+theorem hyper_frame_word : wordN spFrame0 = word (2 ^ 32 * (spFrame0 / 2 ^ 32)) 0 := by native_decide
 
 theorem shHint_rootBytes : (shHint pk m).rootBytes = shRoot pk := by
   have hR := length_shRoot (pk := pk)
@@ -368,7 +368,7 @@ theorem hyper_root_cells :
   rw [hyper_dg2, hyper_dg3, e, g2, g3]
   show ((cellsBytes [_, _]).drop (2 * (4 : Fin 8).val)).take keccakValueBytes = _
   have e1 : (shHint pk m).p 3 + 2 ^ 32 * (shHint pk m).p 4 < 2 ^ 64 := by
-    have := ho.p 3 (by decide); have := ho.p 4 (by decide); omega
+    have := ho.p 3 (by native_decide); have := ho.p 4 (by native_decide); omega
   have e2 : (shHint pk m).rt + 2 ^ 32 * (spFrame0 / 2 ^ 32) < 2 ^ 64 := by
     have := ho.rt; simp only [spFrame0]; omega
   simp only [cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf e1 ho.l0, cellBytes_cellOf ho.l1 e2,
@@ -398,7 +398,7 @@ theorem acc_top {w : ℕ} (hw : w < 3) :
     (Cmd.eq (sv (.acc 1 (36 + w))) (.add (sv (.acc 1 (35 + w)))
       (cn (spTopFold (shWin pk m σ (w + 2)) (spTopLo w) (spTopN w)))) : Cmd SphName).Sat rd
       (sphHonest pk m σ rd bb p) := by
-  have hw' : spWrites 1 (36 + w) = true := by interval_cases w <;> decide
+  have hw' : spWrites 1 (36 + w) = true := by interval_cases w <;> native_decide
   have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) (q := 1) (s := 36 + w)
     (by norm_num) (by omega) hw'
   have hk : shKv pk m σ (36 + w) = shWin pk m σ (w + 2) := by
@@ -480,7 +480,7 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
     by_cases h20 : spTopLo w + r + 1 = 20
     · rw [ite_eq_left h20, ite_eq_left h20]
       refine pathNode_row (l := 2) (by norm_num) hk (by omega) (by omega) ha hj hbit
-        (outs := [spDg2, spDg3]) (p' := 8) (by decide) ?_ hyper_root_limb2
+        (outs := [spDg2, spDg3]) (p' := 8) (by native_decide) ?_ hyper_root_limb2
       rw [h20]
       exact hroot
     · rw [ite_eq_right h20, ite_eq_right h20]

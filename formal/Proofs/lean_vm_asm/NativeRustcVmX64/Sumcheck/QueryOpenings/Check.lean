@@ -242,8 +242,8 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   refine Eventually.bind (cmp_step hp hpre b29_in_code (by simp [b29]) exit_b29 ok_b29 hpc hI.fr
     e0.1 e0.2 (hdw 0 (by omega)) hI.loc.d0) fun st1 ⟨hf1, hd1, hr1, h1⟩ ↦ ?_
   rcases h1 with ⟨hpc1, hne⟩ | ⟨hpc1, he0⟩
-  · exact fail 0 (by omega) hf1 ((hr1 .rcx (by decide) (by decide)).trans hI.rcx) hpc1 hne
-  have e1 := env hf1 hd1 (hr1 .rdx (by decide) (by decide)) (hr1 .rsi (by decide) (by decide))
+  · exact fail 0 (by omega) hf1 ((hr1 .rcx (by native_decide) (by native_decide)).trans hI.rcx) hpc1 hne
+  have e1 := env hf1 hd1 (hr1 .rdx (by native_decide) (by native_decide)) (hr1 .rsi (by native_decide) (by native_decide))
   refine Eventually.bind (cmp_step hp hpre b30_in_code (by simp [b30]) exit_b30 ok_b30
     (hpc1.trans (by rw [Nat.add_assoc, b29_next])) hf1 e1.1 e1.2 (x := top[i].digest[1]) (y := root.digest[1])
     (by rw [hd1]; exact hdw 1 (by omega)) (by unfold FW; rw [hd1]; exact hI.loc.d1))
@@ -251,9 +251,9 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hr02 : ∀ r, r ≠ .rsp → r ≠ .rdi → reg st2.data r = reg st.data r :=
     fun r h1' h2' ↦ (hr2 r h1' h2').trans (hr1 r h1' h2')
   rcases h2 with ⟨hpc2, hne⟩ | ⟨hpc2, he1⟩
-  · exact fail 1 (by omega) hf2 ((hr02 .rcx (by decide) (by decide)).trans hI.rcx) hpc2 hne
+  · exact fail 1 (by omega) hf2 ((hr02 .rcx (by native_decide) (by native_decide)).trans hI.rcx) hpc2 hne
   have hd02 := hd2.trans hd1
-  have e2 := env hf2 hd02 (hr02 .rdx (by decide) (by decide)) (hr02 .rsi (by decide) (by decide))
+  have e2 := env hf2 hd02 (hr02 .rdx (by native_decide) (by native_decide)) (hr02 .rsi (by native_decide) (by native_decide))
   refine Eventually.bind (cmp_step hp hpre b31_in_code (by simp [b31]) exit_b31 ok_b31
     (hpc2.trans (by rw [Nat.add_assoc, b30_next])) hf2 e2.1 e2.2 (x := top[i].digest[2]) (y := root.digest[2])
     (by rw [hd02]; exact hdw 2 (by omega)) (by unfold FW; rw [hd02]; exact hI.loc.d2))
@@ -261,9 +261,9 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hr03 : ∀ r, r ≠ .rsp → r ≠ .rdi → reg st3.data r = reg st.data r :=
     fun r h1' h2' ↦ (hr3 r h1' h2').trans (hr02 r h1' h2')
   rcases h3 with ⟨hpc3, hne⟩ | ⟨hpc3, he2⟩
-  · exact fail 2 (by omega) hf3 ((hr03 .rcx (by decide) (by decide)).trans hI.rcx) hpc3 hne
+  · exact fail 2 (by omega) hf3 ((hr03 .rcx (by native_decide) (by native_decide)).trans hI.rcx) hpc3 hne
   have hd03 := hd3.trans hd02
-  have e3 := env hf3 hd03 (hr03 .rdx (by decide) (by decide)) (hr03 .rsi (by decide) (by decide))
+  have e3 := env hf3 hd03 (hr03 .rdx (by native_decide) (by native_decide)) (hr03 .rsi (by native_decide) (by native_decide))
   refine Eventually.bind (cmp_step hp hpre b32_in_code (by simp [b32]) exit_b32 ok_b32
     (hpc3.trans (by rw [Nat.add_assoc, b31_next])) hf3 e3.1 e3.2 (x := top[i].digest[3]) (y := root.digest[3])
     (by rw [hd03]; exact hdw 3 (by omega)) (by unfold FW; rw [hd03]; exact hI.loc.d3))
@@ -271,7 +271,7 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hr04 : ∀ r, r ≠ .rsp → r ≠ .rdi → reg st4.data r = reg st.data r :=
     fun r h1' h2' ↦ (hr4 r h1' h2').trans (hr03 r h1' h2')
   rcases h4 with ⟨hpc4, hne⟩ | ⟨hpc4, he3⟩
-  · exact fail 3 (by omega) hf4 ((hr04 .rcx (by decide) (by decide)).trans hI.rcx) hpc4 hne
+  · exact fail 3 (by omega) hf4 ((hr04 .rcx (by native_decide) (by native_decide)).trans hI.rcx) hpc4 hne
   have hd04 := hd4.trans hd03
   have hdig : top[i].digest = root.digest := digest_eq he0 he1 he2 he3
   -- `b33`: the next node.
@@ -282,15 +282,15 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hrsi5 : reg st5.data .rsi = BitVec.ofNat 64 (40 * (i + 1)) := by
     rw [regV hm5 hR33 .rsi rfl rfl]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 40) (reg st4.data .rsi) = _
-    rw [hr04 .rsi (by decide) (by decide), hI.rsi]
+    rw [hr04 .rsi (by native_decide) (by native_decide), hI.rsi]
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [← BitVec.ofNat_add]; congr 1; omega
   have hI' : DI a s Q m0 root top sh (i + 1) st5.data := by
     refine ⟨hf5, hI.loc.of_eq hd05, by rw [hd05]; exact hI.rows, by rw [hd05]; exact hI.ts,
       by rw [hd05]; exact hI.nodes, ?_, ?_, ?_, hrsi5, htl, fun i' hi' hlt ↦ ?_⟩
-    · rw [regK hm5 hR33 .rcx rfl rfl, hr04 .rcx (by decide) (by decide)]; exact hI.rcx
-    · rw [regK hm5 hR33 .rdx rfl rfl, hr04 .rdx (by decide) (by decide)]; exact hI.rdx
-    · rw [regK hm5 hR33 .rax rfl rfl, hr04 .rax (by decide) (by decide)]; exact hI.rax
+    · rw [regK hm5 hR33 .rcx rfl rfl, hr04 .rcx (by native_decide) (by native_decide)]; exact hI.rcx
+    · rw [regK hm5 hR33 .rdx rfl rfl, hr04 .rdx (by native_decide) (by native_decide)]; exact hI.rdx
+    · rw [regK hm5 hR33 .rax rfl rfl, hr04 .rax (by native_decide) (by native_decide)]; exact hI.rax
     · rcases Nat.lt_succ_iff_lt_or_eq.mp hlt with h' | rfl
       · exact hI.ok i' hi' h'
       · exact hdig
@@ -298,8 +298,8 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
       (envQ m0 st4.data [] 0) = !decide (top.length = i + 1) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
       Env.ofMachine_regs]
-    rw [show st4.data.regs.get64 .rax = _ from (hr04 .rax (by decide) (by decide)).trans hI.rax,
-      show st4.data.regs.get64 .rsi = _ from (hr04 .rsi (by decide) (by decide)).trans hI.rsi,
+    rw [show st4.data.regs.get64 .rax = _ from (hr04 .rax (by native_decide) (by native_decide)).trans hI.rax,
+      show st4.data.regs.get64 .rsi = _ from (hr04 .rsi (by native_decide) (by native_decide)).trans hI.rsi,
       ← BitVec.ofNat_add, ofNat_eq_iff (by omega) (by omega)]
     simp only [Bool.not_inj_iff]
     rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff]
@@ -328,7 +328,7 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
       (envQ m0 st.data [] 0) = decide (top.length = 0) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
       BitVec.and_self, Env.ofMachine_regs]
-    rw [show st.data.regs.get64 .rdx = _ from hrdx, ofNat_eq_iff (by omega) (by decide)]
+    rw [show st.data.regs.get64 .rdx = _ from hrdx, ofNat_eq_iff (by omega) (by native_decide)]
   simp only [PcOk, hc27] at hpc1
   by_cases h0 : top.length = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true (decide_eq_true h0))] at hpc1

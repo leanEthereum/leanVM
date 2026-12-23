@@ -145,12 +145,12 @@ theorem update_spec (hp : Placed code k)
     · exact (hm1.regs .r13 _ rfl).trans rfl
     · exact (hm1.regs .rsp _ rfl).trans rfl
     · simp only [AllOf, pushSlots]
-      exact ⟨wordAt_write (v := .reg .rbx) (r := 0) (sz := 120) hm1 rfl (by decide) rfl,
-        wordAt_write (v := .reg .r12) (r := 0) (sz := 120) hm1 rfl (by decide) rfl,
-        wordAt_write (v := .reg .r13) (r := 0) (sz := 120) hm1 rfl (by decide) rfl,
-        wordAt_write (v := .reg .r14) (r := 0) (sz := 120) hm1 rfl (by decide) rfl,
-        wordAt_write (v := .reg .r15) (r := 0) (sz := 120) hm1 rfl (by decide) rfl,
-        wordAt_write (v := .reg .rbp) (r := 0) (sz := 120) hm1 rfl (by decide) rfl, trivial⟩
+      exact ⟨wordAt_write (v := .reg .rbx) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl,
+        wordAt_write (v := .reg .r12) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl,
+        wordAt_write (v := .reg .r13) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl,
+        wordAt_write (v := .reg .r14) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl,
+        wordAt_write (v := .reg .r15) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl,
+        wordAt_write (v := .reg .rbp) (r := 0) (sz := 120) hm1 rfl (by native_decide) rfl, trivial⟩
     · rw [chg_iff g] at hp
       have := g.s
       omega

@@ -178,17 +178,17 @@ theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW)
   · simp only [sideTabList, List.length_map, List.length_range] at hgi
     rw [loadHolds_mul_gen_pow]
     simp only [sideTabList, List.getElem_map, List.getElem_range]
-    have h0 := fun gi (h1 : gi < 9) ↦ hE.2.2.2 0 (by decide) gi (by simp [B1.sideGroupStart]) (by
+    have h0 := fun gi (h1 : gi < 9) ↦ hE.2.2.2 0 (by native_decide) gi (by simp [B1.sideGroupStart]) (by
       simpa [B1.sideGroupStart] using h1)
-    have h1 := fun gi (h1 : 9 ≤ gi) (h2 : gi < 18) ↦ hE.2.2.2 1 (by decide) gi (by
+    have h1 := fun gi (h1 : 9 ≤ gi) (h2 : gi < 18) ↦ hE.2.2.2 1 (by native_decide) gi (by
       simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
-    have h2 := fun gi (h1 : 18 ≤ gi) (h2 : gi < 24) ↦ hE.2.2.2 2 (by decide) gi (by
+    have h2 := fun gi (h1 : 18 ≤ gi) (h2 : gi < 24) ↦ hE.2.2.2 2 (by native_decide) gi (by
       simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
     interval_cases gi
     all_goals first
-      | exact h0 _ (by decide)
-      | exact h1 _ (by decide) (by decide)
-      | exact h2 _ (by decide) (by decide)
+      | exact h0 _ (by native_decide)
+      | exact h1 _ (by native_decide) (by native_decide)
+      | exact h2 _ (by native_decide) (by native_decide)
   · rw [loadHolds_mul_gen_pow]
     have := h (winTabAt + n) (by rw [length_expTableWordsW]; exact Nat.add_lt_add_left hn winTabAt)
     rw [← List.getD_eq_getElem _ 0, expTableWordsW, List.getD_append_right _ _ _ _ (by omega),
@@ -241,11 +241,11 @@ def vtAllocVars : List ℕ :=
     [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
       val% «verify_tables» "zc_peq"]
 
-theorem vtAllocVars_length : vtAllocVars.length = 130 := by decide +kernel
+theorem vtAllocVars_length : vtAllocVars.length = 130 := by native_decide
 
 /-- **The allocations, by the kernel.** -/
 theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
-    vtAllocVars.map V.n := by decide +kernel
+    vtAllocVars.map V.n := by native_decide
 
 /-- The cursor the table sumcheck's rounds start at: past the bytecode's value. -/
 noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 6))

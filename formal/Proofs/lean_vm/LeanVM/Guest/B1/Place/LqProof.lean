@@ -279,7 +279,7 @@ instance (q base folds leaf d cd mu fin : ℕ) : Decidable (LqFacts q base folds
 theorem lqTable_facts : ∀ e ∈ lqTable,
     LqFacts e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
       e.2.2.2.2.2.2.2.2 := by
-  decide +kernel
+  native_decide
 
 theorem oq_mem_of_entry {name : FnId} (h : (oqEntry name).map (·.1) = some name) :
     (name, oqLoopOf name, oqFirstOf name, oqShapeOf name) ∈ openingQueriesLoops := by

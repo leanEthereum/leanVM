@@ -42,7 +42,7 @@ theorem BodyRuns.size {xs : Array MachineValue} (pre : BodyPre L Hmax a D s dest
   rw [hp] at hA
   have hlt := hA.array_lt fun x hx ↦ Nat.lt_of_not_le fun h ↦ pre.inv.fresh x h hx
   obtain ⟨-, hsz, -⟩ := hA.array_inv
-  refine BodyRuns.regs pre (by decide) ?_ (hc.drop 1)
+  refine BodyRuns.regs pre (by native_decide) ?_ (hc.drop 1)
   code_norm hc
   rstep hc 0 a [hp, hsz]
   refine RunsTo.stop ⟨by simp, fun x hx ↦ by step_simp [], ?_⟩
@@ -66,7 +66,7 @@ theorem BodyRuns.get {xs : Array MachineValue} {i : ℕ} {dv : MachineValue}
   obtain ⟨hDp, hsz, hf⟩ := hA.array_inv
   have hp16 := pre.inv.noReg p hDp
   have h1 := pre.inv.one
-  refine BodyRuns.regs (R := rV) pre (by decide) ?_ (hc.drop 11)
+  refine BodyRuns.regs (R := rV) pre (by native_decide) ?_ (hc.drop 11)
   clear pre hA
   code_norm hc
   rstep hc 0 a [hp, hsz]
@@ -107,7 +107,7 @@ theorem BodyRuns.replicate {n : ℕ} {v : MachineValue} (pre : BodyPre L Hmax a 
   obtain ⟨h₀, hh⟩ : ∃ h₀, s.m rHP = h₀ := ⟨_, rfl⟩
   obtain ⟨w, hw⟩ : ∃ w, s.m rB = w := ⟨_, rfl⟩
   rw [hw] at hB
-  refine BodyRuns.alloc (X := rE) pre (by decide) (by decide) hroom ?_ (hc.drop 10)
+  refine BodyRuns.alloc (X := rE) pre (by native_decide) (by native_decide) hroom ?_ (hc.drop 10)
   rw [hh] at hroom hheap hDlt
   simp only [hh]
   code_norm hc
@@ -125,7 +125,7 @@ theorem BodyRuns.replicate {n : ℕ} {v : MachineValue} (pre : BodyPre L Hmax a 
     rw [hkeep₂ x (by reg_omega) (by reg_omega) (by reg_omega) (by reg_omega)]
     step_simp []
   refine RunsTo.stop ⟨by step_close [hpc₂], hrest, ?_, ?_⟩
-  · rw [hkeep₂ rE (by decide) (by decide) (by decide) (by reg_omega)]
+  · rw [hkeep₂ rE (by native_decide) (by native_decide) (by native_decide) (by reg_omega)]
     step_simp [hh, h1, hA]
     omega
   refine valRep_alloc (m₀ := s.m) hDlt (fun x hx hx' ↦ hrest x (.inr hx) (.inl hx'))
@@ -159,7 +159,7 @@ theorem BodyRuns.ofList {l : MachineValue} {xs : List MachineValue}
   obtain ⟨h₀, hh⟩ : ∃ h₀, s.m rHP = h₀ := ⟨_, rfl⟩
   have hP1 := pre.inv.static.1 1 (by have := pre.pool; omega)
   have hP2 := pre.inv.static.1 2 (by have := pre.pool; omega)
-  refine BodyRuns.alloc (X := rD) pre (by decide) (by decide) hroom ?_ (hc.drop 17)
+  refine BodyRuns.alloc (X := rD) pre (by native_decide) (by native_decide) hroom ?_ (hc.drop 17)
   rw [hh] at hroom hheap hDlt
   have hP1' := hDlt _ hP1.1
   have hP2' := hDlt _ hP2.1
@@ -170,7 +170,7 @@ theorem BodyRuns.ofList {l : MachineValue} {xs : List MachineValue}
   refine RunsTo.seq (ofList_loop (h₀ := h₀) (n := n) (H := Hmax) hc ha (by omega) hn.symm
     (fun x hx ↦ hDlt x hx) ⟨hP1.1, hP2.1⟩ (by step_simp [hP1.2]) (by step_simp [hP2.2])
     (by step_simp [hh]) (by step_simp [h1]) (by step_close []) (by step_simp [hh, h1])
-    (by step_simp []; exact hA.mono (Extends.update_reg (by decide) pre.inv.noReg)) hl)
+    (by step_simp []; exact hA.mono (Extends.update_reg (by native_decide) pre.inv.noReg)) hl)
     (c₂ := 0) (fun s₂ h₂ ↦ ?_) (by omega)
   obtain ⟨hpc₂, hD₂, hsz₂, hent₂, hkeep₂⟩ := h₂
   have hrest : ∀ x, x < rT ∨ regEnd ≤ x → x < h₀ ∨ h₀ + (n + 1) ≤ x → s₂.m x = s.m x := by
@@ -249,7 +249,7 @@ theorem toListRun_round {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machin
   obtain ⟨P, hPv⟩ : ∃ P, s₁.m rP = P := ⟨_, rfl⟩
   rw [hPv] at hv₁
   have hrun := toList_round_run (toList_loop_at hc) ha hpc₁ hS₁ hB₁ hh₁ hPv
-    ((hk₁ _ (.inl (by decide))).trans h0) ((hk₁ _ (.inl (by decide))).trans h1)
+    ((hk₁ _ (.inl (by native_decide))).trans h0) ((hk₁ _ (.inl (by native_decide))).trans h1)
     ((hk₁ _ (.inr (.inr hP1))).trans hp.1) ((hk₁ _ (.inr (.inr hP2))).trans hp.2.1)
     ((hk₁ _ (.inr (.inr hP3))).trans hp.2.2)
     (hk₁ _ (.inr (.inr ⟨by omega, by omega⟩))) hq (by omega) ⟨hP1.1, by omega⟩ (by omega)
@@ -403,11 +403,11 @@ theorem BodyRuns.toList {xs : Array MachineValue}
   have hinv : Inv L (fun x ↦ D x ∨ (h₀ ≤ x ∧ x < h₀ + 3 * n)) s₁ Hmax :=
     (pre.inv.congr (fun x hx ↦ by
         rcases hx with rfl | rfl | hx
-        · exact hk _ (.inl (by decide))
-        · exact hk _ (.inl (by decide))
+        · exact hk _ (.inl (by native_decide))
+        · exact hk _ (.inl (by native_decide))
         · exact hkD x hx) (by omega) (by omega)).extend (fun x hx ↦ .inl hx)
       fun x hx ↦ hx.imp_right fun h ↦ ⟨by omega, by omega⟩
-  refine BodyRuns.put pre (by decide) hst hin hout (by rw [hpc]; exact hc.drop 18) (by omega)
+  refine BodyRuns.put pre (by native_decide) hst hin hout (by rw [hpc]; exact hc.drop 18) (by omega)
     hinv (fun x hx ↦ ⟨.inl hx, hkD x hx⟩) (fun x hx hx' ↦ ?_) (hk _ (.inr (.inl rfl)))
     (by omega) (by omega) hhi hv (by omega)
   rcases hx with hx | hx
@@ -421,7 +421,7 @@ variable {P : MachineProgram} {env : List MachineValue}
 theorem RunsS.arrSize {d d' : Dict} {ts : List Term} {xs : Array MachineValue} {c : ℕ}
     (hl : RunsListS P env d ts [.array xs] d' c) :
     RunsS P env d (.primitive .arraySize ts) (.nat xs.size) d' (c + Price.arrSize) :=
-  RunsS.prim hl (fun _ _ _ _ pre hc hargs _ ↦ BodyRuns.size pre hc (hargs 0 _ (by decide) rfl))
+  RunsS.prim hl (fun _ _ _ _ pre hc hargs _ ↦ BodyRuns.size pre hc (hargs 0 _ (by native_decide) rfl))
     (by
       simp only [Price.arrSize, Price.fetch, Price.put, A, List.length_cons, List.length_nil]
       omega)
@@ -430,8 +430,8 @@ theorem RunsS.arrSize {d d' : Dict} {ts : List Term} {xs : Array MachineValue} {
 theorem RunsS.arrGet {d d' : Dict} {ts : List Term} {xs : Array MachineValue} {i : ℕ}
     {dv : MachineValue} {c : ℕ} (hl : RunsListS P env d ts [.array xs, .nat i, dv] d' c) :
     RunsS P env d (.primitive .arrayGet ts) (xs.getD i dv) d' (c + Price.arrGet) :=
-  RunsS.prim hl (fun _ _ _ _ pre hc hargs _ ↦ BodyRuns.get pre (by decide) hc
-      (hargs 0 _ (by decide) rfl) (hargs.nat (j := 1) (by decide) rfl) (hargs 2 _ (by decide) rfl))
+  RunsS.prim hl (fun _ _ _ _ pre hc hargs _ ↦ BodyRuns.get pre (by native_decide) hc
+      (hargs 0 _ (by native_decide) rfl) (hargs.nat (j := 1) (by native_decide) rfl) (hargs 2 _ (by native_decide) rfl))
     (by
       simp only [Price.arrGet, Price.fetch, Price.put, A, List.length_cons, List.length_nil]
       omega)
@@ -446,7 +446,7 @@ theorem RunsS.arrOfList {d d' : Dict} {ts : List Term} {xs : List MachineValue} 
     RunsS P env d (.primitive .arrayOfList ts) (.array xs.toArray) d'
       (c + Price.arrOfList xs.length) :=
   RunsS.prim hl (fun _ _ _ _ pre hc hargs hroom ↦ BodyRuns.ofList pre hc
-      (hargs 0 _ (by decide) rfl) (toList?_ofList xs) hroom)
+      (hargs 0 _ (by native_decide) rfl) (toList?_ofList xs) hroom)
     (by simp only [Price.arrOfList, A, List.length_cons, List.length_nil]; omega)
     (by simp only [Price.arrOfList, A]; omega)
 
@@ -455,7 +455,7 @@ theorem RunsS.arrToList {d d' : Dict} {ts : List Term} {xs : Array MachineValue}
     RunsS P env d (.primitive .arrayToList ts) (MachineValue.ofList xs.toList) d'
       (c + Price.arrToList xs.size) :=
   RunsS.prim hl (fun _ _ _ _ pre hc hargs hroom ↦ BodyRuns.toList pre hc
-      (hargs 0 _ (by decide) rfl) hroom)
+      (hargs 0 _ (by native_decide) rfl) hroom)
     (by simp only [Price.arrToList, A, List.length_cons, List.length_nil]; omega)
     (by simp only [Price.arrToList, A]; omega)
 
@@ -464,7 +464,7 @@ theorem RunsS.arrReplicate {d d' : Dict} {ts : List Term} {n : ℕ} {v : Machine
     RunsS P env d (.primitive .arrayReplicate ts) (.array (Array.replicate n v)) d'
       (c + Price.arrReplicate n) :=
   RunsS.prim hl (fun _ _ _ _ pre hc hargs hroom ↦ BodyRuns.replicate pre hc
-      (hargs.nat (j := 0) (by decide) rfl) (hargs 1 _ (by decide) rfl) hroom)
+      (hargs.nat (j := 0) (by native_decide) rfl) (hargs 1 _ (by native_decide) rfl) hroom)
     (by simp only [Price.arrReplicate, A, List.length_cons, List.length_nil]; omega)
     (by simp only [Price.arrReplicate, A]; omega)
 

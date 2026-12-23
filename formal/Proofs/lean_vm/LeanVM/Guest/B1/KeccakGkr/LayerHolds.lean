@@ -31,9 +31,9 @@ theorem find_layer265 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn
 theorem keccak_layer_holds (rd : Reader) : keccak_layer_Spec rd := by
   intro first hf args rets h
   interval_cases first
-  · exact layer_sound (first := 0) (by decide) (weightOk_zero _) find_layer265 layer_body265 rfl
+  · exact layer_sound (first := 0) (by native_decide) (weightOk_zero _) find_layer265 layer_body265 rfl
       rd args rets h
-  · exact layer_sound (first := 1) (by decide) (weightOk_one _) find_layer264 layer_body264 rfl
+  · exact layer_sound (first := 1) (by native_decide) (weightOk_one _) find_layer264 layer_body264 rfl
       rd args rets h
 
 end

@@ -117,7 +117,7 @@ example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
 /-- `k₁` rides slot 6, `k₂` slot 7 and slot 8 is a spare zero, checked in the kernel. -/
 example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7] = K.ofBits 9 ∧
     (instructionSlots setI)[8] = 0 := by
-  decide +kernel
+  native_decide
 
 /-! ## Round trips -/
 
@@ -197,12 +197,12 @@ example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5,
   have h5 := congrArg (fun v : Vector K 13 ↦ v[5]) h
   cases i <;> simp [busEntry, Opcode.code_injective.eq_iff] at h0 h4 h5
   rename_i mode
-  cases mode <;> simp [derefFlags, show (1 : K) ≠ 0 by decide] at h4 h5
+  cases mode <;> simp [derefFlags, show (1 : K) ≠ 0 by native_decide] at h4 h5
 
 /-- The same, decided by the kernel. -/
 example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5, 1, 1, 0, 0, 0, 0,
     0, 0, 0] = none := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVMTests.Arithmetization

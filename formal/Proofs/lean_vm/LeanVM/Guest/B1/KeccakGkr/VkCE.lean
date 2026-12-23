@@ -53,17 +53,17 @@ def slResB (a : Atom) : Bool :=
     | _ => false
 
 theorem sl_ker : slSec.all isAtom = true ∧ (resid (atomsL slSec)).all slResB = true := by
-  decide +kernel
+  native_decide
 
-theorem sl_st : noneIn ((resid (atomsL slSec)).filter slRdB) vkSt = true := by decide +kernel
+theorem sl_st : noneIn ((resid (atomsL slSec)).filter slRdB) vkSt = true := by native_decide
 
 theorem sl_rd : ∀ z < 64,
     slSec.any (fun s ↦ stmtEqb s (.atom (.load (.n (slB 726 z)) (.n 724) z))) = true := by
-  decide +kernel
+  native_decide
 
 theorem sl_ld0 : ∀ j < 5,
     slSec.any (fun s ↦ stmtEqb s (.atom (.load (.n (762 + j)) (.n 723) (8 + j)))) = true := by
-  decide +kernel
+  native_decide
 
 theorem mem_of_any {B : List Stmt} {t : Stmt} (h : B.any (fun s ↦ stmtEqb s t) = true) : t ∈ B := by
   obtain ⟨s, hs, he⟩ := List.any_eq_true.mp h

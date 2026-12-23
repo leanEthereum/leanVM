@@ -76,9 +76,9 @@ def rowStep (previous : List K) : List K :=
   (previous.drop 1).map fun value ↦ value * (value + previous.headD 0)
 
 theorem rowK_zero : rowK 0 = (List.range LeanDa.logM).map fun j ↦ K.ofBits (2 ^ j) := by
-  decide +kernel
+  native_decide
 
-theorem rowK_step : ∀ j < 13, rowStep (rowK j) = rowK (j + 1) := by decide +kernel
+theorem rowK_step : ∀ j < 13, rowStep (rowK j) = rowK (j + 1) := by native_decide
 
 /-- **LeanDA's `subspaceRow` is `rowWords`.** -/
 theorem subspaceRow_words : ∀ {j : ℕ}, j ≤ 13 → LeanDa.subspaceRow j = rowK j
@@ -90,11 +90,11 @@ theorem subspaceRow_words : ∀ {j : ℕ}, j ≤ 13 → LeanDa.subspaceRow j = r
 /-- `omegaWords` times the row's head is the row: `Ŵ_j(e_(j+k)) · W_j(e_j) = W_j(e_(j+k))`. -/
 theorem omega_mul_head : ∀ j < 13, ∀ k < 14 - j,
     K.ofBits ((omegaWords.getD j []).getD k 0) * (rowK j).headD 0 = (rowK j).getD k 0 := by
-  decide +kernel
+  native_decide
 
-theorem rowK_head_ne : ∀ j < 13, (rowK j).headD 0 ≠ 0 := by decide +kernel
+theorem rowK_head_ne : ∀ j < 13, (rowK j).headD 0 ≠ 0 := by native_decide
 
-theorem length_rowK : ∀ j < 14, (rowK j).length = 14 - j := by decide +kernel
+theorem length_rowK : ∀ j < 14, (rowK j).length = 14 - j := by native_decide
 
 /-- **`Ŵ_j(e_(j+k))` is `omegaWords`' entry.** -/
 theorem wHat_basis {j k : ℕ} (hj : j < 13) (hk : k < 14 - j) :

@@ -74,7 +74,7 @@ theorem tail_b27 (hp : Placed code k)
     Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b27Offset)⟩ := by
   have hC := (cnt_bounds (layout := layout) h.cl.len_le).2
   have hj : lastScale layout cs < cntOf layout cs := by unfold lastScale cntOf; omega
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hk27 := b27_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine hb.com.fr.regsBlock (st := ⟨st, _⟩) hk27 run_b27 rfl rfl rfl rfl
     fun st1 hf1 hd1 hm1 hc1 ↦ ?_
@@ -88,25 +88,25 @@ theorem tail_b27 (hp : Placed code k)
   have hk28 := b28_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk28 run_b28 hwf1 hc1 hms1 fun st2 hm2 hc2 ↦ ?_
   have hf2 : VFr m0 st2.data := Fr.ofBlockW hf1 hms1 hm2 hwf1 rfl rfl (by simp) rfl
-    (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm2 (by decide) (fun _ h ↦ by cases h))
+    (by rw [stack_eq]; native_decide) h.hN slots_le
+    (writeOk_of (F := 560) (slots := slots) (wr := []) hm2 (by native_decide) (fun _ h ↦ by cases h))
   have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (base m0 560) 560) :=
-    NativeRustcVm.SameOutside.mono (hm2.sameOutside hwf1) fun _ hh ↦ written_r0 hwf1 rfl (by decide) hh
+    NativeRustcVm.SameOutside.mono (hm2.sameOutside hwf1) fun _ hh ↦ written_r0 hwf1 rfl (by native_decide) hh
   have k2 : ∀ r, r ∈ loopRegs → st2.data.regs.getXReg r = st1.data.regs.getXReg r := by
     intro r hr
     simp only [loopRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact Match.reg_eq hms1 hm2 rfl rfl
   have hcom2 : Common a s layout cs m0 st2.data := hb1.com.keep
-    (hb1.com.toBatch.keep h hf2 (N' := 0) (by rw [stack_eq]; decide)
+    (hb1.com.toBatch.keep h hf2 (N' := 0) (by rw [stack_eq]; native_decide)
       (NativeRustcVm.SameOutside.mono hs2 fun _ hh ↦ .inr hh) (hm2.kept hwf1))
-    (fw_block' hm2 hwf1 rfl [8, 16, 24, 32, 40, 48] rfl (by decide) hb1.com.fw)
+    (fw_block' hm2 hwf1 rfl [8, 16, 24, 32, 40, 48] rfl (by native_decide) hb1.com.fw)
     (fun r hr ↦ k2 _ (by simp [commonRegs] at hr; rcases hr with h | h | h <;> subst r <;> simp [loopRegs]))
   let env28 := Env.ofMachine st1.data [(base m0 560, 560), (scaleAddr m0 (lastScale layout cs), 24)]
   obtain ⟨he0, he8, he16⟩ := scale_load (env := env28) rfl (hb1.com.toBatch.scale hj)
   have hscratch : NativeRustcVm.EWAt st2.data.dmem (loc m0 304) (scaleAt s layout cs (lastScale layout cs)) := by
-    have hh := fw_ew_write (m0 := m0) hm2 rfl (o := 304) (by decide)
-      (x := .load 1 0 8) (y := .load 1 8 8) (z := .load 1 16 8) (by decide) (by decide) (by decide)
+    have hh := fw_ew_write (m0 := m0) hm2 rfl (o := 304) (by native_decide)
+      (x := .load 1 0 8) (y := .load 1 8 8) (z := .load 1 16 8) (by native_decide) (by native_decide) (by native_decide)
     change NativeRustcVm.EWAt st2.data.dmem (loc m0 304)
       ⟨UInt64.ofBitVec (env28.load 1 0 8), UInt64.ofBitVec (env28.load 1 8 8),
         UInt64.ofBitVec (env28.load 1 16 8)⟩ at hh
@@ -140,10 +140,10 @@ theorem tail_b27 (hp : Placed code k)
     NativeRustcVm.Layout.EWAt.of_same h.ood.2 ((h.same_in hf3 mem_ood).sub (by decide : 728 + 24 ≤ 752)) le_rfl
   have hscratch' : NativeRustcVm.EWAt st3.data.dmem (loc m0 304)
       (scaleAt s layout cs (lastScale layout cs)) := by rw [hd3]; exact hscratch
-  refine mul_call h hmul hf3 hc3 (o := 160) (by decide) (by decide) h0
-    (h1 ▸ h.local_read hf3 hle (by decide)) (h2 ▸ h.input_read hf3 hle mem_ood (by change 728 + 24 ≤ 752; decide))
+  refine mul_call h hmul hf3 hc3 (o := 160) (by native_decide) (by native_decide) h0
+    (h1 ▸ h.local_read hf3 hle (by native_decide)) (h2 ▸ h.input_read hf3 hle mem_ood (by change 728 + 24 ≤ 752; native_decide))
     (h1 ▸ hscratch') (h2 ▸ hv) fun m4 hf4 hmprod hcs4 hs4 hk4 ↦ ?_
-  refine cont m4 ⟨hcom3.call h hf4 (o := 160) (by decide) (by decide) hs4 hk4 hcs4, ?_, ?_, hmprod, ?_⟩
+  refine cont m4 ⟨hcom3.call h hf4 (o := 160) (by native_decide) (by native_decide) hs4 hk4 hcs4, ?_, ?_, hmprod, ?_⟩
   · exact (hcs4 .X25 rfl).trans ((rv hm3 (r := .X25) rfl).trans (by
       change UInt64.ofBitVec (env30.load 0 40 8) = _; rw [h40]))
   · exact (hcs4 .X21 rfl).trans ((rv hm3 (r := .X21) rfl).trans (by

@@ -108,7 +108,7 @@ theorem length_xmssBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : O
     (xmssBytesR T d L fo).length = LeanXmss.signatureByteCount := by
   rw [xmssBytesR, Ram.Decoder.length_beOnto, Ram.Decoder.length_bytesOnto,
     Ram.Decoder.length_bytesOnto, length_xChainsOnto, length_xSibsOnto]
-  decide
+  native_decide
 
 /-- The key's bytes `P ‖ root`: the hint words `h 0` to `h 4` (`4` bytes each), then `h 6`, `h 7`
 (`8` each), `h 5` (`xHintOf`, `pkOfHint`). -/
@@ -142,7 +142,7 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
 
 theorem xDigitR_eq (a b : E) {i : ℕ} (hi : i < 80) :
     xDigitR (windowNumR 0 a b 0) i = xDigit (slotValue a b) i := by
-  have hs : slotValue a b = leBytes (windowNumR 0 a b 0) 20 := placedBytes_two 0 (by decide) a b
+  have hs : slotValue a b = leBytes (windowNumR 0 a b 0) 20 := placedBytes_two 0 (by native_decide) a b
   have hl : i / 4 < (leBytes (windowNumR 0 a b 0) 20).length := by simp; omega
   unfold xDigit xDigitR byteDigit
   rw [hs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some,
@@ -254,13 +254,13 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
       rw [gridValue_eq]
       rfl
     · rw [hs (2 * i) (by omega), hs (2 * i + 1) (by omega)]
-      exact (placedBytes_two 0 (by decide) _ _).symm
+      exact (placedBytes_two 0 (by native_decide) _ _).symm
   have hsb : ∀ z < 32, slotValue (xwR cellTabs d L fo (277 + 2 * z))
       (xwR cellTabs d L fo (277 + (2 * z + 1))) = xSibl ρ z := fun z hz ↦ by
     rw [hb (2 * z) (by omega), hb (2 * z + 1) (by omega)]
     rfl
   have hidx : leBytes (xIndexOf ρ).val 4 = leBytes (kToNat ((ρ (.his 0)).limb 0)) 4 := by
-    simp only [xIndexOf, show LeanXmss.lifetime = 256 ^ 4 by decide]
+    simp only [xIndexOf, show LeanXmss.lifetime = 256 ^ 4 by native_decide]
     exact leBytes_mod _ 4
   have hbytes : xmssBytesR cellTabs d L fo =
       sigBytes (xIndexOf ρ).val (Value.Keccak.cellBytes (ρ (.rnd 0)) ++ leBytes (xRn ρ) 4)

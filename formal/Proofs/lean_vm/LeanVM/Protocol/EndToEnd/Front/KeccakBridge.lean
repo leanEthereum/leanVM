@@ -74,7 +74,7 @@ theorem virtualReading :
     simp only [hj', ↓reduceIte]
     rfl
   inw q pt v' v hl hv hv' := by
-    have hv21 : v < 27 := by rw [show (27 : ℕ) = keccakInputWords by decide +kernel]; exact hv
+    have hv21 : v < 27 := by rw [show (27 : ℕ) = keccakInputWords by native_decide]; exact hv
     rw [KeccakGkr.vcol_lt]
     refine (virtHolds_iff prog s q ⟨36 + v, by omega⟩ pt hl v').mpr ?_
     rw [← hv']

@@ -152,7 +152,7 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Na
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
-  have hN : updateStack ≤ hashStack := by decide
+  have hN : updateStack ≤ hashStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF hb
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, hh, m1, w1, m2, w2, r.apart_off hpre ha hb hd,
@@ -165,7 +165,7 @@ theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o a : Na
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : FinalizePre m := by
   simp only [FinalizePre]
   rw [← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
-  have hN : finalizeStack ≤ hashStack := by decide
+  have hN : finalizeStack ≤ hashStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF ho
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, hh, m1, w1, m2, w2, r.apart_off hpre ho ha hd,
@@ -188,7 +188,7 @@ theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
     (h0 : RegIs m .X0 (r.off a)) (ha : a + 200 ≤ 6608) : KeccakFPre m := by
   simp only [KeccakFPre]
   rw [← getXReg_X0 m, h0]
-  have hN : keccakFStack ≤ hashStack := by decide
+  have hN : keccakFStack ≤ hashStack := by native_decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, m1, w1, r.apart_off_below hpre hF ha hN,
     r.apart_rc hpre ha⟩

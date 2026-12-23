@@ -89,8 +89,8 @@ theorem callSum (h : RoundPolyPre a s x e m0) (hsum : SumSpec) {st : MachineStat
     Eventually (step1 Host.exe) Q st := by
   have c := ctx_of h
   have hat := at_call h hf
-  have hle : F + sumEStack ≤ N := by decide
-  have hO := c.outOk_frame hat hle (o := 16) (n := 24) (by decide) (by decide)
+  have hle : F + sumEStack ≤ N := by native_decide
+  have hO := c.outOk_frame hat hle (o := 16) (n := 24) (by native_decide) (by native_decide)
   have hI := sub_out (c.outOk hat hle (msgOk h)) hon ho
   have pre : SumEPre st.data := by
     have hon' : o + 24 * xs.size ≤ 120 := hon
@@ -99,9 +99,9 @@ theorem callSum (h : RoundPolyPre a s x e m0) (hsum : SumSpec) {st : MachineStat
     · unfold EWResultOk; rw [hd]; exact ⟨⟨hO.1, hO.2.1⟩, hO.2.2.2.2.1⟩
     · unfold EWResultApart; rw [hi, hd, hn]
       exact Apart.symm' (c.apart_of_stack
-        (sub_apart (msgOk h).2.1 (msgOk h).2.2.2.2.1 hon ho) (o := 16) (k := 24) (by decide))
-  refine Fr.call h.1 F_le (c := 0) (lo := 16) (len := 24) (by decide) hle
-    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, by omega, hb.2.2⟩) (by decide)
+        (sub_apart (msgOk h).2.1 (msgOk h).2.2.2.2.1 hon ho) (o := 16) (k := 24) (by native_decide))
+  refine Fr.call h.1 F_le (c := 0) (lo := 16) (len := 24) (by native_decide) hle
+    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, by omega, hb.2.2⟩) (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := NativeRustcVm.InRange (off (fb m0) 16) 24) (fun _ hq ↦ .inr hq)
     hsum hf hpc pre (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq' ↦ by
       rw [hd] at hq'; exact hq'.elim .inr .inl, hq.2.2⟩) fun d hd' hq hso hcs ↦ ?_
@@ -113,7 +113,7 @@ theorem callSum (h : RoundPolyPre a s x e m0) (hsum : SumSpec) {st : MachineStat
   refine cont d hd' hc hcs hq.2.2.2 (NativeRustcVm.SameOutside.mono hso fun _ hq' ↦ ?_)
   exact hq'.elim (fun hq' ↦ (c.inRange_callee hat hle hq').1)
     (fun hq' ↦ c.inRange_frame (inRange_of_off (c.noWrap_frame.mono (by decide : F ≤ F + 8))
-      (o := 16) (l := 24) (by decide) hq'))
+      (o := 16) (l := 24) (by native_decide) hq'))
 
 /-- The last block XORs the local coefficient into the saved claim limbs and stores one EW. -/
 theorem writeCoeff (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineState}
@@ -131,7 +131,7 @@ theorem writeCoeff (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : Mach
       Kept st.data.dmem st'.data.dmem → NativeRustcVm.SameOutside st.data.dmem st'.data.dmem
         (NativeRustcVm.InRange (off (msgAt m0) o) 24) → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
-  refine block h hf (hin.trans hp.1 hne) hr (wf_msg h hf) (match_area (by decide) hf hb) hmid hpc
+  refine block h hf (hin.trans hp.1 hne) hr (wf_msg h hf) (match_area (by native_decide) hf hb) hmid hpc
     (R := NativeRustcVm.InRange (off (msgAt m0) o) 24) ?_
     (fun _ hq ↦ .inr (.inl (inRange_of_off (msgOk h).2.1 ho hq))) fun d hd hm hs hpc' ↦ ?_
   · intro q hq
@@ -191,8 +191,8 @@ theorem some_finish {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x (some 
   have hwf := wf_area h hf.frame.kept hcf.1.mapped hcf.2.1 hcf.2.2.1
     (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec)
   refine block h hf (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf
-    (match_area (by decide) hf r15) hmid hpc
-    (fun q hq ↦ written_fb h.1 F_le (fun w hw' ↦ let hb := hw w hw'; ⟨hb.1, le_trans hb.2 (by decide)⟩) hq)
+    (match_area (by native_decide) hf r15) hmid hpc
+    (fun q hq ↦ written_fb h.1 F_le (fun w hw' ↦ let hb := hw w hw'; ⟨hb.1, le_trans hb.2 (by native_decide)⟩) hq)
     (fun _ hq ↦ .inl hq) fun st1 hf1 hm hs hpc1 ↦ ?_
   have hc := lanes_of_load (claim_kept h hf) hm (hregs (.r13, .load 1 0 8) (by simp))
     (hregs (.rbp, .load 1 8 8) (by simp)) (hregs (.r15, .load 1 16 8) (by simp))
@@ -211,12 +211,12 @@ theorem some_finish {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x (some 
   have hs₁ := NativeRustcVm.SameOutside.mono hs (fun _ ↦ c.inRange_frame)
   have ht1 := pure_tstate h ht (hm.kept hwf) hs₁ fun _ hq ↦ .inl hq
   have hx1 := ewsAt_congr hx fun j hj ↦ hkeep hs₁ j (by simpa using hj)
-  refine callSum h hsum hf1 hpc1 (by decide) hon e1di e1si e1dx hx1 fun d2 hf2 hsum2 hcs2 hk2 hs2 ↦ ?_
+  refine callSum h hsum hf1 hpc1 (by native_decide) hon e1di e1si e1dx hx1 fun d2 hf2 hsum2 hcs2 hk2 hs2 ↦ ?_
   have ht2 := pure_tstate h ht1 hk2 hs2 fun _ hq ↦ .inl hq
   have hx2 := ewsAt_congr hx1 fun j hj ↦ hkeep hs2 j (by simpa using hj)
   obtain ⟨hmid4, hw4, hregs4⟩ := after_eq run_b4 ▸ ok_b4
   refine local_block h hf2 (st := ⟨d2, _⟩) (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hmid4
-    (fun w hw' ↦ let hb := hw4 w hw'; ⟨hb.1, le_trans hb.2 (by decide)⟩) rfl fun st3 hf3 hm3 hs3 hpc3 ↦ ?_
+    (fun w hw' ↦ let hb := hw4 w hw'; ⟨hb.1, le_trans hb.2 (by native_decide)⟩) rfl fun st3 hf3 hm3 hs3 hpc3 ↦ ?_
   have e3di : reg st3.data .rdi = off (fb m0) 48 :=
     (hm3.regs _ _ (hregs4 (.rdi, .ptr 0 48) (by simp))).trans (eval_ptr0 48)
   have e3si : reg st3.data .rsi = off (eAt m0) 8 :=
@@ -233,26 +233,26 @@ theorem some_finish {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x (some 
   have hv := e_kept h hf3
   have hsum3 : EWAt st3.data.dmem (off (fb m0) 16) (sumE xs) :=
     NativeRustcVmX64.Arrays.bytesAt_keep hm3 (r := 0) (o := 16) rfl
-      (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (by rw [NativeRustcVm.length_ewBytes]; decide +kernel) hsum2
-  have hle : F + ewMulStack ≤ N := by decide
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide) hsum2
+  have hle : F + ewMulStack ≤ N := by native_decide
   have hat := at_call h hf3
   have hpre : EWMulPre st3.data := by
-    have hO := c.outOk_frame hat hle (o := 48) (n := 24) (by decide) (by decide)
-    have hI := c.outOk_frame hat hle (o := 16) (n := 24) (by decide) (by decide)
+    have hO := c.outOk_frame hat hle (o := 48) (n := 24) (by native_decide) (by native_decide)
+    have hI := c.outOk_frame hat hle (o := 16) (n := 24) (by native_decide) (by native_decide)
     have hE := optionOk h
     refine ⟨c.stackOk hat hle, ?_, ?_, ?_⟩
     · rw [e3di]; exact ⟨hO.1, hO.2.1, hO.2.2.2.2.1⟩
     · rw [e3si]
-      exact ⟨hv.mapped, NativeRustcVm.NoWrap.sub hE.2.1 (by decide),
-        c.apart hat hle (sub_apart hE.2.1 hE.2.2.1 (o := 8) (k := 24) (by decide) (by decide))⟩
+      exact ⟨hv.mapped, NativeRustcVm.NoWrap.sub hE.2.1 (by native_decide),
+        c.apart hat hle (sub_apart hE.2.1 hE.2.2.1 (o := 8) (k := 24) (by native_decide) (by native_decide))⟩
     · rw [e3dx]; exact ⟨hI.1, hI.2.1, hI.2.2.2.2.1⟩
   have hwf3 := wf_frame h hf2 (ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec)
   have hs₃ := NativeRustcVm.SameOutside.mono hs3 (fun _ ↦ c.inRange_frame)
   have ht3 := pure_tstate h ht2 (hm3.kept hwf3) hs₃ fun _ hq ↦ .inl hq
   have hx3 := ewsAt_congr hx2 fun j hj ↦ hkeep hs₃ j (by simpa using hj)
-  refine Fr.call h.1 F_le (c := 0) (lo := 48) (len := 24) (by decide) hle
-    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, by omega, hb.2.2⟩) (by decide)
+  refine Fr.call h.1 F_le (c := 0) (lo := 48) (len := 24) (by native_decide) hle
+    (fun p hp ↦ let hb := call_slots p hp; ⟨hb.1, by omega, hb.2.2⟩) (by native_decide)
     (fun _ ↦ outs_not_frame h) (X := NativeRustcVm.InRange (off (fb m0) 48) 24) (fun _ hq ↦ .inr hq)
     hmul hf3 hpc3 hpre (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq' ↦ by
       rw [e3di] at hq'; exact hq'.elim .inr .inl, hq.2.2⟩) fun d4 hf4 hm4 hs4 hcs4 ↦ ?_
@@ -261,12 +261,12 @@ theorem some_finish {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x (some 
   have hs₄ := NativeRustcVm.SameOutside.mono hs4 fun _ hq ↦ hq.elim
     (fun hq ↦ (c.inRange_callee hat hle hq).1)
     (fun hq ↦ c.inRange_frame (inRange_of_off (c.noWrap_frame.mono (by decide : F ≤ F+8))
-      (o := 48) (l := 24) (by decide) hq))
+      (o := 48) (l := 24) (by native_decide) hq))
   have ht4 := pure_tstate h ht3 hm4.2.2.2 hs₄ fun _ hq ↦ .inl hq
   have hx4 := ewsAt_congr hx3 fun j hj ↦ hkeep hs₄ j (by simpa using hj)
   obtain ⟨hm5, hw5, hr5, hwv⟩ := after_eq run_b5 ▸ ok_b5
   refine writeCoeff hp h (st := ⟨d4, _⟩) hf4 ((hcs4 .rbx rfl).trans hB3) (hc3.keep hcs4)
-    (by decide) hv4 b5_in_code (by decide) rfl run_b5 hm5 hw5
+    (by native_decide) hv4 b5_in_code (by native_decide) rfl run_b5 hm5 hw5
     (hr5 (.rax, .bin .merge .W8 (.reg .rax) (.lit 1)) (by simp)) hwv
     fun st5 hf5 hp5 ha5 hc5 hk5 hs5 ↦ ?_
   have hres : result m0 s x (some v) = some (#[x + v * sumE xs] ++ xs, sf) := by
@@ -274,11 +274,11 @@ theorem some_finish {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x (some 
     rw [roundPoly_some_run, hr]; rfl
   have hx5 := ewsAt_congr hx4 fun j hj ↦ msg_keep h hs5 hon (fun _ hq ↦
     NativeRustcVm.Apart.not_inRange (msg_apart h (i := 0) (n := 24) (j := 24) (l := 24 * xs.size)
-      (Or.inl (by decide)) (by decide) (by decide))
-      (NativeRustcVm.NoWrap.sub (msgOk h).2.1 (o := 0) (m := 24) (by decide))
+      (Or.inl (by native_decide)) (by native_decide) (by native_decide))
+      (NativeRustcVm.NoWrap.sub (msgOk h).2.1 (o := 0) (m := 24) (by native_decide))
       (NativeRustcVm.NoWrap.sub (msgOk h).2.1 hon) hq) j (by simpa using hj)
   have ht5 := pure_tstate h ht4 hk5 hs5 fun _ hq ↦ .inr
-    (inRange_of_off (msgOk h).2.1 (o := 0) (l := 24) (by decide) hq)
+    (inRange_of_off (msgOk h).2.1 (o := 0) (l := 24) (by native_decide) hq)
   refine finish hp h hf5 hp5 (by rw [hres]; exact ha5) ?_ ?_
   · intro ys su hq
     rw [hres] at hq

@@ -82,13 +82,13 @@ theorem monoBuf_recs {rd : Reader} {c0 n rg eP : ℕ} {o : ℕ → ℕ} {cells :
   have hrw : ∀ r < monoRec, (monoRec * q + r) / monoRec = q ∧ (monoRec * q + r) % monoRec = r := fun r hr => by
     simp only [monoRec] at hr ⊢; omega
   refine ⟨?_, ?_, length_stateCells _, fun k hk => ?_⟩
-  · have := hl keccakState (by decide)
+  · have := hl keccakState (by native_decide)
     simp only [recWord, (hrw _ (by decide : keccakState < monoRec)).1,
       (hrw _ (by decide : keccakState < monoRec)).2, ↓reduceIte] at this
     exact this
-  · have := hl (keccakState + 1) (by decide)
+  · have := hl (keccakState + 1) (by native_decide)
     simp only [recWord, (hrw _ (by decide : keccakState + 1 < monoRec)).1,
-      (hrw _ (by decide : keccakState + 1 < monoRec)).2, show keccakState + 1 ≠ keccakState by decide,
+      (hrw _ (by decide : keccakState + 1 < monoRec)).2, show keccakState + 1 ≠ keccakState by native_decide,
       ↓reduceIte] at this
     exact this
   · have hk' : k < keccakState := by rw [length_stateCells] at hk; exact hk
@@ -169,7 +169,7 @@ theorem loop0 (h : MonoHon rd rg eP L n c0 o cells base) (ha : 0 < bigsOf n) :
     coreProgram.Rel rd fn_idx% «child_claim_list_mono_loop0» [gen ^ 0, gen ^ bigsOf n, gen ^ c0, base] [] := by
   obtain ⟨h1, h2, -⟩ := h.lt64
   refine (child_claim_list_mono_loop0_iff rd 0 _ _ _).mpr ⟨bigsOf n, ha, rfl, fun j _ hj e => ?_,
-    fun j _ hj => loop_frames (by decide) (by decide) cBig_eq eBig_eq h (by decide) (recs0 h.recs) ?_ j hj⟩
+    fun j _ hj => loop_frames (by native_decide) (by native_decide) cBig_eq eBig_eq h (by native_decide) (recs0 h.recs) ?_ j hj⟩
   · exact absurd (gen_pow_inj (by omega) (by omega) e) (by omega)
   · have := split_eq n; omega
 
@@ -179,7 +179,7 @@ theorem loop1 (h : MonoHon rd rg eP L n c0 o cells base) (hb : 0 < groupsOf n) :
       [gen ^ 0, gen ^ groupsOf n, gen ^ (c0 + monoRec * bigsOf n), base] [] := by
   obtain ⟨h1, h2, -⟩ := h.lt64
   refine (child_claim_list_mono_loop1_iff rd 0 _ _ _).mpr ⟨groupsOf n, hb, rfl, fun j _ hj e => ?_,
-    fun j _ hj => loop_frames (by decide) (by decide) cGroup_eq eGroup_eq h
+    fun j _ hj => loop_frames (by native_decide) (by native_decide) cGroup_eq eGroup_eq h
       (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) (recs1 h.recs) ?_ j hj⟩
   · exact absurd (gen_pow_inj (by omega) (by omega) e) (by omega)
   · have := split_eq n; omega

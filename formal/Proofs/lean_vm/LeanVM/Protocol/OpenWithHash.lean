@@ -674,7 +674,7 @@ theorem openOneWithHash_id_iff {root : Digest256} {height width q : ℕ} {o : Op
     rw [decide_eq_true_eq, Vector.toList_inj]
   · next hs =>
     show false = true ↔ _
-    exact ⟨fun h ↦ absurd h (by decide), fun h ↦ absurd ⟨h.1, h.2.1⟩ hs⟩
+    exact ⟨fun h ↦ absurd h (by native_decide), fun h ↦ absurd ⟨h.1, h.2.1⟩ hs⟩
 
 /-- One level of the climb in `Id`: the level's pairs, their hashes, then the levels above. -/
 theorem climbLevelsWithHash_succ_id (height : ℕ) (nodes : List (ℕ × Digest256)) (bytes : Bytes) :

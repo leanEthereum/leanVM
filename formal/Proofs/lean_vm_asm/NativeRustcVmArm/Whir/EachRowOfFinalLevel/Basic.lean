@@ -62,14 +62,14 @@ variable {qv : UInt64}
 
 @[simp] theorem query_size : (qs m).size = n m := by simp [wordSlice, NativeRustcVm.wordsOf]
 
-theorem stackFrame : frameBytes ≤ N := by decide
-theorem stackLeaf : frameBytes + rowsLeafStack ≤ N := by decide
+theorem stackFrame : frameBytes ≤ N := by native_decide
+theorem stackLeaf : frameBytes + rowsLeafStack ≤ N := by native_decide
 theorem stackLanes : frameBytes + lanesOfStack ≤ N := stackFrame
-theorem stackFold : frameBytes + foldRowStack ≤ N := by decide
-theorem stackTable : frameBytes + subspaceAtTableStack ≤ N := by decide
-theorem stackNovel : frameBytes + novelEvalStack ≤ N := by decide
+theorem stackFold : frameBytes + foldRowStack ≤ N := by native_decide
+theorem stackTable : frameBytes + subspaceAtTableStack ≤ N := by native_decide
+theorem stackNovel : frameBytes + novelEvalStack ≤ N := by native_decide
 
-theorem slots_hi : ∀ p ∈ slots, 2400 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide +kernel
+theorem slots_hi : ∀ p ∈ slots, 2400 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by native_decide
 
 theorem queryBytes_lt (h : EachRowFinalPre a q rows mu m) : 8 * n m < 2 ^ 64 := by
   have hn : m.regs.X1.toBitVec.toNat + 8 * n m ≤ 2 ^ 64 := h.1.2.2.2.2.2.1.1.2
@@ -181,7 +181,7 @@ private theorem keepScratch (pre : EachRowFinalPre a q rows mu m) (hf : Fr m d) 
         obtain ⟨hl, hh⟩ := slots_hi p hp
         exact outside _ (by omega) (.inr (by omega)))
       (fun x hx hn ↦ by
-        have he : freeRegs slots = [] := by decide +kernel
+        have he : freeRegs slots = [] := by native_decide
         have hx := mem_freeRegs hx hn
         rw [he] at hx
         exact absurd hx List.not_mem_nil) hsp hk
@@ -239,7 +239,7 @@ theorem Live.move (h : Live m j qv d) (hf : Stable m d')
 theorem Live.block [Labels] (h : Live m j qv d) {env : Env} {S S' : SState}
     (hm : Match env S d) (hm' : Match env S' d') (hwf : env.WF) (hd : env.mem0 = d.dmem)
     (hk : keepsRegs S S' liveRegs = true) (hmem : S'.mem = []) : Live m j qv d' := by
-  have he : freeRegs slots = [] := by decide +kernel
+  have he : freeRegs slots = [] := by native_decide
   simp only [keepsRegs, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hk
   obtain ⟨hr, hsp⟩ := hk
   have hf := h.fr.of_regs hm hm' hwf hd.symm (by rw [keepsRegs, he]; simp [hsp]) hmem

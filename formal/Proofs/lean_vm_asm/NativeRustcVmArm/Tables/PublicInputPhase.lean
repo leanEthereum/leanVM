@@ -23,7 +23,7 @@ private theorem tail_words {d : DataMem} {b : BitVec 64}
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
   have hj' := List.mem_range.mp hj
   change NativeRustcVm.BytesAt d (b + BitVec.ofNat 64 (56 + 8 * j)) (NativeRustcVm.wordBytes 0)
-  rw [show NativeRustcVm.wordBytes 0 = List.replicate 8 (0 : UInt8) by decide]
+  rw [show NativeRustcVm.wordBytes 0 = List.replicate 8 (0 : UInt8) by native_decide]
   intro i hi
   rw [List.length_replicate] at hi
   rw [NativeRustcVm.addr_add_add, show 56 + 8 * j + i = 56 + (8 * j + i) by omega, ← NativeRustcVm.addr_add_add]
@@ -71,7 +71,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
     rfl
   have e1 : st.data.regs.X1.toBitVec = m0.regs.X0.toBitVec := hm1'.regs .X1 _ (hr0 (.X1, .reg .X0) (by simp))
   refine squeeze_call c hsq hf0 (fun _ hq ↦ c.not_rc_tstate hq) le_squeeze keep_callee
-    (by decide) (by decide) (fun _ hq ↦ Bus.Gkr.tstate_not_frame c hq) (fun _ h ↦ h) hpc e0 e1 hts1
+    (by native_decide) (by native_decide) (fun _ hq ↦ Bus.Gkr.tstate_not_frame c hq) (fun _ h ↦ h) hpc e0 e1 hts1
     fun m2 hf2 hts2 hch2 hsave2 _ ↦ ?_
   have hk2 := hf2.kept
   have hS2 := StackOk.rebase hS hk2
@@ -85,7 +85,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
       Bus.not_inRange_of_apart (hLin.2.2 ⟨m0.regs.X0.toBitVec, tstateBytes⟩ (by simp)) hLin.1.2 hnT h)
   -- Zero the remaining 30 cubic coordinates.
   refine Bus.Gkr.Fr.runBlock hS2 le_N rfl hf2' (b1_in_code.trans hp.1 (by simp [b1])) run_b1
-    rfl rfl (by decide) (by decide) fun st3 hf3 hd3 hm3 hpc3 ↦ ?_
+    rfl rfl (by native_decide) (by native_decide) fun st3 hf3 hd3 hm3 hpc3 ↦ ?_
   have e03 : st3.data.regs.X0.toBitVec = base m0 896 + 56#64 := by
     rw [show st3.data.regs.X0 = st3.data.regs.getXReg .X0 from rfl,
       hm3.regs .X0 (.ptr 0 56) rfl, eval_ptr0]; rfl
@@ -96,17 +96,17 @@ theorem publicInputPhase_spec (hp : Placed code k)
     have e : st3.data.regs.getXReg .X1 = 0 := UInt64.toBitVec_inj.mp (Bus.Gkr.reg_lit hm3 (r := .X1) (n := 0) rfl)
     change (st3.data.regs.getXReg .X1).toUInt8 = 0
     rw [e]; rfl
-  refine memset_call hms hS2 hf3 le_N keep_callee (by decide) (by decide) (fun _ h ↦ h.elim)
+  refine memset_call hms hS2 hf3 le_N keep_callee (by native_decide) (by native_decide) (fun _ h ↦ h.elim)
     hpc3 e03 e23 fun m4 hf4 hz4 hsave4 hs4 _ ↦ ?_
   have hpt4 : Bus.FrameWords m4.dmem (base m0 896) ptTail := tail_words (by rwa [e13] at hz4)
   have hch4 : NativeRustcVm.EWAt m4.dmem (base m0 896 + 8#64) s.sponge.squeeze.1 := by
     refine NativeRustcVm.BytesAt.of_sameOutside (by rw [hd3]; exact hch2) hs4 fun i hi hq ↦ ?_
     rw [NativeRustcVm.length_ewBytes] at hi
     rw [NativeRustcVm.addr_add_add] at hq
-    exact Bus.Gkr.not_loc (le_trans le_N hN) (by decide) (by omega) (.inl (by omega)) hq
+    exact Bus.Gkr.not_loc (le_trans le_N hN) (by native_decide) (by omega) (.inl (by omega)) hq
   -- Get the memory placement's variable count, then take its maximum with one.
   refine Bus.Gkr.Fr.runBlock hS2 le_N rfl hf4 (b2_in_code.trans hp.1 (by simp [b2])) run_b2
-    rfl rfl (by decide) (by decide) fun st5 hf5 hd5 hm5 hpc5 ↦ ?_
+    rfl rfl (by native_decide) (by native_decide) fun st5 hf5 hd5 hm5 hpc5 ↦ ?_
   have x05 : st5.data.regs.X0 = m0.regs.X1 := by
     change st5.data.regs.getXReg .X0 = _
     rw [Bus.Gkr.reg_of hm5 (r := .X0) (r' := .X20) rfl, hsave4 .X20 rfl,
@@ -118,7 +118,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
     rw [Bus.Gkr.reg_lit hm5 (r := .X1) (n := 0) rfl]; rfl
   have hplace : LayoutWPlacementPre L st5.data := by
     refine ⟨?_, ?_, ?_⟩
-    · rw [x15]; decide
+    · rw [x15]; native_decide
     · rw [x05]
       exact NativeRustcVm.Tables.LayoutWAt.of_same hL2 (same_fr hf5 hS2 hLin.1.2 hLin.2.1)
     · rw [x05]
@@ -136,7 +136,7 @@ theorem publicInputPhase_spec (hp : Placed code k)
     rw [hq6.1, x15]
     exact toNat_toUInt64 (lt_of_le_of_lt hvc' (by decide : 31 < 2 ^ 64))
   refine Bus.Gkr.Fr.runBlock hS2 le_N rfl hf6 (b3_in_code.trans hp.1 (by simp [b3])) run_b3
-    rfl rfl (by decide) (by decide) fun st7 hf7 hd7 hm7 hpc7 ↦ ?_
+    rfl rfl (by native_decide) (by native_decide) fun st7 hf7 hd7 hm7 hpc7 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, cmp_ult_lit _ _ (by decide : 31 < 2 ^ 64),
     cmp_eq_lit _ _ (by decide : 31 < 2 ^ 64), hv] at hpc7
   have hp7 : st7.pc = Host.addrOf (k + b4Offset) := by

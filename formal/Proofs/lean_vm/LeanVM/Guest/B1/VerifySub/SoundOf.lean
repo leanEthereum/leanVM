@@ -99,7 +99,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
 /-- Every admissible ladder has a level. -/
 theorem ladder_cons_all : ∀ μ < 31, ∀ r < 5, 20 ≤ μ → 1 ≤ r →
     ((Whir.ladder μ r).map List.isEmpty) = some false := by
-  decide +kernel
+  native_decide
 
 theorem cfg_cons {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ∃ level rest, Whir.ladder μ r = some (level :: rest) := by
@@ -157,8 +157,8 @@ theorem rho_reads {rd : Reader} {rho chi : E} {chis : List E} {τ : ℕ} (hτ : 
 /-- `claimLowDim` of the first virtual column's claim is the `KECCAK` table's log-height. -/
 theorem claimLowDim_lane (logMem : ℕ) (taus : List ℕ) :
     Tables.claimLowDim logMem taus 115 = taus.getD opKeccak 0 := by
-  have h1 : Tables.claimKappaSrc.getD 115 0 = 7 := claimKappaSrc_lanes 0 (by decide)
-  have h2 : Tables.claimKappaAdj 115 = 0 := by decide +kernel
+  have h1 : Tables.claimKappaSrc.getD 115 0 = 7 := claimKappaSrc_lanes 0 (by native_decide)
+  have h2 : Tables.claimKappaAdj 115 = 0 := by native_decide
   simp only [Tables.claimLowDim, h1, h2, Nat.add_zero, List.getD_cons_succ]
   rfl
 
@@ -412,12 +412,12 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   -- the `KECCAK` table's height is at most the table point's length
   have hτc : τ ≤ chis.length := by
     have h115 : 115 < (F.claims.map (·.point)).length := by
-      rw [List.length_map, F.hcl]; decide
+      rw [List.length_map, F.hcl]; native_decide
     obtain ⟨hl, -, ht, -⟩ := hpts 115 _ (List.getElem?_eq_getElem h115)
-    have e1 := hl (by decide)
+    have e1 := hl (by native_decide)
     rw [show lay.logMemory = F.logMem from rfl,
       show lay.tableLogHeights = Tables.tableHeightsOf F.rowsN from rfl, claimLowDim_lane] at e1
-    have e2 := congrArg List.length (ht (by decide) (by decide))
+    have e2 := congrArg List.length (ht (by native_decide) (by native_decide))
     rw [List.length_take] at e2
     omega
   have hτ9 : 9 ≤ τ := tau_ge F.hrowsL
@@ -543,7 +543,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     exact hacc
   have hsq : (⟨S7, []⟩ : Fs).squeeze = (σ (.n 1378), ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩) := by
     rw [hlam]; rfl
-  have h8 := runsWith_stacked (m := lay.stackLog) (lir := F.lir) (by rw [hcl8]; decide) hsq hW' hAcc
+  have h8 := runsWith_stacked (m := lay.stackLog) (lir := F.lir) (by rw [hcl8]; native_decide) hsq hW' hAcc
   -- the runs
   obtain ⟨level, rest, hcfg⟩ := cfg_cons F.hst20 F.hst30 F.hl1 F.hl4
   have h1 := readSizes_runsTo hbl' F.hm1 F.hm30 F.hrowsL F.hh31 F.hl1 F.hl4 F.hst30
@@ -568,14 +568,14 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     simp only [vsWords, List.length_append, List.length_map, List.length_range, List.length_cons,
       List.length_nil] at hk
     interval_cases k
-    · exact (F.hw 0 (by decide)).1
-    · exact (F.hw 1 (by decide)).1
-    · exact (F.hw 2 (by decide)).1
-    · exact (F.hw 3 (by decide)).1
-    · exact (F.hw 4 (by decide)).1
-    · exact (F.hw 5 (by decide)).1
-    · exact (F.hw 6 (by decide)).1
-    · exact (F.hw 7 (by decide)).1
+    · exact (F.hw 0 (by native_decide)).1
+    · exact (F.hw 1 (by native_decide)).1
+    · exact (F.hw 2 (by native_decide)).1
+    · exact (F.hw 3 (by native_decide)).1
+    · exact (F.hw 4 (by native_decide)).1
+    · exact (F.hw 5 (by native_decide)).1
+    · exact (F.hw 6 (by native_decide)).1
+    · exact (F.hw 7 (by native_decide)).1
     · exact F.h331.1
     · exact F.h334.1
     · exact F.hvL

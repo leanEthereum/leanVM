@@ -38,7 +38,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (by rw [evB_eq]; omega)
   have hvp := ev_part hpre (o := 4024 * t + 736 + 24 * j) (n := 24) (by rw [evB_eq]; omega)
     (by rw [evB_eq]; omega)
-  have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [evB_eq]; decide) (by omega)
+  have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [evB_eq]; native_decide) (by omega)
   rw [add_ofNat_zero] at hev
   let env := frameEnv m0 st.data F (fun _ ↦ 0) next.toBitVec
   have hwf : env.WF := hL.frame.body.wf hS F_le
@@ -74,7 +74,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   have hkept : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf p (hL.frame.body.kept p h)
   have hnf : ∀ {x : BitVec 64} {n : Nat}, NoWrap x n → OffStack m0 x n N → ∀ p, InRange x n p →
       st1.data.dmem.get? p = st.data.dmem.get? p := fun hnw hO p hp ↦
-    frame_keep hwf hm1 (by decide) hw fun hi ↦ not_frame hS F_le hnw hO hp
+    frame_keep hwf hm1 (by native_decide) hw fun hi ↦ not_frame hS F_le hnw hO hp
       (by unfold InRange at hi ⊢; omega)
   have hsm : Same m0.dmem st1.data.dmem (reg m0 .rdi) tableEvalsBytes := fun i hi ↦ by
     rw [hnf hev.1.2 hev.2.1 _ (NativeRustcVm.inRange_add hi (by have := hev.1.2; unfold NoWrap at this; omega))]
@@ -84,7 +84,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   have hsize : xs.size = cs.size + (pre ev t j).length := by simp [xs]
   have hstrict := length_pre_lt ht hjc (size_ev hpre) hn
   refine Body.call (hpush xs) hL.frame.body hS frame_push_le (by decide : 8 ≤ F)
-    (fun p hp ↦ ⟨(slots_ok p hp).1.trans' (by decide), (slots_ok p hp).2⟩)
+    (fun p hp ↦ ⟨(slots_ok p hp).1.trans' (by native_decide), (slots_ok p hp).2⟩)
     (fun p hp ↦ not_frame hS F_le hCR.2 hCO hp) hwf hm hm1 hpc1
     (by rw [freeRegs_slots]; rfl) hsp hw (fun hst ↦ ?_) (fun m' hq ↦ ?_)
     fun st2 hpc2 hb2 hpost hsv hfr ↦ ?_
@@ -108,14 +108,14 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     apply fw_congr
     intro i hi'
     rw [hfr _ (by omega)]
-    exact frame_keep hwf hm1 (by decide) hw
+    exact frame_keep hwf hm1 (by native_decide) hw
       (not_inRange_above (k := 8) (by omega) (by have := frame_noWrap (stackOk_mono hS F_le); omega))
   have hL2 : Cursor ev m0 R t j st2.data :=
     hL.toCursor.congr (fun r hr ↦ (hsv r hr).trans (hk.reg_eq hm1 (by
       intro h; simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with h | h | h | h | h | h <;> subst r <;> contradiction)))
-      ⟨hb2, (hframe 16 (by decide) (by decide)).trans hL.frame.evals,
-        (hframe 24 (by decide) (by decide)).trans hL.frame.claims⟩
+      ⟨hb2, (hframe 16 (by native_decide) (by native_decide)).trans hL.frame.evals,
+        (hframe 24 (by native_decide) (by native_decide)).trans hL.frame.claims⟩
   refine cont st2 hpc2 hL2 ?_
   obtain ⟨hres, -, -⟩ := hpost
   rw [hdi, hcx] at hres
@@ -124,7 +124,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   · simp only [hfit, hpl, and_self, ↓reduceIte] at hres
     obtain ⟨hal, hcl⟩ := hres
     have hal' : (reg st2.data .rax).toNat % 256 ≠ 0 := by
-      unfold boolRet at hal; rw [hal]; decide
+      unfold boolRet at hal; rw [hal]; native_decide
     rw [ite_eq_right hal', pre_succ t j hjc, show isVirtualColumn (globalColumnBasesW.getD t 0 + j) = false from hn]
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [app_push, getElem_claimsOf]

@@ -40,8 +40,8 @@ theorem spLayerCells_of_pre {ρ : LName → E} {c0 t kp : E} (h0 : ρ .c0 = c0) 
   have e : P ++ HashSig.address l tree 0 leaf 0 0 = P.take 16 ++ (P.drop 16 ++ HashSig.bigEndian 1 l ++
       HashSig.bigEndian 8 tree ++ 0 :: (HashSig.bigEndian 4 leaf).take 2) ++
       ((HashSig.bigEndian 4 leaf).drop 2 ++ List.replicate 8 0) := by
-    have hb : HashSig.bigEndian 4 0 = [0, 0, 0, 0] := by decide
-    rw [HashSig.address, hb, show HashSig.bigEndian 1 0 = [0] from by decide]
+    have hb : HashSig.bigEndian 4 0 = [0, 0, 0, 0] := by native_decide
+    rw [HashSig.address, hb, show HashSig.bigEndian 1 0 = [0] from by native_decide]
     simp only [List.append_assoc, List.cons_append, List.nil_append, List.replicate_succ,
       List.replicate_zero]
     rw [← List.append_assoc (List.take 16 P), List.take_append_drop,

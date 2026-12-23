@@ -193,12 +193,12 @@ theorem ok_b0 : ProOk 336 16 slots (after b0 entryS) = true ∧
     wrote (after b0 entryS) 0 40 (.reg .rdx) = true ∧
     wrote (after b0 entryS) 0 48 (.reg .rcx) = true ∧
     wrote (after b0 entryS) 0 72 (.load 1 16 8) = true := by
-  rw [after_eq run_b0]; decide +kernel
+  rw [after_eq run_b0]; native_decide
 
 theorem ok_b1 : MidOk 336 24 slots (after b1 (bodyS 24)) = true ∧
     (after b1 (bodyS 24)).mem = [] ∧
     Keeps (after b1 (bodyS 24)) [.rax, .rdx, .rbx, .r12, .r13, .r15] = true := by
-  rw [after_eq run_b1]; decide +kernel
+  rw [after_eq run_b1]; native_decide
 
 theorem ok_b2 : MidOk 336 24 slots (after b2 (scaleS .rbx)) = true ∧
     (∀ w ∈ (after b2 (scaleS .rbx)).mem, w.r = 0 ∧ w.off + w.n ≤ 152) ∧
@@ -209,7 +209,7 @@ theorem ok_b2 : MidOk 336 24 slots (after b2 (scaleS .rbx)) = true ∧
     wrote (after b2 (scaleS .rbx)) 0 128 (.load 1 0 8) = true ∧
     wrote (after b2 (scaleS .rbx)) 0 136 (.load 1 8 8) = true ∧
     wrote (after b2 (scaleS .rbx)) 0 144 (.load 1 16 8) = true := by
-  rw [after_eq run_b2]; decide +kernel
+  rw [after_eq run_b2]; native_decide
 
 theorem ok_b3 : MidOk 336 24 slots (after b3 (bodyS 24)) = true ∧
     (∀ w ∈ (after b3 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 152) ∧
@@ -219,7 +219,7 @@ theorem ok_b3 : MidOk 336 24 slots (after b3 (bodyS 24)) = true ∧
     wrote (after b3 (bodyS 24)) 0 128 (.lit 0) = true ∧
     wrote (after b3 (bodyS 24)) 0 136 (.lit 0) = true ∧
     wrote (after b3 (bodyS 24)) 0 144 (.lit 0) = true := by
-  rw [after_eq run_b3]; decide +kernel
+  rw [after_eq run_b3]; native_decide
 
 theorem ok_b4 : MidOk 336 0 slots (after b4 ringS) = true ∧
     (∀ w ∈ (after b4 ringS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
@@ -234,17 +234,17 @@ theorem ok_b4 : MidOk 336 0 slots (after b4 ringS) = true ∧
     Keeps (after b4 ringS) [.rbx, .rbp, .r12, .r15] = true ∧
     wrote (after b4 ringS) 0 8 (.load 0 40 8) = true ∧
     wrote (after b4 ringS) 0 16 (.load 0 48 8) = true := by
-  rw [after_eq run_b4]; decide +kernel
+  rw [after_eq run_b4]; native_decide
 
 theorem ok_b5 : MidOk 336 24 slots (after b5 (bodyS 8)) = true ∧
     (after b5 (bodyS 8)).mem = [] ∧
     Keeps (after b5 (bodyS 8)) [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  rw [after_eq run_b5]; decide +kernel
+  rw [after_eq run_b5]; native_decide
 
 theorem ok_b17 : MidOk 336 24 slots (after b17 (bodyS 8)) = true ∧
     (after b17 (bodyS 8)).mem = [] ∧
     Keeps (after b17 (bodyS 8)) [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  rw [after_eq run_b17]; decide +kernel
+  rw [after_eq run_b17]; native_decide
 
 theorem ok_b6 : MidOk 336 16 slots (after b6 (bodyS 24)) = true ∧
     (∀ w ∈ (after b6 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 264) ∧
@@ -258,7 +258,7 @@ theorem ok_b6 : MidOk 336 16 slots (after b6 (bodyS 24)) = true ∧
     wrote (after b6 (bodyS 24)) 0 248 (.load 0 216 8) = true ∧
     wrote (after b6 (bodyS 24)) 0 256 (.load 0 224 8) = true ∧
     Keeps (after b6 (bodyS 24)) [.rbp, .r13] = true := by
-  rw [after_eq run_b6]; decide +kernel
+  rw [after_eq run_b6]; native_decide
 
 theorem ok_b7 : MidOk 336 24 slots (after b7 claimsS) = true ∧
     (∀ w ∈ (after b7 claimsS).mem, w.r = 0 ∧ w.off + w.n ≤ 240) ∧
@@ -269,7 +269,7 @@ theorem ok_b7 : MidOk 336 24 slots (after b7 claimsS) = true ∧
     Keeps (after b7 claimsS) [.rbp] = true ∧
     wrote (after b7 claimsS) 0 56 (.load 0 80 8) = true ∧
     wrote (after b7 claimsS) 0 232 (.ptr 1 0) = true := by
-  rw [after_eq run_b7]; decide +kernel
+  rw [after_eq run_b7]; native_decide
 
 theorem ok_b8 : MidOk 336 24 slots (after b8 (bodyS 24)) = true ∧
     (after b8 (bodyS 24)).mem = [] ∧
@@ -279,37 +279,37 @@ theorem ok_b8 : MidOk 336 24 slots (after b8 (bodyS 24)) = true ∧
     (after b8 (bodyS 24)).reg .r15 = some (.load 0 88 8) ∧
     (after b8 (bodyS 24)).reg .r13 = some (.load 0 96 8) ∧
     (after b8 (bodyS 24)).reg .rcx = some (.load 0 32 8) := by
-  rw [after_eq run_b8]; decide +kernel
+  rw [after_eq run_b8]; native_decide
 
 theorem ok_b10 : MidOk 336 24 slots (after b10 (bodyS 24)) = true ∧
     (after b10 (bodyS 24)).mem = [] ∧
     Keeps (after b10 (bodyS 24)) [.r15, .r13, .rbp, .rsi, .rcx] = true ∧
     (after b10 (bodyS 24)).reg .r12 = some (r1210) ∧
     (after b10 (bodyS 24)).reg .r14 = some (.bin .add .W64 (.lit 904) (.reg .r14)) := by
-  rw [after_eq run_b10]; decide +kernel
+  rw [after_eq run_b10]; native_decide
 
 theorem ok_b11 : MidOk 336 24 slots (after b11 colS) = true ∧
     (after b11 colS).mem = [] ∧
     Keeps (after b11 colS) [.r12, .r15, .r13, .rbp, .rsi, .rcx] = true ∧
     (after b11 colS).reg .r14 = some (.ptr 1 16) ∧
     (after b11 colS).reg .rax = some (.load 1 0 8) := by
-  rw [after_eq run_b11]; decide +kernel
+  rw [after_eq run_b11]; native_decide
 
 theorem ok_b12 : MidOk 336 24 slots (after b12 placeS) = true ∧
     (after b12 placeS).mem = [] ∧
     Keeps (after b12 placeS) [.r12, .r14, .r15, .r13, .rbp, .rsi, .rcx] = true ∧
     (after b12 placeS).reg .rax = some (col3) := by
-  rw [after_eq run_b12]; decide +kernel
+  rw [after_eq run_b12]; native_decide
 
 theorem ok_b13 : MidOk 336 24 slots (after b13 (bodyS 24)) = true ∧
     (after b13 (bodyS 24)).mem = [] ∧
     Keeps (after b13 (bodyS 24)) [.r12, .r14, .r15, .r13, .rbp, .rsi, .rcx, .rax] = true := by
-  rw [after_eq run_b13]; decide +kernel
+  rw [after_eq run_b13]; native_decide
 
 theorem ok_b22 : MidOk 336 24 slots (after b22 (bodyS 24)) = true ∧
     (after b22 (bodyS 24)).mem = [] ∧
     Keeps (after b22 (bodyS 24)) [.r12, .r14, .r15, .r13, .rbp, .rsi, .rcx] = true := by
-  rw [after_eq run_b22]; decide +kernel
+  rw [after_eq run_b22]; native_decide
 
 theorem ok_b14 : MidOk 336 24 slots (after b14 (scaleS .rbp)) = true ∧
     (∀ w ∈ (after b14 (scaleS .rbp)).mem, w.r = 0 ∧ w.off + w.n ≤ 200) ∧
@@ -319,7 +319,7 @@ theorem ok_b14 : MidOk 336 24 slots (after b14 (scaleS .rbp)) = true ∧
     wrote (after b14 (scaleS .rbp)) 0 176 (.load 1 0 8) = true ∧
     wrote (after b14 (scaleS .rbp)) 0 184 (.load 1 8 8) = true ∧
     wrote (after b14 (scaleS .rbp)) 0 192 (.load 1 16 8) = true := by
-  rw [after_eq run_b14]; decide +kernel
+  rw [after_eq run_b14]; native_decide
 
 theorem ok_b15 : MidOk 336 24 slots (after b15 (bodyS 24)) = true ∧
     (∀ w ∈ (after b15 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 200) ∧
@@ -329,7 +329,7 @@ theorem ok_b15 : MidOk 336 24 slots (after b15 (bodyS 24)) = true ∧
     wrote (after b15 (bodyS 24)) 0 176 (.lit 0) = true ∧
     wrote (after b15 (bodyS 24)) 0 184 (.lit 0) = true ∧
     wrote (after b15 (bodyS 24)) 0 192 (.lit 0) = true := by
-  rw [after_eq run_b15]; decide +kernel
+  rw [after_eq run_b15]; native_decide
 
 theorem ok_b23 : MidOk 336 24 slots (after b23 (scaleS .rbp)) = true ∧
     (∀ w ∈ (after b23 (scaleS .rbp)).mem, w.r = 0 ∧ w.off + w.n ≤ 176) ∧
@@ -338,7 +338,7 @@ theorem ok_b23 : MidOk 336 24 slots (after b23 (scaleS .rbp)) = true ∧
     wrote (after b23 (scaleS .rbp)) 0 152 (.load 1 0 8) = true ∧
     wrote (after b23 (scaleS .rbp)) 0 160 (.load 1 8 8) = true ∧
     wrote (after b23 (scaleS .rbp)) 0 168 (.load 1 16 8) = true := by
-  rw [after_eq run_b23]; decide +kernel
+  rw [after_eq run_b23]; native_decide
 
 theorem ok_b24 : MidOk 336 24 slots (after b24 (bodyS 24)) = true ∧
     (∀ w ∈ (after b24 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 176) ∧
@@ -347,7 +347,7 @@ theorem ok_b24 : MidOk 336 24 slots (after b24 (bodyS 24)) = true ∧
     wrote (after b24 (bodyS 24)) 0 152 (.lit 0) = true ∧
     wrote (after b24 (bodyS 24)) 0 160 (.lit 0) = true ∧
     wrote (after b24 (bodyS 24)) 0 168 (.lit 0) = true := by
-  rw [after_eq run_b24]; decide +kernel
+  rw [after_eq run_b24]; native_decide
 
 theorem ok_b16 : MidOk 336 0 slots (after b16 cwS) = true ∧
     (∀ w ∈ (after b16 cwS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
@@ -363,7 +363,7 @@ theorem ok_b16 : MidOk 336 0 slots (after b16 cwS) = true ∧
     (after b16 cwS).reg .r9 = some (.load 3 16 8) ∧
     wrote (after b16 cwS) 0 8 (.load 0 40 8) = true ∧
     wrote (after b16 cwS) 0 16 (.load 0 48 8) = true := by
-  rw [after_eq run_b16]; decide +kernel
+  rw [after_eq run_b16]; native_decide
 
 theorem ok_b18 : MidOk 336 16 slots (after b18 (bodyS 24)) = true ∧
     (∀ w ∈ (after b18 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 288) ∧
@@ -375,7 +375,7 @@ theorem ok_b18 : MidOk 336 16 slots (after b18 (bodyS 24)) = true ∧
     wrote (after b18 (bodyS 24)) 0 264 (.load 0 208 8) = true ∧
     wrote (after b18 (bodyS 24)) 0 272 (.load 0 216 8) = true ∧
     wrote (after b18 (bodyS 24)) 0 280 (.load 0 224 8) = true := by
-  rw [after_eq run_b18]; decide +kernel
+  rw [after_eq run_b18]; native_decide
 
 theorem ok_b19 : MidOk 336 24 slots (after b19 (bodyS 24)) = true ∧
     (∀ w ∈ (after b19 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 104) ∧
@@ -386,7 +386,7 @@ theorem ok_b19 : MidOk 336 24 slots (after b19 (bodyS 24)) = true ∧
     (after b19 (bodyS 24)).reg .r15 = some (sum1) ∧
     (after b19 (bodyS 24)).reg .r13 = some (sum2) ∧
     wrote (after b19 (bodyS 24)) 0 56 (sum0) = true := by
-  rw [after_eq run_b19]; decide +kernel
+  rw [after_eq run_b19]; native_decide
 
 theorem ok_b21 : MidOk 336 24 slots (after b21 (bodyS 24)) = true ∧
     (after b21 (bodyS 24)).mem = [] ∧
@@ -394,7 +394,7 @@ theorem ok_b21 : MidOk 336 24 slots (after b21 (bodyS 24)) = true ∧
     (after b21 (bodyS 24)).reg .r15 = some (.load 0 88 8) ∧
     (after b21 (bodyS 24)).reg .r13 = some (.load 0 96 8) ∧
     (after b21 (bodyS 24)).reg .rcx = some (.load 0 32 8) := by
-  rw [after_eq run_b21]; decide +kernel
+  rw [after_eq run_b21]; native_decide
 
 theorem ok_b25 : MidOk 336 16 slots (after b25 oodS) = true ∧
     (∀ w ∈ (after b25 oodS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
@@ -406,7 +406,7 @@ theorem ok_b25 : MidOk 336 16 slots (after b25 oodS) = true ∧
     (after b25 oodS).reg .rdx = some (rdx25) ∧
     (after b25 oodS).reg .rcx = some (.load 0 40 8) ∧
     (after b25 oodS).reg .r8 = some (.load 0 48 8) := by
-  rw [after_eq run_b25]; decide +kernel
+  rw [after_eq run_b25]; native_decide
 
 theorem ok_b26 : MidOk 336 16 slots (after b26 (bodyS 24)) = true ∧
     (∀ w ∈ (after b26 (bodyS 24)).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
@@ -414,7 +414,7 @@ theorem ok_b26 : MidOk 336 16 slots (after b26 (bodyS 24)) = true ∧
     (after b26 (bodyS 24)).reg .rdi = some (.ptr 0 104) ∧
     (after b26 (bodyS 24)).reg .rsi = some (.ptr 0 152) ∧
     (after b26 (bodyS 24)).reg .rdx = some (.reg .r12) := by
-  rw [after_eq run_b26]; decide +kernel
+  rw [after_eq run_b26]; native_decide
 
 theorem ok_b27 : (∀ w ∈ (after b27 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
     (after b27 outS).reg .rsp = some (.ptr 0 24) ∧
@@ -422,11 +422,11 @@ theorem ok_b27 : (∀ w ∈ (after b27 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32
     wrote (after b27 outS) 1 8 (sum0) = true ∧
     wrote (after b27 outS) 1 16 (sum1) = true ∧
     wrote (after b27 outS) 1 24 (sum2) = true := by
-  rw [after_eq run_b27]; decide +kernel
+  rw [after_eq run_b27]; native_decide
 
 theorem ok_b28 : EpiOk 336 slots (after b28 (bodyS 24)) = true ∧
     (after b28 (bodyS 24)).mem = [] := by
-  rw [after_eq run_b28]; decide +kernel
+  rw [after_eq run_b28]; native_decide
 
 end
 

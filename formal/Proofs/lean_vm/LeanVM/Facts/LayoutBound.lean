@@ -43,7 +43,7 @@ private theorem stack_covers {L : LayoutLite}
     obtain rfl := Option.some.inj h
     obtain ⟨-, -, -, -, -, hrows⟩ := hc
     generalize hH : List.zipWith _ tableRows tableLogFloors = H
-    have hl : H.length = 6 := by rw [← hH, List.length_zipWith, hrows]; decide +kernel
+    have hl : H.length = 6 := by rw [← hH, List.length_zipWith, hrows]; native_decide
     obtain ⟨h0, h1, h2, h3, h4, h5, rfl⟩ :
         ∃ h0 h1 h2 h3 h4 h5, H = [h0, h1, h2, h3, h4, h5] :=
       match H, hl with
@@ -141,7 +141,7 @@ theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
   · unfold keccakSlotOf at h
     split at h
     · cases h
-      have : qkeccakSlots + qkeccakSpare = 64 := by decide
+      have : qkeccakSlots + qkeccakSpare = 64 := by native_decide
       omega
     · split at h
       · cases h; omega
@@ -158,7 +158,7 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 210)
   set cols := (List.range kappas.length).filter fun c ↦
     decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)
   have hcl : cols.length ≤ 108 :=
-    ((List.range_sublist.2 hn).filter _).length_le.trans (by decide +kernel)
+    ((List.range_sublist.2 hn).filter _).length_le.trans (by native_decide)
   have hoff := stackOffsets_le (cols.map (kappas.getD · 0)) 40 (fun x hx ↦ by
     obtain ⟨i, -, rfl⟩ := List.mem_map.1 hx
     rcases List.getD_mem_or kappas i 0 with h | h

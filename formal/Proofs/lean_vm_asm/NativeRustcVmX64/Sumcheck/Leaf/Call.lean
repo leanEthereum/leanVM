@@ -98,9 +98,9 @@ theorem callKf (g : Geo a rows m0 P)
   have hpre : KeccakFPre st.data := by
     unfold KeccakFPre
     rw [hrdi]
-    refine ⟨stackOk_callee g.stk hc.fr.kept hsp (by decide),
-      RcAt.callee hrc (fun i hi ↦ hc.so _ (g.notStk hrcN hrcA hi)) hsp g.stk.1 (by decide),
-      mapped_off (Mapped.keeps (frame_mapped g.stk (by decide)) hc.fr.kept) (by omega), hnwL,
+    refine ⟨stackOk_callee g.stk hc.fr.kept hsp (by native_decide),
+      RcAt.callee hrc (fun i hi ↦ hc.so _ (g.notStk hrcN hrcA hi)) hsp g.stk.1 (by native_decide),
+      mapped_off (Mapped.keeps (frame_mapped g.stk (by native_decide)) hc.fr.kept) (by omega), hnwL,
       ?_, ?_, ?_⟩
     · show NativeRustcVm.Apart _ _ (stackBelow st.data 480) (480 + 8)
       rw [stackBelow_callee hsp (by omega)]
@@ -108,14 +108,14 @@ theorem callKf (g : Geo a rows m0 P)
       unfold NativeRustcVm.Apart; omega
     · show NativeRustcVm.Apart _ _ _ _
       unfold NativeRustcVm.Apart at hrcA ⊢; omega
-    · refine got_callee hg (fun l hl i hi ↦ hc.so _ ?_) hsp g.stk.1 (by decide) ?_
+    · refine got_callee hg (fun l hl i hi ↦ hc.so _ ?_) hsp g.stk.1 (by native_decide) ?_
       · have hs := hg.1 l hl
         exact g.notStk hs.2.1 hs.2.2.1 hi
       · intro l hl b hb
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
         rcases hb with rfl | rfl
-        · exact got_apart_frame hg g.stk hl (F := 336) (ob := 88) (len := 200) (by decide)
-            (by decide)
+        · exact got_apart_frame hg g.stk hl (F := 336) (ob := 88) (len := 200) (by native_decide)
+            (by native_decide)
         · exact (hg.1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then hpc hkf hpre fun st' hpc' hrsp' ⟨hkw, hso', hsv'⟩ ↦ ?_
   rw [hrdi] at hkw hso'
@@ -126,7 +126,7 @@ theorem callKf (g : Geo a rows m0 P)
     · refine ⟨stk_lanes g hq, fun j hj hj' he ↦ ?_⟩
       rw [he] at hq
       exact notLanes hj hj' hq
-    · obtain ⟨h1, h2⟩ := g.callee hsp (by decide) hq
+    · obtain ⟨h1, h2⟩ := g.callee hsp (by native_decide) hq
       exact ⟨h1, fun j _ hj' ↦ h2 j hj'⟩
   have hfr : Frame m0 336 slots 8 st'.data :=
     Frame.call_slots hc.fr hsv' hrsp' hso'

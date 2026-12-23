@@ -59,7 +59,7 @@ structure Args (m0 m : MachineData) : Prop where
   layout : m.regs.getXReg .X21 = m0.regs.X1
   transcript : m.regs.getXReg .X22 = m0.regs.X0
 
-private theorem args_callee : ∀ r ∈ [XReg.X19, .X20, .X21, .X22], calleeSaved r = true := by decide
+private theorem args_callee : ∀ r ∈ [XReg.X19, .X20, .X21, .X22], calleeSaved r = true := by native_decide
 
 private theorem args_mid : ∀ r ∈ [XReg.X19, .X20, .X21, .X22], r ∈ mids := by
   intro r hr
@@ -125,7 +125,7 @@ theorem tail (hp : Placed code k)
   -- Call `powers` on the sampled challenge, its three outputs at offsets 32 through 103.
   have hle_p : 176 + powersStack ≤ tablePhaseStack := by unfold tablePhaseStack; omega
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hf (b2_in_code.trans hp.1 (by simp [b2])) run_b2 rfl rfl
-    (by decide) (by decide) fun stp hfp hdp hmp hpcp ↦ ?_
+    (by native_decide) (by native_decide) fun stp hfp hdp hmp hpcp ↦ ?_
   obtain ⟨hkp, gp0, gp1, gp2⟩ := ok_b2
   rw [Bus.after_eq run_b2] at hkp gp0 gp1 gp2
   have ep0 : stp.data.regs.X0.toBitVec = loc m0 8 := reg_ptr hmp gp0
@@ -135,18 +135,18 @@ theorem tail (hp : Placed code k)
   have hpowPre : PowersPre stp.data := by
     unfold PowersPre SliceOk
     rw [ep0, ep1, ep2]
-    have h8 := Bus.local_ok (o := 8) (n := 24) hS hle_p (by decide) hfp.kept hfp.sp
-    have h32 := Bus.local_ok (o := 32) (n := 72) hS hle_p (by decide) hfp.kept hfp.sp
+    have h8 := Bus.local_ok (o := 8) (n := 24) hS hle_p (by native_decide) hfp.kept hfp.sp
+    have h32 := Bus.local_ok (o := 32) (n := 72) hS hle_p (by native_decide) hfp.kept hfp.sp
     refine ⟨hfp.stackOk hS rfl hle_p, h32, h8.1, h8.2, ?_⟩
     change (loc m0 8).toNat + 24 ≤ (loc m0 32).toNat ∨ (loc m0 32).toNat + 24 * 3 ≤ (loc m0 8).toNat
-    have h8n : (loc m0 8).toNat = m0.regs.SP.toNat - 176 + 8 := c.frame_toNat (by decide)
-    have h32n : (loc m0 32).toNat = m0.regs.SP.toNat - 176 + 32 := c.frame_toNat (by decide)
+    have h8n : (loc m0 8).toNat = m0.regs.SP.toNat - 176 + 8 := c.frame_toNat (by native_decide)
+    have h32n : (loc m0 32).toNat = m0.regs.SP.toNat - 176 + 32 := c.frame_toNat (by native_decide)
     rw [h8n, h32n]
     omega
   have hatp := Bus.Gkr.Fr.at_ c hfp hor
   refine Bus.Gkr.Fr.callLocal (o := 32) (n := 72) (X := InRange (loc m0 32) 72)
     hfp hN hle_p keep_callee (fun p h ↦ ⟨by have := (slots_hi p h).1; omega, (slots_hi p h).2⟩)
-    (by decide) hof (fun _ h ↦ .inr h) hpow hpcp hpowPre ?_
+    (by native_decide) hof (fun _ h ↦ .inr h) hpow hpcp hpowPre ?_
     fun mp hfpw qp hcsp hsp ↦ ?_
   · rintro _ ⟨-, h, hs⟩
     rw [ep1, ep2] at h
@@ -160,14 +160,14 @@ theorem tail (hp : Placed code k)
       have h := qp.1
       rwa [ep1, ep2, hξp] at h
     have htsp : TStateAt mp.dmem m0.regs.X0.toBitVec a { s with sponge := s.sponge.squeeze.2 } :=
-      tstate_keep c (fun _ h ↦ h.elim (fun h ↦ c.inRange_stack hatp hle_p h) (local_in_stack c (by decide)))
+      tstate_keep c (fun _ h ↦ h.elim (fun h ↦ c.inRange_stack hatp hle_p h) (local_in_stack c (by native_decide)))
         (by rwa [hdp]) qp.2.2.2.2 hsp
     have hxp := hx.keep fun r hr ↦ (hcsp r (args_callee r hr)).trans
       (Bus.Gkr.reg_of hmp (reg_keep hkp (args_mid r hr)))
     -- Dot the form powers against the bus totals, writing the target at offset 104.
     have hle_d : 176 + dotStack ≤ tablePhaseStack := by unfold tablePhaseStack; omega
     refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfpw (b3_in_code.trans hp.1 (by simp [b3])) run_b3 rfl rfl
-      (by decide) (by decide) fun std hfd hdd hmd hpcd ↦ ?_
+      (by native_decide) (by native_decide) fun std hfd hdd hmd hpcd ↦ ?_
     obtain ⟨hkd, gd0, gd1, gd2, gd3, gd4⟩ := ok_b3
     rw [Bus.after_eq run_b3] at hkd gd0 gd1 gd2 gd3 gd4
     have ed0 : std.data.regs.X0.toBitVec = loc m0 104 := reg_ptr hmd gd0
@@ -177,16 +177,16 @@ theorem tail (hp : Placed code k)
       rw [show std.data.regs.X3 = std.data.regs.getXReg .X3 from rfl, reg_add hmd gd3, hxp.bus, busTotalsOff_eq]
     have ed4 : std.data.regs.X4.toNat = 3 := congrArg BitVec.toNat (Bus.Gkr.reg_lit hmd gd4)
     have hbt := ReadIn.fr hfd hS hle_d (ReadIn.sub (k := 72) (o := busTotalsOff) hBin
-      (by rw [busTotalsOff_eq, busBytes_eq]; decide) (by rw [busTotalsOff_eq, busBytes_eq]; decide))
+      (by rw [busTotalsOff_eq, busBytes_eq]; native_decide) (by rw [busTotalsOff_eq, busBytes_eq]; native_decide))
     have hdotPre : DotPre std.data := by
       unfold DotPre SliceOk
       rw [ed0, ed1, ed2, ed3, ed4]
-      have h32 := Bus.local_ok (o := 32) (n := 72) hS hle_d (by decide) hfd.kept hfd.sp
-      have h104 := Bus.local_ok (o := 104) (n := 24) hS hle_d (by decide) hfd.kept hfd.sp
+      have h32 := Bus.local_ok (o := 32) (n := 72) hS hle_d (by native_decide) hfd.kept hfd.sp
+      have h104 := Bus.local_ok (o := 104) (n := 24) hS hle_d (by native_decide) hfd.kept hfd.sp
       exact ⟨hfd.stackOk hS rfl hle_d, h32, ⟨hbt.1, hbt.2.1⟩, h104.1, h104.2, by decide⟩
     have hatd := Bus.Gkr.Fr.at_ c hfd hor
     refine Bus.Gkr.Fr.callLocal (o := 104) (n := 24) (X := InRange (loc m0 104) 24)
-      hfd hN hle_d keep_callee slots_hi (by decide) hof (fun _ h ↦ .inr h) hdot hpcd hdotPre ?_
+      hfd hN hle_d keep_callee slots_hi (by native_decide) hof (fun _ h ↦ .inr h) hdot hpcd hdotPre ?_
       fun md hd qd hcsd hsd ↦ ?_
     · rintro _ ⟨-, h, hs⟩
       rw [ed0] at h
@@ -207,19 +207,19 @@ theorem tail (hp : Placed code k)
         simpa using h
       have hpwd : EWsAt md.dmem (loc m0 32) P.toList := by
         refine Bus.Gkr.keep_frame hfd.sp (by omega) hsd ?_ ?_ (by rwa [hdd])
-        · rw [NativeRustcVm.length_ewsBytes, hP3l]; decide
+        · rw [NativeRustcVm.length_ewsBytes, hP3l]; native_decide
         · intro i hi
           rw [NativeRustcVm.length_ewsBytes, hP3l] at hi
-          exact Bus.Gkr.not_loc (by omega) (by decide) (show 32 + i < 176 by omega) (.inl (by omega))
+          exact Bus.Gkr.not_loc (by omega) (by native_decide) (show 32 + i < 176 by omega) (.inl (by omega))
       have htsd : TStateAt md.dmem m0.regs.X0.toBitVec a { s with sponge := s.sponge.squeeze.2 } :=
-        tstate_keep c (fun _ h ↦ h.elim (fun h ↦ c.inRange_stack hatd hle_d h) (local_in_stack c (by decide)))
+        tstate_keep c (fun _ h ↦ h.elim (fun h ↦ c.inRange_stack hatd hle_d h) (local_in_stack c (by native_decide)))
           (by rwa [hdd]) qd.2.2.2.2 hsd
       have hxd := hxp.keep fun r hr ↦ (hcsd r (args_callee r hr)).trans
         (Bus.Gkr.reg_of hmd (reg_keep hkd (args_mid r hr)))
       -- The table sumcheck takes pointers to the form powers and to the target.
       have hle_s : 176 + tableSumcheckStack ≤ tablePhaseStack := by unfold tablePhaseStack; omega
       refine Bus.Gkr.Fr.runBlock hS N_ge rfl hd (b4_in_code.trans hp.1 (by simp [b4])) run_b4 rfl rfl
-        (by decide) (by decide) fun stq hfq hdq hmq hpcq ↦ ?_
+        (by native_decide) (by native_decide) fun stq hfq hdq hmq hpcq ↦ ?_
       obtain ⟨gq0, gq1, gq2, gq3, gq4, gq5⟩ := ok_b4
       rw [Bus.after_eq run_b4] at gq0 gq1 gq2 gq3 gq4 gq5
       have eq0 : stq.data.regs.X0 = m0.regs.X0 := (Bus.Gkr.reg_of hmq gq0).trans hxd.transcript
@@ -243,7 +243,7 @@ theorem tail (hp : Placed code k)
         simp only [sumRegions, List.mem_append, List.mem_singleton] at hw
         rcases hw with hw | rfl
         · exact h.2.2 w hw
-        · exact (c.apart_of_stack (o := 104) (k := 24) (by decide) hi.2.1).symm
+        · exact (c.apart_of_stack (o := 104) (k := 24) (by native_decide) hi.2.1).symm
       have hlocal : ∀ {o n}, o + n ≤ 104 → ReadIn stq.data (loc m0 o) n tableSumcheckStack sumRegions := by
         intro o n ho
         have h := Bus.local_ok hS hle_s (show o + n ≤ 176 by omega) hfq.kept hfq.sp
@@ -254,7 +254,7 @@ theorem tail (hp : Placed code k)
         · exact c.apart_of_stack (by omega) htok.1
         · exact c.apart_of_stack (by omega) heo.2.2.2.2.1
         · have ho' : (loc m0 o).toNat = m0.regs.SP.toNat - 176 + o := c.frame_toNat (by omega)
-          have ht' : (loc m0 104).toNat = m0.regs.SP.toNat - 176 + 104 := c.frame_toNat (by decide)
+          have ht' : (loc m0 104).toNat = m0.regs.SP.toNat - 176 + 104 := c.frame_toNat (by native_decide)
           exact .inl (by change (loc m0 o).toNat + n ≤ (loc m0 104).toNat; rw [ho', ht']; omega)
       let s' := { s with sponge := s.sponge.squeeze.2 }
       have hqout : OutOk stq.data stq.data.regs.X0.toBitVec a stq.data.regs.X5.toBitVec tableEvalsBytes
@@ -265,17 +265,17 @@ theorem tail (hp : Placed code k)
         refine ⟨hfq.stackOk hS rfl hle_s, c.rcAt hatq hle_s, tablesAt_fr hfq hS hle_s hT hrod,
           by rw [eq0, hdq]; exact htsd, by rw [eq0]; exact c.tstateOk hatq hle_s,
           hqout, by rw [eq0]; exact hRt, by rw [eq5]; exact hRe,
-          (by rw [eq4]; exact fun item ↦ c.apart_of_stack (by decide) (hT item).2.2),
+          (by rw [eq4]; exact fun item ↦ c.apart_of_stack (by native_decide) (hT item).2.2),
           ?_, by rw [eq1]; exact hLq.heightsAt, ?_, by rwa [eq2], ?_, ?_, ?_⟩
         · rw [eq0, eq5, eq4, eq1]
-          exact hread (ReadIn.sub hLin (by decide) (by decide))
+          exact hread (ReadIn.sub hLin (by native_decide) (by native_decide))
         · rw [eq0, eq5, eq4, eq2]; exact hread hBin
-        · rw [eq0, eq5, eq4, eq3]; exact hlocal (by decide)
-        · rw [eq0, eq4]; exact c.outOk hatq hle_s (by decide)
-        · rw [eq4, eq5]; exact c.apart_of_stack (by decide) heo.2.2.2.2.1
+        · rw [eq0, eq5, eq4, eq3]; exact hlocal (by native_decide)
+        · rw [eq0, eq4]; exact c.outOk hatq hle_s (by native_decide)
+        · rw [eq4, eq5]; exact c.apart_of_stack (by native_decide) heo.2.2.2.2.1
       refine Bus.Gkr.Fr.callLocal (o := 104) (n := 24)
         (X := fun q ↦ outs m0 q ∨ InRange (loc m0 104) 24 q)
-        hfq hN hle_s keep_callee slots_hi (by decide) hof (fun _ h ↦ h)
+        hfq hN hle_s keep_callee slots_hi (by native_decide) hof (fun _ h ↦ h)
         (hsum a s' L.tableLogHeights bus) hpcq hqpre ?_ fun mq hq qq _ _ ↦ ?_
       · rintro _ ⟨-, -, -, h, hs⟩
         rw [eq0, eq5, eq4] at h

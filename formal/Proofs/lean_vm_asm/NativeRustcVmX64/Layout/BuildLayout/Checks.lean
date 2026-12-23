@@ -122,8 +122,8 @@ theorem rowBlk (hF : Facts bc m0) {ds : List Directive} {kk t : Nat} {Sy1 : SSta
     Eventually (step1 Host.exe) Q st := by
   have hpr : NativeRustcVm.Mapped m0.dmem (rp m0) 48 ∧ NativeRustcVm.NoWrap (rp m0) 48 := hF.rr
   have hpf : NativeRustcVm.Apart (stackBelow m0 1792) (1792 + 8) (rp m0) 48 :=
-    Apart.symm' (apart_frame hF.ro hF.rsp.1 (by decide))
-  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide) hpr.1 hpr.2 hpf
+    Apart.symm' (apart_frame hF.ro hF.rsp.1 (by native_decide))
+  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by native_decide) hpr.1 hpr.2 hpf
   have hm : Match (frameEnv m0 st.data 1792 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, by
       show reg st.data .r14 = rp m0 + BitVec.ofInt 64 0
@@ -157,7 +157,7 @@ theorem entry1 (hp : Placed code k)
       ⟨m0, Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b0Offset) from hp.label NativeRustcVmX64.Vm.BuildLayout.entry_at]
   have hwf0 : (frameEnv m0 m0 1792 [] (fun _ ↦ 0) 0).WF :=
-    frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩ (by simp)
+    frame_wf ⟨frame_mapped hF.stack (by native_decide), frame_noWrap hF.stack (by native_decide)⟩ (by simp)
       (List.pairwise_singleton _ _)
   have hm0 : Match (frameEnv m0 m0 1792 [] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
@@ -165,7 +165,7 @@ theorem entry1 (hp : Placed code k)
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 nofun hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, h14, hK0⟩ := ok_b0
-  have hb1 : B m0 8 st1.data := Bd.entry hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
+  have hb1 : B m0 8 st1.data := Bd.entry hF.stack (by native_decide) hwf0 hm1 hpro slots_le slots_cs
     (by simp)
   have hK0' := fun r (hr : r ∈ [Reg64.rdi, .rsi, .rcx]) ↦ kreg hm1 hK0 hr
   simp only [PcOk] at hpc1
@@ -251,24 +251,24 @@ theorem rows (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
       show _ + BitVec.ofInt 64 0 = _; rw [ofInt_zero64, BitVec.add_zero]; exact hb)
   obtain ⟨ok3, mem3, r143, h12, hK3⟩ := ok_b3
   refine rowBlk (t := 0) hF (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b3 ok3 mem3
-    (by decide) L17 hpc h4.b h4.r14
-    (fun s hpc hb hr ↦ hF' hpc hb (by decide) hr) fun s5 hm5 hpc5 hb5 _ hlr0 g3 ↦ ?_
+    (by native_decide) L17 hpc h4.b h4.r14
+    (fun s hpc hb hr ↦ hF' hpc hb (by native_decide) hr) fun s5 hm5 hpc5 hb5 _ hlr0 g3 ↦ ?_
   obtain ⟨ok4, mem4, r144, hbp, hK4⟩ := ok_b4
   refine rowBlk (t := 1) hF (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b4 ok4 mem4
-    (by decide) L17 hpc5 hb5 (r14 hm5 r143 rfl)
-    (fun s hpc hb hr ↦ hF' hpc hb (by decide) hr) fun s6 hm6 hpc6 hb6 _ hlr1 g4 ↦ ?_
+    (by native_decide) L17 hpc5 hb5 (r14 hm5 r143 rfl)
+    (fun s hpc hb hr ↦ hF' hpc hb (by native_decide) hr) fun s6 hm6 hpc6 hb6 _ hlr1 g4 ↦ ?_
   obtain ⟨ok5, mem5, r145, h15, hK5⟩ := ok_b5
   refine rowBlk (t := 2) hF (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b5 ok5 mem5
-    (by decide) L17 hpc6 hb6 (r14 hm6 r144 rfl)
-    (fun s hpc hb hr ↦ hF' hpc hb (by decide) hr) fun s7 hm7 hpc7 hb7 _ hlr2 g5 ↦ ?_
+    (by native_decide) L17 hpc6 hb6 (r14 hm6 r144 rfl)
+    (fun s hpc hb hr ↦ hF' hpc hb (by native_decide) hr) fun s7 hm7 hpc7 hb7 _ hlr2 g5 ↦ ?_
   obtain ⟨ok6, mem6, r146, h8, hK6⟩ := ok_b6
   refine rowBlk (t := 3) hF (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b6 ok6 mem6
-    (by decide) L17 hpc7 hb7 (r14 hm7 r145 rfl)
-    (fun s hpc hb hr ↦ hF' hpc hb (by decide) hr) fun s8 hm8 hpc8 hb8 _ hlr3 g6 ↦ ?_
+    (by native_decide) L17 hpc7 hb7 (r14 hm7 r145 rfl)
+    (fun s hpc hb hr ↦ hF' hpc hb (by native_decide) hr) fun s8 hm8 hpc8 hb8 _ hlr3 g6 ↦ ?_
   obtain ⟨ok7, mem7, r147, hdi, hK7⟩ := ok_b7
   refine rowBlk (t := 4) hF (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b7 ok7 mem7
-    (by decide) L17 hpc8 hb8 (r14 hm8 r146 rfl)
-    (fun s hpc hb hr ↦ hF' hpc hb (by decide) hr) fun s9 hm9 hpc9 hb9 _ hlr4 g7 ↦ ?_
+    (by native_decide) L17 hpc8 hb8 (r14 hm8 r146 rfl)
+    (fun s hpc hb hr ↦ hF' hpc hb (by native_decide) hr) fun s9 hm9 hpc9 hb9 _ hlr4 g7 ↦ ?_
   have k9 : ∀ r ∈ [Reg64.rax, .rbx, .r13], reg s9.data r = reg st.data r := by
     intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -302,8 +302,8 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
   have hb := h8.s4.b
   have hpr : NativeRustcVm.Mapped m0.dmem (rp m0) 48 ∧ NativeRustcVm.NoWrap (rp m0) 48 := hF.rr
   have hpf : NativeRustcVm.Apart (stackBelow m0 1792) (1792 + 8) (rp m0) 48 :=
-    Apart.symm' (apart_frame hF.ro hF.rsp.1 (by decide))
-  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by decide) hpr.1 hpr.2 hpf
+    Apart.symm' (apart_frame hF.ro hF.rsp.1 (by native_decide))
+  have hwf := fr_wf1 (vars := fun _ ↦ 0) (ret := 0) hb hF.stack (by native_decide) hpr.1 hpr.2 hpf
   have hm : Match (frameEnv m0 st.data 1792 [(rp m0, 48)] (fun _ ↦ 0) 0) rowS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, by
       show reg st.data .r14 = rp m0 + BitVec.ofInt 64 0
@@ -313,7 +313,7 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
     show (frameEnv m0 st.data 1792 [(rp m0, 48)] (fun _ ↦ 0) 0).load 1 40 8 = _
     rw [Arrays.load8_eq]
     show (wordOf st.data.dmem (rp m0 + BitVec.ofNat 64 (8 * 5))).toBitVec = _
-    exact congrArg UInt64.toBitVec (row_same hF hb (by decide))
+    exact congrArg UInt64.toBitVec (row_same hF hb (by native_decide))
   obtain ⟨ok8, mem8, r148, hsi, hK8⟩ := ok_b8
   refine exec_at (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b8 hwf nofun hpc hm
     fun s10 hm10 hpc10 ↦ ?_
@@ -328,7 +328,7 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
         !(SBool.cmp .ult .W64 (.load 1 40 8) (.lit 1073741825)).eval _) = _
       rw [ult_eval, hl5]
       simp only [CmpOp.apply, BitVec.ult, toNat_low, Width.bits, hax, BitVec.toNat_ofNat]
-      have h31 : (31 : Nat) % 2 ^ 64 % 2 ^ 32 = 31 := by decide
+      have h31 : (31 : Nat) % 2 ^ 64 % 2 ^ 32 = 31 := by native_decide
       have hr : ((Sym.lit 1073741825).eval (frameEnv m0 st.data 1792 [(rp m0, 48)] (fun _ ↦ 0)
         0)).toNat = 1073741825 := rfl
       rw [h31, hr, Nat.mod_eq_of_lt (show bitLength (nN m0) - 5 < 2 ^ 32 by omega),
@@ -342,7 +342,7 @@ theorem last (hp : Placed code k) (hF : Facts bc m0) {st : MachineState}
   by_cases g8 : bitLength (nN m0) - 5 ≤ 30 ∧ (rowW m0 5).toNat ≤ 2 ^ 30
   swap
   · exact fail hp hF ((hy10 g8).trans L17) hb10 (model_none hF.size fun h ↦ g8
-      ⟨h.2.2.2.2.2, h.2.2.2.2.1 5 (by decide)⟩) |>.mono fun s h ↦ Or.inl h
+      ⟨h.2.2.2.2.2, h.2.2.2.2.1 5 (by native_decide)⟩) |>.mono fun s h ↦ Or.inl h
   have r10 := fun r (hr : r ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r15, .r8, .rdi]) ↦
     kreg hm10 hK8 hr
   have g2 := h8.s4.g2

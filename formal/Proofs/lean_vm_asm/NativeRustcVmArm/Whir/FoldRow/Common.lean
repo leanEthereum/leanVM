@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Whir.FoldRow.Exec
 public import NativeRustcVm.Whir.MathFold
 public import NativeRustcVmArm.Whir.EachRowOfFinalLevel.Frame
+public meta import NativeRustcVmArm.Whir.FoldRow.Exec
 
 namespace NativeRustcVmArm.Whir.FoldRow
 
@@ -62,7 +63,7 @@ theorem stackFrame : 144 ≤ foldRowStack := by unfold foldRowStack; omega
 
 theorem mulFrame : 144 + ewMulStack ≤ foldRowStack := le_rfl
 
-theorem slotBound : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 144 := by decide +kernel
+theorem slotBound : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 144 := by native_decide
 
 theorem valsIn (pre : FoldRowPre m) : WhirIn m (lanes m) lanesBytes foldRowStack := pre.2.2.1
 

@@ -682,7 +682,7 @@ theorem scope_lanes {lo hi b : ℕ} (hl : lo < 1048576) (hh : hi < 1048576) :
   refine ⟨by omega, by omega, by omega⟩
 
 theorem full_lanes : sLo FULL = 0 ∧ sHi FULL = 1048575 ∧ sBlk FULL = 0 := by
-  simp only [FULL, sLo, sHi, sBlk]; decide
+  simp only [FULL, sLo, sHi, sBlk]; native_decide
 
 /-- A source's scope (`src`, kind 17): its end and block. -/
 theorem src_lanes {s e a : ℕ} (h : s / 1048576 = e + a * 1048576) (he : e < 1048576) : sHi s = e ∧ sBlk s = a := by

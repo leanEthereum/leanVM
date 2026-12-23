@@ -90,7 +90,7 @@ theorem levelHintsAt_sameStreams (first : Bool) (z depth count : ℕ) (phase : L
   simp only [Hints.capPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
   simp only [List.mem_flatMap, Hints.queryPushes, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false, List.mem_map] at hq
-  obtain ⟨x, -, (rfl | rfl) | ⟨_, -, rfl⟩⟩ := hq <;> rcases hp with rfl | rfl <;> (dsimp only; decide)
+  obtain ⟨x, -, (rfl | rfl) | ⟨_, -, rfl⟩⟩ := hq <;> rcases hp with rfl | rfl <;> (dsimp only; native_decide)
 
 end
 end LeanVM.Guest.B1.Whir

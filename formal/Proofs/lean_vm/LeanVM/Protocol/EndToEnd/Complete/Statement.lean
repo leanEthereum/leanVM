@@ -62,7 +62,7 @@ noncomputable def honestProverRom (prog : LeanIsaProgram) (input : PublicInput) 
 /-- The statement's completeness error is `completenessError`, evaluated. -/
 theorem completenessError_eq (fuel : ℕ) :
     LeanVM.completenessError fuel = completenessError fuel := by
-  have hc : leanVmCost = 50975 := by decide +kernel
+  have hc : leanVmCost = 50975 := by native_decide
   have hQ : completenessQueries fuel = LeanVM.completenessQueries fuel := by
     rw [completenessQueries, LeanVM.completenessQueries, proverFactor, costHeight, hc,
       leanVmQueryBound_eq, LeanVM.verifierQueries]

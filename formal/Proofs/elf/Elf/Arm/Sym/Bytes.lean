@@ -30,7 +30,7 @@ theorem toBytes_getElem? (n : Nat) (v : Int) (t : Nat) (ht : t < n) :
       rfl
     | succ t =>
       simp only [Int.toBytes, List.getElem?_cons_succ]
-      rw [ih (v / 256) t (by omega), Int.ediv_ediv_of_nonneg (by decide)]
+      rw [ih (v / 256) t (by omega), Int.ediv_ediv_of_nonneg (by native_decide)]
       congr 4
       rw [show 8 * (t + 1) = 8 + 8 * t by omega, Int.pow_add]
       rfl
@@ -51,7 +51,7 @@ theorem byte_of_cong (v : Int) (X q : Int) (n t : Nat) (ht : t < n) (hv : v = X 
     congr 1
     omega
   rw [hv, hp, Int.mul_zero, Int.zero_add, ← Int.mul_assoc, Int.add_mul_ediv_right _ _ (by
-    exact Int.ne_of_gt (Int.pow_pos (by decide))), Int.mul_comm q, Int.mul_assoc,
+    exact Int.ne_of_gt (Int.pow_pos (by native_decide))), Int.mul_comm q, Int.mul_assoc,
     Int.add_mul_emod_self_left]
 
 theorem natCast_div_mod (N a : Nat) :

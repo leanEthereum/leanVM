@@ -532,7 +532,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32) (L : MemoryImage μ) (
   obtain rfl := loadHolds_unique h414 ht
   have hne1 : 1 + gen ^ depth ≠ 0 := by
     intro h0
-    have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0).symm.trans
+    have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h0).symm.trans
       (pow_zero gen).symm)
     omega
   have hz := vbg_loop (m := depth) rfl (by omega) (by rw [← eRow]; exact hloop hne1) hpl hpt

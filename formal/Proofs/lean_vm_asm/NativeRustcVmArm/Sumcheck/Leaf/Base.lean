@@ -5,6 +5,8 @@ public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVmArm.Mem
 public import NativeRustcVm.Keccak.Leaf
 public import NativeRustcVm.Transcript.RowsLeaf
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Sumcheck.Leaf.Exec
 
 /-! The leaf hash's frame, its 25 lanes, and the inputs that the frame cannot change. -/
 
@@ -39,18 +41,18 @@ variable {m d d' : MachineData}
 
 theorem stackSize : keccak256WordsLeafStack = 752 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 352 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 352 := by native_decide
 
-theorem slots_hi : ∀ p ∈ slots, 256 ≤ p.1 := by decide
+theorem slots_hi : ∀ p ∈ slots, 256 ≤ p.1 := by native_decide
 
 theorem stk_frame (h : StackOk m keccak256WordsLeafStack) {p : BitVec 64}
     (hp : NativeRustcVm.InRange (fb m) 352 p) : Stk m p :=
-  inRange_frame_stack h.2.1 (by decide) hp
+  inRange_frame_stack h.2.1 (by native_decide) hp
 
 theorem stk_lanes (h : StackOk m keccak256WordsLeafStack) {p : BitVec 64}
     (hp : NativeRustcVm.InRange (lb m) 200 p) : Stk m p :=
   stk_frame h (inRange_of_off (frame_noWrap (by have := h.2.1; rw [stackSize] at this; omega))
-    (by decide) hp)
+    (by native_decide) hp)
 
 theorem stack_nw (h : StackOk m keccak256WordsLeafStack) :
     NativeRustcVm.NoWrap (stackBelow m keccak256WordsLeafStack) keccak256WordsLeafStack := by
@@ -65,10 +67,10 @@ theorem frame_nw (h : StackOk m keccak256WordsLeafStack) : NativeRustcVm.NoWrap 
 
 theorem frame_map (h : StackOk m keccak256WordsLeafStack) (hk : Kept m.dmem d.dmem) :
     Mapped d.dmem (fb m) 352 :=
-  Mapped.keeps (frame_mapped h (by decide)) hk
+  Mapped.keeps (frame_mapped h (by native_decide)) hk
 
 theorem frame_al (h : StackOk m keccak256WordsLeafStack) : (fb m).toNat % 16 = 0 := by
-  rw [frameBase_toNat h.2.1 (by decide)]
+  rw [frameBase_toNat h.2.1 (by native_decide)]
   have hal := h.1
   have hn := h.2.1
   rw [stackSize] at hn

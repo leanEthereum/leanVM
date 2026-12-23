@@ -72,7 +72,7 @@ theorem xor_lt_pow {x y n : ℕ} (hx : x < 2 ^ n) (hy : y < 2 ^ n) : x ^^^ y < 2
 /-! ## Primitives -/
 
 theorem op_le_word {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
-    (ho : o ≠ .shiftLeft := by decide) : op o a b ≤ word :=
+    (ho : o ≠ .shiftLeft := by native_decide) : op o a b ≤ word :=
   Price.op_le_word (opBody_le_word ha hb ho)
 
 /-- A shift whose operands and result fit a word. -/
@@ -106,13 +106,13 @@ theorem op_lt_le_word_left {a b : ℕ} (ha : a < 2 ^ 64) : op .lessThan a b ≤ 
 
 /-- `x = 0`: one limb compared. -/
 theorem op_eq0_le_word {a : ℕ} (ha : a < 2 ^ 64) : op .equal a 0 ≤ word :=
-  op_le_word ha (by decide)
+  op_le_word ha (by native_decide)
 
 /-- A primitive on numbers below `2^128` with such results, but `%`: at most six limb
 operations. -/
 theorem op_le_num {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128)
     (hr : ∀ p : Op, p.eval a b < 2 ^ 128) (hor : (a ^^^ b) ^^^ (a &&& b) < 2 ^ 128)
-    (ho : o ≠ .modulo := by decide) : op o a b ≤ num := by
+    (ho : o ≠ .modulo := by native_decide) : op o a b ≤ num := by
   have h2 {x y : ℕ} (hx : x < 2 ^ 128) (hy : y < 2 ^ 128) (p : Op) (hp : p.eval x y < 2 ^ 128) :
       p.price x y ≤ 4 ∧ (p ≠ .mul → p ≠ .div → p ≠ .carrylessMultiply → p.price x y ≤ 2) := by
     have := limbs_le_two hx
@@ -513,7 +513,7 @@ theorem finRangeFrom_le {n : ℕ} (hn : n < 2 ^ 64) :
   | k + 1, i, hk => by
     have ih := finRangeFrom_le hn k (i + 1) (by omega)
     have := op_lt_le_word (a := i) hn
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     rw [LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
       dite_eq_left_of_eq_true (by simp; omega), loop_succ]
     simp only [show n - (i + 1) < n - i by omega, ↓reduceIte]
@@ -524,13 +524,13 @@ theorem replicate_le {α : Type} (a : α) : ∀ n : ℕ, n < 2 ^ 64 →
     List.replicate.c0.price n a ≤ loop n 0
   | 0, _ => by
     rw [List.replicate.c0.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     simp only [Nat.rec_zero, loop]
     kit_omega
   | n + 1, hn => by
     have ih := replicate_le a n (by omega)
     have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by native_decide)
     rw [List.replicate.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
     kit_omega
@@ -548,7 +548,7 @@ theorem length_le {α : Type} : ∀ l : List α, l.length < 2 ^ 64 →
   | [], _ => by rw [List.length.c0.price_eq]; simp only [loop]; kit_omega
   | x :: l, hl => by
     have ih := length_le l (by simp at hl; omega)
-    have := op_le_word (o := .add) (a := l.length) (b := 1) (by simp at hl; omega) (by decide)
+    have := op_le_word (o := .add) (a := l.length) (b := 1) (by simp at hl; omega) (by native_decide)
     rw [List.length.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     kit_omega
@@ -563,12 +563,12 @@ theorem drop_le {α : Type} : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
     List.drop.c0.price n l ≤ loop n 0
   | 0, l, _ => by
     rw [List.drop.c0.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     simp only [Nat.rec_zero, loop]
     kit_omega
   | n + 1, l, hn => by
     have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by native_decide)
     rw [List.drop.c0.price_eq]
     cases l with
     | nil => simp only [loop_succ]; kit_omega
@@ -673,7 +673,7 @@ theorem findIdxGo_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
     simp only [List.length_cons] at hi
     have ih := findIdxGo_le p pp l (i + 1) (by omega) fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
     have hx := h x List.mem_cons_self
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     rw [List.findIdx.go.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     split <;> kit_omega
@@ -688,7 +688,7 @@ theorem findIdxOptGo_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ
     have ih := findIdxOptGo_le p pp l (i + 1) (by omega)
       fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
     have hx := h x List.mem_cons_self
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by native_decide)
     rw [List.findIdx?.go.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     split <;> kit_omega
@@ -714,7 +714,7 @@ theorem zipIdx_le {α : Type} : ∀ (l : List α) (n : ℕ), n + l.length < 2 ^ 
   | x :: l, n, hn => by
     simp only [List.length_cons] at hn
     have ih := zipIdx_le l (n + 1) (by omega)
-    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by native_decide)
     rw [List.zipIdx.c0.price_eq (x :: l) n]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     kit_omega
@@ -724,14 +724,14 @@ theorem set_le {α : Type} (a : α) : ∀ (l : List α) (n : ℕ), n < 2 ^ 64 �
     List.set.c0.price l n a ≤ loop l.length 0
   | [], _, _ => by rw [List.set.c0.price_eq]; simp only [loop]; kit_omega
   | x :: l, 0, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
+    have := op_eq0_le_word (a := 0) (by native_decide)
     rw [List.set.c0.price_eq]
     simp only [Nat.rec_zero, List.length_cons, loop]
     kit_omega
   | x :: l, n + 1, hn => by
     have ih := set_le a l n (by omega)
     have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by native_decide)
     rw [List.set.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     kit_omega
@@ -761,20 +761,20 @@ theorem mapMLoop_le {α β : Type} (f : α → Option β) (pf : α → ℕ) {c :
 theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
     LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
   | 0, m, _, hm => by
-    have := op_lt_le_word (a := m) (b := 2) (by decide)
+    have := op_lt_le_word (a := m) (b := 2) (by native_decide)
     rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
     simp only [show ¬ 2 ≤ m by simp at hm; omega, ↓reduceIte]
     kit_omega
   | k + 1, m, hk, hm => by
-    have := op_lt_le_word (a := m) (b := 2) (by decide)
+    have := op_lt_le_word (a := m) (b := 2) (by native_decide)
     rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
     by_cases h2 : 2 ≤ m
-    · have h64 : m < 2 ^ 64 := hm.trans_le (Nat.pow_le_pow_right (by decide) hk)
+    · have h64 : m < 2 ^ 64 := hm.trans_le (Nat.pow_le_pow_right (by native_decide) hk)
       have ih := log2Rec_le k (m / 2) (by omega) (by rw [pow_succ] at hm; omega)
-      have := op_le_word (o := .divide) h64 (b := 2) (by decide)
+      have := op_le_word (o := .divide) h64 (b := 2) (by native_decide)
       have hl : LeanVM.Ram.Lang.Rewrite.log2Rec (m / 2) < 2 ^ 64 := by
         rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact (Nat.log2_le_self _).trans_lt (by omega)
-      have := op_le_word (o := .add) hl (b := 1) (by decide)
+      have := op_le_word (o := .add) hl (b := 1) (by native_decide)
       simp only [h2, show m / 2 < m by omega, ↓reduceIte]
       kit_omega
     · simp only [h2, ↓reduceIte]

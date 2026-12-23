@@ -189,11 +189,11 @@ theorem rowK_holds {X : Type} {ρ : X → E} {c2 c5 a0 a1 b0 b1 : Tm X} {o0 o1 :
 
 theorem low16_kn0 {X : Type} (ρ : X → E) : (((kn 0 : Tm X).eval ρ).limb 0).lane &&& 0xFFFF = 0 := by
   show (((word 0 0 : E)).limb 0).lane &&& 0xFFFF = 0
-  decide
+  native_decide
 
 theorem shr16_kn0 {X : Type} (ρ : X → E) : (((kn 0 : Tm X).eval ρ).limb 1).lane >>> 16 = 0 := by
   show (((word 0 0 : E)).limb 1).lane >>> 16 = 0
-  decide
+  native_decide
 
 theorem spare_limb2 (r j : ℕ) : (sphHonest pk m σ rd bb p (.spare r j)).limb 2 = 0 :=
   slotCell_limb2 _ _
@@ -306,11 +306,11 @@ theorem sh_cellsOfBytes_cellsBytes : ∀ cs : List E, (∀ c ∈ cs, c.limb 2 = 
 /-- The frame's first four bytes, as the number whose `x^32` multiple the guest's constant is. -/
 abbrev shdF : ℕ := spFrame0 / 2 ^ 32
 
-theorem shd_frame0_word : wordN spFrame0 = word (2 ^ 32 * shdF) 0 := by decide +kernel
+theorem shd_frame0_word : wordN spFrame0 = word (2 ^ 32 * shdF) 0 := by native_decide
 
 /-- **The frame's bytes**: the first four, then the frame cell's sixteen. -/
 theorem shd_frame_bytes : leBytes shdF 4 ++ cellBytes (wordN spFrame) = (HashSig.frame Sphincs.contextString) := by
-  decide +kernel
+  native_decide
 
 /-- **The digest's padded block**: the cells `dg[0..9]` the hint builds, with `R`'s first sixteen
 bytes `d0` and its last four's number `rn`, hold the padded block of `R ‖ P ‖ root ‖ M'`. -/
@@ -319,7 +319,7 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0]).take 136 =
     padBlock (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes) := by
-  have e8 := digestCells_bytes ho d0 (wordN spFrame) hrn (f := shdF) (T := 1) (by decide +kernel)
+  have e8 := digestCells_bytes ho d0 (wordN spFrame) hrn (f := shdF) (T := 1) (by native_decide)
     (by norm_num)
   have hc : [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
@@ -332,7 +332,7 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
         cellBytes (wordN spFrame) ++ h.msgBytes) := by
     simp only [Sphincs.OverPermutation.messageDigestInput, ← shd_frame_bytes, List.append_assoc]
   have htail : leBytes 1 8 ++ cellBytes (word (2 ^ 63) 0) =
-      [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by decide +kernel
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by native_decide
   have hl : (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
       h.msgBytes).length = 120 := by
     rw [hD]
@@ -355,7 +355,7 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
   refine ext_getD (hlenL.trans (hr ▸ hlenR).symm) fun j hj => ?_
   have hj' : j < 136 := hlenL ▸ hj
   have htl : ∀ k < 16, ([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] : List UInt8).getD k 0 =
-      if k = 0 then 1 else if k = 15 then 128 else 0 := by decide
+      if k = 0 then 1 else if k = 15 then 128 else 0 := by native_decide
   rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj',
     ← List.getD_eq_getElem?_getD, padBlock_getD _ (by omega) hj']
   by_cases h120 : j < 120
@@ -378,11 +378,11 @@ theorem shd_dig_ins (ρ : SphName → E) :
 
 /-! ## The ranges -/
 
-theorem sh_bound32 : bound32W = ofK (addressOfIndex 31) := by decide +kernel
-theorem sh_bound64 : bound64W = ofK (addressOfIndex 63) := by decide +kernel
-theorem sh_bound128 : bound128W = ofK (addressOfIndex 127) := by decide +kernel
-theorem sh_bound8 : bound8W = ofK (addressOfIndex 7) := by decide +kernel
-theorem sh_bound256 : bound256W = ofK (addressOfIndex 255) := by decide +kernel
+theorem sh_bound32 : bound32W = ofK (addressOfIndex 31) := by native_decide
+theorem sh_bound64 : bound64W = ofK (addressOfIndex 63) := by native_decide
+theorem sh_bound128 : bound128W = ofK (addressOfIndex 127) := by native_decide
+theorem sh_bound8 : bound8W = ofK (addressOfIndex 7) := by native_decide
+theorem sh_bound256 : bound256W = ofK (addressOfIndex 255) := by native_decide
 
 theorem shWin_le' {j : ℕ} (hj : j < 5) : shWin pk m σ j ≤ spWinMax' j := by
   have h0 := shL0_lt (pk := pk) (m := m) (σ := σ)

@@ -51,7 +51,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hS : StackOk m powersStack) (hO : SliceOk m (reg m .rsi) (reg m .rdx) powersStack)
     (hpc : s.pc = Host.addrOf (k + b4Offset)) (hb : Body m 112 powersStack slots (out m) (24 * len m) s.data)
     (ha : EWsAt s.data.dmem (out m) (P (base m) (len m)).1.toList) : Eventually (step1 Host.exe) (Post m) s := by
-  have hF : 112 ≤ powersStack := by decide
+  have hF : 112 ≤ powersStack := by native_decide
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4
     (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS hF) (by intro l h; cases h) hpc hb.mid_match
       fun st hm hpc' ↦ .done _ ?_
@@ -93,10 +93,10 @@ private theorem turn (hp : Placed code k)
   have hpow : ewOf e.mem0 (e.base 0 + BitVec.ofNat 64 16) = (P (base m) i).2 :=
     NativeRustcVm.ewOf_of_ewAt hI.pw
   rw [ewOf_loads (env := e) (r := 0) (off := 16)] at hpow
-  have hnew := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by decide)
-    (show ∀ j < 8, findWrite 1 (0 + j) _ = some (.load 0 16 8, j) by decide +kernel)
-    (show ∀ j < 8, findWrite 1 (0 + 8 + j) _ = some (.load 0 24 8, j) by decide +kernel)
-    (show ∀ j < 8, findWrite 1 (0 + 16 + j) _ = some (.load 0 32 8, j) by decide +kernel)
+  have hnew := ewAt_of_writes hm1 (r := 1) (o := 0) rfl (by native_decide)
+    (show ∀ j < 8, findWrite 1 (0 + j) _ = some (.load 0 16 8, j) by native_decide)
+    (show ∀ j < 8, findWrite 1 (0 + 8 + j) _ = some (.load 0 24 8, j) by native_decide)
+    (show ∀ j < 8, findWrite 1 (0 + 16 + j) _ = some (.load 0 32 8, j) by native_decide)
   rw [add_ofNat_zero, eval_load, eval_load, eval_load, hpow] at hnew
   have hlen : 24 * len m < 2 ^ 64 := lt_of_offStack hO.1.2 hO.2
   have hOutNw : (out m).toNat + 24 * len m ≤ 2 ^ 64 := hO.1.2
@@ -125,9 +125,9 @@ private theorem turn (hp : Placed code k)
   have hdi : reg s2.data .rdi = fb m + 40#64 := (hm2.regs .rdi (.reg .r15) rfl).trans ((he .r15 rfl rfl).trans hI.r15)
   have hsi : reg s2.data .rsi = fb m + 16#64 := (hm2.regs .rsi (.reg .r12) rfl).trans ((he .r12 rfl rfl).trans hI.r12)
   have hdx : reg s2.data .rdx = reg m .rdi := (hm2.regs .rdx (.reg .r14) rfl).trans ((he .r14 rfl rfl).trans hI.r14)
-  have hwd2 (p : BitVec 64) (h : Written _ _ p) : InRange (fb m) 8 p := written_region0 rfl hwf1 (by decide) hw2 h
+  have hwd2 (p : BitVec 64) (h : Written _ _ p) : InRange (fb m) 8 p := written_region0 rfl hwf1 (by native_decide) hw2 h
   have hframe8 : ∀ p, InRange (fb m) 8 p → InRange (stackBelow m powersStack) powersStack p :=
-    fun _ h ↦ inRange_stack (F := 112) (n := 0) (k := 8) hS.1 (by omega) (by decide) (by simpa using h)
+    fun _ h ↦ inRange_stack (F := 112) (n := 0) (k := 8) hS.1 (by omega) (by native_decide) (by simpa using h)
   have hpre2 : Changes m s2.data powersStack (out m) (24 * len m) := fun p hp ↦ by
     rw [hm2.get?_mem0 hwf1 (fun h ↦ hp (Or.inr (hframe8 _ (hwd2 _ h))))]
     exact hb1.same p hp
@@ -144,18 +144,18 @@ private theorem turn (hp : Placed code k)
     rw [P_succ, hsi, hdx, NativeRustcVm.ewOf_of_ewAt hpow2,
       NativeRustcVm.ewOf_congr (same_of_apart hpre2 hS hB.1.2 hB.2 hBA hO.1.2)]
     rfl
-  refine hb1.callEW hmul hS hF (by decide) (L := 64) (by decide) slots_ok hwf1 hm1' hm2 hpc2 hcK hsp
+  refine hb1.callEW hmul hS hF (by native_decide) (L := 64) (by native_decide) slots_ok hwf1 hm1' hm2 hpc2 hcK hsp
     (fun w h ↦ ⟨(hw2 w h).1, by have := (hw2 w h).2; omega⟩) ?_ ?_
     (offStack_frame hS h112 hO.1.2 hO.2) fun s3 hpc3 hb3 hval hsv hsame ↦ ?_
   · intro hrs hh hs
     refine ⟨hs, ?_, ?_, ?_⟩
-    · rw [hdi]; exact ewArgOk_local hS hF (o := 40) (by decide) (by decide) hrs hh
-    · rw [hsi]; exact ewArgOk_local hS hF (o := 16) (by decide) (by decide) hrs hh
-    · rw [hdx]; exact ewArgOk_offStack hS hF (by decide) hrs hh hB.1 hB.2
+    · rw [hdi]; exact ewArgOk_local hS hF (o := 40) (by native_decide) (by native_decide) hrs hh
+    · rw [hsi]; exact ewArgOk_local hS hF (o := 16) (by native_decide) (by native_decide) hrs hh
+    · rw [hdx]; exact ewArgOk_offStack hS hF (by native_decide) hrs hh hB.1 hB.2
   · intro p h
     rw [hdi] at h
     exact Or.inl (inRange_sub (c := 40) (show NoWrap (fb m) 64 by
-      change (fb m).toNat + 64 ≤ 2 ^ 64; omega) (by decide) h)
+      change (fb m).toNat + 64 ≤ 2 ^ 64; omega) (by native_decide) h)
   · rw [hdi, hpval] at hval
     have hR : rspOf s2.data = fb m := by
       change s2.data.regs.get64 .rsp = _
@@ -168,15 +168,15 @@ private theorem turn (hp : Placed code k)
       refine ewsAt_congr hprefix fun j hj ↦ ?_
       have hj' : j < 24 * len m := by rw [length_P] at hj; omega
       rw [hsame _ ?_, hm2.get?_mem0 hwf1 (fun h ↦ hno j hj' (inRange_stack (F := 112) (n := 0) (k := 8)
-        hS.1 (by omega) (by decide) (by simpa using hwd2 _ h)))]
+        hS.1 (by omega) (by native_decide) (by simpa using hwd2 _ h)))]
       · rfl
       intro h
       apply hno j hj'
       rcases h with h | h
       · rw [hdi] at h
         have hs : InRange (fb m) 64 (out m + BitVec.ofNat 64 j) :=
-          inRange_sub (c := 40) (show NoWrap (fb m) 64 by change (fb m).toNat + 64 ≤ 2 ^ 64; omega) (by decide) h
-        exact inRange_stack (F := 112) (n := 0) (k := 64) hS.1 (by omega) (by decide) (by simpa using hs)
+          inRange_sub (c := 40) (show NoWrap (fb m) 64 by change (fb m).toNat + 64 ≤ 2 ^ 64; omega) (by native_decide) h
+        exact inRange_stack (F := 112) (n := 0) (k := 64) hS.1 (by omega) (by native_decide) (by simpa using hs)
       · unfold stackBelow at h
         rw [hR] at h
         exact inRange_stack (F := 112) (n := ewMulStack) (k := 0) hS.1 hF (Nat.zero_le _) (by simpa using h)
@@ -193,18 +193,18 @@ private theorem turn (hp : Placed code k)
     refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf3 (by intro l h; cases h) hpc3 hm3
       fun s4 hm4 hpc4 ↦ ?_
     obtain ⟨hkeep, hw4⟩ := after_eq run_b3 ▸ b3_keeps
-    have hb4 := hb3.of_frame hS h112 hwf3 hm3 hm4 hkeep hw4 (by decide)
+    have hb4 := hb3.of_frame hS h112 hwf3 hm3 hm4 hkeep hw4 (by native_decide)
       (fun p hp ↦ ⟨by have := (slots_ok p hp).1; omega, (slots_ok p hp).2⟩)
-    have hpow4 := ewAt_of_writes hm4 (r := 0) (o := 16) rfl (by decide)
-      (show ∀ j < 8, findWrite 0 (16 + j) _ = some (.load 0 40 8, j) by decide +kernel)
-      (show ∀ j < 8, findWrite 0 (16 + 8 + j) _ = some (.load 0 48 8, j) by decide +kernel)
-      (show ∀ j < 8, findWrite 0 (16 + 16 + j) _ = some (.load 0 56 8, j) by decide +kernel)
+    have hpow4 := ewAt_of_writes hm4 (r := 0) (o := 16) rfl (by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + j) _ = some (.load 0 40 8, j) by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + 8 + j) _ = some (.load 0 48 8, j) by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + 16 + j) _ = some (.load 0 56 8, j) by native_decide)
     rw [eval_load, eval_load, eval_load, hp3] at hpow4
     have hwritten4 : EWsAt s4.data.dmem (out m) (P (base m) (i + 1)).1.toList := by
       refine ewsAt_congr hwritten fun j hj ↦ hm4.get?_mem0 hwf3 fun h ↦ ?_
       have hj' : j < 24 * len m := by rw [length_P] at hj; omega
-      exact hno j hj' (inRange_stack (F := 112) (n := 0) (k := 40) hS.1 (by omega) (by decide)
-        (by simpa using written_region0 rfl hwf3 (by decide) hw4 h))
+      exact hno j hj' (inRange_stack (F := 112) (n := 0) (k := 40) hS.1 (by omega) (by native_decide)
+        (by simpa using written_region0 rfl hwf3 (by native_decide) hw4 h))
     have hnext : 24#64 + BitVec.ofNat 64 (24 * i) = BitVec.ofNat 64 (24 * (i + 1)) := by
       rw [← BitVec.ofNat_add]; congr 1; omega
     have hrbp : reg s4.data .rbp = BitVec.ofNat 64 (24 * (i + 1)) := by
@@ -212,7 +212,7 @@ private theorem turn (hp : Placed code k)
       rw [hm4.regs .rbp _ rfl, eval_add, eval_lit, eval_reg]
       change 24#64 + reg s3.data .rbp = _
       rw [e3 .rbp rfl rfl rfl rfl, hI.rbp, hnext]
-    simp only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by decide] at hpc4
+    simp only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by native_decide] at hpc4
     rw [eval_not, eval_cmp_eq, eval_reg, eval_add, eval_lit, eval_reg] at hpc4
     change s4.pc = (if (!(reg s3.data .r13 == 24#64 + reg s3.data .rbp)) = true then
       Labels.label label_2 else Host.addrOf (k + b4Offset)) at hpc4
@@ -237,12 +237,12 @@ public theorem powers_spec (hp : Placed code k)
   rw [hp.label entry_at]
   have hS := hpre.1
   have hO := hpre.2.1
-  have hF : 112 ≤ powersStack := by decide
+  have hF : 112 ≤ powersStack := by native_decide
   have hwf := frame_wf (m := m) (vars := fun _ ↦ 0) (ret := 0) (stackOk_mono hS hF) (fun _ h ↦ h)
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf (by intro l h; cases h) match_frame
     fun s1 hm1 hpc1 ↦ ?_
   simp only [PcOk] at hpc1
-  rw [eval_test, eval_reg, beq_ofNat _ (by decide)] at hpc1
+  rw [eval_test, eval_reg, beq_ofNat _ (by native_decide)] at hpc1
   obtain ⟨hT, hNo⟩ := pc_cond hpc1
   by_cases hz : len m = 0
   · obtain ⟨hw, hregs, hmem, hsp⟩ := after_eq run_b0 ▸ b0_entry
@@ -252,21 +252,21 @@ public theorem powers_spec (hp : Placed code k)
   · refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) (exec_after run_b0 run_b1) hwf
       (by intro l h; cases h) (hNo (fun h ↦ hz (of_decide_eq_true h))) hm1 fun s2 hm2 hpc2 ↦ ?_
     obtain ⟨hw, hregs, hmem, hsp⟩ := after_eq run_b1 ▸ b1_entry
-    have ha := ewAt_of_writes hm2 (r := 0) (o := 16) rfl (by decide)
-      (show ∀ j < 8, findWrite 0 (16 + j) _ = some (.lit 1, j) by decide +kernel)
-      (show ∀ j < 8, findWrite 0 (16 + 8 + j) _ = some (.lit 0, j) by decide +kernel)
-      (show ∀ j < 8, findWrite 0 (16 + 16 + j) _ = some (.lit 0, j) by decide +kernel)
+    have ha := ewAt_of_writes hm2 (r := 0) (o := 16) rfl (by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + j) _ = some (.lit 1, j) by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + 8 + j) _ = some (.lit 0, j) by native_decide)
+      (show ∀ j < 8, findWrite 0 (16 + 16 + j) _ = some (.lit 0, j) by native_decide)
     have hI : Inv m 0 s2.data := by
       refine ⟨Body.of_entry hS hF hm2 hsp hw hregs hmem, Nat.pos_of_ne_zero hz,
         hm2.regs .rbx (.reg .rsi) rfl, hm2.regs .rbp (.lit 0) rfl, ?_, hm2.regs .r14 (.reg .rdi) rfl,
         hm2.regs .r15 (.ptr 0 40) rfl, hm2.regs .r12 (.ptr 0 16) rfl, ha, NativeRustcVm.ewsAt_nil _ _⟩
       change s2.data.regs.get64 .r13 = _
       rw [hm2.regs .r13 _ rfl, eval_add, eval_mul]
-      simp only [eval_shl_lit _ (show 3 < 64 by decide), eval_lit, eval_reg]
+      simp only [eval_shl_lit _ (show 3 < 64 by native_decide), eval_lit, eval_reg]
       exact ewBytesOffset (reg m .rdx)
     refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ∃ i, len m - i = n ∧ Inv m i st.data)
       (fun n st ⟨hpc, i, hn, hI⟩ ↦ ?_) ⟨by
-        simpa only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by decide] using hpc2, 0, rfl, hI⟩
+        simpa only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by native_decide] using hpc2, 0, rfl, hI⟩
     refine (turn hp hmul hpre hpc hI).mono fun s' h ↦ ?_
     rcases h with h | ⟨hpc', hI'⟩
     · exact Or.inl h

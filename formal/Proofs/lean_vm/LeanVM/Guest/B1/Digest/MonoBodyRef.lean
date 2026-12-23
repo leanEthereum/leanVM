@@ -101,10 +101,10 @@ variable {rd : Reader} {C : CallRel}
 
 theorem mbLast_eval (ρ : MbName → E) :
     mbLast.eval ρ = ρ .chain * ρ .b ^ monoRec * ρ .g ^ monoRec := by
-  rw [mbLast, Tm.eval, mbMid, Tm.eval, Tm.powC_eval ρ _ (by decide), Tm.powC_eval ρ _ (by decide)]; rfl
+  rw [mbLast, Tm.eval, mbMid, Tm.eval, Tm.powC_eval ρ _ (by native_decide), Tm.powC_eval ρ _ (by native_decide)]; rfl
 
 theorem mbMid_eval (ρ : MbName → E) : mbMid.eval ρ = ρ .chain * ρ .b ^ monoRec := by
-  rw [mbMid, Tm.eval, Tm.powC_eval ρ _ (by decide)]; rfl
+  rw [mbMid, Tm.eval, Tm.powC_eval ρ _ (by native_decide)]; rfl
 
 private theorem one_eval (ρ : MbName → E) : mbOne.eval ρ = 1 := by
   rw [mbOne, Tm.eval, word_one]
@@ -132,7 +132,7 @@ theorem mbRef_body_iff (ρ : MbName → E) :
       [ρ .e, ρ .reg, ρ .base, ρ .lim, ρ .b, ρ .g, ρ .r] [ρ .d0, ρ .d1] ∧
       LoadHolds rd (ρ .b) 0 (ρ .tb) ∧ LoadHolds rd (ρ .g) 0 (ρ .tg) := by
   have hz : Cmd.SatListC C rd ρ (zeroLoads (.v .chain)) ↔ RecAt rd (ρ .chain) zeroRec := by
-    rw [Cmd.satListC_iff _ (Cmd.callsOk_of_noCalls _ (by decide +kernel)), zeroLoads_iff]; rfl
+    rw [Cmd.satListC_iff _ (Cmd.callsOk_of_noCalls _ (by native_decide)), zeroLoads_iff]; rfl
   simp only [mbRef, Cmd.satListC_append, hz, Cmd.satListC_cons, Cmd.satListC_nil, and_true, mbLoop_iff,
     mbDisp_iff, mbMid_eval]
   simp only [Cmd.SatC, Tm.eval, MonoBodyAt]

@@ -98,7 +98,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨hexp, hwin, -⟩ := carryQ_all hr I hI _ σ bufs kids hIt _ VerifySub.find_vs
-    (fn_idx% «verify_sub», 4, .tab) (by decide) rfl (.n 4) (by rw [VerifySub.vs_params]; rfl)
+    (fn_idx% «verify_sub», 4, .tab) (by native_decide) rfl (.n 4) (by rw [VerifySub.vs_params]; rfl)
   have hcs := VerifySub.vsCallees_of (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate
     (by omega) r.img r.img.read rfl
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img rfl
@@ -130,13 +130,13 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   set τ := (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 with hτdef
   have hτc : τ ≤ chis.length := by
     have h115 : 115 < (F.claims.map (·.point)).length := by
-      rw [List.length_map, F.hcl]; decide
+      rw [List.length_map, F.hcl]; native_decide
     obtain ⟨hl, -, ht, -⟩ := hpts 115 _ (List.getElem?_eq_getElem h115)
-    have e1 := hl (by decide)
+    have e1 := hl (by native_decide)
     rw [show (Tables.layoutOf bc F.logMem F.rowsN).logMemory = F.logMem from rfl,
       show (Tables.layoutOf bc F.logMem F.rowsN).tableLogHeights =
         Tables.tableHeightsOf F.rowsN from rfl, VerifySub.claimLowDim_lane] at e1
-    have e2 := congrArg List.length (ht (by decide) (by decide))
+    have e2 := congrArg List.length (ht (by native_decide) (by native_decide))
     rw [List.length_take] at e2
     omega
   have hτ9 : 9 ≤ τ := VerifySub.tau_ge F.hrowsL
@@ -170,9 +170,9 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   have hgk := Child.gkrReads_le (VerifySub.busDepth (Tables.layoutOf bc F.logMem F.rowsN))
     (by have := F.hdep34; omega)
   have hroomK := vk_room F.hdep34 hlG hlT (τ := τ) (by show _ ≤ 28; omega)
-  have hroomT : 11 + (2 + Child.gkrReadsBound) + 115 + Tables.nColEvals ≤ 8192 := by decide +kernel
+  have hroomT : 11 + (2 + Child.gkrReadsBound) + 115 + Tables.nColEvals ≤ 8192 := by native_decide
   have hroom : 11 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 30 +
-      208 ≤ 8192 := by decide +kernel
+      208 ≤ 8192 := by native_decide
   refine ⟨{
     hs := Tables.tableHeightsOf F.rowsN, lm := F.logMem,
     sl := (Tables.layoutOf bc F.logMem F.rowsN).stackLog,

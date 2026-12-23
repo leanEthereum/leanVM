@@ -45,7 +45,7 @@ private theorem indexMask : ∀ n < 65,
       (UnOp.apply (.ubfm 7 63) .W64 (BinOp.apply .umulh .W64 x 17361641481138401521)) 136)
     BinOp.apply .and .W64 r 248 = BitVec.ofNat 64 (8 * (n % 17)) ∧
       BinOp.apply .lslv .W64 1 (UnOp.apply (.ubfm 61 2) .W64 r) = 1#64 := by
-  decide +kernel
+  native_decide
 
 private theorem rate_rem (w : Nat) : (8 * w) % 136 / 8 = w % 17 := by omega
 
@@ -110,14 +110,14 @@ private theorem paddedState (r : RowsW) (k : Nat) :
         word r k (17 * (width r / 17) + i)
       else Keccak.lane (wordBlocks (word r k) (width r / 17)) i :=
     lane_xorRate _ _ hi
-  have hj : j < 17 := Nat.mod_lt _ (by decide)
+  have hj : j < 17 := Nat.mod_lt _ (by native_decide)
   by_cases h16 : i = 16
   · subst i
-    have hlt : 16 < 17 := by decide
+    have hlt : 16 < 17 := by native_decide
     by_cases hJ : 16 = j
     · have hJ' : j = 16 := hJ.symm
-      simp only [↓reduceIte, g, hJ', hf 16 (by decide), hlt, UInt64.xor_assoc]
-    · simp only [↓reduceIte, g, hJ, hf 16 (by decide), hlt, UInt64.zero_xor, UInt64.xor_assoc]
+      simp only [↓reduceIte, g, hJ', hf 16 (by native_decide), hlt, UInt64.xor_assoc]
+    · simp only [↓reduceIte, g, hJ, hf 16 (by native_decide), hlt, UInt64.zero_xor, UInt64.xor_assoc]
   · by_cases hJ : i = j
     · subst i
       simp only [g, h16, ↓reduceIte, hf j (by omega), hj, UInt64.xor_zero, UInt64.xor_assoc]
@@ -134,7 +134,7 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ Keccak256WordsLeafPost rows m s.data) st := by
   let j := width rows % 17
   let f := beforePad rows m.regs.X4.toNat
-  have hj : j < 17 := Nat.mod_lt _ (by decide)
+  have hj : j < 17 := Nat.mod_lt _ (by native_decide)
   have hW : width rows ≤ 64 := h.2.2.1.width_le
   have hfnw : (fb m).toNat + 352 ≤ 2 ^ 64 := frame_nw h.1
   have hLb : (lb m).toNat = (fb m).toNat + 56 := toNat_off (by omega)
@@ -142,7 +142,7 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   have hFn := frameWF h.1 hb
   have hm := frameMatch h.1 hb
   have hin := b154_in_code.trans hp.1 (by simp [b154])
-  have hsplit : b154 = padInit ++ padOne ++ padCall := by decide +kernel
+  have hsplit : b154 = padInit ++ padOne ++ padCall := by native_decide
   rw [hsplit] at hin
   obtain ⟨hin01, hin2⟩ := List.IsInfixAt.append hin
   obtain ⟨hin0, hin1⟩ := List.IsInfixAt.append hin01
@@ -197,7 +197,7 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
       (hb1.same p hp)⟩
   have hv1 : NativeRustcVm.WordAt st2.data.dmem l (f j ^^^ 1) := by
     have hw := wordAt_write hm2 (r := 0) (o := 0) (show e1.regions[0]? = some (l, 8) from rfl)
-      (by decide) hw1
+      (by native_decide) hw1
     have hl : (Sym.load 0 0 8).eval e1 = (f j).toBitVec := by
       apply load_ofMachine (m := st1.data) (rs := [(l, 8)]) rfl
       rw [off_zero, hd1]
@@ -223,7 +223,7 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
   have hb3 := hb2.frameStep h.1 hf2 hm3 hok2 fun w hw ↦ ⟨(hW2 w hw).1, by have := (hW2 w hw).2.2; omega⟩
   have hR : off (fb m) 184 = off (lb m) (8 * 16) := by rw [off_off]
   have hs2 := sameOutside_touch hf2 hm3 (r := 0)
-    (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by decide) hW2
+    (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by native_decide) hW2
   have hkeep : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem
       (NativeRustcVm.InRange (off (lb m) (8 * 16)) 8) := by
     intro p hp'
@@ -235,17 +235,17 @@ theorem padFinish (hp : Placed code c) (h : Keccak256WordsLeafPre a q rows m)
     · exact he
   have hw3 : NativeRustcVm.WordAt st3.data.dmem (off (lb m) (8 * 16)) (g 16 ^^^ 0x8000000000000000) := by
     have he : (Sym.load 0 184 8).eval (frameEnv m st2.data 352 []) = (g 16).toBitVec :=
-      load_ofMachine (o := 184) rfl (hR ▸ hL2 16 (by decide))
+      load_ofMachine (o := 184) rfl (hR ▸ hL2 16 (by native_decide))
     have hv : highValue.eval (frameEnv m st2.data 352 []) = BinOp.apply .eor .W64
         (g 16).toBitVec (0x8000000000000000 : UInt64).toBitVec := by
       change BinOp.apply .eor .W64 ((Sym.load 0 184 8).eval _) _ = _
       rw [he]
       rfl
     have hw := wordAt_write hm3 (r := 0) (o := 184)
-      (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by decide) hw2
+      (show (frameEnv m st2.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by native_decide) hw2
     rw [hv, word_bitvec, hR] at hw
     exact hw
-  have hL3 := LanesAt.set hL2 (show 16 < 25 by decide) hkeep hw3
+  have hL3 := LanesAt.set hL2 (show 16 < 25 by native_decide) hkeep hw3
   refine callKf h.1 h.2.1 hkf hp3 hb3 ((hm3.regs .X0 _ h03).trans h02) hL3
     fun st4 hp4 hb4 hL4 hs4 _ ↦ ?_
   have hp4' : st4.pc = Host.addrOf (c + b155Offset) := by

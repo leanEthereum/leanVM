@@ -59,7 +59,7 @@ theorem call_whir (hp : Placed code k)
   have cF : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
     h.ctxOf hF fun _ hq ↦ .inr (.inr hq)
   have e0 : st.data.regs.X0.toBitVec = tA m0 := by rw [hc.x0]
-  refine Fr.leafAt (N' := whirLevelsStack) hc.fr h.hN (by rw [stack_eq]; decide)
+  refine Fr.leafAt (N' := whirLevelsStack) hc.fr h.hN (by rw [stack_eq]; native_decide)
     (fun _ h ↦ by cases h) slots_le cF.frame_outs (hwl _ _ _ _ _ _) hpc (pre_of h hc)
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ ?_, hq.2.2.2⟩)
     fun m2 hf2 hq2 hcs2 ↦ ?_

@@ -119,7 +119,7 @@ theorem x2_eq {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m') 
 /-- X1 set to `0`. -/
 theorem x1_zero {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m')
     (h : S.reg .X1 = some (.lit 0)) : m'.regs.X1.toUInt8 = 0 := by
-  have := toNat_of_lit hm h (by decide)
+  have := toNat_of_lit hm h (by native_decide)
   apply UInt8.toNat_inj.mp
   rw [UInt64.toNat_toUInt8]
   exact (congrArg (· % 256) this).trans rfl
@@ -354,9 +354,9 @@ theorem frame_copy16 {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m
     (hw2 : covers S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true) {bs : List UInt8}
     (hlen : bs.length = 16) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs := by
   rw [← List.take_append_drop 8 bs]
-  have h1 := frame_write_load hm (by omega) hw1 (bs := bs.take 8) (by simp [hlen]) (by decide)
+  have h1 := frame_write_load hm (by omega) hw1 (bs := bs.take 8) (by simp [hlen]) (by native_decide)
     (BytesAt.off_zero (by simpa using BytesAt.slice h 0 8))
-  have h2 := frame_write_load hm (by omega) hw2 (bs := bs.drop 8) (by simp [hlen]) (by decide)
+  have h2 := frame_write_load hm (by omega) hw2 (bs := bs.drop 8) (by simp [hlen]) (by native_decide)
     (by
       have := BytesAt.slice h 8 8
       rwa [r.off_add, List.take_of_length_le (by simp [hlen])] at this)
@@ -485,7 +485,7 @@ theorem rev_bytes (x : BitVec 64) :
     interval_cases i <;> omega
   simp only [be32, u32Bytes, leBytes, UInt32.toNat_ofNat', List.range_succ, List.range_zero,
     List.map, List.nil_append, List.cons_append, List.reverse_cons, List.reverse_nil]
-  rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
+  rw [hb 0 (by native_decide), hb 1 (by native_decide), hb 2 (by native_decide), hb 3 (by native_decide)]
 
 /-- **`REV` of a word, stored whole**: `be32` of its low 32 bits, then four zero bytes. -/
 theorem rev_word_bytes (x : BitVec 64) :
@@ -501,7 +501,7 @@ theorem rev_word_bytes (x : BitVec 64) :
   simp only [List.map_cons, List.map_nil, byteOf_eq_extract, List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
     simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow] <;>
-    rw [Nat.div_eq_of_lt (lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by decide)))] <;> rfl
+    rw [Nat.div_eq_of_lt (lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by native_decide) (by native_decide)))] <;> rfl
 
 /-- A `u32` zero-extended to a word: its bytes, then four zero bytes. -/
 theorem wordBytes_u32 (e : UInt32) : wordBytes e.toUInt64 = u32Bytes e ++ [0, 0, 0, 0] := by
@@ -509,7 +509,7 @@ theorem wordBytes_u32 (e : UInt32) : wordBytes e.toUInt64 = u32Bytes e ++ [0, 0,
   simp only [wordBytes_eq_leBytes, u32Bytes, leBytes, UInt32.toNat_toUInt64, List.range_succ,
     List.range_zero, List.nil_append, List.map_cons, List.map_nil, List.cons_append,
     List.cons.injEq, and_true, true_and]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [Nat.div_eq_of_lt (lt_of_lt_of_le this (by decide))] <;> rfl
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [Nat.div_eq_of_lt (lt_of_lt_of_le this (by native_decide))] <;> rfl
 
 variable {r : Run}
 

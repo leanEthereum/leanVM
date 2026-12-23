@@ -1,6 +1,7 @@
 module
 
 public import Elf.Arm.Sym
+meta import Elf.NativeExperimentAxioms
 
 /-!
 # Small checks of the symbolic executor
@@ -14,13 +15,8 @@ namespace NativeRustcArm.Sym.Test.Small
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-/-- info: 'NativeRustcArm.Sym.exec_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms exec_sound
-
-/-- info: 'NativeRustcArm.Sym.match_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms match_init
+#guard_native_experiment_axioms exec_sound
+#guard_native_experiment_axioms match_init
 
 /-- Two byte stores read back as a halfword, an 8-byte store read as its third byte, an unwritten
 word, a 32-bit `mov` of it, `cmp` and `b.hi`. -/

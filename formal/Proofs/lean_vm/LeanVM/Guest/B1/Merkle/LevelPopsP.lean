@@ -75,13 +75,13 @@ theorem oqPairE_sameStreams {sa sb ra rb : Pop} {Sa Sb : List Pop}
     (hS : ∀ p ∈ Sa, p.1 = "merkle_children") :
     SameStreams ([sa, sb, ra, rb] ++ Sa ++ Sb) (([sa, ra] ++ Sa) ++ ([sb, rb] ++ Sb)) := by
   have h1 : SameStreams ([sb] ++ [ra]) ([ra] ++ [sb]) := sameStreams_append_comm fun p hp q hq ↦ by
-    rw [List.mem_singleton.mp hp, List.mem_singleton.mp hq, hsb, hra]; decide
+    rw [List.mem_singleton.mp hp, List.mem_singleton.mp hq, hsb, hra]; native_decide
   have h2 : SameStreams ([sb, rb] ++ Sa) (Sa ++ [sb, rb]) := sameStreams_append_comm fun p hp q hq ↦ by
     rw [hS q hq]
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
-    · rw [hsb]; decide
-    · rw [hrb]; decide
+    · rw [hsb]; native_decide
+    · rw [hrb]; native_decide
   have h := ((((SameStreams.refl [sa]).append h1).append (SameStreams.refl [rb])).append
     (SameStreams.refl Sa)).append (SameStreams.refl Sb)
   have h' := (((SameStreams.refl [sa, ra]).append h2).append (SameStreams.refl Sb))

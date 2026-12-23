@@ -38,7 +38,7 @@ theorem out_step (h : GkrStepPre a s0 g0 m0) {m m' : MachineData} {o n : Nat} (h
   intro p hp j hj hq
   rw [NativeRustcVm.addr_add_add] at hq
   exact outs_not_frame h _ (.inr (dst_in h ho hq))
-    (NativeRustcVm.inRange_add (by have := slots_le p hp; omega) (by decide))
+    (NativeRustcVm.inRange_add (by have := slots_le p hp; omega) (by native_decide))
 
 /-- The modeled bytes in the frame are untouched by a GKR-state write. -/
 theorem out_keep_loc (h : GkrStepPre a s0 g0 m0) {d d' : DataMem} {o n j : Nat} {bs : List UInt8}
@@ -46,7 +46,7 @@ theorem out_keep_loc (h : GkrStepPre a s0 g0 m0) {d d' : DataMem} {o n j : Nat} 
     (hs : SameOutside d d' (InRange (dst m0 o) n)) : NativeRustcVm.BytesAt d' (loc m0 j) bs := by
   refine NativeRustcVm.BytesAt.of_sameOutside hb hs fun i hi hq ↦ ?_
   rw [add_loc] at hq
-  exact outs_not_frame h _ (.inr (dst_in h ho hq)) (NativeRustcVm.inRange_add (by omega) (by decide))
+  exact outs_not_frame h _ (.inr (dst_in h ho hq)) (NativeRustcVm.inRange_add (by omega) (by native_decide))
 
 /-- The modeled bytes in another window of the GKR state are untouched. -/
 theorem out_keep (h : GkrStepPre a s0 g0 m0) {d d' : DataMem} {o n j : Nat} {bs : List UInt8}
@@ -159,17 +159,17 @@ theorem mle_call (h : GkrStepPre a s0 g0 m0) (hmle : MleSpec)
   have hsz : st.data.regs.X5.toNat ≤ 5 := by rw [h5]; omega
   have ho' : o + 24 * 2 ^ m0.regs.X1.toNat ≤ 1832 := by omega
   have hk : Readable st.data (loc m0 1952) 24 ∧ OffStack st.data (loc m0 1952) 24 mleStack :=
-    wk h hf le_mle (by decide)
+    wk h hf le_mle (by native_decide)
   have hl := wk h hf le_mle (o := o) (n := 24 * 2 ^ m0.regs.X1.toNat) (by omega)
   have hy' := wk h hf le_mle (o := 1904) (n := 24 * m0.regs.X1.toNat) (by omega)
-  refine local_call h le_mle (o := 1952) (n := 24) (by decide) hmle hf hpc ?_ ?_ ?_
+  refine local_call h le_mle (o := 1952) (n := 24) (by native_decide) hmle hf hpc ?_ ?_ ?_
   · refine ⟨hf.stackOk h.1 rfl le_mle, h1, hsz, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · simpa only [SliceOk, h2, h3] using hl
     · simpa only [SliceOk, h4, h5] using hy'
     · rw [h0]; exact hk.1
     · rw [h0]; exact hk.2
-    · rw [h0, h2, h3]; exact loc_apart h (by decide) (by omega) (Or.inr (by omega))
-    · rw [h0, h4, h5]; exact loc_apart h (by decide) (by omega) (Or.inr (by omega))
+    · rw [h0, h2, h3]; exact loc_apart h (by native_decide) (by omega) (Or.inr (by omega))
+    · rw [h0, h4, h5]; exact loc_apart h (by native_decide) (by omega) (Or.inr (by omega))
   · intro m' hq
     simpa only [h0] using hq.2
   · intro m' hf' hq hr hkeep ht
@@ -179,10 +179,10 @@ theorem mle_call (h : GkrStepPre a s0 g0 m0) (hmle : MleSpec)
     refine NativeRustcVm.BytesAt.of_sameOutside hw hq.2.1 fun i hi hq' ↦ ?_
     rw [add_dst] at hq'
     have hdst : InRange m0.regs.X2.toBitVec gkrStateBytes (dst m0 (j+i)) :=
-      NativeRustcVm.inRange_add (show j+i < 1592 by omega) (by decide)
+      NativeRustcVm.inRange_add (show j+i < 1592 by omega) (by native_decide)
     rw [h0] at hq'
     rcases hq' with hq' | hq'
-    · exact outs_not_frame h _ (.inr hdst) (loc_in h (by decide) hq')
+    · exact outs_not_frame h _ (.inr hdst) (loc_in h (by native_decide) hq')
     · have ha := at_ h hf
       have hok := (ctx h).outOk_sub ha le_mle (pre_gk h)
       exact Tables.not_callee (Tables.callee_noWrap (ctx h) ha le_mle) hok.2.1 hok.2.2.2.2.1 hq' hdst

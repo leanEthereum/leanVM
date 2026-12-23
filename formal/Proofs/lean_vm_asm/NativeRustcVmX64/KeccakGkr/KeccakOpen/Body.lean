@@ -64,7 +64,7 @@ public theorem external_out (h : PreOk a s inst first claim inputWeights m0) {w 
   have hs := Areas.apart_stack h.areas hw
   have hf := (context h).fr
   have hstk := (context h).stk
-  have hle : F ≤ N := by decide
+  have hle : F ≤ N := by native_decide
   rw [inRange_iff' (frame_noWrap h.stack hle), hf] at hq'
   change NativeRustcVm.InRange w.addr w.size q at hq
   rw [inRange_iff' hn] at hq
@@ -82,7 +82,7 @@ omit [Labels] in
 public theorem protected_tail (hs : StackOk m0 N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (fbA m0) 400) 56 q) :
     NativeRustcVm.InRange (fbA m0) (F + 8) q :=
-  off_in (frame_noWrap hs (by decide)) (by decide) hq
+  off_in (frame_noWrap hs (by native_decide)) (by native_decide) hq
 
 public theorem call_external (h : PreOk a s inst first claim inputWeights m0)
     (hb : BodyAt m0 0 d) {Sc : Nat} (hSc : F + Sc ≤ N) (hsv : Saved d d')
@@ -128,7 +128,7 @@ public theorem frame_call_keep (hs : StackOk m0 N) (hb : BodyAt m0 0 d) {Sc : Na
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦ NativeRustcVm.InRange (stackBelow d Sc) Sc q ∨ W q))
     {o : Nat} (ho : o + 16 ≤ F + 8) (hW : ∀ j, o + 8 ≤ j → j < o + 16 → ¬ W (off (fbA m0) j))
     {v : BitVec 64} (hw : frameWord m0 d o v) : frameWord m0 d' o v := by
-  have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hs (by decide)
+  have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hs (by native_decide)
   refine frame_keep hw fun j hj hj' ↦ hso _ fun h ↦ h.elim ?_ (hW j hj hj')
   intro hi
   have hsp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp

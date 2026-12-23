@@ -103,13 +103,13 @@ theorem key_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
   obtain ⟨hF, hI, hr14, hr10, hR, hS⟩ := h
   have hB : Base r m := ⟨hI, hR, hS⟩
   -- b70: the roots copied to `768`
-  refine memcpyCall r hp hpre hc b70_in_code rfl run_b70 (by decide) rfl hF trivial
+  refine memcpyCall r hp hpre hc b70_in_code rfl run_b70 (by native_decide) rfl hF trivial
     (a := 768) (b := 8344) (n := 340) rfl rfl rfl (by omega) (by omega) (by omega)
     (bs := r.forsRoots 17) (length_forsRoots17 r) fun m₁ hm₁ hkb ↦
-    ⟨hkb 8344 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; decide) hR,
+    ⟨hkb 8344 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; native_decide) hR,
       fun m₂ hF₂ hS₂ hkc hcp ↦ ?_⟩
   have gB : Base r m₂ := by
-    refine Base.of_keeps (keeps_bc hkb hkc) ?_ ?_ ?_ ?_ ?_ ?_ hB <;> exact ⟨by decide, by omega⟩
+    refine Base.of_keeps (keeps_bc hkb hkc) ?_ ?_ ?_ ?_ ?_ ?_ hB <;> exact ⟨by native_decide, by omega⟩
   have gbx := regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .rbx) (o := 768) rfl)
   have e14 : reg m₂ .r14 = reg m .r14 := (hS₂.1 .r14 rfl).trans (hm₁.regs .r14 _ rfl)
   have gr14 : wordBytes (UInt64.ofBitVec (reg m₂ .r14)) = be64 (r.key 0).tree := by
@@ -120,67 +120,67 @@ theorem key_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
     rw [ebp, take4_trunc32, hr10]
     exact List.take_left' rfl
   -- b71: the address, `memset` of hasher A
-  refine memsetCall r hp hpre hc b71_in_code rfl run_b71 (by decide) rfl hF₂ trivial
+  refine memsetCall r hp hpre hc b71_in_code rfl run_b71 (by native_decide) rfl hF₂ trivial
     (a := 9944) (n := 344) rfl rfl rfl (by omega) fun m₃ hm₃ hkb₃ m₄ hF₄ hS₄ hkc₄ hB₄ ↦ ?_
-  have g681 := bytesAt_reg8 hm₃ (o := 9145) (y := .r14) (by decide) (by decide)
+  have g681 := bytesAt_reg8 hm₃ (o := 9145) (y := .r14) (by native_decide) (by native_decide)
   rw [gr14] at g681
-  have g690 := bytesAt_trunc4 hm₃ (o := 9154) (y := .rbp) (by decide) (by decide)
+  have g690 := bytesAt_trunc4 hm₃ (o := 9154) (y := .rbp) (by native_decide) (by native_decide)
   rw [gbp] at g690
   have gAd : BytesAt m₃.dmem (r.off 9144) (keyAdrs r) := by
     rw [keyAdrs_eq]
-    refine bytesAt_cat (bytesAt_lit1 hm₃ (o := 9144) (v := 0) (bs := [0]) (by decide) (by decide)
-      (by decide)) rfl (rfl : 9144 + 1 = 9145) ?_
+    refine bytesAt_cat (bytesAt_lit1 hm₃ (o := 9144) (v := 0) (bs := [0]) (by native_decide) (by native_decide)
+      (by native_decide)) rfl (rfl : 9144 + 1 = 9145) ?_
     refine bytesAt_cat g681 rfl (rfl : 9145 + 8 = 9153) ?_
-    refine bytesAt_cat (bytesAt_lit1 hm₃ (o := 9153) (v := 4) (bs := [4]) (by decide) (by decide)
-      (by decide)) rfl (rfl : 9153 + 1 = 9154) ?_
+    refine bytesAt_cat (bytesAt_lit1 hm₃ (o := 9153) (v := 4) (bs := [4]) (by native_decide) (by native_decide)
+      (by native_decide)) rfl (rfl : 9153 + 1 = 9154) ?_
     exact bytesAt_cat g690 rfl (rfl : 9154 + 4 = 9158)
-      (bytesAt_lit8 hm₃ (o := 9158) (v := 0) (bs := be32 0 ++ be32 0) (by decide) (by decide)
-        (by decide))
+      (bytesAt_lit8 hm₃ (o := 9158) (v := 0) (bs := be32 0 ++ be32 0) (by native_decide) (by native_decide)
+        (by native_decide))
   have g15 := regIs_of_saved hS₄ rfl (regIs_ptr hm₃ (y := .r15) (o := 9944) rfl)
   have gbx := regIs_of_saved hS₄ rfl (regIs_keep hm₃ (y := .rbx) rfl gbx)
-  have gB := Base.of_bc hkb₃ hkc₄ gB (by decide)
+  have gB := Base.of_bc hkb₃ hkc₄ gB (by native_decide)
   have gAd := hkc₄ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; omega) gAd
   have gCp := hkc₄ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; omega)
-    (hkb₃ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; decide) hcp)
+    (hkb₃ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; native_decide) hcp)
   have gH : HasherAt r m₄ 9944 [] := ⟨_, hB₄, Keccak.holds_new⟩
   -- b72: `PK.seed`
-  refine updateCall r hp hpre hc b72_in_code rfl run_b72 (by decide) rfl hF₄ (known_ptr r g15)
+  refine updateCall r hp hpre hc b72_in_code rfl run_b72 (by native_decide) rfl hF₄ (known_ptr r g15)
     (a := 9944) (b := 40) (n := 20) rfl rfl rfl (by omega) (by omega) (by omega)
     (x := []) (bs := r.seed) (length_seed r) fun m₅ hm₅ hkb₅ ↦ ?_
   have hseed : BytesAt m₅.dmem (r.off 40) r.seed :=
-    bytesAt_take (hkb₅ 40 _ (by rw [r.hpk]; omega) (by rw [r.hpk]; decide) gB.1.1) 20
+    bytesAt_take (hkb₅ 40 _ (by rw [r.hpk]; omega) (by rw [r.hpk]; native_decide) gB.1.1) 20
       (by rw [r.hpk]; omega)
   have hH₅ : HasherAt r m₅ 9944 [] := by
     obtain ⟨b, hb, hh⟩ := gH
     exact ⟨b, hkb₅ 9944 b (by rw [Keccak.length_of_holds hh]; omega)
-      (by rw [Keccak.length_of_holds hh]; decide) hb, hh⟩
+      (by rw [Keccak.length_of_holds hh]; native_decide) hb, hh⟩
   refine ⟨hH₅, hseed, fun m₆ hF₆ hS₆ hkc₆ hH₆ ↦ ?_⟩
   have g14 := regIs_of_saved hS₆ rfl (regIs_ptr hm₅ (y := .r14) (o := 40) rfl)
   have g15 := regIs_of_saved hS₆ rfl (regIs_ptr hm₅ (y := .r15) (o := 9944) rfl)
   have gbx := regIs_of_saved hS₆ rfl (regIs_keep hm₅ (y := .rbx) rfl gbx)
-  have gB := Base.of_bc hkb₅ hkc₆ gB (by decide)
+  have gB := Base.of_bc hkb₅ hkc₆ gB (by native_decide)
   have gAd := hkc₆ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; omega)
-    (hkb₅ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; decide) gAd)
+    (hkb₅ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; native_decide) gAd)
   have gCp := hkc₆ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; omega)
-    (hkb₅ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; decide) gCp)
+    (hkb₅ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; native_decide) gCp)
   -- b73: the address
-  refine updateCall r hp hpre hc b73_in_code rfl run_b73 (by decide) rfl hF₆ (known_ptr r g15)
+  refine updateCall r hp hpre hc b73_in_code rfl run_b73 (by native_decide) rfl hF₆ (known_ptr r g15)
     (a := 9944) (b := 9144) (n := 22) rfl rfl rfl (by omega) (by omega) (by omega)
     (x := [] ++ r.seed) (bs := keyAdrs r) (length_keyAdrs r) fun m₇ hm₇ hkb₇ ↦ ?_
   have hH₇ : HasherAt r m₇ 9944 ([] ++ r.seed) := by
     obtain ⟨b, hb, hh⟩ := hH₆
     exact ⟨b, hkb₇ 9944 b (by rw [Keccak.length_of_holds hh]; omega)
-      (by rw [Keccak.length_of_holds hh]; decide) hb, hh⟩
-  refine ⟨hH₇, hkb₇ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; decide) gAd,
+      (by rw [Keccak.length_of_holds hh]; native_decide) hb, hh⟩
+  refine ⟨hH₇, hkb₇ 9144 _ (by rw [length_keyAdrs]; omega) (by rw [length_keyAdrs]; native_decide) gAd,
     fun m₈ hF₈ hS₈ hkc₈ hH₈ ↦ ?_⟩
   have g14 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ (y := .r14) rfl g14)
   have g15 := regIs_of_saved hS₈ rfl (regIs_ptr hm₇ (y := .r15) (o := 9944) rfl)
   have gbx := regIs_of_saved hS₈ rfl (regIs_keep hm₇ (y := .rbx) rfl gbx)
-  have gB := Base.of_bc hkb₇ hkc₈ gB (by decide)
+  have gB := Base.of_bc hkb₇ hkc₈ gB (by native_decide)
   have gCp := hkc₈ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; omega)
-    (hkb₇ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; decide) gCp)
+    (hkb₇ 768 _ (by rw [length_forsRoots17]; omega) (by rw [length_forsRoots17]; native_decide) gCp)
   -- b74: the roots
-  refine updateCall r hp hpre hc b74_in_code rfl run_b74 (by decide) rfl hF₈
+  refine updateCall r hp hpre hc b74_in_code rfl run_b74 (by native_decide) rfl hF₈
     ⟨(known_ptr r g15).1, (known_ptr r gbx).1, trivial⟩
     (a := 9944) (b := 768) (n := 340) rfl rfl rfl (by omega) (by omega) (by omega)
     (x := [] ++ r.seed ++ keyAdrs r) (bs := r.forsRoots 17) (length_forsRoots17 r)
@@ -188,30 +188,30 @@ theorem key_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
   have hH₉ : HasherAt r m₉ 9944 ([] ++ r.seed ++ keyAdrs r) := by
     obtain ⟨b, hb, hh⟩ := hH₈
     exact ⟨b, hkb₉ 9944 b (by rw [Keccak.length_of_holds hh]; omega)
-      (by rw [Keccak.length_of_holds hh]; decide) hb, hh⟩
+      (by rw [Keccak.length_of_holds hh]; native_decide) hb, hh⟩
   refine ⟨hH₉, hkb₉ 768 _ (by rw [length_forsRoots17]; omega)
-    (by rw [length_forsRoots17]; decide) gCp, fun m₁₀ hF₁₀ hS₁₀ hkc₁₀ hH₁₀ ↦ ?_⟩
+    (by rw [length_forsRoots17]; native_decide) gCp, fun m₁₀ hF₁₀ hS₁₀ hkc₁₀ hH₁₀ ↦ ?_⟩
   have g14 := regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ (y := .r14) rfl g14)
   have g15 := regIs_of_saved hS₁₀ rfl (regIs_ptr hm₉ (y := .r15) (o := 9944) rfl)
-  have gB := Base.of_bc hkb₉ hkc₁₀ gB (by decide)
+  have gB := Base.of_bc hkb₉ hkc₁₀ gB (by native_decide)
   -- b75: the digest
-  refine finalizeCall r hp hpre hc b75_in_code rfl run_b75 (by decide) rfl hF₁₀ (known_ptr r g15)
+  refine finalizeCall r hp hpre hc b75_in_code rfl run_b75 (by native_decide) rfl hF₁₀ (known_ptr r g15)
     (o := 8344) (a := 9944) rfl rfl (by omega) (by omega) (by omega)
     (x := [] ++ r.seed ++ keyAdrs r ++ r.forsRoots 17) fun m₁₁ hm₁₁ hkb₁₁ ↦ ?_
   have hH₁₁ : HasherAt r m₁₁ 9944 ([] ++ r.seed ++ keyAdrs r ++ r.forsRoots 17) := by
     obtain ⟨b, hb, hh⟩ := hH₁₀
     exact ⟨b, hkb₁₁ 9944 b (by rw [Keccak.length_of_holds hh]; omega)
-      (by rw [Keccak.length_of_holds hh]; decide) hb, hh⟩
+      (by rw [Keccak.length_of_holds hh]; native_decide) hb, hh⟩
   refine ⟨hH₁₁, fun m₁₂ hF₁₂ hS₁₂ hkc₁₂ hD ↦ ?_⟩
   have g14 := regIs_of_saved hS₁₂ rfl (regIs_keep hm₁₁ (y := .r14) rfl g14)
   have gbx := regIs_of_saved hS₁₂ rfl (regIs_ptr hm₁₁ (y := .rbx) (o := 8344) rfl)
   have hk := keeps_bc hkb₁₁ hkc₁₂
   have gI : r.Inputs m₁₂ :=
-    ⟨hk 40 _ (by rw [r.hpk]; omega) (by rw [r.hpk]; exact ⟨by decide, by omega⟩) gB.1.1,
-      hk 1568 _ (by rw [r.length_sig]; omega) (by rw [r.length_sig]; exact ⟨by decide, by omega⟩)
+    ⟨hk 40 _ (by rw [r.hpk]; omega) (by rw [r.hpk]; exact ⟨by native_decide, by omega⟩) gB.1.1,
+      hk 1568 _ (by rw [r.length_sig]; omega) (by rw [r.length_sig]; exact ⟨by native_decide, by omega⟩)
         gB.1.2⟩
   have gS : r.Spills m₁₂ :=
-    Spills.of_keeps hk ⟨by decide, by omega⟩ ⟨by decide, by omega⟩ ⟨by decide, by omega⟩ gB.2.2
+    Spills.of_keeps hk ⟨by native_decide, by omega⟩ ⟨by native_decide, by omega⟩ ⟨by native_decide, by omega⟩ gB.2.2
   refine .done _ ⟨rfl, hF₁₂, gI, g14, gbx, ?_, gS⟩
   have e : r.forsPk = (Keccak.hashBytes ([] ++ r.seed ++ keyAdrs r ++ r.forsRoots 17)).take 20 := by
     rw [r.forsPk_eq]; rfl

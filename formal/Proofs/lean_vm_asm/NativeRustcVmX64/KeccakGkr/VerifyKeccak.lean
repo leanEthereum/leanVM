@@ -25,7 +25,7 @@ private theorem run_batch {s tr : TState} {c : EW} {values inst : Array EW} (log
   let w := powers c wordCount
   have hw : w.size = wordCount := by rw [NativeVm.Math.Tables.powers_size]
   have ho : outBatch w = w.extract 0 keccakOutputWords :=
-    batchSlice_extract (by rw [hw]; decide)
+    batchSlice_extract (by rw [hw]; native_decide)
   have hi : inBatch w = w.extract keccakOutputWords (keccakOutputWords + keccakInputWords) :=
     batchSlice_extract (Nat.le_of_eq hw.symm)
   have hbatch : (keccakClaims (batchSlice values keccakOut keccakOutputWords)
@@ -75,7 +75,7 @@ theorem verifyKeccak_spec (hp : Placed code k)
     refine first_call hp hpre hfc hBat' hl hs' hc' fun _ hCore hClaim hr' hScratch ↦ ?_
     refine claim_copies hp hpre hcp hCore hClaim hr' hScratch fun _ hL ↦ ?_
     have hfirst : (keccakFirstClaim inst seg out c).point.size = inst.size - 4 + 1 := by
-      rw [NativeVm.Math.Keccak.kfc_point_size, hl, show LeanVM.Protocol.Verifier.keccakSegmentBits = 1 by decide]
+      rw [NativeVm.Math.Keccak.kfc_point_size, hl, show LeanVM.Protocol.Verifier.keccakSegmentBits = 1 by native_decide]
     have hModel : run s inst values m =
         (afterFirst (reg m .rsi).toNat inst (keccakFirstClaim inst seg out c) c inp).run tr'' := by
       rw [hbase]

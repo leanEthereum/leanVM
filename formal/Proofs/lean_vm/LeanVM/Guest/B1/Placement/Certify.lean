@@ -73,17 +73,17 @@ abbrev wInvGen : E := word 9223372036854775821 0
 theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
   rw [word_eOfNat]
   show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
-  rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
+  rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by native_decide]
 
 theorem word_gRankBound : word 12297956829356143854 0 = ofK (Parameters.addressOfIndex 9349) := by
   rw [word_eOfNat]
   show ofK (K.ofBits 12297956829356143854) = ofK (Parameters.addressOfIndex 9349)
-  rw [show K.ofBits 12297956829356143854 = Parameters.addressOfIndex 9349 by decide +kernel]
+  rw [show K.ofBits 12297956829356143854 = Parameters.addressOfIndex 9349 by native_decide]
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,
     show wInvGen = ofK (K.ofBits 9223372036854775821) from word_eOfNat _, ← ofK_mul,
-    show K.ofBits 9223372036854775821 * K.ofBits 2 = 1 by decide +kernel]
+    show K.ofBits 9223372036854775821 * K.ofBits 2 = 1 by native_decide]
   exact map_one (algebraMap K E)
 
 /-! ## The groups -/
@@ -105,7 +105,7 @@ def cpInvWords : List ℕ :=
 
 theorem cpInvWords_K : ∀ gi < 9,
     K.ofBits (cpInvWords.getD gi 0) * Parameters.addressOfIndex (cpC0 gi) = 1 := by
-  decide +kernel
+  native_decide
 
 theorem cpInvWord_mul {gi : ℕ} (h : gi < 9) :
     word (cpInvWords.getD gi 0) 0 * gen ^ cpC0 gi = 1 := by
@@ -233,7 +233,7 @@ noncomputable def cpCheck : Bool :=
   fnIs coreProgram (fn_idx% «certify_placement») cpParams
     (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
 
-theorem cpCheck_eq : cpCheck = true := by decide +kernel
+theorem cpCheck_eq : cpCheck = true := by native_decide
 
 theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» = some fn ∧
     fn.params = cpParams ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
@@ -243,26 +243,26 @@ theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» =
 
 theorem cpC0_zero : cpC0 0 = 0 := rfl
 
-theorem cpC0_last : cpC0 9 = nCommittedCols := by decide +kernel
+theorem cpC0_last : cpC0 9 = nCommittedCols := by native_decide
 
-theorem cpC0_mono : ∀ g < 9, cpC0 g ≤ cpC0 (g + 1) := by decide +kernel
+theorem cpC0_mono : ∀ g < 9, cpC0 g ≤ cpC0 (g + 1) := by native_decide
 
-theorem cpC0_le : ∀ g < 9, cpC0 (g + 1) ≤ 108 := by decide +kernel
+theorem cpC0_le : ∀ g < 9, cpC0 (g + 1) ≤ 108 := by native_decide
 
 /-- `c₀` orders the groups. -/
-theorem cpC0_lt : ∀ a < 9, ∀ b < 9, cpC0 a < cpC0 b → a < b := by decide +kernel
+theorem cpC0_lt : ∀ a < 9, ∀ b < 9, cpC0 a < cpC0 b → a < b := by native_decide
 
 /-- A group's columns share its first column's source and adjustment. -/
 theorem cp_group_const : ∀ g < 9, ∀ c < 108, cpC0 g ≤ c → c < cpC0 (g + 1) →
-    colKappaSrc c = cpSrc g ∧ colKappaAdj c = cpAdj g := by decide +kernel
+    colKappaSrc c = cpSrc g ∧ colKappaAdj c = cpAdj g := by native_decide
 
-theorem cpSrc_lt : ∀ g < 9, cpSrc g < 8 := by decide +kernel
+theorem cpSrc_lt : ∀ g < 9, cpSrc g < 8 := by native_decide
 
-theorem cpAdj_le : ∀ g < 9, cpAdj g ≤ 19 := by decide +kernel
+theorem cpAdj_le : ∀ g < 9, cpAdj g ≤ 19 := by native_decide
 
-theorem cpChainExp_eq : ∀ g < 9, cpChainExp (cpCh g) = cpLen g := by decide +kernel
+theorem cpChainExp_eq : ∀ g < 9, cpChainExp (cpCh g) = cpLen g := by native_decide
 
-theorem cpInvWords_zero : ∀ g < 9, cpC0 g = 0 → cpInvWords.getD g 0 = 1 := by decide +kernel
+theorem cpInvWords_zero : ∀ g < 9, cpC0 g = 0 → cpInvWords.getD g 0 = 1 := by native_decide
 
 /-! ## No `ret` -/
 
@@ -423,16 +423,16 @@ include hμ
 
 theorem cp_rc9 {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = w8)
     (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < 9, σ (.n x) = gen ^ e :=
-  tb_rc_sound' hμ Lm (K := 9) (by omega) (by decide) (by rw [hk]; exact word_g8) h.1 h.2.1 h.2.2
+  tb_rc_sound' hμ Lm (K := 9) (by omega) (by native_decide) (by rw [hk]; exact word_g8) h.1 h.2.1 h.2.2
 
 theorem cp_rc34 {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = w33)
     (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < 34, σ (.n x) = gen ^ e :=
-  tb_rc_sound' hμ Lm (K := 34) (by omega) (by decide) (by rw [hk]; exact word_g33) h.1 h.2.1
+  tb_rc_sound' hμ Lm (K := 34) (by omega) (by native_decide) (by rw [hk]; exact word_g33) h.1 h.2.1
     h.2.2
 
 theorem cp_rcKey {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = wRankBound)
     (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < (guest_const% RANK_KEY_BOUND), σ (.n x) = gen ^ e :=
-  tb_rc_sound' hμ Lm (K := (guest_const% RANK_KEY_BOUND)) (by omega) (by decide) (by rw [hk]; exact word_gRankBound) h.1
+  tb_rc_sound' hμ Lm (K := (guest_const% RANK_KEY_BOUND)) (by omega) (by native_decide) (by rw [hk]; exact word_gRankBound) h.1
     h.2.1 h.2.2
 
 theorem cpFacts_succ {σ : Val} {r : ℕ} (h : CpRankOk Lm.read σ (r + 1)) :
@@ -519,7 +519,7 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     rw [← h0]; exact hloads (2 + t) (by omega)
   have hsrc : ∀ t < 6, ∃ x < 34, σ (.n (2 + (2 + t))) = gen ^ x := fun t ht ↦ by
     obtain ⟨gi, hgi, hs2, ha0⟩ : ∃ gi < 9, cpSrc gi = 2 + t ∧ cpAdj gi = 0 :=
-      ⟨t + 3, by omega, by interval_cases t <;> decide +kernel, by interval_cases t <;> decide +kernel⟩
+      ⟨t + 3, by omega, by interval_cases t <;> native_decide, by interval_cases t <;> native_decide⟩
     rw [← hs2]
     exact cp_src_pow hμ Lm ha0 (holds_cpGroup hgi (hgroups gi hgi))
   choose! xs hxs34 hxs using hsrc

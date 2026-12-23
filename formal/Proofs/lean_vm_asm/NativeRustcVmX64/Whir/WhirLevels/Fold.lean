@@ -28,7 +28,7 @@ theorem Ctx.state_region (c : Ctx a s0 levels ba b claim m0 rate) {d : MachineDa
     NativeRustcVm.Mapped d.dmem (pA m0) 32 ∧ NativeRustcVm.NoWrap (pA m0) 32 ∧
       NativeRustcVm.Apart (fa m0) 152 (pA m0) 32 := by
   have hp := c.pout.1
-  have hs : 32 ≤ whirBytes := by decide
+  have hs : 32 ≤ whirBytes := by native_decide
   exact ⟨(Mapped.keeps hp.1 hk').mono hs, NativeRustcVm.NoWrap.mono hp.2.1 hs,
     NativeRustcVm.Apart.mono (c.apart_fa hp.2.2.2.2.1) le_rfl le_rfl le_rfl
       (Nat.add_le_add_left hs _)⟩
@@ -98,9 +98,9 @@ theorem fold_step (hp : Placed code k0)
   refine exec_at (env := env) (infix_of b2_in_code (by simp [b2]) hp)
     (exec_after exit_b1 exit_b2) hwf (fun _ _ ↦ rfl) hpc1' hm1 fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hmid, hlow, hrbp, hrbx, hr14, hr13, hr12, krdi, krsi, krdx⟩ := ok_b2
-  obtain ⟨hf2, hs2⟩ := c.blk hl.fr hwf hm2 hmid (by decide) hlow
+  obtain ⟨hf2, hs2⟩ := c.blk hl.fr hwf hm2 hmid (by native_decide) hlow
   have hat : At m0 112 st2.data :=
-    ⟨hf2.frame.sp.trans (NativeRustcVmX64.Bus.Gkr.off_fb c.stack frame_le (by decide)),
+    ⟨hf2.frame.sp.trans (NativeRustcVmX64.Bus.Gkr.off_fb c.stack frame_le (by native_decide)),
       hf2.frame.kept, c.rc_keep hf2.same⟩
   have e : ∀ {r : Reg64} {v : Sym}, (after b2 (after b1 lvS)).reg r = some v →
       reg st2.data r = v.eval env := fun h ↦ hm2.regs _ _ h
@@ -123,18 +123,18 @@ theorem fold_step (hp : Placed code k0)
     (e hr12).trans (load_ofMachine (o := 24) (r := 2) rfl ha0)
   have hpre : FoldRoundsPre a s w st2.data := by
     rw [FoldRoundsPre, hdi, hdx, hsi]
-    have ho := whirOut_sub (o := 0) (k := stateBytes) c.pout (by decide)
+    have ho := whirOut_sub (o := 0) (k := stateBytes) c.pout (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at ho
-    refine ⟨c.whirT hat hf2.same fold_le, c.ts_frame (by decide) (hm2.kept hwf) hs2 hh.ts,
-      WhirStateAt.of_same hh.ws (fun j hj ↦ c.same_frame (by decide) hs2 j (by
-        have hs : stateBytes ≤ whirBytes := by decide
+    refine ⟨c.whirT hat hf2.same fold_le, c.ts_frame (by native_decide) (hm2.kept hwf) hs2 hh.ts,
+      WhirStateAt.of_same hh.ws (fun j hj ↦ c.same_frame (by native_decide) hs2 j (by
+        have hs : stateBytes ≤ whirBytes := by native_decide
         omega)), ?_, ?_, c.whirOut hat fold_le ho, ?_⟩
     · unfold roundCap foldAt; split_ifs <;> omega
     · rw [hh.alphas, alphasAt_succ]
       have hn := c.logN_le
       have he := c.len_eq
       exact (alphas_le hn.1 hn.2 (by omega)).trans hn.2
-    · apply c.got_call hat hf2.same fold_le (by decide)
+    · apply c.got_call hat hf2.same fold_le (by native_decide)
       intro ar har
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
       rcases har with (rfl | rfl | rfl) | har
@@ -153,7 +153,7 @@ theorem fold_step (hp : Placed code k0)
     rcases hr with rfl | rfl
     · exact .inl (inRange_mono hq (by decide : stateBytes ≤ whirBytes))
     · exact .inr hq
-  obtain ⟨hf3, hkeep⟩ := c.call hf2 (by decide) fold_le hsv hrsp3 hrs hch
+  obtain ⟨hf3, hkeep⟩ := c.call hf2 (by native_decide) fold_le hsv hrsp3 hrs hch
   have hwords2 := hl.words.keep (fun j hj he ↦ hm2.get?_mem0 hwf
     (not_written0 hwf hm2 (writesIn_of_mid hmid) he (fun z hz _ ↦ .inl (by
       have := (hlow z hz).2

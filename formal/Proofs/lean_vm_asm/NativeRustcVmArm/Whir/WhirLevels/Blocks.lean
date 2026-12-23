@@ -57,7 +57,7 @@ theorem map_levels (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (
 theorem map_state (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
     NativeRustcVm.Mapped st.dmem (pA m0) 32 ∧ NoWrap (pA m0) 32 :=
   ⟨fun i hi ↦ hf.kept _ (c.pout.1.1 i (by unfold whirBytes; omega)),
-    NativeRustcVm.NoWrap.mono c.pout.1.2.1 (by decide)⟩
+    NativeRustcVm.NoWrap.mono c.pout.1.2.1 (by native_decide)⟩
 
 omit [Labels] in
 theorem pairwise_two {α : Type} {R : α → α → Prop} {x y : α} (h : R x y) :
@@ -115,7 +115,7 @@ theorem readBlock {st : MachineState} (hf : WFr m0 st.data) {ds : List Directive
     Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine st.data [(x0, n)]) (init [(n, false)] .sp [(r, .ptr 0 0)])
       st.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by simp [Sym.eval, hr], trivial⟩ trivial trivial trivial
   refine exec_at hk hx hwf hpc hm fun st' hm' hpc' ↦
     cont st' ?_ (hm'.dmem_eq hwf hmem) hm hm' hpc'
@@ -135,7 +135,7 @@ theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st :
       st'.data.dmem = st.data.dmem →
       (∀ r, st'.data.regs.getXReg r = st.data.regs.getXReg r) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  refine hf.regsBlock (inf hp hj (by simp [b2])) run_b2 hpc rfl rfl (by decide)
+  refine hf.regsBlock (inf hp hj (by simp [b2])) run_b2 hpc rfl rfl (by native_decide)
     fun st1 hf1 hd1 hm1 hpc1 ↦ ?_
   have hk1 : ∀ r' : XReg, st1.data.regs.getXReg r' = st.data.regs.getXReg r' := fun r' ↦
     reg_of hm1 (v := .reg r') (by cases r' <;> rfl) rfl
@@ -167,7 +167,7 @@ theorem exit (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
   have hwf := frame_wf c hf
   refine exec_at (inf hp b42_in_code (by simp [b42])) run_b42 hwf hpc (frame_match c hf)
     fun st' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by native_decide)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
   have h0 : st'.data.regs.X0 = st.data.regs.X0 := reg_of hm' (r := .X0) rfl rfl
   simp only [PcOk] at hpc'
@@ -181,7 +181,7 @@ theorem exit_none (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
     {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b41Offset))
     (hR : runAll s0 levels b claim m0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
-  refine hf.regsBlock (inf hp b41_in_code (by simp [b41])) run_b41 hpc rfl rfl (by decide)
+  refine hf.regsBlock (inf hp b41_in_code (by simp [b41])) run_b41 hpc rfl rfl (by native_decide)
     fun st' hf' _ hm' hpc' ↦ ?_
   refine exit hp c hf' (by rw [hpc', Nat.add_assoc, b41_next]) ?_ ?_
   · rw [hR]

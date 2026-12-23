@@ -43,11 +43,11 @@ private theorem entry_spec (hp : Pinned v k) (h : Input v a s x pt n m0) :
   obtain ⟨hok, hmem, hout, ht, hpt, hlen, he, hc, hr⟩ := ok_b0 v
   obtain ⟨hf, hs⟩ := proFrame h hwf hm hok hmem
   have hc' : reg st.data (claimR v) = cp m0 := hm.regs _ _ hc
-  have hout' := wordAt_written hm (r := 0) rfl (by decide) hout rfl
-  have ht' := wordAt_written hm (r := 0) rfl (by decide) ht rfl
-  have hpt' := wordAt_written hm (r := 0) rfl (by cases v <;> decide) hpt rfl
-  have hlen' := wordAt_written hm (r := 0) rfl (by decide) hlen rfl
-  have he' := wordAt_written hm (r := 0) rfl (by cases v <;> decide) he rfl
+  have hout' := wordAt_written hm (r := 0) rfl (by native_decide) hout rfl
+  have ht' := wordAt_written hm (r := 0) rfl (by native_decide) ht rfl
+  have hpt' := wordAt_written hm (r := 0) rfl (by cases v <;> native_decide) hpt rfl
+  have hlen' := wordAt_written hm (r := 0) rfl (by native_decide) hlen rfl
+  have he' := wordAt_written hm (r := 0) rfl (by cases v <;> native_decide) he rfl
   have hcAt := frameClaim h hs g.claimOk.1
   have ts := g.t_keep hs (hm.kept hwf) (fun _ hq ↦ .inl (g.ctx.inRange_frame hq)) g.ok.2.2.1
   have ha := argLast_eval h
@@ -73,11 +73,11 @@ private theorem entry_spec (hp : Pinned v k) (h : Input v a s x pt n m0) :
     obtain ⟨hf', hs'⟩ := local_block h hf hwf' hm' hok' (fun w hw ↦ ⟨(hmem' w hw).1, by
       change w.off + w.n ≤ 256
       have hwlen := (hmem' w hw).2.2
-      have hend : endO v ≤ 40 := by cases v <;> decide
+      have hend : endO v ≤ 40 := by cases v <;> native_decide
       omega⟩)
     have heval := span_eval (m0 := m0) (rs := [(ap m0, 8 * argN v)]) (ret := 0)
       ((hm.regs .rax _ hr).trans ha)
-    have hW' := wordAt_written hm' (r := 0) rfl (by cases v <;> decide) hW (w := UInt64.ofNat (24 * n)) (by
+    have hW' := wordAt_written hm' (r := 0) rfl (by cases v <;> native_decide) hW (w := UInt64.ofNat (24 * n)) (by
       rw [heval]; rfl)
     have keep (o : Nat) (w : UInt64) (hmiss : o + 8 ≤ endO v ∨ endO v + 8 ≤ o)
         (hF : o + 8 ≤ F + 8) : WordAt st.data.dmem (off (f m0) o) w → WordAt st'.data.dmem (off (f m0) o) w :=
@@ -87,10 +87,10 @@ private theorem entry_spec (hp : Pinned v k) (h : Input v a s x pt n m0) :
         · right; omega
         · left; omega
     have hw : Words v m0 n st'.data.dmem :=
-      ⟨keep _ _ (by cases v <;> decide) (by decide) hout', keep _ _ (by cases v <;> decide) (by decide) ht',
-       keep _ _ (by cases v <;> decide) (by cases v <;> decide) hpt',
-       keep _ _ (by cases v <;> decide) (by decide) hlen',
-       keep _ _ (by cases v <;> decide) (by cases v <;> decide) he', hW'⟩
+      ⟨keep _ _ (by cases v <;> native_decide) (by native_decide) hout', keep _ _ (by cases v <;> native_decide) (by native_decide) ht',
+       keep _ _ (by cases v <;> native_decide) (by cases v <;> native_decide) hpt',
+       keep _ _ (by cases v <;> native_decide) (by native_decide) hlen',
+       keep _ _ (by cases v <;> native_decide) (by cases v <;> native_decide) he', hW'⟩
     have hr' : Regs v m0 0 st'.data :=
       ⟨(hm'.regs .rbx _ ho).trans (eval_ptr0 56), (hm'.regs _ _ hM).trans (eval_ptr0 88),
        (hm'.regs _ _ (Keeps.reg hkeep (.head _))).trans hc', hm'.regs _ _ hidx, hm'.regs _ _ hoff⟩
@@ -154,12 +154,12 @@ private theorem exit_done (hp : Pinned v k) (h : Input v a s x pt n m0) (hd : Do
   refine .done _ (exit_post h hd.fr hwf hm' rfl he hmem hpc' hrun
     (fun xs' c' s' h' ↦ by cases h'; exact ⟨by omega, hxs⟩) (fun x s' h' ↦ by cases h'; exact hts) ?_)
   obtain ⟨w0, w1, w2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hc
-  have ht := wordAt_written hm' (r := 1) rfl (by decide) hw0 (w := 1) rfl
+  have ht := wordAt_written hm' (r := 1) rfl (by native_decide) hw0 (w := 1) rfl
   rw [off_zero] at ht
   refine ⟨ht, NativeRustcVm.Transcript.ewAt_iff.mpr ⟨?_, ?_, ?_⟩⟩
-  · exact wordAt_written hm' (r := 1) rfl (by decide) hw1 (load_ofMachine (r := 2) rfl (by rwa [off_zero]))
-  · rw [off_off]; exact wordAt_written hm' (r := 1) rfl (by decide) hw2 (load_ofMachine (r := 2) rfl w1)
-  · rw [off_off]; exact wordAt_written hm' (r := 1) rfl (by decide) hw3 (load_ofMachine (r := 2) rfl w2)
+  · exact wordAt_written hm' (r := 1) rfl (by native_decide) hw1 (load_ofMachine (r := 2) rfl (by rwa [off_zero]))
+  · rw [off_off]; exact wordAt_written hm' (r := 1) rfl (by native_decide) hw2 (load_ofMachine (r := 2) rfl w1)
+  · rw [off_off]; exact wordAt_written hm' (r := 1) rfl (by native_decide) hw3 (load_ofMachine (r := 2) rfl w2)
 
 private theorem exit_fail (hp : Pinned v k) (h : Input v a s x pt n m0) {st : MachineState}
     (hj : Reject v s x pt n m0 k st) : Eventually (step1 Host.exe) (Goal v a s x pt n m0) st := by
@@ -175,7 +175,7 @@ private theorem exit_fail (hp : Pinned v k) (h : Input v a s x pt n m0) {st : Ma
   refine exec_at (block_at hp 13) (exit_b13b v) hwf nofun (hpc'.trans (next_pc v k 12)) hm fun st'' hm' hpc'' ↦ ?_
   obtain ⟨he, hmem, hw⟩ := ok_b13b v
   refine .done _ (exit_post h hf hwf hm' rfl he hmem hpc'' hn (fun _ _ _ h' ↦ nomatch h') (fun _ _ h' ↦ nomatch h') ?_)
-  have ht := wordAt_written hm' (r := 1) rfl (by decide) hw (w := 0) rfl
+  have ht := wordAt_written hm' (r := 1) rfl (by native_decide) hw (w := 0) rfl
   rwa [off_zero] at ht
 
 /-- The semantics of either pinned point-fed sumcheck entry. -/
@@ -239,7 +239,7 @@ theorem sumcheckGkr_spec [Host] {k : Nat} (hp : Placed code k)
   intro m0 h
   obtain ⟨ha, hg, hc, hlen, hpt, hnw, hpS, hpT, hpSl, hn, ht, hsl, hpC, hcA⟩ := h
   exact Point.point_spec (v := .gkr) hp hrp hsq hpe
-    ⟨⟨hg, le_rfl, by decide, Point.slots_shape, hc⟩,
+    ⟨⟨hg, le_rfl, by native_decide, Point.slots_shape, hc⟩,
       ha, hn, hlen.symm, hpt, hnw, hpS, hpT, hpSl, hpC, hcA, fun _ ↦ ⟨ht, hsl⟩⟩
 
 end

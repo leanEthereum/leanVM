@@ -255,7 +255,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
   -- the eq table
   have hE : ∀ alphas : List E, alphas.length = folds → ReadsAt rd (args.getD 1 0) alphas →
       EqwAt rd (σ (.n (lqEqw q base folds cd))) alphas := fun alphas hl hR ↦ by
-    have hrow := eqTree_sound (σ := σ) hfo hl (by rw [ha 1 (by decide)]; exact hR) hT
+    have hrow := eqTree_sound (σ := σ) hfo hl (by rw [ha 1 (by native_decide)]; exact hR) hT
     have hw := eqw_of_row (rd := rd) (tab := σ (.n 7)) (alphas := alphas) (by omega)
       (by rw [hl]; exact hrow)
     rw [hl] at hw
@@ -264,7 +264,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
       · simp only [lqEqw, lqHead, eqwT, h0, ↓reduceIte, pow_zero, mul_one]
       · have hlt : 2 ^ folds - 2 < u128Bound :=
           lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_lt_of_le (Nat.pow_lt_pow_right (by norm_num) hfo')
-            (by decide))
+            (by native_decide))
         set k := lqRoot (eqEnd folds) + 2 + 4 with hk
         have c := mem (osCst k (gw (2 ^ folds - 2))) (by simp [lqHead, eqwT, h0, ← hk])
         have m := mem (osMul (k + 1) 7 k) (by simp [lqHead, eqwT, h0, ← hk])
@@ -306,16 +306,16 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
   -- the calls
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil] at hcalls
   have hoq := hcalls
-  rw [ha 3 (by decide), ha 5 (by decide), ha 4 (by decide)] at hoq
+  rw [ha 3 (by native_decide), ha 5 (by native_decide), ha 4 (by native_decide)] at hoq
   have hpow := osPowSteps_val (rd := rd) 0 (osPowDigits q) 0
     ((lqHead q base folds cd o).2.2.2.2.2.2.2 + fin + 2) 1 (by rw [pow_one]) hpw
-  rw [hq, ha 0 (by decide)] at hpow
+  rw [hq, ha 0 (by native_decide)] at hpow
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_copy, osCp] at hcp hk
   refine ⟨ha, hE, hvm, hcl, hfl, hiters, hodd, hlast, hoq, fun h1 ↦ ?_, ?_⟩
   · simp only [h1, ↓reduceIte, allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom,
       holds_const, osCst, List.map_cons, List.map_nil] at hfin
     obtain ⟨c3, hff⟩ := hfin
-    rwa [c3, gw_eq hq1, ha 3 (by decide), ha 2 (by decide)] at hff
+    rwa [c3, gw_eq hq1, ha 3 (by native_decide), ha 2 (by native_decide)] at hff
   · rw [← hret]
     simp only [lqBodyR, List.map_cons, List.map_nil]
     rw [hcp.1, hcp.2, hk, hpow]

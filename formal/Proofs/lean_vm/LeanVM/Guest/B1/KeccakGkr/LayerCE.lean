@@ -86,7 +86,7 @@ def eqfS (o : ℕ) : List Stmt := eqfT (.n (o + 1033)) 6 5 25 (o + 1671)
 theorem eqf_kernel {first : ℕ} (hf : first < 2) :
     (eqfS (layOff first)).all isAtom = true ∧
       (resid (atomsL (eqfS (layOff first)))).all (ldIn [(.n (layOff first + 1033), 11)]) = true := by
-  interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel⟩
+  interval_cases first <;> exact ⟨by native_decide, by native_decide⟩
 
 /-- **The lane weights, completely.** -/
 theorem eqf_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n v.idx))
@@ -115,7 +115,7 @@ theorem weight_kernel {first : ℕ} (hf : first < 2) :
       (resid (atomsL (weightT first (layOff first)))).all
         (ldIn (weightPs first (layOff first))) = true := by
   interval_cases first
-  all_goals exact ⟨by decide +kernel, by decide +kernel⟩
+  all_goals exact ⟨by native_decide, by native_decide⟩
 
 /-- **The weight section, completely**: the claim's record (`22` words), its lanes at `lp` and,
 for a later claim, its local point at `lc`, and the local point at `loc`. -/
@@ -139,7 +139,7 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
       unfold weightT; split <;> simp)
     exact this
   have hS85 : Atom.load (.n (layOff first + 1740)) (.n (valf% «keccak_layer» "claim")) 3 ∉ S := hS _ (by
-    interval_cases first <;> decide +kernel)
+    interval_cases first <;> native_decide)
   have e85 := load_val (w := w) g85 hS85 hcw3
   intro next kret hn
   refine block_holds hall hσ hg (resid_ldIn hr hS fun q hq ↦ ?_) hn
@@ -159,7 +159,7 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
           unfold weightT; simp [hf1])
         exact this
       have hS86 : Atom.load (.n (layOff first + 1741)) (.n (valf% «keccak_layer» "claim")) 4 ∉ S := hS _ (by
-        subst hf0; decide +kernel)
+        subst hf0; native_decide)
       have e86 := load_val (w := w) g86 hS86 hcw4
       obtain ⟨hlcl, hlcr⟩ := hlc hf0
       exact ⟨locC, by rw [e86]; exact hlcr, by simp [hlcl]⟩

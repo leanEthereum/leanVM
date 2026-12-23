@@ -116,74 +116,74 @@ public theorem b0a_entry : (∀ p ∈ slots, p.1 + 8 ≤ 848 ∧
     (after b0a entryS).reg .rsp = some (.ptr 0 8) ∧
     (after b0a entryS).reg .rbx = some (.reg .rsi) ∧
     (∀ i < 8, findWrite 0 (8 + i) (after b0a entryS).mem = some (.reg .rdi, i)) := by
-  decide +kernel
+  native_decide
 
-public theorem b0b_call : CallsBelow (gotMidS 848 "memset") (after b0b (gotMidS 848 "memset")) 8 := by decide +kernel
+public theorem b0b_call : CallsBelow (gotMidS 848 "memset") (after b0b (gotMidS 848 "memset")) 8 := by native_decide
 public theorem b1_keeps : keepsAll regsS (after b1 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b2_keeps : keepsAll regsS (after b2 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b3_keeps : keepsAll regsS (after b3 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b4_keeps : keepsAll (midS 848) (after b4 (midS 848)) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b5_write : WritesBelow vecS (after b5 vecS) 0 64 ∧
     (∀ k < 8, ∀ i < 8, findWrite 0 (8 * k + i) (after b5 vecS).mem =
       some (.bin .shl .W64 (.lit (2 ^ (k + 1))) (.un .trunc .W32 (.reg .rdx)), i)) := by
-  decide +kernel
+  native_decide
 public theorem b6_keeps : keepsAll regsS (after b6 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b7_keeps : keepsAll regsS (after b7 regsS) (freeRegs slots) = true := by
-  decide +kernel
+  native_decide
 public theorem b8_write : WritesBelow tailS (after b8 tailS) 0 8 ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b8 tailS).mem = some (.bin .shl .W64 (.lit 2)
       (.un .trunc .W32 (.bin .add .W64 (.reg .rdx) (.reg .rsi))), i)) := by
-  decide +kernel
+  native_decide
 public theorem b9_call : CallsBelow (midS 848) (after b9 (midS 848)) 552 ∧
     (∀ w ∈ (after b9 (midS 848)).mem, w.off + w.n ≤ 8 ∨ (48 ≤ w.off ∧ w.off + w.n ≤ 56) ∨
       72 ≤ w.off) := by
-  decide +kernel
+  native_decide
 public theorem b10_write : WritesBelow (midS 848) (after b10 (midS 848)) 0 72 ∧
     (∀ w ∈ (after b10 (midS 848)).mem, 56 ≤ w.off) ∧
     (∀ i < 8, findWrite 0 (56 + i) (after b10 (midS 848)).mem = some (.lit 1, i)) ∧
     (∀ i < 8, findWrite 0 (64 + i) (after b10 (midS 848)).mem = some (.reg .rax, i)) := by
-  decide +kernel
+  native_decide
 public theorem b11_write : WritesBelow (midS 848) (after b11 (midS 848)) 0 32 ∧
     (∀ w ∈ (after b11 (midS 848)).mem, 16 ≤ w.off) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b11 (midS 848)).mem = some (.reg .rbx, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) (after b11 (midS 848)).mem = some (mu8S, i)) := by
-  decide +kernel
+  native_decide
 public theorem b12_write : WritesBelow (midS 848) (after b12 (midS 848)) 0 48 ∧
     (∀ w ∈ (after b12 (midS 848)).mem, 32 ≤ w.off) ∧
     (∀ i < 8, findWrite 0 (32 + i) (after b12 (midS 848)).mem = some (.reg .r13, i)) ∧
     (∀ i < 8, findWrite 0 (40 + i) (after b12 (midS 848)).mem = some (.reg .r12, i)) := by
-  decide +kernel
+  native_decide
 public theorem b13a_keeps : keepsAll stS (after b13a stS) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b13b_call : CallsBelow (midS 848) (after b13b (midS 848)) 8 := by decide +kernel
-public theorem b14_call : CallsBelow (midS 848) (after b14 (midS 848)) 8 := by decide +kernel
+  native_decide
+public theorem b13b_call : CallsBelow (midS 848) (after b13b (midS 848)) 8 := by native_decide
+public theorem b14_call : CallsBelow (midS 848) (after b14 (midS 848)) 8 := by native_decide
 public theorem b15_write : WritesBelow stS (after b15 stS) 0 8 ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b15 stS).mem =
       some (.bin .xor .W64 (.reg .rax) (.reg .r13), i)) := by
-  decide +kernel
+  native_decide
 public theorem b16a_keeps : keepsAll rootS (after b16a rootS) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b16b_call : CallsBelow (midS 848) (after b16b (midS 848)) 8 := by decide +kernel
+  native_decide
+public theorem b16b_call : CallsBelow (midS 848) (after b16b (midS 848)) 8 := by native_decide
 public theorem b17_write : WritesBelow pushS (after b17 pushS) 1 16 ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b17 pushS).mem = some (.reg .r15, i)) ∧
     (∀ i < 8, findWrite 1 (8 + i) (after b17 pushS).mem = some (.reg .rax, i)) := by
-  decide +kernel
+  native_decide
 public theorem b18_call : CallsBelow (gotMidS 848 "memcpy") (after b18 (gotMidS 848 "memcpy")) 56 ∧
     (∀ w ∈ (after b18 (gotMidS 848 "memcpy")).mem, w.off + w.n ≤ 8 ∨ 48 ≤ w.off) ∧
     (∀ i < 8, findWrite 0 (48 + i) (after b18 (gotMidS 848 "memcpy")).mem = some (.reg .r12, i)) := by
-  decide +kernel
+  native_decide
 public theorem b19a_write : WritesBelow outS (after b19a outS) 0 8 ∧
     (∀ i < 8, findWrite 0 (0 + i) (after b19a outS).mem = some (.lit 1, i)) := by
-  decide +kernel
+  native_decide
 public theorem b19b_restores : restores slots 848 (after b19b (midS 848)) = true ∧
     (after b19b (midS 848)).mem = [] := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 800 ≤ p.1 ∧ p.1 + 8 ≤ 848 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 800 ≤ p.1 ∧ p.1 + 8 ≤ 848 := by native_decide
 
 end NativeRustcVmX64.Whir.SubspaceTable

@@ -35,11 +35,11 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
     List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 6 4 ++ List.replicate 32 5 := by decide
+      List.replicate 6 4 ++ List.replicate 32 5 := by native_decide
 
 theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
     List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++
-      List.replicate 4 4 ++ List.replicate 31 5 := by decide
+      List.replicate 4 4 ++ List.replicate 31 5 := by native_decide
 
 /-- The push side's sizes total the push total. -/
 theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :

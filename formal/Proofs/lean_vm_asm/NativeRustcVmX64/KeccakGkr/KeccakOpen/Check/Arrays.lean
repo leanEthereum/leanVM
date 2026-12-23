@@ -59,7 +59,7 @@ theorem check_claim (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
   refine ⟨?_, ⟨hmn, ?_, ?_⟩, ⟨hpn, ?_, ?_⟩⟩
   · rw [← off_zero (reg m0 .r8)] at hv ⊢
     exact keep (p := 0) hv (by simp [NativeRustcVm.length_ewBytes, claimBytes])
-  · exact keep (p := 24) hmw (by rw [NativeRustcVm.length_wordBytes]; decide)
+  · exact keep (p := 24) hmw (by rw [NativeRustcVm.length_wordBytes]; native_decide)
   · change EWsAt _ (off (off (reg m0 .r8) 24) 8) _ at hma ⊢
     rw [off_off] at hma ⊢
     refine keep (p := 32) (bs := claim.mu.toList.flatMap NativeRustcVm.ewBytes) hma ?_
@@ -67,7 +67,7 @@ theorem check_claim (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
     change 32 + 24 * _ ≤ 1144
     change _ ≤ 16 at hmn
     omega
-  · exact keep (p := 416) hpw (by rw [NativeRustcVm.length_wordBytes]; decide)
+  · exact keep (p := 416) hpw (by rw [NativeRustcVm.length_wordBytes]; native_decide)
   · change EWsAt _ (off (off (reg m0 .r8) 416) 8) _ at hpa ⊢
     rw [off_off] at hpa ⊢
     refine keep (p := 424) (bs := claim.point.toList.flatMap NativeRustcVm.ewBytes) hpa ?_
@@ -123,11 +123,11 @@ private theorem keep_out {p : BitVec 64} {pt sl : Array EW} {os : List Nat}
       (NativeRustcVm.NoWrap.sub hn (by omega)) (Whir.OffStack.sub ha hn (by omega))
   obtain ⟨⟨hp, hw, he⟩, hsl, hs⟩ := hOut
   refine ⟨⟨hp, ?_, ?_⟩, hsl, ?_⟩
-  · exact hk.bytes hst hw (by rw [NativeRustcVm.length_wordBytes]; decide) hn ha
+  · exact hk.bytes hst hw (by rw [NativeRustcVm.length_wordBytes]; native_decide) hn ha
   · exact keep (o := 8) (bs := pt.toList.flatMap NativeRustcVm.ewBytes) he
       (by rw [NativeRustcVm.length_ewsBytes]; change _ ≤ 2408; change _ ≤ 36 at hp; omega)
   · exact keep (o := slicesOff) (bs := sl.toList.flatMap NativeRustcVm.ewBytes) hs
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]; decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]; native_decide)
 
 theorem check_out_keep (h : PreOk a s inst first claim iw m0) {os : List Nat}
     (hk : CheckKeep m0 os d d') (hOut : KeccakOutAt d.dmem (oA m0) x.pt x.sl) :

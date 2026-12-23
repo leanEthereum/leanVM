@@ -105,7 +105,7 @@ theorem Clobber.keepLocal (hb : Body m st) {n o p : Nat} {bs : List UInt8}
     have hframe := frame_le
     have hbelow : n + (p + i) < 2 ^ 64 := by
       -- The actual stack bounds are fixed, independent of the entry SP.
-      have hn : N < 2 ^ 63 := by decide
+      have hn : N < 2 ^ 63 := by native_decide
       have hf : F = 448 := rfl
       omega
     exact not_inRange_below hbelow hq
@@ -121,17 +121,17 @@ theorem Ready.keep (h : Ready m gamma value st) (hb : Body m st) (hS : StackOk m
       (by rw [hlen]; change p + 8 ≤ 448; omega) (.inl (by omega)) hS hw
   refine ⟨(congrArg UInt64.toBitVec (hr.1 .X19 rfl)).trans h.x19,
     (congrArg UInt64.toBitVec (hr.1 .X23 rfl)).trans h.x23,
-    (congrArg UInt64.toBitVec (hr.1 .X25 rfl)).trans h.x25, w (by decide) h.w8, w (by decide) h.w16,
-    w (by decide) h.w24, w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w96,
-    w (by decide) h.w128, w (by decide) h.w136, ?_⟩
+    (congrArg UInt64.toBitVec (hr.1 .X25 rfl)).trans h.x25, w (by native_decide) h.w8, w (by native_decide) h.w16,
+    w (by native_decide) h.w24, w (by native_decide) h.w32, w (by native_decide) h.w40, w (by native_decide) h.w48, w (by native_decide) h.w96,
+    w (by native_decide) h.w128, w (by native_decide) h.w136, ?_⟩
   exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
-    (by rw [NativeRustcVm.length_ewBytes]; decide) (.inr hhi) hS h.gammaAt
+    (by rw [NativeRustcVm.length_ewBytes]; native_decide) (.inr hhi) hS h.gammaAt
 
 theorem State.call (h : State m orig gamma value st) (hS : StackOk m N)
     (hws : WsOff m N (wsOf m)) {n o : Nat} (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
     (hs : SameOutside st.dmem st'.dmem (Clobber m st n o)) (hr : Saved st st') :
     State m orig gamma value st' := by
-  have ho : o + 24 ≤ F := Nat.le_trans hhi (by decide)
+  have ho : o + 24 ≤ F := Nat.le_trans hhi (by native_decide)
   have hb := h.body.call_local hS hle (fun p hp ↦ ⟨Nat.le_trans (by decide : 328 ≤ 352)
     (slots_le p hp).1, (slots_le p hp).2⟩) (by decide : 328 ≤ F) hws hs
     (fun q hq ↦ hq.elim (fun h' ↦ .inr (.inr (Arrays.inRange_mono h' hhi))) .inl) hr

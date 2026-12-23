@@ -40,9 +40,9 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 /-! ## The body -/
 
-theorem rsw_chk : chk 4 rswT = some 261 := by decide +kernel
+theorem rsw_chk : chk 4 rswT = some 261 := by native_decide
 
-theorem rsw_stores : storesOf 4 rswT = [] := by decide +kernel
+theorem rsw_stores : storesOf 4 rswT = [] := by native_decide
 
 /-- `ring_switch_weight`'s statements before its `ret`. -/
 def rswPre : List Stmt :=
@@ -55,15 +55,15 @@ theorem rswT_split : rswT = rswPre ⧺ [.ret [.n (val% «ring_switch_weight» "s
 theorem rsw_body' : Fn.body fn% «ring_switch_weight» = rswPre ⧺ [.ret [.n (val% «ring_switch_weight» "s3#0")]] := by
   rw [show Fn.body fn% «ring_switch_weight» = rswT from rsw_body, rswT_split]
 
-theorem rsw_flat : rswPre.all Stmt.flat = true := by decide +kernel
+theorem rsw_flat : rswPre.all Stmt.flat = true := by native_decide
 
-theorem rsw_addrs : rswPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+theorem rsw_addrs : rswPre.filterMap Main.Stmt.addrS = [] := by native_decide
 
-theorem rsw_allocs : rswPre.filterMap Main.Stmt.allocSz = [] := by decide +kernel
+theorem rsw_allocs : rswPre.filterMap Main.Stmt.allocSz = [] := by native_decide
 
-theorem rsw_noLoadIte : rswPre.all noLoadIte = true := by decide +kernel
+theorem rsw_noLoadIte : rswPre.all noLoadIte = true := by native_decide
 
-theorem rsw_not_loop : coreProgram.loop fn_idx% «ring_switch_weight» = false := by decide +kernel
+theorem rsw_not_loop : coreProgram.loop fn_idx% «ring_switch_weight» = false := by native_decide
 
 /-- The loads `ring_switch_weight` makes: the coefficients, the chain's last row. -/
 def rswLoadOk : Atom → Bool
@@ -72,20 +72,20 @@ def rswLoadOk : Atom → Bool
   | _ => true
 
 theorem rsw_loadOk : (rswPre.filterMap fun s => match s with
-    | .atom a => some a | _ => none).all rswLoadOk = true := by decide +kernel
+    | .atom a => some a | _ => none).all rswLoadOk = true := by native_decide
 
 theorem rsw_needs : (rswPre.filterMap fun s => match s with
     | .atom a => some a | _ => none).all (fun a => !needsSide a ||
       (match a with | .load _ p _ => decide (p = .n (val% «ring_switch_weight» "c_table")) || decide (p = .n (val% «ring_switch_weight» "prod_final")) | _ => false)) = true := by
-  decide +kernel
+  native_decide
 
 theorem rsw_noDisp : rswPre.all (fun s => match s with | .dispatch .. => false | _ => true) = true := by
-  decide +kernel
+  native_decide
 
-theorem rsw_kinds : rswPre.all atomOrCall = true := by decide +kernel
+theorem rsw_kinds : rswPre.all atomOrCall = true := by native_decide
 
 theorem rsw_callS : rswPre.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «rs_eq_run», [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by decide +kernel
+    [(none, fn_idx% «rs_eq_run», [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by native_decide
 
 theorem rsw_callSF (σ : Val) : rswPre.filterMap (Stmt.callSF σ) =
     [(none, fn_idx% «rs_eq_run», [.n (val% «ring_switch_weight» "z_vals"), .n (val% «ring_switch_weight» "point1"), .n (val% «ring_switch_weight» "qkeccakv_g")], [.n (val% «ring_switch_weight» "prod_final")])] := by
@@ -211,7 +211,7 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
       simp only [↓reduceIte] at mem
       have l1 := loadE (val% «ring_switch_weight» "rs_weight@1~0") (.n (val% «ring_switch_weight» "c_table")) 0 (mem _ (by simp))
       have l2 := loadE (val% «ring_switch_weight» "rs_weight@1~1") (.n (val% «ring_switch_weight» "prod_final")) 0 (mem _ (by simp))
-      have m := mulE (val% «ring_switch_weight» "rs_weight@1") (val% «ring_switch_weight» "rs_weight@1~0") (val% «ring_switch_weight» "rs_weight@1~1") (by decide) (by decide) (mem _ (by simp))
+      have m := mulE (val% «ring_switch_weight» "rs_weight@1") (val% «ring_switch_weight» "rs_weight@1~0") (val% «ring_switch_weight» "rs_weight@1~1") (by native_decide) (by native_decide) (mem _ (by simp))
       refine ⟨?_, ?_, m, fun h ↦ absurd rfl h⟩
       · rw [show rswC 0 = val% «ring_switch_weight» "rs_weight@1~0" from rfl, l1, Digest.rdAt_of_load (hcsk 0 (by omega))]
       · rw [show rswP 0 = val% «ring_switch_weight» "rs_weight@1~1" from rfl, l2, Digest.rdAt_of_load (hrowH 0 (by omega))]
@@ -247,7 +247,7 @@ theorem rsw_block {rd : Reader} {bz bp bc b count : ℕ} {zs ps cs : List E}
   have hcopy : σ (.n (val% «ring_switch_weight» "s3#0")) = σ (.n (val% «ring_switch_weight» "rs_weight@64")) :=
     hg _ (rsw_atom_mem (by simp [rswPre] : Stmt.atom (.copy (.n (val% «ring_switch_weight» "s3#0")) (.n (val% «ring_switch_weight» "rs_weight@64"))) ∈ rswPre))
   rw [hcopy, show (val% «ring_switch_weight» "rs_weight@64") = 4 * 63 + 7 from rfl,
-    rsw_acc (fun k hk => (hterm k hk).2.2.2) 63 (by decide), ringWeight_eq, hc]
+    rsw_acc (fun k hk => (hterm k hk).2.2.2) 63 (by native_decide), ringWeight_eq, hc]
   refine gsum_congr fun k hk => ?_
   rw [(hterm k hk).2.2.1, (hterm k hk).1, (hterm k hk).2.1,
     rwProd_eq_ringRow k zs ps _ (by rw [hz, hp])]

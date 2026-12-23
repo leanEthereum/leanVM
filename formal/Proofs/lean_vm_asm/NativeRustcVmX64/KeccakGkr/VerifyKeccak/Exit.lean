@@ -26,9 +26,9 @@ abbrev Goal (a : Region) (s : TState) (inst values : Array EW) (m : MachineData)
 theorem front_slots_le : ∀ p ∈ frontSlots, p.1 + 8 ≤ frameSize := by
   intro p hp
   simp only [frontSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
 
-theorem front_frame_le : frameSize ≤ verifyKeccakStack := by decide +kernel
+theorem front_frame_le : frameSize ≤ verifyKeccakStack := by native_decide
 
 variable [Host] {k : Nat} {m d : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 /-- The epilogue keeps RAX and restores all the x86-64 callee-saved registers. -/

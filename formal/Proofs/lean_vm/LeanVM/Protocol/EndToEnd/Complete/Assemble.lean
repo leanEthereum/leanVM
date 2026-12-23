@@ -90,7 +90,7 @@ theorem follows_readSizes (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible
     simp only [List.nil_append, List.take_succ_cons, List.take_zero,
       List.map_cons, List.map_nil, List.cons.injEq, and_true]
     have hτ : ∀ j, kToNat ((eOfNat (s.rows j)).limb 0) = s.rows j := fun j ↦
-      kToNat_eOfNat (lt_of_le_of_lt (h3 j) (by decide))
+      kToNat_eOfNat (lt_of_le_of_lt (h3 j) (by native_decide))
     exact ⟨hτ 0, hτ 1, hτ 2, hτ 3, hτ 4, hτ 5⟩
   have hok : LayoutOk s := ⟨h1, h2, h3⟩
   have hb := buildLayout_eq prog s

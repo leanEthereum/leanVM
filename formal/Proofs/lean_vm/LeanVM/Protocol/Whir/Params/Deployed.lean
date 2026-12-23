@@ -225,7 +225,7 @@ def shapeOK (μ R : ℕ) : Bool :=
 /-- **Every admissible shape passes.** -/
 theorem shapeOK_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible μ R →
     shapeOK μ R = true := by
-  decide +kernel
+  native_decide
 
 end
 
@@ -285,11 +285,11 @@ theorem div_card_lt_one {N : ℕ} (h : N * 2 ^ securityBits ≤ 2 ^ 192) :
     (N : ENNReal) / Fintype.card E < 1 := by
   refine lt_of_le_of_lt (div_card_le h) ?_
   rw [εmsg]
-  exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
+  exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by native_decide)
 
 theorem eTail_le : eTail ≤ εmsg := by
   rw [eTail, show (2 : ENNReal) = ((2 : ℕ) : ENNReal) by norm_num]
-  exact div_card_le (by decide)
+  exact div_card_le (by native_decide)
 
 theorem eQuery_eq (P : LevelCode) (t : ℕ) :
     eQuery P t = (((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ ((P.κ + P.R) * t) := by
@@ -300,7 +300,7 @@ theorem eQuery_eq (P : LevelCode) (t : ℕ) :
 theorem eQ_le {P : LevelCode} {t : ℕ}
     (h : (P.A - 1) ^ t * 2 ^ (securityBits - Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t) :
     (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQuery P t ≤ εmsg := by
-  have hq : Whir.queryGrindingBits ≤ securityBits := by decide
+  have hq : Whir.queryGrindingBits ≤ securityBits := by native_decide
   rw [eQuery_eq, εmsg]
   calc (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits *
         ((((P.A - 1) ^ t : ℕ) : ENNReal) * 2⁻¹ ^ ((P.κ + P.R) * t)) =
@@ -323,7 +323,7 @@ theorem eQuery_lt_one {P : LevelCode} {t : ℕ}
     (by rw [pow_one, ENNReal.inv_lt_one]; norm_num)
   rw [pow_mul]
   calc (P.A - 1) ^ t * 2 ^ 1 ≤ (P.A - 1) ^ t * 2 ^ (securityBits - Whir.queryGrindingBits) :=
-        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by decide))
+        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by native_decide))
     _ ≤ _ := h
 
 /-- The out-of-domain point's escape is `C(L', 2) κ / |E|`. -/
@@ -346,7 +346,7 @@ theorem eQL_le {P P' : LevelCode} {t : ℕ}
     (h : ((P.A - 1) ^ t * 2 ^ 192 + (t + 1) * P'.listMax * (2 ^ (P.κ + P.R)) ^ t) *
       2 ^ (securityBits - Whir.queryGrindingBits) ≤ (2 ^ (P.κ + P.R)) ^ t * 2 ^ 192) :
     (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * (eQuery P t + eLam P' t) ≤ εmsg := by
-  have hq : Whir.queryGrindingBits ≤ securityBits := by decide
+  have hq : Whir.queryGrindingBits ≤ securityBits := by native_decide
   rw [eQuery_eq, eLam, div_card]
   rw [← pow_mul] at h
   generalize ha : (P.A - 1) ^ t = a at h ⊢
@@ -475,7 +475,7 @@ theorem midOK_of {κprev : ℕ} {c c' : Cert} {cfg cfg' : Whir.Level} (F : Level
            eQ := eQL_le hl, eQ1 := eQuery_lt_one F.hq }
   · have := F'.hκ; dsimp only; omega
   · rw [εmsg]
-    exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
+    exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by native_decide)
 
 theorem levelChecks_of_chain {κp : ℕ} {c : Cert} {rest : List Cert} {cfg : Whir.Level}
     {crest : List Whir.Level} (h : chainChecks κp (c :: rest) (cfg :: crest) = true) :

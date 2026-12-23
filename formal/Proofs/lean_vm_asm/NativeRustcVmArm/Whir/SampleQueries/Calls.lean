@@ -24,7 +24,7 @@ theorem context (h : SampleQueriesPre a s m) : TCtx m 128 sampleQueriesStack (tA
   obtain ⟨⟨hs, hc, -, ht, -⟩, hts, -, ⟨ho, -⟩⟩ := h
   obtain ⟨htr, hpa, hap⟩ := hts.footprint
   have hf := (frame_ok hs frame_le).2.1
-  refine ⟨hs, hc, ht, hts.footprint, frame_le, by decide, ?_, ?_, fun _ hp ↦ .inr hp, ?_⟩
+  refine ⟨hs, hc, ht, hts.footprint, frame_le, by native_decide, ?_, ?_, fun _ hp ↦ .inr hp, ?_⟩
   · rintro p (hp | hp)
     · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.2.2 ho.2.1 hc.2.1 hp
     · exact NativeRustcVm.Apart.not_inRange ht.2.2 htr.2 hc.2.1 hp

@@ -56,11 +56,11 @@ theorem state_eq_of_sbit {a b : KeccakState} (h : ∀ j < 1600, sbit a j = sbit 
 private theorem xor10 : ∀ a0 a1 a2 a3 a4 b0 b1 b2 b3 b4 : Bool,
     ((a0 ^^ b0) ^^ (a1 ^^ b1) ^^ (a2 ^^ b2) ^^ (a3 ^^ b3) ^^ (a4 ^^ b4)) =
       ((a0 ^^ a1 ^^ a2 ^^ a3 ^^ a4) ^^ (b0 ^^ b1 ^^ b2 ^^ b3 ^^ b4)) := by
-  decide
+  native_decide
 
 private theorem xor6 : ∀ a0 a1 a2 b0 b1 b2 : Bool,
     ((a0 ^^ b0) ^^ (a1 ^^ b1) ^^ (a2 ^^ b2)) = ((a0 ^^ a1 ^^ a2) ^^ (b0 ^^ b1 ^^ b2)) := by
-  decide
+  native_decide
 
 theorem colB_xor (f g : ℕ → Bool) (x z : ℕ) :
     colB (fun i ↦ f i ^^ g i) x z = (colB f x z ^^ colB g x z) := by
@@ -90,7 +90,7 @@ def certSum : ℕ → ℕ
   | n + 1 => certSum n ^^^ (if thetaCert.testBit n then eqMask (n / 64) (n % 64) else 0)
 
 /-- The selected equations sum to `C 0 0`. -/
-theorem certSum_eq : certSum 320 = 1 := by decide +kernel
+theorem certSum_eq : certSum 320 = 1 := by native_decide
 
 /-- `evalM C n m`: the sum of `C i` over the bits `i < n` of `m`. -/
 def evalM (C : ℕ → Bool) : ℕ → ℕ → Bool
@@ -99,7 +99,7 @@ def evalM (C : ℕ → Bool) : ℕ → ℕ → Bool
 
 private theorem xor_and : ∀ a b x y c : Bool,
     ((a ^^ b) ^^ ((x ^^ y) && c)) = ((a ^^ (x && c)) ^^ (b ^^ (y && c))) := by
-  decide
+  native_decide
 
 theorem evalM_xor (C : ℕ → Bool) (n m m' : ℕ) :
     evalM C n (m ^^^ m') = (evalM C n m ^^ evalM C n m') := by
@@ -123,7 +123,7 @@ theorem evalM_two_pow (C : ℕ → Bool) (n i : ℕ) :
     · simp
     · simp [Nat.not_lt_of_gt h, Nat.ne_of_gt h, show ¬ i < n + 1 by omega]
 
-private theorem xor3_false : ∀ a b c : Bool, a = (b ^^ c) → (a ^^ b ^^ c) = false := by decide
+private theorem xor3_false : ∀ a b c : Bool, a = (b ^^ c) → (a ^^ b ^^ c) = false := by native_decide
 
 /-- The column equations at a solution `C` hold at `(0, 0)`: the certificate sums them to
 `C 0 0`. -/
@@ -174,9 +174,9 @@ theorem col_eq_zero (C : ℕ → ℕ → Bool)
   simp only [C', Nat.zero_add, Nat.mod_eq_of_lt hx0, Nat.mod_eq_of_lt hz0] at h
   exact h
 
-private theorem eq_of_xor3 : ∀ a b c : Bool, (a ^^ b ^^ c) = false → a = (b ^^ c) := by decide
+private theorem eq_of_xor3 : ∀ a b c : Bool, (a ^^ b ^^ c) = false → a = (b ^^ c) := by native_decide
 
-private theorem xor5_self : ∀ d : Bool, (d ^^ d ^^ d ^^ d ^^ d) = d := by decide
+private theorem xor5_self : ∀ d : Bool, (d ^^ d ^^ d ^^ d ^^ d) = d := by native_decide
 
 /-- **θ has a trivial kernel.** -/
 theorem thetaB_kernel {h : ℕ → Bool} (hθ : ∀ p < 1600, thetaB h p = false) :
@@ -204,7 +204,7 @@ theorem thetaB_kernel {h : ℕ → Bool} (hθ : ∀ p < 1600, thetaB h p = false
   rw [hp p hp', h0 _ (by omega) _ (by omega), h0 _ (by omega) _ (by omega)]
   rfl
 
-private theorem eq_of_xor_false : ∀ a b : Bool, (a ^^ b) = false → a = b := by decide
+private theorem eq_of_xor_false : ∀ a b : Bool, (a ^^ b) = false → a = b := by native_decide
 
 /-- **θ is injective** on the state's bits. -/
 theorem thetaB_inj {f g : ℕ → Bool} (h : ∀ p < 1600, thetaB f p = thetaB g p) :
@@ -227,7 +227,7 @@ private theorem chiB_row : ∀ a0 a1 a2 a3 a4 b0 b1 b2 b3 b4 : Bool,
     (a2 ^^ (!a3 && a4)) = (b2 ^^ (!b3 && b4)) →
     (a3 ^^ (!a4 && a0)) = (b3 ^^ (!b4 && b0)) →
     (a4 ^^ (!a0 && a1)) = (b4 ^^ (!b0 && b1)) → a0 = b0 := by
-  decide
+  native_decide
 
 /-- **χ is injective**: bit `j` is determined by χ's bits on its row. -/
 theorem chiB_inj {b b' : ℕ → Bool} {j : ℕ} (hj : j < 1600)

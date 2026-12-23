@@ -58,7 +58,7 @@ theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
     fR m0 i + 15832#64 + BitVec.ofNat 64 (2 ^ 64 - (15824 - 7912 * j)) =
       off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
   unfold fR off
-  rw [show formBufBytes = 7912 by decide +kernel, show (15832#64) = BitVec.ofNat 64 15832 from rfl,
+  rw [show formBufBytes = 7912 by native_decide, show (15832#64) = BitVec.ofNat 64 15832 from rfl,
     BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_assoc,
     ← BitVec.ofNat_add]
   congr 1
@@ -106,7 +106,7 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb
       exact decide_eq_true (by omega)
     simp only [formPtr2, eval_ite, hlt, ↓reduceIte, hp]
     unfold fR off
-    rw [show formBufBytes = 7912 by decide +kernel, show (15832#64) = BitVec.ofNat 64 15832 from rfl,
+    rw [show formBufBytes = 7912 by native_decide, show (15832#64) = BitVec.ofNat 64 15832 from rfl,
       BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
     omega
@@ -147,20 +147,20 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have wf4 : e4.WF := wf_form h hi H.bd.fr.kept
   refine exec_then (infix_of b4_in_code (by simp [b4]) hp) exit_b4 wf4 (fun _ _ ↦ rfl)
     (matchF H.bd H.rbx) fun st4 hm4' hpc4 ↦ ?_
-  have mid4 : MidOk 272 0 slots S4 = true := by decide +kernel
-  obtain ⟨hb4, hs4⟩ := blockL h H.bd wf4 hm4' mid4 (by decide +kernel)
+  have mid4 : MidOk 272 0 slots S4 = true := by native_decide
+  obtain ⟨hb4, hs4⟩ := blockL h H.bd wf4 hm4' mid4 (by native_decide)
   have it4 := itLocal h hi H.it (hm4'.kept wf4) hs4
   have rg4 : ∀ {r : Reg64} {v : Sym}, S4.reg r = some v → reg st4.data r = v.eval e4 :=
     fun hv ↦ hm4'.regs _ _ hv
   have fw4 : FW m0 st4.data (loopW m0 i acc.1) :=
     fw_block wf4 hm4' (writesIn_of_mid mid4) (L := loopW m0 i acc.1)
       (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
-      (by change missO S4 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120] = true; decide +kernel) H.fw
-  have ar4 := formArgs (j := 0) (by decide) (fallback := .lit 8) (lfb := .lit 0)
-    (getForm H.bd 0 (by decide)) (ret := ra4) H.rbx
-  refine eval_call h hev hi (j := 0) (by decide) (env := e4) hpc4 hb4 it4 hxs
+      (by change missO S4 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120] = true; native_decide) H.fw
+  have ar4 := formArgs (j := 0) (by native_decide) (fallback := .lit 8) (lfb := .lit 0)
+    (getForm H.bd 0 (by native_decide)) (ret := ra4) H.rbx
+  refine eval_call h hev hi (j := 0) (by native_decide) (env := e4) hpc4 hb4 it4 hxs
     ((rg4 (r := .rdi) (v := .ptr 0 16) rfl).trans (eval_ptr0 16))
-    ((rg4 (r := .rsi) (v := formPtr 0 (.lit 8)) rfl).trans ar4.2) (getForm hb4 0 (by decide))
+    ((rg4 (r := .rsi) (v := formPtr 0 (.lit 8)) rfl).trans ar4.2) (getForm hb4 0 (by native_decide))
     ((congrArg BitVec.toNat (rg4 (r := .rdx) (v := formLen 1 0 (.lit 0)) rfl)).trans ar4.1)
     ((rg4 (r := .rcx) (v := .reg .r15) rfl).trans H.r15)
     (wid ((rg4 (r := .r8) (v := .reg .rbp) rfl).trans H.rbp)) (L := loopW m0 i acc.1)
@@ -183,23 +183,23 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine at_pc (addr_eq (by rw [Nat.add_assoc, b4_next]))
     (exec_then (infix_of b5_in_code (by simp [b5]) hp) exit_b5 wf5 (fun _ _ ↦ rfl)
       (matchF hb4' r4b) fun st5 hm5' hpc5 ↦ ?_)
-  have mid5 : MidOk 272 0 slots S5 = true := by decide +kernel
-  obtain ⟨hb5, hs5⟩ := blockL h hb4' wf5 hm5' mid5 (by decide +kernel)
+  have mid5 : MidOk 272 0 slots S5 = true := by native_decide
+  obtain ⟨hb5, hs5⟩ := blockL h hb4' wf5 hm5' mid5 (by native_decide)
   have it5 := itLocal h hi it4' (hm5'.kept wf5) hs5
   have rg5 : ∀ {r : Reg64} {v : Sym}, S5.reg r = some v → reg st5.data r = v.eval e5 :=
     fun hv ↦ hm5'.regs _ _ hv
-  have c5 := copyEval (j := 152) (by omega) hm5' x4 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+  have c5 := copyEval (j := 152) (by omega) hm5' x4 (by native_decide) (by native_decide)
+    (by native_decide)
   have fw5 := FW.append (fw_block wf5 hm5' (writesIn_of_mid mid5)
     (L := loopW m0 i acc.1) (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
-    (by change missO S5 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120] = true; decide +kernel) fw4')
+    (by change missO S5 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120] = true; native_decide) fw4')
     c5
-  have ar5 := formArgs (j := 1) (by decide) (fallback := .reg .r14) (lfb := .lit 0)
-    (getForm hb4' 1 (by decide)) (ret := ra5) r4b
-  refine eval_call h hev hi (j := 1) (by decide) (env := e5) hpc5 hb5 it5 hxs
+  have ar5 := formArgs (j := 1) (by native_decide) (fallback := .reg .r14) (lfb := .lit 0)
+    (getForm hb4' 1 (by native_decide)) (ret := ra5) r4b
+  refine eval_call h hev hi (j := 1) (by native_decide) (env := e5) hpc5 hb5 it5 hxs
     ((rg5 (r := .rdi) (v := .reg .r12) rfl).trans r4p)
     ((rg5 (r := .rsi) (v := formPtr 1 (.reg .r14)) rfl).trans ar5.2)
-    (getForm hb5 1 (by decide))
+    (getForm hb5 1 (by native_decide))
     ((congrArg BitVec.toNat (rg5 (r := .rdx) (v := formLen 1 1 (.lit 0)) rfl)).trans ar5.1)
     ((rg5 (r := .rcx) (v := .reg .r15) rfl).trans r4f)
     (wid ((rg5 (r := .r8) (v := .reg .rbp) rfl).trans r4n))
@@ -223,15 +223,15 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine at_pc (addr_eq (by rw [Nat.add_assoc, b5_next]))
     (exec_then (infix_of b6_in_code (by simp [b6]) hp) exit_b6 wf6 (fun _ _ ↦ rfl)
       (matchF hb5' r5b) fun st6 hm6' hpc6 ↦ ?_)
-  have mid6 : MidOk 272 0 slots S6 = true := by decide +kernel
-  obtain ⟨hb6, hs6⟩ := blockL h hb5' wf6 hm6' mid6 (by decide +kernel)
+  have mid6 : MidOk 272 0 slots S6 = true := by native_decide
+  obtain ⟨hb6, hs6⟩ := blockL h hb5' wf6 hm6' mid6 (by native_decide)
   have it6 := itLocal h hi it5' (hm6'.kept wf6) hs6
   have rg6 : ∀ {r : Reg64} {v : Sym}, S6.reg r = some v → reg st6.data r = v.eval e6 :=
     fun hv ↦ hm6'.regs _ _ hv
-  have c6 := copyEval (j := 176) (by omega) hm6' x5 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+  have c6 := copyEval (j := 176) (by omega) hm6' x5 (by native_decide) (by native_decide)
+    (by native_decide)
   have t6 : FW m0 st6.data (fptW m0 i) :=
-    fw_wrote hm6' (by omega) (show WordW 0 88 (.reg .rbx) S6 by decide +kernel) r5b
+    fw_wrote hm6' (by omega) (show WordW 0 88 (.reg .rbx) S6 by native_decide) r5b
   have fw6 : FW m0 st6.data (formsW m0 i acc.1
       ((forms.getD i #[]).getD 0 #[] |>.evaluate xs)
       ((forms.getD i #[]).getD 1 #[] |>.evaluate xs)) :=
@@ -239,12 +239,12 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (L := loopW m0 i acc.1 ++ ewW 152 ((forms.getD i #[]).getD 0 #[] |>.evaluate xs))
       (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
       (by change missO S6 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120, 152, 160, 168] = true
-          decide +kernel) fw5') c6) t6
-  have ar6 := formArgs2 (lfb := .reg .r14) (getForm hb5' 2 (by decide)) (ret := ra6) r5b
-  refine eval_call h hev hi (j := 2) (by decide) (env := e6) hpc6 hb6 it6 hxs
+          native_decide) fw5') c6) t6
+  have ar6 := formArgs2 (lfb := .reg .r14) (getForm hb5' 2 (by native_decide)) (ret := ra6) r5b
+  refine eval_call h hev hi (j := 2) (by native_decide) (env := e6) hpc6 hb6 it6 hxs
     ((rg6 (r := .rdi) (v := .reg .r12) rfl).trans r5p)
     ((rg6 (r := .rsi) (v := formPtr2) rfl).trans ar6.2)
-    (getForm hb6 2 (by decide))
+    (getForm hb6 2 (by native_decide))
     ((congrArg BitVec.toNat (rg6 (r := .rdx) (v := formLen 1 2 (.reg .r14)) rfl)).trans ar6.1)
     ((rg6 (r := .rcx) (v := .reg .r15) rfl).trans r5f)
     (wid ((rg6 (r := .r8) (v := .reg .rbp) rfl).trans r5n))

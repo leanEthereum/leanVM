@@ -76,17 +76,17 @@ theorem first (hp : Placed code k) (h : In m0 ba b v)
       (match_body hf1 ⟨rfl, trivial⟩) hmid6 (fun w hw ↦ (hws6 w hw).1) fun st2 hm2 hpc2 hf2 ↦ ?_)
   have b2 := base1.block hf2 wf6 hm2 hmid6 hmiss6 (by simp) (by simp) (by simp)
   obtain ⟨x0, x1, x2⟩ := hw1.words
-  have wp := FE.wrote hm2 (by decide) w240 w248 w256 x0.load x1.load x2.load
-  have sp := hs1.block wf6 hm2 hmid6 (by decide) hmiss6 (by simp) (by simp) (by simp)
-  have e32 : FW m0 st2.data 32 (sA ba ba.count) := FW.wrote hm2 (by decide) w32
+  have wp := FE.wrote hm2 (by native_decide) w240 w248 w256 x0.load x1.load x2.load
+  have sp := hs1.block wf6 hm2 hmid6 (by native_decide) hmiss6 (by simp) (by simp) (by simp)
+  have e32 : FW m0 st2.data 32 (sA ba ba.count) := FW.wrote hm2 (by native_decide) w32
     (scaleEnd_eval ((kr1 .r15 (by simp)).trans ha.r15) ((kr1 .rbx (by simp)).trans ha.rbx))
-  have e64 : FW m0 st2.data 64 (reg m0 .rdi) := FW.wrote hm2 (by decide) w64 ((kr1 .r12 (by simp)).trans ha.r12)
-  refine h.mul_call hmul hpc2 hf2 (o := 80) (a := 128) (b' := 240) (by decide) (by decide) (by decide)
+  have e64 : FW m0 st2.data 64 (reg m0 .rdi) := FW.wrote hm2 (by native_decide) w64 ((kr1 .r12 (by simp)).trans ha.r12)
+  refine h.mul_call hmul hpc2 hf2 (o := 80) (a := 128) (b' := 240) (by native_decide) (by native_decide) (by native_decide)
     ((reg_eval hm2 hdi).trans (eval_ptr0 80)) ((reg_eval hm2 hsi).trans (eval_ptr0 128))
     ((reg_eval hm2 hdx).trans (eval_ptr0 240)) sp wp fun m3 hf3 hp3 hk3 hsv3 ↦ ?_
-  have b3' := b2.call hf3 hk3 (by decide) (.inl (by decide))
-  have e32' := e32.call hk3 (by decide) (by decide) (.inl (by decide))
-  have e64' := e64.call hk3 (by decide) (by decide) (.inl (by decide))
+  have b3' := b2.call hf3 hk3 (by native_decide) (.inl (by native_decide))
+  have e32' := e32.call hk3 (by native_decide) (by native_decide) (.inl (by native_decide))
+  have e64' := e64.call hk3 (by native_decide) (by native_decide) (.inl (by native_decide))
   have bp3 : reg m3 .rbp = sA ba (min 1 ba.count) :=
     (hsv3 .rbp rfl).trans ((keeps_reg hm2 hk6 (by simp)).trans ((kr1 .rbp (by simp)).trans ha.rbp))
   have r133 : reg m3 .r13 = reg m0 .rsi :=
@@ -97,14 +97,14 @@ theorem first (hp : Placed code k) (h : In m0 ba b v)
   obtain ⟨s0, s1, s2⟩ := hp3.words
   rw [show k + b6Offset + b6.length = k + b7Offset by rw [Nat.add_assoc, b6_next]]
   let env7 := envB m0 m3 [(reg m0 .rsi, 56), (ba.claims, 8)] 0
-  have hc8 : WhirIn m0 ba.claims 8 basisWEvalStack := WhirIn.mono' h.claimsIn (by decide)
+  have hc8 : WhirIn m0 ba.claims 8 basisWEvalStack := WhirIn.mono' h.claimsIn (by native_decide)
   have hbc : NativeRustcVm.Apart (reg m0 .rsi) 56 ba.claims 8 :=
     NativeRustcVm.Apart.mono h.aparts.2.1 (Nat.le_refl _) (by unfold basisBytes; omega)
       (Nat.le_refl _) (by unfold claimsBytes; omega)
   have wf7 : env7.WF := h.wf2 hf3.frame.kept h.basis hc8 hbc
   have hcl := h.claimsAt hf3
   have hn : v.cs.size ≤ 160 := hcl.len_le
-  have l40 : env7.load 1 40 8 = ba.claims := load_ofMachine (r := 1) rfl (h.word hf3 5 (by decide))
+  have l40 : env7.load 1 40 8 = ba.claims := load_ofMachine (r := 1) rfl (h.word hf3 5 (by native_decide))
   have l20 : env7.load 2 0 8 = v.cs.size.toUInt64.toBitVec :=
     load_ofMachine (r := 2) (o := 0) rfl (by rw [off_zero]; exact hcl.len)
   have hm7 : Match env7 claimsS m3 :=
@@ -114,9 +114,9 @@ theorem first (hp : Placed code k) (h : In m0 ba b v)
   refine h.block hf3 wf7 (inf hp b7_in_code (by simp [b7])) exit_b7 nofun hm7 hmid7
     (fun w hw ↦ (hws7 w hw).1) fun st4 hm4 hc4 hf4 ↦ ?_
   have b4' := b3'.block hf4 wf7 hm4 hmid7 hmiss7 (by simp) (by simp) (by simp)
-  have ho4 : Outer m0 ba 24 st4.data := ⟨b4', e32'.block wf7 hm4 hmid7 (by decide) (by decide),
-    e64'.block wf7 hm4 hmid7 (by decide) (by decide), FW.wrote hm4 (by decide) w232 (eval_ptr rfl)⟩
-  have w56' := FW.wrote hm4 (by decide) w56 s0.load
+  have ho4 : Outer m0 ba 24 st4.data := ⟨b4', e32'.block wf7 hm4 hmid7 (by native_decide) (by native_decide),
+    e64'.block wf7 hm4 hmid7 (by native_decide) (by native_decide), FW.wrote hm4 (by native_decide) w232 (eval_ptr rfl)⟩
+  have w56' := FW.wrote hm4 (by native_decide) w56 s0.load
   have bp4 : reg st4.data .rbp = sA ba (min (ws v (xpt m0) 0).size ba.count) := by
     rw [ws_zero]; exact (keeps_reg hm4 kbp (by simp)).trans bp3
   have hn64 : v.cs.size < 2 ^ 64 := by omega
@@ -136,8 +136,8 @@ theorem first (hp : Placed code k) (h : In m0 ba b v)
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 904 * v.cs.size < 2 ^ 64)]
     simp
   have wf4 := h.wf0 hf4 (ret := 0)
-  have s1' := s1.block wf7 hm4 hmid7 (by decide) (by decide)
-  have s2' := s2.block wf7 hm4 hmid7 (by decide) (by decide)
+  have s1' := s1.block wf7 hm4 hmid7 (by native_decide) (by native_decide)
+  have s2' := s2.block wf7 hm4 hmid7 (by native_decide) (by native_decide)
   by_cases hn0 : v.cs.size = 0
   · have bc : c7.eval (envB m0 m3 [(reg m0 .rsi, 56), (ba.claims, 8)] 0) = true := hec.trans (decide_eq_true hn0)
     simp only [PcOk, bc, ite_true] at hc4

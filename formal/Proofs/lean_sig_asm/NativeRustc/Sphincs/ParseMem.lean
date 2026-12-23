@@ -66,7 +66,7 @@ theorem sigMem_eq_bytes {sb : List UInt8} (hsb : sb.length = 6772) :
   have hl : ∀ l, l < 3 → layerMem ⟨be32Of (slice sb (sigLayerOff l) 4),
       (List.range 40).map fun i ↦ slice sb (sigLayerOff l + 4 + 20 * i) 20⟩ =
       lbytesB sb l := fun l hl ↦ by
-    have hle : sigLayerOff l + 4 ≤ sb.length := by rw [hsb]; interval_cases l <;> decide
+    have hle : sigLayerOff l + 4 ≤ sb.length := by rw [hsb]; interval_cases l <;> native_decide
     rw [layerMem, lbytesB, le32, be32_be32Of (slice sb (sigLayerOff l) 4) (length_slice hle)]
     simp only
     rw [flatten_slices]
@@ -74,7 +74,7 @@ theorem sigMem_eq_bytes {sb : List UInt8} (hsb : sb.length = 6772) :
       lbytesB sb 0 ++ (lbytesB sb 1 ++ lbytesB sb 2) := by
     simp only [SigMemBytes.sig_layers, show List.range 3 = [0, 1, 2] from rfl, List.map_cons,
       List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-    rw [hl 0 (by decide), hl 1 (by decide), hl 2 (by decide)]
+    rw [hl 0 (by native_decide), hl 1 (by native_decide), hl 2 (by native_decide)]
   rw [sigMem, hf, hp, SigMemBytes.sig_randomizer, hL]
 
 end NativeRustc.Sphincs.ParseMem

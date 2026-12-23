@@ -124,7 +124,7 @@ theorem versionTag_eq : versionTag = [108, 101, 97, 110, 118, 109, 45, 118, 49] 
     cases h : ([108, 101, 97, 110, 118, 109, 45, 118, 49] : List UInt8).toByteArray with
     | mk d => rw [← List.data_toByteArray, h]
   rw [hb]
-  decide +kernel
+  native_decide
 
 ram_rewrite versionTag_eq
 

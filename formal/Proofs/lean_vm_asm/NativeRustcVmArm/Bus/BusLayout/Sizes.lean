@@ -101,7 +101,7 @@ theorem fw_write {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st st' :
   obtain ⟨hS, hnf, -, hF, -, -, -, -, -, -, -, -, hO, hOF, -⟩ := hpre
   have hnfe : nf m0 = m0.regs.X2.toNat := rfl
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF1 : 2000 ≤ busLayoutStack := by decide
+  have hF1 : 2000 ≤ busLayoutStack := by native_decide
   have hj3 : j < 3 := by have : nf m0 ≤ 3 := hnf; omega
   have hb := base_toNat (m0 := m0) (F := 2000) (by omega)
   have hlt := m0.regs.SP.toNat_lt

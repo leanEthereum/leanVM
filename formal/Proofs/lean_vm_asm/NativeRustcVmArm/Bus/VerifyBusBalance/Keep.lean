@@ -46,7 +46,7 @@ theorem side_wf (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} (hf : Body
 theorem side_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf : Body m0 m)
     {S S' : SState} (hm : Match (sideEnv m0 m) S m) (hm' : Match (sideEnv m0 m) S' m')
     (hsp : S'.sp = S.sp) {hi lo localMax : Nat} (hhi : hi ≤ 153560)
-    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 6976 := by decide) : Body m0 m' ∧
+    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 6976 := by native_decide) : Body m0 m' ∧
       SameOutside m.dmem m'.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q) := by
   have hS := pre_stack h
   have hwf := side_wf h hf
@@ -63,13 +63,13 @@ theorem side_block (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf 
   · intro w hw'
     rcases hw w hw' with ⟨hr, hend⟩ | ⟨hr, _, hend⟩
     · exact .inl ⟨hr, by omega, fun p hp ↦ .inl (by have := (slots_ge p hp).1; omega)⟩
-    · refine .inr ⟨by rw [hr]; decide, ?_⟩
+    · refine .inr ⟨by rw [hr]; native_decide, ?_⟩
       intro b sz hb
       rw [hr] at hb
       change some (m0.regs.X2.toBitVec, 153560) = some (b,sz) at hb
       cases hb
       exact ⟨by omega, fun i hi' ↦ .inr (.inl (by
-        rw [busBytes_eq]; exact NativeRustcVm.inRange_add hi' (by decide)))⟩
+        rw [busBytes_eq]; exact NativeRustcVm.inRange_add hi' (by native_decide)))⟩
   · intro q hq
     apply hm'.sameOutside hwf q
     intro hq'
@@ -175,7 +175,7 @@ theorem SideTrack.block {m m' : MachineData} {S : SState} {start : Mem 64}
     (hm : Match (sideEnv m0 m) S m') (hk : MissFrame S sharedIv = true) {lo hi : Nat}
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q))
     (hh : hi ≤ 144008) : SideTrack m0 start m'.dmem :=
-  T.step (keepIv_block hm (side_wf h hf) rfl (by decide) hk)
+  T.step (keepIv_block hm (side_wf h hf) rfl (by native_decide) hk)
     (hm.kept (side_wf h hf)) (block_side_write h hs hh)
 
 theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClaimW}
@@ -190,7 +190,7 @@ theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClai
     intro q hq
     rcases hq with hq | hq | hq
     · exact .inl hq
-    · exact .inr (bus_sub hb.2.1 (by rw [busBytes_eq]; decide) hq)
+    · exact .inr (bus_sub hb.2.1 (by rw [busBytes_eq]; native_decide) hq)
     · exact .inr (bus_sub (o := 145648) (n := 7912) hb.2.1 (by rw [busBytes_eq]) hq)
   refine ⟨ht.frame T.mem (fun q hq ↦ ?_) T.write,
     NativeRustcVm.Tables.ClaimsWAt.of_same hc (Same.of_sameOutside T.write fun j hj hq ↦ ?_)⟩
@@ -199,7 +199,7 @@ theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClai
         NativeRustcVm.Apart.not_inRange htok.2.1.symm (Bus.stack_noWrap hS) fp.2.1.2 hq⟩
     · exact bus_not_tsw h hq
   · have hn := (pre_cl h).2.1
-    have hin := NativeRustcVm.inRange_add (a := m0.regs.X3.toBitVec) hj (by decide)
+    have hin := NativeRustcVm.inRange_add (a := m0.regs.X3.toBitVec) hj (by native_decide)
     rcases hcover _ hq with hq | hq
     · exact NativeRustcVm.Apart.not_inRange (pre_cl h).2.2.2.2.1.symm (Bus.stack_noWrap hS) hn hq hin
     · exact bus_not_cl h hq hin
@@ -207,17 +207,17 @@ theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClai
 theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L m0)
     (T : SideTrack m0 d d') : Same d d' (off m0.regs.X2.toBitVec 144008) 1640 := by
   have hb := (pre_bus h).2.1
-  refine bus_window_same h T.write (by rw [busBytes_eq]; decide) fun q hq ↦ ?_
+  refine bus_window_same h T.write (by rw [busBytes_eq]; native_decide) fun q hq ↦ ?_
   rcases hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange (bus_windows_apart h
-      (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide) (.inl (by decide)))
-      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide))
-      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide)) hq
+      (by rw [busBytes_eq]; native_decide) (by rw [busBytes_eq]; native_decide) (.inl (by native_decide)))
+      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; native_decide))
+      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; native_decide)) hq
   · have H := bus_windows_apart h (o := 145648) (o' := 144008) (n := 7912) (n' := 1640)
-      (by rw [busBytes_eq]; decide +kernel) (by rw [busBytes_eq]; decide +kernel) (.inr (by decide))
+      (by rw [busBytes_eq]; native_decide) (by rw [busBytes_eq]; native_decide) (.inr (by native_decide))
     exact NativeRustcVm.Apart.not_inRange H
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]))
-      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide +kernel)) hq
+      (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; native_decide)) hq
 
 /-- Intervals disjoint from the accumulator's result keep their contents. -/
 theorem acc_keep (h : VerifyBusBalancePre a s0 L m0) {m m' : MachineData} (hf : Body m0 m)
@@ -239,7 +239,7 @@ theorem acc_track (h : VerifyBusBalancePre a s0 L m0) {start : Mem 64} {m m' : M
     (hm : sharedIv.all (fun p ↦ decide (p.2 ≤ o) || decide (o+32 ≤ p.1)) = true)
     (sv : Saved m m') (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m accumulateSideStack)
       accumulateSideStack q ∨ AccWritten m0 o q)) : SideTrack m0 start m'.dmem := by
-  refine T.step (acc_keep h hf ho (by decide) hm hs) sv.2.2 ?_
+  refine T.step (acc_keep h hf ho (by native_decide) hm hs) sv.2.2 ?_
   refine NativeRustcVm.SameOutside.mono hs fun q hq ↦ ?_
   rcases hq with hq | hq | hq | hq
   · exact .inl (side_callee h hf le_acc hq)

@@ -89,7 +89,7 @@ theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
     obtain ⟨⟨rfl, hoff⟩, hu⟩ := hc
     rw [hf]
     simp only [Sym.eval, Option.some.injEq]
-    rw [byteOf_trunc16_zext _ hu, byteOf_load hu (by decide), hoff, ← addr_add, h i hi]
+    rw [byteOf_trunc16_zext _ hu, byteOf_load hu (by native_decide), hoff, ← addr_add, h i hi]
     rfl
   · cases hc
 

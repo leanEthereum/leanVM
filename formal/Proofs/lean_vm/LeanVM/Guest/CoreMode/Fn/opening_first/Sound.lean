@@ -44,7 +44,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 /-- Its first ghost word is its walk's previous run. -/
 theorem first_prev : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
     V.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1) = oqPv p.2.2.2.oq oqAf := by
-  decide +kernel
+  native_decide
 
 /-- **`opening_first` reads the run before from `links[0]`.** -/
 theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1)
@@ -84,7 +84,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
 /-- Its ghost words in the registry (`vgLoops`): the run before's pointer, the tie. -/
 theorem vg_first : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
     FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2.oq oqAf + 2, 9] := by
-  decide +kernel
+  native_decide
 
 /-- **Its semantic contract's obligations** (`oqFirst_semAt`), with the level's marks at its instances (`oqM_all`). -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by

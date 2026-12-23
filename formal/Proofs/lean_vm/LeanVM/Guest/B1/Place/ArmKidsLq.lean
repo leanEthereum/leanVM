@@ -47,7 +47,7 @@ theorem osFinWA_r (c : OsCfg) (b : ℕ) (own : List (List E)) (Sp : OsSpD) :
 /-- **The final level's normalized polynomial fills its buffer.** -/
 theorem arm_finLog : ∀ m < 11, ∀ ri < 4,
     2 ^ (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).logCols = (osCfgR m ri).yrLen := by
-  decide +kernel
+  native_decide
 
 /-- A layout among another's lies in its region. -/
 theorem regionL_sub {L L' : Layout} (h : ∀ q ∈ L, q ∈ L') {i : ℕ} (hi : RegionL L i) : RegionL L' i := by
@@ -77,7 +77,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
   have hposIn : ∀ k < (osLvA (osCfgR m ri) l).queries,
       (osLvA (osCfgR m ri) l).posOff + k < osPosTotal (osCfgR m ri) :=
     fun k hk ↦ posOff_add_lt hl hpo (lt_of_lt_of_le hk hqS)
-  have hMF : qMark ≤ qFold := by decide
+  have hMF : qMark ≤ qFold := by native_decide
   have hqw := armPos_ok m A.hm ri A.hri
   have hlt : osLpIx (osCfgR m ri) l < (OsKidK.lq l).ix (osCfgR m ri) := by
     simp only [osLpIx, OsKidK.ix]; split <;> omega
@@ -191,7 +191,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         hqR qMark k (by have := hposIn k hk; omega) (Or.inr (by omega)),
         hqR qFold k (by have := hposIn k hk; omega) (Or.inr (by omega)), fun i hi ↦ ?_⟩⟩
     · rw [hea, Nat.add_assoc]
-      exact hRk (regionL_lkA_buf hlen h2 (by decide) (by rw [hlen2]; have := hfo; simp only [oqSA] at hj; omega))
+      exact hRk (regionL_lkA_buf hlen h2 (by native_decide) (by rw [hlen2]; have := hfo; simp only [oqSA] at hj; omega))
     · have hfin : l = (osCfgR m ri).yrLevel := by
         by_contra h
         exact absurd hf (by simp [h])
@@ -200,7 +200,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         rw [forall₂_getD_len H.own_len hix, show osIxLaneA = 9 + 0 from rfl, osSizesL_hi]
         rfl
       rw [ite_eq_left hfin, hfin, arm_finLog m A.hm ri A.hri] at hj
-      exact hRk (regionL_lkA_buf hlen hix (by decide) (by rw [hlane]; exact hj))
+      exact hRk (regionL_lkA_buf hlen hix (by native_decide) (by rw [hlane]; exact hj))
     · have := hqR 0 k (by have := hposIn k hk; omega) (Or.inl (by have := hposIn k hk; omega))
       rwa [Nat.zero_add] at this
     · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) :=

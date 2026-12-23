@@ -12,7 +12,7 @@ namespace LeanVM.Guest.B1.Da
 
 @[expose] public section
 
-theorem dl_ok5 : dlEntryOk 5 = true := by decide +kernel
+theorem dl_ok5 : dlEntryOk 5 = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Da

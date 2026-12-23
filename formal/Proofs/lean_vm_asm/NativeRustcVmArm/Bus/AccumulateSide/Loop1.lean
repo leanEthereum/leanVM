@@ -57,21 +57,21 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let rs := [(m0.regs.X7.toBitVec, busLayoutBytes)]
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   have hok := (h.inputOk (m0.regs.X7.toBitVec, busLayoutBytes) (by simp [inputs])).1
-  have hwf : env.WF := wf1 h hst.fr.kept (ROk.whole hok (by decide))
+  have hwf : env.WF := wf1 h hst.fr.kept (ROk.whole hok (by native_decide))
   have hx : (m.regs.getXReg .X20).toBitVec = m0.regs.X7.toBitVec + BitVec.ofNat 64 0 := by
-    rw [Holds.regv hst.hd (i := 7) (by decide)]
+    rw [Holds.regv hst.hd (i := 7) (by native_decide)]
     exact (BitVec.add_zero _).symm
   have hm : Match env sL m := matchR h hst.fr.sp (n := busLayoutBytes) hx
-  have hh0 := hst.lift (by decide) 0 rs
+  have hh0 := hst.lift (by native_decide) 0 rs
   have hh := Holds.congrV hh0 (fun p hp ↦ prepValues (SL := SL) (m0 := m0) (L := L) (rows := rows)
     (bl := bl) (Fm := Fm) (show p.2 < 30 from
-      List.all_eq_true.mp (show frameworkSlots.all (fun p ↦ decide (p.2 < 30)) = true by decide)
+      List.all_eq_true.mp (show frameworkSlots.all (fun p ↦ decide (p.2 < 30)) = true by native_decide)
         p hp |> of_decide_eq_true))
   have hw : (Sym.load 1 64 8).eval env = bl.length.toUInt64.toBitVec := by
     rw [load_rk (m := m) (b := m0.regs.X7.toBitVec) (n := busLayoutBytes) rfl,
-      word_in h hst.fr (n := busLayoutBytes) (by simp [inputs]) (by decide), tb_word h]
+      word_in h hst.fr (n := busLayoutBytes) (by simp [inputs]) (by native_decide), tb_word h]
   have hf : (Sym.load 0 144 8).eval env = bl.length.toUInt64.toBitVec := by
-    rw [Holds.evc hh0 (i := 5) (by decide), show frameworkValues SL m0 5 = m0.regs.X5 from rfl, tableCountWord h]
+    rw [Holds.evc hh0 (i := 5) (by native_decide), show frameworkValues SL m0 5 = m0.regs.X5 from rfl, tableCountWord h]
   have hn := tableCountBound h
   have hpos := h.blen
   have hdec : ((BitVec.ofNat 64 bl.length) - 1#64).toNat = bl.length - 1 := by
@@ -80,9 +80,9 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     omega
   let kept := frameworkSlots.filter (fun p ↦ p.1 != .reg .X20)
   refine St.run (A := 0) (rs := rs) (sz := [368, 968]) h.stack rfl
-    (b21_in_code.trans hp.1 (by simp [b21])) run_b21 hst.fr hh hwf hm rfl (by decide)
+    (b21_in_code.trans hp.1 (by simp [b21])) run_b21 hst.fr hh hwf hm rfl (by native_decide)
     (D' := (.load 0 160 8, 29) :: kept) (E := [(.reg .X12, 33), (.reg .X20, 7)])
-    (by decide) (by decide) ?_ ?_
+    (by native_decide) (by native_decide) ?_ ?_
   · intro st hs
     refine Holds.append (D := [(.reg .X12, 33)]) (D' := [(.reg .X20, 7)]) ?_ ?_
     · apply holds_reg hs rfl
@@ -106,7 +106,7 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     have hc : c.eval env = false := by
       change (!(SBool.cmp .ult .W64 x (.lit 55)).eval env &&
         !(SBool.cmp .eq .W64 x (.lit 55)).eval env) = false
-      rw [cmp_ult_lit env hx (by decide), cmp_eq_lit env hx (by decide), hw']
+      rw [cmp_ult_lit env hx (by native_decide), cmp_eq_lit env hx (by native_decide), hw']
       by_cases hl : bl.length - 1 < 55
       · simp [hl]
       · have : bl.length - 1 = 55 := by omega
@@ -117,8 +117,8 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     cases st with | mk data ptr =>
       dsimp at pc
       subst ptr
-      exact cont data ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-        (forms_wrOk h (.inl rfl) hs hwf (by decide) hG)
+      exact cont data ⟨hst'.fr, Holds.sub hst'.hd (by native_decide)⟩
+        (forms_wrOk h (.inl rfl) hs hwf (by native_decide) hG)
 
 /-- Set the two cursors, initialize all three padding limbs, and spill retained slice operands. -/
 theorem tablePrepare (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -133,9 +133,9 @@ theorem tablePrepare (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hwf : env.WF := wfB h hst.fr.kept (.inr rfl) (fun _ hw ↦ nomatch hw) List.Pairwise.nil
   have hm : Match env sA m :=
     match_ofMachine (sregions := [(F + argsBytes, true)]) (regions := rs)
-      ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by decide) rfl, trivial⟩ (sp_eval hst.fr.sp _ _)
+      ⟨rfl, fun _ ↦ Bus.base_aligned h.stack (by native_decide) rfl, trivial⟩ (sp_eval hst.fr.sp _ _)
       trivial trivial trivial trivial
-  have hh := Holds.append (hst.lift (by decide) argsBytes [])
+  have hh := Holds.append (hst.lift (by native_decide) argsBytes [])
     (Holds.congrV (holds_args h hst.fr) (fun p hp ↦ by
       simp only [DArgs, List.mem_cons, List.mem_nil_iff, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl))
@@ -145,8 +145,8 @@ theorem tablePrepare (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       (.load 0 64 8, 47), (.load 0 72 8, 22)]
   let D := tableHead.filter (fun p ↦ !(E.contains p))
   refine St.run (A := argsBytes) (sz := [432]) h.stack rfl
-    (b22_in_code.trans hp.1 (by simp [b22])) run_b22 hst.fr hh hwf hm rfl (by decide)
-    (D' := D) (E := E) (by decide) (by decide) ?_ ?_
+    (b22_in_code.trans hp.1 (by simp [b22])) run_b22 hst.fr hh hwf hm rfl (by native_decide)
+    (D' := D) (E := E) (by native_decide) (by native_decide) ?_ ?_
   · intro st hs p hp
     simp only [E, List.mem_cons, List.mem_nil_iff, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -155,17 +155,17 @@ theorem tablePrepare (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       | rw [tval_reg_of hs rfl]; rfl
       | rw [tval_reg_of hs rfl, tableAdd]
         first
-        | rw [Holds.evc hh (s := .reg .X20) (i := 7) (by decide)]; rfl
-        | rw [Holds.evc hh (s := .reg .X4) (i := 4) (by decide)]; rfl
-      | rw [tval_write hs rfl rfl (by decide) (by intro i hi; interval_cases i <;> rfl)]
+        | rw [Holds.evc hh (s := .reg .X20) (i := 7) (by native_decide)]; rfl
+        | rw [Holds.evc hh (s := .reg .X4) (i := 4) (by native_decide)]; rfl
+      | rw [tval_write hs rfl rfl (by native_decide) (by intro i hi; interval_cases i <;> rfl)]
         simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
         first
         | change UInt64.ofBitVec (((Sym.reg .X21).eval env) + _) = _
-          rw [Holds.evc hh (s := .reg .X21) (i := 6) (by decide)]; rfl
+          rw [Holds.evc hh (s := .reg .X21) (i := 6) (by native_decide)]; rfl
         | change UInt64.ofBitVec (((Sym.reg .X24).eval env) + _) = _
-          rw [Holds.evc hh (s := .reg .X24) (i := 2) (by decide)]; rfl
+          rw [Holds.evc hh (s := .reg .X24) (i := 2) (by native_decide)]; rfl
         | change UInt64.ofBitVec (((Sym.reg .X25).eval env) * _ + (Sym.load 0 136 8).eval env) = _
-          rw [Holds.evc hh (s := .reg .X25) (i := 3) (by decide), Holds.evc hh (s := .load 0 136 8) (i := 1) (by decide)]
+          rw [Holds.evc hh (s := .reg .X25) (i := 3) (by native_decide), Holds.evc hh (s := .load 0 136 8) (i := 1) (by native_decide)]
           rfl
   · intro st hs pc hst'
     change st.pc = Host.addrOf (k + b22Offset + b22.length) at pc
@@ -173,8 +173,8 @@ theorem tablePrepare (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     cases st with | mk data ptr =>
       dsimp at pc
       subst ptr
-      exact cont data ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-        (forms_wrOk h (.inr rfl) hs hwf (by decide) hG)
+      exact cont data ⟨hst'.fr, Holds.sub hst'.hd (by native_decide)⟩
+        (forms_wrOk h (.inr rfl) hs hwf (by native_decide) hG)
 
 end
 end NativeRustcVmArm.Bus.AccumulateSide

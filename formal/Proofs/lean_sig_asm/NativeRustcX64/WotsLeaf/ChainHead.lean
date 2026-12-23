@@ -83,7 +83,7 @@ theorem digit_cond (d : Nat) : (!decide (d < 14) && !decide (d = 14)) = decide (
   · simp [h1, show ¬14 < d by omega]
   · by_cases h2 : d = 14
     · subst h2
-      decide
+      native_decide
     · simp [h1, h2, show 14 < d by omega]
 
 theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
@@ -107,10 +107,10 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
   have hm := r.match_step hpre hF hS.1 (ret := 0) (k := []) trivial
   refine blk_c r hp b8_in_code (List.cons_ne_nil _ _) run_b8S hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  have hF1 := Run.Frame.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_keepOK (by decide +kernel))
-  have hK := Run.KeepsRange.of_blockS hpre hm1 hwf (by decide +kernel)
+  have hF1 := Run.Frame.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_keepOK (by native_decide))
+  have hK := Run.KeepsRange.of_blockS hpre hm1 hwf (by native_decide)
   have hw := fwVal hm1 (o := 168) (n := 4)
-    (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 104 8))) (by decide) (by decide +kernel)
+    (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 104 8))) (by native_decide) (by native_decide)
   have hl : (Sym.load 0 104 8).eval (r.envS m (fun _ ↦ 0) 0) = BitVec.ofNat 64 i :=
     loadWordS hS.2.2.1
   have e : (Sym.un .trunc .W32 (.un .bswap .W32 (.load 0 104 8))).eval
@@ -120,7 +120,7 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     rw [hl]
   rw [e, bytes_bswap_idx (by omega)] at hw
   exact pc_at_c (hpc.trans rfl) (cont _ ⟨hF1, hS.of_keeps hx hE hK, hw,
-    r.bytesAt_keptS hpre hm1 hwf (by omega) h112 (by rw [hv]; decide +kernel), hv,
+    r.bytesAt_keptS hpre hm1 hwf (by omega) h112 (by rw [hv]; native_decide), hv,
     regIs_reg_c hm1 rfl h13, ⟨regIs_reg_c hm1 rfl hf.1, regIs_reg_c hm1 rfl hf.2.1,
       regIs_reg_c hm1 rfl hf.2.2⟩⟩)
 
@@ -172,32 +172,32 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     show UnOp.apply (.zext .W8) .W32 (Env.load _ 0 (8 + (m.regs.get64 .rax).toNat) 1) = _
     rw [hti, load_one_c hdig, zext8 (x.getD i 0).toNat_lt]
   have hout := written_three hm1 hwf hpre (n0 := 360) (Run.env2_region0 _ _ _) (a := 104) (n := 28)
-    (a' := 136) (n' := 8) (a'' := 104) (n'' := 28) (by decide) (by decide) (by decide)
-    (by decide +kernel)
+    (a' := 136) (n' := 8) (a'' := 104) (n'' := 28) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide)
   have hsp : rspOf st.data = r.base := by
     rw [rspOf, hm1.regs .rsp _ rfl]
     show r.off 0 + BitVec.ofInt 64 0 = r.base
     rw [off_add_ofInt_c 0 (b := 0) (by simp), off_zero'_c]
   have hF1 : r.Frame st.data :=
     Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 hsp hout
-      (fun _ hp ↦ hp.elim (r.inRange_off hpre (a := 104) (n := 28) (by decide))
-        (fun hp ↦ hp.elim (r.inRange_off hpre (a := 136) (n := 8) (by decide))
-          (r.inRange_off hpre (a := 104) (n := 28) (by decide))))
+      (fun _ hp ↦ hp.elim (r.inRange_off hpre (a := 104) (n := 28) (by native_decide))
+        (fun hp ↦ hp.elim (r.inRange_off hpre (a := 136) (n := 8) (by native_decide))
+          (r.inRange_off hpre (a := 104) (n := 28) (by native_decide))))
       (hm1.kept hwf)
   have hK1 : r.ChainKeep x st.data :=
     Run.ChainKeep.of_out hx ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10⟩ hout
-      (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by decide) ho (by omega))
-        (fun hp ↦ hp.elim (r.not_inRange_off hpre (by decide) ho (by omega))
-          (r.not_inRange_off hpre (by decide) ho (by omega))))
+      (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by native_decide) ho (by omega))
+        (fun hp ↦ hp.elim (r.not_inRange_off hpre (by native_decide) ho (by omega))
+          (r.not_inRange_off hpre (by native_decide) ho (by omega))))
   have hE1 : BytesAt st.data.dmem (r.off 1560) E :=
     bytesAt_of_sameOutside hEb hout fun j hj hp ↦ by
       rw [Run.off_add] at hp
-      exact hp.elim (r.not_inRange_off hpre (by decide) (by omega) (by omega))
-        (fun hp ↦ hp.elim (r.not_inRange_off hpre (by decide) (by omega) (by omega))
-          (r.not_inRange_off hpre (by decide) (by omega) (by omega)))
+      exact hp.elim (r.not_inRange_off hpre (by native_decide) (by omega) (by omega))
+        (fun hp ↦ hp.elim (r.not_inRange_off hpre (by native_decide) (by omega) (by omega))
+          (r.not_inRange_off hpre (by native_decide) (by omega) (by omega)))
   have h160 : r.WordAt st.data 104 i.toUInt64 := by
     have := bytesAt_write_val_c hm1 (r := 0) (b := r.base) (sz := 360) (Run.env2_region0 _ _ _)
-      (o := 104) (n := 8) (v := .reg .rax) (by decide) (by decide +kernel)
+      (o := 104) (n := 8) (v := .reg .rax) (by native_decide) (by native_decide)
     have e : (Sym.reg .rax).eval (r.env2 360 (r.sigPtr + BitVec.ofNat 64 (20 * i)) m) =
         BitVec.ofNat 64 i := hrax
     rw [e, bytes_word] at this
@@ -205,7 +205,7 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
   have h168 : r.WordAt st.data 136 (5 * i).toUInt64 := by
     have := bytesAt_write_val_c hm1 (r := 0) (b := r.base) (sz := 360) (Run.env2_region0 _ _ _)
       (o := 136) (n := 8) (v := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 4)))
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     have e : (Sym.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 4))).eval
         (r.env2 360 (r.sigPtr + BitVec.ofNat 64 (20 * i)) m) = BitVec.ofNat 64 (5 * i) := by
       show BinOp.apply .add .W64 (m.regs.get64 .rax)
@@ -217,7 +217,7 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     exact this
   have hV : BytesAt st.data.dmem (r.off 112) (r.sig.getD i []) :=
     copy20_c hm1 (b := r.base) (sz := 360) (Run.env2_region0 _ _ _) (o := 112) (by omega) (k' := 1)
-      (o' := 0) (by decide +kernel) (by decide +kernel) (by decide +kernel) hv
+      (o' := 0) (by native_decide) (by native_decide) (by native_decide) hv
       (bytesAt_add_zero_c hsig)
   have hf1 : r.Funcs st.data :=
     ⟨regIs_reg_c hm1 rfl hf.1, regIs_reg_c hm1 rfl hf.2.1, regIs_reg_c hm1 rfl hf.2.2⟩
@@ -233,7 +233,7 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     have hlt := (x.getD i 0).toNat_lt
     rw [hD]
     simp only [CmpOp.apply, low_W64]
-    rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
+    rw [ult_ofNat (by omega) (by native_decide), beq_ofNat (by omega) (by native_decide)]
     exact digit_cond _
   have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Labels.label ".LWotsLeaf_22"
       else r.pcAt b8Offset := by

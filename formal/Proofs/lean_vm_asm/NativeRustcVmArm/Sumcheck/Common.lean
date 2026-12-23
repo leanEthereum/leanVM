@@ -96,7 +96,7 @@ theorem Written.toNat {env : Env} {S : SState} {r : Nat} {b : BitVec 64} {sz lo 
 /-- `lsr x, #1` of a word: the word halved. -/
 theorem evalUBFM_half (q : UInt64) :
     UInt64.ofBitVec (evalUBFM (w := .W64) q.toBitVec 1 63) = q / 2 := by
-  rw [evalUBFM_lsr _ (by decide)]
+  rw [evalUBFM_lsr _ (by native_decide)]
   apply UInt64.toNat_inj.mp
   simp [UInt64.toNat_div, Nat.shiftRight_eq_div_pow]
 
@@ -124,14 +124,14 @@ theorem grind_bits [Labels] (env : Env) (hx : (env.regs .X0).toNat ≤ 64) :
   sym_simp
   have h32 : (BitVec.setWidth 32 (env.regs .X0)).toNat = (env.regs .X0).toNat := by
     rw [BitVec.toNat_setWidth]; omega
-  have h3 : (BitVec.setWidth 32 (3#64)).toNat = 3 := by decide
+  have h3 : (BitVec.setWidth 32 (3#64)).toNat = 3 := by native_decide
   by_cases h : (env.regs .X0).toNat < 3
   · have : (BitVec.setWidth 32 (env.regs .X0)).ult (BitVec.setWidth 32 3#64) = true := by
       simp only [BitVec.ult, h32, h3]; simp [h]
     rw [ite_eq_left this]; simp; omega
   · have : (BitVec.setWidth 32 (env.regs .X0)).ult (BitVec.setWidth 32 3#64) = false := by
       simp only [BitVec.ult, h32, h3]; simp; omega
-    rw [ite_eq_right (by rw [this]; decide)]
+    rw [ite_eq_right (by rw [this]; native_decide)]
     simp only [BitVec.toNat_setWidth, BitVec.toNat_sub, h32, h3]
     omega
 

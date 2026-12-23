@@ -40,7 +40,7 @@ variable [Host] {a : Region} {s t : TState} {inst iw slots inputs row p sl : Arr
 theorem WindowSave.keep_bits {st st' : MachineData} (h : KeccakOpenPre a s inst first claim iw m)
     (hs : SameOutside st.dmem st'.dmem (BitWrites m)) (hh : WindowSave m gamma iw v st) :
     WindowSave m gamma iw v st' :=
-  ⟨word_keep_bits h (by decide) hh.record hs, word_keep_bits h (by decide) hh.next hs,
+  ⟨word_keep_bits h (by native_decide) hh.record hs, word_keep_bits h (by native_decide) hh.next hs,
     NativeRustcVm.BytesAt.of_sameOutside hh.product hs fun i hi ↦ by
       rw [NativeRustcVm.length_ewBytes] at hi
       exact word_not_bits h (by omega)⟩
@@ -110,7 +110,7 @@ private theorem after_slot_mul (_h : KeccakOpenPre a s inst first claim iw m)
     unfold Changes stackBelow at hh
     rw [hb.sp] at hh
     exact NativeRustcVm.SameOutside.mono hh (fun _ hq ↦ hq.symm)
-  exact keep_local hw (by rw [NativeRustcVm.length_wordBytes]; omega) (by decide)
+  exact keep_local hw (by rw [NativeRustcVm.length_wordBytes]; omega) (by native_decide)
     (by rw [NativeRustcVm.length_wordBytes]; omega) hw'
 
 private theorem save_after_mul (h : KeccakOpenPre a s inst first claim iw m)
@@ -123,22 +123,22 @@ private theorem save_after_mul (h : KeccakOpenPre a s inst first claim iw m)
     unfold Changes stackBelow at hh
     rw [hb.sp] at hh
     exact NativeRustcVm.SameOutside.mono hh (fun _ hq ↦ hq.symm)
-  exact ⟨after_slot_mul h hb hx hs H.record (by decide), after_slot_mul h hb hx hs H.next (by decide),
-    keep_local H.product (by rw [NativeRustcVm.length_ewBytes]; decide) (by decide)
-      (by rw [NativeRustcVm.length_ewBytes]; decide) hw⟩
+  exact ⟨after_slot_mul h hb hx hs H.record (by native_decide), after_slot_mul h hb hx hs H.next (by native_decide),
+    keep_local H.product (by rw [NativeRustcVm.length_ewBytes]; native_decide) (by native_decide)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide) hw⟩
 
 private theorem mul_pre (h : KeccakOpenPre a s inst first claim iw m) {st : MachineData} (hb : Body m st)
     {i : Nat} (hi : i < 64) (hx0 : st.regs.X0.toBitVec = loc m 176)
     (hx1 : st.regs.X1.toBitVec = loc m 304) (hx2 : st.regs.X2.toBitVec = off (eqA m) (24 * i)) :
     EWMulPre st := by
   have r := mem_eq (m0 := m)
-  obtain ⟨h0, h0'⟩ := local_mul_ok h hb (o := 176) (by decide)
-  obtain ⟨h1, h1'⟩ := local_mul_ok h hb (o := 304) (by decide)
+  obtain ⟨h0, h0'⟩ := local_mul_ok h hb (o := 176) (by native_decide)
+  obtain ⟨h1, h1'⟩ := local_mul_ok h hb (o := 304) (by native_decide)
   obtain ⟨h2, h2'⟩ := external_mul_ok h hb (Areas.ok (pre_areas h) (.inl r))
     (Areas.apart_stack (pre_areas h) r) (o := 24 * i) (show 24 * i + 24 ≤ 1536 by omega)
   unfold EWMulPre
   rw [hx0, hx1, hx2]
-  exact ⟨hb.stackOk h.1 (by decide) (by decide), h0, h0', h1, h1', h2, h2'⟩
+  exact ⟨hb.stackOk h.1 (by native_decide) (by native_decide), h0, h0', h1, h1', h2, h2'⟩
 
 omit [Host] in
 private theorem pos176 {q : BitVec 64} (h : InRange (loc m 176) 24 q) : WordLocal m q :=
@@ -153,9 +153,9 @@ private theorem save_after_words {st st' : MachineData} {os : List Nat} (H : Win
       (hl : o + bs.length ≤ 112 ∨ 304 ≤ o ∧ o + bs.length ≤ 448) :
       NativeRustcVm.BytesAt st'.dmem (loc m o) bs :=
     keep_words hb (by omega) (fun o' ho' ↦ by have := hos o' ho'; omega) hw
-  exact ⟨hk H.record (by rw [NativeRustcVm.length_wordBytes]; decide),
-    hk H.next (by rw [NativeRustcVm.length_wordBytes]; decide),
-    hk H.product (by rw [NativeRustcVm.length_ewBytes]; decide)⟩
+  exact ⟨hk H.record (by rw [NativeRustcVm.length_wordBytes]; native_decide),
+    hk H.next (by rw [NativeRustcVm.length_wordBytes]; native_decide),
+    hk H.product (by rw [NativeRustcVm.length_ewBytes]; native_decide)⟩
 
 private theorem block_effect (h : KeccakOpenPre a s inst first claim iw m)
     {st st' : MachineData} {env : Env} {S T : SState} (hm : Match env S st) (hm' : Match env T st')
@@ -195,16 +195,16 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
       trivial trivial trivial
   refine exec_at (b21_in_code.trans hp.1 (by simp [b21])) slot21 hwf hpc hm fun u hu hpu ↦ ?_
   have hw : ∀ q, Written env (after b21 recordFrameS) q → InWords m [80, 104, 120] q :=
-    fun _ ↦ written_words h rfl (by decide) (by decide +kernel)
+    fun _ ↦ written_words h rfl (by native_decide) (by native_decide)
   have hw' : ∀ q, Written env _ q → InWords m [80, 104, 120] q := after_eq slot21 ▸ hw
-  obtain ⟨bu, ku, su⟩ := block_effect h hm hu hwf rfl I.fixed.body (by decide) hw'
-    (fun _ ↦ inWords_local (by decide))
+  obtain ⟨bu, ku, su⟩ := block_effect h hm hu hwf rfl I.fixed.body (by native_decide) hw'
+    (fun _ ↦ inWords_local (by native_decide))
   let slot := (firstWin v).slot
   have fU := carryFixed h hiw hslots hinputs I.fixed bu ku
-    (NativeRustcVm.SameOutside.mono su (fun _ hh ↦ Or.inr (inWords_local (by decide) hh)))
+    (NativeRustcVm.SameOutside.mono su (fun _ hh ↦ Or.inr (inWords_local (by native_decide) hh)))
   have pU : EWAt u.data.dmem (loc m 304) (gamma * iw.getD v 0) :=
-    keep_words I.product (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (by rw [NativeRustcVm.length_ewBytes]; decide)
+    keep_words I.product (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide)
       (NativeRustcVm.SameOutside.mono su (fun _ hh ↦ .inr hh))
   have hx0 : u.data.regs.X0.toBitVec = loc m 176 := (hu.regs .X0 (.ptr 0 176) rfl).trans rfl
   have hx1 : u.data.regs.X1.toBitVec = loc m 304 := (hu.regs .X1 (.ptr 0 304) rfl).trans rfl
@@ -228,7 +228,7 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
   have ix : env.regs .X24 = BitVec.ofNat 64 v := I.index
   have save : WindowSave m gamma iw v u.data := by
     refine ⟨?_, ?_, pU⟩
-    · have h' := Match.wordAt_write hu (r := 0) (o := 80) (v := .ptr 1 0) rfl (by decide) (by decide +kernel)
+    · have h' := Match.wordAt_write hu (r := 0) (o := 80) (v := .ptr 1 0) rfl (by native_decide) (by native_decide)
       have hb : (Env.ofMachine st.data [(fbA m, 448), (recordAddr v, 64)]).base 1 = recordAddr v := rfl
       simpa only [Sym.eval, hb, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] using h'
     · let V := Sym.bin .add .W64 (.reg .X24) (.lit 1)
@@ -237,11 +237,11 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
         sym_simp
         change env.regs .X24 + 1#64 = _
         rw [ix, ← BitVec.ofNat_add]
-      have h' := Match.wordAt_write hu (r := 0) (o := 104) (v := V) rfl (by decide) (by decide +kernel)
+      have h' := Match.wordAt_write hu (r := 0) (o := 104) (v := V) rfl (by native_decide) (by native_decide)
       rw [hx] at h'
       exact h'
   have index : WordAt u.data.dmem (loc m 120) v.toUInt64 := by
-    have h' := Match.wordAt_write hu (r := 0) (o := 120) (v := .reg .X24) rfl (by decide) (by decide +kernel)
+    have h' := Match.wordAt_write hu (r := 0) (o := 120) (v := .reg .X24) rfl (by native_decide) (by native_decide)
     rw [show (Sym.reg .X24).eval env = _ from ix] at h'
     exact h'
   have hS : EWAt u.data.dmem u.data.regs.X2.toBitVec (slots.getD slot 0) := by
@@ -250,7 +250,7 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
   obtain ⟨bw, kw, sw⟩ := mul_setup h bu hx0 (fun _ ↦ pos176) pw
   have fW := carryFixed h hiw hslots hinputs fU bw kw sw
   have saveW := save_after_mul h bu hx0 pw save
-  have indexW := after_slot_mul h bu hx0 pw index (by decide)
+  have indexW := after_slot_mul h bu hx0 pw index (by native_decide)
   have fac : EWAt w.data.dmem (loc m 176) (scale gamma iw slots v (firstWin v)) := hx0 ▸
     pw.1 (gamma * iw.getD v 0) (slots.getD slot 0) (hx1 ▸ pU) hS
   have wptr : w.data.regs.X21.toBitVec = cell m (firstWin v).fromBit :=
@@ -265,14 +265,14 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
   obtain ⟨wf', hm'⟩ := frame_match h bw
   refine exec_at (b22_in_code.trans hp.1 (by simp [b22])) slot22 wf' hpw hm' fun y my py ↦ .done _ ?_
   have hwStop₀ : ∀ q, Written env' (after b22 bodyS) q → InWords m [144] q :=
-    fun _ ↦ written_words h rfl (by decide) (by decide +kernel)
+    fun _ ↦ written_words h rfl (by native_decide) (by native_decide)
   have hwStop : ∀ q, Written env' _ q → InWords m [144] q := after_eq slot22 ▸ hwStop₀
-  obtain ⟨by', ky, sy⟩ := block_effect h hm' my wf' rfl bw (by decide) hwStop
-    (fun _ ↦ inWords_local (by decide))
+  obtain ⟨by', ky, sy⟩ := block_effect h hm' my wf' rfl bw (by native_decide) hwStop
+    (fun _ ↦ inWords_local (by native_decide))
   have sy' : SameOutside w.data.dmem y.data.dmem (SetupWrites m) :=
-    NativeRustcVm.SameOutside.mono sy (fun _ hh ↦ Or.inr (inWords_local (by decide) hh))
+    NativeRustcVm.SameOutside.mono sy (fun _ hh ↦ Or.inr (inWords_local (by native_decide) hh))
   have syU : SameOutside st.data.dmem u.data.dmem (SetupWrites m) :=
-    NativeRustcVm.SameOutside.mono su (fun _ hh ↦ Or.inr (inWords_local (by decide) hh))
+    NativeRustcVm.SameOutside.mono su (fun _ hh ↦ Or.inr (inWords_local (by native_decide) hh))
   have hmRow := row_keep_setup h hrow I.row (fun q hq ↦ (sy' q hq).trans ((sw q hq).trans (syU q hq)))
   obtain ⟨l0, l1, l2⟩ := load_ew (env := env') (r := 0) (o := 176) fac
   let T := Sym.bin .add .W64 (.bin .mul .W64 (.reg .X20) (.reg .X23)) (.reg .X21)
@@ -287,12 +287,12 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
       (comRowA m + BitVec.ofNat 64 (24 * (firstWin v).fromBit)) = _
     rw [BitVec.add_comm (BitVec.ofNat 64 (24 * (firstWin v).len)), addr_add_add,
       ← Nat.mul_add 24 (firstWin v).fromBit (firstWin v).len]
-  have he := Match.wordAt_write my (r := 0) (o := 144) (v := T) rfl (by decide) (by decide +kernel)
+  have he := Match.wordAt_write my (r := 0) (o := 144) (v := T) rfl (by native_decide) (by native_decide)
   rw [te] at he
   refine ⟨by simpa only [PcOk, Nat.add_assoc, b22Offset, b22_length, b22Length, b23Offset] using py,
-    carryFixed h hiw hslots hinputs fW by' ky sy', save_after_words saveW (by decide) sy,
-    keep_words indexW (by rw [NativeRustcVm.length_wordBytes]; decide)
-      (by rw [NativeRustcVm.length_wordBytes]; decide) (NativeRustcVm.SameOutside.mono sy (fun _ z ↦ .inr z)),
+    carryFixed h hiw hslots hinputs fW by' ky sy', save_after_words saveW (by native_decide) sy,
+    keep_words indexW (by rw [NativeRustcVm.length_wordBytes]; native_decide)
+      (by rw [NativeRustcVm.length_wordBytes]; native_decide) (NativeRustcVm.SameOutside.mono sy (fun _ z ↦ .inr z)),
     ⟨by', ?_, he, ?_, ?_, fun _ ↦ UInt64.toBitVec_inj.mp ((my.regs .X28 _ rfl).trans l0), nofun,
       UInt64.toBitVec_inj.mp ((my.regs .X29 _ rfl).trans l1),
       UInt64.toBitVec_inj.mp ((my.regs .X26 _ rfl).trans l2), nofun, hmRow⟩⟩
@@ -323,7 +323,7 @@ theorem second_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first c
     (by rw [F.body.sp]; simp [Sym.eval]) trivial trivial trivial
     ⟨by change env.load 0 80 8 = recordAddr v + 0#64; rwa [BitVec.add_zero], trivial⟩
   refine exec_at (b28_in_code.trans hp.1 (by simp [b28])) slot28 hwf hpc hm fun u hu hpu ↦ ?_
-  have bu := F.body.of_block hm hu hwf rfl all_slots (by decide)
+  have bu := F.body.of_block hm hu hwf rfl all_slots (by native_decide)
   have du : u.data.dmem = st.data.dmem := hu.dmem_eq hwf rfl
   have hx0 : u.data.regs.X0.toBitVec = loc m 176 := (hu.regs .X0 (.ptr 0 176) rfl).trans rfl
   have hx1 : u.data.regs.X1.toBitVec = loc m 304 := (hu.regs .X1 (.ptr 0 304) rfl).trans rfl
@@ -364,12 +364,12 @@ theorem second_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first c
   obtain ⟨wf', hm'⟩ := frame_match h bw
   refine exec_at (b29_in_code.trans hp.1 (by simp [b29])) slot29 wf' hpw hm' fun y my py ↦ .done _ ?_
   have hwStop₀ : ∀ q, Written env' (after b29 bodyS) q → InWords m [120, 144] q :=
-    fun _ ↦ written_words h rfl (by decide) (by decide +kernel)
+    fun _ ↦ written_words h rfl (by native_decide) (by native_decide)
   have hwStop : ∀ q, Written env' _ q → InWords m [120, 144] q := after_eq slot29 ▸ hwStop₀
-  obtain ⟨by', ky, sy⟩ := block_effect h hm' my wf' rfl bw (by decide) hwStop
-    (fun _ ↦ inWords_local (by decide))
+  obtain ⟨by', ky, sy⟩ := block_effect h hm' my wf' rfl bw (by native_decide) hwStop
+    (fun _ ↦ inWords_local (by native_decide))
   have sy' : SameOutside w.data.dmem y.data.dmem (SetupWrites m) :=
-    NativeRustcVm.SameOutside.mono sy (fun _ hh ↦ Or.inr (inWords_local (by decide) hh))
+    NativeRustcVm.SameOutside.mono sy (fun _ hh ↦ Or.inr (inWords_local (by native_decide) hh))
   have hmRow := row_keep_setup h hrow hr (fun q hq ↦
     (sy' q hq).trans ((sw q hq).trans (congrArg (fun d ↦ d.get? q) du)))
   obtain ⟨l0, l1, l2⟩ := load_ew (env := env') (r := 0) (o := 176) fac
@@ -382,13 +382,13 @@ theorem second_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first c
     change env'.regs .X20 * env'.regs .X21 + env'.load 0 96 8 = _
     rw [show env'.regs .X20 = _ from wlen, show env'.regs .X21 = _ from wstride,
       ea, stride, W.2.2.1, Nat.zero_add, BitVec.add_comm]
-  have he := Match.wordAt_write my (r := 0) (o := 144) (v := T) rfl (by decide) (by decide +kernel)
+  have he := Match.wordAt_write my (r := 0) (o := 144) (v := T) rfl (by native_decide) (by native_decide)
   rw [te] at he
-  have hc0 := Match.wordAt_write my (r := 0) (o := 120) (v := .load 0 176 8) rfl (by decide)
-    (by decide +kernel)
+  have hc0 := Match.wordAt_write my (r := 0) (o := 120) (v := .load 0 176 8) rfl (by native_decide)
+    (by native_decide)
   rw [show (Sym.load 0 176 8).eval env' = _ from l0, UInt64.ofBitVec_toBitVec] at hc0
   refine ⟨by simpa only [PcOk, Nat.add_assoc, b29Offset, b29_length, b29Length, b30Offset] using py,
-    carryFixed h hiw hslots hinputs fW by' ky sy', save_after_words saveW (by decide) sy,
+    carryFixed h hiw hslots hinputs fW by' ky sy', save_after_words saveW (by native_decide) sy,
     ⟨by', ?_, he, ?_, fun _ ↦ (my.regs .X24 (.reg .X24) rfl).trans wone, nofun, fun _ ↦ hc0,
       UInt64.toBitVec_inj.mp ((my.regs .X29 _ rfl).trans l1),
       UInt64.toBitVec_inj.mp ((my.regs .X26 _ rfl).trans l2),

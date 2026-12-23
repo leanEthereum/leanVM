@@ -131,9 +131,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, hq0, hq1, hq2⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
   -- the GKR leaves
   have hv3 : values = [σ (.n (val% «verify_tables» "s32.u0.s5#0")), σ (.n (val% «verify_tables» "s32.u1.s5#0")), σ (.n (val% «verify_tables» "s32.u2.s5#0"))] := by
-    have l0 := h.atomAt (pos% «verify_tables» "s32.u0.s5#0") (.load (.n (val% «verify_tables» "s32.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
-    have l1 := h.atomAt (pos% «verify_tables» "s32.u1.s5#0") (.load (.n (val% «verify_tables» "s32.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
-    have l2 := h.atomAt (pos% «verify_tables» "s32.u2.s5#0") (.load (.n (val% «verify_tables» "s32.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
+    have l0 := h.atomAt (pos% «verify_tables» "s32.u0.s5#0") (.load (.n (val% «verify_tables» "s32.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by native_decide)
+    have l1 := h.atomAt (pos% «verify_tables» "s32.u1.s5#0") (.load (.n (val% «verify_tables» "s32.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by native_decide)
+    have l2 := h.atomAt (pos% «verify_tables» "s32.u2.s5#0") (.load (.n (val% «verify_tables» "s32.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by native_decide)
     simp only [Atom.Holds] at l0 l1 l2
     refine tbReadsAt_unique hvals (fun k hk ↦ ?_) (by simp [hvl, nTrees])
     simp only [List.length_cons, List.length_nil] at hk

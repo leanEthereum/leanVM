@@ -37,28 +37,28 @@ theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     refine ⟨reg_word hm' (o := 80) (by rw [after_eq run_b3]; rfl) (low (80, reg m0 .rcx) (by simp)), ?_, ?_⟩
     · exact (rv hm' (r := .rsi) (v := .load 1 0 8) (by rw [after_eq run_b3]; rfl)).trans hquery
     · exact (rv hm' (r := .rdx) (v := .reg .r15) (by rw [after_eq run_b3]; rfl)).trans h15
-  refine direct_call (Sc := rowsLeafStack) hl hf low (by decide)
+  refine direct_call (Sc := rowsLeafStack) hl hf low (by native_decide)
     (infix_of b3_in_code (by simp [b3]) hp) rfl (after_eq run_b3 ▸ run_b3)
-    (by rw [after_eq run_b3]; rfl) (by rw [after_eq run_b3]; decide)
+    (by rw [after_eq run_b3]; rfl) (by rw [after_eq run_b3]; native_decide)
     hwf hm hleaf ?_ ?_ ?_
   · intro mc hm' hfr _
     obtain ⟨hdi, _, hdx⟩ := eqs hm'
     have hr := pre_rin h; have ha := pre_ain h; have hq := pre_qin h
-    have ho := hfr.whirIn_frame hl (o := 1936) (c := 512) (N' := rowsLeafStack) (by decide) (by decide) (by decide)
+    have ho := hfr.whirIn_frame hl (o := 1936) (c := 512) (N' := rowsLeafStack) (by native_decide) (by native_decide) (by native_decide)
     unfold RowsLeafPre
     simp only
     rw [hdi, hdx]
-    exact ⟨hfr.stackOk hl (by decide), rowsAt_of_fr h hfr, hr.1.2, hq.1.2,
-      NativeRustcVmX64.Transcript.apart_callee hr.2 hfr.rsp0 hl.sp (by decide),
-      NativeRustcVmX64.Transcript.apart_callee ha.2 hfr.rsp0 hl.sp (by decide), ha.1.2,
-      NativeRustcVmX64.Transcript.apart_callee hq.2 hfr.rsp0 hl.sp (by decide),
-      ho.1.1, ho.1.2, ho.2, frame_apart hl hr (by decide), frame_apart hl ha (by decide), frame_apart hl hq (by decide)⟩
+    exact ⟨hfr.stackOk hl (by native_decide), rowsAt_of_fr h hfr, hr.1.2, hq.1.2,
+      NativeRustcVmX64.Transcript.apart_callee hr.2 hfr.rsp0 hl.sp (by native_decide),
+      NativeRustcVmX64.Transcript.apart_callee ha.2 hfr.rsp0 hl.sp (by native_decide), ha.1.2,
+      NativeRustcVmX64.Transcript.apart_callee hq.2 hfr.rsp0 hl.sp (by native_decide),
+      ho.1.1, ho.1.2, ho.2, frame_apart hl hr (by native_decide), frame_apart hl ha (by native_decide), frame_apart hl hq (by native_decide)⟩
   · intro mc d hm' hfr hp'
     obtain ⟨_, _, hdx⟩ := eqs hm'
     obtain ⟨_, _, hso, hsv⟩ := hp'
-    refine ⟨hsv, call_scratch hl hfr (N' := rowsLeafStack) (by decide) (rs := [⟨loc m0 1936, 512⟩]) (by
+    refine ⟨hsv, call_scratch hl hfr (N' := rowsLeafStack) (by native_decide) (rs := [⟨loc m0 1936, 512⟩]) (by
       intro r hr; obtain rfl := List.mem_singleton.mp hr
-      exact ⟨1936, rfl, by decide, by change 1936 + 512 ≤ 2448; decide⟩) ?_⟩
+      exact ⟨1936, rfl, by native_decide, by change 1936 + 512 ≤ 2448; decide⟩) ?_⟩
     rw [hdx] at hso
     exact fun p hp ↦ hso p fun he ↦ hp (he.elim
       (fun hR ↦ .inl ⟨⟨loc m0 1936, 512⟩, List.mem_singleton_self _, hR⟩) .inr)

@@ -58,7 +58,7 @@ theorem armLv_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
   armLv_all m hm ri hri
 
 /-- **Every arm's positions fit before the queries' windows' pointers, at every rate.** -/
-theorem armPos_ok : ∀ m < 11, ∀ ri < 4, osPosTotal (osCfgR m ri) ≤ qWins := by decide +kernel
+theorem armPos_ok : ∀ m < 11, ∀ ri < 4, osPosTotal (osCfgR m ri) ≤ qWins := by native_decide
 
 end
 end LeanVM.Guest.B1.Arm
@@ -358,7 +358,7 @@ private noncomputable def asgFreeB (m : ℕ) : Bool :=
 
 /-- Both checks of every arm, decided together: they read the same names. -/
 private theorem arms_namesB : (List.range osArms).all (fun m ↦ namesOkB m && asgFreeB m) = true := by
-  decide +kernel
+  native_decide
 
 private theorem arm_namesB {m : ℕ} (hm : m < osArms) : namesOkB m = true ∧ asgFreeB m = true :=
   Bool.and_eq_true_iff.mp (List.all_eq_true.mp arms_namesB m (List.mem_range.mpr hm))

@@ -126,8 +126,8 @@ theorem tail3 (hp : Placed code k)
     (hm.regs _ _ (hregs (.r8, .reg .r13) (by simp))).trans r13
   have e19 : reg st1.data .r9 = reg m0 .rcx :=
     (hm.regs _ _ (hregs (.r9, .reg .rbx) (by simp))).trans rbx
-  have hle : 176 + tableSumcheckStack ≤ N := by decide
-  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by decide)
+  have hle : 176 + tableSumcheckStack ≤ N := by native_decide
+  have hat : At m0 176 st1.data := at_call h fr1 (o := 0) (by native_decide)
   have hk := hm.kept hwf
   have hts1 : TStateAt st1.data.dmem (reg m0 .rdi) a s' :=
     tstate_keep h hts hk hs fun _ hq ↦ .inl (frame_in h hq)
@@ -155,9 +155,9 @@ theorem tail3 (hp : Placed code k)
     (same_in h fr1 p.2.2.2.2.2.2.2.2.1)
   have hB := NativeRustcVm.Tables.BusWAt.of_same p.2.2.2.2.2.2.2.2.2.2.2
     (same_in h fr1 p.2.2.2.2.2.2.2.2.2.2.1)
-  have htargetOut := local_out h hat hle (o := 104) (n := 24) (by decide) (by decide)
+  have htargetOut := local_out h hat hle (o := 104) (n := 24) (by native_decide) (by native_decide)
   have hevals := p.2.2.2.2.2.1
-  have hheights := ReadIn.sub p.2.2.2.2.2.2.2.2.1 (o := 32) (k := 48) (by decide) (by decide)
+  have hheights := ReadIn.sub p.2.2.2.2.2.2.2.2.1 (o := 32) (k := 48) (by native_decide) (by native_decide)
   have hbus := p.2.2.2.2.2.2.2.2.2.2.1
   -- The target in R8 is written. None of the callee's read-only slices alias it.
   have addTarget {x : BitVec 64} {n : Nat}
@@ -173,19 +173,19 @@ theorem tail3 (hp : Placed code k)
   have hpre : TableSumcheckPre a s' L.tableLogHeights bus st1.data := by
     unfold TableSumcheckPre
     rw [e1di, e1si, e1dx, e1cx, e18, e19]
-    refine ⟨c.stackOk hat hle, c.rcAt hat hle, rodata_call h fr1 (o := 0) (by decide) hle,
+    refine ⟨c.stackOk hat hle, c.rcAt hat hle, rodata_call h fr1 (o := 0) (by native_decide) hle,
       hts1, c.tstateOk hat hle, c.outOk hat hle hevals, htargetOut,
-      Apart.symm' (c.apart_of_stack hevals.2.2.2.2.1 (o := 104) (k := 24) (by decide)),
+      Apart.symm' (c.apart_of_stack hevals.2.2.2.2.1 (o := 104) (k := 24) (by native_decide)),
       p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, ?_, ?_, hL.heightsAt, ?_, hB, ?_, ?_⟩
     · intro t
-      exact Apart.symm' (c.apart_of_stack (p.2.2.1 t).2.2 (by decide))
-    · exact addTarget (readIn_call h fr1 (o := 0) (by decide) hle hheights)
-        (c.apart_of_stack hheights.2.1 (by decide))
-    · exact addTarget (readIn_call h fr1 (o := 0) (by decide) hle hbus)
-        (c.apart_of_stack hbus.2.1 (by decide))
-    · exact addTarget (local_in h hat hle (by decide) (by decide))
-        (local_apart h (by decide) (by decide) (by decide))
-    · refine got_call h fr1 (o := 0) (by decide) hle (List.Sublist.refl _) ?_
+      exact Apart.symm' (c.apart_of_stack (p.2.2.1 t).2.2 (by native_decide))
+    · exact addTarget (readIn_call h fr1 (o := 0) (by native_decide) hle hheights)
+        (c.apart_of_stack hheights.2.1 (by native_decide))
+    · exact addTarget (readIn_call h fr1 (o := 0) (by native_decide) hle hbus)
+        (c.apart_of_stack hbus.2.1 (by native_decide))
+    · exact addTarget (local_in h hat hle (by native_decide) (by native_decide))
+        (local_apart h (by native_decide) (by native_decide) (by native_decide))
+    · refine got_call h fr1 (o := 0) (by native_decide) hle (List.Sublist.refl _) ?_
       intro l hl b hb
       have hg := ((got h).1 l hl).2.2.2
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -195,20 +195,20 @@ theorem tail3 (hp : Placed code k)
       · exact hg _ (by simp)
       · have hn := p.2.2.2.2.2.2.2.2.1.1.2
         change (reg m0 .rsi).toNat + layoutBytes ≤ 2 ^ 64 at hn
-        have hsz : 32 + 48 ≤ layoutBytes := by decide
+        have hsz : 32 + 48 ≤ layoutBytes := by native_decide
         have he : (reg m0 .rsi + BitVec.ofNat 64 32).toNat = (reg m0 .rsi).toNat + 32 :=
           NativeRustcVm.toNat_add_ofNat (by omega)
         change Apart (gotAddr l) 8 (reg m0 .rsi + BitVec.ofNat 64 32) 48
         have ha : Apart (gotAddr l) 8 (reg m0 .rsi) layoutBytes := hg (reg m0 .rsi, layoutBytes) (by simp)
         exact Apart.sub ha (by rw [he]; omega) (by rw [he]; omega)
       · exact hg _ (by simp)
-      · exact got_apart_frame (got h) p.1 hl (ob := 8) (len := 72) N_ge (by decide)
-      · exact got_apart_frame (got h) p.1 hl (ob := 104) (len := 24) N_ge (by decide)
+      · exact got_apart_frame (got h) p.1 hl (ob := 8) (len := 72) N_ge (by native_decide)
+      · exact got_apart_frame (got h) p.1 hl (ob := 104) (len := 24) N_ge (by native_decide)
       · exact hg _ (by simp)
       · exact hg _ (by simp)
   let X := fun q ↦ outs m0 q ∨ NativeRustcVm.InRange (off (stackBelow m0 176) 104) 24 q
-  refine Fr.call p.1 N_ge (c := 0) (lo := 104) (len := 24) (by decide) hle
-    call_slots (by decide) (fun _ ↦ outs_not_frame h) (X := X) (fun _ hq ↦ hq)
+  refine Fr.call p.1 N_ge (c := 0) (lo := 104) (len := 24) (by native_decide) hle
+    call_slots (by native_decide) (fun _ ↦ outs_not_frame h) (X := X) (fun _ hq ↦ hq)
     (hsum a s' L.tableLogHeights bus) fr1 hpc1 hpre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.2.1 fun _ hq' ↦ by
       rw [e1di, e19, e18] at hq'

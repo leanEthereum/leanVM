@@ -47,7 +47,7 @@ theorem keccakF_spec {k : Nat} (hp : Placed Vm.KeccakF.code k)
         exact .inl ⟨h ▸ hA', hpc'⟩
       · simp only [h, ↓reduceIte] at hpc'
         exact .inr ⟨24 - (i + 1), by omega, i + 1, rfl, by omega, hpc', hA'⟩)
-    (n := 24) ⟨0, rfl, by decide, hpc₁, hA₁⟩
+    (n := 24) ⟨0, rfl, by native_decide, hpc₁, hA₁⟩
   refine Eventually.bind hloop fun st₂ ⟨hA₂, hpc₂⟩ => ?_
   obtain ⟨m, pc⟩ := st₂
   simp only at hpc₂

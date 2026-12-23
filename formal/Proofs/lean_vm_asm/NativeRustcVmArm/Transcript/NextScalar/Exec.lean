@@ -78,12 +78,12 @@ public theorem exit_b3 : exec b3 noneS = some (after b3 noneS, .ret) :=
   run_b3.trans (by rw [after_eq run_b3])
 public theorem ok_b0 : keeps tsS (after b0 tsS) = true ∧ (after b0 tsS).mem = [] ∧
     (∀ r ∈ allXRegs, r ≠ .X8 → (after b0 tsS).reg r = tsS.reg r) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : keeps tsS (after b1 tsS) = true ∧ (after b1 tsS).mem = [] ∧
     (after b1 tsS).reg .X8 = some (.bin .sub .W64 (.load 0 376 8) (.lit 24)) ∧
     (∀ r ∈ allXRegs, r ≠ .X8 → (after b1 tsS).reg r = tsS.reg r) := by
-  decide +kernel
-public theorem body_b2 : BodyOk (after b2 bodyS) := by decide +kernel
-public theorem none_b3 : NoneOk (after b3 noneS) := by decide +kernel
+  native_decide
+public theorem body_b2 : BodyOk (after b2 bodyS) := by native_decide
+public theorem none_b3 : NoneOk (after b3 noneS) := by native_decide
 
 end NativeRustcVmArm.Transcript.NextScalar

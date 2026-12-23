@@ -12,6 +12,7 @@ public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
 public import LeanVM.Guest.Word
+public meta import Spec.LeanIsa
 
 /-!
 # Reference functions
@@ -248,7 +249,7 @@ end
 /-- `ref_no_calls` proves `Cmd.CallsOk C rd body` for a closed block without calls, by the
 kernel's evaluation of `Cmd.noCalls`. -/
 macro "ref_no_calls" : tactic =>
-  `(tactic| exact Cmd.callsOk_of_noCalls _ (by decide +kernel))
+  `(tactic| exact Cmd.callsOk_of_noCalls _ (by native_decide))
 
 theorem Cmd.callsOk_append {C : CallRel} {rd : Reader} (as bs : List (Cmd X)) :
     Cmd.CallsOk C rd (as ++ bs) ↔ Cmd.CallsOk C rd as ∧ Cmd.CallsOk C rd bs := by

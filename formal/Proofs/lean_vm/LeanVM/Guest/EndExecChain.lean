@@ -40,7 +40,7 @@ public section
 /-- A chain's arms jump through one target cell. -/
 private def chainOneOk (_ : ℕ) (ch : ℕ × ℕ × List ℕ × ℕ × ℕ) : Bool := ch.2.2.1.all fun t ↦ t == ch.2.2.1.headD 0
 
-private theorem chainsCheck_one : chainsCheck chainOneOk Data.plumbs 0 = true := by decide +kernel
+private theorem chainsCheck_one : chainsCheck chainOneOk Data.plumbs 0 = true := by native_decide
 
 theorem chainOneB_true : chainOneB = true :=
   List.all_eq_true.mpr fun j _ ↦ List.all_eq_true.mpr fun ch hch ↦ chainsCheck_spec chainsCheck_one j ch hch

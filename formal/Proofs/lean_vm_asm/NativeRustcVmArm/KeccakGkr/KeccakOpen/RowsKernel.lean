@@ -156,7 +156,7 @@ private theorem claim_guards (hp : Placed code k) (h : KeccakOpenPre a s inst fi
   simp only [PcOk, b7_length, b7Length] at pc7
   sym_simp at pc7
   simp only [Env.ofMachine_regs, x22, hn4, Bool.false_eq_true, ite_false] at pc7
-  have hb7 := I.body.of_block (match_nil _) hv (Env.wf_nil _) rfl all_slots (by decide)
+  have hb7 := I.body.of_block (match_nil _) hv (Env.wf_nil _) rfl all_slots (by native_decide)
   have hd7 : v.data.dmem = u.data.dmem := hv.dmem_eq (Env.wf_nil _) rfl
   have h11 : v.data.regs.X11 = m0.regs.X2 - 4 := by
     apply UInt64.toBitVec_inj.mp
@@ -185,8 +185,8 @@ private theorem claim_guards (hp : Placed code k) (h : KeccakOpenPre a s inst fi
   sym_simp at pc8
   simp only [lc,
     small, ite_true, show ec.regs .X11 = _ from hv11, fits, Bool.false_eq_true, ite_false] at pc8
-  obtain ⟨hb8, ch8⟩ := row_local h hb7 mc hw wc (by decide) (by decide +kernel)
-  have kc := KeccakGkr.Match.regs_keep mc hw [.X11, .X19, .X20, .X21, .X22, .X23, .X25] (by decide)
+  obtain ⟨hb8, ch8⟩ := row_local h hb7 mc hw wc (by native_decide) (by native_decide)
+  have kc := KeccakGkr.Match.regs_keep mc hw [.X11, .X19, .X20, .X21, .X22, .X23, .X25] (by native_decide)
   have h10 : w.data.regs.X10.toBitVec = off m0.regs.X4.toBitVec 424 := by
     show (w.data.regs.getXReg .X10).toBitVec = _
     rw [hw.regs .X10 _ rfl]
@@ -204,11 +204,11 @@ private theorem claim_guards (hp : Placed code k) (h : KeccakOpenPre a s inst fi
     row_word_keep hw wc (frame_ok h.1 frame_le).2.1 (hd7 ▸ hx) ho' (by
       intro wr hwr
       have hcert : ∀ wr ∈ ([⟨0, 112, 8, .reg .X29⟩] : List Write),
-          wr.r = 0 ∧ wr.off + wr.n ≤ 120 := by decide
+          wr.r = 0 ∧ wr.off + wr.n ≤ 120 := by native_decide
       exact ⟨(hcert wr hwr).1, .inl (le_trans (hcert wr hwr).2 ho)⟩)
   have scratch : WordAt w.data.dmem (loc m0 112) (UInt64.ofBitVec (scA m0)) := by
     have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 112) (v := .reg .X29) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     have he := (copyReg hv .X29 .X29 rfl)
     change WordAt w.data.dmem (loc m0 112) v.data.regs.X29 at hw'
     rw [show v.data.regs.X29 = UInt64.ofBitVec (scA m0) from UInt64.toBitVec_inj.mp
@@ -231,23 +231,23 @@ private theorem claim_guards (hp : Placed code k) (h : KeccakOpenPre a s inst fi
   sym_simp at pc9
   simp only [lf,
     small, ite_true, show ef.regs .X11 = _ from w11, fits, Bool.false_eq_true, ite_false] at pc9
-  obtain ⟨hb9, ch9⟩ := row_local h hb8 mf hz wf (by decide) (by decide +kernel)
+  obtain ⟨hb9, ch9⟩ := row_local h hb8 mf hz wf (by native_decide) (by native_decide)
   have keep9 {o : Nat} {x : UInt64} (ho : 56 ≤ o) (ho' : o + 8 ≤ 448)
       (hx : WordAt w.data.dmem (loc m0 o) x) : WordAt z.data.dmem (loc m0 o) x :=
     row_word_keep hz wf (frame_ok h.1 frame_le).2.1 hx ho' (by
       intro wr hwr
       have hcert : ∀ wr ∈ ([⟨0, 48, 8, .reg .X21⟩] : List Write),
-          wr.r = 0 ∧ wr.off + wr.n ≤ 56 := by decide
+          wr.r = 0 ∧ wr.off + wr.n ≤ 56 := by native_decide
       exact ⟨(hcert wr hwr).1, .inl (le_trans (hcert wr hwr).2 ho)⟩)
-  have k7 := KeccakGkr.Match.regs_keep (match_nil _) hv [.X19, .X20, .X21, .X22, .X23, .X25] (by decide)
+  have k7 := KeccakGkr.Match.regs_keep (match_nil _) hv [.X19, .X20, .X21, .X22, .X23, .X25] (by native_decide)
   have k9 := KeccakGkr.Match.regs_keep mf hz
-    [.X10, .X11, .X19, .X20, .X21, .X22, .X23, .X25, .X29] (by decide)
+    [.X10, .X11, .X19, .X20, .X21, .X22, .X23, .X25, .X29] (by native_decide)
   have keep (r : XReg) (hr : r ∈ [.X19, .X20, .X21, .X22, .X23, .X25]) :
       z.data.regs.getXReg r = u.data.regs.getXReg r := by
     rw [k9 r (by revert r hr; simp), kc r (by revert r hr; simp), k7 r hr]
   have w48 : WordAt z.data.dmem (loc m0 48) value.c0 := by
     have hw' := Sumcheck.Match.wordAt_write hz (r := 0) (o := 48) (v := .reg .X21) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     change WordAt z.data.dmem (loc m0 48) w.data.regs.X21 at hw'
     rwa [show w.data.regs.X21 = value.c0 from
       (kc .X21 (by simp)).trans ((k7 .X21 (by simp)).trans I.x21)] at hw'
@@ -259,7 +259,7 @@ private theorem claim_guards (hp : Placed code k) (h : KeccakOpenPre a s inst fi
   obtain ⟨g0, g1, g2⟩ := NativeRustcVm.ewAt_iff.mp gamma'
   rw [NativeRustcVm.addr_add_add] at g1 g2
   refine .done _ ⟨pc9, hb9, ts'', out'', I.pointSize, ?_, w48,
-    keep9 (by decide) (by decide) scratch,
+    keep9 (by native_decide) (by native_decide) scratch,
     (hz.regs .X8 _ rfl).trans lf, (congrArg UInt64.toBitVec (k9 .X10 (by simp))).trans h10,
     ?_, (hz.regs .X12 _ rfl).trans (load_word (env := ef) (r := 0) (off := 144) hfp),
     (keep .X19 (by simp)).trans I.x19, (keep .X20 (by simp)).trans I.x20,
@@ -307,7 +307,7 @@ public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   obtain ⟨wf, hm⟩ := row_frame_match h.1 I.body
   have loadSc := load_word (env := Env.ofMachine v.data [(fbA m0, 448)]) (r := 0) (off := 112) I.w112
   refine exec_at (b10_in_code.trans hp.1 (by simp [b10])) e10 wf pc10 hm fun w hw pcw ↦ ?_
-  obtain ⟨hbw, ch10⟩ := row_local h I.body hm hw wf (by decide) (by decide +kernel)
+  obtain ⟨hbw, ch10⟩ := row_local h I.body hm hw wf (by native_decide) (by native_decide)
   obtain ⟨tsw, outw⟩ := row_keep_live h I.ts I.out (hw.kept wf)
     (fun q hp' ↦ ch10 q fun hq ↦ hp' (Or.inl hq))
   have x0 : w.data.regs.X0.toBitVec = off (oA m0) (8 + 24 * inst.size) := by
@@ -356,22 +356,22 @@ public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     rw [hlen] at he
     unfold slice
     rw [x0, x1, he, Array.toArray_toList]
-  have eStack : 448 + eqKernelStack ≤ keccakOpenStack := by decide
-  have hstack := hbw.stackOk h.1 (by decide) (n := eqKernelStack) eStack
-  have hnRead := rows_slice_stack h hbw outOk (Areas.apart_stack ha mem_out) hfit (by decide) eStack
+  have eStack : 448 + eqKernelStack ≤ keccakOpenStack := by native_decide
+  have hstack := hbw.stackOk h.1 (by native_decide) (n := eqKernelStack) eStack
+  have hnRead := rows_slice_stack h hbw outOk (Areas.apart_stack ha mem_out) hfit (by native_decide) eStack
   have hnWrite := hbw.apart_callee h.1 eStack (Areas.apart_stack ha mem_eq)
-  refine call_then pcw heq ⟨hstack, by rw [x1]; decide,
+  refine call_then pcw heq ⟨hstack, by rw [x1]; native_decide,
     ⟨by rw [x0, x1]; exact ⟨Mapped.kept' src.1 hbw.kept, src.2⟩,
       by rw [x0, x1]; exact hnRead⟩,
     ⟨by rw [x2, x3]; exact ⟨Mapped.kept' eqOk.1 hbw.kept, eqOk.2⟩,
       by rw [x2, x3]; exact hnWrite⟩, ?_⟩ fun z pcz post ↦ ?_
   · rw [x0, x1, x2, x3]
     have hp' := sub_apart_rows (out_eq_apart h) outOk eqOk hfit
-      (o' := 0) (n' := 1536) (by show 0 + 1536 ≤ 1536; decide) (by decide) (by decide)
+      (o' := 0) (n' := 1536) (by show 0 + 1536 ≤ 1536; native_decide) (by native_decide) (by native_decide)
     simpa only [outR, eqR, ewsRegion, off, NativeRustcVm.addr_add_zero,
       show 24 * 64 = 1536 from rfl] using hp'
   obtain ⟨ret, hch, hsv⟩ := post
-  rw [x1, x3, ite_eq_left (by decide), x2, hSource] at ret
+  rw [x1, x3, ite_eq_left (by native_decide), x2, hSource] at ret
   obtain ⟨hr, -, ker⟩ := ret
   rw [x2, x3] at hch
   obtain ⟨hbz, chz⟩ := row_call_frame h hbw (r := eqR m0) eStack hch hsv (fun _ hw' ↦ Or.inl hw')
@@ -382,12 +382,12 @@ public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   simp only [PcOk, b11_length, b11Length] at pcz'
   sym_simp at pcz'
   simp only [Env.ofMachine_regs, hr'] at pcz'
-  rw [ite_eq_right (by decide)] at pcz'
-  have hb' := hbz.of_block (match_nil _) hz' (Env.wf_nil _) rfl all_slots (by decide)
+  rw [ite_eq_right (by native_decide)] at pcz'
+  have hb' := hbz.of_block (match_nil _) hz' (Env.wf_nil _) rfl all_slots (by native_decide)
   have hd' : z'.data.dmem = z.data.dmem := hz'.dmem_eq (Env.wf_nil _) rfl
   have keepCall {o : Nat} {x : UInt64} (ho : o + 8 ≤ 448) (hx : WordAt w.data.dmem (loc m0 o) x) :
       WordAt z'.data.dmem (loc m0 o) x := hd' ▸ local_call_keep hbw hx ho
-    (N := eqKernelStack) (by decide) hch
+    (N := eqKernelStack) (by native_decide) hch
     (fun _ hq ↦ hq.elim (fun hq ↦ Or.inr ⟨_, mem_eq, hq⟩) Or.inl) h
   have keepW {o : Nat} {x : UInt64} (ho : 48 ≤ o) (ho' : o + 8 ≤ 448)
       (hx : WordAt v.data.dmem (loc m0 o) x) : WordAt w.data.dmem (loc m0 o) x :=
@@ -395,16 +395,16 @@ public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst firs
       intro wr hwr
       have hc : ∀ wr ∈ ([⟨0, 24, 8, .reg .X22⟩, ⟨0, 40, 8, .reg .X11⟩, ⟨0, 32, 8, .reg .X10⟩,
           ⟨0, 16, 8, .reg .X19⟩, ⟨0, 8, 8, .reg .X20⟩] : List Write),
-          wr.r = 0 ∧ wr.off + wr.n ≤ 48 := by decide
+          wr.r = 0 ∧ wr.off + wr.n ≤ 48 := by native_decide
       exact ⟨(hc wr hwr).1, .inl (le_trans (hc wr hwr).2 ho)⟩)
-  have keep10 := KeccakGkr.Match.regs_keep hm hw [.X23, .X25, .X28, .X29] (by decide)
+  have keep10 := KeccakGkr.Match.regs_keep hm hw [.X23, .X25, .X28, .X29] (by native_decide)
   have keep11 := KeccakGkr.Match.regs_keep (match_nil _) hz'
-    [.X19, .X20, .X22, .X23, .X25, .X28, .X29] (by decide)
+    [.X19, .X20, .X22, .X23, .X25, .X28, .X29] (by native_decide)
   have keep (r : XReg) (hr : r ∈ [.X19, .X20, .X22, .X23, .X25, .X28, .X29]) :
       z'.data.regs.getXReg r = w.data.regs.getXReg r := by
     rw [keep11 r hr]
     apply hsv.1
-    revert r hr; decide
+    revert r hr; native_decide
   refine .done _ ⟨pcz', hb', hd' ▸ tsz, hd' ▸ outz, I.pointSize, ?_, hd' ▸ ker,
     (congrArg UInt64.toBitVec (keep .X19 (by simp))).trans x19,
     (congrArg UInt64.toBitVec (keep .X20 (by simp))).trans x20,
@@ -418,27 +418,27 @@ public theorem rows_kernel (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     rcases hpt with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · apply keepCall (by simp)
       have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 8) (v := .reg .X20) rfl
-        (by decide) (by decide +kernel)
+        (by native_decide) (by native_decide)
       change WordAt w.data.dmem (loc m0 8) v.data.regs.X20 at hw'
       rwa [I.x20] at hw'
     · apply keepCall (by simp)
       have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 16) (v := .reg .X19) rfl
-        (by decide) (by decide +kernel)
+        (by native_decide) (by native_decide)
       change WordAt w.data.dmem (loc m0 16) v.data.regs.X19 at hw'
       rwa [I.x19] at hw'
     · apply keepCall (by simp)
       have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 24) (v := .reg .X22) rfl
-        (by decide) (by decide +kernel)
+        (by native_decide) (by native_decide)
       change WordAt w.data.dmem (loc m0 24) v.data.regs.X22 at hw'
       rwa [I.x22] at hw'
     · apply keepCall (by simp)
       have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 32) (v := .reg .X10) rfl
-        (by decide) (by decide +kernel)
+        (by native_decide) (by native_decide)
       change WordAt w.data.dmem (loc m0 32) (UInt64.ofBitVec v.data.regs.X10.toBitVec) at hw'
       rwa [I.x10] at hw'
     · apply keepCall (by simp)
       have hw' := Sumcheck.Match.wordAt_write hw (r := 0) (o := 40) (v := .reg .X11) rfl
-        (by decide) (by decide +kernel)
+        (by native_decide) (by native_decide)
       change WordAt w.data.dmem (loc m0 40) v.data.regs.X11 at hw'
       rwa [I.x11] at hw'
     · exact keepCall (by simp) (keepW (by simp) (by simp) I.w48)

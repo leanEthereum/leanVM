@@ -241,21 +241,21 @@ theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
   rw [off_off]
   have hc : m.dmem.get? (off b (16 + i)) = env.mem0.get? (off p (18 + i)) := by
     if h : i < 6 then
-      have he := copyByte hm hwf hb hp (i := i + 2) (n := 8) (by omega) (by decide)
-        (o := 14) (o' := 16) (by decide) (by decide) (v := .load 0 16 8) (hword.find (by simp) _ (by omega)) rfl
+      have he := copyByte hm hwf hb hp (i := i + 2) (n := 8) (by omega) (by native_decide)
+        (o := 14) (o' := 16) (by native_decide) (by native_decide) (v := .load 0 16 8) (hword.find (by simp) _ (by omega)) rfl
       rwa [show 14 + (i + 2) = 16 + i by omega, show 16 + (i + 2) = 18 + i by omega] at he
     else if h' : i < 14 then
-      have he := copyByte hm hwf hb hp (i := i - 6) (n := 8) (by omega) (by decide)
-        (o := 22) (o' := 24) (by decide) (by decide) (v := .load 0 24 8) (hword.find (by simp) _ (by omega)) rfl
+      have he := copyByte hm hwf hb hp (i := i - 6) (n := 8) (by omega) (by native_decide)
+        (o := 22) (o' := 24) (by native_decide) (by native_decide) (v := .load 0 24 8) (hword.find (by simp) _ (by omega)) rfl
       rwa [show 22 + (i - 6) = 16 + i by omega, show 24 + (i - 6) = 18 + i by omega] at he
     else if h'' : i < 22 then
-      have he := copyByte hm hwf hb hp (i := i - 14) (n := 8) (by omega) (by decide)
-        (o := 30) (o' := 32) (by decide) (by decide) (v := .load 0 32 8) (hword.find (by simp) _ (by omega)) rfl
+      have he := copyByte hm hwf hb hp (i := i - 14) (n := 8) (by omega) (by native_decide)
+        (o := 30) (o' := 32) (by native_decide) (by native_decide) (v := .load 0 32 8) (hword.find (by simp) _ (by omega)) rfl
       rwa [show 30 + (i - 14) = 16 + i by omega, show 32 + (i - 14) = 18 + i by omega] at he
     else
-      have he := copyByte hm hwf hb hp (i := i - 22) (n := 2) (by omega) (by decide)
-        (o := 38) (o' := 40) (by decide) (by decide) (hlast _ (by omega))
-        (NativeRustcX64.WotsLeafProof.byteOf_trunc_zext .W16 (by decide) _ (by change i - 22 < 2; omega))
+      have he := copyByte hm hwf hb hp (i := i - 22) (n := 2) (by omega) (by native_decide)
+        (o := 38) (o' := 40) (by native_decide) (by native_decide) (hlast _ (by omega))
+        (NativeRustcX64.WotsLeafProof.byteOf_trunc_zext .W16 (by native_decide) _ (by change i - 22 < 2; omega))
       rwa [show 38 + (i - 22) = 16 + i by omega, show 40 + (i - 22) = 18 + i by omega] at he
   rw [hc, ← off_off]
   exact hx i hi

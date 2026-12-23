@@ -126,7 +126,7 @@ theorem vgSubOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v 
     | mono _ => rw [hh] at hhi; cases hhi
   refine ⟨0, yhi, 0, ?_, hyhi, le_refl _, hpos, ?_⟩
   · rw [hlo]
-    exact rep_const (by decide)
+    exact rep_const (by native_decide)
   · rw [Nat.mul_zero, hval]
     simp [CCell.addrW, addressOfIndex]
 

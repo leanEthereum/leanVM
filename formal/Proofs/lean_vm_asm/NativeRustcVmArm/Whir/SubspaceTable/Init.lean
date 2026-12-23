@@ -49,7 +49,7 @@ theorem vec_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspa
       (fun s ↦ (VInv m0 (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset)) ∨
         (VDone m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b6Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 864 ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have hI := hV.init
@@ -87,23 +87,23 @@ theorem vec_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspa
     intro r hr
     have hj4 : 4 * j < 64 := by omega
     rcases (show r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 by omega) with rfl | rfl | rfl | rfl
-    · have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by decide)
-        (v := .bin .lslv .W64 (.reg .X13) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by decide)
+    · have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by native_decide)
+        (v := .bin .lslv .W64 (.reg .X13) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by native_decide)
       convert this using 1
       sym_simp
       exact (lslv_pow2 (by show st.regs.X13.toBitVec = _; rw [hV.x13]; rfl) h12 hj4).symm
-    · have := Match.wordAt_write hm1 (r := 0) (o := 8) rfl (by decide)
-        (v := .bin .lslv .W64 (.reg .X14) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by decide)
+    · have := Match.wordAt_write hm1 (r := 0) (o := 8) rfl (by native_decide)
+        (v := .bin .lslv .W64 (.reg .X14) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by native_decide)
       convert this using 1
       sym_simp
       exact (lslv_pow2 (by show st.regs.X14.toBitVec = _; rw [hV.x14]; rfl) h12 hj4).symm
-    · have := Match.wordAt_write hm1 (r := 0) (o := 16) rfl (by decide)
-        (v := .bin .lslv .W64 (.reg .X15) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by decide)
+    · have := Match.wordAt_write hm1 (r := 0) (o := 16) rfl (by native_decide)
+        (v := .bin .lslv .W64 (.reg .X15) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by native_decide)
       convert this using 1
       sym_simp
       exact (lslv_pow2 (by show st.regs.X15.toBitVec = _; rw [hV.x15]; rfl) h12 hj4).symm
-    · have := Match.wordAt_write hm1 (r := 0) (o := 24) rfl (by decide)
-        (v := .bin .lslv .W64 (.reg .X16) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by decide)
+    · have := Match.wordAt_write hm1 (r := 0) (o := 24) rfl (by native_decide)
+        (v := .bin .lslv .W64 (.reg .X16) (.bin .sub .W64 (.reg .X12) (.lit 1))) (by native_decide)
       convert this using 1
       sym_simp
       exact (lslv_pow2 (by show st.regs.X16.toBitVec = _; rw [hV.x16]; rfl) h12 hj4).symm
@@ -192,7 +192,7 @@ theorem tail_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subsp
       (fun s ↦ (TInv m0 (i + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset)) ∨
         (Init m0 (muOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 864 ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have hI := hT.init
@@ -216,8 +216,8 @@ theorem tail_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subsp
       (slots_le q hq) hj (.inl (by have := slots_ge q hq; omega)))
   have hbnw : NativeRustcVm.NoWrap ba 8 := NativeRustcVm.NoWrap.sub hfnw (by omega)
   have hw : WordAt s1.data.dmem ba (pow2 i) := by
-    have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by decide)
-      (v := .bin .lslv .W64 (.reg .X11) (.reg .X8)) (by decide)
+    have := Match.wordAt_write hm1 (r := 0) (o := 0) rfl (by native_decide)
+      (v := .bin .lslv .W64 (.reg .X11) (.reg .X8)) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     sym_simp

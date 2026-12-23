@@ -37,11 +37,11 @@ block's padding. -/
 theorem booksD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) (x : KeccakState) :
     booksD.c0.price d x ≤ 34000 := by
   have := packLanes_state_le x
-  have := stateKey_le tagIn (by decide) x
+  have := stateKey_le tagIn (by native_decide) x
   have := capKey_price_le x
   have := capTag_le x
-  have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
-  have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (packState x)
+  have hc := hv.tag (t := tagCap) (by native_decide) (by native_decide) (by native_decide) (capKey x)
+  have := hv.tag (t := tagIn) (by native_decide) (by native_decide) (by native_decide) (packState x)
   have := op_eq_le (k := 3) (a := d.get (tagKey tagIn (packState x))) (b := 0) (by omega)
     (by omega) (by positivity)
   have := op_eq_le (k := 3) (a := d.get (tagKey tagCap (capKey x))) (b := 0) (by omega)
@@ -69,7 +69,7 @@ theorem f0StepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188)
     have := booksD_price_le hv hm x
     have := packLanes_state_le x
     have := packLanes_state_le y
-    have := stateKey_le tagFwd (by decide) x
+    have := stateKey_le tagFwd (by native_decide) x
     have := op_le_lin (o := .add) (k := 26) (a := packState y) (b := 1) (by omega)
       (lt_pow (packState_lt y) (by omega)) (by norm_num)
       (.inl ⟨rfl, lt_pow_of_le (packState_lt y) (by omega)⟩)
@@ -83,7 +83,7 @@ theorem vals_f0StepD (hv : Vals d m) (q : PermutationQuery KeccakState × Keccak
   | forward x =>
     simp only [f0StepD]
     split
-    · exact hv.set (by decide) (fun _ ↦ packState_lt y) (fun e ↦ absurd e.1 (by decide))
+    · exact hv.set (by native_decide) (fun _ ↦ packState_lt y) (fun e ↦ absurd e.1 (by native_decide))
         fun e ↦ absurd rfl e
     · exact hv
 
@@ -194,7 +194,7 @@ theorem Tr.vals_inpIndexD {m : ℕ} : ∀ (j : ℕ) {d : Dict}, Vals d m → j �
     rw [inpIndexD]
     split_ifs
     · exact Tr.vals_inpIndexD j h (by omega)
-    · exact Tr.vals_inpIndexD j (h.setSmall (by decide) (by decide) (by decide) _ hj) (by omega)
+    · exact Tr.vals_inpIndexD j (h.setSmall (by native_decide) (by native_decide) (by native_decide) _ hj) (by omega)
 
 /-- **The inputs' index**: `1000` a path. -/
 theorem Tr.inpIndexD_price_le {m : ℕ} (hm : m < 2 ^ 188) :
@@ -208,7 +208,7 @@ theorem Tr.inpIndexD_price_le {m : ℕ} (hm : m < 2 ^ 188) :
     have hv : Vals (if j = 0 then d else d.set (tagKey tagInp (d.get (nodeKey j 1))) (j + 1)) m := by
       split_ifs
       · exact h
-      · exact h.setSmall (by decide) (by decide) (by decide) _ hj
+      · exact h.setSmall (by native_decide) (by native_decide) (by native_decide) _ hj
     have ih := Tr.inpIndexD_price_le hm j hv (by omega)
     have := op_eq_le (k := 3) (a := j + 1) (b := 0) (by omega) (by omega) (by positivity)
     have := op_eq_le (k := 3) (a := j) (b := 0) (by omega) (by omega) (by positivity)
@@ -218,9 +218,9 @@ theorem Tr.inpIndexD_price_le {m : ℕ} (hm : m < 2 ^ 188) :
       (.inl ⟨rfl, by omega⟩)
     have := nodeKey_price_le (j := j) (f := 1) (by omega) (by omega)
     have := dictGet_node_le (j := j) (f := 1) (by omega) (by omega)
-    have := tagKey_price_le (K := 25) (by omega) (t := tagInp) (by decide)
+    have := tagKey_price_le (K := 25) (by omega) (t := tagInp) (by native_decide)
       (h.nodeState j (f := 1) (by omega))
-    have := dictSet_tag_le (K := 25) (t := tagInp) (by decide) (h.nodeState j (f := 1) (by omega))
+    have := dictSet_tag_le (K := 25) (t := tagInp) (by native_decide) (h.nodeState j (f := 1) (by omega))
     rw [inpIndexDC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     generalize (if j = 0 then d else d.set (tagKey tagInp (d.get (nodeKey j 1))) (j + 1)) = D
@@ -248,7 +248,7 @@ theorem wf_replayedD : WF (replayedD qs).1 (replayedD qs).2 :=
 
 theorem keeps_replayedD :
     LeanVM.Extraction.AS.Direct.Keeps (tagFwd :: replayTags) Dict.empty (replayedD qs).1 :=
-  (LeanVM.Extraction.AS.Direct.Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp)
+  (LeanVM.Extraction.AS.Direct.Keeps.set (ts := tagFwd :: replayTags) (by native_decide) (by simp)
     _ _ _).trans (keeps_replayF0D qs _ _)
 
 theorem keeps_indexedD :
@@ -263,7 +263,7 @@ theorem vals_indexedD : Vals (indexedD qs) (2 + rate * qs.length) := by
 /-- The indexed replay's invariant. -/
 theorem wf_indexedD : WF (indexedD qs) (replayedD qs).2 :=
   (wf_replayedD qs).congr (SameReplay.of_keeps (keeps_inpIndexD _ _) fun t ht ↦ by
-    simp only [List.mem_singleton] at ht; subst ht; decide)
+    simp only [List.mem_singleton] at ht; subst ht; native_decide)
 
 /-- **The transcript's replay with its bookings**, from the empty dictionary. -/
 theorem replay_empty_price_le (hq : qs.length ≤ 2 ^ 128) :
@@ -304,7 +304,7 @@ theorem preimageInD_empty_price_le (L : ℕ) (dg : Digest256) (len : ℕ) (hq : 
   obtain ⟨-, hn⟩ := vals_replayedD qs
   have hp := replayedD_paths_le qs
   have hpre : Fresh (indexedD qs) tagPre :=
-    (keeps_indexedD qs).fresh (by decide) (by decide) (fresh_empty _)
+    (keeps_indexedD qs).fresh (by native_decide) (by native_decide) (fresh_empty _)
   exact preimageInD_price_le (vals_preIndexD _ (vals_indexedD qs) hn) (by rw [hr]; omega)
     (n := (replayedD qs).2) (by omega) (pathsOK_preIndexD_of_wf (wf_indexedD qs) L)
     (preOK_preIndexD_of_fresh L hpre) (by omega) dg len

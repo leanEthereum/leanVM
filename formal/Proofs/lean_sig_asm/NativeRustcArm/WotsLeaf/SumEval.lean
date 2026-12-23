@@ -38,12 +38,12 @@ theorem nib_pure : ∀ n < 256,
     UnOp.apply (.shift .LSR 4) .W64 (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n / 16) ∧
     BinOp.apply .and .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 15) = BitVec.ofNat 64 (n % 16) ∧
     BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 15) = BitVec.ofNat 64 (n % 16) := by
-  decide +kernel
+  native_decide
 
 omit [Labels] in
 theorem uxtb_small : ∀ s < 256,
     UnOp.apply (.extend ⟨.UXTB, .E0⟩) .W64 (BitVec.ofNat 64 s) = BitVec.ofNat 64 s := by
-  decide +kernel
+  native_decide
 
 omit [Labels] in
 theorem add32_small (a b : Nat) (h : a + b < 2 ^ 32) :
@@ -51,8 +51,8 @@ theorem add32_small (a b : Nat) (h : a + b < 2 ^ 32) :
   apply BitVec.eq_of_toNat_eq
   simp only [BinOp.apply, Sym.ext, low_W32, BitVec.toNat_setWidth, BitVec.toNat_add,
     BitVec.toNat_ofNat]
-  have h1 : a % 2 ^ 64 % 2 ^ 32 = a % 2 ^ 32 := Nat.mod_mod_of_dvd _ (by decide)
-  have h2 : b % 2 ^ 64 % 2 ^ 32 = b % 2 ^ 32 := Nat.mod_mod_of_dvd _ (by decide)
+  have h1 : a % 2 ^ 64 % 2 ^ 32 = a % 2 ^ 32 := Nat.mod_mod_of_dvd _ (by native_decide)
+  have h2 : b % 2 ^ 64 % 2 ^ 32 = b % 2 ^ 32 := Nat.mod_mod_of_dvd _ (by native_decide)
   rw [h1, h2, ← Nat.add_mod, Nat.mod_eq_of_lt (a := a + b) (by omega),
     Nat.mod_eq_of_lt (a := a + b) (by omega)]
 

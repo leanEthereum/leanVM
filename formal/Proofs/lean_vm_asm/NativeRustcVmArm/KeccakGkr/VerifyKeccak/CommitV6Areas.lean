@@ -32,7 +32,7 @@ theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m
     Areas m firstClaimStack (firstWriteRegions m0) (firstReadRegions m0 inst) := by
   have ha := mainAreas h
   have hs := h.1
-  have hN : 3648 + firstClaimStack ≤ verifyKeccakStack := by decide
+  have hN : 3648 + firstClaimStack ≤ verifyKeccakStack := by native_decide
   have hsc : (⟨scA m0, scratchBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
   have hip : ewsRegion (instA m0) inst.size ∈ inputs a inst values m0 := by simp [inputs]
   have hwin : outputWindowsRegion ∈ inputs a inst values m0 := by simp [inputs]
@@ -62,8 +62,8 @@ theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m
   have hwords {q : BitVec 64} {n : Nat} (hh : Apart q n (scA m0) scratchBytes) :
       Apart q n (owAddr m0) (24 * keccakOutputWords) := by
     have hn : (scA m0).toNat + scratchBytes ≤ 2 ^ 64 := hok.2
-    have he : wordWeightsOff + 24 * keccakOutputWords ≤ scratchBytes := by decide
-    have hpos : 0 < 24 * keccakOutputWords := by decide
+    have he : wordWeightsOff + 24 * keccakOutputWords ≤ scratchBytes := by native_decide
+    have hpos : 0 < 24 * keccakOutputWords := by native_decide
     change q.toNat + n ≤ (scA m0 + BitVec.ofNat 64 wordWeightsOff).toNat ∨
       (scA m0 + BitVec.ofNat 64 wordWeightsOff).toNat + 24 * keccakOutputWords ≤ q.toNat
     rw [NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -71,11 +71,11 @@ theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m
     omega
   have hrowApart : Apart (scA m0) weightsBytes (owAddr m0) (24 * keccakOutputWords) := by
     have hn : (scA m0).toNat + scratchBytes ≤ 2 ^ 64 := hok.2
-    have he : wordWeightsOff < scratchBytes := by decide
+    have he : wordWeightsOff < scratchBytes := by native_decide
     left
     change (scA m0).toNat + weightsBytes ≤ (scA m0 + BitVec.ofNat 64 wordWeightsOff).toNat
     rw [NativeRustcVm.toNat_add_ofNat (by omega)]
-    exact Nat.add_le_add_left (by decide) _
+    exact Nat.add_le_add_left (by native_decide) _
   have hrowOk : (ewsRegion (owAddr m0) keccakOutputWords).Ok m.dmem :=
     KeccakGkr.sub_ok hok (by decide : wordWeightsOff + 24 * keccakOutputWords ≤ scratchBytes)
   unfold firstWriteRegions firstReadRegions Areas
@@ -83,14 +83,14 @@ theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m
   · intro r hr
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact hlocals (by decide)
+    · exact hlocals (by native_decide)
     · exact ⟨hok.1.mono (by decide : weightsBytes ≤ scratchBytes), hok.2.mono (by decide : weightsBytes ≤ scratchBytes)⟩
     · exact houter hip
-    · exact hlocals (by decide)
+    · exact hlocals (by native_decide)
     · exact hrowOk
     · exact houter hwin
-    · exact hlocals (by decide)
-    · exact hlocals (by decide)
+    · exact hlocals (by native_decide)
+    · exact hlocals (by native_decide)
   · simp only [NativeRustcVm.disjoint_cons_iff, NativeRustcVm.disjoint_nil, and_true, List.mem_cons,
       List.not_mem_nil, or_false, stackRegion]
     refine ⟨?_, ?_⟩
@@ -111,11 +111,11 @@ theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m
     · exact (loc_offStack hs hb (by decide : 32 ≤ 3648) hN).symm
     · exact (loc_offStack hs hb (by decide : 3544 ≤ 3648) hN).symm
     · exact (hframe (Areas.stack_rs ha hip).symm (by decide : 1248 + (8 + claimBytes) ≤ 3648)).symm
-    · exact hlocsep (by decide) (by decide) (.inr (by decide))
+    · exact hlocsep (by native_decide) (by native_decide) (.inr (by native_decide))
     · exact hwords (hframe hscS (by decide : 1248 + (8 + claimBytes) ≤ 3648)).symm
     · exact (hframe (Areas.stack_rs ha hwin).symm (by decide : 1248 + (8 + claimBytes) ≤ 3648)).symm
-    · exact hlocsep (by decide) (by decide) (.inr (by decide))
-    · exact hlocsep (by decide) (by decide) (.inl (by decide))
+    · exact hlocsep (by native_decide) (by native_decide) (.inr (by native_decide))
+    · exact hlocsep (by native_decide) (by native_decide) (.inl (by native_decide))
     · exact hlow (Areas.apart_rs ha hsc hip)
     · exact hlow (hframe hscS (by decide : 80 + 24 ≤ 3648))
     · exact hrowApart

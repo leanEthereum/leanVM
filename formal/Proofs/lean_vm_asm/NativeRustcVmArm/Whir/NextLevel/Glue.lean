@@ -34,14 +34,14 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hm := mF (rs := []) h ho.fr
   have hwf := wfF h ho.fr
   refine blk hp h b18_in_code (by simp [b18]) suffix_b18 hwf hm
-    (by decide +kernel) rfl (by decide) ho.fr hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) ho.fr hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have h0 : st1.data.regs.X0.toBitVec = pA m0 := (hm1.regs .X0 (.reg .X20) rfl).trans ho.work
   have h1 : st1.data.regs.X1.toBitVec = loc m0 24 := hm1.regs .X1 (.ptr 0 24) rfl
   have h2 : st1.data.regs.X2.toBitVec = loc m0 0 := hm1.regs .X2 (.ptr 0 0) rfl
   have h3 : st1.data.regs.X3.toBitVec = loc m0 144 := hm1.regs .X3 (.ptr 0 144) rfl
-  have hle : 272 + glueLevelStack ≤ nextLevelStack := by decide
-  have hstate := whirIn_sub (pIn h) (o := 0) (k := stateBytes) (by decide)
+  have hle : 272 + glueLevelStack ≤ nextLevelStack := by native_decide
+  have hstate := whirIn_sub (pIn h) (o := 0) (k := stateBytes) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hstate
   have hpre : GlueLevelPre w point qs st1.data := by
     unfold GlueLevelPre
@@ -51,9 +51,9 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
     intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
-    · rw [h1]; exact ⟨locIn h hf1 hle (by decide), (localExternal h (by decide) hstate.2).symm⟩
-    · rw [h2]; exact ⟨locIn h hf1 hle (by decide), (localExternal h (by decide) hstate.2).symm⟩
-    · rw [h3]; exact ⟨locIn h hf1 hle (by decide), (localExternal h (by decide) hstate.2).symm⟩
+    · rw [h1]; exact ⟨locIn h hf1 hle (by native_decide), (localExternal h (by native_decide) hstate.2).symm⟩
+    · rw [h2]; exact ⟨locIn h hf1 hle (by native_decide), (localExternal h (by native_decide) hstate.2).symm⟩
+    · rw [h3]; exact ⟨locIn h hf1 hle (by native_decide), (localExternal h (by native_decide) hstate.2).symm⟩
   simp only [PcOk] at hpc1
   rw [Nat.add_assoc, b18_next] at hpc1
   have hC : ∀ m2, GlueLevelPost w point qs st1.data m2 →
@@ -75,7 +75,7 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have he := inWhir h (by decide : 0 + stateBytes ≤ whirBytes) (o := 0) (q := q)
     rw [off_zero] at he
     exact he hq
-  refine ncall c hf1 (N' := glueLevelStack) (o := 0) (n := 0) hle (by decide) (hgl w point qs)
+  refine ncall c hf1 (N' := glueLevelStack) (o := 0) (n := 0) hle (by native_decide) (hgl w point qs)
     hpc1 hpre (fun m2 hpost ↦ ⟨NativeRustcVm.SameOutside.mono (hC m2 hpost)
       (fun q hq ↦ hq.elim (fun hq ↦ .inr (.inr (.inr (hin q hq)))) .inl), hpost.2.2.2⟩)
     fun m2 hf2 hpost _ _ ↦ ?_
@@ -95,7 +95,7 @@ theorem glue_suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
     NativeRustcVm.ewOf_of_ewAt ho.value] at hw2
   have hm2 := mF (rs := []) h hf2
   refine blk hp h b19_in_code (by simp [b19]) suffix_b19 (wfF h hf2) hm2
-    (by decide +kernel) rfl (by decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
   have hd3 := hm3.dmem_eq (wfF h hf2) rfl
   have h03 : st3.data.regs.X0 = 1 :=
     (Match.reg_eq hm2 hm3 (r := .X0) (v := .reg .X0) rfl rfl).trans hpost.1

@@ -256,7 +256,7 @@ theorem vtPreB_callS : vtPreB.filterMap Main.Stmt.callS = [
       (some (.n (val% «verify_tables» "s52#1")), fn_idx% «verify_tables_loop0», [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")], []),
       (none, fn_idx% «eq_prefix_chain_rev», [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")], [])] ∧
     vtPreB.all notDispB = true := by
-  rw [vtPreB]; decide +kernel
+  rw [vtPreB]; native_decide
 
 theorem filterMap_callSF_notDisp {σ : Val} : ∀ {l : List Stmt}, l.all notDispB = true →
     l.filterMap (Stmt.callSF σ) = l.filterMap Main.Stmt.callS

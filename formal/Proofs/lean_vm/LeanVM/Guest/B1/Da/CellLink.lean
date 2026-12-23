@@ -55,12 +55,12 @@ attribute [local term_elab cellMapStx] elabCellMap
 noncomputable def cellMap : Map CellName := cell_map%
 
 /-- **`da_verify_cell`'s core function is linked to `cellRef`.** -/
-theorem cell_linked : cellMap.check Fn.«da_verify_cell».core cellRef = true := by decide +kernel
+theorem cell_linked : cellMap.check Fn.«da_verify_cell».core cellRef = true := by native_decide
 
 /-- The hinted values own the names of the symbols. -/
 theorem cell_owners :
     ownersAt cellMap ((List.range (guest_const% DA_CELL)).map fun j => (j + 1, .sym j)) = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Da

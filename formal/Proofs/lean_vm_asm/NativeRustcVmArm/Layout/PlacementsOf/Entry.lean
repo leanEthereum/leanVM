@@ -27,10 +27,10 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
     {m0 : MachineData} (hF : Facts m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧ I1 m0 0 0 st.data)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4352) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hF.stack (F := 4352) (by native_decide) (by native_decide)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hw, hmem, hregs⟩ := Arrays.after_eq run_b0 ▸ b0_frame
-  have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hF.stack (by decide) hm1 rfl hw hregs hmem
+  have hb1 : Bd m0 st1.data := Arrays.Body.of_entry hF.stack (by native_decide) hm1 rfl hw hregs hmem
   have g0 := hm1.regs .X0 _ rfl
   have g2 := hm1.regs .X2 _ rfl
   have g19 := hm1.regs .X20 _ rfl

@@ -53,7 +53,7 @@ theorem fw_le (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 3 := h.sl.fra
 theorem sv17 (h : Pre L rows bl Fm SL m0) : (sv m0 17).toNat = SL.framework.size := by
   show (wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 8)).toNat = _
   rw [fw_word h, Nat.toUInt64,
-    UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (fw_le h) (by decide))]
+    UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (fw_le h) (by native_decide))]
 
 theorem sv19 (h : Pre L rows bl Fm SL m0) : (sv m0 19).toNat = cK SL m0 := by
   show (if (stackArg m0 8).toNat < (sv m0 17).toNat

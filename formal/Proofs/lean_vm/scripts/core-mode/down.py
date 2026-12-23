@@ -72,7 +72,7 @@ def tables(carried, up, own, kc, exp_by):
         t.append('/-- `%s` by function index. -/\nnoncomputable def %s : %s :=\n  %s\n\n' % (l, d, ty, ntab(es, val)))
     t.append('end\n\npublic section\n\n')
     for d, l, _, _, _ in tabs:
-        t.append('theorem %s_ok : tabOk %s %s id = true := by decide +kernel\n\n' % (d, l, d))
+        t.append('theorem %s_ok : tabOk %s %s id = true := by native_decide\n\n' % (d, l, d))
     t.append('end\n\nend LeanVM.Guest.Res\n')
     files[mod] = ''.join(t)
     mod = 'LeanVM.Guest.CoreMode.Gen.ExpCarryTab'

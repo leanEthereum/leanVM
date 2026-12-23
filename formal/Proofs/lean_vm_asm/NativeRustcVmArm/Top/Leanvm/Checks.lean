@@ -45,7 +45,7 @@ private theorem highMask (x : BitVec 64) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   have split : (x &&& 4294967295#64) ||| (x &&& 18446744069414584320#64) = x := by
     rw [← BitVec.and_or_distrib_left,
-      show 4294967295#64 ||| 18446744069414584320#64 = BitVec.allOnes 64 by decide,
+      show 4294967295#64 ||| 18446744069414584320#64 = BitVec.allOnes 64 by native_decide,
       BitVec.and_allOnes]
   have low : (x &&& 4294967295#64).toNat = x.toNat % 2 ^ 32 := by
     rw [BitVec.toNat_and, show (4294967295#64).toNat = 2 ^ 32 - 1 from rfl,
@@ -54,10 +54,10 @@ private theorem highMask (x : BitVec 64) :
   · intro h
     rw [h, BitVec.or_zero] at split
     rw [← split, low]
-    exact Nat.mod_lt _ (by decide)
+    exact Nat.mod_lt _ (by native_decide)
   · intro h
     have hl := BitVec.eq_of_toNat_eq (low.trans (Nat.mod_eq_of_lt h))
-    rw [← hl, BitVec.and_assoc, show 4294967295#64 &&& 18446744069414584320#64 = 0#64 by decide,
+    rw [← hl, BitVec.and_assoc, show 4294967295#64 &&& 18446744069414584320#64 = 0#64 by native_decide,
       BitVec.and_zero]
 
 private theorem beq0 (x : UInt64) : (x.toBitVec == 0#64) = decide (x = 0) := by
@@ -126,12 +126,12 @@ private theorem rejectAt {m : MachineData} {a : Entry.Areas} {bytes : List UInt8
 set_option hygiene false in
 local macro "entry_step" b:ident run:ident hpc:ident hm:ident : tactic => do
   let inf := Lean.mkIdent (b.getId.appendAfter "_in_code")
-  `(tactic| refine exec_at (hb hp $inf (by decide)) $run hwf $hpc $hm fun st hm hpc ↦ ?_)
+  `(tactic| refine exec_at (hb hp $inf (by native_decide)) $run hwf $hpc $hm fun st hm hpc ↦ ?_)
 
 set_option hygiene false in
 local macro "entry_reject" b:ident run:ident h:term : tactic => do
   let inf := Lean.mkIdent (b.getId.appendAfter "_in_code")
-  `(tactic| exact rejectAt (hb hp $inf (by decide)) $run hwf hpc hm rfl (by decide) rfl rfl $h)
+  `(tactic| exact rejectAt (hb hp $inf (by native_decide)) $run hwf hpc hm rfl (by native_decide) rfl rfl $h)
 
 /-- Follow the checks to rejection, or to the actual six-argument verifier call. -/
 public theorem checks (hp : Placed code k) {a : Entry.Areas} {bytes : List UInt8} {words : List UInt64}
@@ -236,12 +236,12 @@ public theorem checks (hp : Placed code k) {a : Entry.Areas} {bytes : List UInt8
       rw [hp.label label_12_at] at hpc
       have readReg : ∀ r o v, _ → _ → st.data.regs.getXReg r = v :=
         fun r o v hs hl ↦ UInt64.toBitVec_inj.mp ((hm.regs r (.load 0 o 8) hs).trans hl)
-      refine call st hpc ⟨cleanSaved hm hwf (by decide) rfl, hm.dmem_eq hwf rfl,
+      refine call st hpc ⟨cleanSaved hm hwf (by native_decide) rfl, hm.dmem_eq hwf rfl,
         readReg .X0 16 _ rfl l16, readReg .X1 24 _ rfl l24, ?_, readReg .X4 8 _ rfl l8,
-        readReg .X5 64 _ rfl l64, readReg .X9 32 _ rfl (ctxLoad (i := 4) (hin.pubWords 0 (by decide))),
-        readReg .X10 40 _ rfl (ctxLoad (i := 5) (hin.pubWords 1 (by decide))),
-        readReg .X11 48 _ rfl (ctxLoad (i := 6) (hin.pubWords 2 (by decide))),
-        readReg .X12 56 _ rfl (ctxLoad (i := 7) (hin.pubWords 3 (by decide)))⟩
+        readReg .X5 64 _ rfl l64, readReg .X9 32 _ rfl (ctxLoad (i := 4) (hin.pubWords 0 (by native_decide))),
+        readReg .X10 40 _ rfl (ctxLoad (i := 5) (hin.pubWords 1 (by native_decide))),
+        readReg .X11 48 _ rfl (ctxLoad (i := 6) (hin.pubWords 2 (by native_decide))),
+        readReg .X12 56 _ rfl (ctxLoad (i := 7) (hin.pubWords 3 (by native_decide)))⟩
         hchk (by omega) (cleanX30 hm rfl)
       rw [proofPtr]
       first | (rw [ite_eq_left he]; exact UInt64.toBitVec_inj.mp (hm.regs .X3 (.lit 1) rfl)) |

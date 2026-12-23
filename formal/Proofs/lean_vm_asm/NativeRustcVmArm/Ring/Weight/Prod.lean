@@ -51,7 +51,7 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
   have hF := match_frame h hf
   have hwF := wf_frame h hf
   have hA : (b7.take 2).IsInfixAt b7 0 := ⟨b7.drop 2, by simp⟩
-  have hkA := hb (show (b7.take 2).IsInfixAt code b7Offset from hA.trans b7_in_code (by decide)) (by decide) hp
+  have hkA := hb (show (b7.take 2).IsInfixAt code b7Offset from hA.trans b7_in_code (by native_decide)) (by native_decide) hp
   refine exec_then hkA run_b7_first hwF hF fun st0 hm0 hpc0 ↦ ?_
   have hf0 : WFr m0 st0.data := hf.ofBlock hF hm0 hwF rfl rfl rfl (fun _ hr ↦ False.elim (List.not_mem_nil hr))
   have hd0 : st0.data.dmem = m.dmem := hm0.dmem_eq hwF rfl
@@ -65,24 +65,24 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
   let rs := [(atF m0 912,80),(slotA m0 i,24),(atA m0.regs.X3 i,24)]
   have hq := h.2.2.2.1
   have hwf : (Env.ofMachine st0.data rs).WF := wf_three
-    (frame_win h hf0 (by decide) (by decide)) (frame_win h hf0 (by omega) (by decide))
-    (arg_win hf0 hq.1 (by omega) (by decide)) (scratchApart h hil)
-    (win_apart h hq.2 hq.1.2 (by omega) (by decide) (by decide)).symm
-    (win_apart h hq.2 hq.1.2 (by omega) (by decide) (by omega)).symm
+    (frame_win h hf0 (by native_decide) (by native_decide)) (frame_win h hf0 (by omega) (by native_decide))
+    (arg_win hf0 hq.1 (by omega) (by native_decide)) (scratchApart h hil)
+    (win_apart h hq.2 hq.1.2 (by omega) (by native_decide) (by native_decide)).symm
+    (win_apart h hq.2 hq.1.2 (by omega) (by native_decide) (by omega)).symm
   have hm : Match (Env.ofMachine st0.data rs) prodS st0.data :=
     match_ofMachine ⟨rfl,fun _ ↦ scratchAlign h,rfl,nofun,rfl,nofun,trivial⟩ (scratchSP hf0)
       ⟨by change (st0.data.regs.getXReg .X22).toBitVec = slotA m0 i + 0#64
-          rw [preserve0 .X22 (by decide),BitVec.add_zero]; exact hI.pw,
+          rw [preserve0 .X22 (by native_decide),BitVec.add_zero]; exact hI.pw,
        by change (st0.data.regs.getXReg .X29).toBitVec = atA m0.regs.X3 i + 0#64
-          rw [preserve0 .X29 (by decide),BitVec.add_zero]; exact hI.q,trivial⟩ trivial trivial trivial
+          rw [preserve0 .X29 (by native_decide),BitVec.add_zero]; exact hI.q,trivial⟩ trivial trivial trivial
   simp only [PcOk] at hpc0
   have hB : (b7.drop 2).IsInfixAt b7 2 := ⟨[], by simp⟩
-  have hkB := hb (hB.trans b7_in_code (by decide)) (by decide) hp
+  have hkB := hb (hB.trans b7_in_code (by native_decide)) (by native_decide) hp
   rw [show k+b7Offset+(b7.take 2).length = k+(b7Offset+2) by rw [Nat.add_assoc]; rfl] at hpc0
   refine exec_at hkB run_b7_rest hwf hpc0 hm fun st hm' hpc ↦ ?_
-  have hW : ∀ w ∈ (after (b7.drop 2) prodS).mem, w.r = 0 ∧ w.off+w.n ≤ 80 := by decide +kernel
-  have hf' := blockFr h hf0 hm hm' hwf rfl (r := 0) (lo := 912) rfl (by decide) (by decide) hW
-  have hs' := blockSame h hm' hwf (r := 0) (lo := 912) rfl (by decide) hW
+  have hW : ∀ w ∈ (after (b7.drop 2) prodS).mem, w.r = 0 ∧ w.off+w.n ≤ 80 := by native_decide
+  have hf' := blockFr h hf0 hm hm' hwf rfl (r := 0) (lo := 912) rfl (by native_decide) (by native_decide) hW
+  have hs' := blockSame h hm' hwf (r := 0) (lo := 912) rfl (by native_decide) hW
   have e0 : st.data.regs.X0.toBitVec = atF m0 904 := by
     change (st.data.regs.getXReg .X0).toBitVec = _
     rw [hm'.regs .X0 (.ptr 0 (-8)) rfl]
@@ -98,8 +98,8 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
     exact atF_add 912 56
   have harg1 : EWAt st.data.dmem (atF m0 928) (prodPart P (qL m0) c i) := by
     rw [← atF_add 912 16]
-    apply ew_write hm' (r := 0) (o := 16) rfl (by decide) (s₀ := .reg .X8)
-      (s₁ := .load 0 0 8) (s₂ := .load 0 8 8) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    apply ew_write hm' (r := 0) (o := 16) rfl (by native_decide) (s₀ := .reg .X8)
+      (s₁ := .load 0 0 8) (s₂ := .load 0 8 8) (by native_decide) (by native_decide) (by native_decide)
     · exact hx8
     · apply load_word (env := Env.ofMachine st0.data rs) (r := 0) (off := 0)
       change NativeRustcVm.WordAt st0.data.dmem (atF m0 912 + BitVec.ofNat 64 0) _
@@ -116,11 +116,11 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
   have pq : rs[2]? = some (atA m0.regs.X3 i,24) := rfl
   have harg2 : EWAt st.data.dmem (atF m0 968) (1 + P.getD i 0 + (qL m0).getD i 0) := by
     rw [← atF_add 912 56]
-    apply ew_write hm' (r := 0) (o := 56) rfl (by decide)
+    apply ew_write hm' (r := 0) (o := 56) rfl (by native_decide)
       (s₀ := .bin .eor .W64 (.bin .eor .W64 (.load 1 0 8) (.load 2 0 8)) (.lit 1))
       (s₁ := .bin .eor .W64 (.load 2 8 8) (.load 1 8 8))
       (s₂ := .bin .eor .W64 (.load 2 16 8) (.load 1 16 8))
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
     · have hp0 := load_c0 (m := st0.data) pp 0
       have hq0 := load_c0 (m := st0.data) pq 0
       rw [NativeRustcVm.addr_add_zero,hpv] at hp0
@@ -147,12 +147,12 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
       rw [BitVec.zero_xor,BitVec.xor_comm]
   have hpre : EWMulPre st.data := by
     unfold EWMulPre; rw [e0,e1,e2]
-    exact ⟨hf'.stackOk h.1 (by decide) (by decide), frame_win h hf' (by decide) (by decide),
-      apartCall h hf' (by decide) (by decide), frame_win h hf' (by decide) (by decide),
-      apartCall h hf' (by decide) (by decide), frame_win h hf' (by decide) (by decide),
-      apartCall h hf' (by decide) (by decide)⟩
-  refine Fr.leafIn hf' (hN h) (N' := ewMulStack) (lo := 904) (n := 24) (by decide) (by decide)
-    keep_nil (by decide) (fun _ h ↦ h.elim) hmul hpc hpre ?_ fun m2 hf2 hpost hcs ↦ ?_
+    exact ⟨hf'.stackOk h.1 (by native_decide) (by native_decide), frame_win h hf' (by native_decide) (by native_decide),
+      apartCall h hf' (by native_decide) (by native_decide), frame_win h hf' (by native_decide) (by native_decide),
+      apartCall h hf' (by native_decide) (by native_decide), frame_win h hf' (by native_decide) (by native_decide),
+      apartCall h hf' (by native_decide) (by native_decide)⟩
+  refine Fr.leafIn hf' (hN h) (N' := ewMulStack) (lo := 904) (n := 24) (by native_decide) (by native_decide)
+    keep_nil (by native_decide) (fun _ h ↦ h.elim) hmul hpc hpre ?_ fun m2 hf2 hpost hcs ↦ ?_
   · intro _ hq
     refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ hq.elim ?_ Or.inl, hq.2.2⟩
     intro hq
@@ -169,31 +169,31 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
     rw [prodPart_succ hl hq]
     simp [Array.getD,hl,hq]
   rw [← hmulEq] at hprod
-  have hsm := callSame h hf' (o := 904) (n := 24) (by decide) (by decide : 1088 + ewMulStack ≤ ringWeightStack)
+  have hsm := callSame h hf' (o := 904) (n := 24) (by native_decide) (by decide : 1088 + ewMulStack ≤ ringWeightStack)
     (e0 ▸ hpost.2.1)
   have reg2 (r : XReg) (hcs' : calleeSaved r = true) (hr : r ≠ .X8) (v : Sym)
       (h0 : prodS.reg r = some v) (h1 : (after (b7.drop 2) prodS).reg r = some v) :
       m2.regs.getXReg r = m.regs.getXReg r := by
     rw [hcs r hcs', Match.reg_eq hm hm' h0 h1, preserve0 r hr]
-  have h20 : m2.regs.X20 = m.regs.X20 := reg2 .X20 rfl (by decide) (.reg .X20) rfl rfl
-  have h23 : m2.regs.X23 = m.regs.X23 := reg2 .X23 rfl (by decide) (.reg .X23) rfl rfl
-  have h24 : m2.regs.X24 = m.regs.X24 := reg2 .X24 rfl (by decide) (.reg .X24) rfl rfl
-  have h26 : m2.regs.X26 = m.regs.X26 := reg2 .X26 rfl (by decide) (.reg .X26) rfl rfl
-  have h28 : m2.regs.X28 = m.regs.X28 := reg2 .X28 rfl (by decide) (.reg .X28) rfl rfl
+  have h20 : m2.regs.X20 = m.regs.X20 := reg2 .X20 rfl (by native_decide) (.reg .X20) rfl rfl
+  have h23 : m2.regs.X23 = m.regs.X23 := reg2 .X23 rfl (by native_decide) (.reg .X23) rfl rfl
+  have h24 : m2.regs.X24 = m.regs.X24 := reg2 .X24 rfl (by native_decide) (.reg .X24) rfl rfl
+  have h26 : m2.regs.X26 = m.regs.X26 := reg2 .X26 rfl (by native_decide) (.reg .X26) rfl rfl
+  have h28 : m2.regs.X28 = m.regs.X28 := reg2 .X28 rfl (by native_decide) (.reg .X28) rfl rfl
   have h22 : m2.regs.X22.toBitVec = slotA m0 i := by
     change (m2.regs.getXReg .X22).toBitVec = _
-    rw [reg2 .X22 rfl (by decide) (.ptr 1 0) rfl rfl]; exact hI.pw
+    rw [reg2 .X22 rfl (by native_decide) (.ptr 1 0) rfl rfl]; exact hI.pw
   have h29 : m2.regs.X29.toBitVec = atA m0.regs.X3 i := by
     change (m2.regs.getXReg .X29).toBitVec = _
-    rw [reg2 .X29 rfl (by decide) (.ptr 2 0) rfl rfl]; exact hI.q
+    rw [reg2 .X29 rfl (by native_decide) (.ptr 2 0) rfl rfl]; exact hI.q
   have h27 : m2.regs.X27.toBitVec = BitVec.ofNat 64 (limit m0-i) := by
     change (m2.regs.getXReg .X27).toBitVec = _
-    rw [reg2 .X27 rfl (by decide) (.reg .X27) rfl rfl]; exact hI.n
+    rw [reg2 .X27 rfl (by native_decide) (.reg .X27) rfl rfl]; exact hI.n
   have hargs : Meta m0 m2 := by
-    have h0 : Meta m0 st0.data := ⟨(preserve0 .X20 (by decide)).trans hI.args.x20,
+    have h0 : Meta m0 st0.data := ⟨(preserve0 .X20 (by native_decide)).trans hI.args.x20,
       hd0.symm ▸ hI.args.bytes, hd0.symm ▸ hI.args.count⟩
-    have h1 : Meta m0 st.data := h0.frame (reg_of hm' (r := .X20) (v := .reg .X20) rfl rfl) hs' (by decide)
-    exact h1.frame (hcs .X20 rfl) hsm (by decide)
+    have h1 : Meta m0 st.data := h0.frame (reg_of hm' (r := .X20) (v := .reg .X20) rfl rfl) hs' (by native_decide)
+    exact h1.frame (hcs .X20 rfl) hsm (by native_decide)
   have hpow : PowAt m0 m2.dmem (P.getD · 0) := fun j hj ↦
     hsm.ew (hs'.ew (hd0.symm ▸ hI.powers j hj) (by omega) (.inl (by omega))) (by omega) (.inl (by omega))
   refine exec_then (hb b8_in_code (by simp [b8]) hp) run_b8 (Env.wf_nil m2) (match_regs m2) fun st3 hm3 hpc3 ↦ ?_
@@ -212,7 +212,7 @@ private theorem stepProduct (hp : Placed code k) (h : RingWeightPre m0) (hmul : 
       decide (i+1 ≠ limit m0) := by
     simp only [SBool.eval,CmpOp.apply,low_W64,Sym.eval,Env.ofMachine_regs]
     change Bool.not (m2.regs.X27.toBitVec == BitVec.ofNat 64 1) = _
-    rw [h27,beq_nat (by omega) (by decide)]
+    rw [h27,beq_nat (by omega) (by native_decide)]
     by_cases he : i+1 = limit m0 <;> simp [he,show limit m0-i = 1 ↔ i+1 = limit m0 by omega]
   simp only [PcOk,hc',decide_eq_true_eq] at hpc3
   by_cases he : i+1 = limit m0

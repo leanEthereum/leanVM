@@ -288,15 +288,15 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       logG_gen_pow (show 24 * m.nc < 2 ^ 64 - 1 by omega), logG_gen_pow (show m.nc + 1 < 2 ^ 64 - 1 by omega)]
     rfl
   -- the pointers
-  have o53 : σ (.n (val% «main» "lx_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 0 0 := by rw [hO (by decide)]; rfl
-  have o56 : σ (.n (val% «main» "lean_sphincs_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 1 0 := by rw [hO (by decide)]; rfl
-  have o67 : σ (.n (val% «main» "cover")) = gen ^ (Memory.bases b0 (mSizes d)).getD 2 0 := by rw [hO (by decide)]; rfl
-  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by decide)]; rfl
-  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by decide)]; rfl
-  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by decide)]; rfl
-  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by decide)]; rfl
-  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by decide)]; rfl
-  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by decide)]; rfl
+  have o53 : σ (.n (val% «main» "lx_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 0 0 := by rw [hO (by native_decide)]; rfl
+  have o56 : σ (.n (val% «main» "lean_sphincs_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 1 0 := by rw [hO (by native_decide)]; rfl
+  have o67 : σ (.n (val% «main» "cover")) = gen ^ (Memory.bases b0 (mSizes d)).getD 2 0 := by rw [hO (by native_decide)]; rfl
+  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by native_decide)]; rfl
+  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by native_decide)]; rfl
+  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by native_decide)]; rfl
+  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by native_decide)]; rfl
+  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by native_decide)]; rfl
+  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by native_decide)]; rfl
   have hbuf : (allocDsts (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
         (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
@@ -339,7 +339,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       ownData cert fp b0 fn_idx% «main» (mSizes d) es ((Memory.bases b0 (mSizes d)).getD j 0 + k) :=
     fun j hj k hk => Or.inl ⟨_, hzip j hj, by simp only; omega, by simp only; omega⟩
   -- the callees
-  have o49 : σ (.n (val% «main» "g_squares")) = gen ^ etB fs (mK0 d fs fp) := by rw [hO (by decide)]; rfl
+  have o49 : σ (.n (val% «main» "g_squares")) = gen ^ etB fs (mK0 d fs fp) := by rw [hO (by native_decide)]; rfl
   have hExp : ExpTables rd (gen ^ etB fs (mK0 d fs fp)) ∧ ExpWinTab rd (gen ^ etB fs (mK0 d fs fp)) ∧
       ExpSplitTab rd (gen ^ etB fs (mK0 d fs fp)) :=
     expTables_of_reads (reads_of_memL' hLe List.mem_cons_self)
@@ -397,24 +397,24 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g377, fun _ => ⟨?_, ?_⟩, rfl,
         taken_eq (by omega) hv.g380, fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]"))] = _
-        rw [hO (by decide), hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide)]; rfl
       · rw [(q1 rfl).1]; show [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] = _
-        rw [hO (by decide), hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide)]; rfl
       · show [σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "meta[3]"))] = _
-        rw [hO (by decide), hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide)]; rfl
       · rw [(q2 rfl).1]; show [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))] = _
-        rw [hO (by decide), hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide)]; rfl
       · show [σ (.n (val% «main» "s38#2")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]"))] = _
-        rw [hv.g62, hO (by decide), hO (by decide), hO (by decide)]; rfl
+        rw [hv.g62, hO (by native_decide), hO (by native_decide), hO (by native_decide)]; rfl
       · rw [(q3 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s39#2")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "meta[3]"))] = _
-        rw [hv.g65, hO (by decide), hO (by decide), hO (by decide)]; rfl
+        rw [hv.g65, hO (by native_decide), hO (by native_decide), hO (by native_decide)]; rfl
       · rw [(q4 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s43#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] = _
-        rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide)]; rfl
+        rw [hv.g378, hO (by native_decide), hv.v40, hO (by native_decide), hO (by native_decide)]; rfl
       · rw [(q5 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s44#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "s44#4"))] = _
-        rw [hv.g381, hO (by decide), hv.v41, hv.v67, hO (by decide), hO (by decide), hv.w44]; rfl
+        rw [hv.g381, hO (by native_decide), hv.v41, hv.v67, hO (by native_decide), hO (by native_decide), hv.w44]; rfl
       · rw [(q6 (by assumption)).1]; rfl
     · split
       · rename_i hnd1
@@ -427,7 +427,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         · show [σ (.n (val% «main» "s47.t.s0#4"))] = _
           rw [hv.wDa]
         · rw [(r1 rfl).1]; show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] = _
-          rw [hO (by decide), hO (by decide), hO (by decide)]
+          rw [hO (by native_decide), hO (by native_decide), hO (by native_decide)]
           have hl4 := hb.daR hnd1
           obtain ⟨x0, u0, h0', l0⟩ := exists_of_length_succ hl4
           obtain ⟨x1, u1, rfl, l1⟩ := exists_of_length_succ l0
@@ -444,15 +444,15 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "s53#2")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
           σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))] = _
-        rw [hv.g435, hO (by decide), hO (by decide), hO (by decide), hO (by decide), hv.v40,
-          hO (by decide), hv.v67, hv.v41, hO (by decide), hO (by decide), hO (by decide),
-          hO (by decide), hO (by decide)]
+        rw [hv.g435, hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hv.v40,
+          hO (by native_decide), hv.v67, hv.v41, hO (by native_decide), hO (by native_decide), hO (by native_decide),
+          hO (by native_decide), hO (by native_decide)]
         rfl
       · rw [(r5 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s55#2")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
           σ (.n (val% «main» "child_fresh"))] = _
-        rw [hv.g107, hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
-          hO (by decide)]
+        rw [hv.g107, hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide),
+          hO (by native_decide)]
         rfl
       · rw [(r6 (by assumption)).1]; rfl
     · split
@@ -468,16 +468,16 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         obtain ⟨r6, -⟩ := hoD
         refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
         · show [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "defer_stmt"))] = _
-          rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide)]; rfl
+          rw [hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide)]; rfl
         · rw [(r6 rfl).1]; rfl
     · obtain ⟨r7, -⟩ := hoE
       refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1")), σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1")), σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3")),
           σ (.n (val% «main» "defer_stmt"))] = _
-        rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
-          hO (by decide), hv.r476, hv.r477, hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide),
+          hO (by native_decide), hv.r476, hv.r477, hO (by native_decide)]; rfl
       · rw [(r7 rfl).1]; show [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = _
-        rw [hO (by decide), hO (by decide)]; rfl
+        rw [hO (by native_decide), hO (by native_decide)]; rfl
   -- the placed relation
   have hbase : fp + fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN) =
       etB fs (mK0 d fs fp) + lit% B1.expTabN := by simp only [etB, mK0]; omega

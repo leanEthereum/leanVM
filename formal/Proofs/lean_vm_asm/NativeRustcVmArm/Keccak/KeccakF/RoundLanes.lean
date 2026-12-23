@@ -64,7 +64,7 @@ theorem body_lanes [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩⟩
   all_goals first
     | refine (hm.regs _ _ rfl).trans ?_
-    | refine wordAt_of_eq (wordAt_write hm hb (by decide) rfl) ?_
+    | refine wordAt_of_eq (wordAt_write hm hb (by native_decide) rfl) ?_
   all_goals
     clear hm
     simp only [Sym.eval, eor64, bic64, ror64]

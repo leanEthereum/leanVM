@@ -69,7 +69,7 @@ theorem calls_ne_main {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) 
   rw [List.getElem?_eq_getElem hj] at h
   simpa using List.all_eq_true.mp h c.f hcc
 
-private theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by decide +kernel
+private theorem idxOf_main : idxOf fn_idx% «main» = some 1 := by native_decide
 
 theorem idx_one_iff {f : FnId} {j : ℕ} (hj : idxOf f = some j) : j = 1 ↔ f = fn_idx% «main» := by
   constructor
@@ -77,7 +77,7 @@ theorem idx_one_iff {f : FnId} {j : ℕ} (hj : idxOf f = some j) : j = 1 ↔ f =
     obtain ⟨i, hi1, hi, hn, -⟩ := fn_of_idx hj
     obtain rfl : i = 0 := by omega
     subst hn
-    exact (by decide +kernel : ∀ h : 0 < coreProgram.length, (coreProgram[0]'h).id = fn_idx% «main») hi
+    exact (by native_decide : ∀ h : 0 < coreProgram.length, (coreProgram[0]'h).id = fn_idx% «main») hi
   · rintro rfl
     rw [idxOf_main] at hj
     exact (Option.some.inj hj).symm
@@ -278,7 +278,7 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
         rw [hget]
         exact (hcf i').1 c kfp hc hkfp ht
       have hjt : JumpTables L := jumpTables_cover hH.toHonest hL hname
-      have hκ : logMem (T.total fs) ≤ 32 := hH.toHonest.logMem_le.trans (by decide)
+      have hκ : logMem (T.total fs) ≤ 32 := hH.toHonest.logMem_le.trans (by native_decide)
       have hmain : i + 1 = 1 → I.fp = 0 := fun h1' =>
         hm (by rw [hti]; exact (idx_one_iff hj).mp h1')
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run (i + 1) (by omega) hlt L hκ (End.jtHolds_of hjt) hjt

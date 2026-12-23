@@ -53,7 +53,7 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 theorem l5_params : (coreProgram.getD idx% «main_loop4» default).params = (List.range 14).map V.n
     := by
-  decide +kernel
+  native_decide
 
 /-- `main_loop4`'s stores. -/
 def l5S : List Atom :=
@@ -76,7 +76,7 @@ def l5COk : Bool :=
     decide (a = .touch (.n (val% «main_loop4» "s6#0")) (.n (val% «main_loop4» "child_meta[1]")))) &&
   l5Calls.all (fun c => l5Pre.any (stmtEqb · c))
 
-theorem l5c_ok : l5COk = true := by decide +kernel
+theorem l5c_ok : l5COk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.Main
@@ -196,15 +196,15 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have mul' : ∀ {d x y : ℕ}, x < d → y < d → decide (Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn l5Pre) = true →
       σ (.n d) = σ (.n x) * σ (.n y) := fun hx hy h => good_mul hx hy (hmem _ h)
   have v16 : σ (.n (val% «main_loop4» "base~0")) = written * gen ^ c := by
-    rw [mul' (d := (val% «main_loop4» "base~0")) (x := (val% «main_loop4» "written")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel), p2, e0]
-  have hS17 : Atom.load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 ∉ l5S := by decide
+    rw [mul' (d := (val% «main_loop4» "base~0")) (x := (val% «main_loop4» "written")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide), p2, e0]
+  have hS17 : Atom.load (.n (val% «main_loop4» "base")) (.n (val% «main_loop4» "base~0")) 0 ∉ l5S := by native_decide
   have v17 : σ (.n (val% «main_loop4» "base")) = base := by
-    rw [good_load hS17 (hmem _ (by decide +kernel)), v16, Digest.rdAt_of_load hbase]
-  have hmeta := hmem (.hint (.witness "child_meta" (.stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]))) (by decide +kernel)
+    rw [good_load hS17 (hmem _ (by native_decide)), v16, Digest.rdAt_of_load hbase]
+  have hmeta := hmem (.hint (.witness "child_meta" (.stack [.n (val% «main_loop4» "child_meta[0]"), .n (val% «main_loop4» "child_meta[1]")]))) (by native_decide)
   have v18 : σ (.n (val% «main_loop4» "child_meta[0]")) = gen ^ ex := hmeta (.n (val% «main_loop4» "child_meta[0]")) (by simp)
   have v19 : σ (.n (val% «main_loop4» "child_meta[1]")) = gen ^ es := hmeta (.n (val% «main_loop4» "child_meta[1]")) (by simp)
   have v28 : σ (.n (val% «main_loop4» "nsub_g")) = gen ^ ex * gen ^ es := by
-    rw [mul' (d := (val% «main_loop4» "nsub_g")) (x := (val% «main_loop4» "child_meta[0]")) (y := (val% «main_loop4» "child_meta[1]")) (by omega) (by omega) (by decide +kernel), v18, v19]
+    rw [mul' (d := (val% «main_loop4» "nsub_g")) (x := (val% «main_loop4» "child_meta[0]")) (y := (val% «main_loop4» "child_meta[1]")) (by omega) (by omega) (by native_decide), v18, v19]
   have hcall : ∀ s ∈ l5Calls, GoodS rd l5S w σ s := by
     intro s hs
     obtain ⟨t, ht, he⟩ := List.any_eq_true.mp (hcalls s hs)
@@ -220,34 +220,34 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have v44 : σ (.n (val% «main_loop4» "pi_0")) = p0 := hsd.1
   have v45 : σ (.n (val% «main_loop4» "pi_1")) = p1 := hsd.2
   have v31 : σ (.n (val% «main_loop4» "cs_0~2")) = base * gen ^ ex := by
-    rw [mul' (d := (val% «main_loop4» "cs_0~2")) (x := (val% «main_loop4» "base")) (y := (val% «main_loop4» "child_meta[0]")) (by omega) (by omega) (by decide +kernel), v17, v18]
-  have v34 := mul' (d := (val% «main_loop4» "carried~0")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel)
-  have v35 := mul' (d := (val% «main_loop4» "carried~1")) (x := (val% «main_loop4» "carried~0")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel)
-  have v36 := mul' (d := (val% «main_loop4» "carried~2")) (x := (val% «main_loop4» "carried~1")) (y := (val% «main_loop4» "carried~1")) (by omega) (by omega) (by decide +kernel)
-  have v37 := mul' (d := (val% «main_loop4» "carried~3")) (x := (val% «main_loop4» "carried~2")) (y := (val% «main_loop4» "carried~2")) (by omega) (by omega) (by decide +kernel)
-  have v38 := mul' (d := (val% «main_loop4» "carried~4")) (x := (val% «main_loop4» "carried~3")) (y := (val% «main_loop4» "carried~3")) (by omega) (by omega) (by decide +kernel)
-  have v39' := mul' (d := (val% «main_loop4» "carried")) (x := (val% «main_loop4» "child_carried")) (y := (val% «main_loop4» "carried~4")) (by omega) (by omega) (by decide +kernel)
-  have v40 := mul' (d := (val% «main_loop4» "child_da~0")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel)
-  have v41' := mul' (d := (val% «main_loop4» "child_da")) (x := (val% «main_loop4» "da_digests")) (y := (val% «main_loop4» "child_da~0")) (by omega) (by omega) (by decide +kernel)
-  have v46 := mul' (d := (val% «main_loop4» "pi")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel)
-  have v47' := mul' (d := (val% «main_loop4» "s16#0")) (x := (val% «main_loop4» "child_pi")) (y := (val% «main_loop4» "pi")) (by omega) (by omega) (by decide +kernel)
-  have v48' := mul' (d := (val% «main_loop4» "s17#0")) (x := (val% «main_loop4» "child_pi")) (y := (val% «main_loop4» "pi")) (by omega) (by omega) (by decide +kernel)
-  have v55 := mul' (d := (val% «main_loop4» "s18#0")) (x := (val% «main_loop4» "base")) (y := (val% «main_loop4» "nsub_g")) (by omega) (by omega) (by decide +kernel)
-  have v56' := mul' (d := (val% «main_loop4» "s18#1")) (x := (val% «main_loop4» "written")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by decide +kernel)
-  have v58 := mul' (d := (val% «main_loop4» "s20#1")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "s20#0")) (by omega) (by omega) (by decide +kernel)
-  have v61' := mul' (d := (val% «main_loop4» "s20#4")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "s20#3")) (by omega) (by omega) (by decide +kernel)
-  have v57 : σ (.n (val% «main_loop4» "s20#0")) = word 2 0 := hmem (.const (.n (val% «main_loop4» "s20#0")) (word 2 0)) (by decide +kernel)
-  have v60 : σ (.n (val% «main_loop4» "s20#3")) = word 2 0 := hmem (.const (.n (val% «main_loop4» "s20#3")) (word 2 0)) (by decide +kernel)
-  have v59 : σ (.n (val% «main_loop4» "s20#2")) = σ (.n (val% «main_loop4» "s20#1")) + σ (.n (val% «main_loop4» "bound")) := hmem (.add (.n (val% «main_loop4» "s20#2")) (.n (val% «main_loop4» "s20#1")) (.n (val% «main_loop4» "bound"))) (by decide +kernel)
+    rw [mul' (d := (val% «main_loop4» "cs_0~2")) (x := (val% «main_loop4» "base")) (y := (val% «main_loop4» "child_meta[0]")) (by omega) (by omega) (by native_decide), v17, v18]
+  have v34 := mul' (d := (val% «main_loop4» "carried~0")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide)
+  have v35 := mul' (d := (val% «main_loop4» "carried~1")) (x := (val% «main_loop4» "carried~0")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide)
+  have v36 := mul' (d := (val% «main_loop4» "carried~2")) (x := (val% «main_loop4» "carried~1")) (y := (val% «main_loop4» "carried~1")) (by omega) (by omega) (by native_decide)
+  have v37 := mul' (d := (val% «main_loop4» "carried~3")) (x := (val% «main_loop4» "carried~2")) (y := (val% «main_loop4» "carried~2")) (by omega) (by omega) (by native_decide)
+  have v38 := mul' (d := (val% «main_loop4» "carried~4")) (x := (val% «main_loop4» "carried~3")) (y := (val% «main_loop4» "carried~3")) (by omega) (by omega) (by native_decide)
+  have v39' := mul' (d := (val% «main_loop4» "carried")) (x := (val% «main_loop4» "child_carried")) (y := (val% «main_loop4» "carried~4")) (by omega) (by omega) (by native_decide)
+  have v40 := mul' (d := (val% «main_loop4» "child_da~0")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide)
+  have v41' := mul' (d := (val% «main_loop4» "child_da")) (x := (val% «main_loop4» "da_digests")) (y := (val% «main_loop4» "child_da~0")) (by omega) (by omega) (by native_decide)
+  have v46 := mul' (d := (val% «main_loop4» "pi")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide)
+  have v47' := mul' (d := (val% «main_loop4» "s16#0")) (x := (val% «main_loop4» "child_pi")) (y := (val% «main_loop4» "pi")) (by omega) (by omega) (by native_decide)
+  have v48' := mul' (d := (val% «main_loop4» "s17#0")) (x := (val% «main_loop4» "child_pi")) (y := (val% «main_loop4» "pi")) (by omega) (by omega) (by native_decide)
+  have v55 := mul' (d := (val% «main_loop4» "s18#0")) (x := (val% «main_loop4» "base")) (y := (val% «main_loop4» "nsub_g")) (by omega) (by omega) (by native_decide)
+  have v56' := mul' (d := (val% «main_loop4» "s18#1")) (x := (val% «main_loop4» "written")) (y := (val% «main_loop4» "xc")) (by omega) (by omega) (by native_decide)
+  have v58 := mul' (d := (val% «main_loop4» "s20#1")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "s20#0")) (by omega) (by omega) (by native_decide)
+  have v61' := mul' (d := (val% «main_loop4» "s20#4")) (x := (val% «main_loop4» "xc")) (y := (val% «main_loop4» "s20#3")) (by omega) (by omega) (by native_decide)
+  have v57 : σ (.n (val% «main_loop4» "s20#0")) = word 2 0 := hmem (.const (.n (val% «main_loop4» "s20#0")) (word 2 0)) (by native_decide)
+  have v60 : σ (.n (val% «main_loop4» "s20#3")) = word 2 0 := hmem (.const (.n (val% «main_loop4» "s20#3")) (word 2 0)) (by native_decide)
+  have v59 : σ (.n (val% «main_loop4» "s20#2")) = σ (.n (val% «main_loop4» "s20#1")) + σ (.n (val% «main_loop4» "bound")) := hmem (.add (.n (val% «main_loop4» "s20#2")) (.n (val% «main_loop4» "s20#1")) (.n (val% «main_loop4» "bound"))) (by native_decide)
   have h24 : σ (.n (val% «main_loop4» "carried~4")) = gen ^ (24 * c) := by
     rw [v38, v37, v36, v35, v34, e0, mul_comm 24 c, pow_mul]; ring
   have v41 : σ (.n (val% «main_loop4» "child_da")) = dadig * (gen ^ c * gen ^ c) := by rw [v41', v40, p10, e0]
-  have hS42 : Atom.load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0 ∉ l5S := by decide
-  have hS43 : Atom.load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1 ∉ l5S := by decide
+  have hS42 : Atom.load (.n (val% «main_loop4» "pi_0~2")) (.n (val% «main_loop4» "child_da")) 0 ∉ l5S := by native_decide
+  have hS43 : Atom.load (.n (val% «main_loop4» "pi_0~3")) (.n (val% «main_loop4» "child_da")) 1 ∉ l5S := by native_decide
   have v42 : σ (.n (val% «main_loop4» "pi_0~2")) = d0 := by
-    rw [good_load hS42 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda0]
+    rw [good_load hS42 (hmem _ (by native_decide)), v41, Digest.rdAt_of_load hda0]
   have v43 : σ (.n (val% «main_loop4» "pi_0~3")) = d1 := by
-    rw [good_load hS43 (hmem _ (by decide +kernel)), v41, Digest.rdAt_of_load hda1]
+    rw [good_load hS43 (hmem _ (by native_decide)), v41, Digest.rdAt_of_load hda1]
   -- the atoms but the stores, then the stores
   have hat : ∀ a ∈ atomsIn l5Pre, a.Holds rd σ := by
     refine atoms_holds_stores (S := l5S) (w := w) hg

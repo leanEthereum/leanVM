@@ -4,6 +4,8 @@ public import NativeRustcVmArm.Bus.Common
 public import NativeRustcVmArm.Sumcheck.Ctx
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVmArm.Transcript.Glue
+public meta import NativeRustcVm.Bus.Rep
+public meta import NativeRustcVmArm.Spec.Transcript
 
 /-!
 # The GKR walk's proofs: what they share
@@ -286,7 +288,7 @@ theorem inRange_add_iff {a : BitVec 64} {n j : Nat} (hj : j < 2 ^ 64) :
 
 /-- Bit `0` of `okWord b`'s low half is `b`. -/
 theorem okWord_bit (b : Bool) : (low .W32 (okWord b).toBitVec).getLsbD 0 = b := by
-  cases b <;> decide
+  cases b <;> native_decide
 
 /-- A register a block set to a register's value. -/
 theorem reg_of [Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
@@ -307,7 +309,7 @@ theorem gkrStateWAt_keep {d d' : DataMem} {p : BitVec 64} {g : NativeVm.Model.Gk
     (hR : ∀ q, R q → ¬InRange p NativeRustcVm.Bus.gkrStateBytes q) :
     NativeRustcVm.Bus.GkrStateWAt d' p g := by
   have hin : ∀ o, o < 1592 → ¬R (p + BitVec.ofNat 64 o) := fun o ho hr ↦
-    hR _ hr (NativeRustcVm.inRange_add ho (by decide))
+    hR _ hr (NativeRustcVm.inRange_add ho (by native_decide))
   obtain ⟨hsz, hv, hl, hw, he⟩ := h
   refine ⟨hsz, NativeRustcVm.BytesAt.of_sameOutside hv hs fun i hi ↦ hin i ?_, hl,
     NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦ ?_,

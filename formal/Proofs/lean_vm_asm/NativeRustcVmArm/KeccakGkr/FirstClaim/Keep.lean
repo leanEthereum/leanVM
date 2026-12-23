@@ -54,7 +54,7 @@ theorem local_same (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 s
     · unfold stackBelow at h'
       rw [hb.sp] at h'
       exact not_inRange_below (by omega) h'
-    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 1344 by omega) h'
+    · exact slot_not hpre.1 (by native_decide) (wsOff hpre) (show o + i < 1344 by omega) h'
     · unfold InRange at h'
       rw [show fbA m0 + BitVec.ofNat 64 (o + i) - (fbA m0 + BitVec.ofNat 64 o') =
         BitVec.ofNat 64 (o + i) - BitVec.ofNat 64 o' by bv_omega, BitVec.toNat_sub,
@@ -127,7 +127,7 @@ theorem w_keep_out (hpre : FirstClaimPre inst segment output m0) {d d' : DataMem
     (hs : SameOutside d d' R) (hR : ∀ p, R p → InRange (outA m0) (8 + claimBytes) p) :
     ElemsAt d' (wtsA m0) f 1600 := by
   have hA := pre_areas hpre
-  have hap := Areas.apart_ws hA (i := 1) (j := 0) (by simp) (by simp) (by decide)
+  have hap := Areas.apart_ws hA (i := 1) (j := 0) (by simp) (by simp) (by native_decide)
   simp only [wsOf, List.getElem_cons_succ, List.getElem_cons_zero] at hap
   have hwok : (wtsA m0).toNat + 38400 ≤ 2 ^ 64 :=
     (Areas.ok hA (Or.inl (show (⟨wtsA m0, weightsBytes⟩ : Region) ∈ wsOf m0 by simp))).2

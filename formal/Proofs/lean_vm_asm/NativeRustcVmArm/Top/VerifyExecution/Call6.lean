@@ -65,10 +65,10 @@ theorem call6 (hp : Placed code k)
     Eventually (step1 Host.exe) (Done a m0
       ((walkPublic (progOf m0 m0.regs.X1 m0.regs.X2) P bus L rate ood
         (cs ++ tableColumnClaims ev) ev).run s)) st := by
-  have hN : tableColumnClaimsStack ≤ 17984 := by decide
+  have hN : tableColumnClaimsStack ≤ 17984 := by native_decide
   have hsz := NativeRustcVm.Top.tableColumnClaims_size hsh.1 fun t ht ↦ (hsh.2 t ht).1
   have hfits : cs.size + (tableColumnClaims ev).size ≤ claimCap := by
-    rw [hcs, hsz]; decide
+    rw [hcs, hsz]; native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb10 hp) run_b10 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b10 (by simp)
@@ -93,7 +93,7 @@ theorem call6 (hp : Placed code k)
     refine ⟨h1.stackOk g hN, h1.readIn g (o := 159480) (n := 24144) (by omega) (by omega) hN ?_,
       hev, h1.readable g (o := 183624) (n := 144648) (by omega) (by omega),
       h1.offStack g (o := 183624) (n := 144648) (by omega) (by omega) hN, hcl,
-      h1.rodataAt g hN, g.rodataApart (by decide) (by decide)⟩
+      h1.rodataAt g hN, g.rodataApart (by native_decide) (by native_decide)⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq]
     exact g.apartW (o := 159480) (n := 24144) (o' := 183624) (n' := 144648) (by omega) (by omega)
       (by omega)
@@ -146,8 +146,8 @@ theorem call6 (hp : Placed code k)
     (hd3 ▸ NativeRustcVm.Top.TableEvalsAt.of_same hev
       (hsW (o := 159480) (n := NativeRustcVm.Tables.tableEvalsBytes) (by rw [tableEvalsBytes_eq])))
     hk5.2
-    (by unfold KeccakWordValuesFit; rw [show opKeccak = 5 from rfl, hk5.1]; decide)
-    (hd3 ▸ hres hfits) (by rw [Array.size_append, hcs, hsz]; decide)
+    (by unfold KeccakWordValuesFit; rw [show opKeccak = 5 from rfl, hk5.1]; native_decide)
+    (hd3 ▸ hres hfits) (by rw [Array.size_append, hcs, hsz]; native_decide)
     (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5168) (n := 752) (by omega)))
     (hd3 ▸ hbus.of_same (hsW (o := 149928) (n := 1640) (by omega)))
 

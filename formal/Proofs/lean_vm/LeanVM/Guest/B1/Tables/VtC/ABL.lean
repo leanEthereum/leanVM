@@ -126,7 +126,7 @@ end
 
 theorem vtPre_length_le : vtPre.length ≤ vtZtHi := by
   rw [← List.drop_eq_nil_iff, vtPre_drop]
-  exact List.eq_nil_of_length_eq_zero (by decide +kernel)
+  exact List.eq_nil_of_length_eq_zero (by native_decide)
 
 section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
@@ -230,7 +230,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   obtain ⟨-, -, -, a17, -, -, -⟩ := vtAllocVars_at
   have e787 : σh (.n (val% «verify_tables» "block_index_mle")) =
       vtWb H cert fs fp (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by native_decide)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtB_loadsInBuf σh)
   rotate_left
@@ -313,7 +313,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have LT := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtZt_inBuf (rd := rd) (w := vtWb H cert fs fp) (args := H.args B)
       (bufs := [(σh (.n (val% «verify_tables» "claim_pool")),
-      H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx5]; decide))
+      H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx5]; native_decide))
   rotate_left
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq

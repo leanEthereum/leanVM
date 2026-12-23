@@ -126,8 +126,8 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   refine exec_at (hb13 hp).2 run_b13b hwf2 (fun _ _ ↦ rfl) hpc1' hfr1.mid_match fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b13b ▸ b13b_call
   have hrsp2 := rsp_call hm2 hsp2
-  have hleq : 848 + ksquareStack ≤ subspaceTableStack := by decide
-  refine Frame.call hksq hfr1 hS hleq (L := 800) (by decide) hsl (out_one hout) hwf2
+  have hleq : 848 + ksquareStack ≤ subspaceTableStack := by native_decide
+  refine Frame.call hksq hfr1 hS hleq (L := 800) (by native_decide) hsl (out_one hout) hwf2
     hfr1.mid_match hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
     (stackOk_callee hS (fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)) hrsp2 hleq)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
@@ -152,7 +152,7 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   refine exec_at (hb14 hp) run_b14 hwf4 (fun _ _ ↦ rfl) hpc3' hfr3.mid_match fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hk4, hsp4, hw4⟩ := after_eq run_b14 ▸ b14_call
   have hrsp4 := rsp_call hm4 hsp4
-  refine Frame.call hkmul hfr3 hS hlek (L := 800) (by decide) hsl (out_one hout) hwf4
+  refine Frame.call hkmul hfr3 hS hlek (L := 800) (by native_decide) hsl (out_one hout) hwf4
     hfr3.mid_match hm4 hpc4 hk4 hsp4 (fun w hw ↦ ⟨(hw4 w hw).1, by have := (hw4 w hw).2; omega⟩)
     (stackOk_callee hS (fun p h ↦ hm4.kept hwf4 p (hfr3.kept p h)) hrsp4 hlek)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
@@ -192,7 +192,7 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   refine exec_at (hb15 hp) run_b15 hwf6 (by intro l h; cases h) hpc5' hm6 fun st6 hm7 hpc6 ↦ ?_
   obtain ⟨⟨hk7, hw7⟩, hv7⟩ := after_eq run_b15 ▸ b15_write
   have hfr6 : Fr m0 st6.data := hfr5.of_write hm6 hm7 hwf6 rfl hk7 (r := 0) rfl le_rfl hw7
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by native_decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso7 := same_region_le hm7 hwf6 (r := 0) rfl le_rfl hw7
   have k7 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 552 + 8 * (t + j) →
@@ -209,7 +209,7 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
     fun h8 hl h ↦ k7 (by omega) (k5 h8 (by omega) (k3 h8 (by omega) h))
   have hnew : WordAt st6.data.dmem (fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)))
       (sqStep (lastAt (layerAt (muOf m0) t) t) ((layerAt (muOf m0) t)[t + j]'(by omega))) := by
-    have := wordAt_of_write hm7 (r := 0) (o := 0) rfl (by decide) hv7
+    have := wordAt_of_write hm7 (r := 0) (o := 0) rfl (by native_decide) hv7
     rw [NativeRustcVm.addr_add_zero, eval_xor, eval_reg, eval_reg, Env.ofMachine_regs,
       Env.ofMachine_regs, show st5.data.regs.get64 .rax = _ from hlr,
       show st5.data.regs.get64 .r13 = _ from hr13.trans hsq, ← UInt64.toBitVec_xor,

@@ -63,7 +63,7 @@ private theorem subOut (h : KeccakOpenPre a s inst first claim iw m0) {o n : Nat
   have ho : Region.Ok m0.dmem ⟨oA m0, outBytes⟩ := Areas.ok ha (.inl mem_out)
   have hap : Apart (oA m0) outBytes (tA m0) tstateBytes :=
     Areas.apart_ws ha (i := 1) (j := 0) (by simp [wsOf, openScratchWrites])
-      (by simp [wsOf, openScratchWrites]) (by decide)
+      (by simp [wsOf, openScratchWrites]) (by native_decide)
   have hsub := sub_ok ho hon
   have hmono {p : BitVec 64} {N : Nat} (hA : Apart (oA m0) outBytes p N) :
       Apart (off (oA m0) o) n p N := by
@@ -150,7 +150,7 @@ private theorem sum_payload (h : KeccakOpenPre a s inst first claim iw m0)
     exact hco.symm
   have wlen : WordAt z.data.dmem (oA m0) (coords m0).toUInt64 := by
     have hw := Sumcheck.Match.wordAt_write hz (r := 1) (o := 0)
-      (v := .bin .add .W64 (.reg .X22) (.lit 6)) rfl (by decide) (by decide +kernel)
+      (v := .bin .add .W64 (.reg .X22) (.lit 6)) rfl (by native_decide) (by native_decide)
     rw [NativeRustcVm.addr_add_zero, ← hz.regs .X5 (.bin .add .W64 (.reg .X22) (.lit 6)) rfl,
       UInt64.ofBitVec_toBitVec] at hw
     have eq : z.data.regs.X5 = (coords m0).toUInt64 := by
@@ -161,11 +161,11 @@ private theorem sum_payload (h : KeccakOpenPre a s inst first claim iw m0)
     exact eq ▸ hw
   have ev := load_ew (env := env) (r := 0) (o := 176) B.prodAt
   have val : EWAt z.data.dmem (loc m0 152) (startClaim (challenge s) claim m0) := by
-    have hw := KeccakGkr.Match.ewAt_write hz (r := 0) (o := 152) rfl (by decide)
+    have hw := KeccakGkr.Match.ewAt_write hz (r := 0) (o := 152) rfl (by native_decide)
       (v0 := .bin .eor .W64 (.load 0 176 8) (.reg .X19))
       (v1 := .bin .eor .W64 (.load 0 184 8) (.reg .X20))
       (v2 := .bin .eor .W64 (.load 0 192 8) (.reg .X21))
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
     simp only [Sym.eval, BinOp.apply, low_W64, ext] at hw
     change EWAt _ _ ⟨UInt64.ofBitVec (env.load 0 176 8 ^^^ st.data.regs.X19.toBitVec),
       UInt64.ofBitVec (env.load 0 184 8 ^^^ st.data.regs.X20.toBitVec),
@@ -192,7 +192,7 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
   have hptlen : 8 + 24 * coords m0 ≤ slicesOff := by unfold slicesOff outPointCap at *; omega
   have hpt : OutOk m0 (tA m0) a (pointA m0) (24 * coords m0) keccakOpenStack :=
     subOut h (by unfold slicesOff outBytes at *; omega) (by omega)
-  have ht := subOut h (o := 0) (n := 8) (by decide) (by decide)
+  have ht := subOut h (o := 0) (n := 8) (by native_decide) (by native_decide)
   rw [show off (oA m0) 0 = oA m0 from NativeRustcVm.addr_add_zero _] at ht
   have hwf := wf_frame_extra h B.body ⟨ht.1, ht.2.1⟩ ht.2.2.2.2.1
   let env := Env.ofMachine st.data [(fbA m0, 448), (oA m0, 8)]
@@ -206,7 +206,7 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
       InRange (loc m0 152) 24 q ∨ InRange (oA m0) 8 q := by
     rintro q ⟨w, hw, b, n, hb, hl, hh⟩
     have he : (w.r = 0 ∧ 152 ≤ w.off ∧ w.off + w.n ≤ 176) ∨ (w.r = 1 ∧ w.off + w.n ≤ 8) :=
-      (by decide +kernel : ∀ w ∈ (after b3 outS).mem,
+      (by native_decide : ∀ w ∈ (after b3 outS).mem,
         (w.r = 0 ∧ 152 ≤ w.off ∧ w.off + w.n ≤ 176) ∨ (w.r = 1 ∧ w.off + w.n ≤ 8)) w hw
     rcases he with ⟨hr, hlo, hhi⟩ | ⟨hr, hhi⟩
     · rw [hr] at hb
@@ -215,7 +215,7 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
       rw [← he.1] at hl hh
       have eo : (loc m0 152).toNat = _ := hc.frame_toNat (by decide : 152 ≤ 448)
       left
-      rw [Sym.inRange_iff (show NoWrap (loc m0 152) 24 from hc.noWrap_frame (by decide)), eo]
+      rw [Sym.inRange_iff (show NoWrap (loc m0 152) 24 from hc.noWrap_frame (by native_decide)), eo]
       have hfr := hc.fr
       change (fbA m0).toNat = _ at hfr
       omega
@@ -227,9 +227,9 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
   have hso : SameOutside st.data.dmem z.data.dmem
       (fun q ↦ InRange (loc m0 152) 24 q ∨ InRange (oA m0) 8 q) :=
     NativeRustcVm.SameOutside.mono (hz.sameOutside hwf) hwrites
-  have hb := B.body.write_local (lo := 352) h.1 frame_le slots_le (by decide) hws hm hz hwf rfl
-    all_slots (by decide) fun q hq ↦ (hwrites q hq).elim
-      (fun hp ↦ .inr (inRange_mono hp (by decide)))
+  have hb := B.body.write_local (lo := 352) h.1 frame_le slots_le (by native_decide) hws hm hz hwf rfl
+    all_slots (by native_decide) fun q hq ↦ (hwrites q hq).elim
+      (fun hp ↦ .inr (inRange_mono hp (by native_decide)))
       (fun hp ↦ .inl ⟨_, mem_out, Nat.lt_of_lt_of_le hp (by decide : 8 ≤ outBytes)⟩)
   have ts : TStateAt z.data.dmem (tA m0) a (squeezed s) := by
     refine B.ts.frame (hz.kept hwf) ?_ hso
@@ -247,14 +247,14 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
   have x4 : z.data.regs.X4.toBitVec = pointA m0 := hz.regs .X4 (.ptr 1 8) rfl
   obtain ⟨x5, wlen, val⟩ := sum_payload h B hz
   have hat := atBody h hb
-  have hle : 448 + sumcheckPlainStack ≤ keccakOpenStack := by decide
+  have hle : 448 + sumcheckPlainStack ≤ keccakOpenStack := by native_decide
   have hpt' := hc.outOk_sub hat hle hpt
   have hpre : SumcheckPlainPre a (squeezed s) (startClaim (challenge s) claim m0) z.data := by
     unfold SumcheckPlainPre SumcheckOk
     rw [x0, x1, x2, x3, x4, x5]
-    refine ⟨hc.stackOk hat hle, hc.rcAt hat hle, ts, hc.tstateOk hat hle, by decide, by decide,
-      hc.outOk hat hle (by decide), hpt', hc.apart_of_stack (by decide : 176 + 32 ≤ 448) hpt.2.2.2.2.1,
-      val, hc.outOk hat hle (by decide), ?_, hc.apart_of_stack (by decide : 152 + 24 ≤ 448) hpt.2.2.2.2.1⟩
+    refine ⟨hc.stackOk hat hle, hc.rcAt hat hle, ts, hc.tstateOk hat hle, by native_decide, by native_decide,
+      hc.outOk hat hle (by native_decide), hpt', hc.apart_of_stack (by decide : 176 + 32 ≤ 448) hpt.2.2.2.2.1,
+      val, hc.outOk hat hle (by native_decide), ?_, hc.apart_of_stack (by decide : 152 + 24 ≤ 448) hpt.2.2.2.2.1⟩
     unfold Apart
     have a₀ : (loc m0 152).toNat = _ := hc.frame_toNat (by decide : 152 ≤ 448)
     have a₁ : (loc m0 176).toNat = _ := hc.frame_toNat (by decide : 176 ≤ 448)
@@ -265,7 +265,7 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
     change InRange _ _ (fbA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∨ _ at hq
     rw [NativeRustcVm.addr_add_add] at hq
     rcases hq with hq | hq
-    · exact not_inRange_off (by omega) (by decide) (by omega) hq
+    · exact not_inRange_off (by omega) (by native_decide) (by omega) hq
     · exact slot_not h.1 frame_le hws (by omega : o + i < 448)
         ⟨_, mem_out, Nat.lt_of_lt_of_le hq (by decide : 8 ≤ outBytes)⟩
   have hx23 : z.data.regs.X23.toBitVec = oA m0 := by
@@ -293,11 +293,11 @@ theorem sum_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
   have ha := pre_areas h
   have hws := wsOff_of_areas ha h.1
   have hn := coordsBound h
-  have hle : 448 + sumcheckPlainStack ≤ keccakOpenStack := by decide
+  have hle : 448 + sumcheckPlainStack ≤ keccakOpenStack := by native_decide
   have hptlen : 8 + 24 * coords m0 ≤ slicesOff := by unfold slicesOff outPointCap at *; omega
   have hpt : OutOk m0 (tA m0) a (pointA m0) (24 * coords m0) keccakOpenStack :=
     subOut h (by unfold slicesOff outBytes at *; omega) (by omega)
-  have ht := subOut h (o := 0) (n := 8) (by decide) (by decide)
+  have ht := subOut h (o := 0) (n := 8) (by native_decide) (by native_decide)
   rw [show off (oA m0) 0 = oA m0 from NativeRustcVm.addr_add_zero _] at ht
   refine call_then pc (hsc a (squeezed s) (startClaim (challenge s) claim m0)) hpre fun y pcy hy ↦ ?_
   obtain ⟨ho, hsy, hsv⟩ := hy
@@ -315,20 +315,20 @@ theorem sum_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     rintro q (hq | hq | hq | hq | hq)
     · have hq' : InRange (loc m0 152 + BitVec.ofNat 64 24) 32 q := by
         rwa [NativeRustcVm.addr_add_add]
-      exact .inr (.inr (inRange_mono hq' (by decide)))
+      exact .inr (.inr (inRange_mono hq' (by native_decide)))
     · exact .inr (.inl ⟨_, mem_out, NativeRustcVm.InRange.of_sub (n := outBytes) hq hno
         (by unfold outBytes slicesOff at *; omega)⟩)
-    · exact .inr (.inr (Nat.lt_of_lt_of_le hq (by decide)))
+    · exact .inr (.inr (Nat.lt_of_lt_of_le hq (by native_decide)))
     · exact .inr (.inl (writes_ts hq))
     · exact .inl hq
-  have hby := hb.call_local h.1 hle slots_le (by decide) hws hsy
+  have hby := hb.call_local h.1 hle slots_le (by native_decide) hws hsy
     (fun q hq ↦ (hR q hq).imp id (Or.imp id (fun hl ↦ inRange_mono hl (by decide : 152 + 56 ≤ 352)))) hsv
   have wl : WordAt y.data.dmem (oA m0) (coords m0).toUInt64 := by
     have hw : WordAt z.data.dmem (off (oA m0) 0) (coords m0).toUInt64 := by
       simpa only [NativeRustcVm.addr_add_zero] using wlen
-    have he := keepOutput h hw (n := 8) (by rw [NativeRustcVm.length_wordBytes]) (by decide) hsy
+    have he := keepOutput h hw (n := 8) (by rw [NativeRustcVm.length_wordBytes]) (by native_decide) hsy
       fun q hq hi ↦ by
-        have hi' : InRange (oA m0) outBytes q := Nat.lt_of_lt_of_le hi (by decide)
+        have hi' : InRange (oA m0) outBytes q := Nat.lt_of_lt_of_le hi (by native_decide)
         rcases hq with hq | hq | hq | hq | hq
         · exact out_not_stack h hi' (hc.inRange_frame (inRange_mono hq (by decide : 176 + 32 ≤ 448)))
         · have e : (pointA m0).toNat = (oA m0).toNat + 8 := NativeRustcVm.toNat_add_ofNat
@@ -349,10 +349,10 @@ theorem sum_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     rcases hr with hr | hr | hr
     · unfold stackBelow at hr
       rw [hb.sp] at hr
-      have hsmall : sumcheckPlainStack < 2 ^ 63 := by decide
+      have hsmall : sumcheckPlainStack < 2 ^ 63 := by native_decide
       exact not_inRange_below (by omega) hr
     · exact slot_not h.1 frame_le hws (by omega : o + i < 448) hr
-    · exact not_inRange_off (by omega) (by decide) (by omega) hr
+    · exact not_inRange_off (by omega) (by native_decide) (by omega) hr
   exact .done _ ⟨pcy, hby, words, wl, rr,
     (hsv.1 .X22 rfl).trans x22, (congrArg UInt64.toBitVec (hsv.1 .X23 rfl)).trans x23,
     (hsv.1 .X24 rfl).trans x24, (congrArg UInt64.toBitVec (hsv.1 .X25 rfl)).trans x25,
@@ -374,7 +374,7 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
   obtain ⟨hwf, hm⟩ := match_body h B.body
   let env := Env.ofMachine st.data [(fbA m0, 448)]
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) e4 hwf hpc hm fun z hz pc ↦ ?_
-  have hb := B.body.of_block hm hz hwf rfl all_slots (by decide)
+  have hb := B.body.of_block hm hz hwf rfl all_slots (by native_decide)
   have hd := hz.dmem_eq hwf rfl
   cases hsum : sumRun inst m0 claim (squeezed s) (challenge s) with
   | none =>
@@ -411,7 +411,7 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
       exact hd.symm ▸ hw
     obtain ⟨wf5, hm5⟩ := match_body h hb
     refine exec_at (b5_in_code.trans hp.1 (by simp [b5])) e5 wf5 pc5 hm5 fun z5 hz5 pc5' ↦ ?_
-    have hb5 := hb.of_block hm5 hz5 wf5 rfl all_slots (by decide)
+    have hb5 := hb.of_block hm5 hz5 wf5 rfl all_slots (by native_decide)
     have d5 := hz5.dmem_eq wf5 rfl
     have ts5 : TStateAt z5.data.dmem (tA m0) a t' := d5.symm ▸ tv
     have ev := load_ew (env := Env.ofMachine z.data [(fbA m0, 448)]) (r := 0) (o := 184) hv
@@ -425,8 +425,8 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
       rw [show z.data.regs.X23.toBitVec = oA m0 from (congrArg UInt64.toBitVec (copyReg hz .X23 .X23 rfl)).trans B.x23]
       rfl
     have x2 : z5.data.regs.X2.toNat = 64 := congrArg BitVec.toNat (hz5.regs .X2 _ rfl)
-    have hmapped := subOut h (o := slicesOff) (n := 24 * 64) (by decide) (by decide)
-    have hle : 448 + readScalarsStack ≤ keccakOpenStack := by decide
+    have hmapped := subOut h (o := slicesOff) (n := 24 * 64) (by native_decide) (by native_decide)
+    have hle : 448 + readScalarsStack ≤ keccakOpenStack := by native_decide
     have hat := atBody h hb5
     refine call_then pc5' (hrs a t') ?_ fun z6 pc6 hpost ↦ ?_
     · unfold ReadScalarsPre
@@ -442,14 +442,14 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
         InRange (stackBelow z5.data readScalarsStack) readScalarsStack q →
         InRange (stackBelow z5.data readScalarsStack) readScalarsStack q ∨ InAny (wsOf m0) q := by
       rintro q (hq | hq | hq)
-      · exact .inr ⟨_, mem_out, NativeRustcVm.InRange.of_sub (n := outBytes) hq hno (by decide)⟩
+      · exact .inr ⟨_, mem_out, NativeRustcVm.InRange.of_sub (n := outBytes) hq hno (by native_decide)⟩
       · exact .inr (writes_ts hq)
       · exact .inl hq
     have hb6 := hb5.call h.1 hle (fun p hp ↦ (slots_le p hp).2) hws hs hr hsv
     have pc6' : z6.pc = Host.addrOf (k + b6Offset) := pc6.trans (by rw [Nat.add_assoc, b5_next])
     refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) e6 (Env.wf_nil _) pc6' (match_nil _)
       fun z7 hz7 pc7 ↦ ?_
-    have hb7 := hb6.of_block (match_nil _) hz7 (Env.wf_nil _) rfl all_slots (by decide)
+    have hb7 := hb6.of_block (match_nil _) hz7 (Env.wf_nil _) rfl all_slots (by native_decide)
     have hd7 := hz7.dmem_eq (Env.wf_nil _) rfl
     cases hsl : (readScalars 64).run t' with
     | none =>
@@ -472,17 +472,17 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
         rw [hd7]
         have hw' : NativeRustcVm.BytesAt z5.data.dmem (off (oA m0) o) bs :=
           (d5.trans hd).symm ▸ hw
-        refine keepOutput h hw' hl (by decide) hs fun q hq hq' ↦ ?_
+        refine keepOutput h hw' hl (by native_decide) hs fun q hq hq' ↦ ?_
         rcases hq with hq | hq | hq
         · have hsn : (sliceA m0).toNat = (oA m0).toNat + slicesOff := NativeRustcVm.toNat_add_ofNat
             (by unfold outBytes slicesOff NoWrap at *; omega)
           rw [Sym.inRange_iff hmapped.2.1, hsn] at hq
           rw [Sym.inRange_iff (NativeRustcVm.NoWrap.mono hno (by decide : slicesOff ≤ outBytes))] at hq'
           omega
-        · have hs' := subOut h (o := 0) (n := slicesOff) (by decide) (by decide)
+        · have hs' := subOut h (o := 0) (n := slicesOff) (by native_decide) (by native_decide)
           rw [show off (oA m0) 0 = oA m0 from NativeRustcVm.addr_add_zero _] at hs'
           exact NativeRustcVm.Apart.not_inRange hs'.2.2.1 hs'.2.1 ts5.footprint.1.2 hq' hq
-        · exact out_not_stack h (Nat.lt_of_lt_of_le hq' (by decide)) (hb5.stack_in h.1 hle hq)
+        · exact out_not_stack h (Nat.lt_of_lt_of_le hq' (by native_decide)) (hb5.stack_in h.1 hle hq)
       have words : BatchWords m0 (challenge s) z7.data := by
         refine keepBatch B.words (d5.trans hd).symm hd7 hs fun o i ho hq ↦ ?_
         have hr' := hr _ hq
@@ -491,14 +491,14 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
         rcases hr' with hr' | hr'
         · unfold stackBelow at hr'
           rw [hb5.sp] at hr'
-          have hsmall : readScalarsStack < 2 ^ 63 := by decide
+          have hsmall : readScalarsStack < 2 ^ 63 := by native_decide
           exact not_inRange_below (by omega) hr'
         · exact slot_not h.1 frame_le hws (by omega : o + i < 448) hr'
       have hbuf : NativeRustcVm.BufEWAt z7.data.dmem (oA m0) outPointCap p.toList := by
         have hw : WordAt st.data.dmem (off (oA m0) 0) (coords m0).toUInt64 := by
           simpa only [NativeRustcVm.addr_add_zero] using B.len
         have hw' : WordAt z7.data.dmem (off (oA m0) 0) (coords m0).toUInt64 :=
-          keepPt (o := 0) hw (by rw [NativeRustcVm.length_wordBytes]; decide)
+          keepPt (o := 0) hw (by rw [NativeRustcVm.length_wordBytes]; native_decide)
         refine ⟨by rw [Array.length_toList, hpt]; exact (coordsBound h).2.2, ?_,
           keepPt (o := 8) (B.result.2.1 _ _ _ hsum) ?_⟩
         · simpa only [NativeRustcVm.addr_add_zero, Array.length_toList, hpt] using hw'

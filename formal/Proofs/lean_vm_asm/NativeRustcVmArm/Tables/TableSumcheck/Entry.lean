@@ -110,7 +110,7 @@ theorem fail10 (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack) {m : Ma
     (hr : res s heights bus m0 = none) :
     Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b11Offset)⟩ := by
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfr (b11_in_code.trans hp.1 (by simp [b11])) run_b11 rfl
-    rfl (by decide) (by decide) fun st hfr' _ hm hpc ↦ ?_
+    rfl (by native_decide) (by native_decide) fun st hfr' _ hm hpc ↦ ?_
   have hm' : Match (Env.ofMachine m [(base m0 1008, 1008)]) (Bus.after b11 sF) st.data := by
     rw [Bus.after_eq run_b11]; exact hm
   obtain ⟨-, -, -, h0⟩ := ok_b11
@@ -163,27 +163,27 @@ theorem start (hp : Placed code k)
     refine NativeRustcVm.BytesAt.of_sameOutside (NativeRustcVm.ewAt_of_mapped hc.1)
       (hm1.sameOutside hwf) fun i hi hw ↦ ?_
     rw [NativeRustcVm.length_ewBytes] at hi
-    exact outs_not_frame hpre cx _ (.inr (.inr (NativeRustcVm.inRange_add hi (by decide))))
+    exact outs_not_frame hpre cx _ (.inr (.inr (NativeRustcVm.inRange_add hi (by native_decide))))
       (Bus.Written.inRange rfl cx.noWrap_fr hmem0 hw)
-  refine memset_call (o := 16) (n := 720) hms hS hfr N_ge keep_callee (by decide) (by decide)
+  refine memset_call (o := 16) (n := 720) hms hS hfr N_ge keep_callee (by native_decide) (by native_decide)
     (outs_not_frame hpre cx) hpc (by exact hm1.regs .X0 _ g0)
     (congrArg BitVec.toNat (Bus.Gkr.reg_lit hm1 g2)) fun m hf _ hs hmz hk ↦ ?_
   have hat : ∀ q, InRange (fb m0 + BitVec.ofNat 64 16) 720 q → InRange (fb m0) 1008 q :=
-    fun _ h ↦ NativeRustcVm.InRange.of_sub h cx.noWrap_fr (by decide)
+    fun _ h ↦ NativeRustcVm.InRange.of_sub h cx.noWrap_fr (by native_decide)
   have ht := tstate_keep cx (fun q hq ↦ cx.inRange_frame (hat q hq)) hts hk hmz
   have hc' := NativeRustcVm.BytesAt.of_sameOutside hcp hmz fun i hi hw ↦ by
     rw [NativeRustcVm.length_ewBytes] at hi
-    exact outs_not_frame hpre cx _ (.inr (.inr (NativeRustcVm.inRange_add hi (by decide)))) (hat _ hw)
+    exact outs_not_frame hpre cx _ (.inr (.inr (NativeRustcVm.inRange_add hi (by native_decide)))) (hat _ hw)
   have rg' := rg.of fun r hr ↦ hs r (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hf (b1_in_code.trans hp.1 (by simp [b1])) run_b1'
-    ok_b1.2.1 ok_b1.1 (keep_of_mids ok_b1.2.2) (by decide) fun st' hf' hd hm' hp' ↦ ?_
+    ok_b1.2.1 ok_b1.1 (keep_of_mids ok_b1.2.2) (by native_decide) fun st' hf' hd hm' hp' ↦ ?_
   have hw : ((Sym.reg .X24).eval (Env.ofMachine m [(fb m0, 1008)])).toNat ≤ 30 := by
     change (m.regs.getXReg .X24).toNat ≤ 30
     rw [rg'.x24]
     exact foldl_max_le heights (hH.1.trans nTables_eq_six) hH.2.1
-  simp only [PcOk, hiS_eval _ _ (by decide) hw, Bool.false_eq_true, ↓reduceIte] at hp'
+  simp only [PcOk, hiS_eval _ _ (by native_decide) hw, Bool.false_eq_true, ↓reduceIte] at hp'
   change st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b2Offset) at hp'
   refine Bus.Gkr.at_pc hp' (cont st'.data hf' (rg'.of fun r hr ↦
     Bus.Gkr.reg_of hm' (reg_keep ok_b1.2.2 (by

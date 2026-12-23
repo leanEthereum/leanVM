@@ -72,7 +72,7 @@ theorem byteOf_digS [Labels] (env : Env) (k : Nat) {s : Nat} (hs : s < 8) {b : U
     Width.bits, UInt8.toNat_and, UInt8.toNat_shiftRight, Nat.toUInt8_eq, UInt8.toNat_ofNat']
   rw [show b.toNat % 2 ^ 64 % 2 ^ 8 % 2 ^ 32 % 2 ^ 8 = b.toNat by omega,
     show s % 2 ^ 8 % 8 = s by omega, show (3 : Nat) % 2 ^ 64 % 2 ^ 8 = (3 : UInt8).toNat from rfl,
-    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))]
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.and_le_right (by native_decide))]
 
 end
 

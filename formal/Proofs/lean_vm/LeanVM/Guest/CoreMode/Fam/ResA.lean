@@ -101,8 +101,8 @@ theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- The reference memory is a memory image of at most `2^32` words. -/
 theorem ref_memOk (hr : r.Ok) : B1.Digest.MemOk r.img.read :=
-  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total B2C.fs)),
-    le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by decide), r.img, rfl⟩
+  ⟨r.κ, le_trans (by native_decide) (twentyThree_le_logMem (r.T.total B2C.fs)),
+    le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by native_decide), r.img, rfl⟩
 
 theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {a : α} (h : l[k]? = some a) :
     (l.map f)[k]? = some (f a) := by simp [h]

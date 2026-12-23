@@ -82,15 +82,15 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
   have hk : (testB q).IsInfixAt Host.prog (k + scanHead q) := by
     cases q
-    · exact blk hp b20_in_code (by decide)
-    · exact blk hp b27_in_code (by decide)
+    · exact blk hp b20_in_code (by native_decide)
+    · exact blk hp b27_in_code (by native_decide)
   have he : exec (testB q) bodyS = some (outS (testB q) bodyS, .cond (.cmp .bit .W64 (.reg .rax) (.reg .r8)) (loadL q)) := by
-    cases q <;> decide +kernel
+    cases q <;> native_decide
   refine Body.blk (o' := 8) g hb hwf hk he (fun _ e ↦ nomatch e) hm
-    (by cases q <;> decide +kernel) (hex0 (by cases q <;> decide +kernel)) ?_
+    (by cases q <;> native_decide) (hex0 (by cases q <;> native_decide)) ?_
   intro st hm' hpc hb' _
   have hmem := hm'.dmem_eq hwf (by cases q <;> rfl)
-  have hkeep := keepR_regs hm' (rs := maskRegs ++ [.rdx]) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
+  have hkeep := keepR_regs hm' (rs := maskRegs ++ [.rdx]) (by cases q <;> native_decide) (fun _ ↦ rfl)
   change st.pc = (if CmpOp.apply .bit .W64 (reg d .rax) (reg d .r8)
     then Labels.label (loadL q) else Host.addrOf (k + scanHead q + (testB q).length)) at hpc
   rw [hR, hI, rcBit r hr i hi] at hpc
@@ -106,17 +106,17 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
     have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨hb'.rsp, trivial⟩ trivial trivial trivial
     have hk' : (zeroB q).IsInfixAt Host.prog (k + zeroOff q) := by
       cases q
-      · exact blk hp b21_in_code (by decide)
-      · exact blk hp b28_in_code (by decide)
-    have he' : exec (zeroB q) bodyS = some (outS (zeroB q) bodyS, .jump (addL q)) := by cases q <;> decide +kernel
+      · exact blk hp b21_in_code (by native_decide)
+      · exact blk hp b28_in_code (by native_decide)
+    have he' : exec (zeroB q) bodyS = some (outS (zeroB q) bodyS, .jump (addL q)) := by cases q <;> native_decide
     refine Body.blk (o' := 8) g hb' hwf' hk' he' (fun _ e ↦ nomatch e) hm₂
-      (by cases q <;> decide +kernel) (hex0 (by cases q <;> decide +kernel)) ?_
+      (by cases q <;> native_decide) (hex0 (by cases q <;> native_decide)) ?_
     intro st hm₃ hpc₃ hb₃ _
     have e : st.pc = Host.addrOf (k + addOff q) := hpc₃.trans (by
       cases q
       · exact lbl hp b19_in_code rfl
       · exact lbl hp b26_in_code rfl)
-    have hkeep' := keepR_regs hm₃ (rs := maskRegs ++ [.rdx]) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
+    have hkeep' := keepR_regs hm₃ (rs := maskRegs ++ [.rdx]) (by cases q <;> native_decide) (fun _ ↦ rfl)
     have hz : ewArg (reg st.data .r9) (reg st.data .r10) (reg st.data .r11) = bitSel c.weights (rcW r) i := by
       rw [show reg st.data .r9 = 0#64 from hm₃.regs .r9 (.lit 0) (by cases q <;> rfl),
         show reg st.data .r10 = 0#64 from hm₃.regs .r10 (.lit 0) (by cases q <;> rfl),
@@ -145,14 +145,14 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
             rw [hkeep .rdx (by simp), hP]; dsimp [b, off]; bv_omega, trivial⟩
     have hk' : (loadB q).IsInfixAt Host.prog (k + loadOff q) := by
       cases q
-      · exact blk hp b18_in_code (by decide)
-      · exact blk hp b25_in_code (by decide)
-    have he' : exec (loadB q) (tripleS .rdx) = some (outS (loadB q) (tripleS .rdx), .fall) := by cases q <;> decide +kernel
+      · exact blk hp b18_in_code (by native_decide)
+      · exact blk hp b25_in_code (by native_decide)
+    have he' : exec (loadB q) (tripleS .rdx) = some (outS (loadB q) (tripleS .rdx), .fall) := by cases q <;> native_decide
     refine Body.blk (o' := 8) g hb' hwf' hk' he' (fun _ e ↦ nomatch e) hm₂
-      (by cases q <;> decide +kernel) (hex0 (by cases q <;> decide +kernel)) ?_
+      (by cases q <;> native_decide) (hex0 (by cases q <;> native_decide)) ?_
     intro st hm₃ hpc₃ hb₃ _
     have e : st.pc = Host.addrOf (k + addOff q) := hpc₃.trans (by cases q <;> rw [Nat.add_assoc] <;> rfl)
-    have hkeep' := keepR_regs hm₃ (rs := maskRegs ++ [.rdx]) (by cases q <;> decide +kernel) (fun _ ↦ rfl)
+    have hkeep' := keepR_regs hm₃ (rs := maskRegs ++ [.rdx]) (by cases q <;> native_decide) (fun _ ↦ rfl)
     have hw := hb'.oldWeights hpre
     have iw : i < c.weights.size := by rw [hw.1]; change i < 1600; omega
     have v := hw.2.getElem (i := i) (by simpa using iw)
@@ -193,15 +193,15 @@ theorem iotaScan (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre a s c m0
   have hm : Match E bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨hb'.rsp, trivial⟩ trivial trivial trivial
   have hk' : (addB q).IsInfixAt Host.prog (k + addOff q) := by
     cases q
-    · exact blk hp b19_in_code (by decide)
-    · exact blk hp b26_in_code (by decide)
+    · exact blk hp b19_in_code (by native_decide)
+    · exact blk hp b26_in_code (by native_decide)
   have he : exec (addB q) bodyS = some (outS (addB q) bodyS,
-      .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .r8) (.lit 1)) (.lit 64)) (doneL q)) := by cases q <;> decide +kernel
+      .cond (.cmp .eq .W64 (.bin .add .W64 (.reg .r8) (.lit 1)) (.lit 64)) (doneL q)) := by cases q <;> native_decide
   refine Body.blk (o' := 8) (geo_of hpre) hb' hwf hk' he (fun _ e ↦ nomatch e) hm
-    (by cases q <;> decide +kernel) (hex0 (by cases q <;> decide +kernel)) ?_
+    (by cases q <;> native_decide) (hex0 (by cases q <;> native_decide)) ?_
   intro st hm₂ hpc hb₂ _
   have hmem := (hm₂.dmem_eq hwf (by cases q <;> rfl)).trans hm'
-  have hkeep := keepOuter hm₂ (by cases q <;> decide +kernel) (fun _ ↦ rfl)
+  have hkeep := keepOuter hm₂ (by cases q <;> native_decide) (fun _ ↦ rfl)
     (fun r hr ↦ hk r (by exact List.mem_append_left _ (List.mem_append_left _ hr)))
   have h8 : reg d' .r8 = BitVec.ofNat 64 i := (hk .r8 (by simp [maskRegs])).trans hI
   have hdx : reg d' .rdx = off (oldWeights m0) (16 + 24 * i) := (hk .rdx (by simp)).trans hP

@@ -58,10 +58,10 @@ theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   have hm := match_frameS hpre hK.1 (ret := 0) (k := []) trivial
   refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (fun _ h ↦ nomatch h) hm
     fun st hm' hpc ↦ ?_
-  have hK' := Keep.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
-  have hlo := frame_copiesLoads hm' (o := 240) (o' := 440) (n := 16) (by decide) (by decide +kernel)
+  have hK' := Keep.of_block hpre hx hE hK hm' hwf (by native_decide) rfl
+  have hlo := frame_copiesLoads hm' (o := 240) (o' := 440) (n := 16) (by native_decide) (by native_decide)
     (bs := A.take 16) (by simp; omega) (take_of_bytesAt hA 16)
-  have hhi := frame_copiesLoads hm' (o := 256) (o' := 456) (n := 4) (by decide) (by decide +kernel)
+  have hhi := frame_copiesLoads hm' (o := 256) (o' := 456) (n := 4) (by native_decide) (by native_decide)
     (bs := (A.drop 16).take 4) (by simp; omega) (by
       have := BytesAt.slice hA 16 4
       rwa [Run.off_add] at this)
@@ -90,11 +90,11 @@ theorem seg_b42 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf2 (fun _ h ↦ nomatch h) hm2
       fun st2 hm3 hpc2 ↦ ?_
     refine pc_at (hpc2.trans (labelAt r hp b11_in_code rfl)) ?_
-    have := cont _ (Keep.of_block hpre hx hE hK' hm3 hwf2 (by decide +kernel) rfl)
+    have := cont _ (Keep.of_block hpre hx hE hK' hm3 hwf2 (by native_decide) rfl)
       ⟨regIs_reg hm3 rfl hR.1, regIs_reg hm3 rfl hR.2.1, regIs_reg hm3 rfl hR.2.2.1,
         regIs_reg hm3 rfl hR.2.2.2.1, regIs_reg hm3 rfl hR.2.2.2.2⟩
       (r.bytesAt_kept hpre hm3 hwf2 (by simp; omega) hcell (by
-        rw [List.length_take, Nat.min_eq_left hA20]; decide +kernel))
+        rw [List.length_take, Nat.min_eq_left hA20]; native_decide))
     simpa only [h3, ↓reduceIte] using this
   · simp only [h3, ↓reduceIte] at hpc'
     have := cont _ hK' hR hcell
@@ -120,9 +120,9 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (k := [(.r14, .lit 62), (.rbx, .ptr 0 440)]) ⟨known_lit h14, known_ptr hbx, trivial⟩
   refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (fun _ _ ↦ rfl) hm
     fun st hm' hpc ↦ ?_
-  have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by decide +kernel) rfl
+  have hK1 := KeepC.of_block hpre hx hE hK hm' hwf (by native_decide) rfl
   have hxor := xorFinal hm' hwf (r := 0) (b := r.base) (sz := frameRegion) rfl (oA := 440)
-    (oK := 304) (by decide) (by decide +kernel) hT (by decide) hblk
+    (oK := 304) (by native_decide) (by native_decide) hT (by native_decide) hblk
   have hz : bytesOf m.dmem (r.off 440) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt hZ
     rwa [List.length_replicate] at this
@@ -132,18 +132,18 @@ theorem seg_b41 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     exact hxor
   have h0 : Run.RegIs st.data .rdi (r.off 440) := regIs_ptr hm' rfl
   have h56' := r.bytesAt_kept hpre hm' hwf (by simp [NativeRustc.length_wordBytes]) h56
-    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
-  refine call_then hpc hc.keccakF (r.keccakF_pre hpre hK1.1 h0 (by decide))
+    (by rw [NativeRustc.length_wordBytes]; native_decide)
+  refine call_then hpc hc.keccakF (r.keccakF_pre hpre hK1.1 h0 (by native_decide))
     fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hk2, hout, hS⟩ := r.keccakF_out h0 hpost
   have hK2 := Keep.of_call hpre hx hE hK1 hS hrsp2 (a := 440) (n := 200)
-    (by unfold Scratch; omega) (by decide) hout
+    (by unfold Scratch; omega) (by native_decide) hout
   have hlen : (Keccak.xorBlock (List.replicate 200 0) (Keccak.finalBlock T)).length = 200 :=
     Keccak.length_stateBytes _
   rw [← hlen, bytesOf_of_bytesAt hxor'] at hk2
   exact pc_at (a := r.pc b42Offset) (by rw [hpc2]; rfl)
-    (seg_b42 hp hpre hx hE hj (by rw [Keccak.keccakF, Keccak.length_stateBytes]; decide) hK2
-      (kept_of_call hpre hK1.1 (a := 440) (n := 200) (by unfold Scratch; omega) (by decide) hout
+    (seg_b42 hp hpre hx hE hj (by rw [Keccak.keccakF, Keccak.length_stateBytes]; native_decide) hK2
+      (kept_of_call hpre hK1.1 (a := 440) (n := 200) (by unfold Scratch; omega) (by native_decide) hout
         (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]) h56')
       hk2 (RegIs.of_saved hS rfl (regIs_reg hm' rfl hbp))
       (RegIs.of_saved hS rfl (regIs_reg hm' rfl h12))

@@ -39,7 +39,7 @@ theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
   simp only [AllOf, savedSlots] at hsv
   obtain ⟨s8, s96, s112, s120, s128, s136, s144, s152, s160, s168, s176, s184, -⟩ := hsv
   have hm : Match env startEpi m :=
-    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by rw [hA.sp]; simp [Sym.eval, Env.base]) trivial trivial trivial
       ⟨by
         show env.load 0 8 8 = _
@@ -106,17 +106,17 @@ theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
     show WordAt _ _ (Keccak.lane (stAfter m0 24) j).toBitVec
     generalize stAfter m0 24 = A at *
     interval_cases j <;>
-    · refine wordAt_of_eq (wordAt_write hm' hb1 (by decide) rfl) ?_
+    · refine wordAt_of_eq (wordAt_write hm' hb1 (by native_decide) rfl) ?_
       sym_simp
       simp only [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24]
   · intro p hp
-    refine (same_region2 hm' hwf hb0 hb1 (by decide) p ?_).trans (hA.same p ?_)
+    refine (same_region2 hm' hwf hb0 hb1 (by native_decide) p ?_).trans (hA.same p ?_)
     · rintro (h | h)
       · exact hp (.inr h)
       · exact hp (.inl h)
     · exact fun h => hp (.inr h)
   · intro r hr
-    cases r <;> try exact absurd hr (by decide)
+    cases r <;> try exact absurd hr (by native_decide)
     all_goals first
       | exact (Match.reg_eq hm hm' rfl rfl).trans hA.x29
       | exact UInt64.toBitVec_inj.mp ((hm'.regs _ _ rfl).trans (by sym_simp; simp only [t112, t120, t128, t136, t144, t152, t160, t168, t176, t184]))

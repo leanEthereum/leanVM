@@ -63,16 +63,16 @@ structure OsCalleesRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
 set_option maxRecDepth 100000 in
 theorem merkleCap_leafSpec :
     (merkleCapNames.all fun p => leafSpecB p.1 (merkleCapSpec p.2)) = true := by
-  decide +kernel
+  native_decide
 
 theorem iz_leafSpec : LeafSpecOk fn_idx% «is_zero» [] := by
   have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := coreProgram_find?_at (j := idx% «is_zero») rfl
-  exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by decide +kernel⟩
+  exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by native_decide⟩
 
 set_option maxRecDepth 100000 in
 theorem foldFinal_leafSpec :
     (foldFinalMsgNames.all fun p => leafSpecB p.1 (foldFinalSpec p.2)) = true := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1

@@ -139,14 +139,14 @@ def headRdB : Atom → Bool
   | .load _ (.n 0) _ | .load _ (.n 1) _ => true
   | _ => false
 
-theorem vkSt_head : vkSt.all (fun a ↦ !headRdB a) = true := by decide +kernel
+theorem vkSt_head : vkSt.all (fun a ↦ !headRdB a) = true := by native_decide
 
 theorem head_notSt {d : V} {p off : ℕ} (hp : p = 0 ∨ p = 1) : Atom.load d (.n p) off ∉ vkSt := by
   intro h
   have := List.all_eq_true.mp vkSt_head _ h
   rcases hp with rfl | rfl <;> simp [headRdB] at this
 
-theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true := by decide +kernel
+theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true := by native_decide
 
 /-- **`verify_keccak`'s head, completely**, from the pointer `fs0` whose words `8..12` are
 `capOf S0` and the committed word at the cursor. -/

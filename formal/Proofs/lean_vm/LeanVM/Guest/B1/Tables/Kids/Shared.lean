@@ -43,16 +43,16 @@ def ssDisp : Stmt :=
 theorem ssPre_eq : ssPre = ssPre.dropLast ++ [ssDisp] := by
   simp [ssPre, ssDisp]
 
-theorem ss_flat : ssPre.all Stmt.flat = true := by decide +kernel
+theorem ss_flat : ssPre.all Stmt.flat = true := by native_decide
 
-theorem ss_noDisp : ssPre.dropLast.all noDispB = true := by decide +kernel
+theorem ss_noDisp : ssPre.dropLast.all noDispB = true := by native_decide
 
-theorem ss_noLoad : ssPre.filterMap Stmt.loadS = [] := by decide +kernel
+theorem ss_noLoad : ssPre.filterMap Stmt.loadS = [] := by native_decide
 
 theorem ss_calls : ssPre.dropLast.filterMap Main.Stmt.callS =
     [(some (.n (val% «shared_selector_tables» "s8#1")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"), .n (val% «shared_selector_tables» "g_tab"),
         .n (val% «shared_selector_tables» "gsq_hi")], [])] := by
-  decide +kernel
+  native_decide
 
 /-- **`shared_selector_tables` loads from `R`.** -/
 theorem shared_selector_tables_relIn {rd : Reader} {R : ℕ → Prop} {eqt gt z z1 gsq : E} {n : ℕ}

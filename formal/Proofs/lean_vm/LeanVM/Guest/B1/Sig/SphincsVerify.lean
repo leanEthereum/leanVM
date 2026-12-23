@@ -53,7 +53,7 @@ theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :
 theorem chunks_spPathBytes (ρ : SphName → E) (l : ℕ) :
     chunks (spPathBytes ρ l) valueBytes = (List.range (layerHeights.getD l 0)).map fun z =>
       slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1))) :=
-  chunks_flatMap (f := fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))) (by decide)
+  chunks_flatMap (f := fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))) (by native_decide)
     (fun _ => length_slotValue _ _) _
 
 theorem length_spRandBytes (ρ : SphName → E) : (spRandBytes ρ).length = valueBytes := by

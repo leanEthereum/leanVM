@@ -43,7 +43,7 @@ theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B
     rw [hT'] at hn'
     simp only [Tree.name] at hn'
     subst hn'
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   obtain ⟨p0, prest, e1, hps', hσ0, hb⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot J hJ
     f σ bufs kids fn hJt hf hl
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hJ hJt

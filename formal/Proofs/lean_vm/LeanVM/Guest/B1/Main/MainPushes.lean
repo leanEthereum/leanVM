@@ -58,7 +58,7 @@ open LeanVM.Guest.B1.Digest (claimCells)
 noncomputable def l2Pops {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ D.slot i]) :: Sig.xmssPops (D.pk i) (D.msg i) (D.sig i)
 
-theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by decide +kernel
+theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by native_decide
 
 /-- `main_loop2`'s epilogue before its self-call. -/
 def l2PostA : List Stmt := l2PostT.take 5
@@ -119,9 +119,9 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     simp only [Function.comp_apply]
     exact hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.xLo]; omega))
   -- the body holds
-  have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+  have hpost := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l2Post_holds (C := T) (rd := rd) (X := X) (cv := cv) (tb := tb) (s := D.slot i) hnrx hi fun _ => trivial)
-  have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
+  have hpre := (Sig.holdsList_congr _ (hoff _ (by native_decide)) _ _).mp
     (l2Pre_holds (C := T) D hX hl hL hi
       (next := Stmt.HoldsList T rd σ' (Sig.xSeg ++ l2PostT) False (fun rs => rs = []))
       (by rw [holdsList_append]; exact hseg _ _ hpost))
@@ -180,9 +180,9 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
       rw [word_gen, gen_pow_mul_gen]
     have ek : ∀ k < 5, σ' (.n k) = l2σ rd i nrx X cv tb (D.slot i) (.n k) := fun k hk =>
       hext.apply (Or.inl (by simp only [Sig.xLo]; omega))
-    simp only [List.map_cons, List.map_nil, e68, ek _ (show val% «main_loop2» "bound" < 5 by decide),
-      ek _ (show val% «main_loop2» "lx_slots_g" < 5 by decide), ek _ (show val% «main_loop2» "cover" < 5 by decide),
-      ek _ (show val% «main_loop2» "lx_table" < 5 by decide)]
+    simp only [List.map_cons, List.map_nil, e68, ek _ (show val% «main_loop2» "bound" < 5 by native_decide),
+      ek _ (show val% «main_loop2» "lx_slots_g" < 5 by native_decide), ek _ (show val% «main_loop2» "cover" < 5 by native_decide),
+      ek _ (show val% «main_loop2» "lx_table" < 5 by native_decide)]
     rfl
   -- the pops
   have hps : splice rd σ' es ([] ++ [pt]) = l2Pops D i ++ pt := by

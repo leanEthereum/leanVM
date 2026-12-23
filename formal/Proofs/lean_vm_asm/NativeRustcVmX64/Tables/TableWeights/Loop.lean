@@ -108,25 +108,25 @@ theorem finish_turn (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s
   have hm : Match (localEnv m s.data) (postMulS 5) s.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨hI.body.rsp, ?_, trivial⟩ trivial trivial trivial
     change reg s.data .rbx = fb m + BitVec.ofInt 64 (woff 5)
-    rw [hI.ptr (by decide), BitVec.ofInt_natCast]
+    rw [hI.ptr (by native_decide), BitVec.ofInt_natCast]
   refine exec_at (b9_in_code.trans hp.1 (by simp [b9])) b9_run hwf (by intro l h; cases h)
     hpc hm fun s' hm' hc ↦ ?_
   obtain ⟨hr, hframe, wlast, hk⟩ := b9_ok
-  have hb := hI.body.of_frame hS hF hwf hm hm' b9_keeps hframe (by decide) slots_ok
+  have hb := hI.body.of_frame hS hF hwf hm hm' b9_keeps hframe (by native_decide) slots_ok
   have hf := hI.fixed.congr fun o ho ↦ fw_keep hm' rfl rfl (kfo_bound _ ho).2 (hk _ (List.mem_append_left _ ho))
   have hW : Weights m s'.data (c + 1) := by
     intro i hi
     by_cases h5 : i = 5
     · subst i
       have hwr : wE m s'.data (woff 5) = wE m s.data 16 :=
-        (wE_write hm' rfl (by decide) wlast).trans (eval_scratch (m0 := m) (st := s.data) rfl rfl)
-      exact hwr.trans (hI.prod (by decide))
+        (wE_write hm' rfl (by native_decide) wlast).trans (eval_scratch (m0 := m) (st := s.data) rfl rfl)
+      exact hwr.trans (hI.prod (by native_decide))
     · obtain ⟨a, b, d⟩ := weights_mem hi h5
-      rw [wE_keep hm' rfl rfl (Nat.le_trans (woff_bound hi) (by decide))
+      rw [wE_keep hm' rfl rfl (Nat.le_trans (woff_bound hi) (by native_decide))
         (fun o ho ↦ hk _ (List.mem_append_right _ (by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
           rcases ho with rfl | rfl | rfl <;> assumption))), hI.weights i hi, ite_eq_left (by omega)]
-  obtain ⟨h64, h80, h200⟩ := hI.spill (by decide)
+  obtain ⟨h64, h80, h200⟩ := hI.spill (by native_decide)
   have hr8 : reg s'.data .r8 = reg m .r8 := (hm'.regs _ _ (hr (.r8, L 160) (by simp))).trans
     ((load_fw rfl rfl _).trans (hI.fixed.get (by simp [kf])))
   have hr10 : reg s'.data .r10 = BitVec.ofNat 64 (c + 1) := by

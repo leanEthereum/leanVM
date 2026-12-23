@@ -151,21 +151,21 @@ theorem keccakFlagsWritten (w : K) : LeanVM.Arithmetization.keccakFlags? w = kec
 theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
 
 /-- The number of tables (their descriptors hold functions: not data). -/
-theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +kernel
+theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by native_decide
 
 /-! The constants the layout derives from the tables' descriptors (which hold functions), as
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 15, 14, 137] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 15, 14, 137] := by native_decide
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 59, 73] := by
-  decide +kernel
+  native_decide
 
 open LeanVM.Protocol.Verifier in
 theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 63).map (116 + ·) := by
-  decide +kernel
+  native_decide
 
 open LeanVM.Protocol.Verifier in
 theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) :
@@ -182,17 +182,17 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
   rw [e, tables_shape]
 
 open LeanVM.Protocol.Verifier in
-theorem keccakInLit : keccakIn = 18 := by decide +kernel
+theorem keccakInLit : keccakIn = 18 := by native_decide
 
 open LeanVM.Protocol.Verifier in
 theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
     if 18 ≤ l ∧ l < 18 + 25 then some (l - 18)
     else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := by
   unfold keccakSlotOf
-  rw [show keccakIn = 18 by decide +kernel, show qkeccakSlots = 50 by decide +kernel,
-    show qkeccakSpare = 14 by decide +kernel]
+  rw [show keccakIn = 18 by native_decide, show qkeccakSlots = 50 by native_decide,
+    show qkeccakSpare = 14 by native_decide]
   by_cases h : l < 14
-  · interval_cases l <;> decide +kernel
+  · interval_cases l <;> native_decide
   · have hn : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l = none := by
       rw [List.idxOf?_eq_none_iff]; simp; omega
     simp [h, hn]
@@ -202,7 +202,7 @@ open LeanVM.Semantics in
 theorem opcodeCodeLit (o : Opcode) : Opcode.busCode o = K.ofLane (match o with
     | .xor => 1 | .mulNative => 2 | .setConstant => 4 | .deref => 8 | .jump => 16
     | .keccak => 32) := by
-  cases o <;> decide +kernel
+  cases o <;> native_decide
 
 /-! ## The proof's bytes -/
 

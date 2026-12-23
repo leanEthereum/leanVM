@@ -75,7 +75,7 @@ private theorem map_three {fs : Array FormW} (h : fs.size = 3) (g : FormW → EW
     simp only [Array.getElem_map, Array.getD_eq_getD_getElem?]
     interval_cases j <;> simp [h]
 
-theorem dot_le : 272 + dotStack ≤ N := by rw [N_eq]; decide
+theorem dot_le : 272 + dotStack ≤ N := by rw [N_eq]; native_decide
 
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
@@ -95,32 +95,32 @@ theorem forms_eval (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b7Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   obtain ⟨a4, -, -⟩ := ok_b4
-  refine eval_step h hev (hb4 hp) run_b4 (j := 0) (by decide) a4
-    (by rw [Bus.after_eq run_b4]; decide) (os := [16, 24, 32, 40, 48])
-    (by rw [Bus.after_eq run_b4]; decide) (by decide) hi H (L := []) (L' := []) (by decide)
+  refine eval_step h hev (hb4 hp) run_b4 (j := 0) (by native_decide) a4
+    (by rw [Bus.after_eq run_b4]; native_decide) (os := [16, 24, 32, 40, 48])
+    (by rw [Bus.after_eq run_b4]; native_decide) (by native_decide) hi H (L := []) (L' := []) (by native_decide)
     (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
-    (by rw [Bus.after_eq run_b4]; decide) (z := .reg .X23) (by rw [Bus.after_eq run_b4]; decide)
+    (by rw [Bus.after_eq run_b4]; native_decide) (z := .reg .X23) (by rw [Bus.after_eq run_b4]; native_decide)
     hxs fun m1 it1 _ _ ev1 ↦ ?_
   rw [b4_length, b4Length]
   obtain ⟨a5, mem5, -⟩ := ok_b5
-  refine eval_step h hev (hb5 hp) run_b5 (j := 1) (by decide) a5
-    (by rw [Bus.after_eq run_b5]; decide) (os := [16, 24, 32, 40, 48])
-    (by rw [Bus.after_eq run_b5]; decide) (by decide) hi it1 (L := [])
-    (L' := ewWords 56 ((fm forms i 0).evaluate xs)) (by decide) (fun _ h ↦ nomatch h)
-    (copies (by decide) (fw_ewWords ev1) (by rw [mem5]; decide)
-      (by rw [mem5]; decide) (by rw [mem5]; decide))
-    (fun _ h ↦ nomatch h) (by rw [Bus.after_eq run_b5]; decide) (z := .reg .X23)
-    (by rw [Bus.after_eq run_b5]; decide) hxs fun m2 it2 fw2 _ ev2 ↦ ?_
+  refine eval_step h hev (hb5 hp) run_b5 (j := 1) (by native_decide) a5
+    (by rw [Bus.after_eq run_b5]; native_decide) (os := [16, 24, 32, 40, 48])
+    (by rw [Bus.after_eq run_b5]; native_decide) (by native_decide) hi it1 (L := [])
+    (L' := ewWords 56 ((fm forms i 0).evaluate xs)) (by native_decide) (fun _ h ↦ nomatch h)
+    (copies (by native_decide) (fw_ewWords ev1) (by rw [mem5]; native_decide)
+      (by rw [mem5]; native_decide) (by rw [mem5]; native_decide))
+    (fun _ h ↦ nomatch h) (by rw [Bus.after_eq run_b5]; native_decide) (z := .reg .X23)
+    (by rw [Bus.after_eq run_b5]; native_decide) hxs fun m2 it2 fw2 _ ev2 ↦ ?_
   rw [b5_length, b5Length]
   obtain ⟨a6, mem6, k6, x23⟩ := ok_b6
   rw [List.nil_append] at fw2
-  refine eval_step h hev (hb6 hp) run_b6 (j := 2) (by decide) a6
-    (by rw [Bus.after_eq run_b6]; decide) (os := [16, 24, 32, 40, 48, 56, 64, 72])
-    (by rw [Bus.after_eq run_b6]; decide) (by decide) hi it2
+  refine eval_step h hev (hb6 hp) run_b6 (j := 2) (by native_decide) a6
+    (by rw [Bus.after_eq run_b6]; native_decide) (os := [16, 24, 32, 40, 48, 56, 64, 72])
+    (by rw [Bus.after_eq run_b6]; native_decide) (by native_decide) hi it2
     (L := ewWords 56 ((fm forms i 0).evaluate xs))
     (L' := ewWords 80 ((fm forms i 1).evaluate xs)) (by simp [ewWords]) fw2
-    (copies (by decide) (fw_ewWords ev2) (by rw [mem6]; decide)
-      (by rw [mem6]; decide) (by rw [mem6]; decide))
+    (copies (by native_decide) (fw_ewWords ev2) (by rw [mem6]; native_decide)
+      (by rw [mem6]; native_decide) (by rw [mem6]; native_decide))
     (fun p hp ↦ by
       simp only [ewWords, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl <;> (dsimp; omega))
@@ -145,19 +145,19 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hwf := wf0 hS it.fr.kept
   have hm : Match (E0 m0 m3) dotFormsS m3 := by
     refine match_ofMachine (regions := [(base m0 272, 272)])
-      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) rfl, trivial⟩ ?_ trivial trivial trivial ⟨?_, trivial⟩
+      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by native_decide) rfl, trivial⟩ ?_ trivial trivial trivial ⟨?_, trivial⟩
     · exact it.fr.sp.trans (BitVec.add_zero (base m0 272)).symm
     · exact h23
   refine exec_then (hb7 hp) run_b7 hwf hm fun st hm' hpc ↦ ?_
   have ha : Match (E0 m0 m3) (after b7 dotFormsS) st.data := by rw [Bus.after_eq run_b7]; exact hm'
   obtain ⟨sp7, mem7, kr, r0, r1, r2, r3, r4⟩ := ok_b7
-  have w7 : wok (after b7 dotFormsS) [272] [false] = true := by rw [Bus.after_eq run_b7]; decide
+  have w7 : wok (after b7 dotFormsS) [272] [false] = true := by rw [Bus.after_eq run_b7]; native_decide
   have f7 : fok (after b7 dotFormsS) [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96] = true := by
-    rw [Bus.after_eq run_b7]; decide
-  have fr7 := fr_block (szs := [272]) it.fr hN hm ha hwf (sp7.trans rfl) rfl (hout_none (by decide)) w7
+    rw [Bus.after_eq run_b7]; native_decide
+  have fr7 := fr_block (szs := [272]) it.fr hN hm ha hwf (sp7.trans rfl) rfl (hout_none (by native_decide)) w7
   have It7 : It a m0 i f o xs s' st.data :=
     It.step h hi it fr7 (ha.kept hwf) (ha.sameOutside hwf)
-      (fun q hq ↦ .inl (written_stack hN (wok_frame (by decide) w7) hq))
+      (fun q hq ↦ .inl (written_stack hN (wok_frame (by native_decide) w7) hq))
       (FW.block ha hwf (fun p hp ↦ by
         have := cws_mem hp
         simp only [List.mem_cons, List.not_mem_nil, or_false] at this ⊢
@@ -170,8 +170,8 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (fun p hp ↦ fw3 p (by simp [hp]))
   have wf2' : FW m0 st.data (ewWords 104 ((fm forms i 2).evaluate xs)) := by
     intro p hp
-    obtain ⟨src, hle, hsym, hv⟩ := copies (by decide) (fw_ewWords v3) (by rw [mem7]; decide)
-      (by rw [mem7]; decide) (by rw [mem7]; decide) p hp
+    obtain ⟨src, hle, hsym, hv⟩ := copies (by native_decide) (fw_ewWords v3) (by rw [mem7]; native_decide)
+      (by rw [mem7]; native_decide) (by rw [mem7]; native_decide) p hp
     rw [fw_write ha hwf (by omega), hsym, ld0, hv]
   have e0 : st.data.regs.X0.toBitVec = base m0 272 + BitVec.ofNat 64 152 := by
     show rg st.data .X0 = _
@@ -186,17 +186,17 @@ theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [rv ha r3, eval_ptr0]; rfl
   have e4 : st.data.regs.X4 = 3 := UInt64.toBitVec_inj.mp (rv ha r4)
   have hpre : DotPre st.data := by
-    have hl := Bus.local_ok (o := 152) (n := 24) hS dot_le (by decide) fr7.kept fr7.sp
+    have hl := Bus.local_ok (o := 152) (n := 24) hS dot_le (by native_decide) fr7.kept fr7.sp
     refine ⟨fr7.stackOk hS rfl dot_le, ?_, ?_, by rw [e0]; exact hl.1, by rw [e0]; exact hl.2,
       by rw [e2, e4]; decide⟩
     · rw [SliceOk, e1, e2]
       exact ⟨Bus.Fr.readable fr7 (Pre.fp h).1, Bus.Fr.offStack fr7 hS (Pre.fp h).2.1 dot_le⟩
-    · rw [SliceOk, e3, e4]; exact Bus.local_ok hS dot_le (by decide) fr7.kept fr7.sp
+    · rw [SliceOk, e3, e4]; exact Bus.local_ok hS dot_le (by native_decide) fr7.kept fr7.sp
   have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧
       retOf st.data = Host.addrOf (k + b8Offset) :=
     ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, b7_next]))⟩
   refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 272 + BitVec.ofNat 64 152) 24 q)
-    (o := 152) (n := 24) fr7 hN dot_le (fun _ h ↦ nomatch h) (by decide) (by decide) (outs_frame h)
+    (o := 152) (n := 24) fr7 hN dot_le (fun _ h ↦ nomatch h) (by native_decide) (by native_decide) (outs_frame h)
     (fun q hq ↦ .inr hq) hdot hpc' hpre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hw ↦ by rwa [e0, or_comm] at hw),
       hq.2.2⟩) fun m4 fr4 q4 _ hs4 ↦ ?_

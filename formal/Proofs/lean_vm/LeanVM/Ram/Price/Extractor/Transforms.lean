@@ -150,9 +150,9 @@ def novelDerivM (m : ℕ) : ℕ := call 3 + ofFn (2 ^ m) (range m + loop m deriv
 
 /-! ## The tables' prices -/
 
-theorem hatTableM_eq : hatTableM = 131188084 := by decide
+theorem hatTableM_eq : hatTableM = 131188084 := by native_decide
 
-theorem derivConstsM_eq : derivConstsM = 129137545 := by decide
+theorem derivConstsM_eq : derivConstsM = 129137545 := by native_decide
 
 /-! ## The forward transform -/
 

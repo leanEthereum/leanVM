@@ -149,7 +149,7 @@ theorem tailKey_sub (f : FnId) : Memory.tailKey f - 2048 = f := by unfold Memory
 
 /-- No function's index is a tail key. -/
 theorem idxOf_tailKey (f : FnId) : idxOf (Memory.tailKey f) = none := by
-  have : nFns ≤ 2048 := by decide
+  have : nFns ≤ 2048 := by native_decide
   have : 2048 ≤ Memory.tailKey f := by unfold Memory.tailKey; omega
   unfold idxOf
   split
@@ -185,7 +185,7 @@ theorem param_lt_tailN {j k : ℕ} (hk : k < (coreOf j).params.length) (hn : 2 +
     2 + k < tailN j :=
   lt_min hn (by omega)
 
-theorem two_le_mainFrame : 2 ≤ mainFrame := by decide
+theorem two_le_mainFrame : 2 ≤ mainFrame := by native_decide
 
 theorem two_le_fsN (j : ℕ) : 2 ≤ fsN j := by
   unfold fsN
@@ -195,7 +195,7 @@ theorem two_le_fsN (j : ℕ) : 2 ≤ fsN j := by
 
 /-- Every compiled frame is below `2^30`, by the kernel. -/
 theorem fsAt_lt (j : ℕ) : fsAt j < 2 ^ 30 := by
-  have hall : Data.frameSizes.all (fun x ↦ decide (x < 2 ^ 30)) = true := by decide +kernel
+  have hall : Data.frameSizes.all (fun x ↦ decide (x < 2 ^ 30)) = true := by native_decide
   unfold fsAt
   rw [List.getD_eq_getElem?_getD]
   cases hj : Data.frameSizes[j]? with
@@ -207,7 +207,7 @@ theorem fsN_lt (j : ℕ) : fsN j < 2 ^ 30 := by
   cases Nat.beq j 1
   · exact max_lt (by norm_num) (fsAt_lt j)
   · show mainFrame < 2 ^ 30
-    unfold mainFrame; decide +kernel
+    unfold mainFrame; native_decide
 
 theorem fs_lt (f : FnId) : fs f < 2 ^ 30 := by
   unfold fs

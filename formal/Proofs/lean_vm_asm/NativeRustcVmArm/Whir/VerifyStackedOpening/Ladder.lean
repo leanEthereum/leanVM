@@ -60,7 +60,7 @@ theorem Parts.loc_readable {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr
   have hS := h.hS
   refine ⟨fun i hi ↦ ?_, ?_⟩
   · rw [NativeRustcVm.addr_add_add]
-    exact hf.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; decide) (o + i) (by omega))
+    exact hf.kept _ (Ring.frame_mapped h.wt.1 (by rw [stack_eq]; native_decide) (o + i) (by omega))
   · show (loc m0 o).toNat + n ≤ 2 ^ 64
     rw [h.loc_toNat (by omega)]
     have := m0.regs.SP.toNat_lt
@@ -71,7 +71,7 @@ theorem Parts.rodataAt {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
     (hf : OFr m0 O st) {N' : Nat} (hle : 560 + N' ≤ verifyStackedOpeningStack) :
     RodataAt st N' := by
   have hro := h.wt.2.2.1
-  refine rodataAt_callee hro hf.same (fun q hq t ↦ ?_) hf.sp h.hN (by rw [stack_eq]; decide)
+  refine rodataAt_callee hro hf.same (fun q hq t ↦ ?_) hf.sp h.hN (by rw [stack_eq]; native_decide)
     (by omega)
   rcases hq with hq | hq
   · exact rodata_not_stack hro h.hN t hq
@@ -94,7 +94,7 @@ theorem fw_win {st : MachineData} (hf : VFr m0 st) {o' n' : Nat} (ho' : o' + n' 
     {d' : Mem 64} (hs : SameOutside st.dmem d' (InRange (loc m0 o') n'))
     {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ o') (hw : FW st.dmem m0 L) :
     FW d' m0 L := fun o v hp ↦
-  Fr.bytes_keep (N' := 0) hf h.hN h.ctx.frame_outs (by rw [stack_eq]; decide) ho'
+  Fr.bytes_keep (N' := 0) hf h.hN h.ctx.frame_outs (by rw [stack_eq]; native_decide) ho'
     (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inr (.inl hq)) (o := o)
     (bs := NativeRustcVm.wordBytes v)
     (by rw [NativeRustcVm.length_wordBytes]; have := hL _ hp; omega)
@@ -107,7 +107,7 @@ theorem Common.win {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf'
     (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
     (hr : ∀ r ∈ commonRegs, st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' :=
-  hc.keep (hc.toBatch.keep h hf' (N' := 0) (by rw [stack_eq]; decide)
+  hc.keep (hc.toBatch.keep h hf' (N' := 0) (by rw [stack_eq]; native_decide)
     (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inr (h.win ho' hq)) hk)
     (fw_win h hc.fr ho' hs (fun p hp ↦ by
       simp only [savedArgs, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -117,9 +117,9 @@ theorem Common.win {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf'
 theorem claim_win {st : MachineData} (hf : VFr m0 st) {o n : Nat} (ho : 104 ≤ o) (hon : o + n ≤ 560)
     {d' : Mem 64} (hs : SameOutside st.dmem d' (InRange (loc m0 o) n)) {e : EW}
     (he : NativeRustcVm.EWAt st.dmem (loc m0 80) e) : NativeRustcVm.EWAt d' (loc m0 80) e :=
-  Fr.bytes_keep (N' := 0) hf h.hN h.ctx.frame_outs (by rw [stack_eq]; decide) hon
+  Fr.bytes_keep (N' := 0) hf h.hN h.ctx.frame_outs (by rw [stack_eq]; native_decide) hon
     (NativeRustcVm.SameOutside.mono hs fun _ hh ↦ .inr (.inl hh))
-    (by rw [NativeRustcVm.length_ewBytes]; decide)
+    (by rw [NativeRustcVm.length_ewBytes]; native_decide)
     (.inl (by rw [NativeRustcVm.length_ewBytes]; exact ho)) he
 
 end

@@ -174,7 +174,7 @@ theorem weights (hp : Placed code k)
     simp only [Array.length_toList] at hpl
     simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq]
     rw [Nat.mod_eq_of_lt (show bus.point.size < 2 ^ 64 by omega),
-      Nat.mod_eq_of_lt (show 64 < 2 ^ 64 by decide)]
+      Nat.mod_eq_of_lt (show 64 < 2 ^ 64 by native_decide)]
     omega
   have e0 : st.data.regs.X0.toBitVec = fb m0 + BitVec.ofNat 64 736 := by
     show (st.data.regs.getXReg .X0).toBitVec = _
@@ -235,7 +235,7 @@ theorem weights (hp : Placed code k)
   have hout := Bus.local_ok (o := 736) (n := 144) hS hle (by omega) hfr6.kept hfr6.sp
   have hptk := Bus.local_ok (o := 16) (n := 24 * n) hS hle (by omega) hfr6.kept hfr6.sp
   have hbp := ReadIn.fr hfr6 hS hle (ReadIn.sub hBin (o := 142424) (k := 24 * bus.point.size)
-    (by rw [NativeRustcVm.Bus.busBytes_eq]; decide)
+    (by rw [NativeRustcVm.Bus.busBytes_eq]; native_decide)
     (by simp only [Array.length_toList] at hpl
         rw [NativeRustcVm.Bus.busBytes_eq]
         omega))

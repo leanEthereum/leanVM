@@ -46,10 +46,10 @@ theorem absorb_spec (hp : Placed code k)
   have hnw' : p.toNat + 368 ≤ 2 ^ 64 := hnw
   have hmap' : Mapped m0.dmem p 368 := hmap
   have hfnw := frame_noWrap (m := m0) (F := 32) (by omega)
-  have hapF : NativeRustcVm.Apart p 368 (frameBase m0 32) 32 := apart_frame hapS hn (by decide)
+  have hapF : NativeRustcVm.Apart p 368 (frameBase m0 32) 32 := apart_frame hapS hn (by native_decide)
   have hpF : ∀ q, NativeRustcVm.InRange p 368 q → ¬ NativeRustcVm.InRange (frameBase m0 32) 32 q :=
     fun q hq ↦ not_inRange_of_apart hapF hnw hfnw hq
-  have hxF := apart_frame hxS hn (F := 32) (by decide)
+  have hxF := apart_frame hxS hn (F := 32) (by native_decide)
   have hxKeep : ∀ q, Out m0 q → ¬ NativeRustcVm.InRange m0.regs.X1.toBitVec 24 q := by
     intro q hq hxa
     rcases hq with h | h
@@ -62,10 +62,10 @@ theorem absorb_spec (hp : Placed code k)
   unfold rateScalars at hle
   -- `b0`: the prologue, the count against `4`.
   have hwf0 : (frameEnv m0 m0 32 [(p, 368)]).WF :=
-    Env.wf_of ⟨⟨frame_mapped (F := 32) hst (by decide), hfnw⟩, ⟨hmap, hnw⟩, trivial⟩
+    Env.wf_of ⟨⟨frame_mapped (F := 32) hst (by native_decide), hfnw⟩, ⟨hmap, hnw⟩, trivial⟩
       (List.pairwise_pair.mpr (Apart.symm' hapF))
   have hm0 : Match (frameEnv m0 m0 32 [(p, 368)]) entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       frameBase_add.symm ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   obtain ⟨x0, hrun0, hpro, hw0, hx8, hx20, hx19, hx21, rfl⟩ := ok_b0
   unfold NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel
@@ -75,7 +75,7 @@ theorem absorb_spec (hp : Placed code k)
   have hs1 : SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (frameBase m0 32) 32) :=
     sameOutside_region hwf0 hm1 rfl hw0
   have hso1 : SameOutside m0.dmem st1.data.dmem (Out m0) :=
-    SameOutside.mono hs1 fun q hq ↦ Or.inr (inRange_frame_stack hn (by decide) hq)
+    SameOutside.mono hs1 fun q hq ↦ Or.inr (inRange_frame_stack hn (by native_decide) hq)
   have hsp1 : SpongeAt st1.data.dmem p sp := hsp.frame hnw (fun q hq h ↦ hpF q h hq) hs1
   have hcnt : (frameEnv m0 m0 32 [(p, 368)]).load 1 328 8 = sp.pending.size.toUInt64.toBitVec :=
     load_ofMachine (o := 328) rfl hsp.n_pending
@@ -109,10 +109,10 @@ theorem absorb_spec (hp : Placed code k)
     have h4' : sp.pending.size = 4 := by omega
     -- `b1`: `bl duplex`.
     have hwf1 : (frameEnv m0 st1.data 32 []).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf1.kept, hfnw⟩, trivial⟩
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by native_decide)) hf1.kept, hfnw⟩, trivial⟩
         (List.pairwise_singleton _ _)
     have hm1' : Match (frameEnv m0 st1.data 32 []) callS st1.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), trivial⟩
         (by rw [hf1.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
     refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf1
       (hpc1.trans (by change Host.addrOf (k + NativeRustcVmArm.Vm.SpongeWAbsorb.b0Offset + NativeRustcVmArm.Vm.SpongeWAbsorb.b0.length) = Host.addrOf (k + NativeRustcVmArm.Vm.SpongeWAbsorb.b1Offset); rw [Nat.add_assoc, NativeRustcVmArm.Vm.SpongeWAbsorb.b0_next])) hm1' fun st2 hm2 hpc2 => ?_
@@ -127,29 +127,29 @@ theorem absorb_spec (hp : Placed code k)
       UInt64.toBitVec_inj.mp (hm2.regs r _ h)
     -- `duplex`.
     have h2sp : st2.data.regs.SP.toNat = m0.regs.SP.toNat - 32 := by
-      rw [← UInt64.toNat_toBitVec, hf2.sp, frameBase_toNat hn (by decide)]
+      rw [← UInt64.toNat_toBitVec, hf2.sp, frameBase_toNat hn (by native_decide)]
     have hrc0 : ∀ i < 192, st2.data.dmem.get? (rcAddr + BitVec.ofNat 64 i) =
         m0.dmem.get? (rcAddr + BitVec.ofNat 64 i) := by
       intro i hi
       have hq : NativeRustcVm.InRange rcAddr 192 (rcAddr + BitVec.ofNat 64 i) :=
         inRange_off_self hi (by have := hrc.2.1; omega)
-      rw [hd2, hs1 _ fun h ↦ not_inRange_of_apart (apart_frame hrc.2.2 hn (by decide)) hrc.2.1
+      rw [hd2, hs1 _ fun h ↦ not_inRange_of_apart (apart_frame hrc.2.2 hn (by native_decide)) hrc.2.1
         hfnw hq h]
     have hrc2 : RcAt st2.data duplexStack := by
-      have h := RcAt.call (F := 32) hrc hrc0 hn (by decide) h2sp
+      have h := RcAt.call (F := 32) hrc hrc0 hn (by native_decide) h2sp
       rwa [show absorbStack - 32 = duplexStack from rfl] at h
     have hpre2 : DuplexPre sp st2.data := by
       unfold DuplexPre
       rw [hX0']
-      exact ⟨stackOk_callee hst hf2.kept hf2.sp (by decide) (by decide) (by decide), hrc2,
-        ⟨Mapped.keeps hmap hf2.kept, hnw, apart_callee hapS hf2.sp hn (by decide) (by decide), hapR⟩,
+      exact ⟨stackOk_callee hst hf2.kept hf2.sp (by native_decide) (by native_decide) (by native_decide), hrc2,
+        ⟨Mapped.keeps hmap hf2.kept, hnw, apart_callee hapS hf2.sp hn (by native_decide) (by native_decide), hapR⟩,
         hd2 ▸ hsp1⟩
     refine call_then hpc2 (hdup sp) hpre2 fun st3 hpc3 ⟨hsp3, hs3, hsv3⟩ => ?_
     rw [hX0'] at hsp3 hs3
     have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st2.data duplexStack) duplexStack q →
         NativeRustcVm.InRange (stackBelow m0 absorbStack) absorbStack q ∧
           ¬ NativeRustcVm.InRange (frameBase m0 32) 32 q :=
-      fun q hq ↦ inRange_callee hf2.sp hn (by decide) (by decide) hq
+      fun q hq ↦ inRange_callee hf2.sp hn (by native_decide) (by native_decide) hq
     have hf3 : Frame m0 32 slots st3.data := by
       refine Frame.call hf2 hsv3 hs3 (fun q hq ↦ ?_) hfnw slots_le
       rcases hq with hq | hq
@@ -160,10 +160,10 @@ theorem absorb_spec (hp : Placed code k)
       show (st3.data.regs.getXReg .X19).toBitVec = _
       rw [hsv3.1 .X19 rfl, hreg2 .X19 hx19']; exact hX19
     have hwf3 : (frameEnv m0 st3.data 32 [(p, 368)]).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf3.kept, hfnw⟩,
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by native_decide)) hf3.kept, hfnw⟩,
         ⟨Mapped.keeps hmap hf3.kept, hnw⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hapF))
     have hm3 : Match (frameEnv m0 st3.data 32 [(p, 368)]) reloadS st3.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
         (by rw [hf3.sp]; exact (eval_ptr rfl).symm) ⟨known_ptr rfl hX19', trivial⟩ trivial trivial
         trivial
     refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf3

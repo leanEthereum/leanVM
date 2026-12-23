@@ -183,8 +183,8 @@ theorem startsWith_cnt (s : String) :
   simp [String.Slice.Pattern.ForwardPattern.startsWith,
     String.Slice.Pattern.ForwardSliceSearcher.startsWith,
     String.Slice.Pattern.Internal.memcmpSlice_eq_true_iff]
-  have h3 : "cnt".utf8ByteSize = 3 := by decide
-  have hc : "cnt".toByteArray.extract 0 3 = ⟨#[99, 110, 116]⟩ := by decide
+  have h3 : "cnt".utf8ByteSize = 3 := by native_decide
+  have hc : "cnt".toByteArray.extract 0 3 = ⟨#[99, 110, 116]⟩ := by native_decide
   simp only [h3, hc]
   constructor
   · rintro ⟨hle, he⟩

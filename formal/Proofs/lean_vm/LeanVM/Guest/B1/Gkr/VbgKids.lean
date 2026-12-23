@@ -35,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem vbgLoop_pure : coreProgram.PureIn [vbgLoopName] := pureIn_of_pureInB (by decide +kernel)
+theorem vbgLoop_pure : coreProgram.PureIn [vbgLoopName] := pureIn_of_pureInB (by native_decide)
 
 /-- **`verify_bus_gkr_loop0` complete, placed, within its words**: from `1` below `g^m`,
 `0 < m`, on a memory holding the `m` words `pt` at `row` and at `zeta`. -/

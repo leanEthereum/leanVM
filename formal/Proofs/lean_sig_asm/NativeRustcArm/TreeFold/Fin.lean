@@ -40,7 +40,7 @@ theorem fin_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {kids adrsB A : Lis
   subst hdat
   refine exec_at (hb5 hp) run_b5 hwf hpc hm fun st1 hm1 hpc1 => ?_
   have hdm1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
-  have hsv1 : Saved st.data st1.data := Match.saved hm hm1 hwf rfl (by decide +kernel)
+  have hsv1 : Saved st.data st1.data := Match.saved hm hm1 hwf rfl (by native_decide)
   have hc1 := hmid.ctx.same_mem hsv1 hdm1
   have hX0 : st1.data.regs.X0.toBitVec = fAt m0 + BitVec.ofNat 64 144 := by
     show (st1.data.regs.getXReg .X0).toBitVec = _

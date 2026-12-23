@@ -185,7 +185,7 @@ theorem rev (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
   have hfb := fb_toNat hS N_ge
   have h25 : (m.regs.getXReg .X24).toBitVec.toNat = n := hR.regs.x24
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hR.fr (b4_in_code.trans hp.1 (by simp [b4])) run_b4'
-    ok_b4.2.1 ok_b4.1 (keep_of_mids ok_b4.2.2.1) (by decide) fun st hfr hd hm hpc ↦ ?_
+    ok_b4.2.1 ok_b4.1 (keep_of_mids ok_b4.2.2.1) (by native_decide) fun st hfr hd hm hpc ↦ ?_
   have hR3 := hR.of_block hfr hd fun r hr ↦ Bus.Gkr.reg_of hm (keeps_mids ok_b4.2.2.1 r hr)
   have e8 : UnOp.apply (.ubfm 1 63) .W64 (m.regs.getXReg .X24).toBitVec =
       BitVec.ofNat 64 (n / 2) :=
@@ -207,7 +207,7 @@ theorem rev (hp : Placed code k) (hS : StackOk m0 tableSumcheckStack)
     simp only [hne, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [show k + NativeRustcVmArm.Vm.TableSumcheck.b4Offset + b4.length = k + NativeRustcVmArm.Vm.TableSumcheck.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableSumcheck.b4_next]] at hpc
     refine Bus.Gkr.at_pc hpc (Bus.Gkr.Fr.runBlock hS N_ge rfl hR3.fr
-      (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl (keep_of_mids ok_b5.2.2.1) (by decide)
+      (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl (keep_of_mids ok_b5.2.2.1) (by native_decide)
       fun st4 hfr4 hd4 hm4 hpc4 ↦ ?_)
     have hm4' : Match (Env.ofMachine st.data [(base m0 1008, 1008)]) (Bus.after b5 sF) st4.data := by
       rw [Bus.after_eq run_b5]; exact hm4

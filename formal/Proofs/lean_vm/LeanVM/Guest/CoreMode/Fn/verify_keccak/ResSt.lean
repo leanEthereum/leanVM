@@ -91,25 +91,25 @@ public section
 
 variable {r : Ref}
 
-theorem vk_idx : idxOf fn_idx% «verify_keccak» = some fn_idx% «verify_keccak» := by decide +kernel
+theorem vk_idx : idxOf fn_idx% «verify_keccak» = some fn_idx% «verify_keccak» := by native_decide
 
 theorem vk_idx_facts : cellJ fn_idx% «verify_keccak» (.n (val% «verify_keccak» "stream")) = vkD ∧
-    vkD < fsN fn_idx% «verify_keccak» ∧ (coreOf fn_idx% «verify_keccak»).loop = false := by decide +kernel
+    vkD < fsN fn_idx% «verify_keccak» ∧ (coreOf fn_idx% «verify_keccak»).loop = false := by native_decide
 
 /-- **`verify_keccak` calls its loop only at its site.** -/
 theorem vk_sites : Res.sitesB (fun g args rets ↦ g != fn_idx% «verify_keccak_loop0» || (args == vkLArgs && rets == []))
-    (coreOf fn_idx% «verify_keccak»).body = true := by decide +kernel
+    (coreOf fn_idx% «verify_keccak»).body = true := by native_decide
 
 theorem vk_site {c : Call} (ha : c.args = vkLArgs) (hr : c.rets = []) :
     ∃ s, siteOf fn_idx% «verify_keccak» c = some s := by
   unfold siteOf
   rw [ha, hr]
-  exact Option.isSome_iff_exists.mp (by decide +kernel)
+  exact Option.isSome_iff_exists.mp (by native_decide)
 
 theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
     (Fn.«verify_keccak_loop0».core).loop = true ∧ Res.endOfFn Fn.«verify_keccak_loop0».core = some none ∧
     Stmt.blockCallees (loopBody Fn.«verify_keccak_loop0».core) = [] := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> native_decide
 
 /-- **Its loop's record's cursor passes down from `verify_keccak`, and from one round to the next.** -/
 theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
@@ -139,7 +139,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')
     exact ⟨a, j, n, q, h1, h2, h3, h4, hj', h6, h7, h8⟩
   -- the caller: `verify_keccak`, or the loop's tail
-  have hmem : (fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak») ∈ Res.termCallers := by decide
+  have hmem : (fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak») ∈ Res.termCallers := by native_decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Program.id_of_find? hfI
@@ -151,7 +151,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx vk_idx
     obtain rfl : fnI = coreOf fn_idx% «verify_keccak» := by rw [hci']; exact Option.some.inj (hfI.symm.trans hfi)
     obtain ⟨hD, hD', hloopV⟩ := vk_idx_facts
-    have hD2 : 2 ≤ vkD := by decide
+    have hD2 : 2 ≤ vkD := by native_decide
     -- the site
     have hs := Res.calls_sites (p := fun g args rets ↦ g != fn_idx% «verify_keccak_loop0» ||
       (args == vkLArgs && rets == [])) vk_sites hw c hc
@@ -167,7 +167,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     -- the stream at `verify_keccak`'s frame
     have hfb := inst_fb hr hI hIt vk_idx
     have hF0 := inst_frame hr hI hIt vk_idx hw
-    have hp10 : V.n (val% «verify_keccak» "stream") ∈ (coreOf fn_idx% «verify_keccak»).params := by decide +kernel
+    have hp10 : V.n (val% «verify_keccak» "stream") ∈ (coreOf fn_idx% «verify_keccak»).params := by native_decide
     obtain ⟨hltD, hmD⟩ := ref_read hr (by rw [hD]; omega)
       (hF0.val _ (List.mem_append_left _ (List.mem_append_left _ hp10)) (by rw [hD]; omega) (by rw [hD]; omega))
     rw [hD] at hltD hmD
@@ -178,11 +178,11 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     have hA := vk_allOk hb
     have hτ28' : τ ≤ 28 := hτ28
     obtain ⟨-, h12, -⟩ := vk_exps hA hτ9 hτ28' e2
-    have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) hL hA hτ9 hτ28' e2 11 (by decide)
+    have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) hL hA hτ9 hτ28' e2 11 (by native_decide)
     obtain ⟨hrec, -⟩ := vk_open (fun _ _ _ h ↦ Res.KidRel.rel h) hA hτ9 hτ28' e2
     have h674 : σI (.n (val% «verify_keccak» "s45#2")) = word 1 0 :=
       stmtOk_at hA (pos% «verify_keccak» "s45#2") (.atom (.const (.n (val% «verify_keccak» "s45#2")) (word 1 0)))
-        (by decide +kernel)
+        (by native_decide)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     rw [hargs] at hpar
     simp only [vkLArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
@@ -190,7 +190,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     refine ⟨I.fp, 0, τ - 4, p + 1 + 12 * (83 + 2 * (τ - 3)) + 8, hhd, hltD, by rw [p0, h674, word_one, pow_zero],
       by rw [p1, h12], Nat.zero_le _, by omega, ?_, ?_⟩
     · have h0 := hrec 0 (Nat.zero_le _)
-      rw [show (vkLayer.getD 11 (0, 0, 0, 0)).2.2.2 = val% «verify_keccak» "cursor@13" by decide] at hlay
+      rw [show (vkLayer.getD 11 (0, 0, 0, 0)).2.2.2 = val% «verify_keccak» "cursor@13" by native_decide] at hlay
       rw [p2, p0, h674, word_one, one_pow, mul_one, hmD]
       rw [pow_zero, one_pow, mul_one, hlay, e1] at h0
       refine (congrArg (fun w ↦ LoadHolds _ _ 1 w) ?_).mp h0
@@ -235,7 +235,7 @@ theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
   refine insts_all hr (vkLQ_step hr hQ hL) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt
-  exact absurd hn (by decide)
+  exact absurd hn (by native_decide)
 
 end
 

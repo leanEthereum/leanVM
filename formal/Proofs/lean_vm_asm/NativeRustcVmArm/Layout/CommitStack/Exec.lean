@@ -41,21 +41,21 @@ public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .X0 = some (.ptr 0 0) ∧ (after b0 entryS).reg .X1 = some (.reg .X1) ∧
     (after b0 entryS).reg .X2 = some (.reg .X3) ∧ (after b0 entryS).reg .X19 = some (.reg .X2) ∧
     (after b0 entryS).reg .X20 = some (.reg .X0) ∧ (after b0 entryS).reg .X21 = some (.reg .X1) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : MidOk slots (after b1 retS) = true ∧ (after b1 retS).mem = [] ∧
     (∀ r, calleeSaved r = true → (after b1 retS).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+  refine ⟨by native_decide, by native_decide, ?_⟩
   intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
+  cases r <;> first | exact absurd hr (by native_decide) | native_decide
 public theorem ok_b2 : MidOk slots (after b2 (after b1 retS)) = true ∧
     (after b2 (after b1 retS)).mem = [] ∧
     (∀ r, calleeSaved r = true → (after b2 (after b1 retS)).reg r = some (.reg r)) := by
-  refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+  refine ⟨by native_decide, by native_decide, ?_⟩
   intro r hr
-  cases r <;> first | exact absurd hr (by decide) | decide +kernel
+  cases r <;> first | exact absurd hr (by native_decide) | native_decide
 public theorem ok_b3 : EpiOk 192 slots (after b3 (after b1 retS)) = true ∧
     (after b3 (after b1 retS)).mem = [] ∧ (after b3 (after b1 retS)).reg .X0 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 public theorem ok_b4 : EpiOk 192 slots (after b4 (after b2 (after b1 retS))) = true ∧
     (after b4 (after b2 (after b1 retS))).mem = [] ∧
     (after b4 (after b2 (after b1 retS))).reg .X0 = some (.reg .X20) ∧
@@ -64,6 +64,6 @@ public theorem ok_b4 : EpiOk 192 slots (after b4 (after b2 (after b1 retS))) = t
         (.bin .sub .W64 (.reg .X21) (.load 0 8 8))) (.load 0 16 8)) ∧
     (after b4 (after b2 (after b1 retS))).reg .X2 = some (.bin .lslv .W64 (.lit 1) (.load 0 8 8)) ∧
     (after b4 (after b2 (after b1 retS))).reg .X3 = some (.reg .X19) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.CommitStack

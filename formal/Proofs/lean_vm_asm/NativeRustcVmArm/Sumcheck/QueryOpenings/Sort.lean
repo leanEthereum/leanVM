@@ -70,7 +70,7 @@ private theorem start (hp : Placed code k) (hcap : Q.size ≤ queryCap) {st : Ma
     (hx3 : st.data.regs.X3 = m0.regs.X3) (hx4 : st.data.regs.X4.toNat = Q.size) :
     Eventually (step1 Host.exe) (fun u ↦
       u.pc = Host.addrOf (k + b6Offset) ∧ SortInv Q m0 st.data 0 u.data) st := by
-  refine exec_at (infix_of b5_in_code (by decide) hp) run_b5 (Env.wf_nil st.data) hpc
+  refine exec_at (infix_of b5_in_code (by native_decide) hp) run_b5 (Env.wf_nil st.data) hpc
     (match_nil st.data) fun u hm hc ↦ ?_
   have hd : u.data.dmem = st.data.dmem := hm.dmem_eq (Env.wf_nil _) rfl
   have hsp : u.data.regs.SP = st.data.regs.SP := UInt64.toBitVec_inj.mp (hm.sp.trans rfl)
@@ -105,7 +105,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
   have ho := pre_merkle hpre
   obtain ⟨hst, _, _, _, _, hn, hcap, _, hqn, _, hqp, _, _, _⟩ := hpre
   rw [← hn] at hqn hqp
-  have hBytes : 8 * queryCap ≤ merkleBytes := by decide
+  have hBytes : 8 * queryCap ≤ merkleBytes := by native_decide
   have hmw8 : NoWrap (merkle m0) (8 * queryCap) := le_trans (Nat.add_le_add_left hBytes _) ho.2.1
   have hwords : (Q.toList.flatMap NativeRustcVm.wordBytes).length = 8 * Q.size := by
     rw [NativeRustcVm.length_wordsBytes, Array.length_toList]
@@ -120,7 +120,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
   let es := [(ps, 8)]
   let env := Env.ofMachine st.data es
   have hpn : ps.toNat = m0.regs.X3.toBitVec.toNat + 8 * j := toNat_off (by
-    exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_left hj (by decide)) _) hqn)
+    exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_left hj (by native_decide)) _) hqn)
   have hpnw : ps.toNat + 8 ≤ 2 ^ 64 := by
     rw [hpn]
     have hn' : m0.regs.X3.toBitVec.toNat + 8 * Q.size ≤ 2 ^ 64 := hqn
@@ -134,7 +134,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
     hi.x22.trans (eval_ptr (by rfl : es[0]? = some (ps, 8))).symm
   have hm : Match env sortS st.data :=
     match_ofMachine ⟨rfl, fun h ↦ Bool.noConfusion h, trivial⟩ rfl ⟨hptr, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b6_in_code (by decide) hp) run_b6 hwf hpc hm fun u hu hcu ↦ ?_
+  refine exec_at (infix_of b6_in_code (by native_decide) hp) run_b6 hwf hpc hm fun u hu hcu ↦ ?_
   have hDu : u.data.dmem = st.data.dmem := hu.dmem_eq hwf rfl
   have hSPu : u.data.regs.SP = st.data.regs.SP := UInt64.toBitVec_inj.mp (hu.sp.trans rfl)
   have h0u : u.data.regs.X0.toBitVec = merkle m0 := by
@@ -162,7 +162,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
     · have hsp : u.data.regs.SP.toBitVec = fb m0 := by rw [hSPu, hi.sp, hf.frame.sp]
       refine ⟨?_, Nat.zero_le _, fun i hi' ↦ (Nat.not_lt_zero i hi').elim⟩
       rw [← UInt64.toNat_toBitVec, hsp]
-      exact frame_aligned hst frame_le (by decide)
+      exact frame_aligned hst frame_le (by native_decide)
     · rw [hDu, h0u]; exact hi.words
     · rw [hDu, h0u]
       exact Mapped.keeps (NativeRustcVm.Mapped.mono ho.1 hBytes) (kept_trans hf.frame.kept hi.kept)
@@ -176,7 +176,7 @@ private theorem insert_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q 
   rw [hl] at hv0 hvws
   rw [h0u] at hvws
   rw [h0u, hDu] at hvso
-  refine exec_at (infix_of b7_in_code (by decide) hp) run_b7 (Env.wf_nil v.data) hpcv
+  refine exec_at (infix_of b7_in_code (by native_decide) hp) run_b7 (Env.wf_nil v.data) hpcv
     (match_nil v.data) fun w hw hcw ↦ ?_
   have hDw : w.data.dmem = v.data.dmem := hw.dmem_eq (Env.wf_nil _) rfl
   have hSPw : w.data.regs.SP = v.data.regs.SP := UInt64.toBitVec_inj.mp (hw.sp.trans rfl)

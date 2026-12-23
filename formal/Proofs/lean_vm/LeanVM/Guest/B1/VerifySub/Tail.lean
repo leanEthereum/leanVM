@@ -47,14 +47,14 @@ theorem word_2048 : word 2048 0 = gen ^ 11 := by
 /-- Each index factor's word is the square of the one before. -/
 theorem vsIdxWords_sq : ∀ t < 33, K.ofBits (vsIdxWords.getD (t + 1) 0) =
     K.ofBits (vsIdxWords.getD t 0) * K.ofBits (vsIdxWords.getD t 0) := by
-  decide +kernel
+  native_decide
 
 /-- **The index MLE's factors**: word `t` is `1 + g^(2^t)`. -/
 theorem vsIdxWords_eq : ∀ t < 34, word (vsIdxWords.getD t 0) 0 = 1 + gen ^ 2 ^ t := by
   intro t ht
   induction t with
   | zero =>
-    rw [show vsIdxWords.getD 0 0 = 3 from rfl, word_gpow_one 0 (by norm_num) 3 (by decide), add_comm]
+    rw [show vsIdxWords.getD 0 0 = 3 from rfl, word_gpow_one 0 (by norm_num) 3 (by native_decide), add_comm]
   | succ t ih =>
     rw [word_eOfNat, eOfNat, vsIdxWords_sq t (by omega), ofK_mul, ← eOfNat, ← word_eOfNat,
       ih (by omega), ← sq, CharTwo.add_sq, one_pow, ← pow_mul, ← pow_succ]
@@ -92,7 +92,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
 
 /-- `vsOpenNames` is `open_stacked`'s specializations in dispatch order. -/
 theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
-  decide +kernel
+  native_decide
 
 /-- **The tail**: the call of the stack size's `open_stacked` on the rate's selector
 (the dispatch on `size_sel = g^(m - 20)`), the terminal, the deferred claim's words, the return. -/

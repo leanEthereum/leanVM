@@ -211,7 +211,7 @@ theorem mask_pairs (hp : Placed code k) {rm mu : BitVec 64} {ws : Array EW} {n j
     rw [show 8 * (i + 1) = 8 * i + 8 by omega, ← NativeRustcVm.addr_add_add] at hm₂
     rw [show 24 * (i + 1) = 24 * i + 24 by omega, ← NativeRustcVm.addr_add_add] at hx₂
     refine mask_pair hp hpc hw hmatch (hi.mask i (by omega)) hm₂ (hi.weight i (by omega)) hx₂ ha
-      (show j < 64 by omega) hm hl (by decide) fun st' hd hsp ha' _ _ _ hrg hpc' ↦ ?_
+      (show j < 64 by omega) hm hl (by native_decide) fun st' hd hsp ha' _ _ _ hrg hpc' ↦ ?_
     refine cont st' _ _ hpc' hd hsp ha' ?_ hrg
     rw [pair_acc, ht, ← hn, show i + 2 * (0 + 1) = i + 1 + 1 by omega,
       xs_succ (muSel ws j) (i + 1), xs_succ (muSel ws j) i]
@@ -297,7 +297,7 @@ theorem mask_odd (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.ad
   rw [select_limb (testBitW mask j) x EW.c2 rfl] at q2
   refine cont st' ?_ (hh.dmem_eq hwf rfl) (UInt64.toBitVec_inj.mp hh.sp)
     (UInt64.toBitVec_inj.mp q0) (UInt64.toBitVec_inj.mp q1) (UInt64.toBitVec_inj.mp q2) ?_
-  · have hc' := (branch_at hc).2 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, hl]; decide)
+  · have hc' := (branch_at hc).2 (by simp only [Sym.eval, SBool.eval, Env.ofMachine, hl]; native_decide)
     simpa only [Nat.add_assoc, b14_next] using hc'
   · intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr

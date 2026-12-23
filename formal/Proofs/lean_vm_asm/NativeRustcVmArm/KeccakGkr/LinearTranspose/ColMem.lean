@@ -40,7 +40,7 @@ private theorem col_ew (a0 a1 a2 a3 a4 : EW) :
   congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp only [UInt64.toBitVec_xor] <;> ac_rfl
 
 theorem gc_apart (hpre : LinearTransposePre ws m0) : Apart (gA m0) 38400 (cA m0) 7680 :=
-  Areas.apart_ws (pre_areas hpre) (i := 0) (j := 1) (by simp [wsR]) (by simp [wsR]) (by decide)
+  Areas.apart_ws (pre_areas hpre) (i := 0) (j := 1) (by simp [wsR]) (by simp [wsR]) (by native_decide)
 
 omit [Labels] in
 theorem keep_apart {a b : BitVec 64} {f : Nat → EW} {n o N : Nat} (h : ElemsAt s.dmem a f n)
@@ -73,8 +73,8 @@ theorem col_wf (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {x z : Nat} (h
   have hL : 24 * (64 * x + z) + 30744 ≤ 38400 := by omega
   have hR : 24 * (64 * x + z) + 24 ≤ 7680 := by omega
   exact Env.wf_of ⟨slice_ok hg hb hL, slice_ok hc hb hR, trivial⟩
-    (List.pairwise_pair.mpr (Apart.sub (gc_apart hpre) hg.2 hc.2 hL hR (by show 0 < 30744; decide)
-      (by show 0 < 24; decide)))
+    (List.pairwise_pair.mpr (Apart.sub (gc_apart hpre) hg.2 hc.2 hL hR (by show 0 < 30744; native_decide)
+      (by show 0 < 24; native_decide)))
 
 theorem col_mem (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {x z : Nat} (hx : x < 5) (hz : z < 64)
     (h : ColMem m0 ws (64 * x + z) s) {S T : SState} (hm : Match (colEnv m0 s x z) S s)
@@ -101,10 +101,10 @@ theorem col_mem (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {x z : Nat} (
       rw [addr_add_add]; congr 2; omega
     rw [show (colEnv m0 s x z).mem0 = s.dmem from rfl, Nat.add_zero, haddr]
     exact h.g _ (by omega)
-  have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (r := 1) (o := 0) hw (by simp) rfl (by decide)
+  have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (r := 1) (o := 0) hw (by simp) rfl (by native_decide)
   simp only [colTree, Sym.eval, BinOp.apply, low_W64, ext_W64, NativeRustcVm.addr_add_zero] at he
-  have h0 := hl 0 (by decide); have h1 := hl 1 (by decide); have h2 := hl 2 (by decide)
-  have h3 := hl 3 (by decide); have h4 := hl 4 (by decide)
+  have h0 := hl 0 (by native_decide); have h1 := hl 1 (by native_decide); have h2 := hl 2 (by native_decide)
+  have h3 := hl 3 (by native_decide); have h4 := hl 4 (by native_decide)
   rw [h0.1, h0.2.1, h0.2.2, h1.1, h1.2.1, h1.2.2, h2.1, h2.2.1, h2.2.2, h3.1, h3.2.1, h3.2.2,
     h4.1, h4.2.1, h4.2.2, col_ew] at he
   have hval : NativeRustcVm.EWAt s'.dmem (cA m0 + BitVec.ofNat 64 (24 * n)) (cF ws n) := by

@@ -81,16 +81,16 @@ private theorem walkChunksR_eq (chk : ℕ → OffsetInstruction → Bool) :
 /-- **`__jump_tables` writes the jump table, slot by slot**, by one kernel walk of its chunks
 (`slotOkR`). -/
 theorem jtSlots : walkOk slotOk 0 Data.f0.code = true := by
-  have h : walkChunksR slotOkR Data.f0.chunks 0 = true := by decide +kernel
+  have h : walkChunksR slotOkR Data.f0.chunks 0 = true := by native_decide
   rwa [walkChunksR_eq, slotOkR_eq] at h
 
 /-- Its cells are the walk's jump table run's: one per slot. -/
 theorem jt_span : Data.f0.instructionCount = Data.jtSlots := by
-  decide
+  native_decide
 
 /-- The jump table's cells are small offsets. -/
 theorem jt_lt : Data.mainCells + Data.jtSlots < 2 ^ 28 := by
-  decide
+  native_decide
 
 /-- Instruction `i` of `__jump_tables` sets cell `jtLo + i` to `g^t`, `t` the table's target. -/
 theorem f0_slot {i : ℕ} (hi : i < Data.f0.instructionCount) :

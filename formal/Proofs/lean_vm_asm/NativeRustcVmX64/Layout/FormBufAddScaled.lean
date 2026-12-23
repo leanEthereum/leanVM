@@ -198,7 +198,7 @@ theorem finish (hp : Placed code k) {f other : FormW} {m0 : MachineData} (hF : F
       else boolRet st.data = 0) :
     Eventually (step1 Host.exe) (Post f other m0) st := by
   have hS := hF.stack
-  have h80 : 80 ≤ SS := by decide
+  have h80 : 80 ≤ SS := by native_decide
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6
     (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS h80) nofun hpc hb.mid_match fun st' hm' hpc' ↦
       .done _ ?_
@@ -303,7 +303,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     Eventually (step1 Host.exe) (fun st' ↦ Post f other m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset) ∧ Inv f other m0 (i + 1) st'.data)) st := by
   have hS := hF.stack
-  have h80 : 80 ≤ SS := by decide
+  have h80 : 80 ≤ SS := by native_decide
   have hlt := hI.lt
   have hpn : (pp m0).toNat + 32 * other.size ≤ 2 ^ 64 := hF.pn
   have hb := hI.body
@@ -328,7 +328,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     rw [show (q + 8#64).toNat = q.toNat + 8 from
       NativeRustcVm.toNat_add_ofNat (a := q) (i := 8) (by unfold NativeRustcVm.NoWrap at hqn; omega)]
     omega
-  have hqcn : NativeRustcVm.NoWrap (q + 8#64) 24 := hqn.sub (o := 8) (m := 24) (by decide)
+  have hqcn : NativeRustcVm.NoWrap (q + 8#64) 24 := hqn.sub (o := 8) (m := 24) (by native_decide)
   have hqcm : Readable m0 (q + 8#64) 24 :=
     ⟨fun j hj ↦ by
       rw [hq, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
@@ -339,14 +339,14 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     NativeRustcVm.toNat_add_ofNat (by have := hlocN; unfold NativeRustcVm.NoWrap at this; omega)
   have hlocIncl : ∀ p, InRange loc 24 p → InRange (stackBelow m0 80) 40 p :=
     fun _ h ↦ NativeRustcVm.InRange.of_sub (o := 16) h
-      (by have := hlocN; unfold NativeRustcVm.NoWrap at *; omega) (by decide)
+      (by have := hlocN; unfold NativeRustcVm.NoWrap at *; omega) (by native_decide)
   have hlocBelow : ∀ j < 24, ¬InRange (stackBelow m0 80) 8 (loc + BitVec.ofNat 64 j) := by
     intro j hj
     rw [show loc + BitVec.ofNat 64 j = stackBelow m0 80 + BitVec.ofNat 64 (16 + j) from
       NativeRustcVm.addr_add_add (stackBelow m0 80) 16 j]
     exact Arrays.not_inRange_above (by omega) (by have := hlocN; unfold NativeRustcVm.NoWrap at this; omega)
-  have hnl : 80 + ewMulStack ≤ SS := by decide
-  have hna : 80 + formBufAddTermStack ≤ SS := by decide
+  have hnl : 80 + ewMulStack ≤ SS := by native_decide
+  have hna : 80 + formBufAddTermStack ≤ SS := by native_decide
   have hqcs : ∀ p, InRange (q + 8#64) 24 p → ¬InRange (stackBelow m0 SS) SS p := by
     intro p hp hps
     exact NativeRustcVm.Transcript.not_inRange_of_apart hqco hqcn
@@ -372,7 +372,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
   have ht : reg st1.data .rdx = q + 8#64 := hm1.regs .rdx _ hdx
   have hkeep1 : ∀ p, ¬InRange (stackBelow m0 SS) SS p → st1.data.dmem.get? p = st.data.dmem.get? p :=
     fun p hp' ↦ hm1.get?_mem0 hwf fun hw' ↦ hp' (Arrays.inRange_stack (F := 80) (n := 0) (k := 8)
-      hS.1 h80 (by decide) (by simpa using Arrays.written_region0 rfl hwf (by decide) (after_eq run_b2 ▸ hw) hw'))
+      hS.1 h80 (by native_decide) (by simpa using Arrays.written_region0 rfl hwf (by native_decide) (after_eq run_b2 ▸ hw) hw'))
   have hwv : NativeRustcVm.ewOf st1.data.dmem (reg m0 .rcx) = ww m0 := by
     apply NativeRustcVm.ewOf_congr
     intro j hj
@@ -383,15 +383,15 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
   have htv : NativeRustcVm.ewOf st1.data.dmem (q + 8#64) = other[i].coeff :=
     (NativeRustcVm.ewOf_congr (fun _ hj ↦ hkeep1 _ (hqcs _ (Arrays.inRange_add hqcn hj)))).trans
       (NativeRustcVm.ewOf_of_ewAt hT.coeff)
-  refine Arrays.Body.callEW hmul hb hS hnl (by decide) (L := 40) (by decide) slots_ok hwf hm hm1 hpc1
-    hk hsp (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by decide)⟩) ?_
+  refine Arrays.Body.callEW hmul hb hS hnl (by native_decide) (L := 40) (by native_decide) slots_ok hwf hm hm1 hpc1
+    hk hsp (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by native_decide)⟩) ?_
     (fun p h ↦ .inl (hlocIncl p (hd ▸ h))) (Arrays.offStack_frame hS h80 hF.bn hF.bo)
     fun st2 hpc2 hb2 hprod hsv2 hchange ↦ ?_
   · intro hR hk1 hstack
     rw [EWMulPre, hd, hs, ht]
-    exact ⟨hstack, Arrays.ewArgOk_local hS hnl (by decide) (by decide) hR hk1,
-      Arrays.ewArgOk_offStack hS hnl (by decide) hR hk1 ⟨hF.wm.1, hF.wm.2.1⟩ hF.wm.2.2,
-      Arrays.ewArgOk_offStack hS hnl (by decide) hR hk1 hqcm hqco⟩
+    exact ⟨hstack, Arrays.ewArgOk_local hS hnl (by native_decide) (by native_decide) hR hk1,
+      Arrays.ewArgOk_offStack hS hnl (by native_decide) hR hk1 ⟨hF.wm.1, hF.wm.2.1⟩ hF.wm.2.2,
+      Arrays.ewArgOk_offStack hS hnl (by native_decide) hR hk1 hqcm hqco⟩
   rw [hd, hs, ht, hwv, htv] at hprod
   have hout2 : ∀ p, ¬InRange (stackBelow m0 SS) SS p → st2.data.dmem.get? p = st.data.dmem.get? p := by
     intro p hp'
@@ -401,7 +401,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     rw [hchange p ?_]
     · exact hkeep1 p hp'
     · rintro (h | h)
-      · exact hp' (Arrays.inRange_stack (F := 80) (n := 0) (k := 40) hS.1 h80 (by decide)
+      · exact hp' (Arrays.inRange_stack (F := 80) (n := 0) (k := 40) hS.1 h80 (by native_decide)
           (by simpa using hlocIncl p (hd ▸ h)))
       · unfold stackBelow at h
         rw [hR] at h
@@ -428,7 +428,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     simp [Sym.eval]
   have hwr3 : ∀ p, Written (frameEnv m0 st2.data 80 (fun _ ↦ 0) ret3) (after b3 (midS 80)) p →
       InRange (stackBelow m0 SS) SS p := fun p h ↦
-    Arrays.inRange_stack (F := 80) (n := 0) (k := 8) hS.1 (by decide) (by omega)
+    Arrays.inRange_stack (F := 80) (n := 0) (k := 8) hS.1 (by native_decide) (by omega)
       (by simpa using Arrays.written_region0 rfl hwf3 (by omega) (after_eq run_b3 ▸ hw3) h)
   have hk3' : Kept m0.dmem st3.data.dmem := fun p h ↦ hm3.kept hwf3 p (hb2.kept p h)
   -- the memory st3 sees: the form and term as at `st`
@@ -465,7 +465,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
       NativeRustcVm.ewOf_of_ewAt hprod
     rw [hrxd, ← hv]
     exact NativeRustcVm.ewOf_congr fun j hj ↦ hm3.get?_mem0 hwf3 fun hw' ↦ hlocBelow j hj
-      (Arrays.written_region0 rfl hwf3 (by decide) (after_eq run_b3 ▸ hw3) hw')
+      (Arrays.written_region0 rfl hwf3 (by native_decide) (after_eq run_b3 ▸ hw3) hw')
   have hal : NativeRustcVm.Apart (bb m0) 7912 loc 24 := by
     have h : NativeRustcVm.Apart (stackBelow m0 80) (80 + 8) (bb m0) 7912 :=
       Arrays.offStack_apart_frame hS h80 hF.bo
@@ -475,19 +475,19 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
   have hpre : FormBufAddTermPre (acc f other (ww m0) i) other[i] st3.data := by
     simp only [FormBufAddTermPre]
     rw [hrdi, hrsi, hrxd]
-    exact ⟨Transcript.stackOk_callee hS hk3' hrsp3 (by decide),
+    exact ⟨Transcript.stackOk_callee hS hk3' hrsp3 (by native_decide),
       form_keep hI.form hF.bn fun p hp' ↦ hsame p (hF.not_stack p hp'),
       term_keep hT hqn fun p hp' ↦ hsame p (hqs p hp'),
       ⟨fun j hj ↦ hk3' _ (hF.bm j hj), hF.bn⟩,
-      Transcript.apart_callee hF.bo hrsp3 hS.1 (by decide),
+      Transcript.apart_callee hF.bo hrsp3 hS.1 (by native_decide),
       ⟨fun j hj ↦ hk3' _ (hqm0 j hj), hqn⟩,
-      Transcript.apart_callee hqo hrsp3 hS.1 (by decide), hbq,
-      Arrays.ewArgOk_local hS hna (by decide) (by decide) hrsp3 hk3', hal⟩
+      Transcript.apart_callee hqo hrsp3 hS.1 (by native_decide), hbq,
+      Arrays.ewArgOk_local hS hna (by native_decide) (by native_decide) hrsp3 hk3', hal⟩
   refine call_then hpc3 (hadd _ _) hpre fun st4 hpc4 hrsp4 hpost ↦ ?_
   simp only [FormBufAddTermPost] at hpost
   rw [hrdi, hc3, ← stepT, ← acc_succ _ _ _ hlt] at hpost
   obtain ⟨hres, hch, hsv4⟩ := hpost
-  have hb4 := body_after_call (n := 58) (L := 8) hb2 hS (by decide) (by decide)
+  have hb4 := body_after_call (n := 58) (L := 8) hb2 hS (by native_decide) (by native_decide)
     (fun p hp ↦ ⟨by have := (slots_ok p hp).1; omega, (slots_ok p hp).2⟩) hwf3
     hb2.mid_match hm3 hk3 hsp3 hw3 hsv4 hrsp4 hch fun p hp' ↦ hF.not_stack p hp'
   have e4 : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg st4.data r = reg st.data r := by
@@ -508,7 +508,7 @@ theorem formBufAddScaled_spec (hp : Placed code k)
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
-  have h80 : 80 ≤ SS := by decide
+  have h80 : 80 ≤ SS := by native_decide
   have hpn : (pp m0).toNat + 32 * other.size ≤ 2 ^ 64 := hF.pn
   have hS80 := stackOk_mono hS h80
   have hwf := frame_wf (m0 := m0) (m := m0) (vars := fun _ ↦ 0) (ret := 0) hS80 fun _ h ↦ h

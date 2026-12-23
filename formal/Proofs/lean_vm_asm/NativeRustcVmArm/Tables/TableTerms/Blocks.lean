@@ -44,18 +44,18 @@ variable [Labels] {m0 m : MachineData}
 
 theorem match0 (hS : StackOk m0 N) (hsp : m.regs.SP.toBitVec = base m0 272) :
     Match (E0 m0 m) sF m :=
-  Bus.match_frame hS (by decide) rfl hsp
+  Bus.match_frame hS (by native_decide) rfl hsp
 
 omit [Labels] in
 theorem wf0 (hS : StackOk m0 N) (hk : Kept m0.dmem m.dmem) : (E0 m0 m).WF :=
-  Bus.wf_frame hS (by decide) hk
+  Bus.wf_frame hS (by native_decide) hk
 
 /-- **The start state with a second region**, `x` at its byte `o`. -/
 theorem match1 (hS : StackOk m0 N) (hsp : m.regs.SP.toBitVec = base m0 272) {b : BitVec 64}
     {n : Nat} {x : Sym} {o : Int} (hx : x.eval (E1 m0 m b n) = b + BitVec.ofInt 64 o) :
     Match (E1 m0 m b n) (init [(272, true), (n, false)] (.ptr 0 0) [] [] [] [(x, (1, o))]) m :=
   match_ofMachine (sregions := [(272, true), (n, false)]) (regions := [(base m0 272, 272), (b, n)])
-    ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) rfl, rfl, nofun, trivial⟩
+    ⟨rfl, fun _ ↦ Bus.base_aligned hS (by native_decide) rfl, rfl, nofun, trivial⟩
     (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
           Option.getD_some]; rw [hsp]; simp)
     trivial trivial trivial ⟨hx, trivial⟩
@@ -63,7 +63,7 @@ theorem match1 (hS : StackOk m0 N) (hsp : m.regs.SP.toBitVec = base m0 272) {b :
 omit [Labels] in
 theorem wf1 (hS : StackOk m0 N) (hk : Kept m0.dmem m.dmem) {b : BitVec 64} {n : Nat}
     (hr : Readable m0 b n) (ho : OffStack m0 b n N) : (E1 m0 m b n).WF :=
-  Bus.wf_frame2 hS (by decide) hk hr ho
+  Bus.wf_frame2 hS (by native_decide) hk hr ho
 
 /-- A word of the frame the block's environment loads. -/
 theorem ld0 (rs : List (BitVec 64 × Nat)) (o : Nat) :

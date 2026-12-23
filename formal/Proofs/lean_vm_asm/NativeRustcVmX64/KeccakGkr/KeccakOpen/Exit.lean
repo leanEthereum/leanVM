@@ -34,7 +34,7 @@ public theorem finish (hp : Placed code k) (hs : StackOk m0 N) {st : MachineStat
   obtain ⟨he, hmem, hax⟩ := after_eq run_b36 ▸ b36_ok
   obtain ⟨hsv, hsp⟩ := hb.fr.epilogue hwf hu he
   have hd := hu.dmem_eq hwf hmem
-  have hp' : u.pc = retOf m0 := hpu.trans (hb.fr.load_ret hs (by decide))
+  have hp' : u.pc = retOf m0 := hpu.trans (hb.fr.load_ret hs (by native_decide))
   refine ⟨⟨hp', hsp, ?_, ?_, hsv⟩, hd⟩
   · unfold OkAl boolRet at hv ⊢
     have hr : reg u.data .rax = reg st.data .rax := hu.regs .rax _ hax
@@ -51,9 +51,9 @@ public theorem fail (hp : Placed code k) (hs : StackOk m0 N) {st : MachineState}
   have hwf := frame_only_wf hs hb.fr.kept (vs := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 hwf nofun hpc (mid_match hb)
     fun u hu hpu ↦ ?_
-  have hf : Body m0 u.data := hb.frameBlock hs hwf hu (by decide +kernel) (by decide +kernel)
-  have hr : reg u.data .rax = 0#64 := hu.regs .rax (.lit 0) (by decide +kernel)
-  apply Eventually.mono (finish hp hs _ hf (b := false) (by unfold OkAl boolRet; rw [hr]; decide)) (fun _ h ↦ h.1)
+  have hf : Body m0 u.data := hb.frameBlock hs hwf hu (by native_decide) (by native_decide)
+  have hr : reg u.data .rax = 0#64 := hu.regs .rax (.lit 0) (by native_decide)
+  apply Eventually.mono (finish hp hs _ hf (b := false) (by unfold OkAl boolRet; rw [hr]; native_decide)) (fun _ h ↦ h.1)
   simp only [PcOk] at hpu
   rw [hpu, Nat.add_assoc, b35_next]
 

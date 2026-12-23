@@ -264,7 +264,7 @@ theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.siz
     (tableColumnClaims ev).size = 141 :=
   NativeVm.Math.Tables.tableColumnClaims_size hev hwid
 
-theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by decide
+theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by native_decide
 
 end
 

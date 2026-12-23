@@ -311,7 +311,7 @@ def fpowsDef(k):
             FPOWS.setdefault(key, set()).update(int(x) for x in PW.SET.findall(blk) if int(x) in G)
         FPOWS = {key: PW.tree(sorted((x, G[x]) for x in xs)) for key, xs in FPOWS.items()}
     return ('noncomputable def Fn.«%s».fpows : PowTree :=\n  %s\n'
-            'theorem Fn.«%s».fpows_ok : fpows.OkW :=\n  CoreMode.FK.okW_of_powSub Checked.powTree_ok (by decide +kernel)\n'
+            'theorem Fn.«%s».fpows_ok : fpows.OkW :=\n  CoreMode.FK.okW_of_powSub Checked.powTree_ok (by native_decide)\n'
             % (k, FPOWS.get(k, '.leaf'), k))
 
 
@@ -475,10 +475,10 @@ def main(argv):
                 'import all Spec.Data.AdviceHints\n\nset_option Elab.async false\n' +
                 ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk reads offsets of its oracle (the pairing\'s, '
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
-                   '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
+                   '  CoreMode.FK.oracleChk_of_offsT rfl (by native_decide)\n\n'
                    '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true :=\n'
-                   '  Mode.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
-                   'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by decide +kernel)\n\n'
+                   '  Mode.pcsIncr_of_K (by native_decide)\n\n/-- `%s`: its code\'s length. -/\n'
+                   'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by native_decide)\n\n'
                    '/-- `%s`: its frame walk accepts its code, its windows chained. -/\n'
                    'theorem frameAcc : CoreMode.FrameAcc frameFun code.chunks.flatten := by\n'
                    '  have hl : frameFun.len = code.chunks.flatten.length := by rw [frameLen]; rfl\n'

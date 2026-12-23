@@ -88,7 +88,7 @@ theorem empty_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m
       (hm8.kept hwf) (hm8.regs .rbp (.label "memcpy") rfl)
     rw [chgL_iff g]
     left
-    exact written_hasher (by decide) hw
+    exact written_hasher (by native_decide) hw
   have hL := hab.lt
   have hfull := hab.full
   have hle := hab.le

@@ -33,7 +33,7 @@ theorem fw_mul_keep {o : Nat} {v : BitVec 64}
     (hp : EWMulPost d d') (hout : reg d .rdi = off (fb m0) 8)
     (ho : 32 ≤ o) (hi : o + 8 ≤ 360) (hw : FWord m0 d o v) : FWord m0 d' o v := by
   have hsp : rspOf d = fb m0 := by rw [hc.frame.sp, NativeRustcVm.Transcript.off_zero]
-  have hN : frameBytes + ewMulStack ≤ slotWeightsStack := by decide
+  have hN : frameBytes + ewMulStack ≤ slotWeightsStack := by native_decide
   have hfnw : (fb m0).toNat + 360 ≤ 2 ^ 64 := (frame_ok h hc.frame.kept).2
   have hs := hp.2.1
   rw [hout] at hs
@@ -42,10 +42,10 @@ theorem fw_mul_keep {o : Nat} {v : BitVec 64}
   rw [NativeRustcVm.Transcript.off_add] at hq
   rcases hq with hq | hq
   · change NativeRustcVm.InRange (off (fb m0) 8) 24 (off (fb m0) (o + j)) at hq
-    rw [inRange_off_iff (by omega) (by decide)] at hq
+    rw [inRange_off_iff (by omega) (by native_decide)] at hq
     omega
   · exact (inRange_callee hsp h.st.2.1 h.st.1 hN hq).2
-      (inRange_off_self (N := 360) (by omega) (by decide))
+      (inRange_off_self (N := 360) (by omega) (by native_decide))
 
 theorem Loc.keepMul (h : PreOk m0 segment weights slots) (hc : Ctx m0 0 d)
     (hp : EWMulPost d d') (hout : reg d .rdi = off (fb m0) 8) (hl : Loc m0 d segment slots) :
@@ -60,7 +60,7 @@ theorem rowFrame [Labels] (h : PreOk m0 segment weights slots) {f : Nat → EW}
     (hr : ElemsAt d.dmem (rowA m0) f 64)
     (hw : ∀ w ∈ s.mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes) :
     ElemsAt d'.dmem (rowA m0) f 64 :=
-  row_keep_stack h hr (sameOutside_low hwf hm rfl (by decide) hw)
+  row_keep_stack h hr (sameOutside_low hwf hm rfl (by native_decide) hw)
     (fun _ hq ↦ frame_in_stack h hq)
 
 theorem rowMul (h : PreOk m0 segment weights slots) {f : Nat → EW}

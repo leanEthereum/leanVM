@@ -74,13 +74,13 @@ private def rvList : List Stmt :=
     .atom (.mul (.n 1652) (.n 706) (.n 11)), .atom (.load (.n 1757) (.n 92) 268),
     .atom (.load (.n 3010) (.n 92) 267)]
 
-private theorem rv_mems : rvList.all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by decide +kernel
+private theorem rv_mems : rvList.all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by native_decide
 
 private theorem rv_mem {t : Stmt} (ht : t ∈ rvList) : t ∈ vkT := mem_of_any (List.all_eq_true.mp rv_mems t ht)
 
 private theorem rv_st :
     noneIn [.load (.n 706) (.n 92) 266, .load (.n 1757) (.n 92) 268, .load (.n 3010) (.n 92) 267] vkSt = true := by
-  decide +kernel
+  native_decide
 
 private theorem bits_mem {s : Stmt} (hs : s ∈ vkBitsT) : s ∈ vkT := by
   unfold vkT vkHeadT

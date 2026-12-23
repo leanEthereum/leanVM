@@ -59,12 +59,12 @@ theorem lq_shape : ∀ e ∈ lqTable,
     (oqShapeK (oqKey e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1))).pd + e.2.2.2.2.2.2.1 =
         e.2.2.2.2.2.1 ∧
       2 ≤ e.2.2.2.2.2.2.1 ∧ e.2.2.2.2.2.1 ≤ 64 ∧ e.2.1 ≤ 2 ^ 11 := by
-  decide +kernel
+  native_decide
 
 /-- An entry's queries: at least one, at most `2^11`. -/
 theorem lq_queries {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) :
     1 ≤ e.2.1 ∧ e.2.1 ≤ 2 ^ 11 :=
-  ⟨(lqTable_facts e he).2.2.2.2.2.2.2.1, ((lqTable_facts e he).2.2.2.2.2.2.2.2.1).le.trans (by decide)⟩
+  ⟨(lqTable_facts e he).2.2.2.2.2.2.2.1, ((lqTable_facts e he).2.2.2.2.2.2.2.2.1).le.trans (by native_decide)⟩
 
 end
 end LeanVM.Guest.B1.Whir

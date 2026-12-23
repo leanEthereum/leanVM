@@ -36,7 +36,7 @@ theorem byte_low (a : UInt64) {s : ℕ} (hs : s + 8 ≤ 32) :
     ((a &&& 0xFFFFFFFF) >>> s.toUInt64).toUInt8 = (a >>> s.toUInt64).toUInt8 := by
   have h64 : s.toUInt64.toNat % 64 = s := by
     rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
-  have hm : (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 := by decide
+  have hm : (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 := by native_decide
   apply UInt8.toNat_inj.mp
   simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_and, hm, h64,
     Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow]
@@ -50,11 +50,11 @@ theorem slotTail_canonE (w : E) : SlotTail (canonE w) := by
   rw [h]
   show (w.c0.lane &&& 0xFFFFFFFF) >>> 32 = 0
   apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_shiftRight, UInt64.toNat_and, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 by decide,
+  rw [UInt64.toNat_shiftRight, UInt64.toNat_and, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 by native_decide,
     Nat.and_two_pow_sub_one_eq_mod]
   simp only [UInt64.toNat_ofNat, Nat.shiftRight_eq_div_pow]
-  rw [show (32 : ℕ) % 2 ^ 64 % 64 = 32 by decide, Nat.zero_mod]
-  exact Nat.div_eq_of_lt (Nat.mod_lt _ (by decide))
+  rw [show (32 : ℕ) % 2 ^ 64 % 64 = 32 by native_decide, Nat.zero_mod]
+  exact Nat.div_eq_of_lt (Nat.mod_lt _ (by native_decide))
 
 /-- The first four bytes of a word are those of its low `32` bits. -/
 theorem wordBytes_take_four (a : UInt64) :

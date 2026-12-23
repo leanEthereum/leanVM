@@ -64,7 +64,7 @@ theorem relIn_of_flat {C : CallRel} {rd : Reader} {R : ℕ → Prop} {f : FnId} 
           ∧ R i) ∧
       ∀ c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ), c.taken = true →
         coreProgram.RelIn rd R c.f (c.args.map σ) (c.rets.map σ))
-    (hnl : pre.all noLoadIte = true := by decide +kernel) :
+    (hnl : pre.all noLoadIte = true := by native_decide) :
     coreProgram.RelIn rd R f args rets := by
   refine relIn_of_sem hf hsem fun σ hp hh es vs' hw ↦ ?_
   obtain ⟨hd, hld, hk⟩ := H σ hp hh
@@ -90,7 +90,7 @@ theorem relIn_of_flatRel {rd : Reader} {R : ℕ → Prop} {f : FnId} {fn : Fn}
           ∧ R i) ∧
       ∀ c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ), c.taken = true →
         coreProgram.RelIn rd R c.f (c.args.map σ) (c.rets.map σ))
-    (hnl : pre.all noLoadIte = true := by decide +kernel) :
+    (hnl : pre.all noLoadIte = true := by native_decide) :
     coreProgram.RelIn rd R f args rets := by
   obtain ⟨fn', hf', hsem⟩ := (rel_iff coreProgram f args rets).mp h
   rw [hf, Option.some.injEq] at hf'

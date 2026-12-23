@@ -22,25 +22,25 @@ namespace LeanVM.Guest.Memory
 @[expose] public section
 
 theorem vk_loop0_exactFree : ExactFreeG (fn_idx% «verify_keccak_loop0») :=
-  exactFreeG_of (j := idx% «verify_keccak_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «verify_keccak_loop0») (by native_decide)
 
 theorem plain4_exactFree : ExactFreeG (fn_idx% «keccak_plain_rounds__L4») :=
-  exactFreeG_of (j := idx% «keccak_plain_rounds__L4») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_plain_rounds__L4») (by native_decide)
 
 theorem plain6_exactFree : ExactFreeG (fn_idx% «keccak_plain_rounds__L6») :=
-  exactFreeG_of (j := idx% «keccak_plain_rounds__L6») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_plain_rounds__L6») (by native_decide)
 
 theorem layer0_loop0_exactFree : ExactFreeG (fn_idx% «keccak_layer__L0_loop0») :=
-  exactFreeG_of (j := idx% «keccak_layer__L0_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_layer__L0_loop0») (by native_decide)
 
 theorem layer0_loop1_exactFree : ExactFreeG (fn_idx% «keccak_layer__L0_loop1») :=
-  exactFreeG_of (j := idx% «keccak_layer__L0_loop1») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_layer__L0_loop1») (by native_decide)
 
 theorem layer1_loop0_exactFree : ExactFreeG (fn_idx% «keccak_layer__L1_loop0») :=
-  exactFreeG_of (j := idx% «keccak_layer__L1_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_layer__L1_loop0») (by native_decide)
 
 theorem layer1_loop1_exactFree : ExactFreeG (fn_idx% «keccak_layer__L1_loop1») :=
-  exactFreeG_of (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)
+  exactFreeG_of (j := idx% «keccak_layer__L1_loop1») (by native_decide)
 
 end
 end LeanVM.Guest.Memory

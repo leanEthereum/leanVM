@@ -206,7 +206,7 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
         header s!"LeanVM.Guest.Memory.GuestMem.{nm}" s!"Kernel checks of `memF` on ranges of function {j}'s statements." ++
         "public import LeanVM.Guest.Memory.GuestMem.Data\n\n" ++ nsOpen ++ String.join m ++ nsClose)
     let mut steps : Array String :=
-      #[s!"  have h{body.size} : memBody Data.takesT {j} temps{j} ({body'}.drop {body.size}) = true :=\n    memBody_end (by decide +kernel)"]
+      #[s!"  have h{body.size} : memBody Data.takesT {j} temps{j} ({body'}.drop {body.size}) = true :=\n    memBody_end (by native_decide)"]
     let mut prev := body.size
     for (a, n, _) in rngs.reverse do
       steps := steps.push s!"  have h{a} : memBody Data.takesT {j} temps{j} ({body'}.drop {a}) = true :=\n    memBody_drop (n := {n}) mem{j}_{a} h{prev}"

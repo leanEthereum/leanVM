@@ -42,9 +42,9 @@ theorem CheckFrame.keep {o o' : Nat} (h : CheckFrame m a c p t o d)
     (hb : Body m (wFront m) o' d') (ht : TStateAt d'.dmem (tA m) a t)
     (hA : FrSame m d.dmem d'.dmem 8 208) (hP : FrSame m d.dmem d'.dmem 2744 1128)
     (h13 : reg d' .r13 = reg d .r13) : CheckFrame m a c p t o' d' :=
-  ⟨hb, ht, hP.ews h.prod (by rw [Array.length_toList, h.psize]; decide), h.psize,
-    h.args.keep hA (by decide) (by decide), h13.trans h.pointPtr,
-    (hA.sub (n' := 8) (by decide) (by decide)).word h.pointCount (by decide)⟩
+  ⟨hb, ht, hP.ews h.prod (by rw [Array.length_toList, h.psize]; native_decide), h.psize,
+    h.args.keep hA (by native_decide) (by native_decide), h13.trans h.pointPtr,
+    (hA.sub (n' := 8) (by native_decide) (by native_decide)).word h.pointCount (by native_decide)⟩
 
 omit [Host] in
 theorem CheckFrame.noWrites {o o' : Nat} (h : CheckFrame m a c p t o d)
@@ -66,7 +66,7 @@ omit [Host] in
 private theorem keepProjection {o o' : Nat} {w : UInt64}
     (hw : WordAt d.dmem (localAddr m 64) w)
     (hk : FrSame m d.dmem d'.dmem o o') (h₁ : o ≤ 64) (h₂ : 64 + 8 ≤ o + o') :
-    WordAt d'.dmem (localAddr m 64) w := (hk.sub (n' := 8) h₁ h₂).word hw (by decide)
+    WordAt d'.dmem (localAddr m 64) w := (hk.sub (n' := 8) h₁ h₂).word hw (by native_decide)
 
 /-- `b31` multiplies the local ι sum by the local sum of instance weights. -/
 private theorem multiplyIota (hp : Placed code k)
@@ -86,30 +86,30 @@ private theorem multiplyIota (hp : Placed code k)
   let g := geo_of hpre
   have hW := wFront_outs g
   have hwf : E.WF := wf0 hpre.1 hf.body
-  refine Body.blk (o' := 0) g hf.body hwf (blk hp b31_in_code (by decide)) e31 (fun _ _ ↦ rfl)
-    (pureBodyMatch hf.body) (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hb _ ↦ ?_
+  refine Body.blk (o' := 0) g hf.body hwf (blk hp b31_in_code (by native_decide)) e31 (fun _ _ ↦ rfl)
+    (pureBodyMatch hf.body) (by native_decide) (hex0 (by native_decide)) fun st hm hpc hb _ ↦ ?_
   have kept : FrSame m d.dmem st.data.dmem 8 3912 :=
-    frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel)
-  have hh := hf.keep hb (blockTape hpre hf.tape hwf hm (by decide +kernel) (by decide +kernel))
-    (kept.sub (by decide) (by decide)) (kept.sub (by decide) (by decide)) (hm.regs .r13 (.reg .r13) rfl)
+    frSame_blk hwf hm (by native_decide) (by native_decide) (by native_decide)
+  have hh := hf.keep hb (blockTape hpre hf.tape hwf hm (by native_decide) (by native_decide))
+    (kept.sub (by native_decide) (by native_decide)) (kept.sub (by native_decide) (by native_decide)) (hm.regs .r13 (.reg .r13) rfl)
   have ea : reg st.data .rdi = localAddr m 1368 := (hm.regs .rdi _ rfl).trans (eval_ptr0 1368)
   have eb : reg st.data .rsi = localAddr m 312 := (hm.regs .rsi _ rfl).trans (eval_ptr0 312)
   have ec : reg st.data .rdx = localAddr m 576 := (hm.regs .rdx _ rfl).trans hbx
-  have hi' := keptWord (kept.sub (by decide) (by decide)) hi
-  have hmu' := keptWord (kept.sub (by decide) (by decide)) hmu
-  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by decide
+  have hi' := keptWord (kept.sub (by native_decide) (by native_decide)) hi
+  have hmu' := keptWord (kept.sub (by native_decide) (by native_decide)) hmu
+  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by native_decide
   have pre : EWMulPre st.data := by
     rw [EWMulPre, ea, eb, ec]
-    exact ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
-      localEWArg hpre hW hb hbudget (by decide) (by decide), localEWArg hpre hW hb hbudget (by decide) (by decide),
-      localEWArg hpre hW hb hbudget (by decide) (by decide)⟩
+    exact ⟨(ctx hpre (F := 3920) (by native_decide)).stackOk (hb.at_ hpre hW (by native_decide)) hbudget,
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide), localEWArg hpre hW hb hbudget (by native_decide) (by native_decide),
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide)⟩
   refine call_then hpc hmul pre fun st' pc' sp' ⟨hout,hso,hsv⟩ ↦ ?_
   rw [ea,eb,ec, NativeRustcVm.ewOf_of_ewAt hi', NativeRustcVm.ewOf_of_ewAt hmu'] at hout
   rw [ea] at hso
-  obtain ⟨hb', ht', hk⟩ := afterLocalCall hpre hW hb hh.tape (by decide) (by decide) hbudget hsv sp' hso
-  have hh' := hh.keep hb' ht' (hk 8 208 (by decide) (by decide) (by decide))
-    (hk 2744 1128 (by decide) (by decide) (by decide)) (hsv.1 .r13 rfl)
-  have hw' := (hk 64 8 (by decide) (by decide) (by decide)).word (keepProjection hw kept (by decide) (by decide)) (by decide)
+  obtain ⟨hb', ht', hk⟩ := afterLocalCall hpre hW hb hh.tape (by native_decide) (by native_decide) hbudget hsv sp' hso
+  have hh' := hh.keep hb' ht' (hk 8 208 (by native_decide) (by native_decide) (by native_decide))
+    (hk 2744 1128 (by native_decide) (by native_decide) (by native_decide)) (hsv.1 .r13 rfl)
+  have hw' := (hk 64 8 (by native_decide) (by native_decide) (by native_decide)).word (keepProjection hw kept (by native_decide) (by native_decide)) (by native_decide)
   refine startAt (pc'.trans (congrArg Host.addrOf (by rw [Nat.add_assoc,b31_next]))) ?_
   refine cont st'.data hh' hout hw' ?_
   rw [show reg st'.data .rbp = reg d .rbp from
@@ -140,18 +140,18 @@ theorem iotaMu (hp : Placed code k)
   let g := geo_of hpre
   have hW := wFront_outs g
   have hwf : E.WF := wf0 hpre.1 hf.body
-  refine Body.blk (o' := 0) g hf.body hwf (blk hp b30_in_code (by decide)) e30 (fun _ _ ↦ rfl)
-    (pureBodyMatch hf.body) (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hb _ ↦ ?_
-  have hA : FrSame m d.dmem st.data.dmem 8 208 := frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel)
-  have hP : FrSame m d.dmem st.data.dmem 2744 1128 := frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel)
-  have hh := hf.keep hb (blockTape hpre hf.tape hwf hm (by decide +kernel) (by decide +kernel)) hA hP
+  refine Body.blk (o' := 0) g hf.body hwf (blk hp b30_in_code (by native_decide)) e30 (fun _ _ ↦ rfl)
+    (pureBodyMatch hf.body) (by native_decide) (hex0 (by native_decide)) fun st hm hpc hb _ ↦ ?_
+  have hA : FrSame m d.dmem st.data.dmem 8 208 := frSame_blk hwf hm (by native_decide) (by native_decide) (by native_decide)
+  have hP : FrSame m d.dmem st.data.dmem 2744 1128 := frSame_blk hwf hm (by native_decide) (by native_decide) (by native_decide)
+  have hh := hf.keep hb (blockTape hpre hf.tape hwf hm (by native_decide) (by native_decide)) hA hP
     (hm.regs .r13 (.reg .r13) rfl)
   have es := loadLocalEW (rest := []) (ret := E.ret) h2
   have hi : EWAt st.data.dmem (localAddr m 312) (x + y) := by
     rw [← h1, ← ewArg_ew y, ← ewArg_xor, NativeRustcVm.Transcript.ewAt_iff, off_off, off_off]
-    have w0 := frameWordWrite hm (o := 312) (v := .bin .xor .W64 (.reg .rbx) (.load 0 576 8)) (by decide) (by decide +kernel)
-    have w1 := frameWordWrite hm (o := 320) (v := .bin .xor .W64 (.reg .r12) (.load 0 584 8)) (by decide) (by decide +kernel)
-    have w2 := frameWordWrite hm (o := 328) (v := .bin .xor .W64 (.reg .r15) (.load 0 592 8)) (by decide) (by decide +kernel)
+    have w0 := frameWordWrite hm (o := 312) (v := .bin .xor .W64 (.reg .rbx) (.load 0 576 8)) (by native_decide) (by native_decide)
+    have w1 := frameWordWrite hm (o := 320) (v := .bin .xor .W64 (.reg .r12) (.load 0 584 8)) (by native_decide) (by native_decide)
+    have w2 := frameWordWrite hm (o := 328) (v := .bin .xor .W64 (.reg .r15) (.load 0 592 8)) (by native_decide) (by native_decide)
     simp only [Sym.eval, Env.ofMachine_regs, NativeRustcVmX64.Arrays.xor_eval] at w0 w1 w2
     exact ⟨by rw [← es.1]; exact w0, by rw [← es.2.1]; exact w1, by rw [← es.2.2]; exact w2⟩
   have ea : reg st.data .rdi = localAddr m 576 := (hm.regs .rdi _ rfl).trans (eval_ptr0 576)
@@ -167,33 +167,33 @@ theorem iotaMu (hp : Placed code k)
   have hsz : c.mu.size ≤ 16 := hsize
   have hMu : EWsAt st.data.dmem (off (cA m) 32) c.mu.toList := by
     exact (show off (cA m) 32 = off (off (cA m) 24) 8 by rw [off_off]) ▸ hmu
-  have hbudget : 3920 + sumEStack ≤ verifyLayerStack := by decide
+  have hbudget : 3920 + sumEStack ≤ verifyLayerStack := by native_decide
   have pre : SumEPre st.data := by
     unfold SumEPre EWResultOk EWResultApart SliceOk
     rw [ea,eb,en]
-    have hm := claimSlice hpre hW hb hbudget (o := 32) (n := 24 * c.mu.size) (by decide) (by omega)
-    have ho := localEWArg hpre hW hb hbudget (o := 576) (by decide) (by decide)
-    refine ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
+    have hm := claimSlice hpre hW hb hbudget (o := 32) (n := 24 * c.mu.size) (by native_decide) (by omega)
+    have ho := localEWArg hpre hW hb hbudget (o := 576) (by native_decide) (by native_decide)
+    refine ⟨(ctx hpre (F := 3920) (by native_decide)).stackOk (hb.at_ hpre hW (by native_decide)) hbudget,
       hsz, ⟨⟨hm.1,hm.2.1⟩,hm.2.2⟩, ⟨⟨ho.1,ho.2.1⟩,ho.2.2⟩, ?_⟩
     have hap := areas_stack (pre_areas hpre) (w := ⟨cA m, NativeRustcVm.KeccakGkr.claimBytes⟩) (by simp)
     have hsub : Apart (off (cA m) 32) (24 * c.mu.size) (stackBelow m verifyLayerStack) (verifyLayerStack + 8) := by
       unfold Apart at hap ⊢
-      rw [g.ca (by decide)]
+      rw [g.ca (by native_decide)]
       change (cA m).toNat + 1144 ≤ _ ∨ _ ≤ (cA m).toNat at hap
       omega
-    exact Apart.symm' ((ctx hpre (F := 3920) (by decide)).apart_of_stack hsub (by decide))
+    exact Apart.symm' ((ctx hpre (F := 3920) (by native_decide)).apart_of_stack hsub (by native_decide))
   refine call_then hpc hsum pre fun st' pc' sp' ⟨hout,hso,hsv⟩ ↦ ?_
   rw [ea] at hout hso
   have eMu : slice st.data (reg st.data .rsi) (reg st.data .rdx) = c.mu := by
     unfold slice
     rw [eb,en, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hMu, Array.toArray_toList]
   rw [eMu] at hout
-  obtain ⟨hb', ht', hk⟩ := afterLocalCall hpre hW hb hh.tape (by decide) (by decide) hbudget hsv sp' hso
-  have hh' := hh.keep hb' ht' (hk 8 208 (by decide) (by decide) (by decide))
-    (hk 2744 1128 (by decide) (by decide) (by decide)) (hsv.1 .r13 rfl)
-  have hw' := (hk 64 8 (by decide) (by decide) (by decide)).word (keepProjection hw hA (by decide) (by decide)) (by decide)
+  obtain ⟨hb', ht', hk⟩ := afterLocalCall hpre hW hb hh.tape (by native_decide) (by native_decide) hbudget hsv sp' hso
+  have hh' := hh.keep hb' ht' (hk 8 208 (by native_decide) (by native_decide) (by native_decide))
+    (hk 2744 1128 (by native_decide) (by native_decide) (by native_decide)) (hsv.1 .r13 rfl)
+  have hw' := (hk 64 8 (by native_decide) (by native_decide) (by native_decide)).word (keepProjection hw hA (by native_decide) (by native_decide)) (by native_decide)
   refine startAt (pc'.trans (congrArg Host.addrOf (by rw [Nat.add_assoc,b30_next]))) ?_
-  refine multiplyIota hp hmul hpre hh' (keptWord (hk 312 24 (by decide) (by decide) (by decide)) hi) hout
+  refine multiplyIota hp hmul hpre hh' (keptWord (hk 312 24 (by native_decide) (by native_decide) (by native_decide)) hi) hout
     ((hsv.1 .rbx rfl).trans ((hm.regs .rbx _ rfl).trans (eval_ptr0 576))) hw' ?_ cont
   rw [show reg st'.data .rbp = reg d .rbp from
       (hsv.1 .rbp rfl).trans (hm.regs .rbp (.reg .rbp) rfl),

@@ -31,7 +31,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- `keccak_claims` is a straight leaf loading `fs0[0 .. 13)`, `words[0 .. 63)` and
 `weights[0 .. 63)`, returning the run of its permutation from `.n 13`. -/
 theorem kc_ok : RunLeafOk fn_idx% «keccak_claims» [(0, 13), (1, 63), (2, 63)] 277 13 278 0 13 :=
-  runLeafOk_of (coreProgram_find?_at (j := idx% «keccak_claims») rfl) (by decide +kernel)
+  runLeafOk_of (coreProgram_find?_at (j := idx% «keccak_claims») rfl) (by native_decide)
 
 /-- **`keccak_claims` is complete, placed, within its frame**: on a memory holding the run of `S`'s
 cells at `g^fsE`, the output and input words at `g^wE` and their weights from `⟨S, []⟩` at `g^wtE`

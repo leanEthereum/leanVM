@@ -54,7 +54,7 @@ theorem gen_pow_mod_ord (n : ℕ) : gen ^ (n % gOrd) = gen ^ n := by
 /-- `INV_GEN^4`'s word is `g` to the order less four. -/
 theorem ginv4_pow {x : E} (h : x * gen ^ 4 = 1) : x = gen ^ (gOrd - 4) := by
   have h1 : gen ^ (gOrd - 4) * gen ^ 4 = 1 := by
-    rw [← pow_add, show gOrd - 4 + 4 = gOrd by decide, ← gen_pow_mod_ord, Nat.mod_self, pow_zero]
+    rw [← pow_add, show gOrd - 4 + 4 = gOrd by native_decide, ← gen_pow_mod_ord, Nat.mod_self, pow_zero]
   exact mul_right_cancel₀ (gen_pow_ne_zero 4) (h.trans h1.symm)
 
 /-- **`keccak_layer`'s returned cursors** (`layer_ret`). -/
@@ -63,10 +63,10 @@ theorem layRet_all (rd : Reader) : LayRet rd := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   have hk : B1.VerifySub.krStep = 8 := rfl
   rcases hf with rfl | rfl
-  · exact layer_ret (first := 0) (by decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
-  · exact layer_ret (first := 1) (by decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
+  · exact layer_ret (first := 0) (by native_decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
+  · exact layer_ret (first := 1) (by native_decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
 
-theorem vkCurs_layer : ∀ s < 12, vkCurs.getD s 0 = (vkLayer.getD s (0, 0, 0, 0)).2.2.2 := by decide
+theorem vkCurs_layer : ∀ s < 12, vkCurs.getD s 0 = (vkLayer.getD s (0, 0, 0, 0)).2.2.2 := by native_decide
 
 theorem vkOpen_eq : CoreMode.vkOpen = val% «verify_keccak» "sp@2~4" := rfl
 
@@ -94,7 +94,7 @@ theorem vk_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   obtain ⟨f11, h12, h14, h28, h42, f23, f27, f32, f36, f41⟩ := vk_exps hA hτ9 hτ28' e2
   have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) (layRet_all _) hA hτ9 hτ28' e2
   obtain ⟨-, hopen⟩ := vk_open (fun _ _ _ h ↦ Res.KidRel.rel h) hA hτ9 hτ28' e2
-  have h635 : σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + 12 * (83 + 2 * (τ - 3))) := hlay 11 (by decide)
+  have h635 : σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + 12 * (83 + 2 * (τ - 3))) := hlay 11 (by native_decide)
   refine ⟨τ, p, hτ9, hτ28', hroom, fun v e he ↦ ?_, fun s hs ↦ ?_, ?_⟩
   · have hm := CoreMode.lookup_memL he
     simp only [CoreMode.vkTab, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
@@ -140,11 +140,11 @@ theorem vk_layer_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) (layRet_all _) hA hτ9 hτ28' e2
   have e240 : σ (.n (val% «verify_keccak» "fs0@1~3")) = word 2 0 :=
     stmtOk_at hA (pos% «verify_keccak» "fs0@1~3") (.atom (.const (.n (val% «verify_keccak» "fs0@1~3")) (word 2 0)))
-      (by decide +kernel)
+      (by native_decide)
   have e241 : σ (.n (val% «verify_keccak» "fs0@1~4")) =
       σ (.n (val% «verify_keccak» "cursor@1")) * σ (.n (val% «verify_keccak» "fs0@1~3")) :=
     stmtOk_at hA (pos% «verify_keccak» "fs0@1~4") (.atom (.mul (.n (val% «verify_keccak» "fs0@1~4"))
-      (.n (val% «verify_keccak» "cursor@1")) (.n (val% «verify_keccak» "fs0@1~3")))) (by decide +kernel)
+      (.n (val% «verify_keccak» "cursor@1")) (.n (val% «verify_keccak» "fs0@1~3")))) (by native_decide)
   obtain ⟨h0, hch⟩ := vkLayer_chain
   refine ⟨p, τ, hτ9, hτ28', hroom, h28, h42, fun s hs ↦ ?_⟩
   rcases s with _ | s
@@ -182,7 +182,7 @@ theorem vkEv_val (hE : ∀ v e, vkE τ v = some e → vw σ v = gen ^ e) {c : CC
 theorem vkEv_lt {c : CCell} {n : ℕ} (h : vkEv τ c = some n) : n < gOrd := by
   unfold vkEv at h
   obtain ⟨a, -, rfl⟩ := Option.map_eq_some_iff.mp h
-  exact Nat.mod_lt _ (by decide)
+  exact Nat.mod_lt _ (by native_decide)
 
 /-- A product split by a predicate on its bases. -/
 theorem prodW_filter (w : ℕ → E) (p : ℕ × ℕ → Bool) : ∀ bs : List (ℕ × ℕ),
@@ -341,15 +341,15 @@ theorem vkL_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   rw [vkL_body, holdsList_append, holdsList_flat _ vkLA_flat] at hb
   have hA := hb.1
   have e7 : σ (.n (val% «verify_keccak_loop0» "rd~0")) = σ (.n (val% «verify_keccak_loop0» "xt")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
-    stmtOk_at hA 0 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+    stmtOk_at hA 0 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "xt")))) (by native_decide)
   have e8 : σ (.n (val% «verify_keccak_loop0» "rd~1")) = σ (.n (val% «verify_keccak_loop0» "rd~0")) * σ (.n (val% «verify_keccak_loop0» "rd~0")) :=
-    stmtOk_at hA 1 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "rd~0")))) (by decide +kernel)
+    stmtOk_at hA 1 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "rd~0")))) (by native_decide)
   have e9 : σ (.n (val% «verify_keccak_loop0» "rd~2")) = σ (.n (val% «verify_keccak_loop0» "rd~1")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
-    stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~2")) (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+    stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~2")) (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "xt")))) (by native_decide)
   have e10 : σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "rd~2")) :=
-    stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd")) (.n (val% «verify_keccak_loop0» "rounds")) (.n (val% «verify_keccak_loop0» "rd~2")))) (by decide +kernel)
+    stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd")) (.n (val% «verify_keccak_loop0» "rounds")) (.n (val% «verify_keccak_loop0» "rd~2")))) (by native_decide)
   have l12 : LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rd"))) 1 (σ (.n (val% «verify_keccak_loop0» "cur"))) :=
-    stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "rd")) 1)) (by decide +kernel)
+    stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "rd")) 1)) (by native_decide)
   rw [show σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5 by rw [e10, e9, e8, e7]; ring] at l12
   exact ⟨a, q, hhd, haD, loadHolds_unique l12 hld, by omega⟩
 
@@ -377,7 +377,7 @@ theorem expFacts_ok_of (hQ : VkQAll) : ∀ c ∈ expFacts, ExpOk c := by
 /-- **Its loop's cursor** (`vkL_cur`), given `VkQ` at its instances. -/
 theorem stLoops_ok_of (hQ : VkQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-  exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦ vkL_cur hQ hr hI ht⟩
+  exact ⟨by native_decide, by unfold CoreMode.GB; native_decide, fun hr I hI σ bufs kids ht fn hf ↦ vkL_cur hQ hr hI ht⟩
 
 /-- **Its family** (`vkQC_inst`), given `VkQ` at its instances. -/
 theorem fams_ok_of (hQ : VkQAll) : ∀ c ∈ fams, OwnOk c := by

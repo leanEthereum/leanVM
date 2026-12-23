@@ -205,13 +205,13 @@ theorem balanced_iff_pairs (h : Agrees s q w) (hc : ∀ j : Fin 6, (opTable w j)
 private theorem opcode_counted_arity :
     ∀ j : Fin 6, ∀ ai ∈ (opcodeComponent j).rowOperations.interactions,
     counted ai.channel → 1 < ai.channel.arity := by
-  decide +kernel
+  native_decide
 
 /-- The first six tables of a witness are its opcode tables. -/
 private theorem take_six_tables (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
     w.tables.take 6 = (List.finRange 6).map (opTable w) := by
   rw [tables_eq, show List.finRange 8 = (List.finRange 6).map (fun j : Fin 6 ↦
-      (⟨j, by omega⟩ : Fin 8)) ++ [6, 7] by decide, List.map_append, List.map_map,
+      (⟨j, by omega⟩ : Fin 8)) ++ [6, 7] by native_decide, List.map_append, List.map_map,
     List.take_left' (by simp)]
   rfl
 

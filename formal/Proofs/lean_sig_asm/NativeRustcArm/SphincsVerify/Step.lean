@@ -65,9 +65,9 @@ theorem Keep.persist {m m' : MachineData} (hK : Keep r m)
     (hk : ∀ {o : Nat} {bs : List UInt8}, Persist o bs.length → BytesAt m.dmem (r.off o) bs →
       BytesAt m'.dmem (r.off o) bs) (hF : r.Frame m') : Keep r m' := by
   obtain ⟨_, ⟨h1, h2, h3, h4, h5, h6, h7⟩, ⟨w1, w2, w3, w4⟩⟩ := hK
-  have e0 := r.length_layerBytes (l := 0) (by decide)
-  have e1 := r.length_layerBytes (l := 1) (by decide)
-  have e2 := r.length_layerBytes (l := 2) (by decide)
+  have e0 := r.length_layerBytes (l := 0) (by native_decide)
+  have e1 := r.length_layerBytes (l := 1) (by native_decide)
+  have e2 := r.length_layerBytes (l := 2) (by native_decide)
   refine ⟨hF, ⟨hk ?_ h1, hk ?_ h2, hk ?_ h3, hk ?_ h4, hk ?_ h5, hk ?_ h6, hk ?_ h7⟩,
     ⟨hk ?_ w1, hk ?_ w2, hk ?_ w3, hk ?_ w4⟩⟩ <;>
     simp only [Persist, r.hpk, r.length_forsMem, e0, e1, e2, r.length_pathsMem,
@@ -348,8 +348,8 @@ theorem Run.memsetCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
   refine ⟨r.memset_pre hpre hK₁.1 r0 r2 (by omega), fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memset_out r0 r2 hQ
   rw [r1] at hB
-  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`memcpy(a, b, n)`** after a block, the bytes `bs` at `b`. -/
 theorem Run.memcpyCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
@@ -374,8 +374,8 @@ theorem Run.memcpyCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
   refine ⟨r.memcpy_pre hpre hK₁.1 r0 r1 r2 (by omega) hbn hd, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out r0 r1 r2 hQ
   rw [← hl, bytesOf_of_bytesAt hbs] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`Hasher::update(a, b, n)`** after a block, the hasher at `a` having absorbed `x`, the bytes
 `bs` at `b`. -/
@@ -401,11 +401,11 @@ theorem Run.updateCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
   obtain ⟨hH, hbs, hc'⟩ := h m₁ hm₁ hK₁ hkb
   refine ⟨r.update_pre hpre hK₁.1 r0 r1 r2 (by omega) hbn hd hH.holds_some, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hA, hout, hS⟩ := r.update_out r0 r1 r2 hQ
-  have hF₂ := r.frame_of_call hpre hK₁.1 hS (by omega) (by decide) hout
+  have hF₂ := r.frame_of_call hpre hK₁.1 hS (by omega) (by native_decide) hout
   have hA' := hA x hH.holds
   rw [← hl, bytesOf_of_bytesAt hbs] at hA'
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout)
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout)
     ⟨_, bytesAt_bytesOf (r.frame_mapped hpre hF₂ (by omega)).1, hA'⟩
 
 /-- **`Hasher::finalize(o, a)`** after a block, the hasher at `a` having absorbed `x`. -/
@@ -430,8 +430,8 @@ theorem Run.finalizeCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
   refine ⟨r.finalize_pre hpre hK₁.1 r0 r1 (by omega) ha hd hH.holds_some, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.finalize_out r0 r1 hQ
   rw [Keccak.finalize_eq hH.holds] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- The `wots_leaf` of the model on what a call reads: `None` gives the byte `0`, `Some (x, leaf)`
 the byte `1`, the digits and the leaf. -/
@@ -507,8 +507,8 @@ theorem Run.wotsLeafCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
       rw [hW] at hB
       exact ⟨(fun (h : some (x, leaf) = none) ↦ by cases h),
         (fun x' l' (h : some (x, leaf) = some (x', l')) ↦ by cases h; exact hB)⟩
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB'
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB'
 
 /-- The `tree_fold` of the model on what a call reads. -/
 @[expose] def FoldOut (seed : List UInt8) (key : OtsKey) (leaf : List UInt8) (path : List (List UInt8))
@@ -555,8 +555,8 @@ theorem Run.treeFoldCall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
   simp only [TreeFoldPost] at hQ
   rw [q0, q1, q2, q3, q4, r5, e1, e2, e3, e4] at hQ
   obtain ⟨hB, hout, hS⟩ := hQ
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **A block of the frame ending in a conditional branch.** -/
 theorem Run.condStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)

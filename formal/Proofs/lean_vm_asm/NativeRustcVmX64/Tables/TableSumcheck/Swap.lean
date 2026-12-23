@@ -51,7 +51,7 @@ end
 public section
 
 theorem f_shr : ∀ n < 31, BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) =
-    BitVec.ofNat 64 (n / 2) := by decide +kernel
+    BitVec.ofNat 64 (n / 2) := by native_decide
 
 theorem add_apply (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp [BinOp.apply]
 
@@ -90,7 +90,7 @@ private theorem keep_b6 (h : TableSumcheckPre a s heights bus m0) {d d' : Machin
     (hm : Match (LE m0 d L) (after b6 swapS) d') (hin : InLocs L (after b6 swapS))
     (hL : ∀ p ∈ L, 240 ≤ p.1 ∧ p.1 + p.2 ≤ 960) : Kp a s1 heights m0 c d' := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, keep9, kcs⟩ := ok_b6
-  have hsp : (after b6 swapS).reg .rsp = some (.reg .rsp) := by decide +kernel
+  have hsp : (after b6 swapS).reg .rsp = some (.reg .rsp) := by native_decide
   obtain ⟨hb, hso⟩ := Bd.loc h H.bd hwf hm hin (fun p hp ↦ (hL p hp).2) hsp
   have hLm : ∀ p ∈ L, p.1 + p.2 ≤ 1016 := fun p hp ↦ by have := hL p hp; omega
   have kw : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 240 →
@@ -102,9 +102,9 @@ private theorem keep_b6 (h : TableSumcheckPre a s heights bus m0) {d d' : Machin
     (keeps_reg hm kcs (by simp)).trans H.r13, (keeps_reg hm kcs (by simp)).trans H.rbx,
     (keeps_reg hm kcs (by simp)).trans H.rbp, (keeps_reg hm kcs (by simp)).trans H.r15,
     (keeps_reg hm keep9 (by simp)).trans H.r9⟩
-  · rw [NativeRustcVm.length_wordBytes]; decide
-  · rw [NativeRustcVm.length_wordBytes]; decide
-  · rw [NativeRustcVm.length_ewBytes]; decide
+  · rw [NativeRustcVm.length_wordBytes]; native_decide
+  · rw [NativeRustcVm.length_wordBytes]; native_decide
+  · rw [NativeRustcVm.length_ewBytes]; native_decide
 
 end
 

@@ -69,64 +69,64 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   obtain ⟨hz, hcur, hK, h0, hA, hC⟩ := h
   have hlc := length_children (r := r) hcur hz
   have hla := length_nodeAddr r z
-  have hN : updateStack ≤ hashStack := by decide
+  have hN : updateStack ≤ hashStack := by native_decide
   -- `update(H, P)`
-  refine postCall hp hpre b47_in_code rfl run_b47 (by decide) rfl hK hc.update
+  refine postCall hp hpre b47_in_code rfl run_b47 (by native_decide) rfl hK hc.update
     fun m₁ hm₁ hK₁ hd₁ ↦ ?_
   have r0 : Run.RegIs m₁ .X0 (r.off 4456) := regIs_ptr hm₁ rfl
   have r1 : Run.RegIs m₁ .X1 (r.off 492) := regIs_ptr hm₁ rfl
-  have r2 : m₁.regs.X2.toNat = 20 := x2_eq hm₁ rfl (by decide)
+  have r2 : m₁.regs.X2.toNat = 20 := x2_eq hm₁ rfl (by native_decide)
   have hH0 : HasherHolds (bytesOf m₁.dmem (r.off 4456) 344) [] := by
     rw [hd₁, ← List.length_replicate (n := 344) (a := (0 : UInt8)), bytesOf_of_bytesAt h0]
     exact holds_new
-  refine ⟨r.update_pre hpre hK₁.frame r0 r1 r2 (by decide) (by decide) (by decide) ⟨_, hH0⟩,
+  refine ⟨r.update_pre hpre hK₁.frame r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) ⟨_, hH0⟩,
     fun m₂ hQ ↦ ?_⟩
   obtain ⟨hH, hout, hS⟩ := r.update_out r0 r1 r2 hQ
   have hH1 := hH _ hH0
   rw [pp_bytes hK₁.inputs] at hH1
-  have hK₂ := hK₁.of_call hpre hS (by decide) (by decide) hN hout
-  have hA₂ := r.bytesAt_of_call hpre hK₁.frame (by decide) hN hout (by omega) (by omega)
+  have hK₂ := hK₁.of_call hpre hS (by native_decide) (by native_decide) hN hout
+  have hA₂ := r.bytesAt_of_call hpre hK₁.frame (by native_decide) hN hout (by omega) (by omega)
     (hd₁ ▸ hA)
-  have hC₂ := r.bytesAt_of_call hpre hK₁.frame (by decide) hN hout (by omega) (by omega)
+  have hC₂ := r.bytesAt_of_call hpre hK₁.frame (by native_decide) hN hout (by omega) (by omega)
     (hd₁ ▸ hC)
   -- `update(H, address)`
-  refine postCall hp hpre b48_in_code rfl run_b48 (by decide) rfl hK₂ hc.update
+  refine postCall hp hpre b48_in_code rfl run_b48 (by native_decide) rfl hK₂ hc.update
     fun m₃ hm₃ hK₃ hd₃ ↦ ?_
   have r0 : Run.RegIs m₃ .X0 (r.off 4456) := regIs_ptr hm₃ rfl
   have r1 : Run.RegIs m₃ .X1 (r.off 2776) := regIs_ptr hm₃ rfl
-  have r2 : m₃.regs.X2.toNat = 22 := x2_eq hm₃ rfl (by decide)
+  have r2 : m₃.regs.X2.toNat = 22 := x2_eq hm₃ rfl (by native_decide)
   rw [← hd₃] at hH1 hA₂ hC₂
-  refine ⟨r.update_pre hpre hK₃.frame r0 r1 r2 (by decide) (by decide) (by decide) ⟨_, hH1⟩,
+  refine ⟨r.update_pre hpre hK₃.frame r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) ⟨_, hH1⟩,
     fun m₄ hQ ↦ ?_⟩
   obtain ⟨hH, hout, hS⟩ := r.update_out r0 r1 r2 hQ
   have hH2 := hH _ hH1
   rw [← hla, bytesOf_of_bytesAt hA₂] at hH2
-  have hK₄ := hK₃.of_call hpre hS (by decide) (by decide) hN hout
-  have hC₄ := r.bytesAt_of_call hpre hK₃.frame (by decide) hN hout (by omega) (by omega) hC₂
+  have hK₄ := hK₃.of_call hpre hS (by native_decide) (by native_decide) hN hout
+  have hC₄ := r.bytesAt_of_call hpre hK₃.frame (by native_decide) hN hout (by omega) (by omega) hC₂
   -- `update(H, children)`
-  refine postCall hp hpre b49_in_code rfl run_b49 (by decide) rfl hK₄ hc.update
+  refine postCall hp hpre b49_in_code rfl run_b49 (by native_decide) rfl hK₄ hc.update
     fun m₅ hm₅ hK₅ hd₅ ↦ ?_
   have r0 : Run.RegIs m₅ .X0 (r.off 4456) := regIs_ptr hm₅ rfl
   have r1 : Run.RegIs m₅ .X1 (r.off 2856) := regIs_ptr hm₅ rfl
-  have r2 : m₅.regs.X2.toNat = 40 := x2_eq hm₅ rfl (by decide)
+  have r2 : m₅.regs.X2.toNat = 40 := x2_eq hm₅ rfl (by native_decide)
   rw [← hd₅] at hH2 hC₄
-  refine ⟨r.update_pre hpre hK₅.frame r0 r1 r2 (by decide) (by decide) (by decide) ⟨_, hH2⟩,
+  refine ⟨r.update_pre hpre hK₅.frame r0 r1 r2 (by native_decide) (by native_decide) (by native_decide) ⟨_, hH2⟩,
     fun m₆ hQ ↦ ?_⟩
   obtain ⟨hH, hout, hS⟩ := r.update_out r0 r1 r2 hQ
   have hH3 := hH _ hH2
   rw [← hlc, bytesOf_of_bytesAt hC₄] at hH3
-  have hK₆ := hK₅.of_call hpre hS (by decide) (by decide) hN hout
+  have hK₆ := hK₅.of_call hpre hS (by native_decide) (by native_decide) hN hout
   -- `finalize(out, H)`
-  refine postCall hp hpre b50_in_code rfl run_b50 (by decide) rfl hK₆ hc.finalize
+  refine postCall hp hpre b50_in_code rfl run_b50 (by native_decide) rfl hK₆ hc.finalize
     fun m₇ hm₇ hK₇ hd₇ ↦ ?_
   have r0 : Run.RegIs m₇ .X0 (r.off 6368) := regIs_ptr hm₇ rfl
   have r1 : Run.RegIs m₇ .X1 (r.off 4456) := regIs_ptr hm₇ rfl
   rw [← hd₇] at hH3
-  refine ⟨r.finalize_pre hpre hK₇.frame r0 r1 (by decide) (by decide) (by decide) ⟨_, hH3⟩,
+  refine ⟨r.finalize_pre hpre hK₇.frame r0 r1 (by native_decide) (by native_decide) (by native_decide) ⟨_, hH3⟩,
     fun m₈ hQ ↦ ?_⟩
   obtain ⟨hD, hout, hS⟩ := r.finalize_out r0 r1 hQ
   rw [finalize_eq hH3, ← hashBytes] at hD
-  refine .done _ ⟨rfl, hz, hK₇.of_call hpre hS (by decide) (by decide) (by decide) hout, ?_⟩
+  refine .done _ ⟨rfl, hz, hK₇.of_call hpre hS (by native_decide) (by native_decide) (by native_decide) hout, ?_⟩
   rw [foldStep_hash]
   rw [← List.take_append_drop 20 (hashBytes _)] at hD
   exact BytesAt.left hD

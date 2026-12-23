@@ -105,19 +105,19 @@ theorem finish (hp : Placed code k)
     show (st1.data.regs.getXReg .X0).toBitVec.toNat = _
     rw [hm1.regs .X0 _ rfl]
     simp only [Sym.eval, SBool.eval, Env.ofMachine_regs]
-    have hcd := ult_apply e8 (lit_toNat (c := 1) (by decide))
+    have hcd := ult_apply e8 (lit_toNat (c := 1) (by native_decide))
     by_cases hc : CmpOp.apply .ult .W64 (st.data.regs.getXReg .X8).toBitVec
       (BitVec.ofNat 64 1) = true
     · simp only [hc, ↓reduceIte]
       rw [hcd] at hc
       have := of_decide_eq_true hc
-      rw [lit_toNat (by decide)]
+      rw [lit_toNat (by native_decide)]
       omega
     · simp only [Bool.not_eq_true] at hc
       simp only [hc, Bool.false_eq_true, ↓reduceIte]
       rw [hcd] at hc
       have : ¬(P m0 (n m0)).2 < 1 := fun h ↦ by
-        rw [decide_eq_true h] at hc; exact absurd hc (by decide)
+        rw [decide_eq_true h] at hc; exact absurd hc (by native_decide)
       rw [sub_apply (by omega), e8]
   simp only [NativeRustcVmArm.Vm.StackOffsets.b22_length, NativeRustcVmArm.Vm.StackOffsets.b22Length] at hpc1
   refine call_then hpc1 hbl trivial fun st2 hpc2 ⟨hx0, hsame, hsv⟩ ↦ ?_

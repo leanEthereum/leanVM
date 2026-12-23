@@ -28,10 +28,10 @@ private theorem keepRowsReady (h : QueryOpeningsPre a s Q m0) (hr : RowsReady a 
     · have hstk := (leafRangeStack h hs).1
       exact ⟨fun hq ↦ leafApartPoint ht (leafFullNw h) hok.1 hq hstk,
         fun hq ↦ leafApartPoint ha (leafFullNw h) hok.2.1 hq hstk⟩
-    · have hstk := inRange_frame_stack h.1.2.1 frame_le (inRange_of_off (frame_no_wrap h) (by decide) hd)
+    · have hstk := inRange_frame_stack h.1.2.1 frame_le (inRange_of_off (frame_no_wrap h) (by native_decide) hd)
       exact ⟨fun hq ↦ leafApartPoint ht (leafFullNw h) hok.1 hq hstk,
         fun hq ↦ leafApartPoint ha (leafFullNw h) hok.2.1 hq hstk⟩
-    · have hmw := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by decide) hn
+    · have hmw := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by native_decide) hn
       exact ⟨fun hq ↦ leafApartPoint hm.2.1 ht hm.2.2.1 hmw hq,
         fun hq ↦ leafApartPoint hm.2.1 ha hm.2.2.2.1 hmw hq⟩
   have hdigest : WordsAt d'.dmem (fb m0) [root.digest[0], root.digest[3], root.digest[2], root.digest[1]] := by

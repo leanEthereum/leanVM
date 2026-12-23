@@ -521,7 +521,7 @@ theorem forsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   | n + 1, ch, tl, hn => by
     have ih := forsOnto_le h hT fo n (ch + 1) tl (by omega)
     have e1 := forsSibsOnto_le h hT fo (ch := ch) (by omega) Sphincs.forsTreeHeight 0
-      (forsOnto T d L fo n (ch + 1) tl) (by decide)
+      (forsOnto T d L fo n (ch + 1) tl) (by native_decide)
     have e2 := snR_le' h hT fo (x := .fsec ch 0) (by simp [SpRead]; omega) (by simp)
     have e3 := snR_le' h hT fo (x := .fsec ch 1) (by simp [SpRead]; omega) (by simp)
     have v := value_le (c := 0) (by norm_num) (snR T d L fo (.fsec ch 0)) (snR T d L fo (.fsec ch 1)) 0
@@ -542,14 +542,14 @@ theorem heightsSum_succ (l n : ℕ) :
     heightsSum l (n + 1) = Sphincs.layerHeights.getD l 0 + heightsSum (l + 1) n := by
   simp [heightsSum, List.range'_succ]
 
-theorem heightsSum_all : heightsSum 0 3 = 30 := by decide
+theorem heightsSum_all : heightsSum 0 3 = 30 := by native_decide
 
 /-- **A layer's `40` chains' bytes**, the chain count. -/
 theorem slChainsOnto_le40 (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) (tl : List UInt8) :
     slChainsOnto.c0.price T d L fol Sphincs.chainCount 0 tl ≤
       38 * (4 * cW + 14100) + 2 * (5 * cW + 30200) + 100 :=
-  slChainsOnto_le h hT fol 38 0 tl (by decide)
+  slChainsOnto_le h hT fol 38 0 tl (by native_decide)
 
 /-- **Layer `l`'s bytes**: its frame, its counter's, its chains', its siblings'. -/
 theorem layerOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (fo : Option K)
@@ -598,7 +598,7 @@ theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
   have r0 := snR_le' h hF fo (x := .rnd 0) (by simp [SpRead]) (by simp)
   have r1 := snR_le' h hF fo (x := .rnd 1) (by simp [SpRead]) (by simp)
   have e1 := layersOnto_le h hT fo 3 0 [] (by norm_num)
-  have e2 := forsOnto_le h hF fo Sphincs.forsTreeCount 0 (layersOnto T d L fo 3 0 []) (by decide)
+  have e2 := forsOnto_le h hF fo Sphincs.forsTreeCount 0 (layersOnto T d L fo 3 0 []) (by native_decide)
   have e3 := cellNat_le (snR T d L fo (.rnd 0))
   have e4 := bytesOnto_le 16 (cellNat (snR T d L fo (.rnd 0)))
     (bytesOnto 4 (kToNat ((snR T d L fo (.rnd 1)).limb 0))
@@ -616,13 +616,13 @@ theorem sphincsBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
 bytes, their array. -/
 theorem sphincsCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (fo : Option K) : sphincsCheckRC.price T d L fo ≤ 5747000 := by
-  have e0 := siteAt_le hT.sphincsFrame (k := Guest.Fast.spSignerIdx) (by decide)
+  have e0 := siteAt_le hT.sphincsFrame (k := Guest.Fast.spSignerIdx) (by native_decide)
   have e1 := fwR_le (h L) fo (siteAt_lt14 hT.sphincsFrame Guest.Fast.spSignerIdx)
   have e2 := claimFromR_le (h L) ((swR T d L fo Guest.Fast.spSignerIdx).limb 0)
   have e3 := sphincsBytesR_le (h L) hT fo
   have e4 := sphincsOfClaimR_le (claimFromR d L ((swR T d L fo Guest.Fast.spSignerIdx).limb 0))
   have hl := length_sphincsBytesR T d L fo
-  have hn : Sphincs.signatureByteCount = 6772 := by decide
+  have hn : Sphincs.signatureByteCount = 6772 := by native_decide
   rw [sphincsCheckRC.price_eq, hl, hn, arrOfList_eq]
   unfold claimParse at e4
   link_norm

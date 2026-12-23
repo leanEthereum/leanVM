@@ -181,7 +181,7 @@ public theorem end_o16 : keeps outS (after b16 O11) = true ∧
     (after b16 O11).reg .rsp = some (.ptr 0 80) ∧
     (∀ w ∈ (after b16 O11).mem, (w.r = 0 ∧ w.off + w.n ≤ 72) ∨ (w.r = 1 ∧ w.off + w.n ≤ 8)) ∧
     WritesW 1 [(0, .lit 0)] (after b16 O11) = true := by
-  decide +kernel
+  native_decide
 
 public theorem exit_a0 : exec b0 entryA = some (A0, .cond winSym NativeRustcVmX64.Vm.Ladder.label_11) :=
   run_a0.trans (by rw [show A0 = _ from after_eq run_a0]; rfl)
@@ -207,10 +207,10 @@ public theorem exit_a8c : exec b8 A6 = some (H5, .cond (cntSym 5) NativeRustcVmX
   run_a8c.trans (by rw [show H5 = _ from after_eq run_a8c]; rfl)
 public theorem exit_a8d : exec b8 A7 = some (H6, .cond (cntSym 6) NativeRustcVmX64.Vm.Ladder.label_11) :=
   run_a8d.trans (by rw [show H6 = _ from after_eq run_a8d]; rfl)
-public theorem ok_h3 : HeadOk H3 3 := by decide +kernel
-public theorem ok_h4 : HeadOk H4 4 := by decide +kernel
-public theorem ok_h5 : HeadOk H5 5 := by decide +kernel
-public theorem ok_h6 : HeadOk H6 6 := by decide +kernel
+public theorem ok_h3 : HeadOk H3 3 := by native_decide
+public theorem ok_h4 : HeadOk H4 4 := by native_decide
+public theorem ok_h5 : HeadOk H5 5 := by native_decide
+public theorem ok_h6 : HeadOk H6 6 := by native_decide
 
 public theorem exit_b9 : exec b9 midS = some (B9,
     .cond (SBool.cmp .eq .W64 nm1 (.lit 2)).not NativeRustcVmX64.Vm.Ladder.label_12) :=
@@ -251,12 +251,12 @@ public theorem exit_b16c : exec b16 C15c = some (after b16 C15c, .ret (.load 0 7
   run_b16c.trans (by rw [after_eq run_b16c])
 public theorem exit_b16d : exec b16 C15d = some (after b16 C15d, .ret (.load 0 72 8)) :=
   run_b16d.trans (by rw [after_eq run_b16d])
-public theorem end_a : EndOk (after b16 C15a) (.lit 0) (.lit 0) (.lit 0) := by decide +kernel
+public theorem end_a : EndOk (after b16 C15a) (.lit 0) (.lit 0) (.lit 0) := by native_decide
 public theorem end_b : EndOk (after b16 C15b) (.load 2 24 8) (.lit 0) (.lit 0) := by
-  decide +kernel
+  native_decide
 public theorem end_c : EndOk (after b16 C15c) (.load 2 24 8) (.load 2 32 8) (.lit 0) := by
-  decide +kernel
+  native_decide
 public theorem end_d : EndOk (after b16 C15d) (.load 2 24 8) (.load 2 32 8) (.load 2 40 8) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Layout.Ladder

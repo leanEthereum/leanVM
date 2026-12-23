@@ -461,7 +461,7 @@ theorem not_keccakNF_of_pad (m : List UInt8) (β : List KBlock) (B : KBlock)
   rw [hl, List.getLast?_concat, Option.some_inj] at h1
   unfold keccakNF
   rw [← h1]
-  rcases hb' with rfl | rfl <;> decide
+  rcases hb' with rfl | rfl <;> native_decide
 
 /-- A duplexing that keeps byte 135 and the capacity absorbs a non-final block. -/
 theorem keccakNF_blockTo (y x : KState) (h : x.1.2[103] = y.1.2[103]) :
@@ -469,7 +469,7 @@ theorem keccakNF_blockTo (y x : KState) (h : x.1.2[103] = y.1.2[103]) :
   simp only [keccakNF, blockTo, rxor]
   change (Vector.zipWith (· ^^^ ·) y.1.2 x.1.2)[103] < 0x80
   rw [Vector.getElem_zipWith, h, UInt8.xor_self]
-  decide
+  native_decide
 
 /-- **The two-oracle Keccak-256 bound**: `indiffBound2 ≤ q² / 2^508`. -/
 theorem keccak_indiffBound2_le (q : ℕ) :

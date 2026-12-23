@@ -65,7 +65,7 @@ private theorem not_frame_off {x n o : Nat} (h : P m a s) (hx : x + n ≤ 472)
 
 private theorem low_apart (h : P m a s) {o n : Nat} (hlo : 8 ≤ o) (hhi : o + n ≤ 464) :
     NativeRustcVm.Apart (off (fb m) o) n (fb m) 8 := by
-  have ha := h.off_disj (x := o) (y := 0) (n := n) (k := 8) (by omega) (by decide) (.inr hlo)
+  have ha := h.off_disj (x := o) (y := 0) (n := n) (k := 8) (by omega) (by native_decide) (.inr hlo)
   change NativeRustcVm.Apart (off (fb m) o) n (off (fb m) 0) 8 at ha
   simpa only [off_zero] using ha
 
@@ -136,7 +136,7 @@ private theorem sample_at (h : P m a s) (hs : SampleSpec) {bb : List Directive} 
   refine exec_then hcode hexec hwf (fun _ _ ↦ rfl) (sample_match hc hb) fun st hm hpc ↦ ?_
   obtain ⟨hbody, hdi, hsi, hdx, hr13, hr14, hrbx, hr15, hr12⟩ := hargs
   obtain ⟨hc', hW⟩ := hc.of_block h hwf hm hbody
-  have hT := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hW
+  have hT := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by native_decide))) hW
   have hdi' := (hm.regs .rdi _ hdi).trans hb.t
   have hsi' := (hm.regs .rsi _ hsi).trans (eval_ptr0 o)
   have hdx' : reg st.data .rdx = 8#64 := hm.regs .rdx _ hdx
@@ -174,24 +174,24 @@ private theorem keep_arr {d d' : MachineData} {R : BitVec 64 → Prop} {p : BitV
 private theorem keep_f {d d' : MachineData} {f : Array EW} (h : P m a s)
     (hs : SameOutside d.dmem d'.dmem (SamplesWrites m 224))
     (hF : arr d (off (fb m) 32) ringWidth = f) : arr d' (off (fb m) 32) ringWidth = f := by
-  have hn := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 32) (n := 192) (by decide)).2
-  have hg := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 224) (n := 192) (by decide)).2
+  have hn := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 32) (n := 192) (by native_decide)).2
+  have hg := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 224) (n := 192) (by native_decide)).2
   rw [keep_arr hs hn]
   · exact hF
   · intro q hq
     rintro (hq' | hq' | hq' | hq')
-    · exact NativeRustcVm.Apart.not_inRange (low_apart h (by decide) (by decide))
-        hn (h.frame_nw.mono (by decide)) hq hq'
+    · exact NativeRustcVm.Apart.not_inRange (low_apart h (by native_decide) (by native_decide))
+        hn (h.frame_nw.mono (by native_decide)) hq hq'
     · exact NativeRustcVm.Apart.not_inRange
-        (h.off_disj (x := 32) (y := 224) (n := 192) (k := 192) (by decide) (by decide) (.inl (by decide)))
+        (h.off_disj (x := 32) (y := 224) (n := 192) (k := 192) (by native_decide) (by native_decide) (.inl (by native_decide)))
         hn hg hq hq'
-    · exact (h.frame_misses (h.in_frame (by decide) hq)).1 hq'
+    · exact (h.frame_misses (h.in_frame (by native_decide) hq)).1 hq'
     · have hN := h.st.1
       have hB : 464 + sampleChallengesStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
       have hbase := stackBelow_toNat (m := m) (n := 464) (by omega)
       have hcallee := stackBelow_toNat (m := m) (n := 464 + sampleChallengesStack) (by omega)
-      have hqf : NativeRustcVm.InRange (fb m) 464 q := h.in_frame (by decide) hq
-      rw [inRange_iff' (h.frame_nw.mono (by decide)), hbase] at hqf
+      have hqf : NativeRustcVm.InRange (fb m) 464 q := h.in_frame (by native_decide) hq
+      rw [inRange_iff' (h.frame_nw.mono (by native_decide)), hbase] at hqf
       have htop := h.st.2.1
       change NativeRustcVm.InRange (stackBelow m (464 + sampleChallengesStack)) sampleChallengesStack q at hq'
       rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [hcallee]; omega), hcallee] at hq'
@@ -232,7 +232,7 @@ private theorem finish (h : P m a s) (hp : Placed code k)
   have eDx : reg sc.data .rdx = off (out m) 24 := hm.regs .rdx _ hdx
   have hCoeffN : 464 + ringCoefficientsStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
   have hoN : NativeRustcVm.NoWrap (out m) 1560 := h.outOk.2.1
-  have hoSub : NativeRustcVm.NoWrap (off (out m) 24) 1536 := hoN.sub (by decide)
+  have hoSub : NativeRustcVm.NoWrap (off (out m) 24) 1536 := hoN.sub (by native_decide)
   have hOutAddr : (off (out m) 24).toNat = (out m).toNat + 24 :=
     toNat_off (by have hw : (out m).toNat + 1560 ≤ 2 ^ 64 := hoN; omega)
   have hApart : ∀ j, j + 192 ≤ 464 → Apart (off (out m) 24) 1536 (off (fb m) j) 192 := by
@@ -247,10 +247,10 @@ private theorem finish (h : P m a s) (hp : Placed code k)
     unfold RingCoefficientsPre
     rw [eDi, eSi, eDx]
     refine ⟨stackOk_callee h.st hc₄.frame.kept hc₄.sp hCoeffN,
-      h.frame_arr hc₄.frame.kept hc₄.sp (by decide) (by decide) hCoeffN,
-      h.frame_arr hc₄.frame.kept hc₄.sp (by decide) (by decide) hCoeffN,
-      ⟨⟨Mapped.keeps (mapped_off h.outOk.1 (by decide)) hc₄.frame.kept, hoSub⟩, ?_⟩,
-      hApart _ (by decide), hApart _ (by decide), ?_⟩
+      h.frame_arr hc₄.frame.kept hc₄.sp (by native_decide) (by native_decide) hCoeffN,
+      h.frame_arr hc₄.frame.kept hc₄.sp (by native_decide) (by native_decide) hCoeffN,
+      ⟨⟨Mapped.keeps (mapped_off h.outOk.1 (by native_decide)) hc₄.frame.kept, hoSub⟩, ?_⟩,
+      hApart _ (by native_decide), hApart _ (by native_decide), ?_⟩
     · have hs := apart_callee h.outOk.2.2.2.2.1 hc₄.sp h.st.1 hCoeffN
       change NativeRustcVm.Apart (out m) 1560 (stackBelow sc.data ringCoefficientsStack)
         (ringCoefficientsStack + 8) at hs
@@ -263,8 +263,8 @@ private theorem finish (h : P m a s) (hp : Placed code k)
       intro p hp'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl | rfl
-      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by decide)⟩
-      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by decide)⟩
+      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by native_decide)⟩
+      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by native_decide)⟩
       · exact ⟨(out m, ringWBytes), by simp [areas],
           by dsimp only [Prod.fst]; rw [hOutAddr]; omega,
           by dsimp only [Prod.fst, Prod.snd]; rw [hOutAddr]; rfl⟩
@@ -272,22 +272,22 @@ private theorem finish (h : P m a s) (hp : Placed code k)
       arr sc.data (off (fb m) j) ringWidth = arr st.data (off (fb m) j) ringWidth :=
     keep_arr hw₄ (h.frame_read hc.frame.kept hEnd).2 (fun _ hq ↦
       NativeRustcVm.Apart.not_inRange (low_apart h hj hEnd)
-        (h.frame_read hc.frame.kept hEnd).2 (h.frame_nw.mono (by decide)) hq)
+        (h.frame_read hc.frame.kept hEnd).2 (h.frame_nw.mono (by native_decide)) hq)
   refine call_then hcp hcoeff hpre₄ fun sc' hpc₄ hsp₄ ⟨hCs, hwCs, hsv₄⟩ ↦ ?_
-  rw [eDi, eSi, eDx, hKeep₄ 32 (by decide) (by decide), hKeep₄ 224 (by decide) (by decide), hF, hG] at hCs
+  rw [eDi, eSi, eDx, hKeep₄ 32 (by native_decide) (by native_decide), hKeep₄ 224 (by native_decide) (by native_decide), hF, hG] at hCs
   rw [eDx] at hwCs
   have hWc : ∀ q, (InRange (off (out m) 24) (24 * coeffCount) q ∨
       InRange (stackBelow sc.data ringCoefficientsStack) ringCoefficientsStack q) →
       InRange (out m) ringWBytes q ∨ InRange (stackBelow m ringSwitchStack) ringSwitchStack q := by
     intro q hq
-    exact hq.elim (fun hq ↦ .inl (inRange_of_off hoN (by decide) hq))
+    exact hq.elim (fun hq ↦ .inl (inRange_of_off hoN (by native_decide) hq))
       (fun hq ↦ .inr (Ring.callee_in h.st hc₄.sp hCoeffN hq))
   have hc₄' := hc₄.call hsv₄ hsp₄ hwCs
     (fun q hq ↦ (hWc q hq).elim .inl (fun hp' ↦ .inr (.inr hp'))) (fun j hj hlt ↦ by
       rintro (hq | hq)
-      · exact h.off_not_in h.outOk.2.2.2.2.1 hoN hlt (inRange_of_off hoN (by decide) hq)
+      · exact h.off_not_in h.outOk.2.2.2.2.1 hoN hlt (inRange_of_off hoN (by native_decide) hq)
       · exact Ring.not_callee h.st hc₄.sp hCoeffN hlt hq)
-  have ht₄ := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hw₄
+  have ht₄ := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by native_decide))) hw₄
   have ht₄' := ht₄.frame hsv₄.2 (fun q hq ↦ outputs_miss h (hWc q hq)) hwCs
   have hb₄ : Bases m sc.data := ⟨(hm.regs .r13 _ hr13).trans hb.t, (hm.regs .r14 _ hr14).trans hb.s,
     (hm.regs .rbx _ hbx).trans (eval_ptr rfl), (hm.regs .r15 _ hr15).trans (eval_ptr0 32),
@@ -308,9 +308,9 @@ private theorem finish (h : P m a s) (hp : Placed code k)
     exact ⟨stackOk_callee h.st hc₅.frame.kept hc₅.sp hTargetN,
       ⟨⟨Mapped.keeps h.slOk.1.1 hc₅.frame.kept, h.slOk.1.2⟩,
         apart_callee h.slOk.2 hc₅.sp h.st.1 hTargetN⟩,
-      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN,
-      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN,
-      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN⟩
+      h.frame_arr hc₅.frame.kept hc₅.sp (by native_decide) (by native_decide) hTargetN,
+      h.frame_arr hc₅.frame.kept hc₅.sp (by native_decide) (by native_decide) hTargetN,
+      h.frame_arr hc₅.frame.kept hc₅.sp (by native_decide) (by native_decide) hTargetN⟩
   have hKeep₅ (j : Nat) (hj : 8 ≤ j) (hEnd : j + 192 ≤ 464) :
       arr sr.data (off (fb m) j) ringWidth = arr sc.data (off (fb m) j) ringWidth := by
     have hn := (h.frame_read hc₄.frame.kept hEnd).2
@@ -318,24 +318,24 @@ private theorem finish (h : P m a s) (hp : Placed code k)
     rintro ((hq' | hq') | hq')
     · exact NativeRustcVm.Apart.not_inRange (hApart j hEnd).symm hn hoSub hq hq'
     · exact (inRange_callee hc₄.sp h.st.2.1 h.st.1 hCoeffN hq').2
-        (Ring.inRange_le (h.in_frame hEnd hq) (by decide))
+        (Ring.inRange_le (h.in_frame hEnd hq) (by native_decide))
     · exact NativeRustcVm.Apart.not_inRange (low_apart h hj hEnd)
-        hn (h.frame_nw.mono (by decide)) hq hq'
+        hn (h.frame_nw.mono (by native_decide)) hq hq'
   refine call_then hpc₅ htarget hpre₅ fun sr' hpc₆ hsp₆ ⟨hTarget, hWr, hsv₆⟩ ↦ ?_
-  rw [eDi₅, eSi₅, eDx₅, eCx₅, h.arr_sl hc₅.same, hKeep₅ 32 (by decide) (by decide),
-    hKeep₅ 224 (by decide) (by decide), hKeep₄ 32 (by decide) (by decide),
-    hKeep₄ 224 (by decide) (by decide), hF, hG] at hTarget
+  rw [eDi₅, eSi₅, eDx₅, eCx₅, h.arr_sl hc₅.same, hKeep₅ 32 (by native_decide) (by native_decide),
+    hKeep₅ 224 (by native_decide) (by native_decide), hKeep₄ 32 (by native_decide) (by native_decide),
+    hKeep₄ 224 (by native_decide) (by native_decide), hF, hG] at hTarget
   rw [eDi₅] at hWr
   have hRr : ∀ q, (InRange (off (fb m) 8) 24 q ∨
       InRange (stackBelow sr.data ringTargetStack) ringTargetStack q) →
       InRange (stackBelow m ringSwitchStack) ringSwitchStack q := fun q hq ↦
-    hq.elim (fun hq ↦ Ring.frame_in h.st h.frame_le (h.in_frame (by decide) hq))
+    hq.elim (fun hq ↦ Ring.frame_in h.st h.frame_le (h.in_frame (by native_decide) hq))
       (Ring.callee_in h.st hc₅.sp hTargetN)
   have hc₆ := hc₅.call hsv₆ hsp₆ hWr (fun q hq ↦ .inr (.inr (hRr q hq))) (fun j hj hlt ↦ by
     rintro (hq | hq)
-    · exact not_frame_off h (by decide) hlt (.inr (by omega)) hq
+    · exact not_frame_off h (by native_decide) hlt (.inr (by omega)) hq
     · exact Ring.not_callee h.st hc₅.sp hTargetN hlt hq)
-  have ht₅ := ht₄'.frame (hm₅.kept hwf₅) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hw₅
+  have ht₅ := ht₄'.frame (hm₅.kept hwf₅) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by native_decide))) hw₅
   have ht₆ := ht₅.frame hsv₆.2 (fun q hq ↦ outputs_miss h (.inr (hRr q hq))) hWr
   have eBx₆ : reg sr'.data .rbx = out m :=
     (hsv₆.1 .rbx rfl).trans ((hm₅.regs .rbx _ hbx₅).trans (hb₄.saved hsv₄).o)
@@ -347,12 +347,12 @@ private theorem finish (h : P m a s) (hp : Placed code k)
   obtain ⟨hepi, hmem, hw0, hw1, hw2⟩ := ok_b6
   obtain ⟨hsv_fin, hsp_fin⟩ := hc₆.frame.epilogue hwf₆ hm₆ hepi
   have hWfin : SameOutside sr'.data.dmem fin.data.dmem (InRange (out m) 24) :=
-    sameOutside_low hwf₆ hm₆ (r := 1) rfl (by decide) hmem
+    sameOutside_low hwf₆ hm₆ (r := 1) rfl (by native_decide) hmem
   have ht_fin := ht₆.frame (hm₆.kept hwf₆)
-    (fun q hq ↦ outputs_miss h (.inl (Ring.inRange_le hq (by decide)))) hWfin
+    (fun q hq ↦ outputs_miss h (.inl (Ring.inRange_le hq (by native_decide)))) hWfin
   have hTfin : NativeRustcVm.EWAt fin.data.dmem (out m) (ringTarget (arr m (sl m) coeffCount) f g) := by
     rw [← NativeRustcVm.ewOf_of_ewAt hTarget]
-    have hw := KeccakGkr.Match.ewAt_write (r := 1) (o := 0) (b := out m) hm₆ rfl (by decide)
+    have hw := KeccakGkr.Match.ewAt_write (r := 1) (o := 0) (b := out m) hm₆ rfl (by native_decide)
       (by simpa only [Nat.zero_add] using hw0) (by simpa only [Nat.zero_add] using hw1)
       (by simpa only [Nat.zero_add] using hw2)
     simp only [off_zero, Sym.eval, load_eq_wordOf, UInt64.ofBitVec_toBitVec] at hw
@@ -368,29 +368,29 @@ private theorem finish (h : P m a s) (hp : Placed code k)
     simpa [hsz hrf, hsz hrg, coeffCount] using ringCoefficients_size f.toList g
   have hCfin : NativeRustcVm.EWsAt fin.data.dmem (off (out m) 24) (ringCoefficients f g).toList := by
     apply ewsAt_keep (NativeRustcVm.SameOutside.trans (NativeRustcVm.SameOutside.trans hw₅ hWr) hWfin)
-    · rw [Array.length_toList, hCoeffSize]; decide
+    · rw [Array.length_toList, hCoeffSize]; native_decide
     · rw [Array.length_toList, hCoeffSize]
       intro q hq
       rintro ((hq' | hq' | hq') | hq')
       · exact NativeRustcVm.Apart.not_inRange
           (apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le) hoN h.frame_nw
-          (inRange_of_off hoN (by decide) hq) (Ring.inRange_le hq' (by decide))
+          (inRange_of_off hoN (by native_decide) hq) (Ring.inRange_le hq' (by native_decide))
       · exact NativeRustcVm.Apart.not_inRange
           (apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le) hoN h.frame_nw
-          (inRange_of_off hoN (by decide) hq) (Ring.inRange_le (h.in_frame (by decide) hq') (by decide))
+          (inRange_of_off hoN (by native_decide) hq) (Ring.inRange_le (h.in_frame (by native_decide) hq') (by native_decide))
       · exact NativeRustcVm.Apart.not_inRange h.outOk.2.2.2.2.1 hoN (noWrap_stackBelow h.st)
-          (inRange_of_off hoN (by decide) hq)
+          (inRange_of_off hoN (by native_decide) hq)
           (Ring.inRange_le (Ring.callee_in h.st hc₅.sp hTargetN hq') (by omega))
       · exact NativeRustcVm.Apart.not_inRange
           (by unfold NativeRustcVm.Apart; rw [hOutAddr]; exact .inr le_rfl) hoSub
-          (hoN.mono (show 24 ≤ 1560 by decide)) hq hq'
+          (hoN.mono (show 24 ≤ 1560 by native_decide)) hq hq'
     · exact hCs
   have hr := ringSwitch_some (s := arr m (sl m) coeffCount) hrf hrg
   simp only [PcOk] at hpc_fin
   exact .done _ ⟨hpc_fin.trans (hc₆.frame.load_ret h.st h.frame_le), hsp_fin,
     ⟨_, _, _, hr, ⟨hTfin, hCoeffSize, hCfin⟩, ht_fin⟩,
     NativeRustcVm.SameOutside.trans' hc₆.same
-      (NativeRustcVm.SameOutside.mono hWfin fun _ hq ↦ .inl (Ring.inRange_le hq (by decide))), hsv_fin⟩
+      (NativeRustcVm.SameOutside.mono hWfin fun _ hq ↦ .inl (Ring.inRange_le hq (by native_decide))), hsv_fin⟩
 
 /-- `ring_switch` meets its exact, unconditional v8 contract. -/
 theorem ringSwitch_spec (hp : Placed code k)
@@ -421,7 +421,7 @@ theorem ringSwitch_spec (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf₀ (fun _ _ ↦ rfl) hm₀
     fun st₀ hm₀' hpc₀ ↦ ?_
   obtain ⟨hpro, hw₀, hdi₀, hsi₀, hdx₀, hbx₀, hr14₀, hr13₀, hr15₀, hbp₀⟩ := ok_b0
-  have hw₀' := sameOutside_low hwf₀ hm₀' (r := 0) rfl (show 464 ≤ 472 by decide) hw₀
+  have hw₀' := sameOutside_low hwf₀ hm₀' (r := 0) rfl (show 464 ≤ 472 by native_decide) hw₀
   have hc₀ : Ctx m 0 st₀.data := ⟨Frame.of_prologue Frame.entry hwf₀ hm₀' hpro slots_le slots_cs,
     hw₀'.mono fun _ hq ↦ h.frame_ch hq⟩
   have ht₀ := h.ts.frame hc₀.frame.kept (fun _ hq ↦ h.frame_misses hq) hw₀'
@@ -432,9 +432,9 @@ theorem ringSwitch_spec (hp : Placed code k)
   have e13₀ : reg st₀.data .r13 = tr m := hm₀'.regs .r13 _ hr13₀
   have e15₀ : reg st₀.data .r15 = off (fb m) 32 := (hm₀'.regs .r15 _ hr15₀).trans (eval_ptr0 32)
   have eBp₀ : reg st₀.data .rbp = (Labels.label "memset").toBitVec := hm₀'.regs .rbp _ hbp₀
-  refine call_then hpc₀ hmset (memset_pre h hc₀ hdi₀' hdx₀' (by decide) (by decide))
+  refine call_then hpc₀ hmset (memset_pre h hc₀ hdi₀' hdx₀' (by native_decide) (by native_decide))
     fun st₁ hpc₁ hsp₁ hp₁ ↦ ?_
-  obtain ⟨hc₁, ht₁, hs₁⟩ := memset_after h hc₀ ht₀ hdi₀' hdx₀' (by decide) hsp₁ hp₁
+  obtain ⟨hc₁, ht₁, hs₁⟩ := memset_after h hc₀ ht₀ hdi₀' hdx₀' (by native_decide) hsp₁ hp₁
   have hwf₁ := bare_wf (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec) h hc₁
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf₁ (fun _ _ ↦ rfl)
     (hpc₁.trans (by rw [Nat.add_assoc]; rfl))
@@ -443,7 +443,7 @@ theorem ringSwitch_spec (hp : Placed code k)
   obtain ⟨hB₁, hdi₁, hsi₁, hdx₁, hr12₁, hbx₁, hr14₁, hr13₁, hr15₁⟩ := ok_b1
   obtain ⟨hc₁', hW₁⟩ := hc₁.of_block h hwf₁ hm₁' hB₁
   have ht₁' := ht₁.frame (hm₁'.kept hwf₁)
-    (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hW₁
+    (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by native_decide))) hW₁
   have hdi₁' := (hm₁'.regs .rdi _ hdi₁).trans (eval_ptr0 224)
   have hdx₁' : reg st₁'.data .rdx = 192#64 := hm₁'.regs .rdx _ hdx₁
   have hb₁' : Bases m st₁'.data :=
@@ -452,14 +452,14 @@ theorem ringSwitch_spec (hp : Placed code k)
      (hm₁'.regs .rbx _ hbx₁).trans ((hs₁.1 .rbx rfl).trans eBx₀),
      (hm₁'.regs .r15 _ hr15₁).trans ((hs₁.1 .r15 rfl).trans e15₀),
      (hm₁'.regs .r12 _ hr12₁).trans (eval_ptr0 224)⟩
-  refine call_then hpc₁' hmset (memset_pre h hc₁' hdi₁' hdx₁' (by decide) (by decide))
+  refine call_then hpc₁' hmset (memset_pre h hc₁' hdi₁' hdx₁' (by native_decide) (by native_decide))
     fun st₂ hpc₂ hsp₂ hp₂ ↦ ?_
-  obtain ⟨hc₂, ht₂, hs₂⟩ := memset_after h hc₁' ht₁' hdi₁' hdx₁' (by decide) hsp₂ hp₂
+  obtain ⟨hc₂, ht₂, hs₂⟩ := memset_after h hc₁' ht₁' hdi₁' hdx₁' (by native_decide) hsp₂ hp₂
   refine Eventually.bind (sample_at h hsc (infix_of b2_in_code (by simp [b2]) hp) exit_b2 ok_b2
-    (by decide) (by decide) hc₂ (hb₁'.saved hs₂) ht₂ |> start_at (hpc₂.trans (by rw [Nat.add_assoc]; rfl)))
+    (by native_decide) (by native_decide) hc₂ (hb₁'.saved hs₂) ht₂ |> start_at (hpc₂.trans (by rw [Nat.add_assoc]; rfl)))
     fun sf ⟨hpcf, hcf, hbf, _, f, tf, hrf, htf, hF⟩ ↦ ?_
   refine Eventually.bind (sample_at h hsc (infix_of b3_in_code (by simp [b3]) hp) exit_b3 ok_b3
-    (by decide) (by decide) hcf hbf htf |> start_at (hpcf.trans (by rw [Nat.add_assoc]; rfl)))
+    (by native_decide) (by native_decide) hcf hbf htf |> start_at (hpcf.trans (by rw [Nat.add_assoc]; rfl)))
     fun sg ⟨hpcg, hcg, hbg, hWg, g, tg, hrg, htg, hG⟩ ↦ ?_
   exact finish h hp hcoeff htarget hpcg hcg hbg htg (keep_f h hWg hF) hG hrf hrg
 

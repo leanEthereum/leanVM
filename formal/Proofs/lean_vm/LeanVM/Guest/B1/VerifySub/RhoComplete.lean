@@ -64,7 +64,7 @@ theorem rho_rel_of {rd : Reader} {rho chi : E} {n : ℕ} :
     | d + 1, hd => exact rho_rel_of d (j + 1) (by omega) fun i h1 h2 => h i (by omega) h2
 
 theorem rho_pure : coreProgram.PureIn [fn_idx% «verify_sub_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
 /-- **`verify_sub_loop0` complete, placed, within its words bound**: from `1` to `g^n`, `0 < n`, on a memory
 holding the same `n` words at `chi` and at `rho`. -/

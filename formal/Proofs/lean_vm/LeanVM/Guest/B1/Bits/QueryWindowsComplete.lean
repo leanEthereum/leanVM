@@ -260,7 +260,7 @@ include hT hlow
 
 omit hlow in
 theorem qw_tabs {n : ℕ} (hn : n < 256) : LoadHolds rd (Q.tabs * gen ^ n) 0 (eOfNat n) :=
-  (loadHolds_mul_gen_pow rd Q.tabs n 0 _).mpr (hT n (lt_of_lt_of_le hn (by decide)))
+  (loadHolds_mul_gen_pow rd Q.tabs n 0 _).mpr (hT n (lt_of_lt_of_le hn (by native_decide)))
 
 /-! ## A window read -/
 
@@ -268,7 +268,7 @@ theorem qwRead_complete {l : List E} {k : ℕ} (hl : l.length = k) {c : V} {star
     (hw : w ≤ 8) (hn : n < 2 ^ w) (hnW : n = (eToNat Q.word >>> start) % 2 ^ w) (hpre : QwStab l fun σ ↦ σ c = gen ^ n ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs) :
     QwExt l (qwRead c start w k).2.1 fun σ ↦
       qwAK rd Q σ (qwRead c start w k).1 ∧ σ (qwRead c start w k).2.2 = eOfNat n := by
-  have h2w : 2 ^ w ≤ 256 := le_trans (Nat.pow_le_pow_right (n := 2) (by decide) hw) (by decide)
+  have h2w : 2 ^ w ≤ 256 := le_trans (Nat.pow_le_pow_right (n := 2) (by native_decide) hw) (by native_decide)
   refine ⟨[qwBound w, gen ^ (2 ^ w - 1 - n), qwRd rd n, qwRd rd (2 ^ w - 1 - n), Q.tabs * gen ^ n,
     eOfNat n], by simp [qwRead, hl], fun t ↦ ?_⟩
   obtain ⟨hc, h3⟩ := hpre (_ ++ t)
@@ -314,9 +314,9 @@ theorem qwSplitA_complete {l : List E} {k : ℕ} (hl : l.length = k) {start a w 
     (hn2W : n2 = (eToNat Q.word >>> (start + a)) % 2 ^ (w - a)) :
     QwExt l (k + 10) fun σ ↦ qwAK rd Q σ (qwSplitA start a w k) ∧ σ (.n k) = gen ^ n1 ∧
       σ (.n (k + 1)) = gen ^ n2 := by
-  have h2a : 2 ^ a ≤ 256 := le_trans (Nat.pow_le_pow_right (n := 2) (by decide) ha) (by decide)
+  have h2a : 2 ^ a ≤ 256 := le_trans (Nat.pow_le_pow_right (n := 2) (by native_decide) ha) (by native_decide)
   have h2b : 2 ^ (w - a) ≤ 256 :=
-    le_trans (Nat.pow_le_pow_right (n := 2) (by decide) hwa) (by decide)
+    le_trans (Nat.pow_le_pow_right (n := 2) (by native_decide) hwa) (by native_decide)
   refine ⟨[gen ^ n1, gen ^ n2, qwBound a, gen ^ (2 ^ a - 1 - n1), qwRd rd n1,
     qwRd rd (2 ^ a - 1 - n1), qwBound (w - a), gen ^ (2 ^ (w - a) - 1 - n2), qwRd rd n2,
     qwRd rd (2 ^ (w - a) - 1 - n2)], by simp [hl], fun t ↦ ?_⟩
@@ -372,9 +372,9 @@ theorem qwSplit_complete {l : List E} {k : ℕ} (hl : l.length = k) {c : V} {sta
     QwExt l (qwSplit c start a w k).2.1 fun σ ↦ qwAK rd Q σ (qwSplit c start a w k).1 ∧
       σ (qwSplit c start a w k).2.2.1 = eOfNat n1 ∧ σ (qwSplit c start a w k).2.2.2 = eOfNat n2 := by
   have h2a : 2 ^ a ≤ 256 :=
-    le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show a ≤ 8 by omega)) (by decide)
+    le_trans (Nat.pow_le_pow_right (n := 2) (by native_decide) (show a ≤ 8 by omega)) (by native_decide)
   have h2b : 2 ^ (w - a) ≤ 256 :=
-    le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show w - a ≤ 8 by omega)) (by decide)
+    le_trans (Nat.pow_le_pow_right (n := 2) (by native_decide) (show w - a ≤ 8 by omega)) (by native_decide)
   rw [qwSplit_eq]
   have h := (qwSplitA_complete (Q := Q) hlow hl (start := start) (w := w) (show a ≤ 8 by omega)
     (show w - a ≤ 8 by omega) hn1 hn2 hn1W hn2W).bind fun m1 hm1 hs1 ↦
@@ -576,7 +576,7 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
       | trivial
       | refine ⟨?_, ?_⟩
   · rw [ite_neg' hc]
-    have hPc : P < 2 ^ cut := lt_of_lt_of_le hP (Nat.pow_le_pow_right (by decide) (by omega))
+    have hPc : P < 2 ^ cut := lt_of_lt_of_le hP (Nat.pow_le_pow_right (by native_decide) (by omega))
     cases recon with
     | none =>
       refine QwExt.nil (by simp [hl]) (hpre.mono fun σ ⟨hlo, _, h1, _⟩ ↦ ?_)
@@ -635,7 +635,7 @@ theorem qwPtr0_complete {l : List E} {k : ℕ} (hl : l.length = k) {n : ℕ} (hn
       congr 1; omega
   refine ⟨?_, ex⟩
   simp only [qwPtr, qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true, ek, h1]
-  refine ⟨⟨⟨hrunK, fun x hx v hv ↦ ?_⟩, 0, by decide, by rw [hQc, List.head?_eq_getElem?], by simp⟩,
+  refine ⟨⟨⟨hrunK, fun x hx v hv ↦ ?_⟩, 0, by native_decide, by rw [hQc, List.head?_eq_getElem?], by simp⟩,
     hptr, Or.inr (Or.inl ⟨trivial, 0, hnp, rfl⟩)⟩
   have hxc : x < lit% qwCap := by
     simp only [List.length_append, hcl, qwTail, List.length_map, List.length_range] at hx; omega
@@ -858,7 +858,7 @@ theorem qwRest_complete {d cd : ℕ} (hs : QwShape d cd) {rs : ℕ → ℕ}
         rw [qwOaN hl (m := [gen ^ rs i]) (N := 1) rfl le_rfl (by omega)]; simp⟩
     have e : ∀ t, i + 1 + t = i + (t + 1) := fun t ↦ by omega
     have h2 := h0.bind fun m0 hm0 hs0 ↦
-      (qwRead_complete hT hlow hm0 (c := .n k) (start := (qwRestWin d i).1) (hw7.trans (by decide)) (hrs i (by omega)) (hrsW i (by omega))
+      (qwRead_complete hT hlow hm0 (c := .n k) (start := (qwRestWin d i).1) (hw7.trans (by native_decide)) (hrs i (by omega)) (hrsW i (by omega))
         (((h.ext m0).and hs0).mono fun σ ⟨⟨h3, _⟩, hk⟩ ↦ ⟨hk, h3⟩)).bind fun m1 hm1 hs1 ↦
         (qwScale_complete (rd := rd) (Q := Q) hm1 (qwRestWin d i).1 (hs1.mono fun σ h ↦ h.2)).bind
           fun m2 hm2 hs2 ↦
@@ -874,7 +874,7 @@ theorem qwRest_complete {d cd : ℕ} (hs : QwShape d cd) {rs : ℕ → ℕ}
       calc 2 ^ ((qwRestWin d i).1 % 64) * rs i < 2 ^ ((qwRestWin d i).1 % 64) * 2 ^ (qwRestWin d i).2 :=
             Nat.mul_lt_mul_of_pos_left (hrs i (by omega)) (by positivity)
         _ = 2 ^ ((qwRestWin d i).1 % 64 + (qwRestWin d i).2) := (Nat.pow_add _ _ _).symm
-        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) h64
+        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) h64
     simp only [e] at ev
     rw [ev, mul_comm (eOfNat (rs i)), cbWord_eq', coordBasis_mul_eOfNat hst hm, Finset.sum_range_succ',
       Nat.add_zero]

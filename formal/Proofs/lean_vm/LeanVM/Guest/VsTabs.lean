@@ -30,10 +30,10 @@ theorem vs_takeTabs : (coreOf (fn_idx% «verify_sub»)).body.take vsTabsAt =
     (coreOf (fn_idx% «verify_sub»)).body.take (vsTabsAt - 2) ++ VerifySub.vsTabsT vsTabsC vsTabs := by
   conv_lhs => rw [show vsTabsAt = vsTabsAt - 2 + 2 from rfl]
   rw [List.take_add, coreOf_verify_sub]
-  exact congrArg ((fn% «verify_sub»).body.take (vsTabsAt - 2) ++ ·) (stmtsEqb_sound (by decide +kernel))
+  exact congrArg ((fn% «verify_sub»).body.take (vsTabsAt - 2) ++ ·) (stmtsEqb_sound (by native_decide))
 
 theorem vs_noRetTabs : Stmt.noRetList ((coreOf (fn_idx% «verify_sub»)).body.take (vsTabsAt - 2)) = true := by
-  rw [coreOf_verify_sub]; decide +kernel
+  rw [coreOf_verify_sub]; native_decide
 
 /-- **`verify_sub`'s window table at its dispatch to `open_stacked`.** -/
 theorem vsTabsKnown_proved : VsTabsKnown := by

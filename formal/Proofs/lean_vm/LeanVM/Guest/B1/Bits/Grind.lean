@@ -43,7 +43,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 /-! ## Range checks and table reads -/
 
 theorem wBound_eq {w : ℕ} (hw : w ≤ 11) : wBound w = gen ^ (2 ^ w - 1) := by
-  rw [wBound, Pow.ofBits_gpowM (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by decide) (by omega))),
+  rw [wBound, Pow.ofBits_gpowM (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by native_decide) (by omega))),
     ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 /-- **A window's range check**: on a memory image of `2^κ ≥ 2^w` words, `x = g^e`, `e < 2^w`. -/
@@ -51,7 +51,7 @@ theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw
     {x y t1 t2 : E} (h1 : LoadHolds L.read x 0 t1) (h2 : wBound w = x * y)
     (h3 : LoadHolds L.read y 0 t2) : ∃ e < 2 ^ w, x = gen ^ e := by
   obtain ⟨e, he, hx⟩ := (rangeCheck_iff hκ L x (K := 2 ^ w) Nat.one_le_two_pow
-    (Nat.pow_le_pow_right (by decide) hwk)).mp
+    (Nat.pow_le_pow_right (by native_decide) hwk)).mp
       ⟨y, t1, t2, h1, by rw [← gen_pow_eq_ofK, ← wBound_eq hw, h2], h3⟩
   exact ⟨e, he, by rw [hx, gen_pow_eq_ofK]⟩
 
@@ -137,7 +137,7 @@ theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage
     intro _
     obtain ⟨h1, ⟨r1, r2, r3⟩, h3, h4⟩ := hh
     obtain ⟨e, he, hx⟩ := rc_sound hκ L hT (by omega) (hrd ▸ r1) (by rw [← h1, r2]) (hrd ▸ r3)
-    have he' : e < 2 ^ 11 := lt_of_lt_of_le he (Nat.pow_le_pow_right (by decide) hT)
+    have he' : e < 2 ^ 11 := lt_of_lt_of_le he (Nat.pow_le_pow_right (by native_decide) hT)
     rw [h3, hx] at h4
     exact ⟨e, by simpa using he, winTab_read ht he' h4⟩
   | succ i ih =>
@@ -152,7 +152,7 @@ theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage
     have hV64 : 2 ^ 11 * V < 2 ^ 64 := by
       calc 2 ^ 11 * V < 2 ^ 11 * 2 ^ (T + 11 * i) := Nat.mul_lt_mul_of_pos_left hV (by positivity)
         _ = 2 ^ (T + 11 * (i + 1)) := by rw [← pow_add]; ring_nf
-        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
     refine ⟨2 ^ 11 * V + e, ?_, ?_⟩
     · calc 2 ^ 11 * V + e < 2 ^ 11 * V + 2 ^ 11 := by omega
         _ = 2 ^ 11 * (V + 1) := by ring
@@ -317,7 +317,7 @@ theorem gc_complete_of {rd : Reader}
   have ev : ∀ k, σ (.n k) = gcVals rd b w tabs k := fun _ => rfl
   have hlow' : kToNat (w.limb 0) % 2 ^ b = 0 := hlow
   have hV0 := gcV_zero_lt hsum w
-  have hV0' : gcV b w 0 < 2 ^ 11 := lt_of_lt_of_le hV0 (Nat.pow_le_pow_right (by decide) hT)
+  have hV0' : gcV b w 0 < 2 ^ 11 := lt_of_lt_of_le hV0 (Nat.pow_le_pow_right (by native_decide) hT)
   refine ⟨?_, fun i hi => ?_, ?_⟩
   · obtain ⟨y, t1, t2, r1, r2, r3⟩ := hrc _ hT _ hV0
     have hrc := rcWit_spec (rd := rd) ⟨y, t1, t2, r1, r2, r3⟩

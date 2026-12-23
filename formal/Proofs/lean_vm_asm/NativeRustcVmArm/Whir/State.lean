@@ -29,11 +29,11 @@ private theorem gluedSlot_le {i : Nat} (hi : i < gluedCap) :
 /-- The state is kept when none of its bytes are written. -/
 theorem _root_.NativeRustcVm.Whir.WhirStateAt.agree (h : WhirStateAt d p w)
     (hA : Agree d d' p stateBytes (fun _ ↦ False)) : WhirStateAt d' p w where
-  claim := ewAt_of_agree hA (by decide) h.claim
-  alphas := bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by decide) fun _ _ ↦ id)
-    (by decide) h.alphas
+  claim := ewAt_of_agree hA (by native_decide) h.claim
+  alphas := bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by native_decide) fun _ _ ↦ id)
+    (by native_decide) h.alphas
   glued_le := h.glued_le
-  glued_len := wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by decide) fun _ _ ↦ id)
+  glued_len := wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by native_decide) fun _ _ ↦ id)
     le_rfl h.glued_len
   glued i hi := gluedAt_of_agree (agree_sub hA (gluedSlot_le (Nat.lt_of_lt_of_le hi h.glued_le))
     fun _ _ ↦ id) (h.glued i hi)
@@ -62,7 +62,7 @@ theorem _root_.NativeRustcVm.Whir.WhirStateAt.fold (h : WhirStateAt d p w)
         off p (32 + 24 * w.alphas.size) by
       simpa only [Array.length_toList] using off_off p 32 (24 * w.alphas.size)]
     exact hx
-  · refine wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by decide) ?_) le_rfl h.glued_len
+  · refine wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by native_decide) ?_) le_rfl h.glued_len
     intro j hj hw
     omega
   · intro i hi
@@ -81,7 +81,7 @@ theorem _root_.NativeRustcVm.Whir.WhirStateAt.glue (h : WhirStateAt d p w)
     (hg : GluedAt d' (off p (gluedOff + 8 + gluedBytes * w.glued.size)) g) :
     WhirStateAt d' p { w with claim := c, glued := w.glued.push g } := by
   refine ⟨hc, ?_, by simpa only [Array.size_push] using Nat.succ_le_of_lt hlt, by simpa using hn, ?_⟩
-  · refine bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by decide) ?_) (by decide) h.alphas
+  · refine bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by native_decide) ?_) (by native_decide) h.alphas
     simp only [gluedOff, gluedBytes]
     intro j hj hw
     omega

@@ -179,12 +179,12 @@ theorem PrefixInput.gotLocal (c : PrefixInput a s level w m) {areas : List (BitV
   · change (stackBelow m nextLevelStack).toNat ≤ (atF m o).toNat
     rw [stackBelow_toNat c.stack.1, c.frameOff h0, c.frame_base]
     have := c.stack.1
-    have : 256 ≤ nextLevelStack := by decide
+    have : 256 ≤ nextLevelStack := by native_decide
     omega
   · change (atF m o).toNat + n ≤ (stackBelow m nextLevelStack).toNat + (nextLevelStack + 8)
     rw [stackBelow_toNat c.stack.1, c.frameOff h0, c.frame_base]
     have := c.stack.1
-    have : 256 ≤ nextLevelStack := by decide
+    have : 256 ≤ nextLevelStack := by native_decide
     omega
 
 theorem PrefixInput.gotWork (c : PrefixInput a s level w m) {areas : List (BitVec 64 × Nat)}
@@ -211,11 +211,11 @@ theorem Staged.keep {ood : Array EW} {qs : Array UInt64} {v lam : EW}
   refine ⟨NativeRustcVmX64.Whir.GlueLevel.state_of_same_prefix h.work
     (by simpa only [off_zero] using hw.sub (o := 0) (by rwa [Nat.zero_add])) , ?_, ?_,
     NativeRustcVm.Layout.EWAt.of_same h.oodValue hv le_rfl, NativeRustcVm.Layout.EWAt.of_same h.challenge hl le_rfl⟩
-  · exact NativeRustcVm.Layout.BufEWAt.of_same h.point (hp.sub (o := 32) (k := 728) (by decide)) (by decide)
+  · exact NativeRustcVm.Layout.BufEWAt.of_same h.point (hp.sub (o := 32) (k := 728) (by native_decide)) (by native_decide)
   · obtain ⟨hn, hw, hs⟩ := h.queries
-    have hq := hp.sub (o := 760) (k := queryBufBytes) (by decide)
-    exact ⟨hn, NativeRustcVm.Layout.WordAt.of_same hw hq (by decide),
-      NativeRustcVm.Layout.BytesAt.of_same hs (hq.sub (o := 8) (k := 8 * queryCap) (by decide)) (by
+    have hq := hp.sub (o := 760) (k := queryBufBytes) (by native_decide)
+    exact ⟨hn, NativeRustcVm.Layout.WordAt.of_same hw hq (by native_decide),
+      NativeRustcVm.Layout.BytesAt.of_same hs (hq.sub (o := 8) (k := 8 * queryCap) (by native_decide)) (by
         rw [NativeRustcVm.length_wordsBytes]; omega)⟩
 
 end

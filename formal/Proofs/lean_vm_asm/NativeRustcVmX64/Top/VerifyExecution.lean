@@ -57,7 +57,7 @@ theorem verifyExecution_spec (hp : Placed code k)
       (Nat.le_succ_of_le hvc) hbus hcl hcs hood ?_
     intro st h hpc hrate hn hbus s hts hroots hop hL ev hev hk1 hk2 cs hcs hood
     exact callKeccak hp hkp hrs hvso hpe g h hpc hts hroots hop hrate hn hbus hL
-      (Nat.le_trans (by decide) hheight) hev hk1 hk2 hcs hood
+      (Nat.le_trans (by native_decide) hheight) hev hk1 hk2 hcs hood
   · intro st h
     obtain ⟨hpc, hsp, hok, hnext, hsame, hsaved⟩ := h
     refine ⟨hpc, hsp, fun p hp ↦ ?_, hsame, hsaved⟩

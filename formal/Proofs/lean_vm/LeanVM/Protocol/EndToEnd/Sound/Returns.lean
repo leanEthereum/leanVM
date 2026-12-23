@@ -152,7 +152,7 @@ theorem sum_map_zip_fst_le {α β : Type} (f : α → ℕ) :
     exact Nat.add_le_add_left (sum_map_zip_fst_le f l₁ l₂) _
 
 /-- The six tables have `204` columns in all (`KECCAK`'s `137` the widest). -/
-theorem tables_width_sum : (tables.map Table.width).sum = 204 := by decide +kernel
+theorem tables_width_sum : (tables.map Table.width).sum = 204 := by native_decide
 
 /-- The table sumcheck returns at most `204` claims, one per column of the six tables. -/
 theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))

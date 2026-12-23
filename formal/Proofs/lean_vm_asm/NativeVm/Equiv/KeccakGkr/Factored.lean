@@ -31,7 +31,7 @@ theorem eqKernel_lane_slice (p : List E) (j : ℕ) :
     rw [ite_eq_left (show j % 64 < 2 ^ 6 by omega)]
     split <;> simp [mul_comm]
   · have hs : p.length ≤ 6 := by omega
-    have hb : 2 ^ p.length ≤ 64 := Nat.pow_le_pow_right (by decide) hs
+    have hb : 2 ^ p.length ≤ 64 := Nat.pow_le_pow_right (by native_decide) hs
     rw [List.take_of_length_le hs, List.drop_eq_nil_of_le hs]
     by_cases hj : j < 64
     · rw [Nat.div_eq_of_lt hj, Nat.mod_eq_of_lt hj]

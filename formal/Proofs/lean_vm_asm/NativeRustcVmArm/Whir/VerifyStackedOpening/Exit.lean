@@ -48,9 +48,9 @@ theorem Parts.frame_envO [Labels]
       Match (Env.ofMachine st [(base m0 560, 560)]) frameS st := by
   have hstk := h.wt.1
   have hS := h.hS
-  exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; decide) i hi),
+  exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; native_decide) i hi),
       base_noWrap (by omega)⟩, trivial⟩ (List.pairwise_singleton _ _),
-    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; decide) rfl, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ Ring.frame_aligned hstk (by rw [stack_eq]; native_decide) rfl, trivial⟩
       (by rw [hf.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
 
 /-- **The epilogue** `b38`: X0 and the memory kept, the entry's registers and SP restored. -/
@@ -63,7 +63,7 @@ theorem exit_b38 (hp : Placed code k)
   obtain ⟨hwf, hm⟩ := h.frame_envO hf
   have hk37 : b38.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b38Offset) := b38_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk37 run_b38 hwf hm fun st1 hm1 hpc1 ↦ Eventually.done _ ?_
-  obtain ⟨hret, hsaved⟩ := Ring.Fr.exit hf hm1 hwf (by decide)
+  obtain ⟨hret, hsaved⟩ := Ring.Fr.exit hf hm1 hwf (by native_decide)
   have hpc : st1.pc = retOf m0 := hpc1.trans hret
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc

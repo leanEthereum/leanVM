@@ -41,25 +41,25 @@ theorem step_z (h : P m0) (b : EvalCtx m0 m)
       exact (List.not_mem_nil hw).elim)
   have hzc : NativeRustcVm.EWAt st.data.dmem (atF m0 24) z := by
     rcases hz with ⟨hh,rfl⟩ | ⟨hh,hz⟩
-    · have hwrite := KeccakGkr.Match.ewAt_write hm (r := 0) (o := 24) (b := fb m0) (sz := 1712) rfl (by decide)
+    · have hwrite := KeccakGkr.Match.ewAt_write hm (r := 0) (o := 24) (b := fb m0) (sz := 1712) rfl (by native_decide)
         (v0 := .lit 2) (v1 := .lit 0) (v2 := .lit 0)
         (fun i hi ↦ by rw [hh]; interval_cases i <;> rfl)
         (fun i hi ↦ by rw [hh]; interval_cases i <;> rfl)
         (fun i hi ↦ by rw [hh]; interval_cases i <;> rfl)
       exact hwrite
     · rwa [hm.dmem_eq hwf hh]
-  refine call_sq h hb hs (a := 1608) (c := 24) (lo := 24) (n := 1608) (by decide) (by decide) (by decide)
+  refine call_sq h hb hs (a := 1608) (c := 24) (lo := 24) (n := 1608) (by native_decide) (by native_decide) (by native_decide)
     ?_ ?_ hpc ((hm.regs .X0 (.ptr 0 1608) h0).trans (eval_ptr m0 m 1608))
     (congrArg BitVec.toNat (hm.regs .X1 _ h1)) ((hm.regs .X2 (.ptr 0 24) h2).trans (eval_ptr m0 m 24)) hzc
     fun m' hb' hv hc _ ↦ cont m' hb' hv fun r v hr hrv ↦ (hc r hr).trans (UInt64.toBitVec_inj.mp (hm.regs r v hrv))
   · intro q hq
     rcases hq with hq | hq
-    · exact range_sub h (a := 24) (b := 1584) (by decide) (by decide) hq
-    · exact range_sub h (a := 24) (b := 0) (by decide) (by decide) hq
+    · exact range_sub h (a := 24) (b := 1584) (by native_decide) (by native_decide) hq
+    · exact range_sub h (a := 24) (b := 0) (by native_decide) (by native_decide) hq
   · intro j hj
     rintro (hh | hh)
-    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by decide)) hj hh
-    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 24+24 ≤ 1712) (.inr (by decide)) hj hh
+    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 1608+24 ≤ 1712) (.inl (by native_decide)) hj hh
+    · exact avoid_range h (by decide : 48+1536 ≤ 1712) (by decide : 24+24 ≤ 1712) (.inr (by native_decide)) hj hh
 
 end
 

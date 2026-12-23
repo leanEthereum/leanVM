@@ -54,9 +54,9 @@ theorem zero_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m
       Kept st.data.dmem m'.dmem →
       SameOutside st.data.dmem m'.dmem (InRange (loc m0 o) n) →
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
-  have hr := (ctx h).outOk (hb.at_ h) (Nc := 0) (by decide) (hon.trans (by decide))
+  have hr := (ctx h).outOk (hb.at_ h) (Nc := 0) (by native_decide) (hon.trans (by native_decide))
   have pre : MemsetPre st.data := by unfold MemsetPre; rw [hx, hn]; exact ⟨hr.1, hr.2.1⟩
-  refine call_foot h hb (N := 0) (by decide) hon (fun _ hw ↦ .inr hw) hs hpc pre
+  refine call_foot h hb (N := 0) (by native_decide) hon (fun _ hw ↦ .inr hw) hs hpc pre
     (fun m' hp ↦ ⟨?_, hp.2.2.2⟩) fun m' hb' hp hg _ ↦ cont m' hb' hg hp.2.2.2.2.2 ?_
   · have hm := hp.2.2.1
     rw [hx, hn] at hm
@@ -83,12 +83,12 @@ theorem read_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
   have cx := ctx h
   have ha := hb.at_ h
-  have he : frameBytes + readScalarsStack ≤ verifyLayerStack := by decide
+  have he : frameBytes + readScalarsStack ≤ verifyLayerStack := by native_decide
   have pre : ReadScalarsPre a s₁ st.data := by
     unfold ReadScalarsPre
     rw [hx, ho, hn]
     exact ⟨cx.stackOk ha he, cx.rcAt ha he, ht, cx.tstateOk ha he,
-      cx.outOk ha he (hon.trans (by decide))⟩
+      cx.outOk ha he (hon.trans (by native_decide))⟩
   refine call_foot h hb he hon (X := fun q ↦ InRange (loc m0 o) (24 * n) q ∨ InRange (tA m0) tstateBytes q)
     (fun _ hw ↦ hw.elim Or.inr fun ht' ↦ .inl (.inl ht')) hs hpc pre
     (fun m' hp ↦ ⟨?_, hp.2.2.2.2⟩) fun m' hb' hp hg hm ↦ ?_
@@ -121,8 +121,8 @@ theorem mul_call (h : VerifyLayerPre a s c m0) {st : MachineState} (hb : Body m0
         (fun q ↦ InRange (stackBelow st.data ewMulStack) ewMulStack q ∨ InRange (loc m0 o) 24 q) →
       Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
   have ha := hb.at_ h
-  have he : frameBytes + ewMulStack ≤ verifyLayerStack := by decide
-  have ho := (ctx h).outOk ha he (hon.trans (by decide))
+  have he : frameBytes + ewMulStack ≤ verifyLayerStack := by native_decide
+  have ho := (ctx h).outOk ha he (hon.trans (by native_decide))
   have pre : EWMulPre st.data := by
     unfold EWMulPre
     rw [hx]

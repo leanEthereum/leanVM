@@ -117,15 +117,15 @@ public section
 /-- **`verify_sub` calls `verify_bus_gkr` only at `vbgArgsV`.** -/
 theorem vs_vbg_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_bus_gkr» || args == vbgArgsV) VerifySub.vsT = true := by
-  decide +kernel
+  native_decide
 
-theorem vsSizesT_noRet : Stmt.noRetList VerifySub.vsSizesT = true := by decide +kernel
+theorem vsSizesT_noRet : Stmt.noRetList VerifySub.vsSizesT = true := by native_decide
 
-theorem vsOodT_noRet : Stmt.noRetList VerifySub.vsOodT = true := by decide +kernel
+theorem vsOodT_noRet : Stmt.noRetList VerifySub.vsOodT = true := by native_decide
 
-theorem vsDepthT_noRet : Stmt.noRetList VerifySub.vsDepthT = true := by decide +kernel
+theorem vsDepthT_noRet : Stmt.noRetList VerifySub.vsDepthT = true := by native_decide
 
-theorem vsFpwT_noRet : Stmt.noRetList VerifySub.vsFpwT = true := by decide +kernel
+theorem vsFpwT_noRet : Stmt.noRetList VerifySub.vsFpwT = true := by native_decide
 
 /-- **`verify_sub` passes its bus GKR a cursor `11` words into its stream**, at any reader: the product
 `stream·g^11` its calls start with. -/
@@ -170,7 +170,7 @@ theorem vbgQ_step (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
-    (fn_idx% «verify_bus_gkr», fn_idx% «verify_sub») (by decide)
+    (fn_idx% «verify_bus_gkr», fn_idx% «verify_sub») (by native_decide)
   have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
@@ -203,7 +203,7 @@ theorem vbgQ_step (hr : r.Ok) :
 
 /-- **`verify_bus_gkr`'s cursor at every honest instance.** -/
 theorem vbgQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VbgQ J :=
-  insts_all hr (vbgQ_step hr) fun _ hroot _ _ _ hJt ↦ absurd (hroot _ _ _ _ hJt) (by decide)
+  insts_all hr (vbgQ_step hr) fun _ hroot _ _ _ hJt ↦ absurd (hroot _ _ _ _ hJt) (by native_decide)
 
 /-! ## Down from `verify_bus_gkr` -/
 
@@ -222,7 +222,7 @@ theorem glsQ_step (hr : r.Ok) :
     subst h
     obtain rfl : fnI = fn% «verify_bus_gkr» := Option.some.inj (hfI.symm.trans B1.Tables.vbg_find)
     have hmem : [glcLsN 0, glcLsN 1].contains (glcLsN o) = true := by
-      interval_cases o <;> decide
+      interval_cases o <;> native_decide
     -- the arguments
     have hs := Res.calls_sites vbg_ls_sites hw c hc
     simp only [hcf, hmem, Bool.not_true, Bool.false_or, beq_iff_eq] at hs
@@ -258,7 +258,7 @@ theorem glsQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.
   refine insts_all hr (glsQ_step hr) fun J hroot ↦ ?_
   intro o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
-  interval_cases o <;> exact absurd this (by decide)
+  interval_cases o <;> exact absurd this (by native_decide)
 
 theorem gls_q_step {q q1 m : ℕ} (h1 : q1 ≤ q + 140 * 4) (h : q ≤ 28 + 560 * m) : q1 ≤ 28 + 560 * (m + 1) := by
   rw [Nat.mul_add_one, ← Nat.add_assoc]
@@ -331,7 +331,7 @@ theorem glsLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r
   refine insts_all hr (glsLQ_step hr) fun J hroot ↦ ?_
   intro o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
-  interval_cases o <;> exact absurd this (by decide)
+  interval_cases o <;> exact absurd this (by native_decide)
 
 /-- **`gkr_last_layers`' slot passes down from `gkr_layers__L{o}`**, past the loop's run. -/
 theorem glastQ_step (hr : r.Ok) :
@@ -388,7 +388,7 @@ theorem glastQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H 
   refine insts_all hr (glastQ_step hr) fun J hroot ↦ ?_
   intro rr hrr o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
-  interval_cases rr <;> interval_cases o <;> exact absurd this (by decide)
+  interval_cases rr <;> interval_cases o <;> exact absurd this (by native_decide)
 
 /-- **A layer's slot passes down from `gkr_layers__L{o}`'s loop or from `gkr_last_layers`**, past its
 siblings before it. -/
@@ -461,7 +461,7 @@ theorem glQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.h
   refine insts_all hr (glQ_step hr) fun J hroot ↦ ?_
   intro p hp o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
-  interval_cases p <;> interval_cases o <;> exact absurd this (by decide)
+  interval_cases p <;> interval_cases o <;> exact absurd this (by native_decide)
 
 end
 

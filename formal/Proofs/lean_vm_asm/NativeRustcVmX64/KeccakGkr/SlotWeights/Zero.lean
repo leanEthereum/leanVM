@@ -87,22 +87,22 @@ theorem zero_row (hp : Placed code k) (h : PreOk m0 segment weights slots) {st :
   have hloc : Loc m0 st1.data segment slots := by
     intro o v hv
     cases hv
-    · have hp := fw_write (o := 32) (v := .ptr 1 0) hm1 (by decide) h32
+    · have hp := fw_write (o := 32) (v := .ptr 1 0) hm1 (by native_decide) h32
       change FWord m0 st1.data 32 (rowA m0 + 0#64) at hp
       rwa [BitVec.add_zero] at hp
-    · exact keep _ _ (by decide) (by decide) hw40
-    · exact keep _ _ (by decide) (by decide) hw48
-    · exact keep _ _ (by decide) (by decide) hw56
-    · exact keep _ _ (by decide) (by decide) hw64
-    · exact keep _ _ (by decide) (by decide) hw72
-    · exact keep _ _ (by decide) (by decide) hw80
-    · exact keep _ _ (by decide) (by decide) hI.accepted
-    · have hw := fw_write (o := 96) (v := addS (.reg .r12) (.lit 600)) hm1 (by decide) h96
+    · exact keep _ _ (by native_decide) (by native_decide) hw40
+    · exact keep _ _ (by native_decide) (by native_decide) hw48
+    · exact keep _ _ (by native_decide) (by native_decide) hw56
+    · exact keep _ _ (by native_decide) (by native_decide) hw64
+    · exact keep _ _ (by native_decide) (by native_decide) hw72
+    · exact keep _ _ (by native_decide) (by native_decide) hw80
+    · exact keep _ _ (by native_decide) (by native_decide) hI.accepted
+    · have hw := fw_write (o := 96) (v := addS (.reg .r12) (.lit 600)) hm1 (by native_decide) h96
       rwa [eval_add, eval_reg, frame_reg, eval_lit, hI.slotReg] at hw
-    · exact fw_write (o := 104) (v := .lit (slots.size - 25)) hm1 (by decide) h104
-    · have hw := fw_write (o := 128) (v := .reg .r12) hm1 (by decide) h128
+    · exact fw_write (o := 104) (v := .lit (slots.size - 25)) hm1 (by native_decide) h104
+    · have hw := fw_write (o := 128) (v := .reg .r12) hm1 (by native_decide) h128
       rwa [eval_reg, frame_reg, hI.slotReg] at hw
-    · exact fw_write (o := 136) (v := .lit slots.size) hm1 (by decide) h136
+    · exact fw_write (o := 136) (v := .lit slots.size) hm1 (by native_decide) h136
   have hrows : ElemsAt st1.data.dmem (rowA m0) (rowPrefix segment weights slots 0) 64 := by
     intro z hz
     rw [rowPrefix, NativeRustcVm.KeccakGkr.slotRowPrefix_zero _ _ _ hz]
@@ -110,7 +110,7 @@ theorem zero_row (hp : Placed code k) (h : PreOk m0 segment weights slots) {st :
       hm1 rfl (by omega) (hzero z hz).1 (hzero z hz).2.1 (hzero z hz).2.2
   simp only [PcOk] at hpc1
   refine .done _ ⟨hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b2_next),
-    ⟨⟨hctx, hloc, by decide, ?_, ?_, hm1.regs _ _ hbp, hm1.regs _ _ h14, hrows⟩,
+    ⟨⟨hctx, hloc, by native_decide, ?_, ?_, hm1.regs _ _ hbp, hm1.regs _ _ h14, hrows⟩,
       (hm1.regs _ _ h12).trans hI.slotReg, ?_, ?_⟩⟩
   · exact (hm1.regs _ _ hbx).trans (show rowA m0 + 0#64 = rowA m0 from BitVec.add_zero _)
   · rw [off_zero]

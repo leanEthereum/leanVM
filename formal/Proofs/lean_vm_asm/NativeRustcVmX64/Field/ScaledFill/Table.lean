@@ -253,7 +253,7 @@ theorem table_step (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre
   have hm : Match E tabS st.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hI.body.rsp, ?_, ?_, trivial⟩ trivial trivial trivial
     · show reg st.data .r8 = tab m0 j + BitVec.ofInt 64 0
-      rw [hI.r8, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+      rw [hI.r8, show BitVec.ofInt 64 0 = 0#64 by native_decide, BitVec.add_zero]
     · show reg st.data .rbp = tab m0 j + BitVec.ofInt 64 16
       rw [hI.rbp]; rfl
   have hr := tr.run
@@ -327,12 +327,12 @@ theorem table_step (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre
     rwa [hs.eq hm', UInt64.ofBitVec_toBitVec] at a
   have hnew : EWsAt st3.data.dmem (tab m0 j) (Scaled.window q).1.toList := by
     refine NativeRustcVm.ewsAt_iff.mpr fun i hi ↦ NativeRustcVm.ewAt_iff.mpr ⟨?_, ?_, ?_⟩
-    · simpa only [Nat.add_zero] using written hlen0 hw0 hi (o := 0) (by decide)
+    · simpa only [Nat.add_zero] using written hlen0 hw0 hi (o := 0) (by native_decide)
         (by simpa only [Nat.add_zero] using (hent i (by omega)).1)
     · rw [addr_add]
-      exact written hlen8 hw8 hi (by decide) (hent i (by omega)).2.1
+      exact written hlen8 hw8 hi (by native_decide) (hent i (by omega)).2.1
     · rw [addr_add]
-      exact written hlen16 hw16 hi (by decide) (hent i (by omega)).2.2
+      exact written hlen16 hw16 hi (by native_decide) (hent i (by omega)).2.2
   have hinv : ∀ kk', kk' = kk + 1 → TInv m0 t kk' st3.data := by
     rintro kk' rfl
     refine ⟨hbody, hloc, ht, by omega, ?_, ?_, ?_, ?_, ?_, fun j' hj' ↦ ?_, fun j' hj' ↦ ?_⟩
@@ -387,7 +387,7 @@ theorem table_step (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre
     rw [hpc3, Nat.add_assoc, b7_next]
   · rw [decide_eq_false hlast] at hpc3
     simp only [Bool.not_false, ↓reduceIte] at hpc3
-    have hlabel : label_3Offset = b5Offset := by decide
+    have hlabel : label_3Offset = b5Offset := by native_decide
     exact Or.inl ⟨by omega, by simpa only [hlabel] using hpc3.trans (hp.label label_3_at), hinv _ rfl⟩
 
 end table2

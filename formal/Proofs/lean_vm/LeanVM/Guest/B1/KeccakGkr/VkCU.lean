@@ -51,15 +51,15 @@ theorem atAllO_fields : ∀ (ks : List KidO) (pre : List ℕ) (po : List (List E
 theorem step_calls : ∀ k, 1 ≤ k → k < 12 →
     vkCalls.getD k default = stepCall k (stepB k) (stepArgs k).1 (stepArgs k).2.1 ∧
       (stepArgs k).1 = retIdx (k - 1) 0 ∧ (stepArgs k).2.1 = retIdx (k - 1) 1 := by
-  decide +kernel
+  native_decide
 
-theorem layers_rets : ∀ k < 12, (vkCalls.getD k default).2.2.2.length = 2 := by decide +kernel
+theorem layers_rets : ∀ k < 12, (vkCalls.getD k default).2.2.2.length = 2 := by native_decide
 
-theorem krStep_eq : krStep = 8 := by decide
+theorem krStep_eq : krStep = 8 := by native_decide
 
 theorem calls_lengths : (vkCalls.getD 12 default).2.2.2.length = 3 ∧ (vkCalls.getD 13 default).2.2.2 = [] ∧
     (vkCalls.getD 14 default).2.2.2.length = 3 ∧ vkCalls.length = 15 := by
-  decide +kernel
+  native_decide
 
 namespace VkData
 

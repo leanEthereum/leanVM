@@ -134,7 +134,7 @@ theorem res_completeAtO {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
   have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
       addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
     rw [osPtrA_mul, Main.addr_ofK, Nat.add_assoc]
-  have hMF : qMark ≤ qFold := by decide
+  have hMF : qMark ≤ qFold := by native_decide
   refine hE L' (osPtrA c b0 osIxQposA * gen ^ (osLvA c l).posOff) (osPtrA c b0 osIxBdA * gen ^ (l * ligColsCap))
     M (fun s ↦ (osOwnA H.own osIxBdA).getD (l * ligColsCap + s) 0)
     (fun i ↦ (osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + i) 0) fo
@@ -199,7 +199,7 @@ theorem slow_completeAtO {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E
     rcases hq' with rfl | rfl | rfl <;> simp only at ht
     · exact ⟨_, hptr osIxQposA _ t, hR _ (regionL_lkA_q (by rw [← osOwnA, hlenQ]; have := hpos t ht; omega)
         (Or.inl (by have := hpos t ht; omega)))⟩
-    · exact ⟨_, hptr osIxFchA _ t, hR _ (regionL_lkA_buf hlen h2 (by decide) (by rw [← osOwnA, hlen2]; omega))⟩
+    · exact ⟨_, hptr osIxFchA _ t, hR _ (regionL_lkA_buf hlen h2 (by native_decide) (by rw [← osOwnA, hlen2]; omega))⟩
     · exact ⟨_, Main.addr_ofK _ t, hR _ (regionL_lkA_buf hlen htc (by simp only [osIxTchA, osIxQposA]; omega)
         (by rw [← osOwnA, hlenT]; omega))⟩
   · have hM' := osMemA_of_lk hlen (hM rd hm)
@@ -207,7 +207,7 @@ theorem slow_completeAtO {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E
     · exact osMemA_load_mul_q hM' h10 (by rw [hlenQ]; have := hpos i hi; omega)
         (Or.inl (by have := hpos i hi; omega))
     · simp only [ht, ↓reduceIte]
-      exact osMemA_load_mul hM' h2 (by decide) (by rw [hlen2]; omega)
+      exact osMemA_load_mul hM' h2 (by native_decide) (by rw [hlen2]; omega)
     · simp only [show ¬ ((osLvA c l).prefixLen + t < (osLvA c l).prefixLen) by omega, ↓reduceIte,
         Nat.add_sub_cancel_left]
       exact osMemA_load hM' htc (by simp only [osIxTchA, osIxQposA]; omega) (by rw [hlenT]; omega)

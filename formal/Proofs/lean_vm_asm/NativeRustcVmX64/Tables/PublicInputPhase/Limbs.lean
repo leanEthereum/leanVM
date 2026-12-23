@@ -70,7 +70,7 @@ private theorem third (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs
     Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, _, hr⟩ := after_eq run_b10 ▸ ok_b10
   have hw := after_eq run_b10 ▸ retSlotCalls.2.2.2.2
-  refine pushStep h fr hcl hpt (zero_claimArg h fr) hbx h14 (col := 2) (by decide)
+  refine pushStep h fr hcl hpt (zero_claimArg h fr) hbx h14 (col := 2) (by native_decide)
     (b10_in_code.trans hp.1 (by simp [b10])) run_b10 hm hw hr rfl hpush hpc
     fun _ st2 _ hpc2 fr2 hres _ _ hs hkeep ↦ ?_
   have ht2 := tstate_keep h hts hkeep hs (fun _ hq ↦ hq)
@@ -102,7 +102,7 @@ private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
     (hi : LimbAt a s L (cs.push (claim0 s L pub)) 0 m0 st.data) :
     Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, h0, hr, hw, hsmall⟩ := after_eq run_b7 ▸ ok_b7
-  refine mleStep h hi.fr hi.r15 hi.ch (i := 1) (by decide) (b7_in_code.trans hp.1 (by simp [b7]))
+  refine mleStep h hi.fr hi.r15 hi.ch (i := 1) (by native_decide) (b7_in_code.trans hp.1 (by simp [b7]))
     run_b7 hm h0 hr hw (fun w hp ↦ .inl (hsmall w hp)) hmle hpc
     fun st1 st2 mm hpc2 fr2 hv _ hcs hkeep hs hk ↦ ?_
   have wf := wfPub h hi.fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + b7Offset + b7.length)).toBitVec)
@@ -116,7 +116,7 @@ private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
   have cl2 := claims_keep h hs (fun _ hq ↦ hq) hi.claims
   obtain ⟨hm8, _, hr8⟩ := after_eq run_b8 ▸ ok_b8
   have hw8 := after_eq run_b8 ▸ retSlotCalls.2.2.2.1
-  refine pushStep h fr2 cl2 pt2 (local_claimArg h hv) bx2 e14 (col := 1) (by decide)
+  refine pushStep h fr2 cl2 pt2 (local_claimArg h hv) bx2 e14 (col := 1) (by native_decide)
     (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hm8 hw8 hr8 e15 hpush (by rw [hpc2]; rfl)
     fun st3 st4 mm8 hpc4 fr4 res4 cs4 keep4 hs4 hk4 ↦ ?_
   have ht4 := tstate_keep h (tstate_keep h hi.ts hk hs (fun _ hq ↦ .inl hq)) hk4 hs4 (fun _ hq ↦ hq)
@@ -127,7 +127,7 @@ private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
   obtain ⟨hT, hF⟩ := NativeRustcVmX64.Arrays.pc_cond hc
   by_cases hf : (cs.push (claim0 s L pub)).size < claimCap
   · simp only [hf, ↓reduceIte] at res4
-    refine third hp h hpush (st := st5) (by rw [hF (by rw [testAl, res4.1]; decide)]; rfl) fr5 ?_ ?_ ?_ ?_ (by rwa [hd])
+    refine third hp h hpush (st := st5) (by rw [hF (by rw [testAl, res4.1]; native_decide)]; rfl) fr5 ?_ ?_ ?_ ?_ (by rwa [hd])
     · exact (mm9.regs _ _ (hr9 (.rbx, .reg .rbx) (by simp))).trans
         ((cs4 .rbx rfl).trans ((mm8.regs _ _ (hr8 (.rbx, .reg .rbx) (by simp [pushRegs]))).trans bx2))
     · exact (mm9.regs _ _ (hr9 (.r14, .reg .r14) (by simp))).trans
@@ -136,7 +136,7 @@ private theorem second (hp : Placed code k) (h : PublicInputPhasePre a s L pub c
     · rw [hd]; exact res4.2
   · simp only [hf, ↓reduceIte] at res4
     have hpc5 : st5.pc = Host.addrOf (k + b12Offset) :=
-      (hT (by rw [testAl, res4]; decide)).trans (hp.label label_3_at)
+      (hT (by rw [testAl, res4]; native_decide)).trans (hp.label label_3_at)
     obtain ⟨hm12, he12, hr12⟩ := after_eq run_b12 ▸ ok_b12
     refine blk h fr5 (b12_in_code.trans hp.1 (by simp [b12])) run_b12 hm12 (by rw [he12]; simp)
       hpc5 fun st6 fr6 mm12 _ hpc6 ↦ ?_
@@ -151,7 +151,7 @@ theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hm
     (hi : LimbAt a s L cs 3 m0 st.data) : Eventually (step1 Host.exe) (PhaseReturn a s L pub cs m0) st := by
   obtain ⟨hm, h0, hr, hw, hsizes⟩ := after_eq run_b4 ▸ ok_b4
   have hw' : WrW _ (mleWords 0) := fun p hp ↦ hw p (List.mem_append_left _ hp)
-  refine mleStep h hi.fr hi.r15 hi.ch (i := 0) (by decide) (b4_in_code.trans hp.1 (by simp [b4]))
+  refine mleStep h hi.fr hi.r15 hi.ch (i := 0) (by native_decide) (b4_in_code.trans hp.1 (by simp [b4]))
     run_b4 hm h0 (fun p hp ↦ hr p (List.mem_cons_of_mem _ hp)) hw'
     (fun w hw ↦ (hsizes w hw).imp id (fun z ↦ by omega)) hmle hpc
     fun st1 st2 mm hpc2 fr2 hv hc2 hcs hkeep hs hk ↦ ?_
@@ -160,14 +160,14 @@ theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hm
   have pt1 : PtW m0 st1.data.dmem (chOf s) 0 := by
     intro i hl hu
     rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ 3 ≤ i by omega) with rfl | rfl | rfl | hj
-    · have h0 := wordW (m0 := m0) mm (o := 112) (by decide) (hw (112, .load 0 64 8) (by simp))
+    · have h0 := wordW (m0 := m0) mm (o := 112) (by native_decide) (hw (112, .load 0 64 8) (by simp))
       change NativeRustcVm.WordAt _ (off (fb m0) 112) (chOf s).c0
       simpa only [NativeRustcVmX64.Arrays.eval_load, load_frame_word hc0] using h0
-    · have h1 := wordW (m0 := m0) mm (o := 120) (by decide) (hw (120, .load 0 72 8) (by simp))
+    · have h1 := wordW (m0 := m0) mm (o := 120) (by native_decide) (hw (120, .load 0 72 8) (by simp))
       rw [off_off] at hc1
       change NativeRustcVm.WordAt _ (off (fb m0) 120) (chOf s).c1
       simpa only [NativeRustcVmX64.Arrays.eval_load, load_frame_word hc1] using h1
-    · have h2 := wordW (m0 := m0) mm (o := 128) (by decide) (hw (128, .load 0 80 8) (by simp))
+    · have h2 := wordW (m0 := m0) mm (o := 128) (by native_decide) (hw (128, .load 0 80 8) (by simp))
       rw [off_off] at hc2'
       change NativeRustcVm.WordAt _ (off (fb m0) 128) (chOf s).c2
       simpa only [NativeRustcVmX64.Arrays.eval_load, load_frame_word hc2'] using h2
@@ -182,7 +182,7 @@ theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hm
   have cl2 := claims_keep h hs (fun _ hq ↦ hq) hi.claims
   obtain ⟨hm5, _, hr5⟩ := after_eq run_b5 ▸ ok_b5
   have hw5 := after_eq run_b5 ▸ retSlotCalls.2.2.1
-  refine pushStep h fr2 cl2 pt2 (local_claimArg h hv) bx2 e14 (col := 0) (by decide)
+  refine pushStep h fr2 cl2 pt2 (local_claimArg h hv) bx2 e14 (col := 0) (by native_decide)
     (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hm5 hw5
     (fun p hp ↦ hr5 p (List.mem_cons_of_mem _ hp)) e13 hpush (by rw [hpc2]; rfl)
     fun st3 st4 mm5 hpc4 fr4 res4 cs4 keep4 hs4 hk4 ↦ ?_
@@ -194,7 +194,7 @@ theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hm
   obtain ⟨hT, hF⟩ := NativeRustcVmX64.Arrays.pc_cond hc
   by_cases hf : cs.size < claimCap
   · simp only [hf, ↓reduceIte] at res4
-    refine second hp h hmle hpush (st := st5) (by rw [hF (by rw [testAl, res4.1]; decide)]; rfl)
+    refine second hp h hmle hpush (st := st5) (by rw [hF (by rw [testAl, res4.1]; native_decide)]; rfl)
       ⟨fr5, ?_, ?_, ?_, ?_, ?_, ?_, by rwa [hd]⟩
     · exact (mm6.regs _ _ (hr6 (.rbx, .reg .rbx) (by simp))).trans
         ((cs4 .rbx rfl).trans ((mm5.regs _ _ (hr5 (.rbx, .reg .rbx) (by simp [pushRegs]))).trans bx2))
@@ -203,12 +203,12 @@ theorem first (hp : Placed code k) (h : PublicInputPhasePre a s L pub cs m0) (hm
     · exact (mm6.regs _ _ (hr6 (.r15, .reg .r15) (by simp))).trans
         ((cs4 .r15 rfl).trans ((mm5.regs _ _ (hr5 (.r15, .reg .r15) (by simp [pushRegs]))).trans e15))
     · rw [hd]
-      refine NativeRustcVm.Layout.EWAt.of_same hc2 (n := 24) (fun j hj ↦ ?_) (by decide)
+      refine NativeRustcVm.Layout.EWAt.of_same hc2 (n := 24) (fun j hj ↦ ?_) (by native_decide)
       rw [off_add]; exact keep4 _ (by omega) (by omega)
     · rw [hd]; exact pt2.keep fun j hj hj' ↦ keep4 j (by omega) hj'
     · rw [hd]; exact res4.2
   · simp only [hf, ↓reduceIte] at res4
-    refine failed hp h (st := st5) ((hT (by rw [testAl, res4]; decide)).trans (hp.label label_5_at)) fr5 ?_
+    refine failed hp h (st := st5) ((hT (by rw [testAl, res4]; native_decide)).trans (hp.label label_5_at)) fr5 ?_
       (by omega) (by rwa [hd])
     exact (mm6.regs _ _ (hr6 (.r12, .reg .r12) (by simp))).trans
       ((cs4 .r12 rfl).trans (mm5.regs _ _ (hr5 (.r12, .lit 0) (by simp))))

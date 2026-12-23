@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Whir.FoldRow.Exec
 public import NativeRustcVm.Whir.MathFold
 public import NativeRustcVmX64.Arrays.Common
+public meta import NativeRustcVmX64.Whir.FoldRow.Exec
 
 namespace NativeRustcVmX64.Whir.FoldRow
 
@@ -86,7 +87,7 @@ end
 
 public section
 
-theorem frame_le : frameBytes ≤ foldRowStack := by decide
+theorem frame_le : frameBytes ≤ foldRowStack := by native_decide
 theorem callee_le : frameBytes + ewMulStack ≤ foldRowStack := le_rfl
 
 theorem Inputs.outputs {m : MachineData} (h : Inputs m) :

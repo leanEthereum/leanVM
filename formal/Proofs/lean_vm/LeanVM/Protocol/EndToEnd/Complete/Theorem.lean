@@ -75,13 +75,13 @@ theorem blocks_total_eq_sum (prog : LeanIsaProgram) (s : Sizes) :
 /-- **Each table pushes at most as many tuples per row as it commits columns.** -/
 theorem pushes_le_committed :
     ∀ t : Fin 6, (refSide t .push).length ≤ committedCount ⟨t.val + 3, by omega⟩ := by
-  decide +kernel
+  native_decide
 
 /-- The framework's committed columns: four of the memory, one of the bytecode, one
 `QKECCAK`. -/
 theorem committedCount_framework :
     committedCount 0 = 4 ∧ committedCount 1 = 1 ∧ committedCount 2 = 1 := by
-  decide +kernel
+  native_decide
 
 /-- **The push side's leaves are at most the stack's committed cells.** -/
 theorem pushTotal_le_blocks (prog : LeanIsaProgram) (s : Sizes) :

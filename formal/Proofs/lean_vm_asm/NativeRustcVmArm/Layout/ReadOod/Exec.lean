@@ -48,11 +48,11 @@ public theorem ok_b1 : ProOk slots (after b1 (after b0 entryS)) = true ∧
     (after b1 (after b0 entryS)).reg .X20 = some (.reg .X0) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b1 (after b0 entryS)).mem = some (.reg .X1, i)) ∧
     Layout.WritesIn (after b1 (after b0 entryS)) = true := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : MidOk slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
     (after b2 callS).reg .X0 = some (.ptr 0 8) ∧ (after b2 callS).reg .X1 = some (.reg .X20) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b4 : EpiOk 96 slots (after b4 (after b3 retS)) = true ∧
     (after b4 (after b3 retS)).reg .X0 = some (.lit 1) ∧
@@ -60,10 +60,10 @@ public theorem ok_b4 : EpiOk 96 slots (after b4 (after b3 retS)) = true ∧
     (∀ i < 8, findWrite 1 (736 + i) (after b4 (after b3 retS)).mem = some (.load 0 24 8, i)) ∧
     (∀ i < 8, findWrite 1 (744 + i) (after b4 (after b3 retS)).mem = some (.load 0 32 8, i)) ∧
     Layout.WritesIn (after b4 (after b3 retS)) = true := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b6 : EpiOk 96 slots (after b6 (after b3 retS)) = true ∧
     (after b6 (after b3 retS)).mem = [] ∧ (after b6 (after b3 retS)).reg .X0 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.ReadOod

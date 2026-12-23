@@ -28,14 +28,14 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
-theorem rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by decide
+theorem rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by native_decide
 
 /-- **A later claim's weight section**. -/
 theorem weightOk_zero (o : ℕ) : WeightOk 0 o := by
   intro C rd σ c y locPt next kret hcr hlocL hloc hf h
   obtain ⟨-, -, -, -, -, -, lp, lanes, hlp, hlanes, hlen, lc, sl, loc, hlc, hlocL', hlocR, -, -, hw⟩ :=
     hcr
-  simp only [weightT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, Stmt.HoldsList,
+  simp only [weightT, show (0 : ℕ) ≠ 1 by native_decide, ↓reduceIte, holdsList_append, Stmt.HoldsList,
     Stmt.Holds, Atom.Holds] at h
   obtain ⟨l3, l4, h⟩ := h
   rw [show keccakLocalBits = 11 from rfl] at hlocL'
@@ -57,7 +57,7 @@ theorem weightOk_zero (o : ℕ) : WeightOk 0 o := by
     rw [List.getElem_map, List.getElem_range, List.getElem_take]
     exact loadHolds_unique (hld t h1).2 (hloc t (by omega))
   rw [ha, hb] at hsh
-  simp only [weightVal, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte]
+  simp only [weightVal, show (0 : ℕ) ≠ 1 by native_decide, ↓reduceIte]
   rw [hcp, hv, hw, later_dot locPt (loc.take 6) lanes hlocL
     (by simp [hlocL'])]
   refine formVal_congr (fun l hl ↦ hf l hl) (fun l hl ↦ ⟨?_, ?_⟩)

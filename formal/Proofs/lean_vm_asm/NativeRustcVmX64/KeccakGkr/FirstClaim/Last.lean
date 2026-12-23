@@ -22,17 +22,17 @@ private theorem keep_args {d d' : DataMem} (h : InnerKeeps m0 d d') (a : ArgLoca
       (hap : o + 8 ≤ 32 ∨ 56 ≤ o) (hw : FrameWord m0 d o v) : FrameWord m0 d' o v :=
     h.bytes hlo (by rw [NativeRustcVm.length_wordBytes]; exact hhi)
       (by rw [NativeRustcVm.length_wordBytes]; exact hap) hw
-  exact ⟨keep (by decide) (by decide) (by decide) a.out, keep (by decide) (by decide) (by decide) a.seg,
-    keep (by decide) (by decide) (by decide) a.ip, keep (by decide) (by decide) (by decide) a.ov,
-    keep (by decide) (by decide) (by decide) a.il, keep (by decide) (by decide) (by decide) a.wp⟩
+  exact ⟨keep (by native_decide) (by native_decide) (by native_decide) a.out, keep (by native_decide) (by native_decide) (by native_decide) a.seg,
+    keep (by native_decide) (by native_decide) (by native_decide) a.ip, keep (by native_decide) (by native_decide) (by native_decide) a.ov,
+    keep (by native_decide) (by native_decide) (by native_decide) a.il, keep (by native_decide) (by native_decide) (by native_decide) a.wp⟩
 
 private theorem keep_spills {d d' : DataMem} {j : Nat} (h : InnerKeeps m0 d d') (a : WordSpills m0 j d) :
     WordSpills m0 j d' := by
   have keep {o : Nat} {v : BitVec 64} (hlo : 56 ≤ o) (hhi : o + 8 ≤ 1336)
       (hw : FrameWord m0 d o v) : FrameWord m0 d' o v :=
     h.bytes (by omega) (by rw [NativeRustcVm.length_wordBytes]; exact hhi) (Or.inr hlo) hw
-  exact ⟨keep_args h a.args, keep (by decide) (by decide) a.next,
-    keep (by decide) (by decide) a.index, keep (by decide) (by decide) a.table⟩
+  exact ⟨keep_args h a.args, keep (by native_decide) (by native_decide) a.next,
+    keep (by native_decide) (by native_decide) a.index, keep (by native_decide) (by native_decide) a.table⟩
 
 private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segment words m0)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
@@ -50,8 +50,8 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
     fun st1 ⟨hpc1, h1⟩ ↦ ?_
   have hfirst : AfterFirst m0 words j st1.data :=
     ⟨h1.body, keep_spills h1.keep hi.spills, h1.w, h1.scaleLo, h1.scaleHi, h1.scaleTop,
-      h1.keep.bytes (by decide) (by simp [NativeRustcVm.length_wordBytes]) (by simp [NativeRustcVm.length_wordBytes]) hi.inner.spill0,
-      h1.keep.bytes (by decide) (by simp [NativeRustcVm.length_wordBytes]) (by simp [NativeRustcVm.length_wordBytes]) hi.inner.spill1⟩
+      h1.keep.bytes (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) (by simp [NativeRustcVm.length_wordBytes]) hi.inner.spill0,
+      h1.keep.bytes (by native_decide) (by simp [NativeRustcVm.length_wordBytes]) (by simp [NativeRustcVm.length_wordBytes]) hi.inner.spill1⟩
   refine (setup_second hp h hj hpc1 hfirst).bind fun st2 ht ↦ ?_
   rcases ht with ⟨hpc2, hrestart⟩ | ⟨hpc2, hsecond⟩
   · exact .done _ ⟨hpc2, hrestart⟩
@@ -88,7 +88,7 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
   have he : st.data.dmem = s.data.dmem := hm.dmem_eq hwf hmem
   have hb := hi.body.of_mem (Frame.of_block hi.body.frame hwf hm hmid slots_le') he
   have hx : (Sym.load 0 120 8).eval env = BitVec.ofNat 64 (j + 1) := load_wordslot hi.next
-  have ht := eq_nat (x := .load 0 120 8) (y := .lit 36) hx rfl (by omega) (by decide)
+  have ht := eq_nat (x := .load 0 120 8) (y := .lit 36) hx rfl (by omega) (by native_decide)
   simp only [PcOk, ht] at hc'
   by_cases hj' : j + 1 = 36
   · simp only [hj', decide_true, ite_true] at hc'
@@ -98,7 +98,7 @@ private theorem advance_word (hp : Placed code k) (h : PreOk inst segment words 
       he ▸ hweights ▸ hi.w, he ▸ hi.args⟩)
   · simp only [hj', decide_false, Bool.false_eq_true, ite_false] at hc'
     exact .done _ (Or.inl ⟨by omega, hc'.trans (by rw [Nat.add_assoc, b4_next]), hb, he ▸ hi.args,
-      he ▸ hi.w, (hm.regs .rdi _ hdx).trans (load_arg h hi.body.same (i := 1) (by decide)),
+      he ▸ hi.w, (hm.regs .rdi _ hdx).trans (load_arg h hi.body.same (i := 1) (by native_decide)),
       (hm.regs .rax _ hcx).trans hx⟩)
 
 /-- All 36 output words contribute their exact windows to the bit weights. -/
@@ -113,7 +113,7 @@ theorem output_weight_loop (hp : Placed code k) (hpre : FirstClaimPre inst segme
         rcases hs with ⟨hlt, hc, hi⟩ | hd
         · exact Or.inr ⟨36 - (j + 1), by omega, j + 1, rfl, hlt, hc, hi⟩
         · exact Or.inl hd)
-    ⟨0, rfl, by decide, hc, hi⟩
+    ⟨0, rfl, by native_decide, hc, hi⟩
 
 end
 

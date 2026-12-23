@@ -36,7 +36,7 @@ theorem not_shl_eq (n : Nat) (h : n < 64) :
 /-- The model's mask. -/
 theorem mask_toBitVec (n : Nat) (h : n < 64) :
     ((1 : UInt64) <<< n.toUInt64 - 1).toBitVec = BitVec.ofNat 64 (2 ^ n - 1) := by
-  have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h
+  have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) h
   have hp1 : 1 ≤ 2 ^ n := Nat.one_le_two_pow
   apply BitVec.eq_of_toNat_eq
   have hn : (n.toUInt64.toBitVec % 64).toNat = n := by
@@ -125,7 +125,7 @@ private theorem band (x : BitVec 64) :
     intro i hi
     simp only [BitVec.getLsbD_and, BitVec.getLsbD_shiftLeft,
       BitVec.getLsbD_ushiftRight, BitVec.getLsbD_ofNat]
-    rw [show (18446744073709551552 : Nat) = (2 ^ 58 - 1) <<< 6 by decide,
+    rw [show (18446744073709551552 : Nat) = (2 ^ 58 - 1) <<< 6 by native_decide,
       Nat.testBit_shiftLeft, Nat.testBit_two_pow_sub_one]
     by_cases h : i < 6
     · simp [h]
@@ -153,12 +153,12 @@ private theorem offset_lt (x : BitVec 64) (b : Nat) (hb : 0 < b) (hb' : b ≤ 65
 private theorem minus1_lt (x : BitVec 64) :
     (x + 18446744073709551615#64).ult 63#64 = decide (0 < x.toNat ∧ x.toNat < 64) := by
   simpa only [show BitVec.ofNat 64 (2 ^ 64 - 1) = 18446744073709551615#64 from rfl,
-    show 1 + 63 = 64 from rfl, Nat.succ_le_iff] using offset_lt x 1 (by decide) (by decide)
+    show 1 + 63 = 64 from rfl, Nat.succ_le_iff] using offset_lt x 1 (by native_decide) (by native_decide)
 
 private theorem minus65_lt (x : BitVec 64) :
     (x + 18446744073709551551#64).ult 63#64 = decide (64 < x.toNat ∧ x.toNat < 128) := by
   simpa only [show BitVec.ofNat 64 (2 ^ 64 - 65) = 18446744073709551551#64 from rfl,
-    show 65 + 63 = 128 from rfl, Nat.succ_le_iff] using offset_lt x 65 (by decide) (by decide)
+    show 65 + 63 = 128 from rfl, Nat.succ_le_iff] using offset_lt x 65 (by native_decide) (by native_decide)
 
 private abbrev envOf (m : MachineData) : Env :=
   Env.ofMachine m [(rspOf m, 8), (reg m .rdi, 24)]
@@ -255,7 +255,7 @@ private theorem eval_retS (env : Env) (v : Sym) :
   by_cases h : 64 ≤ (env.regs .rdx).toNat
   · have hu : (env.regs .rdx).ult 64#64 = false := by simp [BitVec.ult_eq_decide, Nat.not_lt.mpr h]
     simp only [hu, Bool.not_false, ↓reduceIte, h]
-    rw [show (18446744073709551615#64 : BitVec 64) = BitVec.allOnes 64 by decide,
+    rw [show (18446744073709551615#64 : BitVec 64) = BitVec.allOnes 64 by native_decide,
       BitVec.allOnes_and]
   · have hu : (env.regs .rdx).ult 64#64 = true := by
       simp [BitVec.ult_eq_decide, Nat.lt_of_not_ge h]
@@ -297,7 +297,7 @@ private theorem flow (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b
     (cont : ∀ st', Match (envOf m) (after b S) st'.data →
       PcOk (envOf m) x (Host.addrOf (k + j + b.length)) st' →
         Eventually (step1 Host.exe) (Done m) st')
-    (hne : b ≠ [] := by decide)
+    (hne : b ≠ [] := by native_decide)
     (hc : ∀ l, x ≠ .call l := by intro l h; cases h) :
     Eventually (step1 Host.exe) (Done m) st :=
   exec_at (inf hp hb hne) hx hwf (fun l h ↦ False.elim (hc l h)) hpc hm

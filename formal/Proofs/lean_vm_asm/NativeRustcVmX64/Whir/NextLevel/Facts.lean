@@ -6,6 +6,7 @@ public import NativeRustcVm.Whir.Model
 public import NativeRustcVm.Whir.Sample
 public import NativeRustcVmX64.Whir.MathFrame
 public import NativeVm.Math.Whir.Roots
+public meta import NativeRustcVmX64.Spec.Whir
 
 namespace NativeRustcVmX64.Whir.Levels.NL
 
@@ -160,7 +161,7 @@ theorem PrefixInput.context (c : PrefixInput a s level w m) :
   have ht := c.whir.2.2.2.1
   have hr := c.whir.2.1
   have hp := c.workOut
-  have hF : 256 ≤ nextLevelStack := by decide
+  have hF : 256 ≤ nextLevelStack := by native_decide
   have hn := Transcript.frame_noWrap c.stack hF
   have hf := c.ts.footprint
   refine ⟨c.stack, hr, ht, hf, hF, fun _ ↦ Or.inr, ?_, ?_, ?_, ?_, ?_⟩

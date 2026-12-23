@@ -125,7 +125,7 @@ theorem guarded_loop_rel_iff {P : Core.Program} {rd : Reader} {f : FnId} {ps : L
   constructor
   · rintro ⟨hK, hrun⟩
     by_cases h1 : 1 + N = 0
-    · refine ⟨0, by decide, ?_, fun j hj => absurd hj (Nat.not_lt_zero j)⟩
+    · refine ⟨0, by native_decide, ?_, fun j hj => absurd hj (Nat.not_lt_zero j)⟩
       rw [pow_zero]; exact (e_add_eq_zero_iff.mp h1).symm
     · obtain ⟨m, hm, hN, hfirst, hall⟩ := hl.mp (hrun h1)
       refine ⟨m, ?_, hN, fun j hj => hall j (Nat.zero_le j) hj⟩
@@ -265,8 +265,8 @@ theorem find_rs_eq_run : coreProgram.find? fn_idx% «rs_eq_run» = some fn% «rs
 
 theorem rs_consts : word 3 0 = gen ^ 2 ^ 0 + 1 ∧ word 5 0 = gen ^ 2 ^ 1 + 1 ∧
     word 17 0 = gen ^ 2 ^ 2 + 1 :=
-  ⟨word_gpow_one 0 (by norm_num) 3 (by decide), word_gpow_one 1 (by norm_num) 5 (by decide),
-    word_gpow_one 2 (by norm_num) 17 (by decide)⟩
+  ⟨word_gpow_one 0 (by norm_num) 3 (by native_decide), word_gpow_one 1 (by norm_num) 5 (by native_decide),
+    word_gpow_one 2 (by norm_num) 17 (by native_decide)⟩
 
 /-! ## Chunks and rows -/
 
@@ -647,7 +647,7 @@ theorem rs_kids_rel {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E}
   exact ⟨hloop, hdisp⟩
 
 /-- `word 4 0`, the base of the chain's size, is `g^2`. -/
-theorem rs_word_four : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
+theorem rs_word_four : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by native_decide)
 
 /-- **`rs_eq_run`'s honest valuation**: on the rows, a valuation of its parameters satisfying its
 body, with the values its chain, its frames and its dispatch read. -/

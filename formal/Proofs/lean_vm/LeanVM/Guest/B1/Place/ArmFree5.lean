@@ -16,7 +16,7 @@ namespace LeanVM.Guest.B1.Arm
 
 /-- Group 5's two checks in one kernel evaluation, which shares each function's callees' check (`idxdCallees`). -/
 theorem armFree5 : armGrpOk exLocR exRootS 5 true = true ∧ armGrpOk nwLocR lqRootS 5 true = true := by
-  decide +kernel
+  native_decide
 
 theorem armFreeE5 : armGrpOk exLoc exRootS 5 true = true := armGrpOk_of exLocR_eq (fun h ↦ h) armFree5.1
 

@@ -41,7 +41,7 @@ public theorem fpOk42 : Mid 80 (after b42 fpBusS) ∧ W01 80 432 145624 145648 (
     (after b42 fpBusS).reg .rcx = some (.reg .r15) ∧
     (after b42 fpBusS).reg .r13 = some (.load 0 104 8) ∧
     Keeps [.rbx, .rbp, .r12, .r14, .r15] (after b42 fpBusS) := by
-  decide +kernel
+  native_decide
 
 public theorem fpExit43 : exec b43 (fS 88) =
     some (after b43 (fS 88), .call NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) :=
@@ -54,7 +54,7 @@ public theorem fpOk43 : Mid 80 (after b43 (fS 88)) ∧ W0 80 432 (after b43 (fS 
     (after b43 (fS 88)).reg .rdx = some (.reg .r12) ∧
     (after b43 (fS 88)).reg .rcx = some (.reg .rbx) ∧
     Keeps cs (after b43 (fS 88)) := by
-  decide +kernel
+  native_decide
 
 public theorem fpExit44 : exec b44 (fS 88) =
     some (after b44 (fS 88), .call NativeRustcVmX64.Vm.Kpow.entryLabel) :=
@@ -64,7 +64,7 @@ public theorem fpOk44 : Mid 80 (after b44 (fS 88)) ∧ W0 80 88 (after b44 (fS 8
     (after b44 (fS 88)).reg .rdi = some (.un .not .W64 (.bin .shl .W64
       (.lit 18446744073709551615) (.un .trunc .W32 (.reg .rbp)))) ∧
     Keeps cs (after b44 (fS 88)) := by
-  decide +kernel
+  native_decide
 
 /-- The shift and complement before `kpow` compute the last bytecode row. -/
 public theorem mask_toNat {x : BitVec 64} (hx : x.toNat < 64) :

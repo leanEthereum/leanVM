@@ -91,7 +91,7 @@ theorem keeps_f0StepD (d : Dict) (q : PermutationQuery KeccakState × KeccakStat
   | forward x =>
     simp only [f0StepD]
     split
-    · exact Keeps.set (by decide) List.mem_cons_self _ _ _
+    · exact Keeps.set (by native_decide) List.mem_cons_self _ _ _
     · exact Keeps.refl _ _
 
 theorem keeps_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
@@ -144,7 +144,7 @@ theorem WF.congr {d d' : Dict} {n : ℕ} (hw : WF d n) (h : SameReplay d d') : W
 theorem sameReplay_f0StepD (d : Dict) (q : PermutationQuery KeccakState × KeccakState) :
     SameReplay d (f0StepD d q) :=
   SameReplay.of_keeps (keeps_f0StepD d q) fun t ht ↦ by
-    simp only [List.mem_singleton] at ht; subst ht; decide
+    simp only [List.mem_singleton] at ht; subst ht; native_decide
 
 /-- **The replay with the bookings simulates `ReplayFast`'s**, keeping the invariant. -/
 theorem replayF0D_sim {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakState))
@@ -216,7 +216,7 @@ theorem fwdD_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) 
   | nil =>
     refine ⟨Sim.init _ hf, WF.init hf, funext fun z ↦ ?_⟩
     have h0 : (replayInitD d).1.get (tagKey tagFwd (packState z)) = 0 := by
-      rw [replayInitD, get_set_ne_tag _ (by decide) (by decide) (by decide)]
+      rw [replayInitD, get_set_ne_tag _ (by native_decide) (by native_decide) (by native_decide)]
       exact hF _
     simp [replayF0D, fwdD, h0, RpmVcv.fwdF0]
   | append_singleton L q ih =>
@@ -231,7 +231,7 @@ theorem fwdD_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) 
     have hk : fwdD (replayF0StepD dL nL q).1 = fwdD (f0StepD dL q) := by
       funext z
       unfold replayF0StepD fwdD
-      rw [keeps_replayStepD _ nL q tagFwd (by decide) (by decide)]
+      rw [keeps_replayStepD _ nL q tagFwd (by native_decide) (by native_decide)]
     rw [hk]
     obtain ⟨q, y⟩ := q
     cases q with
@@ -453,7 +453,7 @@ theorem seedPD_eq {T : List (PermutationQuery KeccakState × KeccakState)} {d : 
   have hF : fwdD (inpIndexD n d) = fwdD d := by
     funext x
     unfold fwdD
-    rw [keeps_inpIndexD n d tagFwd (by decide) (by decide)]
+    rw [keeps_inpIndexD n d tagFwd (by native_decide) (by native_decide)]
   rw [seedRun_leanVmSeed, seedPD, evalD_eq hS hw hn hf, hF]
   unfold seedWithHash fiatShamirIvWithHash
   cases lookupEvaluation (keccakEvaluationsOfTranscript T) (versionTag ++ bc.flatMap K.toBytes) <;>
@@ -481,14 +481,14 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
       (replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2).2 := fun B ↦
     (replayF0D_sim qs (Sim.init B hfr) (WF.init hfr)).1
   have hW := (replayF0D_sim (B := 0) qs (Sim.init 0 hfr) (WF.init hfr)).2
-  have hk₁ := (Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp) Dict.empty _ _).trans
+  have hk₁ := (Keeps.set (ts := tagFwd :: replayTags) (by native_decide) (by simp) Dict.empty _ _).trans
     (keeps_replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2)
   have hn : 0 < (replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2).2 :=
     Nat.lt_of_lt_of_le Nat.one_pos (le_replayF0D qs _ _)
-  have hi := hk₁.fresh (t := tagInp) (by decide) (by decide) (fresh_empty tagInp)
-  have hp := hk₁.fresh (t := tagPre) (by decide) (by decide) (fresh_empty tagPre)
-  have hm := hk₁.fresh (t := tagMem) (by decide) (by decide) (fresh_empty tagMem)
-  have hc := hk₁.fresh (t := tagCode) (by decide) (by decide) (fresh_empty tagCode)
+  have hi := hk₁.fresh (t := tagInp) (by native_decide) (by native_decide) (fresh_empty tagInp)
+  have hp := hk₁.fresh (t := tagPre) (by native_decide) (by native_decide) (fresh_empty tagPre)
+  have hm := hk₁.fresh (t := tagMem) (by native_decide) (by native_decide) (fresh_empty tagMem)
+  have hc := hk₁.fresh (t := tagCode) (by native_decide) (by native_decide) (fresh_empty tagCode)
   unfold extractFDL extractML
   generalize replayInitD Dict.empty = r₀ at hF hS hW hn hi hp hm hc ⊢
   obtain ⟨d₀, n₀⟩ := r₀
@@ -498,11 +498,11 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
   dsimp only at hF hS hW hn hi hp hm hc ⊢
   have hsame : SameReplay d (inpIndexD n d) :=
     SameReplay.of_keeps (keeps_inpIndexD n d) fun t ht ↦ by
-      simp only [List.mem_singleton] at ht; subst ht; decide
+      simp only [List.mem_singleton] at ht; subst ht; native_decide
   have hFi : fwdD (inpIndexD n d) = fwdD d := by
     funext x
     unfold fwdD
-    rw [keeps_inpIndexD n d tagFwd (by decide) (by decide)]
+    rw [keeps_inpIndexD n d tagFwd (by native_decide) (by native_decide)]
   have hs := seedPD_eq hS hW hn hi (bytecodeWords prog) (publicInputDigest input)
   rw [← hFi] at hs
   rw [bytecodeWordsF_eq, replayXF_eq hs, hFi, hF]
@@ -522,9 +522,9 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
   | some tr =>
     simp only [Option.bind_some]
     rw [finishFL_eq prog input qs (fun B ↦ (hS B).congr hsame) (hW.congr hsame)
-      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hp)
-      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hm)
-      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hc) _ _ _ _ _ hadm, finishLL_eq]
+      ((keeps_inpIndexD n d).fresh (by native_decide) (by native_decide) hp)
+      ((keeps_inpIndexD n d).fresh (by native_decide) (by native_decide) hm)
+      ((keeps_inpIndexD n d).fresh (by native_decide) (by native_decide) hc) _ _ _ _ _ hadm, finishLL_eq]
 
 end
 

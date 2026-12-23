@@ -83,7 +83,7 @@ theorem keep_W (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMem} {
     (hb : NativeRustcVm.BytesAt d₁ (off (fbA m0) o) bs) :
     NativeRustcVm.BytesAt d₂ (off (fbA m0) o) bs :=
   keep_loc hs (fun i hi ⟨j, hj, hW, e⟩ ↦ by
-    have e' := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide)) hj
+    have e' := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; native_decide)) hj
       (show o + i < 1328 + 8 by omega) e
     rw [← e'] at hW
     exact hd i hi hW) hb

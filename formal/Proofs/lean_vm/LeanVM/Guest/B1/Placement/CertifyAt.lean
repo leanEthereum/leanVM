@@ -62,35 +62,35 @@ theorem cp_own_len (lm : ℕ) (hs : List ℕ) :
     List.Forall₂ (fun c s => c.length ≤ s) (cpOwnL lm hs) cpSizes := by
   simp [cpOwnL, cpGOrd_length, tb_stackOffsets_length, cpKs_length]
 
-theorem cp_flat : cpPre.all Stmt.flat = true := by decide +kernel
+theorem cp_flat : cpPre.all Stmt.flat = true := by native_decide
 
-theorem cp_addrs : cpPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+theorem cp_addrs : cpPre.filterMap Main.Stmt.addrS = [] := by native_decide
 
 theorem cp_allocs : cpPre.filterMap Main.Stmt.allocSz =
     [(.n (val% «certify_placement» "group_key"), .inl 9), (.n (val% «certify_placement» "group_size"), .inl 9), (.n (val% «certify_placement» "group_order"), .inl 9), (.n (val% «certify_placement» "group_base"), .inl 9), (.n (val% «certify_placement» "col_off_g"), .inl nCommittedCols)] := by
-  decide +kernel
+  native_decide
 
-theorem cp_not_loop : coreProgram.loop fn_idx% «certify_placement» = false := by decide +kernel
+theorem cp_not_loop : coreProgram.loop fn_idx% «certify_placement» = false := by native_decide
 
-theorem cp_noLoadIte : cpPre.all noLoadIte = true := by decide +kernel
+theorem cp_noLoadIte : cpPre.all noLoadIte = true := by native_decide
 
 /-- Neither a dispatch nor a call. -/
 def noCallB : Stmt → Bool
   | .atom _ | .ite .. => true
   | _ => false
 
-theorem cp_noCall : cpPre.all noCallB = true := by decide +kernel
+theorem cp_noCall : cpPre.all noCallB = true := by native_decide
 
 theorem cpGroup_loads : ∀ gi < 9, (cpGroup gi).filterMap Stmt.loadS =
-    [(.n (cpQ gi + 4), 178), (.n (val% «certify_placement» "group_key"), gi), (.n (cpZ gi), 0), (.n (val% «certify_placement» "group_size"), gi)] := by decide +kernel
+    [(.n (cpQ gi + 4), 178), (.n (val% «certify_placement» "group_key"), gi), (.n (cpZ gi), 0), (.n (val% «certify_placement» "group_size"), gi)] := by native_decide
 
 theorem cpRank_loads : ∀ r < 8, (cpRank (r + 1)).filterMap Stmt.loadS =
     [(.n (val% «certify_placement» "group_order"), r + 1), (.n (134 + 18 * (r + 1) + 5), 0), (.n (134 + 18 * (r + 1) + 14), 0),
-      (.n (134 + 18 * (r + 1) + 15), 0)] := by decide +kernel
+      (.n (134 + 18 * (r + 1) + 15), 0)] := by native_decide
 
 theorem cpCols_loads : ∀ gi < 9, (cpCols gi).filterMap Stmt.loadS =
     (.n (cpD gi), cpAdj gi) :: (.n (val% «certify_placement» "group_base"), gi) ::
-      (List.range (cpLen gi)).map fun j ↦ (.n (val% «certify_placement» "col_off_g"), cpC0 gi + j) := by decide +kernel
+      (List.range (cpLen gi)).map fun j ↦ (.n (val% «certify_placement» "col_off_g"), cpC0 gi + j) := by native_decide
 
 theorem cp_loads {q : V × ℕ} (hq : q ∈ cpPre.filterMap Stmt.loadS) :
     (∃ i < 8, q = (.n (val% «certify_placement» "kappa_base"), i)) ∨

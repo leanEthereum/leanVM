@@ -67,7 +67,7 @@ noncomputable def daPureOk : Bool :=
     | some fn => Stmt.pureList daPureSet fn.body
     | none => true
 
-theorem daPure_ok : daPureOk = true := by decide +kernel
+theorem daPure_ok : daPureOk = true := by native_decide
 
 theorem daPure : coreProgram.PureIn daPureSet := by
   intro g hg fn hf
@@ -184,11 +184,11 @@ theorem padding_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {r :
   have hpar : (fn% «da_padding»).params = [.n (val% «da_padding» "n_blob_g")] := rfl
   rw [hpar] at hp
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
-  refine relAtIn_atoms find_da_padding pad_split pad_loop (by decide) (by rw [hpar]; simp [hp])
+  refine relAtIn_atoms find_da_padding pad_split pad_loop (by native_decide) (by rw [hpar]; simp [hp])
     hat hr (fun q hq => by
-      rw [show padAs.filterMap atomAddr? = [] by decide] at hq; exact absurd hq List.not_mem_nil)
+      rw [show padAs.filterMap atomAddr? = [] by native_decide] at hq; exact absurd hq List.not_mem_nil)
     (fun q hq => by
-      rw [show padAs.filterMap atomLoad? = [] by decide] at hq; exact absurd hq List.not_mem_nil)
+      rw [show padAs.filterMap atomLoad? = [] by native_decide] at hq; exact absurd hq List.not_mem_nil)
     (fun i hi => ?_)
   · obtain ⟨q, hq, -⟩ := hi; simp at hq
 

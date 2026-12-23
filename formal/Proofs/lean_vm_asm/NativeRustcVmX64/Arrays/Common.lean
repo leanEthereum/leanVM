@@ -531,7 +531,7 @@ theorem find?_none {slots : List (Nat × Reg64)} {r : Reg64}
   intro hr
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   have := List.find?_eq_none.mp h p hp
-  exact absurd this (by cases p.2 <;> decide)
+  exact absurd this (by cases p.2 <;> native_decide)
 
 /-- **The epilogue's registers**, run from a body in its frame environment: the entry's
 callee-saved registers. -/
@@ -750,7 +750,7 @@ theorem Body.of_store [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : Li
   have he := regs_eq_of hm₀ hm hk
   have hwr : ∀ p, Written (Env.ofMachine st [(stackBelow m0 F, F + 8), (b, n)] vars ret) S₁ p →
       InRange b n p := fun p h ↦ written_region rfl hwf le_rfl hw h
-  have hd := hwf.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
+  have hd := hwf.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl
   have hnw0 := hwf.noWrap 0 _ _ rfl
   have hnw1 := hwf.noWrap 1 _ _ rfl
   refine ⟨?_, fun p hp i hi ↦ ?_, fun r hr hn ↦ ?_, fun p hp ↦ ?_, fun p h ↦ hm.kept hwf p (hb.kept p h)⟩
@@ -891,7 +891,7 @@ theorem bt_cf (x y : BitVec 64) (hy : y.toNat < 64) :
 theorem setb_eval (c : Bool) :
     BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) =
       BitVec.ofNat 64 c.toNat := by
-  cases c <;> decide
+  cases c <;> native_decide
 
 /-- A bit as `0` or `1`, in limb `0`. -/
 theorem ewArg_bit (t : Nat) :
@@ -1056,7 +1056,7 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 theorem neg_add_beq_one {a b : Nat} (ha : a + 1 < 2 ^ 64) (hb : b < 2 ^ 64) :
     (-BitVec.ofNat 64 a + BitVec.ofNat 64 b == BitVec.ofNat 64 1) = decide (b = a + 1) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq, BitVec.toNat_add,
-    BitVec.toNat_neg, toNat_ofNat_lt (by omega), toNat_ofNat_lt hb, toNat_ofNat_lt (by decide)]
+    BitVec.toNat_neg, toNat_ofNat_lt (by omega), toNat_ofNat_lt hb, toNat_ofNat_lt (by native_decide)]
   have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
   rw [h64] at ha hb ⊢
   omega
@@ -1064,7 +1064,7 @@ theorem neg_add_beq_one {a b : Nat} (ha : a + 1 < 2 ^ 64) (hb : b < 2 ^ 64) :
 theorem sub8_beq_zero {a : Nat} (ha : a < 2 ^ 64) :
     (BitVec.ofNat 64 (2 ^ 64 - 8) + BitVec.ofNat 64 a == BitVec.ofNat 64 0) = decide (a = 8) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq, BitVec.toNat_add,
-    toNat_ofNat_lt ha, toNat_ofNat_lt (by decide), toNat_ofNat_lt (by decide)]
+    toNat_ofNat_lt ha, toNat_ofNat_lt (by native_decide), toNat_ofNat_lt (by native_decide)]
   have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
   rw [h64] at ha ⊢
   omega

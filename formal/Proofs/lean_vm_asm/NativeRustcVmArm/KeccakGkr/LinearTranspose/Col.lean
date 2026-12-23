@@ -81,11 +81,11 @@ variable [Host] {m0 : MachineData} {ws : Array EW} {k : Nat}
 omit [Host] in
 private theorem col_exec (p : Pass) : ∃ T, ColCert p T := by
   cases p
-  · exact ⟨_, e6, rfl, by decide +kernel, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e8, rfl, by decide +kernel, by decide +kernel, rfl, rfl, trivial⟩
-  · exact ⟨_, e10, rfl, by decide +kernel, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e12, rfl, by decide +kernel, by decide +kernel, rfl, rfl, rfl⟩
-  · exact ⟨_, e14, rfl, by decide +kernel, by decide +kernel, rfl, rfl, rfl⟩
+  · exact ⟨_, e6, rfl, by native_decide, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e8, rfl, by native_decide, by native_decide, rfl, rfl, trivial⟩
+  · exact ⟨_, e10, rfl, by native_decide, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e12, rfl, by native_decide, by native_decide, rfl, rfl, rfl⟩
+  · exact ⟨_, e14, rfl, by native_decide, by native_decide, rfl, rfl, rfl⟩
 
 private theorem col_at (hp : Placed code k) (p : Pass) : p.block.IsInfixAt Host.prog (k + p.head) := by
   cases p
@@ -212,7 +212,7 @@ theorem col_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {p : Pas
     (hc : s.pc = Host.addrOf (k + p.head)) (h : Col m0 ws p z s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + p.head) ∧ Col m0 ws p (z + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + p.exit) ∧ ColDone m0 ws p s'.data)) s := by
-  have hx : p.col < 5 := by cases p <;> decide
+  have hx : p.col < 5 := by cases p <;> native_decide
   have hz := h.lt
   have hm := col_match h
   have hwf := col_wf hpre h.ctx.body hx hz
@@ -224,7 +224,7 @@ theorem col_step (hp : Placed code k) (hpre : LinearTransposePre ws m0) {p : Pas
   by_cases hlast : z = 63
   · subst z
     simp only [beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false] at hc'
-    have he : p.head + p.block.length = p.exit := by cases p <;> decide
+    have he : p.head + p.block.length = p.exit := by cases p <;> native_decide
     rw [Nat.add_assoc, he] at hc'
     exact .done _ (.inr ⟨hc', hctx, hmem⟩)
   · simp only [beq_eq_false_iff_ne.mpr hlast, Bool.not_false, ite_true] at hc'

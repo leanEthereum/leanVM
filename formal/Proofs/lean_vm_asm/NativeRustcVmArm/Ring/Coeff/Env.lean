@@ -27,16 +27,16 @@ theorem P.intro (h : RingCoefficientsPre m0) : P m0 :=
 theorem P.hN (h : P m0) : ringCoefficientsStack ≤ m0.regs.SP.toNat := h.st.2.1
 
 theorem P.frame (h : P m0) : Readable m0 (fb m0) 288 :=
-  ⟨frame_mapped h.st (by decide), base_noWrap (Nat.le_trans (by decide) h.hN)⟩
+  ⟨frame_mapped h.st (by native_decide), base_noWrap (Nat.le_trans (by native_decide) h.hN)⟩
 
-theorem slots_le : ∀ a ∈ slots, a.1 + 8 ≤ 288 := by decide
+theorem slots_le : ∀ a ∈ slots, a.1 + 8 ≤ 288 := by native_decide
 
-theorem slots_ge : ∀ a ∈ slots, 240 ≤ a.1 := by decide
+theorem slots_ge : ∀ a ∈ slots, 240 ≤ a.1 := by native_decide
 
-theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
 theorem P.off (h : P m0) {q : BitVec 64} (ho : InRange (oA m0) 1536 q) : ¬InRange (fb m0) 288 q :=
-  NativeRustcVm.Apart.not_inRange (apart_frame h.hN (by decide) h.os) h.o.2 h.frame.2 ho
+  NativeRustcVm.Apart.not_inRange (apart_frame h.hN (by native_decide) h.os) h.o.2 h.frame.2 ho
 
 theorem P.atF_nat (h : P m0) {lo : Nat} (hl : lo ≤ 288) :
     (atF m0 lo).toNat = m0.regs.SP.toNat - 288 + lo := by
@@ -95,7 +95,7 @@ theorem body_wf (h : P m0) (b : Body m0 p m) : (envB m0 p m).WF := by
   omega
 
 theorem body_match [Labels] (h : P m0) (b : Body m0 p m) : Match (envB m0 p m) midS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by decide),
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by native_decide),
       rfl, fun he ↦ False.elim (by contradiction), trivial⟩
     (by simpa [Sym.eval] using b.fr.sp)
     ⟨by simpa [Sym.eval] using b.x20, by simpa [Sym.eval] using b.x21, trivial⟩ trivial trivial trivial
@@ -112,19 +112,19 @@ theorem body_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
     (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) : CFr m0 m' := by
   have hp := b.lt
   refine b.fr.ofBlockW (body_match h b) hm (body_wf h b) rfl hsp
-    (fun r hr ↦ ⟨.reg r, ?_, hk r hr⟩) rfl (by decide) h.hN slots_le fun w hm ↦ ?_
+    (fun r hr ↦ ⟨.reg r, ?_, hk r hr⟩) rfl (by native_decide) h.hN slots_le fun w hm ↦ ?_
   · simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · rcases hw w hm with ⟨hr, hwin⟩ | ⟨hr, hlo, hhi⟩
     · have hhi : w.off + w.n ≤ 240 := by rcases hwin with ⟨_, e⟩ | ⟨_, e⟩ <;> omega
       exact .inl ⟨hr, by omega, fun a ha ↦ .inl (by have := slots_ge a ha; omega)⟩
-    · refine .inr ⟨by rw [hr]; decide, fun a n ha ↦ ?_⟩
+    · refine .inr ⟨by rw [hr]; native_decide, fun a n ha ↦ ?_⟩
       rw [hr] at ha
       change some (rowA m0 p, 192) = some (a,n) at ha
       cases ha
       refine ⟨by omega, fun i hi ↦ ?_⟩
       rw [NativeRustcVm.addr_add_add]
-      exact NativeRustcVm.inRange_add (by omega) (by decide)
+      exact NativeRustcVm.inRange_add (by omega) (by native_decide)
 
 /-- Concrete writes of a block imply numerical address windows. -/
 theorem written_windows (h : P m0) (hp : p < 8) {S : SState} {q : BitVec 64}
@@ -188,8 +188,8 @@ theorem out_call (h : P m0) {N lo n : Nat} (hf : CFr m0 m) (hN : 288 + N ≤ rin
   rw [NativeRustcVm.length_ewsBytes] at hi
   rcases hg with hg | hg
   · exact NativeRustcVm.Apart.not_inRange_add (hf.apart h.hN h.os hN) h.o.2
-      (noWrap_stackBelow (hf.stackOk h.st (by decide) hN)) (by omega) hg
-  · exact h.off (NativeRustcVm.inRange_add (by omega) (by decide))
+      (noWrap_stackBelow (hf.stackOk h.st (by native_decide) hN)) (by omega) hg
+  · exact h.off (NativeRustcVm.inRange_add (by omega) (by native_decide))
       (NativeRustcVm.InRange.of_sub hg h.frame.2 hlo)
 
 theorem g_keep (h : P m0) {N lo n : Nat} (hf : CFr m0 m) (hN : 288 + N ≤ ringCoefficientsStack)
@@ -201,7 +201,7 @@ theorem g_keep (h : P m0) {N lo n : Nat} (hf : CFr m0 m) (hN : 288 + N ≤ ringC
   rw [NativeRustcVm.length_ewBytes] at hi
   rw [NativeRustcVm.addr_add_add] at hg
   have hn := h.hN
-  have hs' := hf.stackOk h.st (by decide) hN
+  have hs' := hf.stackOk h.st (by native_decide) hN
   rcases hg with hg | hg
   · rw [Sym.inRange_iff (noWrap_stackBelow hs'), stackBelow_eq hf.sp (by omega),
       base_toNat (by omega), h.atF_nat (by omega)] at hg

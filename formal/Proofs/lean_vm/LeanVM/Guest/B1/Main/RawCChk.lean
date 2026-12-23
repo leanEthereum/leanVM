@@ -37,7 +37,7 @@ theorem pureIn_of_ok {S : List FnId} (h : pureOk S = true) : coreProgram.PureIn 
   exact h
 
 theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop3», fn_idx% «sp_layer»] :=
-  pureIn_of_ok (by decide +kernel)
+  pureIn_of_ok (by native_decide)
 
 end
 end LeanVM.Guest.B1.Main

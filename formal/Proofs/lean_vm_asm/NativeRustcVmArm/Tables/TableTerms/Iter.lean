@@ -74,7 +74,7 @@ theorem written_stack {m0 m : MachineData} {rs : List (BitVec 64 × Nat)} {S : S
   Bus.frame_inRange hN (by rw [N_eq]; omega)
     (Bus.Written.inRange (r := 0) rfl (base_noWrap (by rw [N_eq] at hN; omega)) hw hq)
 
-theorem cs_saved : ∀ r ∈ cs, calleeSaved r = true := by decide
+theorem cs_saved : ∀ r ∈ cs, calleeSaved r = true := by native_decide
 
 /-- The frame's words depend on the memory only. -/
 theorem FW.of_dmem {m0 m m' : MachineData} {L : List (Nat × BitVec 64)} (hd : m'.dmem = m.dmem)

@@ -145,7 +145,7 @@ theorem exists_good_candidate (codes : ℕ → LevelCode) {μ R : ℕ} (hμ : la
     (cs : List (ℕ × ℕ × Word)) (h : traceGood codes 0 (lvl0Pred μ Bad) tr cs) :
     ∃ q ∈ Candidates μ R (codes 0).A (wordOf cs 0), ¬ Bad q := by
   obtain ⟨T, hT, hrest⟩ := exists_of_traceGood codes cs tr 0 (lvl0Pred μ Bad) h
-  obtain ⟨hd, hag⟩ := hrest (by rw [hℓ₀]; decide)
+  obtain ⟨hd, hag⟩ := hrest (by rw [hℓ₀]; native_decide)
   exact good_candidate_of_tuple (codes 0) hμ hκ₀ hR₀ hℓ₀ hthr Bad cs T hT hd hag
 
 /-! ## The descent as an algorithm -/

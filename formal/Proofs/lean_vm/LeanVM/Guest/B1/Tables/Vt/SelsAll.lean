@@ -85,7 +85,7 @@ theorem vt_pushSel_data : ∀ i < 56,
       (vtPushSel.getD i default).2.2.2.2 = (vtPushPadData.getD i default).2.2.1 ∧
     (vtPushSel.getD i default).2.2.2.2 = some (if i = 0 then val% «verify_tables» "selector_sum@2" else
       vtSelSum (vtPushSel.getD (i - 1) default).2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.1
-        (vtPushSel.getD (i - 1) default).2.2.2.2) := by decide +kernel
+        (vtPushSel.getD (i - 1) default).2.2.2.2) := by native_decide
 
 /-- The count blocks' data. -/
 theorem vt_countSel_data : ∀ i < 49,
@@ -97,14 +97,14 @@ theorem vt_countSel_data : ∀ i < 49,
     (vtCountSel.getD i default).2.2.2.2 = (if i = 0 then none else
       some (vtSelSum (vtCountSel.getD (i - 1) default).2.2.1
         (vtCountSel.getD (i - 1) default).2.2.2.1 (vtCountSel.getD (i - 1) default).2.2.2.2)) := by
-  decide +kernel
+  native_decide
 
 theorem vt_pushSel_last : vtSelSum (vtPushSel.getD 55 default).2.2.1
-    (vtPushSel.getD 55 default).2.2.2.1 (vtPushSel.getD 55 default).2.2.2.2 = val% «verify_tables» "selector_sum@58" := by decide
+    (vtPushSel.getD 55 default).2.2.2.1 (vtPushSel.getD 55 default).2.2.2.2 = val% «verify_tables» "selector_sum@58" := by native_decide
 
 theorem vt_countSel_last : vtSelSum (vtCountSel.getD 48 default).2.2.1
     (vtCountSel.getD 48 default).2.2.2.1 (vtCountSel.getD 48 default).2.2.2.2 = val% «verify_tables» "selector_sum@164" := by
-  decide
+  native_decide
 
 /-- A running sum: each step adds its term to the previous step's sum. -/
 theorem vt_running_sum (S : ℕ → E) (prev : ℕ → E) (x : ℕ → E) (s0 : E) (n : ℕ)

@@ -100,7 +100,7 @@ theorem callRc (hpre : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) {N :
     (hle : 3648 + N ≤ verifyKeccakStack) : RcAt m N := by
   have hr : rcRegion ∈ inputs a inst values m0 := by simp [inputs]
   have he := body_read hpre.1 (mainAreas hpre) hb hr
-  exact ⟨NativeRustcVm.Tables.WordsAt.of_same hpre.2.1.1 he (by change _ ≤ 192; decide),
+  exact ⟨NativeRustcVm.Tables.WordsAt.of_same hpre.2.1.1 he (by change _ ≤ 192; native_decide),
     hpre.2.1.2.1, hb.apart hpre.1.2.1 hpre.2.1.2.2 hle⟩
 
 /-- The transcript's footprint for a call from the verifier frame. -/
@@ -143,7 +143,7 @@ theorem sampleLocal (hpre : VerifyKeccakPre a s inst values m0)
       Eventually (step1 Host.exe) R ⟨m, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hs := hpre.1
-  have hn : 3648 + sampleChallengesStack ≤ verifyKeccakStack := by decide
+  have hn : 3648 + sampleChallengesStack ≤ verifyKeccakStack := by native_decide
   have ha := mainAreas hpre
   refine hb.leafIn hs.2.1 hn (by omega) keep_cs
     (fun p hp ↦ ⟨slots_fit p hp, .inr (hle.trans (slots_lower p hp))⟩)
@@ -183,7 +183,7 @@ theorem sampleWord (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   have hwf : e.WF :=
     Env.wf_of ⟨⟨frame_mapped hs frame_le, base_noWrap hsp⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match e entryS m0 :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs frame_le (by native_decide), trivial⟩
       (by simp [Sym.eval, base_add_eq]) trivial trivial trivial trivial
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) e0 hwf hm0 fun st hm hpc ↦ ?_
   have hpc1 : st.pc = Host.addrOf (k + b1Offset) := by
@@ -195,13 +195,13 @@ theorem sampleWord (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     have hu : (e.regs .X1).ult 4#64 = false := hb
     simpa [he, hu, Nat.add_assoc, b0_next] using hpc
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) runPrologue hwf hpc1 hm fun st1 hm1 hpc1 ↦ ?_
-  have hf : Body m0 st1.data := Fr.ofPrologue hn frame_le hm1 hwf rfl (by decide) slots_fit (by decide) (by decide)
+  have hf : Body m0 st1.data := Fr.ofPrologue hn frame_le hm1 hwf rfl (by native_decide) slots_fit (by native_decide) (by native_decide)
   have ht : TStateAt st1.data.dmem (tA m0) a s := by
     apply frame_keeps_t hpre hts (hm1.kept hwf) (hm1.sameOutside hwf)
     intro q hq
     have writes {S : SState} (_ : Match e S st1.data) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 3648) := hw
     obtain ⟨w, hw, b, _, hb, h1, h2⟩ := hq
-    obtain ⟨hr, hle⟩ := writes hm1 (by decide) w hw
+    obtain ⟨hr, hle⟩ := writes hm1 (by native_decide) w hw
     rw [hr] at hb
     cases hb
     exact (Sym.inRange_iff (base_noWrap hsp)).mpr (by omega)
@@ -214,13 +214,13 @@ theorem sampleWord (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   have hpc' : st1.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧
       retOf st1.data = Host.addrOf (k + b2Offset) := by
     simpa only [PcOk, Nat.add_assoc, b1_next] using hpc1
-  have hN : 3648 + squeezeStack ≤ verifyKeccakStack := by decide
-  have ho := local_out hpre hf (o := 8) (n := 24) (by decide) hN
+  have hN : 3648 + squeezeStack ≤ verifyKeccakStack := by native_decide
+  have ho := local_out hpre hf (o := 8) (n := 24) (by native_decide) hN
   have hto := callT hpre hf hN
-  have hsl : spongeBytes ≤ tstateBytes := by decide
+  have hsl : spongeBytes ≤ tstateBytes := by native_decide
   have htn := ht.footprint.1.2
   have hsn := base_noWrap (body_stack hs hf hN).2.1
-  refine hf.leafIn hn hN (lo := 8) (n := 24) (by decide) keep_cs
+  refine hf.leafIn hn hN (lo := 8) (n := 24) (by native_decide) keep_cs
     (fun p hp ↦ ⟨slots_fit p hp, .inr ((by decide : 8 + 24 ≤ 3568).trans (slots_lower p hp))⟩)
     (fun _ q ↦ body_outside hs ha q) (hsq s.sponge) hpc' ?_ (fun _ q ↦ ⟨?_, q.2.2.2⟩) ?_
   · unfold SqueezePre

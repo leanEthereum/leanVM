@@ -62,7 +62,7 @@ theorem call7 (hp : Placed code k)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkPublic (progOf m0 m0.regs.X1 m0.regs.X2) P bus L rate ood cs ev).run s)) st := by
-  have hN : publicInputPhaseStack ≤ 17984 := by decide
+  have hN : publicInputPhaseStack ≤ 17984 := by native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb12 hp) run_b12 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b12 (by simp)
@@ -95,7 +95,7 @@ theorem call7 (hp : Placed code k)
       h1.readIn g (o := 0) (n := 5168) (by omega) (by omega) hN ?_,
       by rw [NativeRustcVm.addr_add_zero]; exact hL, hvc,
       h1.pubIn g (o := 183624) (n := 144648) (by omega) (by omega) hN,
-      h1.pub g hP, h1.rodataAt g hN, g.rt, g.rodataApart (by decide) (by decide)⟩
+      h1.pub g hP, h1.rodataAt g hN, g.rt, g.rodataApart (by native_decide) (by native_decide)⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨g.apartWT (by omega) (by omega),
       g.apartW (o := 0) (n := 5168) (o' := 183624) (n' := 144648) (by omega) (by omega) (by omega)⟩

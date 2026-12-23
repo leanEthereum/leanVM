@@ -118,7 +118,7 @@ theorem spg_kpBytes {N a b : ℕ} (ha : a < 256) (hb : b < 256) (hN : N = a + 25
     apply UInt8.toNat_inj.mp
     rw [toNat_uint8_ofNat]
     interval_cases k <;> simp <;> omega
-  have e1 : leBytes 0 8 = List.replicate 8 0 := by decide
+  have e1 : leBytes 0 8 = List.replicate 8 0 := by native_decide
   rw [e0, e1]
   simp [List.replicate_succ]
 
@@ -136,12 +136,12 @@ theorem spg_c0 (hs : Cmd.SatList rd ρ sphincsRef) :
   have e : spC0.eval ρ = cellOf ((spHint ρ).p 0 + 2 ^ 32 * (spHint ρ).p 1)
       ((spHint ρ).p 2 + 2 ^ 32 * (spHint ρ).p 3) := by
     simp only [spC0, spH, sv, gk, kn, Tm.eval, yW_eq]
-    rw [hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide),
-      hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide), pack_y]
-  have a := ho.p 0 (by decide)
-  have b := ho.p 1 (by decide)
-  have c := ho.p 2 (by decide)
-  have d := ho.p 3 (by decide)
+    rw [hw.pack_p ho (i := 0) (j := 1) (by native_decide) (by native_decide),
+      hw.pack_p ho (i := 2) (j := 3) (by native_decide) (by native_decide), pack_y]
+  have a := ho.p 0 (by native_decide)
+  have b := ho.p 1 (by native_decide)
+  have c := ho.p 2 (by native_decide)
+  have d := ho.p 3 (by native_decide)
   rw [e, cellBytes_cellOf (by omega) (by omega), spg_pBytes_take, leBytes_pack32 a, leBytes_pack32 c]
   simp only [List.append_assoc]
 
@@ -187,15 +187,15 @@ theorem spg_tc_bytes {I p4 l : ℕ} (hI : I < 2 ^ 30) (hp : p4 < 2 ^ 32) (hl : l
 /-- The window table's address types, as the numbers the constants add at byte `13`. -/
 theorem spTreeType_eq_addressType : spTreeType = Sphincs.OverPermutation.AddressType.tree * 2 ^ 104 := by
   simp only [spTreeType, Sphincs.OverPermutation.AddressType.tree]
-  decide +kernel
+  native_decide
 
 theorem spForsType_eq_addressType : spForsType = Sphincs.OverPermutation.AddressType.forsTree * 2 ^ 104 := by
   simp only [spForsType, Sphincs.OverPermutation.AddressType.forsTree]
-  decide +kernel
+  native_decide
 
 theorem spRootsType_eq_addressType : spRootsType = Sphincs.OverPermutation.AddressType.forsRoots * 2 ^ 104 := by
   simp only [spRootsType, Sphincs.OverPermutation.AddressType.forsRoots]
-  decide +kernel
+  native_decide
 
 /-- **A T cell plus a type constant**: the type's byte at `13`. -/
 theorem spg_T_ty {x : E} {A X : List UInt8} {ty : ℕ} (hA : A.length = 13) (hX : X.length = 2)
@@ -212,8 +212,8 @@ theorem spg_tc (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
       0 :: (HashSig.bigEndian 4 (Sphincs.position (spIndexOf ρ) l).2).take 2 := by
   obtain ⟨ho, hw, -⟩ := sp_hint hs
   obtain ⟨hI, -, -, ht, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  rw [ht l hl, pBytes_drop, hw.p 4 (by decide)]
-  exact spg_tc_bytes hI (ho.p 4 (by decide)) hl
+  rw [ht l hl, pBytes_drop, hw.p 4 (by native_decide)]
+  exact spg_tc_bytes hI (ho.p 4 (by native_decide)) hl
 
 theorem spg_take2_small {leaf : ℕ} (h : leaf < 32) : (HashSig.bigEndian 4 leaf).take 2 = [0, 0] := by
   rw [spg_take2 (by omega), show leaf / 2 ^ 16 % 256 = 0 by omega]
@@ -240,18 +240,18 @@ theorem spg_tl (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
     have hx : cellBytes (ρ (.h 4) + word (2 ^ 33) 0) = (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 2 ++
         HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) 2).1 ++ 0 :: [0, 0] := by
       have e : ρ (.h 4) + word (2 ^ 33) 0 = cellOf ((spHint ρ).p 4 + 2 ^ 32 * 2) (spBeTree 0 + 2 ^ 56 * 0) := by
-        rw [hw.p 4 (by decide), spw_add,
+        rw [hw.p 4 (by native_decide), spw_add,
           show (spHint ρ).p 4 ^^^ 2 ^ 33 = (spHint ρ).p 4 + 2 ^ 32 * 2 by
-            rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 33) (by have := ho.p 4 (by decide); omega)]; omega]
+            rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 33) (by have := ho.p 4 (by native_decide); omega)]; omega]
         simp [cellOf, word, spBeTree, K.ofBits_zero]
-      rw [e, spg_tbytes (ho.p 4 (by decide)) (by norm_num) (by norm_num) (by norm_num), pBytes_drop, p2]
+      rw [e, spg_tbytes (ho.p 4 (by native_decide)) (by norm_num) (by norm_num) (by norm_num), pBytes_drop, p2]
       simp
-    have h := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.tree) hlen rfl (by decide) hx
+    have h := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.tree) hlen rfl (by native_decide) hx
     simp only [spTl, ite_true, Tm.eval, spH, sv, kn, cn, spTreeType_eq_addressType]
     exact h
   · have h := spg_T_ty (x := (spTc l).eval ρ) (ty := Sphincs.OverPermutation.AddressType.tree)
       (A := (spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
-        HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1) (X := [0, 0]) hlen rfl (by decide)
+        HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1) (X := [0, 0]) hlen rfl (by native_decide)
       (by rw [spg_tc hs hl, spg_take2_small (spg_leaf_lt (by omega))])
     simp only [spTl, h2, ite_false, Tm.eval, cn, spTreeType_eq_addressType]
     exact h
@@ -283,10 +283,10 @@ theorem spg_forsAddr (hs : Cmd.SatList rd ρ sphincsRef) :
   have ht := spg_tc hs (l := 0) (by omega)
   rw [spg_take2_small hleaf] at ht
   refine ⟨length_pBytes _, hleaf, spg_c0 hs, ?_, ?_, ?_⟩
-  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsTree) hlen rfl (by decide) ht
+  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsTree) hlen rfl (by native_decide) ht
     simp only [spTf, Tm.eval, cn, spForsType_eq_addressType]
     rw [this, spg_take2_small hleaf]
-  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsRoots) hlen rfl (by decide) ht
+  · have := spg_T_ty (ty := Sphincs.OverPermutation.AddressType.forsRoots) hlen rfl (by native_decide) ht
     simp only [spTr, Tm.eval, cn, spRootsType_eq_addressType]
     rw [this, spg_take2_small hleaf]
   · rw [hk 0 (by norm_num)]

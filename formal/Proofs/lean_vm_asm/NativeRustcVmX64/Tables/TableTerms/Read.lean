@@ -122,13 +122,13 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     match_body H.bd ⟨rfl, rfl, trivial⟩ ⟨alias_tab H.rsi, trivial⟩
   refine exec_then (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf1 nofun hm1
     fun st1 hm1' hpc1 ↦ ?_
-  have hmem1 : S1.mem = [] := by decide +kernel
+  have hmem1 : S1.mem = [] := by native_decide
   have hd1 : st1.data.dmem = d.dmem := hm1'.dmem_eq hwf1 hmem1
   have hww : wordOf d.dmem (tab + 8#64) = tablesWords.getD (4 * i + 1) 0 :=
-    tw_get h H.bd hi (o := 1) (by decide)
+    tw_get h H.bd hi (o := 1) (by native_decide)
   have hwidth : (SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval (E m0 d [(tab, 32)] 0) = true := by
     change CmpOp.apply .ult .W64 ((E m0 d [(tab, 32)] 0).load 1 8 8) 138#64 = true
-    rw [ult_lit _ (by decide), load_eq_wordOf]
+    rw [ult_lit _ (by native_decide), load_eq_wordOf]
     change decide ((wordOf d.dmem (tab + 8#64)).toBitVec.toNat < 138) = true
     rw [UInt64.toNat_toBitVec, hww, tw_width hi]
     exact decide_eq_true (by omega)
@@ -143,10 +143,10 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval _ then
     Labels.label label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
   rw [hwidth] at hpc1
-  have hb1 := (blockB h H.bd hwf1 hm1' (by decide +kernel : MidOk 272 8 slots S1 = true)
-    (os := []) (by decide +kernel) nofun).1
+  have hb1 := (blockB h H.bd hwf1 hm1' (by native_decide : MidOk 272 8 slots S1 = true)
+    (os := []) (by native_decide) nofun).1
   have kr1 : ∀ r ∈ [Reg64.rdi, .rsi, .rcx, .rdx, .rbx, .r13], reg st1.data r = reg d r :=
-    fun r hr ↦ keeps_reg hm1' (by decide +kernel) hr
+    fun r hr ↦ keeps_reg hm1' (by native_decide) hr
   have fw1 : FW m0 st1.data (baseW m0 i) := FW.of_dmem hd1 H.fw
   have e13 : reg st1.data .r13 = evi m0 i := (kr1 .r13 (by simp)).trans H.r13
   let ra := (Host.addrOf (k + b2Offset + b2.length)).toBitVec
@@ -159,7 +159,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   refine at_pc (hpc1.trans (addr_eq (by rw [Nat.add_assoc, b1_next])))
     (exec_then (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf2 (fun _ _ ↦ rfl) hm2
       fun st2 hm2' hpc2 ↦ ?_)
-  have hmid2 : MidOk 272 0 slots S2 = true := by decide +kernel
+  have hmid2 : MidOk 272 0 slots S2 = true := by native_decide
   have hRev : ∀ r ∈ [1], ∀ x, [(evi m0 i, 4024)][r - 1]? = some x →
       ∀ q, NativeRustcVm.InRange x.1 x.2 q → NativeRustcVm.InRange (evi m0 i) 4024 q := by
     intro r hr x hx q hq
@@ -168,7 +168,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at hx
     subst x
     exact hq
-  obtain ⟨hb2', hs2⟩ := blockB h hb1 hwf2 hm2' hmid2 (os := [1]) (by decide +kernel) fun r hr x hx q hq ↦
+  obtain ⟨hb2', hs2⟩ := blockB h hb1 hwf2 hm2' hmid2 (os := [1]) (by native_decide) fun r hr x hx q hq ↦
     .inr (.inr (evi_in h hi (hRev r hr x hx q hq)))
   have hs2' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨
@@ -180,21 +180,21 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   have fw2 : FW m0 st2.data (loopW m0 i acc.1) := by
     apply FW.append (fw_block hwf2 hm2' (writesIn_of_mid hmid2)
       (fun p hp ↦ (baseW_le m0 i p hp).2)
-      (by change missO S2 [8, 56, 64, 72, 80, 40, 48] = true; decide +kernel) fw1)
+      (by change missO S2 [8, 56, 64, 72, 80, 40, 48] = true; native_decide) fw1)
     intro p hp
     simp only [sumW, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl
     · exact wroteW hm2' (by omega) (v := .reg .rdi)
-        (by change WordW 0 96 (.reg .rdi) S2; decide +kernel) ((kr1 .rdi (by simp)).trans H.rdi)
+        (by change WordW 0 96 (.reg .rdi) S2; native_decide) ((kr1 .rdi (by simp)).trans H.rdi)
     · exact wroteW hm2' (by omega) (v := .reg .rsi)
-        (by change WordW 0 104 (.reg .rsi) S2; decide +kernel) ((kr1 .rsi (by simp)).trans H.rsi)
+        (by change WordW 0 104 (.reg .rsi) S2; native_decide) ((kr1 .rsi (by simp)).trans H.rsi)
     · exact wroteW hm2' (by omega) (v := .reg .rdx)
-        (by change WordW 0 112 (.reg .rdx) S2; decide +kernel) ((kr1 .rdx (by simp)).trans H.rdx)
+        (by change WordW 0 112 (.reg .rdx) S2; native_decide) ((kr1 .rdx (by simp)).trans H.rdx)
     · exact wroteW hm2' (by omega) (v := .reg .rcx)
-        (by change WordW 0 120 (.reg .rcx) S2; decide +kernel) ((kr1 .rcx (by simp)).trans H.rcx)
+        (by change WordW 0 120 (.reg .rcx) S2; native_decide) ((kr1 .rcx (by simp)).trans H.rcx)
   have hlen2 : NativeRustcVm.WordAt st2.data.dmem (evi m0 i + 728#64)
       (.ofBitVec (BitVec.ofNat 64 (tb i).width)) :=
-    wordAt_written hm2' (r := 1) (o := 728) rfl (by omega) (v := .reg .rbp) (by decide +kernel) ebp
+    wordAt_written hm2' (r := 1) (o := 728) rfl (by omega) (v := .reg .rbp) (by native_decide) ebp
   have hts2 : TStateAt st2.data.dmem (tA m0) a si :=
     ts_keep h hi (hm2'.kept hwf2) hs2' (fun q hq ↦ hq)
       (by change TStateAt st1.data.dmem (tA m0) a si; rw [hd1]; exact H.ts)
@@ -244,7 +244,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have ex1 := J.arg1
   have ex2 := J.arg2
   have hat := Bd.at0 h hb2'
-  have hle : 272 + readScalarsStack ≤ N := by rw [N_eq]; decide
+  have hle : 272 + readScalarsStack ≤ N := by rw [N_eq]; native_decide
   have hsub : 736 + 24 * (tb i).width ≤ 4024 := by omega
   have hpre : ReadScalarsPre a si st2.data := by
     simp only [ReadScalarsPre]
@@ -338,16 +338,16 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine at_pc (hpc3.trans (addr_eq (by rw [Nat.add_assoc, b2_next])))
     (exec_then (infix_of b3_in_code (by simp [b3]) hp) exit_b3 hwf4 nofun hm4
       fun st4 hm4' hpc4 ↦ ?_)
-  have hd4 : st4.data.dmem = st3.data.dmem := hm4'.dmem_eq hwf4 (by decide +kernel : S3.mem = [])
-  have hb4 := (blockB h hb3 hwf4 hm4' (by decide +kernel : MidOk 272 8 slots S3 = true)
-    (os := []) (by decide +kernel) nofun).1
+  have hd4 : st4.data.dmem = st3.data.dmem := hm4'.dmem_eq hwf4 (by native_decide : S3.mem = [])
+  have hb4 := (blockB h hb3 hwf4 hm4' (by native_decide : MidOk 272 8 slots S3 = true)
+    (os := []) (by native_decide) nofun).1
   have hc : cAl.eval (E m0 st3.data [] 0) = !((readScalars (tb i).width).run si).isSome :=
     cAl_eval q0
   change st4.pc = if cAl.eval _ then Labels.label label_6 else Host.addrOf (k + b3Offset + b3.length) at hpc4
   rw [hc] at hpc4
   have kr : ∀ r ∈ csR, reg st4.data r = reg st2.data r := by
     intro r hr
-    refine (keeps_reg hm4' (by decide +kernel) hr).trans (q4.1 r ?_)
+    refine (keeps_reg hm4' (by native_decide) hr).trans (q4.1 r ?_)
     exact calleeSaved_of_mem hr
   cases hr : (readScalars (tb i).width).run si with
   | none =>

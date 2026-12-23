@@ -22,16 +22,16 @@ open LeanVM.Parameters
 public section
 
 /-- Every entry pc is below `2^19`. -/
-theorem guestEntriesList_lt : guestEntriesList.all (· < 2 ^ 19) = true := by decide +kernel
+theorem guestEntriesList_lt : guestEntriesList.all (· < 2 ^ 19) = true := by native_decide
 
 /-- Every argument count is at most `24`. -/
-theorem guestArgCountsList_le : guestArgCountsList.all (· ≤ 24) = true := by decide +kernel
+theorem guestArgCountsList_le : guestArgCountsList.all (· ≤ 24) = true := by native_decide
 
 /-- Every return count is at most `8`. -/
-theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 8) = true := by decide +kernel
+theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 8) = true := by native_decide
 
 /-- The entry pcs increase, a linear check. -/
-theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by decide +kernel
+theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by native_decide
 
 /-! ## At any index -/
 

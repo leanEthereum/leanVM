@@ -99,12 +99,12 @@ def render():
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
     t.append('/-- **`anyLink`\'s checks.** -/\n'
              'theorem anyLink_ok : LinkOk anyLink where\n'
-             '  idx := by decide +kernel\n'
-             '  origin := by decide +kernel\n'
-             '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by decide +kernel)\n'
+             '  idx := by native_decide\n'
+             '  origin := by native_decide\n'
+             '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by native_decide)\n'
              '  callers := rangeOk_all anyCallers_all\n'
              '  main := fun F hF ↦ of_decide_eq_true (List.all_eq_true.mp\n'
-             '    (show anyLink.fams.all (fun F ↦ decide (F.1 ≠ %d)) = true by decide +kernel) F hF)\n\n'
+             '    (show anyLink.fams.all (fun F ↦ decide (F.1 ≠ %d)) = true by native_decide) F hF)\n\n'
              'end\n\nend LeanVM.Guest.EndExec\n' % BD.fn_id('main'))
     files[mod] = ''.join(t)
     return files

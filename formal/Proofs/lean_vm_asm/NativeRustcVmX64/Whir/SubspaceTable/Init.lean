@@ -53,11 +53,11 @@ theorem b3_vals : ∀ n < 32, 1 ≤ n →
       BitVec.ofNat 64 (n % 8) ∧
     BinOp.apply .and .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551608) =
       BitVec.ofNat 64 (n / 8 * 8) := by
-  decide +kernel
+  native_decide
 
 theorem zero_words : (initL 0).flatMap NativeRustcVm.wordBytes = List.replicate 248 0 := by
   rw [initL_zero]
-  decide +kernel
+  native_decide
 
 theorem initL_getElem {i k : Nat} (hk : k < (initL i).length) :
     (initL i)[k] = if k < i then pow2 k else 0 := by
@@ -118,7 +118,7 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
   obtain ⟨hw0, hregs0, hmem0, hsp0, hbx0, hout0⟩ := after_eq run_b0a ▸ b0a_entry
   have hfr1 : Fr m0 st1.data := Frame.of_entry hS hF hm1 hsp0 hw0 hregs0 hmem0
   have hout1 : OutAt m0 st1.data := by
-    have hw := wordAt_of_write hm1 (r := 0) (o := 8) (v := .reg .rdi) rfl (by decide) hout0
+    have hw := wordAt_of_write hm1 (r := 0) (o := 8) (v := .reg .rdi) rfl (by native_decide) hout0
     rw [eval_reg, Env.ofMachine_regs] at hw
     exact hw
   have hwf2 := hfr1.got_wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset)).toBitVec) hS hF hgot (by simp : "memset" ∈ _)
@@ -146,7 +146,7 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     · rw [fbOf, addr_add]; exact hkept2 _ (hfmap _ (by omega))
     · unfold NoWrap; rw [h552]; omega
     · unfold Apart; rw [hrsp2, hfe, h552]; omega
-  refine Frame.call hmemset hfr1 hS hle0 (L := 800) (by decide) hsl (out_one hout) hwf2
+  refine Frame.call hmemset hfr1 hS hle0 (L := 800) (by native_decide) hsl (out_one hout) hwf2
     hm2start hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
     hpre2
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
@@ -158,13 +158,13 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     rw [zero_words]
     exact hset
   · have hout2 : OutAt m0 st2.data :=
-      bytesAt_block hm2 hwf2 rfl (by rw [NativeRustcVm.length_wordBytes]; decide)
+      bytesAt_block hm2 hwf2 rfl (by rw [NativeRustcVm.length_wordBytes]; native_decide)
         (fun w hw ↦ ⟨(hw2 w hw).1, .inl (hw2 w hw).2⟩) hout1
     apply NativeRustcVm.BytesAt.of_sameOutside hout2 hso3
     intro i hi hin
     rw [NativeRustcVm.length_wordBytes] at hi
     simp only [hrdi2, hrdx2] at hin
-    rw [addr_add, fbOf, inRange_fb_iff hS hF (by decide) (by decide) (by omega)] at hin
+    rw [addr_add, fbOf, inRange_fb_iff hS hF (by native_decide) (by native_decide) (by omega)] at hin
     omega
   · exact (hsv3.1 .rbx rfl).trans
       ((hm2.regs .rbx (.reg .rbx) rfl).trans (hm1.regs .rbx (.reg .rsi) hbx0))

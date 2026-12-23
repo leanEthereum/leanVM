@@ -192,7 +192,7 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     sp = cut.split(j)
     if sp is None:
         thms, steps = cut_walk(pre, j, cut, RB, MB, cut.walk(j), '((%s %d).walk Data.core%d)' % (cut.cert, j, j), '')
-        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl\n    (%s (%s (j := %d) (fn := Data.core%d) rfl (by decide +kernel)) h0 (by decide +kernel))'
+        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl\n    (%s (%s (j := %d) (fn := Data.core%d) rfl (by native_decide)) h0 (by native_decide))'
                  % (j, cut.of_run, cut.tail_of, j, j))
     else:
         x, n = sp
@@ -203,8 +203,8 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
             thms += th
             steps += st
             alts.append('    · exact ⟨_, A%dh0, by decide +kernel⟩' % r)
-        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl (%s (x := %d) (n := %d) rfl (by decide +kernel)\n'
-                 '    (by decide +kernel) fun r hr ↦ by\n    interval_cases r\n%s)' % (j, cut.of_split, x, n, '\n'.join(alts)))
+        proof = ('  exact RangeOk.one (fn := Data.core%d) rfl (%s (x := %d) (n := %d) rfl (by native_decide)\n'
+                 '    (by native_decide) fun r hr ↦ by\n    interval_cases r\n%s)' % (j, cut.of_split, x, n, '\n'.join(alts)))
     mods = [[]]; cw = 0
     for t, w in thms:
         if mods[-1] and cw + w > MB: mods.append([]); cw = 0

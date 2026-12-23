@@ -266,7 +266,7 @@ theorem length_sphincsBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo 
     (sphincsBytesR T d L fo).length = Sphincs.signatureByteCount := by
   rw [sphincsBytesR, Ram.Decoder.length_bytesOnto, Ram.Decoder.length_bytesOnto, length_forsOnto,
     length_layersOnto, List.length_nil]
-  decide
+  native_decide
 
 /-- **A raw leanSPHINCS check, off `main_loop3`'s frame `fo`** (`Fast.spSignerA`,
 `Fast.spSigOfA`): the claim of the five cells at the claim's pointer, and the signature, its bytes
@@ -410,7 +410,7 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
       have hi : i < 40 := List.mem_range.1 hi
       have hdg : logGTR d (slnR cellTabs d L (layerFrR cellTabs d L fo l) (.dig i)) 16 =
           slDigitA spTabs (τ l) i := by
-        rw [hsln, hl.logGTR_eq (by decide)]
+        rw [hsln, hl.logGTR_eq (by native_decide)]
         rfl
       unfold slChainNumR slChainValueA slEndA
       rw [hdg, hsln]
@@ -418,14 +418,14 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
       · by_cases hi2 : i < 2
         · have hq : i / 2 = 0 := by omega
           split_ifs
-          exact (placedBytes_two 0 (by decide) _ _).symm
+          exact (placedBytes_two 0 (by native_decide) _ _).symm
         · have hq : ¬ i / 2 = 0 := by omega
           split_ifs
           rw [gridValue_eq, slStR_eq _ _ _ _ (τ l) hsln, slStR_eq _ _ _ _ (τ l) hsln,
             slStR_eq _ _ _ _ (τ l) hsln]
           rfl
       · split_ifs
-        exact (placedBytes_two 0 (by decide) _ _).symm
+        exact (placedBytes_two 0 (by native_decide) _ _).symm
   unfold sphincsCheckR
   rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩

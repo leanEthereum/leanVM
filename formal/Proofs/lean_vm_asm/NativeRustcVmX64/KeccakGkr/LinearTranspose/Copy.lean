@@ -75,7 +75,7 @@ theorem copy_step (hp : Placed code k) (h : PreOk m0 ws) {l t : Nat} {st : Machi
       (Env.ofMachine st.data [(wl, 1536), (ge, 48)] (fun _ ↦ 0) 0)).toNat = rho l + 2 * t + 1 := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [BitVec.toNat_add, show (st.data.regs.get64 .rcx).toNat = _ from hrcx,
-      toNat_ofNat_lt (n := 1) (by decide)]
+      toNat_ofNat_lt (n := 1) (by native_decide)]
     omega
   have hp1 := posS_eval (Env.ofMachine st.data [(wl, 1536), (ge, 48)] (fun _ ↦ 0) 0) (.reg .rcx)
     (by rw [hx1]; omega)
@@ -142,10 +142,10 @@ theorem copy_step (hp : Placed code k) (h : PreOk m0 ws) {l t : Nat} {st : Machi
   have hb2 := bytePosS_eval env (.bin .add .W64 (.reg .rcx) (.lit 1)) (by rw [hx2]; omega)
   rw [hx1] at hb1
   rw [hx2] at hb2
-  have hw0 := hel 0 ((rho l + 2 * t) % 64) _ (Nat.mod_lt _ (by decide)) (by decide)
+  have hw0 := hel 0 ((rho l + 2 * t) % 64) _ (Nat.mod_lt _ (by native_decide)) (by native_decide)
     (fun i hi ↦ by simpa only [Nat.mul_zero, Nat.zero_add] using (hw i hi).1)
     (fun i hi ↦ (hw i hi).2.1) (fun i hi ↦ (hw i hi).2.2.1) hb1
-  have hw1 := hel 1 ((rho l + 2 * t + 1) % 64) _ (Nat.mod_lt _ (by decide)) (by decide)
+  have hw1 := hel 1 ((rho l + 2 * t + 1) % 64) _ (Nat.mod_lt _ (by native_decide)) (by native_decide)
     (fun i hi ↦ (hw i hi).2.2.2.1) (fun i hi ↦ (hw i hi).2.2.2.2.1)
     (fun i hi ↦ (hw i hi).2.2.2.2.2) hb2
   have hg' : ElemsAt st'.data.dmem (gA m0) (gF ws) (64 * l + 2 * (t + 1)) := by

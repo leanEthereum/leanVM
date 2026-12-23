@@ -24,10 +24,10 @@ open LeanVM.Guest.Memory
 @[expose] public section
 
 theorem exponent_tables_noWit : NoWitG fn_idx% «exponent_tables» :=
-  noWitG_of_callee (j := idx% «main») (by decide +kernel)
+  noWitG_of_callee (j := idx% «main») (by native_decide)
 
 theorem statement_digest_noWit : NoWitG fn_idx% «statement_digest» :=
-  noWitG_of_callee (j := idx% «main») (by decide +kernel)
+  noWitG_of_callee (j := idx% «main») (by native_decide)
 
 end
 end LeanVM.Guest.B1.Main

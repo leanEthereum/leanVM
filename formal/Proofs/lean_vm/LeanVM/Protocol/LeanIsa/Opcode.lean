@@ -135,7 +135,7 @@ instance : DecidablePred OpcodeOk := fun t ↦ by unfold OpcodeOk; infer_instanc
 
 /-- **The opcode tables' facts**, in one kernel evaluation of the six components. -/
 theorem opcodeOk : ∀ t, OpcodeOk t := by
-  decide +kernel
+  native_decide
 
 end LeanIsa
 

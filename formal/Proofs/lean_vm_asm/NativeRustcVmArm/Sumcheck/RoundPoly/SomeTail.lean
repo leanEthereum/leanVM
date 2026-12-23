@@ -30,18 +30,18 @@ private theorem finishSome (hp : Placed code k) (h : RoundPolyPre a s c (some ev
   have hrun : runR m0 s c (some ev) = some (#[c + ev * sumE tail] ++ tail, si) := by
     simp [runR, roundPoly_some_run, hr]
   refine success h hf h19 (b5_in_code.trans hp.1 (by simp [b5])) run_b5
-    (by decide) rfl (by decide) hrun ht fun st hm ↦ ?_
+    (by native_decide) rfl (by native_decide) hrun ht fun st hm ↦ ?_
   obtain ⟨l0, l1, l2⟩ := loadElem (env := envB m0 m) (r := 0) (o := 56) rfl rfl hprod
   rw [Array.toList_append]
   change NativeRustcVm.EWsAt st.dmem (msgAt m0) ((c + ev * sumE tail) :: tail.toList)
   rw [NativeRustcVm.ewsAt_cons_iff]
   refine ⟨?_, ?_⟩
   · rw [← NativeRustcVm.addr_add_zero (msgAt m0)]
-    refine writeElem (r := 1) (o := 0) hm rfl (by decide)
+    refine writeElem (r := 1) (o := 0) hm rfl (by native_decide)
       (x := .bin .eor .W64 (.load 0 56 8) (.reg .X21))
       (y := .bin .eor .W64 (.load 0 64 8) (.reg .X24))
       (z := .bin .eor .W64 (.load 0 72 8) (.reg .X20)) ?_ ?_ ?_
-      (by decide) (by decide) (by decide)
+      (by native_decide) (by native_decide) (by native_decide)
     · sym_simp
       change (envB m0 m).load 0 56 8 ^^^ (m.regs.getXReg .X21).toBitVec = _
       simp only [l0, h21, NativeRustcVm.Ring.EW.add_def, UInt64.toBitVec_xor, BitVec.xor_comm]
@@ -53,8 +53,8 @@ private theorem finishSome (hp : Placed code k) (h : RoundPolyPre a s c (some ev
       simp only [l2, h20, NativeRustcVm.Ring.EW.add_def, UInt64.toBitVec_xor, BitVec.xor_comm]
   · have hs : SameOutside m.dmem st.dmem (InRange (msgAt m0) 24) :=
       NativeRustcVm.SameOutside.mono (hm.sameOutside (wf_envB h hf)) fun _ hq ↦ by
-        have hw := Written.toNat (lo := 0) (hi := 24) (r := 1) rfl (by decide) hq
-        exact (Sym.inRange_iff (NativeRustcVm.NoWrap.mono (msgOk h).2.1 (by decide))).2 hw
+        have hw := Written.toNat (lo := 0) (hi := 24) (r := 1) rfl (by native_decide) hq
+        exact (Sym.inRange_iff (NativeRustcVm.NoWrap.mono (msgOk h).2.1 (by native_decide))).2 hw
     refine NativeRustcVm.BytesAt.of_sameOutside htail hs fun i hi hq ↦ ?_
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, readScalars_size hr] at hi
     change InRange (msgAt m0) 24 (msgAt m0 + BitVec.ofNat 64 24 + BitVec.ofNat 64 i) at hq
@@ -79,7 +79,7 @@ private theorem mulSome (hp : Placed code k) (hmul : MulSpec)
   have hwf := wf_envB h hf
   have hm := match_bodyS h hf h19
   refine exec_then (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf hm fun stA hA pcA ↦ ?_
-  have hfA := hf.noWrite hm hA hwf rfl rfl rfl (by decide)
+  have hfA := hf.noWrite hm hA hwf rfl rfl rfl (by native_decide)
   have hd : stA.data.dmem = m.dmem := hA.dmem_eq hwf rfl
   have h0 : stA.data.regs.X0.toBitVec = fr m0 + 56#64 := hA.regs .X0 _ rfl
   have h1 : stA.data.regs.X1.toBitVec = eqAt m0 + 8#64 := by
@@ -89,10 +89,10 @@ private theorem mulSome (hp : Placed code k) (hmul : MulSpec)
   have h2 : stA.data.regs.X2.toBitVec = fr m0 := valPtr hA (r := .X2) rfl
   have ctx := ctx_of h
   have hat := hfA.at_ h
-  have hle : 144 + ewMulStack ≤ roundPolyStack := by decide
+  have hle : 144 + ewMulStack ≤ roundPolyStack := by native_decide
   have eqv := hfA.eqValue h
-  have hs0 := ctx.outOk hat hle (o := 56) (n := 24) (by decide)
-  have hs2 := ctx.outOk hat hle (o := 0) (n := 24) (by decide)
+  have hs0 := ctx.outOk hat hle (o := 56) (n := 24) (by native_decide)
+  have hs2 := ctx.outOk hat hle (o := 0) (n := 24) (by native_decide)
   rw [NativeRustcVm.addr_add_zero] at hs2
   have ha := eqOk h
   have hsub {p : BitVec 64} {n : Nat} (hp : Apart (eqAt m0) 32 p n) :
@@ -108,7 +108,7 @@ private theorem mulSome (hp : Placed code k) (hmul : MulSpec)
   · unfold EWMulPre
     rw [h0, h1, h2]
     exact ⟨ctx.stackOk hat hle, ⟨hs0.1, hs0.2.1⟩, hs0.2.2.2.2.1,
-      ⟨eqv.mapped, NativeRustcVm.NoWrap.sub ha.nowrap (by decide)⟩, ctx.apart hat hle (hsub ha.stack),
+      ⟨eqv.mapped, NativeRustcVm.NoWrap.sub ha.nowrap (by native_decide)⟩, ctx.apart hat hle (hsub ha.stack),
       ⟨hs2.1, hs2.2.1⟩, hs2.2.2.2.2.1⟩
   · obtain ⟨hmul, hs, hsv⟩ := post
     rw [h1, h2] at hmul
@@ -123,8 +123,8 @@ private theorem mulSome (hp : Placed code k) (hmul : MulSpec)
         apply ctx.inRange_frame
         obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
         rw [show 56#64 = BitVec.ofNat 64 56 from rfl, NativeRustcVm.addr_add_add]
-        exact NativeRustcVm.inRange_add (by omega) (by decide)) (ctx.inRange_stack hat hle)
-    have hfB := hfA.localCall h hle (o := 56) (n := 24) (by decide) (R := fun _ ↦ False)
+        exact NativeRustcVm.inRange_add (by omega) (by native_decide)) (ctx.inRange_stack hat hle)
+    have hfB := hfA.localCall h hle (o := 56) (n := 24) (by native_decide) (R := fun _ ↦ False)
       (fun _ hq ↦ hq.elim) (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim .inl (.inr ∘ .inr)) hsv
     have hsize : 24 + ((tail.toList).flatMap NativeRustcVm.ewBytes).length ≤ 120 := by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, readScalars_size hr]
@@ -160,7 +160,7 @@ theorem afterSomeRead (hp : Placed code k) (hsum : SumSpec) (hmul : MulSpec)
   have hwf := wf_envB h hf
   have hm := match_bodyS h hf h19
   refine exec_then (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf hm fun stB hB pcB ↦ ?_
-  have hfB := hf.noWrite hm hB hwf rfl rfl rfl (by decide)
+  have hfB := hf.noWrite hm hB hwf rfl rfl rfl (by native_decide)
   have hdB := hB.dmem_eq hwf rfl
   have hX0 : (envB m0 m).regs .X0 = m.regs.X0.toBitVec := rfl
   simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at pcB
@@ -184,7 +184,7 @@ theorem afterSomeRead (hp : Placed code k) (hsum : SumSpec) (hmul : MulSpec)
     have hwfC := wf_envC h hfB
     obtain ⟨hxs, hts⟩ := hread xs si hr
     refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwfC hpc hmC fun stC hC pcC ↦ ?_
-    have hfC := hfB.noWrite hmC hC hwfC rfl rfl rfl (by decide)
+    have hfC := hfB.noWrite hmC hC hwfC rfl rfl rfl (by native_decide)
     have hdC := (hC.dmem_eq hwfC rfl).trans hdB
     have hcAt := hfB.claim h
     rw [← NativeRustcVm.addr_add_zero (cpAt m0)] at hcAt
@@ -200,7 +200,7 @@ theorem afterSomeRead (hp : Placed code k) (hsum : SumSpec) (hmul : MulSpec)
       have hc : cnt m0 ≤ 5 := h.2.2.2.2.2.1
       rw [readScalars_size hr]
       omega
-    refine sumTail h hsum pcC hfC hfsize (by decide) (hdC ▸ hxs) h0 h1 h2
+    refine sumTail h hsum pcC hfC hfsize (by native_decide) (hdC ▸ hxs) h0 h1 h2
       fun stD pcD hfD hsumD htk hmk hsv ↦ ?_
     obtain ⟨md, pd⟩ := stD
     simp only at pcD

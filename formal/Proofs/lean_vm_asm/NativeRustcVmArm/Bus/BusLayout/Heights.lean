@@ -28,12 +28,12 @@ abbrev hV : Sym := .loadx 1 0 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X10
 /-- `b6`'s slot store: size `j` is the height where `var 0 = j`, else unchanged. -/
 theorem b6_slots : ∀ j < 59, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b6 sL).mem =
     some (.ite (.cmp .eq .W64 (.var 0) (.lit j)) hV (.load 0 (8 + 8 * j) 8), t) := by
-  rw [Bus.after_eq run_b6]; decide +kernel
+  rw [Bus.after_eq run_b6]; native_decide
 
 /-- `b6` writes the sizes only. -/
 theorem b6_mem : ((Bus.after b6 sL).mem.all fun w ↦
     w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 480)) = true := by
-  rw [Bus.after_eq run_b6]; decide +kernel
+  rw [Bus.after_eq run_b6]; native_decide
 
 /-- `b6`'s environment: the frame, the layout's heights; `var 0` the size's index `j`. -/
 abbrev envL (st m0 : MachineData) (j : Nat) : Env :=
@@ -51,7 +51,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hpre' := hpre
   obtain ⟨hS, hnf, -, -, -, hbl, -, hown, -, hBok, -, hLok, -, -, -, -⟩ := hpre
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hlt := hI.lt
   have hn54 := pre_n hpre'
   have hBnw := hBok.1.2
@@ -76,7 +76,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     fun st1 hm1' hpc1 ↦ ?_
   have hd1 : st1.data.dmem = st.data.dmem := hm1'.dmem_eq hwf1 rfl
   have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm1 hm1' hwf1 rfl rfl rfl
-    (ofBlock_keep (by decide))
+    (ofBlock_keep (by native_decide))
   have K1 : Bus.KeepRegs [.X8, .X9, .X19, .X20, .X21, .X22, .X24, .X25, .X26] st.data st1.data :=
     Bus.KeepRegs.of_block hm1' rfl
   have hown6 : bl[i].owner < 6 := by simpa only [nTables_eq_six] using hown _ (List.getElem_mem hlt)
@@ -90,12 +90,12 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     rw [← UInt64.toNat_toBitVec, hm1'.regs .X10 _ rfl]
     show (Env.load _ 0 0 8).toNat = _
     rw [hld, UInt64.toNat_toBitVec, Nat.toUInt64_eq,
-      UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le hown6 (by decide))]
+      UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le hown6 (by native_decide))]
   have hpc1' := (pc_of_cond hpc1).1 (by
     sym_simp
     rw [hld]
     simp only [ult_toNat, beq_toNat, UInt64.toNat_toBitVec, Nat.toUInt64_eq,
-      UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le hown6 (by decide)), BitVec.toNat_ofNat]
+      UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le hown6 (by native_decide)), BitVec.toNat_ofNat]
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     omega)
   rw [lbl_5 hp] at hpc1'
@@ -156,7 +156,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     exact ⟨this.1.1, this.1.2, this.2⟩
   rw [Bus.after_eq run_b6] at hW
   have hfr2 : Frm m0 st2.data := by
-    refine Fr.ofBlockW hfr1 hm2 hm2' hwf2 rfl rfl (ofBlock_keep (by decide)) rfl (by decide) hN
+    refine Fr.ofBlockW hfr1 hm2 hm2' hwf2 rfl rfl (ofBlock_keep (by native_decide)) rfl (by native_decide) hN
       slots_le fun w hw' ↦ .inl ⟨(hW w hw').1, by have := hW w hw'; omega, fun p hp ↦ ?_⟩
     have := hW w hw'
     simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -209,12 +209,12 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     rw [K1 .X22 (by simp), hI.x22]
   obtain ⟨hpcT, hpcF⟩ := pc_of_cond hpc2
   by_cases hend : i + 1 = bl.length
-  · have hpc2 := hpcT (by rw [eval_eq_lit _ _ _ .X22 (by decide), hx22]; simp; omega)
+  · have hpc2 := hpcT (by rw [eval_eq_lit _ _ _ .X22 (by native_decide), hx22]; simp; omega)
     rw [lbl_8 hp] at hpc2
     refine .done _ (Or.inl ⟨hpc2, hfr2, hregs, ?_, ?_⟩)
     · rw [K .X21 (by simp), hI.x21]
     · rw [← hend]; exact hsizes
-  · have hpc2 := hpcF (by rw [eval_eq_lit _ _ _ .X22 (by decide), hx22]; simp; omega)
+  · have hpc2 := hpcF (by rw [eval_eq_lit _ _ _ .X22 (by native_decide), hx22]; simp; omega)
     refine .done _ (Or.inr ⟨hpc2, hfr2, hregs, by omega, hsizes, ?_, ?_, ?_, ?_, ?_⟩)
     · rw [K .X21 (by simp), hI.x21]
     · rw [← UInt64.toNat_toBitVec, h22]

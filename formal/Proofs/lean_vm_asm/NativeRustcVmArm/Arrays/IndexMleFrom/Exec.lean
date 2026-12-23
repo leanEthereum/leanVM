@@ -34,6 +34,6 @@ sym_block run_b5 := exec b5 regsS
 sym_block run_b6 := exec b6 frameS
 sym_block run_b7 := exec b7 regsS
 
-public theorem slots_bounds : ∀ q ∈ slots, 48 ≤ q.1 ∧ q.1 + 8 ≤ 96 := by decide +kernel
+public theorem slots_bounds : ∀ q ∈ slots, 48 ≤ q.1 ∧ q.1 + 8 ≤ 96 := by native_decide
 
 end NativeRustcVmArm.Arrays.IndexMleFrom

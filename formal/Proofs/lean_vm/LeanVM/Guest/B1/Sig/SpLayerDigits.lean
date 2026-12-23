@@ -68,10 +68,10 @@ arms (`spDigit`) for soundness, the honest digits for completeness. -/
 
 /-- `g^s` for a digit `s`. -/
 theorem sl_word_pow (s : ℕ) (hs : s < 16) : word (2 ^ s) 0 = ofK (addressOfIndex s) := by
-  interval_cases s <;> decide +kernel
+  interval_cases s <;> native_decide
 
 /-- The target sum in the exponent. -/
-theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex 375) := by decide +kernel
+theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex 375) := by native_decide
 
 /-- **The products**: after digit `i`, the product's term is `g` to the sum of the digits so far. -/
 theorem sl_prod_eval {d : ℕ → ℕ} (hg : ∀ i < spV, ρ (.dig i) = ofK (addressOfIndex (d i)))
@@ -116,11 +116,11 @@ theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
     (ht : ρ (.prod (spV - 1)) = spTargetW) :
     ((List.range spV).map d).sum = Sphincs.targetSum := by
   have h : ofK (addressOfIndex ((List.range (spV - 1 + 1)).map d).sum) = ofK (addressOfIndex 375) := by
-    rw [← spTargetW_eq_addr, ← ht, hp (spV - 1) (by decide) (by decide),
-      sl_prod_eval hg hp (spV - 1) (by decide)]
+    rw [← spTargetW_eq_addr, ← ht, hp (spV - 1) (by native_decide) (by native_decide),
+      sl_prod_eval hg hp (spV - 1) (by native_decide)]
   rw [show spV - 1 + 1 = spV from rfl] at h
   have hle := sum_digits_le hk spV le_rfl
-  have hV : 15 * spV ≤ 600 := by decide
+  have hV : 15 * spV ≤ 600 := by native_decide
   have e := gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
     (ofK_injective h)
   rw [show Sphincs.targetSum = 375 from rfl]
@@ -181,7 +181,7 @@ theorem eB_slEncConst {i v t : ℕ} (hv : v < 16) (ht : t < 16) :
 
 /-- Two nibbles' byte. -/
 theorem nibbles_xor : ∀ a < 16, ∀ b < 16, UInt8.ofNat (16 * a) ^^^ UInt8.ofNat b = UInt8.ofNat (16 * a + b) := by
-  decide +kernel
+  native_decide
 
 /-- A digit's term past its cell's first: the cell before plus the digit's constant. -/
 theorem slEncTerm_step {i v : ℕ} (h0 : slEncFirst i = false) :
@@ -215,7 +215,7 @@ theorem sl_enc_cell {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
   | zero =>
     intro t ht
     have hf : slEncFirst s0 = true := by rcases hs0 with rfl | rfl <;> rfl
-    have hs : s0 % 2 = 0 ∧ s0 / 2 % 16 = 0 := by rcases hs0 with rfl | rfl <;> decide
+    have hs : s0 % 2 = 0 ∧ s0 / 2 % 16 = 0 := by rcases hs0 with rfl | rfl <;> native_decide
     simp only [Nat.add_zero]
     rw [henc s0 (by omega)]
     simp only [slEncTerm, hf, ↓reduceIte, Tm.eval]
@@ -262,9 +262,9 @@ theorem sl_enc_bytes {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
     slotValue (ρ (.encd 31)) (ρ (.encd 39)) =
       (List.range 20).map fun j => UInt8.ofNat (16 * d (2 * j) + d (2 * j + 1)) := by
   have lo : ∀ t < 16, eB (ρ (.encd 31)) t = UInt8.ofNat (encByte d 0 31 t) :=
-    sl_enc_cell hk henc (s0 := 0) (.inl rfl) (N := 32) (by decide) le_rfl 31 (by omega)
+    sl_enc_cell hk henc (s0 := 0) (.inl rfl) (N := 32) (by native_decide) le_rfl 31 (by omega)
   have hi : ∀ t < 16, eB (ρ (.encd 39)) t = UInt8.ofNat (encByte d 32 7 t) :=
-    sl_enc_cell hk henc (s0 := 32) (.inr rfl) (N := 8) (by decide) (by omega) 7 (by omega)
+    sl_enc_cell hk henc (s0 := 32) (.inr rfl) (N := 8) (by native_decide) (by omega) 7 (by omega)
   have e1 : (K.toBytes ((ρ (.encd 39)).limb 0)).take 4 = (List.range 4).map (eB (ρ (.encd 39))) := by
     rw [K.toBytes, wordBytes_eq_map, ← List.map_take, List.take_range, show min 4 8 = 4 from rfl]
     refine List.map_congr_left fun t ht => ?_

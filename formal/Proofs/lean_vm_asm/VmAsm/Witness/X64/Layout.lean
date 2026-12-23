@@ -2,6 +2,7 @@ module
 
 public import Bridge.VmAsm.Statement.BinaryX64
 import all VmAsm.Witness.X64.Linear
+public meta import Bridge.VmAsm.Statement.BinaryX64
 
 /-!
 The x86-64 layout returned by `checkLinkedElfX64` on the bindings build of `liblean_pq_native.so`,
@@ -433,6 +434,6 @@ end
 
 /-- The extracted layout passes the structural checks required to build the host. -/
 public theorem lay_structuralOk : lay.structuralOk vmX64ElfSpec = true := by
-  apply structuralOk_of_linear <;> decide +kernel
+  apply structuralOk_of_linear <;> native_decide
 
 end VmAsm.Witness.X64

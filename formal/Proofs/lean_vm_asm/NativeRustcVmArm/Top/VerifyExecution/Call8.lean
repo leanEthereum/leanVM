@@ -33,7 +33,7 @@ theorem heightWord {d : DataMem} {x : BitVec 64} {L : LayoutW} (hL : LayoutWAt d
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := 5) (by simp [h6, nTables_eq_six])
   rw [NativeRustcVm.Transcript.off, NativeRustcVm.addr_add_add] at hw
   simp only [List.getElem_map, Array.getElem_toList] at hw
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h6, nTables_eq_six]; decide),
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h6, nTables_eq_six]; native_decide),
     Option.getD_some]
   exact hw
 
@@ -68,7 +68,7 @@ theorem call8 (hp : Placed code k)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkKeccak (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood cs ev).run s)) st := by
-  have hN : keccakPhaseStack ≤ 17984 := by decide
+  have hN : keccakPhaseStack ≤ 17984 := by native_decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb14 hp) run_b14 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b14 (by simp)
@@ -100,7 +100,7 @@ theorem call8 (hp : Placed code k)
   rw [← hd1] at hts hL hev hcl hood hbus
   have hhl : L.tableLogHeights.getD 5 0 ≤ 30 := by
     have h6 := hL.heights_size
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h6, nTables_eq_six]; decide),
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h6, nTables_eq_six]; native_decide),
       Option.getD_some]
     exact hL.heights_le _ (Array.getElem_mem _)
   have hx1 : st1.data.regs.X1.toNat = L.tableLogHeights.getD opKeccak 0 := by

@@ -55,12 +55,12 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     decide_eq_true_eq] using hpc'
 
 omit [Host] in
-private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = 210 := by decide +kernel
+private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = 210 := by native_decide
 
 omit [Host] in
 theorem outside_real {c : Nat} (hc : 210 ≤ c) : isVirtualColumn c = false := by
   unfold isVirtualColumn
-  have hs : keccakVirtualTable.size = 210 := by rw [keccakVirtualTable, Array.size_map, Array.size_range]; decide +kernel
+  have hs : keccakVirtualTable.size = 210 := by rw [keccakVirtualTable, Array.size_map, Array.size_range]; native_decide
   rw [Array.getElem?_eq_none (by omega : keccakVirtualTable.size ≤ c)]
   rfl
 
@@ -68,7 +68,7 @@ omit [Host] in
 private theorem bitmap_byte {c : Nat} (hc : c < 210) :
     NativeRustcVm.Data.Item.keccakVirtual.bytes[c]'(by rw [bitmap_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
-  have hc' : c < columnCount := by rw [show columnCount = 210 by decide +kernel]; exact hc
+  have hc' : c < columnCount := by rw [show columnCount = 210 by native_decide]; exact hc
   simp only [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual,
     List.getElem_map, List.getElem_range, isVirtualColumn_eq hc']
 

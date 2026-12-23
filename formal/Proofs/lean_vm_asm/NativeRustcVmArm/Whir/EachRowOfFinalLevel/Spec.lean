@@ -23,8 +23,8 @@ private theorem exit (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m) 
     Eventually (step1 Host.exe) (Done m rows mu) ⟨d, Host.addrOf (k + b13Offset)⟩ := by
   have hwf := frameWf hf pre.1.1 stackFrame
   have hm := frameMatch hf pre.1.1 stackFrame rfl
-  refine exec_then (b13_in_code.trans hp.1 (by decide)) run_b13 hwf hm fun s hm' pc ↦ .done _ ?_
-  have he : restores slots frameBytes (after b13 frameS) = true := by decide +kernel
+  refine exec_then (b13_in_code.trans hp.1 (by native_decide)) run_b13 hwf hm fun s hm' pc ↦ .done _ ?_
+  have he : restores slots frameBytes (after b13 frameS) = true := by native_decide
   obtain ⟨hsave, hret⟩ := hf.ret hm' hwf (by simp [slots]) ((after_eq run_b13) ▸ he)
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have h0 := hm'.regs .X0 _ rfl
@@ -52,9 +52,9 @@ private theorem iter (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     (more : ∀ d', j < n m → Inv m rows mu (j + 1) d' →
       Eventually (step1 Host.exe) (Done m rows mu) ⟨d', Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) (Done m rows mu) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
-  refine exec_then (b2_in_code.trans hp.1 (by decide)) run_b2 (Env.wf_nil d) (match_nil d)
+  refine exec_then (b2_in_code.trans hp.1 (by native_decide)) run_b2 (Env.wf_nil d) (match_nil d)
     fun s hm pc ↦ ?_
-  have hf := h.fr.of_regs (match_nil d) hm (Env.wf_nil d) rfl (by decide +kernel) rfl
+  have hf := h.fr.of_regs (match_nil d) hm (Env.wf_nil d) rfl (by native_decide) rfl
   have hd : s.data.dmem = d.dmem := hm.dmem_eq (Env.wf_nil d) rfl
   have hR : s.data.regs.X20.toBitVec = remain m j := (hm.regs .X20 (.reg .X8) rfl).trans h.rem
   simp only [PcOk] at pc

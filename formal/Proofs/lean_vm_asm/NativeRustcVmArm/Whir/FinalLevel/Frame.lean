@@ -30,12 +30,12 @@ variable [Labels] {env : Env}
 /-- `cbz w0` on a verdict. -/
 theorem cbz_ok {b : Bool} (h : env.regs .X0 = (okWord b).toBitVec) :
     SBool.eval env (.cmp .eq .W32 (.reg .X0) (.lit 0)) = !b := by
-  sym_simp; rw [h]; cases b <;> decide
+  sym_simp; rw [h]; cases b <;> native_decide
 
 /-- `tbz w0, #0` on a verdict. -/
 theorem tbz_ok {b : Bool} (h : env.regs .X0 = (okWord b).toBitVec) :
     SBool.eval env (.not (.bit .W32 (.reg .X0) 0)) = !b := by
-  sym_simp; rw [h]; cases b <;> decide
+  sym_simp; rw [h]; cases b <;> native_decide
 
 theorem above_false {x : Sym} {n : Nat}
     (hn : n < 2 ^ 64) (hx : (x.eval env).toNat ≤ n) :
@@ -66,14 +66,14 @@ include c
 
 /-- The frame's byte `o` as a number. -/
 theorem loc_nat {o : Nat} (ho : o ≤ frameBytes) : (loc m0 o).toNat = m0.regs.SP.toNat - frameBytes + o :=
-  loc_toNat (Nat.le_trans (by decide) c.hN) ho
+  loc_toNat (Nat.le_trans (by native_decide) c.hN) ho
 
 /-- An input apart from the entry's stack is apart from the frame's bytes. -/
 theorem apart_loc {x : BitVec 64} {n o len : Nat} (h : WhirIn m0 x n finalLevelStack)
     (hol : o + len ≤ frameBytes) : Apart x n (loc m0 o) len := by
   have h2 := h.2
   have hN := c.hN'
-  have : frameBytes ≤ 5488 := by decide
+  have : frameBytes ≤ 5488 := by native_decide
   unfold OffStack Apart at h2
   rw [toNat_stackBelow c.hN, stack_eq] at h2
   unfold Apart
@@ -101,7 +101,7 @@ theorem same_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
     {o len : Nat} (hol : o + len ≤ frameBytes) (hd : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ frameBytes) :
     NativeRustcVm.Layout.Same st.dmem d' (loc m0 o) len := by
   have hN := c.hN'
-  have : frameBytes ≤ 5488 := by decide
+  have : frameBytes ≤ 5488 := by native_decide
   have hsp := m0.regs.SP.toNat_lt
   refine NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ ?_
   have hq0 : (loc m0 o + BitVec.ofNat 64 j).toNat = m0.regs.SP.toNat - frameBytes + o + j := by
@@ -119,7 +119,7 @@ theorem same_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
     have := (Sym.inRange_iff hlo).mp hq
     rw [c.loc_nat (o := lo) (by omega), hq0] at this
     omega
-  · refine c.outs_not_frame (F := frameBytes) (by rw [stack_eq]; decide) hq ?_
+  · refine c.outs_not_frame (F := frameBytes) (by rw [stack_eq]; native_decide) hq ?_
     rw [Sym.inRange_iff (base_noWrap (by omega)), hq0, base_toNat (by omega)]
     omega
 
@@ -161,7 +161,7 @@ theorem ts_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SSta
   have hfp := c.ts0.footprint
   refine hts.frame (hm.kept hwf) (fun q hq ↦ ?_) (NativeRustcVm.SameOutside.mono
     (hm.sameOutside hwf) fun q hq ↦ written_r0 hwf rfl hS hq)
-  have hs := frame_sub hN (by rw [stack_eq]; decide) hq
+  have hs := frame_sub hN (by rw [stack_eq]; native_decide) hq
   exact ⟨fun ht ↦ NativeRustcVm.Apart.not_inRange c.tok.1 c.tnw (base_noWrap hN) ht hs,
     fun hd ↦ NativeRustcVm.Apart.not_inRange c.tok.2.1 hfp.2.1.2 (base_noWrap hN) hd hs⟩
 
@@ -170,8 +170,8 @@ theorem fr_block {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S S' : S
     (hf : FFr m0 st) (hm : Match (fenv m0 st rs) S st) (hm' : Match (fenv m0 st rs) S' st')
     (hwf : (fenv m0 st rs).WF) (hsp : S'.sp = S.sp)
     (hS : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ savedOff) : FFr m0 st' :=
-  Fr.ofBlockW hf hm hm' hwf rfl hsp (fun _ h ↦ by cases h) rfl (by rw [stack_eq]; decide) c.hN
-    slots_le fun w hw ↦ .inl ⟨(hS w hw).1, Nat.le_trans (hS w hw).2 (by decide), fun p hp ↦ .inl (by
+  Fr.ofBlockW hf hm hm' hwf rfl hsp (fun _ h ↦ by cases h) rfl (by rw [stack_eq]; native_decide) c.hN
+    slots_le fun w hw ↦ .inl ⟨(hS w hw).1, Nat.le_trans (hS w hw).2 (by native_decide), fun p hp ↦ .inl (by
       have := (hS w hw).2; have := slots_ge p hp; omega)⟩
 
 end Ctx
@@ -196,9 +196,9 @@ theorem Ctx.call (c : Ctx a s0 level ba b w m0) {st : MachineState} (hf : FFr m0
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st :=
-  Fr.leafIn hf c.hN hle (Nat.le_trans hlo (by decide)) (fun _ h ↦ by cases h)
+  Fr.leafIn hf c.hN hle (Nat.le_trans hlo (by native_decide)) (fun _ h ↦ by cases h)
     (fun p hp ↦ ⟨slots_le p hp, .inr (by have := slots_ge p hp; omega)⟩)
-    (fun q hq ↦ c.outs_not_frame (by rw [stack_eq]; decide) hq) hspec hpc hP hQ cont
+    (fun q hq ↦ c.outs_not_frame (by rw [stack_eq]; native_decide) hq) hspec hpc hP hQ cont
 
 end
 

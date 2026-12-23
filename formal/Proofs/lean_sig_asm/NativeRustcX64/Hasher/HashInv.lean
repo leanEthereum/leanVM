@@ -359,7 +359,7 @@ theorem kf_chg {m0 st : MachineData} (g : Geo m0) (hrsp : rspOf st = frAt m0)
     toNat_sub_ofNat' hs
   rcases h with h | h
   · rw [inRange_iff (by rw [hF, frAt_toNat g]; omega), hF] at h
-    exact chg_lo g (o := 144) (n := 200) (by decide) h
+    exact chg_lo g (o := 144) (n := 200) (by native_decide) h
   · rw [inRange_iff (by rw [hsbN]; omega), hsbN] at h
     rw [chgF_iff g]
     omega

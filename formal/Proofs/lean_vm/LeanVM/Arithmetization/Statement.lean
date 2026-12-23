@@ -219,12 +219,12 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     memComponent κ, bytecodeComponent prog]
   unique_names := by
     show ["XOR", "MUL", "SET", "DEREF", "JUMP", "KECCAK", "mem", "bytecode"].Nodup
-    decide
+    native_decide
   channels := [StatePull.toRaw, StatePush.toRaw, MemPull.toRaw, MemPush.toRaw,
     BytecodePull.toRaw, BytecodePush.toRaw]
   unique_channel_names := by
     show ["st.pull", "st.push", "mem.pull", "mem.push", "bc.pull", "bc.push"].Nodup
-    decide
+    native_decide
   verifier := leanIsaVerifier prog
   -- Each component's channels, its pulls (with guarantees) then its pushes (with requirements),
   -- as Clean's elaboration lists them.
@@ -577,7 +577,7 @@ theorem imageOf_fst (w : EnsembleWitness (leanIsaEnsemble prog κ)) (hκ : κ �
     (imageOf w.data).1 = κ := by
   show min (Nat.log 2 (memRows w.data).size) maxLogMem = κ
   rw [memRows_data, List.size_toArray, List.length_map,
-    memBlockRows_length w (lt_of_le_of_lt hκ (by decide)), Nat.log_pow (by norm_num),
+    memBlockRows_length w (lt_of_le_of_lt hκ (by native_decide)), Nat.log_pow (by norm_num),
     Nat.min_eq_left hκ]
 
 /-- The derived data is well shaped: the `"mem"` table has the `2^κ` rows of the image. -/
@@ -585,7 +585,7 @@ theorem wellShaped (w : EnsembleWitness (leanIsaEnsemble prog κ)) (hκ : κ ≤
     WellShapedData w.data :=
   (wellShapedData_iff _).mpr ⟨κ, hκ, by
     rw [memRows_data, List.size_toArray, List.length_map,
-      memBlockRows_length w (lt_of_le_of_lt hκ (by decide))]⟩
+      memBlockRows_length w (lt_of_le_of_lt hκ (by native_decide))]⟩
 
 /-- The memory block's index column is the row index: a fixed column. -/
 theorem indexColumnsAreRowIndices (w : EnsembleWitness (leanIsaEnsemble prog κ)) (hκ : κ < 64) :
@@ -602,14 +602,14 @@ theorem bytecodeBlockRows_length (w : EnsembleWitness (leanIsaEnsemble prog κ))
     (bytecodeBlockRows w).length = 2 ^ prog.logSize := by
   rw [(bytecodeBlock_fixed w).1, UInt64.toNat_ofNat_of_lt'
     (Nat.pow_lt_pow_right (a := 2) (by norm_num)
-      (lt_of_le_of_lt prog.logSize_le (show maxLogBytecode < 64 by decide)))]
+      (lt_of_le_of_lt prog.logSize_le (show maxLogBytecode < 64 by native_decide)))]
 
 /-- The bytecode block's rows are the program's: its counter and entry columns are fixed. -/
 theorem bytecodeRowsAreTheProgram (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
     BytecodeRowsAreTheProgram prog w := by
   have hlen := bytecodeBlockRows_length w
   have h64 : 2 ^ prog.logSize ≤ 2 ^ 64 :=
-    Nat.pow_le_pow_right (by norm_num) (le_trans prog.logSize_le (by decide))
+    Nat.pow_le_pow_right (by norm_num) (le_trans prog.logSize_le (by native_decide))
   refine ⟨fun i ↦ (fromElements (Air.Flat.rowPrefix (size BytecodeRow)
       ((bytecodeBlockRows w)[(i : ℕ)]'(by rw [hlen]; exact i.isLt))) : BytecodeRow K).cntFin,
     List.ext_getElem (by rw [List.length_ofFn]; exact hlen) fun k hk hk' ↦ ?_⟩
@@ -634,7 +634,7 @@ theorem memRowAt_m (w : EnsembleWitness (leanIsaEnsemble prog κ)) (row : Array 
 theorem seedRowsAreTheImage (w : EnsembleWitness (leanIsaEnsemble prog κ)) (hκ : κ ≤ maxLogMem) :
     SeedRowsAreTheImage w := by
   have hfst := imageOf_fst w hκ
-  have hlen := memBlockRows_length w (lt_of_le_of_lt hκ (by decide))
+  have hlen := memBlockRows_length w (lt_of_le_of_lt hκ (by native_decide))
   have hws := wellShaped w hκ
   have hlt : ∀ i : Fin (2 ^ (imageOf w.data).1), (i : ℕ) < (memBlockRows w).length := fun i ↦ by
     rw [hlen]; exact lt_of_lt_of_eq i.isLt (congrArg (2 ^ ·) hfst)
@@ -682,7 +682,7 @@ variable {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
 /-- The memory block's index column is the row index (§6.5). -/
 theorem index_columns (h : SatisfiedBy prog input w) : IndexColumnsAreRowIndices w :=
-  indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by decide))
+  indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by native_decide))
 
 /-- The memory block's rows are the image (§6.2). -/
 theorem seed_rows (h : SatisfiedBy prog input w) : SeedRowsAreTheImage w :=

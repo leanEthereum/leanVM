@@ -65,25 +65,25 @@ sym_block run_b78 := exec (b7 ++ b8) lastS
 
 public theorem b0_facts : keepsAll (frameS 16) (after b0 (frameS 16))
     ([.rdx, .rsi, .rdi] ++ Arrays.calleeRegs) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b8_facts : (after b8 (frameS 16)).reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
     (after b8 (frameS 16)).mem = [] ∧
     keepsRegs (frameS 16) (after b8 (frameS 16)) Arrays.calleeRegs = true := by
-  decide +kernel
+  native_decide
 
 public theorem b1_keeps : keepsAll regsS (after b1 regsS)
     ([.rsi, .rdi] ++ Arrays.calleeRegs) = true := by
-  decide +kernel
+  native_decide
 public theorem b2_keeps : keepsAll regsS (after b2 regsS)
     ([.rsi] ++ Arrays.calleeRegs) = true := by
-  decide +kernel
+  native_decide
 public theorem b3_keeps : keepsAll regsS (after b3 regsS)
     ([.rsi, .rdi] ++ Arrays.calleeRegs) = true := by
-  decide +kernel
+  native_decide
 public theorem b5_keeps : keepsAll regsS (after b5 regsS)
     ([.rcx, .rdx, .rsi, .rdi, .r8] ++ Arrays.calleeRegs) = true := by
-  decide +kernel
+  native_decide
 
 public theorem b4_facts : keepsRegs pairS (after b4 pairS) pairRegs = true ∧
     (∀ w ∈ (after b4 pairS).mem, (w.r = 0 ∧ w.off + w.n ≤ 16) ∨ (w.r = 1 ∧ w.off + w.n ≤ 48)) ∧
@@ -93,13 +93,13 @@ public theorem b4_facts : keepsRegs pairS (after b4 pairS) pairRegs = true ∧
     (∀ i < 8, findWrite 1 (24 + i) (after b4 pairS).mem = some (bitSym z11, i)) ∧
     (∀ i < 8, findWrite 1 (24 + 8 + i) (after b4 pairS).mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 1 (24 + 16 + i) (after b4 pairS).mem = some (.lit 0, i)) := by
-  decide +kernel
+  native_decide
 
 public theorem b6_facts : keepsRegs oddS (after b6 oddS) ([.rsi, .rsp] ++ Arrays.calleeRegs) = true ∧
     (∀ w ∈ (after b6 oddS).mem, w.r = 0 ∧ w.off + w.n ≤ 16) ∧
     (after b6 oddS).reg .rdi = some (.ite (.cmp .ult .W64 (.reg .r8) (.lit 64))
       (setbSym z9) (.lit 0)) := by
-  decide +kernel
+  native_decide
 
 public theorem b78_facts : keepsRegs lastS (after (b7 ++ b8) lastS) Arrays.calleeRegs = true ∧
     (after (b7 ++ b8) lastS).reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
@@ -107,6 +107,6 @@ public theorem b78_facts : keepsRegs lastS (after (b7 ++ b8) lastS) Arrays.calle
     (∀ i < 8, findWrite 1 (0 + i) (after (b7 ++ b8) lastS).mem = some (.reg .rdi, i)) ∧
     (∀ i < 8, findWrite 1 (0 + 8 + i) (after (b7 ++ b8) lastS).mem = some (.lit 0, i)) ∧
     (∀ i < 8, findWrite 1 (0 + 16 + i) (after (b7 ++ b8) lastS).mem = some (.lit 0, i)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Arrays.SelectorPoint

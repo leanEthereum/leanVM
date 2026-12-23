@@ -67,7 +67,7 @@ theorem op_or_le {a b k : ℕ} (hk : 1 ≤ k) (ha : a < 2 ^ (64 * k)) (hb : b < 
 difference. -/
 theorem op_mod_le {a b l : ℕ} (hl : 1 ≤ l) (ha : a < 2 ^ (64 * keyLimbs)) (hb : b < 2 ^ (64 * l)) :
     op .modulo a b ≤ bigMod l := by
-  have hk : 1 ≤ keyLimbs := by decide
+  have hk : 1 ≤ keyLimbs := by native_decide
   have la := limbs_le hk ha
   have lb := limbs_le hl hb
   have lq := limbs_le hk (lt_of_le_of_lt (Nat.div_le_self a b) ha)
@@ -156,15 +156,15 @@ theorem nodeKey_price_le {j f : ℕ} (hj : j < 2 ^ 188) (hf : f < 4) :
   have := op_mul_le (k := 3) (a := 4) (b := j) (by omega) (by norm_num) (by omega) (by omega)
   have := op_le_lin (o := .add) (k := 3) (a := 4 * j) (b := f) (by omega) (by omega) (by omega)
     (.inl ⟨rfl, nodeKey_lt hj hf⟩)
-  have := tagKey_price_le (K := 3) (t := tagNode) (by omega) (by decide) (nodeKey_lt hj hf)
+  have := tagKey_price_le (K := 3) (t := tagNode) (by omega) (by native_decide) (nodeKey_lt hj hf)
   rw [nodeKey.c0.price_eq]
   kit_omega [tr_atoms]
 
 theorem dictGet_node_le {j f : ℕ} (hj : j < 2 ^ 188) (hf : f < 4) : dictGet (nodeKey j f) ≤ 31 :=
-  dictGet_tag_le (K := 3) (by decide) (nodeKey_lt hj hf)
+  dictGet_tag_le (K := 3) (by native_decide) (nodeKey_lt hj hf)
 
 theorem dictSet_node_le {j f : ℕ} (hj : j < 2 ^ 188) (hf : f < 4) : dictSet (nodeKey j f) ≤ 37 :=
-  dictSet_tag_le (K := 3) (by decide) (nodeKey_lt hj hf)
+  dictSet_tag_le (K := 3) (by native_decide) (nodeKey_lt hj hf)
 
 /-- A packed state's key: `tagKey`, its read, its write. -/
 theorem stateKey_le (t : ℕ) (ht : t < 256) (s : KeccakState) :
@@ -177,8 +177,8 @@ theorem stateKey_le (t : ℕ) (ht : t < 256) (s : KeccakState) :
 theorem capTag_le (s : KeccakState) :
     tagKey.c0.price tagCap (capKey s) ≤ 165 ∧ dictGet (tagKey tagCap (capKey s)) ≤ 97 ∧
       dictSet (tagKey tagCap (capKey s)) ≤ 103 :=
-  ⟨tagKey_price_le (by omega) (by decide) (capKey_lt s), dictGet_tag_le (by decide) (capKey_lt s),
-    dictSet_tag_le (by decide) (capKey_lt s)⟩
+  ⟨tagKey_price_le (by omega) (by native_decide) (capKey_lt s), dictGet_tag_le (by native_decide) (capKey_lt s),
+    dictSet_tag_le (by native_decide) (capKey_lt s)⟩
 
 /-! ## A block off two packed states -/
 
@@ -325,10 +325,10 @@ theorem unpadLenP_price_le {s x : ℕ} (hs : s < 2 ^ (64 * 25)) (hx : x < 2 ^ (6
     (by norm_num) (.inr (.inl ⟨rfl, by decide⟩))
   have := op_le_lin (o := .shiftLeft) (k := 18) (a := 1) (b := 1087) (by omega) (by norm_num)
     (by norm_num) (.inr (.inl ⟨rfl, by decide⟩))
-  have := op_mod_le (a := s ^^^ x) (b := 2 ^ 1088) (l := 18) (by omega) (lt_pow hsx (by decide))
+  have := op_mod_le (a := s ^^^ x) (b := 2 ^ 1088) (l := 18) (by omega) (lt_pow hsx (by native_decide))
     (by norm_num)
   have := op_mod_le (a := (s ^^^ x) % 2 ^ 1088) (b := 2 ^ 1087) (l := 18) (by omega)
-    (lt_pow hB (by decide)) (by norm_num)
+    (lt_pow hB (by native_decide)) (by norm_num)
   have := op_le_lin (o := .shiftRight) (k := 18) (by omega) (lt_pow hB (by omega)) (b := 1087)
     (by norm_num) (by simp)
   have := op_eq_le (k := 1) le_rfl
@@ -363,11 +363,11 @@ theorem Vals.set (h : Vals d m) {t k v : ℕ} (ht : t < 256)
     (hm : t ≠ tagFwd → ¬(t = tagNode ∧ k % 4 < 2) → v ≤ m) :
     Vals (d.set (tagKey t k) v) m := by
   refine ⟨fun k' ↦ ?_, fun k' hk' ↦ ?_, fun t' k' ht' h1 h2 ↦ ?_⟩
-  · rw [get_set_tagKey d ht (by decide)]
+  · rw [get_set_tagKey d ht (by native_decide)]
     split_ifs with e
     · exact hf e.1.symm
     · exact h.fwd k'
-  · rw [get_set_tagKey d ht (by decide)]
+  · rw [get_set_tagKey d ht (by native_decide)]
     split_ifs with e
     · exact hs ⟨e.1.symm, e.2 ▸ hk'⟩
     · exact h.state k' hk'
@@ -380,7 +380,7 @@ theorem Vals.set (h : Vals d m) {t k v : ℕ} (ht : t < 256)
 /-- A count, a parent or a length of path `j`. -/
 theorem Vals.node (h : Vals d m) (j : ℕ) {f : ℕ} (hf : 2 ≤ f) (hf4 : f < 4) :
     d.get (nodeKey j f) ≤ m :=
-  h.small tagNode (4 * j + f) (by decide) (by decide) fun e ↦ by have := e.2; omega
+  h.small tagNode (4 * j + f) (by native_decide) (by native_decide) fun e ↦ by have := e.2; omega
 
 /-- Path `j`'s state or input. -/
 theorem Vals.nodeState (h : Vals d m) (j : ℕ) {f : ℕ} (hf : f < 2) :
@@ -402,10 +402,10 @@ theorem Vals.setNode (h : Vals d m) (j : ℕ) {out inp parent len : ℕ}
   have key (f : ℕ) : nodeKey j f = tagKey tagNode (4 * j + f) := rfl
   unfold LeanVM.Extraction.AS.Direct.writeNode
   rw [key 0, key 1, key 2, key 3]
-  have nf : tagNode ≠ tagFwd := by decide
-  exact (((h.set (by decide) (absurd · nf) (fun _ ↦ ho) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set
-    (by decide) (absurd · nf) (fun _ ↦ hi) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set (by decide)
-    (absurd · nf) (fun e ↦ absurd e.2 (by omega)) fun _ _ ↦ hp).set (by decide) (absurd · nf)
+  have nf : tagNode ≠ tagFwd := by native_decide
+  exact (((h.set (by native_decide) (absurd · nf) (fun _ ↦ ho) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set
+    (by native_decide) (absurd · nf) (fun _ ↦ hi) fun _ e ↦ absurd ⟨rfl, by omega⟩ e).set (by native_decide)
+    (absurd · nf) (fun e ↦ absurd e.2 (by omega)) fun _ _ ↦ hp).set (by native_decide) (absurd · nf)
     (fun e ↦ absurd e.2 (by omega)) fun _ _ ↦ hl
 
 /-! ## The replay -/
@@ -414,8 +414,8 @@ theorem Vals.setNode (h : Vals d m) (j : ℕ) {out inp parent len : ℕ}
 theorem markEdge_price_le (d : Dict) (x y : KeccakState) : markEdge.c0.price d x y ≤ 14995 := by
   have := packLanes_state_le x
   have := packLanes_state_le y
-  have := stateKey_le tagIn (by decide) x
-  have := stateKey_le tagOut (by decide) y
+  have := stateKey_le tagIn (by native_decide) x
+  have := stateKey_le tagOut (by native_decide) y
   rw [markEdge.c0.price_eq]
   kit_omega [tr_atoms]
 
@@ -453,15 +453,15 @@ theorem extendD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {n : ℕ} (hn : n < 
 
 theorem vals_markEdge (hv : Vals d m) (hm : 1 ≤ m) (x y : KeccakState) :
     Vals (markEdge d x y) m :=
-  (hv.setSmall (by decide) (by decide) (by decide) _ hm).setSmall (by decide) (by decide)
-    (by decide) _ hm
+  (hv.setSmall (by native_decide) (by native_decide) (by native_decide) _ hm).setSmall (by native_decide) (by native_decide)
+    (by native_decide) _ hm
 
 theorem vals_extendD (hv : Vals d m) {n p : ℕ} (hp : p ≤ m) (hn : n + 1 ≤ m + rate)
     (x y : KeccakState) : Vals (extendD d n x y p) (m + rate) := by
   have hv' := hv.mono (m' := m + rate) (by omega)
   exact (hv'.setNode n (packState_lt y) (packState_lt x) (by omega)
-    (by have := hv.node p (f := 3) (by omega) (by omega); omega)).setSmall (by decide)
-    (by decide) (by decide) _ hn
+    (by have := hv.node p (f := 3) (by omega) (by omega); omega)).setSmall (by native_decide)
+    (by native_decide) (by native_decide) _ hn
 
 /-- `replayStepD d n q`: the query's edge looked up, marked, and a forward one's path written
 (its dearest branch). -/
@@ -475,8 +475,8 @@ theorem replayStepD_price_le (hv : Vals d m) (h1 : 1 ≤ m) (hm : m < 2 ^ 188) {
   | inverse y =>
     dsimp only
     have := packLanes_state_le y
-    have := stateKey_le tagOut (by decide) y
-    have := hv.tag (t := tagOut) (by decide) (by decide) (by decide) (packState y)
+    have := stateKey_le tagOut (by native_decide) y
+    have := hv.tag (t := tagOut) (by native_decide) (by native_decide) (by native_decide) (packState y)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagOut (packState y))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := markEdge_price_le d z y
@@ -484,11 +484,11 @@ theorem replayStepD_price_le (hv : Vals d m) (h1 : 1 ≤ m) (hm : m < 2 ^ 188) {
   | forward x =>
     dsimp only
     have := packLanes_state_le x
-    have := stateKey_le tagIn (by decide) x
+    have := stateKey_le tagIn (by native_decide) x
     have := capKey_price_le x
     have := capTag_le x
-    have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
-    have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (packState x)
+    have hc := hv.tag (t := tagCap) (by native_decide) (by native_decide) (by native_decide) (capKey x)
+    have := hv.tag (t := tagIn) (by native_decide) (by native_decide) (by native_decide) (packState x)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagIn (packState x))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagCap (capKey x))) (b := 0) (by omega)
@@ -519,7 +519,7 @@ theorem vals_replayStepD (hv : Vals d m) {n : ℕ} (hnm : n + 1 ≤ m)
     split
     · split
       · exact ⟨vals_markEdge hv' (by omega) x z, by omega⟩
-      · have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
+      · have hc := hv.tag (t := tagCap) (by native_decide) (by native_decide) (by native_decide) (capKey x)
         refine ⟨?_, by omega⟩
         have := vals_extendD (vals_markEdge hv (by omega) x z) (n := n)
           (p := d.get (tagKey tagCap (capKey x)) - 1) (by omega) (by omega) x z
@@ -534,7 +534,7 @@ theorem replayInitD_price_le (d : Dict) : replayInitD.c0.price d ≤ 8425 := by
   kit_omega [tr_atoms]
 
 theorem vals_replayInitD (hv : Vals d m) (hm : 1 ≤ m) : Vals (replayInitD d).1 m :=
-  hv.setSmall (by decide) (by decide) (by decide) _ hm
+  hv.setSmall (by native_decide) (by native_decide) (by native_decide) _ hm
 
 /-! ## The preimage index -/
 
@@ -609,10 +609,10 @@ theorem preStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L
     have hdk := digestKey_lt dg len
     rw [hK] at hdk
     have := digestKey_price_le dg len
-    have := tagKey_price_le (K := 5) (t := tagPre) (by omega) (by decide) hdk
-    have := dictGet_tag_le (K := 5) (t := tagPre) (by decide) hdk
-    have := dictSet_tag_le (K := 5) (t := tagPre) (by decide) hdk
-    have := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (digestKey dg len)
+    have := tagKey_price_le (K := 5) (t := tagPre) (by omega) (by native_decide) hdk
+    have := dictGet_tag_le (K := 5) (t := tagPre) (by native_decide) hdk
+    have := dictSet_tag_le (K := 5) (t := tagPre) (by native_decide) hdk
+    have := hv.tag (t := tagPre) (by native_decide) (by native_decide) (by native_decide) (digestKey dg len)
     have := op_eq_le (k := 3) (a := d.get (tagKey tagPre (digestKey dg len))) (b := 0) (by omega)
       (by omega) (by positivity)
     have := op_le_lin (o := .add) (k := 3) (a := i) (b := 2) (by omega) (by omega) (by norm_num)
@@ -623,7 +623,7 @@ theorem preStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L
 theorem vals_preStepD (hv : Vals d m) {L i : ℕ} (hi : i + 2 ≤ m) : Vals (preStepD L i d) m := by
   unfold preStepD
   split
-  · exact hv.setSmall (by decide) (by decide) (by decide) _ (by split_ifs <;> omega)
+  · exact hv.setSmall (by native_decide) (by native_decide) (by native_decide) _ (by split_ifs <;> omega)
   · exact hv
 
 /-- **The index's price**: `15088` a path. -/
@@ -674,7 +674,7 @@ theorem get_preStepD_node (L i : ℕ) (d : Dict) (j f : ℕ) :
     (preStepD L i d).get (nodeKey j f) = d.get (nodeKey j f) := by
   unfold preStepD
   split
-  · exact get_set_ne_tag _ (by decide) (by decide) (by decide) _ _ _
+  · exact get_set_ne_tag _ (by native_decide) (by native_decide) (by native_decide) _ _ _
   · rfl
 
 theorem preOK_preStepD {n L i : ℕ} (h : PreOK d n L) (hi : i < n) : PreOK (preStepD L i d) n L := by
@@ -685,9 +685,9 @@ theorem preOK_preStepD {n L i : ℕ} (h : PreOK d n L) (hi : i < n) : PreOK (pre
     intro dg' len' hk
     have hn : ∀ j f, (d.set (tagKey tagPre (digestKey dg len)) (if d.get (tagKey tagPre
         (digestKey dg len)) = 0 then i + 2 else 1)).get (nodeKey j f) = d.get (nodeKey j f) :=
-      fun _ _ ↦ get_set_ne_tag _ (by decide) (by decide) (by decide) _ _ _
+      fun _ _ ↦ get_set_ne_tag _ (by native_decide) (by native_decide) (by native_decide) _ _ _
     simp only [hn]
-    rw [get_set_tagKey d (by decide) (by decide)] at hk ⊢
+    rw [get_set_tagKey d (by native_decide) (by native_decide)] at hk ⊢
     by_cases hkk : digestKey dg' len' = digestKey dg len
     · obtain ⟨rfl, rfl⟩ := digestKey_inj.mp hkk
       simp only [and_self, ↓reduceIte] at hk ⊢
@@ -748,8 +748,8 @@ theorem preKey_le (dg : Digest256) (len : ℕ) :
       dictGet (tagKey tagPre (digestKey dg len)) ≤ 1458 + 11 * limbs len := by
   have hdk := digestKey_lt dg len
   have := digestKey_price_le dg len
-  have := tagKey_price_le (K := limbs len + 4) (t := tagPre) (by omega) (by decide) hdk
-  have := dictGet_tag_le (K := limbs len + 4) (t := tagPre) (by decide) hdk
+  have := tagKey_price_le (K := limbs len + 4) (t := tagPre) (by omega) (by native_decide) hdk
+  have := dictGet_tag_le (K := limbs len + 4) (t := tagPre) (by native_decide) hdk
   omega
 
 /-- `preimageInM` in closed form: `301610` a block of the walk, `439` a byte of the message. -/
@@ -772,7 +772,7 @@ theorem preimageInD_price_le {n L : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn 
   have hr : rate = 136 := rfl
   have hk := preKey_le dg len
   have hK := limbs_le_succ len
-  have hc := hv.tag (t := tagPre) (by decide) (by decide) (by decide) (digestKey dg len)
+  have hc := hv.tag (t := tagPre) (by native_decide) (by native_decide) (by native_decide) (digestKey dg len)
   have := op_lt_le (k := 3) (a := d.get (tagKey tagPre (digestKey dg len))) (b := 2) (by omega)
     (.inr (by norm_num))
   have hM := preimageInM_eq len

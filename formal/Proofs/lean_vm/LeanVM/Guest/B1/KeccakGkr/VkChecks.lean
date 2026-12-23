@@ -167,7 +167,7 @@ theorem foldT_holds {src : ℕ → ℕ} {b : ℕ} {a : V} {A : List E} {S : ℕ 
       rw [hpq, show 5 - t = 6 - (t + 1) by omega] at e
       exact e
   refine ⟨fun r hr ↦ ?_, hn⟩
-  have hr64 : r < 64 := (show ∀ r ∈ shiftUsed, r < 64 by decide) r hr
+  have hr64 : r < 64 := (show ∀ r ∈ shiftUsed, r < 64 by native_decide) r hr
   have hstep := foldLevelT_holds (src := src) (b := b) (a := a) (t := 5) (by omega) hAl
     (hall 5 (by omega)) (hA 5 (by omega)) (lev 5 le_rfl)
   have hq : (r % 32 * 2 + r / 32) ∈ foldFilt 5 := by
@@ -198,7 +198,7 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-theorem vk_rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by decide
+theorem vk_rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ shiftUsed := by native_decide
 
 /-! ## Additions onto a running sum, scales, runs -/
 
@@ -239,7 +239,7 @@ def owTerm (cs : List E) (s : ℕ → E) (k : ℕ) : E :=
 theorem owin_fields : ∀ k < owinWord.length, owinWord.getD k 0 < keccakOutputWords ∧
     (owinFrom.getD k 0 = 0 ∨ 8 ≤ owinFrom.getD k 0) ∧ owinFrom.getD k 0 ≤ 64 ∧
     8 ≤ owinEnd.getD k 0 ∧ owinEnd.getD k 0 ≤ 64 := by
-  decide +kernel
+  native_decide
 
 theorem owinsOf_lt {l k : ℕ} (hk : k ∈ owinsOf l) : k < owinWord.length :=
   List.mem_range.1 (List.mem_filter.1 hk).1
@@ -422,8 +422,8 @@ theorem outLanesT_holds {cs : List E} (hcsL : cs.length = keccakOutputWords)
   obtain ⟨hall, hn⟩ := (holdsList_range_flatten _ _ (fun _ ↦ rfl) _ _).1 h
   have hld : ∀ {w v : ℕ}, w < 25 → LoadHolds rd (σ (.n 4)) w (σ (.n v)) → σ (.n v) = cs.getD w 0 :=
     fun {w v} hw hl ↦ by
-      rw [List.getD_eq_getElem _ _ (by rw [hcsL]; exact Nat.lt_of_lt_of_le hw (by decide))]
-      exact loadHolds_unique hl (hcs w (by rw [hcsL]; exact Nat.lt_of_lt_of_le hw (by decide)))
+      rw [List.getD_eq_getElem _ _ (by rw [hcsL]; exact Nat.lt_of_lt_of_le hw (by native_decide))]
+      exact loadHolds_unique hl (hcs w (by rw [hcsL]; exact Nat.lt_of_lt_of_le hw (by native_decide)))
   have hlane : ∀ l < 25, σ (.n (outLaneV l)) = σ (.n 169) * σ (.n (vkSlotW (25 + l))) := by
     intro l hl
     rcases Nat.eq_zero_or_pos l with rfl | hl0
@@ -468,10 +468,10 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
     σ (.n (flagsV b)) = ∑ v ∈ range keccakFlagCount, es.getD v 0 * s v ∧ next := by
   have hld : ∀ {v x : ℕ}, v < keccakFlagCount →
       LoadHolds rd (σ (.n 4)) (outWords + v) (σ (.n x)) → σ (.n x) = es.getD v 0 := fun {v x} hv hl ↦ by
-    have := hes v (by rw [hesL]; exact Nat.lt_of_lt_of_le hv (by decide))
+    have := hes v (by rw [hesL]; exact Nat.lt_of_lt_of_le hv (by native_decide))
     rw [loadHolds_mul_gen_pow] at this
-    rw [List.getD_eq_getElem _ _ (by rw [hesL]; exact Nat.lt_of_lt_of_le hv (by decide))]
-    rw [show keccakOutputWords = outWords by decide] at this
+    rw [List.getD_eq_getElem _ _ (by rw [hesL]; exact Nat.lt_of_lt_of_le hv (by native_decide))]
+    rw [show keccakOutputWords = outWords by native_decide] at this
     exact loadHolds_unique hl this
   rw [flagsT, holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
@@ -483,11 +483,11 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
     induction i with
     | zero =>
       intro _
-      have hb := hall 0 (by decide)
+      have hb := hall 0 (by native_decide)
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, ↓reduceIte] at hb
       obtain ⟨l1, s1, e2, e3⟩ := hb
-      rw [e3, e2, m0, hld (v := 0) (by decide) (by simpa using l0),
-        loadHolds_unique s0 (hs 0 (by omega)), hld (v := 1) (by decide) (by simpa using l1),
+      rw [e3, e2, m0, hld (v := 0) (by native_decide) (by simpa using l0),
+        loadHolds_unique s0 (hs 0 (by omega)), hld (v := 1) (by native_decide) (by simpa using l1),
         loadHolds_unique s1 (hs _ (by omega))]
       simp [Finset.sum_range_succ]
     | succ i ih =>
@@ -504,7 +504,7 @@ theorem flagsT_holds {es : List E} {s : ℕ → E} (hesL : es.length = keccakInp
         loadHolds_unique s1 (hs _ (by omega)), Finset.sum_range_succ _ (i + 2)]
   refine ⟨?_, hn⟩
   rw [flagsV, show nFlags = 13 from rfl, show b + 2 + 4 * (13 - 1) = b + 3 + 4 * 11 + 3 by ring,
-    acc 11 (by decide)]
+    acc 11 (by native_decide)]
   rfl
 
 /-- An input window entry's term: its word's weight times its slot's weight. -/
@@ -516,13 +516,13 @@ theorem iwin_fields : (∀ e < iwinWord.length, iwinWord.getD e 0 < keccakInputW
       iwinStart.getD (g + 1) 0 ≤ iwinWord.length ∧
       (iwinFrom.getD g 0 = 0 ∨ 8 ≤ iwinFrom.getD g 0) ∧ iwinFrom.getD g 0 ≤ 64 ∧
       8 ≤ iwinEnd.getD g 0 ∧ iwinEnd.getD g 0 ≤ 64 := by
-  decide +kernel
+  native_decide
 
 theorem es_load {es : List E} (hesL : es.length = keccakInputWords)
     (hes : ReadsAt rd (σ (.n 4) * gen ^ keccakOutputWords) es) {v x : ℕ} (hv : v < keccakInputWords)
     (hl : LoadHolds rd (σ (.n 4)) (outWords + v) (σ (.n x))) : σ (.n x) = es.getD v 0 := by
   have := hes v (by omega)
-  rw [loadHolds_mul_gen_pow, show keccakOutputWords = outWords by decide] at this
+  rw [loadHolds_mul_gen_pow, show keccakOutputWords = outWords by native_decide] at this
   rw [List.getD_eq_getElem _ _ (by omega)]
   exact loadHolds_unique hl this
 
@@ -606,7 +606,7 @@ theorem word_g64 : word 27 0 = gen ^ 64 := by
 
 theorem slot_fields : (∀ e < iwinWord.length, iwinSlot.getD e 0 < slotsUsed) ∧
     flagSlotG < slotsUsed ∧ 25 + 25 ≤ slotsUsed ∧ flagSlotG = flagSlot := by
-  decide +kernel
+  native_decide
 
 theorem readsAt_unique {p : E} {xs ys : List E} (hx : ReadsAt rd p xs) (hy : ReadsAt rd p ys)
     (hl : xs.length = ys.length) : xs = ys :=
@@ -681,8 +681,8 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
   rw [vkFinA] at h
   simp only [holdsList_append] at h
   -- the slot's weights
-  obtain ⟨⟨rs, hrsL, hrsR, hslot⟩, h⟩ := eqfT_holds (by norm_num) (by norm_num) (by decide)
-    (by decide) h
+  obtain ⟨⟨rs, hrsL, hrsR, hslot⟩, h⟩ := eqfT_holds (by norm_num) (by norm_num) (by native_decide)
+    (by native_decide) h
   have hrs : rs = sp := readsAt_unique (fun k hk ↦ by simpa using hrsR k hk) hsp (by omega)
   subst hrs
   have hW : ∀ j < slotsUsed, σ (.n (vkSlotW j)) = eqAt rs j := fun j hj ↦ hslot j hj
@@ -711,8 +711,8 @@ theorem vkFinA_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
       rw [List.getD_eq_getElem _ _ (by simp [hlocL]; omega), List.getElem_take]
       exact loadHolds_unique hv (hloc t (by omega))) hsrc h
   -- `μ(z)`
-  obtain ⟨⟨rs2, hrs2L, hrs2R, hlow⟩, h⟩ := eqfT_holds (by norm_num) (by norm_num) (by decide)
-    (by decide) h
+  obtain ⟨⟨rs2, hrs2L, hrs2R, hlow⟩, h⟩ := eqfT_holds (by norm_num) (by norm_num) (by native_decide)
+    (by native_decide) h
   have hrs2 : rs2 = zA := readsAt_unique (fun k hk ↦ by simpa using hrs2R k hk) hzA (by omega)
   rw [hrs2] at hlow
   obtain ⟨hmu, h⟩ := dotLoadsT_holds (P := fun k ↦ c.mu.getD k 0) (fun k hk v hv ↦ by
@@ -844,7 +844,7 @@ theorem vkFinT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
 
 theorem iwinSlot_lt (e : ℕ) : iwinSlot.getD e 0 < 64 := by
   by_cases he : e < iwinSlot.length
-  · exact (show ∀ e < iwinSlot.length, iwinSlot.getD e 0 < 64 by decide +kernel) e he
+  · exact (show ∀ e < iwinSlot.length, iwinSlot.getD e 0 < 64 by native_decide) e he
   · rw [List.getD_eq_default _ _ (by omega)]; omega
 
 /-! ## The check as the specification states it -/
@@ -941,7 +941,7 @@ theorem vk_check {τ : ℕ} (hτ : 9 ≤ τ) {inst : List E} (hinst : inst.lengt
       formVal (fun l ↦ (1 + c.point.getD (τ - 4) 0) * eqAt sp l +
         c.point.getD (τ - 4) 0 * eqAt sp (25 + l)) (kLane lanes)
         (fun ρ ↦ ∑ z ∈ range 64, s z * eqAt (loc.take 6) ((z + ρ) % 64)) := by
-    rw [slotRow_sum τ c 0 keccakSegments (by decide) (eqKernel sp) s, hw]
+    rw [slotRow_sum τ c 0 keccakSegments (by native_decide) (eqKernel sp) s, hw]
     have h6 : (loc.take 6).length = 6 := by simp [hlocL]
     have hg := later_dot_gen (loc.take 6) lanes h6 (fun l ↦ ∑ m ∈ range keccakSegments,
       (eqKernel (c.point.drop (τ - 4))).getD m 0 * (eqKernel sp).getD (25 * (0 + m) + l) 0) s
@@ -965,7 +965,7 @@ theorem vk_check {τ : ℕ} (hτ : 9 ≤ τ) {inst : List E} (hinst : inst.lengt
       (∑ l ∈ range 25, (1 + seg) * eqAt sp (25 + l) * cs.getD l 0) * pre s 8 +
         (owinLanes.map fun l ↦ (1 + seg) * eqAt sp (25 + l) *
           ((owinsOf l).map (owTerm cs s)).sum).sum := by
-    rw [slotRow_sum τ _ 1 (keccakSegments - 1) (by decide) (eqKernel sp) s, hfseg]
+    rw [slotRow_sum τ _ 1 (keccakSegments - 1) (by native_decide) (eqKernel sp) s, hfseg]
     simp only [keccakFirstClaim, show keccakSegments - 1 = 1 from rfl, Finset.sum_range_one,
       (eqKernel1 seg).1, Nat.add_zero, Nat.mul_one]
     rw [Finset.sum_congr rfl fun l hl ↦ by rw [hslot _ (by have := Finset.mem_range.1 hl; omega)],
@@ -986,7 +986,7 @@ theorem vk_check {τ : ℕ} (hτ : 9 ≤ τ) {inst : List E} (hinst : inst.lengt
         ((List.range iwinFrom.length).map fun g ↦ ((grpOf g).map fun e ↦
           inputs.1.getD (iwinWord.getD e 0) 0 * eqAt sp (iwinSlot.getD e 0)).sum *
           word (iwinScale.getD g 0) 0 * (pre s (iwinEnd.getD g 0 / 8) + pre s (iwinFrom.getD g 0 / 8))).sum := by
-    rw [inputs_sum, hslot _ (by decide), sum_map_range]
+    rw [inputs_sum, hslot _ (by native_decide), sum_map_range]
     refine congrArg₂ (· + ·) rfl (Finset.sum_congr rfl fun g hg ↦ ?_)
     refine congrArg (fun x ↦ x * _ * _) (congrArg List.sum (List.map_congr_left fun e he ↦ ?_))
     rw [hslot _ (iwinSlot_lt e)]

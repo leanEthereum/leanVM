@@ -52,7 +52,7 @@ theorem keys_blocks (h r : Array Nat) {side : Nat} (hs : side < 3) :
     simp only [TableW.ofTable, Function.comp_def, Array.toList_map, List.map_map]
     simp [blockKey, colsL_ofForm, Function.comp_def]
   · have := congrArg (fun p ↦ p.2.1.toList) hb
-    simp only [sideBlocks, show (1 : Nat) ≠ 0 from by decide, ↓reduceIte] at this ⊢
+    simp only [sideBlocks, show (1 : Nat) ≠ 0 from by native_decide, ↓reduceIte] at this ⊢
     rw [← this]
     simp only [NativeVm.Model.busBlocks, sideTuples, tablesW, Array.toList_flatMap,
       Array.toList_map, List.map_flatMap, List.flatMap_map, List.map_map, ↓reduceIte]
@@ -61,7 +61,7 @@ theorem keys_blocks (h r : Array Nat) {side : Nat} (hs : side < 3) :
     simp only [TableW.ofTable, Function.comp_def, Array.toList_map, List.map_map]
     simp [blockKey, colsL_ofForm, Function.comp_def]
   · have := congrArg (fun p ↦ p.2.2.toList) hb
-    simp only [sideBlocks, show (2 : Nat) ≠ 0 from by decide, show (2 : Nat) ≠ 1 from by decide,
+    simp only [sideBlocks, show (2 : Nat) ≠ 0 from by native_decide, show (2 : Nat) ≠ 1 from by native_decide,
       ↓reduceIte] at this ⊢
     rw [← this]
     simp only [NativeVm.Model.busBlocks, sideTuples, tablesW, Array.toList_flatMap,
@@ -126,7 +126,7 @@ theorem fits_accumulateSide {F : Array (Array FormW)} {side : Nat} (hs : side < 
       exact slotFold_eq B.toList o
     · rfl
   have hshape : Shape (NativeVm.Model.accumulateSide F side B SL fps w beta point tree).1 :=
-    (hslot 0 (by rw [nTables_eq_six]; decide) 0 (by decide)).1
+    (hslot 0 (by rw [nTables_eq_six]; native_decide) 0 (by native_decide)).1
   refine ⟨⟨fun b hb ↦ ?_, fun row hrow f hf ↦ ?_⟩, hshape, fun o ho s hs' ↦ ⟨fun hlt ↦ ?_, fun hle ↦ ?_⟩⟩
   · rw [blockForm_size]
     have hk : blockKey b ∈ sideTuples side := by

@@ -122,7 +122,7 @@ theorem Ctx.stackArg_ok (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineDa
   have hn := base_toNat (m0 := m0) (F := whirLevelsStack) hN
   obtain ⟨hm, hw⟩ := frame_region c hf
   rw [hs]
-  refine ⟨⟨fun i hi ↦ hm i (by omega), NativeRustcVm.NoWrap.mono hw (by decide)⟩, ?_⟩
+  refine ⟨⟨fun i hi ↦ hm i (by omega), NativeRustcVm.NoWrap.mono hw (by native_decide)⟩, ?_⟩
   have ht := c.tok.1
   change Apart (tA m0) tstateBytes (base m0 whirLevelsStack) whirLevelsStack at ht
   unfold Apart at ht ⊢
@@ -183,7 +183,7 @@ theorem fold_call
   have hk := hh.lt
   have ht : st.data.regs.X0.toBitVec = tA m0 := by rw [hx0]
   have hp : st.data.regs.X2.toBitVec = pA m0 := by rw [hx2]
-  have hsize : stateBytes ≤ whirBytes := by decide
+  have hsize : stateBytes ≤ whirBytes := by native_decide
   have hb : w.alphas.size + st.data.regs.X1.toNat ≤ stackCap := by
     rw [hx1, hh.alphas, alphasAt_succ]
     exact (c.consumed_le hk).trans c.logN_le.2

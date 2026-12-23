@@ -24,16 +24,16 @@ private theorem keepTwo {m m' : MachineData} (h : Pre m0) (hf : Frame m0 m)
     have hb : InRange (fb m0) 400 (out m0 i + BitVec.ofNat 64 j) := by
       obtain ⟨l, hl, haddr⟩ := NativeRustcVm.InRange.exists hq
       rw [haddr, NativeRustcVm.addr_add_add]
-      exact NativeRustcVm.inRange_add (by omega) (by decide)
-    exact outputApart h (by rw [NativeRustcVm.addr_add_add]; exact NativeRustcVm.inRange_add (by omega) (by decide)) hb
+      exact NativeRustcVm.inRange_add (by omega) (by native_decide)
+    exact outputApart h (by rw [NativeRustcVm.addr_add_add]; exact NativeRustcVm.inRange_add (by omega) (by native_decide)) hb
 
 /-- After the last dot, xor the saved share into the bytecode fingerprint and restore the ABI. -/
 theorem finish (hp : Placed code k) (h : Pre m0) (hf : Frame m0 m) (hr : Regs m0 m)
     (h0 : EWAt m.dmem (out m0 0) (stateFp m0)) (h1 : EWAt m.dmem (out m0 24) (memFp m0))
     (h2 : EWAt m.dmem (loc m0 224) (bcFp m0)) :
     Eventually (step1 Host.exe) (Goal m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
-  have hb := splitBlock (n := 4) (infix_of b3_in_code (by decide) hp) (by decide)
-  refine argBlock h hf h.share.1 hr.x20 hb.1 run_share rfl (by decide) (by decide) fun st fs hs hso pc ↦ ?_
+  have hb := splitBlock (n := 4) (infix_of b3_in_code (by native_decide) hp) (by native_decide)
+  refine argBlock h hf h.share.1 hr.x20 hb.1 run_share rfl (by native_decide) (by native_decide) fun st fs hs hso pc ↦ ?_
   obtain ⟨l0, l1, l2⟩ := NativeRustcVm.ewAt_iff.mp h2
   rw [NativeRustcVm.addr_add_add] at l1 l2
   have hx8 : st.data.regs.getXReg .X8 = (bcFp m0).c0 :=
@@ -47,9 +47,9 @@ theorem finish (hp : Placed code k) (h : Pre m0) (hf : Frame m0 m) (hr : Regs m0
     rw [NativeRustcVm.addr_add_zero] at e
     exact UInt64.toBitVec_inj.mp e
   have hx10 : st.data.regs.getXReg .X10 = (inp m0 m0.regs.X5).c1 :=
-    UInt64.toBitVec_inj.mp ((hs.regs .X10 (.load 1 8 8) rfl).trans (inputWord h hf h.share (by decide)))
+    UInt64.toBitVec_inj.mp ((hs.regs .X10 (.load 1 8 8) rfl).trans (inputWord h hf h.share (by native_decide)))
   have hx12 : st.data.regs.getXReg .X12 = (inp m0 m0.regs.X5).c2 :=
-    UInt64.toBitVec_inj.mp ((hs.regs .X12 (.load 1 16 8) rfl).trans (inputWord h hf h.share (by decide)))
+    UInt64.toBitVec_inj.mp ((hs.regs .X12 (.load 1 16 8) rfl).trans (inputWord h hf h.share (by native_decide)))
   have hx19 : st.data.regs.getXReg .X19 = m0.regs.X0 := (Bus.mov_reg hs rfl).trans hr.x19
   have ex := Bus.match_frame2 (r := .X19) (n := 72) h.stack frame_le rfl fs.sp
   rw [hx19] at ex
@@ -57,17 +57,17 @@ theorem finish (hp : Placed code k) (h : Pre m0) (hf : Frame m0 m) (hr : Regs m0
   refine at_pc pc ?_
   refine exec_then hb.2 run_exit hwf ex fun st' hm' pc' ↦ ?_
   have hW : ∀ w ∈ (Bus.after (b3.drop 4) (argS .X19 72)).mem, w.r = 1 ∧ w.off + w.n ≤ 72 := by
-    rw [Bus.after_eq run_exit]; decide
+    rw [Bus.after_eq run_exit]; native_decide
   rw [Bus.after_eq run_exit] at hW
   have sw : SameOutside st.data.dmem st'.data.dmem (InRange m0.regs.X0.toBitVec 72) :=
     NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun _ hq ↦
       Written.inRange (r := 1) rfl h.output.1.2 hW hq
-  have hw0 := Bus.wordAt_write hm' (r := 1) (o := 48) rfl (by decide)
-    (v := .bin .eor .W64 (.reg .X8) (.reg .X9)) (by decide)
-  have hw1 := Bus.wordAt_write hm' (r := 1) (o := 56) rfl (by decide)
-    (v := .bin .eor .W64 (.reg .X11) (.reg .X10)) (by decide)
-  have hw2 := Bus.wordAt_write hm' (r := 1) (o := 64) rfl (by decide)
-    (v := .bin .eor .W64 (.reg .X13) (.reg .X12)) (by decide)
+  have hw0 := Bus.wordAt_write hm' (r := 1) (o := 48) rfl (by native_decide)
+    (v := .bin .eor .W64 (.reg .X8) (.reg .X9)) (by native_decide)
+  have hw1 := Bus.wordAt_write hm' (r := 1) (o := 56) rfl (by native_decide)
+    (v := .bin .eor .W64 (.reg .X11) (.reg .X10)) (by native_decide)
+  have hw2 := Bus.wordAt_write hm' (r := 1) (o := 64) rfl (by native_decide)
+    (v := .bin .eor .W64 (.reg .X13) (.reg .X12)) (by native_decide)
   simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs,
     hx8, hx9, hx11, hx10, hx13, hx12] at hw0 hw1 hw2
   have third : EWAt st'.data.dmem (out m0 48) (bcFp m0 + inp m0 m0.regs.X5) := by
@@ -79,12 +79,12 @@ theorem finish (hp : Placed code k) (h : Pre m0) (hf : Frame m0 m) (hr : Regs m0
       ?_ (by rw [NativeRustcVm.length_ewBytes]) (keepOutput h he (by omega) hso)
     intro w hw
     have he : ∀ w ∈ (Bus.after (b3.drop 4) (argS .X19 72)).mem, w.r = 1 ∧ 48 ≤ w.off := by
-      rw [Bus.after_eq run_exit]; decide
+      rw [Bus.after_eq run_exit]; native_decide
     rw [Bus.after_eq run_exit] at he
     exact .inl ⟨(he w hw).1, .inr (by have := (he w hw).2; omega)⟩
   have first := keptOut (by decide : 0 + 24 ≤ 48) h0
   have second := keptOut (by decide : 24 + 24 ≤ 48) h1
-  have hret := fs.exit hm' hwf (by decide)
+  have hret := fs.exit hm' hwf (by native_decide)
   simp only [PcOk] at pc'
   refine .done _ ⟨pc'.trans hret.1, ?_, ?_, hret.2⟩
   · have hresult : EWsAt st'.data.dmem m0.regs.X0.toBitVec
@@ -103,29 +103,29 @@ theorem finish (hp : Placed code k) (h : Pre m0) (hf : Frame m0 m) (hr : Regs m0
 theorem bytecode (hp : Placed code k) (h : Pre m0) (hd : DotSpec) (hf : Frame m0 m) (hr : Regs m0 m)
     (h0 : EWAt m.dmem (out m0 0) (stateFp m0)) (h1 : EWAt m.dmem (out m0 24) (memFp m0)) :
     Eventually (step1 Host.exe) (Goal m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
-  have hb := splitBlock (n := 11) (infix_of b2_in_code (by decide) hp) (by decide)
-  refine argBlock h hf h.bcIndex.1 hr.x22 hb.1 run_bcIndex rfl (by decide) (by decide) fun s1 f1 hm1 hs1 pc1 ↦ ?_
+  have hb := splitBlock (n := 11) (infix_of b2_in_code (by native_decide) hp) (by native_decide)
+  refine argBlock h hf h.bcIndex.1 hr.x22 hb.1 run_bcIndex rfl (by native_decide) (by native_decide) fun s1 f1 hm1 hs1 pc1 ↦ ?_
   have x26 : s1.data.regs.getXReg .X26 = stackArg m0 0 := (Bus.mov_reg hm1 rfl).trans hr.x26
-  have w248 := writeLoc hm1 248 (by decide) (v := .lit 4) (y := 4) (by decide) rfl
-  have w256 := writeLoc hm1 256 (by decide) (v := .lit 0) (y := 0) (by decide) rfl
-  have w264 := writeLoc hm1 264 (by decide) (v := .lit 0) (y := 0) (by decide) rfl
-  have w272 := writeLoc hm1 272 (by decide) (v := .load 1 0 8) (by decide) (inputWord h hf h.bcIndex (by decide))
-  have w280 := writeLoc hm1 280 (by decide) (v := .load 1 8 8) (by decide) (inputWord h hf h.bcIndex (by decide))
-  have w288 := writeLoc hm1 288 (by decide) (v := .load 1 16 8) (by decide) (inputWord h hf h.bcIndex (by decide))
+  have w248 := writeLoc hm1 248 (by native_decide) (v := .lit 4) (y := 4) (by native_decide) rfl
+  have w256 := writeLoc hm1 256 (by native_decide) (v := .lit 0) (y := 0) (by native_decide) rfl
+  have w264 := writeLoc hm1 264 (by native_decide) (v := .lit 0) (y := 0) (by native_decide) rfl
+  have w272 := writeLoc hm1 272 (by native_decide) (v := .load 1 0 8) (by native_decide) (inputWord h hf h.bcIndex (by native_decide))
+  have w280 := writeLoc hm1 280 (by native_decide) (v := .load 1 8 8) (by native_decide) (inputWord h hf h.bcIndex (by native_decide))
+  have w288 := writeLoc hm1 288 (by native_decide) (v := .load 1 16 8) (by native_decide) (inputWord h hf h.bcIndex (by native_decide))
   refine at_pc pc1 ?_
-  refine argBlock h f1 h.bcCount.1 x26 hb.2 run_bcCount rfl (by decide) (by decide) fun s2 f2 hm2 hs2 pc2 ↦ ?_
-  have w296 := writeLoc hm2 296 (by decide) (v := .load 1 0 8) (by decide) (inputWord h f1 h.bcCount (by decide))
-  have w304 := writeLoc hm2 304 (by decide) (v := .load 1 8 8) (by decide) (inputWord h f1 h.bcCount (by decide))
-  have w312 := writeLoc hm2 312 (by decide) (v := .load 1 16 8) (by decide) (inputWord h f1 h.bcCount (by decide))
+  refine argBlock h f1 h.bcCount.1 x26 hb.2 run_bcCount rfl (by native_decide) (by native_decide) fun s2 f2 hm2 hs2 pc2 ↦ ?_
+  have w296 := writeLoc hm2 296 (by native_decide) (v := .load 1 0 8) (by native_decide) (inputWord h f1 h.bcCount (by native_decide))
+  have w304 := writeLoc hm2 304 (by native_decide) (v := .load 1 8 8) (by native_decide) (inputWord h f1 h.bcCount (by native_decide))
+  have w312 := writeLoc hm2 312 (by native_decide) (v := .load 1 16 8) (by native_decide) (inputWord h f1 h.bcCount (by native_decide))
   rw [NativeRustcVm.addr_add_zero] at w272 w296
-  have w248' := keepLoc hm2 w248 (by decide) (by decide)
-  have w256' := keepLoc hm2 w256 (by decide) (by decide)
-  have w264' := keepLoc hm2 w264 (by decide) (by decide)
-  have w272' := keepLoc hm2 w272 (by decide) (by decide)
-  have w280' := keepLoc hm2 w280 (by decide) (by decide)
-  have w288' := keepLoc hm2 w288 (by decide) (by decide)
+  have w248' := keepLoc hm2 w248 (by native_decide) (by native_decide)
+  have w256' := keepLoc hm2 w256 (by native_decide) (by native_decide)
+  have w264' := keepLoc hm2 w264 (by native_decide) (by native_decide)
+  have w272' := keepLoc hm2 w272 (by native_decide) (by native_decide)
+  have w280' := keepLoc hm2 w280 (by native_decide) (by native_decide)
+  have w288' := keepLoc hm2 w288 (by native_decide) (by native_decide)
   have hg : sepBytecodeW = ⟨4, 0, 0⟩ := by
-    have hmul : kmul 2 2 = 4 := (mulX_eq_kmul 2).symm.trans (by decide)
+    have hmul : kmul 2 2 = 4 := (mulX_eq_kmul 2).symm.trans (by native_decide)
     have hk : gpowK 2 = 4 := by
       apply K_ofLane_injective
       rw [gpowK, K_ofLane_kpow, pow_two, ← K_ofLane_kmul, hmul]
@@ -163,10 +163,10 @@ theorem bytecode (hp : Placed code k) (h : Pre m0) (hd : DotSpec) (hf : Frame m0
     (Bus.mov_reg hm2 rfl).trans ((Bus.mov_reg hm1 rfl).trans hr.x24),
     (Bus.mov_reg hm2 rfl).trans ((Bus.mov_reg hm1 rfl).trans hr.x25),
     argReg hm2 rfl⟩
-  have first := keepOutput h (keepOutput h h0 (by decide) hs1) (by decide) hs2
-  have second := keepOutput h (keepOutput h h1 (by decide) hs1) (by decide) hs2
+  have first := keepOutput h (keepOutput h h0 (by native_decide) hs1) (by native_decide) hs2
+  have second := keepOutput h (keepOutput h h1 (by native_decide) hs1) (by native_decide) hs2
   exact dotLocal h hd f2 ha hbuf rfl e0 pc2 fun m' ff ex cs hch ↦
-    finish hp h ff (r2.call cs) (keepTwo h f2 hch (by decide) first) (keepTwo h f2 hch (by decide) second) ex
+    finish hp h ff (r2.call cs) (keepTwo h f2 hch (by native_decide) first) (keepTwo h f2 hch (by native_decide) second) ex
 
 end
 end NativeRustcVmArm.Bus.Fingerprints

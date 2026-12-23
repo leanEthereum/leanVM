@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {a : NativeRustcVm.Region} {s : TSt
 theorem coef_within (h : RingSwitchPre a s m0) {q : BitVec 64}
     (hq : InRange (off (oA m0) 24) 1536 q) : InRange (oA m0) ringWBytes q := by
   have hw := o_noWrap h
-  have hw' : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub hw (by decide)
+  have hw' : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub hw (by native_decide)
   unfold NoWrap ringWBytes coeffCount at hw
   rw [Sym.inRange_iff hw', NativeRustcVm.toNat_add_ofNat (by omega)] at hq
   exact (Sym.inRange_iff (o_noWrap h)).mpr (by unfold ringWBytes coeffCount; omega)
@@ -53,7 +53,7 @@ theorem local_keep (h : RingSwitchPre a s m0) {m m' : MachineData} (hf : SFr m0 
   refine NativeRustcVm.BytesAt.of_sameOutside hbs hs fun i hi hq ↦ ?_
   rcases hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange_add (local_offStack h hf ho hn)
-      (local_readable h hf hle).2 (base_noWrap (hf.stackOk h.1 (by decide) hn).2.1) hi hq
+      (local_readable h hf hle).2 (base_noWrap (hf.stackOk h.1 (by native_decide) hn).2.1) hi hq
   · rw [NativeRustcVm.addr_add_add] at hq
     have hw := fbw h
     unfold NoWrap at hw
@@ -69,20 +69,20 @@ theorem stepCoeff (hp : Placed code k) (h : RingSwitchPre a s m0)
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
   refine exec_then (hb b4_in_code (by simp [b4]) hp) run_b4 hwf hm fun st hm' hpc ↦ ?_
-  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by native_decide)
   have hd := hm'.dmem_eq hwf rfl
   have e0 : st.data.regs.X0.toBitVec = off (fb m0) fOff := hm'.regs .X0 (.ptr 0 8) rfl
   have e1 : st.data.regs.X1.toBitVec = off (fb m0) gOff := hm'.regs .X1 (.ptr 0 200) rfl
   have e2 : st.data.regs.X2.toBitVec = off (oA m0) 24 :=
     (hm'.regs .X2 (.bin .add .W64 (.reg .X19) (.lit 24)) rfl).trans (by
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, hG.x19]; rfl)
-  have hn : 464 + ringCoefficientsStack ≤ ringSwitchStack := by decide
+  have hn : 464 + ringCoefficientsStack ≤ ringSwitchStack := by native_decide
   have hout := h.2.2.2.2.1
   have how := o_noWrap h
   have hoN : (oA m0).toNat + 1560 ≤ 2 ^ 64 := how
   have eoff : (off (oA m0) 24).toNat = (oA m0).toNat + 24 :=
     NativeRustcVm.toNat_add_ofNat (by omega)
-  have hrw : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub how (by decide)
+  have hrw : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub how (by native_decide)
   have ha (o : Nat) (ho : o < 464) (hle : o + 192 ≤ 464) :
       Apart (off (oA m0) 24) 1536 (off (fb m0) o) 192 := by
     have hh := local_apart h ho hle (o_frame h).symm
@@ -90,11 +90,11 @@ theorem stepCoeff (hp : Placed code k) (h : RingSwitchPre a s m0)
       (by rw [eoff]; omega) (by rw [eoff, Nat.add_assoc, ringWBytes, coeffCount]) le_rfl le_rfl
   have hpre : RingCoefficientsPre st.data := by
     simp only [RingCoefficientsPre, ArrOk, e0, e1, e2]
-    refine ⟨hf.stackOk h.1 (by decide) hn,
-      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
-      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
-      ⟨⟨fun i hi ↦ hf.kept _ (NativeRustcVm.Mapped.sub hout.1 (by decide) i hi), hrw⟩, ?_⟩,
-      ha fOff (by decide) (by decide), ha gOff (by decide) (by decide)⟩
+    refine ⟨hf.stackOk h.1 (by native_decide) hn,
+      ⟨local_readable h hf (by native_decide), local_offStack h hf (by native_decide) hn⟩,
+      ⟨local_readable h hf (by native_decide), local_offStack h hf (by native_decide) hn⟩,
+      ⟨⟨fun i hi ↦ hf.kept _ (NativeRustcVm.Mapped.sub hout.1 (by native_decide) i hi), hrw⟩, ?_⟩,
+      ha fOff (by native_decide) (by native_decide), ha gOff (by native_decide) (by native_decide)⟩
     have hp := hf.apart (hN h) hout.2.2.2.2.1 hn
     change Apart (oA m0) ringWBytes _ _ at hp
     exact NativeRustcVm.Apart.mono hp
@@ -118,10 +118,10 @@ theorem stepCoeff (hp : Placed code k) (h : RingSwitchPre a s m0)
   · apply ts_keep h (by rw [hd]; exact hG.ts) q.2.2.2.2 q.2.1
     intro p hp
     exact hp.elim (fun hq ↦ .inr (coef_within h (by rwa [e2] at hq))) (stack_within h hf hn)
-  · exact local_keep h hf hn (lift q) (by decide)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.fs]; decide) hfat
-  · exact local_keep h hf hn (lift q) (by decide)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.gs]; decide) hgat
+  · exact local_keep h hf hn (lift q) (by native_decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.fs]; native_decide) hfat
+  · exact local_keep h hf hn (lift q) (by native_decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.gs]; native_decide) hgat
 
 end
 

@@ -70,7 +70,7 @@ theorem loop2Out_of_body {C : CallRel} {rd : Reader} {clOf : Val → LeanXmssCla
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = [])) :
     Loop2Out C rd args (clOf σ) (sigOf σ) := by
   have hpre : Stmt.noRetList l2Pre = true := by
-    unfold l2Pre; decide +kernel
+    unfold l2Pre; native_decide
   rw [loop2_split, holdsList_append, holdsList_noRet _ hpre] at hb
   obtain ⟨h1, h2, h3⟩ := hx C rd σ l2Post False _ hb.2
   refine ⟨σ, hp, ?_, h2, h3⟩

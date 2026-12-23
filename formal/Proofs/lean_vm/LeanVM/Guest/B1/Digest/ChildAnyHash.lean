@@ -176,11 +176,11 @@ theorem ChildAnyM.out (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
       LoadHolds rd reg oe (base * gen ^ J) ∧ ∀ c < claimCells,
         LoadHolds rd e (claimCells * oe + c) ((A ++ B ++ cs).getD (claimCells * J + c) 0) := by
     intro J hJ
-    have hcc : (1 : ℕ) ≤ claimCells := by decide
+    have hcc : (1 : ℕ) ≤ claimCells := by native_decide
     rcases Nat.lt_or_ge J (claimBig * a) with h1 | h1
     · -- a big frame
       obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < claimBig ∧ J = claimBig * j + i :=
-        ⟨J / claimBig, J % claimBig, Nat.mod_lt _ (by decide), (Nat.div_add_mod J claimBig).symm⟩
+        ⟨J / claimBig, J % claimBig, Nat.mod_lt _ (by native_decide), (Nat.div_add_mod J claimBig).symm⟩
       have hj : j < a := by
         by_contra hc; have : claimBig * a ≤ claimBig * j := Nat.mul_le_mul_left _ (by omega); omega
       obtain ⟨-, hlF, hc, -⟩ := hFB j hj
@@ -200,7 +200,7 @@ theorem ChildAnyM.out (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
     rcases Nat.lt_or_ge J (claimBig * a + claimGroup * bb) with h2 | h2
     · -- a group
       obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < claimGroup ∧ J = claimBig * a + (claimGroup * j + i) :=
-        ⟨(J - claimBig * a) / claimGroup, (J - claimBig * a) % claimGroup, Nat.mod_lt _ (by decide),
+        ⟨(J - claimBig * a) / claimGroup, (J - claimBig * a) % claimGroup, Nat.mod_lt _ (by native_decide),
           by have := Nat.div_add_mod (J - claimBig * a) claimGroup; omega⟩
       have hj : j < bb := by
         by_contra hc; have : claimGroup * bb ≤ claimGroup * j := Nat.mul_le_mul_left _ (by omega); omega

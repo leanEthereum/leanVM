@@ -172,16 +172,16 @@ theorem layerT_split {first : ℕ} : layerT first = layA first ++ (packSetupT (l
   simp only [layerT, layA, layB, layTail, List.append_assoc]
 
 theorem layA_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (layA first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layB_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (layB first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layTailPre_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (layTailPre first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layTail_split {first : ℕ} (hf : first < 2) : layTail first = layTailPre first ++ layEnd first := by
-  interval_cases first <;> exact (stmtsEqb_sound (by decide +kernel)).symm
+  interval_cases first <;> exact (stmtsEqb_sound (by native_decide)).symm
 
 /-- **A layer's cursors**, on `y`'s facts alone: the last record's cursor `47 + 2y` words on, the
 returned cursor `83 + 2y`. -/
@@ -227,10 +227,10 @@ theorem layer_ret {first : ℕ} (hf : first < 2) {args rets : List E} {y : ℕ} 
   rw [hp] at hpar
   have hg : ∀ k < 11, args.getD k 0 = σ (.n k) := fun k hk ↦ by
     rw [← hpar]; interval_cases k <;> rfl
-  rw [hg 5 (by decide)] at h5
-  rw [hg 6 (by decide)] at h6
+  rw [hg 5 (by native_decide)] at h5
+  rw [hg 6 (by native_decide)] at h6
   obtain ⟨-, t, hk⟩ := layer_cur hf (fun _ _ _ h ↦ h) hy h5 h6 hb hbody
-  exact ⟨t, by rw [hg 3 (by decide)]; exact hk.symm⟩
+  exact ⟨t, by rw [hg 3 (by native_decide)]; exact hk.symm⟩
 
 end
 

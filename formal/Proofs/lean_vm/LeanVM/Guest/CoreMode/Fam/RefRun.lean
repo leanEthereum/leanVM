@@ -99,7 +99,7 @@ theorem refRunExists : RefRunExists := by
     rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
   have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
-  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
+  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by native_decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
   obtain ⟨t0, hn0, hv0, hb0, hp0, ht0, hl0, hcntT0, hss0, hex0⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)

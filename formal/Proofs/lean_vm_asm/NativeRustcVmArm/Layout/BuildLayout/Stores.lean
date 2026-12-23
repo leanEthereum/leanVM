@@ -31,9 +31,9 @@ theorem u64_eq {x : UInt64} {n : Nat} (h : x.toNat = n) : x = n.toUInt64 := by
 abbrev hw (x : UInt64) : UInt64 := (bitLength (x.toNat - 1)).toUInt64
 
 omit [Host] in
-theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by decide
+theorem cs_callee : ∀ r ∈ cs, calleeSaved r = true := by native_decide
 omit [Host] in
-theorem cs21_callee : ∀ r ∈ XReg.X21 :: cs, calleeSaved r = true := by decide
+theorem cs21_callee : ∀ r ∈ XReg.X21 :: cs, calleeSaved r = true := by native_decide
 
 omit [Host] in
 theorem lay_match [Labels] {m0 : MachineData} {st : MachineData} (h22 : st.regs.getXReg .X22 = m0.regs.X3) {o : Int}
@@ -129,10 +129,10 @@ theorem stores (hp : Placed code k)
     hk1 .X24 (by simp [cs])] at hW6
   rw [hk5 .X23 (by simp [cs]), hk4 .X23 (by simp [cs]), hk3 .X23 (by simp [cs]),
     hk2 .X23 (by simp [cs]), hk1 .X23 (by simp [cs])] at hx6
-  refine cont s6 hpc6 hb6 ((kk .X22 (by simp [cs]) (by decide)).trans h22) h21 ?_ hx6 hW6
+  refine cont s6 hpc6 hb6 ((kk .X22 (by simp [cs]) (by native_decide)).trans h22) h21 ?_ hx6 hW6
   intro r hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl <;> exact kk _ (by simp [cs]) (by decide)
+  rcases hr with rfl | rfl | rfl <;> exact kk _ (by simp [cs]) (by native_decide)
 
 end
 

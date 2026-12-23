@@ -60,7 +60,7 @@ theorem digit_cond (d : Nat) : (!decide (d < 2) && !decide (d = 2)) = decide (2 
   · simp [h1, show ¬2 < d by omega]
   · by_cases h2 : d = 2
     · subst h2
-      decide
+      native_decide
     · simp [h1, h2, show 2 < d by omega]
 
 theorem drop_take_one {x : List UInt8} {i : Nat} (hi : i < x.length) :
@@ -197,11 +197,11 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
       Run.RegIs m' .rax (BitVec.ofNat 64 (i + 1)) →
       Eventually (step1 Host.exe) R ⟨m', if i + 1 = 80 then r.pc b45Offset else r.pc b12Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b11Offset⟩ := by
-  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF.2.2.2 (a := 0) (n := 2736) (by decide)
+  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF.2.2.2 (a := 0) (n := 2736) (by native_decide)
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF.2.2.2 (a := 2736 + 20 * i) (n := 20) (by omega)
   have hwf : (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).WF :=
     Env.wf_of ⟨⟨m0, w0⟩, ⟨m1, w1⟩, trivial⟩
-      (List.pairwise_pair.mpr (r.apart_off hpre (a := 0) (n := 2736) (by decide) (by omega)
+      (List.pairwise_pair.mpr (r.apart_off hpre (a := 0) (n := 2736) (by native_decide) (by omega)
         (by omega)))
   have hm : Match (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]) s11 m := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
@@ -219,22 +219,22 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   refine blk r hp b11_in_code (List.cons_ne_nil _ _) run_b11 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hslot := bytesAt_copiesLoads hm1 (r := 1) (B := r.off (2736 + 20 * i)) (sz := 20) rfl
-    (o := 0) (by decide) (r' := 0) (o' := 240) (n := 20) (by decide +kernel) he (by
+    (o := 0) (by native_decide) (r' := 0) (o' := 240) (n := 20) (by native_decide) he (by
       show BytesAt m.dmem (r.off 0 + BitVec.ofNat 64 240) e
       rw [Run.off_add]
       exact hval)
   have hout := written_two hm1 hwf hpre (n0 := 2736) (by rw [← off_zero']; rfl) rfl (a := 1144)
-    (n := 12) (by decide) (by omega) (by decide +kernel)
+    (n := 12) (by native_decide) (by omega) (by native_decide)
   have hsp : rspOf st.data = r.base := by
     rw [rspOf, hm1.regs .rsp _ rfl]
     show r.off 0 + BitVec.ofInt 64 0 = r.base
     rw [off_add_ofInt 0 (b := 0) (by simp), off_zero']
   have hF1 : r.Frame st.data :=
     Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 hsp hout
-      (fun _ hp ↦ hp.elim (r.inRange_off hpre (by decide)) (r.inRange_off hpre (by omega)))
+      (fun _ hp ↦ hp.elim (r.inRange_off hpre (by native_decide)) (r.inRange_off hpre (by omega)))
       (hm1.kept hwf)
   have hK1 := KeepRest.of_change hx hK hout
-    (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by decide) ho (by omega))
+    (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by native_decide) ho (by omega))
       (r.not_inRange_off hpre (by omega) ho (by omega))) (by omega)
   have hE' : BytesAt st.data.dmem (r.off 2736) (E ++ e) :=
     BytesAt.cat hK1.2.2.2.1 (BytesAt.of_add_zero hslot) (by rw [hEl])
@@ -298,24 +298,24 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     have := BytesAt.slice hval 16 4
     rwa [Run.off_add, show 4976 + 20 * i + 16 = 4992 + 20 * i by omega] at this
   have q1 := frame_write_val hm1 (o := 240) (n := 8)
-    (v := .loadx 0 4976 (.bin .mul .W64 five (.lit 4)) 8) (by decide) (by decide +kernel)
-  rw [bytes_loadx (by simp [hv]) (by decide) hidx (take_of_bytesAt hval 8)] at q1
+    (v := .loadx 0 4976 (.bin .mul .W64 five (.lit 4)) 8) (by native_decide) (by native_decide)
+  rw [bytes_loadx (by simp [hv]) (by native_decide) hidx (take_of_bytesAt hval 8)] at q1
   have q2 := frame_write_val hm1 (o := 248) (n := 8)
-    (v := .loadx 0 4984 (.bin .mul .W64 five (.lit 4)) 8) (by decide) (by decide +kernel)
-  rw [bytes_loadx (by simp [hv]) (by decide) hidx s2] at q2
+    (v := .loadx 0 4984 (.bin .mul .W64 five (.lit 4)) 8) (by native_decide) (by native_decide)
+  rw [bytes_loadx (by simp [hv]) (by native_decide) hidx s2] at q2
   have q3 := frame_write_val hm1 (o := 256) (n := 4)
-    (v := .loadx 0 4992 (.bin .mul .W64 five (.lit 4)) 4) (by decide) (by decide +kernel)
-  rw [bytes_loadx (by simp [hv]) (by decide) hidx s3] at q3
+    (v := .loadx 0 4992 (.bin .mul .W64 five (.lit 4)) 4) (by native_decide) (by native_decide)
+  rw [bytes_loadx (by simp [hv]) (by native_decide) hidx s3] at q3
   have hcell : BytesAt st.data.dmem (r.off 240) v := by
     rw [split20 _ hv]
     exact BytesAt.cat q1 (BytesAt.cat q2 q3 (by simp [hv])) (by simp [hv])
   -- the spills
-  have h232 := frame_write_word hm1 (o := 232) (v := .reg .rax) (w := i.toUInt64) (by decide)
-    (by decide +kernel) hrax
-  have h264 := frame_write_word hm1 (o := 264) (v := five) (w := (5 * i).toUInt64) (by decide)
-    (by decide +kernel) hfive
-  have hF1 := Run.Frame.of_match r hpre hF hm1 hwf rfl (by decide +kernel)
-  have hK1 := hK.of_block hpre hx hE hm1 hwf (by decide +kernel)
+  have h232 := frame_write_word hm1 (o := 232) (v := .reg .rax) (w := i.toUInt64) (by native_decide)
+    (by native_decide) hrax
+  have h264 := frame_write_word hm1 (o := 264) (v := five) (w := (5 * i).toUInt64) (by native_decide)
+    (by native_decide) hfive
+  have hF1 := Run.Frame.of_match r hpre hF hm1 hwf rfl (by native_decide)
+  have hK1 := hK.of_block hpre hx hE hm1 hwf (by native_decide)
   obtain ⟨f1, f2, f3, f4⟩ := hf
   have hf1 : Fixed r st.data :=
     ⟨regIs_reg hm1 rfl f1, regIs_reg hm1 rfl f2, regIs_reg hm1 rfl f3, regIs_reg hm1 rfl f4⟩
@@ -343,7 +343,7 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     have hlt := (x.getD i 0).toNat_lt
     rw [hD]
     simp only [CmpOp.apply, low_W64]
-    rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
+    rw [ult_ofNat (by omega) (by native_decide), beq_ofNat (by omega) (by native_decide)]
     exact digit_cond _
   have hpc' := pc_cond hpc
   rw [hcond, labelAt r hp b11_in_code rfl] at hpc'
@@ -358,7 +358,7 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     refine blk r hp b13_in_code (List.cons_ne_nil _ _) run_b13 hwf2 (fun _ h ↦ nomatch h) hm2
       fun st2 hm3 hpc2 ↦ ?_
     have h152 := frame_write_val hm3 (o := 152) (n := 4)
-      (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 232 8))) (by decide) (by decide +kernel)
+      (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 232 8))) (by native_decide) (by native_decide)
     have e152 : (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32
         (.load 0 232 8))).eval (r.env st.data))) = be32 i.toUInt32 := by
       show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
@@ -371,16 +371,16 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
         (h : BytesAt st.data.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
       r.bytesAt_kept hpre hm3 hwf2 ho h hn
     have hK2 : Keep r x E i st2.data :=
-      ⟨Run.Frame.of_match r hpre hF1 hm3 hwf2 rfl (by decide +kernel),
-        hK1.of_block hpre hx hE hm3 hwf2 (by decide +kernel),
+      ⟨Run.Frame.of_match r hpre hF1 hm3 hwf2 rfl (by native_decide),
+        hK1.of_block hpre hx hE hm3 hwf2 (by native_decide),
         ⟨kept (by simp [NativeRustc.length_wordBytes]) h232
-          (by rw [NativeRustc.length_wordBytes]; decide +kernel),
+          (by rw [NativeRustc.length_wordBytes]; native_decide),
         kept (by simp [NativeRustc.length_wordBytes]) h264
-          (by rw [NativeRustc.length_wordBytes]; decide +kernel)⟩, h152⟩
+          (by rw [NativeRustc.length_wordBytes]; native_decide)⟩, h152⟩
     refine pc_at (a := r.pc b14Offset) (hpc2.trans rfl) (c14 (by omega) _ hK2
       ⟨regIs_reg hm3 rfl hbx, regIs_reg hm3 rfl hf1.1, regIs_reg hm3 rfl hf1.2.1,
         regIs_reg hm3 rfl hf1.2.2.1, regIs_reg hm3 rfl hf1.2.2.2⟩
-      (kept (by omega) hcell (by rw [hv]; decide +kernel)))
+      (kept (by omega) hcell (by rw [hv]; native_decide)))
 
 end
 

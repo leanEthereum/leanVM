@@ -39,11 +39,11 @@ theorem post7 {m0 mc m m' : MachineData} {j : Nat} {S : SState} {K : List UInt8}
   refine ⟨sg_of_match hm hK (by rw [hm.regs .X28 _ hx28]; exact hG.x28)
     (by rw [hm.regs .X19 _ hx19]; exact hG.x19)
     (same_trans hG.same hsm fun _ h ↦ h) hkst (fun p hp ↦ hm.kept hwf p (hG.keptc p hp)), ?_⟩
-  have w0 := bytesAt_write_load hm hb (by decide) c0 (bs := (K.drop 0).take 8)
-    (by simp [hKl]) (by decide) (by rw [baseStep0]; exact BytesAt.sliceF hK20 0 8)
-  have w1 := bytesAt_write_load hm hb (by decide) c1 (bs := (K.drop 8).take 8)
-    (by simp [hKl]) (by decide) (by rw [baseStep0]; exact BytesAt.sliceF hK20 8 8)
-  have w2 := bytesAt_write_val hm hb (by decide) c2
+  have w0 := bytesAt_write_load hm hb (by native_decide) c0 (bs := (K.drop 0).take 8)
+    (by simp [hKl]) (by native_decide) (by rw [baseStep0]; exact BytesAt.sliceF hK20 0 8)
+  have w1 := bytesAt_write_load hm hb (by native_decide) c1 (bs := (K.drop 8).take 8)
+    (by simp [hKl]) (by native_decide) (by rw [baseStep0]; exact BytesAt.sliceF hK20 8 8)
+  have w2 := bytesAt_write_val hm hb (by native_decide) c2
   have e2 : (List.range 4).map (byteOf (Sym.eval (Env.ofMachine m (regsStep m0))
       (.load 0 1912 8))) = (K.drop 16).take 4 := by
     apply List.ext_getElem (by simp [hKl])
@@ -51,7 +51,7 @@ theorem post7 {m0 mc m m' : MachineData} {j : Nat} {S : SState} {K : List UInt8}
     simp only [List.length_map, List.length_range] at h1
     rw [List.getElem_map, List.getElem_range]
     show byteOf ((Env.ofMachine m (regsStep m0)).load 0 1912 8) t = _
-    rw [byteOf_load (by omega) (by decide), baseStep0]
+    rw [byteOf_load (by omega) (by native_decide), baseStep0]
     have := hK20 (16 + t) (by omega)
     rw [addr_add_add] at this
     show ((m.dmem.get? (frA m0 + BitVec.ofNat 64 (1912 + t))).getD 0) = _

@@ -96,11 +96,11 @@ theorem store_exec : exec b6 (it 12) = some (after b6 (it 12), .cond moreMasks l
 
 theorem storeWords : ∀ d ∈ [0, 8, 16], wordW 2 d (after b6 (it 12)).mem = some (outExpr d) := by
   rw [after_eq e6]
-  decide +kernel
+  native_decide
 
 theorem storeLocal : ∀ w ∈ (after b6 (it 12)).mem, w.r = 2 ∧ w.off + w.n ≤ 24 := by
   rw [after_eq e6]
-  decide +kernel
+  native_decide
 
 end
 

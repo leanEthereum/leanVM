@@ -75,7 +75,7 @@ private theorem table_segment {l : Label} (hl : l ∈ NativeRustcVmX64.tableLabe
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hl
   have ht : vmX64ElfSpec.rodataSecs.length = NativeRustcVmX64.tableLabels.length := by
     simp [vmX64ElfSpec]
-  have ha : lay.rodataAddrs.length = NativeRustcVmX64.tableLabels.length := by decide
+  have ha : lay.rodataAddrs.length = NativeRustcVmX64.tableLabels.length := by native_decide
   have hlabel := placement.2.1 j (by omega : j < vmX64ElfSpec.rodataSecs.length)
   have he : vmX64ElfSpec.rodataSecs[j]'(by omega) =
       (NativeRustcVmX64.tableLabels[j], tableBytes NativeRustcVmX64.tableLabels[j]) := by
@@ -113,11 +113,11 @@ private theorem spans_eq : regions.map span =
 
 private theorem separated : (regions.map span).Pairwise separate := by
   rw [spans_eq, span_caller, wordsLen]
-  decide +kernel
+  native_decide
 
 private theorem bounded : (regions.map span).all (fun (a, n) => decide (a.toNat + n ≤ 2 ^ 64)) = true := by
   rw [spans_eq, span_caller, wordsLen]
-  decide +kernel
+  native_decide
 
 private def storeRegions : List Segment → DataMem
   | [] => {}
@@ -154,9 +154,9 @@ private theorem ctxAt : NativeVm.Entry.ContextAt memory ctx areas [] words pub :
     inMemory (x := context) (by simp [regions, caller])
   have readCtx (i : Nat) (hi : i < contextWords.length) :
       wordView memory (wd ctx i) = some contextWords[i] := wordView_of_wordsAt hctx hi
-  refine ⟨?_, readCtx 0 (by decide), readCtx 1 (by decide), readCtx 2 (by decide),
-    readCtx 3 (by decide), ?_, readCtx 8 (by decide), readCtx 9 (by decide),
-    by decide, by rw [wordsLen]; decide, by unfold Fits; decide, by decide, by decide⟩
+  refine ⟨?_, readCtx 0 (by native_decide), readCtx 1 (by native_decide), readCtx 2 (by native_decide),
+    readCtx 3 (by native_decide), ?_, readCtx 8 (by native_decide), readCtx 9 (by native_decide),
+    by native_decide, by rw [wordsLen]; native_decide, by unfold Fits; native_decide, by native_decide, by decide⟩
   · intro k hk
     rw [readCtx k (by simpa [contextWords, NativeVm.Entry.ctxWords] using hk)]
     rfl
@@ -172,8 +172,8 @@ private theorem entry : NativeVm.Entry.EntryPre memory ctx areas [] words pub :=
     inMemory (x := program) (by simp [regions, caller])
   have hwork := inMemory (x := work) (by simp [regions, caller])
   refine ⟨ctxAt, fun i h => (Nat.not_lt_zero i h).elim, fun _ hi => wordView_of_wordsAt hprog hi,
-    ?_, by decide, by unfold Fits; rw [wordsLen]; decide, by unfold Fits; decide, by simp,
-    by unfold Disj; rw [wordsLen]; decide, by unfold Disj; decide, by simp,
+    ?_, by native_decide, by unfold Fits; rw [wordsLen]; native_decide, by unfold Fits; native_decide, by simp,
+    by unfold Disj; rw [wordsLen]; native_decide, by unfold Disj; native_decide, by simp,
     by unfold Disj; rw [wordsLen]; decide⟩
   intro k hk
   have hword : NativeRustcVm.WordAt memory (wd areas.work k).toBitVec 0 := by
@@ -187,7 +187,7 @@ private theorem entry : NativeVm.Entry.EntryPre memory ctx areas [] words pub :=
       omega
     rw [NativeRustcVm.addr_add_add, hwork (8 * k + i) hwlen]
     have hzero : (NativeRustcVm.wordBytes 0)[i] = 0 := by
-      simp only [show NativeRustcVm.wordBytes 0 = List.replicate 8 0 by decide,
+      simp only [show NativeRustcVm.wordBytes 0 = List.replicate 8 0 by native_decide,
         List.getElem_replicate]
     exact congrArg some (Eq.trans (List.getElem_replicate hwlen) hzero.symm)
   rw [hword.wordView]
@@ -197,8 +197,8 @@ private theorem stack_at : HoldsAt memory stackStart stack.2 :=
   inMemory (x := stack) (by simp [regions])
 
 private theorem stackOk : StackOk state leanvmStackSizeX64 := by
-  refine ⟨by change leanvmStackSizeX64 ≤ rsp.toNat; decide,
-    by change rsp.toNat + 8 ≤ 2 ^ 64; decide, fun i hi => ?_⟩
+  refine ⟨by change leanvmStackSizeX64 ≤ rsp.toNat; native_decide,
+    by change rsp.toNat + 8 ≤ 2 ^ 64; native_decide, fun i hi => ?_⟩
   have hlen : stack.2.length = leanvmStackSizeX64 + 8 := congrArg Prod.snd span_stack
   have h := stack_at i (by rwa [hlen])
   change (memory.get? (stackStart + BitVec.ofNat 64 i)).isSome
@@ -233,10 +233,10 @@ private theorem got_caller {r : Span} (hr : r ∈ callerRegions ctx areas 0 word
       (List.mem_cons_of_mem _ (caller_span hr hp))
   · simp only [callerRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
-    · exact (hp (by decide)).elim
+    · exact (hp (by native_decide)).elim
     · exact Or.inr (Nat.zero_le _)
-    · exact (hp (by rw [wordsLen]; decide)).elim
-    · exact (hp (by decide)).elim
+    · exact (hp (by rw [wordsLen]; native_decide)).elim
+    · exact (hp (by native_decide)).elim
 
 private theorem pre :
     (NativeVm.Entry.EntryPre state.dmem (ctxOf state) areas ([] : List UInt8)
@@ -259,7 +259,7 @@ private theorem pre :
   have ⟨left, right, cross⟩ := List.pairwise_append.mp pair
   have ⟨gotPair, _, gotTables⟩ := List.pairwise_append.mp left
   have stackCaller := (List.pairwise_cons.mp right).1
-  refine ⟨entry, by decide, stackOk, ret_at, ?_, ?_, ?_⟩
+  refine ⟨entry, by native_decide, stackOk, ret_at, ?_, ?_, ?_⟩
   · intro l hl
     have ht := table_segment hl
     have hm := table_spans (List.mem_map_of_mem (f := fun l => ((label l).toBitVec, (tableBytes l).length)) hl)
@@ -315,7 +315,7 @@ public theorem hypotheses_hold_together :
     by change NativeVm.Entry.CountsOk areas 0 words.length
        unfold NativeVm.Entry.CountsOk
        rw [wordsLen]
-       decide,
+       native_decide,
     by unfold NativeVm.Entry.AreasOk; decide⟩
 
 /-- **The theorems of `VmAsm.X64.theorems_hold` apply on the witness.** Each field of the end

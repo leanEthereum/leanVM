@@ -81,8 +81,8 @@ private theorem load_ok (b : Bool) :
       S.reg .rbp = some (.load 1 0 8) ∧ S.reg .r12 = some (.load 1 8 8) ∧
       winWord S 0 8 (nextS b) ∧ winWord S 0 16 (.load 1 16 8) := by
   cases b
-  · dsimp only [loadB, cellOf]; rw [after_eq e23]; decide +kernel
-  · dsimp only [loadB, cellOf]; rw [after_eq e30]; decide +kernel
+  · dsimp only [loadB, cellOf]; rw [after_eq e23]; native_decide
+  · dsimp only [loadB, cellOf]; rw [after_eq e30]; native_decide
 
 private def preserved : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
@@ -96,10 +96,10 @@ private theorem mul_ok (b last : Bool) :
       S.reg (mulDst b last) = some (.reg .rax) ∧
       ∀ r ∈ preserved, r ≠ mulDst b last → S.reg r = some (.reg r) := by
   cases b <;> cases last
-  · dsimp only [mulB]; rw [after_eq e24]; decide +kernel
-  · dsimp only [mulB]; rw [after_eq e25]; decide +kernel
-  · dsimp only [mulB]; rw [after_eq e31]; decide +kernel
-  · dsimp only [mulB]; rw [after_eq e32]; decide +kernel
+  · dsimp only [mulB]; rw [after_eq e24]; native_decide
+  · dsimp only [mulB]; rw [after_eq e25]; native_decide
+  · dsimp only [mulB]; rw [after_eq e31]; native_decide
+  · dsimp only [mulB]; rw [after_eq e32]; native_decide
 
 private theorem store_ok (b : Bool) :
     let S := after (storeB b) (cellOf b)
@@ -109,8 +109,8 @@ private theorem store_ok (b : Bool) :
       winWord S 1 8 (.bin .xor .W64 (.reg (midReg b)) (.reg .r12)) ∧
       winWord S 1 16 (.bin .xor .W64 (.reg .rax) (.load 0 16 8)) := by
   cases b
-  · dsimp only [storeB, cellOf]; rw [after_eq e26]; decide +kernel
-  · dsimp only [storeB, cellOf]; rw [after_eq e33]; decide +kernel
+  · dsimp only [storeB, cellOf]; rw [after_eq e26]; native_decide
+  · dsimp only [storeB, cellOf]; rw [after_eq e33]; native_decide
 
 private theorem scaled_bit (scale : EW) {n : Nat} (hn : n < 64) :
     EW.scale ((1 : UInt64) <<< n.toUInt64) scale = scale * EW.ofNat (2 ^ n) := by
@@ -123,7 +123,7 @@ private theorem scaled_bit (scale : EW) {n : Nat} (hn : n < 64) :
 
 private theorem mask_value : ∀ b : Bool, ∀ n < 64,
     BinOp.apply .shl .W64 1#64 (if b then UnOp.apply .trunc .W32 (BitVec.ofNat 64 n) else BitVec.ofNat 64 n) =
-      ((1 : UInt64) <<< n.toUInt64).toBitVec := by decide +kernel
+      ((1 : UInt64) <<< n.toUInt64).toBitVec := by native_decide
 
 private theorem prefix_update (row : Array EW) {start outBit j i : Nat} (scale : EW) (hi : i < row.size) :
     (windowPrefix row start outBit (j + 1) scale).getD i 0 =
@@ -164,7 +164,7 @@ private theorem cell_wf (h : PreOk a s inst first claim rho m) (hb : Body m d)
   have hc : Mapped m.dmem (committedA m) 1536 := by
     rw [show committedA m = off (inputsA m) 1536 from (off_off ..).symm]
     exact mapped_off (row_ok h).1 (by decide : 1536 + 1536 ≤ rowsBytes)
-  refine frame_wf ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, frame_noWrap h.stack (by decide)⟩
+  refine frame_wf ⟨Mapped.keeps (frame_mapped h.stack (by native_decide)) hb.fr.kept, frame_noWrap h.stack (by native_decide)⟩
     ?_ (List.pairwise_pair.mpr ?_)
   · intro p hp
     rw [List.mem_singleton] at hp
@@ -189,7 +189,7 @@ private theorem cell_keep (h : PreOk a s inst first claim rho m) {f : Nat → EW
 private theorem word_keep (h : PreOk a s inst first claim rho m)
     (hs : SameOutside d.dmem d'.dmem (StackChanged m [0])) {o : Nat} (ho : o + 16 ≤ F + 8) {v : BitVec 64}
     (hw : frameWord m d o v) : frameWord m d' o v :=
-  keep_word h (hs.mono fun _ ↦ Or.inr) (by decide) ho (by simp) hw
+  keep_word h (hs.mono fun _ ↦ Or.inr) (by native_decide) ho (by simp) hw
 
 end
 
@@ -222,14 +222,14 @@ private theorem next_kmul (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s 
   have hbt := hb.frameBlock h.stack hwf ht hmid hfw
   have harg1 : reg t.data .rdi = mask.toBitVec := (ht.regs _ _ hdi).trans ha
   have harg2 : reg t.data .rsi = rhs.toBitVec := (ht.regs _ _ hsi).trans (by cases last <;> exact load_frame hw)
-  refine call_then hpt hmul (hbt.callStack h.stack (by decide)) fun u hu hsp ⟨hv, hs, hsv⟩ ↦ .done _ ?_
+  refine call_then hpt hmul (hbt.callStack h.stack (by native_decide)) fun u hu hsp ⟨hv, hs, hsv⟩ ↦ .done _ ?_
   rw [harg1, harg2, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at hv
   have hnext : mulOff b last + (mulB b last).length = (if last then storeOff b else mulOff b true) := by
-    cases b <;> cases last <;> decide +kernel
-  have hd : calleeSaved (mulDst b last) = true := by cases b <;> cases last <;> decide
-  exact ⟨by simpa only [Nat.add_assoc, hnext] using hu, call_body h hbt (by decide) hsv hsp hs, hv,
+    cases b <;> cases last <;> native_decide
+  have hd : calleeSaved (mulDst b last) = true := by cases b <;> cases last <;> native_decide
+  exact ⟨by simpa only [Nat.add_assoc, hnext] using hu, call_body h hbt (by native_decide) hsv hsp hs, hv,
     (hsv.1 _ hd).trans (ht.regs _ _ hdst), fun r hr hn ↦ (hsv.1 r hr).trans (ht.regs _ _ (hkeep r (mem_preserved hr) hn)),
-    (frame_stack_writes hwf ht hwr (by decide)).trans' (call_stack_writes h hbt (by decide) hs),
+    (frame_stack_writes hwf ht hwr (by native_decide)).trans' (call_stack_writes h hbt (by native_decide) hs),
     kept_trans (ht.kept hwf) hsv.2⟩
 
 private structure AtBit (b : Bool) (m d : MachineData) (row : Array EW) (start outBit len : Nat)
@@ -275,51 +275,51 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
   have hH : reg t.data .r12 = old.c1.toBitVec := (hm.regs _ _ hhi).trans
     (load_ofMachine (r := 1) (o := 8) (b := cell m i) rfl ho1)
   have hT : frameWord m t.data 8 old.c2.toBitVec := by
-    have hh := wordAt_write hm (r := 0) (o := 16) rfl (by decide) htop
+    have hh := wordAt_write hm (r := 0) (o := 16) rfl (by native_decide) htop
     change frameWord m t.data 8 (E.load 1 16 8) at hh
     rw [show E.load 1 16 8 = old.c2.toBitVec from load_ofMachine (r := 1) (o := 16) (b := cell m i) rfl ho2] at hh
     exact hh
   have hB : frameWord m t.data 0 (BitVec.ofNat 64 (outBit + (j + 1))) := by
-    have hh := wordAt_write hm (r := 0) (o := 8) rfl (by decide) hbit
+    have hh := wordAt_write hm (r := 0) (o := 8) rfl (by native_decide) hbit
     have hx : (nextS b).eval E = BitVec.ofNat 64 (outBit + (j + 1)) := by
       change reg st.data (bitReg b) + 1#64 = _
       rw [hi.bit, add_ofNat', Nat.add_assoc]
     rwa [hx] at hh
-  refine call_then hpt hmul (hbt.callStack h.stack (by decide)) fun u hpu hsp ⟨hk0, hs, hsv⟩ ↦ ?_
+  refine call_then hpt hmul (hbt.callStack h.stack (by native_decide)) fun u hpu hsp ⟨hk0, hs, hsv⟩ ↦ ?_
   rw [show reg t.data .rdi = mask.toBitVec from (hm.regs _ _ hdi).trans hv',
     show reg t.data .rsi = scale.c0.toBitVec from (hm.regs _ _ hsi).trans (load_frame hi.setup.lo),
     UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at hk0
-  have hu := call_body h hbt (by decide) hsv hsp hs
-  have hs0 := (frame_stack_writes hE hm hwr (by decide)).trans' (call_stack_writes h hbt (by decide) hs)
+  have hu := call_body h hbt (by native_decide) hsv hsp hs
+  have hs0 := (frame_stack_writes hE hm hwr (by native_decide)).trans' (call_stack_writes h hbt (by native_decide) hs)
   have hk := kept_trans (hm.kept hE) hsv.2
   have hstop : frameWord m u.data 80 (cell m (start + len)) := by
     have he : start + j + (len - j) = start + len := by omega
-    simpa only [he] using keep_word h (hs0.mono fun _ ↦ Or.inr) (by decide) (by decide) (by decide) hi.setup.stop
-  have hU1 := keep_word h (hs0.mono fun _ ↦ Or.inr) (by decide) (by decide) (by decide) hi.setup.hi
-  have hU2 := keep_word h (hs0.mono fun _ ↦ Or.inr) (by decide) (by decide) (by decide) hi.setup.top
-  have hsCall := call_stack_writes h (W := [0]) hbt (by decide) hs
-  have htU := word_keep h hsCall (by decide) hT
-  have hbU := word_keep h hsCall (by decide) hB
-  have hMask := (hsv.1 (maskReg b) (by cases b <;> decide)).trans ((hm.regs _ _ hmask).trans hv')
-  have hnext : startOff b + (loadB b).length = mulOff b false := by cases b <;> decide +kernel
+    simpa only [he] using keep_word h (hs0.mono fun _ ↦ Or.inr) (by native_decide) (by native_decide) (by native_decide) hi.setup.stop
+  have hU1 := keep_word h (hs0.mono fun _ ↦ Or.inr) (by native_decide) (by native_decide) (by native_decide) hi.setup.hi
+  have hU2 := keep_word h (hs0.mono fun _ ↦ Or.inr) (by native_decide) (by native_decide) (by native_decide) hi.setup.top
+  have hsCall := call_stack_writes h (W := [0]) hbt (by native_decide) hs
+  have htU := word_keep h hsCall (by native_decide) hT
+  have hbU := word_keep h hsCall (by native_decide) hB
+  have hMask := (hsv.1 (maskReg b) (by cases b <;> native_decide)).trans ((hm.regs _ _ hmask).trans hv')
+  have hnext : startOff b + (loadB b).length = mulOff b false := by cases b <;> native_decide
   refine (next_kmul hp hmul h b false (by simpa only [Nat.add_assoc, hnext] using hpu) hu hMask hU1).bind
     fun v ⟨hpv, hbv, hk1, hvprod, hvreg, hvs, hvk⟩ ↦ ?_
   have hvMask : reg v.data (maskReg b) = mask.toBitVec := by
-    rw [hvreg _ (by cases b <;> decide) (by cases b <;> decide)]; exact hMask
-  refine (next_kmul hp hmul h b true hpv hbv hvMask (word_keep h hvs (by decide) hU2)).bind
+    rw [hvreg _ (by cases b <;> native_decide) (by cases b <;> native_decide)]; exact hMask
+  refine (next_kmul hp hmul h b true hpv hbv hvMask (word_keep h hvs (by native_decide) hU2)).bind
     fun w ⟨hpw, hbw, hk2, hwprod, hwreg, hws, hwk⟩ ↦ ?_
   have keepR (r : Reg64) (hr : calleeSaved r = true) (h1 : r ≠ mulDst b false) (h2 : r ≠ mulDst b true) :
       reg w.data r = reg t.data r := (hwreg _ hr h2).trans ((hvreg _ hr h1).trans (hsv.1 _ hr))
-  have hwp : reg w.data (curReg b) = cell m i := (keepR _ (by cases b <;> rfl) (by cases b <;> decide) (by cases b <;> decide)).trans hR
+  have hwp : reg w.data (curReg b) = cell m i := (keepR _ (by cases b <;> rfl) (by cases b <;> native_decide) (by cases b <;> native_decide)).trans hR
   have hw0 : reg w.data (prodReg b) = (kmul mask scale.c0).toBitVec :=
-    (hwreg _ (by cases b <;> decide) (by cases b <;> decide)).trans (hvprod.trans hk0)
+    (hwreg _ (by cases b <;> native_decide) (by cases b <;> native_decide)).trans (hvprod.trans hk0)
   have hw1 : reg w.data (midReg b) = (kmul mask scale.c1).toBitVec := hwprod.trans hk1
-  have hwL := (keepR .rbp rfl (by cases b <;> decide) (by cases b <;> decide)).trans hL
-  have hwH := (keepR .r12 rfl (by cases b <;> decide) (by cases b <;> decide)).trans hH
+  have hwL := (keepR .rbp rfl (by cases b <;> native_decide) (by cases b <;> native_decide)).trans hL
+  have hwH := (keepR .r12 rfl (by cases b <;> native_decide) (by cases b <;> native_decide)).trans hH
   have hvws := hvs.trans' hws
-  have hwT := word_keep h hvws (by decide) htU
-  have hwB := word_keep h hvws (by decide) hbU
-  have hwStop := word_keep h hvws (by decide) hstop
+  have hwT := word_keep h hvws (by native_decide) htU
+  have hwB := word_keep h hvws (by native_decide) hbU
+  have hwStop := word_keep h hvws (by native_decide) hstop
   have hsAll : SameOutside st.data.dmem w.data.dmem (StackChanged m touched) :=
     hs0.trans' (hvws.mono fun _ hh ↦ hh.elim (fun ⟨p, hp, hq⟩ ↦ Or.inl
       ⟨p, List.mem_cons.mpr (Or.inl (List.mem_singleton.mp hp)), hq⟩) Or.inr)
@@ -335,14 +335,14 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
   have hn := row_noWrap h
   have hbound : 24 * i + 24 ≤ 1536 := by omega
   have hwrite {p : BitVec 64} (hh : Written W (after (storeB b) (cellOf b)) p) : InRange (cell m i) 24 p :=
-    inRange_of_touch (hn.sub hbound) (touch_of_written hW (r := 1) (lo := 0) rfl (by decide)
+    inRange_of_touch (hn.sub hbound) (touch_of_written hW (r := 1) (lo := 0) rfl (by native_decide)
       (fun p hp ↦ ⟨(hwr' p hp).1, Nat.zero_le _, (hwr' p hp).2⟩) hh)
   have hqs : SameOutside w.data.dmem q.data.dmem (InRange (cell m i) 24) :=
     fun p hp ↦ hq.get?_mem0 hW (fun hh ↦ hp (hwrite hh))
   have hqB := hbw.block h.stack hW hq hmid' fun p hh ↦
     ⟨rowR m, List.mem_cons_of_mem _ (by simp [openWrites]), in_rows h (off_in hn hbound (hwrite hh))⟩
   have hsum : EWAt q.data.dmem (cell m i) (old + prod) := by
-    have he := KeccakGkr.Match.ewAt_write hq (r := 1) (o := 0) (b := cell m i) (sz := 24) rfl (by decide) hsL hsH hsT
+    have he := KeccakGkr.Match.ewAt_write hq (r := 1) (o := 0) (b := cell m i) (sz := 24) rfl (by native_decide) hsL hsH hsT
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
     change EWAt q.data.dmem (off (cell m i) 0)
       (ewArg (reg w.data (prodReg b) ^^^ reg w.data .rbp) (reg w.data (midReg b) ^^^ reg w.data .r12)
@@ -374,17 +374,17 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
       cases b
       · exact label_of_infix hp b23_in_code rfl
       · exact label_of_infix hp b30_in_code rfl
-    have haf : storeOff b + (storeB b).length = doneOff b := by cases b <;> decide +kernel
+    have haf : storeOff b + (storeB b).length = doneOff b := by cases b <;> native_decide
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, hbase, hst, hlabel, Nat.add_assoc, haf] at hpq
     rwa [show BitVec.ofInt 64 24 = 24#64 from rfl, hcNext] at hpq
   have hstable : SameOutside st.data.dmem q.data.dmem (Changed m touched) :=
     (hsAll.mono fun _ ↦ Or.inr).trans' (hqs.mono fun _ hh ↦ Or.inl (off_in hn hbound hh))
   have hkw {o : Nat} {v : BitVec 64} (ho : o + 16 ≤ F + 8)
       (hm : ∀ p ∈ touched, p + 8 ≤ o + 8 ∨ o + 16 ≤ p) (hw : frameWord m st.data o v) :=
-    keep_word h hstable (by decide) ho hm hw
+    keep_word h hstable (by native_decide) ho hm hw
   refine .done _ ⟨?_, ⟨⟨hqB, (hq.regs _ _ hc').trans hcNext, ?_,
-      hkw (by decide) (by decide) hi.setup.lo, hkw (by decide) (by decide) hi.setup.hi,
-      hkw (by decide) (by decide) hi.setup.top⟩, (hq.regs _ _ hbit').trans (load_frame hwB), hrow'⟩,
+      hkw (by native_decide) (by native_decide) hi.setup.lo, hkw (by native_decide) (by native_decide) hi.setup.hi,
+      hkw (by native_decide) (by native_decide) hi.setup.top⟩, (hq.regs _ _ hbit').trans (load_frame hwB), hrow'⟩,
     hstable, kept_trans hk (kept_trans hvk (kept_trans hwk (hq.kept hW)))⟩
   · rw [hpc']
     by_cases hh : j + 1 = len
@@ -401,7 +401,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
       simp [hh, hne]
   · have he : start + (j + 1) + (len - (j + 1)) = start + j + (len - j) := by omega
     rw [he]
-    exact hkw (by decide) (by decide) hi.setup.stop
+    exact hkw (by native_decide) (by native_decide) hi.setup.stop
 
 public section
 

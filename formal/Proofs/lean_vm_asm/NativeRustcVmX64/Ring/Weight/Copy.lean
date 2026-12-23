@@ -45,7 +45,7 @@ private instance (t : Nat) : Decidable (PairCert t) := by
   infer_instance
 
 private theorem pair_cert (t : Nat) (ht : t < 18) : PairCert t :=
-  (show ∀ j : Fin 18, PairCert j.val from by decide +kernel) ⟨t, ht⟩
+  (show ∀ j : Fin 18, PairCert j.val from by native_decide) ⟨t, ht⟩
 
 private def LastCert (i : Nat) : Prop :=
   let S := after b10 (lastWin i)
@@ -59,21 +59,21 @@ private instance (i : Nat) : Decidable (LastCert i) := by
   infer_instance
 
 private theorem last_cert (i : Nat) (hi : i < 36) : LastCert i :=
-  (show ∀ j : Fin 36, LastCert j.val from by decide +kernel) ⟨i, hi⟩
+  (show ∀ j : Fin 36, LastCert j.val from by native_decide) ⟨i, hi⟩
 
 private theorem initCert : MidOk 1104 8 slots (after b7 stk) = true ∧ (after b7 stk).mem = [] ∧
     (after b7 stk).reg .rsi = some (.lit 24) ∧ (after b7 stk).reg .rcx = some (.lit 0) ∧
     (after b7 stk).reg .rdx = some evenCount ∧ (after b7 stk).reg .r15 = some (.reg .r15) ∧
-    LiveRegs (after b7 stk) := by unfold LiveRegs; decide +kernel
+    LiveRegs (after b7 stk) := by unfold LiveRegs; native_decide
 
 private theorem testCert : MidOk 1104 8 slots (after b9 stk) = true ∧ (after b9 stk).mem = [] ∧
     (after b9 stk).reg .rcx = some (.reg .rcx) ∧ (after b9 stk).reg .r15 = some (.reg .r15) ∧
-    LiveRegs (after b9 stk) := by unfold LiveRegs; decide +kernel
+    LiveRegs (after b9 stk) := by unfold LiveRegs; native_decide
 
 private theorem countMask {x : BitVec 64} (h : x.toNat ≤ 36) :
     BinOp.apply .and .W32 (UnOp.apply .trunc .W32 x) 62#64 = BitVec.ofNat 64 (2 * (x.toNat / 2)) := by
   have hw : x.toNat &&& 62 = 2 * (x.toNat / 2) :=
-    (show ∀ j : Fin 37, j.val &&& 62 = 2 * (j.val / 2) from by decide) ⟨x.toNat, by omega⟩
+    (show ∀ j : Fin 37, j.val &&& 62 = 2 * (j.val / 2) from by native_decide) ⟨x.toNat, by omega⟩
   apply BitVec.eq_of_toNat_eq
   simp only [BinOp.apply, UnOp.apply, toNat_low, toNat_ext, BitVec.toNat_and, BitVec.toNat_ofNat]
   simp only [Width.bits, Nat.mod_mod, show (62 : Nat) % 2 ^ 64 % 2 ^ 32 = 62 from rfl]
@@ -155,7 +155,7 @@ private theorem pairTurn (hp : Placed code k) (h : RingWeightPre m) {t : Nat} {s
       s'.pc = Host.addrOf (k + (if t + 1 = nR m / 2 then b9Offset else b8Offset)) ∧ PairInv m (t + 1) s'.data) s := by
   have hn : nR m ≤ 36 := h.2.1
   have hwf := wfWin (ret := 0) h I.frame (a := rPtr m) (n := 24 * nR m) h.2.2.1.1 h.2.2.1.2
-    (o := 48 * t) (k := 48) (by omega) (by decide)
+    (o := 48 * t) (k := 48) (by omega) (by native_decide)
   have hm : Match (E m s.data [(off (rPtr m) (48 * t), 48)] 0) (pairWin t) s.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨I.frame.frame.rsp_eval, I.rsi, ?_, trivial⟩ trivial trivial trivial
     exact I.live.r15.trans inputPtr.symm
@@ -203,7 +203,7 @@ private theorem lastCell (hp : Placed code k) (h : RingWeightPre m) {s : Machine
     Eventually (step1 Host.exe) (CopyDone m k) s := by
   have hn : nR m ≤ 36 := h.2.1
   have hwf := wfWin (ret := 0) h hc (a := rPtr m) (n := 24 * nR m) h.2.2.1.1 h.2.2.1.2
-    (o := 24 * i) (k := 24) (by omega) (by decide)
+    (o := 24 * i) (k := 24) (by omega) (by native_decide)
   have hm : Match (E m s.data [(off (rPtr m) (24 * i), 24)] 0) (lastWin i) s.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, hcx, ?_, trivial⟩ trivial trivial trivial
     exact live.r15.trans inputPtr.symm

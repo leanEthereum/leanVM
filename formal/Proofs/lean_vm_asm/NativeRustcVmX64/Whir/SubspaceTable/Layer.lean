@@ -75,7 +75,7 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   refine exec_at (hb5 hp) run_b5 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b5 ▸ b5_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by native_decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso := same_region_le hm1 hwf (r := 0) rfl le_rfl hw1
   have hlen : (initL d).length = 31 := initL_length d
@@ -167,7 +167,7 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   refine exec_at (hb8 hp) run_b8 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b8 ▸ b8_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by native_decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso := same_region_le hm1 hwf (r := 0) rfl le_rfl hw1
   have hlen : (initL (muOf m0 / 8 * 8 + s)).length = 31 := initL_length _

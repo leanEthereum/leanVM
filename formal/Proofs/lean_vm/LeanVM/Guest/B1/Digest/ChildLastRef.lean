@@ -147,7 +147,7 @@ theorem cclClaim_iff (ρ : CcName → E) (j : ℕ) :
         (ρ (.cell (claimCells * j + c))) := by
   rw [cclClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
     Cmd.satList_cons, Cmd.satList_unroll]
-  simp only [Cmd.Sat, Tm.eval, cclMark_eval, cclEntry, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide),
+  simp only [Cmd.Sat, Tm.eval, cclMark_eval, cclEntry, Tm.powC_eval ρ _ (show 1 ≤ claimCells by native_decide),
     Cmd.satList_cons, Cmd.satList_nil, and_true]
   exact and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)
 

@@ -28,7 +28,7 @@ theorem eq375 {s : Nat} (hs : s < 2 ^ 64) :
   · subst h; simp
   · have : BitVec.ofNat 64 s ≠ BitVec.ofNat 64 375 := fun h' ↦ by
       have := congrArg BitVec.toNat h'
-      simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt (show 375 < 2 ^ 64 by decide)]
+      simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs, Nat.mod_eq_of_lt (show 375 < 2 ^ 64 by native_decide)]
         at this
       exact h this
     simp [h, this]
@@ -94,7 +94,7 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
   have hval := r.sum_value (m := m) (fun _ ↦ 0) 0 hd hek
   have hF3 : r.Frame st.data := Run.Frame.of_enc_match r hpre hF hm1 hwf hsp3 hfw3
   have h216 : r.WordAt st.data 184 (UInt64.ofBitVec r.outPtr) :=
-    r.bytesAt_kept_enc hpre hm1 hwf (o := 184) (by rw [NativeRustc.length_wordBytes]; decide)
+    r.bytesAt_kept_enc hpre hm1 hwf (o := 184) (by rw [NativeRustc.length_wordBytes]; native_decide)
       hSp.2.1 (by rw [NativeRustc.length_wordBytes]; exact hnw216)
   have hlt : ((digits E).map UInt8.toNat).sum < 2 ^ 64 := by
     rw [← hval]
@@ -130,7 +130,7 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     have hlay : [r.key.layer.toUInt8] = bytesOf r.m0.dmem r.keyPtr 1 :=
       layer_byte (by simp [Hasher.length_bytesOf])
     refine .done _ (Or.inr ⟨digits E, hcw, (hpc2.trans ((hp.label label_4_at).trans (by
-      rw [show label_4Offset = b7Offset by decide]; rfl))), length_digits E, fun b hb ↦ ?_, hF4,
+      rw [show label_4Offset = b7Offset by native_decide]; rfl))), length_digits E, fun b hb ↦ ?_, hF4,
       ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩)
     · rw [digits_eq_map] at hb
       obtain ⟨t, -, rfl⟩ := List.mem_map.mp hb
@@ -139,7 +139,7 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     · intro i hi
       rw [length_digits] at hi
       have hb := bytesAt_write_tz hm2 h0 (o := 8 + i) (n := 1) (hfr _ (by omega)) (w := .W8) rfl
-        (by decide) (r' := 0) (o' := 1560 + i) (hdig i hi) (bs := [digitAt E i]) rfl (by decide)
+        (by native_decide) (r' := 0) (o' := 1560 + i) (hdig i hi) (bs := [digitAt E i]) rfl (by native_decide)
         (by
           intro j hj
           obtain rfl : j = 0 := by simpa using hj
@@ -149,22 +149,22 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
       rw [show (digits E)[i] = digitAt E i by simp [digits_eq_map]]
       exact this
-    · have := keep (o := 352) (by rw [NativeRustc.length_wordBytes]; decide)
+    · have := keep (o := 352) (by rw [NativeRustc.length_wordBytes]; native_decide)
         (by rw [NativeRustc.length_wordBytes]; exact n352) hSp.2.2.2.1
       rwa [ofBitVec_eq_toNat] at this
-    · have := keep (o := 184) (by rw [NativeRustc.length_wordBytes]; decide)
+    · have := keep (o := 184) (by rw [NativeRustc.length_wordBytes]; native_decide)
         (by rw [NativeRustc.length_wordBytes]; exact noWriteIn_mono n180 (by omega) (by omega))
         hSp.2.1
       rwa [ofBitVec_eq_toNat] at this
-    · have := keep (o := 192) (by rw [NativeRustc.length_wordBytes]; decide)
+    · have := keep (o := 192) (by rw [NativeRustc.length_wordBytes]; native_decide)
         (by rw [NativeRustc.length_wordBytes]; exact n192) hSp.2.2.1
       rwa [ofBitVec_eq_toNat] at this
     · exact keep (o := 7) (by simp) (by simpa using n7) hSp.2.2.2.2.1
     · rw [hlay]
-      exact bytesAt_write_tz hm2 h0 (o := 160) (n := 1) (hfr _ (by decide)) (w := .W8) rfl
-        (by decide) (r' := 5) (o' := 0) h160 (bs := bytesOf r.m0.dmem r.keyPtr 1)
-        (by simp [Hasher.length_bytesOf]) (by decide) (bytesAt_add_zero (r.key_at0 hpre hF))
-    · have hb := frame_write_val hm2 h0 (o := 144) (n := 4) (hfr _ (by decide))
+      exact bytesAt_write_tz hm2 h0 (o := 160) (n := 1) (hfr _ (by native_decide)) (w := .W8) rfl
+        (by native_decide) (r' := 5) (o' := 0) h160 (bs := bytesOf r.m0.dmem r.keyPtr 1)
+        (by simp [Hasher.length_bytesOf]) (by native_decide) (bytesAt_add_zero (r.key_at0 hpre hF))
+    · have hb := frame_write_val hm2 h0 (o := 144) (n := 4) (hfr _ (by native_decide))
         (v := .un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))) h144
       rwa [show (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32 (.load 5 16 4))).eval
         (r.encEnv m (fun _ ↦ 0) 0))) = be32 r.key.leaf from
@@ -173,7 +173,7 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     · exact keep (o := 180) (by simp [length_be32]) (by
         simpa [length_be32] using noWriteIn_mono n180 (o' := 180) (n' := 4) (by omega) (by omega))
         hSp.2.2.2.2.2.2
-    · have hb := frame_write_val hm2 h0 (o := 152) (n := 8) (hfr _ (by decide))
+    · have hb := frame_write_val hm2 h0 (o := 152) (n := 8) (hfr _ (by native_decide))
         (v := .un .bswap .W64 (.load 5 8 8)) h152
       rwa [show (List.range 8).map (byteOf ((Sym.un .bswap .W64 (.load 5 8 8)).eval
         (r.encEnv m (fun _ ↦ 0) 0))) = be64 r.key.tree from
@@ -189,7 +189,7 @@ theorem tail_spec (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     simp only [hs, decide_false, Bool.not_false, ↓reduceIte] at hpc
     have hnone : codeword E = none := by simp [codeword, hs]
     refine pc_at (a := r.pc b39Offset) (by rw [hpc]; exact (hp.label label_24_at).trans (by
-      rw [show label_24Offset = b39Offset by decide]; rfl)) ?_
+      rw [show label_24Offset = b39Offset by native_decide]; rfl)) ?_
     exact Eventually.mono (none_exit r hp hpre hF3 h216) fun st' h ↦ Or.inl ⟨hnone, h⟩
 
 end

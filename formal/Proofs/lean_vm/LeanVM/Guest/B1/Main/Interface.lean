@@ -90,9 +90,9 @@ is read: a word whose `y` limb is nonzero gets the exponent of its low limb. -/
 /-- On at most `2^63` words, the search is `addressIndex?`. -/
 theorem gLog_gen_pow {e : ℕ} (he : e < 2 ^ 34) : gLog (gen ^ e) = e := by
   unfold gLog
-  rw [indexSearch_eq (by decide), Value.gen_pow_eq_ofK, limb_ofK]
+  rw [indexSearch_eq (by native_decide), Value.gen_pow_eq_ofK, limb_ofK]
   simp only [Fin.isValue, Fin.val_zero, ↓reduceIte]
-  rw [(gLog?_spec (κ := 34) (by decide) (i := ⟨e, he⟩)).mpr rfl]
+  rw [(gLog?_spec (κ := 34) (by native_decide) (i := ⟨e, he⟩)).mpr rfl]
   rfl
 
 /-- The digest of two cells, their limbs its four words (`digestFromHalves`). -/

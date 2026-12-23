@@ -91,7 +91,7 @@ theorem ladder_b31 (hp : Placed code k)
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same h.lay (h.same_in hc.fr mem_lay)
   let env := Env.ofMachine st [(base m0 560, 560), (m0.regs.X1.toBitVec, 24)]
   have hwf : env.WF :=
-    Env.wf_of ⟨⟨fun i hi ↦ hc.fr.kept _ (frame_mapped h.wt.1 (by rw [stack_eq]; decide) i hi),
+    Env.wf_of ⟨⟨fun i hi ↦ hc.fr.kept _ (frame_mapped h.wt.1 (by rw [stack_eq]; native_decide) i hi),
         base_noWrap (by omega)⟩,
       ⟨fun i hi ↦ hlin.1 i (by omega), NativeRustcVm.NoWrap.mono hlin.2.1 (by omega)⟩, trivial⟩
       (List.pairwise_pair.mpr (by
@@ -100,8 +100,8 @@ theorem ladder_b31 (hp : Placed code k)
         unfold Apart at this ⊢
         omega))
   have hm : Match env ladS st :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.wt.1 (by rw [stack_eq]; decide) rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.wt.1 (by rw [stack_eq]; native_decide) rfl, rfl,
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by rw [hc.fr.sp]; simp [Sym.eval])
       ⟨by show (st.regs.getXReg .X23).toBitVec = _; rw [hc.x23]; simp [Sym.eval], trivial⟩
       trivial trivial trivial
@@ -113,25 +113,25 @@ theorem ladder_b31 (hp : Placed code k)
   have hk31 := b31_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk31 run_b31 hwf hm fun st1 hm1 hc1 ↦ ?_
   have hf1 : VFr m0 st1.data := Fr.ofBlockW hc.fr hm hm1 hwf rfl rfl (by simp) rfl
-    (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm1 (by decide) (fun _ h ↦ by cases h))
+    (by rw [stack_eq]; native_decide) h.hN slots_le
+    (writeOk_of (F := 560) (slots := slots) (wr := []) hm1 (by native_decide) (fun _ h ↦ by cases h))
   have hs1 : SameOutside st.dmem st1.data.dmem (InRange (base m0 560) 560) :=
-    NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ written_r0 hwf rfl (by decide) hh
+    NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ written_r0 hwf rfl (by native_decide) hh
   have hc1' : Common a s layout cs m0 st1.data := hc.keep
-    (hc.toBatch.keep h hf1 (N' := 0) (by rw [stack_eq]; decide)
+    (hc.toBatch.keep h hf1 (N' := 0) (by rw [stack_eq]; native_decide)
       (NativeRustcVm.SameOutside.mono hs1 fun _ hh ↦ .inr hh) (hm1.kept hwf))
-    (fw_block' hm1 hwf rfl [8, 16, 24, 32, 40, 48] rfl (by decide) hc.fw)
+    (fw_block' hm1 hwf rfl [8, 16, 24, 32, 40, 48] rfl (by native_decide) hc.fw)
     (fun r hr ↦ by
       simp only [commonRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl <;> exact Match.reg_eq hm hm1 rfl rfl)
   have hwb : FW st1.data.dmem m0 (basisWords layout cs m0) := by
-    have w104 := fw_write (m0 := m0) hm1 rfl (o := 104) (by decide) (v := .reg .X20) (by decide)
-    have w112 := fw_write (m0 := m0) hm1 rfl (o := 112) (by decide) (v := .reg .X26) (by decide)
-    have w120 := fw_write (m0 := m0) hm1 rfl (o := 120) (by decide) (v := .ptr 1 0) (by decide)
-    have w128 := fw_write (m0 := m0) hm1 rfl (o := 128) (by decide) (v := .load 0 16 8) (by decide)
-    have w136 := fw_write (m0 := m0) hm1 rfl (o := 136) (by decide) (v := .load 0 24 8) (by decide)
-    have w144 := fw_write (m0 := m0) hm1 rfl (o := 144) (by decide) (v := .load 0 32 8) (by decide)
-    have w152 := fw_write (m0 := m0) hm1 rfl (o := 152) (by decide) (v := .reg .X25) (by decide)
+    have w104 := fw_write (m0 := m0) hm1 rfl (o := 104) (by native_decide) (v := .reg .X20) (by native_decide)
+    have w112 := fw_write (m0 := m0) hm1 rfl (o := 112) (by native_decide) (v := .reg .X26) (by native_decide)
+    have w120 := fw_write (m0 := m0) hm1 rfl (o := 120) (by native_decide) (v := .ptr 1 0) (by native_decide)
+    have w128 := fw_write (m0 := m0) hm1 rfl (o := 128) (by native_decide) (v := .load 0 16 8) (by native_decide)
+    have w136 := fw_write (m0 := m0) hm1 rfl (o := 136) (by native_decide) (v := .load 0 24 8) (by native_decide)
+    have w144 := fw_write (m0 := m0) hm1 rfl (o := 144) (by native_decide) (v := .load 0 32 8) (by native_decide)
+    have w152 := fw_write (m0 := m0) hm1 rfl (o := 152) (by native_decide) (v := .reg .X25) (by native_decide)
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (st.regs.getXReg .X20).toBitVec) at w104
     change NativeRustcVm.WordAt _ _ (st.regs.getXReg .X26) at w112
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (m0.regs.X1.toBitVec + 0#64)) at w120
@@ -149,10 +149,10 @@ theorem ladder_b31 (hp : Placed code k)
     exact FW.cons w104 (FW.cons w112 (FW.cons w120 (FW.cons w128 (FW.cons w136 (FW.cons w144
       (FW.cons w152 (FW.nil _ _)))))))
   have hclaim : NativeRustcVm.EWAt st1.data.dmem (loc m0 80) (claimOf s layout target cs value) := by
-    have hh := fw_ew_write (m0 := m0) hm1 rfl (o := 80) (by decide)
+    have hh := fw_ew_write (m0 := m0) hm1 rfl (o := 80) (by native_decide)
       (x := .bin .eor .W64 (.load 0 160 8) (.reg .X29))
       (y := .bin .eor .W64 (.load 0 168 8) (.reg .X24))
-      (z := .bin .eor .W64 (.load 0 176 8) (.reg .X19)) (by decide) (by decide) (by decide)
+      (z := .bin .eor .W64 (.load 0 176 8) (.reg .X19)) (by native_decide) (by native_decide) (by native_decide)
     sym_simp at hh
     change NativeRustcVm.EWAt st1.data.dmem (loc m0 80)
       ⟨UInt64.ofBitVec (env.load 0 160 8 ^^^ (st.regs.getXReg .X29).toBitVec),
@@ -169,11 +169,11 @@ theorem ladder_b31 (hp : Placed code k)
     (rv hm1 (r := .X22) rfl).trans (by change UInt64.ofBitVec (env.load 1 16 8) = _; rw [hl16])
   have hx2 : st1.data.regs.X2 = m0.regs.X2 := (rv hm1 (r := .X2) (v := .reg .X21) rfl).trans hb.x21
   have hp1 : LadderPre st1.data := by
-    refine ⟨h.rodataAt (fun _ hq ↦ outs_outsF hq) hf1 (by rw [stack_eq]; decide), ?_, ?_⟩
-    · rw [hx0]; exact h.loc_readable hf1 (by decide)
-    · rw [hx0]; exact h.loc_rodata (by decide)
-  refine Fr.leafIn (N' := 0) (lo := 304) (n := 160) hf1 h.hN (by rw [stack_eq]; decide)
-    (by decide) (fun _ h ↦ by cases h) (by decide) h.ctx.frame_outs hlad hc1 hp1
+    refine ⟨h.rodataAt (fun _ hq ↦ outs_outsF hq) hf1 (by rw [stack_eq]; native_decide), ?_, ?_⟩
+    · rw [hx0]; exact h.loc_readable hf1 (by native_decide)
+    · rw [hx0]; exact h.loc_rodata (by native_decide)
+  refine Fr.leafIn (N' := 0) (lo := 304) (n := 160) hf1 h.hN (by rw [stack_eq]; native_decide)
+    (by native_decide) (fun _ h ↦ by cases h) (by native_decide) h.ctx.frame_outs hlad hc1 hp1
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hh ↦
       hh.elim (fun hh ↦ .inr (.inl (by change InRange (loc m0 304) 160 _; rw [← hx0]; exact hh)))
         .inl, hq.2.2⟩) fun m2 hf2 hq2 hcs2 ↦ ?_
@@ -186,14 +186,14 @@ theorem ladder_b31 (hp : Placed code k)
     · rwa [hx0] at hh
     · exact absurd hh (by unfold InRange; change ¬(_ < 0); omega)
   have hc2 : Common a s layout cs m0 m2 :=
-    hc1'.win h hf2 (by decide) (by decide) hch' hsv.2.2 fun r hr ↦ hcs2 _ (by
+    hc1'.win h hf2 (by native_decide) (by native_decide) hch' hsv.2.2 fun r hr ↦ hcs2 _ (by
       simp only [commonRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl <;> rfl)
-  have hwb2 := fw_win h hf1 (o' := 304) (n' := 160) (by decide) hch'
+  have hwb2 := fw_win h hf1 (o' := 304) (n' := 160) (by native_decide) hch'
     (fun p hp ↦ by
       simp only [basisWords, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) hwb
-  have hclaim2 := claim_win h hf1 (by decide) (by decide) hch' hclaim
+  have hclaim2 := claim_win h hf1 (by native_decide) (by native_decide) hch' hclaim
   obtain ⟨hwf2, hm2⟩ := h.frame_env hf2
   have hk32 := b32_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk32 run_b32 hwf2 hm2 fun st3 hm3 hc3 ↦ ?_

@@ -30,8 +30,8 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
       (fun s ↦ (OInv m0 0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset)) ∨
         (Done m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kinvStack ≤ subspaceTableStack := by decide
+  have hF : 864 ≤ subspaceTableStack := by native_decide
+  have hkle : 864 + kinvStack ≤ subspaceTableStack := by native_decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
   have hmu := hI.hmu
@@ -51,7 +51,7 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
   have hall : ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 768 :=
     b9_keeps.2
   rw [after_eq run_b9] at hall
-  have hfr1 := hfr.of_block hm hm1 hwf rfl hb9.1 (r := 0) rfl (by decide)
+  have hfr1 := hfr.of_block hm hm1 hwf rfl hb9.1 (r := 0) rfl (by native_decide)
     (fun w hw ↦ ⟨(hall w hw).1, (hall w hw).2.2⟩)
     (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 768) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
@@ -93,7 +93,7 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
     b10_keeps.2
   rw [after_eq run_b10] at hall2
   have hb10 := after_eq run_b10 ▸ b10_keeps
-  have hfr3 := hfr2.of_block hm2 hm3 hwf2 rfl hb10.1 (r := 0) rfl (by decide)
+  have hfr3 := hfr2.of_block hm2 hm3 hwf2 rfl hb10.1 (r := 0) rfl (by native_decide)
     (fun w hw ↦ ⟨(hall2 w hw).1, (hall2 w hw).2.2⟩)
     (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 288) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
@@ -109,10 +109,10 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
       (fun w hw ↦ ⟨(hall2 w hw).1, .inr (by rw [hol]; have := (hall2 w hw).2.1; omega)⟩) hout2
   have htab : WordsAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 272)
       (pairWords (tableAt (muOf m0) 0)) := by
-    have w0 := Match.wordAt_write hm3 (r := 0) (o := 272) rfl (by decide) (v := .reg .X25)
-      (by decide)
-    have w1 := Match.wordAt_write hm3 (r := 0) (o := 280) rfl (by decide) (v := .reg .X0)
-      (by decide)
+    have w0 := Match.wordAt_write hm3 (r := 0) (o := 272) rfl (by native_decide) (v := .reg .X25)
+      (by native_decide)
+    have w1 := Match.wordAt_write hm3 (r := 0) (o := 280) rfl (by native_decide) (v := .reg .X0)
+      (by native_decide)
     have e25' : UInt64.ofBitVec ((Sym.reg .X25).eval env2) = 1 := e25
     have e0 : UInt64.ofBitVec ((Sym.reg .X0).eval env2) = kinv 1 := hinv
     rw [e25'] at w0

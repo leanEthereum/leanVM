@@ -80,21 +80,21 @@ theorem update_pre_seed (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m)
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off 1560) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, show reg m .rdi = r.off 1560 from h0, show reg m .rsi = r.seedPtr from h1]
-  have hN : updateStack ≤ finalizeStack := by decide
-  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 (a := 1560) (n := 344) (by decide)
+  have hN : updateStack ≤ finalizeStack := by native_decide
+  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 (a := 1560) (n := 344) (by native_decide)
   obtain ⟨sm, snw, sA⟩ := r.pre_seed hpre
   refine ⟨r.stackOk hpre hc hN, r.rcAt hpre hc hN, hh, m1, w1, fun i hi ↦ hc.2.2.2 _ (sm i hi),
-    snw, r.apart_off_ext hpre (a := 1560) (n := 344) (by decide) sA,
-    r.apart_off_below hpre hc (a := 1560) (n := 344) (by decide) hN,
-    r.apart_below hpre hc hN sA, r.apart_rc hpre (a := 1560) (n := 344) (by decide), ?_⟩
-  apply r.gotAt hpre hc hN (by decide)
+    snw, r.apart_off_ext hpre (a := 1560) (n := 344) (by native_decide) sA,
+    r.apart_off_below hpre hc (a := 1560) (n := 344) (by native_decide) hN,
+    r.apart_below hpre hc hN sA, r.apart_rc hpre (a := 1560) (n := 344) (by native_decide), ?_⟩
+  apply r.gotAt hpre hc hN (by native_decide)
   intro l hl p hp
   have hl' : l ∈ ["memcpy", "memset"] := by
     simp only [List.mem_singleton] at hl
     simp [hl]
   simp only [List.mem_singleton] at hp
   subst hp
-  exact r.got_apart_off hpre hl' (a := 1560) (n := 344) (by decide)
+  exact r.got_apart_off hpre hl' (a := 1560) (n := 344) (by native_decide)
 
 omit [Host] in
 /-- **After `Hasher::update(hasher, PK.seed, 20)`**. -/
@@ -120,22 +120,22 @@ theorem stage3 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     ⟨hR.rbx.trans (eval_ptr' 528).symm, hR.r15.trans (eval_ptr' 1560).symm,
       trivial⟩ fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
-  have hR1 := hR.of_block hpre hm1 hwf1 (by decide) rfl rfl (by decide) (by decide)
+  have hR1 := hR.of_block hpre hm1 hwf1 (by native_decide) rfl rfl (by native_decide) (by native_decide)
   have h0 : Run.RegIs st1.data .rdi (r.off 1560) := (hm1.regs .rdi _ rfl).trans (eval_ptr' 1560)
   have h1 : Run.RegIs st1.data .rsi r.seedPtr :=
     ((hm1.regs .rsi _ rfl).trans (load_word' hR.keep.seed)).trans (ptrWord _)
-  have h2 : (reg st1.data .rdx).toNat = 20 := regIs_toNat' (hm1.regs .rdx _ rfl) (by decide)
+  have h2 : (reg st1.data .rdx).toNat = 20 := regIs_toNat' (hm1.regs .rdx _ rfl) (by native_decide)
   have hH1 : Keccak.HasherHolds (bytesOf st1.data.dmem (r.off 1560) 344) [] := by
-    have hmap := (r.frame_mapped hpre hF.2.2.2 (a := 1560) (n := 344) (by decide)).1
-    have := bytesOf_eq (r.bytesAt_kept hpre hm1 hwf1 (by rw [Hasher.length_bytesOf]; decide)
-      (Hasher.bytesAt_bytesOf hmap) (by rw [Hasher.length_bytesOf]; decide)) (Hasher.length_bytesOf _ _ _)
+    have hmap := (r.frame_mapped hpre hF.2.2.2 (a := 1560) (n := 344) (by native_decide)).1
+    have := bytesOf_eq (r.bytesAt_kept hpre hm1 hwf1 (by rw [Hasher.length_bytesOf]; native_decide)
+      (Hasher.bytesAt_bytesOf hmap) (by rw [Hasher.length_bytesOf]; native_decide)) (Hasher.length_bytesOf _ _ _)
     rw [this]
     exact hH
   refine Eventually.bind (Spec.apply hc.2.2.1 hpc1.1
     (update_pre_seed hpre hc1 h0 h1 h2 ⟨_, hH1⟩)) fun st2 h' ↦ ?_
   obtain ⟨hU, hout, hS⟩ := update_out_seed h0 h1 h2 h'.2.2
-  refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by decide) (by decide) hout,
-    hR1.of_call hpre hc1 hS (by decide) (by decide) (by decide) (by decide) (Or.inl (by decide)) hout, ?_⟩
+  refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by native_decide) (by native_decide) hout,
+    hR1.of_call hpre hc1 hS (by native_decide) (by native_decide) (by native_decide) (by native_decide) (Or.inl (by native_decide)) hout, ?_⟩
   · rw [h'.1, hpc1.2]
     exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b44_next
   · have := hU _ hH1

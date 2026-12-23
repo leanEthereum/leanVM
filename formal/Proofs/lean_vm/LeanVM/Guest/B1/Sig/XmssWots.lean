@@ -113,7 +113,7 @@ theorem kWalk_chain {pre : Nat → List UInt8} {P : PublicParameter} {key : Leaf
         littleEndianBytes 20 (Id.run (chainWalk (m := Id) keccakF1600 P key i d n x))
   | 0, _, x => rfl
   | n + 1, hn, x => by
-    have hs := chainWalk_succ P key i d n x (Nat.lt_of_lt_of_le (show d + n < 3 by omega) (by decide))
+    have hs := chainWalk_succ P key i d n x (Nat.lt_of_lt_of_le (show d + n < 3 by omega) (by native_decide))
     have hl : (pre (d + n) ++ littleEndianBytes 20
         (Id.run (chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
       rw [hpre (d + n) (by omega)]

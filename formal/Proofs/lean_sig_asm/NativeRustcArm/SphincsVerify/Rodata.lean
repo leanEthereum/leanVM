@@ -2,6 +2,7 @@ module
 
 public import NativeRustcArm.SphincsVerify.Basic
 public import Bridge.NativeRustcArm.Code.Sphincs
+public meta import Bridge.NativeRustcArm.Code.Sphincs
 
 /-!
 # `FRAME` in rustc's data
@@ -21,6 +22,6 @@ open NativeRustc
 /-- `FRAME` is what rustc's data holds at its label. -/
 public theorem frame_data : dataAt frameLabel NativeRustcArm.Sphincs.rodata =
     some NativeRustc.Sphincs.frame := by
-  decide +kernel
+  native_decide
 
 end NativeRustcArm.SphincsVerifyProof

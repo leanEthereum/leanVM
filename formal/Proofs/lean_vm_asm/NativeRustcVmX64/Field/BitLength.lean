@@ -72,7 +72,7 @@ theorem eval_bitS {s : Nat} (hs : s < 64) (v : Sym) :
     (bitS s v).eval env = asmB s (v.eval env) := by
   simp only [bitS, Sym.eval, SBool.eval, eval_shrS env hs, eq_zero_apply, asmB]
   by_cases h : v.eval env >>> s = 0 <;> simp only [h, decide_true, decide_false, Bool.not_true,
-    Bool.not_false, ite_true, ite_false, Bool.false_eq_true] <;> decide
+    Bool.not_false, ite_true, ite_false, Bool.false_eq_true] <;> native_decide
 
 omit [Labels] in
 theorem step_eq (s : Nat) (n v : BitVec 64) :
@@ -91,12 +91,12 @@ theorem asmB_cases (s : Nat) (v : BitVec 64) :
 
 /-- **The return value is the transcription's.** -/
 theorem eval_blS : blS.eval env = NativeRustcVm.Field.bitLength (env.regs .rdi) := by
-  simp only [blS, Sym.eval, SBool.eval, eval_stepS env (show 32 < 64 by decide),
-    eval_stepS env (show 16 < 64 by decide), eval_stepS env (show 8 < 64 by decide),
-    eval_stepS env (show 4 < 64 by decide), eval_stepS env (show 2 < 64 by decide),
-    eval_bitS env (show 32 < 64 by decide), eval_bitS env (show 16 < 64 by decide),
-    eval_bitS env (show 8 < 64 by decide), eval_bitS env (show 4 < 64 by decide),
-    eval_bitS env (show 2 < 64 by decide), ult_two, ult_one, NativeRustcVm.Field.bitLength,
+  simp only [blS, Sym.eval, SBool.eval, eval_stepS env (show 32 < 64 by native_decide),
+    eval_stepS env (show 16 < 64 by native_decide), eval_stepS env (show 8 < 64 by native_decide),
+    eval_stepS env (show 4 < 64 by native_decide), eval_stepS env (show 2 < 64 by native_decide),
+    eval_bitS env (show 32 < 64 by native_decide), eval_bitS env (show 16 < 64 by native_decide),
+    eval_bitS env (show 8 < 64 by native_decide), eval_bitS env (show 4 < 64 by native_decide),
+    eval_bitS env (show 2 < 64 by native_decide), ult_two, ult_one, NativeRustcVm.Field.bitLength,
     step_eq]
   generalize env.regs .rdi = x
   generalize asmStep 2 (asmStep 4 (asmStep 8 (asmStep 16 (asmStep 32 x)))) = v5
@@ -112,7 +112,7 @@ theorem eval_blS : blS.eval env = NativeRustcVm.Field.bitLength (env.regs .rdi) 
   by_cases h1 : v5 >>> 1 = 0 <;> by_cases h0 : v5 = 0 <;>
     simp only [asmStep, h1, h0, decide_true, decide_false, Bool.not_true, Bool.not_false,
       ite_true, ite_false, ne_eq, not_false_eq_true] <;>
-    decide
+    native_decide
 
 end
 

@@ -120,7 +120,7 @@ private theorem deg_cond (d : Nat) (hd : d ≤ 2) (x y : BitVec 64) :
         (if !CmpOp.apply .ult .W64 (BitVec.ofNat 64 d) 3#64 then 1#64 else 0#64))) 0#64) =
       decide (d = 0) := by
   simp only [CmpOp.apply.eq_1, BinOp.apply.eq_4, low8_merge]
-  interval_cases d <;> decide
+  interval_cases d <;> native_decide
 
 /-- Unsigned `ja`: neither the carry flag nor the zero flag is set. -/
 private theorem above (x y : BitVec 64) :
@@ -138,7 +138,7 @@ private theorem above (x y : BitVec 64) :
 /-- `b3`'s columns' address for a degree `d ≤ 2`. -/
 theorem deg_lt3 (d : Nat) (hd : d ≤ 2) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 d) (BitVec.ofNat 64 3) = true := by
-  interval_cases d <;> decide
+  interval_cases d <;> native_decide
 
 /-- `test x, x` for `je`: `x = 0`. -/
 theorem test_self (x : BitVec 64) :
@@ -233,8 +233,8 @@ structure Core (f : FormW) (m0 : MachineData) (i : Nat) (st : MachineData) : Pro
 theorem Core.mono {f : FormW} {m0 st st' : MachineData} {i : Nat} (h : Core f m0 i st)
     (hb : Body m0 192 SS slots 0 0 st') (hf : FSame m0 st st' 64 88)
     (he : ∀ r ∈ keepCore, reg st' r = reg st r) : Core f m0 i st' :=
-  ⟨hb, h.lt, hf.word (by decide) (by decide) h.out, hf.word (by decide) (by decide) h.t,
-    hf.word (by decide) (by decide) h.n, (he .r12 (by simp [keepCore])).trans h.r12,
+  ⟨hb, h.lt, hf.word (by native_decide) (by native_decide) h.out, hf.word (by native_decide) (by native_decide) h.t,
+    hf.word (by native_decide) (by native_decide) h.n, (he .r12 (by simp [keepCore])).trans h.r12,
     (he .r13 (by simp [keepCore])).trans h.r13, (he .r14 (by simp [keepCore])).trans h.r14,
     (he .r15 (by simp [keepCore])).trans h.r15⟩
 
@@ -310,7 +310,7 @@ theorem Facts.apart {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i o n : Na
     (hi : i < f.size) (hon : o + n ≤ termBytes) (hn : 0 < n) :
     NativeRustcVm.Apart (fb m0) (192 + 8) (off (tt m0) (termBytes * i + o)) n := by
   have ha : NativeRustcVm.Apart (tt m0) (termBytes * f.size) (stackBelow m0 192) (192 + 8) :=
-    Transcript.apart_frame hF.toff hF.stack.1 (show 192 ≤ SS by decide)
+    Transcript.apart_frame hF.toff hF.stack.1 (show 192 ≤ SS by native_decide)
   have hnw : (tt m0).toNat + termBytes * f.size ≤ 2 ^ 64 := hF.tr.2
   simp only [termBytes] at hon ha hnw ⊢
   unfold NativeRustcVm.Apart at ha ⊢
@@ -352,7 +352,7 @@ theorem finish (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f
     (hsum : sumRegs st.data = f.evaluate (row m0)) :
     Eventually (step1 Host.exe) (Post f m0) st := by
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   let o := reg m0 .rdi
   let env := Env.ofMachine st.data [(fb m0, 200), (o, 24)]
   have hwf : env.WF := Arrays.wf_two (stackOk_mono hS h192) hb.kept ⟨
@@ -370,11 +370,11 @@ theorem finish (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f
   have hb' : Body m0 192 SS slots o 24 st.data :=
     ⟨hb.rsp, hb.frame, hb.regs, fun p h ↦ hb.same p (fun h' ↦
       h'.elim (Arrays.not_inRange_zero _) (fun h'' ↦ h (.inr h''))), hb.kept⟩
-  have hb1 := body_of_store (r := 1) hb' hwf hm hm1 hkeep (by decide) rfl hw (fun _ h ↦ h)
+  have hb1 := body_of_store (r := 1) hb' hwf hm hm1 hkeep (by native_decide) rfl hw (fun _ h ↦ h)
     (fun p hp ↦ (slots_ok p hp).2)
   have hval : EWAt st1.data.dmem o (f.evaluate (row m0)) := by
     rw [← hsum]
-    have hv := Arrays.ewAt_of_writes hm1 (r := 1) (o := 0) (b := o) (sz := 24) rfl (by decide) h0 h1 h2
+    have hv := Arrays.ewAt_of_writes hm1 (r := 1) (o := 0) (b := o) (sz := 24) rfl (by native_decide) h0 h1 h2
     change EWAt st1.data.dmem (o + 0#64) (sumRegs st.data) at hv
     rwa [BitVec.add_zero] at hv
   have hwf1 := hb1.wf (vars := fun _ ↦ 0) (ret := 0) hS h192
@@ -394,7 +394,7 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) st := by
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   have hb := hI.body
   let ret7 := (Host.addrOf (k + b7Offset + b7.length)).toBitVec
   have hwf := hb.wf (vars := fun _ ↦ 0) (ret := ret7) hS h192
@@ -406,7 +406,7 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
   have hx : reg st1.data .rdx = fb m0 + 40#64 := (hm1.regs .rdx _ hdx).trans hI.r12
   have hf1 : FSame m0 st.data st1.data 8 200 :=
     fsame_of_writes hwf hm1 le_rfl fun w hw' ↦ ⟨(hw w hw').1, Or.inl (hw w hw').2⟩
-  have hsz : 192 + ewMulStack ≤ SS := by decide
+  have hsz : 192 + ewMulStack ≤ SS := by native_decide
   have hlocal : ∀ p, InRange (reg st1.data .rdi) 24 p → InRange (fb m0) 40 p := by
     intro p h
     rw [hd] at h
@@ -414,21 +414,21 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
       have hN := Transcript.frame_noWrap hS h192
       change (fb m0).toNat + 200 ≤ 2 ^ 64 at hN
       change (fb m0).toNat + 40 ≤ 2 ^ 64
-      omega) (by decide)
-  refine Arrays.Body.callEW hmul hb hS hsz (by decide) (L := 40) (by decide)
+      omega) (by native_decide)
+  refine Arrays.Body.callEW hmul hb hS hsz (by native_decide) (L := 40) (by native_decide)
     (fun p hp ↦ ⟨by have := (slots_ok p hp).1; omega, (slots_ok p hp).2⟩) hwf hb.mid_match hm1
-    hpc1 hk hsp (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by decide)⟩) ?_
+    hpc1 hk hsp (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by native_decide)⟩) ?_
     (fun p h ↦ .inl (hlocal p h)) (fun p _ ↦ Arrays.not_inRange_zero _) fun st2 hpc2 hb2 hprod hsv hch ↦ ?_
   · intro hR hk1 hstack
     rw [EWMulPre, hd, hs, hx]
     exact ⟨hstack,
-      Arrays.ewArgOk_local hS hsz (by decide) (by decide) hR hk1,
-      Arrays.ewArgOk_local hS hsz (by decide) (by decide) hR hk1,
-      Arrays.ewArgOk_local hS hsz (by decide) (by decide) hR hk1⟩
+      Arrays.ewArgOk_local hS hsz (by native_decide) (by native_decide) hR hk1,
+      Arrays.ewArgOk_local hS hsz (by native_decide) (by native_decide) hR hk1,
+      Arrays.ewArgOk_local hS hsz (by native_decide) (by native_decide) hR hk1⟩
   have hR : rspOf st1.data = fb m0 := by
     change st1.data.regs.get64 .rsp = _
     rw [hm1.regs .rsp _ hsp]; simp [Sym.eval]
-  have hf2 : FSame m0 st.data st2.data 64 112 := hf1.mono (by decide) (by decide) |>.trans (by
+  have hf2 : FSame m0 st.data st2.data 64 112 := hf1.mono (by native_decide) (by native_decide) |>.trans (by
     intro o hlo hhi
     have hN := Transcript.frame_noWrap hS h192
     have ho : (fb m0).toNat + o < 2 ^ 64 := by
@@ -449,8 +449,8 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
       simp only [keepInner, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
     exact (hsv.1 r hc).trans (e1 r hr)
-  rw [hd, hs, hx, NativeRustcVm.ewOf_of_ewAt (hf1.ew (o := 112) (by decide) (by decide) hI.product),
-    NativeRustcVm.ewOf_of_ewAt (hf1.ew (o := 40) (by decide) (by decide) hI.entry)] at hprod
+  rw [hd, hs, hx, NativeRustcVm.ewOf_of_ewAt (hf1.ew (o := 112) (by native_decide) (by native_decide) hI.product),
+    NativeRustcVm.ewOf_of_ewAt (hf1.ew (o := 40) (by native_decide) (by native_decide) hI.entry)] at hprod
   have hP : FAt m0 st2.data 16 (part (row m0) (f[i]'hI.lt) (j + 1)) := by
     rw [part_succ _ _ hI.jlt]
     exact hprod
@@ -462,9 +462,9 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
   have hd3 := hm3.dmem_eq (Env.wf_nil _) (mem_of_keepsAll hk8)
   have e3 := regs_eq_of (match_nil _) hm3 hkr8
   have hf3 := hf2.trans (FSame.of_eq hd3)
-  have hcore := hI.toCore.mono hb3 (hf3.mono le_rfl (by decide)) fun r hr ↦
+  have hcore := hI.toCore.mono hb3 (hf3.mono le_rfl (by native_decide)) fun r hr ↦
     (e3 r hr).trans (e2 r (by simp only [keepCore, keepInner, List.mem_cons] at hr ⊢; tauto))
-  have hst3 := hf3.ew (o := 88) (by decide) (by decide) hI.stored
+  have hst3 := hf3.ew (o := 88) (by native_decide) (by native_decide) hI.stored
   have hacc : FAt m0 st3.data 16 (part (row m0) (f[i]'hI.lt) (j + 1)) := by
     change EWAt st3.data.dmem _ _
     rw [hd3]; exact hP
@@ -483,7 +483,7 @@ theorem mul_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX6
   obtain ⟨hy, hn⟩ := pc_cond hpc3
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs] at hy hn
   rw [show st2.data.regs.get64 .rbp = reg st.data .rbp from e2 .rbp (by simp [keepInner]),
-    hI.rbp, hcnt, beq_ofNat (by omega) (by decide)] at hy hn
+    hI.rbp, hcnt, beq_ofNat (by omega) (by native_decide)] at hy hn
   by_cases hlast : (f[i]'hI.lt).cols.size = j + 1
   · refine .done _ (.inl ⟨(hy (by simp [hlast])).trans (lbl_8 hp), hcore, hst3, ?_⟩)
     rw [← part_size, hlast]
@@ -504,7 +504,7 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) st := by
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   have hb := hI.body
   have hi := hI.lt
   have hdeg := deg_le hF hb hi
@@ -516,22 +516,22 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
   let env := Env.ofMachine st.data [(fb m0, 200), (p, 2)]
   have hfit : 2 + 2 * j + 2 ≤ termBytes := by unfold termBytes; omega
   have hwf : env.WF := Arrays.wf_two (stackOk_mono hS h192) hb.kept
-    (hF.sub hb hi hfit) (hF.apart hi hfit (by decide))
+    (hF.sub hb hi hfit) (hF.apart hi hfit (by native_decide))
   have hm : Match env colS st.data := match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨hb.rsp, Transcript.known_ptr rfl hI.rbx, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf nofun hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hk, hkr, hw, hcopy, hrax⟩ := after_eq run_b9 ▸ b9_facts
   have hb1 := hb.of_frame hS h192 hwf hm hm1 hk (fun w hw' ↦ ⟨(hw w hw').1, (hw w hw').2.2⟩)
-    (by decide) slots_ok
+    (by native_decide) slots_ok
   have hf1 : FSame m0 st.data st1.data 64 112 :=
-    fsame_of_writes hwf hm1 (by decide) fun w hw' ↦ ⟨(hw w hw').1, .inr (hw w hw').2.1⟩
+    fsame_of_writes hwf hm1 (by native_decide) fun w hw' ↦ ⟨(hw w hw').1, .inr (hw w hw').2.1⟩
   have e1 := regs_eq_of hm hm1 hkr
-  have hcore := hI.toCore.mono hb1 (hf1.mono le_rfl (by decide)) fun r hr ↦
+  have hcore := hI.toCore.mono hb1 (hf1.mono le_rfl (by native_decide)) fun r hr ↦
     e1 r (by simp only [keepCore, keepInner, List.mem_cons] at hr ⊢; tauto)
-  have hsum := hf1.ew (o := 88) (by decide) (by decide) hI.stored
+  have hsum := hf1.ew (o := 88) (by native_decide) (by native_decide) hI.stored
   have hP : FAt m0 st1.data 112 (part (row m0) (f[i]'hi) j) := by
-    have h := Arrays.ewAt_of_writes hm1 (r := 0) (o := 112) (b := fb m0) (sz := 200) rfl (by decide)
-      (hcopy 0 (by decide)) (hcopy 8 (by decide)) (hcopy 16 (by decide))
+    have h := Arrays.ewAt_of_writes hm1 (r := 0) (o := 112) (b := fb m0) (sz := 200) rfl (by native_decide)
+      (hcopy 0 (by native_decide)) (hcopy 8 (by native_decide)) (hcopy 16 (by native_decide))
     rw [Arrays.eval_load, Arrays.eval_load, Arrays.eval_load, ← Arrays.ewOf_loads] at h
     exact (NativeRustcVm.ewOf_of_ewAt hI.acc) ▸ h
   have hcol : env.load 1 0 2 = BitVec.ofNat 64 c := by
@@ -555,12 +555,12 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
         (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i (j + 1) s.data)) s := by
     intro s hpc' hB he hF' hentry
     exact mul_step hp hmul hF hpc'
-      ⟨hcore.mono hB (hF'.mono le_rfl (by decide)) (fun r hr ↦ he r (by
+      ⟨hcore.mono hB (hF'.mono le_rfl (by native_decide)) (fun r hr ↦ he r (by
         simp only [keepCore, keepInner, List.mem_cons] at hr ⊢; tauto)),
-      hF'.ew (o := 88) (by decide) (by decide) hsum,
+      hF'.ew (o := 88) (by native_decide) (by native_decide) hsum,
       (he .rbx (by simp [keepInner])).trans ((e1 .rbx (by simp [keepInner])).trans hI.rbx),
       (he .rbp (by simp [keepInner])).trans ((e1 .rbp (by simp [keepInner])).trans hI.rbp),
-      hj, hF'.ew (o := 112) (by decide) (by decide) hP, hentry⟩
+      hj, hF'.ew (o := 112) (by native_decide) (by native_decide) hP, hentry⟩
   by_cases hin : c < (reg m0 .r8).toNat
   · have hpc2 := (hy (by simpa using hin)).trans (lbl_6 hp)
     obtain ⟨⟨hrm, hrn⟩, hro⟩ := hF.row
@@ -579,8 +579,8 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
     refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 hwf2 nofun hpc2 hm2 fun st2 hm3 hpc3 ↦ ?_
     obtain ⟨hk6, hkr6, hw6, hcp⟩ := after_eq run_b6 ▸ b6_facts
     have hb2 := hb1.of_frame hS h192 hwf2 hm2 hm3 hk6
-      (fun w wh ↦ ⟨(hw6 w wh).1, (hw6 w wh).2.2.trans (by decide)⟩) (by decide) slots_ok
-    have hf2 : FSame m0 st1.data st2.data 64 136 := fsame_of_writes hwf2 hm3 (by decide)
+      (fun w wh ↦ ⟨(hw6 w wh).1, (hw6 w wh).2.2.trans (by native_decide)⟩) (by native_decide) slots_ok
+    have hf2 : FSame m0 st1.data st2.data 64 136 := fsame_of_writes hwf2 hm3 (by native_decide)
       fun w wh ↦ ⟨(hw6 w wh).1, .inl (hw6 w wh).2.2⟩
     have hew : ewOf st1.data.dmem a = (row m0).getD c 0 := by
       rw [Arrays.elem_of_apart hb1.same hS hrn hro (Arrays.apart_zero _ _) Arrays.noWrap_zero hin]
@@ -588,9 +588,9 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
     simp only [PcOk] at hpc3
     refine toMul (hpc3.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b6_next]))) hb2
       (regs_eq_of hm2 hm3 hkr6) hf2 ?_
-    have h := Arrays.ewAt_of_writes hm3 (r := 0) (o := 40) (b := fb m0) (sz := 200) rfl (by decide)
+    have h := Arrays.ewAt_of_writes hm3 (r := 0) (o := 40) (b := fb m0) (sz := 200) rfl (by native_decide)
       (u := .load 1 0 8) (v := .load 1 8 8) (w := .load 1 16 8)
-      (hcp 0 (by decide)) (hcp 8 (by decide)) (hcp 16 (by decide))
+      (hcp 0 (by native_decide)) (hcp 8 (by native_decide)) (hcp 16 (by native_decide))
     rw [Arrays.eval_load, Arrays.eval_load, Arrays.eval_load, ← Arrays.ewOf_loads] at h
     change EWAt st2.data.dmem (fb m0 + 40#64) (ewOf st1.data.dmem (a + 0#64)) at h
     rwa [BitVec.add_zero, hew] at h
@@ -599,15 +599,15 @@ theorem inner_step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVm
     refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf2 nofun hpc2 hb1.mid_match fun st2 hm3 hpc3 ↦ ?_
     obtain ⟨hk10, hkr10, hw10, hcp⟩ := after_eq run_b10 ▸ b10_facts
     have hb2 := hb1.of_frame hS h192 hwf2 hb1.mid_match hm3 hk10
-      (fun w wh ↦ ⟨(hw10 w wh).1, (hw10 w wh).2.2.trans (by decide)⟩) (by decide) slots_ok
-    have hf2 : FSame m0 st1.data st2.data 64 136 := fsame_of_writes hwf2 hm3 (by decide)
+      (fun w wh ↦ ⟨(hw10 w wh).1, (hw10 w wh).2.2.trans (by native_decide)⟩) (by native_decide) slots_ok
+    have hf2 : FSame m0 st1.data st2.data 64 136 := fsame_of_writes hwf2 hm3 (by native_decide)
       fun w wh ↦ ⟨(hw10 w wh).1, .inl (hw10 w wh).2.2⟩
     simp only [PcOk] at hpc3
     refine toMul (hpc3.trans (lbl_7 hp)) hb2 (regs_eq_of hb1.mid_match hm3 hkr10) hf2 ?_
     rw [getD_of_ge (by rwa [size_row])]
-    exact Arrays.ewAt_of_writes hm3 (r := 0) (o := 40) (b := fb m0) (sz := 200) rfl (by decide)
+    exact Arrays.ewAt_of_writes hm3 (r := 0) (o := 40) (b := fb m0) (sz := 200) rfl (by native_decide)
       (u := .lit 0) (v := .lit 0) (w := .lit 0)
-      (hcp 0 (by decide)) (hcp 8 (by decide)) (hcp 16 (by decide))
+      (hcp 0 (by native_decide)) (hcp 8 (by native_decide)) (hcp 16 (by native_decide))
 
 /-- Save the sum, read term `i`, and start the inner loop only for a nonzero degree. -/
 theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts f m0) {i : Nat}
@@ -615,7 +615,7 @@ theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Fac
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + b3Offset) ∧ AtEnd f m0 i s.data) ∨
       (s.pc = Host.addrOf (k + b9Offset) ∧ Inner f m0 i 0 s.data)) st := by
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   have hb := hO.body
   have hi := hO.lt
   have ht := hF.term hb hi
@@ -623,7 +623,7 @@ theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Fac
   have hsub := hF.sub hb hi (o := 0) (n := termBytes) (by simp)
   let env := Env.ofMachine st.data [(fb m0, 200), (off (tt m0) (termBytes * i + 0), termBytes)]
   have hwf : env.WF := Arrays.wf_two (stackOk_mono hS h192) hb.kept hsub
-    (hF.apart hi (by simp) (by decide))
+    (hF.apart hi (by simp) (by native_decide))
   have h72 : env.load 0 72 8 = tt m0 := Arrays.load_word hO.t
   have halias : termAddr.eval env = env.base 1 + BitVec.ofInt 64 0 := by
     rw [show env.base 1 = off (tt m0) (termBytes * i + 0) from rfl, Transcript.ofInt_zero64, BitVec.add_zero]
@@ -637,16 +637,16 @@ theorem outer_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Fac
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial ⟨halias, trivial⟩
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf nofun hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hk, hkr, hw, hw', hv0, hv1, hv2, hcop, hrbp, hrbx⟩ := after_eq run_b4 ▸ b4_facts
-  have hb1 := hb.of_frame hS h192 hwf hm hm1 hk hw (by decide) slots_ok
-  have hf1 : FSame m0 st.data st1.data 64 88 := fsame_of_writes hwf hm1 (by decide) hw'
+  have hb1 := hb.of_frame hS h192 hwf hm hm1 hk hw (by native_decide) slots_ok
+  have hf1 : FSame m0 st.data st1.data 64 88 := fsame_of_writes hwf hm1 (by native_decide) hw'
   have hcore := hO.toCore.mono hb1 hf1 (regs_eq_of hm hm1 hkr)
   have hstored : FAt m0 st1.data 88 (sumAcc f (row m0) i) := by
     rw [← hO.sum]
-    exact Arrays.ewAt_of_writes hm1 (r := 0) (o := 88) (b := fb m0) (sz := 200) rfl (by decide)
+    exact Arrays.ewAt_of_writes hm1 (r := 0) (o := 88) (b := fb m0) (sz := 200) rfl (by native_decide)
       (u := .reg .rsi) (v := .reg .rdx) (w := .reg .rcx) hv0 hv1 hv2
   have hcoef : FAt m0 st1.data 16 (f[i]'hi).coeff := by
-    have h := Arrays.ewAt_of_writes hm1 (r := 0) (o := 16) (b := fb m0) (sz := 200) rfl (by decide)
-      (hcop 0 (by decide)) (hcop 8 (by decide)) (hcop 16 (by decide))
+    have h := Arrays.ewAt_of_writes hm1 (r := 0) (o := 16) (b := fb m0) (sz := 200) rfl (by native_decide)
+      (hcop 0 (by native_decide)) (hcop 8 (by native_decide)) (hcop 16 (by native_decide))
     rw [Arrays.eval_load, Arrays.eval_load, Arrays.eval_load, ← Arrays.ewOf_loads] at h
     exact (NativeRustcVm.ewOf_of_ewAt ht.coeff) ▸ h
   have hdeg16 : (f[i]'hi).cols.size < 2 ^ 16 := by omega
@@ -693,7 +693,7 @@ theorem end_step (hp : Placed code k) {f : FormW} {m0 : MachineData} (hF : Facts
     Eventually (step1 Host.exe) (fun s ↦ Post f m0 s ∨
       (s.pc = Host.addrOf (k + b4Offset) ∧ Outer f m0 (i + 1) s.data)) st := by
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   have hb := hA.body
   have hi := hA.lt
   have hwf := hb.wf (vars := fun _ ↦ 0) (ret := 0) hS h192
@@ -738,7 +738,7 @@ theorem evaluate_spec (hp : Placed code k)
   intro m0 hpre
   have hF := Facts.of_pre hpre
   have hS := hF.stack
-  have h192 : 192 ≤ SS := by decide
+  have h192 : 192 ≤ SS := by native_decide
   rw [lbl_entry hp]
   have hwf := frame_wf (m0 := m0) (m := m0) (vars := fun _ ↦ 0) (ret := 0) (stackOk_mono hS h192)
     fun _ h ↦ h
@@ -758,11 +758,11 @@ theorem evaluate_spec (hp : Placed code k)
     intro S' st hE hm2
     obtain ⟨hw, hregs, hmem, hsp, hout, ht, hn, hsi, hdx, hcx⟩ := hE
     have w0 := Arrays.wordAt_of_write hm2 (r := 0) (o := 64) (b := fb m0) (sz := 200)
-      (v := .reg .rdi) rfl (by decide) hout
+      (v := .reg .rdi) rfl (by native_decide) hout
     have w1 := Arrays.wordAt_of_write hm2 (r := 0) (o := 72) (b := fb m0) (sz := 200)
-      (v := .reg .rsi) rfl (by decide) ht
+      (v := .reg .rsi) rfl (by native_decide) ht
     have w2 := Arrays.wordAt_of_write hm2 (r := 0) (o := 80) (b := fb m0) (sz := 200)
-      (v := .reg .rdx) rfl (by decide) hn
+      (v := .reg .rdx) rfl (by native_decide) hn
     refine ⟨Body.of_entry hS h192 hm2 hsp hw hregs hmem, w0, w1, w2, ?_⟩
     unfold sumRegs
     rw [show reg st.data .rsi = _ from hm2.regs .rsi _ hsi, show reg st.data .rdx = _ from hm2.regs .rdx _ hdx,

@@ -128,7 +128,7 @@ theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSK
     (Nat.add_le_add_right (Nat.mul_le_mul_left _ he) _)
 
 theorem vkLoop_fs : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
-  rw [fs_idx (j := idx% «verify_keccak_loop0») (by decide +kernel)]; decide +kernel
+  rw [fs_idx (j := idx% «verify_keccak_loop0») (by native_decide)]; native_decide
 
 /-- **The layers' pack loops**: `352` words per iteration and their frame, at most `352`. -/
 theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L1_loop0»],
@@ -137,12 +137,12 @@ theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», f
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
-  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L0_loop0») (by decide +kernel)
-      (by decide +kernel) (by decide +kernel),
-      by rw [fs_idx (j := idx% «keccak_layer__L0_loop0») (by decide +kernel)]; decide +kernel⟩
-  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L1_loop0») (by decide +kernel)
-      (by decide +kernel) (by decide +kernel),
-      by rw [fs_idx (j := idx% «keccak_layer__L1_loop0») (by decide +kernel)]; decide +kernel⟩
+  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L0_loop0») (by native_decide)
+      (by native_decide) (by native_decide),
+      by rw [fs_idx (j := idx% «keccak_layer__L0_loop0») (by native_decide)]; native_decide⟩
+  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L1_loop0») (by native_decide)
+      (by native_decide) (by native_decide),
+      by rw [fs_idx (j := idx% «keccak_layer__L1_loop0») (by native_decide)]; native_decide⟩
 
 /-- **The layers' remainder loops**: `76` words per iteration and their frame, at most `76`. -/
 theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn_idx% «keccak_layer__L1_loop1»],
@@ -151,20 +151,20 @@ theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
-  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L0_loop1») (by decide +kernel)
-      (by decide +kernel) (by decide +kernel),
-      by rw [fs_idx (j := idx% «keccak_layer__L0_loop1») (by decide +kernel)]; decide +kernel⟩
-  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)
-      (by decide +kernel) (by decide +kernel),
-      by rw [fs_idx (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)]; decide +kernel⟩
+  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L0_loop1») (by native_decide)
+      (by native_decide) (by native_decide),
+      by rw [fs_idx (j := idx% «keccak_layer__L0_loop1») (by native_decide)]; native_decide⟩
+  · exact ⟨loop_totalLeOn_at (j := idx% «keccak_layer__L1_loop1») (by native_decide)
+      (by native_decide) (by native_decide),
+      by rw [fs_idx (j := idx% «keccak_layer__L1_loop1») (by native_decide)]; native_decide⟩
 
 /-- The layers' frames: `keccak_layer__L1` (the first) at most `2058`, `keccak_layer__L0` at most
 `2360`. -/
 theorem layer_fs : LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L1» ≤ 2058 ∧
     LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L0» ≤ 2360 := by
-  rw [fs_idx (j := idx% «keccak_layer__L1») (by decide +kernel),
-    fs_idx (j := idx% «keccak_layer__L0») (by decide +kernel)]
-  decide +kernel
+  rw [fs_idx (j := idx% «keccak_layer__L1») (by native_decide),
+    fs_idx (j := idx% «keccak_layer__L0») (by native_decide)]
+  native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

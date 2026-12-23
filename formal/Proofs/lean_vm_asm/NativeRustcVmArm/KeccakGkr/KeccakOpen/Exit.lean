@@ -36,7 +36,7 @@ theorem return_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
   obtain ⟨hwf, hmatch⟩ := match_body h hb
   refine exec_at (b36_in_code.trans hp.1 (by simp [b36])) e36 hwf hpc hmatch fun z hz hpcz ↦ ?_
   obtain ⟨hsaved, hx30, hdm⟩ := hb.saved hz hwf
-    (List.mem_map.mpr ⟨(360, .X30), by simp [slots], rfl⟩) (by decide +kernel) rfl
+    (List.mem_map.mpr ⟨(360, .X30), by simp [slots], rfl⟩) (by native_decide) rfl
   have hx0 : z.data.regs.X0 = st.data.regs.X0 := UInt64.toBitVec_inj.mp (hz.regs .X0 _ rfl)
   refine .done _ ⟨?_, hx0.trans hret, ?_, ?_, hsaved⟩
   · simp only [PcOk] at hpcz
@@ -56,7 +56,7 @@ theorem reject (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
       KeccakOpenPost a s inst first claim iw m0 z.data) st := by
   refine exec_at (b35_in_code.trans hp.1 (by simp [b35])) e35 (Env.wf_nil _) hpc
     (match_nil _) fun z hz hpcz ↦ ?_
-  have hb' := hb.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by decide)
+  have hb' := hb.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by native_decide)
   refine return_run hp h (hpcz.trans (by rw [Nat.add_assoc, b35_next])) hb' ?_ ?_
   · rw [hnone]
     exact UInt64.toBitVec_inj.mp (hz.regs .X0 _ rfl)

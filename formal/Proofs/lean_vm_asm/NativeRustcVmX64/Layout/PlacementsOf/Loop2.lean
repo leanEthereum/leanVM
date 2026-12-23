@@ -123,8 +123,8 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st 
     apply BitVec.eq_of_toNat_eq
     rw [toNat_off (by have := q.isLt; omega)]
     omega
-  have hb2 : B m0 8 st2.data := hb1.of_written hF.stack (by decide) hwf hm2 hok17 (L := 4304)
-    (by decide) slots_ge slots_le fun q h ↦ by
+  have hb2 : B m0 8 st2.data := hb1.of_written hF.stack (by native_decide) hwf hm2 hok17 (L := 4304)
+    (by native_decide) slots_ge slots_le fun q h ↦ by
       obtain ⟨x, hx, rfl⟩ := hwr q h
       rw [off_off]
       exact Or.inr (hF.part_low (o := 2624 + 8 * c + x) (l := 1) (by omega)
@@ -143,7 +143,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 108) {st 
     have := off_inj (b := fb m0) (N := 4360) hF.fnw (by omega) (by omega) he
     omega
   have hnew : WordAt st2.data.dmem (off (fb m0) (2624 + 8 * c)) (sumF (κ m0) (keyF (κ m0) c)).toUInt64 := by
-    have := wordAt_write hm2 (r := 1) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hv17 t ht)
+    have := wordAt_write hm2 (r := 1) (o := 0) rfl (by native_decide) (fun t ht ↦ by simpa using hv17 t ht)
     rw [off_zero] at this
     rwa [show (Sym.load 0 0 8).eval env = (sumF (κ m0) (keyF (κ m0) c)).toUInt64.toBitVec from
       load_ofMachine (o := 0) rfl (by rw [off_zero, hd1]; exact hI.offs i hi),
@@ -211,7 +211,7 @@ theorem to3 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
   obtain ⟨hok18, hmem18, h3, hK18⟩ := ok_b18
   refine step0 hF (b18_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b18 nofun hpc hI.b hok18
     hmem18 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
-  have h5 : (5 : Nat) < 108 := by decide
+  have h5 : (5 : Nat) < 108 := by native_decide
   have hw5 := hI.done 5 h5 h5
   rw [show blockList[5]'(by rw [blockList_length]; exact h5) = 5 from blockList_get5] at hw5
   have hr15 : (reg st1.data .rbx).toNat = sumF (κ m0) (keyF (κ m0) 5) := by

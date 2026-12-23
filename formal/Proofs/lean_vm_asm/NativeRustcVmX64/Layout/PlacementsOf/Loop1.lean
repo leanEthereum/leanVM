@@ -88,7 +88,7 @@ theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
   have hp := hF.part (o := o) (l := n) hb (by omega)
   unfold MemsetPre
   rw [hrdi, hrdx]
-  refine ⟨hb.stackOk hF.stack (by decide), hp.1, hp.2, ?_⟩
+  refine ⟨hb.stackOk hF.stack (by native_decide), hp.1, hp.2, ?_⟩
   show (off (fb m0) o).toNat + n ≤ (rspOf d).toNat ∨ (rspOf d).toNat + 8 ≤ (off (fb m0) o).toNat
   rw [hsp, hF.off_toNat (by omega), hF.fb_toNat]
   omega
@@ -104,7 +104,7 @@ theorem memset_post (hF : Facts m0) {d d' : MachineData} (hb : B m0 0 d) {o n : 
       (off (fb m0) j) := fun j h1 h2 h ↦ by
     rw [inRange_off_iff (by omega) (by omega)] at h; omega
   exact hb.call hsv hrsp hso
-    (fun q h ↦ Or.inr (inRange_frame_stack hF.rsp.2 hF.rsp.1 (by decide)
+    (fun q h ↦ Or.inr (inRange_frame_stack hF.rsp.2 hF.rsp.1 (by native_decide)
       (inRange_mono (hF.part_low (by omega) h) (by omega))))
     (fun p hp i hi ↦ hnot _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
     (fun j hj ↦ hnot _ (by omega) (by omega))
@@ -122,10 +122,10 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hslot := hF.got.1 "memset" (by simp)
   have hwf0 : (frameEnv m0 m0 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=
-    frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩
+    frame_wf ⟨frame_mapped hF.stack (by native_decide), frame_noWrap hF.stack (by native_decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hF.got.mapped (by simp), hslot.2.1⟩)
-      (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by decide)).symm)
+      (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by native_decide)).symm)
   have hm0 : Match (frameEnv m0 m0 4352 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec)
       entryS m0 := by
@@ -137,10 +137,10 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 (fun _ _ ↦ rfl)
     hm0 fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hpro, h7, h6, h2, h12, h15, h14⟩ := ok_b0
-  have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
+  have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by native_decide) hwf0 hm1 hpro slots_le slots_cs
     b0_mem
   have hout1 : WordAt st1.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) := by
-    have h := wordAt_write hm1 (r := 0) (o := 16) rfl (by decide) b0_out
+    have h := wordAt_write hm1 (r := 0) (o := 16) rfl (by native_decide) b0_out
     exact h
   have hrdi1 : reg st1.data .rdi = off (fb m0) 896 := (hm1.regs .rdi _ h7).trans (eval_ptr0 896)
   have hrdx1 : (reg st1.data .rdx).toNat = 864 := by
@@ -157,7 +157,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   obtain ⟨hok1, h17, h16, h12', hw1, hK1⟩ := ok_b1
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
-    hb2 hF.stack (by decide)
+    hb2 hF.stack (by native_decide)
   have hmCached : Match (frameEnv m0 st2.data 4352 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
       cachedS st2.data :=
@@ -166,9 +166,9 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       trivial trivial trivial
   refine exec_at (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b1 hwf1
     (fun _ _ ↦ rfl) (hpc2.trans rfl) hmCached fun st3 hm3 hpc3 ↦ ?_
-  have hb3 := hb2.of_block0 hF.stack (by decide) hm3 hok1 slots_le
+  have hb3 := hb2.of_block0 hF.stack (by native_decide) hm3 hok1 slots_le
   have hout3 : WordAt st3.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) :=
-    word_keep hout2 (sameOutside_low hwf1 hm3 (r := 0) rfl (by decide) hw1) fun i hi ↦
+    word_keep hout2 (sameOutside_low hwf1 hm3 (r := 0) rfl (by native_decide) hw1) fun i hi ↦
       notin_base (by omega) (by omega)
   have hrdi3 : reg st3.data .rdi = off (fb m0) 32 := (hm3.regs .rdi _ h17).trans (eval_ptr0 32)
   have hrdx3 : (reg st3.data .rdx).toNat = 864 := by

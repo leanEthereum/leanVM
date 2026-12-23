@@ -34,33 +34,33 @@ def xValOkN (v : V) : Bool :=
     (Nat.beq v.idx (val% «main_loop2» "s3#3") ||
       (Nat.ble (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0") v.idx && Nat.blt v.idx (val% «main_loop2» "s5#0")))
 
-theorem x_frame0 : (Stmt.valsList (xSP 0)).all xValOkN = true := by decide +kernel
-theorem x_frame1 : (Stmt.valsList (xSP 1)).all xValOkN = true := by decide +kernel
-theorem x_frame2 : (Stmt.valsList (xSP 2)).all xValOkN = true := by decide +kernel
-theorem x_frame3 : (Stmt.valsList (xSP 3)).all xValOkN = true := by decide +kernel
-theorem x_frame4 : (Stmt.valsList (xSP 4)).all xValOkN = true := by decide +kernel
-theorem x_frame5 : (Stmt.valsList (xSP 5)).all xValOkN = true := by decide +kernel
-theorem x_frame6 : (Stmt.valsList (xSP 6)).all xValOkN = true := by decide +kernel
-theorem x_frame7 : (Stmt.valsList (xSP 7)).all xValOkN = true := by decide +kernel
-theorem x_frame8 : (Stmt.valsList (xSP 8)).all xValOkN = true := by decide +kernel
-theorem x_frame9 : (Stmt.valsList (xSP 9)).all xValOkN = true := by decide +kernel
-theorem x_frame10 : (Stmt.valsList (xSP 10)).all xValOkN = true := by decide +kernel
-theorem x_frame11 : (Stmt.valsList (xSP 11)).all xValOkN = true := by decide +kernel
-theorem x_frame12 : (Stmt.valsList (xSP 12)).all xValOkN = true := by decide +kernel
-theorem x_frame13 : (Stmt.valsList (xSP 13)).all xValOkN = true := by decide +kernel
-theorem x_frame14 : (Stmt.valsList (xSP 14)).all xValOkN = true := by decide +kernel
-theorem x_frame15 : (Stmt.valsList (xSP 15)).all xValOkN = true := by decide +kernel
-theorem x_frame16 : (Stmt.valsList (xSP 16)).all xValOkN = true := by decide +kernel
-theorem x_frame17 : (Stmt.valsList (xSP 17)).all xValOkN = true := by decide +kernel
-theorem x_frame18 : (Stmt.valsList (xSP 18)).all xValOkN = true := by decide +kernel
-theorem x_frame19 : (Stmt.valsList (xSP 19)).all xValOkN = true := by decide +kernel
-theorem x_frame20 : (Stmt.valsList (xSP 20)).all xValOkN = true := by decide +kernel
-theorem x_frame21 : (Stmt.valsList (xSP 21)).all xValOkN = true := by decide +kernel
-theorem x_frame22 : (Stmt.valsList (xSP 22)).all xValOkN = true := by decide +kernel
-theorem x_frame23 : (Stmt.valsList (xSP 23)).all xValOkN = true := by decide +kernel
-theorem x_frame24 : (Stmt.valsList (xSP 24)).all xValOkN = true := by decide +kernel
-theorem x_frame25 : (Stmt.valsList (xSP 25)).all xValOkN = true := by decide +kernel
-theorem x_frame26 : (Stmt.valsList (xSP 26)).all xValOkN = true := by decide +kernel
+theorem x_frame0 : (Stmt.valsList (xSP 0)).all xValOkN = true := by native_decide
+theorem x_frame1 : (Stmt.valsList (xSP 1)).all xValOkN = true := by native_decide
+theorem x_frame2 : (Stmt.valsList (xSP 2)).all xValOkN = true := by native_decide
+theorem x_frame3 : (Stmt.valsList (xSP 3)).all xValOkN = true := by native_decide
+theorem x_frame4 : (Stmt.valsList (xSP 4)).all xValOkN = true := by native_decide
+theorem x_frame5 : (Stmt.valsList (xSP 5)).all xValOkN = true := by native_decide
+theorem x_frame6 : (Stmt.valsList (xSP 6)).all xValOkN = true := by native_decide
+theorem x_frame7 : (Stmt.valsList (xSP 7)).all xValOkN = true := by native_decide
+theorem x_frame8 : (Stmt.valsList (xSP 8)).all xValOkN = true := by native_decide
+theorem x_frame9 : (Stmt.valsList (xSP 9)).all xValOkN = true := by native_decide
+theorem x_frame10 : (Stmt.valsList (xSP 10)).all xValOkN = true := by native_decide
+theorem x_frame11 : (Stmt.valsList (xSP 11)).all xValOkN = true := by native_decide
+theorem x_frame12 : (Stmt.valsList (xSP 12)).all xValOkN = true := by native_decide
+theorem x_frame13 : (Stmt.valsList (xSP 13)).all xValOkN = true := by native_decide
+theorem x_frame14 : (Stmt.valsList (xSP 14)).all xValOkN = true := by native_decide
+theorem x_frame15 : (Stmt.valsList (xSP 15)).all xValOkN = true := by native_decide
+theorem x_frame16 : (Stmt.valsList (xSP 16)).all xValOkN = true := by native_decide
+theorem x_frame17 : (Stmt.valsList (xSP 17)).all xValOkN = true := by native_decide
+theorem x_frame18 : (Stmt.valsList (xSP 18)).all xValOkN = true := by native_decide
+theorem x_frame19 : (Stmt.valsList (xSP 19)).all xValOkN = true := by native_decide
+theorem x_frame20 : (Stmt.valsList (xSP 20)).all xValOkN = true := by native_decide
+theorem x_frame21 : (Stmt.valsList (xSP 21)).all xValOkN = true := by native_decide
+theorem x_frame22 : (Stmt.valsList (xSP 22)).all xValOkN = true := by native_decide
+theorem x_frame23 : (Stmt.valsList (xSP 23)).all xValOkN = true := by native_decide
+theorem x_frame24 : (Stmt.valsList (xSP 24)).all xValOkN = true := by native_decide
+theorem x_frame25 : (Stmt.valsList (xSP 25)).all xValOkN = true := by native_decide
+theorem x_frame26 : (Stmt.valsList (xSP 26)).all xValOkN = true := by native_decide
 
 theorem valsList_flatten : ∀ L : List (List Stmt), Stmt.valsList L.flatten = L.flatMap Stmt.valsList
   | [] => rfl

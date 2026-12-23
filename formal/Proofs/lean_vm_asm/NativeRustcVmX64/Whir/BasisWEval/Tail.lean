@@ -56,9 +56,9 @@ theorem ood_scale (hp : Placed code k) (h : In m0 ba b v) {st : MachineState}
     have outer := he1.outer.block base wf1 hm2 hm1 hs1 (by simp) (by simp) (by simp)
     have hz : sAt b.scales j = 0 := sAt_ge (by have := h.pre.2.1.scales_size; omega)
     have sc : FE m0 st2.data 152 (sAt b.scales j) := by
-      rw [hz]; exact FE.wrote hm2 (by decide) w0 w1 w2 rfl rfl rfl
+      rw [hz]; exact FE.wrote hm2 (by native_decide) w0 w1 w2 rfl rfl rfl
     exact cont st2 (hc2.trans (by rw [Nat.add_assoc, b24_next]))
-      ⟨outer, he1.acc.w56.block wf1 hm2 hm1 (by decide) (by decide),
+      ⟨outer, he1.acc.w56.block wf1 hm2 hm1 (by native_decide) (by native_decide),
         (keeps_reg hm2 hk1 (by simp)).trans he1.acc.r15, (keeps_reg hm2 hk1 (by simp)).trans he1.acc.r13⟩ sc
   · have hh : ¬ ba.count ≤ (ws v (xpt m0) v.cs.size).size := hj
     simp only [hh, decide_false, Bool.false_eq_true, ite_false] at hc1
@@ -75,9 +75,9 @@ theorem ood_scale (hp : Placed code k) (h : In m0 ba b v) {st : MachineState}
     have outer := he1.outer.block base wf1 hm2 hm1 hs1 (by simp) (by simp) (by simp)
     obtain ⟨s0, s1, s2⟩ := h.scaleAt hf1 hlt
     exact cont st2 (hc2.trans (label_of_infix hp b25_in_code rfl))
-      ⟨outer, he1.acc.w56.block wf1 hm2 hm1 (by decide) (by decide),
+      ⟨outer, he1.acc.w56.block wf1 hm2 hm1 (by native_decide) (by native_decide),
         (keeps_reg hm2 hk1 (by simp)).trans he1.acc.r15, (keeps_reg hm2 hk1 (by simp)).trans he1.acc.r13⟩
-      (FE.wrote hm2 (by decide) w0 w1 w2 (load_ofMachine (r := 1) (o := 0) rfl s0)
+      (FE.wrote hm2 (by native_decide) w0 w1 w2 (load_ofMachine (r := 1) (o := 0) rfl s0)
         (load_ofMachine (r := 1) (o := 8) rfl s1) (load_ofMachine (r := 1) (o := 16) rfl s2))
 
 /-- The OOD equality weight and the product pushed onto the column sum. -/
@@ -90,12 +90,12 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
   have hf := ha.outer.base.fr
   let W := ws v (xpt m0) v.cs.size
   let env := envB m0 st.data [(reg m0 .rsi, 56), (ba.ood, 8)] (Host.addrOf (k + b25Offset + b25.length)).toBitVec
-  have hwf : env.WF := h.wf2 hf.frame.kept h.basis (WhirIn.mono' h.oodIn (by decide))
+  have hwf : env.WF := h.wf2 hf.frame.kept h.basis (WhirIn.mono' h.oodIn (by native_decide))
     (NativeRustcVm.Apart.mono h.aparts.2.2.1 (Nat.le_refl _) (by unfold basisBytes; omega)
       (Nat.le_refl _) (by unfold eqClaimBytes; omega))
-  have hZ := NativeRustcVm.Layout.BufEWAt.of_same h.ood.1 (h.same_of hf h.oodIn) (by decide)
+  have hZ := NativeRustcVm.Layout.BufEWAt.of_same h.ood.1 (h.same_of hf h.oodIn) (by native_decide)
   have hzl : v.z.toList.length ≤ 30 := hZ.1
-  have l48 : env.load 1 48 8 = ba.ood := load_ofMachine (r := 1) rfl (h.word hf 6 (by decide))
+  have l48 : env.load 1 48 8 = ba.ood := load_ofMachine (r := 1) rfl (h.word hf 6 (by native_decide))
   have l20 : env.load 2 0 8 = v.z.toList.length.toUInt64.toBitVec :=
     load_ofMachine (r := 2) (o := 0) rfl (by rw [off_zero]; exact hZ.2.1)
   have hm : Match env oodS st.data :=
@@ -129,13 +129,13 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
   have pre : EqEvalPre st1.data := by
     unfold EqEvalPre SliceOk EWResultOk EWResultApart
     rw [edi, esi, edx, ecx, e8, toNat_bv_toUInt64 hn]
-    exact ⟨h.stackOk_at hf1 (by decide) hle, h.argIn hf1 (by decide) hle hzin,
-      h.argIn hf1 (by decide) hle h.point, (let ho := h.localArg hf1 (o := 200) (by decide) (by decide) hle; ⟨⟨ho.1, ho.2.1⟩, ho.2.2⟩),
+    exact ⟨h.stackOk_at hf1 (by native_decide) hle, h.argIn hf1 (by native_decide) hle hzin,
+      h.argIn hf1 (by native_decide) hle h.point, (let ho := h.localArg hf1 (o := 200) (by native_decide) (by native_decide) hle; ⟨⟨ho.1, ho.2.1⟩, ho.2.2⟩),
       apart' hzin, apart' h.point⟩
   refine Fr.call (c := 16) (Nc := eqEvalStack) (lo := 200) (len := 24)
-    (X := NativeRustcVm.InRange (off (fb m0) 200) 24) h.stackOk N_ge (by decide) hle
+    (X := NativeRustcVm.InRange (off (fb m0) 200) 24) h.stackOk N_ge (by native_decide) hle
     (fun p hp ↦ ⟨(by decide : ∀ p ∈ slots, 16 ≤ p.1) p hp,
-      (by decide : ∀ p ∈ slots, 224 ≤ p.1) p hp, slots_le p hp⟩) (by decide)
+      (by decide : ∀ p ∈ slots, 224 ≤ p.1) p hp, slots_le p hp⟩) (by native_decide)
     (fun _ hx ↦ hx.elim) (fun _ hx ↦ .inr hx) heq hf1 hc1 pre
     (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hq ↦ by
       rw [edi] at hq; exact hq.elim Or.inr Or.inl), hq.2.2⟩) fun m2 hf2 hq2 hk2 hs2 ↦ ?_
@@ -150,11 +150,11 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
     rw [hz, hx, edi] at hq; exact hq
   have bp := ha.outer.base.block hf1 hwf hm1 hmid hmiss (by simp) (by simp) (by simp)
   have o2 := (ha.outer.block bp hwf hm1 hmid hmiss (by simp) (by simp) (by simp)).call hf2 hk2
-    (by decide) (by decide) (by decide)
-  have msc := (scale.block hwf hm1 hmid (by decide) hmiss (by simp) (by simp) (by simp)).call hk2
-    (by decide) (by decide) (.inl (by decide))
-  have f56 := (ha.w56.block hwf hm1 hmid (by decide) (by decide)).call hk2
-    (by decide) (by decide) (.inl (by decide))
+    (by native_decide) (by native_decide) (by native_decide)
+  have msc := (scale.block hwf hm1 hmid (by native_decide) hmiss (by simp) (by simp) (by simp)).call hk2
+    (by native_decide) (by native_decide) (.inl (by native_decide))
+  have f56 := (ha.w56.block hwf hm1 hmid (by native_decide) (by native_decide)).call hk2
+    (by native_decide) (by native_decide) (.inl (by native_decide))
   have c1 := (hs2 .r15 rfl).trans ((keeps_reg hm1 hk (by simp)).trans ha.r15)
   have c2 := (hs2 .r13 rfl).trans ((keeps_reg hm1 hk (by simp)).trans ha.r13)
   have r12 := (hs2 .r12 rfl).trans ((reg_eval hm1 h12).trans (eval_ptr0 200))
@@ -164,16 +164,16 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
   refine h.block hf2 wf6 (inf hp b26_in_code (by simp [b26])) exit_b26 (fun _ _ ↦ rfl)
     (match_body hf2 ⟨rfl, trivial⟩) m6 (fun w hw ↦ (ws6 w hw).1) fun st3 hm3 hc3 hf3 ↦ ?_
   have mc3 : missWs [56, 64, 152, 160, 168, 200, 208, 216] (after b26 (bodyS 24)) = true := by
-    rw [after_eq run_b26]; decide +kernel
-  have es := msc.block wf6 hm3 m6 (by decide) mc3 (by simp) (by simp) (by simp)
-  have ex := eq2.block wf6 hm3 m6 (by decide) mc3 (by simp) (by simp) (by simp)
-  have f56' := f56.block wf6 hm3 m6 (by decide) (by decide)
-  have f64' := o2.w64.block wf6 hm3 m6 (by decide) (by decide)
-  refine h.mul_call hmul hc3 hf3 (o := 104) (a := 152) (b' := 200) (by decide) (by decide) (by decide)
+    rw [after_eq run_b26]; native_decide
+  have es := msc.block wf6 hm3 m6 (by native_decide) mc3 (by simp) (by simp) (by simp)
+  have ex := eq2.block wf6 hm3 m6 (by native_decide) mc3 (by simp) (by simp) (by simp)
+  have f56' := f56.block wf6 hm3 m6 (by native_decide) (by native_decide)
+  have f64' := o2.w64.block wf6 hm3 m6 (by native_decide) (by native_decide)
+  refine h.mul_call hmul hc3 hf3 (o := 104) (a := 152) (b' := 200) (by native_decide) (by native_decide) (by native_decide)
     ((reg_eval hm3 d6).trans (eval_ptr0 104)) ((reg_eval hm3 s6).trans (eval_ptr0 152))
     ((reg_eval hm3 x6).trans r12) es ex fun m4 hf4 hp4 hk4 hsv4 ↦ ?_
-  have f56'' := f56'.call hk4 (by decide) (by decide) (.inl (by decide))
-  have f64'' := f64'.call hk4 (by decide) (by decide) (.inl (by decide))
+  have f56'' := f56'.call hk4 (by native_decide) (by native_decide) (.inl (by native_decide))
+  have f64'' := f64'.call hk4 (by native_decide) (by native_decide) (.inl (by native_decide))
   have rc1 := (hsv4 .r15 rfl).trans ((keeps_reg hm3 hk6 (by simp)).trans c1)
   have rc2 := (hsv4 .r13 rfl).trans ((keeps_reg hm3 hk6 (by simp)).trans c2)
   rw [show k + b26Offset + b26.length = k + b27Offset by rw [Nat.add_assoc, b26_next]]
@@ -184,7 +184,7 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
     ⟨hf4.frame.rsp_eval, trivial⟩ trivial trivial ⟨f64''.load.trans (eval_ptr (i := 1) rfl).symm, trivial⟩
   obtain ⟨ws7, sp7, t0, t1, t2, t3⟩ := ok_b27
   refine exec_then (inf hp b27_in_code (by simp [b27])) exit_b27 wf7 nofun mt7 fun st5 hm5 hc5 ↦ ?_
-  have mid7 : MidOk 336 24 slots (after b27 outS) = true := by rw [after_eq run_b27]; decide +kernel
+  have mid7 : MidOk 336 24 slots (after b27 outS) = true := by rw [after_eq run_b27]; native_decide
   have fr7 : Fr m0 336 basisWEvalStack slots (NativeRustcVm.InRange out 32) 24 st5.data :=
     (hf4.mono_outs fun _ hx ↦ hx.elim).block h.stackOk N_ge wf7 hm5 mid7 slots_le fun q hq ↦ by
       obtain ⟨ww, hww, a, sz, hh, hin, hle⟩ := hq
@@ -196,10 +196,10 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
       exact .inr ((inRange_iff' hno).mpr (by omega))
   have hdot := dot_push_c b.scales W w
   obtain ⟨p0, p1, p2⟩ := hp4.words
-  have w0 := wordAt_write hm5 (r := 1) (o := 0) rfl (by decide) (wrote_spec t0)
-  have w1 := wordAt_write hm5 (r := 1) (o := 8) rfl (by decide) (wrote_spec t1)
-  have w2 := wordAt_write hm5 (r := 1) (o := 16) rfl (by decide) (wrote_spec t2)
-  have w3 := wordAt_write hm5 (r := 1) (o := 24) rfl (by decide) (wrote_spec t3)
+  have w0 := wordAt_write hm5 (r := 1) (o := 0) rfl (by native_decide) (wrote_spec t0)
+  have w1 := wordAt_write hm5 (r := 1) (o := 8) rfl (by native_decide) (wrote_spec t1)
+  have w2 := wordAt_write hm5 (r := 1) (o := 16) rfl (by native_decide) (wrote_spec t2)
+  have w3 := wordAt_write hm5 (r := 1) (o := 24) rfl (by native_decide) (wrote_spec t3)
   rw [show sum0.eval env7 = _ from xor_eval f56''.load p0.load] at w1
   rw [show sum1.eval env7 = _ from xor_eval rc1 p1.load] at w2
   rw [show sum2.eval env7 = _ from xor_eval rc2 p2.load] at w3

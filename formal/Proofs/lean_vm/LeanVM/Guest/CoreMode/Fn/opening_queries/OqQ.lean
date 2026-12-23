@@ -70,21 +70,21 @@ loop and, at level 0, `opening_first`. -/
 theorem oq_callers : ∀ p ∈ openingQueriesLoops,
     Res.glCallers.lookup p.1 = some (Whir.lqTable.map (·.1)) ∧ Res.glCallers.lookup p.2.1 = some [p.1] ∧
       (p.2.2.2.base = 1 → Res.glCallers.lookup p.2.2.1 = some [p.1]) := by
-  decide +kernel
+  native_decide
 
 theorem oq_notLoop : ∀ p ∈ openingQueriesLoops, (Data.loopsJ (p.1 - 1)).1 = false ∧
     (p.2.2.2.base = 1 → (Data.loopsJ (p.2.2.1 - 1)).1 = false) := by
-  decide +kernel
+  native_decide
 
 theorem oq_ne_main : ∀ p ∈ openingQueriesLoops, p.1 ≠ fn_idx% «main» ∧ p.2.1 ≠ fn_idx% «main» ∧
     (p.2.2.2.base = 1 → p.2.2.1 ≠ fn_idx% «main») := by
-  decide +kernel
+  native_decide
 
 /-- **`opening_queries` enters its loop on the counter's start and the level, `opening_first` on the level.** -/
 theorem oq_main_sites : ∀ p ∈ openingQueriesLoops,
     Res.sitesB (fun f args _ ↦ (f != p.2.1 || args == oqMCallArgs p.2.2.2.oq (oqMK p.2.2.2.oq)) &&
       (f != p.2.2.1 || args == oqFirstArgsV)) (oqMainT p.2.2.2.oq p.2.2.1 p.2.1) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`level_queries` calls one `opening_queries`, its entry's, on its queries, tables and last query.** -/
 theorem lq_oq_sites : ∀ e ∈ Whir.lqTable,
@@ -93,16 +93,16 @@ theorem lq_oq_sites : ∀ e ∈ Whir.lqTable,
           args == CoreMode.Own.level_queries.lqOqArgs e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1))
       (Whir.lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.2) = true := by
-  decide +kernel
+  native_decide
 
 /-- An entry's `opening_queries` has its path depth, below the cap. -/
 theorem lq_oq_shape : ∀ e ∈ Whir.lqTable, ∀ p ∈ openingQueriesLoops,
     p.1 = Whir.oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) →
       p.2.2.2.pd + e.2.2.2.2.2.2.1 = e.2.2.2.2.2.1 := by
-  decide +kernel
+  native_decide
 
 theorem level0Rows_ne : ∀ p ∈ openingQueriesLoops, level0RowsFns.all (· != p.2.1) = true := by
-  decide +kernel
+  native_decide
 
 /-! ## A loop's tail call -/
 
@@ -236,13 +236,13 @@ theorem oqQ_step (hr : r.Ok) :
     -- the last query's word, a constant of the body
     have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
         gen ^ (e.2.1 - 1) :=
-      (Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)).2.2
+      (Whir.lq_consts (lt_of_le_of_lt hq11 (by native_decide)) (by rw [← hbody]; exact hbI)).2.2
     -- the callee's parameters
     obtain rfl : fn = fm := Option.some.inj (hfn.symm.trans hfm)
     rw [hpm, hargs] at hpar
-    have p3 := params_get hpar (k := oqMQueries) (by decide) rfl
-    have p4 := params_get hpar (k := oqMTabs) (by decide) rfl
-    have p7 := params_get hpar (k := oqMNLast) (by decide) rfl
+    have p3 := params_get hpar (k := oqMQueries) (by native_decide) rfl
+    have p4 := params_get hpar (k := oqMTabs) (by native_decide) rfl
+    have p7 := params_get hpar (k := oqMNLast) (by native_decide) rfl
     have hσ7 : σ (.n oqMNLast) = gen ^ (e.2.1 - 1) := p7.trans hlast
     refine ⟨e.2.1, e.2.2.2.2.2.2.1, hq1, hq11, hcd2, hcd8, hσ7, ?_, ?_, by rw [p4]; exact hst⟩
     · rw [p3, hpd']; exact hrec
@@ -260,11 +260,11 @@ theorem oqQ_step (hr : r.Ok) :
       have hsites := Res.calls_sites (by rw [hbm]; exact oq_main_sites p hp) hw c hc
       simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hsites
       rw [hsites.1] at hpar
-      have p0 := params_get (n := 10) hpar (k := oqX) (by decide) rfl
-      have p2 := params_get (n := 10) hpar (k := oqLinks) (by decide) rfl
-      have p3 := params_get (n := 10) hpar (k := oqQueries) (by decide) rfl
-      have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
-      have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
+      have p0 := params_get (n := 10) hpar (k := oqX) (by native_decide) rfl
+      have p2 := params_get (n := 10) hpar (k := oqLinks) (by native_decide) rfl
+      have p3 := params_get (n := 10) hpar (k := oqQueries) (by native_decide) rfl
+      have p4 := params_get (n := 10) hpar (k := oqNLast) (by native_decide) rfl
+      have p7 := params_get (n := 10) hpar (k := oqTabs) (by native_decide) rfl
       refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
       have hbK' := hbK
       rw [hbm, oqMainT, holdsList_append] at hbK'
@@ -313,7 +313,7 @@ theorem oqQ_step (hr : r.Ok) :
           have hf6 : p.2.2.2.folds = 6 := by
             rcases hs with ⟨-, h⟩ | ⟨h, -⟩
             · exact h
-            · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
+            · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by native_decide)
           obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hq
           obtain ⟨_, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
             hb1 hf6 hpd hpd24 hcd8 hn1
@@ -343,11 +343,11 @@ theorem oqQ_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rcases hF _ h with ⟨_, h'⟩ | ⟨_, _, h', _⟩ <;> cases h')
           (fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h) hA hw hc hcf
         rw [hnext] at hpar
-        have p0 := params_get (n := 10) hpar (k := oqX) (by decide) rfl
-        have p2 := params_get (n := 10) hpar (k := oqLinks) (by decide) rfl
-        have p3 := params_get (n := 10) hpar (k := oqQueries) (by decide) rfl
-        have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
-        have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
+        have p0 := params_get (n := 10) hpar (k := oqX) (by native_decide) rfl
+        have p2 := params_get (n := 10) hpar (k := oqLinks) (by native_decide) rfl
+        have p3 := params_get (n := 10) hpar (k := oqQueries) (by native_decide) rfl
+        have p4 := params_get (n := 10) hpar (k := oqNLast) (by native_decide) rfl
+        have p7 := params_get (n := 10) hpar (k := oqTabs) (by native_decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
         obtain ⟨_, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
           hs hb0 hpd hpd24 hcd8 hn1
@@ -367,7 +367,7 @@ theorem oqQ_step (hr : r.Ok) :
         have hf6 : p.2.2.2.folds = 6 := by
           rcases hs with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
-          · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
+          · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by native_decide)
         have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC hF] at h
@@ -376,11 +376,11 @@ theorem oqQ_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rw [(loop1A_calls _ _).2 x fs a r h]; exact level0Rows_ne p hp)
           (fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h) hA hw hc hcf
         rw [hnext] at hpar
-        have p0 := params_get (n := 10) hpar (k := oqX) (by decide) rfl
-        have p2 := params_get (n := 10) hpar (k := oqLinks) (by decide) rfl
-        have p3 := params_get (n := 10) hpar (k := oqQueries) (by decide) rfl
-        have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
-        have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
+        have p0 := params_get (n := 10) hpar (k := oqX) (by native_decide) rfl
+        have p2 := params_get (n := 10) hpar (k := oqLinks) (by native_decide) rfl
+        have p3 := params_get (n := 10) hpar (k := oqQueries) (by native_decide) rfl
+        have p4 := params_get (n := 10) hpar (k := oqNLast) (by native_decide) rfl
+        have p7 := params_get (n := 10) hpar (k := oqTabs) (by native_decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
         obtain ⟨-, _, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
           hb1 hf6 hpd hpd24
@@ -409,10 +409,10 @@ theorem oqQ_step (hr : r.Ok) :
     have hsites := Res.calls_sites (by rw [hbm]; exact oq_main_sites p hp) hw c hc
     simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hsites
     rw [hpf, hsites.2] at hpar
-    have p3 := params_get (n := 8) hpar (k := oqFQueries) (by decide) rfl
-    have p4 := params_get (n := 8) hpar (k := oqFLinks) (by decide) rfl
-    have p5 := params_get (n := 8) hpar (k := oqFTabs) (by decide) rfl
-    have p6 := params_get (n := 8) hpar (k := oqFNLast) (by decide) rfl
+    have p3 := params_get (n := 8) hpar (k := oqFQueries) (by native_decide) rfl
+    have p4 := params_get (n := 8) hpar (k := oqFLinks) (by native_decide) rfl
+    have p5 := params_get (n := 8) hpar (k := oqFTabs) (by native_decide) rfl
+    have p6 := params_get (n := 8) hpar (k := oqFNLast) (by native_decide) rfl
     refine ⟨n, cd, by rw [p3, p5, p6]; exact hq, ?_⟩
     have hbK' := hbK
     rw [hbm, oqMainT, holdsList_append] at hbK'

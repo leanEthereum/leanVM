@@ -52,7 +52,7 @@ theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
       Eventually (step1 Host.exe) (Goal a s level w m0) st') :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   have c := ctx h
-  have hle : 272 + eachRowNextStack ≤ nextLevelStack := by decide
+  have hle : 272 + eachRowNextStack ≤ nextLevelStack := by native_decide
   have hc : ∀ m', EachRowNextPost rws st.data m' →
       SameOutside st.data.dmem m'.dmem (fun q ↦ InRange (stackBelow st.data eachRowNextStack) eachRowNextStack q ∨
         InRange (loc m0 144) 48 q) := by
@@ -68,11 +68,11 @@ theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
         NativeRustcVm.Region.Holds] at hp
       have hn := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 144 + 48 ≤ 272)
       rcases hp with hp | hp
-      · exact NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hn (by decide)) hn le_rfl (by omega)
+      · exact NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hn (by native_decide)) hn le_rfl (by omega)
       · rw [show loc m0 168 = off (loc m0 144) 24 from by rw [loc, loc, off_off]] at hp
-        exact NativeRustcVm.InRange.of_sub hp hn (by decide)
+        exact NativeRustcVm.InRange.of_sub hp hn (by native_decide)
     · exact .inl hp
-  refine ncall c ho.fr (N' := eachRowNextStack) (o := 144) (n := 48) hle (by decide)
+  refine ncall c ho.fr (N' := eachRowNextStack) (o := 144) (n := 48) hle (by native_decide)
     (her a (merkleA m0) rws) hpc ho.pre (fun m' hpost ↦
       ⟨NativeRustcVm.SameOutside.mono (hc m' hpost) (fun _ hp ↦ hp.elim .inl (.inr ∘ .inl)), hpost.2.2.2⟩)
     fun m2 hf2 hpost _ hregs ↦ ?_
@@ -87,9 +87,9 @@ theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have ht := ho.ts.frame hk (fun q hq ↦ stackAway h (hsN q hq)) hs
   have hpay := payload_keep h hs (fun q hq ↦ .inl (hsN q hq)) ho.payload
   have hV := localEW_keep h ho.fr hle (by decide : 144 + 48 ≤ 272) (by decide : 0 + 24 ≤ 272)
-    (by decide) hs (fun _ hq ↦ hq.elim .inl (.inr ∘ .inl)) ho.ood
+    (by native_decide) hs (fun _ hq ↦ hq.elim .inl (.inr ∘ .inl)) ho.ood
   have hL := localEW_keep h ho.fr hle (by decide : 144 + 48 ≤ 272) (by decide : 24 + 24 ≤ 272)
-    (by decide) hs (fun _ hq ↦ hq.elim .inl (.inr ∘ .inl)) ho.lambda
+    (by native_decide) hs (fun _ hq ↦ hq.elim .inl (.inr ∘ .inl)) ho.lambda
   have hw := (congrArg UInt64.toBitVec (hregs .X20 rfl)).trans ho.work
   obtain ⟨hok, hval, -, -⟩ := hpost
   change m2.regs.X0 = okWord ((wordSlice st.data st.data.regs.X1.toBitVec st.data.regs.X2.toNat).mapM rws.leaf).isSome at hok
@@ -101,7 +101,7 @@ theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   rw [ho.queries, ho.batch, ho.index, ho.alpha, ho.challenge, NativeRustcVm.ewOf_of_ewAt ho.lambda] at hval
   let hm := mF (rs := []) h hf2
   refine blk hp h b17_in_code (by simp [b17]) suffix_b17 (wfF h hf2) hm
-    (by decide +kernel) rfl (by decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf2 rfl fun st3 hm3 hpc3 hf3 _ ↦ ?_
   have hd := hm3.dmem_eq (wfF h hf2) rfl
   have hw3 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm3 (r := .X20) (v := .reg .X20) rfl rfl)).trans hw
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, Env.ofMachine_regs,
@@ -112,14 +112,14 @@ theorem batchRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hnone : runN level w m0 s = none := by rw [hmodel, rowTail, hwords]; rfl
     rw [hok] at hpc3
     have hpc20 : st3.pc = Host.addrOf (k + b20Offset) := by
-      have hzero : (low .W32 (okWord false).toBitVec == low .W32 0#64) = true := by decide
+      have hzero : (low .W32 (okWord false).toBitVec == low .W32 0#64) = true := by native_decide
       simpa only [Option.isSome_none, hzero, ↓reduceIte, lbl_10 hp] using hpc3
     exact none_exit hp h hf3 hpc20 hnone
   | some words =>
     rw [hwords] at hok
     have hpc18 : st3.pc = Host.addrOf (k + b18Offset) := by
       rw [hok] at hpc3
-      have hone : (low .W32 (okWord true).toBitVec == low .W32 0#64) = false := by decide
+      have hone : (low .W32 (okWord true).toBitVec == low .W32 0#64) = false := by native_decide
       simpa only [Option.isSome_some, hone, Bool.false_eq_true, ↓reduceIte,
         Nat.add_assoc, b17_next] using hpc3
     have hres := hval words (by rw [hwords])

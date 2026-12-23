@@ -176,7 +176,7 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
   have hpt1 : H.own.getD (osIxPt1A) [] = pt1 := H.own_pt1
   -- the valuation's facts: the rate, the parameters, the dispatches
   have hR : ∀ kEnd (f : ℕ → E), fill (Val.ofArgs args) 9 kEnd f (.n osRate) = ofK (addressOfIndex ri) :=
-    fun kEnd f ↦ by rw [fill_lt (by decide), ofArgs_n]; exact hsel0
+    fun kEnd f ↦ by rw [fill_lt (by native_decide), ofArgs_n]; exact hsel0
   have hpar : ∀ kEnd (f : ℕ → E), (osParams 9).map (fill (Val.ofArgs args) 9 kEnd f) = args := by
     intro kEnd f
     refine List.ext_getElem (by simp [osParams, hargs]) fun j h1 h2 ↦ ?_

@@ -73,7 +73,7 @@ theorem cnt_step (hp : Placed code k)
       by rw [hca]; exact NativeRustcVm.NoWrap.sub hcl.2.1 hoff⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hm3 : Match env3 claimS st :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by show (st.regs.getXReg .X10).toBitVec = _; rw [hc.x10, hca]; simp [Sym.eval], trivial⟩
       trivial trivial trivial
   have hcol : env3.load 0 0 8 = cs[i].column.toUInt64.toBitVec := by
@@ -148,7 +148,7 @@ theorem cnt_step (hp : Placed code k)
   · -- `b2`: the placement's `present` bit
     have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 209)) ||
         (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 209)) = true := by
-      rw [toBitVec_ult_ofNat (by decide), hcolN]
+      rw [toBitVec_ult_ofNat (by native_decide), hcolN]
       by_cases hl209 : cs[i].column < 209
       · simp [hl209]
       · have : cs[i].column = 209 := by omega
@@ -169,7 +169,7 @@ theorem cnt_step (hp : Placed code k)
       rw [e3x12]
       rfl
     have hm2 : Match env2 placeS st3.data :=
-      match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+      match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
         ⟨by
           show (st3.data.regs.getXReg .X9).toBitVec = _
           rw [k3 .X9 rfl, hc.x9]; simp [Sym.eval], trivial⟩ trivial
@@ -261,7 +261,7 @@ theorem cnt_step (hp : Placed code k)
   · -- `b4`: not placed
     have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 209)) ||
         (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 209)) = false := by
-      rw [toBitVec_ult_ofNat (by decide), hcolN]
+      rw [toBitVec_ult_ofNat (by native_decide), hcolN]
       have h1 : ¬cs[i].column < 209 := by omega
       have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 209 := fun he ↦ by
         have := congrArg BitVec.toNat he

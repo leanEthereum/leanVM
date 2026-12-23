@@ -51,9 +51,9 @@ theorem localCallX (hpre : VerifyLayerPre a s c m0) {mc d' : MachineData}
   have g := geo_of hpre
   have hW := wFront_outs g
   have hSk' : 3920 - 0 + Sk ≤ 5240 := stack_eq ▸ hSk
-  have cx := ctx hpre (F := 3920) (by decide)
-  have ha := hb.at_ hpre hW (by decide)
-  refine ⟨Body.call g hW hb (by decide) hsv hsp hSk' hs (fun q hq ↦ .inr (localSub g ho ho' hq)), ?_, ?_⟩
+  have cx := ctx hpre (F := 3920) (by native_decide)
+  have ha := hb.at_ hpre hW (by native_decide)
+  refine ⟨Body.call g hW hb (by native_decide) hsv hsp hSk' hs (fun q hq ↦ .inr (localSub g ho ho' hq)), ?_, ?_⟩
   · intro i n hi hin hap
     refine frSame_call g hb hSk' hs hi hin fun q hq hq' ↦ ?_
     have e₁ := g.fa (o := o) (by omega)
@@ -81,16 +81,16 @@ theorem ProjData.keep {o o' : Nat} {d d' : MachineData} (h : ProjData m0 a c p s
     (hb : Body m0 (wFront m0) o' d') (ht : TStateAt d'.dmem (tA m0) a s1)
     (h0 : FrSame m0 d.dmem d'.dmem 40 24) (h1 : FrSame m0 d.dmem d'.dmem 96 120)
     (hp : FrSame m0 d.dmem d'.dmem 2744 1128) : ProjData m0 a c p s1 o' d' := by
-  refine ⟨hb, ht, hp.ews h.prod (by rw [Array.length_toList, h.psize]; decide),
-    (h0.sub (n' := 8) (by decide) (by decide)).word h.step (by decide),
-    (h0.sub (n' := 8) (by decide) (by decide)).word h.pack (by decide),
-    (h0.sub (n' := 8) (by decide) (by decide)).word h.nMu (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.mu (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.muThird (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.tape (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.scratch (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.claim (by decide),
-    (h1.sub (n' := 8) (by decide) (by decide)).word h.muHdr (by decide), h.psize⟩
+  refine ⟨hb, ht, hp.ews h.prod (by rw [Array.length_toList, h.psize]; native_decide),
+    (h0.sub (n' := 8) (by native_decide) (by native_decide)).word h.step (by native_decide),
+    (h0.sub (n' := 8) (by native_decide) (by native_decide)).word h.pack (by native_decide),
+    (h0.sub (n' := 8) (by native_decide) (by native_decide)).word h.nMu (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.mu (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.muThird (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.tape (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.scratch (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.claim (by native_decide),
+    (h1.sub (n' := 8) (by native_decide) (by native_decide)).word h.muHdr (by native_decide), h.psize⟩
 
 /-- `b6` multiplies one product term; `b7` adds it to the cubic prefix sum. -/
 theorem projStep (hp : Placed code k)
@@ -107,8 +107,8 @@ theorem projStep (hp : Placed code k)
   have hW := wFront_outs g
   have hj : j < 47 := h.outer.lt
   obtain ⟨w, hw, hacc⟩ := h.outer.accHi
-  refine Body.blk (o' := 0) g h.outer.core.body hwf (blk hp b6_in_code (by decide)) e6
-    (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 0) g h.outer.core.body hwf (blk hp b6_in_code (by native_decide)) e6
+    (fun _ _ ↦ rfl) hm (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm' hpc hb _
   have hd : reg st.data .rdi = localAddr m0 576 := (hm'.regs .rdi _ rfl).trans (eval_ptr0 576)
   have ha : reg st.data .rsi = localAddr m0 1368 := (hm'.regs .rsi _ rfl).trans (eval_ptr0 1368)
@@ -121,34 +121,34 @@ theorem projStep (hp : Placed code k)
     rw [← h.sum]
     rw [NativeRustcVm.ewAt_iff]
     refine ⟨?_, ?_, ?_⟩
-    · exact frameWordWrite hm' (o := 1368) (v := .reg .rax) (by decide) (by decide +kernel)
+    · exact frameWordWrite hm' (o := 1368) (v := .reg .rax) (by native_decide) (by native_decide)
     · change NativeRustcVm.WordAt _ (off (off (stackBelow m0 frameBytes) 1368) 8) _
       rw [NativeRustcVm.Transcript.off_off]
-      exact frameWordWrite hm' (o := 1376) (v := .reg .rcx) (by decide) (by decide +kernel)
+      exact frameWordWrite hm' (o := 1376) (v := .reg .rcx) (by native_decide) (by native_decide)
     · change NativeRustcVm.WordAt _ (off (off (stackBelow m0 frameBytes) 1368) 16) _
       rw [NativeRustcVm.Transcript.off_off]
-      exact frameWordWrite hm' (o := 1384) (v := .reg .rsi) (by decide) (by decide +kernel)
-  have hfr₀ := frSame_blk hwf hm' (by decide +kernel) (o := 40) (n := 176) (by decide) (by decide +kernel)
-  have hC := h.outer.core.keep hb (tape_blk hpre hwf hm' (by decide +kernel) (by decide +kernel) h.outer.core.ts)
-    (hfr₀.sub (by decide) (by decide)) (hfr₀.sub (by decide) (by decide))
-    (frSame_blk hwf hm' (by decide +kernel) (by decide) (by decide +kernel))
+      exact frameWordWrite hm' (o := 1384) (v := .reg .rsi) (by native_decide) (by native_decide)
+  have hfr₀ := frSame_blk hwf hm' (by native_decide) (o := 40) (n := 176) (by native_decide) (by native_decide)
+  have hC := h.outer.core.keep hb (tape_blk hpre hwf hm' (by native_decide) (by native_decide) h.outer.core.ts)
+    (hfr₀.sub (by native_decide) (by native_decide)) (hfr₀.sub (by native_decide) (by native_decide))
+    (frSame_blk hwf hm' (by native_decide) (by native_decide) (by native_decide))
   have hB := hC.prodAt h.outer.lt
-  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by decide
+  have hbudget : 3920 + ewMulStack ≤ verifyLayerStack := by native_decide
   have hpre' : EWMulPre st.data := by
     rw [EWMulPre, hd, ha, ht]
-    exact ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
-      localEWArg hpre hW hb hbudget (by decide) (by decide),
-      localEWArg hpre hW hb hbudget (by decide) (by decide),
+    exact ⟨(ctx hpre (F := 3920) (by native_decide)).stackOk (hb.at_ hpre hW (by native_decide)) hbudget,
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide),
+      localEWArg hpre hW hb hbudget (by native_decide) (by native_decide),
       localEWArg hpre hW hb hbudget (by omega) (by omega)⟩
   refine call_then hpc hmul hpre' fun st' hpc' hsp' hpost ↦ ?_
   obtain ⟨hout, hso, hsv⟩ := hpost
   simp only [hd, ha, ht, NativeRustcVm.ewOf_of_ewAt hA, NativeRustcVm.ewOf_of_ewAt hB] at hout hso
-  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 576) (len := 24) (by decide) (by decide) hsv hsp'
+  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 576) (len := 24) (by native_decide) (by native_decide) hsv hsp'
     (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.symm)
-  have hC' := hC.keep hb' (ht' _ hC.ts) (hfr' _ _ (by decide) (by decide) (.inl (by decide)))
-    (hfr' _ _ (by decide) (by decide) (.inl (by decide))) (hfr' _ _ (by decide) (by decide) (.inr (by decide)))
-  have hw' := (hfr₀.sub (o' := 64) (n' := 8) (by decide) (by decide)).word hw (by decide)
-  have hw'' := (hfr' 64 8 (by decide) (by decide) (.inl (by decide))).word hw' (by decide)
+  have hC' := hC.keep hb' (ht' _ hC.ts) (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide)))
+    (hfr' _ _ (by native_decide) (by native_decide) (.inl (by native_decide))) (hfr' _ _ (by native_decide) (by native_decide) (.inr (by native_decide)))
+  have hw' := (hfr₀.sub (o' := 64) (n' := 8) (by native_decide) (by native_decide)).word hw (by native_decide)
+  have hw'' := (hfr' 64 8 (by native_decide) (by native_decide) (.inl (by native_decide))).word hw' (by native_decide)
   have hreg (r : Reg64) (hcs : calleeSaved r = true) (hs : reg st.data r = reg d r) :
       reg st'.data r = reg d r := (hsv.1 r hcs).trans hs
   have h15 : reg st'.data .r15 = BitVec.ofNat 64 (24 * (j + 1)) := by
@@ -170,8 +170,8 @@ theorem projStep (hp : Placed code k)
   let E' := envB m0 d' [] (fun _ ↦ 0) 0
   have hwf' : E'.WF := wf0 (pre_stack hpre) hC'.body
   have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨hC'.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 8) g hC'.body hwf' (blk hp b7_in_code (by decide)) e7
-    (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  refine Body.blk (o' := 8) g hC'.body hwf' (blk hp b7_in_code (by native_decide)) e7
+    (fun _ e ↦ nomatch e) hm₂ (by native_decide) (hex0 (by native_decide)) ?_
   intro st hm₃ hpc₃ hb₃ _
   change st.pc = (if CmpOp.apply .eq .W64 (reg d' .r15) 1128#64
     then Labels.label ".LVerifyLayer_9" else Host.addrOf (k + b7Offset + b7.length)) at hpc₃
@@ -188,7 +188,7 @@ theorem projStep (hp : Placed code k)
   have h0' : E'.load 0 576 8 = (projTerm c.mu p j).c0.toBitVec := h0
   have h64 : E'.load 0 64 8 = w.toBitVec := fload8 hw''
   have hh₃ := frameWordWrite hm₃ (o := 64) (v := .bin .xor .W64 (.load 0 64 8) (.load 0 592 8))
-    (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide)
   change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (E'.load 0 64 8 ^^^ E'.load 0 592 8)) at hh₃
   rw [h64, h2] at hh₃
   have hsum : ewArg (reg st.data .rbp) (reg st.data .r14) (w.toBitVec ^^^ (projTerm c.mu p j).c2.toBitVec) =
@@ -196,10 +196,10 @@ theorem projStep (hp : Placed code k)
     rw [show reg st.data .rbp = reg d' .rbp ^^^ E'.load 0 576 8 from hm₃.regs .rbp _ rfl,
       show reg st.data .r14 = reg d' .r14 ^^^ E'.load 0 584 8 from hm₃.regs .r14 _ rfl,
       h0', h1, hbp, h14, ewArg_xor, ewArg_ew, hacc, xs_succ]
-  have hC₃ := hC'.keep hb₃ (tape_blk hpre hwf' hm₃ (by decide +kernel) (by decide +kernel) hC'.ts)
-    (frSame_blk hwf' hm₃ (by decide +kernel) (by decide) (by decide +kernel))
-    (frSame_blk hwf' hm₃ (by decide +kernel) (by decide) (by decide +kernel))
-    (frSame_blk hwf' hm₃ (by decide +kernel) (by decide) (by decide +kernel))
+  have hC₃ := hC'.keep hb₃ (tape_blk hpre hwf' hm₃ (by native_decide) (by native_decide) hC'.ts)
+    (frSame_blk hwf' hm₃ (by native_decide) (by native_decide) (by native_decide))
+    (frSame_blk hwf' hm₃ (by native_decide) (by native_decide) (by native_decide))
+    (frSame_blk hwf' hm₃ (by native_decide) (by native_decide) (by native_decide))
   have hcmp : CmpOp.apply .eq .W64 (BitVec.ofNat 64 (24 * (j + 1))) 1128#64 = decide (j + 1 = 47) := by
     change (BitVec.ofNat 64 (24 * (j + 1)) == 1128#64) = _
     rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]

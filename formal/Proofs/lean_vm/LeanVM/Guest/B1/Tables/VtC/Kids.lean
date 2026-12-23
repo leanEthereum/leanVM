@@ -245,7 +245,7 @@ def vtPureKidS : List FnId := [
 /-- `verify_tables`' callees, directly or not. -/
 def vtKidS : List FnId := vtFrameKidS ++ vtPureKidS
 
-theorem vt_kids_pure : coreProgram.PureIn vtPureKidS := pureIn_of_pureInB (by decide +kernel)
+theorem vt_kids_pure : coreProgram.PureIn vtPureKidS := pureIn_of_pureInB (by native_decide)
 
 end
 end LeanVM.Guest.B1.Tables

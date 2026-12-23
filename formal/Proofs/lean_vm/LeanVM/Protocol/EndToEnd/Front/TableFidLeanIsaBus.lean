@@ -80,7 +80,7 @@ open Finset
 
 /-- Every opcode table flushes. -/
 theorem flushes_opIdx_length_pos : ∀ t : Fin 6, 0 < (LeanIsa.flushes (opIdx t)).length := by
-  decide +kernel
+  native_decide
 
 variable (prog : LeanIsaProgram) (s : Sizes) {fl : Option (KeccakRegion (shape prog s))}
 
@@ -847,20 +847,20 @@ theorem sum_map_one {X : Type} (sel : ℕ → E) (L : List X) :
 theorem channelSep_state :
     Arithmetization.channelSep Arithmetization.StatePush.toRaw = Parameters.addressOfIndex 0 ∧
       Arithmetization.channelSep Arithmetization.StatePull.toRaw = Parameters.addressOfIndex 0 := by
-  decide +kernel
+  native_decide
 
 /-- The memory channels' separator is `g¹`. -/
 theorem channelSep_mem :
     Arithmetization.channelSep Arithmetization.MemPush.toRaw = Parameters.addressOfIndex 1 ∧
       Arithmetization.channelSep Arithmetization.MemPull.toRaw = Parameters.addressOfIndex 1 := by
-  decide +kernel
+  native_decide
 
 /-- The bytecode channels' separator is `g²`. -/
 theorem channelSep_bytecode :
     Arithmetization.channelSep Arithmetization.BytecodePush.toRaw = Parameters.addressOfIndex 2 ∧
       Arithmetization.channelSep Arithmetization.BytecodePull.toRaw = Parameters.addressOfIndex
           2 := by
-  decide +kernel
+  native_decide
 
 /-! ## The boundary blocks' fingerprints -/
 
@@ -972,12 +972,12 @@ theorem valueOf_leanIsa (w : BusWit) (hm : w.memory.length = 3) :
     fun c i hc hi ↦ (valueOf_eq _ (hmem c hc)).trans (by
       rw [ht]; exact congrArg (fun j ↦ (w.memory ++ [w.mf, w.bf]).getD j 0) (hidx c i hi))
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [key _ 0 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
-  · rw [key _ 1 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
-  · rw [key _ 2 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
-  · rw [key _ 3 (by simp) (by decide), List.getD_append_right _ _ _ _ (by omega), hm]
+  · rw [key _ 0 (by simp) (by native_decide), List.getD_append _ _ _ _ (by omega)]
+  · rw [key _ 1 (by simp) (by native_decide), List.getD_append _ _ _ _ (by omega)]
+  · rw [key _ 2 (by simp) (by native_decide), List.getD_append _ _ _ _ (by omega)]
+  · rw [key _ 3 (by simp) (by native_decide), List.getD_append_right _ _ _ _ (by omega), hm]
     rfl
-  · rw [key _ 4 (by simp) (by decide), List.getD_append_right _ _ _ _ (by omega), hm]
+  · rw [key _ 4 (by simp) (by native_decide), List.getD_append_right _ _ _ _ (by omega), hm]
     rfl
 
 /-- The bytecode's value at slot `x` of the tuple at `z`: the entry column `x - 3`'s extension at

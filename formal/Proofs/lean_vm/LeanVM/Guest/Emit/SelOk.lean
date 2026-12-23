@@ -52,7 +52,7 @@ theorem range_bound (hκ : κ ≤ 32) {x y t1 t2 : E} {K : ℕ} (hK : K < 2 ^ 32
     (h1 : Core.LoadHolds L.read x 0 t1) (hk : ofK (addressOfIndex K) = x * y)
     (h2 : Core.LoadHolds L.read y 0 t2) : ∃ e ≤ K, x = ofK (addressOfIndex e) := by
   have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
   obtain ⟨hx, h1⟩ := h1
   obtain ⟨hy, h2⟩ := h2
   rw [addressOfIndex, pow_zero, mul_one] at h1 h2

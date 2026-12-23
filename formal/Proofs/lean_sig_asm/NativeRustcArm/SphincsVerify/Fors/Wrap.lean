@@ -45,8 +45,8 @@ theorem Run.memsetCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
   refine ⟨r.memset_pre hpre hK₁.1 r0 r2 (by omega), fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memset_out r0 r2 hQ
   rw [r1] at hB
-  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`memcpy(a, b, n)`** after a block, the bytes `bs'` at `b`. -/
 theorem Run.memcpyCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
@@ -73,8 +73,8 @@ theorem Run.memcpyCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
   refine ⟨r.memcpy_pre hpre hK₁.1 r0 r1 r2 (by omega) hbn hd, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.memcpy_out r0 r1 r2 hQ
   rw [← hl, bytesOf_of_bytesAt hbs'] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`Hasher::update(a, b, n)`** after a block, the pointer `b` given by the registers. -/
 theorem Run.updateCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
@@ -100,11 +100,11 @@ theorem Run.updateCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
   obtain ⟨hH, hbs', hc'⟩ := h m₁ hm₁ hK₁ hkb
   refine ⟨r.update_pre hpre hK₁.1 r0 r1 r2 (by omega) hbn hd hH.holds_some, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hA, hout, hS⟩ := r.update_out r0 r1 r2 hQ
-  have hF₂ := r.frame_of_call hpre hK₁.1 hS (by omega) (by decide) hout
+  have hF₂ := r.frame_of_call hpre hK₁.1 hS (by omega) (by native_decide) hout
   have hA' := hA x hH.holds
   rw [← hl, bytesOf_of_bytesAt hbs'] at hA'
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout)
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout)
     ⟨_, bytesAt_bytesOf (r.frame_mapped hpre hF₂ (by omega)).1, hA'⟩
 
 /-- **`Hasher::update(a, b, n)`** after a block. -/
@@ -149,8 +149,8 @@ theorem Run.finalizeCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k)
   refine ⟨r.finalize_pre hpre hK₁.1 r0 r1 (by omega) ha hd hH.holds_some, fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.finalize_out r0 r1 hQ
   rw [Keccak.finalize_eq hH.holds] at hB
-  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 /-- **`keccak_f(a)`** after a block. -/
 theorem Run.keccakFCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
@@ -170,8 +170,8 @@ theorem Run.keccakFCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
   have r0 := regIs_ptr hm₁ h0
   refine ⟨r.keccakF_pre hpre hK₁.1 r0 (by omega), fun m₂ hQ ↦ ?_⟩
   obtain ⟨hB, hout, hS⟩ := r.keccakF_out r0 hQ
-  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by decide) hout) hS
-    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+  exact h m₁ hm₁ hK₁ hkb m₂ (hK₁.of_call hpre hS ⟨ha.1, ha.2⟩ (by native_decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by native_decide) hout) hB
 
 end
 

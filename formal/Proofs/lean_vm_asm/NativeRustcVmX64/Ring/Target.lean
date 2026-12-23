@@ -13,8 +13,8 @@ open NativeRustcVm (EWAt)
 open NativeVm.Model
 
 private lemma finalRegs : ∀ r ∈ allRegs, let u := ((input 32).reg r).getD (.reg r)
-    stableExpr u = true ∨ u = .reg r := by decide +kernel
-private lemma finalMem : ∀ w ∈ (input 32).mem, w.r = 0 ∧ stableExpr w.v = true := by decide +kernel
+    stableExpr u = true ∨ u = .reg r := by native_decide
+private lemma finalMem : ∀ w ∈ (input 32).mem, w.r = 0 ∧ stableExpr w.v = true := by native_decide
 
 variable [Host] {m0 m : MachineData} {k : Nat}
 
@@ -75,8 +75,8 @@ private theorem targetReturn (hp : Placed code k) (h : RingTargetPre m0) (hs : A
   obtain ⟨he, hmem, h0, h1, h2⟩ := ok_b35
   obtain ⟨hsv, hsp⟩ := Frame.epilogue hs.frame.frame hwf hm he
   have hm' : EWAt st.data.dmem (outA m0) (accum m0 7) := by
-    have hw := NativeRustcVmX64.Sumcheck.ewAt_written hm (r := 1) (o := 0) rfl (by decide) h0 h1 h2
-      (accum_eval 7 0 (by decide)) (accum_eval 7 1 (by decide)) (accum_eval 7 2 (by decide))
+    have hw := NativeRustcVmX64.Sumcheck.ewAt_written hm (r := 1) (o := 0) rfl (by native_decide) h0 h1 h2
+      (accum_eval 7 0 (by native_decide)) (accum_eval 7 1 (by native_decide)) (accum_eval 7 2 (by native_decide))
     simpa only [off_zero] using hw
   have hso : SameOutside m.dmem st.data.dmem (fun q ↦ InRange (outA m0) 24 q ∨ StackWrites m0 N q) := by
     apply writesOutside hm hwf
@@ -86,7 +86,7 @@ private theorem targetReturn (hp : Placed code k) (h : RingTargetPre m0) (hs : A
       rw [hR] at hb
       cases hb
       apply inRange_frame_stack h.1.2.1 h.1.1 F_le
-      have hn : NoWrap (fb m0) 1712 := (frame_noWrap h.1 F_le).mono (by decide)
+      have hn : NoWrap (fb m0) 1712 := (frame_noWrap h.1 F_le).mono (by native_decide)
       change InRange (fb m0) 1712 q
       rw [Sym.inRange_iff hn]
       change (fb m0).toNat + w.off ≤ q.toNat at h1
@@ -114,7 +114,7 @@ private theorem runTurns (hp : Placed code k) (h : RingTargetPre m0)
     {st : MachineState} (hpc : st.pc = turnPc k 0) (hs : Turns m0 st.data) :
     Eventually (step1 Host.exe) (Goal m0) st := by
   refine Sym.loop (fun n st ↦ ∃ j, j ≤ 32 ∧ n = 32 - j ∧ st.pc = turnPc k j ∧ AtCall m0 j st.data)
-    (fun n st ⟨j, hj, hn, hpc, ha⟩ ↦ ?_) ⟨0, by decide, rfl, hpc, hs.fr, hs.imgs, fun _ ↦ startMatch hs.fr hs.f hs.out⟩
+    (fun n st ⟨j, hj, hn, hpc, ha⟩ ↦ ?_) ⟨0, by native_decide, rfl, hpc, hs.fr, hs.imgs, fun _ ↦ startMatch hs.fr hs.f hs.out⟩
   obtain ⟨d, z⟩ := st
   change z = _ at hpc
   subst z

@@ -608,7 +608,7 @@ instance (cols : ℕ) : Decidable (LrSizes cols) := by
 
 /-- Every entry of `lrTable` has its sizes, by the kernel. -/
 theorem lrTable_sizes : ∀ e ∈ lrTable, LrSizes e.2.1 := by
-  decide +kernel
+  native_decide
 
 /-- **Every entry of `lrTable` has its facts.** -/
 theorem lrTable_facts : ∀ e ∈ lrTable, LrFacts e.2.1 e.2.2.1 e.2.2.2 := by

@@ -89,14 +89,14 @@ cell. -/
 theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hp : flags.place = none)
     (ho : flags.outOdd = false) : outs.getD 0 0 = (digestHalves (digestOf O)).1 := by
   rw [digestHalves_digestOf, ← ho]
-  exact h.cell hp 0 (by simp only [KeccakFlagBits.written, hp]; split <;> decide)
+  exact h.cell hp 0 (by simp only [KeccakFlagBits.written, hp]; split <;> native_decide)
 
 /-- The second output word, without a placed write, in the even layout, is the digest's second
 cell: every write mode but a placed write writes at least two cells. -/
 theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hp : flags.place = none)
     (ho : flags.outOdd = false) : outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
   rw [digestHalves_digestOf, ← ho]
-  exact h.cell hp 1 (by simp only [KeccakFlagBits.written, hp]; split <;> decide)
+  exact h.cell hp 1 (by simp only [KeccakFlagBits.written, hp]; split <;> native_decide)
 
 /-- **A placed write** at byte `2c`: the output's value at byte `2c` of its cells. -/
 theorem KeccakWrites.placed (h : KeccakWrites flags O outs) {c : Fin 8} (hp : flags.place = some c) :

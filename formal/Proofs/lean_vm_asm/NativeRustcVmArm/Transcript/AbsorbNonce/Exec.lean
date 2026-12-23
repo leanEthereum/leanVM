@@ -39,10 +39,10 @@ public theorem ok_b0 : ProOk slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .X0 = some (.ptr 1 0) ∧ (after b0 entryS).reg .X1 = some (.reg .X1) ∧
     (after b0 entryS).reg .X2 = some (.lit 4) ∧
     (after b0 entryS).reg .X19 = some (.ptr 1 0) := by
-  decide +kernel
+  native_decide
 public theorem ok_b1 : MidOk slots (after b1 callS) = true ∧ (after b1 callS).mem = [] ∧
     (after b1 callS).reg .X0 = some (.reg .X19) ∧ (after b1 callS).reg .X19 = some (.reg .X19) := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : EpiOk 16 slots (after b2 exitS) = true ∧
     (after b2 exitS).reg .X0 = some (.load 1 24 8) ∧
     (∀ t < 8, findWrite 1 (336 + t) (after b2 exitS).mem = some (.lit 1, t)) ∧
@@ -52,6 +52,6 @@ public theorem ok_b2 : EpiOk 16 slots (after b2 exitS) = true ∧
       some (.bin .eor .W64 (.load 1 8 8) (.load 1 24 8), t)) ∧
     (∀ t < 8, findWrite 1 (360 + t) (after b2 exitS).mem = some (.load 1 16 8, t)) ∧
     (∀ w ∈ (after b2 exitS).mem, w.r = 1 ∧ 336 ≤ w.off ∧ w.off + w.n ≤ 368) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.AbsorbNonce

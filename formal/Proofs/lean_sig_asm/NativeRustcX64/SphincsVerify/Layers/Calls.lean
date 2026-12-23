@@ -131,7 +131,7 @@ theorem tree_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     (r.match_frame hpre hF hk trivial hbd trivial) fun st hm₁ hpc ↦ ?_
   have hc₁ := Run.AtCall.of_match r hpre hF hm₁ hwf hrsp hfw
   obtain ⟨h0, hs, hkr, hlr, hpr, hnr, hcont⟩ := h st.data hm₁
-  have hN : treeFoldStack ≤ wotsLeafStack := by decide
+  have hN : treeFoldStack ≤ wotsLeafStack := by native_decide
   refine call_then hpc hl.2 ?_ fun st₂ hpc₂ hsp₂ hQ ↦ ?_
   · simp only [TreeFoldPre]
     rw [show reg st.data .rdi = r.off o from h0, show reg st.data .rsi = r.off sd from hs,

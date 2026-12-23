@@ -74,7 +74,7 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
       List.le_sum_of_mem (List.mem_map.2 ⟨x, hm, rfl⟩)
     have : 2 ^ x ≤ 2 ^ 30 := this.trans h
     have := (Nat.pow_le_pow_iff_right (by norm_num)).mp this
-    have hb : 30 < Tables.nColumnLogs := by decide
+    have hb : 30 < Tables.nColumnLogs := by native_decide
     simp only [Option.getD_some]
     omega
 

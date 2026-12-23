@@ -425,7 +425,7 @@ theorem fold_final_msg_complete_aux {name : FnId} {f : Fn} (L fin : ℕ)
   have hfin1 : τ (.n (fin + 1)) = (((List.range L).map fun i => pv (1 + i)).foldl
       (fun l r => foldPairs r l) (foldPairs (pv 0) m)).headD 0 := by
     rw [tl (fin + 1) (le_trans (le_ffEnd _ _ _) hend), lvEval_end pv L 1 (6 + 4 * L + 5 * 2 ^ L) (foldPairs (pv 0) m) (fin + 1)
-      (by rw [length_foldPairs, hm, pow_succ, Nat.mul_div_cancel _ (by decide)]; exact hend)]
+      (by rw [length_foldPairs, hm, pow_succ, Nat.mul_div_cancel _ (by native_decide)]; exact hend)]
   refine ⟨τ, rfl, ?_⟩
   rw [ffBody_holds]
   refine ⟨fun j hj => ?_, fun t ht => ?_, hlv, by rw [hfin1, hfinv], ?_⟩
@@ -470,14 +470,14 @@ private theorem fold_final_msg_found :
     coreRunB (idxs% «fold_final_msg__L» 2 6) (fun i ↦ (foldFinalMsgNames.getD i default).1)
       (shapeB [.n (valf% «fold_final_msg» "msg"), .n (valf% «fold_final_msg» "point")]
         fun i ↦ ffBody (i + 1) (ffFin i)) = true := by
-  decide +kernel
+  native_decide
 
 /-- Specialization `i` is `fold_final_msg__L{i + 2}`, and its last value ends its levels. -/
 private theorem fold_final_msg_levels : ∀ i < 4, (foldFinalMsgNames.getD i default).2 = i + 2 ∧
     (ffLevels (i + 1) 1 (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1))
       (ffOut0 (6 + 4 * (i + 1)) (2 ^ (i + 1)))).2 = [.n (ffFin i)] ∧
     ffEnd (i + 1) (6 + 4 * (i + 1) + 5 * 2 ^ (i + 1)) (2 ^ (i + 1)) ≤ ffFin i + 1 := by
-  decide +kernel
+  native_decide
 
 /-- **`fold_final_msg`'s core IR is its meaning**, every specialization. -/
 theorem fold_final_msg_holds : fold_final_msg_Spec := by

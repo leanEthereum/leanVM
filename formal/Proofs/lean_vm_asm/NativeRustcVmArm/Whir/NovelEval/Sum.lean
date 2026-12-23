@@ -154,7 +154,7 @@ private theorem call_basis {m0 st st' : MachineData} (hS : StackOk m0 novelEvalS
   have h32 : (basisOf m0 (wn m0)).size ≤ 32 := by
     change (novelPre (whatOf m0) (cnt m0) (wn m0)).size ≤ 32
     exact basis_size_le _ hc _
-  exact hfr.bytes_call hS (by decide) hs (o := 80)
+  exact hfr.bytes_call hS (by native_decide) hs (o := 80)
     (by rw [NativeRustcVm.length_wordsBytes, Array.length_toList]; omega) hb
 
 /-- One complete cubic product and accumulation. -/
@@ -168,8 +168,8 @@ theorem sum_step (hp : Placed code k)
       ⟨st, Host.addrOf (k + b13Offset)⟩ := by
   have hS := hpre.1
   have hcs := hpre.2.1
-  have hF : 432 ≤ novelEvalStack := by decide
-  have hkle : 432 + kmulStack ≤ novelEvalStack := by decide
+  have hF : 432 ≤ novelEvalStack := by native_decide
+  have hkle : 432 + kmulStack ≤ novelEvalStack := by native_decide
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS hF
   let B := basisOf m0 (wn m0)
   have hlen : lenOf m0 = min B.size (cnt m0) := rfl
@@ -199,7 +199,7 @@ theorem sum_step (hp : Placed code k)
   let env := Env.ofMachine st [(ca, 24), (ba, 8)]
   have hwf : env.WF := Env.wf_of ⟨hcrd, hbrd, trivial⟩ (List.pairwise_pair.mpr hap)
   have hm : Match env sumS st := match_ofMachine
-    ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
     ⟨by show st.regs.X28.toBitVec = ca + BitVec.ofNat 64 16; rw [hI.x28, addr_add],
      by show st.regs.X29.toBitVec = ba + BitVec.ofNat 64 0; rw [NativeRustcVm.addr_add_zero]; exact hI.x29,
      trivial⟩ trivial trivial trivial

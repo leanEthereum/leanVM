@@ -30,7 +30,7 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b13Offset) ∧ PMid L bl m0 j st'.data) st := by
   have hS := hpre.1
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2000 ≤ busLayoutStack := by decide
+  have hF : 2000 ≤ busLayoutStack := by native_decide
   have hF' : 2000 ≤ m0.regs.SP.toNat := by omega
   have hnf3 : nf m0 ≤ 3 := hpre.2.1
   have hn := pre_n hpre
@@ -42,10 +42,10 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hld : (Env.ofMachine st.data [(fb m0, 2000)]).load 0 1016 8 =
       (j - nf m0).toUInt64.toBitVec := load_word hI.part.tlen
   have hcnt : (j - nf m0).toUInt64.toNat = j - nf m0 :=
-    UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (show j - nf m0 < 59 by omega) (by decide))
+    UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (show j - nf m0 < 59 by omega) (by native_decide))
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf hpc hm
     fun st1 hm1 hpc1 ↦ ?_
-  have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by decide))
+  have hfr1 : Frm m0 st1.data := Fr.ofBlock hI.fr hm hm1 hwf rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have K1 : Bus.KeepRegs [.X8, .X9, .X10, .X11, .X12, .X13, .X19, .X20, .X21, .X22, .X23]
       st.data st1.data := Bus.KeepRegs.of_block hm1 rfl
@@ -79,13 +79,13 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hct := b18_count
   rw [Bus.after_eq run_b18] at hall hlo hhi hct
   have hfr2 : Frm m0 st2.data :=
-    frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by decide)) (by decide) hall
+    frm_block hN hfr1 hm2 hm2' hwf2 rfl (ofBlock_keep (by native_decide)) (by native_decide) hall
   have K2 : Bus.KeepRegs [.X8, .X9, .X10, .X11, .X19, .X20, .X21, .X22, .X23] st1.data st2.data :=
     KeepRegs.of_block' hm2 hm2' rfl
   have hX14 := eval_reg_eq (rs := [(fb m0, 2000)]) hx14 (by omega)
   have hko : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 1016 → WordAt st.data.dmem (fa m0 o) w →
       WordAt st2.data.dmem (fa m0 o) w :=
-    fun ho h ↦ keep_out hm2' hwf2 rfl hF' (by decide) (by decide) hall (by omega) (.inl ho)
+    fun ho h ↦ keep_out hm2' hwf2 rfl hF' (by native_decide) (by native_decide) hall (by omega) (.inl ho)
       (by rw [Env.ofMachine_mem0, hd1]; exact h)
   have hmem : (Env.ofMachine st1.data [(fb m0, 2000)]).mem0 = st.data.dmem := hd1
   have hpart : Part st2.data.dmem L bl m0 (j + 1) := by
@@ -96,7 +96,7 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
           (Env.ofMachine st1.data [(fb m0, 2000)])) = (j + 1 - nf m0).toUInt64 by
         apply UInt64.toNat_inj.mp
         rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt'
-          (lt_of_lt_of_le (show j + 1 - nf m0 < 57 by omega) (by decide))]
+          (lt_of_lt_of_le (show j + 1 - nf m0 < 57 by omega) (by native_decide))]
         show ((Sym.bin .add .W64 (.reg .X14) (.lit 1)).eval
           (Env.ofMachine st1.data [(fb m0, 2000)])).toNat = _
         sym_simp

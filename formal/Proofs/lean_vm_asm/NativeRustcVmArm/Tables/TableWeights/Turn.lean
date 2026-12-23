@@ -89,20 +89,20 @@ theorem restMul (hp : Placed code k) (hmul : MulSpec) (hst : StackOk m0 tableWei
     (p : Turn m0 c 0 st.data) {R : MachineState → Prop}
     (cont : ∀ u, u.pc = Host.addrOf (k + b9Offset) → Turn m0 c 5 u.data → Eventually (step1 Host.exe) R u) :
     Eventually (step1 Host.exe) R st := by
-  refine nextMul hmul hst hc (1 : Fin 6) (by decide) p
-    (infix_of b4_in_code (by simp [b4]) hp) pc run_b4 (by decide +kernel) fun u pcu hu ↦ ?_
-  refine nextMul hmul hst hc (2 : Fin 6) (by decide) hu
+  refine nextMul hmul hst hc (1 : Fin 6) (by native_decide) p
+    (infix_of b4_in_code (by simp [b4]) hp) pc run_b4 (by native_decide) fun u pcu hu ↦ ?_
+  refine nextMul hmul hst hc (2 : Fin 6) (by native_decide) hu
     (infix_of b5_in_code (by simp [b5]) hp) (pcu.trans (by rw [Nat.add_assoc, b4_next]))
-    run_b5 (by decide +kernel) fun v pcv hv ↦ ?_
-  refine nextMul hmul hst hc (3 : Fin 6) (by decide) hv
+    run_b5 (by native_decide) fun v pcv hv ↦ ?_
+  refine nextMul hmul hst hc (3 : Fin 6) (by native_decide) hv
     (infix_of b6_in_code (by simp [b6]) hp) (pcv.trans (by rw [Nat.add_assoc, b5_next]))
-    run_b6 (by decide +kernel) fun w pcw hw ↦ ?_
-  refine nextMul hmul hst hc (4 : Fin 6) (by decide) hw
+    run_b6 (by native_decide) fun w pcw hw ↦ ?_
+  refine nextMul hmul hst hc (4 : Fin 6) (by native_decide) hw
     (infix_of b7_in_code (by simp [b7]) hp) (pcw.trans (by rw [Nat.add_assoc, b6_next]))
-    run_b7 (by decide +kernel) fun x pcx hx ↦ ?_
-  refine nextMul hmul hst hc (5 : Fin 6) (by decide) hx
+    run_b7 (by native_decide) fun x pcx hx ↦ ?_
+  refine nextMul hmul hst hc (5 : Fin 6) (by native_decide) hx
     (infix_of b8_in_code (by simp [b8]) hp) (pcx.trans (by rw [Nat.add_assoc, b7_next]))
-    run_b8 (by decide +kernel) fun y pcy hy ↦ ?_
+    run_b8 (by native_decide) fun y pcy hy ↦ ?_
   exact cont y (pcy.trans (by rw [Nat.add_assoc, b8_next])) hy
 
 end

@@ -129,20 +129,20 @@ theorem out_step (hp : Placed code k) (h : PreOk m0 ws) {l z : Nat} {st : Machin
   have eb : NativeRustcVm.EWAt st.data.dmem (off bc (24 * ((z + 1) % 64))) bv := by
     rw [hbc, off_off, show 1536 * cb l + 24 * ((z + 1) % 64) =
       24 * (64 * cb l + (z + 1) % 64) by omega]
-    exact hI.lane.c _ (by have := Nat.mod_lt (z + 1) (show 64 > 0 by decide); omega)
+    exact hI.lane.c _ (by have := Nat.mod_lt (z + 1) (show 64 > 0 by native_decide); omega)
   have hword (d : Nat) (hd : d < 3) : (outW (8 * d)).eval env =
       ((word d av).toBitVec ^^^ (word d gv).toBitVec) ^^^ (word d bv).toBitVec := by
     simp only [outW, Sym.eval, BinOp.apply, low_W64, ext_W64, hb3]
     rw [← Nat.add_zero (8 * d), load_limb (r := 0) rfl eg d hd,
       load_limb (r := 1) rfl ea d hd, Nat.add_zero, load_limb (r := 2) rfl eb d hd]
   have hel := Match.ewAt_write hm' (r := 3) (o := 0) (v0 := outW (8 * 0))
-    (v1 := outW (8 * 1)) (v2 := outW (8 * 2)) rfl (by decide)
+    (v1 := outW (8 * 1)) (v2 := outW (8 * 2)) rfl (by native_decide)
     (fun t ht ↦ by rw [Nat.zero_add]; exact (hw t ht).1)
     (fun t ht ↦ (hw t ht).2.1) (fun t ht ↦ (hw t ht).2.2)
-  rw [off_zero, hword 0 (by decide), hword 1 (by decide), hword 2 (by decide)] at hel
+  rw [off_zero, hword 0 (by native_decide), hword 1 (by native_decide), hword 2 (by native_decide)] at hel
   dsimp only [word] at hel
-  simp only [ite_true, show (1 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 0 by decide,
-    show (2 : Nat) ≠ 1 by decide, ite_false] at hel
+  simp only [ite_true, show (1 : Nat) ≠ 0 by native_decide, show (2 : Nat) ≠ 0 by native_decide,
+    show (2 : Nat) ≠ 1 by native_decide, ite_false] at hel
   rw [out_ew gv av bv] at hel
   have hel' : NativeRustcVm.EWAt st'.data.dmem oe (oF ws (64 * l + z)) := by
     rw [oF_eq ws hz]; exact hel

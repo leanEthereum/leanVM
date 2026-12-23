@@ -53,7 +53,7 @@ def layerN (first : ℕ) : ℕ := topV (weightEnd first (layOff first) + 17) + 3
 /-- The checker's count and the stores, in one evaluation of the body. -/
 private theorem layer_chk_stores {first : ℕ} (hf : first < 2) :
     Fwd.chk 11 (layerT first) = some (layerN first) ∧ storesOf 11 (layerT first) = layerSt first := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layer_chk {first : ℕ} (hf : first < 2) : Fwd.chk 11 (layerT first) = some (layerN first) :=
   (layer_chk_stores hf).1

@@ -169,9 +169,9 @@ open Finset (range)
 @[expose] public section
 
 theorem vtPad_read : ∀ t < 5, Atom.load (.n (vtPadVal t + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL := by
-  decide +kernel
+  native_decide
 
-theorem vtPad5_read : Atom.load (.n (val% «verify_tables» "rows@6")) (.n (val% «verify_tables» "table_rows")) 5 ∉ vtSL := by decide +kernel
+theorem vtPad5_read : Atom.load (.n (val% «verify_tables» "rows@6")) (.n (val% «verify_tables» "table_rows")) 5 ∉ vtSL := by native_decide
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -221,7 +221,7 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
         σv (.n (vtShV t + 14)) = gen ^ (4 * (point.length - τ t + 1))) ∧
       ∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15) := by
   have e703 : σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") :=
-    vt_allocDynAt hl (pos% «verify_tables» "zeta1") (s := .n (val% «verify_tables» "g_bus_mu")) (by decide +kernel)
+    vt_allocDynAt hl (pos% «verify_tables» "zeta1") (s := .n (val% «verify_tables» "g_bus_mu")) (by native_decide)
   have hz1' : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)) := by rw [e703]; exact hz1
   -- the pads
   have hpad : ∀ t < 5, (∀ st ∈ vtPadT (vtPadVal t) t, VSH (coreProgram.Rel rd) rd σv st) ∧
@@ -265,11 +265,11 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
   refine ⟨?_, ?_, fun t ht ↦ (hA t ht).2.1, e703, fun t ht ↦ ⟨(hA t ht).2.2.1, (hA t ht).2.2.2.1⟩,
     fun t ht ↦ (hA t ht).2.2.2.2⟩
   · have s1 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take (span% «verify_tables» "s16.u0.s0#0" "s18.u0.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (vtShA) (fun _ ↦ 15) 6 (by decide)
+      have := forall_slices (vtShA) (fun _ ↦ 15) 6 (by native_decide)
         (fun t ht ↦ (hA t ht).1)
       simpa [vtShA] using this
     have s2 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u0.s1#0")).take (span% «verify_tables» "s18.u0.s1#0" "s18.u5.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (vtPadPos) (fun _ ↦ 10) 5 (by decide)
+      have := forall_slices (vtPadPos) (fun _ ↦ 10) 5 (by native_decide)
         (fun t ht ↦ by
           have h := vt_tmplSlice (vtPad_check t (by omega) (by omega)) (hpad t ht).1
           rwa [show (vtPadT (vtPadVal t) t).length = 10 from rfl] at h)
@@ -277,7 +277,7 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
     have s3 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u5.s1#0")).take (span% «verify_tables» "s18.u5.s1#0" "zeta1"), VSH (coreProgram.Rel rd) rd σv s :=
       vt_tmplSlice vtPad5_check hpad5.1
     have s6 := vt_hintSlice (rd := rd) (w := w) (args := args) (pos% «verify_tables» "zeta1") (h := .allocDyn (.n (val% «verify_tables» "zeta1")) (.n (val% «verify_tables» "g_bus_mu")))
-      (by decide +kernel)
+      (by native_decide)
     have s7 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "zeta1_done")).take 1, VSH (coreProgram.Rel rd) rd σv s := by
       have h := vt_tmplSlice (P := VSH (coreProgram.Rel rd) rd σv) vtZeta1_check (by
         intro s hs
@@ -286,7 +286,7 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
         exact zeta1_ok hl h9 (by omega) hz hz1' hw704)
       exact h
     have s8 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s21.u0.s1#0")).take (span% «verify_tables» "s21.u0.s1#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s := by
-      have := forall_slices (vtShC) (fun _ ↦ 4) 6 (by decide) hC
+      have := forall_slices (vtShC) (fun _ ↦ 4) 6 (by native_decide) hC
       simpa [vtShC] using this
     have j1 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 90) (l2 := 50) s1 s2
     have j2 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 140) (l2 := 11) j1 s3

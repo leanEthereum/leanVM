@@ -132,7 +132,7 @@ theorem Geo.sb_toNat (g : Geo a rows m0 P) :
   stackBelow_toNat g.stk.1
 
 theorem Geo.fnw (g : Geo a rows m0 P) : NativeRustcVm.NoWrap (fb m0) 344 :=
-  frame_noWrap g.stk (by decide)
+  frame_noWrap g.stk (by native_decide)
 
 theorem Geo.off_toNat (g : Geo a rows m0 P) {j : Nat} (hj : j < 344) :
     (off (fb m0) j).toNat = (fb m0).toNat + j := by
@@ -177,9 +177,9 @@ public section
 
 variable {m0 : MachineData}
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 288 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 288 ≤ p.1 := by native_decide
 
 /-- **The frame kept** where only bytes below the pushed registers changed. -/
 theorem frame_of_write {o : Nat} {d d' : MachineData} (hf : Frame m0 336 slots o d)
@@ -251,7 +251,7 @@ theorem cs_of {rs : List Reg64} (h : rs.all (fun r ↦ !calleeSaved r) = true) :
     · rfl
     · have := h.1
       rw [← Reg64.eq_of_beq hb, hr] at this
-      exact absurd this (by decide)
+      exact absurd this (by native_decide)
 
 theorem cs_keep {d d' : MachineData} {rs : List Reg64}
     (h : ∀ r, rs.contains r = false → reg d' r = reg d r)

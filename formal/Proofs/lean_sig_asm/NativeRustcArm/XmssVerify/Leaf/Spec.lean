@@ -40,12 +40,12 @@ theorem stage45 (hp : Placed code r.k) (hpre : r.Pre) {ends : List (List UInt8)}
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
   refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
-  have hB1 := Base.of_match' hpre hB hm hwf rfl rfl rfl (by decide) (by decide)
+  have hB1 := Base.of_match' hpre hB hm hwf rfl rfl rfl (by native_decide) (by native_decide)
   have hnode : BytesAt m.dmem (r.off 6056) (wotsLeafHash r.pp r.e ends) := by
     rw [wotsLeafHash_eq]
     exact BytesAt.off_zero (by simpa using BytesAt.slice hH 0 20)
-  refine .done _ ⟨by rw [hpc, b45_next], by decide, hB1.1, hB1.2.1,
-    regs_of_loads hm (o := 6056) (by decide) (length_th _ _ _) hnode, regIs_lit hm rfl, ?_,
+  refine .done _ ⟨by rw [hpc, b45_next], by native_decide, hB1.1, hB1.2.1,
+    regs_of_loads hm (o := 6056) (by native_decide) (length_th _ _ _) hnode, regIs_lit hm rfl, ?_,
     regIs_ptr hm rfl, regIs_lit hm rfl, regIs_reg hm rfl h19, regIs_ptr hm rfl,
     regIs_reg hm rfl h21, hB1.2.2.2.2, regIs_ptr hm rfl⟩
   exact (hm.regs .X20 _ rfl).trans (load_word32 hB.2.2.1)

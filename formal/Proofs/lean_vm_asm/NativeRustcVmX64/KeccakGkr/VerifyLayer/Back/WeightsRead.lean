@@ -67,43 +67,43 @@ private theorem lane66 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   have hi := i.isLt
   have h3 := shiftedLane_lt hi 3
   have h4 := shiftedLane_lt hi 4
-  have hbeta := (wLocal_frame g hloc (o := 552) (n := 24) (by decide) (by decide)).bytes (h.beta g hIn)
+  have hbeta := (wLocal_frame g hloc (o := 552) (n := 24) (by native_decide) (by native_decide)).bytes (h.beta g hIn)
     (by rw [NativeRustcVm.length_ewBytes])
   have h3at := (wLocal_frame g hloc (o := laneSlot (shiftedLane i 3)) (n := 24)
     (by unfold laneSlot; omega) (by unfold laneSlot; omega)).bytes (h.lane g hIn (i := shiftedLane i 3) (by omega))
     (by rw [NativeRustcVm.length_ewBytes])
   obtain ⟨ha0, ha1, ha2⟩ := wReadEW (ret := ret) (h.lane g hIn (i := i) (by omega))
   obtain ⟨hf0, hf1, hf2⟩ := wReadEW (ret := ret) (h.lane g hIn (i := shiftedLane i 4) (by omega))
-  refine weights_call_mul g hS hmul hb hpc hd (.inl rfl) (hx ▸ local_operand (by decide) (by decide))
+  refine weights_call_mul g hS hmul hb hpc hd (.inl rfl) (hx ▸ local_operand (by native_decide) (by native_decide))
     (hy ▸ local_operand (by unfold laneSlot; omega) (by unfold laneSlot; omega))
     fun st' hpc' hb' hv hsv hloc' hfr' ↦ ?_
   rw [hx, hy, NativeRustcVm.ewOf_of_ewAt hbeta, NativeRustcVm.ewOf_of_ewAt h3at] at hv
   have keep : ∀ q, 40 ≤ q → q + 8 ≤ 3928 → FrSame m st.data.dmem st'.data.dmem q 8 :=
     fun q hq hq' ↦ hfr' q 8 (by omega) hq' (.inr (by omega))
-  have hw64 := (hfr 64 8 (by decide) hmiss64).trans (keep 64 (by decide) (by decide))
+  have hw64 := (hfr 64 8 (by native_decide) hmiss64).trans (keep 64 (by native_decide) (by native_decide))
   have h' := h.localStep g hb' (fun p hp ↦ (hloc' _ hp).trans (hloc _ hp))
     (fun p hp ↦ hsv.2 _ (hmap _ hp)) hw64 (by omega)
   have sav : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r := fun r hr ↦ hsv.1 r hr
-  have mid := wStore hs (o := 96) (hW (96, wLoad (laneSlot i + 8)) (by simp)) (by decide) ha1
-  have high := wStore hs (o := 40) (hW (40, wLoad (laneSlot i + 16)) (by simp)) (by decide) ha2
+  have mid := wStore hs (o := 96) (hW (96, wLoad (laneSlot i + 8)) (by simp)) (by native_decide) ha1
+  have high := wStore hs (o := 40) (hW (40, wLoad (laneSlot i + 16)) (by simp)) (by native_decide) ha2
   have laneIdx : WordAt st.data.dmem (off (wBase m) 48) i.val.toUInt64 :=
-    wStore hs (hW (48, .lit i.val) (by simp)) (by decide) rfl
+    wStore hs (hW (48, .lit i.val) (by simp)) (by native_decide) rfl
   have count : WordAt st.data.dmem (off (wBase m) 56) (1600 - 64 * i.val).toUInt64 :=
-    wStore hs (hW (56, .lit (1600 - 64 * i.val)) (by simp)) (by decide) rfl
-  have hi4 := wStore hs (o := 104) (hW (104, wLoad (laneSlot (shiftedLane i 4) + 16)) (by simp)) (by decide) hf2
+    wStore hs (hW (56, .lit (1600 - 64 * i.val)) (by simp)) (by native_decide) rfl
+  have hi4 := wStore hs (o := 104) (hW (104, wLoad (laneSlot (shiftedLane i 4) + 16)) (by simp)) (by native_decide) hf2
   have hpos : st'.pc = Host.addrOf (k + b67Offset) := by
     simpa only [Nat.add_assoc, show b66Offset + b66.length = b67Offset from rfl] using hpc'
   have hh := cont st'.data h' ⟨⟨(sav .r13 rfl).trans ((get (v := .reg .r13) (by simp)).trans hhd.dst),
     (sav .r15 rfl).trans ((get (v := wLoad (laneSlot i)) (by simp)).trans ha0),
-    (keep 96 (by decide) (by decide)).word mid (by decide),
-    (keep 40 (by decide) (by decide)).word high (by decide),
-    (keep 48 (by decide) (by decide)).word laneIdx (by decide),
-    (keep 56 (by decide) (by decide)).word count (by decide)⟩,
+    (keep 96 (by native_decide) (by native_decide)).word mid (by native_decide),
+    (keep 40 (by native_decide) (by native_decide)).word high (by native_decide),
+    (keep 48 (by native_decide) (by native_decide)).word laneIdx (by native_decide),
+    (keep 56 (by native_decide) (by native_decide)).word count (by native_decide)⟩,
     (sav .r14 rfl).trans ((get (v := .reg .r14) (by simp)).trans hhd.tmp),
     (sav .rbx rfl).trans (get (v := .ptr 0 552) (by simp)), hv,
     (sav .rbp rfl).trans ((get (v := wLoad (laneSlot (shiftedLane i 4))) (by simp)).trans hf0),
     (sav .r12 rfl).trans ((get (v := wLoad (laneSlot (shiftedLane i 4) + 8)) (by simp)).trans hf1),
-    (keep 104 (by decide) (by decide)).word hi4 (by decide)⟩
+    (keep 104 (by native_decide) (by native_decide)).word hi4 (by native_decide)⟩
   simpa only [← hpos] using hh
 
 private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
@@ -118,11 +118,11 @@ private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
   have hm : Match (wEnv m d ret) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g hS h.body (o := 0) (blk hp b67_in_code (by simp [b67])) e67 (fun _ _ ↦ rfl)
-    hm (by decide +kernel) (by decide +kernel) fun st hs hpc hb hloc hmap hfr ↦ ?_
+    hm (by native_decide) (by native_decide) fun st hs hpc hb hloc hmap hfr ↦ ?_
   have hd : reg st.data .rdi = off (wBase m) 16 := (hs.regs .rdi (.reg .r14) rfl).trans hF.tmp
   have hx : reg st.data .rsi = off (wBase m) 552 := (hs.regs .rsi (.reg .rbx) rfl).trans hF.beta
   have hy : reg st.data .rdx = off (wBase m) 72 := hs.regs .rdx (.ptr 0 72) rfl
-  have hbeta := (wLocal_frame g hloc (o := 552) (n := 24) (by decide) (by decide)).bytes (h.beta g hIn)
+  have hbeta := (wLocal_frame g hloc (o := 552) (n := 24) (by native_decide) (by native_decide)).bytes (h.beta g hIn)
     (by rw [NativeRustcVm.length_ewBytes])
   obtain ⟨hf0, hf1, hf2⟩ := wReadEW (ret := ret) hF.fst
   have h4z : ewArg
@@ -140,18 +140,18 @@ private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
     rfl
   have hsum : EWAt st.data.dmem (off (wBase m) 72) (laneShift lp i 4 + b * laneShift lp i 3) := by
     rw [← h4z]
-    exact ewAt_of_writes hs (r := 0) (o := 72) rfl (by decide) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel)
-  refine weights_call_mul g hS hmul hb hpc hd (.inl rfl) (hx ▸ local_operand (by decide) (by decide))
-    (hy ▸ local_operand (by decide) (by decide)) fun st' hpc' hb' hv hsv hloc' hfr' ↦ ?_
+    exact ewAt_of_writes hs (r := 0) (o := 72) rfl (by native_decide) (by native_decide)
+      (by native_decide) (by native_decide)
+  refine weights_call_mul g hS hmul hb hpc hd (.inl rfl) (hx ▸ local_operand (by native_decide) (by native_decide))
+    (hy ▸ local_operand (by native_decide) (by native_decide)) fun st' hpc' hb' hv hsv hloc' hfr' ↦ ?_
   rw [hx, hy, NativeRustcVm.ewOf_of_ewAt hbeta, NativeRustcVm.ewOf_of_ewAt hsum] at hv
   have keep : ∀ q ∈ ([40, 48, 56, 64, 96] : List Nat), FrSame m d.dmem st'.data.dmem q 8 := by
     intro q hq
     have hbd : 8 ≤ q ∧ q + 8 ≤ 3928 ∧ (q + 8 ≤ 16 ∨ 40 ≤ q) :=
-      (show ∀ x ∈ [40,48,56,64,96], 8 ≤ x ∧ x + 8 ≤ 3928 ∧ (x + 8 ≤ 16 ∨ 40 ≤ x) from by decide) q hq
+      (show ∀ x ∈ [40,48,56,64,96], 8 ≤ x ∧ x + 8 ≤ 3928 ∧ (x + 8 ≤ 16 ∨ 40 ≤ x) from by native_decide) q hq
     have hk : ∀ x ∈ [40,48,56,64,96], missB x 8 (NativeRustcVmX64.Arrays.after b67 bodyS) = true := by
       rw [NativeRustcVmX64.Arrays.after_eq e67]
-      decide +kernel
+      native_decide
     exact (hfr q 8 hbd.2.1 (by simpa only [NativeRustcVmX64.Arrays.after_eq e67] using hk q hq)).trans
       (hfr' q 8 hbd.1 hbd.2.1 hbd.2.2)
   have h' := h.localStep g hb' (fun p hp ↦ (hloc' _ hp).trans (hloc _ hp))
@@ -160,10 +160,10 @@ private theorem lane67 (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLa
     simpa only [Nat.add_assoc, show b67Offset + b67.length = b68Offset from rfl] using hpc'
   have hh := cont st'.data h' ⟨(hsv.1 .r13 rfl).trans ((hs.regs .r13 (.reg .r13) rfl).trans hF.carry.ptr),
     (hsv.1 .r15 rfl).trans ((hs.regs .r15 (.reg .r15) rfl).trans hF.carry.lo),
-    (keep 96 (by simp)).word hF.carry.mid (by decide),
-    (keep 40 (by simp)).word hF.carry.hi (by decide),
-    (keep 48 (by simp)).word hF.carry.laneIdx (by decide),
-    (keep 56 (by simp)).word hF.carry.count (by decide)⟩ hv
+    (keep 96 (by simp)).word hF.carry.mid (by native_decide),
+    (keep 40 (by simp)).word hF.carry.hi (by native_decide),
+    (keep 48 (by simp)).word hF.carry.laneIdx (by native_decide),
+    (keep 56 (by simp)).word hF.carry.count (by native_decide)⟩ hv
   simpa only [← hpos] using hh
 
 theorem weights_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLayerStack)
@@ -178,8 +178,8 @@ theorem weights_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLaye
   have hm : Match (wEnv m d₂) bodyS d₂ :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h₂.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g hS h₂.body (o := 8) (blk hp b68_in_code (by simp [b68])) e68 (by intro l h; cases h)
-    hm (by decide +kernel) (by decide +kernel) fun st hs hpc hb hloc hmap hfr ↦ ?_
-  have he := h₂.localStep g hb hloc hmap (hfr 64 8 (by decide) (by decide +kernel)) (by have := i.isLt; omega)
+    hm (by native_decide) (by native_decide) fun st hs hpc hb hloc hmap hfr ↦ ?_
+  have he := h₂.localStep g hb hloc hmap (hfr 64 8 (by native_decide) (by native_decide)) (by have := i.isLt; omega)
   obtain ⟨he0, he1, he2⟩ := wReadEW (ret := 0) ht
   have hl : ewArg (reg st.data .r15) (reg st.data .r12) (reg st.data .r14) = laneFactor lp b i := by
     change ewArg (st.data.regs.get64 .r15) (st.data.regs.get64 .r12) (st.data.regs.get64 .r14) = _
@@ -198,8 +198,8 @@ theorem weights_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLaye
   have hrbx : reg st.data .rbx = zScratch m := (hs.regs .rbx (wLoad 64) rfl).trans
     ((wRead h₂.zptr).trans (UInt64.toBitVec_ofBitVec _))
   have hh := cont st.data he ⟨(hs.regs .r13 (.reg .r13) rfl).trans hB.ptr, hrbx,
-    hs.regs .rbp (.lit 0) rfl, hl, (hfr 48 8 (by decide) (by decide +kernel)).word hB.laneIdx (by decide),
-    (hfr 56 8 (by decide) (by decide +kernel)).word hB.count (by decide)⟩
+    hs.regs .rbp (.lit 0) rfl, hl, (hfr 48 8 (by native_decide) (by native_decide)).word hB.laneIdx (by native_decide),
+    (hfr 56 8 (by native_decide) (by native_decide)).word hB.count (by native_decide)⟩
   simpa only [← hpos] using hh
 
 end

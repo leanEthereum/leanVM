@@ -60,7 +60,7 @@ noncomputable def csBodyOk (κ : ℕ) : Bool :=
     decide ((csPre κ).filterMap Stmt.loadS = csLoads κ) &&
     !coreProgram.loop (lName columnSelectorS κ)
 
-theorem csBodyOk_all : (List.range 31).all csBodyOk = true := by decide +kernel
+theorem csBodyOk_all : (List.range 31).all csBodyOk = true := by native_decide
 
 theorem cs_body {κ : ℕ} (hκ : κ < 31) :
     (csPre κ).all isAtomS = true ∧ (csPre κ).all Stmt.flat = true ∧

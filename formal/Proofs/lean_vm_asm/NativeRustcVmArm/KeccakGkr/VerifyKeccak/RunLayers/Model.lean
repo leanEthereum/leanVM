@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.KeccakGkr.VerifyLayer.Model
 public import NativeRustcVmArm.Bus.GkrModel
+public meta import NativeVm.Model.KeccakGkr
 
 /-! Model lemmas for the unrolled `verify_layer` calls. -/
 
@@ -76,7 +77,7 @@ theorem layer_sizes {logSteps step : Nat} {c c' : KeccakClaimW} {s s' : TState}
                 obtain ⟨⟨xs, cv⟩, s3⟩ := r
                 rw [← NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at h3
                 simpa using Bus.Gkr.sumcheckFn_size _ _ _ _ h3
-              · have hsize : rmfeEmbedW.size = 16 := by decide +kernel
+              · have hsize : rmfeEmbedW.size = 16 := by native_decide
                 change (NativeVm.Model.keccakInstanceWeights _).size = 16
                 simp only [NativeVm.Model.keccakInstanceWeights, Array.size_map, hsize]
             · cases h

@@ -17,15 +17,15 @@ open LeanVM.Guest.Ref
 public section
 
 theorem x_piece_0 : xPiece 0 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_1 : xPiece 1 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_2 : xPiece 2 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_3 : xPiece 3 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 theorem x_piece_4 : xPiece 4 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
+  xPiece_of (by kernel_rfl) (by native_decide)
 
 end
 end LeanVM.Guest.B1.Sig

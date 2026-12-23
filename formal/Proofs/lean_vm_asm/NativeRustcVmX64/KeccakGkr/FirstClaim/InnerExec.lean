@@ -4,6 +4,7 @@ public import NativeRustcVmX64.KeccakGkr.FirstClaim.Exec
 public import Bridge.NativeRustcVmX64.Code.Vm.Kmul.Names
 public meta import Bridge.NativeRustcVmX64.Code.Vm.FirstClaim
 public meta import NativeRustcVmX64.Transcript.Frame
+public meta import NativeRustcVmX64.KeccakGkr.FirstClaim.Exec
 
 /-! The two register allocations of the cubic `first_claim` window loop. -/
 
@@ -127,10 +128,10 @@ theorem InnerKind.store_in_code (q : InnerKind) : q.storeBlock.IsInfixAt code q.
   · exact b11_in_code
   · exact b19_in_code
 
-theorem InnerKind.load_nonempty (q : InnerKind) : q.loadBlock ≠ [] := by cases q <;> decide
-theorem InnerKind.mulHi_nonempty (q : InnerKind) : q.mulHiBlock ≠ [] := by cases q <;> decide
-theorem InnerKind.mulTop_nonempty (q : InnerKind) : q.mulTopBlock ≠ [] := by cases q <;> decide
-theorem InnerKind.store_nonempty (q : InnerKind) : q.storeBlock ≠ [] := by cases q <;> decide
+theorem InnerKind.load_nonempty (q : InnerKind) : q.loadBlock ≠ [] := by cases q <;> native_decide
+theorem InnerKind.mulHi_nonempty (q : InnerKind) : q.mulHiBlock ≠ [] := by cases q <;> native_decide
+theorem InnerKind.mulTop_nonempty (q : InnerKind) : q.mulTopBlock ≠ [] := by cases q <;> native_decide
+theorem InnerKind.store_nonempty (q : InnerKind) : q.storeBlock ≠ [] := by cases q <;> native_decide
 
 theorem InnerKind.load_next (q : InnerKind) : q.loadOffset + q.loadBlock.length = q.mulHiOffset := by
   cases q
@@ -180,25 +181,25 @@ theorem inner_store_exit (q : InnerKind) : exec q.storeBlock innerS =
 
 theorem inner_load_ok (q : InnerKind) : LoadOk q := by
   cases q
-  · constructor <;> simp only [loaded, InnerKind.loadBlock, after_eq e8] <;> decide +kernel
-  · constructor <;> simp only [loaded, InnerKind.loadBlock, after_eq e16] <;> decide +kernel
+  · constructor <;> simp only [loaded, InnerKind.loadBlock, after_eq e8] <;> native_decide
+  · constructor <;> simp only [loaded, InnerKind.loadBlock, after_eq e16] <;> native_decide
 
 theorem inner_hi_ok (q : InnerKind) :
     CallOk (mulHiState q) (.reg q.monoReg) (.reg .rbp) q.prodLo q.kept := by
   cases q
-  · rw [mulHiState, InnerKind.mulHiBlock, after_eq e9]; decide +kernel
-  · rw [mulHiState, InnerKind.mulHiBlock, after_eq e17]; decide +kernel
+  · rw [mulHiState, InnerKind.mulHiBlock, after_eq e9]; native_decide
+  · rw [mulHiState, InnerKind.mulHiBlock, after_eq e17]; native_decide
 
 theorem inner_top_ok (q : InnerKind) :
     CallOk (mulTopState q) (.reg q.monoReg) q.scaleTop .rbp (q.prodLo :: q.kept) := by
   cases q
-  · rw [mulTopState, InnerKind.mulTopBlock, after_eq e10]; decide +kernel
-  · rw [mulTopState, InnerKind.mulTopBlock, after_eq e18]; decide +kernel
+  · rw [mulTopState, InnerKind.mulTopBlock, after_eq e10]; native_decide
+  · rw [mulTopState, InnerKind.mulTopBlock, after_eq e18]; native_decide
 
 theorem inner_store_ok (q : InnerKind) : StoreOk q := by
   cases q
-  · constructor <;> simp only [stored, InnerKind.storeBlock, after_eq e11] <;> decide +kernel
-  · constructor <;> simp only [stored, InnerKind.storeBlock, after_eq e19] <;> decide +kernel
+  · constructor <;> simp only [stored, InnerKind.storeBlock, after_eq e11] <;> native_decide
+  · constructor <;> simp only [stored, InnerKind.storeBlock, after_eq e19] <;> native_decide
 
 end
 

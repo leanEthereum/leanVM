@@ -123,7 +123,7 @@ theorem MemoryImage.limbsAt_getElem_zero {κ : ℕ} {L : MemoryImage κ} {a : K}
 
 /-- The cap keeps the bytecode inside the address space `gLog?_spec` covers. -/
 private theorem LeanIsaProgram.logSize_lt (prog : LeanIsaProgram) : prog.logSize < 64 :=
-  lt_of_le_of_lt prog.logSize_le (by decide)
+  lt_of_le_of_lt prog.logSize_le (by native_decide)
 
 /-! ### Load-bearing lemmas -/
 

@@ -49,11 +49,11 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     omega
   have hwf := c.wf1 hf (whirIn_pre c.pIn (by decide : 13648 ≤ whirBytes))
   have hm := c.match1 (n := 13648) hf hx29
-  refine exec_at (inf hp b9_in_code (by decide)) run_b9 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  refine exec_at (inf hp b9_in_code (by native_decide)) run_b9 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hf1 : FFr m0 st1.data := Fr.ofBlock hf hm hm1 hwf rfl rfl rfl (fun _ h ↦ by cases h)
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have hl1 : Live m0 st1.data folded := hl.saved hf1
-    (fun r hr ↦ reg_of hm1 (kept_of (by decide) r hr) rfl) (fun _ _ ↦ by rw [hd]) c.foldedCap
+    (fun r hr ↦ reg_of hm1 (kept_of (by native_decide) r hr) rfl) (fun _ _ ↦ by rw [hd]) c.foldedCap
   let env := fenv m0 st.data [(pA m0, 13648)]
   let len : Sym := .load 1 13640 8
   let valid : SBool := .cmp .ult .W64 len (.lit 227)
@@ -66,8 +66,8 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     simp only [Nat.toUInt64, UInt64.toNat_ofNat']
     omega
   have hlt : (len.eval env).toNat < 227 := hn ▸ Nat.lt_succ_of_le hcap
-  have vptr : ptr.eval env = qWords m0 := by rw [ite_ult hlt (by decide)]; rfl
-  have vcnt : (cnt.eval env).toNat = qs.size := by rw [ite_ult hlt (by decide)]; exact hn
+  have vptr : ptr.eval env = qWords m0 := by rw [ite_ult hlt (by native_decide)]; rfl
+  have vcnt : (cnt.eval env).toNat = qs.size := by rw [ite_ult hlt (by native_decide)]; exact hn
   have x0 : st1.data.regs.X0.toBitVec = loc m0 1352 := reg_val hm1 (r := .X0) (v := .ptr 0 1352) rfl
   have x1 : st1.data.regs.X1.toBitVec = tA m0 := by
     rw [show st1.data.regs.X1 = m0.regs.X0 from (reg_of hm1 (r := .X1) (v := .reg .X24) rfl rfl).trans hl.x24]
@@ -91,7 +91,7 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     change NativeRustcVm.WordsAt st.data.dmem (off (pA m0) 13648) qs.toList
     rw [show (13648 : Nat) = queriesOff + 8 from rfl, ← off_off]
     exact hq.2.2
-  have hle : frameBytes + queryOpeningsStack ≤ finalLevelStack := by decide
+  have hle : frameBytes + queryOpeningsStack ≤ finalLevelStack := by native_decide
   have scope : ∀ m', QueryOpeningsPost a s3 qs st1.data m' → SameOutside st1.data.dmem m'.dmem fun q ↦
       InRange (stackBelow st1.data queryOpeningsStack) queryOpeningsStack q ∨ InRange (loc m0 1352) rowsBytes q ∨
       InRange (tA m0) tstateBytes q ∨ InRange (merkle m0) merkleBytes q := by
@@ -123,19 +123,19 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     · rw [x3, x4]; exact hpos.1.2
     · rw [x3, x4]; exact hpin.2
     · rw [x3, x4, x5]; exact hpm
-    · rw [x0, x1]; exact c.localOk' hf1 hle (by decide)
+    · rw [x0, x1]; exact c.localOk' hf1 hle (by native_decide)
     · rw [x1, x5]; exact c.tctx.outOk hf1 hle (WhirLevels.whirOut_sub c.pout (by decide : merkleOff + merkleBytes ≤ whirBytes)).1
-    · rw [x0, x5]; exact NativeRustcVm.Apart.symm (c.apart_loc hmw (by decide))
+    · rw [x0, x5]; exact NativeRustcVm.Apart.symm (c.apart_loc hmw (by native_decide))
   rw [Nat.add_assoc, b9_next] at hpc1
-  refine c.call hf1 (lo := 1352) (n := rowsBytes) hle (by decide) (hqo a s3 qs) hpc1 pre
+  refine c.call hf1 (lo := 1352) (n := rowsBytes) hle (by native_decide) (hqo a s3 qs) hpc1 pre
     (fun m' hpost ↦ ⟨conf (scope m' hpost), hpost.2.2.2⟩) fun m2 hf2 hpost hcs ↦ ?_
   have hs := scope m2 hpost
   have hl2 := hl1.saved hf2 (base_cs hcs)
-    (c.same_call hf1 hle (conf hs) (by decide) (.inl (by decide)) (by decide)) c.foldedCap
+    (c.same_call hf1 hle (conf hs) (by native_decide) (.inl (by native_decide)) (by native_decide)) c.foldedCap
   have ha2 := c.alpha_keep (NativeRustcVm.SameOutside.mono hs fun _ hh ↦ by
     rcases hh with hh | hh | hh | hh
-    · exact .inl (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by decide) (.inl hh))
-    · exact .inl (c.in_stack hf1 hle (by decide) (.inr hh))
+    · exact .inl (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by native_decide) (.inl hh))
+    · exact .inl (c.in_stack hf1 hle (by native_decide) (.inr hh))
     · exact .inr (.inr hh)
     · exact .inr (.inl (c.merkle_out hh))) (hd.symm ▸ ha)
   have hqs2 : NativeRustcVm.WordsAt m2.dmem (qWords m0) qs.toList := by
@@ -144,15 +144,15 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     intro i hi hh
     rcases hh with hh | hh | hh | hh
     · exact NativeRustcVm.Apart.not_inRange_add hpos.2 hpos.1.2 (base_noWrap c.hN) hi
-        (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by decide) (.inl hh))
+        (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by native_decide) (.inl hh))
     · exact NativeRustcVm.Apart.not_inRange_add hpos.2 hpos.1.2 (base_noWrap c.hN) hi
-        (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by decide) (.inr hh))
+        (c.in_stack hf1 hle (lo := 1352) (n := rowsBytes) (by native_decide) (.inr hh))
     · exact NativeRustcVm.Apart.not_inRange_add (WhirLevels.apart_sub c.pout.1.2.2.1 c.pnw hqb) hpos.1.2 c.tnw hi hh
     · exact NativeRustcVm.Apart.not_inRange_add hpm hpos.1.2 hmw.1.2 hi hh
   obtain ⟨hrows, hnext, -, -⟩ := hpost
   rw [x0, x2, x5] at hrows
   rw [x1, x2] at hnext
-  refine c.fblock hp b10_in_code (by decide) run_b10 rfl rfl rfl hf2 fun st3 _ hpc3 hf3 hd3 keep3 ↦ ?_
+  refine c.fblock hp b10_in_code (by native_decide) run_b10 rfl rfl rfl hf2 fun st3 _ hpc3 hf3 hd3 keep3 ↦ ?_
   simp only [PcOk] at hpc3
   cases hrunq : (queryOpenings m0.regs.X1.toNat qs).run s3 with
   | none =>
@@ -173,7 +173,7 @@ theorem rows (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       exact hp0 (congrArg UInt64.toBitVec he)
     rw [cbz_load (load_of_wordAt hw), hne] at hpc3
     simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b10_next] at hpc3
-    have hl3 := hl2.saved hf3 (fun r hr ↦ keep3 r (kept_of (by decide) r hr)) (fun _ _ ↦ by rw [hd3]) c.foldedCap
+    have hl3 := hl2.saved hf3 (fun r hr ↦ keep3 r (kept_of (by native_decide) r hr)) (fun _ _ ↦ by rw [hd3]) c.foldedCap
     have hx26' := (congrArg UInt64.toNat ((keep3 .X26 rfl).trans (hcs .X26 rfl))).trans x26
     have hx27' := (congrArg UInt64.toBitVec ((keep3 .X27 rfl).trans (hcs .X27 rfl))).trans x27
     have hx29' := (congrArg UInt64.toBitVec ((keep3 .X29 rfl).trans (hcs .X29 rfl))).trans x29

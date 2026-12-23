@@ -50,11 +50,11 @@ theorem placementsOf_spec (hp : Placed code k)
   have hF := Facts.of_pre hpre
   rw [show Labels.label NativeRustcVmArm.Vm.PlacementsOf.entryLabel = Host.addrOf k from hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.entryOffset) NativeRustcVmArm.Vm.PlacementsOf.entry_at]
   refine Eventually.bind (entry hp hms hF) fun s1 ⟨hpc1, hI1⟩ ↦ ?_
-  refine Eventually.bind (loop1 hp hF (by decide) hpc1 hI1) fun s2 ⟨hpc2, hI2⟩ ↦ ?_
+  refine Eventually.bind (loop1 hp hF (by native_decide) hpc1 hI1) fun s2 ⟨hpc2, hI2⟩ ↦ ?_
   refine Eventually.bind (mid hp hms hso hF hpc2 hI2) fun s3 ⟨hpc3, hI3⟩ ↦ ?_
-  refine Eventually.bind (loop2 hp hF (by decide) hpc3 hI3) fun s4 ⟨hpc4, hI4⟩ ↦ ?_
+  refine Eventually.bind (loop2 hp hF (by native_decide) hpc3 hI3) fun s4 ⟨hpc4, hI4⟩ ↦ ?_
   refine Eventually.bind (to3 hp hF hpc4 hI4) fun s5 ⟨hpc5, hI5⟩ ↦ ?_
-  refine Eventually.bind (loop3 hp hF (by decide) hpc5 hI5) fun s6 ⟨hpc6, hI6⟩ ↦ ?_
+  refine Eventually.bind (loop3 hp hF (by native_decide) hpc5 hI5) fun s6 ⟨hpc6, hI6⟩ ↦ ?_
   refine Eventually.bind (to4 hp hpc6 hI6) fun s7 ⟨hpc7, hI7⟩ ↦ ?_
   refine Eventually.bind (loop4 hp hF hpc7 hI7) fun s8 ⟨hpc8, hI8⟩ ↦ ?_
   exact finish hp hF hpc8 hI8

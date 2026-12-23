@@ -57,8 +57,8 @@ theorem eval_rootSym (r : Run) (c : Nat) (x : BitVec 64) (hx : x = BitVec.ofNat 
       r.off (8344 + 20 * c) + BitVec.ofInt 64 (-8344) := by
   subst hx
   simp only [BinOp.apply, low_W64, ext_W64, Run.off]
-  rw [show BitVec.ofInt 64 (-8344) = -(BitVec.ofNat 64 8344) by decide,
-    show BitVec.ofInt 64 0 = 0#64 by decide,
+  rw [show BitVec.ofInt 64 (-8344) = -(BitVec.ofNat 64 8344) by native_decide,
+    show BitVec.ofInt 64 0 = 0#64 by native_decide,
     show BitVec.ofNat 64 (8344 + 20 * c) = BitVec.ofNat 64 8344 + BitVec.ofNat 64 20 * BitVec.ofNat 64 c by
       rw [BitVec.ofNat_add, BitVec.ofNat_mul]]
   generalize BitVec.ofNat 64 c = y
@@ -107,11 +107,11 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
   have hlw := NativeRustc.length_wordBytes
   -- the root's words into registers
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
-  refine blk r hp b69_infix.1 (by decide) run_b69a hwf (fun _ h ↦ nomatch h)
+  refine blk r hp b69_infix.1 (by native_decide) run_b69a hwf (fun _ h ↦ nomatch h)
     (match_frameS hpre hF (k := []) trivial trivial) fun st₁ hm₁ hpc₁ ↦ ?_
   refine pc_at hpc₁ ?_
   have hF₁ : r.Frame st₁.data := Run.Frame.of_match r hpre hF hm₁ hwf rfl
-    (frameWrites_of (by decide +kernel))
+    (frameWrites_of (by native_decide))
   have hk₁ : KeptBy r _ m st₁.data := keptBy_of_match hpre hm₁ hwf
   have hrcx : (List.range 8).map (byteOf (st₁.data.regs.get64 .rcx)) = (r.forsRoot c).take 8 := by
     rw [hm₁.regs .rcx _ rfl]
@@ -129,7 +129,7 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
   have kA : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
       (o + bs.length ≤ 9952 ∨ 9964 ≤ o) → BytesAt m.dmem (r.off o) bs →
       BytesAt st₁.data.dmem (r.off o) bs :=
-    fun ho hn h ↦ hk₁ ho (noWriteIn_of_ok (by decide +kernel) hn) h
+    fun ho hn h ↦ hk₁ ho (noWriteIn_of_ok (by native_decide) hn) h
   have hR₁ : HR r c st₁.data :=
     ⟨regIs_reg hm₁ rfl hR.r15, regIs_reg hm₁ rfl hR.r12, regIs_reg hm₁ rfl hR.rbx, regIs_reg hm₁ rfl hR.r13,
       word_keep (P := fun v ↦ wordBytes (UInt64.ofBitVec v) = be64 (r.key 0).tree)
@@ -153,19 +153,19 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
             (BinOp.apply .mul .W64 (st₁.data.regs.get64 .r13)
             (BitVec.ofNat 64 4))) (BitVec.ofNat 64 4)) = r.off (8344 + 20 * c) + BitVec.ofInt 64 (-8344)
         exact eval_rootSym r c _ hr13₁, trivial⟩
-  refine blk r hp b69_infix.2.1 (by decide) run_b69b hwf₁ (fun _ h ↦ nomatch h) hm fun st₂ hm₂ hpc₂ ↦ ?_
+  refine blk r hp b69_infix.2.1 (by native_decide) run_b69b hwf₁ (fun _ h ↦ nomatch h) hm fun st₂ hm₂ hpc₂ ↦ ?_
   refine pc_at hpc₂ ?_
   have hF₂ : r.Frame st₂.data := frame_of_matchW r hpre hF₁ (by omega) (by omega) hm₂ hwf₁ rfl
-    (by decide +kernel)
+    (by native_decide)
   have kB : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
       (o + bs.length ≤ 8344 + 20 * c ∨ 8344 + 20 * c + 20 ≤ o) →
       BytesAt st₁.data.dmem (r.off o) bs → BytesAt st₂.data.dmem (r.off o) bs :=
     fun ho hd h ↦ bytesAt_keptW r hpre (by omega) hm₂ hwf₁ ho hd h
-      (noWriteW_of_window (by decide +kernel) _ _)
+      (noWriteW_of_window (by native_decide) _ _)
   have hroot₂ : BytesAt st₂.data.dmem (r.off (8344 + 20 * c)) (r.forsRoot c) := by
-    have := copy20w hm₂ (j := 2) (b := r.off (8344 + 20 * c)) (sz := 20) (o := 0) rfl (by decide)
+    have := copy20w hm₂ (j := 2) (b := r.off (8344 + 20 * c)) (sz := 20) (o := 0) rfl (by native_decide)
       (v1 := .reg .rcx) (v2 := .reg .rdx) (v3 := .un .trunc .W32 (.reg .rax))
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (X := r.forsRoot c) hl18 hrcx hrdx ?_
+      (by native_decide) (by native_decide) (by native_decide) (X := r.forsRoot c) hl18 hrcx hrdx ?_
     · simpa using this
     · show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (st₁.data.regs.get64 .rax))) = _
       rw [bytes4_trunc]
@@ -187,9 +187,9 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
       (regIs_reg hm₂ rfl (v := reg st₁.data .r10) rfl) hr10₁
   -- the loop's test
   have hwf₂ := r.frame_wf hpre hF₂.2.2.2 (fun _ ↦ 0) 0
-  refine blk r hp b69_infix.2.2 (by decide) run_b69c hwf₂ (fun _ h ↦ nomatch h)
+  refine blk r hp b69_infix.2.2 (by native_decide) run_b69c hwf₂ (fun _ h ↦ nomatch h)
     (match_frameS hpre hF₂ (k := []) trivial trivial) fun st₃ hm₃ hpc₃ ↦ ?_
-  have hF₃ : r.Frame st₃.data := Run.Frame.of_match r hpre hF₂ hm₃ hwf₂ rfl (by decide +kernel)
+  have hF₃ : r.Frame st₃.data := Run.Frame.of_match r hpre hF₂ hm₃ hwf₂ rfl (by native_decide)
   have hk₃ : KeptBy r _ st₂.data st₃.data := keptBy_of_match hpre hm₃ hwf₂
   have kp : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
       (o + bs.length ≤ 8344 + 20 * c ∨ 8344 + 20 * c + 20 ≤ o) → (o + bs.length ≤ 9952 ∨ 9964 ≤ o) →

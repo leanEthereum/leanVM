@@ -234,7 +234,7 @@ variable {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
 
 /-- The memory block's index column is the row index (§6.5): a fixed column. -/
 theorem index_columns (h : SatisfiedByB prog input w) : IndexColumnsAreRowIndices w :=
-  indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by decide))
+  indexColumnsAreRowIndices w (lt_of_le_of_lt h.caps.logMem_le_maxLogMem (by native_decide))
 
 /-- The memory block's rows are the image (§6.2): the image is derived from them. -/
 theorem seed_rows (h : SatisfiedByB prog input w) : SeedRowsAreTheImage w :=

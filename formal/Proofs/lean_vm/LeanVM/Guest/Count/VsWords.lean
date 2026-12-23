@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- `verify_sub`'s statically bounded callees (`vsStaticS`), each found by `wIdx` and checked. -/
-theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := by decide +kernel
+theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := by native_decide
 
 theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram B2C.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
@@ -37,12 +37,12 @@ theorem rho_totalLeOn_fs :
     TotalLeOn coreProgram B2C.fs fn_idx% «verify_sub_loop0» LoopPre
       fun a => logG (a.getD 1 0) * 15 + B2C.fs fn_idx% «verify_sub_loop0» :=
   B1.VerifySub.loopTotalLeOn_fs (by
-    rw [wcertOf_of_idx (j := idx% «verify_sub_loop0») (by decide +kernel)]; rfl)
+    rw [wcertOf_of_idx (j := idx% «verify_sub_loop0») (by native_decide)]; rfl)
 
 /-- **`verify_sub`'s callees' words at `B2C.fs`.** -/
 noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   Bg := wSB fn_idx% «g_power_of_word»
-  hg := wSB_totalLe (j := wIdx fn_idx% «g_power_of_word») (by decide +kernel)
+  hg := wSB_totalLe (j := wIdx fn_idx% «g_power_of_word») (by native_decide)
   Kst := wSB
   hst := st_totalLe
   vbg := vbgWords
@@ -66,11 +66,11 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   Wst := termWst
   Wcs := kCsW
   Wrsw := termWrsw
-  hEqcW := fun op => kuSB_weightLe (j := wIdx fn_idx% «eq_prefix_chain») (by cases op <;> decide +kernel)
-  hStW := fun op => kuSB_weightLe (j := wIdx fn_idx% «selector_tables») (by cases op <;> decide +kernel)
+  hEqcW := fun op => kuSB_weightLe (j := wIdx fn_idx% «eq_prefix_chain») (by cases op <;> native_decide)
+  hStW := fun op => kuSB_weightLe (j := wIdx fn_idx% «selector_tables») (by cases op <;> native_decide)
   hCsW := cs_weightLe
   h15W := fun op rd t args rets hn hv hb ht => ratio_le (krVl15_weight op rd t args rets hn hv hb)
-    (ht.trans (by rw [B1.VerifySub.fs_l15]; decide))
+    (ht.trans (by rw [B1.VerifySub.fs_l15]; native_decide))
   hrswW := fun op rd t args rets hn hv hb ht => ratio_le (krVrsw_weight op rd t args rets hn hv hb)
     (ht.trans (by omega))
 

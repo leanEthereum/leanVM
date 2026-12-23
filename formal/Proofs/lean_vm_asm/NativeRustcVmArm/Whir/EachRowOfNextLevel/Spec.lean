@@ -24,7 +24,7 @@ private theorem epilogue (hp : Placed code k) (hs : StackOk m0 N) (f : FR m0 d)
   have hw := EachRow.frameWf f hs frame_le
   have hm := frameMatch hs f
   refine exec_then (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b12 hw hm fun st he hpc ↦ ?_
-  obtain ⟨hsv, lr⟩ := f.ret he hw (by simp [keptSlots, slots]) (by decide +kernel)
+  obtain ⟨hsv, lr⟩ := f.ret he hw (by simp [keptSlots, slots]) (by native_decide)
   have mem : st.data.dmem = d.dmem := he.dmem_eq hw rfl
   have ht := UInt64.toBitVec_inj.mp (he.regs .X0 (.reg .X0) rfl)
   have hret : st.pc = retOf m0 := by
@@ -43,7 +43,7 @@ private theorem accept (hp : Placed code k) (hs : StackOk m0 N) (f : FR m0 d) {b
   have hpc' : st.pc = Host.addrOf (k + b12Offset) :=
     (show st.pc = Labels.label label_6 from hpc).trans (hp.label (j := b12Offset) label_6_at)
   rw [← atBlock_eq hpc']
-  have f' : FR m0 st.data := f.of_regs hm he hw rfl (by decide +kernel) rfl
+  have f' : FR m0 st.data := f.of_regs hm he hw rfl (by native_decide) rfl
   have hx : st.data.regs.X0 = 1 := UInt64.toBitVec_inj.mp (he.regs .X0 (.lit 1) rfl)
   have ht := (remaining_tag (m := m0) (rows := rows)).symm
   rw [hmodel] at ht
@@ -60,7 +60,7 @@ private theorem reject (hp : Placed code k) (hs : StackOk m0 N) (f : FR m0 d)
   refine exec_then (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b11 hw hm fun st he hpc ↦ ?_
   have hpc' : st.pc = Host.addrOf (k + b12Offset) := by simpa only [PcOk, Nat.add_assoc, b11_next] using hpc
   rw [← atBlock_eq hpc']
-  have f' : FR m0 st.data := f.of_regs hm he hw rfl (by decide +kernel) rfl
+  have f' : FR m0 st.data := f.of_regs hm he hw rfl (by native_decide) rfl
   have hx : st.data.regs.X0 = 0 := UInt64.toBitVec_inj.mp (he.regs .X0 (.lit 0) rfl)
   have ht := (remaining_tag (m := m0) (rows := rows)).symm
   rw [hmodel] at ht

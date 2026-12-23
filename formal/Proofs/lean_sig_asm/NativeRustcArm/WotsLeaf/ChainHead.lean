@@ -34,7 +34,7 @@ theorem digit_le (m0 : MachineData) (i : Nat) : digit m0 i ≤ 15 := by
   by_cases h : i < 40
   · simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h, Option.map_some,
       Option.getD_some]
-    have : ∀ b : UInt8, (b &&& 15).toNat ≤ 15 := by decide
+    have : ∀ b : UInt8, (b &&& 15).toNat ≤ 15 := by native_decide
     exact this _
   · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (show (List.map _ (List.range 40)).length ≤ i by simp; omega)]
 

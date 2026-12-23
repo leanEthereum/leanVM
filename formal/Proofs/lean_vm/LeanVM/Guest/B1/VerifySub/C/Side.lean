@@ -25,7 +25,7 @@ open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
-theorem vs_straight : vsCPre.all straightB = true := by decide +kernel
+theorem vs_straight : vsCPre.all straightB = true := by native_decide
 
 theorem vs_side_of_not_needs {rd : Reader} {S : List Atom} {σ : Val} {a : Atom}
     (h : needsSide a = false) : Side rd S σ a := by

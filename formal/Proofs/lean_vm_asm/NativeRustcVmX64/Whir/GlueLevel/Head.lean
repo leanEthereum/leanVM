@@ -62,7 +62,7 @@ theorem head (hp : Placed code k) (c : Ctx s p qs m0) :
     intro x hx
     rw [List.mem_singleton] at hx
     subst x
-    simpa [off] using WhirIn.sub (o := 0) (n := 760) c.stateIn (by decide)) (by simp)
+    simpa [off] using WhirIn.sub (o := 0) (n := 760) c.stateIn (by native_decide)) (by simp)
   have hm : Match E t0 m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, by simp [Sym.eval], trivial⟩ trivial trivial trivial
   have hw : E.load 1 752 8 = countW s := load_ofMachine (n := 760) rfl c.state.glued_len
@@ -72,14 +72,14 @@ theorem head (hp : Placed code k) (c : Ctx s p qs m0) :
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hb : (SBool.and (SBool.cmp .ult .W64 (.load 1 752 8) (.lit 4)).not
       (SBool.cmp .eq .W64 (.load 1 752 8) (.lit 4)).not).eval E = false := by
-    apply bounded_above (by decide)
+    apply bounded_above (by native_decide)
     simp only [Sym.eval, hw, hcount]
     have := c.room
     simpa [gluedCap, Nat.lt_succ_iff] using this
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 wf nofun hm fun st hM hpc ↦ ?_
-  have fr : Fr m0 8 st.data := Transcript.Frame.entry.of_prologue wf hM (by decide) slots_le slots_cs
+  have fr : Fr m0 8 st.data := Transcript.Frame.entry.of_prologue wf hM (by native_decide) slots_le slots_cs
   have hs : SameOutside m0.dmem st.data.dmem (InRange (base m0) 112) :=
-    sameOutside_low wf hM (r := 0) rfl (by decide) (by decide)
+    sameOutside_low wf hM (r := 0) rfl (by native_decide) (by native_decide)
   have hin : ∀ q, InRange (base m0) 112 q → InRange (stackBelow m0 glueLevelStack) glueLevelStack q :=
     fun q h ↦ by
       obtain ⟨j,hj,rfl⟩ := NativeRustcVm.InRange.exists h

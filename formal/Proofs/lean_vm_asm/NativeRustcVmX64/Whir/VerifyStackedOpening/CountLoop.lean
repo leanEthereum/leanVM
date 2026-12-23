@@ -93,9 +93,9 @@ theorem at_b14 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nat
     Eventually (step1 Host.exe) R st := by
   have hok := hh.cb.ok
   refine h.run hp b14_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hh.hj) hh.m_cnt run_b14
-    (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
+    (o := 8) (by native_decide) (by native_decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   have hk : keeps (cbRegs ++ headRegs ++ [.rdi]) (after b14 cntS) = true := by
-    rw [after_eq run_b14]; decide
+    rw [after_eq run_b14]; native_decide
   have hk' : ∀ r ∈ cbRegs ++ headRegs ++ [.rdi], reg st1.data r = reg st.data r :=
     fun r hr ↦ kept_reg hm1 (after_eq run_b14 ▸ hk) hr
   have hd := hm1.dmem_eq (hok.cnt_wf h hh.hj) rfl
@@ -120,10 +120,10 @@ theorem at_b7 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nati
     Eventually (step1 Host.exe) R st := by
   have hok := hh.cb.ok
   refine h.run hp b7_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hh.hj)
-    (hh.m_cntB (by omega)) run_b7 (o := 8) (by decide +kernel) (by decide)
+    (hh.m_cntB (by omega)) run_b7 (o := 8) (by native_decide) (by native_decide)
     fun st1 hok1 _ hm1 hpc1 ↦ ?_
   have hk : keeps (cbRegs ++ headRegs ++ [.rdi]) (after b7 cntBS) = true := by
-    rw [after_eq run_b7]; decide
+    rw [after_eq run_b7]; native_decide
   have hk' : ∀ r ∈ cbRegs ++ headRegs ++ [.rdi], reg st1.data r = reg st.data r :=
     fun r hr ↦ kept_reg hm1 (after_eq run_b7 ▸ hk) hr
   have hd := hm1.dmem_eq (hok.cnt_wf h hh.hj) rfl
@@ -145,9 +145,9 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
   have hi0 : 2 * j < cs.size := by omega
   have hi1 : 2 * j + 1 < cs.size := by omega
   refine h.run hp b9_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hj) hh.m_cnt run_b9
-    (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
+    (o := 8) (by native_decide) (by native_decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   have hk : keeps (cbRegs ++ headRegs) (after b9 cntS) = true := by
-    rw [after_eq run_b9]; decide
+    rw [after_eq run_b9]; native_decide
   have hh1 := hh.keep hok1 (hm1.dmem_eq (hok.cnt_wf h hj) rfl)
     fun r hr ↦ kept_reg hm1 (after_eq run_b9 ▸ hk) hr
   have hc0 := hok.col_eval h hi0 (e := 0) rfl (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b9Offset + b9.length)).toBitVec
@@ -162,9 +162,9 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_9_at] at hpc1
     have hok1 := hh1.cb.ok
     refine h.run hp b13_in_code (List.cons_ne_nil _ _) hpc1 hok1 (hok1.cnt_wf h hj) hh1.m_cnt
-      run_b13 (o := 8) (by decide +kernel) (by decide) fun st2 hok2 _ hm2 hpc2 ↦ ?_
+      run_b13 (o := 8) (by native_decide) (by native_decide) fun st2 hok2 _ hm2 hpc2 ↦ ?_
     have hk2 : keeps (cbRegs ++ headRegs) (after b13 cntS) = true := by
-      rw [after_eq run_b13]; decide
+      rw [after_eq run_b13]; native_decide
     have hh2 := hh1.keep hok2 (hm2.dmem_eq (hok1.cnt_wf h hj) rfl)
       fun r hr ↦ kept_reg hm2 (after_eq run_b13 ▸ hk2) hr
     have hc1 := hok1.col_eval h hi1 (e := 1) rfl (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b13Offset + b13.length)).toBitVec
@@ -190,10 +190,10 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
     have hok1 := hh1.cb.ok
     refine h.run hp b10_in_code (List.cons_ne_nil _ _)
       (hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyStackedOpening.b9_next)) hok1 (hok1.cnt_wf h hj)
-      (hh1.m_cntA (by omega)) run_b10 (o := 8) (by decide +kernel) (by decide)
+      (hh1.m_cntA (by omega)) run_b10 (o := 8) (by native_decide) (by native_decide)
       fun st2 hok2 _ hm2 hpc2 ↦ ?_
     have hk2 : keeps (cbRegs ++ headRegs) (after b10 cntAS) = true := by
-      rw [after_eq run_b10]; decide
+      rw [after_eq run_b10]; native_decide
     have hh2 := hh1.keep hok2 (hm2.dmem_eq (hok1.cnt_wf h hj) rfl)
       fun r hr ↦ kept_reg hm2 (after_eq run_b10 ▸ hk2) hr
     have hc1 := hok1.col_eval h hi1 (e := 1) rfl (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b10Offset + b10.length)).toBitVec
@@ -214,9 +214,9 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
       have hok2 := hh2.cb.ok
       refine h.run hp b11_in_code (List.cons_ne_nil _ _)
         (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.VerifyStackedOpening.b10_next)) hok2 (hok2.cnt_wf h hj) hh2.m_cnt
-        run_b11 (o := 8) (by decide +kernel) (by decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
+        run_b11 (o := 8) (by native_decide) (by native_decide) fun st3 hok3 _ hm3 hpc3 ↦ ?_
       have hk3 : keeps (cbRegs ++ headRegs ++ [.rdi]) (after b11 cntS) = true := by
-        rw [after_eq run_b11]; decide
+        rw [after_eq run_b11]; native_decide
       have hk3' : ∀ r ∈ cbRegs ++ headRegs ++ [.rdi], reg st3.data r = reg st2.data r :=
         fun r hr ↦ kept_reg hm3 (after_eq run_b11 ▸ hk3) hr
       have hh3 := hh2.keep hok3 (hm3.dmem_eq (hok2.cnt_wf h hj) rfl)
@@ -239,9 +239,9 @@ theorem mid_step {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
   have hj := hh.hj
   have hn := h.n_le
   refine h.run hp b8_in_code (List.cons_ne_nil _ _) hpc hok (hok.cnt_wf h hj) hh.m_cnt run_b8
-    (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
+    (o := 8) (by native_decide) (by native_decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   have hk : keeps (cbRegs ++ [.rax, .rdx]) (after b8 cntS) = true := by
-    rw [after_eq run_b8]; decide
+    rw [after_eq run_b8]; native_decide
   have hk' : ∀ r ∈ cbRegs ++ [.rax, .rdx], reg st1.data r = reg st.data r :=
     fun r hr ↦ kept_reg hm1 (after_eq run_b8 ▸ hk) hr
   have hd := hm1.dmem_eq (hok.cnt_wf h hj) rfl

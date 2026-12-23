@@ -75,14 +75,14 @@ private theorem start_locals (h : EachRowFinalPre a q rows mu m0) (hp : Placed c
   have hcert : Match env (after b1 closureS) st.data := by rw [after_eq run_b1]; exact hm'
   obtain ⟨hsp, hmem, hstore, hnone⟩ := b1_ok
   have hk : SameOutside m.dmem st.data.dmem (EachRow.Hit m0 F N 8 1680) :=
-    EachRow.hit_of_block (lo := 8) (hi := 1680) hl (by decide) (by decide) hcert hwf (by
+    EachRow.hit_of_block (lo := 8) (hi := 1680) hl (by native_decide) (by native_decide) hcert hwf (by
       apply List.all_eq_true.mpr
       intro w hw
       have he := List.all_eq_true.mp hmem w hw
       simp only [Bool.and_eq_true] at he ⊢
       exact ⟨he.1.1, by simp [he.1.2, he.2]⟩)
-  have hf' : FR m0 8 st.data := hf.step hl (by decide) (by decide)
-    (reg_ptr hcert (r := .rsp) hsp) (hcert.kept hwf) hk (by decide)
+  have hf' : FR m0 8 st.data := hf.step hl (by native_decide) (by native_decide)
+    (reg_ptr hcert (r := .rsp) hsp) (hcert.kept hwf) hk (by native_decide)
   have harg (i : Nat) (hi : i < 3) : env.load 1 (8 * i) 8 = rowEnv m0 i := by
     rw [NativeRustcVmX64.Arrays.load8_eq]
     change (NativeRustcVm.wordOf m.dmem (off (stackArg m0 0) (8 * i))).toBitVec = _
@@ -97,26 +97,26 @@ private theorem start_locals (h : EachRowFinalPre a q rows mu m0) (hp : Placed c
     rcases List.mem_append.mp hp' with h | h
     · simp only [closureWords, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl | rfl
-      · have hv := save 8 (by decide) qBytesSym (hstore (8, qBytesSym) (by simp))
+      · have hv := save 8 (by native_decide) qBytesSym (hstore (8, qBytesSym) (by simp))
         have e : qBytesSym.eval env = qBytes (reg m0 .rdx).toNat := by
           have er : env.regs .r14 = reg m0 .rdx := h14
           simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, er]
           apply BitVec.eq_of_toNat_eq
           simp only [qBytes, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]
-          have : 2 ^ shiftCount .W64 (3#64) = 8 := by decide
+          have : 2 ^ shiftCount .W64 (3#64) = 8 := by native_decide
           rw [this, Nat.mul_comm]
         rwa [e] at hv
-      · have hv := save 16 (by decide) (.load 1 16 8) (hstore (16, .load 1 16 8) (by simp))
-        rwa [show (Sym.load 1 16 8).eval env = rowEnv m0 2 from harg 2 (by decide)] at hv
-      · have hv := save 24 (by decide) tabPtrSym (hstore (24, tabPtrSym) (by simp))
+      · have hv := save 16 (by native_decide) (.load 1 16 8) (hstore (16, .load 1 16 8) (by simp))
+        rwa [show (Sym.load 1 16 8).eval env = rowEnv m0 2 from harg 2 (by native_decide)] at hv
+      · have hv := save 24 (by native_decide) tabPtrSym (hstore (24, tabPtrSym) (by simp))
         have e : tabPtrSym.eval env = off (rowEnv m0 0) 8 := by
-          simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, harg 0 (by decide)]
+          simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, harg 0 (by native_decide)]
           exact BitVec.add_comm _ _
         rwa [e] at hv
-      · have hv := save 32 (by decide) (.load 1 8 8) (hstore (32, .load 1 8 8) (by simp))
-        rwa [show (Sym.load 1 8 8).eval env = rowEnv m0 1 from harg 1 (by decide)] at hv
-      · have hv := save 40 (by decide) (.load 1 0 8) (hstore (40, .load 1 0 8) (by simp))
-        rwa [show (Sym.load 1 0 8).eval env = rowEnv m0 0 from harg 0 (by decide)] at hv
+      · have hv := save 32 (by native_decide) (.load 1 8 8) (hstore (32, .load 1 8 8) (by simp))
+        rwa [show (Sym.load 1 8 8).eval env = rowEnv m0 1 from harg 1 (by native_decide)] at hv
+      · have hv := save 40 (by native_decide) (.load 1 0 8) (hstore (40, .load 1 0 8) (by simp))
+        rwa [show (Sym.load 1 0 8).eval env = rowEnv m0 0 from harg 0 (by native_decide)] at hv
     · have hpos : p.1 ∈ [48, 56, 64, 72, 80] := by
         simp only [entryWords, List.mem_cons, List.not_mem_nil, or_false] at h
         rcases h with rfl | rfl | rfl | rfl | rfl <;> simp
@@ -157,21 +157,21 @@ theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
   have hdi : reg st.data .rdi = loc m0 1936 :=
     (rv hm' (v := .ptr 0 1936) rfl).trans (EachRow.eval_ptr0 1936)
   have hdx : (reg st.data .rdx).toNat = 512 := by rw [rv hm' (v := .lit 512) rfl]; rfl
-  have hin := hf.whirIn_frame hl (o := 1936) (c := 512) (N' := 0) (by decide) (by decide) (by decide)
+  have hin := hf.whirIn_frame hl (o := 1936) (c := 512) (N' := 0) (by native_decide) (by native_decide) (by native_decide)
   have hP : MemsetPre st.data := by
     unfold MemsetPre
     rw [hdi, hdx]
-    refine ⟨hf.stackOk hl (by decide), hin.1.1, hin.1.2, ?_⟩
+    refine ⟨hf.stackOk hl (by native_decide), hin.1.1, hin.1.2, ?_⟩
     rw [hf.rsp0]
     simpa only [loc, off_zero] using
-      local_apart hl (l := 1936) (n := 512) (r := 0) (c := 8) (by decide) (by decide) (.inr (by decide))
+      local_apart hl (l := 1936) (n := 512) (r := 0) (c := 8) (by native_decide) (by native_decide) (.inr (by native_decide))
   have hbx : reg st.data .rbx = stackArg m0 0 :=
     (rv hm' (v := .load 0 2504 8) rfl).trans (EachRow.load_arg (F := F) 0 (fun _ _ ↦ rfl))
   refine call_then hpc hms hP fun u hpc' hsp' ⟨_, _, hso, hsv⟩ ↦ ?_
   have hs : SameOutside st.data.dmem u.data.dmem (EachRow.Hit m0 F N 1936 2448) :=
-    EachRow.hit_of_call hl (by decide) (by decide) hf.rsp0 (N' := 0) (by decide) le_rfl (by decide : 1936 + 512 ≤ 2448)
+    EachRow.hit_of_call hl (by native_decide) (by native_decide) hf.rsp0 (N' := 0) (by native_decide) le_rfl (by decide : 1936 + 512 ≤ 2448)
       fun p hp ↦ hso p fun he ↦ hp (.inl ⟨⟨loc m0 1936, 512⟩, by simp, by rwa [hdi, hdx] at he⟩)
-  have hf' : FR m0 8 u.data := hf.call hl (by decide) (by decide) hsp' hsv hs (by decide)
+  have hf' : FR m0 8 u.data := hf.call hl (by native_decide) (by native_decide) hsp' hsv hs (by native_decide)
   have hl' : FrameWords m0 u.data.dmem (entryWords m0) := by
     intro p hp
     simp only [entryWords, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -181,13 +181,13 @@ theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
       have hv : saved m0 st.data.dmem o (reg m0 r) :=
         NativeRustcVmX64.Transcript.wordAt_write hcert (r := 0) (o := o) (v := .reg r)
           (sz := F + 8 + A) (b := fb m0) rfl hlen hw
-      exact EachRow.keep_frame hl (by decide) (by decide) hs ho (.inl (by rw [NativeRustcVm.length_wordBytes]; exact hf)) hv
+      exact EachRow.keep_frame hl (by native_decide) (by native_decide) hs ho (.inl (by rw [NativeRustcVm.length_wordBytes]; exact hf)) hv
     rcases hp with rfl | rfl | rfl | rfl | rfl
-    · exact save 48 .rdi (by decide) (by decide) (hstore _ (by simp))
-    · exact save 56 .r8 (by decide) (by decide) (hstore _ (by simp))
-    · exact save 64 .r9 (by decide) (by decide) (hstore _ (by simp))
-    · exact save 72 .rsi (by decide) (by decide) (hstore _ (by simp))
-    · exact save 80 .rcx (by decide) (by decide) (hstore _ (by simp))
+    · exact save 48 .rdi (by native_decide) (by native_decide) (hstore _ (by simp))
+    · exact save 56 .r8 (by native_decide) (by native_decide) (hstore _ (by simp))
+    · exact save 64 .r9 (by native_decide) (by native_decide) (hstore _ (by simp))
+    · exact save 72 .rsi (by native_decide) (by native_decide) (hstore _ (by simp))
+    · exact save 80 .rcx (by native_decide) (by native_decide) (hstore _ (by simp))
   obtain ⟨dm, pc⟩ := u
   simp only [Nat.add_assoc, b0_next] at hpc'
   change pc = _ at hpc'

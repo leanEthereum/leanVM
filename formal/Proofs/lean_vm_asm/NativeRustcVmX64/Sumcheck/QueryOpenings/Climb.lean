@@ -83,7 +83,7 @@ theorem forty (x : Nat) :
         (BitVec.ofNat 64 4)) = BitVec.ofNat 64 (40 * x) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BinOp.apply, low_W64, ext_W64]
-  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by decide]
+  rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by native_decide]
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
@@ -183,7 +183,7 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .rdx = _ from hrdx, ← u64_ofNat,
       show BitVec.ofNat 64 227 = (227 : Nat).toUInt64.toBitVec from rfl,
-      ult_u64 (by omega) (by decide)]
+      ult_u64 (by omega) (by native_decide)]
     simp; omega
   simp only [PcOk, hc20, Bool.false_eq_true, ↓reduceIte] at hpc1
   -- `b21`: `climb_level`.
@@ -295,13 +295,13 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       exact Or.inl hq
     · rw [show tstateBytes = 728 from rfl, inR L.nwT] at hq
       exact Or.inr (Or.inl hq)
-    · have := callee_below L hf2 (Nc := climbLevelStack) (by decide) hq
-      have e : climbLevelStack = 976 := by decide
+    · have := callee_below L hf2 (Nc := climbLevelStack) (by native_decide) hq
+      have e : climbLevelStack = 976 := by native_decide
       rw [e] at this
       refine Or.inr (Or.inr ?_)
       rwa [Nat.sub_sub] at this
   have hf3 : QF m0 8 st3.data :=
-    QF.call L hf2 (Nc := climbLevelStack) (by decide) hsv3 hrsp3
+    QF.call L hf2 (Nc := climbLevelStack) (by native_decide) hsv3 hrsp3
       (R := fun q ↦ NativeRustcVm.InRange (arrQ m0 ((j + 1) % 2)) (nodeBytes * queryCap) q ∨
         NativeRustcVm.InRange (tQ m0) tstateBytes q) (fun q hq ↦ by
         have h3 := hR3 q (by rcases hq with h | h; exact Or.inl h; exact Or.inr (Or.inl h))
@@ -334,7 +334,7 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       !((climbLevel ns).run sj).isSome := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st3.data.regs.get64 .rax = _ from hrax3]
-    cases ((climbLevel ns).run sj).isSome <;> decide
+    cases ((climbLevel ns).run sj).isSome <;> native_decide
   simp only [PcOk, hrax] at hpc4
   cases hr : (climbLevel ns).run sj with
   | none =>
@@ -357,7 +357,7 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     have hd35 : st5.data.dmem = st3.data.dmem := hd5.trans hd4
     have sv : ∀ r, calleeSaved r = true → reg st3.data r = reg st.data r := by
       intro r hr'
-      cases r <;> first | exact absurd hr' (by decide) |
+      cases r <;> first | exact absurd hr' (by native_decide) |
         exact ((hsv3.1 _ rfl).trans (regK hm2 hR21 _ rfl rfl)).trans (regK hm1 hR20 _ rfl rfl)
     have hr125 : reg st5.data .r12 = BitVec.ofNat 64 (j + 1) := by
       rw [regV hm5 hR23 .r12 rfl rfl]
@@ -420,7 +420,7 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hc18 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 0 80 8) (.load 0 80 8)) (.lit 0)).eval
       (envQ m0 st.data [] 0) = decide (root.height = 0) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-    rw [hl80, ofNat_eq_iff hh (by decide)]
+    rw [hl80, ofNat_eq_iff hh (by native_decide)]
   simp only [PcOk, hc18] at hpc1
   by_cases h0 : root.height = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true (decide_eq_true h0))] at hpc1
@@ -495,9 +495,9 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hc24 : (SBool.or (.cmp .ult .W64 (.reg .rdx) (.lit 226)) (.cmp .eq .W64 (.reg .rdx)
       (.lit 226))).eval (envQ m0 st3.data [] 0) = true := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
-    rw [show st3.data.regs.get64 .rdx = _ from hrdx, ofNat_eq_iff (by omega) (by decide),
+    rw [show st3.data.regs.get64 .rdx = _ from hrdx, ofNat_eq_iff (by omega) (by native_decide),
       ← u64_ofNat, show BitVec.ofNat 64 226 = (226 : Nat).toUInt64.toBitVec from rfl,
-      ult_u64 (by omega) (by decide)]
+      ult_u64 (by omega) (by native_decide)]
     by_cases h230 : ns.length = 226 <;> simp [h230]; omega
   simp only [PcOk, hc24, ↓reduceIte] at hpc4
   refine .done _ (.inr ⟨hpc4.trans (by rw [hp.label label_24_at]; rfl), ⟨hf4,

@@ -77,7 +77,7 @@ theorem vtP_loads_checkB :
       (span% «verify_tables» "block_index_mle" "x@6")).all
       (fun s ↦ match s with
         | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
-        | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
+        | _ => true) = true := by simp only [vtPre_drop]; native_decide
 
 /-- **The loads of statements `block_index_mle ..< x@6` go through `vtBufsBIdx`.** -/
 theorem vtP_loadsB (σ : Val) :
@@ -125,10 +125,10 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
       ((val% «verify_tables» "group_key") + j)) = w ((val% «verify_tables» "group_key") + j) := by
     intro j hj
     interval_cases j
-    · exact vt_allocAt hl 8 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 9 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 10 (k := 24) (by decide +kernel)
-    · exact vt_allocAt hl 11 (k := 24) (by decide +kernel)
+    · exact vt_allocAt hl 8 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 9 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 10 (k := 24) (by native_decide)
+    · exact vt_allocAt hl 11 (k := 24) (by native_decide)
   have a26 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 0)) =
       w ((val% «verify_tables» "group_key") + 0) := aσ 0 (by norm_num)
   have a27 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 1)) =
@@ -165,7 +165,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
         (by simp [hr])
       exact ⟨q', h1, by rw [h2, p 7 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])) 236
-        (by rw [length_expTableWordsW]; decide)
+        (by rw [length_expTableWordsW]; native_decide)
       exact ⟨q', h1, by rw [h2, p 8 (by norm_num)]; rfl, h3⟩
     all_goals first
       | (obtain ⟨q', h1, h2, h3⟩ := own (j := 0) (n := 24) (by norm_num) (a03 0 (by norm_num)) (ownG 0 (by norm_num)).ge
@@ -179,7 +179,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   -- statements `block_index_mle ..< x@6`
   have e787 : vtσ rd w (H.args B) (.n
       (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
-    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by decide +kernel)
+    vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := 167) (by native_decide)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
   rotate_left
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq

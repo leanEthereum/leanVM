@@ -53,22 +53,22 @@ public theorem ok_b0 : ProOk 112 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 40) ∧ (after b0 entryS).reg .rsi = some (.reg .rdi) ∧
     (after b0 entryS).reg .rbx = some (.reg .rcx) ∧ (after b0 entryS).reg .r14 = some (.reg .rdi) ∧
     (after b0 entryS).reg .r15 = some (.reg .rdx) ∧ (after b0 entryS).reg .r12 = some (.reg .rsi) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 112 8 slots (after b1 doneS) = true ∧ (after b1 doneS).mem = [] ∧
-    (∀ r ∈ allRegs, calleeSaved r = true → (after b1 doneS).reg r = some (.reg r)) := by decide +kernel
+    (∀ r ∈ allRegs, calleeSaved r = true → (after b1 doneS).reg r = some (.reg r)) := by native_decide
 
 public theorem ok_b2 : MidOk 112 8 slots (after b2 countS) = true ∧
     (∀ w ∈ (after b2 countS).mem, w.r = 0 ∧ w.off + w.n ≤ 40) ∧
     (after b2 countS).reg .rax = some (.load 1 720 8) ∧ (after b2 countS).reg .r14 = some (.ptr 1 0) ∧
     (∀ r ∈ allRegs, calleeSaved r = true → r ≠ .r14 → (after b2 countS).reg r = some (.reg r)) ∧
     (∀ i < 4, ∀ j < 8, findWrite 0 (8 + 8 * i + j) (after b2 countS).mem =
-      some (.load 0 (48 + 8 * i) 8, j)) := by decide +kernel
+      some (.load 0 (48 + 8 * i) 8, j)) := by native_decide
 
 public theorem fail : EpiOk 112 slots (after b5 (after b4 doneS)) = true ∧
     (after b5 (after b4 doneS)).mem = [] ∧ (after b5 (after b4 doneS)).reg .rax = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
-public theorem push : PushOk (after b5 (after b3 pushS)) := by decide +kernel
+public theorem push : PushOk (after b5 (after b3 pushS)) := by native_decide
 
 end NativeRustcVmX64.Transcript.ReadCommitment

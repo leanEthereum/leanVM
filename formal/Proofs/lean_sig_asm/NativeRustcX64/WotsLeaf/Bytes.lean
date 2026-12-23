@@ -121,9 +121,9 @@ theorem copy16 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
   rw [← List.take_append_drop 8 bs]
   have h1 := bytesAt_write_load hm hb (by omega) hw1 (bs := bs.take 8) (by simp [hlen])
-    (by decide) (by simpa using BytesAt.slice h 0 8)
+    (by native_decide) (by simpa using BytesAt.slice h 0 8)
   have h2 := bytesAt_write_load hm hb (by omega) hw2 (bs := bs.drop 8) (by simp [hlen])
-    (by decide) (by
+    (by native_decide) (by
       have := BytesAt.slice h 8 8
       rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
   refine BytesAt.append h1 ?_

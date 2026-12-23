@@ -46,11 +46,11 @@ theorem St.mulLocalFrame (h : Pre L rows bl Fm SL m0)
       Eventually (step1 Host.exe) R ⟨m', next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hP : EWMulPre st.data := by
-    have ho' : o + 24 ≤ F := Nat.le_trans ho (by decide)
-    obtain ⟨hro, hao⟩ := frame_operand h hst.fr ho' (by decide) le_mul
-    obtain ⟨hra, haa⟩ := frame_operand h hst.fr ha (by decide) le_mul
-    obtain ⟨hrb, hab⟩ := frame_operand h hst.fr hb (by decide) le_mul
-    exact ⟨hst.fr.stackOk h.stack (by decide) le_mul, h0 ▸ hro, h0 ▸ hao,
+    have ho' : o + 24 ≤ F := Nat.le_trans ho (by native_decide)
+    obtain ⟨hro, hao⟩ := frame_operand h hst.fr ho' (by native_decide) le_mul
+    obtain ⟨hra, haa⟩ := frame_operand h hst.fr ha (by native_decide) le_mul
+    obtain ⟨hrb, hab⟩ := frame_operand h hst.fr hb (by native_decide) le_mul
+    exact ⟨hst.fr.stackOk h.stack (by native_decide) le_mul, h0 ▸ hro, h0 ▸ hao,
       h1 ▸ hra, h1 ▸ haa, h2 ▸ hrb, h2 ▸ hab⟩
   refine St.call h hst le_mul ho hD hs hpc hP
     (fun m' hq ↦ ⟨return_frame h0 hq.2.1, hq.2.2⟩) fun m' hm' hq _ ↦ cont m' hm' ?_ (h0 ▸ hq.2.1)
@@ -79,9 +79,9 @@ theorem St.eqLocalFrame (h : Pre L rows bl Fm SL m0)
     Eventually (step1 Host.exe) R st := by
   have hp := (h.inputOk ((stackArg m0 40).toBitVec, 24 * (stackArg m0 48).toNat)
     (by simp [inputs])).1
-  have ho' : o + 24 ≤ F := Nat.le_trans ho (by decide)
-  obtain ⟨hro, hao⟩ := frame_operand h hst.fr ho' (by decide) le_ee
-  have hP := eqAbove_pre (p := p) (hst.fr.stackOk h.stack (by decide) le_ee) h.pn
+  have ho' : o + 24 ≤ F := Nat.le_trans ho (by native_decide)
+  obtain ⟨hro, hao⟩ := frame_operand h hst.fr ho' (by native_decide) le_ee
+  have hP := eqAbove_pre (p := p) (hst.fr.stackOk h.stack (by native_decide) le_ee) h.pn
     ⟨Bus.Fr.readable hst.fr hp.1, Bus.Fr.offStack hst.fr h.stack hp.2 le_ee⟩
     (selector_empty_offStack h hst.fr) h1 h3 h4 (h0 ▸ hro) (h0 ▸ hao)
   refine St.call h hst le_ee ho hD hs hpc hP
@@ -152,14 +152,14 @@ theorem St.blockFormCall (h : Pre L rows bl Fm SL m0)
     change StackOk _ _ ∧ RodataAt _ _ ∧ _ ∧ SliceOk _ _ _ _ ∧
       InOk _ st.data.regs.X4.toBitVec _ _ ∧ RodataApart st.data.regs.X4.toBitVec _ ∧ _ ∧ _
     rw [h0, h1, h2, h3, h4]
-    exact ⟨hst.fr.stackOk h.stack (by decide) le_bf, callee_rodata h hst.fr le_bf,
+    exact ⟨hst.fr.stackOk h.stack (by native_decide) le_bf, callee_rodata h hst.fr le_bf,
       (h.bown bl[j] (List.getElem_mem hj)).2,
       ⟨Bus.Fr.readable hst.fr hw.1.1, Bus.Fr.offStack hst.fr h.stack hw.1.2 le_bf⟩,
       ⟨Bus.Fr.readable hst.fr hscratch.1.1, Bus.Fr.offStack hst.fr h.stack hscratch.1.2 le_bf⟩,
       hscratch.2, NativeRustcVm.Apart.symm
         (hw.2 (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])),
       ⟨Bus.Fr.readable hst.fr hb.1, Bus.Fr.offStack hst.fr h.stack hb.2 le_bf⟩⟩
-  refine St.call h hst le_bf (lo := 0) (n := 0) (by decide) hD hs hpc hP ?_
+  refine St.call h hst le_bf (lo := 0) (n := 0) (by native_decide) hD hs hpc hP ?_
     fun m' hm' hq _ ↦ ?_
   · intro m' hq
     have hc : Changes st.data m' blockFormStack m0.regs.X2.toBitVec formBufBytes := by

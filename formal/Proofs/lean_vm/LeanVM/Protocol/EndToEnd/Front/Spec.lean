@@ -93,7 +93,7 @@ theorem div_card_le_εmsg {N : ℕ} (hN : N ≤ 2 ^ 64) : (N : ℝ≥0∞) / Fin
 /-- `εmsg < 1`. -/
 theorem εmsg_lt_one : εmsg < 1 := by
   rw [εmsg]
-  exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
+  exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by native_decide)
 
 /-- **The root's OOD error is within `2^-128`** on a list of at most `2^12` stacks:
 `C(L, 2)·μ ≤ 2^24·30 ≤ 2^64`. -/
@@ -182,10 +182,10 @@ theorem μBus_le_of_admissible {prog : LeanIsaProgram} {s : Sizes} (hs : s.Admis
     (leanIsaInstance prog s).μBus ≤ 41 := by
   have hτ : ∀ t, s.τ t ≤ 30 := fun t ↦
     max_le (Nat.clog_le_of_le_pow (hs.2.2.1 t))
-      (by fin_cases t <;> decide +kernel)
+      (by fin_cases t <;> native_decide)
   have hc : ∀ t : Fin 6,
       ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length ≤ 64 := by
-    decide +kernel
+    native_decide
   have hsum : ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦
       decide (f.1 = Side.push)).length * 2 ^ s.τ t ≤ ∑ _t : Fin 6, 64 * 2 ^ 30 :=
     Finset.sum_le_sum fun t _ ↦
@@ -310,7 +310,7 @@ theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
       Claims.zipWith_columns _ _ _ id c hc
   intro c hc hm
   have hmem := hcols l a h c hc
-  have hv : ∀ v ∈ keccakVirtualColumns, 116 ≤ v := by decide +kernel
+  have hv : ∀ v ∈ keccakVirtualColumns, 116 ≤ v := by native_decide
   simp only [memory0, memory1, memory2, List.mem_cons, List.not_mem_nil, or_false] at hmem
   have := hv _ hm
   omega

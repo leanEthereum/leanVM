@@ -24,12 +24,12 @@ abbrev envS (m : MachineData) (p q : BitVec 64) : Env := Env.ofMachine m [(p, 24
 omit [Labels] in
 theorem loadSym_b6_0 (o : Nat) (ho : o = 0 ∨ o = 8 ∨ o = 16) :
     loadSym (Bus.after b6 revS).mem 0 o 8 = .load 1 o 8 := by
-  rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> decide
+  rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> native_decide
 
 omit [Labels] in
 theorem loadSym_b6_1 (o : Nat) (ho : o = 0 ∨ o = 8 ∨ o = 16) :
     loadSym (Bus.after b6 revS).mem 1 o 8 = .load 0 o 8 := by
-  rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> decide
+  rw [ok_b6.2.1]; rcases ho with rfl | rfl | rfl <;> native_decide
 
 omit [Labels] in
 /-- The swap's environment, well formed. -/

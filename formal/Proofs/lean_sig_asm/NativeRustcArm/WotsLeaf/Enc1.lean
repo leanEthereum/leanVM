@@ -195,7 +195,7 @@ theorem enc_hash (hp : Placed code k)
     · exact hkeep _ _ hB.c136 (by simp [wordB])
     · intro q hq
       have := hB.slots q hq
-      exact hkeep' _ _ this (by simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide) (by simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq; simp [wordB]; rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      exact hkeep' _ _ this (by simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide) (by simp only [slotList, List.mem_cons, List.not_mem_nil, or_false] at hq; simp [wordB]; rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
     · exact hkeep _ _ hK.c12 (by simp [layerW])
     · exact hkeep _ _ hK.c0 (by simp [Sphincs.be64])
     · exact hkeep _ _ hK.c8 (by simp [Sphincs.be32])

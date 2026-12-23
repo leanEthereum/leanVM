@@ -44,7 +44,7 @@ theorem SideRegs.keep {m m' : MachineData} {pt : Array EW}
 
 omit [Labels] in
 theorem regs_saved {m m' : MachineData} (h : Saved m m') : RegsEq sideRegs m m' :=
-  regsEq_call h.1 (by decide)
+  regsEq_call h.1 (by native_decide)
 
 theorem read_word {m : MachineData} {o : Nat} {v : UInt64}
     (hw : NativeRustcVm.WordAt m.dmem (loc m0 o) v) :
@@ -122,35 +122,35 @@ theorem ClaimInputs.sideKeep {d d' : Mem 64} {sp w pt tv : Array EW} {beta : EW}
     (h : ClaimInputs m0 L sp w pt tv beta d) (hk : KeepIv sharedIv m0 d d') :
     ClaimInputs m0 L sp w pt tv beta d' := by
   have hp := h.pt_size
-  refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn (lo := 96) (hi := 3096) (by decide) (by decide) (by decide)),
-    BusLayoutWAt.of_same h.pull (hk.sameIn (lo := 96) (hi := 3096) (by decide) (by decide) (by decide)),
-    BusLayoutWAt.of_same h.count (hk.sameIn (lo := 96) (hi := 3096) (by decide) (by decide) (by decide)),
+  refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn (lo := 96) (hi := 3096) (by native_decide) (by native_decide) (by native_decide)),
+    BusLayoutWAt.of_same h.pull (hk.sameIn (lo := 96) (hi := 3096) (by native_decide) (by native_decide) (by native_decide)),
+    BusLayoutWAt.of_same h.count (hk.sameIn (lo := 96) (hi := 3096) (by native_decide) (by native_decide) (by native_decide)),
     ?_, h.sp_size, ?_, h.w_size, ?_, ?_, h.tv_size, ?_, hp⟩
   · exact NativeRustcVm.Tables.EWsAt.of_same h.slotAt
-      (hk.sameIn (lo := 96) (hi := 3096) (n := 96) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 96) (hi := 3096) (n := 96) (by native_decide) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.sp_size])
   · exact NativeRustcVm.Tables.EWsAt.of_same h.weights
-      (hk.sameIn (lo := 3096) (hi := 5072) (n := 384) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3096) (hi := 5072) (n := 384) (by native_decide) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.w_size])
   · exact NativeRustcVm.Layout.EWAt.of_same h.betaAt
-      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by native_decide) (by native_decide) (by native_decide)) le_rfl
   · exact NativeRustcVm.Tables.EWsAt.of_same h.tvAt
-      (hk.sameIn (lo := 3096) (hi := 5072) (n := 72) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3096) (hi := 5072) (n := 72) (by native_decide) (by native_decide) (by native_decide))
       (by rw [Array.length_toList, h.tv_size])
   · exact NativeRustcVm.Tables.EWsAt.of_same h.pointAt
-      (hk.sameIn (lo := 3096) (hi := 5072) (n := 1512) (by decide) (by decide) (by decide))
+      (hk.sameIn (lo := 3096) (hi := 5072) (n := 1512) (by native_decide) (by native_decide) (by native_decide))
       (by rw [Array.length_toList]; omega)
 
 omit [Labels] in
 theorem ClaimScalars.sideKeep {d d' : Mem 64} {mem : Array EW} {mf bf : EW}
     (h : ClaimScalars m0 mem mf bf d) (hk : KeepIv sharedIv m0 d d') : ClaimScalars m0 mem mf bf d' := by
   refine ⟨NativeRustcVm.Tables.EWsAt.of_same h.memAt
-    (hk.sameIn (lo := 6584) (hi := 6728) (n := 72) (by decide) (by decide) (by decide))
+    (hk.sameIn (lo := 6584) (hi := 6728) (n := 72) (by native_decide) (by native_decide) (by native_decide))
     (by rw [Array.length_toList, h.mem_size]), h.mem_size, ?_, ?_⟩
   · exact NativeRustcVm.Layout.EWAt.of_same h.mfAt
-      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by native_decide) (by native_decide) (by native_decide)) le_rfl
   · exact NativeRustcVm.Layout.EWAt.of_same h.bfAt
-      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+      (hk.sameIn (lo := 6904) (hi := 6976) (n := 24) (by native_decide) (by native_decide) (by native_decide)) le_rfl
 
 omit [Labels] in
 theorem tv_at {m : MachineData} {sp w pt tv : Array EW} {beta : EW}

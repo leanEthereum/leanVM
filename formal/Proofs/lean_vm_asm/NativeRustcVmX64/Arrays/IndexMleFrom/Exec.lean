@@ -61,25 +61,25 @@ sym_block run_empty := exec b7 (after b0 entryS)
 public section
 
 theorem ok_b0 : ∀ w ∈ (after b0 entryS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by
-  rw [after_eq run_b0]; decide +kernel
+  rw [after_eq run_b0]; native_decide
 
 theorem ok_one : words (after b0 entryS) 1 [(0, .lit 1), (8, .lit 0), (16, .lit 0)] := by
-  rw [after_eq run_b0]; decide +kernel
+  rw [after_eq run_b0]; native_decide
 
 theorem ok_b1 : ProOk F 8 slots (after b1 (after b0 entryS)) = true ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, (w.r = 0 ∧ w.off + w.n ≤ F) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
     regsAre (after b1 (after b0 entryS)) [(.rbx, .reg .rsi), (.r14, .reg .rdi), (.r13, countBytes),
       (.r15, .ptr 0 40), (.r12, .ptr 0 16), (.rdx, .reg .rdx)] := by
-  rw [after_eq run_b1]; decide +kernel
+  rw [after_eq run_b1]; native_decide
 
 theorem ok_b2 : MidOk F 0 slots (after b2 genS) = true ∧ writesLocal (after b2 genS) 40 ∧
     words (after b2 genS) 0 (leftArg 1 0) ∧
     regsAre (after b2 genS) ((.rbp, .bin .add .W64 (.reg .rdx) (.lit 24)) :: mulRegs .rdx) := by
-  rw [after_eq run_b2]; decide +kernel
+  rw [after_eq run_b2]; native_decide
 
 theorem ok_b3 : MidOk F 0 slots (after b3 mid) = true ∧ writesLocal (after b3 mid) 40 ∧
     words (after b3 mid) 0 (leftArg 0 40) ∧ regsAre (after b3 mid) ((.rbp, .reg .rbp) :: mulRegs .r14) := by
-  rw [after_eq run_b3]; decide +kernel
+  rw [after_eq run_b3]; native_decide
 
 theorem ok_b4 : MidOk F 0 slots (after b4 storeS) = true ∧
     (∀ w ∈ (after b4 storeS).mem, w.r = 0 ∧ w.off + w.n ≤ 40 ∨ w.r = 1 ∧ w.off + w.n ≤ 24) ∧
@@ -87,12 +87,12 @@ theorem ok_b4 : MidOk F 0 slots (after b4 storeS) = true ∧
     words (after b4 storeS) 1 [(0, .load 0 40 8), (8, .load 0 48 8), (16, .load 0 56 8)] ∧
     regsAre (after b4 storeS) [(.rdi, .reg .rbx), (.rsi, .reg .r12), (.rbx, .reg .rbx),
       (.r14, .reg .r14), (.rbp, .reg .rbp), (.r12, .reg .r12), (.r15, .reg .r15), (.r13, .reg .r13)] := by
-  rw [after_eq run_b4]; decide +kernel
+  rw [after_eq run_b4]; native_decide
 
 theorem ok_b5 : MidOk F 8 slots (after b5 mid) = true ∧ (after b5 mid).mem = [] ∧
     regsAre (after b5 mid) [(.rdx, .reg .rbp), (.r13, nextCount), (.rbx, .reg .rbx),
       (.r12, .reg .r12), (.r14, .reg .r14), (.r15, .reg .r15)] := by
-  rw [after_eq run_b5]; decide +kernel
+  rw [after_eq run_b5]; native_decide
 
 theorem exit_b0 : exec b0 entryS = some (after b0 entryS,
     .cond (.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)) label_4) :=
@@ -108,12 +108,12 @@ theorem exit_empty : exec b7 (after b0 entryS) = some (after b7 (after b0 entryS
   run_empty.trans (by rw [after_eq run_empty])
 
 theorem ok_ret : EpiOk F slots (after b7 (after b6 mid)) = true ∧ (after b7 (after b6 mid)).mem = [] := by
-  rw [after_eq run_b7]; decide +kernel
+  rw [after_eq run_b7]; native_decide
 
 theorem ok_empty : (after b7 (after b0 entryS)).reg .rsp = some (.ptr 0 120) ∧
     (after b7 (after b0 entryS)).mem = (after b0 entryS).mem ∧
     keepsOthers [] (after b7 (after b0 entryS)) = true := by
-  rw [after_eq run_empty, after_eq run_b0]; decide +kernel
+  rw [after_eq run_empty, after_eq run_b0]; native_decide
 
 end
 

@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Tables.TableTerms.Model
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
 public import Mathlib.Data.List.GetD
+public meta import NativeRustcVmX64.Tables.TableTerms.Model
 
 /-!
 # `accumulate_side`: the model as the Rust computes it
@@ -236,18 +237,18 @@ theorem padding_read {o : Nat} (ho : o < 6) :
   have h1 : ∀ o : Fin 6,
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat +
         (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat < 205 := by
-    decide +kernel
+    native_decide
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
           (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 2) 0).toNat).take
         (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (4 * o.val + 3) 0).toNat) =
         ((LeanVM.Protocol.Verifier.tables.map TableW.ofTable).getD o.val default).padding.toList := by
-    decide +kernel
+    native_decide
   refine ⟨h1 ⟨o, ho⟩, ?_⟩
   rw [NativeVm.Math.Tables.tablesW_get]
   exact h2 ⟨o, ho⟩
 
-theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by decide +kernel
+theorem padding_length : NativeRustcVm.Data.padding.length = 204 := by native_decide
 
 /-! ## The forms grow -/
 

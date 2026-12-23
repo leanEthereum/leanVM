@@ -28,12 +28,12 @@ theorem heapTop_lt : heapCap - 1 < heapCap := Nat.sub_lt (Nat.two_pow_pos _) Nat
 
 /-- The heap's last address has `A` limbs. -/
 theorem limbs_heapTop : limbs (heapCap - 1) ≤ A :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 heapTop_lt
+  (LeanVM.Ram.Lang.limbs_le_iff (by native_decide)).2 heapTop_lt
 
 /-- Below `heapCap`, an address has at most `A` limbs. -/
 theorem limbs_le_A {x : ℕ} (hx : x < heapCap) : limbs x ≤ A := limbs_le_of limbs_heapTop (by omega)
 
-theorem regEnd_lt_heapCap : regEnd < heapCap := by decide
+theorem regEnd_lt_heapCap : regEnd < heapCap := by native_decide
 
 /-- The heap's share of a price's parts, `W` cells per unit: `x` for the children, `y` cells of
 the construct's own. -/
@@ -61,7 +61,7 @@ theorem DictOK.frame {m m' : ℕ → ℕ} {d : Dict} (h : DictOK m d)
   rw [hm _ (Nat.lt_of_lt_of_le heapTop_lt (heapCap_le_dictAddr k))]; exact h k
 
 /-- A register is below `heapCap`. -/
-theorem ne_of_heapTop {x r : ℕ} (hx : heapCap - 1 < x) (hr : r < regEnd := by decide) : x ≠ r := by
+theorem ne_of_heapTop {x r : ℕ} (hx : heapCap - 1 < x) (hr : r < regEnd := by native_decide) : x ≠ r := by
   have := regEnd_lt_heapCap; omega
 
 variable {P : MachineProgram} {env : List MachineValue}
@@ -129,10 +129,10 @@ theorem RunsS.code {d d' : Dict} {t : Term} {v : MachineValue} {c : ℕ}
     hF (hop hI.static hE)
     (fun off ho ↦ Nat.lt_trans (Nat.lt_of_lt_of_le (hops off (leafOp_mem ho)) hle)
       (frameSize_lt_poolSize f))
-    (by decide) (by decide)
+    (by native_decide) (by native_decide)
   obtain ⟨hdl, -, -⟩ := destCell_lt hL (hI₀.keeps hk₁) (hF.keeps hk₁) hdf hle
   obtain ⟨s₂, h₂, hpc₂, hk₂, hw₂, hx₂⟩ :=
-    put_word hc.right hpc₁ limbs_heapTop (hI₀.keeps hk₁) (hF.keeps hk₁) hdf hle (by decide)
+    put_word hc.right hpc₁ limbs_heapTop (hI₀.keeps hk₁) (hF.keeps hk₁) hdf hle (by native_decide)
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL
     ((hI₀.keeps hk₁).keeps hk₂) ((hF.keeps hk₁).keeps hk₂) hdf hle
   have hk := hk₁.trans hk₂

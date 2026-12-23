@@ -66,7 +66,7 @@ theorem layer_fn {first : ℕ} (hf : first < 2) :
 
 theorem layer_loop {first : ℕ} (hf : first < 2) :
     coreProgram.loop (layerName first) = false := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 /-- A dispatch. -/
 def dispB : Stmt → Bool
@@ -107,7 +107,7 @@ def layerSites (first : ℕ) : List Atom :=
 theorem layer_pinnedSites {first : ℕ} (hf : first < 2) :
     Stmt.blockNextOk (fun a ↦ isComputed a && !decide (a ∈ layerSites first)) pinsInverse
       (layerT first) = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
     (layerPre first).all Stmt.flat = true ∧
@@ -121,7 +121,7 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
     ((layerPre first).filterMap Stmt.loadS).all
       (fun q ↦ (layerGroups first).any (fun g ↦ g.1 == q.1 && decide (q.2 < g.2))) = true := by
   interval_cases first
-  all_goals decide +kernel
+  all_goals native_decide
 
 theorem layerPre_disp {first : ℕ} (hf : first < 2) (σ : Val) :
     ∀ s ∈ layerPre first, DispOk σ s := by

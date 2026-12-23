@@ -110,7 +110,7 @@ theorem duplexVm_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
 
 theorem batchLabel_length : batchingLabel.length ≤ 2 ^ 37 := by
   rw [batchingLabel, String.length_toList_toUTF8]
-  decide
+  native_decide
 
 theorem allQ_batchSeed : AllQueriesSatisfy (batchSeedOf.run callKeccak256 callKeccakF1600) Short := by
   refine allQueriesSatisfy_bind (allQ_hsRun _ _ fun f hf ds ↦ ?_) fun _ ↦ allQ_queryF _

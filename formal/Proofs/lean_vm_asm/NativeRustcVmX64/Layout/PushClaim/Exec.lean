@@ -54,7 +54,7 @@ public theorem exit_full : exec b0 fullS = some (F0, .cond fullSym label_3) :=
 public theorem exit_b4 : exec b4 F0 = some (after b4 F0, .ret (.load 0 0 8)) :=
   run_b4.trans (by rw [after_eq run_b4])
 public theorem ok_b4 : EpiOk 0 [] (after b4 F0) = true ∧ (after b4 F0).mem = [] ∧
-    (after b4 F0).reg .rax = some (.lit 0) := by decide +kernel
+    (after b4 F0).reg .rax = some (.lit 0) := by native_decide
 public theorem exit_b0 : exec b0 entryS = some (E0, .cond fullSym label_3) :=
   run_b0.trans (by rw [show E0 = _ from after_eq run_b0]; rfl)
 public theorem exit_b1 : exec b1 E0 = some (after b1 E0, .call NativeRustcVmX64.Vm.BufEW36Extend.entryLabel) :=
@@ -65,7 +65,7 @@ public theorem ok_b1 : ProOk 32 0 slots (after b1 E0) = true ∧
     (after b1 E0).reg .rdi = some (.bin .add .W64 (.lit 16) (.bin .add .W64 strideX (.ptr 1 0))) ∧
     (after b1 E0).reg .rsi = some (.reg .rdx) ∧ (after b1 E0).reg .rdx = some (.reg .rcx) ∧
     (after b1 E0).reg .r14 = some (.ptr 1 0) ∧ (after b1 E0).reg .r15 = some strideX ∧
-    (after b1 E0).reg .rbx = some (.reg .r8) := by decide +kernel
+    (after b1 E0).reg .rbx = some (.reg .r8) := by native_decide
 public theorem exit_b2 : exec b2 retS = some (R2, .cond failSym label_4) :=
   run_b2.trans (by rw [show R2 = _ from after_eq run_b2]; rfl)
 public theorem exit_b3 : exec b3 R2 = some (after b3 R2, .ret (.load 0 32 8)) :=
@@ -75,10 +75,10 @@ public theorem end_b3 : EpiOk 32 slots (after b3 R2) = true ∧
       (w.r = 1 ∧ w.off + w.n ≤ 8) ∨ (w.r = 2 ∧ 880 ≤ w.off ∧ w.off + w.n ≤ 904)) ∧
     WritesW 1 [(0, .bin .add .W64 (.load 1 0 8) (.lit 1))] (after b3 R2) = true ∧
     WritesW 2 [(880, .load 3 0 8), (888, .load 3 8 8), (896, .load 3 16 8)] (after b3 R2) = true ∧
-    (after b3 R2).reg .rax = some (.bin .merge .W8 retX (.lit 1)) := by decide +kernel
+    (after b3 R2).reg .rax = some (.bin .merge .W8 retX (.lit 1)) := by native_decide
 public theorem exit_b5 : exec b5 R2 = some (after b5 R2, .ret (.load 0 32 8)) :=
   run_b5.trans (by rw [after_eq run_b5])
 public theorem end_b5 : EpiOk 32 slots (after b5 R2) = true ∧ (after b5 R2).mem = [] ∧
-    (after b5 R2).reg .rax = some (.lit 0) := by decide +kernel
+    (after b5 R2).reg .rax = some (.lit 0) := by native_decide
 
 end NativeRustcVmX64.Layout.PushClaim

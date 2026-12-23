@@ -53,25 +53,25 @@ theorem layer1_b12 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
       Run.RegIs st.data .rbx (r.off 8344)) ⟨m, r.pc b12Offset⟩ := by
   obtain ⟨hF, hL, ⟨hbp, h12, h15⟩, hrbx, hr13⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_block_sig r hp hpre hc b12_in_code (jn := b13Offset) (by decide +kernel) run_b12
-    (by decide +kernel) rfl hF hbp ⟨h15, trivial⟩ (a := 8344) (s := 1568) (n := 800) (by decide)
-    (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_block_sig r hp hpre hc b12_in_code (jn := b13Offset) (by native_decide) run_b12
+    (by native_decide) rfl hF hbp ⟨h15, trivial⟩ (a := 8344) (s := 1568) (n := 800) (by native_decide)
+    (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
   have hc1 : BytesAt m₁.dmem (r.off 8) (slice r.sigB 4664 4) :=
-    copy hm₁ (r := 0) (o := 8) (r' := 4) (o' := 4664) (n := 4) rfl (by decide) (by decide)
-      (sig_len r (by decide)) (by
-        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 4664) (n := 4) (by decide))
+    copy hm₁ (r := 0) (o := 8) (r' := 4) (o' := 4664) (n := 4) rfl (by native_decide) (by native_decide)
+      (sig_len r (by native_decide)) (by
+        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 4664) (n := 4) (by native_decide))
   have hst : BytesAt m₁.dmem (r.off 1568) (slice r.sigB 4668 800) :=
-    copy hm₁ (r := 0) (o := 1568) (r' := 4) (o' := 4668) (n := 800) rfl (by decide) (by decide +kernel) hl
-      (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 4668) (n := 800) (by decide))
+    copy hm₁ (r := 0) (o := 1568) (r' := 4) (o' := 4668) (n := 800) rfl (by native_decide) (by native_decide) hl
+      (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 4668) (n := 800) (by native_decide))
   have hL₁ : Facts r m₁.dmem (L1c r ++ [(1568, 800, slice r.sigB 4668 800)]) := by
     rw [facts_append]
     refine ⟨?_, ⟨hl, hst⟩, trivial⟩
     rw [L1c, facts_append]
-    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec2), ⟨sig_len r (by decide), hc1⟩, trivial⟩
-  have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec2)
+    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec2), ⟨sig_len r (by native_decide), hc1⟩, trivial⟩
+  have hL₂ := Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec2)
   rw [facts_append] at hL₂
   have hB' : BytesAt m₂.dmem (r.off 8344) (slice r.sigB 4668 800) := by
     rwa [← hl, bytesOf_of_bytesAt hst] at hB
@@ -92,23 +92,23 @@ theorem layer1_b13 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
       Run.RegIs st.data .rbx (r.off 8344)) ⟨m, r.pc b13Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_block_sig r hp hpre hc b13_in_code (jn := b14Offset) rfl run_b13 (by decide) rfl hF hbp
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_block_sig r hp hpre hc b13_in_code (jn := b14Offset) rfl run_b13 (by native_decide) rfl hF hbp
     ⟨hr13.trans (eval_base r rfl 16088).symm, hr14.trans (eval_base r rfl 8344).symm, h15, trivial⟩
-    (a := 16088) (s := 8344) (n := 800) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (a := 16088) (s := 8344) (n := 800) (by native_decide) (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
   have hp1 : BytesAt m₁.dmem (r.off 268) (slice r.sigB 5468 100) :=
-    copy hm₁ (r := 0) (o := 268) (r' := 4) (o' := 5468) (n := 100) rfl (by decide) (by decide +kernel)
-      (sig_len r (by decide)) (by
-        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 5468) (n := 100) (by decide))
+    copy hm₁ (r := 0) (o := 268) (r' := 4) (o' := 5468) (n := 100) rfl (by native_decide) (by native_decide)
+      (sig_len r (by native_decide)) (by
+        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 5468) (n := 100) (by native_decide))
   have hL₁ : Facts r m₁.dmem (L1p r) := by
     rw [L1p, facts_append]
-    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec2), ⟨sig_len r (by decide), hp1⟩, trivial⟩
-  have hcv₁ := bytesAt_of_block r rfl hm₁ hcv (N := 800) (by decide) hl.le (by decide)
+    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec2), ⟨sig_len r (by native_decide), hp1⟩, trivial⟩
+  have hcv₁ := bytesAt_of_block r rfl hm₁ hcv (N := 800) (by native_decide) hl.le (by native_decide)
   have hB' : BytesAt m₂.dmem (r.off 16088) (slice r.sigB 4668 800) := by
     rwa [← hl, bytesOf_of_bytesAt hcv₁] at hB
-  exact .done _ ⟨rfl, hF₂, Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec2),
+  exact .done _ ⟨rfl, hF₂, Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec2),
     hB', RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]),
       (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩,
     regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans hrbx),
@@ -122,11 +122,11 @@ theorem layer1_b14 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 9144) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b14Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hrbx⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_pure r hp hpre hc b14_in_code (jn := b15Offset) rfl run_b14 (by decide) rfl hF
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_pure r hp hpre hc b14_in_code (jn := b15Offset) rfl run_b14 (by native_decide) rfl hF
     ⟨hr13.trans (eval_base r rfl 16088).symm, h15, trivial⟩ hL (by facts_dec2) (a := 9144) (s := 16088) (n := 800) (by facts_dec2) hcv hl
-    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
         RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl), regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans hrbx), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl)⟩⟩
 
@@ -137,11 +137,11 @@ theorem layer1_b15 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 14488) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .rbx (r.off 9144) ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488))
       ⟨m, r.pc b15Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr14, hrbx⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_pure r hp hpre hc b15_in_code (jn := b16Offset) rfl run_b15 (by decide) rfl hF
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_pure r hp hpre hc b15_in_code (jn := b16Offset) rfl run_b15 (by native_decide) rfl hF
     ⟨hr14.trans (eval_base r rfl 9144).symm, h15, trivial⟩ hL (by facts_dec2) (a := 14488) (s := 9144) (n := 800) (by facts_dec2) hcv hl
-    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
         RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl), regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans hrbx), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl)⟩⟩
 
@@ -152,11 +152,11 @@ theorem layer1_b16 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 768) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b16Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_pure r hp hpre hc b16_in_code (jn := b17Offset) rfl run_b16 (by decide) rfl hF
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_pure r hp hpre hc b16_in_code (jn := b17Offset) rfl run_b16 (by native_decide) rfl hF
     ⟨hrbx.trans (eval_base r rfl 768).symm, hr13.trans (eval_base r rfl 14488).symm, h15, trivial⟩ hL (by facts_dec2) (a := 768) (s := 14488) (n := 800) (by facts_dec2) hcv hl
-    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
         RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl), regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans hr14)⟩⟩
 
@@ -167,11 +167,11 @@ theorem layer1_b17 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
       Facts r st.data.dmem (L1p r) ∧ BytesAt st.data.dmem (r.off 13688) (slice r.sigB 4668 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 768) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .rbx (r.off 9144))
       ⟨m, r.pc b17Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_pure r hp hpre hc b17_in_code (jn := b18Offset) rfl run_b17 (by decide) rfl hF
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_pure r hp hpre hc b17_in_code (jn := b18Offset) rfl run_b17 (by native_decide) rfl hF
     ⟨hrbx.trans (eval_base r rfl 768).symm, h15, trivial⟩ hL (by facts_dec2) (a := 13688) (s := 768) (n := 800) (by facts_dec2) hcv hl
-    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
-    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
         RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl), regIs_saved hS rfl ((hm₁.regs .r15 _ rfl).trans hr13), regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans hr14)⟩⟩
 
@@ -206,7 +206,7 @@ theorem layer1_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Ma
   subst hpc
   exact .done _ ⟨rfl, hF, by
     rw [L2, facts_append]
-    exact ⟨hL, ⟨sig_len r (by decide), hcv⟩, trivial⟩, hrb, hbx, h13, h14⟩
+    exact ⟨hL, ⟨sig_len r (by native_decide), hcv⟩, trivial⟩, hrb, hbx, h13, h14⟩
 
 end
 

@@ -331,11 +331,11 @@ private def {p}_dmem : DataMem := storeBytes {p}_d3 {p}_sig.toBitVec {sig_expr}
         buf_proofs = holds_chain(p, stores) + f"""
   have hpkB : BytesAt {p}_dmem {p}_pk.toBitVec {pk_expr} := by
     have hs := bytesAt_subslice hsigB (off := {pk_off}) (len := pkSize) (by rw [hsigListLen]; omega)
-    have ha : {p}_pk.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {pk_off} := by decide
+    have ha : {p}_pk.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {pk_off} := by native_decide
     rw [ha]; unfold {pk_expr}; exact hs
   have hmsgB : BytesAt {p}_dmem {p}_msg.toBitVec {msg_expr} := by
     have hs := bytesAt_subslice hsigB (off := {msg_off}) (len := msgSize) (by rw [hsigListLen]; omega)
-    have ha : {p}_msg.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {msg_off} := by decide
+    have ha : {p}_msg.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {msg_off} := by native_decide
     rw [ha]; unfold {msg_expr}; exact hs"""
     ro = lambda addr, bs, h, name: (
         f"  · refine ⟨by rw [hdmem, {name}]; exact {h}, by rw [{name}]; unfold NoWrap; omega,\n"
@@ -366,9 +366,9 @@ private theorem {p}_premises :
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X0.toBitVec {pk_vec_expr}.toList {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X1.toBitVec {msg_vec_expr}.toList {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X2.toBitVec {sig_vec_expr}.toList {p}_state sphincsStackSize := by
-  have hrcLen : roundConstsBytes.length = 192 := by decide +kernel
+  have hrcLen : roundConstsBytes.length = 192 := by native_decide
   have hstackLen : (List.replicate sphincsStackSize (0 : UInt8)).length = sphincsStackSize := List.length_replicate
-  have hframeLen : frameBytes.length = 20 := by decide +kernel
+  have hframeLen : frameBytes.length = 20 := by native_decide
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
@@ -504,14 +504,14 @@ def emit_arm64_lean(
     )
     placed_thms = "\n".join(
         f"theorem placed_{short} : Placed {code} (flatOffsetOf realSecs {idx_of[sym]}) :=\n"
-        f"  placed_real (m := {idx_of[sym]}) (by decide)"
+        f"  placed_real (m := {idx_of[sym]}) (by native_decide)"
         for sym, code, short in ARM_FUNCS
     )
     addr_thms = "\n\n".join(
         f"""theorem real_{name}Addr : {const} = ({vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of[key]}) (by decide)
+  have hp := placed_real (m := {idx_of[key]}) (by native_decide)
   have hlab := hp.label (j := 0) (l := {label}) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[key]}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[key]}) (by native_decide)
   change (Labels.label {label}).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of[key]})).toBitVec = _
@@ -603,17 +603,17 @@ private def realProg : Program := flattenProg (ConstExpr.int64 0) realSecs
 private def realLayout : Layout :=
   {{ start := flatStartAddr realSecs,
      instrSize := fun _ => 4,
-     instrSize_pos := fun _ => by decide }}
+     instrSize_pos := fun _ => by native_decide }}
 
-private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by native_decide
 private theorem realLabels_nodup : (progLabels realProg).Nodup :=
-  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
+  nodup_of_labelKeys (allDistinct_sound (by native_decide))
 
 instance realHost : NativeRustcArm.Host where
   prog := realProg
   layout := realLayout
   addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by native_decide) rfl realSecs_ok
 
 {PLACED_REAL}
 
@@ -633,7 +633,7 @@ theorem real_codes_end :
 theorem real_entryAddr :
     (label NativeRustcArm.Sphincs.SphincsVerify.entryLabel).toBitVec = ({sv_vaddr:#x} : BitVec 64) := by
   have hlab := placed_sphincs.label (j := 0) (l := Sphincs.SphincsVerify.entryLabel) Sphincs.SphincsVerify.entry_at
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {sv}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {sv}) (by native_decide)
   change (Labels.label Sphincs.SphincsVerify.entryLabel).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {sv})).toBitVec = _
@@ -768,11 +768,11 @@ private def {p}_dmem : DataMem := storeBytes {p}_d5 ({got_memset:#x} : BitVec 64
         buf_proofs = holds_chain(p, stores) + f"""
   have hpkB : BytesAt {p}_dmem {p}_pk.toBitVec {pk_expr} := by
     have hs := bytesAt_subslice hsigB (off := {pk_off}) (len := pkSize) (by rw [hsigListLen]; omega)
-    have ha : {p}_pk.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {pk_off} := by decide
+    have ha : {p}_pk.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {pk_off} := by native_decide
     rw [ha]; unfold {pk_expr}; exact hs
   have hmsgB : BytesAt {p}_dmem {p}_msg.toBitVec {msg_expr} := by
     have hs := bytesAt_subslice hsigB (off := {msg_off}) (len := msgSize) (by rw [hsigListLen]; omega)
-    have ha : {p}_msg.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {msg_off} := by decide
+    have ha : {p}_msg.toBitVec = {p}_sig.toBitVec + BitVec.ofNat 64 {msg_off} := by native_decide
     rw [ha]; unfold {msg_expr}; exact hs"""
     ro = lambda h, name: (
         f"  · refine ⟨by rw [hdmem, {name}]; exact {h}, by rw [{name}]; unfold NoWrap; omega,\n"
@@ -799,11 +799,11 @@ private theorem {p}_premises :
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rsi) {msg_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdx) {sig_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
     GotAt {p}_state sphincsStackSize [] ["memcpy", "memset"] := by
-  have hrcLen : roundConstsBytes.length = 192 := by decide +kernel
+  have hrcLen : roundConstsBytes.length = 192 := by native_decide
   have hstackLen : (List.replicate sphincsStackSize (0 : UInt8)).length = sphincsStackSize := List.length_replicate
   have hgot1Len : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hgot2Len : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by native_decide
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
@@ -941,7 +941,7 @@ def emit_x64_lean(
         sizes = fn_sizes[sym]
         size_defs.append(f"private def instrSizes{idx} : List Nat := {fmt_list(sizes)}")
         size_defs.append(
-            f"private theorem instrSizes{idx}_fit : instrSizesFit {lean_code} instrSizes{idx} = true := by decide +kernel")
+            f"private theorem instrSizes{idx}_fit : instrSizesFit {lean_code} instrSizes{idx} = true := by native_decide")
         raw_secs.append((
             vaddr,
             sym,
@@ -966,14 +966,14 @@ def emit_x64_lean(
     )
     placed_thms = "\n".join(
         f"theorem placed_{short} : Placed {code} (flatOffsetOf realSecs {idx_of[sym]}) :=\n"
-        f"  placed_real (m := {idx_of[sym]}) (by decide)"
+        f"  placed_real (m := {idx_of[sym]}) (by native_decide)"
         for sym, code, short in ARM_FUNCS
     )
     addr_thms = "\n\n".join(
         f"""theorem real_{name}Addr : {const} = ({vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of[key]}) (by decide)
+  have hp := placed_real (m := {idx_of[key]}) (by native_decide)
   have hlab := hp.label (j := 0) (l := {label}) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[key]}) (by decide)
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[key]}) (by native_decide)
   change (Labels.label {label}).toBitVec = _
   rw [hlab, Nat.add_zero]
   change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of[key]})).toBitVec = _
@@ -1078,16 +1078,16 @@ private def realGotSlot (l : Kraken.Label) : Int64 :=
   else if l == "memset" then Int64.ofBitVec ({got_memset:#x} : UInt64).toBitVec
   else 0
 
-private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by decide +kernel
+private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by native_decide
 private theorem realLabels_nodup : (progLabels realProg).Nodup :=
-  nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
+  nodup_of_labelKeys (allDistinct_sound (by native_decide))
 
 instance realHost : Host where
   prog := realProg
   layout := realLayout
   gotSlot := realGotSlot
   addr_determines_offset :=
-    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by decide) rfl realSecs_ok
+    flatSecsOk_addr_determines_offset realLayout (ConstExpr.int64 0) realSecs (by native_decide) rfl realSecs_ok
 
 {PLACED_REAL}
 

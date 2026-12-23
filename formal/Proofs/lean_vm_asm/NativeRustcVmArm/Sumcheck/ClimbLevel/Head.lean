@@ -168,7 +168,7 @@ theorem sub_cs : ∀ r ∈ [XReg.X19, .X21, .X22, .X23, .X24, .X25, .X26], r ∈
 
 omit [Host] in
 /-- The callee-saved registers of `frS` are their atoms. -/
-theorem keeps_frS : Keeps frS cs := by decide
+theorem keeps_frS : Keeps frS cs := by native_decide
 
 omit [Host] in
 /-- `ptr 0 o` in a frame environment. -/
@@ -189,7 +189,7 @@ omit [Host] in
 /-- Bit `0` of a tag word's low half. -/
 theorem tag_bit (w : UInt64) (hw : w = 0 ∨ w = 1) :
     (Sym.low .W32 (BitVec.ofNat 64 w.toNat)).getLsbD 0 = decide (w = 1) := by
-  rcases hw with rfl | rfl <;> decide
+  rcases hw with rfl | rfl <;> native_decide
 
 /-- **`back_digest`'s sibling**: from `b9`, a rejection or `Ready` at the next node. -/
 theorem back_spec (hp : Placed code k)
@@ -256,11 +256,11 @@ theorem back_spec (hp : Placed code k)
     have hn := nodeAt_d hpre hM3.same hi
     obtain ⟨hok, hap⟩ := node_region hpre hM3.same hi
     have hwf4 : (frameEnv m0 st3.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40)]).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf3.kept, (geo hst).fnw⟩,
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hf3.kept, (geo hst).fnw⟩,
         hok, trivial⟩ (List.pairwise_pair.mpr hap)
     have hm4 : Match (frameEnv m0 st3.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40)]) sibS
         st3.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+      match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
         (by rw [hf3.sp]; exact (eval_ptr rfl).symm)
         ⟨(by
           show (st3.data.regs.getXReg .X28).toBitVec =
@@ -275,7 +275,7 @@ theorem back_spec (hp : Placed code k)
       (hpc3.trans (by rw [Nat.add_assoc, b10_next])) hm4 fun st4 hm4' hpc4 => ?_
     obtain ⟨hmid4, hW4, hws4, hx20_4, hx0_4, hx29_4, hx28_4, hx24_4, hkeep4⟩ :=
       after_eq run_b11 ▸ ok_b11
-    have hk4 := keepRegs hm4 hm4' (S := sibS) (by decide) hkeep4
+    have hk4 := keepRegs hm4 hm4' (S := sibS) (by native_decide) hkeep4
     have hM4 : Mem0 m0 a ps s'' st4.data :=
       Mem0.block hpre hM3 hwf4 hm4' hmid4
         (fun w hw ↦ ⟨(hws4 w hw).1, by have := (hws4 w hw).2.2; omega⟩)
@@ -286,7 +286,7 @@ theorem back_spec (hp : Placed code k)
           · exact hk4 .X21 (by simp)
           · exact hk4 .X22 (by simp)
           · exact hk4 .X23 (by simp)
-          · exact Match.reg_eq hm4 hm4' (by decide) hx24_4
+          · exact Match.reg_eq hm4 hm4' (by native_decide) hx24_4
           · exact hk4 .X25 (by simp)
           · exact hk4 .X26 (by simp))
     have hsib : NativeRustcVm.WordsAt st4.data.dmem (off (fb m0) 8) x.toList :=
@@ -343,7 +343,7 @@ theorem head_spec (hp : Placed code k)
       st1.data.regs.getXReg r = st.data.regs.getXReg r :=
     fun r hr ↦ Match.reg_eq hm0 hm1 (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide) (hkeep r hr)
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide) (hkeep r hr)
   have hM1 : Mem0 m0 a ps s' st1.data :=
     Mem0.block hpre h.mem hwf hm1 hmid (fun w hw ↦ by rw [hmem] at hw; cases hw)
       (fun r hr ↦ hk1 r (by
@@ -378,7 +378,7 @@ theorem head_spec (hp : Placed code k)
     have hnw := (areas hpre).nnw
     have hwf1 : (frameEnv m0 st1.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40),
         (off m0.regs.X1.toBitVec (40 * (i + 1)), 40)]).WF :=
-      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hM1.frame.kept,
+      Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hM1.frame.kept,
           (geo hst).fnw⟩, hok1, hok2, trivial⟩
         (pairwise3 hap1 hap2 (by
           unfold Apart
@@ -389,7 +389,7 @@ theorem head_spec (hp : Placed code k)
     set env1 := frameEnv m0 st1.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40),
         (off m0.regs.X1.toBitVec (40 * (i + 1)), 40)] with henv1
     have hm3 : Match env1 cmpS st1.data := by
-      refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun,
+      refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun,
         rfl, nofun, trivial⟩ (by rw [hM1.frame.sp]; exact (eval_ptr rfl).symm)
         ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
       · show (st1.data.regs.getXReg .X28).toBitVec = (Sym.ptr 1 0).eval env1
@@ -416,7 +416,7 @@ theorem head_spec (hp : Placed code k)
         st3.data.regs.getXReg r = st1.data.regs.getXReg r := fun r hr ↦
       Match.reg_eq hm3 hm3' (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
         (hkeep3 r (by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [inv]))
@@ -432,7 +432,7 @@ theorem head_spec (hp : Placed code k)
           (fun w hw ↦ ⟨(hws4 w hw).1, by have := (hws4 w hw).2.2; omega⟩)
           (fun r hr ↦ Match.reg_eq hm3 hm4 (by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-            rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+            rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
             (hkeep4 r (by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
               rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [inv])))
@@ -474,7 +474,7 @@ theorem head_spec (hp : Placed code k)
             st5.data.regs.getXReg r = st4.data.regs.getXReg r := fun r hr ↦
           Match.reg_eq hm5 hm5' (by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-            rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+            rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
             (hkeep5 r hr)
         have hM5 : Mem0 m0 a ps s' st5.data :=
           Mem0.block hpre hM4 hwf5 hm5' hmid5 (fun w hw ↦ by rw [hmem5] at hw; cases hw)
@@ -495,7 +495,7 @@ theorem head_spec (hp : Placed code k)
         ⟨hM3, hi, ?_, ?_, h.le, h.run, ?_⟩
       · rw [show st3.data.regs.X28.toBitVec = _ from hm3'.regs .X28 _ hx28_3]
         exact (ptr1 (o := 0) (n := 0) rfl).trans (off_zero _)
-      · rw [show st3.data.regs.X27 = st1.data.regs.X27 from Match.reg_eq hm3 hm3' (by decide)
+      · rw [show st3.data.regs.X27 = st1.data.regs.X27 from Match.reg_eq hm3 hm3' (by native_decide)
           (hkeep3 .X27 (by simp))]
         exact hX27
       · intro other rest hd

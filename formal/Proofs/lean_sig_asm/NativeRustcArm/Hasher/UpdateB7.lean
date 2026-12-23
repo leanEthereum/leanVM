@@ -58,7 +58,7 @@ theorem b7_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : UpdatePre m
   have hfr : Frame m0 m1 st7.data := by
     refine hab.frame.update (fun r hr => ?_) (UInt64.toBitVec_inj.mp (hm7.sp.trans hm.sp.symm))
       (fun p hp => hm7.get?_mem0 hwf fun hw => hp (Or.inl ((inRange_iff g.h).mpr
-        (written_hasher (by decide) hw)))) (hm7.kept hwf)
+        (written_hasher (by native_decide) hw)))) (hm7.kept hwf)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact Match.reg_eq hm hm7 rfl rfl
   have hL := hab.lt

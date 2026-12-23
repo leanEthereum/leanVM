@@ -21,16 +21,16 @@ local macro "target_turn " p:num ", " count:num
     " using " h:ident ", " place:ident ", " ctx:ident ", " sq:ident ", " poly:ident ", " mul:ident
     ", " prep:term ", " farg:term
     " => " m:ident c:ident z:ident term:ident regs:ident : tactic => `(tactic|
-  (refine step_z $h $ctx $sq (hb $zi (by decide) $place) $bz rfl rfl rfl rfl rfl rfl rfl rfl $prep
+  (refine step_z $h $ctx $sq (hb $zi (by native_decide) $place) $bz rfl rfl rfl rfl rfl rfl rfl rfl $prep
       fun mz cz hz rz ↦ ?_
    advance $zn
-   refine step_poly $h cz $poly (hb $pi (by decide) $place) $bp rfl rfl rfl rfl rfl rfl
+   refine step_poly $h cz $poly (hb $pi (by native_decide) $place) $bp rfl rfl rfl rfl rfl rfl
       (by intro r hr; cases r <;> first | contradiction | rfl) hz fun mp cp hpz hp rp ↦ ?_
    advance $pn
-   refine step_sq2 $h cp $sq (count := $count) (by decide) (hb $si (by decide) $place) $bs rfl rfl rfl rfl rfl
+   refine step_sq2 $h cp $sq (count := $count) (by native_decide) (hb $si (by native_decide) $place) $bs rfl rfl rfl rfl rfl
       (by intro r hr; cases r <;> first | contradiction | rfl) hpz hp fun ms cs hsz hsq rs ↦ ?_
    advance $sn
-   refine step_mul $h cs $mul (p := $p) (by decide) (hb $mi (by decide) $place) $bm rfl $farg rfl rfl rfl
+   refine step_mul $h cs $mul (p := $p) (by native_decide) (hb $mi (by native_decide) $place) $bm rfl $farg rfl rfl rfl
       (by intro r hr; cases r <;> first | contradiction | rfl) hsz hsq fun $m $c $z $term rm ↦ ?_
    advance $mn
    have $regs := fun r v hr hrv ↦ (rm r hr).trans ((rs r hr).trans ((rp r hr).trans (rz r v hr hrv)))))

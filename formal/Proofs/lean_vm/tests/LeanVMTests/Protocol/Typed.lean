@@ -197,7 +197,7 @@ example (row : Fin 2 → K) (data : ProverData K) :
   Expression.eval_toCMvPolynomial row data xy
 
 /-- Within the width, the translation is Clean's polynomial of the expression. -/
-example : fromCMvPolynomial (xy.toCMvPolynomial 2) = xy.toBoundedPolynomial 2 (by decide) :=
+example : fromCMvPolynomial (xy.toCMvPolynomial 2) = xy.toBoundedPolynomial 2 (by native_decide) :=
   Expression.fromCMvPolynomial_toCMvPolynomial xy _
 
 /-- A variable at the width is `0`, as Clean reads a missing cell. -/
@@ -214,13 +214,13 @@ def counted (c : RawChannel K) : Bool := c.name = MemPull.name || c.name = Bytec
 
 /-- A one-slot program: the components' circuits do not depend on the program or the
 memory's size, only the blocks' fixed columns do. -/
-def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 1 1 1⟩
+def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by native_decide, fun _ ↦ .jump 1 1 1⟩
 
 /-- The ensemble's eight components, in its order. -/
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [15, 15, 8, 15, 14, 137, 5, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 15, 14, 137, 5, 15] := by native_decide
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their `assert` expressions' widths are checked below. The memory and
@@ -242,7 +242,7 @@ example :
       (c.rowOperations.constraints.all fun e ↦ decide (e.WithinWidth c.width)) &&
         c.rowOperations.interactions.all fun i ↦
           i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
-  decide +kernel
+  native_decide
 
 -- Only `JUMP` has `assert` expressions, two, of degree two and within its width. No component has
 -- a lookup.
@@ -251,7 +251,7 @@ example :
       (e.degreeBound, decide (e.WithinWidth c.width))) =
     [[], [], [], [], [(2, true), (2, true)], [], [], []]
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
-  decide +kernel
+  native_decide
 
 -- The `JUMP` table's flushes: ten interactions, the state pull and push first, then its constraint
 -- push and pull.
@@ -265,7 +265,7 @@ example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 
 example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent setTable,
     opcodeComponent derefTable, opcodeComponent jumpTable, memComponent 2,
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
-  decide +kernel
+  native_decide
 
 -- `KECCAK`'s are too, but for the eleven gated pulls (Clean's `pullIf`, multiplicity the gate): the
 -- writes of output cells `2` to `12`. The M3 table flushes them unconditionally, as the Rust does.
@@ -276,18 +276,18 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
 #guard (opcodeComponent keccakTable).rowOperations.interactions.length = 64
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
-  decide +kernel
+  native_decide
 example : (Expression.var ⟨0⟩ : Expression K).constValue = none := rfl
 
 -- Every message has at most fifteen coordinates, so its tuple determines it.
 example : components.all fun c ↦ c.rowOperations.interactions.all fun i ↦
     decide (i.channel.arity ≤ 15) := by
-  decide +kernel
+  native_decide
 
 -- A constant count is no count column: the predicate rejects it.
 example : ¬ CountsAreVariables (memComponent 2) fun c ↦
     c.name = MemPush.name := by
-  decide +kernel
+  native_decide
 
 end LeanVMTests.Protocol.ComponentPolynomial
 
@@ -335,7 +335,7 @@ example : keccak256 [0x61, 0x62, 0x63] = abcDigest := by
   simp only [LeanVM.Fast.Keccak.keccak256Blocks, List.length_cons, List.length_nil, Nat.reduceAdd,
     show 3 / rate = 0 from rfl, LeanVM.Fast.Keccak.absorbBlocks, LeanVM.Fast.Keccak.absorbBlockArray,
     LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
+  native_decide
 
 /- The digest's bytes are Ethereum's `4e03657a…6c45`. -/
 #guard digestBytes abcDigest = [0x4e, 0x03, 0x65, 0x7a, 0xea, 0x45, 0xa9, 0x4f, 0xc7, 0xd4, 0x7b,
@@ -376,7 +376,7 @@ def keccakFZero : KeccakState :=
 
 example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
   rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
+  native_decide
 
 #guard keccakF1600 (Vector.ofFn fun i ↦ i.val.toUInt64) =
   #v[0x8374b05252ed8115, 0x1df7a676b6569400, 0xf765194b8a51797d, 0x20477b43d1760545,
@@ -452,17 +452,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
 
 /-- Four `XOR` instructions: a bytecode of log-size `2`. -/
-def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
+def prog4 : LeanIsaProgram := ⟨2, by native_decide, fun _ ↦ .xor 0 0 0⟩
 
 /-- A table as tall as the memory, and three more. -/
-def s₁ : Sizes := ⟨16, by decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 ^ 16]⟩
+def s₁ : Sizes := ⟨16, by native_decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 ^ 16]⟩
 
 /-- Mixed heights, the `KECCAK` table of eight rows. -/
-def s₂ : Sizes := ⟨18, by decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 3]⟩
+def s₂ : Sizes := ⟨18, by native_decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 3]⟩
 
 /-- The heights of `s₂`, from row counts that are not powers of two, an empty table among them,
 and a `KECCAK` table of five rows. -/
-def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
+def s₃ : Sizes := ⟨18, by native_decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 
 -- A table's height is the least power of two holding its rows, `KECCAK`'s at least `2^9`; an
 -- empty table has one row, a padding row.
@@ -507,12 +507,12 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard decide (s₂.Admissible prog4)
 #guard decide (s₃.Admissible prog4)
 #guard leanIsaμ prog4 s₃ = leanIsaμ prog4 s₂
-#guard decide (Sizes.Admissible prog4 ⟨1, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard !decide (Sizes.Admissible prog4 ⟨31, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard !decide (Sizes.Admissible prog4 ⟨16, by decide, ![2 ^ 30 + 1, 8, 1, 1, 1, 1]⟩)
-#guard decide (Sizes.Admissible prog4 ⟨27, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard !decide (Sizes.Admissible prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard leanIsaμ prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
+#guard decide (Sizes.Admissible prog4 ⟨1, by native_decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard !decide (Sizes.Admissible prog4 ⟨31, by native_decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard !decide (Sizes.Admissible prog4 ⟨16, by native_decide, ![2 ^ 30 + 1, 8, 1, 1, 1, 1]⟩)
+#guard decide (Sizes.Admissible prog4 ⟨27, by native_decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard !decide (Sizes.Admissible prog4 ⟨28, by native_decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard leanIsaμ prog4 ⟨28, by native_decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
 #guard (List.range 6).map (fun ρ ↦ decide (validRate ρ)) = [false, true, true, true, true, false]
 
 /-! ### The public lines, the bus, the Keccak region -/
@@ -527,7 +527,7 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 -- index columns, `2^16` powers of `g`).
 example : (boundary prog4 s₁).map (fun b ↦ (b.κ, b.side)) =
     [(0, .push), (16, .push), (2, .push), (0, .pull), (16, .pull), (2, .pull)] := by
-  decide +kernel
+  native_decide
 
 #guard (keccakRegion prog4 s₂).logSteps = 9
 #guard (keccakRegion prog4 s₂).col == keccakCol
@@ -603,10 +603,10 @@ example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (κ 
 /-! ### The input lanes' cells -/
 
 /-- Four `XOR` instructions. -/
-def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
+def prog4 : LeanIsaProgram := ⟨2, by native_decide, fun _ ↦ .xor 0 0 0⟩
 
 /-- The second size vector of the instance tests, the `KECCAK` table at its floor `2^9`. -/
-def s₂ : Sizes := ⟨18, by decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 3]⟩
+def s₂ : Sizes := ⟨18, by native_decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 3]⟩
 
 #guard s₂.τ 5 = 9
 -- Every lane, at the rows `0` and `2^k` and the last: each bit of the row index.
@@ -746,7 +746,7 @@ open LeanVM.Protocol
 
 example (ρ : ZMod 5) : powerBatch (fun _ : Fin 1 ↦ (1 : ZMod 5)) ρ ≠
     powerBatch (fun _ : Fin 1 ↦ (0 : ZMod 5)) ρ :=
-  singleton_batch_ne _ _ (by decide) ρ
+  singleton_batch_ne _ _ (by native_decide) ρ
 
 /-! ### Mixed-field pairing and off-cube evaluation
 
@@ -1290,11 +1290,11 @@ example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fro
 /-! ### Kernel reduction of `E` -/
 
 /-- `y^3 = y + 1` computes in the kernel to the word with limbs `(1, 1, 0)`. -/
-example : y ^ 3 = E.ofLimbs 1 1 0 := by decide +kernel
+example : y ^ 3 = E.ofLimbs 1 1 0 := by native_decide
 
 /-- The predicate decides on words built through `ofK` and `y`. -/
 example : IsInK (ofK (K.ofBits 5)) ∧ ¬ IsInK y := by
-  decide +kernel
+  native_decide
 
 end LeanVMTests.Parameters
 
@@ -1315,37 +1315,37 @@ open LeanVM.Parameters.Whir
 per level, and two variables remain. -/
 example : ladder 28 4 =
     some [⟨6, 4, 56⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
-  decide
+  native_decide
 
 /-- `(223, 56, 30)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
 rate exponent 1, level 1 four at exponent `1 + 6 - 3 = 4`; six variables after level 1 are more
 than five, so a third level folds four more, and two remain. -/
-example : ladder 16 1 = some [⟨6, 1, 223⟩, ⟨4, 4, 56⟩, ⟨4, 7, 30⟩] := by decide
+example : ladder 16 1 = some [⟨6, 1, 223⟩, ⟨4, 4, 56⟩, ⟨4, 7, 30⟩] := by native_decide
 
 /-- `(57, 33, 23, 18, 15, 12)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
 variables remain. -/
 example : ladder 30 4 =
     some [⟨6, 4, 57⟩, ⟨4, 7, 33⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
-  decide
+  native_decide
 
 /-! ### Outside the window -/
 
-example : ladder 15 1 = none := by decide
-example : ladder 31 1 = none := by decide
-example : ladder 16 0 = none := by decide
-example : ladder 16 5 = none := by decide
+example : ladder 15 1 = none := by native_decide
+example : ladder 31 1 = none := by native_decide
+example : ladder 16 0 = none := by native_decide
+example : ladder 16 5 = none := by native_decide
 
 /-! ### The table -/
 
 /-- Four rates, fifteen stack sizes. -/
-example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := by decide
+example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := by native_decide
 
 /-! ### A nearby false statement -/
 
 /-- With the initial domain reduction applied as the subsequent one (one bit), level 1 would sit
 at exponent `1 + 6 - 1 = 6`; with no reduction at all, at `7`. The pinned ladder has `4`. -/
 example : ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 6, 56⟩, ⟨4, 9, 30⟩] ∧
-    ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 7, 56⟩, ⟨4, 11, 30⟩] := by decide
+    ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 7, 56⟩, ⟨4, 11, 30⟩] := by native_decide
 
 end LeanVMTests.Parameters.Whir
 

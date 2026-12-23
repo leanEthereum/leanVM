@@ -21,15 +21,15 @@ theorem turn (hp : Placed code k)
   refine Eventually.bind (head_step hp hpre hpc hI) fun t ⟨ht, hR⟩ ↦ ?_
   refine Eventually.bind (first_mul hp hmul hS hPt ht hR.it hR.hi hR.top hR.tall)
     fun s₁ ⟨hpc₁, h₁, hP₁⟩ ↦ ?_
-  refine Eventually.bind (next_mul hp hmul hS (j := 1) (by decide) (by decide) hpc₁ h₁ hP₁)
+  refine Eventually.bind (next_mul hp hmul hS (j := 1) (by native_decide) (by native_decide) hpc₁ h₁ hP₁)
     fun s₂ ⟨hpc₂, h₂, hP₂⟩ ↦ ?_
-  refine Eventually.bind (next_mul hp hmul hS (j := 2) (by decide) (by decide) hpc₂ h₂ (hP₂ (by decide)))
+  refine Eventually.bind (next_mul hp hmul hS (j := 2) (by native_decide) (by native_decide) hpc₂ h₂ (hP₂ (by native_decide)))
     fun s₃ ⟨hpc₃, h₃, hP₃⟩ ↦ ?_
-  refine Eventually.bind (next_mul hp hmul hS (j := 3) (by decide) (by decide) hpc₃ h₃ (hP₃ (by decide)))
+  refine Eventually.bind (next_mul hp hmul hS (j := 3) (by native_decide) (by native_decide) hpc₃ h₃ (hP₃ (by native_decide)))
     fun s₄ ⟨hpc₄, h₄, hP₄⟩ ↦ ?_
-  refine Eventually.bind (next_mul hp hmul hS (j := 4) (by decide) (by decide) hpc₄ h₄ (hP₄ (by decide)))
+  refine Eventually.bind (next_mul hp hmul hS (j := 4) (by native_decide) (by native_decide) hpc₄ h₄ (hP₄ (by native_decide)))
     fun s₅ ⟨hpc₅, h₅, hP₅⟩ ↦ ?_
-  exact Eventually.bind (next_mul hp hmul hS (j := 5) (by decide) (by decide) hpc₅ h₅ (hP₅ (by decide)))
+  exact Eventually.bind (next_mul hp hmul hS (j := 5) (by native_decide) (by native_decide) hpc₅ h₅ (hP₅ (by native_decide)))
     fun _ ⟨hpc₆, h₆, _⟩ ↦ finish_turn hp hpre hpc₆ h₆
 
 end

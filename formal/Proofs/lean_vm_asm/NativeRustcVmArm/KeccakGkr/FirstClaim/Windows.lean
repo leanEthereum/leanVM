@@ -33,11 +33,11 @@ theorem window_fit : ∀ w < 36,
     (win0 w).toBit + (win0 w).len ≤ 64 ∧
     (win1 w).fromBit = 0 ∧ (0 < (win1 w).len ↔ twoWins w) ∧
     firstBit (win1 w) + (win1 w).len ≤ 1600 ∧ (win1 w).toBit + (win1 w).len ≤ 64 := by
-  decide +kernel
+  native_decide
 
 private theorem win_pad : ∀ w < 36,
     outputWordWindows w = if twoWins w then [win0 w, win1 w] else [win0 w] := by
-  decide +kernel
+  native_decide
 
 theorem weightsPrefix_next (output : Array EW) {w : Nat} (hw : w < 36) :
     weightsPrefix output (w + 1) =
@@ -62,11 +62,11 @@ abbrev winWords (w : Nat) : List UInt64 :=
 
 private theorem packed_word : ∀ w < 36,
     (NativeRustcVm.Data.keccakOutputWindows.drop (8 * w)).take 8 = winWords w := by
-  decide +kernel
+  native_decide
 
 theorem output_region_size [Labels] : outputWindowsRegion.size = 2304 := by
   change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304
-  decide +kernel
+  native_decide
 
 variable [Labels] {m0 st : MachineData} {inst segment output : Array EW}
 
@@ -91,7 +91,7 @@ theorem carry_second {w : Nat} (hw : w < 36) :
     (CmpOp.apply .addC .W64 (BitVec.ofNat 64 w - 35#64) 6#64 = true) ↔ twoWins w := by
   have h : ∀ w : Fin 36,
       (CmpOp.apply .addC .W64 (BitVec.ofNat 64 w.val - 35#64) 6#64 = true) ↔ twoWins w := by
-    decide +kernel
+    native_decide
   exact h ⟨w, hw⟩
 
 /-- The fields read by the output-window loop. -/
@@ -110,9 +110,9 @@ theorem record_loads {env : Env} {r : Nat} {w : Nat} (hbase : env.base r = recor
     rw [hbase]
     exact h.getElem hi
   have hl : (winWords w).length = 8 := rfl
-  exact ⟨loadAt 0 (by rw [hl]; decide), loadAt 1 (by rw [hl]; decide), loadAt 2 (by rw [hl]; decide),
-    loadAt 3 (by rw [hl]; decide), loadAt 4 (by rw [hl]; decide), loadAt 6 (by rw [hl]; decide),
-    loadAt 7 (by rw [hl]; decide)⟩
+  exact ⟨loadAt 0 (by rw [hl]; native_decide), loadAt 1 (by rw [hl]; native_decide), loadAt 2 (by rw [hl]; native_decide),
+    loadAt 3 (by rw [hl]; native_decide), loadAt 4 (by rw [hl]; native_decide), loadAt 6 (by rw [hl]; native_decide),
+    loadAt 7 (by rw [hl]; native_decide)⟩
 end
 
 end NativeRustcVmArm.KeccakGkr.FirstClaim

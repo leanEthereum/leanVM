@@ -46,7 +46,7 @@ theorem keyPre : thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
   have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)).length =
       42 := by simp [length_shP, HashSig.address]
   rw [e, List.take_left' hl]
-  refine pre_of length_shP (p4 := leNat (shP pk) / 2 ^ 128) (by norm_num) shTree_lt (by decide)
+  refine pre_of length_shP (p4 := leNat (shP pk) / 2 ^ 128) (by norm_num) shTree_lt (by native_decide)
     (by rw [shLeaf_eq]; omega) (by norm_num) rho_c0 rfl ?_ ?_
   · rw [rho_tr, shTree_eq]
     refine congrArg eOfNat192 ?_
@@ -137,7 +137,7 @@ theorem keyCells_take : (cellsBytes (keyCells rd bb p pk m σ)).take 408 = keyQ 
   have hlen : ((shKeyInput pk m σ).take 42 ++ shFors pk m σ 0 10 ++ shFors pk m σ 1 10 ++ G.drop 18 ++
       (List.replicate 23 0 ++ 128 :: List.replicate 8 0)).length = 416 := by
     simp [hA, f0, f1, hG]
-  refine ext_getD (by rw [List.length_take, hlen, length_keyQ]; decide) fun i hi => ?_
+  refine ext_getD (by rw [List.length_take, hlen, length_keyQ]; native_decide) fun i hi => ?_
   have hi408 : i < 408 := by
     have := List.length_take_le 408 ((shKeyInput pk m σ).take 42 ++ shFors pk m σ 0 10 ++
       shFors pk m σ 1 10 ++ G.drop 18 ++ (List.replicate 23 0 ++ 128 :: List.replicate 8 0))

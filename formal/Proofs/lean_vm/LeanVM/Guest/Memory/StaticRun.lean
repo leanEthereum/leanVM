@@ -198,7 +198,7 @@ theorem runB_guard (hstop : StopsAtRet step) : ∀ {l : List Stmt} {ρ : σ} {R 
       · simp only [hn, ↓reduceIte] at h
         rcases hs : step s ρ with _ | ⟨r, _ | ρ'⟩ <;> rw [hs] at h
         · cases h
-        · exact absurd (hstop s ρ r hs) (by rw [hn]; decide)
+        · exact absurd (hstop s ρ r hs) (by rw [hn]; native_decide)
         · simp only at h
           rcases hq : runB add zero (guardRet step) ss ρ' with _ | R' <;> rw [hq] at h
           · cases h

@@ -117,7 +117,7 @@ def main(check=False):
             if k in jt0:
                 a.append(f'abbrev Fn.«{k}».jt0 : Nat := {jt0[k]}\n')
             if j in link:
-                c.append(f'theorem Fn.«{k}».code_mem : code ∈ Data.functions := Checked.code{j} ▸ End.fnOf_mem (by decide)\n')
+                c.append(f'theorem Fn.«{k}».code_mem : code ∈ Data.functions := Checked.code{j} ▸ End.fnOf_mem (by native_decide)\n')
             if tied(j):
                 c.append(f'theorem Fn.«{k}».tie : fnOf idx = code ∧ coreOf idx = core ∧ certOf idx = cert.withPows Data.powTree ∧ '
                          f'B2C.plumbOf idx = plumb ∧ (Bridge.extraOf idx, Bridge.entsOf idx, Bridge.adviceOf idx) = '

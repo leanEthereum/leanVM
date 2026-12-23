@@ -55,22 +55,22 @@ theorem fsB_idx {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) 
     exact wfs_eq hlt
 
 theorem fs_rs : B2C.fs fn_idx% «rs_eq_run» = 57 := by
-  rw [fsB_idx (j := idx% «rs_eq_run») (by decide +kernel)]; decide +kernel
+  rw [fsB_idx (j := idx% «rs_eq_run») (by native_decide)]; native_decide
 
 theorem fs_l6 : B2C.fs fn_idx% «rs_eq_run_loop0» = 25 := by
-  rw [fsB_idx (j := idx% «rs_eq_run_loop0») (by decide +kernel)]; decide +kernel
+  rw [fsB_idx (j := idx% «rs_eq_run_loop0») (by native_decide)]; native_decide
 
 theorem fs_l15 : B2C.fs fn_idx% «check_opening_terminal_loop0» = 17 := by
-  rw [fsB_idx (j := idx% «check_opening_terminal_loop0») (by decide +kernel)]; decide +kernel
+  rw [fsB_idx (j := idx% «check_opening_terminal_loop0») (by native_decide)]; native_decide
 
 theorem fs_l14 : B2C.fs fn_idx% «ring_switch_target_loop0» = 354 := by
-  rw [fsB_idx (j := idx% «ring_switch_target_loop0») (by decide +kernel)]; decide +kernel
+  rw [fsB_idx (j := idx% «ring_switch_target_loop0») (by native_decide)]; native_decide
 
 /-! ## The callees' words -/
 
 /-- `eq_prefix_chain` within `184` words. -/
 theorem eqc_totalLe_fs : TotalLe coreProgram B2C.fs fn_idx% «eq_prefix_chain» fun _ => 184 :=
-  fs_totalLe (by rw [wcertOf_of_idx (j := idx% «eq_prefix_chain») (by decide +kernel)]; rfl :
+  fs_totalLe (by rw [wcertOf_of_idx (j := idx% «eq_prefix_chain») (by native_decide)]; rfl :
     wcertOf fn_idx% «eq_prefix_chain» = .stat [] ⟨184, []⟩ [])
 
 /-- A loop helper ending at its argument `1`, `K` words per iteration by its certificate: its run
@@ -94,9 +94,9 @@ theorem l15_totalLeOn_fs :
       fun a => logG (a.getD 1 0) * 19 + B2C.fs fn_idx% «check_opening_terminal_loop0» := by
   intro rd t args rets hn hp hv hb
   have h := loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «check_opening_terminal_loop0»)
-                         (by decide +kernel)]; rfl :
+                         (by native_decide)]; rfl :
     wcertOf fn_idx% «check_opening_terminal_loop0» = .loop none [] ⟨17, []⟩ []) rd t args rets hn hp hv hb
-  have := Nat.mul_le_mul_left (logG (args.getD 1 0)) (show 17 ≤ 19 by decide)
+  have := Nat.mul_le_mul_left (logG (args.getD 1 0)) (show 17 ≤ 19 by native_decide)
   dsimp only at h ⊢
   omega
 
@@ -104,7 +104,7 @@ theorem l15_totalLeOn_fs :
 theorem l6_totalLeOn_fs :
     TotalLeOn coreProgram B2C.fs fn_idx% «rs_eq_run_loop0» LoopPre
       fun a => logG (a.getD 1 0) * 1641 + B2C.fs fn_idx% «rs_eq_run_loop0» :=
-  loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «rs_eq_run_loop0») (by decide +kernel)]; rfl :
+  loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «rs_eq_run_loop0») (by native_decide)]; rfl :
     wcertOf fn_idx% «rs_eq_run_loop0» = .loop none [] ⟨1641, []⟩ [])
 
 /-- `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204` words (`8 · 354`
@@ -114,10 +114,10 @@ theorem l14_totalLeOn_fs :
         => 3204 := by
   intro rd t args rets hn ha hv hb
   have := fs_total_le_of_loop (by rw [wcertOf_of_idx (j := idx% «ring_switch_target_loop0»)
-                                    (by decide +kernel)]; rfl :
+                                    (by native_decide)]; rfl :
       wcertOf fn_idx% «ring_switch_target_loop0» = .loop (some 8) [] ⟨354,
           []⟩ []) hn hv hb (a := 0) (e := 8)
-    (by rw [ha]; simp [Parameters.addressOfIndex]) rfl (by decide) (by decide)
+    (by rw [ha]; simp [Parameters.addressOfIndex]) rfl (by native_decide) (by native_decide)
     (fun _ h => (List.not_mem_nil h).elim)
   rw [fs_l14] at this
   show t.total B2C.fs ≤ 3204
@@ -142,7 +142,7 @@ theorem cs_ok : (List.range 31).all (fun κ =>
     decide ((coreProgram[idx% «column_selector__L0» + κ]?).map Fn.id = some (Tables.lName columnSelectorS κ)) &&
       certLe 157 (Data.wcertJ (idx% «column_selector__L0» + κ)) &&
       decide (wfsJ (idx% «column_selector__L0» + κ) ≤ 157)) = true := by
-  decide +kernel
+  native_decide
 
 theorem cs_facts {κ : ℕ} (hκ : κ < 31) :
     (coreProgram[idx% «column_selector__L0» + κ]?).map Fn.id = some (Tables.lName columnSelectorS κ) ∧
@@ -164,7 +164,7 @@ theorem cs_fs_le : ∀ κ < 31, B2C.fs (Tables.lName columnSelectorS κ) ≤ 157
 theorem rsRows_ok : (List.range 8).all (fun r =>
     decide ((coreProgram[idx% «rs_eq_rows__L0» + r]?).map Fn.id = some (rsEqRowsNames.getD r 0)) &&
       certLe 1489 (Data.wcertJ (idx% «rs_eq_rows__L0» + r))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **Each `rs_eq_rows__L{r}`, `r < 8`, within `1489` words.** -/
 theorem rsRows_totalLe_fs : ∀ r < 8,

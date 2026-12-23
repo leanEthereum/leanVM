@@ -113,7 +113,7 @@ theorem getD_pathOf (m : MachineData) {z : Nat} (hz : z < nOf m) : (pathOf m).ge
 variable [Host] {k : Nat}
 
 theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + b1Offset) :=
-  b1_in_code.trans hp.1 (by decide)
+  b1_in_code.trans hp.1 (by native_decide)
 theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + b2Offset) :=
   b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + b3Offset) :=

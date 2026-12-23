@@ -126,14 +126,14 @@ theorem calls_app (a b : List Ev) : calls (a ++ b) = calls a ++ calls b := List.
 /-- The shares `assert_small_g_power` reads, from the exponent table. -/
 theorem asg_shares {rd : Reader} {q : E} (ht : ExpTables rd q) (e : ℕ) :
     ∀ j < 9, LoadHolds rd (q * gen ^ (e / 16 ^ j % 16)) (34 + 16 * j)
-      (gen ^ (e / 16 ^ j % 16 * 16 ^ j)) := fun _ hj ↦ asg_load ht hj (Nat.mod_lt _ (by decide))
+      (gen ^ (e / 16 ^ j % 16 * 16 ^ j)) := fun _ hj ↦ asg_load ht hj (Nat.mod_lt _ (by native_decide))
 
 /-- A digit's range check against `g^15` on a memory defined below `2^κ`, `4 ≤ κ`. -/
 theorem asg_rc_low {κ : ℕ} (hκ4 : 4 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) {n : ℕ}
     (hn : n < 16) : ∃ y t1 t2 : E, LoadHolds rd (gen ^ n) 0 t1 ∧
       word (2 ^ (16 - 1)) 0 = gen ^ n * y ∧ LoadHolds rd y 0 t2 := by
   obtain ⟨a, b, c⟩ := rc_complete_low hlow (K := 16)
-    (le_trans (by decide) (Nat.pow_le_pow_right (by decide) hκ4)) hn
+    (le_trans (by native_decide) (Nat.pow_le_pow_right (by native_decide) hκ4)) hn
   refine ⟨_, _, _, by rw [gen_pow_eq_ofK]; exact a, ?_, c⟩
   rw [word_two_pow (by norm_num), gen_pow_eq_ofK, gen_pow_eq_ofK]
   exact b
@@ -145,13 +145,13 @@ def asgPre : List Stmt :=
 theorem asgBody_split : asgBody = asgPre ⧺ [.ret []] := by
   simp only [asgBody, asgPre, List.append_assoc, List.singleton_append]
 
-theorem asgPre_straight : asgPre.all Main.Stmt.straight = true := by decide +kernel
+theorem asgPre_straight : asgPre.all Main.Stmt.straight = true := by native_decide
 
 theorem asgPre_loads : asgPre.filterMap Stmt.loadS =
-    (List.range 9).map fun j ↦ (.n (asgPtr j), 34 + 16 * j) := by decide +kernel
+    (List.range 9).map fun j ↦ (.n (asgPtr j), 34 + 16 * j) := by native_decide
 
 theorem asg_not_loop : coreProgram.loop fn_idx% «assert_small_g_power» = false := by
-  rw [Program.loop_of_find? find_assert_small_g_power]; decide +kernel
+  rw [Program.loop_of_find? find_assert_small_g_power]; native_decide
 
 /-- `assert_small_g_power`'s computed hint: the nine digits of its argument's exponent. -/
 def asgHint : Atom :=
@@ -159,9 +159,9 @@ def asgHint : Atom :=
 
 theorem asg_sites : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [asgHint])) pinsInverse
     (Fn.body fn% «assert_small_g_power») = true := by
-  decide +kernel
+  native_decide
 
-theorem asg_noWit : Stmt.noWitList (Fn.body fn% «assert_small_g_power») = true := by decide +kernel
+theorem asg_noWit : Stmt.noWitList (Fn.body fn% «assert_small_g_power») = true := by native_decide
 
 /-- **The digits hint is exact** on a valuation holding `g^e`'s digits. -/
 theorem asgHint_exact {rd : Reader} {σ : Val} {e : ℕ} (he : e < 2 ^ 36) (e0 : σ (.n (val% «assert_small_g_power» "x")) = gen ^ e)
@@ -191,7 +191,7 @@ theorem asg_relAtInT (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36
   intro fp rd hlow _ hLin
   have ht := expTables_of_memL hLin
   obtain ⟨σ, e0, e1, ep, ed, hh⟩ := asg_holds_ofD (C := fun _ _ _ ↦ True) (rd := rd)
-    (by simpa using he) (fun _ ↦ asg_rc_low hκ4 hlow (Nat.mod_lt _ (by decide))) (asg_shares ht e)
+    (by simpa using he) (fun _ ↦ asg_rc_low hκ4 hlow (Nat.mod_lt _ (by native_decide))) (asg_shares ht e)
   have hh' : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (Fn.body fn% «assert_small_g_power») False
       (fun rs ↦ rs = []) := by rw [assert_small_g_power_body]; exact hh
   have hsat := walk_sat (P := coreProgram) _
@@ -201,9 +201,9 @@ theorem asg_relAtInT (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36
     rw [assert_small_g_power_body, asgBody_split, Main.walk_straight σ _ _ asgPre_straight]
   rw [hw] at hsat
   obtain ⟨i1, i2, i3, i4⟩ := Main.straight_parts σ asgPre asgPre_straight
-  have ha : asgPre.filterMap Main.Stmt.allocSz = [] := by decide +kernel
-  have hd : asgPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
-  have hc : asgPre.filterMap Main.Stmt.callS = [] := by decide +kernel
+  have ha : asgPre.filterMap Main.Stmt.allocSz = [] := by native_decide
+  have hd : asgPre.filterMap Main.Stmt.addrS = [] := by native_decide
+  have hc : asgPre.filterMap Main.Stmt.callS = [] := by native_decide
   rw [ha] at i1 i2
   rw [hd] at i3
   rw [hc] at i4
@@ -218,8 +218,8 @@ theorem asg_relAtInT (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36
     simp only [List.map_map, List.mem_map, List.mem_range, Function.comp_apply] at hA
     obtain ⟨j, hj, rfl⟩ := hA
     refine ⟨sqE + e / 16 ^ j % 16 + (34 + 16 * j), by rw [ep j hj, limb_ofK_gpow_gen_off], Or.inr ?_⟩
-    have : e / 16 ^ j % 16 < 16 := Nat.mod_lt _ (by decide)
-    have hwt : 34 + 16 * 9 ≤ winTabAt := by decide
+    have : e / 16 ^ j % 16 < 16 := Nat.mod_lt _ (by native_decide)
+    have hwt : 34 + 16 * 9 ≤ winTabAt := by native_decide
     exact regionL_log2Lin (by omega) (by omega)
   · rw [List.mem_singleton.mp ha]
     exact asgHint_exact he e0 ed
@@ -356,7 +356,7 @@ def lcSites (fl : ℕ) : List Atom :=
 
 theorem lc_sites : ∀ fl < 34,
     Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ lcSites fl)) pinsInverse (lcBody fl) = true := by
-  decide +kernel
+  native_decide
 
 /-- The integer of a number's bit words is the number. -/
 theorem bitsNat_bits {N n : ℕ} (hN : N < 2 ^ n) :
@@ -393,7 +393,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
   set q : E := ofK (Parameters.addressOfIndex sqE) with hq
   have hle : N ≤ 2 ^ L := log2Ceil_le_iff.mp (le_max_right _ _)
   have hflL : fl ≤ L := le_max_left _ _
-  have h2L : 2 ^ L < 2 ^ 34 := Nat.pow_lt_pow_right (by decide) hL
+  have h2L : 2 ^ L < 2 ^ 34 := Nat.pow_lt_pow_right (by native_decide) hL
   -- above the floor, `2^(L-1) < N`
   have hlow : L ≠ fl → 2 ^ (L - 1) < N := fun hne ↦ by
     have : L = log2Ceil N := by
@@ -401,7 +401,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
       · exact absurd (hLdef.trans h) hne
       · exact hLdef.trans h
     exact lt_log2Ceil_iff.mp (by omega)
-  have hL1 : L ≠ fl → 2 ^ (L - 1) < 2 ^ 34 := fun _ ↦ Nat.pow_lt_pow_right (by decide) (by omega)
+  have hL1 : L ≠ fl → 2 ^ (L - 1) < 2 ^ 34 := fun _ ↦ Nat.pow_lt_pow_right (by native_decide) (by omega)
   clear_value L
   let extra : List Kid := if L = fl then [] else [asgKid sqE (N - (2 ^ (L - 1) + 1))]
   let kids : List Kid := asgKid sqE (2 ^ L - N) :: extra
@@ -435,7 +435,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
   simp only [List.nil_append] at hL'
   obtain ⟨hLk, hLin⟩ := Main.memL_append.mp hL'
   have ht := expTables_of_memL hLin
-  have hK34 : 34 ≤ 2 ^ κ := le_trans (by decide) (Nat.pow_le_pow_right (by decide) hκ6)
+  have hK34 : 34 ≤ 2 ^ κ := le_trans (by native_decide) (Nat.pow_le_pow_right (by native_decide) hκ6)
   obtain ⟨r1a, r1b, r1c⟩ := rc_complete_low hlowd (K := 34) hK34 hL
   obtain ⟨r2a, r2b, r2c⟩ := rc_complete_low hlowd (K := 34) hK34 (show L - fl < 34 by omega)
   have w33 : word (2 ^ 33) 0 = ofK (addressOfIndex (34 - 1)) := by
@@ -553,7 +553,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
     · simp [h19.2 hLf, kids, extra, hLf]
     · simp [show σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) ≠ 0 from fun h ↦ hLf (h19.1 h), kids, extra, hLf]
   -- the logs below `2^34` index the table's first words
-  have hwt : 34 ≤ winTabAt := by decide
+  have hwt : 34 ≤ winTabAt := by native_decide
   have h := RelAtInT.every_of_walk hf hw hlen hexact <| relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert)
     (R := RegionL (log2Lin sqE)) (D := RegionL []) (Dk := fun i ↦ False ∨ outRegion kids outs i)
     (N := Nk) (fp := fp) (args := [gen ^ N, q]) (rets := [gen ^ L])

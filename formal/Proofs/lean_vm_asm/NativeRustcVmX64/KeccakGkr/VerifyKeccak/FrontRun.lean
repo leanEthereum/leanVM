@@ -28,8 +28,8 @@ public section
 variable {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {o : Nat}
 
 theorem frame_le : frameSize ≤ verifyKeccakStack := front_frame_le
-theorem front_slots_low : ∀ p ∈ frontSlots, 3616 ≤ p.1 := by decide
-theorem front_slots_saved : ∀ p ∈ frontSlots, calleeSaved p.2 = true := by decide
+theorem front_slots_low : ∀ p ∈ frontSlots, 3616 ≤ p.1 := by native_decide
+theorem front_slots_saved : ∀ p ∈ frontSlots, calleeSaved p.2 = true := by native_decide
 
 theorem frontNoWrap (h : StackOk m verifyKeccakStack) : NativeRustcVm.NoWrap (frontBase m) (frameSize + 8) :=
   frame_noWrap h frame_le
@@ -168,7 +168,7 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
   have hsB := stackBelow_toNat hsd
   have hk : NativeRustcVm.NoWrap (stackBelow d n) n := by unfold NativeRustcVm.NoWrap; rw [hsB]; omega
   have hk' : NativeRustcVm.NoWrap (frontBase m) 3616 :=
-    NativeRustcVm.NoWrap.mono (frontNoWrap hS) (by show 3616 ≤ 3672; decide)
+    NativeRustcVm.NoWrap.mono (frontNoWrap hS) (by show 3616 ≤ 3672; native_decide)
   have h_outer := frame_noWrap hS (Nat.le_refl _)
   have hA := outer_areas g.outer
   have hstack : ∀ q, NativeRustcVm.InRange (stackBelow d n) n q →
@@ -190,7 +190,7 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
       · have : NativeRustcVm.NoWrap (fLocal m 0 3616).addr 3616 := by simpa only [fLocal, off_zero] using hk'
         have hq'' := within_range hloc this hq'
         simp only [Region.Holds, off_zero] at hq''
-        exact .inr (inRange_frame_stack hr hs frame_le (inRange_mono' hq'' (by show 3616 ≤ 3664; decide)))
+        exact .inr (inRange_frame_stack hr hs frame_le (inRange_mono' hq'' (by show 3616 ≤ 3664; native_decide)))
       · exact .inl ⟨p, hp, within_range hpart (Areas.ok hA (List.mem_append_left _ hp)).2 hq'⟩
   have protect : ∀ j, 3616 ≤ j → j < frameSize + 8 →
       ¬ InAny (⟨stackBelow d n, n⟩ :: ws) (off (frontBase m) j) := by

@@ -65,7 +65,7 @@ theorem final_call (hp : Placed code k0)
   obtain ⟨hval, hnext, -, -⟩ := hq
   rw [hx1, hx4, hx5, hx6, ← hm.fin hk] at hval hnext
   rw [ht] at hnext
-  refine hf2.regsBlock (inf hp b5_in_code (by simp [b5])) run_b5 rfl rfl rfl (by decide)
+  refine hf2.regsBlock (inf hp b5_in_code (by simp [b5])) run_b5 rfl rfl rfl (by native_decide)
     fun st' hf' hd' hm' hpc' ↦ ?_
   have h0 : st'.data.regs.X0 = m2.regs.X0 := reg_of hm' (r := .X0) rfl rfl
   simp only [PcOk] at hpc'

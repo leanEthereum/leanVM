@@ -75,7 +75,7 @@ theorem keepTs [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 
       fun h ↦ NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.stack_rs ha ia).symm hap hsn h hq⟩
   · have hq' := NativeRustcVm.InRange.of_sub hq hc (by decide : wordWeightsOff + 1512 ≤ scratchBytes)
     have htc : Apart (tA m0) tstateBytes (scA m0) scratchBytes :=
-      KeccakGkr.Areas.apart_ws ha (i := 0) (j := 1) (by simp [outputs]) (by simp [outputs]) (by decide)
+      KeccakGkr.Areas.apart_ws ha (i := 0) (j := 1) (by simp [outputs]) (by simp [outputs]) (by native_decide)
     exact ⟨fun h ↦ NativeRustcVm.Apart.not_inRange htc ht hc h hq',
       fun h ↦ NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.apart_rs ha ic ia).symm hap hc h hq'⟩
 
@@ -94,7 +94,7 @@ theorem wordPowers (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   have ha := mainAreas hpre
   have hwf := body_wf hpre.1 hb
   refine exec_then (b2_in_code.trans hp.1 (by simp [b2])) e2 hwf (body_match hpre.1 hb) fun st hm hpc ↦ ?_
-  have hf := body_step hpre.1 hb hwf hm rfl rfl (by decide)
+  have hf := body_step hpre.1 hb hwf hm rfl rfl (by native_decide)
   have hd : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hr' : BatchRegs m0 st.data := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -116,19 +116,19 @@ theorem wordPowers (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (hm.regs .X2 _ rfl))
   have r26 : st.data.regs.X26.toNat = wordWeightsOff := congrArg UInt64.toNat (UInt64.toBitVec_inj.mp (hm.regs .X26 _ rfl))
   have hScratch : (⟨scA m0, scratchBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
-  have hsc : wordWeightsOff + 24 * (keccakOutputWords + keccakInputWords) ≤ scratchBytes := by decide
+  have hsc : wordWeightsOff + 24 * (keccakOutputWords + keccakInputWords) ≤ scratchBytes := by native_decide
   simp only [PcOk, Nat.add_assoc, b2_next] at hpc
-  refine hf.leafAt hpre.1.2.1 (N' := powersStack) (by decide) keep_cs slots_fit
+  refine hf.leafAt hpre.1.2.1 (N' := powersStack) (by native_decide) keep_cs slots_fit
     (fun _ h ↦ body_outside hpre.1 ha h) hpow hpc ?_ ?_ ?_
   · unfold PowersPre SliceOk
     rw [r0, r1, r2]
     have hfa := apart_frame hpre.1.2.1 frame_le (KeccakGkr.Areas.apart_stack ha hScratch)
     have hn := frame_le.trans hpre.1.2.1
     have hm := (KeccakGkr.Areas.ok ha (.inl hScratch)).2
-    exact ⟨body_stack hpre.1 hf (by decide),
-      subSlice hpre hf (.inl hScratch) (o := wordWeightsOff) (by exact hsc) (by decide) (by decide),
-      loc_ok hpre.1 hf (by decide), loc_offStack hpre.1 hf (by decide) (by decide),
-      (KeccakGkr.Apart.sub hfa hm (base_noWrap hn) hsc (by decide : 8 + 24 ≤ 3648) (by decide) (by decide)).symm⟩
+    exact ⟨body_stack hpre.1 hf (by native_decide),
+      subSlice hpre hf (.inl hScratch) (o := wordWeightsOff) (by exact hsc) (by native_decide) (by native_decide),
+      loc_ok hpre.1 hf (by native_decide), loc_offStack hpre.1 hf (by native_decide) (by native_decide),
+      (KeccakGkr.Apart.sub hfa hm (base_noWrap hn) hsc (by decide : 8 + 24 ≤ 3648) (by native_decide) (by native_decide)).symm⟩
   · intro st' ⟨_, hh, hs⟩
     unfold Changes at hh
     rw [r1, r2] at hh

@@ -5,6 +5,11 @@ public import Bridge.NativeRustcX64.Code.Common.KeccakF.Part0
 public import Bridge.NativeRustcX64.Code.Common.KeccakF.Part1
 public import Bridge.NativeRustcX64.Code.Common.KeccakF.Part2
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public meta import Bridge.NativeRustcX64.Code.Common.KeccakF.Part0
+public meta import Bridge.NativeRustcX64.Code.Common.KeccakF.Part1
+public meta import Bridge.NativeRustcX64.Code.Common.KeccakF.Part2
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 
 /-!

@@ -43,14 +43,14 @@ theorem weights_entry (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLay
   have hm : Match (wEnv m d) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
   refine Body.blk (o' := 8) g (weight_body hb) hwf (blk hp b65_in_code (by simp [b65])) e65
-    (by intro l h; cases h) hm (by decide +kernel) (hex0 (by decide +kernel))
+    (by intro l h; cases h) hm (by native_decide) (hex0 (by native_decide))
     fun st hst hpc hb' hsame ↦ ?_
   have hbase : WordAt st.data.dmem (off (wBase m) 136) (.ofBitVec (wScratch m)) := by
-    refine wStore hst (v := wAdd (wLoad 112) (.lit 76800)) (by decide +kernel) (by decide) ?_
+    refine wStore hst (v := wAdd (wLoad 112) (.lit 76800)) (by native_decide) (by native_decide) ?_
     have he := wRead (ret := 0) hsc
     change (wLoad 112).eval (wEnv m d) + 76800#64 = _
     rw [he]
-  have h64 := frSame_blk (m0 := m) hwf hst (by decide +kernel) (o := 64) (n := 8) (by decide) (by decide +kernel)
+  have h64 := frSame_blk (m0 := m) hwf hst (by native_decide) (o := 64) (n := 8) (by native_decide) (by native_decide)
   have hr13 : reg st.data .r13 = wScratch m := by
     have hh := hst.regs .r13 (wAdd (wLoad 112) (.lit 76800)) rfl
     have he := wRead (ret := 0) hsc
@@ -62,7 +62,7 @@ theorem weights_entry (hp : Placed code k) (g : Geo m) (hS : StackOk m verifyLay
   have hc := cont st.data
     ⟨hb', hst.kept hwf,
       NativeRustcVm.SameOutside.mono hsame (fun _ hw ↦ entryWrites g (by rwa [NativeRustcVmX64.Arrays.after_eq e65])),
-      hbase, h64.word hIn.zptr (by decide), by intro j hj; omega⟩
+      hbase, h64.word hIn.zptr (by native_decide), by intro j hj; omega⟩
     ⟨hst.regs .rsi (.lit 0) rfl, hst.regs .rax (.lit 1600) rfl,
       by change reg st.data .r13 = wScratch m + 0#64; rwa [BitVec.add_zero],
       hst.regs .r14 (.ptr 0 16) rfl⟩

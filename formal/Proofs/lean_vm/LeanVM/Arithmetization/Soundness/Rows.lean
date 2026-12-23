@@ -333,7 +333,7 @@ theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl
     · exact RowRec.mem_real_of_gated hy hm
-    · exact absurd (show MemPush.name = MemPull.name from hn) (by decide)
+    · exact absurd (show MemPush.name = MemPull.name from hn) (by native_decide)
 
 /-- The limbs of a `KECCAK` row's cell `c`, as its circuit reads them. -/
 def keccakCellVec (r : KeccakRow K) (c : Fin 17) : Vector K 3 :=
@@ -437,7 +437,7 @@ theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakF
   have hW : ∀ k (hk : k < 13), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
     fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ _ hk)
   obtain ⟨gw1, gw⟩ := keccak_gates f r.inw hW
-  have g3 := gw 3 (by decide)
+  have g3 := gw 3 (by native_decide)
   have e : (keccakRecOf r).gated.map (·.1) =
       List.replicate 19 (1 : K) ++ [r.inw[3] + r.inw[12]] ++ List.replicate 10 r.inw[3] := rfl
   intro y hy
@@ -607,7 +607,7 @@ theorem tableAt_opRow (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)) (
   · exact ⟨deref_opRow, deref_channelOk⟩
   · exact ⟨jump_opRow, jump_channelOk⟩
   · exact ⟨keccak_opRow, keccak_channelOk⟩
-  all_goals exact absurd hj (by decide)
+  all_goals exact absurd hj (by native_decide)
 
 end LeanVM.Arithmetization
 

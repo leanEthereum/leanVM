@@ -179,7 +179,7 @@ if __name__ == '__main__':
         if re.fullmatch(r'OsCnt(\d\d|All)\.lean', f): os.remove(os.path.join(D, f))
     cimp = 'public import LeanVM.Guest.Count.OsCnt\npublic import LeanVM.Guest.B1.Whir.Data%d\n'
     th = ('set_option maxRecDepth 100000 in\ntheorem %s : %s :=\n'
-          '  osArm_ok_of B1.Whir.os_body_%d (by decide +kernel)\n')
+          '  osArm_ok_of B1.Whir.os_body_%d (by native_decide)\n')
     for m in range(ARMS):
         t = osBos(m)
         total.append(t)

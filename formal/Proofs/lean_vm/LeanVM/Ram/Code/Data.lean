@@ -44,10 +44,10 @@ theorem Keeps.update_reg (hD : ∀ y, D y → regEnd ≤ y) {x w : ℕ} (hx : rF
   refine Function.update_of_ne ?_ _ _
   rintro rfl
   rcases hy with rfl | rfl | rfl | rfl | hy
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
   · exact absurd (hD _ hy) (by omega)
 
 /-- A write to a cell past the registers, not frozen. -/
@@ -57,10 +57,10 @@ theorem Keeps.update_unfrozen {x w : ℕ} (hx : regEnd ≤ x) (hD : ¬ D x) :
   refine Function.update_of_ne ?_ _ _
   rintro rfl
   rcases hy with rfl | rfl | rfl | rfl | hy
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
-  · exact absurd hx (by decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
+  · exact absurd hx (by native_decide)
   · exact hD hy
 
 theorem Keeps.ext (h : Keeps D m₁ m₂) : Extends D D m₁ m₂ :=
@@ -182,22 +182,22 @@ theorem fetch_op {R : ℕ} {o : Operand} {v : MachineValue}
   obtain ⟨s', hs, hpc', hx, hRv, hcost, hin, hout⟩ := fetchI_spec (L := layoutOf P) (a := a) hc
     (fun off ho ↦ by
       have := hI.noReg _ (hok.1 off ho)
-      rw [hfp]; intro h; rw [h] at this; exact absurd this (by decide))
+      rw [hfp]; intro h; rw [h] at this; exact absurd this (by native_decide))
     (one_le_of_limbs ha) (fun off ho ↦ hI.pool (hpool off ho))
     (fun off ho ↦ limbs_le_of ha (by rw [hfp]; exact hI.le_max (hok.1 off ho)))
   rw [hfp] at hRv
   have hk : Keeps D s.m s'.m := fun y hy ↦ hx y
     (by
       rintro rfl
-      rcases hy with h | h | h | h | h <;> first | exact absurd h (by decide) |
-        exact absurd (hI.noReg _ h) (by decide))
+      rcases hy with h | h | h | h | h <;> first | exact absurd h (by native_decide) |
+        exact absurd (hI.noReg _ h) (by native_decide))
     (by
       rintro rfl
       rcases hy with h | h | h | h | h
-      · rw [h] at hR; exact absurd hR (by decide)
-      · rw [h] at hR; exact absurd hR (by decide)
-      · rw [h] at hR; exact absurd hR (by decide)
-      · rw [h] at hR; exact absurd hR (by decide)
+      · rw [h] at hR; exact absurd hR (by native_decide)
+      · rw [h] at hR; exact absurd hR (by native_decide)
+      · rw [h] at hR; exact absurd hR (by native_decide)
+      · rw [h] at hR; exact absurd hR (by native_decide)
       · exact absurd (hI.noReg _ h) (by omega))
   refine ⟨s', ⟨hs, hcost, hin, hout⟩, hpc', hk, hx, hRv, ?_⟩
   rw [hRv]; exact hok.2.mono hk.ext
@@ -221,10 +221,10 @@ theorem put_word {R : ℕ} {dest : Dest} (hc : CodeAt (compile P) pc (putI (layo
       (hI.pool (Nat.lt_trans hoff (frameSize_lt_poolSize f)))
       (limbs_le_of ha (by rw [hfp]; have := hI.hp.2; omega))
     rw [hfp] at hm
-    have hT : fp + off ≠ rT := fun h ↦ by rw [h] at hreg; exact absurd hreg (by decide)
+    have hT : fp + off ≠ rT := fun h ↦ by rw [h] at hreg; exact absurd hreg (by native_decide)
     refine ⟨s', hs.mono (Nat.le_refl _), hpc', ?_, ?_, fun y h₁ h₂ ↦ ?_⟩
     · rw [hm]
-      exact (Keeps.update_reg hI.noReg (x := rT) (by decide) (by decide)).trans
+      exact (Keeps.update_reg hI.noReg (x := rT) (by native_decide) (by native_decide)).trans
         (Keeps.update_unfrozen hreg hdf.2)
     · rw [hm]; exact Function.update_self ..
     · simp only [destCell] at h₂
@@ -233,8 +233,8 @@ theorem put_word {R : ℕ} {dest : Dest} (hc : CodeAt (compile P) pc (putI (layo
     obtain ⟨s', hs, hpc', hm⟩ := putI_res_spec (L := layoutOf P) hc hpc hR
     refine ⟨s', hs.mono (by have := one_le_of_limbs ha; omega), hpc', ?_, ?_, fun y h₁ h₂ ↦ ?_⟩
     · rw [hm]
-      exact (Keeps.update_reg hI.noReg (x := rT) (by decide) (by decide)).trans
-        (Keeps.update_reg hI.noReg (x := rRes) (by decide) (by decide))
+      exact (Keeps.update_reg hI.noReg (x := rT) (by native_decide) (by native_decide)).trans
+        (Keeps.update_reg hI.noReg (x := rRes) (by native_decide) (by native_decide))
     · rw [hm]; exact Function.update_self ..
     · simp only [destCell] at h₂
       rw [hm, Function.update_of_ne h₂, Function.update_of_ne h₁]
@@ -288,16 +288,16 @@ theorem fwdArgs_spec_inv {P : MachineProgram} {a Hmax : ℕ} {D : ℕ → Prop} 
     cases ho'
     have hL := regEnd_le_heapBase (P := P)
     obtain ⟨s₁, h₁, hpc₁, hk₁, hx₁, hv₁, -⟩ := fetch_op (R := rV) hc₁ hpc ha hI hF hok
-      (fun off ho ↦ hsl off (ho ▸ List.mem_cons_self)) (by decide) (by decide)
+      (fun off ho ↦ hsl off (ho ▸ List.mem_cons_self)) (by native_decide) (by native_decide)
     have hh₁ : s₁.m rHP = s.m rHP := hk₁.hp
-    obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := fwdI_spec (a := a) hc₂ hpc₁ (by decide)
+    obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := fwdI_spec (a := a) hc₂ hpc₁ (by native_decide)
       (by rw [(hI.keeps hk₁).pool (by omega)])
       (limbs_le_of ha (by rw [hh₁]; omega))
     rw [hh₁] at hm₂
     have hreg : regEnd ≤ s.m rHP + j := by have := hI.hp.1; omega
     have hk₂ : Keeps D s₁.m s₂.m := by
       rw [hm₂]
-      exact (Keeps.update_reg hI.noReg (x := rT) (by decide) (by decide)).trans
+      exact (Keeps.update_reg hI.noReg (x := rT) (by native_decide) (by native_decide)).trans
         (Keeps.update_unfrozen hreg fun hD ↦ hI.fresh _ (Nat.le_add_right _ _) hD)
     have hk := hk₁.trans hk₂
     obtain ⟨s₃, h₃, hpc₃, hk₃, hx₃, hv₃⟩ := fwdArgs_spec_inv ha os vs (j + 1) _ s₂ hc₃
@@ -308,8 +308,8 @@ theorem fwdArgs_spec_inv {P : MachineProgram} {a Hmax : ℕ} {D : ℕ → Prop} 
       (by rw [hk.hp]; omega)
     rw [hk.hp] at hx₃ hv₃
     simp only [List.length_cons]
-    have hT : rT < regEnd := by decide
-    have hV : rV < regEnd := by decide
+    have hT : rT < regEnd := by native_decide
+    have hV : rV < regEnd := by native_decide
     have hrd₂ : s₂.m (s.m rHP + j) = o.read s.m fp := by
       rw [hm₂, Function.update_self, hv₁]
     refine ⟨s₃, (h₁.trans (h₂.trans h₃)).mono (by rw [Nat.mul_succ]; omega),
@@ -342,9 +342,9 @@ theorem destCell_lt {L : Layout} {D : ℕ → Prop} {s : State} {Hmax f fp next 
     have h₁ : regEnd ≤ fp + off := by omega
     refine ⟨by simp only [destCell]; omega, fun h ↦ ?_, fun h ↦ ?_⟩ <;>
       simp only [destCell] at h <;>
-      rw [h] at h₁ <;> exact absurd h₁ (by decide)
+      rw [h] at h₁ <;> exact absurd h₁ (by native_decide)
   | res =>
-    have h₁ : rRes < regEnd := by decide
+    have h₁ : rRes < regEnd := by native_decide
     exact ⟨by simp only [destCell]; omega, by simp [destCell, rRes, rHP],
       by simp [destCell, rRes, rT]⟩
 
@@ -372,9 +372,9 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
       (∀ w, ValRep (layoutOf P) D' s'.m (s.m rHP) w →
         DestHolds (layoutOf P) D' s'.m fp dest w) ∧ ∀ x, Hmax < x → s'.m x = s.m x := by
   have hL := regEnd_le_heapBase (P := P)
-  have hT : rT < regEnd := by decide
-  have hV : rV < regEnd := by decide
-  have hHP : rHP < regEnd := by decide
+  have hT : rT < regEnd := by native_decide
+  have hV : rV < regEnd := by native_decide
+  have hHP : rHP < regEnd := by native_decide
   have hfr := hF.inHeap.2
   have hhb := hI.hp.1
   obtain ⟨hc₁, hc₂₃⟩ := codeAt_append.1 hc
@@ -383,7 +383,7 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
     (fun off ho ↦ Nat.lt_trans (Nat.lt_of_lt_of_le (hsl off ho) hnext) (frameSize_lt_poolSize f))
     hj hH
   obtain ⟨s₂, h₂, hpc₂, hk₂, hw₂, hx₂⟩ :=
-    put_word hc₂ hpc₁ ha (hI.keeps hk₁) (hF.keeps hk₁) hdf hnext (R := rHP) (by decide)
+    put_word hc₂ hpc₁ ha (hI.keeps hk₁) (hF.keeps hk₁) hdf hnext (R := rHP) (by native_decide)
   have hk := hk₁.trans hk₂
   have hh₂ : s₂.m rHP = s.m rHP := hk.hp
   obtain ⟨hdl, hdh, hdt⟩ := destCell_lt hL hI hF hdf hnext
@@ -404,7 +404,7 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
     rw [hm₃, Function.update_self]; omega
   have hI₁ : Inv (layoutOf P) D₁ s₃ Hmax :=
     hI₃.extend (fun _ ↦ Or.inl) fun y hy ↦ hy.imp_right fun h ↦ ⟨by omega, by omega⟩
-  have hfp₃ : s₃.m rFP = s₂.m rFP := by rw [hm₃, Function.update_of_ne (by decide)]
+  have hfp₃ : s₃.m rFP = s₂.m rFP := by rw [hm₃, Function.update_of_ne (by native_decide)]
   have hF₃ : FrameInv (layoutOf P) D s₃ f fp next :=
     (hF.keeps hk).congr hfp₃ (by rw [hhp₃, hh₂]; omega)
   have hF₁ : FrameInv (layoutOf P) D₁ s₃ f fp next :=
@@ -469,7 +469,7 @@ theorem dispatch_spec {P : MachineProgram} (hP : RamSupported P = true) {s : Sta
     rw [dispatchI_pair] at hc
     have hkl := (List.getElem?_eq_some_iff.1 hk).1
     simp only [List.length_cons, List.length_nil] at hkl
-    obtain ⟨s', h', hpc', hm'⟩ := jnzI_spec hc hpc (by decide)
+    obtain ⟨s', h', hpc', hm'⟩ := jnzI_spec hc hpc (by native_decide)
     refine ⟨s', h'.mono (by omega), ?_, fun x hx ↦ by rw [hm', Function.update_of_ne hx]⟩
     rw [hpc', hG]
     rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl
@@ -480,7 +480,7 @@ theorem dispatch_spec {P : MachineProgram} (hP : RamSupported P = true) {s : Sta
     · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hk
       split
       · exact hk
-      · next h => exact absurd (by decide) h
+      · next h => exact absurd (by native_decide) h
   | l0 :: l1 :: l2 :: ls, hc, hk, _ =>
     obtain ⟨hcD, hcJ⟩ := codeAt_dispatch hc (by simp) hk
     have hlt : pcD + 4 + 2 * k < 2 ^ 64 := by
@@ -489,7 +489,7 @@ theorem dispatch_spec {P : MachineProgram} (hP : RamSupported P = true) {s : Sta
       rw [compile_length] at h₂
       have := compileLength_lt hP
       omega
-    have hT : rT ≠ rG := by decide
+    have hT : rT ≠ rG := by native_decide
     obtain ⟨s₁, h₁, hpc₁, hm₁⟩ := const_spec hcD.head hpc
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := op_spec hcD.tail.head hpc₁
     obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := op_spec hcD.tail.tail.head hpc₂
@@ -501,8 +501,8 @@ theorem dispatch_spec {P : MachineProgram} (hP : RamSupported P = true) {s : Sta
     have hT₃ : s₃.m rT = pcD + 4 + 2 * k := by
       rw [hm₃, Function.update_self, hT₂, hG₂]; simp only [Op.eval]; omega
     have hone₃ : s₃.m rOne = 1 := by
-      rw [hm₃, Function.update_of_ne (by decide), hm₂, Function.update_of_ne (by decide), hm₁,
-        Function.update_of_ne (by decide), hone]
+      rw [hm₃, Function.update_of_ne (by native_decide), hm₂, Function.update_of_ne (by native_decide), hm₁,
+        Function.update_of_ne (by native_decide), hone]
     rw [hT₁, hG₁] at h₂
     rw [hT₂, hG₂] at h₃
     rw [price_add_one (by omega)] at h₂ h₃
@@ -548,12 +548,12 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
       (limbs_le_of ha (by have := hI₁.le_max hpn; omega))
     have hT : s₁.m rP + (1 + n) ≠ rT := fun h ↦ by
       have := hI₁.noReg _ hpn; rw [show s₁.m rP + 1 + n = s₁.m rP + (1 + n) by omega, h] at this
-      exact absurd this (by decide)
+      exact absurd this (by native_decide)
     obtain ⟨s₃, h₃, hpc₃, hm₃⟩ := load_spec hcl (by rw [hpc₂, addrI_length])
     have hk₂ : Keeps D₁ s₁.m s₂.m := by
-      rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+      rw [hm₂]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
     have hk₃ : Keeps D₁ s₂.m s₃.m := by
-      rw [hm₃]; exact Keeps.update_reg hI₁.noReg (by decide) (by decide)
+      rw [hm₃]; exact Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)
     have hk := hk₂.trans hk₃
     have hv₃ : s₃.m rV = s₁.m (s₁.m rP + 1 + n) := by
       rw [hm₃, Function.update_self, hm₂, Function.update_self, Function.update_of_ne hT,
@@ -565,7 +565,7 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
       ⟨Nat.lt_succ_self _, hF₁.unwritten _ (Nat.le_refl _) (by omega)⟩
     obtain ⟨s₄, h₄, hpc₄, hk₄, hw₄, hx₄⟩ := put_word hcp
       (by rw [hpc₃, List.length_append, addrI_length]; rfl) ha (hI₁.keeps hk) hF₁' hdf
-      (by omega) (by decide)
+      (by omega) (by native_decide)
     obtain ⟨hI', hF', hE', -, hd'⟩ := freeze_dest hL ((hI₁.keeps hk).keeps hk₄)
       (hF₁'.keeps hk₄) hdf (by omega)
     have hk' := hk.trans hk₄
@@ -574,9 +574,9 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
     have hc₄' := h₄.cost_le
     have hrP : s₄.m rP = p := by
       have hreg : regEnd ≤ fp + (sl + n) := by have := hF₁.inHeap.1; omega
-      rw [hx₄ _ (by decide) (fun h ↦ by
-        simp only [destCell] at h; rw [← h] at hreg; exact absurd hreg (by decide)), hm₃,
-        Function.update_of_ne (by decide), hm₂, Function.update_of_ne (by decide), hp₁]
+      rw [hx₄ _ (by native_decide) (fun h ↦ by
+        simp only [destCell] at h; rw [← h] at hreg; exact absurd hreg (by native_decide)), hm₃,
+        Function.update_of_ne (by native_decide), hm₂, Function.update_of_ne (by native_decide), hp₁]
     have e : Extends D₁ (freezeDest D₁ fp (.slot (sl + n))) s₁.m s₄.m := hk'.ext.trans hE'
     refine ⟨s₄, freezeDest D₁ fp (.slot (sl + n)), (h₁.trans (h₂.trans (h₃.trans h₄))).mono ?_,
       ?_, hI', by rw [← Nat.add_assoc]; exact hF', hE₁.trans e, hrP,
@@ -594,8 +594,8 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
         have hw₄' : s₄.m (fp + (sl + j)) = s₃.m rV := hw₄
         rw [hw₄', hv₃]; exact hvn.mono e
     · have := hI₁.hp; have := hF₁.inHeap.2
-      have : rT < regEnd := by decide
-      have : rV < regEnd := by decide
+      have : rT < regEnd := by native_decide
+      have : rV < regEnd := by native_decide
       rw [hx₄ x (by omega) (by simp only [destCell]; omega), hm₃, Function.update_of_ne (by omega),
         hm₂, Function.update_of_ne (by omega), hhi₁ x hx]
 

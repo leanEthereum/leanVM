@@ -44,7 +44,7 @@ theorem ofBits_powLoopN : ∀ (n acc b e : ℕ), e < 2 ^ n →
 through `K`'s product. -/
 theorem K.pow_eq_ofBits_powLoopN (b e : ℕ) (he : e < 2 ^ 64) :
     K.ofBits b ^ e = K.ofBits (powLoopN 64 1 b e) := by
-  rw [ofBits_powLoopN 64 1 b e he, show K.ofBits 1 = 1 by decide +kernel, one_mul]
+  rw [ofBits_powLoopN 64 1 b e he, show K.ofBits 1 = 1 by native_decide, one_mul]
 
 end
 

@@ -46,14 +46,14 @@ private theorem okSetup : MidOk slots (after b82 frameS) = true ∧
     (after b82 frameS).reg .X22 = some (.un (.ubfm 61 60) .W64 (.reg .X25)) ∧
     (after b82 frameS).reg .X23 = some (.lit 0) ∧
     (after b82 frameS).reg .X29 = some (.bin .sub .W64 (.lit 0) (.un (.ubfm 61 60) .W64 (.reg .X24))) ∧
-    Keep (after b82 frameS) setupKept := by decide +kernel
+    Keep (after b82 frameS) setupKept := by native_decide
 
 private theorem exitAdvance : exec b85 frameS = some (after b85 frameS, .cond fullDone label_147) :=
   runAdvance.trans (by rw [after_eq runAdvance, fullDone, incBytes])
 
 private theorem okAdvance : MidOk slots (after b85 frameS) = true ∧ (after b85 frameS).mem = [] ∧
     (after b85 frameS).reg .X20 = some incWords ∧ (after b85 frameS).reg .X23 = some incBytes ∧
-    Keep (after b85 frameS) advanceKept := by decide +kernel
+    Keep (after b85 frameS) advanceKept := by native_decide
 
 private theorem exitRestore : exec b153 frameS = some (after b153 frameS, .cond restoreTest label_8) :=
   runRestore.trans (by rw [after_eq runRestore, restoreTest])
@@ -61,7 +61,7 @@ private theorem exitRestore : exec b153 frameS = some (after b153 frameS, .cond 
 private theorem okRestore : MidOk slots (after b153 frameS) = true ∧ (after b153 frameS).mem = [] ∧
     (after b153 frameS).reg .X9 = some (.load 0 48 8) ∧ (after b153 frameS).reg .X10 = some (.load 0 40 8) ∧
     (after b153 frameS).reg .X20 = some (.load 0 24 8) ∧ (after b153 frameS).reg .X23 = some (.load 0 8 8) ∧
-    (after b153 frameS).reg .X29 = some (.load 0 16 8) ∧ Keep (after b153 frameS) restoreKept := by decide +kernel
+    (after b153 frameS).reg .X29 = some (.load 0 16 8) ∧ Keep (after b153 frameS) restoreKept := by native_decide
 
 private theorem bvNat (x : UInt64) : x.toBitVec = BitVec.ofNat 64 x.toNat := by
   rw [← UInt64.toNat_toBitVec, BitVec.ofNat_toNat]
@@ -119,7 +119,7 @@ theorem setupWhole (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafP
   have hStay : ∀ j < 352, 32 ≤ j →
       st'.data.dmem.get? (off (fb m) j) = st.data.dmem.get? (off (fb m) j) := by
     have hs := sameOutside_touch hf hm' (r := 0)
-      (show (frameEnv m st.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by decide) hW
+      (show (frameEnv m st.data 352 []).regions[0]? = some (fb m, 352) from rfl) (by native_decide) hW
     intro j hj hj' 
     refine hs _ ?_
     rintro (⟨j', hj', hwin, he⟩ | he)
@@ -168,9 +168,9 @@ theorem setupWhole (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafP
     · exact (congrArg UInt64.toBitVec (hr .X27 (by simp))).trans s.x27
     · exact (congrArg UInt64.toBitVec (hr .X28 (by simp))).trans s.x28
     · exact hx29
-  have hs8 := wordAt_write hm' (r := 0) (o := 8) (b := fb m) (sz := 352) rfl (by decide) h8
-  have hs16 := wordAt_write hm' (r := 0) (o := 16) (b := fb m) (sz := 352) rfl (by decide) h16
-  have hs24 := wordAt_write hm' (r := 0) (o := 24) (b := fb m) (sz := 352) rfl (by decide) h24
+  have hs8 := wordAt_write hm' (r := 0) (o := 8) (b := fb m) (sz := 352) rfl (by native_decide) h8
+  have hs16 := wordAt_write hm' (r := 0) (o := 16) (b := fb m) (sz := 352) rfl (by native_decide) h16
+  have hs24 := wordAt_write hm' (r := 0) (o := 24) (b := fb m) (sz := 352) rfl (by native_decide) h24
   have hs' : FullScratch m r P st'.data := by
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec st.data.regs.X23.toBitVec) at hs8
     change NativeRustcVm.WordAt _ _ st.data.regs.X29 at hs16
@@ -178,9 +178,9 @@ theorem setupWhole (hp : Placed code c) {q : BitVec 64} (h : Keccak256WordsLeafP
     rw [s.x23] at hs8
     rw [s.x29] at hs16
     rw [s.x20] at hs24
-    exact ⟨hs8, hs16, hs24, keepBytes (by decide) (by decide) s.s36,
-      keepBytes (by decide) (by rw [length_wordBytes]; decide) s.s40,
-      keepBytes (by decide) (by rw [length_wordBytes]; decide) s.s48⟩
+    exact ⟨hs8, hs16, hs24, keepBytes (by native_decide) (by native_decide) s.s36,
+      keepBytes (by native_decide) (by rw [length_wordBytes]; native_decide) s.s40,
+      keepBytes (by native_decide) (by rw [length_wordBytes]; native_decide) s.s48⟩
   have hn : st'.pc = Host.addrOf (c + b86Offset) := by
     simpa only [PcOk, hp.label (j := b86Offset) label_81_at] using hc
   refine cont st' hn ⟨hb', hr', hs'⟩ fun i hi ↦ ?_

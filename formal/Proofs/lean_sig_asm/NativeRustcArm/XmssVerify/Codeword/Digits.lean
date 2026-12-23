@@ -54,7 +54,7 @@ theorem digitsPre_succ (d : List UInt8) (j : Nat) : digitsPre d (4 * (j + 1)) =
 /-- **The four digits of a byte**, checked on the 256 bytes. -/
 theorem digitOp_byte : ∀ t < 4, ∀ n < 256,
     byteOf (digitOp t (BitVec.ofNat 64 n)) 0 = (UInt8.ofNat n >>> (6 - 2 * t).toUInt8) &&& 3 := by
-  decide +kernel
+  native_decide
 
 theorem eval_digitSym [Labels] (env : Env) (t : Nat) (b : Sym) :
     (digitSym t b).eval env = digitOp t (b.eval env) := by

@@ -40,14 +40,14 @@ theorem lane_step (hp : Placed code k) (hpre : LinearTransposePre ws m0)
   have hl := h.regs.lt
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) e1 (Env.wf_nil _) hpc (match_nil _)
     fun s1 hm1 hc ↦ ?_
-  have hb1 := h.regs.ctx.body.of_block (match_nil _) hm1 (Env.wf_nil _) rfl free_ok (by decide +kernel)
-  have hr1 := h.regs.keep hb1 (KeccakGkr.Match.regs_keep (match_nil _) hm1 _ (by decide +kernel))
+  have hb1 := h.regs.ctx.body.of_block (match_nil _) hm1 (Env.wf_nil _) rfl free_ok (by native_decide)
+  have hr1 := h.regs.keep hb1 (KeccakGkr.Match.regs_keep (match_nil _) hm1 _ (by native_decide))
   have he0 : s1.data.regs.X0.toBitVec = BitVec.ofNat 64 l := (hm1.regs .X0 (.reg .X23) rfl).trans h.regs.x23
   have he0' : s1.data.regs.X0.toNat = l := by
     change s1.data.regs.X0.toBitVec.toNat = l
     rw [he0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine call_then hc hpi (show s1.data.regs.X0.toNat < 25 by omega) fun s2 hc2 ⟨hpi0, hd2, hsv⟩ ↦ ?_
-  have hb2 := hb1.call hpre.1 (n := 0) (by decide) slots_le (wsOff hpre) (R := fun _ ↦ False)
+  have hb2 := hb1.call hpre.1 (n := 0) (by native_decide) slots_le (wsOff hpre) (R := fun _ ↦ False)
     (fun p _ ↦ by rw [hd2]) (fun _ h ↦ h.elim) hsv
   have hr2 := hr1.keep hb2 fun r hr ↦ hsv.1 r (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -66,9 +66,9 @@ theorem lane_step (hp : Placed code k) (hpre : LinearTransposePre ws m0)
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨hr2.x24.trans (BitVec.add_zero _).symm, trivial⟩
       trivial ⟨by change (env.regs .X23).toNat < 25; simpa only [hlBV] using hl, trivial⟩ trivial
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) e2 hwf hc2 hm fun s3 hm3 hc3 ↦ ?_
-  have hb3 := hb2.of_block hm hm3 hwf rfl free_ok (by decide +kernel)
-  have hr3 := hr2.keep hb3 (KeccakGkr.Match.regs_keep hm hm3 _ (by decide +kernel))
-  refine copy_loop hp hpre (l := l) (z := 0) hc3 ⟨hr3, by decide, ?_, ?_, hm3.regs .X10 _ rfl, ?_⟩
+  have hb3 := hb2.of_block hm hm3 hwf rfl free_ok (by native_decide)
+  have hr3 := hr2.keep hb3 (KeccakGkr.Match.regs_keep hm hm3 _ (by native_decide))
+  refine copy_loop hp hpre (l := l) (z := 0) hc3 ⟨hr3, by native_decide, ?_, ?_, hm3.regs .X10 _ rfl, ?_⟩
   · have h8 := hm3.regs .X8 _ rfl
     change (s3.data.regs.getXReg .X8).toBitVec = _
     rw [h8]

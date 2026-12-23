@@ -81,7 +81,7 @@ theorem FrSame.buf {d d' : DataMem} {o cap : Nat} {xs : List EW}
     (h : FrSame m0 d d' o (8 + 24 * cap))
     (hx : NativeRustcVm.BufEWAt d (backLoc m0 o) cap xs) :
     NativeRustcVm.BufEWAt d' (backLoc m0 o) cap xs := by
-  refine ⟨hx.1, (h.sub (n' := 8) le_rfl (by omega)).word hx.2.1 (by decide), ?_⟩
+  refine ⟨hx.1, (h.sub (n' := 8) le_rfl (by omega)).word hx.2.1 (by native_decide), ?_⟩
   have he := hx.2.2
   change NativeRustcVm.EWsAt _ (off (backLoc m0 o) 8) _ at he ⊢
   rw [NativeRustcVm.Transcript.off_off] at he ⊢
@@ -128,10 +128,10 @@ theorem front_outs (hpre : VerifyLayerPre a s c m0) : ∀ q, wFront m0 q → out
   · refine .inr (.inr ?_)
     have g := geo_of hpre
     have hs := g.hs
-    have hbase := g.sa (o := 38400) (by decide)
+    have hbase := g.sa (o := 38400) (by native_decide)
     change InRange (off (sA m0) 161280) 1536 q at h
     change InRange (off (sA m0) 38400) 124416 q
-    have he := g.sa (o := 161280) (by decide)
+    have he := g.sa (o := 161280) (by native_decide)
     rw [Sym.inRange_iff (by rw [he]; omega), he] at h
     rw [Sym.inRange_iff (by rw [hbase]; omega), hbase]
     omega
@@ -142,7 +142,7 @@ theorem back_out (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hW : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 0 d) {N o n : Nat}
     (hN : 3920 + N ≤ verifyLayerStack) (ho : 8 ≤ o) (hn : o + n ≤ 3920) :
     OutOk d (tA m0) a (backLoc m0 o) n N :=
-  (ctx hpre (F := 3920) (by decide)).outOk_frame (hb.at_ hpre hW (by decide)) hN ho hn
+  (ctx hpre (F := 3920) (by native_decide)).outOk_frame (hb.at_ hpre hW (by native_decide)) hN ho hn
 
 /-- The permitted writes of a call are either a claimed output or a range of locals. -/
 theorem Body.backCall (hpre : VerifyLayerPre a s c m0) {W X : BitVec 64 → Prop}
@@ -151,7 +151,7 @@ theorem Body.backCall (hpre : VerifyLayerPre a s c m0) {W X : BitVec 64 → Prop
     (hsp : rspOf d = rspOf mc + 8#64)
     (hso : SameOutside mc.dmem d.dmem (fun q ↦ InRange (stackBelow mc N) N q ∨ X q))
     (hX : ∀ q, X q → W q ∨ Local m0 8 3864 q) : Body m0 W 8 d :=
-  hb.call (geo_of hpre) hW (by decide) hs hsp (by rw [stack_eq] at hN; simpa using hN) hso hX
+  hb.call (geo_of hpre) hW (by native_decide) hs hsp (by rw [stack_eq] at hN; simpa using hN) hso hX
 
 /-- A local is inside the function's stack. -/
 theorem back_stack (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 3920)
@@ -188,7 +188,7 @@ theorem back_got_env (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
 theorem back_tape_local (hpre : VerifyLayerPre a s c m0) {d d' : DataMem} {o n : Nat}
     (hn : o + n ≤ 3920) (hk : Kept d d') (hs : SameOutside d d' (Local m0 o n))
     {s' : TState} (ht : TStateAt d (tA m0) a s') : TStateAt d' (tA m0) a s' :=
-  ht.frame hk (fun _ hq ↦ (ctx hpre (F := 3920) (by decide)).stack_not_t (back_stack hpre hn hq)) hs
+  ht.frame hk (fun _ hq ↦ (ctx hpre (F := 3920) (by native_decide)).stack_not_t (back_stack hpre hn hq)) hs
 
 /-- A frame-only block leaves the transcript and its external bytes intact. -/
 theorem back_tape_blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
@@ -196,7 +196,7 @@ theorem back_tape_blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
     (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
     (hbr : belowRet frameBytes S = true) (hmem : S.mem.all (fun w ↦ w.r == 0) = true)
     {s' : TState} (ht : TStateAt d.dmem (tA m0) a s') : TStateAt d'.dmem (tA m0) a s' :=
-  ht.frame (hm.kept hwf) (fun _ hw ↦ (ctx hpre (F := 3920) (by decide)).stack_not_t
+  ht.frame (hm.kept hwf) (fun _ hw ↦ (ctx hpre (F := 3920) (by native_decide)).stack_not_t
     ((written_chg (W := fun _ ↦ False) (geo_of hpre) hbr (hex0 hmem) hw).elim id False.elim))
     (hm.sameOutside hwf)
 
@@ -210,19 +210,19 @@ theorem back_scOk (hpre : VerifyLayerPre a s c m0) {ss : TState} {d : MachineDat
     SumcheckOk a ss d (tA m0) (backLoc m0 576) (backLoc m0 slotsOff) count n N := by
   have g := geo_of hpre
   have hW := front_outs hpre
-  have cx := ctx hpre (F := 3920) (by decide)
-  have hat := hb.at_ hpre hW (by decide)
+  have cx := ctx hpre (F := 3920) (by native_decide)
+  have hat := hb.at_ hpre hW (by native_decide)
   refine ⟨cx.stackOk hat hN, cx.rcAt hat hN, ht, cx.tstateOk hat hN, hcount, hmax,
-    back_out hpre hW hb hN (by decide) (by decide), back_out hpre hW hb hN hs hs',
-    back_apart g (by decide) (by omega) hap, ?_⟩
+    back_out hpre hW hb hN (by native_decide) (by native_decide), back_out hpre hW hb hN hs hs',
+    back_apart g (by native_decide) (by omega) hap, ?_⟩
   rw [hclaim]
-  have hm : (["memcpy"] : List Label).Sublist ["memcpy", "memset"] := by decide
+  have hm : (["memcpy"] : List Label).Sublist ["memcpy", "memset"] := by native_decide
   apply GotAt.symbols (hs := hm)
-  apply hb.got hpre hW (by decide) (by rw [← stack_eq]; omega)
+  apply hb.got hpre hW (by native_decide) (by rw [← stack_eq]; omega)
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   have hs0 : (stackBelow m0 5240).toNat = (rspOf m0).toNat - 5240 := g.sbN
-  have hf0 := g.fa (o := 576) (by decide)
+  have hf0 := g.fa (o := 576) (by native_decide)
   have hf1 := g.fa (o := slotsOff) (by omega)
   have hf2 := g.fa (o := claimOff) (by omega)
   have hN0 := g.hN
@@ -251,19 +251,19 @@ theorem back_memset [Host] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → P
       SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have g := geo_of hpre
-  have cx := ctx hpre (F := 3920) (by decide)
-  have hat := hb.at_ hpre hW (by decide)
+  have cx := ctx hpre (F := 3920) (by native_decide)
+  have hat := hb.at_ hpre hW (by native_decide)
   have hpre' : MemsetPre st.data := by
     unfold MemsetPre
     rw [hp, hn]
-    have hm := back_out hpre hW hb (N := 0) (o := o) (n := n) (by decide) ho (by omega)
-    exact ⟨cx.stackOk hat (by decide), hm.1, hm.2.1, by simpa [stackBelow] using hm.2.2.2.2.1⟩
+    have hm := back_out hpre hW hb (N := 0) (o := o) (n := n) (by native_decide) ho (by omega)
+    exact ⟨cx.stackOk hat (by native_decide), hm.1, hm.2.1, by simpa [stackBelow] using hm.2.2.2.2.1⟩
   refine call_then hpc hms hpre' fun st' hpc' hsp hq ↦ ?_
   obtain ⟨-, -, hso, hsv⟩ := hq
   rw [hp, hn] at hso
-  have hb' := hb.backCall hpre hW (N := 0) (by decide) hsv hsp
+  have hb' := hb.backCall hpre hW (N := 0) (by native_decide) hsv hsp
     (NativeRustcVm.SameOutside.mono hso fun _ h ↦ .inr h)
-    (fun _ h ↦ .inr (back_sub g (by omega) (by decide) ho (by omega) (by decide) h))
+    (fun _ h ↦ .inr (back_sub g (by omega) (by native_decide) ho (by omega) (by native_decide) h))
   exact back_at_pc hpc' (cont st'.data hb' hsv hso)
 
 end

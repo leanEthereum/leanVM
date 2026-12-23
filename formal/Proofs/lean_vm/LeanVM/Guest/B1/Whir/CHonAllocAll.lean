@@ -16,7 +16,7 @@ namespace LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by decide +kernel
+theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by native_decide
 
 end
 end LeanVM.Guest.B1.Whir

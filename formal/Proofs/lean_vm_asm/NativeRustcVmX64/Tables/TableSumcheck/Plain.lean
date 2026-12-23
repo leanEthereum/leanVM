@@ -103,7 +103,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have hpre : SumcheckPlainPre a s (tgt m0) st1.data := by
     unfold SumcheckPlainPre SumcheckOk SumcheckClaimOk
     rw [hdi, hsi, hdx, hcx, h8, h9]
-    refine ⟨⟨C.stackOk hat hle, C.rcAt hat hle, ht, C.tstateOk hat hle, by decide, by decide,
+    refine ⟨⟨C.stackOk hat hle, C.rcAt hat hle, ht, C.tstateOk hat hle, by native_decide, by native_decide,
       ho, hslots, ?_, ?_⟩, keep_target h hso1 (fun _ hx ↦ fr_stack h hx) H.claim,
       C.outOk hat hle hi, (ctx h).apart_of_stack (o := 96) hi.2.2.2.2.1 (by omega),
       (ctx h).apart_of_stack (o := 240) hi.2.2.2.2.1 (by omega)⟩
@@ -118,7 +118,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       rcases hb with rfl | rfl | rfl | rfl | rfl | rfl
       · exact ((Pre.got h).1 l hl').2.2.2 (tA m0, tstateBytes) (by simp)
       · exact ((Pre.got h).1 l hl').2.2.2 (a.addr, a.size) (by simp)
-      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 32) (by omega) (by decide)
+      · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 32) (by omega) (by native_decide)
       · exact got_apart_frame (Pre.got h) hS hl' (ob := 240) (len := 24 * nR heights)
           (by omega) (by omega)
       · exact ((Pre.got h).1 l hl').2.2.2 (cA m0, 24) (by simp)
@@ -175,7 +175,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   | none =>
     have hl := load4_of_tag (env := E m0 st2.data [] 0) (r := 0) (o := 96) (w := 0) (Or.inl rfl) q0
     have hc : c3.eval (E m0 st2.data [] 0) = true := by
-      simp only [c3, SBool.eval, Sym.eval, hl, CmpOp.apply]; decide
+      simp only [c3, SBool.eval, Sym.eval, hl, CmpOp.apply]; native_decide
     simp only [PcOk, hc, ↓reduceIte] at hpc3
     exact at_pc (hpc3.trans (lbl_7 hp)) (exit_fail hp h hb3 (res_none_sc hR))
   | some p =>
@@ -183,7 +183,7 @@ theorem plain (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     obtain ⟨tag, hc0⟩ := q0
     have hl := load4_of_tag (env := E m0 st2.data [] 0) (r := 0) (o := 96) (w := 1) (Or.inr rfl) tag
     have hc : c3.eval (E m0 st2.data [] 0) = false := by
-      simp only [c3, SBool.eval, Sym.eval, hl, CmpOp.apply]; decide
+      simp only [c3, SBool.eval, Sym.eval, hl, CmpOp.apply]; native_decide
     simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte] at hpc3
     refine at_pc (hpc3.trans (addr_eq (by rw [Nat.add_assoc, b3_next])))
       (cont xs c s1 st3.data ⟨hb3, hR, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)

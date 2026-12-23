@@ -40,7 +40,7 @@ theorem final_step (hp : Placed code k0)
   refine exec_at (infix_of b8_in_code (by simp [b8]) hp) exit_b8 hwf (fun _ _ ↦ rfl) hpc hms
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid, hlow, hArg0, hArg1, hArg2, krdi, krsi, krdx, krcx, kr8, kr9⟩ := ok_b8
-  obtain ⟨hf1, hs1⟩ := c.blk hl.fr hwf hm1 hmid (by decide) hlow
+  obtain ⟨hf1, hs1⟩ := c.blk hl.fr hwf hm1 hmid (by native_decide) hlow
   have hat := c.at_call hf1
   have hsp : rspOf st1.data = fa m0 := by rw [hf1.frame.sp, off_zero]
   have e : ∀ {r : Reg64} {v : Sym}, (after b8 finS).reg r = some v → reg st1.data r = v.eval env :=
@@ -79,13 +79,13 @@ theorem final_step (hp : Placed code k0)
     rw [hm.r12, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold alphasAt; split_ifs <;> omega)]
   have hr9 : (reg st1.data .r9).toNat = logN m0 - w.alphas.size :=
     (congrArg BitVec.toNat (e kr9)).trans hmu.rax
-  have ha0 := wordAt_written hm1 (r := 0) rfl (by decide) hArg0
+  have ha0 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg0
     (show (Sym.load 0 72 8).eval env = (UInt64.ofBitVec (reg m0 .rdx)).toBitVec from
       load_ofMachine (o := 72) rfl hl.words.wl)
-  have ha1 := wordAt_written hm1 (r := 0) rfl (by decide) hArg1
+  have ha1 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg1
     (show (Sym.load 0 64 8).eval env = (UInt64.ofBitVec (bA m0)).toBitVec from
       load_ofMachine (o := 64) rfl hl.words.wb)
-  have ha2 := wordAt_written hm1 (r := 0) rfl (by decide) hArg2
+  have ha2 := wordAt_written hm1 (r := 0) rfl (by native_decide) hArg2
     (show (Sym.reg .r13).eval env = (UInt64.ofBitVec (pA m0)).toBitVec from hl.r13)
   have harg0 : (stackArg st1.data 0).toNat = lf m0 := by
     unfold stackArg
@@ -107,15 +107,15 @@ theorem final_step (hp : Placed code k0)
   have hpre : FinalLevelPre a s cur ba b w rs st1.data := by
     unfold FinalLevelPre
     rw [hdi, harg2, harg1, hr8, hr9, harg0, hsp]
-    refine ⟨c.whirT hat hf1.same final_le, hargs, c.ts_frame (by decide) (hm1.kept hwf) hs1 hm.ts,
+    refine ⟨c.whirT hat hf1.same final_le, hargs, c.ts_frame (by native_decide) (hm1.kept hwf) hs1 hm.ts,
       hm.openOk, WhirStateAt.of_same hm.wa (fun j hj ↦
-        c.same_frame (by decide) hs1 j (lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes))),
+        c.same_frame (by native_decide) hs1 j (lt_of_lt_of_le hj (by decide : stateBytes ≤ whirBytes))),
       hdx, hcx, (alphasAt_succ k).trans hm.alphas.symm, hm.suffix, ?_, ?_, ?_, ?_, ?_, qAt_le _ _ _,
       hm.starts, c.basis_at hf1.same, c.whirOut hat final_le c.pout, c.basisIn hat final_le c.bp,
       c.basisIn hat final_le c.bt, c.bap, hsat, hsap, c.got_level_call hf1 final_le, ?_⟩
     · change foldAt k ≤ roundCap
       unfold foldAt roundCap; split_ifs <;> omega
-    · exact Nat.pow_le_pow_right (by decide) hsmall
+    · exact Nat.pow_le_pow_right (by native_decide) hsmall
     · rw [hpoint]; exact hb.2
     · rw [hpoint]; exact c.lanes
     · change rate + 3 * k < 64
@@ -141,7 +141,7 @@ theorem final_step (hp : Placed code k0)
   rw [harg0, hr9, hsi, ← hr] at hok
   rw [hdi, harg0, hr9, hsi, ← hr] at ht
   rw [hdi, harg2] at hch
-  obtain ⟨hf2, _⟩ := c.call hf1 (by decide) final_le hsv hsp2 (fun _ ↦ inAny_outs) hch
+  obtain ⟨hf2, _⟩ := c.call hf1 (by native_decide) final_le hsv hsp2 (fun _ ↦ inAny_outs) hch
   let env2 := frameEnv m0 st2.data 144 [] (fun _ ↦ 0) 0
   have hwf2 : env2.WF := c.wf hf2.frame.kept (by simp) (List.pairwise_singleton _ _)
   have hm2 : Match env2 retS st2.data :=

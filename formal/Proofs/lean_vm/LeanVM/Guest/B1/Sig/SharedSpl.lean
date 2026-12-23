@@ -98,7 +98,7 @@ theorem spl_slotValue_word {N : ℕ} (h : N < 2 ^ 64) :
   have e2 : K.toBytes ((word 0 0).limb 0) = leBytes 0 8 := toBytes_ofBits (by positivity)
   rw [show (word N 0).limb 0 = K.ofBits N from rfl, show (word N 0).limb 1 = K.ofBits 0 from rfl,
     show (word 0 0).limb 0 = K.ofBits 0 from rfl, toBytes_ofBits h, toBytes_ofBits (by positivity)]
-  have z : leBytes 0 8 = List.replicate 8 0 := by decide
+  have z : leBytes 0 8 = List.replicate 8 0 := by native_decide
   rw [z, show List.replicate 12 (0 : UInt8) = List.replicate 8 0 ++ List.replicate 4 0 from rfl,
     ← List.append_assoc]
   simp
@@ -252,11 +252,11 @@ theorem spl_T {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc
 
 theorem spEncType_eq : spEncType = Sphincs.OverPermutation.AddressType.encoding * 2 ^ 104 := by
   simp only [spEncType, Sphincs.OverPermutation.AddressType.encoding]
-  decide +kernel
+  native_decide
 
 theorem spPkType_eq : spPkType = Sphincs.OverPermutation.AddressType.wotsPublicKey * 2 ^ 104 := by
   simp only [spPkType, Sphincs.OverPermutation.AddressType.wotsPublicKey]
-  decide +kernel
+  native_decide
 
 theorem slT_eval {ρ : LName → E} {ty : ℕ} (h : ty ≠ 0) : (slT ty).eval ρ = ρ .t + wordN ty := by
   simp [slT, h, Tm.eval]
@@ -275,20 +275,20 @@ theorem spl_kp {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (h
 theorem sl_preE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spEncType).eval ρ) ((lv .kp).eval ρ) =
       P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf := by
-  rw [slT_eval (by rw [spEncType_eq]; decide)]
+  rw [slT_eval (by rw [spEncType_eq]; native_decide)]
   have := spl_pre hc (ty := Sphincs.OverPermutation.AddressType.encoding) (i := 0) (j := 0)
     (T := ρ .t + wordN spEncType) (a := ρ .kp)
-    (by rw [spEncType_eq]; exact spl_T hc (by decide)) (spl_kp hc)
+    (by rw [spEncType_eq]; exact spl_T hc (by native_decide)) (spl_kp hc)
   exact this
 
 /-- **The key's prefix**: `P ‖ ADRS(WOTS_PK)`. -/
 theorem sl_prePk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spPkType).eval ρ) ((lv .kp).eval ρ) =
       P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf := by
-  rw [slT_eval (by rw [spPkType_eq]; decide)]
+  rw [slT_eval (by rw [spPkType_eq]; native_decide)]
   exact spl_pre hc (ty := Sphincs.OverPermutation.AddressType.wotsPublicKey) (i := 0) (j := 0)
     (T := ρ .t + wordN spPkType) (a := ρ .kp)
-    (by rw [spPkType_eq]; exact spl_T hc (by decide)) (spl_kp hc)
+    (by rw [spPkType_eq]; exact spl_T hc (by native_decide)) (spl_kp hc)
 
 /-- **Chain `i`'s step `j`'s prefix**: `P ‖ ADRS(chain, i, j)`. -/
 theorem sl_preC {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf)

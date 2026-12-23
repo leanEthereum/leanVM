@@ -2,6 +2,7 @@ module
 
 public import NativeVm.Model.Transcript
 public import NativeRustcVm.Transcript.Frame
+public meta import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # The model's loops of reads and samples
@@ -130,7 +131,7 @@ theorem off_eq_iff {o : BitVec 64} {i n : Nat} (hn : o.toNat + 24 * n ≤ 2 ^ 64
     have hn' : 24 * n < 2 ^ 64 := by
       refine lt_of_le_of_ne (by omega) ?_
       intro he
-      exact (by decide +kernel : ¬ 24 ∣ 2 ^ 64) ⟨n, he.symm⟩
+      exact (by native_decide : ¬ 24 ∣ 2 ^ 64) ⟨n, he.symm⟩
     have hi' : 24 * (i + 1) < 2 ^ 64 := by omega
     have he := congrArg (· - o) h
     simp only [off, BitVec.add_comm o, BitVec.add_sub_cancel] at he

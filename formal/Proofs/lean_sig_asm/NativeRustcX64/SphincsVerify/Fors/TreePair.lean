@@ -114,11 +114,11 @@ theorem bytes_load4 {env : Env} {k o : Nat} {bs : List UInt8}
   intro t h1 h2
   simp only [List.getElem_map, List.getElem_range]
   by_cases ht : t < 4
-  · rw [List.getElem_append_left (by omega), byteOf_load ht (by decide), ← addr_add_add,
+  · rw [List.getElem_append_left (by omega), byteOf_load ht (by native_decide), ← addr_add_add,
       h t (by omega)]
     rfl
   · rw [List.getElem_append_right (by omega)]
-    have h8 : 2 ^ 32 ≤ 2 ^ (8 * t) := Nat.pow_le_pow_right (by decide) (by omega)
+    have h8 : 2 ^ 32 ≤ 2 ^ (8 * t) := Nat.pow_le_pow_right (by native_decide) (by omega)
     simp only [byteOf, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hlt h8)]
     show UInt8.ofNat 0 = (List.replicate 4 (0 : UInt8))[t - bs.length]'(by simp at h1; simp; omega)
     rw [List.getElem_replicate]
@@ -129,7 +129,7 @@ theorem bytes_trunc32load {env : Env} {k o : Nat} {bs : List UInt8}
     (h : BytesAt env.mem0 (env.base k + BitVec.ofNat 64 o) bs) (hl : bs.length = 8) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (env.load k o 8))) = bs.take 4 := by
   rw [show bs.take 4 = ((List.range 8).map (byteOf (env.load k o 8))).take 4 by
-    rw [bytes_load h hl (by decide)]]
+    rw [bytes_load h hl (by native_decide)]]
   rw [← List.map_take, List.take_range]
   apply List.map_congr_left
   intro t ht

@@ -2,6 +2,7 @@ module
 
 public import Common.Codec
 public import Common.LeanXmss.Fields
+public meta import Spec.Schemes.LeanXmss
 
 /-!
 # leanXMSS's byte codecs
@@ -15,7 +16,7 @@ open HashSig
 
 /-! The byte count the statement states. -/
 
-example : signatureByteCount = 2264 := by decide
+example : signatureByteCount = 2264 := by native_decide
 
 /-! ## Public keys -/
 

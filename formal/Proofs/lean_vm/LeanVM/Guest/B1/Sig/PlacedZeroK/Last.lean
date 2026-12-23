@@ -16,7 +16,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- The check of `main_loop2`'s last block. -/
 theorem x_last : ∀ p ∈ chkL noPins noPins [] (xT 30) (xNF 30) [] xLast, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by
-  decide +kernel
+  native_decide
 
 end
 

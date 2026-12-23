@@ -51,7 +51,7 @@ theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
     change (s2.data.regs.getXReg .X27).toBitVec.toNat = _
     rw [h, e1, BitVec.toNat_ofNat, show (s.data.regs.getXReg .X27).toBitVec.toNat = 2 ^ i from hR.regs.width,
       Nat.pow_succ]
-    have := Nat.pow_lt_pow_right (a := 2) (by decide) (show i + 1 < 64 by omega)
+    have := Nat.pow_lt_pow_right (a := 2) (by native_decide) (show i + 1 < 64 by omega)
     rw [Nat.pow_succ] at this
     omega
   have x19 : s2.data.regs.X19.toNat = 2 ^ np m0 :=
@@ -70,7 +70,7 @@ theorem next (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelPre m0)
       have h' := congrArg BitVec.toNat ((BitVec.add_right_inj (pt m0)).mp h)
       simp only [BitVec.toNat_ofNat] at h'
       have hn : 24 * np m0 < 2 ^ 64 :=
-        Nat.lt_trans (Nat.mul_lt_mul_of_pos_left h64 (by decide)) (by decide)
+        Nat.lt_trans (Nat.mul_lt_mul_of_pos_left h64 (by native_decide)) (by native_decide)
       have hi : 24 * (i + 1) < 2 ^ 64 :=
         Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 24 (Nat.succ_le_of_lt hlt)) hn
       rw [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hn] at h'
@@ -101,7 +101,7 @@ theorem eqKernel_spec (hp : Placed code k)
       decide (len m0 < 2 ^ np m0) := by
     simp only [BitVec.ult, one_shl_toNat (m0.regs.getXReg .X1).toBitVec h64]
     rfl
-  have h128 : 128 ≤ eqKernelStack := by decide
+  have h128 : 128 ≤ eqKernelStack := by native_decide
   obtain ⟨hmF, hnF, heF⟩ := frame_ok hS h128
   have hsp : m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 128 := by
     exact (BitVec.sub_add_cancel _ _).symm
@@ -141,7 +141,7 @@ theorem eqKernel_spec (hp : Placed code k)
         (h19 : S.reg .X19 = some sizeSym) : s.regs.X19.toNat = 2 ^ np m0 := by
       change (s.regs.getXReg .X19).toBitVec.toNat = _
       rw [h.regs .X19 _ h19, size_eval h64, BitVec.toNat_ofNat]
-      exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) h64)
+      exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by native_decide) h64)
     simp only [PcOk, b2_length, b2Length] at hpc2
     sym_simp at hpc2
     have hpc2' := pc_cond hpc2

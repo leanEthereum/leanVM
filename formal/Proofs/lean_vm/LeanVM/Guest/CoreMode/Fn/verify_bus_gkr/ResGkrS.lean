@@ -150,13 +150,13 @@ theorem glLoopArgs_eq (p : ℕ) : ∃ rest, glLoopArgs p = .n (glA0 p) :: .n (va
 /-- **`gkr_layer__L{p}_L{o}` is `glFn p o`**, of parameters `glParams`. -/
 theorem gl_fnIs_layers (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
     ∃ fn : Fn, coreProgram.find? (glName p o) = some fn ∧ fn.params = glParams ∧ fn.body = glBody p o :=
-  ⟨glFn p o, gl_find p o hp ho, by revert p o; decide +kernel, rfl⟩
+  ⟨glFn p o, gl_find p o hp ho, by revert p o; native_decide, rfl⟩
 
 /-- **`gkr_layer__L{p}_L{o}`'s loop is `glLoopFn p o`**, of parameters `glLoopParams`. -/
 theorem gl_fnIs_loops (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
     ∃ fn : Fn, coreProgram.find? (glLoopName p o) = some fn ∧ fn.params = glLoopParams ∧
       fn.body = glLoopBody p o := by
-  refine ⟨glLoopFn p o, ?_, by revert p o; decide +kernel, rfl⟩
+  refine ⟨glLoopFn p o, ?_, by revert p o; native_decide, rfl⟩
   match p, o, hp, ho with
   | 0, 0, _, _ => exact B1.Tables.glLoop_find00
   | 1, 0, _, _ => exact B1.Tables.glLoop_find10
@@ -172,14 +172,14 @@ theorem glLoopParams_eq : glLoopParams = [.n (valf% «gkr_layer» «_loop0» "y"
 /-- **The layer's index, its stream's cell and its loop's site.** -/
 theorem gl_idx : ∀ p < 4, ∀ o < 2, idxOf (glName p o) = some (glIdx p o) ∧ cellJ (glIdx p o) (.n (valf% «gkr_layer» "stream")) = 8 ∧
     8 < fsN (glIdx p o) ∧ (siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩).isSome = true := by
-  decide +kernel
+  native_decide
 
 /-- **The layer calls its loop only at its site**, its counter the constant `1`. -/
 theorem gl_loop_sites : ∀ p < 4, ∀ o < 2,
     Res.sitesB (fun f args rets ↦ f != glLoopName p o || (args == glLoopArgs p && rets == []))
       (glBody p o) = true ∧
     (topAtoms (glBody p o)).contains (.const (.n (glA0 p)) (word 1 0)) = true := by
-  decide +kernel
+  native_decide
 
 /-- The loop's atoms the cursor moves through: the record `head·y^3`, its cursor at `1`, the next
 record's `32` words on at `4`. -/
@@ -188,7 +188,7 @@ theorem gll_atoms : ∀ p < 4, ∀ o < 2,
       .mul (.n (valf% «gkr_layer» «_loop0» "rd")) (.n (valf% «gkr_layer» «_loop0» "head")) (.n (valf% «gkr_layer» «_loop0» "rd~1")), .load (.n (valf% «gkr_layer» «_loop0» "cur")) (.n (valf% «gkr_layer» «_loop0» "rd")) 1, .const (.n (valf% «gkr_layer» «_loop0» "s12#0")) (word (2 ^ 32) 0),
       .mul (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "cur")) (.n (valf% «gkr_layer» «_loop0» "s12#0")), .load (.n (valf% «gkr_layer» «_loop0» "s12#1")) (.n (valf% «gkr_layer» «_loop0» "rd")) 4].all
       (topAtoms (glLoopBody p o)).contains = true := by
-  decide +kernel
+  native_decide
 
 theorem vbg_params : (fn% «verify_bus_gkr»).params = [.n (val% «verify_bus_gkr» "sp"), .n (val% «verify_bus_gkr» "cursor@1"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "stream")] := by
   kernel_rfl
@@ -196,21 +196,21 @@ theorem vbg_params : (fn% «verify_bus_gkr»).params = [.n (val% «verify_bus_gk
 theorem vbg_body : (fn% «verify_bus_gkr»).body = vbgPre ⧺ [.ret vbgRets] := by
   have h : LeanVM.Guest.B1.stmtsEqb ((fn% «verify_bus_gkr»).body.drop ((fn% «verify_bus_gkr»).body.length - 1))
       [.ret vbgRets] = true := by
-    decide +kernel
+    native_decide
   conv_lhs => rw [← List.take_append_drop ((fn% «verify_bus_gkr»).body.length - 1) (fn% «verify_bus_gkr»).body]
   rw [LeanVM.Guest.B1.stmtsEqb_sound h, ← List.dropLast_eq_take]
   rfl
 
 theorem vbgPre_noRet : Stmt.noRetList vbgPre = true := by
   unfold vbgPre
-  decide +kernel
+  native_decide
 
-theorem vbg_not_loop : (fn% «verify_bus_gkr»).loop = false := by decide +kernel
+theorem vbg_not_loop : (fn% «verify_bus_gkr»).loop = false := by native_decide
 
 /-- **`verify_bus_gkr` calls `gkr_layers__L{o}` only at `vbgLsArgs`.** -/
 theorem vbg_ls_sites : Res.sitesB (fun f args _ ↦ !([glcLsN 0, glcLsN 1].contains f) || args == vbgLsArgs)
     (fn% «verify_bus_gkr»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- `verify_bus_gkr`'s body around its dispatch on the depth's parity. -/
 theorem vbg_split : (fn% «verify_bus_gkr»).body = (fn% «verify_bus_gkr»).body.take (pos% «verify_bus_gkr» "s31#0") ++
@@ -218,7 +218,7 @@ theorem vbg_split : (fn% «verify_bus_gkr»).body = (fn% «verify_bus_gkr»).bod
   have h : LeanVM.Guest.B1.stmtsEqb ((fn% «verify_bus_gkr»).body.drop (pos% «verify_bus_gkr» "s31#0"))
       (.dispatch (.n (val% «verify_bus_gkr» "odd_g")) [glcLsN 0, glcLsN 1] vbgLsArgs [.n (val% «verify_bus_gkr» "done")] :: (fn% «verify_bus_gkr»).body.drop (pos% «verify_bus_gkr» "s32#0")) =
         true := by
-    decide +kernel
+    native_decide
   conv_lhs => rw [← List.take_append_drop (pos% «verify_bus_gkr» "s31#0") (fn% «verify_bus_gkr»).body]
   rw [LeanVM.Guest.B1.stmtsEqb_sound h]
 
@@ -227,7 +227,7 @@ theorem vbg_split_sites :
     Res.sitesB (fun f _ _ ↦ !([glcLsN 0, glcLsN 1].contains f)) ((fn% «verify_bus_gkr»).body.take (pos% «verify_bus_gkr» "s31#0")) = true ∧
       Res.sitesB (fun f _ _ ↦ !([glcLsN 0, glcLsN 1].contains f)) ((fn% «verify_bus_gkr»).body.drop (pos% «verify_bus_gkr» "s32#0")) =
         true := by
-  decide +kernel
+  native_decide
 
 /-- **The gkr callees' callers** (`Res.glCallers`). -/
 theorem gl_callers_mem :
@@ -238,7 +238,7 @@ theorem gl_callers_mem :
       Res.glCallers.lookup (glName p o) =
           some (glcLsLN o :: ((List.range 4).filter fun rr ↦ decide (p < rr)).map (glcLastN · o)) ∧
         Res.glCallers.lookup (glLoopName p o) = some [glName p o] := by
-  decide +kernel
+  native_decide
 
 theorem not_loop_of {f : FnId} {fn : Fn} (h : notLoopB f = true) (hf : coreProgram.find? f = some fn) :
     fn.loop = false := by
@@ -259,7 +259,7 @@ theorem loop_of {f : FnId} {fn : Fn} (h : loopB f = true) (hf : coreProgram.find
 theorem gl_loopsB :
     (∀ o < 2, notLoopB (glcLsN o) = true ∧ loopB (glcLsLN o) = true ∧ ∀ rr < 4, notLoopB (glcLastN rr o) = true) ∧
       ∀ p < 4, ∀ o < 2, notLoopB (glName p o) = true ∧ loopB (glLoopName p o) = true := by
-  decide +kernel
+  native_decide
 
 /-- **The calls of `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`.** -/
 theorem gl_sites : ∀ o < 2,
@@ -270,7 +270,7 @@ theorem gl_sites : ∀ o < 2,
       (glcLsLBody o) = true ∧
     ∀ rr < 4, Res.sitesB (fun f args _ ↦ (List.range 4).all fun p ↦ f != glName p o || args == glLastArgs p)
       (glcLastBody rr o) = true := by
-  decide +kernel
+  native_decide
 
 theorem glcPar7_eq : glcPar7 = [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] := rfl
 
@@ -466,7 +466,7 @@ theorem gl_cursR {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {layers ro
     intro i hi
     have hne : 1 + gen ^ m ≠ 0 := by
       intro h0
-      have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0).symm.trans (pow_zero gen).symm)
+      have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h0).symm.trans (pow_zero gen).symm)
       omega
     have hrun := hcall hne
     rw [← pow_zero gen] at hrun
@@ -589,9 +589,9 @@ end Calls
 
 /-! ## `verify_bus_gkr`'s dispatch -/
 
-theorem vbgArm_noRet_t : Stmt.noRetList (core% «verify_bus_gkr» s403_t) = true := by decide +kernel
+theorem vbgArm_noRet_t : Stmt.noRetList (core% «verify_bus_gkr» s403_t) = true := by native_decide
 
-theorem vbgArm_noRet_e : Stmt.noRetList (core% «verify_bus_gkr» s403_e) = true := by decide +kernel
+theorem vbgArm_noRet_e : Stmt.noRetList (core% «verify_bus_gkr» s403_e) = true := by native_decide
 
 /-- **`verify_bus_gkr`'s tables and root slot**: at `g_bus_mu = g^d`, `d < 33`, `odd_g = g^(d % 2)`,
 `n_four = g^((d - 1) / 8)`, `rem_g = g^(((d - 1) / 2) % 4)`, `start_g = g^(2 - d % 2)`, and the root
@@ -604,8 +604,8 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
         (σ (.n (val% «verify_bus_gkr» "cursor@1")) * gen ^ (if d % 2 = 0 then 14 else 8)) := by
   have hnr := vbgPre_noRet
   have a := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) hnr h n a heq
-  have c19 := a (pos% «verify_bus_gkr» "s3#0") (.const (.n (val% «verify_bus_gkr» "s3#0")) (word 4294967296 0)) (by decide +kernel)
-  have rc := a (pos% «verify_bus_gkr» "s3#1") (.rangeCheck (.n (val% «verify_bus_gkr» "g_bus_mu")) (.n (val% «verify_bus_gkr» "s3#1")) (.n (val% «verify_bus_gkr» "s3#2")) (.n (val% «verify_bus_gkr» "s3#3")) (.n (val% «verify_bus_gkr» "s3#0"))) (by decide +kernel)
+  have c19 := a (pos% «verify_bus_gkr» "s3#0") (.const (.n (val% «verify_bus_gkr» "s3#0")) (word 4294967296 0)) (by native_decide)
+  have rc := a (pos% «verify_bus_gkr» "s3#1") (.rangeCheck (.n (val% «verify_bus_gkr» "g_bus_mu")) (.n (val% «verify_bus_gkr» "s3#1")) (.n (val% «verify_bus_gkr» "s3#2")) (.n (val% «verify_bus_gkr» "s3#3")) (.n (val% «verify_bus_gkr» "s3#0"))) (by native_decide)
   simp only [Atom.Holds] at c19 rc
   rw [hrd] at rc
   obtain ⟨d, hd, hg⟩ := tb_rc_sound' hμ Lm (K := 33) (by omega) (by norm_num)
@@ -616,19 +616,19 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
       LoadHolds rd (σ (.n (val% «verify_bus_gkr» "four_bounds"))) d (gen ^ ((d - 1) / 8)) ∧
       LoadHolds rd (σ (.n (val% «verify_bus_gkr» "four_rem"))) d (gen ^ (((d - 1) / 2) % 4)) := by
     rcases Nat.eq_zero_or_pos d with rfl | hd0
-    · have c65 := a (pos% «verify_bus_gkr» "s17#0") (.const (.n (val% «verify_bus_gkr» "s17#0")) (word 1 0)) (by decide +kernel)
-      have l65 := a ((pos% «verify_bus_gkr» "s17#0") + 1) (.load (.n (val% «verify_bus_gkr» "s17#0")) (.n (val% «verify_bus_gkr» "depth_odd")) 0) (by decide +kernel)
-      have c68 := a (pos% «verify_bus_gkr» "s20#0") (.const (.n (val% «verify_bus_gkr» "s20#0")) (word 1 0)) (by decide +kernel)
-      have l68 := a ((pos% «verify_bus_gkr» "s20#0") + 1) (.load (.n (val% «verify_bus_gkr» "s20#0")) (.n (val% «verify_bus_gkr» "four_bounds")) 0) (by decide +kernel)
-      have c69 := a (pos% «verify_bus_gkr» "s21#0") (.const (.n (val% «verify_bus_gkr» "s21#0")) (word 1 0)) (by decide +kernel)
-      have l69 := a ((pos% «verify_bus_gkr» "s21#0") + 1) (.load (.n (val% «verify_bus_gkr» "s21#0")) (.n (val% «verify_bus_gkr» "four_rem")) 0) (by decide +kernel)
+    · have c65 := a (pos% «verify_bus_gkr» "s17#0") (.const (.n (val% «verify_bus_gkr» "s17#0")) (word 1 0)) (by native_decide)
+      have l65 := a ((pos% «verify_bus_gkr» "s17#0") + 1) (.load (.n (val% «verify_bus_gkr» "s17#0")) (.n (val% «verify_bus_gkr» "depth_odd")) 0) (by native_decide)
+      have c68 := a (pos% «verify_bus_gkr» "s20#0") (.const (.n (val% «verify_bus_gkr» "s20#0")) (word 1 0)) (by native_decide)
+      have l68 := a ((pos% «verify_bus_gkr» "s20#0") + 1) (.load (.n (val% «verify_bus_gkr» "s20#0")) (.n (val% «verify_bus_gkr» "four_bounds")) 0) (by native_decide)
+      have c69 := a (pos% «verify_bus_gkr» "s21#0") (.const (.n (val% «verify_bus_gkr» "s21#0")) (word 1 0)) (by native_decide)
+      have l69 := a ((pos% «verify_bus_gkr» "s21#0") + 1) (.load (.n (val% «verify_bus_gkr» "s21#0")) (.n (val% «verify_bus_gkr» "four_rem")) 0) (by native_decide)
       simp only [Atom.Holds] at c65 l65 c68 l68 c69 l69
       rw [LeanVM.Guest.B1.word_one] at c65 c68 c69
       rw [c65] at l65
       rw [c68] at l68
       rw [c69] at l69
       simpa using And.intro l65 (And.intro l68 l69)
-    · have hT := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s21#0") + 2) vbgTabB (by decide +kernel)
+    · have hT := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s21#0") + 2) vbgTabB (by native_decide)
       unfold vbgTabB at hT
       have hi := holds_flatMap (fun _ ↦ rfl) 32 hT (d - 1) (by omega)
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hi
@@ -639,14 +639,14 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
       rw [t3, LeanVM.Guest.B1.word_two_pow (by omega)] at l3
       exact ⟨l1, l2, l3⟩
   obtain ⟨tOdd, tFour, tRem⟩ := htab
-  have m166 := a (pos% «verify_bus_gkr» "s23#0") (.mul (.n (val% «verify_bus_gkr» "odd_g~0")) (.n (val% «verify_bus_gkr» "depth_odd")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by decide +kernel)
-  have l167 := a (pos% «verify_bus_gkr» "s23#1") (.load (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "odd_g~0")) 0) (by decide +kernel)
-  have c168 := a (pos% «verify_bus_gkr» "s25#0") (.const (.n (val% «verify_bus_gkr» "start_g~0")) (word 4 0)) (by decide +kernel)
-  have m168 := a (pos% «verify_bus_gkr» "s25#1") (.mul (.n (val% «verify_bus_gkr» "start_g~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "odd_g"))) (by decide +kernel)
-  have m399 := a (pos% «verify_bus_gkr» "s28#0") (.mul (.n (val% «verify_bus_gkr» "n_four~0")) (.n (val% «verify_bus_gkr» "four_bounds")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by decide +kernel)
-  have l400 := a (pos% «verify_bus_gkr» "s28#1") (.load (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four~0")) 0) (by decide +kernel)
-  have m401 := a (pos% «verify_bus_gkr» "s29#0") (.mul (.n (val% «verify_bus_gkr» "rem_g~0")) (.n (val% «verify_bus_gkr» "four_rem")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by decide +kernel)
-  have l402 := a (pos% «verify_bus_gkr» "s29#1") (.load (.n (val% «verify_bus_gkr» "rem_g")) (.n (val% «verify_bus_gkr» "rem_g~0")) 0) (by decide +kernel)
+  have m166 := a (pos% «verify_bus_gkr» "s23#0") (.mul (.n (val% «verify_bus_gkr» "odd_g~0")) (.n (val% «verify_bus_gkr» "depth_odd")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by native_decide)
+  have l167 := a (pos% «verify_bus_gkr» "s23#1") (.load (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "odd_g~0")) 0) (by native_decide)
+  have c168 := a (pos% «verify_bus_gkr» "s25#0") (.const (.n (val% «verify_bus_gkr» "start_g~0")) (word 4 0)) (by native_decide)
+  have m168 := a (pos% «verify_bus_gkr» "s25#1") (.mul (.n (val% «verify_bus_gkr» "start_g~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "odd_g"))) (by native_decide)
+  have m399 := a (pos% «verify_bus_gkr» "s28#0") (.mul (.n (val% «verify_bus_gkr» "n_four~0")) (.n (val% «verify_bus_gkr» "four_bounds")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by native_decide)
+  have l400 := a (pos% «verify_bus_gkr» "s28#1") (.load (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four~0")) 0) (by native_decide)
+  have m401 := a (pos% «verify_bus_gkr» "s29#0") (.mul (.n (val% «verify_bus_gkr» "rem_g~0")) (.n (val% «verify_bus_gkr» "four_rem")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by native_decide)
+  have l402 := a (pos% «verify_bus_gkr» "s29#1") (.load (.n (val% «verify_bus_gkr» "rem_g")) (.n (val% «verify_bus_gkr» "rem_g~0")) 0) (by native_decide)
   simp only [Atom.Holds] at m166 l167 c168 m168 m399 l400 m401 l402
   rw [m166, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at l167
   rw [m399, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at l400
@@ -658,19 +658,19 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
     apply mul_right_cancel₀ (pow_ne_zero (d % 2) LeanVM.Guest.Value.gen_ne_zero)
     rw [← m168, ← pow_add, Nat.sub_add_cancel (by omega)]
   -- the root slot
-  have m170 := a (pos% «verify_bus_gkr» "s26#0") (.mul (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "start_g"))) (by decide +kernel)
-  have m171 := a (pos% «verify_bus_gkr» "s26#1") (.mul (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g"))) (by decide +kernel)
-  have m172 := a (pos% «verify_bus_gkr» "s26#2") (.mul (.n (val% «verify_bus_gkr» "nxt~2")) (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "nxt~1"))) (by decide +kernel)
-  have m174 := a (pos% «verify_bus_gkr» "s26#3") (.mul (.n (val% «verify_bus_gkr» "nxt")) (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "nxt~2"))) (by decide +kernel)
-  have c175 := a (pos% «verify_bus_gkr» "s27#0") (.const (.n (val% «verify_bus_gkr» "s27#0")) (word 1 0)) (by decide +kernel)
-  have a176 := a (pos% «verify_bus_gkr» "s27#1") (.add (.n (val% «verify_bus_gkr» "s27#1")) (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "s27#0"))) (by decide +kernel)
+  have m170 := a (pos% «verify_bus_gkr» "s26#0") (.mul (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "start_g"))) (by native_decide)
+  have m171 := a (pos% «verify_bus_gkr» "s26#1") (.mul (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g"))) (by native_decide)
+  have m172 := a (pos% «verify_bus_gkr» "s26#2") (.mul (.n (val% «verify_bus_gkr» "nxt~2")) (.n (val% «verify_bus_gkr» "nxt~1")) (.n (val% «verify_bus_gkr» "nxt~1"))) (by native_decide)
+  have m174 := a (pos% «verify_bus_gkr» "s26#3") (.mul (.n (val% «verify_bus_gkr» "nxt")) (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "nxt~2"))) (by native_decide)
+  have c175 := a (pos% «verify_bus_gkr» "s27#0") (.const (.n (val% «verify_bus_gkr» "s27#0")) (word 1 0)) (by native_decide)
+  have a176 := a (pos% «verify_bus_gkr» "s27#1") (.add (.n (val% «verify_bus_gkr» "s27#1")) (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "s27#0"))) (by native_decide)
   simp only [Atom.Holds] at m170 m171 m172 m174 c175 a176
   rw [LeanVM.Guest.B1.word_one] at c175
   have e174 : σ (.n (val% «verify_bus_gkr» "nxt")) = σ (.n (val% «verify_bus_gkr» "layers")) * gen ^ (6 * (2 - d % 2)) := by
     rw [m174, m172, m171, m170, e169, ← pow_add, ← pow_add, ← pow_add]
     ring_nf
   have hi := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s27#1") + 1) [.ite (.n (val% «verify_bus_gkr» "s27#1")) (core% «verify_bus_gkr» s403_t)
-    (core% «verify_bus_gkr» s403_e)] (by decide +kernel)
+    (core% «verify_bus_gkr» s403_e)] (by native_decide)
   simp only [Stmt.HoldsList] at hi
   rw [tb_holds_ite_noRet _ _ _ vbgArm_noRet_t vbgArm_noRet_e] at hi
   obtain ⟨⟨-, hfour, htwo⟩, -⟩ := hi
@@ -681,9 +681,9 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
     have hf := hfour h0
     have b := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) vbgArm_noRet_t
       hf n a heq
-    have c261 := b 163 (.const (.n (val% «verify_bus_gkr» "s27.e.s9#0")) (word 16384 0)) (by decide +kernel)
-    have m262 := b 164 (.mul (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.e.s9#0"))) (by decide +kernel)
-    have l262 := b 165 (.load (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
+    have c261 := b 163 (.const (.n (val% «verify_bus_gkr» "s27.e.s9#0")) (word 16384 0)) (by native_decide)
+    have m262 := b 164 (.mul (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.e.s9#0"))) (by native_decide)
+    have l262 := b 165 (.load (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by native_decide)
     simp only [Atom.Holds] at c261 m262 l262
     rw [show (16384 : ℕ) = 2 ^ 14 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)] at c261
     rw [m262, c261] at l262
@@ -697,9 +697,9 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
     have hf := htwo hne
     have b := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) vbgArm_noRet_e
       hf n a heq
-    have c353 := b 87 (.const (.n (val% «verify_bus_gkr» "s27.t.s7#0")) (word 256 0)) (by decide +kernel)
-    have m354 := b 88 (.mul (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.t.s7#0"))) (by decide +kernel)
-    have l354 := b 89 (.load (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
+    have c353 := b 87 (.const (.n (val% «verify_bus_gkr» "s27.t.s7#0")) (word 256 0)) (by native_decide)
+    have m354 := b 88 (.mul (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.t.s7#0"))) (by native_decide)
+    have l354 := b 89 (.load (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by native_decide)
     simp only [Atom.Holds] at c353 m354 l354
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)] at c353
     rw [m354, c353] at l354

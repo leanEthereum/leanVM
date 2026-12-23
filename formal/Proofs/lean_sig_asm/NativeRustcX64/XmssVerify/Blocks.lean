@@ -482,7 +482,7 @@ theorem be32_bswap (x : BitVec 64) :
     simp only [byteOf, UInt8.toNat_ofNat', UInt32.toNat_ofNat']
     rw [show (2 : Nat) ^ 8 = 256 from rfl, byte_bswap32 x t ht]
     interval_cases t <;> simp <;> omega
-  rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
+  rw [hb 0 (by native_decide), hb 1 (by native_decide), hb 2 (by native_decide), hb 3 (by native_decide)]
   simp
 
 /-- **`bswapl` then `movl`** stores a register's 4 low bytes reversed. -/

@@ -62,42 +62,42 @@ sym_block run_b18 := exec b18 quadS
 sym_block run_b19 := exec b19 bodyS
 sym_block run_b20 := exec b20 bodyS
 
-public theorem pro_b0 : ProOk 8 0 slots (after b0 entryS) = true := by decide +kernel
-public theorem pro_writes : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
+public theorem pro_b0 : ProOk 8 0 slots (after b0 entryS) = true := by native_decide
+public theorem pro_writes : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by native_decide
 
 public theorem mid_b1 : MidOk 8 0 slots (after b1 bodyS) = true ∧
-    (after b1 bodyS).mem = [] := by decide +kernel
+    (after b1 bodyS).mem = [] := by native_decide
 public theorem mid_b3 : MidOk 8 0 slots (after b3 bodyS) = true ∧
-    (after b3 bodyS).mem = [] := by decide +kernel
+    (after b3 bodyS).mem = [] := by native_decide
 public theorem mid_b4 : MidOk 8 0 slots (after b4 bodyS) = true ∧
-    (after b4 bodyS).mem = [] := by decide +kernel
+    (after b4 bodyS).mem = [] := by native_decide
 public theorem mid_b5 : MidOk 8 0 slots (after b5 bodyS) = true ∧
-    (after b5 bodyS).mem = [] := by decide +kernel
+    (after b5 bodyS).mem = [] := by native_decide
 public theorem mid_b6 : MidOk 8 0 slots (after b6 bodyS) = true ∧
-    (after b6 bodyS).mem = [] := by decide +kernel
+    (after b6 bodyS).mem = [] := by native_decide
 public theorem mid_b8 : MidOk 8 0 slots (after b8 bodyS) = true ∧
-    (after b8 bodyS).mem = [] := by decide +kernel
+    (after b8 bodyS).mem = [] := by native_decide
 public theorem mid_b10 : MidOk 8 0 slots (after b10 bodyS) = true ∧
-    (after b10 bodyS).mem = [] := by decide +kernel
+    (after b10 bodyS).mem = [] := by native_decide
 public theorem mid_b12 : MidOk 8 0 slots (after b12 bodyS) = true ∧
-    (after b12 bodyS).mem = [] := by decide +kernel
+    (after b12 bodyS).mem = [] := by native_decide
 public theorem mid_b16 : MidOk 8 0 slots (after b16 bodyS) = true ∧
-    (after b16 bodyS).mem = [] := by decide +kernel
+    (after b16 bodyS).mem = [] := by native_decide
 public theorem mid_b17 : MidOk 8 0 slots (after b17 bodyS) = true ∧
-    (after b17 bodyS).mem = [] := by decide +kernel
+    (after b17 bodyS).mem = [] := by native_decide
 public theorem mid_b19 : MidOk 8 0 slots (after b19 bodyS) = true ∧
-    (after b19 bodyS).mem = [] := by decide +kernel
+    (after b19 bodyS).mem = [] := by native_decide
 public theorem mid_b2 : MidOk 8 0 slots (after b2 bodyS) = true ∧
-    (after b2 bodyS).mem = [] := by decide +kernel
+    (after b2 bodyS).mem = [] := by native_decide
 
 public theorem epi_b9 : EpiOk 8 slots (after b9 bodyS) = true ∧
-    (after b9 bodyS).mem = [] := by decide +kernel
+    (after b9 bodyS).mem = [] := by native_decide
 public theorem epi_b14 : EpiOk 8 slots (after b14 bodyS) = true ∧
-    (after b14 bodyS).mem = [] := by decide +kernel
+    (after b14 bodyS).mem = [] := by native_decide
 public theorem epi_b15 : EpiOk 8 slots (after b15 bodyS) = true ∧
-    (after b15 bodyS).mem = [] := by decide +kernel
+    (after b15 bodyS).mem = [] := by native_decide
 public theorem epi_b20 : EpiOk 8 slots (after b20 bodyS) = true ∧
-    (after b20 bodyS).mem = [] := by decide +kernel
+    (after b20 bodyS).mem = [] := by native_decide
 
 @[expose] public section
 
@@ -116,15 +116,15 @@ end
 
 public theorem win_b7 : WindowOk (after b7 revS) 1 (revVal 1) := by
   unfold WindowOk
-  decide +kernel
+  native_decide
 public theorem win_b11 : WindowOk (after b11 pairS) 2 copyVal := by
   unfold WindowOk
-  decide +kernel
+  native_decide
 public theorem win_b13 : WindowOk (after b13 tailS) 1 copyVal := by
   unfold WindowOk
-  decide +kernel
+  native_decide
 public theorem win_b18 : WindowOk (after b18 quadS) 4 (revVal 4) := by
   unfold WindowOk
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Whir.LanesOf

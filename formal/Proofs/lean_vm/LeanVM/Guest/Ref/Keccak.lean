@@ -283,7 +283,7 @@ private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 13) :
 private theorem hash2_digest (l0 l1 r0 r1 : E) :
     digestOf (absorbBlock zeroState (blockBytes false (padCells [l0, l1, r0, r1] 64))) =
       keccak256 (cellsBytes [l0, l1, r0, r1]) := by
-  have hb := one_block (cells := [l0, l1, r0, r1]) (len := 64) (by simp) (by decide)
+  have hb := one_block (cells := [l0, l1, r0, r1]) (len := 64) (by simp) (by native_decide)
     (getD_cellsBytes_of_le (by simp)) rfl
   rw [List.take_of_length_le (by simp)] at hb
   exact hb.2

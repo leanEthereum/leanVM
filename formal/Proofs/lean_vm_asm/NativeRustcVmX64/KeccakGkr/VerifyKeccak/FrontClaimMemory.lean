@@ -35,7 +35,7 @@ theorem scratchWithin (h : VerifyKeccakPre a s inst values m) {i k : Nat} (hi : 
 
 omit [Labels] in
 theorem firstWithin : Within (claimWeights m) (sRegion m) :=
-  ⟨le_rfl, Nat.add_le_add_left (show weightsBytes ≤ scratchBytes by decide) _⟩
+  ⟨le_rfl, Nat.add_le_add_left (show weightsBytes ≤ scratchBytes by native_decide) _⟩
 
 theorem scratchApart (h : VerifyKeccakPre a s inst values m) {i j k l : Nat}
     (hi : i < scratchBytes) (hj : j < scratchBytes) (hij : i + k ≤ j ∨ j + l ≤ i) :
@@ -61,15 +61,15 @@ private theorem claimParents (h : VerifyKeccakPre a s inst values m) :
   intro r hr
   simp only [claimWrites, claimReads, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with (rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-  · exact ⟨_, .head _, localWithin h.1 (by decide) (by decide)⟩
+  · exact ⟨_, .head _, localWithin h.1 (by native_decide) (by native_decide)⟩
   · exact ⟨_, .tail _ (List.mem_append_left _ scratch_mem), firstWithin⟩
   · exact ⟨_, .tail _ (List.mem_append_right _ (by simp [claimInst, outerReads])), within_self _⟩
-  · exact ⟨_, .head _, localWithin h.1 (by decide) (by decide)⟩
-  · exact ⟨_, .tail _ (List.mem_append_left _ scratch_mem), scratchWithin h (by decide +kernel) (by decide +kernel)⟩
-  · exact ⟨_, .head _, localWithin h.1 (by decide) (by decide)⟩
-  · exact ⟨_, .head _, localWithin h.1 (by decide) (by decide)⟩
+  · exact ⟨_, .head _, localWithin h.1 (by native_decide) (by native_decide)⟩
+  · exact ⟨_, .tail _ (List.mem_append_left _ scratch_mem), scratchWithin h (by native_decide) (by native_decide)⟩
+  · exact ⟨_, .head _, localWithin h.1 (by native_decide) (by native_decide)⟩
+  · exact ⟨_, .head _, localWithin h.1 (by native_decide) (by native_decide)⟩
   · exact ⟨_, .tail _ (List.mem_append_right _ (by simp [outerReads, keccakTables])), within_self _⟩
-  · exact ⟨_, .head _, localWithin h.1 (by decide) (by decide)⟩
+  · exact ⟨_, .head _, localWithin h.1 (by native_decide) (by native_decide)⟩
 
 theorem claimAreas (g : CallGeometry (s := s) m d a inst values firstClaimStack 16) :
     Areas d firstClaimStack (claimWrites m) (claimReads m inst) ∧
@@ -78,21 +78,21 @@ theorem claimAreas (g : CallGeometry (s := s) m d a inst values firstClaimStack 
   · refine .cons (fun r hr ↦ ?_) (.cons (by simp) .nil)
     obtain rfl := List.mem_singleton.mp hr
     exact within_apart (within_self (claimResult m)) firstWithin
-      (localOuterApart g.outer (by decide) (by decide) (.inl scratch_mem))
+      (localOuterApart g.outer (by native_decide) (by native_decide) (.inl scratch_mem))
   · intro r hr
     simp only [claimWrites, claimReads, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with (rfl | rfl) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl)
-    · exact (g.localRegion (j := runningOff) (k := 8 + claimBytes) (by decide) (by decide) (by decide)).2
+    · exact (g.localRegion (j := runningOff) (k := 8 + claimBytes) (by native_decide) (by native_decide) (by native_decide)).2
     · exact within_apart (within_self (stackRegion d firstClaimStack)) (firstWithin (m := m)) (extStack g (.inl scratch_mem))
     · exact extStack g (.inr (by simp [claimInst, outerReads]))
-    · exact (g.localRegion (j := segmentOff) (k := 24) (by decide) (by decide) (by decide)).2
+    · exact (g.localRegion (j := segmentOff) (k := 24) (by native_decide) (by native_decide) (by native_decide)).2
     · exact within_apart (within_self (stackRegion d firstClaimStack))
-        (scratchWithin g.outer (i := wordWeightsOff) (k := 24 * keccakOutputWords) (by decide +kernel) (by decide +kernel))
+        (scratchWithin g.outer (i := wordWeightsOff) (k := 24 * keccakOutputWords) (by native_decide) (by native_decide))
         (extStack g (.inl scratch_mem))
-    · exact (g.localRegion (j := outputValueOff) (k := 24) (by decide) (by decide) (by decide)).2
-    · exact (g.localRegion (j := committedOff) (k := 24) (by decide) (by decide) (by decide)).2
+    · exact (g.localRegion (j := outputValueOff) (k := 24) (by native_decide) (by native_decide) (by native_decide)).2
+    · exact (g.localRegion (j := committedOff) (k := 24) (by native_decide) (by native_decide) (by native_decide)).2
     · exact extStack g (.inr (by simp [outerReads, keccakTables]))
-    · exact (g.localRegion (j := 24) (k := 16) (by decide) (by decide) (by decide)).2
+    · exact (g.localRegion (j := 24) (k := 16) (by native_decide) (by native_decide) (by native_decide)).2
   · intro w hw r hr
     have hl := g.outer.1
     have h (r : Region) (hr : r ∈ outerReads m a inst values) :
@@ -104,32 +104,32 @@ theorem claimAreas (g : CallGeometry (s := s) m d a inst values firstClaimStack 
         (localOuterApart g.outer hj hz (.inl scratch_mem)))
     simp only [claimWrites, claimReads, List.mem_cons, List.not_mem_nil, or_false] at hw hr
     rcases hw with rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact localOuterApart g.outer (by decide) (by decide) (.inr (by simp [claimInst, outerReads]))
-    · exact batchLocalApart hl (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact within_apart (within_self (claimResult m)) (scratchWithin g.outer (by decide +kernel) (by decide +kernel))
-        (localOuterApart g.outer (by decide) (by decide) (.inl scratch_mem))
-    · exact batchLocalApart hl (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact batchLocalApart hl (by decide) (by decide) (by decide) (by decide) (by decide)
-    · exact localOuterApart g.outer (by decide) (by decide) (.inr (by simp [outerReads, keccakTables]))
-    · exact batchLocalApart hl (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact localOuterApart g.outer (by native_decide) (by native_decide) (.inr (by simp [claimInst, outerReads]))
+    · exact batchLocalApart hl (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    · exact within_apart (within_self (claimResult m)) (scratchWithin g.outer (by native_decide) (by native_decide))
+        (localOuterApart g.outer (by native_decide) (by native_decide) (.inl scratch_mem))
+    · exact batchLocalApart hl (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    · exact batchLocalApart hl (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    · exact localOuterApart g.outer (by native_decide) (by native_decide) (.inr (by simp [outerReads, keccakTables]))
+    · exact batchLocalApart hl (by native_decide) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     · exact h _ (by simp [claimInst, outerReads])
-    · exact hloc (by decide) (by decide)
+    · exact hloc (by native_decide) (by native_decide)
     · simpa only [scratchSlice, NativeRustcVm.Transcript.off_zero] using
         (scratchApart g.outer (i := 0) (j := wordWeightsOff) (k := weightsBytes) (l := 24 * keccakOutputWords)
-          (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    · exact hloc (by decide) (by decide)
-    · exact hloc (by decide) (by decide)
+          (by native_decide) (by native_decide) (by native_decide))
+    · exact hloc (by native_decide) (by native_decide)
+    · exact hloc (by native_decide) (by native_decide)
     · exact h _ (by simp [outerReads, keccakTables])
-    · exact hloc (by decide) (by decide)
+    · exact hloc (by native_decide) (by native_decide)
 
 theorem claimCallBody (g : CallGeometry (s := s) m d a inst values firstClaimStack 16)
     (hw : Writes d d' firstClaimStack (claimWrites m)) (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64) :
     FrontBody m 24 d' := by
-  refine frontCallBody g (by decide) ?_ hw hsv hsp
+  refine frontCallBody g (by native_decide) ?_ hw hsv hsp
   intro r hr
   simp only [claimWrites, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
-  · exact .inl (localBelowSlots g.outer.1 (by decide))
+  · exact .inl (localBelowSlots g.outer.1 (by native_decide))
   · exact .inr ⟨_, scratch_mem, firstWithin⟩
 
 end

@@ -27,7 +27,7 @@ theorem size_tableWeights (heights : Array Nat) (eqp point : Array EW) :
   rw [tableWeights_eq, size_twPrefix]
 
 theorem loadSym_b8 : loadSym (Bus.after b8 sF).mem 0 0 8 = .reg .X19 := by
-  rw [ok_b8.2.1]; decide
+  rw [ok_b8.2.1]; native_decide
 
 section
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}
@@ -68,7 +68,7 @@ theorem terms (hp : Placed code k)
     rw [Bus.after_eq run_b8]; exact hm7
   obtain ⟨hsp7, hmem7, hk7, g0, g1, g2, g3, g4, g5, g6, g7⟩ := ok_b8
   have hmw : ∀ w ∈ (Bus.after b8 sF).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by
-    rw [hmem7]; decide
+    rw [hmem7]; native_decide
   have hfr7 : Fr m0 1008 tableSumcheckStack slots keep (outs m0) st.data :=
     Bus.Fr.block hW.fr hN N_ge hm7' hwf hsp7 (fun w hw ↦ by
       obtain ⟨h1, h2⟩ := hmw w hw
@@ -155,9 +155,9 @@ theorem terms (hp : Placed code k)
       [⟨m0.regs.X0.toBitVec, tstateBytes⟩, ⟨m0.regs.X5.toBitVec, tableEvalsBytes⟩,
         ⟨m0.regs.X4.toBitVec, 24⟩] := by
     have := ReadIn.sub hBin (o := 0) (k := formsBytes)
-      (by rw [NativeRustcVm.Bus.busBytes_eq]; decide) (by
+      (by rw [NativeRustcVm.Bus.busBytes_eq]; native_decide) (by
         change 0 + NativeRustcVm.Bus.busPointOff ≤ busBytes
-        rw [NativeRustcVm.Bus.busPointOff_eq, NativeRustcVm.Bus.busBytes_eq]; decide)
+        rw [NativeRustcVm.Bus.busPointOff_eq, NativeRustcVm.Bus.busBytes_eq]; native_decide)
     rwa [NativeRustcVm.addr_add_zero] at this
   have hpre7 : TableTermsPre a s1 heights bus.forms st.data := by
     refine ⟨hfr7.stackOk hS rfl hle, cx.rcAt hat hle, tablesAt_fr hfr7 hS hle hT hrod, ?_,
@@ -220,7 +220,7 @@ theorem terms (hp : Placed code k)
   rw [hr, e1] at q2
   -- `b9`: the `Option`'s tag.
   refine Bus.Gkr.Fr.runBlock hS N_ge rfl hfr3 (b9_in_code.trans hp.1 (by simp [b9])) run_b9'
-    ok_b9.2.1 ok_b9.1 (keep_of_mids ok_b9.2.2) (by decide) fun st8 hfr8 hd8 hm8 hpc8 ↦ ?_
+    ok_b9.2.1 ok_b9.1 (keep_of_mids ok_b9.2.2) (by native_decide) fun st8 hfr8 hd8 hm8 hpc8 ↦ ?_
   have x25 : st8.data.regs.getXReg .X25 = c.c0 := by
     rw [Bus.Gkr.reg_of hm8 (reg_keep ok_b9.2.2 (by simp)), hcs3 .X25 rfl, rk .X25 (by simp),
       hW.x25]
@@ -262,7 +262,7 @@ theorem terms (hp : Placed code k)
     have hf := NativeRustcVm.ewAt_iff.mp q0b
     -- `b10`: the comparison.
     refine Bus.Gkr.at_pc hpc8 (Bus.Gkr.Fr.runBlock hS N_ge rfl hfr8
-      (b10_in_code.trans hp.1 (by simp [b10])) run_b10 rfl rfl (by decide) (by decide)
+      (b10_in_code.trans hp.1 (by simp [b10])) run_b10 rfl rfl (by native_decide) (by native_decide)
       fun st9 hfr9 hd9 hm9 hpc9 ↦ ?_)
     have hm9' : Match (Env.ofMachine st8.data [(base m0 1008, 1008)]) (Bus.after b10 sF)
         st9.data := by rw [Bus.after_eq run_b10]; exact hm9

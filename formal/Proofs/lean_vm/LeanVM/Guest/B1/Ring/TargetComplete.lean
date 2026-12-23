@@ -59,23 +59,23 @@ theorem rstT_split : rstT = rstPre ⧺ [.ret [.n (val% «ring_switch_target» "s
 theorem rst_body' : (fn% «ring_switch_target»).body = rstPre ⧺ [.ret [.n (val% «ring_switch_target» "s6#0")]] := by
   rw [rst_body, rstT_split]
 
-theorem rst_flat : rstPre.all Stmt.flat = true := by decide +kernel
+theorem rst_flat : rstPre.all Stmt.flat = true := by native_decide
 
-theorem rst_addrs : rstPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+theorem rst_addrs : rstPre.filterMap Main.Stmt.addrS = [] := by native_decide
 
-theorem rst_allocs : rstPre.filterMap Main.Stmt.allocSz = [(.n (val% «ring_switch_target» "rs_chain"), .inl 72)] := by decide +kernel
+theorem rst_allocs : rstPre.filterMap Main.Stmt.allocSz = [(.n (val% «ring_switch_target» "rs_chain"), .inl 72)] := by native_decide
 
-theorem rst_not_loop : coreProgram.loop fn_idx% «ring_switch_target» = false := by decide +kernel
+theorem rst_not_loop : coreProgram.loop fn_idx% «ring_switch_target» = false := by native_decide
 
 theorem l13_pure : coreProgram.PureIn [fn_idx% «ring_switch_target_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInB (by native_decide)
 
-theorem rst_chk : chk 2 rstT = some 271 := by decide +kernel
+theorem rst_chk : chk 2 rstT = some 271 := by native_decide
 
 /-- The zeros of the chain's row `0`. -/
 def rstS : List Atom := (List.range 8).map fun p => Atom.load (.n ((val% «ring_switch_target» "s1.u0.s0#0") + p)) (.n (val% «ring_switch_target» "rs_chain")) p
 
-theorem rst_stores : storesOf 2 rstT = rstS := by decide +kernel
+theorem rst_stores : storesOf 2 rstT = rstS := by native_decide
 
 /-- The loads `ring_switch_target` needs a word for: the challenges (`1`), the chain's last row
 (`13`). -/
@@ -93,7 +93,7 @@ theorem rstLoadOk_cases {a : Atom} (h : rstLoadOk a = true) : ∃ d off,
   · simp at h
 
 theorem rst_needs : (rtAtoms rstPre).all (fun a => decide (a ∈ rstS) || !needsSide a ||
-    rstLoadOk a) = true := by decide +kernel
+    rstLoadOk a) = true := by native_decide
 
 /-- An atom or a call. -/
 def atomOrCall : Stmt → Bool
@@ -101,10 +101,10 @@ def atomOrCall : Stmt → Bool
   | .call .. => true
   | _ => false
 
-theorem rst_kinds : rstPre.all atomOrCall = true := by decide +kernel
+theorem rst_kinds : rstPre.all atomOrCall = true := by native_decide
 
 theorem rst_callS : rstPre.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «ring_switch_target_loop0», [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")], [])] := by decide +kernel
+    [(none, fn_idx% «ring_switch_target_loop0», [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")], [])] := by native_decide
 
 theorem rst_callSF (σ : Val) : rstPre.filterMap (Stmt.callSF σ) =
     [(none, fn_idx% «ring_switch_target_loop0», [.n (val% «ring_switch_target» "s2#0"), .n (val% «ring_switch_target» "map_challenges"), .n (val% «ring_switch_target» "slices"), .n (val% «ring_switch_target» "rs_chain")], [])] := by
@@ -127,14 +127,14 @@ theorem rstLoadIn_load {d p : V} {off : ℕ} (h : rstLoadIn (.load d p off) = tr
   unfold rstLoadIn at h
   split at h <;> simp_all
 
-theorem rst_loadIn : (rtAtoms rstPre).all rstLoadIn = true := by decide +kernel
+theorem rst_loadIn : (rtAtoms rstPre).all rstLoadIn = true := by native_decide
 
 /-- A statement other than an `ite`. -/
 def rtNotIte : Stmt → Bool
   | .ite _ _ _ => false
   | _ => true
 
-theorem rst_noIte : rstPre.all rtNotIte = true := by decide +kernel
+theorem rst_noIte : rstPre.all rtNotIte = true := by native_decide
 
 /-- Without `ite`, the walk's loads are the statements' loads. -/
 theorem rt_filterMap_of_loadsEv {σ : Val} : ∀ {pre : List Stmt}, pre.all rtNotIte = true →
@@ -227,7 +227,7 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
   have e13 : σ (.n (val% «ring_switch_target» "sums")) = ofK (Parameters.addressOfIndex b) * gen ^ 64 := by
     have := gA _ (mA _ (hmem _ (by simp)) : Atom.mul (.n (val% «ring_switch_target» "sums")) (.n (val% «ring_switch_target» "rs_chain")) (.n (val% «ring_switch_target» "sums~0")) ∈ rtAtoms rstPre)
     simp only [Good] at this
-    rw [ite_pos' ⟨by decide, by decide⟩] at this
+    rw [ite_pos' ⟨by native_decide, by decide⟩] at this
     rw [this, e2, e12, word_27]
   have hgl : (chs.drop 8).length = 8 := by simp [hc]
   -- the side conditions

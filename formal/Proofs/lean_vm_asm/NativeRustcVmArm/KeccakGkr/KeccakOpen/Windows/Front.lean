@@ -94,9 +94,9 @@ theorem record_frame_wf (h : KeccakOpenPre a s inst first claim iw m) {st : Mach
   have hsep : Apart (fbA m) 448 (recordAddr v) 64 := by
     rw [← e]
     exact Apart.sub (o := keccakOpenStack - 448) (n := 448) (o' := 64 * v) (n' := 64)
-      hstack (noWrap_stackBelow h.1) hread.2 (by decide)
+      hstack (noWrap_stackBelow h.1) hread.2 (by native_decide)
       (show 64 * v + 64 ≤ 1728 by omega)
-      (by decide) (by decide)
+      (by native_decide) (by native_decide)
   exact Env.wf_of ⟨⟨Mapped.kept' hm hb.kept, hn⟩, hs, trivial⟩
     (.cons (by simpa only [List.mem_singleton, forall_eq] using hsep) (.cons nofun .nil))
 
@@ -137,7 +137,7 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   obtain ⟨hwf, hm0⟩ := frame_match h F.body
   have hi := first_fits hv
   refine exec_at (b18_in_code.trans hp.1 (by simp [b18])) front18 hwf hpc hm0 fun u hm1 hp1 ↦ ?_
-  obtain ⟨bu, du⟩ := keep_readonly F.body hm0 hm1 hwf rfl (by decide)
+  obtain ⟨bu, du⟩ := keep_readonly F.body hm0 hm1 hwf rfl (by native_decide)
   have lx : env.load 0 72 8 = iwA m := (load_word F.w72).trans (UInt64.toBitVec_ofBitVec _)
   have hx0 : u.data.regs.X0.toBitVec = loc m 304 := by
     exact (hm1.regs .X0 (.ptr 0 304) rfl).trans rfl
@@ -161,15 +161,15 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
     exact congrArg (inputWindowsAddr + ·) he
   have hx24 : u.data.regs.X24.toBitVec = BitVec.ofNat 64 v := (hm1.regs .X24 _ rfl).trans I.index
   have hx22 : u.data.regs.X22.toBitVec = eqA m := (hm1.regs .X22 _ rfl).trans I.x22
-  have hok0 := local_mul_ok h bu (o := 304) (by decide)
-  have hok1 := local_mul_ok h bu (o := 328) (by decide)
+  have hok0 := local_mul_ok h bu (o := 304) (by native_decide)
+  have hok1 := local_mul_ok h bu (o := 328) (by native_decide)
   have hr : ewsRegion (iwA m) keccakInputWords ∈ rsOf a inst.size m := by simp
   have hok2 := external_mul_ok h bu (Areas.ok (pre_areas h) (.inr hr))
     (Areas.stack_rs (pre_areas h) hr).symm (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 27; omega)
   have pre : EWMulPre u.data := by
     unfold EWMulPre
     rw [hx0, hx1, hx2]
-    exact ⟨bu.stackOk h.1 (by decide) (by decide), hok0.1, hok0.2, hok1.1, hok1.2, hok2.1, hok2.2⟩
+    exact ⟨bu.stackOk h.1 (by native_decide) (by native_decide), hok0.1, hok0.2, hok1.1, hok1.2, hok2.1, hok2.2⟩
   have hg : EWAt u.data.dmem u.data.regs.X1.toBitVec gamma := by rw [hx1, du]; exact F.data.gammaAt
   have hi' : EWAt u.data.dmem u.data.regs.X2.toBitVec (iw.getD v 0) := by
     rw [hx2, du]; exact ewsAt_getD (a := iwA m) F.iw (by rwa [hiw])
@@ -196,7 +196,7 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   have ef : env'.load 0 8 8 = BitVec.ofNat 64 (firstWin v).fromBit := load_word lf
   have el : env'.load 0 16 8 = BitVec.ofNat 64 (firstWin v).len := load_word ll
   refine exec_at (b19_in_code.trans hp.1 (by simp [b19])) front19 wf hp2 mm fun w1 mw1 hp3 ↦ ?_
-  obtain ⟨bw1, dw1⟩ := keep_readonly bw mm mw1 wf rfl (by decide)
+  obtain ⟨bw1, dw1⟩ := keep_readonly bw mm mw1 wf rfl (by native_decide)
   have r8 : w1.data.regs.X8.toBitVec = BitVec.ofNat 64 (firstWin v).fromBit := (mw1.regs .X8 _ rfl).trans ef
   have r20 : w1.data.regs.X20.toBitVec = BitVec.ofNat 64 (firstWin v).len := (mw1.regs .X20 _ rfl).trans el
   have r9 : w1.data.regs.X9.toBitVec = BitVec.ofNat 64 ((firstWin v).len + (firstWin v).fromBit) := by
@@ -209,9 +209,9 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   simp only [Bool.false_eq_true, ↓reduceIte] at hp3
   refine exec_at (b20_in_code.trans hp.1 (by simp [b20])) front20 (Env.wf_nil _) hp3 (match_nil _)
     fun w2 mw2 hp4 ↦ .done _ ?_
-  obtain ⟨bw2, dw2⟩ := keep_readonly bw1 (match_nil _) mw2 (Env.wf_nil _) rfl (by decide)
-  have ke1 := KeccakGkr.Match.regs_keep mm mw1 [.X19, .X24, .X22] (by decide)
-  have ke2 := KeccakGkr.Match.regs_keep (match_nil _) mw2 [.X8, .X20, .X19, .X24, .X22] (by decide)
+  obtain ⟨bw2, dw2⟩ := keep_readonly bw1 (match_nil _) mw2 (Env.wf_nil _) rfl (by native_decide)
+  have ke1 := KeccakGkr.Match.regs_keep mm mw1 [.X19, .X24, .X22] (by native_decide)
+  have ke2 := KeccakGkr.Match.regs_keep (match_nil _) mw2 [.X8, .X20, .X19, .X24, .X22] (by native_decide)
   have df : w2.data.dmem = w.data.dmem := dw2.trans dw1
   refine ⟨?_, ⟨?_, by rw [df]; exact product, ?_, ?_, ?_, by rw [df]; exact row'⟩,
     (congrArg UInt64.toBitVec (ke2 .X8 (by simp))).trans r8,

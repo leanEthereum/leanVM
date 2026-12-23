@@ -45,7 +45,7 @@ noncomputable def extractorPrice (a : Array ℕ) : ℕ := extractorFlatDC.price 
 
 /-- The bodies' indices increase from `0`. -/
 theorem extractorBodies_incr : incrFromB 0 extractorBodies = true := by
-  decide +kernel
+  native_decide
 
 theorem extractorBodies_ne : extractorBodies ≠ [] := List.cons_ne_nil _ _
 

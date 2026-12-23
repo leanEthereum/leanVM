@@ -56,11 +56,11 @@ theorem finish (hp : Placed code k) (hS : StackOk m N) (hout : WhirIn m (reg m .
     obtain ⟨b0, b1, b2⟩ := NativeRustcVm.ewAt_iff.mp hb
     have hl := fun {o w} (hw : WordAt st.data.dmem (loc m o) w) ↦
       loadWord (show env.regions[0]? = some (fb m, F + 8) from rfl) hw
-    have h := ewAt_of_writes hm1 (r := 1) (o := 8) (b := reg m .rdi) (sz := 32) rfl (by decide)
+    have h := ewAt_of_writes hm1 (r := 1) (o := 8) (b := reg m .rdi) (sz := 32) rfl (by native_decide)
       (u := .bin .xor .W64 (.load 0 112 8) (.load 0 88 8))
       (v := .bin .xor .W64 (.load 0 120 8) (.load 0 96 8))
       (w := .bin .xor .W64 (.load 0 128 8) (.load 0 104 8))
-      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by native_decide) (by native_decide) (by native_decide)
     rw [eval_xor, eval_xor, eval_xor, eval_load, eval_load, eval_load, eval_load, eval_load, eval_load,
       hl b0, hl a0,
       hl (show WordAt st.data.dmem (loc m (112 + 8)) b.c1 from by simpa only [loc, off, addr_add] using b1),
@@ -91,7 +91,7 @@ theorem finish (hp : Placed code k) (hS : StackOk m N) (hout : WhirIn m (reg m .
     (fun _ h ↦ .inl (inAny_one h)) (fun q hq i hi ↦ by rw [addr_add]; exact hslot q hq i hi)
   have htag : WordAt s2.data.dmem (reg m .rdi) 1 := by
     have h := wordAt_of_write hm2 (r := 0) (o := 0) (b := reg m .rdi) (sz := 32)
-      rfl (by decide) (v := .reg .rax) (by decide +kernel)
+      rfl (by native_decide) (v := .reg .rax) (by native_decide)
     have heq : reg s1.data .rax = 1#64 := hm1.regs .rax _ rfl
     have hv : (Sym.reg .rax).eval e1 = 1#64 := heq
     rw [hv, NativeRustcVm.addr_add_zero] at h
@@ -99,7 +99,7 @@ theorem finish (hp : Placed code k) (hS : StackOk m N) (hout : WhirIn m (reg m .
   have hval2 : EWAt s2.data.dmem (off (reg m .rdi) 8) (a + b) := ewKeep hval fun i hi ↦ by
     rw [addr_add]
     exact Match.keep hm2 hwf1 (r := 0) rfl (by decide : 8 + 24 ≤ 32)
-      (by decide +kernel) i hi
+      (by native_decide) i hi
   have hwf2 := hf2.wf (vars := fun _ ↦ 0) (ret := 0) hS frame_le
   refine exec_at hsplit.2 run_b8b hwf2 (by intro l h; cases h) hp2 hf2.mid_match fun s3 hm3 hp3 ↦ .done _ ?_
   obtain ⟨hp', hsp, hd, hsv⟩ := hf2.done hS frame_le (out_one hout) hm3 hp3

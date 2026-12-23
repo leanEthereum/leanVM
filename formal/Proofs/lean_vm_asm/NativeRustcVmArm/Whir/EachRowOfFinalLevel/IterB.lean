@@ -29,22 +29,22 @@ private theorem fold (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   let E := frameEnv m d frameBytes
   have hwf := frameWf h.fr pre.1.1 stackFrame
   have hm := frameMatch h.fr pre.1.1 stackFrame rfl
-  refine exec_then (b6_in_code.trans hp.1 (by decide)) run_b6 hwf hm fun s hm' pc ↦ ?_
-  have hh := h.block hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b6_in_code.trans hp.1 (by native_decide)) run_b6 hwf hm fun s hm' pc ↦ ?_
+  have hh := h.block hm hm' hwf rfl (by native_decide) rfl
   have e0 : s.data.regs.X0.toBitVec = loc m 2088 := hm'.regs .X0 (.ptr 0 2088) rfl
   have e1 : s.data.regs.X1.toBitVec = loc m 552 := hm'.regs .X1 (.ptr 0 552) rfl
   have e2 : s.data.regs.X2.toNat = (lanesOf (idx m) ws).size :=
     (congrArg BitVec.toNat (hm'.regs .X2 (.reg .X0) rfl)).trans hc
-  have l3 : E.load 0 16 8 = m.regs.X4.toBitVec := load_word (wordSpill h.spill 1 (by decide))
-  have l4 : E.load 0 24 8 = m.regs.X5.toBitVec := load_word (wordSpill h.spill 2 (by decide))
+  have l3 : E.load 0 16 8 = m.regs.X4.toBitVec := load_word (wordSpill h.spill 1 (by native_decide))
+  have l4 : E.load 0 24 8 = m.regs.X5.toBitVec := load_word (wordSpill h.spill 2 (by native_decide))
   have e3 : s.data.regs.X3.toBitVec = m.regs.X4.toBitVec := (hm'.regs .X3 (.load 0 16 8) rfl).trans l3
   have e4 : s.data.regs.X4 = m.regs.X5 := UInt64.toBitVec_inj.mp ((hm'.regs .X4 (.load 0 24 8) rfl).trans l4)
   have e3' : s.data.regs.X3 = m.regs.X4 := UInt64.toBitVec_inj.mp e3
   have ha := pre.1.2.2.2.2.2.2.1
   have hs : FoldRowPre s.data := by
     rw [FoldRowPre, e0, e1, e2, e3, e4]
-    exact ⟨hh.fr.stackOk pre.1.1 rfl stackFold, localIn hh.fr pre.1.1 (by decide) stackFold rfl,
-      localIn hh.fr pre.1.1 (by decide) stackFold rfl, argIn hh.fr pre.1.1 ha stackFold,
+    exact ⟨hh.fr.stackOk pre.1.1 rfl stackFold, localIn hh.fr pre.1.1 (by native_decide) stackFold rfl,
+      localIn hh.fr pre.1.1 (by native_decide) stackFold rfl, argIn hh.fr pre.1.1 ha stackFold,
       apartLoc pre ha (by decide : 552 + lanesBytes ≤ 2496), hlen⟩
   refine call_then pc hfold hs fun t tp hpost ↦ ?_
   obtain ⟨hw, hchanges, hsave⟩ := hpost
@@ -54,8 +54,8 @@ private theorem fold (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     obtain ⟨R, hr, hp⟩ := hw
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · exact scratchSub pre (o := 2088) (l := 24) (by decide) (by decide) hp
-    · exact scratchSub pre (o := 552) (l := lanesBytes) (by decide) (by decide) hp) hsave
+    · exact scratchSub pre (o := 2088) (l := 24) (by native_decide) (by native_decide) hp
+    · exact scratchSub pre (o := 552) (l := lanesBytes) (by native_decide) (by native_decide) hp) hsave
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have hl : ewSlice s.data (loc m 552) (lanesOf (idx m) ws).size = lanesOf (idx m) ws := by
     unfold ewSlice
@@ -78,9 +78,9 @@ theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   let E := frameEnv m d frameBytes
   have hwf := frameWf h.fr pre.1.1 stackFrame
   have hm := frameMatch h.fr pre.1.1 stackFrame rfl
-  refine exec_then (b5_in_code.trans hp.1 (by decide)) run_b5 hwf hm fun s hm' pc ↦ ?_
-  have hh := h.block hm hm' hwf rfl (by decide +kernel) rfl
-  have l0 : E.load 0 8 8 = m.regs.X0.toBitVec := load_word (wordSpill h.spill 0 (by decide))
+  refine exec_then (b5_in_code.trans hp.1 (by native_decide)) run_b5 hwf hm fun s hm' pc ↦ ?_
+  have hh := h.block hm hm' hwf rfl (by native_decide) rfl
+  have l0 : E.load 0 8 8 = m.regs.X0.toBitVec := load_word (wordSpill h.spill 0 (by native_decide))
   have e0 : s.data.regs.X0.toNat = idx m := congrArg BitVec.toNat ((hm'.regs .X0 (.load 0 8 8) rfl).trans l0)
   have e1 : s.data.regs.X1.toBitVec = loc m 40 := hm'.regs .X1 (.ptr 0 40) rfl
   have e2 : s.data.regs.X2.toNat = ws.size := (congrArg BitVec.toNat (hm'.regs .X2 (.reg .X1) rfl)).trans hc
@@ -97,7 +97,7 @@ theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   refine call_then pc hlanes hp0 fun t tp hpost ↦ ?_
   obtain ⟨hcount, hlanes, hchanges, hs⟩ := hpost
   have hsame : ChangesIn s.data t.data lanesOfStack [⟨loc m 552, lanesBytes⟩] := by simpa only [e3] using hchanges
-  have ht := hh.call pre stackLanes hsame (scratchRegion pre (by decide) (by decide)) hs
+  have ht := hh.call pre stackLanes hsame (scratchRegion pre (by native_decide) (by native_decide)) hs
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have hws : wordSlice s.data (loc m 40) ws.size = ws := by
     unfold wordSlice
@@ -127,8 +127,8 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hwf : E.WF := frameWf_arg h.fr pre.1.1 stackFrame hqin
   have hm : Match E queryS d := frameMatch_arg h.fr pre.1.1 stackFrame rfl (by
     change d.regs.X22.toBitVec = qp m j + 0#64; rwa [BitVec.add_zero])
-  refine exec_then (b3_in_code.trans hp.1 (by decide)) run_b3 hwf hm fun s hm' pc ↦ ?_
-  have hf := h.fr.of_regs hm hm' hwf rfl (by decide +kernel) rfl
+  refine exec_then (b3_in_code.trans hp.1 (by native_decide)) run_b3 hwf hm fun s hm' pc ↦ ?_
+  have hf := h.fr.of_regs hm hm' hwf rfl (by native_decide) rfl
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have hspill : Spills m s.data := fun i hi ↦ by rw [hd]; exact h.spill i hi
   have hS : Stable m s.data := ⟨hf, hspill,
@@ -139,7 +139,7 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have lq : E.load 1 0 8 = (qs m)[j].toBitVec := by
     rw [load8_eq, show E.base 1 = qp m j from rfl, BitVec.add_zero]
     exact congrArg UInt64.toBitVec (queryAt h.fr pre hj)
-  have lr : E.load 0 32 8 = m.regs.X3.toBitVec := load_word (wordSpill h.spill 3 (by decide))
+  have lr : E.load 0 32 8 = m.regs.X3.toBitVec := load_word (wordSpill h.spill 3 (by native_decide))
   have e0 : s.data.regs.X0.toBitVec = m.regs.X3.toBitVec := (hm'.regs .X0 (.load 0 32 8) rfl).trans lr
   have e1 : s.data.regs.X1 = (qs m)[j] := UInt64.toBitVec_inj.mp ((hm'.regs .X1 (.load 1 0 8) rfl).trans lq)
   have e2 : s.data.regs.X2.toBitVec = loc m 40 := hm'.regs .X2 (.ptr 0 40) rfl
@@ -152,7 +152,7 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hr := pre.1.2.2.1
   have ha := pre.1.2.2.2.1
   have hq := pre.1.2.2.2.2.1
-  have hout := localIn hf pre.1.1 (o := 40) (n := 512) (by decide) stackLeaf rfl
+  have hout := localIn hf pre.1.1 (o := 40) (n := 512) (by native_decide) stackLeaf rfl
   have hp0 : RowsLeafPre a q rows s.data := by
     rw [RowsLeafPre, e0, e2]
     exact ⟨hf.stackOk pre.1.1 rfl stackLeaf, rowsAt hf pre, hr.1.2, hq.1.2, ha.1.2,
@@ -165,9 +165,9 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     refine hchanges p fun hc ↦ hp (.inl ⟨⟨loc m 40, 512⟩, by simp, ?_⟩)
     rw [e2] at hc
     exact hc
-  have hT := hh.call pre stackLeaf hc (scratchRegion pre (by decide) (by decide)) hsave
-  refine exec_at (b4_in_code.trans hp.1 (by decide)) run_b4 (Env.wf_nil t.data) tp (match_nil t.data) fun u hu up ↦ ?_
-  have hU := hT.block (match_nil t.data) hu (Env.wf_nil t.data) rfl (by decide +kernel) rfl
+  have hT := hh.call pre stackLeaf hc (scratchRegion pre (by native_decide) (by native_decide)) hsave
+  refine exec_at (b4_in_code.trans hp.1 (by native_decide)) run_b4 (Env.wf_nil t.data) tp (match_nil t.data) fun u hu up ↦ ?_
+  have hU := hT.block (match_nil t.data) hu (Env.wf_nil t.data) rfl (by native_decide) rfl
   rw [e1] at ht hread
   simp only [PcOk] at up
   sym_simp at up

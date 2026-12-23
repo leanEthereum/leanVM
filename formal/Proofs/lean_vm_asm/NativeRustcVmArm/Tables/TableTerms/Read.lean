@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
   {forms : Array (Array FormW)} {m0 : MachineData}
 
 omit [Host] in
-theorem rs_le : 272 + readScalarsStack ≤ N := by rw [N_eq]; decide
+theorem rs_le : 272 + readScalarsStack ≤ N := by rw [N_eq]; native_decide
 
 omit [Host] in
 /-- A failed table: the whole run fails. -/
@@ -113,7 +113,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [Bus.after_eq run_b2]; exact hm2a
   obtain ⟨sp2, mem2, k2, r0, r1, r2⟩ := ok_b2
   have hfr2 := fr_block (szs := [272, 4024]) hfr1 hN hm2 hm2' hwf2 (sp2.trans rfl) rfl
-    (hout_one fun _ hj ↦ evi_outs h hi hj) (by rw [Bus.after_eq run_b2]; decide)
+    (hout_one fun _ hj ↦ evi_outs h hi hj) (by rw [Bus.after_eq run_b2]; native_decide)
   have hw2 : ∀ w ∈ (after b2 evS).mem, w.r = 1 ∧ w.off + w.n ≤ 4024 := by
     rw [mem2]; intro w hw; simp only [List.mem_singleton] at hw; subst hw; exact ⟨rfl, by decide⟩
   have wr2 : ∀ q, Written (E1 m0 st1.data (evi m0 i) 4024) (after b2 evS) q → Ch m0 i q :=
@@ -121,13 +121,13 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have ts2 := ts_keep h hi (hm2'.kept hwf2) (hm2'.sameOutside hwf2) wr2 (hd1 ▸ H.ts)
   have fw2 : FW m0 st2.data (cws m0) :=
     FW.block hm2' hwf2 (os := [16, 24, 32, 40, 48]) (fun p hp ↦ cws_mem hp)
-      (by rw [Bus.after_eq run_b2]; decide) fw1
+      (by rw [Bus.after_eq run_b2]; native_decide) fw1
   have k2r : ∀ r ∈ cs, st2.data.regs.getXReg r = st1.data.regs.getXReg r :=
     fun r hr ↦ rk hm2' (keeps_get k2 hr)
   have hlen2 : NativeRustcVm.WordAt st2.data.dmem (evi m0 i + BitVec.ofNat 64 728)
       (UInt64.ofBitVec (rg st1.data .X28)) :=
     wordAt_of_load hm2' hwf2 (r := 1) (o := 728) (v := .reg .X28) rfl (by omega)
-      (by rw [mem2]; decide)
+      (by rw [mem2]; native_decide)
   -- `read_scalars`.
   have hat := Bus.Gkr.Fr.at_ c0 hfr2 (outs_rc h)
   have ex0 : st2.data.regs.X0.toBitVec = m0.regs.X1.toBitVec := by
@@ -177,7 +177,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (fun p hp j hj ↦ outs_frame_add h (by have := cws_lt hp; omega)) fw2
   -- `b3`: the result.
   refine Bus.Gkr.Fr.runBlock hS (by rw [N_eq]; omega) rfl hfr3 (hb3 hp) run_b3 rfl rfl
-    (by decide) (by decide) fun st4 hfr4 hd4 hm4 hpc4 ↦ ?_
+    (by native_decide) (by native_decide) fun st4 hfr4 hd4 hm4 hpc4 ↦ ?_
   have hm4' : Match (E0 m0 m3) (after b3 sF) st4.data := by rw [Bus.after_eq run_b3]; exact hm4
   obtain ⟨-, -, k3⟩ := ok_b3
   have kr : ∀ r ∈ cs, st4.data.regs.getXReg r = st1.data.regs.getXReg r := fun r hr ↦ by

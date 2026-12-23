@@ -53,7 +53,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
   subst hpc
   -- the seed
   refine Eventually.bind (update_stage (A := []) (d := m0.regs.X1.toBitVec) (len := 20) hupd rfl hg hst
-    hrc hmid (hb2 hp) run_b2 rfl rfl rfl rfl (by decide +kernel) hmid.ctx.x22 (by omega) hg.sw
+    hrc hmid (hb2 hp) run_b2 rfl rfl rfl rfl (by native_decide) hmid.ctx.x22 (by omega) hg.sw
     (fun i hi => hmid.ctx.fr.kept _ (hms i hi)) (Or.inl hg.so) rfl rfl) fun st1 ⟨hpc1, hmid1⟩ => ?_
   rw [Nat.add_assoc, b2_next] at hpc1
   obtain ⟨d1, pc1⟩ := st1
@@ -62,7 +62,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
   -- the address
   have hbF1 := base_frame d1 [] (fAt m0)
   refine Eventually.bind (update_stage (d := fAt m0 + BitVec.ofNat 64 120) (len := 22) hupd rfl hg hst
-    hrc hmid1 (hb3 hp) run_b3 rfl rfl rfl rfl (by decide +kernel)
+    hrc hmid1 (hb3 hp) run_b3 rfl rfl rfl rfl (by native_decide)
     (by simp only [Sym.eval, hbF1]; rfl) (by omega)
     (by rw [fAt_add hg (by omega)]; omega)
     (hmid1.ctx.fr.mapped hst (by rw [fAt_add hg (by omega)]; omega)
@@ -76,7 +76,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
   -- the children
   have hbF2 := base_frame d2 [] (fAt m0)
   refine Eventually.bind (update_stage (d := fAt m0 + BitVec.ofNat 64 80) (len := 40) hupd rfl hg hst
-    hrc hmid2 (hb4 hp) run_b4 rfl rfl rfl rfl (by decide +kernel)
+    hrc hmid2 (hb4 hp) run_b4 rfl rfl rfl rfl (by native_decide)
     (by simp only [Sym.eval, hbF2]; rfl) (by omega)
     (by rw [fAt_add hg (by omega)]; omega)
     (hmid2.ctx.fr.mapped hst (by rw [fAt_add hg (by omega)]; omega)

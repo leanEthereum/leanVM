@@ -242,7 +242,7 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
       intro i hi
       rw [slotTag_duplexOf c ps (by omega)]
       simp only [hi, ↓reduceDIte]
-      rcases htag ps[i] (List.getElem_mem hi) with h | h <;> rw [h] <;> decide
+      rcases htag ps[i] (List.getElem_mem hi) with h | h <;> rw [h] <;> native_decide
     have hz : ps.length < 4 → slotTag (duplexOf c ps) ps.length = 0 := by
       intro h
       rw [slotTag_duplexOf c ps h]

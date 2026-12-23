@@ -263,7 +263,7 @@ theorem rangeRow_holds {ρ : XName → E} {a0 a1 b0 b1 c2 : Tm XName} {o0 o1 : X
     · exact ho1
   · exact hp
 
-theorem zero_shr16 : ((word 0 0 : E).limb 1).lane >>> 16 = 0 := by decide
+theorem zero_shr16 : ((word 0 0 : E).limb 1).lane >>> 16 = 0 := by native_decide
 
 theorem xdH_slotTail {i : ℕ} (hi : i < 6) : SlotTail (xdH pk m i) := by
   unfold xdH

@@ -158,8 +158,8 @@ theorem r15_of {m st : MachineData} (hR : RodataAt m 0)
   refine ⟨(hm.dmem_eq hwf hmem).trans h9.dmem, h9.saved.trans (Match.saved hm9 hm hwf rfl hkeep),
     ?_, (hs .X30 (by simp)).trans h9.x30, (hs .X2 (by simp)).trans h9.x2,
     by rw [show st'.regs.X13 = st'.regs.getXReg .X13 from rfl, hs .X13 (by simp)]; exact h9.x13,
-    hadd h1 (by decide), hadd h17 (by decide), slot_count hR hadm h9 hm (by decide) h18,
-    slot_count hR hadm h9 hm (by decide) h16, slot_count hR hadm h9 hm (by decide) h15,
+    hadd h1 (by native_decide), hadd h17 (by native_decide), slot_count hR hadm h9 hm (by native_decide) h18,
+    slot_count hR hadm h9 hm (by native_decide) h16, slot_count hR hadm h9 hm (by native_decide) h15,
     fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
   · apply UInt64.toBitVec_inj.mp
     rw [show st'.regs.X0 = st'.regs.getXReg .X0 from rfl, hm.regs _ _ h0, ptr_zero_eval]
@@ -167,15 +167,15 @@ theorem r15_of {m st : MachineData} (hR : RodataAt m 0)
   · obtain ⟨a, b⟩ := h9.l3 h
     exact ⟨by rw [show st'.regs.X12 = st'.regs.getXReg .X12 from rfl, h12]; exact a,
       by rw [show st'.regs.X8 = st'.regs.getXReg .X8 from rfl, h8]; exact b,
-      slot_count hR hadm h9 hm (by decide) (h3 h)⟩
+      slot_count hR hadm h9 hm (by native_decide) (h3 h)⟩
   · obtain ⟨a, b⟩ := h9.l4 h
     exact ⟨by rw [show st'.regs.X14 = st'.regs.getXReg .X14 from rfl, h14]; exact a,
       by rw [show st'.regs.X9 = st'.regs.getXReg .X9 from rfl, h9']; exact b,
-      slot_count hR hadm h9 hm (by decide) (h4 h)⟩
+      slot_count hR hadm h9 hm (by native_decide) (h4 h)⟩
   · obtain ⟨a, b⟩ := h9.l5 h
     exact ⟨by rw [show st'.regs.X11 = st'.regs.getXReg .X11 from rfl, h11]; exact a,
       by rw [show st'.regs.X10 = st'.regs.getXReg .X10 from rfl, h10]; exact b,
-      slot_count hR hadm h9 hm (by decide) (h5 h)⟩
+      slot_count hR hadm h9 hm (by native_decide) (h5 h)⟩
 
 /-- **`b9` to `b17`**: from `b9` to `b15`, the query counts loaded. -/
 theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
@@ -214,7 +214,7 @@ theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
       ⟨qtRow_eval h9.x16, trivial⟩
   have hx13 : ((envB m st.data).regs .X13).toNat = nOf m.regs.X1.toNat := h9.x13
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf hpc hm9 fun s1 hm1 hpc1 ↦ ?_
-  have c9 := pc_cond hpc1 (x13_not_eval hx13 (by omega) (by omega) 2 (by decide))
+  have c9 := pc_cond hpc1 (x13_not_eval hx13 (by omega) (by omega) 2 (by native_decide))
   by_cases n3 : nOf m.regs.X1.toNat = 3
   · simp only [n3, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at c9
     rw [NativeRustcVmArm.Vm.Ladder.b9_length, NativeRustcVmArm.Vm.Ladder.b9Length] at c9
@@ -230,14 +230,14 @@ theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
       hm3 fun s4 hm4 hpc4 ↦ ?_
     simp only [PcOk] at hpc4
     rw [NativeRustcVmArm.Vm.Ladder.b14_length, NativeRustcVmArm.Vm.Ladder.b14Length] at hpc4
-    exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by decide) rfl rfl rfl rfl rfl rfl rfl
+    exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by native_decide) rfl rfl rfl rfl rfl rfl rfl
       (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega))
-      (by decide))
+      (by native_decide))
   · simp only [n3, decide_false, Bool.not_false, ↓reduceIte] at c9
     rw [hp.label (j := NativeRustcVmArm.Vm.Ladder.b12Offset) NativeRustcVmArm.Vm.Ladder.label_12_at] at c9
     refine exec_at (infix_of b12_in_code (by simp [b12]) hp) (exec_after run_b9 run_b12) hwf c9 hm1
       fun s2 hm2 hpc2 ↦ ?_
-    have c12 := pc_cond hpc2 (x13_not_eval hx13 (by omega) (by omega) 3 (by decide))
+    have c12 := pc_cond hpc2 (x13_not_eval hx13 (by omega) (by omega) 3 (by native_decide))
     by_cases n4 : nOf m.regs.X1.toNat = 4
     · simp only [n4, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at c12
       rw [NativeRustcVmArm.Vm.Ladder.b12_length, NativeRustcVmArm.Vm.Ladder.b12Length] at c12
@@ -249,14 +249,14 @@ theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
         hpc3 hm3 fun s4 hm4 hpc4 ↦ ?_
       simp only [PcOk] at hpc4
       rw [NativeRustcVmArm.Vm.Ladder.b14_length, NativeRustcVmArm.Vm.Ladder.b14Length] at hpc4
-      exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by decide) rfl rfl rfl rfl rfl rfl rfl
-        (fun _ ↦ rfl) (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)) (by decide))
+      exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by native_decide) rfl rfl rfl rfl rfl rfl rfl
+        (fun _ ↦ rfl) (fun h ↦ absurd h (by omega)) (fun h ↦ absurd h (by omega)) (by native_decide))
     · simp only [show (nOf m.regs.X1.toNat = 3 + 1) = False from propext ⟨fun h ↦ n4 h, False.elim⟩,
         decide_false, Bool.not_false, ↓reduceIte] at c12
       rw [hp.label (j := NativeRustcVmArm.Vm.Ladder.b16Offset) NativeRustcVmArm.Vm.Ladder.label_16_at] at c12
       refine exec_at (infix_of b16_in_code (by simp [b16]) hp) (exec_after run_b12 run_b16) hwf
         c12 hm2 fun s3 hm3 hpc3 ↦ ?_
-      have c16 := pc_cond hpc3 (x13_eval hx13 (by omega) (by omega) 4 (by decide))
+      have c16 := pc_cond hpc3 (x13_eval hx13 (by omega) (by omega) 4 (by native_decide))
       by_cases n5 : nOf m.regs.X1.toNat = 5
       · simp only [n5, decide_true, ↓reduceIte] at c16
         rw [hp.label (j := NativeRustcVmArm.Vm.Ladder.b14Offset) NativeRustcVmArm.Vm.Ladder.label_14_at] at c16
@@ -264,8 +264,8 @@ theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
           c16 hm3 fun s4 hm4 hpc4 ↦ ?_
         simp only [PcOk] at hpc4
         rw [NativeRustcVmArm.Vm.Ladder.b14_length, NativeRustcVmArm.Vm.Ladder.b14Length] at hpc4
-        exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by decide) rfl rfl rfl rfl rfl rfl rfl
-          (fun _ ↦ rfl) (fun _ ↦ rfl) (fun h ↦ absurd h (by omega)) (by decide))
+        exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by native_decide) rfl rfl rfl rfl rfl rfl rfl
+          (fun _ ↦ rfl) (fun _ ↦ rfl) (fun h ↦ absurd h (by omega)) (by native_decide))
       · simp only [show (nOf m.regs.X1.toNat = 4 + 1) = False from propext ⟨fun h ↦ n5 h, False.elim⟩,
           decide_false, Bool.false_eq_true, ↓reduceIte] at c16
         rw [NativeRustcVmArm.Vm.Ladder.b16_length, NativeRustcVmArm.Vm.Ladder.b16Length] at c16
@@ -273,8 +273,8 @@ theorem mid (hp : Placed code k) {m : MachineData} (hR : RodataAt m 0)
           c16 hm3 fun s4 hm4 hpc4 ↦ ?_
         simp only [PcOk] at hpc4
         rw [hp.label (j := NativeRustcVmArm.Vm.Ladder.b15Offset) NativeRustcVmArm.Vm.Ladder.label_15_at] at hpc4
-        exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by decide) rfl rfl rfl rfl rfl rfl rfl
-          (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) (by decide))
+        exact cont s4 hpc4 (r15_of hR hadm h9 hwf hm9 hm4 (by native_decide) rfl rfl rfl rfl rfl rfl rfl
+          (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) (by native_decide))
 
 end
 

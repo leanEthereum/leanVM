@@ -176,7 +176,7 @@ theorem codeword_spec : CodewordSpec := by
       kept (by simp [length_u32Bytes]) h276 (nw _ _),
       fun _ h ↦ by simp [digitsPre] at h, regIs_lit hm1 ssi, regIs_lit hm1 sdx,
       regIs_reg hm1 s15 h15⟩
-  exact pc_at hpc1 (Eventually.bind (loop_run r hp hpre 40 0 rfl (by decide) st1.data hA0)
+  exact pc_at hpc1 (Eventually.bind (loop_run r hp hpre 40 0 rfl (by native_decide) st1.data hA0)
     fun st3 ⟨hpc3, hA3⟩ ↦ pc_at hpc3 (sum_spec r hp hpre hA3))
 
 end

@@ -30,7 +30,7 @@ private theorem epilogue (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st 
     Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = reg st.data .rax) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
-  refine exec_at (Transcript.infix_of b18_in_code (by decide) hp) run_b18 hwf
+  refine exec_at (Transcript.infix_of b18_in_code (by native_decide) hp) run_b18 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_13_at)) hb.mid fun d hm hret ↦ .done _ ?_
   obtain ⟨he, hmem, hax⟩ := epi_ok
   have hm' : Match (frameEnv m st.data 144 []) (after b18 midS) d.data := after_eq run_b18 ▸ hm
@@ -70,14 +70,14 @@ theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineS
     (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
     Eventually (step1 Host.exe) (Post a s0 m) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
-  refine exec_at (Transcript.infix_of b16_in_code (by decide) hp) run_b16 hwf
+  refine exec_at (Transcript.infix_of b16_in_code (by native_decide) hp) run_b16 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_14_at)) hb.mid fun d hm hnext ↦ ?_
   have hm' : Match (frameEnv m st.data 144 []) (after b16 midS) d.data := after_eq run_b16 ▸ hm
-  have hmem : (after b16 midS).mem = [] := by decide +kernel
+  have hmem : (after b16 midS).mem = [] := by native_decide
   have hd := hm'.dmem_eq hwf hmem
-  have hb' := hb.block (context h) hwf hm' (by decide +kernel) slots_le (fun q hw ↦ by
+  have hb' := hb.block (context h) hwf hm' (by native_decide) slots_le (fun q hw ↦ by
     obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)
-  have hax : (after b16 midS).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by decide +kernel
+  have hax : (after b16 midS).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by native_decide
   have ha : reg d.data .rax = BinOp.apply .merge .W8 (reg st.data .rax) 1#64 := hm'.regs _ _ hax
   exact returnSuccess hp h hnext hb' (ha ▸ mergeAlOne _) (hd ▸ hbuf)
     (hd ▸ hts) hmodel
@@ -89,14 +89,14 @@ theorem returnFull (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Mach
     Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
       Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = 0#64) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
-  refine exec_at (Transcript.infix_of b17_in_code (by decide) hp) run_b17 hwf
+  refine exec_at (Transcript.infix_of b17_in_code (by native_decide) hp) run_b17 hwf
     (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_12_at)) hb.mid fun d hm hnext ↦ ?_
   have hm' : Match (frameEnv m st.data 144 []) (after b17 midS) d.data := after_eq run_b17 ▸ hm
-  have hmem : (after b17 midS).mem = [] := by decide +kernel
+  have hmem : (after b17 midS).mem = [] := by native_decide
   have hd := hm'.dmem_eq hwf hmem
-  have hb' := hb.block (context h) hwf hm' (by decide +kernel) slots_le (fun q hw ↦ by
+  have hb' := hb.block (context h) hwf hm' (by native_decide) slots_le (fun q hw ↦ by
     obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)
-  have hax : (after b17 midS).reg .rax = some (.lit 0) := by decide +kernel
+  have hax : (after b17 midS).reg .rax = some (.lit 0) := by native_decide
   have htarget : d.pc = Labels.label label_13 := by
     simp only [PcOk] at hnext
     rw [hnext, Nat.add_assoc, b17_next]

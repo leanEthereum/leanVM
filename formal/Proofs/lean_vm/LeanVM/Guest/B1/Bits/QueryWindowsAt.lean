@@ -163,7 +163,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   have hlow7 : ∀ i < 256, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦
     hlow i (lt_of_lt_of_le hi (by
       calc 256 = 2 ^ 8 := rfl
-        _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk))
+        _ ≤ 2 ^ k := Nat.pow_le_pow_right (by native_decide) hk))
   have hrunF : FrameRun rd run (192 / d * qwN d cd) (qwRunW d cd w) := by
     refine ⟨ofK_isInK _, fun i hi v hv ↦ ?_⟩
     have h := (hR _ (List.mem_singleton_self _) i (by simpa [qwRunList] using hi)).2

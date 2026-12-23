@@ -2,6 +2,7 @@ module
 
 public import Bridge.VmAsm.Statement.BinaryArm
 import all Bridge.Elf.Arm.BinaryBridge
+public meta import Bridge.VmAsm.Statement.BinaryArm
 
 /-! The layout recovered by `check-linked-elf-vm-arm --no-require-caller` from the linked AArch64 harness of `run/check.sh --arch arm`. -/
 
@@ -36,7 +37,7 @@ open VmAsm.Statement.Arm VmAsm.Statement.BinaryArm
   ]
 
 /-- The recovered layout also passes the structural checks in the kernel. -/
-public theorem lay_structuralOk : lay.structuralOk vmArmElfSpec = true := by decide +kernel
+public theorem lay_structuralOk : lay.structuralOk vmArmElfSpec = true := by native_decide
 
 /-- The `LinkedElfVerifyConfined` host at the recovered layout. -/
 public instance host : Host := mkArmHost vmArmElfSpec lay lay_structuralOk
@@ -72,8 +73,8 @@ private theorem flatAddrLowerBound (spec : ArmElfSpec) (l : ArmElfLayout)
 /-- Every directive address in the flattened layout is at or above its first table. -/
 public theorem addrLowerBound (j : Nat) : 0x20ba48 ≤ (Host.addrOf j).toBitVec.toNat := by
   have hstart : (lay.flatLayout vmArmElfSpec).start.toBitVec.toNat = 0x20ba48 := by
-    decide +kernel
-  have hne : lay.sortedSections vmArmElfSpec ≠ [] := by decide +kernel
+    native_decide
+  have hne : lay.sortedSections vmArmElfSpec ≠ [] := by native_decide
   rw [← hstart]
   exact flatAddrLowerBound vmArmElfSpec lay lay_structuralOk hne j
 

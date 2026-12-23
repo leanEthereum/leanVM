@@ -173,7 +173,7 @@ theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_p
   obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
-    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
+    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by native_decide) rfl (.n (val% «certify_placement» "g_squares"))
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
@@ -212,13 +212,13 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
     rw [hbody, holdsList_append, holdsList_noRet _ B1.Tables.cpPre_noRet] at hb
     have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
-      (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
+      (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by native_decide) rfl (.n (val% «certify_placement» "g_squares"))
         (by rw [hps]; rfl)).1
     have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
     obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco
-    have hranks : CoreMode.cpRanks = (List.range 9).map B1.Tables.cpRB := by decide
+    have hranks : CoreMode.cpRanks = (List.range 9).map B1.Tables.cpRB := by native_decide
     refine ⟨⟨[(val% «certify_placement» "group_base", 1), (B1.Tables.cpRB r0, 1)], 0⟩, ?_, ?_⟩
     · rw [hranks, List.map_map]
       exact List.mem_map.mpr ⟨r0, List.mem_range.mpr hr0, rfl⟩

@@ -11,6 +11,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateGrind.Names
 public import NativeRustcVmX64.Got
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
+public meta import NativeRustcVm.Transcript.Rep
 
 /-!
 # Calls from a frame holding a `TState` (x86-64)
@@ -81,7 +82,7 @@ theorem TCtx.h8 (c : TCtx m0 F N t a outs) : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := 
 /-- The Keccak constants are one of the verifier's already protected read-only items. -/
 theorem rc_mem_rodata : (rcAddr, 192) ∈ rodataAreas := by
   change (rodataAddr .keccakRC, NativeRustcVm.Data.Item.bytes .keccakRC |>.length) ∈ rodataAreas
-  exact List.mem_map.mpr ⟨.keccakRC, by decide, rfl⟩
+  exact List.mem_map.mpr ⟨.keccakRC, by native_decide, rfl⟩
 
 /-- Calls preserve the loader bytes and protect only subranges of existing areas. -/
 theorem TCtx.got_callee (c : TCtx m0 F N t a outs) {d : MachineData} {n : Nat}
@@ -450,7 +451,7 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
   have hLf {q} (hq : InRange (off (stackBelow m0 F) ob) 24 q) :
       InRange (stackBelow m0 F) F q :=
     Transcript.inRange_of_off (N := F) (by unfold NativeRustcVm.NoWrap; omega) hob hq
-  have hsle : spongeBytes ≤ tstateBytes := by decide
+  have hsle : spongeBytes ≤ tstateBytes := by native_decide
   refine call0 c h1.fr h1.same hsl hle (hsq s.sponge)
     (Lf := InRange (off (stackBelow m0 F) ob) 24)
     (fun m' hq ↦ ⟨hq.2.2.2, SameOutside.mono hq.2.2.1 fun q hq ↦ ?_⟩)

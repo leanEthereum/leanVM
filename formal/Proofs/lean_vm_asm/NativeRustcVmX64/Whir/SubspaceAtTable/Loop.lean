@@ -117,8 +117,8 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) ∧ Done m0 s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) ∧ Inv m0 (i + 1) s.data ∧ i + 1 < nOf m0)) st := by
   obtain ⟨hS, hn31, htin, houtin, hap, _⟩ := hpre
-  have hF : 336 ≤ subspaceAtTableStack := by decide
-  have hle : 336 + kmulStack ≤ subspaceAtTableStack := by decide
+  have hF : 336 ≤ subspaceAtTableStack := by native_decide
+  have hle : 336 + kmulStack ≤ subspaceAtTableStack := by native_decide
   have hn : nOf m0 ≤ 31 := hn31
   have hnn : nOf m0 = (reg m0 .rdx).toNat := rfl
   have hout := out_one houtin
@@ -127,7 +127,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
   have hi' : i < (tbOf m0).size := by omega
   have hfr := hI.fr
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS hF
-  have hL : 288 ≤ 336 := by decide
+  have hL : 288 ≤ 336 := by native_decide
   -- the words in the frame, kept by a block writing below offset 8 and a callee
   have keep : ∀ {d d1 d2 : MachineData} {env : Env} {S₁ : SState} {o : Nat} {bs : List UInt8},
       Match env S₁ d1 → env.WF → env.regions[0]? = some (stackBelow m0 336, 336 + 8) →
@@ -220,12 +220,12 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
   refine exec_at (hb4 hp).1 run_b4a hwf4 (by intro l h; cases h) hpc2' hm4 fun st3 hm5 hpc3 ↦ ?_
   obtain ⟨hk5, hw5⟩ := after_eq run_b4a ▸ b4a_write
   have hfr3 := hfr2.of_write hm4 hm5 hwf4 rfl hk5 (r := 0) rfl le_rfl hw5
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 288) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 288) (by native_decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso3 := same_region_le hm5 hwf4 (r := 0) rfl le_rfl hw5
   have hv : NativeRustcVm.WordAt st3.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 (40 + 8 * i))
       (kmul (atAfter (tbOf m0) (xOf m0) i).2 ((tbOf m0)[i]'hi').2) := by
-    have := wordAt_of_write hm5 (r := 0) (o := 0) rfl (by decide) (v := .reg .rax) (by decide)
+    have := wordAt_of_write hm5 (r := 0) (o := 0) rfl (by native_decide) (v := .reg .rax) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     have e : UInt64.ofBitVec ((Sym.reg .rax).eval (Env.ofMachine st2.data
         [(stackBelow m0 336 + BitVec.ofNat 64 (40 + 8 * i), 8)])) =
@@ -260,7 +260,7 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
     fun st4 hm6 hpc4 ↦ ?_
   obtain ⟨hk6, hsp6, hw6⟩ := after_eq run_b4b ▸ b4b_call
   have hrsp4 := rsp_call hm6 hsp6
-  have hleq : 336 + ksquareStack ≤ subspaceAtTableStack := by decide
+  have hleq : 336 + ksquareStack ≤ subspaceAtTableStack := by native_decide
   refine Frame.call hksq hfr3 hS hleq hL hsl hout hwf5 hfr3.mid_match hm6 hpc4 hk6 hsp6
     (fun w hw ↦ ⟨(hw6 w hw).1, by have := (hw6 w hw).2; omega⟩)
     (stackOk_callee hS (fun p h ↦ hm6.kept hwf5 p (hfr3.kept p h)) hrsp4 hleq)

@@ -263,7 +263,7 @@ theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     simp only [l5HPre, l5Pre, l5Tail, List.cons_append, List.nil_append, List.filterMap_cons, Stmt.callS,
       List.filterMap_nil, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hcm
     rcases hcm with rfl | rfl | rfl | rfl
-    all_goals try (exact absurd hf (by decide))
+    all_goals try (exact absurd hf (by native_decide))
     simp only [decide_eq_true_eq] at ht
     rw [e53, e52, e51, h0, h1] at ht
     have := gen_succ_add_ne ht
@@ -336,7 +336,7 @@ def mHAtoms : List Atom := [
   .mul (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~2")), .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")),
   .const (.n (val% «main» "s53#0")) (word 1 0), .add (.n (val% «main» "s53#1")) (.n (val% «main» "s53#0")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s53#2")) (word 1 0)]
 
-theorem mHAtoms_mem : ∀ a ∈ mHAtoms, a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid := by decide +kernel
+theorem mHAtoms_mem : ∀ a ∈ mHAtoms, a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid := by native_decide
 
 theorem mEvs_atom {σ : Val} {a : Atom} (h : a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid) :
     Ev.atom a ∈ mEvs σ := by

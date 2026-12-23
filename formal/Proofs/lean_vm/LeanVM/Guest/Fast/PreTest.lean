@@ -196,7 +196,7 @@ theorem twoPowScan_iff (w : ℕ) : ∀ (e m : ℕ), twoPowScan w e m = true ↔ 
       · left; rw [h, Nat.add_zero]
       · right; exact ⟨k, by omega, by rw [h]; ring_nf⟩
 
-theorem gLanes_take : gLanes.take 34 = (List.range 34).map (2 ^ ·) := by decide +kernel
+theorem gLanes_take : gLanes.take 34 = (List.range 34).map (2 ^ ·) := by native_decide
 
 /-- **The lane of `g^k` is `2^k`**, `k < 34`. -/
 theorem lane_gpow {k : ℕ} (hk : k < 34) : (addressOfIndex k).lane.toNat = 2 ^ k := by

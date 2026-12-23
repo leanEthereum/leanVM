@@ -235,10 +235,10 @@ theorem eOfNat192_xor (a b : ℕ) : eOfNat192 (a ^^^ b) = eOfNat192 a + eOfNat19
 
 theorem eOfNat192_of_lt {n : ℕ} (h : n < 2 ^ 64) : eOfNat192 n = eOfNat n := by
   rw [eOfNat192, eOfNat_eq_ofLimbs, Nat.div_eq_of_lt h,
-    Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) (by decide)))]
+    Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by native_decide) (by native_decide)))]
   rfl
 
-theorem eOfNat192_zero : eOfNat192 0 = 0 := by rw [eOfNat192_of_lt (by decide), eOfNat_zero]
+theorem eOfNat192_zero : eOfNat192 0 = 0 := by rw [eOfNat192_of_lt (by native_decide), eOfNat_zero]
 
 /-- `eToNat` reads the bit pattern back, modulo `2^192`. -/
 theorem eToNat_eOfNat192 (n : ℕ) : eToNat (eOfNat192 n) = n % 2 ^ 192 := by
@@ -263,7 +263,7 @@ theorem eOfNat192_eToNat (x : E) : eOfNat192 (eToNat x) = x := by
 
 /-- Below the first limb, a coordinate basis vector is `E(2^i)`. -/
 theorem coordBasis_of_lt {i : ℕ} (h : i < 64) : coordBasis i = eOfNat (2 ^ i) :=
-  eOfNat192_of_lt (Nat.pow_lt_pow_right (by decide) h)
+  eOfNat192_of_lt (Nat.pow_lt_pow_right (by native_decide) h)
 
 /-- Disjoint bits: a multiple of `2^s` and a value below `2^s` XOR to their sum. -/
 theorem two_pow_mul_xor {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ^^^ r = 2 ^ s * q + r := by
@@ -273,7 +273,7 @@ theorem two_pow_mul_xor {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ^^^ r = 2 ^ s
   by_cases hj : j < s
   · have : ¬ s ≤ j := by omega
     simp [hj, this]
-  · simp [hj, Nat.testBit_lt_two_pow (lt_of_lt_of_le hr (Nat.pow_le_pow_right (by decide)
+  · simp [hj, Nat.testBit_lt_two_pow (lt_of_lt_of_le hr (Nat.pow_le_pow_right (by native_decide)
       (Nat.le_of_not_lt hj)))]
     omega
 
@@ -285,7 +285,7 @@ theorem two_pow_mul_or {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ||| r = 2 ^ s 
   by_cases hj : j < s
   · have : ¬ s ≤ j := by omega
     simp [hj, this]
-  · simp [hj, Nat.testBit_lt_two_pow (lt_of_lt_of_le hr (Nat.pow_le_pow_right (by decide)
+  · simp [hj, Nat.testBit_lt_two_pow (lt_of_lt_of_le hr (Nat.pow_le_pow_right (by native_decide)
       (Nat.le_of_not_lt hj)))]
     omega
 
@@ -341,7 +341,7 @@ theorem coordBasis_mul_eOfNat {i v : ℕ} (hi : i < 192) (h : 2 ^ (i % 64) * v <
     rw [coordBasis_of_lt h0, eOfNat_two_pow_mul h, eOfNat192_of_lt h]
   · obtain ⟨a, rfl⟩ : ∃ a, i = 64 + a := ⟨i - 64, by omega⟩
     rw [show (64 + a) % 64 = a by omega] at h
-    have ha : 2 ^ a < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+    have ha : 2 ^ a < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) (by omega)
     rw [coordBasis, pow_add, eOfNat192_two_pow_64_mul ha, eOfNat, ofLimbs_mul_ofK, Nat.mul_assoc,
       eOfNat192_two_pow_64_mul h, ofBits_two_pow_mul h]
     simp

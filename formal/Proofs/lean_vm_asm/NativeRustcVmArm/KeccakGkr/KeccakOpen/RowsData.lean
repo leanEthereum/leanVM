@@ -69,14 +69,14 @@ theorem rows_sub_ok {r : Region} {d : DataMem} {o n : Nat} (h : r.Ok d) (hle : o
 /-- The two scratch regions are disjoint. -/
 theorem eq_rows_apart (h : KeccakOpenPre a s inst first claim iw m0) :
     Apart (eqR m0).addr (eqR m0).size (rowsR m0).addr (rowsR m0).size :=
-  Areas.apart_ws (pre_areas h) (i := 2) (j := 3) (by show 2 < 4; decide)
-    (by show 3 < 4; decide) (by decide)
+  Areas.apart_ws (pre_areas h) (i := 2) (j := 3) (by show 2 < 4; native_decide)
+    (by show 3 < 4; native_decide) (by native_decide)
 
 /-- The output buffer and the slot kernel are disjoint. -/
 theorem out_eq_apart (h : KeccakOpenPre a s inst first claim iw m0) :
     Apart (outR m0).addr (outR m0).size (eqR m0).addr (eqR m0).size :=
-  Areas.apart_ws (pre_areas h) (i := 1) (j := 2) (by show 1 < 4; decide)
-    (by show 2 < 4; decide) (by decide)
+  Areas.apart_ws (pre_areas h) (i := 1) (j := 2) (by show 1 < 4; native_decide)
+    (by show 2 < 4; native_decide) (by native_decide)
 
 /-- A nonempty slice of a region disjoint from the opening stack is disjoint from a callee's. -/
 theorem rows_slice_stack (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
@@ -86,7 +86,7 @@ theorem rows_slice_stack (h : KeccakOpenPre a s inst first claim iw m0) (hb : Bo
     Apart (off r.addr o) n (stackBelow st C) C := by
   apply hb.apart_callee h.1 hC
   have hp := Apart.sub (o' := 0) (n' := keccakOpenStack) ha hok.2 (noWrap_stackBelow h.1)
-    hle (Nat.zero_add _).le hn (by decide)
+    hle (Nat.zero_add _).le hn (by native_decide)
   rwa [NativeRustcVm.addr_add_zero] at hp
 
 omit [Labels] in
@@ -131,12 +131,12 @@ theorem row_local (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 s
   have hw' := (frame_ok h.1 frame_le).2.1
   have hwrite (q : BitVec 64) (hq : Written (Env.ofMachine st ((fbA m0, 448) :: rs)) S q) :
       InRange (fbA m0) 352 q :=
-    Written.inRange_le (r := 0) rfl hw' (by decide) hw hq
-  refine ⟨hb.write_local (lo := 352) h.1 frame_le slots_le (by decide)
+    Written.inRange_le (r := 0) rfl hw' (by native_decide) hw hq
+  refine ⟨hb.write_local (lo := 352) h.1 frame_le slots_le (by native_decide)
     (wsOff_of_areas (pre_areas h) h.1) hm₀ hm hwf rfl all_slots hregs
     (fun q hq ↦ Or.inr (hwrite q hq)), ?_⟩
   exact fun q hn ↦ hm.sameOutside hwf q fun hq ↦ hn
-    (local_inStack h.1 frame_le (by decide) (hwrite q hq))
+    (local_inStack h.1 frame_le (by native_decide) (hwrite q hq))
 
 /-- A scratch-writing subcall preserves the opening body and affects only row-setup memory. -/
 theorem row_call_frame (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
@@ -172,19 +172,19 @@ theorem row_keep_live (h : KeccakOpenPre a s inst first claim iw m0)
     · exact NativeRustcVm.Apart.not_inRange heq hn he hq hw
     · exact NativeRustcVm.Apart.not_inRange hrows hn hr hq hw
   have htMiss := miss (r := tsR m0) ht.footprint.1.2 (Areas.apart_stack ha mem_ts)
-    (Areas.apart_ws ha (i := 0) (j := 2) (by show 0 < 4; decide) (by show 2 < 4; decide) (by decide))
-    (Areas.apart_ws ha (i := 0) (j := 3) (by show 0 < 4; decide) (by show 3 < 4; decide) (by decide))
+    (Areas.apart_ws ha (i := 0) (j := 2) (by show 0 < 4; native_decide) (by show 2 < 4; native_decide) (by native_decide))
+    (Areas.apart_ws ha (i := 0) (j := 3) (by show 0 < 4; native_decide) (by show 3 < 4; native_decide) (by native_decide))
   have haMem : a ∈ rsOf a inst.size m0 := by simp
   have haMiss := miss ht.footprint.2.1.2 (Areas.stack_rs ha haMem).symm
     (Areas.apart_rs ha mem_eq haMem).symm (Areas.apart_rs ha mem_rows haMem).symm
   have hoNo := (Areas.ok ha (Or.inl mem_out)).2
   have hoMiss := miss (r := outR m0) hoNo (Areas.apart_stack ha mem_out) (out_eq_apart h)
-    (Areas.apart_ws ha (i := 1) (j := 3) (by show 1 < 4; decide) (by show 3 < 4; decide) (by decide))
+    (Areas.apart_ws ha (i := 1) (j := 3) (by show 1 < 4; native_decide) (by show 3 < 4; native_decide) (by native_decide))
   refine ⟨ht.frame hk (fun q hq ↦ ⟨fun hp ↦ htMiss q hp hq, fun hp ↦ haMiss q hp hq⟩) hs,
     NativeRustcVm.Top.KeccakOutAt.of_same ho ?_⟩
   intro i hi
   apply hs
-  exact hoMiss _ (NativeRustcVm.inRange_add hi (by show outBytes ≤ 2 ^ 64; decide))
+  exact hoMiss _ (NativeRustcVm.inRange_add hi (by show outBytes ≤ 2 ^ 64; native_decide))
 
 /-- Preserve a 64-element scratch buffer when stack writes or separate scratch updates occur. -/
 theorem row_keep_64 (h : KeccakOpenPre a s inst first claim iw m0)

@@ -31,8 +31,8 @@ theorem exit14 (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {d 
       (∀ x s', R heights forms m0 s = some (x, s') → TableEvalsAt d'.dmem (ev m0) x.2) ∧
       NextAt d'.dmem (tA m0) a (R heights forms m0 s)) :
     Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset)⟩ := by
-  have hepi : EpiOk 272 slots S14 = true := by decide +kernel
-  have hmem : S14.mem = [] := by decide +kernel
+  have hepi : EpiOk 272 slots S14 = true := by native_decide
+  have hmem : S14.mem = [] := by native_decide
   refine Bd.done (st := ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b14Offset)⟩) hb (Pre.stack h) (by rw [N_eq]; omega)
     (infix_of b14_in_code (by simp [b14]) hp) exit_b14 rfl
     (match_body hb ⟨rfl, trivial⟩ trivial) hepi hmem fun st' hpc hrsp hsv hd ↦ ?_
@@ -94,9 +94,9 @@ theorem exit_none (hp : Placed code k) (h : TableTermsPre a s heights forms m0) 
   obtain ⟨hwf, hm⟩ := out_env h hb hw
   refine exec_then (infix_of b13_in_code (by simp [b13]) hp) exit_b13 hwf nofun hm
     fun st hm1 hpc ↦ ?_
-  have hmid : MidOk 272 8 slots S13 = true := by decide +kernel
-  have hW : WrOk S13 [1] = true := by decide +kernel
-  have w0 : WordW 1 0 (.lit 0) S13 := by decide +kernel
+  have hmid : MidOk 272 8 slots S13 = true := by native_decide
+  have hW : WrOk S13 [1] = true := by native_decide
+  have w0 : WordW 1 0 (.lit 0) S13 := by native_decide
   have hb1 := Bd.step hb (Pre.stack h) (by rw [N_eq]; omega) hwf hm1 hmid
     (fun p hp ↦ (slots_le p hp).2) hW fun r hr x hx q hq ↦ by
       simp only [List.mem_singleton] at hr
@@ -122,12 +122,12 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   obtain ⟨hwf, hm⟩ := out_env h H.bd (fun p hp ↦ H.fw p (List.mem_append_left _ hp))
   refine exec_then (infix_of b12_in_code (by simp [b12]) hp) exit_b12 hwf nofun hm
     fun st hm1 hpc ↦ ?_
-  have hmid : MidOk 272 8 slots S12 = true := by decide +kernel
-  have hW : WrOk S12 [1] = true := by decide +kernel
-  have l0 : WordW 1 0 (.lit 1) S12 := by decide +kernel
-  have l8 : WordW 1 8 (.reg .rdi) S12 := by decide +kernel
-  have l16 : WordW 1 16 (.reg .rdx) S12 := by decide +kernel
-  have l24 : WordW 1 24 (.reg .rcx) S12 := by decide +kernel
+  have hmid : MidOk 272 8 slots S12 = true := by native_decide
+  have hW : WrOk S12 [1] = true := by native_decide
+  have l0 : WordW 1 0 (.lit 1) S12 := by native_decide
+  have l8 : WordW 1 8 (.reg .rdi) S12 := by native_decide
+  have l16 : WordW 1 16 (.reg .rdx) S12 := by native_decide
+  have l24 : WordW 1 24 (.reg .rcx) S12 := by native_decide
   have hb1 := Bd.step H.bd (Pre.stack h) (by rw [N_eq]; omega) hwf hm1 hmid
     (fun p hp ↦ (slots_le p hp).2) hW fun r hr x hx q hq ↦ by
       simp only [List.mem_singleton] at hr
@@ -154,8 +154,8 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     have hs := kev.sub (o := 4024 * j) (k := 4024)
       (by rw [tableEvals_size_eq]; omega)
     have he := H.evs j hj
-    exact ⟨BufEWAt.of_same he.1 hs (by decide),
-      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 3296) (by decide)) (by decide)⟩
+    exact ⟨BufEWAt.of_same he.1 hs (by native_decide),
+      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 3296) (by native_decide)) (by native_decide)⟩
   · cases h'
     exact kts H.ts
 

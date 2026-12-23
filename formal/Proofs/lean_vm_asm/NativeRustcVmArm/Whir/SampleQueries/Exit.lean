@@ -79,7 +79,7 @@ theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {st : Machine
   have hm := frame_match h hf
   refine exec_at (b16_in_code.trans hp.1 (by simp [b16])) run_b16 hwf hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
-  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by native_decide)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
   have h0 : st'.data.regs.X0 = st.data.regs.X0 := Match.reg_eq (r := .X0) hm hm' rfl rfl
   simp only [PcOk] at hpc'

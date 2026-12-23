@@ -132,7 +132,7 @@ theorem exists_map_of_isInK {P : E[X]} {d : ℕ} (hP : P.natDegree ≤ d) (S : F
     · exact absurd rfl hi
     · simpa [IsInK] using this.1
     · simpa [IsInK] using this.2
-  exact ⟨L 0, by rw [hsplit, hvan 1 (by decide), hvan 2 (by decide), Polynomial.map_zero,
+  exact ⟨L 0, by rw [hsplit, hvan 1 (by native_decide), hvan 2 (by native_decide), Polynomial.map_zero,
     mul_zero, mul_zero, add_zero, add_zero]⟩
 
 end

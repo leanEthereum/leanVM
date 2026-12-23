@@ -25,15 +25,15 @@ private theorem exit_b42 : exec b42 body = some (out42, .ret (.load 0 2256 8)) :
   run_b42.trans (by unfold out42; rw [after_eq run_b42])
 
 private theorem ok_b42 : EpiOk 2256 slots out42 = true ∧ out42.mem = [] ∧
-    out42.reg .rax = some (.un .trunc .W32 (.reg .r15)) := by decide +kernel
+    out42.reg .rax = some (.un .trunc .W32 (.reg .r15)) := by native_decide
 
 private theorem exit_b41 : exec b41 body = some (out41, .fall) :=
   run_b41.trans (by unfold out41; rw [after_eq run_b41])
 
 private theorem ok_b41 : MidOk 2256 8 slots out41 = true ∧ out41.mem = [] ∧
-    out41.reg .r15 = some (.lit 0) := by decide +kernel
+    out41.reg .r15 = some (.lit 0) := by native_decide
 
-theorem body_some (r : Reg64) : (body.reg r).isSome = true := by cases r <;> decide
+theorem body_some (r : Reg64) : (body.reg r).isSome = true := by cases r <;> native_decide
 
 /-- A block whose registers are its start's leaves the machine's registers. -/
 theorem regs_same [Labels] {env : Env} {S : SState} {d d' : MachineData} (hm0 : Match env body d)
@@ -144,7 +144,7 @@ theorem got_rc (_c : Ctx a s level ba b w rounds m0) :
       b.1.toNat ≤ rcAddr.toNat ∧ rcAddr.toNat + 192 ≤ b.1.toNat + b.2 := by
   have hrc : (rcAddr, 192) ∈ rodataAreas := by
     change (rodataAddr .keccakRC, NativeRustcVm.Data.Item.bytes .keccakRC |>.length) ∈ rodataAreas
-    exact List.mem_map.mpr ⟨.keccakRC, by decide, rfl⟩
+    exact List.mem_map.mpr ⟨.keccakRC, by native_decide, rfl⟩
   exact ⟨(rcAddr, 192), by simp [hrc], le_rfl, le_rfl⟩
 
 end Ctx

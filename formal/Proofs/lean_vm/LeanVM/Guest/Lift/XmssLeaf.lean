@@ -67,7 +67,7 @@ theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.dr
     (pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0")).take
       (span% «main_loop2» "s3.i4:verify_lean_xmss.s0#0" "s5#0")) = true := by
   rw [← leafOkListT_eq segAtomK_eq]
-  decide +kernel
+  native_decide
 
 /-- What a walk of such statements loads: the claim's words at its pointer. -/
 theorem loads_seg {σ : Val} {es : List Ev} (h : ∀ e ∈ es, EvLeafOk segLoad e) :

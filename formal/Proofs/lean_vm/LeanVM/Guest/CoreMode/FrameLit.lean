@@ -85,7 +85,7 @@ macro_rules
       else
         `(set_option maxRecDepth 100000 in
           theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true :=
-            CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by rw [← CoreMode.FK.frameOkK.kc_eq]; decide +kernel))
+            CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by rw [← CoreMode.FK.frameOkK.kc_eq]; native_decide))
     `(noncomputable def $(fnDot k `envC) : Mode.Env := CoreMode.envOf [$(ms.map csig),*]
       noncomputable def $(fnDot k `funC) : Mode.Fun :=
         ⟨$(fnDot k `entry), $n, $(fnDot k `csig), .nil, $(fz.getD nil), .nil, $mainT, .nil⟩

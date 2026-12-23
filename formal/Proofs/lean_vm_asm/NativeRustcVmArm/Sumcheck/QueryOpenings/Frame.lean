@@ -4,6 +4,8 @@ public import NativeRustcVmArm.Sumcheck.QueryOpenings.Exec
 public import NativeRustcVmArm.Spec.Sumcheck
 public import NativeRustcVmArm.Transcript.Callee
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmArm.Spec.Sumcheck
+public meta import NativeRustcVmArm.Sumcheck.QueryOpenings.Exec
 
 /-! The frame and memory footprint of `TState::query_openings` on AArch64. -/
 
@@ -54,13 +56,13 @@ end
 
 public section
 
-@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
+@[simp] theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by native_decide
 
-theorem frame_le : frameBytes ≤ queryOpeningsStack := by decide
+theorem frame_le : frameBytes ≤ queryOpeningsStack := by native_decide
 
-theorem leaf_stack_le : keccak256WordsLeafStack ≤ queryOpeningsStack - frameBytes := by decide
+theorem leaf_stack_le : keccak256WordsLeafStack ≤ queryOpeningsStack - frameBytes := by native_decide
 
-theorem climb_stack_le : climbLevelStack ≤ queryOpeningsStack - frameBytes := by decide
+theorem climb_stack_le : climbLevelStack ≤ queryOpeningsStack - frameBytes := by native_decide
 
 variable [Labels] {a : Region} {s : TState} {Q : Array UInt64} {m0 d : MachineData}
 

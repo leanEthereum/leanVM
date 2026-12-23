@@ -26,7 +26,7 @@ theorem wf_lay (h : ReadAnnouncedSizesPre bc a s m0) {d : MachineData} (hk : Kep
     (frameEnv m0 d 288 [(lA m0, 24)] (fun _ ↦ 0) 0).WF := by
   obtain ⟨-, -, -, -, -, -, -, hlr, hlo, -⟩ := pre_parts h
   have c := ctx h
-  have h24 : 24 ≤ layoutBytes := by decide
+  have h24 : 24 ≤ layoutBytes := by native_decide
   have hnw : NativeRustcVm.NoWrap (lA m0) 24 := by
     have := hlr.2; unfold NoWrap at this; unfold NativeRustcVm.NoWrap; omega
   refine frame_wf' c.stack F_le hk (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)

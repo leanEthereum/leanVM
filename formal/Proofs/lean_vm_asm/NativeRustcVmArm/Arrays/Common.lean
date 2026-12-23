@@ -359,7 +359,7 @@ theorem find?_none {slots : List (Nat × XReg)} {r : XReg}
   intro hr
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   have := List.find?_eq_none.mp h p hp
-  exact absurd this (by cases p.2 <;> decide)
+  exact absurd this (by cases p.2 <;> native_decide)
 
 /-- **The epilogue**: run from a body with the frame as region 0, it restores the entry's
 callee-saved registers, X30 and SP. -/
@@ -633,7 +633,7 @@ theorem bit_eval (x y : BitVec 64) (hy : y.toNat < 64) :
   show (x >>> y.toNat).toNat &&& (1#64).toNat = _
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     show 1 % 2 ^ 64 = 1 from rfl, Nat.and_one_is_mod]
-  exact (Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide))).symm
+  exact (Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by native_decide)) (by native_decide))).symm
 
 /-- A branch on `x ≠ y` (`b.ne` after `cmp`), by the comparison. -/
 theorem pc_ne {pc a b : Int64} {x y : BitVec 64} {inst : Decidable ((!(x == y)) = true)}

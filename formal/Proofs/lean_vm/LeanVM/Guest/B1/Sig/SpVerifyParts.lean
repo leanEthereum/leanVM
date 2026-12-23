@@ -74,7 +74,7 @@ theorem verifyBytes_of {pk msg R fors L0 L1 L2 : HashInput} (hpk : pk.length = 4
       (valueBytes + forsTreeCount * (forsTreeHeight + 1) * valueBytes) = L0 ++ (L1 ++ L2) := by
     rw [← List.drop_drop, d0, List.drop_left' hf]
   unfold verifyBytes
-  rw [ite_eq_right (by rw [hpk, hm, hs]; decide)]
+  rw [ite_eq_right (by rw [hpk, hm, hs]; native_decide)]
   simp only [d1, List.drop_left' h0, List.take_left' h0, List.drop_left' h1, List.take_left' h1, t0, d0,
     List.take_left' hf, Id.run_bind, hd, hF, hl0, hl1, hl2]
   simp

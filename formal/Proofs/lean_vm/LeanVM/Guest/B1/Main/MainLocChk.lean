@@ -17,16 +17,16 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem mOrcStmts_ok : mOrcStmts.all (fun s => mFlatE.any (stmtEqb · s)) = true := by decide +kernel
+theorem mOrcStmts_ok : mOrcStmts.all (fun s => mFlatE.any (stmtEqb · s)) = true := by native_decide
 
 theorem mDefAtoms_ok : mDefAtoms.all (fun a => (atomsIn mFlatE).any (atomEqb a)) = true :=
-  all_any_of_allMatch' (kx := atomKey) (ky := atomKey) (d := 12) (by decide +kernel)
+  all_any_of_allMatch' (kx := atomKey) (ky := atomKey) (d := 12) (by native_decide)
 
-theorem mStores_eq : mStores = mStoresL := by decide +kernel
+theorem mStores_eq : mStores = mStoresL := by native_decide
 
 theorem mLeafC_ok : (List.range 23).all (fun k =>
     (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) (word 0 0)))) = true :=
-  all_any_of_allMatch' (kx := ((val% «main» "s61.t.s1.u0.s0#0") + ·)) (ky := atomKey) (d := 12) (by decide +kernel)
+  all_any_of_allMatch' (kx := ((val% «main» "s61.t.s1.u0.s0#0") + ·)) (ky := atomKey) (d := 12) (by native_decide)
 
 /-- Membership in `mStoresL`, a load compared field by field (`atomEqb`), not by `DecidableEq Atom`. -/
 def mStoreB : Atom → Bool
@@ -34,7 +34,7 @@ def mStoreB : Atom → Bool
   | _ => false
 
 theorem mStoresL_loads : mStoresL.all (fun a => match a with | .load .. => true | _ => false) = true := by
-  decide +kernel
+  native_decide
 
 theorem mStoreB_eq : (fun a => decide (a ∈ mStoresL)) = mStoreB := by
   funext a
@@ -77,7 +77,7 @@ theorem mStoresIn :
         [.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23] ∧
     (atomsIn mAgg).filter (fun a => decide (a ∈ mStoresL)) = [] := by
   rw [mStoreB_eq, mStoreB_eqK]
-  decide +kernel
+  native_decide
 
 theorem mem_storesIn {P : List Stmt} {L : List Atom}
     (h : (atomsIn P).filter (fun a => decide (a ∈ mStoresL)) = L) {a : Atom} (ha : a ∈ atomsIn P)
@@ -87,14 +87,14 @@ theorem mem_storesIn {P : List Stmt} {L : List Atom}
   exact List.mem_filter.mpr ⟨ha, by simpa using hs⟩
 
 theorem mDaZC_ok : (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s47.e.s0#0")) (word 0 0))) = true ∧
-    (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s47.e.s1#0")) (word 0 0))) = true := by decide +kernel
+    (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s47.e.s1#0")) (word 0 0))) = true := by native_decide
 
 /-- The own DA claim's digest, its chain on `mDa`'s atoms but the stores. -/
 noncomputable def daSpec : ChainSpec := pairSpec (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low")) (.n (val% «main» "top[0]")) (noStores mDa)
 
 theorem daSpec_ok : daSpec.check (noStores mDa) = true ∧
     daSpec.lastOuts = [.n (val% «main» "s47.t.s3#0"), .n (val% «main» "s47.t.s3#0[1]")] := by
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B1.Main

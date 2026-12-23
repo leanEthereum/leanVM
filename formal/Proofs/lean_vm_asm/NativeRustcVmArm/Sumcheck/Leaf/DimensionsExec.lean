@@ -56,7 +56,7 @@ public theorem ok_b1 : MidOk slots (after b1 rowsS) = true ∧ (after b1 rowsS).
     (after b1 rowsS).reg .X25 = some (firstIndex (.reg .X29)) ∧
     (after b1 rowsS).reg .X27 = some (.load 1 8 8) ∧
     (after b1 rowsS).reg .X23 = some (.ptr 1 0) ∧
-    Keep (after b1 rowsS) [.X20, .X21, .X22, .X29] := by decide +kernel
+    Keep (after b1 rowsS) [.X20, .X21, .X22, .X29] := by native_decide
 
 public theorem exit_b2 : exec b2 rowsS = some (after b2 rowsS,
     .cond (.bit .W32 shortFlag 0) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_148) :=
@@ -65,13 +65,13 @@ public theorem exit_b2 : exec b2 rowsS = some (after b2 rowsS,
 public theorem ok_b2 : MidOk slots (after b2 rowsS) = true ∧ (after b2 rowsS).mem = [] ∧
     (after b2 rowsS).reg .X9 = some startOff ∧ (after b2 rowsS).reg .X10 = some endOff ∧
     (after b2 rowsS).reg .X23 = some (.load 1 0 8) ∧ (after b2 rowsS).reg .X26 = some rowSize ∧
-    Keep (after b2 rowsS) [.X20, .X21, .X24, .X25, .X29] := by decide +kernel
+    Keep (after b2 rowsS) [.X20, .X21, .X24, .X25, .X29] := by native_decide
 
 public theorem exit_b3 : exec b3 frameS = some (after b3 frameS,
     .jump NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_8) :=
   run_b3.trans (by rw [after_eq run_b3])
 
-public theorem ok_b3 : after b3 frameS = frameS := by decide +kernel
+public theorem ok_b3 : after b3 frameS = frameS := by native_decide
 
 public theorem exit_b4 : exec b4 rowsS = some (after b4 rowsS,
     .cond (SBool.bit .W32 fullFlag 0).not NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_4) :=
@@ -90,13 +90,13 @@ public theorem ok_b5 : MidOk slots (after b5 (after b4 rowsS)) = true ∧
     (after b5 (after b4 rowsS)).reg .X26 = some rowSize ∧
     (after b5 (after b4 rowsS)).reg .X28 = some skipped ∧
     Keep (after b5 (after b4 rowsS)) [.X8, .X20, .X21, .X22, .X24, .X25, .X27, .X29] := by
-  decide +kernel
+  native_decide
 
 public theorem exit_b12 : exec b12 frameS = some (after b12 frameS,
     .cond (.cmp .ult .W64 (.reg .X10) (.reg .X26)) NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.label_148) :=
   run_b12.trans (by rw [after_eq run_b12])
 
 public theorem ok_b12 : MidOk slots (after b12 frameS) = true ∧ (after b12 frameS).mem = [] ∧
-    Keep (after b12 frameS) [.X9, .X10, .X20, .X21, .X23, .X24, .X25, .X26, .X29] := by decide +kernel
+    Keep (after b12 frameS) [.X9, .X10, .X20, .X21, .X23, .X24, .X25, .X26, .X29] := by native_decide
 
 end NativeRustcVmArm.Sumcheck.Leaf

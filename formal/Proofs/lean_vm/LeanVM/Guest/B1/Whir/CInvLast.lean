@@ -126,7 +126,7 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
   unfold levelLast at h
   simp only [VerifierProgram.bind_eq] at h
   obtain ⟨fold, xs1, hfl, hs1, h⟩ := runTc_readScalars (2 ^ mu) _ _ rfl h
-  obtain ⟨nn, xs2, hs2, -, hp1, h⟩ := runTc_grindPoW (by decide) h
+  obtain ⟨nn, xs2, hs2, -, hp1, h⟩ := runTc_grindPoW (by native_decide) h
   rw [(hF.absorbAll fold dsObserve).nonceState nn] at hp1 h
   obtain ⟨qs', st2, hq1, h⟩ := runTc_bind_some h
   simp only at hs1 hs2

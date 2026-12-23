@@ -92,7 +92,7 @@ noncomputable def btCheck (n : ℕ) : Bool :=
   fnIs coreProgram (lName blockSelectorTabS n) btParams
     (btPre n ⧺ [.ret (btRet n)])
 
-theorem btCheck_all : (List.range 34).all btCheck = true := by decide +kernel
+theorem btCheck_all : (List.range 34).all btCheck = true := by native_decide
 
 theorem btFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
     coreProgram.find? (lName blockSelectorTabS n) = some fn ∧ fn.params = btParams ∧
@@ -169,7 +169,7 @@ end Sem
 theorem bt_reindex {M : Type} [CommMonoid M] (F : ℕ → M) (n : ℕ) :
     ∏ k ∈ Finset.range (btN n), ∏ t ∈ Finset.range (btW n k), F (4 * k + t) =
       ∏ i ∈ Finset.range n, F i := by
-  obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < 4 ∧ n = 4 * q + r := ⟨n / 4, n % 4, Nat.mod_lt _ (by decide),
+  obtain ⟨q, r, hr, rfl⟩ : ∃ q r, r < 4 ∧ n = 4 * q + r := ⟨n / 4, n % 4, Nat.mod_lt _ (by native_decide),
     (Nat.div_add_mod n 4).symm⟩
   have hfull : ∏ k ∈ Finset.range q, ∏ t ∈ Finset.range (btW (4 * q + r) k), F (4 * k + t) =
       ∏ i ∈ Finset.range (4 * q), F i := by

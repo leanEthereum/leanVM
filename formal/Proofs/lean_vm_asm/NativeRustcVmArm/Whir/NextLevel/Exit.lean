@@ -52,7 +52,7 @@ theorem none_exit (hp : Placed code k) (h : NextLevelPre a s level w m0) {st : M
     (hf : NFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b20Offset)) (hr : runN level w m0 s = none) :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
   refine blk hp h b20_in_code (by simp [b20]) run_b20 (wfF h hf) (mF h hf)
-    (by decide) rfl (by decide) hf hpc fun st' hm' hpc' hf' _ ↦ ?_
+    (by native_decide) rfl (by native_decide) hf hpc fun st' hm' hpc' hf' _ ↦ ?_
   simp only [PcOk, b20_length, b20Length] at hpc'
   exact finish hp h hf' hpc' hr (reg_of hm' (r := .X0) (v := .lit 0) rfl rfl)
     (fun _ _ h ↦ nomatch h) (fun _ _ h ↦ nomatch h)

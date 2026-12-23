@@ -35,24 +35,24 @@ theorem wordCount : keccakInputWords = 27 := rfl
 
 theorem windows_shape : ∀ v < 27, inputWordWindows v =
     if twoWindows v then [firstWindow v, secondWindow v] else [firstWindow v] := by
-  decide +kernel
+  native_decide
 theorem wnd_fit : ∀ v < 27,
     let good := fun w : Window ↦ w.slot < 64 ∧ 0 < w.len ∧ w.fromBit + w.len ≤ 64 ∧ w.toBit + w.len ≤ 64
     good (firstWindow v) ∧ (twoWindows v = true → good (secondWindow v)) := by
-  decide +kernel
+  native_decide
 
-theorem second_from : ∀ v < 27, twoWindows v = true → (secondWindow v).fromBit = 0 := by decide +kernel
+theorem second_from : ∀ v < 27, twoWindows v = true → (secondWindow v).fromBit = 0 := by native_decide
 
 /-- The compiler's bit mask `132284415` has bit `v` set exactly for the one-window words. -/
 theorem second_test : ∀ v < 27,
-    CmpOp.apply .bit .W64 132284415#64 (BitVec.ofNat 64 v) = !twoWindows v := by decide +kernel
+    CmpOp.apply .bit .W64 132284415#64 (BitVec.ofNat 64 v) = !twoWindows v := by native_decide
 
 private theorem table_get : ∀ v < 27, ∀ j < 8,
     Data.keccakInputWindows[8 * v + j]?.getD 0 =
       ((Data.windowWords (firstWindow v)) ++ (Data.windowWords (secondWindow v)))[j]?.getD 0 := by
-  decide +kernel
+  native_decide
 
-private theorem table_len : Data.keccakInputWindows.length = 216 := by decide +kernel
+private theorem table_len : Data.keccakInputWindows.length = 216 := by native_decide
 
 /-- The selected entry holds both windows, with an all-zero padded second window when absent. -/
 theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 27) :

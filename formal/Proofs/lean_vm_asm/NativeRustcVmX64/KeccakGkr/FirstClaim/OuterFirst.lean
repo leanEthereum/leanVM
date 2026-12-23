@@ -77,8 +77,8 @@ theorem window_loads [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Na
         ((NativeRustcVm.Data.windowWords (win1 j) ++ NativeRustcVm.Data.windowWords (win2 j))[i]'(by
           simpa [NativeRustcVm.Data.windowWords] using hi)).toBitVec :=
     load_of_wordAt (h.getElem (by simpa [NativeRustcVm.Data.windowWords] using hi))
-  exact ⟨atWord 0 (by decide), atWord 1 (by decide), atWord 2 (by decide),
-    atWord 3 (by decide), atWord 4 (by decide), atWord 6 (by decide), atWord 7 (by decide)⟩
+  exact ⟨atWord 0 (by native_decide), atWord 1 (by native_decide), atWord 2 (by native_decide),
+    atWord 3 (by native_decide), atWord 4 (by native_decide), atWord 6 (by native_decide), atWord 7 (by native_decide)⟩
 
 theorem keep_slots [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {W : Nat → Prop}
     (h : Frame m0 1328 slots 8 d) (hwf : (windowEnv m0 d rest).WFRo)
@@ -145,7 +145,7 @@ omit [Host] in
 theorem laneBytes_eval [Labels] {e : Env} {x : Sym} {n : Nat}
     (hx : x.eval e = BitVec.ofNat 64 n) : (laneBytes x).eval e = BitVec.ofNat 64 (24 * n) := by
   change ((x.eval e + x.eval e * 2#64) * 8#64) = _
-  rw [hx, BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add, show (8#64 + 2#64 * 8#64) = 24#64 by decide,
+  rw [hx, BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add, show (8#64 + 2#64 * 8#64) = 24#64 by native_decide,
     show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
 
 /-- Descriptor values after the two unsigned bounds checks. -/
@@ -202,7 +202,7 @@ private theorem first_desc (hp : Placed code k) (h : PreOk inst segment words m0
   obtain ⟨hmid6, hmem6, ha6⟩ := ok_b6
   have hd6 : st'.data.dmem = st.data.dmem := hm6.dmem_eq h6 hmem6
   have e6 := ult_nat (x := .reg .rcx) (y := .lit 1601)
-    (env := frameEnv m0 st.data 1328 [(argA m0,16)]) hrcx rfl (by omega) (by decide)
+    (env := frameEnv m0 st.data 1328 [(argA m0,16)]) hrcx rfl (by omega) (by native_decide)
   rw [decide_eq_true (show winBase (win1 j) + (win1 j).len < 1601 by omega)] at e6
   have e6' : (SBool.cmp .ult .W64 (.reg .rcx) (.lit 1601)).not.eval
       (frameEnv m0 st.data 1328 [(argA m0,16)]) = false := by
@@ -255,16 +255,16 @@ theorem setup_first (hp : Placed code k) (h : PreOk inst segment words m0)
       omega
     exact hp ⟨_, by omega, by unfold SetupWrites; omega, eq⟩
   have hsmall : ∀ i, SetupWrites i → i < 1280 := by intro i hi; unfold SetupWrites at hi; omega
-  have hf := keep_slots hi.body.frame hwf hu hmid hsh hsmall (frame_noWrap h.st (by rw [stack_eq]; decide))
+  have hf := keep_slots hi.body.frame hwf hu hmid hsh hsmall (frame_noWrap h.st (by rw [stack_eq]; native_decide))
   have hb : Body m0 u.data := ⟨hf, fun p hp ↦
     (hsh p fun ht ↦ hp (touch_out h (by intro i hi; have := hsmall i hi; omega) ht)).trans (hi.body.same p hp)⟩
   have keepW {o v} (ho : o + 8 ≤ 1336) (hmiss : ∀ i < 8, ¬ SetupWrites (o + i))
       (hw : FrameWord m0 st.data.dmem o v) : FrameWord m0 u.data.dmem o v :=
     keep_W h hsh (by rwa [NativeRustcVm.length_wordBytes]) (by simpa only [NativeRustcVm.length_wordBytes] using hmiss) hw
-  have hargs : ArgLocals m0 u.data.dmem := ⟨keepW (by decide) (by decide) hi.args.out,
-    keepW (by decide) (by decide) hi.args.seg, keepW (by decide) (by decide) hi.args.ip,
-    keepW (by decide) (by decide) hi.args.ov, keepW (by decide) (by decide) hi.args.il,
-    keepW (by decide) (by decide) hi.args.wp⟩
+  have hargs : ArgLocals m0 u.data.dmem := ⟨keepW (by native_decide) (by native_decide) hi.args.out,
+    keepW (by native_decide) (by native_decide) hi.args.seg, keepW (by native_decide) (by native_decide) hi.args.ip,
+    keepW (by native_decide) (by native_decide) hi.args.ov, keepW (by native_decide) (by native_decide) hi.args.il,
+    keepW (by native_decide) (by native_decide) hi.args.wp⟩
   have hweights := w_keep h hsh (stk_w h (fun _ hp ↦ touch_stk h (by intro i hi; have := hsmall i hi; omega) hp)) hi.w
   have hc' : cursorFirstS.eval env = off (wA m0) (24 * winBase (win1 j)) := by
     change reg st.data .rdi + (laneBytes (.reg .rdx)).eval env = _
@@ -298,12 +298,12 @@ theorem setup_first (hp : Placed code k) (h : PreOk inst segment words m0)
     rw [windowPrefix_getD _ _ _ _ _ (by rw [weightPrefix_size]; exact hi), ite_eq_right (by omega)]
     exact hweights i hi
   exact .done _ ⟨hpu.trans (by rw [Nat.add_assoc, b7_next]), hb,
-    ⟨hargs, wh (by decide) hnext hn, wh (by decide) hidx hi.jReg, wh (by decide) htable er⟩,
-    hb, hweights', (hu.regs _ _ hcursor).trans hc', wh (by decide) hstop he',
+    ⟨hargs, wh (by native_decide) hnext hn, wh (by native_decide) hidx hi.jReg, wh (by native_decide) htable er⟩,
+    hb, hweights', (hu.regs _ _ hcursor).trans hc', wh (by native_decide) hstop he',
     (hu.regs _ _ hbit).trans w.to1, (hu.regs _ _ h0).trans v0,
     (hu.regs _ _ h1).trans v1, (hu.regs _ _ h2).trans v2,
-    UInt64.ofBitVec_toBitVec scale.c0 ▸ wh (by decide) hs0 v0,
-    UInt64.ofBitVec_toBitVec scale.c1 ▸ wh (by decide) hs1 v1⟩
+    UInt64.ofBitVec_toBitVec scale.c0 ▸ wh (by native_decide) hs0 v0,
+    UInt64.ofBitVec_toBitVec scale.c1 ▸ wh (by native_decide) hs1 v1⟩
 
 end
 

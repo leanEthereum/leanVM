@@ -126,7 +126,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem layer_idx {first : ℕ} (hf : first < 2) :
     layOff first ≤ 15 ∧ layOff first + 1670 < tW first ∧ tW first + 29 < topV (tW first + 17) := by
-  interval_cases first <;> exact ⟨by decide, by decide +kernel, by decide +kernel⟩
+  interval_cases first <;> exact ⟨by native_decide, by native_decide, by native_decide⟩
 
 set_option hygiene false in
 /-- A value of the oracle, by the cells' order (`layer_idx`). -/
@@ -214,7 +214,7 @@ theorem getLastD_snoc (ps : List ℕ) (p : ℕ) : (ps ++ [p]).getLastD 0 = p := 
 theorem dropLast_snoc (ps : List ℕ) (p : ℕ) : (ps ++ [p]).dropLast = ps := List.dropLast_concat
 
 theorem packLoop_ne_rem (first : ℕ) : packLoopName first ≠ remLoopName first := by
-  unfold packLoopName remLoopName; split <;> decide
+  unfold packLoopName remLoopName; split <;> native_decide
 
 theorem taken_pos {m : ℕ} (h : decide (1 + gen ^ m ≠ 0) = true) : 0 < m := by
   rcases Nat.eq_zero_or_pos m with h0 | h0
@@ -240,7 +240,7 @@ theorem layerPre_callSF {first : ℕ} (hf : first < 2) (σ : Val) :
   simpa using this
 
 theorem layerPre_noLoadIte {first : ℕ} (hf : first < 2) : (layerPre first).all noLoadIte = true := by
-  interval_cases first <;> decide +kernel
+  interval_cases first <;> native_decide
 
 theorem alloc_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre : List Stmt}
     (hg : ∀ s ∈ pre, GoodS rd S w σ s) :

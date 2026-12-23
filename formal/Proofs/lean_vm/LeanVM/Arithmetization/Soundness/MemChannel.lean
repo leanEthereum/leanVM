@@ -288,7 +288,7 @@ theorem mem_pull_of_mult (h : SatisfiedByB prog input w) {f : Air.Flat.Table K �
       obtain ⟨y, hy, hyeq⟩ := List.mem_map.mp this
       exact ⟨y, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hp, hy⟩), hyeq⟩
     · obtain rfl | rfl : j = 6 ∨ j = 7 := by
-        revert hj; fin_cases j <;> decide
+        revert hj; fin_cases j <;> native_decide
       · -- The memory block: a finalize.
         rw [hmb, chanOf_memSeed_pull] at hchan
         obtain ⟨k, hk, hkeq⟩ := List.mem_map.mp hchan
@@ -318,7 +318,7 @@ theorem mem_channel_sound (h : SatisfiedByB prog input w) (ha : w.Assumptions) :
   obtain ⟨j, h1, h2⟩ := mem_reads_seeded h ha hf hall x hx
   rw [hm, toElements_memMsg] at hxm
   obtain rfl := memMsgOfTriple_injective hxm
-  have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by decide)
+  have hκ : (imageOf w.data).1 < 64 := lt_of_le_of_lt h.caps.le_maxLogMem (by native_decide)
   show (imageOf w.data).2.read m.addr = some (E.ofLimbs m.v[0] m.v[1] m.v[2])
   rw [show m.addr = addressOfIndex j from h1, show m.v = limbsOf (imageOf w.data).2 j from h2,
     MemoryImage.read_gpow hκ]

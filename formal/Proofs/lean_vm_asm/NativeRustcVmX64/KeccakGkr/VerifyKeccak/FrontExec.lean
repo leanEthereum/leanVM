@@ -63,10 +63,10 @@ public section
 abbrev writesBelow (S : SState) (n : Nat) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n
 
 theorem front_check : MidOk frameSize frameSize [] (after b0 entryS) = true ∧ (after b0 entryS).mem = [] := by
-  decide +kernel
+  native_decide
 
 theorem front_entry : ProOk frameSize callOff frontSlots (after b1 squeezeS) = true ∧
-    writesBelow (after b1 squeezeS) frameSize := by decide +kernel
+    writesBelow (after b1 squeezeS) frameSize := by native_decide
 
 theorem front_frames :
     (MidOk frameSize callOff frontSlots (after b2 challengeS) = true ∧ writesBelow (after b2 challengeS) 40) ∧
@@ -79,10 +79,10 @@ theorem front_frames :
     (MidOk frameSize callOff frontSlots (after b12 memcpyS) = true ∧ writesBelow (after b12 memcpyS) 40) ∧
     (MidOk frameSize callOff frontSlots (after b13 copyAgainS) = true ∧ writesBelow (after b13 copyAgainS) 40) ∧
     (MidOk frameSize callOff frontSlots (after b14 copyAgainS) = true ∧ writesBelow (after b14 copyAgainS) 40) := by
-  decide +kernel
+  native_decide
 
 theorem open_frame : MidOk frameSize 0 frontSlots (after b39 argsS) = true ∧
-    writesBelow (after b39 argsS) 32 := by decide +kernel
+    writesBelow (after b39 argsS) 32 := by native_decide
 
 theorem open_args :
     let S := after b39 argsS
@@ -91,16 +91,16 @@ theorem open_args :
     S.reg .r8 = some (.ptr 0 176) ∧ S.reg .r9 = some (.ptr 0 80) ∧
     (∀ i < 8, findWrite 0 (8 + i) S.mem = some (.reg .rbp, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .r15, i)) ∧
-    (∀ i < 8, findWrite 0 (24 + i) S.mem = some (.load 1 8 8, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (24 + i) S.mem = some (.load 1 8 8, i)) := by native_decide
 
 theorem open_return_frame : MidOk frameSize bodyOff frontSlots (after b40 openReturnS) = true ∧
-    (after b40 openReturnS).mem = [] ∧ NativeRustcVmX64.Layout.BuildFrame.Keeps (after b40 openReturnS) [.rax] = true := by decide +kernel
+    (after b40 openReturnS).mem = [] ∧ NativeRustcVmX64.Layout.BuildFrame.Keeps (after b40 openReturnS) [.rax] = true := by native_decide
 
 theorem exit_frames :
     MidOk frameSize bodyOff frontSlots (after b42 bodyS) = true ∧ (after b42 bodyS).mem = [] ∧
     (after b42 bodyS).reg .rax = some (.lit 0) ∧
     EpiOk frameSize frontSlots (after b43 bodyS) = true ∧ (after b43 bodyS).mem = [] ∧
-    NativeRustcVmX64.Layout.BuildFrame.Keeps (after b43 bodyS) [.rax] = true := by decide +kernel
+    NativeRustcVmX64.Layout.BuildFrame.Keeps (after b43 bodyS) [.rax] = true := by native_decide
 
 end
 end NativeRustcVmX64.KeccakGkr.VerifyKeccak

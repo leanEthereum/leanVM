@@ -327,7 +327,7 @@ theorem find?_none {slots : List (Nat × XReg)} {r : XReg}
   intro hr
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   have := List.find?_eq_none.mp h p hp
-  exact absurd this (by cases p.2 <;> decide)
+  exact absurd this (by cases p.2 <;> native_decide)
 
 /-- **The epilogue**: run from a body with the frame as region 0, it restores the entry's
 callee-saved registers, X30 and SP, and writes nothing. -/

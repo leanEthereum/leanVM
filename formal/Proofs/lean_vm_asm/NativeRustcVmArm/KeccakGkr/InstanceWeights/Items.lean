@@ -35,7 +35,7 @@ theorem powers_bytes_length (s : EW) : ((powers s 24).toList.flatMap NativeRustc
   have hl : (powers s 24).toList.length = 24 := by rw [Array.length_toList, powers_size]
   rw [NativeRustcVm.length_ewsBytes, hl]
 
-theorem embed_length : (NativeRustcVm.Data.Item.bytes .rmfeEmbed).length = 128 := by decide +kernel
+theorem embed_length : (NativeRustcVm.Data.Item.bytes .rmfeEmbed).length = 128 := by native_decide
 
 /-- The indexed little-endian load returns exactly the model's `RMFE_EMBED[j]`. -/
 theorem maskLoad_eval {L : Labels} {env : Env} {j : Nat} (hj : j < 16)
@@ -80,9 +80,9 @@ theorem item_write {L : Labels} {env : Env} {st : MachineData} {dst : BitVec 64}
       exact xorN_congr _ hl
     rwa [he, UInt64.ofBitVec_toBitVec] at hw
   rw [NativeRustcVm.ewAt_iff]
-  refine ⟨?_, hword 8 (by decide) EW.c1 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).2.1),
-    hword 16 (by decide) EW.c2 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).2.2)⟩
-  have hw := hword 0 (by decide) EW.c0 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).1)
+  refine ⟨?_, hword 8 (by native_decide) EW.c1 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).2.1),
+    hword 16 (by native_decide) EW.c2 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).2.2)⟩
+  have hw := hword 0 (by native_decide) EW.c0 (fun _ _ ↦ rfl) rfl (fun b hb ↦ (hld b hb).1)
   rwa [NativeRustcVm.addr_add_zero] at hw
 
 end

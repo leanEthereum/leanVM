@@ -460,7 +460,7 @@ theorem bodyHyps_of (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf j
   · show cellOf (locTrieFrom A.locs 0 .nil) p + 1 < 2 ^ indexDepth
     rw [hlocs, cellOf_locTrie hlen, List.getD_eq_getElem?_getD]
     cases hg : (certOf j).locs[p.idx]? with
-    | none => simp only [Option.getD_none]; decide
+    | none => simp only [Option.getD_none]; native_decide
     | some c => simpa using hcells c (List.mem_of_getElem? hg)
 
 /-- **The statements before a cut hold** (the premise of `RunSound`'s cut facts): the cut's prefix
@@ -579,7 +579,7 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
   · have h0 := hnret0 (hX.2.1 ▸ hm)
     rw [h0] at hl
     obtain rfl := List.eq_nil_of_length_eq_zero hl
-    exact ⟨by rw [h0]; rfl, fun h ↦ absurd (hX.2.1 ▸ hm) (by rw [h]; decide),
+    exact ⟨by rw [h0]; rfl, fun h ↦ absurd (hX.2.1 ▸ hm) (by rw [h]; native_decide),
       by rw [hpost0 h0]; intro p hp; simp at hp⟩
   · exact ⟨by rw [h0]; rfl, fun _ ↦ ⟨k', hk', r, hr, hs'⟩, by rw [hpost0 h0]; intro p hp; simp at hp⟩
   rw [hcode] at hB

@@ -165,9 +165,9 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
+theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by native_decide
 
 theorem fold_le : 112 + foldRoundsStack ≤ whirLevelsStack := by
   unfold whirLevelsStack; omega

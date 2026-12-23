@@ -34,7 +34,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.
 theorem openingComplete : OpeningComplete := by
   intro μ R hadm q claims hlen hholds hml
   obtain ⟨q₀, rest, hc, -⟩ := exists_ladder hadm
-  have hμ6 : laneBits ≤ μ := le_trans (by decide) hadm.1
+  have hμ6 : laneBits ≤ μ := le_trans (by native_decide) hadm.1
   have hμ28 : μ ≤ 30 := hadm.2.1
   rw [verifyStackedOpening_nf, require_bind_of (stackedOk_of hlen)]
   unfold honestOpening

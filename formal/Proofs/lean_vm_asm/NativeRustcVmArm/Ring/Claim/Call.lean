@@ -45,7 +45,7 @@ theorem stepWeight (hp : Placed code k) (h : RingClaimWeightPre m0)
     Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset)⟩ := by
   have hwf := envM_wf h hM.fr
   have hm := matchM h hM.fr
-  have hf : Readable m0 (fb m0) 144 := ⟨frame_mapped h.1 (by decide), fbw h⟩
+  have hf : Readable m0 (fb m0) 144 := ⟨frame_mapped h.1 (by native_decide), fbw h⟩
   refine exec_then (hb b1_in_code (by simp [b1]) hp) run_b1 hwf hm fun st hm2 hpc ↦ ?_
   have hfr2 : CFr m0 st.data :=
     hM.fr.ofBlock hm hm2 hwf rfl rfl rfl fun r hr ↦
@@ -72,17 +72,17 @@ theorem stepWeight (hp : Placed code k) (h : RingClaimWeightPre m0)
   have hpre : RingWeightPre st.data := by
     unfold RingWeightPre SliceOk ArrOk OptOutOk
     rw [e0, e1, e2, e3, e4, e5]
-    refine ⟨hfr2.stackOk h.1 (by decide) (by decide), h.2.1,
-      ⟨readable_of hfr2 hr.1, hfr2.apart (hN h) hr.2 (by decide)⟩,
+    refine ⟨hfr2.stackOk h.1 (by native_decide) (by native_decide), h.2.1,
+      ⟨readable_of hfr2 hr.1, hfr2.apart (hN h) hr.2 (by native_decide)⟩,
       ⟨Readable.mono (readable_of hfr2 hx.1) (by omega), ?_⟩,
-      ⟨readable_of hfr2 hc.1, hfr2.apart (hN h) hc.2 (by decide)⟩,
-      Readable.sub (readable_of hfr2 hf) (by decide),
-      apart_callee h hfr2 (by decide) (by decide)⟩
-    have := hfr2.apart (hN h) hx.2 (N' := ringWeightStack) (by decide)
+      ⟨readable_of hfr2 hc.1, hfr2.apart (hN h) hc.2 (by native_decide)⟩,
+      Readable.sub (readable_of hfr2 hf) (by native_decide),
+      apart_callee h hfr2 (by native_decide) (by native_decide)⟩
+    have := hfr2.apart (hN h) hx.2 (N' := ringWeightStack) (by native_decide)
     unfold OffStack Apart at *
     omega
-  refine Fr.leafIn hfr2 (hN h) (N' := ringWeightStack) (lo := 24) (n := 32) (by decide)
-    (by decide) keep_cs (by decide) (fun _ h ↦ h.elim) hrw hpc hpre
+  refine Fr.leafIn hfr2 (hN h) (N' := ringWeightStack) (lo := 24) (n := 32) (by native_decide)
+    (by native_decide) keep_cs (by native_decide) (fun _ h ↦ h.elim) hrw hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ hq.elim
       (fun hq ↦ .inr (.inl (e0 ▸ hq))) .inl, hq.2.2⟩)
     fun m2 hfr3 hq hcs ↦ ?_

@@ -107,21 +107,21 @@ public theorem ok_b0 : MidOk 48 48 [] (after b0 entryS) = true ∧ (after b0 ent
     (after b0 entryS).reg .rsi = some (.load 1 24 8) ∧
     (after b0 entryS).reg .r8 = some (.load 1 8 8) ∧
     (after b0 entryS).reg .rdi = some (.ptr 1 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 48 48 [] (after b1 entryS) = true ∧ (after b1 entryS).mem = [] ∧
     Keeps (after b1 entryS) [.rax, .rsi, .r8] ∧ (after b1 entryS).reg .rdi = some (.ptr 1 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : MidOk 48 48 [] (after b2 entryS) = true ∧ (after b2 entryS).mem = [] ∧
     (after b2 entryS).reg .r9 = some (.load 1 64 8) ∧
     Keeps (after b2 entryS) [.rsi, .r8] ∧ (after b2 entryS).reg .rdi = some (.ptr 1 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b3 : MidOk 48 48 [] (after b3 entryS) = true ∧ (after b3 entryS).mem = [] ∧
     (after b3 entryS).reg .rax = some (.load 1 16 8) ∧
     Keeps (after b3 entryS) [.rsi, .r8, .r9] ∧ (after b3 entryS).reg .rdi = some (.ptr 1 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b4 : ProOk 48 8 slots (after b4 entryS) = true ∧
     (∀ w ∈ (after b4 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 48) ∧
@@ -131,37 +131,37 @@ public theorem ok_b4 : ProOk 48 8 slots (after b4 entryS) = true ∧
     (after b4 entryS).reg .rbx = some (.load 1 56 8) ∧
     (after b4 entryS).reg .rdi = some (.ptr 1 0) ∧
     Keeps (after b4 entryS) [.rax, .rsi, .r8, .r9] := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b5 : MidOk 48 8 slots (after b5 ctxS) = true ∧ (after b5 ctxS).mem = [] ∧
     (after b5 ctxS).reg .rcx = some (.load 1 0 8) ∧
     Keeps (after b5 ctxS) [.rax, .rdx, .rsi, .r8, .r9, .r10, .r11, .rbx] := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b6 : EpiOk 48 slots (after b6 bodyS) = true ∧ (after b6 bodyS).mem = [] ∧
     (after b6 bodyS).reg .rax = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b7 : MidOk 48 48 [] (after b7 retS) = true ∧ (after b7 retS).mem = [] ∧
     (after b7 retS).reg .rax = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b8 : EpiOk 48 [] (after b8 retS) = true ∧ (after b8 retS).mem = [] ∧
     (after b8 retS).reg .rax = some (.reg .rax) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b9 : MidOk 48 8 slots (after b9 bodyS) = true ∧ (after b9 bodyS).mem = [] ∧
     (after b9 bodyS).reg .rcx = some (.lit 1) ∧
     Keeps (after b9 bodyS) [.rax, .rdx, .rsi, .r8, .r9, .r10, .r11, .rbx] := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b10 : MidOk 48 8 slots (after b10 bodyS) = true ∧ (after b10 bodyS).mem = [] ∧
     Keeps (after b10 bodyS) [.rax, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .rbx] := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b11 : EpiOk 48 slots (after b11 bodyS) = true ∧ (after b11 bodyS).mem = [] ∧
     (after b11 bodyS).reg .rax = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b12 : MidOk 48 0 slots (after b12 bodyS) = true ∧
     (∀ w ∈ (after b12 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ 40) ∧
@@ -172,10 +172,10 @@ public theorem ok_b12 : MidOk 48 0 slots (after b12 bodyS) = true ∧
     (after b12 bodyS).reg .rdx = some (.ptr 0 8) ∧
     (after b12 bodyS).reg .rdi = some (.reg .rax) ∧
     Keeps (after b12 bodyS) [.rcx, .rsi, .r8, .r9] := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b13 : EpiOk 48 slots (after b13 bodyS) = true ∧ (after b13 bodyS).mem = [] ∧
     (after b13 bodyS).reg .rax = some (.un (.zext .W8) .W32 (.reg .rax)) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Top.Leanvm

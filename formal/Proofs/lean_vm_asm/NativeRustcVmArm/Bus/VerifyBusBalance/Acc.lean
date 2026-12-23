@@ -47,7 +47,7 @@ omit [Labels] in
 theorem forms_le_bus : formsBytes ≤ busBytes := by
   change busPointOff ≤ busBytes
   rw [busPointOff_eq, busBytes_eq]
-  decide
+  native_decide
 
 /-- An argument apart from the entire bus is apart from its live subranges. -/
 theorem apart_bus_slice (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n o k : Nat}
@@ -61,7 +61,7 @@ theorem apart_bus_slice (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n o
 
 theorem apart_scratch (h : VerifyBusBalancePre a s0 L m0) {p : BitVec 64} {n : Nat}
     (ha : Apart p n m0.regs.X2.toBitVec busBytes) : Apart p n (scratch m0) formBufBytes :=
-  apart_bus_slice h ha (by rw [busScratchOff_eq, busBytes_eq]; decide) (by rfl)
+  apart_bus_slice h ha (by rw [busScratchOff_eq, busBytes_eq]; native_decide) (by rfl)
 
 /-- The caller's bus is disjoint from any local in this frame. -/
 theorem bus_apart (h : VerifyBusBalancePre a s0 L m0) {n o n' : Nat} (hn : n ≤ busBytes)
@@ -154,13 +154,13 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
   have hb := pre_bus h
   have hfb := forms_le_bus
   have hsft : busScratchOff + formBufBytes = busBytes := rfl
-  have hsfs : formsBytes ≤ busScratchOff := by change busPointOff ≤ busScratchOff; rw [busPointOff_eq,busScratchOff_eq]; decide
+  have hsfs : formsBytes ≤ busScratchOff := by change busPointOff ≤ busScratchOff; rw [busPointOff_eq,busScratchOff_eq]; native_decide
   obtain ⟨rows, hrows, -, hrw, hbb⟩ := (pre_lay h).rows
   have hl := lay_same h hf
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same (pre_lay h) hl
   have hrw' : NativeRustcVm.WordsAt st.data.dmem (off m0.regs.X1.toBitVec 80)
       (rows.toList.map Nat.toUInt64) :=
-    NativeRustcVm.Tables.WordsAt.of_same hrw (hl.sub (o := 80) (k := 48) (by decide))
+    NativeRustcVm.Tables.WordsAt.of_same hrw (hl.sub (o := 80) (k := 48) (by native_decide))
       (by simp [hrows, nTables, NativeVm.Math.Tables.tablesW_size])
   have hrout := ro_ok h hf le_acc it
   have hr := Fr.rodataAt hf (pre_ro h) hS.2.1 le_acc fun t i hi hq ↦ by
@@ -171,13 +171,13 @@ theorem acc_call (h : VerifyBusBalancePre a s0 L m0)
   have hbl : 1 ≤ (sideBlocks side).length ∧ ∀ x ∈ sideBlocks side,
       x.owner < nTables ∧ x.tuple < NativeRustcVm.Data.tuples.length := by
     obtain rfl | rfl | rfl : side = 0 ∨ side = 1 ∨ side = 2 := by omega
-    all_goals exact ⟨by decide +kernel, by decide +kernel⟩
+    all_goals exact ⟨by native_decide, by native_decide⟩
   have hab := fits_accumulateSide hside hfit L.tableLogHeights rows SL hSLs.ge fps w beta pt tree
   have he := sideOf_eq hbb side
   have hsp : st.data.regs.SP.toBitVec = loc m0 0 := hf.sp.trans (Bus.add_zero' _).symm
   have hp0 : AccInput m0 st.data o st.data.regs.SP.toBitVec 64 := by
     rw [hsp]
-    exact acc_local h hf (by omega) (by decide) (.inl (by omega))
+    exact acc_local h hf (by omega) (by native_decide) (.inl (by omega))
   have hiL : AccInput m0 st.data o m0.regs.X1.toBitVec layoutBytes :=
     acc_input h ⟨⟨fun i hi ↦ hf.kept _ ((pre_layOk h).1.1 i hi), (pre_layOk h).1.2⟩,
         hf.apart hS.2.1 (pre_layOk h).2 le_acc⟩

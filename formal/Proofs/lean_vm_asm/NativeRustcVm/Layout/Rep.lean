@@ -3,6 +3,7 @@ module
 public import NativeRustcVm.Arrays.Read
 public import NativeRustcVm.Transcript.Rep
 public import NativeVm.Model.Claims
+public meta import NativeVm.Model.Layout
 
 /-!
 # The layout, the forms and the column claims in memory
@@ -66,7 +67,7 @@ theorem layoutBytes_eq : layoutBytes = 5168 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/
-theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
+theorem columnCount_eq : columnCount = columnCountW := by native_decide
 
 /-! ## Forms -/
 

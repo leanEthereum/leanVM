@@ -756,11 +756,11 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
       · rcases hr with rfl | rfl
         · exact hrax i hv st.data st'.data hm hqc
         · exact hrdx i hv st.data st'.data hm hqc
-      · have hcs' : calleeSaved r = true := hcs.resolve_left (by decide)
+      · have hcs' : calleeSaved r = true := hcs.resolve_left (by native_decide)
         rw [hsv.1 r hcs', hm.regs r s hs, hvals ra (i, s)
           (List.mem_append_left _ (haL _ List.mem_cons_self))]
         rfl
-      · have hcs' : calleeSaved r = true := hcs.resolve_left (by decide)
+      · have hcs' : calleeSaved r = true := hcs.resolve_left (by native_decide)
         rw [hsv.1 r hcs', hm.regs r v hs]
         rcases hpl with ⟨x, o, rfl⟩ | ⟨n, rfl⟩ | ⟨l, rfl⟩ <;> rfl
     · intro r b sz j v t hb hj hf

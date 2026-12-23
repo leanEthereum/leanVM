@@ -35,23 +35,23 @@ private theorem transposePost (h : VerifyLayerPre a s c m) {d' : MachineData}
     · exact hq (.inr (transpose_in_layer g (.inl hR)))
     · exact hq (.inr (transpose_in_layer g (.inr (.inl hR))))
     · exact hq (.inr (transpose_in_layer g (.inr (.inr hR))))
-  have hf₁ := Body.call g (W := outs m) (fun _ h ↦ h) hf (by decide) hsv hsp (by decide) hso₁
+  have hf₁ := Body.call g (W := outs m) (fun _ h ↦ h) hf (by native_decide) hsv hsp (by native_decide) hso₁
     (fun q hq ↦ .inl (.inr (.inr hq)))
   have ht₁ := tailTape h ht hsv.2 hso₁ (fun q hq ↦ hq.elim
-    (fun hq ↦ .inl (((ctx h (F := 3920) (by decide)).inRange_callee
-      (hf.at_ h (fun _ h ↦ h) (by decide)) (by decide) hq).1)) (fun hq ↦ .inr (.inr hq)))
+    (fun hq ↦ .inl (((ctx h (F := 3920) (by native_decide)).inRange_callee
+      (hf.at_ h (fun _ h ↦ h) (by native_decide)) (by native_decide) hq).1)) (fun hq ↦ .inr (.inr hq)))
   refine ⟨⟨hf₁, ht₁, NativeVm.Math.Keccak.linearTranspose_size _, hO⟩, ?_⟩
-  refine frSame_call g hf (by decide) hso₁ (by decide) (by decide) fun q hs hq ↦ ?_
+  refine frSame_call g hf (by native_decide) hso₁ (by native_decide) (by native_decide) fun q hs hq ↦ ?_
   have hf0 := g.fbN; have hN := g.hN; have ht := g.top; have hS := g.hs; have hl := g.lN
   have hsS := g.hss
-  have h8 := g.fa (o := 8) (by decide)
+  have h8 := g.fa (o := 8) (by native_decide)
   change InRange (lA m) 124416 q at hs
   rw [Sym.inRange_iff (by omega), hl] at hs
   rw [Sym.inRange_iff (by rw [h8]; omega), h8] at hq
   omega
 
 omit [Host] in
-private theorem rho_length : rhoBytes.length ≤ 100 := by decide +kernel
+private theorem rho_length : rhoBytes.length ≤ 100 := by native_decide
 
 omit [Host] in
 private theorem chiSize (lp : Array EW) (beta : EW) :
@@ -81,7 +81,7 @@ private theorem transposePre (h : VerifyLayerPre a s c m)
     (hchi : NativeRustcVm.EWsAt d.dmem (off (sA m) 76800) (layerWeights lp beta).toList) :
     LinearTransposePre (layerWeights lp beta) d := by
   rw [LinearTransposePre, hdi, hsi, hdx, hcx]
-  exact ⟨(ctx h (F := 3920) (by decide)).stackOk (hf.at_ h (fun _ h ↦ h) (by decide)) (by decide),
+  exact ⟨(ctx h (F := 3920) (by native_decide)).stackOk (hf.at_ h (fun _ h ↦ h) (by native_decide)) (by native_decide),
     hf.keep_ro h (fun _ h ↦ h) (r := rhoRegion) (by simp) (pre_rho h) rho_length,
     chiSize lp beta, hchi, transpose_areas h hf⟩
 
@@ -98,8 +98,8 @@ theorem transpose (hp : Placed code k) (h : VerifyLayerPre a s c m)
   have hwf : E.WF := wf0 h.1 hi.body
   have hm : Match E bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hi.body.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 0) g hi.body hwf (blk hp b72_in_code (by decide)) e72 (fun _ _ ↦ rfl)
-    hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm₀ hpc hf hw ↦ ?_
+  refine Body.blk (o' := 0) g hi.body hwf (blk hp b72_in_code (by native_decide)) e72 (fun _ _ ↦ rfl)
+    hm (by native_decide) (hex0 (by native_decide)) fun st hm₀ hpc hf hw ↦ ?_
   have hdi : reg st.data .rdi = off (sA m) 76800 :=
     (hm₀.regs .rdi _ rfl).trans (load_ofMachine (n := 3928) rfl hi.chiPtr)
   have hscratch : E.load 0 112 8 = sA m := load_ofMachine (n := 3928) rfl hi.scratch
@@ -112,9 +112,9 @@ theorem transpose (hp : Placed code k) (h : VerifyLayerPre a s c m)
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (envB m d [] (fun _ ↦ 0) _).load 0 112 8 = sA m from hscratch, BitVec.add_comm]
   have hcx : reg st.data .rcx = lA m := (hm₀.regs .rcx _ rfl).trans (load_ofMachine (n := 3928) rfl hi.weights)
-  have hkeep₀ := frSame_blk hwf hm₀ (by decide +kernel) (o := 8) (n := 3912) (by decide) (by decide +kernel)
+  have hkeep₀ := frSame_blk hwf hm₀ (by native_decide) (o := 8) (n := 3912) (by native_decide) (by native_decide)
   have hwSt : ∀ q, Written E (after b72 bodyS) q → InRange (stackBelow m verifyLayerStack) verifyLayerStack q :=
-    fun q hq ↦ (written_chg (W := fun _ ↦ False) g (by decide +kernel) (hex0 (by decide +kernel)) hq).elim id False.elim
+    fun q hq ↦ (written_chg (W := fun _ ↦ False) g (by native_decide) (hex0 (by native_decide)) hq).elim id False.elim
   have ht := tailTape h hi.tape (hm₀.kept hwf) hw (fun q hq ↦ .inl (hwSt q hq))
   have hlen : (layerWeights lp beta).toList.length = 1600 := by
     rw [Array.length_toList, chiSize]; rfl

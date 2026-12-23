@@ -80,7 +80,7 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
         (I11a m0 c a left n (S + w)) st')) st := by
   have hlN := lN_le h
   set idx := P.toNat % 2 ^ 16 with hidx
-  have hi16 : idx < 2 ^ 16 := Nat.mod_lt _ (by decide)
+  have hi16 : idx < 2 ^ 16 := Nat.mod_lt _ (by native_decide)
   obtain ⟨-, -, -, hn4, hk1, hkn, -⟩ := hA.2.2
   refine (jcond hp (lay0 h) b9_in_code (by simp [b9]) b9_next
     (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_6_at) f_b9

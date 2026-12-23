@@ -198,7 +198,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
           show 2048 + qWins + (j * Q + i) = 2048 + (qWins + (j * Q + i))
           omega)).mp h)
   have hlt := lpN_lt (name := name) (loop := loop) (d := d) (cd := cd) hfs hSB
-  have hqW : qWins < 2 ^ 20 := by decide
+  have hqW : qWins < 2 ^ 20 := by native_decide
   obtain ⟨rd, hlow, hm⟩ := fresh_pair κ hD hW hLD hLW (by omega)
   exact relAtIn_leOn (hR rd hlow hm) hT (by simp [gen_pow_eq_ofK])
 

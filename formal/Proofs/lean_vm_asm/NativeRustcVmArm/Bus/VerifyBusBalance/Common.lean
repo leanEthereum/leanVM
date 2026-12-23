@@ -33,11 +33,11 @@ abbrev slots : List (Nat × XReg) :=
 /-- The callee-saved registers it does not save: none. -/
 abbrev keep : List XReg := []
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7072 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 7072 := by native_decide
 
-theorem slots_ge : ∀ p ∈ slots, 6976 ≤ p.1 ∧ p.1 + 8 ≤ 7072 := by decide
+theorem slots_ge : ∀ p ∈ slots, 6976 ≤ p.1 ∧ p.1 + 8 ≤ 7072 := by native_decide
 
 /-- Bytes of the frame below the slots. -/
 theorem slots_lo {o n : Nat} (h : o + n ≤ 6976) : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ 7072 :=
@@ -51,24 +51,24 @@ theorem slots_lo {o n : Nat} (h : o + n ≤ 6976) : ∀ p ∈ slots, o + n ≤ p
 /-- The frame's byte `o`. -/
 abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 7072 + BitVec.ofNat 64 o
 
-theorem N_eq : verifyBusBalanceStack = 11648 := by decide
+theorem N_eq : verifyBusBalanceStack = 11648 := by native_decide
 
-theorem N_ge : 7072 ≤ verifyBusBalanceStack := by decide
+theorem N_ge : 7072 ≤ verifyBusBalanceStack := by native_decide
 
-theorem le_bl : 7072 + busLayoutStack ≤ verifyBusBalanceStack := by decide
-theorem le_samp : 7072 + sampleChallengesStack ≤ verifyBusBalanceStack := by decide
-theorem le_sq : 7072 + squeezeStack ≤ verifyBusBalanceStack := by decide
-theorem le_gkr : 7072 + verifyGkrStack ≤ verifyBusBalanceStack := by decide
-theorem le_rss : 7072 + readScalarsStack ≤ verifyBusBalanceStack := by decide
-theorem le_rs : 7072 + readScalarStack ≤ verifyBusBalanceStack := by decide
-theorem le_pc : 7072 + pushClaimStack ≤ verifyBusBalanceStack := by decide
-theorem le_eqk : 7072 + eqKernelStack ≤ verifyBusBalanceStack := by decide
-theorem le_kpow : 7072 + kpowStack ≤ verifyBusBalanceStack := by decide
-theorem le_fp : 7072 + fingerprintsStack ≤ verifyBusBalanceStack := by decide
-theorem le_idx : 7072 + indexMleFromStack ≤ verifyBusBalanceStack := by decide
-theorem le_acc : 7072 + accumulateSideStack ≤ verifyBusBalanceStack := by decide
-theorem le_ext : 7072 + bufExtendStack ≤ verifyBusBalanceStack := by decide
-theorem le_mem : 7072 + 0 ≤ verifyBusBalanceStack := by decide
+theorem le_bl : 7072 + busLayoutStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_samp : 7072 + sampleChallengesStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_sq : 7072 + squeezeStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_gkr : 7072 + verifyGkrStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_rss : 7072 + readScalarsStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_rs : 7072 + readScalarStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_pc : 7072 + pushClaimStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_eqk : 7072 + eqKernelStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_kpow : 7072 + kpowStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_fp : 7072 + fingerprintsStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_idx : 7072 + indexMleFromStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_acc : 7072 + accumulateSideStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_ext : 7072 + bufExtendStack ≤ verifyBusBalanceStack := by native_decide
+theorem le_mem : 7072 + 0 ≤ verifyBusBalanceStack := by native_decide
 
 end
 
@@ -127,7 +127,7 @@ end
 omit [Labels] in
 /-- A byte of the frame at `o < 7072`. -/
 theorem loc_in (o : Nat) (ho : o < 7072) : InRange (base m0 7072) 7072 (loc m0 o) :=
-  NativeRustcVm.inRange_add ho (by decide)
+  NativeRustcVm.inRange_add ho (by native_decide)
 
 omit [Labels] in
 /-- The frame's byte `o` as a number. -/
@@ -293,7 +293,7 @@ omit [Labels] in
 /-- The forms are bytes of the bus. -/
 theorem forms_sub {b : BitVec 64} (hnw : NativeRustcVm.NoWrap b busBytes) {q : BitVec 64}
     (hq : InRange b formsBytes q) : InRange b busBytes q := by
-  have := bus_sub (o := 0) (n := formsBytes) hnw (by rw [Nat.zero_add]; change busPointOff ≤ busBytes; rw [busPointOff_eq, busBytes_eq]; decide) (q := q)
+  have := bus_sub (o := 0) (n := formsBytes) hnw (by rw [Nat.zero_add]; change busPointOff ≤ busBytes; rw [busPointOff_eq, busBytes_eq]; native_decide) (q := q)
     (by rw [Bus.add_zero']; exact hq)
   exact this
 
@@ -449,7 +449,7 @@ theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : 
   have hwf := Bus.wf_frame hS N_ge hfr.kept
   have hm := Bus.match_frame hS N_ge rfl hfr.sp
   refine exec_then (b60_in_code.trans hp.1 (by simp [b60])) run_b60 hwf hm fun st hm' hpc ↦ ?_
-  obtain ⟨hret, hsv⟩ := hfr.exit hm' hwf (by decide)
+  obtain ⟨hret, hsv⟩ := hfr.exit hm' hwf (by native_decide)
   have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf rfl
   have e0 : st.data.regs.X0 = m.regs.X0 := reg_of hm' (r := .X0) (r' := .X0) rfl
   refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], by rw [e0]; exact hx0,
@@ -468,7 +468,7 @@ theorem fail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {m : 
     (hr : (verifyBusBalance L).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.VerifyBusBalance.b59Offset)⟩ := by
   refine Fr.runBlock (pre_stack h) N_ge rfl hfr (b59_in_code.trans hp.1 (by simp [b59])) run_b59
-    rfl rfl (by decide) (by decide) fun st hfr' _ hm hpc ↦ ?_
+    rfl rfl (by native_decide) (by native_decide) fun st hfr' _ hm hpc ↦ ?_
   simp only [PcOk] at hpc
   refine at_pc hpc (exit_spec hp h hfr' ?_ fun res s' he ↦ by rw [hr] at he; cases he)
   rw [hr]

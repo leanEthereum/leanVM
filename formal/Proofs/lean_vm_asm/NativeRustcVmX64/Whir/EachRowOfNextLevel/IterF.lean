@@ -20,7 +20,7 @@ variable [Host] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 : 
 
 private theorem keep_fixed_call {d d' : MachineData} (c : Ctx a q rows m0)
     (hs : SameOutside d.dmem d'.dmem (EachRow.Hit m0 F N 16 40)) (h : Fixed m0 d) : Fixed m0 d' :=
-  keepFixed (fun ho hn hb ↦ EachRow.keep_frame c.geo (by decide) (by decide) hs
+  keepFixed (fun ho hn hb ↦ EachRow.keep_frame c.geo (by native_decide) (by native_decide) hs
     (by omega) (.inr ⟨ho, by change _ ≤ 2240; omega⟩) hb) h
 
 omit [Host] in
@@ -39,10 +39,10 @@ private theorem mul_local (c : Ctx a q rows m0)
     (cont : ∀ st', st'.pc = ret → FR m0 8 st'.data → Fixed m0 st'.data → Acc m0 st'.data acc →
       EWAt st'.data.dmem (loc m0 16) (acc.2 * x) → Saved st.data st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hf : F + ewMulStack ≤ N := by decide
+  have hf : F + ewMulStack ≤ N := by native_decide
   have pre : EWMulPre st.data := by
     refine ⟨fr.stackOk c.geo hf, ?_, ?_, ?_⟩
-    · rw [hd]; exact ew_arg (fr.whirIn_frame c.geo (o := 16) (c := 24) (by decide) (by decide) hf)
+    · rw [hd]; exact ew_arg (fr.whirIn_frame c.geo (o := 16) (c := 24) (by native_decide) (by native_decide) hf)
     · rw [hx]; exact ew_arg (fr.whirIn_input c.geo c.vin hf)
     · rw [hy]; exact ew_arg hyIn
   have hcall : PcOk (Env.ofMachine st.data [] (fun _ ↦ 0) ret.toBitVec)
@@ -51,8 +51,8 @@ private theorem mul_local (c : Ctx a q rows m0)
   obtain ⟨hval, hm, hsv⟩ := post
   rw [hd, hx, hy, NativeRustcVm.ewOf_of_ewAt vals.power, NativeRustcVm.ewOf_of_ewAt hyAt] at hval
   rw [hd] at hm
-  obtain ⟨fr', hs⟩ := stepCall c (lo := 16) (hi := 40) (by decide) (by decide) fr hf sp hsv hm
-  exact cont st' pc fr' (keep_fixed_call c hs fx) (keep_acc c (by decide) (by decide) hs vals) hval hsv
+  obtain ⟨fr', hs⟩ := stepCall c (lo := 16) (hi := 40) (by native_decide) (by native_decide) fr hf sp hsv hm
+  exact cont st' pc fr' (keep_fixed_call c hs fx) (keep_acc c (by native_decide) (by native_decide) hs vals) hval hsv
 
 /-- The stores that update either accumulator, and an optional outgoing return address. -/
 private theorem output_changes {d d' : MachineData} {x : BitVec 64} {ret : BitVec 64} {S : SState} {s : Nat}
@@ -156,7 +156,7 @@ private theorem b9_latch (hp : Placed code k) (c : Ctx a q rows m0) {j : Nat} {d
   refine exec_then (infix_of b9_in_code (by simp [b9]) hp) exit_b9 wf (fun _ h ↦ by cases h) hm
     fun st h pc ↦ ?_
   obtain ⟨mid, wr, kr, r14', r13', w0, w1, w2⟩ := ok_b9
-  obtain ⟨fr', fx', hs⟩ := step_output c fr fx wf h mid (s := 0) (by decide) (fun w hmem ↦ by
+  obtain ⟨fr', fx', hs⟩ := step_output c fr fx wf h mid (s := 0) (by native_decide) (fun w hmem ↦ by
     obtain ⟨i, hi, hh⟩ := wr w hmem
     exact ⟨i, by simp_all, hh⟩) (fun _ h ↦ .inr h)
   obtain ⟨hx0, hx1, hx2⟩ := NativeRustcVm.ewAt_iff.mp hw
@@ -164,10 +164,10 @@ private theorem b9_latch (hp : Placed code k) (c : Ctx a q rows m0) {j : Nat} {d
     simpa only [off_add] using hx1
   have hx2' : NativeRustcVm.WordAt d.dmem (loc m0 32) acc.2.c2 := by
     simpa only [off_add] using hx2
-  have hpw := ewAt_of_writes h (r := 1) (o := 0) rfl (by decide) w0 w1 w2
+  have hpw := ewAt_of_writes h (r := 1) (o := 0) rfl (by native_decide) w0 w1 w2
   rw [fixedWord hx0, fixedWord hx1', fixedWord hx2', BitVec.add_zero] at hpw
   have vals : Acc m0 st.data acc :=
-    ⟨keep_other c (by decide) hs c.bin c.vin.1.2 c.apart hb, by simpa [ewArg] using hpw⟩
+    ⟨keep_other c (by native_decide) hs c.bin c.vin.1.2 c.apart hb, by simpa [ewArg] using hpw⟩
   have hNext : 8#64 + reg d .r13 = BitVec.ofNat 64 (8 * (j + 1)) := by
     rw [regs.r13, ← BitVec.ofNat_add, show 8 + 8 * j = 8 * (j + 1) by omega]
   have hsize := qs_size (m0 := m0)
@@ -224,13 +224,13 @@ private theorem b8_power (hp : Placed code k) (c : Ctx a q rows m0)
     simpa only [off_add] using hx1
   have hx2' : NativeRustcVm.WordAt d.dmem (loc m0 32) (acc.2 * folded m0 ws).c2 := by
     simpa only [off_add] using hx2
-  have ha := ewAt_of_writes h (r := 1) (o := 0) rfl (by decide) w0 w1 w2
+  have ha := ewAt_of_writes h (r := 1) (o := 0) rfl (by native_decide) w0 w1 w2
   simp only [batchLimb, eval_xor] at ha
   rw [fixedWord hx0, fixedWord hx1', fixedWord hx2', ewArg_xor, BitVec.add_zero] at ha
   change EWAt st.data.dmem (bat m0) (ewArg (reg d .rbx) (reg d .r15) (reg d .r12) + _) at ha
   rw [r0, r1, r2] at ha
   have vals' : Acc m0 st.data ((rowStep m0 acc ws).1, acc.2) :=
-    ⟨by simpa [ewArg, rowStep] using ha, keep_other c (by decide) hs c.vin c.bin.1.2 (Apart.symm' c.apart) vals.power⟩
+    ⟨by simpa [ewArg, rowStep] using ha, keep_other c (by native_decide) hs c.vin c.bin.1.2 (Apart.symm' c.apart) vals.power⟩
   have hrbp := rv h rbp'
   change reg st.data .rbp = bat m0 + 0#64 at hrbp
   rw [BitVec.add_zero] at hrbp
@@ -243,7 +243,7 @@ private theorem b8_power (hp : Placed code k) (c : Ctx a q rows m0)
   have hri : reg st.data .r12 = loc m0 1664 := (rv h r12').trans (EachRow.eval_ptr0 1664)
   have hre : reg st.data .r15 = BitVec.ofNat 64 (8 * count m0) := (rv h r15').trans (fixedWord fx.endPtr)
   refine mul_local c hmul pc.1 pc.2 fr' fx' vals' hdi hsi hdx
-    (fr'.whirIn_input c.geo c.lin (by decide)) (lambda_at c fr') (fun st' pc' fr'' fx'' ax hx sv ↦ ?_)
+    (fr'.whirIn_input c.geo c.lin (by native_decide)) (lambda_at c fr') (fun st' pc' fr'' fx'' ax hx sv ↦ ?_)
   have pc'' : st'.pc = Host.addrOf (k + b9Offset) := by
     simpa only [ret, Nat.add_assoc, b8_next] using pc'
   exact at_pc pc'' (b9_latch hp c (acc := rowStep m0 acc ws) fr'' fx'' (regs'.call sv) ((sv.1 .r12 rfl).trans hri)
@@ -267,12 +267,12 @@ theorem accumulate (hp : Placed code k) (c : Ctx a q rows m0)
   refine exec_then (infix_of b7_in_code (by simp [b7]) hp) exit_b7 wf (fun _ _ ↦ rfl) hm
     fun st hs pc ↦ ?_
   obtain ⟨mid, wr, kr, rbp', rbx', r15', r12', di, si, dx⟩ := ok_b7
-  obtain ⟨fr', ch⟩ := stepLocal c h.fr wf hs mid (lo := 1632) (hi := 1640) (by decide) (by decide) wr
+  obtain ⟨fr', ch⟩ := stepLocal c h.fr wf hs mid (lo := 1632) (hi := 1640) (by native_decide) (by native_decide) wr
   have fx' : Fixed m0 st.data := keepFixed
-    (fun ho hn hb ↦ keep_before c (s := 40) (by decide) (by decide) (by decide) ch ho (by omega) hb) h.fixed
-  have vals' := keep_acc c (by decide) (by decide) ch h.vals
+    (fun ho hn hb ↦ keep_before c (s := 40) (by native_decide) (by native_decide) (by native_decide) ch ho (by omega) hb) h.fixed
+  have vals' := keep_acc c (by native_decide) (by native_decide) ch h.vals
   have x' : EWAt st.data.dmem (loc m0 1640) (folded m0 ws) :=
-    EachRow.keep_frame c.geo (by decide) (by decide) ch (by decide)
+    EachRow.keep_frame c.geo (by native_decide) (by native_decide) ch (by native_decide)
       (.inr ⟨le_rfl, by simp only [NativeRustcVm.length_ewBytes]; decide⟩) h.value
   have hrbp := rv hs rbp'
   change reg st.data .rbp = bat m0 + 0#64 at hrbp
@@ -289,7 +289,7 @@ theorem accumulate (hp : Placed code k) (c : Ctx a q rows m0)
   have r1 : reg st.data .r15 = acc.1.c1.toBitVec := (rv hs r15').trans (load_ofMachine (r := 1) rfl hb1)
   have r2 : reg st.data .r12 = acc.1.c2.toBitVec := (rv hs r12').trans (load_ofMachine (r := 1) rfl hb2)
   refine mul_local c hmul pc.1 pc.2 fr' fx' vals' hdi hsi hdx
-    (fr'.whirIn_frame c.geo (by decide) (by decide) (by decide)) x' (fun st' pc' fr'' fx'' ax hx sv ↦ ?_)
+    (fr'.whirIn_frame c.geo (by native_decide) (by native_decide) (by native_decide)) x' (fun st' pc' fr'' fx'' ax hx sv ↦ ?_)
   have pc'' : st'.pc = Host.addrOf (k + b8Offset) := by
     simpa only [ret, Nat.add_assoc, b7_next] using pc'
   exact at_pc pc'' (b8_power hp c hmul fr'' fx'' (regs'.call sv) ax

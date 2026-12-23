@@ -47,7 +47,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- Every `final_folds` specialization folds at least one column. -/
-theorem ffTable_mu1 : ∀ e ∈ ffTable, 1 ≤ e.2.1 := by decide
+theorem ffTable_mu1 : ∀ e ∈ ffTable, 1 ≤ e.2.1 := by native_decide
 
 theorem openName_eq {μ : ℕ} (_h : μ - minOpenLog < ligNSizes) :
     openName μ = openStackedName (μ - minOpenLog) := rfl
@@ -131,7 +131,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv, hw0, hll⟩ := hC
   have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
   exact open_generic hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
-    (osLanes_pin hκ (le_trans (by decide) hwb) L hrd hle hll h2 hpl hgt (by rw [hsq, ← hrd]; exact hexp))
+    (osLanes_pin hκ (le_trans (by native_decide) hwb) L hrd hle hll h2 hpl hgt (by rw [hsq, ← hrd]; exact hexp))
     hps hbody hfs hroot hwt hst hp hh
 
 end

@@ -56,7 +56,7 @@ theorem vsT_split : vsT = vsHeadT ++ (vsReadsT ++ (vsSizesT ++ (vsPushT ++ (vsRo
     (vsPlaceT ++ (vsOodT ++ (vsDepthT ++ (vsFpwT ++ (vsCallsT ++ vsBackT))))))))) := by
   simp only [vsT, vsBackT, List.append_assoc]
 
-theorem vsPlaceT_noRet : Stmt.noRetList vsPlaceT = true := by decide +kernel
+theorem vsPlaceT_noRet : Stmt.noRetList vsPlaceT = true := by native_decide
 
 /-! ## The exponent tables -/
 
@@ -64,7 +64,7 @@ theorem vsPlaceT_noRet : Stmt.noRetList vsPlaceT = true := by decide +kernel
 theorem sideTab_ok : ∀ gi < nBlockGroups, ∃ s < nGkrSides, sideGroupStart.getD s 0 ≤ gi ∧
     gi < sideGroupStart.getD (s + 1) 0 ∧
     ((List.range 3).filter fun s ↦ sideGroupStart.getD s 0 ≤ gi).length.pred = s := by
-  decide +kernel
+  native_decide
 
 /-- What `verify_tables` reads of the exponent table: the squares, the rank keys, the sides, the
 window table. -/
@@ -314,7 +314,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
   have hr318 : RunOf σ (vRun 318 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
-    Tables.perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
+    Tables.perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by native_decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb
   obtain ⟨hplace, hb⟩ := (holdsList_noRet _ vsPlaceT_noRet _ _).1 hb
@@ -391,8 +391,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
       | [r0, r1, r2, r3, r4, r5], _ => exact ⟨_, _, _, _, _, _, rfl⟩
     rw [show vsWords σ = [σ (.n (val% «verify_sub» "x@1")), σ (.n (vsRB (0 + 1))), σ (.n (vsRB (1 + 1))),
       σ (.n (vsRB (2 + 1))), σ (.n (vsRB (3 + 1))), σ (.n (vsRB (4 + 1))), σ (.n (vsRB (5 + 1))),
-      σ (.n (val% «verify_sub» "x@8"))] from rfl, h27, h103, hr 0 (by decide), hr 1 (by decide),
-      hr 2 (by decide), hr 3 (by decide), hr 4 (by decide), hr 5 (by decide)]
+      σ (.n (val% «verify_sub» "x@8"))] from rfl, h27, h103, hr 0 (by native_decide), hr 1 (by native_decide),
+      hr 2 (by native_decide), hr 3 (by native_decide), hr 4 (by native_decide), hr 5 (by native_decide)]
     rfl
   -- the `KECCAK` table's height
   have h571 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0 := by

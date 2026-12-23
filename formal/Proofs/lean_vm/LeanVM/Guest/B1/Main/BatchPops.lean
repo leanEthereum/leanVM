@@ -43,7 +43,7 @@ noncomputable def aggShapeOk : Bool :=
   stmtsEqb ((Fn.body fn% «aggregate_claims»).take (pos% «aggregate_claims» "fresh_row")) aggHead &&
     noWitBlock idx% «aggregate_claims» ((Fn.body fn% «aggregate_claims»).drop (pos% «aggregate_claims» "fresh_row"))
 
-theorem agg_shape_ok : aggShapeOk = true := by decide +kernel
+theorem agg_shape_ok : aggShapeOk = true := by native_decide
 
 /-- The entries `aggHead` pops on `σ`: the buffer's words, the value. -/
 def aggPops (rd : Reader) (σ : Val) : List Pop :=

@@ -65,7 +65,7 @@ public section
 
 /-! ## The callers -/
 
-theorem arms_eq : arms = (List.range 11).map openStackedName := by decide +kernel
+theorem arms_eq : arms = (List.range 11).map openStackedName := by native_decide
 
 theorem mem_arms {f : FnId} (h : f ∈ arms) : ∃ m < 11, f = openStackedName m := by
   rw [arms_eq] at h
@@ -74,14 +74,14 @@ theorem mem_arms {f : FnId} (h : f ∈ arms) : ∃ m < 11, f = openStackedName m
 
 /-- **The arms' caller is `verify_sub`.** -/
 theorem os_callers : ∀ m < 11, Res.glCallers.lookup (openStackedName m) = some [fn_idx% «verify_sub»] := by
-  decide +kernel
+  native_decide
 
 /-- **`level_queries`' callers are the arms.** -/
-theorem lq_callers : ∀ e ∈ Whir.lqTable, Res.glCallers.lookup e.1 = some arms := by decide +kernel
+theorem lq_callers : ∀ e ∈ Whir.lqTable, Res.glCallers.lookup e.1 = some arms := by native_decide
 
-theorem os_ne_main : ∀ m < 11, openStackedName m ≠ fn_idx% «main» := by decide +kernel
+theorem os_ne_main : ∀ m < 11, openStackedName m ≠ fn_idx% «main» := by native_decide
 
-theorem lq_ne_main : ∀ e ∈ Whir.lqTable, e.1 ≠ fn_idx% «main» := by decide +kernel
+theorem lq_ne_main : ∀ e ∈ Whir.lqTable, e.1 ≠ fn_idx% «main» := by native_decide
 
 /-- **A function's loop facts are its entry of `Data.loopsJ`**, read by its index. -/
 theorem loopsJ_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
@@ -97,23 +97,23 @@ theorem loop_eq_loopsJ {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     fn.loop = (Data.loopsJ (f - 1)).1 := by
   rw [loopsJ_find hf]; rfl
 
-theorem os_notLoop : ∀ m < 11, (Data.loopsJ (openStackedName m - 1)).1 = false := by decide +kernel
+theorem os_notLoop : ∀ m < 11, (Data.loopsJ (openStackedName m - 1)).1 = false := by native_decide
 
-theorem lq_notLoop : ∀ e ∈ Whir.lqTable, (Data.loopsJ (e.1 - 1)).1 = false := by decide +kernel
+theorem lq_notLoop : ∀ e ∈ Whir.lqTable, (Data.loopsJ (e.1 - 1)).1 = false := by native_decide
 
 /-- **`verify_sub` calls an arm on `rate_sel` and its `tabs`.** -/
 theorem vs_os_sites :
     Res.sitesB (fun f args _ ↦ !arms.contains f ||
       (args[0]? == some (.n (val% «verify_sub» "rate_sel")) &&
         args[7]? == some (.n (val% «verify_sub» "sumcheck_target~3")))) VerifySub.vsT = true := by
-  decide +kernel
+  native_decide
 
 /-- `verify_sub`'s sections before its tail return nothing. -/
 theorem vsPre_noRet : Stmt.noRetList (VerifySub.vsHeadT ++ (VerifySub.vsReadsT ++ (VerifySub.vsSizesT ++
     (VerifySub.vsPushT ++ (VerifySub.vsRootsT ++ (VerifySub.vsPlaceT ++ (VerifySub.vsOodT ++
       (VerifySub.vsDepthT ++ (VerifySub.vsFpwT ++ (VerifySub.vsCallsT ++ (VerifySub.vsMapsT ++
         (VerifySub.vsCtabT ++ VerifySub.vsLamT)))))))))))) = true := by
-  decide +kernel
+  native_decide
 
 /-- **`verify_sub`'s `tabs` for `open_stacked`** is `g_squares·g^236`. -/
 theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
@@ -171,7 +171,7 @@ theorem osQ_step (hr : r.Ok) :
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨-, hwin, hsplit⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
-    (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
+    (by native_decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨lir, hl1, hl4, h50⟩ : ∃ lir, 1 ≤ lir ∧ lir ≤ 4 ∧
       σI (.n (val% «verify_sub» "rate_sel")) = gen ^ (lir - 1) := by
     have h := hb

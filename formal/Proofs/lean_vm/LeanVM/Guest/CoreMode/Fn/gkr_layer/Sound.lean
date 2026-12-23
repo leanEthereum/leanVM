@@ -168,7 +168,7 @@ theorem stLoops_ok : ∀ c ∈ stLoops, StLoopOk c := by
     exacts [⟨0, by omega, 0, by omega, rfl⟩, ⟨1, by omega, 0, by omega, rfl⟩, ⟨2, by omega, 0, by omega, rfl⟩,
       ⟨3, by omega, 0, by omega, rfl⟩, ⟨0, by omega, 1, by omega, rfl⟩, ⟨1, by omega, 1, by omega, rfl⟩,
       ⟨2, by omega, 1, by omega, rfl⟩, ⟨3, by omega, 1, by omega, rfl⟩]
-  exact ⟨show 2 + valf% «gkr_layer» "stream" ≠ 0 by decide, show valf% «gkr_layer» «_loop0» "cur" < CoreMode.GB by unfold CoreMode.GB; decide,
+  exact ⟨show 2 + valf% «gkr_layer» "stream" ≠ 0 by native_decide, show valf% «gkr_layer» «_loop0» "cur" < CoreMode.GB by unfold CoreMode.GB; native_decide,
     fun hr I hI σ bufs kids ht _ _ ↦ st_gl hr hI hp ho ht⟩
 
 /-- **Its family.** -/

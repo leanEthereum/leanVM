@@ -202,7 +202,7 @@ theorem returns_core (hlv : LeanvmVerifySpec) [Host] (hA : AllPlaced) {bytes : L
 
 /-- No function of the program writes the vector registers or the direction flag. -/
 theorem vmFunctions_noZmmsDf : vmFunctions.all (fun f ↦ f.2.all noZmmsDf) = true := by
-  decide +kernel
+  native_decide
 
 theorem noZmmsDf_at (i : Nat) (h : i < vmFunctions.length) :
     vmFunctions[i].2.all noZmmsDf = true :=

@@ -215,7 +215,7 @@ theorem ewOf_congr {d d' : Mem 64} {a : BitVec 64}
       wordOf d' (a + BitVec.ofNat 64 o) = wordOf d (a + BitVec.ofNat 64 o) :=
     wordOf_congr fun i hi ↦ by rw [addr_add]; exact h _ (by omega)
   unfold ewOf
-  rw [wordOf_congr (fun i hi ↦ h i (by omega)), hw 8 (by decide), hw 16 (by decide)]
+  rw [wordOf_congr (fun i hi ↦ h i (by omega)), hw 8 (by native_decide), hw 16 (by native_decide)]
 
 /-- The elements read depend on their bytes only. -/
 theorem ewsOf_congr {d d' : Mem 64} {a : BitVec 64} {n : Nat}
@@ -269,7 +269,7 @@ theorem ewAt_of_mapped {d : Mem 64} {a : BitVec 64} (h : Mapped d a 24) : EWAt d
   have hw (o : Nat) (ho : o + 8 ≤ 24) : Mapped d (a + BitVec.ofNat 64 o) 8 :=
     fun i hi ↦ by rw [addr_add]; exact h _ (by omega)
   exact ewAt_iff.mpr ⟨wordAt_of_mapped (fun i hi ↦ h i (by omega)),
-    wordAt_of_mapped (hw 8 (by decide)), wordAt_of_mapped (hw 16 (by decide))⟩
+    wordAt_of_mapped (hw 8 (by native_decide)), wordAt_of_mapped (hw 16 (by native_decide))⟩
 
 /-- Mapped bytes hold the `E` elements `ewsOf` reads. -/
 theorem ewsAt_of_mapped {d : Mem 64} {a : BitVec 64} {n : Nat} (h : Mapped d a (24 * n)) :

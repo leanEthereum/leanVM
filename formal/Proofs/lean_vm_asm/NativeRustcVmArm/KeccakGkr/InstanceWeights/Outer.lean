@@ -19,17 +19,17 @@ private theorem dst_bound {j : Nat} (hj : j < 16) : dataOff + 24 * j + 24 ≤ 97
 
 private theorem outerWF (h : InstanceWeightsPre m0) (hb : Body m0 st) {j : Nat} (hj : j < 16) :
     (Env.ofMachine st [(fb m0, bufOff), (embedRegion.addr, 128), (dst m0 j, 24)]).WF := by
-  have ha := localOk h.1 hb (o := 0) (n := bufOff) (by decide)
-  have ha' := local_apart_embed h (o := 0) (n := bufOff) (by decide) (by decide)
+  have ha := localOk h.1 hb (o := 0) (n := bufOff) (by native_decide)
+  have ha' := local_apart_embed h (o := 0) (n := bufOff) (by native_decide) (by native_decide)
   have hj' := dst_bound hj
-  have hb' := local_apart_embed h (o := dataOff + 24 * j) (n := 24) (by decide)
-    (hj'.trans (by decide))
+  have hb' := local_apart_embed h (o := dataOff + 24 * j) (n := 24) (by native_decide)
+    (hj'.trans (by native_decide))
   rw [NativeRustcVm.addr_add_zero] at ha'
   have ha : NativeRustcVm.Region.Ok st.dmem ⟨fb m0, bufOff⟩ := by
     simpa only [NativeRustcVm.addr_add_zero] using ha
-  have hd := localOk h.1 hb (o := dataOff + 24 * j) (n := 24) (hj'.trans (by decide))
+  have hd := localOk h.1 hb (o := dataOff + 24 * j) (n := 24) (hj'.trans (by native_decide))
   have hap := apart_in (frameOk h.1).2 (o := 0) (n := bufOff) (o' := dataOff + 24 * j)
-    (n' := 24) (by change 584 ≤ 592 + 24 * j; omega) (hj'.trans (show 976 ≤ frameBytes by decide))
+    (n' := 24) (by change 584 ≤ 592 + 24 * j; omega) (hj'.trans (show 976 ≤ frameBytes by native_decide))
   rw [NativeRustcVm.addr_add_zero] at hap
   apply Env.wf_of
   · exact ⟨ha, embedOk h hb, hd, trivial⟩
@@ -73,7 +73,7 @@ private theorem pair_loop (hp : Placed code k) {env : Env} (hwf : env.WF) {s : M
     (hpc : s.pc = Host.addrOf (k + b5Offset)) (hm : Match env (it 0) s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b6Offset) ∧ Match env (it 12) s'.data) s := by
   refine Sym.loop (fun n s ↦ ∃ j, n = 12 - j ∧ j < 12 ∧ s.pc = Host.addrOf (k + b5Offset) ∧
-      Match env (it j) s.data) ?_ ⟨0, rfl, by decide, hpc, hm⟩
+      Match env (it j) s.data) ?_ ⟨0, rfl, by native_decide, hpc, hm⟩
   intro _ s ⟨j, hn, hj, hjpc, hjm⟩
   refine exec_at (b5_in_code.trans hp.1 (by simp [b5])) (loop_exec hj) hwf hjpc hjm fun s' hm' hc ↦ ?_
   simp only [PcOk, SBool.eval, b5_length, b5Length] at hc
@@ -112,14 +112,14 @@ theorem outer_step (hp : Placed code k) (h : InstanceWeightsPre m0) {j : Nat} (h
     fun s2 ⟨hc2, hm2⟩ ↦ ?_
   refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) store_exec hwf hc2 hm2 fun s3 hm3 hc3 ↦ ?_
   have hj' := dst_bound hj
-  have hd := localOk h.1 hi.body (o := dataOff + 24 * j) (n := 24) (hj'.trans (by decide))
+  have hd := localOk h.1 hi.body (o := dataOff + 24 * j) (n := 24) (hj'.trans (by native_decide))
   have hwr : ∀ p, Written env (after b6 (it 12)) p → InRange (dst m0 j) 24 p :=
     fun p hw ↦ Written.inRange_le (r := 2) rfl hd.2 (Nat.le_refl 24) storeLocal hw
   have hs : SameOutside s.data.dmem s3.data.dmem (InRange (dst m0 j) 24) :=
     fun p hp' ↦ hm3.get?_mem0 hwf fun hw ↦ hp' (hwr _ hw)
   have body : Body m0 s3.data :=
-    hi.body.write_local (lo := 976) h.1 hFrame slots_le (by decide) (wsOff h) hm hm3 hwf rfl free_ok
-      (by rw [after_eq e6]; decide +kernel) fun p hw ↦ Or.inr
+    hi.body.write_local (lo := 976) h.1 hFrame slots_le (by native_decide) (wsOff h) hm hm3 hwf rfl free_ok
+      (by rw [after_eq e6]; native_decide) fun p hw ↦ Or.inr
         (local_range h.1 hj' (hwr p hw))
   have h11 : (env.regs .X11).toNat = j := by
     change s.data.regs.X11.toBitVec.toNat = j
@@ -147,21 +147,21 @@ theorem outer_step (hp : Placed code k) (h : InstanceWeightsPre m0) {j : Nat} (h
       exact hc3.trans (hp.label (j := b4Offset) label_1_at)
   have keep (r : XReg) (hx : (after b6 (it 12)).reg r = outerS.reg r) :
       s3.data.regs.getXReg r = s.data.regs.getXReg r := by
-    have h₀ : (outerS.reg r).isSome = true := by cases r <;> decide
+    have h₀ : (outerS.reg r).isSome = true := by cases r <;> native_decide
     obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h₀
     exact Match.reg_eq hm hm3 hv (hx.trans hv)
   refine cont s3 hpc3 ⟨body, ⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have hl := powers_bytes_length (scalar m0)
-    exact keep_local_bytes hs hi.contents.powers (by rw [hl]; decide) (hj'.trans (by decide))
+    exact keep_local_bytes hs hi.contents.powers (by rw [hl]; native_decide) (hj'.trans (by native_decide))
       (.inl (by rw [hl]; change 584 ≤ 592 + 24 * j; omega))
-  · exact keep_local_bytes hs hi.contents.count (by decide) (hj'.trans (by decide))
+  · exact keep_local_bytes hs hi.contents.count (by native_decide) (hj'.trans (by native_decide))
       (.inl (by rw [NativeRustcVm.length_wordBytes]; change 592 ≤ 592 + 24 * j; omega))
   · intro i hil
     by_cases he : i = j
     · subst i; exact hval
     · exact keep_local_bytes hs (hi.weights i (by omega))
         (by rw [NativeRustcVm.length_ewBytes]; change 592 + 24 * i + 24 ≤ 2 ^ 63; omega)
-        (hj'.trans (by decide))
+        (hj'.trans (by native_decide))
         (.inl (by rw [NativeRustcVm.length_ewBytes]; change 592 + 24 * i + 24 ≤ 592 + 24 * j; omega))
   · exact (congrArg UInt64.toBitVec (keep .X8 (by rw [after_eq e6]; rfl))).trans hi.x8
   · exact (congrArg UInt64.toBitVec (keep .X9 (by rw [after_eq e6]; rfl))).trans hi.x9
@@ -180,7 +180,7 @@ theorem outer_loop (hp : Placed code k) (h : InstanceWeightsPre m0) {s : Machine
     (hpc : s.pc = Host.addrOf (k + b4Offset)) (hi : Inv m0 0 s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b7Offset) ∧ Inv m0 16 s'.data) s := by
   refine Sym.loop (fun n s ↦ ∃ j, n = 16 - j ∧ j < 16 ∧ s.pc = Host.addrOf (k + b4Offset) ∧ Inv m0 j s.data)
-    ?_ ⟨0, rfl, by decide, hpc, hi⟩
+    ?_ ⟨0, rfl, by native_decide, hpc, hi⟩
   intro _ s ⟨j, hn, hj, hpc, hi⟩
   refine outer_step hp h hj hpc hi fun s' hc ho ↦ .done _ ?_
   by_cases hl : j + 1 = 16

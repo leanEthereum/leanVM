@@ -84,30 +84,30 @@ public theorem entry_ok : ProOk 144 8 slots entryEnd = true ∧ wrote entryEnd 1
     entryEnd.reg .rbx = some (.ptr 1 0) ∧ entryEnd.reg .r12 = some (.reg .rdx) ∧
     entryEnd.reg .r13 = some (.reg .rdi) ∧ entryEnd.reg .r15 = some (.reg .rsi) ∧
     entryEnd.mem.all (fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 144)) ||
-      (w.r == 1 && decide (w.off + w.n ≤ 8))) = true := by decide +kernel
+      (w.r == 1 && decide (w.off + w.n ≤ 8))) = true := by native_decide
 
 public theorem per_ok : (after b1 perS).reg .rbp = some perByte ∧ (after b1 perS).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem head_ok : MidOk 144 8 slots headEnd = true ∧ wr0 headEnd 56 = true ∧
     wrote headEnd 0 48 (.reg .r12) = true ∧ wrote headEnd 0 40 (.reg .r13) = true ∧
     wrote headEnd 0 32 (.reg .rbp) = true ∧
     headEnd.reg .rax = some (.lit 0) ∧ headEnd.reg .rcx = some (.reg .r12) ∧
     headEnd.reg .r14 = some (.lit 0) ∧ kept headEnd [.rbx, .r12, .r13, .r15, .rbp] = true := by
-  decide +kernel
+  native_decide
 
 public theorem squeeze_ok : MidOk 144 0 slots squeezeEnd = true ∧ wr0 squeezeEnd 32 = true ∧
     wrote squeezeEnd 0 16 (.reg .rax) = true ∧ wrote squeezeEnd 0 24 (.reg .rcx) = true ∧
     squeezeEnd.reg .rdi = some (.ptr 0 72) ∧ squeezeEnd.reg .rsi = some (.reg .r13) := by
-  decide +kernel
+  native_decide
 
 public theorem min_ok : (after b7 midS).reg .rax = some chunkLen ∧
-    wrote (after b7 midS) 0 56 chunkLen = true := by decide +kernel
+    wrote (after b7 midS) 0 56 chunkLen = true := by native_decide
 
 public theorem query_ok : MidOk 144 0 slots (after b10 midS) = true ∧ wr0 (after b10 midS) 8 = true ∧
     (after b10 midS).reg .rdi = some (.ptr 0 72) ∧
     (after b10 midS).reg .rsi = some (.reg .rbp) ∧ (after b10 midS).reg .rdx = some (.reg .r15) := by
-  decide +kernel
+  native_decide
 
 public theorem push_ok : MidOk 144 8 slots pushEnd = true ∧
     wrote pushEnd 2 0 (.reg .rax) = true ∧ wrote pushEnd 1 0 (.reg .r14) = true ∧
@@ -115,9 +115,9 @@ public theorem push_ok : MidOk 144 8 slots pushEnd = true ∧
     pushEnd.reg .r13 = some (.bin .add .W64 (.lit 18446744073709551608) (.reg .r13)) ∧
     pushEnd.reg .rbp = some (.bin .add .W64 (.reg .r15) (.reg .rbp)) ∧
     pushEnd.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
-    pushEnd.reg .r15 = some (.reg .r15) := by decide +kernel
+    pushEnd.reg .r15 = some (.reg .r15) := by native_decide
 
 public theorem epi_ok : EpiOk 144 slots (after b18 midS) = true ∧ (after b18 midS).mem = [] ∧
-    (after b18 midS).reg .rax = some (.reg .rax) := by decide +kernel
+    (after b18 midS).reg .rax = some (.reg .rax) := by native_decide
 
 end NativeRustcVmX64.Whir.SampleQueries

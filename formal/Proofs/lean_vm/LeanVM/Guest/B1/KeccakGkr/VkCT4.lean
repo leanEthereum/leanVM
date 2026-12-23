@@ -74,7 +74,7 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   obtain ⟨rp, hB⟩ := ct_buf11 hc
   have hok := CL_ok (fs := fs) h fp A.rhoE A.wtsE fps (k := 12) le_rfl
   have hw := hok.2.2.2.2.2.2.2.2
-  rw [show firstOf 12 = 0 from rfl, ite_eq_right (by decide)] at hw
+  rw [show firstOf 12 = 0 from rfl, ite_eq_right (by native_decide)] at hw
   have hpt12 : (D.layer 12).c.point = (D.layer 11).chs (firstOf 11) := by
     show (D.chain 12).1.point = _
     rw [D.layer_succ h (k := 11) (by norm_num)]
@@ -120,26 +120,26 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have hcr := ct_claim12 h hc
   -- the returns of the calls the opening reads
   have r651 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 11) (j := 0) (by norm_num) (by decide)
+    (k := 11) (j := 0) (by norm_num) (by native_decide)
   have r680 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 12) (j := 0) (by norm_num) (by decide)
+    (k := 12) (j := 0) (by norm_num) (by native_decide)
   have r681 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 12) (j := 1) (by norm_num) (by decide)
+    (k := 12) (j := 1) (by norm_num) (by native_decide)
   have r682 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 12) (j := 2) (by norm_num) (by decide)
+    (k := 12) (j := 2) (by norm_num) (by native_decide)
   have r723 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 14) (j := 0) (by norm_num) (by decide)
+    (k := 14) (j := 0) (by norm_num) (by native_decide)
   have r724 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 14) (j := 1) (by norm_num) (by decide)
+    (k := 14) (j := 1) (by norm_num) (by native_decide)
   have r725 := σA_ret (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-    (k := 14) (j := 2) (by norm_num) (by decide)
-  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 651 by decide] at r651
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 680 by decide] at r680
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 681 by decide] at r681
-  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 682 by decide] at r682
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 723 by decide] at r723
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 724 by decide] at r724
-  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 725 by decide] at r725
+    (k := 14) (j := 2) (by norm_num) (by native_decide)
+  rw [show (vkCalls.getD 11 default).2.2.2.getD 0 (.n 0) = .n 651 by native_decide] at r651
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 0 (.n 0) = .n 680 by native_decide] at r680
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 1 (.n 0) = .n 681 by native_decide] at r681
+  rw [show (vkCalls.getD 12 default).2.2.2.getD 2 (.n 0) = .n 682 by native_decide] at r682
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 0 (.n 0) = .n 723 by native_decide] at r723
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 1 (.n 0) = .n 724 by native_decide] at r724
+  rw [show (vkCalls.getD 14 default).2.2.2.getD 2 (.n 0) = .n 725 by native_decide] at r725
   have gO : ∀ s ∈ vkOpenT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦
     σA_good (mem_vkT_open hs) hp
@@ -261,7 +261,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     intro q hq off h1 h2
     simp only [finPs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2 ⊢
-    · have hl : 63 ≤ keccakOutputWords + keccakInputWords := by decide
+    · have hl : 63 ≤ keccakOutputWords + keccakInputWords := by native_decide
       rw [p4]
       exact exV (ct_wts hc) (by rw [List.length_append, h.2.2.2.1, h.2.2.2.2.1]; omega)
     · exact exV hzs (by rw [List.length_take, hptL]; omega)

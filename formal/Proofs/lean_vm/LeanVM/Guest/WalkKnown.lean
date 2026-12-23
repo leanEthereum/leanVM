@@ -317,7 +317,7 @@ theorem lqTup_sound (hpd : pd < 64) (hsem : SemHolds glob L fp C.sem) {t : â„• Ã
   have hQ := hsem u hu
   rw [hu1, semRel_lq hpd hn, hu2] at hQ
   simp only [List.map_cons, List.map_nil, List.getD_cons_zero] at hQ
-  rw [ht, semRel_impK (t := qwTag pd) (k := 1) (by unfold qwTag; omega) (by decide), semRel0_qw hpd,
+  rw [ht, semRel_impK (t := qwTag pd) (k := 1) (by unfold qwTag; omega) (by native_decide), semRel0_qw hpd,
     getD_map_lt (by omega), getD_map_lt (by omega)]
   intro hx
   rw [hx, imm_gpow hg]

@@ -23,11 +23,11 @@ open NativeRustcVm (wordOf ewsOf)
 
 public section
 
-theorem N_eq : N = 1008 := by decide
+theorem N_eq : N = 1008 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, 224 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
+theorem slots_le : ∀ p ∈ slots, 224 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by native_decide
 
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 theorem ofBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = NativeRustcVm.leNat bs
   | [] => rfl
@@ -127,7 +127,7 @@ theorem ev_noWrap (h : TableTermsPre a s heights forms m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
 
 omit [Labels] in
-theorem tableEvals_size_eq : tableEvalsBytes = 24144 := by decide +kernel
+theorem tableEvals_size_eq : tableEvalsBytes = 24144 := by native_decide
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     NativeRustcVm.NoWrap (evi m0 i) 4024 :=

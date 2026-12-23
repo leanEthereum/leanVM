@@ -186,18 +186,18 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Kernel facts of the body -/
 
-theorem ol_loop : coreProgram.loop fn_idx% «verify_keccak_loop0» = true := by decide +kernel
+theorem ol_loop : coreProgram.loop fn_idx% «verify_keccak_loop0» = true := by native_decide
 
-theorem olA_flat : olA.all Stmt.flat = true ∧ olA.all noLoadIte = true := by decide +kernel
+theorem olA_flat : olA.all Stmt.flat = true ∧ olA.all noLoadIte = true := by native_decide
 
-theorem olA_addrS : olA.filterMap Main.Stmt.addrS = [(.n 59, .n 40)] := by decide +kernel
+theorem olA_addrS : olA.filterMap Main.Stmt.addrS = [(.n 59, .n 40)] := by native_decide
 
-theorem olA_allocSz : olA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
+theorem olA_allocSz : olA.filterMap Main.Stmt.allocSz = [] := by native_decide
 
 theorem olA_loadS : olA.filterMap Stmt.loadS =
     [(.n 9, 0), (.n 9, 1), (.n 11, 0), (.n 11, 1), (.n 10, 8), (.n 10, 9), (.n 10, 10), (.n 10, 11),
       (.n 10, 12), (.n 56, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 68, 0),
-      (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by decide +kernel
+      (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by native_decide
 
 theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 13) ∈
     Lift.blockAtoms (fn% «verify_keccak_loop0»).body := by
@@ -216,7 +216,7 @@ theorem olA_evs (σ : Val) : ∀ l : List Stmt, l.all isAtom = true →
 
 theorem olA_runs (σ : Val) : runs (olA.flatMap (flEvs σ)) = [(.n 40, 13)] := by
   rw [olA_evs σ olA olA_atoms]
-  decide +kernel
+  native_decide
 
 theorem olA_calls (σ : Val) : flatCalls olA σ = [] := by
   have : olA.filterMap (Stmt.callSF σ) = [] := by
@@ -356,12 +356,12 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   set args := olArgs rounds.length rE zpE lpE ptE j with hargs
   set σ := olσ rd (fun _ ↦ ptr t') args with hσdef
   have hlen : args.length = olNParams := rfl
-  have p0 : σ (.n 0) = gen ^ j := ol_param hlen (by decide)
-  have p1 : σ (.n 1) = gen ^ rounds.length := ol_param hlen (by decide)
-  have p2 : σ (.n 2) = ptr rE := ol_param hlen (by decide)
-  have p3 : σ (.n 3) = ptr zpE := ol_param hlen (by decide)
-  have p4 : σ (.n 4) = ptr lpE := ol_param hlen (by decide)
-  have p5 : σ (.n 5) = ptr ptE := ol_param hlen (by decide)
+  have p0 : σ (.n 0) = gen ^ j := ol_param hlen (by native_decide)
+  have p1 : σ (.n 1) = gen ^ rounds.length := ol_param hlen (by native_decide)
+  have p2 : σ (.n 2) = ptr rE := ol_param hlen (by native_decide)
+  have p3 : σ (.n 3) = ptr zpE := ol_param hlen (by native_decide)
+  have p4 : σ (.n 4) = ptr lpE := ol_param hlen (by native_decide)
+  have p5 : σ (.n 5) = ptr ptE := ol_param hlen (by native_decide)
   have hgood : ∀ s ∈ openLoopT, GoodS rd olSt (fun _ ↦ ptr t') σ s := ol_good hlen
   have hidx : ∀ v, σ v = σ (.n v.idx) := fun v ↦ olσ_idx v
   have hpar : (fn% «verify_keccak_loop0»).params.map σ = args := by

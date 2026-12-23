@@ -34,18 +34,18 @@ def lay : ArmElfLayout where
   rodataAddrs := [0x338, 0x43d]
 
 /-- The layout passes the structural checks of `verifyArmElf`. -/
-theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
+theorem lay_structuralOk : lay.structuralOk spec = true := by native_decide
 
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
 instance host : NativeRustcArm.Host := mkArmHost spec lay lay_structuralOk
 
 private theorem rcAddr : roundConstsAddr = (0x338 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 0 (by decide))).trans
-    (by decide)
+  (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 0 (by native_decide))).trans
+    (by native_decide)
 
 private theorem fcAddr : framedContextAddr = (0x43d : BitVec 64) :=
-  (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 1 (by decide))).trans
-    (by decide)
+  (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 1 (by native_decide))).trans
+    (by native_decide)
 
 private def sp : UInt64 := 0x70000000
 private def pk : UInt64 := 0x10000000
@@ -96,8 +96,8 @@ private theorem sv_sp : sv.regs.SP = sp := by simp only [sv]
 private theorem sc_dmem : sc.dmem = dm := by simp only [sc]
 private theorem sc_sp : sc.regs.SP = sp := by simp only [sc]
 
-private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
-private theorem fcLen : framedContextBytes.length = 16 := by decide +kernel
+private theorem rcLen : roundConstsBytes.length = 192 := by native_decide
+private theorem fcLen : framedContextBytes.length = 16 := by native_decide
 
 private theorem bytes :
     HoldsAt dm (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
@@ -111,7 +111,7 @@ private theorem bytes :
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 2264 := by simp [sigV]
   have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 7216 := List.length_replicate
-  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 7216 := by decide
+  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 7216 := by native_decide
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
@@ -149,7 +149,7 @@ private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = s
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hlowB, -⟩ := bytes
   have hn' : n ≤ 7216 := hn
-  refine ⟨by rw [hr]; decide, by rw [hr]; change n ≤ 0x70000000; omega, fun i hi => ?_⟩
+  refine ⟨by rw [hr]; native_decide, by rw [hr]; change n ≤ 0x70000000; omega, fun i hi => ?_⟩
   rw [hr, hd]
   have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
     rw [List.length_replicate]; omega
@@ -174,7 +174,7 @@ private theorem rbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) 
     (bs : List UInt8) (hb : HoldsAt dm a bs) (hno : a.toNat + bs.length ≤ 2 ^ 64)
     (hap : a.toNat + bs.length ≤ 0x70000000 - 7216 ∨ 0x70000000 ≤ a.toNat) :
     ReadOnlyBuf s.dmem a bs s xmssStackSize :=
-  ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length xmssStackSize (by decide) hap⟩
+  ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length xmssStackSize (by native_decide) hap⟩
 
 /-- The same buffer is a read-only buffer for a wrapper. -/
 private theorem wbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (a : BitVec 64)
@@ -226,52 +226,52 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec msgBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X4.toBitVec sigBytes.toList s) := by
-  obtain ⟨_, hV⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
-  obtain ⟨_, hMc⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
-  obtain ⟨_, hMs⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
-  obtain ⟨_, hK⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
-  obtain ⟨_, hU⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
-  obtain ⟨_, hF⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
-  obtain ⟨_, hH⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
-  obtain ⟨_, hB⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
-  obtain ⟨_, hC⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
+  obtain ⟨_, hV⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by native_decide)
+  obtain ⟨_, hMc⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by native_decide)
+  obtain ⟨_, hMs⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by native_decide)
+  obtain ⟨_, hK⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by native_decide)
+  obtain ⟨_, hU⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by native_decide)
+  obtain ⟨_, hF⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by native_decide)
+  obtain ⟨_, hH⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by native_decide)
+  obtain ⟨_, hB⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by native_decide)
+  obtain ⟨_, hC⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by native_decide)
   obtain ⟨-, hrc, hfc, hpkB, hmsgB, hsigB⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 2264 := by simp [sigV]
-  have hrcN : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
+  have hrcN : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; native_decide
   have hrcA : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 7216 ∨
-      0x70000000 ≤ (0x338 : BitVec 64).toNat := by rw [rcLen]; decide
-  have hfcN : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 2 ^ 64 := by rw [fcLen]; decide
+      0x70000000 ≤ (0x338 : BitVec 64).toNat := by rw [rcLen]; native_decide
+  have hfcN : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 2 ^ 64 := by rw [fcLen]; native_decide
   have hfcA : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 0x70000000 - 7216 ∨
-      0x70000000 ≤ (0x43d : BitVec 64).toNat := by rw [fcLen]; decide
+      0x70000000 ≤ (0x43d : BitVec 64).toNat := by rw [fcLen]; native_decide
   -- Each `RetOutside` list is a sublist of the one `retOutside` proves.
   have hret : ∀ (s : MachineData), s.regs.X30 = retEnd → ∀ Fs : List (List Directive),
       (∀ F ∈ Fs, F ∈ Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) → RetOutside s Fs :=
     fun s h _ hsub F hF => retOutside s h F (hsub F hF)
   refine ⟨_, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hB, hC, ?_, ?_, ?_, ?_⟩
-  · refine ⟨pkV, msgV, sigV, sv, hret sv rfl _ (by simp), stackOk sv sv_dmem sv_sp _ (by decide),
+  · refine ⟨pkV, msgV, sigV, sv, hret sv rfl _ (by simp), stackOk sv sv_dmem sv_sp _ (by native_decide),
       ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
     · rw [fcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hfc hfcN hfcA
-    · exact rbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
-    · exact rbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
-    · exact rbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+    · exact rbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; native_decide) (by rw [hpkL]; native_decide)
+    · exact rbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; native_decide) (by rw [hmsgL]; native_decide)
+    · exact rbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; native_decide) (by rw [hsigL]; native_decide)
   · refine ⟨pkV, msgV, sigV, sv, hret sv rfl _ (by simp), stackOk sv sv_dmem sv_sp _ (Nat.le_refl _),
       ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact wbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
     · rw [fcAddr]; exact wbuf sv sv_dmem sv_sp _ _ hfc hfcN hfcA
-    · exact wbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
-    · exact wbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
-    · exact wbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+    · exact wbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; native_decide) (by rw [hpkL]; native_decide)
+    · exact wbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; native_decide) (by rw [hmsgL]; native_decide)
+    · exact wbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; native_decide) (by rw [hsigL]; native_decide)
   · exact ⟨si, 2, hret si rfl _ (by simp), by decide⟩
-  · refine ⟨pkV, msgV, sigV, sc, hret sc rfl _ (by simp), by decide,
+  · refine ⟨pkV, msgV, sigV, sc, hret sc rfl _ (by simp), by native_decide,
       stackOk sc sc_dmem sc_sp _ (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact wbuf sc sc_dmem sc_sp _ _ hrc hrcN hrcA
     · rw [fcAddr]; exact wbuf sc sc_dmem sc_sp _ _ hfc hfcN hfcA
-    · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
-    · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
-    · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+    · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; native_decide) (by rw [hpkL]; native_decide)
+    · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; native_decide) (by rw [hmsgL]; native_decide)
+    · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; native_decide) (by rw [hsigL]; native_decide)
 
 /-- **Every end theorem applies on the host.** Each field of `XmssAsm.Arm.theorems_hold`, including
 `WrapperCheckedInvalid` and `WrapperCheckedInvalidCorrect` on the rejected arguments, applies to the

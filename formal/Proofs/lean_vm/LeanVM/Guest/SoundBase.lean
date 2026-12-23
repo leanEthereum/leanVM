@@ -44,7 +44,7 @@ theorem certOf_pows (j : ℕ) : (certOf j).facts.pows = Data.powTree := by
   split
   rfl
 
-theorem functions_length : Data.functions.length = nFns := by decide +kernel
+theorem functions_length : Data.functions.length = nFns := by native_decide
 
 theorem coreProgram_length' : coreProgram.length + 1 = nFns := by
   rw [coreProgram_length]; rfl
@@ -101,9 +101,9 @@ noncomputable def sigSemArgsB : Bool :=
   (Data.certs.zip (coreOf 0 :: coreProgram)).all fun p ↦ p.1.sem.all fun s ↦ s.2.all fun o ↦
     Nat.ble 2 o && Nat.blt o (2 + p.2.params.length)
 
-theorem sigSemArgsB_eq : sigSemArgsB = true := by decide +kernel
+theorem sigSemArgsB_eq : sigSemArgsB = true := by native_decide
 
-theorem certs_length : Data.certs.length = nFns := by decide +kernel
+theorem certs_length : Data.certs.length = nFns := by native_decide
 
 theorem certOf_sem (j : ℕ) : (certOf j).sem = (listElementOrDefault Data.certs j default).sem := by
   unfold certOf
@@ -139,7 +139,7 @@ theorem sigSem_args {j : ℕ} (hj : j < nFns) :
 
 /-! ## `verify_sub`'s window -/
 
-theorem vs_cuts : (certOf (fn_idx% «verify_sub»)).cuts.length = 3 := by decide +kernel
+theorem vs_cuts : (certOf (fn_idx% «verify_sub»)).cuts.length = 3 := by native_decide
 
 /-- The bound of entry `c` of `kappa_base` (`lean_ethereum.py`): `kb[0] = g^0`, the
 memory's log and the tables' heights `kb[1..6]` below `g^31`, and `kb[7]`, keccak's `τ`, below
@@ -155,14 +155,14 @@ def vsDimsKnown (c : ℕ) : List (ℕ × ℕ × ℕ) := [(c, 0, 34)]
 takes the bound of entry `0` of `dims_g` (the value `vsDims`). -/
 theorem vs_cut1 : ((certOf (fn_idx% «verify_sub»)).cutAt 1).start = vsDimsAt ∧
     ((certOf (fn_idx% «verify_sub»)).cutAt 1).known = vsDimsKnown ((certOf (fn_idx% «verify_sub»)).locs.getD vsDims 0) ∧
-    ((certOf (fn_idx% «verify_sub»)).cutAt 1).knownIf = [] ∧ ((certOf (fn_idx% «verify_sub»)).cutAt 1).sems = [] := by decide +kernel
+    ((certOf (fn_idx% «verify_sub»)).cutAt 1).knownIf = [] ∧ ((certOf (fn_idx% «verify_sub»)).cutAt 1).sems = [] := by native_decide
 
 /-- `verify_sub`'s third window starts at its dispatch to `open_stacked` (statement `vsTabsAt`) and
 takes, beside `dims_g`'s bound, the window table at `tabs` (the value `vsTabs`, `tagTabs`). -/
 theorem vs_cutT : ((certOf (fn_idx% «verify_sub»)).cutAt 2).start = vsTabsAt ∧
     ((certOf (fn_idx% «verify_sub»)).cutAt 2).known = vsDimsKnown ((certOf (fn_idx% «verify_sub»)).locs.getD vsDims 0) ∧
     ((certOf (fn_idx% «verify_sub»)).cutAt 2).knownIf = [] ∧
-    ((certOf (fn_idx% «verify_sub»)).cutAt 2).sems = [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by decide +kernel
+    ((certOf (fn_idx% «verify_sub»)).cutAt 2).sems = [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by native_decide
 
 /-- `verify_sub`'s fourth window starts at its call of `check_opening_terminal` (statement
 `vsKbAt`) and takes, beside `dims_g`'s and the window table, the bound of each of the `8` entries of
@@ -171,11 +171,11 @@ theorem vs_cut : ((certOf (fn_idx% «verify_sub»)).cutAt 3).start = vsKbAt ∧
     ((certOf (fn_idx% «verify_sub»)).cutAt 3).known = vsDimsKnown ((certOf (fn_idx% «verify_sub»)).locs.getD vsDims 0) ++
       (List.range 8).map (fun c ↦ ((certOf (fn_idx% «verify_sub»)).locs.getD vsKb 0, c, vsKbBound c)) ∧
     ((certOf (fn_idx% «verify_sub»)).cutAt 3).knownIf = [] ∧
-    ((certOf (fn_idx% «verify_sub»)).cutAt 3).sems = [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by decide +kernel
+    ((certOf (fn_idx% «verify_sub»)).cutAt 3).sems = [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by native_decide
 
-theorem vs_cells : (certOf (fn_idx% «verify_sub»)).locs.getD 4 0 = 6 := by decide +kernel
+theorem vs_cells : (certOf (fn_idx% «verify_sub»)).locs.getD 4 0 = 6 := by native_decide
 
-theorem vs_sem : (certOf (fn_idx% «verify_sub»)).sem = [(0, [6])] := by decide +kernel
+theorem vs_sem : (certOf (fn_idx% «verify_sub»)).sem = [(0, [6])] := by native_decide
 
 theorem coreOf_verify_sub : coreOf (fn_idx% «verify_sub») = fn% «verify_sub» := rfl
 
@@ -186,14 +186,14 @@ table's relation (tag `0`) on that call's return cell. -/
 theorem main_cut : (certOf 1).cuts.length = 1 ∧ ((certOf 1).cutAt 1).known = [] ∧
     ((certOf 1).cutAt 1).knownIf = [] ∧
     ((certOf 1).cutAt 1).sems = [(0, [(certOf 1).locs.getD (val% «main» "g_squares") 0])] := by
-  decide +kernel
+  native_decide
 
 /-- `main`'s statement `g_squares` is its call of `exponent_tables`, before its cut, after no `ret`. -/
 theorem main_exp : (coreOf 1).body[pos% «main» "g_squares"]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := rfl
 
-theorem main_exp_lt : pos% «main» "g_squares" < ((certOf 1).cutAt 1).start := by decide +kernel
+theorem main_exp_lt : pos% «main» "g_squares" < ((certOf 1).cutAt 1).start := by native_decide
 
-theorem main_exp_noRet : Stmt.noRetList ((coreOf 1).body.take (pos% «main» "g_squares")) = true := by decide +kernel
+theorem main_exp_noRet : Stmt.noRetList ((coreOf 1).body.take (pos% «main» "g_squares")) = true := by native_decide
 
 /-- The statements before `main`'s cut, at its call of `exponent_tables` (wherever the cut is). -/
 theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
@@ -213,7 +213,7 @@ theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
 
 theorem main_facts : (certOf 1).facts.env = [] ∧ (certOf 1).pre = [] ∧ (certOf 1).mem = [] ∧
     (certOf 1).sem = [] ∧ (certOf 1).nret = 0 ∧ (coreOf 1).params = [] ∧ (coreOf 1).id = fn_idx% «main» := by
-  decide +kernel
+  native_decide
 
 theorem fnOf_1 : (fnOf 1).entryPc = mainEntry := by rfl
 

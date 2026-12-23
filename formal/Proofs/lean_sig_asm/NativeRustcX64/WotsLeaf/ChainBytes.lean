@@ -124,9 +124,9 @@ theorem copy16_c {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m
     BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
   rw [← List.take_append_drop 8 bs]
   have h1 := bytesAt_write_load_c hm hb (by omega) hw1 (bs := bs.take 8) (by simp [hlen])
-    (by decide) (by simpa using BytesAt.slice_c h 0 8)
+    (by native_decide) (by simpa using BytesAt.slice_c h 0 8)
   have h2 := bytesAt_write_load_c hm hb (by omega) hw2 (bs := bs.drop 8) (by simp [hlen])
-    (by decide) (by
+    (by native_decide) (by
       have := BytesAt.slice_c h 8 8
       rwa [addr_add_add_c, List.take_of_length_le (by simp [hlen])] at this)
   refine BytesAt.append_c h1 ?_
@@ -268,7 +268,7 @@ theorem bytesAt_write_trunc8_zext {env : Env} {S : SState} {m : MachineData} (hm
   simp only [List.getElem_map, List.getElem_range] at h1
   rw [h1]
   show some (byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 (env.load k' o' 1))) 0) = _
-  rw [byteOf_trunc_zext .W8 (by decide) _ (by simp [Width.bytes]), byteOf_load (by omega) (by omega)]
+  rw [byteOf_trunc_zext .W8 (by native_decide) _ (by simp [Width.bytes]), byteOf_load (by omega) (by omega)]
   have := h 0 (by simp)
   simp only [BitVec.add_zero, List.getElem_cons_zero, Nat.add_zero] at this h1 ⊢
   rw [this]
@@ -336,7 +336,7 @@ theorem fwCopy20 (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 20
     copy16_c hm (k := 0) (b := r.base) (sz := frameRegion) rfl (o := o) (by omega) hw1 hw2
       (k' := 0) (o' := o') (bs := bs.take 16) (by simp [hlen]) (take_of_bytesAt_c h 16)
   have h2 : BytesAt m'.dmem (r.off (o + 16)) (bs.drop 16) :=
-    fwLoad hm (o := o + 16) (o' := o' + 16) (by omega) hw3 (by simp [hlen]) (by decide) (by
+    fwLoad hm (o := o + 16) (o' := o' + 16) (by omega) hw3 (by simp [hlen]) (by native_decide) (by
       have := BytesAt.slice_c h 16 20
       rwa [Run.off_add, List.take_of_length_le (by simp [hlen])] at this)
   exact BytesAt.cat_c h1 h2 (by simp [hlen])
@@ -356,7 +356,7 @@ theorem copy20_c {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m
       (k' := k') (o' := o') (bs := bs.take 16) (by simp [hlen]) (take_of_bytesAt_c h 16)
   have h2 : BytesAt m'.dmem (b + BitVec.ofNat 64 (o + 16)) (bs.drop 16) :=
     bytesAt_write_load_c hm (r := k) hb (o := o + 16) (by omega) (r' := k') (o' := o' + 16) hw3
-      (by simp [hlen]) (by decide) (by
+      (by simp [hlen]) (by native_decide) (by
         have := BytesAt.slice_c h 16 20
         rwa [addr_add_add_c, List.take_of_length_le (by simp [hlen])] at this)
   exact BytesAt.append_c h1 (by rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add_c]; exact h2)

@@ -35,7 +35,7 @@ def ladderRunOk (μ r : ℕ) : Bool :=
 /-- **At every candidate.** -/
 theorem ladderRunOk_all : ((List.range 11).all fun i ↦ (List.range 4).all fun j ↦
     ladderRunOk (20 + i) (1 + j)) = true := by
-  decide +kernel
+  native_decide
 
 theorem ladderRunOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ladderRunOk μ r = true := by
@@ -52,7 +52,7 @@ def ladderFinOk (μ r : ℕ) : Bool :=
 /-- **At every candidate.** -/
 theorem ladderFinOk_all : ((List.range 11).all fun i ↦ (List.range 4).all fun j ↦
     ladderFinOk (20 + i) (1 + j)) = true := by
-  decide +kernel
+  native_decide
 
 theorem ladderFinOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ladderFinOk μ r = true := by

@@ -53,7 +53,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
     rw [g.fbN, hxn]; rw [g.stk, N_eq] at this; omega
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 192) (rest := [(x, 40)])
     (vars := fun _ ↦ 0) (ret := 0)
-    ⟨Mapped.keeps (frame_mapped hst (by decide)) hf.kept, frame_noWrap hst (by decide)⟩
+    ⟨Mapped.keeps (frame_mapped hst (by native_decide)) hf.kept, frame_noWrap hst (by native_decide)⟩
     (fun y hy ↦ by rw [List.mem_singleton] at hy; subst hy; exact hxok)
     (List.pairwise_pair.mpr hxa)
   have hr14 : st.data.regs.get64 .r14 = (Sym.ptr 1 8).eval
@@ -223,7 +223,7 @@ theorem tail_spec (hp : Placed code k)
       (hm1.regs .r13 _ (hkeep .r13 (by simp))) (hm1.regs .r14 _ (hkeep .r14 (by simp)))
     have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
         (NativeRustcVm.InRange (fb m0) 8) :=
-      sameOutside_low hwf hm1 (r := 0) rfl (by decide) hws
+      sameOutside_low hwf hm1 (r := 0) rfl (by native_decide) hws
     have keepArg : ∀ {y : BitVec 64} {D : LeanVM.Protocol.Digest256}, ArgOk m0 st.data y D →
         ArgOk m0 st1.data y D := fun {y D} ⟨hw, hnw, hap⟩ ↦ by
       refine ⟨NativeRustcVm.BytesAt.of_sameOutside hw hs1 fun j hj hq ↦ ?_, hnw, hap⟩

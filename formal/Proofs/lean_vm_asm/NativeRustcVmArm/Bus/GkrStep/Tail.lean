@@ -24,10 +24,10 @@ theorem coords_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m', Host.addrOf (k + b19Offset)⟩)
     (hi : AtTail a s0 g0 m0 xs h0 h1 h2 s m) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨m, Host.addrOf (k + b18Offset)⟩ := by
-  refine run_local h hi.fr (b18_in_code.trans hp.1 (by decide)) run_b18 rfl (o := 1904) (n := 48)
-    (by decide) (by decide) fun st hf hm hk ht hpc ↦ ?_
-  have args := hi.args.block hm (by decide)
-  have d := hi.dataAt.keep_before h (by decide) hk
+  refine run_local h hi.fr (b18_in_code.trans hp.1 (by native_decide)) run_b18 rfl (o := 1904) (n := 48)
+    (by native_decide) (by native_decide) fun st hf hm hk ht hpc ↦ ?_
+  have args := hi.args.block hm (by native_decide)
+  have d := hi.dataAt.keep_before h (by native_decide) hk
   have e0 : st.data.regs.X0 = m0.regs.X0 := (reg_of hm (r := .X0) (r' := .X21) rfl).trans hi.args.transcript
   have e1 : st.data.regs.X1.toBitVec = loc m0 1904 := reg_loc hm (r := .X1) (o := 1904) rfl
   have e2 : st.data.regs.X2.toNat = m0.regs.X1.toNat :=

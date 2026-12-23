@@ -26,20 +26,20 @@ theorem wots2 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     (h15 : Run.RegIs m .r15 (r.off 9985)) (h12 : Run.RegIs m .r12 (r.idx >>> (5 : UInt64)).toBitVec) :
     Eventually (step1 Host.exe)
       (WotsOut r 2 s b84Offset fun m ↦ Run.RegIs m .r15 (r.off 9985)) ⟨m, r.pc b82Offset⟩ := by
-  refine wots_stage r hp hpre hlc (l := 2) (by decide) b82_in_code (jn := b83Offset) (jt := b84Offset)
-    rfl run_b82 (by decide) rfl (by decide) rfl rfl rfl rfl rfl rfl b83_in_code rfl run_b83
-    (by decide) rfl hLI
+  refine wots_stage r hp hpre hlc (l := 2) (by native_decide) b82_in_code (jn := b83Offset) (jt := b84Offset)
+    rfl run_b82 (by native_decide) rfl (by native_decide) rfl rfl rfl rfl rfl rfl b83_in_code rfl run_b83
+    (by native_decide) rfl hLI
     ⟨hbx.trans (eval_base r rfl 40).symm, h14.trans (eval_base r rfl 768).symm, trivial⟩ trivial hs
     (fun m m' h h15 ↦ (h .r15 (by simp)).trans h15) fun m₁ hm₁ ↦ ?_
   refine ⟨?_, ?_, fun m₂ hS ↦ ?_⟩
-  · exact copy hm₁ (r := 0) (o := 8344) (r' := 0) (o' := 9944) (n := 20) rfl (by decide) (by decide) hs
+  · exact copy hm₁ (r := 0) (o := 8344) (r' := 0) (o' := 9944) (n := 20) rfl (by native_decide) (by native_decide) hs
       (by rw [Run.env_base0]; exact hroot)
   · rw [show r.key 2 = _ from key2_eq r.idx, tree2_zero r.idx (idx_lt r)]
     refine bytesAt_keyBytes r ?_ ?_ ?_
-    · exact bytesAt_lit hm₁ (r := 0) (o := 768) rfl (by decide) (c := 2) (by decide)
-    · exact bytesAt_lit hm₁ (r := 0) (o := 776) rfl (by decide) (c := 0) (by decide)
+    · exact bytesAt_lit hm₁ (r := 0) (o := 768) rfl (by native_decide) (c := 2) (by native_decide)
+    · exact bytesAt_lit hm₁ (r := 0) (o := 776) rfl (by native_decide) (c := 0) (by native_decide)
     · exact bytesAt_low hm₁ (r := 0) (o := 784) (sz := 16944)
-        (v := .bin .shr .W32 (.reg .r12) (.lit 5)) rfl (by decide) (by decide)
+        (v := .bin .shr .W32 (.reg .r12) (.lit 5)) rfl (by native_decide) (by native_decide)
         (leaf2_low r.idx (idx_lt r) _ h12)
   · exact regIs_saved hS rfl ((hm₁.regs .r15 _ rfl).trans h15)
 
@@ -51,8 +51,8 @@ theorem tree2 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b85Offset ∧
       TreeOut r (treeFold r.seed (r.key 2) leaf (r.sig.path 2)) (fun _ ↦ True) st.data)
       ⟨m, r.pc b84Offset⟩ :=
-  tree_stage r hp hpre hlc (l := 2) (n := 20) (by decide) rfl b84_in_code (jn := b85Offset) rfl
-    run_b84 (by decide) rfl (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hLI
+  tree_stage r hp hpre hlc (l := 2) (n := 20) (by native_decide) rfl b84_in_code (jn := b85Offset) rfl
+    run_b84 (by native_decide) rfl (by native_decide) (by native_decide) (by native_decide) rfl rfl rfl rfl rfl rfl hLI
     ⟨h15.trans (eval_base r rfl 9985).symm, trivial⟩ trivial hleaf hlen hkey fun _ _ _ _ ↦ trivial
 
 end

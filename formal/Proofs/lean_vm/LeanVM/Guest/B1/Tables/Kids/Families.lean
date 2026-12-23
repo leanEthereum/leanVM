@@ -37,25 +37,25 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 @[expose] public section
 
 theorem pw_dload : ∀ n < 31, dloadCheck (lName paddingWeightS n) [0, n] = true := by
-  decide +kernel
+  native_decide
 
 theorem por_dload : ∀ n < 34, dloadCheck (plusOneRunNames.getD n 0) [n, n] = true := by
-  decide +kernel
+  native_decide
 
-theorem im_dload : ∀ n < 34, dloadCheck (lName indexMleS n) [n] = true := by decide +kernel
+theorem im_dload : ∀ n < 34, dloadCheck (lName indexMleS n) [n] = true := by native_decide
 
 theorem bs_dload : ∀ n < 34, dloadCheck (lName blockSelectorS n) [n, n, n] = true := by
-  decide +kernel
+  native_decide
 
 theorem epr_dload : ∀ n < 41, dloadCheck (eqPrefixRunNames.getD n 0) [n + 1, 0, n, n] = true := by
-  decide +kernel
+  native_decide
 
 /-- `sel_partial_nibble__L{w}`'s runs: the eq levels and the `g` table, padded to `8w` and `4w`, the
 `w` coordinates, complements and shares. -/
 def spnB (w : ℕ) : List ℕ := [8 * w, 4 * w, w, w, w]
 
 theorem spn_dload : ∀ w < 4, dloadCheck (lName selPartialNibbleS w) (spnB w) = true := by
-  decide +kernel
+  native_decide
 
 section
 variable {rd : Reader} {R : ℕ → Prop}

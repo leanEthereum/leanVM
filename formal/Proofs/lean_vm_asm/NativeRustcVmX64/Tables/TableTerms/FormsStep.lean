@@ -83,18 +83,18 @@ theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0
     FW.append (FW.right (FW.left (FW.left H.fw))) (FW.right (FW.left H.fw))
   refine exec_then (infix_of b7_in_code (by simp [b7]) hp) exit_b7 wf7 (fun _ _ ↦ rfl) hm7
     fun st7 hm7' hpc7 ↦ ?_
-  have mid7 : MidOk 272 0 slots S7 = true := by decide +kernel
-  obtain ⟨hb7, hs7⟩ := blockL h H.bd wf7 hm7' mid7 (by decide +kernel)
+  have mid7 : MidOk 272 0 slots S7 = true := by native_decide
+  obtain ⟨hb7, hs7⟩ := blockL h H.bd wf7 hm7' mid7 (by native_decide)
   have it7 := itLocal h hi H.it (hm7'.kept wf7) hs7
   have fw7 : FW m0 st7.data (tailW m0 i acc.1) :=
     fw_block wf7 hm7' (writesIn_of_mid mid7) (L := tailW m0 i acc.1)
       (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
       (by change missO S7 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120, 88] = true
-          decide +kernel) fwT
+          native_decide) fwT
   have fwY7 := fw_block wf7 hm7' (writesIn_of_mid mid7) (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
-    (by change missO S7 [152, 160, 168, 176, 184, 192] = true; decide +kernel) fwY
-  have q7x := copyEval (j := 200) (by omega) hm7' H.last (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+    (by change missO S7 [152, 160, 168, 176, 184, 192] = true; native_decide) fwY
+  have q7x := copyEval (j := 200) (by omega) hm7' H.last (by native_decide) (by native_decide)
+    (by native_decide)
   have vv : EWsAt st7.data.dmem (off (fb m0) 152)
       [((forms.getD i #[]).getD 0 #[]).evaluate xs, ((forms.getD i #[]).getD 1 #[]).evaluate xs,
         ((forms.getD i #[]).getD 2 #[]).evaluate xs] := by
@@ -110,7 +110,7 @@ theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0
   have e7v : reg st7.data .rcx = off (fb m0) 152 :=
     (rg7 (r := .rcx) (v := .ptr 0 152) rfl).trans (eval_ptr0 152)
   have e7vn : reg st7.data .r8 = 3#64 := rg7 (r := .r8) (v := .lit 3) rfl
-  have hc7 : 272 + dotStack ≤ N := by rw [N_eq]; decide
+  have hc7 : 272 + dotStack ≤ N := by rw [N_eq]; native_decide
   have hn : NativeRustcVm.NoWrap (fb m0) 280 := frame_noWrap (F := 272) (Pre.stack h) (by rw [N_eq]; omega)
   have pre7 : DotPre st7.data := by
     unfold DotPre SliceOk EWResultOk EWResultApart
@@ -159,16 +159,16 @@ theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0
   refine at_pc (hpc7'.trans (addr_eq (by rw [Nat.add_assoc, b7_next])))
     (exec_then (infix_of b8_in_code (by simp [b8]) hp) exit_b8 wf8 (fun _ _ ↦ rfl) hm8
       fun st8 hm8' hpc8 ↦ ?_)
-  have mid8 : MidOk 272 0 slots S8 = true := by decide +kernel
-  obtain ⟨hb8, hs8⟩ := blockL h hb7' wf8 hm8' mid8 (by decide +kernel)
+  have mid8 : MidOk 272 0 slots S8 = true := by native_decide
+  obtain ⟨hb8, hs8⟩ := blockL h hb7' wf8 hm8' mid8 (by native_decide)
   have it8 := itLocal h hi it7' (hm8'.kept wf8) hs8
   have fw8 := fw_block wf8 hm8' (writesIn_of_mid mid8) (L := tailW m0 i acc.1)
     (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
     (by change missO S8 [8, 56, 64, 72, 80, 40, 48, 96, 104, 112, 120, 88] = true
-        decide +kernel) fw7'
+        native_decide) fw7'
   have x8 : frameEW m0 st8.data 16 (dotF m0 (forms.getD i #[]) xs) :=
     fw_ew.mp (fw_block wf8 hm8' (writesIn_of_mid mid8) (offs_of (P := fun o ↦ o + 8 ≤ 280) rfl)
-      (by change missO S8 [16, 24, 32] = true; decide +kernel) (fw_ew.mpr q7))
+      (by change missO S8 [16, 24, 32] = true; native_decide) (fw_ew.mpr q7))
   have rg8 : ∀ {r : Reg64} {v : Sym}, S8.reg r = some v → reg st8.data r = v.eval e8 :=
     fun hv ↦ hm8'.regs _ _ hv
   have ew8 : (Sym.load 0 40 8).eval e8 = wA m0 + BitVec.ofNat 64 (24 * i) :=
@@ -178,7 +178,7 @@ theorem weight_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0
   have e8w : reg st8.data .rsi = wA m0 + BitVec.ofNat 64 (24 * i) :=
     (rg8 (r := .rsi) (v := .load 0 40 8) rfl).trans ew8
   have e8x : reg st8.data .rdx = off (fb m0) 16 := (rg8 (r := .rdx) (v := .reg .r12) rfl).trans r7p
-  have hc8 : 272 + ewMulStack ≤ N := by rw [N_eq]; decide
+  have hc8 : 272 + ewMulStack ≤ N := by rw [N_eq]; native_decide
   have pre8 : EWMulPre st8.data := by
     unfold EWMulPre EWArgOk
     rw [e8o, e8w, e8x]

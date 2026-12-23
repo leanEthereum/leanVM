@@ -32,15 +32,15 @@ open LeanVM.Guest.B1.Digest
 @[expose] public section
 
 /-- The range check's bound `g^M`, a word of one limb below `g^64`. -/
-theorem word_gMax : word (2 ^ guest_const% DA_MAX_ROWS) 0 = gen ^ guest_const% DA_MAX_ROWS := word_two_pow (by decide)
+theorem word_gMax : word (2 ^ guest_const% DA_MAX_ROWS) 0 = gen ^ guest_const% DA_MAX_ROWS := word_two_pow (by native_decide)
 
 theorem da_padding_holds : da_padding_sound_Spec := by
   intro rd hm args rets
   rw [rel_iff_fnSem find_da_padding]
   vc
-  rw [show (4294967296 : ℕ) = 2 ^ guest_const% DA_MAX_ROWS by decide, word_gMax]
+  rw [show (4294967296 : ℕ) = 2 ^ guest_const% DA_MAX_ROWS by native_decide, word_gMax]
   rintro ⟨nb, rfl, inv, hinv, y, t1, l1, hk, t2, l2, x, hx, rfl⟩
-  obtain ⟨r, hr, rfl⟩ := rc_const hm (c := guest_const% DA_MAX_ROWS) (by decide) rfl ⟨l1, hk, l2⟩
+  obtain ⟨r, hr, rfl⟩ := rc_const hm (c := guest_const% DA_MAX_ROWS) (by native_decide) rfl ⟨l1, hk, l2⟩
   have hr1 : r ≠ 0 := by
     rintro rfl
     rw [pow_zero, word_one, e_add_self, zero_mul] at hinv

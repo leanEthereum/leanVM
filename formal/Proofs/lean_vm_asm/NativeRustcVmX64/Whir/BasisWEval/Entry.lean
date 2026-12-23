@@ -63,11 +63,11 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
   have hf1 : Fb m0 16 st1.data := Fr.of_prologue h.stackOk N_ge hwf hm1 hpro slots_le slots_cs
     (fun w hw ↦ (h0 w hw).1)
   have l0 : (envB m0 m0 [(p, 56)] ret0).load 1 0 8 = ba.scales :=
-    load_ofMachine (r := 1) (o := 0) rfl (h.word0 0 (by decide))
+    load_ofMachine (r := 1) (o := 0) rfl (h.word0 0 (by native_decide))
   have l8 : (envB m0 m0 [(p, 56)] ret0).load 1 8 8 = ba.count.toUInt64.toBitVec :=
-    load_ofMachine (r := 1) (o := 8) rfl (h.word0 1 (by decide))
+    load_ofMachine (r := 1) (o := 8) rfl (h.word0 1 (by native_decide))
   have l16 : (envB m0 m0 [(p, 56)] ret0).load 1 16 8 = ba.layout :=
-    load_ofMachine (r := 1) (o := 16) rfl (h.word0 2 (by decide))
+    load_ofMachine (r := 1) (o := 16) rfl (h.word0 2 (by native_decide))
   have base1 : Base m0 ba 16 st1.data :=
     ⟨hf1, FW.wrote hm1 (by omega) w40 rfl, FW.wrote hm1 (by omega) w48 rfl, FW.wrote hm1 (by omega) w72 l16⟩
   have a13 : reg st1.data .r13 = p := (reg_eval hm1 hr13).trans (eval_ptr rfl)
@@ -79,7 +79,7 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
   have hle0 : 336 - 16 + layoutWPlacementStack ≤ basisWEvalStack := stack_le.2.2.2.2.1
   have hpre : LayoutWPlacementPre v.L st1.data := by
     refine ⟨h.stackOk_at hf1 (by omega) hle0, ?_, ?_, ?_⟩
-    · rw [asi]; decide
+    · rw [asi]; native_decide
     · rw [adi]; exact h.layoutAt hf1
     · rw [adi]; exact (h.argIn hf1 (by omega) hle0 h.layoutIn).1
   refine Fr.call (c := 16) (Nc := layoutWPlacementStack) (lo := 24) (len := 0)
@@ -122,8 +122,8 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
         (keeps_reg hm4 hkeeps (by simp)).trans r15, (keeps_reg hm4 hkeeps (by simp)).trans rax,
         (keeps_reg hm4 hkeeps (by simp)).trans rdx, ?_⟩
     · rw [reg_eval hm4 hbp, hn, Nat.min_zero, sA_zero]; exact rbx
-    · rw [z]; exact FE.of_words (FW.wrote hm4 (by decide) w0 rfl)
-        (FW.wrote hm4 (by decide) w1 rfl) (FW.wrote hm4 (by decide) w2 rfl)
+    · rw [z]; exact FE.of_words (FW.wrote hm4 (by native_decide) w0 rfl)
+        (FW.wrote hm4 (by native_decide) w1 rfl) (FW.wrote hm4 (by native_decide) w2 rfl)
   · simp only [hn, decide_false, Bool.false_eq_true, ite_false] at hpc3
     have hz : 0 < ba.count := Nat.pos_of_ne_zero hn
     have wf := h.wf1 hf3.frame.kept (h.scaleIn (j := 0) hz) (ret := 0)
@@ -140,9 +140,9 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
         (keeps_reg hm4 hkeeps (by simp)).trans r12, (keeps_reg hm4 hkeeps (by simp)).trans r13,
         (keeps_reg hm4 hkeeps (by simp)).trans r15, (keeps_reg hm4 hkeeps (by simp)).trans rax,
         (keeps_reg hm4 hkeeps (by simp)).trans rdx,
-        FE.of_words (FW.wrote hm4 (by decide) w0 (load_ofMachine (r := 1) rfl hs0))
-          (FW.wrote hm4 (by decide) w1 (load_ofMachine (r := 1) rfl hs1))
-          (FW.wrote hm4 (by decide) w2 (load_ofMachine (r := 1) rfl hs2))⟩
+        FE.of_words (FW.wrote hm4 (by native_decide) w0 (load_ofMachine (r := 1) rfl hs0))
+          (FW.wrote hm4 (by native_decide) w1 (load_ofMachine (r := 1) rfl hs1))
+          (FW.wrote hm4 (by native_decide) w2 (load_ofMachine (r := 1) rfl hs2))⟩
     · rw [reg_eval hm4 hbx, eval_ptr rfl, sA_zero]
     · rw [reg_eval hm4 hbp, show min 1 ba.count = 0 + 1 by omega, ← sA_succ]
       rfl

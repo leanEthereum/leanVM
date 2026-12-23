@@ -17,10 +17,10 @@ private theorem fold_bit (u h : UInt64) (hh : h = 0 ∨ h = 1) :
     u ^^^ ((0 - h) &&& 0x1B) = K.reduce h u := by
   rcases hh with rfl | rfl
   · simp [K.reduce, K.tailLow, K.tailHigh]
-  · have e1 : K.tailHigh 1 = 0 := by decide
-    have e2 : K.tailLow 1 = 0x1B := by decide
-    have e3 : K.tailLow 0 = 0 := by decide
-    have e4 : ((0 : UInt64) - 1) &&& 0x1B = 0x1B := by decide
+  · have e1 : K.tailHigh 1 = 0 := by native_decide
+    have e2 : K.tailLow 1 = 0x1B := by native_decide
+    have e3 : K.tailLow 0 = 0 := by native_decide
+    have e4 : ((0 : UInt64) - 1) &&& 0x1B = 0x1B := by native_decide
     rw [K.reduce, e1, e2, e3, e4, UInt64.xor_zero]
 
 /-- `mulX` is the statement's product by `x`. -/

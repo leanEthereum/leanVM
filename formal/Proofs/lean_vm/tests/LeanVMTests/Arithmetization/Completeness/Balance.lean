@@ -40,39 +40,39 @@ example : ([1, 2].map (fun a ↦ (a, (fun _ : ℕ ↦ 0) a)) ++
       List.zipWith (fun a e ↦ (a, e + 1)) [1, 2, 1] (readExps (fun _ : ℕ ↦ 0) [1, 2, 1])).Perm
     ([1, 2].map (fun a ↦ (a, readBump (fun _ : ℕ ↦ 0) [1, 2, 1] a)) ++
       List.zipWith (fun a e ↦ (a, e)) [1, 2, 1] (readExps (fun _ : ℕ ↦ 0) [1, 2, 1])) :=
-  chain_balance [1, 2] (by decide) (fun a e ↦ (a, e)) [1, 2, 1] (by decide) _
+  chain_balance [1, 2] (by native_decide) (fun a e ↦ (a, e)) [1, 2, 1] (by native_decide) _
 
 /-- The same instance computed: seeds `(1,0), (2,0)` and pushes `(1,1), (2,1), (1,2)` against
 finalizes `(1,2), (2,1)` and pulls `(1,0), (2,0), (1,1)`. -/
 example : ([1, 2].map (fun a ↦ (a, 0)) ++ [(1, 1), (2, 1), (1, 2)]).Perm
-    ([(1, 2), (2, 1)] ++ [(1, 0), (2, 0), (1, 1)]) := by decide
+    ([(1, 2), (2, 1)] ++ [(1, 0), (2, 0), (1, 1)]) := by native_decide
 
 /-! ## Each hypothesis is load-bearing -/
 
 /-- Two reads of one cell that both carry the number `0` do not balance: the second pulls a
 message nobody pushed. -/
 example : ¬ (([1].map fun a ↦ (a, 0)) ++ [(1, 1), (1, 1)]).Perm
-    (([1].map fun a ↦ (a, 2)) ++ [(1, 0), (1, 0)]) := by decide
+    (([1].map fun a ↦ (a, 2)) ++ [(1, 0), (1, 0)]) := by native_decide
 
 /-- A read of a cell outside the block does not balance: nothing seeds it. -/
 example : ¬ (([1, 2].map fun a ↦ (a, 0)) ++ [(3, 1)]).Perm
-    (([1, 2].map fun a ↦ (a, 0)) ++ [(3, 0)]) := by decide
+    (([1, 2].map fun a ↦ (a, 0)) ++ [(3, 0)]) := by native_decide
 
 /-- A finalize that is not the cell's last message leaves the multisets apart. -/
 example : ¬ (([1].map fun a ↦ (a, 0)) ++ [(1, 1)]).Perm
-    (([1].map fun a ↦ (a, 0)) ++ [(1, 0)]) := by decide
+    (([1].map fun a ↦ (a, 0)) ++ [(1, 0)]) := by native_decide
 
 /-- A key list with a repeated cell is not `Nodup`: the chain lemma does not apply to it. -/
-example : ¬ [1, 1].Nodup := by decide
+example : ¬ [1, 1].Nodup := by native_decide
 
 /-! ## The regrouping -/
 
 /-- The rows of the run, regrouped into the tables, are the same rows. -/
 example : ([1, 2].flatMap fun o ↦ [1, 2, 1, 2, 2].filter fun x ↦ x = o).Perm [1, 2, 1, 2, 2] :=
-  regroup_perm [1, 2] id _ (by decide) (by decide)
+  regroup_perm [1, 2] id _ (by native_decide) (by native_decide)
 
 /-- A row whose key is not a table is dropped: the regrouped list is not the list. -/
-example : ¬ ([1, 2].flatMap fun o ↦ [1, 2, 3].filter fun x ↦ x = o).Perm [1, 2, 3] := by decide
+example : ¬ ([1, 2].flatMap fun o ↦ [1, 2, 3].filter fun x ↦ x = o).Perm [1, 2, 3] := by native_decide
 
 /-! ## The state chain -/
 
@@ -84,6 +84,6 @@ example : (0 :: (List.range 3).map fun k ↦ 10 * (k + 1)).Perm
 
 /-- Without the closing pull the rotation does not balance. -/
 example : ¬ (0 :: (List.range 3).map fun k ↦ 10 * (k + 1)).Perm
-    (20 :: (List.range 3).map fun k ↦ 10 * k) := by decide
+    (20 :: (List.range 3).map fun k ↦ 10 * k) := by native_decide
 
 end LeanVMTests.Arithmetization.Completeness.Balance

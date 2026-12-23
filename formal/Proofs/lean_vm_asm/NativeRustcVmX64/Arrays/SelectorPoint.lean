@@ -62,7 +62,7 @@ theorem zero_entry (x : BitVec 64) {idx : Nat} (h : 64 ≤ idx) :
     ewArg 0#64 0#64 0#64 = EW.ofNat ((x.toNat >>> idx) % 2) := by
   have hx := x.isLt
   rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hx
-    (Nat.pow_le_pow_right (by decide) h))]
+    (Nat.pow_le_pow_right (by native_decide) h))]
   rfl
 
 /-- The first entry's count: R8. -/
@@ -87,7 +87,7 @@ theorem z11_shift [Labels] (env : Env) (h : (env.regs .r8).toNat < 63) :
 theorem ult64 (v : BitVec 64) : CmpOp.apply .ult .W64 v (BitVec.ofNat 64 64) = decide (v.toNat < 64) := by
   simp only [CmpOp.apply, low_W64]
   rw [Bool.eq_iff_iff, decide_eq_true_iff, BitVec.ult_iff_lt, BitVec.lt_def,
-    toNat_ofNat_lt (by decide)]
+    toNat_ofNat_lt (by native_decide)]
 
 /-- **An entry of the pair loop**: bit `idx` of RDI, `idx` the count where R8 < 64; zero (RCX)
 where R8 ≥ 64 and `idx ≥ 64`. -/
@@ -139,7 +139,7 @@ theorem one_entry [Labels] (env : Env) :
 theorem and_even (x : Nat) (hx : x < 2 ^ 64) : x &&& (2 ^ 64 - 2) = 2 * (x / 2) := by
   apply Nat.eq_of_testBit_eq
   intro i
-  rw [Nat.testBit_and, show (2 : Nat) ^ 64 - 2 = (2 ^ 63 - 1) <<< 1 by decide,
+  rw [Nat.testBit_and, show (2 : Nat) ^ 64 - 2 = (2 ^ 63 - 1) <<< 1 by native_decide,
     show 2 * (x / 2) = (x >>> 1) <<< 1 by rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega,
     Nat.testBit_shiftLeft, Nat.testBit_shiftLeft, Nat.testBit_two_pow_sub_one,
     Nat.testBit_shiftRight]
@@ -148,7 +148,7 @@ theorem and_even (x : Nat) (hx : x < 2 ^ 64) : x &&& (2 ^ 64 - 2) = 2 * (x / 2) 
   · rw [show 1 + (i + 1 - 1) = i + 1 by omega]
     by_cases hi : i < 63
     · simp [hi]
-    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide)
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by native_decide)
         (by omega)))]
       simp
 
@@ -180,12 +180,12 @@ private theorem reciprocal24 {i : Nat} (hi : 24 * i < 2 ^ 64) :
       BitVec.ofNat 64 (16 * i) := by
   have hquot : 24 * i * 12297829382473034411 / 2 ^ 64 = 16 * i := by
     rw [Nat.mul_comm 24 i, Nat.mul_assoc,
-      show 24 * 12297829382473034411 = 16 * 2 ^ 64 + 8 by decide,
+      show 24 * 12297829382473034411 = 16 * 2 ^ 64 + 8 by native_decide,
       Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (i * 16),
-      Nat.mul_add_div (by decide), Nat.div_eq_of_lt (by omega), Nat.add_zero, Nat.mul_comm]
+      Nat.mul_add_div (by native_decide), Nat.div_eq_of_lt (by omega), Nat.add_zero, Nat.mul_comm]
   change ext .W64 (BitVec.ofInt 64 ((((BitVec.ofNat 64 (24 * i)).toNat : Int) *
     ((BitVec.ofNat 64 12297829382473034411).toNat : Int)) >>> 64)) = _
-  rw [ext_W64, toNat_ofNat_lt hi, toNat_ofNat_lt (by decide), Int.shiftRight_eq_div_pow]
+  rw [ext_W64, toNat_ofNat_lt hi, toNat_ofNat_lt (by native_decide), Int.shiftRight_eq_div_pow]
   have hz : ((24 * i : Nat) : Int) * 12297829382473034411 / (2 ^ 64 : Int) = (16 * i : Nat) := by
     have hq := congrArg (fun x : Nat ↦ (x : Int)) hquot
     push_cast at hq
@@ -381,7 +381,7 @@ theorem finishLast {bb : List Directive} {kb : Nat} {S : SState} {v : Sym}
       have h1 := hwr _ h
       rw [Sym.inRange_iff hnE, heO, toNat_add_ofNat _ _ (by omega)] at h1
       omega
-    · have a := ewAt_of_writes hm' (r := 1) (o := 0) rfl (by decide) hu hz hz2
+    · have a := ewAt_of_writes hm' (r := 1) (o := 0) rfl (by native_decide) hu hz hz2
       rw [add_ofNat_zero, eval_lit, hv] at a
       exact a
   · exact (regs_eq_of hm hm' hkeep r (mem_calleeRegs hr)).trans (hF.regs r hr)
@@ -437,14 +437,14 @@ theorem afterPairs (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPoint
     refine exec_at (hb6 hp) run_b6 hwf (by intro l h; cases h) hpc5 hm fun s5 hm5 hpc5' ↦ ?_
     obtain ⟨hk5, hw5, hdi5⟩ := after_eq run_b6 ▸ b6_facts
     have e5 := regs_eq_of hm hm5 hk5
-    have hso := frame_outside hS hF4.kept hm5 (by decide) hw5
+    have hso := frame_outside hS hF4.kept hm5 (by native_decide) hw5
     have hF5 : Frame m0 s5.data := by
       refine ⟨?_, fun r hr ↦ (e5 r (List.mem_append_right _ (mem_calleeRegs hr))).trans
         (hF4.regs r hr), fun p h ↦ hm5.kept hwf p (hF4.kept p h), fun p hp ↦ ?_⟩
       · show reg s5.data .rsp = _
         rw [e5 .rsp (by simp)]; exact hF4.rsp
       · rw [hso p fun h ↦ hp (Or.inr h)]; exact hF4.same p hp
-    simp only [PcOk, Nat.add_assoc, show b6Offset + b6.length = b7Offset by decide] at hpc5'
+    simp only [PcOk, Nat.add_assoc, show b6Offset + b6.length = b7Offset by native_decide] at hpc5'
     have hl1 : len m0 - 1 = 2 * (len m0 / 2) := by omega
     refine finishLast (hb78 hp) run_b78 (after_eq run_b78 ▸ b78_facts) hpre
       hpc5' hF5 (by omega) ?_ ?_ ?_
@@ -516,7 +516,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0
   refine exec_at (hb4 hp) run_b4 hwf (by intro l h; cases h) hpc hm fun s3 hm3 hpc3 ↦ ?_
   obtain ⟨hk3, hw3, hu0, hz0, hz02, hu1, hz1, hz12⟩ := after_eq run_b4 ▸ b4_facts
   have e3 := regs_eq_of hm hm3 hk3
-  have hsame3 := same01 hm3 hwf (k0 := 16) (k1 := 48) (by decide) le_rfl hw3
+  have hsame3 := same01 hm3 hwf (k0 := 16) (k1 := 48) (by native_decide) le_rfl hw3
   have hnE : NoWrap (out m0 + BitVec.ofNat 64 (48 * t)) 48 := by
     unfold NoWrap; rw [heO]; omega
   have hnS : NoWrap (stackBelow m0 16) 16 := by unfold NoWrap; rw [hfb]; omega
@@ -546,8 +546,8 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0
   have v1 := bitSym_entry _ z11 (idx := 2 * t + 1) hcx
     (fun h ↦ ⟨(z11_shift _ (by omega)).trans (by rw [h8]), by omega⟩) (fun h ↦ by omega)
   rw [hdi] at v0 v1
-  have a0 := ewAt_of_writes hm3 (r := 1) (o := 0) rfl (by decide) hu0 hz0 hz02
-  have a1 := ewAt_of_writes hm3 (r := 1) (o := 24) rfl (by decide) hu1 hz1 hz12
+  have a0 := ewAt_of_writes hm3 (r := 1) (o := 0) rfl (by native_decide) hu0 hz0 hz02
+  have a1 := ewAt_of_writes hm3 (r := 1) (o := 24) rfl (by native_decide) hu1 hz1 hz12
   rw [add_ofNat_zero, show (Sym.lit 0).eval (Env.ofMachine s.data [(stackBelow m0 16, 24),
     (out m0 + BitVec.ofNat 64 (48 * t), 48)]) = 0#64 from rfl, v0] at a0
   rw [show (Sym.lit 0).eval (Env.ofMachine s.data [(stackBelow m0 16, 24),
@@ -575,14 +575,14 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0
   have h8' : reg s3.data .r8 = BitVec.ofNat 64 (2 * (t + 1)) := by
     rw [show reg s3.data .r8 = (Sym.bin .add .W64 (.lit 2) (.reg .r8)).eval
       (Env.ofMachine s.data [(stackBelow m0 16, 24), (out m0 + BitVec.ofNat 64 (48 * t), 48)])
-      from hm3.regs .r8 _ (by decide +kernel), eval_add, eval_lit, eval_reg]
+      from hm3.regs .r8 _ (by native_decide), eval_add, eval_lit, eval_reg]
     show _ + reg s.data .r8 = _
     rw [hI.r8, ← BitVec.ofNat_add]
     exact congrArg _ (by omega)
   have hsi' : reg s3.data .rsi = out m0 + BitVec.ofNat 64 (48 * (t + 1)) := by
     rw [show reg s3.data .rsi = (Sym.ptr 1 48).eval
       (Env.ofMachine s.data [(stackBelow m0 16, 24), (out m0 + BitVec.ofNat 64 (48 * t), 48)])
-      from hm3.regs .rsi _ (by decide +kernel)]
+      from hm3.regs .rsi _ (by native_decide)]
     show out m0 + BitVec.ofNat 64 (48 * t) + BitVec.ofInt 64 48 = _
     rw [show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, addr_add]
     exact congrArg _ (congrArg _ (by omega))
@@ -632,7 +632,7 @@ theorem selectorPoint_spec (hp : Placed code k) :
   have r1 : ∀ r ∈ [Reg64.rdx, .rsi, .rdi], reg s1.data r = reg m0 r :=
     fun r h ↦ e1 r (List.mem_cons_of_mem _ (List.mem_append_left _ h))
   simp only [PcOk, NativeRustcVmX64.Vm.SelectorPoint.b0_length] at hpc1
-  rw [eval_test, eval_reg, Env.ofMachine_regs, beq_ofNat _ (by decide)] at hpc1
+  rw [eval_test, eval_reg, Env.ofMachine_regs, beq_ofNat _ (by native_decide)] at hpc1
   obtain ⟨hT, hFl⟩ := pc_cond hpc1
   by_cases hz : len m0 = 0
   · -- `out` empty.
@@ -658,7 +658,7 @@ theorem selectorPoint_spec (hp : Placed code k) :
     change BinOp.apply .mulhi .W64 (spanSym.eval e) (BitVec.ofNat 64 12297829382473034411) = _
     rw [hs]
     exact reciprocal24 (by omega)
-  simp only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by decide] at hpc2
+  simp only [PcOk, Nat.add_assoc, show b1Offset + b1.length = b2Offset by native_decide] at hpc2
   change s2.pc = (if (((SBool.cmp .ult .W64 spanSym (.lit 23)).not.and
       (SBool.cmp .eq .W64 spanSym (.lit 23)).not).eval e) = true then
       Labels.label label_3 else Host.addrOf (k + b2Offset)) at hpc2
@@ -670,8 +670,8 @@ theorem selectorPoint_spec (hp : Placed code k) :
     toNat_ofNat_lt (by omega)
   have he : CmpOp.apply .ult .W64 (BitVec.ofNat 64 (24 * (len m0 - 1))) 23#64 =
       decide (24 * (len m0 - 1) < 23) := by
-    rw [show (23#64 : BitVec 64) = BitVec.ofNat 64 23 from rfl, ult_eval _ (by decide), ht]
-  rw [hs, he, ofNat_beq (by omega) (by decide)] at hpc2
+    rw [show (23#64 : BitVec 64) = BitVec.ofNat 64 23 from rfl, ult_eval _ (by native_decide), ht]
+  rw [hs, he, ofNat_beq (by omega) (by native_decide)] at hpc2
   obtain ⟨hT2, hF2'⟩ := pc_cond hpc2
   by_cases h1 : len m0 = 1
   · refine exec_at (hb2 hp) run_b2 (Env.wf_nil _) (by intro l h; cases h)
@@ -712,8 +712,8 @@ theorem selectorPoint_spec (hp : Placed code k) :
       rw [show BinOp.apply .shr .W64 (reg s2.data .rdx) 4#64 = BitVec.ofNat 64 (len m0 - 1) from
         (hm3.regs .rdx _ rfl).symm.trans hdx']
       apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_and, BitVec.toNat_add, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide),
-        toNat_ofNat_lt (by decide), Nat.mod_eq_of_lt (by omega)]
+      rw [BitVec.toNat_and, BitVec.toNat_add, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by native_decide),
+        toNat_ofNat_lt (by native_decide), Nat.mod_eq_of_lt (by omega)]
       change (len m0 - 1 + 1) &&& (2 ^ 64 - 2) = _
       rw [and_even _ (by omega), toNat_ofNat_lt (by omega)]
       omega
@@ -721,7 +721,7 @@ theorem selectorPoint_spec (hp : Placed code k) :
     · rw [hdm3, hdm2, hdm1]; exact NativeRustcVm.ewsAt_nil _ _
   refine Sym.loop (fun n s ↦ s.pc = Host.addrOf (k + b4Offset) ∧ ∃ t, len m0 / 2 - t = n ∧
     Inv m0 t s.data) (fun n s ⟨hpc, t, hn, hI⟩ ↦ ?_) ⟨by
-      simpa only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by decide] using hpc3',
+      simpa only [PcOk, Nat.add_assoc, show b3Offset + b3.length = b4Offset by native_decide] using hpc3',
       0, rfl, hI⟩
   refine Eventually.mono (step hp hpre' hpc hI) fun s' h ↦ ?_
   rcases h with h | ⟨hpc', hI'⟩

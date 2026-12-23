@@ -73,14 +73,14 @@ public theorem bufEW36Extend_spec (hp : Placed code k) :
       x4 := run_b4
       x7 := run_b567
       x7' := run_b67
-      f0 := by decide +kernel
-      f7a := by decide +kernel
-      f1 := by decide +kernel
-      f2 := by decide +kernel
-      f3 := by decide +kernel
-      f4 := by decide +kernel
-      f7 := by decide +kernel
-      f7' := by decide +kernel }
+      f0 := by native_decide
+      f7a := by native_decide
+      f1 := by native_decide
+      f2 := by native_decide
+      f3 := by native_decide
+      f4 := by native_decide
+      f7 := by native_decide
+      f7' := by native_decide }
     (hp.label NativeRustcVmX64.Vm.BufEW36Extend.entry_at)
 
 end NativeRustcVmX64.Arrays.BufEW36Extend

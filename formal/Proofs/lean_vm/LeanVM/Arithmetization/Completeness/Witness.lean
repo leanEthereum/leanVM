@@ -158,7 +158,7 @@ theorem opComponent_width (op : Opcode) : (opComponent op).width = opWidth op :=
   cases op <;> rfl
 
 /-- `2^maxLogRows` rows fit the `u64` row indices. -/
-theorem pow_maxLogRows_le : 2 ^ maxLogRows ≤ UInt64.size := by decide
+theorem pow_maxLogRows_le : 2 ^ maxLogRows ≤ UInt64.size := by native_decide
 
 /-- The raw rows of the rows of `R` whose instruction has the opcode. -/
 noncomputable def opRows {κ : ℕ} (img : MemoryImage κ) (R : List PRow) (op : Opcode) :
@@ -199,7 +199,7 @@ theorem memBlockRaw_fixed {κ : ℕ} (img : MemoryImage κ) (fin : K → ℕ) (h
   show (memBlockRaw img fin).length = (UInt64.ofNat (2 ^ κ)).toNat ∧
     ∀ i (hi : i < (memBlockRaw img fin).length), (memMode κ).FixedAt (UInt64.ofNat i)
       (fromElements (Air.Flat.rowPrefix (size MemRow) (memBlockRaw img fin)[i]))
-  have h64 : 2 ^ κ < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) (lt_of_le_of_lt hκ (by decide))
+  have h64 : 2 ^ κ < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) (lt_of_le_of_lt hκ (by native_decide))
   refine ⟨by rw [memBlockRaw, List.length_ofFn, UInt64.toNat_ofNat_of_lt' h64], fun i hi ↦ ?_⟩
   have hi' : i < 2 ^ κ := by rwa [memBlockRaw, List.length_ofFn] at hi
   have hnat : (UInt64.ofNat i).toNat = i := UInt64.toNat_ofNat_of_lt' (lt_trans hi' h64)
@@ -219,7 +219,7 @@ noncomputable def memBlock {κ : ℕ} (img : MemoryImage κ) (fin : K → ℕ) (
       exact rawRow_size _)
     (by
       rw [memBlockRaw, List.length_ofFn]
-      exact (Nat.pow_le_pow_right (by norm_num) (hκ.trans (by decide))).trans pow_maxLogRows_le)
+      exact (Nat.pow_le_pow_right (by norm_num) (hκ.trans (by native_decide))).trans pow_maxLogRows_le)
     (memBlockRaw_fixed img fin hκ)
 
 /-- The bytecode block's rows: one per slot of the program. -/
@@ -234,7 +234,7 @@ theorem bcBlockRaw_fixed (prog : LeanIsaProgram) (fin : K → ℕ) :
     ∀ i (hi : i < (bcBlockRaw prog fin).length), (bytecodeMode prog).FixedAt (UInt64.ofNat i)
       (fromElements (Air.Flat.rowPrefix (size BytecodeRow) (bcBlockRaw prog fin)[i]))
   have h64 : 2 ^ prog.logSize < 2 ^ 64 :=
-    Nat.pow_lt_pow_right (by norm_num) (lt_of_le_of_lt prog.logSize_le (by decide))
+    Nat.pow_lt_pow_right (by norm_num) (lt_of_le_of_lt prog.logSize_le (by native_decide))
   refine ⟨by rw [bcBlockRaw, List.length_ofFn, UInt64.toNat_ofNat_of_lt' h64], fun i hi ↦ ?_⟩
   have hi' : i < 2 ^ prog.logSize := by rwa [bcBlockRaw, List.length_ofFn] at hi
   have hnat : (UInt64.ofNat i).toNat = i := UInt64.toNat_ofNat_of_lt' (lt_trans hi' h64)
@@ -254,7 +254,7 @@ noncomputable def bcBlock (prog : LeanIsaProgram) (fin : K → ℕ) : Air.Flat.T
       exact rawRow_size _)
     (by
       rw [bcBlockRaw, List.length_ofFn]
-      exact (Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by decide))).trans
+      exact (Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by native_decide))).trans
         pow_maxLogRows_le)
     (bcBlockRaw_fixed prog fin)
 

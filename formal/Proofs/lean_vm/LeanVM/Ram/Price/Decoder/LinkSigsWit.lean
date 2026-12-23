@@ -311,7 +311,7 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
   have := dvWit_le h hT L (frR d (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
   have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L 7)) (b := 1) (by omega)
-    (by omega) (by decide)
+    (by omega) (by native_decide)
   rw [daOptRC.price_eq]
   bound_by [hmw]
   generalize op .equal (gLogR d dl₀ (mw T d L 7)) 1 = y at *

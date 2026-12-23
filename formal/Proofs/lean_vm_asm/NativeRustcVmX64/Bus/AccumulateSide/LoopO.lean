@@ -27,15 +27,15 @@ private theorem ones_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h
   let e := envRo m0 m rs ret
   let p := fpl SL j
   have hpl := fw_place h hj
-  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * j + 16 ≤ 968; omega) (by decide)
+  have hinP : In m0 pa 16 := In.sub h.slIn (by change 16 + 16 * j + 16 ≤ 968; omega) (by native_decide)
   have hwf : e.WFRo := wfRo h hst.fr.kept (by
     intro q hq; simp only [rs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact h.argsIn.1
     · exact hinP.1)
-  have h15 := hst.hd.reg (r := .r15) (i := 25) (by decide)
-  have h11 := hst.hd.reg (r := .r11) (i := 8) (by decide)
-  have h12 := hst.hd.reg (r := .r12) (i := 24) (by decide)
+  have h15 := hst.hd.reg (r := .r15) (i := 25) (by native_decide)
+  have h11 := hst.hd.reg (r := .r11) (i := 8) (by native_decide)
+  have h12 := hst.hd.reg (r := .r12) (i := 24) (by native_decide)
   have hm : Match e onesS m := hst.mt ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (allOf_append argAliases_ok ⟨by
       change m.regs.get64 .r15 = pa + 0#64
@@ -51,14 +51,14 @@ private theorem ones_select (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h
   refine St.run h (rest := rs) (sz := [296, 80, 16]) (vs := fun _ ↦ 0) (ret := ret)
     (D0 := onesHead) (D' := OFollow) (o' := 0) rfl
     (infix_of b7_in_code (by simp [b7]) hp) hr (fun _ _ ↦ rfl) hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm
-    (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+    (hst.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     fun st hm' hpc hs _ ↦ ?_
   obtain ⟨gdi, gsi, gdx, gcx, gr8⟩ := selector_words (m0 := m0) hm' (z := Rg .r12) (d := .lit 8)
     (j := 32) h12 rfl rfl
-    (hst.arg h noWrites_outs (i := 8) (by decide)) (show e.regs .r11 = stackArg m0 7 from h11)
+    (hst.arg h noWrites_outs (i := 8) (by native_decide)) (show e.regs .r11 = stackArg m0 7 from h11)
     x0 x1 hpl.1 hpl.2.1 rfl rfl rfl rfl rfl
-  refine call_selector h hee hs hpc (by decide) (by decide) (by decide) gdi gsi gdx gcx gr8
+  refine call_selector h hee hs hpc (by native_decide) (by native_decide) (by native_decide) gdi gsi gdx gcx gr8
     fun d hd hx ↦ .done _ ⟨?_, hd, hx⟩
   change Host.addrOf (k + b7Offset + b7.length) = _
   rw [Nat.add_assoc, b7_next]
@@ -79,15 +79,15 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hr : exec b8 aS = some (stepFramework.out, .cond cOnes label_6) := stepFramework.run
   refine St.run h (rest := rs) (sz := [296, 80]) (vs := fun _ ↦ 0) (ret := 0)
     (D0 := OFollow) (D' := onesFixed) (o' := 8) rfl
-    (infix_of b8_in_code (by simp [b8]) hp) hr nofun hst.fr hst.same (hst.hd.reg0 (by decide) rfl)
-    (by decide) (wfRo h hst.fr.kept (by intro q hq; cases List.mem_singleton.mp hq; exact h.argsIn.1))
-    (hst.mt ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) (by decide +kernel) (by decide +kernel)
-    (by decide) (by decide +kernel) fun st _ hpc hh hfresh ↦ ?_
-  have h13 := hst.hd.reg (r := .r13) (i := 16) (by decide)
-  have hbp := hst.hd.reg (r := .rbp) (i := 17) (by decide)
-  have hbx := hst.hd.reg (r := .rbx) (i := 18) (by decide)
-  have h14 := hst.hd.reg (r := .r14) (i := 23) (by decide)
-  have h15 := hst.hd.reg (r := .r15) (i := 25) (by decide)
+    (infix_of b8_in_code (by simp [b8]) hp) hr nofun hst.fr hst.same (hst.hd.reg0 (by native_decide) rfl)
+    (by native_decide) (wfRo h hst.fr.kept (by intro q hq; cases List.mem_singleton.mp hq; exact h.argsIn.1))
+    (hst.mt ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) (by native_decide) (by native_decide)
+    (by native_decide) (by native_decide) fun st _ hpc hh hfresh ↦ ?_
+  have h13 := hst.hd.reg (r := .r13) (i := 16) (by native_decide)
+  have hbp := hst.hd.reg (r := .rbp) (i := 17) (by native_decide)
+  have hbx := hst.hd.reg (r := .rbx) (i := 18) (by native_decide)
+  have h14 := hst.hd.reg (r := .r14) (i := 23) (by native_decide)
+  have h15 := hst.hd.reg (r := .r15) (i := 25) (by native_decide)
   have hout := loadEW (e := e) (r := 0) (j := 32) hsel
   have hstep := onesF_succ SL (ptA m0) j
   have hInc : 16#64 + m.regs.get64 .r15 = off (stackArg m0 1) (16 + 16 * (j + 1)) := by
@@ -121,7 +121,7 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       rw [hbx, hout.2.2, hstep, add_c2, ← UInt64.toBitVec_xor]; rfl
     · rw [hfresh (Rg .r15) (plus (.lit 16) (Rg .r15)) rfl (by rfl)]; exact congrArg U hInc
     · rw [hfresh (Rg .r11) (bits 1 56) rfl (by rfl)]
-      exact congrArg U (hst.arg h noWrites_outs (i := 7) (by decide))
+      exact congrArg U (hst.arg h noWrites_outs (i := 7) (by native_decide))
   have hadd := St.add hh (V' := W) (fun q hq ↦ by
     have hmem : q.2 ∈ [0, 1, 2, 3, 4, 5, 6, 13, 14, 15, 23, 24] :=
       (by decide : ∀ q ∈ onesFixed, q.2 ∈ [0, 1, 2, 3, 4, 5, 6, 13, 14, 15, 23, 24]) q hq
@@ -130,13 +130,13 @@ private theorem ones_add (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   simp only [PcOk] at hpc
   rw [hMore] at hpc
   by_cases hn : j + 1 = SL.framework.size
-  · refine .done _ (.inr ⟨?_, hn, hadd.sub (D' := frontDone) (by decide)⟩)
+  · refine .done _ (.inr ⟨?_, hn, hadd.sub (D' := frontDone) (by native_decide)⟩)
     have hc : decide (j + 1 ≠ SL.framework.size) = false := decide_eq_false (not_not_intro hn)
     rw [hc] at hpc
     change st.pc = Host.addrOf (k + b8Offset + b8.length) at hpc
     rw [hpc]
     rw [Nat.add_assoc, b8_next]
-  · refine .done _ (.inl ⟨?_, by omega, hadd.sub (D' := onesHead) (by decide)⟩)
+  · refine .done _ (.inl ⟨?_, by omega, hadd.sub (D' := onesHead) (by native_decide)⟩)
     rw [hpc, decide_eq_true hn]; exact hp.label label_6_at
 
 theorem ones_turn (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)

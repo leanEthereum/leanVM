@@ -71,7 +71,7 @@ theorem word_of_zero_fill {d : DataMem} {b : BitVec 64} {n o : Nat}
     (h : NativeRustcVm.BytesAt d b (List.replicate n 0)) (ho : o + 8 ≤ n) :
     WordAt d (off b o) 0 := by
   intro j hj
-  have hz : NativeRustcVm.wordBytes 0 = List.replicate 8 (0 : UInt8) := by decide
+  have hz : NativeRustcVm.wordBytes 0 = List.replicate 8 (0 : UInt8) := by native_decide
   have hj' : j < 8 := by simpa only [NativeRustcVm.length_wordBytes] using hj
   have hbyte := h (o + j) (by simpa only [List.length_replicate] using (show o + j < n by omega))
   rw [off_add]

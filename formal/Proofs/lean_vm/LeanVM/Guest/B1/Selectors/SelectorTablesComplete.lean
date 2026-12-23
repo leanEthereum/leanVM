@@ -70,7 +70,7 @@ def stEqWords (σ : Val) : List E :=
 noncomputable def stOwn (ept ept1 ese : ℕ) (p p1 : List E) : TLay :=
   [(ese, stEqWords (stVal ept ept1 ese p p1))]
 
-theorem st_chk : chk 2 stPre = some 292 := by decide +kernel
+theorem st_chk : chk 2 stPre = some 292 := by native_decide
 
 /-- What a statement of the body is: a pure atom, a hint, a load of the point, or a store. -/
 def stKind : Stmt → Bool
@@ -80,14 +80,14 @@ def stKind : Stmt → Bool
   | .atom a => pureB a
   | _ => false
 
-theorem st_kinds : stPre.all stKind = true := by decide +kernel
+theorem st_kinds : stPre.all stKind = true := by native_decide
 
 /-- The stores of the body are the buffer's loads. -/
 def stStoreOk : Atom → Bool
   | .load (.n _) (.n 2) _ => true
   | _ => false
 
-theorem st_stores : (storesOf 2 stPre).all stStoreOk = true := by decide +kernel
+theorem st_stores : (storesOf 2 stPre).all stStoreOk = true := by native_decide
 
 theorem st_alloc_mem : Stmt.atom (.hint (.alloc (.n (val% «selector_tables» "sel_eq")) 256)) ∈ stPre := by
   unfold stPre; simp

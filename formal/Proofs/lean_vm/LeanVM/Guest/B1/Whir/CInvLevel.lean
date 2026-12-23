@@ -180,7 +180,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨x0, x1, xs1, hs1, -, htop, h⟩ := runTc_commitB h
   have h := runTc_sampleChallenges mu _ _ rfl h
   obtain ⟨y0, xs2, hs2, -, h⟩ := runTc_readE h
-  obtain ⟨nq, xs3, hs3, -, hp1, h⟩ := runTc_grindPoW (by decide) h
+  obtain ⟨nq, xs3, hs3, -, hp1, h⟩ := runTc_grindPoW (by native_decide) h
   simp only at hs1 hs2 hs3
   have hFa := (hF.absorb x0 dsObserve).absorb x1 dsObserve
   have hFo := hFa.squeezeN mu

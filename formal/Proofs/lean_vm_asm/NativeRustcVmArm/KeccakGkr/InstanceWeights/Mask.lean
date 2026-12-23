@@ -80,7 +80,7 @@ private theorem single_bit (w : BitVec 64) {b : Nat} (hb : b < 24) :
 private theorem selected_eval {L : Labels} (env : Env) (d : Nat) {b : Nat} (hb : b < 24) :
     (selected d b).eval env =
       (if ((maskLoad.eval env).toNat % 2 ^ 24).testBit b then env.load 0 (powOff + 24 * b + d) 8 else 0) := by
-  have hpow : 2 ^ b < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hpow : 2 ^ b < 2 ^ 64 := Nat.pow_lt_pow_right (by native_decide) (by omega)
   have hne : BitVec.ofNat 64 (2 ^ b) ≠ 0#64 := by
     intro h
     have h := congrArg BitVec.toNat h

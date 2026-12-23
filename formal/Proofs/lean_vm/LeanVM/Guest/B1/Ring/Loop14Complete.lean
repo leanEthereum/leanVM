@@ -169,16 +169,16 @@ def nsAtom : Stmt → Bool
   | .atom a => decide (a ∉ l13S)
   | _ => false
 
-theorem l13P_ns : (List.range 8).all (fun r => (psRow r).all nsAtom) = true := by decide +kernel
+theorem l13P_ns : (List.range 8).all (fun r => (psRow r).all nsAtom) = true := by native_decide
 
-theorem l13H_ns : (List.range 8).all (fun p => (hzPre p).all nsAtom) = true := by decide +kernel
+theorem l13H_ns : (List.range 8).all (fun p => (hzPre p).all nsAtom) = true := by native_decide
 
 theorem l13_allAtoms : l13A.all (fun s => match s with | .atom _ => true | _ => false) = true := by
-  decide +kernel
+  native_decide
 
-theorem l13_chk : chk 4 loop13T = some 410 := by decide +kernel
+theorem l13_chk : chk 4 loop13T = some 410 := by native_decide
 
-theorem l13_stores : storesOf 4 loop13T = l13S := by decide +kernel
+theorem l13_stores : storesOf 4 loop13T = l13S := by native_decide
 
 /-- The loads `ring_switch_target_loop0` needs a word for: the challenges (`1`), the slices (`15`),
 the chain's
@@ -200,7 +200,7 @@ theorem l13LoadOk_cases {a : Atom} (h : l13LoadOk a = true) : ∃ d off,
   · simp at h
 
 theorem l13_needs : (rtAtoms l13A).all (fun a => decide (a ∈ l13S) || !needsSide a ||
-    l13LoadOk a) = true := by decide +kernel
+    l13LoadOk a) = true := by native_decide
 
 /-- Chain `p` over a chunk, but its store. -/
 theorem holds_hzPre {C : CallRel} {rd : Reader} {σ : Val} {p : ℕ} (hp : p < 8)
@@ -328,7 +328,7 @@ theorem l13_block {rd : Reader} {x mc sl cb : E} {gs vs : List E} {acc : ℕ →
     have hm : Stmt.atom (.load (.n (4 + b)) (.n (val% «ring_switch_target_loop0» "map_challenges")) (8 + b)) ∈ l13A :=
       l13A_mem (Or.inl (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨b, List.mem_range.mpr h1, rfl⟩,
         List.mem_singleton_self _⟩))
-    have l := hnon _ (mA _ hm) (notS _ _ _ (by decide))
+    have l := hnon _ (mA _ hm) (notS _ _ _ (by native_decide))
     simp only [Atom.Holds] at l
     rw [e1] at l
     have := hg b h1
@@ -393,7 +393,7 @@ theorem l13LoadIn_load {d p : V} {off : ℕ} (h : l13LoadIn (.load d p off) = tr
   unfold l13LoadIn at h
   split at h <;> simp_all
 
-theorem l13_loadIn : (rtAtoms l13A).all l13LoadIn = true := by decide +kernel
+theorem l13_loadIn : (rtAtoms l13A).all l13LoadIn = true := by native_decide
 
 /-- `ring_switch_target_loop0`'s statements before its `ret`. -/
 def l13Pre : List Stmt := l13A ⧺ [Stmt.callIf (.n (val% «ring_switch_target_loop0» "s8#3")) fn_idx% «ring_switch_target_loop0» [.n (val% «ring_switch_target_loop0» "s8#5"),
@@ -403,11 +403,11 @@ theorem l13_body_pre : (fn% «ring_switch_target_loop0»).body = l13Pre ⧺ [.re
   rw [loop13_body, loop13T_split, l13Pre, List.append_assoc]
   rfl
 
-theorem l13_straight : l13Pre.all Main.Stmt.straight = true := by decide +kernel
+theorem l13_straight : l13Pre.all Main.Stmt.straight = true := by native_decide
 
 theorem l13_callS : l13Pre.filterMap Main.Stmt.callS =
     [(some (.n (val% «ring_switch_target_loop0» "s8#3")), fn_idx% «ring_switch_target_loop0», [.n (val% «ring_switch_target_loop0» "s8#5"), .n (val% «ring_switch_target_loop0» "map_challenges"), .n (val% «ring_switch_target_loop0» "slices"), .n (val% «ring_switch_target_loop0» "rs_chain")],
-        [])] := by decide +kernel
+        [])] := by native_decide
 
 /-- **One iteration of `ring_switch_target_loop0`, loading its regions**: at `g^j`, `j < 8`, over
 the honest

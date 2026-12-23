@@ -62,7 +62,7 @@ noncomputable def zTRest : List Stmt := [
     .atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))]
 
 theorem zTail_rest : stmtsEqb (((vtAt vtZtLo).take (vtZtHi - vtZtLo)).filter (fun s ↦ !autoB s)) zTRest = true := by
-  decide +kernel
+  native_decide
 
 /-- What the tail gives: the returned values, the run's address, the cursor past the evaluations,
 `g^n`, the bytecode value, `rm` and the rounds' cursor. -/
@@ -92,16 +92,16 @@ theorem vtZt_perm (hl : args.length = 16) (hst : ∀ v ∈ vtStateIn vtNPerm, (�
   have hzs := vt_zeros (rd := rd) (w := w) (args := args) hl
   have q0 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@207")) (b :=
       (val% «verify_tables» "x@207") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@207") + 1) (by simp) (by decide +kernel)
+    (pos := (pos% «verify_tables» "x@207") + 1) (by simp) (by native_decide)
   have q1 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@208")) (b :=
       (val% «verify_tables» "x@208") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@208") + 1) (by simp) (by decide +kernel)
+    (pos := (pos% «verify_tables» "x@208") + 1) (by simp) (by native_decide)
   have q2 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@209")) (b :=
       (val% «verify_tables» "x@209") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@209") + 1) (by simp) (by decide +kernel)
+    (pos := (pos% «verify_tables» "x@209") + 1) (by simp) (by native_decide)
   have q3 := vtc_packTop (rd := rd) (wo := w) hl (x := .n (val% «verify_tables» "x@210")) (b :=
       (val% «verify_tables» "x@210") + 1) (t := dsObserve)
-    (pos := (pos% «verify_tables» "x@210") + 1) (by simp) (by decide +kernel)
+    (pos := (pos% «verify_tables» "x@210") + 1) (by simp) (by native_decide)
   exact vtB_keccakAt (rd := rd) (wo := w) (ins := [.n (val% «verify_tables» "rate[0]@53"),
       .n (val% «verify_tables» "rate[1]@53"), .n (val% «verify_tables» "rate[2]@53"),
       .n (val% «verify_tables» "rate[3]@53"), .n (val% «verify_tables» "rate[4]@52"),
@@ -110,8 +110,8 @@ theorem vtZt_perm (hl : args.length = 16) (hst : ∀ v ∈ vtStateIn vtNPerm, (�
         .n (val% «verify_tables» "nxt[8]@52"), .n (val% «verify_tables» "nxt[9]@52"),
         .n (val% «verify_tables» "nxt[10]@52"), .n (val% «verify_tables» "nxt[11]@52"),
         .n (val% «verify_tables» "nxt[12]@52")]) (outs := vRun vtLastOut 13) (z := vtZ) hl vtLastAt
-    (by decide +kernel) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
-      have hsv : vtStateIn vtNPerm = vRun (val% «verify_tables» "nxt[8]@52") 5 := by decide +kernel
+    (by native_decide) rfl (by simp) ⟨hzs 0 (by norm_num), hzs 1 (by norm_num)⟩ (by
+      have hsv : vtStateIn vtNPerm = vRun (val% «verify_tables» "nxt[8]@52") 5 := by native_decide
       have hs : ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@52") + k))).limb 2 = 0 := fun k hk ↦
         hst _ (by rw [hsv]; simp only [vRun, List.mem_map, List.mem_range]; exact ⟨k, hk, rfl⟩)
       simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -150,23 +150,23 @@ theorem vtZt_complete (hl : args.length = 16)
     simp only [GoodS, fixNe, Good] at h
     simpa [limbAt] using h 0 (by simp)
   have l1 := limb (pos% «verify_tables» "lo[0]@1") (val% «verify_tables» "pi_0") (val% «verify_tables» "lo[0]@1")
-      (by decide +kernel)
+      (by native_decide)
   have l2 := limb (pos% «verify_tables» "lo[0]@2") (val% «verify_tables» "pi_1") (val% «verify_tables» "lo[0]@2")
-      (by decide +kernel)
+      (by native_decide)
   have h1 : σv (.n (val% «verify_tables» "hi@1")) = ofK ((σv (.n (val% «verify_tables» "pi_0"))).limb 1) := by
     rw [zM hl (pos% «verify_tables» "hi@1") (val% «verify_tables» "hi@1") (val% «verify_tables» "hi@1~0")
-        (val% «verify_tables» "hi@1~1") (by omega) (by omega) (by decide +kernel),
+        (val% «verify_tables» "hi@1~1") (by omega) (by omega) (by native_decide),
       zA hl (pos% «verify_tables» "hi@1~0") (val% «verify_tables» "hi@1~0") (val% «verify_tables» "pi_0")
-      (val% «verify_tables» "lo[0]@1") (by decide +kernel),
-      zK hl (pos% «verify_tables» "hi@1~1") (val% «verify_tables» "hi@1~1") (word 1 0 1) (by decide +kernel),
+      (val% «verify_tables» "lo[0]@1") (by native_decide),
+      zK hl (pos% «verify_tables» "hi@1~1") (val% «verify_tables» "hi@1~1") (word 1 0 1) (by native_decide),
       word_y_inv, l1]
     exact split_hi hpi.1
   have h2 : σv (.n (val% «verify_tables» "hi@2")) = ofK ((σv (.n (val% «verify_tables» "pi_1"))).limb 1) := by
     rw [zM hl (pos% «verify_tables» "hi@2") (val% «verify_tables» "hi@2") (val% «verify_tables» "hi@2~0")
-        (val% «verify_tables» "hi@2~1") (by omega) (by omega) (by decide +kernel),
+        (val% «verify_tables» "hi@2~1") (by omega) (by omega) (by native_decide),
       zA hl (pos% «verify_tables» "hi@2~0") (val% «verify_tables» "hi@2~0") (val% «verify_tables» "pi_1")
-      (val% «verify_tables» "lo[0]@2") (by decide +kernel),
-      zK hl (pos% «verify_tables» "hi@2~1") (val% «verify_tables» "hi@2~1") (word 1 0 1) (by decide +kernel),
+      (val% «verify_tables» "lo[0]@2") (by native_decide),
+      zK hl (pos% «verify_tables» "hi@2~1") (val% «verify_tables» "hi@2~1") (word 1 0 1) (by native_decide),
       word_y_inv, l2]
     exact split_hi hpi.2
   have i1 : VSH (coreProgram.Rel rd) rd σv (.atom (.assertInK (.n (val% «verify_tables» "lo[0]@1")) (.n
@@ -184,11 +184,11 @@ theorem vtZt_complete (hl : args.length = 16)
         ofK ((σv (.n (val% «verify_tables» "pi_1"))).limb 0)] [σv (.n (val% «verify_tables» "challenge@2"))] =
         σv (.n (val% «verify_tables» "s67#2")) := by
       rw [zA hl (pos% «verify_tables» "s67#2") (val% «verify_tables» "s67#2") (val% «verify_tables» "lo[0]@1")
-          (val% «verify_tables» "s67#1") (by decide +kernel),
+          (val% «verify_tables» "s67#1") (by native_decide),
         zM hl (pos% «verify_tables» "s67#1") (val% «verify_tables» "s67#1") (val% «verify_tables» "challenge@2")
-        (val% «verify_tables» "s67#0") (by omega) (by omega) (by decide +kernel),
+        (val% «verify_tables» "s67#0") (by omega) (by omega) (by native_decide),
         zA hl (pos% «verify_tables» "s67#0") (val% «verify_tables» "s67#0") (val% «verify_tables» "lo[0]@1")
-        (val% «verify_tables» "lo[0]@2") (by decide +kernel),
+        (val% «verify_tables» "lo[0]@2") (by native_decide),
         l1, l2]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
@@ -200,11 +200,11 @@ theorem vtZt_complete (hl : args.length = 16)
         ofK ((σv (.n (val% «verify_tables» "pi_1"))).limb 1)] [σv (.n (val% «verify_tables» "challenge@2"))] =
         σv (.n (val% «verify_tables» "s69#2")) := by
       rw [zA hl (pos% «verify_tables» "s69#2") (val% «verify_tables» "s69#2") (val% «verify_tables» "hi@1")
-          (val% «verify_tables» "s69#1") (by decide +kernel),
+          (val% «verify_tables» "s69#1") (by native_decide),
         zM hl (pos% «verify_tables» "s69#1") (val% «verify_tables» "s69#1") (val% «verify_tables» "challenge@2")
-        (val% «verify_tables» "s69#0") (by omega) (by omega) (by decide +kernel),
+        (val% «verify_tables» "s69#0") (by omega) (by omega) (by native_decide),
         zA hl (pos% «verify_tables» "s69#0") (val% «verify_tables» "s69#0") (val% «verify_tables» "hi@1")
-        (val% «verify_tables» "hi@2") (by decide +kernel),
+        (val% «verify_tables» "hi@2") (by native_decide),
         h1, h2]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
@@ -213,7 +213,7 @@ theorem vtZt_complete (hl : args.length = 16)
       (val% «verify_tables» "claim_pool")) (nPooled + 2))) := by
     show LoadHolds rd _ _ _
     rw [(zK hl (pos% «verify_tables» "s71#0") (val% «verify_tables» "s71#0") (word 0 0)
-        (by decide +kernel)).trans word_zero]; exact hp2
+        (by native_decide)).trans word_zero]; exact hp2
   have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
       σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
   have kk := vtZt_perm hl hst
@@ -224,15 +224,15 @@ theorem vtZt_complete (hl : args.length = 16)
     simp only [Option.some.injEq] at hv
     simp [vRun, ← hv]
   refine ⟨vt_blockR hl vtZtLo (vtZtHi - vtZtLo) zTRest zTail_rest fun s hs _ ↦ ?_,
-    cp (pos% «verify_tables» "s73#0") (val% «verify_tables» "s73#0") vtPtr (by decide +kernel), ?_,
+    cp (pos% «verify_tables» "s73#0") (val% «verify_tables» "s73#0") vtPtr (by native_decide), ?_,
     cp (pos% «verify_tables» "s73#0[2]") (val% «verify_tables» "s73#0[2]") (val% «verify_tables» "g_zc_n")
-    (by decide +kernel),
+    (by native_decide),
     cp (pos% «verify_tables» "s73#0[3]") (val% «verify_tables» "s73#0[3]") (val% «verify_tables» "x@6")
-    (by decide +kernel),
+    (by native_decide),
     cp (pos% «verify_tables» "s73#0[4]") (val% «verify_tables» "s73#0[4]") (val% «verify_tables» "challenge@2")
-    (by decide +kernel),
+    (by native_decide),
     cp (pos% «verify_tables» "s73#0[5]") (val% «verify_tables» "s73#0[5]") (val% «verify_tables» "cursor@2")
-    (by decide +kernel)⟩
+    (by native_decide)⟩
   · simp only [zTRest, List.mem_cons, List.not_mem_nil, or_false] at hs
     obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl := hs
     · exact kk
@@ -243,10 +243,10 @@ theorem vtZt_complete (hl : args.length = 16)
     · exact s3
     · exact hfa'
   · rw [cp (pos% «verify_tables» "s73#0[1]") (val% «verify_tables» "s73#0[1]") (val% «verify_tables» "s73#3")
-  (by decide +kernel),
+  (by native_decide),
       zM hl (pos% «verify_tables» "s73#3") (val% «verify_tables» "s73#3") (val% «verify_tables» "cursor@2")
-      (val% «verify_tables» "s73#2") (by omega) (by omega) (by decide +kernel),
-      zK hl (pos% «verify_tables» "s73#2") (val% «verify_tables» "s73#2") (word 31158272 0) (by decide +kernel), vtWNEv]
+      (val% «verify_tables» "s73#2") (by omega) (by omega) (by native_decide),
+      zK hl (pos% «verify_tables» "s73#2") (val% «verify_tables» "s73#2") (word 31158272 0) (by native_decide), vtWNEv]
 
 end
 

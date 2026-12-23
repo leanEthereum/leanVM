@@ -150,7 +150,7 @@ theorem sound_atom (key : Nat) : Sound env tbl (keyVal env tbl key) (atomF key) 
 
 theorem keyVal_reg (r : XReg) : keyVal env tbl (r.idx + 1) = env.regs r := by
   have h := allXRegs_idx r
-  have hr : r.idx < 31 := by cases r <;> decide
+  have hr : r.idx < 31 := by cases r <;> native_decide
   rw [keyVal, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel, h]
 
 theorem keyVal_prod {t : Nat} {e : Entry} (h : tbl[t]? = some e) :
@@ -219,7 +219,7 @@ theorem Sound.bfm {d s : BitVec 64} {fd fs : Form} (hd : Sound env tbl d fd)
   ⟨length_bfmF hd.1, fun i hi ↦ by
     rw [getLsbD_bfm d s hi, getD_bfmF hd.1 hi]
     by_cases h : i = 0
-    · rw [ite_eq_left h, ite_eq_left h, hs.bit (by decide)]
+    · rw [ite_eq_left h, ite_eq_left h, hs.bit (by native_decide)]
     · rw [ite_eq_right h, ite_eq_right h, hd.bit hi]⟩
 
 /-- Values with one form are equal. -/

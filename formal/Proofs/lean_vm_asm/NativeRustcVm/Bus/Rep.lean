@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Layout.Rep
 public import NativeVm.Model.Bus
+public meta import NativeRustcVm.Layout.Rep
 
 /-!
 # The bus's structs in memory
@@ -63,15 +64,15 @@ def busBytes : Nat := busScratchOff + formBufBytes
 
 theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
 theorem busLayoutBytes_eq : busLayoutBytes = 968 := rfl
-theorem busPointOff_eq : busPointOff = 142416 := by decide +kernel
+theorem busPointOff_eq : busPointOff = 142416 := by native_decide
 theorem busTotalsOff_eq : busTotalsOff = 143936 := by rw [busTotalsOff, busPointOff_eq]; rfl
 theorem busBytecodePointOff_eq : busBytecodePointOff = 144008 := by
   rw [busBytecodePointOff, busTotalsOff_eq]
 theorem busBytecodeValueOff_eq : busBytecodeValueOff = 145624 := by
   rw [busBytecodeValueOff, busBytecodePointOff_eq]
-  decide
+  native_decide
 theorem busScratchOff_eq : busScratchOff = 145648 := by rw [busScratchOff, busBytecodeValueOff_eq]
-theorem busBytes_eq : busBytes = 153560 := by rw [busBytes, busScratchOff_eq]; decide
+theorem busBytes_eq : busBytes = 153560 := by rw [busBytes, busScratchOff_eq]; native_decide
 
 /-! ## Placements and a side's layout -/
 

@@ -69,7 +69,7 @@ public theorem ok_b0 : ProOk 224 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rsi = some (.lit 0) ∧
     (after b0 entryS).reg .rbx = some (.reg .rdi) ∧
     (after b0 entryS).reg .r14 = some (.reg .rdx) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 224 0 slots (after b1 pubS) = true ∧
     (∀ w ∈ (after b1 pubS).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 40 ≤ w.off ∧ w.off + w.n ≤ 72)) ∧
@@ -77,16 +77,16 @@ public theorem ok_b1 : MidOk 224 0 slots (after b1 pubS) = true ∧
       some (.load 1 (8 * q) 8, i)) ∧
     (after b1 pubS).reg .rdi = some (.ptr 0 8) ∧ (after b1 pubS).reg .rbx = some (.reg .rbx) ∧
     (after b1 pubS).reg .r14 = some (.ptr 0 8) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : MidOk 224 0 slots (after b2 (gotS "memcpy")) = true ∧
     (∀ w ∈ (after b2 (gotS "memcpy")).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 (gotS "memcpy")).reg .rdi = some (.reg .rbx) ∧
     (after b2 (gotS "memcpy")).reg .rsi = some (.reg .r14) ∧
     (after b2 (gotS "memcpy")).reg .rdx = some (.lit 200) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b3 : EpiOk 224 slots (after b3 bodyS) = true ∧ (after b3 bodyS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Top.Seed

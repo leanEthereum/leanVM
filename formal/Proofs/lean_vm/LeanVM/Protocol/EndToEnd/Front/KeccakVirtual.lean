@@ -91,7 +91,7 @@ theorem outWordsOf_getElem (S : KeccakState) (w : Fin 36) :
 /-- The input words read the input lanes and `q_keccak`'s slots `52`, `53` and `54` only. -/
 theorem inputWindows_slots : ∀ v < keccakInputWords, ∀ win ∈ inputWordWindows v,
     win.slot < 25 ∨ win.slot = flagSlot ∨ win.slot = partBSlot ∨ win.slot = partASlot := by
-  decide +kernel
+  native_decide
 
 /-! ## `q_keccak` on a candidate -/
 
@@ -160,7 +160,7 @@ def virtCell (q : Column (verifierLayout prog s).stackLog) (k x : ℕ) : K :=
 
 /-- The global column of virtual column `k` is `116 + k`. -/
 theorem refCol_derivedCol (k : Fin 63) : refCol (derivedCol k) = 116 + k.val := by
-  rw [derivedCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 73 by decide]
+  rw [derivedCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 73 by native_decide]
   dsimp only
   omega
 
@@ -180,11 +180,11 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin
   have hv : v.val < keccakInputWords := v.isLt
   rw [inWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, inputWords, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hv, Option.map_some, Option.getD_some, K.ofBits, UInt64.ofNat_toNat,
-    KeccakGkr.inWord, word_eq_qkOf prog s q flagSlot (by decide) x,
-    word_eq_qkOf prog s q partBSlot (by decide) x, word_eq_qkOf prog s q partASlot (by decide) x]
+    KeccakGkr.inWord, word_eq_qkOf prog s q flagSlot (by native_decide) x,
+    word_eq_qkOf prog s q partBSlot (by native_decide) x, word_eq_qkOf prog s q partASlot (by native_decide) x]
   refine congrArg K.ofLane (wordOf_congr _ fun win hwin ↦ ?_)
   rcases inputWindows_slots v.val hv win hwin with hl | hf | hf | hf
-  · have hfs : 25 ≤ flagSlot ∧ 25 ≤ partBSlot ∧ 25 ≤ partASlot := by decide +kernel
+  · have hfs : 25 ≤ flagSlot ∧ 25 ≤ partBSlot ∧ 25 ≤ partASlot := by native_decide
     have h52 : win.slot ≠ flagSlot := by omega
     have h53 : win.slot ≠ partBSlot := by omega
     have h54 : win.slot ≠ partASlot := by omega
@@ -196,8 +196,8 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin
       ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) i x)
       (Nat.zero_add win.slot)).trans (word_eq_qkOf prog s q win.slot (by omega) x))
   · simp only [hf, ↓reduceIte]
-  · simp only [hf, show partBSlot ≠ flagSlot by decide, ↓reduceIte]
-  · simp only [hf, show partASlot ≠ flagSlot by decide, show partASlot ≠ partBSlot by decide,
+  · simp only [hf, show partBSlot ≠ flagSlot by native_decide, ↓reduceIte]
+  · simp only [hf, show partASlot ≠ flagSlot by native_decide, show partASlot ≠ partBSlot by native_decide,
       ↓reduceIte]
 
 /-- **The virtual columns of a candidate's reading** are its `virtCell`s. -/
@@ -322,7 +322,7 @@ theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.
   simp only at hc hl ⊢
   subst hc
   let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hl⟩
-  have hnm : refCol keccakCol ∉ keccakVirtualColumns := by rw [refCol_keccakCol]; decide +kernel
+  have hnm : refCol keccakCol ∉ keccakVirtualColumns := by rw [refCol_keccakCol]; native_decide
   have h := wireHolds_iff prog s keccakCol z v q
   rw [refCol_keccakCol, wireHolds_of_not_mem prog s hnm] at h
   refine (show StackClaim.Holds _ ((⟨qkeccak, pt, v⟩ : Verifier.ColumnClaim).stackClaim _) q ↔ _

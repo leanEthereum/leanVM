@@ -104,7 +104,7 @@ private theorem mul_step (hp : Placed code k)
       wE m s₁.data (woff i) = wE m s.data (woff i) := by
     intro i hi hne
     obtain ⟨h0, h1, h2⟩ := weights_mem hi hne
-    exact wE_keep hm₁ rfl rfl (Nat.le_trans (woff_bound hi) (by decide)) fun o ho ↦
+    exact wE_keep hm₁ rfl rfl (Nat.le_trans (woff_bound hi) (by native_decide)) fun o ho ↦
       hk o (List.mem_append_right _ (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl <;> assumption))
@@ -119,20 +119,20 @@ private theorem mul_step (hp : Placed code k)
   have hheight : (L (hoff j)).eval env = hword m j := (load_fw rfl rfl _).trans (hI.fixed.height hj)
   have hc : c < 2 ^ 64 := Nat.lt_trans hI.lt (reg m .r9).isLt
   have hY : wE m s₁.data 40 = factor m c j := by
-    rw [wE_write hm₁ rfl (by decide) hfac, chosen_eval, chosen_eval, chosen_eval]
+    rw [wE_write hm₁ rfl (by native_decide) hfac, chosen_eval, chosen_eval, chosen_eval]
     exact select_factor hc hj hcount hheight hparts.1 hparts.2
-  refine hI.body.callEW hmul hS hMul (by decide) (L := 352) (by decide) slots_ok hwf hm hm₁
+  refine hI.body.callEW hmul hS hMul (by native_decide) (L := 352) (by native_decide) slots_ok hwf hm hm₁
     hpc₁ (by rw [freeRegs_slots]; rfl) (ha (.rsp, .ptr 0 0) (by simp)) hf ?_ ?_ (by simp [InRange])
     fun s' hpc' hb' hv hsv hsame ↦ ?_
   · intro hrs hke hstk
     refine ⟨hstk, ?_, ?_, ?_⟩
-    · rw [hd]; exact ewArgOk_local hS hMul (o := 16) (by decide) (by decide) hrs hke
+    · rw [hd]; exact ewArgOk_local hS hMul (o := 16) (by native_decide) (by native_decide) hrs hke
     · rw [hx]; exact ewArgOk_local hS hMul (by unfold woff; omega)
-        (Nat.le_trans (woff_bound hj) (by decide)) hrs hke
-    · rw [hy]; exact ewArgOk_local hS hMul (o := 40) (by decide) (by decide) hrs hke
+        (Nat.le_trans (woff_bound hj) (by native_decide)) hrs hke
+    · rw [hy]; exact ewArgOk_local hS hMul (o := 40) (by native_decide) (by native_decide) hrs hke
   · intro p h
     rw [hd] at h
-    exact Or.inl (inRange_sub (c := 16) (show NoWrap (fb m) 352 by unfold NoWrap; omega) (by decide) h)
+    exact Or.inl (inRange_sub (c := 16) (show NoWrap (fb m) 352 by unfold NoWrap; omega) (by native_decide) h)
   rw [hd] at hv hsame
   have hnew : wE m s'.data 16 = (W m (c + 1)).getD j 0 := by
     rw [wE_eq, NativeRustcVm.ewOf_of_ewAt hv, hx, hy, ← wE_eq, ← wE_eq, hX, hY, W_succ' hI.lt hj]
@@ -145,11 +145,11 @@ private theorem mul_step (hp : Placed code k)
     obtain ⟨hl, hh⟩ := kfo_bound o ho
     rw [ka hl hh, hkeep o (List.mem_append_left _ ho) hh]
   · intro i hi
-    rw [wE_after_mul (by unfold woff; omega) (Nat.le_trans (woff_bound hi) (by decide)) hS hr hsame]
+    rw [wE_after_mul (by unfold woff; omega) (Nat.le_trans (woff_bound hi) (by native_decide)) hS hr hsame]
     by_cases hp : j ≠ 0 ∧ i = j - 1
     · obtain ⟨hj0, rfl⟩ := hp
       rw [ite_eq_right hj0] at hs
-      have hwr := wE_write hm₁ rfl (Nat.le_trans (woff_bound (j := j - 1) (by omega)) (by decide)) hs.1
+      have hwr := wE_write hm₁ rfl (Nat.le_trans (woff_bound (j := j - 1) (by omega)) (by native_decide)) hs.1
       have hv := hwr.trans (eval_scratch (m0 := m) (st := s.data) (env := env) rfl rfl)
       rw [hv, ite_eq_left (show j - 1 + 1 < j + 1 by omega)]
       exact hI.prod (by omega)
@@ -158,18 +158,18 @@ private theorem mul_step (hp : Placed code k)
   · intro _
     simpa only [Nat.add_sub_cancel] using hnew
   · intro _
-    rw [ka (by decide) (by decide), ka (by decide) (by decide), ka (by decide) (by decide)]
+    rw [ka (by native_decide) (by native_decide), ka (by native_decide) (by native_decide), ka (by native_decide) (by native_decide)]
     by_cases hj0 : j = 0
     · rw [ite_eq_left hj0] at hs
-      refine ⟨(fw_write hm₁ rfl (by decide) hs.1).trans (hI.count hj0),
-        (fw_write hm₁ rfl (by decide) hs.2.1).trans (hI.offset hj0), ?_⟩
-      rw [fw_write hm₁ rfl (by decide) hs.2.2]
+      refine ⟨(fw_write hm₁ rfl (by native_decide) hs.1).trans (hI.count hj0),
+        (fw_write hm₁ rfl (by native_decide) hs.2.1).trans (hI.offset hj0), ?_⟩
+      rw [fw_write hm₁ rfl (by native_decide) hs.2.2]
       change reg s.data .r8 + reg s.data .rcx = _
       rw [hI.point hj0, hI.offset hj0]
     · rw [ite_eq_right hj0] at hs
-      rw [fw_keep hm₁ rfl rfl (by decide) (hs.2 _ (by simp)),
-        fw_keep hm₁ rfl rfl (by decide) (hs.2 _ (by simp)),
-        fw_keep hm₁ rfl rfl (by decide) (hs.2 _ (by simp))]
+      rw [fw_keep hm₁ rfl rfl (by native_decide) (hs.2 _ (by simp)),
+        fw_keep hm₁ rfl rfl (by native_decide) (hs.2 _ (by simp)),
+        fw_keep hm₁ rfl rfl (by native_decide) (hs.2 _ (by simp))]
       exact hI.spill (by omega)
   · intro hj1
     rw [ite_eq_right (by omega)] at hptr
@@ -318,9 +318,9 @@ theorem first_mul (hp : Placed code k)
   have hr : Round m c 0 s.data :=
     ⟨hI.body, hI.lt, hI.fixed, fun i hi ↦ by simpa using hI.weights i hi, by omega,
       fun _ ↦ hI.point, fun _ ↦ hI.coord, fun _ ↦ hI.offset, by omega, by omega⟩
-  refine mul_step hp hmul hS (j := 0) (by decide) hpc hr hwf hm ⟨ha, hb⟩
+  refine mul_step hp hmul hS (j := 0) (by native_decide) hpc hr hwf hm ⟨ha, hb⟩
     fun s' hc hr' he ↦ ?_
-  obtain ⟨_, _, _, _, _, hmap, _⟩ := mul_ok (j := 0) (by decide)
+  obtain ⟨_, _, _, _, _, hmap, _⟩ := mul_ok (j := 0) (by native_decide)
   have h2' : reg s.data .rsi = (fac m c).c2.toBitVec :=
     arg_c2 (show ewArg (reg s.data .rbp ^^^ e.load 1 0 8) (reg s.data .r14) (reg s.data .rsi) = fac m c from ha)
   exact .done _ ⟨hc, hr', (eval3_rebind hmap.1 he).trans ha,

@@ -147,11 +147,11 @@ theorem stage4_spec (hp : Placed code k)
     (fun p hw => by
       have := written_lim (r := 0) (h := frAt m0) (sz := 392) rfl (lim := 352)
         (fun w hw => by rw [hl] at hw; exact finMem_bounds w hw) hw
-      exact chg_of_frame g (o := 0) (n := 352) (by decide) ⟨by simpa using this.1, by simpa using this.2⟩)
+      exact chg_of_frame g (o := 0) (n := 352) (by native_decide) ⟨by simpa using this.1, by simpa using this.2⟩)
     hrsp6 hsavedK hsameK (fun p h => by
       rcases h with h | h
       · rw [inRange_iff (by rw [hFo _ (by omega)]; omega), hFo _ (by omega)] at h
-        exact chg_of_frame g (o := 152) (n := 200) (by decide) h
+        exact chg_of_frame g (o := 152) (n := 200) (by native_decide) h
       · unfold ChgF
         rw [inRange_iff (by rw [hS288]; omega), hS288] at h
         rw [inRange_iff (by rw [hS288]; omega), hS288]

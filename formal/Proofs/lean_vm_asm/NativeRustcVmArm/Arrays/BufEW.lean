@@ -196,13 +196,13 @@ theorem post_of {N : Nat} {m0 s s' : MachineData} (hsame : Changes m0 s bufExten
   ⟨fun p hp ↦ by rw [hdm]; exact hsame p hp, hsaved.trans hs'⟩
 
 theorem mem_keptRegs1 {r : XReg} (h : calleeSaved r = true) : r ∈ keptRegs.drop 1 := by
-  cases r <;> first | exact absurd h (by decide) | simp [keptRegs]
+  cases r <;> first | exact absurd h (by native_decide) | simp [keptRegs]
 
 theorem mem_keptRegs {r : XReg} (h : calleeSaved r = true) : r ∈ keptRegs :=
   List.mem_of_mem_drop (mem_keptRegs1 h)
 
 theorem mem_keptRegs2 {r : XReg} (h : calleeSaved r = true) : r ∈ keptRegs.drop 2 := by
-  cases r <;> first | exact absurd h (by decide) | simp [keptRegs]
+  cases r <;> first | exact absurd h (by native_decide) | simp [keptRegs]
 
 theorem mem_loopRegs {r : XReg} (h : calleeSaved r = true) : r ∈ loopRegs :=
   List.mem_append_right _ (mem_keptRegs h)
@@ -385,15 +385,15 @@ theorem step (R : Runs N b0 b1 b2 b3 b4 b5 k k2 k3 k4 k5 l2 l4 l5 S0 S1 S2 S3 S4
         (wordOf s2.data.dmem (sj + BitVec.ofNat 64 o)).toBitVec := by
       show Env.load _ 2 o 8 = _
       rw [load8_eq]; rfl
-    have a0 := wordAt_of_writeSym hm3' (r := 0) rfl (by decide) gw0
-    have a1 := wordAt_of_writeSym hm3' (r := 0) rfl (by decide) gw1
-    have a2 := wordAt_of_writeSym hm3' (r := 0) rfl (by decide) gw2
+    have a0 := wordAt_of_writeSym hm3' (r := 0) rfl (by native_decide) gw0
+    have a1 := wordAt_of_writeSym hm3' (r := 0) rfl (by native_decide) gw1
+    have a2 := wordAt_of_writeSym hm3' (r := 0) rfl (by native_decide) gw2
     rw [l, UInt64.ofBitVec_toBitVec, add_ofNat_zero, add_ofNat_zero] at a0
     rw [l, UInt64.ofBitVec_toBitVec] at a1 a2
     exact ⟨a0, a1, a2⟩
   -- the count written
   have hC : WordAt s3.data.dmem (buf m0) (cnt m0 + j + 1).toUInt64 := by
-    have a := wordAt_of_writeSym hm3' (r := 1) rfl (by decide) gwc
+    have a := wordAt_of_writeSym hm3' (r := 1) rfl (by native_decide) gwc
     simp only [Sym.eval, Env.ofMachine_regs, add_ofNat_zero, UInt64.ofBitVec_toBitVec] at a
     rw [e2 .X10 (by simp [loopRegs])] at a
     have h10 := hI.x10

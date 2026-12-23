@@ -117,7 +117,7 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     fun st1 hm1 hpc1 hb1 ↦ ?_
   have hwf1 := hF.got_wf (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b9Offset + b9.length)).toBitVec)
     hI.b
-  have hs1 := sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw9
+  have hs1 := sameOutside_low hwf1 hm1 (r := 0) rfl (by native_decide) hw9
   have hrdi1 : reg st1.data .rdi = off (fb m0) 1760 := (hm1.regs .rdi _ h97).trans (eval_ptr0 1760)
   have hrdx1 : (reg st1.data .rdx).toNat = 864 := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h92]; rfl
@@ -157,8 +157,8 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b11 (fun _ _ ↦ rfl)
     ((hno3 (by omega)).trans rfl) hb3 hok11 fun st4 hm4 hpc4 hb4 ↦ ?_
   have hwf4 := fr_wf0 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset + b11.length)).toBitVec)
-    hb3 hF.stack (by decide)
-  have hs4 := sameOutside_low hwf4 hm4 (r := 0) rfl (by decide) hw11
+    hb3 hF.stack (by native_decide)
+  have hs4 := sameOutside_low hwf4 hm4 (r := 0) rfl (by native_decide) hw11
   have hd23 : st3.data.dmem = st2.data.dmem := hd3
   have x7 : reg st4.data .rdi = off (fb m0) 32 := (hm4.regs .rdi _ h117).trans (eval_ptr0 32)
   have x6 : (reg st4.data .rsi).toNat = 108 := by
@@ -181,14 +181,14 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     rw [x7, x6, x2, x1]
     have p1 := hF.part (o := 32) (l := 8 * 108) hb4 (by omega)
     have p2 := hF.part (o := 1760) (l := 8 * 108) hb4 (by omega)
-    exact ⟨hb4.stackOk hF.stack (by decide), by decide, p1, part_offStack hF hb4 (by omega)
-      (by omega) (by decide), p2, part_offStack hF hb4 (by omega) (by omega) (by decide),
+    exact ⟨hb4.stackOk hF.stack (by native_decide), by native_decide, p1, part_offStack hF hb4 (by omega)
+      (by omega) (by native_decide), p2, part_offStack hF hb4 (by omega) (by omega) (by native_decide),
       hF.part_apart (by omega) (by omega) (by omega),
-      got_callee hF.got (hF.got_bytes hb4) hb4.rsp0 hF.stack.1 (by decide) (by
+      got_callee hF.got (hF.got_bytes hb4) hb4.rsp0 hF.stack.1 (by native_decide) (by
         intro l hl a ha
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
         rcases ha with rfl | rfl <;>
-          exact got_apart_frame hF.got hF.stack hl (by decide) (by dsimp only; decide))⟩
+          exact got_apart_frame hF.got hF.stack hl (by native_decide) (by dsimp only; native_decide))⟩
   refine call_then hpc4 hso hpre4 fun st5 hpc5 hrsp5 hpost5 ↦ ?_
   obtain ⟨hres, hch5, hsv5⟩ := hpost5
   rw [x6, x1, hsz, x2, ite_eq_left_of_eq_true _ _ (eq_true (show 108 ≤ 108 ∧ OffsetsFit (sizesOf (κ m0))
@@ -201,18 +201,18 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
         stackOffsetsStack (off (fb m0) j)) := by
     rintro j h1 h2 (h | h)
     · exact notin_off (by omega) (by omega) (by omega) h
-    · exact (hb4.callee hF.stack (by decide) h).2 (fb_in hF.stack (by decide) (by omega))
+    · exact (hb4.callee hF.stack (by native_decide) h).2 (fb_in hF.stack (by native_decide) (by omega))
   have hb5 : B m0 8 st5.data := hb4.call hsv5 hrsp5 hch5
-    (fun q h ↦ h.elim (fun h ↦ Or.inr (inRange_frame_stack hF.rsp.2 hF.rsp.1 (by decide)
+    (fun q h ↦ h.elim (fun h ↦ Or.inr (inRange_frame_stack hF.rsp.2 hF.rsp.1 (by native_decide)
       (inRange_mono (hF.part_low (by omega) h) (by omega))))
-      (fun h ↦ Or.inr (hb4.callee hF.stack (by decide) h).1))
+      (fun h ↦ Or.inr (hb4.callee hF.stack (by native_decide) h).1))
     (fun p hp i hi ↦ hnot5 _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
     (fun j hj ↦ hnot5 _ (by omega) (by omega))
   have keep5 : ∀ {o : Nat} {v : UInt64}, 8 ≤ o → o + 8 ≤ 1760 →
       WordAt st4.data.dmem (off (fb m0) o) v → WordAt st5.data.dmem (off (fb m0) o) v :=
     fun ho ho' h ↦ word_keep h hch5 fun i hi h' ↦ h'.elim
       (fun h' ↦ notin_off (by omega) (by omega) (by omega) h')
-      (fun h' ↦ (hb4.callee hF.stack (by decide) h').2 (fb_in hF.stack (by decide) (by omega)))
+      (fun h' ↦ (hb4.callee hF.stack (by native_decide) h').2 (fb_in hF.stack (by native_decide) (by omega)))
   -- the offsets
   have offs5 : ∀ q (h : q < 108), WordAt st5.data.dmem (off (fb m0) (1760 + 8 * q))
       (sumF (κ m0) (keyF (κ m0) (blockList[q]'(by rw [blockList_length]; exact h)))).toUInt64 := by
@@ -249,14 +249,14 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     fun st7 hm7 hpc7 hb7 ↦ ?_
   have hwf7 := hF.got_wf (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b13Offset + b13.length)).toBitVec)
     hb6
-  have hs7 := sameOutside_low hwf7 hm7 (r := 0) rfl (by decide) (hi := 32)
+  have hs7 := sameOutside_low hwf7 hm7 (r := 0) rfl (by native_decide) (hi := 32)
     (fun w hw => ⟨(hw13 w hw).1, by have := (hw13 w hw).2; omega⟩)
   have hout7 : WordAt st7.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) :=
     hF.word_block hwf7 hm7 (by omega)
       (fun w hw ↦ ⟨(hw13 w hw).1, by have := (hw13 w hw).2; omega, by have := (hw13 w hw).2; omega⟩)
       (by rw [hd6]; exact keep5 (by omega) (by omega) (keep4 (by omega) (by omega) out2))
   have htot7 : WordAt st7.data.dmem (off (fb m0) 24) (log2Ceil (sumF (κ m0) 0)).toUInt64 := by
-    have := wordAt_write hm7 (r := 0) (o := 24) rfl (by decide) hv13
+    have := wordAt_write hm7 (r := 0) (o := 24) rfl (by native_decide) hv13
     rwa [u64_of (show ((Sym.reg .rdx).eval _).toNat = _ by
       show (reg st6.data .rdx).toNat = _
       rw [kreg hm6 hK12 (by simp), hrdx5, ow_snd])] at this

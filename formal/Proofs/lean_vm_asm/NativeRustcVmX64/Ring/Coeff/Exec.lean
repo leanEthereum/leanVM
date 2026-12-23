@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.RingCoefficients
 public import NativeRustcVmX64.Got
 public meta import Bridge.NativeRustcVmX64.Code.Vm.RingCoefficients
 public meta import Elf.X64.Sym.Tactic
+public meta import NativeRustcVmX64.Transcript.Frame
 
 namespace NativeRustcVmX64.Ring.Coeff
 
@@ -108,12 +109,12 @@ sym_block run_b19 := exec b19 plain
 public instance (w : Write) (r o n : Nat) : Decidable (Within w r o n) :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 
-local macro "copy_cert" : tactic => `(tactic| (unfold Copy24; repeat' apply And.intro; all_goals decide +kernel))
+local macro "copy_cert" : tactic => `(tactic| (unfold Copy24; repeat' apply And.intro; all_goals native_decide))
 local macro "prod_cert" hp:ident run:ident : tactic => `(tactic|
-  exact ⟨_, $hp, by decide +kernel, rfl, $run, by decide +kernel, by decide +kernel, by copy_cert,
+  exact ⟨_, $hp, by native_decide, rfl, $run, by native_decide, by native_decide, by copy_cert,
     rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
 local macro "frob_cert" hp:ident run:ident : tactic => `(tactic|
-  exact ⟨_, $hp, by decide +kernel, rfl, $run, by decide +kernel, by decide +kernel, by copy_cert,
+  exact ⟨_, $hp, by native_decide, rfl, $run, by native_decide, by native_decide, by copy_cert,
     by copy_cert, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
 
 public noncomputable def productBlocks (j : Fin 7) : ProductCert j := Classical.choice (by

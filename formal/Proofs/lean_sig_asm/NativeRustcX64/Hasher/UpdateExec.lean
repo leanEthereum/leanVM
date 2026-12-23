@@ -70,7 +70,7 @@ sym_block run_b0 := exec b0 entryS
 
 /-- The prologue writes the pushed registers into the frame's bytes 64 to 111. -/
 public theorem b0_mem : ∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ 64 ≤ w.off ∧ w.off + w.n ≤ 112 := by
-  decide +kernel
+  native_decide
 
 sym_block run_b3 := exec b3 headS
 sym_block run_b4 := exec b4 (after b3 headS)
@@ -78,7 +78,7 @@ sym_block run_b5 := exec b5 (after b4 (after b3 headS))
 
 /-- `b5` writes only the return address, at the frame's offset 0. -/
 public theorem b5_mem : ∀ w ∈ (after b5 (after b4 (after b3 headS))).mem, w.r = 1 ∧ w.off + w.n ≤ 8 := by
-  decide +kernel
+  native_decide
 
 sym_block run_b6 := exec b6 headS
 sym_block run_b7 := exec b7 headS
@@ -89,12 +89,12 @@ public theorem findWrite_b7 : ∀ j < 344, findWrite 0 j (after b7 headS).mem =
     if j < 136 then
       some (.bin .xor .W64 (.load 0 (8 * (j / 8)) 8) (.load 0 (200 + 8 * (j / 8)) 8), j % 8)
     else none := by
-  decide +kernel
+  native_decide
 
 /-- `b7` writes the rate of the hasher and the frame's first 64 bytes. -/
 public theorem b7_mem : ∀ w ∈ (after b7 headS).mem,
     (w.r = 0 ∧ w.off + w.n ≤ 136) ∨ (w.r = 1 ∧ w.off + w.n ≤ 64) := by
-  decide +kernel
+  native_decide
 sym_block run_b8 := exec b8 headS
 sym_block run_b2 := exec b2 regsS
 sym_block run_b9 := exec b9 exitS

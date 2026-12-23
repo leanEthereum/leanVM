@@ -68,39 +68,39 @@ noncomputable def cclShapeOk (m : Map CcName) (fn : Fn) (k : ℕ) : Bool :=
 theorem ccl_fns : ∀ k, k < 17 → ∃ fn m, coreProgram.find? (cclNames.getD k 0) = some fn ∧
     coreProgram.loop (cclNames.getD k 0) = false ∧ m.check fn (cclRef k) = true ∧ cclShapeOk m fn k = true
   | 0, _ => ⟨_, cclMap0, coreProgram_find?_nth (j := idx% «child_claim_list_last__L0») (f := fn% «child_claim_list_last__L0»)
-      (by kernel_rfl), by decide +kernel, ccl_linked0, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked0, by native_decide⟩
   | 1, _ => ⟨_, cclMap1, coreProgram_find?_nth (j := idx% «child_claim_list_last__L1») (f := fn% «child_claim_list_last__L1»)
-      (by kernel_rfl), by decide +kernel, ccl_linked1, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked1, by native_decide⟩
   | 2, _ => ⟨_, cclMap2, coreProgram_find?_nth (j := idx% «child_claim_list_last__L2») (f := fn% «child_claim_list_last__L2»)
-      (by kernel_rfl), by decide +kernel, ccl_linked2, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked2, by native_decide⟩
   | 3, _ => ⟨_, cclMap3, coreProgram_find?_nth (j := idx% «child_claim_list_last__L3») (f := fn% «child_claim_list_last__L3»)
-      (by kernel_rfl), by decide +kernel, ccl_linked3, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked3, by native_decide⟩
   | 4, _ => ⟨_, cclMap4, coreProgram_find?_nth (j := idx% «child_claim_list_last__L4») (f := fn% «child_claim_list_last__L4»)
-      (by kernel_rfl), by decide +kernel, ccl_linked4, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked4, by native_decide⟩
   | 5, _ => ⟨_, cclMap5, coreProgram_find?_nth (j := idx% «child_claim_list_last__L5») (f := fn% «child_claim_list_last__L5»)
-      (by kernel_rfl), by decide +kernel, ccl_linked5, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked5, by native_decide⟩
   | 6, _ => ⟨_, cclMap6, coreProgram_find?_nth (j := idx% «child_claim_list_last__L6») (f := fn% «child_claim_list_last__L6»)
-      (by kernel_rfl), by decide +kernel, ccl_linked6, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked6, by native_decide⟩
   | 7, _ => ⟨_, cclMap7, coreProgram_find?_nth (j := idx% «child_claim_list_last__L7») (f := fn% «child_claim_list_last__L7»)
-      (by kernel_rfl), by decide +kernel, ccl_linked7, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked7, by native_decide⟩
   | 8, _ => ⟨_, cclMap8, coreProgram_find?_nth (j := idx% «child_claim_list_last__L8») (f := fn% «child_claim_list_last__L8»)
-      (by kernel_rfl), by decide +kernel, ccl_linked8, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked8, by native_decide⟩
   | 9, _ => ⟨_, cclMap9, coreProgram_find?_nth (j := idx% «child_claim_list_last__L9») (f := fn% «child_claim_list_last__L9»)
-      (by kernel_rfl), by decide +kernel, ccl_linked9, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked9, by native_decide⟩
   | 10, _ => ⟨_, cclMap10, coreProgram_find?_nth (j := idx% «child_claim_list_last__L10») (f := fn% «child_claim_list_last__L10»)
-      (by kernel_rfl), by decide +kernel, ccl_linked10, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked10, by native_decide⟩
   | 11, _ => ⟨_, cclMap11, coreProgram_find?_nth (j := idx% «child_claim_list_last__L11») (f := fn% «child_claim_list_last__L11»)
-      (by kernel_rfl), by decide +kernel, ccl_linked11, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked11, by native_decide⟩
   | 12, _ => ⟨_, cclMap12, coreProgram_find?_nth (j := idx% «child_claim_list_last__L12») (f := fn% «child_claim_list_last__L12»)
-      (by kernel_rfl), by decide +kernel, ccl_linked12, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked12, by native_decide⟩
   | 13, _ => ⟨_, cclMap13, coreProgram_find?_nth (j := idx% «child_claim_list_last__L13») (f := fn% «child_claim_list_last__L13»)
-      (by kernel_rfl), by decide +kernel, ccl_linked13, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked13, by native_decide⟩
   | 14, _ => ⟨_, cclMap14, coreProgram_find?_nth (j := idx% «child_claim_list_last__L14») (f := fn% «child_claim_list_last__L14»)
-      (by kernel_rfl), by decide +kernel, ccl_linked14, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked14, by native_decide⟩
   | 15, _ => ⟨_, cclMap15, coreProgram_find?_nth (j := idx% «child_claim_list_last__L15») (f := fn% «child_claim_list_last__L15»)
-      (by kernel_rfl), by decide +kernel, ccl_linked15, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked15, by native_decide⟩
   | 16, _ => ⟨_, cclMap16, coreProgram_find?_nth (j := idx% «child_claim_list_last__L16») (f := fn% «child_claim_list_last__L16»)
-      (by kernel_rfl), by decide +kernel, ccl_linked16, by decide +kernel⟩
+      (by kernel_rfl), by native_decide, ccl_linked16, by native_decide⟩
   | k + 17, hk => absurd hk (by omega)
 
 /-- **Claim `S + j`'s range check** against `last_g = g^(L-1)`, its offset below `L`. -/

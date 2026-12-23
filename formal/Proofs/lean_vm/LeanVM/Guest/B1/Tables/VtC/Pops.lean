@@ -40,7 +40,7 @@ theorem vtPops_of {H : VtHonest} {rd : Reader} {σ : Val} {bufs : List ℕ} {ks 
     (hz : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n) :
     VtPops H rd (.node fn_idx% «verify_tables» σ bufs ks) := by
   have hl := vtGOrdW_length H.lm H.τ
-  rw [VtPops, VerifySub.vt_pops hv, VerifySub.vtPops, VerifySub.heap_words hg (by rw [hl]; decide +kernel),
+  rw [VtPops, VerifySub.vt_pops hv, VerifySub.vtPops, VerifySub.heap_words hg (by rw [hl]; native_decide),
     List.drop_zero, List.take_of_length_le (by rw [hl]), hz]
 
 end

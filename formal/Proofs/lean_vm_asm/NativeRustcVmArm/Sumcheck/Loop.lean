@@ -229,7 +229,7 @@ theorem claim_keep {d d' : Mem 64} {R : BitVec 64 → Prop} {c : EW}
   refine NativeRustcVm.BytesAt.of_sameOutside hc hs fun i hi hq ↦ ?_
   rw [NativeRustcVm.length_ewBytes] at hi
   have hin : InRange (cp (m0 := m0)) 24 (cp (m0 := m0) + BitVec.ofNat 64 i) :=
-    NativeRustcVm.inRange_add hi (by decide)
+    NativeRustcVm.inRange_add hi (by native_decide)
   rcases hR _ hq with hq | hq | hq | hq
   · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.2.1 ho.2.1 g.stack_noWrap hin hq
   · exact NativeRustcVm.Apart.not_inRange ho.2.2.1 ho.2.1 g.ctx.fp.1.2 hin hq
@@ -376,7 +376,7 @@ theorem squeezePre (h : Fr m0 F N slots keep outs m) {si : TState}
   rw [hx0, hx1]
   exact ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, ctx.spongeOk hat hle, hts.sponge, ho.1, ho.2.1,
     NativeRustcVm.Apart.mono ho.2.2.1 (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
-      (Nat.add_le_add_left (show spongeBytes ≤ tstateBytes by decide) _),
+      (Nat.add_le_add_left (show spongeBytes ≤ tstateBytes by native_decide) _),
     ho.2.2.2.2.1, ho.2.2.2.2.2⟩
 
 /-- After squeezing: the challenge, updated transcript, slots and message. -/
@@ -397,7 +397,7 @@ theorem afterSqueeze (h : Fr m0 F N slots keep outs m) {si : TState}
   have hat := g.at_ h
   have hle : F + squeezeStack ≤ N := by have := g.le; have := le_squeeze; omega
   have hf : 128 + 24 ≤ F := by have := g.f160; omega
-  have hsz : spongeBytes ≤ tstateBytes := by decide
+  have hsz : spongeBytes ≤ tstateBytes := by native_decide
   have hnwt : NoWrap t spongeBytes := NativeRustcVm.NoWrap.mono ctx.fp.1.2 hsz
   rw [hx0] at hw
   rw [hx1] at hsp

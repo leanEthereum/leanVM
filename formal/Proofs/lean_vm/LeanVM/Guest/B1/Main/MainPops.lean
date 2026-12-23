@@ -78,7 +78,7 @@ theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.r
     mMid.filterMap Stmt.popS = [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
     mLeaf.filterMap Stmt.popS = [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] ∧
     mAgg.filterMap Stmt.popS = [none] ∧ mPost.filterMap Stmt.popS = [none] := by
-  decide +kernel
+  native_decide
 
 /-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the two claim lists' digests', the four signature loops', the direct DA check's when it runs, the children's statements' loop's, the children's proofs' loop's, the batching's when it runs, the statement digest's. -/
 def mainOwnPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) : List Pop :=
@@ -125,20 +125,20 @@ theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : M
   have hO : ∀ {j : ℕ}, j ∈ mOrcIdx → σ (.n j) = mOrc m j := fun hj => hv.orc _ hj
   have w1 : Dest.words rd σ (.stack ((List.range 8).map V.n)) = m.cnt.map (gen ^ ·) := by
     show [σ (.n (val% «main» "meta[0]")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "meta[3]")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "meta[7]"))] = _
-    rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
-      hO (by decide), hO (by decide)]
+    rw [hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide), hO (by native_decide),
+      hO (by native_decide), hO (by native_decide)]
     rfl
   have w2 : Dest.words rd σ (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]) = [(digestHalves m.iv).1, (digestHalves m.iv).2] := by
     show [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]"))] = _
-    rw [hO (by decide), hO (by decide)]
+    rw [hO (by native_decide), hO (by native_decide)]
     rfl
   have w3 : Dest.words rd σ (.stack [.n (val% «main» "da_pick")]) = [gen ^ m.pick] := by
     show [σ (.n (val% «main» "da_pick"))] = _
-    rw [hO (by decide)]
+    rw [hO (by native_decide)]
     rfl
   have w4 : Dest.words rd σ (.stack [.n (val% «main» "leaf_value")]) = [m.leaf] := by
     show [σ (.n (val% «main» "leaf_value"))] = _
-    rw [hO (by decide)]
+    rw [hO (by native_decide)]
     rfl
   rw [mPath_popS hnd hnc hv, mainKidPops, mainOwnPops]
   by_cases a : m.nd = 1 <;> by_cases b : m.nc = 0 <;>

@@ -56,17 +56,17 @@ theorem tableLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       intro p hp
       simp only [totalSlots, List.mem_cons, List.mem_nil_iff, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact hs.hd _ (by decide)
-      · exact hs.hd _ (by decide)
-      · exact hs.hd _ (by decide)
-      · exact (hs.hd (.load 0 168 8, 127) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.reg .X29, 128) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.load 0 160 8, 129) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.reg .X11, 130) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.reg .X23, 131) (by decide)).trans (by rw [← he]; rfl)
-      · exact (hs.hd (.reg .X22, 132) (by decide)).trans (by rw [← he]; rfl)
-      · exact hs.hd _ (by decide)
-    exact cont m'' hs.fr (Holds.reg0 heq (by decide) rfl) (he ▸ hd.symm ▸ hG)
+      · exact hs.hd _ (by native_decide)
+      · exact hs.hd _ (by native_decide)
+      · exact hs.hd _ (by native_decide)
+      · exact (hs.hd (.load 0 168 8, 127) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.reg .X29, 128) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.load 0 160 8, 129) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.reg .X11, 130) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.reg .X23, 131) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact (hs.hd (.reg .X22, 132) (by native_decide)).trans (by rw [← he]; rfl)
+      · exact hs.hd _ (by native_decide)
+    exact cont m'' hs.fr (Holds.reg0 heq (by native_decide) rfl) (he ▸ hd.symm ▸ hG)
 termination_by bl.length - j
 
 decreasing_by omega

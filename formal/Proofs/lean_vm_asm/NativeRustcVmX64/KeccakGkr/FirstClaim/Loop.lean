@@ -67,7 +67,7 @@ private theorem keep_trans {m0 : MachineData} {d₀ d₁ d₂ : DataMem}
 private theorem monomial_word : ∀ n < 64,
     UInt64.ofBitVec (BinOp.apply .shl .W64 (1#64) (BitVec.ofNat 64 n)) =
       (1 : UInt64) <<< n.toUInt64 := by
-  decide +kernel
+  native_decide
 
 private theorem update_prefix (row : Array EW) (base outBit j : Nat) (scale : EW) {i : Nat}
     (hi : i < row.size) :
@@ -103,8 +103,8 @@ private theorem inner_wf (h : PreOk inst segment outputWeights m0) {st : Machine
   have hwi : (off (wA m0) (24 * i)).toNat = (wA m0).toNat + 24 * i := toNat_off (by omega)
   have hwm : NativeRustcVm.Mapped m0.dmem (wA m0) 38400 :=
     (Areas.ok h.areas (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))).1
-  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hb.frame.kept,
-    frame_noWrap h.st (by rw [stack_eq]; decide)⟩ (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
+  refine frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; native_decide)) hb.frame.kept,
+    frame_noWrap h.st (by rw [stack_eq]; native_decide)⟩ (fun x hx ↦ ?_) (List.pairwise_pair.mpr ?_)
   · rw [List.mem_singleton] at hx
     subst x
     exact ⟨Mapped.keeps (mapped_off hwm (by omega)) hb.frame.kept,
@@ -167,19 +167,19 @@ private theorem keep_local (h : PreOk inst segment outputWeights m0) {d d' : Mac
   rcases hq with hq | ⟨p, hp, hp', he⟩
   · rw [low_iff h, fb_off h (by omega)] at hq
     omega
-  · have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide))
+  · have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; native_decide))
       hp (show o + j < 1336 by omega) he
     omega
 private theorem topSpill (h : StackOk m0 firstClaimStack) {d : MachineData} {v : UInt64}
     (hk : Kept m0.dmem d.dmem)
     (hv : InnerKind.second.scaleTop.eval (frameEnv m0 d 1328 [] (fun _ ↦ 0) 0) = v.toBitVec) :
     NativeRustcVm.WordAt d.dmem (off (fbA m0) 24) v := by
-  have hm : NativeRustcVm.Mapped m0.dmem (fbA m0) 1336 := frame_mapped h (by rw [stack_eq]; decide)
+  have hm : NativeRustcVm.Mapped m0.dmem (fbA m0) 1336 := frame_mapped h (by rw [stack_eq]; native_decide)
   have hload : (frameEnv m0 d 1328 [] (fun _ ↦ 0) 0).load 0 24 8 = v.toBitVec := hv
   rw [NativeRustcVmX64.Arrays.load8_eq] at hload
   change (NativeRustcVm.wordOf d.dmem (off (fbA m0) 24)).toBitVec = v.toBitVec at hload
   rw [← UInt64.toBitVec_inj.mp hload]
-  exact NativeRustcVm.wordAt_of_mapped (Mapped.keeps (mapped_off hm (by decide)) hk)
+  exact NativeRustcVm.wordAt_of_mapped (Mapped.keeps (mapped_off hm (by native_decide)) hk)
 
 omit [Host] in
 private theorem scaled_bit (scale : EW) {n : Nat} (hn : n < 64) :
@@ -211,8 +211,8 @@ private theorem kmul_local (h : PreOk inst segment outputWeights m0)
         (fun p ↦ Low m0 p ∨ Touch (fbA m0) 1336 (· < 8) p)) st := by
   let env := frameEnv m0 st.data 1328 [] (fun _ ↦ 0) (Host.addrOf (offt + block.length)).toBitVec
   have hwf : env.WF :=
-    frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; decide)) hb.frame.kept,
-      frame_noWrap h.st (by rw [stack_eq]; decide)⟩ (by simp) (List.pairwise_singleton _ _)
+    frame_wf ⟨Mapped.keeps (frame_mapped h.st (by rw [stack_eq]; native_decide)) hb.frame.kept,
+      frame_noWrap h.st (by rw [stack_eq]; native_decide)⟩ (by simp) (List.pairwise_singleton _ _)
   have hm : Match env localS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.frame.rsp_eval, trivial⟩ trivial trivial trivial
   rcases hok with ⟨hmid, hwi, hdi, hsi, hdst', hregs⟩
@@ -226,9 +226,9 @@ private theorem kmul_local (h : PreOk inst segment outputWeights m0)
   have hout : NativeRustcVm.SameOutside m0.dmem t.data.dmem (Out m0) :=
     fun p hp' ↦ (hs p (fun hq ↦ hp' (touch_out h (by omega) hq))).trans (hb.same p hp')
   have hsp : rspOf t.data = fbA m0 := by rw [hf.sp, off_zero]
-  refine call_then hpt hmul (stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; decide))
+  refine call_then hpt hmul (stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; native_decide))
     fun u hu hsu ⟨hv, hchanges, hsv⟩ ↦ .done _ ?_
-  obtain ⟨hb', hcs'⟩ := call_body h hf hout hsv hsu (s := kmulStack) (by decide)
+  obtain ⟨hb', hcs'⟩ := call_body h hf hout hsv hsu (s := kmulStack) (by native_decide)
     (D := fun _ ↦ False) (NativeRustcVm.Transcript.SameOutside.mono hchanges fun _ hp ↦ .inr hp) nofun
   rw [show reg t.data .rdi = a.eval env from ht.regs _ _ hdi,
     show reg t.data .rsi = b.eval env from ht.regs _ _ hsi] at hv
@@ -299,7 +299,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
   have hl1 : env.load 1 8 8 = old.c1.toBitVec := load_of_wordAt hold.2.1
   have hl2 : env.load 1 16 8 = old.c2.toBitVec := load_of_wordAt hold.2.2
   have hbit' : NativeRustcVm.WordAt t.data.dmem (off (fbA m0) 48) (outBit + (j + 1)).toUInt64 := by
-    have hv := wordAt_write hm (r := 0) (o := 48) rfl (by decide) he.bit
+    have hv := wordAt_write hm (r := 0) (o := 48) rfl (by native_decide) he.bit
     change NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (reg st.data .rcx + 1#64)) at hv
     rw [hI.bit, show (1#64 : BitVec 64) = BitVec.ofNat 64 1 from rfl, add_ofNat', Nat.add_assoc] at hv
     exact hv
@@ -307,9 +307,9 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
       (hv : NativeRustcVm.WordAt st.data.dmem (off (fbA m0) o) v) :
       NativeRustcVm.WordAt t.data.dmem (off (fbA m0) o) v :=
     keep_W h hs (by rwa [NativeRustcVm.length_wordBytes]) (by simpa only [NativeRustcVm.length_wordBytes] using hmv) hv
-  refine call_then hpt hmul (stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; decide))
+  refine call_then hpt hmul (stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; native_decide))
     fun u hpu hsup ⟨hmul0, hchanges, hsv⟩ ↦ ?_
-  obtain ⟨hb, hlow⟩ := call_body h hf hout hsv hsup (s := kmulStack) (by decide)
+  obtain ⟨hb, hlow⟩ := call_body h hf hout hsv hsup (s := kmulStack) (by native_decide)
     (D := fun _ ↦ False) (NativeRustcVm.Transcript.SameOutside.mono hchanges fun _ hp ↦ .inr hp) nofun
   have hmul0' : reg u.data .rax = (kmul m scale.c0).toBitVec := by
     rwa [hd, hsi, UInt64.ofBitVec_toBitVec] at hmul0
@@ -325,7 +325,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     (by cases q <;> rfl) hcs (inner_hi_exit q) hok).bind fun u1 ⟨hpc1, hb1, hmul1, hlo, hreg1, hmem1⟩ ↦ ?_
   have hpc1' : u1.pc = Host.addrOf (k + q.mulTopOffset) := by rwa [Nat.add_assoc, q.mulHi_next] at hpc1
   refine (kmul_local h hmul (infix_of q.mulTop_in_code q.mulTop_nonempty hp) hb1 hpc1'
-    (by decide) (fun r hr ↦ by
+    (by native_decide) (fun r hr ↦ by
       rcases List.mem_cons.mp hr with rfl | hr
       · cases q <;> rfl
       · exact hcs _ hr) (inner_top_exit q) (inner_top_ok q)).mono fun u2
@@ -347,8 +347,8 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     | second =>
       change (frameEnv m0 u1.data 1328 [] (fun _ ↦ 0) 0).load 0 24 8 = _
       have hv := topSpill h.st hI.body.frame.kept hI.scaleTop
-      exact load_of_wordAt (keep_local h hmem1 (by decide) (by decide)
-        (keep_low h hlow (by simp [NativeRustcVm.length_wordBytes]) (hwrite (by decide) (by decide) hv)))
+      exact load_of_wordAt (keep_local h hmem1 (by native_decide) (by native_decide)
+        (keep_low h hlow (by simp [NativeRustcVm.length_wordBytes]) (hwrite (by native_decide) (by native_decide) hv)))
   have top2 : q.scaleTop.eval (frameEnv m0 u2.data 1328 [] (fun _ ↦ 0) 0) = scale.c2.toBitVec := by
     cases q with
     | first =>
@@ -357,7 +357,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     | second =>
       change (frameEnv m0 u2.data 1328 [] (fun _ ↦ 0) 0).load 0 24 8 = _
       have hv := topSpill h.st hb1.frame.kept top1
-      exact load_of_wordAt (keep_local h hmem2 (by decide) (by decide) hv)
+      exact load_of_wordAt (keep_local h hmem2 (by native_decide) (by native_decide) hv)
   have hwm := same_window_weights h hI.w hs fun _ hh ↦ touch_stk h (by
     intro o ho; have := ho.1; omega) hh
   have hw := same_window_weights h hwm hlow fun _ hh ↦ hh.elim False.elim (low_stk h)
@@ -368,7 +368,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     rintro (hh | ⟨p, hp, hp', he⟩)
     · rw [low_iff h, fb_off h hb.le] at hh
       omega
-    · have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide)) hp hb he
+    · have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; native_decide)) hp hb he
       omega
   have hkept : InnerKeeps m0 st.data.dmem u.data.dmem := by
     refine ⟨fun o ho ob hop ↦ (hlow _ ?_).trans (hs _ ?_)⟩
@@ -377,7 +377,7 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
       rw [low_iff h, fb_off h ob.le] at hh
       omega
     · rintro ⟨p, hp', hpw, ep⟩
-      have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide)) hp' ob ep
+      have := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; native_decide)) hp' ob ep
       have := hpw.1
       omega
   have weightKeep {a b : MachineData} {f : Nat → EW} (ha : ElemsAt a.dmem (wA m0) f 1600)
@@ -386,26 +386,26 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     same_window_weights h ha hmem fun _ hp ↦ hp.elim (low_stk h) (touch_stk h (by omega))
   refine ⟨hpc2', hb2, keep_trans (keep_trans hkept (keeps _ _ hmem1)) (keeps _ _ hmem2),
     weightKeep (weightKeep hw hmem1) hmem2, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    hword (by decide) (by decide) hbit', ?_, ?_, top2⟩
+    hword (by native_decide) (by native_decide) hbit', ?_, ?_, top2⟩
   · exact (hreg (r := .r14) (by simp [InnerKind.kept])).trans ((hsv.1 _ rfl).trans
       ((atoms_eq hm he.keep (by cases q <;> simp)).trans hI.cursor))
-  · exact hword (by cases q <;> decide) (by cases q <;> decide)
-      (hwrite (by cases q <;> decide) (fun j hj hh ↦ by have := hh.2; omega) hI.stop)
+  · exact hword (by cases q <;> native_decide) (by cases q <;> native_decide)
+      (hwrite (by cases q <;> native_decide) (fun j hj hh ↦ by have := hh.2; omega) hI.stop)
   · exact (hreg (r := q.oldLo) (by simp [InnerKind.kept])).trans
       ((hsv.1 _ (by cases q <;> rfl)).trans ((hm.regs _ _ he.oldLo).trans hl0))
   · cases q with
     | first =>
       change (frameEnv m0 u2.data 1328 [] (fun _ ↦ 0) 0).load 0 32 8 = _
       apply load_of_wordAt
-      have hw := wordAt_write hm (r := 0) (o := 32) rfl (by decide) (he.oldMid rfl)
+      have hw := wordAt_write hm (r := 0) (o := 32) rfl (by native_decide) (he.oldMid rfl)
       rw [show (Sym.load 1 8 8).eval env = _ from hl1, UInt64.ofBitVec_toBitVec] at hw
-      exact hword (by decide) (by decide) hw
+      exact hword (by native_decide) (by native_decide) hw
     | second =>
       change reg u2.data .r15 = _
       exact (hreg (r := .r15) (by simp [InnerKind.kept])).trans ((hsv.1 _ rfl).trans ((hm.regs _ _ (he.oldMidReg rfl)).trans hl1))
-  · have hw := wordAt_write hm (r := 0) (o := 40) rfl (by decide) he.oldTop
+  · have hw := wordAt_write hm (r := 0) (o := 40) rfl (by native_decide) he.oldTop
     rw [show (Sym.load 1 16 8).eval env = _ from hl2, UInt64.ofBitVec_toBitVec] at hw
-    exact hword (by decide) (by decide) hw
+    exact hword (by native_decide) (by native_decide) hw
   · exact (hreg2 _ (by simp)).trans (hlo.trans hmul0')
   · rw [hhi, hmul1]
     change (kmul (UInt64.ofBitVec (reg u.data q.monoReg)) (UInt64.ofBitVec (reg u.data .rbp))).toBitVec = _
@@ -416,8 +416,8 @@ private theorem inner_mul (q : InnerKind) (hp : Placed code k)
     rw [hmul2, htop]
     change (kmul (UInt64.ofBitVec (reg u1.data q.monoReg)) scale.c2).toBitVec = _
     rw [hreg1 _ (by simp [InnerKind.kept]), hmono, UInt64.ofBitVec_toBitVec]
-  · exact hword (by decide) (by decide) (hwrite (by decide) (by intro; omega) hI.spill0)
-  · exact hword (by decide) (by decide) (hwrite (by decide) (by intro; omega) hI.spill1)
+  · exact hword (by native_decide) (by native_decide) (hwrite (by native_decide) (by intro; omega) hI.spill0)
+  · exact hword (by native_decide) (by native_decide) (hwrite (by native_decide) (by intro; omega) hI.spill1)
 
 private theorem inner_step (q : InnerKind) (hp : Placed code k)
     (hpre : FirstClaimPre inst segment outputWeights m0) (hmul : KSpec)
@@ -468,7 +468,7 @@ private theorem inner_step (q : InnerKind) (hp : Placed code k)
     exact hkeep (by omega)
   have hnew : NativeRustcVm.EWAt st3.data.dmem cell (old + scale * EW.ofNat (2 ^ (outBit+j))) := by
     have hew := Match.ewAt_write hm (r := 1) (o := 0)
-      (v0 := updateLo q) (v1 := updateHi q) (v2 := updateTop) rfl (by decide)
+      (v0 := updateLo q) (v1 := updateHi q) (v2 := updateTop) rfl (by native_decide)
       he.lo he.hi
       he.top
     rw [off_zero] at hew
@@ -499,7 +499,7 @@ private theorem inner_step (q : InnerKind) (hp : Placed code k)
     | second =>
       change (frameEnv m0 st3.data 1328 [] (fun _ ↦ 0) 0).load 0 24 8 = _
       have hv := topSpill h.st hM.body.frame.kept hM.scaleTop
-      exact load_of_wordAt (keepWord (by decide) hv)
+      exact load_of_wordAt (keepWord (by native_decide) hv)
   have hnext : nextCursor.eval env = off (wA m0) (24 * (base + (j + 1))) := by
     show 24#64 + reg u.data .r14 = _
     rw [hM.cursor, BitVec.add_comm (24#64)]
@@ -524,9 +524,9 @@ private theorem inner_step (q : InnerKind) (hp : Placed code k)
   · have hback : st3.pc = Labels.label q.headLabel := by
       simpa only [PcOk, htest, hlast, decide_false, Bool.not_false, ite_true] using hpc3
     exact .done _ ⟨hkept, Or.inl ⟨by omega, hback.trans (label_of_infix hp q.load_in_code q.head_label),
-      hb, hw3, (hm.regs _ _ he.cursor).trans hnext, keepWord (by cases q <;> decide) hM.stop,
+      hb, hw3, (hm.regs _ _ he.cursor).trans hnext, keepWord (by cases q <;> native_decide) hM.stop,
       (hm.regs _ _ he.bit).trans (load_of_wordAt hM.bit), hs0, hs1, hs2,
-      keepWord (by decide) hM.spill0, keepWord (by decide) hM.spill1⟩⟩
+      keepWord (by native_decide) hM.spill0, keepWord (by native_decide) hM.spill1⟩⟩
 
 private theorem run_window (q : InnerKind) (hp : Placed code k)
     (hpre : FirstClaimPre inst segment outputWeights m0)

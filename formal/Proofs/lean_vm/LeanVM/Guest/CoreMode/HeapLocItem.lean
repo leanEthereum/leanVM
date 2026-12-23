@@ -274,7 +274,7 @@ theorem side_valW (h0 : B0 T) (hG : GoodE T S q) {r v f : ℕ} (h : side T q r v
   cases hr : Nat.beq r 1048575
   · rw [hr] at h
     simp only [Bool.and_eq_true] at h
-    refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by decide), ?_⟩
+    refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by native_decide), ?_⟩
     obtain ⟨h1, h2⟩ := h
     rw [← beq_t h2, hG.env h1]
   · rw [hr] at h
@@ -291,7 +291,7 @@ theorem sideO_valW (h0 : B0 T) (hG : GoodE T S q) {r v o f : ℕ} (h : sideO T q
   cases hr : Nat.beq r 1048575
   · rw [hr] at h
     simp only [Bool.and_eq_true] at h
-    refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by decide), ?_⟩
+    refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by native_decide), ?_⟩
     rw [dec_plus h.2, valW_shift, ← hG.env h.1]
   · rw [hr] at h
     simp only [Bool.and_eq_true] at h

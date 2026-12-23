@@ -231,11 +231,11 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       vt_goodAt hl16 (pos% «verify_tables» "s47.i0:fs_store.s1#0") (.atom (.frameAddr (.n
       (val% «verify_tables» "s47.i0:fs_store.s1#0")) (.n (val% «verify_tables» "nxt[0]@2") ::
       (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i))))
-        (by decide +kernel)
+        (by native_decide)
     have a3 : σ (.n vtPtr) = vtWb H cert fs fp vtPtr :=
       vt_goodAt hl16 vtPtrAt (.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
       ((val% «verify_tables» "nxt[1]@53") + i))))
-        (by decide +kernel)
+        (by native_decide)
     exact vt_addrs_of ⟨a2.trans (vtWb_frames H cert fs fp).1, a3.trans (vtWb_frames H cert fs fp).2⟩
   -- the frames
   · rw [vt_calls_split, vtPreB_calls]

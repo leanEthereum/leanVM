@@ -55,7 +55,7 @@ def AtRoots [Labels] (m : MachineData) : Prop :=
 /-- The first tree's head is `AtFors`. -/
 theorem AtTree.of_fors [Labels] {m : MachineData} (h : r.AtFors m) : r.AtTree 0 m := by
   obtain ⟨hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hl, hS⟩ := h
-  exact ⟨by decide, hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hl, hS,
+  exact ⟨by native_decide, hF, hI, h13, h12, hbx, h15, hbp, h14, h10, h128, h92, hl, hS,
     fun i hi ↦ absurd hi (by simp [forsRoots])⟩
 
 end Run

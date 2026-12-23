@@ -55,11 +55,11 @@ private theorem node_kept (h : QueryOpeningsPre a s Q m0) {d d' d'' : MachineDat
     (hn : NodeAt d.dmem (leafSlot m0 j) node) : NodeAt d''.dmem (leafSlot m0 j) node := by
   have hm := pre_merkle h
   have ha := hm.2.2.2.2.1
-  have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by decide) (by decide)
+  have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by native_decide) (by native_decide)
   have keep : ∀ o < 40, d''.dmem.get? (off (leafSlot m0 j) o) = d.dmem.get? (off (leafSlot m0 j) o) := by
     intro o ho
-    have hin : InRange (leafSlot m0 j) 40 (off (leafSlot m0 j) o) := inRange_off_self ho (by decide)
-    have hinM := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by decide)
+    have hin : InRange (leafSlot m0 j) 40 (off (leafSlot m0 j) o) := inRange_off_self ho (by native_decide)
+    have hinM := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by native_decide)
       (inRange_of_off hN (o := 40 * j) (n := 40) (by omega) hin)
     refine (hStore _ ?_).trans (hHash _ ?_)
     · intro hh
@@ -69,7 +69,7 @@ private theorem node_kept (h : QueryOpeningsPre a s Q m0) {d d' d'' : MachineDat
       omega
     · rintro (hh | hh)
       · exact leafApartPoint hm.2.1 (leafFullNw h) ha hinM (leafRangeStack h hh).1
-      · have ht := inRange_of_off (frame_no_wrap h) (o := 80) (n := 32) (by decide) hh
+      · have ht := inRange_of_off (frame_no_wrap h) (o := 80) (n := 32) (by native_decide) hh
         exact leafApartPoint hm.2.1 (leafFullNw h) ha hinM (inRange_frame_stack h.1.2.1 frame_le ht)
   refine ⟨bytesAt_congr hn.1 (fun j hj ↦ keep j (by rw [NativeRustcVm.length_wordBytes] at hj; omega)), ?_⟩
   refine bytesAt_congr hn.2 fun j hj ↦ ?_
@@ -106,7 +106,7 @@ private theorem loopFrom (hp : Placed code c)
     · exact List.mem_append_left _ hr
     · simp only [List.mem_singleton] at hr; subst r; simp
   have hs : SameOutside st.data.dmem st2.data.dmem (LeafWrites m0) := by
-    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff (pre_merkle h).2.1 (by decide) (by decide)
+    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff (pre_merkle h).2.1 (by native_decide) (by native_decide)
     refine (NativeRustcVm.SameOutside.trans hh.same hw.same).mono fun p hq ↦ ?_
     rcases hq with (h' | h') | h'
     · exact Or.inl h'
@@ -157,7 +157,7 @@ theorem leafLoop (hp : Placed code c)
   have hb1 : BodyAt m0 st1.data :=
     ⟨⟨hs.trans hb.frame.sp, fun p hp ↦ hd ▸ hb.frame.slot p hp, hd ▸ hb.frame.kept,
       fun r hr hnot ↦ by
-        have hall : ∀ r ∈ NativeRustcVmArm.Top.calleeRegs, slots.any (·.2 == r) = true := by decide +kernel
+        have hall : ∀ r ∈ NativeRustcVmArm.Top.calleeRegs, slots.any (·.2 == r) = true := by native_decide
         have hbad : false = true := hnot.symm.trans (hall r (NativeRustcVmArm.Top.mem_calleeRegs hr))
         cases hbad⟩,
       hd ▸ hb.same⟩
@@ -166,7 +166,7 @@ theorem leafLoop (hp : Placed code c)
     simp only [Sym.eval] at hh
     rw [← UInt64.toNat_toBitVec, show st1.data.regs.X22.toBitVec =
         UnOp.apply (.ubfm 61 60) .W64 st.data.regs.X21.toBitVec from hh,
-      NativeRustcVmArm.Field.Lin.ubfm_lsl _ (by decide) (by decide), BitVec.toNat_shiftLeft,
+      NativeRustcVmArm.Field.Lin.ubfm_lsl _ (by native_decide) (by native_decide), BitVec.toNat_shiftLeft,
       UInt64.toNat_toBitVec, h21, Nat.shiftLeft_eq, show (2 : Nat) ^ (64 - 61) = 8 from rfl]
     have := hr.width_le
     have hmax : maxLeafWords = 64 := rfl

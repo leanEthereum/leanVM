@@ -149,10 +149,10 @@ theorem kappas (hp : Placed code k)
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) run_b15 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   simp only [InR0, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at i15
   have hb1 : Bd m0 st1.data := Layout.Body.of_write' hbd hS hm hm1 hwf
-    (fun p hp ↦ NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hF.lr.2 (by decide)) hF.lr.2
+    (fun p hp ↦ NativeRustcVm.InRange.mono hp (NativeRustcVm.NoWrap.mono hF.lr.2 (by native_decide)) hF.lr.2
       (Nat.le_refl _) (by unfold layoutBytes placementBytes columnCountW; omega))
-    k15 i15 (by have := hF.lay_apart (o := 0) (n := 128) (by decide) (by decide); rwa [addr_add_zero] at this)
-    slots_le (by decide)
+    k15 i15 (by have := hF.lay_apart (o := 0) (n := 128) (by native_decide) (by native_decide); rwa [addr_add_zero] at this)
+    slots_le (by native_decide)
   have hW1 : Ws st1.data.dmem (ll m0) (wsK lm lb rows) := by
     refine Ws.cons ?_ (Ws.cons ?_ (Ws.keep hm1 hwf (by simp) hW (by exact m15)))
     · have := Layout.Match.wordAt_write hm1 (r := 0) rfl (by omega) w15a
@@ -178,19 +178,19 @@ theorem kappas (hp : Placed code k)
     heights_words hrs hW1
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
     natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
-  have hfr := Arrays.frame_ok hS (F := 1808) (by decide)
+  have hfr := Arrays.frame_ok hS (F := 1808) (by native_decide)
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [hx0']
-      exact Layout.readable_sub (o := 8) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide)
-    · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
+      exact Layout.readable_sub (o := 8) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by native_decide)
+    · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by native_decide)
     · rw [hx0', hx3, table_count]
-      exact apart_frame_sub hS (F := 1808) (by decide)
-        (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide)) (o := 8) (k := kappasBytes) (by decide)
-    · rw [hnat, heightsF_getD hrs (by decide)]
-      have := log2Ceil_le (hr opKeccak (by decide))
-      have hq : qkeccakSlotBits < 64 := by decide
-      have h9 : floorF opKeccak ≤ 30 := by decide
+      exact apart_frame_sub hS (F := 1808) (by native_decide)
+        (hF.lay_apart (o := 32) (n := 48) (by native_decide) (by native_decide)) (o := 8) (k := kappasBytes) (by native_decide)
+    · rw [hnat, heightsF_getD hrs (by native_decide)]
+      have := log2Ceil_le (hr opKeccak (by native_decide))
+      have hq : qkeccakSlotBits < 64 := by native_decide
+      have h9 : floorF opKeccak ≤ 30 := by native_decide
       omega
   refine call_then hpc1 hck hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hwk, hch, hs2⟩ := hpost
@@ -200,11 +200,11 @@ theorem kappas (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · rw [hx0'] at hp
-      exact kap_in hS (F := 1808) (K := 8 + kappasBytes) (by decide) (by decide)
-        (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by decide)) (Nat.le_refl _))
+      exact kap_in hS (F := 1808) (K := 8 + kappasBytes) (by native_decide) (by native_decide)
+        (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by native_decide)) (Nat.le_refl _))
     · exact absurd hp (by unfold InRange columnKappasStack; omega)
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch
-    (fun p hp ↦ ⟨.inr (hR p hp).1, (hR p hp).2⟩) hs2 slots_top (by decide) hsp
+    (fun p hp ↦ ⟨.inr (hR p hp).1, (hR p hp).2⟩) hs2 slots_top (by native_decide) hsp
   refine cont st2 (pc_of hpc2 rfl) hb2 ?_ ?_ ?_ ?_
   · rw [hs2.1 .X22 rfl, hr1 .X22 (by simp [cs])]; exact h22
   · rw [hs2.1 .X21 rfl, hr1 .X21 (by simp)]; exact h21

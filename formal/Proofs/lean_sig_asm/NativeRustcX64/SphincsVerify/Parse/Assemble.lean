@@ -102,13 +102,13 @@ theorem inputs_of_LF (r : Run) [Labels] {m : MachineData} (h : Facts r m.dmem (L
   have l4 : ∀ k, k + 4 ≤ 6772 → ((slice r.sigB k 4).reverse).length = 4 := fun k hk ↦ by
     rw [List.length_reverse]; exact sig_len r hk
   rw [e0, e1, e2, show ((List.range 17).map (obytesB r.sigB)).flatten = opens r from rfl]
-  have s1 := bytesAt_cat (o' := 8336) hch2 (sig_len r (by decide)) rfl hc2
-  have s2 := bytesAt_cat (o' := 7536) hc1 (l4 _ (by decide)) rfl s1
-  have s3 := bytesAt_cat (o' := 7532) hch1 (sig_len r (by decide)) rfl s2
-  have s4 := bytesAt_cat (o' := 6732) hc0 (l4 _ (by decide)) rfl s3
-  have s5 := bytesAt_cat (o' := 6728) hch0 (sig_len r (by decide)) rfl s4
+  have s1 := bytesAt_cat (o' := 8336) hch2 (sig_len r (by native_decide)) rfl hc2
+  have s2 := bytesAt_cat (o' := 7536) hc1 (l4 _ (by native_decide)) rfl s1
+  have s3 := bytesAt_cat (o' := 7532) hch1 (sig_len r (by native_decide)) rfl s2
+  have s4 := bytesAt_cat (o' := 6732) hc0 (l4 _ (by native_decide)) rfl s3
+  have s5 := bytesAt_cat (o' := 6728) hch0 (sig_len r (by native_decide)) rfl s4
   have s6 := bytesAt_cat (o' := 5928) hop (by unfold opens; rw [length_openingsB r.hsig le_rfl]) rfl s5
-  have s7 := bytesAt_cat (o' := 2188) hrd (sig_len r (by decide)) rfl s6
+  have s7 := bytesAt_cat (o' := 2188) hrd (sig_len r (by native_decide)) rfl s6
   have s8 := bytesAt_cat (o' := 2168) hpb (length_pbytesB r.hsig) rfl s7
   simpa only [List.append_assoc] using s8
 
@@ -123,22 +123,22 @@ theorem asm_b23 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
   have hopen : BytesAt m.dmem (r.off 9944) (opens r) :=
     hL.get (o := 9944) (n := 3740) (by simp [L3, L3a, Lk, base3])
   have hlo : (opens r).length = 3740 := by unfold opens; rw [length_openingsB r.hsig le_rfl]
-  refine memcpy_block_sig r hp hpre hc b23_in_code (jn := b24Offset) rfl run_b23 (by decide) rfl hF hbp
-    ⟨h15, trivial⟩ (a := 2188) (s := 9944) (n := 3740) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+  refine memcpy_block_sig r hp hpre hc b23_in_code (jn := b24Offset) rfl run_b23 (by native_decide) rfl hF hbp
+    ⟨h15, trivial⟩ (a := 2188) (s := 9944) (n := 3740) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ .done _ ⟨rfl, hF₂, ?_, ?_⟩⟩
   · have hR : BytesAt m₁.dmem (r.off 2168) (slice r.sigB 0 20) :=
-      copy hm₁ (r := 0) (o := 2168) (r' := 4) (o' := 0) (n := 20) rfl (by decide) (by decide)
-        (sig_len r (by decide))
-        (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 0) (n := 20) (by decide))
+      copy hm₁ (r := 0) (o := 2168) (r' := 4) (o' := 0) (n := 20) rfl (by native_decide) (by native_decide)
+        (sig_len r (by native_decide))
+        (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 0) (n := 20) (by native_decide))
     have hL₁ : Facts r m₁.dmem (L3 r ++ [(2168, 20, slice r.sigB 0 20)]) := by
       rw [facts_append]
-      exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec4), ⟨sig_len r (by decide), hR⟩, trivial⟩
-    have hopen₁ := bytesAt_of_block r rfl hm₁ hopen (N := 3740) (by decide) hlo.le (by decide)
+      exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec4), ⟨sig_len r (by native_decide), hR⟩, trivial⟩
+    have hopen₁ := bytesAt_of_block r rfl hm₁ hopen (N := 3740) (by native_decide) hlo.le (by native_decide)
     have hB' : BytesAt m₂.dmem (r.off 2188) (opens r) := by
       rwa [← hlo, bytesOf_of_bytesAt hopen₁] at hB
     rw [L4a, facts_append]
-    exact ⟨Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec4),
+    exact ⟨Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec4),
       ⟨hlo, hB'⟩, trivial⟩
   · exact ⟨RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]),
       (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩,
@@ -152,11 +152,11 @@ theorem asm_b24 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
   obtain ⟨hF, hL, ⟨hbp, h12, h15⟩, hlow⟩ := h
   have hsrc : BytesAt m.dmem (r.off 15288) (slice r.sigB 3764 800) :=
     hL.get (o := 15288) (n := 800) (by simp [L4a, L3, L3a, Lk, base3])
-  have hl : (slice r.sigB 3764 800).length = 800 := sig_len r (by decide)
-  refine memcpy_pure r hp hpre hc b24_in_code (jn := b25Offset) rfl run_b24 (by decide) rfl hF
+  have hl : (slice r.sigB 3764 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_pure r hp hpre hc b24_in_code (jn := b25Offset) rfl run_b24 (by native_decide) rfl hF
     ⟨h15, trivial⟩ hL (by facts_dec4) (a := 5928) (s := 15288) (n := 800) (by facts_dec4) hsrc hl
-    (by decide) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, ?_, ?_⟩⟩
   · rw [L4b, facts_append]
     exact ⟨hL₂, ⟨hl, hB⟩, trivial⟩
@@ -171,22 +171,22 @@ theorem asm_b25 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
   obtain ⟨hF, hL, ⟨hbp, h12, h15⟩, hlow⟩ := h
   have hsrc : BytesAt m.dmem (r.off 13688) (slice r.sigB 4668 800) :=
     hL.get (o := 13688) (n := 800) (by simp [L4b, L4a, L3, L3a, Lk, base3])
-  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by decide)
-  refine memcpy_block r hp hpre hc b25_in_code (jn := b26Offset) rfl run_b25 (by decide) rfl hF
-    ⟨h15, trivial⟩ trivial (a := 6732) (s := 13688) (n := 800) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+  have hl : (slice r.sigB 4668 800).length = 800 := sig_len r (by native_decide)
+  refine memcpy_block r hp hpre hc b25_in_code (jn := b26Offset) rfl run_b25 (by native_decide) rfl hF
+    ⟨h15, trivial⟩ trivial (a := 6732) (s := 13688) (n := 800) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ .done _ ⟨rfl, hF₂, ?_, ?_⟩⟩
   · have hc0 : BytesAt m₁.dmem (r.off 6728) (slice r.sigB 3760 4).reverse :=
       bytesAt_low hm₁ (r := 0) (o := 6728) (sz := 16944)
-        (v := .un .trunc .W32 (.reg .rbx)) rfl (by decide) (by decide) hlow.trunc
+        (v := .un .trunc .W32 (.reg .rbx)) rfl (by native_decide) (by native_decide) hlow.trunc
     have hL₁ : Facts r m₁.dmem (L4b r ++ [(6728, 4, (slice r.sigB 3760 4).reverse)]) := by
       rw [facts_append]
       exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec4),
-        ⟨by rw [List.length_reverse]; exact sig_len r (by decide), hc0⟩, trivial⟩
-    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 800) (by decide) hl.le (by decide)
+        ⟨by rw [List.length_reverse]; exact sig_len r (by native_decide), hc0⟩, trivial⟩
+    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 800) (by native_decide) hl.le (by native_decide)
     have hB' : BytesAt m₂.dmem (r.off 6732) (slice r.sigB 4668 800) := by
       rwa [← hl, bytesOf_of_bytesAt hsrc₁] at hB
-    have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
+    have hL₂ := Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
     rw [show L4c r = (L4b r ++ [(6728, 4, (slice r.sigB 3760 4).reverse)]) ++
       [(6732, 800, slice r.sigB 4668 800)] by simp [L4c], facts_append]
     exact ⟨hL₂, ⟨hl, hB'⟩, trivial⟩
@@ -203,23 +203,23 @@ theorem asm_b26 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
     hL.get (o := 768) (n := 800) (by simp [L4c, L4b, L4a, L3, L3a, Lk, base3])
   have hc1m : BytesAt m.dmem (r.off 8) (slice r.sigB 4664 4).reverse :=
     hL.get (o := 8) (n := 4) (by simp [L4c, L4b, L4a, L3, L3a, Lk, base3])
-  have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
+  have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by native_decide)
   have hl4 : ((slice r.sigB 4664 4).reverse).length = 4 := by
-    rw [List.length_reverse]; exact sig_len r (by decide)
-  refine memcpy_block r hp hpre hc b26_in_code (jn := b27Offset) rfl run_b26 (by decide) rfl hF
-    ⟨h15, trivial⟩ trivial (a := 7536) (s := 768) (n := 800) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    rw [List.length_reverse]; exact sig_len r (by native_decide)
+  refine memcpy_block r hp hpre hc b26_in_code (jn := b27Offset) rfl run_b26 (by native_decide) rfl hF
+    ⟨h15, trivial⟩ trivial (a := 7536) (s := 768) (n := 800) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ .done _ ⟨rfl, hF₂, ?_, ?_⟩⟩
   · have hc1 : BytesAt m₁.dmem (r.off 7532) (slice r.sigB 4664 4).reverse :=
-      copy hm₁ (r := 0) (o := 7532) (r' := 0) (o' := 8) (n := 4) rfl (by decide) (by decide) hl4
+      copy hm₁ (r := 0) (o := 7532) (r' := 0) (o' := 8) (n := 4) rfl (by native_decide) (by native_decide) hl4
         (by rw [Run.env_base0]; exact hc1m)
     have hL₁ : Facts r m₁.dmem (L4c r ++ [(7532, 4, (slice r.sigB 4664 4).reverse)]) := by
       rw [facts_append]
       exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec4), ⟨hl4, hc1⟩, trivial⟩
-    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 800) (by decide) hl.le (by decide)
+    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 800) (by native_decide) hl.le (by native_decide)
     have hB' : BytesAt m₂.dmem (r.off 7536) (slice r.sigB 5572 800) := by
       rwa [← hl, bytesOf_of_bytesAt hsrc₁] at hB
-    have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
+    have hL₂ := Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
     rw [show L4d r = (L4c r ++ [(7532, 4, (slice r.sigB 4664 4).reverse)]) ++
       [(7536, 800, slice r.sigB 5572 800)] by simp [L4d], facts_append]
     exact ⟨hL₂, ⟨hl, hB'⟩, trivial⟩
@@ -241,24 +241,24 @@ theorem asm_b27 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
   have hc2m : BytesAt m.dmem (r.off 16) (slice r.sigB 5568 4).reverse :=
     hL.get (o := 16) (n := 4) (by simp [L4d, L4c, L4b, L4a, L3, L3a, Lk, base3])
   have hsrc : BytesAt m.dmem (r.off 168) (pbytesB r.sigB) :=
-    bytesAt_cat e0 (sig_len r (by decide)) rfl (bytesAt_cat e1 (sig_len r (by decide)) rfl e2)
+    bytesAt_cat e0 (sig_len r (by native_decide)) rfl (bytesAt_cat e1 (sig_len r (by native_decide)) rfl e2)
   have hl : (pbytesB r.sigB).length = 600 := length_pbytesB r.hsig
   have hl4 : ((slice r.sigB 5568 4).reverse).length = 4 := by
-    rw [List.length_reverse]; exact sig_len r (by decide)
-  refine memcpy_block r hp hpre hc b27_in_code (jn := b28Offset) rfl run_b27 (by decide) rfl hF
-    ⟨h15, trivial⟩ trivial (a := 1568) (s := 168) (n := 600) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+    rw [List.length_reverse]; exact sig_len r (by native_decide)
+  refine memcpy_block r hp hpre hc b27_in_code (jn := b28Offset) rfl run_b27 (by native_decide) rfl hF
+    ⟨h15, trivial⟩ trivial (a := 1568) (s := 168) (n := 600) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ .done _ ⟨rfl, hF₂, ?_, ?_⟩⟩
   · have hc2 : BytesAt m₁.dmem (r.off 8336) (slice r.sigB 5568 4).reverse :=
-      copy hm₁ (r := 0) (o := 8336) (r' := 0) (o' := 16) (n := 4) rfl (by decide) (by decide) hl4
+      copy hm₁ (r := 0) (o := 8336) (r' := 0) (o' := 16) (n := 4) rfl (by native_decide) (by native_decide) hl4
         (by rw [Run.env_base0]; exact hc2m)
     have hL₁ : Facts r m₁.dmem (L4d r ++ [(8336, 4, (slice r.sigB 5568 4).reverse)]) := by
       rw [facts_append]
       exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec4), ⟨hl4, hc2⟩, trivial⟩
-    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 600) (by decide) hl.le (by decide)
+    have hsrc₁ := bytesAt_of_block r rfl hm₁ hsrc (N := 600) (by native_decide) hl.le (by native_decide)
     have hB' : BytesAt m₂.dmem (r.off 1568) (pbytesB r.sigB) := by
       rwa [← hl, bytesOf_of_bytesAt hsrc₁] at hB
-    have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
+    have hL₂ := Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout hL₁ (by facts_dec4)
     rw [show L4e r = (L4d r ++ [(8336, 4, (slice r.sigB 5568 4).reverse)]) ++
       [(1568, 600, pbytesB r.sigB)] by simp [L4e], facts_append]
     exact ⟨hL₂, ⟨hl, hB'⟩, trivial⟩
@@ -284,41 +284,41 @@ theorem asm_b28 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machin
   have hl20 : (r.pkB.take 20).length = 20 := by rw [List.length_take, r.hpk]; rfl
   have hl20' : (r.pkB.drop 20).length = 20 := by rw [List.length_drop, r.hpk]
   rw [hl20, off_add] at hpk'
-  refine memcpy_block_msg r hp hpre hc b28_in_code (jn := b29Offset) rfl run_b28 (by decide) rfl hF hbp
-    hm32 ⟨h15, trivial⟩ (a := 8344) (s := 9944) (n := 120) (by decide) (by decide) (by decide)
-    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+  refine memcpy_block_msg r hp hpre hc b28_in_code (jn := b29Offset) rfl run_b28 (by native_decide) rfl hF hbp
+    hm32 ⟨h15, trivial⟩ (a := 8344) (s := 9944) (n := 120) (by native_decide) (by native_decide) (by native_decide)
+    fun m₁ hm₁ ↦ ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by native_decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
   have hR : BytesAt m₁.dmem (r.off 9944) (slice r.sigB 0 20) :=
-    copy hm₁ (r := 0) (o := 9944) (r' := 4) (o' := 0) (n := 20) rfl (by decide) (by decide)
-      (sig_len r (by decide))
-      (by simpa [Env.base, regsMsg, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 0) (n := 20) (by decide))
+    copy hm₁ (r := 0) (o := 9944) (r' := 4) (o' := 0) (n := 20) rfl (by native_decide) (by native_decide)
+      (sig_len r (by native_decide))
+      (by simpa [Env.base, regsMsg, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 0) (n := 20) (by native_decide))
   have hsd : BytesAt m₁.dmem (r.off 9964) (r.pkB.take 20) :=
-    copy hm₁ (r := 0) (o := 9964) (r' := 0) (o' := 40) (n := 20) rfl (by decide) (by decide) hl20
+    copy hm₁ (r := 0) (o := 9964) (r' := 0) (o' := 40) (n := 20) rfl (by native_decide) (by native_decide) hl20
       hpk'.1
   have hrt : BytesAt m₁.dmem (r.off 9984) (r.pkB.drop 20) :=
-    copy hm₁ (r := 0) (o := 9984) (r' := 0) (o' := 60) (n := 20) rfl (by decide) (by decide) hl20'
+    copy hm₁ (r := 0) (o := 9984) (r' := 0) (o' := 60) (n := 20) rfl (by native_decide) (by native_decide) hl20'
       hpk'.2
   have hlit : BytesAt m₁.dmem (r.off 10004) frame :=
-    bytesAt_lit hm₁ (r := 0) (o := 10004) (sz := 16944) rfl (by decide) (by decide +kernel)
+    bytesAt_lit hm₁ (r := 0) (o := 10004) (sz := 16944) rfl (by native_decide) (by native_decide)
   have hmg : BytesAt m₁.dmem (r.off 10024) r.msgB :=
-    copy hm₁ (r := 0) (o := 10024) (r' := 5) (o' := 0) (n := 40) rfl (by decide) (by decide) r.hmsg
+    copy hm₁ (r := 0) (o := 10024) (r' := 5) (o' := 0) (n := 40) rfl (by native_decide) (by native_decide) r.hmsg
       (by simpa [Env.base, regsMsg, Run.frameRegs] using r.msg_at hpre hF.2.2.1)
   have e : r.hmsgInput = slice r.sigB 0 20 ++ (r.pkB.take 20 ++ (r.pkB.drop 20 ++ (frame ++ r.msgB))) := by
     simp [Run.hmsgInput, digestInput, Run.seed, Run.pk, PublicKey.fromBytes, Run.sig, Signature.fromBytes]
     rw [← List.append_assoc (List.take 20 r.pkB), List.take_append_drop]
-  have hfl : frame.length = 20 := by decide
+  have hfl : frame.length = 20 := by native_decide
   have hlen : r.hmsgInput.length = 120 := by
     rw [e]
-    simp only [List.length_append, hl20, hl20', hfl, r.hmsg, sig_len r (show 0 + 20 ≤ 6772 by decide)]
+    simp only [List.length_append, hl20, hl20', hfl, r.hmsg, sig_len r (show 0 + 20 ≤ 6772 by native_decide)]
   have hin : BytesAt m₁.dmem (r.off 9944) r.hmsgInput := by
     rw [e]
-    exact bytesAt_cat (o' := 9964) hR (sig_len r (by decide)) rfl
+    exact bytesAt_cat (o' := 9964) hR (sig_len r (by native_decide)) rfl
       (bytesAt_cat (o' := 9984) hsd hl20 rfl (bytesAt_cat (o' := 10004) hrt hl20' rfl
         (bytesAt_cat (o' := 10024) hlit hfl rfl hmg)))
   have hB' : BytesAt m₂.dmem (r.off 8344) r.hmsgInput := by
     rwa [← hlen, bytesOf_of_bytesAt hin] at hB
   have hLF₂ : Facts r m₂.dmem (LF r) :=
-    Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout
+    Facts.of_call r hpre hc₁ (by native_decide) (Nat.zero_le _) hout
       (Facts.of_block r rfl hm₁ hLF (by facts_dec4)) (by facts_dec4)
   exact .done _ ⟨rfl, hF₂, inputs_of_LF r hLF₂, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl),
     regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl),

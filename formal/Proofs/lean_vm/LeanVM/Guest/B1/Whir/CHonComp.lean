@@ -69,7 +69,7 @@ theorem head_allocs {c : OsCfg} (hS : BodyStatic c) {σ' : Val} {P : ℕ → E} 
     have hlt8 : osPosTotal c + qFold < 2 ^ 64 - 1 := by
       have := hlt 8 (by omega); rwa [h8] at this
     have hsz : logG (gw (c.posTotal.getD ri 0) * gw qFold) = osPosTotal c + qFold := by
-      rw [hpt, gw_eq (by unfold u128Bound; omega), gw_eq (by decide), ← pow_add, logG_gen_pow hlt8]
+      rw [hpt, gw_eq (by unfold u128Bound; omega), gw_eq (by native_decide), ← pow_add, logG_gen_pow hlt8]
     rw [show osB c + 29 + ligNRates = osB c + 11 + 22 by show osB c + 29 + 4 = _; omega, v14, v22,
       v23, h7, h8, hsz]
     rfl
@@ -233,7 +233,7 @@ theorem body_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {args : List E} {cur tabs : E}
       have hcu := hq.cur
       have h0 := osTail_complete (M := M) (H := H) (c := c) (st := (osLevels c 0 c.levels (osHead c).2).2) σ2
         hq.ok.sf (fun _ _ _ ↦ hq.ok) (osPtrA c b osIxTchA) (h.SAt n) h.Lf.fw.pairs Sp.fin.tq Sp.ts hpl
-        (fun _ _ _ h1 ↦ absurd h1 (by rw [hrn]; decide))
+        (fun _ _ _ h1 ↦ absurd h1 (by rw [hrn]; native_decide))
         (fun _ _ _ ↦ by rw [hrn]; exact hsv.symm)
         (fun C rd hH ↦ by rw [hcl, hcu]; exact hT C rd hH) hz
       refine h0.monoH fun C rd hH σ' _ ⟨hstep, e0, e1, e2, ecl, ecur, ecv⟩ ↦ ?_

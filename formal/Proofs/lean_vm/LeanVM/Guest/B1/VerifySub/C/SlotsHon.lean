@@ -111,7 +111,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   · rw [(vs_sizesV hl D.hr1 D.hlm1 D.h112 D.h120).2.1, hr, Whir.rateSel, gen_pow_eq_ofK]
   · rw [← hx]; exact hroot 0 (by norm_num)
   · rw [← hx]; exact hroot 1 (by norm_num)
-  · rw [show (585 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
+  · rw [show (585 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by native_decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by native_decide), h10]
     show _ = ptr (ChildSegs.cK S bs + S.xsK.length + S.xsR.length)
     rw [S.hxsK, S.xsKc_nil, S.ring_inv.1, List.nil_append, List.length_nil, Nat.add_zero, ptr_add]
 

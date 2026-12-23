@@ -91,10 +91,10 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   have hrlen : E.load 0 208 8 = BitVec.ofNat 64 rot.toList.length := load_ofMachine rfl I.buf.2.1
   refine exec_at (infix_of b27_in_code (by simp [b27]) hp) run_b27 wf (fun _ _ ↦ rfl) hpc
     (match_body I.live.fr) fun v hv pcv ↦ ?_
-  obtain ⟨fr, work, hl, hbase, hfa, hts⟩ := I.live.block c wf hv (o := 0) (by decide +kernel) (by decide +kernel) hfold
+  obtain ⟨fr, work, hl, hbase, hfa, hts⟩ := I.live.block c wf hv (o := 0) (by native_decide) (by native_decide) hfold
   have e0 : reg v.data .rdi = loc m 48 := (hv.regs .rdi _ rfl).trans (eval_ptr0A 48)
   have e1 : reg v.data .rsi = bA m := (hv.regs .rsi _ rfl).trans
-    (load_ofMachine rfl (c.arg_keep I.live.fr.same (i := 1) (by decide)))
+    (load_ofMachine rfl (c.arg_keep I.live.fr.same (i := 1) (by native_decide)))
   have small := ult_ofNat (by omega : rot.toList.length < 31) (by decide : 31 < 2 ^ 64)
   have e2 : reg v.data .rdx = loc m 216 := by
     change v.data.regs.get64 .rdx = _
@@ -105,45 +105,45 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     change (v.data.regs.get64 .rcx).toNat = _
     rw [hv.regs .rcx _ rfl]
     simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hrlen, small, ite_true, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : rot.toList.length < 2 ^ 64)]
-  have w32 := bytes_blk wf hv (by decide +kernel) (rs := [(0, 8), (40, 48), (112, 128)])
-    (by decide +kernel) (j := 32) (by rw [NativeRustcVm.length_wordBytes]; decide)
+  have w32 := bytes_blk wf hv (by native_decide) (rs := [(0, 8), (40, 48), (112, 128)])
+    (by native_decide) (j := 32) (by rw [NativeRustcVm.length_wordBytes]; native_decide)
     (by simp [NativeRustcVm.length_wordBytes]) I.c0
   have w120 : WordAt v.data.dmem (loc m 120) claim.c1 := by
     have hw := wordAt_write hv (r := 0) (o := 120) (sz := 2288) (v := .reg .r13) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.c1, UInt64.ofBitVec_toBitVec] using hw
   have w112 : WordAt v.data.dmem (loc m 112) claim.c2 := by
     have hw := wordAt_write hv (r := 0) (o := 112) (sz := 2288) (v := .reg .r12) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.c2, UInt64.ofBitVec_toBitVec] using hw
   have w40 : WordAt v.data.dmem (loc m 40) (UInt64.ofBitVec (off (pA m) (32 + 24 * w.alphas.size))) := by
     have hw := wordAt_write hv (r := 0) (o := 40) (sz := 2288) (v := .reg .r15) rfl
-      (by decide) (by decide +kernel)
+      (by native_decide) (by native_decide)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.tailPtr] using hw
   have rotAt : EWsAt v.data.dmem (loc m 216) rot.toList := by
     have hs := I.buf.2.2
     change EWsAt st.data.dmem (off (loc m 208) 8) rot.toList at hs
     rw [off_off] at hs
-    exact bytes_blk wf hv (by decide +kernel) (rs := [(0, 8), (40, 48), (112, 128)])
-      (by decide +kernel) (by rw [NativeRustcVm.length_ewsBytes]; omega)
+    exact bytes_blk wf hv (by native_decide) (rs := [(0, 8), (40, 48), (112, 128)])
+      (by native_decide) (by rw [NativeRustcVm.length_ewsBytes]; omega)
       (by simp) hs
-  have hat := c.at_call (by decide) fr
-  have hle : 2256 + basisWEvalStack ≤ finalLevelStack := by decide
+  have hat := c.at_call (by native_decide) fr
+  have hle : 2256 + basisWEvalStack ≤ finalLevelStack := by native_decide
   have hpre : BasisWEvalPre ba b v.data := by
-    refine ⟨(c.sctx (by decide)).stackOk hat hle, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(c.sctx (by native_decide)).stackOk hat hle, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e1]; exact c.basis_at fr.same
     · rw [e1, e0]
       exact ⟨c.whirIn hat hle c.bp.1, basis_local_apart c c.bp.1, fun r hr ↦
         ⟨c.whirIn hat hle (c.bp.2.2 r hr).1, basis_local_apart c (c.bp.2.2 r hr).1⟩⟩
     · rw [e3]; omega
-    · rw [e2]; exact c.sliceLoc (by decide) fr hle (by decide) (by rw [e3]; omega)
-    · rw [e0]; exact c.inLoc (by decide) fr hle (by decide) (by decide)
+    · rw [e2]; exact c.sliceLoc (by native_decide) fr hle (by native_decide) (by rw [e3]; omega)
+    · rw [e0]; exact c.inLoc (by native_decide) fr hle (by native_decide) (by native_decide)
     · rw [e1]; exact c.bap
     · rw [e2, e3]
-      have hg := c.got_call fr (by decide) hle (areas := [(loc m 216, 24 * rot.toList.length)])
-        (symbols := ["memset"]) (by decide) (fun ar har ↦ by
+      have hg := c.got_call fr (by native_decide) hle (areas := [(loc m 216, 24 * rot.toList.length)])
+        (symbols := ["memset"]) (by native_decide) (fun ar har ↦ by
           rw [List.mem_singleton] at har; subst ar
-          exact c.got_loc (by decide) (by omega))
+          exact c.got_loc (by native_decide) (by omega))
       refine ⟨fun l hl ↦ ?_, hg.2⟩
       obtain ⟨hb, nw, hs, ha⟩ := hg.1 l hl
       refine ⟨hb, nw, hs, fun ar har ↦ ?_⟩
@@ -154,22 +154,22 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   rw [e0, e2, slice_eq e3 rotAt, Array.toArray_toList] at out
   rw [e0] at hc
   have ch := terminal_change hc
-  obtain ⟨fr', keep⟩ := c.call (by decide) fr hle hsv sp' (lo := 48) (n := 32)
-    (by decide) (by decide) (fun _ h ↦ .inr h) ch
-  have lv := terminal_after_call fr' work hl hbase hfa hfold keep (c.workCall fr hle (by decide) ch)
+  obtain ⟨fr', keep⟩ := c.call (by native_decide) fr hle hsv sp' (lo := 48) (n := 32)
+    (by native_decide) (by native_decide) (fun _ h ↦ .inr h) ch
+  have lv := terminal_after_call fr' work hl hbase hfa hfold keep (c.workCall fr hle (by native_decide) ch)
     ((hsv.1 .rbx rfl).trans ((hv.regs .rbx _ rfl).trans I.live.residual))
     ((congrArg BitVec.toNat ((hsv.1 .rbp rfl).trans (hv.regs .rbp _ rfl))).trans I.live.pointLen)
-    (c.ts_call (by decide) fr hle hsv (fun _ h ↦ c.loc_not_t (by decide) h) ch hts)
+    (c.ts_call (by native_decide) fr hle hsv (fun _ h ↦ c.loc_not_t (by native_decide) h) ch hts)
     (by decide : 48 + 32 ≤ 80 ∨ 136 ≤ 48 ∧ 48 + 32 ≤ 936)
   refine (terminal_tag hp c b28_in_code rfl (run_b28.trans (by rw [after_eq run_b28]))
-    (by decide +kernel) fr' (pc'.trans (by rw [Nat.add_assoc]; rfl)) out.1).bind fun z ⟨kr, hd, pc⟩ ↦ ?_
+    (by native_decide) fr' (pc'.trans (by rw [Nat.add_assoc]; rfl)) out.1).bind fun z ⟨kr, hd, pc⟩ ↦ ?_
   refine cont z (pc.trans (by rw [Nat.add_assoc]; rfl)) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact ⟨fr'.congr kr hd, hd ▸ lv.work, hd ▸ lv.len, hd ▸ lv.basePtr, hd ▸ lv.foldAt, hd ▸ lv.ts,
       (kr .rbx).trans lv.residual, (congrArg BitVec.toNat (kr .rbp)).trans lv.pointLen⟩
-  · exact hd ▸ KeepF.word keep (by decide) (by decide) (by decide) w32
-  · exact hd ▸ KeepF.word keep (by decide) (by decide) (by decide) w120
-  · exact hd ▸ KeepF.word keep (by decide) (by decide) (by decide) w112
-  · exact hd ▸ KeepF.word keep (by decide) (by decide) (by decide) w40
+  · exact hd ▸ KeepF.word keep (by native_decide) (by native_decide) (by native_decide) w32
+  · exact hd ▸ KeepF.word keep (by native_decide) (by native_decide) (by native_decide) w120
+  · exact hd ▸ KeepF.word keep (by native_decide) (by native_decide) (by native_decide) w112
+  · exact hd ▸ KeepF.word keep (by native_decide) (by native_decide) (by native_decide) w40
   · have hb := out.2
     rw [off_off] at hb
     exact hd ▸ hb

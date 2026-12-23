@@ -67,7 +67,7 @@ theorem plain_eval (c0 c2 claim r : E) :
   simp only [polyEval, List.foldr, sumE, List.foldl, zero_add, zero_mul]
   ring
 
-theorem word_four : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
+theorem word_four : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by native_decide)
 
 end
 end LeanVM.Guest.B1

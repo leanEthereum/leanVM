@@ -133,7 +133,7 @@ theorem exp_depth {top D d y : ℕ} (hd : d < D) (hy : y < 2 ^ d)
     omega
   rw [hv, hf]
   interval_cases b
-  · simp only [Nat.mul_zero, show (0 : ℕ) ≠ 1 by decide, ite_false, add_zero]
+  · simp only [Nat.mul_zero, show (0 : ℕ) ≠ 1 by native_decide, ite_false, add_zero]
     rw [m2, a1]
   · simp only [ite_true, Nat.mul_one]
     rw [show expB d + 2 + 5 * y + 2 + 2 = expB d + 2 + 5 * y + 4 by omega, a4, m2, m3, a1]

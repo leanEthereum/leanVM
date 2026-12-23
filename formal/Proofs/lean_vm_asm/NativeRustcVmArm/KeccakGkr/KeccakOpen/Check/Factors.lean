@@ -58,9 +58,9 @@ theorem factors (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
   have cgeom := external_claim h
   have ogeom := external_out h
   have mu : Source m st.data (off m.regs.X4.toBitVec (muOff + 8)) claim.mu :=
-    ⟨cgeom.sub (by rw [hmus]; decide), hma⟩
+    ⟨cgeom.sub (by rw [hmus]; native_decide), hma⟩
   have lead : Source m st.data (off (oA m) 8) (p.extract 0 4) := by
-    refine ⟨ogeom.sub (by rw [hp4]; decide), ?_⟩
+    refine ⟨ogeom.sub (by rw [hp4]; native_decide), ?_⟩
     simpa only [off, Nat.mul_zero, NativeRustcVm.addr_add_zero] using ewsAt_extract data.out.1.2.2 0 4
   have cp : Source m st.data (off m.regs.X4.toBitVec (pointOff + 8)) (claim.point.extract 0 (inst.size - 4)) := by
     refine ⟨cgeom.sub (by rw [hclaim]; change 424 + 24 * (inst.size - 4) ≤ 1144; omega), ?_⟩
@@ -77,10 +77,10 @@ theorem factors (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     exact (NativeRustcVm.toNat_sub_ofNat (show 4 ≤ m.regs.X2.toBitVec.toNat by rw [UInt64.toNat_toBitVec, ← hn]; exact hlo)).trans (by rw [UInt64.toNat_toBitVec, ← hn])
   obtain ⟨hwf, hm⟩ := match_mle h hb hrd.w136
   refine glue hp b37_in_code (by simp [b37]) run_b37 hpc ⟨hb, hrd, fun _ _ ↦ rfl, fun _ h ↦ h⟩ hwf hm
-    (by decide +kernel) fun c37 hm37 pc37 hs37 _ ↦ ?_
+    (by native_decide) fun c37 hm37 pc37 hs37 _ ↦ ?_
   have hml' : (mleEnv m st.data).load 1 24 8 = 16#64 := Sumcheck.load_word hml
   have hl136 : (mleEnv m st.data).load 0 136 8 = m.regs.X4.toBitVec := Sumcheck.load_word hrd.w136
-  refine mle h hmle hs37 pc37 mu lead (by rw [hp4]; decide) (pointReg hm37 (r := .X0) (o := 304) rfl)
+  refine mle h hmle hs37 pc37 mu lead (by rw [hp4]; native_decide) (pointReg hm37 (r := .X0) (o := 304) rfl)
     (UInt64.toBitVec_inj.mp ((hm37.regs .X1 _ rfl).trans (hm37.regs .X3 _ rfl).symm))
     ?_ ?_ ((hm37.regs .X4 _ rfl).trans hrd.x25) (by rw [hp4]; exact congrArg BitVec.toNat (hm37.regs .X5 _ rfl))
     fun z38 pc38 hs38 hMle ↦ ?_
@@ -96,9 +96,9 @@ theorem factors (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     rfl
   obtain ⟨wf38, m38⟩ := match_frame h.1 hs38.body
   refine glue hp b38_in_code (by simp [b38]) run_b38 (pc38.trans (by rw [Nat.add_assoc]; rfl)) hs38 wf38 m38
-    (by decide +kernel) fun c38 hm38 pc39 hs38' hd38 ↦ ?_
+    (by native_decide) fun c38 hm38 pc39 hs38' hd38 ↦ ?_
   refine eval₂ (o := 176) h (by decide : F + eqEvalStack ≤ N) heq hs38' pc39 cp ptail
-    (by decide) (by decide) (pointReg hm38 (r := .X0) rfl) ?_ ?_ ?_ ?_
+    (by native_decide) (by native_decide) (pointReg hm38 (r := .X0) rfl) ?_ ?_ ?_ ?_
     fun z39 pc39' hs39 hpack hkeep39 ↦ ?_
   · exact congrArg UInt64.toBitVec (loaded hm38 (r := .X1) (o := 32) rfl hs38.ready.w32)
   · change (c38.data.regs.getXReg .X2).toNat = _
@@ -110,21 +110,21 @@ theorem factors (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
   · change (c38.data.regs.getXReg .X4).toNat = _
     rw [loaded hm38 (r := .X4) (o := 40) rfl hs38.ready.w40, hshort, htail]
   have hmle39 : EWAt z39.data.dmem (loc m 304) (multilinearEval claim.mu (p.extract 0 4)) := by
-    refine Clobber.keepLocal hs38'.body hkeep39 (by decide) (by decide) ?_ (.inr (by decide)) h.1 ?_
-    · rw [NativeRustcVm.length_ewBytes]; decide
+    refine Clobber.keepLocal hs38'.body hkeep39 (by native_decide) (by native_decide) ?_ (.inr (by native_decide)) h.1 ?_
+    · rw [NativeRustcVm.length_ewBytes]; native_decide
     · rw [hd38]; exact hMle
   obtain ⟨wf39, m39⟩ := match_frame h.1 hs39.body
   refine glue hp b39_in_code (by simp [b39]) run_b39 (pc39'.trans (by rw [Nat.add_assoc]; rfl)) hs39 wf39 m39
-    (by decide +kernel) fun c39 hm39 pc40 hs39' hd39 ↦ ?_
-  refine mul h hmul hs39' pc40 (o := 208) (p := 304) (q := 176) (by decide) (by decide) (by decide) (by decide)
+    (by native_decide) fun c39 hm39 pc40 hs39' hd39 ↦ ?_
+  refine mul h hmul hs39' pc40 (o := 208) (p := 304) (q := 176) (by native_decide) (by native_decide) (by native_decide) (by native_decide)
     (pointReg hm39 (r := .X0) rfl) (pointReg hm39 (r := .X1) rfl) (pointReg hm39 (r := .X2) rfl)
     (by rw [hd39]; exact hmle39)
     (by rw [hd39]; exact hpack) fun z40 pc40' hs40 hin _ ↦ ?_
   obtain ⟨wf40, m40⟩ := match_frame h.1 hs40.body
   refine glue hp b40_in_code (by simp [b40]) run_b40 (pc40'.trans (by rw [Nat.add_assoc]; rfl)) hs40 wf40 m40
-    (by decide +kernel) fun c40 hm40 pc41 hs40' hd40 ↦ ?_
+    (by native_decide) fun c40 hm40 pc41 hs40' hd40 ↦ ?_
   refine eval₂ (o := 232) h (by decide : F + eqEvalStack ≤ N) heq hs40' pc41 (instance_source h hb) pstep
-    (by decide) (by decide) (pointReg hm40 (r := .X0) rfl) ?_ ?_ ((hm40.regs .X3 _ rfl).trans hs40.ready.x25) ?_
+    (by native_decide) (by native_decide) (pointReg hm40 (r := .X0) rfl) ?_ ?_ ((hm40.regs .X3 _ rfl).trans hs40.ready.x25) ?_
     fun z41 pc41' hs41 hon hkeep41 ↦ ?_
   · exact congrArg UInt64.toBitVec (loaded hm40 (r := .X1) (o := 128) rfl hs40.ready.w128)
   · change (c40.data.regs.getXReg .X2).toNat = _
@@ -133,8 +133,8 @@ theorem factors (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     rw [loaded hm40 (r := .X4) (o := 24) rfl hs40.ready.w24, ← hn, hstep]
   refine cont z41 (pc41'.trans (by rw [Nat.add_assoc]; rfl)) hs41 ?_ hon
   rw [htake, hdrop]
-  refine Clobber.keepLocal hs40'.body hkeep41 (by decide) (by decide) ?_ (.inl ?_) h.1 ?_
-  · rw [NativeRustcVm.length_ewBytes]; decide
+  refine Clobber.keepLocal hs40'.body hkeep41 (by native_decide) (by native_decide) ?_ (.inl ?_) h.1 ?_
+  · rw [NativeRustcVm.length_ewBytes]; native_decide
   · rw [NativeRustcVm.length_ewBytes]
   · rw [hd40]; exact hin
 

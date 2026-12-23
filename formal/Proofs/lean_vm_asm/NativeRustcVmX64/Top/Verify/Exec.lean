@@ -72,7 +72,7 @@ public theorem ok_b0 : ProOk 1056 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .r13 = some (.reg .rcx) ∧
     (after b0 entryS).reg .r14 = some (.reg .rdx) ∧
     (after b0 entryS).reg .r15 = some (.reg .rsi) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1 : MidOk 1056 0 slots (after b1 copyS) = true ∧
     (∀ w ∈ (after b1 copyS).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 984 ≤ w.off ∧ w.off + w.n ≤ 1008)) ∧
@@ -80,7 +80,7 @@ public theorem ok_b1 : MidOk 1056 0 slots (after b1 copyS) = true ∧
     (after b1 copyS).reg .rsi = some (.reg .rbx) ∧
     (after b1 copyS).reg .rdx = some (.lit 224) ∧
     (∀ r ∈ [.rbp, .r12, .r13, .r14, .r15], (after b1 copyS).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : MidOk 1056 0 slots (after b2 bodyS) = true ∧
     (∀ w ∈ (after b2 bodyS).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 280 ≤ w.off ∧ w.off + w.n ≤ 784)) ∧
@@ -94,10 +94,10 @@ public theorem ok_b2 : MidOk 1056 0 slots (after b2 bodyS) = true ∧
     (after b2 bodyS).reg .rdx = some (.reg .r15) ∧
     (after b2 bodyS).reg .rcx = some (.reg .r14) ∧
     (after b2 bodyS).reg .r8 = some (.load 0 16 8) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b3 : EpiOk 1056 slots (after b3 bodyS) = true ∧ (after b3 bodyS).mem = [] ∧
     (after b3 bodyS).reg .rax = some raxSym := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Top.Verify

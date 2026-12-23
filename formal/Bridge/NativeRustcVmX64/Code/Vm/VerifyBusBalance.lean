@@ -4,6 +4,10 @@ public import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part0
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part1
 public import Bridge.Elf.Infix
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part0
+public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part1
+public meta import Bridge.Elf.Infix
 public meta import Bridge.RustcIngest.X64
 
 /-!

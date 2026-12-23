@@ -160,16 +160,16 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
   set w := rcWit rd0 (gen ^ (lanes0 - n)) (wBound 5) with hw
   have hLu : 2 ^ c.laneLog - 1 < u128Bound :=
     lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) hL.ll)
-      (by decide))
+      (by native_decide))
   have hb5 : gw (zeroLanesCap - 1) = wBound 5 := by
-    rw [gw_eq (by decide), wBound_eq (by decide)]
-    exact congrArg (gen ^ ·) (by decide)
+    rw [gw_eq (by native_decide), wBound_eq (by native_decide)]
+    exact congrArg (gen ^ ·) (by native_decide)
   refine BlkA.mk (lanesVals c placed n e w) (fun C rd hH σ' ha hr ↦ ?_)
     (fun C rd hH σ' ha hr rd' _ q hq ↦ absurd hq (by rw [osLanes_noLoad]; exact List.not_mem_nil))
     (fun σ' ha hr ↦ osLanes_winEx c hL
       (by
         rw [hr 10 (by omega) (by rw [osB]; omega)]
-        simp only [lanesVals, show (10 : ℕ) < 11 by decide, ↓reduceIte,
+        simp only [lanesVals, show (10 : ℕ) < 11 by native_decide, ↓reduceIte,
           show (10 : ℕ) - 9 = 1 from rfl, List.getD_cons_succ, List.getD_cons_zero]
         rw [gw_eq hLu, ← pow_add]
         congr 1
@@ -188,7 +188,7 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
       [gw (2 ^ c.laneLog - 1), gen ^ placed * gw (2 ^ c.laneLog - 1), gen ^ e, gw lanes0,
         gen ^ (lanes0 - n), gw (zeroLanesCap - 1), w.1, w.2.1, w.2.2].getD j 0 := fun j hj ↦ by
     rw [hr _ (by rw [osSpread]; omega) (by rw [osB, osSpread]; omega), lanesVals_hi]
-  have h9 : σ' (.n osGTotal) = gen ^ placed := by rw [ha _ (by decide), hg]
+  have h9 : σ' (.n osGTotal) = gen ^ placed := by rw [ha _ (by native_decide), hg]
   have vsp : σ' (.n (osSpread c)) = gen ^ (n * 2 ^ c.laneLog) := vsq c.laneLog le_rfl
   have a1 := vhi 0 (by omega)
   have a2 := vhi 1 (by omega)
@@ -203,9 +203,9 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
   -- the range check's witness on `rd`
   have hz5 : lanes0 - n < 2 ^ 5 := hL.z
   have hrc := rcWit_spec (gcRc_of_lowDef (le_refl 11) ((hag0 C rd hH).lowDef hl0) 5
-    (by decide)
+    (by native_decide)
     (lanes0 - n) hz5)
-  rw [rcWit_agree (hag0 C rd hH) (by decide) hz5, ← hw] at hrc
+  rw [rcWit_agree (hag0 C rd hH) (by native_decide) hz5, ← hw] at hrc
   refine ⟨?_, a5, a3, vsp⟩
   simp only [osLanes, allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, osCst, osMul,
     Atom.Holds]
@@ -222,7 +222,7 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
     have : 0 < 2 ^ c.laneLog := Nat.two_pow_pos _
     omega
   · show σ' (.n (osSpread c + 4)) = σ' (.n (osSpread c + 5)) * σ' (.n osLanesV)
-    rw [a4, a5, show osLanesV = 11 + 0 from rfl, vsq 0 (Nat.zero_le _), gw_eq (by decide),
+    rw [a4, a5, show osLanesV = 11 + 0 from rfl, vsq 0 (Nat.zero_le _), gw_eq (by native_decide),
       pow_zero, Nat.mul_one, ← pow_add, Nat.sub_add_cancel hL.n64]
   · show LoadHolds rd (σ' (.n (osSpread c + 5))) 0 (σ' (.n (osSpread c + 8))) ∧
       σ' (.n (osSpread c + 6)) = σ' (.n (osSpread c + 5)) * σ' (.n (osSpread c + 7)) ∧
@@ -322,13 +322,13 @@ theorem osHead_complete (c : OsCfg) (σ : Val) (P : ℕ → E) {ri placed n e e'
     refine ⟨?_, ⟨osHead_sf c, fun m hm ↦ absurd hm (by simp [osHead]),
       fun p hp ↦ absurd hp (by simp [osHead])⟩, v, hz', er⟩
     obtain ⟨l0, l1, lt, c1, c2⟩ := hr C rd hH
-    have e0 : σ' (.n osRate) = gen ^ ri := by rw [lo0 _ (by decide), hsel]
+    have e0 : σ' (.n osRate) = gen ^ ri := by rw [lo0 _ (by native_decide), hsel]
     have lt' : LoadHolds rd (P 7 * gen ^ ri) 0 (gw (c.posTotal.getD ri 0)) := by
       rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact lt ri hri
     have es : σ' (.n (osSpread c)) = gen ^ (n * 2 ^ c.laneLog) := by
       rw [lo _ (by rw [osSpread, osB]; omega), s1]
-    have eg : σ' (.n osGTotal) = gen ^ placed := by rw [lo0 _ (by decide), hg]
-    have esq : σ' (.n osGSq) = σ (.n osGSq) := lo0 _ (by decide)
+    have eg : σ' (.n osGTotal) = gen ^ placed := by rw [lo0 _ (by native_decide), hg]
+    have esq : σ' (.n osGSq) = σ (.n osGSq) := lo0 _ (by native_decide)
     simp only [osHeadB, osLanesChk, osHeap, osCst, osLd, osMul, List.cons_append, List.nil_append,
       List.append_assoc, allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call,
       holds_const, holds_load, holds_mul, holds_hint, true_and, allOk_flatten, List.mem_map,

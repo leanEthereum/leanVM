@@ -75,7 +75,7 @@ theorem linearTranspose_getD' (w : Array EW) {lane z : Nat} (hl : lane < 25) (hz
     rw [hgv _ (by omega) x hx, hgv _ (by omega) x hx, hgv _ (by omega) x hx,
       hgv _ (by omega) x hx, hgv _ (by omega) x hx]
   rw [flatMap_range_getD 25 64 _ _ hl hz, hgv lane hl z hz, hcv _ (by omega) z hz,
-    hcv _ (by omega) _ (Nat.mod_lt _ (by decide)), outW]
+    hcv _ (by omega) _ (Nat.mod_lt _ (by native_decide)), outW]
 
 end
 

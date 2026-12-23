@@ -1,6 +1,7 @@
 module
 
 public import Bridge.NativeRustcVmX64.Code.Vm
+public meta import Bridge.NativeRustcVmX64.Code.Vm
 public meta import Bridge.RustcIngest.X64
 
 /-!

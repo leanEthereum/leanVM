@@ -46,7 +46,7 @@ theorem loadHolds_gpow_iff (r : Reader) (j : ℕ) (t : E) :
 `2^11`. -/
 theorem rcWit_agree (h : LowAgree rd rd0) {e v : ℕ} (hv : v ≤ 11) (he : e < 2 ^ v) :
     rcWit rd (gen ^ e) (wBound v) = rcWit rd0 (gen ^ e) (wBound v) := by
-  have h2 : 2 ^ v ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hv
+  have h2 : 2 ^ v ≤ 2 ^ 11 := Nat.pow_le_pow_right (by native_decide) hv
   have hw : wBound v = gen ^ e * gen ^ (2 ^ v - 1 - e) := by
     rw [wBound_eq hv, ← pow_add, show e + (2 ^ v - 1 - e) = 2 ^ v - 1 by omega]
   have hy : ∀ y : E, wBound v = gen ^ e * y ↔ y = gen ^ (2 ^ v - 1 - e) := by

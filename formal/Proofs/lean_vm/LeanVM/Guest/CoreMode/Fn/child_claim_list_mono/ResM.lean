@@ -139,7 +139,7 @@ theorem inst_total (hr : r.Ok) :
   have hv := Covers.valid hH.toHonest hXh.covers
   have hle := le_two_pow_logMem (r.T.total B2C.fs)
   have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
-    Nat.pow_le_pow_right (by decide) (logMemorySize_le_28 (e := r.exec) hr.size)
+    Nat.pow_le_pow_right (by native_decide) (logMemorySize_le_28 (e := r.exec) hr.size)
   refine Res.insts_down (Res.insts_total Res.fs_pos _ _) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)
   obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T
     (0, r.T.block B2C.fs coreProgram.loop) r.hdr
@@ -416,7 +416,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
       exact ⟨e, reg, base, lim, b, g, rr, by rw [hpar, hargs], hne⟩
     · subst hfe
       obtain rfl : fnI = fn% «child_claim_list_mono» := Option.some.inj (hfI.symm.trans hfm)
-      exact absurd hl' (by decide +kernel)
+      exact absurd hl' (by native_decide)
 
 /-- **The gap walk at every honest instance.** -/
 theorem monoQ_all (hO : MonoOk) (hr : r.Ok) :
@@ -425,7 +425,7 @@ theorem monoQ_all (hO : MonoOk) (hr : r.Ok) :
   intro f σ bufs kids hJt fn _
   have hn := hm _ _ _ _ hJt
   subst hn
-  exact ⟨fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
+  exact ⟨fun h ↦ absurd h (by native_decide), fun h ↦ absurd h (by native_decide), fun h ↦ absurd h (by native_decide)⟩
 
 /-- **The last claims' region at every honest instance**: their parameter `1`, nonzero. -/
 theorem nzVal_ml_of (hO : MonoOk) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) (hfm : f ∈ mlNames)
@@ -441,8 +441,8 @@ theorem nzVal_ml_of (hO : MonoOk) {f : FnId} {fn : Fn} (hf : coreProgram.find? f
 /-- **The empty rest's last claims' region at every honest instance**, nonzero. -/
 theorem nzVal_ml0 (hO : MonoOk) :
     NzVal fn_idx% «child_claim_list_mono_last__L0» (.n (valf% «child_claim_list_mono_last» "region")) :=
-  nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl) (by decide)
-    (by decide +kernel)
+  nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl) (by native_decide)
+    (by native_decide)
 
 end
 

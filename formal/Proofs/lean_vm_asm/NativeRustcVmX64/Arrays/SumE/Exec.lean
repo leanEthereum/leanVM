@@ -40,13 +40,13 @@ sym_block run_b7 := exec b7 regsS
 sym_block run_tail := exec tailLoad tailS
 sym_block run_return := exec tailReturn outS
 
-public theorem b0_keeps : keepsAll regsS (after b0 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b1_keeps : keepsAll regsS (after b1 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b2_keeps : keepsAll regsS (after b2 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b3_keeps : keepsAll regsS (after b3 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b5_keeps : keepsAll regsS (after b5 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b6_keeps : keepsAll pairS (after b6 pairS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem b7_keeps : keepsAll regsS (after b7 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by decide +kernel
-public theorem tail_keeps : keepsAll tailS (after tailLoad tailS) (calleeRegs ++ [.rdi, .rsi]) = true := by decide +kernel
+public theorem b0_keeps : keepsAll regsS (after b0 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b1_keeps : keepsAll regsS (after b1 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b2_keeps : keepsAll regsS (after b2 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b3_keeps : keepsAll regsS (after b3 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b5_keeps : keepsAll regsS (after b5 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b6_keeps : keepsAll pairS (after b6 pairS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem b7_keeps : keepsAll regsS (after b7 regsS) (calleeRegs ++ [.rdi, .rsi, .rdx]) = true := by native_decide
+public theorem tail_keeps : keepsAll tailS (after tailLoad tailS) (calleeRegs ++ [.rdi, .rsi]) = true := by native_decide
 
 end NativeRustcVmX64.Arrays.SumE

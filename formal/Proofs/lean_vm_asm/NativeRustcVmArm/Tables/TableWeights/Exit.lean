@@ -39,7 +39,7 @@ theorem copyOut (hp : Placed code k) (hmcp : CopySpec) (hpre : TableWeightsPre m
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf pc (matchFrame hst f.1.frame)
     fun v hv pcv ↦ ?_
   have hd : v.data.dmem = st.data.dmem := hv.dmem_eq hwf rfl
-  have hf := f.1.frame.of_block hwf hv (by decide +kernel) slots_le
+  have hf := f.1.frame.of_block hwf hv (by native_decide) slots_le
   have x0 : v.data.regs.X0.toBitVec = out m0 :=
     (hv.regs .X0 (.load 0 16 8) rfl).trans ((load_fw 16).trans (f.1.fields (16, out m0) (by left)))
   have x1 : v.data.regs.X1.toBitVec = off (fb m0) 80 := hv.regs .X1 (.ptr 0 80) rfl
@@ -58,8 +58,8 @@ theorem copyOut (hp : Placed code k) (hmcp : CopySpec) (hpre : TableWeightsPre m
   have hmcpPre : MemcpyPre v.data := by
     unfold MemcpyPre
     rw [x0, x1, x2]
-    exact ⟨fun i hi ↦ hf.kept _ (hpre.2.1.1 i hi), mapped_off (fmap hst hf.kept) (by decide),
-      hpre.2.1.2, NativeRustcVm.NoWrap.sub hn (by decide),
+    exact ⟨fun i hi ↦ hf.kept _ (hpre.2.1.1 i hi), mapped_off (fmap hst hf.kept) (by native_decide),
+      hpre.2.1.2, NativeRustcVm.NoWrap.sub hn (by native_decide),
       NativeRustcVm.Apart.mono_right ha hlo hhi⟩
   refine call_then pcv hmcp hmcpPre fun u pcu ⟨_, hcp, hso, hsv⟩ ↦ ?_
   change NativeRustcVm.BytesAt u.data.dmem v.data.regs.X0.toBitVec
@@ -80,7 +80,7 @@ theorem copyOut (hp : Placed code k) (hmcp : CopySpec) (hpre : TableWeightsPre m
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 (wfFrame hst fr.kept)
     (pcu.trans (by rw [Nat.add_assoc, b12_next])) (matchFrame hst fr) fun z hz pcz ↦ .done _ ?_
   have hd' : z.data.dmem = u.data.dmem := hz.dmem_eq (wfFrame hst fr.kept) rfl
-  obtain ⟨hsv', hsl⟩ := fr.epilogue (wfFrame hst fr.kept) hz (by decide +kernel)
+  obtain ⟨hsv', hsl⟩ := fr.epilogue (wfFrame hst fr.kept) hz (by native_decide)
   have x30 : z.data.regs.X30 = m0.regs.X30 := hsl (280, .X30) (by simp [slots])
   refine ⟨?_, ?_, ?_, hsv'⟩
   · simp only [PcOk] at pcz

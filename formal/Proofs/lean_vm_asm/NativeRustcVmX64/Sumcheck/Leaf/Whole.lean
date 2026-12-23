@@ -65,7 +65,7 @@ private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
       (hr0 .r12 rfl).trans h.r12, hb, by decide⟩
     · rw [pre_zero, hd0]; exact h.ln
     · simpa only [Nat.mul_zero, Nat.add_zero] using (hm0.regs .rax _ ha0).trans h.r13
-  refine (lanesA hp g 0 (hpc0.trans (hp.label label_15_at)) (by decide) hLA).bind
+  refine (lanesA hp g 0 (hpc0.trans (hp.label label_15_at)) (by native_decide) hLA).bind
     fun s ⟨hpcs, hs⟩ ↦ ?_
   let ret := (Host.addrOf (c0 + b16Offset + b16.length)).toBitVec
   have hwf := hs.cm.wf0 g (ret := ret)
@@ -73,15 +73,15 @@ private theorem stepWhole (hp : Placed code c0) (g : Geo a rows m0 P)
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) exit_b16 hwf (fun _ _ ↦ rfl) hpcs hm
     fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid, hmem, hk, hdi, h12⟩ := ok_b16
-  have hso := sameOutside_low hwf hm1 (r := 0) rfl (hi := 8) (by decide) hmem
+  have hso := sameOutside_low hwf hm1 (r := 0) rfl (hi := 8) (by native_decide) hmem
   have hc1 : Cm m0 0 s1.data := ⟨Frame.of_block hs.cm.fr hwf hm1 hmid slots_le,
-    fun q hq ↦ (hso q (fun h' ↦ hq (g.stk_in (inRange_mono h' (by decide))))).trans (hs.cm.so q hq)⟩
+    fun q hq ↦ (hso q (fun h' ↦ hq (g.stk_in (inRange_mono h' (by native_decide))))).trans (hs.cm.so q hq)⟩
   have hkeep : ∀ j, 8 ≤ j → j < 288 → s1.data.dmem.get? (off (fb m0) j) =
       s.data.dmem.get? (off (fb m0) j) := by
     intro j hj hj'
     apply hso
     rw [show stackBelow m0 336 = off (fb m0) 0 from (off_zero _).symm,
-      inRange_off_iff (by omega) (by decide)]
+      inRange_off_iff (by omega) (by native_decide)]
     omega
   have hl1 := lanes_keep (fun j hj hj' ↦ hkeep j (by omega) hj') hs.ln
   have hr1 := keepR hm hm1 hk bodyS_some
@@ -177,7 +177,7 @@ private theorem reload (hp : Placed code c0) (g : Geo a rows m0 P)
       rw [off_zero]
       exact hsl2.ovf
     rw [Env.load_of_bytesAt (n := 1) rfl hb]
-    decide
+    native_decide
   have htest : CmpOp.apply .ult .W64 (e.load 0 56 8) (e.load 0 48 8) = false := by
     have hL' := g.len_le
     have hle := g.rowEnd
@@ -190,7 +190,7 @@ private theorem reload (hp : Placed code c0) (g : Geo a rows m0 P)
         then 1#64 else 0#64)) (UnOp.apply (.zext .W8) .W32 (e.load 0 15 1))) 0#64)) = false
     rw [htest, hbyte]
     simp only [Bool.false_eq_true, ↓reduceIte, CmpOp.apply, BinOp.apply, low8_merge, low_ext]
-    decide
+    native_decide
   have ht := pcc hpc3 hcond
   simp only [Bool.false_eq_true, ↓reduceIte] at ht
   refine .done _ ⟨next_pc b27_next ht, ⟨hc3, by rw [hd3]; exact hsl2.nb,

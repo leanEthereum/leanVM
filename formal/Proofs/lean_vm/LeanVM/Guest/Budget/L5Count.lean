@@ -177,8 +177,8 @@ theorem vs_weight_le_deployed (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ
       (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
-  vs_weight_le_vsTs op hμ1 hμ2 (vbgMax_eq.trans_le (by decide))
-    (by rw [Count.vs_frames.2.2.2.2.2.2]; decide) (vkBound_eq.trans_le (by decide))
+  vs_weight_le_vsTs op hμ1 hμ2 (vbgMax_eq.trans_le (by native_decide))
+    (by rw [Count.vs_frames.2.2.2.2.2.2]; native_decide) (vkBound_eq.trans_le (by native_decide))
     h hv hb
 
 theorem iterSum_le {A B : ℕ → ℕ} (h : ∀ i, A i ≤ B i) : ∀ c m, iterSum A c m ≤ iterSum B c m

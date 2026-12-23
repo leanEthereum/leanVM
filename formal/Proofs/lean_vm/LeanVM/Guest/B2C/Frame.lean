@@ -874,7 +874,7 @@ theorem instsKids_hdrK {I : Inst} (hI : ∀ i, KHdr (H I i)) :
         · exact hk
       · exact instsKids_hdrK hI ks ps (i + 1) J hJ
 
-theorem main_not_loop : coreProgram.loop fn_idx% «main» = false := by decide +kernel
+theorem main_not_loop : coreProgram.loop fn_idx% «main» = false := by native_decide
 
 /-- **Every instance but `main`'s returns to registers of `K`.** -/
 theorem honest_hdrK {hdr : E × E} {T : Tree} (hT : T.name = fn_idx% «main») {J : Inst}

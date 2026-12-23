@@ -249,7 +249,7 @@ def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
 def keccakCol : Col := ⟨⟨2, by decide⟩, ⟨0, by decide⟩⟩
 
 /-- The `KECCAK` table has a hundred and thirty-seven columns. -/
-theorem width_keccak : width (opIdx 5) = 137 := by decide +kernel
+theorem width_keccak : width (opIdx 5) = 137 := by native_decide
 
 /-- Input lane `l` of the `KECCAK` table: its column `18 + l`. -/
 def inCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨18 + l, by rw [width_keccak]; omega⟩⟩
@@ -384,7 +384,7 @@ theorem size_blockOf (c : Col) (h : ¬ IsVirtual c) :
   rw [stackOrder_blockOf]
 
 /-- `QKECCAK` is committed. -/
-theorem not_isVirtual_keccakCol : ¬ IsVirtual keccakCol := by decide
+theorem not_isVirtual_keccakCol : ¬ IsVirtual keccakCol := by native_decide
 
 /-- The block of `QKECCAK`. -/
 def keccakBlock : Fin (blocks prog s).n := blockOf keccakCol not_isVirtual_keccakCol
@@ -544,7 +544,7 @@ theorem padding_eq_map_ofK (t : Verifier.Table) : t.padding = (padRowK t).map of
 /-! ### The `KECCAK` padding row, by column -/
 
 /-- `KECCAK_OUT` is column `43`. -/
-theorem keccakOut_eq : Verifier.keccakOut = 43 := by decide +kernel
+theorem keccakOut_eq : Verifier.keccakOut = 43 := by native_decide
 
 /-- The zero state's lanes. -/
 theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
@@ -560,7 +560,7 @@ theorem padRowK_keccak_getD (i : ℕ) (hi : i < 137) :
       if h : 43 ≤ i ∧ i < 79 then
         (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i - 43]'(by omega)
       else 0 := by
-  have hw : (Verifier.tables.getD 5 default).width = 137 := by decide +kernel
+  have hw : (Verifier.tables.getD 5 default).width = 137 := by native_decide
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
   have hn : Verifier.keccakOutputWords = 36 := rfl
   rw [padRowK, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),
@@ -578,7 +578,7 @@ def padRow (j : Fin 9) (i : Fin (width j)) : K :=
 /-- Off the `KECCAK` table, the padding row is zero. -/
 theorem padRow_of_ne_keccak :
     ∀ j : Fin 6, j ≠ 5 → ∀ i : Fin (width (opIdx j)), padRow (opIdx j) i = 0 := by
-  decide +kernel
+  native_decide
 
 /-- The `KECCAK` padding row: the words of Keccak-f[1600] of the zero state at the output words,
 zero elsewhere. -/
@@ -770,7 +770,7 @@ def memTableOf : Air.Flat.Table K :=
 /-- The bytecode block read off the stack: the program's rows, with the finalize counts `BYTECODE_FINAL_COUNTERS`. -/
 def bytecodeTableOf : Air.Flat.Table K :=
   have h64 : 2 ^ prog.logSize < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num)
-    (lt_of_le_of_lt prog.logSize_le (by decide))
+    (lt_of_le_of_lt prog.logSize_le (by native_decide))
   tableOf (bytecodeComponent prog) (bytecodeBlockRowsOf prog s q) (by
     simp only [bytecodeBlockRowsOf, List.mem_ofFn, forall_exists_index]
     rintro _ x rfl
@@ -884,7 +884,7 @@ end WitnessOf
 /-- Admissible sizes fit the `u64` row indices: fewer than `2^64` memory words. -/
 theorem Sizes.Admissible.logMem_lt {prog : LeanIsaProgram} {s : Sizes} (h : s.Admissible prog) :
     s.logMem < 64 :=
-  lt_of_le_of_lt h.2.1 (by decide)
+  lt_of_le_of_lt h.2.1 (by native_decide)
 
 /-- Admissible sizes fit the `u64` row indices: at most `2^64` rows per opcode table. -/
 theorem Sizes.Admissible.rows_le_size {prog : LeanIsaProgram} {s : Sizes} (h : s.Admissible prog)

@@ -37,15 +37,15 @@ theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ Prologue m0 st.data segment)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hn := h.stack.2.1
-  have hs : 368 + eqKernelStack ≤ slotWeightsStack := by decide
+  have hs : 368 + eqKernelStack ≤ slotWeightsStack := by native_decide
   have hnF : 368 ≤ m0.regs.SP.toNat := Nat.le_trans frame_le hn
   have hframe := frame_mapped h.stack frame_le
   have hwf := Bus.wf_env0 h.stack (F := 368) frame_le
   have hentry : Match (Bus.env0 m0 368) entryS m0 := Bus.match_entry h.stack frame_le rfl
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) e0 hwf hentry fun st hm hpc ↦ ?_
-  have hb : Body m0 st.data := Fr.ofPrologue hn frame_le hm hwf rfl (by decide) savedSlots_le
-    (by decide) (by decide)
-  have w64 := Bus.wordAt_write hm (r := 0) (o := 64) (v := .reg .X3) rfl (by decide) (by decide)
+  have hb : Body m0 st.data := Fr.ofPrologue hn frame_le hm hwf rfl (by native_decide) savedSlots_le
+    (by native_decide) (by native_decide)
+  have w64 := Bus.wordAt_write hm (r := 0) (o := 64) (v := .reg .X3) rfl (by native_decide) (by native_decide)
   have x0 : st.data.regs.X0 = m0.regs.X0 := UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)
   have x1 : st.data.regs.X1.toNat = 1 := by
     rw [show st.data.regs.X1 = m0.regs.X1 from UInt64.toBitVec_inj.mp (hm.regs .X1 _ rfl), h.segLen]
@@ -54,12 +54,12 @@ theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
   have r22 : st.data.regs.X22.toBitVec = rowA m0 := hm.regs .X22 _ rfl
   have r20 : st.data.regs.X20.toBitVec = wA m0 := hm.regs .X20 _ rfl
   have r23 : st.data.regs.X23 = m0.regs.X4 := UInt64.toBitVec_inj.mp (hm.regs .X23 _ rfl)
-  have ss := hb.stackOk h.stack (by decide) hs
+  have ss := hb.stackOk h.stack (by native_decide) hs
   have segOk : Region.Ok m0.dmem (ewsRegion (segA m0) 1) := Areas.ok h.areas (Or.inr (by simp))
   have segApart : Apart (segA m0) 24 (stackBelow m0 slotWeightsStack) slotWeightsStack :=
     (Areas.stack_rs h.areas (r := ewsRegion (segA m0) 1) (by simp)).symm
   have fo : NoWrap (fb m0) 368 := base_noWrap hnF
-  have eo : NoWrap (localAddr m0 80) 48 := NativeRustcVm.NoWrap.sub fo (by decide)
+  have eo : NoWrap (localAddr m0 80) 48 := NativeRustcVm.NoWrap.sub fo (by native_decide)
   have ea : Apart (stackBelow st.data eqKernelStack) eqKernelStack (fb m0) 368 := by
     have hbnd := Nat.le_trans hs hn
     unfold Apart
@@ -68,7 +68,7 @@ theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
   have f80 : (localAddr m0 80).toNat = (fb m0).toNat + 80 :=
     NativeRustcVm.toNat_add_ofNat (by unfold NoWrap at fo; omega)
   have eqPre : EqKernelPre st.data := by
-    refine ⟨ss, by rw [x1]; decide, ?_, ?_, ?_⟩
+    refine ⟨ss, by rw [x1]; native_decide, ?_, ?_, ?_⟩
     · unfold SliceOk Readable OffStack
       rw [x0, x1]
       exact ⟨⟨fun i hi ↦ hb.kept _ (segOk.1 i hi), segOk.2⟩, hb.apart hn segApart hs⟩
@@ -89,7 +89,7 @@ theorem prologue (hp : Placed code k) (h : Context m0 segment weights slots)
   have hp0 : st.pc = Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel ∧
       retOf st.data = Host.addrOf (k + b1Offset) := by
     simpa only [PcOk, Nat.add_assoc, b0_next] using hpc
-  refine Fr.leafIn hb hn hs (lo := 80) (n := 48) (by decide) (by decide) (by decide)
+  refine Fr.leafIn hb hn hs (lo := 80) (n := 48) (by native_decide) (by native_decide) (by native_decide)
     (fun q hr ↦ NativeRustcVm.Apart.not_inRange (row_apart h) (row_ok h).2 fo hr)
     heq hp0 eqPre (fun m' hq ↦ ⟨?_, hq.2.2⟩) (fun m' hb' hq hk ↦ .done _ ?_)
   · apply NativeRustcVm.SameOutside.mono hq.2.1

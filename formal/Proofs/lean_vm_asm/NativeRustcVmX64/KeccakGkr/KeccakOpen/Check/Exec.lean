@@ -60,49 +60,49 @@ theorem check_ok37 : CheckMiddle (after b37 claimS)
       (.rdx, .ite muLt (.bin .add .W64 (.lit 32) (word 128)) (.lit 8)),
       (.rcx, .ite muLt (.load 1 24 8) (.lit 0)), (.r8, word 224), (.r9, .lit 4),
       (.rbx, loc 144), (.r12, word 224), (.r15, .reg .r15)] := by
-  rw [after_eq check_run37]; decide
+  rw [after_eq check_run37]; native_decide
 
 theorem check_ok38 : CheckMiddle (after b38 checkS)
     [(.rdi, loc 16), (.rsi, word 88), (.rdx, word 96), (.rcx, .reg .r15), (.r8, word 96),
       (.r14, loc 16), (.rbx, .reg .rbx), (.r12, .reg .r12)] := by
-  rw [after_eq check_run38]; decide
+  rw [after_eq check_run38]; native_decide
 
 theorem check_ok39 : CheckMiddle (after b39 checkS)
     [(.rdi, loc 344), (.rsi, .reg .rbx), (.rdx, .reg .r14), (.r15, loc 344), (.r12, .reg .r12)] := by
-  rw [after_eq check_run39]; decide
+  rw [after_eq check_run39]; native_decide
 
 theorem check_ok40 : CheckMiddle (after b40 checkS)
     [(.rdi, loc 368), (.rsi, word 240), (.rdx, word 136), (.rcx, .reg .r12), (.r8, word 136),
       (.rbx, loc 368), (.r15, .reg .r15)] := by
-  rw [after_eq check_run40]; decide
+  rw [after_eq check_run40]; native_decide
 
 theorem check_ok41 : CheckMiddle (after b41 checkS)
     [(.rdi, loc 16), (.rsi, word 168), (.rdx, .lit 64), (.rcx, word 216), (.r8, .lit 64),
       (.r14, loc 16), (.r12, word 216), (.r15, .reg .r15), (.rbx, .reg .rbx)] := by
-  rw [after_eq check_run41]; decide
+  rw [after_eq check_run41]; native_decide
 
 theorem check_ok42 : CheckMiddle (after b42 checkS)
     [(.rdi, loc 296), (.rsi, .reg .r15), (.rdx, .reg .r14), (.r12, .reg .r12), (.rbx, .reg .rbx)] := by
-  rw [after_eq check_run42]; decide
+  rw [after_eq check_run42]; native_decide
 
 theorem check_ok43 : CheckMiddle (after b43 checkS)
     [(.rdi, loc 144), (.rsi, .reg .rbx), (.rdx, loc 248), (.r14, loc 144), (.r12, .reg .r12)] := by
-  rw [after_eq check_run43]; decide
+  rw [after_eq check_run43]; native_decide
 
 theorem check_ok44 : CheckMiddle (after b44 checkS)
     [(.rdi, loc 16), (.rsi, word 48), (.rdx, .lit 64), (.rcx, .reg .r12), (.r8, .lit 64),
       (.rbx, loc 16), (.r14, .reg .r14)] := by
-  rw [after_eq check_run44]; decide
+  rw [after_eq check_run44]; native_decide
 
 theorem check_ok45 : CheckMiddle (after b45 checkS)
     [(.rdi, loc 320), (.rsi, .reg .r14), (.rdx, .reg .rbx)] := by
-  rw [after_eq check_run45]; decide
+  rw [after_eq check_run45]; native_decide
 
 theorem check_ok46 : MidOk F 8 slots (after b46 checkS) = true ∧
     (after b46 checkS).mem = [] ∧ (after b46 checkS).reg .rax = some
       (.bin .merge .W8 (.bin .xor .W64 (.bin .xor .W64 (word 320) (word 296)) (.reg .rbp))
         (.ite checkCond (.lit 1) (.lit 0))) := by
-  rw [after_eq check_run46]; decide
+  rw [after_eq check_run46]; native_decide
 
 end
 

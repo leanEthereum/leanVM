@@ -74,14 +74,14 @@ theorem BodyRuns.put {D₁ : ℕ → Prop} {s₁ : State} {R g c pcEnd : ℕ} {v
     have hhp₂ : s₂.m rHP = s₁.m rHP := by rw [hm₂]; rfl
     have he : Extends D₁ D₁ s₁.m s₂.m := by
       rw [hm₂]
-      exact (Extends.update_reg (by decide) h₁.noReg).trans
-        (Extends.update_reg (by decide) h₁.noReg)
+      exact (Extends.update_reg (by native_decide) h₁.noReg).trans
+        (Extends.update_reg (by native_decide) h₁.noReg)
     refine ⟨s₂, D₁, ⟨hsteps.trans h₂.steps, by have := h₂.cost_le; omega,
       h₂.input_eq.trans hin, h₂.output_eq.trans hout⟩, by omega, ?_, hext.trans he,
       fun x hx hx' ↦ .inr (hnew x hx hx'), ?_, by rw [hfp₂, hfp], by omega, by omega,
       fun x hx ↦ ?_⟩
     · exact (h₁.update_reg (s' := { s₁ with m := Function.update s₁.m rT rRes }) rfl
-        (by decide) (by decide)).update_reg hm₂ (by decide) (by decide)
+        (by native_decide) (by native_decide)).update_reg hm₂ (by native_decide) (by native_decide)
     · show ValRep L D₁ s₂.m (s₂.m rRes) v
       have : s₂.m rRes = s₁.m R := by rw [hm₂, Function.update_self]
       rw [this]; exact hv.mono he
@@ -100,22 +100,22 @@ theorem BodyRuns.put {D₁ : ℕ → Prop} {s₁ : State} {R g c pcEnd : ℕ} {v
     have hT : rT ≠ x := by unfold rT; unfold regEnd at hreg; omega
     have hfp₂ : s₂.m rFP = s₁.m rFP := by
       rw [hm₂, Function.update_of_ne (by unfold rFP; unfold regEnd at hreg; omega),
-        Function.update_of_ne (by decide)]
+        Function.update_of_ne (by native_decide)]
     have hhp₂ : s₂.m rHP = s₁.m rHP := by
       rw [hm₂, Function.update_of_ne (by unfold rHP; unfold regEnd at hreg; omega),
-        Function.update_of_ne (by decide)]
+        Function.update_of_ne (by native_decide)]
     have he : Extends D₁ (fun y ↦ D₁ y ∨ y = x) s₁.m s₂.m := by
       rw [hm₂]
-      exact (Extends.update_reg (by decide) h₁.noReg).trans (Extends.update_fresh hfree)
+      exact (Extends.update_reg (by native_decide) h₁.noReg).trans (Extends.update_fresh hfree)
     have hinv₁ : Inv L D₁ { s₁ with m := Function.update s₁.m rT x } Hmax :=
-      h₁.update_reg rfl (by decide) (by decide)
+      h₁.update_reg rfl (by native_decide) (by native_decide)
     refine ⟨s₂, fun y ↦ D₁ y ∨ y = x, ⟨hsteps.trans h₂.steps, by have := h₂.cost_le; omega,
       h₂.input_eq.trans hin, h₂.output_eq.trans hout⟩, by omega, ?_, hext.trans he,
       fun y hy hy' ↦ ?_, ?_, by rw [hfp₂, hfp], by omega, by omega, fun y hy ↦ ?_⟩
     · refine hinv₁.write_freeze hm₂ hreg ?_ ?_
       · exact hfree
       · show Function.update s₁.m rT x rHP > x
-        rw [Function.update_of_ne (by decide)]; omega
+        rw [Function.update_of_ne (by native_decide)]; omega
     · rcases hy with hy | rfl
       · exact .inr (hnew y hy hy')
       · exact .inl ⟨off, rfl, rfl⟩
@@ -137,12 +137,12 @@ theorem BodyRuns.regs {c q R : ℕ} {v : MachineValue} (pre : BodyPre L Hmax a D
   have he : Extends D D s.m s₁.m := .of_eq fun x hx ↦ hm x (.inr (pre.inv.noReg x hx))
   have hinv : Inv L D s₁ Hmax := pre.inv.of_kept fun x hx ↦ hm x (by
     rcases hx with h | h | h | h
-    · exact .inl (by rw [h]; decide)
-    · exact .inl (by rw [h]; decide)
-    · exact .inl (by rw [h]; decide)
+    · exact .inl (by rw [h]; native_decide)
+    · exact .inl (by rw [h]; native_decide)
+    · exact .inl (by rw [h]; native_decide)
     · exact .inr (pre.inv.noReg x h))
-  have hfp : s₁.m rFP = s.m rFP := hm _ (.inl (by decide))
-  have hhp : s₁.m rHP = s.m rHP := hm _ (.inl (by decide))
+  have hfp : s₁.m rFP = s.m rFP := hm _ (.inl (by native_decide))
+  have hhp : s₁.m rHP = s.m rHP := hm _ (.inl (by native_decide))
   exact BodyRuns.put pre hR hst hin hout (hpc ▸ hc) (by omega) hinv he
     (fun x hx hx' ↦ absurd hx hx') hfp hhp.ge (by omega) (fun x hx ↦ hm x (.inr (by omega)))
     (hv.mono he) (by omega)
@@ -166,9 +166,9 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
     rcases hx with hx | hx
     · exact hm x (.inl hx) (.inl (by unfold rT at hx; unfold regEnd at hrh; omega))
     · exact hm x (.inr hx.1) (.inl hx.2)
-  have hhp₁ : s₁.m rHP = s.m rHP := hm₁ _ (.inl (by decide))
-  have hfp₁ : s₁.m rFP = s.m rFP := hm₁ _ (.inl (by decide))
-  have hz₁ : s₁.m rZero = 0 := (hm₁ _ (.inl (by decide))).trans pre.inv.zero
+  have hhp₁ : s₁.m rHP = s.m rHP := hm₁ _ (.inl (by native_decide))
+  have hfp₁ : s₁.m rFP = s.m rFP := hm₁ _ (.inl (by native_decide))
+  have hz₁ : s₁.m rZero = 0 := (hm₁ _ (.inl (by native_decide))).trans pre.inv.zero
   have hpoolc : ∀ off, dest = .slot off → s₁.m (L.poolBase + off) = off := fun off h ↦ by
     have hpool := (pre.dest off h).2.2.2
     rw [hm₁ _ (.inr (hD _ (pre.inv.static.1 off hpool).1))]
@@ -186,7 +186,7 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
       exact .inr ⟨off, rfl, rfl, h₁, h₂, h₃⟩
   have hWr : W ≠ rT ∧ W ≠ rHP ∧ W ≠ rZero ∧ W ≠ rOne ∧ W ≠ rFP := by
     rcases hWp with ⟨-, h⟩ | ⟨-, -, -, h, -⟩
-    · rw [h]; decide
+    · rw [h]; native_decide
     · simp only [rT, rHP, rZero, rOne, rFP, regEnd] at *; omega
   have hread : ∀ x, x ≠ rT → x ≠ W → x ≠ rHP → s₃.m x = s₁.m x := fun x h₁ h₂ h₃ ↦ by
     rw [hm₃, Function.update_of_ne h₃, Function.update_of_ne h₂, Function.update_of_ne h₁]
@@ -196,7 +196,7 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
   have hDW : ∀ x, D x → x ≠ W := fun x hx e ↦ by
     subst e
     rcases hWp with ⟨-, h⟩ | ⟨-, -, -, -, -, h⟩
-    · have := (hD _ hx).1; rw [h] at this; exact absurd this (by decide)
+    · have := (hD _ hx).1; rw [h] at this; exact absurd this (by native_decide)
     · exact h hx
   have hregs : ∀ x, regEnd ≤ x → x ≠ rT ∧ x ≠ rHP := fun x hx ↦ by
     simp only [rT, rHP, regEnd] at *; omega
@@ -207,10 +207,10 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
   have hinv₀ : Inv L D s₃ Hmax := pre.inv.congr
     (fun x hx ↦ by
       rcases hx with rfl | rfl | hx
-      · rw [hread _ (by decide) (Ne.symm hWr.2.2.1) (by decide)]
-        exact hm₁ _ (.inl (by decide))
-      · rw [hread _ (by decide) (Ne.symm hWr.2.2.2.1) (by decide)]
-        exact hm₁ _ (.inl (by decide))
+      · rw [hread _ (by native_decide) (Ne.symm hWr.2.2.1) (by native_decide)]
+        exact hm₁ _ (.inl (by native_decide))
+      · rw [hread _ (by native_decide) (Ne.symm hWr.2.2.2.1) (by native_decide)]
+        exact hm₁ _ (.inl (by native_decide))
       · exact hkeep x hx)
     (by rw [hrH]; omega) (by rw [hrH]; omega)
   have hinv : Inv L D' s₃ Hmax := hinv₀.extend (fun x hx ↦ .inl (.inl hx)) fun x hx ↦ by
@@ -244,7 +244,7 @@ theorem BodyRuns.alloc {c q n X : ℕ} {v : MachineValue} (pre : BodyPre L Hmax 
     · subst h
       refine ⟨.inr ⟨off, rfl, hW.symm⟩, ?_⟩
       rw [← hW, hrW]; exact hv'
-  · rw [hread _ (by decide) (Ne.symm hWr.2.2.2.2) (by decide)]
+  · rw [hread _ (by native_decide) (Ne.symm hWr.2.2.2.2) (by native_decide)]
     exact hfp₁
   · have hrH' := pre.regEnd_le
     rw [hread x (hregs x (by omega)).1 (hWlt x (by omega)).symm (hregs x (by omega)).2]
@@ -297,8 +297,8 @@ theorem RunsS.prim {P : MachineProgram} {env : List MachineValue} {d d' : Dict}
     (fun off h ↦ by have := slotsA off h; omega) limbs_heapTop
   have hpcF : sF.pc = pc + ra.1.length + (fetchAllI (layoutOf P) ra.2.1).length := by rw [pcF, pcA]
   rw [← hpcF] at hcB
-  have hfpF : sF.m rFP = fp := (keepF _ (.inl (by decide))).trans hfpA
-  have hhpF : sF.m rHP = sA.m rHP := keepF _ (.inl (by decide))
+  have hfpF : sF.m rFP = fp := (keepF _ (.inl (by native_decide))).trans hfpA
+  have hhpF : sF.m rHP = sA.m rHP := keepF _ (.inl (by native_decide))
   have hfr0 := hfr.inHeap
   have pre : BodyPre (layoutOf P) (heapCap - 1) A DA sF dest :=
     { inv := invA'.of_regs keepF

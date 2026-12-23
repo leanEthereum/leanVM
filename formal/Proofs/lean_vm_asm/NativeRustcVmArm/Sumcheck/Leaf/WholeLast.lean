@@ -26,7 +26,7 @@ private theorem wordZero {i : Nat} (hi : i < width r) (hz : i < r.zeros) : word 
 private theorem fullSkip16 {d : MachineData} (s : FullRegs m r P n d) (hW : width r ≤ 64)
     (hn : n < nBlocks r) :
     (skipWord (.reg .X20)).eval (frameEnv m d 352 []) = decide (17 * n + 16 < r.zeros) := by
-  have hlt : 17 * n + 16 < width r := indexInBlock hn (by decide)
+  have hlt : 17 * n + 16 < width r := indexInBlock hn (by native_decide)
   have hz : r.zeros < 2 ^ 64 := by change r.zeros + r.row ≤ 64 at hW; omega
   have hIdx : (Sym.reg .X20).eval (frameEnv m d 352 []) = BitVec.ofNat 64 (17 * n + 16) :=
     s .X20 (by simp [fullKept])
@@ -54,7 +54,7 @@ private theorem permuteFull (hp : Placed code c) (h : StackOk m keccak256WordsLe
   have s' := s.keep hb' hR hmW
   have h0' : st'.data.regs.X0.toBitVec = lb m := hm'.regs .X0 _ h0
   refine callKf h hc hkf hpc' hb' h0' hL' fun st'' hpc'' hb'' hL'' hsv hmem ↦ ?_
-  have hcs : ∀ x ∈ fullKept, calleeSaved x = true := by decide
+  have hcs : ∀ x ∈ fullKept, calleeSaved x = true := by native_decide
   have s'' := s'.keep hb'' (fun x hx ↦ hsv.1 x (hcs x hx)) (fun o ho ↦ hmem o (Or.inl ho) (by omega))
   have hpc85 : st''.pc = Host.addrOf (c + b85Offset) := by rw [hpc'', Nat.add_assoc, b84_next]
   rw [prefixRate] at hL''
@@ -68,7 +68,7 @@ private theorem select16 (hp : Placed code c) (h : StackOk m keccak256WordsLeafS
       LanesAt st'.data.dmem m (fullPrefix m r n 16) →
       st'.data.regs.X8.toBitVec = (word r (k m) (17 * n + 16)).toBitVec →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  have hi : 17 * n + 16 < width r := indexInBlock hn (by decide)
+  have hi : 17 * n + 16 < width r := indexInBlock hn (by native_decide)
   by_cases hz : 17 * n + 16 < r.zeros
   · simp only [hz, ↓reduceIte] at hpc
     refine runFullQuiet h s (infix_of b83_in_code (by simp [b83]) hp) hpc exit_b83
@@ -143,7 +143,7 @@ private theorem lastFullLanes (hp : Placed code c) (h : StackOk m keccak256Words
   obtain ⟨_, row⟩ := g.ra
   have hW : width r ≤ 64 := row.width_le
   have hSkip := fullSkip s.regs hW hn (by decide : 15 ≤ 16)
-  have hlt : 17 * n + 15 < width r := indexInBlock hn (by decide)
+  have hlt : 17 * n + 15 < width r := indexInBlock hn (by native_decide)
   refine runFullGate h (by decide : 15 ≤ 16) s hL (infix_of b146_in_code (by simp [b146]) hp)
     hpc exit_b146 ok_b146.1 ok_b146.2.1 (fun hf ↦ by omega)
     (fun _ ↦ ok_b146.2.2.1) (fun _ ↦ ok_b146.2.2.2) (fun _ ↦ hv) fun st' hp' s' hL' ↦ ?_
@@ -153,7 +153,7 @@ private theorem lastFullLanes (hp : Placed code c) (h : StackOk m keccak256Words
     have hv0 : (Sym.load 0 176 8).eval (frameEnv m st'.data 352 []) =
         (fullPrefix m r n 15 15 ^^^ word r (k m) (17 * n + 15)).toBitVec := by
       rw [wordZero hlt hz, UInt64.xor_zero]
-      exact laneLoad (j := 15) (by decide) hL'
+      exact laneLoad (j := 15) (by native_decide) hL'
     refine afterLastGate hp h g hn s' hL' (infix_of b150_in_code (by simp [b150]) hp) hp150 exit_b150
       ok_b150.1 ok_b150.2.1 ok_b150.2.2 hv0 ?_ cont
     intro st'' hp'' s'' hL'' k'
@@ -176,7 +176,7 @@ private theorem lastFullLanes (hp : Placed code c) (h : StackOk m keccak256Words
     refine afterLastGate hp h g hn s3 hL3 hiT hp3 exit_test16 ok_test16.1 ok_test16.2.1 ok_test16.2.2
       (laneValue_eval (by decide : 15 < 25) hx hL3) ?_ cont
     intro st4 hp4 s4 hL4 k'
-    have hnext : b148Offset + read15.length + test16.length = b149Offset := by decide
+    have hnext : b148Offset + read15.length + test16.length = b149Offset := by native_decide
     have hp149 : st4.pc = Host.addrOf (c + b149Offset) := by
       rw [hp4, Nat.add_assoc c b148Offset, Nat.add_assoc c, hnext]
     refine runFullQuiet h s4 (infix_of b149_in_code (by simp [b149]) hp) hp149 exit_b149

@@ -39,13 +39,13 @@ abbrev slotOff (m0 : MachineData) (o : Nat) : Nat := formBufBytes * (3 * o + m0.
 theorem slot_within (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     slotOff m0 o + formBufBytes ≤ formsBytes := by
   have hs := h.side
-  rw [slotOff, formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]
+  rw [slotOff, formsBytes, nTables_eq_six, show formBufBytes = 7912 by native_decide]
   omega
 
 theorem slot_ok (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     InOk m0 (off m0.regs.X1.toBitVec (slotOff m0 o)) formBufBytes N :=
   InOk.sub ((h.outputOk (m0.regs.X1.toBitVec, formsBytes) (by simp [written])).1)
-    (slot_within h ho) (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by decide)) (slot_within h ho))
+    (slot_within h ho) (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (by native_decide)) (slot_within h ho))
 
 /-- Writes to that slot belong to the forms output, not the scratch output. -/
 theorem slot_out (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) {q : BitVec 64}
@@ -82,7 +82,7 @@ theorem table_word (h : Pre L rows bl Fm SL m0) {m : MachineData}
     (hfr : Fr m0 F N slots keep (outs m0) m) {o c : Nat} (ho : o < 6) (hc : c < 4) :
     NativeRustcVm.wordOf m.dmem (off (rodataAddr .tables) (32 * o + 8 * c)) =
       NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (4 * o + c) 0 := by
-  have hR := callee_rodata h hfr (N' := 0) (by decide)
+  have hR := callee_rodata h hfr (N' := 0) (by native_decide)
   have hb := (hR .tables).1
   rw [NativeRustcVmArm.Tables.TableTerms.tables_bytes] at hb
   have hw : NativeRustcVm.WordsAt m.dmem (rodataAddr .tables)
@@ -140,7 +140,7 @@ theorem St.addScaledCall (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.len
   have hap : Apart m0.regs.X1.toBitVec formsBytes m0.regs.X2.toBitVec formBufBytes := by
     have ht := (List.pairwise_cons.mp h.outputApart).2
     exact (List.pairwise_cons.mp ht).1 (m0.regs.X2.toBitVec, formBufBytes) (by simp)
-  refine St.call h hst le_as (lo := 0) (n := 0) (by decide) hD (has f other) hpc hpre ?_
+  refine St.call h hst le_as (lo := 0) (n := 0) (by native_decide) hD (has f other) hpc hpre ?_
     fun m' hm' hq _ ↦ ?_
   · intro m' hq
     have hc : Changes st.data m' formBufAddScaledStack dst formBufBytes := by
@@ -155,7 +155,7 @@ theorem St.addScaledCall (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.len
     rw [NativeRustcVm.ewOf_of_ewAt hsel, ite_eq_left hfit, h0] at hr
     have hstack := Bus.Fr.offStack hst.fr h.stack hforms.2 le_as
     have hstackScratch := Bus.Fr.offStack hst.fr h.stack hs.2 le_as
-    have hnstack := Bus.stack_noWrap (hst.fr.stackOk h.stack (by decide) le_as)
+    have hnstack := Bus.stack_noWrap (hst.fr.stackOk h.stack (by native_decide) le_as)
     have hg' := NativeRustcVm.Tables.FormBufAt.of_same hg (Same.of_sameOutside hc fun i hi hq' ↦ by
       rcases hq' with hq' | hq'
       · exact not_inRange_of_apart (NativeRustcVm.Apart.symm hap) hs.1.2 hforms.1.2 hi

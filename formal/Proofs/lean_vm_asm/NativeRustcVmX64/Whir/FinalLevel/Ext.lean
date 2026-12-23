@@ -84,7 +84,7 @@ theorem workSlice {d : MachineData} (hf : Fr m0 0 d) {N j n : Nat}
     (hle : 2256 + N ≤ finalLevelStack) (hstart : j < whirBytes) (hj : j + n ≤ whirBytes) :
     WhirIn d (off (pA m0) j) n N := by
   have g := c.geo
-  have hp := c.whirOut (c.at_call (by decide) hf) hle c.pout
+  have hp := c.whirOut (c.at_call (by native_decide) hf) hle c.pout
   have hn := NativeRustcVm.NoWrap.sub hp.1.2.1 hj
   have hm := NativeRustcVm.Mapped.sub hp.1.1 hj
   have he := NativeRustcVm.toNat_add_ofNat (a := pA m0) (i := j) (by unfold whirBytes at hstart; have := g.pW; omega)
@@ -119,7 +119,7 @@ theorem workCall {d d' : MachineData} (hf : Fr m0 0 d) {N j n : Nat}
     (hle : 2256 + N ≤ finalLevelStack) (hj : j + n ≤ 2208)
     (hs : Changes d d' N (loc m0 j) n) :
     NativeRustcVm.Layout.Same d.dmem d'.dmem (pA m0) whirBytes :=
-  c.same_call (o := 0) (by decide) hf hle hs c.geo.pW
+  c.same_call (o := 0) (by native_decide) hf hle hs c.geo.pW
     (c.geo.pS.imp_right (fun h ↦ by omega)) (fun i hi hq ↦ by
       obtain ⟨j', hj', he⟩ := NativeRustcVm.InRange.exists hq
       have hx : outs m0 (pA m0 + BitVec.ofNat 64 i) :=
@@ -160,14 +160,14 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hat := c.at_call (o := 0) (by omega) hf
-  have hle : 2256 + bufEWExtendStack ≤ finalLevelStack := by decide
+  have hle : 2256 + bufEWExtendStack ≤ finalLevelStack := by native_decide
   have hbin := c.inLoc (o := 0) (by omega) hf hle (j := j) (n := 728) (by omega) (by omega)
   have hlx : xs.length ≤ 30 := hbuf.1
   have hw : (NativeRustcVm.wordOf st.data.dmem (loc m0 j)).toNat = xs.length := by
     rw [NativeRustcVm.wordOf_of_wordAt hbuf.2.1, Nat.toUInt64, UInt64.toNat_ofNat',
       Nat.mod_eq_of_lt (by omega)]
   have hpre : BufEWExtendPre 30 st.data := by
-    refine ⟨(c.sctx (by decide)).stackOk hat hle, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(c.sctx (by native_decide)).stackOk hat hle, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (NativeRustcVm.wordOf st.data.dmem (reg st.data .rdi)).toNat ≤ 30
       rw [hdi, hw]; exact hlx
     · show Readable st.data (reg st.data .rdi) (8 + 24 * 30)

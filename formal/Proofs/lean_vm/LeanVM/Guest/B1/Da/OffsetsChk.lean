@@ -15,15 +15,15 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem off_ok : offOk fn% «da_column_offsets» = true := by decide +kernel
+theorem off_ok : offOk fn% «da_column_offsets» = true := by native_decide
 
 theorem offLoop_ok : ∀ b < 7, offLoopOk (coreProgram.getD (idx% «da_column_offsets_loop0» + b)
     default) b = true := by
-  decide +kernel
+  native_decide
 
 theorem offLoop_idx : ∀ b < 7, coreProgram.find? (offLoopName b) =
     some (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default) :=
-  find_run (by decide +kernel)
+  find_run (by native_decide)
 
 end
 end LeanVM.Guest.B1.Da

@@ -55,7 +55,7 @@ def xHi : ℕ := val% «main_loop2» "s5#0"
 noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>
   if v.path = [] ∧ v.tag = 0 ∧ xLo ≤ v.idx ∧ v.idx < xHi then xMap.sig ρ v else σ v
 
-theorem x_signer_mem : (xSigner.idx, XName.signer) ∈ xPreOwners := by decide +kernel
+theorem x_signer_mem : (xSigner.idx, XName.signer) ∈ xPreOwners := by native_decide
 
 /-- **`verify_lean_xmss` is complete, given names satisfying its commands**: with the pointer's word
 the claim's, the statements hold of `xPatch σ ρ`, which changes `σ` only on
@@ -76,7 +76,7 @@ theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName 
     simp only [xValOkN, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.beq_eq, Nat.ble_eq,
       Nat.blt_eq] at hok
     obtain ⟨⟨rfl, rfl⟩, rfl | ⟨h3, h4⟩⟩ := hok
-    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hsg]
+    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by native_decide), ← hsg]
       exact xmss_sig_pre _ x_signer_mem
     · rw [xPatch, ite_eq_left ⟨rfl, rfl, h3, h4⟩]
 
@@ -118,7 +118,7 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonestA
     · have hb := xdByte_lt (pk := pk) (e := e) (m := m) (sig := sig) g
       refine ⟨by rw [hselG g hg]; exact hb, by rw [hselG g hg]; omega, ?_⟩
       rw [hselG g hg, hgrp g hg, gen_pow_eq_ofK]
-    · have hw' : e.val / 2 ^ (8 * w) % 256 < 256 := Nat.mod_lt _ (by decide)
+    · have hw' : e.val / 2 ^ (8 * w) % 256 < 256 := Nat.mod_lt _ (by native_decide)
       have e' : sel (.n (xvWin + w)) = e.val / 2 ^ (8 * w) % 256 := by
         rw [hsel]; dsimp only; rw [hwin w hw, xc_logG_gen_pow_256 hw']
       refine ⟨by rw [e']; exact hw', by rw [e']; omega, ?_⟩

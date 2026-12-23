@@ -66,25 +66,25 @@ sym_block run_b3_3 := exec b3 (pushS 3)
 sym_block run_b4 := exec b4 exitS
 
 public theorem ok_b0 : ∃ x, exec b0 entryS = some (after b0 entryS, x) ∧ B0Ok (after b0 entryS) x :=
-  ⟨_, run_b0.trans (by rw [after_eq run_b0]), by rw [after_eq run_b0]; decide +kernel⟩
+  ⟨_, run_b0.trans (by rw [after_eq run_b0]), by rw [after_eq run_b0]; native_decide⟩
 public theorem ok_b1 : MidOk slots (after b1 callS) = true ∧ (after b1 callS).mem = [] ∧
     (after b1 callS).reg .X0 = some (.reg .X19) ∧ (after b1 callS).reg .X19 = some (.reg .X19) ∧
     (after b1 callS).reg .X20 = some (.reg .X20) ∧ (after b1 callS).reg .X21 = some (.reg .X21) := by
-  decide +kernel
+  native_decide
 public theorem ok_b2 : MidOk slots (after b2 reloadS) = true ∧ (after b2 reloadS).mem = [] ∧
     (after b2 reloadS).reg .X8 = some (.load 1 328 8) ∧
     (after b2 reloadS).reg .X19 = some (.ptr 1 0) ∧ (after b2 reloadS).reg .X20 = some (.reg .X20) ∧
     (after b2 reloadS).reg .X21 = some (.reg .X21) := by
-  decide +kernel
+  native_decide
 public theorem run_b3 : ∀ n < 4, exec b3 (pushS n) = some (after b3 (pushS n), .fall) ∧
     PushOk n (after b3 (pushS n)) := by
   intro n hn
   match n, hn with
-  | 0, _ => exact ⟨run_b3_0.trans (by rw [after_eq run_b3_0]), by rw [after_eq run_b3_0]; decide +kernel⟩
-  | 1, _ => exact ⟨run_b3_1.trans (by rw [after_eq run_b3_1]), by rw [after_eq run_b3_1]; decide +kernel⟩
-  | 2, _ => exact ⟨run_b3_2.trans (by rw [after_eq run_b3_2]), by rw [after_eq run_b3_2]; decide +kernel⟩
-  | 3, _ => exact ⟨run_b3_3.trans (by rw [after_eq run_b3_3]), by rw [after_eq run_b3_3]; decide +kernel⟩
+  | 0, _ => exact ⟨run_b3_0.trans (by rw [after_eq run_b3_0]), by rw [after_eq run_b3_0]; native_decide⟩
+  | 1, _ => exact ⟨run_b3_1.trans (by rw [after_eq run_b3_1]), by rw [after_eq run_b3_1]; native_decide⟩
+  | 2, _ => exact ⟨run_b3_2.trans (by rw [after_eq run_b3_2]), by rw [after_eq run_b3_2]; native_decide⟩
+  | 3, _ => exact ⟨run_b3_3.trans (by rw [after_eq run_b3_3]), by rw [after_eq run_b3_3]; native_decide⟩
 public theorem ok_b4 : EpiOk 32 slots (after b4 exitS) = true ∧ (after b4 exitS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Transcript.Absorb

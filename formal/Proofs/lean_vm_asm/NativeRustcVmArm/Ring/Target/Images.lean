@@ -17,25 +17,25 @@ theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : 
       (st.pc = Host.addrOf (k+b1Offset) ∧ i+1 < 64 ∧ Inv m0 (i+1) st.data) ∨
       (st.pc = Host.addrOf (k+b3Offset) ∧ EvalCtx m0 st.data)) ⟨m, Host.addrOf (k+b2Offset)⟩ := by
   let env := Env.ofMachine m [(atF m0 1584,24),(atF m0 (48+24*i),24)]
-  have a0 := (h.argF b.fr (lo := 1584) (n := 24) (N := 0) (by decide) (by decide)).1
-  have a1 := (h.argF b.fr (lo := 48+24*i) (n := 24) (N := 0) (by omega) (by decide)).1
+  have a0 := (h.argF b.fr (lo := 1584) (n := 24) (N := 0) (by native_decide) (by native_decide)).1
+  have a1 := (h.argF b.fr (lo := 48+24*i) (n := 24) (N := 0) (by omega) (by native_decide)).1
   have hwf : env.WF := Env.wf_of ⟨a0, a1, trivial⟩ (List.pairwise_pair.mpr
-    (apart_frame_range h (a := 1584) (n := 24) (b := 48+24*i) (k := 24) (by decide) (by omega) (.inr (by omega))))
+    (apart_frame_range h (a := 1584) (n := 24) (b := 48+24*i) (k := 24) (by native_decide) (by omega) (.inr (by omega))))
   have hm : Match env storeS m :=
-    match_ofMachine ⟨rfl, fun _ ↦ by rw [h.atF_nat (by decide)]; have := h.st.1; omega,
+    match_ofMachine ⟨rfl, fun _ ↦ by rw [h.atF_nat (by native_decide)]; have := h.st.1; omega,
       rfl, fun he ↦ False.elim (by contradiction), trivial⟩
       (by
         rw [b.fr.sp]
         change fb m0 = fb m0 + 1584#64 + BitVec.ofInt 64 (-1584)
-        rw [BitVec.add_assoc, show (1584#64 + BitVec.ofInt 64 (-1584)) = 0#64 by decide, BitVec.add_zero])
+        rw [BitVec.add_assoc, show (1584#64 + BitVec.ofInt 64 (-1584)) = 0#64 by native_decide, BitVec.add_zero])
       trivial trivial trivial
       ⟨by simp [Sym.eval, BinOp.apply, Env.ofMachine_regs, b.x24, b.x23, NativeRustcVm.addr_add_add], trivial⟩
-  refine exec_then (hb b2_in_code (by decide) hp) run_b2 hwf hm fun st hm' hpc ↦ ?_
+  refine exec_then (hb b2_in_code (by native_decide) hp) run_b2 hwf hm fun st hm' hpc ↦ ?_
   have wins {S : SState} (hm : S.mem = [⟨1,16,8,.load 0 16 8⟩,⟨1,8,8,.load 0 8 8⟩,
       ⟨1,0,8,.load 0 0 8⟩]) {q : BitVec 64} (hq : Written env S q) : InRange (atF m0 (48+24*i)) 24 q := by
     obtain ⟨w, hw, a, n, ha, h0, h1⟩ := hq
     have hw' : ∀ w ∈ ([⟨1,16,8,.load 0 16 8⟩,⟨1,8,8,.load 0 8 8⟩,⟨1,0,8,.load 0 0 8⟩] : List Write),
-        w.r = 1 ∧ w.off+w.n ≤ 24 := by decide
+        w.r = 1 ∧ w.off+w.n ≤ 24 := by native_decide
     obtain ⟨hr, hh⟩ := hw' _ (hm ▸ hw)
     rw [hr] at ha
     change some (atF m0 (48+24*i),24) = some (a,n) at ha
@@ -49,7 +49,7 @@ theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : 
     · have hh := wins rfl hq
       rw [Sym.inRange_iff a1.2, h.atF_nat (by omega)] at hh
       rw [Sym.inRange_iff (base_noWrap h.hN), base_toNat h.hN]
-      have he : 1712 ≤ ringTargetStack := by decide
+      have he : 1712 ≤ ringTargetStack := by native_decide
       have hn := h.hN
       omega
     · intro a ha j hj hq
@@ -67,7 +67,7 @@ theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : 
   have he : NativeRustcVm.EWAt st.data.dmem (atF m0 (48+24*i)) (img m0 i) := by
     have cc := KeccakGkr.Match.ewAt_write3 hm' (r := 1) (o := 0) (pre := []) (ws := [])
       (v0 := .load 0 0 8) (v1 := .load 0 8 8) (v2 := .load 0 16 8) rfl (by simp)
-      (b := atF m0 (48+24*i)) (sz := 24) rfl (by decide)
+      (b := atF m0 (48+24*i)) (sz := 24) rfl (by native_decide)
     have hl := KeccakGkr.load_ew (env := env) (r := 0) (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact hv)
     simpa [Sym.eval, hl.1, hl.2.1, hl.2.2] using cc
   have hh : i < (imgs m0).toList.length := by simpa only [imgs_length] using hi
@@ -120,7 +120,7 @@ theorem images (hp : Placed code k) (h : P m0)
   refine Eventually.bind (p := fun st ↦ st.pc = Host.addrOf (k+b3Offset) ∧ EvalCtx m0 st.data) ?_
     fun ⟨m,pc⟩ ⟨hpc,hc⟩ ↦ by cases hpc; exact cont m hc
   refine Sym.loop (I := fun n st ↦ ∃ j, n = 64-j ∧ j < 64 ∧ st.pc = Host.addrOf (k+b1Offset) ∧ Inv m0 j st.data)
-    (fun n ⟨m,pc⟩ ⟨j,hn,hj,hpc,hI⟩ ↦ ?_) ⟨0,rfl,by decide,rfl,hi⟩
+    (fun n ⟨m,pc⟩ ⟨j,hn,hj,hpc,hI⟩ ↦ ?_) ⟨0,rfl,by native_decide,rfl,hi⟩
   simp only at hpc
   subst pc
   refine step_psi hp h hs hj hI fun m hI hv ↦ ?_

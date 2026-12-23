@@ -156,7 +156,7 @@ theorem chanOf_tables_perm {κ : ℕ} (img : MemoryImage κ) (n : String) (R : L
     refine List.flatMap_congr fun op _ ↦ ?_
     rw [chanOf_flatMap]
   rw [h]
-  exact (regroup_perm tableOpcodes (fun r : PRow ↦ r.sk.ins.opcode) R (by decide)
+  exact (regroup_perm tableOpcodes (fun r : PRow ↦ r.sk.ins.opcode) R (by native_decide)
     fun r _ ↦ mem_tableOpcodes _).flatMap_right _
 
 /-- The witness's messages on a channel: the verifier's, the rows' of the six tables in
@@ -281,7 +281,7 @@ theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem
     obtain ⟨w, hw⟩ := readAddrs_valid_of_ok (hS sk hsk) a ha
     obtain ⟨i, rfl, -⟩ := (MemoryImage.read_eq_some_iff hκ64 img).mp hw
     exact List.mem_map.mpr ⟨i, List.mem_finRange _, rfl⟩
-  have hb := block_balance _ (gpow_keys_nodup κ (hκ.trans (by decide))) (memMsg img) _ hmem
+  have hb := block_balance _ (gpow_keys_nodup κ (hκ.trans (by native_decide))) (memMsg img) _ hmem
   -- The rows' pulls and pushes: the chained reads, and the cancelled pairs `C`, alike on both
   -- sides.
   set C := (skelRows img S).flatMap (PRow.skipMsgs img) with hC
@@ -332,7 +332,7 @@ theorem bc_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (
     obtain ⟨sk, hsk, rfl⟩ := List.mem_map.mp ha
     obtain ⟨i, hi, -⟩ := LeanIsaProgram.fetch_eq_some_iff prog |>.mp (hS sk hsk).1
     exact List.mem_map.mpr ⟨i, List.mem_finRange _, hi.symm⟩
-  have hb := block_balance _ (gpow_keys_nodup prog.logSize (prog.logSize_le.trans (by decide))) (bcMsg prog) _ hmem
+  have hb := block_balance _ (gpow_keys_nodup prog.logSize (prog.logSize_le.trans (by native_decide))) (bcMsg prog) _ hmem
   have hF : ∀ sk ∈ S, prog.fetch sk.pc = some sk.ins := fun sk h ↦ (hS sk h).1
   have h1 : (skelRows img S).flatMap (fun r ↦ chanOf BytecodePush.name (r.sends img)) =
       List.zipWith (fun pc e ↦ bcMsg prog pc (e + 1)) (S.map (·.pc))
@@ -613,10 +613,10 @@ theorem skelWitness_caps (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ
     · exact hop _
     · show (memBlockRaw img _).length ≤ _
       rw [memBlockRaw, List.length_ofFn]
-      exact Nat.pow_le_pow_right (by norm_num) (hκ.trans (by decide))
+      exact Nat.pow_le_pow_right (by norm_num) (hκ.trans (by native_decide))
     · show (bcBlockRaw prog _).length ≤ _
       rw [bcBlockRaw, List.length_ofFn]
-      exact Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by decide))
+      exact Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by native_decide))
 
 /-! ## The `KECCAK` table -/
 

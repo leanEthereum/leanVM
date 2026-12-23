@@ -71,10 +71,10 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
   rw [off_off] at hlv hcnt
   let os := [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336, 280]
   refine h.run hp b45_in_code (List.cons_ne_nil _ _) hpc hok (vars := fun _ ↦ 0) (hok.got_wf h)
-    (hok.m_copy h) run_b45 (o := 0) (by decide +kernel) (by decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
+    (hok.m_copy h) run_b45 (o := 0) (by native_decide) (by native_decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_
   have hout1 := Outs.keep h hA.out (hm1.kept (hok.got_wf h)) (h.blk_stack hs1)
-  have hfw1 := FW.block_os (hok.got_wf h) hm1 rfl (hA.fw.append (FW.one hcnt)) os rfl (by decide +kernel)
-  have hlow := sameOutside_low (hok.got_wf h) hm1 (r := 0) rfl (hi := 8) (by omega) (by decide +kernel)
+  have hfw1 := FW.block_os (hok.got_wf h) hm1 rfl (hA.fw.append (FW.one hcnt)) os rfl (by native_decide)
+  have hlow := sameOutside_low (hok.got_wf h) hm1 (r := 0) rfl (hi := 8) (by omega) (by native_decide)
   have hlv1 : LevelsAt st1.data.dmem (win m0 136) ls := by
     intro i hi
     obtain ⟨h1, h2, h3, h4⟩ := hlv i hi
@@ -91,7 +91,7 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
   have e_si : reg st1.data .rsi = win m0 136 := (hm1.regs .rsi _ rfl).trans (eval_ptr0 136)
   have e_dx : (reg st1.data .rdx).toNat = 144 := by
     rw [show reg st1.data .rdx = BitVec.ofNat 64 144 from hm1.regs .rdx (.lit 144) rfl]; rfl
-  have hN : 560 + 0 ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hN : 560 + 0 ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   have hw368 := hok1.win_in h (lo := 368) (n := 144) (by omega) (by omega) hN
   have hw136 := hok1.win_in h (lo := 136) (n := 144) (by omega) (by omega) hN
   have t368 := h.win_toNat (lo := 368) (by omega)
@@ -120,13 +120,13 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
     (fun p hp ↦ by
       have hm : p.1 ∈ os := List.mem_map.mpr ⟨p, hp, rfl⟩
       exact (by decide : ∀ x ∈ os, x + 8 ≤ 368 ∨ 368 + 144 ≤ x) _ hm)
-    (le_of_map os rfl (by decide))
+    (le_of_map os rfl (by native_decide))
   have hlv2 := levelsAt_copy hcp hlv1 hlen
   have rbx2 := (hsv.1 .rbx rfl).trans ((regKeep hm1 .rbx rfl).trans hA.rbx)
   have hcount2 : NativeRustcVm.WordAt st2.data.dmem (win m0 280) ls.length.toUInt64 :=
     hfw2.right.get List.mem_cons_self
   refine h.run hp b46_in_code (List.cons_ne_nil _ _) (by rw [hpc2, Nat.add_assoc, b45_next]) hok2
-    (vars := fun _ ↦ 0) (hok2.wf0 h) hok2.m_reg run_b46 (o := 8) (by decide +kernel) (by decide)
+    (vars := fun _ ↦ 0) (hok2.wf0 h) hok2.m_reg run_b46 (o := 8) (by native_decide) (by native_decide)
     fun st3 hok3 _ hm3 hpc3 ↦ ?_
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq (hok2.wf0 h) rfl
   have hl280 : (frameEnv m0 st2.data 560 [] (fun _ ↦ 0)
@@ -138,7 +138,7 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
   have e3_r9 : (reg st3.data .r9).toNat = ls.length :=
     (congrArg BitVec.toNat (hm3.regs .r9 _ rfl)).trans hreadlen
   simp only [PcOk] at hpc3
-  rw [eval_not_ult _ (by decide)] at hpc3
+  rw [eval_not_ult _ (by native_decide)] at hpc3
   change (st3.pc = if !decide (_ < 7) = true then _ else _) at hpc3
   rw [show ((Sym.load 0 280 8).eval (frameEnv m0 st2.data 560 [] (fun _ ↦ 0)
     (Host.addrOf (k + b46Offset + b46.length)).toBitVec)).toNat = ls.length from hreadlen] at hpc3
@@ -149,7 +149,7 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
   have hm4 : ∀ ret, Match (frameEnv m0 st3.data 560 [(rspOf m0 + 8#64, 24)] (fun _ ↦ 0) ret) argS
       st3.data := fun _ ↦ match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok3.fr.rsp_eval, trivial⟩ trivial trivial argAl_ok
   refine h.run hp b47_in_code (List.cons_ne_nil _ _) (by rw [hpc3, Nat.add_assoc, b46_next]) hok3
-    (hwf4 _) (hm4 _) run_b47 (o := 8) (by decide +kernel) (by decide) fun st4 hok4 _ hm4' hpc4 ↦ ?_
+    (hwf4 _) (hm4 _) run_b47 (o := 8) (by native_decide) (by native_decide) fun st4 hok4 _ hm4' hpc4 ↦ ?_
   have hd4 : st4.data.dmem = st3.data.dmem := hm4'.dmem_eq (hwf4 _) rfl
   have e4_rax : reg st4.data .rax = pA m0 :=
     (hm4'.regs .rax _ rfl).trans (hok3.argLoad h (i := 2) (by omega))
@@ -161,7 +161,7 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
     (Host.addrOf (k + b47Offset + b47.length)).toBitVec)).toNat = ls.length from e3_r9] at hpc4
   simp only [show ls.length ≠ 0 by omega, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc4
   refine h.run hp b48_in_code (List.cons_ne_nil _ _) (by rw [hpc4, Nat.add_assoc, b47_next]) hok4
-    (vars := fun _ ↦ 0) (hok4.wf0 h) hok4.m_reg run_b48 (o := 8) (by decide +kernel) (by decide)
+    (vars := fun _ ↦ 0) (hok4.wf0 h) hok4.m_reg run_b48 (o := 8) (by native_decide) (by native_decide)
     fun st5 hok5 _ hm5 hpc5 ↦ ?_
   have hd5 := hm5.dmem_eq (hok4.wf0 h) rfl
   have hkeep : st5.data.dmem = st2.data.dmem := hd5.trans (hd4.trans hd3)

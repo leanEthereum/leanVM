@@ -203,12 +203,12 @@ function's statements wherever `C` relates `sp_layer`'s words as `spLayerR` does
 theorem sphincs_callsOk (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) :
     Cmd.CallsOk C rd sphincsRef := by
   have h1 : Cmd.noCalls (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) = true := by
-    decide +kernel
+    native_decide
   have h2 : Cmd.noCalls (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
       ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest) = true := by
-    decide +kernel
-  have a0 : Cmd.noCallsArms ((List.range 32).map (spLowArm 0)) = true := by decide +kernel
-  have a1 : Cmd.noCallsArms ((List.range 32).map (spLowArm 1)) = true := by decide +kernel
+    native_decide
+  have a0 : Cmd.noCallsArms ((List.range 32).map (spLowArm 0)) = true := by native_decide
+  have a1 : Cmd.noCallsArms ((List.range 32).map (spLowArm 1)) = true := by native_decide
   rw [sph_ref_split]
   refine (Cmd.callsOk_append _ _).mpr ⟨Cmd.callsOk_of_noCalls _ h1,
     (Cmd.callsOk_append _ _).mpr ⟨?_, Cmd.callsOk_of_noCalls _ h2⟩⟩

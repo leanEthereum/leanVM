@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 theorem wordBytesOnto_price (w : UInt64) (tl : Bytes) : wordBytesOntoC.price w tl = 849 := by
   rw [wordBytesOntoC.price_eq]
-  decide +kernel
+  native_decide
 
 theorem digestBytesOnto_price_le (d : Digest256) (tl : Bytes) :
     digestBytesOntoC.price d tl ≤ 4000 := by

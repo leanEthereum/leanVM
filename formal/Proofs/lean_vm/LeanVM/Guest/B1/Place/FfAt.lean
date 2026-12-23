@@ -171,7 +171,7 @@ theorem ffLoop_completeAtEP {mu : ℕ} {loop : FnId}
   obtain ⟨fn, hf, hps, hb'⟩ := hl
   rw [ffLoopBody_split] at hb'
   obtain ⟨c1, c2, c3, cF, cA, cU, -, -⟩ := ffPre_chk (mu := mu)
-  have hshape := loopShapeF_of_body hb' cF (by rw [hps]; decide) (by rw [hps]; rfl)
+  have hshape := loopShapeF_of_body hb' cF (by rw [hps]; native_decide) (by rw [hps]; rfl)
     (by rw [hps]; rfl) (by rw [hps]; rfl) c1 c2 c3
   have hpre := Da.loopPre_of_body hb' cF
   have h := loopA_completeAtEP fs cert hf hshape (by rw [hpre]; exact cA) (by rw [hpre]; exact cU)
@@ -205,9 +205,9 @@ theorem final_folds_completeAtEP {κ mu : ℕ} {name loop : FnId}
     obtain ⟨fl, h2, p2, -⟩ := hl
     rw [h1] at h2
     cases h2
-    exact absurd (p1.symm.trans p2) (by decide)
+    exact absurd (p1.symm.trans p2) (by native_decide)
   obtain ⟨fn, hfind, hps, hbody⟩ := hf
-  have hg0 : gw 0 = 1 := by rw [Whir.gw_eq (by decide), pow_zero]
+  have hg0 : gw 0 = 1 := by rw [Whir.gw_eq (by native_decide), pow_zero]
   refine guardedCall_completeAtEP fs cert hfind hne
     (pre := [osCst 3 (gw 0), osAdd 4 3 2, osCst 5 (gw 0)]) (c := .n 4)
     (cargs := [.n 5, .n 2, .n 0, .n 1]) (by rw [hbody]; rfl) rfl rfl rfl rfl rfl rfl

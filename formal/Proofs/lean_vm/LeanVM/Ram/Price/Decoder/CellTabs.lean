@@ -25,7 +25,7 @@ def smallCells (x : ℕ) : Bool :=
   decide (x < 2 ^ 64) && (List.range 4).all fun j ↦ decide ((x >>> (16 * j)) % 2 ^ 16 < 2 ^ 14)
 
 theorem small_of_all {l : List ℕ} (h : l.all smallCells = true) : Small l.toArray := by
-  have h0 : smallCells 0 = true := by decide
+  have h0 : smallCells 0 = true := by native_decide
   intro i
   have hx : smallCells (l.toArray.getD i 0) = true := by
     unfold Array.getD
@@ -61,26 +61,26 @@ structure TabsSmall (T : CellTabs) : Prop where
   oqFnFirst : Small T.oqFnFirst
 
 theorem cellTabs_small : TabsSmall cellTabs where
-  main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
-  xmssFrame := small_of_all (l := Guest.Sites.xmssFrameCells) (by decide +kernel)
-  sphincsFrame := small_of_all (l := Guest.Sites.sphincsFrameCells) (by decide +kernel)
-  layerFrame := small_of_all (l := Guest.Sites.layerFrameCells) (by decide +kernel)
-  daWords := small_of_all (l := Guest.Sites.daWordsCells) (by decide +kernel)
-  aggWords := small_of_all (l := Guest.Sites.aggWordsCells) (by decide +kernel)
-  verifySubWords := small_of_all (l := Guest.Sites.verifySubWordsCells) (by decide +kernel)
-  osWord9 := small_of_all (l := Guest.Sites.osWord9Cells) (by decide +kernel)
-  osCallWords := small_of_all (l := Guest.Sites.osCallWordsCells) (by decide +kernel)
-  lqWords := small_of_all (l := Guest.Sites.lqWordsCells) (by decide +kernel)
-  oqFnOdd := small_of_all (l := Guest.Sites.oqFnOddCells) (by decide +kernel)
-  oqFnSibs := small_of_all (l := Guest.Sites.oqFnSibsCells) (by decide +kernel)
-  oqFnArgs := small_of_all (l := Guest.Sites.oqFnArgsCells) (by decide +kernel)
-  oqLoopL0 := small_of_all (l := Guest.Sites.oqLoopL0Cells) (by decide +kernel)
-  oqLoopHeads := small_of_all (l := Guest.Sites.oqLoopHeadsCells) (by decide +kernel)
-  oqLoopRows := small_of_all (l := Guest.Sites.oqLoopRowsCells) (by decide +kernel)
-  oqLoopSibs := small_of_all (l := Guest.Sites.oqLoopSibsCells) (by decide +kernel)
-  l0Row := small_of_all (l := Guest.Sites.l0RowCellsCells) (by decide +kernel)
-  l0Rows := small_of_all (l := Guest.Sites.l0RowsCellsCells) (by decide +kernel)
-  oqFnFirst := small_of_all (l := Guest.Sites.oqFnFirstCells) (by decide +kernel)
+  main := small_of_all (l := Guest.Sites.mainRowCells) (by native_decide)
+  xmssFrame := small_of_all (l := Guest.Sites.xmssFrameCells) (by native_decide)
+  sphincsFrame := small_of_all (l := Guest.Sites.sphincsFrameCells) (by native_decide)
+  layerFrame := small_of_all (l := Guest.Sites.layerFrameCells) (by native_decide)
+  daWords := small_of_all (l := Guest.Sites.daWordsCells) (by native_decide)
+  aggWords := small_of_all (l := Guest.Sites.aggWordsCells) (by native_decide)
+  verifySubWords := small_of_all (l := Guest.Sites.verifySubWordsCells) (by native_decide)
+  osWord9 := small_of_all (l := Guest.Sites.osWord9Cells) (by native_decide)
+  osCallWords := small_of_all (l := Guest.Sites.osCallWordsCells) (by native_decide)
+  lqWords := small_of_all (l := Guest.Sites.lqWordsCells) (by native_decide)
+  oqFnOdd := small_of_all (l := Guest.Sites.oqFnOddCells) (by native_decide)
+  oqFnSibs := small_of_all (l := Guest.Sites.oqFnSibsCells) (by native_decide)
+  oqFnArgs := small_of_all (l := Guest.Sites.oqFnArgsCells) (by native_decide)
+  oqLoopL0 := small_of_all (l := Guest.Sites.oqLoopL0Cells) (by native_decide)
+  oqLoopHeads := small_of_all (l := Guest.Sites.oqLoopHeadsCells) (by native_decide)
+  oqLoopRows := small_of_all (l := Guest.Sites.oqLoopRowsCells) (by native_decide)
+  oqLoopSibs := small_of_all (l := Guest.Sites.oqLoopSibsCells) (by native_decide)
+  l0Row := small_of_all (l := Guest.Sites.l0RowCellsCells) (by native_decide)
+  l0Rows := small_of_all (l := Guest.Sites.l0RowsCellsCells) (by native_decide)
+  oqFnFirst := small_of_all (l := Guest.Sites.oqFnFirstCells) (by native_decide)
 
 end
 

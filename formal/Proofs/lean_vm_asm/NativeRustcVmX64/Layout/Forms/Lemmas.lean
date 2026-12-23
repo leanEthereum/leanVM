@@ -83,12 +83,12 @@ theorem same_of_outside2 {d d' : Mem 64} {a : BitVec 64} {N o k o₂ k₂ o' k' 
 theorem TermWAt.of_same {d d' : Mem 64} {a : BitVec 64} {t : TermW} (h : TermWAt d a t)
     (hs : Same d d' a termBytes) : TermWAt d' a t where
   degree_le := h.degree_le
-  degree := NativeRustcVm.Layout.BytesAt.of_same h.degree hs (by show 2 ≤ 32; decide)
+  degree := NativeRustcVm.Layout.BytesAt.of_same h.degree hs (by show 2 ≤ 32; native_decide)
   cols_lt := h.cols_lt
   cols i hi := NativeRustcVm.Layout.BytesAt.of_same (h.cols i hi)
     (hs.sub (o := 2 + 2 * i) (k := 2) (by have := h.degree_le; unfold termBytes; omega))
     (by rfl)
-  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by decide)) (Nat.le_refl _)
+  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by native_decide)) (Nat.le_refl _)
 
 /-- Term `i` of a form's terms. -/
 theorem term_addr (b : BitVec 64) (i : Nat) :
@@ -100,7 +100,7 @@ theorem FormBufAt.of_same {d d' : Mem 64} {b : BitVec 64} {f : FormW} (h : FormB
     (hs : Same d d' b formBufBytes) : FormBufAt d' b f := by
   have hle := h.len_le
   unfold formCap at hle
-  refine ⟨h.len_le, WordAt.of_same h.len hs (by decide), fun i hi ↦ ?_⟩
+  refine ⟨h.len_le, WordAt.of_same h.len hs (by native_decide), fun i hi ↦ ?_⟩
   have ht := h.terms i hi
   rw [term_addr] at ht ⊢
   exact TermWAt.of_same ht (hs.sub (o := 8 + 32 * i) (k := termBytes)
@@ -134,7 +134,7 @@ theorem FormBufAt.modify {d d' : Mem 64} {b : BitVec 64} {f : FormW} {i : Nat} (
       rw [← hg] at hdl hdeg hcl
       have hheader : Same d d' (b + BitVec.ofNat 64 (8 + 32 * i)) 8 :=
         same_of_outside hs hN' (by omega) (by omega) (by omega)
-      refine ⟨hdl, NativeRustcVm.Layout.BytesAt.of_same hdeg hheader (by show 2 ≤ 8; decide), hcl,
+      refine ⟨hdl, NativeRustcVm.Layout.BytesAt.of_same hdeg hheader (by show 2 ≤ 8; native_decide), hcl,
         fun c hc' ↦ ?_, ?_⟩
       · have hc2 : c < f[i].cols.size := by rw [← hg]; exact hc'
         have hcw := hcols c hc2

@@ -92,7 +92,7 @@ abbrev AlphaAt (m0 : MachineData) (d : Mem 64) (w : WhirStateW) :=
 theorem alpha_keep {d d' : Mem 64}
     (hs : SameOutside d d' (fun q ↦ Stk m0 q ∨ InRange (qA m0) outBytes q ∨ InRange (tA m0) tstateBytes q))
     (ha : AlphaAt m0 d w) : AlphaAt m0 d' w := by
-  have hsub := WhirLevels.whirIn_sub c.pIn (o := alphasOff) (k := alphaBytes) (by decide)
+  have hsub := WhirLevels.whirIn_sub c.pIn (o := alphasOff) (k := alphaBytes) (by native_decide)
   have hal : NativeRustcVm.Apart (alphaArea m0) alphaBytes (qA m0) outBytes := by
     unfold NativeRustcVm.Apart
     have hn := c.pnw
@@ -104,24 +104,24 @@ theorem alpha_keep {d d' : Mem 64}
       toNat_off (by unfold queriesOff; omega)
     left
     rw [haNat, hqNat]
-    have hle : alphasOff + alphaBytes ≤ queriesOff := by decide
+    have hle : alphasOff + alphaBytes ≤ queriesOff := by native_decide
     omega
   have ht := WhirLevels.apart_sub c.pout.1.2.2.1 c.pnw
-    (o := alphasOff) (k := alphaBytes) (by decide)
+    (o := alphasOff) (k := alphaBytes) (by native_decide)
   have hsame : NativeRustcVm.Layout.Same d d' (alphaArea m0) alphaBytes :=
     NativeRustcVm.Layout.Same.of_sameOutside hs fun _ hj hq ↦ by
       rcases hq with hq | hq | hq
       · exact NativeRustcVm.Apart.not_inRange_add hsub.2 c.anw (base_noWrap c.hN) hj hq
       · exact NativeRustcVm.Apart.not_inRange_add hal c.anw c.qnw hj hq
       · exact NativeRustcVm.Apart.not_inRange_add ht c.anw c.tnw hj hq
-  exact bufEWAt_of_agree (fun i hi _ ↦ hsame i hi) (by decide) ha
+  exact bufEWAt_of_agree (fun i hi _ ↦ hsame i hi) (by native_decide) ha
 
 /-- A block writing the frame alone writes the entry's stack. -/
 theorem blk_stk {st st' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (fenv m0 st rs) S st') (hwf : (fenv m0 st rs).WF)
     (hS : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes) : SameOutside st.dmem st'.dmem (Stk m0) :=
   NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun _ hq ↦
-    frame_sub c.hN (by rw [stack_eq]; decide) (written_r0 hwf rfl hS hq)
+    frame_sub c.hN (by rw [stack_eq]; native_decide) (written_r0 hwf rfl hS hq)
 
 /-- A call writing its stack and the frame's bytes `[lo, lo + n)` writes the entry's stack. -/
 theorem call_stk {st : MachineData} (hf : FFr m0 st) {N' : Nat}

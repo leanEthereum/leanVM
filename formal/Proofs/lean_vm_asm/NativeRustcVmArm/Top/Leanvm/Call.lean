@@ -50,7 +50,7 @@ private theorem callState [Labels] {a : Entry.Areas} {bytes : List UInt8} {words
     intro p hp
     have he : p = (32, .X30) := by simpa [slots] using hp
     subst p
-    have hw := hm.bytesAt_write (r := 0) rfl (show 32 + 8 ≤ 48 by decide) (b12_slots _ hp)
+    have hw := hm.bytesAt_write (r := 0) rfl (show 32 + 8 ≤ 48 by native_decide) (b12_slots _ hp)
     change st.regs.getXReg .X30 = m.regs.getXReg .X30 at hx30
     simpa only [Sym.eval, Env.ofMachine, hx30] using hw
   have hkeep : ∀ r, calleeSaved r = true → (after b12 allocS).reg r = some (.reg r) := by
@@ -81,10 +81,10 @@ private theorem callState [Labels] {a : Entry.Areas} {bytes : List UInt8} {words
   · refine NativeRustcVm.wordsAt_iff.mpr fun i hi ↦ ?_
     have hi4 : i < 4 := by simpa using hi
     interval_cases i
-    · exact wr (r := .X9) (by simp [pubWords]) (by decide) hr.pub0
-    · exact wr (r := .X10) (by simp [pubWords]) (by decide) hr.pub1
-    · exact wr (r := .X11) (by simp [pubWords]) (by decide) hr.pub2
-    · exact wr (r := .X12) (by simp [pubWords]) (by decide) hr.pub3
+    · exact wr (r := .X9) (by simp [pubWords]) (by native_decide) hr.pub0
+    · exact wr (r := .X10) (by simp [pubWords]) (by native_decide) hr.pub1
+    · exact wr (r := .X11) (by simp [pubWords]) (by native_decide) hr.pub2
+    · exact wr (r := .X12) (by simp [pubWords]) (by native_decide) hr.pub3
 
 private theorem stackWrites {a : Entry.Areas} {m : MachineData} (hs : StackOk m leanvmVerifyStack) {q : BitVec 64}
     (hq : InStack m leanvmVerifyStack q) :
@@ -148,7 +148,7 @@ public theorem callVerify (hp : Placed code k)
   have hm : Match (Env.ofMachine st.data [(frameOf m, 48)]) allocS st.data :=
     match_ofMachine (frameRegions hs) (by rw [hr.saved.2.1]; exact frameTop m)
       trivial trivial trivial trivial
-  refine exec_at (hb hp b12_in_code (by decide)) run_b12 hwf hpc hm fun s hms hpcs ↦ ?_
+  refine exec_at (hb hp b12_in_code (by native_decide)) run_b12 hwf hpc hm fun s hms hpcs ↦ ?_
   have hc := callState hs hr hx30 (by rw [after_eq run_b12]; exact hms)
   obtain ⟨hvp, hprog⟩ := verifyPre hpre hchk hN hc
   refine call_then hpcs (hver _ bytes) hvp fun t hpct hpost ↦ ?_
@@ -161,9 +161,9 @@ public theorem callVerify (hp : Placed code k)
       change t.data.regs.SP.toBitVec = frameOf m + BitVec.ofInt 64 0
       simp only [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; exact ht.sp)
       trivial trivial trivial trivial
-  refine exec_at (hb hp b13_in_code (by decide)) run_b13 hwft
+  refine exec_at (hb hp b13_in_code (by native_decide)) run_b13 hwft
     (hpct.trans (by rw [Nat.add_assoc, b12_next])) hmt fun u hmu hpcu ↦ ?_
-  refine exec_at (hb hp b14_in_code (by decide)) run_b14 hwft
+  refine exec_at (hb hp b14_in_code (by native_decide)) run_b14 hwft
     ((show u.pc = _ from hpcu).trans (by rw [Nat.add_assoc, b13_next])) hmu fun v hmv hpcv ↦ ?_
   have hmv' : Match (Env.ofMachine t.data [(frameOf m, 48)]) (after b14 (after b13 frameS)) v.data := by
     rw [after_eq run_b14]; exact hmv

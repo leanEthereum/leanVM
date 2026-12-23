@@ -41,7 +41,7 @@ theorem load_gpow {rd : Reader} (hm : MemOk rd) {x t : E} (h : LoadHolds rd x 0 
   obtain ⟨hx, hr⟩ := h
   rw [Parameters.addressOfIndex, pow_zero, mul_one, hL] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
-  refine ⟨i, lt_of_lt_of_le i.2 (Nat.pow_le_pow_right (by decide) hκ), ?_⟩
+  refine ⟨i, lt_of_lt_of_le i.2 (Nat.pow_le_pow_right (by native_decide) hκ), ?_⟩
   rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]
 
 theorem gen_pow_inj' {a b : ℕ} (ha : a < 2 ^ 34) (hb : b < 2 ^ 34) (h : gen ^ a = gen ^ b) :
@@ -88,13 +88,13 @@ theorem belowLog_lt {b : E} {e M : ℕ} (hM : M < 2 ^ 33) (hb : b = gen ^ M) (h 
 
 /-! ## Compile-time powers of `g` -/
 
-theorem word_g16 : word 65536 0 = gen ^ 16 := word_two_pow (a := 16) (by decide)
+theorem word_g16 : word 65536 0 = gen ^ 16 := word_two_pow (a := 16) (by native_decide)
 
-theorem word_g32 : word 4294967296 0 = gen ^ 32 := word_two_pow (a := 32) (by decide)
+theorem word_g32 : word 4294967296 0 = gen ^ 32 := word_two_pow (a := 32) (by native_decide)
 
 /-! ## `list_split` -/
 
-theorem word_g7 : word 128 0 = gen ^ 7 := word_two_pow (a := 7) (by decide)
+theorem word_g7 : word 128 0 = gen ^ 7 := word_two_pow (a := 7) (by native_decide)
 
 /-- **`list_split` splits a count into big frames, whole claim groups and a rest.** -/
 theorem list_split_sound : list_split_sound_Spec := by

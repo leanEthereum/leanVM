@@ -273,7 +273,7 @@ theorem yrLevel_le (m ri : ℕ) : (osCfgR m ri).yrLevel ≤ (osCfgR m ri).levels
   change lig Data.arr_LIG_YR_LEVEL m ≤ lig Data.arr_LIG_N_LEVELS m
   by_cases h : m < Data.arr_LIG_YR_LEVEL.length
   · have key : ∀ i < Data.arr_LIG_YR_LEVEL.length, lig Data.arr_LIG_YR_LEVEL i ≤ lig Data.arr_LIG_N_LEVELS i := by
-      decide +kernel
+      native_decide
     exact key m h
   · have e : lig Data.arr_LIG_YR_LEVEL m = 0 := by
       unfold lig

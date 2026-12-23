@@ -34,9 +34,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem claimKappa_code : ∀ j < nPooled, claimKappaAdj j = (if j = 4 then 19 else 0) ∧
     claimKappaSrc.getD j 0 = (if j < 4 then 1 else if j = 4 then 0 else vsEvTab (j - 5) + 2) := by
-  decide +kernel
+  native_decide
 
-theorem nClaims_eq : nClaims = 212 := by decide +kernel
+theorem nClaims_eq : nClaims = 212 := by native_decide
 
 namespace VtHonest
 
@@ -77,7 +77,7 @@ theorem take_self_len (l : List E) (k : ℕ) : l.take k = l.take (l.take k).leng
 theorem chiW_length (H : VtHonest) : H.chiW.length = H.n := by
   simp [VtHonest.chiW, zcChis, zcRkW]
 
-theorem vsEvTab_lt : ∀ k < 204, vsEvTab k < 6 := by decide +kernel
+theorem vsEvTab_lt : ∀ k < 204, vsEvTab k < 6 := by native_decide
 
 theorem n_ge (hr : H.rows.length = 6) {t : ℕ} (ht : t < 6) : vtHt H.rows t ≤ H.n :=
   (List.foldl_max_ge (tableHeightsOf H.rows) 0).2 _ (by
@@ -122,7 +122,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   have hbus : H.bus = H.busH := (vt_spec h).2.1
   have hcol : H.claims.map (·.column) = claimColumns := vtH_columns h hr
   have hl : H.claims.length = nClaims := by
-    rw [← List.length_map (f := (·.column)), hcol]; decide +kernel
+    rw [← List.length_map (f := (·.column)), hcol]; native_decide
   have hN : nPooled = 209 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq]
   obtain ⟨t, ht, htn⟩ := vtH_n_ex hr
   refine ⟨H.chiW, by rw [hbus]; exact hz, by rw [hbus]; rfl, hc, by rw [chiW_length],
@@ -133,7 +133,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   rw [List.getElem?_range hj] at hp
   simp only [Option.map_some, Option.some.injEq] at hp
   subst hp
-  rw [hbus, hN, show nBusClaims = 5 by decide +kernel]
+  rw [hbus, hN, show nBusClaims = 5 by native_decide]
   refine ⟨fun hj2 ↦ ptsP_length hr hlmμ h19 (by rw [hN]; exact hj2), fun hj5 ↦ ?_, fun hj5 hj2 ↦ ?_,
     fun hj2 ↦ ?_⟩
   · show H.ptsP _ = H.point.take (H.ptsP _).length

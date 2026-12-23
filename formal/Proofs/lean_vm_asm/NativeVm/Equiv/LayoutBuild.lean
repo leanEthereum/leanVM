@@ -3,6 +3,7 @@ module
 public import NativeVm.Equiv.StackOffsets
 public import NativeVm.Equiv.LayoutSpec
 public import NativeVm.Equiv.Field
+public meta import NativeVm.Model.Layout
 
 /-!
 # `build_layout`: the model's is the statement's
@@ -62,7 +63,7 @@ theorem isVirtualColumn_eq {c : ℕ} (h : c < columnCount) :
 
 private theorem virtual_slot_none : ∀ c < columnCount,
     decide (c ∈ keccakVirtualColumns) = true → keccakSlot c = none := by
-  decide +kernel
+  native_decide
 
 /-- A virtual column never has a placement, irrespective of its log-size. -/
 theorem placementsOf_virtual (kappas : Array ℕ) {c : ℕ} (h : isVirtualColumn c = true) :

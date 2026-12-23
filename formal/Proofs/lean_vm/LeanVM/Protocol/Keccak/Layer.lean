@@ -131,7 +131,7 @@ theorem sz_escape_layerPoint {p q : E[X]} (hne : p ≠ q) {d : ℕ} (hp : p.natD
     · exact hne (sub_eq_zero.1 h)
     · have := congrArg (·.coeff 2) h
       simp only [hc, coeff_C, OfNat.ofNat_ne_zero, ite_false] at this
-      exact absurd this (by decide)
+      exact absurd this (by native_decide)
   refine (avgE_mono fun t ↦ indE_mono fun ht ↦ ?_).trans (sz_escape hne'
     (natDegree_comp_le.trans (Nat.mul_le_mul hp hφ))
     (natDegree_comp_le.trans (Nat.mul_le_mul hq hφ)))

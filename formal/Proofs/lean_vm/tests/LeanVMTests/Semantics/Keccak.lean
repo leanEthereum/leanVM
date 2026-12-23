@@ -384,7 +384,7 @@ fails. A placed write in the odd input layout: the output `kOut` read back as th
 #guard (List.finRange 8).all fun c ↦ (List.finRange 8).all fun c' ↦
   c == c' || run1 (placed false c) r4 (placedOut c' fill' evenV) == none
 
-#guard run1 (KeccakFlags.mk { odd := true, place := some 0 } (by decide)) (cells17 kOut)
+#guard run1 (KeccakFlags.mk { odd := true, place := some 0 } (by native_decide)) (cells17 kOut)
   (placedOut 0 fill (valueOf (keccakF1600 (oddLanes kOut)))) = some ⟨g, 1⟩
 
 end LeanVMTests.Semantics.Keccak

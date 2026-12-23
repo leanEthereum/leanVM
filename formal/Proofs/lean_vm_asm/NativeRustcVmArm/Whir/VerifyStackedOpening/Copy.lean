@@ -83,7 +83,7 @@ theorem copy_b33 (hp : Placed code k)
   have hd1 : st1.data.dmem = st.dmem := hm1.dmem_eq hwf rfl
   have k1 : ∀ r, calleeSaved r = true → st1.data.regs.getXReg r = st.regs.getXReg r :=
     fun r hr ↦ (rv hm1 (v := .reg r) (by
-      cases r <;> first | rfl | exact absurd hr (by decide))).trans rfl
+      cases r <;> first | rfl | exact absurd hr (by native_decide))).trans rfl
   have e0 : st1.data.regs.X0.toBitVec = loc m0 160 :=
     (hm1.regs .X0 _ rfl).trans (by show base m0 560 + BitVec.ofInt 64 160 = _; rfl)
   have e1 : st1.data.regs.X1.toBitVec = loc m0 312 := by
@@ -102,8 +102,8 @@ theorem copy_b33 (hp : Placed code k)
     unfold Apart
     rw [h.loc_toNat (by omega), h.loc_toNat (by omega)]
     omega
-  refine Fr.leafIn (N' := 0) (lo := 160) (n := 144) hf1 h.hN (by rw [stack_eq]; decide)
-    (by omega) (fun _ h ↦ by cases h) (by decide) h.ctx.frame_outs hmemcpy hpc1 hpre
+  refine Fr.leafIn (N' := 0) (lo := 160) (n := 144) hf1 h.hN (by rw [stack_eq]; native_decide)
+    (by omega) (fun _ h ↦ by cases h) (by native_decide) h.ctx.frame_outs hmemcpy hpc1 hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ .inr (.inl (by
       have : InRange st1.data.regs.X0.toBitVec st1.data.regs.X2.toNat q := hq'
       rw [e0, e2] at this
@@ -131,12 +131,12 @@ theorem copy_b33 (hp : Placed code k)
     (fun p hp ↦ by simp only [basisWords, List.mem_cons, List.not_mem_nil, or_false] at hp
                    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
     (by rw [hd1]; exact hb.fwb)
-  have hclaim2 := claim_win h hf1 (o := 160) (n := 144) (by decide) (by decide) hch' (hd1 ▸ hb.claim)
+  have hclaim2 := claim_win h hf1 (o := 160) (n := 144) (by native_decide) (by native_decide) hch' (hd1 ▸ hb.claim)
   have hlv2 : LevelsAt m2.dmem (loc m0 160) ls :=
     levelsAt_copy hcp' (by rw [hd1]; exact hb.lv) hb.len
   have hcnt2 : NativeRustcVm.WordAt m2.dmem (loc m0 456) ls.length.toUInt64 :=
     Fr.bytes_keep (N' := 0) (o' := 160) (n' := 144) hf1 h.hN h.ctx.frame_outs
-      (by rw [stack_eq]; decide) (by omega)
+      (by rw [stack_eq]; native_decide) (by omega)
       (NativeRustcVm.SameOutside.mono hch' fun q hq ↦ .inr (.inl hq)) (o := 456)
       (bs := NativeRustcVm.wordBytes _) (by rw [NativeRustcVm.length_wordBytes]; omega)
       (.inr (by omega)) (by rw [hd1]; exact hb.cnt)
@@ -156,7 +156,7 @@ theorem copy_b33 (hp : Placed code k)
   have hlen := hb.len
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hl456, toBitVec_ult_ofNat (by decide), natCast_toUInt64_toNat (by omega)] at hpc3
+  rw [hl456, toBitVec_ult_ofNat (by native_decide), natCast_toUInt64_toNat (by omega)] at hpc3
   simp only [show decide (ls.length < 7) = true from decide_eq_true (by omega), Bool.not_true,
     Bool.false_eq_true, ↓reduceIte] at hpc3
   have hb33 : b34.length = NativeRustcVmArm.Vm.VerifyStackedOpening.b34Length := NativeRustcVmArm.Vm.VerifyStackedOpening.b34_length
@@ -165,7 +165,7 @@ theorem copy_b33 (hp : Placed code k)
   simp only at hpc3
   subst hpc3
   have kk : ∀ r, calleeSaved r = true → d3.regs.getXReg r = st.regs.getXReg r := fun r hr ↦ by
-    rw [k3 r (by rintro rfl; exact absurd hr (by decide)), hcs2 r hr, k1 r hr]
+    rw [k3 r (by rintro rfl; exact absurd hr (by native_decide)), hcs2 r hr, k1 r hr]
   refine cont d3 ⟨hc3, by rw [hd3]; exact hwb2, hb.lad, hb.len, by rw [hd3]; exact hlv2,
     (rv hm3' (r := .X5) rfl).trans (by
       show UInt64.ofBitVec ((Env.ofMachine m2 [(base m0 560, 560)]).load 0 456 8) = _

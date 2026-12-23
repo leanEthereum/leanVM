@@ -78,7 +78,7 @@ example : evalMle (powersTable (2 : ℚ) 2) #v[3, 5] ≠
 #guard powersTable (K.ofBits 3 : K) 2 = #v[1, K.ofBits 3, (K.ofBits 3) ^ 2, (K.ofBits 3) ^ 3]
 -- The binary expansion of the exponent: `a ^ 5 = a ^ 1 * a ^ 4`.
 example (a : ℚ) : a ^ 5 = ∏ k : Fin 3, if (5 : ℕ).testBit k then a ^ 2 ^ k.val else 1 :=
-  pow_eq_prod_testBit a (by decide)
+  pow_eq_prod_testBit a (by native_decide)
 
 /-! ### The Lagrange basis -/
 
@@ -189,7 +189,7 @@ example {R : Type*} [CommRing R] (t u : Vector R 16) (h : t[0] ≠ u[0]) :
 example : MvPolynomial.eval ![1, 0] (fingerprintPoly (n := 2) (#v[2, 5, 7, 11] : Vector ℚ 4)) = 5 := by
   have hz : (![1, 0] : Fin 2 → ℚ) =
       fun j ↦ (boolVec (⟨1, by norm_num⟩ : Fin (2 ^ 2)) : Vector ℚ 2)[j] :=
-    funext fun j ↦ by fin_cases j <;> simp [boolVec, show Nat.testBit 1 1 = false by decide]
+    funext fun j ↦ by fin_cases j <;> simp [boolVec, show Nat.testBit 1 1 = false by native_decide]
   rw [hz, eval_fingerprintPoly_boolVec]
   simp
 
@@ -213,7 +213,7 @@ example : fingerprintPoly (n := 0) (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprin
     intro i hi
     have hi0 : i = 0 := by omega
     subst i
-    simpa [CMlPolynomialEval.map] using (show (0 : ZMod 2) = 2 by decide)
+    simpa [CMlPolynomialEval.map] using (show (0 : ZMod 2) = 2 by native_decide)
 
 end
 
@@ -260,7 +260,7 @@ example (z : Vector E 2) : eval₂Mle (idxColumn 2).values (algebraMap K E) z =
 /-- A public fixture with two different opcodes. -/
 def fixedColumnProgram : LeanIsaProgram where
   logSize := 1
-  logSize_le := by decide
+  logSize_le := by native_decide
   instructions i := if i.val = 0 then .xor 1 1 1 else .mulNative 1 1 1
 
 -- The cell of instruction `i` and slot 3 holds the opcode; slot 15 is spare.
@@ -302,7 +302,7 @@ example : eval₂Mle (bytecodeColumn fixedColumnProgram).values (algebraMap K E)
 /-- With no instruction bits, the public program contains exactly one instruction. -/
 def singletonColumnProgram : LeanIsaProgram where
   logSize := 0
-  logSize_le := by decide
+  logSize_le := by native_decide
   instructions _ := .xor 1 1 1
 
 #guard fixedColumnAnswer (bytecodeColumn singletonColumnProgram)
@@ -329,7 +329,7 @@ def flagsB : KeccakFlags := { val := true, place := some 3 }
 modes and two `KECCAK` flag words. -/
 def sixteen : LeanIsaProgram where
   logSize := 4
-  logSize_le := by decide
+  logSize_le := by native_decide
   instructions := ![
     .xor (K.ofBits 1) (K.ofBits 2) (K.ofBits 3),
     .mulNative (K.ofBits 4) (K.ofBits 5) (K.ofBits 6),

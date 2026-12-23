@@ -45,7 +45,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val}
 theorem oqGInv_mul_gen : oqGInv * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl, show oqGInv = ofK (K.ofBits 9223372036854775821) from
     word_eOfNat _, ← ofK_mul, show K.ofBits 9223372036854775821 * K.ofBits 2 = 1 by
-      decide +kernel, ofK_one]
+      native_decide, ofK_one]
 
 /-- A node's cells read through a run are the node. -/
 theorem nodeAt_of_halves {c : ℕ} {d : Digest256} (h1 : σ (.n c) = (digestHalves d).1)

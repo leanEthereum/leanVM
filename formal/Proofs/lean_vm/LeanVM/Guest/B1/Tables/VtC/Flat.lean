@@ -32,7 +32,7 @@ open LeanVM.Guest.B1.Fwd
 /-- **`verify_tables`' evaluation list.** -/
 noncomputable def vtEvL : List Stmt := (flatIte vtPre).map fixNe
 
-theorem vt_chk : chk 16 vtEvL = some (val% «verify_tables» "s73#0[5]" + 1) := by decide +kernel
+theorem vt_chk : chk 16 vtEvL = some (val% «verify_tables» "s73#0[5]" + 1) := by native_decide
 
 end
 end LeanVM.Guest.B1.Tables

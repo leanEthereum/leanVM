@@ -117,9 +117,9 @@ theorem copy16 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
   rw [← List.take_append_drop 8 bs]
   have h1 := bytesAt_write_load hm hb (by omega) hw1 (bs := bs.take 8) (by simp [hlen])
-    (by decide) (by simpa using BytesAt.slice h 0 8)
+    (by native_decide) (by simpa using BytesAt.slice h 0 8)
   have h2 := bytesAt_write_load hm hb (by omega) hw2 (bs := bs.drop 8) (by simp [hlen])
-    (by decide) (by
+    (by native_decide) (by
       have := BytesAt.slice h 8 8
       rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
   refine BytesAt.append h1 ?_
@@ -237,7 +237,7 @@ theorem toNat_ofBytes {bs : List UInt8} (h : bs.length ≤ 8) :
     (BitVec.ofInt 64 (Int.ofBytes bs)).toNat = NativeRustc.leNat bs := by
   rw [ofBytes_eq_leNat, BitVec.toNat_ofNat, leNat_eq_ofBytes]
   have := Sym.natOfBytes_lt bs
-  have h2 : 2 ^ (8 * bs.length) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2 : 2 ^ (8 * bs.length) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by native_decide) (by omega)
   exact Nat.mod_eq_of_lt (by omega)
 
 /-- A swapped 32-bit load stored: the big-endian bytes of the loaded number. -/

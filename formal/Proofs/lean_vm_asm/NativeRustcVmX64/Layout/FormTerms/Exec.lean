@@ -74,20 +74,20 @@ sym_block run_b2 := exec b2 retS
 
 public theorem ok_b0 : keeps entryS (after b0 entryS) = true ∧ (after b0 entryS).mem = [] ∧
     (after b0 entryS).reg .rsp = some (.ptr 0 0) ∧ (after b0 entryS).reg .rdi = some (.reg .rdi) :=
-  by decide +kernel
+  by native_decide
 
 public theorem ok_b1a : keeps entryS (after b1a (after b0 entryS)) = true ∧
     (after b1a (after b0 entryS)).mem = [] ∧
     (after b1a (after b0 entryS)).reg .rsp = some (.ptr 0 0) ∧
     (after b1a (after b0 entryS)).reg .rdi = some (.bin .shl .W64 (.reg .rdi) (.lit 4)) := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b1b : EpiOk 0 [] (after b1b idxS) = true ∧ (after b1b idxS).mem = [] ∧
     (after b1b idxS).reg .rax = some raxOut ∧ (after b1b idxS).reg .rdx = some rdxOut := by
-  decide +kernel
+  native_decide
 
 public theorem ok_b2 : EpiOk 0 [] (after b2 retS) = true ∧ (after b2 retS).mem = [] ∧
     (after b2 retS).reg .rax = some (.lit 8) ∧ (after b2 retS).reg .rdx = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Layout.FormTerms

@@ -50,7 +50,7 @@ theorem oqFirst_loop {s : Oq} {first : FnId} {row : List FnId} {ff : Fn}
   simp [oqFirstT, oqWalkT]
 
 /-- No specialization is its own loop helper. -/
-theorem oqLoop_ne : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 := by decide
+theorem oqLoop_ne : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 := by native_decide
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 

@@ -34,7 +34,7 @@ def gpwHint : Atom := .hint (.bits (.n (val% «g_power_of_word» "value")) 0 6 (
 
 theorem gpw_sites : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [gpwHint])) pinsInverse
     (fn% «g_power_of_word»).body = true := by
-  decide +kernel
+  native_decide
 
 /-- **Every path of `g_power_of_word` that holds is exact.** -/
 theorem gpw_pathExact : PathExactFn fn% «g_power_of_word» := by
@@ -67,7 +67,7 @@ theorem gpw_pathExact : PathExactFn fn% «g_power_of_word» := by
 /-- **`g_power_of_word` is exact on every valid tree.** -/
 theorem gpw_exactOk : ExactOk fn_idx% «g_power_of_word» :=
   .node find_g_power_of_word gpw_pathExact fun g hg => absurd hg (by
-    rw [show Stmt.blockCallees (fn% «g_power_of_word»).body = [] by decide +kernel]
+    rw [show Stmt.blockCallees (fn% «g_power_of_word»).body = [] by native_decide]
     exact List.not_mem_nil)
 
 end

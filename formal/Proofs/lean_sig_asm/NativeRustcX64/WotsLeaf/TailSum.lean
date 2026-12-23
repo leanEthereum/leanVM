@@ -24,13 +24,13 @@ theorem b3_facts : ∃ (e : Sym) (S : SState),
       ((sumOf e).map isort == some (List.range' 1560 40)) = true ∧
       S.reg .rsp = some (.ptr 0 0) ∧ Run.frameWrites S = true ∧ Run.noWriteIn S 184 8 = true ∧
       b4Ok S = true :=
-  ⟨_, _, run_b3, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel⟩
+  ⟨_, _, run_b3, by native_decide, by native_decide, by native_decide, by native_decide,
+    by native_decide⟩
 
 /-- A digit is below 16. -/
 theorem digitAt_lt (E : List UInt8) (i : Nat) : (digitAt E i).toNat < 16 := by
   unfold digitAt
-  have h : (E.getD (i / 2) 0).toNat >>> (4 - 4 * (i % 2)) % 16 < 16 := Nat.mod_lt _ (by decide)
+  have h : (E.getD (i / 2) 0).toNat >>> (4 - 4 * (i % 2)) % 16 < 16 := Nat.mod_lt _ (by native_decide)
   rw [UInt8.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   exact h
 

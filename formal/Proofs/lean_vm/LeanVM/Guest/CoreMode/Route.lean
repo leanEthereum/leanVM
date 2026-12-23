@@ -540,7 +540,7 @@ theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P :
     (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
-    (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf := by
+    (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; native_decide) : CfOk Cf := by
   simp only [Prod.mk.injEq] at ht
   obtain ⟨hex, hen, -⟩ := ht
   have hl : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
@@ -617,7 +617,7 @@ theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} 
     (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
-    (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf :=
+    (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; native_decide) : CfOk Cf :=
   cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hfr hb hsm hsb
 
 end

@@ -43,7 +43,7 @@ theorem guest_logSize : guestProgram.logSize = 19 := rfl
 
 /-- The functions lie one after another from pc `0` to `codeLen`. -/
 theorem functions_consecutive : consecutive 0 Data.functions Data.codeLen = true := by
-  decide +kernel
+  native_decide
 
 /-- `toLeanIsaInstruction` by the recursor, its operands and immediates in the statement's own
 terms (`Data.a`, `Data.k`): the kernel's comparison of the blocks (`blocks_eq`) unfolds the
@@ -87,14 +87,14 @@ private theorem getD_map {α β : Type} (f : α → β) (l : List α) (n : ℕ) 
 
 /-- **The statement's guest is the function table's assembly**: the statement's instruction at
 slot `i`, entry `i` of the blocks joined, is the functions' (`getD_flatten_chunks`). -/
-theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) := by
+theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by native_decide) := by
   simp only [guestProgram, assemble, LeanIsaProgram.mk.injEq, heq_eq_eq, true_and]
   funext i
   rw [guestCode, toArray_getD, blocks_eq, ← List.map_flatten,
     ← OffsetInstruction.padding_toLeanIsaInstruction, getD_map,
     getD_flatten_chunks functions_consecutive functions_wellChunked]
 
-theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by decide
+theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by native_decide
 
 theorem CompiledFunction.wellChunked_of_mem {f : CompiledFunction} (hf : f ∈ Data.functions) :
     f.WellChunked :=

@@ -32,13 +32,13 @@ theorem written_area_enc (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 2360) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 2360) (by native_decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 2360) (by decide)
+    have hs := r.off_toNat hpre (a := 2360) (by native_decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega
@@ -90,8 +90,8 @@ theorem match_tail (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
       · trivial
       · refine ⟨alias8 r, ?_, ?_, ?_, ?_, trivial⟩
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-          rw [show BitVec.ofInt 64 (-16) = -16#64 by decide,
-            show BitVec.ofInt 64 0 = 0#64 by decide]
+          rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide,
+            show BitVec.ofInt 64 0 = 0#64 by native_decide]
           bv_omega
         · simp [Sym.eval, Sym.Env.base, gotAddr]
         · simp [Sym.eval, Sym.Env.base, gotAddr]

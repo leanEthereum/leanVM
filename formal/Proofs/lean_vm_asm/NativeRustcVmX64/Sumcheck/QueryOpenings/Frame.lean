@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Sumcheck.QueryOpenings.Exec
 public import NativeRustcVmX64.Sumcheck.QueryOpenings.Model
 public import NativeRustcVmX64.Sumcheck.Ctx
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmX64.Spec.Sumcheck
 
 /-!
 # `TState::query_openings`: the frame, the layout, a block's step (x86-64)
@@ -94,9 +95,9 @@ public section
 
 theorem stack_eq : queryOpeningsStack = 1184 := rfl
 
-theorem le_insD : 208 + insDStack ≤ queryOpeningsStack := by decide
-theorem le_leaf : 208 + keccak256WordsLeafStack ≤ queryOpeningsStack := by decide
-theorem le_climb : 208 + climbLevelStack ≤ queryOpeningsStack := by decide
+theorem le_insD : 208 + insDStack ≤ queryOpeningsStack := by native_decide
+theorem le_leaf : 208 + keccak256WordsLeafStack ≤ queryOpeningsStack := by native_decide
+theorem le_climb : 208 + climbLevelStack ≤ queryOpeningsStack := by native_decide
 
 theorem fQ_toNat {m0 : MachineData} (h : 208 ≤ (rspOf m0).toNat) :
     (fQ m0).toNat = (rspOf m0).toNat - 208 := stackBelow_toNat h

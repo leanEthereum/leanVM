@@ -79,15 +79,15 @@ theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns 
     simp only [Nat.rec_zero]
     dl_ops; dl_omega
   | n + 1, j, d, hn, h => by
-    have hn' : LeanVM.Guest.nFns < 2 ^ 12 := by decide
+    have hn' : LeanVM.Guest.nFns < 2 ^ 12 := by native_decide
     have he := Guest.DecoderTables.entry_lt j
     have hk := laneCode_lt64 (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))
     have hv := h.get_le (by omega) hk
     have ih := fillPcs_c0_le n (j + 1) (fillPcs d j 1) (by omega) (h.succ (by omega))
     have h1 := cellPow_le (c := Guest.DecoderTables.guestEntries.getD j 0) (k := 19) he (by omega)
-    have h2 := tagKey_c0_le (t := tagEntries) (by decide)
+    have h2 := tagKey_c0_le (t := tagEntries) (by native_decide)
       (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))
-    have h3 := dict_lane_le (t := tagEntries) (by decide) hk
+    have h3 := dict_lane_le (t := tagEntries) (by native_decide) hk
     rw [LeanVM.Guest.DecodeR.fillPcs.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [show d.set (pcKey (laneCode (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))))
@@ -98,7 +98,7 @@ theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns 
       (Guest.DecoderTables.guestEntries.getD j 0)))) = v at *
     have h4 := op_mul_pow64_le (v := v) (by omega)
     have h5 := Glue.op_le_wide (o := .add) (a := j + 1) (b := 2 ^ 64 * v) (by omega) (by omega)
-      (by decide) (by decide) (by decide)
+      (by native_decide) (by native_decide) (by native_decide)
     dl_ops; dl_omega
 
 /-- **The tables**: the lane table of `2^max(κ, ℓ)` powers, the pc table. -/
@@ -106,10 +106,10 @@ theorem tablesRC_le {d : Dict} (he : Fresh d tagEntries) {κ : ℕ} {prog : Lean
     (hm : max κ prog.logSize < 64) :
     tablesRC.price d κ prog ≤ 698 * 2 ^ max κ prog.logSize + 14900 * LeanVM.Guest.nFns + 453 := by
   have hp : 2 ^ max κ prog.logSize < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hm
-  have h1 := powTableD_price_le (t := tagLanes) (by decide) (2 ^ max κ prog.logSize) d 0 1
+  have h1 := powTableD_price_le (t := tagLanes) (by native_decide) (2 ^ max κ prog.logSize) d 0 1
     (by omega)
   have hP : PcsUpTo 0 (powTableD tagLanes d (2 ^ max κ prog.logSize) 0 1) := fun l _ ↦ by
-    rw [pcKey, get_powTableD_of_ne (by decide) (by decide) (by decide), he, unpackFns_zero]
+    rw [pcKey, get_powTableD_of_ne (by native_decide) (by native_decide) (by native_decide), he, unpackFns_zero]
     rfl
   have h2 := fillPcs_c0_le LeanVM.Guest.nFns 0 _ (by omega) hP
   have hκ : κ < 64 := by omega
@@ -295,7 +295,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have hosW : Fast.osWordsTab.length = 44 := rfl
   have hosC : Fast.osCallsTab.length = 44 := rfl
   have hdl : dlB = 1402481 := rfl
-  have hnF : LeanVM.Guest.nFns = fn_count% := by decide
+  have hnF : LeanVM.Guest.nFns = fn_count% := by native_decide
   unfold replayDict dlFallback at c7 c8 c9
   rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq,
     LeanVM.Ram.Lang.Flat.readDecoderInput_encode]

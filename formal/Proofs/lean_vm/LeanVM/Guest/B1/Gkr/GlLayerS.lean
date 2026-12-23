@@ -228,7 +228,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
       exact gkRoundsOut_zero hh0 hh1 hh2
     have hne : 1 + gen ^ m ≠ 0 := by
       intro h0'
-      have := gen_pow_inj (by omega) (by decide) ((e_add_eq_zero_iff.mp h0').symm.trans
+      have := gen_pow_inj (by omega) (by native_decide) ((e_add_eq_zero_iff.mp h0').symm.trans
         (pow_zero gen).symm)
       omega
     have hrun := hcall hne

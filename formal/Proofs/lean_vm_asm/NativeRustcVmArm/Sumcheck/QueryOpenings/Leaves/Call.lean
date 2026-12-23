@@ -103,7 +103,7 @@ theorem hashLeaf (hp : Placed code c)
   have hwf : e.WF := Env.wf_of ⟨⟨frame_mapped_at h hb, frame_no_wrap h⟩, ⟨hpM, hpN⟩, trivial⟩
     (List.pairwise_pair.mpr (Apart.sub (Apart.symm' hpF) (by rw [hpNum]; omega) (by rw [hpNum]; exact Nat.add_le_add_left hbnd _)))
   have hmatch : Match e leafReadS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le (by native_decide), rfl, nofun, trivial⟩
       (hb.frame.sp.trans (eval_ptr rfl).symm) trivial trivial trivial
       ⟨by
         show leafPos.eval e = e.base 1 + BitVec.ofInt 64 0
@@ -167,11 +167,11 @@ theorem hashLeaf (hp : Placed code c)
   have hpre : Keccak256WordsLeafPre a (merkle m0) rows st1.data := by
     unfold Keccak256WordsLeafPre
     rw [out1, desc1]
-    exact ⟨leafStackOk h hb1, leafRc h hb1, hD.symm ▸ hr, hfn (by decide) (by decide), width1, stride1,
-      by rw [idx1]; exact hi, hstkApart (by decide) (by decide),
+    exact ⟨leafStackOk h hb1, leafRc h hb1, hD.symm ▸ hr, hfn (by native_decide) (by native_decide), width1, stride1,
+      by rw [idx1]; exact hi, hstkApart (by native_decide) (by native_decide),
       apart_callee (pre_state_ok h).2.1 hb1.frame.sp h.1.2.1 frame_le leaf_stack_le,
-      hKa, mapped_off (frame_mapped_at h hb1) (by decide), hfn (by decide) (by decide),
-      hstkApart (by decide) (by decide), hRC⟩
+      hKa, mapped_off (frame_mapped_at h hb1) (by native_decide), hfn (by native_decide) (by native_decide),
+      hstkApart (by native_decide) (by native_decide), hRC⟩
   refine call_then hpc1 (hleaf a (merkle m0) rows) hpre fun st2 hpc2 hp2 ↦ ?_
   obtain ⟨hdig, hsame, hsv⟩ := hp2
   simp only [out1, idx1, leafStackEq h hb1] at hdig hsame
@@ -179,7 +179,7 @@ theorem hashLeaf (hp : Placed code c)
     rw [← hD]
     exact NativeRustcVm.SameOutside.mono hsame fun _ hh ↦ hh.elim (fun hq ↦ Or.inr (Or.inl hq)) Or.inl
   have fr2 := hb1.frame.call_slots hsv hsame fun p hp j hj hq ↦ by
-    have hlo : ∀ p ∈ slots, 112 ≤ p.1 := by decide +kernel
+    have hlo : ∀ p ∈ slots, 112 ≤ p.1 := by native_decide
     have h1 := hlo p hp
     have h2 := slots_le p hp
     exact leafNotFrame h (j := p.1 + j) (by omega) (by omega)
@@ -188,7 +188,7 @@ theorem hashLeaf (hp : Placed code c)
     NativeRustcVm.SameOutside.trans hb.same hwrite |>.mono (fun _ hh ↦ hh.elim id (leafWrites_work h))⟩
   have hk2 : ∀ r ∈ leafKeep ++ [.X22, .X24], st2.data.regs.getXReg r = st.data.regs.getXReg r :=
     fun r hr ↦ (hsv.1 r (by
-      have hh : ∀ r ∈ leafKeep ++ [.X22, .X24], calleeSaved r = true := by decide +kernel
+      have hh : ∀ r ∈ leafKeep ++ [.X22, .X24], calleeSaved r = true := by native_decide
       exact hh r hr)).trans (keep1 r (by
         rcases List.mem_append.mp hr with hr | hr
         · exact List.mem_append_left _ hr

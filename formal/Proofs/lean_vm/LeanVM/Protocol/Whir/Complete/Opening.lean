@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Spec.Prover.Whir
 import LeanVM.Parameters.Whir
+public meta import LeanVM.Protocol.EndToEnd.Candidates
 
 /-!
 # Completeness of the WHIR opening
@@ -56,7 +57,7 @@ theorem ladder_head_sum {μ R : ℕ} (h : Whir.Admissible μ R) :
   have key : ∀ μ < Whir.maxLogStack + 1, ∀ r < 5, Whir.Admissible μ r →
       ∀ levels, Whir.ladder μ r = some levels →
         levels.head?.map (fun l ↦ (l.fold, l.logInvRate)) = some (laneBits, r) ∧
-          (levels.map (·.fold)).sum ≤ μ := by decide +kernel
+          (levels.map (·.fold)).sum ≤ μ := by native_decide
   obtain ⟨h1, h2⟩ := Parameters.Whir.admissible_bounded h
   exact key μ h1 R h2 h
 

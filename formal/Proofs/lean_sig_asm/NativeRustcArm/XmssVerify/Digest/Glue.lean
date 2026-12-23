@@ -230,12 +230,12 @@ theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64
     simp only [keepsBut, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hkeeps
     refine ⟨fun y hy hne ↦ ?_, Match.sp_eq hm hm' hkeeps.2, hm'.kept hwf⟩
     have := hkeeps.1 y (mem_allXRegs y)
-    have hb : (y == XReg.X19) = false := by revert hne; cases y <;> decide
+    have hb : (y == XReg.X19) = false := by revert hne; cases y <;> native_decide
     simp only [hy, hb, Bool.not_true, Bool.false_or, Bool.or_false, beq_iff_eq,
       Bool.and_eq_true, Option.isSome_iff_exists] at this
     obtain ⟨⟨v, hv⟩, hS⟩ := this
     exact Match.reg_eq hm hm' hv (hS.trans hv)
-  refine ⟨hF.of_block (by rw [hS.2.1]; exact hF.1) (by rw [hS.1 .X29 rfl (by decide)]; exact hF.2.1)
+  refine ⟨hF.of_block (by rw [hS.2.1]; exact hF.1) (by rw [hS.1 .X29 rfl (by native_decide)]; exact hF.2.1)
     (hm'.sameOutside hwf) ?_ hS.2.2, hS⟩
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -245,7 +245,7 @@ theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64
   cases hr
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
-  exact r.inRange_off hpre (a := 0) (n := 6512) (by decide) (by
+  exact r.inRange_off hpre (a := 0) (n := 6512) (by native_decide) (by
     rw [Run.off_zero, Sym.inRange_iff (by omega)]
     omega)
 

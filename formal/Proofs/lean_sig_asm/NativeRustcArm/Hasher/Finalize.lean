@@ -81,7 +81,7 @@ theorem finalize_spec (hp : Placed code k)
     intro p hpm
     have hle : 336 ≤ p.1 ∧ p.1 + 8 ≤ 384 := by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h | h | h <;> rw [h] <;> decide
+      rcases hpm with h | h | h | h | h | h <;> rw [h] <;> native_decide
     rw [Env.load_of_bytesAt (bs := (List.range 8).map (byteOf (m0.regs.getXReg p.2).toBitVec))
       (by simp) ?_, ofInt_ofBytes_byteOf]
     intro i hi

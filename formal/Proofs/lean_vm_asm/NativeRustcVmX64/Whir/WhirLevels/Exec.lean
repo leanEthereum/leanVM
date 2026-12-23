@@ -107,40 +107,40 @@ sym_block run_b10 := exec b10 popS
 
 public theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .fall) :=
   run_b0.trans (by rw [after_eq run_b0])
-public theorem ok_b0 : EntryOk (after b0 entryS) := by decide +kernel
+public theorem ok_b0 : EntryOk (after b0 entryS) := by native_decide
 public theorem exit_b1 : exec b1 lvS = some (after b1 lvS, .cond c1 label_6) :=
   run_b1.trans (by rw [after_eq run_b1]; rfl)
 public theorem exit_b2 : exec b2 (after b1 lvS) = some (after b2 (after b1 lvS),
     .call NativeRustcVmX64.Vm.FoldRounds.entryLabel) :=
   run_b2.trans (by rw [after_eq run_b2])
-public theorem ok_b2 : FoldOk (after b2 (after b1 lvS)) := by decide +kernel
+public theorem ok_b2 : FoldOk (after b2 (after b1 lvS)) := by native_decide
 public theorem exit_b3 : exec b3 bodyS = some (after b3 bodyS, .cond c3 label_6) :=
   run_b3.trans (by rw [after_eq run_b3]; rfl)
 public theorem ok_b3 : MidOk 144 40 slots (after b3 bodyS) = true ∧ (after b3 bodyS).mem = [] ∧
-    (after b3 bodyS).regs = bodyS.regs := by decide +kernel
+    (after b3 bodyS).regs = bodyS.regs := by native_decide
 public theorem exit_b4 : exec b4 wS = some (after b4 wS, .cond c4 label_4) :=
   run_b4.trans (by rw [after_eq run_b4]; rfl)
-public theorem ok_b4 : MuOk (after b4 wS) := by decide +kernel
+public theorem ok_b4 : MuOk (after b4 wS) := by native_decide
 public theorem exit_b5 : exec b5 nxS = some (after b5 nxS, .call NativeRustcVmX64.Vm.NextLevel.entryLabel) :=
   run_b5.trans (by rw [after_eq run_b5])
-public theorem ok_b5 : NextOk (after b5 nxS) := by decide +kernel
+public theorem ok_b5 : NextOk (after b5 nxS) := by native_decide
 public theorem exit_b6 : exec b6 retS = some (after b6 retS, .cond c6 label_1) :=
   run_b6.trans (by rw [after_eq run_b6]; rfl)
-public theorem ok_b6 : BackOk (after b6 retS) := by decide +kernel
+public theorem ok_b6 : BackOk (after b6 retS) := by native_decide
 public theorem exit_b7 : exec b7 bodyS = some (after b7 bodyS, .jump label_7) :=
   run_b7.trans (by rw [after_eq run_b7])
 public theorem ok_b7 : MidOk 144 96 slots (after b7 bodyS) = true ∧ (after b7 bodyS).mem = [] ∧
-    (after b7 bodyS).reg .rax = some (.lit 0) := by decide +kernel
+    (after b7 bodyS).reg .rax = some (.lit 0) := by native_decide
 public theorem exit_b8 : exec b8 finS = some (after b8 finS, .call NativeRustcVmX64.Vm.FinalLevel.entryLabel) :=
   run_b8.trans (by rw [after_eq run_b8])
-public theorem ok_b8 : FinalOk (after b8 finS) := by decide +kernel
+public theorem ok_b8 : FinalOk (after b8 finS) := by native_decide
 public theorem exit_b9 : exec b9 retS = some (after b9 retS, .fall) :=
   run_b9.trans (by rw [after_eq run_b9])
 public theorem ok_b9 : MidOk 144 96 slots (after b9 retS) = true ∧ (after b9 retS).mem = [] ∧
-    (after b9 retS).reg .rax = some (.reg .rax) := by decide +kernel
+    (after b9 retS).reg .rax = some (.reg .rax) := by native_decide
 public theorem exit_b10 : exec b10 popS = some (after b10 popS, .ret (.load 0 144 8)) :=
   run_b10.trans (by rw [after_eq run_b10])
 public theorem ok_b10 : EpiOk 144 slots (after b10 popS) = true ∧ (after b10 popS).mem = [] ∧
-    (after b10 popS).reg .rax = some (.reg .rax) := by decide +kernel
+    (after b10 popS).reg .rax = some (.reg .rax) := by native_decide
 
 end NativeRustcVmX64.Whir.Levels.WL

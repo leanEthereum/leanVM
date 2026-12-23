@@ -211,9 +211,9 @@ def izHint : Atom := .hint (.limbs (.n 0) [.n 1, .n 2])
 
 theorem iz_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a = izHint)) pinsInverse
     Fn.«is_zero».core.body = true := by
-  decide +kernel
+  native_decide
 
-theorem iz_leaf : Lift.Stmt.leafOkList anyAtom Fn.«is_zero».core.body = true := by decide +kernel
+theorem iz_leaf : Lift.Stmt.leafOkList anyAtom Fn.«is_zero».core.body = true := by native_decide
 
 /-- **A valid path of `is_zero` is exact**: its limbs hint is its word's two low limbs. -/
 theorem iz_events_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
@@ -353,7 +353,7 @@ theorem totalLeOn_mono {fs : FnId → ℕ} {f : FnId} {Pre Pre' : List E → Pro
 
 /-- **A named callee and `assert_small_g_power` are no `level_queries` specialization**, by the kernel. -/
 theorem notLq_kinds : (∀ e ∈ osKindTable, lqTable.any (·.1 == e.1) = false) ∧
-    lqTable.any (·.1 == fn_idx% «assert_small_g_power») = false := by decide +kernel
+    lqTable.any (·.1 == fn_idx% «assert_small_g_power») = false := by native_decide
 
 theorem notLq_of_kind {f : FnId} (h : (osKindOf f).isSome = true) : lqTable.any (·.1 == f) = false := by
   obtain ⟨K, hK⟩ := Option.isSome_iff_exists.mp h

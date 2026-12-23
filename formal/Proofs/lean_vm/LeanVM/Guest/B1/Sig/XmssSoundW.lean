@@ -193,27 +193,27 @@ theorem pBytes_take (h : Hint) : h.pBytes.take 16 =
 theorem xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
     cellBytes ((xC0).eval ρ) = h.pBytes.take 16 := by
   have e01 : ρ (.h 0) + word (2 ^ 32) 0 * ρ (.h 1) = word (h.p 0 + 2 ^ 32 * h.p 1) 0 :=
-    hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide)
+    hw.pack_p ho (i := 0) (j := 1) (by native_decide) (by native_decide)
   have e23 : ρ (.h 2) + word (2 ^ 32) 0 * ρ (.h 3) = word (h.p 2 + 2 ^ 32 * h.p 3) 0 :=
-    hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide)
+    hw.pack_p ho (i := 2) (j := 3) (by native_decide) (by native_decide)
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
   have hc : (xC0).eval ρ = cellOf (h.p 0 + 2 ^ 32 * h.p 1) (h.p 2 + 2 ^ 32 * h.p 3) := by
     simp only [xC0, xh, xPow, kn, Tm.eval]
     rw [e01, e23, ← y_word, pack_y]
-  rw [hc, cellBytes_cellOf (by have := p 0 (by decide); have := p 1 (by decide); omega)
-    (by have := p 2 (by decide); have := p 3 (by decide); omega), pBytes_take,
-    leBytes_pack32 (p 0 (by decide)), leBytes_pack32 (p 2 (by decide))]
+  rw [hc, cellBytes_cellOf (by have := p 0 (by native_decide); have := p 1 (by native_decide); omega)
+    (by have := p 2 (by native_decide); have := p 3 (by native_decide); omega), pBytes_take,
+    leBytes_pack32 (p 0 (by native_decide)), leBytes_pack32 (p 2 (by native_decide))]
   simp only [List.append_assoc]
 
 /-- The nodes' T cell: `P`'s last four bytes and the type `2`. -/
 theorem xTt_eval (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
     (xTt).eval ρ = wordN (h.p 4 + 2 ^ 104 * 2) := by
-  have h4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by decide)
+  have h4 : ρ (.h 4) = word (h.p 4) 0 := hw.p 4 (by native_decide)
   have ht : wordN (guest_const% LX_NODE_TYPE) = tType 2 := by
     simp only [tType, wordN, word]
     norm_num
   simp only [xTt, xh, Tm.eval, h4, ht]
-  exact tt_word (ho.p 4 (by decide))
+  exact tt_word (ho.p 4 (by native_decide))
 
 /-- **A node row's prefix**: `P ‖ address 0 0 2 0 z v`, for the address cell of node `z` and the
 index above it. -/
@@ -221,7 +221,7 @@ theorem node_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
     (hz : z < 256) (ha : a = wordN (adrsW z v)) :
     thPre ((xC0).eval ρ) ((xTt).eval ρ) a = h.pBytes ++ HashSig.address 0 0 2 0 z v :=
   thPre_address (layer := 0) (tree := 0) (type := 2) (keyPair := 0) (xC0_bytes hw ho)
-    (tcell_thPre (e := 0) (pBytes_drop h) (ho.p 4 (by decide)) (by norm_num)
+    (tcell_thPre (e := 0) (pBytes_drop h) (ho.p 4 (by native_decide)) (by norm_num)
       (by rw [xTt_eval hw ho]; simp))
     (by rw [ha]; exact nodeAddr_bytes hz)
 
@@ -241,7 +241,7 @@ theorem xNodeVal_root (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho :
     xNodeVal ρ 32 = h.rootBytes := by
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
   have e34 : ρ (.h 3) + word (2 ^ 32) 0 * ρ (.h 4) = word (h.p 3 + 2 ^ 32 * h.p 4) 0 :=
-    hw.pack_p ho (i := 3) (j := 4) (by decide) (by decide)
+    hw.pack_p ho (i := 3) (j := 4) (by native_decide) (by native_decide)
   have hf : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by
     rw [← word_eq_wordN (by norm_num)]
     norm_num
@@ -257,7 +257,7 @@ theorem xNodeVal_root (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho :
   have hrt := ho.rt
   have hb : h.rt + 2 ^ 32 * 1701581312 < 2 ^ 64 := by omega
   have hb0 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by
-    have := p 3 (by decide); have := p 4 (by decide); omega
+    have := p 3 (by native_decide); have := p 4 (by native_decide); omega
   simp only [xNodeVal, show ¬ (32 < 32) by omega, ↓reduceIte]
   have hc : cellsBytes [cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * 1701581312)] =
       leBytes (h.p 3 + 2 ^ 32 * h.p 4) 8 ++ (h.rootBytes ++ leBytes 1701581312 4) := by

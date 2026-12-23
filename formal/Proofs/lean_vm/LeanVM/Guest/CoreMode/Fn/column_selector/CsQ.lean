@@ -86,7 +86,7 @@ theorem walk_flat_disp {σ : Val} {vs vs' : List V} : ∀ {pre : List Stmt} {es 
       · exact walk_flat_disp hf.2 hd.2 h2 s' hs'
     | stuck => rw [h2] at hw; simp [Out.pre] at hw
 
-theorem term_dispSmall : termPre.all dispSmall = true := by decide +kernel
+theorem term_dispSmall : termPre.all dispSmall = true := by native_decide
 
 /-- The other calls of the terminal name no selector. -/
 theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "zeta_eq_chain"), .n (val% «check_opening_terminal» "s1#0"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "g_bus_mu")], []),
@@ -97,14 +97,14 @@ theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «che
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@149"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
         List (Option V × FnId × List V × List V)).all
       (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
-  decide +kernel
+  native_decide
 
 theorem main_not_cs : (List.range 31).all (fun κ ↦ fn_idx% «main» != Tables.lName B1.columnSelectorS κ) = true := by
-  decide +kernel
+  native_decide
 
 theorem lName_cs_inj : (List.range 31).all (fun a ↦ (List.range 31).all fun b ↦
     Tables.lName B1.columnSelectorS a != Tables.lName B1.columnSelectorS b || a == b) = true := by
-  decide +kernel
+  native_decide
 
 theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
     (hf : coreProgram.find? (Tables.lName B1.columnSelectorS κ) = some fn) : fn.loop = false := by
@@ -129,7 +129,7 @@ theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} (hc : c < Tabl
   simp only [Stmt.HoldsList] at h
   obtain ⟨c34, m35, ⟨j, hj, hkj, -⟩, -⟩ := h
   refine ⟨loff, by rw [← hs, ← ha]; exact hkv, ⟨j, by simpa [colSelNames] using hj, hkj⟩, ?_⟩
-  rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by decide)]
+  rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by native_decide)]
 
 variable {r : Ref}
 
@@ -247,7 +247,7 @@ theorem csQ_step (hr : r.Ok) :
       refine ⟨o, ?_, ?_, loadHolds_unique loff hoff, by rw [hsg]; exact hG⟩
       · have := VerifySub.stackOffsets_lt KC c'
         calc o < 2 ^ (stackOffsets KC).2 := this
-          _ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
+          _ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) (by omega)
       · rw [hjκ.symm]; exact VerifySub.stackOffsets_dvd KC c'
   · have := List.all_eq_true.mp term_other_names t (List.mem_append_right _ ht)
     have := List.all_eq_true.mp this κ (List.mem_range.mpr hκ)

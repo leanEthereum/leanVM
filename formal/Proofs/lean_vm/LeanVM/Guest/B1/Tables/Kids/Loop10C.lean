@@ -147,7 +147,7 @@ theorem l10Lin_reg {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp k
 
 /-! ## The loop's facts -/
 
-theorem l10_isLoop : coreProgram.loop fn_idx% «verify_tables_loop0» = true := by decide +kernel
+theorem l10_isLoop : coreProgram.loop fn_idx% «verify_tables_loop0» = true := by native_decide
 
 /-- An atom of `l10Atoms` by its index. -/
 theorem l10_mem {x : Atom} (i : ℕ) (h : l10Atoms[i]? = some (.atom x)) : Stmt.atom x ∈ l10Atoms :=
@@ -157,7 +157,7 @@ theorem l10_run : Stmt.atom (.frameAddr (.n 68) (vRun 52 13)) ∈ l10Atoms := l1
 
 theorem l10_kernel : l10Atoms.filterMap Main.Stmt.addrS = [(.n 68, .n 52)] ∧
     l10Atoms.filterMap Main.Stmt.allocSz = [] ∧ l10Atoms.all noLoadIte = true := by
-  decide +kernel
+  native_decide
 
 theorem l10_body : l10Body = loopBody l10Atoms 86 88 fn_idx% «verify_tables_loop0» := rfl
 
@@ -203,9 +203,9 @@ def l10S : List Atom :=
   [.load (.n 68) (.n 7) 3, .load (.n 67) (.n 77) 0, .load (.n 79) (.n 7) 4, .load (.n 76) (.n 7) 5,
     .load (.n 82) (.n 83) 1]
 
-theorem l10_chk : Fwd.chk 5 l10Atoms = some 89 := by decide +kernel
+theorem l10_chk : Fwd.chk 5 l10Atoms = some 89 := by native_decide
 
-theorem l10_stores : Fwd.storesOf 5 l10Atoms = l10S := by decide +kernel
+theorem l10_stores : Fwd.storesOf 5 l10Atoms = l10S := by native_decide
 
 /-- The loop's loads: the two records, the stream, the state, the challenge, the running products. -/
 def l10LoadOk (q : V × ℕ) : Bool :=
@@ -213,11 +213,11 @@ def l10LoadOk (q : V × ℕ) : Bool :=
     (decide (q.1 = .n 10) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 77) && decide (q.2 = 0)) ||
     (decide (q.1 = .n 80) && decide (q.2 = 0)) || (decide (q.1 = .n 83) && decide (q.2 = 1))
 
-theorem l10C_loads : (l10Atoms.filterMap Stmt.loadS).all l10LoadOk = true := by decide +kernel
+theorem l10C_loads : (l10Atoms.filterMap Stmt.loadS).all l10LoadOk = true := by native_decide
 
-theorem l10_c0 : stmtsEqb (fsNextT (.n 8) 0 11) ((l10Atoms.drop 6).take 10) = true := by decide +kernel
-theorem l10_c2 : stmtsEqb (fsNextT (.n 8) 1 20) ((l10Atoms.drop 16).take 10) = true := by decide +kernel
-theorem l10_c3 : stmtsEqb (fsNextT (.n 8) 2 29) ((l10Atoms.drop 26).take 10) = true := by decide +kernel
+theorem l10_c0 : stmtsEqb (fsNextT (.n 8) 0 11) ((l10Atoms.drop 6).take 10) = true := by native_decide
+theorem l10_c2 : stmtsEqb (fsNextT (.n 8) 1 20) ((l10Atoms.drop 16).take 10) = true := by native_decide
+theorem l10_c3 : stmtsEqb (fsNextT (.n 8) 2 29) ((l10Atoms.drop 26).take 10) = true := by native_decide
 
 /-- **An iteration of `verify_tables_loop0` on its words**: the honest valuation, the next
 iteration's guard and argument, the run's address, its loads within its words and its run. -/
@@ -281,23 +281,23 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have p3 : σ (.n 3) = ptr bk := pq 3 (by norm_num)
   have p4 : σ (.n 4) = ptr bp := pq 4 (by norm_num)
   have gA : ∀ x, Stmt.atom x ∈ l10Atoms → Good rd l10S w σ x := fun x hx ↦ g _ hx
-  have e5 : σ (.n 5) = σ (.n 0) * σ (.n 0) := good_mul (by decide) (gA _ (l10_mem 0 (by rfl)))
-  have e6 : σ (.n 6) = σ (.n 5) * σ (.n 0) := good_mul (by decide) (gA _ (l10_mem 1 (by rfl)))
-  have e7 : σ (.n 7) = σ (.n 2) * σ (.n 6) := good_mul (by decide) (gA _ (l10_mem 2 (by rfl)))
+  have e5 : σ (.n 5) = σ (.n 0) * σ (.n 0) := good_mul (by native_decide) (gA _ (l10_mem 0 (by rfl)))
+  have e6 : σ (.n 6) = σ (.n 5) * σ (.n 0) := good_mul (by native_decide) (gA _ (l10_mem 1 (by rfl)))
+  have e7 : σ (.n 7) = σ (.n 2) * σ (.n 6) := good_mul (by native_decide) (gA _ (l10_mem 2 (by rfl)))
   have v7 : σ (.n 7) = ptr (rb + 3 * k) := by rw [e7, e6, e5, p0, p2, ptr_add]; ring
   have v8 : σ (.n 8) = ptr bcur * gen ^ (3 * k) :=
-    load_val (gA (.load (.n 8) (.n 7) 1) (l10_mem 3 (by rfl))) (by decide +kernel) (by rw [v7]; exact r1)
+    load_val (gA (.load (.n 8) (.n 7) 1) (l10_mem 3 (by rfl))) (by native_decide) (by rw [v7]; exact r1)
   have v9 : σ (.n 9) = cl :=
-    load_val (gA (.load (.n 9) (.n 7) 2) (l10_mem 4 (by rfl))) (by decide +kernel) (by rw [v7]; exact r2)
+    load_val (gA (.load (.n 9) (.n 7) 2) (l10_mem 4 (by rfl))) (by native_decide) (by rw [v7]; exact r2)
   have v10 : σ (.n 10) = ptr a :=
-    load_val (gA (.load (.n 10) (.n 7) 0) (l10_mem 5 (by rfl))) (by decide +kernel) (by rw [v7]; exact r0)
+    load_val (gA (.load (.n 10) (.n 7) 0) (l10_mem 5 (by rfl))) (by native_decide) (by rw [v7]; exact r0)
   -- the three stream words, packed
   obtain ⟨v11, k0, h0⟩ := VerifySub.fsNext_complete (C := coreProgram.Rel rd)
-    (fun s hs ↦ g s (l10_slice l10_c0 s hs)) (by decide +kernel) (by rw [v8]; exact X 0 (by norm_num))
+    (fun s hs ↦ g s (l10_slice l10_c0 s hs)) (by native_decide) (by rw [v8]; exact X 0 (by norm_num))
   obtain ⟨v20, k1, h1⟩ := VerifySub.fsNext_complete (C := coreProgram.Rel rd)
-    (fun s hs ↦ g s (l10_slice l10_c2 s hs)) (by decide +kernel) (by rw [v8]; exact X 1 (by norm_num))
+    (fun s hs ↦ g s (l10_slice l10_c2 s hs)) (by native_decide) (by rw [v8]; exact X 1 (by norm_num))
   obtain ⟨v29, k2, h2⟩ := VerifySub.fsNext_complete (C := coreProgram.Rel rd)
-    (fun s hs ↦ g s (l10_slice l10_c3 s hs)) (by decide +kernel) (by rw [v8]; exact X 2 (by norm_num))
+    (fun s hs ↦ g s (l10_slice l10_c3 s hs)) (by native_decide) (by rw [v8]; exact X 2 (by norm_num))
   have v11c : σ (.n 11) = c0 := v11
   have H0 := h0 (next := True) (kret := fun _ ↦ True) trivial
   have H1 := h1 (next := True) (kret := fun _ ↦ True) trivial
@@ -305,7 +305,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   simp only [fsNextT, fsPackT, Stmt.HoldsList, Stmt.Holds, and_true] at H0 H1 H2
   have vc : ∀ j < 5, σ (.n (38 + j)) = (capOf Sk).getD j 0 := fun j hj ↦
     load_val (gA (.load (.n (38 + j)) (.n 10) (8 + j))
-      (l10_mem (36 + j) (by interval_cases j <;> rfl))) (by interval_cases j <;> decide +kernel)
+      (l10_mem (36 + j) (by interval_cases j <;> rfl))) (by interval_cases j <;> native_decide)
       (by rw [v10]; exact hcap j hj)
   have v43 : σ (.n 43) = σ (.n 35) := gA (.copy (.n 43) (.n 35)) (l10_mem 41 (by rfl))
   have v44 : σ (.n 44) = σ (.n 37) := gA (.copy (.n 44) (.n 37)) (l10_mem 42 (by rfl))
@@ -379,7 +379,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     rw [hS1]; exact this
   -- the challenge
   have e65 : σ (.n 65) = word 0 0 1 := gA (.const (.n 65) (word 0 0 1)) (l10_mem 51 (by rfl))
-  have e66 : σ (.n 66) = σ (.n 65) * σ (.n 53) := good_mul (by decide) (gA _ (l10_mem 52 (by rfl)))
+  have e66 : σ (.n 66) = σ (.n 65) * σ (.n 53) := good_mul (by native_decide) (gA _ (l10_mem 52 (by rfl)))
   have e67 : σ (.n 67) = σ (.n 52) + σ (.n 66) := gA (.add (.n 67) (.n 52) (.n 66)) (l10_mem 53 (by rfl))
   have v67 : σ (.n 67) = zcCh S0 cl0 xs k := by
     have := challengeT_value (σ := σ) (s0 := .n 52) (s1 := .n 53) (b := 65) ⟨e65, e66, e67⟩
@@ -391,37 +391,37 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     simpa [Good, hw] using this
   have e69 : σ (.n 69) = word 1 0 := gA (.const (.n 69) (word 1 0)) (l10_mem 56 (by rfl))
   have e70 : σ (.n 70) = σ (.n 69) + σ (.n 67) := gA (.add (.n 70) (.n 69) (.n 67)) (l10_mem 57 (by rfl))
-  have e71 : σ (.n 71) = σ (.n 70) * σ (.n 29) := good_mul (by decide) (gA _ (l10_mem 58 (by rfl)))
+  have e71 : σ (.n 71) = σ (.n 70) * σ (.n 29) := good_mul (by native_decide) (gA _ (l10_mem 58 (by rfl)))
   have e72 : σ (.n 72) = σ (.n 20) + σ (.n 71) := gA (.add (.n 72) (.n 20) (.n 71)) (l10_mem 59 (by rfl))
-  have e73 : σ (.n 73) = σ (.n 70) * σ (.n 72) := good_mul (by decide) (gA _ (l10_mem 60 (by rfl)))
+  have e73 : σ (.n 73) = σ (.n 70) * σ (.n 72) := good_mul (by native_decide) (gA _ (l10_mem 60 (by rfl)))
   have e74 : σ (.n 74) = σ (.n 9) + σ (.n 73) := gA (.add (.n 74) (.n 9) (.n 73)) (l10_mem 61 (by rfl))
-  have e75 : σ (.n 75) = σ (.n 67) * σ (.n 74) := good_mul (by decide) (gA _ (l10_mem 62 (by rfl)))
+  have e75 : σ (.n 75) = σ (.n 67) * σ (.n 74) := good_mul (by native_decide) (gA _ (l10_mem 62 (by rfl)))
   have e76 : σ (.n 76) = σ (.n 11) + σ (.n 75) := gA (.add (.n 76) (.n 11) (.n 75)) (l10_mem 63 (by rfl))
   have v76 : σ (.n 76) = (zcRec S0 cl0 xs (k + 1)).2 := by
     rw [e76, e75, e74, e73, e72, e71, e70, e69, word_one, v9, v11c, v20, v29, v67, round4_eval, hz, hch]
-  have e77 : σ (.n 77) = σ (.n 3) * σ (.n 0) := good_mul (by decide) (gA _ (l10_mem 64 (by rfl)))
+  have e77 : σ (.n 77) = σ (.n 3) * σ (.n 0) := good_mul (by native_decide) (gA _ (l10_mem 64 (by rfl)))
   have v77 : σ (.n 77) = ptr bk * gen ^ k := by rw [e77, p3, p0]
   have e78 : σ (.n 78) = word 8 0 := gA (.const (.n 78) (word 8 0)) (l10_mem 66 (by rfl))
-  have e79 : σ (.n 79) = σ (.n 8) * σ (.n 78) := good_mul (by decide) (gA _ (l10_mem 67 (by rfl)))
+  have e79 : σ (.n 79) = σ (.n 8) * σ (.n 78) := good_mul (by native_decide) (gA _ (l10_mem 67 (by rfl)))
   have v79 : σ (.n 79) = ptr bcur * gen ^ (3 * (k + 1)) := by rw [e79, e78, word_eight, v8]; ring
-  have e80 : σ (.n 80) = σ (.n 4) * σ (.n 0) := good_mul (by decide) (gA _ (l10_mem 70 (by rfl)))
+  have e80 : σ (.n 80) = σ (.n 4) * σ (.n 0) := good_mul (by native_decide) (gA _ (l10_mem 70 (by rfl)))
   have v80 : σ (.n 80) = ptr bp * gen ^ k := by rw [e80, p4, p0]
   have l81 : LoadHolds rd (ptr bp * gen ^ k) 0 (((List.range k).map (zcCh S0 cl0 xs)).prod) := by
     rw [loadHolds_mul_gen_pow]; exact lcp k (by omega)
   have v81 : σ (.n 81) = ((List.range k).map (zcCh S0 cl0 xs)).prod :=
-    load_val (gA (.load (.n 81) (.n 80) 0) (l10_mem 71 (by rfl))) (by decide +kernel) (by rw [v80]; exact l81)
-  have e82 : σ (.n 82) = σ (.n 81) * σ (.n 67) := good_mul (by decide) (gA _ (l10_mem 72 (by rfl)))
-  have e83 : σ (.n 83) = σ (.n 4) * σ (.n 0) := good_mul (by decide) (gA _ (l10_mem 73 (by rfl)))
+    load_val (gA (.load (.n 81) (.n 80) 0) (l10_mem 71 (by rfl))) (by native_decide) (by rw [v80]; exact l81)
+  have e82 : σ (.n 82) = σ (.n 81) * σ (.n 67) := good_mul (by native_decide) (gA _ (l10_mem 72 (by rfl)))
+  have e83 : σ (.n 83) = σ (.n 4) * σ (.n 0) := good_mul (by native_decide) (gA _ (l10_mem 73 (by rfl)))
   have v83 : σ (.n 83) = ptr bp * gen ^ k := by rw [e83, p4, p0]
   have l82 : LoadHolds rd (σ (.n 83)) 1 (σ (.n 82)) := by
     rw [v83, e82, v81, v67, loadHolds_mul_gen_pow]
     have := lcp (k + 1) (by omega)
     rwa [List.range_succ, List.map_append, List.prod_append, List.map_singleton, List.prod_singleton] at this
   have e84 : σ (.n 84) = word 2 0 := gA (.const (.n 84) (word 2 0)) (l10_mem 75 (by rfl))
-  have e85 : σ (.n 85) = σ (.n 0) * σ (.n 84) := good_mul (by decide) (gA _ (l10_mem 76 (by rfl)))
+  have e85 : σ (.n 85) = σ (.n 0) * σ (.n 84) := good_mul (by native_decide) (gA _ (l10_mem 76 (by rfl)))
   have e86 : σ (.n 86) = σ (.n 85) + σ (.n 1) := gA (.add (.n 86) (.n 85) (.n 1)) (l10_mem 77 (by rfl))
   have e87 : σ (.n 87) = word 2 0 := gA (.const (.n 87) (word 2 0)) (l10_mem 78 (by rfl))
-  have e88 : σ (.n 88) = σ (.n 0) * σ (.n 87) := good_mul (by decide) (gA _ (l10_mem 79 (by rfl)))
+  have e88 : σ (.n 88) = σ (.n 0) * σ (.n 87) := good_mul (by native_decide) (gA _ (l10_mem 79 (by rfl)))
   have hpq : IsInK (ptr q) := (hR 0 (by simp [cellsList])).1
   refine ⟨σ, ?_, ?_, by rw [e86, e85, e84, word_gen, p0, p1], by rw [e88, e87, word_gen, p0], v68, ?_⟩
   · simp [loopParams, p0, p1, p2, p3, p4, hl]
@@ -437,20 +437,20 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals try exact holds_of_pure rfl (gA _ hm)
     all_goals try exact True.intro
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r1)
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r2)
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v7]; exact r0)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v7]; exact r1)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v7]; exact r2)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v7]; exact r0)
     · exact H0.1
     · exact H0.2.2.2.2.1
     · exact H1.1
     · exact H1.2.2.2.2.1
     · exact H2.1
     · exact H2.2.2.2.2.1
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 0 (by norm_num))
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 1 (by norm_num))
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 2 (by norm_num))
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 3 (by norm_num))
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v10]; exact hcap 0 (by norm_num))
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v10]; exact hcap 1 (by norm_num))
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v10]; exact hcap 2 (by norm_num))
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v10]; exact hcap 3 (by norm_num))
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
     · exact hk
     · refine ⟨by rw [v68]; exact hpq, fun c hc w' hw' ↦ ?_⟩
       have hc' : c < 13 := by simpa [vRun] using hc
@@ -460,12 +460,12 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       simp only [vRun, List.getElem_map, List.getElem_range]
       rw [hout c hc', e]
       interval_cases c <;> rfl
-    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v68]; exact r3)
-    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v77, v67]; exact lrk)
-    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v79]; exact r4)
-    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) (by rw [v7, v76]; exact r5)
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v80]; exact l81)
-    · exact VerifySub.holds_store (by decide +kernel) (gA _ hm) l82
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v7, v68]; exact r3)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v77, v67]; exact lrk)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v7, v79]; exact r4)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) (by rw [v7, v76]; exact r5)
+    · exact VerifySub.holds_read (by native_decide) (gA _ hm) (by rw [v80]; exact l81)
+    · exact VerifySub.holds_store (by native_decide) (gA _ hm) l82
   · intro p hp
     have hg := List.all_eq_true.mp l10C_loads p hp
     obtain ⟨v, off⟩ := p
@@ -490,7 +490,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
 
 /-- `verify_tables_loop0`'s computed hints are pinned locally and it calls only itself. -/
 theorem l10_exactFree : ExactFreeG fn_idx% «verify_tables_loop0» :=
-  exactFreeG_of (j := idx% «verify_tables_loop0») (by decide +kernel)
+  exactFreeG_of (j := idx% «verify_tables_loop0») (by native_decide)
 
 /-- **`verify_tables_loop0` entered on the run `a`** of the rounds' first state: within `n` frames
 and its last tail frame, by a tree exact at every node, returning its iterations' runs, iteration

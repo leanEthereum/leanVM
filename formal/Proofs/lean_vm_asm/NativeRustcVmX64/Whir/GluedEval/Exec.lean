@@ -50,28 +50,28 @@ public theorem entry_facts :
     (∀ w ∈ (after b0a (frameS F)).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
     (after b0a (frameS F)).reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx], (after b0a (frameS F)).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
-public theorem freeRegs_nil : freeRegs slots = [] := by decide
-public theorem slots_ok : ∀ q ∈ slots, 160 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
+public theorem freeRegs_nil : freeRegs slots = [] := by native_decide
+public theorem slots_ok : ∀ q ∈ slots, 160 ≤ q.1 ∧ q.1 + 8 ≤ F := by native_decide
 
 @[expose] public def CallFoot (s t : SState) : Prop :=
   keepsRegs s t (freeRegs slots) = true ∧ t.reg .rsp = some (.ptr 0 0) ∧
     ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 160
 
-public theorem b0b_foot : CallFoot eqS (after b0b eqS) := by unfold CallFoot; decide +kernel
-public theorem b1_foot : CallFoot argS (after b1 argS) := by unfold CallFoot; decide +kernel
-public theorem b3_foot : CallFoot (midS F) (after b3 (midS F)) := by unfold CallFoot; decide +kernel
-public theorem b4_foot : CallFoot (midS F) (after b4 (midS F)) := by unfold CallFoot; decide +kernel
-public theorem b5_foot : CallFoot (midS F) (after b5 (midS F)) := by unfold CallFoot; decide +kernel
+public theorem b0b_foot : CallFoot eqS (after b0b eqS) := by unfold CallFoot; native_decide
+public theorem b1_foot : CallFoot argS (after b1 argS) := by unfold CallFoot; native_decide
+public theorem b3_foot : CallFoot (midS F) (after b3 (midS F)) := by unfold CallFoot; native_decide
+public theorem b4_foot : CallFoot (midS F) (after b4 (midS F)) := by unfold CallFoot; native_decide
+public theorem b5_foot : CallFoot (midS F) (after b5 (midS F)) := by unfold CallFoot; native_decide
 
 public theorem b6_foot : keepsRegs outS (after b6 outS) (.rsp :: freeRegs slots) = true ∧
-    ∀ w ∈ (after b6 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b6 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by native_decide
 
 public theorem b8a_foot : keepsRegs tagS (after b8a tagS) (.rsp :: freeRegs slots) = true ∧
-    ∀ w ∈ (after b8a tagS).mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by decide +kernel
+    ∀ w ∈ (after b8a tagS).mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by native_decide
 
 public theorem b8b_restores : restores slots F (after b8b (midS F)) = true ∧
-    (after b8b (midS F)).mem = [] := by decide +kernel
+    (after b8b (midS F)).mem = [] := by native_decide
 
 end NativeRustcVmX64.Whir.GluedEval

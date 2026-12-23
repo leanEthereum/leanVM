@@ -45,7 +45,7 @@ theorem vk_valOk {q : SQ} {u : V} {c : ℕ} (hb : q.bad = Nat.lor q.F.fpg q.F.tc
   unfold vk ShareW.valOk
   rw [hbad, hin]
   cases ShareW.vnOk u <;> cases (Nat.blt c q.F.fs || ShareW.memN c q.F.nx) <;> cases bitN q.F.fpg c <;>
-    cases bitN q.F.tc c <;> cases listedT q.F.tt u c <;> decide
+    cases bitN q.F.tc c <;> cases listedT q.F.tt u c <;> native_decide
 
 /-- An entry of `statCst`: a fixed cell with that constant. -/
 theorem statCst_mem {P : B2C.Plumb} {c a b d : ℕ} (h : getF (statCst P) c = some (a, b, d)) :

@@ -337,14 +337,14 @@ theorem tablesR_ok {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries) 
     {prog : LeanIsaProgram} (hN : 2 ^ max κ prog.logSize ≤ 2 ^ 64 - 1) :
     PowsOK (tablesR d κ prog) tagLanes (2 ^ max κ prog.logSize) ∧ PcsOK (tablesR d κ prog) ∧
       ∀ k, emGet (tablesR d κ prog) k = none := by
-  have h := powsOK_powTableD (t := tagLanes) (by decide) (2 ^ max κ prog.logSize)
+  have h := powsOK_powTableD (t := tagLanes) (by native_decide) (2 ^ max κ prog.logSize)
     (powsOK_zero hl) (by omega)
   rw [Nat.zero_add, show addressOfIndex 0 = 1 from pow_zero _] at h
   have hf : Fresh (powTableD tagLanes d (2 ^ max κ prog.logSize) 0 1) tagEntries := fun k ↦
-    (get_powTableD_of_ne (by decide) (by decide) (by decide) k _ d 0 1).trans (he k)
+    (get_powTableD_of_ne (by native_decide) (by native_decide) (by native_decide) k _ d 0 1).trans (he k)
   refine ⟨fun x c ↦ ?_, pcsOK_fillPcs hf, fun k ↦ ?_⟩
-  · rw [tablesR, get_fillPcs fun l _ h ↦ absurd ((tagKey_inj (by decide) (by decide)).mp h).1
-      (by decide)]
+  · rw [tablesR, get_fillPcs fun l _ h ↦ absurd ((tagKey_inj (by native_decide) (by native_decide)).mp h).1
+      (by native_decide)]
     exact h x c
   · have h1 : (tablesR d κ prog).get (callAddr k) = 0 := by
       rw [tablesR, get_fillPcs fun l hl h ↦ pcKey_ne_callAddr hl k h.symm]
@@ -509,7 +509,7 @@ theorem framesR_replay {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntri
   have hpN : 2 ^ guestProgram.logSize ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
     Nat.pow_le_pow_right (by omega) (le_max_right _ _)
   have hN256 : laneBound ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
-    le_trans (by rw [hℓ]; decide) hpN
+    le_trans (by rw [hℓ]; native_decide) hpN
   obtain ⟨h0, hc0, he0⟩ := tablesR_ok hl he hN
   generalize hd : replayR dl₀ guestProgram t.memory genPows t.stepCount
     (tablesR d t.logMemorySize guestProgram) Registers.initial = d'

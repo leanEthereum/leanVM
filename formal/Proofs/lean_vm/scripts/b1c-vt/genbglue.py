@@ -81,7 +81,7 @@ for a, b in SLICES:
             d, p, off = map(int, m.groups())
             nm, lim = READ[p]
             assert off < lim, (k, s)
-            proofs.append(f'(vt_readAt hl {k} (by decide +kernel) (by decide +kernel) ({nm} {off} (by norm_num))).2')
+            proofs.append(f'(vt_readAt hl {k} (by native_decide) (by native_decide) ({nm} {off} (by norm_num))).2')
             used.add(nm)
             continue
         if s.startswith('.atom (.keccak '):
@@ -92,8 +92,8 @@ for a, b in SLICES:
             zc = [j for j in range(k) for v in (z, z + 1) if top[j] == f'.atom (.const (.n {v}) (word 0 0))']
             assert len(zc) == 2, (k, zc)
             i13 = ', '.join(f'.n {x}' for x in ins[:13])
-            proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by decide +kernel) rfl rfl '
-                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩ '
+            proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by native_decide) rfl rfl '
+                          f'⟨(vt_constAt hl {zc[0]} (by native_decide)).trans word_zero, (vt_constAt hl {zc[1]} (by native_decide)).trans word_zero⟩ '
                           f'hk{k}')
             khyps.append((k, i13))
             continue
@@ -110,9 +110,9 @@ for a, b in SLICES:
         t = 'fun _ h ↦ absurd h List.not_mem_nil'
         for p in reversed(proofs):
             t = f'List.forall_mem_cons.2 ⟨fun _ ↦ {p},\n    {t}⟩'
-        body = f'  exact vt_blockR hl {a} {b - a} [\n    {restl}] (by decide +kernel)\n    ({t})\n'
+        body = f'  exact vt_blockR hl {a} {b - a} [\n    {restl}] (by native_decide)\n    ({t})\n'
     else:
-        body = f'  exact vt_blockR hl {a} {b - a} [] (by decide +kernel) (fun _ h ↦ absurd h (by simp))\n'
+        body = f'  exact vt_blockR hl {a} {b - a} [] (by native_decide) (fun _ h ↦ absurd h (by simp))\n'
     H = ''
     for nm in ['hw', 'hpool', 'hidx', 'hcur', 'hleaves']:
         if nm in used:

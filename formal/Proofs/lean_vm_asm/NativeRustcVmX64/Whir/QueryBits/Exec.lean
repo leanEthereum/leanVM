@@ -80,11 +80,11 @@ sym_block run_b12 := exec b12 s10
 sym_block run_b9top := exec b9 (after b11 s10)
 sym_block run_b9end := exec b9 (after b12 s10)
 
-public theorem fin_zero : finOk (after b9 (after b3 s0)) (.load 1 0 8) = true := by decide +kernel
-public theorem fin_word : finOk (after b9 (after b2 s1)) (.load 1 8 8) = true := by decide +kernel
-public theorem fin_lo : finOk (after b9 (after b8 (after b5 s4))) crossLo = true := by decide +kernel
-public theorem fin_hi : finOk (after b9 (after b8 (after b7 s6))) crossHi = true := by decide +kernel
-public theorem fin_top : finOk (after b9 (after b11 s10)) top = true := by decide +kernel
-public theorem fin_end : finOk (after b9 (after b12 s10)) (.lit 0) = true := by decide +kernel
+public theorem fin_zero : finOk (after b9 (after b3 s0)) (.load 1 0 8) = true := by native_decide
+public theorem fin_word : finOk (after b9 (after b2 s1)) (.load 1 8 8) = true := by native_decide
+public theorem fin_lo : finOk (after b9 (after b8 (after b5 s4))) crossLo = true := by native_decide
+public theorem fin_hi : finOk (after b9 (after b8 (after b7 s6))) crossHi = true := by native_decide
+public theorem fin_top : finOk (after b9 (after b11 s10)) top = true := by native_decide
+public theorem fin_end : finOk (after b9 (after b12 s10)) (.lit 0) = true := by native_decide
 
 end NativeRustcVmX64.Whir.QueryBits

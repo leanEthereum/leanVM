@@ -68,8 +68,8 @@ theorem Fixed.keep (p : Fixed m0 m segments slots) (hs : Same m.dmem m'.dmem (lo
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
     have e := hs.sub (o := q.1 - 8) (k := 8) (by omega)
     rw [NativeRustcVm.addr_add_add, show 8 + (q.1 - 8) = q.1 by omega] at e
-    exact NativeRustcVm.Layout.WordAt.of_same (p.words q hq) e (by decide)
-  · have e := hs.sub (o := 72) (k := 48) (by decide)
+    exact NativeRustcVm.Layout.WordAt.of_same (p.words q hq) e (by native_decide)
+  · have e := hs.sub (o := 72) (k := 48) (by native_decide)
     rw [NativeRustcVm.addr_add_add] at e
     exact NativeRustcVm.Layout.BytesAt.of_same p.kernel e (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hlen])
@@ -86,7 +86,7 @@ theorem frame_same_call (h : Context m0 segment weights slots) (hb : Body m0 m)
   rcases hh with hh | hh
   · exact NativeRustcVm.not_inRange_sub hf hlo (by omega) (Or.inl (by omega)) hh
   · exact NativeRustcVm.Apart.not_inRange (frame_below h hb hn).symm
-      (noWrap_stackBelow (hb.stackOk h.stack (by decide) hn)) hf hh
+      (noWrap_stackBelow (hb.stackOk h.stack (by native_decide) hn)) hf hh
       (NativeRustcVm.inRange_add (by omega) (by unfold NoWrap at hf; omega))
 
 theorem row_same_call (h : Context m0 segment weights slots) (hb : Body m0 m)
@@ -100,7 +100,7 @@ theorem row_same_call (h : Context m0 segment weights slots) (hb : Body m0 m)
   · exact row_avoids h hq (NativeRustcVm.InRange.of_sub hh (frame_ok h hb).2 hlo)
   · exact NativeRustcVm.Apart.not_inRange
       (hb.apart h.stack.2.1 (Areas.apart_stack h.areas List.mem_cons_self) hn)
-      (row_ok h).2 (noWrap_stackBelow (hb.stackOk h.stack (by decide) hn)) hq hh
+      (row_ok h).2 (noWrap_stackBelow (hb.stackOk h.stack (by native_decide) hn)) hq hh
 
 variable [Host]
 
@@ -122,10 +122,10 @@ theorem mul_call (h : Context m0 segment weights slots) {st : MachineState} (hb 
       (∀ r, calleeSaved r = true → t.regs.getXReg r = st.data.regs.getXReg r) →
       Eventually (step1 Host.exe) R ⟨t, next⟩) : Eventually (step1 Host.exe) R st := by
   have hpre : EWMulPre st.data := by
-    refine ⟨hb.stackOk h.stack (by decide) mul_le, ?_, ?_, ok1, off1, ok2, off2⟩
-    · rw [x0]; exact local_ok h hb (by decide)
-    · rw [x0]; exact local_offStack h hb (by decide)
-  refine Fr.leafIn hb h.stack.2.1 mul_le (lo := 248) (n := 24) (by decide) (by simp) (by decide)
+    refine ⟨hb.stackOk h.stack (by native_decide) mul_le, ?_, ?_, ok1, off1, ok2, off2⟩
+    · rw [x0]; exact local_ok h hb (by native_decide)
+    · rw [x0]; exact local_offStack h hb (by native_decide)
+  refine Fr.leafIn hb h.stack.2.1 mul_le (lo := 248) (n := 24) (by native_decide) (by simp) (by native_decide)
     (fun _ ↦ row_avoids h) hmul hpc hpre ?_ fun t ht hm hk ↦ ?_
   · intro t hm
     refine ⟨NativeRustcVm.SameOutside.mono hm.2.1 ?_, hm.2.2⟩
@@ -138,8 +138,8 @@ theorem mul_call (h : Context m0 segment weights slots) {st : MachineState} (hb 
     have hs := hm.2.1
     change SameOutside _ _ (fun q ↦ InRange st.data.regs.X0.toBitVec 24 q ∨ _) at hs
     rw [x0] at hs
-    exact cont t ht hv (frame_same_call h hb mul_le (by decide) (by decide) hs)
-      (fun _ ↦ row_same_call h hb mul_le (by decide) hs) hk
+    exact cont t ht hv (frame_same_call h hb mul_le (by native_decide) (by native_decide) hs)
+      (fun _ ↦ row_same_call h hb mul_le (by native_decide) hs) hk
 
 end
 end NativeRustcVmArm.KeccakGkr.SlotWeights

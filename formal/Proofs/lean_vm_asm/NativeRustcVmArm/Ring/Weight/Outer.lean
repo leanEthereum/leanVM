@@ -68,14 +68,14 @@ theorem loadCoef (h : RingWeightPre m0) {r : XReg} {ds : List Directive} {a : Na
   have hc := h.2.2.2.2.1
   have hco : 24*i+24 ≤ 24*NativeRustcVm.Ring.coeffCount := by change 24*i+24 ≤ 24*64; omega
   have hwf : (Env.ofMachine m rs).WF := win_wf2
-    ⟨fun j hj ↦ hI.fr.kept _ (frame_mapped h.1 (by decide) j hj),fbw h⟩
-    (arg_win hI.fr hc.1 hco (by decide))
+    ⟨fun j hj ↦ hI.fr.kept _ (frame_mapped h.1 (by native_decide) j hj),fbw h⟩
+    (arg_win hI.fr hc.1 hco (by native_decide))
     (by
-      have hap := win_apart h hc.2 hc.1.2 hco (by decide) (o' := 0) (len' := 1088) (by decide)
+      have hap := win_apart h hc.2 hc.1.2 hco (by native_decide) (o' := 0) (len' := 1088) (by native_decide)
       rw [NativeRustcVm.addr_add_zero] at hap
       exact hap.symm)
   have hm : Match (Env.ofMachine m rs) (coefS r) m :=
-    match_ofMachine ⟨rfl,fun _ ↦ frame_aligned h.1 (by decide) (by decide),rfl,nofun,trivial⟩
+    match_ofMachine ⟨rfl,fun _ ↦ frame_aligned h.1 (by native_decide) (by native_decide),rfl,nofun,trivial⟩
       (by change m.regs.SP.toBitVec = fb m0 + 0#64; rw [BitVec.add_zero]; exact hI.fr.sp)
       trivial trivial trivial ⟨by
         simp only [Sym.eval,eval_add,Env.ofMachine_regs]
@@ -83,7 +83,7 @@ theorem loadCoef (h : RingWeightPre m0) {r : XReg} {ds : List Directive} {a : Na
         rw [hI.args.x20,hI.idx,BitVec.add_zero],trivial⟩
   refine exec_then hk code.run hwf hm fun st hm' hpc ↦ ?_
   have hf := hI.fr.ofBlockW hm hm' hwf rfl code.sp (fun _ h ↦ False.elim (List.not_mem_nil h))
-    rfl (by decide) (hN h) slots_le (by
+    rfl (by native_decide) (hN h) slots_le (by
       intro w hw
       obtain ⟨hr, hlo, hhi⟩ := code.writes w hw
       refine .inl ⟨hr, by omega, fun p hp ↦ ?_⟩
@@ -99,7 +99,7 @@ theorem loadCoef (h : RingWeightPre m0) {r : XReg} {ds : List Directive} {a : Na
     cases hb
     rw [frame_toNat h (by omega),fbN h] at h1 h2
     omega
-  have hcoef := ew_copy hm' (r := 0) (o := 904) (s := 1) (p := 0) rfl rfl (by decide)
+  have hcoef := ew_copy hm' (r := 0) (o := 904) (s := 1) (p := 0) rfl rfl (by native_decide)
     code.w0 code.w1 code.w2 (x := (cL m0).getD i 0)
     (by simpa only [NativeRustcVm.addr_add_zero] using elem_c h hI.fr hi)
   have e20 : st.data.regs.X20 = m.regs.X20 := reg_of hm' code.x20 rfl
@@ -107,7 +107,7 @@ theorem loadCoef (h : RingWeightPre m0) {r : XReg} {ds : List Directive} {a : Na
   have e24 : st.data.regs.X24 = m.regs.X24 := reg_of hm' code.x24 rfl
   have e26 : st.data.regs.X26 = m.regs.X26 := reg_of hm' code.x26 rfl
   have ht : total st.data = (Acc m0 i).1 := by unfold total; rw [e23,e24,e26]; exact hI.sum
-  exact at_pc hpc (cont _ hm' hf (hI.args.frame e20 hs (by decide)) ht
+  exact at_pc hpc (cont _ hm' hf (hI.args.frame e20 hs (by native_decide)) ht
     (fun j hj ↦ hs.ew (hI.powers j hj) (by omega) (.inl (by omega))) hcoef)
 
 /-- Add one product and branch to the next coefficient or to an epilogue trampoline. -/
@@ -148,7 +148,7 @@ theorem addTurn {r a b c : XReg} {ds : List Directive} {head : Nat} {l : Label}
   have hc : (addCond r).eval (Env.ofMachine m []) = decide (i+1 ≠ 64) := by
     simp only [addCond,SBool.eval,CmpOp.apply,low_W64,Sym.eval,Env.ofMachine_regs,eval_add,hidx,hadd]
     change Bool.not (BitVec.ofNat 64 (24*(i+1)) == BitVec.ofNat 64 1536) = _
-    rw [beq_nat (by omega) (by decide)]
+    rw [beq_nat (by omega) (by native_decide)]
     by_cases he : i+1 = 64 <;> simp [he,show 24*(i+1)=1536 ↔ i+1=64 by omega]
   simp only [PcOk,hc,decide_eq_true_eq] at hpc
   by_cases he : i+1 = 64

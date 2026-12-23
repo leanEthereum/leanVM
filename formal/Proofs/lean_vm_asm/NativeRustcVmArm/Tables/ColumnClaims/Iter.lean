@@ -44,13 +44,13 @@ private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c 
 
 omit [Host] in
 private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = 210 := by
-  decide +kernel
+  native_decide
 
 omit [Host] in
 private theorem flag_byte {c : Nat} (hc : c < 210) :
     (NativeRustcVm.Data.Item.keccakVirtual).bytes[c]'(by rw [flag_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
-  have hc' : c < columnCount := by rw [show columnCount = 210 by decide +kernel]; exact hc
+  have hc' : c < columnCount := by rw [show columnCount = 210 by native_decide]; exact hc
   simp only [NativeRustcVm.Data.Item.bytes, NativeRustcVm.Data.keccakVirtual,
     List.getElem_map, List.getElem_range, isVirtualColumn_eq hc']
 
@@ -120,7 +120,7 @@ private theorem flag (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
   have hh := h.of_keep hf (fun r hr' ↦ hr r (List.mem_append_left _ hr')) hd
   have he : realFlag.eval (Env.ofMachine m rs) = !isVirtualColumn c := by
     simp only [SBool.eval, Sym.eval, hload, b]
-    cases isVirtualColumn c <;> decide
+    cases isVirtualColumn c <;> native_decide
   cases hv : isVirtualColumn c with
   | false =>
     have hp := (Bus.pc_of_cond hpc).1 (by rw [he, hv]; rfl)
@@ -285,7 +285,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   next _ =>
     have hp := (Bus.pc_of_cond hpc').2 (by
       simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
-      rw [show m'.regs.getXReg .X0 = 1 from hif.1]; decide)
+      rw [show m'.regs.getXReg .X0 = 1 from hif.1]; native_decide)
     refine Bus.Gkr.at_pc hp (hsucc _ hf'' hr ?_)
     have hnew := hif.2
     rw [x0, x1, hsl, hval] at hnew
@@ -294,7 +294,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   next hfl =>
     have hp := (Bus.pc_of_cond hpc').1 (by
       simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
-      rw [show m'.regs.getXReg .X0 = 0 from hif]; decide)
+      rw [show m'.regs.getXReg .X0 = 0 from hif]; native_decide)
     rw [hfailLabel] at hp
     refine Bus.Gkr.at_pc hp (hfail _ hf'' (hx0.trans hif) (fun hfit ↦ hfl ⟨?_, ?_⟩))
     · have hlt := length_pre_lt hi hjc (evals_size hev) hn

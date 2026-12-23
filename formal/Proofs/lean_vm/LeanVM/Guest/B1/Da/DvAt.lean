@@ -130,8 +130,8 @@ theorem blob_completeAtB {SB : FnId → ℕ}
     rw [blobLeaf, ite_pos' hi, blobLeaves, ← cellRoot_mRoot]
     rfl
   refine ((completeAt_flatDepRet (fs := fs) (cert := cert) find_da_verify_blob
-    (by rw [Program.loop_of_find? find_da_verify_blob]; decide +kernel) 16 Lin [gen ^ bw]
-    (fun _ _ => digestCells (blobLeaf r syms i)) _ blob_body (by decide) (by decide) (by decide) [641]
+    (by rw [Program.loop_of_find? find_da_verify_blob]; native_decide) 16 Lin [gen ^ bw]
+    (fun _ _ => digestCells (blobLeaf r syms i)) _ blob_body (by native_decide) (by native_decide) (by native_decide) [641]
     (fun _ => [regionCells syms z i]) (fun _ => .cons (by rw [length_regionCells]) .nil)
     (fun fp => blobKids r syms z i bw Lin (fp + fs fn_idx% «da_verify_blob»))
     [fn_idx% «da_verify_blob_loop0», fn_idx% «da_levels__L128_L7»]
@@ -145,7 +145,7 @@ theorem blob_completeAtB {SB : FnId → ℕ}
     exact cellL_completeAtTB hcl hsl hst List.mem_cons_self (List.mem_cons_of_mem _ hWm)
       (fun k hk => List.mem_cons_of_mem _ (hCm k hk))
   · -- the blob's tree
-    refine pureB_static daPure (List.mem_append_left _ (List.mem_append_right _ (by decide)))
+    refine pureB_static daPure (List.mem_append_left _ (List.mem_append_right _ (by native_decide)))
       (fun rd hm => ?_) hdl
     have hregR := reads_of_memL hm List.mem_cons_self
     rw [regionCells, List.append_assoc, readsAt_append] at hregR
@@ -253,7 +253,7 @@ noncomputable def dvCOk : Bool :=
   dvP.all Core.Stmt.flat && dvP.all B1.notIteB && decide (dvP.filterMap Stmt.addrS = []) &&
   decide (dvP.filterMap Stmt.allocSz = [(.n (val% «da_verify» "roots"), .inr (.n (val% «da_verify» "roots~0")))]) && decide (dvP.filterMap Stmt.loadS = [(.n (val% «da_verify» "s10#0"), 0)])
 
-theorem dv_cok : dvCOk = true := by decide +kernel
+theorem dv_cok : dvCOk = true := by native_decide
 
 /-- The dual codeword's buffers' bases, read off `da_vector`'s result. -/
 noncomputable def dvVb (z : E) (pv : List (List E × Layout)) : ℕ × ℕ × ℕ × ℕ :=
@@ -341,7 +341,7 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
-    | exact pair_holds (rd := rd) rfl (by decide)
+    | exact pair_holds (rd := rd) rfl (by native_decide)
         (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero,
           Ref.hash2Ins, Ref.hash2Msgs, word_zero, List.cons_append, List.nil_append])
         (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero])
@@ -435,7 +435,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS
   have hbufL : ∀ bb, bufL bb (dvSizes r L) [rootsCells r L syms] = [(bb, rootsCells r L syms)] :=
     fun bb => by simp [bufL, bases, dvSizes]
   refine ((completeAt_flatDepRet (fs := fs) (cert := cert) find_da_verify
-    (by rw [Program.loop_of_find? find_da_verify]; decide +kernel) 16 Lin [gen ^ tb]
+    (by rw [Program.loop_of_find? find_da_verify]; native_decide) 16 Lin [gen ^ tb]
     (fun _ _ => digestCells (daRoot r L syms) ++ [z]) _ hb hflat haddr hni (dvSizes r L)
     (fun _ => [rootsCells r L syms]) (fun _ => by simp [dvSizes, length_rootsCells])
     (fun fp => dvKids r L syms z (fp + fs fn_idx% «da_verify»))
@@ -470,7 +470,7 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS
     · have hdl : TotalLe coreProgram fs (daLevelsName L) (fun _ => SB (daLevelsName L)) := by
         have := hS.dl; rwa [dlTop, ← hLm] at this
       exact pureB_static daPure (List.mem_append_left _ (List.mem_append_right _
-        (by subst hLm; decide)))
+        (by subst hLm; native_decide)))
         (fun rd hm => dl_rel hLm (reads_of_memL hm List.mem_cons_self)) hdl
   · -- the callees' regions
     set bb := fp + fs fn_idx% «da_verify»

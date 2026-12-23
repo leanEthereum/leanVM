@@ -19,9 +19,9 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-theorem armBody_4 : BodyOk (osCfg 4) := bodyOk_of os_body_4 (bodyOkB_kc (by decide +kernel))
-theorem armBody_5 : BodyOk (osCfg 5) := bodyOk_of os_body_5 (bodyOkB_kc (by decide +kernel))
-theorem armBody_6 : BodyOk (osCfg 6) := bodyOk_of os_body_6 (bodyOkB_kc (by decide +kernel))
+theorem armBody_4 : BodyOk (osCfg 4) := bodyOk_of os_body_4 (bodyOkB_kc (by native_decide))
+theorem armBody_5 : BodyOk (osCfg 5) := bodyOk_of os_body_5 (bodyOkB_kc (by native_decide))
+theorem armBody_6 : BodyOk (osCfg 6) := bodyOk_of os_body_6 (bodyOkB_kc (by native_decide))
 
 end
 end LeanVM.Guest.B1.Arm

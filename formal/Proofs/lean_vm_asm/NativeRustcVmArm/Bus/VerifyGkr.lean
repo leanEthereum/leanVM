@@ -31,9 +31,9 @@ abbrev slots : List (Nat × XReg) :=
 /-- The callee-saved registers it does not save. -/
 abbrev keep : List XReg := [.X23, .X24, .X25, .X26, .X27, .X28, .X29]
 
-theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
+theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
 
 /-- The outputs: the `Option<EW>` (X0), the `TState` (X1), the `GkrStateW` (X3). -/
 @[expose] def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -193,7 +193,7 @@ private theorem exit_none (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {m : M
     (h8 : m.regs.getXReg .X8 = 0) (hr : (verifyGkrGrandProducts m0.regs.X2.toNat).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b7Offset)⟩ :=
   exit_spec (tag := .reg .X8) (w := 0) h hf h19 (b7_in_code.trans hp.1 (by simp [b7]))
-    run_b7 (by decide) (by decide) (by decide) (by simp only [Sym.eval, Env.ofMachine_regs, h8])
+    run_b7 (by native_decide) (by native_decide) (by native_decide) (by simp only [Sym.eval, Env.ofMachine_regs, h8])
     fun _ _ _ hw ↦ by rw [hr]; exact ⟨hw, fun _ _ _ _ he ↦ by cases he⟩
 
 private theorem exit_none_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {m : MachineData}
@@ -201,7 +201,7 @@ private theorem exit_none_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0) 
     (hr : (verifyGkrGrandProducts m0.regs.X2.toNat).run s0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b8Offset)⟩ :=
   exit_spec (tag := .lit 0) (w := 0) h hf h19 (b8_in_code.trans hp.1 (by simp [b8]))
-    run_b8 (by decide) (by decide) (by decide) rfl
+    run_b8 (by native_decide) (by native_decide) (by native_decide) rfl
     fun _ _ _ hw ↦ by rw [hr]; exact ⟨hw, fun _ _ _ _ he ↦ by cases he⟩
 
 omit [Host] in
@@ -222,7 +222,7 @@ private theorem after_layers (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {cn
       TStateAt m.dmem m0.regs.X1.toBitVec a s' ∧ GkrStateWAt m.dmem m0.regs.X3.toBitVec g') :
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   refine Fr.runBlock h.1 N_ge rfl hf (b5_in_code.trans hp.1 (by simp [b5])) run_b5 rfl rfl
-    (by decide) (by decide) fun st hf5 hd5 hm5 hpc5 ↦ ?_
+    (by native_decide) (by native_decide) fun st hf5 hd5 hm5 hpc5 ↦ ?_
   have hc : SBool.eval (Env.ofMachine m [(base m0 128, 128)]) (.not (.bit .W32 (.reg .X0) 0)) =
       !r.isSome := by
     show (!(low .W32 m.regs.X0.toBitVec).getLsbD 0) = _
@@ -246,23 +246,23 @@ private theorem after_layers (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {cn
     have hm := match_frameW (n := 32) h.1 N_ge rfl hf5.sp (r := .X19) (by rw [e19])
     refine exec_at (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hwf hpc5 hm
       fun st6 hm6 hpc6 ↦ ?_
-    have hfr6 := frame_writes h hf5 hm hm6 hwf rfl (by decide) (b := m0.regs.X0.toBitVec)
-      (n := 32) (by decide) (fun _ _ hb ↦ Prod.mk.inj (Option.some.inj hb).symm)
+    have hfr6 := frame_writes h hf5 hm hm6 hwf rfl (by native_decide) (b := m0.regs.X0.toBitVec)
+      (n := 32) (by native_decide) (fun _ _ hb ↦ Prod.mk.inj (Option.some.inj hb).symm)
       fun _ hi ↦ .inl (NativeRustcVm.inRange_add hi (by omega))
     have hnw : m0.regs.X0.toBitVec.toNat + 32 ≤ 2 ^ 64 := hoo.2.1
     have hs6 : NativeRustcVm.SameOutside st.data.dmem st6.data.dmem (InRange m0.regs.X0.toBitVec 32) :=
       NativeRustcVm.SameOutside.mono (hm6.sameOutside hwf) fun q hq ↦ by
-        have hw := written_in (r := 1) (lo := 8) (hi := 32) rfl (by decide) hq
+        have hw := written_in (r := 1) (lo := 8) (hi := 32) rfl (by native_decide) hq
         rw [Sym.inRange_iff hnw]
         omega
-    have w8 := word_copy hm6 (r := 1) (o := 8) rfl rfl (by decide) c0 (by decide)
-    have w16 := word_copy hm6 (r := 1) (o := 16) rfl rfl (by decide) c1 (by decide)
-    have w24 := word_copy hm6 (r := 1) (o := 24) rfl rfl (by decide) c2 (by decide)
+    have w8 := word_copy hm6 (r := 1) (o := 8) rfl rfl (by native_decide) c0 (by native_decide)
+    have w16 := word_copy hm6 (r := 1) (o := 16) rfl rfl (by native_decide) c1 (by native_decide)
+    have w24 := word_copy hm6 (r := 1) (o := 24) rfl rfl (by native_decide) c2 (by native_decide)
     have e6x19 : st6.data.regs.getXReg .X19 = m0.regs.X0 :=
       UInt64.toBitVec_inj.mp ((hm6.regs .X19 _ rfl).trans (Transcript.eval_ptr rfl))
     simp only [PcOk] at hpc6
     refine at_pc hpc6 (exit_spec (tag := .reg .X8) (w := 1) h hfr6 e6x19
-      (b7_in_code.trans hp.1 (by simp [b7])) run_b7 (by decide) (by decide) (by decide)
+      (b7_in_code.trans hp.1 (by simp [b7])) run_b7 (by native_decide) (by native_decide) (by native_decide)
       ((hm6.regs .X8 _ rfl).trans rfl) fun d hkd hd hw ↦ ?_)
     have hsd : NativeRustcVm.SameOutside st.data.dmem d (InRange m0.regs.X0.toBitVec 32) :=
       fun q hq ↦ (hd q fun h' ↦ hq (o_mono (by omega) h')).trans (hs6 q hq)
@@ -274,12 +274,12 @@ private theorem after_layers (hp : Placed code k) (h : VerifyGkrPre a s0 m0) {cn
         rw [off, NativeRustcVm.addr_add_add, inRange_add_iff (by omega)] at hq
         omega
     simp only [hr, Option.bind_some, Option.map_some]
-    refine ⟨⟨hw, NativeRustcVm.ewAt_iff.mpr ⟨kw (by decide) (by decide) w8, ?_, ?_⟩⟩,
+    refine ⟨⟨hw, NativeRustcVm.ewAt_iff.mpr ⟨kw (by native_decide) (by native_decide) w8, ?_, ?_⟩⟩,
       fun _ _ _ _ he ↦ ?_⟩
     · rw [off, NativeRustcVm.addr_add_add]
-      exact kw (by decide) (by decide) w16
+      exact kw (by native_decide) (by native_decide) w16
     · rw [off, NativeRustcVm.addr_add_add]
-      exact kw (by decide) (by decide) w24
+      exact kw (by native_decide) (by native_decide) w24
     · simp only [Option.some.injEq, Prod.mk.injEq] at he
       obtain ⟨⟨-, rfl, rfl⟩, rfl⟩ := he
       exact ⟨hts.frame (fun q hq ↦ hkd q (hm6.kept hwf q hq)) (fun q hq ↦ (o_apart h hq).1) hsd,
@@ -299,7 +299,7 @@ private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
     (hnext : NextAt m.dmem m0.regs.X1.toBitVec a (readScalar.run s1)) :
     Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   refine Fr.runBlock h.1 N_ge rfl hf (b3_in_code.trans hp.1 (by simp [b3])) run_b3 rfl rfl
-    (by decide) (by decide) fun st hf3 hd3 hm3 hpc3 ↦ ?_
+    (by native_decide) (by native_decide) fun st hf3 hd3 hm3 hpc3 ↦ ?_
   have e19 : st.data.regs.getXReg .X19 = m0.regs.X0 := (reg_of hm3 rfl).trans h19
   cases hrs : readScalar.run s1 with
   | none =>
@@ -334,17 +334,17 @@ private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
     have hm4 := match_frameW (n := 1592) h.1 N_ge rfl hf3.sp (r := .X20) (by rw [e20])
     refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf4 hpc3 hm4
       fun st4 hm4' hpc4 ↦ ?_
-    have hf4 := frame_writes h hf3 hm4 hm4' hwf4 rfl (by decide) (b := m0.regs.X3.toBitVec)
-      (n := 1592) (by decide) (fun _ _ hb ↦ Prod.mk.inj (Option.some.inj hb).symm)
+    have hf4 := frame_writes h hf3 hm4 hm4' hwf4 rfl (by native_decide) (b := m0.regs.X3.toBitVec)
+      (n := 1592) (by native_decide) (fun _ _ hb ↦ Prod.mk.inj (Option.some.inj hb).symm)
       fun i hi ↦ .inr (.inr (show InRange m0.regs.X3.toBitVec 1592 _ from
-        NativeRustcVm.inRange_add hi (by decide)))
+        NativeRustcVm.inRange_add hi (by native_decide)))
     have hts4 : TStateAt st4.data.dmem m0.regs.X1.toBitVec a s2 := by
       refine hts2.frame (hm4'.kept hwf4) (fun q hq ↦ ?_) (hm4'.sameOutside hwf4)
       rcases hq with ⟨w, hw, b, sz, hb, h1, h2⟩
       have H : ∀ w ∈ (Bus.after b4 frP).mem,
           (w.r = 0 ∧ w.off + w.n ≤ 128) ∨ (w.r = 1 ∧ w.off + w.n ≤ 1592) := by
         rw [Bus.after_eq run_b4]
-        decide
+        native_decide
       rcases H w hw with ⟨h0, hle⟩ | ⟨h1', hle⟩
       · rw [h0] at hb
         obtain ⟨rfl, rfl⟩ := Option.some.inj hb
@@ -353,17 +353,17 @@ private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
         obtain ⟨rfl, rfl⟩ := Option.some.inj hb
         have hnw : NativeRustcVm.NoWrap m0.regs.X3.toBitVec 1592 := hgo.2.1
         exact p_apart h ((Sym.inRange_iff hnw).2 ⟨by omega, by omega⟩)
-    have w0 := word_copy hm4' (r := 1) (o := 0) rfl rfl (by decide) s0w (by decide)
-    have w8 := word_copy hm4' (r := 1) (o := 8) rfl rfl (by decide) s1w (by decide)
-    have w16 := word_copy hm4' (r := 1) (o := 16) rfl rfl (by decide) s2w (by decide)
-    have w24 := word_copy hm4' (r := 1) (o := 24) rfl rfl (by decide) s0w (by decide)
-    have w32 := word_copy hm4' (r := 1) (o := 32) rfl rfl (by decide) s1w (by decide)
-    have w40 := word_copy hm4' (r := 1) (o := 40) rfl rfl (by decide) s2w (by decide)
-    have w48 := word_copy hm4' (r := 1) (o := 48) rfl rfl (by decide) c0w (by decide)
-    have w56 := word_copy hm4' (r := 1) (o := 56) rfl rfl (by decide) c1w (by decide)
-    have w64 := word_copy hm4' (r := 1) (o := 64) rfl rfl (by decide) c2w (by decide)
-    have w72 := Transcript.wordAt_write hm4' (r := 1) (o := 72) rfl (by decide) (v := .lit 0)
-      (by decide)
+    have w0 := word_copy hm4' (r := 1) (o := 0) rfl rfl (by native_decide) s0w (by native_decide)
+    have w8 := word_copy hm4' (r := 1) (o := 8) rfl rfl (by native_decide) s1w (by native_decide)
+    have w16 := word_copy hm4' (r := 1) (o := 16) rfl rfl (by native_decide) s2w (by native_decide)
+    have w24 := word_copy hm4' (r := 1) (o := 24) rfl rfl (by native_decide) s0w (by native_decide)
+    have w32 := word_copy hm4' (r := 1) (o := 32) rfl rfl (by native_decide) s1w (by native_decide)
+    have w40 := word_copy hm4' (r := 1) (o := 40) rfl rfl (by native_decide) s2w (by native_decide)
+    have w48 := word_copy hm4' (r := 1) (o := 48) rfl rfl (by native_decide) c0w (by native_decide)
+    have w56 := word_copy hm4' (r := 1) (o := 56) rfl rfl (by native_decide) c1w (by native_decide)
+    have w64 := word_copy hm4' (r := 1) (o := 64) rfl rfl (by native_decide) c2w (by native_decide)
+    have w72 := Transcript.wordAt_write hm4' (r := 1) (o := 72) rfl (by native_decide) (v := .lit 0)
+      (by native_decide)
     have hgs : GkrStateWAt st4.data.dmem m0.regs.X3.toBitVec ⟨#[sh, sh, cnt], #[]⟩ := by
       refine ⟨rfl, Bus.ewsAt_of_words [sh, sh, cnt] fun i hi ↦ ?_, ⟨Nat.zero_le _, w72,
         NativeRustcVm.ewsAt_nil _ _⟩⟩
@@ -372,9 +372,9 @@ private theorem after_count (hp : Placed code k) (h : VerifyGkrPre a s0 m0)
       · exact ⟨w0, w8, w16⟩
       · exact ⟨w24, w32, w40⟩
       · exact ⟨w48, w56, w64⟩
-    have w0' := word_copy hm4' (r := 0) (o := 56) rfl rfl (by decide) c0w (by decide)
-    have w1' := word_copy hm4' (r := 0) (o := 64) rfl rfl (by decide) c1w (by decide)
-    have w2' := word_copy hm4' (r := 0) (o := 72) rfl rfl (by decide) c2w (by decide)
+    have w0' := word_copy hm4' (r := 0) (o := 56) rfl rfl (by native_decide) c0w (by native_decide)
+    have w1' := word_copy hm4' (r := 0) (o := 64) rfl rfl (by native_decide) c1w (by native_decide)
+    have w2' := word_copy hm4' (r := 0) (o := 72) rfl rfl (by native_decide) c2w (by native_decide)
     have hsave : Bus.FrameWords st4.data.dmem (base m0 128) [(56, cnt.c0), (64, cnt.c1), (72, cnt.c2)] := by
       intro p hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -440,7 +440,7 @@ private theorem read_call (h : VerifyGkrPre a s0 m0) {s : TState} {st : MachineS
   have c := ctx h
   have hat := Fr.at_ c hf (outs_not_rc h)
   refine Fr.callLocal (o := 24) (n := 32) (X := ReadBuf m0) hf h.1.2.1 le_rs keep_callee
-    (by decide) (by omega) (outs_not_frame h)
+    (by native_decide) (by omega) (outs_not_frame h)
     (fun q hq ↦ hq.elim .inr fun h' ↦ .inl (.inr (.inl h'))) hrs hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ ?_, hq.2.2.2⟩)
     fun m hfm hq hcs hs ↦ ?_
@@ -465,10 +465,10 @@ private theorem keep_shared {m m' : MachineData} {sh : EW} (h : VerifyGkrPre a s
     NativeRustcVm.EWAt m'.dmem (loc m0 0) sh := by
   have hF := N_ge.trans h.1.2.1
   refine keep_frame hf.sp (le_rs.trans h.1.2.1) hs
-    (by rw [NativeRustcVm.length_ewBytes]; decide) (fun i hi hq ↦ ?_) hsh
+    (by rw [NativeRustcVm.length_ewBytes]; native_decide) (fun i hi hq ↦ ?_) hsh
   rw [NativeRustcVm.length_ewBytes] at hi
   rcases hq with hq | hq
-  · exact not_loc hF (o := 24) (n := 32) (j := 0 + i) (by decide) (by omega) (.inl (by omega)) hq
+  · exact not_loc hF (o := 24) (n := 32) (j := 0 + i) (by native_decide) (by omega) (.inl (by omega)) hq
   · exact outs_not_frame h _ (.inr (.inl hq))
       (NativeRustcVm.inRange_add (by omega) (by omega))
 
@@ -486,10 +486,10 @@ theorem verifyGkr_spec (hp : Placed code k)
     hp.label (j := entryOffset) entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hf : Frame m0 st.data :=
-    Fr.ofPrologue hS.2.1 N_ge hm1 hwf rfl (by decide) slots_le (by decide) (by decide)
+    Fr.ofPrologue hS.2.1 N_ge hm1 hwf rfl (by native_decide) slots_le (by native_decide) (by native_decide)
   have hsame : NativeRustcVm.SameOutside m0.dmem st.data.dmem (InRange (base m0 128) 128) :=
     NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun q hq ↦
-      Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by decide) hq
+      Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by native_decide) hq
   have hts := h.2.2.1.frame (hm1.kept hwf) (fun q hq ↦ frame_not_tstate c hq) hsame
   have e0 : st.data.regs.X0.toBitVec = loc m0 24 := hm1.regs .X0 _ rfl
   have e1 : st.data.regs.X1 = m0.regs.X1 := reg_of hm1 (r := .X1) (r' := .X1) rfl
@@ -499,7 +499,7 @@ theorem verifyGkr_spec (hp : Placed code k)
   have e22 : st.data.regs.getXReg .X22 = m0.regs.X1 := reg_of hm1 (r' := .X1) rfl
   refine read_call h (hrs s0) hf e0 e1 hts hpc fun m2 hf2 hopt hnext hs2 _ ↦ ?_
   refine Fr.runBlock hS N_ge rfl hf2 (b1_in_code.trans hp.1 (by simp [b1])) run_b1 rfl rfl
-    (by decide) (by decide) fun st1 hf1 hd1 hm1' hpc1 ↦ ?_
+    (by native_decide) (by native_decide) fun st1 hf1 hd1 hm1' hpc1 ↦ ?_
   have g19 : st1.data.regs.getXReg .X19 = m0.regs.X0 := (reg_of hm1' rfl).trans ((hs2 .X19 rfl).trans e19)
   cases hr1 : readScalar.run s0 with
   | none =>
@@ -532,15 +532,15 @@ theorem verifyGkr_spec (hp : Placed code k)
     have hm2 := Bus.match_frame hS N_ge rfl hf1.sp
     refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf2 hpc1 hm2
       fun st2 hm2' hpc2 ↦ ?_
-    have hf2' := frame_writes h hf1 hm2 hm2' hwf2 rfl (by decide) (b := 0) (n := 0)
-      (by decide) (by simp) (by simp)
+    have hf2' := frame_writes h hf1 hm2 hm2' hwf2 rfl (by native_decide) (b := 0) (n := 0)
+      (by native_decide) (by simp) (by simp)
     have hs : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (InRange (base m0 128) 128) :=
       NativeRustcVm.SameOutside.mono (hm2'.sameOutside hwf2) fun q hq ↦
-        Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by decide) hq
+        Written.inRange (r := 0) rfl (Bus.frame_mapped hS N_ge).2 (by native_decide) hq
     have ht2 := ht.frame (hm2'.kept hwf2) (fun q hq ↦ frame_not_tstate c hq) hs
-    have w0 := word_copy hm2' (r := 0) (o := 0) rfl rfl (by decide) sw0 (by decide)
-    have w1 := word_copy hm2' (r := 0) (o := 8) rfl rfl (by decide) sw1 (by decide)
-    have w2 := word_copy hm2' (r := 0) (o := 16) rfl rfl (by decide) sw2 (by decide)
+    have w0 := word_copy hm2' (r := 0) (o := 0) rfl rfl (by native_decide) sw0 (by native_decide)
+    have w1 := word_copy hm2' (r := 0) (o := 8) rfl rfl (by native_decide) sw1 (by native_decide)
+    have w2 := word_copy hm2' (r := 0) (o := 16) rfl rfl (by native_decide) sw2 (by native_decide)
     have hshared : NativeRustcVm.EWAt st2.data.dmem (loc m0 0) sh := by
       rw [NativeRustcVm.ewAt_iff, loc, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
       exact ⟨w0, w1, w2⟩

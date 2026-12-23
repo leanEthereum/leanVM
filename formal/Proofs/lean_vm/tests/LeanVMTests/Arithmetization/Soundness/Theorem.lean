@@ -84,7 +84,7 @@ theorem bad_roundtrip :
     ∃ w : EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧
         ∃ t, AssignmentRepresents w t ∧ ValidExecution jumpProg badInput t ∧ t.stepCount = 1 := by
-  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid (by decide)
+  obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid (by native_decide)
   obtain ⟨t, hr, hv⟩ := constraintSoundness hs
   refine ⟨w, hs, t, hr, hv, ?_⟩
   have himg := (assignmentRepresents_image hr).symm.trans (assignmentRepresents_image hr')
@@ -103,7 +103,7 @@ theorem zero_closed : (([0] : List K).map (g * ·)).Perm [0] := by
 
 /-- Without the nonzero hypothesis, Lemma 6.3 fails. -/
 example : ¬ ∀ P : List K, (P.map (g * ·)).Perm P → P.length < 2 ^ 64 - 1 → P = [] :=
-  fun h ↦ List.cons_ne_nil _ _ (h [0] zero_closed (by decide))
+  fun h ↦ List.cons_ne_nil _ _ (h [0] zero_closed (by native_decide))
 
 /-- The `2^64 - 1` powers of `g` are closed under multiplication by `g`: the read bound is
 load-bearing. -/
@@ -115,9 +115,9 @@ theorem powers_closed :
     rw [List.map_map]
     exact List.map_congr_left fun i _ ↦ (gpow_succ i).symm
   have hN : addressOfIndex (2 ^ 64 - 2 + 1) = addressOfIndex 0 := by
-    rw [show 2 ^ 64 - 2 + 1 = 2 ^ 64 - 1 by decide]
+    rw [show 2 ^ 64 - 2 + 1 = 2 ^ 64 - 1 by native_decide]
     exact g_pow_card_sub_one
-  rw [e1, show 2 ^ 64 - 1 = (2 ^ 64 - 2) + 1 by decide]
+  rw [e1, show 2 ^ 64 - 1 = (2 ^ 64 - 2) + 1 by native_decide]
   conv_lhs => rw [List.range_succ, List.map_append, List.map_singleton, hN]
   conv_rhs => rw [List.range_succ_eq_map, List.map_cons, List.map_map]
   exact List.perm_append_singleton _ _

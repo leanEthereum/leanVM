@@ -149,9 +149,9 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtAllocVars_lt : ∀ j < 126, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtAllocVars_lt : ∀ j < 126, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by native_decide
 
-theorem vtSelK_lt : (∀ i < 56, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < 49, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtSelK_lt : (∀ i < 56, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < 49, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by native_decide
 
 theorem vtAllocVars_at :
     (∀ j < 4, vtAllocVars.getD j 0 = (val% «verify_tables» "group_key") + j) ∧
@@ -161,7 +161,7 @@ theorem vtAllocVars_at :
     (∀ b < 3, vtAllocVars.getD (18 + b) 0 = vtFwW b + 6) ∧
     (∀ i < 56, vtAllocVars.getD (21 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
     (∀ i < 49, vtAllocVars.getD (77 + i) 0 = (vtCountSel.getD i default).2.2.1) := by
-  decide +kernel
+  native_decide
 
 /-- An own buffer below the records, through the oracle. -/
 theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i)
@@ -227,11 +227,11 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   have wPad : ∀ t < 6, w (vtPadV t) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t) ∧
       w (vtPadV t + 1) = PadLead (H.τ t) (vtRw H.rows t) ∧ w (vtPadV t + 2) = PadRest (H.τ t) (vtRw H.rows t) := by
     intro t ht
-    have h1 : vtPadV t + 2 < (val% «verify_tables» "x@6") := by interval_cases t <;> decide
+    have h1 : vtPadV t + 2 < (val% «verify_tables» "x@6") := by interval_cases t <;> native_decide
     obtain ⟨e0, e1, e2⟩ := vtWb_pad H cert fs fp ht
     exact ⟨(hw _ (by omega)).trans e0, (hw _ (by omega)).trans e1, (hw _ h1).trans e2⟩
   have w768 : w (val% «verify_tables» "zeta1_done") = 0 :=
-    (hw _ (by decide)).trans (vtWb_misc H cert fs fp).1
+    (hw _ (by native_decide)).trans (vtWb_misc H cert fs fp).1
   obtain ⟨sV, skb, sGrp, sP, sC, sPad, sSh, s699, sSz, sSp⟩ :=
     vtS_complete (rd := rd) (w := w) (args := H.args B) hl (hlow.mono hκ) hlm H.point hμ33 H.τ (vtRw H.rows)
       (fun t ht ↦ vtHt_eq hr ht) hτ31 hτμ (by rw [p 4 (by norm_num)]; exact mZeta)
@@ -290,14 +290,14 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 21 + i) (by omega) (aP i hi),
       hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := 77 + i) (by omega) (aC i hi),
       hwF := fun b hb ↦ by
-        have h1 : vtFwW b + 11 < (val% «verify_tables» "x@6") := by interval_cases b <;> decide
+        have h1 : vtFwW b + 11 < (val% «verify_tables» "x@6") := by interval_cases b <;> native_decide
         exact ⟨(hwB (by omega)).trans (vtWb_fw H cert fs fp hb).1, (hwB h1).trans (vtWb_fw H cert fs fp hb).2⟩,
       hwP := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.1 i hi; simp only [vtSelKP] at this; omega)).trans (vtWb_push H cert fs fp hi).1,
         (hwB (vtSelK_lt.1 i hi)).trans (vtWb_push H cert fs fp hi).2⟩,
       hwC := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.2 i hi; simp only [vtSelKC] at this; omega)).trans (vtWb_count H cert fs fp hi).1,
         (hwB (vtSelK_lt.2 i hi)).trans (vtWb_count H cert fs fp hi).2⟩,
-      hwI := ⟨(hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.1,
-        (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2⟩ }
+      hwI := ⟨(hwB (by native_decide)).trans (vtWb_misc H cert fs fp).2.2.1,
+        (hwB (by native_decide)).trans (vtWb_misc H cert fs fp).2.2.2⟩ }
 
 set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< selector_sums[2]`** on a memory holding `linP`. -/

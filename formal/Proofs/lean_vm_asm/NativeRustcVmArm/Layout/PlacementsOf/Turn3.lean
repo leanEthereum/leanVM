@@ -42,10 +42,10 @@ theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
   cases ho : virtualF c with
   | true =>
     simp only [ho, ite_true] at f1 t1
-    exact store20 hp hF hc ((f1 (by decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_out hs ho)
+    exact store20 hp hF hc ((f1 (by native_decide)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b20Offset) NativeRustcVmArm.Vm.PlacementsOf.label_15_at)) hI1 (plF_out hs ho)
   | false =>
     simp only [ho] at f1 t1
-    have hpc2 := pc_of (t1 (by decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset + b26.length = k + NativeRustcVmArm.Vm.PlacementsOf.b27Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b26_next])
+    have hpc2 := pc_of (t1 (by native_decide)) (show k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset + b26.length = k + NativeRustcVmArm.Vm.PlacementsOf.b27Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.PlacementsOf.b26_next])
     have hblk : c ∈ blockList := mem_blockList hc (by rw [hs]; rfl) ho
     -- `b27a`: the offset
     have hb1 := hI1.body
@@ -130,7 +130,7 @@ theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
   sym_simp at hpc2
   have hsb := slotByte_lt (c := c)
   rw [show (Env.ofMachine st1.data [(kk m0 + BitVec.ofNat 64 (8 * c), 8)]).regs .X12 = _
-    from x12, ofNat_beq' (by omega) (by decide)] at hpc2
+    from x12, ofNat_beq' (by omega) (by native_decide)] at hpc2
   obtain ⟨f2, t2⟩ := Arrays.pc_cond hpc2
   have x12' : st2.data.regs.X12.toNat = (NativeRustcVm.Data.slotByte (slotF c)).toNat := by
     show (st2.data.regs.getXReg .X12).toBitVec.toNat = _

@@ -29,14 +29,14 @@ noncomputable def tableCells : List (ℕ × E) :=
 set_option maxRecDepth 100000 in
 /-- The slots are `Data.mainCells, Data.mainCells + 1, …`, one per `SET`. -/
 theorem tableCells_offsets : tableCells.map Prod.fst = List.range' Data.mainCells Data.jtSlots := by
-  decide +kernel
+  native_decide
 
 /-- The slots lie in `main`'s frame past its header, below `Data.mainCells + Data.jtSlots`. -/
 theorem tableCells_off {q : ℕ × E} (hq : q ∈ tableCells) :
     2 ≤ q.1 ∧ q.1 < Data.mainCells + Data.jtSlots := by
   have := tableCells_offsets ▸ List.mem_map_of_mem (f := Prod.fst) hq
   rw [List.mem_range'_1] at this
-  have : 2 ≤ Data.mainCells := by decide
+  have : 2 ≤ Data.mainCells := by native_decide
   omega
 
 /-- Two slots at one offset are one slot. -/

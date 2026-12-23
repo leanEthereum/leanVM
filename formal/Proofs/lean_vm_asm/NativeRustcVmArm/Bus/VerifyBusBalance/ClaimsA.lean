@@ -62,7 +62,7 @@ private theorem rss_call (h : VerifyBusBalancePre a s0 L m0)
   have hat := Fr.at_ c hfr (outs_not_rc h)
   refine Fr.callLocal (o := 6584) (n := 72)
     (X := fun q ↦ InRange (loc m0 6584) 72 q ∨ InRange m0.regs.X0.toBitVec tstateBytes q)
-    hfr hS.2.1 le_rss keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
+    hfr hS.2.1 le_rss keep_callee (slots_lo (by native_decide)) (by native_decide) (outs_not_frame h)
     (fun q hq ↦ hq.elim .inr fun h' ↦ .inl (.inl h')) (hrss a s) hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.2.1 fun _ hq' ↦ by
       rw [x0, x1, x2] at hq'
@@ -72,7 +72,7 @@ private theorem rss_call (h : VerifyBusBalancePre a s0 L m0)
   · unfold ReadScalarsPre
     rw [x0, x1, x2]
     exact ⟨hfr.stackOk hS rfl le_rss, c.rcAt hat le_rss, hts, c.tstateOk hat le_rss,
-      c.outOk hat le_rss (by decide)⟩
+      c.outOk hat le_rss (by native_decide)⟩
   · dsimp only [ReadScalarsPost] at hq2
     rw [x0, x1, x2] at hq2
     exact cont m2 hfr2 hq2.1 hq2.2.1 hq2.2.2.1 hcs2 hs2
@@ -84,7 +84,7 @@ private theorem scalar_tag {m : MachineData} {x : Option EW}
   | none =>
     have he : (Env.ofMachine m [(base m0 7072, 7072)]).load 0 5072 4 = 0#64 :=
       Transcript.load4_of_tag (w := 0) (.inl rfl) h
-    simp only [SBool.eval, Sym.eval, he]; decide
+    simp only [SBool.eval, Sym.eval, he]; native_decide
   | some x =>
     have he : (Env.ofMachine m [(base m0 7072, 7072)]).load 0 5072 4 = 1#64 :=
       Transcript.load4_of_tag (w := 1) (.inr rfl) h.1
@@ -119,7 +119,7 @@ private theorem claim_write_ok {m : MachineData} {S : SState}
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨hle, fun i hi ↦ .inr (.inr (NativeRustcVm.inRange_add
-      (by rw [claimsBytes_eq]; exact hi) (by rw [claimsBytes_eq]; decide)))⟩
+      (by rw [claimsBytes_eq]; exact hi) (by rw [claimsBytes_eq]; native_decide)))⟩
 
 private theorem claim_written (h : VerifyBusBalancePre a s0 L m0) {m : MachineData} {S : SState}
     (hall : (S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 7072)) ||
@@ -193,7 +193,7 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
       x.toNat = n := by
     rw [← UInt64.toNat_toBitVec, hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
   refine Fr.runBlock hS N_ge rfl A.fr (b22_in_code.trans hp.1 (by simp [b22])) run_b22 rfl rfl
-    (by decide) (by decide) fun st19 f19 d19 hm19 pc19 ↦ ?_
+    (by native_decide) (by native_decide) fun st19 f19 d19 hm19 pc19 ↦ ?_
   have M19 : ClaimRegs L m0 pt st19.data := by
     refine ⟨(reg_of hm19 rfl).trans A.x19, (reg_of hm19 rfl).trans A.x20, ?_, ?_,
       (reg_of hm19 rfl).trans A.x22, (reg_of hm19 rfl).trans A.x24, ?_, ?_,
@@ -203,7 +203,7 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
       exact looks
     · rw [hm19.regs .X23 _ rfl]
       show (if CmpOp.apply .ult .W64 (e.load 0 3552 8) 64#64 then e.regs .X23 else 8#64) = _
-      rw [elen, ult_ofNat (a := pt.size) (b := 64) (by omega) (by decide),
+      rw [elen, ult_ofNat (a := pt.size) (b := 64) (by omega) (by native_decide),
         decide_eq_true (show pt.size < 64 by omega)]
       exact A.x23
     · apply nat_of_bv _ (by omega : min L.logBytecode pt.size < 2 ^ 64)
@@ -214,26 +214,26 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
       exact ite_min lx25 looks (by omega) (by omega)
   simp only [PcOk] at pc19
   rw [Nat.add_assoc, b22_next] at pc19
-  refine ms_call h hms f19 pc19 (o := 6584) (n := 72) (by decide)
-    (reg_ptr (x := .X0) 6584 hm19 rfl) (toNat_lit (x := .X2) (j := 72) hm19 rfl (by decide))
+  refine ms_call h hms f19 pc19 (o := 6584) (n := 72) (by native_decide)
+    (reg_ptr (x := .X0) 6584 hm19 rfl) (toNat_lit (x := .X2) (j := 72) hm19 rfl (by native_decide))
     fun m20 f20 hk20 cr20 hs20 ↦ ?_
-  have M20 := M19.keep (regsEq_call cr20 (by decide))
+  have M20 := M19.keep (regsEq_call cr20 (by native_decide))
   have I20 := (d19 ▸ I).of_keep
-    (keepIv_callL hS f19.sp le_mem (by decide) hs20 (by decide) (by decide))
-  have ts20 := ts_call h f19 le_mem (by decide) hk20 hs20 (d19 ▸ A.ts)
+    (keepIv_callL hS f19.sp le_mem (by native_decide) hs20 (by native_decide) (by native_decide))
+  have ts20 := ts_call h f19 le_mem (by native_decide) hk20 hs20 (d19 ▸ A.ts)
   refine Fr.runBlock hS N_ge rfl f20 (b23_in_code.trans hp.1 (by simp [b23])) run_b23 rfl rfl
-    (by decide) (by decide) fun st20 f20' d20 hm20 pc20 ↦ ?_
-  have M20' := M20.keep (regsEq_block hm20 (by decide))
+    (by native_decide) (by native_decide) fun st20 f20' d20 hm20 pc20 ↦ ?_
+  have M20' := M20.keep (regsEq_block hm20 (by native_decide))
   simp only [PcOk] at pc20
   rw [Nat.add_assoc, b23_next] at pc20
   refine rss_call h hrss f20' pc20 ((reg_of hm20 (r := .X0) (r' := .X22) rfl).trans M20.x22)
-    (reg_ptr (x := .X1) 6584 hm20 rfl) (toNat_lit (x := .X2) (j := 3) hm20 rfl (by decide)) (d20 ▸ ts20)
+    (reg_ptr (x := .X1) 6584 hm20 rfl) (toNat_lit (x := .X2) (j := 3) hm20 rfl (by native_decide)) (d20 ▸ ts20)
     fun m21 f21 status21 vals21 next21 cr21 hs21 ↦ ?_
-  have M21 := M20'.keep (regsEq_call cr21 (by decide))
-  have I21 := (d20 ▸ I20).of_keep (keepIv_callT h f20'.sp le_rss (by decide) hs21 (by decide) (by decide))
+  have M21 := M20'.keep (regsEq_call cr21 (by native_decide))
+  have I21 := (d20 ▸ I20).of_keep (keepIv_callT h f20'.sp le_rss (by native_decide) hs21 (by native_decide) (by native_decide))
   refine Fr.runBlock hS N_ge rfl f21 (b24_in_code.trans hp.1 (by simp [b24])) run_b24 rfl rfl
-    (by decide) (by decide) fun st21 f21' d21 hm21 pc21 ↦ ?_
-  have M21' := M21.keep (regsEq_block hm21 (by decide))
+    (by native_decide) (by native_decide) fun st21 f21' d21 hm21 pc21 ↦ ?_
+  have M21' := M21.keep (regsEq_block hm21 (by native_decide))
   have hrun := A.run
   unfold tailRun at hrun
   cases rMem : (readScalars 3).run s with
@@ -249,22 +249,22 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   rw [rMem, Option.bind_some] at hrun
   have h1 : m21.regs.X0 = 1 := by rw [status21, rMem]; rfl
   refine at_pc (pass_cond pc21 (claims_ok_test _ _ h1).1) (Fr.runBlock hS N_ge rfl f21'
-    (b25_in_code.trans hp.1 (by simp [b25])) run_b25 rfl rfl (by decide) (by decide)
+    (b25_in_code.trans hp.1 (by simp [b25])) run_b25 rfl rfl (by native_decide) (by native_decide)
     fun st22 f22 d22 hm22 pc22 ↦ ?_)
-  have M22 := M21'.keep (regsEq_block hm22 (by decide))
+  have M22 := M21'.keep (regsEq_block hm22 (by native_decide))
   simp only [PcOk] at pc22
   rw [Nat.add_assoc k b24Offset b24.length, b24_next,
     Nat.add_assoc k b25Offset b25.length, b25_next] at pc22
   refine rs_call h hrs f22 pc22 (reg_ptr (x := .X0) 5072 hm22 rfl)
     ((reg_of hm22 (r := .X1) (r' := .X22) rfl).trans M21'.x22) (d22 ▸ d21 ▸ ts21)
     fun m23 f23 opt23 next23 _ cr23 hs23 ↦ ?_
-  have M23 := M22.keep (regsEq_call cr23 (by decide))
+  have M23 := M22.keep (regsEq_call cr23 (by native_decide))
   have k23 : KeepIv (inputIv ++ [(6584, 6656)]) m0 m21.dmem m23.dmem :=
     ((KeepIv.rfl' d21).trans (KeepIv.rfl' d22)).trans
-      (keepIv_callT h f22.sp le_rs (by decide) hs23 (by decide) (by decide))
+      (keepIv_callT h f22.sp le_rs (by native_decide) hs23 (by native_decide) (by native_decide))
   refine Fr.runBlock hS N_ge rfl f23 (b26_in_code.trans hp.1 (by simp [b26])) run_b26 rfl rfl
-    (by decide) (by decide) fun st23 f23' d23 hm23 pc23 ↦ ?_
-  have M23' := M23.keep (regsEq_block hm23 (by decide))
+    (by native_decide) (by native_decide) fun st23 f23' d23 hm23 pc23 ↦ ?_
+  have M23' := M23.keep (regsEq_block hm23 (by native_decide))
   have c23 := scalar_tag opt23
   cases rMf : readScalar.run s1 with
   | none => exact fail_cond hp h pc23 (by rw [c23, rMf]; rfl) f23' (by rw [hrun, rMf]; rfl)
@@ -277,30 +277,30 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   refine at_pc (pass_cond pc23 (by rw [c23, rMf]; rfl)) (exec_then
     (b27_in_code.trans hp.1 (by simp [b27])) run_b27 hw24 (Bus.match_frame hS N_ge rfl f23'.sp)
     fun st24 hm24 pc24 ↦ ?_)
-  have f24 := Bus.Fr.block f23' hS.2.1 N_ge hm24 hw24 rfl (by decide) (by decide) slots_le
-  have M24 := M23'.keep (regsEq_block hm24 (by decide))
+  have f24 := Bus.Fr.block f23' hS.2.1 N_ge hm24 hw24 rfl (by native_decide) (by native_decide) slots_le
+  have M24 := M23'.keep (regsEq_block hm24 (by native_decide))
   have mfInput : NativeRustcVm.EWAt st23.data.dmem (loc m0 5080) mf := by
     rw [d23]
     have hv : NativeRustcVm.EWAt m23.dmem (off (loc m0 5072) 8) mf := opt23.2
     simpa only [off_off] using hv
   have mf24 : NativeRustcVm.EWAt st24.data.dmem (loc m0 6904) mf :=
-    saved_scalar (o := 6904) (v := mf) hm24 (by decide) mfInput
-      (by decide) (by decide) (by decide)
+    saved_scalar (o := 6904) (v := mf) hm24 (by native_decide) mfInput
+      (by native_decide) (by native_decide) (by native_decide)
   have k24 := (k23.trans (KeepIv.rfl' d23)).trans
-    (keepIv_block hm24 hw24 (sizes := [7072]) rfl (by decide) (by decide))
-  have ts24 := ts_block h hm24 hw24 (by decide) (d23 ▸ ts23)
+    (keepIv_block hm24 hw24 (sizes := [7072]) rfl (by native_decide) (by native_decide))
+  have ts24 := ts_block h hm24 hw24 (by native_decide) (d23 ▸ ts23)
   simp only [PcOk] at pc24
   rw [Nat.add_assoc k b26Offset b26.length, b26_next,
     Nat.add_assoc k b27Offset b27.length, b27_next] at pc24
   refine rs_call h hrs f24 pc24 (reg_ptr (x := .X0) 5072 hm24 rfl)
     ((reg_of hm24 (r := .X1) (r' := .X22) rfl).trans M23'.x22) ts24
     fun m25 f25 opt25 next25 _ cr25 hs25 ↦ ?_
-  have M25 := M24.keep (regsEq_call cr25 (by decide))
+  have M25 := M24.keep (regsEq_call cr25 (by native_decide))
   have k25 : KeepIv (inputIv ++ [(6584, 6656), (6904, 6928)]) m0 st24.data.dmem m25.dmem :=
-    keepIv_callT h f24.sp le_rs (by decide) hs25 (by decide) (by decide)
+    keepIv_callT h f24.sp le_rs (by native_decide) hs25 (by native_decide) (by native_decide)
   refine Fr.runBlock hS N_ge rfl f25 (b28_in_code.trans hp.1 (by simp [b28])) run_b28 rfl rfl
-    (by decide) (by decide) fun st25 f25' d25 hm25 pc25 ↦ ?_
-  have M25' := M25.keep (regsEq_block hm25 (by decide))
+    (by native_decide) (by native_decide) fun st25 f25' d25 hm25 pc25 ↦ ?_
+  have M25' := M25.keep (regsEq_block hm25 (by native_decide))
   have c25 := scalar_tag opt25
   cases rBf : readScalar.run s2 with
   | none => exact fail_cond hp h pc25 (by rw [c25, rBf]; rfl) f25' (by rw [hrun, rBf]; rfl)
@@ -317,12 +317,12 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   refine at_pc (pass_cond pc25 (by rw [c25, rBf]; rfl)) (exec_then
     (b29_in_code.trans hp.1 (by simp [b29])) run_b29 hw26 hm26 fun st26 hm26' pc26 ↦ ?_)
   have f26 := Fr.ofBlockW f25' hm26 hm26' hw26 rfl rfl (fun r hr ↦ by simp at hr)
-    rfl N_ge hS.2.1 slots_le (claim_write_ok (by decide))
+    rfl N_ge hS.2.1 slots_le (claim_write_ok (by native_decide))
   have M26 : ClaimRegs L m0 pt st26.data := by
     have hnew : st26.data.regs.getXReg .X24 = m0.regs.X3 := UInt64.toBitVec_inj.mp (by
       rw [hm26'.regs .X24 _ rfl, eval_ptr_off rfl]; simp)
     have R : RegsEq [.X19, .X20, .X21, .X23, .X22, .X25, .X26, .X27, .X28] st25.data st26.data :=
-      regsEq_block hm26' (by decide)
+      regsEq_block hm26' (by native_decide)
     refine ⟨(R .X19 (by simp)).trans M25'.x19, (R .X20 (by simp)).trans M25'.x20,
       by rw [R .X21 (by simp)]; exact M25'.x21, by rw [R .X23 (by simp)]; exact M25'.x23,
       (R .X22 (by simp)).trans M25'.x22, hnew, by rw [R .X25 (by simp)]; exact M25'.x25,
@@ -330,28 +330,28 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
       by rw [R .X28 (by simp)]; exact M25'.x28⟩
   have k26 : KeepIv (inputIv ++ [(6584, 6656), (6904, 6928)]) m0 st24.data.dmem st26.data.dmem :=
     (k25.trans (KeepIv.rfl' d25)).trans
-      (keepIv_block hm26' hw26 (sizes := [7072, 144648]) rfl (by decide) (by decide))
-  have kMem := k24.trans (k26.mono (ivSub (by decide)))
-  have I26 := I21.of_keep (kMem.mono (ivSub (by decide)))
+      (keepIv_block hm26' hw26 (sizes := [7072, 144648]) rfl (by native_decide) (by native_decide))
+  have kMem := k24.trans (k26.mono (ivSub (by native_decide)))
+  have I26 := I21.of_keep (kMem.mono (ivSub (by native_decide)))
   have mem26 := NativeRustcVm.Tables.EWsAt.of_same mem21
-    (kMem.sameIn (lo := 6584) (hi := 6656) (n := 72) (by decide) (by decide) (by decide))
+    (kMem.sameIn (lo := 6584) (hi := 6656) (n := 72) (by native_decide) (by native_decide) (by native_decide))
     (by rw [Array.length_toList, memSize])
   have mf26 := NativeRustcVm.Layout.EWAt.of_same mf24
-    (k26.sameIn (lo := 6904) (hi := 6928) (n := 24) (by decide) (by decide) (by decide)) le_rfl
+    (k26.sameIn (lo := 6904) (hi := 6928) (n := 24) (by native_decide) (by native_decide) (by native_decide)) le_rfl
   have bfInput : NativeRustcVm.EWAt st25.data.dmem (loc m0 5080) bf := by
     rw [d25]
     have hv : NativeRustcVm.EWAt m25.dmem (off (loc m0 5072) 8) bf := opt25.2
     simpa only [off_off] using hv
   have bf26 : NativeRustcVm.EWAt st26.data.dmem (loc m0 6928) bf :=
-    saved_scalar (o := 6928) (v := bf) hm26' (by decide) bfInput
-      (by decide) (by decide) (by decide)
+    saved_scalar (o := 6928) (v := bf) hm26' (by native_decide) bfInput
+      (by native_decide) (by native_decide) (by native_decide)
   have cl26 : ClaimsWAt st26.data.dmem m0.regs.X3.toBitVec #[] := by
-    have hw := Transcript.wordAt_write hm26' (r := 1) (o := 0) rfl (by decide) (v := .lit 0) (by decide)
+    have hw := Transcript.wordAt_write hm26' (r := 1) (o := 0) rfl (by native_decide) (v := .lit 0) (by native_decide)
     refine ⟨by simp [claimCap], ?_, by simp⟩
     change NativeRustcVm.WordAt st26.data.dmem m0.regs.X3.toBitVec (UInt64.ofBitVec 0#64)
     simpa only [off, Bus.add_zero', Sym.eval] using hw
   have ts26 := (d25 ▸ ts25).frame (hm26'.kept hw26)
-    (fun q hq ↦ (claim_written h (by decide) hq).elim (loc_not_tsw h (le_refl _)) (cl_not_tsw h))
+    (fun q hq ↦ (claim_written h (by native_decide) hq).elim (loc_not_tsw h (le_refl _)) (cl_not_tsw h))
     (hm26'.sameOutside hw26)
   have v0 : NativeRustcVm.EWAt st26.data.dmem (loc m0 6584) (mem.getD 0 0) := by
     have hm : 0 < mem.size := by omega
@@ -362,7 +362,7 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   rw [Nat.add_assoc k b28Offset b28.length, b28_next,
     Nat.add_assoc k b29Offset b29.length, b29_next] at pc26
   refine pc_call h hpcl f26 pc26 cl26 (by simp [claimCap]) I26.pointAt hpsz
-    (j := L.logMemory) (id := 0) (o := 6584) hlm (by decide) v0
+    (j := L.logMemory) (id := 0) (o := 6584) hlm (by native_decide) v0
     ((UInt64.toBitVec_inj.mp (by
       change (st26.data.regs.getXReg .X0).toBitVec = _
       rw [hm26'.regs .X0 _ rfl, eval_ptr_off rfl]; simp)) :
@@ -376,7 +376,7 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   · change st26.data.regs.getXReg .X3 = _
     rw [reg_of hm26' (r := .X3) (r' := .X26) rfl]
     exact UInt64.toBitVec_inj.mp (by rw [bv_of_toNat M25'.x26]; rfl)
-  · have C := M26.keep (regsEq_call cr27 (by decide))
+  · have C := M26.keep (regsEq_call cr27 (by native_decide))
     have kp {iv : List (Nat × Nat)} (hi : iv.all (fun o ↦ decide (o.2 ≤ 7072)) = true) :
         KeepIv iv m0 st26.data.dmem m27.dmem :=
       keepIv_call hS f26.sp le_pc (NativeRustcVm.SameOutside.mono hs27 fun _ hh ↦ hh.symm)
@@ -385,7 +385,7 @@ theorem scalar_claim_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
       have c := callee_apart h f26 le_pc hq
       ⟨fun h' ↦ c.2.1 (.inl h'), c.1⟩) hs27
     have S26 : ClaimScalars m0 mem mf bf st26.data.dmem := ⟨mem26, memSize, mf26, bf26⟩
-    exact cont mem mf bf s3 m27 hrun ⟨f27, I26.of_keep (kp (by decide)), S26.of_keep (kp (by decide)),
+    exact cont mem mf bf s3 m27 hrun ⟨f27, I26.of_keep (kp (by native_decide)), S26.of_keep (kp (by native_decide)),
       C.x19, C.x20, C.x21, C.x23, C.x22, C.x24, C.x25, C.x26, C.x27, C.x28, ts27, cl27, h27⟩
 
 end

@@ -51,7 +51,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hpre' := hpre
   obtain ⟨hst, hnf3, -, -, hblLen, hblmax, -, hown, -, hBok, -, hLok, -⟩ := hpre
   have hbl2 : 2 ≤ bl.length := by omega
-  have hN : 1968 ≤ busLayoutStack := by decide
+  have hN : 1968 ≤ busLayoutStack := by native_decide
   have hrsp := hst.1
   have htop := hst.2.1
   have hn54 := pre_n hpre'
@@ -60,7 +60,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
   have hlay : (reg m0 .r9).toNat + layoutBytes ≤ 2 ^ 64 := hLok.1.2
-  have hlay80 : 80 ≤ layoutBytes := by decide
+  have hlay80 : 80 ≤ layoutBytes := by native_decide
   have hbd := hE.bd
   have hrv : ∀ (st' st'' : MachineData), (∀ r, calleeSaved r = true →
       slots.any (·.2 == r) = false → reg st'' r = reg st' r) := fun _ _ r h h' ↦ regs_vac r h h'
@@ -120,7 +120,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     rw [show st1.data.regs.get64 .r13 = _ from (K1 .r13 (by simp)).trans hE.rg.r13,
       show st1.data.regs.get64 .rcx = _ from hrcx1, Nat.cast_zero, ofInt_zero64, BitVec.add_zero]
     congr 1
-    have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by decide
+    have hsc : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by native_decide
     rw [hsc]
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
@@ -176,7 +176,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     have hvar : (BinOp.mul.apply .W64 (reg st2.data .rdx) (BitVec.ofNat 64 8)).toNat =
         8 * bl[j].owner := by
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul]
-      rw [ho2, htoN hwk, toNat_ofNat_lt (by decide)]
+      rw [ho2, htoN hwk, toNat_ofNat_lt (by native_decide)]
       omega
     rw [hvar, NativeRustcVmX64.Arrays.load8_eq]
     show (NativeRustcVm.wordOf st2.data.dmem (reg m0 .r9 +
@@ -222,7 +222,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     (hm4.kept hwf4) (hrv _ _)
   have hW4 : NativeRustcVm.WordAt st4.data.dmem (off (fb m0) (976 + 8 * i0))
       ((S L bl m0).getD i0 0).toUInt64 := by
-    have := wordAt_write_eq hm4 (b := off (fb m0) (976 + 8 * i0)) (o := 0) rfl (by decide)
+    have := wordAt_write_eq hm4 (b := off (fb m0) (976 + 8 * i0)) (o := 0) rfl (by native_decide)
       (.reg .rdx) (hwr4.find (by simp)) hh3
     rwa [off_zero] at this
   simp only [PcOk] at hpc4

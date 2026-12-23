@@ -28,7 +28,7 @@ end
 public section
 
 theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
-  decide +kernel
+  native_decide
 
 variable {m d : MachineData} {a : Region}
 
@@ -61,7 +61,7 @@ theorem apart_frame_of (hS : StackOk m keccakPhaseStack) {r : Region}
     (h : NativeRustcVm.Apart r.addr r.size (stackBelow m keccakPhaseStack) (keccakPhaseStack + 8)) :
     NativeRustcVm.Apart r.addr r.size (frameR m).addr (frameR m).size :=
   Apart.sub (apart_frame h hS.1 (show 48 ≤ keccakPhaseStack by simp [keccakPhaseStack]))
-    le_rfl (Nat.add_le_add_left (show 48 ≤ 56 by decide) _)
+    le_rfl (Nat.add_le_add_left (show 48 ≤ 56 by native_decide) _)
 
 /-- Any area outside the frame has its bytes unchanged by the prologue. -/
 theorem frame_same (hS : StackOk m keccakPhaseStack)
@@ -72,7 +72,7 @@ theorem frame_same (hS : StackOk m keccakPhaseStack)
   refine Same.of_sameOutside hSame fun i hi ↦ ?_
   exact (apart_frame_of hS ha).not_inRange_add hN
     ((frame_noWrap hS (show 48 ≤ keccakPhaseStack by simp [keccakPhaseStack])).mono
-      (show 48 ≤ 56 by decide)) hi
+      (show 48 ≤ 56 by native_decide)) hi
 
 variable [Labels]
 
@@ -84,9 +84,9 @@ private theorem read_origin {inst values : Array EW} (he : (evalRegion m).Ok m.d
   simp only [List.cons_append, List.nil_append, List.mem_cons] at hr
   rcases hr with rfl | rfl | rfl | hr
   · exact ⟨r, by simp, fits_refl _⟩
-  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide)
+  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by native_decide)
       (by omega)⟩
-  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide)
+  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by native_decide)
       (by omega)⟩
   · exact ⟨r, by simp [hr], fits_refl _⟩
 
@@ -121,10 +121,10 @@ theorem call_areas {inst values : Array EW} (hS : StackOk m keccakPhaseStack)
   have hArgOk : ArgsOk d 2 := by
     refine ⟨?_, by omega⟩
     rw [hsp]
-    exact mapped_off (Mapped.keeps (frame_mapped hS hBelow') hk) (by decide)
+    exact mapped_off (Mapped.keeps (frame_mapped hS hBelow') hk) (by native_decide)
   have hArgF : fits (argsRegion d 2) (frameR m) := by
     rw [hArg, hsp]
-    exact fits_offset (hF.mono (by decide)) (by decide) (by decide)
+    exact fits_offset (hF.mono (by native_decide)) (by native_decide) (by native_decide)
   have hArgAp : ∀ w ∈ writes m, NativeRustcVm.Apart w.addr w.size
       (argsRegion d 2).addr (argsRegion d 2).size :=
     fun w hw ↦ Apart.sub (apart_frame_of hS (Areas.apart_stack hA hw)) hArgF.1 hArgF.2

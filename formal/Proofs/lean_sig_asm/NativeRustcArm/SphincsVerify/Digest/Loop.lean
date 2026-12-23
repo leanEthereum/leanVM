@@ -66,7 +66,7 @@ theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .X8 = BitVec.o
     rw [hx]
     clear hx
     revert c
-    decide
+    native_decide
 
 /-- The loop's branch back: another turn while `c + 1 < 17`. -/
 theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c)) :
@@ -76,7 +76,7 @@ theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .X8 = BitVe
   rw [hx]
   clear hx
   revert c
-  decide
+  native_decide
 
 /-- The bit index's next value. -/
 theorem add10_eval (env : Env) {c : Nat} (hx : env.regs .X8 = BitVec.ofNat 64 (10 * c)) :
@@ -174,9 +174,9 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
       simp
     · exact h10
     · simp only [List.map_cons, List.map_nil, AllOf]
-      exact ⟨bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide),
-        bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide),
-        bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide), bix_lt _ hc hx8 (by decide),
+      exact ⟨bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide),
+        bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide),
+        bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide), bix_lt _ hc hx8 (by native_decide),
         trivial⟩
   have hk := Sphincs.SphincsVerify.b30_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk run_b30 hwf hm fun st hm' hpc ↦ ?_
@@ -194,7 +194,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     rw [load_byte hHb (by omega)]
   have hleaf : BytesAt m'.dmem (r.off (7512 + 8 * c)) (wordBytes (leafOf H c).toUInt64) := by
     have := hm'.bytesAt_write (r := 1) (o := 0) (n := 8) (b := r.off (7512 + 8 * c)) (sz := 8)
-      rfl (by decide) (v := comb t0 t1 t2 t3 t4 t5 t6 t7 t8 t9)
+      rfl (by native_decide) (v := comb t0 t1 t2 t3 t4 t5 t6 t7 t8 t9)
       (fun i hi ↦ findWrite_head (ws := []) hi)
     rw [comb_leaf _ H hc hx8 hb, bytes_word] at this
     simp only [BitVec.add_zero] at this
@@ -219,7 +219,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     · unfold Run.RegIs
       rw [hm'.regs .X9 _ rfl]
       show (Env.ofMachine m _ _).base 1 + BitVec.ofInt 64 8 = _
-      rw [Env.base_ofMachine m _ _ rfl, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by decide,
+      rw [Env.base_ofMachine m _ _ rfl, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by native_decide,
         Run.off_add, show 7512 + 8 * c + 8 = 7512 + 8 * (c + 1) by omega]
     · unfold Run.RegIs
       rw [hm'.regs .X23 _ rfl]
@@ -257,12 +257,12 @@ theorem init_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
       ⟨m, r.pc Sphincs.SphincsVerify.b29Offset⟩ := by
   obtain ⟨hK, h23, h48, hD⟩ := hH
   refine Run.frameFallD r hp hpre Sphincs.SphincsVerify.b29_in_code
-    (j' := Sphincs.SphincsVerify.b30Offset) (by decide) (by decide) run_b29 (by decide) hK
-    (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ .done _ ⟨rfl, by decide, hK₁,
+    (j' := Sphincs.SphincsVerify.b30Offset) (by native_decide) (by native_decide) run_b29 (by native_decide) hK
+    (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ .done _ ⟨rfl, by native_decide, hK₁,
       regIs_lit hm₁ (y := .X8) (c := 0) rfl, regIs_ptr hm₁ (y := .X9) (o := 7512) rfl,
-      regIs_lit hm₁ (y := .X10) (c := 6) rfl, regIs_keep hm₁ rfl h23, hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
-        (by rw [NativeRustc.length_wordBytes]; decide) h48,
-      hkb 15256 _ (by rw [Run.length_dg]; omega) (by rw [Run.length_dg]; decide) hD,
+      regIs_lit hm₁ (y := .X10) (c := 6) rfl, regIs_keep hm₁ rfl h23, hkb 48 _ (by rw [NativeRustc.length_wordBytes]; native_decide)
+        (by rw [NativeRustc.length_wordBytes]; native_decide) h48,
+      hkb 15256 _ (by rw [Run.length_dg]; omega) (by rw [Run.length_dg]; native_decide) hD,
       bytesAt_nil _ _⟩
 
 end

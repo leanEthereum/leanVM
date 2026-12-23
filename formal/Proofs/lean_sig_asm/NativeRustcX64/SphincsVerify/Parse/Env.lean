@@ -106,7 +106,7 @@ private theorem wf_frame_ext (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dm
   interval_cases i <;> interval_cases j
   · exact absurd rfl hne
   · simp only [Run.frameRegs] at hi hj; cases hi; cases hj
-    exact hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
+    exact hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl
   · simp only [Run.frameRegs] at hi hj; cases hi; cases hj
     exact (r.got_apart_frame hpre (by simp)).symm
   · simp only [Run.frameRegs] at hi hj; cases hi; cases hj
@@ -115,7 +115,7 @@ private theorem wf_frame_ext (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dm
     show Apart r.base frameRegion p len
     unfold Apart; rw [Run.frameRegion_eq]; omega
   · simp only [Run.frameRegs] at hi hj; cases hi; cases hj
-    exact (hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl).symm
+    exact (hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl).symm
   · exact absurd rfl hne
   · simp only [Run.frameRegs] at hi hj; cases hi; cases hj
     exact (r.got_apart_below hpre (by simp)).symm
@@ -179,7 +179,7 @@ theorem wfMsg (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
   interval_cases i <;> interval_cases j
   · exact absurd rfl hne
   · simp only [Run.frameRegs, regsMsg] at hi hj; cases hi; cases hj
-    exact hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
+    exact hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl
   · simp only [Run.frameRegs, regsMsg] at hi hj; cases hi; cases hj
     exact (r.got_apart_frame hpre (by simp)).symm
   · simp only [Run.frameRegs, regsMsg] at hi hj; cases hi; cases hj
@@ -191,7 +191,7 @@ theorem wfMsg (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     show Apart r.base frameRegion r.msgPtr 40
     unfold Apart; rw [Run.frameRegion_eq]; omega
   · simp only [Run.frameRegs, regsMsg] at hi hj; cases hi; cases hj
-    exact (hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl).symm
+    exact (hw.disjoint 0 1 _ _ _ _ (by native_decide) rfl rfl).symm
   · exact absurd rfl hne
   · simp only [Run.frameRegs, regsMsg] at hi hj; cases hi; cases hj
     exact (r.got_apart_below hpre (by simp)).symm
@@ -237,7 +237,7 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbx : Run.
       · exact trivial
       · refine ⟨r.alias8, ?_, ?_, ?_, trivial⟩
         · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-          rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+          rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
           bv_omega
         · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
         · simp [Sym.eval, Env.base, regsSig, Run.frameRegs, gotAddr]
@@ -266,7 +266,7 @@ theorem match_msg (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbp : Run.
         · exact trivial
         · refine ⟨r.alias8, ?_, ?_, ?_, trivial⟩
           · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
-            rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
+            rw [show BitVec.ofInt 64 (-16) = -16#64 by native_decide, show BitVec.ofInt 64 0 = 0#64 by native_decide]
             bv_omega
           · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
           · simp [Sym.eval, Env.base, regsMsg, Run.frameRegs, gotAddr]
@@ -316,7 +316,7 @@ theorem written_frame (hpre : r.Pre) {env : Env}
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 16888) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by native_decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
@@ -353,7 +353,7 @@ theorem atCall_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
   refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
   rw [rspOf, hm.regs .rsp _ hsp]
   simp only [Sym.eval, Env.base, h0, Option.map_some, Option.getD_some]
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
+  rw [show BitVec.ofInt 64 (-8) = -8#64 by native_decide]
   bv_omega
 
 end

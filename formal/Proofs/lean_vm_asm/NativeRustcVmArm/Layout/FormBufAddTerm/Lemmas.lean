@@ -87,7 +87,7 @@ theorem TermWAt.of_same {d d' : Mem 64} {a : BitVec 64} {t : TermW} (h : TermWAt
   cols_lt := h.cols_lt
   cols i hi := BytesAt.of_same (h.cols i hi) (hs.sub (o := 2 + 2 * i) (k := 2)
     (by have := h.degree_le; unfold termBytes; omega)) (by simp [shortBytes, length_wordBytes])
-  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by decide)) (Nat.le_refl _)
+  coeff := EWAt.of_same h.coeff (hs.sub (o := 8) (k := 24) (by native_decide)) (Nat.le_refl _)
 
 /-- Term `i` of a form's terms. -/
 theorem term_addr (b : BitVec 64) (i : Nat) :
@@ -99,7 +99,7 @@ theorem FormBufAt.of_same {d d' : Mem 64} {b : BitVec 64} {f : FormW} (h : FormB
     (hs : Same d d' b formBufBytes) : FormBufAt d' b f := by
   have hle := h.len_le
   unfold formCap at hle
-  refine ⟨h.len_le, WordAt.of_same h.len hs (by decide), fun i hi ↦ ?_⟩
+  refine ⟨h.len_le, WordAt.of_same h.len hs (by native_decide), fun i hi ↦ ?_⟩
   have ht := h.terms i hi
   rw [term_addr] at ht ⊢
   exact TermWAt.of_same ht (hs.sub (o := 8 + 32 * i) (k := termBytes)

@@ -48,7 +48,7 @@ private theorem prepareFacts :
       U.reg .r14 = some (ptr 192) ∧ U.reg .r12 = some (.load 0 144 8) ∧ U.reg .r13 = some (.reg .r13) ∧
       U.reg .rbp = some (.reg .rbp) ∧ U.reg .rbx = some (.reg .rbx) ∧ U.reg .r15 = some (.reg .r15) := by
   simp only [Writes, Stores]
-  repeat' first | decide +kernel | constructor
+  repeat' first | native_decide | constructor
 
 private theorem spillFacts :
     let U := after b16 stk
@@ -59,7 +59,7 @@ private theorem spillFacts :
       (∀ j < 8, findWrite 0 (32 + j) U.mem = some (.load 0 24 8, j)) ∧
       U.reg .r13 = some (ptr 192) ∧ U.reg .r12 = some (.load 0 72 8) ∧ U.reg .rbx = some (.reg .rbx) := by
   unfold Writes
-  decide +kernel
+  native_decide
 
 private theorem advanceFacts :
     let U := after b19 stk
@@ -67,7 +67,7 @@ private theorem advanceFacts :
       U.reg .rsi = some (xor 48 152) ∧ U.reg .rdx = some (xor 56 160) ∧ U.reg .rcx = some (xor 64 32) ∧
       U.reg .rdi = some adv ∧ U.reg .r12 = some (.load 0 80 8) ∧ U.reg .r13 = some (.load 0 136 8) ∧
       U.reg .rbp = some (.reg .rbp) ∧ U.reg .rbx = some (.reg .rbx) ∧ U.reg .r15 = some (.reg .r15) := by
-  decide +kernel
+  native_decide
 
 variable [Host] {m : MachineData} {k : Nat}
 
@@ -135,22 +135,22 @@ private theorem squareFinish (hp : Placed code k) (h : RingWeightPre m)
   have stride : adv.eval (E m s2.data [] 0) = BitVec.ofNat 64 (24 * (n+1)) := by
     rw [adv, eval_add, eval_lit, eval_load, hoLoad, ← BitVec.ofNat_add, Nat.mul_succ, Nat.add_comm]
   simp only [PcOk] at pc
-  rw [eval_not, eval_cmp_eq, stride, eval_lit, ofNat_beq (by omega) (by decide)] at pc
+  rw [eval_not, eval_cmp_eq, stride, eval_lit, ofNat_beq (by omega) (by native_decide)] at pc
   obtain ⟨yes, no⟩ := pc_cond pc
   by_cases endN : n+1 = 64
   · exact .done _ (.inl ⟨(no (by simp [endN])).trans (congrArg Host.addrOf (by rw [Nat.add_assoc]; rfl)),
-      hcf, hcarry ho (by omega) (by decide), by simpa only [endN] using totalf⟩)
+      hcf, hcarry ho (by omega) (by native_decide), by simpa only [endN] using totalf⟩)
   · have nz : 24 * (n+1) ≠ 1536 := by omega
     have hpF : PowAt m fin.data (P m (n+1)) := ⟨fun i hi ↦ by
       rw [pNext m hn hi]
       exact keepEW (hP2.atCell i hi) fun _ _ hh ↦ hK _ (by unfold powerOff at hh; omega)⟩
     exact .done _ (.inr ⟨(yes (by simp [nz])).trans (hp.label label_7_at), hcf, by omega, hpF,
-      hcarry hbytes (by omega) (by decide), hcarry hcp (by omega) (by decide), hcarry ho (by omega) (by decide),
-      hcarry hlen (by omega) (by decide), hcarry hqp (by omega) (by decide), (hm.regs _ _ di2).trans stride,
+      hcarry hbytes (by omega) (by native_decide), hcarry hcp (by omega) (by native_decide), hcarry ho (by omega) (by native_decide),
+      hcarry hlen (by omega) (by native_decide), hcarry hqp (by omega) (by native_decide), (hm.regs _ _ di2).trans stride,
       (hm.regs _ _ r12_2).trans hpcLoad, (hm.regs _ _ r13_2).trans hnLoad,
-      (hm.regs _ _ bp2).trans (hp2.2.1.trans ((regs _ (by decide)).trans hbp)),
+      (hm.regs _ _ bp2).trans (hp2.2.1.trans ((regs _ (by native_decide)).trans hbp)),
       (hm.regs _ _ bx2).trans (hp2.1.trans ((regs _ rbx).trans hbx)),
-      (hm.regs _ _ r15_2).trans (hp2.2.2.trans ((regs _ (by decide)).trans h15)), totalf⟩)
+      (hm.regs _ _ r15_2).trans (hp2.2.2.trans ((regs _ (by native_decide)).trans h15)), totalf⟩)
 
 private theorem turn (hp : Placed code k) (h : RingWeightPre m)
     (hmul : Spec (Labels.label mulLabel) EWMulPre EWMulPost)
@@ -164,7 +164,7 @@ private theorem turn (hp : Placed code k) (h : RingWeightPre m)
   have hn := hI.lt
   have hN : nR m ≤ 36 := h.2.1
   have hwf : env.WF := wfWin h hI.frame h.2.2.2.2.1.1 h.2.2.2.2.1.2
-    (show 24*n+24 ≤ 24*coeffCount by unfold coeffCount; omega) (by decide)
+    (show 24*n+24 ≤ 24*coeffCount by unfold coeffCount; omega) (by native_decide)
   have hm : Match env (coefWin .rdi) s.data := by
     refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hI.frame.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
     change (ptrPlus .r12 .rdi).eval env = a + BitVec.ofInt 64 0
@@ -218,14 +218,14 @@ theorem normalPath (hp : Placed code k) (h : RingWeightPre m)
   rcases next with ⟨pc, hc, ho, ha⟩ | ⟨pc, hI'⟩
   · have wf := wfBare (ret := 0) h hc
     refine exec_at (placed hp b20_in_code) run_b20 wf nofun pc (stkMatch hc) fun fin hm hpc' ↦ ?_
-    have he : (after b20 stk).mem = [] := by decide +kernel
-    have hfin := blockLow h hc wf hm (after_eq run_b20 ▸ (show MidOk F 8 slots (after b20 stk) = true by decide +kernel))
+    have he : (after b20 stk).mem = [] := by native_decide
+    have hfin := blockLow h hc wf hm (after_eq run_b20 ▸ (show MidOk F 8 slots (after b20 stk) = true by native_decide))
       (by unfold Writes; rw [← after_eq run_b20, he]; simp)
     have hk := keepsBlock h wf hm (p := fun j ↦ j < 1112) (fun _ h ↦ h) (by rw [← after_eq run_b20, he]; simp)
     have hf : total fin.data = T m 64 := by
-      have a : reg fin.data .rsi = reg f.data .rsi := hm.regs .rsi (.reg .rsi) (by decide)
-      have b : reg fin.data .rdx = reg f.data .rdx := hm.regs .rdx (.reg .rdx) (by decide)
-      have c : reg fin.data .rcx = reg f.data .rcx := hm.regs .rcx (.reg .rcx) (by decide)
+      have a : reg fin.data .rsi = reg f.data .rsi := hm.regs .rsi (.reg .rsi) (by native_decide)
+      have b : reg fin.data .rdx = reg f.data .rdx := hm.regs .rdx (.reg .rdx) (by native_decide)
+      have c : reg fin.data .rcx = reg f.data .rcx := hm.regs .rcx (.reg .rcx) (by native_decide)
       simpa only [total, a, b, c] using ha
     exact (exitW hp h (hpc'.trans (hp.label label_12_at)) hfin (keepWord ho fun _ _ _ ↦ hk _ (by omega)) hf).mono
       fun _ hf ↦ .inl hf

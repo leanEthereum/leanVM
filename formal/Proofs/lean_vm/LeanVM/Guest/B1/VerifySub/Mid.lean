@@ -46,7 +46,7 @@ theorem rc_pow {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.r
   obtain ⟨⟨hx, h1⟩, m, ⟨hy, h2⟩⟩ := h
   rw [hrd] at h1 h2
   have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by native_decide) hκ
   rw [addressOfIndex, pow_zero, mul_one] at h1 h2
   obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
   obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
@@ -136,7 +136,7 @@ theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
 /-! ## The push total -/
 
 theorem blockKappaSrc_lt : ∀ b < nPush, Tables.blockKappaSrc.getD b 0 < 8 := by
-  decide +kernel
+  native_decide
 
 theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32) (s : ℕ) :
     ([0, logMem] ++ hs).getD s 0 ≤ 32 := by
@@ -152,10 +152,10 @@ theorem kbase_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm 
     · have := hh x hmem; omega
 
 theorem push_adj : ∀ b < nPush, Tables.blockKappaAdj b ≠ 0 → Tables.blockKappaSrc.getD b 0 = 0 := by
-  decide +kernel
+  native_decide
 
 theorem push_adj_le : ∀ b < nPush, Tables.blockKappaAdj b ≤ 19 := by
-  decide +kernel
+  native_decide
 
 theorem pushKappa_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     {b : ℕ} (hb : b < nPush) : pushKappa logMem hs b < 34 := by
@@ -229,7 +229,7 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
   have := nPush_eq
   omega
 
-theorem vsPV_last : vsPV (nPush - 1) + 1 = 316 := by decide
+theorem vsPV_last : vsPV (nPush - 1) + 1 = 316 := by native_decide
 
 /-- **The push total**: the bus depth (`316`) is `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/

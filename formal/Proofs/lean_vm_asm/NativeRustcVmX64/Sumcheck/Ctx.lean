@@ -196,7 +196,7 @@ theorem gotAt (c : Ctx m0 t a N F) (h : At m0 F d) (hle : F + Nc ≤ N)
     (fun l hl ↦ c.apart h hle (hg.1 l hl).2.2.1) ha
   intro hw
   have hin : NativeRustcVm.InRange (gotAddr l) 8 (gotAddr l + BitVec.ofNat 64 i) :=
-    inRange_off_self hi (by decide)
+    inRange_off_self hi (by native_decide)
   rcases hR _ hw with hw | ⟨x, hx, hn, hw⟩
   · exact not_inRange_of_apart (hg.1 l hl).2.2.1 (hg.1 l hl).2.1
       c.noWrap_stack hin (inRange_mono hw (by omega))

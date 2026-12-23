@@ -101,7 +101,7 @@ theorem check_slot_ok (hst : StackOk m0 N) (hb : BodyAt m0 0 d) {o S : Nat}
 
 theorem check_slot_apart (hst : StackOk m0 N) {o : Nat} (ho : o + 32 ≤ F)
     {a n : BitVec 64} (h : SliceOk m0 a n N) : Apart (slotA m0 o) 24 a (24 * n.toNat) := by
-  have hF : F ≤ N := by decide
+  have hF : F ≤ N := by native_decide
   have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hst hF
   have he := toNat_off (b := fbA m0) (j := o + 8) (by omega)
   have ha := apart_frame h.2 hst.1 hF
@@ -118,26 +118,26 @@ private theorem check_write_ret [Labels] {rest : List (BitVec 64 × Nat)} {ret :
     (hw : CheckWrites 8 T) : CheckKeep m0 [] d d' := by
   refine ⟨fun q hq ↦ hm.get?_mem0 hwf fun hwq ↦ hq ?_, ?_, hm.kept hwf⟩
   · exact inRange_frame_stack hst.2.1 hst.1 (by decide : F ≤ N)
-      (written_frame hwf (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by decide)⟩) hwq)
+      (written_frame hwf (fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by native_decide)⟩) hwq)
   · intro j hj hj' _
     apply hm.get?_mem0 hwf
     rintro ⟨w, hw', b, sz, hb, _, hhi'⟩
     have hw0 := hw w hw'
     rw [hw0.1] at hb
     cases hb
-    have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hst (F := F) (by decide)
+    have hn : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap hst (F := F) (by native_decide)
     rw [toNat_off (by omega)] at hhi'
     change (fbA m0).toNat + j < (fbA m0).toNat + w.off + w.n at hhi'
     omega
 
 private theorem slot_noWrap (hs : StackOk m0 N) {o : Nat} (ho : o + 32 ≤ 400) :
     NativeRustcVm.NoWrap (slotA m0 o) 24 :=
-  NativeRustcVm.NoWrap.sub (frame_noWrap hs (F := F) (by decide)) (by change o + 8 + 24 ≤ 456; omega)
+  NativeRustcVm.NoWrap.sub (frame_noWrap hs (F := F) (by native_decide)) (by change o + 8 + 24 ≤ 456; omega)
 
 private theorem slot_frame (hs : StackOk m0 N) {o : Nat} (ho : o + 32 ≤ 400) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (slotA m0 o) 24 q) :
     NativeRustcVm.InRange (fbA m0) F q ∧ ¬NativeRustcVm.InRange (off (fbA m0) 400) 56 q := by
-  have hn : NativeRustcVm.NoWrap (fbA m0) (F + 8) := frame_noWrap hs (by decide)
+  have hn : NativeRustcVm.NoWrap (fbA m0) (F + 8) := frame_noWrap hs (by native_decide)
   have hn' : (fbA m0).toNat + 456 ≤ 2 ^ 64 := hn
   have h0 := toNat_off (b := fbA m0) (j := o + 8) (by omega)
   have h1 := toNat_off (b := fbA m0) (j := 400) (by omega)
@@ -146,7 +146,7 @@ private theorem slot_frame (hs : StackOk m0 N) {o : Nat} (ho : o + 32 ≤ 400) {
   · rw [inRange_iff' (hn.mono (Nat.le_add_right F 8))]
     change (fbA m0).toNat ≤ q.toNat ∧ q.toNat < (fbA m0).toNat + 448
     omega
-  · rw [inRange_iff' (NativeRustcVm.NoWrap.sub hn (by decide)), h1] at he
+  · rw [inRange_iff' (NativeRustcVm.NoWrap.sub hn (by native_decide)), h1] at he
     omega
 
 private theorem check_callee_keep (hst : StackOk m0 N) (hb : BodyAt m0 0 d) {S o : Nat}
@@ -156,13 +156,13 @@ private theorem check_callee_keep (hst : StackOk m0 N) (hb : BodyAt m0 0 d) {S o
   have hsp : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   have hc {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d S) S q) :=
     inRange_callee hsp hst.2.1 hst.1 hle hq
-  have hn : (fbA m0).toNat + 456 ≤ 2 ^ 64 := frame_noWrap hst (F := F) (by decide)
+  have hn : (fbA m0).toNat + 456 ≤ 2 ^ 64 := frame_noWrap hst (F := F) (by native_decide)
   refine ⟨fun q hq ↦ hs q fun h ↦ ?_, fun j _ hj hm ↦ hs _ fun h ↦ ?_, hsv.2⟩
-  · exact h.elim (fun h ↦ hq (hc h).1) (fun h ↦ hq (inRange_frame_stack hst.2.1 hst.1 (by decide)
+  · exact h.elim (fun h ↦ hq (hc h).1) (fun h ↦ hq (inRange_frame_stack hst.2.1 hst.1 (by native_decide)
       (slot_frame hst ho h).1))
   · change j < 456 at hj
     rcases h with h | h
-    · exact (hc h).2 (inRange_off_self (N := F + 8) hj (by decide))
+    · exact (hc h).2 (inRange_off_self (N := F + 8) hj (by native_decide))
     · have h0 := toNat_off (b := fbA m0) (j := o + 8) (by omega)
       have hj' := toNat_off (b := fbA m0) (j := j) (by omega)
       rw [inRange_iff' (slot_noWrap hst ho), h0, hj'] at h
@@ -188,7 +188,7 @@ theorem check_call [Host] {k j o : Nat} {st : MachineState} {R : MachineState �
       CheckKeep m0 [o] st.data st'.data → Saved mc st'.data → SlotAt m0 st'.data o v →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine exec_at hplace hexec hwf (fun _ _ ↦ rfl) hpc hmatch fun call hm hpc' ↦ ?_
-  have hbc := hb.frameBlock hst hwf hm hmid fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by decide)⟩
+  have hbc := hb.frameBlock hst hwf hm hmid fun w h ↦ ⟨(hw w h).1, (hw w h).2.trans (by native_decide)⟩
   have hkeep := check_write_ret hst hwf hm hw
   refine call_then hpc' hspec (hpre call.data hm hbc hkeep) fun st' hpc'' hsp ⟨hr, hs, hsv⟩ ↦ ?_
   unfold Changes at hs

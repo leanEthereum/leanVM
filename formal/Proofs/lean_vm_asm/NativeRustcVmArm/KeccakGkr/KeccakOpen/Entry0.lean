@@ -70,21 +70,21 @@ theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) e0 hwf hm fun z hz pc ↦ ?_
   have hs : SameOutside m0.dmem z.data.dmem (InRange (stackBelow m0 keccakOpenStack) keccakOpenStack) :=
     fun p hp' ↦ hz.sameOutside hwf p fun hw ↦ hp' (hc.inRange_frame
-      (Written.inRange_le (r := 0) rfl hn (by decide : 448 ≤ 456) (by decide +kernel) hw))
+      (Written.inRange_le (r := 0) rfl hn (by decide : 448 ≤ 456) (by native_decide) hw))
   have hb : Body m0 z.data := ⟨by
     rw [hz.sp]
     change fbA m0 + 0#64 = fbA m0
     exact BitVec.add_zero _,
-    slotsAt_of_writes hz (by decide +kernel),
+    slotsAt_of_writes hz (by native_decide),
     fun r hr hnot ↦ False.elim (by simpa using all_slots r hr hnot),
     fun p hp' ↦ hs p fun hq ↦ hp' ⟨_, List.mem_cons_self, hq⟩, hz.kept hwf⟩
   have ht := ts_stack h (pre_ts h) hb.kept hs
   have hAt := atBody h hb
-  have hle : 448 + squeezeStack ≤ keccakOpenStack := by decide
+  have hle : 448 + squeezeStack ≤ keccakOpenStack := by native_decide
   have ho : z.data.regs.X0.toBitVec = loc m0 328 := hz.regs .X0 _ rfl
   have htr : z.data.regs.X1.toBitVec = tA m0 := hz.regs .X1 _ rfl
   have hout := hc.outOk hAt hle (by decide : 328 + 24 ≤ 448)
-  have hsp : spongeBytes ≤ tstateBytes := by decide
+  have hsp : spongeBytes ≤ tstateBytes := by native_decide
   have hpre : SqueezePre s.sponge z.data := by
     unfold SqueezePre
     rw [ho, htr]
@@ -99,10 +99,10 @@ theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
       InRange (stackBelow z.data squeezeStack) squeezeStack q →
       InRange (stackBelow z.data squeezeStack) squeezeStack q ∨ InAny (wsOf m0) q ∨ InRange (fbA m0) 352 q := by
     rintro q (hq | hq | hq)
-    · exact .inr (.inr (inRange_mono hq (by decide)))
+    · exact .inr (.inr (inRange_mono hq (by native_decide)))
     · exact .inr (.inl (writes_ts (Nat.lt_of_lt_of_le hq hsp)))
     · exact .inl hq
-  have hby := hb.call_local h.1 hle slots_le (by decide) (wsOff_of_areas (pre_areas h) h.1) hsame hR hsv
+  have hby := hb.call_local h.1 hle slots_le (by native_decide) (wsOff_of_areas (pre_areas h) h.1) hsame hR hsv
   have hty : TStateAt y.data.dmem (tA m0) a (squeezed s) := by
     have htOk := hc.tstateOk hAt hle
     have hns := noWrap_stackBelow (hc.stackOk hAt hle)
@@ -126,13 +126,13 @@ theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
     change (InRange (loc m0 328) 24 _ ∨ _ ∨ _) at hq
     rw [NativeRustcVm.addr_add_add] at hq
     rcases hq with hq | hq | hq
-    · exact not_inRange_off (by omega) (by decide) (.inl (by omega)) hq
+    · exact not_inRange_off (by omega) (by native_decide) (.inl (by omega)) hq
     · exact slot_not h.1 frame_le (wsOff_of_areas (pre_areas h) h.1) (by omega : o + i < 448)
         (writes_ts (Nat.lt_of_lt_of_le hq hsp))
     · unfold stackBelow at hq
       rw [hb.sp] at hq
       exact not_inRange_below (by
-        have hN : squeezeStack < 1024 := by decide
+        have hN : squeezeStack < 1024 := by native_decide
         omega) hq
   have cp (r : XReg) (hcal : calleeSaved r = true) {v : UInt64}
       (hr : z.data.regs.getXReg r = v) : y.data.regs.getXReg r = v :=
@@ -151,10 +151,10 @@ theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
       cp .X25 rfl (UInt64.toBitVec_inj.mp (hz.regs .X25 _ rfl)),
       cp .X26 rfl (UInt64.toBitVec_inj.mp (hz.regs .X26 _ rfl)),
       cp .X29 rfl (UInt64.toBitVec_inj.mp (hz.regs .X29 _ rfl))⟩, hty, hg,
-    keep (Sumcheck.Match.wordAt_write hz (r := 0) (o := 128) (v := .reg .X1) rfl (by decide) (by decide +kernel))
-      (by decide),
-    keep (Sumcheck.Match.wordAt_write hz (r := 0) (o := 144) (v := .reg .X3) rfl (by decide) (by decide +kernel))
-      (by decide)⟩
+    keep (Sumcheck.Match.wordAt_write hz (r := 0) (o := 128) (v := .reg .X1) rfl (by native_decide) (by native_decide))
+      (by native_decide),
+    keep (Sumcheck.Match.wordAt_write hz (r := 0) (o := 144) (v := .reg .X3) rfl (by native_decide) (by native_decide))
+      (by native_decide)⟩
 
 end
 

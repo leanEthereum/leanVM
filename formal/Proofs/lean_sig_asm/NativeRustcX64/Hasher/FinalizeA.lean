@@ -188,7 +188,7 @@ theorem stage2_spec (hp : Placed code k)
   have hpro : Pro m0 st1.data := ⟨h01, fun p hpm => hm1.bytesAt_write (r := 0) (o := p.1) (n := 8)
     (sz := 392) rfl (by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h <;> rw [h] <;> decide) (hsl0 p hpm)⟩
+      rcases hpm with h | h | h | h <;> rw [h] <;> native_decide) (hsl0 p hpm)⟩
   have hk1 := hm1.kept hwf0
   have hH1 : ∀ i < 344, st1.data.dmem.get? (hAt m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (hAt m0 + BitVec.ofNat 64 i) := fun i hi => h01 _ (by
@@ -356,11 +356,11 @@ theorem stage2_spec (hp : Placed code k)
     (fun p hw => by
       have h8 : (frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + 8 :=
         written_lim (r := 0) (h := frAt m0) (sz := 392) rfl (lim := 8) (fun w hw => by
-          rw [hl3] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
-      exact chg_of_frame g (o := 0) (n := 8) (by decide) ⟨by simpa using h8.1, by simpa using h8.2⟩)
+          rw [hl3] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
+      exact chg_of_frame g (o := 0) (n := 8) (by native_decide) ⟨by simpa using h8.1, by simpa using h8.2⟩)
     hrsp6 hsaved6 hsame6 (fun p h => by
       rw [inRange_iff (by rw [hFo _ (by omega)]; omega), hFo _ (by omega)] at h
-      exact chg_of_frame g (o := 16) (n := 136) (by decide) h)
+      exact chg_of_frame g (o := 16) (n := 136) (by native_decide) h)
   have hr12' : reg st6.data .r12 = frAt m0 + BitVec.ofNat 64 16 := by
     unfold reg; rw [hsaved6.1 .r12 rfl]; exact hr12
   have hr14'' : reg st6.data .r14 = hAt m0 + BitVec.ofNat 64 200 := by
@@ -407,7 +407,7 @@ theorem stage2_spec (hp : Placed code k)
       st7.data.dmem.get? p = d6.dmem.get? p := fun p hp =>
     hm7.get?_mem0 hwf6 fun hw => hp (written_lim (r := 0) (h := frAt m0) (sz := 392) rfl
       (lim := 8) (fun w hw => by
-        rw [hl4] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw)
+        rw [hl4] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw)
   refine call_then hpc7 hmemcpy ?pre7 fun st8 hpc8 hrsp8 hpost8 => ?_
   case pre7 =>
     refine ⟨⟨Nat.zero_le _, by rw [rspOf, hrsp7]; omega, fun i hi => ?_⟩, fun i hi => ?_,
@@ -438,8 +438,8 @@ theorem stage2_spec (hp : Placed code k)
     (fun p hw => by
       have h8 : (frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + 8 :=
         written_lim (r := 0) (h := frAt m0) (sz := 392) rfl (lim := 8) (fun w hw => by
-          rw [hl4] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw
-      exact chg_of_frame g (o := 0) (n := 8) (by decide) ⟨by simpa using h8.1, by simpa using h8.2⟩)
+          rw [hl4] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw
+      exact chg_of_frame g (o := 0) (n := 8) (by native_decide) ⟨by simpa using h8.1, by simpa using h8.2⟩)
     hrsp8 hsaved8 hsame8 (fun p h => by
       rcases Nat.eq_zero_or_pos (lenOf m0) with h0 | h0
       · rw [h0] at h; exact absurd h (Nat.not_lt_zero _)
@@ -476,6 +476,6 @@ theorem stage2_spec (hp : Placed code k)
             hFo _ (by omega)] at h
           omega)), hm5.get?_mem0 hwf2 (fun hw => hj16 (written_lim (r := 0) (h := frAt m0)
             (sz := 392) rfl (lim := 8) (fun w hw => by
-              rw [hl3] at hw; simp only [List.mem_singleton] at hw; subst hw; decide) hw)),
+              rw [hl3] at hw; simp only [List.mem_singleton] at hw; subst hw; native_decide) hw)),
           Env.ofMachine_mem0, show 16 + j = 152 + (j - 136) by omega, ← add_ofNat_add,
           hbytes2 (j - 136) (by simp [length_hbytes]; omega), Option.getD_some, getElem_eq_getD]

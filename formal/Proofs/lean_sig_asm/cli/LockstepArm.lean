@@ -106,7 +106,7 @@ def storeArr (d : DataMem) (base : UInt64) (bs : ByteArray) : DataMem := Id.run 
 
 @[instance_reducible]
 def arm4Layout (startAddr : Int64) : Layout :=
-  { start := startAddr, instrSize := fun _ => 4, instrSize_pos := fun _ => by decide }
+  { start := startAddr, instrSize := fun _ => 4, instrSize_pos := fun _ => by native_decide }
 
 def countArmInstrs : Program → Nat
   | [] => 0

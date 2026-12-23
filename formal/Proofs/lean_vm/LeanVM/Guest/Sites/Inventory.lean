@@ -245,13 +245,13 @@ theorem osCalls_fit :
     ((List.range nShapes).all fun sh ↦
       decide ((oqS sh).I ≤ oqRowMax) && decide ((oqS sh).ncells ≤ oqRowMax) &&
         decide (2 * (oqS sh).pd ≤ oqSibMax)) = true := by
-  decide +kernel
+  native_decide
 
 /-- **A dispatch's base is its shape's**, and its first path's function is its shape's
 representative's. -/
 theorem osCalls_first :
     (osCallsTab.flatten.all fun c ↦ c.base == (oqS c.sh).base && c.first == (oqRep c.sh).first) = true := by
-  decide +kernel
+  native_decide
 
 /-! ## The inventory -/
 

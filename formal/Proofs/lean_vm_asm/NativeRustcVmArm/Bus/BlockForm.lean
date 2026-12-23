@@ -40,7 +40,7 @@ private theorem advance (hp : Placed code k) {m : MachineData} (hpre : BlockForm
   have hend := tsp_end hpre.2.2.1
   refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 (Env.wf_nil _) hpc
     (match_nil _) fun st1 hm1 hpc1 ↦ ?_
-  have hf1 := Fr.ofBlock hf (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+  have hf1 := Fr.ofBlock hf (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have K : KeepRegs [.X19, .X20, .X22, .X23, .X25] st.data st1.data := KeepRegs.of_block hm1 rfl
   obtain ⟨hT, hF⟩ := pc_of_cond hpc1
@@ -50,7 +50,7 @@ private theorem advance (hp : Placed code k) {m : MachineData} (hpre : BlockForm
     have hpc1' := hF (by
       sym_simp
       simp only [Env.ofMachine_regs, show st.data.regs.getXReg .X0 = 1 from h0]
-      decide)
+      native_decide)
     have e8 := hm1.regs .X8 _ rfl
     have e24 := hm1.regs .X24 _ rfl
     have e21 := hm1.regs .X21 _ rfl
@@ -72,7 +72,7 @@ private theorem advance (hp : Placed code k) {m : MachineData} (hpre : BlockForm
     have hpc1' := hT (by
       sym_simp
       simp only [Env.ofMachine_regs, show st.data.regs.getXReg .X0 = 0 from hres]
-      decide)
+      native_decide)
     refine Eventually.mono (finish hp hpre (hpc1'.trans (lbl_9 hp)) hf1 ?_) fun _ h ↦ Or.inl h
     have hfull : ¬(g m (tsp m).len).size ≤ formCap := fun h ↦
       hfit ((size_le_bf _ _ _ (by omega : j + 1 ≤ (tsp m).len)).trans h)
@@ -89,7 +89,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
   have hjl := hI.le
   refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 (Env.wf_nil _) hpc
     (match_nil _) fun st1 hm1 hpc1 ↦ ?_
-  have hf1 := Fr.ofBlock hI.frame (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+  have hf1 := Fr.ofBlock hI.frame (match_nil _) hm1 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
   have K1 : KeepRegs [.X19, .X20, .X21, .X23, .X24, .X25] st.data st1.data := KeepRegs.of_block hm1 rfl
   have e22 : (st1.data.regs.getXReg .X22).toNat = (tsp m).start + j := by
@@ -107,7 +107,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
   · have hj : j < (tsp m).len := by omega
     refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 (Env.wf_nil _)
       (hF (by rw [hc, decide_eq_false hl])) (match_nil _) fun st2 hm2 hpc2 ↦ ?_
-    have hf2 := Fr.ofBlock hf1 (match_nil _) hm2 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+    have hf2 := Fr.ofBlock hf1 (match_nil _) hm2 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
     have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq (Env.wf_nil _) rfl
     have K2 : KeepRegs loopRegs st1.data st2.data := KeepRegs.of_block hm2 rfl
     have e0 : st2.data.regs.X0.toNat = (tsp m).start + j := by
@@ -127,7 +127,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
       (by rw [hd3]; exact hg1) fun st4 hpc4 hf4 K4 e2 e4 hg4 hw4 ↦ ?_
     refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 (Env.wf_nil _) hpc4
       (match_nil _) fun st5 hm5 hpc5 ↦ ?_
-    have hf5 := Fr.ofBlock hf4 (match_nil _) hm5 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by decide))
+    have hf5 := Fr.ofBlock hf4 (match_nil _) hm5 (Env.wf_nil _) rfl rfl rfl (ofBlock_keep (by native_decide))
     have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq (Env.wf_nil _) rfl
     have K5 : KeepRegs loopRegs st1.data st5.data := (K3.trans K4).trans (KeepRegs.of_block hm5 rfl)
     have e50 : st5.data.regs.X0 = m.regs.X4 := by
@@ -178,9 +178,9 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
       · rw [e51, e52, hn3]; exact hr
       · rw [e51, e52, hn3]; exact ho
       · rw [e50, e51, e52, hn3]; exact ha
-      · rw [e53]; simpa using local_readable hS hf5 (o := 0) (n := 24) (by decide)
+      · rw [e53]; simpa using local_readable hS hf5 (o := 0) (n := 24) (by native_decide)
       · rw [e53]; exact local_offStack hS hf5 scaled_le
-      · rw [e50, e53]; simpa using output_local hpre (o := 0) (n := 24) (by decide)
+      · rw [e50, e53]; simpa using output_local hpre (o := 0) (n := 24) (by native_decide)
     refine Fr.leaf hf5 hN scaled_le keep_callee slots_le (outs_frame hpre)
       (Bus.Spec.withFact (hadd (g m j) f) fun s ↦ s.regs.X0 = m.regs.X4)
       (fun _ _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.1.2.1 fun q hq ↦ hq.elim

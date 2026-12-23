@@ -82,7 +82,7 @@ theorem cellBytes_close_digest :
     cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] ++ List.replicate 8 0 := by
   show K.toBytes (K.ofBits (2 ^ 63)) ++ K.toBytes (K.ofBits 0) = _
   rw [toBytes_ofBits (by norm_num), show (0 : ℕ) = 0 by rfl, toBytes_ofBits (by norm_num)]
-  decide
+  native_decide
 
 /-- The tail word's number: `BE_32(e)`'s bytes `b3 b2 b1 b0` and the padding's `0x01`. -/
 def tailNum (b0 b1 b2 b3 : ℕ) : ℕ := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1 + 2 ^ 24 * b0 + 2 ^ 32
@@ -119,7 +119,7 @@ then the context. -/
 theorem frame_numbers :
     leBytes 1701581312 4 ++ leBytes 3547239273752718945 8 ++ leBytes 212436070454 8 =
       [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context := by
-  decide
+  native_decide
 
 /-- **The tail word**: the guest's `b3 + GEN ** 8 * b2 + GEN ** 16 * b1 + GEN ** 24 * b0 + X32`
 over index bytes `b0` to `b3` is the word of `tailNum`. -/
@@ -179,7 +179,7 @@ theorem digestCells_xorRate {h : Hint} (ho : h.Ok) {d0 : E} {rn f a b b0 b1 b2 b
   rw [← xorRate_pad (L := cellBytes d0 ++ leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++
       (leBytes f 4 ++ leBytes a 8 ++ leBytes b 8) ++ h.msgBytes ++
       [UInt8.ofNat b3, UInt8.ofNat b2, UInt8.ofNat b1, UInt8.ofNat b0]) (R := digestPad)
-    (by rw [hlen]; omega) (by rw [hlen]; decide)]
+    (by rw [hlen]; omega) (by rw [hlen]; native_decide)]
   congr 1
 
 theorem cellOf_limb2 (a b : ℕ) : (cellOf a b).limb 2 = 0 := rfl

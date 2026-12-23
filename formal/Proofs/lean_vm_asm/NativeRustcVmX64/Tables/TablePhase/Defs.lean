@@ -45,10 +45,10 @@ end
 
 public section
 
-theorem N_ge : 176 ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide
-theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 128 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem N_ge : 176 ≤ N := by native_decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by native_decide
+theorem call_slots : ∀ p ∈ slots, 0 ≤ p.1 ∧ 128 ≤ p.1 ∧ p.1 + 8 ≤ 176 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {bus : BusResultW} {m0 : MachineData}

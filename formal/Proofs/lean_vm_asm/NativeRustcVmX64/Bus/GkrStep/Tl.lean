@@ -70,29 +70,29 @@ private theorem exit18 : exec b18 headS = some (after b18 headS, .call sampleLab
 private theorem exit19 : exec b19 sS = some (after b19 sS, .call mleLabel) := tl_b19
 private theorem exit20 : exec b20 sS = some (after b20 sS, .call mleLabel) := tl_b20
 private theorem exit21 : exec b21 sS = some (after b21 sS, .call mleLabel) := tl_b21
-private theorem exit22 : exec b22 sS = some (after b22 sS, .cond tooLong label_14) := by decide +kernel
+private theorem exit22 : exec b22 sS = some (after b22 sS, .cond tooLong label_14) := by native_decide
 
 private theorem ok18 : MidOk 2096 16 slots (after b18 headS) = true ∧
     W0 (after b18 headS) [(16,24), (32,80)] = true ∧
     RegsAre (after b18 headS) [(.rsi, .ptr 0 32), (.rdi, .reg .r15), (.r15, .ptr 0 32),
       (.rdx, .reg .r14), (.rbx, .reg .rbx), (.rbp, .reg .rbp), (.r12, .reg .r12),
-      (.r13, .reg .r13), (.r14, .reg .r14)] := by decide +kernel
+      (.r13, .reg .r13), (.r14, .reg .r14)] := by native_decide
 
 private theorem ok19 : MidOk 2096 16 slots (after b19 sS) = true ∧
     W01 (after b19 sS) [(16,24)] 0 0 = true ∧ RegsAre (after b19 sS) (mleRegs (.ptr 0 1736)) := by
-  decide +kernel
+  native_decide
 
 private theorem ok20 : MidOk 2096 16 slots (after b20 sS) = true ∧
     W01 (after b20 sS) [(16,24)] 0 24 = true ∧ RegsAre (after b20 sS) (mleRegs (.ptr 0 1832)) ∧
-    copyEW (after b20 sS) 0 := by decide +kernel
+    copyEW (after b20 sS) 0 := by native_decide
 
 private theorem ok21 : MidOk 2096 16 slots (after b21 sS) = true ∧
     W01 (after b21 sS) [(16,24)] 24 48 = true ∧ RegsAre (after b21 sS) (mleRegs (.reg .r13)) ∧
-    copyEW (after b21 sS) 24 := by decide +kernel
+    copyEW (after b21 sS) 24 := by native_decide
 
 private theorem ok22 : MidOk 2096 24 slots (after b22 sS) = true ∧
     W01 (after b22 sS) [(16,24)] 48 72 = true ∧ RegsAre (after b22 sS) ((.rax,lengthSym) :: bodyRegs) ∧
-    copyEW (after b22 sS) 48 := by decide +kernel
+    copyEW (after b22 sS) 48 := by native_decide
 
 private structure ChildArrays (m0 d : MachineData) (xs h0 h1 h2 : Array EW) : Prop where
   hxs : EWsAt d.dmem (off (fb m0) 200) xs.toList
@@ -113,13 +113,13 @@ private theorem Geometry.transfer {m0 d d' : MachineData} {xs h0 h1 h2 : Array E
       EWsAt d.dmem (off (fb m0) o) ws → EWsAt d'.dmem (off (fb m0) o) ws) :
     ChildArrays m0 d' xs h0 h1 h2 := by
   have hs : xs.size ≤ 63 := Nat.le_trans (Nat.le_add_right ..) hg.size
-  have h0 : h0.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z0, h] <;> decide
-  have h1 : h1.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z1, h] <;> decide
-  have h2 : h2.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z2, h] <;> decide
-  exact ⟨hk (by decide) (by rw [Array.length_toList]; omega) ha.hxs,
-    hk (by decide) (by rw [Array.length_toList]; omega) ha.h0,
-    hk (by decide) (by rw [Array.length_toList]; omega) ha.h1,
-    hk (by decide) (by rw [Array.length_toList]; omega) ha.h2⟩
+  have h0 : h0.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z0, h] <;> native_decide
+  have h1 : h1.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z1, h] <;> native_decide
+  have h2 : h2.size ≤ 4 := by rcases hg.step with h | h <;> rw [hg.z2, h] <;> native_decide
+  exact ⟨hk (by native_decide) (by rw [Array.length_toList]; omega) ha.hxs,
+    hk (by native_decide) (by rw [Array.length_toList]; omega) ha.h0,
+    hk (by native_decide) (by rw [Array.length_toList]; omega) ha.h1,
+    hk (by native_decide) (by rw [Array.length_toList]; omega) ha.h2⟩
 
 private structure TailRegs (m0 d : MachineData) (xs : Array EW) : Prop where
   rbx : reg d .rbx = reg m0 .rdx
@@ -169,7 +169,7 @@ private theorem TailData.transfer [Labels] {a : NativeRustcVm.Region} {m0 d d' :
     TailData a m0 d' xs h0 h1 h2 y s := by
   have hY : y.size ≤ 2 := by rw [hy]; rcases hg.step with h | h <;> omega
   exact ⟨hr, hg.transfer h.arrays (fun ho hn ↦ hk (by omega) hn (.inr ho)),
-    hk (by decide) (by rw [Array.length_toList]; omega)
+    hk (by native_decide) (by rw [Array.length_toList]; omega)
       (.inl (by rw [Array.length_toList]; omega)) h.hy, ht⟩
 
 section
@@ -198,9 +198,9 @@ private theorem execTail (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   have hwf := wfS h hf.frame.kept (Host.addrOf (k+bo+b.length)).toBitVec
   refine exec_at (hin.trans hp.1 hne) hr hwf (fun _ _ ↦ rfl) hpc (match_sS hf hd.regs.rbx _)
     fun st' hh' hpc' ↦ ?_
-  obtain ⟨hf', hs⟩ := hf.block h hwf hh' hm (.inr rfl) hw (by decide) hh
+  obtain ⟨hf', hs⟩ := hf.block h hwf hh' hm (.inr rfl) hw (by native_decide) hh
   have ht := tsKeep h (hh'.kept hwf) hs (fun _ hq ↦ hq.elim
-    (fun hq ↦ .inl (fb_stack h (inRange_mono hq (by decide))))
+    (fun hq ↦ .inl (fb_stack h (inRange_mono hq (by native_decide))))
     (fun hq ↦ .inr (gkrSub h (by omega) hq))) hd.ts
   refine cont st' hf' (hd.transfer hg hy ht (hd.regs.block hh' hrg) ?_) hh' hs hpc'
   intro o ws ho hn _ hb
@@ -228,7 +228,7 @@ private theorem copyGkr (h : GkrStepPre a s0 g0 m0) {d d' : MachineData} {ret : 
   have hn : (reg m0 .rdx).toNat + 1592 ≤ 2 ^ 64 := (pre_gk h).2.1
   rcases hq with hq | hq
   · exact (ctxF h 2096 N_ge).out_not_stack (pre_gk h)
-      (inRange_off_self (N := 1592) (by omega) (by decide)) (fb_stack h (inRange_mono hq (by decide)))
+      (inRange_off_self (N := 1592) (by omega) (by native_decide)) (fb_stack h (inRange_mono hq (by native_decide)))
   · have heo : (off (reg m0 .rdx) o).toNat = (reg m0 .rdx).toNat + o := toNat_off (by omega)
     have hej : (off (reg m0 .rdx) j).toNat = (reg m0 .rdx).toNat + j := toNat_off (by omega)
     change InRange (off (reg m0 .rdx) o) 24 (off (reg m0 .rdx) j) at hq
@@ -273,21 +273,21 @@ private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Labels.label m
   have hY : y.size ≤ 2 := by rw [hy]; rcases hg.step with h | h <;> omega
   have hle : 2080 + mleStack ≤ gkrStepStack := le16 (by simp)
   have hat := atC h (by decide : 16 ≤ 2096) hf
-  have cx := ctxF h 2080 (Nat.le_trans (by decide) N_ge)
+  have cx := ctxF h 2080 (Nat.le_trans (by native_decide) N_ge)
   have c := ctxF h 2096 N_ge
   have hpre : MleOfMultilinearEvalPre st.data := by
-    have ho := outFb h hf hle (o := 80) (n := 24) (by decide) (by decide)
+    have ho := outFb h hf hle (o := 80) (n := 24) (by native_decide) (by native_decide)
     have hi := outFb h hf hle (o := p) (n := 24 * zl.size) (by omega) hp1
-    have hy' := outFb h hf hle (o := 32) (n := 24 * y.size) (by decide) (by omega)
+    have hy' := outFb h hf hle (o := 32) (n := 24 * y.size) (by native_decide) (by omega)
     refine ⟨cx.stackOk hat hle, es, by rw [e9]; omega, ?_, ?_, ?_, ?_, ?_⟩
     · unfold SliceOk; rw [e2, en]; exact ⟨⟨hi.1,hi.2.1⟩,hi.2.2.2.2.1⟩
     · unfold SliceOk; rw [e8, e9]; exact ⟨⟨hy'.1,hy'.2.1⟩,hy'.2.2.2.2.1⟩
     · unfold EWResultOk; rw [e1]; exact ⟨⟨ho.1,ho.2.1⟩,ho.2.2.2.2.1⟩
     · unfold EWResultApart; rw [e1, e2, en]
-      exact c.apart_local (by decide) hp1 (.inl hp0)
+      exact c.apart_local (by native_decide) hp1 (.inl hp0)
     · unfold EWResultApart; rw [e1, e8, e9]
-      exact c.apart_local (by decide) (by omega) (.inr (by omega))
-  refine arrayCall h hle (dst := 80) (by decide) (by decide) hmle hf hpc hpre e1
+      exact c.apart_local (by native_decide) (by omega) (.inr (by omega))
+  refine arrayCall h hle (dst := 80) (by native_decide) (by native_decide) hmle hf hpc hpre e1
     (fun _ hq ↦ hq.2) hd.ts fun d' hf' hq hcs hk ht hs ↦ ?_
   have hval := hq.1
   rw [e1, e2, e8, slice_fb hz en, slice_fb hd.hy e9] at hval
@@ -297,7 +297,7 @@ private theorem mleCall (h : GkrStepPre a s0 g0 m0) (hmle : Spec (Labels.label m
       (by rw [NativeRustcVm.length_ewsBytes]; exact hmiss) hb
   · intro prev hlen hprev
     refine NativeRustcVmX64.Arrays.ewsAt_congr hprev fun i hi ↦ hs _ fun hq ↦ ?_
-    exact c.out_not_stack (pre_gk h) (inRange_off_self (N := 1592) (by omega) (by decide)) hq
+    exact c.out_not_stack (pre_gk h) (inRange_off_self (N := 1592) (by omega) (by native_decide)) hq
 
 private theorem runMles (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hmle : Spec (Labels.label mleLabel) MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
@@ -309,36 +309,36 @@ private theorem runMles (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b23Offset)⟩) :
     Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b19Offset)⟩ := by
   have hsz {zl : Array EW} (hz : zl.size = 2 ^ (reg m0 .rsi).toNat) : zl.size ≤ 4 := by
-    rcases hg.step with h | h <;> rw [hz, h] <;> decide
+    rcases hg.step with h | h <;> rw [hz, h] <;> native_decide
   let v0 := multilinearEval h0 y
   let v1 := multilinearEval h1 y
   let v2 := multilinearEval h2 y
   obtain ⟨hm0, hw0, hr0⟩ := ok19
-  refine execTail hp h hg hy hf hd b19_in_code (by decide) rfl exit19 hm0 (by decide) (by decide) hw0
+  refine execTail hp h hg hy hf hd b19_in_code (by native_decide) rfl exit19 hm0 (by native_decide) (by native_decide) hw0
     (fun p hp ↦ hr0 p (List.mem_append_right _ hp)) fun st0 hf0 hd0 hm0 hs0 hpc0 ↦ ?_
-  refine mleCall h hmle hg hy hf0 hd0 hm0 hr0 (eval_ptr0 1736) hd0.arrays.h0 hg.z0 (by decide)
+  refine mleCall h hmle hg hy hf0 hd0 hm0 hr0 (eval_ptr0 1736) hd0.arrays.h0 hg.z0 (by native_decide)
     (by have := hsz hg.z0; omega) hpc0 fun d1 hf1 hd1 hv0 _ ↦ ?_
   obtain ⟨hm1, hw1, hr1, hc1⟩ := ok20
-  refine execTail hp h hg hy (st := ⟨d1, _⟩) hf1 hd1 b20_in_code (by decide) rfl exit20 hm1 (by decide) (by decide) hw1
+  refine execTail hp h hg hy (st := ⟨d1, _⟩) hf1 hd1 b20_in_code (by native_decide) rfl exit20 hm1 (by native_decide) (by native_decide) hw1
     (fun p hp ↦ hr1 p (List.mem_append_right _ hp)) fun st1 hf1' hd1' hm1 hs1 hpc1 ↦ ?_
   have hwv0 : EWsAt st1.data.dmem (reg m0 .rdx) [v0] :=
-    copyGkr h (prev := []) rfl (by decide) hm1 hc1 hs1 (by intro i hi; cases hi) hv0
-  refine mleCall h hmle hg hy hf1' hd1' hm1 hr1 (eval_ptr0 1832) hd1'.arrays.h1 hg.z1 (by decide)
+    copyGkr h (prev := []) rfl (by native_decide) hm1 hc1 hs1 (by intro i hi; cases hi) hv0
+  refine mleCall h hmle hg hy hf1' hd1' hm1 hr1 (eval_ptr0 1832) hd1'.arrays.h1 hg.z1 (by native_decide)
     (by have := hsz hg.z1; omega) hpc1 fun d2 hf2 hd2 hv1 hk2 ↦ ?_
-  have hvs1 := hk2 [v0] (show 24 ≤ 1592 by decide) hwv0
+  have hvs1 := hk2 [v0] (show 24 ≤ 1592 by native_decide) hwv0
   obtain ⟨hm2, hw2, hr2, hc2⟩ := ok21
-  refine execTail hp h hg hy (st := ⟨d2, _⟩) hf2 hd2 b21_in_code (by decide) rfl exit21 hm2 (by decide) (by decide) hw2
+  refine execTail hp h hg hy (st := ⟨d2, _⟩) hf2 hd2 b21_in_code (by native_decide) rfl exit21 hm2 (by native_decide) (by native_decide) hw2
     (fun p hp ↦ hr2 p (List.mem_append_right _ hp)) fun st2 hf2' hd2' hm2 hs2 hpc2 ↦ ?_
   have hwv1 : EWsAt st2.data.dmem (reg m0 .rdx) [v0, v1] :=
-    copyGkr h (prev := [v0]) rfl (show 48 ≤ 1592 by decide) hm2 hc2 hs2 hvs1 hv1
-  refine mleCall h hmle hg hy hf2' hd2' hm2 hr2 hd2.regs.r13 hd2'.arrays.h2 hg.z2 (by decide)
+    copyGkr h (prev := [v0]) rfl (show 48 ≤ 1592 by native_decide) hm2 hc2 hs2 hvs1 hv1
+  refine mleCall h hmle hg hy hf2' hd2' hm2 hr2 hd2.regs.r13 hd2'.arrays.h2 hg.z2 (by native_decide)
     (by have := hsz hg.z2; omega) hpc2 fun d3 hf3 hd3 hv2 hk3 ↦ ?_
-  have hvs2 := hk3 [v0, v1] (show 48 ≤ 1592 by decide) hwv1
+  have hvs2 := hk3 [v0, v1] (show 48 ≤ 1592 by native_decide) hwv1
   obtain ⟨hm3, hw3, hr3, hc3⟩ := ok22
-  refine execTail hp h hg hy (st := ⟨d3, _⟩) hf3 hd3 b22_in_code (by decide) rfl exit22 hm3 (by decide) (by decide) hw3
+  refine execTail hp h hg hy (st := ⟨d3, _⟩) hf3 hd3 b22_in_code (by native_decide) rfl exit22 hm3 (by native_decide) (by native_decide) hw3
     (fun p hp ↦ hr3 p (List.mem_cons_of_mem _ hp)) fun st3 hf3' hd3' hm3 hs3 hpc3 ↦ ?_
   have hwv2 : EWsAt st3.data.dmem (reg m0 .rdx) [v0, v1, v2] :=
-    copyGkr h (prev := [v0,v1]) rfl (show 72 ≤ 1592 by decide) hm3 hc3 hs3 hvs2 hv2
+    copyGkr h (prev := [v0,v1]) rfl (show 72 ≤ 1592 by native_decide) hm3 hc3 hs3 hvs2 hv2
   let E := envTL m0 d3 (Host.addrOf (k+b22Offset+b22.length)).toBitVec
   have hn : xs.size + (reg m0 .rsi).toNat ≤ 63 := hg.size
   have hlen : (lengthSym.eval E).toNat = xs.size + (reg m0 .rsi).toNat := by
@@ -410,12 +410,12 @@ theorem tl_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       rcases hq with rfl | rfl <;> exact .inl (by omega)) hb
   have ht1 := tsKeep h (hm1.kept hwf) hs (fun _ hq ↦ .inl (fb_stack h hq)) htl.ts
   have hat := atC h (by decide : 16 ≤ 2096) hf1
-  have cx := ctxF h 2080 (Nat.le_trans (by decide) N_ge)
+  have cx := ctxF h 2080 (Nat.le_trans (by native_decide) N_ge)
   have hpre : SampleChallengesPre a s st1.data := by
     unfold SampleChallengesPre
     rw [e1di,e1si,e1dx]
     refine ⟨cx.stackOk hat hle, cx.rcAt hat hle, ht1, cx.tstateOk hat hle,
-      outFb h hf1 hle (by decide) (by omega), got_atC h (by decide) hf1 hle ?_⟩
+      outFb h hf1 hle (by native_decide) (by omega), got_atC h (by native_decide) hf1 hle ?_⟩
     intro l hl b hb
     have hl' : l ∈ (["memcpy", "memset"] : List Label) := List.mem_cons.mpr (.inl (List.mem_singleton.mp hl))
     have ha := ((pre_got h).1 l hl').2.2.2
@@ -429,7 +429,7 @@ theorem tl_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
   refine Fr.call (c := 16) (Nc := sampleChallengesStack) (lo := 32) (len := 48)
     (X := fun q ↦ InRange (off (fb m0) 32) (24*(reg m0 .rsi).toNat) q ∨
       InRange (reg m0 .rdi) tstateBytes q)
-    (pre_stack h) N_ge (by decide) hle (slots_call (by decide) (by decide)) (by decide)
+    (pre_stack h) N_ge (by native_decide) hle (slots_call (by native_decide) (by native_decide)) (by native_decide)
     (outs_not_frame h) (fun _ hq ↦ hq.elim (fun hq ↦ .inr (inRange_mono hq hn)) (fun hq ↦ .inl (.inl hq)))
     (hsm a s) hf1 hp1 hpre ?_ ?_
   · intro d' hq

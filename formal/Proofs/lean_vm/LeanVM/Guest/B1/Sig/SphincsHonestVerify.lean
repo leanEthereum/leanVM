@@ -57,7 +57,7 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 theorem length_forsSig : (((shSig σ).drop HashSig.valueBytes).take
     (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))).length = 3740 := by
   simp only [List.length_take, List.length_drop, length_shSig]
-  decide
+  native_decide
 
 theorem length_shOpen {ch : ℕ} (hch : ch < 17) : (shOpen σ ch).length = 220 := by
   have hk : (Sphincs.forsTreeHeight + 1) * HashSig.valueBytes = 220 := rfl
@@ -73,7 +73,7 @@ theorem shOpen_chunks {ch : ℕ} (hch : ch < 17) :
       (List.range 10).map (shFsib σ ch) := by
   refine eq_range_getD' ?_
   rw [length_chunks', List.length_drop, length_shOpen hch]
-  decide
+  native_decide
 
 theorem length_shFsib {ch z : ℕ} (hch : ch < 17) (hz : z < 10) : (shFsib σ ch z).length = 20 := by
   unfold shFsib
@@ -87,7 +87,7 @@ theorem shFors_chunks :
       ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes) = (List.range 17).map (shOpen σ) := by
   refine eq_range_getD' ?_
   rw [length_chunks', length_forsSig]
-  decide
+  native_decide
 
 theorem shIndices_eq : shIndices pk m σ = (List.range 17).map (shS pk m σ) := by
   refine List.ext_getElem (by simp [shIndices, spMdOf, Sphincs.forsTreeCount]) fun i h1 h2 => ?_
@@ -106,10 +106,10 @@ theorem length_shPart {l : ℕ} (hl : l < 3) : (shPart σ l).length = if l = 2 t
   interval_cases l
   · show (((shSig σ).drop 3760).take 904).length = 904
     simp only [List.length_take, List.length_drop, h]
-    decide
+    native_decide
   · show ((((shSig σ).drop 3760).drop 904).take 904).length = 904
     simp only [List.length_take, List.length_drop, h]
-    decide
+    native_decide
   · show (((shSig σ).drop 3760).drop 1808).length = 1204
     simp only [List.length_drop, h]
 
@@ -235,7 +235,7 @@ theorem sph_verify_parts (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ 
         HashSig.valueBytes)).take (4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes))) =
       (shWots pk m σ 0 (shSigned pk m σ 0)).map fun pk' => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600
         (shP pk) 0 (shTreeL pk m σ 0)) pk' (shLeafL pk m σ 0) (shPathSib σ 0) (shHeight 0) :=
-    verifyLayer_eq (by decide)
+    verifyLayer_eq (by native_decide)
   have h1 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (pk.bytes.toList.take HashSig.valueBytes)
       (shIndex pk m σ) 1 (shSigned pk m σ 1)
       ((((σ.bytes.toList.drop (HashSig.valueBytes + Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) *
@@ -243,7 +243,7 @@ theorem sph_verify_parts (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ 
           (4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes))) =
       (shWots pk m σ 1 (shSigned pk m σ 1)).map fun pk' => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600
         (shP pk) 1 (shTreeL pk m σ 1)) pk' (shLeafL pk m σ 1) (shPathSib σ 1) (shHeight 1) :=
-    verifyLayer_eq (by decide)
+    verifyLayer_eq (by native_decide)
   have h2 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (pk.bytes.toList.take HashSig.valueBytes)
       (shIndex pk m σ) 2 (shSigned pk m σ 2)
       ((((σ.bytes.toList.drop (HashSig.valueBytes + Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) *
@@ -252,9 +252,9 @@ theorem sph_verify_parts (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ 
       (shWots pk m σ 2 (shSigned pk m σ 2)).map fun pk' => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600
         (shP pk) 2 (shTreeL pk m σ 2)) pk' (shLeafL pk m σ 2) (shPathSib σ 2) (shHeight 2) := by
     rw [List.drop_drop]
-    exact verifyLayer_eq (by decide)
+    exact verifyLayer_eq (by native_decide)
   unfold Sphincs.OverPermutation.verifyWithKeccak Sphincs.OverPermutation.verify Sphincs.OverPermutation.verifyBytes at hv
-  rw [ite_eq_right (by simp only [Vector.length_toList]; decide)] at hv
+  rw [ite_eq_right (by simp only [Vector.length_toList]; native_decide)] at hv
   simp only [Id.run_bind, hd, hpos, hF, h0] at hv
   rcases hW0 : shWots pk m σ 0 (shSigned pk m σ 0) with _ | pk0
   · simp [hW0] at hv

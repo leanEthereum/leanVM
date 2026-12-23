@@ -41,7 +41,7 @@ theorem mul_pre {o l r : Nat} {x y : EW} (hst : StackOk m0 N) (hb : BodyAt m0 0 
     (di : reg d .rdi = slotA m0 o) (si : reg d .rsi = slotA m0 l) (dx : reg d .rdx = slotA m0 r)
     (hx : SlotAt m0 d l x) (hy : SlotAt m0 d r y) :
     EWMulPre d ∧ EWAt d.dmem (reg d .rsi) x ∧ EWAt d.dmem (reg d .rdx) y := by
-  have hle : F + ewMulStack ≤ N := by decide
+  have hle : F + ewMulStack ≤ N := by native_decide
   refine ⟨⟨hb.callStack hst hle, ?_, ?_, ?_⟩, ?_, ?_⟩
   · rw [di]; exact check_slot_ok hst hb hle ho
   · rw [si]; exact check_slot_ok hst hb hle hl

@@ -77,11 +77,11 @@ theorem BackArgs.keep {d d' : DataMem} (h : BackArgs m0 d) {o n : Nat}
   have hw {j : Nat} (hj : 48 ≤ j) (hl : j + 8 ≤ 216) {w : UInt64} :
       NativeRustcVm.WordAt d (off (stackBelow m0 frameBytes) j) w →
         NativeRustcVm.WordAt d' (off (stackBelow m0 frameBytes) j) w :=
-    fun ht ↦ (hk.sub (n' := 8) (by omega) (by omega)).word ht (by decide)
-  exact ⟨hw (by decide) (by decide) h.oldWeights, hw (by decide) (by decide) h.tape,
-    hw (by decide) (by decide) h.scratch, hw (by decide) (by decide) h.claim,
-    hw (by decide) (by decide) h.weights, hw (by decide) (by decide) h.point,
-    hw (by decide) (by decide) h.mu⟩
+    fun ht ↦ (hk.sub (n' := 8) (by omega) (by omega)).word ht (by native_decide)
+  exact ⟨hw (by native_decide) (by native_decide) h.oldWeights, hw (by native_decide) (by native_decide) h.tape,
+    hw (by native_decide) (by native_decide) h.scratch, hw (by native_decide) (by native_decide) h.claim,
+    hw (by native_decide) (by native_decide) h.weights, hw (by native_decide) (by native_decide) h.point,
+    hw (by native_decide) (by native_decide) h.mu⟩
 
 end
 
@@ -94,7 +94,7 @@ theorem frame_ok (hS : StackOk m0 verifyLayerStack) {d : MachineData}
     (hk : Kept m0.dmem d.dmem) :
     NativeRustcVm.Mapped d.dmem (stackBelow m0 frameBytes) (frameBytes + 8) ∧
       NativeRustcVm.NoWrap (stackBelow m0 frameBytes) (frameBytes + 8) :=
-  ⟨NativeRustcVm.Transcript.Mapped.keeps (frame_mapped hS (by decide)) hk, frame_noWrap hS (by decide)⟩
+  ⟨NativeRustcVm.Transcript.Mapped.keeps (frame_mapped hS (by native_decide)) hk, frame_noWrap hS (by native_decide)⟩
 
 /-- A body's block environment with the frame alone. -/
 theorem wf0 (hS : StackOk m0 verifyLayerStack) {W : BitVec 64 → Prop} {o : Nat} {d : MachineData}
@@ -229,7 +229,7 @@ theorem Body.got_bytes (hpre : VerifyLayerPre a s c m0)
   · exact (hg.2.2.2 (tA m0, tstateBytes) (by simp)).not_inRange hg.2.1 g.ht hi ht
   · exact (hg.2.2.2 (cA m0, claimBytes) (by simp)).not_inRange hg.2.1 g.hc hi hc
   · have hsc : InRange (sA m0) scratchBytes (gotAddr l + BitVec.ofNat 64 i) :=
-      inRange_of_off g.hs (show 38400 + 124416 ≤ 167400 by decide) hs
+      inRange_of_off g.hs (show 38400 + 124416 ≤ 167400 by native_decide) hs
     exact (hg.2.2.2 (sA m0, scratchBytes) (by simp)).not_inRange hg.2.1 g.hs hi hsc
 
 /-- A callee's protected subregions inherit the body's preserved loader slot. -/
@@ -306,7 +306,7 @@ theorem Body.keep_ro (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
 theorem Body.yInv (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
     (hWo : ∀ q, W q → outs m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d) :
     NativeRustcVm.EWAt d.dmem (Labels.label yInvL).toBitVec ⟨1, 0, 1⟩ :=
-  hb.keep_ro h hWo (r := yInvRegion) (by simp) (pre_yInv h) (by change _ ≤ 24; decide)
+  hb.keep_ro h hWo (r := yInvRegion) (by simp) (pre_yInv h) (by change _ ≤ 24; native_decide)
 
 /-- The RMFE instance-weight call inherits the full embed table. -/
 theorem Body.embed (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
@@ -315,7 +315,7 @@ theorem Body.embed (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   hb.keep_ro h hWo (r := embedRegion) (by simp) (pre_embed h) (by
     change (rmfeEmbedW.toList.flatMap NativeRustcVm.wordBytes).length ≤ 128
     rw [NativeRustcVm.length_wordsBytes, Array.length_toList]
-    decide +kernel)
+    native_decide)
 
 /-- The transcript's context for calls from the frame `F`. -/
 theorem ctx (h : VerifyLayerPre a s c m0) {F : Nat}
@@ -361,7 +361,7 @@ theorem claimSlice (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   refine ⟨fun i hi ↦ ?_, by unfold NativeRustcVm.NoWrap; omega, ?_⟩
   · rw [NativeRustcVm.Transcript.off_add]
     exact hb.fr.kept _ (hok.1 _ (by change o + i < 1144; omega))
-  · refine (ctx h (F := 3920) (by decide)).apart (hb.at_ h hWo (by decide)) hSk ?_
+  · refine (ctx h (F := 3920) (by native_decide)).apart (hb.at_ h hWo (by native_decide)) hSk ?_
     unfold NativeRustcVm.Apart at hap ⊢
     change (cA m0).toNat + 1144 ≤ _ ∨ _ ≤ (cA m0).toNat at hap
     omega
@@ -377,10 +377,10 @@ theorem Body.leaf (h : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
   have hso' : SameOutside mc.dmem d'.dmem (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ False) :=
     NativeRustcVm.SameOutside.mono hso fun q hq ↦ .inl hq
   have hSk' : 3920 - 0 + Sk ≤ 5240 := stack_eq ▸ hSk
-  refine ⟨Body.call g hWo hb (by decide) hsv hrsp hSk' hso' fun q hq ↦ hq.elim,
-    frSame_call g hb hSk' hso' (by decide) (by decide) fun _ h ↦ h.elim, fun s' hts ↦ ?_⟩
-  exact hts.frame hsv.2 (fun q hq ↦ (ctx h (F := 3920) (by decide)).stack_not_t
-    ((ctx h (F := 3920) (by decide)).inRange_callee (hb.at_ h hWo (by decide)) hSk hq).1) hso
+  refine ⟨Body.call g hWo hb (by native_decide) hsv hrsp hSk' hso' fun q hq ↦ hq.elim,
+    frSame_call g hb hSk' hso' (by native_decide) (by native_decide) fun _ h ↦ h.elim, fun s' hts ↦ ?_⟩
+  exact hts.frame hsv.2 (fun q hq ↦ (ctx h (F := 3920) (by native_decide)).stack_not_t
+    ((ctx h (F := 3920) (by native_decide)).inRange_callee (hb.at_ h hWo (by native_decide)) hSk hq).1) hso
 
 /-- The two scratch positions for the input weights are framed identically. -/
 theorem Body.oldWeights (h : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData}
@@ -389,7 +389,7 @@ theorem Body.oldWeights (h : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData
   have g := geo_of h
   have hw := pre_w h
   have hn : (c.weights.toList.flatMap NativeRustcVm.ewBytes).length = 38400 := by
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]; decide
+    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]; native_decide
   refine ⟨hw.1, fun i hi ↦ ?_⟩
   have hi' : i < 38400 := hn ▸ hi
   let o' := if reg m0 .rdx = 0 then 0 else 38400
@@ -398,7 +398,7 @@ theorem Body.oldWeights (h : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData
     change (off (off (sA m0) o') i).toNat = _
     rw [NativeRustcVm.Transcript.off_off]
     exact g.sa (by omega)
-  have heq : (off (sA m0) eqOff).toNat = (sA m0).toNat + 161280 := g.sa (by decide)
+  have heq : (off (sA m0) eqOff).toNat = (sA m0).toNat + 161280 := g.sa (by native_decide)
   have hN := g.hN; have htop := g.top; have hs := g.hs
   have hss := g.hss; have htsc := g.htsc
   refine (hb.same _ ?_).trans (hw.2 i hi)

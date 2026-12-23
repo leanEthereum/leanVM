@@ -336,7 +336,7 @@ theorem oneExK_eq (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) 
 /-- The kinds a guard applies to (`guardOk`: 3, 5, 6, 11, 18, 26, 31): bit `k` of `2214856808`. -/
 theorem guard_bits : ∀ k, k < 32 → Nat.beq (Nat.land (Nat.shiftRight 2214856808 k) 1) 0 =
     !(Nat.beq k 3 || Nat.beq k 5 || Nat.beq k 6 || Nat.beq k 11 || Nat.beq k 18 || Nat.beq k 26 || Nat.beq k 31) := by
-  decide +kernel
+  native_decide
 
 /-- **An item's guard** (`guardOk`), its kind tested by one bit. -/
 def guardOkK (gq x : ℕ) : Bool :=
@@ -350,14 +350,14 @@ theorem kif_or3 (b c d : Bool) : kif (!b) true (kif c true d) = (!b || c || d) :
 theorem guardOkK_eq : guardOkK = guardOk := by
   funext gq x
   simp only [guardOkK, guardOk, Exec.natSeq_eq]
-  rw [guard_bits (Nat.mod x 32) (Nat.mod_lt _ (by decide))]
+  rw [guard_bits (Nat.mod x 32) (Nat.mod_lt _ (by native_decide))]
   exact kif_or3 _ _ _
 
 /-- The kinds `oneNone` takes before the statement's own (9, 10, 11, 13, 16): bit `k` of `77312`. -/
 theorem none_bits : ∀ k, k < 32 → Nat.beq (Nat.land (Nat.shiftRight 77312 k) 1) 0 = true →
     Nat.beq k 11 = false ∧ Nat.beq k 13 = false ∧ Nat.beq k 16 = false ∧ Nat.beq k 9 = false ∧
       Nat.beq k 10 = false := by
-  decide +kernel
+  native_decide
 
 /-- **One item at `q`, nothing expected** (`oneNone`): a kind of the statement's own found by one bit. -/
 def oneNoneK (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
@@ -369,7 +369,7 @@ theorem oneNoneK_eq : oneNoneK = oneNone := by
   simp only [oneNoneK, Exec.natSeq_eq]
   cases h : Nat.beq (Nat.land (Nat.shiftRight 77312 (Nat.mod x 32)) 1) 0
   · rfl
-  · obtain ⟨h11, h13, h16, h9, h10⟩ := none_bits (Nat.mod x 32) (Nat.mod_lt _ (by decide)) h
+  · obtain ⟨h11, h13, h16, h9, h10⟩ := none_bits (Nat.mod x 32) (Nat.mod_lt _ (by native_decide)) h
     rw [oneNone, h11, h13, h16, h9, h10]
     rfl
 

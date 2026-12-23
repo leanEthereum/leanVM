@@ -99,9 +99,9 @@ theorem Words.keep {m : MachineData} {n : Nat} {d d' : MachineData} (w : Words m
       rw [NativeRustcVm.length_wordBytes] at hi
       rw [off_add]
       exact h _ (by omega) (by omega)
-  exact ⟨hw (by decide) (by decide) w.wt, hw (by decide) (by decide) w.wi,
-    hw (by decide) (by decide) w.wb, hw (by decide) (by decide) w.wl,
-    hw (by decide) (by decide) w.wn, hw (by decide) (by decide) w.wm⟩
+  exact ⟨hw (by native_decide) (by native_decide) w.wt, hw (by native_decide) (by native_decide) w.wi,
+    hw (by native_decide) (by native_decide) w.wb, hw (by native_decide) (by native_decide) w.wl,
+    hw (by native_decide) (by native_decide) w.wn, hw (by native_decide) (by native_decide) w.wm⟩
 
 
 section
@@ -231,7 +231,7 @@ theorem call {d d' : MachineData} (hf : Fr m0 o d) (ho : o ≤ 40) {N' : Nat}
       (NativeRustcVm.InAny rs (off (fa m0) j) ∨
         NativeRustcVm.InRange (stackBelow d N') N' (off (fa m0) j)) := by
     intro j hj he h
-    have hfr := inRange_off_self (b := fa m0) he (by decide)
+    have hfr := inRange_off_self (b := fa m0) he (by native_decide)
     rcases h with h | h
     · exact c.outs_not_frame (hrs _ h) (inRange_mono hfr (by omega))
     · have hcal := (sc.inRange_callee hat hle h).2
@@ -263,12 +263,12 @@ theorem arg_area {d : MachineData} (hf : Fr m0 0 d) :
     (NativeRustcVm.Apart.mono_right c.wt.2.2.2.1.1
       (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega)
       (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega))) hn
-    (show 8 + 24 ≤ 152 by decide)
+    (show 8 + 24 ≤ 152 by native_decide)
   have hp := apart_sub (NativeRustcVm.Apart.symm
     (NativeRustcVm.Apart.mono_right c.pout.1.2.2.2.2.1
       (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega)
       (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega))) hn
-    (show 8 + 24 ≤ 152 by decide)
+    (show 8 + 24 ≤ 152 by native_decide)
   exact ⟨⟨by
     rw [hs]
     intro i hi

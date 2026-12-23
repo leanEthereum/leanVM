@@ -90,7 +90,7 @@ end
 
 theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
     vtAllocVars.getD 1 0 = val% «verify_tables» "group_size" ∧ vtAllocVars.getD 2 0 = val% «verify_tables» "group_base" ∧
-    vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by decide
+    vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by native_decide
 
 /-- The allocations hold the oracle's words. -/
 theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
@@ -180,7 +180,7 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ by have := hs.hτ31 t ht; simp only [VtHonest.τ]; omega
   obtain ⟨-, hkb, -, hP, hC⟩ :=
     vtS_sort (rd := rd) (w := vtWb H cert fs fp) (args := H.args B) hl (fun i hi ↦ hlow i hi) hs.hlm hτ33
-      (by rw [p _ (by decide)]; exact mDims) (by rw [p _ (by decide)]; exact vt_expTablesAt mSq)
+      (by rw [p _ (by native_decide)]; exact mDims) (by rw [p _ (by native_decide)]; exact vt_expTablesAt mSq)
       (by have := ow 0 (by norm_num); rw [a0] at this; exact this) (by have := ow 1 (by norm_num); rw [a1] at this; exact this)
       (by have := ow 2 (by norm_num); rw [a2] at this; exact this) (by have := ow 3 (by norm_num); rw [a3] at this; exact this)
   rw [vt_sizesP_eq] at hP
@@ -212,14 +212,14 @@ def vtTSites : List Atom :=
 
 theorem vt_sites_okT : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsAll []
     (core% «verify_tables» body) = true := by
-  decide +kernel
+  native_decide
 
 theorem vt_sel_dataT : (∀ i < 56, (vtPushSel.getD i default).1 = 3 + i ∧ (vtPushSel.getD i default).2.2.2.1 < 6 ∧
       (vtPushSel.getD i default).2.2.1 = vtAllocVars.getD (21 + i) 0) ∧
     (∀ i < 49, (vtCountSel.getD i default).1 = 118 + i ∧ (vtCountSel.getD i default).2.2.2.1 < 6 ∧
       (vtCountSel.getD i default).2.2.1 = vtAllocVars.getD (77 + i) 0) ∧
     ∀ b < 3, vtFwW b + 6 = vtAllocVars.getD (18 + b) 0 := by
-  decide
+  native_decide
 
 /-- A heap hint's words where the memory holds them. -/
 theorem words_heap_readsT {rd : Reader} {σ : Val} {p : V} {P : E} {ws : List E} (hp : σ p = P)
@@ -270,9 +270,9 @@ set_option maxRecDepth 20000 in
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
   have g1 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") (.atom (.hint (.limbs (.n
-      (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by decide +kernel)
+      (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by native_decide)
   have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@2") (.atom (.hint (.limbs (.n
-      (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))) (by decide +kernel)
+      (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))) (by native_decide)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha

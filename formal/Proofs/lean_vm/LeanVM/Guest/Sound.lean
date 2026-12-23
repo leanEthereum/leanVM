@@ -159,13 +159,13 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
   · obtain ⟨hst, hkn, hki, hsm⟩ := vs_cutT
     rw [hkn, hki, hsm]
     rw [hst] at hl
-    exact ⟨hdims vsTabsAt (by decide) hl, fun _ h ↦ by simp at h, htabs vsTabsAt le_rfl hl⟩
+    exact ⟨hdims vsTabsAt (by native_decide) hl, fun _ h ↦ by simp at h, htabs vsTabsAt le_rfl hl⟩
   · obtain ⟨hst, hkn, hki, hsm⟩ := vs_cut
     rw [hkn, hki, hsm]
     rw [hst] at hl
-    refine ⟨fun m hm ↦ ?_, fun _ h ↦ by simp at h, htabs vsKbAt (by decide) hl⟩
+    refine ⟨fun m hm ↦ ?_, fun _ h ↦ by simp at h, htabs vsKbAt (by native_decide) hl⟩
     rcases List.mem_append.mp hm with hm | hm
-    · exact hdims vsKbAt (by decide) hl m hm
+    · exact hdims vsKbAt (by native_decide) hl m hm
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hm
     exact hvs.1 L h16 h32 _ ht.1 hl c (by have := List.mem_range.mp hc; omega)
 
@@ -233,7 +233,7 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
   have hj1 : (j == 1) = false := by rw [beq_eq_false_iff_ne]; omega
   have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, hj1]
   obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L fp k coreProgram certOf (EnteredAt glob L)
-    (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
+    (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by native_decide))
     (fun h ↦ by rw [hfp] at h; cases h)
     (by rw [coreOf_id (by omega) hj.2])
     (fun i ↦ (hlt i).mono (by omega)) hjt henv hbnd hmem hsem
@@ -256,12 +256,12 @@ theorem b2_mainL (hexp : ExpTablesSound) :
         Stmt.HoldsList (RL coreProgram L certOf (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
   intro κ L _ h32 hjtab k hlt hsafe
-  obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by decide)
+  obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by native_decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
   obtain ⟨-, -, -, -, -, hbody⟩ := hrun L 1 k coreProgram certOf (EnteredAt glob L)
-    (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
-    (h32.trans (by decide)) (fun _ ↦ rfl)
-    (by rw [coreOf_id le_rfl (by decide)]) hlt
+    (coreOf_find le_rfl (by native_decide)) (certOf_pows_ok 1)
+    (h32.trans (by native_decide)) (fun _ ↦ rfl)
+    (by rw [coreOf_id le_rfl (by native_decide)]) hlt
     (jtHolds_of hjtab) (by rw [Facts.entryEnv, henv]; exact EnvHolds.nil)
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)
     (by rw [hsem]; intro _ h; simp at h)

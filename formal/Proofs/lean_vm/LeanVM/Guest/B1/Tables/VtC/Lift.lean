@@ -64,16 +64,16 @@ theorem vt_paramsL : (fn% «verify_tables»).params = (List.range 16).map V.n :=
   rw [Option.some.inj hf]
   exact hp
 
-theorem vt_flat : vtPre.all Stmt.flat = true := by decide +kernel
+theorem vt_flat : vtPre.all Stmt.flat = true := by native_decide
 
-theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by decide +kernel
+theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by native_decide
 
-theorem vt_noLoadIte : vtPre.all noLoadIte = true := by decide +kernel
+theorem vt_noLoadIte : vtPre.all noLoadIte = true := by native_decide
 
 /-- **`verify_tables`' two `frameAddr`s.** -/
 theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n (val% «verify_tables» "s47.i0:fs_store.s1#0"),
     .n (val% «verify_tables» "nxt[0]@2")), (.n vtPtr, .n vtLastOut)] := by
-  decide +kernel
+  native_decide
 
 /-! ## The frame runs -/
 
@@ -101,11 +101,11 @@ private theorem vt_mem_pos {s : Stmt} {n : ℕ} (h : stmtsEqb [s] ((vtPre.drop n
 
 private theorem vt_runZcState : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) (.n
     (val% «verify_tables» "nxt[0]@2") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i)))]
-    ((vtPre.drop (pos% «verify_tables» "s47.i0:fs_store.s1#0")).take 1) = true := by rw [vtPre_drop]; decide +kernel
+    ((vtPre.drop (pos% «verify_tables» "s47.i0:fs_store.s1#0")).take 1) = true := by rw [vtPre_drop]; native_decide
 
 private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
     ((val% «verify_tables» "nxt[1]@53") + i)))]
-    ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; decide +kernel
+    ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; native_decide
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
@@ -182,7 +182,7 @@ def notCallIfB : Stmt → Bool
 
 /-- The prefix's `123` calls, none conditional. -/
 theorem vtPreA_calls : (vtPreA.filter callB).length = 123 ∧ vtPreA.all notCallIfB = true := by
-  rw [vtPreA]; decide +kernel
+  rw [vtPreA]; native_decide
 
 /-- **A call of the prefix at the valuation `σ`**, reading `L`: its arguments and returns `σ`'s, no
 returned layout, no demand. -/

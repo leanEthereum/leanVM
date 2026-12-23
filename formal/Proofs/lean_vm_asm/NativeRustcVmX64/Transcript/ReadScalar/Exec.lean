@@ -45,7 +45,7 @@ public theorem ok_b0 : ProOk 96 0 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 40) ∧ (after b0 entryS).reg .rsi = some (.reg .rsi) ∧
     (after b0 entryS).reg .r14 = some (.reg .rsi) ∧ (after b0 entryS).reg .rbx = some (.reg .rdi) := by
-  decide +kernel
+  native_decide
 public theorem exit_b1 : exec b1 tagS = some (T1,
     .cond (SBool.cmp .eq .W32 (.load 0 40 4) (.lit 1)).not NativeRustcVmX64.Vm.TStateReadScalar.label_2) :=
   run_b1.trans (by rw [show T1 = _ from after_eq run_b1])
@@ -57,17 +57,17 @@ public theorem ok_b2 : MidOk 96 0 slots (after b2 T1) = true ∧
     (∀ i < 8, findWrite 0 (16 + i) (after b2 T1).mem = some (.load 0 48 8, i)) ∧
     (∀ i < 8, findWrite 0 (24 + i) (after b2 T1).mem = some (.load 0 56 8, i)) ∧
     (∀ i < 8, findWrite 0 (32 + i) (after b2 T1).mem = some (.load 0 64 8, i)) := by
-  decide +kernel
+  native_decide
 public theorem ok_none : EpiOk 96 slots (after b5 (after b4 T1)) = true ∧
     (∀ t < 8, findWrite 1 t (after b5 (after b4 T1)).mem = some (.lit 0, t)) ∧
     (∀ w ∈ (after b5 (after b4 T1)).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 32) := by
-  decide +kernel
+  native_decide
 public theorem ok_some : EpiOk 96 slots (after b5 (after b3 storeS)) = true ∧
     (∀ t < 8, findWrite 1 t (after b5 (after b3 storeS)).mem = some (.reg .r15, t)) ∧
     (∀ t < 8, findWrite 1 (8 + t) (after b5 (after b3 storeS)).mem = some (.load 0 16 8, t)) ∧
     (∀ t < 8, findWrite 1 (16 + t) (after b5 (after b3 storeS)).mem = some (.load 0 24 8, t)) ∧
     (∀ t < 8, findWrite 1 (24 + t) (after b5 (after b3 storeS)).mem = some (.load 0 32 8, t)) ∧
     (∀ w ∈ (after b5 (after b3 storeS)).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 32) := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmX64.Transcript.ReadScalar

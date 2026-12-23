@@ -63,11 +63,11 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
     unfold Apart
     rw [g.fbN, hxn]; rw [g.stk, N_eq] at this; omega
   have hwf : (frameEnv m0 st.data 208 [(x, 40)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf.kept, g.fnw⟩, hxok,
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hf.kept, g.fnw⟩, hxok,
       trivial⟩ (List.pairwise_pair.mpr hxa)
   set env := frameEnv m0 st.data 208 [(x, 40)] with henv
   have hm0 : Match env writeS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       (by rw [hf.sp]; exact (eval_ptr rfl).symm)
       ⟨by
         show st.data.regs.X25.toBitVec = (Sym.ptr 1 8).eval env
@@ -102,7 +102,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
       st1.data.regs.getXReg r = st.data.regs.getXReg r := fun r hr ↦
     Match.reg_eq hm0 hm1 (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
       (hkeep r (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [inv]))
@@ -186,11 +186,11 @@ theorem tail_spec (hp : Placed code k)
   have hpl : ps.length < 226 := by have := R.le; have := R.hi; omega
   obtain ⟨hok, hap⟩ := node_region hpre R.mem.same R.hi
   have hwf : (frameEnv m0 st.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf.kept, g.fnw⟩, hok,
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by native_decide)) hf.kept, g.fnw⟩, hok,
       trivial⟩ (List.pairwise_pair.mpr hap)
   set env := frameEnv m0 st.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40)] with henv
   have hm0 : Match env nodeS st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
+    match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by native_decide) (by native_decide), rfl, nofun, trivial⟩
       (by rw [hf.sp]; exact (eval_ptr rfl).symm)
       ⟨by
         show st.data.regs.X28.toBitVec = (Sym.ptr 1 0).eval env
@@ -236,7 +236,7 @@ theorem tail_spec (hp : Placed code k)
         st1.data.regs.getXReg r = st.data.regs.getXReg r := fun r hr ↦
       Match.reg_eq hm0 hm1 (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
+        rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide)
         (hkeep r hr)
     have hM1 : Mem0 m0 a ps s' st1.data :=
       Mem0.block hpre R.mem hwf hm1 hmid (fun w hw ↦ by rw [hmem] at hw; cases hw)

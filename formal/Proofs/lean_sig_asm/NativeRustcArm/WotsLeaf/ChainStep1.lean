@@ -59,12 +59,12 @@ theorem seg1 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {i j : Nat
   have hv := hcs.cur
   have hvc : BytesAt st.data.dmem (frA m0 + BitVec.ofNat 64 1840) v := by
     obtain ⟨c0, c1, c2, -⟩ := b6_cov
-    have s0 := bytesAt_write_load hm1' hb (by decide) c0 (bs := (v.drop 0).take 8)
-      (by simp [hvl]) (by decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 0 8)
-    have s1 := bytesAt_write_load hm1' hb (by decide) c1 (bs := (v.drop 8).take 8)
-      (by simp [hvl]) (by decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 8 8)
-    have s2 := bytesAt_write_load hm1' hb (by decide) c2 (bs := (v.drop 16).take 4)
-      (by simp [hvl]) (by decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 16 4)
+    have s0 := bytesAt_write_load hm1' hb (by native_decide) c0 (bs := (v.drop 0).take 8)
+      (by simp [hvl]) (by native_decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 0 8)
+    have s1 := bytesAt_write_load hm1' hb (by native_decide) c1 (bs := (v.drop 8).take 8)
+      (by simp [hvl]) (by native_decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 8 8)
+    have s2 := bytesAt_write_load hm1' hb (by native_decide) c2 (bs := (v.drop 16).take 4)
+      (by simp [hvl]) (by native_decide) (by rw [baseStep0]; exact BytesAt.sliceF hv 16 4)
     have := BytesAt.cat' s0 (BytesAt.cat' s1 s2 (by simp [hvl])) (by simp [hvl])
     rwa [show (v.drop 8).take 8 ++ (v.drop 16).take 4 = (v.drop 8).take 8 ++ (v.drop (8 + 8)).take 4 from rfl,
       split3 v (a := 8) (b := 8) (c := 4) (by rw [hvl])] at this
@@ -72,26 +72,26 @@ theorem seg1 (hp : Placed code k) (hc : Callees) {m0 m : MachineData} {i j : Nat
     obtain ⟨-, -, -, c0, c1, c2, c3, c4, c5⟩ := b6_cov
     have ev : ∀ r o n, Sym.eval (Env.ofMachine m (regsStep m0)) (.load r o n) =
         (Env.ofMachine m (regsStep m0)).load r o n := fun _ _ _ ↦ rfl
-    have a0 := bytesAt_write_val hm1' hb (by decide) c0
-    have a1 := bytesAt_write_load hm1' hb (by decide) c1 (bs := Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
-      (by simp [Sphincs.be64]) (by decide) (by rw [baseStep0]; exact hcs.c120)
-    have a2 := bytesAt_write_lit hm1' hb (by decide) c2
-    have a3 := bytesAt_write_load hm1' hb (by decide) c3 (bs := Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
-      (by simp [Sphincs.be32]) (by decide) (by rw [baseStep0]; exact hcs.c116)
-    have a4 := bytesAt_write_load hm1' hb (by decide) c4 (bs := Sphincs.be32 i.toUInt32)
-      (by simp [Sphincs.be32]) (by decide) (by rw [baseStep0]; exact hcs.c136)
-    have a5 := bytesAt_write_val hm1' hb (by decide) c5
+    have a0 := bytesAt_write_val hm1' hb (by native_decide) c0
+    have a1 := bytesAt_write_load hm1' hb (by native_decide) c1 (bs := Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
+      (by simp [Sphincs.be64]) (by native_decide) (by rw [baseStep0]; exact hcs.c120)
+    have a2 := bytesAt_write_lit hm1' hb (by native_decide) c2
+    have a3 := bytesAt_write_load hm1' hb (by native_decide) c3 (bs := Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
+      (by simp [Sphincs.be32]) (by native_decide) (by rw [baseStep0]; exact hcs.c116)
+    have a4 := bytesAt_write_load hm1' hb (by native_decide) c4 (bs := Sphincs.be32 i.toUInt32)
+      (by simp [Sphincs.be32]) (by native_decide) (by rw [baseStep0]; exact hcs.c136)
+    have a5 := bytesAt_write_val hm1' hb (by native_decide) c5
     have l0 : (List.range 1).map (byteOf (Sym.eval (Env.ofMachine m (regsStep m0)) (.load 0 132 4))) =
         [(keyOfMem m0.dmem (keyA m0)).layer.toUInt8] := by
       rw [ev]
       show [byteOf ((Env.ofMachine m (regsStep m0)).load 0 132 4) 0] = _
-      rw [byteOf_load (by decide) (by decide), baseStep0, Nat.add_zero]
+      rw [byteOf_load (by native_decide) (by native_decide), baseStep0, Nat.add_zero]
       have := hcs.c132 0 (by simp [layerW])
       rw [addr_add_add] at this
       show [((m.dmem.get? (frA m0 + BitVec.ofNat 64 (132 + 0))).getD 0)] = _
       rw [this]
       simp [layerW, byteOf_ofNat_zero]
-    have l2 : (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [(0 : UInt8)] := by decide
+    have l2 : (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [(0 : UInt8)] := by native_decide
     have l5 : (List.range 4).map (byteOf (Sym.eval (Env.ofMachine m (regsStep m0)) (.un .rev .W32 (.reg .X28)))) =
         Sphincs.be32 j.toUInt32 := by
       show (List.range 4).map (byteOf (UnOp.apply .rev .W32 (m.regs.getXReg .X28).toBitVec)) = _

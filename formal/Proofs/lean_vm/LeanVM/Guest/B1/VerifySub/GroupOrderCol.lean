@@ -259,9 +259,9 @@ theorem placementsOf_length (kappas : List ℕ) : (placementsOf kappas).1.length
   unfold placementsOf
   simp
 
-private theorem cpC0_succ : ∀ j < 9, cpC0 j < cpC0 (j + 1) := by decide +kernel
+private theorem cpC0_succ : ∀ j < 9, cpC0 j < cpC0 (j + 1) := by native_decide
 
-private theorem nColGroups_eq : nColGroups = 9 := by decide +kernel
+private theorem nColGroups_eq : nColGroups = 9 := by native_decide
 
 /-- **`colGroupOrder` is `certify_placement`'s honest group order**, as indices. -/
 theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6)
@@ -280,7 +280,7 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
     rw [cpKs_eq hl, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_map, List.getElem_range]
     simp only [cpKc, cpKg, e1, e2, cpSrc, cpAdj]
   have h := runHeads_sortOff (cpKs lm hs) (m := 9) cpC0 (cpKg lm hs) 0 (colGroupsH.getD · 0)
-    (fun i => (layout.placement ((committedCols nGlobalCols).getD i 0)).index) cpC0_zero (by rw [hKs]; decide +kernel)
+    (fun i => (layout.placement ((committedCols nGlobalCols).getD i 0)).index) cpC0_zero (by rw [hKs]; native_decide)
     cpC0_succ hκ
     (fun j hj x h1 h2 => (colGroupsH_eq j (by rw [nColGroups_eq]; exact hj) x (lt_of_lt_of_le h2 (cpC0_le j hj)) h1 h2).trans (Nat.zero_add j).symm)
     (fun i hi => by

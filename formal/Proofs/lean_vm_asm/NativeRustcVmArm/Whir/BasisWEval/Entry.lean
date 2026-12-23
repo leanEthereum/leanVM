@@ -70,7 +70,7 @@ theorem takeScale (hp : Placed code k) (h : In m ba b v) {sl : List (Nat × XReg
     (List.pairwise_pair.mpr (frame_apart h (h.scaleIn hj)).symm)
   have hm : Match env (scaleS r) st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.stackOk stack_le.2.2.2.2.2 rfl, rfl,
-      fun h ↦ absurd h (by decide), trivial⟩ (by rw [hf.sp]; simp [Sym.eval])
+      fun h ↦ absurd h (by native_decide), trivial⟩ (by rw [hf.sp]; simp [Sym.eval])
       ⟨by change _ = source + 0#64; rwa [BitVec.add_zero], trivial⟩
       trivial trivial trivial
   obtain ⟨h0, h1, h2, h24, hsp, hbox⟩ := hs
@@ -130,7 +130,7 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
       (List.pairwise_pair.mpr (frame_apart h h.basis).symm)
   have hm : Match env entryS m :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hs6 rfl, rfl,
-        fun h ↦ absurd h (by decide), trivial⟩
+        fun h ↦ absurd h (by native_decide), trivial⟩
       (by simp [Sym.eval, base]) ⟨by simp [Sym.eval, p]; rfl, trivial⟩ trivial trivial trivial
   have hw0 : ∀ i (hi : i < 7), WordAt env.mem0 (env.base 1 + BitVec.ofNat 64 (8 * i))
       ([UInt64.ofBitVec ba.scales, ba.count.toUInt64, UInt64.ofBitVec ba.layout,
@@ -139,26 +139,26 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
     fun i hi ↦ h.pre.2.1.words.getElem (by simpa using hi)
   refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
   have hf1 : Fr0 m st1.data :=
-    Fr.ofPrologue hN hs6 hm1 hwf rfl (by decide) (by decide) (by decide)
+    Fr.ofPrologue hN hs6 hm1 hwf rfl (by native_decide) (by native_decide) (by native_decide)
       (fun _ h ↦ absurd h (by simp))
   have hx0 : st1.data.regs.X0 = UInt64.ofBitVec ba.layout :=
-    reg_of hm1 (r := .X0) rfl (Ring.load_word (hw0 2 (by decide)))
+    reg_of hm1 (r := .X0) rfl (Ring.load_word (hw0 2 (by native_decide)))
   have hx1 : st1.data.regs.X1 = 5 := reg_of hm1 (r := .X1) rfl rfl
   have hx19 : st1.data.regs.X19.toBitVec = ba.scales :=
-    (hm1.regs .X19 _ rfl).trans (Ring.load_word (hw0 0 (by decide)))
+    (hm1.regs .X19 _ rfl).trans (Ring.load_word (hw0 0 (by native_decide)))
   have hx20 : st1.data.regs.X20 = ba.count.toUInt64 :=
-    reg_of hm1 (r := .X20) rfl (Ring.load_word (hw0 1 (by decide)))
+    reg_of hm1 (r := .X20) rfl (Ring.load_word (hw0 1 (by native_decide)))
   have hx21 : st1.data.regs.X21 = m.regs.X2 := reg_of hm1 (r := .X21) rfl rfl
   have hx22 : st1.data.regs.X22 = m.regs.X1 := reg_of hm1 (r := .X22) rfl (by simp [Sym.eval]; rfl)
   have hx23 : st1.data.regs.X23 = UInt64.ofBitVec ba.layout :=
-    reg_of hm1 (r := .X23) rfl (Ring.load_word (hw0 2 (by decide)))
+    reg_of hm1 (r := .X23) rfl (Ring.load_word (hw0 2 (by native_decide)))
   have hx25 : st1.data.regs.X25 = m.regs.X0 := reg_of hm1 (r := .X25) rfl rfl
   have hpre : LayoutWPlacementPre v.L st1.data := by
     refine ⟨?_, ?_, ?_⟩
-    · rw [hx1]; decide
+    · rw [hx1]; native_decide
     · rw [hx0, UInt64.toBitVec_ofBitVec]; exact h.layoutAt hf1
     · rw [hx0, UInt64.toBitVec_ofBitVec]; exact mapped_of hf1 h.layoutIn
-  refine Fr.leaf hf1 hN hs5 (fun _ h ↦ absurd h (by simp)) (by decide) (fun _ h ↦ h.elim)
+  refine Fr.leaf hf1 hN hs5 (fun _ h ↦ absurd h (by simp)) (by native_decide) (fun _ h ↦ h.elim)
     (hpl v.L) (fun _ _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun _ h ↦ h.elim, hq.2.2.2⟩)
     hpc1 hpre fun m2 hf2 hq2 hcs2 ↦ ?_
   obtain ⟨hy0, hy1, -, -⟩ := hq2
@@ -172,12 +172,12 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
     (reg_of hm3 (r := .X2) rfl rfl).trans hy0
   have h6 : st3.data.regs.X6 = (v.L.placement qkeccak).index.toUInt64 :=
     (reg_of hm3 (r := .X6) rfl rfl).trans hy1
-  have h19 : st3.data.regs.X19.toBitVec = ba.scales := (congrArg UInt64.toBitVec (hk3 .X19 (by decide) (by decide) rfl)).trans hx19
-  have h20 := (hk3 .X20 (by decide) (by decide) rfl).trans hx20
-  have h21 := (hk3 .X21 (by decide) (by decide) rfl).trans hx21
-  have h22 := (hk3 .X22 (by decide) (by decide) rfl).trans hx22
-  have h23 := (hk3 .X23 (by decide) (by decide) rfl).trans hx23
-  have h25 := (hk3 .X25 (by decide) (by decide) rfl).trans hx25
+  have h19 : st3.data.regs.X19.toBitVec = ba.scales := (congrArg UInt64.toBitVec (hk3 .X19 (by native_decide) (by native_decide) rfl)).trans hx19
+  have h20 := (hk3 .X20 (by native_decide) (by native_decide) rfl).trans hx20
+  have h21 := (hk3 .X21 (by native_decide) (by native_decide) rfl).trans hx21
+  have h22 := (hk3 .X22 (by native_decide) (by native_decide) rfl).trans hx22
+  have h23 := (hk3 .X23 (by native_decide) (by native_decide) rfl).trans hx23
+  have h25 := (hk3 .X25 (by native_decide) (by native_decide) rfl).trans hx25
   simp only [PcOk] at hpc3
   sym_simp at hpc3
   have hz : ((m2.regs.getXReg .X20).toBitVec == 0#64) = decide (ba.count = 0) := by
@@ -189,8 +189,8 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
   · have pc3 : st3.pc = Host.addrOf (k + b3Offset) :=
       (by simpa only [hc, decide_true, ↓reduceIte] using hpc3 : st3.pc = Labels.label label_2).trans
         (hp.label label_2_at)
-    refine zeroScale hp h b3_in_code (by decide) run_b3 pc3 hf3 (by decide) (j := 0) (o := 152) (by omega)
-      (by decide) (by decide +kernel) (next := .reg .X19) (by unfold ScaleWrites; decide +kernel) fun st hf pc hm hc' he ↦ ?_
+    refine zeroScale hp h b3_in_code (by native_decide) run_b3 pc3 hf3 (by native_decide) (j := 0) (o := 152) (by omega)
+      (by native_decide) (by native_decide) (next := .reg .X19) (by unfold ScaleWrites; native_decide) fun st hf pc hm hc' he ↦ ?_
     have rg (r : XReg) (hr : r ≠ .X24) : st.data.regs.getXReg r = st3.data.regs.getXReg r :=
       reg_of hm (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl
     exact cont st pc ⟨hf, (rg .X2 (by simp)).trans h2, (rg .X6 (by simp)).trans h6,
@@ -200,9 +200,9 @@ theorem entry (hp : Placed code k) (h : In m ba b v)
       by rw [hc', hc]; change st3.data.regs.X19.toBitVec = _; simpa using h19, he⟩
   · have pc2 : st3.pc = Host.addrOf (k + b2Offset) := by
       simpa only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b1_next] using hpc3
-    refine takeScale hp h b2_in_code (by decide) run_b2 pc2 hf3 (by decide) (j := 0) (o := 152) (by omega)
-      (by decide) (h19.trans (BitVec.add_zero _).symm) (by decide +kernel) (δ := 24)
-      (by unfold ScaleWrites; decide +kernel)
+    refine takeScale hp h b2_in_code (by native_decide) run_b2 pc2 hf3 (by native_decide) (j := 0) (o := 152) (by omega)
+      (by native_decide) (h19.trans (BitVec.add_zero _).symm) (by native_decide) (δ := 24)
+      (by unfold ScaleWrites; native_decide)
       fun st hf pc hm hc' he ↦ ?_
     have rg (r : XReg) (hr : r ∉ [.X8, .X9, .X10, .X19, .X24]) :
         st.data.regs.getXReg r = st3.data.regs.getXReg r :=

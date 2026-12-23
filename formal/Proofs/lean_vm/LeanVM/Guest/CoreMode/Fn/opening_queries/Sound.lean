@@ -71,7 +71,7 @@ theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : 
 /-- A loop's first ghost word is its first walk's previous run. -/
 theorem loop_prev : ∀ p ∈ openingQueriesLoops, V.n (prevOf vgLoops p.2.1) =
     if p.2.2.2.base = 1 then oqPv p.2.2.2.oq oqAa else oqPv p.2.2.2.oq (oqA0 p.2.2.2.oq) := by
-  decide +kernel
+  native_decide
 
 /-- **A loop iteration reads the run before from its link cell**, `links·x^paths`. -/
 theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) {rd : Reader}
@@ -156,7 +156,7 @@ theorem sems_first {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQuer
 
 /-- The loops' ghost words in the registry (`vgLoops`): the run before's pointer, the tie. -/
 theorem vg_loops : ∀ p ∈ openingQueriesLoops, FnReg.vgLoops.lookup p.2.1 = some (oqLoopVg p) := by
-  decide +kernel
+  native_decide
 
 /-- **Its semantic contracts' obligations** (`oqMain_semAt`, `oqLoop_semAt`, `l0Row_semAt`, `l0Rows_semAt`), with
 the level's marks at its instances (`oqM_all`). -/

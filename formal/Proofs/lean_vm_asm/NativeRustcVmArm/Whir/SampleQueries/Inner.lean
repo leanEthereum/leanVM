@@ -59,7 +59,7 @@ private theorem push_written {st : MachineData} {c : Nat} (hwf : (pushEnv m st c
     (hq : Written (pushEnv m st c) (after b12 pushS) q) :
     InRange (oA m) 8 q ∨ InRange (bufSlot (oA m) c) 8 q := by
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hq
-  have hrs : ∀ w ∈ (after b12 pushS).mem, (w.r = 0 ∨ w.r = 1) ∧ w.off + w.n ≤ 8 := by decide +kernel
+  have hrs : ∀ w ∈ (after b12 pushS).mem, (w.r = 0 ∨ w.r = 1) ∧ w.off + w.n ≤ 8 := by native_decide
   obtain ⟨hr | hr, hl⟩ := hrs w hw
   · rw [hr] at hb
     have hb' : (pushEnv m st c).regions[0]? = some (oA m, 8) := rfl
@@ -162,7 +162,7 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have e11 : k + b11Offset + b11.length = k + b12Offset := by rw [Nat.add_assoc, b11_next]
   rw [e11] at hp2
   have e0 : st2.data.regs.X0.toBitVec = off (fA m) 8 := reg_val hm2 (r := .X0) (v := .ptr 0 8) rfl
-  have hloc := (context h).localOk hf2 (N' := 0) (by simpa using frame_le) (o := 8) (n := 24) (by decide)
+  have hloc := (context h).localOk hf2 (N' := 0) (by simpa using frame_le) (o := 8) (n := 24) (by native_decide)
   have hpre : QueryBitsPre st2.data := by unfold QueryBitsPre; rw [e0]; exact ⟨hloc.1, hloc.2.1⟩
   refine call_then hp2 hqb hpre fun st3 hp3 hq ↦ ?_
   have hsv := hq.2.2
@@ -199,20 +199,20 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     · exact InRange.of_sub hq hnO hsub
   have notF : ∀ q, InRange (oA m) queryBufBytes q → ¬InRange (fA m) 128 q :=
     fun _ hq ↦ Apart.not_inRange (NativeRustcVmArm.Ring.apart_frame hN frame_le hout.2.2.2.2.1) hnO hnF hq
-  have hsl : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+  have hsl : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by native_decide
   have hf4 : SFr m st4.data := hf3.step (Match.sp_eq hmat hm4 rfl) (by simp) (hm4.kept hwf3) hs
     (fun q hq ↦ .inr (.inl (ho q hq))) (fun p hp t ht hq ↦ notF _ (ho _ hq) (by
-      rw [addr_add_add]; exact inRange_add (by have := hsl p hp; omega) (by decide)))
+      rw [addr_add_add]; exact inRange_add (by have := hsl p hp; omega) (by native_decide)))
   have hlen : ((chunk (dep m) (sq s).1 n).toList.take i).length = i := by
     simp only [List.length_take, Array.length_toList, chunk_size, Nat.min_eq_left (Nat.le_of_lt hi.ilt)]
   have hb : BufWordsAt st4.data.dmem (oA m) queryCap
       (qs ++ (chunk (dep m) (sq s).1 n).toList.take (i + 1)) := by
     have hbuf : BufWordsAt st3.data.dmem (oA m) queryCap
         (qs ++ (chunk (dep m) (sq s).1 n).toList.take i) := hd3.symm ▸ hi.buf
-    have hcountAt := Match.wordAt_write hm4 (r := 0) (o := 0) (b := oA m) rfl (by decide)
-      (v := .reg .X29) (by decide)
-    have hwordAt := Match.wordAt_write hm4 (r := 1) (o := 0) (b := bufSlot (oA m) c) rfl (by decide)
-      (v := .reg .X0) (by decide)
+    have hcountAt := Match.wordAt_write hm4 (r := 0) (o := 0) (b := oA m) rfl (by native_decide)
+      (v := .reg .X29) (by native_decide)
+    have hwordAt := Match.wordAt_write hm4 (r := 1) (o := 0) (b := bufSlot (oA m) c) rfl (by native_decide)
+      (v := .reg .X0) (by native_decide)
     rw [chunk_take_succ _ _ hi.ilt, ← List.append_assoc]
     refine hbuf.push (by simpa [hlen] using hli) hnO ?_ ?_ (by rw [List.length_append, hlen]; exact hs)
     · have h29 : st3.data.regs.X29 = (c + 1).toUInt64 := by rw [← hcount]; simp
@@ -234,11 +234,11 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hew : BytesAt st3.data.dmem (off (fA m) 8) (ewBytes (sq s).1) := hd3.symm ▸ hi.challenge
   have hspill : WordAt st4.data.dmem (fA m) m.regs.X0 :=
     hw.of_sameOutside hs fun z hz hq ↦
-      notF _ (ho _ hq) (inRange_add (by rw [NativeRustcVm.length_wordBytes] at hz; omega) (by decide))
+      notF _ (ho _ hq) (inRange_add (by rw [NativeRustcVm.length_wordBytes] at hz; omega) (by native_decide))
   have hchallenge : EWAt st4.data.dmem (off (fA m) 8) (sq s).1 :=
     hew.of_sameOutside hs fun z hz hq ↦
       notF _ (ho _ hq) (by rw [show (off (fA m) 8 + BitVec.ofNat 64 z) = fA m + BitVec.ofNat 64 (8 + z)
-        from addr_add_add _ _ _]; exact inRange_add (by rw [length_ewBytes] at hz; omega) (by decide))
+        from addr_add_add _ _ _]; exact inRange_add (by rw [length_ewBytes] at hz; omega) (by native_decide))
   have k4 {x : XReg} (hx : (after b12 pushS).reg x = some (.reg x)) (hsv : calleeSaved x = true) :
       st4.data.regs.getXReg x = st.data.regs.getXReg x := (reg_of hm4 hx rfl).trans (k3 x hsv)
   have k19 : st4.data.regs.X19 = m.regs.X3 := reg_of hm4 (r := .X19) (v := .ptr 0 0) rfl (by

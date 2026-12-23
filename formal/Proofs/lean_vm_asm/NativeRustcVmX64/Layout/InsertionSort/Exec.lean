@@ -81,89 +81,89 @@ sym_block run_b22 := exec b22 (after b21 regsS)
 public theorem b0_facts : keeps entryS (after b0 entryS) = true ∧ (after b0 entryS).mem = [] ∧
     Arrays.keepsRegs entryS (after b0 entryS) kA = true ∧
     (after b0 entryS).flags.zf = some (.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)) := by
-  decide +kernel
+  native_decide
 
 public theorem b22e_facts : (after b22 (after b0 entryS)).reg .rsp = some (.ptr 0 ((16 + 8 : Nat) : Int)) ∧
     keeps (frameS 16) (after b22 (after b0 entryS)) = true ∧ (after b22 (after b0 entryS)).mem = [] := by
-  decide +kernel
+  native_decide
 
 public theorem b1_facts : ProOk 16 0 slots (after b1 (after b0 entryS)) = true ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 16) ∧
     Arrays.keepsRegs entryS (after b1 (after b0 entryS)) kA = true ∧
     (after b1 (after b0 entryS)).reg .rax = some (.lit 18446744073709551615) ∧
     (after b1 (after b0 entryS)).reg .r8 = some (.lit 0) := by
-  decide +kernel
+  native_decide
 
 public theorem b3_facts : Quiet (after b3 regsS) ∧ Arrays.keepsRegs regsS (after b3 regsS) kA = true ∧
     (after b3 regsS).reg .r8 = some (.bin .add .W64 (.reg .r8) (.lit 1)) ∧
     (after b3 regsS).reg .rax = some (.bin .add .W64 (.reg .rax) (.lit 1)) ∧
     (after b3 regsS).flags.zf = some (.cmp .eq .W64 (.bin .add .W64 (.reg .r8) (.lit 1)) (.reg .rsi)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b4_facts : Quiet (after b4 regsS) ∧ Arrays.keepsRegs regsS (after b4 regsS) kB = true ∧
     (after b4 regsS).flags.zf = some (.cmp .eq .W64 (.bin .and .W64 (.reg .r8) (.reg .r8)) (.lit 0)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b5_facts : Quiet (after b5 (ordS .r8)) ∧
     Arrays.keepsRegs (ordS .r8) (after b5 (ordS .r8)) kB = true ∧
     (after b5 (ordS .r8)).reg .r9 = some (.load 1 0 8) ∧
     (after b5 (ordS .r8)).reg .r10 = some (.reg .rax) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b6_facts : Quiet (after b6 (ordS .r10)) ∧
     Arrays.keepsRegs (ordS .r10) (after b6 (ordS .r10)) (kB ++ [.r9, .r10]) = true ∧
     (after b6 (ordS .r10)).reg .r11 = some (.load 1 0 8) ∧
     (after b6 (ordS .r10)).flags.cf = some (.cmp .ult .W64 (.load 1 0 8) (.reg .rcx)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b7_facts : Quiet (after b7 (szS .r11)) ∧
     Arrays.keepsRegs (szS .r11) (after b7 (szS .r11)) kC = true ∧
     (after b7 (szS .r11)).reg .r14 = some (.load 1 0 8) ∧
     (after b7 (szS .r11)).flags.cf = some (.cmp .ult .W64 (.reg .r9) (.reg .rcx)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b8_facts : Quiet (after b8 regsS) ∧
     Arrays.keepsRegs regsS (after b8 regsS) kC = true ∧
     (after b8 regsS).reg .rbx = some (.lit 0) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b10_facts : Quiet (after b10 regsS) ∧
     Arrays.keepsRegs regsS (after b10 regsS) kC = true ∧
     (after b10 regsS).reg .r14 = some (.lit 0) ∧
     (after b10 regsS).flags.cf = some (.cmp .ult .W64 (.reg .r9) (.reg .rcx)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b11_facts : Quiet (after b11 (szS .r9)) ∧
     Arrays.keepsRegs (szS .r9) (after b11 (szS .r9)) (kC ++ [.r14]) = true ∧
     (after b11 (szS .r9)).reg .rbx = some (.load 1 0 8) ∧
     (after b11 (szS .r9)).flags.cf = some (.cmp .ult .W64 (.reg .r14) (.load 1 0 8)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b12_facts : Quiet (after b12 regsS) ∧
     Arrays.keepsRegs regsS (after b12 regsS) (kC ++ [.rbx]) = true ∧
     (after b12 regsS).flags.cf = some (.cmp .ult .W64 (.reg .r11) (.reg .rcx)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b13_facts : Quiet (after b13 (szS .r11)) ∧
     Arrays.keepsRegs (szS .r11) (after b13 (szS .r11)) (kC ++ [.rbx]) = true ∧
     (after b13 (szS .r11)).reg .r14 = some (.load 1 0 8) ∧
     (after b13 (szS .r11)).flags.cf = some (.cmp .ult .W64 (.reg .r9) (.reg .r11)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b14_facts : Quiet (after b14 regsS) ∧
     Arrays.keepsRegs regsS (after b14 regsS) kC = true := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b16_facts : Quiet (after b16 regsS) ∧
     Arrays.keepsRegs regsS (after b16 regsS) (kC ++ [.rbx]) = true ∧
     (after b16 regsS).reg .r14 = some (.lit 0) ∧
     (after b16 regsS).flags.cf = some (.cmp .ult .W64 (.reg .r9) (.reg .r11)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b17_facts : Quiet (after b17 regsS) ∧
     Arrays.keepsRegs regsS (after b17 regsS) kC = true ∧
     (after b17 regsS).flags.zf = some (.cmp .eq .W64 (.reg .rbx) (.reg .r14)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b18_facts : MidOk 16 0 slots (after b18 swapS) = true ∧
     Arrays.keepsRegs swapS (after b18 swapS) (kB ++ [.r9, .r10]) = true ∧
@@ -173,23 +173,23 @@ public theorem b18_facts : MidOk 16 0 slots (after b18 swapS) = true ∧
     (after b18 swapS).reg .r11 = some (.bin .add .W64 (.lit 18446744073709551615) (.reg .r10)) ∧
     (after b18 swapS).flags.cf =
       some (.cmp .addC .W64 (.lit 18446744073709551615) (.reg .r10)) := by
-  decide +kernel
+  native_decide
 
 public theorem b19_facts : Quiet (after b19 regsS) ∧
     Arrays.keepsRegs regsS (after b19 regsS) (kB ++ [.r9]) = true ∧
     (after b19 regsS).reg .r10 = some (.reg .r11) ∧
     (after b19 regsS).flags.cf = some (.cmp .ult .W64 (.reg .r10) (.reg .rsi)) := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b20_facts : Quiet (after b20 regsS) ∧
     Arrays.keepsRegs regsS (after b20 regsS) kB = true := by
-  unfold Quiet; decide +kernel
+  unfold Quiet; native_decide
 
 public theorem b21_facts : EpiOk 16 slots (after b22 (after b21 regsS)) = true ∧
     (after b22 (after b21 regsS)).mem = [] := by
-  decide +kernel
+  native_decide
 
-public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 16 := by decide
-public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+public theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 16 := by native_decide
+public theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 end NativeRustcVmX64.Layout.InsertionSort

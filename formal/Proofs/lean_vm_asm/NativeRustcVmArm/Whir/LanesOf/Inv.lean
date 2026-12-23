@@ -356,7 +356,7 @@ theorem and_mask4 (x : BitVec 64) (h : x.toNat < 65) :
     (x &&& BitVec.ofNat 64 4611686018427387900).toNat = 4 * (x.toNat / 4) := by
   have key : ∀ L < 65,
       (BitVec.ofNat 64 L &&& BitVec.ofNat 64 4611686018427387900).toNat = 4 * (L / 4) := by
-    decide
+    native_decide
   simpa using key x.toNat h
 
 end

@@ -102,8 +102,8 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
   obtain ⟨tb, htb⟩ := load_gpow23 hlow ha'
   obtain ⟨tg, htg⟩ := load_gpow23 hlow (show b < 2 ^ 23 by omega)
   refine ⟨hlim, hz0, ?_, ?_, ?_, ⟨tb, htb⟩, ⟨tg, htg⟩⟩
-  · have := anyCall_of child_claim_list_any_loop0_iff (by decide) (by decide) hlow (M := a) (c0 := c0) (I0 := 0)
-      (B0 := 0) (o := o) (cells := cells) (base := base) (by decide) (by omega) (by omega)
+  · have := anyCall_of child_claim_list_any_loop0_iff (by native_decide) (by native_decide) hlow (M := a) (c0 := c0) (I0 := 0)
+      (B0 := 0) (o := o) (cells := cells) (base := base) (by native_decide) (by omega) (by omega)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hcs hmem (fun j _ hj => by
         have := hrec j (by omega)
         rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
@@ -111,7 +111,7 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
   · have e1 : gen ^ c0 * (gen ^ a) ^ keccakState = gen ^ (c0 + keccakState * a) := by
       rw [← pow_mul, ← pow_add, Nat.mul_comm a]
     have e2 : base * (gen ^ a) ^ claimBig = base * gen ^ (claimBig * a) := by rw [← pow_mul, Nat.mul_comm a]
-    have := anyCall_of child_claim_list_any_loop1_iff (by decide) (by decide) hlow (M := b)
+    have := anyCall_of child_claim_list_any_loop1_iff (by native_decide) (by native_decide) hlow (M := b)
       (c0 := c0 + keccakState * a) (I0 := claimBig * a) (B0 := bigBlocks * a) (o := o) (cells := cells) (base := base)
       (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) (by omega) (by omega)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hcs hmem (fun j _ hj => by
@@ -141,7 +141,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 /-- The last claims' callee on `n` claims. -/
 noncomputable def anLastF (n : ℕ) : FnId := cclNames.getD (lastIdx n) 0
 
-theorem cclNames_getElem! : ∀ i < 17, cclNames[i]! = cclNames.getD i 0 := by decide +kernel
+theorem cclNames_getElem! : ∀ i < 17, cclNames[i]! = cclNames.getD i 0 := by native_decide
 
 /-- `child_claim_list_any`'s callees on `n` claims, its honest chain buffer at `g^c0`, its digest `[d0, d1]`: each
 reads the caller's words and the buffer. -/
@@ -186,7 +186,7 @@ theorem an_flatCalls {σ : Val} {n : ℕ}
     (h0 : decide (σ (.n (val% «child_claim_list_any» "s3#1")) ≠ 0) = decide (bigsOf n ≠ 0))
     (h1 : decide (σ (.n (val% «child_claim_list_any» "s6#1")) ≠ 0) = decide (groupsOf n ≠ 0)) :
     flatCalls anPre σ = anyCalls n σ := by
-  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by decide)
+  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by native_decide)
   have hlog : logG (σ (.n (val% «child_claim_list_any» "rest"))) = n % claimGroup := by
     rw [hr, logG_gen_pow (by omega)]
   obtain ⟨n0, n0'⟩ := anPre_noDisp
@@ -430,7 +430,7 @@ theorem child_claim_list_any_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → 
   refine (key.monoV (by rw [← an_kidsBound fs Lin eP rg L n 0 base cells d0 d1]) fun rd t rets hv hH => ?_)
   obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
   obtain ⟨hQa, hrest, hfc, hsk⟩ := hQ
-  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by decide)
+  have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by native_decide)
   have hkv := hv
   obtain ⟨fn0, hf0, -, es0, vs0, hw0, -, -, hk0⟩ := hkv
   rw [an_find] at hf0

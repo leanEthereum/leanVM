@@ -29,7 +29,7 @@ omit [Host] in
 private theorem tail_offset : ∀ n < 22,
     BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 n) 3#64)
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 n) 3#64) 2#64) =
-        BitVec.ofNat 64 (24 * n) := by decide +kernel
+        BitVec.ofNat 64 (24 * n) := by native_decide
 
 private theorem tail (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat ≠ 0) {n : Nat} (hn : n + 1 = nOf m0)
@@ -42,7 +42,7 @@ private theorem tail (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfP
   have ho : BinOp.apply .add .W64 (BinOp.apply .shl .W64 (reg st .rdx) 3#64)
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (reg st .rdx) 3#64) 2#64) =
         BitVec.ofNat 64 (24 * n) := by rw [hdx, tail_offset _ (by omega)]
-  have hwf : (window m0 st (3 * n) n 1 24).WF := wf3 hpre hb.fr.kept (by omega) (by omega) (by decide) (by decide)
+  have hwf : (window m0 st (3 * n) n 1 24).WF := wf3 hpre hb.fr.kept (by omega) (by omega) (by native_decide) (by native_decide)
   have hm : Match (window m0 st (3 * n) n 1 24) tailS st := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
     · show BinOp.apply .add .W64 (reg st .rsi)
@@ -78,12 +78,12 @@ private structure Packed (m0 : MachineData) (j : Nat) (st : MachineData) : Prop 
 omit [Host] in
 private theorem odd_test : ∀ n < 65,
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 n) 1#64) 0#64 =
-      decide (n % 2 = 0) := by decide +kernel
+      decide (n % 2 = 0) := by native_decide
 
 omit [Host] in
 private theorem masked_count : ∀ n < 22,
     BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) 62#64 =
-      BitVec.ofNat 64 (n / 2 * 2) := by decide +kernel
+      BitVec.ofNat 64 (n / 2 * 2) := by native_decide
 
 private theorem packed_finish (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
     (h0 : (reg m0 .rdi).toNat ≠ 0) (hb : Body m0 (tripleL m0) (evenCount m0) st)
@@ -122,7 +122,7 @@ private theorem packed_step (hp : Placed code k) {m0 st : MachineData} (hpre : L
   have hj := hI.left
   have hn : 2 * j + 2 ≤ evenCount m0 := by omega
   have hwf : (window m0 st (3 * (2 * j)) (2 * j) 2 24).WF :=
-    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by decide) (by decide)
+    wf3 hpre hI.body.fr.kept (by omega) (by omega) (by native_decide) (by native_decide)
   have hm : Match (window m0 st (3 * (2 * j)) (2 * j) 2 24) pairS st := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hI.body.fr.rsp_eval, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
     · show BinOp.apply .add .W64 (reg st .rsi) (reg st .r9) =
@@ -172,7 +172,7 @@ private def thirds (x : BitVec 64) : BitVec 64 :=
 
 omit [Host] in
 private theorem thirds_eq : ∀ n < 65, thirds (BitVec.ofNat 64 n) = BitVec.ofNat 64 (n / 3) := by
-  decide +kernel
+  native_decide
 
 private def triple_zero (x : BitVec 64) : Bool :=
   let t := UnOp.apply .trunc .W32 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x 2#64))
@@ -180,7 +180,7 @@ private def triple_zero (x : BitVec 64) : Bool :=
 
 omit [Host] in
 private theorem triple_zero_eq : ∀ n < 65, triple_zero (BitVec.ofNat 64 n) = decide (n = 0) := by
-  decide +kernel
+  native_decide
 
 /-- A later level packs the row as consecutive triples. -/
 theorem pairs (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
@@ -218,7 +218,7 @@ theorem pairs (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
   have hcx2 := (hm2.regs .rcx _ rfl).trans hcx1
   simp only [PcOk] at hpc2
   change st2.pc = (if (!(reg st1.data .rdx).ult 6#64) = true then _ else _) at hpc2
-  rw [hdx1, ult_lit _ (by decide), toNat_ofNat_lt (by omega)] at hpc2
+  rw [hdx1, ult_lit _ (by native_decide), toNat_ofNat_lt (by omega)] at hpc2
   obtain ⟨hT2, hF2⟩ := Arrays.pc_cond hpc2
   have hwf3 := wf1 (st := st2.data) (vars := fun _ ↦ 0) (ret := 0) hpre hb2.fr.kept
   by_cases h6 : 6 ≤ lenOf m0
@@ -227,7 +227,7 @@ theorem pairs (hp : Placed code k) {m0 st : MachineData} (hpre : LanesOfPre m0)
       refine (hm2.regs .rdi _ rfl).trans ?_
       change BinOp.apply .add .W64 (reg st1.data .rax)
         (if (reg st1.data .rax).ult 1#64 then 1#64 else 0#64) = _
-      rw [hax1, ult_lit _ (by decide), toNat_ofNat_lt (by omega), add64]
+      rw [hax1, ult_lit _ (by native_decide), toNat_ofNat_lt (by omega), add64]
       simp [show ¬nOf m0 < 1 by omega]
     refine exec_at (inf hp b10_in_code (by simp [b10])) run_b10 hwf3 (by intro l h; cases h) hpc10 hb2.match_body
       fun st3 hm3 hpc3 ↦ ?_

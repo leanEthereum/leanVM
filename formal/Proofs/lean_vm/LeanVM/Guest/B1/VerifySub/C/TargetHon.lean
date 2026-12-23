@@ -71,7 +71,7 @@ theorem vs_holdsLd {C : CallRel} (hl : args.length = 6) (hb : ∀ v ∈ vsKecBas
 
 /-- The batching's statements other than its steps. -/
 theorem vsLamT_auto : ∀ t ∈ (permA (vsZeroRate ++ vRun 839 5) (vRun 1363 13) 8 :: challengeT (.n 1363) (.n 1364) 1376) ++
-    [vsMul 1975 1974 365, vsAdd 1976 1973 1975], spAutoB t = true := by decide +kernel
+    [vsMul 1975 1974 365, vsAdd 1976 1973 1975], spAutoB t = true := by native_decide
 
 /-- **The batching's statements hold** on the honest valuation whose claims' words are read. -/
 theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0)
@@ -119,8 +119,8 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have F := S.vsSigFacts hbl
   -- the tables' segment: the claims' values are the bus's, the tables' evaluations and the public input's
   obtain ⟨hOk, hxsT, -, hlT⟩ := S.H_run (S.s4_pend hbl)
-  have hNW : Tables.vtNW = 204 := by decide +kernel
-  have hCE : Tables.nColEvals = 204 := by decide +kernel
+  have hNW : Tables.vtNW = 204 := by native_decide
+  have hCE : Tables.nColEvals = 204 := by native_decide
   have hx5 : S.H.xs5.length = 5 := hOk.hx5
   have hpc : S.H.pcW.length = 3 := by simp [Tables.VtHonest.pcW]
   have hevl : (S.xsT.drop (6 + 3 * S.nT)).length = 204 := by rw [List.length_drop, hlT, hNW]; omega
@@ -140,7 +140,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have h209 : (S.H.xs5 ++ S.xsT.drop (6 + 3 * S.nT)).length = 209 := by simp [hx5, hevl]
   have h209' : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = 209 := by simp [hx5, hCE]
   have e6 : vsσ rd (vsWo 0 bs ra outs) args (.n 6) = ptr (bs.getD 0 0) := by
-    rw [vs_w hl (a := 6) (by decide)]; exact vsWo_alloc _ _ _ _ (i := 0) (a := 6) (by norm_num) rfl
+    rw [vs_w hl (a := 6) (by native_decide)]; exact vsWo_alloc _ _ _ _ (i := 0) (a := 6) (by norm_num) rfl
   have hpool : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6)) ((S.claims.take 5).map (·.value)) := by
     rw [e6, List.map_take, hval, List.append_assoc, List.take_left' hx5]
     have h := vs_readsSlice hP 0 5 (by omega)
@@ -156,8 +156,8 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     show 6 + 3 * S.nT + Tables.nColEvals = _
     rw [hlT, hCE, hNW]
   have e570 : vsσ rd (vsWo 0 bs ra outs) args (.n 570) = ptr (S.cE bs) := by
-    rw [vs_w hl (a := 570) (by decide), vsWo_ret (rd := rd) hl 0 bs ra outs (j := 7) (k := 5) (a := 570)
-      (by norm_num) (by decide) rfl]
+    rw [vs_w hl (a := 570) (by native_decide), vsWo_ret (rd := rd) hl 0 bs ra outs (j := 7) (k := 5) (a := 570)
+      (by norm_num) (by native_decide) rfl]
     exact (vs_slotRets S ho hlen hwl hcew).2.2.2
   have hS : ReadsAt rd (ptr (bs.getD 1 0)) (vsStreamW (Coverage.childStream bytecode iv c)) := hown 1 (by norm_num)
   obtain ⟨A, R, hsw, hAl⟩ : ∃ A R, vsStreamW (Coverage.childStream bytecode iv c) = A ++ (S.xsT ++ R) ∧
@@ -204,8 +204,8 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have h11 : (outs.getD 11 ([], [])).1 = [S.rs.1] := by
     have h := vs_outAt S ho hlen (j := 11) (by norm_num) (by rw [e11]); rw [e11] at h; exact h
   have e1362 : vsσ rd (vsWo 0 bs ra outs) args (.n 1362) = S.rs.1 := by
-    rw [vs_w hl (a := 1362) (by decide), vsWo_ret (rd := rd) hl 0 bs ra outs (j := 11) (k := 0) (a := 1362)
-      (by norm_num) (by decide) rfl, h11, List.getD_cons_zero]
+    rw [vs_w hl (a := 1362) (by native_decide), vsWo_ret (rd := rd) hl 0 bs ra outs (j := 11) (k := 0) (a := 1362)
+      (by norm_num) (by native_decide) rfl, h11, List.getD_cons_zero]
   -- the stacked opening's claims: the ring switch's, the kept claims, the out-of-domain one
   have hcol : S.claims.map (·.column) = Tables.claimColumns := Tables.VtHonest.vtH_columns hOk S.hrowsL
   have hnl := filter_notLanes_eq hcol

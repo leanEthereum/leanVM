@@ -60,7 +60,7 @@ theorem cd_body : (fn% «claim_list_digest»).body = (cdPre ++ .ite cdC cdZ cdN 
     [.ret [.n (val% «claim_list_digest» "s3#0"), .n (val% «claim_list_digest» "s3#0[1]")]] := by
   kernel_rfl
 
-theorem cd_not_loop : coreProgram.loop fn_idx% «claim_list_digest» = false := by decide +kernel
+theorem cd_not_loop : coreProgram.loop fn_idx% «claim_list_digest» = false := by native_decide
 
 /-- The empty list's run. -/
 noncomputable def cdSel0 : List Stmt := cdPre ++ .ite cdC [] [] :: (cdZ ++ cdPost)
@@ -70,7 +70,7 @@ noncomputable def cdSel1 : List Stmt := cdPre ++ .ite cdC [] [] :: (cdN ++ cdPos
 private theorem cd_shape : brFlatL (cdPre ++ .ite cdC cdZ cdN :: cdPost) = true ∧ cdPre.all notIte = true ∧
     cdPost.all notIte = true ∧ cdZ.all notIte = true ∧ cdN.all notIte = true ∧ cdSel0.all notDisp = true ∧
     cdSel1.all notDisp = true := by
-  decide +kernel
+  native_decide
 
 theorem cd_walk (σ : Val) : walk σ (fn% «claim_list_digest»).body =
     .ret ((if σ cdC = 0 then cdSel0 else cdSel1).flatMap (flEvs σ))
@@ -100,7 +100,7 @@ theorem cdSel_parts : cdSel0.all Core.Stmt.flat = true ∧ cdSel1.all Core.Stmt.
           .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"),
           .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")],
         [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")])] := by
-  decide +kernel
+  native_decide
 
 /-! ## The valuation of the names -/
 
@@ -128,7 +128,7 @@ theorem cdσ_rets (ρ : CdName → E) :
   ⟨by kernel_rfl, by kernel_rfl⟩
 
 private theorem cd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd cdRef.body :=
-  ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl, fun _ _ => Iff.rfl, trivial, trivial,
+  ⟨⟨Cmd.callsOk_of_noCalls _ (by native_decide), fun _ _ => Iff.rfl, fun _ _ => Iff.rfl, trivial, trivial,
     trivial⟩, trivial, trivial⟩
 
 /-! ## Placed -/
@@ -175,7 +175,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
       · trivial
       · refine ⟨fun _ => B1.CompleteAtDTB.toR ?_, fun _ => B1.CompleteAtDTB.toR ?_, trivial⟩
         · have := list_split_completeAtDTB (fs := fs) (cert := cert) (κ := 23) (a := bigsOf n) (b := groupsOf n)
-            (c := n % claimGroup) (by decide) (by simp only [bigsOf, bigFramesCap]; omega)
+            (c := n % claimGroup) (by native_decide) (by simp only [bigsOf, bigFramesCap]; omega)
             (by simp only [groupsOf, bigGroups]; omega) (by simp only [claimGroup]; omega) hLS
           rwa [← hn'] at this
         · rw [hd]
@@ -280,7 +280,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     exact ⟨s10.trans hb, s11.trans hg, s12.trans hr⟩
   · have h0 : n = 0 := by
       rw [s1, ← pow_zero gen] at h
-      exact gen_pow_inj (lt_trans hn (by decide)) (by decide) h
+      exact gen_pow_inj (lt_trans hn (by native_decide)) (by native_decide) h
     rw [r0, r1, hd, List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero] : cells.length = 0)]
     rfl
 

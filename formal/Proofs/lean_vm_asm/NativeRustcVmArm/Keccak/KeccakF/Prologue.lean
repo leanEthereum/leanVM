@@ -28,14 +28,14 @@ theorem not_inRange_rc {m0 : MachineData} (hstk : StackOk m0 NativeRustcVmArm.ke
   intro i hi
   have hf := frame_noWrap hstk
   unfold NoWrap NativeRustcVmArm.keccakFStack at hf
-  rw [addr_add, Hasher.inRange_add_iff (by omega) (by omega) (by decide)]
+  rw [addr_add, Hasher.inRange_add_iff (by omega) (by omega) (by native_decide)]
   omega
 
 theorem inRange_frame_of_rc {m0 : MachineData} (hstk : StackOk m0 NativeRustcVmArm.keccakFStack)
     {p : BitVec 64} (h : InRange (frame m0 + BitVec.ofNat 64 112) 192 p) :
     InRange (frame m0) NativeRustcVmArm.keccakFStack p := by
   have hf := frame_noWrap hstk
-  have h112 := frame_add_toNat hstk (o := 112) (by decide)
+  have h112 := frame_add_toNat hstk (o := 112) (by native_decide)
   unfold NoWrap NativeRustcVmArm.keccakFStack at hf
   rw [inRange_iff (by rw [h112]; omega), h112] at h
   unfold NativeRustcVmArm.keccakFStack
@@ -53,14 +53,14 @@ theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hstk, ⟨hrc, hrcnw, hrcap⟩, hmap, hnw, hap, -⟩ := hpre
   have hf := frame_noWrap hstk
-  have h112 := frame_add_toNat hstk (o := 112) (by decide)
+  have h112 := frame_add_toNat hstk (o := 112) (by native_decide)
   have hk0 : Vm.KeccakF.b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.KeccakF.b0Offset) :=
     Vm.KeccakF.b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   let env0 := Env.ofMachine m0 [(frame m0, 400), (m0.regs.X0.toBitVec, 200)]
   have hwf0 : env0.WF :=
     Env.wf_of ⟨⟨hstk.2.2, hf⟩, ⟨hmap, hnw⟩, trivial⟩ (List.pairwise_pair.mpr hap.symm)
   have hm0 : Match env0 startEntry m0 :=
-    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by
         simp only [Sym.eval, Env.base_ofMachine_eq, frame, stackBelow,
           NativeRustcVmArm.keccakFStack]
@@ -83,7 +83,7 @@ theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
   have hsp1 : st1.data.regs.SP.toBitVec = frame m0 :=
     hm1.sp.trans (by simp [Sym.eval, env0])
   have hsame1 : SameOutside m0.dmem st1.data.dmem (InRange (frame m0) 400) :=
-    same_region hm1 hwf0 hb0 (by decide)
+    same_region hm1 hwf0 hb0 (by native_decide)
   have hkept1 : Kept m0.dmem st1.data.dmem := hm1.kept hwf0
   -- the round constants, untouched by the entry block
   have hrc1 : BytesAt st1.data.dmem NativeRustcVmArm.rcAddr rcBytes :=
@@ -121,7 +121,7 @@ theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
     Env.wf_of ⟨⟨fun j hj => hkept2 _ (hstk.2.2 j hj), hf⟩,
       ⟨fun j hj => hkept2 _ (hmap j hj), hnw⟩, trivial⟩ (List.pairwise_pair.mpr hap.symm)
   have hm2 : Match env2 startLoad st2.data :=
-    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun _ => frame_aligned hstk, rfl, fun h => absurd h (by native_decide), trivial⟩
       (by rw [hsaved2.2.1, hsp1]; simp [Sym.eval, env2])
       ⟨by show (st2.data.regs.getXReg .X19).toBitVec = _; rw [hsaved2.1 .X19 rfl, hx19]; simp [Sym.eval, env2], trivial⟩
       trivial trivial trivial
@@ -135,46 +135,46 @@ theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
     show (Keccak.lane (stateOf (bytesOf st2.data.dmem m0.regs.X0.toBitVec 200)) j).toBitVec = _
     rw [hbytes]
     rfl
-  have hl0 : env2.load 1 0 8 = (Keccak.lane (stAfter m0 0) 0).toBitVec := hl 0 rfl (by decide)
-  have hl1 : env2.load 1 8 8 = (Keccak.lane (stAfter m0 0) 1).toBitVec := hl 1 rfl (by decide)
-  have hl2 : env2.load 1 16 8 = (Keccak.lane (stAfter m0 0) 2).toBitVec := hl 2 rfl (by decide)
-  have hl3 : env2.load 1 24 8 = (Keccak.lane (stAfter m0 0) 3).toBitVec := hl 3 rfl (by decide)
-  have hl4 : env2.load 1 32 8 = (Keccak.lane (stAfter m0 0) 4).toBitVec := hl 4 rfl (by decide)
-  have hl5 : env2.load 1 40 8 = (Keccak.lane (stAfter m0 0) 5).toBitVec := hl 5 rfl (by decide)
-  have hl6 : env2.load 1 48 8 = (Keccak.lane (stAfter m0 0) 6).toBitVec := hl 6 rfl (by decide)
-  have hl7 : env2.load 1 56 8 = (Keccak.lane (stAfter m0 0) 7).toBitVec := hl 7 rfl (by decide)
-  have hl8 : env2.load 1 64 8 = (Keccak.lane (stAfter m0 0) 8).toBitVec := hl 8 rfl (by decide)
-  have hl9 : env2.load 1 72 8 = (Keccak.lane (stAfter m0 0) 9).toBitVec := hl 9 rfl (by decide)
+  have hl0 : env2.load 1 0 8 = (Keccak.lane (stAfter m0 0) 0).toBitVec := hl 0 rfl (by native_decide)
+  have hl1 : env2.load 1 8 8 = (Keccak.lane (stAfter m0 0) 1).toBitVec := hl 1 rfl (by native_decide)
+  have hl2 : env2.load 1 16 8 = (Keccak.lane (stAfter m0 0) 2).toBitVec := hl 2 rfl (by native_decide)
+  have hl3 : env2.load 1 24 8 = (Keccak.lane (stAfter m0 0) 3).toBitVec := hl 3 rfl (by native_decide)
+  have hl4 : env2.load 1 32 8 = (Keccak.lane (stAfter m0 0) 4).toBitVec := hl 4 rfl (by native_decide)
+  have hl5 : env2.load 1 40 8 = (Keccak.lane (stAfter m0 0) 5).toBitVec := hl 5 rfl (by native_decide)
+  have hl6 : env2.load 1 48 8 = (Keccak.lane (stAfter m0 0) 6).toBitVec := hl 6 rfl (by native_decide)
+  have hl7 : env2.load 1 56 8 = (Keccak.lane (stAfter m0 0) 7).toBitVec := hl 7 rfl (by native_decide)
+  have hl8 : env2.load 1 64 8 = (Keccak.lane (stAfter m0 0) 8).toBitVec := hl 8 rfl (by native_decide)
+  have hl9 : env2.load 1 72 8 = (Keccak.lane (stAfter m0 0) 9).toBitVec := hl 9 rfl (by native_decide)
   have hl10 : env2.load 1 80 8 = (Keccak.lane (stAfter m0 0) 10).toBitVec :=
-    hl 10 rfl (by decide)
+    hl 10 rfl (by native_decide)
   have hl11 : env2.load 1 88 8 = (Keccak.lane (stAfter m0 0) 11).toBitVec :=
-    hl 11 rfl (by decide)
+    hl 11 rfl (by native_decide)
   have hl12 : env2.load 1 96 8 = (Keccak.lane (stAfter m0 0) 12).toBitVec :=
-    hl 12 rfl (by decide)
+    hl 12 rfl (by native_decide)
   have hl13 : env2.load 1 104 8 = (Keccak.lane (stAfter m0 0) 13).toBitVec :=
-    hl 13 rfl (by decide)
+    hl 13 rfl (by native_decide)
   have hl14 : env2.load 1 112 8 = (Keccak.lane (stAfter m0 0) 14).toBitVec :=
-    hl 14 rfl (by decide)
+    hl 14 rfl (by native_decide)
   have hl15 : env2.load 1 120 8 = (Keccak.lane (stAfter m0 0) 15).toBitVec :=
-    hl 15 rfl (by decide)
+    hl 15 rfl (by native_decide)
   have hl16 : env2.load 1 128 8 = (Keccak.lane (stAfter m0 0) 16).toBitVec :=
-    hl 16 rfl (by decide)
+    hl 16 rfl (by native_decide)
   have hl17 : env2.load 1 136 8 = (Keccak.lane (stAfter m0 0) 17).toBitVec :=
-    hl 17 rfl (by decide)
+    hl 17 rfl (by native_decide)
   have hl18 : env2.load 1 144 8 = (Keccak.lane (stAfter m0 0) 18).toBitVec :=
-    hl 18 rfl (by decide)
+    hl 18 rfl (by native_decide)
   have hl19 : env2.load 1 152 8 = (Keccak.lane (stAfter m0 0) 19).toBitVec :=
-    hl 19 rfl (by decide)
+    hl 19 rfl (by native_decide)
   have hl20 : env2.load 1 160 8 = (Keccak.lane (stAfter m0 0) 20).toBitVec :=
-    hl 20 rfl (by decide)
+    hl 20 rfl (by native_decide)
   have hl21 : env2.load 1 168 8 = (Keccak.lane (stAfter m0 0) 21).toBitVec :=
-    hl 21 rfl (by decide)
+    hl 21 rfl (by native_decide)
   have hl22 : env2.load 1 176 8 = (Keccak.lane (stAfter m0 0) 22).toBitVec :=
-    hl 22 rfl (by decide)
+    hl 22 rfl (by native_decide)
   have hl23 : env2.load 1 184 8 = (Keccak.lane (stAfter m0 0) 23).toBitVec :=
-    hl 23 rfl (by decide)
+    hl 23 rfl (by native_decide)
   have hl24 : env2.load 1 192 8 = (Keccak.lane (stAfter m0 0) 24).toBitVec :=
-    hl 24 rfl (by decide)
+    hl 24 rfl (by native_decide)
   -- a slot the entry block wrote, kept by `memcpy`
   have hslot : ∀ {o : Nat} {r : XReg}, 304 ≤ o → o + 8 ≤ 400 →
       WordAt st1.data.dmem (frame m0 + BitVec.ofNat 64 o) (m0.regs.getXReg r).toBitVec →
@@ -197,22 +197,22 @@ theorem prologue_step {k : Nat} (hp : Placed Vm.KeccakF.code k)
         hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
   · simp only [AllOf, laneSlots]
     refine ⟨?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
-    · refine wordAt_of_eq (wordAt_write hm3 hb2 (by decide) rfl) ?_
+    · refine wordAt_of_eq (wordAt_write hm3 hb2 (by native_decide) rfl) ?_
       sym_simp
       simp only [hl0, hl1, hl2, hl3, hl4, hl5, hl6, hl7, hl8, hl9, hl10, hl11, hl12, hl13, hl14,
         hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
   · simp only [AllOf, savedSlots]
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-    · refine wordAt_of_eq (wordAt_write hm3 hb2 (by decide) rfl) ?_
+    · refine wordAt_of_eq (wordAt_write hm3 hb2 (by native_decide) rfl) ?_
       simp [Sym.eval, env2]
       rfl
     all_goals
-      refine wordAt_keep hm3 hb2 (by decide) rfl (hslot (by decide) (by decide) ?_)
-      refine wordAt_of_eq (wordAt_write hm1 hb0 (by decide) rfl) ?_
+      refine wordAt_keep hm3 hb2 (by native_decide) rfl (hslot (by native_decide) (by native_decide) ?_)
+      refine wordAt_of_eq (wordAt_write hm1 hb0 (by native_decide) rfl) ?_
       simp [Sym.eval, env0]
-  · exact bytesAt_keep hm3 hb2 (by rw [hrc192]; decide) (by rw [hrc192]; rfl) hcopy
+  · exact bytesAt_keep hm3 hb2 (by rw [hrc192]; native_decide) (by rw [hrc192]; rfl) hcopy
   · intro p hp
-    exact (same_region hm3 hwf2 hb2 (by decide) p hp).trans (hsame12 p hp)
+    exact (same_region hm3 hwf2 hb2 (by native_decide) p hp).trans (hsame12 p hp)
   · exact fun p h => hm3.kept hwf2 p (hkept2 p h)
 
 end

@@ -107,7 +107,7 @@ theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execut
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun ⊢
   have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _
     (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := Whir.queryGrindingBits)
-    (by decide) hfuel (Sound.grindThenSample_leanVmProgram _ _)
+    (by native_decide) hfuel (Sound.grindThenSample_leanVmProgram _ _)
     (fun _ _ _ hg _ ↦ ((Sound.moves_leanVmProgram_le le_rfl _ _).after hg).1)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input))
@@ -134,7 +134,7 @@ theorem romComplete_leanVm {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
 /-- `(1 - 2^-17)^(2^25) ≤ 2^-320` (`missProb_pow_four_le` at `k = 64`). -/
 theorem missProb_pow_le : missProb Whir.queryGrindingBits ^ (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
   have h := missProb_pow_four_le Whir.queryGrindingBits 64
-  rwa [show 2 ^ Whir.queryGrindingBits * 4 * 64 = 2 ^ 25 by decide] at h
+  rwa [show 2 ^ Whir.queryGrindingBits * 4 * 64 = 2 ^ 25 by native_decide] at h
 
 /-- **The numbers**: at `grindTries = 2^25` nonces per proof of work, the completeness error is
 below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `17` bits with

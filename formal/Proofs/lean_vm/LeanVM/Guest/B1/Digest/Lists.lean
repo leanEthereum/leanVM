@@ -90,7 +90,7 @@ noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :
   atoms.any (isCopyAt r0 (s.lastOuts.getD 0 default)) &&
     atoms.any (isCopyAt r1 (s.lastOuts.getD 1 default))
 
-theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
+theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; native_decide) :
     coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by
   rw [coreProgram_find_succ hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
   rfl
@@ -98,7 +98,7 @@ theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram
 /-- **Functions `j0 .. j0 + n - 1` are found at the indices `l.getD k 0`**, from one kernel evaluation of the
 indices. -/
 theorem find_run {l : List FnId} {j0 n : ℕ} (h : (List.range n).all (fun k ↦ l.getD k 0 == j0 + k + 1) = true)
-    (hn : j0 + n ≤ coreProgram.length := by rw [coreProgram_length]; decide) :
+    (hn : j0 + n ≤ coreProgram.length := by rw [coreProgram_length]; native_decide) :
     ∀ k < n, coreProgram.find? (l.getD k 0) = some (coreProgram.getD (j0 + k) default) := fun k hk ↦ by
   rw [beq_iff_eq.mp (List.all_eq_true.mp h k (List.mem_range.mpr hk))]
   exact find_of_idx (by omega)

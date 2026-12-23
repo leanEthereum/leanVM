@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Sumcheck.QueryOpenings.Frame
+public meta import NativeRustcVmX64.Sumcheck.QueryOpenings.Exec
 
 /-!
 # `TState::query_openings`: a block's step, a call's (x86-64)
@@ -19,7 +20,7 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeVm.Model Native
 
 public section
 
-theorem slots_hi : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by decide
+theorem slots_hi : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ 208 := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {Q : Array UInt64} {m0 d d' : MachineData}

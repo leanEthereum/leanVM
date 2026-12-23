@@ -31,7 +31,7 @@ noncomputable def certsSmall (μ R : ℕ) : Bool :=
 /-- **Every admissible shape's certificates are small.** -/
 theorem certsSmall_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible μ R →
     certsSmall μ R = true := by
-  decide +kernel
+  native_decide
 
 /-- A level's certificate, as `lvC` reads it, at an admissible shape. -/
 theorem certOf_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
@@ -47,7 +47,7 @@ theorem certOf_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
     obtain ⟨⟨a, b⟩, c⟩ := hok.2 _ (List.getElem_mem hi)
     exact ⟨a, b, c⟩
   · rw [List.getD_eq_default _ _ hi]
-    exact ⟨by decide, by decide, by decide +kernel⟩
+    exact ⟨by native_decide, by native_decide, by native_decide⟩
 
 /-- A level's folds: at most `8`. -/
 theorem foldOf_le {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) : foldOf μ R i ≤ 8 := by
@@ -78,7 +78,7 @@ theorem lvC_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
 
 /-- The certificates' table. -/
 theorem certTable_price_le : LeanVM.Protocol.Whir.Params.certTable.c0.price ≤ 42000 := by
-  decide +kernel
+  native_decide
 
 /-- **`certsOf μ R`**: the table built, two walks, the certificates rebuilt. -/
 theorem certsOf_price_le {μ R : ℕ} (h : Whir.Admissible μ R) :
@@ -91,8 +91,8 @@ theorem certsOf_price_le {μ R : ℕ} (h : Whir.Admissible μ R) :
   have := Sharp.getD_le LeanVM.Protocol.Whir.Params.certTable (i := R - 1) (by omega) []
   have := Sharp.getD_le (LeanVM.Protocol.Whir.Params.certTable.getD (R - 1) []) (i := μ - 16)
     (by omega) []
-  have := op_le_word (o := .truncatedSubtract) (a := R) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := μ) (b := 16) (by omega) (by decide)
+  have := op_le_word (o := .truncatedSubtract) (a := R) (b := 1) (by omega) (by native_decide)
+  have := op_le_word (o := .truncatedSubtract) (a := μ) (b := 16) (by omega) (by native_decide)
   have := map_le (c := 4 * field + ctor 4) (fun c : ℕ × ℕ × ℕ × ℕ ↦
       ({ κ := c.1, R := c.2.1, e := c.2.2.1, s := c.2.2.2 } : Cert))
     (fun c ↦ LeanVM.Protocol.Whir.Params.certsOf.c0.lam0.price c + capture 0)
@@ -130,13 +130,13 @@ theorem lvC_price_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ 
   obtain ⟨-, h40, -, hth⟩ := certOf_small h i
   have := certsOf_price_le h
   have := foldOf_price_le h hi
-  have : LeanVM.Protocol.Whir.Params.junkCert.c0.price ≤ 1000 := by decide +kernel
+  have : LeanVM.Protocol.Whir.Params.junkCert.c0.price ≤ 1000 := by native_decide
   have := Sharp.getD_le (certsOf μ R) (i := i) (by omega) junkCert
   have := op_le_word (o := .add) (a := (certOf μ R i).κ) (b := (certOf μ R i).R) (by omega)
     (by omega)
   have := op_le_word (o := .lessThan) (a := 64) (b := (certOf μ R i).κ + (certOf μ R i).R)
-    (by decide) (by omega)
-  have := op_le_word (o := .lessThan) (a := (certOf μ R i).R) (b := 1) (by omega) (by decide)
+    (by native_decide) (by omega)
+  have := op_le_word (o := .lessThan) (a := (certOf μ R i).R) (b := 1) (by omega) (by native_decide)
   rw [LeanVM.Ram.Extractor.lvCC.c0.price_eq]
   split
   · split <;> (link_norm; link_omega)

@@ -82,22 +82,22 @@ theorem wf1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat}
 theorem match1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat} {r : XReg}
     (hr : (st.regs.getXReg r).toBitVec = x) :
     Match (fenv m0 st [(x, n)]) (init [(frameBytes, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st :=
-  match_ofMachine ⟨rfl, fun _ ↦ c.aligned, rfl, fun h ↦ absurd h (by decide), trivial⟩
+  match_ofMachine ⟨rfl, fun _ ↦ c.aligned, rfl, fun h ↦ absurd h (by native_decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval]) ⟨known_ptr (i := 1) rfl hr, trivial⟩ trivial trivial trivial
 
 /-- The sealed parts of the workspace: the old claim and glued-claim slots. -/
 theorem same_p {st : MachineData} (hf : FFr m0 st) {o n : Nat}
     (hon : o + n ≤ queriesOff) (hal : o + n ≤ alphasOff ∨ gluedOff ≤ o) :
     NativeRustcVm.Layout.Same m0.dmem st.dmem (off (pA m0) o) n := by
-  have hw : o + n ≤ whirBytes := hon.trans (by decide)
+  have hw : o + n ≤ whirBytes := hon.trans (by native_decide)
   have hin := WhirLevels.whirIn_sub c.pIn hw
   have hn := c.pnw
   have hsub {i : Nat} (hi : i < whirBytes) : (off (pA m0) i).toNat = (pA m0).toNat + i := by
     unfold NoWrap at hn
     exact toNat_off (by omega)
-  have hpos := hsub (i := o) (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hon) (by decide))
-  have halpos := hsub (i := alphasOff) (by decide)
-  have hqpos := hsub (i := queriesOff) (by decide)
+  have hpos := hsub (i := o) (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hon) (by native_decide))
+  have halpos := hsub (i := alphasOff) (by native_decide)
+  have hqpos := hsub (i := queriesOff) (by native_decide)
   refine NativeRustcVm.Layout.Same.of_sameOutside hf.same fun j hj hq ↦ ?_
   rcases hq with hq | (hq | hq) | hq
   · exact NativeRustcVm.Apart.not_inRange_add hin.2 hin.1.2 (base_noWrap c.hN) hj hq
@@ -117,13 +117,13 @@ theorem same_p {st : MachineData} (hf : FFr m0 st) {o n : Nat}
 
 theorem claim_at {st : MachineData} (hf : FFr m0 st) : NativeRustcVm.EWAt st.dmem (pA m0) w.claim :=
   NativeRustcVm.Layout.BytesAt.of_same c.wa.claim
-    (by simpa only [off_zero] using c.same_p hf (o := 0) (n := 24) (by decide) (by decide))
+    (by simpa only [off_zero] using c.same_p hf (o := 0) (n := 24) (by native_decide) (by native_decide))
     (by rw [NativeRustcVm.length_ewBytes])
 
 theorem glued_len {st : MachineData} (hf : FFr m0 st) :
     NativeRustcVm.WordAt st.dmem (off (pA m0) gluedOff) w.glued.size.toUInt64 :=
   NativeRustcVm.Layout.BytesAt.of_same c.wa.glued_len
-    (c.same_p hf (n := 8) (by decide) (Or.inr le_rfl)) (by rw [NativeRustcVm.length_wordBytes])
+    (c.same_p hf (n := 8) (by native_decide) (Or.inr le_rfl)) (by rw [NativeRustcVm.length_wordBytes])
 
 theorem glued_at {st : MachineData} (hf : FFr m0 st) (i : Nat) (hi : i < w.glued.size) :
     GluedAt st.dmem (off (pA m0) (gluedOff + 8 + gluedBytes * i)) w.glued[i] := by

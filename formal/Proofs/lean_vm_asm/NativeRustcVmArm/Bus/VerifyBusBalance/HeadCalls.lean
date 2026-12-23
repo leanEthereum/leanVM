@@ -173,7 +173,7 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
     rw [hit, blocks_bytes_length]
   refine Fr.callLocal (o := 3480) (n := optBusLayoutBytes)
     (X := fun q ↦ InRange (loc m0 3480) optBusLayoutBytes q)
-    hfr hS.2.1 le_bl keep_callee (slots_lo (by decide)) (by decide) (outs_not_frame h)
+    hfr hS.2.1 le_bl keep_callee (slots_lo (by native_decide)) (by native_decide) (outs_not_frame h)
     (fun q hq ↦ .inr hq) (hbl L (sideBlocks side)) hpc ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq' ↦ by
       rcases hq' with hq' | hq'
@@ -185,9 +185,9 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
     refine ⟨hfr.stackOk hS rfl le_bl, hfw3, by rw [hfw]; exact hfw30, hfok, hl1, hl2, rfl, hown,
       by rw [← hit]; exact hro, by rw [← hlen]; exact hrok, lay_at h hfr,
       ⟨⟨fun i hi ↦ hfr.kept _ (hlo.1.1 i hi), hlo.1.2⟩, c.apart hat le_bl hlo.2⟩,
-      loc_inOk h hfr le_bl (by decide), hfap, ?_, c.apart_of_stack (by decide) hlo.2⟩
+      loc_inOk h hfr le_bl (by native_decide), hfap, ?_, c.apart_of_stack (by native_decide) hlo.2⟩
     rw [← hlen]
-    exact c.apart_of_stack (by decide) ((pre_ro h).apart it)
+    exact c.apart_of_stack (by native_decide) ((pre_ro h).apart it)
   · dsimp only [BusLayoutPost] at hq2
     obtain ⟨ho, -, hsv⟩ := hq2
     have ho' := ho rows

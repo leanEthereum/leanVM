@@ -80,10 +80,10 @@ end
 
 public section
 
-theorem stack_eq : finalLevelStack = 5488 := by decide
+theorem stack_eq : finalLevelStack = 5488 := by native_decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
-theorem slots_ge : ∀ p ∈ slots, savedOff ≤ p.1 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by native_decide
+theorem slots_ge : ∀ p ∈ slots, savedOff ≤ p.1 := by native_decide
 
 theorem frame_sub {m0 : MachineData} {F N : Nat} (hN : N ≤ m0.regs.SP.toNat) (hF : F ≤ N)
     {q : BitVec 64} (hq : InRange (base m0 F) F q) : InRange (stackBelow m0 N) N q := by
@@ -122,24 +122,24 @@ theorem hN' : 5488 ≤ m0.regs.SP.toNat := stack_eq ▸ c.hN
 
 theorem pnw : NoWrap (pA m0) whirBytes := c.pout.1.2.1
 
-theorem qnw : NoWrap (qA m0) outBytes := NativeRustcVm.NoWrap.sub c.pnw (by decide)
+theorem qnw : NoWrap (qA m0) outBytes := NativeRustcVm.NoWrap.sub c.pnw (by native_decide)
 
-theorem anw : NoWrap (alphaArea m0) alphaBytes := NativeRustcVm.NoWrap.sub c.pnw (by decide)
+theorem anw : NoWrap (alphaArea m0) alphaBytes := NativeRustcVm.NoWrap.sub c.pnw (by native_decide)
 
 theorem tnw : NoWrap (tA m0) tstateBytes := c.ts0.footprint.1.2
 
 theorem q_sub {q : BitVec 64} (hq : InRange (qA m0) outBytes q) : InRange (pA m0) whirBytes q :=
-  NativeRustcVm.InRange.of_sub hq c.pnw (by decide)
+  NativeRustcVm.InRange.of_sub hq c.pnw (by native_decide)
 
 theorem alpha_sub {q : BitVec 64} (hq : InRange (alphaArea m0) alphaBytes q) : InRange (pA m0) whirBytes q :=
-  NativeRustcVm.InRange.of_sub hq c.pnw (by decide)
+  NativeRustcVm.InRange.of_sub hq c.pnw (by native_decide)
 
 theorem wout_sub {q : BitVec 64} (h : wout m0 q) : InRange (pA m0) whirBytes q :=
   h.elim c.q_sub c.alpha_sub
 
 theorem q_out {q : BitVec 64} (hq : InRange (qA m0) queryBufBytes q) : InRange (qA m0) outBytes q :=
-  NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono c.qnw (by decide)) c.qnw le_rfl
-    (Nat.add_le_add_left (by decide) _)
+  NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono c.qnw (by native_decide)) c.qnw le_rfl
+    (Nat.add_le_add_left (by native_decide) _)
 
 theorem merkle_out {q : BitVec 64} (hq : InRange (off (pA m0) merkleOff) merkleBytes q) :
     InRange (qA m0) outBytes q := by
@@ -158,8 +158,8 @@ theorem tctx : TCtx m0 frameBytes finalLevelStack (tA m0) a (outs m0) := by
   have hfp := c.ts0.footprint
   have hrc := c.rc
   have hpo := c.pout.1
-  refine ⟨c.stack, hrc, c.tok, hfp, by decide, rfl, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
-    fun _ hq ↦ Or.inr hq, fun _ hq ↦ c.outs_not_frame (by decide) hq⟩
+  refine ⟨c.stack, hrc, c.tok, hfp, by native_decide, rfl, fun q hq hr ↦ ?_, fun q hq hd ↦ ?_,
+    fun _ hq ↦ Or.inr hq, fun _ hq ↦ c.outs_not_frame (by native_decide) hq⟩
   · rcases hq with hq | hq
     · exact NativeRustcVm.Apart.not_inRange hpo.2.2.2.2.2 c.pnw hrc.2.1 (c.wout_sub hq) hr
     · exact NativeRustcVm.Apart.not_inRange c.tok.2.2 c.tnw hrc.2.1 hq hr
@@ -186,20 +186,20 @@ theorem basis_at {st : MachineData} (hf : FFr m0 st) : BasisWAt st.dmem (bA m0) 
 
 theorem frame_mapped' {st : MachineData} (hf : FFr m0 st) :
     NativeRustcVm.Mapped st.dmem (base m0 frameBytes) frameBytes :=
-  fun i hi ↦ hf.kept _ (frame_mapped c.stack (by decide) i hi)
+  fun i hi ↦ hf.kept _ (frame_mapped c.stack (by native_decide) i hi)
 
 theorem fwf {st : MachineData} (hf : FFr m0 st) : (fenv m0 st []).WF :=
-  Env.wf_of ⟨⟨c.frame_mapped' hf, base_noWrap (Nat.le_trans (by decide) c.hN)⟩, trivial⟩
+  Env.wf_of ⟨⟨c.frame_mapped' hf, base_noWrap (Nat.le_trans (by native_decide) c.hN)⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
 theorem fwf1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat}
     (hm : NativeRustcVm.Mapped m0.dmem x n) (hnw : NoWrap x n)
     (hs : Apart x n (stackBelow m0 finalLevelStack) finalLevelStack) : (fenv m0 st [(x, n)]).WF :=
-  Env.wf_of ⟨⟨c.frame_mapped' hf, base_noWrap (Nat.le_trans (by decide) c.hN)⟩,
+  Env.wf_of ⟨⟨c.frame_mapped' hf, base_noWrap (Nat.le_trans (by native_decide) c.hN)⟩,
     ⟨fun i hi ↦ hf.kept _ (hm i hi), hnw⟩, trivial⟩
-    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (NativeRustcVmArm.Ring.apart_frame c.hN (by decide) hs)))
+    (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (NativeRustcVmArm.Ring.apart_frame c.hN (by native_decide) hs)))
 
-theorem aligned : (base m0 frameBytes).toNat % 16 = 0 := frame_aligned c.stack (by decide) rfl
+theorem aligned : (base m0 frameBytes).toNat % 16 = 0 := frame_aligned c.stack (by native_decide) rfl
 
 theorem fmatch {st : MachineData} (hf : FFr m0 st) : Match (fenv m0 st []) fS st :=
   match_ofMachine ⟨rfl, fun _ ↦ c.aligned, trivial⟩ (by rw [hf.sp]; simp [Sym.eval])
@@ -216,7 +216,7 @@ theorem rcAt' : RcAt st N' := c.tctx.rcAt hf hle
 theorem tstateOk' : TStateOk st (tA m0) a N' := c.tctx.tstateOk hf hle
 
 theorem rodataAt' : RodataAt st N' := by
-  refine rodataAt_callee c.ro hf.same (fun q hq t ↦ ?_) hf.sp c.hN (by decide) (by omega)
+  refine rodataAt_callee c.ro hf.same (fun q hq t ↦ ?_) hf.sp c.hN (by native_decide) (by omega)
   rcases hq with hq | hq | hq
   · exact rodata_not_stack c.ro c.hN t hq
   · exact rodata_not_out c.pout.2 c.pnw t (c.wout_sub hq) (c.ro t).2.1

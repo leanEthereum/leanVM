@@ -190,7 +190,7 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
   intro elfBytes lay hok
   have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok
   let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok)
-  have hlen : 9 ≤ (sphincsX64ElfSpecFor mode).codeFns.length := by cases mode <;> decide
+  have hlen : 9 ≤ (sphincsX64ElfSpecFor mode).codeFns.length := by cases mode <;> native_decide
   obtain ⟨_, hVerify⟩   := hPlaced 0 (by omega)
   obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by omega)
   obtain ⟨_, hMemset⟩   := hPlaced 2 (by omega)
@@ -200,21 +200,21 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
   obtain ⟨_, hHash⟩     := hPlaced 6 (by omega)
   obtain ⟨_, hWots⟩     := hPlaced 7 (by omega)
   obtain ⟨_, hTree⟩     := hPlaced 8 (by omega)
-  have hRc := congrArg Int64.toBitVec (hRodata 0 (show 0 < 1 by decide))
+  have hRc := congrArg Int64.toBitVec (hRodata 0 (show 0 < 1 by native_decide))
   refine ⟨hRc, theorems_hold.verifyConfined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree, ?_⟩
   -- The wrappers follow the nine core functions in `codeFns`, in the order `bool`, `checked`.
   cases mode with
   | none => trivial
   | bool =>
-    obtain ⟨_, hBool⟩ := hPlaced 9 (by decide)
+    obtain ⟨_, hBool⟩ := hPlaced 9 (by native_decide)
     exact theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
   | checked =>
-    obtain ⟨_, hChecked⟩ := hPlaced 9 (by decide)
+    obtain ⟨_, hChecked⟩ := hPlaced 9 (by native_decide)
     exact ⟨theorems_hold.wrapperCheckedInvalid hChecked,
       theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree⟩
   | all =>
-    obtain ⟨_, hBool⟩ := hPlaced 9 (by decide)
-    obtain ⟨_, hChecked⟩ := hPlaced 10 (by decide)
+    obtain ⟨_, hBool⟩ := hPlaced 9 (by native_decide)
+    obtain ⟨_, hChecked⟩ := hPlaced 10 (by native_decide)
     exact ⟨theorems_hold.wrapperBoolConfined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree,
       theorems_hold.wrapperCheckedInvalid hChecked,
       theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree⟩

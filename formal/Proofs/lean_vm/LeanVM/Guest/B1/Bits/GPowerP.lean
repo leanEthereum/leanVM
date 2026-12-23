@@ -46,10 +46,10 @@ theorem g_power_of_word_holdsP (P : Program) [Finds P fn_idx% «g_power_of_word�
   intro rd args rets
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«g_power_of_word».core))]
   rcases args with _ | ⟨v, _ | ⟨_, _⟩⟩ <;>
-    vc [word_one, word_gpow_one 0 (by norm_num) 3 (by decide),
-      word_gpow_one 1 (by norm_num) 5 (by decide), word_gpow_one 2 (by norm_num) 17 (by decide),
-      word_gpow_one 3 (by norm_num) 257 (by decide), word_gpow_one 4 (by norm_num) 65537 (by decide),
-      word_gpow_one 5 (by norm_num) 4294967297 (by decide)] <;>
+    vc [word_one, word_gpow_one 0 (by norm_num) 3 (by native_decide),
+      word_gpow_one 1 (by norm_num) 5 (by native_decide), word_gpow_one 2 (by norm_num) 17 (by native_decide),
+      word_gpow_one 3 (by norm_num) 257 (by native_decide), word_gpow_one 4 (by norm_num) 65537 (by native_decide),
+      word_gpow_one 5 (by norm_num) 4294967297 (by native_decide)] <;>
     simp only [MeaningGPowerOfWord]
   have hw (b : ℕ → E) : ∑ j ∈ Finset.range 6, b j * eOfNat (2 ^ j) =
       b 0 + b 1 * word 2 0 + b 2 * word 4 0 + b 3 * word 8 0 + b 4 * word 16 0 + b 5 * word 32 0 := by

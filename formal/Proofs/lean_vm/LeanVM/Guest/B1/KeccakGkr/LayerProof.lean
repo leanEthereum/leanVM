@@ -205,8 +205,8 @@ open LeanVM.Protocol.KeccakGkr Finset
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
 theorem word_bitc {t : ℕ} (ht : t < 6) : word (2 ^ (2 ^ t) + 1) 0 = 1 + gen ^ 2 ^ t := by
-  rw [word_eOfNat, show 2 ^ (2 ^ t) + 1 = 2 ^ (2 ^ t) ^^^ 1 by interval_cases t <;> decide,
-    eOfNat_xor, eOfNat_one, ← word_eOfNat, word_two_pow (by interval_cases t <;> decide), add_comm]
+  rw [word_eOfNat, show 2 ^ (2 ^ t) + 1 = 2 ^ (2 ^ t) ^^^ 1 by interval_cases t <;> native_decide,
+    eOfNat_xor, eOfNat_one, ← word_eOfNat, word_two_pow (by interval_cases t <;> native_decide), add_comm]
 
 /-- A word of the claim's record at `lp`, read. -/
 theorem lay_load_word {lp : V} {ws : List E} (h : ReadsAt rd (σ lp) ws) {i : ℕ} (hi : i < ws.length)
@@ -303,7 +303,7 @@ theorem lanesSumT_holds {lp : V} {f : ℕ → ℕ} {B : ℕ} {fl lanes : List E}
 /-- The facts on the output windows the weight section needs. -/
 theorem lay_ow_facts : ∀ k < owN, owWord k < keccakOutputWords ∧ 16 ≤ owEnd k ∧ owEnd k ≤ 64 ∧
     owEnd k % 16 = 0 ∧ owFrom k % 16 = 0 ∧ owFrom k < owEnd k := by
-  decide
+  native_decide
 
 /-- Window `k`'s value: its word times `SCALE` times its blocks. -/
 def layOwX (words : List E) (Q : ℕ → E) (k : ℕ) : E :=
@@ -423,7 +423,7 @@ theorem lanesEqT_holds {lp loc : V} {f : ℕ → ℕ} {B : ℕ} {lanes locPt : L
   simp only [lanesEqT, firstWins, holdsList_append] at h ⊢
   obtain ⟨hlow, h⟩ := lowT_holds hloc hlocL h
   obtain ⟨hblk, h⟩ := blocksT_holds hloc hlocL h
-  obtain ⟨hsum, h⟩ := lanesSumT_holds hfl hlanes (by rw [hlen]; decide) h
+  obtain ⟨hsum, h⟩ := lanesSumT_holds hfl hlanes (by rw [hlen]; native_decide) h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨m117, h⟩ := h
   obtain ⟨hw, h⟩ := lanesWinT_holds hlanes hlen hblk (List.range 25) _ _ h
@@ -476,7 +476,7 @@ theorem lanesOutT_holds {beta lp B : ℕ} {f : ℕ → ℕ} {next : Prop} {kret 
   exact ⟨by rw [e3, e2, e1, e0], l⟩
 
 theorem word_2p36 : word 68719476736 0 = gen ^ 36 := by
-  rw [show (68719476736 : ℕ) = 2 ^ 36 from rfl]; exact word_two_pow (by decide)
+  rw [show (68719476736 : ℕ) = 2 ^ 36 from rfl]; exact word_two_pow (by native_decide)
 
 theorem lflipBlk_noRet (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) (s : Stmt) :
     Stmt.noRetList (lflipT lp sl top top1 i b ++ [s]) = Stmt.noRetList [s] := by
@@ -525,7 +525,7 @@ theorem tailT_holds {o W wv z : ℕ}
   obtain ⟨hl, h⟩ := lanesOutT_holds h
   obtain ⟨lo3, h⟩ := h
   simp only [Atom.Holds] at lo3
-  obtain ⟨⟨rs, hrsL, hrs, hent⟩, h⟩ := eqfT_holds (by omega) (by omega) (by decide) (by decide) h
+  obtain ⟨⟨rs, hrsL, hrs, hent⟩, h⟩ := eqfT_holds (by omega) (by omega) (by native_decide) (by native_decide) h
   obtain ⟨ltop, c1, etop, -, h⟩ := h
   simp only [Atom.Holds] at ltop c1 etop
   rw [lflipsT, holdsList_range_flatten _ _ (fun i ↦ by rw [lflipBlk_noRet]; rfl)] at h
@@ -725,7 +725,7 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2)
   replace hb := fsNext_load hb
   obtain ⟨⟨lt2, p3⟩, hb⟩ := hb
   -- the lane weights of the local point
-  replace hb := eqfT_holds (by omega) (by omega) (by decide) (by decide) hb
+  replace hb := eqfT_holds (by omega) (by omega) (by native_decide) (by native_decide) hb
   obtain ⟨⟨rs, hrsL, hrs, hent⟩, hb⟩ := hb
   generalize hlp : (localRunF msgs (σ (.n (o + 1032))) ⟨SL, []⟩).1.1 = locPt at hlocR
   have hlocL : locPt.length = 11 := by rw [← hlp, localRunF_length, hmL']

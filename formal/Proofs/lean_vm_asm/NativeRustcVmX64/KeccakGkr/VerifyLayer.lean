@@ -61,10 +61,10 @@ theorem verifyLayer_spec (hp : Placed code k)
     fun d3 hf' ht' hmu hkap hch' hreg hsA' hsP' ↦ ?_
   have keepA := hsA.trans hsA'
   have keepP := hsP.trans hsP'
-  have hP := keepP.ews hA.prod (by rw [Array.length_toList, hA.psize]; decide +kernel)
-  have hCount := (keepA.sub (o' := 120) (n' := 8) (by decide) (by decide)).word hA.pointCount (by decide)
+  have hP := keepP.ews hA.prod (by rw [Array.length_toList, hA.psize]; native_decide)
+  have hCount := (keepA.sub (o' := 120) (n' := 8) (by native_decide) (by native_decide)).word hA.pointCount (by native_decide)
   refine evaluateProduct hp hpre hms hpe hf' s2 p ch ht'
-    (hA.args.keep keepA (by decide) (by decide)) hP hA.psize hmu hkap hch'
+    (hA.args.keep keepA (by native_decide) (by native_decide)) hP hA.psize hmu hkap hch'
     ((hreg .rbx rfl).trans hbx) ((hreg .rbp rfl).trans hbp)
     ((hreg .r13 rfl).trans (h13.trans hA.pointPtr))
     ((hreg .r12 rfl).trans (h12.trans hA.pointLen)) hCount fun d4 hB ↦ ?_

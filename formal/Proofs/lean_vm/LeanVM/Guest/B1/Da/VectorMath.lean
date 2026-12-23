@@ -144,7 +144,7 @@ open LeanVM.Parameters
 
 /-! ## `wK` on bits -/
 
-theorem omegaK_self : ∀ j < 13, omegaK j j = 1 := by decide +kernel
+theorem omegaK_self : ∀ j < 13, omegaK j j = 1 := by native_decide
 
 /-- `wK j` reads only the bits from `j` up. -/
 theorem wK_congr {j x x' : ℕ} (h : ∀ c < 14, j ≤ c → x.testBit c = x'.testBit c) :

@@ -80,11 +80,11 @@ theorem loopQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
 
 theorem level0RowsFns_le : Auto.LeanVM.Guest.B1.level0RowsFns.c0.price ≤ 6000 := by
   rw [Auto.LeanVM.Guest.B1.level0RowsFns.c0.price_eq]
-  decide +kernel
+  native_decide
 
 theorem level0RowFns_le : Auto.LeanVM.Guest.B1.level0RowFns.c0.price ≤ 6000 := by
   rw [Auto.LeanVM.Guest.B1.level0RowFns.c0.price_eq]
-  decide +kernel
+  native_decide
 
 /-- A leaf's cell count, at most `6` folds. -/
 theorem ncells_c0_le (s : Guest.B1.Oq) (hb : s.base < 2 ^ 64) (hf : s.folds ≤ 6) :
@@ -93,10 +93,10 @@ theorem ncells_c0_le (s : Guest.B1.Oq) (hb : s.base < 2 ^ 64) (hf : s.folds ≤ 
     unfold Guest.B1.Oq.I
     exact (Nat.pow_le_pow_right (by omega) hf).trans (by norm_num)
   have := op_shl_one_le_word (k := s.folds) (by omega)
-  have := Ext.op_le_word (o := .equal) hb (b := 1) (by decide)
-  have := Ext.op_le_word (o := .divide) (a := s.I) (b := 2) (by omega) (by decide)
-  have := Ext.op_le_word (o := .multiply) (a := 3) (b := s.I) (by decide) (by omega)
-  have := Ext.op_le_word (o := .divide) (a := 3 * s.I) (b := 2) (by omega) (by decide)
+  have := Ext.op_le_word (o := .equal) hb (b := 1) (by native_decide)
+  have := Ext.op_le_word (o := .divide) (a := s.I) (b := 2) (by omega) (by native_decide)
+  have := Ext.op_le_word (o := .multiply) (a := 3) (b := s.I) (by native_decide) (by omega)
+  have := Ext.op_le_word (o := .divide) (a := 3 * s.I) (b := 2) (by omega) (by native_decide)
   rw [Auto.LeanVM.Guest.B1.Oq.ncells.c0.price_eq]
   split <;> link_norm <;> link_omega
 

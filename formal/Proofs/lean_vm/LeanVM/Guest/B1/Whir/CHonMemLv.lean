@@ -238,9 +238,9 @@ theorem hsv_words (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) :
 
 /-! ## The positions -/
 
-theorem qMark_eq : qMark = 2 * qWins := by decide
+theorem qMark_eq : qMark = 2 * qWins := by native_decide
 
-theorem qFold_eq : qFold = 3 * qWins := by decide
+theorem qFold_eq : qFold = 3 * qWins := by native_decide
 
 /-- The queries' cells' size. -/
 theorem qry_size (hS : HonStatic h.c) : (osSizesL h.c).getD 8 0 = osPosTotal h.c + qFold := by

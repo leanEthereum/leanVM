@@ -36,10 +36,10 @@ theorem mfL2_idx : coreProgram.find? fn_idx% «main_loop1» = some (coreProgram.
   find_of_idx
 
 theorem mfL1_shape : loopShapeF (coreProgram.getD idx% «main_loop0» default) fn_idx% «main_loop0» =
-    true := by decide +kernel
+    true := by native_decide
 
 theorem mfL2_shape : loopShapeF (coreProgram.getD idx% «main_loop1» default) fn_idx% «main_loop1» =
-    true := by decide +kernel
+    true := by native_decide
 
 /-- `main`'s first two loops. -/
 def mfLoopSet : List FnId := [fn_idx% «main_loop0», fn_idx% «main_loop1»]
@@ -50,7 +50,7 @@ noncomputable def mfLoopOk : Bool :=
     | some fn => Stmt.pureList mfLoopSet fn.body
     | none => true
 
-theorem mfLoop_ok : mfLoopOk = true := by decide +kernel
+theorem mfLoop_ok : mfLoopOk = true := by native_decide
 
 theorem mfLoop_pure : coreProgram.PureIn mfLoopSet := by
   intro g hg fn hf

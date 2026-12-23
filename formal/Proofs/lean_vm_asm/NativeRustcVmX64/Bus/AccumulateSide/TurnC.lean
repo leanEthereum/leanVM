@@ -37,13 +37,13 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 private theorem slot_bound (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     formBufBytes*(3*o+(reg m0 .rcx).toNat) + formBufBytes ≤ formsBytes := by
   have := h.side
-  simp only [show formBufBytes = 7912 from rfl, show formsBytes = 142416 by decide +kernel]
+  simp only [show formBufBytes = 7912 from rfl, show formsBytes = 142416 by native_decide]
   omega
 
 theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc g : Nat}
     (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ 247) :
     InOk m (off (reg m0 .rdx) 8) (termBytes*g) Nc :=
-  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 7904) (by decide) (by decide))
+  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 7904) (by native_decide) (by native_decide))
     (by change 32*g ≤ 7904; omega))
 
 /-- **`b17` and `b18`**: update the form for this owner and side. -/
@@ -70,7 +70,7 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlo : o < G.size := by rw [(sta_shape h j).1]; exact ho
   have hls : s < G[o].size := by rw [(sta_shape h j).2 o hlo]; exact h.side
   let f := G[o][s]
-  have hslot := table_in_slice h.formsOk (slot_bound h ho) (by decide)
+  have hslot := table_in_slice h.formsOk (slot_bound h ho) (by native_decide)
   have hT : In m0 (rodataAddr .tables) 192 := by simpa only [tables_len] using table_ro_in h .tables
   let rest := [(rodataAddr .tables, 192), (reg m0 .rdx, 8)]
   let ret := (Host.addrOf (k+b17Offset+b17.length)).toBitVec
@@ -79,17 +79,17 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     simp only [rest, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact hT.1
-    · exact table_in_prefix h.scratchOk (show 8 ≤ formBufBytes by decide)
-  have eo : e.regs .r14 = BitVec.ofNat 64 o := hs.hd.reg (r := .r14) (i := 27) (by decide)
-  have es : e.load 0 80 8 = reg m0 .rdx := table_load hs.hd (o := 72) (i := 1) (by decide)
+    · exact table_in_prefix h.scratchOk (show 8 ≤ formBufBytes by native_decide)
+  have eo : e.regs .r14 = BitVec.ofNat 64 o := hs.hd.reg (r := .r14) (i := 27) (by native_decide)
+  have es : e.load 0 80 8 = reg m0 .rdx := table_load hs.hd (o := 72) (i := 1) (by native_decide)
   have Hb : (tableOff.eval e).toNat < 161 := by rw [tableOff_eval ho eo]; omega
   have hm : Match e tableS m := hs.mt ⟨rfl,rfl,rfl,trivial⟩ ⟨rfl,trivial⟩ ⟨Hb,trivial⟩
     ⟨by change e.load 0 80 8 = _ + 0#64; rw [es,BitVec.add_zero]; rfl, trivial⟩
   let D := DTableCore ++ DTablePad ++ DTableOnes ++ [(Lw 64,9),(Rg .r14,27)]
   refine St.run h (rest := rest) (sz := [296,192,8]) (ret := ret) (vs := fun _ ↦ 0) (o' := 0) rfl
     (infix_of b17_in_code (by simp [b17]) hp) run_b17 (fun _ _ ↦ rfl) hs.fr hs.same
-    (hs.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
-    (D' := D) (by decide) (by decide +kernel) fun st hm' hpc hs' hc ↦ ?_
+    (hs.hd.reg0 (by native_decide) rfl) (by native_decide) hwf hm (by native_decide) (by native_decide)
+    (D' := D) (by native_decide) (by native_decide) fun st hm' hpc hs' hc ↦ ?_
   have hlen : g.size ≤ 247 := hfb.len_le
   have hnum : e.load 2 0 8 = BitVec.ofNat 64 g.size :=
     load_ofMachine (r := 2) (o := 0) (vs := fun _ ↦ 0) (ret := ret) (w := g.size.toUInt64) rfl
@@ -105,16 +105,16 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have eterms : (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 248)) (Lw 152) (.lit 8)).eval e =
       off (reg m0 .rdx) 8 := by
     change (if CmpOp.apply .ult .W64 (e.load 2 0 8) 248#64 then e.load 0 160 8 else 8#64) = _
-    rw [hsmall]; exact table_load hs.hd (o := 152) (i := 8) (by decide)
+    rw [hsmall]; exact table_load hs.hd (o := 152) (i := 8) (by native_decide)
   have edi : reg st.data .rdi = p := by
     change st.data.regs.get64 .rdi = _
     rw [hm'.regs .rdi _ rfl]
     change BinOp.apply .add .W64 (e.load 0 144 8) (BinOp.apply .mul .W64 (e.regs .r14) 23736#64) = p
-    rw [table_add64, table_mul64, eo, table_load hs.hd (o := 136) (i := 6) (by decide), ← BitVec.ofNat_mul]
+    rw [table_add64, table_mul64, eo, table_load hs.hd (o := 136) (i := 6) (by native_decide), ← BitVec.ofNat_mul]
     rw [Nat.mul_comm o 23736]
     exact table_slot (reg m0 .rsi) o s
   have ecx : reg st.data .rcx = localAt m0 208 :=
-    (hm'.regs .rcx _ rfl).trans (hs.hd.reg (r := .rcx) (i := 16) (by decide))
+    (hm'.regs .rcx _ rfl).trans (hs.hd.reg (r := .rcx) (i := 16) (by native_decide))
   have esi : reg st.data .rsi = off (reg m0 .rdx) 8 := (hm'.regs .rsi _ rfl).trans eterms
   have edx : (reg st.data .rdx).toNat = g.size := by
     change (st.data.regs.get64 .rdx).toNat = _
@@ -133,25 +133,25 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     rw [tableOff_eval ho eo, show 24+32*o = 8*(4*o+3) by omega]
     exact ew _ (by omega)
   have hw3 : tval [(fb m0,F+8)] st.data (Lw 16) = TV h j 31 := by
-    rw [hc _ (Sym.loadx 1 16 tableOff 8) rfl (by decide +kernel), ew3, UInt64.ofBitVec_toBitVec]
+    rw [hc _ (Sym.loadx 1 16 tableOff 8) rfl (by native_decide), ew3, UInt64.ofBitVec_toBitVec]
   have hw4 : tval [(fb m0,F+8)] st.data (Lw 8) = TV h j 32 := by
-    rw [hc _ (Sym.loadx 1 24 tableOff 8) rfl (by decide +kernel), ew4, UInt64.ofBitVec_toBitVec]
+    rw [hc _ (Sym.loadx 1 24 tableOff 8) rfl (by native_decide), ew4, UInt64.ofBitVec_toBitVec]
   have hsc : St m0 (outs m0) (TV h j) DAdded 0 st.data := St.sub
     ⟨hs'.fr, hs'.same, holds_cons hw3 (holds_cons hw4 (table_holds_reg er12 (table_holds_reg er15 hs'.hd)))⟩
-    (by decide)
+    (by native_decide)
   have hkeep := NativeRustcVm.SameOutside.mono
-    (table_block_same h hm' hwf rfl (by decide +kernel)) (fun _ q ↦ Or.inl (b := False) q)
+    (table_block_same h hm' hwf rfl (by native_decide)) (fun _ q ↦ Or.inl (b := False) q)
   have hG' := forms_kept h hkeep (fun _ _ q ↦ q) hG
   have hfb' := scratch_kept h hkeep (fun _ _ q ↦ q) hfb
   have hx' : NativeRustcVm.EWAt st.data.dmem (localAt m0 208) (tsel SL (ptA m0) j) :=
-    table_block_keep h hm' hwf rfl (o := 216) (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (by rw [NativeRustcVm.length_ewBytes]; decide +kernel) hx
+    table_block_keep h hm' hwf rfl (o := 216) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (by rw [NativeRustcVm.length_ewBytes]; native_decide) hx
   have hterms := table_terms_ok h hsc le_as hlen
   have hap : Apart p formBufBytes (off (reg m0 .rdx) 8) (termBytes*g.size) := by
     have hb : Apart (reg m0 .rdx) formBufBytes p formBufBytes :=
-      apart_sub (Apart.symm' h.formsScratch) h.forms_nw (slot_bound h ho) (by decide)
+      apart_sub (Apart.symm' h.formsScratch) h.forms_nw (slot_bound h ho) (by native_decide)
     have hb' : Apart p formBufBytes (off (reg m0 .rdx) 8) 7904 :=
-      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 7904) (by decide) (by decide)
+      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 7904) (by native_decide) (by native_decide)
     have hlen' : termBytes*g.size ≤ 7904 := by change 32*g.size ≤ 7904; omega
     exact hb'.imp id (fun h ↦ by omega)
   have hPre : FormBufAddScaledPre f g st.data := by
@@ -163,8 +163,8 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     · rw [esi,edx]; exact hterms.1
     · rw [esi,edx]; exact hterms.2
     · rw [edi,esi,edx]; exact hap
-    · rw [ecx]; exact local_arg h hsc le_as (o := 208) (by decide)
-    · rw [edi,ecx]; exact Apart.symm' (h.slotSliceApart hslot (j := 216) (by decide))
+    · rw [ecx]; exact local_arg h hsc le_as (o := 208) (by native_decide)
+    · rw [edi,ecx]; exact Apart.symm' (h.slotSliceApart hslot (j := 216) (by native_decide))
   let W := NativeRustcVm.InRange p formBufBytes
   have hWF : ∀ q, W q → FormWrites m0 q := fun _ q ↦ inRange_of_off h.forms_nw (slot_bound h ho) q
   have hW : ∀ q, W q → outs m0 q ∧ ¬NativeRustcVm.InRange (fb m0) (F+8) q :=
@@ -173,15 +173,15 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       (fun q ↦ NativeRustcVm.InRange (stackBelow st.data formBufAddScaledStack) formBufAddScaledStack q ∨
         NativeRustcVm.InRange (off (fb m0) 0) 0 q ∨ W q) ∧ Saved st.data d := fun d hq ↦
     ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ q ↦ q.elim (fun q ↦ .inr (.inr (by unfold W; rwa [← edi]))) .inl), hq.2.2⟩
-  refine St.call h hsc le_as (lo := 0) (n := 0) (by decide) (by decide) (has _ _) hpc hPre
+  refine St.call h hsc le_as (lo := 0) (n := 0) (by native_decide) (by native_decide) (has _ _) hpc hPre
     hW hPost fun d hd hq ↦ ?_
   have hsp : rspOf st.data = fb m0 := by rw [hsc.fr.sp, off_zero]
   have hc' := (hPost d hq).1
-  have hfbD := scratch_kept h (table_call_same h hsp le_as (by decide) hc')
+  have hfbD := scratch_kept h (table_call_same h hsp le_as (by native_decide) hc')
     (fun _ hi q ↦ NativeRustcVm.Apart.not_inRange_add (Apart.symm' h.formsScratch) h.scratchOk.1.2 h.forms_nw hi (hWF _ q)) hfb'
   have hxD : NativeRustcVm.EWAt d.dmem (localAt m0 208) (tsel SL (ptA m0) j) :=
-    keep_local h hsp le_as (by decide) (o := 216) (by rw [NativeRustcVm.length_ewBytes]; decide)
-      (Or.inr (by decide)) (fun _ q ↦ (hW _ q).2) hc' hx'
+    keep_local h hsp le_as (by native_decide) (o := 216) (by rw [NativeRustcVm.length_ewBytes]; native_decide)
+      (Or.inr (by native_decide)) (fun _ q ↦ (hW _ q).2) hc' hx'
   have hfit : (f.addScaled g (tsel SL (ptA m0) j)).size ≤ formCap := by
     have hs := slot_fits h (j := j+1) (by omega) ho h.side
     rw [table_slot_succ h j ho, slotOf_eq hlo hls] at hs
@@ -194,9 +194,9 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hNew : FormsAt d.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 := by
     rw [stA_succ_fst]
     refine FormsAt.modify hG' hlo hls _ hf' h.forms_nw (Z := StackWrites m0) ?_ (fun _ hi ↦ forms_not_stack h hi)
-    exact NativeRustcVm.SameOutside.mono (table_call_same h hsp le_as (by decide) hc') (fun _ q ↦ q.symm)
+    exact NativeRustcVm.SameOutside.mono (table_call_same h hsp le_as (by native_decide) hc') (fun _ q ↦ q.symm)
   refine table_pass h (infix_of b18_in_code (by simp [b18]) hp) run_b18 hd hsuccess.1
-    (by decide) (by decide) (by decide) (by decide +kernel) rfl fun d' hd' hsame ↦ ?_
+    (by native_decide) (by native_decide) (by native_decide) (by native_decide) rfl fun d' hd' hsame ↦ ?_
   exact cont d' hd' (bytesAt_congr hxD fun _ _ ↦ hsame _)
     (NativeRustcVm.Tables.FormBufAt.of_same hfbD fun _ _ ↦ hsame _)
     (FormsAt.of_same hNew fun _ _ ↦ hsame _)

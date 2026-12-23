@@ -5,6 +5,7 @@ public import NativeRustcVmArm.Spec.Scaled
 public import NativeRustcVmArm.Basic
 public import NativeRustcVm.Arrays.EqKernel
 public import NativeRustcVm.MemLemmas
+public meta import NativeRustcVmArm.Field.EqKernelScaled.Exec
 
 /-!
 # `eq_kernel_scaled` on AArch64: the model and the body
@@ -210,7 +211,7 @@ theorem out_stack {m0 : MachineData} (hn : Nums m0) {p : BitVec 64}
     (by rw [NativeRustcVmArm.stackBelow_toNat hn.sp]; omega), NativeRustcVmArm.stackBelow_toNat hn.sp]
   exact ⟨h1, by omega⟩
 
-theorem slots_range : ∀ p ∈ EqKernelScaled.slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by decide
+theorem slots_range : ∀ p ∈ EqKernelScaled.slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by native_decide
 
 /-- **A body kept**: SP, the slots unchanged, memory unchanged outside `Out`. -/
 theorem BK.step {m0 st st' : MachineData} (hb : BK m0 st)

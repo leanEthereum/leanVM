@@ -118,7 +118,7 @@ theorem table_owner (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) 
   unfold bkA
   rw [BA_getD L rows bl hj]
   have ho := (h.bown _ (List.getElem_mem hj)).1
-  rw [show nTables = 6 by decide +kernel] at ho
+  rw [show nTables = 6 by native_decide] at ho
   exact ⟨rfl, ho⟩
 
 /-- The owner's form of the side after a turn. -/

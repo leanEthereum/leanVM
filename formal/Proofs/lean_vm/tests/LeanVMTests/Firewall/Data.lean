@@ -12,7 +12,7 @@ namespace LeanVMTests.Firewall
 
 def value : Nat := 1
 
-theorem value_pos : 0 < value := by decide
+theorem value_pos : 0 < value := by native_decide
 
 end
 end LeanVMTests.Firewall

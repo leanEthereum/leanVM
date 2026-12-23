@@ -26,7 +26,7 @@ namespace LeanVM.Guest.B1.Whir
 def lrsKey (x : ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId) : List ℕ := [x.1, x.2.1, x.2.2.1]
 
 theorem lrs_names : ∀ e ∈ lrsTable, e.1 = specId levelResidualSlowS (lrsKey e.2) := by
-  decide +kernel
+  native_decide
 
 theorem osSlowName_eq (c : OsCfg) (lv : OsLv) :
     osSlowName c lv = specId levelResidualSlowS [lv.prefixLen, c.yrLog, lv.vanish] := rfl
@@ -37,7 +37,7 @@ def lsInB (c : OsCfg) : Bool :=
     lrsKey e.2 == [(c.levels.getD l default).prefixLen, c.yrLog, (c.levels.getD l default).vanish]
 
 /-- Every arm, every rate, by the kernel. -/
-theorem lsIn_all : ∀ m < 11, ∀ ri < 4, lsInB (osCfgR m ri) = true := by decide +kernel
+theorem lsIn_all : ∀ m < 11, ∀ ri < 4, lsInB (osCfgR m ri) = true := by native_decide
 
 theorem lsIn_of {c : OsCfg} (h : lsInB c = true) {l : ℕ} (hl : l < c.yrLevel) :
     ∃ e ∈ lrsTable, e.1 = osSlowName c (c.levels.getD l default) ∧

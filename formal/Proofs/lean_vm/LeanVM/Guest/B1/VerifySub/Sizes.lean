@@ -86,10 +86,10 @@ def pushKappa (logMem : ℕ) (hs : List ℕ) (b : ℕ) : ℕ :=
 /-- The push side's blocks (`SIDE_BLOCK_START[1]`). -/
 abbrev nPush : ℕ := Tables.sideBlockStart.getD 1 0
 
-theorem nPush_eq : nPush = 59 := by decide +kernel
+theorem nPush_eq : nPush = 59 := by native_decide
 
 theorem tables_push_lengths :
-    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 6, 32] := by decide +kernel
+    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 6, 32] := by native_decide
 
 theorem busLayout_depth (fw : List ℕ) (blocks : List BusBlock) :
     (busLayout fw blocks).depth = log2Ceil (((fw ++ blocks.map (·.logRows)).map (2 ^ ·)).sum) := by
@@ -161,10 +161,10 @@ theorem buildLayout_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {log
     {rowsN : List ℕ} (hlm1 : 1 ≤ logMem) (h30 : logMem ≤ 30) (hlen : rowsN.length = Tables.nTables)
     (hrows : ∀ r ∈ rowsN, r ≤ 2 ^ 30) :
     buildLayout bytecode logMem rowsN = some (Tables.layoutOf bytecode logMem rowsN) := by
-  have hls : log2Strict bytecode.length = some 23 := by rw [hbl]; decide
+  have hls : log2Strict bytecode.length = some 23 := by rw [hbl]; native_decide
   have hc : busBits ≤ 23 ∧ 1 ≤ logMem ∧ logMem ≤ 30 ∧ rowsN.all (· ≤ 2 ^ 30) ∧
       23 - busBits ≤ 30 ∧ rowsN.length = tables.length :=
-    ⟨by decide, hlm1, h30, by simpa using hrows, by decide, by rw [hlen]; rfl⟩
+    ⟨by native_decide, hlm1, h30, by simpa using hrows, by native_decide, by rw [hlen]; rfl⟩
   unfold buildLayout minLogMem maxLogMem
   rw [hls]
   simp only [hc, and_self, ↓reduceIte]

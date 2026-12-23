@@ -38,9 +38,9 @@ def finPs : List (V × ℕ × ℕ) :=
     (.n 1652, 0, 1), (.n 1757, 0, 6), (.n 3010, 0, 25)]
 
 theorem fin_ker : vkFinA.all isAtom = true ∧ (resid (atomsL vkFinA)).all (ldR finPs) = true := by
-  decide +kernel
+  native_decide
 
-theorem fin_st : noneIn (resid (atomsL vkFinA)) vkSt = true := by decide +kernel
+theorem fin_st : noneIn (resid (atomsL vkFinA)) vkSt = true := by native_decide
 
 /-- **The final section up to the checked value, completely**, on stores none of its reads is. -/
 theorem vkFinA_completeS {St : List Atom} (kS : noneIn (resid (atomsL vkFinA)) St = true)
@@ -55,7 +55,7 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 3850 := by decide +kernel
+theorem vkE_eq : vkE = 3850 := by native_decide
 
 /-- **The check and the return, completely**: the checked value the slot rounds' claim, and the
 address of the slices' last run placed, the last state's challenge copied. -/

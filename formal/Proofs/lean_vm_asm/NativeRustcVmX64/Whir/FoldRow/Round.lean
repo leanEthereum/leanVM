@@ -23,15 +23,15 @@ public section
 
 variable {m : MachineData}
 
-private theorem keep_b3 : keepsAll bodyS (after b3 bodyS) (freeRegs slots) = true := by decide +kernel
-private theorem keep_b4 : keepsAll bodyS (after b4 bodyS) (freeRegs slots) = true := by decide +kernel
-private theorem keep_b7 : keepsAll bodyS (after b7 bodyS) (freeRegs slots) = true := by decide +kernel
+private theorem keep_b3 : keepsAll bodyS (after b3 bodyS) (freeRegs slots) = true := by native_decide
+private theorem keep_b4 : keepsAll bodyS (after b4 bodyS) (freeRegs slots) = true := by native_decide
+private theorem keep_b7 : keepsAll bodyS (after b7 bodyS) (freeRegs slots) = true := by native_decide
 
 private theorem write_b5 :
     keepsRegs bodyS (after b5 bodyS) (.rsp :: freeRegs slots) = true ∧
     (∀ w ∈ (after b5 bodyS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 48) ∧
     (∀ i < 8, findWrite 0 (32 + i) (after b5 bodyS).mem = some (.reg .r9, i)) ∧
-    (∀ i < 8, findWrite 0 (40 + i) (after b5 bodyS).mem = some (.reg .rdx, i)) := by decide +kernel
+    (∀ i < 8, findWrite 0 (40 + i) (after b5 bodyS).mem = some (.reg .rdx, i)) := by native_decide
 
 /-- An arithmetic frame store in locals below the saved registers. -/
 theorem Fr.writeLocal [Labels] {st d : MachineData} {S : SState} (h : Inputs m) (hf : Fr m st)
@@ -40,7 +40,7 @@ theorem Fr.writeLocal [Labels] {st d : MachineData} {S : SState} (h : Inputs m) 
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ L) : Fr m d := by
   have hwf := hf.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
   exact hf.of_write hf.mid_match hm hwf rfl hk (r := 0) rfl (by change L ≤ 152; omega) hw
-    (fun p hp ↦ .inr (inRange_frame h.stk frame_le (hL.trans (by decide)) hp))
+    (fun p hp ↦ .inr (inRange_frame h.stk frame_le (hL.trans (by native_decide)) hp))
     (fun q hq j hj hp ↦ by
       rw [addr_add] at hp
       exact Arrays.not_inRange_above (by have := (slots_ok q hq).1; omega)
@@ -58,7 +58,7 @@ theorem LanesAt.frame [Labels] {st d : MachineData} {f : Nat → NativeVm.Model.
   refine hv.congr fun j hj ↦ hm.get?_mem0 hwf fun hw' ↦ ?_
   exact not_inRange_of_apart (Arrays.apart_mono h.vec.2 (by omega : foldRowStack ≤ foldRowStack + 8))
     h.vec.1.2 (NativeRustcVm.NoWrap.mono (stack_noWrap h.stk) (by omega)) hj
-    (inRange_frame h.stk frame_le hL (Arrays.written_region0 rfl hwf (by change L ≤ 152; exact hL.trans (by decide)) hw hw'))
+    (inRange_frame h.stk frame_le hL (Arrays.written_region0 rfl hwf (by change L ≤ 152; exact hL.trans (by native_decide)) hw hw'))
 
 private theorem Body.transport {st d : MachineData} (hb : Body m st) (hf : Fr m d)
     (he : d.dmem = st.dmem) : Body m d :=
@@ -159,7 +159,7 @@ theorem round (hp : Placed code k)
   have hact := (hm'.regs .rdx (.bin .shr .W64 (.reg .rdx) (.lit 1)) rfl).trans hshift
   have hhalf := half_le h r
   simp only [PcOk, Nat.add_assoc, b4_next] at hpc'
-  rw [eval_cmp_eq, hshift, eval_lit, ofNat_eq_test (by omega) (by decide)] at hpc'
+  rw [eval_cmp_eq, hshift, eval_lit, ofNat_eq_test (by omega) (by native_decide)] at hpc'
   obtain ⟨hT, hF⟩ := Arrays.pc_cond hpc'
   by_cases hz : count m (r + 1) = 0
   · refine .done _ ⟨(hT (by simp [hz])).trans (hp.label label_7_at), hb, ht.hr, hcur, hact, ?_⟩
@@ -168,7 +168,7 @@ theorem round (hp : Placed code k)
   refine exec_at (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hwf' (by intro l h; cases h)
     (hF (by simp [hz])) hf.mid_match fun s1 hm1 hpc1 ↦ ?_
   obtain ⟨hkr, hwr, hw0, hw1⟩ := after_eq run_b5 ▸ write_b5
-  have hf1 := Fr.writeLocal h hf hm1 hkr (L := 48) (by decide)
+  have hf1 := Fr.writeLocal h hf hm1 hkr (L := 48) (by native_decide)
     (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)
   have hl {j : Nat} {w : BitVec 64} (hj : j + 8 ≤ 32) (hw : Local m s.data j w) : Local m s1.data j w := by
     intro l hl
@@ -177,18 +177,18 @@ theorem round (hp : Placed code k)
       (fun w hmem ↦ ⟨(hwr w hmem).1, .inr (by have := (hwr w hmem).2.1; omega)⟩) l hl, ← addr_add]
     exact hw l (by rw [NativeRustcVm.length_wordBytes]; exact hl)
   have hsC : Local m s1.data 32 (challenge m r) := by
-    have hs := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by decide) hw0
+    have hs := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by native_decide) hw0
     rwa [eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .r9 = _ from hcur] at hs
   have hsA : Local m s1.data 40 (BitVec.ofNat 64 (count m (r + 1))) := by
-    have hs := wordAt_of_write hm1 (r := 0) (o := 40) rfl (by decide) hw1
+    have hs := wordAt_of_write hm1 (r := 0) (o := 40) rfl (by native_decide) hw1
     rwa [eval_reg, Env.ofMachine_regs, show s.data.regs.get64 .rdx = _ from hact] at hs
   refine turns hp hmul h (hpc1.trans (hp.label label_4_at)) ?_
-  refine ⟨⟨⟨⟨hf1, hl (by decide) hb.out, hl (by decide) hb.vec⟩, hl (by decide) hb.last,
+  refine ⟨⟨⟨⟨hf1, hl (by native_decide) hb.out, hl (by native_decide) hb.vec⟩, hl (by native_decide) hb.last,
       (hm1.regs .r14 (.reg .r14) rfl).trans hb.vecReg⟩, ht.hr, by omega,
       (hm1.regs .r9 (.reg .r9) rfl).trans hcur, (hm1.regs .rdx (.reg .rdx) rfl).trans hact,
       hm1.regs .r13 (.lit 0) rfl, hm1.regs .rbx (.lit 16) rfl, hsC, hsA⟩, ?_⟩
   rw [foldPart_zero]
-  exact LanesAt.frame h hf (by simpa only [hd] using ht.vecAt) hm1 (L := 48) (by decide)
+  exact LanesAt.frame h hf (by simpa only [hd] using ht.vecAt) hm1 (L := 48) (by native_decide)
     (fun w hw ↦ ⟨(hwr w hw).1, (hwr w hw).2.2⟩)
 
 private theorem next (hp : Placed code k) (h : Inputs m) {st : MachineState} {r : Nat}

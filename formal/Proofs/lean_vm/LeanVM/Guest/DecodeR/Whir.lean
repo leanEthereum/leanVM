@@ -165,20 +165,20 @@ def vsPiR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ :
 /-! ## The tables' facts -/
 
 theorem openStacked_canon : ∀ m < ligNSizes, canonIndex (openStackedIdx m) = openStackedIdx m := by
-  decide
+  native_decide
 
 /-- **The dispatches' callees are functions' indices.** -/
 theorem osCalls_fns : (osCallsTab.flatten.all fun c ↦
     isFunctionIndex c.lq && isFunctionIndex c.fn && isFunctionIndex c.loop) = true := by
-  decide +kernel
+  native_decide
 
 /-- **A dispatch's first path's function is a function's index.** -/
 theorem osCalls_firstFn : (osCallsTab.flatten.all fun c ↦ isFunctionIndex c.first) = true := by
-  decide +kernel
+  native_decide
 
 theorem osCalls_lens : osCallsTab.length = ligNSizes * ligNRates ∧
     (osCallsTab.all fun l ↦ decide (l.length ≤ osMaxCalls)) = true := by
-  decide +kernel
+  native_decide
 
 theorem canon_of_isFunctionIndex {j : ℕ} (h : isFunctionIndex j = true) : canonIndex j = j := by
   rw [canonIndex, ite_eq_left h]

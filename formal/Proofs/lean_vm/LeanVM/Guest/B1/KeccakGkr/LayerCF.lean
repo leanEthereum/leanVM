@@ -378,7 +378,7 @@ theorem tail_kernel {first : ℕ} (hf : first < 2) :
     tV first < tW first ∧ layOff first + 1670 < tW first ∧ tW first + 29 < topV (tW first + 17) ∧
     (List.range 25).all (fun j ↦ decide (laneW (layOff first) j < tW first)) = true := by
   interval_cases first
-  all_goals decide +kernel
+  all_goals native_decide
 
 /-- The squeeze of `β`: after the last position round's state `T`, `t`'s three words. -/
 def tailSq (o : ℕ) (σ : Val) (T : KeccakState) : E × Fs :=
@@ -530,7 +530,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
         subst hq
         exact ⟨locPt, hloc, by omega⟩)
   obtain ⟨⟨rs, hrsL, hrs, hent⟩, -⟩ := eqfT_holds (pt := .n (o + 1033)) (off := 0) (n := 5)
-    (count := 32) (b := sliceB (W + 17)) (by norm_num) (by norm_num) (by decide) (by decide)
+    (count := 32) (b := sliceB (W + 17)) (by norm_num) (by norm_num) (by native_decide) (by native_decide)
     (hEq (kret := fun _ ↦ True) trivial)
   have hrs5 : rs = locPt.take 5 := by
     apply List.ext_getElem (by simp [hrsL, hlocL])

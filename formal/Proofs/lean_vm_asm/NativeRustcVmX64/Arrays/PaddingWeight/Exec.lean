@@ -51,19 +51,19 @@ sym_block run_b4 := exec b4 mid
 sym_block run_b5 := exec b5 mid
 sym_block run_b6 := exec b6 mid
 
-public theorem b0_entry : EntryFacts (after b0 entryS) := by decide +kernel
-public theorem b1_entry : EntryFacts (after b1 (after b0 entryS)) := by decide +kernel
+public theorem b0_entry : EntryFacts (after b0 entryS) := by native_decide
+public theorem b1_entry : EntryFacts (after b1 (after b0 entryS)) := by native_decide
 
-public theorem b2_call : CallFacts coordS (after b2 coordS) := by decide +kernel
-public theorem b3_call : CallFacts mid (after b3 mid) := by decide +kernel
-public theorem b5_call : CallFacts mid (after b5 mid) := by decide +kernel
+public theorem b2_call : CallFacts coordS (after b2 coordS) := by native_decide
+public theorem b3_call : CallFacts mid (after b3 mid) := by native_decide
+public theorem b5_call : CallFacts mid (after b5 mid) := by native_decide
 
 public theorem b4_frame : keepsRegs mid (after b4 mid) (.rsp :: freeRegs slots) = true ∧
-    LocalWrites (after b4 mid) := by decide +kernel
+    LocalWrites (after b4 mid) := by native_decide
 
 public theorem b6_exit : restores slots 192 (after b6 mid) = true ∧ (after b6 mid).mem = [] := by
-  decide +kernel
+  native_decide
 
-public theorem slots_ok : ∀ p ∈ slots, 144 ≤ p.1 ∧ p.1 + 8 ≤ 192 := by decide
+public theorem slots_ok : ∀ p ∈ slots, 144 ≤ p.1 ∧ p.1 + 8 ≤ 192 := by native_decide
 
 end NativeRustcVmX64.Arrays.PaddingWeight

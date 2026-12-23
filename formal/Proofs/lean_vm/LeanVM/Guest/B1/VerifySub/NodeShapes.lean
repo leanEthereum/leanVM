@@ -141,7 +141,7 @@ noncomputable def vsShapeOk : Bool :=
     stmtAt l (pos% «verify_sub» "sumcheck_target") vsOsS &&
     Arm.noWitBlockG j G (l.drop (pos% «verify_sub» "sumcheck_target" + 1))
 
-theorem vsShape_ok : vsShapeOk = true := by decide +kernel
+theorem vsShape_ok : vsShapeOk = true := by native_decide
 
 /-- `certify_placement`'s group order hint. -/
 def cpOrdA : Atom := .hint (.witness "col_group_order" (.heap (.n (val% «certify_placement» "group_order")) 0 (guest_const% N_COL_GROUPS)))
@@ -153,7 +153,7 @@ noncomputable def cpShapeOk : Bool :=
   let G := Arm.nwBits (Data.calleesJ j)
   segOk j G l 0 138 && stmtAt l 138 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 139)
 
-theorem cpShape_ok : cpShapeOk = true := by decide +kernel
+theorem cpShape_ok : cpShapeOk = true := by native_decide
 
 /-- `verify_tables`' block group order hint. -/
 def vtOrdA : Atom := .hint (.witness "block_group_order" (.heap (.n (val% «verify_tables» "group_order")) 0 nBlockGroups))
@@ -170,7 +170,7 @@ noncomputable def vtShapeOk : Bool :=
     stmtAt l (pos% «verify_tables» "g_zc_n") (.atom vtZcA) &&
     Arm.noWitBlockG j G (l.drop (pos% «verify_tables» "g_zc_n" + 1))
 
-theorem vtShape_ok : vtShapeOk = true := by decide +kernel
+theorem vtShape_ok : vtShapeOk = true := by native_decide
 
 end
 end LeanVM.Guest.B1.VerifySub

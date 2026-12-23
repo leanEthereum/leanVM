@@ -102,10 +102,10 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hcut : (e.load 1 24 8).toNat < 31 := by rw [hl, toNat_toUInt64' hmod]; exact hlt
   have hz : (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0)).eval e =
       w.alphas.size.toUInt64.toBitVec := by
-    rw [ite_ult (by exact hcut) (by decide)]
+    rw [ite_ult (by exact hcut) (by native_decide)]
     exact hl
   refine blk hp h b15_in_code (by simp [b15]) suffix_b15 hwf hm
-    (by decide +kernel) rfl (by decide) ho.fr hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
+    (by native_decide) rfl (by native_decide) ho.fr hpc fun st1 hm1 hpc1 hf1 _ ↦ ?_
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have h8 : st1.data.regs.X8.toNat = w.alphas.size := by
     change (st1.data.regs.getXReg .X8).toNat = _
@@ -122,7 +122,7 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have he := (input h).foldStart
     rw [BitVec.toNat_sub, UInt64.toNat_toBitVec, toNat_toUInt64' hmod]
     omega
-  have hr1 := ho.regs.block hm hm1 (by decide +kernel)
+  have hr1 := ho.regs.block hm hm1 (by native_decide)
   have hpc16 : st1.pc = Host.addrOf (k + b16Offset) := by
     simp only [PcOk] at hpc1
     have hnot : ((Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0)).eval e).ult
@@ -158,7 +158,7 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hsz : w.alphas.size ≤ stackCap := by simpa using ho.payload.state.alphas.1
     rw [h8]; unfold stackCap at hsz; omega
   refine blk hp h b16_in_code (by simp [b16]) suffix_b16 hwf hm
-    (by decide +kernel) rfl (by decide) ho.fr hpc fun st1 hm1 hpc1 hf1 hsF ↦ ?_
+    (by native_decide) rfl (by native_decide) ho.fr hpc fun st1 hm1 hpc1 hf1 hsF ↦ ?_
   have h0 : st1.data.regs.X0 = m0.regs.X1 := (UInt64.toBitVec_inj.mp (hm1.regs .X0 (.reg .X19) rfl)).trans ho.regs.index
   have h1 : st1.data.regs.X1.toBitVec = queryA m0 w := (hm1.regs .X1 (.reg .X24) rfl).trans ho.regs.query
   have h2 : st1.data.regs.X2.toNat = qs.size := (congrArg BitVec.toNat (hm1.regs .X2 (.reg .X23) rfl)).trans ho.regs.count
@@ -190,9 +190,9 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
       WordAt st1.data.dmem (loc m0 o) (UInt64.ofBitVec (x.eval (envF m0 st.data))) :=
     NativeRustcVmArm.Sumcheck.Match.wordAt_write hm1 (r := 0) (o := o) rfl ho
       (by rw [← after_eq suffix_b16]; exact he)
-  have wb := ww (o := 96) (x := .ptr 0 144) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
-  have ww' := ww (o := 104) (x := .ptr 0 168) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
-  have wl := ww (o := 112) (x := .ptr 0 24) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)
+  have wb := ww (o := 96) (x := .ptr 0 144) (by native_decide) (by rw [after_eq suffix_b16]; native_decide)
+  have ww' := ww (o := 104) (x := .ptr 0 168) (by native_decide) (by rw [after_eq suffix_b16]; native_decide)
+  have wl := ww (o := 112) (x := .ptr 0 24) (by native_decide) (by rw [after_eq suffix_b16]; native_decide)
   have hb : (eachRowEnv st1.data 0).toBitVec = loc m0 144 := by
     unfold eachRowEnv; rw [h6, off_zero, NativeRustcVm.wordOf_of_wordAt wb]; rfl
   have hw : (eachRowEnv st1.data 1).toBitVec = loc m0 168 := by
@@ -202,24 +202,24 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hzero : EWAt st1.data.dmem (loc m0 144) 0 := by
     rw [NativeRustcVm.ewAt_iff]
     simp only [loc, off, NativeRustcVm.addr_add_add]
-    exact ⟨ww (o := 144) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 152) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 160) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
+    exact ⟨ww (o := 144) (x := .lit 0) (by native_decide) (by rw [after_eq suffix_b16]; native_decide),
+      ww (o := 152) (x := .lit 0) (by native_decide) (by rw [after_eq suffix_b16]; native_decide),
+      ww (o := 160) (x := .lit 0) (by native_decide) (by rw [after_eq suffix_b16]; native_decide)⟩
   have hone : EWAt st1.data.dmem (loc m0 168) 1 := by
     rw [NativeRustcVm.ewAt_iff]
     simp only [loc, off, NativeRustcVm.addr_add_add]
-    exact ⟨ww (o := 168) (x := .lit 1) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 176) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel),
-      ww (o := 184) (x := .lit 0) (by decide) (by rw [after_eq suffix_b16]; decide +kernel)⟩
+    exact ⟨ww (o := 168) (x := .lit 1) (by native_decide) (by rw [after_eq suffix_b16]; native_decide),
+      ww (o := 176) (x := .lit 0) (by native_decide) (by rw [after_eq suffix_b16]; native_decide),
+      ww (o := 184) (x := .lit 0) (by native_decide) (by rw [after_eq suffix_b16]; native_decide)⟩
   have hs := hm1.sameOutside hwf
   have hmW : ∀ q, Written (envF m0 st.data) (after b16 fS) q → InRange (loc m0 96) 96 q := by
     intro q hq
     have hW : ∀ w ∈ (after b16 fS).mem, w.r = 0 ∧ 96 ≤ w.off ∧ w.off + w.n ≤ 192 := by
-      rw [after_eq suffix_b16]; decide +kernel
+      rw [after_eq suffix_b16]; native_decide
     have hb0 : (envF m0 st.data).regions[0]? = some (base m0 272, 272) := rfl
     have hB := NativeRustcVmArm.Sumcheck.Written.toNat hb0 hW hq
     rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 96 + 96 ≤ 272)),
-      loc_toNat (hN8 h) (by decide)]
+      loc_toNat (hN8 h) (by native_decide)]
     rw [base_toNat (hN8 h)] at hB
     omega
   have hstack : ∀ q, Written (envF m0 st.data) (after b16 fS) q →
@@ -227,31 +227,31 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     fun q hq ↦ suffixLocal h (by decide : 96 + 96 ≤ 272) (hmW q hq)
   have ht := ho.ts.frame (hm1.kept hwf) (fun q hq ↦ stackAway h (hstack q hq)) hs
   have hpay := payload_keep h hs (fun q hq ↦ .inl (hstack q hq)) ho.payload
-  have hV := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 96 + 96 ≤ 272) (by decide : 0 + 24 ≤ 272)
-    (by decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.ood
-  have hL := localEW_keep h ho.fr (N := 0) (by decide) (by decide : 96 + 96 ≤ 272) (by decide : 24 + 24 ≤ 272)
-    (by decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.lambda
+  have hV := localEW_keep h ho.fr (N := 0) (by native_decide) (by decide : 96 + 96 ≤ 272) (by decide : 0 + 24 ≤ 272)
+    (by native_decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.ood
+  have hL := localEW_keep h ho.fr (N := 0) (by native_decide) (by decide : 96 + 96 ≤ 272) (by decide : 24 + 24 ≤ 272)
+    (by native_decide) hs (fun q hq ↦ .inr (.inl (hmW q hq))) ho.lambda
   have hsa : Same st.data.dmem st1.data.dmem a.addr a.size :=
     Same.of_sameOutside hs fun i hi hq ↦ (stackAway h (hstack _ hq)).2
       (NativeRustcVm.inRange_add hi (Nat.le_trans (Nat.le_add_left _ _) c.fp.2.1.2))
   have hsm : Same st.data.dmem st1.data.dmem (merkleA m0) (8 * queryCap) :=
-    Same.of_sameOutside hs fun i hi hq ↦ merkleAway h (hstack _ hq) (NativeRustcVm.inRange_add hi (by decide))
+    Same.of_sameOutside hs fun i hi hq ↦ merkleAway h (hstack _ hq) (NativeRustcVm.inRange_add hi (by native_decide))
   have hor : Same st.data.dmem st1.data.dmem (loc m0 48) rowsBytes := by
     refine Same.of_sameOutside hs fun i hi hq ↦ ?_
     have h48 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 48 + rowsBytes ≤ 272)
     have h96 := NativeRustcVm.NoWrap.sub (frNoWrap h) (by decide : 96 + 96 ≤ 272)
-    exact NativeRustcVm.Apart.not_inRange (localApart h (by decide) (by decide) (by decide)) h48 h96
-      (NativeRustcVm.inRange_add hi (by decide)) (hmW _ hq)
+    exact NativeRustcVm.Apart.not_inRange (localApart h (by native_decide) (by native_decide) (by native_decide)) h48 h96
+      (NativeRustcVm.inRange_add hi (by native_decide)) (hmW _ hq)
   have hrAgree : Agree st.data.dmem st1.data.dmem (loc m0 48) rowsBytes (fun _ ↦ False) :=
     fun j hj _ ↦ hor j hj
   have hrows := rowsAt_move ho.rows (fun i hi u hw ↦ by
     have hlen : 8 * i + 8 ≤ rowsBytes := by unfold rowsBytes; omega
     exact wordAt_of_agree (agree_sub hrAgree hlen (fun _ _ ↦ id)) le_rfl hw) hsa hsm
-  have hle : 272 + eachRowNextStack ≤ nextLevelStack := by decide
+  have hle : 272 + eachRowNextStack ≤ nextLevelStack := by native_decide
   have hqs : qs.size ≤ queryCap := by simpa using hpay.queries.1
   have hqi := queryIn h hqs
   have hai := alphaIn h (input h).state
-  have hmi := whirIn_sub (pIn h) (o := merkleOff) (k := 8 * queryCap) (by decide)
+  have hmi := whirIn_sub (pIn h) (o := merkleOff) (k := 8 * queryCap) (by native_decide)
   have hdi := decIn h
   have hazard {o : Nat} (hlo : 120 ≤ o) (hhi : o + 24 ≤ 272) : ∀ r ∈
       ([⟨loc m0 24, 24⟩, ⟨loc m0 96, 24⟩, ⟨loc m0 48, rowsBytes⟩,
@@ -272,18 +272,18 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hpre : EachRowNextPre a (merkleA m0) rws st1.data := by
     unfold EachRowNextPre
     rw [hb, hw, hl]
-    refine ⟨?_, locIn h hf1 hle (by decide), locIn h hf1 hle (by decide), locIn h hf1 hle (by decide),
-      localApart h (by decide) (by decide) (by decide), hzero, hone, ?_⟩
+    refine ⟨?_, locIn h hf1 hle (by native_decide), locIn h hf1 hle (by native_decide), locIn h hf1 hle (by native_decide),
+      localApart h (by native_decide) (by native_decide) (by native_decide), hzero, hone, ?_⟩
     · unfold EachRowIn SliceOk
       rw [h1, h2, h3, h4, h5', h6]
-      exact ⟨c.stackOk hf1 hle, hrows, locIn h hf1 hle (by decide), whirIn' h hf1 hle hdi,
-        whirIn' h hf1 hle hmi, whirIn' h hf1 hle hqi, whirIn' h hf1 hle hai, locIn h hf1 hle (by decide)⟩
+      exact ⟨c.stackOk hf1 hle, hrows, locIn h hf1 hle (by native_decide), whirIn' h hf1 hle hdi,
+        whirIn' h hf1 hle hmi, whirIn' h hf1 hle hqi, whirIn' h hf1 hle hai, locIn h hf1 hle (by native_decide)⟩
     · rw [h1, h2, h3, h4, h5', h6]
       intro b hb r hr
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl
-      · exact hazard (by decide) (by decide) r hr
-      · exact hazard (by decide) (by decide) r hr
+      · exact hazard (by native_decide) (by native_decide) r hr
+      · exact hazard (by native_decide) (by native_decide) r hr
   have hqueries : wordSlice st1.data st1.data.regs.X1.toBitVec st1.data.regs.X2.toNat = qs := by
     unfold wordSlice
     rw [h1, h2, ← Array.length_toList, NativeRustcVm.wordsOf_of_wordsAt (queryBuf_words hpay.queries), Array.toArray_toList]

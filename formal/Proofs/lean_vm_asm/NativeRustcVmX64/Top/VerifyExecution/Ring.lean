@@ -45,8 +45,8 @@ theorem callRing (hp : Placed code k)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkRing (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs kp ks).run s)) st := by
-  have hN : ringSwitchStack ≤ 17568 := by decide
-  refine callBlock hp g h b16_in_code (by simp [b16]) exit_b16 ok_b16.1 (by decide) (by decide) hpc
+  have hN : ringSwitchStack ≤ 17568 := by native_decide
+  refine callBlock hp g h b16_in_code (by simp [b16]) exit_b16 ok_b16.1 (by native_decide) (by native_decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hrdi, hrsi, hrdx, hr14, hkeep⟩ := ok_b16
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
@@ -56,9 +56,9 @@ theorem callRing (hp : Placed code k)
   have hkept : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r := by
     simp only [List.all_eq_true, beq_iff_eq] at hkeep
     exact fun r hr ↦ hm1.regs r _ (hkeep r hr)
-  have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
+  have hts1 := g.keepT hts hk1 hs1 (by native_decide) (by native_decide)
   have hko1 := NativeRustcVm.Top.KeccakOutAt.of_same hko
-    (g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) (by decide) (Or.inr (Nat.zero_le _)))
+    (g.keep (hs1.mono fun _ hq ↦ hq.chg) (by native_decide) (by native_decide) (Or.inr (Nat.zero_le _)))
   obtain ⟨-, hks, hksE⟩ := hko1
   have hslice : NativeRustcVm.KeccakGkr.off (off (reg m0 .r8) workKeccakOff) slicesOff =
       off (reg m0 .r8) (workKeccakOff + NativeRustcVm.KeccakGkr.slicesOff) := off_off _ _ _
@@ -72,20 +72,20 @@ theorem callRing (hp : Placed code k)
     refine ⟨hC.stackOk g hN, hC.rcAt g hN, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [eRdi]; exact hts1
     · rw [eRdi]; exact hC.tstateOk g hN
-    · rw [eRdi, eRdx]; exact hC.outOk g (by decide) (by decide) hN
-    · rw [eRsi]; exact ⟨hC.readable g (by decide) (by decide), hC.offStack g (by decide) (by decide) hN⟩
-    · rw [eRsi, eRdi]; exact g.apartWT (by decide) (by decide)
-    · rw [eRsi, eRdx]; exact g.apartW (by decide) (by decide) (Or.inl (by decide))
+    · rw [eRdi, eRdx]; exact hC.outOk g (by native_decide) (by native_decide) hN
+    · rw [eRsi]; exact ⟨hC.readable g (by native_decide) (by native_decide), hC.offStack g (by native_decide) (by native_decide) hN⟩
+    · rw [eRsi, eRdi]; exact g.apartWT (by native_decide) (by native_decide)
+    · rw [eRsi, eRdx]; exact g.apartW (by native_decide) (by native_decide) (Or.inl (by native_decide))
     · rw [eRdi, eRdx, eRsi]
-      apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by decide)
+      apply GotAt.symbols (symbols := ["memcpy", "memset"]) (hs := by native_decide)
       apply hC.got g hN
       intro r hr
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl
       · exact covT
       · exact covA
-      · exact g.covW (by decide) (by decide)
-      · exact g.covW (by decide) (by decide)
+      · exact g.covW (by native_decide) (by native_decide)
+      · exact g.covW (by native_decide) (by native_decide)
       · exact covRc
   refine call_then hpc1 (hrs a s) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨⟨target, coeffs, s', hr, hring, hts'⟩, hch, hsv⟩ := hpost
@@ -95,21 +95,21 @@ theorem callRing (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow st1.data ringSwitchStack) ringSwitchStack q) →
       Chg m0 40 workRingOff workScalesOff q := by
     rintro q (hq | hq | hq)
-    · have hq' := g.inW (by decide) (by decide) hq
-      have hb : workRingOff + ringWBytes ≤ workScalesOff := by decide
+    · have hq' := g.inW (by native_decide) (by native_decide) hq
+      have hb : workRingOff + ringWBytes ≤ workScalesOff := by native_decide
       exact Or.inl (Or.inr (by omega))
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq 40 workRingOff workScalesOff
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
-  have h2 := hC.ret g hsv hrsp2 hch' (by decide) (by decide) hR
+  have h2 := hC.ret g hsv hrsp2 hch' (by native_decide) (by native_decide) hR
   have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workRingOff workScalesOff) :=
-    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
-  have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
-  have hb2 := hbus.of_same (g.keep hs2 (by decide) (by decide +kernel) (by decide +kernel))
-  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
-  have hko2 := NativeRustcVm.Top.KeccakOutAt.of_same hko (g.keep hs2 (by decide) (by decide) (by decide))
-  have hcs2 := NativeRustcVm.Tables.ClaimsWAt.of_same hcs (g.keep hs2 (by decide) (by decide) (by decide))
-  have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by decide) (by decide) (by decide))
+    (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by native_decide) (by native_decide) hq
+  have hn2 := g.keepFrame hs2 (by native_decide) (by native_decide) (by native_decide) hn
+  have hb2 := hbus.of_same (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hko2 := NativeRustcVm.Top.KeccakOutAt.of_same hko (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hcs2 := NativeRustcVm.Tables.ClaimsWAt.of_same hcs (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
+  have hood2 := NativeRustcVm.Top.OodAt.of_same hood (g.keep hs2 (by native_decide) (by native_decide) (by native_decide))
   rw [walkRing, run_bind_eq, hr, Option.bind_some]
   have hroot : s'.roots = s.roots := (ringSwitch_roots ks).keeps _ _ _ hr
   obtain ⟨z, hz, ho⟩ := hood2

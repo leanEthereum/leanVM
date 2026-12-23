@@ -44,7 +44,7 @@ theorem leNat_take (b : List UInt8) (m : Nat) : leNat (b.take m) = leNat b % 256
     rw [hl] at this
     rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt this]
   · rw [List.take_of_length_le (by omega), Nat.mod_eq_of_lt
-      (lt_of_lt_of_le (leNat_lt b) (Nat.pow_le_pow_right (by decide) (by omega)))]
+      (lt_of_lt_of_le (leNat_lt b) (Nat.pow_le_pow_right (by native_decide) (by omega)))]
 
 /-- The number of the bytes after the first `k`: the number divided by `256^k`. -/
 theorem leNat_drop (b : List UInt8) {k : Nat} (hk : k ≤ b.length) :

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.NativeRustcVmArm.Code.Vm
+public meta import Bridge.NativeRustcVmArm.Code.Vm
 public meta import Bridge.RustcIngest.Arm
 
 /-!

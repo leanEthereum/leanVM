@@ -41,7 +41,7 @@ private theorem enter (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
   have hm : Match env mid s.data := h.fr.body.mid_match
   refine exec_at (place hp b7_in_code) run_enter hwf (by intro l h; cases h) hpc hm fun t ht hpt ↦ ?_
   have hW : ∀ q, Written env (after b7 mid) q → (fb m).toNat + 80 ≤ q.toNat ∧ q.toNat < (fb m).toNat + 88 :=
-    fun _ hq ↦ written_window (r := 0) (o := 80) (n := 8) rfl hq (by decide)
+    fun _ hq ↦ written_window (r := 0) (o := 80) (n := 8) rfl hq (by native_decide)
   have hb := body_of_effect hS ho h.fr.body ht hwf rfl (Match.reg_eq hm ht (r := .rsp) rfl rfl)
     fun q hq ↦ by
       have he := hW q (by rwa [after_eq run_enter])
@@ -58,7 +58,7 @@ private theorem enter (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
   have hout : ewOf t.data.dmem (out m) = (ents m)[i] := by
     rw [← NativeRustcVm.ewOf_of_ewAt hv]
     have hbnd : Apart (atOff (fb m) 0) 1768 (out m) 24 :=
-      frame_off hS (by decide) (by decide) ho.2
+      frame_off hS (by native_decide) (by native_decide) ho.2
     simp only [atOff, add_ofNat_zero] at hbnd
     unfold Apart at hbnd
     refine NativeRustcVm.ewOf_congr fun j hj ↦ ht.get?_mem0 hwf fun hw ↦ ?_
@@ -71,7 +71,7 @@ private theorem enter (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
     intro x hx
     have he := List.mem_singleton.mp hx
     subst x
-    have hv := val_of_write ht (r := 0) (o := 80) rfl (by decide)
+    have hv := val_of_write ht (r := 0) (o := 80) rfl (by native_decide)
       (by decide : stored _ _ _ (.bin .add .W64 (.reg .rdi) (.lit 1)))
     rw [eval_add, eval_reg, Env.ofMachine_regs, eval_lit,
       show s.data.regs.get64 .rdi = _ from h.rdi, ← BitVec.ofNat_add] at hv
@@ -103,7 +103,7 @@ private theorem outer (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
     hpc (match_nil _) fun t ht hpt ↦ ?_
   have htmem : t.data.dmem = s.data.dmem := ht.dmem_eq (Env.wf_nil _) rfl
   have htreg := regs_eq_of (match_nil s.data) ht
-    (rs := [.rbx, .r12, .rdi, .rdx, .rcx, .r8, .r9, .r14, .r15]) (by decide)
+    (rs := [.rbx, .r12, .rdi, .rdx, .rcx, .r8, .r9, .r14, .r15]) (by native_decide)
   have htb := body_nowrite hS ho hO.fr.body ht (Env.wf_nil _) rfl
     (Match.reg_eq (match_nil _) ht (r := .rsp) rfl rfl) rfl
   have hpt' : t.pc = Host.addrOf (p + b4Offset) := ((pc_cond hpt).2 (by
@@ -113,11 +113,11 @@ private theorem outer (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
       show (low .W64 (BitVec.ofNat 64 i)).ult (low .W64 (reg m .rcx)) = true
       rw [low_W64, low_W64]
       exact BitVec.ult_iff_lt.mpr (BitVec.lt_def.mpr (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hin]; exact hi))
-    rw [hlt]; decide)).trans (by rw [Nat.add_assoc, b3_next])
+    rw [hlt]; native_decide)).trans (by rw [Nat.add_assoc, b3_next])
   let env := copyEnv m t.data i
   have h0 := out_read ho htb.kept
   have h1 := elem_mapped hM.1 htb.kept hi
-  have hap := apart_piece hA hM.1.2 (o := 24 * i) (w := 24) (by omega) (by decide)
+  have hap := apart_piece hA hM.1.2 (o := 24 * i) (w := 24) (by omega) (by native_decide)
   have hwf : env.WF := Env.wf_of ⟨h0, h1, trivial⟩ (List.pairwise_pair.mpr hap)
   have hrdi := (htreg .rdi (by simp)).trans hO.rdi
   have hrdx := (htreg .rdx (by simp)).trans hO.rdx
@@ -133,13 +133,13 @@ private theorem outer (hp : Placed code p) {m : MachineData} {i : Nat} {s : Mach
       simp, trivial⟩
   refine exec_at (place hp b4_in_code) run_copy hwf (by intro l h; cases h) hpt' hm fun u hu hpu ↦ ?_
   have hsame : ∀ j < 1768, u.data.dmem.get? (atOff (fb m) j) = s.data.dmem.get? (atOff (fb m) j) :=
-    fun j hj ↦ by rw [out_frame_keep (r := 0) hS ho hu hwf rfl rfl (by decide) hj, htmem]
-  have hub := body_out (r := 0) hS ho htb hu hwf rfl (Match.reg_eq hm hu (r := .rsp) rfl rfl) rfl (by decide)
-  have hreg := regs_eq_of hm hu (rs := [.rbx, .r12, .rdi, .rdx, .r8, .r9, .r14, .r15]) (by decide)
+    fun j hj ↦ by rw [out_frame_keep (r := 0) hS ho hu hwf rfl rfl (by native_decide) hj, htmem]
+  have hub := body_out (r := 0) hS ho htb hu hwf rfl (Match.reg_eq hm hu (r := .rsp) rfl rfl) rfl (by native_decide)
+  have hreg := regs_eq_of hm hu (rs := [.rbx, .r12, .rdi, .rdx, .r8, .r9, .r14, .r15]) (by native_decide)
   have hpend := pend_keep (m := m) (d := s.data.dmem) (d' := u.data.dmem) fun j hl hh ↦ hsame j (by omega)
   have hargs : ValsAt u.data.dmem (fb m) (argVals m) := args_keep hO.fr.args fun j hl hh ↦ hsame j (by omega)
   have hflags : FlagsOk u.data.dmem m := fun j hj ↦ by rw [hsame (112 + j) (by omega)]; exact hO.fr.flags j hj
-  have huval := copy_value hu (r := 0) (r' := 1) rfl rfl (by decide) (by decide) (by decide)
+  have huval := copy_value hu (r := 0) (r' := 1) rfl rfl (by native_decide) (by native_decide) (by native_decide)
   have helem := elem_of_apart htb.same hS hM.1.2 hM.2 (apart_symm hA) ho.1.2 hi
   change EWAt u.data.dmem (out m) (ewOf t.data.dmem (reg m .rdx + BitVec.ofNat 64 (24 * i))) at huval
   rw [helem] at huval

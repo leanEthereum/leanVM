@@ -46,7 +46,7 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
   have nv : ((valsOf ev i).size.toUInt64).toBitVec.toNat = (valsOf ev i).size :=
     toNat_toUInt64 (by omega)
   have cv : CmpOp.ult.apply .W64 (valsOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 138) = true := by
-    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
+    rw [cmp_ult_lit _ _ (by native_decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
   refine ⟨?_, ?_⟩
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
@@ -77,7 +77,7 @@ private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
   have nv : ((ptOf ev i).size.toUInt64).toBitVec.toNat = (ptOf ev i).size :=
     toNat_toUInt64 (by omega)
   have cv : CmpOp.ult.apply .W64 (ptOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 31) = true := by
-    rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
+    rw [cmp_ult_lit _ _ (by native_decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
   refine ⟨?_, ?_⟩
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
@@ -227,8 +227,8 @@ theorem entry (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0)
       rw [pre_zero, show ([] : List ColumnClaimW).toArray = #[] from rfl, Array.append_empty]
       exact ClaimsWAt.of_same hcs (same_fr hf0 hS hcR.2 hcO)⟩
   rw [Nat.add_assoc, w.len] at hpc
-  exact take_count hev (by decide) hm' hs hh hpc (hp.label (j := b8Offset) label_6_at) hempty
-    (fun hn ha hb ↦ point_step (point0 hp) hpre (by decide) hh hx20 ha hb (hmore · hn))
+  exact take_count hev (by native_decide) hm' hs hh hpc (hp.label (j := b8Offset) label_6_at) hempty
+    (fun hn ha hb ↦ point_step (point0 hp) hpre (by native_decide) hh hx20 ha hb (hmore · hn))
 
 /-- The shared epilogue keeps X0 and restores the frame. -/
 theorem exit (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
@@ -242,7 +242,7 @@ theorem exit (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : Ma
   have hm := Bus.match_frame hS F_le rfl hf.sp
   refine exec_then (b49_in_code.trans hp.1 (by simp [b49])) run_b49 hwf hm (fun st hm' hpc ↦ ?_)
   have hok : exitOk (Bus.after b49 sF) 80 slots keep = true ∧ (Bus.after b49 sF).mem = [] ∧
-      (Bus.after b49 sF).reg .X0 = some (.reg .X0) := by rw [Bus.after_eq run_b49]; decide
+      (Bus.after b49 sF).reg .X0 = some (.reg .X0) := by rw [Bus.after_eq run_b49]; native_decide
   have hm'' : Match (Env.ofMachine m [(base m0 80, 80)]) (Bus.after b49 sF) st.data := by
     rw [Bus.after_eq run_b49]; exact hm'
   obtain ⟨hret, hsv⟩ := hf.exit hm'' hwf hok.1
@@ -258,10 +258,10 @@ theorem exit (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : Ma
 theorem success (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0) {m : MachineData}
     (hf : InFrame m0 m) (hc : ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ tableColumnClaims ev)) :
     Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b48Offset)⟩ := by
-  let w : Window k b48Offset b49Offset sF .fall := Window.ofRun hp b48_in_code (by decide) run_b48 (by decide)
+  let w : Window k b48Offset b49Offset sF .fall := Window.ofRun hp b48_in_code (by native_decide) run_b48 (by native_decide)
   have hok : Quiet w.result ∧ Preserves sF w.result keep ∧ w.result.reg .X0 = some (.lit 1) := by
     simp only [w, Window.result, Window.ofRun, Bus.after_eq run_b48]
-    decide
+    native_decide
   refine w.runRegs hpre.1 hf hok.1 hok.2.1 (fun st hf' hd hm hpc ↦ ?_)
   have hfit : cs.size + (tableColumnClaims ev).size ≤ claimCap := by simpa using hc.len_le
   have h0 : st.data.regs.X0 = okWord (decide (cs.size + (tableColumnClaims ev).size ≤ claimCap)) := by

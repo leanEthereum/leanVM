@@ -117,9 +117,9 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
   have k2 : σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ (vtSizesP lm τ).getD 2 0 := by
     have e0 : σv (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using hkb 0 (by norm_num)
     rw [vt_mulAt hl (pos% «verify_tables» "kappa_g@2") (d := val% «verify_tables» "kappa_g@2") (x := val% «verify_tables» "kb[0]")
-        (y := val% «verify_tables» "kappa_g@2~0") (by decide) (by decide)
-        (by decide +kernel), vt_constAt hl (pos% «verify_tables» "kappa_g@2~0") (d := .n (val% «verify_tables» "kappa_g@2~0")) (e := word 524288 0)
-        (by decide +kernel), show (524288 : ℕ) = 2 ^ 19 by norm_num,
+        (y := val% «verify_tables» "kappa_g@2~0") (by native_decide) (by native_decide)
+        (by native_decide), vt_constAt hl (pos% «verify_tables» "kappa_g@2~0") (d := .n (val% «verify_tables» "kappa_g@2~0")) (e := word 524288 0)
+        (by native_decide), show (524288 : ℕ) = 2 ^ 19 by norm_num,
       word_two_pow (by norm_num), e0, one_mul]
     rfl
   have f0 := vtc_fwblock (wo := wo) hl vtFw0_check (by norm_num) (by norm_num) hmu hml hz1

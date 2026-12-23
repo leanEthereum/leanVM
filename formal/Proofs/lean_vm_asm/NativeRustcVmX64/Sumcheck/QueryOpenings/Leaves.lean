@@ -208,19 +208,19 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
         rcases hy with rfl | rfl
         · rw [hrdi1]
           exact got_apart_frame (pre_got hpre) (pre_stack hpre) hl (F := 208) (ob := 128)
-            (len := 32) (by decide) (by decide)
+            (len := 32) (by native_decide) (by native_decide)
         · exact ((pre_got hpre).1 l hl).2.2.2 _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
   refine call_then hpc1 (hleaf _ _ _) hPre fun st2 hpc2 hrsp2 hpost ↦ ?_
   simp only [Keccak256WordsLeafPost, hrdi1, hr81, toNat_ofNat' (show j < 2 ^ 64 by omega)]
     at hpost
   obtain ⟨hdig, hso2, hsv2⟩ := hpost
   have hcb := fun (q : BitVec 64) (hq : NativeRustcVm.InRange (stackBelow st1.data keccak256WordsLeafStack)
-      keccak256WordsLeafStack q) ↦ callee_below L hf1 (Nc := keccak256WordsLeafStack) (by decide) hq
+      keccak256WordsLeafStack q) ↦ callee_below L hf1 (Nc := keccak256WordsLeafStack) (by native_decide) hq
   have hoR : ∀ q, NativeRustcVm.InRange (off (fQ m0) 128) 32 q →
       (rspOf m0).toNat - 80 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 48 := fun q hq ↦ by
     rw [inR (by rw [fQ_off L (by omega)]; omega), fQ_off L (by omega)] at hq; omega
   have hf2 : QF m0 8 st2.data :=
-    QF.call L hf1 (Nc := keccak256WordsLeafStack) (by decide) hsv2 hrsp2
+    QF.call L hf1 (Nc := keccak256WordsLeafStack) (by native_decide) hsv2 hrsp2
       (R := NativeRustcVm.InRange (off (fQ m0) 128) 32) (fun q hq ↦ by
         have := hoR q hq
         exact ⟨(chg_iff L).mpr (Or.inr (Or.inr (Or.inr (by omega)))), by omega⟩) hso2

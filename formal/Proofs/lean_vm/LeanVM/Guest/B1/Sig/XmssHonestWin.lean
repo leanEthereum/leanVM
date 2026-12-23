@@ -252,7 +252,7 @@ theorem xh_dg23 (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
     (xDg2).eval ρ = cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0 ∧
       (xDg3).eval ρ = cellOf h.l1 (h.rt + 2 ^ 32 * 1701581312) := by
   have e34 : ρ (.h 3) + word (2 ^ 32) 0 * ρ (.h 4) = word (h.p 3 + 2 ^ 32 * h.p 4) 0 :=
-    hw.pack_p ho (i := 3) (j := 4) (by decide) (by decide)
+    hw.pack_p ho (i := 3) (j := 4) (by native_decide) (by native_decide)
   have hf : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by
     rw [← word_eq_wordN (by norm_num)]
     norm_num
@@ -275,7 +275,7 @@ theorem xh_root (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
   have hrt := ho.rt
   have hb : h.rt + 2 ^ 32 * 1701581312 < 2 ^ 64 := by omega
   have hb0 : h.p 3 + 2 ^ 32 * h.p 4 < 2 ^ 64 := by
-    have := p 3 (by decide); have := p 4 (by decide); omega
+    have := p 3 (by native_decide); have := p 4 (by native_decide); omega
   have hc : cellsBytes [cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * 1701581312)] =
       leBytes (h.p 3 + 2 ^ 32 * h.p 4) 8 ++ (h.rootBytes ++ leBytes 1701581312 4) := by
     simp only [cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf hb0 ho.l0, cellBytes_cellOf ho.l1 hb,

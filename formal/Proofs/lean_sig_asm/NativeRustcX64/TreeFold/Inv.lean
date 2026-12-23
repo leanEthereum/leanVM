@@ -203,10 +203,10 @@ theorem Inv.mono {m0 m m' : MachineData} {z w w' : Nat} {cur : List UInt8} (g : 
   pushes p hp := by
     have hle : p.1 + 8 ≤ 592 := by
       simp only [pushSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     have h1 : 544 ≤ p.1 := by
       simp only [pushSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     refine bytesAt_mono (h.pushes p hp) fun i hi => hd _ ?_
     simp only [List.length_map, List.length_range] at hi
     unfold InvSlot
@@ -262,10 +262,10 @@ theorem Inv.mono2 {m0 m m' : MachineData} {z z' w w' : Nat} {cur cur' : List UIn
   pushes p hp := by
     have hle : p.1 + 8 ≤ 592 := by
       simp only [pushSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     have h1 : 544 ≤ p.1 := by
       simp only [pushSlots, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> native_decide
     refine bytesAt_mono (h.pushes p hp) fun i hi => hd _ ?_ ?_
     · simp only [List.length_map, List.length_range] at hi
       unfold InvSlot

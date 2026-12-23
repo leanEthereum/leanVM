@@ -164,7 +164,7 @@ theorem fit_end {m : MachineData} (h : (P m (n m)).2 < 2 ^ 64) : OffsetsFit (siz
   have h1 := le_sum_of_mem (List.mem_map_of_mem (f := (2 ^ ·)) (Array.mem_toList_iff.mpr hs))
   rw [ht] at h1
   by_contra hc
-  have := Nat.pow_le_pow_right (show 0 < 2 by decide) (Nat.le_of_not_lt hc)
+  have := Nat.pow_le_pow_right (show 0 < 2 by native_decide) (Nat.le_of_not_lt hc)
   omega
 
 /-- `P`'s sum after `j` blocks is at most the total. -/

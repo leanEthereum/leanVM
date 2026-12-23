@@ -66,17 +66,17 @@ theorem finish (hp : Placed code k)
     (b23_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b23 (fun _ _ ↦ rfl) hpc hL.b
     (match0 hL.b) hok fun st1 hm1 hpc1 hb1 ↦ ?_
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b23Offset + b23.length)).toBitVec)
-    hL.b hst (by decide)
+    hL.b hst (by native_decide)
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
       (NativeRustcVm.InRange (stackBelow m0 928) 8) :=
-    sameOutside_low hwf1 hm1 (r := 0) rfl (by decide) hw23
+    sameOutside_low hwf1 hm1 (r := 0) rfl (by native_decide) hw23
   have hout1 := hL.out.keep hcap hno hs1 fun q h hr ↦
-    R_not_frame hst hoff hno hr (inRange_mono h (by decide))
+    R_not_frame hst hoff hno hr (inRange_mono h (by native_decide))
   have hrdi : (reg st1.data .rdi).toNat = (P m0 (n m0)).2 - 1 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs .rdi _ hdi]
     exact satsub_eval _ hL.rdx
-  refine call_then hpc1 hbl (hb1.stackOk hst (by decide)) fun st2 hpc2 hrsp2 hpost ↦ ?_
+  refine call_then hpc1 hbl (hb1.stackOk hst (by native_decide)) fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hax2, hso2, hsv2⟩ := hpost
   rw [show bitLengthStack = 0 from rfl] at hso2
   have hb2 : B m0 8 st2.data := hb1.call hsv2 hrsp2 hso2 (fun _ h ↦ absurd h not_inRange_zero')
@@ -86,7 +86,7 @@ theorem finish (hp : Placed code k)
   refine step0 hst (b24_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b24 nofun
     (hpc2.trans rfl) hb2 hok24 hmem24 fun st3 hm3 hpc3 hb3 hd3 ↦ ?_
   obtain ⟨hok25, hmem25, hK25⟩ := ok_b25
-  refine hb3.done hst (by decide) (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b25
+  refine hb3.done hst (by native_decide) (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b25
     hpc3 (match0 hb3) hok25 hmem25 fun st4 hm4 hpc4 hrsp4 hsv4 hd4 ↦
       ⟨hpc4, hrsp4, ?_, fun q hq ↦ by rw [hd4]; exact hb3.same q hq, hsv4⟩
   have hfit : n m0 ≤ cap m0 ∧ OffsetsFit (sizes m0) :=

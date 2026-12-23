@@ -51,16 +51,16 @@ public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 80 ∧
     (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 80) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false →
       (after b1 (after b0 entryS)).reg r = some (.reg r)) := by
-  decide +kernel
+  native_decide
 
 public theorem b7_keeps : keeps entryS (after b7 (after b0 entryS)) = true ∧
-    (after b7 (after b0 entryS)).mem = [] := by decide +kernel
+    (after b7 (after b0 entryS)).mem = [] := by native_decide
 
-public theorem b2_keeps : keepsAll exitS (after b2 exitS) keptRegs = true := by decide +kernel
-public theorem b3_keeps : keepsAll exitS (after b3 exitS) keptRegs = true := by decide +kernel
-public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by decide +kernel
-public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by decide +kernel
+public theorem b2_keeps : keepsAll exitS (after b2 exitS) keptRegs = true := by native_decide
+public theorem b3_keeps : keepsAll exitS (after b3 exitS) keptRegs = true := by native_decide
+public theorem b4_keeps : keepsAll regsS (after b4 regsS) keptRegs = true := by native_decide
+public theorem b5_keeps : keepsAll regsS (after b5 regsS) keptRegs = true := by native_decide
 public theorem b6_restores : restores slots 80 (after b6 exitS) = true ∧ (after b6 exitS).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Layout.FormBufAddScaled

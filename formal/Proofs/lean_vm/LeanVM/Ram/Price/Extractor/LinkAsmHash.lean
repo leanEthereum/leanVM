@@ -43,7 +43,7 @@ theorem pathStepD_le (hv : Vals d m) {cur : ℕ} {block : List UInt8} {j : ℕ}
   dsimp only at h
   split_ifs at h with h0 h1
   cases h
-  have := hv.tag (t := tagInp) (by decide) (by decide) (by decide)
+  have := hv.tag (t := tagInp) (by native_decide) (by native_decide) (by native_decide)
     (packState (blockInput (unpackState (d.get (nodeKey cur 0)))
       fun i ↦ (blockLanes 17 block).toArray.getD i 0))
   omega
@@ -63,8 +63,8 @@ theorem pathStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {cur : ℕ} (hc : 
   generalize hx : blockInput (unpackState (d.get (nodeKey cur 0)))
     (fun i ↦ (blockLanes 17 block).toArray.getD i 0) = x
   have := packLanes_state_le x
-  have := stateKey_le tagInp (by decide) x
-  have hval := hv.tag (t := tagInp) (by decide) (by decide) (by decide) (packState x)
+  have := stateKey_le tagInp (by native_decide) x
+  have hval := hv.tag (t := tagInp) (by native_decide) (by native_decide) (by native_decide) (packState x)
   generalize hvv : d.get (tagKey tagInp (packState x)) = v at hval
   have := op_eq_le (k := 3) (a := v) (b := 0) (by norm_num) (by omega) (by positivity)
   have := op_le_lin (o := .truncatedSubtract) (k := 3) (a := v) (b := 1) (by norm_num)
@@ -94,7 +94,7 @@ theorem walkD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) : ∀ (k cur : ℕ) (d
     price_omega
   | k + 1, cur, data, hk, hc, hl => by
     have := op_eq0_le_word hk
-    have := op_le_word (o := .truncatedSubtract) hk (b := 1) (by decide)
+    have := op_le_word (o := .truncatedSubtract) hk (b := 1) (by native_decide)
     have := drop_le KeccakHash.rate data (by unfold KeccakHash.rate; norm_num)
     have := pathStepD_price_le hv hm hc data
     have := keccak_loops

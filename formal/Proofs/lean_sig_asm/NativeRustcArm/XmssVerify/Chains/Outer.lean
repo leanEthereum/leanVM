@@ -67,7 +67,7 @@ theorem digit_cond (d : Nat) : (!decide (d < 2) && !decide (d = 2)) = decide (2 
   · simp [h1, show ¬2 < d by omega]
   · by_cases h2 : d = 2
     · subst h2
-      decide
+      native_decide
     · simp [h1, h2, show 2 < d by omega]
 
 theorem drop_take_one {x : List UInt8} {i : Nat} (hi : i < x.length) :
@@ -117,7 +117,7 @@ theorem apart_regions (hpre : r.Pre) {a n a' n' : Nat} (ha : a + n ≤ 6608)
 
 /-- The frame's byte `6080` is 16-byte aligned. -/
 theorem aligned_6080 (hpre : r.Pre) : (r.off 6080).toNat % 16 = 0 := by
-  rw [r.off_toNat hpre (by decide)]
+  rw [r.off_toNat hpre (by native_decide)]
   have := r.base_aligned hpre
   omega
 
@@ -146,20 +146,20 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
   have hF := hK.frame
   let regs : List (BitVec 64 × Nat) :=
     [(r.off 6080, 32), (r.off 2856, 20), (r.off (4456 + 20 * i), 20)]
-  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF (a := 6080) (n := 32) (by decide)
-  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := 2856) (n := 20) (by decide)
+  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF (a := 6080) (n := 32) (by native_decide)
+  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := 2856) (n := 20) (by native_decide)
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF (a := 4456 + 20 * i) (n := 20) (by omega)
   have hwf : (Env.ofMachine m regs).WF :=
     Env.wf_of ⟨⟨m0, w0⟩, ⟨m1, w1⟩, ⟨m2, w2⟩, trivial⟩
       (List.Pairwise.cons (fun e he ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl
-          · exact apart_regions hpre (by decide) (by decide) (by omega)
-          · exact apart_regions hpre (by decide) (by omega) (by omega))
+          · exact apart_regions hpre (by native_decide) (by native_decide) (by omega)
+          · exact apart_regions hpre (by native_decide) (by omega) (by omega))
         (List.Pairwise.cons (fun e he ↦ by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at he
             subst he
-            exact apart_regions hpre (by decide) (by omega) (by omega))
+            exact apart_regions hpre (by native_decide) (by omega) (by omega))
           (List.Pairwise.cons (fun _ h ↦ nomatch h) List.Pairwise.nil)))
   have hm : Match (Env.ofMachine m regs) s9 m := by
     refine match_ofMachine ⟨rfl, fun _ ↦ aligned_6080 hpre, rfl, fun h ↦ Bool.noConfusion h,
@@ -178,8 +178,8 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
       sym_simp
       exact madd_off r 4456 i
   refine blk r hp b9_in_code (List.cons_ne_nil _ _) run_b9 hwf hm fun st hm1 hpc ↦ ?_
-  have hslot := copy20 hm1 (k := 2) (b := r.off (4456 + 20 * i)) rfl (o := 0) (by decide)
-    (k' := 0) (o' := 8) (by decide +kernel) (by decide +kernel) (by decide +kernel) he
+  have hslot := copy20 hm1 (k := 2) (b := r.off (4456 + 20 * i)) rfl (o := 0) (by native_decide)
+    (k' := 0) (o' := 8) (by native_decide) (by native_decide) (by native_decide) he
     (show BytesAt m.dmem (r.off 6080 + BitVec.ofNat 64 8) e by rw [r.off_add]; exact hcell)
   have hsp : st.data.regs.SP.toBitVec = r.base := by
     rw [hm1.sp]
@@ -189,7 +189,7 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
     (n' := 20) (Or.inl (by unfold Scratch; omega)) (Or.inr ⟨by omega, by omega⟩) hsp
     (regIs_same hm1 rfl hF.2.1) (reg_same hm1 rfl) (reg_same hm1 rfl) (reg_same hm1 rfl)
     (reg_same hm1 rfl)
-    (sameOutside_regions hm1 hwf (k := 1) (k' := 2) rfl rfl (by decide +kernel))
+    (sameOutside_regions hm1 hwf (k := 1) (k' := 2) rfl rfl (by native_decide))
     (hm1.kept hwf)
   have hE' : BytesAt st.data.dmem (r.off 4456) (E ++ e) :=
     BytesAt.cat hK1.ends (by simpa using hslot) (by rw [hEl])
@@ -226,15 +226,15 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   have hm := match_frameS hpre hK (k := []) trivial
   refine blk r hp b11_in_code (List.cons_ne_nil _ _) run_b11 hwf hm fun st hm' hpc ↦ ?_
   have hrev := frame_write_val hm' (o := 456) (n := 4) (v := .un .rev .W32 (.reg .X28))
-    (by decide) (by decide +kernel)
+    (by native_decide) (by native_decide)
   have h28e : (r.env m).regs .X28 = BitVec.ofNat 64 i := h28
   rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X28)) =
       UnOp.apply .rev .W32 ((r.env m).regs .X28) from rfl, h28e, rev_bytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)] at hrev
   exact pc_at (a := r.pc b12Offset) hpc
-    (cont _ (Keep.of_block hpre hx hE hK hm' hwf (by decide +kernel))
+    (cont _ (Keep.of_block hpre hx hE hK hm' hwf (by native_decide))
       ⟨regIs_reg hm' rfl h27, regIs_reg hm' rfl h28, hrev⟩
-      (r.bytesAt_kept hpre hm' hwf (by omega) hval (by rw [hv]; decide +kernel)))
+      (r.bytesAt_kept hpre hm' hwf (by omega) hval (by rw [hv]; native_decide)))
 
 /-- **`b10`**: chain `i`'s digit and value; then its steps and `b9`. -/
 theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
@@ -257,27 +257,27 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     rwa [drop_take_one (by omega)] at this
   let regs : List (BitVec 64 × Nat) :=
     [(r.off 6080, 32), (r.off 448, 8), (r.off 2776, 80), (r.off (1152 + 20 * i), 20)]
-  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF (a := 6080) (n := 32) (by decide)
-  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := 448) (n := 8) (by decide)
-  obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF (a := 2776) (n := 80) (by decide)
+  obtain ⟨m0, w0⟩ := r.frame_mapped hpre hF (a := 6080) (n := 32) (by native_decide)
+  obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := 448) (n := 8) (by native_decide)
+  obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF (a := 2776) (n := 80) (by native_decide)
   obtain ⟨m3, w3⟩ := r.frame_mapped hpre hF (a := 1152 + 20 * i) (n := 20) (by omega)
   have hwf : (Env.ofMachine m regs).WF :=
     Env.wf_of ⟨⟨m0, w0⟩, ⟨m1, w1⟩, ⟨m2, w2⟩, ⟨m3, w3⟩, trivial⟩
       (List.Pairwise.cons (fun e he ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl | rfl
-          · exact apart_regions hpre (by decide) (by decide) (by omega)
-          · exact apart_regions hpre (by decide) (by decide) (by omega)
-          · exact apart_regions hpre (by decide) (by omega) (by omega))
+          · exact apart_regions hpre (by native_decide) (by native_decide) (by omega)
+          · exact apart_regions hpre (by native_decide) (by native_decide) (by omega)
+          · exact apart_regions hpre (by native_decide) (by omega) (by omega))
         (List.Pairwise.cons (fun e he ↦ by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at he
             rcases he with rfl | rfl
-            · exact apart_regions hpre (by decide) (by decide) (by omega)
-            · exact apart_regions hpre (by decide) (by omega) (by omega))
+            · exact apart_regions hpre (by native_decide) (by native_decide) (by omega)
+            · exact apart_regions hpre (by native_decide) (by omega) (by omega))
           (List.Pairwise.cons (fun e he ↦ by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at he
               subst he
-              exact apart_regions hpre (by decide) (by omega) (by omega))
+              exact apart_regions hpre (by native_decide) (by omega) (by omega))
             (List.Pairwise.cons (fun _ h ↦ nomatch h) List.Pairwise.nil))))
   have hload : (Env.ofMachine m regs).load 1 0 8 = r.off 1152 := by
     rw [Env.load_of_bytesAt (length_wordBytes _) (show BytesAt (Env.ofMachine m regs).mem0
@@ -322,11 +322,11 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (Or.inl (by unfold Scratch; omega)) (Or.inl (by unfold Scratch; omega)) hsp
     (regIs_same hm1 rfl hF.2.1) (reg_same hm1 rfl) (reg_same hm1 rfl) (reg_same hm1 rfl)
     (reg_same hm1 rfl)
-    (sameOutside_regions hm1 hwf (k := 0) (k' := 0) rfl rfl (by decide +kernel))
+    (sameOutside_regions hm1 hwf (k := 0) (k' := 0) rfl rfl (by native_decide))
     (hm1.kept hwf)
   have hcell : BytesAt st.data.dmem (r.off 6088) (r.sig.chainValues.getD i []) := by
-    have := copy20 hm1 (k := 0) (b := r.off 6080) rfl (o := 8) (by decide) (k' := 3) (o' := 0)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) hv (bytesAt_add_zero hval)
+    have := copy20 hm1 (k := 0) (b := r.off 6080) rfl (o := 8) (by native_decide) (k' := 3) (o' := 0)
+      (by native_decide) (by native_decide) (by native_decide) hv (bytesAt_add_zero hval)
     rwa [r.off_add] at this
   have h28' := regIs_same hm1 rfl h28
   have hcond : (SBool.and
@@ -341,7 +341,7 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     have hlt := (x.getD i 0).toNat_lt
     rw [hD]
     simp only [CmpOp.apply, low_W64]
-    rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
+    rw [ult_ofNat (by omega) (by native_decide), beq_ofNat (by omega) (by native_decide)]
     exact digit_cond _
   have hpc' : st.pc = if decide (2 < (x.getD i 0).toNat) = true then Labels.label label_6
       else r.pc (b10Offset + b10.length) := by

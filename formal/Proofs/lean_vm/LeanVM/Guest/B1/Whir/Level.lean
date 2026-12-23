@@ -215,7 +215,7 @@ theorem LvIn.leaves {lvl row : ℕ} {lv : OsLv} {st : OsSt} {ws : WhirState} {re
   by_cases h0 : lvl = 0
   · obtain ⟨hlt, hzv⟩ := hin.zeros h0
     obtain ⟨z, hz1, hz2, hz3⟩ := hz (by simp [lvBase, h0]) o ho
-    have hl : l0Zeros < 2 ^ 64 - 1 := by decide
+    have hl : l0Zeros < 2 ^ 64 - 1 := by native_decide
     obtain rfl : z = lvWidth lvl lv - row :=
       gen_pow_inj (lt_trans hz1 hl) (lt_trans hlt hl) (hz2.symm.trans hzv)
     exact hz3
@@ -360,7 +360,7 @@ theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
       [σ (.n (lqCapL q base folds cd)), σ (.n (lqFlagsL q base folds cd)),
         σ (.n (lqEqw q base folds cd)), σ (.n 3), σ (.n 5), σ (.n (lqItersG q base folds cd)),
         σ (.n (lqOddG q base folds cd)), σ (.n (lqLast q base folds cd)), σ (.n 4)] from rfl,
-      hp' 3 (by decide), hp' 4 (by decide), hp' 5 (by decide)]
+      hp' 3 (by native_decide), hp' 4 (by native_decide), hp' 5 (by native_decide)]
   exact ⟨_, _, _, _, _, _, _, _, _, _, rfl, hm, hcap, hcl, hfl, heq alphas hal hA, hit, hodd, hlast,
     by rw [hm]; exact hoq, hff, hret⟩
 
@@ -421,7 +421,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
   have hA5 : A.getD 5 0 = σ (.n osTabs) := rfl
   have hA1 : ReadsAt rd (A.getD 1 0) alphas := hA
   have hc1 : 2 ^ (lv.capDepth + 1) < u128Bound :=
-    lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (by omega : lv.capDepth + 1 ≤ 9)) (by decide)
+    lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (by omega : lv.capDepth + 1 ≤ 9)) (by native_decide)
   simp only [osLqBody] at hlq
   set R := (osQCallOf c lvl lv st).2.map σ with hRd
   set Vq := V (osQueriesName c lvl lv) A R with hVq
@@ -469,7 +469,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
     simp only [← hA', hshape, hloop, hfirst, ← hN, ← hO, hws]
   obtain ⟨hidx, hop, hag, hfold, hz⟩ :=
     queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega) (by rw [hbase]; exact hb1)
-      (lt_of_le_of_lt hq11 (by decide)) hlen qs hqs hq64
+      (lt_of_le_of_lt hq11 (by native_decide)) hlen qs hqs hq64
       (fun s hs ↦ (hpos s hs).1) (by rw [hal, hsf]) heqw
   have hLW : os = (List.range lv.queries).map fun s ↦
       toOpening rd cap lv.capDepth (sh.pd + lv.capDepth)

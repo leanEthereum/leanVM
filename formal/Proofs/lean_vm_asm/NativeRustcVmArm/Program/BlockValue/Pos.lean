@@ -83,7 +83,7 @@ theorem pos (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i : Nat} {B 
   have hwf := wf_rd h hfr1 haw
   have hm : Match (Env.ofMachine s1.data [(cA m0, 8), (wA m0 + BitVec.ofNat 64 (8 * a), 8)])
       (rdS .X27) s1.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
       rfl ⟨by
         show (s1.data.regs.getXReg .X3).toBitVec = cA m0 + BitVec.ofInt 64 0
         rw [show s1.data.regs.getXReg .X3 = m0.regs.X3 from hP1.cm.base.x3]; simp, trivial⟩
@@ -111,8 +111,8 @@ theorem pos (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i : Nat} {B 
     sym_simp
     exact add1_toNat hP1.cm.x27 (by omega)
   have hcur : WordAt s2.data.dmem (cA m0) (a + 1).toUInt64 := by
-    have := Match.wordAt_write hm2 (r := 0) (o := 0) rfl (by decide)
-      (v := .bin .add .W64 (.reg .X27) (.lit 1)) (by decide)
+    have := Match.wordAt_write hm2 (r := 0) (o := 0) rfl (by native_decide)
+      (v := .bin .add .W64 (.reg .X27) (.lit 1)) (by native_decide)
     rw [NativeRustcVm.addr_add_zero] at this
     convert this using 1
     rw [← hm2.regs .X27 _ rfl, UInt64.ofBitVec_toBitVec]
@@ -129,7 +129,7 @@ theorem pos (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i : Nat} {B 
       first
       | rw [hm2.regs .X11 _ rfl] | rw [hm2.regs .X12 _ rfl]
       simp only [Sym.eval, SBool.eval, CmpOp.apply, Sym.low_W64, Env.ofMachine_regs]
-      rw [bv_ult_toNat, h9, toNat_ofNat_lt (by decide)]
+      rw [bv_ult_toNat, h9, toNat_ofNat_lt (by native_decide)]
       by_cases hl4 : left < 4
       · simp [hl4, h9]; omega
       · simp [hl4, h6]; omega
@@ -189,9 +189,9 @@ theorem pos (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i : Nat} {B 
   · simp only [show decide (left ≠ min left 4) = true from decide_eq_true hmore, ↓reduceIte] at hpc3
     rw [hp.label (j := b7Offset) label_7_at] at hpc3
     refine goto hpc3 (ih (left - min left 4) (by have := hP.hl; omega)
-      ⟨hc5, (e3 .X22 (by decide)).trans hP'.x22, (e3 .X19 (by decide)).trans hP'.x19, ?_,
-        by omega, (e3 .X8 (by decide)).trans hP'.x8, (e3 .X21 (by decide)).trans hP'.x21,
-        (e3 .X20 (by decide)).trans hP'.x20⟩
+      ⟨hc5, (e3 .X22 (by native_decide)).trans hP'.x22, (e3 .X19 (by native_decide)).trans hP'.x19, ?_,
+        by omega, (e3 .X8 (by native_decide)).trans hP'.x8, (e3 .X21 (by native_decide)).trans hP'.x21,
+        (e3 .X20 (by native_decide)).trans hP'.x20⟩
       (fun a'' s'' st'' he hm ↦ hM a'' s'' st'' (by rw [hps, hws, Option.bind_some]; exact he) hm)
       (fun hn ↦ hnone (by rw [hps, hws, Option.bind_some]; exact hn)))
     show (s3.data.regs.getXReg .X9).toBitVec.toNat = _
@@ -214,10 +214,10 @@ theorem pos (hp : Placed code k) (h : ProgramBlockValuePre m0) {cnt i : Nat} {B 
     rw [hp.label (j := b14Offset) label_13_at] at hpc4
     have hl : left - min left 4 = 0 := by omega
     refine goto hpc4 (hM (a + 1) s' s4.data ?_ ⟨hc5.keep hfr4 hd4 fun r _ ↦ e4 r,
-      (e4 .X19).trans ((e3 .X19 (by decide)).trans hP'.x19),
-      (e4 .X8).trans ((e3 .X8 (by decide)).trans hP'.x8),
-      (e4 .X21).trans ((e3 .X21 (by decide)).trans hP'.x21),
-      (e4 .X20).trans ((e3 .X20 (by decide)).trans hP'.x20)⟩)
+      (e4 .X19).trans ((e3 .X19 (by native_decide)).trans hP'.x19),
+      (e4 .X8).trans ((e3 .X8 (by native_decide)).trans hP'.x8),
+      (e4 .X21).trans ((e3 .X21 (by native_decide)).trans hP'.x21),
+      (e4 .X20).trans ((e3 .X20 (by native_decide)).trans hP'.x20)⟩)
     rw [hps, hws, Option.bind_some, hl, positionsSum_zero]
 
 end

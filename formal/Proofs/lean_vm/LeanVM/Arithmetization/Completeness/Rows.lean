@@ -390,7 +390,7 @@ theorem keccak_gates' (f : KeccakFlags) (W : Vector K 27)
     (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) :
     W[3] + W[12] = bitK (f.writes 2) ∧ W[3] = bitK f.state := by
   obtain ⟨g1, g⟩ := keccak_gates f W hW
-  refine ⟨g1, (g 3 (by decide)).trans ?_⟩
+  refine ⟨g1, (g 3 (by native_decide)).trans ?_⟩
   simp [KeccakFlagBits.writes]
 
 /-- The sends of a `KECCAK` row whose flag word and counts are the flags `f`'s, and whose gates are

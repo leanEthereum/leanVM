@@ -38,7 +38,7 @@ theorem keccakPadded_append {pre : Bytes} (hp : pre.length % rate = 0) (r : Byte
   obtain ⟨k, hk⟩ : ∃ k, pre.length = rate * k :=
     ⟨pre.length / rate, (Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hp)).symm⟩
   have hd : (pre ++ r).length / rate = k + r.length / rate := by
-    rw [List.length_append, hk, Nat.add_comm, Nat.add_mul_div_left _ _ (by decide), Nat.add_comm]
+    rw [List.length_append, hk, Nat.add_comm, Nat.add_mul_div_left _ _ (by native_decide), Nat.add_comm]
   unfold keccakPadded
   rw [hd, Nat.mul_add, ← hk, List.take_length_add_append, List.drop_length_add_append,
     List.append_assoc]
@@ -213,7 +213,7 @@ def preimageInD (d : Dict) (dg : Digest256) (len : ℕ) : Option Bytes :=
 theorem nodeD_preStepD (L i : ℕ) (d : Dict) : nodeD (preStepD L i d) = nodeD d := by
   unfold preStepD
   split
-  · exact nodeD_set (by decide) (by decide) _ _ _
+  · exact nodeD_set (by native_decide) (by native_decide) _ _ _
   · rfl
 
 theorem nodeD_preIndexD (L : ℕ) : ∀ (n : ℕ) (d : Dict), nodeD (preIndexD L n d) = nodeD d
@@ -226,7 +226,7 @@ theorem keeps_preIndexD (L : ℕ) : ∀ (n : ℕ) (d : Dict), Keeps [tagPre] d (
     refine Keeps.trans ?_ (keeps_preIndexD L n _)
     unfold preStepD
     split
-    · exact Keeps.set (by decide) List.mem_cons_self _ _ _
+    · exact Keeps.set (by native_decide) List.mem_cons_self _ _ _
     · exact Keeps.refl _ _
 
 /-! ## Correctness -/
@@ -288,7 +288,7 @@ theorem IndexInv.step {d : Dict} {n : ℕ} (hw : WF d n) {L m : ℕ} (hm : m < n
         fun h ↦ hk ⟨Vector.toList_inj.mp h.1, h.2⟩
       have hd : tagKey tagPre (digestKey dg len) ≠ tagKey tagPre (digestKey dg₀ msg.length) :=
         fun h ↦ hk (by
-          obtain ⟨-, h⟩ := (tagKey_inj (by decide) (by decide)).mp h
+          obtain ⟨-, h⟩ := (tagKey_inj (by native_decide) (by native_decide)).mp h
           obtain ⟨h1, h2⟩ := digestKey_inj.mp h
           exact ⟨h1.symm, h2.symm⟩)
       simp only [hk', ↓reduceIte, Hits.merge_none, Dict.get_set_of_ne _ _ hd]

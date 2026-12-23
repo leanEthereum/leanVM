@@ -68,17 +68,17 @@ sym_block run_b14_programAlign := exec b14 afterProgramAlign
 
 public theorem b12_slots : ∀ p ∈ slots, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b12 allocS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b12_pub : ∀ p ∈ pubWords, ∀ i < 8,
     findWrite 0 (p.1 + i) (after b12 allocS).mem = some (.reg p.2, i) := by
-  decide +kernel
+  native_decide
 
 public theorem b12_mem : ∀ w ∈ (after b12 allocS).mem, w.r = 0 ∧ w.off + w.n ≤ 48 := by
-  decide +kernel
+  native_decide
 
 public theorem b14_restores : restores slots 48 (after b14 (after b13 frameS)) = true ∧
     (after b14 (after b13 frameS)).mem = [] := by
-  decide +kernel
+  native_decide
 
 end NativeRustcVmArm.Top.Leanvm

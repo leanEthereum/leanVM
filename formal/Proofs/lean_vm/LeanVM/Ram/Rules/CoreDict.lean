@@ -50,7 +50,7 @@ private theorem dictAddr_run {Q : Program} {s : State} {k : ℕ} {rest : List In
   obtain ⟨s₂, h₂, pc₂, m₂⟩ := const_spec (hc.get (i := 1) rfl) pc₁
   obtain ⟨s₃, h₃, pc₃, m₃⟩ := op_spec (hc.get (i := 2) rfl) (by rw [pc₂])
   rw [hA, h1] at h₁ m₁
-  have hT₂ : s₂.m rT = k + 1 := by rw [upd_ne m₂ (by decide), upd_eq m₁]; rfl
+  have hT₂ : s₂.m rT = k + 1 := by rw [upd_ne m₂ (by native_decide), upd_eq m₁]; rfl
   have hC₂ : s₂.m rC = 64 * A := upd_eq m₂
   rw [hT₂, hC₂] at h₃ m₃
   refine ⟨s₃, ((h₁.trans h₂).trans h₃).mono ?_, by omega, by rw [m₃, m₂, m₁]; rfl⟩
@@ -59,7 +59,7 @@ private theorem dictAddr_run {Q : Program} {s : State} {k : ℕ} {rest : List In
     exact Nat.max_le.2 ⟨le_rfl, Nat.max_le.2 ⟨limbs_mono (by omega), limbs_mono (by omega)⟩⟩
   have e₃ : Op.price .shiftLeft (k + 1) (64 * A) ≤ limbs (k + 1) + A := by
     simp only [Op.price, Op.eval]
-    have h64 : limbs (64 * A) = 1 := limbs_eq_one (by decide)
+    have h64 : limbs (64 * A) = 1 := limbs_eq_one (by native_decide)
     have := LeanVM.Ram.Lang.one_le_limbs (k + 1)
     exact Nat.max_le.2 ⟨(limbs_dictAddr k).le,
       Nat.max_le.2 ⟨Nat.le_add_right _ _, h64 ▸ Nat.le_trans this (Nat.le_add_right _ _)⟩⟩
@@ -70,10 +70,10 @@ private theorem dictAddr_run {Q : Program} {s : State} {k : ℕ} {rest : List In
 private theorem keeps_regs {D : ℕ → Prop} {m m' : ℕ → ℕ} (hD : ∀ y, D y → regEnd ≤ y)
     (h : ∀ x, x < rT ∨ regEnd ≤ x → m' x = m x) : Keeps D m m' := fun y hy ↦ h y (by
   rcases hy with rfl | rfl | rfl | rfl | hy
-  · exact .inl (by decide)
-  · exact .inl (by decide)
-  · exact .inl (by decide)
-  · exact .inl (by decide)
+  · exact .inl (by native_decide)
+  · exact .inl (by native_decide)
+  · exact .inl (by native_decide)
+  · exact .inl (by native_decide)
   · exact .inr (hD y hy))
 
 /-- The dictionary's value at `k`. -/
@@ -117,7 +117,7 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
     (by rw [hpc₁]; exact hcF) hI₁' hF₁.fpReg (by omega) hEnv₁ hlen₁
     (fun off h ↦ by have := hsl₁ off h; have := hI₁'.hp.2; exact ⟨by omega, by omega⟩)
     limbs_heapTop
-  have hkA : s₂.m rA = k := hargs₂.nat (j := 0) (by decide) rfl
+  have hkA : s₂.m rA = k := hargs₂.nat (j := 0) (by native_decide) rfl
   have hk₁₂ : Keeps D₁ s₁.m s₂.m := keeps_regs hI₁.noReg hk₂
   have hcB' : CodeAt (compile P) s₂.pc (primBodyI (layoutOf P) .dictGet
       (pc + r.1.length + (fetchAllI (layoutOf P) r.2.1).length) dest) := by
@@ -131,10 +131,10 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
   rw [hT₃] at h₄ hm₄
   have hk₂₄ : Keeps D₁ s₂.m s₄.m := by
     rw [hm₄, hm₃]
-    exact (((Keeps.update_reg hI₁.noReg (by decide) (by decide)).trans
-      (Keeps.update_reg hI₁.noReg (by decide) (by decide))).trans
-      (Keeps.update_reg hI₁.noReg (by decide) (by decide))).trans
-      (Keeps.update_reg hI₁.noReg (by decide) (by decide))
+    exact (((Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)).trans
+      (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide))).trans
+      (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide))).trans
+      (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide))
   have hhigh : ∀ x, heapCap - 1 < x → s₄.m x = s₁.m x := fun x hx ↦ by
     have := regEnd_lt_heapCap
     rw [hm₄, Function.update_of_ne (ne_of_heapTop hx), hm₃,
@@ -152,7 +152,7 @@ theorem RunsS.dictGet {d d' : Dict} {ts : List Term} {k : ℕ} {c : ℕ}
   obtain ⟨hdl, -, -⟩ := destCell_lt hL hI₄ hF₄ hdf₁ hle
   -- the word into the destination
   obtain ⟨s₅, h₅, hpc₅, hk₅, hw₅, hx₅⟩ := put_word hcP (by rw [hpc₄]; simp) limbs_heapTop
-    hI₄ hF₄ hdf₁ hle (by decide)
+    hI₄ hF₄ hdf₁ hle (by native_decide)
   have hk := hk₁₄.trans hk₅
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL (hI₁'.keeps hk) (hF₁.keeps hk) hdf₁ hle
   have := hI₄.hp.2
@@ -211,8 +211,8 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
     (by rw [hpc₁]; exact hcF) hI₁' hF₁.fpReg (by omega) hEnv₁ hlen₁
     (fun off h ↦ by have := hsl₁ off h; have := hI₁'.hp.2; exact ⟨by omega, by omega⟩)
     limbs_heapTop
-  have hkA : s₂.m rA = k := hargs₂.nat (j := 0) (by decide) rfl
-  have hwB : s₂.m rB = w := hargs₂.nat (j := 1) (by decide) rfl
+  have hkA : s₂.m rA = k := hargs₂.nat (j := 0) (by native_decide) rfl
+  have hwB : s₂.m rB = w := hargs₂.nat (j := 1) (by native_decide) rfl
   have hk₁₂ : Keeps D₁ s₁.m s₂.m := keeps_regs hI₁.noReg hk₂
   have hcB' : CodeAt (compile P) s₂.pc (primBodyI (layoutOf P) .dictSet
       (pc + r.1.length + (fetchAllI (layoutOf P) r.2.1).length) dest) := by
@@ -224,17 +224,17 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
   obtain ⟨s₄, h₄, hpc₄, hm₄⟩ := store_spec (x := rT) (v := rB) (hcX.get (i := 3) rfl) hpc₃
   have hT₃ : s₃.m rT = dictAddr k := by rw [hm₃, Function.update_self]
   have hB₃ : s₃.m rB = w := by
-    rw [hm₃, Function.update_of_ne (by decide), Function.update_of_ne (by decide),
-      Function.update_of_ne (by decide), hwB]
+    rw [hm₃, Function.update_of_ne (by native_decide), Function.update_of_ne (by native_decide),
+      Function.update_of_ne (by native_decide), hwB]
   rw [hT₃, hB₃] at hm₄
   rw [hT₃] at h₄
   have hD := heapCap_le_dictAddr k
   have hDk : heapCap - 1 < dictAddr k := by omega
   have hk₂₃ : Keeps D₁ s₂.m s₃.m := by
     rw [hm₃]
-    exact ((Keeps.update_reg hI₁.noReg (by decide) (by decide)).trans
-      (Keeps.update_reg hI₁.noReg (by decide) (by decide))).trans
-      (Keeps.update_reg hI₁.noReg (by decide) (by decide))
+    exact ((Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide)).trans
+      (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide))).trans
+      (Keeps.update_reg hI₁.noReg (by native_decide) (by native_decide))
   have hk₁₃ := hk₁₂.trans hk₂₃
   have hk₃₄ : Keeps D₁ s₃.m s₄.m := by
     rw [hm₄]
@@ -251,7 +251,7 @@ theorem RunsS.dictSet {d d' : Dict} {ts : List Term} {k w : ℕ} {c : ℕ}
   obtain ⟨hdl, -, -⟩ := destCell_lt hL hI₄ hF₄ hdf₁ hle
   -- the token into the destination
   obtain ⟨s₅, h₅, hpc₅, hk₅, hw₅, hx₅⟩ := put_word hcP (by rw [hpc₄]; simp) limbs_heapTop
-    hI₄ hF₄ hdf₁ hle (by decide)
+    hI₄ hF₄ hdf₁ hle (by native_decide)
   have hk := hk₁₄.trans hk₅
   obtain ⟨hI', hF', hE', hfp', hd'⟩ := freeze_dest hL (hI₁'.keeps hk) (hF₁.keeps hk) hdf₁ hle
   have := hI₄.hp.2

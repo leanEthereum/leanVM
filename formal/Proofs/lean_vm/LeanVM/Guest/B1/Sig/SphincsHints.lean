@@ -115,7 +115,7 @@ theorem expPops_sphEx_names {ρ : SphName → E} {k0 k1 k2 : List Pop} (h0 : k0.
 theorem spLayerPops_names (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) {l : ℕ}
     (hl : l < 3) : (spLayerPops pk m σ l).map (·.1) = slNames := by
   rw [spLayerPops, List.map_take, List.map_drop, sphincsHints_names]
-  interval_cases l <;> decide +kernel
+  interval_cases l <;> native_decide
 
 end
 end LeanVM.Guest.B1.Sig

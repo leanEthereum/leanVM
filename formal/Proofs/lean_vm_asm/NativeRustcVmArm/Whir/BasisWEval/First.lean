@@ -31,7 +31,7 @@ theorem basis_env [Labels] (h : In m ba b v) {sl : List (Nat × XReg)} {st : Mac
     · exact (frame_apart h h.basis).symm
     · exact (frame_apart h ha).symm
   · refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.stackOk stack_le.2.2.2.2.2 rfl, rfl,
-       fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
+       fun h ↦ absurd h (by native_decide), rfl, fun h ↦ absurd h (by native_decide), trivial⟩
        (by rw [hf.sp]; simp [Sym.eval]) ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show st.regs.X22.toBitVec = m.regs.X1.toBitVec + 0#64
       rw [hx22, BitVec.add_zero]
@@ -63,15 +63,15 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
       (Nat.add_le_add_left (by decide : 8 ≤ claimsBytes) _)
   have hcnt := (h.claimsAt hk.fr).len
   have hwc : WordAt s.data.dmem (m.regs.X1.toBitVec + BitVec.ofNat 64 40) (UInt64.ofBitVec a) :=
-    h.word hk.fr 5 (by decide)
-  obtain ⟨hwf, hm⟩ := basis_env h hk.fr hk.x22 (WhirIn.mono h.claimsIn (by decide)) hap hwc
+    h.word hk.fr 5 (by native_decide)
+  obtain ⟨hwf, hm⟩ := basis_env h hk.fr hk.x22 (WhirIn.mono h.claimsIn (by native_decide)) hap hwc
   have hl : env.load 2 0 8 = v.cs.size.toUInt64.toBitVec :=
     Ring.load_word (by change WordAt s.data.dmem (a + 0#64) _; rwa [BitVec.add_zero])
   have hptr : env.load 1 40 8 = a := Ring.load_word (env := env) (r := 1) (off := 40) hwc
   have htest : v.cs.size.toUInt64.toBitVec.ult 161#64 = true :=
     count_ult h.claims.len_le (by decide : claimCap + 1 < 2 ^ 64)
   obtain ⟨h0, -, -⟩ := KeccakGkr.load_ew (env := env) (r := 0) (o := 48) hw
-  refine exec_at (inf hp b7_in_code (by decide)) run_b7 hwf hpc hm fun s' ms pc ↦ ?_
+  refine exec_at (inf hp b7_in_code (by native_decide)) run_b7 hwf hpc hm fun s' ms pc ↦ ?_
   have hf' : Fr1 m s'.data := Fr.ofBlock hk.fr hm ms hwf rfl rfl rfl (fun _ h ↦ False.elim (List.not_mem_nil h))
   have hd := ms.dmem_eq hwf rfl
   have hkeep' : Keep m ba s'.data := ⟨hf',
@@ -119,7 +119,7 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
   · have pc20 : s'.pc = Host.addrOf (k + b20Offset) :=
       (by simpa only [hz, decide_true, ↓reduceIte] using pc : s'.pc = Labels.label label_15).trans
         (hp.label label_15_at)
-    refine exec_at (inf hp b20_in_code (by decide)) run_b20 hwf' pc20 hm' fun t mt pt ↦ ?_
+    refine exec_at (inf hp b20_in_code (by native_decide)) run_b20 hwf' pc20 hm' fun t mt pt ↦ ?_
     have ft := Fr.ofBlock hf' hm' mt hwf' rfl rfl rfl (fun _ h ↦ False.elim (List.not_mem_nil h))
     exact finish t pt ⟨⟨ft, (reg_of mt (r := .X21) rfl rfl).trans hkeep'.x21,
       (reg_of mt (r := .X22) rfl rfl).trans hkeep'.x22, (reg_of mt (r := .X23) rfl rfl).trans hkeep'.x23⟩,
@@ -129,7 +129,7 @@ private theorem start_columns (hp : Placed code k) (h : In m ba b v)
           (reg_of mt (r := .X27) rfl h2) (mt.regs .X24 _ rfl) (mt.regs .X28 _ rfl)⟩
   · have pc8 : s'.pc = Host.addrOf (k + b8Offset) := by
       simpa only [decide_eq_false hz, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b7_next] using pc
-    refine exec_at (inf hp b8_in_code (by decide)) run_b8 hwf' pc8 hm' fun t mt pt ↦ ?_
+    refine exec_at (inf hp b8_in_code (by native_decide)) run_b8 hwf' pc8 hm' fun t mt pt ↦ ?_
     have ft := Fr.ofBlock hf' hm' mt hwf' rfl rfl rfl (fun _ h ↦ False.elim (List.not_mem_nil h))
     refine loop t (pt.trans (hp.label label_7_at)) ⟨⟨ft,
       (reg_of mt (r := .X21) rfl rfl).trans hkeep'.x21,
@@ -161,7 +161,7 @@ theorem first (hp : Placed code k) (h : In m ba b v)
   obtain ⟨hwf, hm⟩ := frame_env h hf
   let env := Env.ofMachine s.data [(base m 320, 320)]
   have ht := Ring.load_word (env := env) (r := 0) (off := 72) hw.1
-  refine exec_at (inf hp b5_in_code (by decide)) run_b5 hwf hpc hm fun s1 hm1 pc1 ↦ ?_
+  refine exec_at (inf hp b5_in_code (by native_decide)) run_b5 hwf hpc hm fun s1 hm1 pc1 ↦ ?_
   simp only [PcOk] at pc1
   sym_simp at pc1
   rw [ht] at pc1
@@ -176,18 +176,18 @@ theorem first (hp : Placed code k) (h : In m ba b v)
   have keep1 (r : XReg) (h8 : r ≠ .X8) (hs : calleeSaved r = true) :
       s1.data.regs.getXReg r = s0.data.regs.getXReg r :=
     (reg_of hm1 (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl).trans (hc r hs)
-  refine body hp b6_in_code (by decide) run_b6 pc6 h hf1 (by decide) hwf1 mm rfl
-    (lo := 8) (n := 40) (by decide) (by decide +kernel) (by decide +kernel) fun s2 hf2 ms pc2 hs2 ↦ ?_
+  refine body hp b6_in_code (by native_decide) run_b6 pc6 h hf1 (by native_decide) hwf1 mm rfl
+    (lo := 8) (n := 40) (by native_decide) (by native_decide) (by native_decide) fun s2 hf2 ms pc2 hs2 ↦ ?_
   have ho : WordAt s2.data.dmem (addr m 8) m.regs.X0 := by
-    have hw := Match.wordAt_write ms (r := 0) (o := 8) rfl (by decide) (v := .reg .X25) (by decide)
+    have hw := Match.wordAt_write ms (r := 0) (o := 8) rfl (by native_decide) (v := .reg .X25) (by native_decide)
     change WordAt s2.data.dmem (addr m 8) s1.data.regs.X25 at hw
-    exact (show s1.data.regs.X25 = m.regs.X0 from (keep1 .X25 (by decide) rfl).trans ha.x25) ▸ hw
+    exact (show s1.data.regs.X25 = m.regs.X0 from (keep1 .X25 (by native_decide) rfl).trans ha.x25) ▸ hw
   have fr2 : Fr1 m s2.data := Fr.addSlot hf2 (o := 8) (r := .X0) ho
   have scale : EWAt s2.data.dmem (addr m 152) (sAt b.scales 0) :=
-    scratch_keep (le_trans stack_le.2.2.2.2.2 h.hN) (by decide) (by decide) (by decide) (by rwa [hd]) hs2
+    scratch_keep (le_trans stack_le.2.2.2.2.2 h.hN) (by native_decide) (by native_decide) (by native_decide) (by rwa [hd]) hs2
   have value : EWAt s2.data.dmem (addr m 24) (ringW v (xpt m)) := by
-    have h := KeccakGkr.Match.ewAt_write ms (r := 0) (o := 24) rfl (by decide)
-      (v0 := .load 0 80 8) (v1 := .load 0 88 8) (v2 := .load 0 96 8) (by decide) (by decide) (by decide)
+    have h := KeccakGkr.Match.ewAt_write ms (r := 0) (o := 24) rfl (by native_decide)
+      (v0 := .load 0 80 8) (v1 := .load 0 88 8) (v2 := .load 0 96 8) (by native_decide) (by native_decide) (by native_decide)
     change EWAt s2.data.dmem (addr m 24) ⟨UInt64.ofBitVec (env1.load 0 80 8),
       UInt64.ofBitVec (env1.load 0 88 8), UInt64.ofBitVec (env1.load 0 96 8)⟩ at h
     rw [h0, h1, h2, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec] at h
@@ -196,21 +196,21 @@ theorem first (hp : Placed code k) (h : In m ba b v)
     refine (ms.regs .X28 _ rfl).trans ?_
     sym_simp
     change s1.data.regs.X20.toBitVec * 24#64 + s1.data.regs.X19.toBitVec = _
-    rw [show s1.data.regs.X20 = ba.count.toUInt64 from (keep1 .X20 (by decide) rfl).trans ha.x20,
-      show s1.data.regs.X19.toBitVec = ba.scales from (congrArg UInt64.toBitVec (keep1 .X19 (by decide) rfl)).trans ha.x19]
+    rw [show s1.data.regs.X20 = ba.count.toUInt64 from (keep1 .X20 (by native_decide) rfl).trans ha.x20,
+      show s1.data.regs.X19.toBitVec = ba.scales from (congrArg UInt64.toBitVec (keep1 .X19 (by native_decide) rfl)).trans ha.x19]
     change BitVec.ofNat 64 ba.count * 24#64 + ba.scales = _
     rw [BitVec.ofNat_mul, BitVec.mul_comm, BitVec.add_comm]
   have hs (r : XReg) (h8 : r ≠ .X28) (hr : calleeSaved r = true) :
       s2.data.regs.getXReg r = s0.data.regs.getXReg r :=
     (reg_of ms (v := .reg r) (by cases r <;> simp [calleeSaved] at hr <;> first | rfl | contradiction) rfl).trans
       (keep1 r (by rintro rfl; simp [calleeSaved] at hr) hr)
-  refine mul_call h hmul fr2 pc2 (o := 48) (l := 152) (r := 24) (by decide) (by decide) (by decide)
-    (by decide) (ms.regs .X0 _ rfl) (ms.regs .X1 _ rfl) (ms.regs .X2 _ rfl) scale value
+  refine mul_call h hmul fr2 pc2 (o := 48) (l := 152) (r := 24) (by native_decide) (by native_decide) (by native_decide)
+    (by native_decide) (ms.regs .X0 _ rfl) (ms.regs .X1 _ rfl) (ms.regs .X2 _ rfl) scale value
     fun t ft ht hk _ ↦ ?_
   have hr (r : XReg) (h8 : r ≠ .X28) (hc : calleeSaved r = true) := (hk r hc).trans (hs r h8 hc)
-  exact start_columns hp h rfl ⟨ft, (hr .X21 (by decide) rfl).trans ha.x21,
-    (hr .X22 (by decide) rfl).trans ha.x22, (hr .X23 (by decide) rfl).trans ha.x23⟩
-    ((congrArg UInt64.toBitVec (hr .X24 (by decide) rfl)).trans ha.x24)
+  exact start_columns hp h rfl ⟨ft, (hr .X21 (by native_decide) rfl).trans ha.x21,
+    (hr .X22 (by native_decide) rfl).trans ha.x22, (hr .X23 (by native_decide) rfl).trans ha.x23⟩
+    ((congrArg UInt64.toBitVec (hr .X24 (by native_decide) rfl)).trans ha.x24)
     ((congrArg UInt64.toBitVec (hk .X28 rfl)).trans hx28) ht loop finish
 
 end

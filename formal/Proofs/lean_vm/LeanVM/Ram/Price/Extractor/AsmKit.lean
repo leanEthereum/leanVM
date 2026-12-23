@@ -39,7 +39,7 @@ def dget : ℕ := fetch + (keyLimbs + 1 + (keyLimbs + A)) + (keyLimbs + A) + put
 def dset : ℕ := 2 * fetch + (keyLimbs + 1 + (keyLimbs + A)) + (keyLimbs + A) + put
 
 theorem limbs_key_le {k : ℕ} (hk : k + 1 < 2 ^ (64 * keyLimbs)) : limbs (k + 1) ≤ keyLimbs :=
-  (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 hk
+  (LeanVM.Ram.Lang.limbs_le_iff (by native_decide)).2 hk
 
 theorem dictGet_le {k : ℕ} (hk : k + 1 < 2 ^ (64 * keyLimbs)) : dictGet k ≤ dget := by
   have := limbs_key_le hk

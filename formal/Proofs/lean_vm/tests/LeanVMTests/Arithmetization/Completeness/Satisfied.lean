@@ -47,8 +47,8 @@ example (w : K) (data : ProverData K) :
 /-- The witness of no skeletons has empty tables, and they are within the caps: no table needs a
 power-of-two height, and the `KECCAK` table has no floor. -/
 theorem empty_witness_caps (img : MemoryImage minLogMem) :
-    Caps (skelWitness jumpProg badInput img [] (by decide) fun _ ↦ Nat.zero_le _) :=
-  skelWitness_caps jumpProg badInput img [] le_rfl (by decide) fun _ ↦ Nat.zero_le _
+    Caps (skelWitness jumpProg badInput img [] (by native_decide) fun _ ↦ Nat.zero_le _) :=
+  skelWitness_caps jumpProg badInput img [] le_rfl (by native_decide) fun _ ↦ Nat.zero_le _
 
 /-- Its `XOR` table is empty. -/
 example (img : MemoryImage minLogMem) :
@@ -58,7 +58,7 @@ example (img : MemoryImage minLogMem) :
 first public word is read from the image the data names, which Clean derives from the memory
 block, and the all-zero image holds `0` there. -/
 theorem zero_image_not_satisfied (S : List Skel) (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
-    ¬ SatisfiedBy jumpProg badInput (skelWitness jumpProg badInput zeroImage S (by decide) hrows) := by
+    ¬ SatisfiedBy jumpProg badInput (skelWitness jumpProg badInput zeroImage S (by native_decide) hrows) := by
   intro h
   have hw := h.word0_eq
   rw [imageOf_skelWitness] at hw
@@ -87,7 +87,7 @@ theorem lone_skeleton_state_unbalanced :
   simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hmem
   have hfin : jumpProg.pcFinal = d₀ := by
     unfold LeanIsaProgram.pcFinal
-    rw [show 2 ^ jumpProg.logSize - 1 = 2047 by decide]
+    rw [show 2 ^ jumpProg.logSize - 1 = 2047 by native_decide]
   rcases hmem with h1 | h1
   · have h4 := congrArg Array.toList h1
     simp only [List.cons.injEq] at h4
@@ -95,6 +95,6 @@ theorem lone_skeleton_state_unbalanced :
     exact d₀_ne_one h4.1.symm
   · have h4 := congrArg Array.toList h1
     simp only [List.cons.injEq] at h4
-    exact absurd h4.1 (by decide +kernel)
+    exact absurd h4.1 (by native_decide)
 
 end LeanVMTests.Arithmetization.Completeness.Satisfied

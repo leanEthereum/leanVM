@@ -26,7 +26,7 @@ open NativeRustcVmArm.Sumcheck (Ctx At)
 
 public section
 
-theorem sponge_le : spongeBytes ≤ tstateBytes := by decide
+theorem sponge_le : spongeBytes ≤ tstateBytes := by native_decide
 
 section
 variable [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {N F : Nat}

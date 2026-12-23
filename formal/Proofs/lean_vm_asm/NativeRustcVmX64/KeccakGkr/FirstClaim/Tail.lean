@@ -57,7 +57,7 @@ theorem extendTest_false {d : MachineData} (h : boolRet d = 1) :
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d .rax) (reg d .rax)) 0#64 = false
   rw [al_test]
   unfold boolRet at h
-  rw [h]; decide
+  rw [h]; native_decide
 
 /-- The append calls only change the point buffer and their private stack. -/
 private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineState}
@@ -79,17 +79,17 @@ private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineSt
   have hsp : rspOf st.data = fbA m0 := by rw [hf.sp, off_zero]
   have hn := nums h
   have := hn.r1; have := hn.r2
-  have hsb := sb_call h hsp (s := bufEWExtendStack) (by decide)
-  have hnStack : bufEWExtendStack ≤ 296 := by decide
-  have e := fb_off h (j := 552) (by decide)
+  have hsb := sb_call h hsp (s := bufEWExtendStack) (by native_decide)
+  have hnStack : bufEWExtendStack ≤ 296 := by native_decide
+  have e := fb_off h (j := 552) (by native_decide)
   have hlen : (NativeRustcVm.wordOf st.data.dmem (off (fbA m0) 552)).toNat = xs.length := by
     rw [NativeRustcVm.wordOf_of_wordAt hx.2.1, Nat.toUInt64,
       UInt64.toNat_ofNat_of_lt' (by simp [UInt64.size]; omega)]
   have hpre : BufEWExtendPre 30 st.data := by
     unfold BufEWExtendPre Readable OffStack
     rw [hdi, hsi, hdx, hlen]
-    refine ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; decide), by omega,
-      ⟨Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; decide)) (by decide)) hf.kept,
+    refine ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; native_decide), by omega,
+      ⟨Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; native_decide)) (by native_decide)) hf.kept,
         by show _ ≤ _; rw [e]; omega⟩, ⟨hy.mapped, hnw⟩, ?_, ?_, ?_⟩
     · show _ ∨ _; rw [e]; omega
     · show _ ∨ _; rw [e, hsb]; omega
@@ -101,11 +101,11 @@ private theorem extend (h : PreOk inst segment outputWeights m0) {st : MachineSt
   have hslice : (slice st.data (reg st.data .rsi) (reg st.data .rdx)).toList = ys := by
     unfold slice
     rw [hsi, hdx, NativeRustcVm.ewsOf_of_ewsAt hy, List.toList_toArray]
-  rw [bufEWOf_eq hx (by decide), hslice] at hbuf
+  rw [bufEWOf_eq hx (by native_decide), hslice] at hbuf
   unfold Changes at hchange
   rw [hdi] at hchange
   obtain ⟨hb, hchange'⟩ := call_body h hf hs hsv hrsp hnStack hchange
-    (frame_D h (o := 552) (n := 728) (by decide))
+    (frame_D h (o := 552) (n := 728) (by native_decide))
   exact cont st' hp hb hok hbuf hchange'
 
 /-- Store the kernel's length, clear the point buffer, then append instance suffix and segment. -/
@@ -135,11 +135,11 @@ theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeigh
     unfold ClearWrites
     omega
   have duration : (reg st1.data .rdx).toNat = 728 := congrArg BitVec.toNat (hm1.regs _ _ hdx)
-  refine clearLocal h hf1 hso1 (by decide) (by decide : 552 + 728 ≤ 1280)
+  refine clearLocal h hf1 hso1 (by native_decide) (by decide : 552 + 728 ≤ 1280)
     ((hm1.regs _ _ hdi).trans (eval_ptr0 552)) (hm1.regs _ _ hsi0) duration hset hpc1
     fun st2 hp2 hb2 hz hclear hcs ↦ ?_
   have hcnt : WordAt st1.data.dmem (off (fbA m0) 160) (muOf inst).length.toUInt64 := by
-    have hw := wordAt_write hm1 (r := 0) (o := 160) (v := .reg .rdx) rfl (by decide) hc25
+    have hw := wordAt_write hm1 (r := 0) (o := 160) (v := .reg .rdx) rfl (by native_decide) hc25
     have hlen : (reg st.data .rdx).toNat = (muOf inst).length := by simpa only [muOf, Array.length_toList] using hI.rdx
     change WordAt _ _ (UInt64.ofBitVec (reg st.data .rdx)) at hw
     rw [show UInt64.ofBitVec (reg st.data .rdx) = (muOf inst).length.toUInt64 from by
@@ -149,23 +149,23 @@ theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeigh
     refine ⟨by rw [Array.length_toList, hmus], hcnt, ?_⟩
     change EWsAt st1.data.dmem (off (off (fbA m0) 160) 8) _
     rw [off_off]
-    exact keep_W h hs1 (by rw [ews_len, Array.length_toList, hmus]; decide)
+    exact keep_W h hs1 (by rw [ews_len, Array.length_toList, hmus]; native_decide)
       (fun i hi ↦ by unfold ClearWrites; omega) hI.mu
   have ha1 := hI.args.keep fun hlo hhi hw ↦ keep_W h hs1
     (by rw [NativeRustcVm.length_wordBytes]; omega)
     (fun j hj ↦ by rw [NativeRustcVm.length_wordBytes] at hj; unfold ClearWrites; omega) hw
   have ha2 := ha1.keep fun hlo hhi hw ↦ keep_fcall h hclear
-    (by rw [NativeRustcVm.length_wordBytes]; omega) (by decide)
+    (by rw [NativeRustcVm.length_wordBytes]; omega) (by native_decide)
     (.inl (by rw [NativeRustcVm.length_wordBytes]; omega)) hw
   have hw1 := w_keep h hs1 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by unfold ClearWrites at hj; omega) hq) hI.w
   have ck : ∀ q, (NativeRustcVm.InRange (off (fbA m0) 552) 728 q ∨ Low m0 q) →
       ¬NativeRustcVm.InRange (wA m0) 38400 q :=
-    stk_w h fun _ hq ↦ hq.elim (fd_stk h (by decide)) (low_stk h)
+    stk_w h fun _ hq ↦ hq.elim (fd_stk h (by native_decide)) (low_stk h)
   have hw2 := w_keep h hclear ck hw1
   have hmu2 := BufEWAt.keep_parts hmu1 fun hlo hhi hw ↦
-    keep_fcall h hclear (by omega) (by decide) (.inl (by omega)) hw
+    keep_fcall h hclear (by omega) (by native_decide) (.inl (by omega)) hw
   have hz2 : BufEWAt st2.data.dmem (off (fbA m0) 552) 30 [] := by
-    refine ⟨by decide, ?_, ?_⟩
+    refine ⟨by native_decide, ?_, ?_⟩
     · exact (hz.take 8 : BytesAt _ _ ((List.replicate 728 (0 : UInt8)).take 8))
     · intro i hi; simp at hi
   have e14 : reg st2.data .r14 = off (fbA m0) 552 :=
@@ -206,11 +206,11 @@ theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeigh
   · rw [hlen3]; rcases hip with hip | ⟨hip, hx⟩ <;> rw [hip] <;> omega
   · exact (congrArg BitVec.toNat (hm3.regs _ _ hdx26)).trans (ebx.trans hlen3.symm)
   have ha4 := ha2.keep fun hlo hhi hw ↦ keep_fcall h hchange4 (by rw [NativeRustcVm.length_wordBytes]; omega)
-    (by decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
+    (by native_decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
     (keep_W h hs3 (by rw [NativeRustcVm.length_wordBytes]; omega) (by omega) hw)
   have hw3 := w_keep h hs3 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) hw2
   have hw4 := w_keep h hchange4 ck hw3
-  have hmu4 := BufEWAt.keep_parts hmu2 fun hlo hhi hw ↦ keep_fcall h hchange4 (by omega) (by decide)
+  have hmu4 := BufEWAt.keep_parts hmu2 fun hlo hhi hw ↦ keep_fcall h hchange4 (by omega) (by native_decide)
     (.inl (by omega)) (keep_W h hs3 (by omega) (by omega) hw)
   obtain ⟨hm27, he27, _⟩ := ok_tests b27 (by simp)
   refine guardFall h hb4 (infix_of b27_in_code (by simp [b27]) hp) exit_b27 hm27 he27
@@ -237,11 +237,11 @@ theorem tail (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeigh
     (by rw [hseg]; exact congrArg BitVec.toNat (hm6.regs _ _ hdx28)) hext hp6
     fun st7 hp7 hb7 hok7 hpt7 hchange7 ↦ ?_
   have ha7 := ha5.keep fun hlo hhi hw ↦ keep_fcall h hchange7 (by rw [NativeRustcVm.length_wordBytes]; omega)
-    (by decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
+    (by native_decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
     (keep_W h hs6 (by rw [NativeRustcVm.length_wordBytes]; omega) (by omega) hw)
   have hw6 := w_keep h hs6 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) (hd5 ▸ hw4)
   have hw7 := w_keep h hchange7 ck hw6
-  have hmu7 := BufEWAt.keep_parts (hd5 ▸ hmu4) fun hlo hhi hw ↦ keep_fcall h hchange7 (by omega) (by decide)
+  have hmu7 := BufEWAt.keep_parts (hd5 ▸ hmu4) fun hlo hhi hw ↦ keep_fcall h hchange7 (by omega) (by native_decide)
     (.inl (by omega)) (keep_W h hs6 (by omega) (by omega) hw)
   have hpt7' : BufEWAt st7.data.dmem (off (fbA m0) 552) 30 (pointOf inst segment).toList := by
     simpa only [List.nil_append, pointOf, Array.toList_append, extract_from, List.toList_toArray] using hpt7

@@ -32,9 +32,9 @@ theorem ArgLocals.keep {m0 : MachineData} {d d' : DataMem} (h : ArgLocals m0 d)
     (hk : ∀ {o : Nat} {w : UInt64}, 16 ≤ o → o + 8 ≤ 112 →
       NativeRustcVm.WordAt d (off (fbA m0) o) w → NativeRustcVm.WordAt d' (off (fbA m0) o) w) :
     ArgLocals m0 d' :=
-  ⟨hk (by decide) (by decide) h.out, hk (by decide) (by decide) h.seg,
-    hk (by decide) (by decide) h.ip, hk (by decide) (by decide) h.ov,
-    hk (by decide) (by decide) h.il, hk (by decide) (by decide) h.wp⟩
+  ⟨hk (by native_decide) (by native_decide) h.out, hk (by native_decide) (by native_decide) h.seg,
+    hk (by native_decide) (by native_decide) h.ip, hk (by native_decide) (by native_decide) h.ov,
+    hk (by native_decide) (by native_decide) h.il, hk (by native_decide) (by native_decide) h.wp⟩
 
 variable [Host] {inst segment outputWeights : Array EW} {m0 : MachineData} {k : Nat}
 
@@ -55,7 +55,7 @@ theorem gotEnv (h : PreOk inst segment outputWeights m0) {d : MachineData} (hb :
       Match (frameEnv m0 d 1328 [(gotAddr l, 8)] (fun _ ↦ 0) ret) (gotS l) d := by
   have hn := nums h
   have hg := h.got.1 l hl
-  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; decide
+  have hF : 1328 ≤ firstClaimStack := by rw [stack_eq]; native_decide
   have hA := apart_frame hg.2.2.1 h.st.1 hF
   refine ⟨frame_wf ⟨Mapped.keeps (frame_mapped h.st hF) hb.frame.kept, frame_noWrap h.st hF⟩
     (fun p hp ↦ ?_) (List.pairwise_pair.mpr (Apart.symm' hA)), ?_⟩
@@ -143,14 +143,14 @@ theorem clearLocal (h : PreOk inst segment outputWeights m0) {st : MachineState}
   have hpre : MemsetPre st.data := by
     unfold MemsetPre
     rw [hdi, hdx, hsp]
-    exact ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; decide),
-      Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; decide)) (by omega)) hf.kept,
+    exact ⟨stackOk_callee h.st hf.kept hsp (by rw [stack_eq]; native_decide),
+      Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; native_decide)) (by omega)) hf.kept,
       by show _ ≤ _; rw [ho]; omega, .inr (by rw [ho, hbase]; omega)⟩
   refine call_then (env := frameEnv m0 st.data 1328 [] (fun _ ↦ 0) next.toBitVec)
     hpc hset hpre fun st' hp hrsp ⟨_, hz, hmem, hsv⟩ ↦ ?_
   rw [hdi, hdx, hsi] at hz
   rw [hdi, hdx] at hmem
-  obtain ⟨hb, hchange⟩ := call_body h hf hs hsv hrsp (s := 0) (by decide)
+  obtain ⟨hb, hchange⟩ := call_body h hf hs hsv hrsp (s := 0) (by native_decide)
     (NativeRustcVm.SameOutside.mono hmem (fun _ hq ↦ .inl hq)) (frame_D h hhi)
   exact cont st' hp hb hz hchange hsv.1
 
@@ -179,17 +179,17 @@ theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights
     unfold ClearWrites
     omega
   have dur : (reg st1.data .rdx).toNat = 384 := congrArg BitVec.toNat (hm1.regs _ _ hdx)
-  refine clearLocal h hf1 hso1 (by decide) (by decide : 168 + 384 ≤ 1280)
+  refine clearLocal h hf1 hso1 (by native_decide) (by decide : 168 + 384 ≤ 1280)
     ((hm1.regs _ _ hdi).trans (eval_ptr0 168)) (hm1.regs _ _ hsi0) dur hset hpc1
     fun st2 hp2 hb2 _ hclear hcs ↦ ?_
   have ha1 := hI.args.keep fun hlo hhi hw ↦ keep_W h hs1
     (by rw [NativeRustcVm.length_wordBytes]; omega)
     (fun j hj ↦ by rw [NativeRustcVm.length_wordBytes] at hj; unfold ClearWrites; omega) hw
   have ha2 := ha1.keep fun hlo hhi hw ↦ keep_fcall h hclear
-    (by rw [NativeRustcVm.length_wordBytes]; omega) (by decide)
+    (by rw [NativeRustcVm.length_wordBytes]; omega) (by native_decide)
     (.inl (by rw [NativeRustcVm.length_wordBytes]; omega)) hw
   have hw1 := w_keep h hs1 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by unfold ClearWrites at hj; omega) hq) hI.w
-  have hw2 := w_keep h hclear (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by decide)) (low_stk h)) hw1
+  have hw2 := w_keep h hclear (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by native_decide)) (low_stk h)) hw1
   have e14 : reg st2.data .r14 = off (fbA m0) 168 :=
     (hcs .r14 rfl).trans ((hm1.regs _ _ h14).trans (eval_ptr0 168))
   obtain ⟨hm22, hmem22, hat22⟩ := ok_b22
@@ -205,7 +205,7 @@ theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights
     (hp3.trans (by rw [Nat.add_assoc, b22_next])) (match_callS hb3.frame) fun st4 mm4 hp4 ↦ ?_
   obtain ⟨hm23, hw23, hdi4, hsi4, hdx4, hcx4⟩ := after_eq t23 ▸ ok_b23
   have hf4 := Frame.of_block hb3.frame wf3 mm4 hm23 slots_le'
-  have hs4 := sameOutside_touch wf3 mm4 (r := 0) rfl (by decide) (within_spec hw23)
+  have hs4 := sameOutside_touch wf3 mm4 (r := 0) rfl (by native_decide) (within_spec hw23)
   have hso4 := (hb3.same.trans hs4).mono fun _ hq ↦ hq.elim id (touch_out h (fun _ hj ↦ by omega))
   have ha3 : ArgLocals m0 st3.data.dmem := hd3 ▸ ha2
   have e7 : reg st4.data .rdi = reg m0 .rsi := (mm4.regs _ _ hdi4).trans (load_frame ha3.ip)
@@ -213,23 +213,23 @@ theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights
   have e2 : reg st4.data .rdx = off (fbA m0) 168 := (mm4.regs _ _ hdx4).trans e14'
   have e1 : (reg st4.data .rcx).toNat = 16 := congrArg BitVec.toNat (mm4.regs _ _ hcx4)
   have hsp4 : rspOf st4.data = fbA m0 := by rw [hf4.sp, off_zero]
-  have hk : eqKernelStack ≤ 296 := by decide
+  have hk : eqKernelStack ≤ 296 := by native_decide
   have hsb := sb_call h hsp4 hk
-  have h168 := fb_off h (j := 168) (by decide)
+  have h168 := fb_off h (j := 168) (by native_decide)
   have him : NativeRustcVm.Mapped m0.dmem (reg m0 .rsi) (24 * inst.size) :=
     rd_mapped h (r := ewsRegion (reg m0 .rsi) inst.size) List.mem_cons_self
   have hpre4 : EqKernelPre st4.data := by
     unfold EqKernelPre SliceOk Readable OffStack
     rw [e7, e2, e6, e1]
-    refine ⟨stackOk_callee h.st hf4.kept hsp4 (by rw [stack_eq]; decide), by decide,
+    refine ⟨stackOk_callee h.st hf4.kept hsp4 (by rw [stack_eq]; native_decide), by native_decide,
       ⟨⟨Mapped.keeps (fun i hi ↦ him i (by omega)) hf4.kept, by show _ + _ ≤ _; omega⟩, ?_⟩,
-      ⟨⟨Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; decide)) (by decide)) hf4.kept,
+      ⟨⟨Mapped.keeps (mapped_off (frame_mapped h.st (F := 1328) (by rw [stack_eq]; native_decide)) (by native_decide)) hf4.kept,
         by show _ + _ ≤ _; rw [h168]; omega⟩, ?_⟩, ?_⟩
     · show _ ∨ _; rw [hsb]; omega
     · show _ ∨ _; rw [h168, hsb]; omega
     · show _ ∨ _; rw [h168]; omega
   refine call_then hp4 heq hpre4 fun st5 hp5 hrsp5 ⟨hpost, hch, hsv5⟩ ↦ ?_
-  rw [e6, e1, ite_eq_left (by decide)] at hpost
+  rw [e6, e1, ite_eq_left (by native_decide)] at hpost
   obtain ⟨hr0, hrdx5, hker⟩ := hpost
   have hsli : slice st4.data (reg st4.data .rdi) (reg st4.data .rsi) = inst.extract 0 4 := by
     unfold slice
@@ -240,17 +240,17 @@ theorem mu (hp : Placed code k) (hpre : FirstClaimPre inst segment outputWeights
   unfold Changes at hch
   rw [e2, e1] at hch
   obtain ⟨hb5, hch5⟩ := call_body h hf4 hso4 hsv5 hrsp5 hk hch
-    (frame_D h (o := 168) (n := 24 * 16) (by decide))
+    (frame_D h (o := 168) (n := 24 * 16) (by native_decide))
   have ha5 := ha3.keep fun hlo hhi hw ↦ keep_fcall h hch5 (by rw [NativeRustcVm.length_wordBytes]; omega)
-    (by decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
+    (by native_decide) (.inl (by rw [NativeRustcVm.length_wordBytes]; omega))
     (keep_touch h hs4 (by rw [NativeRustcVm.length_wordBytes]; omega) (.inr (by omega)) hw)
   have hw4 := w_keep h hs4 (stk_w h fun _ hq ↦ touch_stk h (fun _ hj ↦ by omega) hq) (hd3 ▸ hw2)
-  have hw5 := w_keep h hch5 (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by decide)) (low_stk h)) hw4
+  have hw5 := w_keep h hch5 (stk_w h fun _ hq ↦ hq.elim (fd_stk h (by native_decide)) (low_stk h)) hw4
   obtain ⟨hm24, hmem24, hat24⟩ := ok_tests b24 (by simp)
   refine guardFall h hb5 (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hm24 hmem24
     (hp5.trans (by rw [Nat.add_assoc, b23_next])) ?_ fun st6 hp6 hb6 hd6 hm6 ↦ ?_
   · show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg st5.data .rax) 1#64) 0#64 = false
-    rw [hr0]; decide
+    rw [hr0]; native_decide
   exact .done _ ⟨hp6.trans (by rw [Nat.add_assoc, b24_next]),
     ⟨⟨hb6, hd6 ▸ hw5, hd6 ▸ ha5⟩, hd6 ▸ hker, by
       rw [atoms_eq (r := .rdx) hm6 hat24 (by simp)]

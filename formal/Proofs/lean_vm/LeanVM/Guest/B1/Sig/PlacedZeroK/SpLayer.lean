@@ -17,12 +17,12 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 set_option maxRecDepth 100000 in
 /-- `sp_layer`'s bad values are in `spBadIdx`. -/
-theorem spBad_sub : ∀ p ∈ spBad, p.2 = false ∧ p.1 ∈ spBadIdx.map V.n := by decide +kernel
+theorem spBad_sub : ∀ p ∈ spBad, p.2 = false ∧ p.1 ∈ spBadIdx.map V.n := by native_decide
 
 set_option maxRecDepth 100000 in
 /-- Every function but `main_loop3` calls no `sp_layer`, by the recursors (`Memory.calleeOkLR`). -/
 theorem spCallers_check : (coreProgram.all fun fn ↦ fn.id == fn_idx% «main_loop3» ||
-    Memory.calleeOkLR (fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) fn.body) = true := by decide +kernel
+    Memory.calleeOkLR (fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) fn.body) = true := by native_decide
 
 end
 

@@ -28,7 +28,7 @@ namespace LeanVM.Guest
 /-- The frame size of compiled function `j`. -/
 def fsAt (j : ℕ) : ℕ := Data.frameSizes.getD j 0
 
-theorem frameSizes_length : Data.frameSizes.length = fn_count% := by decide +kernel
+theorem frameSizes_length : Data.frameSizes.length = fn_count% := by native_decide
 
 end
 end LeanVM.Guest

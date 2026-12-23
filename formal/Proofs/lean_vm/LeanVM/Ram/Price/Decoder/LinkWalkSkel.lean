@@ -33,7 +33,7 @@ theorem finalExtra_le {logN index A : ℕ} {level : Whir.Level} (hN : logN ≤ 6
     (hr : level.logInvRate ≤ 64) (hq : level.queries ≤ 256) (h5 : logN - A ≤ 5) :
     Auto.LeanVM.Ram.Decoder.finalExtra.c0.price logN index A level ≤ 460000 ∧
       (finalExtra logN index A level).length ≤ 300 := by
-  have e1 := skGrind_le (b := Whir.queryGrindingBits) (by decide)
+  have e1 := skGrind_le (b := Whir.queryGrindingBits) (by native_decide)
   have e2 := skGrind_length Whir.queryGrindingBits
   have e3 := sqSamples_le (d := logN - A + level.logInvRate) (by omega) level.queries
     level.queries (by omega) (by omega)
@@ -42,7 +42,7 @@ theorem finalExtra_le {logN index A : ℕ} {level : Whir.Level} (hN : logN ≤ 6
   have e5 := replicate_le_closed Op.sample
     (n := sqFinalSamples (logN - A + level.logInvRate) level.queries) (by omega)
   have e6 := replicate_le_closed false (n := logN - A) (by omega)
-  have e7 := skSum_le (c := 3) (by decide) (List.replicate (logN - A) false)
+  have e7 := skSum_le (c := 3) (by native_decide) (List.replicate (logN - A) false)
   have e8 := skSum_length 3 (List.replicate (logN - A) false)
   simp only [List.length_replicate] at e7 e8
   refine ⟨?_, by simp only [finalExtra]; len_simp; omega⟩
@@ -247,9 +247,9 @@ theorem decoderSkelN_price_le {n : ℕ} (hn : n < 2 ^ 64) (xs : List E) :
     decoderSkelNC.price n xs ≤ 805000000 := by
   have e1 := sizesOfN_le (n := n) (ann := xs.take skSizes.length) hn (by
     rw [List.length_take]; have : skSizes.length = 8 := rfl; omega)
-  have e2 := take_le skSizes.length xs (by decide)
-  have e3 := replicate_le_closed Op.read (n := 2 + tables.length) (by decide)
-  have e4 := length_le skSizes (by decide)
+  have e2 := take_le skSizes.length xs (by native_decide)
+  have e3 := replicate_le_closed Op.read (n := 2 + tables.length) (by native_decide)
+  have e4 := length_le skSizes (by native_decide)
   have ht : tables.length = 6 := rfl
   have hk : skSizes.length = 8 := rfl
   rw [decoderSkelNC.price_eq]

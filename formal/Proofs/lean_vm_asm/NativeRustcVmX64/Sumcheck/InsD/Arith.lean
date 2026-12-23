@@ -260,7 +260,7 @@ theorem shift_k3 (hMagic : env.regs .r14 = BitVec.ofNat 64 magic) {p : BitVec 64
   simp only [BitVec.ofNat_add, BitVec.ofNat_mul, show BitVec.ofInt 64 0 = BitVec.ofNat 64 0 from rfl]
   simp only [← BitVec.natCast_eq_ofNat]
   push_cast
-  simp only [show (2#64 : BitVec 64) = 2 from rfl, show (8#64 : BitVec 64) = 8 from rfl, show (0#64 : BitVec 64) = 0 from rfl, show (18446744073709551600#64 : BitVec 64) = -16 by decide]
+  simp only [show (2#64 : BitVec 64) = 2 from rfl, show (8#64 : BitVec 64) = 8 from rfl, show (0#64 : BitVec 64) = 0 from rfl, show (18446744073709551600#64 : BitVec 64) = -16 by native_decide]
   ring
 
 end

@@ -196,7 +196,7 @@ theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List Chil
   rw [← hr, run_rounds F _ h.sumcheckMessages _ state _ [] _, bind_assoc]
   refine bind_congr fun p ↦ ?_
   simp only [B1.streamBytes_nil, List.append_nil, Compile.run, B1.takeScalar_toBytes,
-    Compile.absorb, rateScalars, List.length_nil, show ¬ (0 = 4) by decide, ↓reduceIte,
+    Compile.absorb, rateScalars, List.length_nil, show ¬ (0 = 4) by native_decide, ↓reduceIte,
     pure_bind]
   split_ifs with h1 h2 h2 <;> simp_all [Compile.run]
 
@@ -235,7 +235,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
   have hQV : batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) ≤ 511 := by
     rw [batchingQueryBound, hlog]
-    decide
+    native_decide
   refine le_trans ?_ ((batch_node_sound (M := maxRecursions + 1) (by rw [hlog, hb])
     (by norm_num [maxRecursions]) A hA (hQV.trans (by norm_num))).trans ?_)
   · rw [runWithRandomPermutation_bind, runWithRandomPermutation_bind]
@@ -255,7 +255,7 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
       simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure, prEvent_pure_prop]
       simp
   · generalize batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) = QV at hQV
-    rw [show max (2 * (maxRecursions + 1) - 3) 2 = 63 by decide]
+    rw [show max (2 * (maxRecursions + 1) - 3) 2 = 63 by native_decide]
     have h186 : (2 : ℝ≥0∞)⁻¹ ^ 186 = 64 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
       have h1 : (64 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 6 = 1 := by
         rw [show (64 : ℝ≥0∞) = 2 ^ 6 by norm_num, ← mul_pow,

@@ -48,7 +48,7 @@ theorem Cursor.keep (c : Cursor m0 d j) (h : ∀ r ∈ [XReg.X21, .X22, .X24, .X
 
 theorem Cursor.call (c : Cursor m0 d j) (h : Saved d d') : Cursor m0 d' j :=
   c.keep fun r hr ↦ savedBits h r ((show ∀ r ∈ [XReg.X21, .X22, .X24, .X25, .X27, .X28, .X29],
-    calleeSaved r = true by decide) r hr)
+    calleeSaved r = true by native_decide) r hr)
 
 theorem queryIn (h : Ctx a q rows m0) (hj : j < nr m0) : WhirIn m0 (queryAddr m0 j) 8 N := by
   exact WhirIn.sub h.qin (by omega)
@@ -119,7 +119,7 @@ theorem openRow (hp : Placed code k) (hleaf : leafSpec a q rows) (h : Ctx a q ro
   have hj : j < (qsOf m0).size := qs_size.symm ▸ hi.lt
   let x := (qsOf m0)[j]
   refine exec_then (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) run_b3 w0 m0' fun s1 mm1 pc1 ↦ ?_
-  have f1 : FR m0 s1.data := hi.frame.of_regs m0' mm1 w0 rfl (by decide +kernel) rfl
+  have f1 : FR m0 s1.data := hi.frame.of_regs m0' mm1 w0 rfl (by native_decide) rfl
   have mem1 : s1.data.dmem = d.dmem := mm1.dmem_eq w0 rfl
   have x0 : s1.data.regs.X0.toBitVec = rg m0 .X3 := (mm1.regs .X0 _ rfl).trans hi.ptrs.x21
   have x1 : s1.data.regs.X1 = x := UInt64.toBitVec_inj.mp ((mm1.regs .X1 _ rfl).trans (queryLoad h hi.frame hj))
@@ -134,12 +134,12 @@ theorem openRow (hp : Placed code k) (hleaf : leafSpec a q rows) (h : Ctx a q ro
     change StackOk _ rowsLeafStack ∧ RowsAt _ s1.data.regs.X0.toBitVec a q rows ∧ _
     rw [x0, x2]
     have ow := Readable.sub (EachRow.frameRead f1 h.stk frame_le) (by decide : 40 + 8 * maxLeafWords ≤ F)
-    refine ⟨f1.stackOk h.stk (by decide) (by decide), rowsKeep h f1, h.rin.1.2, h.pin.1.2, h.ain.1.2,
+    refine ⟨f1.stackOk h.stk (by native_decide) (by native_decide), rowsKeep h f1, h.rin.1.2, h.pin.1.2, h.ain.1.2,
       ow.1, ow.2, ?_, ?_, ?_⟩
     all_goals
       apply NativeRustcVmArm.Transcript.Apart.symm'
       apply apartFrameSub h.stk (by first | exact h.rin.2 | exact h.ain.2 | exact h.pin.2)
-      decide
+      native_decide
   refine call_then pc1 hleaf pre fun ⟨d2, pc2⟩ hpc2 ⟨tag, vals, hc, hsv⟩ ↦ ?_
   simp only at hpc2
   subst pc2
@@ -147,7 +147,7 @@ theorem openRow (hp : Placed code k) (hleaf : leafSpec a q rows) (h : Ctx a q ro
   rw [x2] at vals hc
   have hc' : ChangesIn s1.data d2 0 [⟨leafAddr m0, 512⟩] :=
     fun p hx ↦ hc p (fun hy ↦ hx (.inl ⟨_, .head _, hy⟩))
-  obtain ⟨f2, mem2⟩ := callTemp (o := 40) (n := 512) (s := 0) h.stk f1 (by decide) (by decide) (by decide) hc' hsv
+  obtain ⟨f2, mem2⟩ := callTemp (o := 40) (n := 512) (s := 0) h.stk f1 (by native_decide) (by native_decide) (by native_decide) hc' hsv
   have c2 := c1.call hsv
   have a2 : Acc m0 d2 b w := (show Acc m0 s1.data b w from ⟨mem1 ▸ hi.acc.batAt, mem1 ▸ hi.acc.powAt⟩).keepStack h mem2
   have w2 := emptyWf d2
@@ -171,7 +171,7 @@ theorem openRow (hp : Placed code k) (hleaf : leafSpec a q rows) (h : Ctx a q ro
   | some ws =>
     have hpc : s3.pc = Host.addrOf (k + b5Offset) := by rw [pc, xt, hl]; rfl
     rw [← atBlock_eq hpc]
-    have c3 := c2.block m2 mm3 (by decide +kernel)
+    have c3 := c2.block m2 mm3 (by native_decide)
     have ⟨hn, hw⟩ := vals ws hl
     have x1' : s3.data.regs.X1 = d2.regs.X1 := UInt64.toBitVec_inj.mp (mm3.regs .X1 _ rfl)
     refine next _ ws ⟨f3, c3, ⟨m3 ▸ a2.batAt, m3 ▸ a2.powAt⟩⟩ (x1' ▸ hn) (leafLimit h hl) (m3 ▸ hw) ?_

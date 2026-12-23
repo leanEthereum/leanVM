@@ -184,14 +184,14 @@ theorem block_at (hp : Pinned v k) (j : Fin 14) : (b v j).IsInfixAt Host.prog (k
     | exact NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.b12_in_code
     | exact NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.b13_in_code
   exact atCode.trans hp.1 (by
-    have hn : ∀ j : Fin 14, b v j ≠ [] := by cases v <;> decide +kernel
+    have hn : ∀ j : Fin 14, b v j ≠ [] := by cases v <;> native_decide
     exact hn j)
 
 omit [Host] in
 theorem fall_next (v : Variant) (j : Fin 13) :
     offB v j.castSucc + (b v j.castSucc).length = offB v j.succ := by
   have hn : ∀ j : Fin 13, offB v j.castSucc + (b v j.castSucc).length = offB v j.succ := by
-    cases v <;> decide +kernel
+    cases v <;> native_decide
   exact hn j
 
 theorem entry_at (hp : Pinned v k) : Labels.label (entry v) = Host.addrOf (k + offB v 0) := by
@@ -245,8 +245,8 @@ theorem ok_b0 : let A := after (b v 0) (entryS v)
     WordW 0 (v.choose 24 40) (.reg (v.choose .rcx .r9)) A ∧
     A.reg (claimR v) = some (.reg .rdx) ∧ A.reg .rax = some (argLast v) := by
   cases v
-  · dsimp only; rw [after_eq run_g0]; decide +kernel
-  · dsimp only; rw [after_eq run_l0]; decide +kernel
+  · dsimp only; rw [after_eq run_g0]; native_decide
+  · dsimp only; rw [after_eq run_l0]; native_decide
 
 theorem exit_b1 : exec (b v 1) (bodyS v) = some (after (b v 1) (bodyS v), .fall) := by
   cases v
@@ -259,8 +259,8 @@ theorem ok_b1 : let A := after (b v 1) (bodyS v)
     A.reg (indexR v) = some (.lit 0) ∧ A.reg (offsetR v) = some (.lit 0) ∧
     Keeps A [claimR v] = true := by
   cases v
-  · dsimp only; rw [after_eq run_g1]; decide +kernel
-  · dsimp only; rw [after_eq run_l1]; decide +kernel
+  · dsimp only; rw [after_eq run_g1]; native_decide
+  · dsimp only; rw [after_eq run_l1]; native_decide
 
 theorem exit_b2 : exec (b v 2) (bodyS v) = some (after (b v 2) (bodyS v), .cond (c2 v) (missing v)) := by
   cases v
@@ -270,8 +270,8 @@ theorem exit_b2 : exec (b v 2) (bodyS v) = some (after (b v 2) (bodyS v), .cond 
 theorem ok_b2 : let A := after (b v 2) (bodyS v)
     MidOk 256 8 slots A = true ∧ A.mem = [] ∧ Keeps A (stable v) = true := by
   cases v
-  · dsimp only; rw [after_eq run_g2]; decide +kernel
-  · dsimp only; rw [after_eq run_l2]; decide +kernel
+  · dsimp only; rw [after_eq run_g2]; native_decide
+  · dsimp only; rw [after_eq run_l2]; native_decide
 
 theorem exit_b3 : exec (b v 3) (ptS v) = some (after (b v 3) (ptS v), .jump (polyLabel v)) := by
   cases v
@@ -283,8 +283,8 @@ theorem ok_b3 : let A := after (b v 3) (ptS v)
     WordW 0 64 (.load 1 0 8) A ∧ WordW 0 72 (.load 1 8 8) A ∧ WordW 0 80 (.load 1 16 8) A ∧
     A.reg .rax = some (.lit 1) ∧ Keeps A (stable v) = true := by
   cases v
-  · dsimp only; rw [after_eq run_g3]; decide +kernel
-  · dsimp only; rw [after_eq run_l3]; decide +kernel
+  · dsimp only; rw [after_eq run_g3]; native_decide
+  · dsimp only; rw [after_eq run_l3]; native_decide
 
 theorem exit_b5 : exec (b v 5) (bodyS v) = some (after (b v 5) (bodyS v), .fall) := by
   cases v
@@ -294,8 +294,8 @@ theorem exit_b5 : exec (b v 5) (bodyS v) = some (after (b v 5) (bodyS v), .fall)
 theorem ok_b5 : let A := after (b v 5) (bodyS v)
     MidOk 256 8 slots A = true ∧ A.mem = [] ∧ A.reg .rax = some (.lit 0) ∧ Keeps A (stable v) = true := by
   cases v
-  · dsimp only; rw [after_eq run_g5]; decide +kernel
-  · dsimp only; rw [after_eq run_l5]; decide +kernel
+  · dsimp only; rw [after_eq run_g5]; native_decide
+  · dsimp only; rw [after_eq run_l5]; native_decide
 
 theorem exit_b6 : exec (b v 6) (bodyS v) = some (after (b v 6) (bodyS v),
     .call NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) := by
@@ -310,8 +310,8 @@ theorem ok_b6 : let A := after (b v 6) (bodyS v)
     A.reg .r8 = some (.reg (msgR v)) ∧ A.reg (tR v) = some (.load 0 16 8) ∧
     Keeps A (stable v) = true := by
   cases v
-  · dsimp only; rw [after_eq run_g6]; decide +kernel
-  · dsimp only; rw [after_eq run_l6]; decide +kernel
+  · dsimp only; rw [after_eq run_g6]; native_decide
+  · dsimp only; rw [after_eq run_l6]; native_decide
 
 theorem exit_b7 : exec (b v 7) (bodyS v) = some (after (b v 7) (bodyS v), .cond cAl (failLabel v)) := by
   cases v
@@ -321,8 +321,8 @@ theorem exit_b7 : exec (b v 7) (bodyS v) = some (after (b v 7) (bodyS v), .cond 
 theorem ok_b7 : let A := after (b v 7) (bodyS v)
     MidOk 256 8 slots A = true ∧ A.mem = [] ∧ Keeps A (tR v :: stable v) = true := by
   cases v
-  · dsimp only; rw [after_eq run_g7]; decide +kernel
-  · dsimp only; rw [after_eq run_l7]; decide +kernel
+  · dsimp only; rw [after_eq run_g7]; native_decide
+  · dsimp only; rw [after_eq run_l7]; native_decide
 
 theorem exit_b8 : exec (b v 8) (bodyS v) = some (after (b v 8) (bodyS v),
     .call NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) := by
@@ -336,8 +336,8 @@ theorem ok_b8 : let A := after (b v 8) (bodyS v)
     A.reg (v.choose .r14 .rbp) = some (.reg (msgR v)) ∧
     Keeps A [.rbx, claimR v, indexR v, offsetR v] = true := by
   cases v
-  · dsimp only; rw [after_eq run_g8]; decide +kernel
-  · dsimp only; rw [after_eq run_l8]; decide +kernel
+  · dsimp only; rw [after_eq run_g8]; native_decide
+  · dsimp only; rw [after_eq run_l8]; native_decide
 
 theorem exit_b9 : exec (b v 9) slotS = some (after (b v 9) slotS,
     .call NativeRustcVmX64.Vm.PolyEval.entryLabel) := by
@@ -352,8 +352,8 @@ theorem ok_b9 : let A := after (b v 9) slotS
     A.reg .rdx = some (countSym v) ∧ A.reg .rcx = some (.reg .rbx) ∧
     A.reg (msgR v) = some (.reg (v.choose .r14 .rbp)) ∧ Keeps A [.rbx, claimR v, indexR v, offsetR v] = true := by
   cases v
-  · dsimp only; rw [after_eq run_g9]; decide +kernel
-  · dsimp only; rw [after_eq run_l9]; decide +kernel
+  · dsimp only; rw [after_eq run_g9]; native_decide
+  · dsimp only; rw [after_eq run_l9]; native_decide
 
 theorem exit_b10 : exec (b v 10) (bodyS v) = some (after (b v 10) (bodyS v),
     .cond (c10 v) (loopLabel v)) := by
@@ -366,8 +366,8 @@ theorem ok_b10 : let A := after (b v 10) (bodyS v)
     A.reg (indexR v) = some (.bin .add .W64 (.reg (indexR v)) (.lit 1)) ∧
     Keeps A [.rbx, claimR v, msgR v] = true := by
   cases v
-  · dsimp only; rw [after_eq run_g10]; decide +kernel
-  · dsimp only; rw [after_eq run_l10]; decide +kernel
+  · dsimp only; rw [after_eq run_g10]; native_decide
+  · dsimp only; rw [after_eq run_l10]; native_decide
 
 theorem exit_b11 : exec (b v 11) (outS v) = some (after (b v 11) (outS v), .jump (retLabel v)) := by
   cases v
@@ -385,8 +385,8 @@ theorem ok_b13a : let A := after (b v 13) (after (b v 11) (outS v))
     WordW 1 0 (.lit 1) A ∧ WordW 1 8 (.load 2 0 8) A ∧ WordW 1 16 (.load 2 8 8) A ∧
     WordW 1 24 (.load 2 16 8) A := by
   cases v
-  · dsimp only; rw [after_eq run_g13a]; decide +kernel
-  · dsimp only; rw [after_eq run_l13a]; decide +kernel
+  · dsimp only; rw [after_eq run_g13a]; native_decide
+  · dsimp only; rw [after_eq run_l13a]; native_decide
 
 theorem exit_b12 : exec (b v 12) failS = some (after (b v 12) failS, .fall) := by
   cases v
@@ -403,8 +403,8 @@ theorem ok_b13b : let A := after (b v 13) (after (b v 12) failS)
     EpiOk 256 slots A = true ∧ (∀ w ∈ A.mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
     WordW 1 0 (.lit 0) A := by
   cases v
-  · dsimp only; rw [after_eq run_g13b]; decide +kernel
-  · dsimp only; rw [after_eq run_l13b]; decide +kernel
+  · dsimp only; rw [after_eq run_g13b]; native_decide
+  · dsimp only; rw [after_eq run_l13b]; native_decide
 
 end
 

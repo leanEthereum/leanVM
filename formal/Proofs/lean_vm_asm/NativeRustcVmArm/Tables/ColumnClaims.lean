@@ -46,25 +46,25 @@ theorem tableColumnClaims_spec (hp : Placed code k) (hpush : PushSpec)
     success hp hpre h.fr (claims_end (evals_size hpre.2.2.1) h.claims)
   have table5 : ∀ m, PrefixAt ev cs m0 4 (valsOf ev 4).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b40Offset)⟩ := fun _ h ↦
-    next (count5 hp) (point5 hp) hpre (by decide) h finish (fun m hj h' ↦
-      loop hpush (lb5 hp) hpre he (by decide) finish hfail _ 0 m rfl hj h')
+    next (count5 hp) (point5 hp) hpre (by native_decide) h finish (fun m hj h' ↦
+      loop hpush (lb5 hp) hpre he (by native_decide) finish hfail _ 0 m rfl hj h')
   have table4 : ∀ m, PrefixAt ev cs m0 3 (valsOf ev 3).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b32Offset)⟩ := fun _ h ↦
-    next (count4 hp) (point4 hp) hpre (by decide) h table5 (fun m hj h' ↦
-      loop hpush (lb4 hp) hpre he (by decide) table5 hfail _ 0 m rfl hj h')
+    next (count4 hp) (point4 hp) hpre (by native_decide) h table5 (fun m hj h' ↦
+      loop hpush (lb4 hp) hpre he (by native_decide) table5 hfail _ 0 m rfl hj h')
   have table3 : ∀ m, PrefixAt ev cs m0 2 (valsOf ev 2).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b24Offset)⟩ := fun _ h ↦
-    next (count3 hp) (point3 hp) hpre (by decide) h table4 (fun m hj h' ↦
-      loop hpush (lb3 hp) hpre he (by decide) table4 hfail _ 0 m rfl hj h')
+    next (count3 hp) (point3 hp) hpre (by native_decide) h table4 (fun m hj h' ↦
+      loop hpush (lb3 hp) hpre he (by native_decide) table4 hfail _ 0 m rfl hj h')
   have table2 : ∀ m, PrefixAt ev cs m0 1 (valsOf ev 1).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b16Offset)⟩ := fun _ h ↦
-    next (count2 hp) (point2 hp) hpre (by decide) h table3 (fun m hj h' ↦
-      loop hpush (lb2 hp) hpre he (by decide) table3 hfail _ 0 m rfl hj h')
+    next (count2 hp) (point2 hp) hpre (by native_decide) h table3 (fun m hj h' ↦
+      loop hpush (lb2 hp) hpre he (by native_decide) table3 hfail _ 0 m rfl hj h')
   have table1 : ∀ m, PrefixAt ev cs m0 0 (valsOf ev 0).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b8Offset)⟩ := fun _ h ↦
-    next (count1 hp) (point1 hp) hpre (by decide) h table2 (fun m hj h' ↦
-      loop hpush (lb1 hp) hpre he (by decide) table2 hfail _ 0 m rfl hj h')
-  exact entry hp hpre table1 (fun m hj h ↦ loop hpush (lb0 hp) hpre he (by decide) table1 hfail _ 0 m rfl hj h)
+    next (count1 hp) (point1 hp) hpre (by native_decide) h table2 (fun m hj h' ↦
+      loop hpush (lb1 hp) hpre he (by native_decide) table2 hfail _ 0 m rfl hj h')
+  exact entry hp hpre table1 (fun m hj h ↦ loop hpush (lb0 hp) hpre he (by native_decide) table1 hfail _ 0 m rfl hj h)
 
 end
 

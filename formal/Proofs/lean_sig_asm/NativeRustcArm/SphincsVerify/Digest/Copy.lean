@@ -79,10 +79,10 @@ theorem Run.wf_frame_ext [Labels] (r : Run) (hpre : r.Pre) {m : MachineData} (hF
     {x : BitVec 64} {k : Nat} (hm : Mapped m.dmem x k) (hw : NoWrap x k)
     (hA : Apart x k (stackBelow r.m0 sphincsStack) sphincsStack) (vars : Nat → BitVec 64) :
     (Env.ofMachine m [(r.base, 16960), (x, k)] vars).WF := by
-  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by decide)
+  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by native_decide)
   rw [Run.off_zero] at h
   refine Env.wf_of ⟨h, ⟨hm, hw⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
-  have := r.apart_off_ext hpre (a := 0) (n := 16960) (by decide) hA
+  have := r.apart_off_ext hpre (a := 0) (n := 16960) (by native_decide) hA
   rw [Run.off_zero] at this
   exact this
 

@@ -30,7 +30,7 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
   have hon : 24 + 24 * (cnt m0 - 1) ≤ M := by change _ ≤ 120; omega
   obtain ⟨hmid, hw, hr⟩ := after_eq run_b1 ▸ ok_b1
   refine local_block h hf (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hmid
-    (fun w hw' ↦ let hb := hw w hw'; ⟨hb.1, le_trans hb.2 (by decide)⟩) hpc
+    (fun w hw' ↦ let hb := hw w hw'; ⟨hb.1, le_trans hb.2 (by native_decide)⟩) hpc
     fun st1 hf1 hm hs hp1 ↦ ?_
   have edi : reg st1.data .rdi = tAt m0 := (hm.regs _ _ (hr (.rdi, .reg .r13) (by simp))).trans r13
   have esi : reg st1.data .rsi = off (msgAt m0) 24 := by
@@ -55,8 +55,8 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
   have e15 : reg st1.data .r15 = cAt m0 := (hm.regs _ _ (hr (.r15, .reg .r15) (by simp [keep]))).trans r15
   have ebx : reg st1.data .rbx = msgAt m0 := (hm.regs _ _ (hr (.rbx, .reg .rbx) (by simp [keep]))).trans rbx
   have ht1 := pure_tstate h ht (hm.kept (wf_frame h hf)) hs fun _ hq ↦ .inl (c.inRange_frame hq)
-  refine readTail h hrs hf1 hp1 hon (by decide) edi esi edx ht1 fun d2 hf2 ha2 hx2 ht2 _ hcs2 ↦ ?_
-  refine checkTail hp h (st := ⟨d2,_⟩) hf2 ha2 b2_in_code (by decide) (.inl rfl) rfl
+  refine readTail h hrs hf1 hp1 hon (by native_decide) edi esi edx ht1 fun d2 hf2 ha2 hx2 ht2 _ hcs2 ↦ ?_
+  refine checkTail hp h (st := ⟨d2,_⟩) hf2 ha2 b2_in_code (by native_decide) (.inl rfl) rfl
     fun st3 hf3 hd3 hc3 hp3 ↦ ?_
   cases hrr : (readScalars (cnt m0 - 1)).run s with
   | none =>
@@ -68,11 +68,11 @@ private theorem some_entry {v : EW} (hp : Placed code k) (h : RoundPolyPre a s x
     have ht3 : TStateAt st3.data.dmem (tAt m0) a sf := by rw [hd3]; exact ht2 xs sf hrr
     have hx3 : EWsAt st3.data.dmem (off (msgAt m0) 24) xs.toList := by rw [hd3]; exact hx2 xs sf hrr
     refine some_finish hp h hsum hmul hf3 (by rw [hrr] at hp3; exact hp3) ?_ ?_ ?_ ?_ ?_ hrr ht3 hx3
-    · exact (hc3 .rbx (by decide)).trans ((hcs2 .rbx rfl).trans ebx)
-    · exact (hc3 .r15 (by decide)).trans ((hcs2 .r15 rfl).trans e15)
-    · exact (hc3 .r12 (by decide)).trans ((hcs2 .r12 rfl).trans e12)
-    · exact (hc3 .rbp (by decide)).trans ((hcs2 .rbp rfl).trans hbp)
-    · exact (congrArg BitVec.toNat ((hc3 .r14 (by decide)).trans (hcs2 .r14 rfl))).trans e14
+    · exact (hc3 .rbx (by native_decide)).trans ((hcs2 .rbx rfl).trans ebx)
+    · exact (hc3 .r15 (by native_decide)).trans ((hcs2 .r15 rfl).trans e15)
+    · exact (hc3 .r12 (by native_decide)).trans ((hcs2 .r12 rfl).trans e12)
+    · exact (hc3 .rbp (by native_decide)).trans ((hcs2 .rbp rfl).trans hbp)
+    · exact (congrArg BitVec.toNat ((hc3 .r14 (by native_decide)).trans (hcs2 .r14 rfl))).trans e14
 
 theorem entry (hp : Placed code k) (h : RoundPolyPre a s x e m0)
     (hrs : ReadFirstSpec) (hrt : ReadTailSpec) (hsum : SumSpec) (hmul : MulSpec) :
@@ -91,7 +91,7 @@ theorem entry (hp : Placed code k) (h : RoundPolyPre a s x e m0)
     omega
   have hMap : NativeRustcVm.Mapped m0.dmem (eAt m0) 8 :=
     NativeRustcVm.length_wordBytes tag ▸ NativeRustcVm.BytesAt.mapped ht
-  have hwf : E.WF := wf_area h (fun _ hh ↦ hh) hMap (hn.mono (by decide)) hOff
+  have hwf : E.WF := wf_area h (fun _ hh ↦ hh) hMap (hn.mono (by native_decide)) hOff
   have hm0 : Match E entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨off_frame_F.symm.trans (eval_ptr0 F).symm, trivial⟩ trivial trivial
       ⟨by

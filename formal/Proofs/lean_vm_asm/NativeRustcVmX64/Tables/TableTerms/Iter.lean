@@ -22,8 +22,8 @@ public section
 /-- An entry's point and evaluations over bytes that stayed the same. -/
 theorem TableEvalAt.of_same' {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
     (hx : TableEvalAt d p x) (hs : Same d d' p 4024) : TableEvalAt d' p x :=
-  ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 3296) (by decide)) (by decide)⟩
+  ⟨BufEWAt.of_same hx.1 hs (by native_decide),
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 3296) (by native_decide)) (by native_decide)⟩
 
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}

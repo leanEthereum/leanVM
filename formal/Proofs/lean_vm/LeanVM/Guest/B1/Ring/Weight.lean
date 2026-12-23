@@ -215,7 +215,7 @@ theorem ring_switch_weight_holds : ring_switch_weight_Spec := by
   · rw [← hret]
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
     rw [e333, show (259 : ℕ) = 4 * 63 + 7 from rfl,
-      rsw_acc (fun k hk => (ht k hk).2.2.2) 63 (by decide), ringWeight_eq]
+      rsw_acc (fun k hk => (ht k hk).2.2.2) 63 (by native_decide), ringWeight_eq]
     simp only [List.length_map, List.length_range]
     refine gsum_congr fun k hk => ?_
     rw [(ht k hk).2.2.1, hpk k hk, rwProd_eq_ringRow k zs ps _ (by rw [hzl, hpl]),

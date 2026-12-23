@@ -107,7 +107,7 @@ private theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st 
     (cont : ∀ s : MachineState, ∀ p, s.pc = Host.addrOf (k + b15Offset) → AtB15 m0 ba b v i p s.data →
       Eventually (step1 Host.exe) G s) : Eventually (step1 Host.exe) G st := by
   let j := (ws v (xpt m0) i).size
-  refine hl.keep.fr.regsBlock (inf hp b12_in_code (by decide)) run_b12 hpc rfl rfl rfl
+  refine hl.keep.fr.regsBlock (inf hp b12_in_code (by native_decide)) run_b12 hpc rfl rfl rfl
     fun s hf _ hm hp1 ↦ ?_
   simp only [PcOk] at hp1
   sym_simp at hp1
@@ -122,22 +122,22 @@ private theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st 
       (hptr : t.data.regs.X24.toBitVec = ba.scales + BitVec.ofNat 64 (24 * min (j + 1) ba.count))
       (hval : EWAt t.data.dmem (addr m0 200) (sAt b.scales j)) : Eventually (step1 Host.exe) G t := by
     have g (r : XReg) (h24 : r ≠ .X24) (h : r ∈ .X8 :: live) := (hk r h24 h).trans (hr r)
-    exact cont t pl pc ⟨⟨ft, (g .X21 (by decide) (by simp [live])).trans hl.keep.x21,
-      (g .X22 (by decide) (by simp [live])).trans hl.keep.x22,
-      (g .X23 (by decide) (by simp [live])).trans hl.keep.x23⟩, hi, hgd, hc,
-      (congrArg UInt64.toBitVec (g .X8 (by decide) (by simp [live]))).trans hx8,
-      (congrArg UInt64.toBitVec (g .X19 (by decide) (by simp [live]))).trans hl.x19,
-      (congrArg UInt64.toBitVec (g .X20 (by decide) (by simp [live]))).trans hl.x20,
-      (g .X25 (by decide) (by simp [live])).trans hl.acc.x25, (g .X26 (by decide) (by simp [live])).trans hl.acc.x26,
-      (g .X27 (by decide) (by simp [live])).trans hl.acc.x27,
-      (congrArg UInt64.toBitVec (g .X28 (by decide) (by simp [live]))).trans hl.acc.x28,
-      (congrArg UInt64.toNat (g .X29 (by decide) (by simp [live]))).trans hl.x29, hptr, hval⟩
+    exact cont t pl pc ⟨⟨ft, (g .X21 (by native_decide) (by simp [live])).trans hl.keep.x21,
+      (g .X22 (by native_decide) (by simp [live])).trans hl.keep.x22,
+      (g .X23 (by native_decide) (by simp [live])).trans hl.keep.x23⟩, hi, hgd, hc,
+      (congrArg UInt64.toBitVec (g .X8 (by native_decide) (by simp [live]))).trans hx8,
+      (congrArg UInt64.toBitVec (g .X19 (by native_decide) (by simp [live]))).trans hl.x19,
+      (congrArg UInt64.toBitVec (g .X20 (by native_decide) (by simp [live]))).trans hl.x20,
+      (g .X25 (by native_decide) (by simp [live])).trans hl.acc.x25, (g .X26 (by native_decide) (by simp [live])).trans hl.acc.x26,
+      (g .X27 (by native_decide) (by simp [live])).trans hl.acc.x27,
+      (congrArg UInt64.toBitVec (g .X28 (by native_decide) (by simp [live]))).trans hl.acc.x28,
+      (congrArg UInt64.toNat (g .X29 (by native_decide) (by simp [live]))).trans hl.x29, hptr, hval⟩
   by_cases hj : ba.count ≤ j
   · have p14 : s.pc = Host.addrOf (k + b14Offset) :=
       (by simpa only [hj, decide_true, ↓reduceIte] using hp1 : s.pc = Labels.label label_11).trans
         (hp.label label_11_at)
-    refine zeroScale hp h b14_in_code (by decide) run_b14 p14 hf (by decide) (o := 200) hj
-      (by decide) (by decide +kernel) (next := .reg .X28) (by unfold ScaleWrites; decide +kernel)
+    refine zeroScale hp h b14_in_code (by native_decide) run_b14 p14 hf (by native_decide) (o := 200) hj
+      (by native_decide) (by native_decide) (next := .reg .X28) (by unfold ScaleWrites; native_decide)
       fun t ft pc mt hcursor hv ↦ result t pc ft (fun r h24 hr ↦ ?_) ?_ hv
     · exact reg_of mt (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl
     · rw [hcursor, Nat.min_eq_right (by omega)]
@@ -148,8 +148,8 @@ private theorem col_scale (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st 
       rw [show s.data.regs.X24 = s.data.regs.getXReg .X24 from rfl, hr .X24]
       change st.data.regs.X24.toBitVec = _
       rw [hl.acc.x24, Nat.min_eq_left (by omega)]
-    refine takeScale hp h b13_in_code (by decide) run_b13 p13 hf (by decide) (j := j) (o := 200)
-      (by omega) (by decide) hptr (by decide +kernel) (δ := 24) (by unfold ScaleWrites; decide +kernel)
+    refine takeScale hp h b13_in_code (by native_decide) run_b13 p13 hf (by native_decide) (j := j) (o := 200)
+      (by omega) (by native_decide) hptr (by native_decide) (δ := 24) (by unfold ScaleWrites; native_decide)
       fun t ft pc mt hcursor hv ↦ result t (pc.trans (hp.label label_12_at)) ft (fun r h24 hr ↦ ?_) ?_ hv
     · exact reg_of mt (v := .reg r) (by cases r <;> first | rfl | contradiction) rfl
     · rw [Nat.min_eq_left (by omega), Nat.mul_succ]; exact hcursor
@@ -174,7 +174,7 @@ theorem col_place (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machin
   let env := Env.ofMachine st.data [(pA ba v.cs[i].column, 24)]
   have hwf : env.WF := Env.wf_of ⟨mapped_of hf hpin, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match env placeS st.data := by
-    refine match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl trivial trivial trivial
+    refine match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl trivial trivial trivial
       ⟨?_, trivial⟩
     simp only [Sym.eval, BinOp.apply, Sym.ext_W64, Sym.low_W64, Env.ofMachine_regs]
     rw [hx8, show (st.data.regs.getXReg .X23) = st.data.regs.X23 from rfl, hl.keep.x23]
@@ -244,7 +244,7 @@ theorem col_head (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machine
   have hwf : env.WF :=
     Env.wf_of ⟨mapped_of hf hcin, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match env colS st.data :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by show st.data.regs.X20.toBitVec = _; rw [hl.x20, cA_16]; rfl, trivial⟩
       trivial trivial trivial
   refine exec_at (inf hp b10_in_code (by simp [b10])) run_b10 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
@@ -262,7 +262,7 @@ theorem col_head (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : Machine
     refine (hm1.regs .X20 _ rfl).trans ?_
     rw [hl.x20, cA_16]; rfl
   sym_simp at hpc1
-  rw [l0, toBitVec_ult_ofNat (by decide), natCast_toUInt64_toNat hc64] at hpc1
+  rw [l0, toBitVec_ult_ofNat (by native_decide), natCast_toUInt64_toNat hc64] at hpc1
   have hl1 : Loop m0 ba b v i st1.data := hl.mono hf1 fun r hr ↦ by
     by_cases h20 : r = .X20
     · subst r; exact hx20

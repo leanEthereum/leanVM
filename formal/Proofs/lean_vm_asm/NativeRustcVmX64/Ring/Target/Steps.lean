@@ -28,18 +28,18 @@ public section
 variable [Labels] {m0 m m' d : MachineData} {j C : Nat} {ret : BitVec 64} {A : SState}
 
 omit [Labels] in
-lemma out_le (j : Nat) : outputOffset j + 24 ≤ 128 := by unfold outputOffset; cases op j <;> decide
+lemma out_le (j : Nat) : outputOffset j + 24 ≤ 128 := by unfold outputOffset; cases op j <;> native_decide
 omit [Labels] in
 lemma other_le {o : Nat} (h : secondOutput j = some o) : o + 24 ≤ 128 := by
   cases h' : op j <;> simp [secondOutput, h'] at h
-  all_goals subst o; decide
+  all_goals subst o; native_decide
 
 omit [Labels] in
 lemma resultArea (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) :
     Area m0 (fun q ↦ Writes m0 j q ∨ StackWrites m C q) := by
-  have ho : Area m0 (InRange (loc m0 (outputOffset j)) 24) := localAllow h ((out_le j).trans (by decide))
+  have ho : Area m0 (InRange (loc m0 (outputOffset j)) 24) := localAllow h ((out_le j).trans (by native_decide))
   have he (o : Nat) (ho : secondOutput j = some o) : Area m0 (InRange (loc m0 o) 24) :=
-    localAllow h ((other_le ho).trans (by decide))
+    localAllow h ((other_le ho).trans (by native_decide))
   have hStack := stackAllow h hc hf
   constructor
   · rintro q (hq | hq)
@@ -69,9 +69,9 @@ lemma outputs_bounds {w : Write} (hw : w ∈ outputs j) : w.r = 0 ∧ w.n = 8 �
   have ha : o % 8 = 0 := by
     rcases ho with rfl | ho
     · unfold outputOffset
-      cases op j <;> decide
+      cases op j <;> native_decide
     · cases h : op j <;> simp [secondOutput, h] at ho
-      all_goals subst o; decide
+      all_goals subst o; native_decide
   simp only [words, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl <;> exact ⟨rfl, rfl, by dsimp; omega⟩
 
@@ -86,9 +86,9 @@ lemma wordFresh {i : Nat} {w : Write} (hr : CalleeResult m0 j C m m') (hw : w �
   obtain ⟨w0, w1, w2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hEW
   simp only [words, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl
-  · rw [value_eval _ _ (by decide)]; exact wordByte w0 hi hj
-  · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w1 hi hj
-  · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w2 hi hj
+  · rw [value_eval _ _ (by native_decide)]; exact wordByte w0 hi hj
+  · rw [value_eval _ _ (by native_decide), off_off] at *; exact wordByte w1 hi hj
+  · rw [value_eval _ _ (by native_decide), off_off] at *; exact wordByte w2 hi hj
 
 omit [Labels] in
 lemma words_subset {o : Nat} (ho : o = outputOffset j ∨ secondOutput j = some o) :
@@ -177,8 +177,8 @@ lemma nextMatch (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) (hf'
       rw [hr.same _ ?_, hm.mem 0 (fb m0) 1720 rfl i hi, memByte, ← priorLookup hi8 hout hal, he]
       · exact congrArg (fun v ↦ some (byteOf v k)) (stable_eval s hstable)
       · rintro ((hq | ⟨o, ho, hq⟩) | hq)
-        · exact localNoByte h ((out_le j).trans (by decide)) hi (output_misses hout (.inl rfl)) hq
-        · exact localNoByte h ((other_le ho).trans (by decide)) hi (output_misses hout (.inr ho)) hq
+        · exact localNoByte h ((out_le j).trans (by native_decide)) hi (output_misses hout (.inl rfl)) hq
+        · exact localNoByte h ((other_le ho).trans (by native_decide)) hi (output_misses hout (.inr ho)) hq
         · exact calleeNoByte h hc hf hi hq
 
 end

@@ -100,21 +100,21 @@ theorem blocks_bytes_length (l : List NativeRustcVm.Data.Block) :
 
 /-! ## The sides' blocks -/
 
-theorem side0_len : (sideBlocks 0).length = 56 := by decide +kernel
-theorem side1_len : (sideBlocks 1).length = 56 := by decide +kernel
-theorem side2_len : (sideBlocks 2).length = 49 := by decide +kernel
-theorem maxBlocks_eq : maxBlocks = 56 := by decide +kernel
+theorem side0_len : (sideBlocks 0).length = 56 := by native_decide
+theorem side1_len : (sideBlocks 1).length = 56 := by native_decide
+theorem side2_len : (sideBlocks 2).length = 49 := by native_decide
+theorem maxBlocks_eq : maxBlocks = 56 := by native_decide
 
-theorem side0_own : ∀ x ∈ sideBlocks 0, x.owner < nTables := by decide +kernel
-theorem side1_own : ∀ x ∈ sideBlocks 1, x.owner < nTables := by decide +kernel
-theorem side2_own : ∀ x ∈ sideBlocks 2, x.owner < nTables := by decide +kernel
+theorem side0_own : ∀ x ∈ sideBlocks 0, x.owner < nTables := by native_decide
+theorem side1_own : ∀ x ∈ sideBlocks 1, x.owner < nTables := by native_decide
+theorem side2_own : ∀ x ∈ sideBlocks 2, x.owner < nTables := by native_decide
 
 theorem side0_bytes : NativeRustcVm.Data.Item.pushBlocks.bytes =
-    (sideBlocks 0).flatMap NativeRustcVm.Data.Block.bytes := by decide +kernel
+    (sideBlocks 0).flatMap NativeRustcVm.Data.Block.bytes := by native_decide
 theorem side1_bytes : NativeRustcVm.Data.Item.pullBlocks.bytes =
-    (sideBlocks 1).flatMap NativeRustcVm.Data.Block.bytes := by decide +kernel
+    (sideBlocks 1).flatMap NativeRustcVm.Data.Block.bytes := by native_decide
 theorem side2_bytes : NativeRustcVm.Data.Item.countBlocks.bytes =
-    (sideBlocks 2).flatMap NativeRustcVm.Data.Block.bytes := by decide +kernel
+    (sideBlocks 2).flatMap NativeRustcVm.Data.Block.bytes := by native_decide
 
 /-- The push and pull sides' framework sizes. -/
 theorem fw_nats {m0 : MachineData} {m : MachineData} {L : LayoutW} {x1 x2 : BitVec 64}

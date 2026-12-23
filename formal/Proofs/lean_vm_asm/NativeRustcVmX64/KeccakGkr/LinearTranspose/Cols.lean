@@ -160,7 +160,7 @@ theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq (Env.wf_nil _) (regOk_mem hreg)
   simp only [PcOk] at hpc'
   exact .done _ ⟨hpc'.trans (by rw [Nat.add_assoc, zero_next hx]),
-    hc.of_regs h hm' hreg (atoms_eq hm' hat (by simp)) (atoms_eq hm' hat (by simp)), hx, by decide,
+    hc.of_regs h hm' hreg (atoms_eq hm' hat (by simp)) (atoms_eq hm' hat (by simp)), hx, by native_decide,
     (atoms_eq hm' hat (by simp)).trans hrbp, (atoms_eq hm' hat (by simp)).trans hrbx,
     hm'.regs .rax _ hrax, hd ▸ hg, by rw [hd]; exact hcol⟩
 
@@ -248,19 +248,19 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
       env.load 0 (1536 * x + 7680 * 2 + 8 * d) 8) ^^^
       env.load 0 (1536 * x + 7680 * 3 + 8 * d) 8) ^^^
       env.load 0 (1536 * x + 7680 * 4 + 8 * d) 8 = _
-    rw [hld 0 (by decide) d hd, hld 1 (by decide) d hd, hld 2 (by decide) d hd,
-      hld 3 (by decide) d hd, hld 4 (by decide) d hd]
+    rw [hld 0 (by native_decide) d hd, hld 1 (by native_decide) d hd, hld 2 (by native_decide) d hd,
+      hld 3 (by native_decide) d hd, hld 4 (by native_decide) d hd]
   have hel := Match.ewAt_write hm' (r := 1) (o := 0) (v0 := treeS x (8 * 0))
-    (v1 := treeS x (8 * 1)) (v2 := treeS x (8 * 2)) rfl (by decide)
+    (v1 := treeS x (8 * 1)) (v2 := treeS x (8 * 2)) rfl (by native_decide)
     (fun t ht ↦ by rw [Nat.zero_add]; exact (hw t ht).1.1)
     (fun t ht ↦ (hw t ht).1.2) (fun t ht ↦ (hw t ht).2)
   change NativeRustcVm.EWAt st'.data.dmem (off ce 0)
     ⟨UInt64.ofBitVec ((treeS x (8 * 0)).eval env), UInt64.ofBitVec ((treeS x (8 * 1)).eval env),
       UInt64.ofBitVec ((treeS x (8 * 2)).eval env)⟩ at hel
-  rw [off_zero, htree 0 (by decide), htree 1 (by decide), htree 2 (by decide)] at hel
+  rw [off_zero, htree 0 (by native_decide), htree 1 (by native_decide), htree 2 (by native_decide)] at hel
   dsimp only [word] at hel
-  simp only [ite_true, show (1 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 0 by decide,
-    show (2 : Nat) ≠ 1 by decide, ite_false] at hel
+  simp only [ite_true, show (1 : Nat) ≠ 0 by native_decide, show (2 : Nat) ≠ 0 by native_decide,
+    show (2 : Nat) ≠ 1 by native_decide, ite_false] at hel
   rw [col_ew (v 0) (v 1) (v 2) (v 3) (v 4)] at hel
   have hel' : NativeRustcVm.EWAt st'.data.dmem ce (cF ws (64 * x + z)) := by
     rw [cF_eq ws hz]; exact hel
@@ -310,7 +310,7 @@ theorem col_loop (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} {st : MachineS
       rcases h' with ⟨hlt, hpc', hI'⟩ | ⟨-, hpc', hE⟩
       · exact Or.inr ⟨64 - (z + 1), by omega, z + 1, rfl, hlt, hpc', hI'⟩
       · exact Or.inl ⟨hpc', hE⟩)
-    ⟨0, rfl, by decide, hpc, hI⟩
+    ⟨0, rfl, by native_decide, hpc, hI⟩
 
 /-- **The columns**: from `g` complete to the columns complete. -/
 theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
@@ -329,7 +329,7 @@ theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
           · exact Or.inr ⟨5 - (x + 1), by omega, x + 1, rfl, by omega,
               hpc', hc', hbp', h3', hg',
               by rw [show 64 * (x + 1) = 64 * x + 64 by omega]; exact hcol'⟩)
-    ⟨0, rfl, by decide, hpc, hI.ctx, hI.rbp, hI.rbx, hI.g, fun i hi ↦ absurd hi (by omega)⟩
+    ⟨0, rfl, by native_decide, hpc, hI.ctx, hI.rbp, hI.rbx, hI.g, fun i hi ↦ absurd hi (by omega)⟩
 
 end
 

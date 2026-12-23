@@ -151,7 +151,7 @@ theorem length_termsPure_pairsAt (bus : BusResult) (fp r : List E) :
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
-  decide +kernel
+  native_decide
 
 /-- **The honest summand** at a point: the terminal value the verifier computes from the honest
 evaluations there. -/
@@ -410,7 +410,7 @@ theorem colEval_opIdx (t : Fin 6) (i : Fin (width (opIdx t))) (z : Vector E (s.�
   simp [CompPoly.CMlPolynomialEval.map, tableColList, Vector.toList_map]
 
 /-- Each verifier table's opcode is its index. -/
-theorem opcode_tables_getD : ∀ t : Fin 6, (tables.getD t default).opcode = t := by decide
+theorem opcode_tables_getD : ∀ t : Fin 6, (tables.getD t default).opcode = t := by native_decide
 
 /-- Every claim of table `t`'s row is a true claim. -/
 theorem trueClaim_tableRow (bus : BusResult) (pt : List E) (t : Fin 6)
@@ -572,7 +572,7 @@ theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
         (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
       (List.finRange 63).map virtIdx := by
-  decide +kernel
+  native_decide
 
 /-- The indexed entries of a list over `Fin n`. -/
 theorem zipIdx_map_finRange {α : Type} (n : ℕ) (f : Fin n → α) :
@@ -584,7 +584,7 @@ theorem zipIdx_map_finRange {α : Type} (n : ℕ) (f : Fin n → α) :
 /-- The tables but `KECCAK` claim no virtual column. -/
 theorem base_not_virt (t : Fin 6) (ht : t ≠ 5) (c : ℕ) (hc : c < width (opIdx t)) :
     globalColumnBases.getD t 0 + c ∉ keccakVirtualColumns := by
-  revert t c; decide +kernel
+  revert t c; native_decide
 
 /-- The claims of a table but `KECCAK` hold no virtual column. -/
 theorem filter_tableRow_ne (bus : BusResult) (pt : List E) (t : Fin 6) (ht : t ≠ 5) :
@@ -609,9 +609,9 @@ theorem virt_termsPure (bus : BusResult) (fp pt : List E) (hpt : s.τ 5 ≤ pt.l
       honestVirt prog s q ⟨(pt.take (s.τ 5)).toArray, by simp; omega⟩ := by
   rw [termsPure_snd, List.nil_append]
   simp only [pairsAt, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.filter_append]
-  rw [filter_tableRow_ne prog s q bus pt 0 (by decide), filter_tableRow_ne prog s q bus pt 1
-    (by decide), filter_tableRow_ne prog s q bus pt 2 (by decide), filter_tableRow_ne prog s q bus
-    pt 3 (by decide), filter_tableRow_ne prog s q bus pt 4 (by decide)]
+  rw [filter_tableRow_ne prog s q bus pt 0 (by native_decide), filter_tableRow_ne prog s q bus pt 1
+    (by native_decide), filter_tableRow_ne prog s q bus pt 2 (by native_decide), filter_tableRow_ne prog s q bus
+    pt 3 (by native_decide), filter_tableRow_ne prog s q bus pt 4 (by native_decide)]
   simp only [List.nil_append]
   simp only [tableRow, evalsAt, opcode_tables_getD 5, zipIdx_map_finRange, List.map_map,
     List.filter_map]

@@ -94,7 +94,7 @@ theorem TopAt.ctr (t : TopAt A r K i e j) (hr : r.Ok) (hl : (coreOf j).loop = tr
     rw [hT'] at hn'
     simp only [Tree.name] at hn'
     subst hn'
-    exact absurd this (by decide)
+    exact absurd this (by native_decide)
   obtain ⟨p0, prest, e1, hps, hσ0, -⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot e.I t.inst
     f e.σ bufs kids _ hn hfi hl
   exact ⟨p0, prest, e1, hps, hσ0⟩

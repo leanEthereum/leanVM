@@ -59,7 +59,7 @@ theorem byteOf_eval_of_wsym [Labels] {env : Env} :
         simp only [Option.some.injEq, Prod.mk.injEq] at hv
         obtain ⟨rfl, rfl⟩ := hv
         show byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 (env.load r' off 2))) t = _
-        rw [bytes_tz .W16 (by decide) _ (by simpa [Width.bytes] using hc), byteOf_load hc (by decide)]
+        rw [bytes_tz .W16 (by native_decide) _ (by simpa [Width.bytes] using hc), byteOf_load hc (by native_decide)]
         rfl
       · cases hv
     | .bin .add .W64 a (.bin .shl .W64 b (.lit 8)), hv =>

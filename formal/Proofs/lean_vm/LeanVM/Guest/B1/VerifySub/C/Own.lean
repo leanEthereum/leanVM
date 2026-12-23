@@ -44,7 +44,7 @@ def vsSizes : List ℕ :=
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
 theorem vs_allocs : vsCPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz =
-    (vsAllocVars.zip (vsSizes.map .inl)).map (fun x ↦ (V.n x.1, x.2)) := by decide +kernel
+    (vsAllocVars.zip (vsSizes.map .inl)).map (fun x ↦ (V.n x.1, x.2)) := by native_decide
 
 /-- The stream buffer's words: the stream, padded to `childStreamCap` (`Hints.childHints`' `"stream"`). -/
 def vsStreamW (stream : List E) : List E :=
@@ -109,7 +109,7 @@ theorem vsTreeW_drop {slots : List E} (hs : slots.length = busBits) :
   have hf := treeLevel_length hs
   rw [vsTreeW, show busBits = busBits - 1 + 1 from rfl, List.range_succ, List.flatMap_append,
     List.flatMap_singleton, List.drop_left' (levels_length _ _ fun u hu ↦ hf u (by omega)),
-    Nat.sub_add_cancel (by decide), ← hs, List.take_length]
+    Nat.sub_add_cancel (by native_decide), ← hs, List.take_length]
 
 end
 end LeanVM.Guest.B1.VerifySub

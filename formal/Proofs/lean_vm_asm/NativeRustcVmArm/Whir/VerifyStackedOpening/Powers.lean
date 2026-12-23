@@ -133,8 +133,8 @@ theorem Batch.keep {st st' : MachineData} (hb : Batch a s layout cs m0 st)
         fun hd ↦ NativeRustcVm.Apart.not_inRange htok.2.1 h.ts.footprint.2.1.2 hn hd hq⟩
     · exact h.frame_not_t hq
   · have := h.sc_keep hb.fr hle (o := 0) (bs := NativeRustcVm.wordBytes (cntOf layout cs).toUInt64)
-      hs (by rw [NativeRustcVm.length_wordBytes, hscb]; decide)
-      (by rw [NativeRustcVm.length_wordBytes]; decide)
+      hs (by rw [NativeRustcVm.length_wordBytes, hscb]; native_decide)
+      (by rw [NativeRustcVm.length_wordBytes]; native_decide)
       (by rw [NativeRustcVm.addr_add_zero]; exact hb.scw)
     rwa [NativeRustcVm.addr_add_zero] at this
   · exact h.sc_keep hb.fr hle (o := 8) hs
@@ -176,7 +176,7 @@ theorem Common.call (h : Parts a s layout target coefficients point slices cs z 
       InRange (loc m0 o) 24 q)) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' := by
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; native_decide
   refine hc.keep (hc.toBatch.keep h hf' hle (NativeRustcVm.SameOutside.mono hs fun _ hq ↦
     hq.elim .inl (fun hq ↦ .inr (NativeRustcVm.InRange.of_sub hq (base_noWrap (by have := h.hS; omega)) ho))) hk)
     (fun p v hp ↦ ?_) (fun r hr ↦ hcs _ (by

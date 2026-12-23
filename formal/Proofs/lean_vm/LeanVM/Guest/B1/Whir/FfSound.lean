@@ -207,12 +207,12 @@ theorem ff_sound {name loop : FnId} {mu : ℕ}
     rw [← hp]
     simp [osParams, List.getD_eq_getElem?_getD, hi]
   rw [hbody, ffBody, holdsList_flat_ret _ (by simp [osLoopCallR, Stmt.flat])] at hh
-  have hcall := osLoopCallR0_val (by rw [ha 2 (by decide)]; exact hng) hh.1
+  have hcall := osLoopCallR0_val (by rw [ha 2 (by native_decide)]; exact hng) hh.1
   obtain ⟨p, lp, lf⟩ := ffLoop_sound hl hmu hlen hn0 hn (args.getD 0 0) (args.getD 1 0) hH
     (fun hne ↦ by
       have h := hcall hne
       rw [List.map_cons, List.map_cons, List.map_nil, Function.comp_apply, Function.comp_apply,
-        ha 0 (by decide), ha 1 (by decide)] at h
+        ha 0 (by native_decide), ha 1 (by native_decide)] at h
       exact h) s hs
   rw [loadHolds_mul_gen_pow] at lp lf
   exact ⟨p, by simpa using lp, by rwa [Nat.add_comm] at lf⟩

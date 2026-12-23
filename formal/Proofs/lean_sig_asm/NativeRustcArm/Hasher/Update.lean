@@ -136,7 +136,7 @@ theorem update_spec (hp : Placed code k)
     intro p hpm
     have hle : p.1 + 8 ≤ 64 := by
       simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hpm
-      rcases hpm with h | h | h | h | h | h | h | h <;> rw [h] <;> decide
+      rcases hpm with h | h | h | h | h | h | h | h <;> rw [h] <;> native_decide
     have hw : BytesAt m1.dmem (spAt m0 - 64#64 + BitVec.ofNat 64 p.1)
         ((List.range 8).map (byteOf (m0.regs.getXReg p.2).toBitVec)) :=
       hm1.bytesAt_write (r := 0) (o := p.1) (n := 8) (sz := 64) rfl hle (hsl0 p hpm)

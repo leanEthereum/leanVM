@@ -191,7 +191,7 @@ theorem byteOf_ofBytes_of_le (bs : List UInt8) (hn : bs.length ≤ 8) (t : Nat) 
     rw [ofBytes_natCast] at h
     have h' : Nat.ofBytes bs < 256 ^ bs.length := by exact_mod_cast h
     have h2 : (256 : Nat) ^ bs.length ≤ 2 ^ 64 :=
-      le_trans (Nat.pow_le_pow_right (by decide) hn) (by decide)
+      le_trans (Nat.pow_le_pow_right (by native_decide) hn) (by native_decide)
     omega
   rw [Nat.mod_eq_of_lt hlt]
   apply UInt8.toNat_inj.mp

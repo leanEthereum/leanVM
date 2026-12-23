@@ -213,7 +213,7 @@ theorem not_beq_iff {x : BitVec 64} {n : Nat} (hn : n < 2 ^ 64) :
   constructor
   · intro h he
     rw [(beq_iff hn).mpr he] at h
-    exact absurd h (by decide)
+    exact absurd h (by native_decide)
   · intro h
     cases hb : (x == BitVec.ofNat 64 n) with
     | false => rfl

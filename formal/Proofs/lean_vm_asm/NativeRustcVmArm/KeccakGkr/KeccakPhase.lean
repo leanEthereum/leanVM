@@ -70,8 +70,8 @@ private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact same _ (by simp [keccakPhaseInputs])
-    · exact sub p 20128 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
-    · exact sub v 20856 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
+    · exact sub p 20128 (by rw [evalBytes_eq]; native_decide) (by rw [evalBytes_eq]; omega)
+    · exact sub v 20856 (by rw [evalBytes_eq]; native_decide) (by rw [evalBytes_eq]; omega)
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
@@ -100,9 +100,9 @@ theorem keccakPhase_spec (hp : Placed code k)
   rw [show Labels.label entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   obtain ⟨hS, hrc, hpj, hrh, hdata, how, hiw, hts, hev, hlog, hpsz, hmin, hfit, hA⟩ := hpre
   have he : (evalRegion m0).Ok m0.dmem := area_ok hA (Or.inr (by simp [keccakPhaseInputs]))
-  have h5 : 5 < evals.size := by rw [hev.1, NativeVm.Model.nTables_eq_six]; decide
+  have h5 : 5 < evals.size := by rw [hev.1, NativeVm.Model.nTables_eq_six]; native_decide
   have hget : evals.getD opKeccak (#[], #[]) = evals[5] := by
-    rw [show opKeccak = 5 from by decide +kernel, Array.getD_eq_getD_getElem?,
+    rw [show opKeccak = 5 from by native_decide, Array.getD_eq_getD_getElem?,
       Array.getElem?_eq_getElem h5, Option.getD_some]
   have hentry := hev.2 5 h5
   rw [← hget] at hentry
@@ -130,13 +130,13 @@ theorem keccakPhase_spec (hp : Placed code k)
     exact ⟨hm, hn⟩
   have hwf : env.WF := Env.wf_of ⟨hr, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env entryS m0 :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by native_decide), trivial⟩ rfl
       ⟨by show m0.regs.X2.toBitVec = m0.regs.X2.toBitVec + BitVec.ofInt 64 0
           exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   have lp : env.load 0 20120 8 = BitVec.ofNat 64 point.size := load_word hpn'
   have lv : env.load 0 20848 8 = BitVec.ofNat 64 values.size := load_word hvn'
-  have hpl : (BitVec.ofNat 64 point.size).ult 31#64 = true := size_bits (cap := 30) hp30 (by decide)
-  have hvl : (BitVec.ofNat 64 values.size).ult 138#64 = true := size_bits (cap := 137) hvCap (by decide)
+  have hpl : (BitVec.ofNat 64 point.size).ult 31#64 = true := size_bits (cap := 30) hp30 (by native_decide)
+  have hvl : (BitVec.ofNat 64 values.size).ult 138#64 = true := size_bits (cap := 137) hvCap (by native_decide)
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm0 fun st hm hpc ↦ ?_
   have hd : st.data.dmem = m0.dmem := hm.dmem_eq hwf rfl
   have hs : Saved m0 st.data := Match.saved hm0 hm hwf rfl rfl

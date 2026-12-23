@@ -37,13 +37,13 @@ theorem envG_wf (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitVec 64
     (hmap : Mapped m.dmem p n) (hnw : NoWrap p n)
     (hA : Apart p n (stackBelow r.m0 sphincsStack) sphincsStack) :
     (r.envG m [(p, n)]).WF := by
-  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by decide)
+  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by native_decide)
   rw [off_zero] at h
   refine Sym.Env.wf_of ⟨h, ⟨hmap, hnw⟩, trivial⟩ ?_
   refine List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩
   rw [List.mem_singleton] at he
   subst he
-  have := r.apart_off_ext hpre (a := 0) (n := 16960) (by decide) hA
+  have := r.apart_off_ext hpre (a := 0) (n := 16960) (by native_decide) hA
   rwa [off_zero] at this
 
 /-- A pointer into the frame. -/
@@ -89,7 +89,7 @@ theorem match_frameG (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitV
       (r.envG m [(p, n)] vars).base q.2.1 + BitVec.ofInt 64 q.2.2) aliases) :
     Sym.Match (r.envG m [(p, n)] vars)
       (Sym.init [(16960, true), (n, false)] (.ptr 0 0) known labels bounds aliases) m :=
-  Sym.match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by decide), trivial⟩
+  Sym.match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by native_decide), trivial⟩
     (by show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
       BitVec.add_zero]; exact hF.1)
     hknown hlabels hbounds haliases
@@ -140,7 +140,7 @@ theorem Frame.of_matchG (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     have hrb : (r.envG m rs vars).regions[0]? = some (r.base, 16960) := rfl
     rw [hrb] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 16864) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 16864) (by native_decide) (by
       rw [off_zero, Sym.inRange_iff (by omega)]
       omega)
 

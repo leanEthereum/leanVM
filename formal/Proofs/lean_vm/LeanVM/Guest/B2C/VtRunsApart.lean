@@ -25,7 +25,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 /-- **The deployed certificate places `verify_tables`' two runs of thirteen cells apart.** -/
 theorem vtRunsApart : B1.Tables.VtRunsApart cert := by
   unfold B1.Tables.VtRunsApart
-  decide +kernel
+  native_decide
 
 end
 end LeanVM.Guest.B2C

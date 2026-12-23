@@ -60,14 +60,14 @@ public section
 @[expose] def spills : List (Nat × Reg64) :=
   [(16, .rdi), (56, .rcx), (64, .rsi), (72, .rdx), (96, .r9), (104, .r8)]
 
-theorem spills_fit : ∀ p ∈ spills, p.1 + 8 ≤ 1336 := by decide
+theorem spills_fit : ∀ p ∈ spills, p.1 + 8 ≤ 1336 := by native_decide
 
 theorem ok_b0 : ProOk 1328 8 slots (after b0 entryS) = true ∧
     (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1328) ∧
     (∀ p ∈ spills, ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
     (after b0 entryS).reg .rdi = some (.load 1 8 8) ∧
     (after b0 entryS).reg .rax = some (.lit 0) := by
-  rw [after_eq e0]; decide +kernel
+  rw [after_eq e0]; native_decide
 
 theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .fall) := e0.trans (by rw [after_eq e0])
 
@@ -77,7 +77,7 @@ theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .fall) := e0.trans (by
 theorem ok_b1 : MidOk 1328 8 slots (after b1 zeroS) = true ∧
     withinR (after b1 zeroS) 2 0 240 = true ∧ zerosR (after b1 zeroS) 2 0 30 = true ∧
     (after b1 zeroS).reg .rax = some nextZero ∧ atoms (after b1 zeroS) [.rdi] = true := by
-  rw [after_eq e1]; decide +kernel
+  rw [after_eq e1]; native_decide
 
 theorem exit_b1 : exec b1 zeroS = some (after b1 zeroS,
     .cond (SBool.cmp .eq .W64 nextZero (.lit 38400)).not label_1) :=
@@ -85,7 +85,7 @@ theorem exit_b1 : exec b1 zeroS = some (after b1 zeroS,
 
 theorem ok_b2 : MidOk 1328 8 slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
     (after b2 callS).reg .rax = some (.lit 0) ∧ atoms (after b2 callS) [.rdi] = true := by
-  rw [after_eq e2]; decide +kernel
+  rw [after_eq e2]; native_decide
 
 theorem exit_b2 : exec b2 callS = some (after b2 callS, .jump label_16) := e2.trans (by rw [after_eq e2])
 

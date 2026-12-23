@@ -107,8 +107,8 @@ theorem N_ge : 1008 + tableTermsStack ≤ N ∧ 976 + sumcheckPlainStack ≤ N �
     976 + tableWeightsStack ≤ N := by
   unfold N tableSumcheckStack; omega
 
-theorem slots_le : ∀ p ∈ slots, 960 ≤ p.1 ∧ p.1 + 8 ≤ 1008 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+theorem slots_le : ∀ p ∈ slots, 960 ≤ p.1 ∧ p.1 + 8 ≤ 1008 := by native_decide
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by native_decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {bus : BusResultW}

@@ -111,7 +111,7 @@ theorem wots_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     have hb := hnone (hW.trans hres)
     refine Eventually.bind (tag_block r hp hpre hbt hjt (label47 r hp) hxt hkt hmt hF₂ (t := 0)
       (rest := []) hb) fun ⟨m', pc⟩ ⟨hd, hreg, h1, h2⟩ ↦ ?_
-    have hpc : pc = r.pc b108Offset := h2 (by decide)
+    have hpc : pc = r.pc b108Offset := h2 (by native_decide)
     subst hpc
     exact Eventually.mono
       (fail_return r hp hpre m' (Frame_of_same r hF₂ hd (hreg .rsp (by simp))))
