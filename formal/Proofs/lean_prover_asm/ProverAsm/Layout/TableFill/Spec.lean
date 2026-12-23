@@ -61,7 +61,7 @@ theorem tableFill_spec {kS kD kJ kA : Nat} (hpS : Placed ProverX64V3Clmul.Witnes
     (hplt : PltJmp "__tls_get_addr") (hdrain : FillDrainSpec rt Sj off cell) (hjob : FillJobSpec rt Sj off cell)
     (hwake : FutexWakeSpec Sw)
     (hdD : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .deref →
-      FillDisp kD Deref.O Deref.cT Deref.cD c (AfterTls c Sr 63))
+      FillDisp kD Deref.O Deref.cT Deref.cD c (Deref.TP c Sr))
     (hdJ : ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .jump →
       FillDisp kJ Jump.O Jump.cT Jump.cD c (AfterTls c Sr 63))
     (hdA : ∀ x, ∀ c : Call, Entry c → c.rt = rt → c.S = S → c.tb = tb → c.kind = .arith x →
