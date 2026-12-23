@@ -664,8 +664,9 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
 /-! ## `malloc` -/
 
 /-- **`malloc(sz)` from a cut `A` of G to `B`**, its result the ghost `j` at `B`: `GMal`, the block null or a new
-one besides `padF g`, the blocks the code is filling (named by ghosts the call keeps, `hpad`). -/
-theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+one besides `padF g`, the blocks the code is filling (named by ghosts the call keeps, `hpad`). The size is RDI's
+value at the call, which a register may hold. -/
+theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs)
     (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
@@ -677,8 +678,8 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     {σs : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σs [(.rax, j)] [] A B A.rs.length Sy lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B A.rs.length) = true)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {sz : Nat} (hrdi : Sy.reg .rdi = some (.lit sz)) (h8 : 8 ≤ sz)
-    (hsz : sz < 2 ^ 64) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {sz : Nat} (hrdi1 : (reg st1.data .rdi).toNat = sz) (h8 : 8 ≤ sz)
+    (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46 ∨ (31 ≤ j' ∧ j' < 31 + n)) →
       gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j' = g j')
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
@@ -698,9 +699,6 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq hb0]
     exact BitVec.add_zero _
-  have hrdi1 : (reg st1.data .rdi).toNat = sz := by
-    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
-    exact Nat.mod_eq_of_lt hsz
   have hL : ∀ x ∈ padF g ++ (g 22, 624) :: s.blocks r, x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
@@ -743,6 +741,31 @@ theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
         subst hx
         exact ⟨h0, hal8 3 (by decide) h8⟩
 
+
+/-- **`malloc(sz)` from a cut `A` of G to `B`**, `sz` a literal: `g_mallocR`. -/
+theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) (hBr : B.rs = A.rs)
+    (hAl : A.labels = labsG) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
+    (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
+    (hbl : ∀ s, GAt r st1.data.dmem (fr0 m0) s → ∀ j ∈ A.born, ∀ b sz, (A.regions g)[j]? = some (b, sz) →
+      ∀ i < sz, InRegions (padF g ++ (g 22, 624) :: s.blocks r) (b + BitVec.ofNat 64 i))
+    {σs : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σs [(.rax, j)] [] A B A.rs.length Sy lim [] [] = true)
+    (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B A.rs.length) = true)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {sz : Nat} (hrdi : Sy.reg .rdi = some (.lit sz)) (h8 : 8 ≤ sz)
+    (hsz : sz < 2 ^ 64) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46 ∨ (31 ≤ j' ∧ j' < 31 + n)) →
+      gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j' = g j')
+    (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
+    (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
+    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
+    Eventually (step1 Host.exe)
+      (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g' d => GMal rt σ0 m0 n r (padF g') j sz g' d ∧ Q g') g' st2) st1 :=
+  g_mallocR hmal hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn hA hm hpc hF hbl hok hcv hrsp
+    (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8 hrec2 hg hj hpad hQ
 
 /-! ## A block `malloc` handed out, as a region -/
 
