@@ -1229,20 +1229,7 @@ theorem transform_pre :
   · rw [aTr_regions]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
-  · rcases hp with hp | hp
-    · exact not_jobBytes (regionsApart_of [(TranscriptTier.panicCountAddr, 8)] _ (by decide))
-        ⟨_, List.mem_singleton_self _, hp⟩
-    · rcases hp with hp | hp
-      · exact not_jobBytes (regionsApart_of poolLay _ (by decide)) (poolMem_in hp)
-      · intro hj
-        have e : (0x61000 : BitVec 64).toNat = 0x61000 := rfl
-        have e2 : (0x2000 : BitVec 64).toNat = 0x2000 := rfl
-        have e3 : (0x3000 : BitVec 64).toNat = 0x3000 := rfl
-        have e6 : (0x6000 : BitVec 64).toNat = 0x6000 := rfl
-        simp only [DispatchStatics, addr_topology, addr_pool, InRange, BitVec.toNat_sub, e2, e3, e6] at hp
-        simp only [jobBytes, InRange, BitVec.toNat_sub, e] at hj
-        have := p.isLt
-        omega
+  · exact not_jobBytes (regionsApart_of (poolLay ++ staticLay) _ (by decide)) (dispatchReads_in hp)
   · rw [aTr_regions]
     exact fun h ↦ not_jobBytes (regionsApart_of _ _ (by decide)) h (by unfold jobBytes InRange; decide)
   · rintro ⟨i, hi, hin⟩

@@ -806,11 +806,13 @@ and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call 
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
 the sink write and from the tables, which `run_layers`' closures read during the dispatch (`PanicFree`); the
 tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
-The pool's memory and the statics a dispatch reads are apart from what the call and the sink write
-(`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the stack and none of
-the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads only `J` and its
-blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the pool's `JobSpec`
-takes them. -/
+The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
+the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
+and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
+reads those bytes. The regions, the tables among them, are apart, off the
+stack and none of the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads
+only `J` and its blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the
+pool's `JobSpec` takes them. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
@@ -841,7 +843,7 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
-    (∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell m.dmem p → ¬ J p) ∧
+    (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows k blk) j.Inv J H
       (a.claimReady j k)
       (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)

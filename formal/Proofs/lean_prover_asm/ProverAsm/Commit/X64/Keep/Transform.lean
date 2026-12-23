@@ -921,7 +921,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       · exact List.mem_append_right _ hr, hin⟩⟩
   case c38 => exact hRS
   case c39 => exact hSA
-  case c40 => exact sShared
+  case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm
   case c42 => exact sHR
   case c43 => exact sHP
