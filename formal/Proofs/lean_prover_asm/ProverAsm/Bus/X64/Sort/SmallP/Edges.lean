@@ -23,6 +23,53 @@ def subL (x : Sym) (c : Nat) : Sym := addL x (2 ^ 64 - c)
 /-- Into the presort of `8`: `v[h..)`, the scratch, the scratch's `[h..)`. -/
 def σS : List (Nat × Sym) := [(18, vH), (19, spS), (20, .bin .add .W64 spS (x24 hS))]
 
+/-! ## `sort4_stable`'s picks
+
+In region `r` (the group's four elements, keys at `16`, `40`, `64`, `88`), the group at `b`: `a = v[c1]`, `b = v[!c1]`
+(`c1 = is_less(v[1], v[0])`, by an index `0` or `3` times `8`), `c`, `d` the pair `v[2]`, `v[3]` by `c2`; then the
+minimum, `unknown_left`, `unknown_right`, the maximum by `c3 = is_less(c, a)`, `c4 = is_less(d, b)`. -/
+
+/-- `is_less(v[3], v[2])`. -/
+def c2 (r : Nat) : SBool := .cmp .ult .W64 (.load r 88 8) (.load r 64 8)
+
+/-- `a`'s key. -/
+def kA (r : Nat) : Sym := .loadx r 16 (x8 (t3 (c1 r))) 8
+
+/-- `b`'s key. -/
+def kB (r : Nat) : Sym := .loadx r 16 (x8 (t3 (.not (c1 r)))) 8
+
+/-- `c`'s key. -/
+def kC (r : Nat) : Sym := .ite (c2 r) (.load r 88 8) (.load r 64 8)
+
+/-- `d`'s key. -/
+def kD (r : Nat) : Sym := .ite (c2 r) (.load r 64 8) (.load r 88 8)
+
+/-- `a`. -/
+def pA (r : Nat) (b : Sym) : Sym := .bin .add .W64 b (x8 (t3 (c1 r)))
+
+/-- `b`. -/
+def pB (r : Nat) (b : Sym) : Sym := .bin .add .W64 b (x8 (t3 (.not (c1 r))))
+
+/-- `c`. -/
+def pC (r : Nat) (b : Sym) : Sym := .ite (c2 r) (addL b 72) (addL b 48)
+
+/-- `d`. -/
+def pD (r : Nat) (b : Sym) : Sym := .ite (c2 r) (addL b 48) (addL b 72)
+
+/-- `is_less(c, a)`. -/
+def c3 (r : Nat) : SBool := .cmp .ult .W64 (kC r) (kA r)
+
+/-- `is_less(d, b)`. -/
+def c4 (r : Nat) : SBool := .cmp .ult .W64 (kD r) (kB r)
+
+def minS (r : Nat) (b : Sym) : Sym := .ite (c3 r) (pC r b) (pA r b)
+
+def ulS (r : Nat) (b : Sym) : Sym := .ite (c3 r) (pA r b) (.ite (c4 r) (pC r b) (pB r b))
+
+def urS (r : Nat) (b : Sym) : Sym := .ite (c4 r) (pD r b) (.ite (c3 r) (pB r b) (pC r b))
+
+def maxS (r : Nat) (b : Sym) : Sym := .ite (.not (c4 r)) (pD r b) (pB r b)
+
 /-- Into `q1`: the minimum, `unknown_left`, `unknown_right`, the maximum. -/
 def σQ1 (S : SState) : List (Nat × Sym) := [(21, rg S .rsi), (22, rg S .r15), (23, rg S .rdx), (24, rg S .rcx)]
 

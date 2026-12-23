@@ -49,6 +49,14 @@ sym_walk wMg := run code (jumpTable code) cuts mg.i mg.S
 
 sym_walk wOd := run code (jumpTable code) cuts od.i od.S
 
+/-! ## The `sort4_stable` picks the edges into `q1` and `q2` set -/
+
+theorem wS8_picks : rg wS8.S0 .rsi = minS 1 (.var 5) ∧ rg wS8.S0 .r15 = ulS 1 (.var 5) ∧
+    rg wS8.S0 .rdx = urS 1 (.var 5) ∧ rg wS8.S0 .rcx = maxS 1 (.var 5) := by decide +kernel
+
+theorem wQ1_picks : rg wQ1.S0 .rdi = urS 2 vH ∧ rg wQ1.S0 .r12 = ulS 2 vH ∧ rg wQ1.S0 .r8 = minS 2 vH ∧
+    rg wQ1.S0 .rsi = maxS 2 vH := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryRet0 : exitOk 40 entry.toCut wEntry.S0 (.var 16) (limF) = true := by decide +kernel

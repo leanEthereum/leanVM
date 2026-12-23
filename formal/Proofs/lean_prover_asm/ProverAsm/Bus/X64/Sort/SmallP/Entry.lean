@@ -207,23 +207,51 @@ theorem base_leaf (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {c : Cut2} {P : 
 
 omit [Host] in
 /-- A presort cut's region beyond the frame: `v[0..)`, `v[h..)`, the scratch's `[0..)`, its `[h..)`. -/
-theorem rs5_get {B : Cut2} {g' : Nat → BitVec 64} {sz r n : Nat} {b : BitVec 64}
-    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) (hr : 1 ≤ r)
+theorem rs5_get {B : Cut2} {g' : Nat → BitVec 64} {sz r n : Nat} {b : BitVec 64} {rest : List (Nat × Nat)}
+    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ rest) (hr : 1 ≤ r) (hr4 : r ≤ 4)
     (hb : (B.regions g')[r]? = some (b, n)) :
     n = sz ∧ (r = 1 ∧ b = g' 5 ∨ r = 2 ∧ b = g' 18 ∨ r = 3 ∧ b = g' 19 ∨ r = 4 ∧ b = g' 20) := by
   rw [Cut.regions_get, hrs] at hb
   rcases r with _ | _ | _ | _ | _ | r
   · omega
-  all_goals simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, List.getElem?_nil, Option.map_some,
-    Option.map_none, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hb
+  rotate_right
+  · omega
+  all_goals simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq] at hb
   · exact ⟨hb.2.symm, .inl ⟨rfl, hb.1.symm⟩⟩
   · exact ⟨hb.2.symm, .inr (.inl ⟨rfl, hb.1.symm⟩)⟩
   · exact ⟨hb.2.symm, .inr (.inr (.inl ⟨rfl, hb.1.symm⟩))⟩
   · exact ⟨hb.2.symm, .inr (.inr (.inr ⟨rfl, hb.1.symm⟩))⟩
 
+omit [Host] in
+/-- A cut's region past the presort's: an element at a ghost of `gs`. -/
+theorem rsX_get {B : Cut2} {g' : Nat → BitVec 64} {sz r n : Nat} {b : BitVec 64} {gs : List Nat}
+    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ gs.map (·, 24)) (hr : 5 ≤ r)
+    (hb : (B.regions g')[r]? = some (b, n)) : n = 24 ∧ ∃ j ∈ gs, b = g' j := by
+  rw [Cut.regions_get, hrs, List.getElem?_append_right (by simp only [List.length_cons, List.length_nil]; omega),
+    List.getElem?_map] at hb
+  cases h : gs[r - [fr, (5, sz), (18, sz), (19, sz), (20, sz)].length]? with
+  | none => rw [h] at hb; cases hb
+  | some j =>
+    rw [h] at hb
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+    exact ⟨hb.2.symm, j, List.mem_of_getElem? h, hb.1.symm⟩
+
+omit [Host] in
+/-- A region of such a cut not born is read-only. -/
+theorem ro_of {B : Cut2} {sz r : Nat} {gs : List Nat}
+    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ gs.map (·, 24)) (hborn : B.born = [3, 4])
+    (hro : B.ro = [1, 2] ++ List.range' 5 gs.length) (hr : 1 ≤ r) (hlt : r < B.rs.length) (hb : r ∉ B.born) :
+    r ∈ B.ro := by
+  rw [hro]; rw [hborn] at hb; rw [hrs] at hlt
+  simp only [List.length_append, List.length_cons, List.length_nil, List.length_map] at hlt
+  simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hb
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_range'_1]
+  omega
+
 /-- A presort cut's regions in its environment. -/
-theorem regs_s {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {sz : Nat}
-    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) :
+theorem regs_s {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {sz : Nat} {rest : List (Nat × Nat)}
+    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ rest) :
     (B.envAt k g' d).regions[0]? = some (g' 17, 48) ∧ (B.envAt k g' d).regions[1]? = some (g' 5, sz) ∧
       (B.envAt k g' d).regions[2]? = some (g' 18, sz) ∧ (B.envAt k g' d).regions[3]? = some (g' 19, sz) ∧
       (B.envAt k g' d).regions[4]? = some (g' 20, sz) := by
@@ -250,9 +278,11 @@ theorem gE_eq (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) :
 /-- **A presort cut's regions are new**: `v[0..)` and `v[h..)` in the slice, the scratch's two parts born on the stack
 below the frame. -/
 theorem s_hx (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {sz : Nat}
-    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) (hborn : B.born = [3, 4]) (hsz : 24 ≤ sz)
+    {gs : List Nat} (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ gs.map (·, 24))
+    (hborn : B.born = [3, 4]) (hsz : 24 ≤ sz)
     (hsz1 : sz ≤ 96) (hn : 24 * hl xs + sz ≤ 24 * xs.length) (g5 : g' 5 = reg m0 .rdi)
-    (g18 : g' 18 = el (reg m0 .rdi) (hl xs)) (g19 : g' 19 = sp m0) (g20 : g' 20 = el (sp m0) (hl xs)) :
+    (g18 : g' 18 = el (reg m0 .rdi) (hl xs)) (g19 : g' 19 = sp m0) (g20 : g' 20 = el (sp m0) (hl xs))
+    (hgs : ∀ j ∈ gs, ∃ i < xs.length, g' j = el (reg m0 .rdi) i) :
     ∀ r b n, 1 ≤ r → (B.regions g')[r]? = some (b, n) → 0 < n ∧
       (r ∉ B.born → ∃ x ∈ [(reg m0 .rdi, 24 * xs.length)], ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o) ∧
       (r ∈ B.born → ∃ o, o + n ≤ S - 40 ∧ b = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o) := by
@@ -260,7 +290,15 @@ theorem s_hx (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat 
   have hsp := sp_stack (m0 := m0) hSt hS0
   have h32 := hpre.2
   intro r b n hr hb
-  obtain ⟨rfl, h⟩ := rs5_get hrs hr hb
+  by_cases hr4 : 4 < r
+  · obtain ⟨rfl, j, hj, rfl⟩ := rsX_get hrs (by omega) hb
+    obtain ⟨i, hi, e⟩ := hgs j hj
+    refine ⟨by omega, fun _ => ⟨_, List.mem_singleton_self _, 24 * i,
+      by show 24 * i + 24 ≤ 24 * xs.length; omega, e⟩, fun h => ?_⟩
+    rw [hborn] at h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    omega
+  obtain ⟨rfl, h⟩ := rs5_get hrs hr (by omega) hb
   rw [hborn]
   rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · refine ⟨by omega, fun _ => ⟨_, List.mem_singleton_self _, 0, by show 0 + n ≤ 24 * xs.length; omega, ?_⟩,
@@ -274,7 +312,8 @@ theorem s_hx (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat 
 
 /-- **A presort cut's regions are apart**: only the scratch's two parts need it. -/
 theorem s_hap (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {sz : Nat}
-    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) (hborn : B.born = [3, 4]) (hro : B.ro = [1, 2])
+    {gs : List Nat} (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ gs.map (·, 24))
+    (hborn : B.born = [3, 4]) (hro : B.ro = [1, 2] ++ List.range' 5 gs.length)
     (hsz2 : sz ≤ 24 * hl xs) (g19 : g' 19 = sp m0) (g20 : g' 20 = el (sp m0) (hl xs)) :
     ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (B.regions g')[r]? = some (b, n) →
       (B.regions g')[r2]? = some (b2, n2) → (r ∉ B.ro ∨ r2 ∉ B.ro) → (r ∈ B.born ↔ r2 ∈ B.born) →
@@ -284,18 +323,24 @@ theorem s_hap (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : Nat
   have hh : hl xs = xs.length / 2 := rfl
   have hap := sp_apart (m0 := m0) (by omega) hS1 (j := hl xs) (by omega) hsz2
   intro r r2 b n b2 n2 hr hr2 hne hb hb2 hro' hbb
-  obtain ⟨rfl, h1⟩ := rs5_get hrs hr hb
-  obtain ⟨rfl, h2⟩ := rs5_get hrs hr2 hb2
-  rw [hro] at hro'
-  rw [hborn] at hbb
-  rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    rcases h2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    first
-    | exact absurd rfl hne
-    | exact absurd hro' (by decide)
-    | exact absurd hbb (by decide)
-    | (rw [g19, g20]; exact hap.1)
-    | (rw [g19, g20]; exact hap.2)
+  by_cases h3 : r ∈ B.born
+  · have h3' := hbb.1 h3
+    rw [hborn] at h3 h3'
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h3 h3'
+    obtain ⟨rfl, e1⟩ := rs5_get hrs hr (by omega) hb
+    obtain ⟨rfl, e2⟩ := rs5_get hrs hr2 (by omega) hb2
+    rcases h3 with rfl | rfl <;> rcases h3' with rfl | rfl
+    · exact absurd rfl hne
+    · simp only [OfNat.ofNat_ne_one, false_and, Nat.succ_ne_self, true_and, false_or, or_false,
+        Nat.reduceEqDiff] at e1 e2
+      rw [e1, e2, g19, g20]; exact hap.1
+    · simp only [OfNat.ofNat_ne_one, false_and, Nat.succ_ne_self, true_and, false_or, or_false,
+        Nat.reduceEqDiff] at e1 e2
+      rw [e1, e2, g19, g20]; exact hap.2
+    · exact absurd rfl hne
+  · have k1 := ro_of hrs hborn hro hr (regions_lt (B := B.toCut) hb) h3
+    have k2 := ro_of hrs hborn hro hr2 (regions_lt (B := B.toCut) hb2) fun h => h3 (hbb.2 h)
+    exact (hro'.elim (· k1) (· k2)).elim
 
 /-- **From the entry to a presort cut**: at `s2` or `s8`, `v[0..)` and `v[h..)` (regions 1, 2) the slice's, the
 scratch's `[0..)` and `[h..)` (regions 3, 4) born `S - 1192` and `S - 1192 + 24 h` bytes into the stack. -/
@@ -315,9 +360,10 @@ theorem to_s (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {P : (Nat 
   have hE0 : (entry.envAt k (g0 m0 40) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48) := by
     show some (g0 m0 40 17, 48) = _; rw [g0_17]
   have h0 : (B.envAt k (gE k m0) st'.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48) := by
-    rw [(regs_s hrs).1, g17]
+    rw [(regs_s (rest := []) hrs).1, g17]
   refine hA.next hm hpc hok (fresh_born hpre.1 (show 40 ≤ S by omega) (slice_area hpre) hk h0
-      (s_hx hpre hSt hrs hborn hsz hsz1 hn g5 g18 g19 g20) (s_hap hpre hSt hrs hborn hro hsz2 g19 g20)) hal hbd
+      (s_hx (gs := []) hpre hSt (by rw [hrs]; rfl) hborn hsz hsz1 hn g5 g18 g19 g20 (fun _ h => by cases h))
+      (s_hap (gs := []) hpre hSt (by rw [hrs]; rfl) hborn (by rw [hro]; rfl) hsz2 g19 g20)) hal hbd
     (fun a h => h.elim (fun h => .inl ?_) .inr) hP
   rw [hd]
   rcases inLim_append.mp h with h | h <;> exact frD_move hE0 h0 h
@@ -388,6 +434,23 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
+/-- A presort cut's environment: `n`, `v`, the frame, the four groups' bases. -/
+theorem env_s {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {sz : Nat} {rest : List (Nat × Nat)}
+    (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)] ++ rest) (g4 : g' 4 = BitVec.ofNat 64 xs.length)
+    (g5 : g' 5 = reg m0 .rdi) (g17 : g' 17 = rspOf m0 - BitVec.ofNat 64 40) (g18 : g' 18 = el (reg m0 .rdi) (hl xs))
+    (g19 : g' 19 = sp m0) (g20 : g' 20 = el (sp m0) (hl xs)) :
+    (B.envAt k g' d).vars 4 = BitVec.ofNat 64 xs.length ∧ (B.envAt k g' d).vars 5 = reg m0 .rdi ∧
+      (B.envAt k g' d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48) ∧
+      (B.envAt k g' d).base 1 = reg m0 .rdi ∧ (B.envAt k g' d).base 2 = el (reg m0 .rdi) (hl xs) ∧
+      (B.envAt k g' d).base 3 = sp m0 ∧ (B.envAt k g' d).base 4 = el (sp m0) (hl xs) ∧
+      (B.envAt k g' d).regions[1]? = some (el (reg m0 .rdi) 0, sz) ∧
+      (B.envAt k g' d).regions[2]? = some (el (reg m0 .rdi) (hl xs), sz) ∧
+      (B.envAt k g' d).regions[3]? = some (sp m0, sz) := by
+  obtain ⟨r0, r1, r2, r3, r4⟩ := regs_s (k := k) (g' := g') (d := d) hrs
+  have e0 : el (reg m0 .rdi) 0 = reg m0 .rdi := BitVec.add_zero _
+  exact ⟨g4, g5, by rw [r0, g17], (Env.base_eq r1).trans g5, (Env.base_eq r2).trans g18,
+    (Env.base_eq r3).trans g19, (Env.base_eq r4).trans g20, by rw [r1, g5, e0], by rw [r2, g18], by rw [r3, g19]⟩
+
 /-- A presort cut's aliases and bounds, from its regions and `gE`. -/
 theorem s_env (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {d : MachineData} {sz : Nat}
     (hrs : B.rs = [fr, (5, sz), (18, sz), (19, sz), (20, sz)]) :
@@ -397,11 +460,9 @@ theorem s_env (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {d : Mach
       (B.envAt k (gE k m0) d).base 3 = sp m0 ∧ (B.envAt k (gE k m0) d).base 4 = el (sp m0) (hl xs) ∧
       (B.envAt k (gE k m0) d).regions[3]? = some (sp m0, sz) ∧ (sp m0).toNat % 16 = 0 := by
   obtain ⟨g4, g5, g17, g18, g19, g20⟩ := gE_eq (k := k) hpre hSt
-  obtain ⟨r0, r1, r2, r3, r4⟩ := regs_s (k := k) (g' := gE k m0) (d := d) hrs
+  obtain ⟨h4, h5, h0, b1, b2, b3, b4, -, -, r3⟩ := env_s (k := k) (d := d) (rest := []) hrs g4 g5 g17 g18 g19 g20
   have hS0 := (stack_bounds hpre.1).1
-  exact ⟨g4, g5, by rw [r0, g17], (Env.base_eq r1).trans g5, (Env.base_eq r2).trans g18,
-    (Env.base_eq r3).trans g19, (Env.base_eq r4).trans g20, by rw [r3, g19],
-    sp_align (pre_align hpre.1) (by omega)⟩
+  exact ⟨h4, h5, h0, b1, b2, b3, b4, r3, sp_align (pre_align hpre.1) (by omega)⟩
 
 /-- **From the entry**: the return below `2` elements; else `s2` or `s8`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) :
