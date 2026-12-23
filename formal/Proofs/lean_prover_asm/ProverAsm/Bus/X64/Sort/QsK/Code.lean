@@ -151,11 +151,13 @@ def gev : Sym → (Nat → BitVec 64) → BitVec 64
 def xW (copy : Bool) (j : Nat) : Sym := if copy then .var (45 + j) else .load 1 (16 + 8 * j) 8
 
 /-- A turn's writes: the gap (region 1 from `0`) takes the element at the count (region 2), which takes the turn's
-element; or, the count at the gap (`same`), the gap takes the turn's element. -/
+element; or, the count at the gap (`same`), the gap takes the turn's element. The next element (region 1 from `16`, but
+on the copy) is not written. -/
 def turnW (same copy : Bool) (ws : List Write) : Bool :=
   (List.range 16).all fun t =>
-    if same then findWrite 1 t ws == some (xW copy (t / 8), t % 8)
-    else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) && findWrite 2 t ws == some (xW copy (t / 8), t % 8)
+    (copy || findWrite 1 (16 + t) ws == none) &&
+      if same then findWrite 1 t ws == some (xW copy (t / 8), t % 8)
+      else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) && findWrite 2 t ws == some (xW copy (t / 8), t % 8)
 
 /-- The ghosts `js` kept. -/
 def keeps (σ : List (Nat × Sym)) (js : List Nat) : Bool := js.all fun j => sv σ j == .var j
@@ -187,7 +189,8 @@ count `kA` plus the turn element's bit, by `cntOk`. -/
 def tEdge (cntOk : Bool → Sym → Sym → Sym → Sym → Bool) (A B : Cut2) (eq same copy : Bool) (kA kB : Sym)
     (lf : Leaf) : Bool :=
   edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) && keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] &&
-    turnW same copy lf.S.mem && cntOk eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB)
+    turnW same copy lf.S.mem && cntOk eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB) &&
+    (!(B.rs.any (·.1 == 36)) || sv (σOf B lf.S) 36 == substG (σOf B lf.S) (leftOf kB))
 
 /-- The unrolled loop's first turn's cut, `m1` or `e1`. -/
 def t1 (eq same : Bool) : Cut2 := if eq then e1 s same else m1 s same
