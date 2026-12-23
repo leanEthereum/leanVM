@@ -37,7 +37,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
 open ProverAsm.Model.Witness.Columns (fillChunk pageLog cellValues)
 open ProverAsm.Model.Witness.Tables (TableKind FillCtx)
-open ProverAsm.Statement (TablesAt TableDataAt tableRegions vtableRegions dispatchVtables RodataSafe)
+open ProverAsm.Statement (TablesAt TableDataAt tableRegions vtableRegions dispatchVtables RodataSafe tlsIndexRegions)
 
 /-! ## Chunked word fills -/
 
@@ -261,6 +261,14 @@ def PaddingSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingPost rt S σ kind)
 
+/-- The offset in `Trace` of a table's rows (`TraceAt`). -/
+def traceRowsOff : TableKind → Nat
+  | .arith isXor => if isXor then 0 else 32
+  | .set => 64
+  | .deref => 96
+  | .jump => 128
+  | .keccak => 160
+
 /-- A fill's arguments: the trace (its bytecode counts and `counts`, which the fill does not read but `TraceAt`
 states), the memory (its pages at `pages`, their `Vec`'s buffer `pagesBuf`), `gpow`, the program's instructions, the
 `KECCAK` input lanes, the table's height, the windows (each its address and length, `0` or the height), and the bytes
@@ -325,11 +333,14 @@ stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the p
 `tb + addrOf inTaskDtpoffLabel` clear; the
 table's receiver; one window per committed column (a nonempty window not of the height makes `FillCtx::runs`'
 `assert_eq!(out[c].len(), n)` panic, `crates/prover/lean_vm_core/src/tables.rs:165`, so the call may stop); the
-context's 96 bytes and the windows' slices, not wrapping around, among the bytes `reads`, which determine them and
-are none of the runtime's, the stack's, the windows', `filled`'s, `IN_TASK`'s, the pool's, a scratch's, the GOT's,
-`TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
+context's 96 bytes, the windows' slices, the trace's word of the table's rows' count and the padding row's words
+(the fill reads them before it dispatches), the first two not wrapping around, among the bytes `reads`, which
+determine the context and the slices and are none of the runtime's, the stack's, the windows', `filled`'s, `IN_TASK`'s, the pool's, a scratch's, the GOT's,
+`TABLES`' or its buffers'; the windows, `filled` and `IN_TASK` (the bytes the fill writes, `ws`) data memory, pairwise apart, off the stack, none of the runtime's (`Regions`), apart from the
 scratches, and so are the jobs' vtables and `TABLES`' initializer's
-(`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
+(`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's), and so is
+the `tls_index` (`__tls_get_addr` reads it after the fill wrote its frame); the scratches off the stack (the dispatch
+writes the frame and the pool's next one reads them); the fills' read-only data, `Cell::UNWRITTEN`, the round
 constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from `ws`, its buffers too (so apart from
 the environment the fill writes in its frame before it dispatches); no thread has panicked;
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
@@ -350,11 +361,15 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
     NoWrap ctx 96 ∧ NoWrap (reg m .rdx) (16 * kind.nCommittedColumns) ∧
     (∀ i < 96, a.reads (off ctx i)) ∧ (∀ i < 16 * kind.nCommittedColumns, a.reads (off (reg m .rdx) i)) ∧
+    (∀ ta : BitVec 64, UsizeAt m.dmem (off ctx 24) ta.toNat → ∀ i < 8, a.reads (off ta (traceRowsOff kind + 24 + i))) ∧
+    (∀ pp : BitVec 64, UsizeAt m.dmem (off ctx 8) pp.toNat → ∀ i < 8 * kind.padding.size, a.reads (off pp i)) ∧
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
     (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange gt 56 p ∧ ¬ InRegions (gPowBlocks m.dmem) p) ∧
-    Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
+    Regions σ m S (ws ++ vt ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧ (∀ r ∈ ws, Mapped m.dmem r.1 r.2) ∧
+    ScratchPre T sc (ws ++ vt) ∧
+    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
@@ -414,14 +429,6 @@ the height. -/
 def fillJob [Kraken.Labels] (kind : TableKind) (data vt : BitVec 64) (height : Nat) : Job :=
   ⟨data, vt, (height + ProverAsm.Model.Witness.Tables.runRows - 1) / ProverAsm.Model.Witness.Tables.runRows,
     Kraken.label! (fillTrampoline kind)⟩
-
-/-- The offset in `Trace` of a table's rows (`TraceAt`). -/
-def traceRowsOff : TableKind → Nat
-  | .arith isXor => if isXor then 0 else 32
-  | .set => 64
-  | .deref => 96
-  | .jump => 128
-  | .keccak => 160
 
 /-- A table's trace rows' count. -/
 def fillRows (kind : TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
