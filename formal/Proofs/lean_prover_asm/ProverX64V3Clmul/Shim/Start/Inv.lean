@@ -173,15 +173,27 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) : Prop where
 section
 variable [Kraken.Labels]
 
-/-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
-`start` owns; the input's areas as at the entry. -/
-def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
-  d.df = false ∧ Rt c.rc todo d.dmem d.dmem ∧ ∀ p, c.R p → d.dmem.get? p = c.m0.dmem.get? p
+/-- **The live blocks from the entry's**: every block live at the entry still live, every live
+block live at the entry or fresh (`Program::new`'s precondition reads the live set). -/
+def LiveFrom (c : SC) (σ : RtState) : Prop :=
+  (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b
 
-/-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count. -/
+/-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
+`start` owns, the live set (`LiveFrom`); the input's areas' bytes that were data memory at the
+entry as they were. -/
+def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
+  d.df = false ∧
+    (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
+      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ) ∧
+    ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p
+
+/-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
+each name's bytes in the input's areas (`from_utf8` gives slices of the names' bytes). -/
 def NamesVec (c : SC) (d : DataMem) (g : Nat → BitVec 64) (names : List String) : Prop :=
-  (g 32).toNat = names.length ∧ (g 30).toNat = c.A.names.length ∧ 16 * (g 30).toNat < 2 ^ 63 ∧
-    NamesAt d (g 31) names
+  (g 32).toNat = names.length ∧ (g 30).toNat = c.A.names.length ∧ names.length ≤ (g 30).toNat ∧
+    16 * (g 30).toNat < 2 ^ 63 ∧ NamesAt d (g 31) names ∧
+    ∀ j (h : j < names.length), ∀ i < names[j].toUTF8.size,
+      c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) + BitVec.ofNat 64 i)
 
 /-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`. -/
 def OpsVec (d : DataMem) (g : Nat → BitVec 64) (prog : List Op) : Prop :=
