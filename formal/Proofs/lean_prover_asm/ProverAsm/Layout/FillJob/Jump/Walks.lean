@@ -396,16 +396,38 @@ theorem σV : svIs (mkσ [] cV cB wV.S0)
 
 /-! ## The head's leaf at the `Op`'s load (`Jump.RowStepsR`) -/
 
-/-- RAX and RCX plus RDX the `Op`'s address, RSI the row's, RCX the program's buffer, RDX `48 pc`. -/
+/-- RAX and RCX plus RDX the `Op`'s address, RSI the row's, RCX the program's buffer, RDX `48 pc`, R13 the `pc`. -/
 theorem sv_cR_cO : svIs (mkσ [] cR cO wR.S3) [(34, keyOp), (100, keyOp), (106, keyRow), (101, .load 3 0 8),
-    (102, mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4))] = true := by decide +kernel
+    (102, mkBin .shl .W64 (triS (.load 11 0 4)) (.lit 4)), (113, .load 11 0 4)] = true := by decide +kernel
 theorem kp_cR_cO : svKeep (mkσ [] cR cO wR.S3) ([27, 28, 32, 33, 220, 225] ++ 17 :: keepG) = true := by
   decide +kernel
+theorem wb_cR_cO : writesWithin wR.S3 [(0, 8, bufOff + 8)] = true := by decide +kernel
+/-- The head's leaves at `panic_bounds_check`'s block: RSP the frame's. -/
+theorem rsp_wR : (wR.S0.reg .rsp == some (.ptr 0 8) && wR.S1.reg .rsp == some (.ptr 0 8) &&
+    wR.S2.reg .rsp == some (.ptr 0 8)) = true := by decide +kernel
 
 /-! ## The start's leaves (`Jump.StartSteps`) -/
 
 theorem c0_E : (writesWithin w0.S0 [(0, 0, frameSize + 8)] && untouched w0.S0 0 352 3584 &&
     svKeep (mkσ [] c0 cE w0.S0) (17 :: keepG)) = true := by decide +kernel
+
+/-- RCX less R14: the trace's rows from `32 t`. -/
+abbrev nS : Sym := .bin .sub .W64 (.var 101) (.var 114)
+
+/-- The block's row count at `c0`'s guard, `min (nRows - 32 t) (32(%rsp))`. -/
+abbrev lenS : Sym := .ite (.not (.cmp .ult .W64 nS (.var 204))) (.var 204) nS
+
+/-- The block's row count the head keeps (225): `min 32 (min (height - 32 t) (nRows - 32 t))`. -/
+abbrev lenS' : Sym :=
+  .ite (.not (.cmp .ult .W64 (.ite (.cmp .ult .W64 (.bin .add .W64 (.var 203) (.var 202))
+      (.bin .add .W64 (.var 203) (.var 101))) (.bin .add .W64 (.var 203) (.var 202))
+      (.bin .add .W64 (.var 203) (.var 101))) (.lit 32))) (.lit 32)
+    (.ite (.cmp .ult .W64 (.bin .add .W64 (.var 203) (.var 202)) (.bin .add .W64 (.var 203) (.var 101)))
+      (.bin .add .W64 (.var 203) (.var 202)) (.bin .add .W64 (.var 203) (.var 101)))
+
+theorem c0_R : (writesWithin w0.S2 [(0, 0, frameSize + 8)] && untouched w0.S2 0 352 3584 &&
+    svKeep (mkσ [] c0 cR w0.S2) (17 :: keepG) &&
+    svIs (mkσ [] c0 cR w0.S2) [(27, .lit 0), (28, .lit 1), (220, lenS), (225, lenS')]) = true := by decide +kernel
 
 end
 

@@ -733,11 +733,11 @@ def cR : Cut2 where
   labels := labs
 
 /-- **The row's `Op`'s load** (past the head's checks of the row's chunk, its entry and its `pc`): region 12 the
-`Op` at `keyOp` (RAX; RCX the program's buffer, RDX `48 pc`), RSI the row. -/
+`Op` at `keyOp` (RAX; RCX the program's buffer, RDX `48 pc`), RSI the row, R13 its `pc`. -/
 def cO : Cut2 where
   i := 133
   rs := [(17, 3936), (18, 32), (19, 24), (20, 16), (21, 8), (22, 56), (23, 24), (24, 56), (25, 32), (26, 16), (32, 24), (33, 24), (34, 48)]
-  regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rdi, .var 28), (.r9, .ptr 2 0), (.r8, .ptr 3 0), (.rbp, .ptr 7 0), (.rax, .var 100), (.rcx, .var 101), (.rdx, .var 102), (.rsi, .var 106)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 27), (.rdi, .var 28), (.r9, .ptr 2 0), (.r8, .ptr 3 0), (.rbp, .ptr 7 0), (.rax, .var 100), (.rcx, .var 101), (.rdx, .var 102), (.rsi, .var 106), (.r13, .var 113)]
   words := [⟨0, 24, 8, .var 202⟩, ⟨0, 32, 8, .var 203⟩, ⟨0, 40, 8, .var 204⟩, ⟨0, 88, 8, .var 210⟩, ⟨0, 96, 8, .ptr 3 0⟩, ⟨0, 104, 8, .ptr 2 0⟩, ⟨0, 112, 8, .var 213⟩, ⟨0, 120, 8, .var 214⟩, ⟨0, 128, 8, .var 215⟩, ⟨0, 136, 8, .var 216⟩, ⟨0, 144, 8, .var 217⟩, ⟨0, 152, 8, .ptr 4 0⟩, ⟨0, 160, 8, .ptr 1 0⟩, ⟨0, 168, 8, .var 220⟩, ⟨0, 176, 8, .var 221⟩, ⟨0, 184, 8, .var 222⟩, ⟨0, 192, 8, .var 223⟩, ⟨0, 200, 8, .var 224⟩, ⟨0, 208, 8, .var 225⟩, ⟨0, 216, 8, .var 226⟩, ⟨0, 248, 8, .lit 27⟩, ⟨0, 256, 8, .lit 0⟩, ⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 7 0⟩, ⟨4, 0, 8, .ptr 6 0⟩]
   bounds := [(.var 27, 32)]
   aliases := [(keyOp, 12, 0), (.var 100, 12, 0), (mkAdd64 (.var 101) (.var 102), 12, 0), (.var 106, 11, 0)]
