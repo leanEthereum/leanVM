@@ -96,6 +96,30 @@ theorem w_cBk1_H : cBkHChk 1 w_cBk1.S0 = true := by heavy_decide
 
 theorem w_cBk2_H : cBkHChk 2 w_cBk2.S0 = true := by heavy_decide
 
+/-- `cBk s`'s walk's panic (`S3`): the index past the layout's offsets. -/
+theorem w_cBk0_P : Forms.stopChk w_cBk0.S3 = true := by heavy_decide
+
+theorem w_cBk1_P : Forms.stopChk w_cBk1.S3 = true := by heavy_decide
+
+theorem w_cBk2_P : Forms.stopChk w_cBk2.S3 = true := by heavy_decide
+
+/-- The next block's ghosts: its address 40 bytes on (85), its index one more (81), its owner entry (90). -/
+def σN : List (Nat × Sym) :=
+  [(85, addS (.lit 40) (.var 85)), (81, addS (.var 81) (.lit 1)),
+    (90, addS (.var 88) (mulS (addS (addS (.var 81) (.lit 1)) (mulS (addS (.var 81) (.lit 1)) (.lit 2))) (.lit 8)))]
+
+/-- `cH s`'s walk's panic (`S3`, the next index past `owners[s]`) and its next block (`S4`, an edge to `cBk0 s` under
+`σN`). -/
+def cHNChk (s : Nat) (S3 S4 : SState) : Bool :=
+  Forms.stopChk S3 && edgeOk2 σN (cH s) (cBk0 s) 8 S4 limO &&
+    ((cH s).dirty ++ limO).all (covered σN [] (cH s) (cBk0 s))
+
+theorem w_cH0_N : cHNChk 0 w_cH0.S3 w_cH0.S4 = true := by heavy_decide
+
+theorem w_cH1_N : cHNChk 1 w_cH1.S3 w_cH1.S4 = true := by heavy_decide
+
+theorem w_cH2_N : cHNChk 2 w_cH2.S3 w_cH2.S4 = true := by heavy_decide
+
 sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 
 sym_walk w_cOw1 := run code jumpTargets cutsB (cOw 1).i (cOw 1).S

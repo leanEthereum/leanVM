@@ -88,15 +88,16 @@ def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 
 /-- **The blocks loop's facts at block `b` of side `s`, its first `n` passes done**: `b` a block (ghost 81), its
 address (85) `b` blocks into the side's (57 + 7 s); `ζ`'s length the layout's `μ`; `owners[s]`' buffer and length
-(88, 89), `b` within it, its entries in every memory that keeps the inputs; the loop's first `n` passes (`blocksRun`) in memory:
-side `s`'s forms at ghost `78 + s`, the jobs at ghosts 82 to 84. -/
+(88, 89), `b` within it, its entries in every memory that keeps the inputs, its buffer 8-aligned; the loop's first `n`
+passes (`blocksRun`) in memory: side `s`'s forms at ghost `78 + s`, the jobs at ghosts 82 to 84. -/
 def BlkFacts (s b n : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   b < (sideBlks a s).length ∧ (g 81).toNat = b ∧ g 85 = off (g (57 + 7 * s)) (40 * b) ∧
     r.2.2.length = (sideLay a s).mu ∧ (g 89).toNat = (sideOwners a s).length ∧ b < (sideOwners a s).length ∧
     (∀ d', InputsKept a m0 d' → ∀ i (h : i < (sideOwners a s).length),
       OptPairAt d' (off (g 88) (24 * i)) (sideOwners a s)[i]) ∧
-    FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs n).1 ∧ JobsAt d.dmem L g (blocksRun a r s cs n).2
+    FormsIn d.dmem L (g (78 + s)) (blocksRun a r s cs n).1 ∧ JobsAt d.dmem L g (blocksRun a r s cs n).2 ∧
+    (g 88).toNat % 8 = 0
 
 /-- **At block `b` of side `s`** (`cBk s`), its first `b` passes done. -/
 def PBk (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

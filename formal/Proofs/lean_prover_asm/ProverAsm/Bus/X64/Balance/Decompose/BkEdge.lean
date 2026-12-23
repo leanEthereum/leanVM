@@ -78,6 +78,10 @@ theorem cond_eq {x y : Nat}
   simp only [SBool.eval, Sym.eval, eq_apply, Bool.not_eq_false', decide_eq_true_eq] at h
   exact BitVec.eq_of_toNat_eq h
 
+/-- A `cmp x, y; je` not taken: `x ≠ y`. -/
+theorem cond_ne {x y : Sym} (h : (SBool.cmp .eq .W64 x y).eval env = false) : x.eval env ≠ y.eval env :=
+  fun he => by simp only [SBool.eval, eq_apply, he, decide_true, Bool.true_eq_false] at h
+
 /-- A load compared with zero, not equal. -/
 theorem cond_load {r o : Nat} (h : (SBool.cmp .eq .W64 (.lit 0) (.load r o 8)).eval env = false) :
     env.load r o 8 ≠ 0 :=
@@ -153,9 +157,9 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **`cBk0 s`'s aliases**: `.LCPI332_6` at its label, the owner entry at `owners[s]`' buffer at index 0. -/
+/-- **`cBk0 s`'s aliases**: `.LCPI332_6` at its label, the owner entry at `owners[s]`' buffer at index ghost 81. -/
 theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g 140 = nibAt)
-    (h81 : g 81 = 0) (h90 : g 90 = g 88) :
+    (h90 : g 90 = g 88 + (g 81 + g 81 * BitVec.ofNat 64 2) * BitVec.ofNat 64 8) :
     ∀ q ∈ (cBk0 s).aliases, q.1.eval ((cBk0 s).envAt k g d) =
       ((cBk0 s).envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -167,7 +171,7 @@ theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g
     simp [nibA, Sym.eval, h140]
   · have hv : ((cBk0 s).envAt k g d).vars = g := rfl
     rw [hr, cBk0_regions]
-    simp [ownerAddr, Sym.eval, BinOp.apply, hv, h81, h90]
+    simp [ownerAddr, Sym.eval, BinOp.apply, hv, h90]
 
 /-- **From `cO s` to the side's first block** (`cBk0 s`), the side nonempty (`g (58 + 7 s)` nonzero), `ζ`'s length
 the layout's `μ`, `owners[s]` nonempty: `PBk s 0`. -/
@@ -219,7 +223,7 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
         obtain ⟨-, -, h56', -, -, -, -, -, hsd', -⟩ := hDS
         obtain ⟨-, h58', -, -, -, -, -, -, -, h45⟩ := hsd' s hs
         have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
-        refine ⟨?_, rfl, ?_, ?_, ?_, ?_, fun d' hd' i hi => ?_, ?_, ?_⟩
+        refine ⟨?_, rfl, ?_, ?_, ?_, ?_, fun d' hd' i hi => ?_, ?_, ?_, ?_⟩
         · rw [← sideBlocks_len h hs, ← h58']
           exact Nat.pos_of_ne_zero fun h0 => h58 (BitVec.eq_of_toNat_eq h0)
         · show g (57 + 7 * s) = off (gOf (σO s) ((cO s).envAt k g st.data) (57 + 7 * s)) (40 * 0)
@@ -237,12 +241,18 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
           exact formsIn_new hnw (SideOk.keep hnw hLk (hq hs))
         · exact ⟨rfl, Nat.zero_le _, ⟨by unfold NoWrap; exact (by decide : (8 : Nat) + 16 * 0 ≤ 2 ^ 64),
             fun i hi => absurd hi (Nat.not_lt_zero _)⟩, .inl ⟨rfl, rfl⟩⟩
+        · show (((cO s).envAt k g st.data).load 7 (24 * s + 8) 8).toNat % 8 = 0
+          rw [hl88]
+          exact hp8
   have hin' : InputsKept a m0 st'.data.dmem := hP'.2.1
   have hk' : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine hA.next (σ := σO s) (p := 7) (lim := limO) hm hpc hok
     (fresh_bk ((hlt 17 (by decide)).trans (base17 hA)) ((hlt 5 (by decide)).trans (hA.fixed.regs .rdi))
       fun r hr b n hb => ?_)
-    (bk_aliases rfl rfl rfl) (fun q hq => ?_) (fun x hx => ?_) hP'
+    (bk_aliases rfl (by
+      rw [show gOf (σO s) ((cO s).envAt k g st.data) 81 = 0 from rfl,
+        show gOf (σO s) ((cO s).envAt k g st.data) 90 = gOf (σO s) ((cO s).envAt k g st.data) 88 from rfl]
+      simp)) (fun q hq => ?_) (fun x hx => ?_) hP'
   · rw [cBk0_regions] at hb
     have hr10 : r < 10 := Classical.byContradiction fun hc => by
       rw [List.getElem?_eq_none (by simp; omega)] at hb
@@ -280,23 +290,23 @@ theorem cBk_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
 
 /-- **The block's words** (ghosts 91 to 93: its coordinates' buffer and count, `κ`) make `cBk0 s` the blocks loop's
 `cBk s`. -/
-theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hB : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s 0) g st) :
-    ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g' st := by
+    (hB : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a s b) g st) :
+    ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g' st := by
   obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, -, -, L, -, -, -, -, hbf⟩ := hB.p
   obtain ⟨hlen, -, h85, -⟩ := hbf
   obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
-  have e : off (sideBlocks m0 s).1 (40 * 0) = g 85 := by rw [h85, (hsd s hs).1]
-  obtain ⟨⟨ptr, ⟨cap, -, h8, h16, -⟩, -⟩, h24, -⟩ := (side_blocks h hs hin).2 0 hlen
+  have e : off (sideBlocks m0 s).1 (40 * b) = g 85 := by rw [h85, (hsd s hs).1]
+  obtain ⟨⟨ptr, ⟨cap, -, h8, h16, -⟩, -⟩, h24, -⟩ := (side_blocks h hs hin).2 b hlen
   rw [e] at h8 h16 h24
   have hf := cBk0_free s hs
   have hB1 := hB.update (j := 91) (x := BitVec.ofNat 64 ptr.toNat) (by decide) (hf 91 (by simp)).1
     (hf 91 (by simp)).2 (fun _ => Iff.rfl) (blk_ghosts h hs hB.p fun j hj => setG_ne (by omega))
-  have hB2 := hB1.update (j := 92) (x := BitVec.ofNat 64 ((sideBlks a s)[0]'hlen).coords.length) (by decide)
+  have hB2 := hB1.update (j := 92) (x := BitVec.ofNat 64 ((sideBlks a s)[b]'hlen).coords.length) (by decide)
     (hf 92 (by simp)).1 (hf 92 (by simp)).2 (fun _ => Iff.rfl)
     (blk_ghosts h hs hB.p fun j hj => (setG_ne (by omega)).trans (setG_ne (by omega)))
-  have hB3 := hB2.update (j := 93) (x := BitVec.ofNat 64 ((sideBlks a s)[0]'hlen).kappa) (by decide)
+  have hB3 := hB2.update (j := 93) (x := BitVec.ofNat 64 ((sideBlks a s)[b]'hlen).kappa) (by decide)
     (hf 93 (by simp)).1 (hf 93 (by simp)).2 (fun _ => Iff.rfl)
     (blk_ghosts h hs hB.p fun j hj => ((setG_ne (by omega)).trans (setG_ne (by omega))).trans (setG_ne (by omega)))
   refine ⟨_, hB3.reshape (ws := (cBk s).words) (al := (cBk s).aliases) (fun w hw i hi => ?_) ?_ hB3.p⟩
