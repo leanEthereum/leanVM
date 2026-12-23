@@ -104,7 +104,7 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega
   rcases hq with (ho | hl) | hn | hb
   · exact ⟨fun hfr => (hF.byte hfr).1 ho, fun hs => hRt.2.2.2.1 q hs ho⟩
-  · exact ⟨fun hfr => (hF.byte hfr).2 (blocks_regions hl), fun hs => hF.stackScratch hstk hs (blocks_regions hl)⟩
+  · exact ⟨fun hfr => (hF.byte hfr).2 (blocks_regions hl), fun hs => hF.stackScratch hs (blocks_regions hl)⟩
   · have hnone : m0.dmem.get? q = none := Option.isNone_iff_eq_none.mp hn
     refine ⟨fun hfr => ?_, fun hs => ?_⟩
     · have := hF.isSome hstk hS8 hfr
@@ -134,7 +134,7 @@ theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc spo
       unfold Unm at h0
       rw [Option.isNone_iff_eq_none.mp h0] at this
       cases this
-  · exact (hD.2.2.1.2.2.2.1 i hi).2.2.2 q hc ho
+  · exact ((hD.2.2.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
 end
 
 section
@@ -396,7 +396,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       cases this
   -- the runtime and the pool: the call is one that dispatches, freeing the old block
   have hpr0 := fun q (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hstk hready hsp hq
+    Fragment.poolReads_off (rs := argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) hF hready hsp hq
   have hD2 : DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
       st1.data st2.data := by
     refine DispatchRt.of_rtPost hpost hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)

@@ -109,16 +109,17 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : GotApart (fragBase m) (size + 8) :=
   h.2.2.2.2.2.1
 
-/-- The workers' scratches are off the callees' stack below the frame and the return address. -/
-theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratchOffStack
-    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : ∀ r ∈ sc.regions T, OffStack m Sf r.1 r.2 :=
-  h.2.2.2.2.2.2.1
+omit [Kraken.Labels] in
+/-- **Regions off the stack hold no byte of it** (`OffStack`, stated by byte), with the stack in place. -/
+theorem not_scratchRet_of_offStacks {m : MachineData} {S : Nat} {rs : List (BitVec 64 × Nat)} (hst : StackOk m S)
+    (h : ∀ r ∈ rs, OffStack m S r.1 r.2) : ∀ p, InRegions rs p → ¬ scratchRet m S p :=
+  fun _ ⟨r, hr, hin⟩ ↦ not_scratchRet_of_offStack hst (h r hr) hin
 
 /-- The callees' stack below the frame and the return address are in no worker's scratch. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
-    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) (hst : StackOk m Sf) {p : BitVec 64}
-    (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p := fun ⟨r, hr, hin⟩ ↦
-  not_scratchRet_of_offStack hst (h.scratchOffStack r hr) hin hp
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {p : BitVec 64}
+    (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p :=
+  h.2.2.2.2.2.2.1 p hp
 
 /-- The frame with the return slot is off every live heap block. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive

@@ -298,7 +298,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
     ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, ⟨hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
       by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_,
-      fun q hq hr => (Fragment.poolReads_off hF h.2.2.2.1.1 hready hsp hr).2.2
+      fun q hq hr => (Fragment.poolReads_off hF hready hsp hr).2.2
         ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))),
           by rwa [hcapN] at hq⟩, hz, hfr⟩, h24, h27,
