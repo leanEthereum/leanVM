@@ -44,7 +44,7 @@ theorem Ok.readsT56 (hx : Ok O x) {p : BitVec 64}
 
 theorem Ok.winNotReads (hx : Ok O x) {p : BitVec 64} (h : InRegions (fillColRegions x.kind x.a) p) :
     ¬ FillReads x.kind x.y x.a p :=
-  hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p h
+  hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h
 
 /-- A window of the height is one of the job's windows. -/
 theorem Ok.winJ (hx : Ok O x) {p : BitVec 64} (h : InRegions (fillColRegions x.kind x.a) p) : x.J p := by

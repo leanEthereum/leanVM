@@ -425,6 +425,18 @@ theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   obtain ⟨r, hr, hq, hmap, hnt, hit, hpm⟩ := args_rs h h221 hq
   exact rs_kept h hS8 hA hm hok hr hq hmap hnt hit hpm
 
+omit [Host] in
+/-- **The `KECCAK` fill's input lanes cover its height** (`FillInv`'s last conjunct) for `fa4`: table `5`'s height
+`2^{taus[KECCAK]}` is `build`'s steps (`stepsOf`), and `keccakInputsOf` holds `25` lanes per step. -/
+theorem fa4_keccak (a : BuildArgs) (M : Model4) {t : Nat} (ht : t < 6) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : DataMem) : kindOf t = .keccak → 25 * (fa4 a M t m0 g d).height ≤ (fa4 a M t m0 g d).inputs.size := by
+  intro hk
+  have ht5 : t = 5 := by
+    rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      first | rfl | cases hk
+  subst ht5
+  exact keccakInputsOf_size a.blocks (stepsOf a)
+
 /-! ## `TableFillPre` at the call -/
 
 /-- **`TABLES`' buffers are nonempty**: each `Vec`'s capacity at least `2^16`. -/

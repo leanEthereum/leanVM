@@ -89,7 +89,7 @@ theorem Ok.own (hx : Ok x) {σ : RtState} {d : DataMem} (hc : RtCur x σ d) {p :
     have hmap := hx.jMapped hJ
     refine ⟨hoff.1, (fun hu ↦ by unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hmap; cases hmap),
       hoff, fun h ↦ ?_, hb⟩
-    exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p hw (.inr (.inr h))
+    exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p hw (.inr (.inr h))
 
 /-- **At the entry**, the runtime at `σ0`. -/
 theorem rtCur_entry (hx : Ok x) : RtCur x x.σ0 x.m0.dmem where

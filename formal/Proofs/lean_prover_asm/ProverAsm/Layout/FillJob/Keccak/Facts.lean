@@ -282,7 +282,7 @@ theorem Ok.readsOut (hx : Ok x) {p : BitVec 64} (hp : FillReads .keccak x.y x.a 
   · exact hoff.1 ho
   · exact hoff.2.2 i hi (.inr ho)
   · exact h56 ho
-  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2 p (fillW_windows ho) hp
+  · exact hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p (fillW_windows ho) hp
 
 end
 
