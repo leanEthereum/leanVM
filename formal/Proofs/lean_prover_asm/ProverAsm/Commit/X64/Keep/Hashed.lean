@@ -14,7 +14,7 @@ block's hashed builder keeps every written node and is safe. In a concurrent dis
 - `absorbStep_claimed`: the claimed block's step is the block's hashed builder (`Absorb.hashedSt`), then the
   climb from the cut;
 - `hashedOk_of_run`: a task of a run holding its block claimed, `complete` of the next step's group is
-  `GroupOk` (`MerkleInst.groupOk_of_run`), so `HashedOk`.
+  `GroupOk` (`MerkleInst.groupOk_of_run`), so `HashedOk`; at the block's first step (a sink call's entry), after the claim step (`hashedOk_of_start`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -146,9 +146,21 @@ theorem hashedOk_of_run {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → N
     rw [Builder.width, hN]; exact hin
   exact ⟨grows_complete _ 64 _ _ _ _ hN hl hpow hal hW hok, hok⟩
 
+/-- **`HashedOk` at a block's first step**: a task of a run at its first step on the rows of `xs` (a sink call's
+entry, `MerklePre`), whose claim step holds the block claimed (`hashedOk_of_run`). -/
+theorem hashedOk_of_start {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hπ : cx.π = keccakF1600) {t f : Nat} {xs : List K}
+    (hx : x.2 t = .start f (rowsOf x.1.leaves.rowBytes xs)) : Absorb.HashedOk x.1 f xs := by
+  obtain ⟨B', φ', hR'⟩ := hR.step t
+  have hstep : cx.advStep t x = (x.1, upd x.2 t (.claimed f (rowsOf x.1.leaves.rowBytes xs))) := by
+    unfold Ctx.advStep; rw [hx]; rfl
+  rw [hstep] at hR'
+  exact hashedOk_of_run hR' hπ (t := t) (ite_eq_left rfl)
+
 end
 
 #guard_axioms grows_complete
 #guard_axioms hashedOk_of_run
+#guard_axioms hashedOk_of_start
 
 end ProverAsm.Commit.X64.Keep
