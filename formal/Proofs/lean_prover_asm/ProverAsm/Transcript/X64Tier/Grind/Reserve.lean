@@ -127,12 +127,6 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
   · exact ⟨(hrt.2.2.1.2.2.2 i hi).2.2.2 q h, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
 
-omit he in
-/-- The proof's old block is among the regions the stack is apart from. -/
-theorem old_rest {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
-  List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
-    (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
-
 end
 
 section

@@ -255,6 +255,21 @@ theorem area_stk {q : BitVec 64}
     show _ + (dispatchStack c.S + 672) ≤ _
     omega
 
+/-- **The bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` are shared memory**
+(`GrindShared`). -/
+theorem grindShared_of_reads {q : BitVec 64}
+    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
+      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q) :
+    GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
+  rcases hq with (h | h | h | h | h) | h | h
+  · exact .inl (.inl h)
+  · exact .inl (.inr (.inl (InRange.mono h (by decide))))
+  · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
+  · exact .inl (.inr (.inr (.inr h)))
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
+  · exact .inr (.inr (.inr (.inr h)))
+
 /-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
 `tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
 bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
@@ -280,16 +295,7 @@ theorem dispatchPre_of_grindPre :
       Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
-  · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.tlsIndex c.dtpoff c.m0.dmem q := by
-      rcases hq with (h | h | h | h | h) | h | h
-      · exact .inl (.inl h)
-      · exact .inl (.inr (.inl (InRange.mono h (by decide))))
-      · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
-      · exact .inl (.inr (.inr (.inr h)))
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
-      · exact .inr (.inr (.inr (.inr h)))
-    obtain ⟨hreg, hown⟩ := he.shared q hg
+  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads he hq)
     refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_append_right _ hr

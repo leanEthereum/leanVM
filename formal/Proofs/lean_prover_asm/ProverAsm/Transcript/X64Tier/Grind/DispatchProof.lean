@@ -67,7 +67,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtSt
 
 /-- **The bytes the dispatch reads are off the dispatch's area**, none of the scratches' lines and
 not the runtime's. -/
-theorem shared_off (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {q : BitVec 64}
+theorem reads_off (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w st) {q : BitVec 64}
     (hq : DispatchReads p wp T cell st.data.dmem q ∨
       InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q) :
     ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∧ ¬ σ.own q ∧
@@ -89,7 +89,7 @@ theorem arr_lock (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bi
     ∀ q, InRange wp (workerBytes * T) q → m1.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
   have hfb : frameBytes = 672 := rfl
   hl.same q fun hc ↦ hc.elim
-    (fun h12 ↦ (shared_off h (.inl (.inl (.inr (.inl hq))))).1 (inArea h.lo h.hi
+    (fun h12 ↦ (reads_off h (.inl (.inl (.inr (.inl hq))))).1 (inArea h.lo h.hi
       (by have := frame_in (o := 12) (n := 12) h.hi (by decide) (by decide) h12; omega)
       (by have := frame_in (o := 12) (n := 12) h.hi (by decide) (by decide) h12; omega)))
     (fun hp ↦ not_inRange_of_apart h.pool.workers (PoolAt.bytes h.pool.pool).2 (PoolAt.array h.pool.pool).2 hq hp)
@@ -126,7 +126,7 @@ theorem wctx (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w
     exact mapped_of h.stack.2.2 ((inRange_toNat (dispatchStack S + 8) e (by omega)).mpr ⟨by omega, by omega⟩)
   refine ⟨⟨by omega, PP.wakeOk.of_agree harr, fun i hi ↦ hl.kept _ ((PoolAt.array hpool).1 i hi),
     fun q hq ↦ hl.kept _ (hstM q hq),
-    fun q hq hw ↦ (shared_off h (.inl (.inl (.inr (.inl hq))))).1 (hst q hw),
+    fun q hq hw ↦ (reads_off h (.inl (.inl (.inr (.inl hq))))).1 (hst q hw),
     fun i hi ho j hj hw ↦ ?_, fun i hi ho j hj ↦ ?_,
     mul24_lt (by have := (PoolAt.array hpool).2; unfold NoWrap workerBytes at this; omega)⟩,
     hgot.1.of_agree fun i hi ↦ hl.same _ fun hc ↦ hc.elim
@@ -138,7 +138,7 @@ theorem wctx (h : DispatchPre k rt S cell σ T p wp sc it dtpoff tmpl pos bits w
     fun i hi hk ↦ PP.got "syscall" hs i hi (hpk _ hk).poolMem⟩
   · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
     rw [parkerOf_congr hi harr] at hw
-    exact (shared_off h (.inl (.inl (.inr (.inr ⟨i, hi, ho0, inRange_add (by decide) hj⟩))))).1 (hst _ hw)
+    exact (reads_off h (.inl (.inl (.inr (.inr ⟨i, hi, ho0, inRange_add (by decide) hj⟩))))).1 (hst _ hw)
   · have ho0 := once_congr hi (fun q hq ↦ (harr q hq).symm) ho
     rw [parkerOf_congr hi harr]
     exact hl.kept _ (PoolAt.parkerMapped hpool hi ho0 j hj)
@@ -192,7 +192,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
   have pIn : ∀ i, i < 640 → InRange p poolBytes (p + BitVec.ofNat 64 i) := fun i hi ↦
     inRange_add (by decide) hi
   have pNotA : ∀ q, InRange p poolBytes q → ¬ Ar q := fun q hq ↦
-    (shared_off h (.inl (.inl (.inl hq)))).1
+    (reads_off h (.inl (.inl (.inl hq)))).1
   have ctrP : ∀ q, InRange (p + BitVec.ofNat 64 poolCounter) 8 q → InRange p poolBytes q := fun q hq ↦ by
     have e : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + 128 := pT 128 (by decide)
     rw [inRange_toNat 8 e (by omega)] at hq
@@ -287,20 +287,20 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     fun i hi ↦ .inr (.inr (.inr (.inr (inRange_add (by decide) hi))))
   have gpcKeep3 : ∀ i < 8, d3.dmem.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) =
       d0.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have hA := (shared_off h (.inl (gpcSh i hi))).1
+    have hA := (reads_off h (.inl (gpcSh i hi))).1
     rw [keep13 _ (fun h' ↦ hA (loA _ h')) (fun hk ↦ PP.not_statics hk.poolMem (hGS i hi))]
     exact keep01 _ (fun h' ↦ hA (a12 _ h')) (fun hp' ↦ PP.not_statics (.inl hp') (hGS i hi))
   have gpcM : ∀ i < 8, (d0.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i)).isSome :=
     (PoolAt.noPanic hpool).1
   have gpcKeep4 : ∀ i < 8, d4.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) =
       d3.dmem.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (gpcSh i hi))
+    obtain ⟨hA, hO, hL⟩ := reads_off h (.inl (gpcSh i hi))
     exact keep34 _ (fun h' ↦ hA (loA _ h')) (fun hc ↦ PP.not_statics (.inl (ctrP _ hc)) (hGS i hi))
       (fun h' ↦ hA (aB _ h')) hO (gpcM i hi) hL
   -- A byte of the `Pool` from `entry` on, outside the counter, is as at `drain`'s entry.
   have poolKeep4 : ∀ i, i < poolBytes → (i < 128 ∨ 136 ≤ i) →
       d4.get? (p + BitVec.ofNat 64 i) = d3.dmem.get? (p + BitVec.ofNat 64 i) := fun i hi hic ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (.inl (.inl (pIn i hi))))
+    obtain ⟨hA, hO, hL⟩ := reads_off h (.inl (.inl (.inl (pIn i hi))))
     refine keep34 _ (fun h' ↦ hA (loA _ h')) (fun hc ↦ ?_) (fun h' ↦ hA (aB _ h')) hO
       (mapped_of hpb.1 (pIn i hi)) hL
     have e : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + 128 := pT 128 (by decide)
@@ -345,7 +345,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
       have := (inRange_toNat 680 hF8 (by omega)).mp hin
       have gNotA : ¬ Ar (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
-        (shared_off h (.inl (gpcSh i hi))).1
+        (reads_off h (.inl (gpcSh i hi))).1
       exact gNotA (inArea h1 h2 (by omega) (by omega))
   have hPG : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
     ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
@@ -375,7 +375,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     keep05 q (fun h' ↦ hA (loA q h')) (fun h' ↦ hA (a12 q h')) hP hK (fun h' ↦ hA (aB q h')) hO hM hL
   -- The workers' array.
   have harr5 : ∀ q, InRange wp (workerBytes * T) q → d5.get? q = d0.get? q := fun q hq ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (.inl (.inr (.inl hq))))
+    obtain ⟨hA, hO, hL⟩ := reads_off h (.inl (.inl (.inr (.inl hq))))
     refine keepFar q hA (fun hp' ↦ not_inRange_of_apart PP.workers hpb.2 (PoolAt.array hpool).2 hq hp')
       (fun ⟨i, hi, ho, hin⟩ ↦ ?_) (PP.own q (.inr (.inl hq))) (mapped_of (PoolAt.array hpool).1 hq) hL
     have := (PP.parker i hi ho).2 (q - parkerOf d0 wp i).toNat hin
@@ -393,13 +393,13 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     · exact .inr (.inr (.inl hq))
     · exact .inr (.inr (.inr (.inr hq)))
   have hst5 : ∀ q, Statics q → d5.get? q = d0.get? q := fun q hq ↦ by
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (statSh q hq))
+    obtain ⟨hA, hO, hL⟩ := reads_off h (.inl (statSh q hq))
     exact keepFar q hA (fun hp' ↦ PP.not_statics (.inl hp') hq) (fun hk ↦ PP.not_statics hk.poolMem hq) hO
       (statM q hq) hL
   -- `WORKER_ID`.
   have hcell5 : ∀ j < 8, d5.get? (cell + BitVec.ofNat 64 j) = d0.get? (cell + BitVec.ofNat 64 j) :=
     fun j hj ↦ by
-      obtain ⟨hA, hO, hL⟩ := shared_off h (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hj))))))
+      obtain ⟨hA, hO, hL⟩ := reads_off h (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hj))))))
       exact keepFar _ hA (fun hp' ↦ PP.cellApart j hj (.inl hp')) (fun hk ↦ PP.cellApart j hj hk.poolMem)
         hO (hw0.1 j hj) hL
   -- The runtime's state after `drain`.
@@ -422,11 +422,12 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     exact ⟨hsa.of_sameOutside hk45 hs45 fun j hj _ hp' ↦ cell_notPool h hi (inRange_add (by decide) hj) hp',
       hl, hdj, ho⟩
   refine ⟨hpc5, hrsp5, hr15_5.trans ((hsave .r15 rfl).trans ((hv .r15 (by simp [Wake.keep])).trans h.r15)),
-    hr14_5, hrbp5, hdf5.trans hdf4, ?_, ⟨cs, π, hti, hre, ?_⟩, ⟨σ', lines', ?_⟩, ?_, ?_, hcell5⟩
+    hr14_5, hrbp5, hdf5.trans hdf4, ?_, ⟨cs, π, hti, hre, ?_⟩, ⟨σ', lines', ?_⟩,
+    fun q hq ↦ hk45 q (hk34 q (hk03 q hq)), ?_, ?_, hcell5⟩
   · -- `IN_TASK`.
     refine h.inTask.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
-    obtain ⟨hA, hO, hL⟩ := shared_off h (.inr (.inr (inRange_add (by decide) hi)))
+    obtain ⟨hA, hO, hL⟩ := reads_off h (.inr (.inr (inRange_add (by decide) hi)))
     rw [BitVec.add_zero] at hA hO hL ⊢
     exact keepFar it hA (fun hp' ↦ PP.itApart (.inl hp')) (fun hk ↦ PP.itApart hk.poolMem) hO
       (h.inTask.1 0 (by decide) |> fun h' ↦ by rwa [BitVec.add_zero] at h') hL
@@ -449,7 +450,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
       (fun hc ↦ pNotA _ (ctrP _ hc) hA) hO (frM _ (by omega)) fun j hj hl ↦ hL j hj (.inr hl)
   · -- The runtime and the pool: the runtime after `drain` owns none of the pool's memory.
     have hpown : ∀ q, PoolMem p wp T d0 q → ¬ σ'.own q := fun q hq ho' ↦ by
-      obtain ⟨-, hO, hL⟩ := shared_off h (.inl (.inl hq))
+      obtain ⟨-, hO, hL⟩ := reads_off h (.inl (.inl hq))
       rcases hown q ho' with ho | hn | ⟨i, hi, hl⟩
       · exact hO ho
       · have := hk03 q (hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)

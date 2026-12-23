@@ -206,6 +206,11 @@ theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
 
 end Entry
 
+/-- The proof's old block is among the regions the stack is apart from. -/
+theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
+  List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
+    (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
+
 /-! ## The outer memory -/
 
 /-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
