@@ -102,7 +102,19 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/
+# By name: `regen-guest.sh` removes a generated module here that no rule names (`scripts/genfiles.py --orphans`).
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/*/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/All.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Carry*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/CertAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Down*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/ExpCarry*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Fn*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/GlCallers.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Hc.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/LoopCheck*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/MonoWalkOk.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/TermCallers.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenW/
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenWL/
