@@ -90,6 +90,21 @@ def arm_root(k):
     return fnrules.I.callee(k) in LK_LOOPS
 
 
+_SIGS = {}
+
+
+def res_filter(k, r):
+    """The residuals the solver states at it are of a family: a fact of the pass that no family takes is left to the
+    families' own facts, stated under the arm (`callcres.fam_facts`)."""
+    if fnrules.I.callee(k) not in LK_LOOPS:
+        return True
+    import callcres
+    if not _SIGS:
+        import route
+        _SIGS.update(route.sigs())
+    return callcres.res_ok(k, [r], _SIGS)
+
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

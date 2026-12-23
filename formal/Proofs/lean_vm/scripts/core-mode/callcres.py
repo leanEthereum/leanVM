@@ -924,8 +924,24 @@ def cs_reads(EM):
     """The solver's read witnesses also from the families of reads: a cell of a run in scope by a residual `sub c R`
     of the stream-cursor loops' (`st_sub`) or of the function's own (its rule file's `sub`: `column_selector`'s lowest
     digit, the ghost families, the stream's cursors; as `('under', None, r)`, the residual stated under the site's
-    path)."""
+    path). With `fam`, after those, a cell of a run in scope over one of its bases by a residual `sub c R` of the
+    function's own families (its rule file's `fam`), stated under the site's path, as `fam_runs` does for a run."""
     base = EM.Solver.pt
+
+    def fam_pt(self, st, c):
+        g = tuple(dict.fromkeys(self.X.path))
+        for n in sorted(st.rs, reverse=True):
+            R3 = st.rs[n]
+            if not any(b in dict(c[0]) for b, _ in R3[0][0]):
+                continue
+            Rr = (R3[0], R3[1], self.idx(st, R3[2]), self.idx(st, R3[3]))
+            res = ('sub', c, Rr)
+            if EM.C.runF(st.env, Rr) != R3 or not all(v < I.GB for v in vals(res)):
+                continue
+            wr = ('under', g, res) if g else res
+            if R.some('fam', self.k, wr):
+                return ('run', n, [self.use(('famP', c, Rr, g), wr)])
+        return None
 
     def pt(self, st, c, want=None, depth=0):
         w = base(self, st, c, want, depth)
@@ -937,7 +953,7 @@ def cs_reads(EM):
         if r is not None and r[0] == 'under':
             r = r[2]
         if r is None or c != r[1]:
-            return None
+            return fam_pt(self, st, c) if 'fam' in I.F else None
         R2 = EM.C.runF(st.env, r[2])
         for n, R3 in sorted(st.rs.items()):
             if R3 == R2:
