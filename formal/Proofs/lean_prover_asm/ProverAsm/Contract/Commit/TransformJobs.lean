@@ -304,33 +304,50 @@ def handRows (numNtts firstRow lr i : Nat) (f : Buf) : List K :=
 /-! ### The sink's calls in a row -/
 
 /-- **The sink's calls compose** (one claim calling the sink on several blocks in a row), for its bytes `J`,
-its heap `H` and the caller's bytes `Out` that its effect keeps:
-- `refl`: `Same` is reflexive (`UpToBlocks.refl`);
+its heap `H` and the caller's bytes `Out`, off `J`, that its effect keeps:
+- `refl`: `Same` is reflexive;
 - `mapped`: `J` is mapped wherever `Inv` holds;
-- `keep`: a call's effect keeps `Out`;
-- `frame`: a call that leaves `m'` as its effect on `m` up to `Same`, but for its frame `F`, changes no other
-  byte outside `J` and the heap's blocks (as `ConfinedB`, of the memory itself);
+- `keep`: a call's effect keeps a byte of `Out` off the heap's blocks, and leaves it off them;
 - `transfer`: `Inv`, the blocks not done, their fit and their `Pre` move from the calls' effects `e` to the
-  memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap (as `InvSame` and
-  `FreeFrame`);
-- `step`: the next call composes. From `m`, which is the effects `e` but for `G`, a call that leaves `m'` as
-  its effect on `m` but for its frame `F` leaves `m'` as its effect on `e`, but for `F` and the bytes of `G`
-  outside the heap blocks it allocated (`NewHeap`, whose contents are the call's). -/
+  memory `m` the calls leave (`SinkRel`), across bytes `G` off `J` and the heap;
+- `step`: the next call, from memory with its `Pre`, composes (`SinkJob.Composes.step`).
+What a call changes in memory itself is a fact of its run, not of the model: the sink's contract states it. -/
 structure SinkSeq (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (Out : BitVec 64 → Prop) : Prop where
   refl : ∀ d, j.Same d d
   mapped : ∀ d p, j.Inv d → J p → (d.get? p).isSome
-  keep : ∀ f xs d p, Out p → (j.eff f xs d).get? p = d.get? p
-  frame : ∀ (F : BitVec 64 → Prop) f xs m m', SinkRel j F m' (j.eff f xs m) → ∀ p, ¬ F p → ¬ J p →
-    (∀ b ∈ H m, ¬ InRange b.1 b.2 p) → (∀ b ∈ H m', ¬ InRange b.1 b.2 p) → m'.get? p = m.get? p
-  transfer : ∀ (G : BitVec 64 → Prop) m e,
-    (∀ p, G p → ¬ J p ∧ ∀ b ∈ H m, ¬ InRange b.1 b.2 p) → SinkRel j G m e →
+  keep : ∀ f xs d p, Out p → ¬ HeapAt H d p → (j.eff f xs d).get? p = d.get? p ∧ ¬ HeapAt H (j.eff f xs d) p
+  transfer : ∀ (G : BitVec 64 → Prop) m e, (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → SinkRel j G m e →
     (j.Inv e → j.Inv m) ∧ (∀ f, ¬ j.Done e f → ¬ j.Done m f) ∧
       (∀ k f n, j.Fits k f n e → j.Fits k f n m) ∧ ∀ f xs, j.Pre f xs e → j.Pre f xs m
-  step : ∀ (G F : BitVec 64 → Prop) f xs m e m',
-    (∀ p, G p → ¬ J p ∧ ∀ b ∈ H m, ¬ InRange b.1 b.2 p) → (∀ p, F p → ¬ J p) →
+  step : ∀ (G F : BitVec 64 → Prop) f xs m e m', j.Pre f xs m →
+    (∀ p, G p → ¬ J p ∧ ¬ HeapAt H m p) → (∀ p, F p → ¬ J p ∧ ¬ HeapAt H m' p) →
     SinkRel j G m e → SinkRel j F m' (j.eff f xs m) →
     SinkRel j (fun p ↦ (G p ∧ ¬ NewHeap H m m' p) ∨ F p) m' (j.eff f xs e)
+
+/-- **A job that composes composes in a row**, its heap reading only `J` and its blocks (`HeapReads`), for
+caller's bytes `Out` off `J` and off `A`. -/
+theorem SinkSeq.of_composes {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {A Out : BitVec 64 → Prop} (hc : j.Composes J H A) (hR : HeapReads J H) (hJ : ∀ p, Out p → ¬ J p)
+    (hA : ∀ p, Out p → ¬ A p) : SinkSeq j J H Out where
+  refl := hc.refl
+  mapped := hc.mapped
+  keep f xs d p ho hh := by
+    have hn : ¬ HeapAt H (j.eff f xs d) p := fun h' ↦ (hc.heap f xs d p h').elim hh (hA p ho)
+    exact ⟨hc.writes f xs d p fun h' ↦ h'.elim (hJ p ho) hn, hn⟩
+  transfer G m e hG := by
+    rintro ⟨d, hd, hdm⟩
+    -- `m` and `d` agree on `J` and `m`'s heap, so they have one heap, and agree on `J` and `d`'s heap
+    have hmd : AgreeJH J H m d := fun p hp ↦ hdm p fun hg ↦ hp.elim (hG p hg).1 (hG p hg).2
+    have hH : H m = H d := hR m d hmd
+    have hdm' : AgreeJH J H d m := fun p hp ↦
+      (hmd p (hp.imp id fun ⟨b, hb, hin⟩ ↦ ⟨b, by rw [hH]; exact hb, hin⟩)).symm
+    have hed := hc.symm d e hd
+    exact ⟨fun hi ↦ hc.inv d m hdm' (hc.invSame e d hed hi),
+      fun f hn ↦ hc.notDone d m hdm' f (hc.notDoneSame e d hed f hn),
+      fun k f n hf ↦ hc.fits d m hdm' k f n (hc.fitsSame e d hed k f n hf),
+      fun f xs hp ↦ hc.pre d m hdm' f xs (hc.preSame e d hed f xs hp)⟩
+  step := hc.step
 
 /-- **`hand_over`'s `chunks_mut` closure**, on a pool of `T` threads: for the window of `held` rows
 from `firstRow` at `w`, `numNtts` words a row, blocks of `2^lr` rows, and the sink `s` meeting
@@ -342,8 +359,9 @@ its blocks is; its effect is the sink's calls on its blocks in order, handed the
 the sink's `Same`. (pinned assembly: the closure `…for_each_chunks_mut…hand_over0E0E0E0B2E_`,
 `transform`'s directives 1187 to 1286.)
 
-A claim calls the sink once a block, so the calls must compose (`SinkSeq`, the window's words kept by its
-effect), and each call must find the next block ready (`SinkJob.Steps` on aligned blocks,
+A claim calls the sink once a block, so the sink's model must compose (`SinkJob.Composes`, the blocks its
+effect allocates placed in bytes `A` off the window's words, so that the effect keeps them), and each call
+must find the next block ready (`SinkJob.Steps` on aligned blocks,
 `2^lr ∣ firstRow`). The sink runs 32 bytes below the claim's stack pointer (three pushes and the return
 address), with its `Ss` bytes inside the claim's `S`. Its first row, `firstRow + i · 2^lr`, is computed
 modulo `2^64`, hence `firstRow + held < 2^64`; the claim's regions do not wrap around, and they
@@ -356,12 +374,13 @@ realized by the claims (decision 10's `StepsRealized`, or the trusted route of t
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (numNtts firstRow held lr : Nat) (env e clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (A : BitVec 64 → Prop),
     let rs : List (BitVec 64 × Nat) := [(env, 8), (e, 16), (clp, 8), (view, 24), (hs, 32), (pf, 8), (pl, 1),
       (s.vtable + BitVec.ofNat 64 vtableCall, 8), winRegion w numNtts held]
     lr ≤ 63 → 2 ^ lr ∣ held → 2 ^ lr ∣ firstRow → firstRow + held < 2 ^ 64 → Ss + 32 ≤ S →
     (∀ r ∈ rs, NoWrap r.1 r.2) → (∀ p, InRegions rs p → ¬ J p) →
-    SinkSpec rt Ss s j J H → j.Steps → SinkSeq j J H (InRange w (8 * (held * numNtts))) → HeapReads J H →
+    SinkSpec rt Ss s j J H → j.Steps → j.Composes J H A → (∀ p, A p → ¬ InRange w (8 * (held * numNtts)) p) →
+    HeapReads J H →
     let job : Job := ⟨env, addrOf handOverVtableLabel, held / 2 ^ lr, vtEntry handOverVtableLabel⟩
     JobSpec rt S T tbs off job cell
       (fun d ↦ ChunksEnvAt d env e clp hs view w (numNtts * 2 ^ lr) (held * numNtts) ∧

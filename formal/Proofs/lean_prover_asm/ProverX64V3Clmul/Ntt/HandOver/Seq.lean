@@ -20,8 +20,9 @@ went from `σ0` to `σ` as a claim may take it.
   on the sink's stack, is kept by a call (`Safe`).
 
 `SinkPost` holds the facts of the sink's return the calls use (each new live block was the runtime's
-or unmapped memory, is in the job's heap, and the heap's blocks are its old ones or new): `SinkSpecR`
-is `SinkSpec` with them in this form, and `sinkSpecR_of_sinkSpec` gives it from `SinkSpec`.
+or unmapped memory, is in the job's heap, and the heap's blocks are its old ones or new), and `SinkSpecR`
+the call's writes (only the sink's bytes, the heap's blocks before and after it and its frame):
+`SinkSpecR` is `SinkSpec` with them in this form, and `sinkSpecR_of_sinkSpec` gives it from `SinkSpec`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.HandOver
@@ -46,7 +47,8 @@ structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 
   heapOld : ∀ b ∈ H m', b ∈ H m ∨ b ∉ σ.live
 
 /-- **`SinkSpec` with the facts of the sink's return** `SinkPost` (each new live block the runtime's
-or unmapped memory and in the heap, the heap's blocks old or new) besides its own. -/
+or unmapped memory and in the heap, the heap's blocks old or new) and its writes (memory changed only
+on the sink's bytes, the heap's blocks before and after it and its frame) besides its own. -/
 def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -58,7 +60,9 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
       OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
       GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
     (fun m m' ↦ (∃ σ', SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
-        SinkPost rt H σ σ' m.dmem m'.dmem) ∧ Saved m m' ∧ m'.df = false)
+        SinkPost rt H σ σ' m.dmem m'.dmem ∧
+        SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ HeapAt H m.dmem p ∨ HeapAt H m'.dmem p ∨
+          RtFrame S σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false)
 
 /-- `SinkSpec` states `SinkPost`'s facts: each new live block's bytes are `RtMem` with no scratch lines,
 the runtime's or unmapped memory. -/
@@ -66,9 +70,9 @@ theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j :
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
     SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
-      hold, hnh, _⟩, hsv, hdf⟩ ↦
+      hold, hnh, hfr⟩, hsv, hdf⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
-      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩⟩, hsv, hdf⟩
+      fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh, hold⟩, hfr⟩, hsv, hdf⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`S` bytes of
 stack, the workers' scratches holding `lines`), now at `σ` with memory `m`, the calls' effects `E`,
@@ -225,6 +229,7 @@ the call allocated, and the call's frame. -/
 theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitVec 64 → Prop}
     {σ σ' : RtState} {mc : MachineData} {m' E : DataMem} {Ss f : Nat} {xs : List K}
     (h : Acc rt S σ0 T lines m0 j J H G σ mc.dmem E) (hp : SinkPost rt H σ σ' mc.dmem m')
+    (hpre : j.Pre f xs mc.dmem)
     (hrel : SinkRel j (RtFrame Ss σ σ' 0 noLines noLines mc) m' (j.eff f xs mc.dmem))
     (hk : Kept mc.dmem m') (hstk : ∀ p, scratch mc Ss p → scratch m0 S p ∧ Safe σ0 m0 J H p)
     (hJ : ∀ p, J p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome) :
@@ -251,7 +256,19 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
       · exact (h.j_ok hJ hj).1 h1
       · exact some_none (h.j_ok hJ hj).2 h1
       · exact absurd hi (Nat.not_lt_zero _)
-  refine ⟨hseq.step G _ f xs mc.dmem E m' (fun p hg ↦ ⟨h.offJ p hg, h.offH p hg⟩) hFJ h.rel hrel,
+  have hFH : ∀ p, RtFrame Ss σ σ' 0 noLines noLines mc p → ∀ b ∈ H m', ¬ InRange b.1 b.2 p := by
+    rintro p (hsc | ⟨h1, h2⟩) b hb hin
+    · have hs := (hstk p hsc).2
+      rcases hp.heapOld b hb with hbm | hbs
+      · exact h.safe_not_heap hs b hbm hin
+      · rcases hp.newMem b (hp.heapLive b hb) hbs p hin with h3 | h3
+        · exact h.safe_not_own hs h3
+        · exact some_none (h.kept p hs.2.2.1) h3
+    · by_cases hbs : b ∈ σ.live
+      · exact hlive p h1 b hbs hin
+      · exact hnl p h2 b (hp.heapLive b hb) hbs hin
+  refine ⟨hseq.step G _ f xs mc.dmem E m' hpre (fun p hg ↦ ⟨h.offJ p hg, fun ⟨b, hb, hin⟩ ↦ h.offH p hg b hb hin⟩)
+    (fun p hf ↦ ⟨hFJ p hf, fun ⟨b, hb, hin⟩ ↦ hFH p hf b hb hin⟩) h.rel hrel,
     ?_, ?_, ?_, fun p hp0 ↦ hk p (h.kept p hp0), hp.rtAt, fun b hb ↦ hp.keeps b (h.keeps b hb), ?_, ?_,
     hp.heapLive, ?_⟩
   · -- sub
@@ -275,19 +292,11 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     · exact h.offJ p hg
     · exact hFJ p hf
   · -- offH
-    rintro p (⟨hg, hnh⟩ | hsc | ⟨h1, h2⟩) b hb hin
+    rintro p (⟨hg, hnh⟩ | hf) b hb hin
     · by_cases hbm : b ∈ H mc.dmem
       · exact h.offH p hg b hbm hin
       · exact hnh ⟨b, hb, hbm, hin⟩
-    · have hs := (hstk p hsc).2
-      rcases hp.heapOld b hb with hbm | hbs
-      · exact h.safe_not_heap hs b hbm hin
-      · rcases hp.newMem b (hp.heapLive b hb) hbs p hin with h3 | h3
-        · exact h.safe_not_own hs h3
-        · exact some_none (h.kept p hs.2.2.1) h3
-    · by_cases hbs : b ∈ σ.live
-      · exact hlive p h1 b hbs hin
-      · exact hnl p h2 b (hp.heapLive b hb) hbs hin
+    · exact hFH p hf b hb hin
   · -- own
     intro p ho
     rcases hp.own p ho with h1 | h1
@@ -306,23 +315,27 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     · exact h.heapOld b hbm
     · exact .inr fun hb0 ↦ hbs (h.keeps b hb0)
 
-/-- **A `Safe` byte off the sink's stack is kept by its call.** -/
-theorem safe_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitVec 64 → Prop}
-    {σ σ' : RtState} {mc : MachineData} {m' E : DataMem} {Ss f : Nat} {xs : List K}
+/-- **A `Safe` byte off the sink's stack is kept by its call**, which writes only the sink's bytes, the
+heap's blocks and its frame. -/
+theorem safe_call {G : BitVec 64 → Prop} {σ σ' : RtState} {mc : MachineData} {m' E : DataMem} {Ss : Nat}
     (h : Acc rt S σ0 T lines m0 j J H G σ mc.dmem E) (hp : SinkPost rt H σ σ' mc.dmem m')
-    (hrel : SinkRel j (RtFrame Ss σ σ' 0 noLines noLines mc) m' (j.eff f xs mc.dmem))
+    (hfr : SameOutside mc.dmem m' fun p ↦ J p ∨ HeapAt H mc.dmem p ∨ HeapAt H m' p ∨
+      RtFrame Ss σ σ' 0 noLines noLines mc p)
     {p : BitVec 64} (hs : Safe σ0 m0 J H p) (hns : ¬ scratch mc Ss p) : m'.get? p = mc.dmem.get? p := by
-  refine hseq.frame _ f xs mc.dmem m' hrel p ?_ hs.1 (h.safe_not_heap hs) fun b hb hin ↦ ?_
-  · rintro (hsc | ⟨h1 | h1 | ⟨i, hi, -⟩, -⟩)
-    · exact hns hsc
-    · exact h.safe_not_own hs h1
-    · exact some_none (h.kept p hs.2.2.1) h1
-    · exact absurd hi (Nat.not_lt_zero _)
+  refine hfr p fun hw ↦ ?_
+  rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
+  · exact hs.1 hj
+  · exact h.safe_not_heap hs b hb hin
   · rcases hp.heapOld b hb with hbm | hbs
     · exact h.safe_not_heap hs b hbm hin
     · rcases hp.newMem b (hp.heapLive b hb) hbs p hin with h3 | h3
       · exact h.safe_not_own hs h3
       · exact some_none (h.kept p hs.2.2.1) h3
+  · rcases hf with hsc | ⟨h1 | h1 | ⟨i, hi, -⟩, -⟩
+    · exact hns hsc
+    · exact h.safe_not_own hs h1
+    · exact some_none (h.kept p hs.2.2.1) h1
+    · exact absurd hi (Nat.not_lt_zero _)
 
 end
 

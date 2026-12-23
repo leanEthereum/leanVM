@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave
 `Complete/Written.lean` gives the nodes a step writes from below (`climb_written`,
 `hashLeaves_written`). The linearization of the concurrent absorbs needs them exactly: a step writes
 those nodes and no others (`climb_frame`, `hashLeaves_frame`, `scratch_frame`), so a climb from
-written nodes writes exactly its band (`climb_exact`), and an absorb's first step exactly its block's
+written nodes writes exactly its band (`climb_exact`), and an absorb's step once claimed exactly its block's
 levels up to the cut (`start_exact`).
 -/
 
@@ -171,7 +171,7 @@ theorem scratch_frame (c q first : Nat) (hcq : c ≤ q) (hf : 2 ^ q ∣ first) :
       · exact .inr ⟨k, List.mem_cons_self, d, h1, h2, by omega, h4, h5⟩
     · exact .inr ⟨k', List.mem_cons_of_mem _ hk', h'⟩
 
-/-! ## An absorb's first step -/
+/-! ## An absorb's step once claimed -/
 
 theorem add_div_of_dvd {a b c : Nat} (hc : 0 < c) (h : c ∣ a) : (a + b) / c = a / c + b / c := by
   obtain ⟨m, rfl⟩ := h
@@ -222,20 +222,20 @@ theorem chunk_in_block {β b q d k i : Nat} (hqb : q ≤ b) (hk : k < 2 ^ (b - q
     rw [Nat.succ_mul] at hk'
     omega
 
-/-- **An absorb's first step**: the block `β` of `2^b` leaves at `β·2^b`, a cut `c ≤ b` and
+/-- **An absorb's step once claimed**: the block `β` of `2^b` leaves at `β·2^b`, a cut `c ≤ b` and
 `c ≤ 8`: it writes exactly the block's nodes of levels `0 .. c`, changes nothing else, and stands
 before `complete` at the cut. -/
 theorem start_exact (st : Builder) {β b c : Nat} (rows : List (List UInt8))
     (hlen : rows.length = 2 ^ b) (hc : st.cut = c) (hcb : c ≤ b) (hc8 : c ≤ 8) :
-    (absorbStep π (.start (β * 2 ^ b) rows) st).2 = .node 64 c (β * 2 ^ (b - c)) (2 ^ (b - c)) ∧
-      (absorbStep π (.start (β * 2 ^ b) rows) st).1 =
-        { st with nodes := (absorbStep π (.start (β * 2 ^ b) rows) st).1.nodes } ∧
-      ∀ j i, (absorbStep π (.start (β * 2 ^ b) rows) st).1.Written j i ↔
+    (absorbStep π (.claimed (β * 2 ^ b) rows) st).2 = .node 64 c (β * 2 ^ (b - c)) (2 ^ (b - c)) ∧
+      (absorbStep π (.claimed (β * 2 ^ b) rows) st).1 =
+        { st with nodes := (absorbStep π (.claimed (β * 2 ^ b) rows) st).1.nodes } ∧
+      ∀ j i, (absorbStep π (.claimed (β * 2 ^ b) rows) st).1.Written j i ↔
         st.Written j i ∨ (j ≤ c ∧ β * 2 ^ b / 2 ^ j ≤ i ∧ i < (β * 2 ^ b + 2 ^ b) / 2 ^ j) := by
   have hl := hashLeaves_written (π := π) st (β * 2 ^ b) rows
   by_cases hc0 : c = 0
   · subst hc0
-    have hs : absorbStep π (.start (β * 2 ^ b) rows) st =
+    have hs : absorbStep π (.claimed (β * 2 ^ b) rows) st =
         (st.hashLeaves π (β * 2 ^ b) rows, .node 64 0 (β * 2 ^ b) rows.length) := by
       simp only [absorbStep, hashLeaves_cut, hc, ↓reduceIte]
     rw [hs, hlen]
@@ -260,7 +260,7 @@ theorem start_exact (st : Builder) {β b c : Nat} (rows : List (List UInt8))
     have hfold : (fun st k ↦ st.climb π 0 (β * 2 ^ b + k * min rows.length scratchLeaves)
         (min rows.length scratchLeaves) st.cut) = scratchStep π (β * 2 ^ b) (2 ^ min b 8) := by
       rw [hq]; rfl
-    have hs : absorbStep π (.start (β * 2 ^ b) rows) st =
+    have hs : absorbStep π (.claimed (β * 2 ^ b) rows) st =
         ((List.range (2 ^ (b - min b 8))).foldl (scratchStep π (β * 2 ^ b) (2 ^ min b 8))
             (st.hashLeaves π (β * 2 ^ b) rows),
           .node 64 c ((β * 2 ^ b) >>> c) (rows.length >>> c)) := by

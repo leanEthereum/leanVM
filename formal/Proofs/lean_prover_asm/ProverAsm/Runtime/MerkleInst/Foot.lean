@@ -60,7 +60,8 @@ theorem flagsBlk_congr {d d' : DataMem}
 theorem memStep_get (pc : AbsorbPc) (d : DataMem) {q : BitVec 64} (hq : ¬ InBuilder base uptr N cut q) :
     (memStep cx base uptr N cut pc d).1.get? q = d.get? q := by
   match pc with
-  | .start _ _ => exact putNodes_get_outB _ hq d
+  | .start _ _ => rfl
+  | .claimed _ _ => exact putNodes_get_outB _ hq d
   | .node 0 _ _ _ => rfl
   | .node (_ + 1) _ _ _ => exact putNodes_get_outB _ hq d
   | .arrive _ level first _ =>
