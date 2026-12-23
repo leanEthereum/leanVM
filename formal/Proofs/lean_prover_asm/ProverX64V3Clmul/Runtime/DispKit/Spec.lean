@@ -112,7 +112,7 @@ structure DispCode (code : List Directive) (K : DispSite) where
   wCl : run code jt cuts cl (joinS pR) = some lvCl
   okCl : leavesOk (closeGood pR kr un cR) (closeBad cR) lvCl = true
   lvU : List Leaf
-  wU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU
+  wU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU
   okU : leavesOk (unlockGood K kr) unlockBad lvU = true
   okCR : callRegsOk K rs kr = true
   okData : dataOk K = true
@@ -124,6 +124,11 @@ structure DispCode (code : List Directive) (K : DispSite) where
   okCs : (pR :: kr).all (fun r ↦ calleeSaved r) = true
   /-- With `cSet`, `cR` is callee-saved and no register the head's walk names. -/
   okCR2 : (!cSet || calleeSaved cR && rs.all fun q ↦ decide (q.1 ≠ cR)) = true := by decide
+  /-- The registers that hold the lock (`DispSite.lockRegs`): each one `drain`'s return knows to
+  hold it (`(r, .lock)` among `callRegs`, `r` among `kr`), none `cR` with `cSet`, none a register
+  the head's walk names. -/
+  okLR : (K.lockRegs.all fun x ↦ knDrain K kr x .lock && !(cSet && decide (x = cR)) &&
+    rs.all fun q ↦ decide (q.1 ≠ x)) = true := by decide
 
 /-- **A site's inline path and clear**, with their checks: the inline path (`inlS` from
 `K.inl`), the clear from the trampoline's return (`K.tback`) and from the clear (`K.clear`), the
@@ -149,6 +154,9 @@ structure InlCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sy
   okItR : itROk K tr itR = true
   okRs : rsOk K tr rs = true
   okSv : savedOk tr = true
+  /-- No register holds the lock (`DispSite.lockRegs`): the inline path takes no lock, so the
+  trampoline's entry cannot know one (`AtTramp.regs`). -/
+  okLR : K.lockRegs = [] := by rfl
 
 end
 
@@ -275,6 +283,16 @@ theorem DispWake.step {R : WakeRegs} (Wk : DispWake code R) (hp : Placed code k)
   | got Wc => exact wake_stepG hp hh hT hsl Wc hw hok hkr hSw hwake h
   | viaReg Wc => exact wake_stepR hp hh hT hsl Wc hw hok hkr hSw hwake h
 
+/-- The lock registers' checks (`DispCode.okLR`), one register at a time. -/
+theorem DispCode.lockR (D : DispCode code K) {x : Reg64} (hx : x ∈ K.lockRegs) :
+    knDrain K D.kr x .lock = true ∧ ¬ (D.cSet = true ∧ x = D.cR) ∧ ∀ q ∈ D.rs, q.1 ≠ x := by
+  have h := List.all_eq_true.mp D.okLR x hx
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  refine ⟨h.1.1, fun ⟨h1, h2⟩ ↦ ?_, h.2⟩
+  have h3 := h.1.2
+  rw [h1, h2] at h3
+  simp at h3
+
 /-- **From `POOL`'s test to `drain`'s entry**, with `D.cSet` `CLOSED` in `D.cR`. -/
 theorem pool_drain (D : DispCode code K) (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
@@ -283,22 +301,32 @@ theorem pool_drain (D : DispCode code K) (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p ∧
       (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
-  have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet r.1 =
-      r.2.eval (K.headEnv c sh.data) := fun r hr ↦ by
+  have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
+      (c.X.p + BitVec.ofNat 64 poolDispatchLock) r.1 = r.2.eval (K.headEnv c sh.data) :=
+    fun r hr ↦ by
     have hc : ¬ (D.cSet && decide (r.1 = D.cR)) = true := fun hc ↦ by
       have h2 := D.okCR2
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
       simp only [hc.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
         decide_eq_true_eq] at h2
       exact h2.2 r hr hc.2
+    have hl : r.1 ∉ K.lockRegs := fun hl ↦ (D.lockR hl).2.2 r hr rfl
     unfold lockV
-    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false]
+    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false, regIn_false hl, Bool.cond_false]
     exact h.regs r hr
+  have hvL : ∀ r ∈ K.lockRegs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
+      (c.X.p + BitVec.ofNat 64 poolDispatchLock) r = c.X.p + BitVec.ofNat 64 poolDispatchLock :=
+    fun r hr ↦ by
+    have hc : ¬ (D.cSet && decide (r = D.cR)) = true := fun hc ↦ by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      exact (D.lockR hr).2.1 hc
+    unfold lockV
+    rw [Bool.eq_false_iff.mpr hc, Bool.cond_false, regIn_iff.mpr hr, Bool.cond_true]
   refine Eventually.bind (lock_step hp hh D.wL D.okL D.okN D.okSl h) fun s1 h1 ↦ ?_
   refine Eventually.bind (D.Wk.step hp hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
     fun s2 h2 ↦ ?_
   refine (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC (callRegsOk_krW D.okCR) hSd
-    hv h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1, fun hs ↦ ?_⟩
+    hv hvL h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1, fun hs ↦ ?_⟩
   refine (h3.2.2 D.cR (by simp [krW, hs])).trans ?_
   unfold lockV
   rw [show (D.cSet && decide (D.cR = D.cR)) = true by simp [hs], Bool.cond_true]
@@ -435,7 +463,7 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
   have hrdi : reg dm .rdi = c.X.p := hd.rdi
   rw [hrdi] at hso
   refine Eventually.bind (join_step hp hh hT D.okSl D.okIt
-    (fun hl ↦ by simpa [hl] using D.okLo) D.okCs D.wJ
+    (fun hl ↦ by simpa [hl] using D.okLo) (fun r hr ↦ (D.lockR hr).1) D.okCs D.wJ
     D.okJ D.wCl D.okCl D.wU D.okU hSd hd hpR hcR (fun hs ↦ by
       have h2 := D.okCR2
       simp only [hs, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h2
@@ -501,7 +529,15 @@ theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCod
   have hrs : rsOk K K.callRegs D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
     have := List.all_eq_true.mp D.okCR r hr
     simp only [Bool.and_eq_true] at this
-    exact this.2
+    have h2 := this.2
+    revert h2
+    cases r.2.headSym K with
+    | some s => exact id
+    | none =>
+      intro h2
+      have h3 : (decide (r.2 = DVal.lock) && regIn K.lockRegs r.1) = true := h2
+      rw [I.okLR] at h3
+      simp [regIn] at h3
   have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
   have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hhs : ∀ s ∈ K.hslots, s ∈ K.slots := fun s hs ↦

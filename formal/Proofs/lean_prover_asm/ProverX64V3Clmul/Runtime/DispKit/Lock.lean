@@ -91,8 +91,9 @@ def unwritten (r o w : Nat) (mem : List Write) : Bool :=
 `Pool`, `lim` its workers' bytes; writes in the frame and the `Pool` only; in the `Pool` only the
 publication's offsets, the job's words (the environment `DispSite.dataSym`), the counters `0` and
 the lock `1`; in the frame only the calls' slot and the slots the head did not write, those with
-their values (`lockSlotOk`); the head's slots unwritten; the registers `kr` kept; with `cSet`,
-`cR` `CLOSED` (`2^63`, for the join: `DispCode.cSet`). -/
+their values (`lockSlotOk`); the head's slots unwritten; the registers `kr` kept but the lock's
+(`DispSite.lockRegs`), which hold the lock's address; with `cSet`, `cR` `CLOSED` (`2^63`, for the
+join: `DispCode.cSet`). -/
 def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : List Reg64)
     (wake0 : Nat) (cR : Reg64) (cSet : Bool) (lf : Leaf) : Bool :=
   let S := lf.S
@@ -107,16 +108,20 @@ def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : Li
     keepsOff 0 K.fsz ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
     K.lslots.all (fun s ↦ decide (s.2.1 = 8 ∨ s.2.2 = .zero) && lockSlotOk K rs s S.mem) &&
     K.hslots.all (fun s ↦ unwritten 0 s.1 s.2.1 S.mem) &&
-    keepsAll S kr && (!cSet || decide (S.reg cR = some (.lit 9223372036854775808)))
+    keepsAll S (kr.filter fun x ↦ !regIn K.lockRegs x) &&
+    K.lockRegs.all (fun x ↦ decide (S.reg x = DVal.lock.lockSym)) &&
+    (!cSet || decide (S.reg cR = some (.lit 9223372036854775808)))
 
 /-- The registers the wake loop and `drain`'s call keep: `kr`, and with `cSet` the register `cR`
 that holds `CLOSED` from the lock on. -/
 def krW (kr : List Reg64) (cR : Reg64) (cSet : Bool) : List Reg64 := if cSet then cR :: kr else kr
 
 /-- The registers at the wake loop's setup: those of `POOL`'s test (`v`), but `cR` `CLOSED` with
-`cSet`. -/
-def lockV (v : Reg64 → BitVec 64) (cR : Reg64) (cSet : Bool) (r : Reg64) : BitVec 64 :=
-  bif cSet && decide (r = cR) then BitVec.ofNat 64 9223372036854775808 else v r
+`cSet` and the lock's registers `lR` the lock's address `a`. -/
+def lockV (v : Reg64 → BitVec 64) (cR : Reg64) (cSet : Bool) (lR : List Reg64) (a : BitVec 64)
+    (r : Reg64) : BitVec 64 :=
+  bif cSet && decide (r = cR) then BitVec.ofNat 64 9223372036854775808 else
+    bif regIn lR r then a else v r
 
 /-- The site's slots: in the frame's `(K.fsz - 8)` bytes above the calls' slot, of `8` bytes or `0`. -/
 def slotsOk (K : DispSite) : Bool :=
@@ -318,7 +323,8 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
     Eventually (step1 Host.exe)
       (AtLockK K k c pR lim (krW kr cR cSet) wake0 n sh.data
-        (lockV (fun r ↦ reg st.data r) cR cSet)) st := by
+        (lockV (fun r ↦ reg st.data r) cR cSet K.lockRegs
+          (c.X.p + BitVec.ofNat 64 poolDispatchLock))) st := by
   have hI := hh.inv
   have hT := h.T2
   have PP := hI.pool hT
@@ -454,8 +460,8 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hg := leaf_good hok hbad hlf hcs
   simp only [lockGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hlim⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w256⟩,
-    w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hkr⟩, hcl⟩ := hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hlim⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w256⟩,
+    w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hkr⟩, hlr⟩, hcl⟩ := hg
   rw [hstop] at hpc'
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb3 : env.regions[3]? = some (c.X.p, 640) := rfl
@@ -489,7 +495,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
       show c.base + BitVec.ofInt 64 16 = c.base + 16#64
       rfl), hm'.df.trans h.df, (hm'.regs pR _ hpR).trans hLp, (hm'.regs lim _ hlim).trans e24,
     fun r hr ↦ ?_, ?_⟩
-  · -- `kr` kept; with `cSet`, `cR` `CLOSED`
+  · -- `kr` kept but the lock's registers, which hold the lock; with `cSet`, `cR` `CLOSED`
     unfold lockV
     by_cases hc : (cSet && decide (r = cR)) = true
     · rw [hc, Bool.cond_true]
@@ -498,13 +504,22 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
       simp only [hs, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hcl
       exact hm'.regs _ _ hcl
     · rw [Bool.eq_false_iff.mpr hc, Bool.cond_false]
-      refine reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkr ?_
-      unfold krW at hr
-      split at hr
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · simp_all
+      by_cases hl : r ∈ K.lockRegs
+      · rw [regIn_iff.mpr hl, Bool.cond_true]
+        have hrl : lf.S.reg r = some (.bin .add .W64 (.load 1 0 8) (.lit 536)) :=
+          of_decide_eq_true (List.all_eq_true.mp hlr r hl)
+        refine (hm'.regs r _ hrl).trans ?_
+        show BinOp.apply .add .W64 (env.load 1 0 8) (BitVec.ofNat 64 536) = _
+        rw [ProverX64V3Clmul.Trace.add_apply, hLp]; rfl
+      · rw [regIn_false hl, Bool.cond_false]
+        refine reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkr
+          (List.mem_filter.mpr ⟨?_, by rw [regIn_false hl]; rfl⟩)
+        unfold krW at hr
+        split at hr
+        · rcases List.mem_cons.mp hr with rfl | hr
+          · simp_all
+          · exact hr
         · exact hr
-      · exact hr
   -- Memory.
   have hitF : ¬ InRange c.base K.fsz c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
   have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart (.inl hin)
