@@ -220,7 +220,7 @@ theorem cM_step (hp : Placed code k)
     rw [Fragment.sub_toNat hS] at hrcA
     simp only [ProverAsm.Statement.TranscriptTier.rcSize] at hrcN hrcA hpsrc h480rc
     have hpre : ProverAsm.Statement.TranscriptTier.DuplexPre (zOf sponge m0).2 s.data := by
-      refine ⟨hm.df.trans hdf, (Fragment.callee_rtPre hRt hDS hrsp hkS hrt1.1 hrt1.2.1 hrt1.2.2.1 hrt1.2.2.2.1).1,
+      refine ⟨hm.df.trans hdf, (callee_rtPreL h hDS hrsp hkS hrt1).1,
         hrc1, by rw [hrsi]; exact hps1.1, ?_, ?_⟩
       · rw [hrdi]
         intro i hi

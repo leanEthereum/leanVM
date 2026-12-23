@@ -45,7 +45,7 @@ point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memor
 def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (s : Sponge)
     (d : MachineData) : Prop :=
-  ∃ σ lines p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+  ∃ σ lines p zcap zp, Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0) s proof [] (heap0 buf cap0 p) ∧
     ProverAsm.Statement.TranscriptTier.RcAt d.dmem ∧
     (∃ dz : DataMem, ProverAsm.Statement.VecEAt (fun _ ↦ True) dz (frameAt m0 320) (zOf sponge m0).1 ∧
@@ -206,6 +206,20 @@ theorem midW_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
         (ProverAsm.Transcript.X64Tier.InRange.mono hin (show 240 ≤ 288 by decide)) hb
         ((List.pairwise_cons.mp hpw).1 r hr')
 
+/-- **A byte the fragment writes from `mle_eval_par`'s return to the store is in no worker's scratch.** -/
+theorem midW_noScratch (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
+    {q : BitVec 64} (hq : MidW S m0 q) : ¬ InRegions (sc.regions T) q := by
+  have hF := h.2.2.1
+  rcases hq with hq | ⟨r, hr, hin⟩
+  · exact hF.stackScratch hq
+  · have hfr : Fragment.InFrag m0 proveOodLoc.frameBytes q := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl
+      · exact hF.inFrag_slot (o := 480) (n := 40) (by decide) hin
+      · exact hF.inFrag_slot (o := 1344) (n := 24) (by decide) hin
+      · exact hF.inFrag_slot (o := 960) (n := 240) (by decide) hin
+    exact (hF.byte hfr).2
+
 /-- **`Mid` across writes the fragment makes from `mle_eval_par`'s return to the store** (`MidW`), memory kept, the
 sponge's state then a state of `s'`. -/
 theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
@@ -218,8 +232,9 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hoff := fun q (hq : W q) => midW_off h hS8 (hW q hq)
   have hno : ∀ q, W q → ¬ σ.own q := fun q hq ho => by
     obtain ⟨hm, hn, -⟩ := hoff q hq
-    rcases hrt.2.2.2.1 q ho with h0 | h0
+    rcases hrt.2.2.2.1 q ho with (h0 | h0) | h0
     · exact hn h0
+    · exact midW_noScratch h (hW q hq) (blocks_regions h0)
     · unfold Unm at h0
       rw [Option.isNone_iff_eq_none.mp h0] at hm
       cases hm

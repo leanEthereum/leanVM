@@ -38,14 +38,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 
 /-- **A call into the runtime that may free the proof's old block**: as `CallEff.outO`, its gift `G` in the callee's
 ranges `clim` or the old block, which is the outer memory and off the frame. -/
-theorem CallEff.outO_old (hoff : Fragment.RegionsOff σ0 S m0 (oodRegions m0)) (hstk : StackOk m0 S)
+theorem CallEff.outO_old (hoff : Fragment.RegionsOff (rtL σ0 T sc) S m0 (oodRegions m0)) (hstk : StackOk m0 S)
     (hSr : Sr + 8 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) H A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (oodRegions m0) (b + BitVec.ofNat 64 i))
     (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = Fragment.fragBase m0)
-    {σ σ' : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {G : BitVec 64 → Prop}
+    {σ σ' : RtState} (hσ : ∀ a, σ.own a → (rtL σ0 T sc).own a ∨ Unm m0 a) {G : BitVec 64 → Prop}
     {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a ∨ InRange buf cap0 a)
     (hbuf : ∀ a, InRange buf cap0 a → ¬ InRegions (oodRegions m0) a) {d2 : MachineData}
     (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
@@ -60,8 +60,8 @@ theorem CallEff.outO_old (hoff : Fragment.RegionsOff σ0 S m0 (oodRegions m0)) (
     · exact .inr (.inl (.inl (.inr (.inr h))))
   rc a h := by
     rcases h with (h | h | h) | h
-    · exact ((hσ a h).imp_left (Fragment.outF_own hoff)).imp_left outO_of_outF
-    · exact .inl (outO_of_outF (Fragment.outF_below hoff (Fragment.callee_scratch hstk hSr hrsp h).1))
+    · exact ((hσ a h).imp_left (Fragment.outF_own hoff)).imp_left outO_of_outFL
+    · exact .inl (outO_of_outFL (Fragment.outF_below hoff (Fragment.callee_scratch hstk hSr hrsp h).1))
     · refine .inr ?_
       unfold Unm
       cases h0 : m0.dmem.get? a with
@@ -89,13 +89,12 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
-/-- **Such a byte is off the frame, the start's stack, the bytes the pool reads and the runtime's GOT slots.** -/
+/-- **Such a byte is off the frame and the start's stack.** -/
 theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) {q : BitVec 64} (hq : ByteOk σ0 buf cap0 m0 q) :
-    ¬ Fragment.InFrag m0 2888 q ∧ ¬ scratchRet m0 S q ∧ ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∧
-      ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i := by
-  obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
-    ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
+    (hS8 : 8 ≤ S) {q : BitVec 64} (hq : ByteOk (rtL σ0 T sc) buf cap0 m0 q) :
+    ¬ Fragment.InFrag m0 2888 q ∧ ¬ scratchRet m0 S q := by
+  obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
+    ⟨hreg, -⟩, -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -103,16 +102,11 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveO
   have hsub := Fragment.sub_toNat hstk.1
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega
-  have hpr := fun (hr : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) =>
-    Fragment.poolReads_off (rs := argRegions m0 buf cap0 stack.length (sc.tbs 0 + dtpoff) tlsIndex ++ proveOodLoc.frame m0) hF hready hsp hr
-  rcases hq with ho | hn | hb
-  · refine ⟨fun hfr => (hF.byte hfr).1 ho, fun hs => hRt.2.2.2.1 q hs ho, fun hr => (hpr hr).1 ho,
-      fun l hl i hi he => (hRt.2.2.2.2.1.1 l hl).2.2 i hi (he ▸ ho)⟩
+  rcases hq with (ho | hl) | hn | hb
+  · exact ⟨fun hfr => (hF.byte hfr).1 ho, fun hs => hRt.2.2.2.1 q hs ho⟩
+  · exact ⟨fun hfr => (hF.byte hfr).2 (blocks_regions hl), fun hs => hF.stackScratch hs (blocks_regions hl)⟩
   · have hnone : m0.dmem.get? q = none := Option.isNone_iff_eq_none.mp hn
-    refine ⟨fun hfr => ?_, fun hs => ?_, fun hr => ?_, fun l hl i hi he => by
-        have := (hRt.2.2.2.2.1.1 l hl).1.1 i hi
-        rw [← he, hnone] at this
-        cases this⟩
+    refine ⟨fun hfr => ?_, fun hs => ?_⟩
     · have := hF.isSome hstk hS8 hfr
       rw [hnone] at this
       cases this
@@ -120,15 +114,27 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveO
       have := hstk.2.2 i hi
       rw [hnone] at this
       cases this
-    · have := PoolReady.reads_mapped hready hr
-      rw [hnone] at this
-      cases this
   · have hoff := (hreg _ hbufM).1
-    refine ⟨fun hfr => Fragment.not_apart hnwB hF.noWrap hb hfr (hF.stackOffLive _ hlive0),
-      fun hs => Fragment.not_apart hnwB hnwS hb hs hoff.2,
-      fun hr => (hpr hr).2.2 ⟨_, List.mem_append_left _ hbufM, hb⟩,
-      fun l hl i hi he => (hreg _ hbufM).2.2 l hl i hi (he ▸ hb)⟩
+    exact ⟨fun hfr => Fragment.not_apart hnwB hF.noWrap hb hfr (hF.stackOffLive _ hlive0),
+      fun hs => Fragment.not_apart hnwB hnwS hb hs hoff.2⟩
 
+/-- **A byte the pool reads at the start is none of the runtime's along the fragment**, after code that dispatches:
+not what it owned at the start, nor a scratch's line (`SharedApart`), nor a scratch's cell (`PoolReady`). -/
+theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodLoc sponge proof buf cap0 stack m0)
+    {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d) (hD : DispatchRt rt σ0 σ pool wp cell T sc fr lines m0 d)
+    {q : BitVec 64} (hq : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) : ¬ σ.own q := fun ho => by
+  rcases hq with hs | ⟨i, hi, hc⟩
+  · obtain ⟨-, ho0, -, hin⟩ := h.2.2.1.2.2.2.2.1.2.2.2 q hs
+    rcases hrt.2.2.2.1 q ho with (h0 | h0) | h0
+    · exact ho0 h0
+    · obtain ⟨r, hr, hin'⟩ := blocks_regions h0
+      exact hin ⟨r, List.mem_append_left _ hr, hin'⟩
+    · have := PoolReady.reads_mapped h.2.2.2.2.1 (.inl hs)
+      unfold Unm at h0
+      rw [Option.isNone_iff_eq_none.mp h0] at this
+      cases this
+  · exact (hD.2.2.1.2.2.2 i hi).2.2.2 q hc ho
 end
 
 section
@@ -210,7 +216,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hslot : ∀ q, InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 240) 16 q → Fragment.InFrag m0 2888 q :=
     fun q hq => hF.inFrag_slot (o := 1200) (n := 16) (by decide) (by rw [show off (rspOf m0) 1200 = proveOodLoc.ps m0 + BitVec.ofNat 64 240 from h1200.symm]; exact hq)
   have hnoF : ∀ q, Fragment.InFrag m0 2888 q → ¬ σ.own q := fun q hfr ho =>
-    (hrt.2.2.2.1 q ho).elim (hF.byte hfr).1 fun hu => by
+    (hrt.2.2.2.1 q ho).elim (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2 (blocks_regions hl)) fun hu => by
       have := hF.isSome hstk hS8 hfr
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this
@@ -221,7 +227,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hob : ∀ b ∈ (heap0 buf cap p).proof.block 1, b = (buf, cap) := fun b hb => mem_proofBlock hb hc63
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt Sr σ (heap0 buf cap p).proof st1.data := by
-    refine ⟨hm.df.trans hdf, Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1, ?_, ?_,
+    refine ⟨hm.df.trans hdf, callee_rtPreL h hSr hrsp hk hrt, ?_, ?_,
       hps.2.1.2.1, (fun h => nomatch h), ?_, ?_, ?_⟩
     · show RawVecAt _ (reg st1.data .rdi) _
       rw [hrdi]
@@ -300,7 +306,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
   have hswap : ProverAsm.Statement.TranscriptTier.LiveSwap σ σ' ((heap0 buf cap p).proof.block 1) (h'.block 1) :=
     ProverAsm.Transcript.X64Tier.liveSwap_of_grown hrt.2.1.2.1 hlive'
   -- each byte of the new block is one a call may make a block of
-  have hbyte : ∀ i < h'.cap.toNat, ByteOk σ0 buf cap m0 (h'.ptr + BitVec.ofNat 64 i) := by
+  have hbyte : ∀ i < h'.cap.toNat, ByteOk (rtL σ0 T sc) buf cap m0 (h'.ptr + BitVec.ofNat 64 i) := by
     intro i hi
     rcases hmoved with heq | hh
     · have hm' : (h'.ptr, 1 * h'.cap.toNat) ∈ (heap0 buf cap p).proof.block 1 := by
@@ -399,11 +405,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
     · have hq0 : PoolReads pool wp T cell sc.tbs sc.off m0.dmem q := hq.imp_left (Or.imp_left (hD.2.2.2.1 q))
       have ho := hpr0 q hq0
       rcases hw' with hw' | hw' | hw' | ⟨r, hr, hin⟩
-      · exact (hrt.2.2.2.1 q hw').elim ho.1 fun hu => by
-          have := PoolReady.reads_mapped hready hq0
-          unfold Unm at hu
-          rw [Option.isNone_iff_eq_none.mp hu] at this
-          cases this
+      · exact poolReads_not_own h hrt hD hq0 hw'
       · exact ho.2.1 (Fragment.callee_scratchRet hstk hSr hrsp
           (ProverAsm.Transcript.X64Tier.InRange.mono hw' (Nat.le_add_right _ _)))
       · rw [hrdi] at hw'
@@ -454,7 +456,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
         rw [hob b hb]
         exact List.mem_singleton_self _
   -- the cut `cR`
-  refine ⟨CallEff.outO_old (regionsOff_start h hS8) hstk hSr hA hreg0 hm hrsp hrt.2.2.2.1
+  refine ⟨CallEff.outO_old (regionsOffL h hS8) hstk hSr hA hreg0 hm hrsp hrt.2.2.2.1
       (fun a ha => ha.elim (fun ha => .inl (by
         rw [hrdi] at ha
         exact ProverAsm.Transcript.X64Tier.inLim_of_mem (q := (0, 1208, 1224)) (List.mem_singleton_self _)
@@ -514,9 +516,10 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOod
       rw [List.mem_singleton] at hb
       subst hb
       refine ⟨hnbL.2.1, hnbL.2.2, fun i hi => ⟨?_, hpost.2.2.1.1 _ hnbL.1 i hi,
-        (byteOk_off h hS8 (hbyte i hi)).2.1⟩⟩
-      rcases hbyte i hi with h1 | h1 | h1
+        (byteOk_off h hS8 (hbyte i hi)).2⟩⟩
+      rcases hbyte i hi with (h1 | h1) | h1 | h1
       · exact .inl h1
+      · exact .inr (.inr (.inr (rtMem_of_blocks h1)))
       · exact .inr (.inl h1)
       · exact .inr (.inr (.inl ⟨_, List.mem_singleton_self _, h1⟩))
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hq
@@ -711,7 +714,7 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell tlsIndex dtpoff sc proveOodL
           subst hr
           exact (byteOk_off h hS8 (hbo _ hq).2).1 hin
       rcases (hbo _ hq).2 with ho | hn | hb
-      · exact .inl ⟨.inl (.inr (.inl ho)), hnf⟩
+      · exact .inl (outO_of_rtL ho hnf)
       · exact .inr (Option.isNone_iff_eq_none.mp hn)
       · exact .inl ⟨.inr hb, hnf⟩
   have hb0' : (cW.envAt k (gOf σR (cR.envAt k g st.data)) s.data).base 0 = Fragment.fragBase m0 := h17

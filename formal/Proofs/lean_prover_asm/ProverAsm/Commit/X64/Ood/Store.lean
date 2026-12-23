@@ -63,7 +63,7 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) proof []
       { heap0 buf cap0 p with proof := pv } ∧
     proof.length + 24 ≤ pv.cap.toNat ∧ Regrown S σ0 σ T sc.lines m0 d (buf, cap0) (pv.ptr, pv.cap.toNat) ∧
-    BlockOk σ0 buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧ PointAt m0 (zOf sponge m0).1 zcap zp d ∧
+    BlockOk (rtL σ0 T sc) buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧ PointAt m0 (zOf sponge m0).1 zcap zp d ∧
     Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
