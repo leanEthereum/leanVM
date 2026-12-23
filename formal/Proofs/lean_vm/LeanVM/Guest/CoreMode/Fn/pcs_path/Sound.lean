@@ -39,7 +39,7 @@ import Clean.Circuit.Explicit
 * `shake_semAt`: `shake_window`'s and `shake_part`'s obligations (`shake_semF`) at core data of a deployed function.
   Its frame run cells are guaranteed at return (`faNeed`): its contract may name them (`faTail`) and it is no loop.
 * `pcsPath_semAt`: `pcs_path`'s obligations (`pcsPath_semF`) at an honest instance, the callees' contracts the
-  registry's, a merge's ghost words the hinted owner and the owner's run (`vg_path`), the part's arm from the merge's
+  registry's, its ghost words the values of its body the registry lists (`vg_path`), the part's arm from the merge's
   checks on `PathPre` (`part_levels`).
 * `semFns_ok_of`: the obligations of every listed function.
 
@@ -127,11 +127,10 @@ theorem sameDigest_key : fn_idx% «pcs_same_digest» ∉ FnReg.sems.map (·.1) :
 
 theorem sem_sameDigest : FnReg.semOf fn_idx% «pcs_same_digest» = none := lookup_none_of sameDigest_key
 
-/-- A merged path's ghost words in the registry (`vgLoops`): the hinted owner and the owner's run of the parting
-window, values of its body below the ghosts'. -/
-theorem vg_path : ∀ p ∈ rows, 3 ≤ p.2.1 →
-    FnReg.vgLoops.lookup p.1 = some [ppOwner (p.2.1 - 3), ppMergeY (p.2.1 - 3) p.2.2] ∧
-      ppOwner (p.2.1 - 3) < GB ∧ ppMergeY (p.2.1 - 3) p.2.2 < GB := by
+/-- A path's ghost words in the registry (`vgLoops`): those of its tie (`pathGhosts`), values of its body below the
+ghosts'. -/
+theorem vg_path : ∀ p ∈ rows, FnReg.vgLoops.lookup p.1 = some (pathGhosts p.2.1 p.2.2) ∧
+    ∀ v ∈ pathGhosts p.2.1 p.2.2, v < GB := by
   decide +kernel
 
 /-! ## `shake_window` and `shake_part` -/
@@ -188,7 +187,7 @@ theorem part_levels {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 
   exact hlv
 
 /-- **`pcs_path`'s obligations at an honest instance**, for core data of the deployed function with the registry's
-contracts, its exempt runs those its row allows, its ghost words the hinted owner and the owner's run. -/
+contracts, its exempt runs those its row allows, its ghost words the values of its body the registry lists. -/
 theorem pcsPath_semAt (hQ : PqQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {p : FnId × ℕ × ℕ} (hp : p ∈ rows) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.1 σ bufs kids) {Cf : CFun}
@@ -232,21 +231,13 @@ theorem pcsPath_semAt (hQ : PqQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     exact part_levels hκ rfl hw4 hd hcd8 hBk hpre' hb0
   refine pcsPath_semF r.img rfl hκ hw4 hc hbody hpar (by rw [hsm, hid]; exact hsmP)
     (fun g hg ↦ by rw [hsm]; exact sems_window g hg) (fun a ha ↦ by rw [hsm]; exact sems_part a ha)
-    (by rw [hsm]; exact sem_sameDigest) (fun q hq ↦ ?_)
-    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) (fun hc3 ↦ ?_)
+    (by rw [hsm]; exact sem_sameDigest) hxpre
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) ?_ hpre'
     ⟨es0, vs0, hw0⟩ hB.holds harm
-  · -- the exempt runs are a merge's
-    have h := hxpre q hq
-    unfold pathXpre at h
-    by_cases h3 : c < 3
-    · rw [ite_eq_left h3] at h
-      exact absurd h Bool.false_ne_true
-    · rw [ite_eq_right h3] at h
-      exact ⟨by omega, h⟩
-  · -- the ghost words
-    obtain ⟨hlk, ho, hy⟩ := hvgP hc3
-    obtain ⟨hgn, hσg⟩ := hvg [ppOwner (c - 3), ppMergeY (c - 3) w] (by rw [vgK, hid]; exact hlk)
-    exact ⟨hgn, (hσg 0 _ rfl).trans (hag (.n _) ho).symm, (hσg 1 _ rfl).trans (hag (.n _) hy).symm⟩
+  -- the ghost words
+  obtain ⟨hlk, hlt⟩ := hvgP
+  obtain ⟨hgn, hσg⟩ := hvg (pathGhosts c w) (by rw [vgK, hid]; exact hlk)
+  exact ⟨hgn, fun k v hk ↦ (hσg k v hk).trans (hag (.n v) (hlt v (List.mem_of_getElem? hk))).symm⟩
 
 /-! ## The obligations -/
 
