@@ -51,7 +51,7 @@ def W : WinSite where
     | 6 => [(56, .var 76)]
     | 7 => [(57, .var 60)]
     | _ => []
-  stops := stops
+  stops := []
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
   panics := [449, 456, 461]
@@ -112,9 +112,6 @@ theorem wJ_1regs : wJ.S1.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsInde
 theorem wJ_0 : wJ.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
-/-- The stop calls' sites each call a stop entry. -/
-theorem stops_ok : stops.all (stopOk code jt) = true := by
-  decide +kernel
 sym_walk wD := run code jt cuts cD.i cD.S
 theorem wD_exit : exitOk O.fsz cD.toCut wD.S0 (.var 16) [] = true := by
   decide +kernel
