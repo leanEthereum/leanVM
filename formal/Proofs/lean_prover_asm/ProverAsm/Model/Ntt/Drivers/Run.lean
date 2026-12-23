@@ -144,6 +144,21 @@ theorem runLayersLoop_none (dim logD outer sub : Nat) (hdim : logD ≤ dim) :
         show a + (logD - (layer + a)) = logD - layer by omega]
     · rw [show logD - layer = 0 by omega, layers]
 
+/-- **`run_layers` on a group of a domain is the domain's layers on the group**, with the twiddles of a
+table of `standard(dim)` (`dim` at least the domain's `D`): a sub-block (`s = 0`) or a gathered group (rows
+`2^s` apart), its input the group of `f` in the buffer's `2^(logD-outer)` rows. -/
+theorem runLayersSub_viewIn (dim D logD first outer sub s : Nat) (r σ : Nat → Nat) (hr : ∀ j, r j < 2 ^ s)
+    (hD : logD + s = D) (hdim : D ≤ dim) (ho : outer ≤ first) (hf : first ≤ logD) (buf : Buf)
+    (src : Option Buf) (f : Buf)
+    (hin : ∀ i < 2 ^ (logD - outer), ∀ j, src.getD buf i j = view D outer s sub r σ f i j) :
+    ∀ i < 2 ^ (logD - outer), ∀ j, runLayersSub (AdditiveNtt.standard dim) buf src logD first outer sub none i j =
+      view D outer s sub r σ (layers (AdditiveNtt.standard dim).twiddle D first (logD - first) f) i j := by
+  intro i hi j
+  rw [runLayersSub, runLayersLoop_none dim logD outer sub (by omega) _ _ _ _ ho le_rfl,
+    layers_congr_lt _ _ _ _ (by omega) _ (view D outer s sub r σ f) hin i hi j,
+    show logD - outer = D - outer - s by omega,
+    view_layers _ D outer s sub r σ hr _ _ f (by omega), show outer + (first - outer) = first by omega]
+
 /-- **`run_layers` on a group of the domain is the domain's layers on the group**: a sub-block
 (`s = 0`) or a gathered group (rows `2^s` apart), its input the group of `f` in the buffer's
 `2^(logD-outer)` rows. -/
@@ -151,12 +166,8 @@ theorem runLayersSub_view (D logD first outer sub s : Nat) (r σ : Nat → Nat) 
     (hD : logD + s = D) (ho : outer ≤ first) (hf : first ≤ logD) (buf : Buf) (src : Option Buf)
     (f : Buf) (hin : ∀ i < 2 ^ (logD - outer), ∀ j, src.getD buf i j = view D outer s sub r σ f i j) :
     ∀ i < 2 ^ (logD - outer), ∀ j, runLayersSub (AdditiveNtt.standard D) buf src logD first outer sub none i j =
-      view D outer s sub r σ (layers (AdditiveNtt.standard D).twiddle D first (logD - first) f) i j := by
-  intro i hi j
-  rw [runLayersSub, runLayersLoop_none D logD outer sub (by omega) _ _ _ _ ho le_rfl,
-    layers_congr_lt _ _ _ _ (by omega) _ (view D outer s sub r σ f) hin i hi j,
-    show logD - outer = D - outer - s by omega,
-    view_layers _ D outer s sub r σ hr _ _ f (by omega), show outer + (first - outer) = first by omega]
+      view D outer s sub r σ (layers (AdditiveNtt.standard D).twiddle D first (logD - first) f) i j :=
+  runLayersSub_viewIn D D logD first outer sub s r σ hr hD le_rfl ho hf buf src f hin
 
 /-! ## `live` -/
 

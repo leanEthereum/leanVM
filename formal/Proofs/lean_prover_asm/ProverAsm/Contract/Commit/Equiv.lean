@@ -20,7 +20,9 @@ a machine proof that reaches a model's value discharges the contract:
 
 - the stages: `col_layers`, the model's layers on a lane are `stagesBetween`'s stages;
 - `twiddle`: `twiddleOf_eq`, the model's `AdditiveNtt.twiddle` of `standard(dim)`;
-- `run_layers`: `runLayersAt_eq`, and `runLayersSub_eq` for the model's `runLayersSub` on a sub-block;
+- `run_layers`: `twiddle_stageIn`, `standard(dim)`'s twiddles on a domain of `2^N` positions, `col_layersIn`,
+  `runLayersAt_eq`, and `runLayersSub_eq` for the model's `runLayersSub` on a sub-block, with a table of
+  `standard(dim)`;
 - the codeword: `codewordAt_eq`, `beforeDeepAt_eq`; for a lane-major message `lanesCodeword_eq`,
   `lanesBeforeDeep_eq` (what `encodeLaneMajor_eq` keeps), `transformLanes_C`, `transformLanes_G` (the window and the
   sink's rows of `transform_eq`), and the rows `rows` reads back (`rowsBeforeDeep_codewordAt`; `rows_whole` and
@@ -43,14 +45,25 @@ open ProverAsm.Statement.Commit ProverAsm.Model.Ntt
 
 /-! ## The stages -/
 
-theorem stagesBetween_self (N lo : Nat) (a : Array K) : stagesBetween N lo lo a = a := by
+theorem stagesBetweenIn_lo (dim N lo : Nat) (a : Array K) : stagesBetweenIn dim N lo lo a = a := by
   cases lo with
   | zero => rfl
-  | succ k => simp [stagesBetween]
+  | succ k => simp [stagesBetweenIn]
+
+theorem stagesBetweenIn_succ (dim N lo k : Nat) (h : lo ≤ k) (a : Array K) :
+    stagesBetweenIn dim N lo (k + 1) a =
+      stagesBetweenIn dim N lo k (nttStage N k (stageTwiddles dim (k + (dim - N))) a) := by
+  simp [stagesBetweenIn, Nat.not_lt.mpr h]
+
+/-- `stagesBetween N` is `stagesBetweenIn N N`: the table's dimension the domain's. -/
+theorem stagesBetweenIn_self (N lo : Nat) : stagesBetweenIn N N lo = stagesBetween N lo := rfl
+
+theorem stagesBetween_self (N lo : Nat) (a : Array K) : stagesBetween N lo lo a = a :=
+  stagesBetweenIn_lo N N lo a
 
 theorem stagesBetween_succ (N lo k : Nat) (h : lo ≤ k) (a : Array K) :
     stagesBetween N lo (k + 1) a = stagesBetween N lo k (nttStage N k (stageTwiddles N k) a) := by
-  simp [stagesBetween, Nat.not_lt.mpr h]
+  rw [← stagesBetweenIn_self, stagesBetweenIn_succ N N lo k h, Nat.sub_self, Nat.add_zero]
 
 theorem col_getD (N : Nat) (f : Buf) (l r : Nat) (hr : r < 2 ^ N) : (col N f l).getD r 0 = f r l := by
   simp [col, Array.getD_eq_getD_getElem?, hr]
@@ -93,7 +106,8 @@ theorem stagesBetween_eq_go (κ R : Nat) : ∀ k ≤ κ, ∀ a : Array K,
   | k + 1, hk, a => by
     have htw : (nttTwiddles (κ + R) κ).getD k #[] = stageTwiddles (κ + R) k := by
       simp [nttTwiddles, Array.getD_eq_getD_getElem?, show k < κ by omega]
-    simp only [stagesBetween, Nat.not_lt_zero, ↓reduceIte, ntt.go, htw]
+    rw [stagesBetween_succ _ 0 k (Nat.zero_le k)]
+    simp only [ntt.go, htw]
     exact stagesBetween_eq_go κ R k (by omega) _
 
 /-- **Every stage, from the replicated message, is the specification's `ntt`.** -/
@@ -118,26 +132,55 @@ zero elsewhere: the buffer `runLayersAt` transforms. -/
 def embed (N numNtts outer sub : Nat) (buf : List K) : Buf := fun p l ↦
   if p / 2 ^ (N - outer) = sub then buf.getD ((p % 2 ^ (N - outer)) * numNtts + l) 0 else 0
 
-/-- **`runLayersAt` is the model's layers from `first` on**, on the embedded sub-block. -/
-theorem runLayersAt_eq (N numNtts first outer sub : Nat) (buf : List K) (r l : Nat) (hN : N ≤ 63)
-    (hf : first ≤ N) (hr : sub * 2 ^ (N - outer) + r < 2 ^ N) :
-    runLayersAt N numNtts first outer sub buf r l =
-      layers (AdditiveNtt.standard N).twiddle N first (N - first) (embed N numNtts outer sub buf)
+/-- **`standard(dim)`'s twiddles on a domain of `2^N` positions** (`N ≤ dim`): block `b` of layer `ℓ < N` takes
+entry `b` of stage `(N - ℓ - 1) + (dim - N)` of the transform on `2^dim` positions, the stage `stagesBetweenIn dim N`
+gives layer `ℓ` (stage `N - ℓ - 1` of the `2^N` positions). -/
+theorem twiddle_stageIn (dim N layer b : Nat) (hdim : dim ≤ 63) (hN : N ≤ dim) (hl : layer < N) (hb : b < 2 ^ layer) :
+    (AdditiveNtt.standard dim).twiddle layer b = (stageTwiddles dim (N - layer - 1 + (dim - N))).getD b 0 := by
+  rw [show N - layer - 1 + (dim - N) = dim - layer - 1 by omega,
+    stageTwiddles_eq dim (dim - layer - 1) hdim (by omega) b (by rwa [show dim - (dim - layer - 1 + 1) = layer by omega]),
+    show dim - (dim - layer - 1) - 1 = layer by omega]
+
+/-- `twiddle_stageIn` for the contract's `twiddleOf`: what `AdditiveNttF64::twiddle` returns. -/
+theorem twiddleOf_stageIn (dim N layer b : Nat) (hdim : dim ≤ 63) (hN : N ≤ dim) (hl : layer < N) (hb : b < 2 ^ layer) :
+    twiddleOf dim layer b = (stageTwiddles dim (N - layer - 1 + (dim - N))).getD b 0 := by
+  rw [twiddleOf_eq dim layer b hdim (by omega) hb, twiddle_stageIn dim N layer b hdim hN hl hb]
+
+/-- **The model's layers on a lane of a domain of `2^N` rows, with `standard(dim)`'s twiddles, are
+`stagesBetweenIn dim N`'s stages.** -/
+theorem col_layersIn (dim N : Nat) (hdim : dim ≤ 63) (hN : N ≤ dim) :
+    ∀ (c first : Nat) (f : Buf) (l : Nat), first + c ≤ N →
+      col N (layers (AdditiveNtt.standard dim).twiddle N first c f) l =
+        stagesBetweenIn dim N (N - first - c) (N - first) (col N f l)
+  | 0, first, f, l, _ => by rw [layers, Nat.sub_zero, stagesBetweenIn_lo]
+  | c + 1, first, f, l, h => by
+    rw [layers, col_layersIn dim N hdim hN c (first + 1) _ l (by omega),
+      layerPass_col_of N first (by omega) _ _ (fun b hb ↦ twiddle_stageIn dim N first b hdim hN (by omega) hb) f l,
+      show N - (first + 1) - c = N - first - (c + 1) by omega, show N - (first + 1) = N - first - 1 by omega,
+      ← stagesBetweenIn_succ dim N _ _ (by omega), show N - first - 1 + 1 = N - first by omega]
+
+/-- **`runLayersAt` is the model's layers from `first` on**, on the embedded sub-block, with `standard(dim)`'s
+twiddles. -/
+theorem runLayersAt_eq (dim N numNtts first outer sub : Nat) (buf : List K) (r l : Nat) (hdim : dim ≤ 63)
+    (hN : N ≤ dim) (hf : first ≤ N) (hr : sub * 2 ^ (N - outer) + r < 2 ^ N) :
+    runLayersAt dim N numNtts first outer sub buf r l =
+      layers (AdditiveNtt.standard dim).twiddle N first (N - first) (embed N numNtts outer sub buf)
         (sub * 2 ^ (N - outer) + r) l := by
-  have e := col_layers N hN (N - first) first (embed N numNtts outer sub buf) l (by omega)
+  have e := col_layersIn dim N hdim hN (N - first) first (embed N numNtts outer sub buf) l (by omega)
   rw [show N - first - (N - first) = 0 by omega] at e
-  rw [runLayersAt, ← col_getD N (layers (AdditiveNtt.standard N).twiddle N first (N - first)
+  rw [runLayersAt, ← col_getD N (layers (AdditiveNtt.standard dim).twiddle N first (N - first)
     (embed N numNtts outer sub buf)) l _ hr, e]
   rfl
 
-/-- **The model's `run_layers` on a sub-block is the contract's `runLayersAt`**: on each row of the sub-block and
-lane below `numNtts`, when the words it reads (`src`, else `buf`) are the list `input`'s. -/
-theorem runLayersSub_eq (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : outer ≤ first) (hf : first ≤ N)
-    (hs : sub < 2 ^ outer) (buf : Buf) (src : Option Buf) (input : List K)
+/-- **The model's `run_layers` on a sub-block is the contract's `runLayersAt`**, with a table of `standard(dim)`:
+on each row of the sub-block and lane below `numNtts`, when the words it reads (`src`, else `buf`) are the list
+`input`'s. -/
+theorem runLayersSub_eq (dim N numNtts first outer sub : Nat) (hdim : dim ≤ 63) (hN : N ≤ dim) (ho : outer ≤ first)
+    (hf : first ≤ N) (hs : sub < 2 ^ outer) (buf : Buf) (src : Option Buf) (input : List K)
     (hin : ∀ i < 2 ^ (N - outer), ∀ j < numNtts, src.getD buf i j = input.getD (i * numNtts + j) 0) :
     ∀ i < 2 ^ (N - outer), ∀ j < numNtts,
-      runLayersSub (AdditiveNtt.standard N) buf src N first outer sub none i j =
-        runLayersAt N numNtts first outer sub input i j := by
+      runLayersSub (AdditiveNtt.standard dim) buf src N first outer sub none i j =
+        runLayersAt dim N numNtts first outer sub input i j := by
   intro i hi j hj
   have hrows : 0 < 2 ^ (N - outer) := Nat.two_pow_pos _
   have hdm : ∀ i' < 2 ^ (N - outer), (sub * 2 ^ (N - outer) + i') / 2 ^ (N - outer) = sub ∧
@@ -146,9 +189,9 @@ theorem runLayersSub_eq (N numNtts first outer sub : Nat) (hN : N ≤ 63) (ho : 
     have := lt_pow_mul (m := N - outer) hs hi
     rwa [show outer + (N - outer) = N by omega] at this
   let G : Buf := fun p l ↦ if p / 2 ^ (N - outer) = sub then src.getD buf (p % 2 ^ (N - outer)) l else 0
-  have hview := runLayersSub_view N N first outer sub 0 (fun _ ↦ 0) id (fun _ ↦ by simp) (by omega) ho hf buf src G
-    (fun i' hi' j' ↦ by simp [view, G, (hdm i' hi').1, (hdm i' hi').2]) i hi j
-  rw [hview, runLayersAt_eq N numNtts first outer sub input i j hN hf hlt]
+  have hview := runLayersSub_viewIn dim N N first outer sub 0 (fun _ ↦ 0) id (fun _ ↦ by simp) (by omega) hN ho hf
+    buf src G (fun i' hi' j' ↦ by simp [view, G, (hdm i' hi').1, (hdm i' hi').2]) i hi j
+  rw [hview, runLayersAt_eq dim N numNtts first outer sub input i j hdim hN hf hlt]
   simp only [view, pow_zero, mul_one, Nat.add_zero, id]
   refine layers_congr _ N (N - first) first G (embed N numNtts outer sub input) _ j (by omega) fun q _ ↦ ?_
   simp only [G, embed]

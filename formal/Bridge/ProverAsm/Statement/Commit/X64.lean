@@ -21,7 +21,8 @@ calls (`ProverAsm.Runtime.Contracts`), and the state it returns as the specifica
   new heap blocks (`NttAt`).
 - `AdditiveNttF64::run_layers(&self, buf, src, log_d, num_ntts, first_layer, outer_log, sub_idx, live)` (RDI;
   RSI, RDX; RCX, R8; R9; then the stack): the layers from `first_layer` on of one sub-block (`runLayersAt`), on
-  the rows `live` holds or on all. Calls `memcpy`.
+  the rows `live` holds or on all, with the twiddles of the table's own dimension (`log_d` at most it sets only the
+  geometry: a gathered pass's group is `2^(layer + g)` rows of a table of `standard(D)`). Calls `memcpy`.
 - `AdditiveNttF64::transform(&self, win, start, src, on_rows, defer_deep) -> (Plan, bool)` (RDI the result;
   RSI, RDX, RCX, R8, R9 and the first stack word; `defer_deep` is constant-folded to `true`), for a lane-major
   message (`Source::Lanes`) and a sink: the plan, the window's codeword rows (`codewordAt`) or, deferred, their
@@ -544,10 +545,11 @@ def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `AdditiveNttF64::run_layers` -/
 
-/-- `run_layers`'s arguments: the table's dimension `N`; the buffer's words `buf` at `bufPtr`; the source's
+/-- `run_layers`'s arguments: the table's dimension `dim`; `log_d`, `N`; the buffer's words `buf` at `bufPtr`; the source's
 words at `srcPtr`, if any; `num_ntts`, `first_layer`, `outer_log`, `sub_idx`; the live rows at `livePtr`, if
 any. -/
 structure RunLayersArgs where
+  dim : Nat
   N : Nat
   bufPtr : BitVec 64
   buf : List K
@@ -562,11 +564,11 @@ structure RunLayersArgs where
 def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
   a.live.elim (List.range (2 ^ (a.N - a.outer))) (·.2)
 
-/-- `run_layers`'s entry state, with `S` bytes of stack: the table of `standard(N)` at RDI; the buffer, a slice
+/-- `run_layers`'s entry state, with `S` bytes of stack: the table of `standard(dim)` at RDI; the buffer, a slice
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
-stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); the direction
+stack; `outer ≤ first ≤ N ≤ dim ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); the direction
 flag clear (it calls `memcpy`) and RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
 buffer. -/
@@ -574,9 +576,9 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
   let rows := 2 ^ (a.N - a.outer)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
-  (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
-    (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
-    ∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
+  (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.dim ∧
+    (∀ r ∈ nttRegions (reg m .rdi) ev tb a.dim, OffStack m S r.1 r.2) ∧
+    ∀ r ∈ nttRegions (reg m .rdi) ev tb a.dim, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
   reg m .rsi = a.bufPtr ∧ (reg m .rdx).toNat = a.buf.length ∧ KsAt m.dmem a.bufPtr a.buf ∧
   OffStack m S a.bufPtr (8 * a.buf.length) ∧ a.buf.length = rows * a.numNtts ∧ 0 < a.numNtts ∧
   (match a.src with
@@ -592,16 +594,16 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
         (∀ r ∈ rs, r < rows) ∧ OffStack m S p (8 * rs.length) ∧
         Apart p (8 * rs.length) a.bufPtr (8 * a.buf.length)) ∧
   Mapped m.dmem (off (rspOf m) 8) 48 ∧
-  a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ 63 ∧ a.sub < 2 ^ a.outer
+  a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ a.dim ∧ a.dim ≤ 63 ∧ a.sub < 2 ^ a.outer
 
 /-- `run_layers`'s return: each row the call must leave right holds, in each lane, the layers from
-`first_layer` on of the source (the buffer if none); memory changed only in the buffer and the stack below the
+`first_layer` on of the source (the buffer if none), with `standard(dim)`'s twiddles; memory changed only in the buffer and the stack below the
 entry RSP. -/
 def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
   let input := a.src.elim a.buf (·.2)
   (∀ r ∈ a.rowsOut, ∀ l < a.numNtts,
     BytesAt m'.dmem (off a.bufPtr (8 * (r * a.numNtts + l)))
-      (runLayersAt a.N a.numNtts a.first a.outer a.sub input r l).toBytes) ∧
+      (runLayersAt a.dim a.N a.numNtts a.first a.outer a.sub input r l).toBytes) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange a.bufPtr (8 * a.buf.length) p ∨ scratch m S p) ∧
     Saved m m'
 

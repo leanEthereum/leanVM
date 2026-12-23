@@ -18,8 +18,12 @@ transform (`Spec/Prover/Ntt.lean`) and tree (`Spec/Prover/Run.lean`):
 - `codewordAt`: entry `r` of lane `l` of the codeword, the message of `2^(N - start)` entries repeated
   `2^start` times and every stage run: the specification's `ntt`.
 - `beforeDeepAt`: the same before the layers from `deep` on.
+- `stagesBetweenIn dim N lo hi a`: `stagesBetween`'s stages on `2^N` positions, each with the twiddles of the
+  same layer of a transform on `2^dim` positions (`dim ≥ N`): layer `ℓ` is stage `N - ℓ - 1` of the `2^N`
+  positions and takes `stageTwiddles dim (dim - ℓ - 1)`, `twiddleOf dim ℓ`'s (`AdditiveNttF64::twiddle` reads
+  the table of `standard(dim)` whatever the call's `log_d`). `stagesBetweenIn N N` is `stagesBetween N`.
 - `runLayersAt`: row `r` of lane `l` of one sub-block of `2^(N - outer)` rows after layers `first ..` (`first ≥
-  outer`), the sub-block put at its place in the domain.
+  outer`), the sub-block put at its place in the domain of `2^N` positions, with the twiddles of `standard(dim)`.
 -/
 
 namespace ProverAsm.Statement.Commit
@@ -32,10 +36,15 @@ open LeanVM.Parameters LeanVM.Prover
 first position, `i = dim - layer - 1` (`stageTwiddles dim i`'s entry `block`). -/
 def twiddleOf (dim layer block : Nat) : K := hatAt (dim - layer - 1) (block * 2 ^ (dim - layer))
 
-/-- The stages `hi - 1` down to `lo` of the transform on `2^N` positions. -/
-def stagesBetween (N lo : Nat) : Nat → Array K → Array K
+/-- The stages `hi - 1` down to `lo` of a transform on `2^N` positions, with the twiddles of a transform on `2^dim`
+positions: stage `k` (layer `N - k - 1`) takes `stageTwiddles dim (k + (dim - N))`. -/
+def stagesBetweenIn (dim N lo : Nat) : Nat → Array K → Array K
   | 0, a => a
-  | k + 1, a => if k < lo then a else stagesBetween N lo k (nttStage N k (stageTwiddles N k) a)
+  | k + 1, a => if k < lo then a else stagesBetweenIn dim N lo k (nttStage N k (stageTwiddles dim (k + (dim - N))) a)
+
+/-- The stages `hi - 1` down to `lo` of the transform on `2^N` positions: `stagesBetweenIn` with the table's
+dimension the domain's. -/
+def stagesBetween (N lo : Nat) : Nat → Array K → Array K := stagesBetweenIn N N lo
 
 /-- Lane `t` of a row of `rowWords` words, of an encode of the lane-major message `msg` of `nLanes` blocks of
 `rows` words: zero for the padding lanes in front, else block `rowWords - 1 - t`. -/
@@ -56,13 +65,14 @@ def codewordAt (N start : Nat) (lane : Nat → Array K) (r l : Nat) : K :=
 def beforeDeepAt (N start deep : Nat) (lane : Nat → Array K) (r l : Nat) : K :=
   (stagesBetween N (N - deep) (N - start) (replicated N start (lane l))).getD r 0
 
-/-- Row `r` of lane `l` of sub-block `sub` of `2^(N - outer)` rows after the layers `first ..`: the words `buf`,
-`numNtts` a row, put at the sub-block's place in the domain, zero elsewhere. -/
-def runLayersAt (N numNtts first outer sub : Nat) (buf : List K) (r l : Nat) : K :=
+/-- Row `r` of lane `l` of sub-block `sub` of `2^(N - outer)` rows after the layers `first ..`, with the twiddles
+of `standard(dim)`: the words `buf`, `numNtts` a row, put at the sub-block's place in the domain of `2^N`
+positions, zero elsewhere. -/
+def runLayersAt (dim N numNtts first outer sub : Nat) (buf : List K) (r l : Nat) : K :=
   let rows := 2 ^ (N - outer)
   let col : Array K := Array.ofFn (n := 2 ^ N) fun p ↦
     if p.val / rows = sub then buf.getD ((p.val % rows) * numNtts + l) 0 else 0
-  (stagesBetween N 0 (N - first) col).getD (sub * rows + r) 0
+  (stagesBetweenIn dim N 0 (N - first) col).getD (sub * rows + r) 0
 
 /-! ## The encode's plan (`crates/prover/pcs/src/ntt/plan.rs`)
 

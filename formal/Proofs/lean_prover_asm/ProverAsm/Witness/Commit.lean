@@ -897,7 +897,7 @@ def sRl : MachineData :=
     dmem := dm }
 
 /-- The one layer of `standard(1)` on two rows, one word each, from `0x20000`. -/
-def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
+def aRl : RunLayersArgs := ⟨1, 1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
 /-- **`run_layers`' preconditions hold.** -/
 theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
@@ -911,9 +911,9 @@ theorem runLayers_pre : RunLayersPre 0 aRl sRl := by
     (word 22 (by decide) (8 * 3) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 4) 8 (by decide)).trans (by decide),
     (word 22 (by decide) (8 * 5) 8 (by decide)).trans (by decide),
-    mapped_at (hold 22 (by decide)) 8 48 (by decide), by decide, by decide, by decide, by decide⟩
+    mapped_at (hold 22 (by decide)) 8 48 (by decide), by decide, by decide, by decide, by decide, by decide⟩
   all_goals
-    rw [show reg sRl .rdi = nttP from rfl, show aRl.N = 1 from rfl, nttRegions_eq]
+    rw [show reg sRl .rdi = nttP from rfl, show aRl.dim = 1 from rfl, nttRegions_eq]
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     refine ⟨?_, ?_, ?_⟩ <;> (simp only [OffStack, NoWrap, Apart]; decide)
 
