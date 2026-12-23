@@ -385,6 +385,45 @@ theorem c98_borrow (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   exact ⟨RtIn.frame' hx hIn hk hW (fun p hp ↦ (hWf p hp).elim .inl (.inr ∘ .inr)) hF1,
     fun a h ↦ (hWf a h).elim .inl fun h ↦ .inr (.inr (.inr ⟨0, h0, .inl h⟩))⟩
 
+/-- **To the lane loop** at lane `0` by the edge `σ192`, from a cut `A` whose first fourteen regions
+are `.L…_13`'s: given the tile's facts after the edge, the scratch borrowed with lines `l` and a
+length enough for the tile, the cell's buffer word `l.1`. -/
+theorem to192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st) (hc : A.rs.take 14 = rsV)
+    (hVG : VG x g) (hmo : MemOk x st.data.dmem) (e18 : g 18 = gotAddr "memcpy")
+    (e19 : g 19 = gotAddr "memset") {S : SState} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 192))
+    (hok : edgeOk2 σ192 A c192 14 S lim = true)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a ∨ Hh x g a →
+      InLim (c192.envAt k (gOf σ192 (A.envAt k g st.data)) st'.data) c192.dirty a ∨
+        Hh x (gOf σ192 (A.envAt k g st.data)) a ∨ x.Out a)
+    (hTS : TS x g st'.data) {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st'.data l len (2 ^ 64 - 1))
+    (hle : x.c.chunk ≤ 8 * len) (hptr : (Sym.load 8 16 8).eval (A.envAt k g st.data) = l.1) :
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' := by
+  let env := A.envAt k g st.data
+  let g' := gOf σ192 env
+  obtain ⟨htr, hrw⟩ := val_loads (c := A) hx hc hVG hmo
+  have hrw' : env.load 10 0 8 = BitVec.ofNat 64 x.c.rowWords := hrw
+  have h43 : env.vars 43 = BitVec.ofNat 64 x.c.chunk := hVG.2.2.2.2.2.2.2.1
+  have e55 : g' 55 = l.1 := hptr
+  have e54 : g' 54 = l.1 := hptr
+  have e47 : g' 47 = 0#64 := rfl
+  have hP : PL x g' st'.data := by
+    refine ⟨hTS, htr, hrw, by rw [e47]; exact Nat.lt_of_le_of_lt (Nat.zero_le _) hx.geom.1, ?_, rfl, ?_,
+      ?_, ?_, l, len, hIn, hle, e54, fun i _ h ↦ absurd h (by rw [e47]; exact Nat.not_lt_zero _)⟩
+    · rw [e55, e54, e47]; exact (BitVec.add_zero _).symm
+    · show v52S.eval env = (Sym.load 8 16 8).eval env + _
+      simp only [v52S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
+    · show v49S.eval env = _
+      simp only [v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [h43, ofNat_mul_ofNat, e47, show (0#64).toNat = 0 from rfl, Nat.mul_zero, Nat.sub_zero]
+      exact m8_add hx.chunk_pos
+    · show v53S.eval env = v49S.eval env - _
+      simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
+      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
+  exact enter192 hx hA hm hpc hok hcov (g17_eq hA : g 17 = x.fb) (hA.fixed.regs .rdi : g 5 = _) e18 e19 e47 hP
+
 /-- **`.L…_13` to the lane loop**, with lines enough for the tile: the borrow taken. -/
 theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {st' : MachineState}
@@ -398,7 +437,6 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨_, _, hF0, _⟩ := id hIn0
   let env := c98.envAt k g st.data
   let g' := gOf σ192 env
-  have h0 := hx.tlsT
   have hok := w98_3
   have hwi : writesWithin w98.S3 [(0, 16, 128), (8, 0, 8)] = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
@@ -407,15 +445,11 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
     show some (g 29, 40) = _; rw [hHG.2.2.2.2.1]
   obtain ⟨hlen, hptr, -⟩ := cell_loads hb8 hF0
-  obtain ⟨htr, hrw⟩ := val_loads (c := c98) hx rfl hVG hmo
   have hlen' : env.load 8 24 8 = BitVec.ofNat 64 len := hlen
-  have hrw' : env.load 10 0 8 = BitVec.ofNat 64 x.c.rowWords := hrw
   have h43 : env.vars 43 = BitVec.ofNat 64 x.c.chunk := hVG.2.2.2.2.2.2.2.1
+  have hclt := hx.chunk_lt
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF0.2.2.2.2.2.2.1
   have hlenl : len ≤ l.2 := hF0.2.2.2.1.2
-  have hcpos := hx.chunk_pos
-  have hclt := hx.chunk_lt
-  have hgeom := hx.geom
   -- The lines hold the tile.
   have hle : x.c.chunk ≤ 8 * len := by
     have h := hc
@@ -425,36 +459,14 @@ theorem c98_c192 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     omega
   -- The writes: the frame and the borrow flag.
   obtain ⟨hIn, hfoot⟩ := c98_borrow hx hA (by decide) hm hwi w98_3_flag hIn0
-  have e17 : g' 17 = x.fb := (g17_eq hA : g 17 = x.fb)
-  have e5 : g' 5 = x.a := (hA.fixed.regs .rdi : g 5 = _)
-  have e18 : g' 18 = gotAddr "memcpy" :=
-    (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
-  have e19 : g' 19 = gotAddr "memset" :=
-    (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
   have e30 : g' 30 = g 30 := rfl
-  have e55 : g' 55 = l.1 := hptr
-  have e54 : g' 54 = l.1 := hptr
-  have e47 : g' 47 = 0#64 := rfl
-  have hmo' := hmo.trans hx hW hfoot
-  have hHG' : HG x g' := hHG
-  have hVG' : VG x g' := hVG
-  have hP : PL x g' st'.data := by
-    refine ⟨⟨hHG', hVG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo', hm.df.trans hdf⟩,
-      htr, hrw, by rw [e47]; exact Nat.lt_of_le_of_lt (Nat.zero_le _) hgeom.1, ?_, rfl, ?_, ?_, ?_,
-      l, len, hIn, hle, e54, fun i _ h ↦ absurd h (by rw [e47]; exact Nat.not_lt_zero _)⟩
-    · rw [e55, e54, e47]; exact (BitVec.add_zero _).symm
-    · show v52S.eval env = (Sym.load 8 16 8).eval env + _
-      simp only [v52S, Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
-    · show v49S.eval env = _
-      simp only [v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [h43, ofNat_mul_ofNat, e47, show (0#64).toNat = 0 from rfl, Nat.mul_zero, Nat.sub_zero]
-      exact m8_add hcpos
-    · show v53S.eval env = v49S.eval env - _
-      simp only [v53S, v49S, Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [hrw', ofNat_mul_ofNat, Nat.mul_comm]
-  exact enter192 hx hA hm hpc hok (fun a h ↦ (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_3_cov
-    (H' := Hh x g') (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h).imp_right .inl) e17 e5 e18 e19 e47 hP
+  exact to192 hx hA rfl hVG hmo
+    ((Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl))
+    ((Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)) hm hpc hok
+    (fun a h ↦ (covered_cov (ex := []) (fun _ _ ↦ rfl) w98_3_cov (H' := Hh x g')
+      (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h).imp_right .inl)
+    ⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo.trans hx hW hfoot, hm.df.trans hdf⟩
+    hIn hle hptr
 
 end
 

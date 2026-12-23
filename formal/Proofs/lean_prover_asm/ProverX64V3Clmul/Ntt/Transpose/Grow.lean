@@ -29,12 +29,13 @@ set_option Elab.async false
 /-- The lines a tile needs: `⌈chunk / 8⌉`. -/
 def needOf (x : Ctx) : Nat := (x.c.chunk + 7) / 8
 
-/-- **In the lines' growth** (`c379`, `c117`): the tile's facts, the old length (ghost `69`), the
-tile longer than its words, the lines to add (ghost `70`), the scratch borrowed at lines `l` enough
-for the tile, its length the old one. -/
-def PG [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  TS x g d ∧ (g 69).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g 69).toNat) ∧
-    ∃ l, RtIn x d l (g 69).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2
+/-- **In the lines' growth** (`c379`, `c117`, `c132`): the tile's facts, the old length (ghost `j`:
+`69`, then `73`), the tile longer than its words, the lines to add (ghost `70`), the scratch
+borrowed at lines `l` enough for the tile, its length the old one, its buffer as `B` has it. -/
+def PG [Kraken.Labels] (x : Ctx) (j : Nat) (B : BitVec 64 → Prop) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g j).toNat) ∧
+    ∃ l, RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ B l.1
 
 end
 
@@ -48,6 +49,14 @@ theorem block_hdrOf {l : BitVec 64 × Nat} (hl : l.2 < 2 ^ 64) :
   · simp [VecHdr.block, hdrOf, h]
   · have h' : ¬ BitVec.ofNat 64 l.2 = 0#64 := fun he ↦ h (by rw [← e, he]; rfl)
     simp [VecHdr.block, hdrOf, h, e, lineBlock, lineBytes, h']
+
+/-- The lines to add, as the code computes them: `need - len`. -/
+theorem v70_toNat [Kraken.Labels] {env : Env} {len c : Nat} (hl : (Sym.load 8 24 8).eval env = BitVec.ofNat 64 len)
+    (h43 : env.vars 43 = BitVec.ofNat 64 c) (hc : c + 7 < 2 ^ 64) (hlen : len * 8 < 2 ^ 64)
+    (hle : len ≤ (c + 7) / 8) : (v70S.eval env).toNat = (c + 7) / 8 - len := by
+  have hn := needS_eval h43 hc
+  show (needS.eval env - (Sym.load 8 24 8).eval env).toNat = _
+  rw [hl, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn, len_toNat hlen]; omega), hn, len_toNat hlen]
 
 /-- The callee's stack below a smaller RSP-relative bound is the larger one's. -/
 theorem scratch_mono_le {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat) (hle : S' ≤ S)
@@ -114,7 +123,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (PG x) g' st2) ∨ AtStop st2) st1 := by
+      (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (PG x 69 fun _ ↦ True) g' st2) ∨ AtStop st2) st1 := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
   obtain ⟨σ, hrt0, hF0, hot0, hR⟩ := hIn
   let env := c98.envAt k g st.data
@@ -150,13 +159,9 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
   have hrdi : reg st1.data .rdi = x.cell + 8#64 := (hm.regs .rdi _ w98_8_regs.2.1).trans hHG.2.2.2.2.2
   have hrsi : reg st1.data .rsi = BitVec.ofNat 64 len := (hm.regs .rsi _ w98_8_regs.2.2.1).trans hlen
-  have hn := needS_eval h43 hc7
   have hrdx : (reg st1.data .rdx).toNat = needOf x - len := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]
-    show (needS.eval env - (Sym.load 8 24 8).eval env).toNat = _
-    rw [hlen, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn, len_toNat hlen8]; omega),
-      hn, len_toNat hlen8]
-    rfl
+    exact v70_toNat hlen h43 hc7 hlen8 (by omega)
   have hrsiN : (reg st1.data .rsi).toNat = len := by rw [hrsi, len_toNat hlen8]
   have hbase : (c98.envAt k g st.data).regions.length = 14 := rfl
   -- The block of the old lines.
@@ -260,7 +265,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
   have hneed : len < needOf x := by unfold needOf; omega
   rw [reserveLbl_eq] at hpc
-  refine Eventually.mono (At2.callS (H' := Hh x) (P' := PG x) hA hm hpc (hres σ1 (hdrOf l)) hpre rfl
+  refine Eventually.mono (At2.callS (H' := Hh x) (P' := PG x 69 fun _ ↦ True) hA hm hpc (hres σ1 (hdrOf l)) hpre rfl
     (σ := [(69, .load 8 24 8), (70, v70S)]) (res := []) (resM := []) (p := 14)
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨
@@ -299,7 +304,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       (h'.ptr, h'.cap.toNat), by
         rw [h69n]
         exact RtIn.of_reserve hx hrt1 hF1 hot1 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
-          (by omega) (by omega) hal' hbl' hlive hmv hno, hcapN⟩⟩
+          (by omega) (by omega) hal' hbl' hlive hmv hno, hcapN, trivial⟩⟩
   · rcases h with h | h | (h | h) | h
     · exact .inr (.inl (.inl h))
     · exact .inr (.inl (.inr (.inl h)))
