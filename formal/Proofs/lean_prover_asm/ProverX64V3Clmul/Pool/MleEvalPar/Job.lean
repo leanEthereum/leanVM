@@ -28,9 +28,8 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
 a jump through its GOT slot (`PltJmp`), and the row evaluation placed at `kE`, with `S'` bytes of
-stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`σ'.live = σ.live`): the
-statement's `JobSpec` with the clause of lane A's `KeepsLiveJob` (a-drainlive b9006ed1a4), which
-`mle_jobSpec` drops. -/
+stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`KeepsLiveJob`:
+`__tls_get_addr` keeps them, and the claim allocates nothing). -/
 theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr")
@@ -38,14 +37,8 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
     (hTT : T = y.T) :
-    ∀ c, ClaimOf T (mleJob y vt).tasks c → ∀ σ lines, SpecOrStop (mleJob y vt).entry
-      (fun m ↦ ClaimPre S (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True) c m ∧
-        HeapPre S σ T tbs off lines (fun _ ↦ []) m ∧ RtAt rt σ m.dmem ∧
-        TlsScratch σ T tbs off lines m.dmem ∧
-        ∀ p, MleJ y cell p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-      (fun m m' ↦ ∃ σ' lines', ClaimPost S (mleEff (mleEv y) y) Eq σ σ' T lines lines' c m m' ∧
-        RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' (fun _ ↦ []) m'.dmem ∧
-        σ'.live = σ.live) := by
+    KeepsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+      (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
   rintro c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
