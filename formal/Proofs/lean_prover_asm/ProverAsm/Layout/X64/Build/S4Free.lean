@@ -142,37 +142,41 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **A byte of S3's regions but S2's blocks** (21, 22, 24): one of S1's, the pool's or a table's, none of the
-start's runtime's, data memory at the start, in no block of `a.taken`. -/
-theorem rs3_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
+/-- The facts `rsD_start` and `rs3_start` give of a byte: none of the start's runtime's, data memory at the start,
+in no block of `a.taken` and no scratch's line. -/
+abbrev StartByte (σs : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  ¬ σs.own q ∧ (m0.dmem.get? q).isSome ∧ (∀ x ∈ a.taken, ¬ InRange x.1 x.2 q) ∧ ∀ x ∈ sc.blocks T, ¬ InRange x.1 x.2 q
+
+/-- A byte of a table of `buildRod` is a `StartByte`. -/
+theorem rod_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {t : BitVec 64 × Nat} (ht : t ∈ buildRod) (hmap : Mapped m0.dmem t.1 t.2) {i : Nat} (hi : i < t.2) :
+    StartByte σs T sc a m0 (t.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, -, hby⟩ := lab_rod h hS8 (List.mem_append_right _ ht) hmap
+  exact ⟨(hby i hi).1, hmap i hi, fun x hx hxq =>
+    taken_rod h hx (List.mem_append_right _ ht) hxq (inR _ hi), fun x hx hxq =>
+    h.scratchPre _ ⟨x, line_reg hx, hxq⟩ ⟨_, List.mem_append_right _ (List.mem_append_right _ ht), inR _ hi⟩⟩
+
+/-- **A byte of the dispatch's regions** (`rsD`, below `rD`): one of S1's, the pool's or `.LCPI325_0`'s, a
+`StartByte`. -/
+theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
-    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
-    {r : Nat} (hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24) {b : BitVec 64} {n : Nat}
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") {r : Nat} (hr : r < rD) {b : BitVec 64} {n : Nat}
     (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    ¬ σs.own (b + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
-      (∀ x ∈ a.taken, ¬ InRange x.1 x.2 (b + BitVec.ofNat 64 i)) ∧
-      ∀ x ∈ sc.blocks T, ¬ InRange x.1 x.2 (b + BitVec.ofNat 64 i) := by
+    StartByte σs T sc a m0 (b + BitVec.ofNat 64 i) := by
   have hrb' := hrb
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
-  have rod : ∀ {t : BitVec 64 × Nat}, t ∈ buildRod → Mapped m0.dmem t.1 t.2 → b = t.1 → n = t.2 →
-      ¬ σs.own (b + BitVec.ofNat 64 i) ∧ (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
-        (∀ x ∈ a.taken, ¬ InRange x.1 x.2 (b + BitVec.ofNat 64 i)) ∧
-        ∀ x ∈ sc.blocks T, ¬ InRange x.1 x.2 (b + BitVec.ofNat 64 i) := by
-    rintro t ht hmap rfl rfl
-    obtain ⟨-, -, -, hby⟩ := lab_rod h hS8 (List.mem_append_right _ ht) hmap
-    exact ⟨(hby i hi).1, hmap i hi, fun x hx hxq =>
-      taken_rod h hx (List.mem_append_right _ ht) hxq (inR _ hi), fun x hx hxq =>
-      h.scratchPre _ ⟨x, line_reg hx, hxq⟩ ⟨_, List.mem_append_right _ (List.mem_append_right _ ht), inR _ hi⟩⟩
-  rcases (show r < 19 ∨ r = 19 ∨ r = 20 ∨ r = 23 ∨ 25 ≤ r by omega) with hr19 | rfl | rfl | rfl | hr25
-  · have hreg := s1_regionOf hA (rest := [(83, 640), (87, 16), (98, 864), (99, 648), (165, 16), (173, 16 * nCols)])
-      (by rw [hAr]; exact rs3_eq) hAl hg hr19 hrb hi
+  rcases (show r < 19 ∨ r = 19 ∨ r = 20 by have : rs1.length = 19 := rfl; unfold rD rLcpi0 rPool at hr; omega) with
+    hr19 | rfl | rfl
+  · have hreg := s1_regionOf hA (rest := [(83, 640), (87, 16)] ++ rest)
+      (by rw [hAr, rsD, List.append_assoc]) hAl hg hr19 hrb hi
     obtain ⟨ho, hsome, -⟩ := b_off h hS8 hreg
     exact ⟨ho, hsome, fun x hx hxq => taken_s1 h hS8 hx hreg hxq, fun x hx hxq => by
       obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
       exact line_notB h (List.mem_range.mp hj) hxq hreg⟩
-  · rw [rs3_19, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+  · rw [show (rsD ++ rest)[19]? = some (83, 640) from rfl, Option.map_some, Option.some.injEq,
+      Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
     rw [h83]
     have hp : PoolMem pool wp T m0.dmem (pool + BitVec.ofNat 64 i) := .inl (inR _ hi)
@@ -180,19 +184,32 @@ theorem rs3_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     obtain ⟨-, hpool, -, -⟩ := h.2.2.2.2.1
     exact ⟨hown, hpool.pool.2.2.1 i hi, fun x hx hxq => taken_shared h hx (.inl hp) hxq,
       fun x hx hxq => hsc ⟨x, List.mem_append_left _ (line_reg hx), hxq⟩⟩
-  · rw [rs3_20, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
+  · rw [show (rsD ++ rest)[20]? = some (87, 16) from rfl, Option.map_some, Option.some.injEq,
+      Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
-        ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
-      List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-        (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))))
-    have ht : (addrOf ".LCPI325_0", nibbleReduceBytes.length) ∈ buildRod :=
-      List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
-        ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
-    exact rod ht (lcpi0_ok (σ := σs) h hS8).2.1 h87 rfl
+    rw [h87]
+    exact rod_start h hS8 lcpi0_rod (lcpi0_ok (σ := σs) h hS8).2.1 hi
+
+/-- **A byte of S3's regions but S2's blocks** (21, 22, 24): one of S1's, the pool's or a table's, a
+`StartByte`. -/
+theorem rs3_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st) (hAr : A.rs = rs3) (hAl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel)
+    (h83 : g 83 = pool) (h87 : g 87 = addrOf ".LCPI325_0") (h165 : g 165 = addrOf ".LCPI325_1")
+    {r : Nat} (hr : r ≠ 21 ∧ r ≠ 22 ∧ r ≠ 24) {b : BitVec 64} {n : Nat}
+    (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    StartByte σs T sc a m0 (b + BitVec.ofNat 64 i) := by
+  have hrb' := hrb
+  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hAr] at hrb'
+  rcases (show r < rD ∨ r = 23 ∨ 25 ≤ r by unfold rD rLcpi0 rPool; have : rs1.length = 19 := rfl; omega) with
+    hrD | rfl | hr25
+  · exact rsD_start h hS8 hA (rest := [(98, 864), (99, 648), (165, 16), (173, 16 * nCols)]) (by rw [hAr]; rfl) hAl hg
+      h83 h87 hrD hrb hi
   · rw [rs3_23, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb'
     obtain ⟨rfl, rfl⟩ := hrb'
-    exact rod lcpi1_rod (lcpi1_ok h hS8).2.1 h165 rfl
+    rw [h165]
+    exact rod_start h hS8 lcpi1_rod (lcpi1_ok h hS8).2.1 hi
   · rw [List.getElem?_eq_none (by rw [rs3_len]; omega)] at hrb'
     cases hrb'
 

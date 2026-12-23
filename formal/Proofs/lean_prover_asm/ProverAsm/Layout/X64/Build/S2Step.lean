@@ -1,17 +1,16 @@
 module
 
-public import ProverAsm.Layout.X64.Build.RunD
+public import ProverAsm.Layout.X64.Build.S4Free
 public import ProverAsm.Layout.X64.Build.S2Walks
-public import ProverAsm.Layout.X64.Build.D1Drain
+public import ProverAsm.Layout.X64.Build.D1End
 
 /-!
 # `split_stack` (S2): the stack's allocation
 
 S2 starts at `c339`, where D1 joins. From there the runtime along the fragment is any `R` that meets `RunOk` (`RunD`
-after D1's dispatch, `runD_ok`); D1 hands it over at `c339` (`D1Hand`, the D1 lane's). The facts along S2 (`PA`) are
-`PR`'s with more of the state `X` at the same runtime state.
+after D1's dispatch, `runD_ok`; D1 hands it over at `c339`, `c339_runD`). The facts along S2 (`PA`) are `PR`'s with more
+of the state `X` at the same runtime state.
 
-- `D1Hand`, `c339_of_D1`: D1's facts at `c339` (`PJ`) give `PR` with `RunD`;
 - `runA_walk`: a walk that writes the frame and `IN_TASK` keeps `R` and the blocks handed out;
 - `rsD_off`: a byte of the dispatch's regions is none of the runtime's and off the callees' stack;
 - `c339_step`: `w339` panics (`log_n_rows ≤ 5`), stops (`handle_error`), takes the dangling `q` (no slot) to `c574`,
@@ -40,12 +39,6 @@ def PA (R : RtState → MachineData → Prop) (X : (Nat → BitVec 64) → RtSta
     (T : Nat) (pool wp : BitVec 64) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PR (fun σ d => R σ d ∧ X g σ d) σs T pool wp k tb it m0 g d
-
-/-- **D1's hand-off at `c339`** (the D1 lane discharges it): after `drain`'s join the runtime along the fragment is
-`RunD` with no block given back. -/
-def D1Hand (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (k : Nat)
-    (tb it : BitVec 64) (m0 : MachineData) : Prop :=
-  ∀ g d, PJ rt σs T pool wp cell sc k tb it m0 g d → PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb it m0 g d
 
 end
 
@@ -81,13 +74,6 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState}
-
-/-- **D1's hand-off** at `c339`. -/
-theorem c339_of_D1 (hD1 : D1Hand rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0)
-    (hA : At2 k m0 8 Out H c339 (PJ rt σs T pool wp cell sc k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    At2 k m0 8 Out H c339
-      (PR (RunD rt σs T pool wp cell sc m0 []) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
-  { hA with p := hD1 g st.data hA.p }
 
 /-- **A walk of S2** that writes the frame and `IN_TASK` (`limA`) keeps `R` and the blocks handed out. -/
 theorem runA_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
@@ -141,6 +127,50 @@ theorem rsD_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     rw [h87]
     obtain ⟨-, hmap, -, hby⟩ := lcpi0_ok (σ := σs) h hS8
     exact ⟨hRO.notOwn hr (.inr (.inr ⟨_, lcpi0_rod, inR _ hi⟩)) (hmap i hi), below (hby i hi).2⟩
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- **A block handed out along the fragment, born at a cut** as its last region `p`: data memory, not wrapping,
+outer memory or unmapped at the start, and apart from the cut's other regions, each the dispatch's (a `StartByte`
+each byte) or another live block. -/
+theorem fresh2_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+    {g' : Nat → BitVec 64} {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) {x : BitVec 64 × Nat}
+    (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData} (hf : FreshB σs T sc [] σ m0 x d)
+    (hla : LiveApart σ d.dmem)
+    (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) →
+      (0 < n2 ∧ ∀ j < n2, StartByte σs T sc a m0 (b2 + BitVec.ofNat 64 j)) ∨ ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
+    Fresh2 m0 d (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) B g' p := by
+  obtain ⟨⟨hl, -, hmap, hnw, hsrc⟩, hpos, -⟩ := hf
+  refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) (fun i hi => ?_)
+  · rcases hreg r2 b2 n2 hne hb2 with ⟨hn2, hs⟩ | ⟨hl2, hne2⟩
+    · refine Classical.byContradiction fun hap => ?_
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+      obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+      obtain ⟨ho, hsome, -, hline⟩ := hs j hj
+      rw [← hj'] at ho hsome hline
+      rcases hsrc i hi with hown | hu | ⟨y, hy, hin⟩
+      · exact ho hown
+      · unfold Unm at hu
+        rw [Option.isNone_iff_eq_none.mp hu] at hsome
+        cases hsome
+      · rw [List.append_nil] at hy
+        exact hline y hy hin
+    · refine Classical.byContradiction fun hap => ?_
+      have hn2 := (hla.2.2 _ hl2).2.2.2.2.1
+      obtain ⟨q, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hpos hn2 hap
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+      obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
+      exact live_apart hla hl hl2 (Ne.symm hne2) (inR _ hi) (by rw [hj']; exact inR _ hj)
+  · rcases hsrc i hi with hown | hu | hin
+    · exact .inl (outB_own h hS8 hown)
+    · exact .inr (Option.isNone_iff_eq_none.mp hu)
+    · rw [List.append_nil] at hin
+      exact .inl (line_outB h (by rwa [List.append_nil]))
 
 end
 
