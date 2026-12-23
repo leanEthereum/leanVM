@@ -977,8 +977,18 @@ theorem build_pre :
       split <;> rfl,
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
-    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), by decide,
-    by decide⟩
+    by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)),
+    ⟨by decide, by decide, by decide, fun c p h ↦ by
+      change pls.getD c none = some p at h
+      rw [List.getD_eq_getElem?_getD] at h
+      rcases hc : pls[c]? with _ | x <;> rw [hc] at h
+      · cases h
+      · have hm := List.mem_of_getElem? hc
+        rw [show x = some p from h] at hm
+        simp [pls] at hm
+        rcases hm with rfl | rfl <;> decide⟩, fun i hi ↦ by
+      obtain rfl : i = 0 := by change i < 1 at hi; omega
+      decide⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
