@@ -2,6 +2,11 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsJob
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeState
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FreeCuts
+public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsCuts
+public import ProverAsm.Heavy
+public meta import ProverAsm.Heavy
 public import ProverAsm.Model.KeccakGkr.Open.Prove
 
 /-!
@@ -75,13 +80,13 @@ theorem Sym.eval_ghostOff [Kraken.Labels] {bad : Nat → Bool} {env env' : Env}
   | .un op w a, h => by
     simp only [Sym.ghostOff] at h
     simp only [Sym.eval, eval_ghostOff hv hr a h]
-  | .reg _, h => by simp [Sym.ghostOff] at h
-  | .load .., h => by simp [Sym.ghostOff] at h
-  | .loadx .., h => by simp [Sym.ghostOff] at h
-  | .retAddr, h => by simp [Sym.ghostOff] at h
-  | .vreg .., h => by simp [Sym.ghostOff] at h
-  | .tern .., h => by simp [Sym.ghostOff] at h
-  | .ite .., h => by simp [Sym.ghostOff] at h
+  | .reg _, h => Bool.noConfusion h
+  | .load .., h => Bool.noConfusion h
+  | .loadx .., h => Bool.noConfusion h
+  | .retAddr, h => Bool.noConfusion h
+  | .vreg .., h => Bool.noConfusion h
+  | .tern .., h => Bool.noConfusion h
+  | .ite .., h => Bool.noConfusion h
 
 theorem c1153_words : c1153.words.filter (fun w ↦
     !(decide (w ∈ c1018.words) && w.v.ghostOnly && w.v.ghostOff badS)) = nWords := by
@@ -107,10 +112,13 @@ public section
 
 variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64}
 
+omit [Kraken.Labels] in
 theorem gS_eq {j : Nat} (h : badS j = false) : gS c g j = g j := by
   simp only [gS, h, Bool.false_eq_true, ↓reduceIte]
 
+omit [Kraken.Labels] in
 theorem gS_81 : gS c g 81 = BitVec.ofNat 64 (nM c) := rfl
+omit [Kraken.Labels] in
 theorem gS_83 : gS c g 83 = BitVec.ofNat 64 (nM c) := rfl
 
 omit [Kraken.Labels] in
