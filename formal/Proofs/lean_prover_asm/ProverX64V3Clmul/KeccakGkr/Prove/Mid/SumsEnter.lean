@@ -151,6 +151,7 @@ theorem done_enter (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
 
 end
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.done_P1153
 #guard_axioms ProverX64V3Clmul.KeccakGkr.Prove.done_enter
 
 end ProverX64V3Clmul.KeccakGkr.Prove
