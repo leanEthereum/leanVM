@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Witness.Columns.Placed
 public import ProverAsm.Model.Witness.Columns.Equiv
+public import ProverAsm.Model.Witness.Columns.Windows
 import Common.Log2Ceil
 import ProverAsm.Model.Orch.LayoutFacts
 import ProverAsm.Heavy
@@ -24,7 +25,8 @@ column, `q_keccak` among them, has at most `2^mu` words.
 - `kappa_le_stackLog`, `shiftsFit_of_layoutOf`: `ShiftsFit`, each placed column and `KECCAK`'s height at most the
   stack's log-size;
 - `tableVars_of_layoutOf`: `TableVars`, each placed column of table `t` over `taus[t]` (`columnKappas`);
-- `buildPre_shape_of_layoutOf`: both, from `layout_of`'s `Ok` exit.
+- `carveOk_of_layoutOf`: `CarveOk`, `layoutOf`'s placements `split_stack`'s blocks laid end to end in the committed length;
+- `buildPre_shape_of_layoutOf`: the three, from `layout_of`'s `Ok` exit.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -165,12 +167,56 @@ theorem tableVars_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
           · cases h; rfl
     rw [hv, ← hkc, hks, layoutKappas, hc, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi]
 
+/-- **`layoutOf`'s stack's lanes** over its columns' log-sizes (`layoutKappas`): `placementsOf`'s. -/
+theorem layoutOf_lanes (logBc logMem : Nat) (rows : Vector Nat 6) :
+    (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.nLanes =
+      (placementsOf (layoutKappas logBc logMem rows)).2.2 := by
+  unfold layoutKappas ProverAsm.Model.Layout.layoutOf
+  simp only [ProverAsm.Model.Layout.stackedPlacementsRs_eq]
+
+/-- **`layoutOf`'s placements carve the stack** (`CarveOk`): they are `split_stack`'s
+blocks laid end to end (`splitStack_placed`), whose total fits in the committed length (`committed_bounds`). -/
+theorem carveOk_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
+    CarveOk (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := by
+  obtain ⟨hpl, hm⟩ := layoutOf_placements logBc logMem rows
+  have hn := layoutOf_lanes logBc logMem rows
+  set ks := layoutKappas logBc logMem rows with hks
+  have hP := placedTotal_le_stackLog ks
+  have h16 : 16 ≤ (placementsOf ks).2.1 := by
+    rw [placementsOf_eq]
+    exact Nat.le_max_left _ _
+  have hlanes : (placementsOf ks).2.2 = committedLanes (placedTotal ks) (placementsOf ks).2.1 := by
+    rw [placementsOf_eq]
+  obtain ⟨hfit, -⟩ := committed_bounds (placedTotal ks) _ (by omega) hP
+  rw [← hlanes] at hfit
+  let L : Layout := ⟨0, 0, [], [], [], [], (placementsOf ks).1, 0, 0, []⟩
+  have hst : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).placements =
+      ProverAsm.Model.Witness.Columns.stackedPlacements L := hpl
+  let qLen := (placementsOf ks).2.2 <<< ((placementsOf ks).2.1 - 6)
+  obtain ⟨wins, hsplit, -⟩ := ProverAsm.Model.Witness.Columns.splitStack_placed ks L rfl
+    ⟨Array.replicate qLen none, #[], #[]⟩ (by simpa using hfit)
+  unfold ProverAsm.Model.Witness.Columns.splitStack at hsplit
+  simp only [Array.size_replicate] at hsplit
+  refine ⟨qLen, ?_⟩
+  split at hsplit
+  · rename_i w r hr
+    refine ⟨(w, r), ?_, ?_⟩
+    · rw [hm, hn]
+      unfold ProverAsm.Model.Witness.Columns.committedLen
+      rw [ite_eq_left_of_eq_true _ _ (eq_true (show ProverAsm.Model.Witness.Columns.logBatch ≤ _ by
+        show 6 ≤ _; omega))]
+      rfl
+    · rw [hst]
+      exact hr
+  · cases hsplit
+
 /-- **`BuildPre`'s shape clauses from `layout_of`'s `Ok` exit**: the layout `layout_of` leaves (`loc.layoutRs m`). -/
 theorem buildPre_shape_of_layoutOf [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S : Nat}
     {σ : ProverAsm.Runtime.RtState} {loc : LayoutOfLoc} {m m' : MachineData}
-    (h : LayoutOfFragOk rt S σ loc m m') : ShiftsFit (loc.layoutRs m) ∧ TableVars (loc.layoutRs m) := by
+    (h : LayoutOfFragOk rt S σ loc m m') :
+    ShiftsFit (loc.layoutRs m) ∧ TableVars (loc.layoutRs m) ∧ CarveOk (loc.layoutRs m) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hmu⟩ := h
-  exact ⟨shiftsFit_of_layoutOf hmu, tableVars_of_layoutOf _ _ _⟩
+  exact ⟨shiftsFit_of_layoutOf hmu, tableVars_of_layoutOf _ _ _, carveOk_of_layoutOf _ _ _⟩
 
 end
 

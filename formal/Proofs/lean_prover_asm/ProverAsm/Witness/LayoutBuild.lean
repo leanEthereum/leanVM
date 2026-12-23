@@ -277,8 +277,9 @@ def fr1Ws : List Nat :=
   List.replicate 14 0 ++ [1] ++ List.replicate 9 0 ++ [ex.toNat] ++ List.replicate 279 0
 
 /-- The layout's 26 words: three empty `Vec<Block>`s, a `Vec<Option<Placement>>` of `N_COLUMNS = 210` at `pl`,
-then `mu`, `n_lanes`, the `taus` and the `rows`, all `0`. -/
-def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210] ++ List.replicate 14 0
+then `mu` `6` and `n_lanes` `16` (a committed length of `16`, the two placed columns' slots), the `taus` and the
+`rows`, all `0`. -/
+def layWs : List Nat := [0, 8, 0, 0, 8, 0, 0, 8, 0, 210, pl.toNat, 210, 6, 16] ++ List.replicate 12 0
 
 /-- The execution's 37 words: no page (the dangling `8`), the memory's length `1`; no unconstrained read (the
 dangling `4`); six empty tables of rows; one bytecode count at `bc`, `0`; `counts` `1`, past it; `cycles`,
@@ -664,7 +665,7 @@ theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!
 
 /-- The layout: no block, the placements `pls`, every height and row count `0`. -/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
-  ⟨[], [], [], pls, ⟨0, 0⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
+  ⟨[], [], [], pls, ⟨6, 16⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
 
 /-- The empty trace. -/
 def trace0 : ProverAsm.Model.Witness.Tables.Trace := ⟨#[], #[], #[], #[], #[], #[]⟩
@@ -976,6 +977,10 @@ theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
       decide
   rcases (pls_some h).1 with h0 | h0 <;> omega
 
+/-- `split_stack` carves the stack: columns `0` and `2` take slots `0` to `8` and `8` to `16` of the `16`. -/
+theorem carveOkB : CarveOk argsB.layout :=
+  ⟨16, _, rfl, by decide +kernel⟩
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -1002,7 +1007,7 @@ theorem build_pre :
     fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     fun p ⟨b, hb, _⟩ ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
     by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), shiftsFitB,
-    tableVarsB, fun p h ↦ by
+    tableVarsB, carveOkB, fun p h ↦ by
       change pls.getD 4 none = some p at h
       cases h.symm.trans (rfl : pls.getD 4 none = none), fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
