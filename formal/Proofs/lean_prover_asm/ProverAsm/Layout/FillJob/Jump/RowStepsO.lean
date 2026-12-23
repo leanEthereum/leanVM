@@ -287,12 +287,12 @@ theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
     have h := o_cC1
     simp only [Bool.and_eq_true] at h
     obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
-    have hkp : keepOk (mkσ [] cO cC1 wO.S1) = true := keepOk_of hkp0 (by decide)
+    have hkp : keepOk (mkσ edgeCap [] cO cC1 wO.S1) = true := keepOk_of hkp0 (by decide)
     have ek := fun x (hx : x ∈ [27, 33, 34, 113, 220, 225] ++ 17 :: keepG) =>
       gOf_svKeep hkp0 hx (c := cO) (kk := k) (g := g) (d := st.data)
     have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
     have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have e35 : gOf (mkσ [] cO cC1 wO.S1) (cO.envAt k g st.data) 35 = addrOf unwrittenCellLabel :=
+    have e35 : gOf (mkσ edgeCap [] cO cC1 wO.S1) (cO.envAt k g st.data) 35 = addrOf unwrittenCellLabel :=
       gOf_svIs hsv (x := 35) (e := .label unwrittenCellLabel) (by decide)
     obtain ⟨hznw, hzrd, hzld⟩ := zero_leaf hJ rowCut_cO hA hm hwf h22 e35 hge
     refine .done _ (.inr ⟨3, _, ?_, mu_lt_row (by decide) (.inr rfl) (by decide) (.inl (by decide))
@@ -340,12 +340,12 @@ theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
     have h := o_cC0
     simp only [Bool.and_eq_true] at h
     obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
-    have hkp : keepOk (mkσ [] cO cC0 wO.S2) = true := keepOk_of hkp0 (by decide)
+    have hkp : keepOk (mkσ edgeCap [] cO cC0 wO.S2) = true := keepOk_of hkp0 (by decide)
     have ek := fun x (hx : x ∈ [27, 33, 34, 100, 113, 220, 225] ++ 17 :: keepG) =>
       gOf_svKeep hkp0 hx (c := cO) (kk := k) (g := g) (d := st.data)
     have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
     have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have e35 : gOf (mkσ [] cO cC0 wO.S2) (cO.envAt k g st.data) 35 =
+    have e35 : gOf (mkσ edgeCap [] cO cC0 wO.S2) (cO.envAt k g st.data) 35 =
         pb + BitVec.ofNat 64 (8 * (J.cidx j 0 / 2 ^ 16)) :=
       (gOf_svIs hsv (x := 35) (e := .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16 ocS) (.lit 8)))
         (by decide)).trans (eval_key hpb (hidx hoc'))
@@ -422,12 +422,12 @@ theorem step_cC3 (hp : Placed code k) (hJ : Start J) : StepOk k J 5 := by
     have h := c3_cC5
     simp only [Bool.and_eq_true] at h
     obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
-    have hkp : keepOk (mkσ [] cC3 cC5 wC3.S0) = true := keepOk_of hkp0 (by decide)
+    have hkp : keepOk (mkσ edgeCap [] cC3 cC5 wC3.S0) = true := keepOk_of hkp0 (by decide)
     have ek := fun x (hx : x ∈ rowG ++ [200, 205, 206, 207, 208, 209, 228] ++ 17 :: keepG) =>
       gOf_svKeep hkp0 hx (c := cC3) (kk := k) (g := g) (d := st.data)
     have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
     have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have e35 : gOf (mkσ [] cC3 cC5 wC3.S0) (cC3.envAt k g st.data) 35 = addrOf unwrittenCellLabel :=
+    have e35 : gOf (mkσ edgeCap [] cC3 cC5 wC3.S0) (cC3.envAt k g st.data) 35 = addrOf unwrittenCellLabel :=
       gOf_svIs hsv (x := 35) (e := .label unwrittenCellLabel) (by decide)
     obtain ⟨hznw, hzrd, hzld⟩ := zero_leaf hJ rowCut_cC3 hA hm hwf h22 e35 hge
     refine .done _ (.inr ⟨7, _, ?_, mu_lt_row (by decide) (.inl (by decide)) (by decide) (.inl (by decide))
@@ -458,12 +458,12 @@ theorem step_cC3 (hp : Placed code k) (hJ : Start J) : StepOk k J 5 := by
     have h := c3_cC4
     simp only [Bool.and_eq_true] at h
     obtain ⟨⟨hsv, hkp0⟩, hwb⟩ := h
-    have hkp : keepOk (mkσ [] cC3 cC4 wC3.S1) = true := keepOk_of hkp0 (by decide)
+    have hkp : keepOk (mkσ edgeCap [] cC3 cC4 wC3.S1) = true := keepOk_of hkp0 (by decide)
     have ek := fun x (hx : x ∈ rowG ++ [200, 205, 206, 207, 208, 209, 228] ++ 17 :: keepG) =>
       gOf_svKeep hkp0 hx (c := cC3) (kk := k) (g := g) (d := st.data)
     have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
     have hk' : Kept J.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-    have e35 : gOf (mkσ [] cC3 cC4 wC3.S1) (cC3.envAt k g st.data) 35 =
+    have e35 : gOf (mkσ edgeCap [] cC3 cC4 wC3.S1) (cC3.envAt k g st.data) 35 =
         pb + BitVec.ofNat 64 (8 * (J.cidx j 2 / 2 ^ 16)) :=
       (gOf_svIs hsv (x := 35) (e := .bin .add .W64 (.load 6 8 8) (.bin .mul .W64 (hi16L ofS) (.lit 8)))
         (by decide)).trans (eval_key hpb hhi)
