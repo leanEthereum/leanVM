@@ -15,7 +15,8 @@ the head of the claim's first task, the task loop (`loop`, at the closure's site
 the pops and the return (`wExit`, `exit_step`), and from the closure's return (`Final`) the
 trampoline's postcondition (`post_of_final`): memory the sink's calls' effects up to `Same` but for
 the claim's frame (`ClaimPost`), the runtime's step (`RtStep`, the workers' scratches kept), the
-job's heap in place (`JobHeap`) and gaining only blocks the claim allocated (`HeapOld`).
+job's heap in place (`JobHeap`) and gaining only blocks the claim allocated (`HeapOld`), each block it
+leaves newly live in the heap or a line and the heap dropping none (`LiveInHeap`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.HandOver
@@ -236,10 +237,11 @@ theorem entry_step (h : x.Ok) (hp : Placed code k) :
 theorem post_of_final (h : x.Ok) {m' : MachineData} (hf : Final x m') :
     ∃ σ' lines', ClaimPost x.S (loopEff x.body) x.j.Same x.σ0 σ' x.T x.lines lines' x.c x.m0 m' ∧
       RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ' lines' x.m0 m' ∧
-      JobHeap σ' x.T x.tbs x.off lines' x.H m'.dmem ∧ HeapOld x.H x.σ0 x.m0 m' := by
+      JobHeap σ' x.T x.tbs x.off lines' x.H m'.dmem ∧ HeapOld x.H x.σ0 x.T x.lines lines' x.m0 m' ∧
+      LiveInHeap x.T x.H x.σ0 x.lines σ' lines' x.m0 m' := by
   obtain ⟨⟨G, σ', acc⟩, hsaved, hdf, hkeep⟩ := hf
-  obtain ⟨hrel, hst, hheap, hold⟩ := (h.loop x.m0.dmem).exit_post (mm := m') acc hkeep
-  exact ⟨σ', x.lines, ⟨hrel, hsaved, hdf⟩, hst, hheap, hold⟩
+  obtain ⟨hrel, hst, hheap, hold, hnl, hmono⟩ := (h.loop x.m0.dmem).exit_post (mm := m') acc hkeep
+  exact ⟨σ', x.lines, ⟨hrel, hsaved, hdf⟩, hst, hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl, hmono⟩
 
 end
 

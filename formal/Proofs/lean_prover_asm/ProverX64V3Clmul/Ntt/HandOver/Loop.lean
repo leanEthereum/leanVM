@@ -231,7 +231,8 @@ theorem gotApart_live {rt : Runtime} {σ : RtState} {d : DataMem} (hrt : RtAt rt
 /-- **What the loop did**, from what its exit keeps (`Exit.acc`, `Exit.keep`): memory the calls'
 effects up to `Same` but for `Stk` and the memory the runtime could change outside the blocks it
 handed out and still live; the runtime stepped (`RtStep`, the workers' scratches kept); the job's
-heap in place (`JobHeap`); its blocks the start's or new (`HeapOld`'s shape). -/
+heap in place (`JobHeap`); its blocks the start's or new (`HeapOld`'s shape); each block live and new since the
+start in the heap or a line (`NewLiveIn` with the heap as `extra`), and the start's heap kept. -/
 theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm : MachineData}
     (acc : Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ mm.dmem (x.E x.c.stop))
     (hkeep : ∀ p, x.Keep p → mm.dmem.get? p = x.m0.dmem.get? p) :
@@ -239,7 +240,8 @@ theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm 
       (RtMem x.σ0 x.T x.lines x.m0.dmem p ∧ ¬ NewLive x.σ0 σ x.T x.lines x.lines p))) ∧
     RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ x.lines x.m0 mm ∧
     JobHeap σ x.T x.tbs x.off x.lines x.H mm.dmem ∧
-    ∀ b ∈ x.H mm.dmem, b ∈ x.H x.m0.dmem ∨ b ∉ x.σ0.live := by
+    (∀ b ∈ x.H mm.dmem, b ∈ x.H x.m0.dmem ∨ b ∉ x.σ0.live) ∧
+    NewLiveIn x.σ0 σ x.T x.lines x.lines (x.H mm.dmem) ∧ ∀ b ∈ x.H x.m0.dmem, b ∈ x.H mm.dmem := by
   obtain ⟨d, hd, ho⟩ := acc.rel
   have hk : Kept x.m0.dmem mm.dmem := acc.kept
   have hso : SameOutside x.m0.dmem mm.dmem (fun p ↦ ¬ x.Keep p) := fun p hp' ↦ hkeep p (not_not.mp hp')
@@ -249,7 +251,8 @@ theorem Ctx.Ok.exit_post (h : x.Ok) {G : BitVec 64 → Prop} {σ : RtState} {mm 
       fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), acc.keeps, acc.own, acc.newMem⟩,
     fun b hb ↦ ⟨acc.heapLive b hb, fun p hin ↦ ⟨(live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1,
       gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩,
-    fun b hb ↦ (acc.heapOld b hb).elim .inl fun h' ↦ h'.elim .inr fun ⟨i, hi, he, hne⟩ ↦ absurd he (hne i hi)⟩
+    fun b hb ↦ (acc.heapOld b hb).elim .inl fun h' ↦ h'.elim .inr fun ⟨i, hi, he, hne⟩ ↦ absurd he (hne i hi),
+    fun b hb hn ↦ hn.elim (acc.newInH b hb) .inr, acc.heapMono⟩
   · exact ScratchAt.of_sameOutside (h.tls i hi).1 hk hso fun j hj _ hn ↦
       hn (.inr ⟨i, hi, inRange_add' hj⟩)
   · rcases acc.heapOld b hb with hbm | hbs | ⟨j, hj, he, hne⟩

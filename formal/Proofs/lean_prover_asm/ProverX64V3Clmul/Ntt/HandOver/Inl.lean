@@ -35,11 +35,13 @@ open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
 /-- **The hand-over's dispatch's facts** (`DispPost`'s `Val`) of a run of its `n` tasks from `m` to
 `m'`: memory on the job's bytes (`Jc`) the tasks' effects in order up to the sink's `Same`; the job's
 heap in place with the runtime at `σ'` and the workers' scratches holding `lines'`, gaining only
-blocks not live in `σ` (`HeapOld`, `JobSpecIn`'s). -/
-def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (σ : RtState) (_lines : Nat → BitVec 64 × Nat) (σ' : RtState)
+blocks not live in `σ` or old lines given up (`HeapOld`, `JobSpecInLive`'s), each block newly live in the
+heap or a line and the heap dropping none (`LiveInHeap`, as a claim of `HandOverSpec`). -/
+def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∃ d, a.j.Same d (loopEff a.body ⟨0, n, 0⟩ m.dmem) ∧ ∀ q, a.Jc q → m'.dmem.get? q = d.get? q) ∧
-    JobHeap σ' a.T a.tbs a.off lines' a.H m'.dmem ∧ HeapOld a.H σ m m'
+    JobHeap σ' a.T a.tbs a.off lines' a.H m'.dmem ∧ HeapOld a.H σ a.T lines lines' m m' ∧
+    LiveInHeap a.T a.H σ lines σ' lines' m m'
 
 /-- **The job's facts at the hand-over's dispatch's head** `d`, the context `c`, the runtime at `σc`
 with the lines `lines`, `n` tasks, the output's bytes `Bf`: the job's runtime and workers `c`'s, its
@@ -295,7 +297,8 @@ variable [Host] {k : Nat}
 theorem hoVal_zero {a : HoArgs} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
     {Bf : BitVec 64 → Prop} {d : MachineData} (hj : HoJobAt a c σc lines 0 Bf d) :
     hoVal a 0 σc lines σc lines d d := by
-  exact ⟨⟨d.dmem, hj.composes.refl _, fun _ _ ↦ rfl⟩, hj.heap, fun _ hb ↦ .inl hb⟩
+  exact ⟨⟨d.dmem, hj.composes.refl _, fun _ _ ↦ rfl⟩, hj.heap, fun _ hb ↦ .inl hb,
+    fun b hb hn ↦ .inr (hn.resolve_left fun h ↦ h hb), fun _ hb ↦ hb⟩
 
 /-- **The hand-over's dispatch's inline path meets `HoInlSpec`.** -/
 theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoArgs}
@@ -431,7 +434,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     rcases h2 with hs2 | ⟨hpc2, hex⟩
     · exact .done _ (.inl hs2)
     obtain ⟨⟨G, σ', acc⟩, hrsp2, hsv2, hfr2, hkeep2, hwr2, hdf2⟩ := hex
-    obtain ⟨⟨dd, hdd, hso⟩, hst, hheap, hold⟩ := hok.exit_post acc hkeep2
+    obtain ⟨⟨dd, hdd, hso⟩, hst, hheap, hold, hnl, hmono⟩ := hok.exit_post acc hkeep2
     have hk2 : Kept s1.data.dmem s2.data.dmem := acc.kept
     -- The frame from the kit's `16` is the loop head's.
     have frame2 : ∀ {o : Nat}, 16 ≤ o → o < 640 →
@@ -526,7 +529,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
             exact not_isNone_of_isSome hmap h1
           · exact hoff.2.2 i hi' (.inr hin)
       · rw [hj.T, hj.tbs, hj.off]
-        exact ⟨hheap, hold⟩
+        exact ⟨hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl, hmono⟩
     exact done_of (m := s1.data) (m' := s2.data) (S := c.S + 8) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
       hk1 (fun q hq ↦ by rw [hd1]; exact hi.keep.same q hq) (fun q hq hin ↦ by rw [hd1]; exact hi.keep.frame q hq hin)
       hst hk2
