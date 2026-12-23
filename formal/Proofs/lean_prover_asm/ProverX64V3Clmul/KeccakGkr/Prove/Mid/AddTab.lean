@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Steps
 From `c1598` to `c1610` the cuts carry the reduction table `.LCPI220_0` as their region `8`
 (`tableE`: ghost `93`, `16` bytes, read-only, `16`-aligned), over the entry's eight regions.
 
-- `regions_pre`: a cut whose first eight regions are the entry's, labels the entry's, has the
+- `regions_preTab`: a cut whose first eight regions are the entry's, labels the entry's, has the
   entry's regions there;
 - `tab_apart`: the table is apart from the entry's writable regions (frame, opening, transcript):
   its bytes are read bytes;
@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **A cut over the entry's first eight regions** (and the entry's labels) has the entry's regions
 there. -/
-theorem regions_pre {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+theorem regions_preTab {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
     (hl : A.labels = entryC.labels) {r : Nat} (hr : r < 8) :
@@ -148,7 +148,7 @@ theorem edge_stepTab (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) �
     gOf_keep fun q hq h ↦ by have := hσ q hq; omega
   have hsmall : ∀ p ∈ rs0, p.1 ≤ 20 := by rw [rs0_eq]; decide
   have hpre : ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]? := fun r hr ↦ by
-    rw [← regions_pre hA hAp hAl hr, Cut.regions_get, Cut.regions_get, hAp r hr, hrs,
+    rw [← regions_preTab hA hAp hAl hr, Cut.regions_get, Cut.regions_get, hAp r hr, hrs,
       List.getElem?_append_left (by rw [rs0_eq]; simp; omega)]
     cases h : rs0[r]? with
     | none => rfl

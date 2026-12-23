@@ -80,10 +80,6 @@ theorem AgreeOn.of_get {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     AgreeOn d d' a n := h
 
-/-- Agreement through an intermediate memory. -/
-theorem AgreeOn.trans {d'' : DataMem} {a : BitVec 64} {n : Nat} (h1 : AgreeOn d d' a n)
-    (h2 : AgreeOn d' d'' a n) : AgreeOn d d'' a n := fun i hi ↦ (h2 i hi).trans (h1 i hi)
-
 /-- Agreement on each block. -/
 theorem AgreeBl.of_forall {bl : List Region} (h : ∀ b ∈ bl, AgreeOn d d' b.1 b.2) :
     AgreeBl bl d d' := h

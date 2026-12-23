@@ -102,7 +102,7 @@ theorem base3 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
     (hl : A.labels = entryC.labels) :
     (A.envAt k g st.data).regions[3]? = some (reg c.m0 .rdx, 288) := by
-  have h := regions_pre hA hrs hl (r := 3) (by decide)
+  have h := regions_preTab hA hrs hl (r := 3) (by decide)
   rw [entry_regions] at h
   exact h
 
@@ -116,7 +116,7 @@ theorem regByteTab (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pro
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hin
   have hrs' : ∀ r < 8, A.rs[r]? = rs0[r]? := fun r hr ↦ by rw [hrs]; exact tabRs_pre r hr
   by_cases h8 : r < 8
-  · rw [show (A.envAt k g st.data).regions = A.regions g from rfl, regions_pre hA hrs' hl h8] at hr
+  · rw [show (A.envAt k g st.data).regions = A.regions g from rfl, regions_preTab hA hrs' hl h8] at hr
     obtain ⟨-, hmap, hno⟩ := he.regions_clean hr
     exact ⟨hno i hi, hmap i hi⟩
   · rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs,
