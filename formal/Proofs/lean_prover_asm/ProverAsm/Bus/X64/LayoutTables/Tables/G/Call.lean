@@ -124,18 +124,20 @@ theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2
 
 /-! ## A leaf -/
 
-/-- **G's facts across a leaf** that writes the frame and the blocks it is filling (`pad`), and leaves the
-records' frame bytes alone. -/
-theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
-    {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+/-- **G's facts across a leaf, the records rebuilt** (`hT`): a leaf that writes the frame and the blocks it is
+filling (`pad`) leaves the records' blocks alone; from the records `r` at the cut and that agreement, `hT` gives the
+records `r'` after the leaf, the blocks being filled `pad'`, the same blocks in all. -/
+theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+    {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hlim : ∀ {a}, InLim (c.envAt k g st.data) lim a →
       InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
-    (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072) :
-    GFacts rt σ0 m0 n r pad g d1 := by
-  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := hA.p
-  have hb0 := frame_region (d := st.data) hA hc
+    (hpad : PadOk pad') (hcG : r'.cl = r.cl)
+    (hT : ∀ s, GAt r st.data.dmem (fr0 m0) s → Agree st.data.dmem d1.dmem (s.blocks r) →
+      ∃ s', GAt r' d1.dmem (fr0 m0) s' ∧ (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) :
+    GFacts rt σ0 m0 n r' pad' g d1 := by
+  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hA.p
   have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
   have hs1 := hm.sameOutside_within hA.wf hw
   have hpw := live_pairwise hrt hperm
@@ -154,13 +156,31 @@ theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
       have hp := List.pairwise_append.mp hpw
       exact apart_ne (hp.2.2 x hx y hy) (hnw x (List.mem_append_left _ hx))
         (hnw y (List.mem_append_right _ hy)) hxa hya
-  refine ⟨⟨hm.df.trans hdf, hP, σ, s, RtOk.write hrt hs1 hk1 fun a ha => ?_, hperm,
-    fun x hx => (hnb x hx).kept hk1, hat.move (fun p hp => hs1 p fun h => hmiss h (by
-      obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)) fun q hq => ?_⟩, hpad⟩
-  · rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
-    · exact ⟨hm'.not_own hrt, hg⟩
-    · exact safe_live hrt (hperm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx))) hxa
-  · exact untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)
+  obtain ⟨s', hat', hp⟩ := hT s hat fun p hp => hs1 p fun h => hmiss h (by
+    obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)
+  have hall : (pad' ++ (g 22, 624) :: s'.blocks r').Perm (pad ++ (g 22, 624) :: s.blocks r) :=
+    List.perm_iff_count.mpr fun a => by
+      have := hp.count_eq a
+      simp only [List.count_append, List.count_cons] at this ⊢
+      omega
+  refine ⟨⟨hm.df.trans hdf, hcG ▸ hP, σ, s', RtOk.write hrt hs1 hk1 fun a ha => ?_,
+    hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩, hpad⟩
+  rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
+  · exact ⟨hm'.not_own hrt, hg⟩
+  · exact safe_live hrt (hperm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx))) hxa
+
+/-- **G's facts across a leaf** that writes the frame and the blocks it is filling (`pad`), and leaves the
+records' frame bytes alone. -/
+theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+    {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
+    (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hlim : ∀ {a}, InLim (c.envAt k g st.data) lim a →
+      InLim (c.envAt k g st.data) [(0, 0, 2064)] a ∨ InRegions pad a)
+    (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072) :
+    GFacts rt σ0 m0 n r pad g d1 :=
+  GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.move hag fun q hq =>
+    untouched_same hm (frame_region hA hc) (hrec2 q hq) (List.all_eq_true.mp hun q hq), .refl _⟩
 
 /-! ## Read-only tables -/
 

@@ -149,6 +149,11 @@ def leafW (r key n : Nat) : List Write :=
 /-- A one-entry `Form`'s 24 bytes at the frame's `o`: the root (the leaf, region `leaf`), height `0`, length `1`. -/
 def formW (o leaf : Nat) : List Write := [⟨0, o, 8, .ptr leaf 0⟩, ⟨0, o + 8, 8, .lit 0⟩, ⟨0, o + 16, 8, .lit 1⟩]
 
+/-- A one-entry `Form`'s 24 bytes at offset `o` of region `rf`: the root (the leaf, region `leaf`), height `0`,
+length `1`. -/
+def formWr (rf o leaf : Nat) : List Write :=
+  [⟨rf, o, 8, .ptr leaf 0⟩, ⟨rf, o + 8, 8, .lit 0⟩, ⟨rf, o + 16, 8, .lit 1⟩]
+
 /-- After `prod(b, pc, 1)` into the frame's 408, `prod(b, v_pc, 0)` a record at the frame's 200 (its two blocks no
 longer regions); `<Form as Add>::add` returns to 2973. -/
 def gP : Cut2 := cutG 2969 regs9 jumpW (ret := 2973)

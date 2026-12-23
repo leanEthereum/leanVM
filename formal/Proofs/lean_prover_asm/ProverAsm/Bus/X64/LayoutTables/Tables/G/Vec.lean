@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.LayoutTables.ContractBuild
 
 A `Vec<Form>` the code fills in a block of its own becomes a record of G once its header is on the frame: the blocks
 the code was filling, and the forms' records it took, regrouped (`GFacts.regroup`). A form record copied word by
-word, its height word `0` at both, holds the same form at its copy (`FormAt.copy`). A `constant(E::ZERO)` built
+word, its height word `0` at both, holds the same form at its copy (`FormAt.copyTo`). A `constant(E::ZERO)` built
 inline is a leaf with the empty key (`inline_const`). `flushesArgs_of` states what the builders `bytecode`,
 `memory_cols` and the others need of their caller's `Flushes` and frame.
 -/
@@ -30,26 +30,22 @@ def constW (r : Nat) (l : Nat × Nat × Nat := (0, 0, 0)) : List Write :=
   [⟨r, 0, 8, .lit 0⟩, ⟨r, 8, 8, .lit 0⟩, ⟨r, 16, 8, .lit 8⟩, ⟨r, 24, 8, .lit 0⟩, ⟨r, 272, 8, .lit l.1⟩,
     ⟨r, 280, 8, .lit l.2.1⟩, ⟨r, 288, 8, .lit l.2.2⟩]
 
-/-- A one-entry `Form`'s 24 bytes at offset `o` of region `rf`: the root (the leaf, region `leaf`), height `0`,
-length `1`. -/
-def formWr (rf o leaf : Nat) : List Write :=
-  [⟨rf, o, 8, .ptr leaf 0⟩, ⟨rf, o + 8, 8, .lit 0⟩, ⟨rf, o + 16, 8, .lit 1⟩]
-
 /-- The tree of a `constant(v)` leaf at `a` (`E::ZERO` by default). -/
 def constNode (a : BitVec 64) (v : E := 0) : Node := .mk a [(⟨0, 8⟩, [], v)] []
 
 theorem constNode_blocks (a : BitVec 64) (v : E := 0) : formBlocks (some (constNode a v)) = [(a, 544)] := by
   simp [formBlocks, constNode, Node.blocks, Node.size, Buf.block]
 
-/-- **A form record copied**: its root and its length copied, its height `0` at both. -/
-theorem FormAt.copy {d : DataMem} {a a' : BitVec 64} {f : FormRs} {t : Option Node} (h : FormAt d a f t)
-    (h8 : UsizeAt d (off a 8) 0) (h0 : Same d d a a' 8) (h16 : Same d d (off a 16) (off a' 16) 8)
-    (h8' : UsizeAt d (off a' 8) 0) : FormAt d a' f t := by
+/-- **A form record copied into another memory**: its root and its length copied, its height `0` at both, its
+tree's blocks agreeing. -/
+theorem FormAt.copyTo {d d' : DataMem} {a a' : BitVec 64} {f : FormRs} {t : Option Node} (h : FormAt d a f t)
+    (h8 : UsizeAt d (off a 8) 0) (h0 : Same d d' a a' 8) (h16 : Same d d' (off a 16) (off a' 16) 8)
+    (h8' : UsizeAt d' (off a' 8) 0) (hb : Agree d d' (formBlocks t)) : FormAt d' a' f t := by
   rcases t with _ | n
   · exact ⟨UsizeAt.move h.1 h0, UsizeAt.move h.2.1 h16, h.2.2⟩
   · obtain ⟨hh, hr, hh8, hl, hn, he⟩ := h
     obtain rfl : hh = 0 := UsizeAt.unique hh8 h8
-    exact ⟨0, UsizeAt.move hr h0, h8', UsizeAt.move hl h16, hn, he⟩
+    exact ⟨0, UsizeAt.move hr h0, h8', UsizeAt.move hl h16, NodeAt.agree _ hn hb, he⟩
 
 /-- A `Vec<Vec<Form>>`'s rows' headers are data memory. -/
 theorem FormssAt.mapped {d : DataMem} {a : BitVec 64} {fss : List (List FormRs)} {s : FormssShape}
