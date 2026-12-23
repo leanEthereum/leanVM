@@ -110,12 +110,16 @@ theorem gPowBlocks_live {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d) 
     exact hl
 
 /-- **`TABLES`' buffers are apart from what the live blocks are apart from**: a `BuildPre` producer with `TABLES`
-built takes the stack and the regions `R` off the live heap blocks. -/
-theorem gPowBlocks_apart_of_live {σ : RtState} {m : MachineData} {S : Nat} {R : List (BitVec 64 × Nat)}
+built takes the stack, the regions `R` and the scratches' regions `C` (their cells, and their lines: live blocks
+that are no buffer of `TABLES`, so apart from them by `LiveDisjoint`) off its buffers. -/
+theorem gPowBlocks_apart_of_live {σ : RtState} {m : MachineData} {S : Nat} {R C : List (BitVec 64 × Nat)}
     (h : GPowTablesAt σ m.dmem) (hst : ∀ b ∈ σ.live, OffStack m S b.1 b.2)
-    (hR : ∀ p, (∃ b ∈ σ.live, InRange b.1 b.2 p) → ¬ InRegions R p) :
-    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) R :=
-  ⟨fun b hb ↦ hst b (gPowBlocks_live h.2 b hb), fun p ⟨b, hb, hin⟩ ↦ hR p ⟨b, gPowBlocks_live h.2 b hb, hin⟩⟩
+    (hR : ∀ p, (∃ b ∈ σ.live, InRange b.1 b.2 p) → ¬ InRegions R p)
+    (hC : ∀ b ∈ gPowBlocks m.dmem, ∀ p, InRange b.1 b.2 p → ¬ InRegions C p) :
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) R ∧
+      RegionsApart C (gPowBlocks m.dmem) :=
+  ⟨fun b hb ↦ hst b (gPowBlocks_live h.2 b hb), fun p ⟨b, hb, hin⟩ ↦ hR p ⟨b, gPowBlocks_live h.2 b hb, hin⟩,
+    fun p hc ⟨b, hb, hin⟩ ↦ hC b hb p hin hc⟩
 
 /-- **`GPowTablesMem` reads `TABLES`' 56 bytes and its buffers.** -/
 theorem gPowTablesMem_agree {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d)
