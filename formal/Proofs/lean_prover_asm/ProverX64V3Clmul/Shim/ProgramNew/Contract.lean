@@ -20,9 +20,11 @@ into blocks (a `BTreeMap<u64, Vec<u16>>` per block, collected and sorted by `dri
   live), the result is `programNewE prog`: its failure as the niche `-1` and `BytecodeShape` (`24`),
   the compiled program dropped (`cbl` given back); or the program, its first 124 bytes the compiled
   program's, the rest the stacked bytecode (`StackedAt`) with the blocks `nbl` it adds
-  (`stackedBlocks`), handed out by the call. An allocation failure stops the run (`SpecOrAlloc`).
+  (`stackedBlocks`), handed out by the call. The run may also stop (`SpecOrStop`: an allocation
+  failure, or a stop of `TABLES`' initializer, whose contract `GPowInitSpec` is a `SpecOrStop`).
   `g_pow`'s `TABLES` may be built on the way (`GPowTablesAt` before and after).
-* `GPowSpec`: `g_pow(e)` returns `(g^e).lane` (`Model.Shim.gPowWord`), building `TABLES` if needed.
+* `GPowSpec`: `g_pow(e)` returns `(g^e).lane` (`Model.Shim.gPowWord`), building `TABLES` if needed,
+  or stops (`SpecOrStop`, as its initializer's contract).
 * `KeccakHashSpec`: `keccak_hash(out, data, len)` writes Keccak-256 of the `len` bytes at `data`.
 * `DriftsortBcSpec`: `driftsort_main` on a slice of `(K, Vec<u16>)` (32 bytes) by its `Vec`'s length:
   the slice ends a permutation of itself.
@@ -84,11 +86,13 @@ def ConstsOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
     RegionsApart (tableRegions ts) rs ∧ ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
 /-- `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the stack, apart from the runtime's GOT
-slots and from the regions `rs`; its initializer's vtable holding the closure, its slot off the
+slots, from the regions `rs` and from every live block (its buffers among them); its initializer's
+vtable holding the closure, its slot off the
 stack. -/
 def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
   GPowTablesAt σ m.dmem ∧ OffStack m S tablesRegion.1 56 ∧ GotApart tablesRegion.1 56 ∧
-    RegionsApart [tablesRegion] rs ∧ GPowInitVtableAt m.dmem ∧
+    RegionsApart [tablesRegion] rs ∧ (∀ b ∈ σ.live, Apart b.1 b.2 tablesRegion.1 56) ∧
+    GPowInitVtableAt m.dmem ∧
     OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
 
 /-- The blocks live at `σ'` but not at `σ` are among `bl` or `TABLES`' buffers. -/
@@ -98,7 +102,8 @@ def NewLiveIn (σ σ' : RtState) (d' : DataMem) (bl : List HeapBlock) : Prop :=
 /-! ## `Program::new` -/
 
 /-- `Program::new(out, compiled)`'s precondition (RDI, RSI), the runtime at `σ`: the runtime's, the
-direction flag clear; RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `hints`
+direction flag clear, RSP `8` modulo `16`, the stack off the live blocks (`TABLES`' buffers among
+them); RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `hints`
 (`CompiledAt`, read through the restriction to its blocks `cbl`, `compiledBlocks`), `cbl` live and
 pairwise distinct; the slot, the compiled program and `cbl` data memory, apart from the runtime's
 memory, the call's stack, the GOT slots and each other; `TABLES` and the callees' constants. -/
@@ -106,7 +111,8 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
   let objs := [(res, 216), (cp, 128)] ++ cbl
-  RtPre rt S σ m ∧ m.df = false ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ cbs.length = 128 ∧ BytesAt m.dmem cp cbs ∧
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
@@ -145,7 +151,7 @@ end
 /-- **`Program::new`'s contract**, with `S` bytes of stack, for every runtime state, compiled
 program and its blocks. -/
 def ProgramNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ cbs prog hints cbl, SpecOrAlloc (Kraken.label! programNewLabel)
+  ∀ σ cbs prog hints cbl, SpecOrStop (Kraken.label! programNewLabel)
     (ProgramNewPre rt S σ cbs prog hints cbl) (ProgramNewPost rt S σ cbs prog cbl)
 
 /-! ## `g_pow` -/
@@ -154,9 +160,11 @@ section
 variable [Kraken.Labels]
 
 /-- `g_pow(e)`'s precondition (EDI `e`): the runtime's, the direction flag clear, RSP `8` modulo
-`16`; `TABLES` and `clmul`'s constants. -/
+`16`, the stack off the live blocks (it reads `TABLES`' buffers); `TABLES` and `clmul`'s
+constants. -/
 def GPowPre (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ (reg m .rdi).toNat % 2 ^ 32 = e ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    StackOffLive σ (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ (reg m .rdi).toNat % 2 ^ 32 = e ∧
     TablesOk σ m S [] ∧ ConstsOk σ m S [tablesRegion]
 
 /-- `g_pow`'s return: RAX `g^e`'s word; memory changed only in `TABLES` (`RtPostW`), built
@@ -172,7 +180,7 @@ end
 
 /-- **`g_pow`'s contract.** -/
 def GPowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ e, Spec (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
+  ∀ σ e, SpecOrStop (Kraken.label! gPowLabel) (GPowPre rt S σ e) (GPowPost rt S σ e)
 
 /-! ## `keccak_hash` -/
 
