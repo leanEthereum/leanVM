@@ -28,7 +28,7 @@ Run from `formal/Proofs/lean_vm`.
 
 Nothing written is trusted: the placement is a proposal, and a wrong one fails a check. `--check` writes nothing and
 fails when a file is stale. `--index` prints the data module of each function. `--one J` writes `One{J}.lean`, every
-check of function `J`, in place of the fields' modules.
+check of function `J`, in place of the fields' modules, the completeness check without running it first.
 -/
 
 open LeanVM.Semantics LeanVM.Core LeanVM.Compiler LeanVM.Guest.Compiled.GuestInput LeanVM.Cli
@@ -285,7 +285,7 @@ def files (P : List TracedFn) (one : Option Nat := none) :
   let rows := (packBy maxRows (·.values) fs.toList).zipIdx
   out := out ++ rows.map fun (l, k) => rowsFile dataOf k l
   let rowOf := importOf (rows.map fun (l, k) => (s!"Rows{k}", l.map (·.j)))
-  let fields := [soundField loops sigs tables.shared, completeField loops tables.shared,
+  let fields := [soundField loops sigs tables.shared, completeField loops tables.shared one.isNone,
     layoutField, modedField]
   out := out.push (offsetsFile fs.toList)
   let ap := apartFiles fs.toList dataOf

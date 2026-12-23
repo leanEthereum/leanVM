@@ -49,7 +49,7 @@ def soundField (loops : Loops) (sigs : FMap (Nat × Nat)) (shared : List (List F
 
 /-! ## Completeness -/
 
-def completeField (loops : Loops) (shared : List (List FnId × Nat)) : Field where
+def completeField (loops : Loops) (shared : List (List FnId × Nat)) (run : Bool) : Field where
   name := "complete"
   tag := "Complete"
   pred := "CompleteE"
@@ -57,7 +57,7 @@ def completeField (loops : Loops) (shared : List (List FnId × Nat)) : Field whe
   imports := fieldImports ++ ["meta import LeanVM.Guest.DataLit", natLit]
   opens := fieldOpens ++ " LeanVM.Compiler.Complete"
   budget := 8000
-  chunks := completeChunks loops shared
+  chunks := completeChunks loops shared run
 
 /-! ## The other fields -/
 

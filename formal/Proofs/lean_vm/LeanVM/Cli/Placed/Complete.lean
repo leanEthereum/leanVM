@@ -373,14 +373,17 @@ def tmpsApartText (j : Nat) : String := s!"theorem ta{j} : Complete.tmpsApartB t
 def inPieces (s : String) : String :=
   "namespace Pieces\n\nopen LeanVM.Core.Memory LeanVM.Compiler.CheckC\n\n" ++ s ++ "end Pieces\n\n"
 
+/-- What the check of the function `f` is given (`Complete.givenOf`). -/
+def givenOf (loops : Loops) (shared : List (List FnId × Nat)) (f : FnData) (t : Tabs) : Given :=
+  ⟨f.tab, t, fun i => (loops[i]?).any (·.registered), shared,
+    (constsOf loops f.tf.core.id).map fun y => (y.1, limbsOf y.2)⟩
+
 /-- The completeness checks of the function `f`, in pieces. -/
 def completePieces (loops : Loops) (shared : List (List FnId × Nat)) (f : FnData) (t : Tabs) :
     Except String (List Chunk) := do
   let j := f.j
   let fn := f.tf.core
-  let G : Given := ⟨f.tab, t, fun i => (loops[i]?).any (·.registered), shared,
-    (constsOf loops fn.id).map fun y => (y.1, limbsOf y.2)⟩
-  let c : PieceCtx := ⟨j, f.parts, envOf G fn f.pf.fn⟩
+  let c : PieceCtx := ⟨j, f.parts, envOf (givenOf loops shared f t) fn f.pf.fn⟩
   let e := c.e
   let some W := tmpSet e (Stmt.tmpsList fn.body) header | throw "temporaries"
   let some s := initC e fn.params W | throw "parameters"
@@ -408,13 +411,18 @@ def completePieces (loops : Loops) (shared : List (List FnId × Nat)) (f : FnDat
         Complete.cplChecked_of ta{j} (by kernel_rfl) Pieces.ck{j}\n\n",
       true⟩]
 
-/-- The completeness checks of the function `f`. -/
-def completeChunks (loops : Loops) (shared : List (List FnId × Nat)) (f : FnData) : Except String (List Chunk) :=
+/-- The completeness checks of the function `f`, run first under `run`. -/
+def completeChunks (loops : Loops) (shared : List (List FnId × Nat)) (run : Bool) (f : FnData) :
+    Except String (List Chunk) :=
   let j := f.j
   let t := tabsOf loops f
   if maxWhole < f.size then completePieces loops shared f t else
+  if run && !checkC (givenOf loops shared f t) f.tf.core f.pf.fn then
+    .error s!"{f.name}: the completeness check of function {j}: `--one {j}` writes it, for explain-check.py" else
   .ok [⟨j, f.size, tmpsApartText j ++ pTabs j t ++
+    s!"kernel_rfl ck{j} : CheckC.checkC (givenOf loopsG (tablesEnd outsG) tf{j}.core.id tab{j} tD{j}) \
+        tf{j}.core pf{j}.fn = true\n\n" ++
     s!"theorem complete{j} : CompleteE ⟨{j}, tf{j}, pf{j}⟩ :=\n  \
-      cplChecked_of_check (tf := tf{j}) (pf := pf{j}) (tb := tD{j}) ta{j} rfl (by kernel_rfl)\n\n", true⟩]
+      cplChecked_of_check (tf := tf{j}) (pf := pf{j}) (tb := tD{j}) ta{j} rfl ck{j}\n\n", true⟩]
 
 end GuestPlaced

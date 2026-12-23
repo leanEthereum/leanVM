@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Where a generated `decide +kernel` check fails: which function, which walk element (offset, position, item)
+"""Where a generated `decide +kernel` or `kernel_rfl` check fails: which function, which walk element (offset, position, item)
 and which test, with its operands' values.
 
     python3 -I ../../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
 
 Run from the module's project (`formal/Proofs/lean_vm`), its imports built (a failed `lake build` leaves them so).
 MODULE is a module name (`LeanVM.Guest.CoreMode.GenHL.«P45».Heap0`) or its file. Without THEOREM every
-`decide +kernel` theorem of the module is explained; with them (short names, as `piece0`, or the end of a
+check of the module is explained; with them (short names, as `piece0`, or the end of a
 full name, as `«f».HeapLoc.items_ok0`), only those.
 
 The script copies the module outside the build (`.lake/explain/`, outside the module system, so it sees every
@@ -32,7 +32,7 @@ ENGINE = os.path.join(TOOLS, 'ExplainCheck.lean')
 # ## Reading the module
 
 THM = re.compile(r'^(?:/--(?:(?!-/).)*-/\n)?(?:@\[[^\]]*\]\s*)?(?:private\s+|public\s+)?theorem\s+(\S+)\s*:\s*((?:(?!:=).)*?)\s*:=\s*by\s*'
-                 r'decide \+kernel[ \t]*$', re.M | re.S)
+                 r'(?:decide \+kernel|kernel_rfl)[ \t]*$|^kernel_rfl\s+(\S+)\s*:\s*(.*?)(?=\n\n|\Z)', re.M | re.S)
 ANY_THM = re.compile(r'^(?:/--(?:(?!-/).)*-/\n)?(?:@\[[^\]]*\]\s*)?(?:private\s+|public\s+)?(?:theorem|lemma)\s.*?(?=^\S|\Z)',
                      re.M | re.S)
 CHECK_MACROS = re.compile(r'^alloc_chk%.*$', re.M)
@@ -68,7 +68,7 @@ def script(text, chosen):
     found = []
 
     def thm(mm):
-        name, stmt = mm.group(1), mm.group(2)
+        name, stmt = mm.group(1) or mm.group(3), mm.group(2) or mm.group(4)
         full = (namespaces_at(text, mm.start() + len(head)) + '.' + name).replace('«', '').replace('»', '')
         if chosen and not any(full.endswith(c.replace('«', '').replace('»', '')) for c in chosen):
             return ''
@@ -179,7 +179,7 @@ def main():
     text = open(path, encoding='utf-8').read()
     src, found = script(text, chosen)
     if not found:
-        sys.exit(f'{path}: no `decide +kernel` theorem matched')
+        sys.exit(f'{path}: no `decide +kernel` or `kernel_rfl` check matched')
     os.makedirs('.lake/explain', exist_ok=True)
     out = os.path.join('.lake/explain', os.path.basename(path)[:-5].replace('«', '').replace('»', '') + 'Explain.lean')
     open(out, 'w', encoding='utf-8').write(src)
