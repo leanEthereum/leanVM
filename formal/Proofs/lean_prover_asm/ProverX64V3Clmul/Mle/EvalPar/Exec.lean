@@ -55,11 +55,9 @@ def frameBytes : Nat := 312
 /-- The dispatch closure's vtable. -/
 def vtLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.2"
 
-/-- At the entry: region 0 the frame, RSP its offset `304`. -/
-def entryS : SState := init [frameBytes] [(.rsp, .ptr 0 304)]
-
-/-- The empty table: region 1 the result's 24 bytes at RDI. -/
-def emptyS : SState := init [frameBytes, 24] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+/-- At the entry: region 0 the frame, RSP its offset `304`; region 1 the result's 24 bytes at RDI,
+which the empty table's path writes. -/
+def entryS : SState := init [frameBytes, 24] [(.rsp, .ptr 0 304), (.rdi, .ptr 1 0)]
 
 /-- After a call: region 0 the frame, RSP its offset `8`. -/
 def frS : SState := init [frameBytes] [(.rsp, .ptr 0 8)]
@@ -160,8 +158,52 @@ public abbrev cuts : List Nat := [58, 62, 124, 153, 171, 182, 188, 193, 220, 259
   328, 333, 340, 358, 378, 398, 408, 415, 426, 431, 447, 454, 463, 467, 476, 481, 486, 492, 495, 501, 504,
   507, 514, 522, 533, 540, 547, 553, 564, 574, 584, 590]
 
-sym_walk wEntry := run code (jumpTable code) cuts 0 entryS
-sym_walk wEmpty := run code (jumpTable code) cuts 62 emptyS
+/-- The entry's cuts: `cuts` but the empty table's (62) and the epilogue's (467), so that the
+empty table's path runs to its `ret`. -/
+public abbrev entryCuts : List Nat := cuts.filter fun i ↦ i != 62 && i != 467
+
+sym_walk wEntry := run code (jumpTable code) entryCuts 0 entryS
+
+/-! ## The entry's leaves
+
+`wEntry`'s leaves: `S0` the length assert (476), `S1` the empty table's `ret`, `S2` and `S3` the
+`low_vars` asserts (481), `S4` the call of `packed_eq`, `S5` the tail jump to `mle_eval`. -/
+
+@[expose] public section
+
+/-- The callee-saved register pushed at the frame's offset `256 + 8 j`. -/
+def pushedAt : Nat → Reg64
+  | 0 => .rbx | 1 => .r12 | 2 => .r13 | 3 => .r14 | 4 => .r15 | _ => .rbp
+
+/-- `low_vars`, `min(n, 10)`, as the entry computes it. -/
+def lvS : Sym := .ite (.cmp .ult .W64 (.reg .r8) (.lit 10)) (.reg .r8) (.lit 10)
+
+theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S2.reg .rsp = some (.ptr 0 8) ∧
+    wEntry.S3.reg .rsp = some (.ptr 0 8) := by
+  heavy_decide
+
+theorem entry_ret : wEntry.S1.reg .rsp = some (.ptr 0 312) ∧ keeps entryS wEntry.S1 = true ∧
+    (∀ w ∈ wEntry.S1.mem, (w.r = 0 ∧ w.off + w.n ≤ 304) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
+    ∀ t < 24, findWrite 1 t wEntry.S1.mem = some (.lit 0, t % 8) := by
+  heavy_decide
+
+theorem entry_out : wEntry.S5.reg .rsp = some (.ptr 0 304) ∧ wEntry.S5.reg .rdi = some (.ptr 1 0) ∧
+    keepsAll wEntry.S5 [.rbx, .rbp, .r12, .r13, .r14, .r15, .rsi, .rdx, .rcx, .r8] = true ∧
+    ∀ w ∈ wEntry.S5.mem, w.r = 0 ∧ w.off + w.n ≤ 304 := by
+  heavy_decide
+
+theorem entry_packed : wEntry.S4.reg .rsp = some (.ptr 0 0) ∧ wEntry.S4.reg .rdi = some (.ptr 0 160) ∧
+    wEntry.S4.reg .rsi = some (.reg .rcx) ∧ wEntry.S4.reg .rdx = some lvS ∧
+    wEntry.S4.reg .rbx = some (.reg .rsi) ∧ wEntry.S4.reg .r12 = some (.reg .rdx) ∧
+    wEntry.S4.reg .r14 = some (.reg .r8) ∧ wEntry.S4.reg .r15 = some (.ptr 1 0) ∧
+    keepsAll wEntry.S4 [.rbp, .r13] = true ∧ (∀ w ∈ wEntry.S4.mem, w.r = 0 ∧ w.off + w.n ≤ 304) ∧
+    (∀ t < 8, findWrite 0 (40 + t) wEntry.S4.mem = some (.reg .rcx, t)) ∧
+    (∀ t < 8, findWrite 0 (72 + t) wEntry.S4.mem = some (lvS, t)) ∧
+    ∀ j < 6, ∀ t < 8, findWrite 0 (256 + 8 * j + t) wEntry.S4.mem = some (.reg (pushedAt j), t) := by
+  heavy_decide
+
+end
+
 sym_walk wHighA := run code (jumpTable code) cuts 46 mallocS
 sym_walk wHigh := run code (jumpTable code) cuts 70 frS
 sym_walk wSlots := run code (jumpTable code) cuts 83 topoS
