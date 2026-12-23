@@ -141,7 +141,7 @@ end Streams
 
 /-- A tree's paths have no `log2Ceil` over heap bits when its program's bodies have none. -/
 theorem events_noHeapLog2 {P : Core.Program}
-    (hP : P.all (fun fn ↦ (atomsOfL fn.body).all fun a ↦ !heapLog2 a) = true) (t : Memory.Tree) {a : Atom}
+    (hP : P.all (fun fn ↦ (blockAtoms fn.body).all fun a ↦ !heapLog2 a) = true) (t : Memory.Tree) {a : Atom}
     (ha : Ev.atom a ∈ t.events P) : heapLog2 a = false := by
   unfold Memory.Tree.events at ha
   split at ha
@@ -149,7 +149,7 @@ theorem events_noHeapLog2 {P : Core.Program}
     split at ha
     · rename_i es vs hw
       have hfn : fn ∈ P := by unfold Program.find? at hf; exact List.mem_of_find?_eq_some hf
-      have hat := walk_atomsK (σ := t.val) fn.body (a := a) (by rw [hw]; exact ha)
+      have hat := walk_blockAtoms (σ := t.val) fn.body (a := a) (by rw [hw]; exact ha)
       have h2 := List.all_eq_true.mp (List.all_eq_true.mp hP fn hfn) a hat
       simpa using h2
     · simp at ha

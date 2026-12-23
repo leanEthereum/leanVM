@@ -12,6 +12,7 @@ public import LeanVM.Compiler.Complete.Spec
 public import LeanVM.Compiler.Moded
 public import LeanVM.Core.Memory
 public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Whole-program completeness
@@ -259,6 +260,19 @@ def RunIn (p : V) (run : List V) (locs : VMap Loc) : Prop :=
   ∃ b, (∀ k (hk : k < run.length), locs[run[k]]? = some (.cell (b + k))) ∧
     ∃ l, locs[p]? = some l ∧ ∀ n e, l = .shifted n e → e = b ∧ run ≠ []
 
+/-- The first cell of a run whose pointer is kept shifted. -/
+theorem RunIn.addrBase {p : V} {run : List V} {locs : VMap Loc} (h : RunIn p run locs) {n e : ℕ}
+    (hl : locs[p]? = some (.shifted n e)) :
+    ∃ r0 rs, run = r0 :: rs ∧ locs[r0]? = some (.cell e) := by
+  obtain ⟨b, hb, x, hx, he⟩ := h
+  rw [hl] at hx
+  cases hx
+  obtain ⟨rfl, hne⟩ := he n e rfl
+  obtain ⟨r0, rs, rfl⟩ := List.exists_cons_of_ne_nil hne
+  have h0 := hb 0 (by simp)
+  simp only [List.getElem_cons_zero, Nat.add_zero] at h0
+  exact ⟨r0, rs, rfl, h0⟩
+
 /-- **What completeness takes of a function** besides `PlacedOk`: a loop helper exactly when named
 one, an index below the tail keys', and of its placed function: the temporaries apart and in the
 frame, every `frameAddr`'s run in consecutive cells with its pointer (`RunIn`) and a shifted
@@ -270,7 +284,7 @@ structure FnConds {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) : Prop where
   tmps : ∀ pf, World.PlacedAs W tf pf → TmpsApart tf pf
   tmpIn : ∀ pf, World.PlacedAs W tf pf → ∀ t ∈ Stmt.tmpsList tf.core.body, ∀ n,
     cellP pf.locs t = some n → 2 ≤ n ∧ n < pf.fn.frameSize
-  runs : ∀ pf, World.PlacedAs W tf pf → ∀ p run, Atom.frameAddr p run ∈ atomsOfL tf.core.body →
+  runs : ∀ pf, World.PlacedAs W tf pf → ∀ p run, Atom.frameAddr p run ∈ blockAtoms tf.core.body →
     RunIn p run pf.locs ∧ ∀ n e, pf.locs[p]? = some (.shifted n e) →
       2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize
   frame : ∀ pf, World.PlacedAs W tf pf → ∀ fp, (tf.core.id = 1 → fp = 0) →

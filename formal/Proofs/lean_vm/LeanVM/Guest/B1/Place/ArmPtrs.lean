@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # An arm's sponge pointers
@@ -232,8 +233,8 @@ theorem osFrI_getElem (hok : FrOk c) (cert : FnId → V → ℕ) (f : FnId) (fp 
 
 /-- A frame run of the body, among the function's atoms. -/
 theorem frAt_blockAtoms {fn : Fn} (hb : fn.body = osBody c) {q : V × List V} (hq : q ∈ frAt (osBodyA c)) :
-    Atom.frameAddr q.1 q.2 ∈ Lift.blockAtoms fn.body :=
-  Lift.mem_blockAtoms (by rw [hb, osBody_eq]; exact List.mem_append_left _ (frAt_mem hq))
+    Atom.frameAddr q.1 q.2 ∈ blockAtoms fn.body :=
+  mem_blockAtoms (by rw [hb, osBody_eq]; exact List.mem_append_left _ (frAt_mem hq))
 
 /-- **The frame runs lie in the frame.** -/
 theorem osFrL_within {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hrf : Lift.RunsFit fs cert) {f : FnId} {fn : Fn}
@@ -273,8 +274,8 @@ theorem osFrL_disj {cert : FnId → V → ℕ} (hinj : RunsInj cert) {f : FnId} 
   have hlj := hok.2.1 _ hqj
   rw [hr, List.length_cons] at hli
   rw [hr', List.length_cons] at hlj
-  have hmi : Atom.frameAddr (frAt (osBodyA c))[i].1 (r :: rs) ∈ Lift.blockAtoms fn.body := by rw [← hr]; exact frAt_blockAtoms hb hqi
-  have hmj : Atom.frameAddr (frAt (osBodyA c))[j].1 (r' :: rs') ∈ Lift.blockAtoms fn.body := by
+  have hmi : Atom.frameAddr (frAt (osBodyA c))[i].1 (r :: rs) ∈ blockAtoms fn.body := by rw [← hr]; exact frAt_blockAtoms hb hqi
+  have hmj : Atom.frameAddr (frAt (osBodyA c))[j].1 (r' :: rs') ∈ blockAtoms fn.body := by
     rw [← hr']; exact frAt_blockAtoms hb hqj
   have hnd : ((frAt (osBodyA c)).map Prod.snd).flatten.Nodup := hok.2.2
   have hapart : ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),

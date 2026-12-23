@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_tables`, placed with demands
@@ -110,9 +111,9 @@ private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut
 
 private theorem vt_runAtom {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
-    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (fn% «verify_tables»).body := by
+    Atom.frameAddr p (r :: rs) ∈ blockAtoms (fn% «verify_tables»).body := by
   rw [vt_body]
-  exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h))
+  exact mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h))
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :

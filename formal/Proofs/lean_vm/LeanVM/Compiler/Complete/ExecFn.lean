@@ -132,7 +132,7 @@ theorem walk1_fa (p : V) : ∀ (s : Stmt) (seen : Bool), faS p seen s = true →
   | .ite c z m, seen, hf, a, h, hp => by
     simp only [faS, Bool.and_eq_true] at hf
     rw [walk1] at h ⊢
-    rcases evs_pre_memK h with h' | h'
+    rcases evs_pre_mem h with h' | h'
     · simp at h'
     · split_ifs at h' ⊢
       · rcases walk_fa p z seen hf.1 h' hp with hs | ⟨run, hr⟩
@@ -150,7 +150,7 @@ theorem walk1_fa (p : V) : ∀ (s : Stmt) (seen : Bool), faS p seen s = true →
     split_ifs at h <;> simp [Out.evs] at h
   | .dispatch x gs args rets, _, _, a, h, _ => by
     rw [walk1] at h
-    exact absurd h (pick_noAtomK gs 0)
+    exact absurd h (pick_noAtom gs 0)
   | .ret _, _, _, a, h, _ => by simp [walk1, Out.evs] at h
 
 /-- **A block's path uses `p` as a heap pointer only after a `frameAddr p`** (`faL`). -/
@@ -164,7 +164,7 @@ theorem walk_fa (p : V) : ∀ (ss : List Stmt) (seen : Bool), faL p seen ss = tr
     rcases h1 : walk1 σ s with E | ⟨E, vs⟩ | _
     · rw [h1] at h
       simp only [Out.seq] at h ⊢
-      rcases evs_pre_memK h with h' | h'
+      rcases evs_pre_mem h with h' | h'
       · rcases walk1_fa p s seen hf.1 (by rw [h1]; exact h') hp with hs | ⟨run, hr⟩
         · exact Or.inl hs
         · rw [h1] at hr
@@ -208,7 +208,7 @@ theorem ptrsB_path {tf : TracedFn} {pf : Placed} (h : ptrsB tf pf = true) {σ : 
     (hp : ptrOf a = some v) {n e : ℕ} (hl : pf.locs[v]? = some (.shifted n e)) :
     ∃ run, Ev.atom (.frameAddr v run) ∈ es := by
   have hes : es = (walk σ tf.core.body).evs := by rw [hw]; rfl
-  have hat := walk_atomsK (σ := σ) tf.core.body (a := a) (by rw [← hes]; exact ha)
+  have hat := walk_blockAtoms (σ := σ) tf.core.body (a := a) (by rw [← hes]; exact ha)
   have h1 := List.all_eq_true.mp h a hat
   simp only [hp, hl] at h1
   rcases walk_fa v tf.core.body false h1 (by rw [← hes]; exact ha) hp with h0 | ⟨run, hr⟩
@@ -377,7 +377,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       obtain ⟨h2, hn, he, hΨ⟩ := famB_addrShift (hCond X.tf htf) hpa hmain0 X.I.kidFps X.I.hdr
         hE.walk haddr ⟨X.rd, hholds⟩ hfa hl
       obtain ⟨r0, rs, rfl, hr0⟩ := ((hCond X.tf htf).runs X.pf hpa _ _
-        (walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa))).1.addrBase hl
+        (walk_blockAtoms (σ := X.σ) _ (by rw [hE.walk]; exact hfa))).1.addrBase hl
       have hq : (v, r0) ∈ addrs X.es := List.mem_filterMap.mpr ⟨_, hfa, rfl⟩
       have hσv := haddr _ hq
       simp only at hσv
@@ -395,8 +395,8 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
         cases run with
         | nil => simp at hk
         | cons r rs => exact ⟨r, rs, rfl⟩
-      have hatom : Atom.frameAddr p (r :: rs) ∈ atomsOfL X.tf.core.body :=
-        walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa)
+      have hatom : Atom.frameAddr p (r :: rs) ∈ blockAtoms X.tf.core.body :=
+        walk_blockAtoms (σ := X.σ) _ (by rw [hE.walk]; exact hfa)
       obtain ⟨⟨b, hb, -⟩, -⟩ := (hCond X.tf htf).runs X.pf hpa _ _ hatom
       have hq : (p, r) ∈ addrs X.es := List.mem_filterMap.mpr ⟨_, hfa, rfl⟩
       have hσp := haddr _ hq

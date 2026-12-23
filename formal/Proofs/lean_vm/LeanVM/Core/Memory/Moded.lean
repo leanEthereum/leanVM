@@ -74,6 +74,12 @@ def Hint.heapDest : Core.Hint → Option (V × ℕ × ℕ)
   | .windowsExp _ _ _ count (.heap p off _) => some (p, off, count)
   | _ => none
 
+/-- A heap hint destination's pointer is a value the hint names. -/
+theorem heapDest_uses {h : Hint} {p : V} {off len : ℕ} (hd : Hint.heapDest h = some (p, off, len)) :
+    p ∈ hintUses h := by
+  unfold Hint.heapDest at hd
+  split at hd <;> simp_all [hintUses, destUses]
+
 /-! ## Steps in execution order -/
 
 /-- One event of an evaluation in execution order, in its instance. -/

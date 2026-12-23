@@ -255,11 +255,6 @@ theorem PathK.ns {en : List Ev} {cs : List Stmt} {K : List Ev} (h : X.PathK en c
   · next hw => rw [hw]; trivial
   · exact h.elim
 
-theorem leadAtoms_atoms : ∀ (as : List Atom) (cs : List Stmt),
-    IW.leadAtoms (as.map .atom ++ cs) = as ++ IW.leadAtoms cs
-  | [], _ => rfl
-  | a :: as, cs => by simp only [List.map_cons, List.cons_append, leadAtoms, leadAtoms_atoms as cs]
-
 theorem calls_atomsEv (en : List Ev) (as : List Atom) : calls (en ++ as.map .atom) = calls en := by
   simp [calls, List.filterMap_append, Ev.call?]
 
@@ -280,7 +275,7 @@ theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : 
     have hP : en ++ atomsEv as ++ K = X.es := by
       have := hp; unfold PathK at this; rw [hw] at this; exact this
     obtain ⟨as', he, hI⟩ := hD X hX _ [] st st1 h1 (List.isEmpty_iff.mp hq1) en nb _ a hA.inv
-      (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
+      (by rw [leadAtoms_append]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
     have eas : as' = as := List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
     subst eas
     simp only [cplL] at hcpl
@@ -470,7 +465,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
         have hP : en1 ++ atomsEv as ++ K = X.es := by
           have := hp1; unfold PathK at this; rw [hw] at this; exact this
         obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 (List.isEmpty_iff.mp hq2) en1 nb1 _ a1 hA1.inv
-          (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
+          (by rw [leadAtoms_append]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
         subst eas

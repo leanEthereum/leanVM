@@ -340,5 +340,41 @@ theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, St
   | zero => rfl
   | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, Core.noRetList_append, ih]; simp [h]
 
+/-! ## A body that holds reaches a `return` -/
+
+section
+
+variable {C : CallRel} {rd : Reader} {σ : Val}
+
+mutual
+/-- A statement that holds goes on or returns. -/
+theorem holds_reach : ∀ (s : Stmt) {next : Prop} {kret : List E → Prop},
+    Stmt.Holds C rd σ s next kret → next ∨ ∃ rs, kret rs
+  | .atom _, _, _, h => Or.inl h.2
+  | .ite c z n, _, _, h => by
+      by_cases hc : σ c = 0
+      · exact holdsList_reach z (h.2.1 hc)
+      · exact holdsList_reach n (h.2.2 hc)
+  | .match_ x arms, _, _, h => holdsArms_reach x arms 0 h
+  | .call .., _, _, h => Or.inl h.2
+  | .callIf .., _, _, h => Or.inl h.2.2
+  | .dispatch .., _, _, h => Or.inl h.2
+  | .ret _, _, _, h => Or.inr ⟨_, h⟩
+
+/-- A block that holds goes on or returns. -/
+theorem holdsList_reach : ∀ (ss : List Stmt) {next : Prop} {kret : List E → Prop},
+    Stmt.HoldsList C rd σ ss next kret → next ∨ ∃ rs, kret rs
+  | [], _, _, h => Or.inl h
+  | s :: ss, _, _, h => (holds_reach s h).elim (holdsList_reach ss) Or.inr
+
+/-- Arms that hold go on or return. -/
+theorem holdsArms_reach (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {next : Prop}
+    {kret : List E → Prop}, Stmt.HoldsArms C rd σ x j arms next kret → next ∨ ∃ rs, kret rs
+  | [], _, _, _, h => h.elim
+  | a :: as, j, _, _, h => h.elim (fun h => holdsList_reach a h.2) (holdsArms_reach x as (j + 1))
+end
+
+end
+
 end
 end LeanVM.Core

@@ -18,7 +18,7 @@ import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsPlace
 import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Whir.WinEx
-public import LeanVM.Guest.Deployed.Atoms
+public import LeanVM.Core.Memory.Atoms
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Place.ArmExactDef
 public import LeanVM.Guest.B1.Whir.Flat
@@ -90,25 +90,25 @@ theorem flatNodeT_every {μ : ℕ} (hm : μ - minOpenLog < 11) {fn : Fn} {pre : 
   exact ⟨by simpa using hlen σ, hc ▸ hK, hE σ⟩
 
 theorem mem_blockAtoms_of_atoms {a : Atom} : ∀ {arm : List Stmt}, arm.all Whir.Stmt.isAtom = true →
-    a ∈ Deployed.blockAtoms arm → Stmt.atom a ∈ arm
-  | [], _, h => by simp [Deployed.blockAtoms] at h
+    a ∈ blockAtoms arm → Stmt.atom a ∈ arm
+  | [], _, h => by simp [blockAtoms] at h
   | s :: ss, hat, h => by
     simp only [List.all_cons, Bool.and_eq_true] at hat
-    simp only [Deployed.blockAtoms, List.mem_append] at h
+    simp only [blockAtoms, List.mem_append] at h
     rcases h with h | h
     · cases s with
       | atom b =>
-        simp only [Deployed.stmtAtoms, List.mem_singleton] at h
+        simp only [stmtAtoms, List.mem_singleton] at h
         subst h
         exact List.mem_cons_self
       | _ => simp [Whir.Stmt.isAtom] at hat
     · exact List.mem_cons_of_mem _ (mem_blockAtoms_of_atoms hat.2 h)
 
-theorem mem_armsAtoms {a : Atom} : ∀ {arms : List (List Stmt)}, a ∈ Deployed.armsAtoms arms →
-    ∃ arm ∈ arms, a ∈ Deployed.blockAtoms arm
-  | [], h => by simp [Deployed.armsAtoms] at h
+theorem mem_armsAtoms {a : Atom} : ∀ {arms : List (List Stmt)}, a ∈ armsAtoms arms →
+    ∃ arm ∈ arms, a ∈ blockAtoms arm
+  | [], h => by simp [armsAtoms] at h
   | arm :: arms, h => by
-    simp only [Deployed.armsAtoms, List.mem_append] at h
+    simp only [armsAtoms, List.mem_append] at h
     rcases h with h | h
     · exact ⟨arm, List.mem_cons_self, h⟩
     · obtain ⟨arm', h1, h2⟩ := mem_armsAtoms h
@@ -116,25 +116,25 @@ theorem mem_armsAtoms {a : Atom} : ∀ {arms : List (List Stmt)}, a ∈ Deployed
 
 /-- A flat block's atoms, its `match` arms' included, are window-exact where the block's window hints are. -/
 theorem winA_of_blockAtoms {σ : Val} : ∀ {ss : List Stmt}, ss.all Whir.Stmt.flat = true → WinEx ss σ →
-    ∀ a ∈ Deployed.blockAtoms ss, WinA σ a
-  | [], _, _, a, h => by simp [Deployed.blockAtoms] at h
+    ∀ a ∈ blockAtoms ss, WinA σ a
+  | [], _, _, a, h => by simp [blockAtoms] at h
   | s :: ss, hfl, hW, a, h => by
     simp only [List.all_cons, Bool.and_eq_true] at hfl
-    simp only [Deployed.blockAtoms, List.mem_append] at h
+    simp only [blockAtoms, List.mem_append] at h
     rcases h with h | h
     · have hs := hW s List.mem_cons_self
       cases s with
       | atom b =>
-        simp only [Deployed.stmtAtoms, List.mem_singleton] at h
+        simp only [stmtAtoms, List.mem_singleton] at h
         subst h
         exact hs
       | match_ x arms =>
-        simp only [Deployed.stmtAtoms] at h
+        simp only [stmtAtoms] at h
         obtain ⟨arm, harm, ha⟩ := mem_armsAtoms h
         have hf : arms.all (fun arm ↦ arm.all Whir.Stmt.isAtom) = true := hfl.1
         exact hs arm harm a (mem_blockAtoms_of_atoms (List.all_eq_true.mp hf arm harm) ha)
       | ite c z n => simp [Whir.Stmt.flat] at hfl
-      | _ => simp [Deployed.stmtAtoms] at h
+      | _ => simp [stmtAtoms] at h
     · exact winA_of_blockAtoms hfl.2 (fun t ht ↦ hW t (List.mem_cons_of_mem _ ht)) a h
 
 /-- **The window hints on a flat body's path are exact** where the body's are (`WinEx`). -/
@@ -143,14 +143,14 @@ theorem winHint_exact_of_winEx {σ : Val} {pre : List Stmt} {body : List Stmt} {
     {vs' : List V} (hw : walk σ body = .ret es vs') (rd : Reader) :
     ∀ a, Ev.atom a ∈ es → isWinHint a = true → a.Exact rd σ := by
   intro a ha hwin
-  have hm : a ∈ Deployed.blockAtoms body := Deployed.walk_blockAtoms body (by rw [hw]; exact ha)
-  have hpre : a ∈ Deployed.blockAtoms pre := by
-    have e : ∀ ss : List Stmt, a ∈ Deployed.blockAtoms (ss ⧺ [.ret vs]) → a ∈ Deployed.blockAtoms ss := by
+  have hm : a ∈ blockAtoms body := walk_blockAtoms body (by rw [hw]; exact ha)
+  have hpre : a ∈ blockAtoms pre := by
+    have e : ∀ ss : List Stmt, a ∈ blockAtoms (ss ⧺ [.ret vs]) → a ∈ blockAtoms ss := by
       intro ss
       induction ss with
-      | nil => simp [Deployed.blockAtoms, Deployed.stmtAtoms]
+      | nil => simp [blockAtoms, stmtAtoms]
       | cons s ss ih =>
-        simp only [List.cons_append, Deployed.blockAtoms, List.mem_append]
+        simp only [List.cons_append, blockAtoms, List.mem_append]
         exact fun h ↦ h.imp_right ih
     exact e pre (hb ▸ hm)
   refine winA_of_blockAtoms hfl hW a hpre ?_ rd

@@ -80,27 +80,6 @@ theorem keyedG_eq {i : ℕ} (hi : i < coreProgram.length) : keyedG coreProgram[i
   unfold keyedG keyedOf
   rw [coreProgram_getElem_id hi]
 
-/-! ## The atoms of a body -/
-
-mutual
-theorem atomsOfS_eq : ∀ s : Stmt, atomsOfS s = Lift.stmtAtoms s
-  | .atom _ => rfl
-  | .ite _ z n => by rw [atomsOfS, Lift.stmtAtoms, atomsOfL_eq z, atomsOfL_eq n]
-  | .match_ _ arms => by rw [atomsOfS, Lift.stmtAtoms, atomsOfA_eq arms]
-  | .call .. => rfl
-  | .callIf .. => rfl
-  | .dispatch .. => rfl
-  | .ret _ => rfl
-
-theorem atomsOfL_eq : ∀ ss : List Stmt, atomsOfL ss = Lift.blockAtoms ss
-  | [] => rfl
-  | s :: ss => by rw [atomsOfL, Lift.blockAtoms, atomsOfS_eq s, atomsOfL_eq ss]
-
-theorem atomsOfA_eq : ∀ as : List (List Stmt), atomsOfA as = Lift.armsAtoms as
-  | [] => rfl
-  | a :: as => by rw [atomsOfA, Lift.armsAtoms, atomsOfL_eq a, atomsOfA_eq as]
-end
-
 /-! ## The world -/
 
 variable [GuestChecks]
@@ -138,11 +117,11 @@ theorem armsOf_eq (i : ℕ) : armsOf i = Deployed.Data.arms.getD (i + 1) [] := b
 
 /-- **A frame run of entry `i`, placed**: `checkC` finds its cells consecutive, within the frame. -/
 theorem run_placed {i : ℕ} (hi : i < guestTraced.length) {p r : V} {rs : List V}
-    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (guestTraced.getD i default).core.body) :
+    (ha : Atom.frameAddr p (r :: rs) ∈ blockAtoms (guestTraced.getD i default).core.body) :
     ∃ c, Complete.cellP (placedG i).locs r = some c ∧ c + (rs.length + 1) ≤ fsWant i ∧
       ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (c + k) := by
   obtain ⟨-, G, hG, hck⟩ := GuestChecks.complete i (lt_of_lt_of_eq hi GuestPiece.guestTraced_length)
-  obtain ⟨b, -, -, hrun, -⟩ := CheckC.addrL_ok hG.places _ hck.addr (atomsOfL_eq _ ▸ ha)
+  obtain ⟨b, -, -, hrun, -⟩ := CheckC.addrL_ok hG.places _ hck.addr ha
   have hc : ∀ k (hk : k < (r :: rs).length), Complete.cellP (placedG i).locs (r :: rs)[k] = some (b + k) :=
     fun k hk => by rw [Complete.cellP, (hrun k hk).1]
   have hl : b + rs.length < (placedG i).fn.frameSize := (hrun rs.length (by simp)).2
@@ -151,7 +130,7 @@ theorem run_placed {i : ℕ} (hi : i < guestTraced.length) {p r : V} {rs : List 
 
 /-- **A frame run's cells**: consecutive from its first, within the frame. -/
 theorem run_cellsW0 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {p r : V} {rs : List V}
-    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body) :
+    (ha : Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body) :
     W0.cellB f r + (rs.length + 1) ≤ Deployed.fs f ∧
       ∀ (k : ℕ) (hk : k < (r :: rs).length), W0.cellB f (r :: rs)[k] = W0.cellB f r + k := by
   obtain ⟨i, hi, hix, hn, rfl⟩ := idx_of_find hf

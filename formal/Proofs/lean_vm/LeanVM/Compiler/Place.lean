@@ -455,18 +455,6 @@ def expect (e : Event → Bool) (what : String) : P Unit := do
   | some ev => if e ev then advance else failP s!"the trace is not at {what}"
   | none => failP s!"the trace ends before {what}"
 
-def isEmit : Event → Bool
-  | .emit => true
-  | _ => false
-
-def isEnter : Event → Bool
-  | .enter => true
-  | _ => false
-
-def isLeave : Event → Bool
-  | .leave => true
-  | _ => false
-
 /-- A statement begins: the values made before it, then its own `emit`. -/
 def beginStmt (upcoming : List Stmt) : P Unit := do
   flush upcoming

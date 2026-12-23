@@ -14,6 +14,7 @@ import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The pack loops, placed
@@ -229,7 +230,7 @@ end LayerData
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
     {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
   rw [vRun_13] at h
-  have := hrf f fn hf _ _ _ (Lift.mem_blockAtoms h)
+  have := hrf f fn hf _ _ _ (mem_blockAtoms h)
   simpa using this
 
 theorem packLoop_loop {first : ℕ} (hf : first < 2) : coreProgram.loop (packLoopName first) = true := by

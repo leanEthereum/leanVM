@@ -22,6 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `da_expand`, placed
@@ -339,10 +340,10 @@ theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some f
   · exact absurd hok (by simp)
 
 theorem blockAtoms_atoms : ∀ (as : List Atom) (vs : List V),
-    Lift.blockAtoms (as.map Stmt.atom ⧺ [.ret vs]) = as
+    blockAtoms (as.map Stmt.atom ⧺ [.ret vs]) = as
   | [], _ => rfl
   | a :: as, vs => by
-    rw [List.map_cons, List.cons_append, Lift.blockAtoms, blockAtoms_atoms as vs]
+    rw [List.map_cons, List.cons_append, blockAtoms, blockAtoms_atoms as vs]
     rfl
 
 /-- **`exp_completeAtFB`, unplaced**: returning the run at its leaves (`expOut`). -/
@@ -377,7 +378,7 @@ theorem exp_fit {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hrf : Lift.Runs
     rw [atomsEqb_sound htm] at hb
     have hmem : Atom.frameAddr (.n (expB D)) (.n (expB D + 1) :: (nodesBelow (D + 1) ++
         (List.range (256 - 2 ^ (D + 1))).map fun i ↦ .n (expB D + 2 + i))) ∈
-        Lift.blockAtoms fn.body := by
+        blockAtoms fn.body := by
       rw [hb, blockAtoms_atoms]
       exact List.mem_append_right _ (List.mem_cons_self ..)
     have h := hrf f fn hf _ _ _ hmem

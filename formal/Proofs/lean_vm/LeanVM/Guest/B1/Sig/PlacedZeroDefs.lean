@@ -18,6 +18,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.Data.ValNames.sp_layer
+public import LeanVM.Core.Memory.Atoms
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
@@ -261,7 +262,7 @@ def isPlaced : Atom → Bool
 noncomputable def placedChunk (i : ℕ) : Bool :=
   ((coreProgram.drop (64 * i)).take 64).all fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
     Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
-    (Compiler.atomsOfL fn.body).all fun a ↦ !isPlaced a
+    (blockAtoms fn.body).all fun a ↦ !isPlaced a
 
 /-- `sp_layer`'s statements. -/
 noncomputable abbrev spBody : List Stmt := (fn% «sp_layer»).body

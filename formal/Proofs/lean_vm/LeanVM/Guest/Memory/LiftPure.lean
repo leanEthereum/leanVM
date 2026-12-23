@@ -12,6 +12,7 @@ public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Core.Memory.Retemp
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Pure functions, placed
@@ -216,39 +217,12 @@ theorem relIn_of_leaf {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {
 
 /-! ## Frame runs fitting their frames -/
 
-mutual
-/-- The atoms of a statement, its branches' and arms' included. -/
-def stmtAtoms : Stmt → List Atom
-  | .atom a => [a]
-  | .ite _ z n => blockAtoms z ++ blockAtoms n
-  | .match_ _ arms => armsAtoms arms
-  | _ => []
-
-/-- The atoms of a block. -/
-def blockAtoms : List Stmt → List Atom
-  | [] => []
-  | s :: ss => stmtAtoms s ++ blockAtoms ss
-
-/-- The atoms of arms. -/
-def armsAtoms : List (List Stmt) → List Atom
-  | [] => []
-  | a :: as => blockAtoms a ++ armsAtoms as
-end
-
 /-- **Every frame run fits its frame**: a `frameAddr` run of a function's body has its cells, from
 the certificate's cell of its first value on, within the function's frame. A checked
 fact of the placed guest (`runsFitW0`). -/
 def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f
-
-/-- An atom statement of a block is among the atoms `Lift.blockAtoms` collects. -/
-theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => absurd h (by simp)
-  | s :: ss, h => by
-    rcases List.mem_cons.mp h with rfl | h
-    · simp [Lift.blockAtoms, Lift.stmtAtoms]
-    · simp [Lift.blockAtoms, mem_blockAtoms h]
 
 end
 end LeanVM.Guest.Lift

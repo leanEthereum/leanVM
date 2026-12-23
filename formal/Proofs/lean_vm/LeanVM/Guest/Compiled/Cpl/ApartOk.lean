@@ -11,6 +11,7 @@ public import LeanVM.Compiler.Sound.Slices
 public import LeanVM.Compiler.Sound.Spec
 public import LeanVM.Guest.Compiled.Cpl.RunVals
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # What the check of a function says
@@ -311,9 +312,9 @@ set_option linter.unusedSectionVars false
 
 mutual
 theorem coreS_ok : ∀ s : Stmt, CRuns T I t r (coreS T I t r s) (Stmt.uses s) (Stmt.tmps s) (retS s)
-    (runVals (Lift.stmtAtoms s))
+    (runVals (stmtAtoms s))
   | .atom a => by
-      rw [Stmt.uses, Stmt.tmps, Lift.stmtAtoms]
+      rw [Stmt.uses, Stmt.tmps, stmtAtoms]
       exact atomW_ok h0 a
   | .ite c z n => by
       intro M k y hy h
@@ -322,7 +323,7 @@ theorem coreS_ok : ∀ s : Stmt, CRuns T I t r (coreS T I t r s) (Stmt.uses s) (
       rw [off_at] at h1
       obtain ⟨M', a1, h3⟩ := coreW_ok z M _ y hy h2
       obtain ⟨M'', a2, h4⟩ := coreW_ok n M' _ y hy h3
-      refine ⟨M'', (a1.append a2).mono ?_ (by rw [Stmt.tmps]) (by rw [retS]) (by rw [Lift.stmtAtoms, runVals_append]),
+      refine ⟨M'', (a1.append a2).mono ?_ (by rw [Stmt.tmps]) (by rw [retS]) (by rw [stmtAtoms, runVals_append]),
         h4⟩
       rw [Stmt.uses]
       exact List.forall_mem_cons.mpr ⟨Or.inr h1, fun v hv => Or.inl hv⟩
@@ -332,7 +333,7 @@ theorem coreS_ok : ∀ s : Stmt, CRuns T I t r (coreS T I t r s) (Stmt.uses s) (
       obtain ⟨h1, h2⟩ := ife_ne hy h
       rw [off_at] at h1
       obtain ⟨M', a1, h3⟩ := coreA_ok arms M _ y hy h2
-      refine ⟨M', a1.mono ?_ (by rw [Stmt.tmps]) (by rw [retS]) (by rw [Lift.stmtAtoms]), h3⟩
+      refine ⟨M', a1.mono ?_ (by rw [Stmt.tmps]) (by rw [retS]) (by rw [stmtAtoms]), h3⟩
       rw [Stmt.uses]
       exact List.forall_mem_cons.mpr ⟨Or.inr h1, fun v hv => Or.inl hv⟩
   | .call _ a b => by
@@ -355,28 +356,28 @@ theorem coreS_ok : ∀ s : Stmt, CRuns T I t r (coreS T I t r s) (Stmt.uses s) (
       obtain ⟨h1, h2⟩ := ife_ne hz h
       obtain ⟨h3, h4⟩ := fromW_ok vs r hr h1
       refine ⟨M, ⟨by rw [Stmt.uses]; exact h3, by simp [Stmt.tmps], by simp [Stmt.tmps], by simp [Stmt.tmps], ?_,
-        by simp [Lift.stmtAtoms, runVals]⟩, h2⟩
+        by simp [stmtAtoms, runVals]⟩, h2⟩
       simp only [retS, List.forall_mem_singleton]
       exact h4
 
 /-- **The walk of a core block.** -/
 theorem coreW_ok : ∀ b : List Stmt,
-    CRuns T I t r (coreW T I t r b) (Stmt.usesList b) (Stmt.tmpsList b) (retL b) (runVals (Lift.blockAtoms b))
+    CRuns T I t r (coreW T I t r b) (Stmt.usesList b) (Stmt.tmpsList b) (retL b) (runVals (blockAtoms b))
   | [] => by
-      rw [Stmt.usesList, Stmt.tmpsList, retL, Lift.blockAtoms, runVals]
+      rw [Stmt.usesList, Stmt.tmpsList, retL, blockAtoms, runVals]
       exact cnil
   | s :: ss => by
-      rw [Stmt.usesList, Stmt.tmpsList, retL, Lift.blockAtoms, runVals_append]
+      rw [Stmt.usesList, Stmt.tmpsList, retL, blockAtoms, runVals_append]
       exact (ccons s ss (coreS_ok s) (coreW_ok ss) :
         CRuns T I t r (wCons s ss (coreS T I t r s) (coreW T I t r ss)) _ _ _ _)
 
 theorem coreA_ok : ∀ b : List (List Stmt),
-    CRuns T I t r (coreA T I t r b) (Stmt.usesArms b) (Stmt.tmpsArms b) (retA b) (runVals (Lift.armsAtoms b))
+    CRuns T I t r (coreA T I t r b) (Stmt.usesArms b) (Stmt.tmpsArms b) (retA b) (runVals (armsAtoms b))
   | [] => by
-      rw [Stmt.usesArms, Stmt.tmpsArms, retA, Lift.armsAtoms, runVals]
+      rw [Stmt.usesArms, Stmt.tmpsArms, retA, armsAtoms, runVals]
       exact cnil
   | s :: ss => by
-      rw [Stmt.usesArms, Stmt.tmpsArms, retA, Lift.armsAtoms, runVals_append]
+      rw [Stmt.usesArms, Stmt.tmpsArms, retA, armsAtoms, runVals_append]
       exact (ccons s ss (coreW_ok s) (coreA_ok ss) :
         CRuns T I t r (wCons s ss (coreW T I t r s) (coreA T I t r ss)) _ _ _ _)
 end
@@ -424,13 +425,13 @@ theorem leafOk_lane {w : ℕ} (h : leafOk w = true) {i : ℕ} (hi : i < 64) :
   rw [Nat.testBit_shiftRight, show 20 + (40 * i + j) = 40 * i + 20 + j by omega, hb j hj] at ht
   exact absurd (of_decide_eq_true ht) (by omega)
 
-theorem noShiftT_get : ∀ {t : Trie ℕ}, noShiftT t = true → ∀ i w, t.getC i = some w → leafOk w = true
-  | .nil, _, i, w, h => by rw [Trie.getC_nil] at h; cases h
+theorem noShiftT_get : ∀ {t : Trie ℕ}, noShiftT t = true → ∀ i w, t.get i = some w → leafOk w = true
+  | .nil, _, i, w, h => by rw [Trie.get_nil] at h; cases h
   | .node v l r, ht, i, w, h => by
       change band (Option.rec (motive := fun _ => Bool) true (fun w => leafOk w) v) (band (noShiftT l) (noShiftT r)) =
         true at ht
       rw [band_iff, band_iff] at ht
-      rw [Trie.getC_node] at h
+      rw [Trie.get_node] at h
       split at h
       · subst h; exact ht.1
       · split at h
@@ -451,13 +452,12 @@ theorem find_noShift (ht : noShiftT t = true) (k n : ℕ) : t.find k ≠ some (.
       exact absurd he (by decide)
     | some w =>
       rw [hg] at he
-      rw [Trie.get_eq_getC] at hg
       exact leafOk_lane (noShiftT_get ht _ w hg) (Nat.mod_lt k (by decide)) he
 
-theorem mem_trieVals {α : Type} : ∀ {t : Trie α} {i : ℕ} {a : α}, t.getC i = some a → a ∈ trieVals t
-  | .nil, i, a, h => by rw [Trie.getC_nil] at h; cases h
+theorem mem_trieVals {α : Type} : ∀ {t : Trie α} {i : ℕ} {a : α}, t.get i = some a → a ∈ trieVals t
+  | .nil, i, a, h => by rw [Trie.get_nil] at h; cases h
   | .node v l r, i, a, h => by
-      rw [Trie.getC_node] at h
+      rw [Trie.get_node] at h
       simp only [trieVals, List.mem_append]
       split at h
       · subst h; exact Or.inl (Or.inl (by simp))
@@ -465,12 +465,12 @@ theorem mem_trieVals {α : Type} : ∀ {t : Trie α} {i : ℕ} {a : α}, t.getC 
         · exact Or.inl (Or.inr (mem_trieVals h))
         · exact Or.inr (mem_trieVals h)
 
-theorem trieVals_setDC {α : Type} (a : α) : ∀ (d : ℕ) (t : Trie α) (n : ℕ), ∀ b ∈ trieVals (Trie.setDC a d t n),
+theorem trieVals_setD {α : Type} (a : α) : ∀ (d : ℕ) (t : Trie α) (n : ℕ), ∀ b ∈ trieVals (Trie.setD a d t n),
     b = a ∨ b ∈ trieVals t
   | 0, _, _, b, h => Or.inr h
   | d + 1, t, n, b, h => by
       have hn : trieVals t = t.val.toList ++ trieVals t.left ++ trieVals t.right := by cases t <;> rfl
-      rw [Trie.setDC_succ] at h
+      rw [Trie.setD_succ] at h
       rw [hn]
       simp only [List.mem_append]
       split at h
@@ -478,10 +478,10 @@ theorem trieVals_setDC {α : Type} (a : α) : ∀ (d : ℕ) (t : Trie α) (n : �
         tauto
       · split at h
         · simp only [trieVals, List.mem_append] at h
-          have := trieVals_setDC a d t.left (n / 2) b
+          have := trieVals_setD a d t.left (n / 2) b
           tauto
         · simp only [trieVals, List.mem_append] at h
-          have := trieVals_setDC a d t.right (n / 2 - 1) b
+          have := trieVals_setD a d t.right (n / 2 - 1) b
           tauto
 
 /-- No place of the map is a cell shifted by `g^0`. -/
@@ -502,15 +502,13 @@ theorem noShift0_locs (ht : noShiftT t = true) : noShift0 t.locs = true := by
       | some x =>
         intro b hb p hp n
         change b ∈ trieVals (Trie.set _ _ _) at hb
-        rw [Trie.set_eq_setC] at hb
-        rcases trieVals_setDC _ _ _ _ b hb with rfl | hb
+        rcases trieVals_setD _ _ _ _ b hb with rfl | hb
         · rcases List.mem_cons.mp hp with rfl | hp
           · exact fun e => find_noShift ht k n (hf.trans (congrArg some e))
           · cases hg : m.t.get (Keyed.key (PlaceTable.val k)) with
             | none => rw [hg] at hp; cases hp
             | some b' =>
               rw [hg] at hp
-              rw [Trie.get_eq_getC] at hg
               exact h b' (mem_trieVals hg) p hp n
         · exact h b hb p hp n
   unfold noShift0
@@ -534,7 +532,7 @@ def OpsFrom (T P : ℕ) (b : List PStmt) (a M : ℕ) : Prop := ∀ pos, Acc T P 
 /-- The core statements from number `a` on. -/
 def CoreFrom (T I : ℕ) (t : PlaceTable) (r : ℕ) (b : List Stmt) (a M : ℕ) : Prop :=
   CAcc T I t r (Stmt.usesList (b.drop a)) (Stmt.tmpsList (b.drop a)) (retL (b.drop a))
-    (runVals (Lift.blockAtoms (b.drop a))) M T
+    (runVals (blockAtoms (b.drop a))) M T
 
 theorem low_of {ps : List V} {r nr : ℕ} (h : headOk T t ps r nr = true) :
     T.testBit 0 = false ∧ T.testBit 1 = false := by
@@ -567,9 +565,9 @@ theorem retL_append : ∀ (a b : List Stmt), retL (a ++ b) = retL a ++ retL b
   | [], _ => rfl
   | s :: a, b => by rw [List.cons_append, retL, retL, retL_append a b, List.append_assoc]
 
-theorem blockAtoms_append : ∀ (a b : List Stmt), Lift.blockAtoms (a ++ b) = Lift.blockAtoms a ++ Lift.blockAtoms b
+theorem blockAtoms_append : ∀ (a b : List Stmt), blockAtoms (a ++ b) = blockAtoms a ++ blockAtoms b
   | [], _ => rfl
-  | s :: a, b => by rw [List.cons_append, Lift.blockAtoms, Lift.blockAtoms, blockAtoms_append a b, List.append_assoc]
+  | s :: a, b => by rw [List.cons_append, blockAtoms, blockAtoms, blockAtoms_append a b, List.append_assoc]
 
 theorem core_all (h0 : T.testBit 0 = false ∧ T.testBit 1 = false) (hr : r ≠ 0) {b : List Stmt}
     (h : goes (coreW T I t r b) 0 T = true) : CoreFrom T I t r b 0 0 := (coreW_ok h0.1 hr b).goes h
@@ -667,7 +665,7 @@ structure Facts (tf : TracedFn) (pf : Placed) : Prop where
   apart : tmpsApartB tf pf = true
   params : ∀ k (hk : k < tf.core.params.length), cellP pf.locs tf.core.params[k] = some (2 + k)
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length), cellP pf.locs vs[k] = some (2 + tf.core.params.length + k)
-  runsFun : ∀ v ∈ runVals (Lift.blockAtoms tf.core.body), ∀ v' ∈ runVals (Lift.blockAtoms tf.core.body),
+  runsFun : ∀ v ∈ runVals (blockAtoms tf.core.body), ∀ v' ∈ runVals (blockAtoms tf.core.body),
     ∀ c, cellP pf.locs v = some c → cellP pf.locs v' = some c → v = v'
 
 variable {P : ℕ} {tf : TracedFn} {pf : Placed}

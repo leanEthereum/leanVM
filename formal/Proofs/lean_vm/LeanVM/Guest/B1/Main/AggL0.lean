@@ -25,6 +25,7 @@ public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.Exact.Pins
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.Free
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `aggregate_claims_loop0`, placed
@@ -389,7 +390,7 @@ theorem l0P_addrs : l0P.filterMap Stmt.addrS =
 theorem l0P_calls : l0P.filterMap Stmt.callS = [] := by decide +kernel
 
 theorem l0_run :
-    Atom.frameAddr (l0V 8) l0Cells ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims_loop0»).body := by
+    Atom.frameAddr (l0V 8) l0Cells ∈ blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
 theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl

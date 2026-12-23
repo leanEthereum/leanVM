@@ -14,6 +14,7 @@ public import LeanVM.Guest.Deployed.Data
 public import LeanVM.Guest.DecoderTables.GuestPlaces
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.PlaceRows
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The guest's placed functions
@@ -30,6 +31,7 @@ is the decoder's row (`PlaceTable.IsRow`), from which `PlacesAre` follows (`plac
 
 namespace LeanVM.Guest.Compiled.Cpl
 
+open LeanVM.Core.Memory (blockAtoms)
 open LeanVM.Compiler LeanVM.Core GuestPiece
 
 @[expose] public section
@@ -82,7 +84,7 @@ structure ConventionCells (tf : TracedFn) (pf : Placed) : Prop where
   params : ∀ k (hk : k < tf.core.params.length), Complete.cellP pf.locs tf.core.params[k] = some (2 + k)
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
     Complete.cellP pf.locs vs[k] = some (2 + tf.core.params.length + k)
-  runsFun : ∀ v ∈ runVals (Lift.blockAtoms tf.core.body), ∀ v' ∈ runVals (Lift.blockAtoms tf.core.body),
+  runsFun : ∀ v ∈ runVals (blockAtoms tf.core.body), ∀ v' ∈ runVals (blockAtoms tf.core.body),
     ∀ c, Complete.cellP pf.locs v = some c → Complete.cellP pf.locs v' = some c → v = v'
 
 /-- **What is asked of entry `i`, placed as `pf`, beside the two checks of its body**: its layout, its statements

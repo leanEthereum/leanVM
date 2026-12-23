@@ -15,6 +15,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.gkr_layers__L
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `gkr_layers__L{o}`, placed
@@ -41,7 +42,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- **The loop entered at `1` below `g^n`**, `0 < n`: the layers `0 .. 4n - 1` from the sponge's
 run at `et`, nothing returned, their layout and demand their results (`GOut`). -/
 theorem glsl_completeAtDem (hfit : Lift.RunsFit fs cert)
-    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {n : ℕ} (hn : 0 < n) (hJ : 4 * n ≤ (depth - 1) / 2)
@@ -98,7 +99,7 @@ theorem one_add_gen_pow_ne_zero {n : ℕ} (hn : n < 2 ^ 64 - 1) : (1 : E) + gen 
 of `gkrPhase depth`, the first's sponge's run at `et`; it returns `0`, its layout and demand the
 layers' (`GOut`). -/
 theorem gls_completeAtDem (hfit : Lift.RunsFit fs cert)
-    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et : ℕ) (stream : E) :

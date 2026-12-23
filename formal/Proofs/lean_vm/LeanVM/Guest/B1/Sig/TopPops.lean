@@ -13,6 +13,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Blocks, their pops, and the signatures' pushes

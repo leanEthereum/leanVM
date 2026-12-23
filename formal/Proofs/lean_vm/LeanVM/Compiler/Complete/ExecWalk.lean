@@ -222,6 +222,12 @@ def leadAtoms : List Stmt → List Atom
   | .atom a :: cs => a :: leadAtoms cs
   | _ => []
 
+theorem leadAtoms_append (as : List Atom) (cs : List Stmt) :
+    leadAtoms (as.map Stmt.atom ++ cs) = as ++ leadAtoms cs := by
+  induction as with
+  | nil => rfl
+  | cons a as ih => simp [leadAtoms, ih]
+
 /-- The events done of the events entered `en`, the check at `st`: all but the atom it is at,
 unless that is a hint (which fired). -/
 def doneEv (en : List Ev) (st : MSt) : List Ev :=

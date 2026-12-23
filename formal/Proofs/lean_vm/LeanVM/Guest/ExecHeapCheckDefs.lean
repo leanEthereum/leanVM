@@ -12,11 +12,12 @@ public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.HintsCheck
 public import LeanVM.Compiler.Moded
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The checks over every atom, for the kernel
 
-`atomsOfL` builds a body's atoms with `++` through structural recursion, which the kernel evaluates
+`blockAtoms` builds a body's atoms with `++` through structural recursion, which the kernel evaluates
 in time and memory growing with the atom's offset. `Bridge.blockAll` walks the atoms by the recursor
 (`blockAll_atoms`).
 
@@ -31,6 +32,7 @@ spine at each atom (`heapRunsFn_sound`).
 
 namespace LeanVM.Guest
 
+open LeanVM.Core.Memory (armsAtoms blockAtoms stmtAtoms)
 open LeanVM.Core LeanVM.Compiler LeanVM.Guest.Memory
 
 @[expose] public section
@@ -38,30 +40,30 @@ open LeanVM.Core LeanVM.Compiler LeanVM.Guest.Memory
 /-! ## The atoms by the recursor -/
 
 mutual
-private theorem blockAll1_atoms (p : Atom → Bool) : ∀ s : Stmt, Bridge.blockAll p [s] = (atomsOfS s).all p
+private theorem blockAll1_atoms (p : Atom → Bool) : ∀ s : Stmt, Bridge.blockAll p [s] = (stmtAtoms s).all p
   | .atom a => by
     show (p a && true) = [a].all p
     simp
   | .ite _ z n => by
-    show ((Bridge.blockAll p z && Bridge.blockAll p n) && true) = (atomsOfL z ++ atomsOfL n).all p
+    show ((Bridge.blockAll p z && Bridge.blockAll p n) && true) = (blockAtoms z ++ blockAtoms n).all p
     rw [List.all_append, blockAll_atoms p z, blockAll_atoms p n, Bool.and_true]
   | .match_ _ arms => by
-    show (Bridge.armsAll p arms && true) = (atomsOfA arms).all p
+    show (Bridge.armsAll p arms && true) = (armsAtoms arms).all p
     rw [armsAll_atoms p arms, Bool.and_true]
   | .call .. | .callIf .. | .dispatch .. | .ret _ => rfl
 
 /-- **The recursor's walk is the atoms' check.** -/
-theorem blockAll_atoms (p : Atom → Bool) : ∀ ss : List Stmt, Bridge.blockAll p ss = (atomsOfL ss).all p
+theorem blockAll_atoms (p : Atom → Bool) : ∀ ss : List Stmt, Bridge.blockAll p ss = (blockAtoms ss).all p
   | [] => rfl
   | s :: ss => by
     rw [Bridge.blockAll_cons, blockAll1_atoms p s, blockAll_atoms p ss]
-    show _ = (atomsOfS s ++ atomsOfL ss).all p
+    show _ = (stmtAtoms s ++ blockAtoms ss).all p
     rw [List.all_append]
 
-theorem armsAll_atoms (p : Atom → Bool) : ∀ as : List (List Stmt), Bridge.armsAll p as = (atomsOfA as).all p
+theorem armsAll_atoms (p : Atom → Bool) : ∀ as : List (List Stmt), Bridge.armsAll p as = (armsAtoms as).all p
   | [] => rfl
   | b :: as => by
-    show (Bridge.blockAll p b && Bridge.armsAll p as) = (atomsOfL b ++ atomsOfA as).all p
+    show (Bridge.blockAll p b && Bridge.armsAll p as) = (blockAtoms b ++ armsAtoms as).all p
     rw [List.all_append, blockAll_atoms p b, armsAll_atoms p as]
 end
 
@@ -192,7 +194,7 @@ noncomputable def heapRunsFn (fn : Fn) : Bool :=
     kSeq (pinSet pinK sp) fun pk ↦ kSeq (pinSet pin0 sp) fun p0 ↦ Bridge.blockAll (heapRunS pk p0) fn.body
 
 theorem heapRunsFn_sound {fn : Fn} (h : heapRunsFn fn = true) :
-    (atomsOfL fn.body).all (heapRunB (Bridge.spine fn.body)) = true := by
+    (blockAtoms fn.body).all (heapRunB (Bridge.spine fn.body)) = true := by
   rw [heapRunsFn, Exec.listSeq_eq, kSeq_eq, kSeq_eq, blockAll_atoms] at h
   exact List.all_eq_true.mpr fun a ha ↦ heapRunB_of_S (List.all_eq_true.mp h a ha)
 

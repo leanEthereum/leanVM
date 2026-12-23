@@ -149,18 +149,6 @@ def newBlock (b : Nat) : W Nat := modifyGet fun st =>
 def setEmit (sid e : Nat) : W Unit :=
   modify fun st => { st with stmts := st.stmts.modify sid ({ · with emit := e }) }
 
-def isEmit : Event → Bool
-  | .emit => true
-  | _ => false
-
-def isEnter : Event → Bool
-  | .enter => true
-  | _ => false
-
-def isLeave : Event → Bool
-  | .leave => true
-  | _ => false
-
 /-- A block inside block `b`, from its `enter` to its `leave`, its statements walked by `body`. -/
 def walkInner (evs : Array Event) (b : Nat) (body : Nat → W Unit) : W Unit := do
   discard <| expectW evs isEnter

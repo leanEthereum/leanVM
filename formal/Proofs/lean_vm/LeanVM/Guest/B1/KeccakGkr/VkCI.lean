@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.OpenLoopP
 public import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
 public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.Exact.FreeVk
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The callees
@@ -67,8 +68,8 @@ theorem layer_completeAtDem {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     (CL : ClaimLay) (spE bcur bout : ℕ) {p0 p1 iota st : E} {KP KR : ℕ}
     (hrf : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (hKP : fs (packLoopName first) ≤ KP) (hKR : fs (remLoopName first) ≤ KR)

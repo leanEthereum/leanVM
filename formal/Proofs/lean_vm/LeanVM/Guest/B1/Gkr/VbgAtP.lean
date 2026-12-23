@@ -24,6 +24,7 @@ import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_bus_gkr`, placed, on the pointer sponge
@@ -159,7 +160,7 @@ def vbgRunAt (v : V) : Atom → Bool
   | .frameAddr _ (r :: rs) => decide (r = v ∧ rs.length = 12)
   | _ => false
 
-theorem vbg_rootRun : ∀ d < 2, (Lift.blockAtoms (fn% «verify_bus_gkr»).body).any (vbgRunAt (vbgRootV d)) = true := by
+theorem vbg_rootRun : ∀ d < 2, (blockAtoms (fn% «verify_bus_gkr»).body).any (vbgRunAt (vbgRootV d)) = true := by
   decide +kernel
 
 /-- The root-most state run fits `verify_bus_gkr`'s frame. -/
@@ -885,7 +886,7 @@ the run of the state `S` at `g^p0`, the words `xs` at `g^ec` and the run's point
 accepting run of `gkrPhase depth` from `⟨S, []⟩` reading `xs`; it returns the last layer's state
 run, the cursor past `xs` and its buffer of the leaves' values (`VbgOutP`). -/
 theorem verify_bus_gkr_completeAtP (hfit : Lift.RunsFit fs cert)
-    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {κ depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 6 ≤ κ) {S : KeccakState} {xs : List E}
     {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
     (p0 ec ez : ℕ) (stream : E) (W : VbgWords fs) :

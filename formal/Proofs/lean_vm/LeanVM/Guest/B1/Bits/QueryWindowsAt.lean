@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Core.Value.Bits
 import Spec.Verifier.Layout
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `decode_query_windows`, placed (`LeanVM/Guest/Program/`)
@@ -90,7 +91,7 @@ body sits `k` cells past the run's first. A checked fact of the placed
 guest (`runsConsecW0`), as `Lift.RunsFit` is. -/
 def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,
-    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
+    Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     ∀ (k : ℕ) (hk : k < (r :: rs).length), cert f (r :: rs)[k] = cert f r + k
 
 /-! ## The walk -/
@@ -140,8 +141,8 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   have hM : 192 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
   obtain ⟨rs0, hrs0, hlen0⟩ := qwRun0_cons hs
   have hrunA : Atom.frameAddr (.n (qwKp0 d cd)) (.n (valf% «decode_query_windows» "wins[0]") :: rs0) ∈
-      Lift.blockAtoms fn.body := by
-    rw [hbody, ← hrs0]; exact Lift.mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
+      blockAtoms fn.body := by
+    rw [hbody, ← hrs0]; exact mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
   have hc5 : cert name (.n (valf% «decode_query_windows» "wins[0]")) + lit% qwCap ≤ fs name := by
     have h := hfit name fn hfind _ _ _ hrunA
     rwa [hlen0] at h

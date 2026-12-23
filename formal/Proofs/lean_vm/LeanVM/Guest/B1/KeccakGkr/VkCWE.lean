@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_keccak`, exact
@@ -81,8 +82,8 @@ function's (`Deployed.fs_tailKey_le`). -/
 theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     (hfit : Lift.RunsFit LeanVM.Guest.Deployed.fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (htk : ∀ f, LeanVM.Guest.Deployed.fs (tailKey f) ≤ LeanVM.Guest.Deployed.fs f) :

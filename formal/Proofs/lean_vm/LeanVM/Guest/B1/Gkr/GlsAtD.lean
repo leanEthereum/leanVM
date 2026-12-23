@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.B1.Gkr.VbgLay
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Radix-four layers on the walk, placed
@@ -307,7 +308,7 @@ theorem gk_layerOk (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {j : �
 
 /-- **Layers `j0 .. j0 + r - 1` complete with their demands** on an accepting run. -/
 theorem gkKids_dem (hfit : Lift.RunsFit fs cert)
-    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) (hd : depth ≤ 32)
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et0 : ℕ) (stream : E) :
     ∀ r j0, j0 + r ≤ (depth - 1) / 2 → KidsDemO fs cert κ (fun _ _ => True)

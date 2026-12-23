@@ -20,6 +20,7 @@ import Mathlib.Data.List.GetD
 import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_tables_loop0`, placed
@@ -170,9 +171,9 @@ theorem l10_slice {n : ℕ} {blk : List Stmt} (h : stmtsEqb blk ((l10Atoms.drop 
 theorem l10_fit (hrf : Lift.RunsFit fs cert) :
     cert fn_idx% «verify_tables_loop0» (.n 52) + 13 ≤ fs fn_idx% «verify_tables_loop0» := by
   obtain ⟨fn, hf, -, hb⟩ := l10Found
-  have hm : Atom.frameAddr (.n 68) (.n 52 :: vRun 53 12) ∈ Lift.blockAtoms fn.body := by
+  have hm : Atom.frameAddr (.n 68) (.n 52 :: vRun 53 12) ∈ blockAtoms fn.body := by
     rw [hb]
-    refine Lift.mem_blockAtoms (List.mem_append_left _ ?_)
+    refine mem_blockAtoms (List.mem_append_left _ ?_)
     have := l10_run
     rwa [show vRun 52 13 = .n 52 :: vRun 53 12 by simp [vRun, List.range_succ_eq_map]] at this
   simpa using hrf _ _ hf _ _ _ hm

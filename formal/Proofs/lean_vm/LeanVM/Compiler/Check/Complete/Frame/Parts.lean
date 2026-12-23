@@ -197,34 +197,34 @@ omit hP
 
 mutual
 theorem addrS_ok (hP : ∀ v l, e.P.places v = some l → locs[v]? = some l) {p : V} {run : List V} : ∀ s : Stmt,
-    addrS e s = true → Atom.frameAddr p run ∈ atomsOfS s →
+    addrS e s = true → Atom.frameAddr p run ∈ stmtAtoms s →
     AddrPl locs e.size p run
   | .atom a, h, ha => by
-    simp only [atomsOfS, List.mem_singleton] at ha
+    simp only [stmtAtoms, List.mem_singleton] at ha
     subst ha
     exact addrB_ok hP h
   | .ite _ z n, h, ha => by
     obtain ⟨h1, h2⟩ := band_iff.mp (by simpa only [addrS] using h)
-    exact (List.mem_append.mp (by simpa only [atomsOfS] using ha)).elim (addrL_ok hP z h1) (addrL_ok hP n h2)
-  | .match_ _ arms, h, ha => addrA_ok hP arms (by simpa only [addrS] using h) (by simpa only [atomsOfS] using ha)
-  | .call _ _ _, _, ha | .callIf _ _ _, _, ha | .dispatch _ _ _ _, _, ha | .ret _, _, ha => by simp [atomsOfS] at ha
+    exact (List.mem_append.mp (by simpa only [stmtAtoms] using ha)).elim (addrL_ok hP z h1) (addrL_ok hP n h2)
+  | .match_ _ arms, h, ha => addrA_ok hP arms (by simpa only [addrS] using h) (by simpa only [stmtAtoms] using ha)
+  | .call _ _ _, _, ha | .callIf _ _ _, _, ha | .dispatch _ _ _ _, _, ha | .ret _, _, ha => by simp [stmtAtoms] at ha
 
 /-- **The places of every frame address of a block.** -/
 theorem addrL_ok (hP : ∀ v l, e.P.places v = some l → locs[v]? = some l) {p : V} {run : List V} :
-    ∀ ss : List Stmt, addrL e ss = true → Atom.frameAddr p run ∈ atomsOfL ss →
+    ∀ ss : List Stmt, addrL e ss = true → Atom.frameAddr p run ∈ blockAtoms ss →
     AddrPl locs e.size p run
-  | [], _, ha => by simp [atomsOfL] at ha
+  | [], _, ha => by simp [blockAtoms] at ha
   | s :: ss, h, ha => by
     obtain ⟨h1, h2⟩ := band_iff.mp (by simpa only [addrL] using h)
-    exact (List.mem_append.mp (by simpa only [atomsOfL] using ha)).elim (addrS_ok hP s h1) (addrL_ok hP ss h2)
+    exact (List.mem_append.mp (by simpa only [blockAtoms] using ha)).elim (addrS_ok hP s h1) (addrL_ok hP ss h2)
 
 theorem addrA_ok (hP : ∀ v l, e.P.places v = some l → locs[v]? = some l) {p : V} {run : List V} :
     ∀ as : List (List Stmt), addrA e as = true →
-    Atom.frameAddr p run ∈ atomsOfA as → AddrPl locs e.size p run
-  | [], _, ha => by simp [atomsOfA] at ha
+    Atom.frameAddr p run ∈ armsAtoms as → AddrPl locs e.size p run
+  | [], _, ha => by simp [armsAtoms] at ha
   | a :: as, h, ha => by
     obtain ⟨h1, h2⟩ := band_iff.mp (by simpa only [addrA] using h)
-    exact (List.mem_append.mp (by simpa only [atomsOfA] using ha)).elim (addrL_ok hP a h1) (addrA_ok hP as h2)
+    exact (List.mem_append.mp (by simpa only [armsAtoms] using ha)).elim (addrL_ok hP a h1) (addrA_ok hP as h2)
 end
 
 end

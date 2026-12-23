@@ -28,6 +28,7 @@ import LeanVM.Guest.Memory.LowDef
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `aggregate_claims`, placed and bounded
@@ -374,10 +375,10 @@ theorem run13_get (a k : ℕ) (hk : k < (run13 a).length) : (run13 a)[k] = .n (a
 
 theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 16), (pv 10, .n 71)] := by decide +kernel
 
-theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
-theorem agg_run71 : Atom.frameAddr (pv 10) (run13 71) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_run71 : Atom.frameAddr (pv 10) (run13 71) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
 theorem aggP_run16 : aggP[28]? = some (.atom (.frameAddr (pv 27) (run13 16))) := by kernel_rfl

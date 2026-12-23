@@ -317,16 +317,6 @@ theorem pops_inc {locs : VMap Loc} {ch : Core.Hint} {rh : RHint} (hf : hintForB 
         · simp [execHint, Hint.pops, e, Ne.symm e, curInc]
   | _ => cases rh <;> simp_all [hintForB, execHint, Hint.pops, curInc]
 
-theorem heapDest_uses {h : Core.Hint} {p : V} {off len : ℕ}
-    (hd : Memory.Hint.heapDest h = some (p, off, len)) : p ∈ hintUses h := by
-  cases h with
-  | witness s d => cases d <;> simp_all [Memory.Hint.heapDest, hintUses, destUses]
-  | bits v st n d => cases d <;> simp_all [Memory.Hint.heapDest, hintUses, destUses]
-  | bitsExp v n d => cases d <;> simp_all [Memory.Hint.heapDest, hintUses, destUses]
-  | digitsExp v n nd db st sc d => cases d <;> simp_all [Memory.Hint.heapDest, hintUses, destUses]
-  | windowsExp v st w c d => cases d <;> simp_all [Memory.Hint.heapDest, hintUses, destUses]
-  | _ => simp [Memory.Hint.heapDest] at hd
-
 set_option linter.unusedSimpArgs false in
 /-- **A core hint fires on the track**: placed as `rh`, its inputs written (the check's state, or
 (a) through `hbits` for heap bits), its words by D/E; the track after it holds the check's state
@@ -805,12 +795,6 @@ theorem Ok.fire_bits (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a
   unfold Memory.cellAt
   rw [hσ, hb]
   simp [pow_add]
-
-theorem leadAtoms_append (as : List Atom) (cs : List Stmt) :
-    IW.leadAtoms (as.map Stmt.atom ++ cs) = as ++ IW.leadAtoms cs := by
-  induction as with
-  | nil => rfl
-  | cons a as ih => simp [IW.leadAtoms, ih]
 
 /-- **Hints of an instruction fire on the track**, after the check passed the atoms `as`: the
 executor's hints `H` (some of those at `pos`) find what they need, and the track after them holds

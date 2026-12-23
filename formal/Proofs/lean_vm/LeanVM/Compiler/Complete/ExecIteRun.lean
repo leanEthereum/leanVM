@@ -32,7 +32,7 @@ theorem drain_stmt : DrainStmt := by
     rw [hq1, hI.hq, List.nil_append] at this
     exact this.symm
   refine ⟨as, rfl, hX.winv_pass hI hp hq ?_⟩
-  rw [leadAtoms_atoms, List.map_append, ← List.append_assoc] at hpfx
+  rw [leadAtoms_append, List.map_append, ← List.append_assoc] at hpfx
   exact (List.prefix_append _ _).trans hpfx
 
 theorem splice_inK (rd : Reader) (σ : Val) (cv : V) :

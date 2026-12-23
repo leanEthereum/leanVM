@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkCE
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.Exact.VkExact
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_keccak` on the honest data
@@ -75,8 +76,8 @@ theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
 valuation whose callees' trees are exact. -/
 theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {κ : ℕ} {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)

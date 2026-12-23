@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.ExecHeapCheckDefs
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The guest's heap hint runs
@@ -22,6 +23,7 @@ set_option Elab.async false
 
 namespace LeanVM.Guest
 
+open LeanVM.Core.Memory (blockAtoms)
 open LeanVM.Core LeanVM.Compiler
 
 @[expose] public section
@@ -46,7 +48,7 @@ theorem heapRuns_900 : (coreProgram.drop 900).all heapRunsFn = true := by decide
 
 /-- **Every heap hint of the guest's core IR runs within its pointer's allocation**, at its function's spine. -/
 theorem heapRuns_core :
-    coreProgram.all (fun fn ↦ (atomsOfL fn.body).all (heapRunB (Bridge.spine fn.body))) = true := by
+    coreProgram.all (fun fn ↦ (blockAtoms fn.body).all (heapRunB (Bridge.spine fn.body))) = true := by
   have h := all_range heapRuns_0 <| all_range heapRuns_40 <| all_range heapRuns_41 <| all_range heapRuns_200 <|
     all_range heapRuns_300 <| all_range heapRuns_400 <| all_range heapRuns_600 <| all_range heapRuns_800 heapRuns_900
   rw [List.drop_zero] at h

@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.B1.KeccakGkr.VkFirst
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The callees, complete
@@ -125,8 +126,8 @@ theorem kids_14 {curE rhoE wtsE zvE : ℕ} {st : E} {fp : ℕ}
 /-- **The fifteen callees, complete with their demands within `D.Bs`**, by exact trees. -/
 theorem kids_dem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {κ : ℕ} {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)

@@ -60,11 +60,6 @@ def EnvHolds (σ : Val) (env : List (V × E)) : Prop := ∀ q ∈ env, σ q.1 = 
 def StartOut (rd : Reader) (σ : Val) (f : FnId) (st : ℕ) (o : Out) : Prop :=
   (∀ e ∈ o.evs, e.Holds rd σ) → ∀ args rets, Ev.call f args rets ∈ o.evs → StartP σ st args
 
-theorem evs_pre_mem {es : List Ev} {e : Ev} : ∀ {o : Out}, e ∈ (o.pre es).evs → e ∈ es ∨ e ∈ o.evs
-  | .fall _, h => by simpa only [Out.pre, Out.evs, List.mem_append] using h
-  | .ret _ _, h => by simpa only [Out.pre, Out.evs, List.mem_append] using h
-  | .stuck, h => by simp [Out.pre, Out.evs] at h
-
 theorem mem_evs_pre {es : List Ev} {e : Ev} : ∀ {o : Out}, e ∈ o.evs → e ∈ (o.pre es).evs
   | .fall _, h => by simp only [Out.pre, Out.evs, List.mem_append] at h ⊢; exact Or.inr h
   | .ret _ _, h => by simp only [Out.pre, Out.evs, List.mem_append] at h ⊢; exact Or.inr h

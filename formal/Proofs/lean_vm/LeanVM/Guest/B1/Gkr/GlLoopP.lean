@@ -13,6 +13,7 @@ public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # A layer's loop, placed
@@ -345,7 +346,7 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
   have hrun : cert (glLoopName p o) (.n 524) + 13 ≤ fs (glLoopName p o) := by
     have := hfit _ _ (glLoop_find p o hp ho) _ _ _ (by
       rw [glLoop_body hp ho, loopBody]
-      exact Lift.mem_blockAtoms (List.mem_append_left _ glLA_run))
+      exact mem_blockAtoms (List.mem_append_left _ glLA_run))
     simpa using this
   have h := loopRuns_completeAtLR (glLoop_find p o hp ho) (glLoop_loopB p hp o ho) κ
     (glLoop_body hp ho) (glLoop_params hp ho) glLA_atoms glLA_run glLA_addrS glLA_allocSz glLA_noLoadIte

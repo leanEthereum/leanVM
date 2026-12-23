@@ -1,7 +1,7 @@
 /-
-  LeanVM.Guest.Deployed.Atoms
+  LeanVM.Core.Memory.Atoms
 
-  A path's atoms are its function's block's.
+  The atoms of a block, and that a path's atoms are its block's.
 -/
 
 module
@@ -12,13 +12,13 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # A path's atoms
 
-`stmtAtoms`, `blockAtoms`, `armsAtoms`: the atoms a statement, a block, arms hold; the atoms of the
-path a valuation takes through a block are its block's (`walk_blockAtoms`).
+`stmtAtoms`, `blockAtoms`, `armsAtoms`: the atoms a statement, a block, arms hold, those of their branches included; the
+atoms of the path a valuation takes through a block are its block's (`walk_blockAtoms`).
 -/
 
-namespace LeanVM.Guest.Deployed
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -42,6 +42,14 @@ def armsAtoms : List (List Stmt) → List Atom
   | [] => []
   | a :: as => blockAtoms a ++ armsAtoms as
 end
+
+/-- An atom statement of a block is among the atoms `blockAtoms` collects. -/
+theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ blockAtoms ss
+  | [], h => absurd h (by simp)
+  | s :: ss, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp [blockAtoms, stmtAtoms]
+    · simp [blockAtoms, mem_blockAtoms h]
 
 section Atoms
 
@@ -113,4 +121,4 @@ end
 end Atoms
 
 end
-end LeanVM.Guest.Deployed
+end LeanVM.Core.Memory

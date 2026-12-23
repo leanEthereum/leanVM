@@ -107,12 +107,6 @@ theorem tail_alike : ∀ {kss' kss : List (List Step)}, List.Forall₂ (List.For
 
 /-! ## The values a step's facts name -/
 
-/-- A heap hint destination's pointer is a value the hint names. -/
-theorem heapDest_uses {h : Hint} {p : V} {off len : ℕ} (hd : Memory.Hint.heapDest h = some (p, off, len)) :
-    p ∈ hintUses h := by
-  unfold Memory.Hint.heapDest at hd
-  split at hd <;> simp_all [hintUses, destUses]
-
 /-- A heap hint run's pointer is a value the hint names. -/
 theorem hintHeapRun_uses {h : Hint} {p : V} {off len : ℕ} (hd : hintHeapRun h = some (p, off, len)) :
     p ∈ hintUses h := by

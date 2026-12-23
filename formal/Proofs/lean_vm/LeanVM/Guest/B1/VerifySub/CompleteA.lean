@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Common.RunsInj
 import LeanVM.Guest.B1.VerifySub.Body
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_sub`'s node
@@ -65,9 +66,9 @@ def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
 private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vsCPre.drop n).take 1) = true) :
-    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (fn% «verify_sub»).body := by
+    Atom.frameAddr p (r :: rs) ∈ blockAtoms (fn% «verify_sub»).body := by
   rw [vs_body, vsT_splitPre]
-  exact Lift.mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self))
+  exact mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self))
 
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body fits its frame. -/
 private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}

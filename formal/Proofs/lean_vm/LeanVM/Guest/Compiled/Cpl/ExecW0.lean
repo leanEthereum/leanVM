@@ -323,7 +323,7 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
     (hq : atomHeapDest? a = some (q, o, l)) {k : ℕ} (hk : k < l) => ref_word hR hhint hI ht ha hq hk
   -- the check
   have hchk := List.all_eq_true.mp (List.all_eq_true.mp heapRuns_core fn (List.mem_of_find?_eq_some hf))
-    (.hint h) (walk_atomsK (σ := σ) fn.body (by rw [hw]; exact he'))
+    (.hint h) (walk_blockAtoms (σ := σ) fn.body (by rw [hw]; exact he'))
   simp only [heapRunB, hd, heapRunLe, hdn, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq,
     Bool.or_eq_true] at hchk
   obtain ⟨⟨⟨hlen, hol⟩, hnl⟩, hpin⟩ := hchk

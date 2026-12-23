@@ -94,6 +94,21 @@ inductive Event where
   | note (n : Nat)
   deriving Repr, Inhabited
 
+/-- The event is an `emit`. -/
+def isEmit : Event → Bool
+  | .emit => true
+  | _ => false
+
+/-- The event is an `enter`. -/
+def isEnter : Event → Bool
+  | .enter => true
+  | _ => false
+
+/-- The event is a `leave`. -/
+def isLeave : Event → Bool
+  | .leave => true
+  | _ => false
+
 /-- The value the atom equates with `v`: the other side of a copy or an `assert ==` naming it
 (the values a `Kind.joined` allocation may share a cell with). -/
 def eqPartner (v : V) : Atom → Option V

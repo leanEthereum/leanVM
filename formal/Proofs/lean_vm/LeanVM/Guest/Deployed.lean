@@ -37,8 +37,7 @@ index `j` (`coreOf j`, `Fn.id`). From them:
   (`jtSets`).
 
 The counted arms (`Deployed/ArmBound.lean`), the counts as weights (`Deployed/CntWeight.lean`), the
-counts off the temporaries (`Deployed/KRetemp.lean`), a path's atoms (`Deployed/Atoms.lean`) and
-`main`'s jump table are the modules below.
+counts off the temporaries (`Deployed/KRetemp.lean`) and `main`'s jump table are the modules below.
 -/
 
 -- One kernel check at a time: `tailN_le_all`'s ranges would otherwise run at once.

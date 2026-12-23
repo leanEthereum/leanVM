@@ -23,7 +23,7 @@ public import LeanVM.Guest.Memory.DeadGuest
 public import LeanVM.Core.Memory.CanonKeep
 import LeanVM.Guest.Bridge.CanonKeep
 import LeanVM.Guest.Start
-import LeanVM.Guest.Deployed.Atoms
+import LeanVM.Core.Memory.Atoms
 import LeanVM.Guest.B1.Main.VerifySubGoals
 
 /-!
@@ -147,25 +147,6 @@ theorem logMem_le_of_le {n m : ℕ} (h : n ≤ 2 ^ m) (hm : 23 ≤ m) : logMem n
 
 /-! ## The run -/
 
-mutual
-private theorem stmtAtoms_eq : ∀ s : Stmt, Lift.stmtAtoms s = Deployed.stmtAtoms s
-  | .atom _ => rfl
-  | .ite _ z n => by rw [Lift.stmtAtoms, Deployed.stmtAtoms, blockAtoms_eq z, blockAtoms_eq n]
-  | .match_ _ arms => by rw [Lift.stmtAtoms, Deployed.stmtAtoms, armsAtoms_eq arms]
-  | .call .. => rfl
-  | .callIf .. => rfl
-  | .dispatch .. => rfl
-  | .ret _ => rfl
-
-private theorem blockAtoms_eq : ∀ ss : List Stmt, Lift.blockAtoms ss = Deployed.blockAtoms ss
-  | [] => rfl
-  | s :: ss => by rw [Lift.blockAtoms, Deployed.blockAtoms, stmtAtoms_eq s, blockAtoms_eq ss]
-
-private theorem armsAtoms_eq : ∀ as : List (List Stmt), Lift.armsAtoms as = Deployed.armsAtoms as
-  | [] => rfl
-  | a :: as => by rw [Lift.armsAtoms, Deployed.armsAtoms, blockAtoms_eq a, armsAtoms_eq as]
-end
-
 /-- **A frame run's cells are in the memory**: an instance's frame run, at cells that fit the frame
 runs, is within the run's words. -/
 theorem run_lt {cert : FnId → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert) {κ : ℕ}
@@ -183,8 +164,8 @@ theorem run_lt {cert : FnId → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert)
     cases hwk : walk σ fn.body with
     | ret es vs =>
       rw [events_node hf hwk] at he
-      have ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body := by
-        rw [blockAtoms_eq]; exact Deployed.walk_blockAtoms (σ := σ) _ (by rw [hwk]; exact he)
+      have ha : Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body :=
+        walk_blockAtoms (σ := σ) _ (by rw [hwk]; exact he)
       have hfit := hrf f fn hf p r rs ha
       simp only [List.length_cons] at hk
       omega

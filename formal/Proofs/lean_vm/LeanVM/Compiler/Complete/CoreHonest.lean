@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Compiler.Complete.CoreCells
-public import LeanVM.Compiler.Complete.CoreRuns
+public import LeanVM.Compiler.Complete.ProgPlace
+public import LeanVM.Compiler.Moded
+public import LeanVM.Core.Memory.Atoms
 public import LeanVM.Guest.Memory.DischargeX
 
 /-!
@@ -177,7 +179,7 @@ ask. -/
 theorem FrameClauses.addrShift {loops : Loops}
     {tf : TracedFn} {pf : Placed} {fp : ℕ} {σ : Val} {es : List Ev} {vs : List V} {hdr : E × E}
     {FS : FrameSpec} (hF : FrameClauses loops tf pf fp σ es vs hdr FS)
-    (hr : ∀ p run, Atom.frameAddr p run ∈ atomsOfL tf.core.body →
+    (hr : ∀ p run, Atom.frameAddr p run ∈ blockAtoms tf.core.body →
       RunIn p run pf.locs ∧ ∀ n e, pf.locs[p]? = some (.shifted n e) →
         2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize)
     (hw : walk σ tf.core.body = .ret es vs)
@@ -185,8 +187,8 @@ theorem FrameClauses.addrShift {loops : Loops}
     {p : V} {run : List V} (hfa : Ev.atom (.frameAddr p run) ∈ es) {n e : ℕ}
     (hl : pf.locs[p]? = some (.shifted n e)) :
     2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize ∧ FS.Ψ n = ofK (addressOfIndex fp) := by
-  have ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body :=
-    walk_atomsK (σ := σ) tf.core.body (by rw [hw]; simpa [Out.evs] using hfa)
+  have ha : Atom.frameAddr p run ∈ blockAtoms tf.core.body :=
+    walk_blockAtoms (σ := σ) tf.core.body (by rw [hw]; simpa [Out.evs] using hfa)
   obtain ⟨hrun, hin⟩ := hr p run ha
   obtain ⟨r0, rs, rfl, hr0⟩ := hrun.addrBase hl
   have hc0 : cellP pf.locs r0 = some e := by simp [cellP, hr0]
@@ -305,8 +307,8 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     obtain ⟨tf, pf, es, vs, hfo, hw, hev, hcl⟩ := clauses_at hW hC hv hp hI ht
     obtain ⟨htf, -, hpa, hlocs⟩ := fnOf_spec hfo
     have haes : Ev.atom (.frameAddr p (r :: rs)) ∈ es := hev ▸ ha'
-    have hatom : Atom.frameAddr p (r :: rs) ∈ atomsOfL tf.core.body :=
-      walk_atomsK (σ := σ) _ (by rw [hw]; exact haes)
+    have hatom : Atom.frameAddr p (r :: rs) ∈ blockAtoms tf.core.body :=
+      walk_blockAtoms (σ := σ) _ (by rw [hw]; exact haes)
     obtain ⟨⟨b, hb', -⟩, -⟩ := (hC tf htf).runs pf hpa _ _ hatom
     have hb0 : W.cellB f r = b := by
       unfold World.cellB

@@ -14,7 +14,7 @@ public import LeanVM.Guest.Compiled.Cpl.Placed
 public import LeanVM.Guest.Memory.DeadGuest
 public import LeanVM.Compiler.Complete.RetempSteps
 import LeanVM.Compiler.Complete.ExecInv
-import LeanVM.Compiler.Complete.CoreRuns
+import LeanVM.Core.Memory.Atoms
 import LeanVM.Guest.ExecHeapCheck
 
 /-!
@@ -176,7 +176,7 @@ private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : �
 /-- **Only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
 theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
     Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
-    (atomsOfL fn.body).all fun a ↦ !B1.Sig.PlacedZero.isPlaced a) = true := by
+    (blockAtoms fn.body).all fun a ↦ !B1.Sig.PlacedZero.isPlaced a) = true := by
   have hc : ∀ i < 16, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
     match i, hi with
     | 0, _ => B1.Sig.PlacedZero.placed_c0
@@ -243,7 +243,7 @@ theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) :
   have hid : fn.id = f := Program.id_of_find? hf
   have h3 : f = fn_idx% «main_loop2» ∨ f = fn_idx% «main_loop3» ∨ f = fn_idx% «sp_layer» := by
     have hc3 := List.all_eq_true.mp placedFns_core fn (List.mem_of_find?_eq_some hf)
-    have hat : Atom.keccak ins outs fl ∈ atomsOfL fn.body := walk_atomsK (σ := σ) fn.body (by rw [hw]; exact hmem)
+    have hat : Atom.keccak ins outs fl ∈ blockAtoms fn.body := walk_blockAtoms (σ := σ) fn.body (by rw [hw]; exact hmem)
     rw [hid] at hc3
     simp only [Bool.or_eq_true, Nat.beq_eq, List.all_eq_true, Bool.not_eq_true'] at hc3
     rcases hc3 with ((h | h) | h) | h

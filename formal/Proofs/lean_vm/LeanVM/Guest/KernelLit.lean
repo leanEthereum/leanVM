@@ -208,7 +208,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **A trie for many lookups, a cursor for a walk in order.** A lookup in a list costs a step per
   entry before it; a trie costs a step per bit of the key, and building one from a list costs that
   per entry, once per declaration. A trie pays off after a few lookups into a long list
-  (`Check.getF`, `trieFrom`); a walk that reads entries in key order streams the
+  (`Trie.get`, `trieFrom`); a walk that reads entries in key order streams the
   list instead (`prodsOk`'s cursors), and a table read in every module is written as a trie literal
   by the generator.
 * **Carry a cursor, not an index.** A walk that reads `gs[i]?` at its `i`-th step walks `gs` from

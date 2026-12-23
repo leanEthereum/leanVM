@@ -20,6 +20,7 @@ set_option Elab.async false
 
 namespace LeanVM.Guest
 
+open LeanVM.Core.Memory (blockAtoms)
 open LeanVM.Core LeanVM.Compiler LeanVM.Compiler.Complete
 
 @[expose] public section
@@ -36,7 +37,7 @@ theorem noHeapLog2_41 : ((coreProgram.drop 41).take 359).all noHeapLog2Fn = true
 theorem noHeapLog2_400 : (coreProgram.drop 400).all noHeapLog2Fn = true := by decide +kernel
 
 /-- **No atom of the guest's core IR is a `log2Ceil` over heap bits.** -/
-theorem noHeapLog2_core : coreProgram.all (fun fn ↦ (atomsOfL fn.body).all fun a ↦ !heapLog2 a) = true := by
+theorem noHeapLog2_core : coreProgram.all (fun fn ↦ (blockAtoms fn.body).all fun a ↦ !heapLog2 a) = true := by
   have h := all_range noHeapLog2_0 <| all_range noHeapLog2_40 <| all_range noHeapLog2_41 noHeapLog2_400
   rw [List.drop_zero] at h
   exact List.all_eq_true.mpr fun fn hfn ↦ (blockAll_atoms _ fn.body).symm.trans (List.all_eq_true.mp h fn hfn)

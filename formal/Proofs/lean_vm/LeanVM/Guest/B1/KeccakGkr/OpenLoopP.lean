@@ -20,6 +20,7 @@ import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The opening loop, placed
@@ -200,7 +201,7 @@ theorem olA_loadS : olA.filterMap Stmt.loadS =
       (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by decide +kernel
 
 theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 13) ∈
-    Lift.blockAtoms (fn% «verify_keccak_loop0»).body := by
+    blockAtoms (fn% «verify_keccak_loop0»).body := by
   rw [openLoop_body]
   exact List.mem_of_getElem? (i := 44) (by rfl)
 

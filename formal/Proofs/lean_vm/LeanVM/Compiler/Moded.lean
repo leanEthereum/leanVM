@@ -12,6 +12,7 @@ public import LeanVM.Compiler.Place
 public import LeanVM.Compiler.HintFor
 public import LeanVM.Compiler.Hoist
 public import LeanVM.Core.Memory.Moded
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The modedness check
@@ -828,25 +829,6 @@ def entryS (tf : TracedFn) : MSt :=
     let st := st.addRun 2 tf.core.params.length
     if registeredFn tf then st.add (2 + tf.core.params.length) else st
 
-mutual
-/-- The atoms of a statement, its branches' and arms' included. -/
-def atomsOfS : Stmt → List Atom
-  | .atom a => [a]
-  | .ite _ z n => atomsOfL z ++ atomsOfL n
-  | .match_ _ arms => atomsOfA arms
-  | _ => []
-
-/-- The atoms of a block. -/
-def atomsOfL : List Stmt → List Atom
-  | [] => []
-  | s :: ss => atomsOfS s ++ atomsOfL ss
-
-/-- The atoms of arms. -/
-def atomsOfA : List (List Stmt) → List Atom
-  | [] => []
-  | a :: as => atomsOfL a ++ atomsOfA as
-end
-
 /-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
 load's, a heap-writing hint's. -/
 def ptrOf : Atom → Option V
@@ -883,7 +865,7 @@ end
 `frameAddr` comes before its first use (`faL`; a pooled product kept shifted is no pointer the
 executor can follow). -/
 def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
-  (atomsOfL tf.core.body).all fun a =>
+  (blockAtoms tf.core.body).all fun a =>
     match ptrOf a with
     | some p =>
         match pf.locs[p]? with

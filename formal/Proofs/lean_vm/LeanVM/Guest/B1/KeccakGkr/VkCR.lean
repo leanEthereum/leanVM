@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 import LeanVM.Guest.B1.KeccakGkr.VkCE
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The loads and the frame runs
@@ -249,8 +250,8 @@ theorem slP_726_15 : slP 726 15 = 1502 := by decide
 /-- Two of the body's frame runs of disjoint values lie apart in the frame. -/
 theorem vk_runs_apart
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {p p' r r' : ℕ} (hm : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body)
@@ -261,14 +262,14 @@ theorem vk_runs_apart
   rw [vRun_13] at hm hm'
   by_contra hc
   rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h
-  · have e := hri _ _ find_vk _ _ _ _ _ _ (Lift.mem_blockAtoms hm) (Lift.mem_blockAtoms hm')
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm) (mem_blockAtoms hm')
       (cert fn_idx% «verify_keccak» (.n r') - cert fn_idx% «verify_keccak» (.n r)) (by simp; omega) 0
       (by simp) (by omega)
     rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
     have := congrArg V.idx e
     simp only at this
     omega
-  · have e := hri _ _ find_vk _ _ _ _ _ _ (Lift.mem_blockAtoms hm') (Lift.mem_blockAtoms hm)
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm') (mem_blockAtoms hm)
       (cert fn_idx% «verify_keccak» (.n r) - cert fn_idx% «verify_keccak» (.n r')) (by simp; omega) 0
       (by simp) (by omega)
     rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
@@ -279,8 +280,8 @@ theorem vk_runs_apart
 /-- **The frame runs**: in the frame, apart, each covered by a `frameAddr` run of the body. -/
 theorem vk_runs (hfit : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']) :
     (∀ fp, Within (D.Lret cert fp ++ D.Lfr cert fp) fp (fs fn_idx% «verify_keccak»)) ∧

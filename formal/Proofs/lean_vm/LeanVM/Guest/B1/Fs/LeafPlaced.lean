@@ -18,6 +18,7 @@ public import LeanVM.Core.Memory.Retemp
 import Spec.Schemes.LeanDa
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Leaf callees, placed and bounded
@@ -72,7 +73,7 @@ theorem walk_straightBody (σ : Val) : ∀ {ss : List Stmt} {as : List Atom} {vs
   | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by simp [straightBody] at h
 
 theorem blockAtoms_straight : ∀ {ss : List Stmt} {as : List Atom} {vs : List V},
-    straightBody ss = some (as, vs) → Lift.blockAtoms ss = as
+    straightBody ss = some (as, vs) → blockAtoms ss = as
   | [], _, _, h => by simp [straightBody] at h
   | [.ret _], _, _, h => by
     simp only [straightBody, Option.some.injEq, Prod.mk.injEq] at h
@@ -84,7 +85,7 @@ theorem blockAtoms_straight : ∀ {ss : List Stmt} {as : List Atom} {vs : List V
     obtain ⟨as', vs', h', he⟩ := h
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
-    simp only [Lift.blockAtoms, Lift.stmtAtoms, blockAtoms_straight h', List.singleton_append]
+    simp only [blockAtoms, stmtAtoms, blockAtoms_straight h', List.singleton_append]
   | .ite .. :: _, _, _, h | .match_ .. :: _, _, _, h | .call .. :: _, _, _, h
   | .callIf .. :: _, _, _, h | .dispatch .. :: _, _, _, h => by simp [straightBody] at h
 
