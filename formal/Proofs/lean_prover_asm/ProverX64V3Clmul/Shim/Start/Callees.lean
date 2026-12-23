@@ -283,7 +283,8 @@ def DecodeHintSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **`Vec<F192>::extend_trusted(vec, begin, end)`'s contract** (RDI, RSI, RDX) over the value
 triples `[u64; 3]` from RSI to RDX (`F192::from_limbs`, their 24 bytes as they are), the `Vec`
 holding room for them: the `vec`'s 24 bytes data memory, its buffer `(ptr, 24 · cap)` live and
-apart from it, the stack and the triples. After: the triples' bytes copied after the `len`
+apart from it, the stack and the triples; the triples none of the runtime's memory nor of its GOT
+slots. After: the triples' bytes copied after the `len`
 elements, the length `len + n`; memory changed in the `Vec` and its buffer; no allocation. -/
 def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (vs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.DecodeClosure7Map.entryLabel)
@@ -293,7 +294,7 @@ def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
         (reg m .rdx).toNat = (reg m .rsi).toNat + vs.length ∧ vs.length % 24 = 0 ∧
         len + vs.length / 24 ≤ cap ∧ 24 * cap < 2 ^ 63 ∧ (cap ≠ 0 → (ptr, 24 * cap) ∈ σ.live) ∧
         Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24), stackRegion m S] ∧
-        NotOwned σ [(reg m .rsi, vs.length)])
+        NotOwned σ [(reg m .rsi, vs.length)] ∧ GotApart (reg m .rsi) vs.length)
     (fun m m' ↦ let v := reg m .rdi; let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1)
         let len := fieldOf m.dmem v 2
       m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange v 24 p ∨
@@ -304,7 +305,8 @@ def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`Vec<T>::push_mut(vec, elem)`'s contract** (RDI, RSI) at the copy `sym`, for elements of
 `size` bytes, the element's bytes `e` at RSI, the `Vec` not full: its buffer `(ptr, size · cap)`
-live, apart from the `Vec`, the element and the stack. After: `e` at slot `len`, the length
+live, apart from the `Vec`, the element and the stack; the element none of the runtime's memory nor
+of its GOT slots. After: `e` at slot `len`, the length
 `len + 1`; memory changed in the `Vec`'s length and that slot; no allocation. -/
 def PushMutSpec [Host] (sym : Label) (size : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (e : List UInt8), Spec (Kraken.label! sym)
@@ -313,7 +315,7 @@ def PushMutSpec [Host] (sym : Label) (size : Nat) (rt : Runtime) (S : Nat) : Pro
       Callees.FPre rt S σ [(.rdi, 24)] m ∧ e.length = size ∧ BytesAt m.dmem (reg m .rsi) e ∧
         len < cap ∧ size * cap < 2 ^ 63 ∧ (ptr, size * cap) ∈ σ.live ∧
         Disjoint [(reg m .rsi, size), (ptr, size * cap), (v, 24), stackRegion m S] ∧
-        NotOwned σ [(reg m .rsi, size)])
+        NotOwned σ [(reg m .rsi, size)] ∧ GotApart (reg m .rsi) size)
     (fun m m' ↦ let v := reg m .rdi; let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1)
         let len := fieldOf m.dmem v 2
       m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange v 24 p ∨
@@ -331,6 +333,11 @@ def rhintFree (d : DataMem) (e : BitVec 64) : List (BitVec 64) :=
   | 4 | 6 | 7 => vecFree d (e + 16#64)
   | 15 => vecFree d (e + 8#64)
   | _ => []
+
+/-- **Every hint's tag below 16**: `drop_glue::<RHint>` indexes `.LJTI12_0` (16 entries) by the
+raw `u32` tag, so a `Vec<RHint>`'s drop is stated for valid tags only. -/
+def RHintTagsOk (d : DataMem) (a : BitVec 64) : Prop :=
+  ∀ j < fieldOf d a 2, u32At d (ptrOf d a 1 + BitVec.ofNat 64 (40 * j)) 0 < 16
 
 /-- A `Vec<RHint>` at `a`: each hint's, then the buffer. -/
 def rhintVecFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
@@ -368,12 +375,14 @@ variable [Host]
 
 /-- `drop_glue::<Option<Vec<RHint>>>`; it calls `drop_glue::<RHint>`, which reads `.LJTI12_0`. -/
 def OptRHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
-  (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a) ∧ RelJtAt d ".LJTI12_0" rhintDropJt)
+  (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a ∧ RHintTagsOk d a) ∧
+    RelJtAt d ".LJTI12_0" rhintDropJt)
   optRHintVecFree optRHintVecReads
 
 /-- `drop_glue::<Vec<RHint>>`. -/
 def RHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
-  (fun d a ↦ VecOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree rhintVecReads
+  (fun d a ↦ VecOk d a ∧ RHintTagsOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree
+  rhintVecReads
 
 /-- `drop_glue::<Vec<Vec<F192>>>`, the pin's copy. -/
 def F192VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel 24

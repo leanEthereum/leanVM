@@ -57,7 +57,8 @@ def HintsJtAt [Kraken.Labels] (d : DataMem) : Prop :=
     BytesAt d (t + BitVec.ofNat 64 (4 * j)) ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
     t + v.signExtend 64 = (Kraken.label! hintsJtTargets[j]).toBitVec
 
-/-- `decode_hint`'s jump table on the kind, `.LJTI18_0` (a literal list: the kernel reduces it). -/
+/-- `decode_hint`'s jump table on the kind, `.LJTI18_0`. A literal list: a label built by string
+concatenation does not reduce in the kernel. -/
 def decodeHintJt : List Label :=
   [".LLeanvmProverPinDecodeHint_2", ".LLeanvmProverPinDecodeHint_49",
     ".LLeanvmProverPinDecodeHint_35", ".LLeanvmProverPinDecodeHint_41",
@@ -82,9 +83,13 @@ def decodeHintErrJt : List Label :=
     ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_110"]
 
 /-- `drop_glue::<RHint>`'s jump table on the tag, `.LJTI12_0`: `AllocArm`, `WitnessStack`,
-`WitnessHeap` to the `Vec` at `16`, `Print` to the `String` at `8`, the rest to the return. -/
+`WitnessHeap` to the `Vec` at `16`, `Print` to the `String` at `8`, the rest to the return. A
+literal list, as `decodeHintJt`. -/
 def rhintDropJt : List Label :=
-  [2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 2, 2, 2, 2, 1].map fun b ↦ s!".LIsaRHintRHint_{b}"
+  [".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_2",
+    ".LIsaRHintRHint_3", ".LIsaRHintRHint_2", ".LIsaRHintRHint_3", ".LIsaRHintRHint_3",
+    ".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_2",
+    ".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_2", ".LIsaRHintRHint_1"]
 
 /-! ## Constants -/
 
