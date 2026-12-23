@@ -110,16 +110,45 @@ theorem gPowBlocks_live {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d) 
     exact hl
 
 /-- **`TABLES`' buffers are apart from what the live blocks are apart from**: a `BuildPre` producer with `TABLES`
-built takes the stack, the regions `R` and the scratches' regions `C` (their cells, and their lines: live blocks
-that are no buffer of `TABLES`, so apart from them by `LiveDisjoint`) off its buffers. -/
-theorem gPowBlocks_apart_of_live {σ : RtState} {m : MachineData} {S : Nat} {R C : List (BitVec 64 × Nat)}
-    (h : GPowTablesAt σ m.dmem) (hst : ∀ b ∈ σ.live, OffStack m S b.1 b.2)
+built takes the stack, the regions `R` and the workers' scratches off its buffers. A buffer is a live block
+(`gPowBlocks_live`); a scratch's line, nonempty, is a live block too (`TlsScratch`) and none of `TABLES`' (`hown`:
+each is its own `Vec`'s allocation), so the two are apart (`LiveDisjoint`); a scratch's cell is in no live block
+(`hcell`: it is thread-local storage, not heap). -/
+theorem gPowBlocks_apart_of_live {σ : RtState} {m : MachineData} {S T : Nat} {R : List (BitVec 64 × Nat)}
+    {sc : Scratches} (h : GPowTablesAt σ m.dmem) (hla : LiveApart σ m.dmem)
+    (hst : ∀ b ∈ σ.live, OffStack m S b.1 b.2)
     (hR : ∀ p, (∃ b ∈ σ.live, InRange b.1 b.2 p) → ¬ InRegions R p)
-    (hC : ∀ b ∈ gPowBlocks m.dmem, ∀ p, InRange b.1 b.2 p → ¬ InRegions C p) :
+    (hts : TlsScratch σ T sc.tbs sc.off sc.lines m.dmem)
+    (hown : ∀ i < T, lineBlock (sc.lines i) ∉ gPowBlocks m.dmem)
+    (hcell : ∀ i < T, ∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p →
+      ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p) :
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) R ∧
-      RegionsApart C (gPowBlocks m.dmem) :=
-  ⟨fun b hb ↦ hst b (gPowBlocks_live h.2 b hb), fun p ⟨b, hb, hin⟩ ↦ hR p ⟨b, gPowBlocks_live h.2 b hb, hin⟩,
-    fun p hc ⟨b, hb, hin⟩ ↦ hC b hb p hin hc⟩
+      RegionsApart (sc.regions T) (gPowBlocks m.dmem) := by
+  refine ⟨fun b hb ↦ hst b (gPowBlocks_live h.2 b hb), fun p ⟨b, hb, hin⟩ ↦ hR p ⟨b, gPowBlocks_live h.2 b hb, hin⟩,
+    fun p ⟨r, hr, hc⟩ ⟨b, hb, hin⟩ ↦ ?_⟩
+  have hbl := gPowBlocks_live h.2 b hb
+  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+  have hi := List.mem_range.mp hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact hcell i hi b hbl p hin hc
+  have hpos : 0 < (sc.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+    have hc' : (p - (lineBlock (sc.lines i)).1).toNat < lineBytes * (sc.lines i).2 := hc
+    rw [h0, Nat.mul_zero] at hc'
+    exact Nat.not_lt_zero _ hc'
+  have hl := (hts i hi).2.1 hpos
+  have hd : σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hla.2.1
+  have hap : Apart (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 b.1 b.2 :=
+    haveI : Std.Symm fun b b' : BitVec 64 × Nat ↦ Apart b.1 b.2 b'.1 b'.2 :=
+      ⟨fun _ _ h ↦ by unfold Apart at h ⊢; omega⟩
+    hd.forall hl hbl fun e ↦ hown i hi (by rw [e]; exact hb)
+  have hx := (hla.2.2 _ hl).2.1
+  have hy := (hla.2.2 _ hbl).2.1
+  unfold NoWrap at hx hy
+  rw [NativeRustcX64.Sym.inRange_iff hx] at hc
+  rw [NativeRustcX64.Sym.inRange_iff hy] at hin
+  unfold Apart at hap
+  omega
 
 /-- **`GPowTablesMem` reads `TABLES`' 56 bytes and its buffers.** -/
 theorem gPowTablesMem_agree {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L d)
