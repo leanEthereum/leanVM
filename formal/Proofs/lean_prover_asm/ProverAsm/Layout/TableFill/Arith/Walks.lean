@@ -58,12 +58,9 @@ def wOk (x : Bool) (j : Nat) (ne : Bool) : Prop :=
     | none => false) = true
 
 /-- **A leaf of the walk from `cJ x`**: the padding row's `panic_bounds_check`, RSP 8 into the frame; or `memcpy`'s
-call (RDI the copy, RSI the block, RDX its bytes, RSP the frame's base), its edge to `cM x`. -/
-def jLeafOk (x : Bool) (lf : Leaf) : Bool :=
-  (lf.stop == .at 669 && lf.S.reg .rsp == some (.ptr 0 8)) ||
-    (lf.stop == .call "memcpy" 358 && callOk2 Deref.σJ [] [] (cJ x) (cM x) 11 lf.S frF Deref.clim [] &&
-      lf.S.reg .rdi == some (.ptr 0 448) && lf.S.reg .rsi == some (.ptr 0 4288) &&
-      lf.S.reg .rdx == some (.lit 3840) && lf.S.reg .rsp == some (.ptr 0 0))
+call from `S` (the walk's call state: `wJT_call`, `wJT_regs`). -/
+def jLeafOk (x : Bool) (S : SState) (lf : Leaf) : Bool :=
+  (lf.stop == .at 669 && lf.S.reg .rsp == some (.ptr 0 8)) || (lf.stop == .call "memcpy" 358 && lf.S == S)
 
 /-- The stop calls' sites each call a stop entry. -/
 theorem stops_ok : stops.all (stopOk code jt) = true := by

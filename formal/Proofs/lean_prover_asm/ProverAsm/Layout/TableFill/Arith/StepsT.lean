@@ -82,19 +82,21 @@ theorem toTT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec Sr) 
   refine hA.walk hp wJT (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf => ?_)
   · have h := List.all_eq_true.mp hlv lf hlf
     simp only [jLeafOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-    rcases h with ⟨h, -⟩ | ⟨⟨⟨⟨⟨h, -⟩, -⟩, -⟩, -⟩, -⟩ <;> rw [h] <;> trivial
+    rcases h with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> trivial
   · intro st1 hl
     obtain ⟨hm, -, hpc⟩ := hl
     have h := List.all_eq_true.mp hlv lf hlf
     simp only [jLeafOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
-    rcases h with ⟨hst, hrsp⟩ | ⟨⟨⟨⟨⟨hst, hok⟩, hrdi⟩, hrsi⟩, hrdx⟩, hrsp⟩
+    rcases h with ⟨hst, hrsp⟩ | ⟨hst, hSJ⟩
     · rw [hst] at hpc
       exact (fill_stop (W := W true) hA rfl (by decide) hm hrsp (stop_sitesT hp 669 (by decide)) hpc).mono
         fun _ h => .inl h
     · rw [hst] at hpc
+      rw [hSJ] at hm
+      obtain ⟨hrdi, hrsi, hrdx, hrsp⟩ := wJT_regs
       refine (frame_memcpy he hS hO hSr hmc hA hsh hMsh rfl hA.p.2 hm hpc hrdi hrsi hrdx hrsp (by decide)
         (by decide) (by decide) (by decide) (by decide) (fun q hq => (show ∀ q ∈ Deref.σJ, 26 ≤ q.1 by decide) q hq)
-        (fun q hq => by simp only [frF, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq) hok wJT_cov
+        (fun q hq => by simp only [frF, List.mem_cons, List.not_mem_nil, or_false] at hq; exact hq) wJT_call wJT_cov
         (P' := fun _ d => MemAt c d ∧ FrameCopied (O true) c 448 4288 3840 d) fun _ h1 h2 => ⟨h1, h2⟩).bind
         fun st2 hA2 => ?_
       have hA2' := ProverAsm.Layout.TableFill.At2.copied (O := O true) (c := c) hA2
