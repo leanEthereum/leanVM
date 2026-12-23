@@ -258,7 +258,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     refine ⟨(hkeep p h1 h3 h2 h4').2, h2, hk _ h3, fun hc => hc.elim (fun hb => not_inBlk_append
       (not_inBlk_append (hnotN p h1 h3 h4') (by rw [hcl]; exact fun hc => h4 (.inl hc.right.left)))
       (fun hl => h4 (.inl hl.right)) hb) fun hA => h4 (.inr ?_)⟩
-    rwa [decAvoid_ghosts fun j _ hj => hg j (by omega)] at hA
+    rwa [decAvoid_ghosts fun j _ hj _ _ _ => hg j (by omega)] at hA
   · -- the data's bytes, none of the new block's
     rw [staticRegs_ghosts hgs] at hx
     rcases hS.held x hx with h0' | ⟨k, hn, hlv, hnbk⟩

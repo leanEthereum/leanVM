@@ -300,16 +300,21 @@ def cJm (s : Nat) : Cut2 := jCut s 5274 [] jR valW (ret := 5277)
 /-- **After `observe`** (5277); its walk's call (`send`) returns to 5284. -/
 def cJo (s : Nat) : Cut2 := jCut s 5277 [] jR valW (ret := 5284)
 
-/-- **After `send`** (5284). -/
-def cJs (s : Nat) : Cut2 := jCut s 5284 [] jR valW
+/-- **After `send`** (5284); its walk's call (`__rust_alloc`) returns to 5291. -/
+def cJs (s : Nat) : Cut2 := jCut s 5284 [] jR valW (ret := 5291)
 
-/-- **After `__rust_alloc`** of the point's copy (5291): RAX the buffer (ghost 147), R15 its bytes. -/
+/-- **After `__rust_alloc`** of the point's copy (5291): RAX the buffer (ghost 147), R15 its bytes; its walk's call
+(`memcpy`) returns to 5298. -/
 def cJa (s : Nat) : Cut2 :=
   jCut s 5291 [] (jR ++ [(.rax, .var 147), (.r15, addS (mulS (.var 141) (.lit 8))
-    (mulS (mulS (.var 141) (.lit 8)) (.lit 2)))]) valW
+    (mulS (mulS (.var 141) (.lit 8)) (.lit 2)))]) valW (ret := 5298)
 
 /-- **After `memcpy`** of the point (5298): R14 the copy. -/
 def cJp (s : Nat) : Cut2 := jCut s 5298 [] (jR ++ [(.r14, .var 147)]) valW
+
+/-- **The claims' room tested** (5301), the point's copy at R14 (ghost 147): the copy's, or dangling at `κ = 0`; its
+walk's call (`grow_one` on the claims) returns to 5307. -/
+def cJz (s : Nat) : Cut2 := jCut s 5301 [] (jR ++ [(.r14, .var 147)]) valW (ret := 5307)
 
 /-- **After `grow_one`** of the claims (5307): R14 the point's copy, R15 the claims' length. -/
 def cJg (s : Nat) : Cut2 := jCut s 5307 [] (jR ++ [(.r14, .var 147), (.r15, .var 36)]) valW
@@ -317,7 +322,7 @@ def cJg (s : Nat) : Cut2 := jCut s 5307 [] (jR ++ [(.r14, .var 147), (.r15, .var
 /-- **The claim's slot** (5241): region 7 the claim (56 bytes, born) at the claims' end. -/
 def cJw (s : Nat) : Cut2 :=
   jCut s 5241 [(149, 56)] (jR ++ [(.r14, .var 147), (.r15, .var 36)]) valW [] [(addS (.var 35) (mulS (.var 36)
-    (.lit 56)), 7, 0)] [7]
+    (.lit 56)), 7, 0)] [7] (ret := 5314)
 
 /-- **The side's end** (5314), the jobs freed. -/
 def cS (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
@@ -331,7 +336,7 @@ def quietChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) : Bool
 
 /-- The cuts of the blocks loop's walks. -/
 def cutsB : List Nat :=
-  cuts ++ [4806, 4882, 4892, 4903, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264]
+  cuts ++ [4806, 4882, 4892, 4903, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264, 5301]
 
 end
 

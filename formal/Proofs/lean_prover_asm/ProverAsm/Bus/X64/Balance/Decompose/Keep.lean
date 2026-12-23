@@ -248,7 +248,7 @@ theorem PSideG.keepW (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat}
   · exact hpb
   · rw [hg 30 (by decide)] at hp
     obtain ⟨h1, h2, h3, h4⟩ := hpr p hp
-    exact ⟨h1, h2, hk _ h3, by rw [hW, hC', decAvoid_ghosts fun j _ hj => hg j (by omega)]; exact h4⟩
+    exact ⟨h1, h2, hk _ h3, by rw [hW, hC', decAvoid_ghosts fun j _ hj _ _ _ => hg j (by omega)]; exact h4⟩
   · rw [hW, hC']
     exact hWf.1 x (by rwa [staticRegs_ghosts fun j _ hj => hg j (by omega)] at hx) i hi
   · have hj81 : j < 81 := by simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj; omega

@@ -361,15 +361,16 @@ theorem staticRegs_ghosts {a : BalanceArgs} {w zeta : List E} {g g' : Nat → Bi
   rw [staticRegs, staticRegs, hg 55 (by omega) (by omega), hg 37 (by omega) (by omega), hg 38 (by omega) (by omega),
     hs 0 (by decide), hs 1 (by decide), hs 2 (by decide)]
 
-/-- **`DecAvoid` on other ghosts** that agree from 33 to 77. -/
+/-- **`DecAvoid` on other ghosts** that agree from 33 to 77 but the claims' (34 to 36). -/
 theorem decAvoid_ghosts {a : BalanceArgs} {w zeta : List E} {g g' : Nat → BitVec 64}
-    (hg : ∀ j, 33 ≤ j → j < 78 → g' j = g j) : DecAvoid a w zeta g' = DecAvoid a w zeta g := by
+    (hg : ∀ j, 33 ≤ j → j < 78 → j ≠ 34 → j ≠ 35 → j ≠ 36 → g' j = g j) :
+    DecAvoid a w zeta g' = DecAvoid a w zeta g := by
   funext p
   have hl : ∀ j ∈ liveGhosts, g' j = g j := fun j hj => by
     simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj
-    exact hg j (by omega) (by omega)
+    exact hg j (by omega) (by omega) (by omega) (by omega) (by omega)
   unfold DecAvoid
-  rw [staticRegs_ghosts fun j h1 h2 => hg j (by omega) h2]
+  rw [staticRegs_ghosts fun j h1 h2 => hg j (by omega) h2 (by omega) (by omega) (by omega)]
   exact propext (or_congr_right ⟨fun ⟨j, hj, he⟩ => ⟨j, hj, he.trans (hl j hj)⟩,
     fun ⟨j, hj, he⟩ => ⟨j, hj, he.trans (hl j hj).symm⟩⟩)
 

@@ -136,6 +136,12 @@ sym_walk w_cJp1 := run code jumpTargets cutsB (cJp 1).i (cJp 1).S
 
 sym_walk w_cJp2 := run code jumpTargets cutsB (cJp 2).i (cJp 2).S
 
+sym_walk w_cJz0 := run code jumpTargets cutsB (cJz 0).i (cJz 0).S
+
+sym_walk w_cJz1 := run code jumpTargets cutsB (cJz 1).i (cJz 1).S
+
+sym_walk w_cJz2 := run code jumpTargets cutsB (cJz 2).i (cJz 2).S
+
 sym_walk w_cJg0 := run code jumpTargets cutsB (cJg 0).i (cJg 0).S
 
 sym_walk w_cJg1 := run code jumpTargets cutsB (cJg 1).i (cJg 1).S
@@ -180,22 +186,24 @@ def cbMc (s : Nat) : CallB :=
 def cbFw (s : Nat) : CallB :=
   { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))], args := [(.rdi, .var 82)] }
 
-/-- `cJs s`'s walk: the claim's slot at `κ = 0` (`S0`, room), `grow_one` (`S1`, the claims full), `__rust_alloc`
-(`S2`, `κ > 0`). -/
-def cJsChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
-  leafOk (cJs s) (.edge (cJw s) 7 (some [(147, .lit 8), (149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩ &&
-    leafOk (cJs s) (.callTo (cbCg s [(147, .lit 8)]))
-      ⟨[], S1, .call ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel 5307⟩ &&
-    leafOk (cJs s) (.callTo (cbA s)) ⟨[], S2, .call ProverAsm.Runtime.rustAllocLabel 5291⟩
+/-- `cJs s`'s walk: the claims' room test at `κ = 0`, the point's copy dangling (`S0`), `__rust_alloc` (`S1`,
+`κ > 0`). -/
+def cJsChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cJs s) (.edge (cJz s) 7 (some [(147, .lit 8)]) (some [])) ⟨[], S0, .at 5301⟩ &&
+    leafOk (cJs s) (.callTo (cbA s)) ⟨[], S1, .call ProverAsm.Runtime.rustAllocLabel 5291⟩
 
 /-- `cJa s`'s walk: the allocation's failure (`S0`), `memcpy` (`S1`). -/
 def cJaChk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cJa s) .stop ⟨[], S0, .at 5430⟩ && leafOk (cJa s) (.callTo (cbMc s)) ⟨[], S1, .call "memcpy" 5298⟩
 
-/-- `cJp s`'s walk: the claim's slot (`S0`, room), `grow_one` (`S1`, the claims full). -/
-def cJpChk (s : Nat) (S0 S1 : SState) : Bool :=
-  leafOk (cJp s) (.edge (cJw s) 7 (some [(149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩ &&
-    leafOk (cJp s) (.callTo (cbCg s [])) ⟨[], S1, .call ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel 5307⟩
+/-- `cJp s`'s walk: the claims' room test. -/
+def cJpChk (s : Nat) (S0 : SState) : Bool :=
+  leafOk (cJp s) (.edge (cJz s) 7 (some []) (some [])) ⟨[], S0, .at 5301⟩
+
+/-- `cJz s`'s walk: the claim's slot (`S0`, room), `grow_one` (`S1`, the claims full). -/
+def cJzChk (s : Nat) (S0 S1 : SState) : Bool :=
+  leafOk (cJz s) (.edge (cJw s) 7 (some [(149, slotS)]) (some [])) ⟨[], S0, .at 5241⟩ &&
+    leafOk (cJz s) (.callTo (cbCg s [])) ⟨[], S1, .call ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel 5307⟩
 
 /-- `cJg s`'s walk: the claim's slot. -/
 def cJgChk (s : Nat) (S0 : SState) : Bool :=
@@ -213,15 +221,18 @@ def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
     leafOk (cJw s) (.edge (cJb s) 7 (some [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))])
       (some claimWs)) ⟨[], S2, .at 5257⟩
 
-theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 w_cJs0.S2 = true := by decide +kernel
-theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 w_cJs1.S2 = true := by decide +kernel
-theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 w_cJs2.S2 = true := by decide +kernel
+theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 = true := by decide +kernel
+theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 = true := by decide +kernel
+theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 = true := by decide +kernel
 theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by decide +kernel
 theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by decide +kernel
 theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by decide +kernel
-theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 w_cJp0.S1 = true := by decide +kernel
-theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 w_cJp1.S1 = true := by decide +kernel
-theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 w_cJp2.S1 = true := by decide +kernel
+theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 = true := by decide +kernel
+theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 = true := by decide +kernel
+theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 = true := by decide +kernel
+theorem w_cJz0_ok : cJzChk 0 w_cJz0.S0 w_cJz0.S1 = true := by decide +kernel
+theorem w_cJz1_ok : cJzChk 1 w_cJz1.S0 w_cJz1.S1 = true := by decide +kernel
+theorem w_cJz2_ok : cJzChk 2 w_cJz2.S0 w_cJz2.S1 = true := by decide +kernel
 theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by decide +kernel
 theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by decide +kernel
 theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by decide +kernel
