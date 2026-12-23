@@ -37,6 +37,22 @@ open ProverAsm.Contract.Commit.TransformJobs (winBuf winAddr)
 
 @[expose] public section
 
+section
+variable [Kraken.Labels]
+
+/-- The read-only regions a dispatch inlined in `transform` reads besides `IN_TASK`: the jobs' vtables and the
+`tls_index`es of `IN_TASK` and `SCRATCH` (the tail of `TransformPre`'s regions after `IN_TASK`'s byte). -/
+abbrev roRs : List (BitVec 64 × Nat) :=
+  vtableRegions (dispatchVtables transformVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+    tlsIndexRegions [addrOf scratchTlsIndexLabel]
+
+/-- A read-only region the dispatches read is among `TransformPre`'s, after `IN_TASK`'s byte. -/
+theorem mem_ro {sc : Scratches} {r : BitVec 64 × Nat} (hr : r ∈ roRs) :
+    r ∈ trInl sc :=
+  List.mem_cons_of_mem _ hr
+
+end
+
 namespace Call
 variable [Kraken.Labels] (c : Call)
 
@@ -65,10 +81,15 @@ def s4 (pool : Pool) (f z : Buf) : Buf :=
 /-- **The message's words** in memory, as at the entry. -/
 def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg
 
+/-- **The read-only bytes the dispatches read** as at the entry: the jobs' vtables and the `tls_index`es
+(`roRs`). -/
+def RoAt (d : DataMem) : Prop := ∀ q, InRegions roRs q → d.get? q = c.m0.dmem.get? q
+
 /-- **Between two dispatches, no sink called**: the dispatches' facts with no block handed to the sink, the job's
-heap, `IN_TASK` clear, the window holding `f`. -/
+heap, `IN_TASK` clear, the window holding `f`, the read-only bytes the dispatches read as at the entry. -/
 def Mid (f : Buf) (d : MachineData) : Prop :=
-  ∃ σ' lines', c.DoneAt [] σ' lines' d ∧ c.HeapAt σ' lines' d ∧ WordAt d.dmem c.itA 1 0 ∧ c.WinAt f d.dmem
+  ∃ σ' lines', c.DoneAt [] σ' lines' d ∧ c.HeapAt σ' lines' d ∧ WordAt d.dmem c.itA 1 0 ∧ c.WinAt f d.dmem ∧
+    c.RoAt d.dmem
 
 /-- The phase of cut `i`. -/
 def phase (i : Nat) : Nat :=
@@ -205,8 +226,8 @@ theorem Pre.walkW {g : Nat → BitVec 64} (h : Pre c) (h17 : g 17 = rspOf c.m0 -
 theorem Pre.it_src (h : Pre c) : ¬ InRange c.a.src 32 c.itA := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := h.pre
-  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ inlineDispatchRegions c.sc transformVtables :=
-    List.mem_cons_self
+  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ trInl c.sc :=
+    List.mem_append_left _ List.mem_cons_self
   have mR : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
       tableRegions transformTables := List.mem_append_left _ (by simp [TransformArgs.regions])
   have hI := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
@@ -269,14 +290,41 @@ theorem Call.it_walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz)
     rw [show c.itA + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _]
     exact hs _ (Pre.not_walkW h17 h8 h h.it_apart.1 h.it_src)
 
+/-- **The read-only bytes the dispatches read** are off `transform`'s stack and the source. -/
+theorem Pre.ro_apart (h : Pre c) {q : BitVec 64} (hq : InRegions roRs q) :
+    ¬ scratch c.m0 c.S q ∧ ¬ InRange c.a.src 32 q := by
+  obtain ⟨r, hr, hin⟩ := hq
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, hR, -⟩ := h.pre
+  have mI : r ∈ trInl c.sc := mem_ro hr
+  have mR : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+      tableRegions transformTables := List.mem_append_left _ (by simp [TransformArgs.regions])
+  have hI := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
+  have hsrc := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_left _ mR))).1
+  have hap := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ mR _ mI
+  have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    have := hRt.1.2.1
+    have := hRt.1.1
+    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
+    unfold NoWrap
+    omega
+  exact ⟨fun hs ↦ not_both_of_apart hI.2 hI.1 hnw hin (scratch_ret hs),
+    fun hs ↦ not_both_of_apart hap hsrc.1 hI.1 hs hin⟩
+
+/-- The read-only bytes the dispatches read survive a walk's writes. -/
+theorem Call.RoAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
+    (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hro : c.RoAt d.dmem) : c.RoAt d'.dmem := fun q hq ↦ by
+  rw [hs _ (Pre.not_walkW h17 h8 h (h.ro_apart hq).1 (h.ro_apart hq).2)]
+  exact hro q hq
+
 /-- **Between dispatches**, the memory survives a walk's writes. -/
 theorem Call.Mid.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) {f : Buf} (hm : c.Mid f d) :
     c.Mid f d' := by
-  obtain ⟨σ', lines', hD, hH, hit, hw⟩ := hm
+  obtain ⟨σ', lines', hD, hH, hit, hw, hro⟩ := hm
   have hX := fun q ↦ h.walkW (q := q) h17 h8
   exact ⟨σ', lines', hD.keep h hk hs hX, hD.heap_keep h hH hk hs hX, Call.it_walk h h17 h8 hs hit,
-    Call.WinAt.walk h h17 h8 hs hw⟩
+    Call.WinAt.walk h h17 h8 hs hw, hro.walk h h17 h8 hs⟩
 
 /-- **At a return**, the memory survives a walk's writes. -/
 theorem Call.Ends.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
@@ -343,11 +391,12 @@ variable [Host] {c : Call}
 theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c.m0.dmem d.dmem) :
     c.Mid (winBuf d.dmem c.a.w c.a.numNtts c.a.firstRow) d := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, hIDP, -⟩ := h.pre
+    -, -, -, -, -, -, -, -, hIDP, -, -, -⟩ := h.pre
   have hX : ∀ q, InRange (rspOf c.m0 - BitVec.ofNat 64 fsz) fsz q → scratch c.m0 c.S q ∨ c.Wr q :=
     fun q hq ↦ .inl (h.frame_scratch hq)
   have hD := h.doneAt_start.keep h hk hfr hX
-  refine ⟨c.σ, c.sc.lines, hD, h.doneAt_start.heap_keep h h.heap_start hk hfr hX, ?_, fun r hr l hl i hi ↦ ?_⟩
+  refine ⟨c.σ, c.sc.lines, hD, h.doneAt_start.heap_keep h h.heap_start hk hfr hX, ?_, fun r hr l hl i hi ↦ ?_,
+    fun q hq ↦ hfr _ fun hs ↦ (h.ro_apart hq).1 (h.frame_scratch hs)⟩
   · refine hIDP.2.2.2.2.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega
     rw [show c.sc.tbs 0 + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0 = c.itA from BitVec.add_zero _]

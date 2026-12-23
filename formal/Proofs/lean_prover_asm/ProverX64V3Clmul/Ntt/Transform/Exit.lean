@@ -99,8 +99,8 @@ theorem Pre.it_apart (hp : Pre c) :
       ¬ InRange (reg c.m0 .rdi) 48 (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -⟩ := hp.pre
-  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ inlineDispatchRegions c.sc transformVtables :=
-    List.mem_cons_self
+  have mI : (c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ trInl c.sc :=
+    List.mem_append_left _ List.mem_cons_self
   have mR : (reg c.m0 .rdi, 48) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
       tableRegions transformTables := List.mem_append_left _ List.mem_cons_self
   have hI := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1
