@@ -14,10 +14,10 @@ the output windows' loop `rWo`), `memcpy`'s returns (`rC2`, `rC3`); each of the 
 index `q` (`rGq0` to `rGq29`, `rTq0` … with the inlined carry-less product, `rIq0` …); the column stores, four
 columns a cut (`rS0` to `rS33`, RCX `1024 k`), each a 32-slot write through row `j` (`Block.storesOk`).
 
-The regions past `Keccak.Cuts`': 7 the trace (`ctx`'s at `24`), 8 the row's chunk header, 9 the row, 10 its
-instruction, by aliases on their addresses (`keyChunk`, `keyRow`, `keyOp`); 11 and 12 `INPUT_WINDOWS` and
-`OUTPUT_WINDOWS` (label regions; the windows' walks start with their words, `withWin`, which the read-only data's
-bytes give); 13 and 14 the words a load cut loads (new at it); at `rTq` the inlined product's constants (`clLabs`).
+The regions past `Keccak.Cuts`' 0 to 20 (the windows 7 and 8, whose walks start with their words, `withWin`, which the
+read-only data's bytes give; the product's constants 9 to 20, `clWs`): 21 the trace (`ctx`'s at `24`), 22 the row's
+chunk header, 23 the row, 24 its instruction, by aliases on their addresses (`keyChunk`, `keyRow`, `keyOp`); 25 and
+26 the words a load cut loads (new at it).
 Every frame access is through row `j`, one index: the rows' lanes at `3600 + 200 j`, the permuted states at
 `10000 + 200 j`, the buffer at `16400 + 256 c + 8 j`. Each cut keeps the frame words live at it and written on every
 path from the head (`fws`, `zws`).

@@ -18,10 +18,12 @@ four states interleaved at `1760`, permuted, scattered back), the rest one at a 
 written (`.LClosure0Closure2_48`, its cuts `Keccak.RowCuts`).
 
 The regions, every cut: 0 the frame; 1 the closure (16 bytes: `ctx`, the height's word); 2 `ctx`'s 96 bytes; 3 the
-height's word; 4 `TABLES`' 56 bytes (a label region); 5 and 6 the GOT's `memset` and `memcpy` words (label regions).
-The gather's, the groups' and `keccak_f`'s cuts are one per row `j`, group `g` or state `k` (`cG j`, `cGr g`, `cK k`, …),
-so every access to the frame is at a constant offset. `cL j` adds the 25 lanes it loads (7 to 31, by aliases on their
-addresses). Read-only but the frame and, past the start, `TABLES`.
+height's word; 4 `TABLES`' 56 bytes (a label region); 5 and 6 the GOT's `memset` and `memcpy` words; 7 and 8
+`INPUT_WINDOWS` and `OUTPUT_WINDOWS`; 9 to 20 the rows' inlined carry-less product's constants (`.LCPI420_2` to `_14`),
+all label regions. The gather's and the groups' cuts are one per row `j` or group `g` (`cG j`, `cGr g`, …), so every
+access to the frame is at a constant offset; `keccak_f`'s loop has two generic cuts (`cK`, `cKr`), RBX `200` times the
+states left. `cL j` adds the 25 lanes it loads (regions 21 to 45, by aliases on their addresses). Read-only but the
+frame and, past the start, `TABLES`.
 
 Ghosts: 40 to 47 `ctx`'s words (the lanes' buffer and length, the trace, `gpow`'s buffer and length, the
 instructions' buffer and length) and the height; register `r` is ghost `100 + r.idx`, the frame word at `o(%rsp)`
