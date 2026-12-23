@@ -115,20 +115,31 @@ theorem ctzShl (v : BitVec 64) (hv : v.toNat < 16) :
   rw [Nat.mod_eq_of_lt (by omega : v.toNat < 2 ^ 32)]
   omega
 
+/-- Adding `2^64 - 1` subtracts one from a nonzero value. A `BitVec` subtraction, not `omega` over
+`2^64`, whose kernel check runs out of memory. -/
+theorem add_ones_toNat (x : BitVec 64) (hx : x.toNat ≠ 0) :
+    (x + BitVec.ofNat 64 18446744073709551615).toNat = x.toNat - 1 := by
+  have hc : BitVec.ofNat 64 18446744073709551615 = -1#64 := by decide
+  have h1 : (1#64).toNat = 1 := rfl
+  rw [hc, ← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (by
+    rw [BitVec.le_def, h1]; exact Nat.one_le_iff_ne_zero.mpr hx), h1]
+
 /-- **The lowest set bit cleared** (`leal -1(%rbx), %eax; andl %ebx, %eax`), in the low 16 bits. -/
 theorem clr_lo (x : BitVec 64) (h0 : x.toNat % 2 ^ 16 ≠ 0) :
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 x
       (BitVec.ofNat 64 18446744073709551615))) x).toNat % 2 ^ 16 =
       (x.toNat % 2 ^ 16) &&& (x.toNat % 2 ^ 16 - 1) := by
   have hx1 : (BinOp.apply .add .W64 x (BitVec.ofNat 64 18446744073709551615)).toNat = x.toNat - 1 := by
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
-    have := x.isLt
-    omega
-  have hm1 : (x.toNat - 1) % 2 ^ 16 = x.toNat % 2 ^ 16 - 1 := by omega
+    show (ext .W64 (low .W64 x + low .W64 (BitVec.ofNat 64 18446744073709551615))).toNat = _
+    rw [low_W64, low_W64, ext_W64]
+    exact add_ones_toNat x fun h ↦ h0 (by rw [h, Nat.zero_mod])
   generalize BinOp.apply .add .W64 x (BitVec.ofNat 64 18446744073709551615) = y at hx1 ⊢
   simp only [BinOp.apply, UnOp.apply]
   rw [toNat_ext, BitVec.toNat_and, toNat_low, toNat_low, toNat_ext, toNat_low, hx1]
   simp only [Width.bits]
+  -- `x` only through `x.toNat`: `omega` sees no `2^64` bound.
+  generalize x.toNat = n at h0 ⊢
+  have hm1 : (n - 1) % 2 ^ 16 = n % 2 ^ 16 - 1 := by omega
   rw [← hm1]
   apply Nat.eq_of_testBit_eq
   intro j
