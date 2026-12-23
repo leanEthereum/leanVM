@@ -3688,12 +3688,25 @@ fn invalid_lean_pcs_statements_are_refused() {
 }
 
 /// The guest refuses a node whose raw statements hold more claims than the size budget admits, which `aggregate`
-/// refuses first: here a statement of 16 claims and one of 1, past the budget's check.
+/// refuses first. Here an honest node of a statement of 16 claims gets hints for a second raw statement, of one claim,
+/// which writes a duplicate slot.
 #[test]
 fn the_guest_refuses_too_many_raw_openings() {
     let opening = openings(0..1).remove(0);
-    let statements = vec![vec![opening.clone(); 16], vec![opening]];
-    super::node::OVER_BUDGET.with(|over| over.set(true));
+    let second = [opening.clone()];
+    let slot = lean_pcs_cells(&statement_of(&second));
+    let witness = super::hints::lean_pcs_hints(&second).expect("an honest opening");
+    FORGE.with(|forge| {
+        *forge.borrow_mut() = Some(Box::new(move |hints| {
+            let meta = hints.entry_mut("meta", 0);
+            // One leanPCS duplicate slot and two raw statements.
+            (meta[7], meta[8]) = (count(1), count(2));
+            hints.push("dup_claims", slot.to_vec());
+            hints.push("pcs_raw_index", vec![count(1)]);
+            hints.extend(witness);
+        }));
+    });
+    let statements = vec![vec![opening; 16]];
     let refused = refusal(
         aggregate_lists(&[], vec![], vec![], statements, OutputClaims::All),
         "17 raw openings",
