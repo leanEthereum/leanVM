@@ -98,7 +98,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       rtAt_leaf (lim := [(0, 0, 80)]) hrt hS hA rfl hm (by decide +kernel) (by decide +kernel) hrtA
     have hPc := callee_rtPre hrt hSr hrsp hk0 hrt1
     have h80 := toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
+      ⟨hPc, by rw [hrdi]; omega, (Coarsen.df_leaf hm).trans hdf⟩ rfl
       (σ := σM) (res := [(.rax, 21)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
@@ -133,7 +134,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       refine ⟨hdf2, e20', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
-        · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+        · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
         · exact h.elim
       · rw [e21]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
@@ -143,11 +144,11 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0⟩
           · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
             · exact h.elim
           · rcases (hH.2.2 i hi).1 with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Bus.X64.unm_of_kept hk0 h)
+            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
             · exact h.elim
 
 end
