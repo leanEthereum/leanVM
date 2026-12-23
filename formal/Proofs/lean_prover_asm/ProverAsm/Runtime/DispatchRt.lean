@@ -342,6 +342,7 @@ theorem poolSep_of_ready {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : 
   have hqt := inRange_parker hq
   exact ⟨fun hqp ↦ live_not_both hla hb hp hbp hqt hqp, fun hqw ↦ live_not_both hla hb hw hbw hqt hqw⟩
 
+omit [Kraken.Labels] in
 /-- **A live block none of the pool's** (`PoolLive`'s: the `Pool`, the workers' array, a started worker's thread
 block) holds no byte of the pool's memory: live blocks are apart (`LiveApart`), and a started worker's parker word
 is in its thread's block. -/
