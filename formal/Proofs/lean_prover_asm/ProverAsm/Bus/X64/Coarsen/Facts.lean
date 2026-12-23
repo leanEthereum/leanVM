@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Coarsen.Cuts
 public import ProverAsm.Bus.X64.Coarsen.Kit
-public import ProverAsm.Bus.X64.LayoutOf.Reserve
+public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
@@ -287,13 +287,13 @@ abbrev outOf (ones : List (Nat × Nat)) (j : Nat) : List (Nat × Nat) :=
 
 /-- **The `Vec` so far**, its capacity at ghost `cp`, its pointer at `pp`, its length at 26: the
 runtime at some `σ` whose live blocks are the entry's and the `Vec`'s, a block it handed out during
-the call, holding the runs coarsened from the first `j`. -/
+the call, of positive capacity, holding the runs coarsened from the first `j`. -/
 def VecInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat)) (j cp pp : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = (g pp, 16 * (g cp).toNat) :: σ0.live ∧
     NewBlk σ0 m0 σ d (g pp) (16 * (g cp).toNat) ∧ RangesAt d.dmem (g pp) (outOf ones j) ∧
     (outOf ones j).length = (g 26).toNat ∧ (g 26).toNat ≤ (g cp).toNat ∧
-    16 * (g cp).toNat < 2 ^ 63 ∧ g pp ≠ 0 ∧ (g pp).toNat % 8 = 0
+    16 * (g cp).toNat < 2 ^ 63 ∧ g pp ≠ 0 ∧ (g pp).toNat % 8 = 0 ∧ 0 < (g cp).toNat
 
 /-- At `h1`: no run so far coarsens to anything; RDX the bytes left. -/
 def PH1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
