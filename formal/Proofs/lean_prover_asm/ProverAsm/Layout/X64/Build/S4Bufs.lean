@@ -466,9 +466,9 @@ theorem p4_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   refine ⟨PR.step hPR (fun j hj => he j (by omega)) hm.df (hm.kept_ro hA.wf) fun σ hr => ?_,
     (he 165 (by omega)).trans h165⟩
   obtain ⟨hr, hb, hx, hB⟩ := hr
-  obtain ⟨hr', hb', hkb, -⟩ := run3_walk h hRO hA hAr h56 hr hb hm (writesWithin_mono hw lim4_sub3)
+  obtain ⟨hr', hb', hkb, -⟩ := run3_walk h hS8 hRO hA hAr h56 hr hb hm (writesWithin_mono hw lim4_sub3)
   refine ⟨hr', ?_, hX σ hx, Bufs4.walk h hS8 hA hAr h56 (fun _ h => absurd h List.not_mem_nil)
-    (he 173 (by omega)) hm hw hkb hB hb.2.2⟩
+    (he 173 (by omega)) hm hw hkb hB hb.2.2.1⟩
   unfold Blocks3
   rw [he 98 (by omega), he 99 (by omega), he 173 (by omega)]
   exact hb'

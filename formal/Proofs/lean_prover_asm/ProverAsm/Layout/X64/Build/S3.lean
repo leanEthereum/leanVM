@@ -511,13 +511,13 @@ theorem gPow_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact (tables_off h hS (.inl hp)).2.2.2 hw
     · exact tables_fresh h hS htk hf hb hp
 
-/-- **`TABLES`' buffers across a call into the runtime** from the frame's base that writes frame bytes and blocks
-handed out along the fragment: none of them is a byte of `TABLES`, which is none of the runtime's and data memory. -/
-theorem gPow_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
-    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (htk : ∀ x ∈ tk, x ∈ a.taken)
+/-- **`TABLES`' buffers across a call into the runtime** from the frame's base whose writes `G` hold no byte of
+`TABLES`, which is none of the runtime's and data memory. -/
+theorem gPow_call_of (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R)
     {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} (hSr : Sr + 8 ≤ S) (hr : R σ d)
     (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
-    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) :
+    (hG : ∀ q, G q → ¬ InRange (addrOf gPowTablesLabel) 56 q) :
     gPowBlocks d'.dmem = gPowBlocks d.dmem :=
   gPowBlocks_agree fun p hp => hpost.2.2.2.1 p fun hw => by
     obtain ⟨j, hj, rfl⟩ := inRange_eq hp
@@ -525,12 +525,23 @@ theorem gPow_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact (hRO.gpow hr).1 j hj ho
     · exact (tables_off h hS (.inl hp)).2.1
         (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs))
-    · rcases hG _ hg with hg | ⟨b, hf, hb⟩
-      · exact (tables_off h hS (.inl hp)).2.2.1 hg
-      · exact tables_fresh h hS htk hf hb hp
+    · exact hG _ hg hp
     · have := (hRO.gpow hr).2.1 j hj
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
+
+/-- **`TABLES`' buffers across a call into the runtime** from the frame's base that writes frame bytes and blocks
+handed out along the fragment (`gPow_call_of`). -/
+theorem gPow_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} (hSr : Sr + 8 ≤ S) (hr : R σ d)
+    (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) :
+    gPowBlocks d'.dmem = gPowBlocks d.dmem :=
+  gPow_call_of h hS hRO hSr hr hrsp hpost fun q hg hp => by
+    rcases hG _ hg with hg | ⟨b, hf, hb⟩
+    · exact (tables_off h hS (.inl hp)).2.2.1 hg
+    · exact tables_fresh h hS htk hf hb hp
 
 /-- **A block a call into the runtime hands out is none of `TABLES`' buffers**: they are live blocks before it, so
 neither the runtime's memory nor unmapped, and the call keeps them (`gPow_call`). -/
@@ -553,7 +564,7 @@ theorem handed_notGPow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc
   · exact hf
 
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows; the blocks
-handed out stay so (`KeepsB`), none of `TABLES`' buffers. -/
+handed out stay so (`KeepsB`), none of `TABLES`' buffers, which stay. -/
 theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
@@ -561,7 +572,7 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     (hb : Blocks3 σs T sc m0 g σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     (hw : writesWithin S' lim3 = true) :
     R σ st1.data ∧ Blocks3 σs T sc m0 g σ st1.data ∧ KeepsB σs T sc m0 σ σ st.data st1.data ∧
-      Kept st.data.dmem st1.data.dmem := by
+      Kept st.data.dmem st1.data.dmem ∧ gPowBlocks st1.data.dmem = gPowBlocks st.data.dmem := by
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   obtain ⟨hO, hI, hW, hng⟩ := hb
   have hngW : (g 173, 16 * nCols) ∉ gPowBlocks st.data.dmem :=
@@ -573,7 +584,7 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     obtain ⟨hr', hkb⟩ := hRO.walk hr hk hs fun q hq => (hWq q hq).imp_right (Or.imp_right fun ⟨b, hf, hn, hb⟩ =>
       ⟨b, hf.mono fun _ h => absurd h List.not_mem_nil, hn, hb⟩)
     have hgp := gPow_walk h hS8 (fun _ h => absurd h List.not_mem_nil) hs hWq
-    exact ⟨hr', ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, by rw [hgp]; exact hng⟩, hkb, hk⟩
+    exact ⟨hr', ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, by rw [hgp]; exact hng⟩, hkb, hk, hgp⟩
   intro q hq
   have hq' : InLim (A.envAt k g st.data) (dirtyB ++ ([(4, 0, 1)] ++ [(rWin, 0, 16 * nCols)])) q := hq
   rcases inLim_append.mp hq' with hq | hq
