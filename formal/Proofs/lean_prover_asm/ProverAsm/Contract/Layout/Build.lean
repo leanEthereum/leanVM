@@ -372,8 +372,9 @@ holds; `buildReads` and the vtables apart from `IN_TASK`; the read-only data of 
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the
-stack and apart from the frame, `buildReads`, the blocks and the vtables; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
-the counter none of the runtime's or the pool's (`RodataSafe`, the vtables among them). -/
+stack and apart from the frame, `buildReads`, the blocks and the vtables; no thread has panicked, and the counter is
+apart from the scratches, the read-only data and `TABLES` (`PanicFree`, `rd`: `ro` but the counter); the read-only
+data, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`, the vtables among them). -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb tlsIndex dtpoff : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -383,6 +384,9 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
+  let rd := tableRegions ts ++ vt ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   let rs := buildReads loc m ++ a.taken ++ tbs ++ vt
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
@@ -405,7 +409,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
-    PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
+    PanicFree S (rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
 
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=

@@ -323,7 +323,8 @@ slices, determined by the bytes `reads`, which are none of the runtime's, the st
 pool's, a scratch's, the GOT's, `IN_TASK`'s or `TABLES`'; the windows and `filled` pairwise apart, off the stack, none
 of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills' read-only data, `Cell::UNWRITTEN`, the round
-constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too; no thread has panicked;
+constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the windows and `filled`, its buffers too; no thread has panicked, and the counter is apart from the windows, `filled`, the read-only
+data, the vtables, `TABLES` and the scratches (`PanicFree`, `rd`: `ro` but the counter);
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -335,6 +336,8 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   let vt := vtableRegions (dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
   let ro := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gt, 56)]
+  let rd := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+    ProverAsm.Statement.TranscriptTier.rcSize), (gt, 56)]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     Mapped m.dmem tlsIndex 16 ∧ ProverAsm.Runtime.WordAt m.dmem (tlsIndex + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + dtpoff) 1 0 ∧ SelfAt m.dmem (reg m .rdi) kind ∧
@@ -349,7 +352,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
-    PanicFree S (ws ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    PanicFree S (ws ++ rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
 /-- `Table::fill`'s return: the runtime and the pool after a dispatch (`DispatchPost`), memory changed only where
