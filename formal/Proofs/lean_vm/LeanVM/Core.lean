@@ -82,7 +82,7 @@ inductive Seg where
   | e
   /-- Arm `j` of a `match`. -/
   | a (j : Nat)
-  /-- The body of an `@inline` call to `f`, the `site`-th value position of its caller. -/
+  /-- The body of an `inline_fn` call to `f`, the `site`-th value position of its caller. -/
   | i (f : String) (site : Nat)
   deriving DecidableEq, Repr, Inhabited, Hashable
 

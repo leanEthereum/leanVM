@@ -16,7 +16,7 @@ line marker (`B.line l file`) before each of its statements and before each stat
 blocks it nests (the arms of an `if` or a `match`, the body of a `for`), `l` and `file` where the
 statement is written: so the program's author writes no markers, and every instruction of the
 compiled program has the line of the statement that emitted it (`Compiler.Lines`). A `do` block
-nested as a term (an argument of `B.ite`, the body of an `@inline` function) is elaborated on its
+nested as a term (an argument of `B.ite`, the body of an `inline_fn`) is elaborated on its
 own, so it gets its markers once.
 
 A marker is a line table entry and no event of the trace, so the compiled program is the same

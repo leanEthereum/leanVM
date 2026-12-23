@@ -1,7 +1,7 @@
 /-
   LeanVM.Dsl.Notation
 
-  The guest's surface syntax: functions and inlined helpers with their parameters and returns (`guest_fn`, `inline_fn`), runtime loops, branches, `match` and dispatch (`for … in mul_range`, `vm_if`, `vm_match`, `vm_dispatch`), field arithmetic on `Ex` written as in the source, frame runs and heap pointers indexed as `r[i]` and `p[GEN ^ k]`, stores `r[i] := e`, Keccak, hints and the source's `assert`s.
+  The guest's surface syntax: functions and inlined helpers with their parameters and returns (`guest_fn`, `inline_fn`), runtime loops, branches, `match` and dispatch (`for … in mul_range`, `vm_if`, `vm_match`, `vm_dispatch`), field arithmetic on `Ex`, frame runs and heap pointers indexed as `r[i]` and `p[GEN ^ k]`, stores `r[i] := e`, Keccak, hints and `assert`s.
 -/
 
 module
@@ -26,12 +26,12 @@ Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Place
 * **Calls by name** (a recursive or forward reference): `call f [a, b]`, `call1 f [a, b]`, `callN f [a, b] n`, `call_into f [a] cells`, `f` a name or a `GFn`.
 * **Arithmetic** is `Ex` (`LeanVM.Dsl.Fold`): `a + b`, `a * b`, `a ^ k` (`k` a `Nat`) and `a / b` build an
   expression that `val` lowers (`Ex.lower`), `fold` binds as an `FW` (`Ex.bind`), and a store writes into its
-  cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (the source's
-  integer, a `g`-power when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a
-  `Shifted` pointer `.sh`, a `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k`
-  (`.g k`) and `GEN` is `g`. An `FW` is also written as a number (`NatCast`, `OfNat`) or a word.
+  cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (an integer, a `g`-power
+  when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a `Shifted` pointer `.sh`, a
+  `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW`
+  is also written as a number (`NatCast`, `OfNat`) or a word.
 * **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
-* **Keccak.** `keccak a b out (tail := t) (len := n) (pad_tail := true)` is `B.keccak`, `keccak_duplex a b out (cap := c) (tail := t)` `B.keccakDuplex`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
+* **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row cells out`, with every operand and flag named, `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
 * **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
 -/
 
@@ -112,7 +112,7 @@ instance : Coe (List V) Operand := ⟨fun vs => .cells (.frame vs)⟩
 instance : Coe (List V) Cells := ⟨.frame⟩
 instance : Coe (List Word) Operand := ⟨fun ws => .words (ws.map fun w => .cell w.v)⟩
 
-/-- A heap index split as the zkDSL's lowering folds it: the exponent of its `g`-power factor, and the rest. -/
+/-- A heap index split: the exponent of its `g`-power factor, and the rest. -/
 def Ex.split : Ex → Nat × Option Ex
   | .g k => (k, none)
   | .sh p k => (k, some (.w p))
@@ -120,7 +120,7 @@ def Ex.split : Ex → Nat × Option Ex
   | .mul r (.g k) => (k, some r)
   | i => (0, some i)
 
-/-- The address `base·g^exp` indexed by `i`, as the zkDSL's `heap_addr` makes it: the pointer and the offset.
+/-- The address `base·g^exp` indexed by `i`: the pointer and the offset.
 A constant index folds into the offset, the pointer being `base`, or an `addr` pointer's value this scope made
 at `exp` (`B.matAddr`), with the offset the index's alone; an index with a runtime part multiplies the pointer
 by it, an `addr` pointer's being the `addr` of its whole run. -/
@@ -371,7 +371,7 @@ def assertLogLe (x b : Ex) : B Unit := do
 
 open Lean Elab Term Meta
 
-/-- The source's `assert`: `a == b`, `a != b`, `log x < n`, `log x < log b`, `log x ≤ log b`. -/
+/-- `assert`: `a == b`, `a != b`, `log x < n`, `log x < log b`, `log x ≤ log b`. -/
 syntax (name := assertElem) (priority := high) "assert " term : doElem
 
 macro_rules (kind := assertElem)

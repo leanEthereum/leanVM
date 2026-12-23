@@ -31,11 +31,11 @@ The representation `c0 + c1·y + c2·y²` is unique, so those constraints pin th
   `top_pin_eq`).
 
 The guest's constants are `Y_TOWER = y`, `Y_SQ = y²` (`y_mul_y`) and `Y_INV = y⁻¹ = 1 + y²`
-(`y_inv`; `placeholder_map`, `crates/aggregation/src/placeholders.rs`). A zkDSL integer literal
-is a bit pattern: `n < 2^64` is `E::new(n, 0, 0)`, `eOfNat n`, and a wider one is `eOfNat192 n`.
-`COORD_BASIS[i]` (`placeholder_map`) is `eOfNat192 (2^i)`. Sums of integers are XORs
-(`eOfNat_xor`), so they add when their bits are disjoint (`two_pow_mul_xor`); and the product of
-`x^s` with a word of degree below `64 - s` does not reduce (`ofBits_two_pow_mul`).
+(`y_inv`; `placeholder_map`, `crates/aggregation/src/placeholders.rs`). A guest integer literal is a bit pattern:
+`n < 2^64` is `E::new(n, 0, 0)`, `eOfNat n`, and a wider one is `eOfNat192 n`. `COORD_BASIS[i]` (`placeholder_map`) is
+`eOfNat192 (2^i)`. Sums of integers are XORs (`eOfNat_xor`), so they add when their bits are disjoint
+(`two_pow_mul_xor`); and the product of `x^s` with a word of degree below `64 - s` does not reduce
+(`ofBits_two_pow_mul`).
 -/
 
 namespace LeanVM.Core.Value
@@ -185,8 +185,8 @@ theorem top_pin_eq (x : E) : x + y * y * ofK (x.limb 2) = E.ofLimbs (x.limb 0) (
 
 /-! ## Integers as bit patterns -/
 
-/-- A `u192` bit pattern: limb `i` holds bits `64·i .. 64·i + 63` of `n` (a zkDSL integer
-literal, and `COORD_BASIS[i] = eOfNat192 (2^i)`). -/
+/-- A `u192` bit pattern: limb `i` holds bits `64·i .. 64·i + 63` of `n` (a guest integer literal, and
+`COORD_BASIS[i] = eOfNat192 (2^i)`). -/
 def eOfNat192 (n : ℕ) : E :=
   E.ofLimbs (K.ofBits n) (K.ofBits (n / 2 ^ 64)) (K.ofBits (n / 2 ^ 128))
 

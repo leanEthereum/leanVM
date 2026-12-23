@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- The end of an `unroll` of `match`es: the zkDSL chains back-to-back `match`es only inside one `unroll`, so the next `match` does not chain from the one before. -/
+/-- Ends a run of chained `match`es: the next `match` does not chain from the one before. -/
 def noChain : B Unit := modify fun st => { st with lastMatch := none }
 
 /-- One KECCAK row whose reads bound values, its output unused. A value slot's bytes 20 to 32 are zero, so the second cell of each slot, a[ka + 1] and b[kb + 1], read in place, is (v, 0, 0) for a v below 2^32: in K, with no assert_in_k. Message cell 2 is zero from byte 42, so c2 = Y_TOWER u for u in K is u below 2^16. -/

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Bridge.Track
 
-  The tree track: a stack of call instances of the honest tree, each at a body position, whose moves follow the paths and keep the entries popped so far followed by the frames' remainders equal to the tree's pops.
+  A path's walk (`Core/Memory/Eval.lean`) over the head of a statement list.
 -/
 
 module
@@ -12,15 +12,10 @@ public import LeanVM.Core.StmtsAppend
 public import LeanVM.Core.Memory.Placed
 
 /-!
-# The tree track
+# A walk, one statement at a time
 
-What the reference run does, read on the honest tree `T`, statement by statement. A frame of the track (`Ent`) is a placed call instance (`Inst`: its tree, frame, cursor, callees' frames and buffers' bases), its function, its **body position** (the statements left to run, `pos`), the events of its path already run and left (`pre`, `es`) and the buffers it has allocated (`nb`, counted apart: the compiler hoists allocations). Its calls made are those of `pre`, so its next callee is `kids[nc]`.
-
-A frame's **remainder** is what is left of its pops: its events left, its callees not yet called spliced in.
-
-`Move`: one statement at the top frame's position: an atom (popping its entry), a branch (to the side `σ` takes), a `match` (to the arm the path takes), a `callIf` not taken (a phantom), a call, a taken `callIf` or a dispatch (pushing the callee, the instance at `kids[nc]`, at its body), a loop's tail call (the callee replacing the frame), a return (popping), a buffer allocated.
-
-What it gives at the top frame: `pops_next`, a witness hint at the position is the entry after `done` in `T.pops`, so the next of its stream wherever pushes agree with the pops stream by stream; `alloc_at`, the `nb`-th allocation of the path lands at the instance's `nb`-th buffer base, the cursor plus the sizes before it.
+The walk (`walk`) of a statement list from its head's own walk, for each statement that is one event, and the parts of a
+walk that returns.
 -/
 
 namespace LeanVM.Guest.Bridge

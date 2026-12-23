@@ -17,9 +17,9 @@ import Mathlib.Tactic.FinCases
 /-!
 # The sponge, as commands
 
-`keccak_cells(cells, out)` and `keccak(a, b, out)` (`crates/zkdsl/zkDSL.md`) hash the
+`keccak_cells cells out` and `keccak a b out` (`crates/zkdsl/zkDSL.md`) hash the
 bytes of their message cells with Keccak-256 and write the digest's first one or two cells. The
-compiler lowers them to a chain of `KECCAK` instructions (`emit_keccak_message`, as
+builder emits a chain of `KECCAK` instructions for them (`B.keccakCells`, as
 `LeanVM.Core.Value.KeccakSponge` transcribes it): the message's `16 m` bytes padded
 (`padCells`), block `b` reading its nine message cells from cell `17b / 2` in the layout of `b`'s
 parity, the first over the zero capacity, each later one added to the thirteen-cell state the
@@ -74,7 +74,7 @@ def spongeFlags (B b : Nat) : KeccakFlags :=
      state := decide (b + 1 ≠ B), two := decide (b + 1 = B) },
     by by_cases h : b + 1 = B <;> simp [KeccakFlagBits.valid, h]⟩
 
-/-- **`keccak_cells(msg, out)`**, `msg` of `m` cells, `out` two cells: one `KECCAK` a block, the last into `out`,
+/-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells: one `KECCAK` a block, the last into `out`,
 the others into their states' cells `tk`. The padding is a function of `m` alone, so the kernel
 evaluates it once per length. -/
 def sponge (tk : Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) : List (Cmd X) :=
@@ -272,14 +272,14 @@ theorem padCells_pair (a0 a1 b0 b1 : E) :
     padCells [a0, a1, b0, b1] 64 = hash2Msgs a0 a1 b0 b1 := by
   simp [padCells, xorByte, padRead, rate, byteCell, hash2Msgs, List.modify, word]
 
-/-- The thirteen state cells `keccak(l, r, out)` reads are a block's over the zero state. -/
+/-- The thirteen state cells `keccak l r out` reads are a block's over the zero state. -/
 private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 13) :
     cells13 (hash2Ins l0 l1 r0 r1) c =
       cellsOfState zeroState false c + if c.val < 9 then (padCells [l0, l1, r0, r1] 64).getD c 0 else 0 := by
   rw [cellsOfState_zero, zero_add, padCells_pair]
   fin_cases c <;> rfl
 
-/-- The state `keccak(l, r, out)` outputs: the 64 bytes padded, absorbed into the zero state. -/
+/-- The state `keccak l r out` outputs: the 64 bytes padded, absorbed into the zero state. -/
 private theorem hash2_digest (l0 l1 r0 r1 : E) :
     digestOf (absorbBlock zeroState (blockBytes false (padCells [l0, l1, r0, r1] 64))) =
       keccak256 (cellsBytes [l0, l1, r0, r1]) := by

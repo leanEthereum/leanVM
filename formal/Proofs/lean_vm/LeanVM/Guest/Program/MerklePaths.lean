@@ -25,7 +25,7 @@ guest_fn verifyMerkleCap (depth : Nat) (cap flags : Word) : Word × Word := do
   if depth = 0 then
     return (← val cap[GEN ^ 2], ← val cap[GEN ^ 3])
   let nLeaves := 2 ^ depth
-  -- Two cells for each of the 2 nLeaves - 1 nodes. Depths 2 and 3 over-allocate: they take the 1022 cells of depth 8, the size the bytecode has today, kept for identity; a later change may shrink them to 4 nLeaves - 2.
+  -- Two cells for each of the 2 nLeaves - 1 nodes. Depths 2 and 3 over-allocate: harmless, as a cell nothing names takes no place in the frame.
   let runs ← B.stackBuf (if depth < 4 then 1022 else 4 * nLeaves - 2)
   for node in [1:2 * nLeaves] do
     runs[2 * (node - 1)] := cap[GEN ^ (2 * node)]

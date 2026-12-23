@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 # `verify_lean_xmss`, from its source
 
 `xmssRef` is `verify_lean_xmss(signer, tabs)` of `LeanVM/Guest/Program/`, inline in
-`main_loop2`, with its `@inline` helpers (`claim_cells`, `range_row`, `lx_group`, `wots_chain`,
+`main_loop2`, with its `inline_fn` helpers (`claim_cells`, `range_row`, `lx_group`, `wots_chain`,
 `stream_hash`, `lx_window`, `lx_top_window`, `lx_levels`, `th_node`) expanded, as commands on named
 words (`LeanVM.Guest.Ref.Lang`). A hint is a name. A word the guest computes into a fresh cell (the
 index's bytes, the T cells, the key pair's cell, `dg[1]`, `dg[2]`, `dg[3]`, `dg[5]` to `dg[7]`, a

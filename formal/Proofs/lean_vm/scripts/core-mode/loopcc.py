@@ -83,7 +83,7 @@ def own_of(k, S, drop=(), extra=()):
         setattr(own, fld, [x for x in getattr(own, fld) if (fld, x) not in drop])
     if any(p[0] not in own.preR for p in own.prePR) or any(p[0] not in own.postR for p in own.postPR):
         raise No('own pointer run cells')
-    # its semantic precondition's runs over its ghosts, body values (`CFun.xpre`, `sem.py`), last (`sigOkLP`)
+    # its semantic precondition's runs over its ghosts, body values (`CFun.xpre`, `sem.py`), last
     import sem
     vg, xs = sem.xpre(k)
     if xs:

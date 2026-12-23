@@ -501,7 +501,7 @@ def osPositionsName (lv : OsLv) : FnId := specId levelPositionsS [lv.depth, lv.c
 abbrev resBatch : ℕ := guest_const% RES_BATCH
 
 /-- A level's `level_rate` values: the padding run where the level sets it and the closing lane of a
-two-to-one hash (`0x80` at byte `7`), which a match of `@inline` arms sets above it, the match on the
+two-to-one hash (`0x80` at byte `7`), which a match of `inline_fn` arms sets above it, the match on the
 rate, arm `r` setting `g^posOff`, `g^squeezes`, `g^(n / resBatch)`, `g^(n % resBatch)` of its row
 (the first arm's constants then the four targets interleaved, the other arms' constants after
 them), then the level's queries' cells `queries·g^posOff`. -/

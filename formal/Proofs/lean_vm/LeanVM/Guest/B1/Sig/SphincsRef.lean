@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.Consts
 # `verify_lean_sphincs`, from its source
 
 `sphincsRef` is `verify_lean_sphincs(signer, tabs)` of `LeanVM/Guest/Program/`, inline in its
-loop, with its `@inline` helpers expanded (`th_value`, `th_node`, `stream_hash`, `claim_cells`,
+loop, with its `inline_fn` helpers expanded (`th_value`, `th_node`, `stream_hash`, `claim_cells`,
 `range_row`, `sp_md_bits`, `sp_fors_low`, `sp_fors_high`, `sp_low_path`, `sp_top_window`), as
 commands on named words (`LeanVM.Guest.Ref.Lang`).
 

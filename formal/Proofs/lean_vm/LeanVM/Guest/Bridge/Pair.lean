@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Bridge.Pair
 
-  The hint bridge's pairing at a pc: a flow hint the executor runs at a frame of the tree track compiles a hint atom on the frame's path; and what the computed hints' data check gives on a path.
+  What the checks on a body's spine (`PairDefs`) give on each path through it.
 -/
 
 module
@@ -12,10 +12,10 @@ public import LeanVM.Guest.B2C.KernelList
 import LeanVM.ToMathlib.List
 
 /-!
-# The pairing at a pc
+# A body's spine, on its paths
 
-The alignment at that offset (`AlignSpec.step`) puts the hints' atoms at the head of the frame's position, which its path walks first.
-
+Every path that returns, or falls through, runs the spine's atoms (`spine_on_path`, `spine_on_fall`), so the pointers
+the checks pin on it are pinned on the path (`pins_sound`, `ptrOk_sound`).
 -/
 
 namespace LeanVM.Guest.Bridge

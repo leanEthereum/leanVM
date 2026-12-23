@@ -14,8 +14,8 @@ open LeanVM.Dsl
 
 @[expose] public section
 
-/-- The guest's functions: `main`, then the functions without `Const` parameters that are not `@inline`, in the
-order of their sections (the compiler's roots), each followed by the `Const` instances it reaches first. -/
+/-- The guest's functions: `main`, then the functions without compile-time parameters that are not inlined, in the
+order of their sections (the compiler's roots), each followed by the instances it reaches first. -/
 def program : List (String × List GFn) := [
   ("main", [main]),
   ("is_zero", [isZero]),

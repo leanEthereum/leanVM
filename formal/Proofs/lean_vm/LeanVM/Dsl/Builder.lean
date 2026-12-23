@@ -18,12 +18,12 @@ public import LeanVM.Compiler.Joined
 # The builder
 
 A guest function is a Lean function from its parameters' values to an action of `B`, which
-appends core statements (`Core.Stmt`) and records the allocation trace as it runs. What the zkDSL
-decides at compile time is Lean evaluation here:
+appends core statements (`Core.Stmt`) and records the allocation trace as it runs. What is decided at compile time
+is Lean evaluation:
 
 * a compile-time parameter (`Const`) is a Lean argument, and a function called with one is a Lean
-  family of guest functions (`GFn`), one per argument, named as the zkDSL names a specialization;
-* `unroll` is a Lean loop (`List.forM` over a range), and `@inline` is an ordinary Lean function
+  family of guest functions (`GFn`), one per argument, named by its arguments (`instName`);
+* an unrolled loop is a Lean loop over a range, and an inlined function (`inline_fn`) is an ordinary Lean function
   returning a `B` action, which emits into its caller's frame;
 * a compile-time integer or field constant is a Lean `Nat` or `E`, folded by Lean, so nothing is
   bound virtually and no `+` means an integer sum in one place and `XOR` in another.
@@ -36,9 +36,8 @@ control is the core IR's: `match` and fused `dispatch` on a selector, calls, and
 lifted to helper functions (`loopConst`) that take their captured values explicitly.
 
 Each fresh value is `⟨[], t, k⟩` for the `t`-th allocation (`t ≥ 1`), so it never meets a
-parameter (`V.param k = ⟨[], 0, k⟩`). The trace records each allocation with the `Kind` the
-expansion gives the same construct, and the elaborated function goes through the same three
-marking passes as an expanded one (`Compiler.markUnnamedLines`, `markPooledLines`,
+parameter (`V.param k = ⟨[], 0, k⟩`). The trace records each allocation with its
+`Kind`, and the elaborated function goes through three marking passes (`Compiler.markUnnamedLines`, `markPooledLines`,
 `markJoinedLines`).
 -/
 
@@ -91,22 +90,21 @@ structure St where
   /-- The loops lowered so far in this function (not in the helpers it made), which number its
   helpers' names. -/
   loopCtr : Nat := 0
-  /-- The Keccak padding run set in this scope (the zkDSL lowering's `keccakPad`). -/
+  /-- The Keccak padding run set in this scope. -/
   keccakPad : Option (List V) := none
-  /-- The constants set in this scope by `const` (the zkDSL lowering's `consts`). -/
+  /-- The constants set in this scope (`B.poolConst`). -/
   consts : List E := []
-  /-- The constants whose pooled cell a `keccak_row` tail run took (the zkDSL lowering's `runConsts`, its copy
-  pass's Retarget): the first copy of a constant into a tail run moves the constant into the run's cell, which a
-  run then pins, so a later copy of it stays a copy. Never reverted. -/
+  /-- The constants a `keccak_row` tail cell has taken (`Keccak.rowCell`): the first use of a constant there sets the
+  run's cell itself, a later one copies the constant's pooled cell. Never reverted. -/
   runConsts : List E := []
-  /-- The frame cells a store of a literal zero wrote (the zkDSL lowering's `zeroCells`): write-once, each holds
+  /-- The frame cells a store of a literal zero wrote: write-once, each holds
   zero once written. Never reverted. -/
   zeroCells : List V := []
-  /-- The shifted pointers materialized in this scope, by base (the zkDSL lowering's `mats`). -/
+  /-- The shifted pointers materialized in this scope, by base. -/
   mats : List (V × List Mat) := []
   /-- The run each `addr` pointer names. -/
   addrRuns : List (V × List V) := []
-  /-- Whether the trace also carries what is advice only to placement and the zkDSL's lowering records: the
+  /-- Whether the trace also carries what is advice only to placement: the
   `use` events of aliases and the site values of inlined calls. -/
   faithful : Bool := true
   /-- The last `match` of this block while nothing has been emitted after it (`B.matchPlaced`): the trace's size after its targets, where its `chain` event goes if the next statement is a `match`, and the output's size after it. -/
@@ -142,9 +140,9 @@ structure Hinted where
 /-- Any value, seen as a word. -/
 def Var.word {τ : Ty} (x : Var τ) : Word := ⟨x.v⟩
 
-/-- A returned value, written into its return cell as the zkDSL's lowering writes it: a copy of a
+/-- A returned value, written into its return cell: a copy of a
 value, a constant, a sum, a product, a heap word; or any action writing the cell, run in order
-with the others (`into`: a faithful port's `return f(x)` or `return a * b`, the operands lowered
+with the others (`into`: such as `return a * b`, its operands lowered
 after the cells before it are written). -/
 inductive Ret where
   | v (x : V)
@@ -223,7 +221,7 @@ def const (c : E) : B Word := do
   poolConst c
   return ⟨o⟩
 
-/-- `d = c` for a cell `d` (the zkDSL's lowering of a constant). -/
+/-- `d = c` for a cell `d`. -/
 def constInto {ρ : Ty} (d : Var ρ) (c : E) : B Unit := atom (.const d.v c)
 
 /-- `d = a + b` for a cell `d`. -/
@@ -280,7 +278,7 @@ def store {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := atom (.
 def addrRun? (p : V) : B (Option (List V)) :=
   return ((← get).addrRuns.find? (·.1 == p)).map (·.2)
 
-/-- The word `off` through `p` is `d` (`DEREF`, the zkDSL's `load_via`): through an `addr` pointer, the run's
+/-- The word `off` through `p` is `d` (`DEREF`): through an `addr` pointer, the run's
 cell `off` itself, copied, which the compiler reads through its frame pointer at the run's offset, else a
 load. -/
 def deref (d p : V) (off : Nat) : B Unit := do
@@ -300,19 +298,19 @@ def storeVia {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := dere
 /-- A load into a given cell through any pointer (`deref`). -/
 def loadIntoVia {ρ σ : Ty} (d : Var ρ) (p : Var σ) (off : Nat) : B Unit := deref d.v p.v off
 
-/-- A fresh heap buffer of `size` words (`HeapBuf(size)`). -/
+/-- A fresh heap buffer of `size` words. -/
 def heapBuf (size : Nat) : B Word := do
   let p ← fresh
   hint (.alloc p size)
   return ⟨p⟩
 
-/-- A run of `n` frame cells (`StackBuf(n)`). -/
+/-- A run of `n` frame cells. -/
 def stackBuf (n : Nat) : B (List V) := freshRun n
 
 /-! ## Hints and checks -/
 
 /-- `assert log x < log (g·k)`, `k` holding the bound less one in the exponent: a `DEREF` through
-`x`, `k = x·y`, a `DEREF` through `y` (the zkDSL's lowering after its bound). -/
+`x`, `k = x·y`, a `DEREF` through `y`. -/
 def rangeCheckK {τ ρ : Ty} (x : Var τ) (k : Var ρ) : B Word := do
   let y ← fresh
   let t1 ← fresh
@@ -336,8 +334,7 @@ def call (f : String) (args : List V) (nrets : Nat) : B (List Word) := do
   emit (.call (fnCode f) args rets)
   return rets.map Var.mk
 
-/-- Write the returned values into the return area as the zkDSL's lowering writes each into its
-cell. -/
+/-- Write the returned values into the return area, each into its cell. -/
 def retInto : List V → List Ret → B Unit
   | r :: rs, .v x :: xs => do atom (.copy r x); retInto rs xs
   | r :: rs, .c e :: xs => do atom (.const r e); retInto rs xs
@@ -362,7 +359,7 @@ end B
 
 /-! ## Functions -/
 
-/-- The three marking passes an expanded function goes through. -/
+/-- The three marking passes an elaborated function goes through. -/
 def finish (name : String) (core : Core.Fn) (trace : Array Event) (lines : Array (Nat × SrcLine))
     (rets : Nat) (loop : Bool × Option Nat) : Elab :=
   let (named, l1) := markUnnamedLines core trace lines
@@ -409,7 +406,7 @@ def helper (name : String) (arity : Nat) (body : List V → B Unit) (hi : Option
   let core : Core.Fn := ⟨fnCode name, ps, st.out.toList⟩
   modify fun s => { s with helpers := (s.helpers.push (finish name core st.trace st.lines 0 (true, hi))) ++ st.helpers }
 
-/-- The next loop helper's name, as the compiler names it: `__loop{k}_{f}`, the `k`-th loop lowered
+/-- The next loop helper's name: `__loop{k}_{f}`, the `k`-th loop lowered
 in the function `f` (an inlined function's loops are its caller's; a helper's own loops are the
 helper's). The back end recognizes a helper by the prefix `__loop`. -/
 def loopName : B String := do
@@ -417,8 +414,8 @@ def loopName : B String := do
   set { st with loopCtr := st.loopCtr + 1 }
   return s!"__loop{st.loopCtr}_{st.name}"
 
-/-- The value `x · g` the step of a faithful loop passes on: as the zkDSL's lowering makes the
-shifted counter, a product with `g`, the second one in a scope reusing the first's base. -/
+/-- The value `x · g` a loop's step passes on: a product with `g`, the second one in a scope reusing the first's base.
+-/
 def stepOf (x : Word) : B Word := do
   let st ← get
   let mats := ((st.mats.find? (·.1 == x.v)).map (·.2)).getD []
@@ -433,10 +430,9 @@ def stepOf (x : Word) : B Word := do
         mats := (x.v, mats ++ [⟨1, o.v, x.v, 1⟩]) :: st.mats.filter (·.1 != x.v) }
       return o
 
-/-- `for x in mul_range(g^lo, g^hi)` at compile-time bounds as the zkDSL lowers it
-(`.const`): the helper takes the counter and the captures, its exit test and its
-self-call each make `x · g` (`stepOf`); the caller calls it once, unless `lo = hi`. The captures
-are an action, lowered at the call (a capture bound to a constant or a shifted pointer is made
+/-- A loop of its counter from `g^lo` up to `g^hi`, excluded, at compile-time bounds: the helper takes the counter and
+the captures, its exit test and its self-call each make `x · g` (`stepOf`); the caller calls it once, unless `lo = hi`.
+The captures are an action, lowered at the call (a capture bound to a constant or a shifted pointer is made
 there); `ncaps` counts their cells. -/
 def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     (body : Word → List V → B Unit) : B Unit := do
@@ -454,7 +450,7 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     let cs ← caps
     emit (.call (fnCode name) (x0.v :: cs) [])
 
-/-- `for x in mul_range(g^lo, hi)` at a runtime bound as the zkDSL lowers it (`.runtime`): a helper's loop,
+/-- A loop of its counter from `g^lo` up to the runtime bound `hi`, excluded: a helper's loop,
 the stepped counter made by `stepOf` and the captures an action lowered after the entry test, at the call. -/
 def loopRtF {τ : Ty} (lo : Nat) (hi : B (Var τ)) (ncaps : Nat) (caps : B (List V))
     (body : Word → List V → B Unit) : B Unit := do

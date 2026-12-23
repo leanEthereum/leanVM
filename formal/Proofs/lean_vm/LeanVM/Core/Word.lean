@@ -1,7 +1,7 @@
 /-
   LeanVM.Core.Word
 
-  The compile-time words of the zkDSL: literal embeddings, g-powers by square-and-multiply, field
+  The compile-time words of the guest language: literal embeddings, g-powers by square-and-multiply, field
   powers, limbs and bits, and the Keccak padding's words.
 -/
 

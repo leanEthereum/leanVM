@@ -1,7 +1,7 @@
 /-
   LeanVM.Dsl.Placement
 
-  A runtime `match` placed as the zkDSL's lowering placed it, without the guest saying how: a `match` right after another chains from it, and arms that hash share the Keccak constants set before them.
+  A runtime `match` placed from the program's shape: a `match` right after another chains from it, and arms that hash share the Keccak constants set before them.
 -/
 
 module
@@ -12,7 +12,7 @@ public import LeanVM.Dsl.Keccak
 /-!
 # Placement of a `match`
 
-Two records of the trace change where the back end places a `match`'s values, not what the program computes, and the zkDSL's lowering made both from the program's shape. `B.matchPlaced` makes them the same way, so a guest's `vm_match` (`LeanVM.Dsl.Notation`) writes neither:
+Two records of the trace change where the back end places a `match`'s values, not what the program computes. `B.matchPlaced` makes both from the program's shape, so a guest's `vm_match` (`LeanVM.Dsl.Notation`) writes neither:
 
 * A `match` followed in its block by another one, nothing emitted between them, ends each arm in the dispatch of the next one: its `chain` event (`B.chain`) goes between its targets and its arms. It is recorded when the next `match` is elaborated (`B.placeChain`), at the place the first one noted (`St.lastMatch`); the line markers after it move with the events.
 * The arms of a `match` that hash (a `KECCAK` among their statements, found by elaborating them once where the
@@ -76,7 +76,9 @@ def keccakConsts (set : Bool) : B Unit :=
     pure ()
   else pure ()
 
-/-- `targets = match(log(x), ...)` placed as the zkDSL's lowering placed it: chained from the `match` before it in the block if nothing was emitted between them, the Keccak constants set before arms that hash unless it is chained; then noted as the block's last `match`. Arm `j` runs at `x = g^j` on the target cells. -/
+/-- A `match` on `x` writing `ts`, placed from the program's shape: chained from the `match` before it in the block if
+nothing was emitted between them, the Keccak constants set before arms that hash unless it is chained; then noted as the
+block's last `match`. Arm `j` runs at `x = g^j` on the target cells. -/
 def matchPlaced {τ : Ty} {α : Type} (x : Var τ) (ts : List (Option V))
     (arms : List (List V → B α)) : B (List V) := do
   let chainedIn ← placeChain

@@ -15,7 +15,7 @@ public import LeanVM.Dsl.Keccak
 A guest computes with values (`Word`) and with field constants it knows while elaborating (`E`): indices, loop counters and `Const` arguments make many operands constants, and which ones depends on the arguments. The builder folds them, so an author writes the arithmetic once for every argument:
 
 * `FW`: a scalar that is a constant (`.c`) or a value (`.w`). `FW.val` materializes it (a constant is one `SET`), `FW.msg` gives it as a Keccak message cell (a zero is the padding run's).
-* `Ex`: a field expression over constants (`.c`; `.g k` is `g^k`), values (`.w`; a frame cell `.v`), pointers (`.sh p k` is `p · g^k`) and actions (`.act`, a heap read `.ld`), built with `.add`, `.mul`, `.pow`. `Ex.lower` gives its value, `Ex.into d` writes it into the cell `d`, `Ex.bind` gives it as an `FW`. All three fold: a constant subexpression is computed by Lean, a sum with a constant `0` or a product with a constant `1` is its other operand, and nothing else is rewritten, except that a product of one `.w` value and `g`-powers is that pointer (`B.shifted`); the operands' instructions are emitted left to right, each constant set where its operand is lowered (the order the zkDSL's lowering and the zkDSL's lowering use).
+* `Ex`: a field expression over constants (`.c`; `.g k` is `g^k`), values (`.w`; a frame cell `.v`), pointers (`.sh p k` is `p · g^k`) and actions (`.act`, a heap read `.ld`), built with `.add`, `.mul`, `.pow`. `Ex.lower` gives its value, `Ex.into d` writes it into the cell `d`, `Ex.bind` gives it as an `FW`. All three fold: a constant subexpression is computed by Lean, a sum with a constant `0` or a product with a constant `1` is its other operand, and nothing else is rewritten, except that a product of one `.w` value and `g`-powers is that pointer (`B.shifted`); the operands' instructions are emitted left to right, each constant set where its operand is lowered.
 
 So `acc := ← (acc.ex.add t.ex).bind` in a loop from `acc := .c 0` emits nothing at the first iteration (the sum is `t`) and one `XOR` at each later one. The lemmas state the value each one gives for expressions without actions, by cases on the fold: what is emitted differs, the value does not.
 -/
@@ -38,7 +38,7 @@ inductive Ex where
   | c (e : E)
   /-- A value, which a product with `g`-powers shifts as a pointer. -/
   | w (x : Word)
-  /-- A value no product shifts as a pointer: a frame cell, which the zkDSL reads as no address (`g · cell` is a product, its operands in order). -/
+  /-- A value no product shifts as a pointer: a frame cell, which is no address (`g · cell` is a product, its operands in order). -/
   | v (x : Word)
   /-- The constant `g^k`, which also shifts a pointer: `p · g^k` is the pointer `B.shifted p k`. -/
   | g (k : Nat)
@@ -115,7 +115,7 @@ def base? : Ex → Option (Word × Nat)
       | _, _ => none
   | _ => none
 
-/-- A factor's value beside a constant factor: a value `.w x` is read as the zkDSL's lowering reads a name, its `use` event recorded (`B.use`); any other factor is lowered. -/
+/-- A factor's value beside a constant factor: a value `.w x` is read with its `use` event recorded (`B.use`); any other factor is lowered. -/
 def factor (e other : Ex) (lowered : B Word) : B Word :=
   match e with
   | .w x => if other.const?.isSome then B.use x else lowered

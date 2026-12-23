@@ -14,14 +14,13 @@ public import LeanVM.Dsl.Control
 # Hints and checks
 
 A hint writes values the prover chooses into a destination (`Core.Dest`: frame cells, or a run of
-heap words from a pointer); it is pending until the next instruction, as in the zkDSL's lowering. A
+heap words from a pointer); it is pending until the next instruction. A
 hint's outputs carry no fact: what a function may assume of them comes from the checks it emits,
 each an atom whose relation the program logic reads.
 
-Each hint takes its destination whole, as the zkDSL statement names it (`B.witness` of a
+Each hint takes its destination whole (`B.witness` of a
 `StackBuf`, a `StackBuf` slice or a heap slice, `LeanVM.Dsl.Mem`), except `B.hintWindowsExp`,
-which takes the destination from its first cell and the window offset `at`, recorded as the
-`note` event the zkDSL's lowering records.
+which takes the destination from its first cell and the window offset `skip`, recorded as a `note` event.
 -/
 
 namespace LeanVM.Dsl
@@ -34,32 +33,32 @@ namespace B
 
 /-! ## Hints -/
 
-/-- `hint_witness(dest, "stream")`: the next entries of a witness stream into `d`. -/
+/-- The next entries of a witness stream into `d`. -/
 def witness (stream : String) (d : Dest) : B Unit := hint (.witness stream d)
 
-/-- `x = hint_witness("stream")`: the next entry of a witness stream, into a fresh cell. -/
+/-- The next entry of a witness stream, into a fresh cell. -/
 def witnessCell (stream : String) : B Hinted := do
   let o ← fresh
   hint (.witness stream (.stack [o]))
   return ⟨o⟩
 
-/-- `hint_decompose_bits(d, x, nbits, start)`: bits `start ..< start + nbits` of `x`. -/
+/-- Bits `start ..< start + nbits` of `x`, into `d`. -/
 def hintBits {τ : Ty} (d : Dest) (x : Var τ) (start nbits : Nat) : B Unit :=
   hint (.bits x.v start nbits d)
 
-/-- `hint_decompose_bits_exponent(d, x, nbits)`: the `nbits` low bits of `log x`. -/
+/-- The `nbits` low bits of `log x`, into `d`. -/
 def hintBitsExpTo {τ : Ty} (d : Dest) (x : Var τ) (nbits : Nat) : B Unit :=
   hint (.bitsExp x.v nbits d)
 
-/-- `hint_decompose_digits_exponent(d, x, nbits, ndigits, digitBits, start)`: `g^digit` for each
+/-- `g^digit` for each
 base-`2^digitBits` digit of `log x >> s`, `s` the constant `start` or, given `startCell = g^s`,
 its exponent. -/
 def hintDigitsExp {τ : Ty} (d : Dest) (x : Var τ) (nbits ndigits digitBits start : Nat)
     (startCell : Option Word := none) : B Unit :=
   hint (.digitsExp x.v nbits ndigits digitBits start (startCell.map (·.v)) d)
 
-/-- `hint_windows_exponent(d, x, start, width, count, at)`: `g^w` for each of `count` windows of
-`width` bits of `x` from bit `start`, into `d` from cell `skip` on (the statement's `at`); the
+/-- `g^w` for each of `count` windows of
+`width` bits of `x` from bit `start`, into `d` from cell `skip` on; the
 offset recorded as `note`. -/
 def hintWindowsExp {τ : Ty} (d : Dest) (x : Var τ) (start width count skip : Nat) : B Unit := do
   let d' : Dest := match d with
@@ -68,7 +67,7 @@ def hintWindowsExp {τ : Ty} (d : Dest) (x : Var τ) (start width count skip : N
   event (.note skip)
   hint (.windowsExp x.v start width count d')
 
-/-- `hint_log2_ceil(bits, nbits, floor)`: `g^max(⌈log₂ v⌉, floor)`, `v` the value of the `nbits`
+/-- `g^max(⌈log₂ v⌉, floor)`, `v` the value of the `nbits`
 bits at `bits`, into a fresh cell. -/
 def hintLog2Ceil (bits : Dest) (nbits floor : Nat) : B Hinted := do
   let o ← fresh

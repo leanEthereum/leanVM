@@ -1,9 +1,8 @@
 /-
   LeanVM.Dsl.Keccak
 
-  The Keccak builtins of the embedded guest language, `keccak` (and its duplex step, `state=`),
-  `keccak_cells` and `keccak_row`, on the builder: what the zkDSL's lowering emits for them, without a
-  source text.
+  The Keccak builtins of the embedded guest language, `keccak` (and its duplex step, `state`),
+  `keccak_cells` and `keccak_row`, on the builder.
 -/
 
 module
@@ -13,14 +12,14 @@ public import LeanVM.Dsl.Builder
 /-!
 # Keccak
 
-The zkDSL's builtins, as builder actions emitting the same statements and trace. Every
+The builtins, as builder actions. Every
 `KECCAK` reads seventeen values: a block's nine message cells (`m0`..`m3`, the `tail` run of four, `b8`), the
 four capacity cells, and the two value slots of two cells each (`Atom.keccak`):
 
 * `B.keccak a b out tail len state`: the Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail`; with
   `state`, the overwrite duplex step: the eight message cells are the rate, the state's cells `8` to `12` kept,
-  and the thirteen-cell `out` takes the new state, its rate in the even layout. It takes no length: the zkDSL
-  rejects `state=` with `len=`, here there is no way to write it;
+  and the thirteen-cell `out` takes the new state, its rate in the even layout. `len` is then
+  ignored;
 * `B.keccakCells cells out state len final`: the Keccak-256 of the first `len` bytes of the cells,
   `136` bytes a `KECCAK`, continuing a thirteen-cell `state` if given; `final := false` absorbs the
   cells zero-extended to whole blocks, unpadded, and writes the state into a thirteen-cell `out`. A list
@@ -40,11 +39,11 @@ run of its size, copied out afterwards (`finish`).
 
 An operand, a state or a destination is given as `Cells` (frame values, or a heap slice the
 builtin reads or writes through fresh values) or, for a message operand, as words (`Msg`) the
-caller has already computed, in the zkDSL's evaluation order: `a`, then `b`, then the tail. The
-builder does not fail: the shapes the zkDSL rejects (an operand of the wrong length, a destination
+caller has already computed, in this order: `a`, then `b`, then the tail. The
+builder does not fail: wrong shapes (an operand of the wrong length, a destination
 of another size, a length ending before a word that is not zero, invalid flags, a `KECCAK` writing a
-value it reads) are elaborated as written: the guest's compiled code and its proofs are what pin the
-faithful ones.
+value it reads) are elaborated as written, and the proofs about the compiled guest are what
+rule them out.
 -/
 
 namespace LeanVM.Dsl
@@ -79,7 +78,7 @@ inductive Operand where
   | cells (c : Cells)
   deriving Inhabited
 
-/-- A word of a `keccak_row` list, as the zkDSL reads it where the list is lowered: a literal zero, a constant,
+/-- A word of a `keccak_row` list, read where the list is lowered: a literal zero, a constant,
 or a value an action computes. -/
 inductive RowWord where
   | zero
@@ -225,8 +224,7 @@ def xorByte (cells : List Msg) (pos v : Nat) : B (List Msg) := do
         pure (.cell dst)
   return cells.set i c
 
-/-- The flags of a flag combination: the bits, when they are a valid combination, else the `state` write mode
-(the zkDSL rejects such a `KECCAK`). -/
+/-- The flags of a flag combination: the bits, when they are a valid combination, else the `state` write mode. -/
 def flagsOf (b : LeanVM.Semantics.KeccakFlagBits) : LeanVM.Semantics.KeccakFlags :=
   if h : b.valid = true then ⟨b, h⟩ else { state := true }
 
@@ -297,8 +295,8 @@ def stateRun (st : Cells) (from_ : Nat) : B (List V) :=
   | .heap ptr lo _ => loadRun ptr (lo + from_) (stateCells - from_)
 
 /-- A message cell of a `keccak_row` list at position `i`: a literal `0` the zero cell; a constant in a `tail`
-cell (`4` to `7`) the first time its constant goes into a tail run, which the compiler's copy pass moves into
-the run's cell (`runConsts`); any other word its value, a constant set. -/
+cell (`4` to `7`) the first time its constant goes into a tail run, which sets the run's
+cell itself (`runConsts`); any other word its value, a constant set. -/
 def rowCell (w : RowWord) (i : Nat) : B Msg := do
   match w with
   | .zero => pure .zero
@@ -329,7 +327,7 @@ namespace B
 
 open Keccak
 
-/-- `keccak(a, b, out, tail=, len=, state=)`: the Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail` (all of
+/-- The Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail` (all of
 them by default) into `out`; with `state`, the overwrite duplex step, the eight message cells (zero past them)
 over the state's cells `8` to `12`, into the thirteen-cell `out`. -/
 def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : Option Nat := none)
@@ -357,7 +355,7 @@ def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : 
       absorb cells (some len) none o.1
       Keccak.finish o
 
-/-- `keccak_cells(cells, out, state=, len=, final=)`: the Keccak-256 of the first `len` bytes of the cells (all
+/-- The Keccak-256 of the first `len` bytes of the cells (all
 of them by default) into `out`, continuing `state` if given; `final := false` absorbs the cells zero-extended to
 whole blocks, unpadded. -/
 def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
@@ -371,7 +369,7 @@ def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
   absorb cs finalLen st o.1
   Keccak.finish o
 
-/-- `keccak_row(cells, out, cap=, x0=, x1=, <flags>)`: one `KECCAK` with every operand named and no padding:
+/-- One `KECCAK` with every operand named and no padding:
 the nine message cells (a list lowered in order, `rowCell`, or a run), the frame run `out` its flags write,
 `cap` the four capacity cells (the shared zero run by default, a heap run through a fresh run), the value slots
 `x0` and `x1` (`valueSlot`), in this order. -/

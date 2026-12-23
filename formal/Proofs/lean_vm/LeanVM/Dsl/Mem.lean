@@ -2,7 +2,7 @@
   LeanVM.Dsl.Mem
 
   Memory in the embedded guest language beyond loads and stores: `addr` pointers to frame runs,
-  shifted pointers materialized as the zkDSL's lowering makes them, heap buffers with a static size whose
+  shifted pointers made values where one is needed, heap buffers with a static size whose
   slices are bounds-checked by a proof, runtime-start heap slices, `StackBuf` slices, dynamic
   `HeapBuf`s and constant arrays.
 -/
@@ -14,9 +14,8 @@ public import LeanVM.Dsl.Hints
 /-!
 # Memory
 
-A pointer is a runtime value; what the zkDSL keeps symbolic, a pointer shifted by a constant
-power of `g`, is a Lean pair here, made a value only where one is needed, as the zkDSL's lowering
-makes it (`B.shifted`): the base itself (a `use`), or a product with the constant from the nearest
+A pointer is a runtime value; a pointer shifted by a constant power of `g` is a Lean pair, made a value
+only where one is needed (`B.shifted`): the base itself (a `use`), or a product with the constant from the nearest
 pointer of the same base already made in this scope. A heap access folds its constant offset into the
 instruction up to `foldMax`, else materializes the pointer (`B.ptrAt`).
 
@@ -25,9 +24,8 @@ constant offset is the run's cell (`B.deref`), and it is made a value, shifted o
 from that cell on, once per scope (`B.matAddr`).
 
 A `HeapBuf n` carries its size in its type: a slice or an element at a compile-time offset takes a
-proof that it lies inside, the whole span of a slice at once, as the zkDSL's lowering checks it at
-compile time (main's b18e7d3c). A runtime-start slice `buf[i:i + k]` is the product `buf · i` with
-the constant offset folded, unchecked at compile time as in the zkDSL.
+proof that it lies inside, the whole span of a slice at once. A runtime-start slice `buf[i:i + k]` is the product
+`buf · i` with the constant offset folded, unchecked at compile time.
 -/
 
 namespace LeanVM.Dsl
@@ -70,7 +68,7 @@ def addr (run : List V) : B Word := do
 def matsOf (p : V) : B (List Mat) := return (((← get).mats.find? (·.1 == p)).map (·.2)).getD []
 
 /-- The `addr` pointer `p` of the run `cells`, shifted by `k`, as a value: the `addr` of the run from cell `k`
-on, made once per scope (the compiler's own cell, `Scope::mat_cells`). -/
+on, made once per scope. -/
 def matAddr (p : V) (cells : List V) (k : Nat) : B Word := do
   let mats ← matsOf p
   if let some m := mats.find? (·.exp == k) then return ⟨m.out⟩

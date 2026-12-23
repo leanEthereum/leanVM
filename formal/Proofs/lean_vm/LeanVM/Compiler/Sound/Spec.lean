@@ -23,7 +23,7 @@ not say so.
 **The obligations** (`OblList C U rd σ body True`). The core semantics of a `match` and of a
 fused `dispatch` requires the selector in range (`x = g^j`, `j` below the arm count). The
 bytecode jumps through a table slot whatever the selector is, so no theorem about the code alone
-gives that. `Obl` is the hypothesis in the form today's cut obligations have: at each `match` and
+gives that. `Obl` is the hypothesis in the form the cut obligations have: at each `match` and
 `dispatch` of the body the selector is in range, and at each call the callee's precondition
 `U callee args` holds, each *given everything the statements before it on its path establish*.
 For a function with no `match`, no `dispatch` and no precondition asked, it is true

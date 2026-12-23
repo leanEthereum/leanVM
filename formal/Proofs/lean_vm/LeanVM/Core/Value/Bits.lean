@@ -18,7 +18,7 @@ import Mathlib.Tactic.Linarith
 
 A count `n` is the g-power `gen ^ n` (`Spec/Verifier/Multilinear.lean`'s `gpow`), an
 integer word its bit pattern `eOfNat n`. The guest moves between the two with hinted bits
-(`hint_decompose_bits`, `hint_decompose_bits_exponent`, `zkDSL.md` §Hints), which it pins by
+(`hint_bits`, `hint_bits_exp`), which it pins by
 booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruction:
 
 * `sum_bitE_coordBasis` and `bits_of_reconstruct`: booleanity and `Σ b_i · COORD_BASIS[s + i] = x`
@@ -26,7 +26,7 @@ booleanity (`b * b == b`, or the write-once `bits[i] = b * b`) and a reconstruct
 * `prod_bitE_gen_pow`: `Π (1 + b_j·(g^(2^j) + 1))` is `g` to the bits' integer
   (`g_power_of_word`; `log2_ceil_in_the_exponent`; `column_selector`, a nibble at a time),
   and `gen_pow_inj` (the order of `g`, `Parameters.Generator`) makes that integer the exponent
-  (for `hint_decompose_bits_exponent`); together, `g_power_of_word_spec`, for bits pinned in the
+  (for `hint_bits_exp`); together, `g_power_of_word_spec`, for bits pinned in the
   exponent and weighed over the coordinate basis;
 * `log2Ceil_certified` and `verify_log2_ceil_sound`: `verify_log2_ceil`'s two bounds
   pin its hinted log to `max floor (log2Ceil W)` (`Spec/LeanIsa.lean`, `log2Ceil`).

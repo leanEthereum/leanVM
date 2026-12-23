@@ -47,15 +47,18 @@ Every family has the same five parts.
    otherwise). It is written for the kernel, not for the
    interpreter (below).
 2. **Its soundness, proved once**: `check data = true → P data` for any data (`okBody_spec`, `heapOkC_spec`).
-Nothing about a particular function is proved by hand. 3. **A generator** that writes each function's data and
-one theorem per piece, `theorem … : check data = true := by decide +kernel`: `lake exe guest-placed` (the
-placed functions, `Compiled/Placed/`), `scripts/core-mode/heapall.py` (the heap certificates,
-`CoreMode/Gen*`), `scripts/count/` (the completeness budget), `lake exe guest-memory` (the memory checks). The
-generator only proposes: a wrong datum fails the kernel's check, never soundness. A piece is what one module
-can hold under the memory cap: a function's body cut into windows or slices from named states, each its own
-theorem, chained by a lemma of the family. 4. **Glue**, generated too, that turns the pieces into the family's
-statement about function `j` of the whole program, through a view of its callees. 5. **An interface**, the
-only thing the proofs read, so that a family's checker can change without touching its consumers:
+   Nothing about a particular function is proved by hand.
+3. **A generator** that writes each function's data and one theorem per piece,
+   `theorem … : check data = true := by decide +kernel`: `lake exe guest-placed` (the placed functions,
+   `Compiled/Placed/`), `scripts/core-mode/heapall.py` (the heap certificates, `CoreMode/Gen*`),
+   `scripts/count/` (the completeness budget), `lake exe guest-memory` (the memory checks). The
+   generator only proposes: a wrong datum fails the kernel's check, never soundness. A piece is what
+   one module can hold under the memory cap: a function's body cut into windows or slices from named
+   states, each its own theorem, chained by a lemma of the family.
+4. **Glue**, generated too, that turns the pieces into the family's statement about function `j` of
+   the whole program, through a view of its callees.
+5. **An interface**, the only thing the proofs read, so that a family's checker can change without
+   touching its consumers:
    * `HeapCSpec` (`CoreMode/HeapCSpec.lean`): the heap check of a function with calls and loops,
      given by the lean items (`okBody_spec`, `okLoop_spec`) or by
      `heapOkC` (`heapOkC_spec`);
