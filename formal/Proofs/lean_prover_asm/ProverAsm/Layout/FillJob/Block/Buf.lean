@@ -10,7 +10,7 @@ public import NativeRustcX64.Hasher.Bytes
 - `load8_of_bytes`: a symbolic load of a word's 8 bytes is the word.
 - `ksAt_iff`, `bufB_iff`: `F64` words (`KsAt`) and a block's buffer (`BufAt`) byte by byte (`BufB`, column `c`'s
   word `k` at `256 c + 8 k`, `cellOf`); `cellOf_setRow`: a row set in a buffer.
-- `storesOk`, `store_byte`: a row's stores through a scaled index `o + 256 c + 8 x` (`x < 32`), as the executor
+- `slotOk`, `slotStore_byte`: a store through a scaled index `o + 8 x`, one slot's bytes; `storesOk`, `store_byte`: a row's stores through a scaled index `o + 256 c + 8 x` (`x < 32`), as the executor
   writes them (one write a slot, the stored value where `x` is the slot's index, the word there elsewhere), and the
   bytes they leave.
 -/
@@ -47,6 +47,18 @@ def slotOk (ws : List Write) (r o : Nat) (x v : Sym) (k : Nat) : Bool :=
 def storesOk (ws : List Write) (r o : Nat) (x : Sym) (vs : List Sym) : Bool :=
   (List.range vs.length).all fun c => (List.range 32).all fun k => slotOk ws r (o + 256 * c) x (vs.getD c (.lit 0)) k
 
+/-- **A byte of a slot store**: slot `k`'s byte `u`, the stored value when `x = k`, else the word there. -/
+theorem slotStore_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+    {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o k : Nat} {x v : Sym}
+    (hs : slotOk Sy.mem r o x v k = true) {u : Nat} (hu : u < 8) (hn : o + 8 * k + 8 ≤ n) :
+    d.dmem.get? (b + BitVec.ofNat 64 (o + 8 * k + u)) =
+      some (Sym.byteOf (if x.eval env = BitVec.ofNat 64 k then v.eval env else env.load r (o + 8 * k) 8) u) := by
+  have hf := beq_iff_eq.mp (List.all_eq_true.mp hs u (List.mem_range.mpr hu))
+  rw [hm.mem r b n hb _ (by omega)]
+  unfold memByte
+  rw [hf]
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, low, BitVec.setWidth_eq, beq_iff_eq]
+
 /-- **A byte of the stores of a row**: column `c`'s slot `k`, the stored value when `x = k`, else the word there. -/
 theorem store_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o : Nat} {x : Sym} {vs : List Sym}
@@ -54,14 +66,9 @@ theorem store_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (
     (hn : o + 256 * c + 8 * k + 8 ≤ n) :
     d.dmem.get? (b + BitVec.ofNat 64 (o + 256 * c + 8 * k + u)) =
       some (Sym.byteOf (if x.eval env = BitVec.ofNat 64 k then (vs.getD c (.lit 0)).eval env
-        else env.load r (o + 256 * c + 8 * k) 8) u) := by
-  have hs : slotOk Sy.mem r (o + 256 * c) x (vs.getD c (.lit 0)) k = true :=
-    List.all_eq_true.mp (List.all_eq_true.mp hok c (List.mem_range.mpr hc)) k (List.mem_range.mpr hk)
-  have hf := beq_iff_eq.mp (List.all_eq_true.mp hs u (List.mem_range.mpr hu))
-  rw [hm.mem r b n hb _ (by omega)]
-  unfold memByte
-  rw [hf]
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, low, BitVec.setWidth_eq, beq_iff_eq]
+        else env.load r (o + 256 * c + 8 * k) 8) u) :=
+  slotStore_byte hm hb (List.all_eq_true.mp (List.all_eq_true.mp hok c (List.mem_range.mpr hc)) k
+    (List.mem_range.mpr hk)) hu hn
 
 /-! ## The buffer by bytes -/
 
