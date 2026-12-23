@@ -168,7 +168,7 @@ theorem slot_same {σ : RtState} {m : MachineData} {d : DataMem} (hpre : RtPre w
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
 theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec wrt S := by
   intro σ
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   rw [lbl hp (i := 22) rfl]
   refine run0 hp rfl (by simp [ma0]) e_ma0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
@@ -180,7 +180,8 @@ theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec wrt S := by
     show (st1.data.regs.get64 .r8).toNat = 0
     rw [hm1.regs .r8 _ rfl]
     rfl
-  refine Eventually.bind (core hp hpre hpc1 hd1) fun st2 ⟨hpc2, hk2, hres⟩ => ?_
+  refine Eventually.bind (core hp hpre hpc1 hd1 (by rw [hdi1]; exact hpos))
+    fun st2 ⟨hpc2, hk2, hres⟩ => ?_
   rw [hdi1] at hres
   refine disp hp hpc2 (by rw [hk2.r8, hr81]) fun st3 hpc3 hk3 ha3 hd3 => ?_
   have hsame : SameOutside m.dmem st2.data.dmem σ.own := by
@@ -246,7 +247,7 @@ theorem retOf_eq {m m' : MachineData} (hr : rspOf m' = rspOf m)
 theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
     (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec wrt S := by
   intro σ
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
   rw [lbl hp (i := 31) rfl]
   refine run0 hp rfl (by simp [ca0]) e_ca0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
@@ -294,7 +295,8 @@ theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
     show (st2.data.regs.get64 .r8).toNat = _
     rw [hm2.regs .r8 _ rfl]
     rfl
-  refine Eventually.bind (core hp hpre hpc2 hd2) fun st3 ⟨hpc3, hk3, hres⟩ => ?_
+  refine Eventually.bind (core hp hpre hpc2 hd2 (by rw [hrdi2]; exact hpos))
+    fun st3 ⟨hpc3, hk3, hres⟩ => ?_
   rw [hrdi2] at hres
   refine disp hp hpc3 (by rw [hk3.r8, hr82]) fun st4 hpc4 hk4 ha4 hd4 => ?_
   have hs4 := hs2.trans (hk3.saved.trans hk4.saved)

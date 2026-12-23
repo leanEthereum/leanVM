@@ -148,7 +148,8 @@ theorem liveApart_live : LiveApart σL mL.dmem := by
     List.pairwise_pair.mpr (by unfold Apart; decide), fun b hb => ?_⟩
   refine ⟨fun i hi => inBlk_mapped (inBlk_of_live hb hi), ?_⟩
   simp only [σL, List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl <;> exact ⟨by unfold NoWrap; decide, by decide, by decide⟩
+  rcases hb with rfl | rfl <;>
+    exact ⟨by unfold NoWrap; decide, by decide, by decide, by decide, by decide⟩
 
 /-- A byte of a live block is none of the GOT slots'. -/
 theorem gotApart_of_inBlk {q : BitVec 64} {n : Nat} (hn : q.toNat + n ≤ 2 ^ 64)

@@ -216,7 +216,7 @@ variable [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
 /-- **The padding's run**: from `PadPre` with `S` bytes of stack, `Sc + 16` of them for `calloc`'s contract, the
 function returns with `PadPost` or reaches `handle_error`. -/
 theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
-    (hS : Sc + 16 ≤ S) (σ : RtState) :
+    (hS : Sc + 16 ≤ S) (hn : 0 < n) (σ : RtState) :
     SpecOrStop (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
   intro m ⟨hrt, hdf, hom, honw, hoap, hgot⟩
   obtain ⟨S0, hx0, hmem0, hrsp1, hrdi1, hrsi1, hrbx1, hkr1⟩ := hc.head
@@ -272,7 +272,11 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
     show st.data.regs.get64 .rsi = _
     rw [hm1.regs _ _ hrsi1]; rfl
   have hdf1 : st.data.df = false := hm1.df.trans hdf
-  refine call_then hpc (hcal σ) ⟨hpre, hdf1⟩ fun st' hpc' hrsp' ⟨hcp, hdf2⟩ ↦ ?_
+  have hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat := by
+    rw [erdi, ersi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hc.bound; omega)]
+    show 0 < 8 * n * 1
+    omega
+  refine call_then hpc (hcal σ) ⟨hpre, hpos, hdf1⟩ fun st' hpc' hrsp' ⟨hcp, hdf2⟩ ↦ ?_
   obtain ⟨σ', ⟨⟨hsv, -, -, hso, -⟩, -⟩, -⟩ := id hcp
   have ersp' : rspOf st'.data = rspOf m - 16#64 + 8#64 := by rw [hrsp', ersp]
   -- The frame above `calloc`'s return address is as the entry block left it.
@@ -556,7 +560,7 @@ theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Dir
   have hrt := hpre.1
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self
   obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hpre.2.2.2.2.1 (by decide)
-  refine (pad_run hc hcal hS σ m ⟨hrt, hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot⟩).mono fun st h ↦
+  refine (pad_run hc hcal hS hn σ m ⟨hrt, hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot⟩).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [hpad, Array.size_replicate]; exact hn)
       (by rw [hpad, Array.size_replicate]; exact hc.bound)
       (by rw [hpad, Array.size_replicate, Array.toList_replicate, flatMap_zero]; exact h.2.2)⟩) id

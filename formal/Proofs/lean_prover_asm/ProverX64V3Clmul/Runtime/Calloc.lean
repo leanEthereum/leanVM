@@ -227,7 +227,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   have ersi : reg st.data .rsi = 1#64 := by
     show st.data.regs.get64 .rsi = _
     rw [hm1.regs _ _ hrsi1]; rfl
-  refine call_then hpc (hcal σ) ⟨hpre, hdf1.trans hdf⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
+  refine call_then hpc (hcal σ) ⟨hpre, by rw [erdi, ersi]; decide, hdf1.trans hdf⟩ fun st' hpc' hrsp' ⟨hcp, _⟩ ↦ ?_
   obtain ⟨σ', ⟨⟨hsv, -, -, hso, -⟩, -⟩, -⟩ := id hcp
   have ersp' : rspOf st'.data = rspOf m - 16#64 + 8#64 := by rw [hrsp', ersp]
   -- The frame above `calloc`'s return address is as the entry block left it.

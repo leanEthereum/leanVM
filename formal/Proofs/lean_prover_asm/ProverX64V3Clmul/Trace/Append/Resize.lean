@@ -94,6 +94,7 @@ structure Tab.RszOk (T : Tab) : Prop where
   lFail : T.fail[0]? = some (.label T.lFail)
   cb64 : T.cb < 2 ^ 64
   H64 : T.H + 24 < 2 ^ 64
+  cbPos : 0 < T.cb
 
 public section
 
@@ -666,12 +667,13 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     hm1.regs r (.reg r) (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
-  have hsv : Saved d1 st2.data := ha.1.1
-  obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   have hrdi : (reg d1 .rdi).toNat = X.cb := by
     have e : reg d1 .rdi = BitVec.ofNat 64 T.cb := hm1.regs .rdi (.lit T.cb) rfl
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hT.cb64, hx.cbT]
+  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hT.cbPos, hdf1⟩)
+    fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
+  have hsv : Saved d1 st2.data := ha.1.1
+  obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
   have hrsp2' : reg st2.data .rsp = X.F := by
     show rspOf st2.data = X.F

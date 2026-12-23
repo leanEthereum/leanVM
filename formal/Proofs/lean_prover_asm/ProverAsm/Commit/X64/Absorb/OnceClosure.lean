@@ -375,7 +375,8 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
     RtPre.of_pushW (j := 32) hrt (by rw [ersp4]; rfl) hk04 hso4 hcown hcgot
   have hnn : (reg st4.data .rdi).toNat * (reg st4.data .rsi).toNat = n := by
     rw [erdi4, ersi4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]; exact Nat.mul_one n
-  refine call_then hpc4 (hcal σ) ⟨hpre4, hdf4.trans (hdf3.trans (hdf2.trans (hdf1.trans hdf)))⟩
+  refine call_then hpc4 (hcal σ) ⟨hpre4, by rw [hnn]; exact hn0,
+      hdf4.trans (hdf3.trans (hdf2.trans (hdf1.trans hdf)))⟩
     fun st5 hpc5 hrsp5 ⟨hcp, hdf5⟩ ↦ ?_
   obtain ⟨σ', ⟨hpost, halloc⟩, hzero⟩ := hcp
   simp only [hnn] at halloc hzero

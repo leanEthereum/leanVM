@@ -298,8 +298,14 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
     inRange_sub_mono (by omega) (by omega) (by omega) h
   have ht2 : Traj rt S σ0 m0 σ0 s2.data.dmem :=
     traj_write (traj_entry hrt) he hsame2 hkept2 fun p h => .inl (hW p h)
+  have hn : (reg s2.data .rdi).toNat = 8 * dim := by
+    rw [show reg s2.data .rdi = _ from hm2.regs .rdi _ hdi]
+    show (reg m0 .rsi * BitVec.ofNat 64 8).toNat = _
+    rw [show reg m0 .rsi = BitVec.ofNat 64 dim from hsi, BitVec.toNat_mul, BitVec.toNat_ofNat,
+      BitVec.toNat_ofNat]
+    omega
   refine call_then hpc2 (hmal σ0) ⟨rtPre_call ht2 he (S' := Sm) (c := 6640) (by omega) (by omega) hrsp2,
-    (hm2.df).trans hdf⟩ fun s3 hpc3 hrsp3 ⟨⟨σ, hal⟩, hdf3⟩ => ?_
+    by rw [hn]; omega, (hm2.df).trans hdf⟩ fun s3 hpc3 hrsp3 ⟨⟨σ, hal⟩, hdf3⟩ => ?_
   have hpost := hal.1
   -- The frame's words: written by the block, kept by `malloc`.
   have hkeep : ∀ (o : Nat), o + 8 ≤ 6632 → ∀ i < 8,
@@ -356,12 +362,6 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
     r14 := (hsv .r14 rfl).trans ((hm2.regs .r14 _ h14).trans rfl)
     df := hdf3
     res := by
-      have hn : (reg s2.data .rdi).toNat = 8 * dim := by
-        rw [show reg s2.data .rdi = _ from hm2.regs .rdi _ hdi]
-        show (reg m0 .rsi * BitVec.ofNat 64 8).toNat = _
-        rw [show reg m0 .rsi = BitVec.ofNat 64 dim from hsi, BitVec.toNat_mul, BitVec.toNat_ofNat,
-          BitVec.toNat_ofNat]
-        omega
       rw [hn] at hal
       rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, hal', hl⟩
       · exact .inl ⟨h0, hl⟩
