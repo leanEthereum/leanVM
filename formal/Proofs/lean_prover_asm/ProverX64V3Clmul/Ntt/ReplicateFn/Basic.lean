@@ -151,23 +151,20 @@ theorem msg (h : X.Pre rt) : reg X.m0 .rdx ≠ 0 →
     KsAt X.m0.dmem (reg X.m0 .rdx) X.msgW ∧ X.msgW.length = X.msgRows * X.numNtts :=
   h.2.2.2.2.2.2.2.2.2.2.2.1
 theorem vt (h : X.Pre rt) : VtablesAt X.m0.dmem replicateVtables := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem rodata (h : X.Pre rt) : RodataSafe X.σ X.pool X.wp X.T X.m0.dmem
-    (replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)]) :=
+theorem inline (h : X.Pre rt) : InlineDispatchPre X.S X.σ X.T X.pool X.wp X.sc replicateVtables X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem regions (h : X.Pre rt) : Regions X.σ X.m0 X.S (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem scratchPre (h : X.Pre rt) : ScratchPre X.T X.sc (X.rs ++ replRo) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem panicFree (h : X.Pre rt) : PanicFree X.S (X.rs ++ replRo ++ X.sc.regions X.T) X.m0 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc (X.rs ++ replRo) X.m0 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem offStack (h : X.Pre rt) : ∀ r ∈ X.sc.regions X.T, OffStack X.m0 X.S r.1 r.2 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem tlsMapped (h : X.Pre rt) : Mapped X.m0.dmem (addrOf inTaskTlsIndexLabel) 16 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem tlsWord (h : X.Pre rt) : WordAt X.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem inTask (h : X.Pre rt) : WordAt X.m0.dmem X.it 1 0 :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+theorem rodata (h : X.Pre rt) : RodataSafe X.σ X.pool X.wp X.T X.m0.dmem
+    (replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) := h.inline.1
+theorem offStack (h : X.Pre rt) : ∀ p, InRegions (X.sc.regions X.T) p → ¬ scratchRet X.m0 X.S p := h.inline.2.1
+theorem tlsMapped (h : X.Pre rt) : Mapped X.m0.dmem (addrOf inTaskTlsIndexLabel) 16 := h.inline.2.2.1
+theorem tlsWord (h : X.Pre rt) : WordAt X.m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := h.inline.2.2.2.1
+theorem inTask (h : X.Pre rt) : WordAt X.m0.dmem X.it 1 0 := h.inline.2.2.2.2
 
 theorem poolPre (h : X.Pre rt) : PoolPre X.pool X.wp X.T X.it X.cell X.σ X.m0.dmem := h.ready.2.1
 theorem poolAt (h : X.Pre rt) : PoolAt X.pool X.wp X.T X.m0.dmem := h.poolPre.pool
@@ -194,11 +191,11 @@ theorem vt_mem : (addrOf replicateVtableLabel, vtableCall + 8) ∈ X.rs ++ replR
   simp [replRo, vtableRegions, dispatchVtables, replicateVtables]
 
 theorem vt_mem_ro : (addrOf replicateVtableLabel, vtableCall + 8) ∈
-    replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)] := by
+    replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
   simp [replRo, vtableRegions, dispatchVtables, replicateVtables]
 
 theorem tls_mem_ro : (addrOf inTaskTlsIndexLabel, 16) ∈
-    replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.panicCountAddr, 8)] := by
+    replRo ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
   simp [tlsIndexRegions]
 
 omit [Kraken.Labels] in
@@ -245,7 +242,7 @@ theorem line_mem {i : Nat} (hi : i < X.T) : lineBlock (X.sc.lines i) ∈ X.sc.re
 /-- A scratch's byte is off the stack. -/
 theorem sc_stack (h : X.Pre rt) {s : BitVec 64 × Nat} (hs : s ∈ X.sc.regions X.T) {q : BitVec 64}
     (hq : InRange s.1 s.2 q) : ¬ scratchRet X.m0 X.S q :=
-  Fragment.not_scratchRet_of_offStack h.stackOk (h.offStack s hs) hq
+  h.offStack q ⟨s, hs, hq⟩
 
 /-- **What the run writes is mapped, not the runtime's, off the GOT and in no scratch.** -/
 theorem wr_byte (h : X.Pre rt) {q : BitVec 64} (hq : X.Wr q) :

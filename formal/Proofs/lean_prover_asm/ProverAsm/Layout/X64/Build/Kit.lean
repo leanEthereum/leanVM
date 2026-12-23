@@ -50,7 +50,7 @@ theorem vecAt_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a p 
 /-- A `Rows<T>`'s 32 bytes are data memory. -/
 theorem rowsAt_mapped {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 → α → Prop} {d : DataMem}
     {a : BitVec 64} {rows : Array α} (h : RowsAt size rowAt d a rows) : Mapped d a 32 := by
-  obtain ⟨h24, _, _, hv, -⟩ := h
+  obtain ⟨-, h24, _, _, hv, -⟩ := h
   exact mapped_append (n := 24) (vecAt_mapped hv) (usize_mapped h24)
 
 /-- A `Trace`'s 224 bytes are data memory. -/
@@ -64,7 +64,7 @@ theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witne
 
 /-- **The execution's 296 bytes are data memory**: its 37 words. -/
 theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt d e a) : Mapped d e 296 := by
-  obtain ⟨⟨h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
+  obtain ⟨⟨-, h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
   exact mapped_append (n := 288) (mapped_append (n := 280) (mapped_append (n := 56) (mapped_append (n := 48)
     (mapped_append (n := 40) (mapped_append (n := 32) (mapped_append (n := 24) (vecAt_mapped hv)
       (usize_mapped h24)) (usize_mapped h32)) (usize_mapped h40)) (usize_mapped h48)) (traceAt_mapped htr))

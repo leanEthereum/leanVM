@@ -54,8 +54,8 @@ dispatches read, at the sizes they read (the padding is never read, and may be u
 `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `GLOBAL_PANIC_COUNT`'s 8. -/
 def consts : List (Label × Nat) :=
   (ProverAsm.Statement.Bus.productsRodata.take 11).map (fun t => (t.1, t.2.length)) ++
-    [(ProverAsm.Runtime.topologyLabel, ProverX64V3Clmul.Runtime.topoBytes),
-      (ProverAsm.Runtime.poolLabel, ProverX64V3Clmul.Runtime.poolStaticBytes),
+    [(ProverAsm.Runtime.topologyLabel, ProverAsm.Runtime.topoBytes),
+      (ProverAsm.Runtime.poolLabel, ProverAsm.Runtime.poolStaticBytes),
       (ProverAsm.Runtime.globalPanicCountLabel, 8)]
 
 /-- The constants' regions from `f` on: ghosts 400 on. -/

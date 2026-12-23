@@ -482,7 +482,7 @@ theorem ktbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :
 theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
     (hk : Kept m0.dmem d.dmem) {Sk : Nat} (h1 : (rspOf m0).toNat - S + Sk ≤ (rspOf d).toNat)
     (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) : TableAt d Sk kernelTable := by
-  obtain ⟨⟨hb, -, hal⟩, -⟩ := ktbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, -⟩, -⟩ := ktbl_facts hpre
   obtain ⟨htn, hta, htm, -⟩ := ktbl_parts hpre
   have hsf := stack_facts hpre
   have hlen : (kernelTable.2).length = 32 := by simp [kernelTable, reduceNibbles]
@@ -490,7 +490,7 @@ theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S 
   unfold NoWrap at htn
   unfold Apart at hta
   rw [rsp_sub_toNat hpre le_rfl] at hta
-  refine ⟨fun i hi => ?_, ⟨?_, ?_, ?_⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, ?_, ?_, ?_⟩
   · rw [hM _ (ktbl_not_W hpre (by rw [hlen] at hi; exact hi))]
     exact hb i hi
   · rw [hlen]; exact fun i hi => hk _ (htm i hi)
@@ -501,7 +501,7 @@ theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S 
 theorem tbl_apart_out (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length / 4) :
     Apart tblAddr 32 (reg m0 .rdx) (24 * (cur.length / 4)) := by
   have htn : NoWrap tblAddr 32 := by
-    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    obtain ⟨⟨-, -, hnw, -⟩, -⟩ := tbl_facts hpre
     simpa [reduceNibbles] using hnw
   have hnw := (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
   unfold NoWrap at htn hnw
@@ -514,7 +514,7 @@ theorem tbl_apart_out (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length / 4
 theorem tbl_apart_in (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length) :
     Apart tblAddr 32 (reg m0 .rdi) (24 * cur.length) := by
   have htn : NoWrap tblAddr 32 := by
-    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    obtain ⟨⟨-, -, hnw, -⟩, -⟩ := tbl_facts hpre
     simpa [reduceNibbles] using hnw
   have hnw := (pre_parts hpre).2.2.2.2.2.2.2.1.1
   unfold NoWrap at htn hnw

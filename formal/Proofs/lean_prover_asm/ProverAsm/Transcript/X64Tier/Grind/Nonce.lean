@@ -50,8 +50,8 @@ theorem toBytes_nonceOf (x : UInt64) :
 /-- Byte `t` of the nonce's scalar and its tag. -/
 theorem nonce_src_getD (x : UInt64) (t : Nat) :
     ((LeanVM.Prover.nonceOf x.toNat).toBytes ++ wordBytes dsPowNonce.toUInt64).getD t 0 =
-      if t < 8 then byteOf x.toBitVec t else if t < 24 then 0
-      else if t < 32 then byteOf (BitVec.ofNat 64 4) (t - 24) else 0 := by
+      if t < 8 then Sym.byteOf x.toBitVec t else if t < 24 then 0
+      else if t < 32 then Sym.byteOf (BitVec.ofNat 64 4) (t - 24) else 0 := by
   rw [toBytes_nonceOf]
   have hw : ∀ w : UInt64, (wordBytes w).length = 8 := fun w => length_wordBytes w
   split_ifs with h1 h2 h3
@@ -106,13 +106,13 @@ theorem fsAt_nonce [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (h
   split_ifs <;> dsimp only <;> first
     | omega
     | (rw [getD_wordBytes _ (by omega)]
-       refine congrArg some (congrArg (byteOf · _) ?_)
+       refine congrArg some (congrArg (Sym.byteOf · _) ?_)
        simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
        rw [load_count (s := s) (by rw [hbase]; exact ⟨B, hB, hat⟩), hp]
        show BitVec.ofNat 64 p + 1#64 = BitVec.ofNat 64 (p + 1)
        rw [BitVec.ofNat_add])
     | (rw [show j - (32 + 32 * p) - 24 = j - (56 + 32 * p) by omega]; rfl)
-    | (simp [byteOf, Sym.eval]; done)
+    | (simp [Sym.byteOf, Sym.eval]; done)
     | rw [h38]
     | rw [hat j (by omega), hv _ (by omega)]
 

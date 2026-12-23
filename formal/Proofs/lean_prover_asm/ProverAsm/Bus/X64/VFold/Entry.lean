@@ -29,7 +29,7 @@ theorem consts_sub : ∀ t ∈ consts, t ∈ productsRodata := by
   simp [consts, productsRodata, gkrRodata, oneL, oneLabel]
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+variable [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The entry's ghosts. -/
@@ -62,7 +62,7 @@ theorem entry_regions {d : MachineData} :
   rfl
 
 /-- A region apart from the stack is apart from the frame and not outer memory. -/
-theorem apart_frame (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {b : BitVec 64}
+theorem apart_frame (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {b : BitVec 64}
     {n : Nat} (hap : Apart b n (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) (hnw : NoWrap b n) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 48) 56 ∧ ∀ j < n, ¬Out S m0 (b + BitVec.ofNat 64 j) := by
   have := stack_facts hpre
@@ -85,7 +85,7 @@ theorem apart_of_regionsApart {rs rs' : List (BitVec 64 × Nat)} (h : RegionsApa
 
 /-- Each constant: its bytes, not wrapping, data memory, apart from the stack and from each region
 the task writes, aligned. -/
-theorem const_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Label × List UInt8}
+theorem const_facts (hpre : VFoldPre S inputs r eq dst i inp m0) {t : Label × List UInt8}
     (ht : t ∈ consts) :
     BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 ∧ Mapped m0.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
       NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
@@ -103,7 +103,7 @@ theorem const_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {t : Label ×
 
 /-- `memcpy`'s and `memset`'s GOT slots: not wrapping, data memory, apart from the stack and from
 each region the task writes. -/
-theorem got_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {l : Label}
+theorem got_facts (hpre : VFoldPre S inputs r eq dst i inp m0) {l : Label}
     (hl : l ∈ ["memcpy", "memset"]) :
     Mapped m0.dmem (gotAddr l) 8 ∧ NoWrap (gotAddr l) 8 ∧
       Apart (gotAddr l) 8 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
@@ -113,7 +113,7 @@ theorem got_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) {l : Label}
   exact ⟨GotAt.mapped hg hl, hnw, hap, har⟩
 
 /-- The environment's block: not wrapping, data memory, within the bytes the task reads. -/
-theorem envblk_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) :
+theorem envblk_facts (hpre : VFoldPre S inputs r eq dst i inp m0) :
     NoWrap (reg m0 .rsi) 56 ∧ Mapped m0.dmem (reg m0 .rsi) 56 ∧ Within inp (reg m0 .rsi) 56 := by
   obtain ⟨tv, e, n, o, i', x, q, tp, h0, h1, h2, h3, h4, h5, h6, -, hnw, -, -, -, -, -, -, -, -, hw,
     -⟩ := env_m0 hpre
@@ -128,7 +128,7 @@ theorem envblk_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) :
   | 6, _ => exact ⟨_, h6⟩
 
 /-- The result: not wrapping, data memory, apart from the stack. -/
-theorem res_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) :
+theorem res_facts (hpre : VFoldPre S inputs r eq dst i inp m0) :
     NoWrap (reg m0 .rdi) 288 ∧ Mapped m0.dmem (reg m0 .rdi) 288 ∧
       Apart (reg m0 .rdi) 288 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
   obtain ⟨hm, hnw, hap⟩ := (pre_parts hpre).2.2.2.2.2.2.1 _ (List.mem_cons_self ..)
@@ -136,7 +136,7 @@ theorem res_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) :
 
 /-- Each read-only region of the entry: not wrapping, data memory, apart from the frame and the
 result, not outer memory. -/
-theorem ro_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {b : BitVec 64} {n : Nat}
+theorem ro_facts (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) {b : BitVec 64} {n : Nat}
     (hx : (b, n) ∈ [(reg m0 .rsi, 56), (gotAddr "memcpy", 8), (gotAddr "memset", 8),
         ((Kraken.label! ".LCPI400_0").toBitVec, 8), ((Kraken.label! ".LCPI400_1").toBitVec, 32),
         ((Kraken.label! oneL).toBitVec, 24)]) :
@@ -167,7 +167,7 @@ theorem ro_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) 
     exact fin hnw hm hap (har _ hr0 hres.1 (show 0 < 288 by decide))
 
 /-- The frame: not wrapping, data memory, not outer memory, apart from the result. -/
-theorem frame_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) :
+theorem frame_facts (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) :
     NoWrap (rspOf m0 - BitVec.ofNat 64 48) 56 ∧ Mapped m0.dmem (rspOf m0 - BitVec.ofNat 64 48) 56 ∧
       (∀ j < 56, ¬Out S m0 (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 j)) ∧
       Apart (rspOf m0 - BitVec.ofNat 64 48) 56 (reg m0 .rdi) 288 := by
@@ -190,7 +190,7 @@ theorem frame_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ 
     omega
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) :
+theorem entry_wf (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   have hr := entry_regions (k := k) (m0 := m0) (d := m0)
   have hfr := frame_facts hpre hS
@@ -241,7 +241,7 @@ theorem entry_wf (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) 
       omega
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S)
+theorem entry_at (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 48 ≤ S)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} :
     At2 k m0 48 (Out S m0) H entry (fun _ d => d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hg := (pre_parts hpre).2.2.2.2.1

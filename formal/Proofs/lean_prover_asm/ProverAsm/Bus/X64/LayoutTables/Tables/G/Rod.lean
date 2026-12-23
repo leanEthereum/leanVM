@@ -164,7 +164,7 @@ theorem jumpStrs (hpre : TablesPre rt S σ0 m0) {d : DataMem} (hd : ∀ a, Rod �
       exact htab _ (by omega)⟩
   refine ⟨hw _ (by omega) h1, hw _ (by omega) h2, BytesAt.rod hd h3 fun j hj => ?_⟩
   have hm : jumpColumnNames[i]'(by simpa using hi') ∈ tablesRodata := hsub _ (List.getElem_mem _)
-  have hT' := (hT _ hm).2.1
+  have hT' := (hT _ hm).2
   have hlenb : jumpColumnsRs[i].toUTF8.toList.length = (jumpColumnNames[i]'(by simpa using hi')).2.length := by
     have := congrArg (fun L => L[i]?) jumpColumnNames_utf8.1
     simp only [List.getElem?_map] at this

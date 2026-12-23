@@ -192,6 +192,29 @@ def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
     PoolOffLive pool wp T σ d
 
+/-- The regions a dispatch inlined in the call's own code reads besides the pool's: the dispatcher's `IN_TASK`
+byte (`sc.tbs 0 + IN_TASK@DTPOFF`), the vtables `vts` of the jobs it publishes and the `tls_index` of
+`IN_TASK@TLSLD` it hands `__tls_get_addr`. A precondition puts them among its regions (`Regions`,
+`ScratchPre`, `PanicFree`, `SharedApart`). -/
+def inlineDispatchRegions [Kraken.Labels] (sc : Scratches) (vts : List (Label × Label)) : List (BitVec 64 × Nat) :=
+  (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) :: vtableRegions (dispatchVtables vts) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+
+/-- **What a dispatch inlined in the call's own code needs** besides `PoolReady`, with `S` bytes of stack:
+the vtables `vts` and the `tls_index` of `IN_TASK@TLSLD` none of the runtime's or the pool's (`RodataSafe`),
+no byte of the workers' scratches on the stack or the return address (the callees write them, and a dispatch
+reads the scratches; stated by byte, as a line of capacity `0` holds none and its pointer is not stated), the
+`tls_index` mapped with its offset word `0` (a local-dynamic access: the block's base, then
+`IN_TASK@DTPOFF`), and the dispatcher's `IN_TASK` clear. `transform` reaches `__tls_get_addr` at its directives
+290, 438, 1021 and 1230 (the transpose's, the gathered passes', the deep pass's and the hand-over's dispatch),
+`mle_eval_par` on its dispatch path. -/
+def InlineDispatchPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+    (vts : List (Label × Label)) (m : MachineData) : Prop :=
+  RodataSafe σ pool wp T m.dmem (vtableRegions (dispatchVtables vts) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
 dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes). The pool's memory is none
@@ -813,6 +836,9 @@ and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call 
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
 the sink write and from the tables, which `run_layers`' closures read during the dispatch (`PanicFree`); the
 tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
+The dispatches `transform` inlines (the transpose's, the gathered passes', the deep pass's, the hand-over's)
+need `InlineDispatchPre` of the vtables `transformVtables`, and their bytes (`inlineDispatchRegions`) are among
+the regions.
 The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
@@ -845,11 +871,16 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     stackArg m 1 = a.sink.vtable.toNat ∧
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
-    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
-    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) m ∧
+    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
+      inlineDispatchRegions sc transformVtables) ∧
+    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
+      inlineDispatchRegions sc transformVtables) ∧
+    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
+      inlineDispatchRegions sc transformVtables ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
+    InlineDispatchPre S σ T pool wp sc transformVtables m ∧
+    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
+      inlineDispatchRegions sc transformVtables) m ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows k blk) j.Inv J H
       (a.claimReady j k)
@@ -999,9 +1030,9 @@ worker's scratch; the pool's memory and the statics a dispatch reads are off the
 may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
 fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
 not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
-`Regions` ask of the frame's slots they are given); the workers' scratches are off the `S` bytes of stack below
-RSP and the return address (`OffStack`: a callee writes them, and the pool's next dispatch reads the scratches,
-`PoolReady`); the frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment
+`Regions` ask of the frame's slots they are given); the `S` bytes of stack below RSP and the return address are
+in no worker's scratch (a callee writes them, and the pool's next dispatch reads the scratches, `PoolReady`; stated
+by byte, as a line of capacity `0` holds none and its pointer is not stated); the frame with the return slot is off every live heap block (`StackOffLive`: a block the fragment
 writes, such as a `Vec`'s buffer it appends to, does not alias the frame's slots). -/
 def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
     (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
@@ -1009,7 +1040,7 @@ def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T :
   8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
     (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
     SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
-    GotApart f (size + 8) ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ StackOffLive σ f (size + 8)
+    GotApart f (size + 8) ∧ (∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p) ∧ StackOffLive σ f (size + 8)
 
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
 the message's address and word count, `log_n`, `log_inv_rate`, and the result's fields, the commitment's root
@@ -1058,8 +1089,9 @@ that initializes the Merkle builder's flags, which `absorb` hands to `Once::call
 constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
 (`PanicFree`); the tables, the vtables
 (`vtableRegions`, read after the fragment's first allocations), the round constants and the counter none of the
-runtime's or the pool's (`RodataSafe`). The message, the fields, the tables, the vtables and the round constants
-are apart, off the stack, none of the runtime's.
+runtime's or the pool's (`RodataSafe`); what the dispatches `transform` inlines need (`InlineDispatchPre` of
+`transformVtables`: `transform` is called inline, `TransformPre` asks it). The message, the fields, the tables, the
+vtables, the round constants, `IN_TASK`'s byte and the `tls_index` are apart, off the stack, none of the runtime's.
 
 The bound `57` keeps the window's word count `2^(N - b) · row_words` (`N = logN - 6 + ρ`, `row_words ≤ 64`, `b` the
 by-halves flag) below `2^64`. The code computes it with a wrapping `imulq`, as the Rust's
@@ -1071,7 +1103,8 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
   let logN := loc.logN m; let ρ := loc.rate m
   let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
     vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
   FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
@@ -1083,7 +1116,8 @@ def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
       vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
+    InlineDispatchPre S σ T pool wp sc transformVtables m
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
@@ -1211,12 +1245,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
-      vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)]) ∧
+    InlineDispatchPre S σ T pool wp sc (mleEvalVtables ++ fillEqVtables) m
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
