@@ -331,8 +331,9 @@ theorem Mid.start (hpre : FillTabPre rt S Sc σ X lines r m0) (hk : Kept m0.dmem
     fun hT q hq ↦ hs q fun hin ↦ (hpre.stack_byte (hfr' q hin)).2.2.1 (Disp.shared_of_array hT hq),
     hsv⟩
 
-/-- **`Mid` at the return**: `FillTabPost`. -/
+/-- **`Mid` at the return**, no block newly live but the scratches' lines: `FillTabPost`. -/
 theorem Mid.post (h : Mid rt S σ X lines r m0 σc linesc m) (hsv : Saved m0 m) (hdf : m.df = false)
+    (hnew : NewLiveIn σ σc X.T lines linesc [])
     (hval : ∀ x < 2 ^ r.length,
       EAt m.dmem (reg m0 .rdx + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) :
     FillTabPost rt S σ X lines r m0 m :=
@@ -343,7 +344,7 @@ theorem Mid.post (h : Mid rt S σ X lines r m0 σc linesc m) (hsv : Saved m0 m) 
       · exact .inl (.inr (.inl hq))
       · exact .inl (.inr (.inr hq))
       · exact .inr hq) fun _ h ↦ h),
-    h.live, fun i hi q hq ↦ gf_iff.mp (h.newLines i hi q hq), h.disp, h.arr⟩
+    h.live, fun i hi q hq ↦ gf_iff.mp (h.newLines i hi q hq), h.disp, h.arr, hnew⟩
 
 /-- A byte of the stack at `m0` is mapped, not the runtime's and not shared at `m`. -/
 theorem Mid.stack (h : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
