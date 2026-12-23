@@ -622,38 +622,27 @@ def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64
   step1In exe Rd Wr st post ∨ LeafCallIn rt Rd Wr st post
 
 /-- **A call of std's `Once::call`, taken as one step**, as its contract (`OnceCallSpec`) with the
-runtime at `σ` and `S` bytes of stack for the closure: from its entry, the `Once` word `3` or `0`,
+runtime at `σ` and `S` bytes of stack for the closure: from its entry (`OncePre`, as the contract's),
 the closure at `f` (the vtable's `call_mut` word) running, from every `OnceCallback`, under `step0In`
 with the closure's accesses `Rc` and `Wc` to its return (`OnceReturn`, and `Q`) or a stop entry;
 `Once::call`'s own accesses (the `Once` word, the vtable's word, its stack) and the closure's are
-within `Rd` and `Wr`, and every return `OnceCallSpec` allows, or a stop entry, reaches `post`. The
-closure is the prover's code, whose own steps are confined (`step1In`); that `Once::call`'s own code
-accesses only its region is trusted (`TCB-runtime.md`). -/
+within `Rd` and `Wr`, and every return `OnceCallSpec` allows (`OncePost`, the hole left alone
+included), or a stop entry, reaches `post`. The closure is the prover's code, whose own steps are
+confined (`step1In`); that `Once::call`'s own code accesses only its region and maps and unmaps no
+memory is trusted (`TCB-runtime.md`). -/
 def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    st.pc = Kraken.label! onceCallLabel ∧ RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧
-    (rspOf m).toNat % 16 = 8 ∧ (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
-    NoWrap (reg m .rdi) 4 ∧
-    (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
-    GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
-    NoWrap (reg m .rdx + 32#64) 8 ∧
+    st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
       scratchRet m (S + onceFrame) q ∨ Rc q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (S + onceFrame) q ∨ Wc q → Wr q) ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 →
       Eventually (step0In exe rt Rc Wc)
         (fun st₂ ↦ RetOf (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2) m1 st₂ ∨ AtStop st₂) ⟨m1, f⟩) ∧
-    ∀ st', RetOf (fun m m' ↦ Saved m m' ∧ m'.df = false ∧
-        (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
-          OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
-          WordAt m'.dmem (reg m .rdi) 4 0 ∧
-          SameOutside m2.dmem m'.dmem
-            (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
-        (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
-          SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)))) m st' ∨ AtStop st' → post st'
+    ∀ st', RetOf (OncePost rt S σ Q) m st' ∨ AtStop st' → post st'
 
 /-- **One step of a segment, its accesses confined to `Rd` and `Wr`**: an instruction of the
 prover's code (`step1In`: the claim's own code, and the code of every function it calls that has a

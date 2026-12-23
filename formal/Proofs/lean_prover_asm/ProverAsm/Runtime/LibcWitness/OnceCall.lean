@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.LibcWitness.Dispatch
 public import ProverAsm.Runtime.LibcWitness.OnceBlocks
 public import Bridge.ProverAsm.Statement.Runtime.Once
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `Once::call` meets its contract
@@ -10,7 +11,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Once
 `onceCall_spec`: the witness's `Once::call` returns at once on the word `0`; on the word `3` it
 stores `0`, loads the closure's `call_mut` word and jumps to it (`jmp_rax`) with RDI the data, the
 stack as it found it (`OnceCallback` with no frame); the closure's contract returns to
-`Once::call`'s caller, and the word stays `0` (`OnceReturn`).
+`Once::call`'s caller, and the word stays `0` (`OnceReturn`). The hole is left alone: the store
+writes the mapped word, and the closure's contract keeps the hole.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -50,7 +52,8 @@ variable [Host] {k : Nat}
 /-- **`Once::call` meets its contract**, for every runtime. -/
 theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} :
     OnceCallSpec rt S := by
-  intro σ f P Q hcl m ⟨hP, hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf⟩
+  intro σ f P Q hcl m hpm
+  obtain ⟨hP, hpre, hdf0, ha16, hw, hnw, hown, hga, hf, hnwf⟩ := hpm
   have hstk0 := stackOk_zero hpre.1
   have hwm : Mapped m.dmem (reg m .rdi) 4 := by
     rcases hw with hw | hw <;> exact hw.1
@@ -76,7 +79,7 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
     have hd' : st.data.df = false := hd.trans hdf0
     rcases h with ⟨h1, h2, h3, h4, h5⟩ | ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
     · refine .done _ (.inl ⟨h1, h2, h4, hd', fun h3' => absurd (h3'.2.symm.trans h5.2) (by decide),
-        fun _ => ⟨fun p hp => by rw [h3]; exact hp, fun p _ => by rw [h3]⟩⟩)
+        fun _ => ⟨fun p hp => by rw [h3]; exact hp, fun p _ => by rw [h3]⟩, fun _ _ hn => by rwa [h3]⟩)
     -- The closure, from `st`.
     have hcb : OnceCallback rt S σ m st.data := by
       refine ⟨⟨0, Nat.zero_le _, by rw [h2]; exact (BitVec.sub_zero _).symm⟩, by rw [h2]; exact ha16,
@@ -86,10 +89,11 @@ theorem onceCall_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Na
     have hret : retOf st.data = retOf m :=
       retOf_eq h2 fun i hi => h6 _ fun hr => (hown _ hr).2 (slot_scratchRet hpre.1 hi)
     refine Eventually.mono (SpecOrStop.apply (hcl m hP) h1 hcb) fun st' h' => h'.imp_left
-      fun ⟨g1, g2, ⟨hs, hdf2, hun⟩, hq⟩ => ⟨by rw [g1, hret], by rw [g2, h2], h4.trans hs, hdf2,
-        fun _ => ⟨st.data, st'.data, hcb, ⟨hs, hdf2, hun⟩, hq, fun _ h => h,
+      fun ⟨g1, g2, ⟨hs, hdf2, hun, hhk⟩, hq⟩ => ⟨by rw [g1, hret], by rw [g2, h2], h4.trans hs, hdf2,
+        fun _ => ⟨st.data, st'.data, hcb, ⟨hs, hdf2, hun, hhk⟩, hq, fun _ h => h,
           h7.of_agree fun i hi => by rw [hun _ (.inr (by unfold InRange; rw [show reg m .rdi + BitVec.ofNat 64 i - reg m .rdi = BitVec.ofNat 64 i by bv_omega, BitVec.toNat_ofNat]; omega))], fun _ _ => rfl⟩,
-        fun h0 => absurd (h8.2.symm.trans h0.2) (by decide)⟩
+        fun h0 => absurd (h8.2.symm.trans h0.2) (by decide),
+        (HoleKept.of_sameOutside h6 fun _ hp => hwm.isSome_of_inRange hp).trans hhk⟩
   refine exec_then (blk hp rfl (by simp [oc0])) e_oc0 hwf0 (fun _ h => nomatch h) hm0
     fun st1 hm1 hpc1 => ?_
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq hwf0 rfl
