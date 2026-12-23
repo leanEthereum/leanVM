@@ -175,6 +175,23 @@ theorem gPowTablesMem_agree {L : BitVec 64 × Nat → Prop} (h : GPowTablesMem L
 theorem gPowBlocks_agree (hag : ∀ p, T56 p → d'.get? p = d.get? p) : gPowBlocks d' = gPowBlocks d :=
   gPowBlocks_congr fun p hp ↦ hag p hp
 
+/-- **`GPowTablesMem` asks `Live` of `TABLES`' buffers alone.** -/
+theorem _root_.ProverAsm.Statement.Build.X64.GPowTablesMem.of_blocks {L L' : BitVec 64 × Nat → Prop}
+    (h : GPowTablesMem L d) (hL : ∀ b ∈ gPowBlocks d, L' b) : GPowTablesMem L' d := by
+  obtain ⟨hmap, hnw, hal, h3 | ⟨h0, hk⟩⟩ := h
+  · exact ⟨hmap, hnw, hal, .inl h3⟩
+  refine ⟨hmap, hnw, hal, .inr ⟨h0, fun k hk2 ↦ ?_⟩⟩
+  obtain ⟨buf, cap, hc, hbf, hl, hcap, -, hks⟩ := hk k hk2
+  exact ⟨buf, cap, hc, hbf, hl, hcap, hL _ (vec_mem_gPowBlocks h0 hk2 hc hbf), hks⟩
+
+/-- **`GPowTablesAt` across a change** that keeps `TABLES`' 56 bytes and its buffers, the runtime then owning no
+byte of `TABLES` and its buffers live. -/
+theorem _root_.ProverAsm.Statement.Build.X64.GPowTablesAt.transfer {σ σ' : RtState} (h : GPowTablesAt σ d)
+    (hown : ∀ i < 56, ¬ σ'.own (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) (hl : ∀ b ∈ gPowBlocks d, b ∈ σ'.live)
+    (hag : ∀ p, T56 p ∨ InRegions (gPowBlocks d) p → d'.get? p = d.get? p) : GPowTablesAt σ' d' :=
+  ⟨hown, (gPowTablesMem_agree h.2 hag).of_blocks fun b hb ↦
+    hl b (by rwa [← gPowBlocks_agree fun p hp ↦ hag p (.inl hp)])⟩
+
 variable {kind : TableKind} {y : FillEnv} {a : FillArgs} {d0 : DataMem}
 
 /-- **A memory of the dispatch keeps its buffers off the job's bytes and the windows.** -/

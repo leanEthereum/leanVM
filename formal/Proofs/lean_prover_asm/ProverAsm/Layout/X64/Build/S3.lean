@@ -36,6 +36,32 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- Two members of a pairwise list, distinct, are related one way or the other. -/
+theorem pairwise_ne {α : Type} {R : α → α → Prop} {l : List α} (hl : l.Pairwise R) {x y : α} (hx : x ∈ l)
+    (hy : y ∈ l) (hne : x ≠ y) : R x y ∨ R y x := by
+  induction l with
+  | nil => cases hx
+  | cons a t ih =>
+    rw [List.pairwise_cons] at hl
+    rcases List.mem_cons.mp hx with h1 | h1
+    · rcases List.mem_cons.mp hy with h2 | h2
+      · exact absurd (h1.trans h2.symm) hne
+      · subst h1
+        exact .inl (hl.1 _ h2)
+    · rcases List.mem_cons.mp hy with h2 | h2
+      · subst h2
+        exact .inr (hl.1 _ h1)
+      · exact ih hl.2 h1 h2
+
+/-- **Two distinct live blocks share no byte.** -/
+theorem live_apart {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {x y : BitVec 64 × Nat} (hx : x ∈ σ.live)
+    (hy : y ∈ σ.live) (hne : x ≠ y) {q : BitVec 64} (h1 : InRange x.1 x.2 q) (h2 : InRange y.1 y.2 q) : False := by
+  have hnx := (hla.2.2 _ hx).2.1
+  have hny := (hla.2.2 _ hy).2.1
+  rcases pairwise_ne hla.2.1 hx hy hne with hap | hap
+  · exact Fragment.not_apart hnx hny h1 h2 hap
+  · exact Fragment.not_apart hny hnx h2 h1 hap
+
 /-! ## The runtime along S3 -/
 
 section
@@ -90,12 +116,12 @@ theorem FreshB.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVe
   · exact (hc i hi _ (inR2 _ (by unfold scratchCellBytes; omega))).symm
   · exact (hc i hi _ (inR2 _ (by unfold scratchCellBytes; omega))).symm
 
-/-- **A byte a call that dispatches may name** at `σ` in `d`: the frame's, a block's handed out along the fragment
-(`FreshB`), `TABLES`' or a vtable's of `vtFill`. -/
+/-- **A byte a call that dispatches may name** at `σ` in `d`, `IN_TASK` at `it`: the frame's, a block's handed out
+along the fragment (`FreshB`), `TABLES`', a vtable's of `vtFill` or `IN_TASK`'s. -/
 def CallReg (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData)
-    (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop :=
+    (it : BitVec 64) (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop :=
   Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
-    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions vtFill q
+    InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions vtFill q ∨ InRange it 1 q
 
 /-- The read-only bytes the fragment reads after its dispatches: the vtables, the `tls_index`, the tables and
 constants. -/
@@ -111,16 +137,18 @@ def RodKept (m0 d : MachineData) : Prop :=
 fragment free to free the start's blocks `tk`: a callee entered at the frame's base finds its runtime precondition
 (`pre`); the runtime's memory is outer memory, was not data memory at the start or is one of `tk` (`own`); S1's
 regions, the pool's memory and the tables are none of it (`notOwn`); a walk that writes the frame, `IN_TASK` and
-blocks handed out along the fragment keeps `R` (`walk`), so does a call into the runtime that gives it nothing and
-writes frame bytes (`call`), and `free` of a block handed out along the fragment (`free`), each keeping the blocks
-handed out (`KeepsB`); the start's blocks but the scratches' lines and `tk` stay live (`live`); a block a call
-hands out is one of the fragment's (`handed`); the tables keep their bytes (`rod`); at a call
-from the frame's base the pool is ready with some lines in the scratches, apart from what the call names, and what
-code that dispatches may write is none of the frame, S1's regions, the tables and the blocks handed out (`ready`),
-and is the fragment's outer memory, unmapped at the start or one of `tk` (`out`); the read-only bytes `rodD` are
-kept (`rodK`); a call that dispatches with those lines and writes the frame, blocks handed out, `TABLES` and, when
-`TABLES` was not built before it, `TABLES`' buffers after it, live then, keeps `R` and the blocks handed out
-(`dispatch`). -/
+blocks handed out along the fragment that are none of `TABLES`' buffers keeps `R` (`walk`), so does a call into the
+runtime that gives it nothing and writes frame bytes (`call`), and `free` of a block handed out along the fragment
+that is none of `TABLES`' buffers (`free`), each keeping the blocks handed out (`KeepsB`); the start's blocks but the
+scratches' lines and `tk` stay live (`live`); a block a call hands out is one of the fragment's (`handed`); the
+tables keep their bytes (`rod`); at a call from the frame's base the pool is ready with some lines in the scratches,
+apart from what the call names, and what code that dispatches may write is none of the frame, S1's regions, the
+tables and the blocks handed out (`ready`), and is the fragment's outer memory, unmapped at the start or one of `tk`
+(`out`); the read-only bytes `rodD` are kept (`rodK`); `g_pow`'s `TABLES` is in place (`gpow`); a call that
+dispatches with those lines, writes the frame, blocks handed out and, when `TABLES` was not built before it, `TABLES`
+and its buffers after it, and leaves `TABLES` in place, its buffers new if it built them, keeps `R` and the blocks
+handed out, each block it hands out is the fragment's outer memory, unmapped at the start or one of `tk`, and a block
+live before it that was none of `TABLES`' buffers is none after it (`dispatch`). -/
 structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (it : BitVec 64) (m0 : MachineData) (tk : List (BitVec 64 × Nat)) (R : RtState → MachineData → Prop) :
     Prop where
@@ -133,7 +161,8 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     (m0.dmem.get? q).isSome → ¬ σ.own q
   walk : ∀ {σ : RtState} {d d' : MachineData} {W : BitVec 64 → Prop}, R σ d → Kept d.dmem d'.dmem →
     SameOutside d.dmem d'.dmem W →
-    (∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) →
+    (∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) →
     R σ d' ∧ KeepsB σs T sc m0 σ σ d d'
   call : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d →
     Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G d d' → NoGift σ σ' d →
@@ -146,13 +175,13 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
   rod : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d → InRegions buildRod q →
     (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
   free : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}, Sr + 8 ≤ S → R σ d →
-    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → FreshB σs T sc tk σ m0 b d →
+    Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → FreshB σs T sc tk σ m0 b d → b ∉ gPowBlocks d.dmem →
     RtPost rt Sr σ σ' (InRange b.1 b.2) d d' → σ'.live = σ.live.erase b → R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
   live : ∀ {σ : RtState} {d : MachineData} {b : BitVec 64 × Nat}, R σ d → b ∈ σs.live → b ∉ sc.blocks T →
     b ∉ tk → b ∈ σ.live
   ready : ∀ {σ : RtState} {d : MachineData} {Sr : Nat}, R σ d → Kept m0.dmem d.dmem →
     rspOf d = Fragment.fragBase m0 → Sr + 8 ≤ S → ∃ lines, PoolReady σ T pool wp cell { sc with lines } d.dmem ∧
-      (∀ rs, (∀ q, InRegions rs q → CallReg σs T sc tk m0 σ d q) →
+      (∀ rs, (∀ q, InRegions rs q → CallReg σs T sc tk m0 it σ d q) →
         SharedApart σ Sr pool wp T cell { sc with lines } rs d ∧ ScratchPre T { sc with lines } rs) ∧
       ∀ q, DispatchMem Sr σ pool wp T { sc with lines } d q → ¬ Fragment.InFrag m0 2888 q ∧
         ¬ InRegions (buildRegions it m0) q ∧ ¬ InRegions buildRod q ∧
@@ -162,14 +191,18 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     PoolReady σ T pool wp cell { sc with lines } d.dmem → DispatchMem Sr σ pool wp T { sc with lines } d q →
     OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨ InRegions tk q
   rodK : ∀ {σ : RtState} {d : MachineData}, R σ d → RodKept m0 d
+  gpow : ∀ {σ : RtState} {d : MachineData}, R σ d → GPowTablesAt σ d.dmem
   dispatch : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {lines : Nat → BitVec 64 × Nat}
     {W : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
     PoolReady σ T pool wp cell { sc with lines } d.dmem →
     DispatchPost rt Sr σ σ' pool wp cell T { sc with lines } W d.dmem d d' →
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
-    (∀ b ∈ gPowBlocks d'.dmem, b ∈ σ'.live) →
-    R σ' d' ∧ ∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d'
+    GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ d.dmem d'.dmem →
+    R σ' d' ∧ (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
+      (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨
+        InRegions tk q) ∧
+      ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → b ∉ gPowBlocks d'.dmem
 
 /-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`**, keeping the blocks
 handed out. -/
@@ -180,11 +213,12 @@ def FreesTo (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches) 
     σ'.live = σ.live.erase b → R' σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
 
 /-- S2's blocks at S3: the output words' buffer (ghost 98), the input words' (99) and the windows (173), handed out
-along the fragment before it gave any block of the start's back. -/
+along the fragment before it gave any block of the start's back, none of `TABLES`' buffers. -/
 def Blocks3 (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
   FreshB σs T sc [] σ m0 (g 98, 864) d ∧ FreshB σs T sc [] σ m0 (g 99, 648) d ∧
-    FreshB σs T sc [] σ m0 (g 173, 16 * nCols) d
+    FreshB σs T sc [] σ m0 (g 173, 16 * nCols) d ∧
+    ∀ x ∈ [(g 98, 864), (g 99, 648), (g 173, 16 * nCols)], x ∉ gPowBlocks d.dmem
 
 /-- The model's buffers' addresses: the stack `q`'s, output word `w`'s (`words w`), input word `v`'s (`inputs v`). -/
 structure BufAddrs where
@@ -240,11 +274,13 @@ def padCol (i : Nat) : BitVec 64 :=
   (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto 12 #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col i
 
 /-- **The padding block** at its `Vec`'s capacity `cap`, buffer `ptr` and length `len`: a block of `8 cap` bytes
-handed out along the fragment, `len` its `blockLanesWords 12` words, the model's. -/
+handed out along the fragment, `len` its `blockLanesWords 12` words, the model's, none of `TABLES`' buffers. -/
 def PadAt (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (cap ptr len : BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
   FreshB σs T sc [] σ m0 (ptr, 8 * cap.toNat) d ∧ cap.toNat < 2 ^ 63 ∧ len.toNat = blockLanesWords 12 ∧
-    len.toNat ≤ cap.toNat ∧ ∀ i < blockLanesWords 12, WordAt d.dmem (ptr + BitVec.ofNat 64 (8 * i)) 8 (padCol i).toNat
+    len.toNat ≤ cap.toNat ∧
+    (∀ i < blockLanesWords 12, WordAt d.dmem (ptr + BitVec.ofNat 64 (8 * i)) 8 (padCol i).toNat) ∧
+    (ptr, 8 * cap.toNat) ∉ gPowBlocks d.dmem
 
 /-- **The padding block** (`PadAt`), not `g_powers`' buffer (ghosts 22 and 26): `free` of the one keeps the
 other live. -/
@@ -442,9 +478,83 @@ theorem FreshB.frame (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
     FreshB σs T sc tk σ m0 b d' :=
   hf.keep hf.1.1 hk fun _ hi q hq => hs q fun hw => (h.frame.byte (hW q hw)).2 (cell_reg hi hq)
 
+/-- **A block handed out along the fragment holds no byte of `TABLES`.** -/
+theorem tables_fresh (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {σ : RtState} {b : BitVec 64 × Nat} {d : MachineData} (hf : FreshB σs T sc tk σ m0 b d) {q : BitVec 64}
+    (hq : InRange b.1 b.2 q) (ht : InRange (addrOf gPowTablesLabel) 56 q) : False := by
+  obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+  rcases hf.1.2.2.2.2 j hj with ho | hu | ⟨x, hx, hin⟩
+  · exact (tables_off h hS (.inl ht)).1 ho
+  · obtain ⟨i, hi, he⟩ := inRange_eq ht
+    have := h.gpow.2.1 i hi
+    rw [← he] at this
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+  · rcases List.mem_append.mp hx with hx | hx
+    · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      exact h.scratchTables ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩ ht
+    · exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨_, List.mem_singleton_self _, ht⟩
+        ⟨x, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+          (htk x hx)))), hin⟩
+
+/-- **`TABLES`' buffers across a walk** that writes the frame, `IN_TASK` and blocks handed out along the fragment:
+it writes no byte of `TABLES`. -/
+theorem gPow_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {σ : RtState} {d d' : MachineData} {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) :
+    gPowBlocks d'.dmem = gPowBlocks d.dmem :=
+  gPowBlocks_agree fun p hp => hs p fun hw => by
+    rcases hW p hw with hw | hw | ⟨b, hf, -, hb⟩
+    · exact (tables_off h hS (.inl hp)).2.2.1 hw
+    · exact (tables_off h hS (.inl hp)).2.2.2 hw
+    · exact tables_fresh h hS htk hf hb hp
+
+/-- **`TABLES`' buffers across a call into the runtime** from the frame's base that writes frame bytes and blocks
+handed out along the fragment: none of them is a byte of `TABLES`, which is none of the runtime's and data memory. -/
+theorem gPow_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} (hSr : Sr + 8 ≤ S) (hr : R σ d)
+    (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) :
+    gPowBlocks d'.dmem = gPowBlocks d.dmem :=
+  gPowBlocks_agree fun p hp => hpost.2.2.2.1 p fun hw => by
+    obtain ⟨j, hj, rfl⟩ := inRange_eq hp
+    rcases hw with ho | hs | hg | hn
+    · exact (hRO.gpow hr).1 j hj ho
+    · exact (tables_off h hS (.inl hp)).2.1
+        (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs))
+    · rcases hG _ hg with hg | ⟨b, hf, hb⟩
+      · exact (tables_off h hS (.inl hp)).2.2.1 hg
+      · exact tables_fresh h hS htk hf hb hp
+    · have := (hRO.gpow hr).2.1 j hj
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this
+
+/-- **A block a call into the runtime hands out is none of `TABLES`' buffers**: they are live blocks before it, so
+neither the runtime's memory nor unmapped, and the call keeps them (`gPow_call`). -/
+theorem handed_notGPow (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} (hSr : Sr + 8 ≤ S) (hr : R σ d)
+    (hk0 : Kept m0.dmem d.dmem) (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ ∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q)
+    {b : BitVec 64 × Nat} (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hpos : 0 < b.2) :
+    b ∉ gPowBlocks d'.dmem := by
+  rw [gPow_call h hS hRO htk hSr hr hrsp hpost hG]
+  intro hb
+  have hla := (hRO.pre hr hk0 hrsp hSr).2.2.1
+  have hl := gPowBlocks_live (hRO.gpow hr).2 b hb
+  rcases (hH.2.2 0 hpos).1 with ho | hu | hf
+  · exact hla.1 b hl 0 hpos ho
+  · have := (hla.2.2 b hl).1 0 hpos
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+  · exact hf
+
 /-- **The runtime and S2's blocks across a walk of S3**: it writes the frame, `IN_TASK` and the windows; the blocks
-handed out stay so (`KeepsB`). -/
-theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+handed out stay so (`KeepsB`), none of `TABLES`' buffers. -/
+theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R) (hA : At2 k m0 8 Out H A P g st)
     (hAr : A.rs = rs3)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hr : R σ st.data)
@@ -453,12 +563,17 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     R σ st1.data ∧ Blocks3 σs T sc m0 g σ st1.data ∧ KeepsB σs T sc m0 σ σ st.data st1.data ∧
       Kept st.data.dmem st1.data.dmem := by
   have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  obtain ⟨hO, hI, hW⟩ := hb
+  obtain ⟨hO, hI, hW, hng⟩ := hb
+  have hngW : (g 173, 16 * nCols) ∉ gPowBlocks st.data.dmem :=
+    hng _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hs := hm.sameOutside_within hA.wf hw
   suffices hWq : ∀ q, InLim (A.envAt k g st.data) lim3 q → Fragment.InFrag m0 2888 q ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-      ∃ b, FreshB σs T sc tk σ m0 b st.data ∧ InRange b.1 b.2 q by
-    obtain ⟨hr', hkb⟩ := hRO.walk hr hk (hm.sameOutside_within hA.wf hw) hWq
-    exact ⟨hr', ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1⟩, hkb, hk⟩
+      ∃ b, FreshB σs T sc [] σ m0 b st.data ∧ b ∉ gPowBlocks st.data.dmem ∧ InRange b.1 b.2 q by
+    obtain ⟨hr', hkb⟩ := hRO.walk hr hk hs fun q hq => (hWq q hq).imp_right (Or.imp_right fun ⟨b, hf, hn, hb⟩ =>
+      ⟨b, hf.mono fun _ h => absurd h List.not_mem_nil, hn, hb⟩)
+    have hgp := gPow_walk h hS8 (fun _ h => absurd h List.not_mem_nil) hs hWq
+    exact ⟨hr', ⟨hkb _ _ hO hO.1.1, hkb _ _ hI hI.1.1, hkb _ _ hW hW.1.1, by rw [hgp]; exact hng⟩, hkb, hk⟩
   intro q hq
   have hq' : InLim (A.envAt k g st.data) (dirtyB ++ ([(4, 0, 1)] ++ [(rWin, 0, 16 * nCols)])) q := hq
   rcases inLim_append.mp hq' with hq | hq
@@ -472,7 +587,7 @@ theorem run3_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · have hbW : (A.envAt k g st.data).regions[rWin]? = some (g 173, 16 * nCols) := by
         show (A.regions g)[rWin]? = _
         rw [Cut.regions_get, hAr, show rs3[rWin]? = some (173, 16 * nCols) from rfl, Option.map_some]
-      exact .inr (.inr ⟨_, hW.mono fun _ h => absurd h List.not_mem_nil, inRange_of_inLim hbW hW.1.2.2.2.1 (Nat.le_refl _) hq⟩)
+      exact .inr (.inr ⟨_, hW, hngW, inRange_of_inLim hbW hW.1.2.2.2.1 (Nat.le_refl _) hq⟩)
 
 /-- **An edge of S3 between cuts with its regions**: its ghosts from `200` on, its writes in `lim3`. -/
 theorem edge3 (hA : At2 k m0 8 Out (fun _ _ => False) A P g st) (hAr : A.rs = rs3) (hAd : A.dirty = dirty3)
