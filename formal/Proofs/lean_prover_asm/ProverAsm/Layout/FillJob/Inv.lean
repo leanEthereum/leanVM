@@ -178,7 +178,8 @@ omit [Kraken.Labels] in
 /-- **The closure reads its bytes and the context's.** -/
 theorem fillClosureAt_agree (h : FillClosureAt d kind y)
     (hag : ∀ p, InRegions (fillClosureRegions kind y) p → d'.get? p = d.get? p)
-    (hctx : ∀ o < 96, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o)) :
+    (hctx : ∀ o < 96, d'.get? (y.ctx + BitVec.ofNat 64 o) = d.get? (y.ctx + BitVec.ofNat 64 o))
+    (hhp : ∀ i < 8, d'.get? (y.hp + BitVec.ofNat 64 i) = d.get? (y.hp + BitVec.ofNat 64 i)) :
     FillClosureAt d' kind y := by
   have hc0 : ∀ r ∈ fillClosureRegions kind y, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
       d.get? (r.1 + BitVec.ofNat 64 i) := fun r hr i hi ↦ hag _ ⟨r, hr, inRange_off _ hi⟩
@@ -202,7 +203,14 @@ theorem fillClosureAt_agree (h : FillClosureAt d kind y)
     · rw [show off y.ms i = y.ms + BitVec.ofNat 64 i from rfl, hc0 _ hr3 i (by simp only; omega),
         show off y.ctx (32 + i) = y.ctx + BitVec.ofNat 64 (32 + i) from rfl, hctx _ (by omega)]
       exact c6 i hi
-  | keccak => exact wordAt_agree h fun i hi ↦ hc0 _ List.mem_cons_self i (by simp only; omega)
+  | keccak =>
+    obtain ⟨c1, c2, c3⟩ := h
+    have hr2 : (y.cs, 8) ∈ fillClosureRegions .keccak y := List.mem_cons_of_mem _ List.mem_cons_self
+    refine ⟨wordAt_agree c1 fun i hi ↦ hc0 _ List.mem_cons_self i (by simp only; omega),
+      wordAt_agree c2 fun i hi ↦ hco _ List.mem_cons_self 8 i (by simp only; omega), fun i hi ↦ ?_⟩
+    rw [show off y.cs i = y.cs + BitVec.ofNat 64 i from rfl, hc0 _ hr2 i (by simp only; omega),
+      show off y.hp i = y.hp + BitVec.ofNat 64 i from rfl, hhp i hi]
+    exact c3 i hi
   | arith _ | set | deref =>
     obtain ⟨c1, c2, c3⟩ := h
     exact ⟨wordAt_agree c1 fun i hi ↦ hc0 _ List.mem_cons_self i (by simp only; omega),
@@ -243,7 +251,8 @@ theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = ki
       rw [show off y.ctx 24 + BitVec.ofNat 64 i = y.ctx + BitVec.ofNat 64 (24 + i) by
         rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]]
       exact hctx _ (by omega),
-    fillClosureAt_agree h9 (fun p ⟨r, hr, hin⟩ ↦ hag p ⟨r, List.mem_append_right _ hr, hin⟩) hctx,
+    fillClosureAt_agree h9 (fun p ⟨r, hr, hin⟩ ↦ hag p ⟨r, List.mem_append_right _ hr, hin⟩) hctx
+      fun i hi ↦ envReg0 hhp (by simp only; omega) hag,
     fun c hc ↦ ksAt_agree (h10 c hc) fun i hi ↦ envReg hpad ?_ hag, fun i hi ↦ ?_⟩
   · simp only [List.length_replicate] at hi ⊢
     have : runRows * c + runRows ≤ runRows * kind.nCommittedColumns := by
