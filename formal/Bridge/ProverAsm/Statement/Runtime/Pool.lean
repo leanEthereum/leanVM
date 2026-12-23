@@ -196,6 +196,21 @@ def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
 
+/-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
+every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no
+block, and every block it allocates it frees before it returns. -/
+def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+    (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ HeapPre S σ T tbs off lines H m ∧
+      RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+      ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
+    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
+      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+      σ'.live = σ.live)
+
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
 def InvFrame (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
@@ -348,17 +363,20 @@ effects in that order up to `Same`, but for the scratch stack, the pool's counte
 memory the runtime may change (`RtMem` of `σ` and `lines`) outside the blocks handed out during the
 dispatch and still live (`NewLive`, whose contents are the claims'); the runtime goes from `σ` and
 `lines` to the `σ'` and `lines'` of that frame (`RtStep`), with the job's heap `H` in place there
-(`JobHeap`); the callee-saved registers are kept and the direction flag is clear. -/
+(`JobHeap`); if `Keep` holds (the job's claims keep the live blocks, `KeepsLiveJob`), each block
+live in `σ'` and not in `σ` is a worker's scratch line in `lines'`; the callee-saved registers are
+kept and the direction flag is clear. -/
 def DrainPost [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (Free : BitVec 64 → Prop) (rt : Runtime) (σ : RtState)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat)
-    (H : DataMem → List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
+    (H : DataMem → List (BitVec 64 × Nat)) (Keep : Prop) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
   (∃ cs π d σ' lines', Tiles T c job.tasks cs ∧ Reorder cs π ∧ Same d (runClaims eff π m.dmem) ∧
     SameOutside d m'.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
       InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
       (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem) ∧
+    RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
+    (Keep → ∀ b ∈ σ'.live, b ∉ σ.live → ∃ i < T, b = lineBlock (lines' i))) ∧
     Saved m m' ∧ m'.df = false
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
@@ -372,8 +390,9 @@ the claims' other writes depend on, `drain`, entered with memory meeting the inv
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
-`DrainPost` or reaches a stop entry (`SpecOrStop`). `off` is the `@DTPOFF` of the NTT's
-`SCRATCH`. -/
+`DrainPost` or reaches a stop entry (`SpecOrStop`); for a job whose claims keep the live blocks
+(`KeepsLiveJob`), `drain` hands out no block of its own, so each block live after it and not before
+is a worker's scratch line. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
@@ -392,7 +411,8 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-        (DrainPost S T job c eff Same Free rt σ tbs off lines H)
+        (DrainPost S T job c eff Same Free rt σ tbs off lines H
+          (KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H))
 
 /-- `drain`'s postcondition for a linearizable job: for some tiling of `c` to the job's task count
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
