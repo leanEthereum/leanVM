@@ -33,7 +33,6 @@ hinted words of `K` at level `0`, the limbs of `48` hinted cells later.
   frame (`leafNodeOf`) is the row's digest.
 * **`pcs_leaf_call`**: the same of a call of level `i`'s leaf function (`leafFn i`) under a call
   relation unfolding at a frame map, the row read off the callee's frame.
-* **`pcs_leaf0_holds`, `pcs_leaf1_holds`**: the functions' relations give `MeaningPcsLeafIf`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -453,30 +452,6 @@ theorem pcs_leaf_call {C : CallRel} {F : FrameMap} (hU : UnfoldsVP coreProgram r
     rw [hb] at hbody
     obtain ⟨leaf, hr, h1, h2⟩ := pcsLeaf1_holds hbody
     exact ⟨_, _, leaf, hpar.symm, hr, h1, h2⟩
-
-/-- **`pcs_leaf0`'s relation is the leaf's meaning** at level `0`: `64` words of `K`, six fold
-rounds. -/
-theorem pcs_leaf0_holds (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd fn_idx% «pcs_leaf0» args rets) : MeaningPcsLeafIf 1 6 rd args rets := by
-  obtain ⟨f, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
-  obtain ⟨σ, hpar, hbody⟩ := (rel_iff_sem hf args rets).mp h
-  rw [hp] at hpar
-  rw [hb] at hbody
-  obtain ⟨leaf, rfl, h1, -⟩ := pcsLeaf0_holds hbody
-  subst hpar
-  exact ⟨_, leaf, rfl, h1⟩
-
-/-- **`pcs_leaf1`'s relation is the leaf's meaning** at a later level: `32` elements of `E`, five
-fold rounds. -/
-theorem pcs_leaf1_holds (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd fn_idx% «pcs_leaf1» args rets) : MeaningPcsLeafIf 0 5 rd args rets := by
-  obtain ⟨f, hf, hp, hb⟩ := pcs_leaf_fn (i := 1) (by decide)
-  obtain ⟨σ, hpar, hbody⟩ := (rel_iff_sem hf args rets).mp h
-  rw [hp] at hpar
-  rw [hb] at hbody
-  obtain ⟨leaf, rfl, h1, -⟩ := pcsLeaf1_holds hbody
-  subst hpar
-  exact ⟨_, leaf, rfl, h1⟩
 
 end
 end LeanVM.Guest.B1.Pcs
