@@ -485,6 +485,130 @@ theorem turn_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
       rw [hB, turnCut_rs s eq κ' same' hκ', h2]; simp
     exact h36 hb
 
+
+/-! ## The partition's end -/
+
+open Classical in
+/-- **After the partition**, at `fs` or `fe` (`zero`: the count `0`): `ys` partitioned as `M'` at the count `kk`
+(ghost 30), by the pivot `p` at `v[0]`. -/
+def PFn [Kraken.Labels] (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
+    (eq zero : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ σc pre p ys M' kk, Qs.Part PairAt 16 C.Le rt S L σ xs m0 eq g d σc pre p ys M' ∧ M'.Perm ys ∧
+    Split (Qf C.Le eq p) kk M' ∧ g 30 = BitVec.ofNat 64 kk ∧ kk ≤ ys.length ∧ (zero = true ↔ kk = 0)
+
+omit [Host] in
+theorem fnC_rs (s : Shape) (eq zero : Bool) :
+    (fnC s eq zero).rs = rs0 s ++ [(20, 16)] ++ (if zero then [] else [(40, 16)]) := by
+  cases eq <;> rfl
+
+/-- **A leaf into `fs` or `fe`**. -/
+theorem to_fn (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {A : Cut2}
+    (hA : AtK s k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, s.F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F))
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {eq zero : Bool}
+    (hpc : st'.pc = Host.addrOf (k + (fnC s eq zero).i)) {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ' A (fnC s eq zero) 1 Sy lim = true) (hl : LimOk 16 s.F xs m0 A g lim)
+    (hP : PFn C rt S L σ xs m0 eq zero (gOf σ' (A.envAt k g st.data)) st'.data)
+    (h40 : zero = false → gOf σ' (A.envAt k g st.data) 40 = BinOp.apply .add .W64 (gOf σ' (A.envAt k g st.data) 20)
+      (BinOp.apply .shl .W64 (gOf σ' (A.envAt k g st.data) 30) (BitVec.ofNat 64 4))) :
+    AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero) (gOf σ' (A.envAt k g st.data)) st' := by
+  set E := A.envAt k g st.data with hE
+  set g' := gOf σ' E with hg'
+  obtain ⟨σc, pre, p, ys, M', kk, hpart, -, -, e30, hkl, hz⟩ := id hP
+  have hlb := len_bound hpre
+  have hend := slice_end hpre.1.1
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hpart.perm.length_eq
+  have h17 : g' 17 = g 17 := by show (sv _ 17).eval E = _; rw [sv_low2 hok (by decide)]; rfl
+  have e20 : g' 20 = off (reg m0 .rdi) (16 * pre.length) := hpart.v
+  have e40 : zero = false → g' 40 = g' 20 + BitVec.ofNat 64 (16 * kk) := fun h => by
+    rw [h40 h, shl4, e30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    simp only [BinOp.apply, low_W64, ext_W64]
+  have s20 : InSl 16 xs m0 (g' 20) 16 := ⟨16 * pre.length, by omega, by rw [e20]⟩
+  have s40 : zero = false → InSl 16 xs m0 (g' 40) 16 := fun h =>
+    ⟨16 * pre.length + 16 * kk, by omega, by rw [e40 h, e20, off, addr_add]⟩
+  have hrs := fnC_rs s eq zero
+  have hreg : ∀ j, 1 ≤ j → ∀ b n, ((fnC s eq zero).regions g')[j]? = some (b, n) →
+      (j = 1 ∧ b = g' 20 ∧ n = 16) ∨ (j = 2 ∧ zero = false ∧ b = g' 40 ∧ n = 16) := fun j hj b n hb => by
+    rw [Cut.regions_get, hrs] at hb
+    cases zero
+    · match j, hj, hb with
+      | 1, _, hb => simp only [rs0] at hb; simp at hb; exact .inl ⟨rfl, hb.1.symm, hb.2.symm⟩
+      | 2, _, hb => simp only [rs0] at hb; simp at hb; exact .inr ⟨rfl, rfl, hb.1.symm, hb.2.symm⟩
+      | j + 3, _, hb => simp [rs0] at hb
+    · match j, hj, hb with
+      | 1, _, hb => simp only [rs0] at hb; simp at hb; exact .inl ⟨rfl, hb.1.symm, hb.2.symm⟩
+      | j + 2, _, hb => simp [rs0] at hb
+  have hborn : (fnC s eq zero).born = if zero then [1] else [1, 2] := by cases eq <;> rfl
+  have hbd : (fnC s eq zero).bounds = bd0 s := by cases eq <;> rfl
+  have hdirty : (fnC s eq zero).dirty = [(0, 0, s.F)] := by cases eq <;> rfl
+  refine to_cut hpre hS hA hA0 hAd hm hpc hok hl (by rw [hrs]; rfl) hdirty h17 (fun j hj b n hb => ?_)
+    (fun j j2 b n b2 n2 hj hj2 hne hb hb2 _ => ?_) (fun q hq => ?_) (bd_at hs hpre hS hA hbd h17 (by rw [hrs]; rfl)) hP
+  · rcases hreg j hj b n hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, h2, rfl, rfl⟩
+    · exact regOk_of_sl hpre s20 (by decide) (by rw [hborn]; cases zero <;> simp)
+    · exact regOk_of_sl hpre (s40 h2) (by decide) (by rw [hborn, h2]; simp)
+  · have t20 : (g' 20).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by
+      rw [e20, off, toNat_add_ofNat _ _ (by omega)]
+    have t40 : zero = false → (g' 40).toNat = (reg m0 .rdi).toNat + 16 * pre.length + 16 * kk := fun h => by
+      rw [e40 h, e20, off, addr_add, toNat_add_ofNat _ _ (by omega)]; omega
+    have hk1 : zero = false → 1 ≤ kk := fun h => by
+      rcases Nat.eq_zero_or_pos kk with h0 | h0
+      · rw [← hz] at h0; rw [h0] at h; cases h
+      · exact h0
+    rcases hreg j hj b n hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, h2, rfl, rfl⟩ <;>
+      rcases hreg j2 hj2 b2 n2 hb2 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, h2', rfl, rfl⟩
+    · exact absurd rfl hne
+    · have := hk1 h2'; unfold Apart; rw [t20, t40 h2']; omega
+    · have := hk1 h2; unfold Apart; rw [t20, t40 h2]; omega
+    · exact absurd rfl hne
+  · have hal : (fnC s eq zero).aliases = [(.var 20, 1, 0), (cntA, if zero then 1 else 2, 0)] := by cases eq <;> rfl
+    rw [hal] at hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    have hb : ∀ j b n, ((fnC s eq zero).regions g')[j]? = some (b, n) →
+        ((fnC s eq zero).envAt k g' st'.data).base j = b := fun j b n h => Env.base_eq h
+    have z : BitVec.ofInt 64 0 = 0#64 := rfl
+    have b1 : ((fnC s eq zero).envAt k g' st'.data).base 1 = g' 20 :=
+      hb 1 _ 16 (by rw [Cut.regions_get, hrs]; cases zero <;> rfl)
+    rcases hq with rfl | rfl
+    · show g' 20 = _
+      rw [b1, z, BitVec.add_zero]
+    · show BinOp.apply .add .W64 (g' 20) (BinOp.apply .shl .W64 (g' 30) (BitVec.ofNat 64 4)) =
+        ((fnC s eq zero).envAt k g' st'.data).base (if zero = true then 1 else 2) + BitVec.ofInt 64 0
+      rw [shl4, e30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), z, BitVec.add_zero]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      by_cases hzz : zero = true
+      · have : kk = 0 := hz.mp hzz
+        subst this
+        rw [ite_eq_left hzz, b1]
+        simp
+      · have hzz' : zero = false := by simpa using hzz
+        rw [ite_eq_right hzz, hb 2 _ 16 (by rw [Cut.regions_get, hrs, hzz']; rfl), e40 hzz']
+
+
+open Classical in
+/-- **The last turn, on the copy, to the partition's end**: `ys` partitioned at the count. -/
+theorem fin_to (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {eq same : Bool}
+    (hA : AtK s k S σ xs m0 (turnCut s eq 3 same) P g st) {σc : RtState} {pre : List T} {p : T} {ys M : List T}
+    {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq 3 g st.data σc pre p ys M gi kk) (hsame : same = true ↔ kk = gi)
+    {lf : Leaf} (hm : Match ((turnCut s eq 3 same).envAt k g st.data) lf.S st'.data) {zero : Bool}
+    (hpc : st'.pc = Host.addrOf (k + (fnC s eq zero).i))
+    (he : tEdge C.cntOk (turnCut s eq 3 same) (fnC s eq zero) eq same true (.var 30) (.var 30) lf = true)
+    (hzero : zero = true ↔ kk + (if Qf C.Le eq p (ys.getD 0 default) then 1 else 0) = 0) :
+    AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero)
+      (gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data)) st' := by
+  set g' := gOf (σOf (fnC s eq zero) lf.S) ((turnCut s eq 3 same).envAt k g st.data) with hg'
+  obtain ⟨hpart, -, -, hcnt, -, -⟩ := turn_leaf C hpre hS (κ := 3) le_rfl hA hT hsame hm (kB := .var 30) rfl he
+  simp only [↓reduceIte] at hpart hcnt
+  obtain ⟨-, hperm, hsplit⟩ := cyc_last hT.cyc (hT.room3 rfl)
+  obtain ⟨hok, -, -, -, -, h40⟩ := tEdge_parts he
+  have hkg := hT.cyc.hk
+  have hgi := hT.room3 rfl
+  refine to_fn C hs hpre hS hA (turnCut_rs0 s eq 3 same le_rfl) (turnCut_dirty s eq 3 same le_rfl) hm hpc hok
+    (turn_lim C hpre le_rfl hA hT)
+    ⟨σc, pre, p, ys, _, _, hpart, hperm, hsplit, hcnt, by split <;> omega, hzero⟩ fun h => ?_
+  have hb : ((fnC s eq zero).rs.any (·.1 == 40)) = true := by rw [fnC_rs, h]; simp
+  show (sv _ 40).eval _ = _
+  rw [h40 hb]
+  rfl
+
 end
 
 end
