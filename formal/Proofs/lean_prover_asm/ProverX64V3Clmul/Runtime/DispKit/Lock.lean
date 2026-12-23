@@ -61,6 +61,15 @@ def nOk (K : DispSite) (rs : List (Reg64 × Sym)) : Bool :=
 /-- The slots the head did not write. -/
 def DispSite.lslots (K : DispSite) : List (Nat × Nat × DVal) := K.slots.filter (· ∉ K.hslots)
 
+/-- **A slot the lock writes**, the slot `s` in `mem`: the value `DVal.lockSym` names, or
+`IN_TASK`'s address from a register the head's walk names `itS` (`rs`, so `AtPool.regs`). -/
+def lockSlotOk (K : DispSite) (rs : List (Reg64 × Sym)) (s : Nat × Nat × DVal) (mem : List Write) :
+    Bool :=
+  match s.2.2.lockSym with
+  | some v => wroteAt 0 s.1 s.2.1 v mem
+  | none => decide (s.2.2 = .it) &&
+    rs.any fun q ↦ decide (q.2 = K.itS) && wroteAt 0 s.1 s.2.1 (.reg q.1) mem
+
 /-- No write to region `r`'s `w` bytes at `o`. -/
 def unwritten (r o w : Nat) (mem : List Write) : Bool :=
   (List.range w).all fun i ↦ (findWrite r (o + i) mem).isNone
@@ -68,9 +77,10 @@ def unwritten (r o w : Nat) (mem : List Write) : Bool :=
 /-- **The lock's good leaf**, at the wake loop's setup `wake0`: RSP region `0`'s `16`; `pR` the
 `Pool`, `lim` its workers' bytes; writes in the frame and the `Pool` only; in the `Pool` only the
 publication's offsets, the job's words, the counters `0` and the lock `1`; in the frame only the
-calls' slot and the slots the head did not write, those with their values (`DVal.lockSym`); the
+calls' slot and the slots the head did not write, those with their values (`lockSlotOk`); the
 head's slots unwritten; the registers `kr` kept. -/
-def lockGood (K : DispSite) (pR lim : Reg64) (kr : List Reg64) (wake0 : Nat) (lf : Leaf) : Bool :=
+def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : List Reg64)
+    (wake0 : Nat) (lf : Leaf) : Bool :=
   let S := lf.S
   decide (lf.stop = .at wake0) && decide (S.reg .rsp = some (.ptr 0 16)) &&
     decide (S.reg pR = some (.load 1 0 8)) && decide (S.reg lim = some wBytes) &&
@@ -81,10 +91,7 @@ def lockGood (K : DispSite) (pR lim : Reg64) (kr : List Reg64) (wake0 : Nat) (lf
     wroteAt 3 256 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
     wroteAt 3 536 4 (.lit 1) S.mem &&
     keepsOff 0 K.fsz ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
-    K.lslots.all (fun s ↦ decide (s.2.1 = 8 ∨ s.2.2 = .zero) &&
-      match s.2.2.lockSym with
-      | some v => wroteAt 0 s.1 s.2.1 v S.mem
-      | none => false) &&
+    K.lslots.all (fun s ↦ decide (s.2.1 = 8 ∨ s.2.2 = .zero) && lockSlotOk K rs s S.mem) &&
     K.hslots.all (fun s ↦ unwritten 0 s.1 s.2.1 S.mem) &&
     keepsAll S kr
 
@@ -254,7 +261,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR lim : Reg64} {kr : List Reg64}
     {wake0 : Nat} (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
-    (hok : leavesOk (lockGood K pR lim kr wake0) lockBad lv = true) (hn : nOk K rs = true)
+    (hok : leavesOk (lockGood K rs pR lim kr wake0) lockBad lv = true) (hn : nOk K rs = true)
     (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
     Eventually (step1 Host.exe)
       (AtLockK K k c pR lim kr wake0 n sh.data (fun r ↦ reg st.data r)) st := by
@@ -478,8 +485,22 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     · have hls' := List.all_eq_true.mp hls s (List.mem_filter.mpr ⟨hs, by simp [hh']⟩)
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hls'
       obtain ⟨hw8z, hwr⟩ := hls'
+      unfold lockSlotOk at hwr
       cases hv : s.2.2.lockSym with
-      | none => rw [hv] at hwr; cases hwr
+      | none =>
+        -- `IN_TASK`'s address, from a register that holds it at `POOL`'s test
+        rw [hv] at hwr
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hwr
+        obtain ⟨hit, q, hq, hqS, hwq⟩ := hwr
+        have h8 : s.2.1 = 8 := hw8z.resolve_right (by rw [hit]; decide)
+        have hb := hm'.bytesAt_write hb0 (o := s.1) (n := s.2.1) (by omega) (wroteAt_get hwq)
+        have hval : (Sym.reg q.1).eval env = s.2.2.eval c d0 := by
+          rw [hit]
+          show reg st.data q.1 = c.X.it
+          rw [h.regs q hq, hqS]
+          exact hh.it
+        have := wordAt_of_bytesAt' hb (by rw [h8]; exact ((Sym.reg q.1).eval env).isLt)
+        rwa [hval] at this
       | some v =>
         rw [hv] at hwr
         have hb := hm'.bytesAt_write hb0 (o := s.1) (n := s.2.1) (by omega) (wroteAt_get hwr)

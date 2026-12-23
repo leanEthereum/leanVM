@@ -45,7 +45,8 @@ def trampOf (v : Label) : Label := (transformVtables.lookup v).getD ""
 
 /-- **The transpose's dispatch** (`transpose_lane_major`, from directive 291): `IN_TASK`'s address at
 `(%rsp)` (offset `16`), the dispatch lock's at `96(%rsp)` (`112`), the panic flag at `8(%rsp)` (`24`),
-RBP and R12 kept for the gathered passes. -/
+RBP and R12 for the gathered passes: RBP kept, R12 `start` (`128(%rsp)`, offset `144`), which the
+wake loop takes for `syscall`'s address and the join reloads (371). -/
 def tpK : DispSite where
   head := 291
   inl := 418
@@ -61,9 +62,9 @@ def tpK : DispSite where
   tramp := trampOf transposeLaneMajorVtableLabel
   slots := [(16, 8, .it), (112, 8, .lock), (24, 4, .zero)]
   hslots := []
-  callRegs := [(.rbp, .kept .rbp), (.r12, .kept .r12)]
-  outRegs := [(.rbp, .kept .rbp), (.r12, .kept .r12)]
-  headRegs := []
+  callRegs := [(.rbp, .kept .rbp)]
+  outRegs := [(.rbp, .kept .rbp), (.r12, .word 144)]
+  headRegs := [(.r12, .word 144)]
   itO := 16
 
 /-- **The deep pass's dispatch** (`DeepPass::in_place`, from directive 1022): `IN_TASK`'s address at

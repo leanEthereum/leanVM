@@ -76,7 +76,7 @@ structure DispCode (code : List Directive) (K : DispSite) where
   wake0 : Nat
   lvL : List Leaf
   wL : run code jt cuts H.pool (lockS K.fsz) = some lvL
-  okL : leavesOk (lockGood K pR lim kr wake0) lockBad lvL = true
+  okL : leavesOk (lockGood K rs pR lim kr wake0) lockBad lvL = true
   R : WakeRegs
   Wk : DispWake code R
   lvS : List Leaf
