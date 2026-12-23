@@ -303,7 +303,7 @@ theorem post_of (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) {p : B
   have hB := hpre.base
   have hmem : (p, 8 * cap) ∈ σ.live := by rw [hlive]; exact List.mem_cons_self
   refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩,
-    fun a h => hrt.2.2 a h, fun b hb => by rw [hlive]; exact List.mem_cons_of_mem _ hb, hle, hc, hp, hl,
+    fun a h => hrt.2.2 a h, hlive, hle, hc, hp, hl,
     ⟨ProverAsm.Bus.X64.Coarsen.handed_of_newBlk hB hnb, hmem, fun h0 => ?_⟩, hks⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (ProverAsm.Bus.X64.Coarsen.frame_scratch hB hS h))

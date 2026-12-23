@@ -70,11 +70,12 @@ def FromIterPre (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (ps : BitVec 6
 
 /-- `spec_from_iter`'s return: at RDI a `Vec<K>` of capacity `cap ≥ n`, its buffer `p` a fresh block of `8 · cap`
 bytes holding `powersFrom x s n`, length `n`; memory changed only at RDI, the runtime's memory and the stack, the
-runtime given nothing; every live block kept; the direction flag clear. -/
+runtime given nothing; the live blocks the entry's and `p`'s; the direction flag clear. -/
 def FromIterPost (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (n : Nat) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ (σ' : RtState) (p : BitVec 64) (cap : Nat), m'.df = false ∧ RtPost rt S σ σ' (InRange out 24) m m' ∧
-    NoGift σ σ' m ∧ KeepsLive σ σ' ∧ n ≤ cap ∧ UsizeAt m'.dmem out cap ∧ UsizeAt m'.dmem (off out 8) p.toNat ∧
+    NoGift σ σ' m ∧ σ'.live = (p, 8 * cap) :: σ.live ∧ n ≤ cap ∧ UsizeAt m'.dmem out cap ∧
+    UsizeAt m'.dmem (off out 8) p.toNat ∧
     UsizeAt m'.dmem (off out 16) n ∧ Fresh S σ σ' m m' p (8 * cap) ∧ KsAt m'.dmem p (powersFrom x s n)
 
 /-- `OnceLock::initialize`'s precondition for `TABLES`, with the runtime at `σ` and `S` bytes of stack: the
