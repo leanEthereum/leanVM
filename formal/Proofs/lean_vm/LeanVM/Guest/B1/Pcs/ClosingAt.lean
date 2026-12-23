@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PowerAt
-public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
+public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 import LeanVM.Guest.StmtsAppend
@@ -41,7 +41,6 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve)
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add ptr_limb)
-open LeanVM.Guest.B1.Tables (PlainRoundOutAt plain_round_completeAtDem)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 
 @[expose] public section

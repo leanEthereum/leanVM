@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtFn
-public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
+public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.CoreLemmas
@@ -65,7 +65,7 @@ noncomputable def plainKid (cert : FnId → V → ℕ) (a cur : ℕ) (S : Keccak
     (r : E × E × E) : KidO :=
   ⟨fn_idx% «plain_round», true, fun _ ↦ [ptr a, ptr cur, claim],
     fun _ _ _ ↦ [(a, cellsList S), (cur, [r.1, r.2.1])],
-    fun ps rets Lout Ldem ↦ Tables.PlainRoundOutAt cert
+    fun ps rets Lout Ldem ↦ PlainRoundOutAt cert
       ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze (ptr cur) claim r.1 r.2.1
       (ps.getLastD 0) rets Lout ∧ Ldem = []⟩
 
@@ -143,7 +143,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   · -- `plain_round`, its run at its exact position
     intro _
     refine And.intro (fun _ ps _ _ ↦ ?_) trivial
-    exact (Tables.plain_round_completeAtDem hfit κ S r.1 r.2.1 claim a (curE + 2 * k)
+    exact (plain_round_completeAtDem hfit κ S r.1 r.2.1 claim a (curE + 2 * k)
       (fun _ ↦ rfl) (fun fp rets L h ↦ ⟨by
         rw [show (ps ++ [fp]).getLastD 0 = fp by simp [List.getLastD_eq_getLast?]]
         exact h, rfl⟩)).mono (fun _ _ _ ↦ trivial) le_rfl
@@ -158,7 +158,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   obtain ⟨dk, rfl⟩ : ∃ d, dems = [d] := by
     rcases dems with _ | ⟨d, _ | ⟨_, _⟩⟩ <;> simp at hl3
     exact ⟨d, rfl⟩
-  obtain ⟨⟨hrk, hLk⟩, hdk⟩ : Tables.PlainRoundOutAt cert sq (ptr (curE + 2 * k)) claim r.1 r.2.1
+  obtain ⟨⟨hrk, hLk⟩, hdk⟩ : PlainRoundOutAt cert sq (ptr (curE + 2 * k)) claim r.1 r.2.1
       pP rk Lk ∧ dk = [] := ho.1 rfl
   subst hrk hLk hdk
   set q0 := pP + c31 with hq0

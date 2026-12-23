@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
+  LeanVM.Guest.B1.Pcs.PlainRoundAt
 
   `plain_round` complete, placed, its returned run at its exact position `fp + cert (.n 31)`
   in its frame, by a tree exact at every node.
@@ -28,7 +28,7 @@ whose words then depend on the frame pointer, so here the run lies at `fp + cert
   results given pointwise.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -158,4 +158,4 @@ theorem plain_round_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : 
   exact ⟨n, Lown, rets, Lout, [], hn, hO _ _ _ ho, hw, hd, hr⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.B1.Pcs
