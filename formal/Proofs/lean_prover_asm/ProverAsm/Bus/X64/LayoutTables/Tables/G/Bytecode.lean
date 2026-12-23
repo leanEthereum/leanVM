@@ -214,7 +214,7 @@ theorem gV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
     obtain ⟨hfv, hH⟩ := hfv
     -- the blocks the call takes: the `Flushes`' buffers and the operands'
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ v0.blocks
-    let rest := (g 22, 624) :: (s.t.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
+    let rest := (g 22, 624) :: (tabsBlocks s.t ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
       s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks)
     have hL : ([] ++ (g 22, 624) :: s.blocks rV).Perm (bl ++ rest) := List.perm_iff_count.mpr fun a => by
       simp [bl, rest, GShape.blocks, FlushesShape.blocks, FormssShape.blocks, hv0, hsf, List.count_append,

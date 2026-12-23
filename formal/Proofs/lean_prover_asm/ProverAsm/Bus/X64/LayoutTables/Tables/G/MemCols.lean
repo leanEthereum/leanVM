@@ -96,7 +96,7 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
       have := (hfs 0 (by simp) (by simp [hst])).1
       simpa [hst] using this
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24 ++ formBlocks t0
-    let rest := (g 22, 624) :: (s.t.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
+    let rest := (g 22, 624) :: (tabsBlocks s.t ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
       s.fl.push.rows.flatMap FormsShape.blocks ++ s.fl.pull.rows.flatMap FormsShape.blocks)
     have hL : ([] ++ (g 22, 624) :: s.blocks { named := true, fl := some f, fs := [(408, fA)] }).Perm
         (bl ++ rest) := List.perm_iff_count.mpr fun a => by

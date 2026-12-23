@@ -91,7 +91,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
     obtain ⟨-, -, hfl, -, -⟩ := hat
     obtain ⟨hfl, hcap⟩ := hfl flM3 rfl
     let bl := s.fl.push.buf.block 24 ++ s.fl.pull.buf.block 24
-    let rest := (g 22, 624) :: (s.t.blocks ++ s.vecs.flatMap FormsShape.blocks ++
+    let rest := (g 22, 624) :: (tabsBlocks s.t ++ s.vecs.flatMap FormsShape.blocks ++
       (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++ s.fl.push.rows.flatMap FormsShape.blocks ++
       s.fl.pull.rows.flatMap FormsShape.blocks)
     have hL : ([] ++ (g 22, 624) :: s.blocks rC2).Perm (bl ++ rest) := List.perm_iff_count.mpr fun a => by
@@ -199,6 +199,11 @@ theorem gPr_dPair (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → 
     rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨e, _ | ⟨_, _⟩⟩⟩⟩⟩ <;> first | exact ⟨_, _, _, _, rfl⟩ | simp at hl4
   have hsf : s.forms = [] := List.length_eq_zero_iff.mp hat.2.2.2.1
   obtain ⟨⟨ht, -, hvs⟩, hcol, hfl, -, -⟩ := hat
+  obtain ⟨tx, tm, tst, tdr, tk, htl⟩ : ∃ a b c e f, s.t = [a, b, c, e, f] := by
+    have hl5 : s.t.length = 5 := ht.1
+    generalize s.t = l at hl5 ⊢
+    rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨e, _ | ⟨f, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;>
+      first | exact ⟨_, _, _, _, _, rfl⟩ | simp at hl5
   obtain ⟨hfl, -⟩ := hfl flJ rfl
   have fv0 := hvs 0 (by decide) (by simp [hv])
   have fv1 := hvs 1 (by decide) (by simp [hv])
@@ -215,10 +220,10 @@ theorem gPr_dPair (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → 
       rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]] at h2
     exact BitVec.eq_of_toNat_eq (UsizeAt.unique h1 h2)
   let ts : List Temp := [⟨408, sepJ, v2⟩, ⟨432, zerosJ, v3⟩, ⟨200, sepJ, v0⟩, ⟨224, [cs1, cs2], v1⟩]
-  let hs : HShape := ⟨s.t.xor, s.t.mul, s.t.set, s.t.deref, s.t.keccak, s.cols, s.names, s.fl⟩
+  let hs : HShape := ⟨tx, tm, tst, tdr, tk, s.cols, s.names, s.fl⟩
   have hpm : (tempBlocks ts ++ hBlocks g hs).Perm ([] ++ (g 22, 624) :: s.blocks rPr) :=
     List.perm_iff_count.mpr fun a => by
-      simp [ts, hs, tempBlocks, hBlocks, HShape.blocks, HShape.colBlocks, GShape.blocks, T5.blocks, hv, hsf,
+      simp [ts, hs, tempBlocks, hBlocks, HShape.blocks, HShape.colBlocks, GShape.blocks, tabsBlocks, htl, hv, hsf,
         List.count_append, List.count_cons]
       omega
   refine ⟨⟨408, sepJ, v2⟩, ⟨432, zerosJ, v3⟩, ⟨200, sepJ, v0⟩, ⟨224, [cs1, cs2], v1⟩,
@@ -229,7 +234,10 @@ theorem gPr_dPair (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → 
     ⟨⟨⟨hdf, hP.1, σ, hs, hrt, hperm.trans (hpm.append_right _).symm, fun x hx => hnb x (hpm.mem_iff.mp hx), ?_⟩,
       ?_⟩,
       hptr 408 27 _ _ (by simp [sepW]) (by omega) fv2.1, hptr 200 28 _ _ (by simp [sepW]) (by omega) fv0.1⟩
-  · exact ⟨ht.1, ht.2.1, ht.2.2.1, ht.2.2.2.1, ht.2.2.2.2, hcol rfl, flJ_eq ▸ hfl⟩
+  · have hT := ht.2
+    simp only [htl] at hT
+    exact ⟨hT 0 (by decide) (by simp), hT 1 (by decide) (by simp), hT 2 (by decide) (by simp),
+      hT 3 (by decide) (by simp), hT 4 (by decide) (by simp), hcol rfl, flJ_eq ▸ hfl⟩
   · intro t ht'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl | rfl

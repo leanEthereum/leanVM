@@ -370,8 +370,8 @@ theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cu
 
 omit [Host] in
 /-- The ghosts `GP` reads, kept by a call. -/
-theorem GP.keep {n : Nat} {g g' : Nat → BitVec 64} (h : GP n g)
-    (hg : ∀ j, (j = 22 ∨ (31 ≤ j ∧ j < 31 + n)) → g' j = g j) : GP n g' :=
+theorem GP.keep {cl : List Nat} {n : Nat} {g g' : Nat → BitVec 64} (h : GP cl n g)
+    (hg : ∀ j, (j = 22 ∨ (31 ≤ j ∧ j < 31 + n)) → g' j = g j) : GP cl n g' :=
   ⟨by unfold ResultBuf; rw [hg 22 (.inl rfl)]; exact h.1, fun i hi => by
     rw [hg (31 + i) (.inr ⟨by omega, by omega⟩)]; exact h.2 i hi⟩
 
@@ -422,7 +422,8 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         d2.df = false ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
-    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
+    (hcG : r'.cl = r.cl := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
@@ -564,7 +565,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
   refine ⟨hce, (fun c hc => by cases hc), hfr2, hal, hbd, hcov, ?_, hQg st2.data⟩
   show GFacts rt σ0 m0 n r' (padF _) _ st2.data
   rw [hpad st2.data]
-  refine ⟨⟨hdf2, hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, hpk⟩
+  refine ⟨⟨hdf2, hcG ▸ hP.keep fun j hj => hg st2.data j (by omega), σ', s', hrt2, ?_, fun x hx => ?_, hat'⟩, hpk⟩
   · simp only [hg22]
     exact hperm2
   · simp only [hg22] at hx
@@ -618,7 +619,8 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
       NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
-    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
+    (hcG : r'.cl = r.cl := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => AtStop st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') g' st2) st1 := by
@@ -632,7 +634,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
     hrsp
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
-      hbl s hat, fun σ d2 hq => ?_⟩) hQg
+      hbl s hat, fun σ d2 hq => ?_⟩) hQg hcG
   obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,

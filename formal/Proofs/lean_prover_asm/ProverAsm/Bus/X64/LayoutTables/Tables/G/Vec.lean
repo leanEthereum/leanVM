@@ -162,7 +162,7 @@ the records `r'`, the same blocks in all. -/
 theorem GFacts.regroup {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (h : GFacts rt σ0 m0 n r pad g d) (hpad : PadOk pad')
     (hs : ∀ s, GAt r d.dmem (fr0 m0) s → ∃ s', GAt r' d.dmem (fr0 m0) s' ∧
-      (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) :
+      (pad ++ s.blocks r).Perm (pad' ++ s'.blocks r')) (hcG : r'.cl = r.cl := by rfl) :
     GFacts rt σ0 m0 n r' pad' g d := by
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := h
   beta_reduce at hperm hnb
@@ -172,7 +172,7 @@ theorem GFacts.regroup {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × N
       have := hp.count_eq a
       simp only [List.count_append, List.count_cons] at this ⊢
       omega
-  exact ⟨⟨hdf, hP, σ, s', hrt, hperm.trans (hall.append_right σ0.live).symm, fun x hx => hnb x (hall.mem_iff.mp hx),
+  exact ⟨⟨hdf, hcG ▸ hP, σ, s', hrt, hperm.trans (hall.append_right σ0.live).symm, fun x hx => hnb x (hall.mem_iff.mp hx),
     hat'⟩, hpad⟩
 
 /-- **A callee's arguments on the frame**, entered at the frame's base: the frame's ranges `ws` mapped, apart from
@@ -235,7 +235,7 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
   have hT1 : Statement.TablesAt m0 S (clmulRodata ++ squareRodata) := hpre.2.2.2.2.2.2.2.1
   have hO1 := hpre.2.2.2.2.2.2.2.2.1
   have hT2 : Statement.TablesAt m0 S (stateDerivedRodata ++ flushesRodata) := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hO2 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hO2 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨hT1', hO1'⟩ := tables_callee hpre hSr hrt hrsp hrod hT1 hO1
   obtain ⟨hT2', hO2'⟩ := tables_callee hpre hSr hrt hrsp hrod hT2 hO2
   have hc := consts_callee hpre hSr hrt hrsp hrod (ws := ws) fun w hw' => by have := hw w hw'; omega

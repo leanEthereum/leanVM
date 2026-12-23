@@ -9,7 +9,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.W1
 
 `flushes_jump`'s `cols(JUMP_COLUMNS, [..])`, nine names then five, each `[&str; n]::try_map` (`ColsSpec n`): the
 leaf writes the names' `&str`s at the frame's 408, the call writes the columns at the frame's 200, which the next
-cut has as ghosts from 31 (`GP`). `cols_call` is the call for either; `gN_step` and `gC9_step` its two instances.
+cut has as ghosts from 31 (`GP`). `cols_call` is the call for any table of names and offset (F's are
+`DEREF_COLUMNS`' at 88 and 824); `gN_step` and `gC9_step` are G's two instances.
 
 The facts every call of G shares are here too: a byte of a block the function allocated is neither the caller's
 nor on the stack, so the leaf's frame writes and a callee's stack miss the blocks (`blk_safe`); `.LCPI1172_22`'s
@@ -117,32 +118,40 @@ theorem frame_offStack_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 �
   rw [hrsp, rsp_sub (by omega), hfr, frame_off hpre hS (by omega)]
   omega
 
-/-- **`cols`**, from a cut `A` of G to `B`: the leaf has written the `n` names' `&str`s (`nl`: label, length) at the
-frame's 408 and points RDI at the frame's 200; the call writes `cols JUMP_COLUMNS ns` there, the ghosts from
-`31 + n0` at `B`. -/
+/-- `cols`' memory results: the `n` words from the frame's `o`, ghosts from `j`. -/
+def colsResAt (o n j : Nat) : List (Nat × Nat × Nat) := (List.range n).map fun i => (0, o + 8 * i, j + i)
+
+omit [Host] in
+theorem colsRes_eq {n j : Nat} : colsRes n j = colsResAt 200 n j := rfl
+
+/-- **`cols`**, from a cut `A` to `B`: the leaf has written the `n` names' `&str`s (`nl`: label, length) at the
+frame's 408 and points RDI at the frame's `o`; the call writes `cols rs ns` there, `rs` the strings of a table of
+names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. -/
 theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) (hAr : A.rs = rsG)
     (hBr : B.rs = rsG) (hAl : A.labels = labsG) (hAb : A.born = [6]) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     {r : GRecs} {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n0 r []) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call (colsLabel n) B.i))
+    {l : Label} {tn : List (Label × List UInt8)} {rs : List String} (ht : StrTab σ0 S m0 l tn rs)
+    (htn : tn.length < 2 ^ 64) {o : Nat} (ho : 8 ≤ o) (hoe : o + 8 * n ≤ 2064) (hon : o + 8 * n ≤ 408 ∨ 408 + 16 * n ≤ o)
     {ns : List String} (hn : ns.length = n) (hn9 : n ≤ 9) {nl : List (Label × Nat)}
-    (hok : callOk2 [] [] (colsRes n (31 + n0)) A B 10 Sy [(0, 0, 2064)] [(0, 200, 200 + 8 * n)] [] = true)
-    (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, 200, 200 + 8 * n)]).all
-      (covered [] (exOf [] (colsRes n (31 + n0))) A B) = true)
-    (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.ptr 0 200) ∧ Sy.reg .rsi = some (.ptr 0 408) ∧
-      Sy.reg .rdx = some (.label jumpColumnsLabel) ∧ Sy.reg .rcx = some (.lit 14) ∧ strsOk Sy nl = true)
+    (hok : callOk2 [] [] (colsResAt o n (31 + n0)) A B 10 Sy [(0, 0, 2064)] [(0, o, o + 8 * n)] [] = true)
+    (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, o, o + 8 * n)]).all
+      (covered [] (exOf [] (colsResAt o n (31 + n0))) A B) = true)
+    (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.ptr 0 o) ∧ Sy.reg .rsi = some (.ptr 0 408) ∧
+      Sy.reg .rdx = some (.label l) ∧ Sy.reg .rcx = some (.lit tn.length) ∧ strsOk Sy nl = true)
     (hnl : nl.length = ns.length)
     (hnl' : ∀ q ∈ nl.zip ns, q.1.2 = q.2.utf8ByteSize ∧ q.2.toUTF8.toList.length = q.2.utf8ByteSize ∧
       q.1.2 < 18446744073709551616 ∧ (q.1.1, q.2.toUTF8.toList) ∈ tablesRodata) (hn46 : n0 + n ≤ 15)
-    (hsub : ∀ x ∈ ns, x ∈ jumpColumnsRs)
-    (hcg : ∀ i < n, (cols jumpColumnsRs ns).getD i 0 = colsG.getD (n0 + i) 0)
+    (hsub : ∀ x ∈ ns, x ∈ rs)
+    (hcg : ∀ i < n, (cols rs ns).getD i 0 = r.cl.getD (n0 + i) 0)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true)
-    (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ 200 ∨ 200 + 8 * n ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hrec : ∀ q ∈ r.recs, q.1 + q.2 ≤ o ∨ o + 8 * n ≤ q.1) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2, ∀ j, (j < 31 + n0 ∨ 31 + n0 + n ≤ j) →
-      gC [] [] (colsRes n (31 + n0)) (A.envAt k g st.data) d2 j = g j)
-    (hres : ∀ d2, ∀ i < n, gC [] [] (colsRes n (31 + n0)) (A.envAt k g st.data) d2 (31 + n0 + i) =
-      word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (200 + 8 * i))) :
+      gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 j = g j)
+    (hres : ∀ d2, ∀ i < n, gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 (31 + n0 + i) =
+      word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8 * i))) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 (n0 + n) r []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
@@ -175,10 +184,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hptr : ∀ o : Nat, (Sym.ptr 0 o).eval E0 = fr0 m0 + BitVec.ofNat 64 o := fun o => by
     show E0.base 0 + BitVec.ofInt 64 (o : Int) = _
     rw [BitVec.ofInt_natCast, hbase]
-  have hrdi : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 200 := (hm.regs .rdi _ hr2).trans (hptr 200)
+  have hrdi : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := (hm.regs .rdi _ hr2).trans (hptr o)
   have hrsi : reg st1.data .rsi = fr0 m0 + BitVec.ofNat 64 408 := (hm.regs .rsi _ hr3).trans (hptr 408)
-  have hrdx : reg st1.data .rdx = (Kraken.label! jumpColumnsLabel).toBitVec := hm.regs .rdx _ hr4
-  have hrcx : (reg st1.data .rcx).toNat = 14 := by rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5]; rfl
+  have hrdx : reg st1.data .rdx = (Kraken.label! l).toBitVec := hm.regs .rdx _ hr4
+  have hrcx : (reg st1.data .rcx).toNat = rs.length := by
+    rw [show reg st1.data .rcx = _ from hm.regs .rcx _ hr5, ← ht.length]
+    show (BitVec.ofNat 64 tn.length).toNat = _
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt htn]
   -- the bytes never written, the leaf's frame writes
   have hrod := rod_leaf hpre hS hA hA0 hAd hm hw (by simp [LimG])
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
@@ -186,7 +198,6 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
   have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hJ : RefTableAt σ0 S jumpColumnsLabel (strRefs jumpColumnNames) m0 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hzip : ∀ i (h : i < nl.length) (h' : i < ns.length),
       nl[i].2 = ns[i].utf8ByteSize ∧ ns[i].toUTF8.toList.length = ns[i].utf8ByteSize ∧
         nl[i].2 < 18446744073709551616 ∧ (nl[i].1, ns[i].toUTF8.toList) ∈ tablesRodata := fun i h h' =>
@@ -215,11 +226,11 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     · simp only [pn, List.getElem_map]
       exact BytesAt.rod hrod (hT _ hz2).1 fun j hj => rod_of_buf hpre (hT _ hz2).2.1 (hTo _ hz2) hj
   -- `cols`' precondition
-  have hPc : ColsPre Sr jumpColumnsRs ns jumpPtrs pn st1.data := by
-    refine ⟨rtPre_callee_stackOk (pre_rt hpre) hSr hrsp hk0, hstr, by rw [hrdx]; exact jumpStrs hpre hrod,
+  have hPc : ColsPre Sr rs ns (ptrsOf tn) pn st1.data := by
+    refine ⟨rtPre_callee_stackOk (pre_rt hpre) hSr hrsp hk0, hstr, by rw [hrdx]; exact strs_of hpre ht hrod,
       hrcx, hsub, fun i hi => ?_, ⟨?_, ?_⟩, fun q hq => ?_⟩
     · rw [hrdi, addr_add]
-      exact hk1 _ (hA.wf.mapped 0 _ _ hb0 (200 + i) (by omega))
+      exact hk1 _ (hA.wf.mapped 0 _ _ hb0 (o + i) (by omega))
     · show (reg st1.data .rdi).toNat + 8 * ns.length ≤ 2 ^ 64
       rw [hrdi, frame_off hpre hS (by omega)]
       omega
@@ -244,37 +255,29 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
       · rcases hq with rfl | ⟨⟨p, x⟩, hpx, rfl⟩
         · rw [hrdx]
-          have := hJ.1.2
+          have := ht.1.1.2
           simp only [strRefs, List.length_map] at this
-          rw [show jumpColumnsRs.length = jumpColumnNames.length from rfl]
+          rw [← ht.length]
           exact ⟨apart_frame hpre hS this.2 (by omega) (by omega), offStack_callee hpre hSr hrsp this⟩
         · obtain ⟨i, hi, he⟩ := List.getElem_of_mem hpx
-          simp only [List.getElem_zip, Prod.mk.injEq, jumpPtrs, List.getElem_map] at he
+          simp only [List.getElem_zip, Prod.mk.injEq, ptrsOf, List.getElem_map] at he
           obtain ⟨rfl, rfl⟩ := he
-          have hJN : jumpColumnNames.length = 14 := rfl
-          have hJR : jumpColumnsRs.length = 14 := rfl
-          have hi14 : i < 14 := by simp [jumpPtrs, hJN, hJR] at hi; omega
-          have hm' : jumpColumnNames[i]'(by rw [hJN]; exact hi14) ∈ tablesRodata :=
-            jumpColumnNames_rs.2.1 _ (List.getElem_mem _)
+          have hit : i < tn.length := by simp at hi; omega
+          have hir : i < rs.length := by rw [← ht.length]; exact hit
+          have hm' : tn[i] ∈ tablesRodata := ht.2.1 _ (List.getElem_mem _)
           have hbuf := (hT _ hm').2.1
-          have hl : (jumpColumnNames[i]'(by rw [hJN]; exact hi14)).2.length =
-              (jumpColumnsRs[i]'(by rw [hJR]; exact hi14)).utf8ByteSize := by
-            have := congrArg (fun L => L[i]?) jumpColumnNames_utf8.2
-            simp only [List.getElem?_map] at this
-            rw [List.getElem?_eq_getElem (by rw [hJN]; exact hi14), List.getElem?_eq_getElem (by rw [hJR]; exact hi14)] at this
-            simpa using this
-          rw [hl] at hbuf
+          rw [ht.len_get hit hir] at hbuf
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call
-  refine Eventually.mono (At2.call hA hm hpc (hcols jumpColumnsRs ns jumpPtrs pn hn) hPc rfl
-    (σ := []) (res := []) (resM := colsRes n (31 + n0)) (p := 10) (lim := [(0, 0, 2064)])
-    (clim := [(0, 200, 200 + 8 * n)]) (cp := []) (Rc := fun a => scratch st1.data Sr a) hok ?_)
+  refine Eventually.mono (At2.call hA hm hpc (hcols rs ns (ptrsOf tn) pn hn) hPc rfl
+    (σ := []) (res := []) (resM := colsResAt o n (31 + n0)) (p := 10) (lim := [(0, 0, 2064)])
+    (clim := [(0, o, o + 8 * n)]) (cp := []) (Rc := fun a => scratch st1.data Sr a) hok ?_)
     fun st2 h => ⟨_, h⟩
   intro st2 ⟨hsv, hnats, hso, hdf2⟩
-  set g' := gC [] [] (colsRes n (31 + n0)) E0 st2.data with hg'
+  set g' := gC [] [] (colsResAt o n (31 + n0)) E0 st2.data with hg'
   -- what the call wrote: the result, on the frame, and the callee's stack
   have hresIn : ∀ {a}, InRange (reg st1.data .rdi) (8 * ns.length) a →
-      (rspOf m0).toNat - 2064 + 200 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 2064 + 200 + 8 * n := fun {a} h => by
+      (rspOf m0).toNat - 2064 + o ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 2064 + o + 8 * n := fun {a} h => by
     rw [hrdi, inRange_iff (by rw [frame_off hpre hS (by omega)]; omega), frame_off hpre hS (by omega), hn] at h
     exact h
   have hW : ∀ {a}, scratch st1.data Sr a ∨ InRange (reg st1.data .rdi) (8 * ns.length) a → Safe σ a :=
@@ -349,7 +352,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       have hN := hnb (g 22, 624) (by simp only [List.nil_append]; exact List.mem_cons_self)
       exact NewBlk.not_stack hpre hN hi (rtPre_callee_scratch (pre_rt hpre) hSr hrsp h).2.1
     · exact hA.outer r' b n' hr' hrb' i hi (callee_out hpre hSr hrsp h).1
-  have hcl : ∀ a, InRange (reg st1.data .rdi) (8 * ns.length) a → InLim E0 [(0, 200, 200 + 8 * n)] a :=
+  have hcl : ∀ a, InRange (reg st1.data .rdi) (8 * ns.length) a → InLim E0 [(0, o, o + 8 * n)] a :=
     fun a h => by
       obtain ⟨h1, h2⟩ := hresIn h
       exact ⟨_, List.mem_singleton_self _, fr0 m0, 2072, hb0, by simp only; omega, by simp only; omega⟩
@@ -360,11 +363,11 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)), hP⟩
 
 /-- The ghosts outside `cols`' results are the cut's. -/
-theorem gC_cols_other {A : Cut2} {g : Nat → BitVec 64} {d d2 : MachineData} {n j0 j : Nat}
-    (h : j < j0 ∨ j0 + n ≤ j) : gC [] [] (colsRes n j0) (A.envAt k g d) d2 j = g j := by
-  have hnone : (colsRes n j0).find? (fun q => q.2.2 == j) = none :=
+theorem gC_cols_other {A : Cut2} {g : Nat → BitVec 64} {d d2 : MachineData} {o n j0 j : Nat}
+    (h : j < j0 ∨ j0 + n ≤ j) : gC [] [] (colsResAt o n j0) (A.envAt k g d) d2 j = g j := by
+  have hnone : (colsResAt o n j0).find? (fun q => q.2.2 == j) = none :=
     List.find?_eq_none.mpr fun q hq => by
-      simp only [colsRes, List.mem_map, List.mem_range] at hq
+      simp only [colsResAt, List.mem_map, List.mem_range] at hq
       obtain ⟨i, hi, rfl⟩ := hq
       simp only [beq_iff_eq]
       omega
@@ -389,7 +392,8 @@ theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 gC9 (GFacts rt σ0 m0 9 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "b"]) (nl := names9)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_9]; exact hpc) rfl (by decide) gN_call
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_9]; exact hpc)
+    (jumpTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) gN_call
     (by decide) gN_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) gN_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
 
@@ -401,7 +405,8 @@ theorem gC9_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 gC5 (GFacts rt σ0 m0 14 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGC9 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 9) (ns := ["cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w"]) (nl := names5)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_5]; exact hpc) rfl (by decide) gC9_call
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_5]; exact hpc)
+    (jumpTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) gC9_call
     (by decide) gC9_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) gC9_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
 

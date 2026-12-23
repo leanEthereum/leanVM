@@ -118,7 +118,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     have f2 := hvs 2 (by decide) (by simp [hv])
     simp only [hv, List.getElem_cons_zero, List.getElem_cons_succ] at f1 f2
     let bl := v1.blocks ++ v2.blocks
-    let rest := (g 22, 624) :: (s.t.blocks ++ v0.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
+    let rest := (g 22, 624) :: (tabsBlocks s.t ++ v0.blocks ++ (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++
       s.fl.blocks)
     have hL : ([] ++ (g 22, 624) :: s.blocks rV4).Perm (bl ++ rest) := List.perm_iff_count.mpr fun a => by
       simp [bl, rest, GShape.blocks, hv, hsf, List.count_append, List.count_cons]
@@ -364,7 +364,7 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     have f4 := hvs 4 (by decide) (by simp [hv])
     simp only [hv, List.getElem_cons_zero, List.getElem_cons_succ] at f3 f4
     let bl := v3.blocks ++ v4.blocks
-    let rest := (g 22, 624) :: (s.t.blocks ++ (v0.blocks ++ v1.blocks ++ v2.blocks) ++
+    let rest := (g 22, 624) :: (tabsBlocks s.t ++ (v0.blocks ++ v1.blocks ++ v2.blocks) ++
       (s.cols.block 24 ++ s.names.flatMap (·.block 1)) ++ s.fl.blocks)
     have hL : ([] ++ (g 22, 624) :: s.blocks rV5).Perm (bl ++ rest) := List.perm_iff_count.mpr fun a => by
       simp [bl, rest, GShape.blocks, hv, hsf, List.count_append, List.count_cons]
