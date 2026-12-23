@@ -66,6 +66,19 @@ theorem blocks_done (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat}
   · omega
   · omega
 
+/-- **The blocks' end at the last block**: `b + 1` the blocks' count makes the next block's address the blocks' end
+(the converse of `blocks_done`). -/
+theorem blocks_end (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3)
+    {g : Nat → BitVec 64} {d : MachineData} (hP : PH rt S σ0 m0 a s b g d) (hlen : b + 1 = (sideBlks a s).length) :
+    BitVec.ofNat 64 40 + g 85 =
+      g (57 + 7 * s) + (g (58 + 7 * s) + g (58 + 7 * s) * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 := by
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -,
+    hbf⟩ := hP
+  obtain ⟨-, -, h85, -⟩ := hbf
+  obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
+  obtain ⟨-, hX2, -⟩ := hsd s hs
+  rw [off40 (hX2.trans (sideBlocks_len h hs)), h85, off_succ40, hlen]
+
 /-- **A side's end with no jobs**: `PH s b`'s facts at the blocks' last (`b + 1` their count), no jobs (ghost 83
 zero) and no block written, give `PDec (s + 1)`. -/
 theorem pdec_succ_done {s b : Nat} (hs : s < 3) (hlen : b + 1 = (sideBlks a s).length)

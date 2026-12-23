@@ -9,8 +9,10 @@ import ProverAsm.Bus.X64.Balance.Stops
 # `prove_balance`'s blocks loop: its head's walk, into the jobs loop
 
 At the blocks loop's head (`cH s`) after block `b`, the walk (`cH_walk`) reaches: the side's end with no jobs and none
-allocated (`cS_done`) or with the jobs' buffer freed (`cS_free`); a panic, the next index past `owners[s]`; the next
-block (`cBk_next`); or, at the blocks' end with jobs, the jobs loop's first job (`cJb_first`).
+allocated (`cS_done`) or with the jobs' buffer freed (`cS_free`); the next
+block (`cBk_next`); or, at the blocks' end with jobs, the jobs loop's first job (`cJb_first`). Its panic (the next index
+past `owners[s]`) is never reached: `owners[s]` has one entry per block, so past the last block the blocks' end test
+holds (`cH_next_ok`).
 
 `PJb s j`, at job `j` of the jobs loop (`cJb s`): the transcript after the sides loop's first `s` passes and the
 first `j` jobs (`jobsRun`), the claims the side started with and those jobs' (`jobClaims`); side `s`'s forms and
@@ -262,7 +264,27 @@ theorem cJb_first (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hcv hx)
     · exact .inr hx
 
-/-- **`cH s`'s walk**: a panic's stop (the next index past `owners[s]`), the side's end (`cS s`, `PDec (s + 1)`: no
+/-- **`cH s`'s panic is never reached**: past the last block the blocks' end test holds, as `owners[s]` has one entry
+per block. -/
+theorem cH_next_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st)
+    (hc : (SBool.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89)).eval ((cH s).envAt k g st.data) = true)
+    (he : (hEnd s).eval ((cH s).envAt k g st.data) = false) : False := by
+  have hv : ((cH s).envAt k g st.data).vars = g := rfl
+  have h1 := cond_true hc
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hv] at h1
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, -, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hbf⟩ := hA.p
+  obtain ⟨-, h81, -, -, h89, hbo, -⟩ := hbf
+  have hlt : (sideOwners a s).length < 2 ^ 64 := h89 ▸ (g 89).isLt
+  have hn : (g 81 + BitVec.ofNat 64 1).toNat = b + 1 := by
+    rw [BitVec.toNat_add, h81, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide)]
+    exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.succ_le_of_lt hbo) hlt)
+  have hlen : b + 1 = (sideBlks a s).length := by
+    rw [← sideOwners_len a hs, ← hn, h1, h89]
+  have hx := blocks_end h hs hA.p hlen
+  exact cond_ne he (by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Balance.sv, hv]; exact hx)
+
+/-- **`cH s`'s walk**: the side's end (`cS s`, `PDec (s + 1)`: no
 jobs, the jobs' buffer freed if any), the next block (`cBk s`, `PBk s (b + 1)`) or the jobs loop's first job
 (`cJb s`, `PJb s 0`). -/
 theorem cH_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
@@ -281,7 +303,7 @@ theorem cH_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
        ⟨[(.cmp .eq .W64 (.var 83) (.lit 0), false), (hEnd s, true)], S2, .at 5257⟩,
        ⟨[(.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89), true), (hEnd s, false)], S3, .at 5380⟩,
        ⟨[(.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89), false), (hEnd s, false)], S4, .at 4882⟩] →
-      cHSChk s S0 = true → cHFChk s S1 = true → cHJChk s S2 = true → cHNChk s S3 S4 = true →
+      cHSChk s S0 = true → cHFChk s S1 = true → cHJChk s S2 = true → cHNChk s S4 = true →
       Eventually (step1 Host.exe) (fun st => AtStop st ∨
         (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
         (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s (b + 1)) g st) ∨
@@ -289,15 +311,14 @@ theorem cH_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
     fun hw cS0 cF cJ cN => by
       simp only [cHFChk, Bool.and_eq_true] at cF
       simp only [cHNChk, Bool.and_eq_true] at cN
-      obtain ⟨⟨cP, cN1⟩, cN2⟩ := cN
+      obtain ⟨cN1, cN2⟩ := cN
       exact At2.walk hp hA hw ⟨trivial, rfl, trivial, trivial, trivial, trivial⟩
         ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cS_done h hS hs hA hm hpc cS0 hc.2.1 hc.1 hc.2.2.1⟩)),
          fun st1 hl => (cS_free h hSr hfree hs hA (leafOk_callTo_conds.trans cF.1) hl rfl cF.2
           (hEnd_done h hs hA hl.2.1.2.2.1) (cond_true hl.2.1.2.1) (cond_ne hl.2.1.1)).mono
             fun _ h => .inr (.inl h),
          fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨_, cJb_first h hS hs hA hm hpc cJ hc.1 hc.2.1⟩))),
-         fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using cP) (by decide) hpc).mono
-          fun _ h => .inl h,
+         fun _ ⟨_, hc, _⟩ => (cH_next_ok h hs hA hc.1 hc.2.1).elim,
          fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl (cBk_of h hs (cBk_next h hS hs hA hm hpc cN1 cN2 hc.1
           hc.2.1))))), trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega

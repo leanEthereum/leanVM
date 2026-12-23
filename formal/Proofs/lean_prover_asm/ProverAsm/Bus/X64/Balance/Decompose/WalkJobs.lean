@@ -44,14 +44,14 @@ def σJc : List (Nat × Sym) :=
 
 /-- `cJb s`'s walk: the panics at `κ` past `μ` (`S0`) and at the column past `cols`' length (`S1`), and the column's
 slice (`S1`, an edge that writes nothing, region 8 new). -/
-def cJbChk (s : Nat) (S0 S1 : SState) : Bool :=
-  Forms.stopChk S0 && Forms.stopChk S1 && quietChk σJc (cJb s) (cJc s) 8 S1
+def cJbChk (s : Nat) (S1 : SState) : Bool :=
+  quietChk σJc (cJb s) (cJc s) 8 S1
 
-theorem w_cJb0_ok : cJbChk 0 w_cJb0.S0 w_cJb0.S1 = true := by decide +kernel
+theorem w_cJb0_ok : cJbChk 0 w_cJb0.S1 = true := by decide +kernel
 
-theorem w_cJb1_ok : cJbChk 1 w_cJb1.S0 w_cJb1.S1 = true := by decide +kernel
+theorem w_cJb1_ok : cJbChk 1 w_cJb1.S1 = true := by decide +kernel
 
-theorem w_cJb2_ok : cJbChk 2 w_cJb2.S0 w_cJb2.S1 = true := by decide +kernel
+theorem w_cJb2_ok : cJbChk 2 w_cJb2.S1 = true := by decide +kernel
 
 /-- `primitives::multilinear::mle_eval_par`'s symbol. -/
 def mleEvalParSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par"

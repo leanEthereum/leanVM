@@ -8,7 +8,9 @@ import ProverAsm.Model.End.WitnessFits
 
 `cBk s`'s walk checks a block with no owner against `ζ` (to 5036, `cKc s`) when `μ < κ`. No block reaches it
 (`cKc_none`): the push and pull sides' blocks lie within their stack, `κ ≤ μ` (`kappa_le_mu`, `μ` the log-size of
-their total), and every block of the count side has an owner (`count_owned`).
+their total), and every block of the count side has an owner (`count_owned`). Every side's blocks lie within its
+layout's `μ` (`kappa_le_lay`: the count side's `μ` is the push side's, by `LayoutBounded` at least its own), and that
+`μ` is at most `64` (`push_mu_le`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -21,23 +23,41 @@ open ProverAsm.Commit.X64 (word_of_bytes)
 
 @[expose] public section
 
+/-- **A block lies within its stack**: its log-height at most the layout's `μ`. -/
+theorem kappa_le_layout {bs : List Block} {x : Block} (hx : x ∈ bs) : x.kappa ≤ (layout bs).mu := by
+  have hmu : (layout bs).mu = log2Ceil ((bs.map (·.kappa)).map (2 ^ ·)).sum :=
+    ProverAsm.Model.End.stackOffsets_snd _
+  rw [hmu]
+  have hle : 2 ^ x.kappa ≤ ((bs.map (·.kappa)).map (2 ^ ·)).sum :=
+    List.le_sum_of_mem (List.mem_map_of_mem (List.mem_map_of_mem hx))
+  refine Nat.le_of_not_lt fun hlt => ?_
+  have := (ProverAsm.Model.End.log2Ceil_le_iff ((bs.map (·.kappa)).map (2 ^ ·)).sum (x.kappa - 1)).mp (by omega)
+  have := Nat.pow_lt_pow_right (a := 2) (by decide) (show x.kappa - 1 < x.kappa by omega)
+  omega
+
 /-- **A block lies within its side's stack**: on the push and pull sides, its log-height at most `μ`. -/
 theorem kappa_le_mu {a : BalanceArgs} {s b : Nat} (hs : s < 2) (hb : b < (sideBlks a s).length) :
     ((sideBlks a s)[b]'hb).kappa ≤ (sideLay a s).mu := by
-  have hmu : ∀ bs : List Block, (layout bs).mu = log2Ceil ((bs.map (·.kappa)).map (2 ^ ·)).sum := fun bs =>
-    ProverAsm.Model.End.stackOffsets_snd _
-  have key : ∀ bs : List Block, ∀ x ∈ bs, x.kappa ≤ (layout bs).mu := by
-    intro bs x hx
-    rw [hmu]
-    have hle : 2 ^ x.kappa ≤ ((bs.map (·.kappa)).map (2 ^ ·)).sum :=
-      List.le_sum_of_mem (List.mem_map_of_mem (List.mem_map_of_mem hx))
-    refine Nat.le_of_not_lt fun hlt => ?_
-    have := (ProverAsm.Model.End.log2Ceil_le_iff ((bs.map (·.kappa)).map (2 ^ ·)).sum (x.kappa - 1)).mp (by omega)
-    have := Nat.pow_lt_pow_right (a := 2) (by decide) (show x.kappa - 1 < x.kappa by omega)
-    omega
   obtain rfl | rfl : s = 0 ∨ s = 1 := by omega
-  · exact key (push a) _ (List.getElem_mem hb)
-  · exact key (pull a) _ (List.getElem_mem hb)
+  · exact kappa_le_layout (bs := push a) (List.getElem_mem hb)
+  · exact kappa_le_layout (bs := pull a) (List.getElem_mem hb)
+
+/-- **A block lies within its side's `μ`** on every side: the count side's `μ` is the push side's, at least the count
+side's own (`LayoutBounded`). -/
+theorem kappa_le_lay {a : BalanceArgs} (hL : LayoutBounded a.L) {s b : Nat} (hs : s < 3)
+    (hb : b < (sideBlks a s).length) : ((sideBlks a s)[b]'hb).kappa ≤ (sideLay a s).mu := by
+  rcases Nat.lt_or_ge s 2 with h2 | h2
+  · exact kappa_le_mu h2 hb
+  · obtain rfl : s = 2 := by omega
+    exact (kappa_le_layout (bs := count a) (List.getElem_mem hb)).trans hL.2.2.2.2.2.2.2
+
+/-- **The push side's `μ` is at most `64`**: its blocks' sizes sum below `2^64` (`kappas_bounded`). -/
+theorem push_mu_le {a : BalanceArgs} (hL : LayoutBounded a.L) : (layout (push a)).mu ≤ 64 := by
+  have hmu : (layout (push a)).mu = log2Ceil (((push a).map (·.kappa)).map (2 ^ ·)).sum :=
+    ProverAsm.Model.End.stackOffsets_snd _
+  have hsum := (kappas_bounded hL (sidesOf a.L).1 List.mem_cons_self).2
+  rw [hmu, ProverAsm.Model.End.log2Ceil_le_iff, List.map_map]
+  exact Nat.le_of_lt hsum
 
 /-- **Every block of the count side has an owner.** -/
 theorem count_owned {a : BalanceArgs} {b : Nat} (hb : b < (sideOwners a 2).length) :

@@ -7,6 +7,7 @@ public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 import ProverAsm.Witness.X64.Tramp.Run.Kit
 import ProverAsm.Bus.X64.Balance.Forms.Step
 import ProverAsm.Commit.X64.Absorb.Div
+import ProverAsm.Model.Layout.Stack
 
 /-!
 # `prove_balance`'s sides loop: from `cO s` to the side's first block
@@ -18,7 +19,9 @@ entry's tag, inputs (`input_region`). `BlkFacts` at block `0`: the leaf's condit
 `ζ`'s length the layout's `μ`, the forms are `BusForm::new`'s (`formsIn_new`), the jobs empty.
 
 `cBk_of`: the block's words (ghosts 91 to 93, `At2.update`) make `cBk0 s` the loop's `cBk s` (`At2.reshape`).
-`cO_walk`: `cO s`'s walk, its two panics (`stop_leaf`), the side's end (`cS_edge`) and its first block.
+`cO_walk`: `cO s`'s walk, the side's end (`cS_edge`) and its first block. Its two panics are never reached: `ζ`'s
+length is every side's `μ` (`cO_mu_ok`, the pull side's by `LayoutBounded`), and a side with blocks has as many owners
+(`cO_owners_ok`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -39,13 +42,13 @@ theorem cBk0_free : ∀ s < 3, ∀ j ∈ [91, 92, 93],
   decide +kernel
 
 /-- `cO s`'s walk's check, by part. -/
-theorem cOChk_parts {s : Nat} {S0 S1 S2 S3 : SState} (h : cOChk s S0 S1 S2 S3 = true) :
-    Forms.stopChk S0 = true ∧ Forms.stopChk S2 = true ∧ edgeOk2 [] (cO s) (cS s) 7 S1 limO = true ∧
+theorem cOChk_parts {s : Nat} {S1 S3 : SState} (h : cOChk s S1 S3 = true) :
+    edgeOk2 [] (cO s) (cS s) 7 S1 limO = true ∧
       ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) = true ∧
       edgeOk2 (σO s) (cO s) (cBk0 s) 7 S3 limO = true ∧
       ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s)) = true := by
   simp only [cOChk, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 section
 variable [Kraken.Labels] {env : Env} {s : Nat}
@@ -91,7 +94,56 @@ theorem cond_load {r o : Nat} (h : (SBool.cmp .eq .W64 (.lit 0) (.load r o 8)).e
     env.load r o 8 ≠ 0 :=
   fun h0 => by simp [SBool.eval, Sym.eval, eq_apply, h0] at h
 
+/-- A `cmp x, y; jne` taken: `x ≠ y`. -/
+theorem cond_not_eq {x y : Sym} (h : (SBool.not (SBool.cmp .eq .W64 x y)).eval env = true) :
+    x.eval env ≠ y.eval env :=
+  fun he => by simp [SBool.eval, eq_apply, he] at h
+
+/-- A `cmp x, y; jae` taken: `y ≤ x`. -/
+theorem cond_ge {x y : Sym} (h : (SBool.not (SBool.cmp .ult .W64 x y)).eval env = true) :
+    (y.eval env).toNat ≤ (x.eval env).toNat := by
+  change (!((low .W64 (x.eval env)).ult (low .W64 (y.eval env)))) = true at h
+  rw [low_W64, low_W64, Bool.not_eq_true'] at h
+  exact Nat.le_of_not_lt fun hl => by rw [BitVec.ult_iff_lt.mpr (BitVec.lt_def.mpr hl)] at h; cases h
+
+/-- A `cmp x, y; ja` taken: `y < x`. -/
+theorem cond_gt {x y : Sym}
+    (h : ((SBool.cmp .ult .W64 x y).not.and (SBool.cmp .eq .W64 x y).not).eval env = true) :
+    (y.eval env).toNat < (x.eval env).toNat := by
+  change (!((low .W64 (x.eval env)).ult (low .W64 (y.eval env))) &&
+    !(decide (low .W64 (x.eval env) = low .W64 (y.eval env)))) = true at h
+  rw [low_W64, low_W64, Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', decide_eq_false_iff_not] at h
+  obtain ⟨h1, h2⟩ := h
+  have hle : (y.eval env).toNat ≤ (x.eval env).toNat := Nat.le_of_not_lt fun hl => by
+    rw [BitVec.ult_iff_lt.mpr (BitVec.lt_def.mpr hl)] at h1; cases h1
+  exact Nat.lt_of_le_of_ne hle fun he => h2 (BitVec.eq_of_toNat_eq he.symm)
+
 end
+
+/-- **Side `s`'s owners**, one per block. -/
+theorem sideOwners_len (a : BalanceArgs) {s : Nat} (hs : s < 3) :
+    (sideOwners a s).length = (sideBlks a s).length := by
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  all_goals simp [sideOwners, ownersOfLayout, ownersOf, sideBlks, push, pull, count, sidesOf, frameworkPush,
+    frameworkPull]
+
+/-- **Side `s`'s offsets**, one per block. -/
+theorem sideLay_offsets (a : BalanceArgs) {s : Nat} (hs : s < 3) :
+    (sideLay a s).offsets.length = (sideBlks a s).length := by
+  have key : ∀ bs : List Block, (layout bs).offsets.length = bs.length := fun bs =>
+    (ProverAsm.Model.Layout.length_stackOffsets _).trans (List.length_map ..)
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · exact key (push a)
+  · exact key (pull a)
+  · exact key (count a)
+
+/-- **Each side's `μ` is the push side's**: the pull side's by `LayoutBounded`, the count side's by the code. -/
+theorem sideLay_mu {a : BalanceArgs} (hL : LayoutBounded a.L) {s : Nat} (hs : s < 3) :
+    (sideLay a s).mu = (layout (push a)).mu := by
+  obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
+  · rfl
+  · exact hL.2.2.2.2.2.2.1
+  · rfl
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -193,6 +245,59 @@ theorem bk_aliases {s : Nat} {g : Nat → BitVec 64} {d : MachineData} (h140 : g
   · have hv : ((cBk0 s).envAt k g d).vars = g := rfl
     rw [hr, cBk0_regions]
     simp [ownerAddr, Sym.eval, BinOp.apply, hv, h90]
+
+/-- **`owners[s]`' length** at `cO s`: region 7's word at `24 s + 16`. -/
+theorem cO_owners (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) :
+    ((cO s).envAt k g st.data).load 7 (24 * s + 16) 8 = BitVec.ofNat 64 (sideOwners a s).length ∧
+      (sideOwners a s).length < 2 ^ 64 := by
+  have h28 : g 28 = ownersAt m0 := args_ofNat h hA.p.2.2.1 (k := 5) (by decide)
+  have hb7 : ((cO s).envAt k g st.data).base 7 = ownersAt m0 := by
+    have h7 : ((cO s).envAt k g st.data).regions[7]? = some (g 28, 72) := by
+      show ((cO s).regions g)[7]? = _
+      rw [Cut.regions_get, cO_rs, c0_rs]
+      rfl
+    rw [Env.base_eq h7, h28]
+  obtain ⟨p, hp⟩ := owners_vec h hs
+  obtain ⟨cap, -, -, h16, -⟩ := (hp _ hA.p.2.1).1
+  simp only [off, off_off] at h16
+  exact ⟨load_of_bytes fun i hi => by rw [hb7]; exact bytes_of_usizeAt h16 i hi, h16.1⟩
+
+/-- **`cO s`'s first panic is never reached**: `ζ`'s length is side `s`'s `μ`. -/
+theorem cO_mu_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st)
+    (hc : (SBool.cmp .eq .W64 (.var 56) (.var (45 + 4 * s))).not.eval ((cO s).envAt k g st.data) = true) : False := by
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -⟩ := hA.p
+  obtain ⟨-, -, h56, -, hzl, -, -, -, hsd, -⟩ := hDS
+  obtain ⟨-, -, -, -, -, -, -, -, -, h45⟩ := hsd s hs
+  refine cond_not_eq hc (BitVec.eq_of_toNat_eq ?_)
+  show (g 56).toNat = (g (45 + 4 * s)).toNat
+  rw [h56, h45, hzl]
+  exact (sideLay_mu (pre_bounded h) hs).symm
+
+/-- **`cO s`'s second panic is never reached**: a side with blocks has as many owners. -/
+theorem cO_owners_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st)
+    (h0 : (SBool.cmp .eq .W64 (.lit 0) (.load 7 (24 * s + 16) 8)).eval ((cO s).envAt k g st.data) = true)
+    (h58 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var (58 + 7 * s)) (.var (58 + 7 * s))) (.lit 0)).eval
+      ((cO s).envAt k g st.data) = false) : False := by
+  obtain ⟨hl, hlt⟩ := cO_owners h hs hA
+  have hz := cond_true h0
+  have hn := cond_nz h58
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
+  obtain ⟨-, hX2, -⟩ := hsd s hs
+  have hpos : 0 < (sideOwners a s).length := by
+    rw [sideOwners_len a hs, ← sideBlocks_len h hs, ← hX2]
+    exact Nat.pos_of_ne_zero fun e => hn (BitVec.eq_of_toNat_eq e)
+  simp only [Sym.eval] at hz
+  rw [hl] at hz
+  have := congrArg BitVec.toNat hz
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this
+  omega
 
 /-- **From `cO s` to the side's first block** (`cBk0 s`), the side nonempty (`g (58 + 7 s)` nonzero), `ζ`'s length
 the layout's `μ`, `owners[s]` nonempty: `PBk s 0`. -/
@@ -348,45 +453,39 @@ theorem cBk_of (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs 
     · exact hB3.m.aliases _ _ _ rfl
     · exact hB3.m.aliases _ _ _ rfl
 
-/-- **`cO s`'s walk**: a panic's stop (`ζ`'s length not the layout's `μ`, `owners[s]` empty), the side's end at a side
-with no blocks (`cS s`, `PDec (s + 1)`), or its first block (`cBk s`, `PBk s 0`). -/
+/-- **`cO s`'s walk**: the side's end at a side with no blocks (`cS s`, `PDec (s + 1)`), or its first block (`cBk s`,
+`PBk s 0`). Its two panics are never reached (`cO_mu_ok`, `cO_owners_ok`). -/
 theorem cO_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a s) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS s) (PDec rt S σ0 m0 a (s + 1)) g st) ∨
       ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s 0) g st) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO0 ⟨trivial, trivial, trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO0_ok).1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO0_ok).2.2.1
-        (cOChk_parts w_cO0_ok).2.2.2.1 (cond_zero hc.1)⟩)),
-       fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO0_ok).2.1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
-        (cOChk_parts w_cO0_ok).2.2.2.2.1 (cOChk_parts w_cO0_ok).2.2.2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
-        (cond_load hc.1))))), trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO0_ok).1
+        (cOChk_parts w_cO0_ok).2.1 (cond_zero hc.1)⟩),
+       fun _ ⟨_, hc, _⟩ => (cO_owners_ok h hs hA hc.1 hc.2.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
+        (cOChk_parts w_cO0_ok).2.2.1 (cOChk_parts w_cO0_ok).2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
+        (cond_load hc.1)))), trivial⟩
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO1 ⟨trivial, trivial, trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO1_ok).1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO1_ok).2.2.1
-        (cOChk_parts w_cO1_ok).2.2.2.1 (cond_zero hc.1)⟩)),
-       fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO1_ok).2.1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
-        (cOChk_parts w_cO1_ok).2.2.2.2.1 (cOChk_parts w_cO1_ok).2.2.2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
-        (cond_load hc.1))))), trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO1_ok).1
+        (cOChk_parts w_cO1_ok).2.1 (cond_zero hc.1)⟩),
+       fun _ ⟨_, hc, _⟩ => (cO_owners_ok h hs hA hc.1 hc.2.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
+        (cOChk_parts w_cO1_ok).2.2.1 (cOChk_parts w_cO1_ok).2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
+        (cond_load hc.1)))), trivial⟩
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO2 ⟨trivial, trivial, trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO2_ok).1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO2_ok).2.2.1
-        (cOChk_parts w_cO2_ok).2.2.2.1 (cond_zero hc.1)⟩)),
-       fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOChk_parts w_cO2_ok).2.1) (by decide)
-        hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
-        (cOChk_parts w_cO2_ok).2.2.2.2.1 (cOChk_parts w_cO2_ok).2.2.2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
-        (cond_load hc.1))))), trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cS_edge h hS hs hA hm hpc (cOChk_parts w_cO2_ok).1
+        (cOChk_parts w_cO2_ok).2.1 (cond_zero hc.1)⟩),
+       fun _ ⟨_, hc, _⟩ => (cO_owners_ok h hs hA hc.1 hc.2.1).elim,
+       fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
+        (cOChk_parts w_cO2_ok).2.2.1 (cOChk_parts w_cO2_ok).2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
+        (cond_load hc.1)))), trivial⟩
 
 end
 

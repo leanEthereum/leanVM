@@ -5,6 +5,7 @@ import ProverAsm.Bus.X64.Balance.Forms.Step
 import ProverAsm.Commit.X64.Absorb.Div
 import ProverAsm.Bus.X64.LayoutTables.Kit
 import ProverAsm.Bus.X64.Balance.Stops
+import ProverAsm.Bus.X64.Balance.Decompose.Kappa
 
 /-!
 # `prove_balance`'s blocks loop: an owned block
@@ -17,7 +18,8 @@ owner a `Some` (`owner_some`), its index within the offsets.
 `cOw s`'s walk reaches `cOf s` under `σF s` (`cOf_edge`): ghost 133 the entry's column's address, 97 the block's
 offset's, 98 the table (region 9's word at `cOw s`). The new regions: 9 the column's 8 bytes, inputs; 10 the offset,
 8 bytes of the layout's offsets, a block the code allocated (`Held`), so born. `POw s b` becomes `POf s b`: ghost 98
-the owner's table. `cOw_walk`: `cOw s`'s walk, a panic (too many bits) or `cOf s`.
+the owner's table. `cOw_walk`: `cOw s`'s walk to `cOf s`; its panic (the selector's bits' bytes past `isize`) is never
+reached, as `μ - κ ≤ 64` (`cOw_sel_ok`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -27,6 +29,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Model.Bus.Balance LeanVM.Protocol.Verifier LeanVM.Parameters LeanVM.Prover
 open ProverAsm.Bus.X64.LayoutTables (and15_toNat load_of_bytes)
+open ProverAsm.Commit.X64 (word_of_bytes)
 open ProverX64V3Clmul.Bus.LeafProveBalance
 
 @[expose] public section
@@ -365,35 +368,69 @@ theorem cOf_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
 
 omit [Host] in
 /-- `cOw s`'s walk's check, by part. -/
-theorem cOwChk_parts {s : Nat} {S0 S1 : SState} (h : cOwChk s S0 S1 = true) :
-    Forms.stopChk S0 = true ∧ edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO = true ∧
+theorem cOwChk_parts {s : Nat} {S1 : SState} (h : cOwChk s S1 = true) :
+    edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO = true ∧
       ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s)) = true := by
   simp only [cOwChk, Bool.and_eq_true] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
+  exact ⟨h.1, h.2⟩
 
-/-- **`cOw s`'s walk**: a panic's stop (the selector's bits' bytes past `isize`), or `cOf s` (`POf s b`). -/
+/-- **`cOw s`'s panic is never reached**: the selector's bit count `μ - κ` (`selN`) is at most `64`, as `κ ≤ μ`
+(`kappa_le_lay`) and `μ ≤ 64` (`push_mu_le`), far below the bound past which its bytes overflow `isize`. -/
+theorem cOw_sel_ok (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st)
+    (hc : ((SBool.cmp .ult .W64 selN (.lit 384307168202282325)).not.and
+      (SBool.cmp .eq .W64 selN (.lit 384307168202282325)).not).eval ((cOw s).envAt k g st.data) = true) : False := by
+  have hg := cond_gt hc
+  obtain ⟨-, hin, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hof⟩ := hA.p
+  obtain ⟨⟨hb, -, h85, -⟩, -⟩ := hof
+  obtain ⟨-, -, h56, -, hzl, -, -, -, hsd, -⟩ := hDS
+  have h85' : g 85 = off (sideBlocks m0 s).1 (40 * b) := by rw [h85, (hsd s hs).1]
+  obtain ⟨-, h24, -⟩ := (side_blocks h hs hin).2 b hb
+  have hk := hA.m.known ⟨8, 24, 8, .var 93⟩ (List.mem_append_right _ (by simp [blkW]))
+  have hb8 : ((cOw s).envAt k g st.data).base 8 = g 85 :=
+    Env.base_eq (by show ((cOw s).regions g)[8]? = _; rw [Cut.regions_get]; rfl)
+  rw [hb8, h85'] at hk
+  have w1 := word_of_usizeAt h24
+  have w2 := word_of_bytes (d := st.data.dmem) (a := off (off (sideBlocks m0 s).1 (40 * b)) 24) (x := g 93)
+    fun i hi => by rw [off_off]; exact hk i hi
+  rw [w2] at w1
+  have h93 : (g 93).toNat = ((sideBlks a s)[b]'hb).kappa := by
+    rw [w1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h24.1]
+  have hL := pre_bounded h
+  have hκ := kappa_le_lay hL hs hb
+  rw [sideLay_mu hL hs] at hκ
+  have hμ := push_mu_le hL
+  have hle : (g 93).toNat ≤ (g 56).toNat := by rw [h93, h56, hzl]; exact hκ
+  have hsub : (selN.eval ((cOw s).envAt k g st.data)).toNat = (g 56).toNat - (g 93).toNat := by
+    show (BinOp.apply .sub .W64 (g 56) (g 93)).toNat = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    exact BitVec.toNat_sub_of_le (BitVec.le_def.mpr hle)
+  have hN : ((Sym.lit 384307168202282325).eval ((cOw s).envAt k g st.data)).toNat = 384307168202282325 := by
+    show (BitVec.ofNat 64 384307168202282325).toNat = _
+    rw [BitVec.toNat_ofNat]
+  rw [hsub, hN, h56, hzl] at hg
+  omega
+
+/-- **`cOw s`'s walk**: `cOf s` (`POf s b`). Its panic is never reached (`cOw_sel_ok`). -/
 theorem cOw_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a s b) g st) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw0 ⟨trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw0_ok).1)
-        (by decide) hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw0_ok).2.1
-        (cOwChk_parts w_cOw0_ok).2.2⟩), trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw0_ok).1
+        (cOwChk_parts w_cOw0_ok).2⟩, trivial⟩
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw1 ⟨trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw1_ok).1)
-        (by decide) hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw1_ok).2.1
-        (cOwChk_parts w_cOw1_ok).2.2⟩), trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw1_ok).1
+        (cOwChk_parts w_cOw1_ok).2⟩, trivial⟩
   · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw2 ⟨trivial, trivial, trivial⟩
-      ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using (cOwChk_parts w_cOw2_ok).1)
-        (by decide) hpc).mono fun _ h => .inl h,
-       fun _ ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw2_ok).2.1
-        (cOwChk_parts w_cOw2_ok).2.2⟩), trivial⟩
-
+      ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
+       fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw2_ok).1
+        (cOwChk_parts w_cOw2_ok).2⟩, trivial⟩
 end
 
 end

@@ -55,17 +55,16 @@ def σO (s : Nat) : List (Nat × Sym) :=
   [(85, sv s 57), (81, .lit 0), (82, .lit 8), (83, .lit 0), (84, .lit 0), (88, .load 7 (24 * s + 8) 8),
     (89, .load 7 (24 * s + 16) 8), (90, .load 7 (24 * s + 8) 8), (140, .label ".LCPI332_6")]
 
-/-- `cO s`'s walk: two panics (`S0`, `S2`), the side's end (`S1`), the first block (`S3`). -/
-def cOChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
-  Forms.stopChk S0 && Forms.stopChk S2 &&
+/-- `cO s`'s walk: the side's end (`S1`), the first block (`S3`); its two panics are never reached. -/
+def cOChk (s : Nat) (S1 S3 : SState) : Bool :=
   edgeOk2 [] (cO s) (cS s) 7 S1 limO && ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) &&
   edgeOk2 (σO s) (cO s) (cBk0 s) 7 S3 limO && ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s))
 
-theorem w_cO0_ok : cOChk 0 w_cO0.S0 w_cO0.S1 w_cO0.S2 w_cO0.S3 = true := by decide +kernel
+theorem w_cO0_ok : cOChk 0 w_cO0.S1 w_cO0.S3 = true := by decide +kernel
 
-theorem w_cO1_ok : cOChk 1 w_cO1.S0 w_cO1.S1 w_cO1.S2 w_cO1.S3 = true := by decide +kernel
+theorem w_cO1_ok : cOChk 1 w_cO1.S1 w_cO1.S3 = true := by decide +kernel
 
-theorem w_cO2_ok : cOChk 2 w_cO2.S0 w_cO2.S1 w_cO2.S2 w_cO2.S3 = true := by decide +kernel
+theorem w_cO2_ok : cOChk 2 w_cO2.S1 w_cO2.S3 = true := by decide +kernel
 
 sym_walk w_cH0 := run code jumpTargets cutsB (cH 0).i (cH 0).S
 
@@ -92,13 +91,6 @@ theorem w_cBk0_H : cBkHChk 0 w_cBk0.S0 = true := by decide +kernel
 theorem w_cBk1_H : cBkHChk 1 w_cBk1.S0 = true := by decide +kernel
 
 theorem w_cBk2_H : cBkHChk 2 w_cBk2.S0 = true := by decide +kernel
-
-/-- `cBk s`'s walk's panic (`S3`): the index past the layout's offsets. -/
-theorem w_cBk0_P : Forms.stopChk w_cBk0.S3 = true := by decide +kernel
-
-theorem w_cBk1_P : Forms.stopChk w_cBk1.S3 = true := by decide +kernel
-
-theorem w_cBk2_P : Forms.stopChk w_cBk2.S3 = true := by decide +kernel
 
 /-- A framework block's first coordinate: ghost 85 region 8's base, 94 the coordinates' buffer, 95 their end. -/
 def σBK : List (Nat × Sym) :=
@@ -128,17 +120,17 @@ def σN : List (Nat × Sym) :=
   [(85, addS (.lit 40) (.var 85)), (81, addS (.var 81) (.lit 1)),
     (90, addS (.var 88) (mulS (addS (addS (.var 81) (.lit 1)) (mulS (addS (.var 81) (.lit 1)) (.lit 2))) (.lit 8)))]
 
-/-- `cH s`'s walk's panic (`S3`, the next index past `owners[s]`) and its next block (`S4`, an edge to `cBk0 s` under
-`σN`). -/
-def cHNChk (s : Nat) (S3 S4 : SState) : Bool :=
-  Forms.stopChk S3 && edgeOk2 σN (cH s) (cBk0 s) 8 S4 limO &&
+/-- `cH s`'s walk's next block (`S4`, an edge to `cBk0 s` under `σN`); its panic (the next index past `owners[s]`) is
+never reached. -/
+def cHNChk (s : Nat) (S4 : SState) : Bool :=
+  edgeOk2 σN (cH s) (cBk0 s) 8 S4 limO &&
     ((cH s).dirty ++ limO).all (covered σN [] (cH s) (cBk0 s))
 
-theorem w_cH0_N : cHNChk 0 w_cH0.S3 w_cH0.S4 = true := by decide +kernel
+theorem w_cH0_N : cHNChk 0 w_cH0.S4 = true := by decide +kernel
 
-theorem w_cH1_N : cHNChk 1 w_cH1.S3 w_cH1.S4 = true := by decide +kernel
+theorem w_cH1_N : cHNChk 1 w_cH1.S4 = true := by decide +kernel
 
-theorem w_cH2_N : cHNChk 2 w_cH2.S3 w_cH2.S4 = true := by decide +kernel
+theorem w_cH2_N : cHNChk 2 w_cH2.S4 = true := by decide +kernel
 
 /-- `cH s`'s walk's leaf at the blocks' end with no jobs and none allocated (`S0`): the side's end, an edge that
 drops region 7. -/
@@ -188,16 +180,16 @@ sym_walk w_cOw2 := run code jumpTargets cutsB (cOw 2).i (cOw 2).S
 /-- The owner entry's column's address (ghost 133), the block's offset's (97), the table (98). -/
 def σF (s : Nat) : List (Nat × Sym) := [(133, addS (.var 132) (.lit 8)), (97, offAddr s), (98, .load 9 0 8)]
 
-/-- `cOw s`'s walk: the panic at too many bits (`S0`), `cOf s` (`S1`, regions 9 and 10 new). -/
-def cOwChk (s : Nat) (S0 S1 : SState) : Bool :=
-  Forms.stopChk S0 && edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO &&
+/-- `cOw s`'s walk: `cOf s` (`S1`, regions 9 and 10 new); its panic at too many bits is never reached. -/
+def cOwChk (s : Nat) (S1 : SState) : Bool :=
+  edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO &&
     ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s))
 
-theorem w_cOw0_ok : cOwChk 0 w_cOw0.S0 w_cOw0.S1 = true := by decide +kernel
+theorem w_cOw0_ok : cOwChk 0 w_cOw0.S1 = true := by decide +kernel
 
-theorem w_cOw1_ok : cOwChk 1 w_cOw1.S0 w_cOw1.S1 = true := by decide +kernel
+theorem w_cOw1_ok : cOwChk 1 w_cOw1.S1 = true := by decide +kernel
 
-theorem w_cOw2_ok : cOwChk 2 w_cOw2.S0 w_cOw2.S1 = true := by decide +kernel
+theorem w_cOw2_ok : cOwChk 2 w_cOw2.S1 = true := by decide +kernel
 
 sym_walk w_cOf0 := run code jumpTargets cutsB (cOf 0).i (cOf 0).S
 

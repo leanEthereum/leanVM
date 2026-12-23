@@ -8,9 +8,11 @@ import ProverAsm.Bus.X64.Balance.Stops
 /-!
 # `prove_balance`'s jobs loop: a job's column and `mle_eval_par`
 
-At job `j` (`cJb s`) the code reads its column and `κ` (region 7), panics when `κ` is past `μ` or the column past
-`cols`' length, and else reaches the column's slice (`cJc s`, region 8, 16 bytes of the inputs: `cols[col]`'s
-buffer and length), `cJc_edge`. `cJb_walk` bundles the three leaves.
+At job `j` (`cJb s`) the code reads its column and `κ` (region 7) and reaches the column's slice (`cJc s`, region 8,
+16 bytes of the inputs: `cols[col]`'s buffer and length), `cJc_edge`. Its panics, `κ` past `μ` or the column past
+`cols`' length, are never reached (`cJb_job`): a job comes from a block with no owner, a framework block
+(`owner_none_fw`), whose columns are the framework's five (`fw_cols`) and whose `κ` is within `μ` (`kappa_le_mu`), so
+every job is (`sideJobs_ok`). `cJb_walk` bundles the leaves.
 
 `cJc s`'s walk is one call, `mle_eval_par` of the column at `ζ`'s first `κ` scalars, its value at `1248`
 (`cJm s`). `cJc_walk` takes that call as the hypothesis `hmle`, stated on the call's leaf: from it the code returns
@@ -34,6 +36,82 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 /-- Job `j` of side `s` on the claims `cs0`: its column and `κ`. -/
 def jobOf (a : BalanceArgs) (r : List E × E × List E) (s : Nat) (cs0 : List ColumnClaim) (j : Nat) : Nat × Nat :=
   (sideJobs a r s cs0).getD j (0, 0)
+
+/-- **A block with no owner is a framework block**: on the push or the pull side, one of the first three. -/
+theorem owner_none_fw {a : BalanceArgs} {s b : Nat} (hs : s < 3) (hb : b < (sideBlks a s).length)
+    (hn : (sideOwners a s).getD b none = none) : s < 2 ∧ b < 3 := by
+  have hbo : b < (sideOwners a s).length := (sideOwners_len a hs).symm ▸ hb
+  rcases Nat.lt_or_ge s 2 with h2 | h2
+  · refine ⟨h2, Nat.lt_of_not_le fun h3 => ?_⟩
+    obtain ⟨bbs, e⟩ : ∃ bbs, sideOwners a s = ownersOf 3 bbs := by
+      obtain rfl | rfl : s = 0 ∨ s = 1 := by omega
+      exacts [⟨_, rfl⟩, ⟨_, rfl⟩]
+    rw [e] at hn hbo
+    simp only [ownersOf, List.length_append, List.length_replicate, List.length_map] at hbo
+    obtain ⟨c, rfl⟩ : ∃ c, b = c + 3 := ⟨b - 3, by omega⟩
+    have hc : c < bbs.length := by omega
+    simp [ownersOf, List.getD_eq_getElem?_getD, hc] at hn
+  · obtain rfl : s = 2 := by omega
+    exact absurd hn (count_owned hbo)
+
+/-- **A framework block's columns** are the framework's five (`memory0` to `bytecodeFinalCounters`). -/
+theorem fw_cols {a : BalanceArgs} {s b : Nat} (hs : s < 2) (hb3 : b < 3) (hb : b < (sideBlks a s).length) :
+    ∀ c ∈ ((sideBlks a s)[b]'hb).coords, ∀ i, (c = .col i ∨ ∃ k, c = .scaled i k) → i < 5 := by
+  intro c hc i hi
+  obtain rfl | rfl : s = 0 ∨ s = 1 := by omega
+  all_goals
+    interval_cases b <;>
+    rcases hi with rfl | ⟨k, rfl⟩ <;>
+    simp [sideBlks, push, pull, sidesOf, frameworkPush, frameworkPull, bytecodeBlock, Block.full, memory0, memory1,
+      memory2, memoryFinalCounters, bytecodeFinalCounters] at hc <;>
+    omega
+
+/-- **The jobs a block's coordinates add** satisfy `P` when each `Col` or `Scaled` coordinate's column at the block's
+`κ` does. -/
+theorem foldl_coordJob {P : Nat × Nat → Prop} {cl : List ColumnClaim} {pt : List E} {κ : Nat} :
+    ∀ (cs : List Coord) (js : List (Nat × Nat)), (∀ x ∈ js, P x) →
+      (∀ c ∈ cs, ∀ i, (c = .col i ∨ ∃ k, c = .scaled i k) → P (i, κ)) →
+      ∀ x ∈ cs.foldl (coordJob cl pt κ) js, P x
+  | [], _, hj, _ => hj
+  | c :: cs, js, hj, hc => by
+    refine foldl_coordJob cs _ ?_ fun c' hc' => hc c' (List.mem_cons_of_mem _ hc')
+    have hadd : ∀ i, (c = .col i ∨ ∃ k, c = .scaled i k) →
+        ∀ x ∈ (if !knownClaim cl i pt && !js.contains (i, κ) then js ++ [(i, κ)] else js), P x := by
+      intro i hi x hx
+      split at hx
+      · rcases List.mem_append.mp hx with hx | hx
+        · exact hj x hx
+        · rw [List.mem_singleton] at hx
+          subst hx
+          exact hc c List.mem_cons_self i hi
+      · exact hj x hx
+    cases c with
+    | col i => exact hadd i (.inl rfl)
+    | scaled i k => exact hadd i (.inr ⟨k, rfl⟩)
+    | const _ => exact hj
+    | prod _ _ _ => exact hj
+    | index => exact hj
+    | publicCol _ => exact hj
+    | sum _ => exact hj
+
+/-- **The first `b` blocks' jobs**: each a framework column, at a `κ` within the side's `μ`. -/
+theorem blocksRun_jobs {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {cs0 : List ColumnClaim} (hs : s < 3) :
+    ∀ b ≤ (sideBlks a s).length, ∀ x ∈ (blocksRun a r s cs0 b).2, x.1 < 5 ∧ x.2 ≤ (sideLay a s).mu
+  | 0, _ => by simp [blocksRun]
+  | b + 1, hb => by
+    rw [blocksRun_succ (by omega)]
+    unfold decomposeStep
+    split
+    · exact blocksRun_jobs hs b (by omega)
+    · rename_i hn
+      obtain ⟨hs2, hb3⟩ := owner_none_fw hs (by omega) hn
+      exact foldl_coordJob _ _ (blocksRun_jobs hs b (by omega))
+        fun c hc i hi => ⟨fw_cols hs2 hb3 (by omega) c hc i hi, kappa_le_mu hs2 (by omega)⟩
+
+/-- **Side `s`'s jobs**: each a framework column, at a `κ` within the side's `μ`. -/
+theorem sideJobs_ok {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {cs0 : List ColumnClaim} (hs : s < 3)
+    {x : Nat × Nat} (hx : x ∈ sideJobs a r s cs0) : x.1 < 5 ∧ x.2 ≤ (sideLay a s).mu :=
+  blocksRun_jobs hs _ (Nat.le_refl _) x hx
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
@@ -104,6 +182,39 @@ theorem RgOk.fresh {B : Cut2} {r : Nat} {d : DataMem} {x : BitVec 64} {n : Nat}
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, fun hb => h.2.2.2.2.1 (by simpa using hb),
     fun hb => h.2.2.2.2.2 (by simpa using hb)⟩
 
+/-- **`cols`' length** is the third stack argument's (ghost 25). -/
+theorem cols_len (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} (hag : ArgsG g m0) :
+    (g 25).toNat = a.cols.length := by
+  obtain ⟨-, -, -, -, -, -, -, hia, -⟩ := id h
+  have hlt : a.cols.length < 2 ^ 64 := by
+    have := hia.2.2.2.2.2.2.1.1
+    unfold NoWrap at this
+    omega
+  rw [args_ofNat h hag (k := 2) (by decide), ← hia.2.2.2.2.2.2.2.1, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (hia.2.2.2.2.2.2.2.1 ▸ hlt)]
+
+/-- **Job `j` at `cJb s`**: its column (region 7's word at `0`) within `cols`, its `κ` (at `8`) within `μ` (ghost 56):
+`sideJobs_ok`, and `cols` holds at least the framework's five columns. -/
+theorem cJb_job (h : BalancePre rt S σ0 T pool wp cell sc a m0) {s j : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s j) g st) :
+    (((cJb s).envAt k g st.data).load 7 0 8).toNat < (g 25).toNat ∧
+      (((cJb s).envAt k g st.data).load 7 8 8).toNat ≤ (g 56).toNat := by
+  obtain ⟨-, -, hag, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, cs0, hq⟩ :=
+    hA.p
+  obtain ⟨-, hj, -, hJ, h143, hmu, -⟩ := hq
+  obtain ⟨-, -, h56, -⟩ := hDS
+  have hb7 : ((cJb s).envAt k g st.data).base 7 = off (g 82) (16 * j) :=
+    (cut_base (c := cJb s) (j := 143) (n := 16) rfl).trans h143
+  obtain ⟨l0, l8⟩ := job_loads hJ hj hb7 rfl
+  have hx := sideJobs_ok hs (List.getElem_mem hj)
+  have h5 : 5 ≤ a.cols.length := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h5, -⟩ := h
+    exact h5
+  have hz : zeta.length = (sideLay a s).mu := hmu
+  rw [l0, l8, cols_len h hag, h56, hz]
+  exact ⟨by omega, hx.2⟩
+
 /-- **Job `j`'s column**: from `cJb s`, `κ` within `μ` and the column within `cols`, to `cJc s` under `σJc`, region 8
 the column's slice; `PJb s j` to `PJc s j`. -/
 theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s j : Nat} (hs : s < 3)
@@ -133,14 +244,7 @@ theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hin : InputsKept a m0 st.data.dmem := hA.p.2.1
   have hin' : InputsKept a m0 st'.data.dmem := by rw [hdm]; exact hin
   -- the column within `cols`: `cols`' length the third stack argument's
-  have h25 : (g 25).toNat = a.cols.length := by
-    obtain ⟨-, -, -, -, -, -, -, hia, -⟩ := id h
-    have hlt : a.cols.length < 2 ^ 64 := by
-      have := hia.2.2.2.2.2.2.1.1
-      unfold NoWrap at this
-      omega
-    rw [args_ofNat h hag (k := 2) (by decide), ← hia.2.2.2.2.2.2.2.1, BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt (hia.2.2.2.2.2.2.2.1 ▸ hlt)]
+  have h25 : (g 25).toNat = a.cols.length := cols_len h hag
   have hc : (env.load 7 0 8).toNat < a.cols.length := h25 ▸ cond_lt hcol
   have e148 : g' 148 = off (BitVec.ofNat 64 (stackArg m0 2)) (16 * (env.load 7 0 8).toNat) := by
     rw [g148, args_ofNat h hag (k := 1) (by decide), shl4 rfl]
@@ -219,12 +323,12 @@ theorem cJc_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   rw [hjob, ← l8, ← hDS.2.2.1]
   exact hk
 
-/-- **`cJb s`'s walk**: a panic's stop (`κ` past `μ`, the column past `cols`) or the column's slice (`cJc s`,
-`PJc s j`). -/
+/-- **`cJb s`'s walk**: the column's slice (`cJc s`, `PJc s j`). Its panics (`κ` past `μ`, the column past `cols`)
+are never reached (`cJb_job`). -/
 theorem cJb_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s j : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a s j) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJc s) (PJc rt S σ0 m0 a s j) g st) st := by
   have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJb s).i (cJb s).S = some
       [⟨[((SBool.cmp .ult .W64 (.load 7 8 8) (.var 56)).not.and (SBool.cmp .eq .W64 (.load 7 8 8) (.var 56)).not,
@@ -235,17 +339,12 @@ theorem cJb_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
        ⟨[((SBool.cmp .ult .W64 (.load 7 0 8) (.var 25)).not, false),
           ((SBool.cmp .ult .W64 (.load 7 8 8) (.var 56)).not.and (SBool.cmp .eq .W64 (.load 7 8 8) (.var 56)).not,
             false)], S1, .at 5264⟩] →
-      cJbChk s S0 S1 = true → Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      cJbChk s S1 = true → Eventually (step1 Host.exe) (fun st =>
         ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cJc s) (PJc rt S σ0 m0 a s j) g st) st :=
-    fun hw hc => by
-      simp only [cJbChk, Bool.and_eq_true] at hc
-      obtain ⟨⟨c0', c1⟩, cE⟩ := hc
-      exact At2.walk hp hA hw ⟨trivial, trivial, trivial, trivial⟩
-        ⟨fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using c0') (by decide) hpc).mono
-          fun _ h => .inl h,
-         fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using c1) (by decide) hpc).mono
-          fun _ h => .inl h,
-         fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨_, cJc_edge h hS hs hA hm hpc cE hc.1 hc.2.1⟩), trivial⟩
+    fun hw cE => At2.walk hp hA hw ⟨trivial, trivial, trivial, trivial⟩
+      ⟨fun _ ⟨_, hc, _⟩ => absurd (cond_gt hc.1) (Nat.not_lt.mpr (cJb_job h hs hA).2),
+       fun _ ⟨_, hc, _⟩ => absurd (cond_ge hc.1) (Nat.not_le.mpr (cJb_job h hs hA).1),
+       fun _ ⟨hm, hc, hpc⟩ => .done _ ⟨_, cJc_edge h hS hs hA hm hpc cE hc.1 hc.2.1⟩, trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · exact go w_cJb0 w_cJb0_ok
   · exact go w_cJb1 w_cJb1_ok

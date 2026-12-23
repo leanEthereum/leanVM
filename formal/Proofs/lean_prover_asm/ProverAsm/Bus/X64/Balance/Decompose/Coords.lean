@@ -20,8 +20,8 @@ not wrapping and in every memory that keeps the inputs, ghost 94 coordinate `i`'
 `PK s b 0`. Region 8, the first coordinate's tag, is inputs.
 
 `cBk_walk`: `cBk s`'s walk, its five leaves: the blocks loop's head at a `None` block with no coordinates
-(`cH_skip`), `cKc s` never (`cKc_none`), the coordinates loop (`cK_edge`), a panic (the index past the layout's
-offsets) and an owned block (`cOw_edge`).
+(`cH_skip`), `cKc s` never (`cKc_none`), the coordinates loop (`cK_edge`), a panic never reached (the index past
+the layout's offsets, `cBk_off_ok`) and an owned block (`cOw_edge`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Decompose
@@ -266,12 +266,28 @@ theorem cond_lt [Kraken.Labels] {env : Env} {x y : Sym}
   rw [low_W64, low_W64, Bool.not_eq_false'] at h
   exact BitVec.lt_def.mp (BitVec.ult_iff_lt.mp h)
 
-/-- **`cBk s`'s walk**: a panic's stop (the index past the layout's offsets), the blocks loop's head (`PH s b`, a
-`None` block with no coordinates), the coordinates loop (`PK s b 0`) or an owned block (`POw s b`). -/
+/-- **`cBk s`'s panic is never reached**: block `b` is within the layout's offsets, one per block. -/
+theorem cBk_off_ok {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st)
+    (hc : (SBool.cmp .ult .W64 (.var 81) (.var (44 + 4 * s))).not.eval ((cBk s).envAt k g st.data) = true) :
+    False := by
+  obtain ⟨-, -, -, σ, -, -, w, beta, zeta, sp, bytes, -, hDS, -, fs, cs, -, -, L, -, -, -, -, -, -, -, hbf⟩ := hA.p
+  obtain ⟨hb, h81, -⟩ := hbf
+  obtain ⟨-, -, -, -, -, -, -, -, hsd, -⟩ := hDS
+  obtain ⟨-, -, -, -, -, -, -, -, h44, -⟩ := hsd s hs
+  have hge : (g (44 + 4 * s)).toNat ≤ (g 81).toNat := cond_ge hc
+  have hl : (sideLay a s).offsets.length = (sideBlks a s).length := sideLay_offsets a hs
+  rw [h44, h81] at hge
+  exact absurd (Nat.lt_of_lt_of_le hb (hl ▸ hge)) (Nat.lt_irrefl b)
+
+/-- **`cBk s`'s walk**: the blocks loop's head (`PH s b`, a `None` block with no coordinates), the coordinates loop
+(`PK s b 0`) or an owned block (`POw s b`). Its panic (the index past the layout's offsets) is never reached
+(`cBk_off_ok`). -/
 theorem cBk_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s b : Nat}
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a s b) g st) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st) ∨
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a s b 0) g st) ∨
       ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st) st := by
@@ -283,26 +299,24 @@ theorem cBk_walk (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
           (.cmp .eq .W64 (.bin .and .W64 (.var 92) (.var 92)) (.lit 0), false), (tagZ, true)], S2, .at 4950⟩,
        ⟨[((SBool.cmp .ult .W64 (.var 81) (.var (44 + 4 * s))).not, true), (tagZ, false)], S3, .at 5375⟩,
        ⟨[((SBool.cmp .ult .W64 (.var 81) (.var (44 + 4 * s))).not, false), (tagZ, false)], S3, .at 4892⟩] →
-      cBkHChk s S0 = true → quietChk σBK (cBk s) (cK s) 8 S2 = true → Forms.stopChk S3 = true →
-      quietChk σW (cBk s) (cOw s) 9 S3 = true → Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      cBkHChk s S0 = true → quietChk σBK (cBk s) (cK s) 8 S2 = true →
+      quietChk σW (cBk s) (cOw s) 9 S3 = true → Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a s b) g st) ∨
       (∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a s b 0) g st) ∨
       ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a s b) g st) st :=
-    fun hw cH0 cK0 cP cW =>
+    fun hw cH0 cK0 cW =>
       At2.walk hp hA hw ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-        ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cH_skip h hS hs hA hm hpc cH0 (cond_zero hc.1) hc.2.1⟩)),
+        ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cH_skip h hS hs hA hm hpc cH0 (cond_zero hc.1) hc.2.1⟩),
          fun _ ⟨_, hc, _⟩ => (cKc_none h hs hA hc.1 hc.2.2.1).elim,
-         fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨_, cK_edge h hS hs hA hm hpc cK0 hc.2.2.1
-          (cond_nz hc.2.1) hc.1⟩))),
-         fun _ ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm (by simpa [stopChk] using cP) (by decide) hpc).mono
-          fun _ h => .inl h,
-         fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨_, cOw_edge h hS hs hA hm hpc cW hc.2.1
-          (cond_lt hc.1)⟩))), trivial⟩
+         fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨_, cK_edge h hS hs hA hm hpc cK0 hc.2.2.1
+          (cond_nz hc.2.1) hc.1⟩)),
+         fun _ ⟨_, hc, _⟩ => (cBk_off_ok hs hA hc.1).elim,
+         fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨_, cOw_edge h hS hs hA hm hpc cW hc.2.1
+          (cond_lt hc.1)⟩)), trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
-  · exact go w_cBk0 w_cBk0_H w_cBk0_K w_cBk0_P w_cBk0_W
-  · exact go w_cBk1 w_cBk1_H w_cBk1_K w_cBk1_P w_cBk1_W
-  · exact go w_cBk2 w_cBk2_H w_cBk2_K w_cBk2_P w_cBk2_W
-
+  · exact go w_cBk0 w_cBk0_H w_cBk0_K w_cBk0_W
+  · exact go w_cBk1 w_cBk1_H w_cBk1_K w_cBk1_W
+  · exact go w_cBk2 w_cBk2_H w_cBk2_K w_cBk2_W
 end
 
 end
