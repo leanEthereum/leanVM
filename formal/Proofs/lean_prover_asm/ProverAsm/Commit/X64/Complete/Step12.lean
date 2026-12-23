@@ -30,10 +30,11 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {c : Call}
 
-/-- **After the climb**: the unit's division, to `c15` or a panic. -/
-theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+/-- **After the climb**: the unit's division, to `c15` or a panic, under any step relation that takes the
+steps within `complete`'s accesses. -/
+theorem c12_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st := by
   obtain ⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩ := hA.p
   obtain ⟨h, hN, hh, -, -⟩ := hp.shape
@@ -83,7 +84,7 @@ theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
   have hnext : ∀ {Sy : SState} {s : MachineState}, Match (c12.envAt k g1 st.data) Sy s.data →
       s.pc = Host.addrOf (k + c15.i) → edgeOkF 18 σ12 c12 c15 2 Sy limF = true →
       writesWithin Sy limF = true → (g 24).toNat < c.ups.length →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      Eventually tr (fun s => AtStop s ∨
         ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') s := by
     intro Sy s hm hpc hok hw hlt
     have hs := hp.frame_leaf hA1 rfl hm hw
@@ -197,8 +198,9 @@ theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
       by rw [e21, e22, e20, e23]; exact hp.mem_tr hN hM hs, by rw [e21, e22, e20, e23]; exact PreC.fr_tr hF hs⟩,
       by rw [g31, e24], by rw [g32, e24], by rw [g33, e22, e23], by rw [g40, g33, g31],
       by rw [g41, g33, g31], g34, by rw [g35, e24], by rw [g36, e24]⟩
-  refine At2.walk hk hA1 (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hk hA1.wf w12_noRet.1 w12P hpc hm).mono
+  have hin := hp.cut_in2 hA1 rfl (by decide)
+  refine At2.walkR hlift hk hA1 hin (cuts := cuts) (jt := jumpTable code) w12 ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA1.wf w12_noRet.1 w12P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
       fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `divl`: `x < 2^32`
@@ -217,12 +219,14 @@ theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     have hrdx : d.regs.get64 .rdx = BitVec.ofNat 64 0 := hm.regs .rdx _ r2
     have hrsi : d.regs.get64 .rsi = BitVec.ofNat 64 u := (hm.regs .rsi _ r3).trans hunit
     obtain ⟨hq, hr⟩ := div32_apply x u h32 (by omega)
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rsi) (i := 40) (j := 41) (placed_infix hk code107) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .rsi) (i := 40) (j := 41)
+      (placed_infix hk code107) hm
       (by rw [hrdx]; rfl) (by rw [hrsi]; exact low32_ne (by omega) hu0)
       (by show g1 40 = _; rw [hrax, hrsi, hq]; exact e40) (by show g1 41 = _; rw [hrax, hrsi, hr]; exact e41))
       fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hk wD32 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hk hA1.wf w12_noRet.2.1 wD32P hpc' hm').mono
+    refine walk_thenR hlift hk wD32 hA1.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
+      ⟨fun s'' ⟨hm', _, hpc'⟩ =>
+        (panic_walkR hlift hk hA1.wf w12_noRet.2.1 wD32P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR
         fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD32_ok eD32_ww ?_, trivial⟩
     have hb : (!(CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8))) = false := hc'.1
@@ -238,19 +242,28 @@ theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st 
     have hrdx : d.regs.get64 .rdx = BitVec.ofNat 64 0 := hm.regs .rdx _ r2
     have hrsi : d.regs.get64 .rsi = BitVec.ofNat 64 u := (hm.regs .rsi _ r3).trans hunit
     obtain ⟨hq, hr⟩ := div64_apply x u hx (by omega)
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rsi) (i := 40) (j := 41) (placed_infix hk code98) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .rsi) (i := 40) (j := 41)
+      (placed_infix hk code98) hm
       (by rw [hrdx]; rfl) (by rw [hrsi]; exact ofNat_ne (by omega) hu0)
       (by show g1 40 = _; rw [hrax, hrsi, hq]; exact e40) (by show g1 41 = _; rw [hrax, hrsi, hr]; exact e41))
       fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hk wD64 hA1.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
+    refine walk_thenR hlift hk wD64 hA1.wf ⟨trivial, trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => hnext hm' hpc' eD64_ok eD64_ww ?_,
-        fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hk hA1.wf w12_noRet.2.2 wD64P hpc' hm').mono
+        fun s'' ⟨hm', _, hpc'⟩ =>
+          (panic_walkR hlift hk hA1.wf w12_noRet.2.2 wD64P hpc' hm' (hin.rd _ _) (hin.wr _ _)).monoR
           fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         trivial⟩
     have hb : CmpOp.apply .ult .W64 (g1 24) ((c12.envAt k g1 st.data).load 1 280 8) = true := hc'.1
     rw [l280, ult_toNat, e 24 (by decide) (by decide), BitVec.toNat_ofNat] at hb
     simp only [decide_eq_true_eq] at hb
     omega
+
+/-- **After the climb** (`c12_stepR`). -/
+theorem c12_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g st) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g' s ∧ Keep g g') st :=
+  c12_stepR lift_step1 hk hp hA
 
 end
 

@@ -24,10 +24,11 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {c : Call}
 
-/-- **After a level of the climb**: the next level, one fewer left, or the climb's end. -/
-theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
-    Eventually (step1 Host.exe) (fun s =>
+/-- **After a level of the climb**: the next level, one fewer left, or the climb's end, under any step relation
+that takes the steps within `complete`'s accesses. -/
+theorem c10r_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
+    Eventually tr (fun s =>
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st := by
   obtain ⟨t, ⟨hdf, h42, fuel, stc, hG, h23, h24, htH, hM, hF⟩, hL, h27, h29, h29p⟩ := hA.p
@@ -42,7 +43,8 @@ theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st
     omega
   have h29' : (BinOp.apply .sub .W64 (g 29) (BitVec.ofNat 64 1)).toNat = (g 29).toNat - 1 :=
     sub_toNat (by simp; omega)
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) w10r ⟨trivial, trivial, trivial⟩
+  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10r
+    ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- another level
     have hc1 : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 29) (.lit 1)) (.lit 0))).eval
@@ -81,6 +83,14 @@ theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st
     · show c.Fr (stc.climb keccakF1600 (g 21).toNat (g 22).toNat (g 20).toNat (g 23).toNat) s.data
       rw [← ht]
       exact PreC.fr_tr hF hs
+
+/-- **After a level of the climb** (`c10r_stepR`). -/
+theorem c10r_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g st) :
+    Eventually (step1 Host.exe) (fun s =>
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g' ∧ (g' 29).toNat < (g 29).toNat) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
+  c10r_stepR lift_step1 hk hp hA
 
 end
 

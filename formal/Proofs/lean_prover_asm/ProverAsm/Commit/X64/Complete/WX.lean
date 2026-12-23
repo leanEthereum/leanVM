@@ -16,6 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 The `lock xadd` (`cX`) is one instruction, one machine step (`At2.step1_at`) to `cXa`, its symbolic state
 `sXa`: it adds `n >> h` to the unit's counter (region 3), R9 the counter's old value (ghost 44, `σXa`). The
 counter's write (region 3) is the builder's, which no cut's dirty ranges cover: the step's writes are `limX`.
+`cXa` drops the counters' outer box and the counter: the walk from it accesses neither.
 From `cXa` the walk (`wXa`) goes to the return (not the unit's last arrival), the unit's climb (`c8`) or the
 whole level's (`c2`), writing only the frame.
 -/
@@ -40,7 +41,7 @@ def σXa : List (Nat × Sym) := [(44, .load 3 0 8)]
 
 /-- **The `lock xadd`**: one instruction the symbolic executor steps, falling through to `cXa`, writing the
 counter's new value and only within `limX`. -/
-theorem sXa_ok : ((stepAt code cX.i cX.S).all fun S => edgeOkF 18 σXa cX cXa 4 S limX &&
+theorem sXa_ok : ((stepAt code cX.i cX.S).all fun S => edgeOkF 18 σXa cX cXa 2 S limX &&
     writesWithin S limX && (List.range 8).all fun t => decide (findWrite 3 (0 + t) S.mem = some (xaddV, t))) =
     true := by decide +kernel
 
