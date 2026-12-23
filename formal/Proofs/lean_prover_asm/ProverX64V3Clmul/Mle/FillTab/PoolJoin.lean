@@ -62,7 +62,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hitA := hdisp.apart _ (.inr (.inl (inRange_self _)))
   have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
       q ≠ X.it := fun {q} hq ↦
-    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.statics q hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
+    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
   -- The frame's return slot is `PB`'s.
   have hslot : ∀ q, InRange (fb m0) 8 q → scratch m0 S q ∧ q.toNat < (fb m0).toNat + 32 :=
     fun q hq ↦ by
@@ -263,7 +263,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     fun i hi ↦
       have hst : Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
         .inr (.inr (Runtime.inRange_add (by decide) hi))
-      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.statics _ (.inl (hcsub _ hc)) hst⟩
+      ⟨.inr (.inr (.inl (.inl hst))), fun hc ↦ hpp.not_statics (.inl (hcsub _ hc)) hst⟩
   have hJ1 : JoinAt X.p M1 := JoinAt.of_lock hpz hkd1 (fun i hi hn ↦ hM1.pool i hi hn)
     (fun i hi ↦ by
       obtain ⟨a, b, c⟩ := hStat (.inr (.inr (Runtime.inRange_add (by decide) hi)))
@@ -363,7 +363,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (Runtime.inRange_add (by decide) hi))
   have hgpcM5 : NoPanic M5 := hJ2.noPanic.of_agree fun i hi ↦
-    hd5o _ fun hp' ↦ hpp.statics _ (.inl hp') (hgpcS i hi)
+    hd5o _ fun hp' ↦ hpp.not_statics (.inl hp') (hgpcS i hi)
   -- The release's walk (220).
   let env5 : Env := { Env.ofMachine st5.data [(fb m0, 248), (X.p, poolBytes),
     (addrOf globalPanicCountLabel, 8)] with roRegions := [2] }
@@ -385,7 +385,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
         hnscD _ (hpre.fb_scratch hin) (hStat (hgpcS j hj)).1
     have h12 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.statics _ (.inl hin) (hgpcS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ hpp.not_statics (.inl hin) (hgpcS i hi)
     rcases hr01 with rfl | rfl <;> cases h1'
     · rcases (show r' = 1 ∨ r' = 2 by omega) with rfl | rfl <;> cases h2'
       · exact h01

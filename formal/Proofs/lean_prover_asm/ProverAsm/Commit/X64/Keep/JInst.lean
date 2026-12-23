@@ -56,7 +56,7 @@ theorem nodes_agree (hB : BuilderAt d p lanes st np up ups fp)
   refine ha _ ?_
   simp only [off]
   rw [addr_add]
-  exact ProverAsm.Commit.X64.Absorb.inRange_add (by omega) (by omega)
+  exact ProverAsm.Runtime.inRange_add (by omega)
 
 /-- **The builder in a memory that agrees on its regions** and keeps the mapped memory. -/
 theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp) (hk : Kept d d')
@@ -76,7 +76,7 @@ theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp) (hk : Kept d 
   | some f =>
     obtain ⟨f, n⟩ := f
     have hp : ∀ i < 328, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi =>
-      ha _ ⟨(p, builderBytes), by simp [builderRegions], ProverAsm.Commit.X64.Absorb.inRange_add hi (by omega)⟩
+      ha _ ⟨(p, builderBytes), by simp [builderRegions], ProverAsm.Runtime.inRange_add hi⟩
     have hol : OnceLockAt d (off p 288) (some (f, n)) := by
       obtain ⟨w, u0, u8, hm⟩ := hB.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
       exact ⟨by rw [ProverAsm.Commit.X64.Finish.off_off]; exact w, u0,
@@ -104,7 +104,7 @@ theorem flagsAt_congr {done : Nat → Bool} (hF : FlagsAt d st fp done)
     have := hnw _ rfl
     unfold NoWrap at this
     simp only [off]
-    exact ha _ rfl _ (ProverAsm.Commit.X64.Absorb.inRange_add hg (by omega))
+    exact ha _ rfl _ (ProverAsm.Runtime.inRange_add hg)
 
 end
 
@@ -221,7 +221,7 @@ omit [Kraken.Labels] in
 theorem live_apart_byte {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat}
     (hb : b ∈ σ.live) (hc : c ∈ σ.live) (hne : b ≠ c) {a : BitVec 64} (h1 : InRange b.1 b.2 a)
     (h2 : InRange c.1 c.2 a) : False :=
-  ProverAsm.Contract.Commit.Merkle.not_inRange_both
+  ProverAsm.Runtime.not_inRange_both
     (ProverAsm.Runtime.pairwise_of_mem (fun x y h => by unfold Apart at h ⊢; omega) hla.2.1 hb hc hne)
     (hla.2.2 b hb).2.1 (hla.2.2 c hc).2.1 h1 h2
 

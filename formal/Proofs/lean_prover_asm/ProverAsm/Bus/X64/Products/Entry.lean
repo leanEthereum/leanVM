@@ -200,7 +200,7 @@ theorem entry_at (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 �
       simp only [List.getElem_append_left (show j < (List.map (fun l => (gotLabel l, 8)) gots).length by
         simpa using hj), List.getElem_map]
       exact (got_facts hpre).1.byte (List.getElem_mem hj) (by simpa using hi)
-    · exact constW_ok hcb (fun t ht => ((hpre.2.2.2.2.2.2.2.2.2.1.1 t ht).1)) w hw i hi
+    · exact constW_ok hcb (fun t ht => ((hpre.2.2.2.2.2.2.2.2.2.1.1 t ht).1.1)) w hw i hi
   · have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
     rw [entry_regions] at hr'
     have hx := List.mem_of_getElem? hr'

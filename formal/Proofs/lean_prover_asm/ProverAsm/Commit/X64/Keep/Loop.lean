@@ -263,7 +263,7 @@ theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labe
   have hb := base_of_get hr
   have hr' := hr
   rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi (by omega)
+  have hin : InRange b n (b + BitVec.ofNat 64 i) := inRange_add b hi
   match r, hr' with
   | 0, hr' =>
     cases hr'

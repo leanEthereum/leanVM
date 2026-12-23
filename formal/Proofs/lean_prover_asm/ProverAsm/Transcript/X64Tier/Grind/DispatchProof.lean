@@ -4,6 +4,7 @@ public import ProverAsm.Transcript.X64Tier.Grind.DispatchLock
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchCall
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchJoin
 import ProverAsm.Heavy
+import ProverAsm.Runtime.DispatchRt
 
 /-!
 # `grind`'s window dispatch meets its interface (x86-64)

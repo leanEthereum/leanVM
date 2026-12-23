@@ -106,7 +106,7 @@ theorem to_pnc (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ‚â
             Env.base_eq (n := 32) (by show ((pnc i r).regions g')[3]? = _; rw [hreg st'.data]; rfl)
           rw [‚Üê e3, this]
         rw [hl]
-        have hb : Apart (lab nibL) 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := (nib_table hI).1.2.1.2.2
+        have hb : Apart (lab nibL) 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := (nib_table hI).1.2.2.2
         unfold Apart at hb
         rw [rsp_sub hI le_rfl] at hb
         rcases hb with h | h

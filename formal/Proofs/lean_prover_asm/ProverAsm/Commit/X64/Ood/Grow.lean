@@ -134,7 +134,7 @@ theorem poolReads_not_own (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc spo
       unfold Unm at h0
       rw [Option.isNone_iff_eq_none.mp h0] at this
       cases this
-  · exact (hD.2.2.1.2.2.2.1 i hi).2.2.2 q hc ho
+  · exact ((hD.2.2.1.2.2.2.1 i hi).2.2.2 q hc).1 ho
 end
 
 section

@@ -71,7 +71,7 @@ theorem fsAt_ground [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (
   rw [hm.mem 1 b sz hb j (by omega), memByte, hfw j (by omega),
     hv _ (by simp only [hdi, List.length_append, hGy, hL, hW]; unfold lanesSize; omega), hdi]
   have hmid : ∀ o, o < 3 → 8 + 8 * o ≤ j → j < 16 + 8 * o →
-      some (byteOf ((Sym.load 0 (40 + 8 * o) 8).eval env) (j - (8 + 8 * o))) =
+      some (Sym.byteOf ((Sym.load 0 (40 + 8 * o) 8).eval env) (j - (8 + 8 * o))) =
         some ((groundBytes (some y) spare ++ lanesBytes (duplexInput s) ++
           wordBytes s.pending.length.toUInt64).getD j 0) := fun o ho h1 h2 => by
     rw [List.append_assoc, List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [hGy]; omega),
@@ -403,7 +403,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
       exact ps_rt he (by unfold psSize; omega) hrt)
       fun l hl i hi h => he.gotPs l hl i hi (InRange.mono (m := psSize) (hlim h) (by decide))
   have mid : Mid c x σ' c.h.proof lines' st'.data := ⟨hdf', hit', hfd,
-      hrt''.mono (by simp) fun b hb hns _ => hrt''.2.1 b hb hns (by simp), hfs', hvec, hroom, .inl rfl,
+      hrt''.freed_mono (by simp), hfs', hvec, hroom, .inl rfl,
       he.ps.2.2.2.2.2.2, fun b hb => he.stk_apart b (List.mem_append_right _ (List.mem_cons_of_mem _
         (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)))),
       fun q ⟨r, hr, hin⟩ => by
