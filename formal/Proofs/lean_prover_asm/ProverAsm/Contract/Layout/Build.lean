@@ -427,6 +427,22 @@ column by the bytecode (`Model.Layout.layoutOf`'s `bytecodeBlock logBytecode`), 
 def BytecodeWindowFits (a : BuildArgs) : Prop :=
   ∀ p, a.layout.placements.getD bytecodeFinalCounters none = some p → 2 ^ p.variableCount ≤ a.bytecodeCount.size
 
+/-- A table's trace rows' count. -/
+def fillRows (kind : ProverAsm.Model.Witness.Tables.TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
+  match kind with
+  | .arith isXor => (if isXor then tr.xor else tr.mul).size
+  | .set => tr.set.size
+  | .deref => tr.deref.size
+  | .jump => tr.jump.size
+  | .keccak => tr.keccak.size
+
+/-- **Each table's rows fit its height**: table `t`'s fill asserts its trace rows at most its height `2^{taus[t]}`
+(`assert!(n_rows <= n)`, `crates/prover/lean_vm_core/src/tables.rs:163`), which panics otherwise. `layout_of` sizes
+each table's height from its rows (`taus[t] = max (log2Ceil rows[t]) floor`), so the caller has it from the rows it
+passed. -/
+def RowsFitTaus (a : BuildArgs) : Prop :=
+  ∀ t < 6, fillRows (ProverAsm.Model.Witness.Tables.tables.getD t .set) a.trace ≤ 2 ^ a.layout.taus.toList.getD t 0
+
 /-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
 def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
   (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
@@ -499,7 +515,8 @@ sorted by index (`CarveOk`), so that its assertions hold; the counters' window i
 (`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
 `span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
 below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
-read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); and the layout's
+read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); each table's trace rows
+at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; and the layout's
 placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
 frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -542,7 +559,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
-    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
     Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and

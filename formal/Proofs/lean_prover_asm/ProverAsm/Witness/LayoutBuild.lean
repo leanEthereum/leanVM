@@ -962,9 +962,11 @@ theorem pls_some {c : Nat} {p : LeanVM.Protocol.Verifier.Placement} (h : pls.get
   · simp [pls] at h
   · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inr rfl, rfl⟩
   · simp [pls] at h
-  · simp only [pls, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp : 4 ≤ c + 4),
-      List.getElem?_replicate] at h
-    split at h <;> simp at h
+  · have h4 : pls.getD (c + 4) none = none := by
+      simp only [pls, List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_right (by simp), List.getElem?_replicate]
+      split <;> rfl
+    exact absurd (h.symm.trans h4) (Option.some_ne_none _)
 
 /-- The layout's shifts fit in 64 bits. -/
 theorem shiftsFitB : ShiftsFit argsB.layout :=
@@ -972,14 +974,23 @@ theorem shiftsFitB : ShiftsFit argsB.layout :=
 
 /-- No table column is placed. -/
 theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
-  have hb : 6 ≤ globalColumnBases.getD t 0 := by
+  have hb : 6 ≤ LeanVM.Protocol.Verifier.globalColumnBases.getD t 0 := by
     rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
       decide
   rcases (pls_some h).1 with h0 | h0 <;> omega
 
 /-- `split_stack` carves the stack: columns `0` and `2` take slots `0` to `8` and `8` to `16` of the `16`. -/
-theorem carveOkB : CarveOk argsB.layout :=
-  ⟨16, _, rfl, by decide +kernel⟩
+theorem carveOkB : CarveOk argsB.layout := by
+  have hf : (pls.zipIdx.filterMap fun (p?, i) ↦ p?.map (i, ·)) = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by decide +kernel
+  have ho : ProverAsm.Model.Witness.Columns.placedOrder argsB.layout.placements = [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)] := by
+    show List.mergeSort _ _ = _
+    rw [show argsB.layout.placements = pls from rfl, hf]
+    exact List.mergeSort_of_pairwise (by decide)
+  refine ⟨16, ProverAsm.Model.Witness.Columns.carve 16 [(0, ⟨3, 0⟩), (2, ⟨3, 8⟩)]
+    (Array.replicate argsB.layout.placements.length ProverAsm.Model.Witness.Columns.Win.empty) 0 |>.getD default,
+    rfl, ?_⟩
+  rw [ho]
+  rfl
 
 /-- The layout's placements' buffer: the block of its `Vec` at `72` is `pl`'s `5040` bytes, data memory, inputs off the frame. -/
 theorem placementsB : let pb := vecBlock sB.dmem (off (proveBuildLoc.layout sB) 72) 24
@@ -1015,6 +1026,12 @@ theorem fillRodataPlacedB : FillRodataPlaced := by
   rw [addr_gpt] at hin
   exact regionsApart_of _ _ hb _ ⟨r, hr, inRange_add hi⟩ ⟨_, List.mem_cons_self, hin⟩
 
+/-- The empty trace's rows fit every height. -/
+theorem rowsFitB : RowsFitTaus argsB := fun t _ => by
+  show fillRows _ trace0 ≤ _
+  generalize ProverAsm.Model.Witness.Tables.tables.getD t .set = k
+  cases k <;> simp [fillRows, trace0]
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -1043,11 +1060,12 @@ theorem build_pre :
     by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), shiftsFitB,
     tableVarsB, carveOkB, fun p h ↦ by
       change pls.getD 4 none = some p at h
-      cases h.symm.trans (rfl : pls.getD 4 none = none), fun i hi ↦ by
+      exact absurd (h.symm.trans (rfl : pls.getD 4 none = none) : some p = none) (Option.some_ne_none _),
+      fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, fillRodataPlacedB, placementsB⟩
+      decide +revert, fillRodataPlacedB, rowsFitB, placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

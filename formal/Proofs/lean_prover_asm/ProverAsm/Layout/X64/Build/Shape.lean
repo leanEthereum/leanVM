@@ -26,7 +26,8 @@ column, `q_keccak` among them, has at most `2^mu` words.
   stack's log-size;
 - `tableVars_of_layoutOf`: `TableVars`, each placed column of table `t` over `taus[t]` (`columnKappas`);
 - `carveOk_of_layoutOf`: `CarveOk`, `layoutOf`'s placements `split_stack`'s blocks laid end to end in the committed length;
-- `buildPre_shape_of_layoutOf`: the three, from `layout_of`'s `Ok` exit.
+- `buildPre_shape_of_layoutOf`: the three, from `layout_of`'s `Ok` exit;
+- `rowsFitTaus_of_layoutOf`: `RowsFitTaus`, each table's rows within its height, from rows at least the trace's.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -218,8 +219,37 @@ theorem buildPre_shape_of_layoutOf [Kraken.Labels] {rt : ProverAsm.Runtime.Runti
   obtain ⟨-, -, -, -, -, -, -, -, -, hmu⟩ := h
   exact ⟨shiftsFit_of_layoutOf hmu, tableVars_of_layoutOf _ _ _, carveOk_of_layoutOf _ _ _⟩
 
+/-- **`layoutOf`'s table heights**: `taus[t]` is `tableLogHeightsRs`' of the rows. -/
+theorem layoutOf_taus (logBc logMem : Nat) (rows : Vector Nat 6) :
+    (ProverAsm.Model.Layout.layoutOf logBc logMem rows).taus =
+      Vector.ofFn fun t ↦ (ProverAsm.Model.Layout.tableLogHeightsRs rows.toList).getD t 0 := rfl
+
+/-- **A table's height covers its rows**: `tableLogHeightsRs`' entry `t` is at least `log2Ceil rows[t]`. -/
+theorem log2Ceil_le_tableLogHeight (rows : Vector Nat 6) {t : Nat} (ht : t < 6) :
+    log2Ceil (rows.toList.getD t 0) ≤ (ProverAsm.Model.Layout.tableLogHeightsRs rows.toList).getD t 0 := by
+  obtain ⟨⟨l⟩, hl⟩ := rows
+  match l, hl with
+  | [r0, r1, r2, r3, r4, r5], _ =>
+    interval_cases t <;> simp [ProverAsm.Model.Layout.tableLogHeightsRs, tableLogFloors]
+
+/-- **`BuildPre`'s `RowsFitTaus` from `layout_of`**: a layout `layoutOf` sized from rows at least each table's trace
+rows has each table's rows within its height `2^{taus[t]}`, `taus[t]` at least `log2Ceil rows[t]`. -/
+theorem rowsFitTaus_of_layoutOf {a : BuildArgs} {logBc logMem : Nat} {rows : Vector Nat 6}
+    (hL : a.layout = ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+    (hr : ∀ t < 6, fillRows (ProverAsm.Model.Witness.Tables.tables.getD t .set) a.trace ≤ rows.toList.getD t 0) :
+    RowsFitTaus a := by
+  intro t ht
+  have htau : a.layout.taus.toList.getD t 0 = (ProverAsm.Model.Layout.tableLogHeightsRs rows.toList).getD t 0 := by
+    rw [hL, layoutOf_taus, List.getD_eq_getElem?_getD, Vector.toList_ofFn, List.getElem?_ofFn]
+    simp [ht]
+  rw [htau]
+  refine (hr t ht).trans ((Nat.le_pow_clog (by omega) _).trans (Nat.pow_le_pow_right (by omega) ?_))
+  rw [← log2Ceil_eq_clog]
+  exact log2Ceil_le_tableLogHeight rows ht
+
 end
 
 #guard_axioms buildPre_shape_of_layoutOf
+#guard_axioms rowsFitTaus_of_layoutOf
 
 end ProverAsm.Layout.X64.Build

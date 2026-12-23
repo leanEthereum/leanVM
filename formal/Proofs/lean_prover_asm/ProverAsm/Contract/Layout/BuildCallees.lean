@@ -262,15 +262,6 @@ def PaddingSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingPost rt S σ kind)
 
-/-- A table's trace rows' count. -/
-def fillRows (kind : TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
-  match kind with
-  | .arith isXor => (if isXor then tr.xor else tr.mul).size
-  | .set => tr.set.size
-  | .deref => tr.deref.size
-  | .jump => tr.jump.size
-  | .keccak => tr.keccak.size
-
 /-- The offset in `Trace` of a table's rows (`TraceAt`). -/
 def traceRowsOff : TableKind → Nat
   | .arith isXor => if isXor then 0 else 32
