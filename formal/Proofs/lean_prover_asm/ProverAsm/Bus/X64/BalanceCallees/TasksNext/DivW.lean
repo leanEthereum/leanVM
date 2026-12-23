@@ -4,6 +4,8 @@ public import Elf.X64.Sym.Div
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # A 16-bit `div` beside the symbolic executor
 
