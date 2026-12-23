@@ -114,8 +114,7 @@ def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg :
 /-- `add_scaled`'s postcondition: the runtime goes to some `σ'`, memory changes only in `self`, its tree's blocks,
 the runtime's memory, the stack and what was unmapped (`RtPost`); `self` holds `f.addScaled g 1`, its tree `n`'s
 blocks replacing `tf`'s among the live blocks, those handed out of the runtime's memory, unmapped memory or `tf`'s
-blocks, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`); `self` not the
-runtime's; `other` kept (its bytes and its tree's are not written); the direction flag clear. -/
+blocks, pairwise apart; its height kept at `0` (`HeightKept`); `self` not the runtime's; `other` kept (its bytes and its tree's are not written); the direction flag clear. -/
 def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf
@@ -123,7 +122,7 @@ def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : O
     FormAt m'.dmem (reg m .rdi) (f.addScaled g 1) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    (HeightsAt m.dmem (reg m .rdi) 1 0 → (f.addScaled g 1).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
+    HeightKept m.dmem m'.dmem (reg m .rdi) (reg m .rdi) g (f.addScaled g 1).terms.length ∧
     NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end

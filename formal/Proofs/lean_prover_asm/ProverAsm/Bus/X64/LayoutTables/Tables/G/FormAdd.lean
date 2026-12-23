@@ -81,7 +81,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : Mach
 /-- **`<Form as Add>::add` of G's last two records** `f` (sorted, at the frame's `os`) and `f2` (at `ox`), from a cut
 `A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`, and may name values of
 the leaf as ghosts (`σs`): their sum a record at the frame's `od`, of height `0` if `od` is one of `hz` (then so is
-`os`, and the sum has at most eleven terms). -/
+`os`, or `os`'s root is null and `f2` has terms; and the sum has at most eleven terms). -/
 theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsG) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : A.labels = labsG) (hBal : B.aliases = [])
@@ -105,7 +105,8 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
     (hrsi : Sy.reg .rsi = some (.ptr 0 os)) (hrdx : Sy.reg .rdx = some (.ptr 0 ox))
     (hrec : ∀ q ∈ rk.recs, ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 2072)
-    (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide))
+    (hzd : od ∈ rk.hz → (os ∈ rk.hz ∨ UsizeAt st1.data.dmem (off (fr0 m0) os) 0 ∧ f2.terms ≠ []) ∧
+      (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide))
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC σs [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
     (hpad : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = padF g := by exact fun _ => rfl) :
@@ -177,7 +178,7 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
         · exact absurd h hg
       · obtain ⟨h1, h2⟩ := hat2.push (o := od) (by rw [off, ← hrdi1]; exact hform) fun hd => by
           obtain ⟨hs, hl⟩ := hzd hd
-          have := hht (by rw [hrsi1]; exact hz0 hs) hl
+          have := hht (hs.imp (fun hs => by rw [hrsi1]; exact hz0 hs) fun h => by rw [hrsi1, ← off]; exact h) hl
           rwa [hrdi1] at this
         exact ⟨_, h1, h2 ▸ List.perm_append_comm⟩
 

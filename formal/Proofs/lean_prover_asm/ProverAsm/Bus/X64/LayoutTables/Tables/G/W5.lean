@@ -280,8 +280,8 @@ theorem gB17_copies : (List.range 4).all (fun i => copied wGB17.S0 10 (24 * i) 0
     copied wGB17.S0 10 (24 * i + 16) 0 (opsO.getD i 0 + 16) 1 && wrote wGB17.S0 10 (24 * i + 8) (.lit 0)) = true := by
   decide +kernel
 
-/-- The four forms' height words on the frame, `0`, which the leaf leaves alone. -/
-theorem gB17_hts : (opsO.all fun o => hasWord gB17 wGB17.S0 ⟨0, o + 8, 8, .lit 0⟩) = true := by decide +kernel
+/-- The four forms' height words on the frame, `0`, as the cut knows them. -/
+theorem gB17_known : (opsO.all fun o => gB17.words.contains ⟨0, o + 8, 8, .lit 0⟩) = true := by decide +kernel
 
 theorem gB17_writes : ((recsS ++ opsO.map fun o => (o, 24)).all fun q => untouched wGB17.S0 0 q.1 q.2) = true := by
   decide +kernel

@@ -124,46 +124,23 @@ theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2
     (hfr : ∀ q ∈ r.fs, q.1 + 24 ≤ 2064 ∧ ρ q.1 + 24 ≤ 2064)
     (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz := by intro _ _ h; first | cases h | simp at h) :
     GFacts rt σ0 m0 n (r.reloc ρ) pad g d1 := by
-  obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := hA.p
   have hb0 := frame_region (d := st.data) hA hc
-  have hmv : ∀ q ∈ r.fs, Same st.data.dmem d1.dmem (off (fr0 m0) q.1) (off (fr0 m0) (ρ q.1)) 24 := fun q hq => by
-    obtain ⟨h1, h2⟩ := hfr q hq
-    have hok := List.all_eq_true.mp hmvB q.1 (List.mem_map.mpr ⟨q, hq, rfl⟩)
-    simp only [movedOk2, movedOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
-    rcases hok with (⟨he, hu⟩ | hcp) | ⟨hu, hkc⟩
-    · rw [← he]
-      exact untouched_same hm hb0 (by omega) hu
-    · have hmap : Mapped (c.envAt k g st.data).mem0
-          ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 q.1) (8 * 3) := fun j hj => by
-        rw [Env.base_eq hb0, addr_add]
-        exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
-      have hs := copy_same hm hb0 (od := ρ q.1) (by omega) hcp hmap
-      rw [Env.base_eq hb0] at hs
-      exact hs
-    · exact knownCp_same hA hm hb0 (by omega) (by omega) hu hkc
-  have hk1 : Kept st.data.dmem d1.dmem := hm.kept_ro hA.wf
-  have hs1 := hm.sameOutside_within hA.wf hw
-  have hpw := live_pairwise hrt hperm
-  have hnw : ∀ x ∈ pad ++ ((g 22, 624) :: s.blocks r), NoWrap x.1 x.2 := fun x hx => (hnb x hx).2.1
-  have hW : ∀ {a}, InLim (c.envAt k g st.data) lim a →
-      (Mine σ0 S m0 a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t) ∨ InRegions pad a :=
-    fun h => (hlim h).imp (fun h => ⟨(frame_write hpre hS hA hc h).1, (frame_write hpre hS hA hc h).2.2⟩) id
-  have hmiss : ∀ {a}, InLim (c.envAt k g st.data) lim a → ¬InRegions ((g 22, 624) :: s.blocks r) a := by
-    intro a h hin
-    rcases hW h with ⟨hm', -⟩ | ⟨x, hx, hxa⟩
-    · exact (blk_safe (S := S) hpre (L := pad ++ ((g 22, 624) :: s.blocks r)) hnb
-        (by obtain ⟨y, hy, hya⟩ := hin; exact ⟨y, List.mem_append_right _ hy, hya⟩)).1 hm'
-    · obtain ⟨y, hy, hya⟩ := hin
-      have hp := List.pairwise_append.mp hpw
-      exact apart_ne (hp.2.2 x hx y hy) (hnw x (List.mem_append_left _ hx))
-        (hnw y (List.mem_append_right _ hy)) hxa hya
-  refine ⟨⟨hm.df.trans hdf, hP, σ, s, RtOk.write hrt hs1 hk1 fun a ha => ?_, hperm,
-    fun x hx => (hnb x hx).kept hk1, hat.reloc ρ (fun p hp => hs1 p fun h => hmiss h (by
-      obtain ⟨y, hy, hya⟩ := hp; exact ⟨y, List.mem_cons_of_mem _ hy, hya⟩)) (fun q hq => ?_) hmv hz⟩, hpad⟩
-  · rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
-    · exact ⟨hm'.not_own hrt, hg⟩
-    · exact safe_live hrt (hperm.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx))) hxa
-  · exact untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)
+  refine GFacts.leafWith hpre hS hA hc hm hw hlim hA.p.2 rfl fun s hat hag => ⟨s, hat.reloc ρ hag (fun q hq =>
+    untouched_same hm hb0 (hrec2 q hq) (List.all_eq_true.mp hun q hq)) (fun q hq => ?_) hz, .refl _⟩
+  obtain ⟨h1, h2⟩ := hfr q hq
+  have hok := List.all_eq_true.mp hmvB q.1 (List.mem_map.mpr ⟨q, hq, rfl⟩)
+  simp only [movedOk2, movedOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hok
+  rcases hok with (⟨he, hu⟩ | hcp) | ⟨hu, hkc⟩
+  · rw [← he]
+    exact untouched_same hm hb0 (by omega) hu
+  · have hmap : Mapped (c.envAt k g st.data).mem0
+        ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 q.1) (8 * 3) := fun j hj => by
+      rw [Env.base_eq hb0, addr_add]
+      exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
+    have hs := copy_same hm hb0 (od := ρ q.1) (by omega) hcp hmap
+    rw [Env.base_eq hb0] at hs
+    exact hs
+  · exact knownCp_same hA hm hb0 (by omega) (by omega) hu hkc
 
 /-- **G's facts with the forms in another order**. -/
 theorem GFacts.perm {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}

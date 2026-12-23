@@ -73,11 +73,23 @@ def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : O
       (∀ b ∈ rs ++ blocks, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
+/-- **A sum's height kept at `0`**: when the form `self` at `a` (in `d`) is a leaf (height `0`), or its root is null
+and `other` has terms, a result of at most `n ≤ 11` terms at `a'` (in `d'`) is a leaf. The null root, in the pinned
+assembly: `add_scaled`'s first insertion into it (`movq (%r14), %rcx; testq %rcx, %rcx; je .LBB1163_48`, or
+`je .LBB1163_49` for an empty monomial) allocates a leaf at `.LBB1163_49` (`movl $544, %edi; callq
+*malloc@GOTPCREL(%rip)`) and writes `self`'s root and its height word `0` (`movq %rax, (%r14); movq $0, 8(%r14)`);
+it returns at once only when `other`'s root or length is `0` (`testq %rax, %rax` … `jne .LBB1163_122`). Each
+later insertion goes into that leaf, which splits only at a twelfth key: at most eleven distinct monomials
+(`entryAdd` keeps each entry) keep it a leaf. -/
+def HeightKept (d d' : DataMem) (a a' : BitVec 64) (other : FormRs) (n : Nat) : Prop :=
+  HeightsAt d a 1 0 ∨ UsizeAt d a 0 ∧ other.terms ≠ [] → n ≤ 11 → HeightsAt d' a' 1 0
+
 /-- `add`'s postcondition: the runtime goes to some `σ'`, memory changes only in the three forms, the two trees'
 blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the result holds `f.add g`, its tree
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
-memory or the old trees, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`);
-the three forms not the runtime's; the direction flag clear. -/
+memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
+`add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
+the call); the three forms not the runtime's; the direction flag clear. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
@@ -86,7 +98,7 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    (HeightsAt m.dmem (reg m .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
+    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧
     NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end

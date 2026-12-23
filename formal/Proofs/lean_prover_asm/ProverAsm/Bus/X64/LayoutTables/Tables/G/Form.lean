@@ -53,16 +53,17 @@ theorem height_has (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Machin
   rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h
 
-/-- **A one-term form built inline**, after a leaf from `c`: the frame's 24 bytes at `o` (`formW o rl`) point to
+/-- **A one-term form built inline**, after a leaf from `c`: the 24 bytes at `o` of region `rf` (`formWr rf o rl`,
+the frame's `formW o rl` for `rf = 0`) point to
 the leaf (region `rl`, `leafW rl rk n`), whose one key is the `n` columns `ks` in region `rk` (`keyW rk ks`) and
 whose value is `E::ONE`. -/
 theorem inline_form (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
-    (hm : Match (c.envAt k g st.data) Sy d1) {fr bk bl : BitVec 64} {o rk rl n : Nat}
-    (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) (ho : o + 24 ≤ 2072)
+    (hm : Match (c.envAt k g st.data) Sy d1) {fr bk bl : BitVec 64} {rf nf o rk rl n : Nat}
+    (hb0 : (c.envAt k g st.data).regions[rf]? = some (fr, nf)) (ho : o + 24 ≤ nf)
     (hbk : (c.envAt k g st.data).regions[rk]? = some (bk, 8 * n))
     (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544))
     (hn : n < 2 ^ 63) (hbk0 : bk ≠ 0) (hbk8 : bk.toNat % 8 = 0) {ks : List Sym} (hks : ks.length = n)
-    (hw : (formW o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks).all (hasWord c Sy) = true)
+    (hw : (formWr rf o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks).all (hasWord c Sy) = true)
     (hlen : wroteLen Sy rl = true) :
     FormAt d1.dmem (fr + BitVec.ofNat 64 o)
       (.term (ks.map fun s => (s.eval (c.envAt k g st.data)).toNat) (eNew 1 0 0))
@@ -70,7 +71,7 @@ theorem inline_form (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Machi
   set E0 := c.envAt k g st.data
   have hnwl := hA.wf.noWrap rl bl 544 hbl
   have hall := List.all_eq_true.mp hw
-  have hW : ∀ w ∈ formW o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks, hasWord c Sy w = true := hall
+  have hW : ∀ w ∈ formWr rf o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks, hasWord c Sy w = true := hall
   have hpl : (Sym.ptr rl 0).eval E0 = bl := by
     show E0.base rl + BitVec.ofInt 64 0 = _
     rw [Env.base_eq hbl]
@@ -98,12 +99,12 @@ theorem inline_form (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Machi
   rw [hlit n (by omega)] at l8 l24
   rw [hpk] at l16
   -- the form's words
-  have fw : ∀ (j : Nat) (v : Sym), j ≤ 16 → (⟨0, o + j, 8, v⟩ : Write) ∈ formW o rl →
+  have fw : ∀ (j : Nat) (v : Sym), j ≤ 16 → (⟨rf, o + j, 8, v⟩ : Write) ∈ formWr rf o rl →
       UsizeAt d1.dmem (fr + BitVec.ofNat 64 (o + j)) (v.eval E0).toNat := fun j v hj hmem =>
-    usize_has (w := ⟨0, o + j, 8, v⟩) hA hm (hW _ (by simp [hmem])) hb0 (by simp only; omega)
-  have f0 := fw 0 (.ptr rl 0) (by omega) (by simp [formW])
-  have f8 := fw 8 (.lit 0) (by omega) (by simp [formW])
-  have f16 := fw 16 (.lit 1) (by omega) (by simp [formW])
+    usize_has (w := ⟨rf, o + j, 8, v⟩) hA hm (hW _ (by simp [hmem])) hb0 (by simp only; omega)
+  have f0 := fw 0 (.ptr rl 0) (by omega) (by simp [formWr])
+  have f8 := fw 8 (.lit 0) (by omega) (by simp [formWr])
+  have f16 := fw 16 (.lit 1) (by omega) (by simp [formWr])
   rw [Nat.add_zero, hpl] at f0
   rw [hlit 0 (by decide)] at f8
   rw [hlit 1 (by decide)] at f16
