@@ -57,6 +57,47 @@ theorem elem_M {d : DataMem} {pre M : List T} {p : T} (h : ElemsAt PairAt 16 d (
   rw [getD_eq hr]
   exact this
 
+/-- **A turn's regions**: the gap (and the next element) at `gi`, the count's element at `kk`. -/
+theorem turn_regs (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) {eq : Bool} {κ : Nat} {same : Bool} (hκ : κ ≤ 3)
+    (hA : AtK s k S σ xs m0 (turnCut s eq κ same) P g st) {σc : RtState} {pre : List T} {p : T} {ys M : List T}
+    {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq κ g st.data σc pre p ys M gi kk) :
+    ((turnCut s eq κ same).envAt k g st.data).regions[1]? =
+        some (reg m0 .rdi + BitVec.ofNat 64 (16 * (pre.length + 1 + gi)), if κ = 3 then 16 else 32) ∧
+      (same = false → ((turnCut s eq κ same).envAt k g st.data).regions[2]? =
+        some (reg m0 .rdi + BitVec.ofNat 64 (16 * (pre.length + 1 + kk)), 16)) := by
+  set A := turnCut s eq κ same with hAdef
+  set E := A.envAt k g st.data with hE
+  have hP := hT.part
+  have hcy := hT.cyc
+  have hlb := len_bound hpre
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hP.perm.length_eq
+  have hgi : gi < ys.length := hcy.hg
+  have hkg : kk ≤ gi := hcy.hk
+  set P0 := pre.length + 1 with hP0
+  set v := reg m0 .rdi with hv
+  have e : ∀ a b, a = b → v + BitVec.ofNat 64 a = v + BitVec.ofNat 64 b := fun a b h => by rw [h]
+  have a20 : g 20 = v + BitVec.ofNat 64 (16 * pre.length) := hP.v
+  have hrs := turnCut_rs s eq κ same hκ
+  have hk16 : 16 * kk < 2 ^ 64 := by omega
+  refine ⟨?_, ?_⟩
+  · show (A.regions g)[1]? = _
+    rw [Cut.regions_get, hrs, ← show g 31 = v + BitVec.ofNat 64 (16 * (P0 + gi)) by
+      rw [hT.gap, a20, addr_add]; exact e _ _ (by omega)]
+    rfl
+  have hgs : gs (kOf s eq κ) = true := by unfold kOf; split; exacts [C.hk2 eq, rfl]
+  have hal := hA.m.aliases _ _ _ (turnCut_alias s eq κ same hκ)
+  rw [ev_leftOf hgs hT.cnt hk16] at hal
+  intro h2
+  have r2 : E.regions[2]? = some (g 36, 16) := by
+    show (A.regions g)[2]? = _; rw [Cut.regions_get, hrs, h2]; rfl
+  rw [r2]
+  have : g 36 = g 20 + BitVec.ofNat 64 (16 * (kk + 1)) := by
+    have h := hal
+    simp only [h2, Bool.false_eq_true, ↓reduceIte] at h
+    rw [Env.base_eq r2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h
+    exact h.symm
+  rw [this, a20, addr_add, e _ _ (show 16 * pre.length + 16 * (kk + 1) = 16 * (P0 + kk) by omega)]
+
 /-- **A turn's memory**: the slice `pre ++ p :: M` takes `x` (the next element, or the copy at the last turn) at the
 count `kk` and the count's element at the gap `gi`; `x`'s words are the turn's `xW`. -/
 theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {eq : Bool} {κ : Nat} {same : Bool}
@@ -98,19 +139,8 @@ theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     rw [hn1]; split <;> omega
   -- the count's element
   have hk16 : 16 * kk < 2 ^ 64 := by omega
-  have hgs : gs (kOf s eq κ) = true := by unfold kOf; split; exacts [C.hk2 eq, rfl]
-  have hal := hA.m.aliases _ _ _ (turnCut_alias s eq κ same hκ)
-  rw [ev_leftOf hgs hT.cnt hk16] at hal
-  have a36 : same = false → E.regions[2]? = some (v + BitVec.ofNat 64 (16 * (P0 + kk)), 16) := fun h2 => by
-    have r2 : E.regions[2]? = some (g 36, 16) := by
-      show (A.regions g)[2]? = _; rw [Cut.regions_get, hrs, h2]; rfl
-    rw [r2]
-    have : g 36 = g 20 + BitVec.ofNat 64 (16 * (kk + 1)) := by
-      have h := hal
-      simp only [h2, Bool.false_eq_true, ↓reduceIte] at h
-      rw [Env.base_eq r2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h
-      exact h.symm
-    rw [this, a20, addr_add, e _ _ (show 16 * pre.length + 16 * (kk + 1) = 16 * (P0 + kk) by omega)]
+  have a36 : same = false → E.regions[2]? = some (v + BitVec.ofNat 64 (16 * (P0 + kk)), 16) :=
+    (turn_regs C hpre hκ hA hT).2
   have hkne : same = false → kk ≠ gi := fun h2 he => by rw [← hsame] at he; rw [he] at h2; cases h2
   have hmem0 : E.mem0 = st.data.dmem := rfl
   -- the old elements
@@ -252,6 +282,122 @@ theorem turn_mem (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
         · exact hrk (by omega)
   have := (ElemsAt.append (A := pre ++ [p]) (B := cyc M kk gi x)).mpr ⟨hpre', by rw [hw0]; exact hM'⟩
   simpa using this
+
+
+omit [Host] in
+theorem tEdge_parts [Kraken.Labels] {cnt : Bool → Sym → Sym → Sym → Sym → Bool} {A B : Cut2} {eq same copy : Bool}
+    {kA kB : Sym} {lf : Leaf} (h : tEdge cnt A B eq same copy kA kB lf = true) :
+    edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) = true ∧ keeps (σOf B lf.S) [20, 21, 22, 23, 24, 33, 34, 45, 46] = true ∧
+      turnW same copy lf.S.mem = true ∧ cnt eq kA (xW copy 0) (xW copy 1) (substG (σOf B lf.S) kB) = true ∧
+      ((B.rs.any (·.1 == 36)) = true → sv (σOf B lf.S) 36 = substG (σOf B lf.S) (leftOf kB)) := by
+  simp only [tEdge, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_iff_eq] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  exact ⟨h1, h2, h3, h4, fun h => h5.resolve_left (by rw [h]; decide)⟩
+
+omit [Host] in
+theorem keeps_eq [Kraken.Labels] {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = true) {E : Env} {j : Nat}
+    (hj : j ∈ js) : gOf σ' E j = E.vars j := by
+  have := List.all_eq_true.mp h j hj
+  simp only [beq_iff_eq] at this
+  show (sv σ' j).eval E = _
+  rw [this]; rfl
+
+omit [Host] in
+/-- The count's element's address under an edge's ghosts. -/
+theorem ev_substLeft [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {x : Sym} (hx : gs x = true) {k : Nat}
+    (hk : gev x (gOf σ' E) = BitVec.ofNat 64 k) (hk' : 16 * k < 2 ^ 64) :
+    (substG σ' (leftOf x)).eval E = gOf σ' E 20 + BitVec.ofNat 64 (16 * (k + 1)) := by
+  show BinOp.apply .add .W64 (BinOp.apply .add .W64 ((sv σ' 20).eval E) (BitVec.ofNat 64 16))
+    (BinOp.apply .shl .W64 ((substG σ' x).eval E) (BitVec.ofNat 64 4)) = _
+  rw [ev_substG hx, hk, shl4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ, Nat.add_comm 16]
+  rfl
+
+open Classical in
+/-- **A turn's leaf**: into `B` by a turn's edge, the partition `M` becomes `cyc M kk gi x`, the count `kk` plus `x`'s
+bit; the pivot's words, the copy's and the ghosts `v`, `n`, the limit, the ancestor pivot kept. -/
+theorem turn_leaf (C : Code s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S) {eq : Bool} {κ : Nat} {same : Bool}
+    (hκ : κ ≤ 3) (hA : AtK s k S σ xs m0 (turnCut s eq κ same) P g st) {σc : RtState} {pre : List T} {p : T}
+    {ys M : List T} {gi kk : Nat} (hT : TurnSt C rt S L σ xs m0 eq κ g st.data σc pre p ys M gi kk)
+    (hsame : same = true ↔ kk = gi) {lf : Leaf}
+    (hm : Match ((turnCut s eq κ same).envAt k g st.data) lf.S st'.data) {B : Cut2} {kB : Sym} (hkB : gs kB = true)
+    (he : tEdge C.cntOk (turnCut s eq κ same) B eq same (decide (κ = 3)) (kOf s eq κ) kB lf = true) :
+    let x := if κ = 3 then ys.getD 0 default else M.getD (gi + 1) default
+    let kk' := kk + if Qf C.Le eq p x then 1 else 0
+    let g' := gOf (σOf B lf.S) ((turnCut s eq κ same).envAt k g st.data)
+    Qs.Part PairAt 16 C.Le rt S L σ xs m0 eq g' st'.data σc pre p ys (cyc M kk gi x) ∧ PivW C.pw2 g' p ∧
+      ((g' 45).toNat, (g' 46).toNat) = ys.getD 0 default ∧ gev kB g' = BitVec.ofNat 64 kk' ∧
+      (∀ j ∈ [20, 21, 22, 23, 24, 33, 34, 45, 46], g' j = g j) ∧
+      ((B.rs.any (·.1 == 36)) = true → g' 36 = g' 20 + BitVec.ofNat 64 (16 * (kk' + 1))) := by
+  intro x kk' g'
+  set A := turnCut s eq κ same with hAdef
+  set E := A.envAt k g st.data with hE
+  obtain ⟨hok, hkp, hW, hcn, h36⟩ := tEdge_parts he
+  have hP := hT.part
+  have hcy := hT.cyc
+  have hlb := len_bound hpre
+  have hend := slice_end hpre.1.1
+  have hlen : pre.length + (ys.length + 1) = xs.length := by simpa using hP.perm.length_eq
+  have hgi : gi < ys.length := hcy.hg
+  have hkg : kk ≤ gi := hcy.hk
+  have hw := ww_of_edgeOk2 hok
+  have hkeep : ∀ j ∈ [20, 21, 22, 23, 24, 33, 34, 45, 46], g' j = g j := fun j hj => keeps_eq hkp hj
+  obtain ⟨hx0, hx1, hxl0, hxl1, hmem⟩ := turn_mem C hpre hS hκ hA hT hsame hm hw hW
+  -- the pivot's words are below `2^64`
+  have hpb : p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64 := by
+    have := hP.mem pre.length (by simp)
+    rw [List.getElem_append_right (by omega)] at this
+    simp only [Nat.sub_self, List.getElem_cons_zero] at this
+    exact ⟨this.1.1, this.2.1⟩
+  -- the count
+  have hgsA : gs (kOf s eq κ) = true := by unfold kOf; split; exacts [C.hk2 eq, rfl]
+  have hkA : (kOf s eq κ).eval E = BitVec.ofNat 64 kk := by rw [ev_gs hgsA]; exact hT.cnt
+  have hc := C.hcnt E eq _ _ _ _ p x hcn hT.piv hx0 hx1 hxl0 hxl1 hpb.1 hpb.2
+  rw [ev_substG hkB, hkA] at hc
+  have hcnt : gev kB g' = BitVec.ofNat 64 kk' := by
+    show gev kB (gOf (σOf B lf.S) E) = _
+    unfold kk' Qf
+    rcases hc with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · rw [h1, ite_eq_left h2, BitVec.ofNat_add]; rfl
+    · rw [h1, ite_eq_right h2, Nat.add_zero]
+  -- the leaf's writes: the frame and the two regions, inside the slice
+  obtain ⟨r1, r2⟩ := turn_regs C hpre hκ hA hT
+  have hl : LimOk 16 s.F xs m0 A g (limOf A) := fun q hq => by
+    rw [limOf_turnCut s eq κ same hκ] at hq
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    have hn1 : (if κ = 3 then 16 else 32) ≤ 16 * (ys.length - gi) := by
+      have := hT.room0; have := hT.room1; have := hT.room3
+      split <;> omega
+    rcases hq with (rfl | rfl) | hq
+    · exact .inl ⟨rfl, le_rfl⟩
+    · exact .inr ⟨_, _, r1, le_rfl, ⟨16 * (pre.length + 1 + gi), by omega, rfl⟩⟩
+    · cases hsm : same
+      · rw [hsm] at hq; simp only [Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hq
+        subst hq
+        exact .inr ⟨_, _, r2 hsm, le_rfl, ⟨16 * (pre.length + 1 + kk), by omega, rfl⟩⟩
+      · rw [hsm] at hq; simp at hq
+  have hA0 : A.rs[0]? = some (17, s.F + 8) := by rw [turnCut_rs s eq κ same hκ]; rfl
+  have hAd : ∀ q ∈ A.dirty, q = (0, 0, s.F) := fun q hq => by
+    have : A.dirty = frD s := by
+      obtain rfl | rfl | rfl | rfl : κ = 0 ∨ κ = 1 ∨ κ = 2 ∨ κ = 3 := by omega
+      all_goals cases eq <;> rfl
+    rw [this] at hq; exact List.mem_singleton.mp hq
+  obtain ⟨-, -, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw hl
+  have g20 := hkeep 20 (by simp)
+  refine ⟨⟨hrtf hP.now, (Coarsen.df_leaf hm).trans hP.df, ?_, hmem, hP.perm, hP.done, ?_, hP.low, ?_, ?_, hP.big⟩,
+    ⟨by rw [hkeep 33 (by simp)]; exact hT.piv.1, fun h => by rw [hkeep 34 (by simp)]; exact hT.piv.2 h⟩,
+    by rw [hkeep 45 (by simp), hkeep 46 (by simp)]; exact hT.copy, hcnt, hkeep, fun h => ?_⟩
+  · show 0 < L ∧ (g' 22).toNat < 2 ^ 32 ∧ (g' 22).toNat ≤ L - 1
+    rw [hkeep 22 (by simp)]; exact hP.lim
+  · show AncOk PairAt 16 C.Le m0 (g' 23) pre (p :: ys)
+    rw [hkeep 23 (by simp)]; exact hP.anc
+  · rw [g20]; exact hP.v
+  · rw [hkeep 21 (by simp)]; exact hP.n
+  · have hk1 : kk' ≤ ys.length := by unfold kk'; split <;> omega
+    show (sv _ 36).eval E = _
+    rw [h36 h]
+    exact ev_substLeft hkB hcnt (by omega)
 
 end
 
