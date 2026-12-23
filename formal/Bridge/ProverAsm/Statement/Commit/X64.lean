@@ -839,6 +839,11 @@ tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
 The dispatches `transform` inlines (the transpose's, the gathered passes', the deep pass's, the hand-over's)
 need `InlineDispatchPre` of the vtables `transformVtables`, and their bytes (`inlineDispatchRegions`) are among
 the regions.
+The stack argument's word at entry RSP `+ 8` is among the regions too (the list's head): directive 843
+(`movq 624(%rsp), %r13`) reads the sink's vtable there after the source's writes (directives 428, 467 and
+857), the passes' writes to the window and the dispatches' and `replicate`'s writes to the runtime's, the
+pool's and the scratches' memory. No other stack word is read: the code addresses no other offset at or
+above `624(%rsp)` and takes no address there.
 The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
@@ -871,16 +876,16 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     stackArg m 1 = a.sink.vtable.toNat ∧
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
-      inlineDispatchRegions sc transformVtables) ∧
-    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
-      inlineDispatchRegions sc transformVtables) ∧
-    PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
-      inlineDispatchRegions sc transformVtables ++ sc.regions T) m ∧
+    Regions σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
+      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) ∧
+    ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
+      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) ∧
+    PanicFree S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
+      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables) ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧
-    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
-      inlineDispatchRegions sc transformVtables) m ∧
+    SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
+      tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)) m ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows k blk) j.Inv J H
       (a.claimReady j k)

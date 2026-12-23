@@ -377,12 +377,13 @@ end
 section
 variable [Kraken.Labels]
 
-/-- The regions of `transform`'s call at the window over `buf` of `n` bytes, the table's buffers at `ev`, `tb`. -/
+/-- The regions of `transform`'s call at the window over `buf` of `n` bytes, the table's buffers at `ev`, `tb`: the
+stack argument's word (the frame's slot `0`, the sink's vtable) first. -/
 abbrev callRegions (sc : Scratches) (m0 : MachineData) (msg : List K) (buf : BitVec 64) (n : Nat) (ev tb : BitVec 64) :
     List (BitVec 64 × Nat) :=
-  [(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
+  (frameAt m0 0, 8) :: ([(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
     (proveCommitLoc.msg m0, 8 * msg.length)] ++ nttRegions (frameAt m0 1712) ev tb (codeLogOf m0) ++
-    ProverAsm.Statement.tableRegions transformTables ++ inlineDispatchRegions sc transformVtables
+    ProverAsm.Statement.tableRegions transformTables ++ inlineDispatchRegions sc transformVtables)
 
 /-- A region `Regions` takes at `d` (`Sr` bytes of stack, the runtime at `σ`). -/
 def RegItem (σ : RtState) (Sr : Nat) (d : MachineData) (r : BitVec 64 × Nat) : Prop :=
@@ -659,6 +660,8 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   have rE : RegF σ0 σ T lines m0 Sr d (ev, 8 * (nttEvals (codeLogOf m0)).length) :=
     regF_fresh h hSr hrt hd hE.1 hE.2.1 hevp
   have rT : RegF σ0 σ T lines m0 Sr d (tb, tableBytes * codeLogOf m0) := regF_fresh h hSr hrt hd hT.1 hT.2.1 htbp
+  have r0 : RegP σ0 σ T sc m0 msg Sr d (frameAt m0 0, 8) :=
+    regP_slot (o' := 0) (n' := 8) h hSr hrt hd (by decide) (by decide) (by decide) (by decide) (by decide)
   have rTab : ∀ r ∈ ProverAsm.Statement.tableRegions transformTables, RegP σ0 σ T sc m0 msg Sr d r :=
     fun r hr => regP_table h hSr hrt hd hr
   have hcls : ∀ r ∈ callRegions sc m0 msg buf n ev tb,
@@ -666,17 +669,31 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     intro r hr
     simp only [callRegions, nttRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, or_assoc]
       at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hr | hr
-    exacts [.inl r480, .inl r320, .inr rB, .inl r240, .inl rM, .inl r1712, .inr rE, .inr rT, .inl (rTab r hr),
-      .inl (regP_inline h hSr hrt hd hr)]
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hr | hr
+    exacts [.inl r0, .inl r480, .inl r320, .inr rB, .inl r240, .inl rM, .inl r1712, .inr rE, .inr rT,
+      .inl (rTab r hr), .inl (regP_inline h hSr hrt hd hr)]
   have hMrs : (proveCommitLoc.msg m0, 8 * msg.length) ∈ rsK sc m0 msg := (start_sub m0 msg).subset List.mem_cons_self
   have hTrs : ∀ t ∈ ProverAsm.Statement.tableRegions transformTables, t ∈ rsK sc m0 msg :=
     fun t ht => (start_sub m0 msg).subset (List.mem_cons_of_mem _ ht)
   have hsp := start_pairwise h
   rw [List.pairwise_cons] at hsp
   have hIA := inline_apart h
-  refine ⟨⟨fun r hr => (hcls r hr).elim (·.1) (·.1), List.pairwise_append.mpr
-    ⟨List.pairwise_append.mpr ⟨?_, hsp.2, ?_⟩, hIA.1, ?_⟩⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨fun r hr => (hcls r hr).elim (·.1) (·.1), List.pairwise_cons.mpr ⟨?_, List.pairwise_append.mpr
+    ⟨List.pairwise_append.mpr ⟨?_, hsp.2, ?_⟩, hIA.1, ?_⟩⟩⟩, ?_, ?_, ?_, ?_⟩
+  · -- the stack argument's word, the frame's slot `0`
+    intro r hr
+    simp only [nttRegions, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, or_assoc] at hr
+    have f0 : ∀ (o n : Nat), 0 < n → o + n ≤ 2888 → 8 ≤ o → Apart (frameAt m0 0) 8 (frameAt m0 o) n :=
+      fun _ _ a b c => apart_slots h (by decide) a (by decide) b (.inl c)
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | hr | hr
+    exacts [f0 480 48 (by decide) (by decide) (by decide), f0 320 windowBytes (by decide) (by decide) (by decide),
+      apart_PF r0 rB, f0 240 32 (by decide) (by decide) (by decide),
+      apart_slot_rs (o' := 0) (n' := 8) h (by decide) (by decide) (by decide) (by decide) (by decide) hMrs rM.2.1,
+      f0 1712 nttBytes (by decide) (by decide) (by decide), apart_PF r0 rE, apart_PF r0 rT,
+      apart_slot_rs (o' := 0) (n' := 8) h (by decide) (by decide) (by decide) (by decide) (by decide)
+        (hTrs r hr) (rTab r hr).2.1,
+      apart_slot_rs (o' := 0) (n' := 8) h (by decide) (by decide) (by decide) (by decide) (by decide)
+        (inline_rsK hr) (regP_inline (msg := msg) h hSr hrt hd hr).2.1]
   · -- the arguments' regions
     show List.Pairwise _ [(frameAt m0 480, 48), (frameAt m0 320, windowBytes), (buf, n), (frameAt m0 240, 32),
       (proveCommitLoc.msg m0, 8 * msg.length), (frameAt m0 1712, nttBytes), (ev, 8 * (nttEvals (codeLogOf m0)).length),
@@ -1000,6 +1017,9 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
       FreshK σ0 σ m0 r st1.data ∧ OffLines T lines r ∧ Apart (g 42) (8 * winWords m0 b) r.1 r.2 :=
     fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩
   have hCR := call_regions (msg := msg) h hSr hrt1 hk1 hrsp hfb1 hlb hpos hft1
+  have hstk : off (rspOf st1.data) 8 = frameAt m0 0 := by
+    show rspOf st1.data + BitVec.ofNat 64 8 = _
+    rw [hrsp, fragBase_frame m0 (o := 0) rfl]
   obtain ⟨hR, hSP, hPF, hRS, hSA⟩ := hCR
   have hSK : SinkClauses Sr σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b (g 48).toNat (g 42))
       j Jb H ev tb st1.data := hJR b (g 48).toNat (g 42) ev tb σ lines st1.data hb1 hw0 hwb hrsp hrt1 hJ1
@@ -1051,12 +1071,12 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
         (commitSinkVtableLabel, Keep.Sink.closureLabel) (List.mem_singleton.mpr rfl)
     exact hv
   case c34 => exact hframe (by decide)
-  case c35 => exact hR
-  case c36 => exact hSP
-  case c37 => exact hPF
+  case c35 => rw [hstk]; exact hR
+  case c36 => rw [hstk]; exact hSP
+  case c37 => rw [hstk]; exact hPF
   case c38 => exact hRS
   case c38i => exact inline_leaf h hSr hrt1 hrsp hfs hk1
-  case c39 => exact hSA
+  case c39 => rw [hstk]; exact hSA
   case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm
   case c42 => exact sHR
