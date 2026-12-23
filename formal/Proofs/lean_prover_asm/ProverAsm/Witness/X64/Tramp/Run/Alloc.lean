@@ -147,7 +147,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_hcall.2.1).trans f20
   have hcol1 := hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
     fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := hrt1
   have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_hcall.2.2.1
   have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_hcall.2.2.2.1
   refine (At2.call hA hm hpc (B := c88) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, by rw [hrdi, hrsi]; decide, hm.df.trans hdf⟩
@@ -155,7 +155,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
     (clim := []) (cp := [])
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) chk_hcall.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
-    fun st2 h ↦ .inr (.inr ⟨_, h, rfl⟩)
+      fun st2 h ↦ .inr (.inr ⟨_, h, rfl⟩)
+  have hh2 := hh1.call (calloc_holeKept hpost)
   obtain ⟨σ', hrp, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk1 (hx.cellOff hr) hpost
   have hframe := hrp.2.2.2.1
   let g' := gC σ88 [(.rax, 32)] [] env st2.data
@@ -197,8 +198,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') 
       rw [load5 rfl f21 hws (o := 40) (v := x.cp.toNat) (by simp [Ctx.ws, runWords])]; simp
     · rw [show gC σ88 [(.rax, 32)] [] env st2.data 32 = reg st2.data .rax from rfl]
       rcases hres with ⟨h0, h⟩ | ⟨h0, -, -, -, h⟩
-      · exact .inl ⟨h0, h⟩
-      · rw [hn] at h; exact .inr ⟨h0, h⟩
+      · exact .inl ⟨h0, h, hh2⟩
+      · rw [hn] at h; exact .inr ⟨h0, h, hh2⟩
 
 
 /-- **The finished blocks stay through a call into the runtime**: its footprint (the runtime's
@@ -269,7 +270,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_88.2.2.1).trans f20
   have hcol1 := hcol.frame hx (by have := ht.2.1; have := hx.stopLe; omega) hW
     fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := hrt1
   have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_88.2.2.2.1
   have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_88.2.2.2.2.1
   refine (At2.call hA hm hpc (B := c94) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, by rw [hrdi, hrsi]; decide, hm.df.trans hdf⟩
@@ -278,6 +279,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ : BitVec 64 ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) chk_88.2.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ .inr ⟨_, h, rfl⟩
+  have hh2 := hh1.call (calloc_holeKept hpost)
   obtain ⟨σ', hrp, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk1 (hx.cellOff hr) hpost
   have hframe := hrp.2.2.2.1
   have hcol2 := hcol1.rtCall hx (by have := ht.2.1; have := hx.stopLe; omega) hr hk1 hown
@@ -293,8 +295,8 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S') {
   refine ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg, hcol2, hdf2⟩, h32, ?_⟩
   rw [show gC [] [(.rax, 38)] [] env st2.data 38 = reg st2.data .rax from rfl]
   rcases hres with ⟨h0, h⟩ | ⟨h0, -, -, hz, h⟩
-  · exact .inl ⟨h0, h⟩
-  · rw [hn] at h hz; exact .inr ⟨h0, h, hz⟩
+  · exact .inl ⟨h0, h, hh2⟩
+  · rw [hn] at h hz; exact .inr ⟨h0, ⟨h, hh2⟩, hz⟩
 
 /-- **After the second allocation**: a failed one ends the run, else `block`'s first loop's start. -/
 theorem c94_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
@@ -324,7 +326,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   have hz' : BytesAt st'.data.dmem (g 38) (List.replicate blockBytes 0) := fun i hi ↦ by
     rw [hW _ fun h ↦ ?_]
     · exact hz i hi
-    · obtain ⟨σ, -, -, -, -, hborn⟩ := hrt0
+    · obtain ⟨⟨σ, -, -, -, -, hborn⟩, -⟩ := hrt0
       have hs := hx.stackOff (hWs _ h)
       rcases hborn _ List.mem_cons_self i (by simpa using hi) with h | h
       · exact hs.1 h

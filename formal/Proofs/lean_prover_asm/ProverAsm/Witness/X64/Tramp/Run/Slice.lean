@@ -119,7 +119,7 @@ memory: not the claim's stack, not the column, not the frame. -/
 theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (hrt : RtNow x bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     (x.σ0.own p ∨ Unm x.m0 p) ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ InRange x.col (8 * (x.slots * x.n)) p := by
-  obtain ⟨σ, -, -, -, -, hborn⟩ := hrt
+  obtain ⟨⟨σ, -, -, -, -, hborn⟩, -⟩ := hrt
   obtain ⟨e, hj⟩ := eq_add_of_inRange hp
   have h := hborn b hb _ hj
   rw [← e] at h
@@ -204,7 +204,7 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st :
   have hinp : sliceInputs st.data = x.inp + BitVec.ofNat 64 (102400 * (g 25).toNat) := by
     unfold sliceInputs; rw [hr14, h104]
   -- the state and `u`, live blocks
-  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := id hrt
+  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := id hrt
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   have huL : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL

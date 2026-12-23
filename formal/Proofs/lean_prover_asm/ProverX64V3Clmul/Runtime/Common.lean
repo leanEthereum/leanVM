@@ -147,6 +147,19 @@ theorem Spec.plt [Host] {l : Label} (hplt : PltJmp l) (hl : l ∈ runtimeSyms) {
   (hplt m ((hP m hm).2.2.2.2.1.1 l hl).1).bind fun _ e ↦ e ▸ h m hm
 
 /-- `__tls_get_addr`'s contract at its procedure linkage table entry, which the prover calls
+(`callq __tls_get_addr@PLT`), with the hole left alone (`HoleKept`). -/
+theorem TlsGetAddrSpec.pltHole [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
+        m'.df = false) :=
+  Spec.plt hplt (by decide) (fun m hm ↦ (htls σ m hm).mono fun _ ⟨a, b, ⟨σ', p, l, r, hk⟩, d⟩ ↦
+    ⟨a, b, ⟨σ', p, l, r, hk⟩, d⟩) fun _ h ↦ h.1
+
+/-- `__tls_get_addr`'s contract at its procedure linkage table entry, which the prover calls
 (`callq __tls_get_addr@PLT`). -/
 theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
@@ -156,8 +169,8 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
       (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧
         m'.df = false) :=
-  Spec.plt hplt (by decide) (fun m hm ↦ (htls σ m hm).mono fun _ ⟨a, b, ⟨σ', p, l, r, _⟩, d⟩ ↦
-    ⟨a, b, ⟨σ', p, l, r⟩, d⟩) fun _ h ↦ h.1
+  fun m hm ↦ (TlsGetAddrSpec.pltHole htls hplt σ m hm).mono fun _ ⟨a, b, ⟨σ', p, l, r, _⟩, d⟩ ↦
+    ⟨a, b, ⟨σ', p, l, r⟩, d⟩
 
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
@@ -185,6 +198,20 @@ theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat 
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
+
+/-- A byte in `n` mapped bytes from `a` is data memory. -/
+theorem Mapped.get_of_inRange {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)
+    (hp : InRange a n p) : (d.get? p).isSome := by
+  have := h (p - a).toNat hp
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
+/-- **A claim's run writing only data memory `W` and its stack leaves the hole alone**
+(`ClaimPost`'s `HoleKept`, by `HoleKept.of_sameOutside`): the stack and the return address are
+mapped (`StackOk`). -/
+theorem holeKept_of_stack {m m' : MachineData} {S : Nat} {W : BitVec 64 → Prop} (hst : StackOk m S)
+    (hs : SameOutside m.dmem m'.dmem (fun p ↦ W p ∨ scratchRet m S p))
+    (hW : ∀ p, W p → (m.dmem.get? p).isSome) : HoleKept m m' :=
+  HoleKept.of_sameOutside hs fun p hp ↦ hp.elim (hW p) fun h ↦ Mapped.get_of_inRange hst.2.2 h
 
 /-- A part of a region apart from the runtime's GOT slots is apart from them. -/
 theorem GotApart.mono [Kraken.Labels] {a b : BitVec 64} {n k : Nat} (h : GotApart a n)

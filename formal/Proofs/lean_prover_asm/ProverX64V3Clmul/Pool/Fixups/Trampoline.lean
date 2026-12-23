@@ -151,7 +151,14 @@ theorem fixupsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime.Runti
   rcases h with h | ⟨hpc, hrsp, hso, hsv, hdf'⟩
   · exact .inr h
   refine .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
-    hdf'.trans hdf⟩, ?_⟩
+    hdf'.trans hdf, ?_⟩, ?_⟩
+  · -- The hole: the claim writes only the segments' counts, data memory, and its stack.
+    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := fun p ↦ ∃ e < F.L, ProverAsm.Runtime.segReg fx e p) hst
+      (fun p hp ↦ ?_) fun p ⟨e, he, x, hx, hin⟩ ↦
+        ProverX64V3Clmul.Runtime.Mapped.get_of_inRange (hinv.mapped e he x hx) hin
+    rw [hso p fun h ↦ hp (Or.inr (by
+      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega))]
+    exact tasks_same fx F _ m.dmem p fun ⟨e, he, hr⟩ ↦ hp (.inl ⟨e, he, hr⟩)
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ F.J fx p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
