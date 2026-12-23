@@ -225,7 +225,7 @@ theorem done_word (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 
         rw [Bool.not_eq_true']; exact Bool.eq_false_iff.mpr hgen⟩
     obtain ⟨h72, h320, h544⟩ := nWords_c1018
     have hnS : nS.eval (c1153.envAt k g st.data) = BitVec.ofNat 64 (nM c) :=
-      nS_eval he hA.p.p.1.p.k.g31
+      sumsN_eval he hA.p.p.1.p.k.g31
     have h83 : (Sym.var 83).eval (c1153.envAt k (gS c g) st.data) = BitVec.ofNat 64 (nM c) := gS_83 (g := g)
     simp only [nWords, List.mem_cons, List.not_mem_nil, or_false] at hn
     rcases hn with rfl | rfl | rfl

@@ -66,7 +66,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
       c.base + BitVec.ofNat 64 o := fun o ↦ by
     show (c1018.envAt k g st.data).base 0 + BitVec.ofInt 64 o = _
     rw [Env.base_eq hb0, ofInt_lit]
-  have hnS : nS.eval (c1018.envAt k g st.data) = BitVec.ofNat 64 (nM c) := nS_eval he hp883.k.g31
+  have hnS : nS.eval (c1018.envAt k g st.data) = BitVec.ofNat 64 (nM c) := sumsN_eval he hp883.k.g31
   have hn64 : (BitVec.ofNat 64 (nM c)).toNat = nM c := toNat_ofNat_lt (by omega)
   have hgl : (groupsM c).length < 2 ^ 64 := lt_of_le_of_lt hp883.groupsLen.2 (g 100).isLt
   have h102 : (g 102).toNat = (groupsM c).length := by

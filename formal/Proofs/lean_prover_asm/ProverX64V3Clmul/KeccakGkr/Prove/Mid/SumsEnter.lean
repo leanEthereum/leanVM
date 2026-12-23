@@ -85,13 +85,16 @@ theorem done_P1153 (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   -- The folds at the end.
   obtain ⟨hl, h107, hfbuf, hfold⟩ := hf.keep (d' := st.data) hag
   have hrun := (h.away [] fun _ hb ↦ absurd hb List.not_mem_nil).run
+  have hcw : SliceAt 24 8 (F192At (fun _ ↦ True)) st.data.dmem (gS c g 61).toNat (cwM c).toList := by
+    rw [e 61 rfl]
+    exact sliceE_keepCap hp883.cw (by simpa using hp883.cwLen.2.1) (h702 _ (by simp [blk702]))
+  have hbwLen : gS c g 55 = BitVec.ofNat 64 c.output.blockWeights.size ∧
+      0 < c.output.blockWeights.size := by
+    rw [e 55 rfl]
+    exact ⟨hp883.bwLen, by rw [hp883.bws]; exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)⟩
   refine ⟨⟨(hp883.k.keep hkept hmu h.df).congrS e, by rw [e 82 rfl]; exact hsums,
-    ⟨hsize, gS_83, rfl, hn58⟩,
-    by rw [e 61 rfl]; exact sliceE_keepCap hp883.cw (by simpa using hp883.cwLen.2.1)
-      (h702 _ (by simp [blk702])),
-    by rw [e 62 rfl, e 60 rfl]; exact hp883.cwLen, by rw [e 54 rfl]; exact hp883.bw,
-    ⟨by rw [e 55 rfl]; exact hp883.bwLen, by rw [hp883.bws]; exact Nat.mul_pos (by decide)
-      (Nat.two_pow_pos _)⟩,
+    ⟨hsize, gS_83, rfl, hn58⟩, hcw, by rw [e 62 rfl, e 60 rfl]; exact hp883.cwLen,
+    by rw [e 54 rfl]; exact hp883.bw, hbwLen,
     ⟨(e 112 rfl).trans hp883.tls.1, (e 113 rfl).trans hp883.tls.2⟩⟩, tns,
     ⟨hl, (e 102 rfl).trans hp883.groupsLen.1, (e 107 rfl).trans h107, by rw [e 108 rfl]; exact hfbuf,
       fun i hi ↦ ?_⟩, ?_⟩
