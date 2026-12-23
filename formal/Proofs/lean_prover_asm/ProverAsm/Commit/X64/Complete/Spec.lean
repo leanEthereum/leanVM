@@ -9,10 +9,11 @@ public import ProverAsm.Commit.X64.Complete.Step12
 
 `complete_spec`: the ingested code placed on the host meets `CompleteSpec` at the tier's batch width `4`,
 given `hash_many_from_state_uninit`'s contract with `S0` bytes of stack and `fsz + hashManyStack S0` bytes
-for `complete`; it never stops, its panics unreachable (`c2_step`, `c12_step`, `c15_step`). From the entry (`entry_step`) the cuts as a table (`node`, `fact`), each step strictly
-decreasing `μ`: a group's round (`Call.rnd`: two per level to the root, one more under eight nodes, which
-the arrival at the next unit lowers), then the cut's place in the round, the climb's loop by the levels
-left (ghost 29); the whole level's climb below every round.
+for `complete`; it never stops, its panics unreachable (`c2_step`, `c12_step`, `c15_step`). From the entry
+(`entry_step`) the cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: a group's round
+(`Call.rnd`: two per level to the root, one more under eight nodes, which the arrival at the next unit
+lowers), then the cut's place in the round, the climb's loop by the levels left (ghost 29); the whole level's
+climb below every round.
 -/
 
 namespace ProverAsm.Commit.X64.Complete
