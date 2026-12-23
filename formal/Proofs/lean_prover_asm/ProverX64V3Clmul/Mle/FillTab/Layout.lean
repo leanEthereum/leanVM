@@ -175,12 +175,11 @@ theorem AtDisp.offRt (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R dz 
     · exact htab h.high q (by rwa [hdl])
     · exact htab h.low q (by rwa [hlen])
   · exact hstack q (layout_word_byte hpre hw hq).2
-  · have hs : X.Shared linesc dz q := .inr (.inr (.inr (.inr (.inr hq))))
-    obtain ⟨h1, h2⟩ := hmid.disp.own q hs
-    refine ⟨h1, h2, fun i' hi' hin ↦ hin.elim (fun hc ↦ ?_) fun hl ↦ ?_⟩
-    · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-      exact hmid.disp.constCell i' hi' j hj hc
-    · exact hmid.disp.linesApart i' hi' q hl (.inr (.inr (.inr (.inr (.inr (.inr hq))))))
+  · have hf : X.Fixed dz q := .inr (.inr (.inr (.inr (.inr (.inr hq)))))
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    obtain ⟨h1, h2⟩ := hmid.disp.own_const hj
+    exact ⟨h1, h2, fun i' hi' hin ↦ hin.elim (hmid.disp.constCell i' hi' j hj)
+      fun hl ↦ hmid.disp.linesApart i' hi' _ hl hf⟩
   · exact hstack q hq
 
 /-- **The callees' stack holds none of the job's bytes.** -/

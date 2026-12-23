@@ -137,7 +137,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
       · exact (hoff _ (.inr (hscRet _ (hlowS _ h)))).2.1 l hl i hi hq
       · exact (hoff _ (.inl (hslJ _ h))).2.1 l hl i hi hq
     · obtain ⟨hsa, hlv, hdis, hcown⟩ := hts i hi
-      have hcm := hsa.2.2.2.2.2.2.2.2
+      have hcm := hsa.2.2.2.2.2.2.2.2.1
       have hin : ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
           InScratch (scratchCell (tbs i) off) (lines i) q := fun q h ↦ .inl h
       refine ⟨ScratchAt.of_sameOutside hsa (fun p hp ↦ hk' p (hmidE.2 p (hT.kept p hp)))
@@ -145,15 +145,16 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
           InRange (y.slot c.worker) 32 p)
         (fun p hp ↦ hout p (fun h ↦ hp (.inr (.inr (.inr h)))) (fun h ↦ hp (.inl h))
           (fun h ↦ hp (.inr (.inl h))) (hsome p fun h ↦ hp (.inr (.inr (.inl h)))))
-        fun j hj hm h ↦ ?_, fun h ↦ by rw [hkl]; exact hlv h, hdis, fun q hq h ↦ ?_⟩
+        fun j hj hm h ↦ ?_, fun h ↦ by rw [hkl]; exact hlv h, hdis,
+        fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩⟩
       · have hj' := hin _ (inRange_self_add hj (by decide))
         rcases h with h | h | h | h
         · exact (hoff _ (.inr (hscRet _ h))).2.2 i hi hj'
-        · exact hcown _ (inRange_self_add hj (by decide)) h
+        · exact (hcown _ (inRange_self_add hj (by decide))).1 h
         · simp_all
         · exact (hoff _ (.inl (hslJ _ h))).2.2 i hi hj'
       · rcases hown' q h with h | h
-        · exact hcown q hq h
+        · exact (hcown q hq).1 h
         · have := hcm (q - scratchCell (tbs i) off).toNat hq
           rw [← hrel] at this
           simp_all
