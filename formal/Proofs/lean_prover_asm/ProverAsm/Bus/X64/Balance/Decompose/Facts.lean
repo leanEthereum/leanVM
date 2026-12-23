@@ -124,21 +124,31 @@ theorem claimsW_ghosts {g g' : Nat → BitVec 64} (h34 : g' 34 = g 34) (h35 : g'
     claimsW g' = claimsW g := by
   rw [claimsW, claimsW, h34, h35]
 
+/-- **A change of the transcript the script leaves**, on its run `(w, β, ζ)` and claims: the sponge and the bytes
+after the script's (a scalar observed, or observed and sent, before the script's next step records it). -/
+abbrev TrMod : Type := List E × E × List E → List ColumnClaim → Sponge × List UInt8 → Sponge × List UInt8
+
+/-- **The script's transcript**: no scalar observed or sent past it. -/
+abbrev noObs : TrMod := fun _ _ x => x
+
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
 /-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
-its claims within the claims' blocks `C g` and the blocks `L`; the blocks `W g` written, `C g` and `L` apart; the
-transcript's bytes and the data's none of `W g`'s or `C g`'s. -/
+the `ProverState`'s sponge and bytes `O r cs` of the script's (`TrMod`, `noObs` for none); its claims
+within the claims' blocks `C g` and the blocks `L`; the blocks `W g` written, `C g` and `L` apart; the transcript's
+bytes and the data's none of `W g`'s or `C g`'s. -/
 def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
-    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (O : TrMod)
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RtAt rt σ0 m0 σ d ∧ Kept m0.dmem d.dmem ∧
     ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
       DecLive σ0 m0 σ g d ∧ ∃ fs cs sp' bytes',
         transcriptRun (R (w, beta, zeta)) sp = some ((fs, cs), sp', bytes') ∧
-        DecTranscript a S σ0 m0 sp' (bytes ++ bytes') σ g d (InBlk (W g ++ C g)) ∧ WFree a w zeta g (W g ++ C g) ∧
+        DecTranscript a S σ0 m0 (O (w, beta, zeta) cs (sp', bytes')).1 (bytes ++ (O (w, beta, zeta) cs (sp', bytes')).2)
+          σ g d (InBlk (W g ++ C g)) ∧
+        WFree a w zeta g (W g ++ C g) ∧
         ∃ L, Blocks σ0 m0 σ d (W g ++ C g ++ L) ∧ ClaimsIn d.dmem (C g ++ L) g cs ∧
           (∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) ∧
           (∀ l, s < l → l < 3 → SideOk d.dmem L (g (78 + l))) ∧ Q (w, beta, zeta) cs L g d
@@ -147,22 +157,22 @@ def PSideGIn (s : Nat) (R : List E × E × List E → Script (List (Array BusFor
 def PSideIn (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PSideGIn rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W Q σ g d
+  PSideGIn rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W noObs Q σ g d
 
-/-- **What every cut of side `s`'s pass has**, the transcript the script `R` leaves, the claims within the blocks
-`C g` and the ones the cut keeps, the blocks `W g` it may write and its own facts `Q`. -/
+/-- **What every cut of side `s`'s pass has**, the transcript the script `R` leaves, the sponge `O` of its, the
+claims within the blocks `C g` and the ones the cut keeps, the blocks `W g` it may write and its own facts `Q`. -/
 def PSideG (s : Nat) (R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim))
-    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+    (C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (O : TrMod)
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, PSideGIn rt S σ0 m0 a s R C W Q σ g d
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, PSideGIn rt S σ0 m0 a s R C W O Q σ g d
 
 /-- **What every cut of the blocks loop of side `s`'s pass has**: `PSideG` after the sides loop's first `s` passes,
 the claims' blocks the claims' block. -/
 def PSide (s : Nat) (W : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PSideG rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W Q g d
+  PSideG rt S σ0 m0 a s (fun r => sidesRun a r s) claimsW W noObs Q g d
 
 /-- **At the sides loop's head at side `s`** (`cD s`): side `s`'s forms, if a side, still `BusForm::new`'s. -/
 def PDec (s : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -226,11 +236,11 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
 theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
-    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {O : TrMod}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     (hQ : ∀ r cs L g (d d' : MachineData), d'.dmem = d.dmem → Q r cs L g d → Q r cs L g d')
-    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSideG rt S σ0 m0 a s R C W Q g d)
-    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W Q g d' := by
+    {g : Nat → BitVec 64} {d d' : MachineData} (h : PSideG rt S σ0 m0 a s R C W O Q g d)
+    (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a s R C W O Q g d' := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
     h11, h12, h13, hq⟩ := h
   obtain ⟨r, z, st, df, dm⟩ := d'

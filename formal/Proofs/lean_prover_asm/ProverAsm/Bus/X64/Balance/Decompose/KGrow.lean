@@ -249,16 +249,7 @@ theorem PSide.swap (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       · exact h2 (scratch_byte h hSr hd hc).2
       · exact (hG p hc).elim h2 fun hw => h4 (hw.left)
       · rw [Option.isNone_iff_eq_none.mp hc] at h3; cases h3
-  · -- the proof's block
-    refine hpb.imp id fun hpb x hx => ?_
-    obtain ⟨hlv, hnbk⟩ := hpb x hx
-    have hxp : x ∈ { a.ps.heap with proof := pv }.blocks := List.mem_append_left _ (List.mem_append_left _ hx)
-    have hxW : x ∉ jobsW g := fun hxW => by
-      have hin : InRange x.1 x.2 x.1 := by
-        have := inRange_off (a := x.1) (jobsW_pos hxW)
-        rwa [BitVec.add_zero] at this
-      exact (hpr x.1 ⟨x, List.mem_cons_of_mem _ hxp, hin⟩).2.2.2 ((jobsW_base hxW).left)
-    exact ⟨(hblk x hlv hnbk hxW).1, (hblk x hlv hnbk hxW).2.1⟩
+  · exact hpb
   · -- the `ProverState`'s bytes
     rw [hg 30 (by decide)] at hp
     obtain ⟨h1, h2, h3, h4⟩ := hpr p hp

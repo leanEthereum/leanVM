@@ -294,11 +294,11 @@ def cJc (s : Nat) : Cut2 :=
 /-- `mle_eval_par`'s value at `1248` (ghosts 144 to 146). -/
 def valW : List Write := [slotW 1248 (.var 144), slotW 1256 (.var 145), slotW 1264 (.var 146)]
 
-/-- **After `mle_eval_par`** (5274). -/
-def cJm (s : Nat) : Cut2 := jCut s 5274 [] jR valW
+/-- **After `mle_eval_par`** (5274); its walk's call (`observe`) returns to 5277. -/
+def cJm (s : Nat) : Cut2 := jCut s 5274 [] jR valW (ret := 5277)
 
-/-- **After `observe`** (5277). -/
-def cJo (s : Nat) : Cut2 := jCut s 5277 [] jR valW
+/-- **After `observe`** (5277); its walk's call (`send`) returns to 5284. -/
+def cJo (s : Nat) : Cut2 := jCut s 5277 [] jR valW (ret := 5284)
 
 /-- **After `send`** (5284). -/
 def cJs (s : Nat) : Cut2 := jCut s 5284 [] jR valW

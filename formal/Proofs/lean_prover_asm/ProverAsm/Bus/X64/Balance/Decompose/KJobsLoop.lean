@@ -48,13 +48,18 @@ def JcF (s j : Nat) (cs0 : List ColumnClaim) (r : List E × E × List E) (cs : L
 
 /-- **At job `j`'s column** (`cJc s`). -/
 def PJc (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW fun r cs L g d => ∃ cs0, JcF m0 a s j cs0 r cs L g d
+  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW noObs fun r cs L g d =>
+    ∃ cs0, JcF m0 a s j cs0 r cs L g d
 
-/-- **After `mle_eval_par`** (`cJm s`): `JcF`, at ghosts 144 to 146 the column's multilinear at `ζ`'s first `κ`. -/
+/-- **Job `j`'s value computed**: `JcF`, at ghosts 144 to 146 the column's multilinear at `ζ`'s first `κ`. -/
+def JmF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ cs0, JcF m0 a s j cs0 r cs L g d ∧ wordsBytes [g 144, g 145, g 146] =
+    (mleK (a.colsA.getD (jobOf a r s cs0 j).1 #[]) (r.2.2.take (jobOf a r s cs0 j).2)).toBytes
+
+/-- **After `mle_eval_par`** (`cJm s`): job `j`'s value at `1248` (`JmF`). -/
 def PJm (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW fun r cs L g d => ∃ cs0,
-    JcF m0 a s j cs0 r cs L g d ∧ wordsBytes [g 144, g 145, g 146] =
-      (mleK (a.colsA.getD (jobOf a r s cs0 j).1 #[]) (r.2.2.take (jobOf a r s cs0 j).2)).toBytes
+  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW noObs (JmF m0 a s j)
 
 end
 

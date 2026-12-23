@@ -77,6 +77,22 @@ sym_walk w_cJm1 := run code jumpTargets cutsB (cJm 1).i (cJm 1).S
 
 sym_walk w_cJm2 := run code jumpTargets cutsB (cJm 2).i (cJm 2).S
 
+/-- The call of `observe` at 5276: the `ProverState` (ghost 30) at RDI, job `j`'s value at `1248` at RSI; it
+returns to 5277 writing nothing of the cut's regions but the return address. -/
+def cbO (s : Nat) : CallB :=
+  { B := cJo s, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+    args := [(.rdi, .var 30), (.rsi, .ptr 0 1256)] }
+
+/-- `cJm s`'s walk's one leaf, the call of `observe`. -/
+def cJmChk (s : Nat) (S : SState) : Bool :=
+  leafOk (cJm s) (.callTo (cbO s)) ⟨[], S, .call ProverAsm.Statement.TranscriptTier.observeSym 5277⟩
+
+theorem w_cJm0_ok : cJmChk 0 w_cJm0.S0 = true := by decide +kernel
+
+theorem w_cJm1_ok : cJmChk 1 w_cJm1.S0 = true := by decide +kernel
+
+theorem w_cJm2_ok : cJmChk 2 w_cJm2.S0 = true := by decide +kernel
+
 sym_walk w_cJo0 := run code jumpTargets cutsB (cJo 0).i (cJo 0).S
 
 sym_walk w_cJo1 := run code jumpTargets cutsB (cJo 1).i (cJo 1).S

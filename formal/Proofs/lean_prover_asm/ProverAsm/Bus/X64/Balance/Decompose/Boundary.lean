@@ -131,10 +131,7 @@ theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0
     ⟨pv, h30 ▸ ProverStateAt.keep hP (fun b _ => hl b) hk hsame fun p hp => hkeep p (h30 ▸ hp), hgr, ?_,
       fun p hp => ?_⟩,
     fun j hj => ?_⟩
-  · refine hpb.imp id fun hpb b hb' => ?_
-    obtain ⟨hlv, hm, hnw, hnew⟩ := hpb b hb'
-    have hkb := hb b.1 b.2 hlv ⟨hm, hnw, hnew⟩
-    exact ⟨hl _ hlv, fun i hi => hk _ (hm i hi), hnw, fun i hi => ⟨(hnew i hi).1, (hkb i hi).2⟩⟩
+  · exact hpb
   · obtain ⟨h1, h2, h3, -⟩ := hpr p (h30 ▸ hp)
     refine ⟨fun hown => (ho p hown).elim h1 fun h0 => ?_, h2, hk _ h3, id⟩
     rw [h0] at h3

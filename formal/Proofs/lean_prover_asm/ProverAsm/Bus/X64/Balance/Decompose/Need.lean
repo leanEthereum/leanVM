@@ -128,13 +128,15 @@ def DecStatic (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (w : List E) 
     UsizeAt d (off (g 38) (16 * s + 8)) (pubLen a)
 
 /-- **The transcript at the sides loop's head**: the `ProverState` at the eighth stack argument holding `sp` and the proof
-so far with `bytes`, the proof's block the entry's or handed out since; the `ProverState`'s bytes and its
+so far with `bytes`, each byte of the proof's block the runtime's or not data memory at the entry, or the entry's proof
+block's (a `send` may move the proof into a block it frees later); the `ProverState`'s bytes and its
 blocks' data memory, none of the runtime's, off the entry's `S` bytes of stack and none of `U`'s. -/
 def DecTranscript (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (sp : Sponge)
     (bytes : List UInt8) (σ : RtState) (g : Nat → BitVec 64) (md : MachineData) (U : BitVec 64 → Prop) : Prop :=
   ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (a.ps.proof ++ bytes) a.ps.openings
       { a.ps.heap with proof := pv } ∧ sp.ground = none ∧
-    (pv.block 1 = a.ps.proofBlock ∨ ∀ b ∈ pv.block 1, b ∈ σ.live ∧ NewBlk σ0 m0 σ md b.1 b.2) ∧
+    (∀ p, TranscriptTier.InRegions (pv.block 1) p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨
+      TranscriptTier.InRegions a.ps.proofBlock p) ∧
     ∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
       ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome ∧ ¬U p
 

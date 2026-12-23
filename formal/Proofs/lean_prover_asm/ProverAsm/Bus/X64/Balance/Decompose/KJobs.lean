@@ -82,7 +82,7 @@ theorem JbF.keep {a : BalanceArgs} {s j : Nat} {cs0 : List ColumnClaim} {r : Lis
 
 /-- **At job `j` of side `s`** (`cJb s`). -/
 def PJb (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW (JbFacts a s j)
+  PSideG rt S σ0 m0 a s (fun r => jobsRun a r s j) claimsW jobsW noObs (JbFacts a s j)
 
 end
 
@@ -91,12 +91,12 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineD
 
 /-- **A side's facts under another script and other facts of its own**, the new script's run the old's. -/
 theorem PSideG.script {s : Nat} {R R' : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
-    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {O : TrMod}
     {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData →
       Prop} {g : Nat → BitVec 64} {d : MachineData}
     (hR : ∀ r sp x, transcriptRun (R r) sp = some x → transcriptRun (R' r) sp = some x)
-    (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a s R C W Q g d) :
-    PSideG rt S σ0 m0 a s R' C W Q' g d := by
+    (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a s R C W O Q g d) :
+    PSideG rt S σ0 m0 a s R' C W O Q' g d := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', h8, h9, hW, L, h10,
     h11, h12, h13, hq⟩ := h
   exact ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', hR _ _ _ h8, h9, hW, L,
