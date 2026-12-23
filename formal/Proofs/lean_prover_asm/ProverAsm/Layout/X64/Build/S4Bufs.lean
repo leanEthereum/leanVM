@@ -323,6 +323,45 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       j u (by omega) (hi v j u h)
 
 omit [Kraken.Labels] in
+/-- **A nonempty window's bytes** lie in its buffer's block, a nonempty one handed out, at a slot of the window. -/
+theorem Bufs4.win_in {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec 64 × Nat)} {m0 : MachineData}
+    {ba : BufAddrs} {b : Bufs} {wins : Array Win} {t : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineData}
+    (h : Bufs4 σs T sc tk m0 ba b wins g σ d) {i : Nat} (hl : (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0)
+    {q : BitVec 64} (hq : InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len) q) :
+      0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf ∧
+      InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q ∧
+      (ProverAsm.Model.Witness.Columns.tableWin wins t i).off ≤ (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 ∧
+      (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 <
+        (ProverAsm.Model.Witness.Columns.tableWin wins t i).off + (ProverAsm.Model.Witness.Columns.tableWin wins t i).len := by
+  obtain ⟨hf, hwl, hpw, hwa, hba⟩ := h
+  obtain ⟨hc, he⟩ := tableWin_get hl
+  have hle := hwl _ hc
+  rw [← he] at hle
+  have hpos : 0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf := by omega
+  have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)
+  have hnw : NoWrap (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+      (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) := hfb.1.2.2.2.1
+  unfold NoWrap at hnw
+  rw [winAddr_eq hwa hl] at hq
+  have ha : (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf +
+      BitVec.ofNat 64 (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off)).toNat =
+      (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat +
+        8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off :=
+    toNat_add_ofNat _ _ (by omega)
+  rw [inRange_iff (by rw [ha]; omega), ha] at hq
+  have hq' : InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
+      (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q := by
+    rw [inRange_iff hnw]
+    omega
+  refine ⟨hpos, hq', ?_⟩
+  have hd : (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat =
+      q.toNat - (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
+  rw [hd]
+  omega
+
+omit [Kraken.Labels] in
 /-- **S4's buffers across table `t`'s fill**, from `σ` in `d` to `σ'` in `d'`: the blocks handed out kept, each
 nonempty window of the table holding its column (`fill t i`, at least the window's length) from its address on, and
 the other bytes of the blocks handed out kept. -/
@@ -340,43 +379,9 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
           (x.1 + BitVec.ofNat 64 j)) →
       d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j)) :
     Bufs4 σs T sc tk m0 ba (ProverAsm.Model.Witness.Columns.fillTable wins fill t b) wins g σ' d' := by
+  have hB0 := h
   obtain ⟨hf, hwl, hpw, hwa, hba⟩ := h
   obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2
-  -- a nonempty window's bytes lie in its buffer's block, a nonempty one handed out
-  have hin : ∀ i, (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0 → ∀ q,
-      InRange (winAddr d.dmem (g 173) t i) (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).len) q →
-      0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf ∧
-      InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q ∧
-      (ProverAsm.Model.Witness.Columns.tableWin wins t i).off ≤ (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 ∧
-      (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat / 8 <
-        (ProverAsm.Model.Witness.Columns.tableWin wins t i).off + (ProverAsm.Model.Witness.Columns.tableWin wins t i).len := by
-    intro i hl q hq
-    obtain ⟨hc, he⟩ := tableWin_get hl
-    have hle := hwl _ hc
-    rw [← he] at hle
-    have hpos : 0 < b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf := by omega
-    have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)
-    have hnw : NoWrap (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) := hfb.1.2.2.2.1
-    unfold NoWrap at hnw
-    rw [winAddr_eq hwa hl] at hq
-    have ha : (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf +
-        BitVec.ofNat 64 (8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off)).toNat =
-        (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat +
-          8 * (ProverAsm.Model.Witness.Columns.tableWin wins t i).off :=
-      toNat_add_ofNat _ _ (by omega)
-    rw [inRange_iff (by rw [ha]; omega), ha] at hq
-    have hq' : InRange (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf)
-        (8 * b.len (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf) q := by
-      rw [inRange_iff hnw]
-      omega
-    refine ⟨hpos, hq', ?_⟩
-    have hd : (q - ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat =
-        q.toNat - (ba.at (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf).toNat := by
-      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega)]
-    rw [hd]
-    omega
   refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_⟩
   · rw [blocks_fillTable]
     exact fun x hx hp => hfr x (hf x hx hp)
@@ -385,7 +390,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
   · rw [blocks_fillTable]
     exact hpw
   · refine winsAt_agree hwa fun j hj => hsame _ hW j hj fun i _ hl hq => ?_
-    obtain ⟨hpos, hq', -⟩ := hin i hl _ hq
+    obtain ⟨hpos, hq', -⟩ := hB0.win_in (t := t) hl hq
     exact hpw0 _ (List.mem_of_getElem? (blocks_get ba hpos)) _ (inR _ hj) hq'
   · refine bufsAt_fillTable hba (fun i hi jj hjj _ => ?_) fun buf j v hget hnc hk => ?_
     · have hl : (ProverAsm.Model.Witness.Columns.tableWin wins t i).len ≠ 0 := by omega
@@ -399,7 +404,7 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       refine hsame _ (hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)) _ (by omega)
         fun i hi hl hq => ?_
-      obtain ⟨hpos', hq', hlo, hhi⟩ := hin i hl _ hq
+      obtain ⟨hpos', hq', hlo, hhi⟩ := hB0.win_in (t := t) hl hq
       by_cases hb : (ProverAsm.Model.Witness.Columns.tableWin wins t i).buf = buf
       · rw [hb] at hlo hhi
         have hfb := hf _ (List.mem_of_getElem? (blocks_get ba hpos)) (by omega)

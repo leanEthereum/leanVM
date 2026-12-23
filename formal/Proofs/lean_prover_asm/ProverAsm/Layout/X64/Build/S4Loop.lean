@@ -151,7 +151,7 @@ theorem leafS4_fill {t : Nat} {A : Cut2} {lf : Leaf} {l : Label} (h : leafS4Ok t
     l = methodOf t (·.fill) ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (tableData.getD t (.lit 0)) ∧
       lf.S.reg .rsi = some (.ptr 0 1352) ∧ lf.S.reg .rcx = some (.var 222) ∧
       lf.S.reg .rdx = some (.ptr rWin (16 * columnBases.getD t 0)) ∧ ctx4 t lf.S = true ∧
-      callS4 [] [(0, 1448, 226)] A (cFl t) lf.S climF = true := by
+      callS4 [] [(0, 1448, 226)] A (cFlP t) lf.S climF = true := by
   rcases lf with ⟨cs, S', stop⟩
   dsimp only at hs ⊢
   subst hs
