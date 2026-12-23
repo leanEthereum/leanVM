@@ -402,7 +402,9 @@ theorem w2280_ok : (run code jumpTargets cutsB c2280.i c2280.S).all (walkB c2280
   rw [w2280]; heavy_decide
 
 theorem w3965_ok : (run code jumpTargets cutsB c3965.i c3965.S).all (walkB c3965
-    [.callTo { B := c3966, p := 7, res := [(.rax, 31)] }]) = true := by
+    [.callTo
+      { B := c3966, p := 7, res := [(.rax, 31)], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
+        args := [(.rdi, .var 31)] }]) = true := by
   rw [w3965]; heavy_decide
 
 theorem w3966_ok : (run code jumpTargets cutsB c3966.i c3966.S).all (walkB c3966
