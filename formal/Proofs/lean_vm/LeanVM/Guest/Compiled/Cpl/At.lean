@@ -6,11 +6,13 @@
 
 module
 
-public import LeanVM.Guest.Compiled.Cpl.Static
+public import LeanVM.Compiler.Complete.Spec
+public import LeanVM.Guest.Compiled.Cpl.RunVals
 public import LeanVM.Guest.Compiled.Piece.Layout
 public import LeanVM.Guest.Compiled.Placed.List
 public import LeanVM.Guest.Deployed.Data
 public import LeanVM.Guest.DecoderTables.GuestPlaces
+public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.PlaceRows
 
 /-!

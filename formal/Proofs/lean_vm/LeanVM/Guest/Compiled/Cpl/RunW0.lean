@@ -121,7 +121,7 @@ theorem idx_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
 /-- **The cell of a value of function `i`** is its place in the placed function. -/
 theorem cellB_eq {i : ℕ} (hi : i < coreProgram.length) (v : V) :
     W0.cellB coreProgram[i].id v = (Complete.cellP (placedG i).locs v).getD 0 := by
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   have hpa := guest_placed hi'
   obtain ⟨pf, hfo, hpa'⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
   obtain rfl := placedAs_unique W0_compiled hpa' hpa
@@ -155,7 +155,8 @@ theorem run_cellsW0 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {p
     W0.cellB f r + (rs.length + 1) ≤ Deployed.fs f ∧
       ∀ (k : ℕ) (hk : k < (r :: rs).length), W0.cellB f (r :: rs)[k] = W0.cellB f r + k := by
   obtain ⟨i, hi, hix, hn, rfl⟩ := idx_of_find hf
-  obtain ⟨c, hc, hle, hrun⟩ := run_placed (lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm) (by rw [traced_core hi]; exact ha)
+  obtain ⟨c, hc, hle, hrun⟩ := run_placed (lt_of_lt_of_eq hi Guest.guestTraced_length.symm)
+    (by rw [traced_core hi]; exact ha)
   have hcr : W0.cellB f r = c := by rw [← hn, cellB_eq hi, hc]; rfl
   have hfs : Deployed.fs f = fsN (i + 1) := by
     obtain ⟨i', he, -, -, -, -, hfs, -⟩ := Deployed.fn_of_idx hix
@@ -185,7 +186,7 @@ theorem runsConsecW0 : B1.RunsConsec W0.cellB :=
 theorem runsInjW0 : B1.RunsInj W0.cellB := by
   intro f fn hf p r rs p' r' rs' ha ha' k hk k' hk' hc
   obtain ⟨i, hi, -, hn, rfl⟩ := idx_of_find hf
-  have hi' := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   rw [← traced_core hi] at ha ha'
   obtain ⟨c, hcr, -, hrun⟩ := run_placed hi' ha
   obtain ⟨c', hcr', -, hrun'⟩ := run_placed hi' ha'
@@ -205,7 +206,7 @@ included. -/
 theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.cellB := by
   intro g fn hf
   obtain ⟨i, hi, hix, rfl, -⟩ := idx_of_find hf
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   refine ⟨fs_eq i hi, ?_, rfl⟩
   have hnd := (Complete.placed_names W0_compiled).2
   have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_id_short htf) (tf_mem hi')
@@ -236,7 +237,7 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
     | none => rfl
     | some j =>
       obtain ⟨i, rfl, hi, hn, -⟩ := Deployed.fn_of_idx hj
-      have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+      have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
       obtain ⟨pf, hfo', -⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
       rw [traced_core hi, hn, hfo] at hfo'
       cases hfo'
@@ -247,7 +248,7 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
     obtain ⟨i, hi', hget⟩ := List.getElem_of_mem htf
     have hge : guestTraced.getD i default = tf := by rw [List.getD_eq_getElem _ _ hi']; exact hget
     subst hge
-    have hi : i < coreProgram.length := lt_of_lt_of_eq hi' LeanVM.Guest.guestTraced_length
+    have hi : i < coreProgram.length := lt_of_lt_of_eq hi' Guest.guestTraced_length
     have hpa' := guest_placed hi'
     obtain rfl := placedAs_unique W0_compiled hpa hpa'
     have F := factsG hi

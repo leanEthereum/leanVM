@@ -1,6 +1,6 @@
+import LeanVM.Compiler.Complete.Spec
 import LeanVM.Generated
 import LeanVM.Guest.Compiled.Input
-import LeanVM.Guest.Compiled.Cpl.Static
 import LeanVM.Guest.Data.NameStrings
 
 /-!

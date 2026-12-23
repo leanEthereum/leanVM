@@ -8,7 +8,9 @@ module
 
 public import LeanVM.Compiler.Complete.ApartOps
 public import LeanVM.Compiler.Sound.Slices
-public import LeanVM.Guest.Compiled.Cpl.Static
+public import LeanVM.Compiler.Sound.Spec
+public import LeanVM.Guest.Compiled.Cpl.RunVals
+public import LeanVM.Guest.Memory.LiftPure
 
 /-!
 # What the check of a function says

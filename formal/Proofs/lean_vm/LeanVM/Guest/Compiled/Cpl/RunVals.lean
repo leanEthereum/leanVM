@@ -1,28 +1,22 @@
 /-
-  LeanVM.Guest.Compiled.Cpl.Static
+  LeanVM.Guest.Compiled.Cpl.RunVals
 
-  The values of a function's frame runs, and the values a path of its body returns.
+  The values of the frame runs among a body's atoms.
 -/
 
 module
 
-public import LeanVM.Compiler.Piece
-public import LeanVM.Compiler.Sound.Assembled
-public import LeanVM.Compiler.Complete.Spec
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Core.Memory.Fresh
-public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Core
 
 /-!
-# The values of frame runs and of returns
+# The values of frame runs
 
-`runVals` lists the values of the frame runs among atoms. The values a path of a body returns are those of one of its
-`return`s (`walk_ret`).
+`runVals` lists the values of the frame runs (`frameAddr`) among atoms.
 -/
 
 namespace LeanVM.Guest.Compiled.Cpl
 
-open LeanVM.Compiler LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core
 
 @[expose] public section
 

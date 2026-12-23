@@ -43,7 +43,7 @@ variable [checks : GuestChecks]
 
 /-- **What the per-function test says of entry `i`**, placed. -/
 theorem factsG {i : ℕ} (hi : i < coreProgram.length) : LayoutFacts i (placedG i) :=
-  factsAt (lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm)
+  factsAt (lt_of_lt_of_eq hi Guest.guestTraced_length.symm)
 
 omit checks in
 theorem coreProgram_getElem {i : ℕ} (hi : i < coreProgram.length) :
@@ -54,7 +54,7 @@ theorem coreProgram_getElem {i : ℕ} (hi : i < coreProgram.length) :
 omit [GuestChecks] in
 theorem traced_core {i : ℕ} (hi : i < coreProgram.length) :
     (guestTraced.getD i default).core = coreProgram[i] := by
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   rw [List.getD_eq_getElem _ _ hi', guestTraced_getElem hi', coreProgram_getElem hi]
 
 omit checks in
@@ -68,7 +68,7 @@ theorem fsB_eq {i : ℕ} (hi : i < coreProgram.length) :
     W0.fsB coreProgram[i].id =
       if i = 0 then Deployed.Data.mainCells + Deployed.Data.jtSlots
       else max 2 (Deployed.Data.frameSizes.getD (i + 1) 0) := by
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   have hpa := guest_placed hi'
   have hframe := frame_placed hi'
   rw [← traced_core hi]
@@ -104,7 +104,7 @@ theorem led_getD {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElement
 
 theorem gLocs_eq {i : ℕ} (hi : i < coreProgram.length) :
     gLocs (coreOf (i + 1)).id = (placedG i).locs := by
-  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi LeanVM.Guest.guestTraced_length.symm
+  have hi' : i < guestTraced.length := lt_of_lt_of_eq hi Guest.guestTraced_length.symm
   have hpa := guest_placed hi'
   obtain ⟨pf, hfo, hpa'⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
   obtain ⟨hn, hnd⟩ := Complete.placed_names W0_compiled
