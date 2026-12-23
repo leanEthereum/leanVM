@@ -83,7 +83,7 @@ theorem sinkRun_foot {eff : Nat → List K → DataMem → DataMem} {N start num
     exact ⟨fun q hq ↦ (h2 q hq).trans (h1 q hq), hg2⟩
 
 variable {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-  {Model : Nat → Builder → (Nat → Bool) → DataMem → Prop} {pin : JPins}
+  {Model : JModel} {pin : JPins}
 
 /-- **What the Merkle sink's calls change** (`SinkFoot`), for `J` at the blocks `pin` and the Merkle sink's job
 at the builder's slot `1344(%rsp)`, its nodes at `base` and counters at `uptr` laid out apart (`Layout`, no
@@ -92,15 +92,16 @@ of the memory the runtime could change at the start and off the table's blocks (
 and counters inside its regions in every state the model's part allows (`hIB`). -/
 theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
     {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)} {Arena : BitVec 64 → Prop}
-    {Pre : Nat → List K → DataMem → Prop}
-    (hL : MerkleInst.Layout (frameAt m0 1344) base uptr N cut Arena fun _ ↦ False)
+    {Free : BitVec 64 → Prop} {Pre : Nat → List K → DataMem → Prop}
+    (hL : MerkleInst.Layout (frameAt m0 1344) base uptr N cut Arena Free)
+    (hFree : ∀ q, Free q → ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
     (hfa : ∀ i < cx.G0, Arena (pin.buf + BitVec.ofNat 64 i))
     (hA : ∀ q, Arena q → RtMem σ0 T sc.lines m0.dmem q ∧ ¬ InRegions (tableBlocks m0 pin.ev pin.tb) q)
-    (hIB : ∀ i st done d fp, Model i st done d → BuilderAt d (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp →
+    (hIB : ∀ i st done d fp, Model i st fp done d → BuilderAt d (frameAt m0 1344) lanes st pin.np pin.up pin.ups fp →
       ∀ q, InBuilder base uptr N cut q →
         ∃ r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail, InRange r.1 r.2 q) :
     SinkFoot σ0 T sc m0 msg
-      (merkleJob (frameAt m0 1344) base units uptr N cut lh tabs Arena (fun _ ↦ False)
+      (merkleJob (frameAt m0 1344) base units uptr N cut lh tabs Arena Free
         (merkleEff cx (frameAt m0 1344) base uptr N cut Arena pin.buf) Pre)
       (JInst σ0 T sc lanes m0 Model pin) := by
   rintro b w buf ev tb σ lines d bs dd - - - ⟨hos, hnwo, ⟨hla, -, -, -⟩, st, fp, done, hB, -, hO, hMd⟩ - hsame
@@ -112,7 +113,7 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
   -- the bytes the sink may change
   let P : BitVec 64 → Prop := fun q ↦ InRange (frameAt m0 1344) 328 q ∨ σ.own q ∨ (d.dmem.get? q).isNone ∨
     NewB σ0 σ T sc.lines m0 (otherBlocks m0 (pin.buf, 8 * winWords m0 b) ev tb) q ∨
-    InRange pin.buf (8 * winWords m0 b) q
+    InRange pin.buf (8 * winWords m0 b) q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
   have hreg : ∀ r ∈ (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail, ∀ q,
       InRange r.1 r.2 q → P q := fun r hr q hq ↦ by
     have h0 := pos_of_inRange hq
@@ -124,7 +125,7 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
         (hap o ho (pos_of_inRange hqo)) (hla.2.2 r hrl).2.1 (hnwo o ho (pos_of_inRange hqo)) hq hqo⟩
   have harena : ∀ q, Arena q → P q := fun q ha ↦ by
     by_cases hb : InRange pin.buf (8 * winWords m0 b) q
-    · exact .inr (.inr (.inr (.inr hb)))
+    · exact .inr (.inr (.inr (.inr (.inl hb))))
     · refine .inr (.inr (.inr (.inl (.inl ⟨(hA q ha).1, fun ⟨o, ho, hqo⟩ ↦ ?_⟩))))
       rcases List.mem_cons.mp ho with rfl | ho
       · exact hb hqo
@@ -150,8 +151,9 @@ theorem sinkFoot {msg : List K} {cx : Ctx} {base units : BitVec 64} {uptr : Nat 
     fun q h ↦ let ⟨r, hr, hrq⟩ := flagsBlk_region hB h; hreg r hr q hrq
   intro q hq
   rw [← hrun q hq]
-  have hs : MerkleSame (frameAt m0 1344) Arena (fun _ ↦ False) dd _ := hsame
-  exact hs.outside q (fun ha ↦ hq (harena q ha)) id fun hp ↦ hq (hhdr q (.inl hp))
+  have hs : MerkleSame (frameAt m0 1344) Arena Free dd _ := hsame
+  exact hs.outside q (fun ha ↦ hq (harena q ha)) (fun hf ↦ hq (.inr (.inr (.inr (.inr (.inr (hFree q hf)))))))
+    fun hp ↦ hq (hhdr q (.inl hp))
 
 #guard_axioms sinkFoot
 
